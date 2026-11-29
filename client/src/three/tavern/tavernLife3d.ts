@@ -11,6 +11,7 @@ import type { Toast } from '../../ui/toast.ts';
 import { YAW } from '../core/facing.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
+import { seatHeight } from './guestPose.ts';
 import { GuestViews3d } from './guests3d.ts';
 import { createPour3d } from './pour3d.ts';
 import { TavernFx3d } from './tavernFx3d.ts';
@@ -36,6 +37,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const { api, me, room, toast } = h;
   const store = await createTavernStore(api);
   const guests = new GuestViews3d(h.scene);
+  guests.seatY = (uid) => seatHeight(room.items.find((i) => i.uid === uid)?.typeId);
   const fx = new TavernFx3d(h.scene, room);
   const roomNow = (): Room => room.room;
 
@@ -112,7 +114,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const sitOn = (item: FurnitureItem, tap: Point | null): void => {
     void api.sit(item.uid, tap ?? undefined).then((r) => {
       if (!r) return toast('That seat cannot be reached.');
-      me.follow(r.path, () => me.sit(r.seat, YAW[r.seat.facing]));
+      me.follow(r.path, () => me.sit(r.seat, YAW[r.seat.facing], seatHeight(item.typeId)));
     });
   };
 

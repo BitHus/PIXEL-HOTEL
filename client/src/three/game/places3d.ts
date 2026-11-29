@@ -2,6 +2,7 @@
 // a PLACE is what a room kind adds on top (its taps and its frame update): the tavern (tavern/), the default one here (seats: sit or
 // lie, for the hotel room and the cellar), and later the farm and the lakeside (a folder with a setupX() that returns a Place3d, then
 // places.register(['farm'], place)). Travel: walking onto an Inn door spot (suite - tavern - garden, the cellar), or the Worlds panel.
+import { seatHeight } from '../tavern/guestPose.ts';
 import * as THREE from 'three';
 import {
   CELLAR_BUILD_COST, CELLAR_RACK_MAX_BY_LEVEL, CELLAR_UNLOCK_LEVEL, doorTapAt, doorWalkPoint, getFurnitureType, innDoorHint, innDoorSpots,
@@ -53,7 +54,7 @@ export function setupPlaces3d(h: Places3dHooks) {
       if (!item || getFurnitureType(item.typeId).seats.length === 0) return false;
       void api.sit(item.uid, ground ?? undefined).then((r) => {
         if (!r) return toast('That seat cannot be reached.');
-        me.follow(r.path, () => me.sit(r.seat, YAW[r.seat.facing]));
+        me.follow(r.path, () => me.sit(r.seat, YAW[r.seat.facing], seatHeight(item.typeId)));
       });
       return true;
     },

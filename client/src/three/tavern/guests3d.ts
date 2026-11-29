@@ -8,7 +8,7 @@ import { ball, U } from '../kit.ts';
 import { itemModel } from '../room/itemModel.ts';
 import { SURFACE_Y } from '../models.ts';
 import { lookOf } from '../people/look3d.ts';
-import { guestPose, servedItem, wantedItem } from './guestPose.ts';
+import { gestureOf, guestPose, moodOf, servedItem, wantedItem } from './guestPose.ts';
 
 /** A tap this close to a guest (world px, on the ground) picks them (tap forgiveness). */
 export const GUEST_PICK_PX = 26;
@@ -21,11 +21,14 @@ interface GuestView {
   served: THREE.Group | null;
   servedFor: MaterialId | null;
   bar: boolean;
+  doing: 'drink' | 'eat' | null;
 }
 
 export class GuestViews3d {
   private readonly views = new Map<number, GuestView>();
   private readonly root = new THREE.Group();
+  /** The height of the seat with this item uid (set by the tavern, which knows the room's items). */
+  seatY: (uid: number) => number | undefined = () => undefined;
 
   constructor(scene: THREE.Scene) {
     scene.add(this.root);
@@ -45,11 +48,14 @@ export class GuestViews3d {
       if (!v) {
         const c = new Character(lookOf(g.look), { x: g.x, y: g.y }, g.speed);
         this.root.add(c.root);
-        v = { c, pathKey: '', marker: null, markerFor: null, served: null, servedFor: null, bar: false };
+        v = { c, pathKey: '', marker: null, markerFor: null, served: null, servedFor: null, bar: false, doing: null };
         this.views.set(g.id, v);
       }
       v.bar = g.kind2 === 'bar';
       this.pose(v, g);
+      v.c.setMood(moodOf(g));
+      const doing = gestureOf(g);
+      if (doing !== v.doing) v.c.gesture((v.doing = doing));
       this.markers(v, g);
     }
     for (const [id, v] of this.views) {
@@ -76,8 +82,9 @@ export class GuestViews3d {
     const far = Math.hypot(c.pos.x - p.at.x, c.pos.y - p.at.y) > 2;
     if (p.kind === 'sit') {
       if (c.seated && !far) return;
-      if (far) c.walk([c.pos, p.at], () => c.sit(p.at, p.yaw));
-      else c.sit(p.at, p.yaw);
+      const y = g.seat ? this.seatY(g.seat.uid) : undefined;
+      if (far) c.walk([c.pos, p.at], () => c.sit(p.at, p.yaw, y));
+      else c.sit(p.at, p.yaw, y);
       return;
     }
     if (far && !c.walking) c.walk([c.pos, p.at], () => c.face(p.yaw));

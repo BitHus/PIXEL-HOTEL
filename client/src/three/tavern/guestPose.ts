@@ -1,6 +1,6 @@
 // 3D: what a game Guest looks like right now (pure): walking a path, sitting at its seat spot, or standing (bar guests, waiting).
 // The GameAPI sends the guest list with each one's path; the 3D view animates the path itself (like the 2D GuestViews).
-import type { Guest, MaterialId, Point } from '@pixel-hotel/shared';
+import { DRINK_TYPES, type Guest, type MaterialId, type Point } from '@pixel-hotel/shared';
 import { YAW } from '../core/facing.ts';
 
 export { YAW };
@@ -24,4 +24,24 @@ export function servedItem(g: Guest): MaterialId | null {
 /** What the guest wants (an open order), or null. */
 export function wantedItem(g: Guest): MaterialId | null {
   return g.phase === 'order' && g.order ? g.order.item : null;
+}
+
+/** How high each seat's top is in the 3D models (world units); other seats use the avatar's default. */
+const SEAT_HEIGHT: Readonly<Record<string, number>> = { chair: 0.52, bar_stool: 0.68, hearth_stool: 0.52, plank_stool: 0.48 };
+export function seatHeight(typeId: string | undefined): number | undefined {
+  return typeId ? SEAT_HEIGHT[typeId] : undefined;
+}
+
+/** The guest's face: unhappy when they had to call out or disliked the price, happy when pleased or served. */
+export function moodOf(g: Guest): 'neutral' | 'happy' | 'sad' {
+  if (g.phase === 'eat' || g.phase === 'bar_drink') return 'happy';
+  if (g.warned || g.reaction === 'frown' || g.reaction === 'shrug') return 'sad';
+  return g.reaction ? 'happy' : 'neutral';
+}
+
+/** What a served guest does with their order: drink or eat; null otherwise. */
+export function gestureOf(g: Guest): 'drink' | 'eat' | null {
+  const item = servedItem(g);
+  if (!item) return null;
+  return DRINK_TYPES.some((d) => d.id === item) ? 'drink' : 'eat';
 }
