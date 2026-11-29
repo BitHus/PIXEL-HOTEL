@@ -1,7 +1,7 @@
 // 3D camera rig (owner 29 Nov): an ORTHOGRAPHIC camera at the fixed isometric angle (isoCamera.ts). The tilt never changes; the room turns
 // only in eased quarter steps (turn), zoom is free between ISO_ZOOM_MIN and ISO_ZOOM_MAX, and the camera follows the avatar only as far as needed.
 import * as THREE from 'three';
-import { backWallStep, cameraOffset, clampZoom, DRAG_TURN_RAD_PER_PX, FOLLOW_DEADZONE, followTarget, frameZoom, ISO_DISTANCE, ISO_VIEW_H, snapStep, springAngle, viewYaw } from './isoCamera.ts';
+import { backWallStep, cameraOffset, clampZoom, DRAG_TURN_RAD_PER_PX, FOLLOW_DEADZONE, followTarget, frameZoom, ISO_DISTANCE, ISO_PITCH, ISO_VIEW_H, snapStep, springAngle, viewYaw } from './isoCamera.ts';
 
 export interface CameraRig {
   camera: THREE.OrthographicCamera;
@@ -11,6 +11,10 @@ export interface CameraRig {
   drag(dx: number): void;
   /** The drag ended: glide on to the nearest quarter view (a flick carries further). */
   dragEnd(): void;
+  /** Moves the view with the finger (CSS px): the floor follows it. */
+  pan(dx: number, dy: number): void;
+  /** The room's size in world units: panning stays within PAN_MARGIN of it. */
+  setBounds(w: number, d: number): void;
   /** Multiplies the zoom (pinch, wheel). */
   zoomBy(f: number): void;
   setSize(w: number, h: number): void;
@@ -28,6 +32,9 @@ export interface CameraRig {
   jumpTo(p: { x: number; z: number }): void;
 }
 
+/** How far past the room (world units) the view can be moved. */
+const PAN_MARGIN = 2;
+
 export function createCameraRig(start: { x: number; z: number }): CameraRig {
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, ISO_DISTANCE * 2.5);
   let step = 0;
@@ -40,6 +47,7 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
   let target = { ...start };
   let shown = { ...start };
   let zoom = 1;
+  let bounds = { w: start.x * 2, d: start.z * 2 };
   let w = 1;
   let h = 1;
 
@@ -79,6 +87,22 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       // A pointer that rested before letting go does not flick.
       if (performance.now() - movedAt > 80) vel = 0;
       step = snapStep(yaw, vel);
+    },
+    pan(dx, dy) {
+      const perPx = ISO_VIEW_H / zoom / h;
+      // Screen right and screen up on the floor (up is foreshortened by the tilt).
+      const side = -dx * perPx;
+      const ahead = (dy * perPx) / Math.sin(ISO_PITCH);
+      const clamp = (v: number, max: number): number => Math.min(max + PAN_MARGIN, Math.max(-PAN_MARGIN, v));
+      shown = {
+        x: clamp(shown.x + Math.cos(yaw) * side - Math.sin(yaw) * ahead, bounds.w),
+        z: clamp(shown.z - Math.sin(yaw) * side - Math.cos(yaw) * ahead, bounds.d),
+      };
+      target = { ...shown };
+      place();
+    },
+    setBounds(bw, bd) {
+      bounds = { w: bw, d: bd };
     },
     zoomBy(f) {
       zoom = clampZoom(zoom * f);

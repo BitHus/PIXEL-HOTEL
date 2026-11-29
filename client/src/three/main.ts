@@ -72,6 +72,8 @@ async function start(): Promise<void> {
   rig.setSize(innerWidth, innerHeight);
   frameRoom();
 
+  rig.setBounds(room.w / U, room.h / U);
+
   const panels = createPanels();
   let gold = 0;
   const hud = createHud(ui, {
@@ -182,6 +184,7 @@ async function start(): Promise<void> {
       build.setRoom(state.room);
       build.setItems(next);
       hud.showOpenSign(state.room.kind === 'shop');
+      rig.setBounds(view.room.w / U, view.room.h / U);
       rig.jumpTo({ x: me.pos.x / U, z: me.pos.y / U });
       await inventory.refresh();
     },
@@ -190,7 +193,7 @@ async function start(): Promise<void> {
   hud.showOpenSign(view.room.kind === 'shop');
   if (game.notice) hud.toast(game.notice);
 
-  // ---------- Input: a tap acts, a hold walks, a sideways drag turns ----------
+  // ---------- Input: a tap acts, a hold walks, a drag moves the view, two fingers turn ----------
   let holdCell = '';
   const walkTo = (s: Screen, ring: boolean): void => {
     const p = view.floorPoint(rayAt(s));
@@ -240,6 +243,11 @@ async function start(): Promise<void> {
     },
     turn: (d) => rig.turn(d),
     drag: (dx) => rig.drag(dx),
+    pan: (dx, dy) => {
+      // The player took over the view: the first-view framing stops.
+      walked = true;
+      rig.pan(dx, dy);
+    },
     dragEnd: () => rig.dragEnd(),
     zoom: (f) => rig.zoomBy(f),
   });

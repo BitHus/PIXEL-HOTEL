@@ -10,7 +10,7 @@
 - Engine: Three.js in the browser. TypeScript, Vite and the pure rules in shared/ stay. World x, y (32 px = 1 cell) map to the ground plane x, z (1 cell = 1 unit).
 
 ## CAMERA (owner 29 Nov: "the point of view should be the same angle as habbo, i like that")
-Orthographic camera (no perspective), 2:1 isometric view: yaw 45 degrees to the grid, looking down 30 degrees. The tilt never changes. The room turns only in 90-degree steps (buttons, Z and C, or dragging sideways: the room turns with the finger and settles on a quarter view; not Q/E, the game uses them), eased, so every view keeps this angle. Zoom stays (pinch, wheel). Only the viewing angle is the reference: art stays original, nothing copied from Habbo. This replaces the free orbit camera of the first test.
+Orthographic camera (no perspective), 2:1 isometric view: yaw 45 degrees to the grid, looking down 30 degrees. The tilt never changes. The room turns only in 90-degree steps (buttons, Z and C, or TWO fingers: twist or slide sideways, right-button drag with a mouse; it settles on a quarter view; not Q/E, the game uses them). ONE finger (left button) drag MOVES the view (owner 29 Nov: could not leave the middle); pinch zooms; walking brings the view back to the avatar, eased, so every view keeps this angle. Zoom stays (pinch, wheel). Only the viewing angle is the reference: art stays original, nothing copied from Habbo. This replaces the free orbit camera of the first test.
 
 ## ANSWERS (owner 29 Nov, newest; they win over anything below or in PLAN-3D-BUILD.md)
 1. Mine and dungeon: manager's suggestion accepted: switch without them, add them soon after.
