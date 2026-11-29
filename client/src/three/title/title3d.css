@@ -1,0 +1,19 @@
+/* 3D title screen (title3d.ts). Lantern colours, the game font, a 64 px tall Play button (touch first). */
+.title3d { position: fixed; inset: 0; z-index: 200; background: #141a33; touch-action: none; user-select: none; -webkit-user-select: none; }
+.title3d canvas { display: block; width: 100%; height: 100%; image-rendering: auto; }
+.title3d.gone { background: transparent; pointer-events: none; }
+.title3d-play {
+  position: absolute; left: 50%; bottom: max(64px, 11vh); transform: translateX(-50%);
+  min-width: 180px; min-height: 64px; padding: 6px 36px;
+  font-family: var(--font), sans-serif; font-size: 34px; line-height: 1; color: #fff6e0;
+  background: linear-gradient(#e43b44, #a22633); border: 3px solid #3e2731; border-radius: 14px;
+  box-shadow: inset 0 3px 0 #f77622aa, inset 0 -4px 0 #3e273188, 0 6px 0 #3e2731, 0 0 28px #f7762266;
+  text-shadow: 0 2px 0 #3e2731; cursor: pointer; animation: title3d-breathe 1.8s ease-in-out infinite;
+}
+.title3d-play:focus-visible { outline: 3px solid #fee761; outline-offset: 4px; }
+.title3d-play.pressed { transform: translateX(-50%) translateY(4px) scale(0.96); box-shadow: inset 0 3px 0 #f77622aa, 0 2px 0 #3e2731; animation: none; opacity: 0; transition: opacity 0.4s; }
+.title3d-cover { position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, #feae34, #b86f50 55%, #3e2731); opacity: 0; pointer-events: none; }
+.title3d-cover.on { opacity: 1; animation: title3d-fadeout 0.55s ease-in 0.05s forwards; }
+@keyframes title3d-breathe { 50% { transform: translateX(-50%) scale(1.05); } }
+@keyframes title3d-fadeout { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .title3d-play { animation: none; } }

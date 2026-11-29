@@ -18,6 +18,7 @@ import { createPanels } from '../ui/panels.ts';
 import { setupBuild3d } from './build/build3d.ts';
 import { setupAvatar3d } from './charMaker/avatar3d.ts';
 import { runCharMaker3d } from './charMaker/charMaker3d.ts';
+import { runTitle3d } from './title/title3d.ts';
 import { openGame3d } from './core/boot.ts';
 import { createCameraRig } from './core/cameraRig.ts';
 import { createHud } from './core/hud.ts';
@@ -42,6 +43,7 @@ async function start(): Promise<void> {
   const ui = document.getElementById('ui');
   if (!host || !ui) throw new Error('#game or #ui element missing');
 
+  await runTitle3d(); // the 3D title screen (title/): Play, coins, ease in; ?notitle skips
   // A new 3D save opens the 3D character maker first (charMaker/).
   const game = await openGame3d(prefixedStorage(browserStorage()), Date.now, Math.random, () => runCharMaker3d(ui));
   const { api } = game;
