@@ -1,5 +1,8 @@
 # PLAN 3D ECONOMY (29 Nov 2026; research + proposal, NOT decided, nothing built)
 
+## DECIDED (owner, 29 Nov, late; wins over "OPEN" and "not decided" below)
+Owner: "yes tavern guests pay gems. coins should be more rare for trading and stuff". So tavern guests pay GEMS; gold coins become the RARE money, for trading and the like. NOT decided: whether everyday furniture and upgrades cost gems, how gold is earned or bought, every price and rate (simulation first, owner approves). Nothing is built yet; real trading still waits for a server-owned inventory.
+
 ## Owner
 "maybe everything should be given the gems for example and you could buy the coins that you can trade with the undtradable coins. do research on other games with a player driven economy. also need uis for all that stuff like trading. really enjoyed the economy of growtopia and pixelworld". Earlier: limited items cost gold; physical gold pieces; the club costs the hard-to-get coins, not gems; coins may be sold for money later.
 

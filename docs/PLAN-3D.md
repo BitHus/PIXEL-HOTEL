@@ -65,6 +65,8 @@ Owner: "i want something cool looking like the credit, where you had a sack that
 
 ## ECONOMY: newest proposal and research in docs/PLAN-3D-ECONOMY.md (read it before the economy sections below).
 
+## DECIDED 29 Nov late: tavern guests pay GEMS; gold coins are the rare trade money (docs/PLAN-3D-ECONOMY.md, top).
+
 ## HARD-TO-GET COINS (owner 29 Nov, newest)
 Owner: "diamond barrel membership could be earned with the hard to get coins (not gems) but its expensive. the coins can be bought with money eventually but also earned the hard way. that way the economy is healthy".
 DECIDED: membership costs hard-to-get coins, expensive; those coins are earnable the hard way and may be sold for money later; never gems.
