@@ -6,6 +6,8 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
+import type { BodyMesh, BodyTri } from './body3d.ts';
+import { shellGeometry, type ShellSpec } from './head3d.ts';
 
 /** The bones, parent first. Rest positions are relative to the parent (units: 1 = one cell). The figure faces +z. */
 export const BONES = [
@@ -17,10 +19,10 @@ export const BONES = [
   ['shinR', 4, 0, -0.23, 0],
   ['chest', 1, 0, 0.02, 0],
   ['head', 6, 0, 0.46, 0],
-  ['armL', 6, -0.31, 0.4, 0],
+  ['armL', 6, -0.355, 0.4, 0],
   ['foreL', 8, 0, -0.2, 0],
   ['handL', 9, 0, -0.18, 0],
-  ['armR', 6, 0.31, 0.4, 0],
+  ['armR', 6, 0.355, 0.4, 0],
   ['foreR', 11, 0, -0.2, 0],
   ['handR', 12, 0, -0.18, 0],
   ['eyes', 7, 0, 0.25, 0.255],
@@ -56,6 +58,8 @@ interface Piece {
   bone: number;
   color: PaletteName;
   kind: MatKind;
+  /** Per-vertex colours by the geometry's `tone` attribute (shells). */
+  tones?: readonly PaletteName[];
 }
 
 const geoCache = new Map<string, THREE.BufferGeometry>();
@@ -83,11 +87,26 @@ export interface PartOpts {
   ry?: number;
   rz?: number;
   kind?: MatKind;
+  /** Depth scale (cyl and ring): an oval instead of a circle. */
+  sz?: number;
 }
 
-/** Collects the parts of one figure; `bake` turns them into one skinned geometry. y of box and cyl = their BOTTOM. */
+/** Colours a triangle of the connected body (undefined = leave it); later paints win. */
+export type Paint = (t: BodyTri) => PaletteName | undefined;
+
+/** Collects the parts of one figure; `bake` turns them into one skinned geometry. y of box and cyl = their BOTTOM.
+ * With a `body` (people/body3d.ts) the figure is the one connected skin, recoloured by `paint`; without it the old
+ * box body parts are drawn (fallback). */
 export class FigureBuilder {
   readonly pieces: Piece[] = [];
+  private readonly paints: Paint[] = [];
+
+  constructor(readonly body: BodyMesh | null = null) {}
+
+  /** Recolours body regions (tight clothes, skin, shoes). Ignored without a body. */
+  paint(fn: Paint): void {
+    if (this.body) this.paints.push(fn);
+  }
 
   private push(bone: BoneName, geo: THREE.BufferGeometry, color: PaletteName, m: THREE.Matrix4, o?: PartOpts): void {
     this.pieces.push({ geo, m, bone: BONE_INDEX[bone], color, kind: o?.kind ?? 'matte' });
@@ -96,7 +115,11 @@ export class FigureBuilder {
   box(bone: BoneName, w: number, h: number, d: number, c: PaletteName, x = 0, y = 0, z = 0, round = 0.03, o?: PartOpts): void {
     const r = Math.min(round, w / 2.2, h / 2.2, d / 2.2);
     const key = `b${w.toFixed(3)}:${h.toFixed(3)}:${d.toFixed(3)}:${r.toFixed(3)}`;
-    const geo = cached(key, () => (r > 0.008 ? new RoundedBoxGeometry(w, h, d, 2, r) : new THREE.BoxGeometry(w, h, d)));
+    // One rounding step (long capes two): soft enough at game size for a third of the triangles.
+    const seg = Math.max(w, h, d) < 0.7 ? 1 : 2;
+    // Thin trims and straps: a plain box (the rounding cannot be seen at that size).
+    const soft = r > 0.008 && Math.min(w, h, d) >= 0.035;
+    const geo = cached(`${key}:${seg}`, () => (soft ? new RoundedBoxGeometry(w, h, d, seg, r) : new THREE.BoxGeometry(w, h, d)));
     // The box pivots at its bottom centre, so rotations tilt it from there.
     const m = matrix(x, y, z, o?.rx, o?.ry, o?.rz).multiply(new THREE.Matrix4().makeTranslation(0, h / 2, 0));
     this.push(bone, geo, c, m, o);
@@ -105,7 +128,7 @@ export class FigureBuilder {
   cyl(bone: BoneName, rt: number, rb: number, h: number, c: PaletteName, x = 0, y = 0, z = 0, sides = 12, o?: PartOpts): void {
     const key = `c${rt.toFixed(3)}:${rb.toFixed(3)}:${h.toFixed(3)}:${sides}`;
     const geo = cached(key, () => new THREE.CylinderGeometry(rt, rb, h, sides));
-    const m = matrix(x, y, z, o?.rx, o?.ry, o?.rz).multiply(new THREE.Matrix4().makeTranslation(0, h / 2, 0));
+    const m = matrix(x, y, z, o?.rx, o?.ry, o?.rz, new THREE.Vector3(1, 1, o?.sz ?? 1)).multiply(new THREE.Matrix4().makeTranslation(0, h / 2, 0));
     this.push(bone, geo, c, m, o);
   }
 
@@ -123,10 +146,16 @@ export class FigureBuilder {
     this.push(bone, geo, c, m, o);
   }
 
+  /** A sculpted shell hugging the head (hair, hood, helmet; people/head3d.ts), cached by `key`; tones = the ramp. */
+  shell(key: string, spec: ShellSpec, tones: readonly PaletteName[], o?: PartOpts): void {
+    const geo = cached(`h${key}`, () => shellGeometry(spec));
+    this.pieces.push({ geo, m: new THREE.Matrix4(), bone: BONE_INDEX.head, color: tones[1] ?? tones[0]!, kind: o?.kind ?? 'matte', tones });
+  }
+
   /** A ring (torus) lying flat, centred at (x, y, z). */
   ring(bone: BoneName, r: number, t: number, c: PaletteName, x = 0, y = 0, z = 0, sides = 16, o?: PartOpts): void {
     const geo = cached(`t${r.toFixed(3)}:${t.toFixed(3)}:${sides}`, () => new THREE.TorusGeometry(r, t, 5, sides));
-    this.push(bone, geo, c, matrix(x, y, z, (o?.rx ?? 0) + Math.PI / 2, o?.ry, o?.rz), o);
+    this.push(bone, geo, c, matrix(x, y, z, (o?.rx ?? 0) + Math.PI / 2, o?.ry, o?.rz, new THREE.Vector3(1, o?.sz ?? 1, 1)), o);
   }
 
   /** Every part of every bone in model space, merged: one geometry with one group per material kind used. */
@@ -134,6 +163,7 @@ export class FigureBuilder {
     const rest = restMatrices();
     const byKind = new Map<MatKind, THREE.BufferGeometry[]>();
     const col = new THREE.Color();
+    if (this.body) byKind.set('matte', [this.paintedBody(this.body)]);
     for (const p of this.pieces) {
       const g = p.geo.clone();
       g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(rest[p.bone]!, p.m));
@@ -142,13 +172,16 @@ export class FigureBuilder {
       const c = new Float32Array(n * 3);
       const si = new Uint16Array(n * 4);
       const sw = new Float32Array(n * 4);
+      const tone = p.tones ? g.getAttribute('tone') : undefined;
       for (let i = 0; i < n; i++) {
+        if (tone) col.set(hex(p.tones![Math.round(tone.getX(i))] ?? p.color));
         c[i * 3] = col.r;
         c[i * 3 + 1] = col.g;
         c[i * 3 + 2] = col.b;
         si[i * 4] = p.bone;
         sw[i * 4] = 1;
       }
+      if (g.getAttribute('tone')) g.deleteAttribute('tone');
       g.setAttribute('color', new THREE.BufferAttribute(c, 3));
       g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
       g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
@@ -168,6 +201,22 @@ export class FigureBuilder {
     const geo = mergeGeometries(parts, true)!;
     for (const g of parts) g.dispose();
     return { geo, mats };
+  }
+
+  /** The body skin with one colour per triangle from the paints (the last paint that answers wins). */
+  private paintedBody(b: BodyMesh): THREE.BufferGeometry {
+    const g = b.geo.clone();
+    const c = new Float32Array(g.getAttribute('position').count * 3);
+    const memo = new Map<PaletteName, THREE.Color>();
+    b.tris.forEach((t, i) => {
+      let name: PaletteName = 'skin';
+      for (const p of this.paints) name = p(t) ?? name;
+      let cc = memo.get(name);
+      if (!cc) memo.set(name, (cc = new THREE.Color(hex(name))));
+      for (let k = 0; k < 3; k++) cc.toArray(c, (i * 3 + k) * 3);
+    });
+    g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    return g;
   }
 }
 

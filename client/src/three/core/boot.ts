@@ -4,6 +4,7 @@
 import { defaultShape, START_LOOK, type NewPlayerChoice, type RoomState, type Rng } from '@pixel-hotel/shared';
 import { LocalGameAPI } from '../../api/localGameAPI.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
+import { loadBody } from '../people/body3d.ts';
 
 export const DEFAULT_CHOICE_3D: NewPlayerChoice = { name: 'Keeper', look: { ...START_LOOK }, hotelShape: defaultShape('hotel') };
 
@@ -21,6 +22,8 @@ export async function openGame3d(
   rng: Rng = Math.random,
   makeChoice: (() => Promise<NewPlayerChoice>) | null = null,
 ): Promise<Game3d> {
+  // The connected avatar body (people/body3d.ts) is in before any figure is built (no box-body flash).
+  await loadBody();
   const { api, notice } = LocalGameAPI.open(storage, now, rng);
   if (await api.needsNewPlayer()) {
     if (!makeChoice) await api.createPlayer(DEFAULT_CHOICE_3D);

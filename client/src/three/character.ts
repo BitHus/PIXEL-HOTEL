@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { blinkClosed, type Point } from '@pixel-hotel/shared';
 import { U } from './kit.ts';
 import { figureOf } from './people/figure3d.ts';
+import { bodyMesh, onBody } from './people/body3d.ts';
 import { heldModel } from './people/held3d.ts';
 import type { HeldId, Look } from './people/look3d.ts';
 import { faceFor, JOINTS, poseFor, STRIDE_PX, type BodyState, type Gesture, type JointName, type Mood, type Pose } from './people/pose3d.ts';
@@ -54,6 +55,8 @@ export class Character {
     this.look = look;
     this.setLook(look);
     this.place();
+    // The connected body (people/body3d.ts) loads once; figures made before it swap to it when it arrives.
+    if (!bodyMesh()) onBody(() => this.setLook(this.look));
   }
 
   /** Swaps the whole look (clothes, colours); pose and place stay. */

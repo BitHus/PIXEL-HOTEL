@@ -3,6 +3,7 @@
 import type * as THREE from 'three';
 import { BOTTOMS, buildBody, buildShoes, buildWaistApron, HAIR, hatDef, OUTER, outerColors, TOPS } from './parts3d.ts';
 import { FigureBuilder } from './rig3d.ts';
+import { bodyMesh, bodyVersion } from './body3d.ts';
 import { fixedColors, lookKey, type Look } from './look3d.ts';
 
 /** The ids of this look that have no 3D part (empty = complete). */
@@ -44,10 +45,10 @@ export function buildFigure(f: FigureBuilder, L: Look): void {
 
 /** The baked geometry and materials of a look (shared, never dispose them). */
 export function figureOf(L: Look): { geo: THREE.BufferGeometry; mats: THREE.Material[] } {
-  const key = lookKey(L);
+  const key = `${bodyVersion()}|${lookKey(L)}`;
   let hit = cache.get(key);
   if (!hit) {
-    const f = new FigureBuilder();
+    const f = new FigureBuilder(bodyMesh());
     buildFigure(f, L);
     hit = f.bake();
     cache.set(key, hit);

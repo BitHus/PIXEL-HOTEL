@@ -1,6 +1,6 @@
 // DEV-ONLY 3D avatar gallery (client/three-avatars.html; vite build only builds index.html, so it never ships).
 // Every hair, top, bottoms, hat, outer and role, plus the poses, seen with the game camera (orthographic 2:1 iso, yaw 45, 30 down).
-// ?turn=0..3 ?zoom=N ?night=1 ?rows=hair,top,bottoms,hat,outer,role,pose
+// ?turn=0..3 ?zoom=N ?night=1 ?rows=hair,top,bottoms,hat,outer,role,pose ?guest=N (base look) ?yaw=deg ?pitch=deg
 import * as THREE from 'three';
 import { CLOTHING, guestLook } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
@@ -23,7 +23,7 @@ sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 scene.add(hemi, sun, sun.target);
 
-const base: Look = { ...lookOf(guestLook(3)) };
+const base: Look = { ...lookOf(guestLook(Number(params.get('guest') ?? 3))) };
 delete base.hat;
 const rowsWanted = (params.get('rows') ?? 'hair,top,bottoms,hat,outer,role,pose').split(',');
 const people: Character[] = [];
@@ -72,10 +72,10 @@ floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
 scene.add(floor);
 
-const PITCH = Math.PI / 6;
+const PITCH = Number(params.get('pitch') ?? 30) * (Math.PI / 180);
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -200, 400);
 const turn = Number(params.get('turn') ?? 0);
-const yaw = Math.PI / 4 + (turn * Math.PI) / 2;
+const yaw = (Number(params.get('yaw') ?? 45) * Math.PI) / 180 + (turn * Math.PI) / 2;
 const zoom = Number(params.get('zoom') ?? 60);
 const target = new THREE.Vector3(Number(params.get('cx') ?? 6), 0.8, Number(params.get('cz') ?? (row * 80) / 64));
 const v = new THREE.Vector3();
