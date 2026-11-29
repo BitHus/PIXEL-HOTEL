@@ -14,6 +14,7 @@ import '../ui/stashPanel.css';
 import * as THREE from 'three';
 import { BUILD_CELL, type FurnitureItem } from '@pixel-hotel/shared';
 import { browserStorage } from '../api/saveStorage.ts';
+import { createGainPopups } from '../ui/gainPopups.ts';
 import { createPanels } from '../ui/panels.ts';
 import { setupBuild3d } from './build/build3d.ts';
 import { setupAvatar3d } from './charMaker/avatar3d.ts';
@@ -25,13 +26,18 @@ import { createHud } from './core/hud.ts';
 import { attachInput, type Screen } from './core/input.ts';
 import { addLamps, createStage } from './core/stage.ts';
 import { prefixedStorage } from './core/storage3d.ts';
+import { setupBlockPlay3d } from './game/blockPlay3d.ts';
 import { setupCatalog3d } from './game/catalog3d.ts';
 import { setupInventory3d, type Inventory3d } from './game/inventory3d.ts';
+import { setupLake3d } from './game/lakePlay3d.ts';
 import { setupPlaces3d } from './game/places3d.ts';
 import { flames, U } from './kit.ts';
+import { buildFarmWorld } from './outdoors/farmScene.ts';
+import { buildLakeWorld } from './outdoors/lakeScene.ts';
 import { OwnAvatar3d } from './people/ownAvatar.ts';
 import { RoomView3d } from './room/roomView.ts';
 import { setupTavernLife3d } from './tavern/tavernLife3d.ts';
+import { registerWorld } from './world.ts';
 
 /** Room for the HUD around the first view (CSS px): the right button column, the top line, the hotbar. */
 const FREE_RIGHT = 68;
@@ -52,8 +58,14 @@ async function start(): Promise<void> {
 
   const stage = createStage(host, new THREE.Vector3(room.w / U / 2, 0.6, room.h / U / 2));
   addLamps(stage, room.w / U, room.h / U);
+  // Outdoor kinds build their own ground (no tavern building): the farm and the lakeside.
+  registerWorld(['farm'], buildFarmWorld);
+  registerWorld(['lakeside'], buildLakeWorld);
   const view = new RoomView3d(stage.scene, room, items);
-  stage.onNight((n) => (view.world.windowGlass.emissiveIntensity = n ? 1.3 : 0.15));
+  stage.onNight((n) => {
+    view.world.windowGlass.emissiveIntensity = n ? 1.3 : 0.15;
+    view.world.night?.(n);
+  });
   const self = avatars[0];
   const me = new OwnAvatar3d(stage.scene, self!.look, { x: self!.x, y: self!.y });
   const rig = createCameraRig({ x: room.w / U / 2, z: room.h / U / 2 });
@@ -80,6 +92,7 @@ async function start(): Promise<void> {
   rig.setBounds(room.w / U, room.h / U);
 
   const panels = createPanels();
+  const popups = createGainPopups(ui, true);
   let gold = 0;
   const hud = createHud(ui, {
     turn: (d) => rig.turn(d),
@@ -139,6 +152,24 @@ async function start(): Promise<void> {
   });
   build.setItems(await api.getItems());
   hud.addButton(build.build.button);
+
+  // Blocks and plants (every room but the lakeside): place, stack, punch, plant, harvest, splice.
+  const blocks = setupBlockPlay3d({
+    api,
+    ui,
+    parent: stage.scene,
+    canvas: stage.canvas,
+    me,
+    toast: hud.toast,
+    popups,
+    rayAt,
+    groundPoint: (r) => view.groundPoint(r),
+    items: () => view.items,
+    roomChanged: (r) => (view.room = r),
+    bagChanged: () => void invRef?.refresh(),
+    busy: () => build.busy || panels.open !== null,
+  });
+  blocks.setRoom(room);
   setupAvatar3d({ api, ui, panels, me, look: self!.look, addButton: (b) => hud.addBeforeMore(b) });
 
   let catalog: ReturnType<typeof setupCatalog3d> | null = null;
@@ -151,8 +182,8 @@ async function start(): Promise<void> {
     info: hud.info,
     room: () => view.room,
     startPlacing: (id) => build.startPlacing(id),
-    // Blocks and seeds: the outdoors worker's hook (three/blocks/); not in the 3D rooms yet.
-    selectMaterial: () => false,
+    // Blocks and seeds go to the block play (three/game/blockPlay3d.ts).
+    selectMaterial: (id) => blocks.select(id),
     onPlayer: (p) => {
       gold = p.wallet.gold;
       hud.setGold(gold);
@@ -187,6 +218,8 @@ async function start(): Promise<void> {
     me,
     gold: () => gold,
     opened: async (state, next) => {
+      blocks.setRoom(state.room);
+      view.world.night?.(stage.night);
       build.setRoom(state.room);
       build.setItems(next);
       hud.showOpenSign(state.room.kind === 'shop');
@@ -196,6 +229,9 @@ async function start(): Promise<void> {
     },
   });
   places.register(['shop'], tavern);
+  const lake = setupLake3d({ api, ui, scene: stage.scene, me, toast: hud.toast, popups, afterChange: () => void invRef?.refresh() });
+  places.register(['lakeside'], lake);
+  places.register(['farm'], places.seats);
   hud.showOpenSign(view.room.kind === 'shop');
   if (game.notice) hud.toast(game.notice);
 
@@ -208,22 +244,34 @@ async function start(): Promise<void> {
     void api.walk(p).then((path) => path && me.follow(path, null, ring));
   };
   /** Who owns the press now: the pour or building. */
-  let owner: 'pour' | 'build' | null = null;
+  let owner: 'pour' | 'build' | 'lake' | 'blocks' | null = null;
   attachInput(stage.canvas, {
     press: (at) => {
       owner = null;
+      blocks.pressEnded();
       if (view.room.kind === 'shop' && tavern.pour.control.claims(at)) {
         tavern.pour.control.down(at);
         owner = 'pour';
       } else if (build.press(at)) owner = 'build';
+      else if (view.room.kind === 'lakeside') {
+        const r = rayAt(at);
+        if (lake.press(at, r, view.groundPoint(r))) owner = 'lake';
+      } else if (blocks.press(at)) owner = 'blocks';
       return owner !== null;
     },
     move: (at) => {
       if (owner === 'build') build.move(at);
+      if (owner === 'blocks') blocks.move(at);
+      if (owner === 'lake') {
+        const r = rayAt(at);
+        lake.move(at, r, view.groundPoint(r));
+      }
     },
     release: (at, tap) => {
       if (owner === 'pour') tavern.pour.control.up();
       if (owner === 'build') build.release(at, tap);
+      if (owner === 'blocks') blocks.release();
+      if (owner === 'lake') lake.release();
       owner = null;
     },
     blocked: () => panels.open !== null,
@@ -234,12 +282,16 @@ async function start(): Promise<void> {
       const r = rayAt(at);
       const ground = view.groundPoint(r);
       if (places.current.tap(r, ground)) return;
+      if (blocks.tap(at)) return;
       if (places.tapDoor(r, ground)) return;
       holdCell = '';
       walkTo(at, true);
     },
     hold: (at) => {
       if (build.busy) return;
+      // A press on the pond never hold-walks (a tap casts); with a block selected a hold places a line.
+      if (view.room.kind === 'lakeside' && lake.waterAt(view.groundPoint(rayAt(at)))) return;
+      if (blocks.holdPlace(at)) return;
       const p = view.floorPoint(rayAt(at));
       if (!p) return;
       const cell = `${Math.floor(p.x / BUILD_CELL)}:${Math.floor(p.y / BUILD_CELL)}`;
@@ -259,7 +311,7 @@ async function start(): Promise<void> {
   });
 
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
-  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { api, tavern, rig, me, build, inventory, places, view } });
+  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { api, tavern, rig, me, build, inventory, places, view, blocks, lake, stage } });
 
   // ---------- Frame loop ----------
   let last = performance.now();
@@ -274,6 +326,9 @@ async function start(): Promise<void> {
     const g = rig.ground();
     places.current.update(dt, t, Math.atan2(g.x, g.z));
     build.update();
+    blocks.update(dt, t);
+    const head = rig.toScreen(new THREE.Vector3(me.c.root.position.x, 2.2, me.c.root.position.z));
+    popups.update(head);
     for (const f of flames) {
       const k = 0.88 + Math.sin(t * 11 + f.phase) * 0.08 + Math.sin(t * 23 + f.phase * 2) * 0.05;
       f.mesh.scale.set(1, k * 1.08, 1);

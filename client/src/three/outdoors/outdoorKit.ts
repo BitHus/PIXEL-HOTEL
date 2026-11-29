@@ -28,9 +28,10 @@ export function leafyTree(s = 1, tone = 0): THREE.Group {
 
 /** Grass tufts as ONE instanced mesh: a few blades per given spot. */
 export function tuftMesh(spots: readonly { x: number; z: number; k: number }[]): THREE.InstancedMesh {
-  const geo = new THREE.ConeGeometry(0.05, 0.22, 4);
-  geo.translate(0, 0.11, 0);
-  const m = new THREE.InstancedMesh(geo, mat('green'), Math.max(1, spots.length * 3));
+  const geo = new THREE.ConeGeometry(0.04, 0.18, 4);
+  geo.translate(0, 0.09, 0);
+  // White base: the instance colours are the blade colours (a green base would darken them to black at night).
+  const m = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ roughness: 0.9 }), Math.max(1, spots.length * 3));
   const mx = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const e = new THREE.Euler();
@@ -130,4 +131,97 @@ export class Fireflies {
       d.m.scale.setScalar(Math.max(0.05, Math.sin(t * 1.7 + d.ph)));
     }
   }
+}
+
+/** ONE instanced mesh from a list of matrices (and optional colours): many equal pieces = one draw call. */
+export function instanced(geo: THREE.BufferGeometry, material: THREE.Material | THREE.Material[], list: readonly THREE.Matrix4[], colours?: readonly string[], shadow = true): THREE.InstancedMesh {
+  const m = new THREE.InstancedMesh(geo, material, Math.max(1, list.length));
+  list.forEach((mx, i) => {
+    m.setMatrixAt(i, mx);
+    const c = colours?.[i];
+    if (c) m.setColorAt(i, new THREE.Color(c));
+  });
+  m.count = list.length;
+  m.castShadow = shadow;
+  m.receiveShadow = true;
+  return m;
+}
+
+const tmpQ = new THREE.Quaternion();
+const tmpE = new THREE.Euler();
+/** A matrix: position, a turn around y (and an optional tilt), a scale. */
+export function placeAt(x: number, y: number, z: number, sx = 1, sy = sx, sz = sx, yaw = 0, tilt = 0): THREE.Matrix4 {
+  tmpE.set(tilt, yaw, 0);
+  tmpQ.setFromEuler(tmpE);
+  return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), tmpQ, new THREE.Vector3(sx, sy, sz));
+}
+
+/**
+ * The little island around an outdoor room: a grass ring flush with the ground (y = top) with a hole the size of the room
+ * (w x h units, from 0,0), its earth side and a rocky underside. Returns the radius.
+ */
+export function islandAround(p: THREE.Object3D, w: number, h: number, top = -0.01, extra = 4): number {
+  const cx = w / 2;
+  const cz = h / 2;
+  const radius = Math.hypot(cx, cz) + extra;
+  const shape = new THREE.Shape();
+  shape.absarc(cx, -cz, radius, 0, Math.PI * 2, false);
+  const hole = new THREE.Path();
+  // Shape y = -z (the ring is turned flat below).
+  hole.moveTo(0, 0);
+  hole.lineTo(0, -h);
+  hole.lineTo(w, -h);
+  hole.lineTo(w, 0);
+  hole.lineTo(0, 0);
+  shape.holes.push(hole);
+  const geo = new THREE.ShapeGeometry(shape, 48);
+  geo.rotateX(-Math.PI / 2);
+  const ring = new THREE.Mesh(geo, mat('green'));
+  ring.position.y = top;
+  ring.receiveShadow = true;
+  p.add(ring);
+  const side = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius - 0.3, 0.7, 48, 1, true), mat('walnut'));
+  side.position.set(cx, top - 0.35, cz);
+  p.add(side);
+  cyl(p, radius - 0.3, radius * 0.45, 3, 'walnut', cx, top - 3.7, cz, 12);
+  cyl(p, radius * 0.45, 0.2, 2.2, 'outline', cx, top - 5.9, cz, 9);
+  return radius;
+}
+
+/** Round trees as TWO instanced meshes (trunks, crowns): for the scenery around a place, never chopped. */
+export function forest(spots: readonly { x: number; z: number; s: number }[], salt = 0): THREE.Group {
+  const g = new THREE.Group();
+  const trunks: THREE.Matrix4[] = [];
+  const crowns: THREE.Matrix4[] = [];
+  const tones: string[] = [];
+  const leaf = [hex('green'), hex('forest'), hex('pine'), hex('lime')];
+  spots.forEach((t, i) => {
+    trunks.push(placeAt(t.x, 0.5 * t.s, t.z, t.s, t.s, t.s));
+    const blobs = [[0, 1.45, 0, 0.62], [0.38, 1.2, 0.2, 0.45], [-0.3, 1.85, -0.1, 0.42]] as const;
+    blobs.forEach(([dx, dy, dz, r], b) => {
+      crowns.push(placeAt(t.x + dx * t.s, dy * t.s, t.z + dz * t.s, r * t.s));
+      tones.push(leaf[Math.floor(hash2(i, b, salt) * leaf.length)]!);
+    });
+  });
+  const trunkGeo = new THREE.CylinderGeometry(0.13, 0.2, 1, 7);
+  g.add(instanced(trunkGeo, mat('walnut'), trunks));
+  g.add(instanced(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 0.85 }), crowns, tones));
+  return g;
+}
+
+/** Spots on the island ring (outside the room rectangle with a margin), seeded: trees near the rim, tufts and rocks between. */
+export function ringSpots(w: number, h: number, radius: number, n: number, salt: number, keep: (x: number, z: number) => boolean = () => true): { x: number; z: number; k: number }[] {
+  const out: { x: number; z: number; k: number }[] = [];
+  const cx = w / 2;
+  const cz = h / 2;
+  for (let i = 0; i < n * 4 && out.length < n; i++) {
+    const a = hash2(i, 7, salt) * Math.PI * 2;
+    const d = Math.sqrt(hash2(i, 9, salt)) * (radius - 0.6);
+    const x = cx + Math.cos(a) * d;
+    const z = cz + Math.sin(a) * d;
+    if (x > -0.8 && x < w + 0.8 && z > -0.8 && z < h + 0.8) continue;
+    if (!keep(x, z)) continue;
+    out.push({ x, z, k: hash2(i, 11, salt) });
+  }
+  return out;
 }

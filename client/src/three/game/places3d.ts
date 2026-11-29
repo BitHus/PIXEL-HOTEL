@@ -148,6 +148,8 @@ export function setupPlaces3d(h: Places3dHooks) {
     });
 
   return {
+    /** The default place (seats: sit, lie): farm and other places fall back on it. */
+    seats,
     /** A place for these room kinds (the tavern; later farm, lakeside). */
     register(kinds: readonly RoomKind[], place: Place3d) {
       for (const k of kinds) places.set(k, place);

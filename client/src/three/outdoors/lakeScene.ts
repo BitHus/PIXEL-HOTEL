@@ -1,0 +1,207 @@
+// 3D LAKESIDE ground (room kind 'lakeside'): the terrain from the shared pond grid (lakeLayout terrainAt over LAKE_LEVELS: grass,
+// sand, shallow, deep), a water plane that drifts, the pier (LAKE_PIER), bushes (LAKE_BUSHES), the pond decor (LAKE_POND_DECOR: reeds,
+// rocks, rowboat, lantern), lily pads on open water, fireflies at night and the island. The trees (chop, fall, stump, regrow) and
+// the bobber belong to the place (game/lakePlay3d.ts) because they change. Instanced where it repeats. No rules here.
+import * as THREE from 'three';
+import { doorX, doorY, isPierCell, isWaterCell, LAKE_BUSHES, LAKE_COLS, LAKE_PIER, LAKE_POND_DECOR, LAKE_ROWS, terrainAt, type Room } from '@pixel-hotel/shared';
+import { ball, box, cyl, hex, mat, matLook, U } from '../kit.ts';
+import type { World } from '../world.ts';
+import { Fireflies, Flyers, forest, hash2, instanced, islandAround, placeAt, ringSpots, tuftMesh } from './outdoorKit.ts';
+
+/** The water surface height (units); the pond floor dips below it. */
+export const WATER_Y = -0.14;
+
+/** Ground height for a terrain level (0 grass .. 3 deep): flat land, a soft shore, a dipping pond floor. */
+export function groundY(level: number): number {
+  if (level <= 1) return -0.03 * level;
+  return -0.03 - (level - 1) * 0.34;
+}
+
+const GRASS = new THREE.Color(hex('green'));
+const SAND = new THREE.Color(hex('sand'));
+const WET = new THREE.Color('#8a7356');
+const DEEP = new THREE.Color(hex('navy'));
+
+function terrainColour(level: number, out: THREE.Color): THREE.Color {
+  if (level < 0.55) return out.copy(GRASS);
+  if (level < 1.2) return out.copy(GRASS).lerp(SAND, Math.min(1, (level - 0.55) / 0.4));
+  if (level < 2.2) return out.copy(SAND).lerp(WET, (level - 1.2) / 1);
+  return out.copy(WET).lerp(DEEP, Math.min(1, (level - 2.2) / 0.8));
+}
+
+export function buildLakeWorld(room: Room): World {
+  const group = new THREE.Group();
+  const w = room.w / U;
+  const h = room.h / U;
+
+  // Terrain: a height field, 4 quads per cell, vertex colours.
+  const seg = 4;
+  const geo = new THREE.PlaneGeometry(w, h, Math.round(w * seg), Math.round(h * seg)).rotateX(-Math.PI / 2);
+  geo.translate(w / 2, 0, h / 2);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  const colours = new Float32Array(pos.count * 3);
+  const c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    const level = terrainAt({ x: Math.min(LAKE_COLS * U - 0.01, x * U), y: Math.min(LAKE_ROWS * U - 0.01, z * U) });
+    pos.setY(i, groundY(level));
+    terrainColour(level, c);
+    const n = 0.94 + hash2(Math.round(x * 4), Math.round(z * 4), 7) * 0.1;
+    colours.set([c.r * n, c.g * n, c.b * n], i * 3);
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colours, 3));
+  geo.computeVertexNormals();
+  const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }));
+  ground.receiveShadow = true;
+  group.add(ground);
+
+  // Water: one see-through plane over the pond's box, a slow shimmer.
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  let z0 = Infinity;
+  let z1 = -Infinity;
+  const lilies: THREE.Matrix4[] = [];
+  const lilyTones: string[] = [];
+  for (let r = 0; r < LAKE_ROWS; r++) {
+    for (let col = 0; col < LAKE_COLS; col++) {
+      if (!isWaterCell(col, r)) continue;
+      x0 = Math.min(x0, col);
+      x1 = Math.max(x1, col + 1);
+      z0 = Math.min(z0, r);
+      z1 = Math.max(z1, r + 1);
+      if (!isPierCell(col, r) && hash2(col, r, 13) < 0.22) {
+        lilies.push(placeAt(col + 0.25 + hash2(col, r, 14) * 0.5, WATER_Y + 0.012, r + 0.25 + hash2(col, r, 15) * 0.5, 0.16 + hash2(col, r, 16) * 0.08, 1, 0.16 + hash2(col, r, 16) * 0.08, hash2(col, r, 17) * 6));
+        lilyTones.push(hash2(col, r, 18) > 0.7 ? hex('lime') : hex('green'));
+      }
+    }
+  }
+  const waterMat = new THREE.MeshStandardMaterial({ color: hex('cyan'), transparent: true, opacity: 0.72, roughness: 0.15, metalness: 0.1, depthWrite: false });
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 + 1.4, z1 - z0 + 1.4).rotateX(-Math.PI / 2), waterMat);
+  water.position.set((x0 + x1) / 2, WATER_Y, (z0 + z1) / 2);
+  water.renderOrder = 1;
+  group.add(water);
+  if (lilies.length > 0) {
+    const pad = new THREE.CylinderGeometry(1, 1, 0.02, 9, 1, false, 0.4, Math.PI * 2 - 0.6);
+    group.add(instanced(pad, new THREE.MeshStandardMaterial({ roughness: 0.8 }), lilies, lilyTones, false));
+  }
+
+  // The pier: planks across, posts into the water, a step at the shore.
+  const px = LAKE_PIER.x / U;
+  const pz = LAKE_PIER.y / U;
+  const pw = LAKE_PIER.w / U;
+  const pd = LAKE_PIER.h / U;
+  const planks: THREE.Matrix4[] = [];
+  const tones: string[] = [];
+  for (let i = 0; i < pw * 3; i++) {
+    planks.push(placeAt(px + (i + 0.5) / 3, 0.06, pz + pd / 2, 1, 1, 1, 0));
+    tones.push(i % 3 === 1 ? '#a0603e' : hex('oak'));
+  }
+  group.add(instanced(new THREE.BoxGeometry(0.31, 0.07, pd + 0.1), new THREE.MeshStandardMaterial({ roughness: 0.85 }), planks, tones));
+  const posts: THREE.Matrix4[] = [];
+  for (let i = 0; i <= pw; i += 1.25) for (const dz of [0.04, pd - 0.04]) posts.push(placeAt(px + Math.min(pw - 0.05, i + 0.05), -0.3, pz + dz, 1));
+  group.add(instanced(new THREE.CylinderGeometry(0.06, 0.07, 0.8, 6), mat('walnut'), posts));
+
+  // Bushes: three blobs each, one instanced mesh.
+  const bushes: THREE.Matrix4[] = [];
+  const bushTones: string[] = [];
+  LAKE_BUSHES.forEach((b, i) => {
+    const x = b.x / U;
+    const z = b.y / U - 0.15;
+    for (const [dx, dy, dz, r] of [[0, 0.22, 0, 0.34], [0.24, 0.16, 0.08, 0.24], [-0.22, 0.17, 0.06, 0.25]] as const) {
+      bushes.push(placeAt(x + dx, dy, z + dz, r, r * 0.85, r));
+      bushTones.push(hash2(i, Math.round(dx * 10), 3) > 0.5 ? hex('forest') : hex('green'));
+    }
+    if (i % 3 === 0) {
+      bushes.push(placeAt(x + 0.1, 0.42, z + 0.2, 0.05));
+      bushTones.push(hex('red'));
+    }
+  });
+  group.add(instanced(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 0.85 }), bushes, bushTones));
+
+  // Pond decor.
+  const reeds: THREE.Matrix4[] = [];
+  let lantern: THREE.PointLight | null = null;
+  for (const d of LAKE_POND_DECOR) {
+    const x = d.x / U;
+    const z = d.y / U;
+    if (d.kind === 'reeds') {
+      for (let i = 0; i < 7; i++) reeds.push(placeAt(x + (hash2(i, 1, d.x) - 0.5) * 0.5, -0.05, z - 0.2 + (hash2(i, 2, d.x) - 0.5) * 0.3, 1, 0.7 + hash2(i, 3, d.x) * 0.6, 1, 0, (hash2(i, 4, d.x) - 0.5) * 0.3));
+    } else if (d.kind === 'rocks') {
+      ball(group, 0.22, 'steel', x, 0.04, z - 0.2, 0).scale.y = 0.6;
+      ball(group, 0.14, 'slate', x + 0.22, 0.02, z - 0.1, 0).scale.y = 0.7;
+    } else if (d.kind === 'rowboat') {
+      const boat = new THREE.Group();
+      boat.position.set(x, WATER_Y, z - 0.4);
+      boat.rotation.y = 0.5;
+      box(boat, 1.5, 0.22, 0.6, 'walnut', 0, -0.06, 0, 0.12);
+      box(boat, 1.3, 0.05, 0.44, 'oak', 0, 0.1, 0, 0.02);
+      box(boat, 0.1, 0.05, 0.5, 'walnut', 0, 0.16, 0, 0.01);
+      cyl(boat, 0.025, 0.025, 1.0, 'oak', 0.3, 0.14, 0.2, 5).rotation.z = 1.2;
+      group.add(boat);
+      boat.userData.bob = true;
+    } else {
+      cyl(group, 0.05, 0.06, 1.5, 'walnut', x, 0, z - 0.05, 6);
+      box(group, 0.2, 0.24, 0.2, matLook('gold', { glow: 1.6 }), x, 1.3, z - 0.05, 0.03);
+      box(group, 0.26, 0.05, 0.26, 'ink', x, 1.54, z - 0.05, 0.01);
+      lantern = new THREE.PointLight(hex('orange'), 0, 5, 1.6);
+      lantern.position.set(x, 1.4, z + 0.1);
+      group.add(lantern);
+    }
+  }
+  if (reeds.length > 0) {
+    const reed = new THREE.CylinderGeometry(0.012, 0.02, 0.7, 4);
+    reed.translate(0, 0.35, 0);
+    group.add(instanced(reed, mat('forest'), reeds));
+    group.add(instanced(new THREE.CapsuleGeometry(0.03, 0.08, 2, 5), mat('walnut'), reeds.map((m) => m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0.7, 0)))));
+  }
+
+  // The island, scenery trees, a path from the door.
+  const doorCx = doorX(room) / U;
+  const doorZ = doorY(room) / U;
+  const radius = islandAround(group, w, h, 0);
+  const outside = ringSpots(w, h, radius, 70, 53, (x, z) => !(Math.abs(x - doorCx) < 1.3 && z > doorZ));
+  group.add(forest(outside.filter((s) => s.k > 0.7).map((s) => ({ x: s.x, z: s.z, s: 0.7 + s.k * 0.5 })), 9));
+  group.add(tuftMesh(outside.filter((s) => s.k <= 0.7)));
+  // Tufts on the land inside (not on sand or water).
+  const inner: { x: number; z: number; k: number }[] = [];
+  for (let r = 0; r < h; r++) {
+    for (let col = 0; col < w; col++) {
+      const k = hash2(col, r, 61);
+      if (k > 0.3) continue;
+      const x = col + 0.2 + hash2(col, r, 62) * 0.6;
+      const z = r + 0.2 + hash2(col, r, 63) * 0.6;
+      if (terrainAt({ x: x * U, y: z * U }) < 0.4) inner.push({ x, z, k });
+    }
+  }
+  group.add(tuftMesh(inner));
+
+  const dragonflies = new Flyers([{ x: (x0 + x1) / 2, z: (z0 + z1) / 2 }, { x: x0 + 2, z: z1 - 1 }], [hex('sky'), hex('cyan')], 2.4, 0.55);
+  const fireflies = new Fireflies({ x0: 0, z0: 0, x1: w, z1: h }, 18, 8);
+  group.add(dragonflies.group, fireflies.group);
+  let isNight = true;
+  const boat = group.children.find((o) => o.userData.bob === true);
+
+  return {
+    group,
+    floor: [ground],
+    windowGlass: new THREE.MeshStandardMaterial(),
+    cutaway() {},
+    animate(t) {
+      waterMat.opacity = 0.72 + Math.sin(t * 0.8) * 0.04;
+      waterMat.color.setHSL(0.56, 0.62, 0.4 + Math.sin(t * 0.5) * 0.025);
+      if (boat) {
+        boat.position.y = WATER_Y + Math.sin(t * 1.2) * 0.02;
+        boat.rotation.z = Math.sin(t * 0.9) * 0.03;
+      }
+      if (isNight) fireflies.update(t);
+      else dragonflies.update(t);
+    },
+    night(n) {
+      isNight = n;
+      fireflies.group.visible = n;
+      dragonflies.group.visible = !n;
+      if (lantern) lantern.intensity = n ? 4 : 0;
+    },
+  };
+}

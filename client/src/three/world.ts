@@ -1,6 +1,6 @@
 // 3D test: the building (floor, cut-away walls, decor) and the little island around it, from the shared room data.
 import * as THREE from 'three';
-import { BUILD_CELL, doorX, doorY, rectInsideFloor, roomAnnex, type Room } from '@pixel-hotel/shared';
+import { BUILD_CELL, doorX, doorY, rectInsideFloor, roomAnnex, type Room, type RoomKind } from '@pixel-hotel/shared';
 import { ball, box, cyl, flame, hex, mat, pixelTexture, U } from './kit.ts';
 import { barrel } from './models.ts';
 
@@ -21,6 +21,14 @@ export interface World {
   cutaway(camX: number, camZ: number, dt: number): void;
   animate(t: number): void;
   windowGlass: THREE.MeshStandardMaterial;
+  /** Optional: night (true) or day changed (outdoor fireflies, lanterns). */
+  night?(on: boolean): void;
+}
+
+/** OUTDOOR kinds (farm, lakeside) build their own ground instead of the tavern building (outdoors/farmScene.ts, lakeScene.ts). */
+const OUTDOOR = new Map<RoomKind, (room: Room) => World>();
+export function registerWorld(kinds: readonly RoomKind[], build: (room: Room) => World): void {
+  for (const k of kinds) OUTDOOR.set(k, build);
 }
 
 const planks = pixelTexture(64, (g, rnd) => {
@@ -88,6 +96,8 @@ function tree(p: THREE.Object3D, x: number, z: number, s: number): THREE.Group {
 }
 
 export function buildWorld(room: Room): World {
+  const outdoor = OUTDOOR.get(room.kind);
+  if (outdoor) return outdoor(room);
   const group = new THREE.Group();
   const floor: THREE.Mesh[] = [];
   const walls: Wall[] = [];

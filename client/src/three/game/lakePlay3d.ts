@@ -1,0 +1,473 @@
+// THE LAKESIDE in 3D play (the 3D port of lakeside/lakesideScreen.ts): the 8 trees (tap or hold to chop: walk next to it, swing at
+// the axe cooldown, a shake per hit, a fall, a stump that grows back through a sapling, from LakesideView), and FISHING (tap the water:
+// walk to the cast spot the API picks, cast, the bobber floats, nibbles and goes UNDER on a bite; then the reel in the 2D fish bar,
+// ui/fishBar.ts). While the line is out a press anywhere on the room is the reel press (press = hook / push the box, release = let go),
+// like the pour. The session runs in shared/src/fishing.ts through the GameAPI (fishStart / fishStep / fishStop). No rules here.
+import * as THREE from 'three';
+import {
+  bobberState, CHOP_REACH_PX, FISH_TICK_MS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS,
+  treeAnchor, treeAt, treeStand, type FishInput, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type Rank, type Room,
+} from '@pixel-hotel/shared';
+import { HoldControl } from '../../input/holdControl.ts';
+import { createFishBar, type ReelView } from '../../ui/fishBar.ts';
+import type { GainPopups } from '../../ui/gainPopups.ts';
+import type { Toast } from '../../ui/toast.ts';
+import type { Screen } from '../core/input.ts';
+import { ball, box, cyl, mat, U } from '../kit.ts';
+import { leafyTree } from '../outdoors/outdoorKit.ts';
+import { WATER_Y } from '../outdoors/lakeScene.ts';
+import type { OwnAvatar3d } from '../people/ownAvatar.ts';
+import type { Place3d } from './places3d.ts';
+
+const SHAKE_MS = 220;
+const FALL_MS = 520;
+const SAPLING_PART = 0.3;
+const CAST_MS = 420;
+/** The axe stays in the hand this long after a swing. */
+const AXE_MS = 900;
+
+type TreeLook = 'tree' | 'stump' | 'sapling';
+interface Tree3d {
+  root: THREE.Group;
+  tree: THREE.Group;
+  stump: THREE.Group;
+  sapling: THREE.Group;
+  look: TreeLook | null;
+  shake: number;
+  fall: number;
+}
+
+export interface Lake3dHooks {
+  api: GameAPI;
+  ui: HTMLElement;
+  scene: THREE.Object3D;
+  me: OwnAvatar3d;
+  toast: Toast;
+  popups: GainPopups;
+  /** The bag and the Book changed. */
+  afterChange(): void;
+}
+
+const yawTo = (from: Point, to: Point): number => Math.atan2(to.x - from.x, to.y - from.y);
+
+export function setupLake3d(h: Lake3dHooks) {
+  const { api, me, toast } = h;
+  const group = new THREE.Group();
+  let lake: LakesideView | null = null;
+  let readAt = 0;
+  let active = false;
+
+  // ---------- Trees ----------
+  const trees: Tree3d[] = Array.from({ length: TREE_COUNT }, (_, i) => {
+    const a = treeAnchor(i);
+    const root = new THREE.Group();
+    root.position.set(a.x / U, 0, a.y / U - 0.25);
+    root.userData.tree = i;
+    const tree = leafyTree(0.95 + (i % 3) * 0.12, i);
+    const stump = new THREE.Group();
+    cyl(stump, 0.2, 0.24, 0.26, 'walnut', 0, 0, 0, 8);
+    cyl(stump, 0.17, 0.17, 0.02, 'tan', 0, 0.26, 0, 8);
+    const sapling = new THREE.Group();
+    cyl(sapling, 0.2, 0.24, 0.2, 'walnut', 0, 0, 0, 8);
+    cyl(sapling, 0.03, 0.04, 0.5, 'oak', 0.05, 0.2, 0, 5);
+    ball(sapling, 0.16, 'lime', 0.05, 0.78, 0, 1);
+    root.add(tree, stump, sapling);
+    group.add(root);
+    return { root, tree, stump, sapling, look: null, shake: 0, fall: 0 };
+  });
+  const regrowLeft = (i: number): number | null => {
+    const t = lake?.trees[i];
+    if (!t || t.regrowInMs === null) return null;
+    const left = t.regrowInMs - (performance.now() - readAt);
+    return left > 0 ? left : null;
+  };
+  const lookOf = (i: number): TreeLook => {
+    const left = regrowLeft(i);
+    return left === null ? 'tree' : left <= TREE_REGROW_MS * SAPLING_PART ? 'sapling' : 'stump';
+  };
+  const setLake = (v: LakesideView): void => {
+    lake = v;
+    readAt = performance.now();
+  };
+  const pickTree = (ray: THREE.Raycaster, ground: Point | null): number | null => {
+    let o: THREE.Object3D | null = ray.intersectObjects(trees.map((t) => t.root), true)[0]?.object ?? null;
+    while (o && o.userData.tree === undefined) o = o.parent;
+    if (o) return o.userData.tree as number;
+    return ground ? treeAt(ground) : null;
+  };
+
+  let axeUntil = 0;
+  const walkTo = async (p: Point): Promise<boolean> => {
+    const path = await api.walk(p);
+    if (!path) return false;
+    me.follow(path, null, false);
+    return true;
+  };
+  const near = (i: number): boolean => {
+    const a = treeAnchor(i);
+    return Math.hypot(me.pos.x - a.x, me.pos.y - a.y) <= CHOP_REACH_PX;
+  };
+
+  /** One swing. 'go' = hold on, 'stop' = felled or not choppable, 'walk' = walking to the tree first. */
+  const swing = async (i: number): Promise<'go' | 'stop' | 'walk'> => {
+    const r = await api.chopTree(i);
+    if (!r) {
+      const ok = await walkTo(treeStand(i));
+      return ok ? 'walk' : 'stop';
+    }
+    setLake(r.lakeside);
+    if (r.gains.length > 0) h.popups.show(r.gains);
+    if (r.kind === 'cooldown') return 'go';
+    if (r.kind === 'regrowing') {
+      toast('This tree grows back later.');
+      return 'stop';
+    }
+    me.c.face(yawTo(me.pos, treeAnchor(i)));
+    me.c.hold('axe');
+    axeUntil = performance.now() + AXE_MS;
+    const t = trees[i]!;
+    t.shake = SHAKE_MS;
+    if (r.kind === 'felled') {
+      t.fall = FALL_MS;
+      for (const [id, qty] of Object.entries(r.loot ?? {}) as [MaterialId, number][]) {
+        const m = getMaterialType(id);
+        if (m.rank !== 'common') toast(`${m.name}! (${RANK_NAMES[m.rank]})`);
+        else if (qty > 0 && id !== 'wood') toast(`+${qty} ${m.name}`);
+      }
+      h.afterChange();
+    }
+    return r.kind === 'felled' ? 'stop' : 'go';
+  };
+  const holdSwing = async (i: number): Promise<'go' | 'stop' | 'walk'> => {
+    if (near(i)) return swing(i);
+    const ok = await walkTo(treeStand(i));
+    if (!ok) {
+      toast('There is no way to that tree.');
+      return 'stop';
+    }
+    return 'walk';
+  };
+  const hold = new HoldControl({
+    now: () => performance.now(),
+    walking: () => me.c.walking,
+    hit: async (t) => (t.kind === 'tree' ? holdSwing(t.index) : 'stop'),
+  });
+
+  // ---------- Fishing ----------
+  const bar = createFishBar(h.ui, { onHold: (on) => push(on ? 'press' : 'release'), onStop: () => stopFishing() });
+  const bobber = new THREE.Group();
+  ball(bobber, 0.07, 'red', 0, 0.03, 0, 1);
+  ball(bobber, 0.05, 'white', 0, 0.09, 0, 1);
+  cyl(bobber, 0.008, 0.008, 0.09, 'outline', 0, 0.12, 0, 4);
+  const bang = new THREE.Group();
+  box(bang, 0.07, 0.24, 0.07, mat('gold', 1.5), 0, 0.12, 0, 0.02);
+  box(bang, 0.07, 0.07, 0.07, mat('gold', 1.5), 0, 0, 0, 0.02);
+  bang.position.y = 0.45;
+  bobber.add(bang);
+  bobber.visible = false;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.16, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
+  const LINE_N = 16;
+  const lineGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(LINE_N * 3), 3));
+  const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xead4aa, transparent: true, opacity: 0.85 }));
+  line.frustumCulled = false;
+  line.visible = false;
+  group.add(bobber, ring, line);
+
+  let session: FishSession | null = null;
+  let target: Point | null = null;
+  let casting = false;
+  let stepping = false;
+  let acc = 0;
+  let queue: FishInput[] = [];
+  let prevReel: ReelView | null = null;
+  let curReel: ReelView | null = null;
+  let curAt = 0;
+  let lastTimeMs = -1;
+  let earlyAt: number | null = null;
+  let castAge: number | null = null;
+  let ringAge = 99;
+  let gen = 0;
+
+  function push(t: 'press' | 'release' | 'tap'): void {
+    if (session) queue.push({ t });
+  }
+  function endFishing(): void {
+    session = null;
+    target = null;
+    casting = false;
+    stepping = false;
+    acc = 0;
+    queue = [];
+    prevReel = null;
+    curReel = null;
+    castAge = null;
+    bar.show(false);
+    bobber.visible = false;
+    line.visible = false;
+    bang.visible = false;
+    me.c.hold(null);
+  }
+  function stopFishing(): void {
+    if (!session && !casting) return;
+    gen++;
+    void api.fishStop();
+    endFishing();
+  }
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && active) stopFishing();
+  });
+
+  const tapWater = async (p: Point): Promise<void> => {
+    if (!fishRecastReady(earlyAt, performance.now())) return;
+    const plan = await api.castAt(p);
+    if (!plan) return toast('There is no way to the water there.');
+    const my = ++gen;
+    target = plan.bobber;
+    casting = true;
+    bar.show(true);
+    bar.set('wait', 'common');
+    me.c.hold('rod');
+    me.follow(plan.path, () => {
+      if (my !== gen) return;
+      me.c.face(yawTo(plan.spot, plan.bobber));
+      void api.fishStart().then((s) => {
+        if (my !== gen) return;
+        casting = false;
+        if (!s) return endFishing();
+        session = s;
+        acc = 0;
+        queue = [];
+        prevReel = null;
+        curReel = null;
+        lastTimeMs = -1;
+        bar.show(true);
+        bar.set('wait', s.rank);
+        castAge = 0;
+      });
+    }, false);
+  };
+
+  const reelNow = (): ReelView | undefined => {
+    if (!curReel) return undefined;
+    if (!prevReel) return curReel;
+    const k = Math.max(0, Math.min(1, (performance.now() - curAt) / FISH_TICK_MS));
+    const p = prevReel;
+    const c = curReel;
+    const mix = (a: number, b: number): number => a + (b - a) * k;
+    return { fishPos: mix(p.fishPos, c.fishPos), boxPos: mix(p.boxPos, c.boxPos), boxSize: c.boxSize, fill: mix(p.fill, c.fill) };
+  };
+
+  const apply = (s: FishSession, caught: { id: string; rank: Rank; cm: number | null; record: boolean } | null): void => {
+    session = s.phase === 'done' ? null : s;
+    if (s.phase === 'reel' && s.timeMs !== lastTimeMs) {
+      lastTimeMs = s.timeMs;
+      prevReel = curReel ?? { fishPos: s.fishPos, boxPos: s.boxPos, boxSize: s.boxSize, fill: s.fill };
+      curReel = { fishPos: s.fishPos, boxPos: s.boxPos, boxSize: s.boxSize, fill: s.fill };
+      curAt = performance.now();
+    }
+    if (s.phase !== 'reel') bar.set(s.phase, s.rank);
+    for (const e of s.events) {
+      if (e.t === 'bite') {
+        ringAge = 0;
+        try {
+          navigator.vibrate?.(40);
+        } catch {
+          // no haptics here
+        }
+      } else if (e.t === 'escaped') toast('It got away!');
+      else if (e.t === 'missed') toast('Too slow: the bobber came back up.');
+      else if (e.t === 'early') {
+        toast('Too early! Wait until the bobber goes under.');
+        earlyAt = performance.now();
+      }
+    }
+    if (s.phase !== 'done') return;
+    if (caught) {
+      const type = getCatchType(caught.id);
+      const size = caught.cm !== null ? ` ${caught.cm} cm` : '';
+      toast(`Caught: ${type.name}${size}${caught.record && caught.cm !== null ? ' (a new record!)' : ''}`);
+      me.c.gesture('cheer', 900);
+      h.afterChange();
+    }
+    endFishing();
+  };
+
+  const at3 = (p: Point, y: number): THREE.Vector3 => new THREE.Vector3(p.x / U, y, p.y / U);
+  /** The rod tip: in front of and above the avatar's right hand. */
+  const rodTip = (): THREE.Vector3 => {
+    const yaw = me.c.root.rotation.y;
+    return new THREE.Vector3(me.c.root.position.x + Math.sin(yaw) * 0.75 - Math.cos(yaw) * 0.12, 1.55, me.c.root.position.z + Math.cos(yaw) * 0.75 + Math.sin(yaw) * 0.12);
+  };
+  const drawLine = (from: THREE.Vector3, to: THREE.Vector3, sag: number): void => {
+    const a = lineGeo.attributes.position as THREE.BufferAttribute;
+    for (let i = 0; i < LINE_N; i++) {
+      const k = i / (LINE_N - 1);
+      a.setXYZ(i, from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k - Math.sin(k * Math.PI) * sag, from.z + (to.z - from.z) * k);
+    }
+    a.needsUpdate = true;
+    line.visible = true;
+  };
+
+  const updateFishing = (dtMs: number, t: number): void => {
+    ringAge += dtMs;
+    const rm = ring.material as THREE.MeshBasicMaterial;
+    rm.opacity = ringAge < 700 ? 0.8 * (1 - ringAge / 700) : 0;
+    ring.scale.setScalar(1 + ringAge / 200);
+    const s = session;
+    if (!s || !target) {
+      if (!casting) line.visible = false;
+      return;
+    }
+    const spot = at3(target, WATER_Y);
+    ring.position.set(spot.x, WATER_Y + 0.01, spot.z);
+    const st = bobberState(s);
+    let y = WATER_Y + Math.sin(t * 2.2) * 0.012;
+    if (st.look === 'nibble') y -= 0.03;
+    if (st.look === 'under') y -= 0.13 * Math.min(1, st.underFrac * 4);
+    let dx = 0;
+    if (st.look === 'reel') {
+      y += Math.sin(t * 18) * 0.025;
+      dx = Math.sin(t * 13) * 0.04;
+    }
+    bobber.visible = true;
+    bang.visible = s.phase === 'bite';
+    bang.scale.setScalar(1 + Math.sin(t * 14) * 0.1);
+    const tip = rodTip();
+    if (castAge !== null) {
+      castAge += dtMs;
+      const k = Math.min(1, castAge / CAST_MS);
+      bobber.position.lerpVectors(tip, spot, k);
+      bobber.position.y += Math.sin(k * Math.PI) * 0.9;
+      if (k >= 1) {
+        castAge = null;
+        ringAge = 0;
+      }
+    } else bobber.position.set(spot.x + dx, y, spot.z);
+    drawLine(tip, bobber.position.clone().add(new THREE.Vector3(0, 0.12, 0)), s.phase === 'reel' ? 0.02 : 0.18);
+    if (s.phase === 'reel') {
+      const r = reelNow();
+      bar.set('reel', s.rank, r);
+    }
+    acc += dtMs;
+    if (stepping) return;
+    stepping = true;
+    const inputs = queue.splice(0);
+    const dt = acc;
+    acc = 0;
+    const my = gen;
+    void api.fishStep(inputs, dt).then((u) => {
+      if (my !== gen) return;
+      stepping = false;
+      if (!u) return endFishing();
+      if (u.gains.length > 0) h.popups.show(u.gains);
+      apply(u.session, u.caught);
+    });
+  };
+
+  const place: Place3d & {
+    press(s: Screen, ray: THREE.Raycaster, ground: Point | null): boolean;
+    move(s: Screen, ray: THREE.Raycaster, ground: Point | null): void;
+    release(): void;
+    readonly fishing: boolean;
+    waterAt(p: Point | null): boolean;
+  } = {
+    get fishing() {
+      return session !== null || casting;
+    },
+    waterAt(p) {
+      return p !== null && treeAt(p) === null && isWater(p);
+    },
+    async enter(room: Room) {
+      if (room.kind !== 'lakeside') return;
+      active = true;
+      h.scene.add(group);
+      for (const t of trees) t.look = null;
+      setLake(await api.getLakeside());
+    },
+    leave() {
+      if (!active) return;
+      stopFishing();
+      hold.stop();
+      active = false;
+      h.scene.remove(group);
+    },
+    press(_s, ray, ground) {
+      if (!active) return false;
+      if (session) {
+        push('press');
+        return true;
+      }
+      if (casting) return false;
+      const i = pickTree(ray, ground);
+      if (i === null || regrowLeft(i) !== null) return false;
+      hold.start({ kind: 'tree', index: i });
+      return true;
+    },
+    move(_s, ray, ground) {
+      if (!hold.repeating) return;
+      const i = pickTree(ray, ground);
+      if (i !== null && regrowLeft(i) === null) hold.retarget({ kind: 'tree', index: i });
+    },
+    release() {
+      if (session) push('release');
+      hold.stop();
+    },
+    tap(ray, ground) {
+      if (!active) return false;
+      const i = pickTree(ray, ground);
+      if (i !== null) {
+        const left = regrowLeft(i);
+        if (left !== null) toast(`This tree grows back in ${Math.max(1, Math.ceil(left / 60_000))} min.`);
+        return true;
+      }
+      if (ground && place.waterAt(ground)) {
+        if (casting) stopFishing();
+        void tapWater(ground);
+        return true;
+      }
+      // Tapping elsewhere while the line waits to be cast: the walk is cancelled.
+      if (casting) stopFishing();
+      return false;
+    },
+    update(dt, t) {
+      if (!active) return;
+      const dtMs = dt * 1000;
+      hold.tick();
+      if (axeUntil > 0 && performance.now() > axeUntil && !session && !casting) {
+        axeUntil = 0;
+        me.c.hold(null);
+      }
+      trees.forEach((tr, i) => {
+        const look = lookOf(i);
+        if (tr.fall > 0) {
+          tr.fall = Math.max(0, tr.fall - dtMs);
+          const k = 1 - tr.fall / FALL_MS;
+          tr.tree.rotation.z = -(k * k) * (Math.PI / 2.1);
+          tr.tree.position.y = -k * 0.1;
+          tr.stump.visible = true;
+          if (tr.fall > 0) return;
+          tr.look = null;
+        }
+        if (tr.look !== look) {
+          tr.look = look;
+          tr.tree.visible = look === 'tree';
+          tr.tree.rotation.set(0, 0, 0);
+          tr.tree.position.y = 0;
+          tr.stump.visible = look === 'stump';
+          tr.sapling.visible = look === 'sapling';
+        }
+        if (tr.shake > 0) {
+          tr.shake = Math.max(0, tr.shake - dtMs);
+          tr.tree.rotation.x = Math.sin((1 - tr.shake / SHAKE_MS) * Math.PI * 5) * 0.06 * (tr.shake / SHAKE_MS);
+        } else if (look === 'tree') {
+          const crown = tr.tree.getObjectByName('crown');
+          if (crown) crown.rotation.z = Math.sin(t * 0.9 + i) * 0.025;
+        }
+      });
+      updateFishing(dtMs, t);
+    },
+  };
+  return place;
+}
+
+export type Lake3d = ReturnType<typeof setupLake3d>;
