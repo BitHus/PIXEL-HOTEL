@@ -45,6 +45,8 @@ Owner: "i want something cool looking like the credit, where you had a sack that
 - Replaces the "Kegs" proposal and the older "gold is not tradeable" line (manager's reading, CONFIRM). Gems stay bound, for packs.
 - BECAUSE GOLD IS EARNED ENDLESSLY: server-owned wallet and pieces before any trading (never client saves), a design pass for sources and sinks (limited items, rooms, upgrades, fees), measures against bots and alt accounts (trade unlock level, rate limits, trade log), inflation watched. LIMITED prices cost gold; they are ranked numbers the owner approves (a mixed hour earns about 245 to 375 gold today).
 
+## ECONOMY: newest proposal and research in docs/PLAN-3D-ECONOMY.md (read it before the economy sections below).
+
 ## HARD-TO-GET COINS (owner 29 Nov, newest)
 Owner: "diamond barrel membership could be earned with the hard to get coins (not gems) but its expensive. the coins can be bought with money eventually but also earned the hard way. that way the economy is healthy".
 DECIDED: membership costs hard-to-get coins, expensive; those coins are earnable the hard way and may be sold for money later; never gems.
