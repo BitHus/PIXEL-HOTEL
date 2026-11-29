@@ -1,5 +1,6 @@
 # PROJECT NEWS (every session and every worker reads the top 30
 
+2026-11-30 [coder ECON-1 GEMS EVERYDAY MONEY] owner-approved BALANCE PROPOSAL 1 built: gems are the everyday money (guests, tips, run coins, quests, every price; gem drops x4, packs x8, start 100 gems), gold = rare trade money (buying built but OFF), SAVE 45. 2D + 3D UI show gems (gold only when > 0); guest pay popups are gems. Ranked numbers changed = exactly the approved proposal. check exit 0 (2802 tests); seen headless 3D 360x780 + 1280x800 (HUD, catalog buy, guest pay). NOTES ECON-1.
 2026-11-29 [manager] LIVE 4384d72: new avatars (owner OK) + RUN 3D-1 fixes. Owner decided: tavern guests pay gems; gold coins rare, for trading (not built).
 
 2026-11-29 [coder RUN 3D-1 FIXES] 3D: run end screens readable (ui/runScreens.ts modal = ui-panel, also 2D), fishing reel shows the fish (three/main.ts imports ui/fishingUi.css), phone first view keeps the whole avatar, GUIDE PEEK eases a pointed-at target out from under the guide card/HUD (progress3d.ts, rig.pan unclamped), crypt camera follows tight (CRYPT_FOLLOW_SLACK 0.08) and is lighter (walls lighter than floor, light wall caps, hemi 1.45), pointer hidden over the open More menu, old quest card held while the first steps run, phone tabs in fixed cells, Worlds cards readable. Open: top toasts clipped (#7), #11-16.

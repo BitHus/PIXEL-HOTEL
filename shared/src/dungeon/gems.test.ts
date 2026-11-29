@@ -1,7 +1,7 @@
 // Gems in the dungeon and the mine (step BG4): sources, pickups, the death rule, banking through the ledger.
 
 import { describe, expect, it } from 'vitest';
-import { DEATH_GOLD_LOSS, GEMS, GEM_PICKUP_REACH, GEM_RANK_MULT, MINE_LANTERN_MS, ROCK_HITS } from '../config.ts';
+import { DEATH_GOLD_LOSS, GEMS, GEM_DROP_MULT, GEM_PICKUP_REACH, GEM_RANK_MULT, MINE_LANTERN_MS, ROCK_HITS } from '../config.ts';
 import { gainsFromRunEvents } from '../gains.ts';
 import { createNewPlayer } from '../newPlayer.ts';
 import { seededRng } from '../rng.ts';
@@ -31,8 +31,8 @@ describe('gem sources in the run', () => {
     const wooden = step(testRun({ at: start, chests: [{ id: 1, kind: 'wooden', mimic: false, opened: false, x: start.x, y: start.y }] }), [], 200, low);
     const golden = step(testRun({ at: start, chests: [{ id: 1, kind: 'golden', mimic: false, opened: false, x: start.x, y: start.y }] }), [], 200, low);
     // The pile lies on the chest, next to the player: picked up on the next tick.
-    expect(wooden.bag.gems).toBe(GEMS.chest.min * GEM_RANK_MULT.common);
-    expect(golden.bag.gems).toBe(GEMS.chest.min * GEM_RANK_MULT.rare);
+    expect(wooden.bag.gems).toBe(GEMS.chest.min * GEM_DROP_MULT * GEM_RANK_MULT.common);
+    expect(golden.bag.gems).toBe(GEMS.chest.min * GEM_DROP_MULT * GEM_RANK_MULT.rare);
   });
 
   it('a mine rock drops gems by its kind', () => {
@@ -41,7 +41,7 @@ describe('gem sources in the run', () => {
     r = { ...r, player: { ...r.player, minesMithril: true } };
     r = step(r, [{ t: 'click_rock', id: 1 }], 100, low);
     expect(ROCK_HITS.mithril).toBeGreaterThan(1);
-    expect(r.bag.gems).toBe(GEMS.rock.min * GEM_RANK_MULT.ultra_rare);
+    expect(r.bag.gems).toBe(GEMS.rock.min * GEM_DROP_MULT * GEM_RANK_MULT.ultra_rare);
   });
 
   it('the Bone King always drops gems (boss source)', () => {
@@ -131,10 +131,11 @@ describe('gems when the run ends', () => {
     let r: DungeonRun = { ...bagged(6, 10), status: 'exit_choice' };
     r = step(r, [{ t: 'choose_exit', choice: 'leave' }], 0, low);
     const next = finishRun({ ...state, run: null }, r, 5)!;
-    expect(next.player.wallet.gems).toBe(state.player.wallet.gems + 6);
-    expect(next.player.wallet.gold).toBe(state.player.wallet.gold + 10);
+    // ECON-1: the run money banks as gems too; the rare gold is untouched.
+    expect(next.player.wallet.gems).toBe(state.player.wallet.gems + 6 + 10);
+    expect(next.player.wallet.gold).toBe(state.player.wallet.gold);
     const entry = next.ledger.at(-1)!;
-    expect(entry).toMatchObject({ reason: 'dungeon_bank', gemsDelta: 6, goldDelta: 10 });
+    expect(entry).toMatchObject({ reason: 'dungeon_bank', gemsDelta: 16, goldDelta: 0 });
     // The ledger adds up: the wallet is the sum of the deltas.
     expect(next.ledger.reduce((a, e) => a + (e.gemsDelta ?? 0), 0)).toBe(next.player.wallet.gems);
   });

@@ -31,7 +31,7 @@ import {
 
 const at = (level: number, book = 0, gold = 500): GameState => {
   const s = createNewPlayer(undefined, 0);
-  return { ...s, player: { ...s.player, level, bookRewards: Array.from({ length: book }, (_, i) => `tab:${i}`), wallet: { ...s.player.wallet, gold } } };
+  return { ...s, player: { ...s.player, level, bookRewards: Array.from({ length: book }, (_, i) => `tab:${i}`), wallet: { ...s.player.wallet, gems: gold } } }; // ECON-1: everyday money is gems
 };
 const withRanks = (s: GameState, ranks: Record<string, number>, extra: object = {}): GameState => ({ ...s, player: { ...s.player, skills: { ranks, respecs: 0, ...extra } } });
 const buyAll = (s: GameState, ids: string[]): GameState =>
@@ -196,13 +196,13 @@ describe('unlearn, undo and respec', () => {
     expect(unlearnProblem(s.player, 'thick_skin')).toBe('not_owned');
     expect(unlearnProblem(s.player, 'keen_eye')).toBeNull();
     const paid = unlearnSkill(s, 'keen_eye', 9)!;
-    expect(paid.player.wallet.gold).toBe(500 - 20);
-    expect(paid.ledger.at(-1)).toMatchObject({ reason: 'respec', goldDelta: -20 });
+    expect(paid.player.wallet.gems).toBe(500 - 20);
+    expect(paid.ledger.at(-1)).toMatchObject({ reason: 'respec', gemsDelta: -20 });
     expect(paid.player.skills!.ranks.keen_eye).toBeUndefined();
     const undone = unlearnSkill(s, 'keen_eye', 9, true)!;
-    expect(undone.player.wallet.gold).toBe(500);
+    expect(undone.player.wallet.gems).toBe(500);
     expect(unlearnSkill(s, 'steady_hands', 9)).toBeNull();
-    expect(unlearnSkill({ ...s, player: { ...s.player, wallet: { ...s.player.wallet, gold: 5 } } }, 'keen_eye', 9)).toBeNull();
+    expect(unlearnSkill({ ...s, player: { ...s.player, wallet: { ...s.player.wallet, gems: 5 } } }, 'keen_eye', 9)).toBeNull();
   });
   it('the migration free reset goes first and does not count; then 3 free; then 25 gold x level', () => {
     let s = withRanks(at(10, 0, 1000), { quick_feet: 1 }, { freeReset: true });
@@ -211,12 +211,12 @@ describe('unlearn, undo and respec', () => {
     expect(s.player.skills).toEqual({ ranks: {}, respecs: 0, tree: 2 });
     for (let i = 0; i < SKILL_RESPEC_FREE; i++) {
       s = respecSkills(buyAll(s, ['quick_feet']), 1)!;
-      expect(s.player.wallet.gold).toBe(1000);
+      expect(s.player.wallet.gems).toBe(1000);
     }
     expect(respecCost(s.player)).toBe(250);
     s = respecSkills(buyAll(s, ['quick_feet']), 1)!;
-    expect(s.player.wallet.gold).toBe(750);
-    expect(s.ledger.at(-1)).toMatchObject({ reason: 'respec', goldDelta: -250 });
+    expect(s.player.wallet.gems).toBe(750);
+    expect(s.ledger.at(-1)).toMatchObject({ reason: 'respec', gemsDelta: -250 });
     expect(respecSkills(s, 1)).toBeNull(); // nothing spent
   });
 });
@@ -260,7 +260,7 @@ describe('migration 42 -> 43 (the tree v2)', () => {
     return r.state;
   };
   it('SAVE_VERSION is 43 and an old build that is valid on v2 keeps its ranks (clamped, unknown ids dropped) plus one free reset', () => {
-    expect(SAVE_VERSION).toBe(44);
+    expect(SAVE_VERSION).toBe(45);
     const s = load(save({ ranks: { quick_feet: 5, steady_hands: 1, keen_eye: 1, gone_node: 2 }, respecs: 2 }));
     expect(s.player.skills).toEqual({ ranks: { quick_feet: 3, steady_hands: 1, keen_eye: 1 }, respecs: 2, tree: 2, freeReset: true });
     expect(respecCost(s.player)).toBe(0);

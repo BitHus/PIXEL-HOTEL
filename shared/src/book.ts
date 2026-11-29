@@ -143,7 +143,7 @@ export function newEntries(seen: SeenMap, openedAt: number): string[] {
 /** A reward for filling a tab: gold now, and a hat later (step 9g fills the hats in; null until then). */
 export interface BookReward {
   percent: number;
-  gold: number;
+  gems: number;
   hat: string | null;
 }
 
@@ -170,7 +170,7 @@ export function claimBookReward(state: GameState, tab: BookTab, percent: number,
   if (!reward || reward.state !== 'ready') return null;
   // Gems (step BG4): the tier's rank (25 common ... 100 legendary) sets the amount.
   const gems = gemDrop('book', BOOK_GEM_RANK[percent as keyof typeof BOOK_GEM_RANK] ?? 'common', rng);
-  const next = applyChange(state, { reason: 'book_reward', gold: reward.gold, ...(gems > 0 ? { gems } : {}), ...(reward.hat ? { addClothing: [reward.hat] } : {}), note: `book ${rewardKey(tab, percent)}` }, at);
+  const next = applyChange(state, { reason: 'book_reward', gems: reward.gems + gems, ...(reward.hat ? { addClothing: [reward.hat] } : {}), note: `book ${rewardKey(tab, percent)}` }, at);
   if (!next) return null;
   return { ...next, player: { ...next.player, bookRewards: [...next.player.bookRewards, rewardKey(tab, percent)] } };
 }

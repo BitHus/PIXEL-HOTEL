@@ -18,7 +18,7 @@ import { readSave, toSaveText } from './save.ts';
 import { seedGrowMs, seedGrows, seedRank } from './seeds.ts';
 import { allRecipes } from './spliceRule.ts';
 import { SPLICE_RECIPES, SPLICE_SEEDS, isSpliceResult, pairKey, recipeFor, recipeHint, recipesWith, splice, spliceGrowMs } from './splice.ts';
-import { ledgerGold, ledgerMaterials } from './testState.ts';
+import { ledgerGems, ledgerMaterials } from './testState.ts';
 import type { GameState } from './gameState.ts';
 import type { Rng, SeedId } from './types.ts';
 
@@ -39,7 +39,7 @@ const STARTERS: SeedId[] = [
 ];
 
 function withSeeds(seeds: Partial<Record<SeedId, number>>): GameState {
-  return applyChange(createNewPlayer(undefined, 0), { reason: 'debug', gold: 1000, materials: seeds }, 0)!;
+  return applyChange(createNewPlayer(undefined, 0), { reason: 'debug', gems: 1000, materials: seeds }, 0)!;
 }
 
 describe('the splice table', () => {
@@ -165,7 +165,7 @@ describe('spliceSeed', () => {
     expect(p).toEqual({ seed: 'dirt_seed', with: 'turnip_seed', plantedAt: 5000, readyAt: 5000 + spliceGrowMs('dirt_seed', 'turnip_seed') });
     expect(r.state.player.materials.turnip_seed).toBe(2);
     expect(ledgerMaterials(r.state)).toEqual(r.state.player.materials);
-    expect(ledgerGold(r.state)).toBe(r.state.player.wallet.gold);
+    expect(ledgerGems(r.state)).toBe(r.state.player.wallet.gems);
   });
 
   it('order does not matter: the table finds the pair either way', () => {
@@ -331,7 +331,7 @@ describe('the Book: Splice tab', () => {
     expect(bookProgress(s.player.seen, 'splice', keys).found).toBe(quarter);
     expect(bookRewards(s.player, 'splice').map((x) => x.state)).toEqual(['ready', 'locked', 'locked', 'locked']);
     const claimed = claimBookReward(s, 'splice', 25, 10, seq(0, 0))!;
-    expect(claimed.player.wallet.gold).toBeGreaterThan(s.player.wallet.gold);
+    expect(claimed.player.wallet.gems).toBeGreaterThan(s.player.wallet.gems);
     expect(claimed.player.wallet.gems).toBeGreaterThan(0);
     expect(bookTotal(s.player.seen, keys).found).toBe(bookTotal(s.player.seen, []).found + quarter);
   });

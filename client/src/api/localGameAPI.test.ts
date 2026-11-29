@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AWAY_ORDERS_MAX, FURNITURE_TYPES, footprintRect, getFurnitureType, SAVE_BACKUP_KEY, countInInventory, saveKey, toSaveText, createNewPlayer } from '@pixel-hotel/shared';
+import { AWAY_ORDERS_MAX, FURNITURE_TYPES, footprintRect, getFurnitureType, SAVE_BACKUP_KEY, countInInventory, saveKey, toSaveText, createNewPlayer, GEMS, GEM_DROP_MULT } from '@pixel-hotel/shared';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
 
@@ -25,7 +25,7 @@ describe('LocalGameAPI', () => {
     const inv = await api.getInventory();
     expect(inv.furniture).toEqual([]);
     expect(inv.materials).toEqual({ wood: 4, cloth: 2 });
-    expect(player.wallet.gold).toBe(100);
+    expect(player.wallet.gems).toBe(100);
   });
 
   it('the test helper adds one of each of the 12 home items', async () => {
@@ -226,7 +226,7 @@ describe('LocalGameAPI tavern (step 7, S1: the shop is the tavern)', () => {
     // The start ale is loaded on a tap already (step T1): no barrel visit is needed for the first drinks.
     // Guests come and order, but with nobody serving the gold does not move.
     for (; now < 120_000; now += 100) api.update();
-    expect((await api.getPlayer()).wallet.gold).toBe(100);
+    expect((await api.getPlayer()).wallet.gems).toBe(100);
     const guest = (await api.getTavern()).guests.find((g) => g.phase === 'order');
     expect(guest).toBeDefined();
     expect(await api.serveGuest(guest!.id)).toBe(true);
@@ -234,8 +234,8 @@ describe('LocalGameAPI tavern (step 7, S1: the shop is the tavern)', () => {
     for (let k = 0; k < 300 && !(await api.pourHeld(800)); k++, now += 100) api.update();
     expect(await api.carryHeld(guest!.id)).toBe(true);
     // Auto-collect: the guest pays by itself when done eating.
-    for (let k = 0; k < 900 && (await api.getPlayer()).wallet.gold <= 100; k++, now += 100) api.update();
-    expect((await api.getPlayer()).wallet.gold).toBeGreaterThan(100);
+    for (let k = 0; k < 900 && (await api.getPlayer()).wallet.gems <= 100; k++, now += 100) api.update();
+    expect((await api.getPlayer()).wallet.gems).toBeGreaterThan(100);
   });
 
   it('a closed game catches up the guests only: open orders wait, nothing is paid without the player', async () => {
@@ -247,7 +247,7 @@ describe('LocalGameAPI tavern (step 7, S1: the shop is the tavern)', () => {
     now = 20 * 3600_000;
     const again = LocalGameAPI.open(storage, () => now, seq()).api;
     again.update();
-    expect((await again.getPlayer()).wallet.gold).toBe(100);
+    expect((await again.getPlayer()).wallet.gems).toBe(100);
     expect(openOrderCount(await again.getTavern())).toBeLessThanOrEqual(AWAY_ORDERS_MAX);
   });
 
@@ -270,7 +270,7 @@ describe('LocalGameAPI tavern (step 7, S1: the shop is the tavern)', () => {
     const old = {
       ...rest,
       tavern: oldTavern,
-      player: { ...rest.player, materials: { cloth: 2 } },
+      player: { ...rest.player, wallet: { gold: 100, gems: 0 }, materials: { cloth: 2 } }, // an old save: the gold was the money (SAVE 45 turns it into gems)
       shop: {
         roomId: tavern.roomId,
         slots: [{ shelfUid: stall.uid, index: 0, loot: { kind: 'material', id: 'wood', qty: 1 }, price: 5 }],
@@ -288,7 +288,7 @@ describe('LocalGameAPI tavern (step 7, S1: the shop is the tavern)', () => {
     expect(notice).toMatch(/back in your bag/);
     const inv = await api.getInventory();
     expect(inv.materials).toEqual({ wood: 1, cloth: 2 }); // the bag had 2 cloth; the wood came off the stall
-    expect((await api.getPlayer()).wallet.gold).toBe(100);
+    expect((await api.getPlayer()).wallet.gems).toBe(100);
   });
 
   it('catalog, hints, styles and room upgrades', async () => {
@@ -304,7 +304,7 @@ describe('LocalGameAPI tavern (step 7, S1: the shop is the tavern)', () => {
     await api.placeItem(first!.uid, { center: { x: 100, y: 100 }, facing: 'down', snap: true });
     expect(await api.currentHint()).toMatch(/coins/);
     expect(await api.buyStyle('floor', 'wood_planks')).toBe(true);
-    expect((await api.getPlayer()).wallet.gold).toBe(100 - 15 - 15 - 30);
+    expect((await api.getPlayer()).wallet.gems).toBe(100 - 15 - 15 - 30 + 2 * GEMS.quest.min * GEM_DROP_MULT); // the first two quests pay gems
     expect((await api.applyStyle(1, 'floor', 'wood_planks'))?.floorStyle).toBe('wood_planks');
     expect(await api.applyStyle(1, 'wall', 'brick')).toBeNull();
     // Painting cells (step BG1): the unlocked style on one cell, and a style you do not own is refused.

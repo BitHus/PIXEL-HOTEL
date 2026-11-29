@@ -176,7 +176,7 @@ describe('the real bar and its start layout across shapes and levels (job 3d, 19
     for (const sh of shopShapes) {
       let s = createNewPlayer({ ...DEFAULT_NEW_PLAYER, shopShape: sh.id }, 0);
       for (const l of [2, 3]) {
-        s = upgradeRoom({ ...s, player: { ...s.player, wallet: { ...s.player.wallet, gold: 99999 } } }, s.player.shopRoomId, 1)!;
+        s = upgradeRoom({ ...s, player: { ...s.player, wallet: { ...s.player.wallet, gems: 99999 } } }, s.player.shopRoomId, 1)!;
         const room = s.rooms.find((r) => r.id === s.player.shopRoomId)!;
         expect(room.level).toBe(l);
         const floor = s.items.filter((i) => i.roomId === room.id && i.onItemUid === null);

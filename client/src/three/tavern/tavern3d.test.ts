@@ -32,7 +32,7 @@ describe('3D tavern on the GameAPI', () => {
       }
       return false;
     };
-    const gold0 = (await api.getPlayer()).wallet.gold;
+    const gold0 = (await api.getPlayer()).wallet.gems;
     expect(await until(async () => (await api.getTavern()).guests.some((x) => x.phase === 'order'))).toBe(true);
     const guest = (await api.getTavern()).guests.find((x) => x.phase === 'order')!;
     expect(await api.serveGuest(guest.id)).toBe(true);
@@ -43,7 +43,7 @@ describe('3D tavern on the GameAPI', () => {
     expect(await api.carryHeld(guest.id)).toBe(true);
     expect(await until(() => events.some((e) => e.t === 'served'))).toBe(true);
     expect(await until(() => events.some((e) => e.t === 'collected'))).toBe(true);
-    expect((await api.getPlayer()).wallet.gold).toBeGreaterThan(gold0);
+    expect((await api.getPlayer()).wallet.gems).toBeGreaterThan(gold0);
   });
 });
 

@@ -239,7 +239,7 @@ export function startGuideWorld(g: G9, h: GuideWorldHooks): GuideWorldApi {
     if (!h.guide.state.active) return;
     void Promise.all([g.api.getPlayer(), g.api.getInventory()]).then(([p, inv]) => {
       mineOpen = p.level >= MINE_UNLOCK_LEVEL;
-      stock = guideStock({ gold: p.wallet.gold, materials: inv.materials, bagFurniture: inv.furniture, tavern: st.tavern });
+      stock = guideStock({ gems: p.wallet.gems, materials: inv.materials, bagFurniture: inv.furniture, tavern: st.tavern });
     });
     // The intro walks the avatar in through the door: that is not the player's first step.
     if (st.avatar.state === 'walk' && !g.newIntro.running) walked = true;

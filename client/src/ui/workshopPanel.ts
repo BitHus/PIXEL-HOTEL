@@ -157,11 +157,11 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
   const gearRow = (g: GearType, p: Player): HTMLElement => {
     const row = el('div', 'catalog-row');
     const info = el('div', 'catalog-info');
-    const price = priceTag(g.price, p.wallet.gold);
+    const price = priceTag(g.price, p.wallet.gems);
     info.append(el('div', 'catalog-name', g.name), el('div', 'catalog-sub', `${gearEffect(g)} You have ${p.potions}.`), price);
     const full = p.potions >= g.carryMax;
     const b = textButton(full ? 'Full' : 'Buy', () => hooks.buy(g));
-    b.disabled = full || p.wallet.gold < g.price;
+    b.disabled = full || p.wallet.gems < g.price;
     row.append(iconSlot(img(potionIconUrl())), info, b);
     return row;
   };
@@ -172,14 +172,14 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     const have = p.materials[r.ore] ?? 0;
     const needs = el('div', 'recipe-needs');
     needs.append(el('span', have < FORGE.orePerBar ? 'need short' : 'need', `${getMaterialType(r.ore).name} ${have}/${FORGE.orePerBar}`));
-    const fee = el('span', p.wallet.gold < r.fee ? 'need short catalog-price' : 'need catalog-price');
-    fee.append(pixelIcon('coin'), el('span', '', String(r.fee)));
+    const fee = el('span', p.wallet.gems < r.fee ? 'need short catalog-price' : 'need catalog-price');
+    fee.append(pixelIcon('gem'), el('span', '', String(r.fee)));
     needs.append(fee);
     const info = el('div', 'catalog-info');
     const bars = p.materials[r.bar] ?? 0;
     info.append(el('div', 'catalog-name', bars > 0 ? `${getMaterialType(r.bar).name} (${bars})` : getMaterialType(r.bar).name), needs);
     const b = textButton('Smelt', () => hooks.smelt(r.bar));
-    b.disabled = have < FORGE.orePerBar || p.wallet.gold < r.fee;
+    b.disabled = have < FORGE.orePerBar || p.wallet.gems < r.fee;
     row.append(iconSlot(img(materialIconUrl(r.bar))), info, b);
     return row;
   };
@@ -234,7 +234,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       list.append(el('div', 'panel-info', 'Make crypt and lake furniture and styles from the materials you bring back.'));
       for (const r of recipesAt('crafting')) list.append(recipeRow(r, p));
     } else if (tab === 'carpentry') {
-      list.append(el('div', 'panel-info', 'Turn blocks into furniture. No gold and no fee: just the blocks and a few materials. Pieces you cannot afford yet are greyed out.'));
+      list.append(el('div', 'panel-info', 'Turn blocks into furniture. No gems and no fee: just the blocks and a few materials. Pieces you cannot afford yet are greyed out.'));
       for (const r of recipesAt('carpentry')) list.append(recipeRow(r, p));
     } else if (tab === 'blacksmith') {
       list.append(el('div', 'panel-info', 'Potions go with you into the dungeon and the mine. Swords and armor are made at the Forge.'));

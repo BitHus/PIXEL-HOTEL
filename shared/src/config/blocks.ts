@@ -76,6 +76,8 @@ export const ROCK_GEM_RANK = { copper: 'common', iron: 'rare', mithril: 'ultra_r
 export const BOOK_GEM_RANK = { 25: 'common', 50: 'rare', 75: 'ultra_rare', 100: 'legendary' } as const;
 /** A gem pickup on the dungeon floor is collected when the avatar is this close (px), or walks onto it. */
 export const GEM_PICKUP_REACH = 28;
+/** ECON-1 (owner 30 Nov): every gem DROP (blocks, harvest, splice, fish, tree, mine, chests, kills, tavern gem tip, quest and Book gems) is this many times the amounts above; the ONE place it is applied is shared/src/gems.ts. */
+export const GEM_DROP_MULT = 4;
 /** The gem amount is multiplied by this per rank of the thing that dropped it. */
 export const GEM_RANK_MULT = { common: 1, rare: 2, ultra_rare: 4, legendary: 8 } as const;
 // ---------- Hold to repeat (step BG5b) ----------

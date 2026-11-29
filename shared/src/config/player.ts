@@ -31,7 +31,7 @@ export const BAG_SLOTS = 36;
 export const BAG_COLUMNS = 9;
 export const BAG_COLUMNS_PHONE = 6;
 /** Version of the save format. Bump it (and add a migration in save.ts) when GameState changes. */
-export const SAVE_VERSION = 44;
+export const SAVE_VERSION = 45;
 /**
  * CEL-1 (docs/PLAN-CELLAR.md; all PROPOSALS, the owner said use them): the cellar is built with gold at player level CELLAR_UNLOCK_LEVEL,
  * includes one free keg rack, upgrades cost CELLAR_UPGRADE_COST (level 2, 3), racks allowed per cellar level CELLAR_RACK_MAX_BY_LEVEL. Used from CEL-4.
@@ -87,12 +87,12 @@ export const TEXT_FADE_MS = 900;
 export const FIRST_BUY_POP_MS = 220;
 /** First-run hints, shown one at a time (GameState.hintsDone counts the finished ones). */
 export const HINTS = [
-  'Open the Catalog and buy something with your 100 gold.',
+  'Open the Catalog and buy something with your 100 gems.',
   'Place it in your room.',
-  'Earn gold in your tavern: tap a guest who waits with an order to serve them, then tap the coins they leave. Your 7 root ale are already on a tap, so guests can order at once. Brew more at the barrel and load the tap again (tap the tap stand on the bar), or cook a roasted turnip at the stove. Tap the register for the menu.',
-  'Tap the Dungeon button for a run: chests and slimes give gold and loot to cook, brew, craft and build with. What you will not use, sell at the bar: tap the bar and open the Sell tab.',
+  'Earn gems in your tavern: tap a guest who waits with an order to serve them, then tap the coins they leave. Your 7 root ale are already on a tap, so guests can order at once. Brew more at the barrel and load the tap again (tap the tap stand on the bar), or cook a roasted turnip at the stove. Tap the register for the menu.',
+  'Tap the Dungeon button for a run: chests and slimes give coins (they become gems) and loot to cook, brew, craft and build with.',
   'Open the Map and go to your farm. Buy turnip seeds in the Catalog (Seeds), pick them in the hotbar, tap a soil cell to plant, and punch the plant when it is fully grown (about 2 minutes). Punching blocks, plants and chests, and catching fish, drop gems.',
-  'Gems buy packs. With 30 gems open the Catalog, the Packs tab, and open a Basic Seeds Pack: its odds are on the card.',
+  'Gems buy packs. With 240 gems open the Catalog, the Packs tab, and open a Basic Seeds Pack: its odds are on the card.',
   'Level 3: the mine is open! Open the Map and go mining. Smelt the ore into bars at the Workshop (Forge).',
   'Splice: plant one seed, then use a different seed on the same planted cell. Some pairs make a brand new seed (see the Book, Splice tab).',
 ] as const;

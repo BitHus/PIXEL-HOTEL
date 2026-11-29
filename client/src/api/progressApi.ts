@@ -38,10 +38,9 @@ export const progressApi = {
   async claimBookReward(h: LocalGameAPI, tab: BookTab, percent: number): Promise<BookClaim | null> {
     const next = claimBookReward(h.state, tab, percent, h.now(), h.rng);
     if (!next) return null;
-    const gold = next.player.wallet.gold - h.state.player.wallet.gold;
     const gems = next.player.wallet.gems - h.state.player.wallet.gems;
     h.commit(next);
-    return { gold, gems, gains: gems > 0 ? [{ itemId: GEMS_GAIN_ID, count: gems, rank: 'common' }] : [] };
+    return { gems, gains: gems > 0 ? [{ itemId: GEMS_GAIN_ID, count: gems, rank: 'common' }] : [] };
   },
 
   // SK-1: opening the panel (getSkills) starts a new undo list: ranks bought since then come back for free (h.skillUndo, one entry per rank).
@@ -86,12 +85,12 @@ export const progressApi = {
     return questBoard(h.state, dayInfo(h.now(), tzOffsetMin));
   },
 
-  async claimQuest(h: LocalGameAPI, claimId: string, tzOffsetMin: number): Promise<{ gold: number } | null> {
+  async claimQuest(h: LocalGameAPI, claimId: string, tzOffsetMin: number): Promise<{ gems: number } | null> {
     const next = claimQuest(h.state, claimId, dayInfo(h.now(), tzOffsetMin), h.now());
     if (!next) return null;
-    const gold = next.player.wallet.gold - h.state.player.wallet.gold;
+    const gems = next.player.wallet.gems - h.state.player.wallet.gems;
     h.commit(next);
-    return { gold };
+    return { gems };
   },
 
   /** The tutorial's stove step: when the bag has nothing to cook, gives 2 turnips (reason 'start'). True = given. */

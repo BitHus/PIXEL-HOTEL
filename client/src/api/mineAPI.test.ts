@@ -1,7 +1,7 @@
 // Step 9c: the mine and the forge through the GameAPI (LocalGameAPI).
 import { describe, expect, it } from 'vitest';
-import { DIG_COLS, DIG_DEPTH_MAX, MINE_HINT, PICKAXE_COOLDOWN_MS, applyChange, blockAt, createNewPlayer, mergeGains, saveKey, seededRng, toSaveText, type DungeonRun, type GainList, type GameState } from '@pixel-hotel/shared';
-import { ledgerGold, ledgerMaterials } from '../../../shared/src/testState.ts';
+import { DIG_COLS, DIG_DEPTH_MAX, GEMS, GEM_DROP_MULT, MINE_HINT, PICKAXE_COOLDOWN_MS, applyChange, blockAt, createNewPlayer, mergeGains, saveKey, seededRng, toSaveText, type DungeonRun, type GainList, type GameState } from '@pixel-hotel/shared';
+import { ledgerGems, ledgerMaterials } from '../../../shared/src/testState.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
 
@@ -9,7 +9,7 @@ let t = 1000;
 const clock = (): number => t;
 
 function player(level: number, extra: Partial<GameState> = {}): GameState {
-  const s = applyChange(createNewPlayer(undefined, 0), { reason: 'debug', gold: 400 }, 0)!;
+  const s = applyChange(createNewPlayer(undefined, 0), { reason: 'debug', gems: 400 }, 0)!;
   return { ...s, playerCreated: true, player: { ...s.player, level, xp: level >= 3 ? 40 : 0 }, ...extra };
 }
 
@@ -28,7 +28,7 @@ describe('the mine through the GameAPI', () => {
     expect(run?.place).toBe('mine');
     expect(await api.mineStart()).toBeNull(); // one at a time
     expect(await api.currentHint()).not.toMatch(/mine/); // the next quest (splicing) shows instead
-    expect((await api.getPlayer()).wallet.gold).toBe(500); // free
+    expect((await api.getPlayer()).wallet.gems).toBe(500 + GEMS.quest.min * GEM_DROP_MULT); // free; the mine quest pays its gems
   });
 
   it('digs a block, leaves with the ore (no lantern timer), smelts, forges, and the dungeon feels it', async () => {
@@ -64,7 +64,7 @@ describe('the mine through the GameAPI', () => {
     expect(end?.result).toMatchObject({ status: 'left', place: 'mine', lanternOut: false });
     expect((await api2.getPlayer()).materials.coal ?? 0).toBeGreaterThanOrEqual(1);
     const s2 = api2.snapshot();
-    expect(ledgerGold(s2)).toBe(s2.player.wallet.gold);
+    expect(ledgerGems(s2)).toBe(s2.player.wallet.gems);
     expect(ledgerMaterials(s2)).toEqual(s2.player.materials);
     // Smelt and forge (with enough ore given for the test).
     const s = s2;
@@ -78,7 +78,7 @@ describe('the mine through the GameAPI', () => {
     const dungeon = await forge.dungeonStart();
     expect(dungeon?.player).toMatchObject({ attackMin: 5 + 1, attackMax: 7 + 1 }); // level 3: +1 from level 2
     const end2 = forge.snapshot();
-    expect(ledgerGold(end2)).toBe(end2.player.wallet.gold);
+    expect(ledgerGems(end2)).toBe(end2.player.wallet.gems);
     expect(ledgerMaterials(end2)).toEqual(end2.player.materials);
   });
 });

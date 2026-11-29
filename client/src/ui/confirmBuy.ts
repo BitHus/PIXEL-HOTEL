@@ -1,4 +1,4 @@
-// "Are you sure?" before spending gold (after step 8, owner's request): buying in the Catalog
+// "Are you sure?" before spending gems (ECON-1: the everyday money; was gold) (after step 8, owner's request): buying in the Catalog
 // (furniture, floors and walls) and upgrading a room. A small centered panel in the frame style
 // with the thing's picture, its name and the price, and two buttons: Buy and Cancel. A tap
 // outside the panel, ✗ or Escape cancels; Enter buys. Only one is open at a time.
@@ -26,9 +26,9 @@ export interface BuyQuestion {
   yes?: string;
   /** More to show under the thing (the dungeon's lunch box picker, step 9b). */
   extra?: HTMLElement;
-  /** What the player has (gold, or gems when `currency` is 'gems'): a higher price shows in red and cannot be bought. */
+  /** What the player has in the price's currency (gems by default): a higher price shows in red and cannot be bought. */
   gold?: number;
-  /** What the price is paid in (default gold; packs cost gems, step BG8). */
+  /** What the price is paid in (ECON-1: default gems, the everyday money; 'gold' = the rare trade money). */
   currency?: 'gold' | 'gems';
   /** A second way to buy (the seed pack): its own button; the answer is then 'more'. */
   more?: { label: string; price: number };
@@ -67,14 +67,15 @@ export function confirmBuy(parent: HTMLElement, q: BuyQuestion): Promise<boolean
     close.addEventListener('click', () => finish(false));
 
     const what = el('div', 'confirm-what inset');
-    box.classList.toggle('confirm-gems', q.currency === 'gems');
+    const currency = q.currency ?? 'gems';
+    box.classList.toggle('confirm-gems', currency === 'gems');
     if (q.image) what.appendChild(iconBox(q.image, 'confirm-icon'));
     const info = el('div', 'confirm-info');
-    const price = q.price === null ? el('div', 'catalog-price', 'Free') : priceTag(q.price, q.gold, q.currency);
+    const price = q.price === null ? el('div', 'catalog-price', 'Free') : priceTag(q.price, q.gold, currency);
     price.classList.add('hang-tag');
     info.append(el('div', 'catalog-name', q.name), el('div', 'catalog-sub', q.detail));
     if (!q.noPrice) info.append(price);
-    if (short(q.price)) info.append(el('div', 'confirm-short price-short', `Not enough ${q.currency ?? 'gold'}.`));
+    if (short(q.price)) info.append(el('div', 'confirm-short price-short', `Not enough ${currency}.`));
     what.appendChild(info);
 
     // The shop slip: your purse, the price, a dashed rule and what is left (only when we know what the player has).
@@ -83,7 +84,7 @@ export function confirmBuy(parent: HTMLElement, q: BuyQuestion): Promise<boolean
       const line = (label: string, n: number, cls = ''): HTMLElement => {
         const r = el('div', `slip-row ${cls}`.trim());
         const amount = el('span', 'slip-amount');
-        amount.append(q.currency === 'gems' ? gemImg() : pixelIcon('coin'), el('span', '', String(n)));
+        amount.append(currency === 'gems' ? gemImg() : pixelIcon('coin'), el('span', '', String(n)));
         r.append(el('span', 'slip-label', label), el('span', 'slip-dots'), amount);
         return r;
       };

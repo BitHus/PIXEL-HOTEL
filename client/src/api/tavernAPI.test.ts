@@ -47,7 +47,7 @@ describe('the tavern through the GameAPI', () => {
 
   it('serves an order from one tap, the guest pays, the player takes the coins by tapping', async () => {
     const { api, events, until } = await openTavern();
-    const gold0 = (await api.getPlayer()).wallet.gold;
+    const gold0 = (await api.getPlayer()).wallet.gems;
     await until(async () => (await api.getTavern()).guests.some((g) => g.phase === 'order'));
     const guest = (await api.getTavern()).guests.find((g) => g.phase === 'order')!;
     expect(await api.serveGuest(guest.id)).toBe(true);
@@ -62,21 +62,21 @@ describe('the tavern through the GameAPI', () => {
     // Auto-collect (owner 17 Nov): the coins, the tip and the empty mug are taken when the guest leaves.
     expect(await until(async () => events.some((e) => e.t === 'collected'))).toBe(true);
     const c = events.find((e) => e.t === 'collected');
-    expect(c).toMatchObject({ coins: expect.any(Number), gains: [{ itemId: 'gold' }] });
-    if (c?.t === 'collected') expect((await api.getPlayer()).wallet.gold).toBeGreaterThanOrEqual(gold0 + c.coins);
+    expect(c).toMatchObject({ coins: expect.any(Number), gains: [{ itemId: 'gems' }] }); // ECON-1: the coins bank as gems
+    if (c?.t === 'collected') expect((await api.getPlayer()).wallet.gems).toBeGreaterThanOrEqual(gold0 + c.coins);
     expect(events.some((e) => e.t === 'cleared')).toBe(true);
     expect((await api.getTavern()).mess).toEqual([]);
   });
 
   it('OWN-4 (c): a pile that already lies on a table (old save, missed event) is swept on the next tick, and after an offline gap', async () => {
     const { api, events, now } = await openTavern();
-    const gold0 = (await api.getPlayer()).wallet.gold;
+    const gold0 = (await api.getPlayer()).wallet.gems;
     const pile = (id: number) => ({ id, seatUid: 1, seatIndex: 0, x: 100, y: 100, coins: 7, gems: 1, dish: 'root_ale' as const });
     api.state = { ...api.state, tavern: { ...api.state.tavern, mess: [pile(901), pile(902)], nextMessId: 903 } };
     api.update();
     expect((await api.getTavern()).mess).toEqual([]);
     expect(events.filter((e) => e.t === 'collected').length).toBe(2);
-    expect((await api.getPlayer()).wallet.gold).toBe(gold0 + 14);
+    expect((await api.getPlayer()).wallet.gems).toBe(gold0 + 14 + 2); // ECON-1: coins and the gem tips both land in the gems
     // An offline gap: piles that catch-up leaves are paid out too.
     api.state = { ...api.state, tavern: { ...api.state.tavern, mess: [pile(904)], nextMessId: 905, updatedAt: now() - 3_600_000 } };
     api.update();

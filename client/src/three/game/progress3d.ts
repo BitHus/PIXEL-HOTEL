@@ -101,10 +101,10 @@ export function setupProgress3d(h: Progress3dHooks) {
       });
     },
     buy: async (gear) => {
-      if (!(await confirmBuy(ui, { name: gear.name, detail: gearEffect(gear), price: gear.price, gold: player?.wallet.gold }))) return;
+      if (!(await confirmBuy(ui, { name: gear.name, detail: gearEffect(gear), price: gear.price, gold: player?.wallet.gems }))) return;
       const ok = await api.buyGear(gear.id);
       if (ok) popups.show(ok);
-      toast(ok ? `${gear.name}: yours.` : 'Not enough gold.');
+      toast(ok ? `${gear.name}: yours.` : 'Not enough gems.');
       await after();
     },
     smelt: (bar) => {
@@ -132,7 +132,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     void api.claimBookReward(tab, percent).then(async (claim) => {
       if (claim !== null) {
         popups.show(claim.gains);
-        toast(`Book reward: +${claim.gold} gold${claim.gems > 0 ? ` and ${claim.gems} gems` : ''}.`);
+        toast(`Book reward: +${claim.gems} gems.`);
       }
       await after();
     });
@@ -150,7 +150,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   const quests = createQuestPanel(ui, (claimId) => {
     void api.claimQuest(claimId, tz()).then(async (r) => {
       if (r) {
-        toast(r.gold > 0 ? `Quest done: +${r.gold} gold.` : 'Quest done.');
+        toast(r.gems > 0 ? `Quest done: +${r.gems} gems.` : 'Quest done.');
         await after();
       }
       await refreshQuests();
@@ -181,7 +181,7 @@ export function setupProgress3d(h: Progress3dHooks) {
       if (v && before) toast(before.respecCost === 0 ? `Skills reset for free (${v.respecFree} free left). Spend your ${v.free} points again.` : `Skills reset. Spend your ${v.free} points again.`);
       return v;
     },
-    gold: () => player?.wallet.gold ?? 0,
+    gold: () => player?.wallet.gems ?? 0,
     changed: () => void h.refresh(),
   });
   panels.add('skills', skills.el, () => void api.getSkills().then((v) => skills.refresh(v)));
@@ -207,7 +207,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   });
   for (const b of [packsBtn, workshopBtn, bookBtn, skillsBtn, replayBtn]) h.addToMore(b);
 
-  // ---------- Level, xp and gems under the gold ----------
+  // ---------- Level, xp and (ECON-1) the rare trade gold under the gems; the gold shows only once there is some ----------
   const stats = el('div', 'hud3d-stats');
   const lv = el('span', 'hud3d-lv');
   const xpTrack = el('span', 'hud3d-xp');
@@ -232,7 +232,8 @@ export function setupProgress3d(h: Progress3dHooks) {
     lv.textContent = `Lv ${p.level}`;
     xpFill.style.width = `${Math.round(Math.min(1, Math.max(0, part)) * 100)}%`;
     xpTrack.title = next === null ? `Level ${p.level} (the top level)` : `${p.xp} of ${next} xp for level ${p.level + 1}`;
-    gems.textContent = `${p.wallet.gems} gems`;
+    gems.textContent = p.wallet.gold > 0 ? `${p.wallet.gold} gold` : '';
+    gems.hidden = p.wallet.gold <= 0;
     workshop.refresh(p);
     if (panels.open === 'book') book.refresh(p);
     else bookBtn.querySelector<HTMLElement>('.new-dot')!.hidden = newEntries(p.seen, p.bookOpenedAt).length === 0;
@@ -293,7 +294,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     }
     const [p, inv, t, farm] = await Promise.all([api.getPlayer(), api.getInventory(), api.getTavern(), api.getFarm()]);
     tv = t;
-    stock = guideStock({ gold: p.wallet.gold, materials: inv.materials, bagFurniture: inv.furniture, tavern: t });
+    stock = guideStock({ gems: p.wallet.gems, materials: inv.materials, bagFurniture: inv.furniture, tavern: t });
     rise('brews', t.brews.length, 'barrel', 'collect');
     rise('taps', t.taps.reduce((s, x) => s + x.mugs, 0), 'load');
     rise('casks', t.casks.length, 'cellar');

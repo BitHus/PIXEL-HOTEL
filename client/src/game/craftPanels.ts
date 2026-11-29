@@ -34,7 +34,7 @@ export async function setupCraftPanels(g: G7) {
       if (!(await confirmBuy(ui, { name: gear.name, detail: gearEffect(gear), price: gear.price }))) return;
       const ok = await api.buyGear(gear.id);
       if (ok) popups.show(ok);
-      toast(ok ? `${gear.name}: yours.` : 'Not enough gold.');
+      toast(ok ? `${gear.name}: yours.` : 'Not enough gems.');
       await late.refreshInventory();
     },
     // The Forge (step 9c).
@@ -65,7 +65,7 @@ export async function setupCraftPanels(g: G7) {
       if (claim !== null) {
         sound.play('coin');
         popups.show(claim.gains);
-        toast(`Book reward: +${claim.gold} gold${claim.gems > 0 ? ` and ${claim.gems} gems` : ''}.`);
+        toast(`Book reward: +${claim.gems} gems.`);
       }
       await late.refreshInventory();
     });
@@ -84,7 +84,7 @@ export async function setupCraftPanels(g: G7) {
     void api.claimQuest(claimId, tz()).then(async (r) => {
       if (r) {
         sound.play('coin');
-        toast(r.gold > 0 ? `Quest done: +${r.gold} gold.` : 'Quest done.');
+        toast(r.gems > 0 ? `Quest done: +${r.gems} gems.` : 'Quest done.');
         await late.refreshInventory();
       }
       await refreshQuests();
@@ -160,7 +160,7 @@ export async function setupCraftPanels(g: G7) {
     const lake = await api.getLakeside();
     const standing = lake.trees.filter((t) => t.regrowInMs === null).length;
     const lakeStatus = `Fish and chop wood: ${standing} of ${lake.trees.length} trees standing`;
-    const free = p.wallet.gold < DUNGEON_KEY_COST;
+    const free = p.wallet.gems < DUNGEON_KEY_COST;
     const cards: PlaceCard[] = [
       { place: 'hotel', status: `Your room, level ${late.roomLevel(p.hotelRoomId)}`, locked: null, here: st.room.id === p.hotelRoomId },
       {
@@ -173,7 +173,7 @@ export async function setupCraftPanels(g: G7) {
       { place: 'farm', status: farmStatus, locked: null, here: st.room.id === p.farmRoomId },
       { place: 'lakeside', status: lakeStatus, locked: null, here: st.room.id === p.lakesideRoomId },
       { place: 'mine', status: `Free. Lantern: ${MINE_LANTERN_MS / 60_000} minutes`, locked: p.level < MINE_UNLOCK_LEVEL ? `Opens at level ${MINE_UNLOCK_LEVEL}` : null, here: false },
-      { place: 'dungeon', status: free ? 'A free run' : `Key: ${DUNGEON_KEY_COST} gold`, locked: null, here: false },
+      { place: 'dungeon', status: free ? 'A free run' : `Key: ${DUNGEON_KEY_COST} gems`, locked: null, here: false },
     ];
     travel.refresh(cards);
   }

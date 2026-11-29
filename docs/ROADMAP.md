@@ -3,6 +3,7 @@
 ## 3D (from 29 Nov; the plan is docs/PLAN-3D-BUILD.md batches 0-6 + docs/PLAN-3D.md; everything below is 2D history, frozen)
 - [x] B0 seams, B1 tavern loop, B2 build/bag/catalog/hotel/avatars, B3 farm + lake + blocks/plants, character creation, title screen, perf (tavern 2345 -> 216 draw calls), floor/wall styles.
 - [x] B6 SWITCH (29 Nov, owner): pocketbarrel.com = 3D, old 2D at /team-2d.html.
+- [x] ECON-1 (30 Nov, owner approved BALANCE PROPOSAL 1): gems are the everyday money (guests, run coins, all prices), gem drops x4, packs x8, SAVE 45; gold = rare trade money, buying OFF until the server owns the wallet (docs/PLAN-3D-ECONOMY.md, NOTES ECON-1).
 - [ ] Avatar: connected Blender body + head/hair (owner: ship together after the picture). [ ] B4 dig mine (running), crypt. [ ] B5 parity + phone pass (tester RUN 3D-1 running). [ ] Then (owner order proposal): accounts + visiting -> shared lobby -> server-owned inventory -> trading; content: candy-gloss collectibles, physical gold, club, couple furniture.
 19 NOV (artist DOORDEPTH): [x] door art redone with wall thickness (reveal, recess shadow, threshold step), same size/anchor. [ ] seen in the game, owner OK.
 18:19 NOV (artist ICONS-2): [x] 169 icons: crops, seeds, drinks, dishes, fish, 27 materials, hats/tops/bottoms/outer, hair, 24 code-only UI names (sheet method, 78 gens); [ ] skill node icons (PLAN-SKILLTREE), pack/gem tier icons, 16 px variants, ids with no art: sticky bits like furniture without PNG.

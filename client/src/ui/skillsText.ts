@@ -138,11 +138,11 @@ export function lockText(view: SkillsView, node: SkillNodeView): string {
 /** The respec line: what it costs now. */
 export function respecText(view: SkillsView): string {
   if (view.freeReset) return 'Respec: free (new tree)';
-  return view.respecCost === 0 ? `Respec: free (${view.respecFree} left)` : `Respec: ${view.respecCost} gold`;
+  return view.respecCost === 0 ? `Respec: free (${view.respecFree} left)` : `Respec: ${view.respecCost} gems`;
 }
 
-/** The unlearn button: '' when the rank cannot be taken back, else "Undo" (free) or "Unlearn (20 gold)". */
+/** The unlearn button: '' when the rank cannot be taken back, else "Undo" (free) or "Unlearn (20 gems)". */
 export function unlearnText(node: SkillNodeView): string {
   if (node.rank === 0 || node.unlearn !== null) return '';
-  return node.undo ? 'Undo' : `Unlearn (${node.unlearnCost} gold)`;
+  return node.undo ? 'Undo' : `Unlearn (${node.unlearnCost} gems)`;
 }

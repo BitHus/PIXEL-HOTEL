@@ -47,7 +47,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       const sure = await confirmBuy(ui, { name: t.name, detail: `Goes into your bag. For ${WHERE[t.placeIn]}.`, price: catalogPrice(typeId), image: furnitureIconUrl(typeId), gold: h.gold() });
       if (!sure) return;
       const r = await api.buyCatalog(typeId);
-      if (!r) return toast('Not enough gold.');
+      if (!r) return toast('Not enough gems.');
       popups.show(r.gains);
       await h.refresh();
       if (r.first && fitsRoomKind(t, h.room())) {
@@ -66,7 +66,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       const qty = sure === 'more' ? SEED_PACK : 1;
       const ok = await api.buySeeds(seed, qty);
       if (ok) popups.show(ok);
-      toast(ok ? `${m.name}: ${qty} in your bag.` : 'Not enough gold.');
+      toast(ok ? `${m.name}: ${qty} in your bag.` : 'Not enough gems.');
       await h.refresh();
     },
     buyBlock: async (id) => {
@@ -86,7 +86,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       const qty = sure === 'more' ? BLOCK_PACK : 1;
       const got = await api.buyBlocks(id, qty);
       if (got) popups.show(got);
-      toast(got ? `${b.name}: ${qty} in your bag.` : 'Not enough gold.');
+      toast(got ? `${b.name}: ${qty} in your bag.` : 'Not enough gems.');
       await h.refresh();
     },
     buyHat: async (id) => {
@@ -95,7 +95,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       if (!c || price === null) return;
       if (!(await confirmBuy(ui, { name: c.name, detail: 'A hat: yours forever.', price, image: clothingIconUrl(id), gold: h.gold() }))) return;
       const ok = await api.buyHat(id);
-      toast(ok ? `${c.name} is yours.` : 'Not enough gold.');
+      toast(ok ? `${c.name} is yours.` : 'Not enough gems.');
       await h.refresh();
     },
     openPack: (pack) => void packFlow.open(pack),
@@ -103,7 +103,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       const s = getStyle(kind, id);
       const sure = await confirmBuy(ui, { name: s.name, detail: `${kind === 'floor' ? 'Floor' : 'Wall'}: yours forever, put on this room now.`, price: stylePrice(s), image: stylePreviewUrl(kind, id), gold: h.gold() });
       if (!sure) return;
-      if (!(await api.buyStyle(kind, id))) return toast('Not enough gold.');
+      if (!(await api.buyStyle(kind, id))) return toast('Not enough gems.');
       const next = await api.applyStyle(h.room().id, kind, id);
       if (next && next.id === h.room().id) h.roomChanged(next);
       toast(`Your new ${kind} is on!`);
@@ -116,7 +116,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
     catalog,
     /** Redraws prices, tags and the purse (call after any wallet or room change). */
     refresh(p: Player, owned: Record<string, number>) {
-      catalog.refresh(p.wallet.gold, p.unlockedStyles, h.room(), { gems: p.wallet.gems, unlocked: p.unlockedClothing, spares: p.clothingSpares, owned });
+      catalog.refresh(p.wallet.gems, p.unlockedStyles, h.room(), { gems: p.wallet.gems, unlocked: p.unlockedClothing, spares: p.clothingSpares, owned });
     },
   };
 }

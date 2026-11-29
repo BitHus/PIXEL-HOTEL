@@ -136,7 +136,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
         const kitchen = r.kitchenChanged
           ? ` Cooking has moved: you cook on a stove in your tavern now (the farm has no pot any more).${r.state.items.some((i) => i.typeId === 'stove' && i.roomId === null) ? ' A stove is in your bag: place it in the tavern.' : ''}`
           : '';
-        const closed = r.shopClosed ? ' Nobody buys loot at a stall any more: goods that were on your stall are back in your bag, and stalls, shelves and cases are decor. Earn gold by serving guests in your tavern.' : '';
+        const closed = r.shopClosed ? ' Nobody buys loot at a stall any more: goods that were on your stall are back in your bag, and stalls, shelves and cases are decor. Earn gems by serving guests in your tavern.' : '';
         const bar = r.barChanged
           ? ` ${TAVERN_BAR_NOTICE}${r.state.items.some((i) => (i.typeId === 'register' || i.typeId === 'tap_stand') && i.roomId === null) ? ' The bar had no free cell for everything: the rest is in your bag.' : ''}`
           : '';
@@ -319,7 +319,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async unlearnSkill(id: string): Promise<SkillsView | null> { return progressApi.unlearnSkill(this, id); }
   async respecSkills(): Promise<SkillsView | null> { return progressApi.respecSkills(this); }
   async getQuestBoard(tzOffsetMin: number): Promise<QuestBoard> { return progressApi.getQuestBoard(this, tzOffsetMin); }
-  async claimQuest(claimId: string, tzOffsetMin: number): Promise<{ gold: number } | null> { return progressApi.claimQuest(this, claimId, tzOffsetMin); }
+  async claimQuest(claimId: string, tzOffsetMin: number): Promise<{ gems: number } | null> { return progressApi.claimQuest(this, claimId, tzOffsetMin); }
 
   /** Saves a new state and returns what it gave (the items the ledger wrote since the old state). */
   commitGains(next: GameState): GainList {

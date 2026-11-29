@@ -2,154 +2,154 @@
   "materials": [
     {
       "percent": 25,
-      "gold": 40,
+      "gems": 40,
       "hat": null
     },
     {
       "percent": 50,
-      "gold": 100,
+      "gems": 100,
       "hat": null
     },
     {
       "percent": 75,
-      "gold": 220,
+      "gems": 220,
       "hat": null
     },
     {
       "percent": 100,
-      "gold": 500,
+      "gems": 500,
       "hat": null
     }
   ],
   "blocks": [
     {
       "percent": 25,
-      "gold": 40,
+      "gems": 40,
       "hat": null
     },
     {
       "percent": 50,
-      "gold": 100,
+      "gems": 100,
       "hat": null
     },
     {
       "percent": 75,
-      "gold": 220,
+      "gems": 220,
       "hat": null
     },
     {
       "percent": 100,
-      "gold": 500,
+      "gems": 500,
       "hat": null
     }
   ],
   "furniture": [
     {
       "percent": 25,
-      "gold": 40,
+      "gems": 40,
       "hat": "tavern_keeper_hat"
     },
     {
       "percent": 50,
-      "gold": 100,
+      "gems": 100,
       "hat": null
     },
     {
       "percent": 75,
-      "gold": 220,
+      "gems": 220,
       "hat": null
     },
     {
       "percent": 100,
-      "gold": 500,
+      "gems": 500,
       "hat": null
     }
   ],
   "food": [
     {
       "percent": 25,
-      "gold": 30,
+      "gems": 30,
       "hat": null
     },
     {
       "percent": 50,
-      "gold": 80,
+      "gems": 80,
       "hat": null
     },
     {
       "percent": 75,
-      "gold": 160,
+      "gems": 160,
       "hat": null
     },
     {
       "percent": 100,
-      "gold": 350,
+      "gems": 350,
       "hat": null
     }
   ],
   "enemies": [
     {
       "percent": 25,
-      "gold": 30,
+      "gems": 30,
       "hat": null
     },
     {
       "percent": 50,
-      "gold": 80,
+      "gems": 80,
       "hat": null
     },
     {
       "percent": 75,
-      "gold": 160,
+      "gems": 160,
       "hat": null
     },
     {
       "percent": 100,
-      "gold": 350,
+      "gems": 350,
       "hat": "gold_crown"
     }
   ],
   "fish": [
     {
       "percent": 25,
-      "gold": 40,
+      "gems": 40,
       "hat": null
     },
     {
       "percent": 50,
-      "gold": 100,
+      "gems": 100,
       "hat": null
     },
     {
       "percent": 75,
-      "gold": 220,
+      "gems": 220,
       "hat": null
     },
     {
       "percent": 100,
-      "gold": 500,
+      "gems": 500,
       "hat": null
     }
   ],
   "splice": [
     {
       "percent": 25,
-      "gold": 60,
+      "gems": 60,
       "hat": null
     },
     {
       "percent": 50,
-      "gold": 150,
+      "gems": 150,
       "hat": null
     },
     {
       "percent": 75,
-      "gold": 300,
+      "gems": 300,
       "hat": null
     },
     {
       "percent": 100,
-      "gold": 700,
+      "gems": 700,
       "hat": null
     }
   ]

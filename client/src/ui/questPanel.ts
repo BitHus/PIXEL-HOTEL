@@ -34,9 +34,9 @@ function meterBar(done: number, total: number): HTMLElement {
   return bar;
 }
 
-function reward(gold: number): HTMLElement {
+function reward(gems: number): HTMLElement {
   const c = el('span', 'quest-reward');
-  c.append(pixelIcon('coin'), el('span', '', String(gold)));
+  c.append(pixelIcon('gem'), el('span', '', String(gems)));
   return c;
 }
 
@@ -112,10 +112,10 @@ export function createQuestPanel(parent: HTMLElement, take: (claimId: string) =>
     if (r.claimed) side.append(el('span', 'quest-stamp', 'Done'));
     else if (r.ready) {
       const b = textButton('Claim', () => take(r.claimId), 'primary quest-take');
-      b.setAttribute('aria-label', r.gold > 0 ? `Claim ${r.gold} gold` : 'Claim');
-      if (r.gold > 0) b.append(reward(r.gold));
+      b.setAttribute('aria-label', r.gems > 0 ? `Claim ${r.gems} gems` : 'Claim');
+      if (r.gems > 0) b.append(reward(r.gems));
       side.append(b);
-    } else if (r.gold > 0) side.append(reward(r.gold));
+    } else if (r.gems > 0) side.append(reward(r.gems));
     d.append(icon, main, side);
     return d;
   };

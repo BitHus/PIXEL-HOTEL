@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GEMS, GEM_RANK_MULT } from './config.ts';
+import { GEMS, GEM_DROP_MULT, GEM_RANK_MULT } from './config.ts';
 import { gemDrop, type GemSource } from './gems.ts';
 import type { Rank, Rng } from './types.ts';
 
@@ -27,8 +27,8 @@ describe('gemDrop', () => {
   it.each(SOURCES)('%s: min with a low roll, max with a high one, times the rank bonus', (source) => {
     const g = GEMS[source];
     for (const rank of RANKS) {
-      expect(gemDrop(source, rank, seq(0, 0))).toBe(g.min * GEM_RANK_MULT[rank]);
-      expect(gemDrop(source, rank, seq(0, 0.999))).toBe(g.max * GEM_RANK_MULT[rank]);
+      expect(gemDrop(source, rank, seq(0, 0))).toBe(g.min * GEM_DROP_MULT * GEM_RANK_MULT[rank]);
+      expect(gemDrop(source, rank, seq(0, 0.999))).toBe(g.max * GEM_DROP_MULT * GEM_RANK_MULT[rank]);
     }
   });
 

@@ -202,7 +202,7 @@ async function start(): Promise<void> {
     selectMaterial: (id) => blocks.select(id),
     onPlayer: (p) => {
       level = p.level;
-      gold = p.wallet.gold;
+      gold = p.wallet.gems;
       hud.setGold(gold);
       const owned: Record<string, number> = {};
       for (const f of invRef?.inventory.furniture ?? []) if (f.roomId === null) owned[f.typeId] = (owned[f.typeId] ?? 0) + 1;

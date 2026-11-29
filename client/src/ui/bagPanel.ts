@@ -220,7 +220,7 @@ export function createBagPanel(parent: HTMLElement, hooks: BagHooks): BagPanel {
     if (id === null) return;
     if (isMaterialId(id)) {
       startCarry(ref, null);
-      info.textContent = `${nameOf(id)} x${contents?.count(id) ?? 0}, worth ${getMaterialType(id).baseValue} gold each. Tap a slot to move it.`;
+      info.textContent = `${nameOf(id)} x${contents?.count(id) ?? 0}, worth ${getMaterialType(id).baseValue} gems each. Tap a slot to move it.`;
     } else {
       hooks.onPlace(id);
     }

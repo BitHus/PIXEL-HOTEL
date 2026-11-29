@@ -47,7 +47,7 @@ Accounts -> server-owned inventory and ledger -> wallet + pieces -> trade window
 ## OPEN (owner)
 Two currencies as above (guests pay gems)? Do everyday furniture and upgrades cost gems? Prices and rates: after a simulation.
 
-## BALANCE PROPOSAL 1 (manager, 29 Nov; PROPOSED, waits for the owner's OK; nothing built)
+## BALANCE PROPOSAL 1 (manager, 29 Nov; APPROVED by the owner 30 Nov: "yeah"; BUILT 30 Nov as ECON-1, SAVE 45; gold buying built but OFF (GOLD_BUY_ENABLED false), no gold UI beyond the wallet amount; progress in docs/PROGRESS-ECONOMY.md)
 Owner: "the gems are a earn and spend kinda thing, just like growtopia were its only used in store or events, make the gems and gold balanced try to figure it out". Reading: gems are earned directly by playing (no selling to the game), cannot be traded or given, and are spent only in the store and at events. Buying gold is a store purchase.
 Worked out from the current `npm run simulate` output by scaling (NOT yet run as new code; balance tests must be rewritten when built).
 

@@ -21,9 +21,9 @@ describe('3D save storage', () => {
   it('opens the same 3D game again from its own save', async () => {
     const real = memoryStorage();
     const a = await openGame3d(prefixedStorage(real), () => 1_000_000);
-    const gold = (await a.api.getPlayer()).wallet.gold;
+    const gold = (await a.api.getPlayer()).wallet.gems;
     const b = await openGame3d(prefixedStorage(real), () => 1_000_500);
-    expect((await b.api.getPlayer()).wallet.gold).toBe(gold);
+    expect((await b.api.getPlayer()).wallet.gems).toBe(gold);
     expect(b.room.room.id).toBe(a.room.room.id);
     expect(real.get(saveKey())).toBeNull();
   });

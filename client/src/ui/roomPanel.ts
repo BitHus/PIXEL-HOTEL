@@ -67,7 +67,7 @@ export function createRoomPanel(parent: HTMLElement, hooks: RoomHooks): RoomPane
     open('Tavern', links.tavernId, 'Guests, the bar, the taps.');
     if (links.cellarId !== undefined) open('Cellar', links.cellarId, `Mugs left on a keg rack ripen and sell for more. Racks here: up to ${CELLAR_RACK_MAX_BY_LEVEL[(room.kind === 'cellar' ? room.level : 1) - 1]}.`);
     else {
-      const b = textButton(`Build the cellar: ${CELLAR_BUILD_COST} gold`, () => hooks.buildCellar());
+      const b = textButton(`Build the cellar: ${CELLAR_BUILD_COST} gems`, () => hooks.buildCellar());
       const locked = links.playerLevel < CELLAR_UNLOCK_LEVEL;
       b.disabled = locked;
       b.classList.toggle('poor', !locked && gold < CELLAR_BUILD_COST);
@@ -108,7 +108,7 @@ export function createRoomPanel(parent: HTMLElement, hooks: RoomHooks): RoomPane
       const cost = upgradeCost(room);
       // CEL-2/4: the tavern, its kitchen and its cellar: Open cards (the doors in the back wall do the same) and the cellar's Build card.
       const rooms = links && (room.kind === 'shop' || room.kind === 'cellar') ? roomCards(room, links, gold) : [];
-      const up = textButton(cost === null ? 'Top level' : `Upgrade: ${cost} gold`, () => hooks.upgrade(room.id));
+      const up = textButton(cost === null ? 'Top level' : `Upgrade: ${cost} gems`, () => hooks.upgrade(room.id));
       up.disabled = cost === null;
       up.classList.toggle('poor', cost !== null && gold < cost);
       if (cost !== null) up.title = `Level ${room.level + 1}: the room grows to the right and down.`;

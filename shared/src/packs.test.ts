@@ -2,7 +2,7 @@
 // become spares and never unlock twice, a refused buy changes nothing), selling spares, the ledger, the Book,
 // migration 18 -> 19.
 import { describe, expect, it } from 'vitest';
-import { PACKS, RANK_WEIGHTS, SAVE_VERSION } from './config.ts';
+import { PACKS, RANK_WEIGHTS, SAVE_VERSION, START_GEMS } from './config.ts';
 import { BLOCK_TYPES } from './blockTypes.ts';
 import { CLOTHING } from './clothing.ts';
 import { FURNITURE_TYPES } from './furniture.ts';
@@ -24,7 +24,7 @@ const seq = (...v: number[]): Rng => {
   return () => v[Math.min(i++, v.length - 1)]!;
 };
 
-const withGems = (n: number): GameState => applyChange(createNewPlayer(undefined, 1), { reason: 'debug', gems: n }, 1)!;
+const withGems = (n: number): GameState => applyChange(createNewPlayer(undefined, 1), { reason: 'debug', gems: n - START_GEMS }, 1)!; // exactly n gems (a new player has START_GEMS)
 const ledgerGems = (s: GameState): number => s.ledger.reduce((a, e) => a + (e.gemsDelta ?? 0), 0);
 
 describe('the pack data', () => {
@@ -101,29 +101,29 @@ describe('openPack: the odds over many packs', () => {
   });
 
   it('a fixed rng gives a fixed result: the lowest roll is the first common item', () => {
-    const r = openPack(withGems(100), 'common_clothes', seq(0, 0), 2)!;
+    const r = openPack(withGems(2000), 'common_clothes', seq(0, 0), 2)!;
     expect(r.finds).toHaveLength(PACKS.common_clothes.rolls);
     for (const f of r.finds) expect(f).toMatchObject({ id: 'braids', rank: 'common', kind: 'clothing' });
   });
 
   it('a block pack gives blocks and a seeds pack gives seeds, stacked in materials', () => {
     const sum = (s: GameState): number => Object.values(s.player.materials).reduce((a, n) => a + (n ?? 0), 0);
-    const before = withGems(100);
+    const before = withGems(2000);
     const blocks = openPack(before, 'random_blocks', seededRng(5), 2)!;
     expect(blocks.finds.every((f) => f.kind === 'material' && BLOCK_TYPES.some((b) => b.id === f.id))).toBe(true);
     expect(sum(blocks.state) - sum(before)).toBe(PACKS.random_blocks.rolls);
-    const seeds = openPack(withGems(100), 'basic_seeds', seededRng(6), 2)!;
+    const seeds = openPack(withGems(2000), 'basic_seeds', seededRng(6), 2)!;
     expect(seeds.finds.every((f) => f.id.endsWith('_seed') || f.id === 'glowcap_spore')).toBe(true);
   });
 });
 
 describe('openPack: the buy', () => {
   it('takes the gems and gives the items, all in the ledger', () => {
-    const start = withGems(100);
+    const start = withGems(2000);
     const r = openPack(start, 'random_blocks', seededRng(9), 5)!;
-    expect(r.state.player.wallet.gems).toBe(100 - PACKS.random_blocks.gemPrice);
+    expect(r.state.player.wallet.gems).toBe(2000 - PACKS.random_blocks.gemPrice);
     expect(ledgerGems(r.state)).toBe(r.state.player.wallet.gems);
-    expect(ledgerGold(r.state)).toBe(r.state.player.wallet.gold);
+    expect(ledgerGems(r.state)).toBe(r.state.player.wallet.gems);
     const entry = r.state.ledger[r.state.ledger.length - 1]!;
     expect(entry).toMatchObject({ reason: 'pack', gemsDelta: -PACKS.random_blocks.gemPrice, goldDelta: 0 });
     // The materials in the ledger are the wallet's materials; the pack's share is the finds.
@@ -151,7 +151,7 @@ describe('openPack: the buy', () => {
 
 describe('duplicates: spares', () => {
   it('the first copy unlocks the piece, the next ones are spares (also inside one pack)', () => {
-    const r = openPack(withGems(100), 'common_clothes', seq(0, 0), 2)!;
+    const r = openPack(withGems(2000), 'common_clothes', seq(0, 0), 2)!;
     const p = r.state.player;
     expect(p.unlockedClothing).toEqual(['braids']);
     expect(p.clothingSpares).toEqual({ braids: PACKS.common_clothes.rolls - 1 });
@@ -161,7 +161,7 @@ describe('duplicates: spares', () => {
   });
 
   it('a piece already owned never unlocks twice and its spare count grows by one per extra copy', () => {
-    const once = openPack(withGems(500), 'common_clothes', seq(0, 0), 2)!.state;
+    const once = openPack(withGems(4000), 'common_clothes', seq(0, 0), 2)!.state;
     const again = openPack(once, 'common_clothes', seq(0, 0), 3)!.state;
     expect(again.player.unlockedClothing.filter((id) => id === 'braids')).toHaveLength(1);
     expect(again.player.clothingSpares.braids).toBe(2 * (PACKS.common_clothes.rolls) - 1);
@@ -169,7 +169,7 @@ describe('duplicates: spares', () => {
   });
 
   it('the popup list says what came: the clothing id with its count and rank', () => {
-    const r = openPack(withGems(100), 'common_clothes', seq(0, 0), 2)!;
+    const r = openPack(withGems(2000), 'common_clothes', seq(0, 0), 2)!;
     expect(r.gains).toEqual([{ itemId: 'braids', count: PACKS.common_clothes.rolls, rank: 'common' }]);
   });
 
@@ -178,7 +178,7 @@ describe('duplicates: spares', () => {
     const pack = getPack('common_clothes')!;
     const total = packOdds(pack).flatMap((r) => r.items).length;
     expect(piecesMissing(fresh, pack)).toEqual({ missing: total, total });
-    const got = openPack(withGems(100), 'common_clothes', seq(0, 0), 2)!.state.player;
+    const got = openPack(withGems(2000), 'common_clothes', seq(0, 0), 2)!.state.player;
     expect(piecesMissing(got, pack).missing).toBe(total - 1);
     expect(piecesMissing(got, getPack('random_blocks')!)).toEqual({ missing: 0, total: 0 });
   });
@@ -186,11 +186,11 @@ describe('duplicates: spares', () => {
 
 describe('the Book', () => {
   it('counts every pack find as found, clothes too (spares add to the count)', () => {
-    const r = openPack(withGems(100), 'common_clothes', seq(0, 0), 7)!;
+    const r = openPack(withGems(2000), 'common_clothes', seq(0, 0), 7)!;
     expect(r.state.player.seen.braids).toEqual({ count: PACKS.common_clothes.rolls, firstSeenAt: 7 });
-    const b = openPack(withGems(100), 'random_blocks', seededRng(3), 8)!;
+    const b = openPack(withGems(2000), 'random_blocks', seededRng(3), 8)!;
     for (const f of b.finds) expect(b.state.player.seen[f.id]?.count).toBeGreaterThan(0);
-    const s = openPack(withGems(100), 'basic_seeds', seededRng(4), 9)!;
+    const s = openPack(withGems(2000), 'basic_seeds', seededRng(4), 9)!;
     for (const f of s.finds) expect(s.state.player.seen[f.id]?.count).toBeGreaterThan(0);
   });
 });
@@ -206,7 +206,7 @@ describe('migration 18 -> 19', () => {
   });
 
   it('a current save keeps its spares and its counter', () => {
-    const s = openPack(withGems(100), 'common_clothes', seq(0, 0), 2)!.state;
+    const s = openPack(withGems(2000), 'common_clothes', seq(0, 0), 2)!.state;
     const r = readSave(toSaveText(s, 5));
     if (!r.ok) throw new Error('load');
     expect(r.state.player.clothingSpares).toEqual(s.player.clothingSpares);

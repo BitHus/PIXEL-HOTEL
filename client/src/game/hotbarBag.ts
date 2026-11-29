@@ -189,7 +189,7 @@ late.hotbar = hotbar;
     levelSeen = p.level;
     st.tavern = { ...st.tavern, appeal: (await api.getTavern()).appeal };
     if (!newIntro.running) {
-      info.setGold(p.wallet.gold);
+      info.setGold(p.wallet.gold); // ECON-1: the rare trade gold (0 until it can be bought)
       info.setGems(p.wallet.gems);
     }
     info.setInnName(p.innName);
@@ -204,17 +204,17 @@ late.hotbar = hotbar;
     if (panels.open === 'book') book.refresh(p);
     else side.setBookDot(newEntries(p.seen, p.bookOpenedAt).length > 0);
     if (panels.open === 'travel') void refreshTravel();
-    const free = p.wallet.gold < DUNGEON_KEY_COST;
+    const free = p.wallet.gems < DUNGEON_KEY_COST;
     dungeonBadge.textContent = free ? 'free' : String(DUNGEON_KEY_COST);
-    dungeonButton.title = free ? 'Dungeon: a free run (you have less than 10 gold)' : `Dungeon: the key costs ${DUNGEON_KEY_COST} gold`;
-    st.walletGold = p.wallet.gold;
+    dungeonButton.title = free ? 'Dungeon: a free run (you have less than 10 gems)' : `Dungeon: the key costs ${DUNGEON_KEY_COST} gems`;
+    st.walletGold = p.wallet.gems;
     st.skills = bonusesOf(p);
     setBlockHitCooldown(blockHitCooldownOf(st.skills)); // Strong fist
     side.setSkillsDot(pointsFree(p) > 0);
     st.unlockedStyles = p.unlockedStyles;
     paintBar.update(paint.brush, paintableStyles(), prefs.cellGrid);
-    catalog.refresh(p.wallet.gold, p.unlockedStyles, st.room, { gems: p.wallet.gems, unlocked: p.unlockedClothing, spares: p.clothingSpares, owned: bagCounts() });
-    roomPanel.refresh(st.room, p.wallet.gold, p.unlockedStyles, st.room.kind === 'shop' ? st.tavern.appeal : null, st.room.kind === 'hotel' ? roomScore(st.room, st.items) : null, { tavernId: p.shopRoomId, cellarId: p.cellarRoomId, playerLevel: p.level });
+    catalog.refresh(p.wallet.gems, p.unlockedStyles, st.room, { gems: p.wallet.gems, unlocked: p.unlockedClothing, spares: p.clothingSpares, owned: bagCounts() });
+    roomPanel.refresh(st.room, p.wallet.gems, p.unlockedStyles, st.room.kind === 'shop' ? st.tavern.appeal : null, st.room.kind === 'hotel' ? roomScore(st.room, st.items) : null, { tavernId: p.shopRoomId, cellarId: p.cellarRoomId, playerLevel: p.level });
     const materials = st.inventory.materials;
     const usable = (typeId: string): boolean =>
       countInInventory(st.inventory.furniture, typeId) > 0 && fitsRoomKind(getFurnitureType(typeId), st.room);

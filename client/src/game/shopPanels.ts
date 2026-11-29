@@ -51,7 +51,7 @@ export async function setupShopPanels(g: G6) {
       if (!sure) return;
       void api.buyCatalog(typeId).then(async (r) => {
         if (!r) {
-          toast('Not enough gold.');
+          toast('Not enough gems.');
           return;
         }
         popups.show(r.gains);
@@ -87,7 +87,7 @@ export async function setupShopPanels(g: G6) {
       const qty = sure === 'more' ? SEED_PACK : 1;
       const ok = await api.buySeeds(seed, qty);
       if (ok) popups.show(ok);
-      toast(ok ? `${m.name}: ${qty} in your ${st.inventory.hotbar.includes(seed) || !st.inventory.bag.materials.includes(seed) ? 'hotbar' : 'bag'}. Select it in the hotbar and tap soil on your farm.` : 'Not enough gold.');
+      toast(ok ? `${m.name}: ${qty} in your ${st.inventory.hotbar.includes(seed) || !st.inventory.bag.materials.includes(seed) ? 'hotbar' : 'bag'}. Select it in the hotbar and tap soil on your farm.` : 'Not enough gems.');
       await late.refreshInventory();
     },
     buyBlock: async (id) => {
@@ -107,7 +107,7 @@ export async function setupShopPanels(g: G6) {
       const qty = sure === 'more' ? BLOCK_PACK : 1;
       const got = await api.buyBlocks(id, qty);
       if (got) popups.show(got);
-      toast(got ? `${b.name}: ${qty} in your bag. Put it in the hotbar, then tap a free cell.` : 'Not enough gold.');
+      toast(got ? `${b.name}: ${qty} in your bag. Put it in the hotbar, then tap a free cell.` : 'Not enough gems.');
       await late.refreshInventory();
     },
     buyHat: async (id) => {
@@ -117,7 +117,7 @@ export async function setupShopPanels(g: G6) {
       const sure = await confirmBuy(ui, { name: h.name, detail: 'A hat: yours forever. Wear it in the Avatar panel.', price, image: clothingIconUrl(id), gold: st.walletGold });
       if (!sure) return;
       const ok = await api.buyHat(id);
-      toast(ok ? `${h.name}: wear it in the Avatar panel.` : 'Not enough gold.');
+      toast(ok ? `${h.name}: wear it in the Avatar panel.` : 'Not enough gems.');
       await late.refreshInventory();
       late.avatarPanel.setLook(st.avatar.look, (await api.getPlayer()).unlockedClothing);
     },
@@ -129,7 +129,7 @@ export async function setupShopPanels(g: G6) {
       if (!sure) return;
       void api.buyStyle(kind, id).then(async (ok) => {
         if (!ok) {
-          toast('Not enough gold.');
+          toast('Not enough gems.');
           return;
         }
         // A bought floor or wall goes straight onto the room you are in (free to change back in
@@ -157,7 +157,7 @@ export async function setupShopPanels(g: G6) {
       }
       void api.upgradeRoom(roomId).then(async (next) => {
         if (!next) {
-          toast('Not enough gold.');
+          toast('Not enough gems.');
           return;
         }
         toast(`Upgraded to level ${next.level}!`);

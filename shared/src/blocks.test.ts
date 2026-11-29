@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCK_TYPES, getBlockType, type BlockType } from './blockTypes.ts';
 import { approachSpot, blockDrops, blockProblem, crackStage, hitBlock, hitsNow, inReach, placeBlock, type BlockContext } from './blocks.ts';
-import { BLOCK_HEAL_MS, BLOCK_HIT_COOLDOWN_MS, BLOCK_REACH, BUILD_CELL, GEM_RANK_MULT } from './config.ts';
+import { BLOCK_HEAL_MS, BLOCK_HIT_COOLDOWN_MS, BLOCK_REACH, BUILD_CELL, GEM_DROP_MULT, GEM_RANK_MULT } from './config.ts';
 import { buyBlocks, blockPrice, upgradeRoom } from './economy.ts';
 import { behindPoint, behindReachable, doorReachesMiddle, getFurnitureType, roomBlockers } from './furniture.ts';
 import type { GameState } from './gameState.ts';
@@ -16,7 +16,7 @@ import { ledgerMaterials } from './testState.ts';
 import type { Rng } from './types.ts';
 
 const free: BlockContext = { standing: [], from: null };
-const rich = (): GameState => applyChange(createNewPlayer(undefined, 0), { reason: 'debug', gold: 1000, materials: { dirt: 60, stone: 60, planks: 5, cinder_block: 5 } }, 0)!;
+const rich = (): GameState => applyChange(createNewPlayer(undefined, 0), { reason: 'debug', gems: 1000, materials: { dirt: 60, stone: 60, planks: 5, cinder_block: 5 } }, 0)!;
 const hotel = (s: GameState): Room => s.rooms.find((r) => r.id === s.player.hotelRoomId)!;
 const shop = (s: GameState): Room => s.rooms.find((r) => r.id === s.player.shopRoomId)!;
 const roomOf = (s: GameState, id: number): Room => s.rooms.find((r) => r.id === id)!;
@@ -50,7 +50,7 @@ describe('the block data', () => {
     expect(sold.length).toBeLessThan(BLOCK_TYPES.length);
     const s = buyBlocks(createNewPlayer(undefined, 0), 'dirt', 5, 1)!;
     expect(blockPrice('dirt')).toBe(getBlockType('dirt').baseValue * 3);
-    expect(s.player.wallet.gold).toBe(100 - blockPrice('dirt') * 5);
+    expect(s.player.wallet.gems).toBe(100 - blockPrice('dirt') * 5);
     expect(s.player.materials.dirt).toBe(5);
     expect(buyBlocks(createNewPlayer(undefined, 0), 'cinder_block', 1, 1)).toBeNull(); // not in the catalog
     expect(buyBlocks(createNewPlayer(undefined, 0), 'stone', 99, 1)).toBeNull(); // too little gold
@@ -280,13 +280,13 @@ describe('drops (rng passed in)', () => {
   });
   it('gems follow after the item rolls, by rank', () => {
     // planks (common): block 0.5 hit, seed none, wood 0.05 hit, gem 0.01 hit, amount 0 -> min 1.
-    expect(blockDrops(getBlockType('planks'), seq(0.5, 0.99, 0.05, 0.01, 0))).toEqual({ materials: { planks: 1, wood: 1 }, gems: 1 });
+    expect(blockDrops(getBlockType('planks'), seq(0.5, 0.99, 0.05, 0.01, 0))).toEqual({ materials: { planks: 1, wood: 1 }, gems: GEM_DROP_MULT });
   });
-  it('rarer blocks drop more gems, up to 12 for legendary (the max per rank is in config BLOCK_DROPS)', () => {
-    expect(blockGemDrop('common', seq(0, 0.99))).toBe(2);
-    expect(blockGemDrop('rare', seq(0, 0.99))).toBe(4);
-    expect(blockGemDrop('ultra_rare', seq(0, 0.99))).toBe(8);
-    expect(blockGemDrop('legendary', seq(0, 0.99))).toBe(12);
+  it('rarer blocks drop more gems, up to 12 (x GEM_DROP_MULT) for legendary (the max per rank is in config BLOCK_DROPS)', () => {
+    expect(blockGemDrop('common', seq(0, 0.99))).toBe(2 * GEM_DROP_MULT);
+    expect(blockGemDrop('rare', seq(0, 0.99))).toBe(4 * GEM_DROP_MULT);
+    expect(blockGemDrop('ultra_rare', seq(0, 0.99))).toBe(8 * GEM_DROP_MULT);
+    expect(blockGemDrop('legendary', seq(0, 0.99))).toBe(12 * GEM_DROP_MULT);
     expect(blockGemDrop('legendary', seq(0.99, 0))).toBe(0);
   });
   it('gem pieces add up and use the colour of their tier', () => {
@@ -296,8 +296,8 @@ describe('drops (rng passed in)', () => {
     expect(new Set(gemPieces(16).map((p) => p.colors.join()))).toHaveProperty('size', 3);
   });
   it('gems get the rank bonus', () => {
-    expect(gemDrop('block', 'common', seq(0, 0))).toBe(1);
-    expect(gemDrop('block', 'ultra_rare', seq(0, 0.99))).toBe(2 * GEM_RANK_MULT.ultra_rare);
+    expect(gemDrop('block', 'common', seq(0, 0))).toBe(GEM_DROP_MULT);
+    expect(gemDrop('block', 'ultra_rare', seq(0, 0.99))).toBe(2 * GEM_DROP_MULT * GEM_RANK_MULT.ultra_rare);
     expect(gemDrop('block', 'legendary', seq(0.5, 0))).toBe(0);
   });
   it('gems and items go through the ledger and show in the gains list', () => {
@@ -308,14 +308,14 @@ describe('drops (rng passed in)', () => {
     const r = hitBlock(s1, id, 3, 3, 1000, 0, seq(0.5, 0.99, 0.05, 0.01, 0), null, (b) => ({ ...getBlockType(b), hardness: 1 }));
     expect(r).toMatchObject({ ok: true, kind: 'broken' });
     if (!r.ok) return;
-    expect(r.state.player.wallet.gems).toBe(1);
-    expect(r.state.ledger.at(-1)).toMatchObject({ reason: 'block_break', gemsDelta: 1, materials: { planks: 1, wood: 1 } });
+    expect(r.state.player.wallet.gems).toBe(s1.player.wallet.gems + GEM_DROP_MULT);
+    expect(r.state.ledger.at(-1)).toMatchObject({ reason: 'block_break', gemsDelta: GEM_DROP_MULT, materials: { planks: 1, wood: 1 } });
     expect(r.state.ledger.reduce((a, e) => a + (e.gemsDelta ?? 0), 0)).toBe(r.state.player.wallet.gems);
     expect(ledgerMaterials(r.state).planks).toBe(r.state.player.materials.planks);
     expect(gainsSince(s1, r.state)).toEqual([
       { itemId: 'planks', count: 1, rank: 'common' },
       { itemId: 'wood', count: 1, rank: 'common' },
-      { itemId: 'gems', count: 1, rank: 'common' },
+      { itemId: 'gems', count: GEM_DROP_MULT, rank: 'common' },
     ]);
   });
   it('place then break many times never creates or loses blocks', () => {

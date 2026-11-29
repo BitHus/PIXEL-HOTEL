@@ -1,7 +1,7 @@
 // Step S3: the gem a happy tavern guest sometimes leaves with the coins. Pure rule, fixed rng.
 
 import { describe, expect, it } from 'vitest';
-import { GEMS, SHOP_TICK_MS, TAVERN_GEM_CHANCE_MULT } from './config.ts';
+import { GEMS, GEM_DROP_MULT, SHOP_TICK_MS, TAVERN_GEM_CHANCE_MULT } from './config.ts';
 import { RANKS } from './ranks.ts';
 import { tavernGemChance, tavernGemDrop, tavernTipGems } from './gems.ts';
 import { catchUpTavern, guestTip, stepTavern } from './guests.ts';
@@ -34,7 +34,7 @@ describe('the tavern gem tip (step S3)', () => {
   });
 
   it('tavernGemDrop with a fixed rng: a low roll gives the minimum, a high roll nothing; the rolls come in a fixed order', () => {
-    expect(tavernGemDrop('common', always(0))).toBe(GEMS.tavern.min);
+    expect(tavernGemDrop('common', always(0))).toBe(GEMS.tavern.min * GEM_DROP_MULT);
     expect(tavernGemDrop('common', always(0.999))).toBe(0);
     const calls: number[] = [];
     const rng: Rng = () => (calls.push(1), 0);
@@ -46,27 +46,27 @@ describe('the tavern gem tip (step S3)', () => {
   });
 
   it('is small: the expected gems of one happy guest are well under one', () => {
-    for (const r of RANKS) expect(tavernTipGems(r)).toBeLessThan(GEMS.tavern.max);
-    expect(tavernTipGems('common')).toBeLessThan(0.1);
+    // ECON-1: the drop is x GEM_DROP_MULT, so the bounds are too (the approved change).
+    for (const r of RANKS) expect(tavernTipGems(r)).toBeLessThan(GEMS.tavern.max * GEM_DROP_MULT);
+    expect(tavernTipGems('common')).toBeLessThan(0.1 * GEM_DROP_MULT);
   });
 
   it('a guest who had to call out for the order, or frowned, leaves no tip', () => {
-    expect(guestTip({ warned: false, reaction: 'smile' }, 'root_ale', always(0))).toBe(1);
-    expect(guestTip({ warned: false, reaction: 'big_smile' }, 'root_ale', always(0))).toBe(1);
+    expect(guestTip({ warned: false, reaction: 'smile' }, 'root_ale', always(0))).toBe(GEM_DROP_MULT);
+    expect(guestTip({ warned: false, reaction: 'big_smile' }, 'root_ale', always(0))).toBe(GEM_DROP_MULT);
     expect(guestTip({ warned: true, reaction: 'smile' }, 'root_ale', always(0))).toBe(0);
     expect(guestTip({ warned: false, reaction: 'frown' }, 'root_ale', always(0))).toBe(0);
   });
 
   it('a happy guest who finishes eating leaves coins AND the gem on the table spot (nothing is paid yet)', () => {
     let s = eating(withAle());
-    const gold = s.player.wallet.gold;
+    const gems = s.player.wallet.gems;
     const r = stepTavern(s, tavernWorld(s), SHOP_TICK_MS, always(0), 100);
     s = r.state;
     expect(s.tavern.mess).toHaveLength(1);
-    expect(s.tavern.mess[0]).toMatchObject({ coins: 9, gems: 1, dish: 'root_ale' });
-    expect(r.events.find((e) => e.t === 'coins')).toMatchObject({ mess: { gems: 1 } });
-    expect(s.player.wallet.gold).toBe(gold); // never automatic
-    expect(s.player.wallet.gems).toBe(0);
+    expect(s.tavern.mess[0]).toMatchObject({ coins: 9, gems: GEM_DROP_MULT, dish: 'root_ale' });
+    expect(r.events.find((e) => e.t === 'coins')).toMatchObject({ mess: { gems: GEM_DROP_MULT } });
+    expect(s.player.wallet.gems).toBe(gems); // never automatic
   });
 
   it('with a high roll the guest leaves coins only', () => {
@@ -87,10 +87,11 @@ describe('the tavern gem tip (step S3)', () => {
     const id = s.tavern.mess[0]!.id;
     const before = s;
     const got = collectCoins(s, id, 500)!;
-    expect(got).toMatchObject({ coins: 9, gems: 1 });
+    expect(got).toMatchObject({ coins: 9, gems: GEM_DROP_MULT });
     s = got.state;
-    expect(s.player.wallet).toEqual({ gold: before.player.wallet.gold + 9, gems: before.player.wallet.gems + 1 });
-    expect(s.ledger.at(-1)).toMatchObject({ reason: 'tavern', goldDelta: 9, gemsDelta: 1 });
+    // ECON-1: the coins are gems too, in one ledger line.
+    expect(s.player.wallet).toEqual({ gold: before.player.wallet.gold, gems: before.player.wallet.gems + 9 + GEM_DROP_MULT });
+    expect(s.ledger.at(-1)).toMatchObject({ reason: 'tavern', goldDelta: 0, gemsDelta: 9 + GEM_DROP_MULT });
     expect(s.player.wallet.gold).toBe(ledgerGold(s));
     expect(s.player.wallet.gems).toBe(ledgerGems(s));
     expect(s.tavern.mess[0]).toMatchObject({ coins: 0, gems: 0, dish: 'root_ale' });
@@ -98,17 +99,17 @@ describe('the tavern gem tip (step S3)', () => {
     expect(clearDish(s, id)!.tavern.mess).toEqual([]);
   });
 
-  it('coins without a gem pay gold only, no gem entry', () => {
+  it('coins without a gem pay the coins as gems (ECON-1), no gold', () => {
     const s = stepTavern(eating(withAle()), tavernWorld(withAle()), SHOP_TICK_MS, always(0.999), 100).state;
     const got = collectCoins(s, s.tavern.mess[0]!.id, 500)!;
     expect(got.gems).toBe(0);
-    expect(got.state.ledger.at(-1)!.gemsDelta).toBeUndefined();
+    expect(got.state.ledger.at(-1)).toMatchObject({ goldDelta: 0, gemsDelta: 9 });
   });
 
   it('after a closed game the guests who were eating have left their gem too (catch-up maths, fixed rng)', () => {
     const s = eating(withAle());
     const r = catchUpTavern(s, tavernWorld(s), 60_000, always(0));
-    expect(r.state.tavern.mess.some((m) => m.gems === 1 && m.coins === 9)).toBe(true);
+    expect(r.state.tavern.mess.some((m) => m.gems === GEM_DROP_MULT && m.coins === 9)).toBe(true);
   });
 
   it('a new game starts a tavern with no gem on any table', () => {

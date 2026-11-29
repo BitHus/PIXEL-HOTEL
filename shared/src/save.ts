@@ -2,7 +2,7 @@
 // storage and used for Export / Import. Old versions are migrated step by step with MIGRATIONS;
 // a version without a migration path is refused ('too_old'), and the caller resets with a message.
 
-import { CUSTOMER_FIRST_ID, DEFAULT_INN_NAME, HOTBAR_SLOTS, PLAYER_ATTACK_COOLDOWN_MS, SAVE_BACKUP_KEY, SAVE_KEY_PREFIX, SAVE_VERSION, SHOP_START_ITEMS } from './config.ts';
+import { CUSTOMER_FIRST_ID, DEFAULT_INN_NAME, GEM_DROP_MULT, HOTBAR_SLOTS, PLAYER_ATTACK_COOLDOWN_MS, SAVE_BACKUP_KEY, SAVE_KEY_PREFIX, SAVE_VERSION, SHOP_START_ITEMS } from './config.ts';
 import { canPlace, getFurnitureType } from './furniture.ts';
 import { emptyBag } from './bag.ts';
 import { hasOnOff } from './itemUse.ts';
@@ -362,6 +362,26 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   43: (state) => {
     if (!isObject(state) || !isObject(state.tavern) || !isObject(state.player) || !Array.isArray(state.items) || !Array.isArray(state.rooms)) return state;
     return addFoodStash(state as unknown as GameState);
+  },
+  // 44 -> 45 (ECON-1, owner 30 Nov, docs/PLAN-3D-ECONOMY.md): gems are the everyday money, gold the rare trade money. The wallet becomes
+  // gems = old gold + GEM_DROP_MULT x old gems (the drops are x4 now), gold = 0; one ledger line ('econ_migrate') keeps the ledger sums equal to the wallet.
+  44: (state) => {
+    if (!isObject(state) || !isObject(state.player) || !isObject(state.player.wallet) || !Array.isArray(state.ledger)) return state;
+    const w = state.player.wallet;
+    const oldGold = typeof w.gold === 'number' && Number.isInteger(w.gold) ? w.gold : 0;
+    const oldGems = typeof w.gems === 'number' && Number.isInteger(w.gems) ? w.gems : 0;
+    const gems = oldGold + GEM_DROP_MULT * oldGems;
+    const last = state.ledger[state.ledger.length - 1] as { id?: unknown; at?: unknown; playerId?: unknown } | undefined;
+    const entry = {
+      id: (typeof last?.id === 'number' ? last.id : 0) + 1,
+      at: typeof last?.at === 'number' ? last.at : 0,
+      playerId: state.player.id,
+      reason: 'econ_migrate',
+      goldDelta: -oldGold,
+      ...(gems - oldGems !== 0 ? { gemsDelta: gems - oldGems } : {}),
+      note: 'ECON-1: gold to gems',
+    };
+    return { ...state, player: { ...state.player, wallet: { ...w, gold: 0, gems } }, ledger: [...state.ledger, entry] };
   },
   // 42 -> 43 (SK-1, docs/PLAN-SKILLTREE.md 4.4): the skill tree v2. Unknown ids dropped, ranks clamped, an invalid v2 build cleared (points are derived, nothing lost);
   // every save with skills gets tree 2 and one free full reset (skills.ts migrateSkillsV2). No skills = nothing to change.

@@ -4,10 +4,10 @@
  * Clothes Pack should be about an hour of play). The contents and the rank odds are in shared/data/packs.json.
  */
 export const PACKS = {
-  random_blocks: { gemPrice: 40, rolls: 5 },
-  basic_seeds: { gemPrice: 30, rolls: 5 },
-  common_clothes: { gemPrice: 75, rolls: 3 },
-  rare_clothes: { gemPrice: 225, rolls: 3 },
+  random_blocks: { gemPrice: 320, rolls: 5 },
+  basic_seeds: { gemPrice: 240, rolls: 5 },
+  common_clothes: { gemPrice: 600, rolls: 3 },
+  rare_clothes: { gemPrice: 1800, rolls: 3 },
 } as const;
 /** Client only: the pack's pop animation (shake, then burst) lasts this long, ms. */
 export const PACK_POP_MS = 700;
@@ -22,12 +22,17 @@ export const BALANCE_TARGETS = {
   commonClothesHours: 1,
   /** A Rare Clothes Pack is about this many hours of mixed play for a level 3 player. */
   rareClothesHours: 3,
-  /** No single gem source is more than this share of the gems of a mixed hour. */
+  /** No single gem DROP source is more than this share of the gem drops of a mixed hour. */
   maxSourceShare: 0.4,
+  /** ECON-1 (one wallet, owner 30 Nov): no single source (guests, crypt, blocks, ...) is more than this share of the whole wallet's mixed hour; the approved proposal has the guests at 40% for a new player. */
+  maxWalletSourceShare: 0.45,
   /** A seed ratio (seeds from one planted block seed) stays under this: seeds never make themselves forever. */
   maxSeedRatio: 0.85,
-  /** The cheapest way to turn gold into gems (buy a catalog block, place it and punch it until it is gone) costs at least this much gold per gem. */
-  minGoldPerGem: 30,
+  /**
+   * ECON-1: a catalog block bought with gems, placed and punched until it is gone gives back at most this share of its price in gems (was minGoldPerGem 30
+   * gold per gem = 0.033; the approved x4 drops at the same prices make it 0.125; under 1 keeps the loop closed, 0.2 keeps a margin).
+   */
+  maxBoughtBlockGemReturn: 0.2,
   /** Playing a pack's contents (punching its blocks, planting its seeds) gives back at most this share of its gem price (planting takes cell time too). */
   maxPackGemReturn: 0.5,
   /** Gold (step S3, rebounded 18 Nov when the trader went): the two gold sources (tavern guests, dungeon run gold) are each between these shares of the gold of a mixed hour (about 77% guests / 23% dungeon now). */

@@ -51,12 +51,13 @@ export function createInfoPanel(parent: HTMLElement): InfoPanel {
   const goldText = el('span', 'cur-num', '0');
   const goldPlate = el('span', 'cur cur-gold');
   goldPlate.append(pixelIcon('coin'), goldText);
-  goldPlate.title = 'Gold';
+  goldPlate.title = 'Gold: rare trade money';
   const gemText = el('span', 'cur-num', '0');
   const gems = el('span', 'cur cur-gems');
   gems.append(pixelIcon('gem'), gemText);
-  gems.title = 'Gems: you find them by playing';
-  gold.append(goldPlate, gems);
+  gems.title = 'Gems: your everyday money, earned by playing';
+  gold.append(gems, goldPlate); // ECON-1: gems first (the everyday money); the rare gold shows only once there is some
+  goldPlate.hidden = true;
   const goldCount = countTween(goldText, goldPlate);
   const gemCount = countTween(gemText, gems);
   // Line 2: the room name, the level and a thin xp bar (the numbers are in its tooltip).
@@ -91,11 +92,12 @@ export function createInfoPanel(parent: HTMLElement): InfoPanel {
     panel: info,
     coinTarget() {
       return () => {
-        const r = (gold.querySelector('.pixel-icon') ?? gold).getBoundingClientRect();
+        const r = (gems.querySelector('.pixel-icon') ?? gold).getBoundingClientRect(); // ECON-1: coins bank as gems
         return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
       };
     },
     setGold(n) {
+      goldPlate.hidden = n <= 0;
       goldCount.set(n);
     },
     setGems(n) {

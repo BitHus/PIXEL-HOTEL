@@ -469,11 +469,12 @@ describe('gems from a catch (step BG4)', () => {
     const s0 = createNewPlayer(undefined, 0);
     const caught = (rank: 'common' | 'ultra_rare'): FishSession => ({ ...session(rank), outcome: 'caught', phase: 'done', cm: 10 });
     const common = bankCatch(s0, caught('common'), 1, () => 0)!;
-    expect(common.player.wallet.gems).toBe(1);
+    // ECON-1: x GEM_DROP_MULT (4), on top of the 100 start gems.
+    expect(common.player.wallet.gems).toBe(100 + 4);
     const ultra = bankCatch(s0, caught('ultra_rare'), 1, () => 0)!;
-    expect(ultra.player.wallet.gems).toBe(4);
-    expect(ultra.ledger[ultra.ledger.length - 1]).toMatchObject({ reason: 'fish', gemsDelta: 4 });
-    expect(bankCatch(s0, caught('common'), 1, () => 0.9999)!.player.wallet.gems).toBe(0);
+    expect(ultra.player.wallet.gems).toBe(100 + 16);
+    expect(ultra.ledger[ultra.ledger.length - 1]).toMatchObject({ reason: 'fish', gemsDelta: 16 });
+    expect(bankCatch(s0, caught('common'), 1, () => 0.9999)!.player.wallet.gems).toBe(100);
   });
 });
 

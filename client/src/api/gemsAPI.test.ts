@@ -8,7 +8,9 @@ import {
   GEMS_GAIN_ID,
   GEM_RANK_MULT,
   GEMS,
+  GEM_DROP_MULT,
   SEED_GROW_MS,
+  START_GEMS,
   TREE_HITS,
   addSeen,
   applyChange,
@@ -69,8 +71,8 @@ describe('gems come back in the gains list of every source', () => {
       last = r.gains;
       t += AXE_COOLDOWN_MS;
     }
-    expect(gemsIn(last)).toBe(GEMS.chop.min * GEM_RANK_MULT.common);
-    expect((await api.getPlayer()).wallet.gems).toBe(gemsIn(last));
+    expect(gemsIn(last)).toBe(GEMS.chop.min * GEM_RANK_MULT.common * GEM_DROP_MULT);
+    expect((await api.getPlayer()).wallet.gems).toBe(START_GEMS + gemsIn(last));
     ledgerAdds(api);
   });
 
@@ -99,7 +101,7 @@ describe('gems come back in the gains list of every source', () => {
         if (u.session.phase === 'done') got = u.gains;
       }
       expect(got).not.toBeNull();
-      expect((await api.getPlayer()).wallet.gems).toBe(gemsIn(got!));
+      expect((await api.getPlayer()).wallet.gems).toBe(START_GEMS + gemsIn(got!));
       ledgerAdds(api);
     }
   });
@@ -121,8 +123,8 @@ describe('gems come back in the gains list of every source', () => {
     const h = await until(() => api.hitPlant(2, 2));
     expect(h.kind).toBe('harvested');
     if (h.kind !== 'harvested') return;
-    expect(gemsIn(h.gains)).toBe(GEMS.harvest.min * GEM_RANK_MULT.common);
-    expect((await api.getPlayer()).wallet.gems).toBe(gemsIn(h.gains));
+    expect(gemsIn(h.gains)).toBe(GEMS.harvest.min * GEM_RANK_MULT.common * GEM_DROP_MULT);
+    expect((await api.getPlayer()).wallet.gems).toBe(START_GEMS + gemsIn(h.gains));
     ledgerAdds(api);
   });
 
@@ -146,20 +148,20 @@ describe('gems come back in the gains list of every source', () => {
     expect(await api.takeGains()).toEqual([]);
     await api.buyCatalog('chair'); // finishes the first quest
     const gains = await api.takeGains();
-    expect(gains).toEqual([{ itemId: GEMS_GAIN_ID, count: GEMS.quest.min, rank: 'common' }]);
+    expect(gains).toEqual([{ itemId: GEMS_GAIN_ID, count: GEMS.quest.min * GEM_DROP_MULT, rank: 'common' }]);
     expect(await api.takeGains()).toEqual([]);
-    expect(api.snapshot().ledger.some((e) => e.reason === 'quest' && e.gemsDelta === GEMS.quest.min)).toBe(true);
+    expect(api.snapshot().ledger.some((e) => e.reason === 'quest' && e.gemsDelta === GEMS.quest.min * GEM_DROP_MULT)).toBe(true);
     ledgerAdds(api);
   });
 
-  it('a Book reward: the claim carries the gold, the gems and the gains', async () => {
+  it('a Book reward: the claim carries the gems (fixed reward + the rolled Book gems, ECON-1) and the gains', async () => {
     t = 1000;
     const s = fresh();
     const seen = addSeen(addSeen(s.player.seen, enemyKey('slime'), 1, 4000), enemyKey('bat'), 0, 4000);
     const api = open({ ...s, player: { ...s.player, seen } });
     const claim = await api.claimBookReward('enemies', 25);
-    expect(claim).toMatchObject({ gems: GEMS.book.min, gains: [{ itemId: GEMS_GAIN_ID, count: GEMS.book.min }] });
-    expect(claim!.gold).toBeGreaterThan(0);
+    expect(claim!.gems).toBeGreaterThan(GEMS.book.min);
+    expect(claim).toMatchObject({ gains: [{ itemId: GEMS_GAIN_ID, count: claim!.gems }] });
     expect(await api.claimBookReward('enemies', 25)).toBeNull();
     ledgerAdds(api);
   });
@@ -179,11 +181,11 @@ describe('gems in a run through the GameAPI', () => {
     await api.dungeonResume();
     const gains: GainList = [];
     for (let k = 0; k < 6; k++) gains.push(...(await api.dungeonAdvance(100))!.gains);
-    expect(gemsIn(gains)).toBe(GEMS.chest.min);
+    expect(gemsIn(gains)).toBe(GEMS.chest.min * GEM_DROP_MULT);
     const run = (await api.getRun())!.run;
-    expect(run.bag.gems).toBe(GEMS.chest.min);
+    expect(run.bag.gems).toBe(GEMS.chest.min * GEM_DROP_MULT);
     // Not in the wallet until the run is banked.
-    expect((await api.getPlayer()).wallet.gems).toBe(0);
+    expect((await api.getPlayer()).wallet.gems).toBe(START_GEMS);
     ledgerAdds(api);
   });
 
@@ -193,7 +195,7 @@ describe('gems in a run through the GameAPI', () => {
     await api.dungeonResume();
     const end = (await api.dungeonInput({ t: 'choose_exit', choice: 'leave' }))!;
     expect(end.result).toMatchObject({ status: 'left', banked: { gems: 4 } });
-    expect((await api.getPlayer()).wallet.gems).toBe(4);
+    expect((await api.getPlayer()).wallet.gems).toBe(START_GEMS + 4);
     expect(api.snapshot().ledger.filter((e) => e.reason === 'dungeon_bank' && e.gemsDelta === 4)).toHaveLength(1);
     ledgerAdds(api);
   });

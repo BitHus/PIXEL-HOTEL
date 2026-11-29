@@ -147,15 +147,15 @@ describe('gems from a felled tree (step BG4)', () => {
   it('a felled tree can drop gems (the ledger entry carries them, the wallet adds them)', () => {
     const s = fell(() => 0);
     const entry = s.ledger[s.ledger.length - 1]!;
-    expect(entry).toMatchObject({ reason: 'chop', gemsDelta: 1 });
-    expect(s.player.wallet.gems).toBe(1);
+    expect(entry).toMatchObject({ reason: 'chop', gemsDelta: 4 }); // ECON-1: x GEM_DROP_MULT
+    expect(s.player.wallet.gems).toBe(100 + 4); // the 100 start gems
   });
 
   it('no gems on a miss, and a hit that does not fell the tree never gives gems', () => {
     const s = fell(() => 0.9999);
-    expect(s.player.wallet.gems).toBe(0);
+    expect(s.player.wallet.gems).toBe(100);
     expect(s.ledger[s.ledger.length - 1]!.gemsDelta).toBeUndefined();
     const hit = chop(createNewPlayer(undefined, 0), 0, 1000, () => 0)!;
-    expect(hit.state.player.wallet.gems).toBe(0);
+    expect(hit.state.player.wallet.gems).toBe(100);
   });
 });

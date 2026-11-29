@@ -58,7 +58,8 @@ import type { MaterialId, Rng } from './types.ts';
 import { seedGrowMs, seedGrows, seedRank } from './seeds.ts';
 import { spliceGrowMs } from './splice.ts';
 import { allRecipes } from './spliceRule.ts';
-import { tavernTipGems, type GemSource } from './gems.ts';
+import { seededRng } from './rng.ts';
+import { dropAmount, tavernTipGems, type GemSource } from './gems.ts';
 import type { Rank, SeedId } from './types.ts';
 
 const mean = (min: number, max: number): number => (min + max) / 2;
@@ -68,13 +69,13 @@ const mean = (min: number, max: number): number => (min + max) / 2;
 /** Expected gems of one event of a source whose thing has this rank (the closed form of gemDrop). */
 export function gemsPerEvent(source: GemSource, rank: Rank): number {
   const g = GEMS[source];
-  return g.chance * mean(g.min, g.max) * GEM_RANK_MULT[rank];
+  return g.chance * dropAmount(mean(g.min, g.max)) * GEM_RANK_MULT[rank];
 }
 
-/** Expected gems of one broken block of this rank (the closed form of blockGemDrop; the rank sets the table, no multiplier). */
+/** Expected gems of one broken block of this rank (the closed form of blockGemDrop; the rank sets the table, no rank multiplier). */
 export function gemsPerBreak(rank: Rank): number {
   const t = BLOCK_DROPS[rank];
-  return t.gem * mean(t.gemMin, t.gemMax);
+  return t.gem * dropAmount(mean(t.gemMin, t.gemMax));
 }
 
 /**
@@ -248,10 +249,10 @@ export function questGemsTotal(): number {
   return HINTS.length * GEMS.quest.chance * mean(GEMS.quest.min, GEMS.quest.max);
 }
 
-/** Hours of mixed play to collect `price` gems at a stage (the first-run quests count for the new stage). */
+/** Hours of mixed play to collect `price` gems at a stage (ECON-1: the whole wallet income, guests and run money too; the first-run quests count for the new stage). */
 export function hoursToAfford(price: number, stage: Stage): number {
   const bonus = stage === 'new' ? questGemsBeforeMine() : 0;
-  return Math.max(0, price - bonus) / mixedGemsPerHour(stage);
+  return Math.max(0, price - bonus) / walletGemsPerHour(stage);
 }
 
 // ---------- The exploit ceiling of punching blocks ----------
@@ -418,10 +419,13 @@ export function bestCropGoldPerCellMinute(): number {
   return best;
 }
 
-/** The cheapest way to turn gold into gems: gold per gem over the blocks the catalog sells (price = baseValue x CATALOG_PRICE_MULT). */
-export function cheapestGoldPerGem(): number {
-  let best = Infinity;
-  for (const b of BLOCK_TYPES) if (b.inCatalog) best = Math.min(best, (b.baseValue * CATALOG_PRICE_MULT) / gemsPerBoughtBlock(b.id));
+/**
+ * ECON-1 (one wallet): the best share of its price a catalog block gives back in gems when it is placed and punched until it is gone
+ * (price = baseValue x CATALOG_PRICE_MULT, in gems). Under 1 = buying blocks to punch them never makes gems (was cheapestGoldPerGem).
+ */
+export function boughtBlockGemReturn(): number {
+  let best = 0;
+  for (const b of BLOCK_TYPES) if (b.inCatalog) best = Math.max(best, gemsPerBoughtBlock(b.id) / (b.baseValue * CATALOG_PRICE_MULT));
   return best;
 }
 
@@ -432,12 +436,12 @@ export function bestHarvestGemsPerCellMinute(): number {
   return Math.max(...RANKS.map((rank) => gemsPerEvent('harvest', rank) / (SEED_GROW_MS[rank] / 60_000)));
 }
 
-/** For every spliced result: the gems of one splice harvest, per cell-minute of the whole chain, and their worth in gold at the cheapest gold-per-gem against the chain's cost. */
+/** For every spliced result: the gems of one splice harvest, per cell-minute of the whole chain, and their worth (ECON-1: gems ARE the money, 1 gem = 1) against the chain's cost. */
 export function spliceGemRows(): { seed: SeedId; gems: number; perCellMin: number; gemGold: number; cost: number }[] {
   const ch = chains();
   const start = starterSeeds();
   const rate = bestCropGoldPerCellMinute();
-  const perGem = cheapestGoldPerGem();
+  const perGem = 1; // ECON-1: one wallet
   const out: { seed: SeedId; gems: number; perCellMin: number; gemGold: number; cost: number }[] = [];
   for (const seed of new Set(allRecipes().map((x) => x.result))) {
     if (start.has(seed)) continue;
@@ -659,6 +663,47 @@ export function goldShares(stage: Stage, rng: Rng, prepBonus = 0): { total: numb
   const total = rows.reduce((a, r) => a + r.mixed, 0);
   const by = [...rows].sort((a, b) => b.mixed - a.mixed);
   return { total, biggest: { id: by[0]!.id, share: by[0]!.mixed / total }, smallest: { id: by[by.length - 1]!.id, share: by[by.length - 1]!.mixed / total } };
+}
+
+// ---------- ECON-1: the ONE wallet (owner 30 Nov, docs/PLAN-3D-ECONOMY.md BALANCE PROPOSAL 1) ----------
+
+export type WalletSourceId = 'guests' | 'crypt' | 'blocks' | 'harvest' | 'fish' | 'mine' | 'trees';
+/** The rng of the run-money expectation (seeded, so the numbers are fixed). */
+const WALLET_RNG_SEED = 11;
+
+/**
+ * Gems per hour of a MIXED hour by source, everything in the one wallet: the guests' coins (and their gem tip), the crypt's drops and run
+ * money (minus keys), and the gem drops of blocks, harvests (and splices), fish, mine rocks and trees. Quest and Book gems are one-offs (not here).
+ */
+export function walletBySource(stage: Stage, rng: Rng = seededRng(WALLET_RNG_SEED)): Map<WalletSourceId, number> {
+  const drops = mixedBySource(stage);
+  const d = (...ids: GemSource[]): number => ids.reduce((a, id) => a + (drops.get(id) ?? 0), 0);
+  const coins = goldBySource(stage, rng);
+  const coinsOf = (id: GoldSourceId): number => coins.find((x) => x.id === id)!.mixed;
+  const out = new Map<WalletSourceId, number>([
+    ['guests', coinsOf('guests') + d('tavern')],
+    ['crypt', coinsOf('dungeon') + d('chest', 'kill', 'mimic', 'boss')],
+    ['blocks', d('block')],
+    ['harvest', d('harvest', 'splice')],
+    ['fish', d('fish')],
+    ['mine', d('rock')],
+    ['trees', d('chop')],
+  ]);
+  return out;
+}
+
+/** Gems per hour of the mixed hour, the whole wallet. */
+export function walletGemsPerHour(stage: Stage, rng?: Rng): number {
+  return [...walletBySource(stage, rng).values()].reduce((a, b) => a + b, 0);
+}
+
+/** The biggest share (0 to 1) one source has in the wallet's mixed hour. */
+export function walletBiggestShare(stage: Stage): { id: WalletSourceId; share: number } {
+  const by = walletBySource(stage);
+  const total = [...by.values()].reduce((a, b) => a + b, 0);
+  let best: WalletSourceId = 'guests';
+  for (const [id, g] of by) if (g > (by.get(best) ?? 0)) best = id;
+  return { id: best, share: (by.get(best) ?? 0) / total };
 }
 
 // ---------- The tavern gem tip ----------

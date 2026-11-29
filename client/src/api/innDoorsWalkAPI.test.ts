@@ -12,7 +12,7 @@ import { memoryStorage } from './saveStorage.ts';
 const T0 = 1_000_000;
 
 function rich(s: GameState): GameState {
-  return { ...s, playerCreated: true, player: { ...s.player, level: 2, wallet: { ...s.player.wallet, gold: 5000 } } };
+  return { ...s, playerCreated: true, player: { ...s.player, level: 2, wallet: { ...s.player.wallet, gems: 5000 } } };
 }
 
 function openText(text: string) {

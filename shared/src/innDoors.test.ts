@@ -255,7 +255,7 @@ describe('clearing door spots', () => {
 
   it('a room upgrade keeps working with door spots (the spots of the new level stay free)', () => {
     const s0 = tavernOf('square_shop');
-    const gold = applyChange(s0, { reason: 'debug', gold: 5000 }, 1)!;
+    const gold = applyChange(s0, { reason: 'debug', gems: 5000 }, 1)!;
     const up = upgradeRoom(gold, roomOfKind(gold, 'hotel').id, 2)!;
     expect(up).not.toBeNull();
     expect(innDoorSpots(roomOfKind(up, 'hotel'))).toHaveLength(1);

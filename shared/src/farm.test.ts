@@ -13,17 +13,17 @@ import { readSave, toSaveText } from './save.ts';
 import { canPlace, getFurnitureType, roomBlockers } from './furniture.ts';
 import { plantInCell, type Plant, type Room } from './room.ts';
 import { seededRng } from './rng.ts';
-import { ledgerGold, ledgerMaterials } from './testState.ts';
+import { ledgerGems, ledgerMaterials } from './testState.ts';
 import type { GameState } from './gameState.ts';
 import type { Rng } from './types.ts';
 
 const MIN = 60_000;
 const free: BlockContext = { standing: [], from: null };
-const rich = (gold = 1000): GameState => applyChange(createNewPlayer(undefined, 0), { reason: 'debug', gold }, 0)!;
+const rich = (gold = 1000): GameState => applyChange(createNewPlayer(undefined, 0), { reason: 'debug', gems: gold }, 0)!;
 const farmRoom = (s: GameState): Room => s.rooms.find((r) => r.id === s.player.farmRoomId)!;
 const farmId = (s: GameState): number => s.player.farmRoomId;
 const ledgerAddsUp = (s: GameState): void => {
-  expect(ledgerGold(s)).toBe(s.player.wallet.gold);
+  expect(ledgerGems(s)).toBe(s.player.wallet.gems);
   expect(ledgerMaterials(s)).toEqual(s.player.materials);
 };
 /** A rng that gives these values in turn (then 0.99). */
@@ -74,7 +74,7 @@ describe('seeds (step BG6)', () => {
     expect(buySeeds(rich(), 'glowcap_spore', 1, 0)).toBeNull();
     expect(buySeeds(rich(), 'dirt_seed', 1, 0)).toBeNull(); // block seeds come from drops, not the shop
     expect(buySeeds(rich(), 'turnip_seed', 0, 0)).toBeNull();
-    expect(buySeeds(rich(0), 'carrot_seed', 5, 0)?.player.wallet.gold).toBe(60);
+    expect(buySeeds(rich(0), 'carrot_seed', 5, 0)?.player.wallet.gems).toBe(60);
   });
 });
 
@@ -100,7 +100,7 @@ describe('soil', () => {
     const id = farmId(s);
     const grass = paintFloor(s, id, { c: 10, r: 8 }, { c: 11, r: 9 }, SOIL_STYLE)!;
     expect(soilCells(farmRoom(grass))).toHaveLength(FARM_START_SOIL.w * FARM_START_SOIL.h + 4);
-    expect(grass.player.wallet.gold).toBe(s.player.wallet.gold); // free
+    expect(grass.player.wallet.gems).toBe(s.player.wallet.gems); // free
     expect(paintFloor(s, id, { c: 1, r: 1 }, { c: 1, r: 1 }, 'wood_planks')).toBeNull(); // a farm paints soil and grass only
     // Remove the whole starter patch: the planted cell stays soil.
     s = paintFloor(s, id, { c: 0, r: 0 }, { c: 17, r: 11 }, 'grass')!;
@@ -230,13 +230,13 @@ describe('harvest by punching', () => {
   it('rolls with a fixed rng: amount by rank, the seed back by chance, gems by chance', () => {
     const turnip: Plant = { seed: 'turnip_seed', plantedAt: 0, readyAt: 1 };
     // rng order: amount, seed back, gems (chance, then size).
-    expect(harvestPlant(turnip, seq(0, 0, 0, 0))).toMatchObject({ item: 'turnip', qty: SEED_YIELD.common.min, seedBack: true, gems: 1 });
+    expect(harvestPlant(turnip, seq(0, 0, 0, 0))).toMatchObject({ item: 'turnip', qty: SEED_YIELD.common.min, seedBack: true, gems: 4 }); // ECON-1: x GEM_DROP_MULT
     expect(harvestPlant(turnip, seq(0.99, SEED_BACK_CHANCE, 0.99))).toMatchObject({ item: 'turnip', qty: SEED_YIELD.common.max, seedBack: false, gems: 0 });
     const cinder: Plant = { seed: 'cinder_block_seed' as never, plantedAt: 0, readyAt: 1 };
     const roll = harvestPlant(cinder, seq(0.99, 0.99, 0, 0));
     expect(roll.item).toBe('cinder_block');
     expect(roll.qty).toBe(SEED_YIELD.ultra_rare.max);
-    expect(roll.gems).toBe(4); // 1 gem * the ultra_rare multiplier
+    expect(roll.gems).toBe(16); // 1 gem x GEM_DROP_MULT x the ultra_rare multiplier
     // Every rank stays inside 1 to 4.
     for (const y of Object.values(SEED_YIELD)) {
       expect(y.min).toBeGreaterThanOrEqual(1);
@@ -251,7 +251,7 @@ describe('harvest by punching', () => {
     if (!r.ok) return;
     expect(r.state.player.materials.stone).toBe(SEED_YIELD.common.min);
     expect(r.state.player.materials.stone_seed).toBe(5); // 5 - 1 + 1 back
-    expect(r.state.player.wallet.gems).toBe(1);
+    expect(r.state.player.wallet.gems).toBe(s.player.wallet.gems + 4);
     ledgerAddsUp(r.state);
   });
 
@@ -279,13 +279,13 @@ describe('upgrading the farm', () => {
     const s = planted('turnip_seed', 5);
     const id = farmId(s);
     const up = upgradeRoom(s, id, 6)!;
-    expect(up.player.wallet.gold).toBe(s.player.wallet.gold - 200);
-    expect(up.ledger.at(-1)).toMatchObject({ reason: 'room_upgrade', goldDelta: -200 });
+    expect(up.player.wallet.gems).toBe(s.player.wallet.gems - 200);
+    expect(up.ledger.at(-1)).toMatchObject({ reason: 'room_upgrade', gemsDelta: -200 });
     expect(farmRoom(up)).toMatchObject({ level: 2, w: 704, h: 480 });
     expect(soilCells(farmRoom(up))).toEqual(soilCells(farmRoom(s)));
     expect(plantInCell(farmRoom(up), SOIL.c, SOIL.r)).toEqual(plantInCell(farmRoom(s), SOIL.c, SOIL.r));
     const top = upgradeRoom(up, id, 7)!;
-    expect(top.player.wallet.gold).toBe(up.player.wallet.gold - 600);
+    expect(top.player.wallet.gems).toBe(up.player.wallet.gems - 600);
     expect(upgradeRoom(top, id, 8)).toBeNull();
     ledgerAddsUp(top);
   });

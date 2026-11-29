@@ -82,8 +82,9 @@ export function reasonLine(text: string): HTMLElement {
   return el('div', 'recipe-reason', text);
 }
 
-/** A price with the coin icon; red when `gold` (what the player has) is too little. */
-export function priceTag(price: number, gold?: number, currency: 'gold' | 'gems' = 'gold'): HTMLElement {
+/** A price with the gem icon (or the coin for 'gold'); red when `gold` (what the player has) is too little. */
+// ECON-1: everyday prices are gems (the default); 'gold' is the rare trade money.
+export function priceTag(price: number, gold?: number, currency: 'gold' | 'gems' = 'gems'): HTMLElement {
   const p = el('span', `catalog-price${gold !== undefined && gold < price ? ' price-short' : ''}`);
   p.append(currency === 'gems' ? gemImg() : pixelIcon('coin'), el('span', '', String(price)));
   return p;

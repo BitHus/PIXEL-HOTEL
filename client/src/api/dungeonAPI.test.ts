@@ -11,7 +11,7 @@ const clock = (): number => t;
 
 function stateWith(gold: number, extra: Partial<GameState> = {}): GameState {
   const s = createNewPlayer(undefined, 0);
-  return { ...s, playerCreated: true, player: { ...s.player, wallet: { ...s.player.wallet, gold } }, ...extra };
+  return { ...s, playerCreated: true, player: { ...s.player, wallet: { ...s.player.wallet, gems: gold } }, ...extra };
 }
 
 function open(state: GameState, seed = 1) {
@@ -34,17 +34,17 @@ describe('dungeonStart', () => {
     const { api } = open(stateWith(10));
     const run = await api.dungeonStart();
     expect(run?.status).toBe('active');
-    expect((await api.getPlayer()).wallet.gold).toBe(0);
+    expect((await api.getPlayer()).wallet.gems).toBe(0);
     expect(await api.dungeonStart()).toBeNull(); // one run at a time
     const { api: rich } = open(stateWith(250));
     await rich.dungeonStart();
-    expect((await rich.getPlayer()).wallet.gold).toBe(240);
+    expect((await rich.getPlayer()).wallet.gems).toBe(240);
   });
 
   it('is free with less than 10 gold', async () => {
     const { api } = open(stateWith(9));
     expect(await api.dungeonStart()).not.toBeNull();
-    expect((await api.getPlayer()).wallet.gold).toBe(9);
+    expect((await api.getPlayer()).wallet.gems).toBe(9);
   });
 
   it('takes the potions along and gives the unused ones back', async () => {
@@ -63,7 +63,7 @@ describe('the Blacksmith and crafting', () => {
   it('the Blacksmith sells potions only; buying fails without enough gold', async () => {
     const { api } = open(stateWith(29));
     expect(await api.buyGear('health_potion')).toEqual([{ itemId: 'health_potion', count: 1, rank: 'common' }]);
-    expect((await api.getPlayer()).wallet.gold).toBe(9);
+    expect((await api.getPlayer()).wallet.gems).toBe(9);
     expect(await api.buyGear('health_potion')).toBeNull(); // 9 gold left
     expect((await api.getPlayer()).gear).toEqual([]);
   });
@@ -155,7 +155,7 @@ describe('a run in the game', () => {
       const inv = await a.getInventory();
       expect(inv.materials.bone).toBe(7);
       expect(inv.furniture.filter((i) => i.typeId === 'skull_lamp')).toHaveLength(1);
-      expect((await a.getPlayer()).wallet.gold).toBe(83);
+      expect((await a.getPlayer()).wallet.gems).toBe(83);
       expect(await a.getRun()).toBeNull();
     };
     await check(api);
@@ -179,7 +179,7 @@ describe('a run in the game', () => {
     expect(totalMaterials(inv.materials)).toBe(totalMaterials(s.player.materials));
     expect(inv.furniture).toEqual([]);
     const p = await api.getPlayer();
-    expect(p.wallet.gold).toBe(40 + 10);
+    expect(p.wallet.gems).toBe(40 + 10);
     expect(p.xp).toBe(6);
     expect(await api.getRun()).toBeNull();
   });

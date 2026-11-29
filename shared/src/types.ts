@@ -320,6 +320,10 @@ export type LedgerReason =
   | 'sell'
   // MG-1: gold paid to take the skill points back after the free respecs.
   | 'respec'
+  // ECON-1: gems paid for rare trade gold (one way; off behind GOLD_BUY_ENABLED).
+  | 'buy_gold'
+  // ECON-1: the SAVE 45 migration turned old gold (and old gems x4) into gems.
+  | 'econ_migrate'
   | 'debug';
 
 export interface LedgerEntry {

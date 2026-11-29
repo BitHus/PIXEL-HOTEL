@@ -11,7 +11,7 @@ import { readSave, toSaveText } from './save.ts';
 import { loadTap, stockFor } from './taps.ts';
 import { clearDish, collectCoins, openOrders, pickUpOrder, requestServe, seatKey, setMenu, tavernSeats } from './tavern.ts';
 import { refillTaps, runTavern, serveAll, tavernWorld, tidy, legacyStart, withAle, withItem, withLongTable } from './tavernTest.ts';
-import { ledgerGold, ledgerMaterials } from './testState.ts';
+import { ledgerGems, ledgerMaterials } from './testState.ts';
 
 const MIN = 60_000;
 /** Root ale still on the taps and not spoken for by an open order (an order only reserves a mug; the pour takes it, step T1). */
@@ -151,7 +151,7 @@ describe('guests: the order and serve chain (step 9t)', () => {
     const rng = seededRng(11);
     let { s, t } = until(withAle(), 5 * MIN, rng, (x) => openOrders(x.tavern).length > 0);
     const guest = openOrders(s.tavern)[0]!;
-    const gold = s.player.wallet.gold;
+    const gold = s.player.wallet.gems;
     s = requestServe(s, guest.id)!;
     const picked = pickUpOrder(s)!;
     expect(picked.item).toBe('root_ale');
@@ -193,9 +193,9 @@ describe('guests: the order and serve chain (step 9t)', () => {
     expect(s.tavern.mess.find((m) => m.id === mess.id)).toEqual(mess);
     const served2 = s.ledger.filter((e) => e.reason === 'tavern').length;
     expect(served2).toBe(0);
-    expect(s.player.wallet.gold).toBe(gold);
+    expect(s.player.wallet.gems).toBe(gold);
     const paid = collectCoins(s, mess.id, t)!;
-    expect(paid.state.player.wallet.gold).toBe(gold + 9);
+    expect(paid.state.player.wallet.gems).toBe(gold + 9);
     expect(clearDish(paid.state, mess.id)!.tavern.mess.some((m) => m.id === mess.id)).toBe(false);
   });
 
@@ -282,7 +282,7 @@ describe('guests: the order and serve chain (step 9t)', () => {
       if (t % 20_000 === 0) {
         for (const m of s.tavern.mess) {
           const paid = collectCoins(s, m.id, t)!;
-          coins += paid.coins;
+          coins += paid.coins + paid.gems; // ECON-1: coins and the gem tip are both gems
           s = clearDish(paid.state, m.id)!;
         }
       }
@@ -291,8 +291,8 @@ describe('guests: the order and serve chain (step 9t)', () => {
     }
     expect(served).toBeGreaterThan(20);
     expect(coins).toBeGreaterThan(0);
-    expect(s.ledger.filter((e) => e.reason === 'tavern').reduce((a, e) => a + e.goldDelta, 0)).toBe(coins);
-    expect(ledgerGold(s)).toBe(s.player.wallet.gold);
+    expect(s.ledger.filter((e) => e.reason === 'tavern').reduce((a, e) => a + (e.gemsDelta ?? 0), 0)).toBe(coins);
+    expect(ledgerGems(s)).toBe(s.player.wallet.gems);
     expect(s.player.materials).toEqual(ledgerMaterials(s));
     // The tonic's tip came in too.
     expect(s.tavern.history.glowcap_tonic?.length ?? 0).toBeGreaterThan(0);
@@ -310,7 +310,7 @@ describe('guests: the away rule (step 9t)', () => {
     expect(openOrders(s.tavern).length).toBe(AWAY_ORDERS_MAX);
     expect(events.some((e) => e.t === 'unhappy')).toBe(false);
     for (const g of openOrders(s.tavern)) expect(g.patienceMs).toBe(GUEST_PATIENCE_MS);
-    expect(s.player.wallet.gold).toBe(100);
+    expect(s.player.wallet.gems).toBe(100);
     expect(s.tavern.mess).toEqual([]);
     // Back in the tavern the patience starts to run.
     s = runTavern(s, 30 * MIN, 5000, seededRng(18), true);
@@ -331,7 +331,7 @@ describe('guests: the away rule (step 9t)', () => {
     }
     expect(new Set(s.tavern.guests.map((g) => seatKey(g.seat!))).size).toBe(AWAY_ORDERS_MAX);
     expect(ale(s)).toBe(6 - AWAY_ORDERS_MAX);
-    expect(s.player.wallet.gold).toBe(100);
+    expect(s.player.wallet.gems).toBe(100);
     expect(s.tavern.updatedAt).toBe(6 * 60 * MIN);
     expect(s.player.materials).toEqual(ledgerMaterials(s));
     // Another long break changes nothing: they still wait.
@@ -368,7 +368,7 @@ describe('guests: the away rule (step 9t)', () => {
     expect(r.tavern.guests.length).toBeLessThanOrEqual(AWAY_ORDERS_MAX);
     expect(r.tavern.mess.map((m) => [m.seatUid, m.coins, m.dish])).toEqual([[eating[0]!.seat!.uid, 9, 'root_ale']]);
     expect(r.tavern.serveQueue).toEqual([]);
-    expect(r.player.wallet.gold).toBe(100);
+    expect(r.player.wallet.gems).toBe(100);
     expect(r.player.materials).toEqual(ledgerMaterials(r));
   });
 });

@@ -278,7 +278,7 @@ export function seedsForSale(): (typeof CROP_TYPES)[number][] {
 export function buySeeds(state: GameState, seed: SeedId, qty: number, at: number): GameState | null {
   const crop = CROP_TYPES.find((c) => c.seed === seed);
   if (!crop || crop.seedPrice === null || !Number.isInteger(qty) || qty < 1) return null;
-  return applyChange(state, { reason: 'seeds', gold: -crop.seedPrice * qty, materials: { [seed]: qty }, note: `bought ${qty} ${seed}` }, at);
+  return applyChange(state, { reason: 'seeds', gems: -crop.seedPrice * qty, materials: { [seed]: qty }, note: `bought ${qty} ${seed}` }, at);
 }
 
 /** Counts for the travel card: fully grown plants, growing plants and free soil cells. */

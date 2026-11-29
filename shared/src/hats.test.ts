@@ -51,9 +51,9 @@ describe('wearing and buying hats', () => {
     expect(lookAllowed({ ...state.look, hat: 'nonsense' }, ['nonsense'])).toBe(false);
   });
   it('buys a catalog hat once, for gold', () => {
-    const rich = { ...state, player: { ...state.player, wallet: { ...state.player.wallet, gold: 100 } } };
+    const rich = { ...state, player: { ...state.player, wallet: { ...state.player.wallet, gems: 100 } } };
     const bought = buyHat(rich, 'wool_cap', 1)!;
-    expect(bought.player.wallet.gold).toBe(40);
+    expect(bought.player.wallet.gems).toBe(40);
     expect(bought.player.unlockedClothing).toContain('wool_cap');
     expect(buyHat(bought, 'wool_cap', 2)).toBeNull();
     expect(buyHat(rich, 'feather_cap', 1)).toBeNull(); // 180 > 100 gold

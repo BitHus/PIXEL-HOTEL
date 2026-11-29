@@ -501,7 +501,7 @@ export function collectCoins(state: GameState, messId: number, at: number): { st
   const mess = state.tavern.mess.find((m) => m.id === messId);
   if (!mess || mess.coins <= 0) return null;
   const gems = mess.gems ?? 0;
-  const paid = applyChange(state, { reason: 'tavern', gold: mess.coins, ...(gems > 0 ? { gems } : {}), note: gems > 0 ? 'coins and a gem from a table' : 'coins from a table' }, at);
+  const paid = applyChange(state, { reason: 'tavern', gems: mess.coins + gems, note: gems > 0 ? 'coins and a gem from a table' : 'coins from a table' }, at);
   if (!paid) return null;
   const rest = paid.tavern.mess.flatMap((m) => (m.id !== messId ? [m] : m.dish ? [{ ...m, coins: 0, gems: 0 }] : []));
   return { state: withTavern(paid, { mess: rest }), coins: mess.coins, gems };

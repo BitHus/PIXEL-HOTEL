@@ -78,7 +78,7 @@ export function createHud(ui: HTMLElement, h: HudHooks): Hud {
     toast: createToast(ui),
     info,
     setGold(g) {
-      gold.textContent = `Gold ${g}`;
+      gold.textContent = `Gems ${g}`; // ECON-1: the everyday money
     },
     setOpen,
     showOpenSign(on) {

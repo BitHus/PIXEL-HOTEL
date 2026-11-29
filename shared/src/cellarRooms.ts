@@ -31,7 +31,7 @@ export type CellarProblem = 'built' | 'level' | 'gold' | 'no_tavern';
 export function cellarBuildProblem(p: Pick<Player, 'level' | 'wallet' | 'cellarRoomId'>): Exclude<CellarProblem, 'no_tavern'> | null {
   if (p.cellarRoomId !== undefined) return 'built';
   if (p.level < CELLAR_UNLOCK_LEVEL) return 'level';
-  if (p.wallet.gold < CELLAR_BUILD_COST) return 'gold';
+  if (p.wallet.gems < CELLAR_BUILD_COST) return 'gold';
   return null;
 }
 
@@ -135,7 +135,7 @@ export function addCellarForRacks(state: GameState): GameState {
  */
 export function buildCellar(state: GameState, at: number): GameState | null {
   if (cellarProblem(state) !== null) return null;
-  const paid = applyChange(state, { reason: 'build', gold: -CELLAR_BUILD_COST, addFurniture: ['keg_rack'], note: 'the cellar' }, at);
+  const paid = applyChange(state, { reason: 'build', gems: -CELLAR_BUILD_COST, addFurniture: ['keg_rack'], note: 'the cellar' }, at);
   if (!paid) return null;
   const rack = paid.items[paid.items.length - 1]!;
   const room = createRoom(nextRoomId(paid.rooms), 'cellar', 1, paid.player.id);

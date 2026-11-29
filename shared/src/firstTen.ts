@@ -41,7 +41,7 @@ export interface GuideStock {
   canBrew: boolean;
   /** Mugs in the bag, on the taps and on the tray together. */
   mugs: number;
-  gold: number;
+  gems: number;
   /** A seed of a crop that is sold is in the bag. */
   hasSeeds: boolean;
   /** The cheapest seed price. */
@@ -53,7 +53,7 @@ export interface GuideStock {
 }
 
 /** Why a step cannot be done right now; guide.json `fixes` has the text and the pointer target of each. */
-export type GuideBlocker = 'noCook' | 'noBrew' | 'noMugs' | 'noGold' | 'hasSeeds' | 'hasWall';
+export type GuideBlocker = 'noCook' | 'noBrew' | 'noMugs' | 'noGems' | 'hasSeeds' | 'hasWall';
 
 export interface GuideFix {
   id: GuideBlocker;
@@ -79,9 +79,9 @@ export function guideBlocker(step: FirstTenStep, stock: GuideStock | undefined):
     case 'cellar':
       return stock.mugs > 0 ? null : stock.canBrew ? 'noMugs' : 'noBrew';
     case 'plant':
-      return stock.hasSeeds ? 'hasSeeds' : stock.gold >= stock.seedPrice ? null : 'noGold';
+      return stock.hasSeeds ? 'hasSeeds' : stock.gems >= stock.seedPrice ? null : 'noGems';
     case 'wall':
-      return stock.hasWallPiece ? 'hasWall' : stock.gold >= stock.wallPrice ? null : 'noGold';
+      return stock.hasWallPiece ? 'hasWall' : stock.gems >= stock.wallPrice ? null : 'noGems';
     default:
       return null;
   }

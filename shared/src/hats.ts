@@ -13,7 +13,7 @@ export function buyHat(state: GameState, id: string, at: number): GameState | nu
   const price = hatCatalogPrice(id);
   if (price === null || !getClothing(id)) return null;
   if (state.player.unlockedClothing.includes(id)) return null;
-  return applyChange(state, { reason: 'catalog', gold: -price, addClothing: [id], note: `hat ${id}` }, at);
+  return applyChange(state, { reason: 'catalog', gems: -price, addClothing: [id], note: `hat ${id}` }, at);
 }
 
 /** Skeleton kills that earn the skull cap (the loot-table style drop, made certain so no luck is needed). */

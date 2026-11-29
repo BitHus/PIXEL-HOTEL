@@ -1,7 +1,7 @@
 // Step 9b: the farm, cooking and the lunch box through the GameAPI (LocalGameAPI).
 import { describe, expect, it } from 'vitest';
 import { BLOCK_HIT_COOLDOWN_MS, FARM_HINT, applyChange, SEED_GROW_MS, createNewPlayer, saveKey, seededRng, toSaveText, type GameState } from '@pixel-hotel/shared';
-import { ledgerGold, ledgerMaterials } from '../../../shared/src/testState.ts';
+import { ledgerGems, ledgerMaterials } from '../../../shared/src/testState.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
 import type { BlockResult, GameAPI } from '@pixel-hotel/shared';
 import { memoryStorage } from './saveStorage.ts';
@@ -49,7 +49,7 @@ describe('the farm through the GameAPI', () => {
     expect(await api.buySeeds('potato_seed', 3)).not.toBeNull();
     const inv = await api.getInventory();
     expect(inv.hotbar.slice(0, 2)).toEqual(['turnip_seed', 'potato_seed']);
-    expect((await api.getPlayer()).wallet.gold).toBe(100 - 20 - 18);
+    expect((await api.getPlayer()).wallet.gems).toBe(100 - 20 - 18);
     // Plant: the soil patch is cells (2..7, 2..3). A far cell walks the avatar closer first.
     for (const c of [2, 3, 4]) expect(await plantAt(api, c, 2, 'turnip_seed')).toMatchObject({ kind: 'planted' });
     expect(await api.plantSeed(2, 2, 'turnip_seed')).toEqual({ kind: 'refused', problem: 'taken' }); // not twice
@@ -99,7 +99,7 @@ describe('the farm through the GameAPI', () => {
     expect(ate?.run.player.hp).toBe(5 + 15);
     expect(ate?.run.player.food).toEqual([]);
     const end = inRun.snapshot();
-    expect(ledgerGold(end)).toBe(end.player.wallet.gold);
+    expect(ledgerGems(end)).toBe(end.player.wallet.gems);
     expect(ledgerMaterials(end)).toEqual(end.player.materials);
   });
 
@@ -133,7 +133,7 @@ describe('the farm through the GameAPI', () => {
     if (h.kind !== 'harvested') return;
     expect(h.gains.find((g) => g.itemId === 'dirt')!.count).toBeGreaterThanOrEqual(2); // a block seed grows dirt blocks
     const end = api.snapshot();
-    expect(ledgerGold(end)).toBe(end.player.wallet.gold);
+    expect(ledgerGems(end)).toBe(end.player.wallet.gems);
     expect(ledgerMaterials(end)).toEqual(end.player.materials);
   });
 

@@ -29,12 +29,12 @@ export async function setupRoomFlow(g: G13) {
    */
   async function playNewGameIntro(): Promise<void> {
     const startItems = st.items.filter((i) => i.roomId === st.room.id);
-    const gold = (await api.getPlayer()).wallet.gold;
+    const gold = (await api.getPlayer()).wallet.gems;
     newIntro.running = true;
     newIntro.hidden = new Set(startItems.map((i) => i.uid));
     syncItems();
     hint.set(null);
-    info.setGold(0);
+    info.setGems(0);
     const home = { x: st.avatar.x, y: st.avatar.y };
     const outside = { x: st.avatar.x, y: doorY(st.room) + 40 };
     st.avatar = { ...st.avatar, ...outside };
@@ -102,7 +102,7 @@ export async function setupRoomFlow(g: G13) {
         flyCoin(uiRoot, from, target(), INTRO_COIN_FLY_MS, () => {
           if (skipped) return;
           shown = Math.min(gold, shown + per);
-          info.setGold(shown);
+          info.setGems(shown);
         });
         await wait(INTRO_COIN_EVERY_MS);
       }
@@ -118,7 +118,7 @@ export async function setupRoomFlow(g: G13) {
       st.path = [];
       st.avatar = { ...st.avatar, ...home, state: 'idle' };
     }
-    info.setGold(gold);
+    info.setGems(gold); // ECON-1: the start money is gems
     await refreshHint();
     toast(TAVERN_INTRO_NEW);
   }
@@ -181,7 +181,7 @@ export async function setupRoomFlow(g: G13) {
   /** The cellar door while no cellar is built: explain, and (from the unlock level) offer to build it. Owner 18 Nov: the door used to do nothing. */
   async function offerCellar(level: number): Promise<void> {
     if (level < CELLAR_UNLOCK_LEVEL) {
-      toast(`There is no cellar yet. Reach level ${CELLAR_UNLOCK_LEVEL}, then build it for ${CELLAR_BUILD_COST} gold.`);
+      toast(`There is no cellar yet. Reach level ${CELLAR_UNLOCK_LEVEL}, then build it for ${CELLAR_BUILD_COST} gems.`);
       return;
     }
     const detail = `There is no cellar behind this door yet. Build one: a cool room under the tavern with a keg rack, where mugs you leave ripen and sell for more. Up to ${CELLAR_RACK_MAX_BY_LEVEL[0]} racks at first.`;

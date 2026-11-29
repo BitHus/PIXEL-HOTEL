@@ -116,7 +116,7 @@ export function createSkillsPanel(parent: HTMLElement, hooks: SkillsHooks): Skil
     const cost = view.respecCost;
     const ok = await confirmBuy(parent, {
       name: 'Respec',
-      detail: `Takes back all ${view.spent} spent skill points so you can spend them again. ${cost === 0 ? `Free (${view.respecFree} free respecs left).` : 'Costs gold.'}`,
+      detail: `Takes back all ${view.spent} spent skill points so you can spend them again. ${cost === 0 ? `Free (${view.respecFree} free respecs left).` : 'Costs gems.'}`,
       price: cost === 0 ? null : cost,
       noPrice: cost === 0,
       yes: 'Respec',

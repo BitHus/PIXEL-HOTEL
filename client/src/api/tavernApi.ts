@@ -46,7 +46,6 @@ import {
   bonusesOf,
   pourHeldClamp,
   GEMS_GAIN_ID,
-  GOLD_GAIN_ID,
   GUEST_SERVE_REACH_PX,
   findPath,
   tavernAppeal,
@@ -96,7 +95,7 @@ export const tavernApi = {
       const r = collectCoins(s, mess.id, now);
       if (r) {
         s = r.state;
-        out.push({ t: 'collected', messId: mess.id, coins: r.coins, spot, gains: [gain(GOLD_GAIN_ID, r.coins), ...(r.gems > 0 ? [{ itemId: GEMS_GAIN_ID, count: r.gems, rank: 'common' as const }] : [])] });
+        out.push({ t: 'collected', messId: mess.id, coins: r.coins, spot, gains: [gain(GEMS_GAIN_ID, r.coins + r.gems, 'common')] /* ECON-1: coins and the gem tip bank as gems */ });
       }
       const cleared = clearDish(s, mess.id);
       if (cleared) {
@@ -549,8 +548,8 @@ export const tavernApi = {
       if (task.what === 'coins') {
         const r = collectCoins(h.state, task.messId, now);
         if (!r) return;
-        h.commit(h.hintDone(r.state, 2)); // quest 3: earn gold by serving a guest
-        h.emitTavern({ t: 'collected', messId: task.messId, coins: r.coins, spot, gains: [gain(GOLD_GAIN_ID, r.coins), ...(r.gems > 0 ? [{ itemId: GEMS_GAIN_ID, count: r.gems, rank: 'common' as const }] : [])] });
+        h.commit(h.hintDone(r.state, 2)); // quest 3: earn gems by serving a guest
+        h.emitTavern({ t: 'collected', messId: task.messId, coins: r.coins, spot, gains: [gain(GEMS_GAIN_ID, r.coins + r.gems, 'common')] /* ECON-1: coins and the gem tip bank as gems */ });
       } else {
         const next = clearDish(h.state, task.messId);
         if (!next) return;

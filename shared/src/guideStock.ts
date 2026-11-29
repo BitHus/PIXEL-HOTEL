@@ -13,7 +13,7 @@ import type { FurnitureItem, MaterialId } from './types.ts';
 
 /** The plain input: the client reads it from getPlayer + getInventory + the tavern; shared callers from a GameState. */
 export interface GuideStockInput {
-  gold: number;
+  gems: number;
   materials: Partial<Record<MaterialId, number>>;
   /** Furniture in the bag (roomId null). */
   bagFurniture: readonly FurnitureItem[];
@@ -33,7 +33,7 @@ export function guideStock(i: GuideStockInput): GuideStock {
     canCook: FOOD_TYPES.some((f) => canCookWith(mats, f)),
     canBrew: brewCards(mats).some((c) => c.can),
     mugs: bagMugs + tapMugs + (i.tavern.tray?.length ?? 0),
-    gold: i.gold,
+    gems: i.gems,
     hasSeeds: seeds.some((c) => (mats[c.seed] ?? 0) > 0),
     seedPrice,
     hasWallPiece: i.bagFurniture.some((f) => getFurnitureType(f.typeId).wall),

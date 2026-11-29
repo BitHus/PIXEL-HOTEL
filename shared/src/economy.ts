@@ -40,7 +40,7 @@ export function catalogTypes() {
 export function buyCatalog(state: GameState, typeId: string, at: number): GameState | null {
   const t = FURNITURE_TYPES.find((x) => x.id === typeId);
   if (!t?.inCatalog) return null;
-  return applyChange(state, { reason: 'catalog', gold: -catalogPrice(typeId), addFurniture: [typeId], note: `bought ${typeId}` }, at);
+  return applyChange(state, { reason: 'catalog', gems: -catalogPrice(typeId), addFurniture: [typeId], note: `bought ${typeId}` }, at);
 }
 
 export function isStyleUnlocked(state: GameState, kind: StyleKind, id: string): boolean {
@@ -57,7 +57,7 @@ const FARM_FLOORS: readonly string[] = [SOIL_STYLE, 'grass'];
 export function unlockStyle(state: GameState, kind: StyleKind, id: string, at: number): GameState | null {
   const style = findStyle(kind, id);
   if (!style?.inCatalog || isStyleUnlocked(state, kind, id)) return null;
-  const next = applyChange(state, { reason: 'style', gold: -stylePrice(style), note: `unlocked ${kind} ${id}` }, at);
+  const next = applyChange(state, { reason: 'style', gems: -stylePrice(style), note: `unlocked ${kind} ${id}` }, at);
   if (!next) return null;
   return { ...next, player: { ...next.player, unlockedStyles: [...next.player.unlockedStyles, styleKey(kind, id)] } };
 }
@@ -108,7 +108,7 @@ export function upgradeRoom(state: GameState, roomId: number, at: number): GameS
   if (!room) return null;
   const cost = upgradeCost(room);
   if (cost === null) return null;
-  const paid = applyChange(state, { reason: 'room_upgrade', gold: -cost, note: `room ${roomId} to level ${room.level + 1}` }, at);
+  const paid = applyChange(state, { reason: 'room_upgrade', gems: -cost, note: `room ${roomId} to level ${room.level + 1}` }, at);
   if (!paid) return null;
   const level = (room.level + 1) as RoomLevel;
   // The next level of the room's shape: its floor contains the old one, so every item still fits.
@@ -152,7 +152,7 @@ export function buyGear(state: GameState, id: ShopGearId, at: number): GameState
   const g = GEAR_TYPES.find((x) => x.id === id);
   const p = state.player;
   if (!g || p.potions >= g.carryMax) return null;
-  const next = applyChange(state, { reason: 'potion', gold: -g.price, note: 'bought health_potion' }, at);
+  const next = applyChange(state, { reason: 'potion', gems: -g.price, note: 'bought health_potion' }, at);
   return next && { ...next, player: { ...next.player, potions: p.potions + 1 } };
 }
 
@@ -204,5 +204,5 @@ export function catalogBlocks() {
 export function buyBlocks(state: GameState, id: string, qty: number, at: number): GameState | null {
   const b = BLOCK_TYPES.find((x) => x.id === id);
   if (!b || !b.inCatalog || !Number.isInteger(qty) || qty < 1) return null;
-  return applyChange(state, { reason: 'catalog', gold: -blockPrice(id) * qty, materials: { [b.id]: qty }, note: `bought ${qty} ${id}` }, at);
+  return applyChange(state, { reason: 'catalog', gems: -blockPrice(id) * qty, materials: { [b.id]: qty }, note: `bought ${qty} ${id}` }, at);
 }

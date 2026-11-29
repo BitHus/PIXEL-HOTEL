@@ -27,9 +27,9 @@ describe('daily quests (TUT-2 part 3)', () => {
       expect(dailyQuests(ks[i]!, 3).filter((q) => prev.has(q.id)).length).toBe(0);
     }
   });
-  it('rewards are small gold only (no gems, never over the daily maximum)', () => {
-    for (const q of [...QUEST_DATA.daily, ...QUEST_DATA.events.flatMap((e) => e.quests)]) expect(q.gold).toBeLessThanOrEqual(QUEST_DATA.dailyGoldMax);
-    expect(QUEST_DATA.dailyCount * QUEST_DATA.dailyGoldMax).toBeLessThanOrEqual(75);
+  it('rewards are small gems only (ECON-1, were gold; never over the daily maximum)', () => {
+    for (const q of [...QUEST_DATA.daily, ...QUEST_DATA.events.flatMap((e) => e.quests)]) expect(q.gems).toBeLessThanOrEqual(QUEST_DATA.dailyGemsMax);
+    expect(QUEST_DATA.dailyCount * QUEST_DATA.dailyGemsMax).toBeLessThanOrEqual(75);
   });
   it('dayInfo gives the local day and its midnight', () => {
     const d = dayInfo(Date.UTC(2026, 10, 17, 23, 30), -120); // UTC+2: already the 18th
@@ -52,13 +52,13 @@ describe('events and claims', () => {
     expect(claimQuest(s, row().claimId, day, 5)).toBeNull();
     for (let i = 0; i < pick.target; i++) {
       const m = pick.measure === 'made' ? { wood: 1 } : { wood: -0 };
-      s = applyChange(s, { reason: pick.reasons[0] as never, gold: pick.reasons[0] === 'tavern' ? 1 : 0, materials: m }, day.startMs + 1000 + i)!;
+      s = applyChange(s, { reason: pick.reasons[0] as never, gems: pick.reasons[0] === 'tavern' ? 1 : 0, materials: m }, day.startMs + 1000 + i)!;
     }
     expect(row().ready).toBe(true);
-    const gold = s.player.wallet.gold;
+    const gems = s.player.wallet.gems;
     const paid = claimQuest(s, row().claimId, day, day.startMs + 9000)!;
-    expect(paid.player.wallet.gold).toBe(gold + pick.gold);
-    expect(paid.ledger.at(-1)).toMatchObject({ reason: 'quest', goldDelta: pick.gold });
+    expect(paid.player.wallet.gems).toBe(gems + pick.gems);
+    expect(paid.ledger.at(-1)).toMatchObject({ reason: 'quest', gemsDelta: pick.gems });
     expect(eventXp(s, paid)).toBe(10); // SK-2: a reward taken
     s = paid;
     expect(row()).toMatchObject({ claimed: true, ready: false });
@@ -109,13 +109,13 @@ describe('review fixes 17 Nov', () => {
         for (const r of questBoard(s, d).daily) {
           const next = claimQuest(s, r.claimId, d, d.startMs + 5000);
           if (next) {
-            paid += next.player.wallet.gold - s.player.wallet.gold;
+            paid += next.player.wallet.gems - s.player.wallet.gems;
             s = next;
           }
         }
       }
     }
-    expect(paid).toBeLessThanOrEqual(QUEST_DATA.dailyCount * QUEST_DATA.dailyGoldMax * 2);
+    expect(paid).toBeLessThanOrEqual(QUEST_DATA.dailyCount * QUEST_DATA.dailyGemsMax * 2);
     for (const d of [dayA, dayB]) expect(questBoard(s, d).daily.every((r) => !r.ready)).toBe(true);
   });
   it('finding 1: entries stamped tomorrow do not count today; tz offset is clamped', () => {

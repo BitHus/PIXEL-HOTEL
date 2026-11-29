@@ -53,7 +53,7 @@ export function createRunBar(parent: HTMLElement, onPotion: () => void, onEat: (
   const gold = el('div', 'run-gold');
   const goldText = el('span', '', '0');
   gold.append(pixelIcon('coin'), goldText);
-  gold.title = 'Gold found on this run (half is lost if you die)';
+  gold.title = 'Coins found on this run: they become gems at home (half is lost if you die)';
   // The gems picked up on this run (step BG4): shown in the crypt and the mine; kept on Leave, half lost on death in the crypt.
   const gems = el('div', 'run-gold run-gems');
   const gemImg = el('img');
@@ -76,13 +76,13 @@ export function createRunBar(parent: HTMLElement, onPotion: () => void, onEat: (
     void confirmBuy(parent, {
       name: 'Leave without the stairs',
       title: 'Abandon run?',
-      detail: 'You leave the crypt now. Like a defeat, you lose half the gold you found on this run (and the bag). Your wallet and xp are safe. To keep everything, walk to the stairs and choose Leave.',
+      detail: 'You leave the crypt now. Like a defeat, you lose half the coins you found on this run (and the bag). Your wallet and xp are safe. To keep everything, walk to the stairs and choose Leave.',
       price: null,
       noPrice: true,
       yes: 'Abandon',
     }).then((ok) => ok && onAbandon?.());
   }, 'run-leave run-abandon');
-  abandon.title = 'Give up this run: half the run gold is lost';
+  abandon.title = 'Give up this run: half the run coins are lost';
   abandon.hidden = true;
   const buttons = el('div', 'run-buttons');
   buttons.append(potion, food, leave, abandon);

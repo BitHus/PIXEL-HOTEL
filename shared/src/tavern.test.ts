@@ -28,7 +28,7 @@ import {
   type MenuOffer,
 } from './tavern.ts';
 import { legacyStart, withAle, withHatch, withItem, withLongTable } from './tavernTest.ts';
-import { ledgerGold } from './testState.ts';
+import { ledgerGems } from './testState.ts';
 import type { GameState } from './gameState.ts';
 
 const offer = (id: MenuOffer['id'], price: number, baseValue: number): MenuOffer => ({ id, price, baseValue, stock: 5 });
@@ -188,12 +188,12 @@ describe('seats at tables (step 9t)', () => {
     expect(freeTavernSeats(s.tavern, seats).map((k) => k.uid)).toEqual([seats[1]!.uid]);
     expect(tavernCounts(s.tavern)).toEqual({ orders: 0, coins: 1, dishes: 1 });
     // The coins: only when the player takes them, through the ledger.
-    const gold = s.player.wallet.gold;
+    const gold = s.player.wallet.gems;
     const paid = collectCoins(s, 1, 500)!;
     expect(paid.coins).toBe(9);
-    expect(paid.state.player.wallet.gold).toBe(gold + 9);
-    expect(paid.state.ledger.at(-1)).toMatchObject({ reason: 'tavern', goldDelta: 9 });
-    expect(ledgerGold(paid.state)).toBe(paid.state.player.wallet.gold);
+    expect(paid.state.player.wallet.gems).toBe(gold + 9);
+    expect(paid.state.ledger.at(-1)).toMatchObject({ reason: 'tavern', gemsDelta: 9 });
+    expect(ledgerGems(paid.state)).toBe(paid.state.player.wallet.gems);
     expect(collectCoins(paid.state, 1, 600)).toBeNull();
     // The empty mug still blocks the seat.
     expect(freeTavernSeats(paid.state.tavern, seats).length).toBe(1);

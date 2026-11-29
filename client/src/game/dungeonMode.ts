@@ -37,12 +37,12 @@ export async function setupDungeonMode(g: G12) {
       cross.visible = false;
     }
   }
-  /** The Dungeon button: asks first (the key costs 10 gold, free under 10), then goes in. */
+  /** The Dungeon button: asks first (the key costs 10 gems, free under 10), then goes in. */
   async function enterDungeonAsked(): Promise<void> {
     if (dungeon.isActive) return;
     const p = await api.getPlayer();
-    const free = p.wallet.gold < DUNGEON_KEY_COST;
-    const detail = free ? 'A free run, because you have less than 10 gold. Fight, open chests, bring the loot home.' : 'The key costs 10 gold. Fight, open chests, bring the loot home.';
+    const free = p.wallet.gems < DUNGEON_KEY_COST;
+    const detail = free ? 'A free run, because you have less than 10 gems. Fight, open chests, bring the loot home.' : 'The key costs 10 gems. Fight, open chests, bring the loot home.';
     // Step 9b: pick up to 3 food items for the lunch box.
     const lunch = createLunchPicker(p.materials, lunchBoxMaxOf(bonusesOf(p)));
     if (!(await confirmBuy(uiRoot, { name: 'The crypt', detail, price: free ? null : DUNGEON_KEY_COST, yes: 'Enter', extra: lunch.el }))) return;

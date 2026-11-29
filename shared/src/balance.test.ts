@@ -20,7 +20,9 @@ import {
   bestCropGoldPerCellMinute,
   biggestShare,
   chains,
-  cheapestGoldPerGem,
+  boughtBlockGemReturn,
+  walletBiggestShare,
+  walletGemsPerHour,
   expectedSpares,
   focusedGems,
   hoursToAfford,
@@ -56,8 +58,9 @@ describe('the seed loop is closed', () => {
   it('no block seed makes more seeds than it uses (ratio under the target)', () => {
     for (const b of BLOCK_TYPES) expect(seedRatio(b.id), b.id).toBeLessThan(BALANCE_TARGETS.maxSeedRatio);
   });
-  it('the cheapest way to turn gold into gems (buy a block, punch it until it is gone) is dear', () => {
-    expect(cheapestGoldPerGem()).toBeGreaterThanOrEqual(BALANCE_TARGETS.minGoldPerGem);
+  it('ECON-1: a block bought with gems and punched until it is gone gives back only a small part of its price', () => {
+    expect(boughtBlockGemReturn()).toBeLessThanOrEqual(BALANCE_TARGETS.maxBoughtBlockGemReturn);
+    expect(boughtBlockGemReturn()).toBeLessThan(1);
   });
 });
 
@@ -124,6 +127,23 @@ describe('gem income', () => {
   it('income grows with the stage', () => {
     expect(mixedGemsPerHour('level3')).toBeGreaterThan(mixedGemsPerHour('new'));
     expect(mixedGemsPerHour('level8')).toBeGreaterThan(mixedGemsPerHour('level3'));
+    expect(walletGemsPerHour('level3')).toBeGreaterThan(walletGemsPerHour('new'));
+    expect(walletGemsPerHour('level8')).toBeGreaterThan(walletGemsPerHour('level3'));
+  });
+  for (const stage of STAGES) {
+    it(`ECON-1 ${stage}: no single source is over ${BALANCE_TARGETS.maxWalletSourceShare * 100}% of the whole wallet's mixed hour`, () => {
+      expect(walletBiggestShare(stage).share).toBeLessThanOrEqual(BALANCE_TARGETS.maxWalletSourceShare);
+    });
+  }
+  for (const stage of STAGES) {
+    it(`ECON-1 ${stage}: a focused hour of punching blocks earns fewer gems than a focused hour at the tavern`, () => {
+      const blocks = focusedGems(activities(stage).find((a) => a.id === 'blocks')!);
+      expect(blocks).toBeLessThan(guestGoldPerHour(stage).gold);
+    });
+  }
+  it('ECON-1: the wallet hour is near the approved proposal (466 / 570 / 785 gems, within 15%)', () => {
+    const want = { new: 466, level3: 570, level8: 785 } as const;
+    for (const stage of STAGES) expect(Math.abs(walletGemsPerHour(stage) / want[stage] - 1), stage).toBeLessThan(0.15);
   });
 });
 
@@ -296,7 +316,7 @@ describe('SG2 splice gate: every pair of the general rule', () => {
       expect(r.perCellMin, r.seed).toBeLessThanOrEqual(cap);
       expect(r.gemGold, r.seed).toBeLessThanOrEqual(r.cost);
     }
-    expect(cheapestGoldPerGem()).toBeGreaterThanOrEqual(BALANCE_TARGETS.minGoldPerGem);
+    expect(boughtBlockGemReturn()).toBeLessThanOrEqual(BALANCE_TARGETS.maxBoughtBlockGemReturn);
     for (const stage of STAGES) expect(biggestShare(stage).share, stage).toBeLessThanOrEqual(BALANCE_TARGETS.maxSourceShare);
   });
 

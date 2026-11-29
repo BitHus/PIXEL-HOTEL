@@ -1,7 +1,7 @@
 // TUT-2 part 3 (OA-15): daily quests, event quests and achievements.
 // Progress is COUNTED from the ledger (entries with a reason, at >= the start of the day / event / ever), so no counters are saved:
 // GameState.quests.claimed holds only what was paid. Dailies: dailyCount picked by a pure seeded rule from the date passed in; no streaks,
-// no penalty, no countdown, nothing to buy (CLAUDE.md 13). Rewards are small gold through applyChange reason 'quest'.
+// no penalty, no countdown, nothing to buy (CLAUDE.md 13). Rewards are small gems (ECON-1, were gold) through applyChange reason 'quest'.
 
 import questData from '../data/quests.json';
 import { HINTS } from './config.ts';
@@ -18,7 +18,7 @@ export interface QuestDef {
   /** 'count' (default) = ledger entries; 'made' = entries that put something in the bag (a collected batch). */
   measure?: QuestMeasure;
   target: number;
-  gold: number;
+  gems: number;
   area?: string;
   minLevel?: number;
   /** A run that ended in death or an Abandon does not count (only 'left' runs). */
@@ -36,7 +36,7 @@ export interface EventDef {
 }
 export interface QuestData {
   dailyCount: number;
-  dailyGoldMax: number;
+  dailyGemsMax: number;
   daily: QuestDef[];
   events: EventDef[];
   achievements: QuestDef[];
@@ -170,7 +170,7 @@ export interface QuestRow {
   text: string;
   progress: number;
   target: number;
-  gold: number;
+  gems: number;
   claimed: boolean;
   /** Done and not taken yet. */
   ready: boolean;
@@ -188,12 +188,12 @@ const claimedOf = (state: GameState): string[] => state.quests?.claimed ?? [];
 function row(state: GameState, kind: QuestKind, claimId: string, q: QuestDef, since: number, until = Number.POSITIVE_INFINITY): QuestRow {
   const claimed = claimedOf(state).includes(claimId);
   const progress = claimed ? q.target : questProgress(state, q, since, until);
-  return { claimId, kind, text: q.text, progress, target: q.target, gold: q.gold, claimed, ready: !claimed && progress >= q.target };
+  return { claimId, kind, text: q.text, progress, target: q.target, gems: q.gems, claimed, ready: !claimed && progress >= q.target };
 }
 
 /** The achievement for a first-run hint (HINTS): done when the hint is; the hint card paid it already, so never claimable (no save loss). */
 function hintRows(state: GameState): QuestRow[] {
-  return HINTS.map((text, i) => ({ claimId: `first_${i}`, kind: 'achievement' as const, text, progress: state.hintsDone > i ? 1 : 0, target: 1, gold: 0, claimed: state.hintsDone > i, ready: false }));
+  return HINTS.map((text, i) => ({ claimId: `first_${i}`, kind: 'achievement' as const, text, progress: state.hintsDone > i ? 1 : 0, target: 1, gems: 0, claimed: state.hintsDone > i, ready: false }));
 }
 
 export function questBoard(state: GameState, day: DayInfo): QuestBoard {
@@ -220,12 +220,12 @@ function eventStartMs(startKey: string, day: DayInfo): number {
   return day.startMs - days * 86_400_000;
 }
 
-/** Takes the reward of one ready row: gold through the ledger (reason 'quest'). Null when it is not ready, not on the board, or already taken. Old dated daily claims are dropped. */
+/** Takes the reward of one ready row: gems through the ledger (reason 'quest'). Null when it is not ready, not on the board, or already taken. Old dated daily claims are dropped. */
 export function claimQuest(state: GameState, claimId: string, day: DayInfo, at: number): GameState | null {
   const board = questBoard(state, day);
   const target = [...board.daily, ...(board.event?.rows ?? []), ...board.achievements].find((r) => r.claimId === claimId);
   if (!target || !target.ready) return null;
-  const paid = applyChange(state, { reason: 'quest', gold: target.gold, note: claimId }, at);
+  const paid = applyChange(state, { reason: 'quest', gems: target.gems, note: claimId }, at);
   if (!paid) return null;
   // Only dated claims two or more days older than today are dropped (day indices; a clock or zone flip back to a recent day finds its claim kept).
   const today = dayIndex(day.key);

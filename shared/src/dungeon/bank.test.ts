@@ -5,14 +5,14 @@ import { finishRun, runIsFree, startRun } from './bank.ts';
 
 function withGold(gold: number, extra: Partial<GameState['player']> = {}): GameState {
   const s = createNewPlayer();
-  return { ...s, player: { ...s.player, wallet: { ...s.player.wallet, gold }, ...extra } };
+  return { ...s, player: { ...s.player, wallet: { ...s.player.wallet, gems: gold }, ...extra } }; // ECON-1: the everyday money is gems
 }
 
 describe('starting and banking a run (sections 9 and 10)', () => {
   it('a run costs the 10 gold key, through the ledger', () => {
     const { state, run } = startRun(withGold(100), 5, 1);
-    expect(state.player.wallet.gold).toBe(90);
-    expect(state.ledger.at(-1)).toMatchObject({ reason: 'dungeon_key', goldDelta: -10 });
+    expect(state.player.wallet.gems).toBe(90);
+    expect(state.ledger.at(-1)).toMatchObject({ reason: 'dungeon_key', gemsDelta: -10 });
     expect(run.floor).toBe(1);
     expect(run.player.hp).toBe(30);
   });
@@ -21,7 +21,7 @@ describe('starting and banking a run (sections 9 and 10)', () => {
     const s = withGold(9);
     expect(runIsFree(s)).toBe(true);
     const { state } = startRun(s, 5, 1);
-    expect(state.player.wallet.gold).toBe(9);
+    expect(state.player.wallet.gems).toBe(9);
     expect(state.ledger).toEqual(s.ledger);
     expect(runIsFree(withGold(10))).toBe(false);
   });
@@ -43,11 +43,11 @@ describe('starting and banking a run (sections 9 and 10)', () => {
       banked: { slots: [{ kind: 'material' as const, id: 'bone' as const, qty: 10 }, { kind: 'material' as const, id: 'bone' as const, qty: 3 }, { kind: 'furniture' as const, typeId: 'wall_torch' }], gold: 55, gems: 0 },
     };
     const s = finishRun(state, done, 2)!;
-    expect(s.player.wallet.gold).toBe(90 + 55);
+    expect(s.player.wallet.gems).toBe(90 + 55);
     expect(s.player.materials.bone).toBe(13);
     expect(s.items.filter((i) => i.typeId === 'wall_torch' && i.roomId === null)).toHaveLength(1);
     expect(s.player).toMatchObject({ xp: 20 + 2 * 2, level: 2, potions: 1 }); // SK-2: bone and the wall torch are new Book entries (2 xp each)
-    expect(s.ledger.at(-1)).toMatchObject({ reason: 'dungeon_bank', goldDelta: 55, materials: { bone: 13 } });
+    expect(s.ledger.at(-1)).toMatchObject({ reason: 'dungeon_bank', gemsDelta: 55, materials: { bone: 13 } });
   });
 
   it('xp is kept after death; only the banked part (half the gold) comes home', () => {
@@ -55,7 +55,7 @@ describe('starting and banking a run (sections 9 and 10)', () => {
     const dead = { ...run, status: 'dead' as const, xpGained: 7, banked: { slots: [], gold: 12, gems: 0 } };
     const s = finishRun(state, dead, 2)!;
     expect(s.player).toMatchObject({ xp: 7, level: 1 });
-    expect(s.player.wallet.gold).toBe(102);
+    expect(s.player.wallet.gems).toBe(102);
     expect(finishRun(state, run, 2)).toBeNull();
   });
 });

@@ -178,7 +178,7 @@ describe('fishing through the GameAPI', () => {
     expect(last.gains).toEqual([]);
     const after = await api.getPlayer();
     expect(after.materials).toEqual(before.materials);
-    expect(after.wallet.gold).toBe(before.wallet.gold);
+    expect(after.wallet.gems).toBe(before.wallet.gems);
   });
 
   it('J10: a tap while the bobber floats is early (nothing caught), and the next cast waits FISH_EARLY_LOCK_MS', async () => {

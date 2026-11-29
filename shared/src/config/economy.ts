@@ -3,12 +3,17 @@ import { BUILD_CELL } from './world.ts';
 // ---------- Economy (section 9) ----------
 export const START_PLAYER_LEVEL = 1;
 export const START_XP = 0;
-export const START_GOLD = 100;
+/** ECON-1 (owner 30 Nov): a new player starts with this many GEMS, the everyday money. */
+export const START_GEMS = 100;
+/** ECON-1: GOLD is the rare trade money (a separate wallet field, starts at 0): bought in the store for this many gems per 1 gold, one way, never back. */
+export const GOLD_PRICE_GEMS = 50;
+/** ECON-1: buying gold stays OFF until the server owns the wallet (client saves can be edited). */
+export const GOLD_BUY_ENABLED = false;
 export const START_MATERIALS = { wood: 4, cloth: 2 } as const;
 /** First-steps goal 1 needs one root ale brew: the API gives these crops to a NEW GAME only (ledger reason start_crops), not to createNewPlayer. */
 export const START_CROPS = { turnip: 2, potato: 1 } as const;
 
-/** Prices are whole gold from 1 to this. */
+/** Prices are whole gems from 1 to this. */
 export const SHOP_PRICE_MAX = 99_999;
 
 export const SHOP_APPEAL_MAX = 100;

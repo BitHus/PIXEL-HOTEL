@@ -34,7 +34,7 @@ describe('skills panel text', () => {
     expect(respecText(view(2))).toBe('Respec: free (3 left)');
     expect(respecText(view(2, { quick_feet: 1 }, { freeReset: true }))).toBe('Respec: free (new tree)');
     const v = view(5, { quick_feet: 1 });
-    expect(unlearnText(node(v, 'quick_feet'))).toBe('Unlearn (10 gold)');
+    expect(unlearnText(node(v, 'quick_feet'))).toBe('Unlearn (10 gems)');
     expect(unlearnText(node(v, 'steady_hands'))).toBe('');
   });
 });

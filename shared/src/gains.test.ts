@@ -34,7 +34,7 @@ describe('gainsSince (the ledger entries written between two states)', () => {
   const start = createNewPlayer(undefined, 0);
 
   it('lists materials and furniture that came in, not what was used or the gold', () => {
-    const next = applyChange(start, { reason: 'craft', gold: -5, materials: { wood: -2, cloth: 1 }, addFurniture: ['chair'] }, 1)!;
+    const next = applyChange(start, { reason: 'craft', gems: -5, materials: { wood: -2, cloth: 1 }, addFurniture: ['chair'] }, 1)!;
     expect(gainsSince(start, next)).toEqual([
       { itemId: 'cloth', count: 1, rank: 'common' },
       { itemId: 'chair', count: 1, rank: 'common' },
@@ -46,7 +46,7 @@ describe('gainsSince (the ledger entries written between two states)', () => {
     const b = applyChange(a, { reason: 'chop', materials: { wood: 1 } }, 2)!;
     expect(gainsSince(start, b)).toEqual([{ itemId: 'wood', count: 3, rank: 'common' }]);
     expect(gainsSince(b, b)).toEqual([]);
-    expect(gainsSince(start, applyChange(start, { reason: 'dungeon_key', gold: -10 }, 1)!)).toEqual([]);
+    expect(gainsSince(start, applyChange(start, { reason: 'dungeon_key', gems: -10 }, 1)!)).toEqual([]);
   });
 
   it('banking a run and the lunch box are not gains (they were shown already)', () => {

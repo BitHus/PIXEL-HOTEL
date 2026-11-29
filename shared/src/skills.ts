@@ -251,7 +251,7 @@ export function unlearnCost(id: string, undo = false): number {
 export function unlearnSkill(state: GameState, id: string, at: number, undo = false): GameState | null {
   if (unlearnProblem(state.player, id) !== null) return null;
   const cost = unlearnCost(id, undo);
-  const paid = cost > 0 ? applyChange(state, { reason: 'respec', gold: -cost, note: `skill unlearn ${id}` }, at) : state;
+  const paid = cost > 0 ? applyChange(state, { reason: 'respec', gems: -cost, note: `skill unlearn ${id}` }, at) : state;
   if (!paid) return null;
   const skills = skillsOf(state.player);
   const ranks = { ...skills.ranks };
@@ -271,7 +271,7 @@ export function respecCost(p: Pick<Player, 'skills' | 'level'>): number {
 export function respecSkills(state: GameState, at: number): GameState | null {
   if (pointsSpent(state.player) === 0) return null;
   const cost = respecCost(state.player);
-  const paid = cost > 0 ? applyChange(state, { reason: 'respec', gold: -cost, note: 'skill respec' }, at) : state;
+  const paid = cost > 0 ? applyChange(state, { reason: 'respec', gems: -cost, note: 'skill respec' }, at) : state;
   if (!paid) return null;
   const old = skillsOf(state.player);
   const respecs = old.freeReset ? old.respecs : old.respecs + 1;

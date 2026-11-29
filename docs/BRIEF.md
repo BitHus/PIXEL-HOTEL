@@ -277,6 +277,7 @@ FurnitureItem: { uid, typeId, ownerId, roomId (null = in inventory), x, y, facin
   player skips all of this.
 
 9. ECONOMY (starting values, all kept in shared/config.ts)
+- CHANGED 30 Nov (owner, ECON-1, docs/PLAN-3D-ECONOMY.md BALANCE PROPOSAL 1; wins over every "gold" below): GEMS are the everyday money. Guests, tips, crypt run coins, quests, Book rewards pay gems (same amounts as the old gold); every old gem drop is x4 (one multiplier GEM_DROP_MULT in shared/src/gems.ts); every everyday price (catalog, styles, rooms, upgrades, cellar, potions, keys, fees, forge, hats, seeds, respec) is the same number in gems; a new player starts with START_GEMS 100; packs cost x8 (320 / 240 / 600 / 1800). GOLD (Player.wallet.gold, starts 0) is the rare TRADE money: bought in the store only, 1 gold = GOLD_PRICE_GEMS 50 gems, one way (shared/src/goldBuy.ts, ledger 'buy_gold'), OFF (GOLD_BUY_ENABLED false) until the server owns the wallet; the HUD shows gold only once there is some. SAVE 45: gems = old gold + 4 x old gems, gold = 0. Mixed hour 466 / 570 / 785 gems (new / level 3 / level 8). Internal field names (run.bag.gold, Mess.coins, baseValue) keep their names; they bank as gems.
 - One currency: gold (integer). Every loot and furniture type has a baseValue (gold).
 - A new player is created by one shared function, createNewPlayer. They get: level 1 with 0
   xp; 100 gold; only the bare floor and bare wall unlocked, used in both rooms; 4 wood and 2

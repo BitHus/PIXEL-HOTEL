@@ -1,4 +1,4 @@
-// A new player (brief section 9): level 1, 0 xp, 100 gold, only the bare floor and wall
+// A new player (brief section 9): level 1, 0 xp, 100 gems (ECON-1), only the bare floor and wall
 // unlocked, 4 wood and 2 cloth, an empty level 1 hotel room and a level 1 shop room, and no
 // furniture in the inventory. The shop (the tavern, step 9t) starts with the bar (the counter), one
 // stall_table, a round table with 2 stools and a brewing barrel with root ale ready, at fixed
@@ -12,7 +12,7 @@ import { FARM_START_SOIL, SOIL_STYLE,
   DEFAULT_INN_NAME,
   LOCAL_PLAYER_NAME,
   START_FLOOR_STYLE,
-  START_GOLD,
+  START_GEMS,
   START_HOTEL_ROOM_ID,
   START_LOOK,
   START_MATERIALS,
@@ -61,7 +61,7 @@ export interface NewPlayerConfig {
   shopRoomId: number;
   farmRoomId: number;
   lakesideRoomId: number;
-  gold: number;
+  gems: number;
   materials: Partial<Record<MaterialId, number>>;
   look: AvatarLook;
   /** Room shapes (roomShapes.json) the player picked for the hotel room and the shop. */
@@ -77,7 +77,7 @@ export const DEFAULT_NEW_PLAYER: NewPlayerConfig = {
   shopRoomId: START_SHOP_ROOM_ID,
   farmRoomId: START_FARM_ROOM_ID,
   lakesideRoomId: START_LAKESIDE_ROOM_ID,
-  gold: START_GOLD,
+  gems: START_GEMS,
   materials: { ...START_MATERIALS },
   look: { ...START_LOOK },
   hotelShape: defaultShape('hotel'),
@@ -116,7 +116,7 @@ export function styleKey(kind: StyleKind, id: string): string {
   return `${kind}:${id}`;
 }
 
-/** A brand new game for one player. The start gold and materials go through the ledger. */
+/** A brand new game for one player. The start gems and materials go through the ledger. */
 /** A new farm starts with a patch of soil (FARM_START_SOIL); the player adds or removes soil for free. */
 function startFarmRoom(room: Room): Room {
   const { c, r, w, h } = FARM_START_SOIL;
@@ -204,7 +204,7 @@ export function createNewPlayer(config: NewPlayerConfig = DEFAULT_NEW_PLAYER, at
     tavern: { ...emptyTavern(config.shopRoomId, at), menu: startMenu(), taps: [{ standUid: stand.uid, slot: 0, drink: TAVERN_START_DRINK, mugs: getDrinkType(TAVERN_START_DRINK).mugs }] },
     playerCreated: false,
   };
-  const state = applyChange(empty, { reason: 'start', gold: config.gold, materials: config.materials }, at);
+  const state = applyChange(empty, { reason: 'start', gems: config.gems, materials: config.materials }, at);
   if (!state) throw new Error('bad new player config');
   // The start furniture (counter, stall table) is in the Book from the start.
   let seen = state.player.seen;

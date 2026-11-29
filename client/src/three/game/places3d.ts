@@ -97,7 +97,7 @@ export function setupPlaces3d(h: Places3dHooks) {
   }
 
   async function offerCellar(level: number): Promise<void> {
-    if (level < CELLAR_UNLOCK_LEVEL) return toast(`There is no cellar yet. Reach level ${CELLAR_UNLOCK_LEVEL}, then build it for ${CELLAR_BUILD_COST} gold.`);
+    if (level < CELLAR_UNLOCK_LEVEL) return toast(`There is no cellar yet. Reach level ${CELLAR_UNLOCK_LEVEL}, then build it for ${CELLAR_BUILD_COST} gems.`);
     const detail = `There is no cellar behind this door yet. Build one: a cool room under the tavern with a keg rack, where mugs you leave ripen and sell for more. Up to ${CELLAR_RACK_MAX_BY_LEVEL[0]} racks at first.`;
     if (!(await confirmBuy(h.ui, { name: 'The cellar', detail, price: CELLAR_BUILD_COST, yes: 'Build', gold: h.gold() }))) return;
     toast((await api.buildCellar()) ? 'Your cellar is built. Step through the door again.' : 'The cellar cannot be built yet.');

@@ -28,7 +28,7 @@ export function smeltRecipe(bar: BarId): SmeltRecipe {
 export function smelt(state: GameState, bar: BarId, at: number): GameState | null {
   const r = FORGE.smelting.find((x) => x.bar === bar);
   if (!r) return null;
-  return applyChange(state, { reason: 'smelt', gold: -r.fee, materials: { [r.ore]: -FORGE.orePerBar, [r.bar]: 1 }, note: `smelted ${bar}` }, at);
+  return applyChange(state, { reason: 'smelt', gems: -r.fee, materials: { [r.ore]: -FORGE.orePerBar, [r.bar]: 1 }, note: `smelted ${bar}` }, at);
 }
 
 /** The next piece the player can make in a slot of this piece's kind: needs = what they have now. */

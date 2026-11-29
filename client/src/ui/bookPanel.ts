@@ -180,14 +180,14 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       const box = el('div', `book-reward ${r.state}`);
       box.append(el('span', 'book-reward-step', `${r.percent}%`));
       if (r.state === 'ready') {
-        const b = textButton(String(r.gold), () => claim(tab, r.percent));
-        b.title = `Take ${r.gold} gold`;
+        const b = textButton(String(r.gems), () => claim(tab, r.percent));
+        b.title = `Take ${r.gems} gems`;
         b.setAttribute('aria-label', b.title);
-        b.prepend(pixelIcon('coin'));
+        b.prepend(pixelIcon('gem'));
         box.appendChild(b);
       } else {
         const g = el('span', 'book-reward-gold');
-        g.append(pixelIcon('coin'), el('span', '', r.state === 'taken' ? 'Taken' : String(r.gold)));
+        g.append(pixelIcon('gem'), el('span', '', r.state === 'taken' ? 'Taken' : String(r.gems)));
         box.appendChild(g);
       }
       rewards.appendChild(box);

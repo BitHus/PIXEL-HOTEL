@@ -200,7 +200,7 @@ describe('RUN 5: phone short lines', () => {
 });
 
 describe('A1e: the guide checks what the player has (blockers and fixes)', () => {
-  const full = { canCook: true, canBrew: true, mugs: 5, gold: 500, hasSeeds: false, seedPrice: 4, hasWallPiece: false, wallPrice: 30 };
+  const full = { canCook: true, canBrew: true, mugs: 5, gems: 500, hasSeeds: false, seedPrice: 4, hasWallPiece: false, wallPrice: 30 };
   it('no stock known = no blocker, steps stay as written', () => {
     for (const k of FIRST_TEN_STEPS) expect(guideBlocker(k, undefined)).toBeNull();
   });
@@ -223,19 +223,19 @@ describe('A1e: the guide checks what the player has (blockers and fixes)', () =>
     expect(guideBlocker('load', { ...full, mugs: 0, canBrew: false })).toBe('noBrew');
     expect(guideBlocker('cellar', { ...full, mugs: 0 })).toBe('noMugs');
   });
-  it('plant and wall need seeds or gold, and use what is in the bag', () => {
-    expect(guideBlocker('plant', { ...full, gold: 1 })).toBe('noGold');
-    expect(guideBlocker('plant', { ...full, gold: 1, hasSeeds: true })).toBe('hasSeeds');
-    expect(guideBlocker('wall', { ...full, gold: 1 })).toBe('noGold');
-    expect(guideBlocker('wall', { ...full, gold: 1, hasWallPiece: true })).toBe('hasWall');
+  it('plant and wall need seeds or gems, and use what is in the bag', () => {
+    expect(guideBlocker('plant', { ...full, gems: 1 })).toBe('noGems');
+    expect(guideBlocker('plant', { ...full, gems: 1, hasSeeds: true })).toBe('hasSeeds');
+    expect(guideBlocker('wall', { ...full, gems: 1 })).toBe('noGems');
+    expect(guideBlocker('wall', { ...full, gems: 1, hasWallPiece: true })).toBe('hasWall');
   });
   it('every fix has a known target and a short text, worded for touch and mouse, at most 120 characters', () => {
-    for (const id of ['noCook', 'noBrew', 'noMugs', 'noGold', 'hasSeeds', 'hasWall'] as const) {
+    for (const id of ['noCook', 'noBrew', 'noMugs', 'noGems', 'hasSeeds', 'hasWall'] as const) {
       const stockFor: Record<string, [FirstTenStep, GuideStock]> = {
         noCook: ['stove', { ...full, canCook: false }],
         noBrew: ['barrel', { ...full, canBrew: false }],
         noMugs: ['load', { ...full, mugs: 0 }],
-        noGold: ['plant', { ...full, gold: 0 }],
+        noGems: ['plant', { ...full, gems: 0 }],
         hasSeeds: ['plant', { ...full, hasSeeds: true }],
         hasWall: ['wall', { ...full, hasWallPiece: true }],
       };

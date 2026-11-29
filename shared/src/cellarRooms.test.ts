@@ -24,7 +24,7 @@ import type { FurnitureItem } from './types.ts';
 const MIN = 60_000;
 const tavernOf = (s: GameState): Room => s.rooms.find((r) => r.id === s.tavern.roomId)!;
 const cellarOf = (s: GameState) => s.rooms.find((r) => r.id === s.player.cellarRoomId)!;
-const rich = (s: GameState, level = 2): GameState => ({ ...s, player: { ...s.player, level, wallet: { ...s.player.wallet, gold: 5000 } } });
+const rich = (s: GameState, level = 2): GameState => ({ ...s, player: { ...s.player, level, wallet: { ...s.player.wallet, gems: 5000 } } });
 
 /** A save as version 36 wrote it: the kitchen is a room (id 50) holding the stove and the barrel; the tavern has none of them. */
 function save36(mutate: (s: GameState) => GameState = (s) => s, version = 36): string {
@@ -116,16 +116,16 @@ describe('building the cellar (CEL-4)', () => {
   const s = createNewPlayer(undefined, 0);
   it('needs the player level and the gold, and says why', () => {
     expect([CELLAR_BUILD_COST, CELLAR_UNLOCK_LEVEL]).toEqual([300, 2]);
-    expect(cellarProblem({ ...s, player: { ...s.player, level: 1, wallet: { gold: 9999, gems: 0 } } })).toBe('level');
-    expect(cellarProblem({ ...s, player: { ...s.player, level: 2, wallet: { gold: 299, gems: 0 } } })).toBe('gold');
+    expect(cellarProblem({ ...s, player: { ...s.player, level: 1, wallet: { gold: 0, gems: 9999 } } })).toBe('level');
+    expect(cellarProblem({ ...s, player: { ...s.player, level: 2, wallet: { gold: 0, gems: 299 } } })).toBe('gold');
     expect(cellarProblem(rich(s))).toBeNull();
-    expect(cellarBuildProblem({ level: 2, wallet: { gold: 300, gems: 0 }, cellarRoomId: 7 })).toBe('built');
-    expect(buildCellar({ ...s, player: { ...s.player, level: 1, wallet: { gold: 9999, gems: 0 } } }, 1)).toBeNull();
+    expect(cellarBuildProblem({ level: 2, wallet: { gold: 0, gems: 300 }, cellarRoomId: 7 })).toBe('built');
+    expect(buildCellar({ ...s, player: { ...s.player, level: 1, wallet: { gold: 0, gems: 9999 } } }, 1)).toBeNull();
   });
   it('costs 300 gold through the ledger (reason build), gives a level 1 cellar with one free keg rack, and cannot be built twice', () => {
     const start = rich(s);
     const built = buildCellar(start, 5)!;
-    expect(built.player.wallet.gold).toBe(start.player.wallet.gold - CELLAR_BUILD_COST);
+    expect(built.player.wallet.gems).toBe(start.player.wallet.gems - CELLAR_BUILD_COST);
     expect(built.ledger.at(-1)).toMatchObject({ reason: 'build' });
     expect(cellarOf(built)).toMatchObject({ kind: 'cellar', level: 1, w: 256, h: 160 });
     const racks = kegRacks(built.items, cellarRoomIds(built));
@@ -155,7 +155,7 @@ describe('building the cellar (CEL-4)', () => {
 
 describe('migration 36 -> 37 (the kitchen room is dissolved into the tavern)', () => {
   it('SAVE_VERSION is 43; a version 36 save loses its kitchen room: stove and barrel stand in the tavern, nothing is lost', () => {
-    expect(SAVE_VERSION).toBe(44);
+    expect(SAVE_VERSION).toBe(45);
     const text = save36();
     const before = JSON.parse(text).state as GameState;
     const s = load(text);

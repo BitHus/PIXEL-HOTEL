@@ -18,7 +18,7 @@ import { newDigRun, newRun, type DungeonRoundId, type DungeonRun } from './run.t
 
 /** True if the next run is free (the player has less gold than the key costs). */
 export function runIsFree(state: GameState): boolean {
-  return state.player.wallet.gold < DUNGEON_KEY_COST;
+  return state.player.wallet.gems < DUNGEON_KEY_COST;
 }
 
 /**
@@ -44,7 +44,7 @@ export function startRun(
   lunch: readonly string[] = [],
 ): { state: GameState; run: DungeonRun } {
   let s = state;
-  if (!runIsFree(s)) s = applyChange(s, { reason: 'dungeon_key', gold: -DUNGEON_KEY_COST, note: 'dungeon key' }, at) ?? s;
+  if (!runIsFree(s)) s = applyChange(s, { reason: 'dungeon_key', gems: -DUNGEON_KEY_COST, note: 'dungeon key' }, at) ?? s;
   const food = packLunch(s, lunch);
   if (food.length > 0) {
     const used: Partial<Record<MaterialId, number>> = {};
@@ -86,7 +86,7 @@ export function finishRun(state: GameState, run: DungeonRun, at: number): GameSt
   const banked =
     applyChange(
       state,
-      { reason: run.place === 'mine' ? 'mine_bank' : 'dungeon_bank', gold: run.banked.gold, ...(run.banked.gems > 0 ? { gems: run.banked.gems } : {}), materials, notFound: broughtBack, addFurniture: furniture, note: `${run.place === 'mine' ? 'mine visit' : 'dungeon run'} ${run.status}` },
+      { reason: run.place === 'mine' ? 'mine_bank' : 'dungeon_bank', gems: run.banked.gold + run.banked.gems, materials, notFound: broughtBack, addFurniture: furniture, note: `${run.place === 'mine' ? 'mine visit' : 'dungeon run'} ${run.status}` },
       at,
     ) ?? state;
   const player = addXp(banked.player, run.xpGained);

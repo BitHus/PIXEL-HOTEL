@@ -1,7 +1,7 @@
 // Step BG5: blocks and punching through the GameAPI (LocalGameAPI).
 import { describe, expect, it } from 'vitest';
-import { BLOCK_HIT_COOLDOWN_MS, applyChange, holdStart, holdTick, createNewPlayer, saveKey, seededRng, toSaveText, type GameState } from '@pixel-hotel/shared';
-import { ledgerGold, ledgerMaterials } from '../../../shared/src/testState.ts';
+import { BLOCK_HIT_COOLDOWN_MS, START_GEMS, applyChange, holdStart, holdTick, createNewPlayer, saveKey, seededRng, toSaveText, type GameState } from '@pixel-hotel/shared';
+import { ledgerGems, ledgerMaterials } from '../../../shared/src/testState.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
 
@@ -23,7 +23,7 @@ describe('blocks through the GameAPI', () => {
     t = 1000;
     const { api } = open({ ...createNewPlayer(undefined, 0), playerCreated: true });
     expect(await api.buyBlocks('dirt', 10)).toEqual([{ itemId: 'dirt', count: 10, rank: 'common' }]);
-    expect((await api.getPlayer()).wallet.gold).toBe(100 - 6 * 10);
+    expect((await api.getPlayer()).wallet.gems).toBe(100 - 6 * 10);
     expect((await api.getInventory()).materials.dirt).toBe(10);
     expect(await api.buyBlocks('cinder_block', 1)).toBeNull(); // not sold
     expect(await api.buyBlocks('stone', 99)).toBeNull(); // not enough gold
@@ -141,11 +141,11 @@ describe('blocks through the GameAPI', () => {
     }
     expect(gems).toBeGreaterThan(0);
     const p = await api.getPlayer();
-    expect(p.wallet.gems).toBe(gems);
+    expect(p.wallet.gems).toBe(START_GEMS + gems); // ECON-1: a new player starts with gems
     const snap = api.snapshot();
-    expect(snap.ledger.reduce((a, e) => a + (e.gemsDelta ?? 0), 0)).toBe(gems);
+    expect(snap.ledger.reduce((a, e) => a + (e.gemsDelta ?? 0), 0)).toBe(START_GEMS + gems);
     expect(ledgerMaterials(snap).dirt).toBe(30 - 60 + dirt); // 60 placed, some came back
-    expect(ledgerGold(snap)).toBe(p.wallet.gold);
+    expect(ledgerGems(snap)).toBe(p.wallet.gems);
   });
 
   it('blocks are saved and come back; the door cannot be shut off', async () => {

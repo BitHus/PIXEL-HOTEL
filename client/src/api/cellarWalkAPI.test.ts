@@ -10,7 +10,7 @@ const T0 = 1_000_000;
 function open(level: 1 | 2 | 3) {
   const storage = memoryStorage();
   const base = createNewPlayer(undefined, T0);
-  const state = { ...base, playerCreated: true, player: { ...base.player, level: 2, wallet: { ...base.player.wallet, gold: 5000 } } };
+  const state = { ...base, playerCreated: true, player: { ...base.player, level: 2, wallet: { ...base.player.wallet, gems: 5000 } } };
   storage.set(saveKey(), toSaveText(state, T0));
   const api = LocalGameAPI.open(storage, () => T0, () => 0.5).api;
   return { api, level };
@@ -44,7 +44,7 @@ describe('cellar real time', () => {
     let now = T0;
     const storage = memoryStorage();
     const base = createNewPlayer(undefined, T0);
-    storage.set(saveKey(), toSaveText({ ...base, playerCreated: true, player: { ...base.player, level: 2, wallet: { ...base.player.wallet, gold: 5000 } } }, T0));
+    storage.set(saveKey(), toSaveText({ ...base, playerCreated: true, player: { ...base.player, level: 2, wallet: { ...base.player.wallet, gems: 5000 } } }, T0));
     const api = LocalGameAPI.open(storage, () => now, () => 0.5).api;
     await api.enterRoom((await api.getPlayer()).shopRoomId);
     await api.buildCellar();

@@ -68,7 +68,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     me.setTray(store.view.tray.map((m) => m.item));
     fx.setMachines(store.view, Date.now());
     panels.sync(pour.guestId);
-    h.onPlayer(store.player.wallet.gold);
+    h.onPlayer(store.player.wallet.gems);
   };
   store.onChange(redraw);
   redraw();

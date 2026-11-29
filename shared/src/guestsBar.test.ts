@@ -8,7 +8,7 @@ import { seededRng } from './rng.ts';
 import { collectCoins, openOrders, pourOrder, requestServe, type Guest } from './tavern.ts';
 import { ordersStrip } from './tray.ts';
 import { tavernWorld, withAle } from './tavernTest.ts';
-import { ledgerGold } from './testState.ts';
+import { ledgerGems } from './testState.ts';
 
 /** A tavern with no stools: every guest has to take the bar. */
 function barOnly(): GameState {
@@ -74,8 +74,8 @@ describe('bar guests in the tavern step (TF-2)', () => {
     expect(mess.seatIndex).toBe(barSpotIndex({ c: g.barSpot!.c, r: g.barSpot!.r }));
     expect(mess.coins).toBe(drinking.order!.coins);
     // The coins are collected like any other (ledger 'tavern').
-    const gold = ledgerGold(done.s);
-    expect(ledgerGold(collectCoins(done.s, mess.id, t)!.state)).toBe(gold + mess.coins);
+    const gold = ledgerGems(done.s);
+    expect(ledgerGems(collectCoins(done.s, mess.id, t)!.state)).toBe(gold + mess.coins);
   });
 
   it('handOver refuses a table guest, a guest without an open order and an empty tray', () => {

@@ -166,7 +166,7 @@ export interface ServeResult {
 
 /** What a Book reward gave (step BG4). `gains` is the gems as a gains list, for the popup. */
 export interface BookClaim {
-  gold: number;
+  // ECON-1: the fixed reward and the rolled gems together (gold is the rare trade money now).
   gems: number;
   gains: GainList;
 }
@@ -513,7 +513,7 @@ export interface GameAPI {
   // ---------- Step 9e: the collection book (what was found is Player.seen) ----------
   /** The Book was opened: nothing is "New!" any more. */
   bookOpened(): Promise<void>;
-  /** Takes a Book reward that is ready: the gold and the gems (step BG4), or null if it is not ready. */
+  /** Takes a Book reward that is ready: its gems (ECON-1), or null if it is not ready. */
   claimBookReward(tab: BookTab, percent: number): Promise<BookClaim | null>;
   // ---------- SK-1: the skill tree v2 (shared/src/skills.ts; one linked graph, a separate point pool) ----------
   /** The tree with the player's ranks, the points (earned, spent, free) and why a node is locked. */
@@ -527,8 +527,8 @@ export interface GameAPI {
   // ---------- TUT-2 part 3: daily quests, event quests, achievements (shared/src/questBoard.ts) ----------
   /** The quest board for the local day (tzOffsetMin = Date.getTimezoneOffset()). */
   getQuestBoard(tzOffsetMin: number): Promise<QuestBoard>;
-  /** Takes the gold of one ready quest row (QuestRow.claimId). Null = not ready or taken already. */
-  claimQuest(claimId: string, tzOffsetMin: number): Promise<{ gold: number } | null>;
+  /** Takes the gems of one ready quest row (QuestRow.claimId). Null = not ready or taken already. */
+  claimQuest(claimId: string, tzOffsetMin: number): Promise<{ gems: number } | null>;
   // ---------- Step 9c: the mine and the forge ----------
   /** Starts a mine visit (free; from player level 3). Null if locked or a run is already going.
    *  The visit runs through getRun / dungeonInput / dungeonAdvance like a dungeon run. */

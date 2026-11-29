@@ -8,7 +8,7 @@ const clock = (): number => 5000;
 
 function open(level: number, gold = 300) {
   const s = createNewPlayer(undefined, 0);
-  const state: GameState = { ...s, playerCreated: true, player: { ...s.player, level, wallet: { ...s.player.wallet, gold } } };
+  const state: GameState = { ...s, playerCreated: true, player: { ...s.player, level, wallet: { ...s.player.wallet, gems: gold } } };
   const storage = memoryStorage({ [saveKey()]: toSaveText(state, 0) });
   return { storage, api: LocalGameAPI.open(storage, clock, seededRng(4)).api };
 }
@@ -31,11 +31,11 @@ describe('skills through the GameAPI', () => {
     for (let i = 0; i < 3; i++) {
       await api.buySkill('quick_feet');
       expect(await api.respecSkills()).toMatchObject({ spent: 0, free: 4 });
-      expect((await api.getPlayer()).wallet.gold).toBe(150);
+      expect((await api.getPlayer()).wallet.gems).toBe(150);
     }
     await api.buySkill('quick_feet');
     expect(await api.respecSkills()).toMatchObject({ spent: 0, respecs: 4 });
-    expect((await api.getPlayer()).wallet.gold).toBe(25);
+    expect((await api.getPlayer()).wallet.gems).toBe(25);
     await api.buySkill('quick_feet');
     expect(await api.respecSkills()).toBeNull(); // 25 gold is not enough
   });
@@ -49,12 +49,12 @@ describe('skills through the GameAPI', () => {
     expect(v.nodes.find((n) => n.id === 'keen_eye')).toMatchObject({ rank: 1, undo: true, unlearn: null, unlearnCost: 0 });
     expect(await api.unlearnSkill('steady_hands')).toBeNull(); // keen_eye hangs on it
     expect(await api.unlearnSkill('keen_eye')).toMatchObject({ spent: 4 });
-    expect((await api.getPlayer()).wallet.gold).toBe(300);
+    expect((await api.getPlayer()).wallet.gems).toBe(300);
     await api.buySkill('keen_eye');
     const reopened = await api.getSkills();
     expect(reopened.nodes.find((n) => n.id === 'keen_eye')).toMatchObject({ undo: false, unlearnCost: 20 });
     expect(await api.unlearnSkill('keen_eye')).toMatchObject({ spent: 4 });
-    expect((await api.getPlayer()).wallet.gold).toBe(280);
+    expect((await api.getPlayer()).wallet.gems).toBe(280);
   });
 
   it('survives a reload', async () => {

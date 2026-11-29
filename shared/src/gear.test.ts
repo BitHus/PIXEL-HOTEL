@@ -5,15 +5,15 @@ import { FORGE, canForge, forgePiece, nextPiece, smelt } from './forge.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { applyChange } from './ledger.ts';
 import { combatStats } from './dungeon/run.ts';
-import { ledgerGold, ledgerMaterials } from './testState.ts';
+import { ledgerGems, ledgerMaterials } from './testState.ts';
 import type { GameState } from './gameState.ts';
 import type { MaterialId } from './types.ts';
 
 function rich(gold = 1000, materials: Partial<Record<MaterialId, number>> = {}): GameState {
-  return applyChange(createNewPlayer(), { reason: 'debug', gold: gold - 100, materials }, 0)!;
+  return applyChange(createNewPlayer(), { reason: 'debug', gems: gold - 100, materials }, 0)!;
 }
 const addsUp = (s: GameState): void => {
-  expect(ledgerGold(s)).toBe(s.player.wallet.gold);
+  expect(ledgerGems(s)).toBe(s.player.wallet.gems);
   expect(ledgerMaterials(s)).toEqual(s.player.materials);
 };
 
@@ -23,8 +23,8 @@ describe('the Blacksmith (section 10, after step 9c: potions only)', () => {
     let s = rich();
     for (let i = 0; i < 3; i++) s = buyGear(s, 'health_potion', i)!;
     expect(s.player.potions).toBe(3);
-    expect(s.player.wallet.gold).toBe(940);
-    expect(s.ledger.at(-1)).toMatchObject({ reason: 'potion', goldDelta: -20 });
+    expect(s.player.wallet.gems).toBe(940);
+    expect(s.ledger.at(-1)).toMatchObject({ reason: 'potion', gemsDelta: -20 });
     expect(buyGear(s, 'health_potion', 4)).toBeNull();
     // Swords and armor are no longer for sale.
     expect(buyGear(rich(), 'iron_sword' as never, 1)).toBeNull();
@@ -52,8 +52,8 @@ describe('the forge (section 10c)', () => {
     expect(smelt(rich(1, { iron_ore: 3 }), 'iron_bar', 1)).toBeNull();
     const s = smelt(rich(100, { copper_ore: 7 }), 'copper_bar', 1)!;
     expect(s.player.materials).toMatchObject({ copper_ore: 4, copper_bar: 1 });
-    expect(s.player.wallet.gold).toBe(98);
-    expect(s.ledger.at(-1)).toMatchObject({ reason: 'smelt', goldDelta: -2 });
+    expect(s.player.wallet.gems).toBe(98);
+    expect(s.ledger.at(-1)).toMatchObject({ reason: 'smelt', gemsDelta: -2 });
     addsUp(s);
   });
 

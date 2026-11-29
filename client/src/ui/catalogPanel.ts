@@ -198,8 +198,8 @@ export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks): Ca
     markTab(tab);
     list.replaceChildren();
     made = [];
-    // The purse: what you can spend here (gems on the Packs tab, gold elsewhere), so a price is easy to judge.
-    purse.replaceChildren(el('span', 'purse-label', 'Your purse'), tab === 'packs' ? gemImg() : pixelIcon('coin'), el('span', 'purse-amount', String(tab === 'packs' ? packsData.gems : gold)));
+    // The purse: what you can spend here (ECON-1: gems everywhere), so a price is easy to judge.
+    purse.replaceChildren(el('span', 'purse-label', 'Your purse'), gemImg(), el('span', 'purse-amount', String(tab === 'packs' ? packsData.gems : gold)));
     sortBar.hidden = tab === 'packs';
     searchRow.hidden = tab === 'packs';
     for (const b of sortBar.children) b.classList.toggle('on', (b as HTMLElement).dataset.sort === sort);

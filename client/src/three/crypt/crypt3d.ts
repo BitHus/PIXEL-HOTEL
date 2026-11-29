@@ -325,13 +325,13 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     },
     camera: rig.camera,
     scene,
-    /** The Dungeon button: asks first (the key costs 10 gold, free under 10), with the lunch box picker, then goes in. */
+    /** The Dungeon button: asks first (the key costs 10 gems, free under 10), with the lunch box picker, then goes in. */
     async askEnter(): Promise<void> {
       if (active) return;
       if (h.busy?.()) return toast('Finish this run first.');
       const p = await api.getPlayer();
-      const free = p.wallet.gold < DUNGEON_KEY_COST;
-      const detail = free ? 'A free run, because you have less than 10 gold. Fight, open chests, bring the loot home.' : 'The key costs 10 gold. Fight, open chests, bring the loot home.';
+      const free = p.wallet.gems < DUNGEON_KEY_COST;
+      const detail = free ? 'A free run, because you have less than 10 gems. Fight, open chests, bring the loot home.' : 'The key costs 10 gems. Fight, open chests, bring the loot home.';
       const lunch = createLunchPicker(p.materials, lunchBoxMaxOf(bonusesOf(p)));
       if (!(await confirmBuy(h.ui, { name: 'The crypt', detail, price: free ? null : DUNGEON_KEY_COST, yes: 'Enter', extra: lunch.el }))) return;
       const r = await api.dungeonStart(lunch.chosen() as FoodId[]);

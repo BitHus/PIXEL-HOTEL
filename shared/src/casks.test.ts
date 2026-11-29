@@ -185,7 +185,9 @@ describe('migration 25 -> 26 (step K2)', () => {
     expect(r).toMatchObject({ ok: true, migrated: true, version: 25 });
     if (!r.ok) return;
     expect(r.state.tavern.casks).toEqual([]);
-    expect({ ...r.state, tavern: { ...r.state.tavern, casks: undefined } }).toEqual({ ...old, tavern: { ...old.tavern, casks: undefined } });
+    // ECON-1 (SAVE 45) also turns the wallet into gems and adds its ledger line: compared without them.
+    const bare = (s: { player: object; ledger: unknown; tavern: object }) => ({ ...s, player: { ...s.player, wallet: undefined }, ledger: undefined, tavern: { ...s.tavern, casks: undefined } });
+    expect(bare(r.state)).toEqual(bare(old));
     expect(readSave(toSaveText(r.state, 9))).toMatchObject({ ok: true, migrated: false });
   });
 });
