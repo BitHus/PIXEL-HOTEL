@@ -46,3 +46,22 @@ Accounts -> server-owned inventory and ledger -> wallet + pieces -> trade window
 
 ## OPEN (owner)
 Two currencies as above (guests pay gems)? Do everyday furniture and upgrades cost gems? Prices and rates: after a simulation.
+
+## BALANCE PROPOSAL 1 (manager, 29 Nov; PROPOSED, waits for the owner's OK; nothing built)
+Owner: "the gems are a earn and spend kinda thing, just like growtopia were its only used in store or events, make the gems and gold balanced try to figure it out". Reading: gems are earned directly by playing (no selling to the game), cannot be traded or given, and are spent only in the store and at events. Buying gold is a store purchase.
+Worked out from the current `npm run simulate` output by scaling (NOT yet run as new code; balance tests must be rewritten when built).
+
+Rules:
+- One everyday money, GEMS. Guests, tips and crypt run money pay gems: today's gold amounts, same numbers.
+- Today's gem drops (blocks, harvest, fish, tree, mine, chest, kill, tavern gem tip, quest and Book gems) x4.
+- Everyday prices (furniture, rooms, upgrades, potions, keys, fees): same numbers, now in gems. Start 100.
+- Pack prices x8: Random Blocks 320, Basic Seeds 240, Common Clothes 600, Rare Clothes 1800.
+- GOLD: bought in the store, 1 gold = 50 gems, one way (never back to gems). Then only traded or spent on limited items, the club (and a market fee as a sink).
+
+Mixed hour in gems (new / level 3 / level 8): 466 / 570 / 785.
+Shares (new / L3 / L8): guests 40/37/37 %, crypt 24/20/20, blocks 13/16/17, harvest 12/14/15, fish 8/7/5, mine 0/4/4, trees 3/3/2.
+Pack time (new / L3 / L8): blocks 41/34/24 min, seeds 31/25/18 min, common clothes 77/63/46 min, rare clothes 3.9/3.2/2.3 h (today: 30/33/23, 19/24/18, 66/60/44 min, 3.8/3.1/2.2 h).
+Gold at level 3: copper coin 1 = 50 gems (5 min), silver 10 = 500 (53 min), sack 20 = 1,000 (1.8 h), gold coin 100 = 5,000 (9 h), gold bar 500 = 25,000 (44 h). This is if every gem goes into gold.
+Loops: old gem sources and pack prices both grow (x4, x8), so a pack gives back about 21% at most as gems; a bought dirt block (6) gives back about 0.8 gems, glass (27) about 2.4: closed. To prove in balance.test.ts: splicing, crafting, and focused block punching vs guests; anti-bot limits.
+Risk: gold bought on client saves can be edited. Keep buying and trading gold OFF until the server owns the wallet.
+Existing 3D saves when built: gems = old gold + 4 x old gems (SAVE bump + migration test).
