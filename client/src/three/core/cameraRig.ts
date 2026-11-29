@@ -12,7 +12,8 @@ export interface CameraRig {
   /** The drag ended: glide on to the nearest quarter view (a flick carries further). */
   dragEnd(): void;
   /** Moves the view with the finger (CSS px): the floor follows it. */
-  pan(dx: number, dy: number): void;
+  /** `unclamped` (the guide peek): no room-bounds clamp, so a target near the room edge can still be eased into view. */
+  pan(dx: number, dy: number, unclamped?: boolean): void;
   /** The room's size in world units: panning stays within PAN_MARGIN of it. */
   setBounds(w: number, d: number): void;
   /** Multiplies the zoom (pinch, wheel). */
@@ -89,12 +90,12 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       if (performance.now() - movedAt > 80) vel = 0;
       step = snapStep(yaw, vel);
     },
-    pan(dx, dy) {
+    pan(dx, dy, unclamped = false) {
       const perPx = ISO_VIEW_H / zoom / h;
       // Screen right and screen up on the floor (up is foreshortened by the tilt).
       const side = -dx * perPx;
       const ahead = (dy * perPx) / Math.sin(ISO_PITCH);
-      const clamp = (v: number, max: number): number => Math.min(max + PAN_MARGIN, Math.max(-PAN_MARGIN, v));
+      const clamp = (v: number, max: number): number => (unclamped ? v : Math.min(max + PAN_MARGIN, Math.max(-PAN_MARGIN, v)));
       shown = {
         x: clamp(shown.x + Math.cos(yaw) * side - Math.sin(yaw) * ahead, bounds.w),
         z: clamp(shown.z - Math.sin(yaw) * side - Math.cos(yaw) * ahead, bounds.d),

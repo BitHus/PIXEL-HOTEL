@@ -18,6 +18,15 @@
 #ui .panel-tabs .tab-btn { min-height: 44px !important; min-width: 44px !important; }
 @media (max-width: 680px) {
   #ui .panel-tabs { flex-wrap: wrap; row-gap: 2px; }
+  /* RUN 3D-1 #7: stable rows: every tab the same width and the open one shows no name (the title ribbon names it), so a tap never lands on a tab that moved. */
+  #ui .panel:not(.tabs-named) > .panel-tabs { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); align-items: end; overflow: visible; -webkit-mask-image: none; mask-image: none; }
+  #ui .panel:not(.tabs-named) > .panel-tabs .tab-btn { min-width: 0 !important; padding-left: 0; padding-right: 0; }
+  #ui .panel:not(.tabs-named) > .panel-tabs .tab-btn .tab-name { display: none; }
+  /* RUN 3D-1 #8: Worlds cards: a smaller picture so the words get the width; tags sit on the picture, not over the title. */
+  #ui .world-card .world-pic { width: 72px; }
+  #ui .world-card .travel-info { min-width: 0; }
+  #ui .world-card .here-tag, #ui .world-card .lock-tag { position: absolute; left: 8px; top: 8px; margin: 0; z-index: 1; }
+  #ui .world-card.here .catalog-name, #ui .world-card.here .catalog-sub { color: #181425; }
   /* The first-steps card: the whole width left of the button column, under the gold and xp, so the line is never cut off. */
   #ui .first-ten.ui-panel { left: 8px !important; right: 68px !important; top: calc(70px + env(safe-area-inset-top)) !important; transform: none; width: auto; max-width: none; }
   #ui .first-ten.ui-panel .first-ten-text { display: block; overflow: visible; -webkit-line-clamp: unset; max-height: none; white-space: normal; }

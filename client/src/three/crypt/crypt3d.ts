@@ -32,6 +32,8 @@ const U = DUNGEON_BLOCK;
 const ENEMY_TAP_PX = 44;
 const CHEST_TAP_PX = 40;
 const CRYPT_ZOOM = 1.25;
+/** The camera's follow slack in the crypt (share of the view height, as the mine's MINE_FOLLOW_SLACK; the rooms use FOLLOW_DEADZONE 0.16). */
+const CRYPT_FOLLOW_SLACK = 0.08;
 const FOG_COLOR = '#07060c';
 /** At most this much real time goes into the run per frame (a stalled tab is paused by visibilitychange anyway). */
 const RUN_CATCHUP_MS = 500;
@@ -69,7 +71,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   scene.background = new THREE.Color(FOG_COLOR);
   const fogged = new THREE.Fog(FOG_COLOR, 10, 30);
   scene.fog = fogged;
-  const hemi = new THREE.HemisphereLight('#7080b8', '#181425', 1.15);
+  const hemi = new THREE.HemisphereLight('#7080b8', '#181425', 1.45);
   const moon = new THREE.DirectionalLight('#8fa4d8', 0.6);
   moon.position.set(-4, 10, -2);
   // The avatar's torch: the one warm light that always goes with you.
@@ -433,7 +435,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           coins.splice(i, 1);
         }
       }
-      rig.update(dt, { x: ax, z: az });
+      // RUN 3D-1 #5: a tight follow like the mine (the room slack let the avatar sit near the phone's edge).
+      rig.update(dt, { x: ax, z: az }, CRYPT_FOLLOW_SLACK * Math.min(1, innerWidth / innerHeight));
       // The fog: dark fades in behind the avatar (the camera's distance to the floor point).
       const dist = rig.camera.position.distanceTo(new THREE.Vector3(ax, 0, az));
       fogged.near = dist - 2;

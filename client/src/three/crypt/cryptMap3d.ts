@@ -61,7 +61,7 @@ interface FireSpot {
 
 export class CryptMap3d {
   readonly group = new THREE.Group();
-  private readonly floorMat = new THREE.MeshStandardMaterial({ map: stoneTexture('#3a4466', '#181425', '#5a6988', false), roughness: 1 });
+  private readonly floorMat = new THREE.MeshStandardMaterial({ map: stoneTexture('#262b44', '#181425', '#3a4466', false), roughness: 1 });
   private readonly wallMats: THREE.MeshStandardMaterial[];
   private floor = instanced(tileGeo, this.floorMat, 1);
   private walls = instanced(wallGeo, new THREE.MeshBasicMaterial(), 1);
@@ -86,8 +86,9 @@ export class CryptMap3d {
 
   constructor(parent: THREE.Object3D) {
     parent.add(this.group);
-    const side = new THREE.MeshStandardMaterial({ map: stoneTexture('#262b44', '#181425', '#3a4466', true), roughness: 1 });
-    const top = new THREE.MeshStandardMaterial({ color: '#3a4466', roughness: 1 });
+    const side = new THREE.MeshStandardMaterial({ map: stoneTexture('#3a4466', '#262b44', '#5a6988', true), roughness: 1 });
+    // RUN 3D-1 #6: walls lighter than the floor and a light cap, so walls, floor and pillar tops read apart (all Endesga blues).
+    const top = new THREE.MeshStandardMaterial({ color: '#5a6988', roughness: 1 });
     this.wallMats = [side, side, top, side, side, side];
     buildStairs(this.stairs);
     this.group.add(this.brackets, this.flames, this.stairs);

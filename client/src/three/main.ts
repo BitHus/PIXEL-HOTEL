@@ -4,6 +4,7 @@
 // Rules: shared/ through the GameAPI only. Module layout: docs/NOTES.md "3D MODULE LAYOUT".
 import '../ui/ui.css';
 import '../ui/skin.css';
+import '../ui/fishingUi.css';
 import '../ui/sizes.css';
 import '../ui/lantern.css';
 import '../ui/panelArt.css';
@@ -48,6 +49,8 @@ import { registerWorld } from './world.ts';
 const FREE_RIGHT = 68;
 const FREE_TOP = 56;
 const FREE_BOTTOM = 84;
+/** First view: half the width (world units) of the box kept round the own avatar. */
+const AV_PAD = 0.7;
 
 async function start(): Promise<void> {
   const host = document.getElementById('game');
@@ -84,7 +87,10 @@ async function start(): Promise<void> {
       return c ? [new THREE.Vector3(c.x / U, 0, c.y / U), new THREE.Vector3(c.x / U, 1.2, c.y / U)] : [];
     });
     // The own avatar belongs in the first view too (body and head).
-    pts.push(new THREE.Vector3(me.pos.x / U, 0, me.pos.y / U), new THREE.Vector3(me.pos.x / U, 1.8, me.pos.y / U));
+    // RUN 3D-1 #3: a box round the whole figure (not its centre line), so no edge of the free area cuts it in half.
+    for (const [ox, oz] of [[-AV_PAD, -AV_PAD], [AV_PAD, AV_PAD], [-AV_PAD, AV_PAD], [AV_PAD, -AV_PAD]] as const) {
+      pts.push(new THREE.Vector3(me.pos.x / U + ox, 0, me.pos.y / U + oz), new THREE.Vector3(me.pos.x / U + ox, 2, me.pos.y / U + oz));
+    }
     if (pts.length === 0) pts.push(new THREE.Vector3(me.pos.x / U, 0, me.pos.y / U));
     const pad = 12;
     rig.frame(pts, { x: pad, y: FREE_TOP, w: Math.max(120, innerWidth - FREE_RIGHT - pad * 2), h: Math.max(120, innerHeight - FREE_TOP - FREE_BOTTOM) });
@@ -292,6 +298,7 @@ async function start(): Promise<void> {
     roomItems: () => view.items,
     itemTop: (uid) => view.topOf(uid),
     toScreen: (p) => rig.toScreen(p),
+    nudge: (dx, dy) => rig.pan(dx, dy, true),
     guestTop: () => tavern.guideGuest(),
     walking: () => me.c.walking,
     buildOn: () => build.build.on,

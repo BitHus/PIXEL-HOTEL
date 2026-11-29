@@ -10,7 +10,7 @@ import { pixelIcon } from './pixelIcons.ts';
 
 function modal(parent: HTMLElement, title: string, cls = ''): { shade: HTMLElement; box: HTMLElement } {
   const shade = el('div', 'confirm-shade run-shade');
-  const box = el('div', `frame confirm-panel run-panel ${cls}`.trim());
+  const box = el('div', `ui-panel confirm-panel run-panel ${cls}`.trim());
   box.setAttribute('role', 'dialog');
   box.append(el('h2', 'panel-title plate', title));
   shade.appendChild(box);

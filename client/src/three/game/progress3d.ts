@@ -52,6 +52,8 @@ export interface Progress3dHooks {
   /** World point of the head of the guest the guide means (tavern only), null when none. */
   guestTop(): THREE.Vector3 | null;
   toScreen(p: THREE.Vector3): { x: number; y: number };
+  /** GUIDE PEEK (RUN 3D-1 #4): moves the view by (dx, dy) CSS px like a finger drag, so a hidden guide target comes into the free area. */
+  nudge(dx: number, dy: number): void;
   walking(): boolean;
   buildOn(): boolean;
   /** The run on screen: the crypt or the dig mine (null = in a room). */
@@ -59,6 +61,14 @@ export interface Progress3dHooks {
 }
 
 const FISH_IDS = CATCH_TYPES.map((c) => c.id);
+/** Guide peek: the free area a pointed-at target is eased into (CSS px from the screen edges; the arrow needs room above the target). */
+const PEEK_TOP = 56;
+const PEEK_ARROW = 64;
+const PEEK_BOTTOM = 100;
+const PEEK_RIGHT = 76;
+const PEEK_SIDE = 24;
+/** How fast the gap closes (per second, exponential ease: about 0.4 s to settle, the same at any frame rate). */
+const PEEK_RATE = 8;
 
 /** One row of the 3D More menu: an icon and a word (44 px high). */
 function moreItem(icon: IconName, label: string, title: string, on: () => void): HTMLButtonElement {
@@ -149,7 +159,8 @@ export function setupProgress3d(h: Progress3dHooks) {
   const questBtn = iconButton('quest', 'Quests: daily, events, achievements', () => panels.toggle('quests'), 'quest-btn');
   async function refreshQuests(): Promise<void> {
     const board = await api.getQuestBoard(tz());
-    quests.refresh(board, panels.open === 'quests' ? await api.currentHint() : null);
+    // One guide at a time (RUN 3D-1 #9): while the first steps run, the old quest hint stays out of the Quests panel too.
+    quests.refresh(board, panels.open === 'quests' && !guide.state.active ? await api.currentHint() : null);
     questBtn.dataset.ready = board.ready > 0 ? '1' : '0';
     questBtn.classList.toggle('glow', board.ready > 0);
   }
@@ -231,6 +242,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   // ---------- The first-steps guide (as game/tavernLife.ts + game/guideWorld.ts, without the dungeon and mine) ----------
   const guide = createFirstTenGuide(ui, prefixedStorage(browserStorage()), toast);
   const pointer = createGuidePointer(ui, () => false);
+  hint.setHeld(guide.state.active);
   let tv: TavernView | null = null;
   let pouring = false;
   let stock: GuideStock | undefined;
@@ -272,6 +284,8 @@ export function setupProgress3d(h: Progress3dHooks) {
     last[k] = n;
   };
   async function poll(): Promise<void> {
+    // RUN 3D-1 #9: the old quest card stays held for as long as the first steps run (also between steps).
+    hint.setHeld(guide.state.active);
     if (!guide.state.active) return;
     if (h.walking()) {
       walked = true;
@@ -292,7 +306,6 @@ export function setupProgress3d(h: Progress3dHooks) {
     for (const step of guideAutoEvents({ walked, cooking: t.cooks.length > 0, inFarm: kind === 'farm', buildOn: h.buildOn(), inDungeon: h.runOn() === 'crypt', inMine: h.runOn() === 'mine', inLakeside: kind === 'lakeside' })) guide.event(step);
     const waiting = guideWaiting(guide.state, ctx(p));
     guide.refresh(waiting, kind === 'shop' || guide.state.done.length === 0, stock);
-    hint.setHeld(guide.goal() !== null);
     if (!cookAsked && firstTenGoal(guide.state, waiting) === 'stove') {
       cookAsked = true;
       void api.ensureTutorialCookSupplies();
@@ -320,12 +333,22 @@ export function setupProgress3d(h: Progress3dHooks) {
     return b.closest('.more-menu') ? button('More') : null;
   };
   const top = new THREE.Vector3();
+  let frameAt = performance.now();
   const frame = (): void => {
     requestAnimationFrame(frame);
+    const now = performance.now();
+    const dtS = Math.min(0.1, (now - frameAt) / 1000);
+    frameAt = now;
     const goal = guide.goal();
     if (goal === null || panels.open !== null || player === null) return pointer.place(null);
     const t = guidePointerKind(goal, ctx(player));
-    if (t.kind === 'ui') return pointer.placeOn(uiButton(t.label));
+    const menuOpen = ui.querySelector('.more-menu.open') !== null;
+    // RUN 3D-1 #10: while the More menu is open only a row inside it is pointed at (a world or HUD target drew over the rows).
+    if (t.kind === 'ui') {
+      const b = uiButton(t.label);
+      return pointer.placeOn(menuOpen && b && !b.closest('.more-menu') ? null : b);
+    }
+    if (menuOpen) return pointer.place(null);
     const typeId = t.kind === 'furniture' ? t.typeId : t.kind === 'stand' ? 'tap_stand' : null;
     const item = typeId ? h.roomItems().find((i) => i.typeId === typeId) : undefined;
     const v = t.kind === 'guest' ? (h.roomKind() === 'shop' ? h.guestTop() : null) : item ? h.itemTop(item.uid) : null;
@@ -333,6 +356,19 @@ export function setupProgress3d(h: Progress3dHooks) {
     top.copy(v);
     const s = h.toScreen(top);
     pointer.place({ x: s.x, y: s.y - 6 });
+    // GUIDE PEEK (RUN 3D-1 #4): while the avatar stands and nothing is pressed, a target under the guide card, the HUD column
+    // or the hotbar eases into the free area (a share of the gap per frame; the next walk's follow takes the view back).
+    if (h.walking() || pressAt > 0 || h.runOn() !== null) return;
+    const card = ui.querySelector<HTMLElement>('.first-ten');
+    const cr = card && !card.hidden ? card.getBoundingClientRect() : null;
+    const cardBottom = cr && s.x > cr.left - PEEK_SIDE && s.x < cr.right + PEEK_SIDE ? cr.bottom : 0;
+    const minY = Math.max(PEEK_TOP, cardBottom) + PEEK_ARROW;
+    const maxY = innerHeight - PEEK_BOTTOM;
+    const maxX = innerWidth - PEEK_RIGHT;
+    const dy = s.y < minY ? minY - s.y : s.y > maxY ? maxY - s.y : 0;
+    const dx = s.x < PEEK_SIDE ? PEEK_SIDE - s.x : s.x > maxX ? maxX - s.x : 0;
+    const k = 1 - Math.exp(-dtS * PEEK_RATE);
+    if (Math.abs(dx) + Math.abs(dy) > 1) h.nudge(dx * k, dy * k);
   };
   requestAnimationFrame(frame);
 
