@@ -1,6 +1,7 @@
 # STATUS: where we are in the roadmap (the manager rewrites this after EVERY batch; read it first)
 
 ## NOW (29 Nov 2026): THE GAME GOES 3D (docs/PLAN-3D.md). This section is current; everything below is 2D history.
+- ECONOMY (newest): Growtopia pattern decided: gems = everyday money, gold coins = rare trade money, buyable with many gems (PLAN-3D-ECONOMY.md DECIDED 2). OPEN: how many hours of play 100 coins should take; then the simulation. Not built.
 - LATEST (29 Nov ~00:00): LIVE = 4384d72: new avatars (owner approved) + fixes for RUN 3D-1 findings 1-10 (7: toasts still clipped). Full check exit 0 (2790 tests). Open: FIXLIST RUN 3D-1 11-16; the fishing reel and the crypt exit screens not played after the fix. OWNER DECIDED: tavern guests pay gems, gold coins rare for trading. OPEN: do everyday furniture and upgrades cost gems; candy furniture values; then an economy simulation. No workers running.
 - NEWEST (29 Nov ~23:15): LIVE = ad284af: 3D dig mine, crypt, progress screens + guide, sound, candy-gloss furniture. Clean check exit 0 (2789 tests); deployed, site 200. NOT live and uncommitted: Blender avatars (body + head; art-src/blender, assets/models, three/people, character.ts, core/boot.ts); owner decides on Desktop/PocketBarrel-styletest/3d-avatars/old-vs-new-2.png. Nobody has heard the sound or used a real phone. RUNNING: tester RUN 3D-1 on the live site.
 - OWNER OPEN: avatar picture; candy furniture values and recipes; do guests pay gems with gold only bought or traded (docs/PLAN-3D-ECONOMY.md). The older lines below are history.

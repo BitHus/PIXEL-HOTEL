@@ -3,6 +3,9 @@
 ## DECIDED (owner, 29 Nov, late; wins over "OPEN" and "not decided" below)
 Owner: "yes tavern guests pay gems. coins should be more rare for trading and stuff". So tavern guests pay GEMS; gold coins become the RARE money, for trading and the like. NOT decided: whether everyday furniture and upgrades cost gems, how gold is earned or bought, every price and rate (simulation first, owner approves). Nothing is built yet; real trading still waits for a server-owned inventory.
 
+## DECIDED 2 (owner, 29 Nov, newest): THE GROWTOPIA PATTERN
+Owner: "just look at how other games do it like growtopia were you have the world locks for trading and the gems that you earn in the game ... you could buy coins with gems if needed but they are expensive". Manager reading: GEMS are earned in play and are the everyday money (shop, furniture, upgrades, fees, packs; crypt pays gems too); GOLD COINS are the rare trade money, buyable with gems at a high price. The pattern only: original names and designs. Manager proposals (not decided): one way gems -> gold; gold needs its own use besides trading. NEXT: simulation of rates and prices; owner approves. Nothing built.
+
 ## Owner
 "maybe everything should be given the gems for example and you could buy the coins that you can trade with the undtradable coins. do research on other games with a player driven economy. also need uis for all that stuff like trading. really enjoyed the economy of growtopia and pixelworld". Earlier: limited items cost gold; physical gold pieces; the club costs the hard-to-get coins, not gems; coins may be sold for money later.
 
