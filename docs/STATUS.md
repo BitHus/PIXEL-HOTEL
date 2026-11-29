@@ -1,6 +1,7 @@
 # STATUS: where we are in the roadmap (the manager rewrites this after EVERY batch; read it first)
 
 ## NOW (29 Nov 2026): THE GAME GOES 3D (docs/PLAN-3D.md). This section is current; everything below is 2D history.
+- END OF SESSION (29 Nov, usage over 92%): local commits 23b9716 (3D), e2b5929 (economy notes, docs/PLAN-3D-ECONOMY.md), f3744c0 (guest hooks) + the phone view fix; none pushed. OPEN: do tavern guests pay gems, with gold only bought or traded? (two-currency proposal replaces Barrel Crowns).
 - WRAP-UP at 90% usage (29 Nov): 3D work committed LOCALLY (not pushed or deployed; 2 old mine tests keep npm run check red). Small tasks only until the reset. OPEN owner question: are the hard-to-get coins the same as gold, or a separate Barrel Crown? Next build list: C:/Users/ajren/pixel-hotel-team/WORKERS-RESUME.md. Test page: npm run dev, /three.html.
 - LATEST (29 Nov): batch 2 done and checked, no workers running. Works in 3D (S24 size): tavern, catalog, buy and place, hotel travel, new chunky avatars. Next list: WORKERS-RESUME.md. Open owner questions: first block themes, online/trading order, Kegs earned only? what else do Kegs do?
 - 2D is FROZEN. 3D replaces it as soon as a ROUGH playable version exists (PLAN-3D.md ANSWERS + SWITCH EARLY): no mine/dungeon needed, players start fresh, phone = Samsung S24, chunky characters, goal = lots to do (trade, collect, show off, build, explore, farm). Batch 2 workers running (WORKERS-RESUME.md). Look = smooth miniature (delegated to the manager).

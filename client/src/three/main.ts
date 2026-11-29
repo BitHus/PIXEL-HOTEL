@@ -59,6 +59,8 @@ async function start(): Promise<void> {
       const c = view.centreOf(i.uid);
       return c ? [new THREE.Vector3(c.x / U, 0, c.y / U), new THREE.Vector3(c.x / U, 1.2, c.y / U)] : [];
     });
+    // The own avatar belongs in the first view too (body and head).
+    pts.push(new THREE.Vector3(me.pos.x / U, 0, me.pos.y / U), new THREE.Vector3(me.pos.x / U, 1.8, me.pos.y / U));
     if (pts.length === 0) pts.push(new THREE.Vector3(me.pos.x / U, 0, me.pos.y / U));
     const pad = 12;
     rig.frame(pts, { x: pad, y: FREE_TOP, w: Math.max(120, innerWidth - FREE_RIGHT - pad * 2), h: Math.max(120, innerHeight - FREE_TOP - FREE_BOTTOM) });

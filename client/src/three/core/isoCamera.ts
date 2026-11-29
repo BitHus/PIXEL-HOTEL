@@ -6,7 +6,8 @@ export const ISO_PITCH = Math.PI / 6;
 export const ISO_YAW0 = Math.PI / 4;
 /** World units visible from top to bottom of the screen at zoom 1. */
 export const ISO_VIEW_H = 14;
-export const ISO_ZOOM_MIN = 0.5;
+/** Low enough that a narrow phone (360 px wide) can show the whole starting tavern. */
+export const ISO_ZOOM_MIN = 0.35;
 export const ISO_ZOOM_MAX = 3;
 /** How far the camera sits from its target (orthographic: only for depth range and shadows). */
 export const ISO_DISTANCE = 60;
