@@ -8,6 +8,7 @@ import { furnitureModel, SURFACE_Y } from '../models.ts';
 import { YAW } from '../core/facing.ts';
 import { buildWorld, type World } from '../world.ts';
 import { buildDoors } from './doors3d.ts';
+import { mergeInto, staticMeshes } from './mergeStatic.ts';
 import { backWallsShow, itemPose3d, WALL_FACE } from './itemPose.ts';
 
 /** Surface height when the models do not name one (world units). */
@@ -29,6 +30,9 @@ export class RoomView3d {
   private readonly models = new Map<number, { model: THREE.Group; key: string; wall: boolean }>();
   private hidden = new Set<number>();
   private wallsShow = true;
+  /** PERFORMANCE: every shown item drawn as one merged mesh per material (floor pieces, wall pieces); the per-item models stay for picking, bounds and hiding, their merged meshes are not drawn themselves. */
+  private readonly batchFloor = new THREE.Group();
+  private readonly batchWall = new THREE.Group();
   items: FurnitureItem[] = [];
 
   constructor(
@@ -38,7 +42,7 @@ export class RoomView3d {
   ) {
     this.world = buildWorld(room);
     this.doors = buildDoors(room);
-    this.group.add(this.world.group, this.doors);
+    this.group.add(this.world.group, this.doors, this.batchFloor, this.batchWall);
     scene.add(this.group);
     this.setItems(items);
   }
@@ -48,6 +52,7 @@ export class RoomView3d {
     this.group.remove(this.world.group, this.doors);
     disposeGeometry(this.world.group);
     disposeGeometry(this.doors);
+    this.clearBatch();
     for (const m of this.models.values()) this.group.remove(m.model);
     this.models.clear();
     this.room = room;
@@ -83,12 +88,15 @@ export class RoomView3d {
       this.group.remove(m.model);
       this.models.delete(uid);
     }
+    this.rebuildBatch();
     this.applyVisibility();
   }
 
   /** Items not drawn now (one being moved and what stands on it). */
   setHidden(uids: ReadonlySet<number>): void {
+    const same = uids.size === this.hidden.size && [...uids].every((u) => this.hidden.has(u));
     this.hidden = new Set(uids);
+    if (!same) this.rebuildBatch();
     this.applyVisibility();
   }
 
@@ -107,6 +115,31 @@ export class RoomView3d {
   private applyVisibility(): void {
     for (const [uid, m] of this.models) m.model.visible = !this.hidden.has(uid) && (!m.wall || this.wallsShow);
     this.doors.visible = this.wallsShow;
+    this.batchWall.visible = this.wallsShow;
+  }
+
+  private clearBatch(): void {
+    for (const b of [this.batchFloor, this.batchWall]) {
+      for (const c of [...b.children]) {
+        if (c instanceof THREE.Mesh) c.geometry.dispose();
+        b.remove(c);
+      }
+    }
+  }
+
+  /** Rebuilds the merged item meshes (after items or the hidden set change; never per frame). */
+  private rebuildBatch(): void {
+    this.clearBatch();
+    this.group.updateMatrixWorld(true);
+    const floor: THREE.Mesh[] = [];
+    const wall: THREE.Mesh[] = [];
+    for (const [uid, m] of this.models) {
+      const meshes = staticMeshes(m.model);
+      for (const mesh of meshes) mesh.visible = false;
+      if (!this.hidden.has(uid)) (m.wall ? wall : floor).push(...meshes);
+    }
+    mergeInto(floor, this.batchFloor);
+    mergeInto(wall, this.batchWall);
   }
 
   item(uid: number): FurnitureItem | undefined {

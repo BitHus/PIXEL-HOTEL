@@ -1,8 +1,11 @@
 // 3D test: the building (floor, cut-away walls, decor) and the little island around it, from the shared room data.
 import * as THREE from 'three';
-import { BUILD_CELL, doorX, doorY, rectInsideFloor, roomAnnex, type Room, type RoomKind } from '@pixel-hotel/shared';
-import { ball, box, cyl, flame, hex, mat, pixelTexture, U } from './kit.ts';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { BUILD_CELL, doorX, doorY, floorStyleAt, type PaletteName, rectInsideFloor, type Room, type RoomKind } from '@pixel-hotel/shared';
+import { ball, box, cyl, flame, hex, mat, U } from './kit.ts';
 import { barrel } from './models.ts';
+import { mergeStatic } from './room/mergeStatic.ts';
+import { lookFor, styleMaterial } from './room/styleLooks.ts';
 
 const WALL_H = 2.3;
 const LOW = 0.12;
@@ -31,45 +34,23 @@ export function registerWorld(kinds: readonly RoomKind[], build: (room: Room) =>
   for (const k of kinds) OUTDOOR.set(k, build);
 }
 
-const planks = pixelTexture(64, (g, rnd) => {
-  const tones = [hex('walnut'), '#6b3a34', '#7f453a', '#6e3b35'];
-  for (let row = 0; row < 4; row++) {
-    g.fillStyle = tones[Math.floor(rnd() * 4)]!;
-    g.fillRect(0, row * 16, 64, 16);
-    g.fillStyle = hex('outline');
-    g.fillRect(0, row * 16, 64, 1);
-    g.fillRect((row * 23 + 9) % 64, row * 16, 1, 16);
-    g.fillStyle = 'rgba(255,200,150,0.07)';
-    for (let i = 0; i < 7; i++) g.fillRect(Math.floor(rnd() * 56), row * 16 + 2 + Math.floor(rnd() * 12), 3 + Math.floor(rnd() * 8), 1);
-  }
-});
-
-const stones = pixelTexture(64, (g, rnd) => {
-  g.fillStyle = hex('dusk');
-  g.fillRect(0, 0, 64, 64);
-  const tones = [hex('slate'), '#505d7d', '#626f92'];
-  for (let y = 0; y < 2; y++) {
-    for (let x = 0; x < 2; x++) {
-      g.fillStyle = tones[Math.floor(rnd() * 3)]!;
-      g.fillRect(x * 32 + 1, y * 32 + 1, 30, 30);
-    }
-  }
-});
-
-function floorMat(tex: THREE.Texture): THREE.MeshStandardMaterial {
-  return new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 });
+/** Wall upper-part materials: the tavern's bare wall alternates sand / tan, a style (or the hotel and cellar interior) is one textured material. */
+function wallUppers(room: Room): THREE.Material[] {
+  if (room.wallStyle === 'bare' && room.kind === 'shop') return [mat('sand'), mat('tan')];
+  const look = lookFor('wall', room.wallStyle, room.kind);
+  return [styleMaterial('wall', look)];
 }
 
-function wallPiece(nx: number, nz: number, x: number, z: number, i: number, hasWindow: boolean, glass: THREE.Material): Wall {
+function wallPiece(p: THREE.Object3D, nx: number, nz: number, x: number, z: number, i: number, hasWindow: boolean, glass: THREE.Material, uppers: THREE.Material[], trim: PaletteName): void {
   const group = new THREE.Group();
   group.position.set(x, 0, z);
   group.rotation.y = Math.atan2(-nx, -nz);
-  // Local +z points into the room.
-  box(group, 1.02, 0.75, 0.2, 'walnut', 0, 0, -0.1, 0);
-  box(group, 1.02, WALL_H - 0.75, 0.18, i % 2 ? 'sand' : 'tan', 0, 0.75, -0.1, 0);
+  // Local +z points into the room. The upper part is a plain box: its faces carry the style texture (32 px per cell).
+  box(group, 1.02, 0.75, 0.2, trim, 0, 0, -0.1, 0);
+  box(group, 1.02, WALL_H - 0.75, 0.18, uppers[i % uppers.length]!, 0, 0.75, -0.1, 0);
   box(group, 1.04, 0.1, 0.26, 'oak', 0, 0.74, -0.08);
-  box(group, 1.04, 0.14, 0.28, 'walnut', 0, WALL_H - 0.12, -0.08);
-  if (i % 3 === 0) box(group, 0.16, WALL_H, 0.26, 'walnut', -0.5, 0, -0.08);
+  box(group, 1.04, 0.14, 0.28, trim, 0, WALL_H - 0.12, -0.08);
+  if (i % 3 === 0) box(group, 0.16, WALL_H, 0.26, trim, -0.5, 0, -0.08);
   if (hasWindow) {
     box(group, 0.7, 0.78, 0.26, 'walnut', 0, 1.05, -0.08);
     box(group, 0.54, 0.62, 0.29, glass, 0, 1.13, -0.08, 0);
@@ -77,122 +58,160 @@ function wallPiece(nx: number, nz: number, x: number, z: number, i: number, hasW
     box(group, 0.56, 0.05, 0.31, 'walnut', 0, 1.42, -0.08, 0);
     box(group, 0.82, 0.08, 0.34, 'oak', 0, 1.0, -0.04);
   }
-  return { group, nx, nz };
+  p.add(group);
 }
 
-function tree(p: THREE.Object3D, x: number, z: number, s: number): THREE.Group {
-  const t = new THREE.Group();
-  cyl(t, 0.14, 0.22, 1.0, 'walnut', 0, 0, 0, 7);
-  for (const [r, y] of [[0.95, 0.8], [0.75, 1.5], [0.5, 2.15]] as const) {
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(r, 1.1, 8), mat(y > 1.4 ? 'forest' : 'pine'));
-    cone.position.y = y + 0.45;
-    cone.castShadow = true;
-    t.add(cone);
-  }
-  t.position.set(x, 0, z);
-  t.scale.setScalar(s);
-  p.add(t);
-  return t;
+/** Every island tree as THREE instanced meshes (trunk, pine cones, top cone); sway() bends them each frame. */
+function trees(p: THREE.Object3D, spots: { x: number; z: number; s: number }[]): (t: number) => void {
+  if (!spots.length) return () => {};
+  const cone = (r: number, y: number): THREE.BufferGeometry => new THREE.ConeGeometry(r, 1.1, 8).translate(0, y + 0.45, 0);
+  const parts: [THREE.BufferGeometry, THREE.Material][] = [
+    [new THREE.CylinderGeometry(0.14, 0.22, 1.0, 7).translate(0, 0.5, 0), mat('walnut')],
+    [mergeGeometries([cone(0.95, 0.8), cone(0.75, 1.5)], false)!, mat('pine')],
+    [cone(0.5, 2.15), mat('forest')],
+  ];
+  const meshes = parts.map(([g, m]) => {
+    const im = new THREE.InstancedMesh(g, m, spots.length);
+    im.castShadow = true;
+    im.receiveShadow = true;
+    im.frustumCulled = false;
+    p.add(im);
+    return im;
+  });
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const e = new THREE.Euler();
+  const v = new THREE.Vector3();
+  const sc = new THREE.Vector3();
+  return (t) => {
+    for (const [i, sp] of spots.entries()) {
+      q.setFromEuler(e.set(0, 0, Math.sin(t * 0.9 + i) * 0.025));
+      m4.compose(v.set(sp.x, 0, sp.z), q, sc.setScalar(sp.s));
+      for (const im of meshes) im.setMatrixAt(i, m4);
+    }
+    for (const im of meshes) im.instanceMatrix.needsUpdate = true;
+  };
+}
+
+/** One floor cell box (top at y 0) with world-based UVs: a 64 px floor texture covers 2 x 2 cells, seamless across cells. */
+function floorCell(c: number, r: number): THREE.BufferGeometry {
+  const g = new THREE.BoxGeometry(1, 0.2, 1).translate(c + 0.5, -0.1, r + 0.5);
+  const pos = g.attributes.position as THREE.BufferAttribute;
+  const uv = g.attributes.uv as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / 2, -pos.getZ(i) / 2);
+  return g;
 }
 
 export function buildWorld(room: Room): World {
   const outdoor = OUTDOOR.get(room.kind);
   if (outdoor) return outdoor(room);
   const group = new THREE.Group();
-  const floor: THREE.Mesh[] = [];
-  const walls: Wall[] = [];
-  const annex = roomAnnex(room);
+  // Static parts are merged into one mesh per material at the end (mergeStatic): a few dozen draw calls instead of a thousand.
+  const stat = new THREE.Group();
+  const floorGroup = new THREE.Group();
+  group.add(stat, floorGroup);
+  const tavern = room.kind === 'shop';
+  const cellar = room.kind === 'cellar';
   const glass = new THREE.MeshStandardMaterial({ color: hex('gold'), emissive: new THREE.Color(hex('orange')), emissiveIntensity: 1.1, roughness: 0.4 });
   const on = (c: number, r: number): boolean => rectInsideFloor(room, { x: c * BUILD_CELL, y: r * BUILD_CELL, w: BUILD_CELL, h: BUILD_CELL });
   const cols = Math.ceil(room.w / U);
   const rows = Math.ceil(room.h / U);
   const doorCx = doorX(room) / U;
   const doorZ = doorY(room) / U;
-  const planksGeo = new THREE.BoxGeometry(1, 0.2, 1);
-  const wood = floorMat(planks);
-  const stone = floorMat(stones);
-  planks.repeat.set(0.5, 0.5);
+  const uppers = wallUppers(room);
+  const trim: PaletteName = cellar ? 'dusk' : 'walnut';
+  // Walls that face the same way lower together (cutaway), so they share one merged group per direction.
+  const dirs = new Map<string, Wall>();
+  const dirGroup = (nx: number, nz: number): THREE.Group => {
+    const k = `${nx},${nz}`;
+    let w = dirs.get(k);
+    if (!w) {
+      w = { group: new THREE.Group(), nx, nz };
+      dirs.set(k, w);
+      group.add(w.group);
+    }
+    return w.group;
+  };
   let n = 0;
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       if (!on(c, r)) continue;
-      const inAnnex = annex && (c + 0.5) * U > annex.x && (c + 0.5) * U < annex.x + annex.w && (r + 0.5) * U > annex.y && (r + 0.5) * U < annex.y + annex.h;
-      const tile = new THREE.Mesh(planksGeo, inAnnex ? stone : wood);
-      tile.position.set(c + 0.5, -0.1, r + 0.5);
+      // The floor: each cell in its own style (painted cells, the annex's kitchen tiles, else the room's floor style).
+      const style = floorStyleAt(room, c, r);
+      const tile = new THREE.Mesh(floorCell(c, r), styleMaterial('floor', lookFor('floor', style, room.kind)));
       tile.receiveShadow = true;
-      group.add(tile);
-      floor.push(tile);
-      // Foundation under the cell.
-      box(group, 1, 0.45, 1, 'night', c + 0.5, -0.65, r + 0.5, 0);
+      floorGroup.add(tile);
+      // Foundation under the cell (never seen from above: no shadow).
+      box(stat, 1, 0.45, 1, 'night', c + 0.5, -0.65, r + 0.5, 0).castShadow = false;
       for (const [dx, dz] of [[0, -1], [0, 1], [-1, 0], [1, 0]] as const) {
         if (on(c + dx, r + dz)) continue;
         const x = c + 0.5 + dx * 0.5;
         const z = r + 0.5 + dz * 0.5;
         if (dz === 1 && Math.abs(r + 1 - doorZ) < 0.1 && Math.abs(c + 0.5 - doorCx) < 1) continue;
-        const w = wallPiece(dx, dz, x, z, n, n % 4 === 2, glass);
+        wallPiece(dirGroup(dx, dz), dx, dz, x, z, n, !cellar && n % 4 === 2, glass, uppers, trim);
         n++;
-        walls.push(w);
-        group.add(w.group);
       }
     }
   }
 
-  // The front door: posts, lintel, a hanging sign and two lanterns.
+  // The front door: posts, lintel, two lanterns and (tavern only) a hanging sign.
   // Everything tall here is part of the front wall: it lowers with it, so it never hides whoever stands in the doorway.
   const front = new THREE.Group();
   group.add(front);
-  walls.push({ group: front, nx: 0, nz: 1 });
   for (const sx of [-1.08, 1.08]) {
-    box(front, 0.2, 1.9, 0.3, 'walnut', doorCx + sx, 0, doorZ + 0.08);
+    box(front, 0.2, 1.9, 0.3, trim, doorCx + sx, 0, doorZ + 0.08);
     box(front, 0.16, 0.24, 0.16, mat('gold', 1.4), doorCx + sx * 1.14, 1.35, doorZ + 0.3);
   }
   const sign = new THREE.Group();
-  sign.position.set(doorCx + 1.9, 1.9, doorZ + 0.55);
-  box(sign, 0.04, 0.34, 0.04, 'ink', -0.28, -0.34, 0);
-  box(sign, 0.04, 0.34, 0.04, 'ink', 0.28, -0.34, 0);
-  box(sign, 0.84, 0.54, 0.09, 'oak', 0, -0.86, 0);
-  cyl(sign, 0.13, 0.13, 0.12, 'gold', -0.04, -0.72, 0.01).rotation.x = Math.PI / 2;
-  box(front, 1.1, 0.1, 0.1, 'ink', doorCx + 1.5, 1.9, doorZ + 0.55);
-  front.add(sign);
-  box(group, 1.9, 0.06, 0.9, 'crimson', doorCx, 0.0, doorZ - 0.55);
+  sign.userData.dynamic = true;
+  if (tavern) {
+    sign.position.set(doorCx + 1.9, 1.9, doorZ + 0.55);
+    box(sign, 0.04, 0.34, 0.04, 'ink', -0.28, -0.34, 0);
+    box(sign, 0.04, 0.34, 0.04, 'ink', 0.28, -0.34, 0);
+    box(sign, 0.84, 0.54, 0.09, 'oak', 0, -0.86, 0);
+    cyl(sign, 0.13, 0.13, 0.12, 'gold', -0.04, -0.72, 0.01).rotation.x = Math.PI / 2;
+    box(front, 1.1, 0.1, 0.1, 'ink', doorCx + 1.5, 1.9, doorZ + 0.55);
+    front.add(sign);
+  }
+  box(stat, 1.9, 0.06, 0.9, cellar ? 'dusk' : 'crimson', doorCx, 0.0, doorZ - 0.55);
 
-  // The hearth stands outside the west wall's inner face; its chimney smokes.
-  const hearth = new THREE.Group();
+  // The hearth (tavern only) stands outside the west wall's inner face; its chimney smokes.
   const hz = doorZ - 2.6;
-  hearth.position.set(0.34, 0, hz);
-  box(hearth, 0.66, 1.25, 1.9, 'slate', 0, 0, 0, 0.1);
-  box(hearth, 0.3, 0.78, 1.15, 'ink', 0.22, 0.08, 0);
-  box(hearth, 0.86, 0.16, 2.1, 'walnut', 0.06, 1.25, 0);
-  box(hearth, 0.46, 1.8, 0.9, 'slate', -0.08, 1.4, 0, 0.08);
-  for (const [z, s] of [[-0.25, 0.17], [0.05, 0.25], [0.3, 0.14]] as const) flame(hearth, 0.36, 0.16, z, s);
-  const fire = new THREE.PointLight(hex('orange'), 12, 9, 1.4);
-  fire.position.set(0.9, 0.7, 0);
-  fire.castShadow = true;
-  fire.shadow.mapSize.set(512, 512);
-  fire.shadow.bias = -0.01;
-  hearth.add(fire);
-  group.add(hearth);
-
-  const smoke = Array.from({ length: 9 }, (_, i) => {
-    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 1), new THREE.MeshStandardMaterial({ color: hex('silver'), transparent: true, depthWrite: false }));
-    m.userData.phase = i / 9;
-    group.add(m);
-    return m;
-  });
+  const smoke: THREE.Mesh[] = [];
+  if (tavern) {
+    const hearth = new THREE.Group();
+    hearth.position.set(0.34, 0, hz);
+    box(hearth, 0.66, 1.25, 1.9, 'slate', 0, 0, 0, 0.1);
+    box(hearth, 0.3, 0.78, 1.15, 'ink', 0.22, 0.08, 0);
+    box(hearth, 0.86, 0.16, 2.1, 'walnut', 0.06, 1.25, 0);
+    box(hearth, 0.46, 1.8, 0.9, 'slate', -0.08, 1.4, 0, 0.08);
+    for (const [z, s] of [[-0.25, 0.17], [0.05, 0.25], [0.3, 0.14]] as const) flame(hearth, 0.36, 0.16, z, s);
+    // No shadow from the fire light: a point-light shadow renders every caster 6 more times (the cube map).
+    const fire = new THREE.PointLight(hex('orange'), 12, 9, 1.4);
+    fire.position.set(0.9, 0.7, 0);
+    hearth.add(fire);
+    stat.add(hearth);
+    for (let i = 0; i < 9; i++) {
+      const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 1), new THREE.MeshStandardMaterial({ color: hex('silver'), transparent: true, depthWrite: false }));
+      m.userData.phase = i / 9;
+      group.add(m);
+      smoke.push(m);
+    }
+  }
 
   // The island.
   const cx = room.w / U / 2;
   const cz = room.h / U / 2;
   const radius = Math.hypot(cx, cz) + 3.4;
-  cyl(group, radius, radius - 0.4, 0.5, 'forest', cx, -1.15, cz, 40).castShadow = false;
-  cyl(group, radius - 0.4, radius * 0.45, 3.2, 'walnut', cx, -4.35, cz, 11);
-  cyl(group, radius * 0.45, 0.2, 2.2, 'outline', cx, -6.55, cz, 9);
+  cyl(stat, radius, radius - 0.4, 0.5, 'forest', cx, -1.15, cz, 40).castShadow = false;
+  cyl(stat, radius - 0.4, radius * 0.45, 3.2, 'walnut', cx, -4.35, cz, 11);
+  cyl(stat, radius * 0.45, 0.2, 2.2, 'outline', cx, -6.55, cz, 9);
   const outside = new THREE.Group();
   outside.position.y = -0.65;
-  group.add(outside);
+  stat.add(outside);
   let seed = 11;
   const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const trees: THREE.Group[] = [];
+  const treeSpots: { x: number; z: number; s: number }[] = [];
   for (let i = 0; i < 170; i++) {
     const a = rnd() * Math.PI * 2;
     const d = Math.sqrt(rnd()) * (radius - 0.6);
@@ -200,21 +219,32 @@ export function buildWorld(room: Room): World {
     const z = cz + Math.sin(a) * d;
     if (x > -1 && x < cx * 2 + 1 && z > -1 && z < cz * 2 + 1) continue;
     if (Math.abs(x - doorCx) < 1.4 && z > doorZ) continue;
-    if (i % 7 === 0 && d > radius - 2.6) trees.push(tree(outside, x, z, 0.7 + rnd() * 0.6));
+    if (i % 7 === 0 && d > radius - 2.6) treeSpots.push({ x, z, s: 0.7 + rnd() * 0.6 });
     else if (i % 11 === 0) ball(outside, 0.22 + rnd() * 0.25, 'steel', x, 0.1, z, 0);
-    else if (i % 5 === 0) ball(outside, 0.08, (['rose', 'butter', 'cream'] as const)[i % 3]!, x, 0.14, z, 0);
-    else ball(outside, 0.1 + rnd() * 0.14, 'green', x, 0.02, z, 0).scale.y = 0.6;
+    else if (i % 5 === 0) ball(outside, 0.08, (['rose', 'butter', 'cream'] as const)[i % 3]!, x, 0.14, z, 0).castShadow = false;
+    else {
+      const tuft = ball(outside, 0.1 + rnd() * 0.14, 'green', x, 0.02, z, 0);
+      tuft.scale.y = 0.6;
+      tuft.castShadow = false;
+    }
   }
-  for (let z = doorZ + 0.7; Math.hypot(0, z - cz) < radius - 0.5; z += 0.75) box(outside, 1.1 + rnd() * 0.3, 0.08, 0.55, 'tan', doorCx + (rnd() - 0.5) * 0.35, 0, z);
+  for (let z = doorZ + 0.7; Math.hypot(0, z - cz) < radius - 0.5; z += 0.75) box(outside, 1.1 + rnd() * 0.3, 0.08, 0.55, 'tan', doorCx + (rnd() - 0.5) * 0.35, 0, z).castShadow = false;
   barrel(outside, doorCx - 2.2, 0, doorZ + 0.9);
   barrel(outside, doorCx - 3.0, 0, doorZ + 0.8, 0.8);
+  const sway = trees(outside, treeSpots);
 
-  const fireflies = Array.from({ length: 26 }, () => {
-    const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.035, 0), mat('butter', 3));
-    m.userData = { a: rnd() * 7, d: radius * (0.65 + rnd() * 0.3), h: 0.3 + rnd() * 2, s: 0.05 + rnd() * 0.1 };
-    group.add(m);
-    return m;
-  });
+  const flies = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.035, 0), mat('butter', 3), 26);
+  flies.frustumCulled = false;
+  group.add(flies);
+  const fly = Array.from({ length: 26 }, () => ({ a: rnd() * 7, d: radius * (0.65 + rnd() * 0.3), h: 0.3 + rnd() * 2, s: 0.05 + rnd() * 0.1 }));
+  const m4 = new THREE.Matrix4();
+
+  mergeStatic(stat);
+  mergeStatic(floorGroup);
+  mergeStatic(front);
+  for (const w of dirs.values()) mergeStatic(w.group);
+  const walls: Wall[] = [...dirs.values(), { group: front, nx: 0, nz: 1 }];
+  const floor = floorGroup.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh);
 
   return {
     group,
@@ -235,11 +265,12 @@ export function buildWorld(room: Room): World {
         m.scale.setScalar(0.5 + k * 1.3);
         (m.material as THREE.MeshStandardMaterial).opacity = 0.32 * (1 - k);
       }
-      for (const [i, tr] of trees.entries()) tr.rotation.z = Math.sin(t * 0.9 + i) * 0.025;
-      for (const m of fireflies) {
-        const d = m.userData as { a: number; d: number; h: number; s: number };
-        m.position.set(cx + Math.cos(d.a + t * d.s) * d.d, d.h + Math.sin(t * 1.4 + d.a) * 0.25 - 0.4, cz + Math.sin(d.a + t * d.s) * d.d);
+      sway(t);
+      for (const [i, d] of fly.entries()) {
+        m4.makeTranslation(cx + Math.cos(d.a + t * d.s) * d.d, d.h + Math.sin(t * 1.4 + d.a) * 0.25 - 0.4, cz + Math.sin(d.a + t * d.s) * d.d);
+        flies.setMatrixAt(i, m4);
       }
+      flies.instanceMatrix.needsUpdate = true;
     },
   };
 }

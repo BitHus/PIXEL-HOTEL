@@ -203,7 +203,11 @@ async function start(): Promise<void> {
       build.setItems(await api.getItems());
       await inventory.refresh();
     },
-    roomChanged: (r) => void api.getItems().then((it) => view.setRoom(r, it)),
+    roomChanged: (r) =>
+      void api.getItems().then((it) => {
+        view.setRoom(r, it);
+        view.world.windowGlass.emissiveIntensity = stage.night ? 1.3 : 0.15;
+      }),
     startPlacing: (id) => build.startPlacing(id),
   });
   invRef = inventory;
@@ -220,6 +224,7 @@ async function start(): Promise<void> {
     opened: async (state, next) => {
       blocks.setRoom(state.room);
       view.world.night?.(stage.night);
+      view.world.windowGlass.emissiveIntensity = stage.night ? 1.3 : 0.15;
       build.setRoom(state.room);
       build.setItems(next);
       hud.showOpenSign(state.room.kind === 'shop');

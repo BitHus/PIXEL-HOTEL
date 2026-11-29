@@ -1,0 +1,236 @@
+// 3D floor and wall STYLES: style id -> pattern + palette colours (styleLooks.json), drawn as small pixel textures.
+// One cached material per look, so a room costs one draw call per floor style in use. No game rules here.
+import * as THREE from 'three';
+import { isPaletteName, type PaletteName, type RoomKind } from '@pixel-hotel/shared';
+import { hex, pixelTexture } from '../kit.ts';
+import data from './styleLooks.json';
+
+export const FLOOR_PATTERNS = ['planks', 'tiles', 'carpet', 'flagstones', 'grass', 'soil', 'pebbles'] as const;
+export const WALL_PATTERNS = ['plaster', 'panels', 'brick', 'bone', 'hedge', 'reed', 'stone'] as const;
+export type StyleKind = 'floor' | 'wall';
+
+export interface StyleLook {
+  pattern: string;
+  colors: [PaletteName, PaletteName, PaletteName];
+}
+
+const table = data as unknown as {
+  floor: Record<string, StyleLook>;
+  wall: Record<string, StyleLook>;
+  kindBare: Partial<Record<RoomKind, { floor: StyleLook; wall: StyleLook }>>;
+};
+
+/** Keyword fallback for a style id without a line (a new style still gets a sensible look). */
+const KEYWORDS: [RegExp, StyleKind, StyleLook][] = [
+  [/carpet|rug/, 'floor', { pattern: 'carpet', colors: ['plum', 'magenta', 'gold'] }],
+  [/flag|crypt|cobble/, 'floor', { pattern: 'flagstones', colors: ['slate', 'dusk', 'night'] }],
+  [/tile|marble|stone/, 'floor', { pattern: 'tiles', colors: ['silver', 'steel', 'slate'] }],
+  [/grass|moss/, 'floor', { pattern: 'grass', colors: ['green', 'forest', 'lime'] }],
+  [/soil|dirt|mud/, 'floor', { pattern: 'soil', colors: ['walnut', 'rust', 'outline'] }],
+  [/pebble|sand|gravel/, 'floor', { pattern: 'pebbles', colors: ['sand', 'silver', 'tan'] }],
+  [/brick/, 'wall', { pattern: 'brick', colors: ['rust', 'clay', 'sand'] }],
+  [/panel|wood|log/, 'wall', { pattern: 'panels', colors: ['walnut', 'oak', 'outline'] }],
+  [/bone|skull/, 'wall', { pattern: 'bone', colors: ['cream', 'slate', 'night'] }],
+  [/hedge|leaf|ivy/, 'wall', { pattern: 'hedge', colors: ['forest', 'green', 'lime'] }],
+  [/reed|bamboo/, 'wall', { pattern: 'reed', colors: ['lime', 'green', 'tan'] }],
+  [/stone|rock|crypt/, 'wall', { pattern: 'stone', colors: ['slate', 'dusk', 'steel'] }],
+];
+
+/** The look of a style id; 'bare' depends on the room kind (hotel and cellar have their own interior). */
+export function lookFor(kind: StyleKind, id: string, room?: RoomKind): StyleLook {
+  if (id === 'bare' && room) {
+    const own = table.kindBare[room];
+    if (own) return own[kind];
+  }
+  const line = table[kind][id];
+  if (line) return line;
+  for (const [re, k, look] of KEYWORDS) if (k === kind && re.test(id)) return look;
+  return table[kind].bare!;
+}
+
+/** True when the look is valid data (tests). */
+export function validLook(kind: StyleKind, l: StyleLook): boolean {
+  const pats: readonly string[] = kind === 'floor' ? FLOOR_PATTERNS : WALL_PATTERNS;
+  return pats.includes(l.pattern) && l.colors.length === 3 && l.colors.every((c) => isPaletteName(c));
+}
+
+/** The style ids with an explicit line (tests). */
+export const lookIds = (kind: StyleKind): string[] => Object.keys(table[kind]);
+
+type G = CanvasRenderingContext2D;
+
+function tone(name: PaletteName, k: number): string {
+  const c = new THREE.Color(hex(name));
+  c.multiplyScalar(k);
+  return `#${c.getHexString()}`;
+}
+
+/** Floor textures are 64 px = 2 x 2 cells (as in 2D); wall textures 32 px = one cell wide. */
+const PAINT: Record<string, (g: G, rnd: () => number, c: StyleLook['colors'], n: number) => void> = {
+  planks(g, rnd, [a, line, b], n) {
+    const tones = [tone(a, 1), tone(a, 0.93), tone(a, 1.1), tone(b, 0.97)];
+    for (let row = 0; row < n / 16; row++) {
+      g.fillStyle = tones[Math.floor(rnd() * 4)]!;
+      g.fillRect(0, row * 16, n, 16);
+      g.fillStyle = hex(line);
+      g.fillRect(0, row * 16, n, 1);
+      g.fillRect((row * 23 + 9) % n, row * 16, 1, 16);
+      g.fillStyle = 'rgba(255,200,150,0.07)';
+      for (let i = 0; i < 7; i++) g.fillRect(Math.floor(rnd() * (n - 8)), row * 16 + 2 + Math.floor(rnd() * 12), 3 + Math.floor(rnd() * 8), 1);
+    }
+  },
+  tiles(g, rnd, [a, b, grout], n) {
+    g.fillStyle = hex(grout);
+    g.fillRect(0, 0, n, n);
+    const tones = [tone(a, 1), tone(b, 1), tone(a, 0.9)];
+    for (let y = 0; y < n; y += 32) for (let x = 0; x < n; x += 32) {
+      g.fillStyle = tones[Math.floor(rnd() * 3)]!;
+      g.fillRect(x + 1, y + 1, 30, 30);
+      g.fillStyle = 'rgba(255,255,255,0.08)';
+      g.fillRect(x + 1, y + 1, 30, 2);
+    }
+  },
+  carpet(g, _r, [base, motif, edge], n) {
+    g.fillStyle = hex(base);
+    g.fillRect(0, 0, n, n);
+    g.fillStyle = hex(motif);
+    for (let y = 0; y < n; y += 16) for (let x = (y / 16) % 2 ? 8 : 0; x < n; x += 16) {
+      g.fillRect(x + 6, y + 4, 4, 8);
+      g.fillRect(x + 4, y + 6, 8, 4);
+    }
+    g.fillStyle = hex(edge);
+    for (let y = 0; y < n; y += 16) for (let x = (y / 16) % 2 ? 8 : 0; x < n; x += 16) g.fillRect(x + 7, y + 7, 2, 2);
+  },
+  flagstones(g, rnd, [a, b, grout], n) {
+    g.fillStyle = hex(grout);
+    g.fillRect(0, 0, n, n);
+    const tones = [tone(a, 1), tone(b, 1.1), tone(a, 0.88)];
+    const rows = [0, 20, 44, n];
+    for (let r = 0; r < 3; r++) {
+      let x = r % 2 ? -10 : 0;
+      while (x < n) {
+        const w = 18 + Math.floor(rnd() * 14);
+        g.fillStyle = tones[Math.floor(rnd() * 3)]!;
+        g.fillRect(Math.max(0, x + 1), rows[r]! + 1, Math.min(n, x + w) - Math.max(0, x + 1) - 1, rows[r + 1]! - rows[r]! - 2);
+        x += w;
+      }
+    }
+  },
+  grass(g, rnd, [a, b, c], n) {
+    g.fillStyle = hex(a);
+    g.fillRect(0, 0, n, n);
+    for (let i = 0; i < 90; i++) {
+      g.fillStyle = hex(i % 3 ? b : c);
+      g.fillRect(Math.floor(rnd() * n), Math.floor(rnd() * n), 1, 2 + Math.floor(rnd() * 2));
+    }
+  },
+  soil(g, rnd, [a, b, c], n) {
+    g.fillStyle = hex(a);
+    g.fillRect(0, 0, n, n);
+    for (let y = 4; y < n; y += 8) {
+      g.fillStyle = tone(c, 1);
+      g.fillRect(0, y, n, 1);
+      g.fillStyle = tone(b, 0.8);
+      g.fillRect(0, y + 1, n, 1);
+    }
+    g.fillStyle = hex(b);
+    for (let i = 0; i < 12; i++) g.fillRect(Math.floor(rnd() * n), Math.floor(rnd() * n), 2, 1);
+  },
+  pebbles(g, rnd, [a, b, c], n) {
+    g.fillStyle = hex(a);
+    g.fillRect(0, 0, n, n);
+    for (let i = 0; i < 16; i++) {
+      g.fillStyle = hex(i % 2 ? b : c);
+      g.fillRect(Math.floor(rnd() * (n - 6)), Math.floor(rnd() * (n - 4)), 4 + Math.floor(rnd() * 3), 3);
+    }
+  },
+  plaster(g, rnd, [a, b], n) {
+    g.fillStyle = hex(a);
+    g.fillRect(0, 0, n, n);
+    g.fillStyle = tone(b, 0.95);
+    for (let i = 0; i < 5; i++) g.fillRect(Math.floor(rnd() * (n - 2)), Math.floor(rnd() * n), 2, 1);
+  },
+  panels(g, _r, [a, b, line], n) {
+    g.fillStyle = hex(a);
+    g.fillRect(0, 0, n, n);
+    for (let x = 0; x < n; x += 16) {
+      g.fillStyle = hex(line);
+      g.fillRect(x, 0, 1, n);
+      g.fillStyle = tone(a, 1.18);
+      g.fillRect(x + 1, 0, 1, n);
+    }
+    g.fillStyle = hex(b);
+    g.fillRect(0, 12, n, 2);
+  },
+  brick(g, rnd, [a, b, mortar], n) {
+    g.fillStyle = tone(mortar, 0.8);
+    g.fillRect(0, 0, n, n);
+    for (let r = 0; r < n / 8; r++) {
+      const off = r % 2 ? 8 : 0;
+      for (let x = -16; x < n; x += 16) {
+        g.fillStyle = rnd() < 0.25 ? hex(b) : tone(a, 0.88 + rnd() * 0.2);
+        const x0 = Math.max(0, x + off);
+        const x1 = Math.min(n, x + off + 15);
+        if (x1 > x0) g.fillRect(x0, r * 8, x1 - x0, 7);
+      }
+    }
+  },
+  bone(g, rnd, [a, b, c], n) {
+    g.fillStyle = hex(c);
+    g.fillRect(0, 0, n, n);
+    for (let i = 0; i < 6; i++) {
+      const x = Math.floor(rnd() * (n - 10));
+      const y = Math.floor(rnd() * (n - 4));
+      g.fillStyle = hex(a);
+      g.fillRect(x, y + 1, 10, 2);
+      g.fillRect(x, y, 2, 4);
+      g.fillRect(x + 8, y, 2, 4);
+    }
+    g.fillStyle = hex(b);
+    g.fillRect(0, n - 2, n, 2);
+  },
+  hedge(g, rnd, [a, b, c], n) {
+    g.fillStyle = hex(a);
+    g.fillRect(0, 0, n, n);
+    for (let i = 0; i < 40; i++) {
+      g.fillStyle = hex(i % 4 ? b : c);
+      g.fillRect(Math.floor(rnd() * n), Math.floor(rnd() * n), 3, 2);
+    }
+  },
+  reed(g, _r, [a, b, c], n) {
+    g.fillStyle = hex(c);
+    g.fillRect(0, 0, n, n);
+    for (let x = 0; x < n; x += 4) {
+      g.fillStyle = hex((x / 4) % 2 ? a : b);
+      g.fillRect(x, 0, 2, n);
+    }
+  },
+  stone(g, rnd, [a, b, c], n) {
+    g.fillStyle = hex(b);
+    g.fillRect(0, 0, n, n);
+    for (let r = 0; r < n / 10; r++) {
+      const off = r % 2 ? 7 : 0;
+      for (let x = -14; x < n; x += 14) {
+        g.fillStyle = rnd() < 0.2 ? hex(c) : tone(a, 0.9 + rnd() * 0.2);
+        const x0 = Math.max(0, x + off);
+        const x1 = Math.min(n, x + off + 13);
+        if (x1 > x0) g.fillRect(x0, r * 10, x1 - x0, 9);
+      }
+    }
+  },
+};
+
+const mats = new Map<string, THREE.MeshStandardMaterial>();
+/** One shared material per look (floor or wall), with its pixel texture. */
+export function styleMaterial(kind: StyleKind, look: StyleLook): THREE.MeshStandardMaterial {
+  const key = `${kind}:${look.pattern}:${look.colors.join(',')}`;
+  let m = mats.get(key);
+  if (!m) {
+    const n = kind === 'floor' ? 64 : 32;
+    const paint = PAINT[look.pattern] ?? PAINT.plaster!;
+    const tex = pixelTexture(n, (g, rnd) => paint(g, rnd, look.colors, n));
+    m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 });
+    mats.set(key, m);
+  }
+  return m;
+}

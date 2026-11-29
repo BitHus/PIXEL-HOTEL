@@ -1,0 +1,27 @@
+{
+  "_comment": "3D floor and wall style looks: pattern + palette names (shared/palette.ts). A style id without a line gets a look from keywords in its id (styleLooks.ts lookFor).",
+  "floor": {
+    "bare": { "pattern": "planks", "colors": ["walnut", "outline", "walnut"] },
+    "wood_planks": { "pattern": "planks", "colors": ["oak", "walnut", "tan"] },
+    "stone_tiles": { "pattern": "tiles", "colors": ["steel", "silver", "slate"] },
+    "kitchen_tiles": { "pattern": "tiles", "colors": ["slate", "steel", "dusk"] },
+    "red_carpet": { "pattern": "carpet", "colors": ["crimson", "red", "gold"] },
+    "crypt_flagstones": { "pattern": "flagstones", "colors": ["slate", "dusk", "night"] },
+    "grass": { "pattern": "grass", "colors": ["green", "forest", "lime"] },
+    "soil": { "pattern": "soil", "colors": ["walnut", "rust", "outline"] },
+    "lake_pebbles": { "pattern": "pebbles", "colors": ["sand", "silver", "tan"] }
+  },
+  "wall": {
+    "bare": { "pattern": "plaster", "colors": ["sand", "tan", "oak"] },
+    "plaster": { "pattern": "plaster", "colors": ["cream", "sand", "walnut"] },
+    "wood_panels": { "pattern": "panels", "colors": ["walnut", "oak", "outline"] },
+    "brick": { "pattern": "brick", "colors": ["rust", "clay", "sand"] },
+    "bone_wall": { "pattern": "bone", "colors": ["cream", "slate", "night"] },
+    "hedge": { "pattern": "hedge", "colors": ["forest", "green", "lime"] },
+    "reed_wall": { "pattern": "reed", "colors": ["lime", "green", "tan"] }
+  },
+  "kindBare": {
+    "hotel": { "floor": { "pattern": "planks", "colors": ["oak", "walnut", "walnut"] }, "wall": { "pattern": "plaster", "colors": ["cream", "rose", "oak"] } },
+    "cellar": { "floor": { "pattern": "flagstones", "colors": ["slate", "dusk", "outline"] }, "wall": { "pattern": "stone", "colors": ["slate", "dusk", "steel"] } }
+  }
+}

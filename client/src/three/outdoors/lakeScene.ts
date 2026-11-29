@@ -76,7 +76,8 @@ export function buildLakeWorld(room: Room): World {
       }
     }
   }
-  const waterMat = new THREE.MeshStandardMaterial({ color: hex('cyan'), transparent: true, opacity: 0.72, roughness: 0.15, metalness: 0.1, depthWrite: false });
+  // Clear, inviting blue-green: saturated and fairly opaque, a soft sheen (a low roughness turned it pale grey under the day sun).
+  const waterMat = new THREE.MeshStandardMaterial({ color: hex('sky'), transparent: true, opacity: 0.86, roughness: 0.45, metalness: 0, emissive: new THREE.Color(hex('navy')), emissiveIntensity: 0.15, depthWrite: false });
   const water = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 + 1.4, z1 - z0 + 1.4).rotateX(-Math.PI / 2), waterMat);
   water.position.set((x0 + x1) / 2, WATER_Y, (z0 + z1) / 2);
   water.renderOrder = 1;
@@ -188,8 +189,8 @@ export function buildLakeWorld(room: Room): World {
     windowGlass: new THREE.MeshStandardMaterial(),
     cutaway() {},
     animate(t) {
-      waterMat.opacity = 0.72 + Math.sin(t * 0.8) * 0.04;
-      waterMat.color.setHSL(0.56, 0.62, 0.4 + Math.sin(t * 0.5) * 0.025);
+      waterMat.opacity = 0.86 + Math.sin(t * 0.8) * 0.03;
+      waterMat.color.setHSL(0.53, 0.9, 0.22 + Math.sin(t * 0.5) * 0.015);
       if (boat) {
         boat.position.y = WATER_Y + Math.sin(t * 1.2) * 0.02;
         boat.rotation.z = Math.sin(t * 0.9) * 0.03;
