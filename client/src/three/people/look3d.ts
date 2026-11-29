@@ -1,0 +1,75 @@
+// 3D: a game AvatarLook (palette indices, clothing ids) as the look of the 3D figure (pure): the UNCHANGED clothing ids per
+// slot plus 4-colour ramps (light, base, shade, deep) from shared/data/ramps.json, all Endesga 32 names.
+import { getClothing, PALETTE_NAMES, rampFor, type AvatarLook, type PaletteName } from '@pixel-hotel/shared';
+
+export type Ramp4 = readonly [PaletteName, PaletteName, PaletteName, PaletteName];
+
+/** A held item drawn in the right hand (the tray is the own avatar's, see ownAvatar.ts). */
+export const HELD_IDS = ['mug', 'plate', 'lute', 'pickaxe', 'axe', 'rod', 'sword', 'lantern', 'broom', 'ladle'] as const;
+export type HeldId = (typeof HELD_IDS)[number];
+
+export interface Look {
+  skin: Ramp4;
+  hair: Ramp4;
+  /** Clothing ids (shared/data/clothing.json) or 3D role-only ids (people/roles3d.ts ROLE_ONLY). */
+  hairStyle: string;
+  top: string;
+  topColor: Ramp4;
+  bottoms: string;
+  legsColor: Ramp4;
+  shoes: Ramp4;
+  hat?: string;
+  outer?: string;
+  /** A waist apron over the clothes (the waiter), unless an outer piece is worn. */
+  apron?: boolean;
+  held?: HeldId;
+}
+
+/** Light-to-deep fallbacks for names that ramps.json has no row for (still Endesga 32 only). */
+const EXTRA: Partial<Record<PaletteName, Ramp4>> = {
+  red: ['rose', 'red', 'crimson', 'walnut'],
+  lime: ['butter', 'lime', 'green', 'forest'],
+  butter: ['white', 'butter', 'gold', 'orange'],
+  sky: ['cyan', 'sky', 'navy', 'dusk'],
+  cyan: ['white', 'cyan', 'sky', 'navy'],
+  white: ['white', 'white', 'silver', 'steel'],
+  steel: ['silver', 'steel', 'slate', 'dusk'],
+  magenta: ['rose', 'magenta', 'plum', 'night'],
+  orchid: ['rose', 'orchid', 'plum', 'night'],
+  rose: ['cream', 'rose', 'orchid', 'plum'],
+};
+
+export function ramp4(name: PaletteName): Ramp4 {
+  return (rampFor(name) as Ramp4 | null) ?? EXTRA[name] ?? [name, name, 'walnut', 'outline'];
+}
+
+const named = (i: number, fallback: PaletteName): PaletteName => PALETTE_NAMES[i] ?? fallback;
+
+/** The 3D look of a game look; `apron` = the waiter's waist apron. Unknown ids are kept: the part tables warn about them. */
+export function lookOf(look: AvatarLook, apron = false): Look {
+  const out: Look = {
+    skin: ramp4(named(look.skin, 'skin')),
+    hair: ramp4(named(look.hair, 'walnut')),
+    hairStyle: look.hairStyle || 'short',
+    top: look.top || 't_shirt',
+    topColor: ramp4(named(look.shirt, 'forest')),
+    bottoms: look.bottoms || 'trousers',
+    legsColor: ramp4(named(look.legs, 'dusk')),
+    shoes: ramp4(named(look.shoes, 'walnut')),
+    apron,
+  };
+  if (look.hat) out.hat = look.hat;
+  if (look.outer) out.outer = look.outer;
+  return out;
+}
+
+/** The fixed two colours of a clothing piece (its icon colours), for hats and outer pieces. */
+export function fixedColors(id: string, fallback: [PaletteName, PaletteName]): [PaletteName, PaletteName] {
+  const c = getClothing(id)?.icon?.colors as PaletteName[] | undefined;
+  return c && c.length >= 2 ? [c[0]!, c[1]!] : fallback;
+}
+
+/** A stable cache key of a look (identical looks share one baked geometry). */
+export function lookKey(l: Look): string {
+  return [l.skin.join('.'), l.hair.join('.'), l.hairStyle, l.top, l.topColor.join('.'), l.bottoms, l.legsColor.join('.'), l.shoes.join('.'), l.hat ?? '', l.outer ?? '', l.apron ? 'A' : ''].join('|');
+}

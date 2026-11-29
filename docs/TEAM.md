@@ -1,5 +1,8 @@
 # TEAM HANDOFF (read this first when a new session starts)
 
+> 29 Nov 2026: START HERE below is OLD (rebased tree, no-push rule). Startup = C:/Users/ajren/pixel-hotel-team/MANAGER-START.md and docs/PLAN-3D.md. The team and file-ownership notes still help.
+
+
 Updated 2026-11-15. The main Claude session is the project manager. The user said: keep working on the game until they say stop; Claude decides all SMALL things; ask the user only for BIG ones.
 
 ## START HERE (auto-read at every session start; updated 17 Nov)

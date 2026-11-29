@@ -1,0 +1,264 @@
+// 3D plants layer: every plant of Room.plants as a small code-made model (one family per seed category, plantLooks.ts) in 3 growth
+// stages, standing on its soil tile or on the top face of its block. Ripe plants bob and glint; a punch on an unripe plant shakes it;
+// a harvest pops. Stages move on by themselves with the clock (re-read every second). Draws only: rules are in shared/.
+import * as THREE from 'three';
+import { plantList, type PaletteName, type Room } from '@pixel-hotel/shared';
+import { ball, box, cyl, mat, matLook } from '../kit.ts';
+import { cellTop } from './blockLayout.ts';
+import { plantLook, plantState, stageScale, type PlantForm, type PlantLook } from './plantLooks.ts';
+
+const RECHECK_MS = 1000;
+const SHAKE_MS = 360;
+const POP_MS = 420;
+
+function leafBlade(p: THREE.Object3D, color: PaletteName, a: number, tilt: number, h: number): void {
+  const m = box(p, 0.07, h, 0.03, color, 0, 0, 0, 0.012);
+  m.geometry.translate(0, 0, 0);
+  const pivot = new THREE.Group();
+  pivot.rotation.set(tilt, a, 0, 'YXZ');
+  p.remove(m);
+  pivot.add(m);
+  p.add(pivot);
+}
+
+function blob(p: THREE.Object3D, r: number, color: PaletteName | THREE.Material, x: number, y: number, z: number, sy = 1): THREE.Mesh {
+  const b = ball(p, r, color, x, y, z, 0);
+  b.scale.y = sy;
+  return b;
+}
+
+/** The fully grown model of a form (it is scaled down for the earlier stages). y = 0 is the soil or block top. */
+function fullModel(form: PlantForm, l: PlantLook): THREE.Group {
+  const g = new THREE.Group();
+  switch (form) {
+    case 'root':
+      for (let i = 0; i < 5; i++) leafBlade(g, i % 2 ? l.leaf : 'forest', (i / 5) * Math.PI * 2, 0.35, 0.42);
+      blob(g, 0.15, l.main, 0, 0.04, 0, 0.8);
+      break;
+    case 'leafy':
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        blob(g, 0.13, i % 2 ? l.leaf : 'forest', Math.cos(a) * 0.14, 0.1, Math.sin(a) * 0.14, 0.6);
+      }
+      blob(g, 0.12, l.main, 0, 0.2, 0, 0.9);
+      break;
+    case 'pumpkin':
+      for (let i = 0; i < 3; i++) blob(g, 0.12, l.leaf, Math.cos(i * 2.1) * 0.28, 0.06, Math.sin(i * 2.1) * 0.28, 0.4);
+      for (let i = 0; i < 4; i++) blob(g, 0.17, l.main, Math.cos(i * 1.57) * 0.07, 0.15, Math.sin(i * 1.57) * 0.07, 0.75);
+      cyl(g, 0.025, 0.035, 0.12, 'walnut', 0, 0.26, 0, 5);
+      break;
+    case 'mushroom':
+      cyl(g, 0.06, 0.08, 0.26, 'white', 0, 0, 0, 7);
+      blob(g, 0.2, l.main, 0, 0.27, 0, 0.55);
+      for (let i = 0; i < 4; i++) blob(g, 0.035, l.accent, Math.cos(i * 1.6) * 0.11, 0.35, Math.sin(i * 1.6) * 0.11);
+      cyl(g, 0.04, 0.05, 0.14, 'white', 0.2, 0, 0.08, 6);
+      blob(g, 0.09, l.main, 0.2, 0.14, 0.08, 0.6);
+      break;
+    case 'berry':
+      blob(g, 0.24, l.leaf, 0, 0.2, 0, 0.85);
+      blob(g, 0.16, 'forest', 0.1, 0.32, -0.06);
+      for (let i = 0; i < 6; i++) {
+        const a = i * 1.05;
+        blob(g, 0.05, i % 3 ? l.main : l.accent, Math.cos(a) * 0.2, 0.18 + (i % 2) * 0.12, Math.sin(a) * 0.2 + 0.04);
+      }
+      break;
+    case 'vine':
+      cyl(g, 0.02, 0.025, 0.85, 'walnut', 0, 0, 0, 5);
+      for (let i = 0; i < 5; i++) {
+        const y = 0.12 + i * 0.15;
+        blob(g, 0.08, l.leaf, Math.cos(i * 2.4) * 0.1, y, Math.sin(i * 2.4) * 0.1, 0.6);
+        if (i > 1) blob(g, 0.055, i % 2 ? l.main : l.accent, Math.cos(i * 2.4 + 1.2) * 0.1, y - 0.05, Math.sin(i * 2.4 + 1.2) * 0.1, 1.4);
+      }
+      break;
+    case 'blockbud':
+      cyl(g, 0.025, 0.03, 0.3, l.leaf, 0, 0, 0, 5);
+      for (let i = 0; i < 2; i++) blob(g, 0.09, l.leaf, i ? 0.1 : -0.1, 0.15, 0, 0.45);
+      box(g, 0.24, 0.24, 0.24, l.main, 0, 0.3, 0, 0.03).rotation.y = 0.6;
+      box(g, 0.25, 0.05, 0.25, l.accent, 0, 0.5, 0, 0.02).rotation.y = 0.6;
+      break;
+    case 'crystal': {
+      const glass = matLook(l.main, { glow: 0.45, rough: 0.3 });
+      blob(g, 0.14, 'slate', 0, 0.04, 0, 0.5);
+      for (const [x, z, h, tilt] of [[0, 0, 0.5, 0], [0.1, 0.06, 0.32, 0.4], [-0.1, -0.02, 0.36, -0.35]] as const) {
+        const shard = new THREE.Mesh(new THREE.ConeGeometry(0.07, h, 5), glass);
+        shard.position.set(x, h / 2 + 0.03, z);
+        shard.rotation.z = tilt;
+        shard.castShadow = true;
+        g.add(shard);
+      }
+      break;
+    }
+    case 'sapling':
+      cyl(g, 0.035, 0.05, 0.42, 'walnut', 0, 0, 0, 6);
+      blob(g, 0.2, l.leaf, 0, 0.5, 0);
+      blob(g, 0.13, 'forest', 0.1, 0.62, 0.04);
+      box(g, 0.12, 0.1, 0.12, l.main, 0.08, 0.36, 0.14, 0.02);
+      break;
+    case 'flax':
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        const x = Math.cos(a) * 0.08;
+        const z = Math.sin(a) * 0.08;
+        const h = 0.45 + (i % 2) * 0.1;
+        cyl(g, 0.012, 0.016, h, l.leaf, x, 0, z, 4);
+        blob(g, 0.05, i % 2 ? l.main : l.accent, x, h + 0.02, z, 0.7);
+      }
+      break;
+    case 'flower':
+      cyl(g, 0.02, 0.025, 0.36, l.leaf, 0, 0, 0, 5);
+      blob(g, 0.08, l.leaf, 0.08, 0.12, 0, 0.4);
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        blob(g, 0.06, l.main, Math.cos(a) * 0.08, 0.4, Math.sin(a) * 0.08, 0.5);
+      }
+      blob(g, 0.045, l.accent, 0, 0.42, 0);
+      break;
+  }
+  return g;
+}
+
+/** The sprout: two seed leaves (a crystal shows a tiny shard, a mushroom a tiny cap). */
+function sproutModel(form: PlantForm, l: PlantLook): THREE.Group {
+  if (form === 'crystal' || form === 'mushroom') return fullModel(form, l);
+  const g = new THREE.Group();
+  cyl(g, 0.02, 0.025, 0.14, l.leaf, 0, 0, 0, 4);
+  blob(g, 0.07, l.leaf, -0.06, 0.15, 0, 0.45);
+  blob(g, 0.07, 'lime', 0.06, 0.16, 0, 0.45);
+  return g;
+}
+
+const templates = new Map<string, THREE.Group>();
+
+function plantModel(seed: string, stage: 'sprout' | 'small' | 'full'): THREE.Group {
+  const key = `${seed}:${stage}`;
+  let t = templates.get(key);
+  if (!t) {
+    const look = plantLook(seed as never);
+    t = stage === 'sprout' ? sproutModel(look.form, look) : fullModel(look.form, look);
+    t.scale.setScalar(stageScale(stage) / (stage === 'sprout' && look.form !== 'crystal' && look.form !== 'mushroom' ? stageScale('sprout') : 1));
+    templates.set(key, t);
+  }
+  return t.clone();
+}
+
+interface PlantView {
+  root: THREE.Group;
+  key: string;
+  ripe: boolean;
+  shake: number;
+  glint: THREE.Mesh | null;
+  c: number;
+  r: number;
+}
+
+const glintGeo = new THREE.OctahedronGeometry(0.06, 0);
+
+export class PlantLayer3d {
+  readonly group = new THREE.Group();
+  private readonly views = new Map<string, PlantView>();
+  private room: Room | null = null;
+  private checkedAt = 0;
+  private readonly pops: { mesh: THREE.Group; age: number }[] = [];
+
+  constructor(parent: THREE.Object3D) {
+    parent.add(this.group);
+  }
+
+  /** Shows the plants of this room at `now` (the API clock); only changed plants are rebuilt. */
+  set(room: Room, now: number): void {
+    this.room = room;
+    this.checkedAt = now;
+    const keep = new Set<string>();
+    for (const { c, r, plant } of plantList(room)) {
+      const cell = `${c},${r}`;
+      keep.add(cell);
+      const s = plantState(plant, now);
+      const y = cellTop(room, c, r);
+      const key = `${plant.seed}:${s.stage}:${s.spliced}:${y}`;
+      const had = this.views.get(cell);
+      if (had?.key === key) continue;
+      if (had) this.group.remove(had.root);
+      const root = new THREE.Group();
+      root.position.set(c + 0.5, y, r + 0.5);
+      root.rotation.y = ((c * 7 + r * 13) % 8) * 0.4; // a little variety
+      root.userData.cell = cell;
+      root.add(plantModel(plant.seed, s.stage));
+      if (s.spliced) {
+        cyl(root, 0.012, 0.012, 0.3, 'walnut', 0.24, 0, 0.18, 4);
+        ball(root, 0.045, 'orchid', 0.24, 0.32, 0.18, 0);
+      }
+      let glint: THREE.Mesh | null = null;
+      if (s.ripe) {
+        glint = new THREE.Mesh(glintGeo, mat('butter', 1.6));
+        glint.position.set(0.18, 0.72, 0);
+        root.add(glint);
+      }
+      this.views.set(cell, { root, key, ripe: s.ripe, shake: 0, glint, c, r });
+      this.group.add(root);
+    }
+    for (const [cell, v] of this.views) {
+      if (keep.has(cell)) continue;
+      this.group.remove(v.root);
+      this.views.delete(cell);
+    }
+  }
+
+  /** A punch on an unripe plant: it shakes. */
+  shake(c: number, r: number): void {
+    const v = this.views.get(`${c},${r}`);
+    if (v) v.shake = SHAKE_MS;
+  }
+
+  /** A harvest: the old plant pops up and away (call before set() with the new room). */
+  harvestFx(c: number, r: number): void {
+    const v = this.views.get(`${c},${r}`);
+    if (!v) return;
+    const ghost = v.root.clone();
+    this.group.add(ghost);
+    this.pops.push({ mesh: ghost, age: 0 });
+  }
+
+  /** The cell of the plant under a ray, or null. */
+  pick(ray: THREE.Raycaster): { c: number; r: number } | null {
+    const hit = ray.intersectObjects([...this.views.values()].map((v) => v.root), true)[0];
+    let o: THREE.Object3D | null = hit?.object ?? null;
+    while (o && o.userData.cell === undefined) o = o.parent;
+    if (!o) return null;
+    const v = this.views.get(o.userData.cell as string);
+    return v ? { c: v.c, r: v.r } : null;
+  }
+
+  update(dtS: number, t: number, now: number): void {
+    if (this.room && now - this.checkedAt >= RECHECK_MS) this.set(this.room, now);
+    for (const v of this.views.values()) {
+      const model = v.root.children[0];
+      if (!model) continue;
+      if (v.shake > 0) {
+        v.shake = Math.max(0, v.shake - dtS * 1000);
+        model.rotation.z = Math.sin(v.shake * 0.06) * 0.22 * (v.shake / SHAKE_MS);
+      } else if (v.ripe) {
+        model.position.y = Math.abs(Math.sin(t * 2.6 + v.c)) * 0.03;
+        model.rotation.z = Math.sin(t * 1.3 + v.r) * 0.04;
+      } else model.rotation.z = Math.sin(t * 1.1 + v.c * 0.7 + v.r) * 0.03; // a breeze
+      if (v.glint) {
+        v.glint.rotation.y = t * 3;
+        v.glint.scale.setScalar(0.7 + Math.abs(Math.sin(t * 4 + v.c)) * 0.6);
+      }
+    }
+    for (let i = this.pops.length - 1; i >= 0; i--) {
+      const p = this.pops[i]!;
+      p.age += dtS * 1000;
+      const k = p.age / POP_MS;
+      p.mesh.position.y += dtS * 1.6;
+      p.mesh.scale.setScalar(Math.max(0.01, 1 + k * 0.3 - k * k * 1.3));
+      if (p.age >= POP_MS) {
+        this.group.remove(p.mesh);
+        this.pops.splice(i, 1);
+      }
+    }
+  }
+
+  count(): number {
+    return this.views.size;
+  }
+}

@@ -1,0 +1,219 @@
+// 3D room view: the building (world.ts), the Inn doors and one code-made model per placed item, from the room and items the GameAPI returned.
+// Any room kind uses it (tavern, hotel, cellar; farm and lake later): setRoom swaps the whole room in place. Picking: which item, floor
+// point, surface top or back-wall point is under a ray. Wall items hide with their wall when it is cut away. No rules here.
+import * as THREE from 'three';
+import { getFurnitureType, wallBands, type FurnitureItem, type Point, type Rect, type Room } from '@pixel-hotel/shared';
+import { U } from '../kit.ts';
+import { furnitureModel, SURFACE_Y } from '../models.ts';
+import { YAW } from '../core/facing.ts';
+import { buildWorld, type World } from '../world.ts';
+import { buildDoors } from './doors3d.ts';
+import { backWallsShow, itemPose3d, WALL_FACE } from './itemPose.ts';
+
+/** Surface height when the models do not name one (world units). */
+export const SURFACE_FALLBACK = 0.8;
+
+export const surfaceY = (typeId: string): number => SURFACE_Y[typeId] ?? SURFACE_FALLBACK;
+
+/** Frees the geometry a world built (materials are shared through kit.ts and stay). */
+function disposeGeometry(o: THREE.Object3D): void {
+  o.traverse((c) => {
+    if (c instanceof THREE.Mesh) c.geometry.dispose();
+  });
+}
+
+export class RoomView3d {
+  readonly group = new THREE.Group();
+  world: World;
+  doors: THREE.Group;
+  private readonly models = new Map<number, { model: THREE.Group; key: string; wall: boolean }>();
+  private hidden = new Set<number>();
+  private wallsShow = true;
+  items: FurnitureItem[] = [];
+
+  constructor(
+    scene: THREE.Scene,
+    public room: Room,
+    items: readonly FurnitureItem[],
+  ) {
+    this.world = buildWorld(room);
+    this.doors = buildDoors(room);
+    this.group.add(this.world.group, this.doors);
+    scene.add(this.group);
+    this.setItems(items);
+  }
+
+  /** Swaps in another room (or the same room after an upgrade or new style): the building is rebuilt, the items follow. */
+  setRoom(room: Room, items: readonly FurnitureItem[]): void {
+    this.group.remove(this.world.group, this.doors);
+    disposeGeometry(this.world.group);
+    disposeGeometry(this.doors);
+    for (const m of this.models.values()) this.group.remove(m.model);
+    this.models.clear();
+    this.room = room;
+    this.world = buildWorld(room);
+    this.doors = buildDoors(room);
+    this.group.add(this.world.group, this.doors);
+    this.setItems(items);
+  }
+
+  /** Shows these items of the current room (only changed ones are rebuilt). Items of other rooms and the bag are kept for lookups only. */
+  setItems(all: readonly FurnitureItem[]): void {
+    const items = all.filter((i) => i.roomId === this.room.id);
+    this.items = items.map((i) => ({ ...i }));
+    const keep = new Set<number>();
+    for (const item of this.items) {
+      keep.add(item.uid);
+      const under = item.onItemUid === null ? undefined : this.items.find((i) => i.uid === item.onItemUid);
+      const key = `${item.typeId}:${item.x}:${item.y}:${item.facing}:${item.onItemUid ?? ''}:${under ? `${under.x}:${under.y}` : ''}`;
+      const had = this.models.get(item.uid);
+      if (had?.key === key) continue;
+      if (had) this.group.remove(had.model);
+      const type = getFurnitureType(item.typeId);
+      const model = furnitureModel(item.typeId, type.w, type.d);
+      const p = itemPose3d(this.room, item, type, under ? surfaceY(under.typeId) : null);
+      model.position.set(p.x, p.y, p.z);
+      model.rotation.y = type.wall ? 0 : YAW[item.facing];
+      model.userData.uid = item.uid;
+      this.models.set(item.uid, { model, key, wall: type.wall === true });
+      this.group.add(model);
+    }
+    for (const [uid, m] of this.models) {
+      if (keep.has(uid)) continue;
+      this.group.remove(m.model);
+      this.models.delete(uid);
+    }
+    this.applyVisibility();
+  }
+
+  /** Items not drawn now (one being moved and what stands on it). */
+  setHidden(uids: ReadonlySet<number>): void {
+    this.hidden = new Set(uids);
+    this.applyVisibility();
+  }
+
+  /** Call every frame with the camera's ground direction: wall items and doors hide while their back wall is cut away. */
+  cutaway(g: { x: number; z: number }): void {
+    const show = backWallsShow(g.z, Math.hypot(g.x, g.z));
+    if (show === this.wallsShow) return;
+    this.wallsShow = show;
+    this.applyVisibility();
+  }
+
+  get backWallsShow(): boolean {
+    return this.wallsShow;
+  }
+
+  private applyVisibility(): void {
+    for (const [uid, m] of this.models) m.model.visible = !this.hidden.has(uid) && (!m.wall || this.wallsShow);
+    this.doors.visible = this.wallsShow;
+  }
+
+  item(uid: number): FurnitureItem | undefined {
+    return this.items.find((i) => i.uid === uid);
+  }
+
+  model(uid: number): THREE.Group | undefined {
+    return this.models.get(uid)?.model;
+  }
+
+  private shownModels(except?: ReadonlySet<number>): THREE.Object3D[] {
+    return [...this.models.entries()].filter(([uid, m]) => m.model.visible && !except?.has(uid)).map(([, m]) => m.model);
+  }
+
+  private static uidOf(o: THREE.Object3D | null): number | null {
+    while (o && o.userData.uid === undefined) o = o.parent;
+    return o ? (o.userData.uid as number) : null;
+  }
+
+  /** The nearest item hit by the ray (an item on a surface wins over the surface: it is hit first). */
+  pick(ray: THREE.Raycaster): FurnitureItem | null {
+    const uid = RoomView3d.uidOf(ray.intersectObjects(this.shownModels(), true)[0]?.object ?? null);
+    return uid === null ? null : (this.item(uid) ?? null);
+  }
+
+  /** The Inn door whose picture the ray hits, or null. */
+  pickDoor(ray: THREE.Raycaster): string | null {
+    if (!this.doors.visible) return null;
+    let o: THREE.Object3D | null = ray.intersectObject(this.doors, true)[0]?.object ?? null;
+    while (o && o.userData.doorId === undefined) o = o.parent;
+    return o ? (o.userData.doorId as string) : null;
+  }
+
+  /** The floor point under the ray, in world px (null = not on the floor). */
+  floorPoint(ray: THREE.Raycaster): Point | null {
+    const hit = ray.intersectObjects(this.world.floor, false)[0];
+    return hit ? { x: hit.point.x * U, y: hit.point.z * U } : null;
+  }
+
+  /** The ground plane point under the ray (also off the floor), world px. */
+  groundPoint(ray: THREE.Raycaster): Point | null {
+    const p = new THREE.Vector3();
+    return ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), p) ? { x: p.x * U, y: p.z * U } : null;
+  }
+
+  /** Where the ray meets the top of a surface piece (bar, table, prep table), world px, or null. `except`: items not to hit (the one being moved). */
+  surfacePoint(ray: THREE.Raycaster, except?: ReadonlySet<number>): Point | null {
+    for (const hit of ray.intersectObjects(this.shownModels(except), true)) {
+      const uid = RoomView3d.uidOf(hit.object);
+      const item = uid === null ? undefined : this.item(uid);
+      if (!item || !getFurnitureType(item.typeId).surface) continue;
+      // Down onto the top plane, so the point is the one the eye sees on the top (not the front face).
+      const top = new THREE.Vector3();
+      if (ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -surfaceY(item.typeId)), top)) return { x: top.x * U, y: top.z * U };
+    }
+    return null;
+  }
+
+  /** The back wall point under the ray: the band it is on, x in units and the height on the wall (units), or null. */
+  wallPoint(ray: THREE.Raycaster): { band: Rect; x: number; h: number } | null {
+    let best: { band: Rect; x: number; h: number; d: number } | null = null;
+    const p = new THREE.Vector3();
+    for (const band of wallBands(this.room)) {
+      const z = (band.y + band.h) / U + WALL_FACE;
+      if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -z), p)) continue;
+      const x0 = band.x / U;
+      const x1 = (band.x + band.w) / U;
+      if (p.x < x0 - 0.5 || p.x > x1 + 0.5 || p.y < -0.3 || p.y > 2.6) continue;
+      const d = p.distanceTo(ray.ray.origin);
+      if (!best || d < best.d) best = { band, x: Math.min(x1, Math.max(x0, p.x)), h: Math.min(2.2, Math.max(0, p.y)), d };
+    }
+    return best ? { band: best.band, x: best.x, h: best.h } : null;
+  }
+
+  /** The top centre of an item (for markers and gauges), world units. */
+  topOf(uid: number): THREE.Vector3 | null {
+    const m = this.models.get(uid)?.model;
+    if (!m) return null;
+    const box = new THREE.Box3().setFromObject(m);
+    return new THREE.Vector3((box.min.x + box.max.x) / 2, box.max.y, (box.min.z + box.max.z) / 2);
+  }
+
+  /** Where an item stands on the floor (its footprint centre), world px. */
+  centreOf(uid: number): Point | null {
+    const m = this.models.get(uid)?.model;
+    return m ? { x: m.position.x * U, y: m.position.z * U } : null;
+  }
+}
+
+/** The screen rectangle (CSS px) that an object covers, for the HTML bars that float above it. */
+export function screenRectOf(o: THREE.Object3D, toScreen: (p: THREE.Vector3) => { x: number; y: number }): Rect | null {
+  const box = new THREE.Box3().setFromObject(o);
+  if (box.isEmpty()) return null;
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  for (const x of [box.min.x, box.max.x]) {
+    for (const y of [box.min.y, box.max.y]) {
+      for (const z of [box.min.z, box.max.z]) {
+        const s = toScreen(new THREE.Vector3(x, y, z));
+        x0 = Math.min(x0, s.x);
+        y0 = Math.min(y0, s.y);
+        x1 = Math.max(x1, s.x);
+        y1 = Math.max(y1, s.y);
+      }
+    }
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+}

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>PocketBarrel 3D</title>
+  <link rel="stylesheet" href="./src/style.css" />
+  <style>
+    html, body, #game, #game canvas { -webkit-user-select: none; user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+    #game canvas { cursor: pointer; outline: none; }
+    /* 3D page: the canvas renders smooth (the 2D style.css sets pixelated for the Pixi canvas). */
+    #game canvas { image-rendering: auto; }
+    .hud3d { position: fixed; z-index: 5; pointer-events: auto; color: #fff6e0; font-family: var(--font, system-ui), sans-serif; text-shadow: 0 1px 0 #181425, 1px 0 0 #181425, 0 -1px 0 #181425, -1px 0 0 #181425; user-select: none; }
+    .hud3d-info { top: 12px; left: 16px; pointer-events: none; }
+    .hud3d-gold { color: #fee761; font-size: 22px; }
+    /* The 3D right column reuses .side-buttons (ui.css); text buttons look like the icon discs. */
+    .hud3d-col .icon-btn, .hud3d-col .more-menu { pointer-events: auto; }
+    .hud3d-txt { font-family: var(--font), sans-serif; font-size: 18px; color: #fff6e0; line-height: 1; padding: 0; }
+    .hud3d-sign { font-size: 11px; }
+    .hud3d-sign:not(.on) { color: #b86f50; }
+    .hud3d-more { display: none; grid-template-columns: auto; }
+    .hud3d-more.open { display: grid; }
+    /* The orders row belongs to the tavern. On a phone its chips keep their size and scroll (squeezed, they overlapped Grab all). */
+    #ui.away-from-tavern .orders-strip { display: none !important; }
+    :root[data-size='phone'] #ui .orders-strip[class][class] { max-width: calc(100vw - 2 * var(--edge)); overflow-x: auto; }
+    :root[data-size='phone'] #ui .orders-strip[class][class] > * { flex: 0 0 auto; min-width: max-content; }
+  </style>
+</head>
+<body>
+  <div id="game"></div>
+  <div id="ui"></div>
+  <script type="module" src="./src/three/main.ts"></script>
+</body>
+</html>

@@ -1,0 +1,183 @@
+// PLACES in 3D: the room-agnostic switch (like game/roomFlow.ts openRoom / useDoor in 2D). One RoomView3d is reused for every room;
+// a PLACE is what a room kind adds on top (its taps and its frame update): the tavern (tavern/), the default one here (seats: sit or
+// lie, for the hotel room and the cellar), and later the farm and the lakeside (a folder with a setupX() that returns a Place3d, then
+// places.register(['farm'], place)). Travel: walking onto an Inn door spot (suite - tavern - garden, the cellar), or the Worlds panel.
+import * as THREE from 'three';
+import {
+  CELLAR_BUILD_COST, CELLAR_RACK_MAX_BY_LEVEL, CELLAR_UNLOCK_LEVEL, doorTapAt, doorWalkPoint, getFurnitureType, innDoorHint, innDoorSpots,
+  type FurnitureItem, type GameAPI, type Point, type Room, type RoomKind, type RoomState,
+} from '@pixel-hotel/shared';
+import { confirmBuy } from '../../ui/confirmBuy.ts';
+import type { Panels } from '../../ui/panels.ts';
+import type { Toast } from '../../ui/toast.ts';
+import { createTravelPanel, type Place, type PlaceCard } from '../../ui/travelPanel.ts';
+import { YAW } from '../core/facing.ts';
+import type { OwnAvatar3d } from '../people/ownAvatar.ts';
+import type { RoomView3d } from '../room/roomView.ts';
+
+/** What a room kind adds: its taps (true = used) and its per-frame update. */
+export interface Place3d {
+  tap(ray: THREE.Raycaster, ground: Point | null): boolean;
+  update(dt: number, t: number, cameraYaw: number): void;
+  /** The player came in (room as entered) or went out of a room of this kind. */
+  enter?(room: Room): void;
+  leave?(): void;
+}
+
+export interface Places3dHooks {
+  api: GameAPI;
+  ui: HTMLElement;
+  panels: Panels;
+  toast: Toast;
+  view: RoomView3d;
+  me: OwnAvatar3d;
+  gold(): number;
+  /** A room opened: the caller redraws what depends on it (build grid, bag, HUD, camera). */
+  opened(state: RoomState, items: FurnitureItem[]): void | Promise<void>;
+}
+
+/** The kind each Worlds card opens. Mine and dungeon are runs, not rooms. */
+const CARD_KIND: Partial<Record<Place, RoomKind>> = { hotel: 'hotel', shop: 'shop', farm: 'farm', lakeside: 'lakeside' };
+
+export function setupPlaces3d(h: Places3dHooks) {
+  const { api, toast, view, me, panels } = h;
+  const places = new Map<RoomKind, Place3d>();
+  let busy = false;
+  /** The door hint shows once per visit to the page. */
+  let hinted = false;
+
+  /** The default place: seats only (sit, lie). */
+  const seats: Place3d = {
+    tap(ray, ground) {
+      const item = view.pick(ray);
+      if (!item || getFurnitureType(item.typeId).seats.length === 0) return false;
+      void api.sit(item.uid, ground ?? undefined).then((r) => {
+        if (!r) return toast('That seat cannot be reached.');
+        me.follow(r.path, () => me.sit(r.seat, YAW[r.seat.facing]));
+      });
+      return true;
+    },
+    update() {},
+  };
+  const placeOf = (kind: RoomKind): Place3d => places.get(kind) ?? seats;
+  const current = (): Place3d => placeOf(view.room.kind);
+
+  const fade = document.createElement('div');
+  fade.className = 'room-fade';
+  h.ui.appendChild(fade);
+
+  /** Opens a room: the view, the avatar where the API put it, the place's enter. */
+  async function open(roomId: number, arrived?: RoomState): Promise<void> {
+    const state = arrived ?? (await api.enterRoom(roomId));
+    const items = await api.getItems();
+    current().leave?.();
+    view.setRoom(state.room, items);
+    const mine = state.avatars[0];
+    if (mine) {
+      me.c.walk([{ x: mine.x, y: mine.y }]);
+      me.c.pos = { x: mine.x, y: mine.y };
+    }
+    current().enter?.(state.room);
+    await h.opened(state, items);
+    if (arrived && !hinted) {
+      const hint = innDoorHint(state.room);
+      hinted = hint !== '';
+      if (hint) toast(hint);
+    }
+  }
+
+  async function offerCellar(level: number): Promise<void> {
+    if (level < CELLAR_UNLOCK_LEVEL) return toast(`There is no cellar yet. Reach level ${CELLAR_UNLOCK_LEVEL}, then build it for ${CELLAR_BUILD_COST} gold.`);
+    const detail = `There is no cellar behind this door yet. Build one: a cool room under the tavern with a keg rack, where mugs you leave ripen and sell for more. Up to ${CELLAR_RACK_MAX_BY_LEVEL[0]} racks at first.`;
+    if (!(await confirmBuy(h.ui, { name: 'The cellar', detail, price: CELLAR_BUILD_COST, yes: 'Build', gold: h.gold() }))) return;
+    toast((await api.buildCellar()) ? 'Your cellar is built. Step through the door again.' : 'The cellar cannot be built yet.');
+  }
+
+  /** Steps through an Inn door: fade out, the other room opens on the matching door, fade in. */
+  async function useDoor(doorId: string): Promise<boolean> {
+    if (busy) return false;
+    if (doorId === 'tavern_to_cellar' && (await api.getPlayer()).cellarRoomId === undefined) {
+      await offerCellar((await api.getPlayer()).level);
+      return false;
+    }
+    busy = true;
+    try {
+      fade.classList.add('on');
+      const [state] = await Promise.all([api.useDoor(doorId), new Promise((r) => window.setTimeout(r, 200))]);
+      if (!state) {
+        toast('That door does not open now.');
+        return false;
+      }
+      await open(state.room.id, state);
+      return true;
+    } finally {
+      fade.classList.remove('on');
+      busy = false;
+    }
+  }
+
+  async function openKind(kind: RoomKind): Promise<void> {
+    if (kind === view.room.kind || busy) return;
+    const p = await api.getPlayer();
+    const id = kind === 'hotel' ? p.hotelRoomId : kind === 'shop' ? p.shopRoomId : kind === 'lakeside' ? p.lakesideRoomId : kind === 'farm' ? p.farmRoomId : p.cellarRoomId;
+    if (id === undefined) return;
+    busy = true;
+    try {
+      fade.classList.add('on');
+      await new Promise((r) => window.setTimeout(r, 200));
+      await open(id);
+    } finally {
+      fade.classList.remove('on');
+      busy = false;
+    }
+  }
+
+  const travel = createTravelPanel(h.ui, (place) => {
+    const kind = CARD_KIND[place];
+    if (!kind) return;
+    panels.close();
+    void openKind(kind);
+  });
+  panels.add('travel', travel.el, () => travel.refresh(cards()));
+  const cards = (): PlaceCard[] =>
+    (['hotel', 'shop', 'farm', 'lakeside', 'mine', 'dungeon'] as const).map((place) => {
+      const kind = CARD_KIND[place];
+      const ready = kind === 'hotel' || kind === 'shop' || (kind !== undefined && places.has(kind));
+      return { place, status: place === 'shop' ? 'Guests, drinks and dishes' : place === 'hotel' ? 'Your own room' : '', locked: ready ? null : 'Not in 3D yet', here: kind === view.room.kind };
+    });
+
+  return {
+    /** A place for these room kinds (the tavern; later farm, lakeside). */
+    register(kinds: readonly RoomKind[], place: Place3d) {
+      for (const k of kinds) places.set(k, place);
+      if (kinds.includes(view.room.kind)) place.enter?.(view.room);
+    },
+    get current(): Place3d {
+      return current();
+    },
+    open,
+    openKind,
+    useDoor,
+    /** A tap on an Inn door (its picture, its spot or just in front): walk onto the spot, then step through. False = no door there. */
+    tapDoor(ray: THREE.Raycaster, ground: Point | null): boolean {
+      // The floor in front of a door counts too, so a door works while its wall is cut away.
+      const near = ground ? doorTapAt(view.room, ground, 8) : null;
+      const id = view.pickDoor(ray) ?? near?.id ?? null;
+      if (!id) return false;
+      const spot = near?.id === id && ground ? doorWalkPoint(view.room, ground, 8) : spotOf(id);
+      if (!spot) return false;
+      void api.walk(spot).then((path) => {
+        if (!path) return toast('There is no way to that door.');
+        me.follow(path, () => void useDoor(id), true);
+      });
+      return true;
+    },
+  };
+
+  function spotOf(id: string): Point | null {
+    const d = innDoorSpots(view.room).find((s) => s.id === id);
+    return d ? { x: d.spot.x + d.spot.w / 4, y: d.spot.y + d.spot.h / 2 } : null;
+  }
+}
+
+export type Places3d = ReturnType<typeof setupPlaces3d>;

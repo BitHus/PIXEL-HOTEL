@@ -1,0 +1,106 @@
+// 3D stage: the WebGL renderer, the scene, the lights (night / day) and the canvas size. No game rules here.
+import * as THREE from 'three';
+import { hex } from '../kit.ts';
+
+export interface Stage {
+  renderer: THREE.WebGLRenderer;
+  scene: THREE.Scene;
+  canvas: HTMLCanvasElement;
+  /** Night (warm lamps, blue sky) or day. */
+  setNight(on: boolean): void;
+  readonly night: boolean;
+  /** The chunky low-resolution look (a toggle, not the default). */
+  setPixel(on: boolean): void;
+  readonly pixel: boolean;
+  /** Called after every resize with the new CSS size. */
+  onResize(f: (w: number, h: number) => void): void;
+  /** Extra lights or glass that follow night and day (the world's windows, lamps). */
+  onNight(f: (night: boolean) => void): void;
+}
+
+/** centre: the middle of the room in world units (the sun aims there). */
+export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  const canvas = renderer.domElement;
+  canvas.style.touchAction = 'none';
+  host.appendChild(canvas);
+
+  const scene = new THREE.Scene();
+  const hemi = new THREE.HemisphereLight();
+  const sun = new THREE.DirectionalLight();
+  sun.position.set(centre.x - 14, 24, centre.z + 10);
+  sun.target.position.copy(centre);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20 });
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.03;
+  scene.add(hemi, sun, sun.target);
+
+  const resizeHooks: ((w: number, h: number) => void)[] = [];
+  const nightHooks: ((n: boolean) => void)[] = [];
+  let night = true;
+  let pixel = false;
+
+  const resize = (): void => {
+    renderer.setPixelRatio(pixel ? 1 / 3 : Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    canvas.style.imageRendering = pixel ? 'pixelated' : 'auto';
+    for (const f of resizeHooks) f(innerWidth, innerHeight);
+  };
+  addEventListener('resize', resize);
+
+  const stage: Stage = {
+    renderer,
+    scene,
+    canvas,
+    get night() {
+      return night;
+    },
+    get pixel() {
+      return pixel;
+    },
+    setNight(on) {
+      night = on;
+      scene.background = new THREE.Color(on ? '#141a33' : '#8fc9ee');
+      hemi.color.set(on ? '#6f7fc4' : '#fff4e0');
+      hemi.groundColor.set(on ? '#2a1a24' : '#8a6a4a');
+      hemi.intensity = on ? 1.5 : 1.7;
+      renderer.toneMappingExposure = on ? 1.25 : 1;
+      sun.color.set(on ? '#8ea4ff' : '#ffe9c2');
+      sun.intensity = on ? 1.1 : 2.4;
+      for (const f of nightHooks) f(on);
+    },
+    setPixel(on) {
+      pixel = on;
+      resize();
+    },
+    onResize(f) {
+      resizeHooks.push(f);
+      f(innerWidth, innerHeight);
+    },
+    onNight(f) {
+      nightHooks.push(f);
+      f(night);
+    },
+  };
+  resize();
+  stage.setNight(true);
+  return stage;
+}
+
+/** Warm lamp lights over the room (fractions of its size), dimmed by day. */
+export function addLamps(stage: Stage, wUnits: number, hUnits: number): void {
+  const lamps = ([[0.28, 0.72], [0.72, 0.72], [0.34, 0.42]] as const).map(([fx, fz]) => {
+    const l = new THREE.PointLight(hex('gold'), 9, 11, 1.2);
+    l.position.set(wUnits * fx, 2.9, hUnits * fz);
+    stage.scene.add(l);
+    return l;
+  });
+  stage.onNight((n) => {
+    for (const l of lamps) l.intensity = n ? 9 : 2;
+  });
+}

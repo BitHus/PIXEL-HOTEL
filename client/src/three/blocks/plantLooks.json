@@ -1,0 +1,3 @@
+{
+  "_doc": "3D plant look overrides (client/src/three/blocks/plantLooks.ts). Normally NOTHING is needed: a seed's look comes from what it grows (crop icon shape, block colours, drink, ore, furniture, clothing). A line here wins: { \"form\": root|leafy|pumpkin|mushroom|berry|vine|blockbud|crystal|sapling|flax|flower, \"main\", \"accent\", \"leaf\": palette names }."
+}

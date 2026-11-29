@@ -1,0 +1,204 @@
+// 3D tavern panels: the 2D game's HTML panels (they are plain DOM, no Pixi) mounted over the 3D canvas: Brewing, Cooking, Taps,
+// Food stash, the bar's Menu (Serve / Menu) and the orders strip with the tray. Every button goes through the GameAPI.
+import {
+  cookMs, getDrinkType, getMaterialType, ordersStrip, prepBonus, stashPieces, stepPrice, tapCapOf, tapStands,
+  type DrinkId, type FoodId, type FurnitureItem, type GameAPI, type Guest, type MaterialId, type MenuRowView, type Room,
+} from '@pixel-hotel/shared';
+import { createBrewingPanel } from '../../ui/brewingPanel.ts';
+import { cookTimeText, createCookingPanel } from '../../ui/cookingPanel.ts';
+import { createMenuPanel } from '../../ui/menuPanel.ts';
+import { createOrdersStrip } from '../../ui/ordersStrip.ts';
+import type { Panels } from '../../ui/panels.ts';
+import { createStashPanel } from '../../ui/stashPanel.ts';
+import { createTapsPanel } from '../../ui/tapsPanel.ts';
+import type { Toast } from '../../ui/toast.ts';
+import type { TavernStore } from './tavernStore.ts';
+
+export interface TavernPanels {
+  panels: Panels;
+  openBrewing(barrelUid: number): void;
+  openCooking(stoveUid: number): void;
+  openTaps(): void;
+  openStash(): void;
+  openMenu(): void;
+  /** Redraw what is open and the orders strip (`pouringId`: the guest the avatar waits to pour for). */
+  sync(pouringId: number | null): void;
+  /** About once a second: the brew and cook countdowns. */
+  tick(): void;
+}
+
+export interface TavernPanelHooks {
+  api: GameAPI;
+  store: TavernStore;
+  room: () => Room;
+  /** The tavern's placed items (as last read). */
+  items: () => readonly FurnitureItem[];
+  toast: Toast;
+  /** The same as tapping that guest (pour or carry). */
+  serveTap(guestId: number): void;
+  /** The page's one set of panels (one open at a time). */
+  panels: Panels;
+}
+
+export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): TavernPanels {
+  const { api, store, toast } = h;
+  const { panels } = h;
+  const after = async (): Promise<void> => {
+    await store.refresh();
+  };
+
+  const brewing = createBrewingPanel(ui, {
+    start: (barrelUid, drink) =>
+      void api.startBrew(barrelUid, drink).then(async (ok) => {
+        const d = getDrinkType(drink);
+        toast(ok ? `Brewing ${d.mugs} mugs of ${d.name}: ready in ${cookTimeText(d.minutes * 60_000)}.` : 'You need more crops, and a free barrel.');
+        await after();
+      }),
+    collect: (barrelUid) =>
+      void api.collectBrew(barrelUid).then(async (r) => {
+        if (r) toast(`${r.mugs} x ${getDrinkType(r.drink as DrinkId).name} are in your bag. Load them on a tap.`);
+        panels.close();
+        await after();
+      }),
+  });
+  panels.add('brewing', brewing.el);
+
+  const cooking = createCookingPanel(ui, {
+    start: (stoveUid, food, qty) =>
+      void api.startCook(stoveUid, food.id, qty).then(async (ok) => {
+        toast(ok ? `Cooking ${qty} x ${food.name}: ready in ${cookTimeText(cookMs(food))}.` : 'You need more crops.');
+        await after();
+      }),
+    collect: (stoveUid) =>
+      void api.collectCook(stoveUid).then(async (r) => {
+        if (r) toast(`${r.qty} x ${getMaterialType(r.food).name} are in your bag. Put them in the food stash.`);
+        panels.close();
+        await after();
+      }),
+  });
+  panels.add('cooking', cooking.el);
+
+  const taps = createTapsPanel(ui, {
+    load: (standUid, slot, drink, qty) =>
+      void api.loadTap(standUid, slot, drink as DrinkId, qty).then(async (ok) => {
+        toast(ok ? `${qty} x ${getMaterialType(drink).name} on the tap. Guests can order it now.` : 'That did not fit on the tap.');
+        await after();
+      }),
+    unload: (standUid, slot, qty) =>
+      void api.unloadTap(standUid, slot, qty).then(async (ok) => {
+        if (ok) toast('The mugs are back in your bag.');
+        await after();
+      }),
+    refillAll: () =>
+      void api.refillAll('taps').then(async (n) => {
+        toast(n > 0 ? `Refilled: ${n} mug${n === 1 ? '' : 's'} on the taps.` : 'Nothing to refill: brew more first.');
+        await after();
+      }),
+  });
+  panels.add('taps', taps.el);
+
+  const stash = createStashPanel(ui, {
+    put: (dish) =>
+      void api.addToStash(dish as FoodId).then(async (n) => {
+        toast(n > 0 ? `${n} x ${getMaterialType(dish).name} in the food stash. Guests can order it now.` : 'The food stash has no room for that.');
+        await after();
+      }),
+    take: (pieceUid, slot) =>
+      void api.unloadStash(pieceUid, slot, 'all').then(async (ok) => {
+        if (ok) toast('The plates are back in your bag.');
+        await after();
+      }),
+    refillAll: () =>
+      void api.refillAll('stash').then(async (n) => {
+        toast(n > 0 ? `Refilled: ${n} plate${n === 1 ? '' : 's'} into the food stash.` : 'Nothing to refill: cook more dishes first.');
+        await after();
+      }),
+  });
+  panels.add('stash', stash.el);
+
+  let menuRows: MenuRowView[] = [];
+  const openOrders = (): Guest[] => store.view.guests.filter((g) => g.phase === 'order' && g.order);
+  const drawMenu = (): void => menu.update(openOrders(), menuRows, store.view.serveQueue, store.view.taps);
+  const refreshMenu = async (): Promise<void> => {
+    menuRows = await api.getMenu();
+    drawMenu();
+  };
+  const changeMenu = async (id: MaterialId, change: { on?: boolean; price?: number }): Promise<void> => {
+    const rows = await api.setMenuEntry(id, change);
+    if (!rows) return toast('That did not work.');
+    menuRows = rows;
+    drawMenu();
+  };
+  const menu = createMenuPanel(ui, {
+    serve: (guestId) => h.serveTap(guestId),
+    toggle: (id, on) => void changeMenu(id, { on }),
+    step: (id, dir) => {
+      const row = menuRows.find((r) => r.id === id);
+      if (row) void changeMenu(id, { price: stepPrice(row.price, row.baseValue, dir) });
+    },
+    openTaps: () => tp.openTaps(),
+  });
+  panels.add('menu', menu.el);
+
+  const strip = createOrdersStrip(ui, {
+    onChip: (id) => h.serveTap(id),
+    onGrabAll: () => void api.grabAll().then((ok) => ok || toast('Nothing to grab: no matching orders, or the tray is full.')),
+    onServeAll: () => void api.serveAll().then((ok) => ok || toast('Nothing on the tray matches an open order.')),
+    onPutBack: () =>
+      void api.returnTray().then(async (ok) => {
+        if (ok) toast('The tray is back in the bag.');
+        await after();
+      }),
+  });
+
+  const drawTaps = (): void => taps.update(tapStands(h.items(), store.view.roomId).map((i) => i.uid), store.view.taps, store.inv.materials, tapCapOf(store.skills));
+  const drawStash = (): void => stash.update(stashPieces(h.items(), store.view.roomId).map((i) => i.uid), store.view.stash, store.view.lastLoaded, store.inv.materials);
+
+  const tp: TavernPanels = {
+    panels,
+    openBrewing(uid) {
+      brewing.open(uid);
+      brewing.refresh(store.inv.materials);
+      brewing.setBrews(store.view.brews);
+      panels.show('brewing');
+    },
+    openCooking(uid) {
+      cooking.open(uid);
+      cooking.setBonus(prepBonus(h.items(), h.room(), uid));
+      cooking.refresh(store.player);
+      cooking.setCooks(store.view.cooks);
+      panels.show('cooking');
+    },
+    openTaps() {
+      drawTaps();
+      panels.show('taps');
+    },
+    openStash() {
+      drawStash();
+      panels.show('stash');
+    },
+    openMenu() {
+      menu.setTab(openOrders().length > 0 ? 'serve' : 'menu');
+      void refreshMenu().then(() => panels.show('menu'));
+    },
+    sync(pouringId) {
+      strip.sync(ordersStrip(store.view, pouringId), store.view.tray.map((m) => m.item));
+      if (panels.open === 'brewing') {
+        brewing.refresh(store.inv.materials);
+        brewing.setBrews(store.view.brews);
+      }
+      if (panels.open === 'cooking') {
+        cooking.refresh(store.player);
+        cooking.setCooks(store.view.cooks);
+      }
+      if (panels.open === 'taps') drawTaps();
+      if (panels.open === 'stash') drawStash();
+      if (panels.open === 'menu') void refreshMenu();
+    },
+    tick() {
+      if (panels.open === 'brewing') brewing.tick();
+      if (panels.open === 'cooking') cooking.tick();
+    },
+  };
+  return tp;
+}

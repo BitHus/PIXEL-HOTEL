@@ -1,5 +1,14 @@
 # STATUS: where we are in the roadmap (the manager rewrites this after EVERY batch; read it first)
 
+## NOW (29 Nov 2026): THE GAME GOES 3D (docs/PLAN-3D.md). This section is current; everything below is 2D history.
+- WRAP-UP at 90% usage (29 Nov): 3D work committed LOCALLY (not pushed or deployed; 2 old mine tests keep npm run check red). Small tasks only until the reset. OPEN owner question: are the hard-to-get coins the same as gold, or a separate Barrel Crown? Next build list: C:/Users/ajren/pixel-hotel-team/WORKERS-RESUME.md. Test page: npm run dev, /three.html.
+- LATEST (29 Nov): batch 2 done and checked, no workers running. Works in 3D (S24 size): tavern, catalog, buy and place, hotel travel, new chunky avatars. Next list: WORKERS-RESUME.md. Open owner questions: first block themes, online/trading order, Kegs earned only? what else do Kegs do?
+- 2D is FROZEN. 3D replaces it as soon as a ROUGH playable version exists (PLAN-3D.md ANSWERS + SWITCH EARLY): no mine/dungeon needed, players start fresh, phone = Samsung S24, chunky characters, goal = lots to do (trade, collect, show off, build, explore, farm). Batch 2 workers running (WORKERS-RESUME.md). Look = smooth miniature (delegated to the manager).
+- 3D tavern runs on the real GameAPI with its own save (npm run dev, /three.html), Habbo-angle camera, 107 models. Checked 29 Nov in a desktop browser and a 390x844 window; not on a real phone. Tests: only the 2 old mine tests fail. No workers running. Next: docs/PLAN-3D-BUILD.md batches; its 5 owner questions are open. Nothing 3D committed or deployed.
+- Uncommitted in the tree: the 3D test (client/three.html, client/src/three/, three in client/package.json + package-lock.json, docs) AND older unfinished 2D work from before 29 Nov (mine caves in shared/src/dungeon, shared/data/mineCaves.json, nameTag, uiShell, CLAUDE.md edits, e2e/run17, shot folders). Check that older work before committing it.
+- Both account startups updated 29 Nov (MANAGER-START, WORKERS-RESUME, memory, agent files, myoffice). Backup: C:/Users/ajren/pixel-hotel-team/backup-2026-11-29.
+
+
 Updated 2026-11-21 (manager). LIVE = main 3722d04 (food stash SAVE 44, whole-screen pour, new start layout, punch toggle, ground drops+rarity, dig feel, bobber dip, register art, richer music, UI fixes; tester RUN 16 SHIP). Server still SAVE 43 (cloud flag off; DEPLOY_SERVER=1 needs owner OK).
 OWNER BATCH 21 Nov: OB-1..OB-9 in docs/ROADMAP.md, design in docs/PLAN-OB-REWORK.md (J1,J3,J4,J10 + J2 first slice done; next J5 caves, J6 portal exit, J7 lasers/mobs, J8 events, J9 gems, J11 catch popup, J12 pier/boat). OWNER OPEN: POUR_FULL_MS 1000, DROP_MAGNET_PX 64, dig/bite numbers, floor art probe (<=31 gens, owner said spend only if it works), music by ear, register art, name-plate vs chips fix queued.
 

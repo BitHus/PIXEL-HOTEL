@@ -1,0 +1,86 @@
+// 3D: small held items in the right hand (hand bone space: the hand hangs down along -y, the figure faces +z).
+// One template per id, cloned (geometry and materials shared).
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { PaletteName } from '@pixel-hotel/shared';
+import { mat, matLook } from '../kit.ts';
+import type { HeldId } from './look3d.ts';
+
+type Add = (geo: THREE.BufferGeometry, c: PaletteName | THREE.Material, x: number, y: number, z: number, rx?: number, rz?: number) => void;
+const metal = (c: PaletteName): THREE.Material => matLook(c, { rough: 0.45, metal: 0.45 });
+const B = (w: number, h: number, d: number): THREE.BufferGeometry => new THREE.BoxGeometry(w, h, d);
+const C = (rt: number, rb: number, h: number, s = 10): THREE.BufferGeometry => new THREE.CylinderGeometry(rt, rb, h, s);
+
+const BUILD: Record<HeldId, (a: Add) => void> = {
+  mug: (a) => {
+    a(C(0.075, 0.07, 0.16), 'oak', 0, 0.02, 0.09);
+    a(C(0.078, 0.078, 0.02), 'dusk', 0, 0.06, 0.09);
+    a(C(0.066, 0.066, 0.02), 'cream', 0, 0.1, 0.09);
+    a(B(0.03, 0.08, 0.04), 'walnut', 0, 0.02, 0.01);
+  },
+  plate: (a) => {
+    a(C(0.17, 0.14, 0.03, 14), 'cream', 0, 0, 0.12);
+    a(C(0.09, 0.1, 0.05, 8), 'rust', 0, 0.03, 0.12);
+  },
+  lute: (a) => {
+    a(C(0.15, 0.16, 0.07, 14), 'oak', 0, -0.02, 0.16, Math.PI / 2);
+    a(C(0.05, 0.05, 0.075, 10), 'outline', 0, -0.02, 0.2, Math.PI / 2);
+    a(B(0.05, 0.36, 0.04), 'walnut', 0, 0.22, 0.16);
+    a(B(0.08, 0.06, 0.05), 'walnut', 0, 0.42, 0.16);
+  },
+  pickaxe: (a) => {
+    a(B(0.04, 0.5, 0.04), 'oak', 0, 0.1, 0.03);
+    a(B(0.42, 0.05, 0.06), metal('slate'), 0, 0.34, 0.03, 0, 0);
+  },
+  axe: (a) => {
+    a(B(0.04, 0.48, 0.04), 'oak', 0, 0.1, 0.03);
+    a(B(0.06, 0.16, 0.16), metal('steel'), 0, 0.28, 0.11);
+  },
+  rod: (a) => {
+    a(C(0.015, 0.025, 0.9, 6), 'oak', 0, 0.3, 0.2, 0.5);
+    a(C(0.035, 0.035, 0.04, 8), metal('slate'), 0, -0.02, 0.06, Math.PI / 2);
+  },
+  sword: (a) => {
+    a(B(0.035, 0.12, 0.035), 'walnut', 0, 0, 0.03);
+    a(B(0.18, 0.03, 0.04), metal('gold'), 0, 0.07, 0.03);
+    a(B(0.05, 0.5, 0.015), metal('silver'), 0, 0.33, 0.03);
+  },
+  lantern: (a) => {
+    a(B(0.13, 0.16, 0.13), metal('slate'), 0, -0.16, 0.02);
+    a(B(0.09, 0.11, 0.09), mat('butter', 1.4), 0, -0.16, 0.02);
+    a(C(0.01, 0.01, 0.1, 4), metal('slate'), 0, -0.03, 0.02);
+  },
+  broom: (a) => {
+    a(B(0.035, 0.95, 0.035), 'oak', 0, 0.05, 0.04);
+    a(C(0.05, 0.12, 0.22, 8), 'sand', 0, -0.5, 0.04);
+  },
+  ladle: (a) => {
+    a(B(0.03, 0.34, 0.03), 'oak', 0, 0.1, 0.03);
+    a(new THREE.SphereGeometry(0.06, 8, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), metal('silver'), 0, 0.3, 0.06);
+  },
+};
+
+const templates = new Map<HeldId, THREE.Group>();
+
+/** A held item (shared geometry and materials; one mesh per material). */
+export function heldModel(id: HeldId): THREE.Group {
+  let t = templates.get(id);
+  if (!t) {
+    const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
+    BUILD[id]((geo, c, x, y, z, rx = 0, rz = 0) => {
+      const m = typeof c === 'string' ? mat(c) : c;
+      const g = (geo.index ? geo.toNonIndexed() : geo).clone();
+      g.deleteAttribute('uv');
+      g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, rz)), new THREE.Vector3(1, 1, 1)));
+      byMat.set(m, [...(byMat.get(m) ?? []), g]);
+    });
+    t = new THREE.Group();
+    for (const [m, list] of byMat) {
+      const mesh = new THREE.Mesh(mergeGeometries(list, false)!, m);
+      mesh.castShadow = true;
+      t.add(mesh);
+    }
+    templates.set(id, t);
+  }
+  return t.clone();
+}

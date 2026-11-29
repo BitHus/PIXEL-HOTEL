@@ -1,0 +1,242 @@
+// 3D: a chunky three-head person (player, guest or NPC role) on the one shared rig (people/rig3d.ts): one skinned mesh per
+// avatar, geometry baked once per look and shared. It walks paths made by the shared nav rules (world px), idles, sits, lies,
+// carries the tray and plays gestures (wave, cheer, eat, drink); the face blinks and shows a mood.
+// Public API kept: walk, sit, face, stop, walking, update, pos, root, seated, speed. Added: lie, carry, gesture, setMood, hold, setLook.
+import * as THREE from 'three';
+import { blinkClosed, type Point } from '@pixel-hotel/shared';
+import { U } from './kit.ts';
+import { figureOf } from './people/figure3d.ts';
+import { heldModel } from './people/held3d.ts';
+import type { HeldId, Look } from './people/look3d.ts';
+import { faceFor, JOINTS, poseFor, STRIDE_PX, type BodyState, type Gesture, type JointName, type Mood, type Pose } from './people/pose3d.ts';
+import { BONE_INDEX, HIP_Y, skinnedFigure, type BoneName } from './people/rig3d.ts';
+
+export type { Look } from './people/look3d.ts';
+export type { Gesture, Mood } from './people/pose3d.ts';
+
+/** Seat and bed heights when the caller gives none (world units above the floor). */
+export const DEFAULT_SEAT_Y = 0.52;
+export const DEFAULT_BED_Y = 0.5;
+/** How quickly joints follow a new pose (per second; higher = snappier). */
+const BLEND = 12;
+
+let seeds = 1;
+
+export class Character {
+  readonly root = new THREE.Group();
+  private mesh!: THREE.SkinnedMesh;
+  private bones: THREE.Bone[] = [];
+  private path: Point[] = [];
+  private arrive: (() => void) | null = null;
+  private heading = 0;
+  private phase = 0;
+  private walkMix = 0;
+  private state: BodyState = 'idle';
+  private seatY = DEFAULT_SEAT_Y;
+  private gest: Gesture | null = null;
+  private gestUntil = Infinity;
+  private carrying = false;
+  private mood: Mood = 'neutral';
+  private heldId: HeldId | null = null;
+  private heldObj: THREE.Object3D | null = null;
+  private now = 0;
+  private readonly cur: Pose = { rot: Object.fromEntries(JOINTS.map((n) => [n, { x: 0, y: 0, z: 0 }])) as Pose['rot'], hip: { x: 0, y: 0, z: 0 } };
+  readonly seed: number;
+  /** Where it is, in the game's world px. */
+  pos: Point;
+  speed: number;
+  look: Look;
+
+  constructor(look: Look, at: Point, speed: number, seed = seeds++) {
+    this.pos = { ...at };
+    this.speed = speed;
+    this.seed = seed;
+    this.look = look;
+    this.setLook(look);
+    this.place();
+  }
+
+  /** Swaps the whole look (clothes, colours); pose and place stay. */
+  setLook(look: Look): void {
+    this.look = look;
+    if (this.mesh) this.root.remove(this.mesh);
+    const { geo, mats } = figureOf(look);
+    const { mesh, bones } = skinnedFigure(geo, mats);
+    this.mesh = mesh;
+    this.bones = bones;
+    this.root.add(mesh);
+    const held = this.heldId;
+    this.heldObj = null;
+    this.heldId = null;
+    this.hold(held ?? look.held ?? null);
+  }
+
+  /** True while seated (sit). Setting false stands it up where it is. */
+  get seated(): boolean {
+    return this.state === 'sit';
+  }
+  set seated(on: boolean) {
+    if (on) this.state = 'sit';
+    else if (this.state === 'sit' || this.state === 'lie') this.state = 'idle';
+  }
+
+  /** Lying in a bed (lie). */
+  get lying(): boolean {
+    return this.state === 'lie';
+  }
+
+  walk(path: Point[], arrive: (() => void) | null = null): void {
+    if (this.state === 'sit' || this.state === 'lie') this.state = 'idle';
+    this.path = path.slice(1);
+    this.arrive = arrive;
+    // Already there: arrive at once (else the callback would never run).
+    if (this.path.length === 0 && arrive) {
+      this.arrive = null;
+      arrive();
+    }
+  }
+
+  /** True while it still has path to walk. */
+  get walking(): boolean {
+    return this.path.length > 0;
+  }
+
+  /** Turns (eased) to this yaw while standing. */
+  face(yaw: number): void {
+    this.heading = yaw;
+  }
+
+  /** Stops where it is now (no arrival callback). */
+  stop(): void {
+    this.path = [];
+    this.arrive = null;
+  }
+
+  /** Sits at a seat spot facing yaw; seatY = the seat's height (world units; default DEFAULT_SEAT_Y). */
+  sit(at: Point, yaw: number, seatY = DEFAULT_SEAT_Y): void {
+    this.path = [];
+    this.pos = { ...at };
+    this.heading = yaw;
+    this.root.rotation.y = yaw;
+    this.seatY = seatY;
+    this.state = 'sit';
+  }
+
+  /** Lies on its back at `at` (the middle of the body), head toward yaw + pi; bedY = the mattress top. */
+  lie(at: Point, yaw: number, bedY = DEFAULT_BED_Y): void {
+    this.path = [];
+    this.pos = { ...at };
+    this.heading = yaw;
+    this.root.rotation.y = yaw;
+    this.seatY = bedY;
+    this.state = 'lie';
+  }
+
+  /** Arms forward to carry the tray (the tray itself is the caller's object). */
+  carry(on: boolean): void {
+    this.carrying = on;
+  }
+
+  /** Plays a gesture (null stops it); `ms` = how long, else until stopped. */
+  gesture(g: Gesture | null, ms?: number): void {
+    this.gest = g;
+    this.gestUntil = g && ms !== undefined ? this.now + ms / 1000 : Infinity;
+  }
+
+  setMood(m: Mood): void {
+    this.mood = m;
+  }
+
+  /** Something in the right hand (null = empty). */
+  hold(id: HeldId | null): void {
+    if (id === this.heldId) return;
+    if (this.heldObj) this.heldObj.removeFromParent();
+    this.heldObj = id ? heldModel(id) : null;
+    this.heldId = id;
+    if (this.heldObj) this.bone('handR').add(this.heldObj);
+  }
+
+  private bone(n: BoneName): THREE.Bone {
+    return this.bones[BONE_INDEX[n]]!;
+  }
+
+  private place(): void {
+    this.root.position.set(this.pos.x / U, 0, this.pos.y / U);
+  }
+
+  update(dt: number, t: number): void {
+    this.now = t;
+    let left = this.speed * dt;
+    const moving = this.path.length > 0;
+    let moved = 0;
+    while (left > 0 && this.path.length > 0) {
+      const to = this.path[0]!;
+      const dx = to.x - this.pos.x;
+      const dy = to.y - this.pos.y;
+      const d = Math.hypot(dx, dy);
+      if (d > 0.01) this.heading = Math.atan2(dx, dy);
+      if (d <= left) {
+        this.pos = { ...to };
+        this.path.shift();
+        left -= d;
+        moved += d;
+      } else {
+        this.pos = { x: this.pos.x + (dx / d) * left, y: this.pos.y + (dy / d) * left };
+        moved += left;
+        left = 0;
+      }
+    }
+    // The stride follows the distance walked, so feet never slide.
+    this.phase += (moved / STRIDE_PX) * Math.PI * 2;
+    const k = Math.min(1, dt * BLEND);
+    this.walkMix += ((moving ? 1 : 0) - this.walkMix) * Math.min(1, dt * 10);
+    if (!moving && this.walkMix < 0.02) this.walkMix = 0;
+    let turn = this.heading - this.root.rotation.y;
+    turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+    this.root.rotation.y += turn * Math.min(1, dt * 14);
+    if (t >= this.gestUntil) this.gesture(null);
+
+    const target = poseFor({ state: this.state, gesture: this.gest, carry: this.carrying, phase: this.phase, t, seed: this.seed, walkMix: this.walkMix });
+    for (const n of JOINTS) {
+      const a = this.cur.rot[n];
+      const b = target.rot[n];
+      a.x += (b.x - a.x) * k;
+      a.y += (b.y - a.y) * k;
+      a.z += (b.z - a.z) * k;
+      this.bone(n as JointName).rotation.set(a.x, a.y, a.z);
+    }
+    // Hip height: standing, seated on a seat, or lying on a bed (the middle of the body on `pos`).
+    let hipY = HIP_Y + target.hip.y;
+    let hipZ = 0;
+    if (this.state === 'sit') hipY = this.seatY + 0.07;
+    if (this.state === 'lie') {
+      hipY = this.seatY + 0.17;
+      hipZ = 0.26;
+    }
+    const hips = this.bone('hips');
+    // Small changes (the walk bob) follow at once; big ones (sitting down, getting up) ease.
+    const dy = hipY - hips.position.y;
+    hips.position.y += Math.abs(dy) < 0.06 ? dy : dy * k;
+    hips.position.z += (hipZ - hips.position.z) * k;
+    this.faceUpdate(t);
+    this.place();
+    if (moving && this.path.length === 0) {
+      const done = this.arrive;
+      this.arrive = null;
+      done?.();
+    }
+  }
+
+  private faceUpdate(t: number): void {
+    const f = faceFor(this.lying ? 'sleep' : this.mood, this.gest, blinkClosed(t * 1000, this.seed), t);
+    this.bone('eyes').scale.set(1, Math.max(0.001, f.eyes), 1);
+    const joy = f.joy || (this.mood === 'happy' && f.eyes < 0.5);
+    this.bone('eyesJoy').scale.setScalar(joy ? 1 : 0.0001);
+    if (joy) this.bone('eyes').scale.set(1, 0.0001, 1);
+    for (const [n, m] of [['mouth', 'flat'], ['mouthSmile', 'smile'], ['mouthO', 'o'], ['mouthSad', 'sad']] as const) this.bone(n).scale.setScalar(f.mouth === m ? 1 : 0.0001);
+    this.bone('browL').rotation.z = -f.brow;
+    this.bone('browR').rotation.z = f.brow;
+    this.bone('browL').position.y = 0.36 + f.browY;
+    this.bone('browR').position.y = 0.36 + f.browY;
+  }
+}

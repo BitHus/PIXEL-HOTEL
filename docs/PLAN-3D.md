@@ -1,0 +1,99 @@
+# PLAN 3D: PocketBarrel goes 3D (started 29 Nov 2026)
+
+## What the owner said (29 Nov)
+- "i want to change the game, make it 3d. maybe even rotate like myoffice" ... "thats just an example. i just want it 3d with full creativity at your end".
+- On the look: "you choose what you think looks best and is most fun to play".
+- Wants to be asked about the game's direction where needed.
+
+## Decided (manager, delegated by the owner)
+- Look: SMOOTH MINIATURE: a chunky, living dollhouse tavern, warm candle and hearth light against a blue night, near walls cut away as the camera turns, soft small island around it. Original models only. The pixel look stays as a button in the test, not the default.
+- Engine: Three.js in the browser. TypeScript, Vite and the pure rules in shared/ stay. World x, y (32 px = 1 cell) map to the ground plane x, z (1 cell = 1 unit).
+
+## CAMERA (owner 29 Nov: "the point of view should be the same angle as habbo, i like that")
+Orthographic camera (no perspective), 2:1 isometric view: yaw 45 degrees to the grid, looking down 30 degrees. The tilt never changes. The room turns only in 90-degree steps (buttons, Z and C, or dragging sideways: the room turns with the finger and settles on a quarter view; not Q/E, the game uses them), eased, so every view keeps this angle. Zoom stays (pinch, wheel). Only the viewing angle is the reference: art stays original, nothing copied from Habbo. This replaces the free orbit camera of the first test.
+
+## ANSWERS (owner 29 Nov, newest; they win over anything below or in PLAN-3D-BUILD.md)
+1. Mine and dungeon: manager's suggestion accepted: switch without them, add them soon after.
+2. Saves: players START FRESH. No 2D save loading or migration for the switch. The 3D game keeps its own save key (ph3d:), the 2D save stays untouched, so a revert is safe.
+3. Phone: Samsung S24 (about 360x780 CSS px). Performance and layout target.
+4. Focus: ALL of it: there must be much to do, like Pixel Worlds and Growtopia: trade, collect, show off, build, explore, farm and so on.
+5. Characters: CHUNKY ("it fits with a small world").
+Wall items, menus, mini-game play and no classic 2D page: manager's suggestions stand.
+TRADING NOTE: the brief's "no trading in v1" is outdated by answer 4 as a goal. Real trading needs the server to own items and gold (client saves can be edited), so it comes after accounts and a server-authoritative game; never ship trading on client-side saves. Order proposal (owner to confirm): rough 3D live -> mine and dungeon -> accounts and visiting -> shared lobby -> server-owned inventory -> trading. Meanwhile collection (the Book), showing off and building grow in solo play.
+
+## PILLAR: VARIETY (owner 29 Nov: "a big focus is the amount of different blocks and things to get and collect and trade")
+Start (29 Nov): 22 blocks, 107 furniture types, 44 clothing pieces, 13 crops, 38 materials, 18 fish, 18 dishes, 10 drinks, 16 styles. 3D looks must be data-driven so new content costs a data entry, not new code. Every new item needs a way to get it (drop, splice, craft, shop, pack) and a place in the Book. New content batches go through the balance tests (npm run simulate); everything is a future trade good.
+
+## PILLAR: PLAYER-DRIVEN ECONOMY (owner 29 Nov)
+"a player driven economy, like habbo has the credits, growtopia the worldlocks, and pixelworlds has bytes. thats seperate from the gems that you buy packs and stuff with".
+DECIDED: a trade currency of its own, separate from gems (packs). Gems stay the pack currency.
+PROPOSAL (not decided): three currencies: GOLD = the game (shop, upgrades, fees), not tradeable; GEMS = packs, not tradeable; TRADE CURRENCY = a physical collectible item used between players, working name KEGS (original; a higher one worth 100), with its own use so it is wanted even without trading, limited ways to earn it and ways it leaves the game. Earned in play only (the brief: no real-money purchases; any change is the owner's decision and has legal and age consequences).
+NEEDS FIRST: server-owned inventory and ledger, atomic two-sided trade with a confirm step, a trade log, rate limits. Never on client-side saves. Design doc with sources, sinks and simulations before any code.
+
+## IDEA: CANDY-GLOSS COLLECTIBLES (owner memory 29 Nov: Habbo furniture "almost looked edible")
+An ORIGINAL rare furniture line with that feel: chunky rounded shapes, high gloss, rich candy colours (jelly settle, toy-bright chairs, a grand throne), ranked rare and up. Never copy Habbo pieces, names or designs. Good first content batch after the rough version.
+
+## CLUB, COUPLE FURNITURE, LIMITED LEGENDARIES (owner 29 Nov: wanted; design below is the manager's proposal, creativity given)
+- CLUB: wanted, name like "Diamond Barrel" (The Diamond Barrel Club): badge, glossy club furniture, exclusive clothes, regular member gift, members' lounge, no gameplay advantage. OPEN: earned by playing (suggested) or paid (needs an owner decision on the no-real-money rule).
+- COUPLE furniture ("Two Hearts"): sweetheart settle (2 seats), candlelit table for two (brighter when both seats are taken), moonlit swing, twin lanterns (hearts when two are near), canopy bed.
+- LIMITED LEGENDARIES (owner: a couple of extreme legendaries in the shop, very expensive in the currency, NOT gems, in runs like 50, 100 or 500, coloured LIMITED mark on the icon and in the description): The First Barrel 50, Starfall Chandelier 50, Jelly Crown Throne 100, Sleeping Dragon Hearth 100, Moonwell Fountain 500. Each copy has a serial (#7 / 100) that stays through trades; no restock; stock shown; no countdown timers, no random draw. Currency = GOLD (owner, confirmed). Prices are ranked numbers: owner approves.
+- NEEDS: server-owned stock, serials and inventory (never client saves). Brief section 13 (no limited offers around packs) needs an owner-approved update when built. Original designs only.
+
+## PHYSICAL GOLD (owner 29 Nov, later: LIMITED ITEMS COST GOLD; wants cool physical money like Habbo credit furniture)
+Owner: "i want something cool looking like the credit, where you had a sack that was 20, a copper coin 1, silver 10, gold 100, goldbar 500 etc. that was so much fun" (creativity given). Original designs.
+- Wallet gold can be taken out as placeable, tradeable pieces and put back 1 to 1: Copper Coin 1, Silver Coin 10, Coin Sack 20, Gold Coin 100, Gold Bar 500 (owner's values); proposed on top: Treasure Chest 1,000, Golden Barrel 5,000, Crown Hoard 10,000. Placed pieces can be stacked and shown off; taking back = ledger entry, the piece is destroyed (never both).
+- Replaces the "Kegs" proposal and the older "gold is not tradeable" line (manager's reading, CONFIRM). Gems stay bound, for packs.
+- BECAUSE GOLD IS EARNED ENDLESSLY: server-owned wallet and pieces before any trading (never client saves), a design pass for sources and sinks (limited items, rooms, upgrades, fees), measures against bots and alt accounts (trade unlock level, rate limits, trade log), inflation watched. LIMITED prices cost gold; they are ranked numbers the owner approves (a mixed hour earns about 245 to 375 gold today).
+
+## HARD-TO-GET COINS (owner 29 Nov, newest)
+Owner: "diamond barrel membership could be earned with the hard to get coins (not gems) but its expensive. the coins can be bought with money eventually but also earned the hard way. that way the economy is healthy".
+DECIDED: membership costs hard-to-get coins, expensive; those coins are earnable the hard way and may be sold for money later; never gems.
+OPEN (asked): are these coins the same as gold (then limited items, trade and club all use gold), or a separate rare currency (manager suggests, working name Barrel Crown; the physical pieces and probably limited prices move to it)? Do not design numbers before the answer.
+GUARDS proposed: earning capped and bot-safe, sinks that destroy coins, bought coins never buy gems or packs (no paid random draws), no paid power. Real-money sales need payments, privacy, refunds, tax, legal and age work and an owner-approved brief update BEFORE they are switched on.
+
+## SWITCH EARLY (owner 29 Nov, newest; replaces "goes live as soon as it is finished" and the "FINISHED =" line below)
+"if theres a rough game, it needs to be switched with the 2d": once a ROUGH but playable 3D game exists, it replaces the live 2D game. It does not wait for full parity; the rest follows live.
+Manager's reading of ROUGH (confirm with the owner): tavern, hotel, building with bag/hotbar/catalog, farm and lakeside, travel between places, and character creation. Mine and dungeon follow after the switch; players start fresh.
+Before the switch: npm run check green (so the old unfinished mine work must be fixed or set aside), a browser pass on desktop and S24 size, one commit that a single revert undoes.
+
+## Owner feedback (29 Nov, evening)
+- On the Habbo-angle 3D tavern: "its so much better", later "keep going this way, it looks good". Turning was not smooth and dragging felt like dragging a picture in the browser: fixed the same day.
+
+## Owner answers (29 Nov, later)
+- The 2D game is FROZEN. Only serious live bugs get fixed.
+- The 3D game COMPLETELY REPLACES the 2D version and goes live as soon as it is finished. Until then nothing 3D is deployed.
+- "use more workers if needed" (still at most 3 at once and one browser-heavy: the PC lags).
+- The owner asked whether Blender or other 3D software is needed. Blender 5.0 is installed on this PC. Not needed now: models are made in code.
+
+## Manager's choice (full creativity was given; the owner may change it)
+- FINISHED = everything a player can do in the live 2D game works in 3D, with the same shared/ rules, and old saves load. Weak parts (mine, dungeon, fishing) may be improved where 3D makes them more fun; ranked numbers still need the owner.
+- OPEN: what to focus on most (tavern, building, adventure, playing with others). Ask when it matters.
+
+## The test (built 29 Nov, uncommitted; on the real GameAPI since 29 Nov, later)
+- Run: `npm run dev`, open /three.html (the dev server prints the port). `vite build` only builds index.html, so the live site does not include it.
+- Files: client/three.html, client/src/three/ (main.ts wiring only; core/ boot, own save, stage, iso camera, input, HUD; people/ avatar and looks; room/ room view and picking; tavern/ the tavern loop; kit.ts, world.ts, character.ts; models.ts + models/ by the 3D artist). Layout: docs/NOTES.md "3D MODULE LAYOUT". Dependencies in client: three, @types/three.
+- REAL now: LocalGameAPI with the shared rules and the shop clock, saved under its OWN keys ('ph3d:' prefix: the 2D save is never read or written), a default player on a new 3D save (no character maker yet). The tavern room and items from the save, real guests (paths, seats, bar guests, orders, patience, leaving, coins auto-collected), hold-anywhere pour (shared pour.ts via game/pourControl.ts), the tray and tapping a guest (carryHeld / hand-over), serveGuest, Grab all / Serve all / Put back (orders strip), barrel start/collect, stove cook/collect, taps load/unload/refill, food stash, Menu (Serve / Menu, prices), OPEN sign, gold. The 2D HTML panels are mounted over the canvas (no 3D-only panels).
+- CAMERA: orthographic, yaw 45 to the grid, 30 down, tilt locked; quarter turns by buttons, Z / C and a quick sideways swipe (eased); pinch and wheel zoom; the camera follows the avatar outside a dead zone; walls between camera and room lower in all four views.
+- NOT yet: hotel, farm, lake, mine, dungeon, build mode, bag/hotbar, character maker, casks/cellar, chat, sounds, tutorial, speech bubbles. Hold-walk starts after 300 ms (a quick swipe turns), not at once as in 2D.
+- Seen in a browser: only the first demo (29 Nov). The GameAPI version is NOT seen in a browser yet (proven by Vitest and the type check only).
+
+## Rough order after the answers
+Parity checklist, batches, risks and owner questions: docs/PLAN-3D-BUILD.md.
+1. 3D tavern on the real GameAPI (taps, pouring, serving, stove, barrel, orders). 2. Build mode in 3D. 3. Hotel, farm, lake. 4. Mine and dungeon. 5. Switch the live game over, then update CLAUDE.md and docs/BRIEF.md sections 1, 2, 4, 5, 7, 8, 12.
+Art: Blockbench (free) if code-made models are not enough; it is not installed by this plan and a new tool needs the owner's OK. Aseprite and PixelLab: textures and icons.
+
+## PAUSE NOTE (coder, 29 Nov: 3D blocks, plants, farm, lake; stopped at the usage limit)
+- DONE (typecheck clean, 9 tests in client/src/three/blocks/blocks3d.test.ts): client/src/three/blocks/ blockLooks.ts + blockLooks.json (data-driven looks), blockTextures.ts (pattern/overlay textures cached per look key, crack textures), blockLayout.ts (pure: BLOCK_H 0.6, instances, cellTop, groupBy, cracks, nextHealAt), blocks3d.ts (BlockLayer3d: set(room, now), update(dt, now), punch(c, r), breakFx(c, r, id, level), pick(ray), stats()), plantLooks.ts + plantLooks.json, plants3d.ts (PlantLayer3d: set(room, now), update(dt, t, now), shake, harvestFx, pick).
+- HALF DONE: client/src/three/outdoors/outdoorKit.ts (hash2, leafyTree, tuftMesh, flowerMesh, Flyers, Fireflies); not used yet.
+- NEXT: outdoors/farmScene.ts (ground from room.floorCells soil, grass variety, fence with a door gap at doorX/doorY, hedge, butterflies/fireflies), outdoors/lakeScene.ts (terrain from shared lakeLayout terrainAt/LAKE_LEVELS, water plane, pier LAKE_PIER, trees LAKE_TREES with chop/fall/stump/regrow from LakesideView, bushes, LAKE_POND_DECOR, lily pads, bobber from bobberState), then setupBlocks/setupFarm/setupLake (port client/src/game/blockInput.ts doBlock: plantSeed/placeBlock/hitBlock/hitPlant/spliceSeed + 'walk' retry; lakesideScreen.ts chop/cast/fish with ui/fishBar.ts), dev page client/three-outdoors.html.
+- HOOKS NEEDED in main.ts (not done): `const blocks = new BlockLayer3d(stage.scene); const plants = new PlantLayer3d(stage.scene); blocks.set(room, Date.now()); plants.set(room, Date.now());` after every room change or BlockResult with a room; per frame `blocks.update(dt, Date.now()); plants.update(dt, t, Date.now());` (use the API clock if it differs). RoomView3d always builds walls (world.ts): outdoor kinds need an option to skip buildWorld.
+
+## PAUSE NOTE 3D avatars (artist, 29 Nov)
+- Done: rig, every clothing id + 12 roles, poses, face, gallery (client/three-avatars.html), test people/people3d.test.ts; seen at 360x780 in the tavern (heads drawn).
+- Half done: gallery labels sit a little off their figures; lie not checked on a real bed; no outline on figures (furniture has none either).
+- Next (coder hooks): guests3d moods/eat gestures and seat heights (NOTES 3D AVATARS), roles into shared/data/npcRoles.json.
+
+## PAUSE NOTE (coder, 29 Nov, batch 2 bag/build/places; stopped at the usage limit)
+- DONE (typecheck, build, tests green; NOT seen in a browser): hotbar + bag (client/src/three/game/inventory3d.ts), catalog buy then place (game/catalog3d.ts), build mode with ghost, rotate, pick up, drag-move, surfaces, free decor, wall items on back walls with an auto turn, grid (client/src/three/build/), places + doors + Worlds (game/places3d.ts, room/doors3d.ts, room/roomView.ts setRoom), one right HUD column (core/hud.ts), first view framed in the free area (core/cameraRig.ts frame).
+- HALF DONE: build mode has no pan (drag turns the room); floor/wall styles are bought and applied but world.ts does not draw them; hotel and cellar use the tavern building look (world.ts); no item pop, no sounds, no Room panel.
+- NEXT: a browser pass at 360x780, 390x844 and desktop (all four turns: wall item placing, door taps with the wall cut away, item menu and place bar positions); then the farm/lake places (places.register) and blocks (inventory selectMaterial).

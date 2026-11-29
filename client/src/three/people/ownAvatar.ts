@@ -1,0 +1,78 @@
+// 3D: the player's own avatar. It walks the paths the GameAPI returns (walk, sit, the tavern errand 'walk' events) and holds
+// the waiter's tray (the mugs and dishes of TavernView.tray) with both arms forward. Nothing here decides where it may go.
+import * as THREE from 'three';
+import type { AvatarLook, MaterialId, Point } from '@pixel-hotel/shared';
+import { HOTEL_WALK_SPEED } from '@pixel-hotel/shared';
+import { Character } from '../character.ts';
+import { box, U } from '../kit.ts';
+import { itemModel } from '../room/itemModel.ts';
+import { lookOf } from './look3d.ts';
+
+export class OwnAvatar3d {
+  readonly c: Character;
+  private readonly tray = new THREE.Group();
+  private trayKey = '';
+  private readonly ring: THREE.Mesh;
+
+  constructor(scene: THREE.Scene, look: AvatarLook, at: Point) {
+    this.c = new Character(lookOf(look, true), at, HOTEL_WALK_SPEED, 0);
+    scene.add(this.c.root);
+    // Held in both hands in front of the chest (Character.carry puts the arms there).
+    this.tray.position.set(0, 0.86, 0.4);
+    this.tray.visible = false;
+    box(this.tray, 0.62, 0.04, 0.42, 'walnut', 0, 0, 0, 0.02);
+    this.c.root.add(this.tray);
+    // The walk-target ring on the goal (fades on arrival).
+    this.ring = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.3, 24), new THREE.MeshBasicMaterial({ color: 0xfee761, transparent: true, depthWrite: false }));
+    this.ring.rotation.x = -Math.PI / 2;
+    this.ring.visible = false;
+    scene.add(this.ring);
+  }
+
+  get pos(): Point {
+    return this.c.pos;
+  }
+
+  /** A new look (character maker, Avatar panel): the figure is rebuilt in place. */
+  setLook(look: AvatarLook): void {
+    this.c.setLook(lookOf(look, true));
+  }
+
+  /** Walks a path from the API (it starts at the avatar); `arrive` runs at the end. */
+  follow(path: readonly Point[], arrive: (() => void) | null = null, ring = false): void {
+    if (path.length === 0) return;
+    const end = path[path.length - 1]!;
+    this.ring.position.set(end.x / U, 0.03, end.y / U);
+    this.ring.visible = ring && path.length > 1;
+    this.c.walk([this.c.pos, ...path.slice(1)], () => {
+      this.ring.visible = false;
+      arrive?.();
+    });
+  }
+
+  sit(at: Point, yaw: number, seatY?: number): void {
+    this.ring.visible = false;
+    this.c.sit(at, yaw, seatY);
+  }
+
+  /** The tray in the hands: up to TRAY_MAX mugs or dishes (empty = hands free). */
+  setTray(items: readonly MaterialId[]): void {
+    const key = items.join(',');
+    if (key === this.trayKey) return;
+    this.trayKey = key;
+    for (const child of [...this.tray.children].slice(1)) this.tray.remove(child);
+    items.forEach((item, i) => {
+      const m = itemModel(item);
+      m.scale.setScalar(0.8);
+      m.position.set((i - (items.length - 1) / 2) * 0.2, 0.03, 0);
+      this.tray.add(m);
+    });
+    this.tray.visible = items.length > 0;
+    this.c.carry(items.length > 0);
+  }
+
+  update(dt: number, t: number): void {
+    this.c.update(dt, t);
+    if (this.ring.visible) this.ring.scale.setScalar(1 + Math.sin(t * 8) * 0.12);
+  }
+}

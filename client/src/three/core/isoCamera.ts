@@ -1,0 +1,79 @@
+// 3D camera maths (pure, no three.js): the fixed isometric view (owner 29 Nov, docs/PLAN-3D.md CAMERA).
+// Orthographic, yaw 45 degrees to the grid plus whole quarter turns, 30 degrees down (a floor cell shows as a 2:1 diamond).
+// Units: 1 = one build cell. Ground plane x (right) and z (down the room).
+
+export const ISO_PITCH = Math.PI / 6;
+export const ISO_YAW0 = Math.PI / 4;
+/** World units visible from top to bottom of the screen at zoom 1. */
+export const ISO_VIEW_H = 14;
+export const ISO_ZOOM_MIN = 0.5;
+export const ISO_ZOOM_MAX = 3;
+/** How far the camera sits from its target (orthographic: only for depth range and shadows). */
+export const ISO_DISTANCE = 60;
+/** A sideways drag turns the room with the pointer: radians per CSS px (a quarter turn is about 260 px). */
+export const DRAG_TURN_RAD_PER_PX = 0.006;
+/** The turn spring (critically damped: it starts and ends gently and never overshoots from rest); higher = quicker. */
+export const TURN_SPRING = 10;
+/** On release the turn carries on this long (s) at its speed before the nearest quarter view is picked (a flick). */
+export const TURN_FLICK_S = 0.18;
+/** The camera follows the avatar once it is farther than this part of the visible height from the centre. */
+export const FOLLOW_DEADZONE = 0.16;
+
+export interface Vec2 {
+  x: number;
+  z: number;
+}
+
+/** The yaw of quarter view `step` (any integer; 0 = the first view). */
+export function viewYaw(step: number): number {
+  return ISO_YAW0 + step * (Math.PI / 2);
+}
+
+/** Where the camera stands relative to its target for this yaw (pitch fixed). */
+export function cameraOffset(yaw: number, dist: number = ISO_DISTANCE, pitch: number = ISO_PITCH): { x: number; y: number; z: number } {
+  const flat = Math.cos(pitch) * dist;
+  return { x: Math.sin(yaw) * flat, y: Math.sin(pitch) * dist, z: Math.cos(yaw) * flat };
+}
+
+/** One step of a critically damped spring from angle `now` (turning at `vel` rad/s) toward `goal`. Exact, so any frame time is stable. */
+export function springAngle(now: number, vel: number, goal: number, dtS: number, w = TURN_SPRING): { yaw: number; vel: number } {
+  const x = now - goal;
+  if (Math.abs(x) < 0.0005 && Math.abs(vel) < 0.005) return { yaw: goal, vel: 0 };
+  const e = Math.exp(-w * dtS);
+  const k = (vel + w * x) * dtS;
+  return { yaw: goal + (x + k) * e, vel: (vel - w * k) * e };
+}
+
+/** The quarter view (step) to settle on when a drag ends at `yaw` while turning at `vel` rad/s. */
+export function snapStep(yaw: number, vel: number): number {
+  return Math.round((yaw + vel * TURN_FLICK_S - ISO_YAW0) / (Math.PI / 2));
+}
+
+/** The target the camera needs so the avatar stays within the dead zone (radius r): unchanged while it is inside. */
+export function followTarget(target: Vec2, avatar: Vec2, r: number): Vec2 {
+  const dx = avatar.x - target.x;
+  const dz = avatar.z - target.z;
+  const d = Math.hypot(dx, dz);
+  if (d <= r) return target;
+  const k = (d - r) / d;
+  return { x: target.x + dx * k, z: target.z + dz * k };
+}
+
+/** The nearest quarter view where the back walls (facing +z) are not cut away: the camera stands on the +z side. */
+export function backWallStep(step: number): number {
+  const yaw = viewYaw(step);
+  if (Math.cos(yaw) > 0) return step;
+  return Math.sin(yaw) > 0 ? step - 1 : step + 1;
+}
+
+/** The zoom at which a span of (spanX by spanY) world units fills at most a free area of freeW x freeH CSS px (screen height screenH). */
+export function frameZoom(spanX: number, spanY: number, freeW: number, freeH: number, screenH: number): number {
+  const ppu1 = screenH / ISO_VIEW_H;
+  const zx = spanX > 0 ? freeW / (spanX * ppu1) : Infinity;
+  const zy = spanY > 0 ? freeH / (spanY * ppu1) : Infinity;
+  return Math.min(zx, zy);
+}
+
+export function clampZoom(z: number): number {
+  return Math.min(ISO_ZOOM_MAX, Math.max(ISO_ZOOM_MIN, z));
+}

@@ -1,0 +1,230 @@
+// 3D tavern life: the tavern loop on the real GameAPI, like client/src/game/tavernLife.ts for 2D. Guests come from the shop clock
+// (LocalGameAPI.startClock), every action is an API call (serveGuest, pourHeld, carryHeld, startBrew/collectBrew, startCook/collectCook,
+// loadTap, addToStash...), and the view draws what comes back and what the tavern events say. A tap in the room goes through tap().
+import * as THREE from 'three';
+import {
+  BARREL_REACH_PX, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
+  type FurnitureItem, type GameAPI, type Point, type Room,
+} from '@pixel-hotel/shared';
+import type { Panels } from '../../ui/panels.ts';
+import type { Toast } from '../../ui/toast.ts';
+import { YAW } from '../core/facing.ts';
+import type { OwnAvatar3d } from '../people/ownAvatar.ts';
+import type { RoomView3d } from '../room/roomView.ts';
+import { GuestViews3d } from './guests3d.ts';
+import { createPour3d } from './pour3d.ts';
+import { TavernFx3d } from './tavernFx3d.ts';
+import { createTavernPanels } from './tavernPanels.ts';
+import { createTavernStore } from './tavernStore.ts';
+
+export interface TavernLifeHooks {
+  api: GameAPI;
+  scene: THREE.Scene;
+  ui: HTMLElement;
+  room: RoomView3d;
+  me: OwnAvatar3d;
+  toast: Toast;
+  /** Screen spot (CSS px) of a world point. */
+  toScreen(p: THREE.Vector3): { x: number; y: number };
+  /** Gold (and anything else on the HUD) changed. */
+  onPlayer(gold: number): void;
+  /** The page's one set of panels. */
+  panels: Panels;
+}
+
+export async function setupTavernLife3d(h: TavernLifeHooks) {
+  const { api, me, room, toast } = h;
+  const store = await createTavernStore(api);
+  const guests = new GuestViews3d(h.scene);
+  const fx = new TavernFx3d(h.scene, room);
+  const roomNow = (): Room => room.room;
+
+  async function serveTap(guestId: number): Promise<void> {
+    // A mug for this guest is on the tray: the avatar carries exactly that ONE mug over (a bar guest gets a hand-over).
+    if (guestsTrayCanServe(store.view).includes(guestId)) {
+      if (!(await api.carryHeld(guestId))) toast('There is no way to that table.');
+    } else if (store.view.serveQueue.length >= SERVE_QUEUE_MAX) toast(`${SERVE_QUEUE_MAX} orders are waiting to be carried already.`);
+    else if (!(await api.serveGuest(guestId))) toast('There is no way to the bar.');
+    await store.refresh();
+  }
+
+  const panels = createTavernPanels(h.ui, { api, store, room: roomNow, items: () => room.items, toast, serveTap: (id) => void serveTap(id), panels: h.panels });
+  const pour = createPour3d(h.ui, {
+    api,
+    store,
+    toast,
+    blocked: () => panels.panels.open !== null,
+    standScreen: (uid) => {
+      const top = room.topOf(uid);
+      return top ? h.toScreen(top) : null;
+    },
+  });
+
+  const redraw = (): void => {
+    guests.sync(store.view.guests);
+    me.setTray(store.view.tray.map((m) => m.item));
+    fx.setMachines(store.view, Date.now());
+    panels.sync(pour.guestId);
+    h.onPlayer(store.player.wallet.gold);
+  };
+  store.onChange(redraw);
+  redraw();
+  window.setInterval(() => {
+    panels.tick();
+    fx.setMachines(store.view, Date.now());
+  }, 1000);
+
+  /** Walks next to a machine (when farther than reach), then runs `arrived`. */
+  const walkNear = (item: FurnitureItem, reach: number, what: string, arrived: () => void): void => {
+    const c = room.centreOf(item.uid) ?? item;
+    if (Math.hypot(me.pos.x - c.x, me.pos.y - c.y) <= reach && !me.c.walking) return arrived();
+    void api.walk({ x: item.x, y: item.y + 16 }).then((path) => {
+      if (!path) toast(`There is no way to the ${what}.`);
+      else me.follow(path, arrived, true);
+    });
+  };
+
+  const stoveArrived = async (uid: number): Promise<void> => {
+    await store.refresh();
+    const cook = cookOf(store.view.cooks, uid);
+    if (cook && cookReady(cook, Date.now())) {
+      const r = await api.collectCook(uid);
+      if (r) {
+        toast(`${r.qty} x ${getMaterialType(r.food).name} are in your bag. Put them in the food stash.`);
+        return store.refresh();
+      }
+    }
+    panels.openCooking(uid);
+  };
+  const barrelArrived = async (uid: number): Promise<void> => {
+    await store.refresh();
+    const brew = brewOf(store.view.brews, uid);
+    if (brew && brewReady(brew, Date.now())) {
+      const r = await api.collectBrew(uid);
+      if (r) {
+        toast(`${r.mugs} x ${getMaterialType(r.drink).name} are in your bag. Load them on a tap.`);
+        return store.refresh();
+      }
+    }
+    panels.openBrewing(uid);
+  };
+
+  const sitOn = (item: FurnitureItem, tap: Point | null): void => {
+    void api.sit(item.uid, tap ?? undefined).then((r) => {
+      if (!r) return toast('That seat cannot be reached.');
+      me.follow(r.path, () => me.sit(r.seat, YAW[r.seat.facing]));
+    });
+  };
+
+  api.onTavern((e) => {
+    switch (e.t) {
+      case 'guests':
+        store.view = { ...store.view, guests: e.guests };
+        guests.sync(e.guests);
+        void store.refresh();
+        break;
+      case 'walk':
+        me.follow(e.path);
+        break;
+      case 'tray':
+        if (e.mugs.length > store.view.tray.length) pour.stop();
+        me.setTray(e.mugs.map((m) => m.item));
+        void store.refresh();
+        break;
+      case 'pour_ready':
+        pour.wait(e.standUid, e.item, e.guestId);
+        if (panels.panels.open === 'menu') panels.panels.close();
+        void store.refresh();
+        break;
+      case 'pour_cancel':
+        if (pour.waiting) toast('The pour was cancelled. The order stays open.');
+        pour.stop();
+        break;
+      case 'poured':
+        toast(e.grade === 'perfect' ? 'Perfect pour! Tap a guest who wants it.' : 'Poured. Tap a guest who wants it.');
+        break;
+      case 'tap_empty':
+        pour.stop();
+        toast(`Tap is empty: ${getMaterialType(e.item).name} is not on a tap. The order waits.`);
+        void store.refresh();
+        break;
+      case 'stash_empty':
+        toast(`The food stash has no ${getMaterialType(e.item).name}. Put some in at the serving hatch; the order waits.`);
+        void store.refresh();
+        break;
+      case 'ran_dry':
+        toast(e.kind === 'tap' ? `Tap ${e.n} is empty: refill it with ${getMaterialType(e.item).name}.` : `Food stash slot ${e.n} is empty: refill it at the serving hatch.`);
+        void store.refresh();
+        break;
+      case 'collected':
+        fx.coinsAt(e.spot);
+        void store.refresh();
+        break;
+      case 'queue':
+        store.view = { ...store.view, serveQueue: e.queue };
+        panels.sync(pour.guestId);
+        break;
+      case 'say':
+      case 'sip':
+        break;
+      default:
+        void store.refresh();
+    }
+  });
+
+  return {
+    store,
+    pour,
+    panels,
+    /** The player came into the tavern: guests and marks show again. */
+    enter(): void {
+      h.ui.classList.remove('away-from-tavern');
+      guests.setVisible(true);
+      fx.setVisible(true);
+      void store.refresh();
+    },
+    leave(): void {
+      h.ui.classList.add('away-from-tavern');
+      pour.stop();
+      guests.setVisible(false);
+      fx.setVisible(false);
+    },
+    /** The tavern's items moved: the machine marks follow. */
+    itemsMoved(): void {
+      fx.clear();
+      fx.setMachines(store.view, Date.now());
+    },
+    /** A tap in the tavern: guests first, then the tavern's pieces, then seats. False = not the tavern's (the caller walks). */
+    tap(ray: THREE.Raycaster, ground: Point | null): boolean {
+      const item = room.pick(ray);
+      const type = item ? getFurnitureType(item.typeId) : null;
+      // A machine under the pointer wins over a guest standing in front of it.
+      if (item && type?.cooks) {
+        walkNear(item, STOVE_REACH_PX, 'stove', () => void stoveArrived(item.uid));
+        return true;
+      }
+      if (item && type?.brews) {
+        walkNear(item, BARREL_REACH_PX, 'barrel', () => void barrelArrived(item.uid));
+        return true;
+      }
+      const gid = guests.pick(ray, ground);
+      const guest = gid === null ? undefined : store.view.guests.find((g) => g.id === gid);
+      if (guest && (guest.phase === 'order' || guestsTrayCanServe(store.view).includes(guest.id))) {
+        void serveTap(guest.id);
+        return true;
+      }
+      if (!item || !type) return false;
+      if (type.taps) panels.openTaps();
+      else if (type.stash) panels.openStash();
+      else if (type.till || item.typeId === 'bar') panels.openMenu();
+      else if (type.seats.length > 0) sitOn(item, ground);
+      else return false;
+      return true;
+    },
+    update(dt: number, t: number, cameraYaw: number): void {
+      guests.update(dt, t, cameraYaw, new Set(guestsTrayCanServe(store.view)));
+      fx.update(dt, t);
+      pour.update();
+    },
+  };
+}
