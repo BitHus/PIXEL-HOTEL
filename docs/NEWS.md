@@ -1,5 +1,6 @@
 # PROJECT NEWS (every session and every worker reads the top 30
 
+2026-11-30 [manager] LIVE 809ee91: ECON-1 economy (gems everyday, gold rare, SAVE 45). Server still SAVE 43 (cloud off). Tester RUN 3D-2 running.
 2026-11-30 [coder ECON-1 GEMS EVERYDAY MONEY] owner-approved BALANCE PROPOSAL 1 built: gems are the everyday money (guests, tips, run coins, quests, every price; gem drops x4, packs x8, start 100 gems), gold = rare trade money (buying built but OFF), SAVE 45. 2D + 3D UI show gems (gold only when > 0); guest pay popups are gems. Ranked numbers changed = exactly the approved proposal. check exit 0 (2802 tests); seen headless 3D 360x780 + 1280x800 (HUD, catalog buy, guest pay). NOTES ECON-1.
 2026-11-29 [manager] LIVE 4384d72: new avatars (owner OK) + RUN 3D-1 fixes. Owner decided: tavern guests pay gems; gold coins rare, for trading (not built).
 

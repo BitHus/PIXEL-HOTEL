@@ -1,6 +1,7 @@
 # STATUS: where we are in the roadmap (the manager rewrites this after EVERY batch; read it first)
 
 ## NOW (29 Nov 2026): THE GAME GOES 3D (docs/PLAN-3D.md). This section is current; everything below is 2D history.
+- LIVE (30 Nov, account 2): 809ee91 = ECON-1 economy built and deployed (check exit 0, 2802 tests). Running: tester RUN 3D-2. Next: its fixes, RUN 3D-1 11-16, HUD gem/coin icons in 3D (plain text now). Owner open: candy furniture values; server deploy for SAVE 45.
 - WRAP-UP (30 Nov, account 1 at 82% usage): NOTHING RUNNING. LIVE 4384d72. Next: owner OK on BALANCE PROPOSAL 1 (docs/PLAN-3D-ECONOMY.md), then the build; meanwhile small fixes. Full list: pixel-hotel-team/WORKERS-RESUME.md. At 82%+ do small things only.
 - ECONOMY (newest): Growtopia pattern decided: gems = everyday money, gold coins = rare trade money, buyable with many gems (PLAN-3D-ECONOMY.md DECIDED 2). OPEN: how many hours of play 100 coins should take; then the simulation. Not built.
 - LATEST (29 Nov ~00:00): LIVE = 4384d72: new avatars (owner approved) + fixes for RUN 3D-1 findings 1-10 (7: toasts still clipped). Full check exit 0 (2790 tests). Open: FIXLIST RUN 3D-1 11-16; the fishing reel and the crypt exit screens not played after the fix. OWNER DECIDED: tavern guests pay gems, gold coins rare for trading. OPEN: do everyday furniture and upgrades cost gems; candy furniture values; then an economy simulation. No workers running.
