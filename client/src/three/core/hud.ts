@@ -24,6 +24,8 @@ export interface Hud {
   showOpenSign(on: boolean): void;
   /** Puts a button (Build) into the column after Catalog. */
   addButton(b: HTMLElement): void;
+  /** Puts another button (Avatar) into the column, just above More. */
+  addBeforeMore(b: HTMLElement): void;
 }
 
 function roundText(text: string, label: string, on: () => void, cls = ''): HTMLButtonElement {
@@ -82,6 +84,9 @@ export function createHud(ui: HTMLElement, h: HudHooks): Hud {
     },
     addButton(b) {
       slot.replaceWith(b);
+    },
+    addBeforeMore(b) {
+      wrap.before(b);
     },
   };
 }

@@ -1,0 +1,509 @@
+/* 3D character maker + Avatar panel (client/src/three/charMaker/). Lantern Dark tokens (skin.css), var(--font) only,
+   touch targets 44 px. Phone first: the live preview on top, a bottom sheet below; desktop: preview left, panel right. */
+
+.cm3d {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  grid-template-rows: minmax(220px, 40%) minmax(0, 1fr);
+  background:
+    radial-gradient(ellipse 70% 45% at 50% 30%, rgba(254, 174, 52, 0.28) 0%, rgba(184, 111, 80, 0.12) 45%, transparent 75%),
+    linear-gradient(180deg, #2b2540 0%, #262b44 55%, #181425 100%);
+  color: var(--ui-text, #ead4aa);
+  font-family: var(--font);
+  overflow: hidden;
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.cm3d * {
+  box-sizing: border-box;
+}
+
+/* ---------- The stage ---------- */
+.cm3d-stage {
+  position: relative;
+  min-height: 0;
+}
+
+.cm3d-preview {
+  position: absolute;
+  inset: 0;
+}
+
+.cm3d-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  image-rendering: auto;
+}
+
+.cm3d-canvas:active {
+  cursor: grabbing;
+}
+
+.cm3d-title {
+  position: absolute;
+  top: calc(10px + env(safe-area-inset-top));
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font-family: var(--font);
+  font-size: 22px;
+  font-weight: 400;
+  letter-spacing: 1px;
+  color: #fee761;
+  text-shadow: var(--ui-hud-text-shadow);
+  pointer-events: none;
+}
+
+.cm3d-turns {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 10px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.cm3d-turns > * {
+  pointer-events: auto;
+}
+
+.cm3d-round,
+.cm3d-dice {
+  min-width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--ui-disc, rgba(24, 20, 37, 0.62));
+  box-shadow: 0 0 0 1px var(--ui-lit, #3a4466);
+  color: var(--ui-text, #ead4aa);
+  font-family: var(--font);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.cm3d-dice {
+  padding: 0 16px;
+  font-size: 16px;
+}
+
+.cm3d-dice::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  vertical-align: -1px;
+  border-radius: 3px;
+  background: var(--ui-text, #ead4aa);
+  box-shadow: inset 3px 3px 0 -1px var(--ui-line, #181425), inset -3px -3px 0 -1px var(--ui-line, #181425);
+}
+
+.cm3d-round:active,
+.cm3d-dice:active {
+  transform: translateY(1px);
+}
+
+/* ---------- The panel (bottom sheet on a phone) ---------- */
+.cm3d-panel.ui-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  border-radius: 16px 16px 0 0;
+  background: var(--ui-bg-solid, #262b44);
+  box-shadow: 0 -1px 0 var(--ui-lit, #3a4466), 0 -8px 24px rgba(24, 20, 37, 0.5);
+}
+
+.cm3d-step {
+  font-size: 13px;
+  color: var(--ui-muted, #8b9bb4);
+  letter-spacing: 1px;
+  margin-bottom: 6px;
+}
+
+.cm3d-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin: 0 -4px;
+  padding: 0 4px 6px;
+}
+
+.cm3d-page[hidden],
+.cm3d-foot[hidden] {
+  display: none !important;
+}
+
+.cm3d-label {
+  font-size: 14px;
+  color: var(--ui-muted, #8b9bb4);
+}
+
+.cm3d-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cm3d-name-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ui-cell, #181425);
+  box-shadow: inset 0 0 0 1px var(--ui-lit, #3a4466);
+  color: var(--ui-text, #ead4aa);
+  font-family: var(--font);
+  font-size: 18px;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.cm3d-name-input:focus {
+  box-shadow: inset 0 0 0 2px var(--ui-accent, #feae34);
+}
+
+.cm3d-name-input::placeholder {
+  color: var(--ui-muted, #8b9bb4);
+}
+
+.cm3d-tavern {
+  margin: 4px 0 0 52px;
+  font-size: 13px;
+  color: var(--ui-muted, #8b9bb4);
+}
+
+.cm3d-tavern.named {
+  color: var(--ui-accent, #feae34);
+}
+
+.cm3d-problem {
+  margin: 2px 0 0 52px;
+  font-size: 13px;
+  color: #f77622;
+}
+
+.cm3d-problem:empty {
+  display: none;
+}
+
+/* Word tabs: pills, 44 px tall, scroll sideways if they do not fit. */
+.cm3d-tabs {
+  display: flex;
+  gap: 6px;
+  margin: 10px 0 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.cm3d-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.cm3d-tab {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 22px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--ui-lit, #3a4466);
+  color: var(--ui-text, #ead4aa);
+  font-family: var(--font);
+  font-size: 16px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.cm3d-tab.on {
+  background: var(--ui-accent, #feae34);
+  box-shadow: inset 0 1px 0 #fee761;
+  color: var(--ui-line, #181425);
+}
+
+/* Picture tiles: the avatar wearing the piece. */
+.cm3d-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: 8px;
+}
+
+.cm3d-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 2px;
+  min-height: 96px;
+  padding: 4px 4px 6px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ui-cell, #181425);
+  box-shadow: inset 0 0 0 1px var(--ui-lit, #3a4466);
+  color: var(--ui-text, #ead4aa);
+  font-family: var(--font);
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 80ms steps(2);
+}
+
+.cm3d-tile:active {
+  transform: scale(0.96);
+}
+
+.cm3d-tile.selected {
+  background: radial-gradient(circle at 50% 40%, rgba(254, 174, 52, 0.25), var(--ui-cell, #181425) 70%);
+  box-shadow: inset 0 0 0 2px var(--ui-accent, #feae34);
+}
+
+.cm3d-tile-pic {
+  width: 64px;
+  height: 64px;
+  image-rendering: auto;
+  pointer-events: none;
+}
+
+.cm3d-tile-none {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  font-size: 28px;
+  color: var(--ui-muted, #8b9bb4);
+}
+
+.cm3d-tile-name {
+  max-width: 100%;
+  font-size: 13px;
+  line-height: 1.1;
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cm3d-hint {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--ui-muted, #8b9bb4);
+  text-align: center;
+}
+
+.cm3d-colors {
+  margin-top: 10px;
+}
+
+.cm3d-colors .cm3d-label {
+  margin-bottom: 6px;
+}
+
+.cm3d-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.cm3d-swatch {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--sw);
+  box-shadow: inset 0 -5px 0 rgba(24, 20, 37, 0.3), inset 0 3px 0 rgba(255, 255, 255, 0.18), 0 0 0 2px var(--ui-line, #181425);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.cm3d-swatch.selected {
+  box-shadow: inset 0 -5px 0 rgba(24, 20, 37, 0.3), inset 0 3px 0 rgba(255, 255, 255, 0.18), 0 0 0 2px var(--ui-line, #181425), 0 0 0 5px var(--ui-accent, #feae34);
+}
+
+/* Step 2: the room shapes. */
+.cm3d-h2 {
+  margin: 0 0 4px;
+  font-family: var(--font);
+  font-size: 20px;
+  font-weight: 400;
+  color: #fee761;
+}
+
+.cm3d-sub {
+  font-size: 14px;
+  color: var(--ui-muted, #8b9bb4);
+  margin-bottom: 10px;
+}
+
+.cm3d-shapes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+}
+
+.cm3d-shape {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 120px;
+  padding: 8px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--ui-cell, #181425);
+  box-shadow: inset 0 0 0 1px var(--ui-lit, #3a4466);
+  color: var(--ui-text, #ead4aa);
+  font-family: var(--font);
+  font-size: 15px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.cm3d-shape.selected {
+  box-shadow: inset 0 0 0 2px var(--ui-accent, #feae34);
+  color: var(--ui-accent, #feae34);
+}
+
+.cm3d-plan {
+  display: block;
+  image-rendering: pixelated;
+}
+
+/* The footer buttons: always visible under the scrolling part. */
+.cm3d-foot {
+  display: flex;
+  gap: 10px;
+  padding-top: 10px;
+}
+
+.cm3d .cm3d-foot .btn {
+  min-height: 50px;
+  padding: 0 18px;
+  border: 0;
+  border-image: none;
+  border-radius: 25px;
+  background: none;
+  box-shadow: inset 0 0 0 1px var(--ui-lit, #3a4466);
+  color: var(--ui-text, #ead4aa);
+  font-family: var(--font);
+  font-size: 18px;
+  text-shadow: none;
+  cursor: pointer;
+}
+
+.cm3d .cm3d-foot .btn.primary {
+  flex: 1 1 auto;
+  background: var(--ui-accent, #feae34);
+  box-shadow: inset 0 1px 0 #fee761, 0 2px 0 var(--ui-line, #181425);
+  color: var(--ui-line, #181425);
+}
+
+.cm3d .cm3d-foot .btn:active {
+  transform: translateY(1px);
+}
+
+/* ---------- Desktop and wide screens: preview left, panel right ---------- */
+@media (min-width: 760px) and (min-height: 480px) {
+  .cm3d {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(380px, 460px);
+  }
+
+  .cm3d-panel.ui-panel {
+    margin: 16px 16px 16px 0;
+    border-radius: 16px;
+    box-shadow: 0 0 0 1px var(--ui-lit, #3a4466), 0 12px 32px rgba(24, 20, 37, 0.55);
+    padding: 14px 16px 16px;
+  }
+
+  .cm3d-title {
+    font-size: 30px;
+    top: 20px;
+  }
+
+  .cm3d-turns {
+    bottom: 24px;
+  }
+
+  .cm3d-tiles {
+    grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+  }
+
+  .cm3d-tile-pic {
+    width: 76px;
+    height: 76px;
+  }
+}
+
+/* Phone landscape: preview left, panel right, both short. */
+@media (max-height: 479px) and (orientation: landscape) {
+  .cm3d {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 55%);
+  }
+
+  .cm3d-panel.ui-panel {
+    border-radius: 16px 0 0 16px;
+  }
+}
+
+/* ---------- The Avatar panel in the game ---------- */
+.cm3d-avatar-panel .cm3d-mini {
+  position: relative;
+  height: 190px;
+  margin: 0 0 4px;
+  border-radius: 12px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 70% 60% at 50% 35%, rgba(254, 174, 52, 0.22), transparent 75%),
+    var(--ui-cell, #181425);
+}
+
+.cm3d-mini-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6px;
+  text-align: center;
+  font-family: var(--font);
+  font-size: 15px;
+  color: var(--ui-text, #ead4aa);
+  text-shadow: var(--ui-hud-text-shadow);
+  pointer-events: none;
+}
+
+.cm3d-avatar-panel .cm3d-tabs {
+  margin-top: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cm3d-tile {
+    transition: none;
+  }
+}
+
+.cm3d-tile.ranked::after {
+  content: '';
+  width: 20px;
+  height: 4px;
+  margin-top: 2px;
+  border-radius: 2px;
+  background: var(--rank);
+  box-shadow: 0 0 0 1px var(--ui-lit, #3a4466);
+}

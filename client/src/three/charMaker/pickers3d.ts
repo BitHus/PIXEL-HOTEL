@@ -1,0 +1,122 @@
+// 3D character maker: the look pickers, shared by the new-game screen and the Avatar panel. A row of word tabs (Body,
+// Hair, Top, Legs, Shoes, plus Hat and Cloak when one is owned); each tab shows big picture tiles of its pieces (the 3D
+// avatar wearing it, thumbs3d.ts) and one row of colour swatches. Every tap calls onChange at once.
+import { PALETTE, RANK_COLORS, SLOT_FIELD, type AvatarLook } from '@pixel-hotel/shared';
+import { el } from '../../ui/dom.ts';
+import { optionsFor, tabsFor, withPiece, type TabDef } from './lookOptions.ts';
+import { thumbOf, type Crop } from './thumbs3d.ts';
+
+export interface Pickers3d {
+  readonly tabs: HTMLElement;
+  readonly body: HTMLElement;
+  setLook(look: AvatarLook, unlocked?: readonly string[]): void;
+}
+
+const CROP: Record<TabDef['id'], Crop> = { body: 'head', hair: 'head', top: 'body', bottoms: 'legs', shoes: 'legs', hat: 'head', outer: 'body' };
+
+export function createPickers3d(onChange: (look: AvatarLook) => void): Pickers3d {
+  const tabs = el('div', 'cm3d-tabs');
+  tabs.setAttribute('role', 'tablist');
+  const body = el('div', 'cm3d-body');
+  let look: AvatarLook | null = null;
+  let unlocked: readonly string[] = [];
+  let tab: TabDef['id'] = 'body';
+
+  const set = (next: AvatarLook): void => {
+    look = next;
+    draw();
+    onChange(next);
+  };
+
+  const tile = (label: string, selected: boolean, pic: string | null, onPick: () => void, color = ''): HTMLButtonElement => {
+    const b = el('button', `cm3d-tile${selected ? ' selected' : ''}`);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', String(selected));
+    b.setAttribute('aria-label', label);
+    if (pic) {
+      const img = el('img', 'cm3d-tile-pic');
+      img.src = pic;
+      img.alt = '';
+      img.draggable = false;
+      b.appendChild(img);
+    } else b.appendChild(el('span', 'cm3d-tile-none', '–'));
+    const name = el('span', 'cm3d-tile-name', label);
+    b.appendChild(name);
+    // A rarer piece: a small bar in its rank colour (rank colours are too dark for text on the night panel).
+    if (color) {
+      b.classList.add('ranked');
+      b.style.setProperty('--rank', color);
+    }
+    b.addEventListener('click', onPick);
+    return b;
+  };
+
+  const drawTabs = (): void => {
+    tabs.replaceChildren();
+    for (const t of tabsFor(unlocked)) {
+      const b = el('button', `cm3d-tab${t.id === tab ? ' on' : ''}`, t.label);
+      b.type = 'button';
+      b.setAttribute('role', 'tab');
+      b.setAttribute('aria-selected', String(t.id === tab));
+      b.addEventListener('click', () => {
+        tab = t.id;
+        draw();
+      });
+      tabs.appendChild(b);
+    }
+  };
+
+  const draw = (): void => {
+    drawTabs();
+    body.replaceChildren();
+    const l = look;
+    const t = tabsFor(unlocked).find((x) => x.id === tab);
+    if (!l || !t) return;
+    if (t.slot) {
+      const slot = t.slot;
+      const field = SLOT_FIELD[slot];
+      const now = (l[field] as string | undefined) ?? '';
+      const grid = el('div', 'cm3d-tiles');
+      if (t.optional) grid.appendChild(tile('None', now === '', null, () => set(withPiece(l, slot, ''))));
+      for (const o of optionsFor(slot, unlocked)) {
+        const rankColor = o.rank === 'common' ? '' : (PALETTE[RANK_COLORS[o.rank]] ?? '');
+        grid.appendChild(tile(o.name, now === o.id, thumbOf(withPiece(l, slot, o.id), CROP[t.id]), () => set(withPiece(l, slot, o.id)), rankColor));
+      }
+      body.appendChild(grid);
+    }
+    if (t.id === 'body' && t.color) {
+      // Skin: picture tiles of the face in each tone (pick by looking), no swatch row.
+      const { field, list, label } = t.color;
+      const grid = el('div', 'cm3d-tiles');
+      list.forEach((i, n) => grid.appendChild(tile(`${label} ${n + 1}`, l[field] === i, thumbOf({ ...l, [field]: i }, 'head'), () => set({ ...l, [field]: i }))));
+      body.append(grid, el('div', 'cm3d-hint', 'Drag the figure to turn it.'));
+    } else if (t.color) {
+      const { field, list, label } = t.color;
+      const row = el('div', 'cm3d-colors');
+      row.appendChild(el('div', 'cm3d-label', label));
+      const sw = el('div', 'cm3d-swatches');
+      for (const i of list) {
+        const b = el('button', `cm3d-swatch${l[field] === i ? ' selected' : ''}`);
+        b.type = 'button';
+        b.style.setProperty('--sw', PALETTE[i] ?? '#000');
+        b.setAttribute('aria-label', `${label} ${list.indexOf(i) + 1}`);
+        b.setAttribute('aria-pressed', String(l[field] === i));
+        b.addEventListener('click', () => set({ ...l, [field]: i }));
+        sw.appendChild(b);
+      }
+      row.appendChild(sw);
+      body.appendChild(row);
+    }
+  };
+
+  return {
+    tabs,
+    body,
+    setLook(next, u = unlocked) {
+      look = { ...next };
+      unlocked = u;
+      if (!tabsFor(unlocked).some((x) => x.id === tab)) tab = 'body';
+      draw();
+    },
+  };
+}

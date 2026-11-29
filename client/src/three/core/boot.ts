@@ -1,5 +1,6 @@
-// 3D boot: opens the real game (LocalGameAPI, the shared rules) on the 3D page's OWN save (storage3d.ts), makes a default
-// player when the 3D save is new (no character maker yet in 3D) and enters the tavern. The clock is started by main.ts.
+// 3D boot: opens the real game (LocalGameAPI, the shared rules) on the 3D page's OWN save (storage3d.ts). When the 3D save is
+// new it asks `makeChoice` (the 3D character maker, charMaker/) until createPlayer accepts, or makes the default player
+// (tests, no maker). Then it enters the tavern. The clock is started by main.ts.
 import { defaultShape, START_LOOK, type NewPlayerChoice, type RoomState, type Rng } from '@pixel-hotel/shared';
 import { LocalGameAPI } from '../../api/localGameAPI.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
@@ -14,9 +15,17 @@ export interface Game3d {
   room: RoomState;
 }
 
-export async function openGame3d(storage: SaveStorage, now: () => number = Date.now, rng: Rng = Math.random): Promise<Game3d> {
+export async function openGame3d(
+  storage: SaveStorage,
+  now: () => number = Date.now,
+  rng: Rng = Math.random,
+  makeChoice: (() => Promise<NewPlayerChoice>) | null = null,
+): Promise<Game3d> {
   const { api, notice } = LocalGameAPI.open(storage, now, rng);
-  if (await api.needsNewPlayer()) await api.createPlayer(DEFAULT_CHOICE_3D);
+  if (await api.needsNewPlayer()) {
+    if (!makeChoice) await api.createPlayer(DEFAULT_CHOICE_3D);
+    else while (!(await api.createPlayer(await makeChoice())));
+  }
   const p = await api.getPlayer();
   const room = await api.enterRoom(p.shopRoomId);
   return { api, notice, room };

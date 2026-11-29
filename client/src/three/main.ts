@@ -16,6 +16,8 @@ import { BUILD_CELL, type FurnitureItem } from '@pixel-hotel/shared';
 import { browserStorage } from '../api/saveStorage.ts';
 import { createPanels } from '../ui/panels.ts';
 import { setupBuild3d } from './build/build3d.ts';
+import { setupAvatar3d } from './charMaker/avatar3d.ts';
+import { runCharMaker3d } from './charMaker/charMaker3d.ts';
 import { openGame3d } from './core/boot.ts';
 import { createCameraRig } from './core/cameraRig.ts';
 import { createHud } from './core/hud.ts';
@@ -40,7 +42,8 @@ async function start(): Promise<void> {
   const ui = document.getElementById('ui');
   if (!host || !ui) throw new Error('#game or #ui element missing');
 
-  const game = await openGame3d(prefixedStorage(browserStorage()));
+  // A new 3D save opens the 3D character maker first (charMaker/).
+  const game = await openGame3d(prefixedStorage(browserStorage()), Date.now, Math.random, () => runCharMaker3d(ui));
   const { api } = game;
   api.startClock();
   const { room, items, avatars } = game.room;
@@ -134,6 +137,7 @@ async function start(): Promise<void> {
   });
   build.setItems(await api.getItems());
   hud.addButton(build.build.button);
+  setupAvatar3d({ api, ui, panels, me, look: self!.look, addButton: (b) => hud.addBeforeMore(b) });
 
   let catalog: ReturnType<typeof setupCatalog3d> | null = null;
   let invRef: Inventory3d | null = null;
