@@ -88,6 +88,8 @@ export interface DungeonMap {
   roomInfo?: RoomInfo[];
   /** MG-3: the dig mine's cave (the blocks there are diggable: see DungeonRun.dig). */
   dig?: boolean;
+  /** J5: the dig mine's cave type per room (mineCaves.json ids, same order as rooms; the client may light them). Old runs have none. */
+  caveTypes?: string[];
 }
 
 /** A cave-in tile of the dig mine: armed (looks cracked-free), cracking (the tell, DIG_CAVEIN_TELL_MS), fallen (done). */
@@ -115,6 +117,8 @@ export interface DigState {
   rev: number;
   /** Blaster: the swings made this visit (every Nth also breaks the stone and dirt around). */
   swings?: number;
+  /** J6: the run time (ms) this depth began (the portal pity timer counts from it). Missing = 0 (depth 1, or an older saved run). */
+  enteredMs?: number;
 }
 
 export interface Enemy {
@@ -229,6 +233,8 @@ export interface RunPlayer {
   hitCount?: number;
   /** False while still standing on the exit after choosing 'stay'. */
   exitArmed: boolean;
+  /** J6 Rope up: the run time (ms) the rope channel ends and the visit is banked; missing or null = not roping up. */
+  ropeUpAt?: number | null;
 }
 
 /** 'exit_choice' pauses the run until choose_exit; 'dead' and 'left' end it. */
@@ -266,6 +272,9 @@ export type RunEvent =
   | { t: 'cave_crack'; cell: number }
   | { t: 'cave_in'; cell: number; damage: number }
   | { t: 'lantern_out' }
+  /** J6 Rope up: the channel started (ends at run time endsAt), or broke (hurt, or a new walk / dig / hit). Done = the usual 'left'. */
+  | { t: 'rope_start'; endsAt: number }
+  | { t: 'rope_broken'; why: 'hurt' | 'moved' }
   | { t: 'died' }
   | { t: 'left' };
 
@@ -327,6 +336,8 @@ export type DungeonInput =
   | { t: 'click_dig'; c: number; r: number }
   /** The mine: walk out now with everything (always allowed). */
   | { t: 'leave' }
+  /** J6: the dig mine's safe way out from anywhere: a ROPE_UP_MS channel (damage or a new walk breaks it), then it banks everything. */
+  | { t: 'rope_up' }
   /** The crypt (hook b): give up the run now. It counts like a defeat (the bag and half the run gold are lost; the wallet and xp are safe). */
   | { t: 'abandon' }
   | { t: 'drink_potion' }

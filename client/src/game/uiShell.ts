@@ -5,7 +5,7 @@ import { EMOTE_MS, GEMS_GAIN_ID, bagGains, worldToScreen, type Point, HINTS, DUN
 import { cloudConfig } from '../api/cloudSave.ts';
 import { reduceShakeOn } from '../api/prefs.ts';
 import { createEmoteButton } from '../ui/emoteButton.ts';
-import { createNameTag } from '../ui/nameTag.ts';
+import { createNameTag, ordersStripAvoid } from '../ui/nameTag.ts';
 import { createDebugLabel } from '../ui/debugLabel.ts';
 import { createBlockersButton } from '../ui/blockersButton.ts';
 import { createPanels } from '../ui/panels.ts';
@@ -86,7 +86,7 @@ export async function setupUiShell(g: G3) {
       emote.setActive(kind);
     });
   });
-  const nameTag = createNameTag(ui, prefs.nameTags);
+  const nameTag = createNameTag(ui, prefs.nameTags, ordersStripAvoid());
   // The quest button: shows the current quest again. Hidden without a quest; selected while the quest shows; glowing while a quest is going but its box is closed.
   // DECLUTTER: Quests, Worlds and Emote stand in the More grid (data-more-label); the column keeps Catalog, Build, Dungeon, More.
   const questButton = iconButton('quest', 'Quests: daily, events, achievements', () => panels.toggle('quests'), 'quest-btn room-only');

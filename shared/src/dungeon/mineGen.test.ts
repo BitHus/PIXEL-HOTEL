@@ -21,17 +21,17 @@ describe('generateDigMine', () => {
     expect(generateDigMine(42, 2).dig.kinds).not.toEqual(a.dig.kinds);
   });
 
-  it('golden seed 1234, depth 1: the cave keeps its shape (repin only when generation changes on purpose)', () => {
+  it('golden seed 1234, depth 1: the cave keeps its shape (repin only when generation changes on purpose; repinned for J5 caves)', () => {
     const p = generateDigMine(1234, 1);
     const counts: Record<string, number> = {};
     for (const k of p.dig.kinds) counts[k || 'open'] = (counts[k || 'open'] ?? 0) + 1;
     expect({ spawn: p.map.spawn, exit: p.map.exit, pockets: p.pockets.length, enemies: p.enemies.length, hazards: p.dig.hazards.length, counts }).toEqual({
-      spawn: { x: 592, y: 240 },
-      exit: { c: 37, r: 56 },
+      spawn: { x: 752, y: 272 },
+      exit: { c: 36, r: 57 },
       pockets: 4,
-      enemies: 4,
-      hazards: 5,
-      counts: { bedrock: 220, dirt: 82, clay: 56, stone: 2543, open: 75, copper: 43, iron: 24, coal: 29 },
+      enemies: 3,
+      hazards: 2,
+      counts: { bedrock: 220, dirt: 84, clay: 56, stone: 2458, coal: 30, copper: 31, open: 170, iron: 23 },
     });
   });
 

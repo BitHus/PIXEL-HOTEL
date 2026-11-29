@@ -9,8 +9,12 @@ import {
   DIG_FILLER_DROP_CHANCE,
   DIG_QUEUE_MS,
   DIG_REACH_PX,
+  DIG_ROWS,
   DUNGEON_BLOCK,
   DUNGEON_TICK_MS,
+  PORTAL_HINT_BLOCKS,
+  PORTAL_PITY_MS,
+  ROPE_UP_MS,
 } from '../config.ts';
 import { findPath, type NavGrid } from '../nav.ts';
 import { rngInt } from '../rng.ts';
@@ -225,6 +229,69 @@ export function glintingCells(r: DungeonRun): number[] {
   if (!d) return [];
   const reach = glintBlocksOf(r.player.skill) * DUNGEON_BLOCK;
   return d.rare.filter((cell) => dist(r.player, digCellCenter(cell)) <= reach);
+}
+
+/** J6: what the portal hint shows: `near` 0..1 (hum volume and arrow strength; 1 = on the portal), whether the HUD edge arrow
+ *  shows, whether the pity timer has run out, and the unit direction from the player to the portal. */
+export interface PortalHint {
+  near: number;
+  showArrow: boolean;
+  pity: boolean;
+  dx: number;
+  dy: number;
+}
+
+/** J6 portal hint, pure: within `radiusBlocks` of the exit the hum and the arrow grow as the player gets closer (monotone); after
+ *  PORTAL_PITY_MS on the depth the radius covers the whole cave and the arrow always shows. */
+export function portalHint(player: { x: number; y: number }, exit: { c: number; r: number }, elapsedMs: number, radiusBlocks = PORTAL_HINT_BLOCKS): PortalHint {
+  const at = blockCenter(exit.c, exit.r);
+  const ex = at.x - player.x;
+  const ey = at.y - player.y;
+  const len = Math.hypot(ex, ey);
+  const blocks = len / DUNGEON_BLOCK;
+  const pity = elapsedMs >= PORTAL_PITY_MS;
+  const radius = pity ? Math.max(radiusBlocks, Math.hypot(DIG_COLS, DIG_ROWS)) : radiusBlocks;
+  const near = radius <= 0 ? 0 : Math.max(0, Math.min(1, 1 - blocks / radius));
+  return { near, showArrow: pity || blocks <= radius, pity, dx: len > 0 ? ex / len : 0, dy: len > 0 ? ey / len : 0 };
+}
+
+/** The portal hint of a dig run right now (null outside the dig mine); the pity timer counts from the depth's start. */
+export function runPortalHint(r: DungeonRun): PortalHint | null {
+  if (!r.dig || r.map.exit.c < 0) return null;
+  return portalHint(r.player, r.map.exit, r.timeMs - (r.dig.enteredMs ?? 0));
+}
+
+/** J6 Rope up: starts the channel (dig mine, active, not already roping): the player stops; ROPE_UP_MS later the visit is banked. */
+export function ropeUpInput(r: DungeonRun, now: number): void {
+  const p = r.player;
+  if (!r.dig || r.status !== 'active' || p.ropeUpAt != null) return;
+  p.ropeUpAt = now + ROPE_UP_MS;
+  p.path = [];
+  p.targetDig = null;
+  p.pendingDig = false;
+  p.targetEnemyId = null;
+  p.pendingHit = false;
+  r.events.push({ t: 'rope_start', endsAt: p.ropeUpAt });
+}
+
+/** J6: a walk, dig or hit while roping up breaks the rope (the input itself still goes on). */
+export function ropeUpBreak(r: DungeonRun, why: 'hurt' | 'moved'): void {
+  if (r.player.ropeUpAt == null) return;
+  r.player.ropeUpAt = null;
+  r.events.push({ t: 'rope_broken', why });
+}
+
+/** J6: one tick of the rope: damage this tick (hp below `hpBefore`) breaks it; else at its end time it is done (true = leave now). */
+export function ropeUpTick(r: DungeonRun, hpBefore: number): boolean {
+  const p = r.player;
+  if (p.ropeUpAt == null) return false;
+  if (p.hp < hpBefore) {
+    ropeUpBreak(r, 'hurt');
+    return false;
+  }
+  if (r.timeMs < p.ropeUpAt) return false;
+  p.ropeUpAt = null;
+  return true;
 }
 
 /** Treasure sense (crypt): closed chests within the chest glint radius shine through the dark (none without the skill). */

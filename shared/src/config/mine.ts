@@ -87,3 +87,27 @@ export const DIG_HITSTOP_RARE_MS = 40;
 /** How far the lantern shows the cave around the player (blocks) before light skills, and how far a rare block glints before ore-sense skills. */
 export const DIG_LIGHT_BLOCKS = 7;
 export const DIG_GLINT_BLOCKS = 3;
+
+// ---------- J5 caves and J6 portal exit (docs/PLAN-OB-REWORK.md 3.2, 3.4) ----------
+/** Caves: inside each chamber's oval a cell starts open with this chance, then DIG_CAVE_SMOOTH passes of the 4-5 rule (seeded). */
+export const DIG_CAVE_FILL = 0.62;
+export const DIG_CAVE_SMOOTH = 2;
+/** A cave smaller than this many cells is filled back with stone (the spawn cave always stays). */
+export const DIG_CAVE_MIN_CELLS = 8;
+/** Cave rolls per floor until the count is within DIG_POCKETS_MIN..MAX and a cave lies DIG_EXIT_MIN_DIST from the spawn (seeded); then a plain fallback cave is carved. */
+export const DIG_CAVE_TRIES = 6;
+/** Every cave joins the network by a tunnel to the nearest joined cave; a tunnel keeps a PLUG of this many solid blocks to dig. */
+export const DIG_TUNNEL_PLUG_MIN = 1;
+export const DIG_TUNNEL_PLUG_MAX = 4;
+/** A tunnel step goes sideways with this chance (organic, not straight). */
+export const DIG_TUNNEL_WIGGLE = 0.25;
+/** Reachability gate (tests): every cave is at most this many solid blocks of digging from the spawn. */
+export const DIG_CAVE_DIG_MAX = 32;
+/** J6: the exit portal stands on a cave cell whose dig distance from the spawn is at least this share of the farthest cave cell. */
+export const PORTAL_FAR_FRAC = 0.6;
+/** J6 hint: the hum and the HUD edge arrow show within this many blocks of the portal (OWNER OPEN). */
+export const PORTAL_HINT_BLOCKS = 20;
+/** J6 pity: after this long on one depth the hint covers the whole cave and the arrow always shows (OWNER OPEN: 6 min). */
+export const PORTAL_PITY_MS = 360_000;
+/** J6 Rope up: a channel of this many ms anywhere in the mine; damage or a new walk/dig breaks it; it banks everything (no loss) and ends the visit (OWNER OPEN). */
+export const ROPE_UP_MS = 3000;

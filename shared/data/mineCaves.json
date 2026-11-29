@@ -1,0 +1,8 @@
+[
+  {"id": "entry", "name": "Mine entrance", "minDepth": 1, "weight": 0, "size": [6, 8], "fill": 0.7, "blockMix": {}, "mobs": [0, 0], "caveins": [0, 0], "light": "normal"},
+  {"id": "echo_hall", "name": "Echo Hall", "minDepth": 1, "weight": 3, "size": [9, 13], "fill": 0.66, "blockMix": {}, "mobs": [0, 1], "caveins": [0, 1], "light": "dim"},
+  {"id": "mushroom_grotto", "name": "Mushroom Grotto", "minDepth": 1, "weight": 3, "size": [6, 9], "blockMix": {"dirt": 2}, "mobs": [1, 2], "mobKinds": ["slime"], "caveins": [0, 1], "light": "glow"},
+  {"id": "collapsed_gallery", "name": "Collapsed Gallery", "minDepth": 2, "weight": 2, "size": [7, 11], "blockMix": {"coal": 3}, "mobs": [0, 1], "caveins": [2, 3], "light": "dim"},
+  {"id": "crystal_vault", "name": "Crystal Vault", "minDepth": 3, "weight": 1, "size": [6, 8], "blockMix": {"iron": 2, "mithril": 1}, "mobs": [0, 1], "mobKinds": ["bat"], "caveins": [0, 0], "light": "glow"},
+  {"id": "flooded_pocket", "name": "Flooded Pocket", "minDepth": 2, "weight": 2, "size": [5, 7], "blockMix": {"clay": 2}, "mobs": [0, 0], "caveins": [0, 1], "light": "dark"}
+]

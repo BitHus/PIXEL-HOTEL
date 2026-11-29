@@ -7,6 +7,7 @@ export * from './step.ts';
 export * from './bank.ts';
 export * from './mineBlocks.ts';
 export * from './mineGen.ts';
-export { digCellCenter, digHitProgress, digHoldReady, glintingCells, glintingChests, type DigHooks } from './mineStep.ts';
+export { digCellCenter, digHitProgress, digHoldReady, glintingCells, glintingChests, portalHint, runPortalHint, type DigHooks, type PortalHint } from './mineStep.ts';
+export { getMineCave, MINE_CAVES, type CaveLight, type MineCaveType } from './mineCaves.ts';
 export * from './placement.ts';
 export { isSolidProp, SOLID_PROPS } from './themes.ts';

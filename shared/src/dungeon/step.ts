@@ -55,7 +55,7 @@ import { findPath, lineOfSight, type NavGrid } from '../nav.ts';
 import { rngInt } from '../rng.ts';
 import type { Rank, FoodId, Point, Rng } from '../types.ts';
 import { generateFloor, makeEnemy } from './generate.ts';
-import { digAfterWalk, digHazardTick, digInput, digWalkTarget, type DigHooks } from './mineStep.ts';
+import { digAfterWalk, digHazardTick, digInput, digWalkTarget, ropeUpBreak, ropeUpInput, ropeUpTick, type DigHooks } from './mineStep.ts';
 import { generateDigMine } from './mineGen.ts';
 import { blockAt, dungeonNavGrid, onFloor } from './grid.ts';
 import { getLootTable, rollLoot, type EnemyTableId, type Loot } from './loot.ts';
@@ -144,8 +144,12 @@ function applyInput(r: DungeonRun, input: DungeonInput, rng: Rng): void {
   }
   if (r.status !== 'active') return;
   const grid = dungeonNavGrid(r.map);
+  // J6: walking, digging or hitting breaks a rope-up channel.
+  if (input.t === 'click_point' || input.t === 'click_dig' || input.t === 'click_enemy' || input.t === 'click_rock') ropeUpBreak(r, 'moved');
   if (input.t === 'leave') {
     if (r.place === 'mine') leave(r);
+  } else if (input.t === 'rope_up') {
+    ropeUpInput(r, now);
   } else if (input.t === 'abandon') {
     if (r.place === 'crypt') die(r);
   } else if (input.t === 'click_point') {
@@ -499,7 +503,7 @@ function deeper(r: DungeonRun): void {
   sweepDrops(r);
   const digPlan = r.dig ? generateDigMine(r.seed, r.floor + 1) : null;
   const plan = digPlan ?? generateFloor(r.seed, r.floor + 1, r.round);
-  if (digPlan) r.dig = digPlan.dig;
+  if (digPlan) r.dig = { ...digPlan.dig, enteredMs: r.timeMs }; // J6: the portal pity timer starts with the depth
   const p = r.player;
   r.floor += 1;
   r.map = plan.map;
@@ -516,6 +520,7 @@ function deeper(r: DungeonRun): void {
   p.targetEnemyId = null;
   p.pendingHit = false;
   p.exitArmed = true;
+  p.ropeUpAt = null;
   r.status = 'active';
   r.events.push({ t: 'stairs', floor: r.floor, healed });
 }
@@ -545,6 +550,7 @@ function tick(r: DungeonRun, rng: Rng): void {
   r.timeMs += TICK;
   const now = r.timeMs;
   const p = r.player;
+  const hpBefore = p.hp;
   let grid = dungeonNavGrid(r.map);
 
   // The mine's lantern: when it goes out the player walks out with everything.
@@ -635,6 +641,9 @@ function tick(r: DungeonRun, rng: Rng): void {
       return;
     }
   }
+
+  // J6 Rope up: damage this tick breaks it; done = out with everything (no loss, no exit xp).
+  if (ropeUpTick(r, hpBefore)) leave(r);
 }
 
 function enemyTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
