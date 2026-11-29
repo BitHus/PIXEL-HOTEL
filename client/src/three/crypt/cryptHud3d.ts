@@ -1,0 +1,80 @@
+// 3D crypt HUD (HTML over the canvas, no frames on the permanent HUD): floor and hp top-left, the 2D run bar (ui/runBar.ts: bag,
+// gold, gems, potion Q, food E, Abandon) at the bottom, and floating damage text that follows its world point. Buttons only call hooks.
+import './crypt3d.css';
+import type { DungeonRun } from '@pixel-hotel/shared';
+import { el } from '../../ui/dom.ts';
+import { createRunBar } from '../../ui/runBar.ts';
+
+export type FloatKind = 'dmg' | 'hurt' | 'heal' | 'miss' | 'xp';
+
+interface Float {
+  node: HTMLElement;
+  at: () => { x: number; y: number } | null;
+  age: number;
+}
+
+export interface CryptHud3d {
+  show(on: boolean): void;
+  refresh(run: DungeonRun): void;
+  /** Floating text over a world point (`at` gives its screen point each frame; null = it is gone). */
+  float(text: string, kind: FloatKind, at: () => { x: number; y: number } | null): void;
+  update(dtS: number): void;
+}
+
+const FLOAT_S = 0.9;
+
+export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): void; abandon(): void }): CryptHud3d {
+  const top = el('div', 'crypt3d-top');
+  const floor = el('div', 'crypt3d-floor');
+  const hpBar = el('div', 'crypt3d-hp');
+  const hpFill = el('div', 'crypt3d-hp-fill');
+  const hpText = el('span', 'crypt3d-hp-text');
+  hpBar.append(hpFill, hpText);
+  top.append(floor, hpBar);
+  top.hidden = true;
+  const layer = el('div', 'crypt3d-floats');
+  ui.append(top, layer);
+  const bar = createRunBar(ui, h.potion, h.eat, () => {}, h.abandon);
+  const floats: Float[] = [];
+
+  return {
+    show(on) {
+      top.hidden = !on;
+      layer.hidden = !on;
+      bar.setHidden(!on);
+      document.body.classList.toggle('in-crypt3d', on);
+      if (!on) {
+        for (const f of floats) f.node.remove();
+        floats.length = 0;
+      }
+    },
+    refresh(run) {
+      const p = run.player;
+      floor.textContent = run.maxFloors > 1 ? `Crypt floor ${run.floor} / ${run.maxFloors}` : 'The crypt';
+      hpFill.style.width = `${Math.max(0, Math.min(1, p.hp / p.maxHp)) * 100}%`;
+      hpBar.classList.toggle('low', p.hp <= p.maxHp * 0.3);
+      hpText.textContent = `${Math.max(0, p.hp)} / ${p.maxHp}`;
+      bar.refresh(run);
+    },
+    float(text, kind, at) {
+      const node = el('div', `crypt3d-float ${kind}`, text);
+      layer.append(node);
+      floats.push({ node, at, age: 0 });
+    },
+    update(dtS) {
+      for (let i = floats.length - 1; i >= 0; i--) {
+        const f = floats[i]!;
+        f.age += dtS;
+        const p = f.at();
+        if (!p || f.age > FLOAT_S) {
+          f.node.remove();
+          floats.splice(i, 1);
+          continue;
+        }
+        const k = f.age / FLOAT_S;
+        f.node.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y - 10 - k * 34)}px) translate(-50%, -100%) scale(${k < 0.15 ? 0.7 + k * 3 : 1})`;
+        f.node.style.opacity = String(k > 0.6 ? 1 - (k - 0.6) / 0.4 : 1);
+      }
+    },
+  };
+}

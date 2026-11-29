@@ -1,0 +1,84 @@
+/* 3D dig mine HUD (client/src/three/mine/mineHud3d.ts). Frameless outline text on the permanent HUD; the room HUD hides in the mine. */
+body.in-mine3d .hud3d-col,
+body.in-mine3d .hud3d-info,
+body.in-mine3d .hotbar,
+body.in-mine3d .orders-strip,
+body.in-mine3d .pour-hint,
+body.in-mine3d .first-ten,
+body.in-mine3d .guide-pointer {
+  display: none !important;
+}
+
+.mine3d-top {
+  position: absolute;
+  left: var(--edge, 10px);
+  top: var(--edge, 10px);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  pointer-events: none;
+  font-family: var(--font);
+  color: #fff;
+  text-shadow: 1px 1px 0 #181425, -1px 1px 0 #181425, 1px -1px 0 #181425, -1px -1px 0 #181425;
+  z-index: 5;
+}
+
+.mine3d-depth {
+  font-size: var(--fs-md, 16px);
+}
+
+.mine3d-hp,
+.mine3d-rope {
+  position: relative;
+  width: 150px;
+  height: 16px;
+  border-radius: 8px;
+  background: rgba(24, 20, 37, 0.75);
+  overflow: hidden;
+}
+
+.mine3d-hp-fill {
+  height: 100%;
+  background: #3e8948;
+  transition: width 0.2s;
+}
+
+.mine3d-hp.low .mine3d-hp-fill {
+  background: #e43b44;
+}
+
+.mine3d-hp-text,
+.mine3d-rope-text {
+  position: absolute;
+  inset: 0;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.mine3d-rope-fill {
+  height: 100%;
+  background: #feae34;
+}
+
+.mine3d-arrow {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 36px;
+  height: 36px;
+  pointer-events: none;
+  z-index: 5;
+  transform-origin: 18px 18px;
+}
+
+.mine3d-arrow::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  border-top: 12px solid transparent;
+  border-bottom: 12px solid transparent;
+  border-left: 24px solid #b55088;
+  filter: drop-shadow(0 0 6px #f6757a);
+}

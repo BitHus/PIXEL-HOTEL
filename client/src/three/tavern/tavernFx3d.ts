@@ -1,6 +1,7 @@
 // 3D tavern effects (no rules): a bobbing "ready" gem over a stove or barrel whose batch waits (shared machineStates), a soft glow
 // over one that is busy, and coins that pop up where a guest paid.
 import * as THREE from 'three';
+import { audio3d } from '../audio/audio3d.ts';
 import { machineStates, type MachineState, type Point, type TavernView } from '@pixel-hotel/shared';
 import { mat, U } from '../kit.ts';
 import type { RoomView3d } from '../room/roomView.ts';
@@ -34,6 +35,7 @@ export class TavernFx3d {
   setMachines(view: TavernView, now: number): void {
     if (!this.shown) return;
     const states = machineStates(view, now);
+    audio3d.readyMachines(states);
     for (const [uid, m] of this.marks) {
       if (states.get(uid) === m.state) continue;
       this.scene.remove(m.mesh);

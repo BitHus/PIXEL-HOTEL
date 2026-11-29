@@ -8,6 +8,7 @@ import {
   bobberState, CHOP_REACH_PX, FISH_TICK_MS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS,
   treeAnchor, treeAt, treeStand, type FishInput, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type Rank, type Room,
 } from '@pixel-hotel/shared';
+import { audio3d } from '../audio/audio3d.ts';
 import { HoldControl } from '../../input/holdControl.ts';
 import { createFishBar, type ReelView } from '../../ui/fishBar.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
@@ -124,6 +125,7 @@ export function setupLake3d(h: Lake3dHooks) {
     }
     me.c.face(yawTo(me.pos, treeAnchor(i)));
     me.c.hold('axe');
+    audio3d.sfx(r.kind === 'felled' ? 'treeFall' : 'chop');
     axeUntil = performance.now() + AXE_MS;
     const t = trees[i]!;
     t.shake = SHAKE_MS;
@@ -227,6 +229,7 @@ export function setupLake3d(h: Lake3dHooks) {
     bar.show(true);
     bar.set('wait', 'common');
     me.c.hold('rod');
+    audio3d.sfx('cast');
     me.follow(plan.path, () => {
       if (my !== gen) return;
       me.c.face(yawTo(plan.spot, plan.bobber));
@@ -235,6 +238,7 @@ export function setupLake3d(h: Lake3dHooks) {
         casting = false;
         if (!s) return endFishing();
         session = s;
+        audio3d.sfx('splash');
         acc = 0;
         queue = [];
         prevReel = null;
@@ -264,9 +268,11 @@ export function setupLake3d(h: Lake3dHooks) {
       prevReel = curReel ?? { fishPos: s.fishPos, boxPos: s.boxPos, boxSize: s.boxSize, fill: s.fill };
       curReel = { fishPos: s.fishPos, boxPos: s.boxPos, boxSize: s.boxSize, fill: s.fill };
       curAt = performance.now();
+      audio3d.reel(s.fill);
     }
     if (s.phase !== 'reel') bar.set(s.phase, s.rank);
     for (const e of s.events) {
+      audio3d.fish(e.t);
       if (e.t === 'bite') {
         ringAge = 0;
         try {
@@ -287,6 +293,7 @@ export function setupLake3d(h: Lake3dHooks) {
       const size = caught.cm !== null ? ` ${caught.cm} cm` : '';
       toast(`Caught: ${type.name}${size}${caught.record && caught.cm !== null ? ' (a new record!)' : ''}`);
       me.c.gesture('cheer', 900);
+      audio3d.sfx('catch');
       h.afterChange();
     }
     endFishing();

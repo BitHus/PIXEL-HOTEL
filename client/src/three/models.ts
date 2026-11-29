@@ -10,14 +10,15 @@ import { KITCHEN_MODELS, KITCHEN_SURFACES } from './models/kitchen.ts';
 import { HOME_MODELS, HOME_SURFACES } from './models/home.ts';
 import { WALL_MODELS } from './models/wall.ts';
 import { OUTDOOR_MODELS, OUTDOOR_SURFACES } from './models/outdoor.ts';
+import { CANDY_MODELS, CANDY_SURFACES } from './models/candy.ts';
 
 export { barrel } from './models/barrel.ts';
 
 /** The top of every surface piece in units (what onSurface items stand on). */
-export const SURFACE_Y: Record<string, number> = { ...TAVERN_SURFACES, ...KITCHEN_SURFACES, ...HOME_SURFACES, ...OUTDOOR_SURFACES };
+export const SURFACE_Y: Record<string, number> = { ...TAVERN_SURFACES, ...KITCHEN_SURFACES, ...HOME_SURFACES, ...OUTDOOR_SURFACES, ...CANDY_SURFACES };
 
 /** Every hand-made model by furniture type id. */
-export const HAND_MADE: Record<string, Build> = { ...TAVERN_MODELS, ...KITCHEN_MODELS, ...HOME_MODELS, ...WALL_MODELS, ...OUTDOOR_MODELS };
+export const HAND_MADE: Record<string, Build> = { ...TAVERN_MODELS, ...KITCHEN_MODELS, ...HOME_MODELS, ...WALL_MODELS, ...OUTDOOR_MODELS, ...CANDY_MODELS };
 
 /** Builds the model for a furniture type (footprint in world px, as in the data). */
 export function furnitureModel(typeId: string, wPx: number, dPx: number): THREE.Group {

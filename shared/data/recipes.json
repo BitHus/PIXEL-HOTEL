@@ -34,5 +34,17 @@
   {"id": "glass_cabinet", "makes": "glass_cabinet", "makesKind": "furniture", "station": "carpentry", "inputs": {"glass": 4, "planks": 4}},
   {"id": "brick_pillar", "makes": "brick_pillar", "makesKind": "furniture", "station": "carpentry", "inputs": {"brick": 4, "stone": 1}},
   {"id": "spice_bundle", "makes": "spice_bundle", "makesKind": "furniture", "inputs": {"wood": 1, "cloth": 1, "turnip": 2}},
-  {"id": "antler_mount", "makes": "antler_mount", "makesKind": "furniture", "inputs": {"bone": 6, "wood": 2}}
+  {"id": "antler_mount", "makes": "antler_mount", "makesKind": "furniture", "inputs": {"bone": 6, "wood": 2}},
+  {"id": "jelly_settle", "makes": "jelly_settle", "makesKind": "furniture", "inputs": {"slime_gel": 6, "cloth": 2}},
+  {"id": "gumball_chair", "makes": "gumball_chair", "makesKind": "furniture", "inputs": {"slime_gel": 4, "wood": 3}},
+  {"id": "gumdrop_lamp", "makes": "gumdrop_lamp", "makesKind": "furniture", "inputs": {"sticky_core": 1, "slime_gel": 2, "wood": 2}},
+  {"id": "glazed_table", "makes": "glazed_table", "makesKind": "furniture", "inputs": {"sticky_core": 1, "slime_gel": 2, "wood": 4}},
+  {"id": "swirl_rug", "makes": "swirl_rug", "makesKind": "furniture", "inputs": {"cloth": 4, "slime_gel": 2}},
+  {"id": "sugarglass_vase", "makes": "sugarglass_vase", "makesKind": "furniture", "inputs": {"crystal": 1, "slime_gel": 3}},
+  {"id": "twin_lanterns", "makes": "twin_lanterns", "makesKind": "furniture", "inputs": {"crystal": 1, "sticky_core": 1, "wood": 2}},
+  {"id": "bonbon_shelf", "makes": "bonbon_shelf", "makesKind": "furniture", "inputs": {"royal_jelly": 1, "slime_gel": 3, "wood": 6}},
+  {"id": "lollipop_lamp", "makes": "lollipop_lamp", "makesKind": "furniture", "inputs": {"royal_jelly": 1, "crystal": 1, "slime_gel": 2}},
+  {"id": "sweetheart_settle", "makes": "sweetheart_settle", "makesKind": "furniture", "inputs": {"royal_jelly": 1, "sticky_core": 1, "cloth": 4}},
+  {"id": "table_for_two", "makes": "table_for_two", "makesKind": "furniture", "inputs": {"royal_jelly": 1, "sticky_core": 1, "slime_gel": 2, "wood": 6}},
+  {"id": "grand_jelly_throne", "makes": "grand_jelly_throne", "makesKind": "furniture", "inputs": {"slime_crown": 1, "royal_jelly": 2, "cloth": 6}}
 ]

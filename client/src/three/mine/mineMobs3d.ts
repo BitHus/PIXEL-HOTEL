@@ -1,0 +1,247 @@
+// 3D dig mine life: the enemies (chunky original slime and bat models, eased to their run positions, a white flash on the wind-up, a
+// squash when hit, a poof when killed), the ground drops (OB-8 run.drops: a chunk of the item's colour on a rank ring, the pop arc from
+// shared popHeight, flying into the avatar on pickup) and the gem piles. Draws only: positions come from the run (shared/ rules).
+import * as THREE from 'three';
+import { DUNGEON_BLOCK, getMaterialType, PALETTE, popHeight, RANK_COLORS, type DungeonRun, type Enemy, type Rank } from '@pixel-hotel/shared';
+import { ball, box, hex, mat } from '../kit.ts';
+
+const U = DUNGEON_BLOCK;
+
+interface MobView {
+  root: THREE.Group;
+  body: THREE.Object3D;
+  wings: THREE.Object3D[];
+  flashMat: THREE.MeshStandardMaterial;
+  x: number;
+  z: number;
+  hitAt: number;
+  kind: string;
+}
+
+interface DropView {
+  root: THREE.Group;
+  x: number;
+  z: number;
+  /** Flying into the avatar after pickup: 0..1, or -1 while on the ground. */
+  fly: number;
+}
+
+function slimeModel(): { root: THREE.Group; body: THREE.Object3D; wings: THREE.Object3D[]; flashMat: THREE.MeshStandardMaterial } {
+  const root = new THREE.Group();
+  const flashMat = new THREE.MeshStandardMaterial({ color: hex('lime'), roughness: 0.35, transparent: true, opacity: 0.92, emissive: new THREE.Color(0) });
+  const body = new THREE.Group();
+  const blob = ball(body, 0.34, flashMat, 0, 0.26, 0, 2);
+  blob.scale.set(1, 0.78, 1);
+  ball(body, 0.12, mat('green'), 0, 0.12, 0, 1).scale.set(2.2, 0.5, 2.2);
+  for (const sx of [-0.12, 0.12]) {
+    ball(body, 0.065, mat('white'), sx, 0.34, 0.26, 1);
+    ball(body, 0.035, mat('ink'), sx, 0.34, 0.31, 1);
+  }
+  root.add(body);
+  return { root, body, wings: [], flashMat };
+}
+
+function batModel(): { root: THREE.Group; body: THREE.Object3D; wings: THREE.Object3D[]; flashMat: THREE.MeshStandardMaterial } {
+  const root = new THREE.Group();
+  const flashMat = new THREE.MeshStandardMaterial({ color: hex('plum'), roughness: 0.8, emissive: new THREE.Color(0) });
+  const body = new THREE.Group();
+  body.position.y = 0.9;
+  ball(body, 0.18, flashMat, 0, 0, 0, 1);
+  for (const sx of [-0.09, 0.09]) {
+    box(body, 0.06, 0.12, 0.05, flashMat, sx, 0.18, 0, 0.01);
+    ball(body, 0.035, mat('red', 1.5), sx, 0.04, 0.15, 0);
+  }
+  const wings: THREE.Object3D[] = [];
+  for (const side of [-1, 1]) {
+    const pivot = new THREE.Group();
+    pivot.position.x = side * 0.14;
+    box(pivot, 0.4, 0.03, 0.26, mat('dusk'), side * 0.2, 0, 0, 0.01);
+    body.add(pivot);
+    wings.push(pivot);
+  }
+  root.add(body);
+  // A soft shadow on the floor so a flying bat reads where it is.
+  const shade = new THREE.Mesh(new THREE.CircleGeometry(0.2, 12).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
+  shade.position.y = 0.02;
+  root.add(shade);
+  return { root, body, wings, flashMat };
+}
+
+const rankColor = (rank: Rank): string => PALETTE[RANK_COLORS[rank]] ?? '#ffffff';
+
+function dropModel(item: string, rank: Rank): THREE.Group {
+  const g = new THREE.Group();
+  let color = hex('steel');
+  if (item === 'gold') color = hex('gold');
+  else if (item === 'gem') color = hex('cyan');
+  else {
+    try {
+      const c = getMaterialType(item as never).color;
+      if (c) color = new THREE.Color(c).getStyle();
+    } catch {
+      /* an id the client does not know: the plain chunk */
+    }
+  }
+  const chunk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.12, 0), new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.2, emissive: new THREE.Color(color), emissiveIntensity: 0.25 }));
+  chunk.position.y = 0.14;
+  chunk.name = 'chunk';
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.2, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: rankColor(rank), transparent: true, opacity: rank === 'common' ? 0.35 : 0.8, depthWrite: false }));
+  ring.position.y = 0.02;
+  g.add(chunk, ring);
+  return g;
+}
+
+export class MineMobs3d {
+  readonly group = new THREE.Group();
+  private readonly mobs = new Map<number, MobView>();
+  private readonly drops = new Map<number, DropView>();
+  private readonly gems = new Map<number, THREE.Object3D>();
+  private readonly poofs: { mesh: THREE.Mesh; age: number }[] = [];
+  private now = 0;
+
+  constructor(parent: THREE.Object3D) {
+    parent.add(this.group);
+  }
+
+  /** Clears everything (a new floor or the end of the visit). */
+  clear(): void {
+    for (const v of this.mobs.values()) this.group.remove(v.root);
+    for (const v of this.drops.values()) this.group.remove(v.root);
+    for (const g of this.gems.values()) this.group.remove(g);
+    this.mobs.clear();
+    this.drops.clear();
+    this.gems.clear();
+  }
+
+  /** An enemy was hit (squash) or killed (a poof where it stood). */
+  hit(id: number): void {
+    const v = this.mobs.get(id);
+    if (v) v.hitAt = this.now;
+  }
+
+  kill(id: number): void {
+    const v = this.mobs.get(id);
+    if (!v) return;
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false }));
+    mesh.position.set(v.x, 0.4, v.z);
+    this.group.add(mesh);
+    this.poofs.push({ mesh, age: 0 });
+    this.group.remove(v.root);
+    this.mobs.delete(id);
+  }
+
+  /** The enemy whose drawn body is nearest a screen point within `px` (CSS px), or null. */
+  enemyAt(run: DungeonRun, toScreen: (p: THREE.Vector3) => { x: number; y: number }, at: { x: number; y: number }, px: number, seen: ReadonlySet<number>): Enemy | null {
+    let best: Enemy | null = null;
+    let bestD = px;
+    for (const e of run.enemies) {
+      const v = this.mobs.get(e.id);
+      if (!v?.root.visible || !seen.has(Math.floor(e.y / U) * run.map.cols + Math.floor(e.x / U))) continue;
+      const s = toScreen(new THREE.Vector3(v.x, v.kind === 'bat' ? 0.9 : 0.3, v.z));
+      const d = Math.hypot(s.x - at.x, s.y - at.y);
+      if (d < bestD) {
+        bestD = d;
+        best = e;
+      }
+    }
+    return best;
+  }
+
+  /** Per frame: follows the run (enemies eased, drops and gem piles placed). `lit` = cells lit now (enemies show only there). */
+  update(dtS: number, t: number, run: DungeonRun, lit: ReadonlySet<number>, avatar: { x: number; z: number }): void {
+    this.now = t;
+    const cols = run.map.cols;
+    const k = Math.min(1, dtS * 12);
+    const alive = new Set<number>();
+    for (const e of run.enemies) {
+      if (e.hp <= 0) continue;
+      alive.add(e.id);
+      let v = this.mobs.get(e.id);
+      if (!v) {
+        const m = e.kind === 'bat' ? batModel() : slimeModel();
+        v = { ...m, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind };
+        this.mobs.set(e.id, v);
+        this.group.add(v.root);
+      }
+      const tx = e.x / U;
+      const tz = e.y / U;
+      const dx = tx - v.x;
+      const dz = tz - v.z;
+      v.x += dx * k;
+      v.z += dz * k;
+      if (Math.hypot(dx, dz) > 0.01) v.root.rotation.y = Math.atan2(dx, dz);
+      v.root.position.set(v.x, 0, v.z);
+      v.root.visible = lit.has(Math.floor(e.y / U) * cols + Math.floor(e.x / U));
+      // The wind-up flashes white (the tell to step away); a hit squashes it.
+      const wind = e.windupMs > 0;
+      v.flashMat.emissive.setScalar(wind ? 0.6 + 0.4 * Math.sin(t * 40) : 0);
+      const since = t - v.hitAt;
+      const squash = since < 0.18 ? 1 - Math.sin((since / 0.18) * Math.PI) * 0.3 : 1;
+      if (v.kind === 'bat') {
+        v.body.position.y = 0.9 + Math.sin(t * 6 + e.id) * 0.1;
+        v.wings.forEach((w, i) => (w.rotation.z = (i === 0 ? 1 : -1) * Math.sin(t * 22 + e.id) * 0.7));
+        v.body.scale.setScalar(squash);
+      } else {
+        const hop = Math.abs(Math.sin(t * 5 + e.id));
+        v.body.scale.set((1 + (1 - squash) * 0.6) * (1 + hop * 0.05), squash * (0.95 + hop * 0.1), (1 + (1 - squash) * 0.6) * (1 + hop * 0.05));
+      }
+    }
+    for (const [id, v] of this.mobs) if (!alive.has(id)) this.kill(id);
+    // Ground drops: the pop arc, resting with a bob, the magnet pull (all from the rule's x, y and state); picked = flies into the avatar.
+    const here = new Set<number>();
+    for (const d of run.drops ?? []) {
+      here.add(d.id);
+      let v = this.drops.get(d.id);
+      if (!v) {
+        v = { root: dropModel(d.item, d.rank), x: d.x / U, z: d.y / U, fly: -1 };
+        this.drops.set(d.id, v);
+        this.group.add(v.root);
+      }
+      v.x += (d.x / U - v.x) * Math.min(1, dtS * 18);
+      v.z += (d.y / U - v.z) * Math.min(1, dtS * 18);
+      const lift = popHeight(d) / U;
+      const bob = d.state === 'rest' ? Math.sin(t * 3 + d.id) * 0.04 : 0;
+      v.root.position.set(v.x, lift + bob, v.z);
+      v.root.getObjectByName('chunk')!.rotation.y = t * 2 + d.id;
+    }
+    for (const [id, v] of this.drops) {
+      if (here.has(id)) continue;
+      if (v.fly < 0) v.fly = 0;
+      v.fly += dtS / 0.25;
+      v.root.position.set(v.x + (avatar.x - v.x) * v.fly, 0.2 + Math.sin(v.fly * Math.PI) * 0.6 + v.fly * 0.8, v.z + (avatar.z - v.z) * v.fly);
+      v.root.scale.setScalar(Math.max(0.01, 1 - v.fly * 0.7));
+      if (v.fly >= 1) {
+        this.group.remove(v.root);
+        this.drops.delete(id);
+      }
+    }
+    // Gem piles (walked over to pick up).
+    const gemsHere = new Set<number>();
+    for (const g of run.pickups) {
+      gemsHere.add(g.id);
+      let m = this.gems.get(g.id);
+      if (!m) {
+        m = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), mat('cyan', 1.2));
+        this.gems.set(g.id, m);
+        this.group.add(m);
+      }
+      m.position.set(g.x / U, 0.25 + Math.sin(t * 3 + g.id) * 0.05, g.y / U);
+      m.rotation.y = t * 1.5;
+    }
+    for (const [id, m] of this.gems) {
+      if (gemsHere.has(id)) continue;
+      this.group.remove(m);
+      this.gems.delete(id);
+    }
+    for (let i = this.poofs.length - 1; i >= 0; i--) {
+      const p = this.poofs[i]!;
+      p.age += dtS;
+      p.mesh.scale.setScalar(1 + p.age * 4);
+      (p.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.7 - p.age * 2.4);
+      if (p.age > 0.3) {
+        this.group.remove(p.mesh);
+        this.poofs.splice(i, 1);
+      }
+    }
+  }
+}

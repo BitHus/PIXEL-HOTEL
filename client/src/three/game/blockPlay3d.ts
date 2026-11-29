@@ -7,6 +7,7 @@ import {
   blockInCell, blockProblem, blockStack, blockTapAction, cellOf, getBlockType, getClothing, isSeedId, plantInCell, plantProblem,
   spliceNeedsAsk, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
 } from '@pixel-hotel/shared';
+import { audio3d } from '../audio/audio3d.ts';
 import { HoldControl, type HoldResult, type HoldTarget } from '../../input/holdControl.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -119,6 +120,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     const wasSeed = plantInCell(room, c, r)?.seed ?? null;
     const res: BlockResult =
       kind === 'place' && id ? (isSeedId(id) ? await api.plantSeed(c, r, id) : await api.placeBlock(c, r, id)) : wasSeed ? await hitOrSplice(c, r) : await api.hitBlock(c, r);
+    audio3d.block(res.kind);
     if (res.kind === 'unripe') {
       plants.shake(c, r);
       toast(res.leftMs < 60_000 ? 'Not grown yet: ready in under a minute.' : `Not grown yet: ready in ${Math.max(1, Math.ceil(res.leftMs / 60_000))} min.`);

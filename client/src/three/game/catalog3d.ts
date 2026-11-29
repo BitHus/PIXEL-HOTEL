@@ -36,11 +36,8 @@ export function setupCatalog3d(h: Catalog3dHooks) {
     api,
     popups,
     toast,
-    // The 3D avatar's clothes come with the avatar work; the piece is unlocked and worn from the save.
-    wear: (id) => {
-      const c = getClothing(id);
-      if (c) toast(`${c.name} is yours: wearing clothes comes to 3D soon.`);
-    },
+    // The new piece is unlocked: the Avatar panel (charMaker/avatar3d.ts) opens, where it is picked.
+    wear: () => panels.show('avatar'),
     refresh: () => h.refresh(),
   });
 

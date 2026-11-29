@@ -25,6 +25,13 @@ export interface Place3d {
   leave?(): void;
 }
 
+/** A Worlds card that starts a run: its status line, why it is locked (null = open), and how to go in. */
+export interface RunPlace3d {
+  status: string;
+  locked(): string | null;
+  go(): void;
+}
+
 export interface Places3dHooks {
   api: GameAPI;
   ui: HTMLElement;
@@ -43,6 +50,8 @@ const CARD_KIND: Partial<Record<Place, RoomKind>> = { hotel: 'hotel', shop: 'sho
 export function setupPlaces3d(h: Places3dHooks) {
   const { api, toast, view, me, panels } = h;
   const places = new Map<RoomKind, Place3d>();
+  /** Worlds cards that start a run instead of opening a room (the mine; later the dungeon). */
+  const runs = new Map<Place, RunPlace3d>();
   let busy = false;
   /** The door hint shows once per visit to the page. */
   let hinted = false;
@@ -135,6 +144,11 @@ export function setupPlaces3d(h: Places3dHooks) {
 
   const travel = createTravelPanel(h.ui, (place) => {
     const kind = CARD_KIND[place];
+    const run = runs.get(place);
+    if (run && !run.locked()) {
+      panels.close();
+      return run.go();
+    }
     if (!kind) return;
     panels.close();
     void openKind(kind);
@@ -143,6 +157,8 @@ export function setupPlaces3d(h: Places3dHooks) {
   const cards = (): PlaceCard[] =>
     (['hotel', 'shop', 'farm', 'lakeside', 'mine', 'dungeon'] as const).map((place) => {
       const kind = CARD_KIND[place];
+      const run = runs.get(place);
+      if (run) return { place, status: run.status, locked: run.locked(), here: false };
       const ready = kind === 'hotel' || kind === 'shop' || (kind !== undefined && places.has(kind));
       return { place, status: place === 'shop' ? 'Guests, drinks and dishes' : place === 'hotel' ? 'Your own room' : '', locked: ready ? null : 'Not in 3D yet', here: kind === view.room.kind };
     });
@@ -154,6 +170,10 @@ export function setupPlaces3d(h: Places3dHooks) {
     register(kinds: readonly RoomKind[], place: Place3d) {
       for (const k of kinds) places.set(k, place);
       if (kinds.includes(view.room.kind)) place.enter?.(view.room);
+    },
+    /** A Worlds card that starts a run (the mine: its level gate and its entry). */
+    registerRun(place: Place, run: RunPlace3d) {
+      runs.set(place, run);
     },
     get current(): Place3d {
       return current();

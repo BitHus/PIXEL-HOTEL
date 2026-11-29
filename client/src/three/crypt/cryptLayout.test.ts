@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { generateFloor } from '@pixel-hotel/shared';
+import { easeToward, floorCells, gateAcrossX, nearestOnScreen, propLook, torchCells, wallCells, wallCut } from './cryptLayout.ts';
+
+describe('crypt 3D layout', () => {
+  const plan = generateFloor(1234, 1, 1);
+  const m = plan.map;
+
+  it('draws every floor block and only walls that touch the floor', () => {
+    const floors = floorCells(m);
+    expect(floors.length).toBe(m.blocks.filter((b) => b === 'floor').length);
+    const walls = wallCells(m);
+    expect(walls.length).toBeGreaterThan(0);
+    expect(walls.length).toBeLessThan(m.blocks.filter((b) => b === 'wall').length);
+    for (const w of walls) expect(m.blocks[w.r * m.cols + w.c]).toBe('wall');
+  });
+
+  it('puts torches on walls with floor below, never above a chest', () => {
+    const chests = new Set((m.chestBlocks ?? []).map((b) => `${b.c},${b.r}`));
+    for (const t of torchCells(m)) {
+      expect(m.blocks[(t.r + 1) * m.cols + t.c]).toBe('floor');
+      expect(chests.has(`${t.c},${t.r + 1}`)).toBe(false);
+    }
+  });
+
+  it('gives every decor kind of the floor a look, gates span between their walls', () => {
+    for (const d of m.decor ?? []) expect(propLook(d.kind)).toBeTruthy();
+    expect(propLook('gate_arch')).toBe('gate');
+    expect(propLook('sarcophagus_small')).toBe('sarcophagus');
+    expect(propLook('something_new')).toBe('stone');
+    for (const g of (m.decor ?? []).filter((d) => propLook(d.kind) === 'gate')) expect(typeof gateAcrossX(m, g)).toBe('boolean');
+  });
+
+  it('cuts only walls between the avatar and the camera', () => {
+    const g = { x: Math.SQRT1_2, z: Math.SQRT1_2 };
+    expect(wallCut(11, 11, 10, 10, g)).toBe(true);
+    expect(wallCut(9, 9, 10, 10, g)).toBe(false);
+    expect(wallCut(14, 6, 10, 10, g)).toBe(false);
+    expect(wallCut(20, 20, 10, 10, g)).toBe(false);
+  });
+
+  it('picks the nearest thing on screen within reach', () => {
+    const list = [
+      { item: 'a', x: 10, y: 10 },
+      { item: 'b', x: 30, y: 10 },
+    ];
+    expect(nearestOnScreen({ x: 25, y: 12 }, list, 20)).toBe('b');
+    expect(nearestOnScreen({ x: 100, y: 100 }, list, 20)).toBe(null);
+  });
+
+  it('eases smoothly and jumps when far', () => {
+    const a = easeToward({ x: 0, y: 0 }, { x: 10, y: 0 }, 0.016);
+    expect(a.x).toBeGreaterThan(0);
+    expect(a.x).toBeLessThan(10);
+    expect(easeToward({ x: 0, y: 0 }, { x: 500, y: 0 }, 0.016).x).toBe(500);
+  });
+});

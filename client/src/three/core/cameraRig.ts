@@ -19,7 +19,8 @@ export interface CameraRig {
   zoomBy(f: number): void;
   setSize(w: number, h: number): void;
   /** Eases the turn and the follow; `avatar` in world units (x, z), or null while it stands (the view stays put). */
-  update(dtS: number, avatar: { x: number; z: number } | null): void;
+  /** `deadzone` = the follow slack as a share of the view height (default FOLLOW_DEADZONE; the runs pass a tighter one on a phone). */
+  update(dtS: number, avatar: { x: number; z: number } | null, deadzone?: number): void;
   /** The camera direction on the ground (from the target to the camera), for the wall cut-away. */
   ground(): { x: number; z: number };
   /** Screen point (CSS px) of a world point. */
@@ -114,14 +115,14 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       frustum();
       place();
     },
-    update(dtS, avatar) {
+    update(dtS, avatar, deadzone = FOLLOW_DEADZONE) {
       if (dragging) {
         // The turning speed, smoothed, for the flick on release.
         if (dtS > 0) vel += (dragged / dtS - vel) * Math.min(1, dtS * 20);
         dragged = 0;
       } else ({ yaw, vel } = springAngle(yaw, vel, viewYaw(step), dtS));
       const visible = ISO_VIEW_H / zoom;
-      if (avatar) target = followTarget(target, avatar, visible * FOLLOW_DEADZONE);
+      if (avatar) target = followTarget(target, avatar, visible * deadzone);
       const k = Math.min(1, dtS * 4);
       shown = { x: shown.x + (target.x - shown.x) * k, z: shown.z + (target.z - shown.z) * k };
       place();

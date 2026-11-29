@@ -26,6 +26,8 @@ export interface Hud {
   addButton(b: HTMLElement): void;
   /** Puts another button (Avatar) into the column, just above More. */
   addBeforeMore(b: HTMLElement): void;
+  /** Puts a row (Packs, Workshop, Book, Skills) into the More menu, above Day / Night; a click closes the menu. */
+  addToMore(b: HTMLElement): void;
 }
 
 function roundText(text: string, label: string, on: () => void, cls = ''): HTMLButtonElement {
@@ -53,7 +55,7 @@ export function createHud(ui: HTMLElement, h: HudHooks): Hud {
   const menu = el('div', 'ui-panel more-menu hud3d-more');
   const more = iconButton('more', 'More', () => menu.classList.toggle('open'));
   for (const [text, f] of [['Day / Night', h.toggleNight], ['Pixel look', h.togglePixel]] as const) {
-    const b = el('button', 'btn small', text);
+    const b = el('button', 'btn small hud3d-builtin', text);
     b.type = 'button';
     b.addEventListener('click', () => {
       f();
@@ -87,6 +89,12 @@ export function createHud(ui: HTMLElement, h: HudHooks): Hud {
     },
     addBeforeMore(b) {
       wrap.before(b);
+    },
+    addToMore(b) {
+      b.addEventListener('click', () => menu.classList.remove('open'));
+      const firstBuiltIn = menu.querySelector('.hud3d-builtin');
+      if (firstBuiltIn) firstBuiltIn.before(b);
+      else menu.append(b);
     },
   };
 }

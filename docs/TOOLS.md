@@ -1,6 +1,6 @@
 # TOOLS AND NEW DECISIONS (every manager and worker reads this at startup; the manager keeps it current)
 
-## 3D (owner 29 Nov, newest, wins over the 2D rules below): the game goes 3D with Three.js and replaces the 2D game when finished; 2D is frozen. Read docs/PLAN-3D.md. Look = smooth miniature, original models only, made in code (Blender 5.0 is installed if ever needed). "Top-down stays" below is about the 2D game.
+## 3D (owner 29 Nov, newest, wins over the 2D rules below): the game goes 3D with Three.js and replaces the 2D game when finished; 2D is frozen. Read docs/PLAN-3D.md. Look = smooth miniature, original models only, made in code; BLENDER 5.0 HEADLESS for meshes code cannot do well (avatar body): "C:/Program Files/Blender Foundation/Blender 5.0/blender.exe" -b --factory-startup --python art-src/blender/<script>.py, scripts checked in, output .glb in client/src/assets/models/, no window needed. "Top-down stays" below is about the 2D game.
 
 Updated 19 Nov 2026.
 

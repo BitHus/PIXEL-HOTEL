@@ -1,0 +1,30 @@
+/* 3D progress HUD bits (game/progress3d.ts): level + xp bar + gems under the gold (frameless outline text), and the icon rows of the More menu. */
+.hud3d-stats { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-family: var(--font), sans-serif; font-size: 14px; color: #fff6e0; }
+.hud3d-lv { color: #fff6e0; }
+.hud3d-xp { position: relative; display: inline-block; width: 56px; height: 6px; background: rgba(24, 20, 37, 0.75); outline: 1px solid #181425; pointer-events: auto; }
+.hud3d-xp > i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #63c74d; transition: width 0.4s ease-out; }
+.hud3d-gems { color: #2ce8f5; }
+.hud3d-more .hud3d-more-item { display: flex; align-items: center; justify-content: flex-start; gap: 8px; min-height: 44px; min-width: 0; position: relative; font-family: var(--font), sans-serif; }
+.hud3d-more .hud3d-more-item svg, .hud3d-more .hud3d-more-item img { width: 20px; height: 20px; flex: none; }
+.hud3d-more .hud3d-more-item .new-dot { position: absolute; right: 8px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: #e43b44; outline: 1px solid #181425; }
+.hud3d-more .hud3d-more-item .new-dot[hidden] { display: none; }
+.hud3d-more .hud3d-builtin { min-height: 44px; }
+.hud3d-col:has(.hud3d-more .new-dot:not([hidden])) > .more-wrap > .icon-btn::after { content: ''; position: absolute; right: 4px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: #e43b44; outline: 1px solid #181425; }
+/* More menu: two columns that fit a 360 px phone and grow UPWARD from the More button (never off the left or bottom edge). */
+.hud3d-more.open { grid-template-columns: 1fr 1fr; width: min(300px, calc(100vw - 80px)); box-sizing: border-box; top: auto; bottom: 0; max-height: calc(100vh - 100px); overflow-y: auto; }
+.hud3d-more .audio3d-set { grid-column: 1 / -1; }
+.hud3d-more .audio3d-set .btn { min-height: 44px; }
+/* Panel tabs: 44 px targets; on a phone a long row (Book, Skills) wraps to a second row. */
+#ui .panel-tabs .tab-btn { min-height: 44px !important; min-width: 44px !important; }
+@media (max-width: 680px) {
+  #ui .panel-tabs { flex-wrap: wrap; row-gap: 2px; }
+  /* The first-steps card: the whole width left of the button column, under the gold and xp, so the line is never cut off. */
+  #ui .first-ten.ui-panel { left: 8px !important; right: 68px !important; top: calc(70px + env(safe-area-inset-top)) !important; transform: none; width: auto; max-width: none; }
+  #ui .first-ten.ui-panel .first-ten-text { display: block; overflow: visible; -webkit-line-clamp: unset; max-height: none; white-space: normal; }
+}
+/* Phone, a panel open: a toast WITH a button (a pack's "Wear it") takes the whole top band, so the names and the button are not clipped. */
+@media (max-width: 700px) {
+  #ui:has(.panel:not([hidden]):not(.panel-leaving)) .toast.toast.ui-hud:has(.toast-action):not([hidden]) { display: flex; align-items: center; gap: 8px; left: 8px; right: 68px; max-width: none; max-height: 62px; width: auto; transform: none; background: #181425; z-index: 40; }
+  #ui:has(.panel:not([hidden]):not(.panel-leaving)) .toast.toast.ui-hud:has(.toast-action) .toast-text { flex: 1; min-width: 0; }
+  #ui .toast.toast.ui-hud .toast-action { flex: none; min-height: 44px; }
+}

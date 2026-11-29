@@ -8,6 +8,7 @@ import {
 } from '@pixel-hotel/shared';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
+import { audio3d } from '../audio/audio3d.ts';
 import { YAW } from '../core/facing.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
@@ -92,6 +93,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     if (cook && cookReady(cook, Date.now())) {
       const r = await api.collectCook(uid);
       if (r) {
+        audio3d.sfx('collect');
         toast(`${r.qty} x ${getMaterialType(r.food).name} are in your bag. Put them in the food stash.`);
         return store.refresh();
       }
@@ -104,6 +106,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     if (brew && brewReady(brew, Date.now())) {
       const r = await api.collectBrew(uid);
       if (r) {
+        audio3d.sfx('collect');
         toast(`${r.mugs} x ${getMaterialType(r.drink).name} are in your bag. Load them on a tap.`);
         return store.refresh();
       }
@@ -119,6 +122,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   };
 
   api.onTavern((e) => {
+    audio3d.tavern(e);
     switch (e.t) {
       case 'guests':
         store.view = { ...store.view, guests: e.guests };
@@ -178,6 +182,12 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     store,
     pour,
     panels,
+    /** Head of the guest the first-steps pointer means: one the tray can serve, else one with an open order (null = none). */
+    guideGuest(): THREE.Vector3 | null {
+      const ready = guestsTrayCanServe(store.view)[0];
+      const id = ready ?? store.view.guests.find((g) => g.seated && g.phase === 'order' && g.order !== null)?.id;
+      return id === undefined ? null : guests.headOf(id);
+    },
     /** The player came into the tavern: guests and marks show again. */
     enter(): void {
       h.ui.classList.remove('away-from-tavern');

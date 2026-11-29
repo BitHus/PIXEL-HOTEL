@@ -83,12 +83,12 @@ UI modules do not call worldToScreen; their callers in game/ and dungeon/ do. So
 - [ ] R* Brewing, Cooking (prep bonus), Cask panels with cellar reserve: ui/brewingPanel, ui/cookingPanel, ui/caskPanel
 
 ### Progress and guidance
-- [ ] R* Workshop (crafting, potions, forge): ui/workshopPanel, game/craftPanels
-- [ ] R* Book and rewards; Quests, achievements, quest card: ui/bookPanel, ui/questPanel, ui/hintBox
-- [ ] R Skill tree panel: ui/skillsPanel, ui/skillIcons, ui/skillsText
-- [ ] R* Packs and opening pop: ui/packsView, ui/packOpening, ui/packPop
+- [x] R* Workshop (crafting, potions, forge): ui/workshopPanel, game/craftPanels
+- [x] R* Book and rewards; Quests, achievements, quest card: ui/bookPanel, ui/questPanel, ui/hintBox
+- [x] R Skill tree panel: ui/skillsPanel, ui/skillIcons, ui/skillsText
+- [x] R* Packs and opening pop: ui/packsView, ui/packOpening, ui/packPop
 - [ ] R* Worlds panel, Map badge: ui/travelPanel, ui/worldArt, game/placeLife
-- [ ] R First-steps guide card and replay: ui/firstTenGuide
+- [x] R First-steps guide card and replay: ui/firstTenGuide
 - [ ] A World pointer and one-time hint chips: game/guideWorld, game/hintChip, ui/guidePointer
 - [ ] B Footstep trail: game/guideTrail
 

@@ -1,0 +1,108 @@
+// PURE: what the 3D game plays for a place and for a game event. No Web Audio here (tested in audioMap3d.test.ts); the player is audio3d.ts.
+// Sounds and tracks are the 2D audio module's (client/src/audio): sound.ts SoundName, musicData.ts TrackId.
+import type { BlockResult, Rank, TavernClientEvent } from '@pixel-hotel/shared';
+import type { TrackId } from '../../audio/musicData.ts';
+import { trackFor } from '../../audio/sequencer.ts';
+import type { SoundName } from '../../audio/sound.ts';
+
+/** Every 3D sound event. */
+export type Sfx3d =
+  | 'step' | 'pourStart' | 'pourTick' | 'perfect' | 'poured' | 'coins' | 'serve' | 'arrive' | 'order' | 'ready' | 'collect'
+  | 'place' | 'punch' | 'break' | 'plant' | 'harvest' | 'splice' | 'unripe'
+  | 'chop' | 'treeFall' | 'cast' | 'splash' | 'bite' | 'escaped' | 'reel' | 'catch'
+  | 'click' | 'confirm' | 'uiOpen' | 'uiClose' | 'door' | 'titleCoins';
+
+/** A sound of the 2D module, its rank (only 'found' uses it) and a fixed pitch (0 to 1; only some sounds use it). */
+export interface SfxSpec {
+  sound: SoundName;
+  rank?: Rank;
+  pitch?: number;
+}
+
+export const SFX3D: Record<Sfx3d, SfxSpec> = {
+  step: { sound: 'step' },
+  pourStart: { sound: 'pour' },
+  pourTick: { sound: 'pourTick' },
+  perfect: { sound: 'found', rank: 'rare' },
+  poured: { sound: 'clink' },
+  coins: { sound: 'coin' },
+  serve: { sound: 'serve' },
+  arrive: { sound: 'arrive' },
+  order: { sound: 'pop' },
+  ready: { sound: 'ready' },
+  collect: { sound: 'collect' },
+  place: { sound: 'pop' },
+  punch: { sound: 'hit' },
+  break: { sound: 'pop', pitch: 0.3 },
+  plant: { sound: 'rustle' },
+  harvest: { sound: 'collect' },
+  splice: { sound: 'found', rank: 'ultra_rare' },
+  unripe: { sound: 'rustle' },
+  chop: { sound: 'hit' },
+  treeFall: { sound: 'rustle' },
+  cast: { sound: 'cast' },
+  splash: { sound: 'splash' },
+  bite: { sound: 'bite' },
+  escaped: { sound: 'splash' },
+  reel: { sound: 'reelTick' },
+  catch: { sound: 'found', rank: 'rare' },
+  click: { sound: 'click' },
+  confirm: { sound: 'confirm' },
+  uiOpen: { sound: 'uiOpen' },
+  uiClose: { sound: 'uiClose' },
+  door: { sound: 'door' },
+  titleCoins: { sound: 'coin' },
+};
+
+/** The music of a 3D place: a room kind or 'title' / 'mine' / 'dungeon' / 'crypt'. */
+export function musicFor3d(place: string | null): TrackId | null {
+  return place === 'crypt' ? 'dungeon' : trackFor(place);
+}
+
+/** The block or plant result of a punch, place or plant. */
+export function blockSfx(kind: BlockResult['kind']): Sfx3d | null {
+  switch (kind) {
+    case 'placed':
+      return 'place';
+    case 'cracked':
+      return 'punch';
+    case 'broken':
+      return 'break';
+    case 'planted':
+      return 'plant';
+    case 'harvested':
+      return 'harvest';
+    case 'spliced':
+      return 'splice';
+    case 'unripe':
+      return 'unripe';
+    default:
+      return null;
+  }
+}
+
+/** A fishing session event (shared fishing.ts). */
+export function fishSfx(t: string): Sfx3d | null {
+  return t === 'bite' ? 'bite' : t === 'escaped' ? 'escaped' : null;
+}
+
+/** A tavern event. `knownGuests` = the guest ids seen before, null before the first guest list (a new id = someone arrived). */
+export function tavernSfx(e: TavernClientEvent, knownGuests: ReadonlySet<number> | null): Sfx3d | null {
+  switch (e.t) {
+    case 'guests':
+      return knownGuests !== null && e.guests.some((g) => !knownGuests.has(g.id)) ? 'arrive' : null;
+    case 'order':
+      return 'order';
+    case 'poured':
+      return e.grade === 'perfect' ? 'perfect' : 'poured';
+    case 'served':
+      return 'serve';
+    case 'collected':
+      return 'coins';
+    default:
+      return null;
+  }
+}
+
+/** Seconds between footsteps while walking (128 px/s: about two steps per cell). */
+export const STEP_EVERY_S = 0.27;

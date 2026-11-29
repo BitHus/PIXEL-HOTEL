@@ -1,0 +1,258 @@
+// 3D crypt floor view: the DungeonMap (shared/src/dungeon) as INSTANCED floor tiles and wall blocks (only walls that touch the floor),
+// wall torches (instanced brackets and flames), props and landmarks by look (cryptModels.ts) MERGED per 8 x 8 block chunk, the stairs
+// down and the chests (lids open on the 'chest' event). Only seen blocks are drawn (FogMemory.seen); the rest stays black. Walls
+// between the avatar and the camera drop to a stub (cryptLayout.wallCut). A small pool of warm point lights goes to the fires nearest
+// the avatar (fixed count: no shader recompiles). Draws only: the rules are in shared/.
+import * as THREE from 'three';
+import type { DungeonRun } from '@pixel-hotel/shared';
+import { hex, pixelTexture } from '../kit.ts';
+import { mergeStatic } from '../room/mergeStatic.ts';
+import { CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, cellHash, frontWall, floorCells, gateAcrossX, propBurns, propFloorCells, propLook, torchCells, wallCells, wallCut, type Cell } from './cryptLayout.ts';
+import { buildChest, buildProp, buildStairs, type Fire } from './cryptModels.ts';
+
+const FIRE_LIGHTS = 4;
+const CHUNK = 8;
+
+const tileGeo = new THREE.BoxGeometry(1, 0.06, 1).translate(0, -0.03, 0);
+const wallGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+const bracketGeo = new THREE.BoxGeometry(0.1, 0.34, 0.12).translate(0, 0.17, 0);
+const flameGeo = new THREE.ConeGeometry(0.09, 0.26, 6).translate(0, 0.13, 0);
+
+function stoneTexture(base: string, line: string, spot: string, bricks: boolean): THREE.CanvasTexture {
+  return pixelTexture(32, (g, rnd) => {
+    g.fillStyle = base;
+    g.fillRect(0, 0, 32, 32);
+    g.fillStyle = spot;
+    for (let i = 0; i < 26; i++) g.fillRect(Math.floor(rnd() * 32), Math.floor(rnd() * 32), 2, 1);
+    g.fillStyle = line;
+    if (bricks) {
+      for (let y = 0; y < 32; y += 8) {
+        g.fillRect(0, y, 32, 1);
+        for (let x = (y / 8) % 2 ? 4 : 12; x < 32; x += 16) g.fillRect(x, y, 1, 8);
+      }
+    } else {
+      g.fillRect(0, 0, 32, 1);
+      g.fillRect(0, 0, 1, 32);
+      g.fillRect(0, 16, 16, 1);
+      g.fillRect(16, 9, 1, 23);
+    }
+  });
+}
+
+function instanced(geo: THREE.BufferGeometry, m: THREE.Material | THREE.Material[], cap: number): THREE.InstancedMesh {
+  const mesh = new THREE.InstancedMesh(geo, m, Math.max(1, cap));
+  mesh.count = 0;
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+interface Chunk {
+  group: THREE.Group;
+  cells: number[];
+}
+
+interface FireSpot {
+  x: number;
+  y: number;
+  z: number;
+  cell: number;
+}
+
+export class CryptMap3d {
+  readonly group = new THREE.Group();
+  private readonly floorMat = new THREE.MeshStandardMaterial({ map: stoneTexture('#3a4466', '#181425', '#5a6988', false), roughness: 1 });
+  private readonly wallMats: THREE.MeshStandardMaterial[];
+  private floor = instanced(tileGeo, this.floorMat, 1);
+  private walls = instanced(wallGeo, new THREE.MeshBasicMaterial(), 1);
+  private readonly brackets = instanced(bracketGeo, new THREE.MeshStandardMaterial({ color: hex('dusk'), roughness: 0.6, metalness: 0.4 }), 64);
+  private readonly flames = instanced(flameGeo, new THREE.MeshBasicMaterial({ color: hex('gold') }), 64);
+  private readonly lights: THREE.PointLight[] = [];
+  private readonly floorsAt: Cell[] = [];
+  private wallsAt: Cell[] = [];
+  private torches: Cell[] = [];
+  private fires: FireSpot[] = [];
+  private chunks: Chunk[] = [];
+  private readonly stairs = new THREE.Group();
+  private readonly chests = new Map<number, { root: THREE.Group; lid: THREE.Object3D; open: number; cell: number }>();
+  private cols = 1;
+  private key = '';
+  private cutKey = '';
+  private readonly m = new THREE.Matrix4();
+  private readonly q = new THREE.Quaternion();
+  private readonly v = new THREE.Vector3();
+  private readonly s = new THREE.Vector3();
+  private readonly tint = new THREE.Color();
+
+  constructor(parent: THREE.Object3D) {
+    parent.add(this.group);
+    const side = new THREE.MeshStandardMaterial({ map: stoneTexture('#262b44', '#181425', '#3a4466', true), roughness: 1 });
+    const top = new THREE.MeshStandardMaterial({ color: '#3a4466', roughness: 1 });
+    this.wallMats = [side, side, top, side, side, side];
+    buildStairs(this.stairs);
+    this.group.add(this.brackets, this.flames, this.stairs);
+    for (let i = 0; i < FIRE_LIGHTS; i++) {
+      const l = new THREE.PointLight(hex('orange'), 0, 6, 1.6);
+      this.lights.push(l);
+      this.group.add(l);
+    }
+  }
+
+  /** A new floor (enter, deeper): instance meshes sized to it, props merged per chunk, stairs and chests placed. */
+  setFloor(run: DungeonRun): void {
+    const m = run.map;
+    this.cols = m.cols;
+    this.group.remove(this.floor, this.walls);
+    this.floor.dispose();
+    this.walls.dispose();
+    this.floorsAt.length = 0;
+    this.floorsAt.push(...floorCells(m), ...propFloorCells(m));
+    this.wallsAt = wallCells(m);
+    this.floor = instanced(tileGeo, this.floorMat, this.floorsAt.length);
+    this.walls = instanced(wallGeo, this.wallMats, this.wallsAt.length);
+    this.group.add(this.floor, this.walls);
+    this.torches = torchCells(m);
+    this.fires = this.torches.map((t) => ({ x: t.c + 0.5, y: 1.25, z: t.r + 1.02, cell: (t.r + 1) * m.cols + t.c }));
+    for (const ch of this.chunks) this.group.remove(ch.group);
+    this.chunks = [];
+    const byChunk = new Map<string, Chunk>();
+    for (const d of m.decor ?? []) {
+      const look = propLook(d.kind);
+      const k = `${Math.floor(d.c / CHUNK)},${Math.floor(d.r / CHUNK)}`;
+      let ch = byChunk.get(k);
+      if (!ch) byChunk.set(k, (ch = { group: new THREE.Group(), cells: [] }));
+      const g = new THREE.Group();
+      g.position.set(d.c + 0.5, 0, d.r + 0.5);
+      // Small turns for loose decor; gates and wall pieces keep their line.
+      if (look !== 'gate' && look !== 'door' && look !== 'shelf' && look !== 'banner' && look !== 'web') g.rotation.y = ((cellHash(d.c, d.r, 3) % 8) / 8) * Math.PI * 2;
+      const fires: Fire[] = buildProp(g, look, cellHash(d.c, d.r, 1), look === 'gate' ? gateAcrossX(m, d) : true);
+      ch.group.add(g);
+      ch.cells.push(d.r * m.cols + d.c);
+      if (propBurns(look)) {
+        g.updateMatrixWorld(true);
+        for (const f of fires) {
+          const p = g.localToWorld(new THREE.Vector3(f.x, f.y, f.z));
+          this.fires.push({ x: p.x, y: p.y + 0.15, z: p.z, cell: d.r * m.cols + d.c });
+        }
+      }
+    }
+    for (const ch of byChunk.values()) {
+      ch.group.traverse((o) => {
+        if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = false;
+      });
+      mergeStatic(ch.group);
+      ch.group.visible = false;
+      this.group.add(ch.group);
+      this.chunks.push(ch);
+    }
+    this.stairs.position.set(m.exit.c + 0.5, 0, m.exit.r + 0.5);
+    this.stairs.visible = false;
+    for (const c of this.chests.values()) this.group.remove(c.root);
+    this.chests.clear();
+    for (const c of run.chests) {
+      const root = buildChest(c.kind);
+      root.position.set(c.x / 32, 0, c.y / 32);
+      root.rotation.y = ((cellHash(c.id, 7) % 4) - 1.5) * 0.15;
+      this.group.add(root);
+      this.chests.set(c.id, { root, lid: root.getObjectByName('lid')!, open: c.opened ? 1 : 0, cell: Math.floor(c.y / 32) * m.cols + Math.floor(c.x / 32) });
+    }
+    this.key = '';
+    this.cutKey = '';
+  }
+
+  /** A chest opened: its lid swings up (the loot pop is drawn by the caller). */
+  openChest(id: number): void {
+    const c = this.chests.get(id);
+    if (c && c.open === 0) c.open = 0.001;
+  }
+
+  /** A mimic woke: the chest leaves (the enemy view takes its place). */
+  removeChest(id: number): void {
+    const c = this.chests.get(id);
+    if (c) this.group.remove(c.root);
+    this.chests.delete(id);
+  }
+
+  /** Chest positions (units) for picking and the loot pop. */
+  chestAt(id: number): THREE.Vector3 | null {
+    return this.chests.get(id)?.root.position ?? null;
+  }
+
+  /** Rebuilds the instances when the seen set grows or the avatar moves a half block (the cut-away). */
+  refresh(run: DungeonRun, seen: ReadonlySet<number>, avatar: { x: number; z: number }, g: { x: number; z: number }): void {
+    const key = `${run.map.n}|${seen.size}`;
+    const cutKey = `${key}|${Math.floor(avatar.x * 2)},${Math.floor(avatar.z * 2)},${g.x.toFixed(2)},${g.z.toFixed(2)}`;
+    if (key !== this.key) {
+      this.key = key;
+      let n = 0;
+      for (const f of this.floorsAt) {
+        if (!seen.has(f.r * this.cols + f.c)) continue;
+        this.m.makeTranslation(f.c + 0.5, 0, f.r + 0.5);
+        this.floor.setMatrixAt(n, this.m);
+        const h = cellHash(f.c, f.r, 2) % 5;
+        this.floor.setColorAt(n, this.tint.setScalar(0.82 + h * 0.05));
+        n++;
+      }
+      this.floor.count = n;
+      this.floor.instanceMatrix.needsUpdate = true;
+      if (this.floor.instanceColor) this.floor.instanceColor.needsUpdate = true;
+      let t = 0;
+      for (const c of this.torches) {
+        if (!seen.has((c.r + 1) * this.cols + c.c) || t >= 64) continue;
+        this.m.makeTranslation(c.c + 0.5, 0.95, c.r + 1.04);
+        this.brackets.setMatrixAt(t++, this.m);
+      }
+      this.brackets.count = t;
+      this.brackets.instanceMatrix.needsUpdate = true;
+      for (const ch of this.chunks) ch.group.visible = ch.cells.some((c) => seen.has(c));
+      this.stairs.visible = seen.has(run.map.exit.r * this.cols + run.map.exit.c);
+      for (const c of this.chests.values()) c.root.visible = seen.has(c.cell);
+    }
+    if (cutKey !== this.cutKey) {
+      this.cutKey = cutKey;
+      let n = 0;
+      for (const w of this.wallsAt) {
+        let near = false;
+        for (let dr = -1; dr <= 1 && !near; dr++) for (let dc = -1; dc <= 1 && !near; dc++) if (seen.has((w.r + dr) * this.cols + w.c + dc)) near = true;
+        if (!near) continue;
+        const cut = wallCut(w.c + 0.5, w.r + 0.5, avatar.x, avatar.z, g);
+        const h = cut ? CRYPT_WALL_STUB : frontWall(run.map, w.c, w.r, g) ? CRYPT_WALL_FRONT : CRYPT_WALL_H + (cellHash(w.c, w.r, 4) % 3) * 0.04;
+        this.m.compose(this.v.set(w.c + 0.5, 0, w.r + 0.5), this.q, this.s.set(1, h, 1));
+        this.walls.setMatrixAt(n, this.m);
+        this.walls.setColorAt(n, this.tint.setScalar(0.85 + (cellHash(w.c, w.r, 6) % 4) * 0.05));
+        n++;
+      }
+      this.walls.count = n;
+      this.walls.instanceMatrix.needsUpdate = true;
+      if (this.walls.instanceColor) this.walls.instanceColor.needsUpdate = true;
+    }
+  }
+
+  /** Per frame: flames flicker, the warm light pool follows the nearest seen fires, chest lids swing. */
+  update(dtS: number, t: number, seen: ReadonlySet<number>, avatar: { x: number; z: number }): void {
+    let n = 0;
+    for (let i = 0; i < this.torches.length && n < 64; i++) {
+      const c = this.torches[i]!;
+      if (!seen.has((c.r + 1) * this.cols + c.c)) continue;
+      const k = 0.85 + Math.sin(t * 11 + i * 1.7) * 0.1 + Math.sin(t * 23 + i) * 0.05;
+      this.m.compose(this.v.set(c.c + 0.5, 1.29, c.r + 1.04), this.q, this.s.set(1, k, 1));
+      this.flames.setMatrixAt(n++, this.m);
+    }
+    this.flames.count = n;
+    this.flames.instanceMatrix.needsUpdate = true;
+    const near = this.fires.filter((f) => seen.has(f.cell)).sort((a, b) => Math.hypot(a.x - avatar.x, a.z - avatar.z) - Math.hypot(b.x - avatar.x, b.z - avatar.z));
+    this.lights.forEach((l, i) => {
+      const f = near[i];
+      if (!f || Math.hypot(f.x - avatar.x, f.z - avatar.z) > 12) {
+        l.intensity = 0;
+        return;
+      }
+      l.position.set(f.x, f.y + 0.2, f.z);
+      l.intensity = 2.6 * (0.88 + Math.sin(t * 9 + i * 2) * 0.08 + Math.sin(t * 21 + i) * 0.04);
+    });
+    for (const c of this.chests.values()) {
+      if (c.open > 0 && c.open < 1) c.open = Math.min(1, c.open + dtS * 4);
+      c.lid.rotation.x = -c.open * 1.9 * (1 - Math.sin(c.open * Math.PI) * 0.08);
+    }
+  }
+}

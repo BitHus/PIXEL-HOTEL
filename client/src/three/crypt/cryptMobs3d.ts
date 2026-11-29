@@ -1,0 +1,220 @@
+// 3D crypt life: enemies (cryptModels buildEnemy: chunky slime, bat, skeleton, mimic, Bone King) eased to their run positions, the
+// WIND-UP TELL (a swell and a white-hot flash while windupMs runs: step away), a squash and red flash when hit, a poof when killed, a
+// health bar once hurt; ground drops (OB-8 run.drops: pop arc from shared popHeight, bob, magnet, then a fly into the avatar) and gem
+// piles. Draws only: positions and states come from the run (shared/ rules).
+import * as THREE from 'three';
+import { DUNGEON_BLOCK, popHeight, type DungeonRun, type Enemy } from '@pixel-hotel/shared';
+import { mat } from '../kit.ts';
+import { buildDrop, buildEnemy, buildHealthBar } from './cryptModels.ts';
+
+const U = DUNGEON_BLOCK;
+const red = new THREE.Color('#e43b44');
+const hot = new THREE.Color('#ffffff');
+
+interface MobView {
+  root: THREE.Group;
+  body: THREE.Object3D;
+  wings: THREE.Object3D[];
+  mats: THREE.MeshStandardMaterial[];
+  base: THREE.Color[];
+  bar: ReturnType<typeof buildHealthBar>;
+  x: number;
+  z: number;
+  hitAt: number;
+  kind: string;
+  /** Height of the hit point (the health bar sits above it). */
+  top: number;
+}
+
+interface DropView {
+  root: THREE.Group;
+  x: number;
+  z: number;
+  fly: number;
+}
+
+export class CryptMobs3d {
+  readonly group = new THREE.Group();
+  private readonly mobs = new Map<number, MobView>();
+  private readonly drops = new Map<number, DropView>();
+  private readonly gems = new Map<number, THREE.Object3D>();
+  private readonly poofs: { mesh: THREE.Mesh; age: number }[] = [];
+  private now = 0;
+
+  constructor(parent: THREE.Object3D) {
+    parent.add(this.group);
+  }
+
+  clear(): void {
+    for (const v of this.mobs.values()) this.group.remove(v.root);
+    for (const v of this.drops.values()) this.group.remove(v.root);
+    for (const g of this.gems.values()) this.group.remove(g);
+    for (const p of this.poofs) this.group.remove(p.mesh);
+    this.mobs.clear();
+    this.drops.clear();
+    this.gems.clear();
+    this.poofs.length = 0;
+  }
+
+  hit(id: number): void {
+    const v = this.mobs.get(id);
+    if (v) v.hitAt = this.now;
+  }
+
+  kill(id: number): void {
+    const v = this.mobs.get(id);
+    if (!v) return;
+    const mesh = new THREE.Mesh(new THREE.SphereGeometry(0.36, 8, 6), new THREE.MeshBasicMaterial({ color: 0xc0cbdc, transparent: true, opacity: 0.7, depthWrite: false }));
+    mesh.position.set(v.x, 0.4, v.z);
+    this.group.add(mesh);
+    this.poofs.push({ mesh, age: 0 });
+    this.group.remove(v.root);
+    this.mobs.delete(id);
+  }
+
+  /** Units position of an enemy (the damage text and the loot pop start there). */
+  where(id: number): THREE.Vector3 | null {
+    const v = this.mobs.get(id);
+    return v ? new THREE.Vector3(v.x, v.top, v.z) : null;
+  }
+
+  /** The visible enemy drawn nearest a screen point within `px` (CSS px). */
+  enemyAt(run: DungeonRun, toScreen: (p: THREE.Vector3) => { x: number; y: number }, at: { x: number; y: number }, px: number): Enemy | null {
+    let best: Enemy | null = null;
+    let bestD = px;
+    for (const e of run.enemies) {
+      const v = this.mobs.get(e.id);
+      if (!v?.root.visible) continue;
+      // The body's middle and its feet both count (a tall skeleton is easy to hit).
+      for (const y of [v.top * 0.5, 0.1]) {
+        const s = toScreen(new THREE.Vector3(v.x, y, v.z));
+        const d = Math.hypot(s.x - at.x, s.y - at.y);
+        if (d < bestD) {
+          bestD = d;
+          best = e;
+        }
+      }
+    }
+    return best;
+  }
+
+  update(dtS: number, t: number, run: DungeonRun, lit: ReadonlySet<number>, avatar: { x: number; z: number }): void {
+    this.now = t;
+    const cols = run.map.cols;
+    const k = Math.min(1, dtS * 12);
+    const alive = new Set<number>();
+    for (const e of run.enemies) {
+      if (e.hp <= 0) continue;
+      alive.add(e.id);
+      let v = this.mobs.get(e.id);
+      if (!v) {
+        const root = buildEnemy(e.kind, e.mimic);
+        const body = root.getObjectByName('body')!;
+        const mats: THREE.MeshStandardMaterial[] = [];
+        root.traverse((o) => {
+          if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) mats.push(o.material);
+        });
+        const bar = buildHealthBar();
+        const top = e.kind === 'bat' ? 1.35 : e.kind === 'slime' ? 0.62 : e.kind === 'bone_king' ? 2.05 : 1.5;
+        bar.root.position.y = top + 0.15;
+        bar.root.visible = false;
+        root.add(bar.root);
+        v = { root, body, wings: [body.getObjectByName('wingL'), body.getObjectByName('wingR')].filter((w): w is THREE.Object3D => !!w), mats, base: mats.map((m) => m.emissive.clone()), bar, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, top };
+        this.mobs.set(e.id, v);
+        this.group.add(root);
+      }
+      const tx = e.x / U;
+      const tz = e.y / U;
+      const dx = tx - v.x;
+      const dz = tz - v.z;
+      v.x += dx * k;
+      v.z += dz * k;
+      if (Math.hypot(dx, dz) > 0.01) v.root.rotation.y = Math.atan2(dx, dz);
+      else v.root.rotation.y += Math.atan2(Math.sin(Math.atan2(avatar.x - v.x, avatar.z - v.z) - v.root.rotation.y), Math.cos(Math.atan2(avatar.x - v.x, avatar.z - v.z) - v.root.rotation.y)) * k * 0.5;
+      v.root.position.set(v.x, 0, v.z);
+      v.root.visible = lit.has(Math.floor(e.y / U) * cols + Math.floor(e.x / U));
+      // The tell: the wind-up swells it and flashes white-hot; a hit flashes red.
+      const wind = e.windupMs > 0;
+      const since = t - v.hitAt;
+      const flashHit = since < 0.12;
+      v.mats.forEach((m, i) => {
+        if (flashHit) m.emissive.copy(red).multiplyScalar(0.9);
+        else if (wind) m.emissive.copy(hot).multiplyScalar(0.35 + 0.35 * Math.sin(t * 40));
+        else m.emissive.copy(v.base[i]!);
+      });
+      const squash = since < 0.18 ? 1 - Math.sin((since / 0.18) * Math.PI) * 0.3 : 1;
+      const swell = wind ? 1.12 : 1;
+      if (v.kind === 'slime') {
+        const hop = Math.abs(Math.sin(t * 5 + e.id));
+        const wide = (1 + (1 - squash) * 0.6) * (1 + hop * 0.05) * swell;
+        v.body.scale.set(wide, squash * (0.95 + hop * 0.1) * (wind ? 0.86 : 1), wide);
+      } else if (v.kind === 'bat') {
+        v.body.position.y = 1.0 + Math.sin(t * 6 + e.id) * 0.1;
+        v.wings.forEach((w, i) => (w.rotation.z = (i === 0 ? 1 : -1) * Math.sin(t * (wind ? 34 : 22) + e.id) * 0.7));
+        v.body.scale.setScalar(squash * swell);
+      } else {
+        const s = e.kind === 'bone_king' ? 1.35 : 1;
+        v.body.scale.set(s * swell, s * squash, s * swell);
+        v.body.rotation.x = wind ? -0.18 : 0;
+      }
+      v.bar.root.visible = v.root.visible && e.hp < e.maxHp;
+      v.bar.setFrac(e.hp / e.maxHp);
+    }
+    for (const id of [...this.mobs.keys()]) if (!alive.has(id)) this.kill(id);
+    // Ground drops (OB-8).
+    const here = new Set<number>();
+    for (const d of run.drops ?? []) {
+      here.add(d.id);
+      let v = this.drops.get(d.id);
+      if (!v) {
+        v = { root: buildDrop(d.item, d.rank), x: d.x / U, z: d.y / U, fly: -1 };
+        this.drops.set(d.id, v);
+        this.group.add(v.root);
+      }
+      v.x += (d.x / U - v.x) * Math.min(1, dtS * 18);
+      v.z += (d.y / U - v.z) * Math.min(1, dtS * 18);
+      const bob = d.state === 'rest' ? Math.sin(t * 3 + d.id) * 0.04 : 0;
+      v.root.position.set(v.x, 0.14 + popHeight(d) / U + bob, v.z);
+      v.root.rotation.y = t * 2 + d.id;
+    }
+    for (const [id, v] of this.drops) {
+      if (here.has(id)) continue;
+      if (v.fly < 0) v.fly = 0;
+      v.fly += dtS / 0.25;
+      v.root.position.set(v.x + (avatar.x - v.x) * v.fly, 0.2 + Math.sin(v.fly * Math.PI) * 0.6 + v.fly * 0.8, v.z + (avatar.z - v.z) * v.fly);
+      v.root.scale.setScalar(Math.max(0.01, 1 - v.fly * 0.7));
+      if (v.fly >= 1) {
+        this.group.remove(v.root);
+        this.drops.delete(id);
+      }
+    }
+    // Gem piles: walked over to pick up.
+    const gemsHere = new Set<number>();
+    for (const g of run.pickups) {
+      gemsHere.add(g.id);
+      let m = this.gems.get(g.id);
+      if (!m) {
+        m = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), mat('cyan', 1.2));
+        this.gems.set(g.id, m);
+        this.group.add(m);
+      }
+      m.position.set(g.x / U, 0.25 + Math.sin(t * 3 + g.id) * 0.05, g.y / U);
+      m.rotation.y = t * 1.5;
+    }
+    for (const [id, m] of this.gems) {
+      if (gemsHere.has(id)) continue;
+      this.group.remove(m);
+      this.gems.delete(id);
+    }
+    for (let i = this.poofs.length - 1; i >= 0; i--) {
+      const p = this.poofs[i]!;
+      p.age += dtS;
+      p.mesh.scale.setScalar(1 + p.age * 4);
+      (p.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.7 - p.age * 2.4);
+      if (p.age > 0.3) {
+        this.group.remove(p.mesh);
+        this.poofs.splice(i, 1);
+      }
+    }
+  }
+}

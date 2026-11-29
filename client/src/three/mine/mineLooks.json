@@ -1,0 +1,22 @@
+{
+  "_doc": "3D looks of the dig mine's block kinds (client/src/three/mine/mineLooks.ts). Same fields as blocks/blockLooks.json (pattern, overlay, base, detail, top, mortar, glow, opacity, light, shine). A kind with no line gets a look from its name and its colours in shared/data/mineBlocks.json. caveLight: the light per mineCaves.json light hint (colour = palette name, intensity, range in blocks).",
+  "kinds": {
+    "stone": { "pattern": "stone", "base": "slate", "detail": "steel", "top": "steel" },
+    "dirt": { "pattern": "soil", "base": "walnut", "detail": "oak", "top": "oak" },
+    "clay": { "pattern": "plain", "base": "clay", "detail": "rust", "overlay": "bands" },
+    "coal": { "pattern": "stone", "base": "slate", "detail": "ink", "top": "steel", "overlay": "speckle" },
+    "copper": { "pattern": "stone", "base": "slate", "detail": "orange", "top": "steel", "overlay": "veins", "shine": 0.35 },
+    "iron": { "pattern": "stone", "base": "slate", "detail": "silver", "top": "steel", "overlay": "veins", "shine": 0.4 },
+    "mithril": { "pattern": "stone", "base": "navy", "detail": "cyan", "top": "slate", "overlay": "veins", "glow": 0.35, "shine": 0.6 },
+    "crystal": { "pattern": "crystal", "base": "cyan", "detail": "white", "glow": 0.6, "opacity": 0.9 },
+    "gold_vein": { "pattern": "stone", "base": "slate", "detail": "gold", "top": "steel", "overlay": "veins", "glow": 0.25, "shine": 0.7 },
+    "diamond": { "pattern": "crystal", "base": "white", "detail": "cyan", "glow": 0.5, "shine": 0.9 },
+    "bedrock": { "pattern": "stone", "base": "night", "detail": "ink", "top": "ink", "overlay": "speckle" }
+  },
+  "caveLight": {
+    "dark": null,
+    "dim": { "color": "dusk", "intensity": 1.2, "range": 6 },
+    "normal": { "color": "orange", "intensity": 2.4, "range": 8 },
+    "glow": { "color": "lime", "intensity": 2.8, "range": 8 }
+  }
+}

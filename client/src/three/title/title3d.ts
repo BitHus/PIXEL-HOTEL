@@ -4,6 +4,7 @@
 // drop-in finishes it; any tap during the play-out skips to the end. Own small renderer, fully freed before the game's own.
 // No game rules. Skipped with ?notitle or ?e2e.
 import * as THREE from 'three';
+import { audio3d } from '../audio/audio3d.ts';
 import { hex } from '../kit.ts';
 import { barrel } from '../models/barrel.ts';
 import { createLogo3d } from './logo3d.ts';
@@ -182,6 +183,7 @@ export function runTitle3d(parent: HTMLElement = document.body): Promise<void> {
       logo.finish();
       play.disabled = true;
       play.classList.add('pressed');
+      audio3d.coinBurst();
       coins.visible = true;
       cs.forEach((c, i) => {
         const a = (i / COINS) * Math.PI * 2 + rnd() * 0.4;

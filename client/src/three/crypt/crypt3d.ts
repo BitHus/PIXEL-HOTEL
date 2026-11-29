@@ -1,0 +1,459 @@
+// THE CRYPT in 3D (step 9 dungeon on the shared rules, DUNGEON_ROUND from config): its own scene and iso camera (core/cameraRig.ts,
+// follows the avatar), the run from the GameAPI (dungeonStart with the 10 gold key and the lunch box, dungeonAdvance every frame with
+// the elapsed time, dungeonInput for taps), the floor view (cryptMap3d.ts), enemies and ground drops (cryptMobs3d.ts), the HUD
+// (cryptHud3d.ts: floor, hp, run bag, potion Q, food E, Abandon, damage text). Cool dark stone in a blue fog, the warm light only from
+// the avatar's torch and the fires. INPUT like the 2D crypt: a tap on an enemy walks next to it and hits ONCE (the rule's 350 ms
+// cooldown; no auto-attack, no hold-to-hit), a press on the floor walks and a hold or drag steers it, a tap near a chest walks onto
+// it (it opens or wakes as a mimic). The exit choice, Resume and the result (death) use the 2D run screens. No rule here.
+import * as THREE from 'three';
+import {
+  DUNGEON_BLOCK, DUNGEON_KEY_COST, DUNGEON_LIGHT_PX, DUNGEON_NAV_CELL, bonusesOf, lunchBoxMaxOf, steerCellChange,
+  type DungeonInput, type DungeonRun, type FoodId, type GameAPI, type RunResult, type RunUpdate,
+} from '@pixel-hotel/shared';
+import { FogMemory } from '../../dungeon/fog.ts';
+import { confirmBuy } from '../../ui/confirmBuy.ts';
+import type { GainPopups } from '../../ui/gainPopups.ts';
+import { createLunchPicker } from '../../ui/lunchPicker.ts';
+import { flashScreen, showExitChoice, showResume, showRunResult } from '../../ui/runScreens.ts';
+import type { Toast } from '../../ui/toast.ts';
+import { createCameraRig } from '../core/cameraRig.ts';
+import type { Screen } from '../core/input.ts';
+import type { Stage } from '../core/stage.ts';
+import { hex } from '../kit.ts';
+import type { OwnAvatar3d } from '../people/ownAvatar.ts';
+import { createCryptHud3d } from './cryptHud3d.ts';
+import { nearestOnScreen } from './cryptLayout.ts';
+import { buildDrop } from './cryptModels.ts';
+import { CryptMap3d } from './cryptMap3d.ts';
+import { CryptMobs3d } from './cryptMobs3d.ts';
+
+const U = DUNGEON_BLOCK;
+/** Finger slack for tapping an enemy or a chest (CSS px). */
+const ENEMY_TAP_PX = 44;
+const CHEST_TAP_PX = 40;
+const CRYPT_ZOOM = 1.25;
+const FOG_COLOR = '#07060c';
+/** At most this much real time goes into the run per frame (a stalled tab is paused by visibilitychange anyway). */
+const RUN_CATCHUP_MS = 500;
+/** The avatar torch: soft, a slow gentle flicker (warm only near you; the crypt stays cool). */
+const TORCH_POWER = 2.5;
+
+export type CryptSfx = 'punch' | 'break' | 'collect' | 'coins' | 'door';
+
+export interface Crypt3dHooks {
+  api: GameAPI;
+  ui: HTMLElement;
+  stage: Stage;
+  me: OwnAvatar3d;
+  toast: Toast;
+  popups: GainPopups;
+  /** The result screen's button text ("Back to the tavern"). */
+  backTo(): string;
+  sfx?(name: CryptSfx): void;
+  /** True while another run (the mine) is going: the crypt does not start. */
+  busy?(): boolean;
+  entered?(): void;
+  /** The run ended (banked or dead): the caller refreshes the bag and the room HUD. */
+  done(result: RunResult): void | Promise<void>;
+}
+
+interface Coin {
+  mesh: THREE.Object3D;
+  v: THREE.Vector3;
+  age: number;
+}
+
+export function setupCrypt3d(h: Crypt3dHooks) {
+  const { api, me, toast } = h;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(FOG_COLOR);
+  const fogged = new THREE.Fog(FOG_COLOR, 10, 30);
+  scene.fog = fogged;
+  const hemi = new THREE.HemisphereLight('#7080b8', '#181425', 1.15);
+  const moon = new THREE.DirectionalLight('#8fa4d8', 0.6);
+  moon.position.set(-4, 10, -2);
+  // The avatar's torch: the one warm light that always goes with you.
+  const torch = new THREE.PointLight(hex('orange'), TORCH_POWER, 8, 1.7);
+  scene.add(hemi, moon, moon.target, torch);
+  const map = new CryptMap3d(scene);
+  const mobs = new CryptMobs3d(scene);
+  const rig = createCameraRig({ x: 0, z: 0 });
+  h.stage.onResize((w, hh) => rig.setSize(w, hh));
+  const ray = new THREE.Raycaster();
+  const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const fog = new FogMemory();
+  const hud = createCryptHud3d(h.ui, {
+    potion: () => input({ t: 'drink_potion' }),
+    eat: () => input({ t: 'eat' }),
+    abandon: () => input({ t: 'abandon' }),
+  });
+
+  let run: DungeonRun | null = null;
+  let active = false;
+  let halted = false;
+  let busy = false;
+  let pendingMs = 0;
+  /** performance.now() of the last frame (0 = none yet): the run clock's own real time. */
+  let lastNow = 0;
+  let home: { x: number; y: number } | null = null;
+  let disp = { x: 0, y: 0 };
+  let shake = 0;
+  const coins: Coin[] = [];
+  let press: { kind: 'walk' | 'enemy' | 'chest'; id: number | null; at: Screen } | null = null;
+  let steerKey: string | null = null;
+  let zoomed = false;
+  let roomSpeed = me.c.speed;
+
+  const rayAt = (s: Screen): THREE.Raycaster => {
+    ray.setFromCamera(new THREE.Vector2((s.x / innerWidth) * 2 - 1, -(s.y / innerHeight) * 2 + 1), rig.camera);
+    return ray;
+  };
+  const floorPx = (s: Screen): { x: number; y: number } | null => {
+    const p = rayAt(s).ray.intersectPlane(ground, new THREE.Vector3());
+    return p ? { x: p.x * U, y: p.z * U } : null;
+  };
+  const screenOf = (v: THREE.Vector3): { x: number; y: number } => rig.toScreen(v);
+  const avatarAt = (y: number) => () => screenOf(new THREE.Vector3(disp.x / U, y, disp.y / U));
+
+  function input(i: DungeonInput): void {
+    if (!run || halted) return;
+    void api.dungeonInput(i).then((u) => u && handle(u));
+  }
+
+  function newFloor(r: DungeonRun): void {
+    fog.reset();
+    map.setFloor(r);
+    mobs.clear();
+    disp = { x: r.player.x, y: r.player.y };
+    me.c.pos = { ...disp };
+    me.c.stop();
+    rig.setBounds(r.map.cols, r.map.rows);
+    rig.jumpTo({ x: disp.x / U, z: disp.y / U });
+  }
+
+  async function enter(r: DungeonRun, paused: boolean): Promise<void> {
+    active = true;
+    run = r;
+    home = { ...me.c.pos };
+    roomSpeed = me.c.speed;
+    pendingMs = 0;
+    lastNow = 0;
+    busy = false;
+    scene.add(me.c.root);
+    me.c.hold('sword');
+    newFloor(r);
+    rig.setSize(innerWidth, innerHeight);
+    if (!zoomed) rig.zoomBy(CRYPT_ZOOM);
+    zoomed = true;
+    hud.show(true);
+    hud.refresh(r);
+    h.entered?.();
+    if (paused) {
+      halted = true;
+      await showResume(h.ui, 'Your crypt run was saved. Tap Resume to go on.');
+      await api.dungeonResume();
+      halted = false;
+      pendingMs = 0;
+    }
+    checkStatus();
+  }
+
+  function handle(u: RunUpdate): void {
+    const before = run;
+    if (!before || !active) return;
+    run = u.run;
+    if (u.run.map.n !== before.map.n || u.run.map.seed !== before.map.seed) newFloor(u.run);
+    h.popups.show(u.gains);
+    effects(u.run);
+    hud.refresh(u.run);
+    if (u.result) void finish(u.result);
+    else checkStatus();
+  }
+
+  function enemyPoint(id: number): () => { x: number; y: number } | null {
+    const w = mobs.where(id);
+    if (!w) return () => null;
+    const p = w.clone();
+    return () => screenOf(p);
+  }
+
+  function effects(r: DungeonRun): void {
+    for (const e of r.events) {
+      switch (e.t) {
+        case 'hit': {
+          mobs.hit(e.enemyId);
+          hud.float(String(e.damage), 'dmg', enemyPoint(e.enemyId));
+          h.sfx?.('punch');
+          const en = r.enemies.find((x) => x.id === e.enemyId);
+          if (en) me.c.face(Math.atan2(en.x - disp.x, en.y - disp.y));
+          shake = Math.max(shake, 0.05);
+          break;
+        }
+        case 'enemy_hit':
+          hud.float(`-${e.damage}`, 'hurt', avatarAt(1.9));
+          flashScreen(h.ui, 120);
+          shake = Math.max(shake, 0.14);
+          break;
+        case 'enemy_miss':
+          hud.float('miss', 'miss', avatarAt(1.9));
+          break;
+        case 'kill': {
+          const at = enemyPoint(e.enemyId);
+          mobs.kill(e.enemyId);
+          hud.float(`+${e.xp} xp`, 'xp', at);
+          h.sfx?.('break');
+          break;
+        }
+        case 'chest': {
+          map.openChest(e.chestId);
+          h.sfx?.('collect');
+          const c = map.chestAt(e.chestId);
+          if (c) burst(c, 8);
+          break;
+        }
+        case 'mimic':
+          map.removeChest(e.chestId);
+          toast('A mimic! The chest bites back.');
+          shake = Math.max(shake, 0.18);
+          break;
+        case 'potion':
+          hud.float(`+${e.healed}`, 'heal', avatarAt(1.9));
+          break;
+        case 'eat':
+          hud.float(e.healed > 0 ? `+${e.healed}` : 'yum', 'heal', avatarAt(1.9));
+          break;
+        case 'stairs':
+          toast(e.healed > 0 ? `Floor ${e.floor}. The stairs healed ${e.healed} hp.` : `Floor ${e.floor}.`);
+          h.sfx?.('door');
+          break;
+        case 'level_up':
+          toast(`Level ${e.level}!`);
+          flashScreen(h.ui, 200);
+          break;
+        case 'drop_full':
+          toast('Bag full: that one stays on the ground.');
+          break;
+        case 'boss_banked':
+          toast('The Bone King falls! Your bag is safe.');
+          break;
+        case 'died':
+          flashScreen(h.ui, 400);
+          shake = 0.3;
+          break;
+        default:
+          break;
+      }
+    }
+  }
+
+  /** The loot pop: coins jump out of an opened chest. */
+  function burst(at: THREE.Vector3, n: number): void {
+    for (let i = 0; i < n; i++) {
+      const mesh = buildDrop('gold', 'common');
+      mesh.position.set(at.x, 0.5, at.z);
+      const a = (i / n) * Math.PI * 2;
+      coins.push({ mesh, v: new THREE.Vector3(Math.cos(a) * 1.1, 3 + (i % 3) * 0.6, Math.sin(a) * 1.1), age: 0 });
+      scene.add(mesh);
+    }
+  }
+
+  function checkStatus(): void {
+    const r = run;
+    if (!r || halted || r.status !== 'exit_choice') return;
+    halted = true;
+    press = null;
+    void showExitChoice(h.ui, { floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold }).then((choice) => {
+      halted = false;
+      pendingMs = 0;
+      input({ t: 'choose_exit', choice });
+    });
+  }
+
+  async function finish(result: RunResult): Promise<void> {
+    halted = true;
+    press = null;
+    // A short beat on death before the screen (the flash and shake play).
+    if (result.status === 'dead') await new Promise((ok) => window.setTimeout(ok, 700));
+    await showRunResult(h.ui, result, h.backTo());
+    active = false;
+    halted = false;
+    run = null;
+    hud.show(false);
+    mobs.clear();
+    for (const c of coins) scene.remove(c.mesh);
+    coins.length = 0;
+    me.c.hold(null);
+    h.stage.scene.add(me.c.root);
+    if (home) me.c.pos = { ...home };
+    me.c.stop();
+    me.c.speed = roomSpeed;
+    h.popups.clear();
+    await h.done(result);
+  }
+
+  function steer(at: Screen): void {
+    const p = floorPx(at);
+    if (!p) return;
+    const key = steerCellChange(steerKey, p, DUNGEON_NAV_CELL);
+    if (key === null) return;
+    steerKey = key;
+    input({ t: 'click_point', x: p.x, y: p.y });
+  }
+
+  function chestUnder(r: DungeonRun, at: Screen): number | null {
+    const list = r.chests
+      .filter((c) => !c.opened && fog.seen.has(Math.floor(c.y / U) * r.map.cols + Math.floor(c.x / U)))
+      .map((c) => ({ item: c.id, ...screenOf(new THREE.Vector3(c.x / U, 0.3, c.y / U)) }));
+    return nearestOnScreen(at, list, CHEST_TAP_PX);
+  }
+
+  // A hidden tab pauses the run (the 2D rule); coming back goes on.
+  document.addEventListener('visibilitychange', () => {
+    if (!active || !run) return;
+    if (document.hidden) void api.dungeonPause();
+    else {
+      pendingMs = 0;
+      void api.dungeonResume();
+    }
+  });
+
+  return {
+    get active(): boolean {
+      return active;
+    },
+    camera: rig.camera,
+    scene,
+    /** The Dungeon button: asks first (the key costs 10 gold, free under 10), with the lunch box picker, then goes in. */
+    async askEnter(): Promise<void> {
+      if (active) return;
+      if (h.busy?.()) return toast('Finish this run first.');
+      const p = await api.getPlayer();
+      const free = p.wallet.gold < DUNGEON_KEY_COST;
+      const detail = free ? 'A free run, because you have less than 10 gold. Fight, open chests, bring the loot home.' : 'The key costs 10 gold. Fight, open chests, bring the loot home.';
+      const lunch = createLunchPicker(p.materials, lunchBoxMaxOf(bonusesOf(p)));
+      if (!(await confirmBuy(h.ui, { name: 'The crypt', detail, price: free ? null : DUNGEON_KEY_COST, yes: 'Enter', extra: lunch.el }))) return;
+      const r = await api.dungeonStart(lunch.chosen() as FoodId[]);
+      if (!r) return toast('The crypt cannot be entered now.');
+      await enter(r, false);
+    },
+    enter,
+    press(at: Screen): boolean {
+      const r = run;
+      if (!r || halted || r.status !== 'active') return true;
+      steerKey = null;
+      const enemy = mobs.enemyAt(r, screenOf, at, ENEMY_TAP_PX);
+      if (enemy) {
+        press = { kind: 'enemy', id: enemy.id, at };
+        return true;
+      }
+      const chest = chestUnder(r, at);
+      if (chest !== null) {
+        press = { kind: 'chest', id: chest, at };
+        return true;
+      }
+      press = { kind: 'walk', id: null, at };
+      steer(at);
+      return true;
+    },
+    move(at: Screen): void {
+      if (!press) return;
+      press.at = at;
+      if (press.kind === 'walk') steer(at);
+    },
+    release(_at: Screen, tap: boolean): void {
+      const r = run;
+      if (r && tap && press?.id != null) {
+        if (press.kind === 'enemy') input({ t: 'click_enemy', id: press.id });
+        else if (press.kind === 'chest') {
+          const c = r.chests.find((x) => x.id === press!.id);
+          if (c) input({ t: 'click_point', x: c.x, y: c.y });
+        }
+      }
+      press = null;
+      steerKey = null;
+    },
+    turn: (d: 1 | -1) => rig.turn(d),
+    drag: (dx: number) => rig.drag(dx),
+    dragEnd: () => rig.dragEnd(),
+    zoom: (f: number) => rig.zoomBy(f),
+    frame(dt: number, t: number): void {
+      const r = run;
+      if (!active || !r) return;
+      // The run clock takes REAL elapsed time (the frame loop caps dt at 50 ms for the looks; on slow frames that slowed the run).
+      const now = performance.now();
+      const realMs = lastNow > 0 ? Math.min(RUN_CATCHUP_MS, now - lastNow) : dt * 1000;
+      lastNow = now;
+      if (!halted && !document.hidden) {
+        pendingMs += realMs;
+        if (!busy) {
+          const take = pendingMs;
+          pendingMs = 0;
+          busy = true;
+          void api.dungeonAdvance(take).then((u) => {
+            busy = false;
+            if (u) handle(u);
+          });
+        }
+      }
+      // The avatar glides after the run's position (the rule moves it in 100 ms ticks): no stop-start.
+      const tx = r.player.x;
+      const ty = r.player.y;
+      const d = Math.hypot(tx - disp.x, ty - disp.y);
+      if (d > 0.3) {
+        const stepPx = Math.min(d, Math.max(90, d * 9) * dt);
+        disp = { x: disp.x + ((tx - disp.x) / d) * stepPx, y: disp.y + ((ty - disp.y) / d) * stepPx };
+        if (d > 48) disp = { x: tx, y: ty };
+        me.c.speed = 1e6;
+        me.c.walk([me.c.pos, { ...disp }]);
+      }
+      me.update(dt, t);
+      const ax = disp.x / U;
+      const az = disp.y / U;
+      fog.update(r.map, disp, DUNGEON_LIGHT_PX);
+      const g = rig.ground();
+      map.refresh(r, fog.seen, { x: ax, z: az }, g);
+      map.update(dt, t, fog.seen, { x: ax, z: az });
+      mobs.update(dt, t, r, fog.lit, { x: ax, z: az });
+      torch.position.set(ax + 0.3, 2.7, az + 0.2);
+      torch.intensity = TORCH_POWER + Math.sin(t * 7) * 0.12 + Math.sin(t * 19) * 0.06;
+      for (let i = coins.length - 1; i >= 0; i--) {
+        const c = coins[i]!;
+        c.age += dt;
+        c.v.y -= 10 * dt;
+        c.mesh.position.addScaledVector(c.v, dt);
+        c.mesh.rotation.y += dt * 9;
+        if (c.mesh.position.y < 0.05) {
+          c.mesh.position.y = 0.05;
+          c.v.multiplyScalar(0.3);
+        }
+        // Then the coins fly into the avatar (the gold is already in the run bag).
+        if (c.age > 0.55) c.mesh.position.lerp(new THREE.Vector3(ax, 1, az), Math.min(1, dt * 10));
+        if (c.age > 0.9) {
+          scene.remove(c.mesh);
+          coins.splice(i, 1);
+        }
+      }
+      rig.update(dt, { x: ax, z: az });
+      // The fog: dark fades in behind the avatar (the camera's distance to the floor point).
+      const dist = rig.camera.position.distanceTo(new THREE.Vector3(ax, 0, az));
+      fogged.near = dist - 2;
+      fogged.far = dist + 11;
+      if (shake > 0) {
+        shake = Math.max(0, shake - dt);
+        const a = shake * 0.35;
+        rig.camera.position.x += Math.sin(t * 70) * a;
+        rig.camera.position.z += Math.cos(t * 83) * a;
+      }
+      h.popups.update(rig.toScreen(new THREE.Vector3(ax, 2.2, az)));
+      hud.update(dt);
+      h.stage.renderer.render(scene, rig.camera);
+    },
+    calls: () => h.stage.renderer.info.render.calls,
+    get run(): DungeonRun | null {
+      return run;
+    },
+    seen: () => fog.seen,
+  };
+}
+
+export type Crypt3d = ReturnType<typeof setupCrypt3d>;

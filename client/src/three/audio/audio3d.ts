@@ -1,0 +1,162 @@
+// 3D AUDIO: the 2D audio module (client/src/audio Sound + Music, untouched) played by the 3D page. ONE shared instance `audio3d`;
+// game files only add one-line calls (audio3d.sfx('chop'), audio3d.tavern(e), audio3d.setPlace(kind)). Music per place, SFX per event
+// (mapping: audioMap3d.ts, pure + tested). The audio context starts on the first tap or key (browser autoplay rules) and sleeps in a hidden tab.
+// Settings: the device prefs of the 2D game (api/prefs.ts: sound, volume, musicVolume), shown in the 3D More menu (mountSettings).
+// HOOK FOR MINE / CRYPT: audio3d.setPlace('mine') / audio3d.setPlace('crypt') when that place opens; audio3d.sfx(...) for events.
+import type { BlockResult, TavernClientEvent } from '@pixel-hotel/shared';
+import { loadPrefs, savePrefs, type Prefs } from '../../api/prefs.ts';
+import { browserStorage } from '../../api/saveStorage.ts';
+import { reelTickPitch, reelTickStep } from '../../lakeside/lakeFeel.ts';
+import { Sound } from '../../audio/sound.ts';
+import { blockSfx, fishSfx, musicFor3d, SFX3D, STEP_EVERY_S, tavernSfx, type Sfx3d } from './audioMap3d.ts';
+
+class Audio3d {
+  private sound: Sound | null = null;
+  private prefs: Prefs | null = null;
+  private place: string | null = null;
+  private guests: Set<number> | null = null;
+  private stepT = 0;
+  private panelWas = false;
+  private reelStep = 0;
+
+  /** Makes the sound (once) and listens for the first tap; call before the title. */
+  start(): void {
+    if (this.sound) return;
+    const storage = browserStorage();
+    this.prefs = loadPrefs(storage);
+    const p = this.prefs;
+    this.sound = new Sound(p.sound, p.volume, p.musicVolume);
+    this.sound.listenForFirstTap();
+    // Every button in the HTML UI clicks; a confirm (buy, build) chimes.
+    document.addEventListener('click', (e) => {
+      const b = e.target instanceof Element ? e.target.closest('button') : null;
+      if (b) this.sfx(b.classList.contains('confirm-yes') ? 'confirm' : 'click');
+    }, true);
+  }
+
+  /** The place now: 'title', a room kind, 'mine', 'crypt' (or 'dungeon'). Music crossfades; the tavern adds its murmur. A change of room knocks the door. */
+  setPlace(kind: string): void {
+    if (kind === this.place) return;
+    const before = this.place;
+    this.place = kind;
+    this.sound?.setMusic(musicFor3d(kind));
+    this.sound?.setAmbience(kind === 'shop' ? 'tavern' : null, Math.min(1, (this.guests?.size ?? 0) / 6));
+    if (before !== null && before !== 'title') this.sfx('door');
+  }
+
+  /** One sound event; `pitch` (0 to 1) overrides the table's. */
+  sfx(name: Sfx3d, pitch?: number): void {
+    const s = SFX3D[name];
+    this.sound?.play(s.sound, s.rank ?? 'common', pitch ?? s.pitch ?? 0);
+  }
+
+  /** The title Play: a short shower of coins. */
+  coinBurst(): void {
+    for (let i = 0; i < 6; i++) window.setTimeout(() => this.sfx('titleCoins', 0.2 + i * 0.12), 40 + i * 85);
+  }
+
+  /** Every tavern event (tavernLife3d onTavern). */
+  tavern(e: TavernClientEvent): void {
+    const s = tavernSfx(e, this.guests);
+    if (s) this.sfx(s);
+    if (e.t === 'guests') {
+      this.guests = new Set(e.guests.map((g) => g.id));
+      if (this.place === 'shop') this.sound?.setAmbience('tavern', Math.min(1, this.guests.size / 6));
+    }
+  }
+
+  /** A block result (blockPlay3d). */
+  block(kind: BlockResult['kind']): void {
+    const s = blockSfx(kind);
+    if (s) this.sfx(s);
+  }
+
+  /** A fishing event (lakePlay3d). */
+  fish(t: string): void {
+    const s = fishSfx(t);
+    if (s) this.sfx(s);
+  }
+
+  /** The catch bar while reeling: a tick each time it passes another tenth, higher as it fills. */
+  reel(fill: number): void {
+    const step = reelTickStep(fill);
+    if (step > this.reelStep) this.sfx('reel', reelTickPitch(fill));
+    this.reelStep = step;
+  }
+
+  /** Machines that are ready now (tavernFx3d): a ding for each that just became ready. */
+  private ready = new Set<number>();
+  readyMachines(states: ReadonlyMap<number, string>): void {
+    const now = new Set<number>();
+    for (const [uid, st] of states) if (st === 'ready') now.add(uid);
+    for (const uid of now) if (!this.ready.has(uid)) this.sfx('ready');
+    this.ready = now;
+  }
+
+  /** Every frame: footsteps while walking, the panel open / close swish. */
+  frame(dt: number, walking: boolean, panelOpen: boolean): void {
+    if (walking) {
+      this.stepT += dt;
+      if (this.stepT >= STEP_EVERY_S) {
+        this.stepT -= STEP_EVERY_S;
+        this.sfx('step');
+      }
+    } else this.stepT = STEP_EVERY_S * 0.6; // the first step comes soon after starting
+    if (panelOpen !== this.panelWas) this.sfx(panelOpen ? 'uiOpen' : 'uiClose');
+    this.panelWas = panelOpen;
+  }
+
+  /** Sound on/off and the two volumes, in the More menu (saved in the device prefs). */
+  mountSettings(menu: HTMLElement): void {
+    const p = this.prefs;
+    if (!p) return;
+    const box = document.createElement('div');
+    box.className = 'audio3d-set';
+    box.style.cssText = 'grid-column:1/-1;width:0;min-width:100%;display:flex;flex-direction:column;gap:4px;padding:4px 2px;font-family:var(--font);font-size:14px;color:inherit';
+    const save = (): void => savePrefs(browserStorage(), p);
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'btn small';
+    const label = (): void => {
+      toggle.textContent = p.sound ? 'Sound: on' : 'Sound: off';
+    };
+    label();
+    toggle.addEventListener('click', () => {
+      p.sound = !p.sound;
+      this.sound?.setEnabled(p.sound);
+      label();
+      save();
+    });
+    const slider = (text: string, value: number, set: (v: number) => void): HTMLElement => {
+      const row = document.createElement('label');
+      row.style.cssText = 'display:flex;align-items:center;gap:6px;min-height:44px';
+      row.append(text);
+      const input = document.createElement('input');
+      input.type = 'range';
+      input.min = '0';
+      input.max = '100';
+      input.value = String(Math.round(value * 100));
+      input.style.cssText = 'flex:1;min-width:0';
+      input.setAttribute('aria-label', `${text} volume`);
+      input.addEventListener('input', () => set(Number(input.value) / 100));
+      input.addEventListener('change', save);
+      row.append(input);
+      return row;
+    };
+    box.append(
+      toggle,
+      slider('Effects', p.volume, (v) => {
+        p.volume = v;
+        this.sound?.setVolume(v);
+      }),
+      slider('Music', p.musicVolume, (v) => {
+        p.musicVolume = v;
+        this.sound?.setMusicVolume(v);
+      }),
+    );
+    menu.append(box);
+  }
+}
+
+/** The one 3D audio player. */
+export const audio3d = new Audio3d();

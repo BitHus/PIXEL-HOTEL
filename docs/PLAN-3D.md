@@ -32,12 +32,30 @@ NEEDS FIRST: server-owned inventory and ledger, atomic two-sided trade with a co
 
 ## IDEA: CANDY-GLOSS COLLECTIBLES (owner memory 29 Nov: Habbo furniture "almost looked edible")
 An ORIGINAL rare furniture line with that feel: chunky rounded shapes, high gloss, rich candy colours (jelly settle, toy-bright chairs, a grand throne), ranked rare and up. Never copy Habbo pieces, names or designs. Good first content batch after the rough version.
+- DONE 29 Nov (artist): 12 pieces incl. 2 Two Hearts (sweetheart_settle, table_for_two) + twin_lanterns, crafted from slime drops; models/candy.ts; NOTES 3D FURNITURE MODELS. Not yet: the 'both seats taken = brighter' table, moonlit swing, canopy bed. baseValues OWNER OPEN.
 
 ## CLUB, COUPLE FURNITURE, LIMITED LEGENDARIES (owner 29 Nov: wanted; design below is the manager's proposal, creativity given)
 - CLUB: wanted, name like "Diamond Barrel" (The Diamond Barrel Club): badge, glossy club furniture, exclusive clothes, regular member gift, members' lounge, no gameplay advantage. OPEN: earned by playing (suggested) or paid (needs an owner decision on the no-real-money rule).
 - COUPLE furniture ("Two Hearts"): sweetheart settle (2 seats), candlelit table for two (brighter when both seats are taken), moonlit swing, twin lanterns (hearts when two are near), canopy bed.
 - LIMITED LEGENDARIES (owner: a couple of extreme legendaries in the shop, very expensive in the currency, NOT gems, in runs like 50, 100 or 500, coloured LIMITED mark on the icon and in the description): The First Barrel 50, Starfall Chandelier 50, Jelly Crown Throne 100, Sleeping Dragon Hearth 100, Moonwell Fountain 500. Each copy has a serial (#7 / 100) that stays through trades; no restock; stock shown; no countdown timers, no random draw. Currency = GOLD (owner, confirmed). Prices are ranked numbers: owner approves.
 - NEEDS: server-owned stock, serials and inventory (never client saves). Brief section 13 (no limited offers around packs) needs an owner-approved update when built. Original designs only.
+
+## TWO-STATE SHOWPIECES (owner 29 Nov, new: wanted for the limited items)
+Owner: a dragon statue with two states (calm, or head raised with flames from its mouth) and a shiny laser gate that you can walk through in one state and that blocks the way with lasers in the other. "those things were cool". The reference is the idea only: our designs and names are original, nothing copied from Habbo.
+- Tap to switch; the change is animated (movement, light, particles, sound), not a model swap.
+- Dragon (manager proposal): the Sleeping Dragon Hearth limited becomes this piece: asleep and curled with a faint ember glow, or awake with its head raised, breathing fire that lights the room.
+- Laser gate (manager proposal, working name Starlight Gate): off = walk through the arch; on = beams across it, the cell blocks and paths are rebuilt. For doorways, VIP corners and parkour or maze builds.
+- Rules go in shared/ (item state; a blocking state is checked like placing: never trap an avatar or cut the door off). Later with visitors: the owner chooses who may switch it.
+
+## INFO CARD + BADGES (owner 29 Nov, new: "i like those aspects")
+Owner: a little info tab in the corner when you click a person or an item; a person can also equip badges that show there. Our own look and badge art.
+Manager proposal (not built):
+- A small card in a bottom corner, above the hotbar. It never pauses the game; closes with X or a tap elsewhere.
+- Item: 3D picture, name, rank colour, one-line description, LIMITED mark with serial (#7 / 100); the actions that apply (use or switch, rotate, pick up in own room).
+- Person: avatar picture, name, equipped badges (tap one: its name and how it was earned). Guests and staff: name and role.
+- Taps keep working: using a thing stays one tap and shows the card alongside; the card must not swallow taps or cover serving (phone 360x780).
+- Badges: earned from achievements, the Book, level steps, the club, limited events; a few slots on show (proposal: 5), chosen in the Avatar panel. Show-off only, no gameplay bonus. Earned badges are kept in the save; with visitors the server grants them.
+- Build order: after the progress panels (achievements and Book are the first badge sources).
 
 ## PHYSICAL GOLD (owner 29 Nov, later: LIMITED ITEMS COST GOLD; wants cool physical money like Habbo credit furniture)
 Owner: "i want something cool looking like the credit, where you had a sack that was 20, a copper coin 1, silver 10, gold 100, goldbar 500 etc. that was so much fun" (creativity given). Original designs.
@@ -88,6 +106,15 @@ Art: Blockbench (free) if code-made models are not enough; it is not installed b
 - DONE: farm and lakeside are registered places (Worlds opens them). world.ts registerWorld(kinds, builder): outdoor kinds build their own ground (outdoors/farmScene.ts, outdoors/lakeScene.ts) instead of the tavern building; World.night?(on) for fireflies and the lake lantern. Blocks and plants drawn and playable in every room but the lakeside (game/blockPlay3d.ts); lakeside trees and fishing (game/lakePlay3d.ts). Gain popups (ui/gainPopups.ts) above the head.
 - SEEN (own headless Playwright, 360x780 and 1280x800, day and night): plant on soil, unripe shake toast, harvest after 2 min (bag +3), place + stack dirt, hold-punch until broken, chop a tree to a stump (wood in the bag), cast, bite, hook, reel, escape. 0 console errors. Draw calls: farm ~60-90, lake ~140.
 - OPEN: no punch toggle (chill mode) in 3D; no block/seed ghost on touch (mouse hover only); no sounds; no floor/soil painting in 3D (soil comes from the save); the farm Inn door stands as a plank door at the hedge; dev page client/three-outdoors.html not made (not needed, the real page works); (fixed 29 Nov: tavern 2345 -> 216 draw calls, water clear by day, floor/wall styles drawn; NOTES 3D MODULE LAYOUT PERF + STYLES).
+
+## STATE crypt (coder, 29 Nov)
+- DONE: the crypt in 3D on the GameAPI dungeon calls (client/src/three/crypt/, NOTES 3D MODULE LAYOUT CRYPT): Dungeon button + Worlds card, key fee + lunch box, slimes, chests + loot pop, drops, damage text, potion/food, exit Leave, death screen, resume, real-time run clock. Seen headless 360x780 + 1280x800 (kill, chest, leave, back home, 0 console errors).
+- OPEN: round 2 (Go deeper, Bone King, mimics) not looked at in 3D (DUNGEON_ROUND is 1); the 2D exit dialog looks pale while it fades in; the mine's run clock still uses the capped dt (mine/ owner; FIXED 29 Nov, see STATE mine).
+
+## STATE mine (coder, 29 Nov)
+- DONE: the dig mine in 3D on the GameAPI dungeon calls (client/src/three/mine/, NOTES 3D MODULE LAYOUT MINE): Worlds card with the level-3 gate, confirm, dig by tap/hold (slide moves on), walk/steer, one hit per tap on enemies, ore into the run bag, cave-in crack + shake, portal arch + HUD arrow (runPortalHint), exit choice (Not yet / Go deeper / Leave), Rope up (3 s), result screen, back to the room; resume of a saved visit; real-time run clock; tighter camera follow on a phone.
+- SEEN headless 360x780 + 1280x800: 6 blocks dug by hold, ore in the bag, dug a path to the portal, exit choice, Leave, Rope up finished within 5 s, back in the tavern; ~30 draw calls in the mine; 0 console errors.
+- OPEN: Go deeper to depth 2+ and the carried-out (0 hp) screen not looked at in 3D; the portal arrow not caught on screen in the runs (rule-driven, shows only near the portal or after the pity time); ground drops flying in not seen (none fell in the runs).
 
 ## PAUSE NOTE 3D avatars (artist, 29 Nov)
 - Done: rig, every clothing id + 12 roles, poses, face, gallery (client/three-avatars.html), test people/people3d.test.ts; seen at 360x780 in the tavern (heads drawn).

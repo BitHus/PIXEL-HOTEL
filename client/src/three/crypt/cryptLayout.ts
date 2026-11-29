@@ -1,0 +1,171 @@
+// 3D crypt (PURE, no three.js): what the 3D view builds from a DungeonMap (shared/src/dungeon). Floor cells, the wall blocks that
+// face a floor (the rest is solid rock, never drawn), wall torches, gates, props by look, the wall cut-away near the camera and
+// tap picking on screen. 1 unit = one DUNGEON_BLOCK (32 px), like the rooms.
+import { DUNGEON_BLOCK, torchAllowed, type DecorProp, type DungeonMap } from '@pixel-hotel/shared';
+
+export interface Cell {
+  c: number;
+  r: number;
+}
+
+/** Wall height (units): taller than the avatar, cut away near the camera. */
+export const CRYPT_WALL_H = 1.6;
+/** A cut wall drops to this stub. */
+export const CRYPT_WALL_STUB = 0.18;
+/** Gate lintels sit above this height (the avatar walks under them). */
+export const CRYPT_LINTEL_Y = 2.05;
+
+const isFloor = (m: DungeonMap, c: number, r: number): boolean => c >= 0 && r >= 0 && c < m.cols && r < m.rows && m.blocks[r * m.cols + c] === 'floor';
+
+/** A small integer hash (stable per cell). */
+export function cellHash(c: number, r: number, salt = 0): number {
+  let h = (c * 374761393 + r * 668265263 + salt * 2246822519) | 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+export function floorCells(m: DungeonMap): Cell[] {
+  const out: Cell[] = [];
+  for (let r = 0; r < m.rows; r++) for (let c = 0; c < m.cols; c++) if (isFloor(m, c, r)) out.push({ c, r });
+  return out;
+}
+
+/** Wall blocks with a floor block among their 8 neighbours, and solid props' blocks are NOT walls here (they are props). */
+export function wallCells(m: DungeonMap): Cell[] {
+  const solid = new Set((m.decor ?? []).filter((d) => d.solid).map((d) => d.r * m.cols + d.c));
+  const out: Cell[] = [];
+  for (let r = 0; r < m.rows; r++) {
+    for (let c = 0; c < m.cols; c++) {
+      if (isFloor(m, c, r) || solid.has(r * m.cols + c)) continue;
+      let near = false;
+      for (let dr = -1; dr <= 1 && !near; dr++) for (let dc = -1; dc <= 1 && !near; dc++) if (isFloor(m, c + dc, r + dr)) near = true;
+      if (near) out.push({ c, r });
+    }
+  }
+  return out;
+}
+
+/** Floor cells under solid props (the shared map marks them wall; the 3D view draws floor under the prop). */
+export function propFloorCells(m: DungeonMap): Cell[] {
+  return (m.decor ?? []).filter((d) => d.solid).map((d) => ({ c: d.c, r: d.r }));
+}
+
+/** Wall torches: a wall block with a floor block below it (its face shows to the first view), about 1 in 8, never above a chest. */
+export function torchCells(m: DungeonMap): Cell[] {
+  const out: Cell[] = [];
+  for (let r = 0; r < m.rows; r++) {
+    for (let c = 0; c < m.cols; c++) {
+      if (isFloor(m, c, r) || !isFloor(m, c, r + 1)) continue;
+      if (m.chestBlocks && !torchAllowed({ c, r: r + 1 }, m.chestBlocks)) continue;
+      if (cellHash(c, r, 5) % 8 === 3) out.push({ c, r });
+    }
+  }
+  return out;
+}
+
+export type PropLook =
+  | 'gate'
+  | 'barrel'
+  | 'crate'
+  | 'shelf'
+  | 'statue'
+  | 'brazier'
+  | 'sarcophagus'
+  | 'fountain'
+  | 'pillar'
+  | 'candles'
+  | 'bones'
+  | 'rubble'
+  | 'web'
+  | 'banner'
+  | 'fungus'
+  | 'campfire'
+  | 'door'
+  | 'stone';
+
+/** The 3D look of a decor kind (dungeonThemes.json strings; a new kind falls back by keyword, else a plain stone). */
+export function propLook(kind: string): PropLook {
+  const k = kind.toLowerCase();
+  const rules: [RegExp, PropLook][] = [
+    [/arch|gate/, 'gate'],
+    [/vault_door|door/, 'door'],
+    [/barrel|keg/, 'barrel'],
+    [/crate|box/, 'crate'],
+    [/shelf|library/, 'shelf'],
+    [/statue|guard/, 'statue'],
+    [/brazier|torch/, 'brazier'],
+    [/campfire|fire/, 'campfire'],
+    [/sarcoph|coffin|tomb/, 'sarcophagus'],
+    [/fountain|well/, 'fountain'],
+    [/pillar|column/, 'pillar'],
+    [/candle/, 'candles'],
+    [/bone|skull/, 'bones'],
+    [/rubble|rock|debris/, 'rubble'],
+    [/web/, 'web'],
+    [/banner|flag/, 'banner'],
+    [/glowcap|mushroom|fung|root/, 'fungus'],
+  ];
+  for (const [re, look] of rules) if (re.test(k)) return look;
+  return 'stone';
+}
+
+/** Props that give a warm light (fire). */
+export function propBurns(look: PropLook): boolean {
+  return look === 'brazier' || look === 'campfire' || look === 'candles';
+}
+
+/** For a gate: true when the walls are west and east (the arch spans x), else it spans z. */
+export function gateAcrossX(m: DungeonMap, p: DecorProp): boolean {
+  return !isFloor(m, p.c - 1, p.r) && !isFloor(m, p.c + 1, p.r);
+}
+
+/**
+ * The wall cut-away: a wall cell (centre, units) is cut when it stands between the camera and the avatar: ahead of the avatar
+ * toward the camera (ground direction g, unit vector from the target to the camera) by up to `ahead` units and within `side`
+ * units of that line.
+ */
+export function wallCut(cx: number, cz: number, ax: number, az: number, g: { x: number; z: number }, ahead = 4.5, side = 2.6): boolean {
+  const dx = cx - ax;
+  const dz = cz - az;
+  const along = dx * g.x + dz * g.z;
+  if (along <= 0.2 || along > ahead) return false;
+  const lat = Math.abs(dx * g.z - dz * g.x);
+  return lat < side;
+}
+
+/** Low wall height for FRONT walls (a wall whose far side, seen from the camera, is floor: it would hide that floor). */
+export const CRYPT_WALL_FRONT = 0.42;
+
+/** A front wall: the block one step away from the camera (ground direction g, target to camera) on x or z is floor. */
+export function frontWall(m: DungeonMap, c: number, r: number, g: { x: number; z: number }): boolean {
+  const sx = Math.abs(g.x) > 0.2 ? Math.sign(g.x) : 0;
+  const sz = Math.abs(g.z) > 0.2 ? Math.sign(g.z) : 0;
+  return (sx !== 0 && isFloor(m, c - sx, r)) || (sz !== 0 && isFloor(m, c, r - sz)) || (sx !== 0 && sz !== 0 && isFloor(m, c - sx, r - sz));
+}
+
+/** World px of a cell's middle. */
+export function cellMid(c: Cell): { x: number; y: number } {
+  return { x: (c.c + 0.5) * DUNGEON_BLOCK, y: (c.r + 0.5) * DUNGEON_BLOCK };
+}
+
+/** The nearest candidate within `reach` screen px of the tap (null = none). Candidates are already on screen. */
+export function nearestOnScreen<T>(at: { x: number; y: number }, list: readonly { item: T; x: number; y: number }[], reach: number): T | null {
+  let best: T | null = null;
+  let bestD = reach;
+  for (const o of list) {
+    const d = Math.hypot(o.x - at.x, o.y - at.y);
+    if (d <= bestD) {
+      bestD = d;
+      best = o.item;
+    }
+  }
+  return best;
+}
+
+/** Shown position easing toward the run's position: smooth between 100 ms ticks, a jump when it is far (a new floor). */
+export function easeToward(shown: { x: number; y: number }, target: { x: number; y: number }, dtS: number, snapPx = 64, rate = 14): { x: number; y: number } {
+  const d = Math.hypot(target.x - shown.x, target.y - shown.y);
+  if (d > snapPx) return { ...target };
+  const k = Math.min(1, dtS * rate);
+  return { x: shown.x + (target.x - shown.x) * k, y: shown.y + (target.y - shown.y) * k };
+}

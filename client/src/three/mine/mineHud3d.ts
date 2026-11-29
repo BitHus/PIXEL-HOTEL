@@ -1,0 +1,79 @@
+// 3D dig mine HUD (HTML over the canvas, no frames on the permanent HUD): depth and hp top-left, the J6 PORTAL ARROW at the screen
+// edge (runPortalHint: shows within the hint radius or after the pity time, stronger and pulsing the nearer the portal is), a rope-up
+// progress line, and the 2D run bar (ui/runBar.ts: bag, gems, gold, potion) whose Leave button is ROPE UP here. Buttons only call hooks.
+import './mine3d.css';
+import type { DungeonRun, PortalHint } from '@pixel-hotel/shared';
+import { el } from '../../ui/dom.ts';
+import { createRunBar } from '../../ui/runBar.ts';
+
+export interface MineHud3d {
+  show(on: boolean): void;
+  refresh(run: DungeonRun): void;
+  /** The portal arrow: hint (null = none), the screen point of the avatar and of the portal (CSS px). */
+  arrow(hint: PortalHint | null, from: { x: number; y: number }, to: { x: number; y: number }, t: number): void;
+  /** Rope progress 0..1 (null = not roping). */
+  rope(frac: number | null): void;
+}
+
+export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): void }): MineHud3d {
+  const top = el('div', 'mine3d-top');
+  const depth = el('div', 'mine3d-depth');
+  const hpBar = el('div', 'mine3d-hp');
+  const hpFill = el('div', 'mine3d-hp-fill');
+  const hpText = el('span', 'mine3d-hp-text');
+  hpBar.append(hpFill, hpText);
+  const ropeBar = el('div', 'mine3d-rope');
+  const ropeFill = el('div', 'mine3d-rope-fill');
+  ropeBar.append(ropeFill, el('span', 'mine3d-rope-text', 'Roping up... stand still'));
+  ropeBar.hidden = true;
+  top.append(depth, hpBar, ropeBar);
+  const arrow = el('div', 'mine3d-arrow');
+  arrow.hidden = true;
+  arrow.title = 'The portal is this way';
+  const bar = createRunBar(ui, h.potion, () => {}, h.ropeUp);
+  const leave = bar.el.querySelector<HTMLButtonElement>('.run-leave:not(.run-abandon)');
+  if (leave) {
+    leave.textContent = 'Rope up';
+    leave.title = 'Climb out from here with everything (3 s, damage breaks it)';
+  }
+  ui.append(top, arrow);
+  top.hidden = true;
+
+  return {
+    show(on) {
+      top.hidden = !on;
+      bar.setHidden(!on);
+      if (!on) arrow.hidden = true;
+      document.body.classList.toggle('in-mine3d', on);
+    },
+    refresh(run) {
+      const p = run.player;
+      depth.textContent = `Mine depth ${run.floor}`;
+      hpFill.style.width = `${Math.max(0, Math.min(1, p.hp / p.maxHp)) * 100}%`;
+      hpBar.classList.toggle('low', p.hp <= p.maxHp * 0.3);
+      hpText.textContent = `${Math.max(0, p.hp)} / ${p.maxHp}`;
+      bar.refresh(run);
+    },
+    arrow(hint, from, to, t) {
+      const onScreen = to.x > 24 && to.y > 60 && to.x < innerWidth - 24 && to.y < innerHeight - 90;
+      if (!hint || !hint.showArrow || onScreen) {
+        arrow.hidden = true;
+        return;
+      }
+      arrow.hidden = false;
+      const a = Math.atan2(to.y - from.y, to.x - from.x);
+      // On an ellipse inside the screen edge, toward the portal.
+      const rx = innerWidth / 2 - 34;
+      const ry = innerHeight / 2 - 90;
+      const x = innerWidth / 2 + Math.cos(a) * rx;
+      const y = innerHeight / 2 + Math.sin(a) * ry;
+      const pulse = 0.5 + 0.5 * Math.sin(t * (3 + hint.near * 6));
+      arrow.style.transform = `translate(${x - 18}px, ${y - 18}px) rotate(${a}rad) scale(${1 + pulse * 0.12 * (0.5 + hint.near)})`;
+      arrow.style.opacity = String(Math.min(1, 0.45 + hint.near * 0.55 + (hint.pity ? 0.2 : 0)));
+    },
+    rope(frac) {
+      ropeBar.hidden = frac === null;
+      if (frac !== null) ropeFill.style.width = `${Math.round(frac * 100)}%`;
+    },
+  };
+}

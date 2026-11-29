@@ -2,6 +2,7 @@
 // While the avatar waits at the taps (event 'pour_ready') a press ANYWHERE pours; the release calls GameAPI.pourHeld once.
 // ONE gauge: an HTML bar over the tap stand (green = the perfect window), placed by projecting the stand to the screen.
 import { getMaterialType, POUR_MAX_FILL, POUR_PERFECT_RANGE, type GameAPI, type MaterialId } from '@pixel-hotel/shared';
+import { audio3d } from '../audio/audio3d.ts';
 import { createPourControl } from '../../game/pourControl.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { TavernStore } from './tavernStore.ts';
@@ -45,11 +46,12 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
     blocked: h.blocked,
     onStart: () => {
       fill = 0;
+      audio3d.sfx('pourStart');
     },
     onFill: (f) => {
       fill = f;
     },
-    glug: () => {},
+    glug: (pitch) => audio3d.sfx('pourTick', pitch),
     toast: h.toast,
     onTapAway: () => h.toast('Hold to pour.'),
     onEnd: (ms, pick) => {

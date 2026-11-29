@@ -1,0 +1,281 @@
+// 3D dig mine map: the cave of a run (DungeonRun.map + run.dig) as INSTANCED blocks, one InstancedMesh per kind with the data-driven
+// look (mineLooks.ts, the room blocks' textures), floor tiles, crack overlays per stage, the rare-block glint, cave-in tiles (the crack
+// tell, the rubble), the portal arch and the cave lights (mineCaves.json light hint). Only seen cells are drawn (the rest stays black).
+// Walls between the avatar and the camera are drawn low. Draws only: the rules are in shared/.
+import * as THREE from 'three';
+import { DIG_COLS, DIG_ROWS, digHitProgress, getMineBlock, getMineCave, glintingCells, type DungeonRun, type MineBlockId } from '@pixel-hotel/shared';
+import { crackTexture, lookFaces } from '../blocks/blockTextures.ts';
+import { makeLook, type BlockLook } from '../blocks/blockLooks.ts';
+import { hex, mat } from '../kit.ts';
+import { CUT_H, cutsView, kindCounts, seenCells, WALL_H } from './mineLayout.ts';
+import { caveLightLook, mineBlockLook } from './mineLooks.ts';
+
+/** Real point lights for the caves near the avatar (always in the scene, unused at 0: no shader recompiles). */
+const CAVE_LIGHTS = 3;
+const MAX_GLINTS = 32;
+const MAX_HAZARDS = 64;
+
+const blockGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+const crackGeo = new THREE.BoxGeometry(1.012, 1.012, 1.012).translate(0, 0.5, 0);
+const tileGeo = new THREE.BoxGeometry(1, 0.06, 1).translate(0, -0.03, 0);
+const glintGeo = new THREE.OctahedronGeometry(0.09, 0);
+const tellGeo = new THREE.PlaneGeometry(0.92, 0.92).rotateX(-Math.PI / 2);
+const rubbleGeo = new THREE.DodecahedronGeometry(0.22, 0);
+
+function lookMaterials(look: BlockLook): THREE.MeshStandardMaterial[] {
+  const f = lookFaces(look);
+  const make = (map: THREE.Texture): THREE.MeshStandardMaterial => {
+    const m = new THREE.MeshStandardMaterial({ map, roughness: 1 - look.shine * 0.7, metalness: look.shine > 0.6 ? 0.3 : 0 });
+    if (look.opacity < 1) Object.assign(m, { transparent: true, opacity: look.opacity });
+    if (look.glow > 0) Object.assign(m, { emissive: new THREE.Color('#ffffff'), emissiveMap: map, emissiveIntensity: look.glow });
+    return m;
+  };
+  const side = make(f.side);
+  const top = make(f.top);
+  return [side, side, top, side, side, side];
+}
+
+function instanced(geo: THREE.BufferGeometry, m: THREE.Material | THREE.Material[], cap: number): THREE.InstancedMesh {
+  const mesh = new THREE.InstancedMesh(geo, m, Math.max(1, cap));
+  mesh.count = 0;
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+export class MineMap3d {
+  readonly group = new THREE.Group();
+  private kinds = new Map<MineBlockId, { mesh: THREE.InstancedMesh; cells: number[] }>();
+  private floor: THREE.InstancedMesh;
+  private readonly cracks: THREE.InstancedMesh[] = [];
+  private readonly glints: THREE.InstancedMesh;
+  private readonly tells: THREE.InstancedMesh;
+  private readonly rubble: THREE.InstancedMesh;
+  private readonly lights: THREE.PointLight[] = [];
+  readonly portal = new THREE.Group();
+  private readonly portalGlow: THREE.MeshStandardMaterial;
+  private readonly portalLight: THREE.PointLight;
+  private readonly portalRing: THREE.Mesh;
+  private caves: { x: number; z: number; color: string; intensity: number; range: number }[] = [];
+  private readonly m = new THREE.Matrix4();
+  private readonly q = new THREE.Quaternion();
+  private readonly v = new THREE.Vector3();
+  private readonly s = new THREE.Vector3();
+  private key = '';
+  private run: DungeonRun | null = null;
+  private seen: ReadonlySet<number> = new Set();
+  private cutKey = '';
+  private lastAvatar = { x: 0, z: 0 };
+  private lastG = { x: 0, z: 1 };
+  /** Cells punched just now (cell -> ms since), for the squash and flash. */
+  private readonly punches = new Map<number, number>();
+  private readonly white = new THREE.Color(1, 1, 1);
+  private readonly flash = new THREE.Color(2, 2, 2);
+
+  constructor(parent: THREE.Object3D) {
+    parent.add(this.group);
+    const floorLook = makeLook('mine_floor', 'Cave floor', ['ink', 'slate'], 'common', { pattern: 'stone', base: 'night', detail: 'slate', top: 'night' });
+    const floorMat = new THREE.MeshStandardMaterial({ map: lookFaces(floorLook).top, roughness: 1 });
+    this.floor = instanced(tileGeo, floorMat, DIG_COLS * DIG_ROWS);
+    this.floor.receiveShadow = false;
+    this.group.add(this.floor);
+    for (let stage = 1; stage <= 3; stage++) {
+      const c = instanced(crackGeo, new THREE.MeshBasicMaterial({ map: crackTexture(stage), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), 64);
+      this.cracks.push(c);
+      this.group.add(c);
+    }
+    this.glints = instanced(glintGeo, mat('white', 3), MAX_GLINTS);
+    this.tells = instanced(tellGeo, new THREE.MeshBasicMaterial({ color: hex('orange'), transparent: true, opacity: 0.55, depthWrite: false }), MAX_HAZARDS);
+    this.rubble = instanced(rubbleGeo, mat('slate'), MAX_HAZARDS * 3);
+    this.group.add(this.glints, this.tells, this.rubble);
+    for (let i = 0; i < CAVE_LIGHTS; i++) {
+      const l = new THREE.PointLight(0xffffff, 0, 8, 1.4);
+      this.lights.push(l);
+      this.group.add(l);
+    }
+    // THE PORTAL: an original rune arch of stone with a swirling glow inside (the exit of the depth).
+    this.portalGlow = new THREE.MeshStandardMaterial({ color: hex('orchid'), emissive: new THREE.Color(hex('magenta')), emissiveIntensity: 1.6, transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+    const stone = mat('steel');
+    const rune = mat('orchid', 1.4);
+    for (const sx of [-0.42, 0.42]) {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.25, 0.24), stone);
+      pillar.position.set(sx, 0.62, 0);
+      const mark = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.3, 0.02), rune);
+      mark.position.set(sx, 0.7, 0.13);
+      this.portal.add(pillar, mark);
+    }
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.1, 6, 14, Math.PI), stone);
+    arch.position.y = 1.2;
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(0.36, 20), this.portalGlow);
+    disc.scale.set(1, 1.55, 1);
+    disc.position.y = 0.72;
+    this.portalRing = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.6, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: hex('orchid'), transparent: true, opacity: 0.5, depthWrite: false }));
+    this.portalRing.position.y = 0.02;
+    this.portalLight = new THREE.PointLight(hex('orchid'), 3, 5, 1.4);
+    this.portalLight.position.y = 1;
+    this.portal.add(arch, disc, this.portalRing, this.portalLight);
+    this.portal.visible = false;
+    this.group.add(this.portal);
+  }
+
+  /** A new floor (enter, deeper): the kind meshes are sized to it, the caves' lights and the portal are placed. */
+  setFloor(run: DungeonRun): void {
+    for (const k of this.kinds.values()) this.group.remove(k.mesh);
+    this.kinds.clear();
+    for (const [id, n] of kindCounts(run)) {
+      const mesh = instanced(blockGeo, lookMaterials(mineBlockLook(id)), n);
+      for (let i = 0; i < n; i++) mesh.setColorAt(i, this.white);
+      mesh.userData.kind = id;
+      this.kinds.set(id, { mesh, cells: [] });
+      this.group.add(mesh);
+    }
+    this.caves = (run.map.caveTypes ?? []).flatMap((id, i) => {
+      const room = run.map.rooms[i];
+      const look = room ? caveLightLook(getMineCave(id).light) : null;
+      return room && look ? [{ x: room.x + room.w / 2, z: room.y + room.h / 2, color: hex(look.color), intensity: look.intensity, range: look.range }] : [];
+    });
+    this.portal.position.set(run.map.exit.c + 0.5, 0, run.map.exit.r + 0.5);
+    this.key = '';
+    this.cutKey = '';
+  }
+
+  /** Redraws when the cave changed (dig.rev), the seen cells grew, or the avatar / camera moved to another cut. */
+  refresh(run: DungeonRun, seen: ReadonlySet<number>, seenSize: number, avatar: { x: number; z: number }, g: { x: number; z: number }): void {
+    this.run = run;
+    this.seen = seen;
+    this.lastAvatar = avatar;
+    this.lastG = g;
+    const key = `${run.dig?.rev}|${seenSize}|${run.map.n}`;
+    const cutKey = `${Math.floor(avatar.x * 2)},${Math.floor(avatar.z * 2)},${g.x.toFixed(1)},${g.z.toFixed(1)}`;
+    if (key === this.key && cutKey === this.cutKey) return;
+    this.key = key;
+    this.cutKey = cutKey;
+    const { solid, open } = seenCells(run, seen);
+    const cols = run.map.cols;
+    for (const [id, k] of this.kinds) {
+      k.cells = solid.get(id) ?? [];
+      k.cells.forEach((cell, i) => this.place(k.mesh, i, cell, cols, cutsView(cell % cols, Math.floor(cell / cols), avatar.x, avatar.z, g) ? CUT_H : WALL_H));
+      k.mesh.count = k.cells.length;
+      k.mesh.instanceMatrix.needsUpdate = true;
+    }
+    open.forEach((cell, i) => this.place(this.floor, i, cell, cols, 1));
+    this.floor.count = open.length;
+    this.floor.instanceMatrix.needsUpdate = true;
+    // Cracks on blocks being dug (stage by the part dug).
+    const byStage: number[][] = [[], [], []];
+    for (const [cellS, hits] of Object.entries(run.dig?.hits ?? {})) {
+      const cell = Number(cellS);
+      const kind = run.dig?.kinds[cell];
+      if (!kind || !seen.has(cell)) continue;
+      const stage = digHitProgress(hits, getMineBlock(kind).hits).stage;
+      if (stage > 0) byStage[stage - 1]!.push(cell);
+    }
+    byStage.forEach((cells, i) => {
+      const mesh = this.cracks[i]!;
+      const list = cells.slice(0, 64);
+      list.forEach((cell, j) => this.place(mesh, j, cell, cols, cutsView(cell % cols, Math.floor(cell / cols), avatar.x, avatar.z, g) ? CUT_H : WALL_H));
+      mesh.count = list.length;
+      mesh.instanceMatrix.needsUpdate = true;
+    });
+    // Fallen cave-ins: a heap of rubble.
+    const fallen = (run.dig?.hazards ?? []).filter((h) => h.state === 'fallen' && seen.has(h.r * cols + h.c)).slice(0, MAX_HAZARDS);
+    let n = 0;
+    for (const h of fallen) {
+      for (let j = 0; j < 3; j++) {
+        this.v.set(h.c + 0.3 + (j % 2) * 0.4, 0.1 + (j === 2 ? 0.14 : 0), h.r + 0.35 + (j === 2 ? 0.2 : 0));
+        this.s.setScalar(0.7 + j * 0.15);
+        this.m.compose(this.v, this.q, this.s);
+        this.rubble.setMatrixAt(n++, this.m);
+      }
+    }
+    this.rubble.count = n;
+    this.rubble.instanceMatrix.needsUpdate = true;
+    this.portal.visible = seen.has(run.map.exit.r * cols + run.map.exit.c);
+  }
+
+  private place(mesh: THREE.InstancedMesh, i: number, cell: number, cols: number, h: number, sxz = 1): void {
+    this.v.set((cell % cols) + 0.5, 0, Math.floor(cell / cols) + 0.5);
+    this.s.set(sxz, h, sxz);
+    this.m.compose(this.v, this.q, this.s);
+    mesh.setMatrixAt(i, this.m);
+  }
+
+  /** A block was hit: a short squash and a white flash. */
+  punch(cell: number): void {
+    this.punches.set(cell, 0);
+  }
+
+  /** The cell of the drawn block under a ray (null = none). */
+  pick(ray: THREE.Raycaster): number | null {
+    const meshes = [...this.kinds.values()].filter((k) => k.mesh.count > 0).map((k) => k.mesh);
+    const hit = ray.intersectObjects(meshes, false)[0];
+    if (!hit || hit.instanceId === undefined) return null;
+    return this.kinds.get(hit.object.userData.kind as MineBlockId)?.cells[hit.instanceId] ?? null;
+  }
+
+  /** Per frame: punches, glints, the cave-in tell, the portal's pulse (near = 0..1 from runPortalHint), the cave lights near the avatar. */
+  update(dtS: number, t: number, avatar: { x: number; z: number }, near: number): void {
+    const run = this.run;
+    if (!run) return;
+    const cols = run.map.cols;
+    for (const [cell, age] of this.punches) {
+      const next = age + dtS * 1000;
+      const k = this.kinds.get(run.dig?.kinds[cell] as MineBlockId);
+      const i = k ? k.cells.indexOf(cell) : -1;
+      if (k && i >= 0) {
+        const f = Math.min(1, next / 140);
+        const sq = 1 - Math.sin(f * Math.PI) * 0.08;
+        const cut = cutsView(cell % cols, Math.floor(cell / cols), this.lastAvatar.x, this.lastAvatar.z, this.lastG);
+        this.place(k.mesh, i, cell, cols, (cut ? CUT_H : WALL_H) * sq, 1 + (1 - sq) * 0.6);
+        k.mesh.setColorAt(i, next < 70 ? this.flash : this.white);
+        k.mesh.instanceMatrix.needsUpdate = true;
+        if (k.mesh.instanceColor) k.mesh.instanceColor.needsUpdate = true;
+      }
+      if (next >= 140) this.punches.delete(cell);
+      else this.punches.set(cell, next);
+    }
+    // The rare blocks near the avatar glint (the Ore sense radius is in the rule).
+    const glint = glintingCells(run).filter((c) => this.seen.has(c)).slice(0, MAX_GLINTS);
+    glint.forEach((cell, i) => {
+      const tw = 0.5 + 0.5 * Math.sin(t * 5 + cell);
+      this.v.set((cell % cols) + 0.3 + 0.4 * ((cell * 7) % 3) / 2, WALL_H + 0.08 + tw * 0.08, Math.floor(cell / cols) + 0.7);
+      this.q.setFromAxisAngle(this.v.clone().set(0, 1, 0), t * 2 + cell);
+      this.s.setScalar(0.4 + tw * 0.9);
+      this.m.compose(this.v, this.q, this.s);
+      this.glints.setMatrixAt(i, this.m);
+    });
+    this.q.identity();
+    this.glints.count = glint.length;
+    this.glints.instanceMatrix.needsUpdate = true;
+    // The cave-in tell: the tile flashes while it cracks.
+    const cracking = (run.dig?.hazards ?? []).filter((h) => h.state === 'cracking').slice(0, MAX_HAZARDS);
+    cracking.forEach((h, i) => {
+      this.v.set(h.c + 0.5, 0.03, h.r + 0.5);
+      this.s.setScalar(0.85 + 0.15 * Math.sin(t * 30));
+      this.m.compose(this.v, this.q, this.s);
+      this.tells.setMatrixAt(i, this.m);
+    });
+    this.tells.count = cracking.length;
+    this.tells.instanceMatrix.needsUpdate = true;
+    // The portal hums: brighter and faster the nearer the avatar is.
+    const pulse = 0.5 + 0.5 * Math.sin(t * (2 + near * 4));
+    this.portalGlow.emissiveIntensity = 1.2 + pulse * (0.6 + near);
+    this.portalLight.intensity = 2.2 + pulse * 1.5 + near * 2;
+    this.portalRing.scale.setScalar(1 + pulse * 0.25);
+    // The nearest lit caves get the real lights.
+    const near3 = [...this.caves].sort((a, b) => Math.hypot(a.x - avatar.x, a.z - avatar.z) - Math.hypot(b.x - avatar.x, b.z - avatar.z)).slice(0, CAVE_LIGHTS);
+    this.lights.forEach((l, i) => {
+      const c = near3[i];
+      l.intensity = c ? c.intensity * (0.92 + 0.08 * Math.sin(t * 1.7 + i)) : 0;
+      if (!c) return;
+      l.color.set(c.color);
+      l.distance = c.range;
+      l.position.set(c.x, 1.6, c.z);
+    });
+  }
+
+  /** Draw calls of the map (for the perf check). */
+  calls(): number {
+    return [...this.kinds.values()].filter((k) => k.mesh.count > 0).length + (this.floor.count > 0 ? 1 : 0) + this.cracks.filter((c) => c.count > 0).length;
+  }
+}

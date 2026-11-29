@@ -1,0 +1,98 @@
+/* 3D crypt HUD (client/src/three/crypt/cryptHud3d.ts). Frameless outline text on the permanent HUD; the room HUD hides in the crypt. */
+body.in-crypt3d .hud3d-col,
+body.in-crypt3d .hud3d-info,
+body.in-crypt3d .hotbar,
+body.in-crypt3d .orders-strip,
+body.in-crypt3d .pour-hint,
+body.in-crypt3d .first-ten,
+body.in-crypt3d .guide-pointer {
+  display: none !important;
+}
+
+.crypt3d-top {
+  position: absolute;
+  left: var(--edge, 10px);
+  top: var(--edge, 10px);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  pointer-events: none;
+  font-family: var(--font);
+  color: #fff;
+  text-shadow: 1px 1px 0 #181425, -1px 1px 0 #181425, 1px -1px 0 #181425, -1px -1px 0 #181425;
+  z-index: 5;
+}
+
+.crypt3d-floor {
+  font-size: var(--fs-md, 16px);
+}
+
+.crypt3d-hp {
+  position: relative;
+  width: 150px;
+  height: 16px;
+  border-radius: 8px;
+  background: rgba(24, 20, 37, 0.75);
+  overflow: hidden;
+}
+
+.crypt3d-hp-fill {
+  height: 100%;
+  background: #3e8948;
+  transition: width 0.2s;
+}
+
+.crypt3d-hp.low .crypt3d-hp-fill {
+  background: #e43b44;
+}
+
+.crypt3d-hp-text {
+  position: absolute;
+  inset: 0;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: center;
+}
+
+.crypt3d-floats {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 4;
+}
+
+.crypt3d-float {
+  position: absolute;
+  left: 0;
+  top: 0;
+  font-family: var(--font);
+  font-size: 18px;
+  color: #fff;
+  white-space: nowrap;
+  text-shadow: 1px 1px 0 #181425, -1px 1px 0 #181425, 1px -1px 0 #181425, -1px -1px 0 #181425;
+  will-change: transform, opacity;
+}
+
+.crypt3d-float.dmg {
+  color: #fee761;
+}
+
+.crypt3d-float.hurt {
+  color: #ff0044;
+  font-size: 20px;
+}
+
+.crypt3d-float.heal {
+  color: #63c74d;
+}
+
+.crypt3d-float.miss {
+  color: #c0cbdc;
+  font-size: 14px;
+}
+
+.crypt3d-float.xp {
+  color: #2ce8f5;
+  font-size: 13px;
+}

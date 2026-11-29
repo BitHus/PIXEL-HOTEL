@@ -12,10 +12,11 @@ import '../ui/declutter.css';
 import '../ui/ob3.css';
 import '../ui/stashPanel.css';
 import * as THREE from 'three';
-import { BUILD_CELL, type FurnitureItem } from '@pixel-hotel/shared';
+import { BUILD_CELL, MINE_UNLOCK_LEVEL, type FurnitureItem } from '@pixel-hotel/shared';
 import { browserStorage } from '../api/saveStorage.ts';
 import { createGainPopups } from '../ui/gainPopups.ts';
 import { createPanels } from '../ui/panels.ts';
+import { audio3d } from './audio/audio3d.ts';
 import { setupBuild3d } from './build/build3d.ts';
 import { setupAvatar3d } from './charMaker/avatar3d.ts';
 import { runCharMaker3d } from './charMaker/charMaker3d.ts';
@@ -31,6 +32,10 @@ import { setupCatalog3d } from './game/catalog3d.ts';
 import { setupInventory3d, type Inventory3d } from './game/inventory3d.ts';
 import { setupLake3d } from './game/lakePlay3d.ts';
 import { setupPlaces3d } from './game/places3d.ts';
+import { setupMine3d } from './mine/mine3d.ts';
+import { setupCrypt3d } from './crypt/crypt3d.ts';
+import { iconButton } from '../ui/dom.ts';
+import { setupProgress3d, type Progress3d } from './game/progress3d.ts';
 import { flames, U } from './kit.ts';
 import { buildFarmWorld } from './outdoors/farmScene.ts';
 import { buildLakeWorld } from './outdoors/lakeScene.ts';
@@ -49,6 +54,8 @@ async function start(): Promise<void> {
   const ui = document.getElementById('ui');
   if (!host || !ui) throw new Error('#game or #ui element missing');
 
+  audio3d.start(); // sound wakes on the first tap (audio/audio3d.ts)
+  audio3d.setPlace('title');
   await runTitle3d(); // the 3D title screen (title/): Play, coins, ease in; ?notitle skips
   // A new 3D save opens the 3D character maker first (charMaker/).
   const game = await openGame3d(prefixedStorage(browserStorage()), Date.now, Math.random, () => runCharMaker3d(ui));
@@ -174,6 +181,9 @@ async function start(): Promise<void> {
 
   let catalog: ReturnType<typeof setupCatalog3d> | null = null;
   let invRef: Inventory3d | null = null;
+  let progress: Progress3d | null = null;
+  /** The player level (the mine's Worlds card gate). */
+  let level = 1;
   const inventory = await setupInventory3d({
     api,
     ui,
@@ -185,11 +195,13 @@ async function start(): Promise<void> {
     // Blocks and seeds go to the block play (three/game/blockPlay3d.ts).
     selectMaterial: (id) => blocks.select(id),
     onPlayer: (p) => {
+      level = p.level;
       gold = p.wallet.gold;
       hud.setGold(gold);
       const owned: Record<string, number> = {};
       for (const f of invRef?.inventory.furniture ?? []) if (f.roomId === null) owned[f.typeId] = (owned[f.typeId] ?? 0) + 1;
       catalog?.refresh(p, owned);
+      progress?.onPlayer(p);
     },
   });
   catalog = setupCatalog3d({
@@ -228,6 +240,7 @@ async function start(): Promise<void> {
       build.setRoom(state.room);
       build.setItems(next);
       hud.showOpenSign(state.room.kind === 'shop');
+      audio3d.setPlace(state.room.kind);
       rig.setBounds(view.room.w / U, view.room.h / U);
       rig.jumpTo({ x: me.pos.x / U, z: me.pos.y / U });
       await inventory.refresh();
@@ -237,7 +250,58 @@ async function start(): Promise<void> {
   const lake = setupLake3d({ api, ui, scene: stage.scene, me, toast: hud.toast, popups, afterChange: () => void invRef?.refresh() });
   places.register(['lakeside'], lake);
   places.register(['farm'], places.seats);
+  // THE DIG MINE (mine/): a run with its own scene and camera; the Worlds card starts it from MINE_UNLOCK_LEVEL; a saved visit resumes.
+  const mine = setupMine3d({
+    api, ui, stage, me, toast: hud.toast, popups,
+    sfx: (n) => audio3d.sfx(n),
+    backTo: () => (view.room.kind === 'shop' ? 'tavern' : view.room.kind === 'hotel' ? 'room' : view.room.kind),
+    entered: () => audio3d.setPlace('mine'),
+    done: async () => {
+      audio3d.setPlace(view.room.kind);
+      await inventory.refresh();
+    },
+  });
+  places.registerRun('mine', { status: 'Dig for ore, find the portal', locked: () => (level < MINE_UNLOCK_LEVEL ? `Opens at level ${MINE_UNLOCK_LEVEL}` : null), go: () => void mine.askEnter() });
+  // THE CRYPT (crypt/): the dungeon run with its own scene and camera; the Dungeon button (and the Worlds card) asks, a saved run resumes.
+  const crypt = setupCrypt3d({
+    api, ui, stage, me, toast: hud.toast, popups,
+    sfx: (n) => audio3d.sfx(n),
+    busy: () => mine.active,
+    backTo: () => (view.room.kind === 'shop' ? 'tavern' : view.room.kind === 'hotel' ? 'room' : view.room.kind),
+    entered: () => audio3d.setPlace('crypt'),
+    done: async () => {
+      audio3d.setPlace(view.room.kind);
+      await inventory.refresh();
+    },
+  });
+  hud.addBeforeMore(iconButton('dungeon', 'Dungeon: the crypt', () => void crypt.askEnter()));
+  places.registerRun('dungeon', { status: 'Fight, open chests, bring loot home', locked: () => null, go: () => void crypt.askEnter() });
+  void api.getRun().then((rv) => {
+    if (rv?.run.dig) void mine.enter(rv.run, rv.paused);
+    else if (rv?.run.place === 'crypt') void crypt.enter(rv.run, rv.paused);
+  });
+  /** The run that owns the screen and the input (the mine or the crypt), or null in a room. */
+  const runOn = () => (mine.active ? mine : crypt.active ? crypt : null);
+  // Progress screens (game/progress3d.ts): Workshop, Book, Quests + card, Skills, Packs, first-steps guide, level / xp / gems.
+  progress = setupProgress3d({
+    api, ui, panels, toast: hud.toast, popups, info: hud.info, canvas: stage.canvas,
+    addColumn: (b) => hud.addBeforeMore(b),
+    addToMore: (b) => hud.addToMore(b),
+    refresh: () => inventory.refresh(),
+    roomKind: () => view.room.kind,
+    roomItems: () => view.items,
+    itemTop: (uid) => view.topOf(uid),
+    toScreen: (p) => rig.toScreen(p),
+    guestTop: () => tavern.guideGuest(),
+    walking: () => me.c.walking,
+    buildOn: () => build.build.on,
+    runOn: () => (mine.active ? 'mine' : crypt.active ? 'crypt' : null),
+  });
+  await inventory.refresh();
   hud.showOpenSign(view.room.kind === 'shop');
+  audio3d.setPlace(view.room.kind);
+  const moreMenu = ui.querySelector<HTMLElement>('.hud3d-more');
+  if (moreMenu) audio3d.mountSettings(moreMenu);
   if (game.notice) hud.toast(game.notice);
 
   // ---------- Input: a tap acts, a hold walks, a drag moves the view, two fingers turn ----------
@@ -252,6 +316,8 @@ async function start(): Promise<void> {
   let owner: 'pour' | 'build' | 'lake' | 'blocks' | null = null;
   attachInput(stage.canvas, {
     press: (at) => {
+      const rn = runOn();
+      if (rn) return rn.press(at);
       owner = null;
       blocks.pressEnded();
       if (view.room.kind === 'shop' && tavern.pour.control.claims(at)) {
@@ -265,6 +331,8 @@ async function start(): Promise<void> {
       return owner !== null;
     },
     move: (at) => {
+      const rn = runOn();
+      if (rn) return rn.move(at);
       if (owner === 'build') build.move(at);
       if (owner === 'blocks') blocks.move(at);
       if (owner === 'lake') {
@@ -273,6 +341,8 @@ async function start(): Promise<void> {
       }
     },
     release: (at, tap) => {
+      const rn = runOn();
+      if (rn) return rn.release(at, tap);
       if (owner === 'pour') tavern.pour.control.up();
       if (owner === 'build') build.release(at, tap);
       if (owner === 'blocks') blocks.release();
@@ -304,19 +374,23 @@ async function start(): Promise<void> {
       holdCell = cell;
       walkTo(at, false);
     },
-    turn: (d) => rig.turn(d),
-    drag: (dx) => rig.drag(dx),
+    turn: (d) => (runOn() ?? rig).turn(d),
+    drag: (dx) => (runOn() ?? rig).drag(dx),
     pan: (dx, dy) => {
       // The player took over the view: the first-view framing stops.
       walked = true;
       rig.pan(dx, dy);
     },
-    dragEnd: () => rig.dragEnd(),
-    zoom: (f) => rig.zoomBy(f),
+    dragEnd: () => (runOn() ?? rig).dragEnd(),
+    zoom: (f) => {
+      const rn = runOn();
+      if (rn) rn.zoom(f);
+      else rig.zoomBy(f);
+    },
   });
 
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
-  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { api, tavern, rig, me, build, inventory, places, view, blocks, lake, stage } });
+  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { api, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt } });
 
   // ---------- Frame loop ----------
   let last = performance.now();
@@ -325,7 +399,11 @@ async function start(): Promise<void> {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     t += dt;
+    // In the mine its own scene and camera draw (mine/mine3d.ts); the room waits behind it.
+    if (mine.active) return mine.frame(dt, t);
+    if (crypt.active) return crypt.frame(dt, t);
     me.update(dt, t);
+    audio3d.frame(dt, me.c.walking, panels.open !== null);
     if (me.c.walking) walked = true;
     rig.update(dt, me.c.walking ? { x: me.c.root.position.x, z: me.c.root.position.z } : null);
     const g = rig.ground();
