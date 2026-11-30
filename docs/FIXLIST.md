@@ -3,7 +3,7 @@
 2. Common block seeds shrink (about 0.45 back per seed), farms cannot grow. Owner approved the fix (ROADMAP K2).
 3. Decor: appeal is room-wide, 3 per type, cap 100; position never counts and decor stops mattering. Menu breadth changes nothing. Guest kinds are only talk lines. Pastimes are text only. Spare clothes have no use (ROADMAP K1, K2).
 
-## RUN 3D-4 leftovers BUILT (cloud manager, 30 Nov, branch ccr-d08412c1-dixcpo, not seen in play): #5 mine judder (RenderClock), #10 chest near side, #12 death pose, #14 Worlds name + compact cards, #15 run panel buttons, #16 apron off in runs. Still open: #9 (owner numbers), #6, New 2 (tray in the mine), New 3.
+## RUN 3D-4 leftovers BUILT (cloud manager, 30 Nov, branch ccr-d08412c1-dixcpo, not seen in play): #5 mine judder (RenderClock), #10 chest near side, #12 death pose, #14 Worlds name + compact cards, #15 run panel buttons, #16 apron off in runs. Still open: #9 (owner numbers). Also built in the cloud: #6 crypt readability (caps, floor light pools, rims; draw calls up to ~92 on desktop: share rim materials), New 2 tray hidden in runs, New 3 guests snap back.
 
 ## RUN 3D-4 verify (tester, 30 Nov): UNCOMMITTED working tree on `npm run dev` (port 5174), headless Chromium with GPU, 360x780 touch DPR 2 + 1280x800 mouse, new game. Verdict: DO NOT SHIP as "RUN 3D-3 done" (12, 14, 16 not done, mine judder still there). No crash seen: 0 console errors/warnings, no 4xx
 State shortcuts: player level 3 set by state for the mine; hp refilled and enemies removed for some measurements; teleports for exit and chest set-up; some runs started by API. Shots in r3d4-shots/ (p-* phone, d-* desktop; not committed).
