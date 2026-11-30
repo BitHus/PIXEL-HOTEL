@@ -6,112 +6,123 @@ UI modules do not call worldToScreen; their callers in game/ and dungeon/ do. So
 
 ## 1. Parity checklist
 
+AUDIT 30 Nov (coder, against client/src/three/ + NEWS): [x] = the 3D game does it; (partial: ...) = what is missing. HUD/menu/panel-layout lines are the HUD rework's (PLAN-3D-UI) and were only checked, not ranked.
+
 ### Boot, saves, shell
-- [ ] R Splash, title screen (Continue, New game, Settings): ui/splash, ui/titleScreen
-- [ ] R* Character creation (name, look), hotel shape: ui/newGame, ui/lookPickers
-- [ ] A New-game intro, coin flight, camera skip: game/roomFlow, ui/coinFly
-- [ ] R Autosave, backup, migrations, old saves: api/localGameAPI, api/saveStorage, api/savesApi
-- [ ] R Export, import, restore backup, New game; all Settings toggles and sliders: ui/settingsPanel, api/prefs
+- [x] R Splash, title screen (Continue, New game, Settings): ui/splash, ui/titleScreen (3D title, title/; partial: no Settings on the title)
+- [x] R* Character creation (name, look), hotel shape: ui/newGame, ui/lookPickers (charMaker/, 3D pickers + shape plan)
+- [ ] A New-game intro, coin flight, camera skip: game/roomFlow, ui/coinFly (partial: the title's coin tumble and first view only; no in-tavern intro)
+- [x] R Autosave, backup, migrations, old saves: api/localGameAPI, api/saveStorage, api/savesApi (own ph3d: key; players start fresh by owner decision)
+- [ ] R Export, import, restore backup, New game; all Settings toggles and sliders: ui/settingsPanel, api/prefs (partial: sound/music sliders, day/night, pixel look; no export/import/backup/new game)
 - [ ] A What each toggle does in 3D (lighting, grid, name tags, popups, reduce effects and shake, big taps): game/settingsPanels
 - [ ] R Cloud account, sync, save conflict (flag off): api/cloud*, ui/accountPanel, ui/saveConflictDialog
-- [ ] R Right button column, More grid, one panel at a time, Escape, layout sizes, safe CSS: ui/sideButtons, ui/panels, ui/panelShell, ui/layout*, ui/*.css
-- [ ] R Info panel (gold, gems, level, xp), count-up, idle declutter: ui/infoPanel, ui/countUp, ui/hudIdle
-- [ ] R Toasts, buy confirm, rank colours: ui/toast, ui/confirmBuy, ui/rank, ui/rarity
-- [ ] A Gain popups and gem flights from world things: ui/gainPopups*, ui/gemFly*, game/uiShell
-- [ ] R Sound effects and music per place, crossfade, title tune: audio/*
+- [x] R Right button column, More grid, one panel at a time, Escape, layout sizes, safe CSS: ui/sideButtons, ui/panels, ui/panelShell, ui/layout*, ui/*.css (HUD rework in progress)
+- [x] R Info panel (gold, gems, level, xp), count-up, idle declutter: ui/infoPanel, ui/countUp, ui/hudIdle (core/hud.ts top bar; partial: no idle declutter)
+- [x] R Toasts, buy confirm, rank colours: ui/toast, ui/confirmBuy, ui/rank, ui/rarity
+- [ ] A Gain popups and gem flights from world things: ui/gainPopups*, ui/gemFly*, game/uiShell (partial: popups over the head + gems popping at the table; no flights into the HUD)
+- [x] R Sound effects and music per place, crossfade, title tune: audio/*
 - [ ] A Debug mode (x/y/zoom, frame times, blockers): ui/debugLabel, debug/blockers
 
 ### Camera, input, movement
-- [ ] B Camera (angle and 90-degree turns as in docs/PLAN-3D.md CAMERA): locked on avatar, no edge clamp, ease, zoom, overview: game/cameraSetup, game/followCam, game/gameLoop
-- [ ] B Room intro, first view keeping bar and stove clear of the HUD, guide peek: input/cameraIntro, game/gameLoop
-- [ ] B Look around toggle (drag pans); build mode pans: input/cameraControl, game/uiShell
-- [ ] B Tap vs drag vs long press, two fingers, panel-open tap only closes: input/cameraControl, game/pointerInput
-- [ ] A Hold to walk, drag to steer (shared/src/hold.ts): input/holdControl, game/pointerInput
-- [ ] A Tap-walk, A* paths, goal ring, arrive-then-act: game/avatarWalk
-- [ ] B Tap forgiveness, priority, big targets: game/tapForgive, game/interactAssist (its chooser is reusable)
-- [ ] A PC hover brackets, E / Space / Tab, confirm ring, slide off to cancel: ui/interactUi, game/interactAssist
-- [ ] B Sit and lie (slide onto seat, bed pose): render/seating, render/lieArt
-- [ ] A Hotel walk speed, Inn doors with fade, cellar door and build offer: game/doorGoal, game/roomFlow, render/innDoors (art B)
+- [x] B Camera (angle and 90-degree turns as in docs/PLAN-3D.md CAMERA): locked on avatar, no edge clamp, ease, zoom, overview: game/cameraSetup, game/followCam, game/gameLoop (fixed 2:1 angle per owner 30 Nov; drag moves the view, walking eases back)
+- [ ] B Room intro, first view keeping bar and stove clear of the HUD, guide peek: input/cameraIntro, game/gameLoop (partial: first view in the free area + guide peek; no overview-then-zoom intro)
+- [x] B Look around toggle (drag pans); build mode pans: input/cameraControl, game/uiShell (replaced: a one-finger drag always moves the view in 3D)
+- [x] B Tap vs drag vs long press, two fingers, panel-open tap only closes: input/cameraControl, game/pointerInput (core/input.ts)
+- [x] A Hold to walk, drag to steer (shared/src/hold.ts): input/holdControl, game/pointerInput
+- [x] A Tap-walk, A* paths, goal ring, arrive-then-act: game/avatarWalk
+- [ ] B Tap forgiveness, priority, big targets: game/tapForgive, game/interactAssist (partial: guests 26 px on the ground; items need an exact ray hit; no priority, no Big taps)
+- [ ] A PC hover brackets, E / Space / Tab, confirm ring, slide off to cancel: ui/interactUi, game/interactAssist (partial: walk ring only; no hover, no E/Space use or pour key)
+- [x] B Sit and lie (slide onto seat, bed pose): render/seating, render/lieArt
+- [x] A Hotel walk speed, Inn doors with fade, cellar door and build offer: game/doorGoal, game/roomFlow, render/innDoors (art B)
 
 ### Room, building, inventory
-- [ ] B Floors (all shapes and levels, per-cell paint styles, kitchen annex): render/roomView, render/styleArt, render/bareStyles
-- [ ] B Back walls, borders, wall styles, backdrop: render/roomView, render/backdrop
-- [ ] B All furniture models, 4 facings, surface items, free small decor: render/furnitureSprite, render/furnitureArt, render/itemViews
-- [ ] B Modular bar joins (straight, end, corner): shared/src/modularBar.ts, render/itemViews
-- [ ] B Prop animation (flames, smoke, bubbles, drips, register flash), levers: render/propAnim*, render/leverFrame
-- [ ] B Lighting, shadows, dust, lighting off: render/roomAtmosphere, render/atmosphere
-- [ ] B Placing ghost green/red, snap and Shift, wall items, items on surfaces: build/placer, game/placing
-- [ ] A Place bar and item menu (rotate, pick up): ui/placeBar, ui/itemMenu, game/placing
-- [ ] B Build mode drag, select, move: ui/buildMode (button R), game/pointerInput
-- [ ] B Build grid, kitchen tint, bar spot markers: render/cellGrid, render/barSpotMarkers
-- [ ] B Paint cells (tap, rectangle): build/floorPaint; paint bar R*: ui/paintBar
-- [ ] R* Room panel (upgrade, styles, stars, build cellar): ui/roomPanel
-- [ ] R* Hotbar and Bag (slots, drag, long press, sort, stack): ui/hotbar, ui/bagPanel, ui/press, game/hotbarBag
-- [ ] R* Catalog (furniture, styles, seeds, blocks, hats; buy then place): ui/catalogPanel, game/shopPanels
-- [ ] A Usable pieces (lamps, fire, music box, clock, mirror, pastimes): game/itemUse
-- [ ] B Cat: basket, adopt, walk, purr; rename: render/catView, game/catLife
+- [x] B Floors (all shapes and levels, per-cell paint styles, kitchen annex): render/roomView, render/styleArt, render/bareStyles
+- [x] B Back walls, borders, wall styles, backdrop: render/roomView, render/backdrop (cutaway walls, island backdrop)
+- [x] B All furniture models, 4 facings, surface items, free small decor: render/furnitureSprite, render/furnitureArt, render/itemViews
+- [ ] B Modular bar joins (straight, end, corner): shared/src/modularBar.ts, render/itemViews (partial: one straight bar piece model; no end/corner joins)
+- [x] B Prop animation (flames, smoke, bubbles, drips, register flash), levers: render/propAnim*, render/leverFrame (partial: flames, smoke, glow; no register flash or tap levers)
+- [x] B Lighting, shadows, dust, lighting off: render/roomAtmosphere, render/atmosphere (partial: no Lighting off level)
+- [x] B Placing ghost green/red, snap and Shift, wall items, items on surfaces: build/placer, game/placing
+- [x] A Place bar and item menu (rotate, pick up): ui/placeBar, ui/itemMenu, game/placing
+- [x] B Build mode drag, select, move: ui/buildMode (button R), game/pointerInput (+ selection ring)
+- [x] B Build grid, kitchen tint, bar spot markers: render/cellGrid, render/barSpotMarkers (partial: no bar spot markers)
+- [x] B Paint cells (tap, rectangle): build/floorPaint; paint bar R*: ui/paintBar (30 Nov: three/build/paint3d.ts, needs the main.ts hooks)
+- [x] R* Room panel (upgrade, styles, stars, build cellar): ui/roomPanel (30 Nov: three/game/room3d.ts, needs the main.ts hooks)
+- [x] R* Hotbar and Bag (slots, drag, long press, sort, stack): ui/hotbar, ui/bagPanel, ui/press, game/hotbarBag
+- [x] R* Catalog (furniture, styles, seeds, blocks, hats; buy then place): ui/catalogPanel, game/shopPanels
+- [x] A Usable pieces (lamps, fire, music box, clock, mirror, pastimes): game/itemUse
+- [x] B Cat: basket, adopt, walk, purr; rename: render/catView, game/catLife
 
 ### Blocks and seeds
-- [ ] B Blocks drawn, stacks of 3, crack stages, walk blocking: render/blockViews
-- [ ] A Place, stack, punch, hold repeat and slide, drag a line, reach walk: game/blockInput, input/holdControl
+- [x] B Blocks drawn, stacks of 3, crack stages, walk blocking: render/blockViews
+- [x] A Place, stack, punch, hold repeat and slide, drag a line, reach walk: game/blockInput, input/holdControl
 - [ ] R Punch toggle: ui/punchToggle
-- [ ] B Plants in 3 stages on soil and on blocks, ripe state, harvest: farm/plantViews, farm/plantSprite, farm/farmArt
-- [ ] R* Splice preview and result: game/spliceDialog
-- [ ] A Not-ripe shake and time text; clothing and recipe unlocks: game/blockInput
+- [x] B Plants in 3 stages on soil and on blocks, ripe state, harvest: farm/plantViews, farm/plantSprite, farm/farmArt
+- [x] R* Splice preview and result: game/spliceDialog
+- [x] A Not-ripe shake and time text; clothing and recipe unlocks: game/blockInput
 
 ### Avatars
-- [ ] B Layered avatar: all clothing ids, colours, hats: render/avatarCompose, render/avatarSprite, render/avatarBake
-- [ ] B Walk, stand, sit, lie, facing: render/avatarSprite, render/seating
-- [ ] B Held tray with mugs and dishes: render/trayArt, render/slotGoods
-- [ ] B Emote poses and symbols; button R: render/emoteAnim, render/emoteOverlay, ui/emoteButton
-- [ ] R* Avatar panel with 3D preview or the 2D picture: ui/avatarPanel, ui/lookPickers, render/avatarParts
-- [ ] A Name tag, chat bubbles above heads: ui/nameTag, ui/chatBubbles, ui/bubbleLayout
+- [x] B Layered avatar: all clothing ids, colours, hats: render/avatarCompose, render/avatarSprite, render/avatarBake (connected Blender body + parts)
+- [x] B Walk, stand, sit, lie, facing: render/avatarSprite, render/seating
+- [x] B Held tray with mugs and dishes: render/trayArt, render/slotGoods
+- [ ] B Emote poses and symbols; button R: render/emoteAnim, render/emoteOverlay, ui/emoteButton (partial: guest gestures in pose3d; no player emotes)
+- [x] R* Avatar panel with 3D preview or the 2D picture: ui/avatarPanel, ui/lookPickers, render/avatarParts
+- [ ] A Name tag, chat bubbles above heads: ui/nameTag, ui/chatBubbles, ui/bubbleLayout (guest talk lines arrive as 'say' events and are dropped)
 - [ ] R Chat panel: ui/chatPanel
 
 ### Tavern
-- [ ] B Guests: arrive in groups, walk, sit, stand at bar, eat, leave, talk lines: render/guestViews, game/tavernLife
-- [ ] A Order markers and tapping guest, seat, table or chip: ui/orderBubbles*, game/tavernLife
-- [ ] R* Orders strip, Grab all, Serve all, Put back: ui/ordersStrip, ui/ordersStripLogic
-- [ ] A Hold anywhere to pour, wrong or empty tap texts: game/pourControl
-- [ ] B Pour gauge and mug in the world, splash, steam, sparkle: render/pourFx, render/tavernFx
-- [ ] B Mugs, plates, coins on tables and bar; old piles tappable: render/tableMess
-- [ ] A Auto coin flight to the register, gem tip popup: ui/coinFly, game/tavernLife
-- [ ] A Machine states and ready dots (stove, barrel), walk then collect or open: game/tavernLife
-- [ ] B Low and empty marks on taps and hatch: render/lowStockMarks
-- [ ] R* Menu panel (Serve, Menu, prices, OPEN sign): ui/menuPanel
-- [ ] R* Taps panel and Food stash, Refill all: ui/tapsPanel, ui/stashPanel
-- [ ] R* Brewing, Cooking (prep bonus), Cask panels with cellar reserve: ui/brewingPanel, ui/cookingPanel, ui/caskPanel
+- [x] B Guests: arrive in groups, walk, sit, stand at bar, eat, leave, talk lines: render/guestViews, game/tavernLife (partial: no talk lines shown)
+- [x] A Order markers and tapping guest, seat, table or chip: ui/orderBubbles*, game/tavernLife (partial: guest and chip; a tap on the seat or table does not serve)
+- [x] R* Orders strip, Grab all, Serve all, Put back: ui/ordersStrip, ui/ordersStripLogic
+- [x] A Hold anywhere to pour, wrong or empty tap texts: game/pourControl (partial: no E/Space held pour)
+- [x] B Pour gauge and mug in the world, splash, steam, sparkle: render/pourFx, render/tavernFx (partial: gauge; little splash/steam)
+- [ ] B Mugs, plates, coins on tables and bar; old piles tappable: render/tableMess (partial: served item in front of the guest; nothing left on the table after)
+- [x] A Auto coin flight to the register, gem tip popup: ui/coinFly, game/tavernLife (gems pop at the table + "+N" popup; no flight to the register)
+- [x] A Machine states and ready dots (stove, barrel), walk then collect or open: game/tavernLife
+- [ ] B Low and empty marks on taps and hatch: render/lowStockMarks (the toasts come; TavernView.lowStock is not drawn)
+- [x] R* Menu panel (Serve, Menu, prices, OPEN sign): ui/menuPanel
+- [x] R* Taps panel and Food stash, Refill all: ui/tapsPanel, ui/stashPanel
+- [x] R* Brewing, Cooking (prep bonus), Cask panels with cellar reserve: ui/brewingPanel, ui/cookingPanel, ui/caskPanel (Cask panel 30 Nov: three/tavern/casks3d.ts; the cellar needs one main.ts line)
 
 ### Progress and guidance
 - [x] R* Workshop (crafting, potions, forge): ui/workshopPanel, game/craftPanels
 - [x] R* Book and rewards; Quests, achievements, quest card: ui/bookPanel, ui/questPanel, ui/hintBox
 - [x] R Skill tree panel: ui/skillsPanel, ui/skillIcons, ui/skillsText
 - [x] R* Packs and opening pop: ui/packsView, ui/packOpening, ui/packPop
-- [ ] R* Worlds panel, Map badge: ui/travelPanel, ui/worldArt, game/placeLife
+- [x] R* Worlds panel, Map badge: ui/travelPanel, ui/worldArt, game/placeLife (partial: no Map badge counts)
 - [x] R First-steps guide card and replay: ui/firstTenGuide
-- [ ] A World pointer and one-time hint chips: game/guideWorld, game/hintChip, ui/guidePointer
+- [ ] A World pointer and one-time hint chips: game/guideWorld, game/hintChip, ui/guidePointer (partial: world pointer yes, hint chips no)
 - [ ] B Footstep trail: game/guideTrail
 
 ### Farm and lakeside
-- [ ] B Farm outdoor scene, soil, grass variety, decor, ambience: farm/farmAmbienceView, farm/farmArt (layout data farm/farmAmbience is R)
-- [ ] B Pond, pier, water cells: lakeside/pondView, lakeside/lakesideArt
-- [ ] B Trees: chop, hold repeat, fall, regrow: lakeside/lakesideScreen, lakeside/lakeFx
-- [ ] B Water tap to cast, bobber, dip, caught fish: lakeside/lakesideScreen
-- [ ] R Fishing bar, reel hold, fish sprite: ui/fishBar, render/fishScene, render/fishSprite
-- [ ] B Birds, butterflies, fish shadows, lily pads: lakeside/lakeLifeView (motion lakeside/lakeLife is R)
+- [x] B Farm outdoor scene, soil, grass variety, decor, ambience: farm/farmAmbienceView, farm/farmArt (layout data farm/farmAmbience is R)
+- [x] B Pond, pier, water cells: lakeside/pondView, lakeside/lakesideArt
+- [x] B Trees: chop, hold repeat, fall, regrow: lakeside/lakesideScreen, lakeside/lakeFx
+- [x] B Water tap to cast, bobber, dip, caught fish: lakeside/lakesideScreen
+- [x] R Fishing bar, reel hold, fish sprite: ui/fishBar, render/fishScene, render/fishSprite
+- [ ] B Birds, butterflies, fish shadows, lily pads: lakeside/lakeLifeView (motion lakeside/lakeLife is R) (partial: butterflies, fireflies, lily pads; no birds or fish shadows)
 
 ### Dig mine and crypt
-- [ ] A Enter ask, lunch box, key fee, lock texts: game/dungeonMode, ui/lunchPicker*
-- [ ] A Run loop on GameAPI, pause on hidden tab, resume: dungeon/dungeonScreen (split controller from drawing)
-- [ ] B Crypt floor, walls, gates, solid props, decor, landmarks: dungeon/dungeonView, dungeonArt, propArt, decor
-- [ ] B Dig mine blocks, cracks, cave-ins, ore glint, exit: dungeon/digArt, dungeon/dungeonView
-- [ ] B Enemies (all kinds, mimic, boss), wind-up, health: dungeon/enemySprites, dungeon/dungeonView
-- [ ] B Fog, torch light, lantern skill: dungeon/dungeonLight (fog.ts, light.ts are R)
-- [ ] B Steer walk, tap to hit (one per tap), dig hold repeat, enemy picking: dungeon/dungeonScreen
-- [ ] B Particles, hit stop, shake, hit feel: dungeon/dungeonFx, fx/*, dungeon/digFeel (numbers R)
-- [ ] B Ground drops, magnet, bag-full: render/dropView
-- [ ] A Floating damage text: dungeon/floatTexts
-- [ ] R* Run bag, HP, potion and food buttons, Q and E, exit and death screens: ui/runBar, ui/runScreens
+- [x] A Enter ask, lunch box, key fee, lock texts: game/dungeonMode, ui/lunchPicker*
+- [x] A Run loop on GameAPI, pause on hidden tab, resume: dungeon/dungeonScreen (split controller from drawing)
+- [x] B Crypt floor, walls, gates, solid props, decor, landmarks: dungeon/dungeonView, dungeonArt, propArt, decor
+- [x] B Dig mine blocks, cracks, cave-ins, ore glint, exit: dungeon/digArt, dungeon/dungeonView
+- [x] B Enemies (all kinds, mimic, boss), wind-up, health: dungeon/enemySprites, dungeon/dungeonView (round 1 live: slimes; mimic/boss models exist, not seen in play)
+- [x] B Fog, torch light, lantern skill: dungeon/dungeonLight (fog.ts, light.ts are R)
+- [x] B Steer walk, tap to hit (one per tap), dig hold repeat, enemy picking: dungeon/dungeonScreen
+- [x] B Particles, hit stop, shake, hit feel: dungeon/dungeonFx, fx/*, dungeon/digFeel (numbers R)
+- [x] B Ground drops, magnet, bag-full: render/dropView
+- [x] A Floating damage text: dungeon/floatTexts
+- [x] R* Run bag, HP, potion and food buttons, Q and E, exit and death screens: ui/runBar, ui/runScreens
+
+### GAP LIST (30 Nov, ranked by what a player misses most; vibes, fun, smooth feel first; HUD/menu/panel layout left out: PLAN-3D-UI)
+1. ROOM PANEL + PAINT (building and farming pillar): no room upgrade, no switching owned floors and walls, no paint cells, and the farm can never grow its 6 x 2 soil. BUILT 30 Nov (game/room3d.ts, build/paint3d.ts), main.ts hooks pending.
+2. CASKS: keg racks in the tavern and the cellar did nothing, so the cellar (a level 2 goal, 300 gems) was an empty room. BUILT 30 Nov (tavern/casks3d.ts in tavernLife3d), cellar hook pending.
+3. TAP FORGIVENESS + PRIORITY on the phone: items need an exact ray hit; a near miss walks away instead of serving or using (shared tapPick/interactPriority exist; feed them projected screen boxes).
+4. LIFE AND SHOW-OFF: player emotes, name tags and guest talk bubbles (tavern 'say' events are dropped), table mess (mugs and plates left behind), low/empty marks on taps and hatch.
+5. DESKTOP FEEL: hover pick + E / Space use nearest, Space/E held pour, Tab cycling.
+6. Modular bar joins (ends and corners), register flash and tap levers.
+7. Guide footstep trail, one-time hint chips, Map badge counts, Punch toggle, Debug overlay.
 
 ## 2. Build order (at most 3 workers; only one uses a browser at a time)
 

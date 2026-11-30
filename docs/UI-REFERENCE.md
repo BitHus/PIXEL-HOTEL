@@ -343,3 +343,13 @@ One close style for every panel: the round dark-disc X art (ui/close.css), 45 px
 
 ## Tutorial card and Packs (19 Nov)
 First-steps card, hint chip and guide pointer are styled in client/src/ui/guideCard.css (loaded after declutter.css): dark chip with a stepped 2 px frame (the 24 px PixelLab 9-slice is too heavy for a one-line chip), quest icon, text, tiny progress dots, step count (hidden on phone), 44 px Skip. Pointer ring and arrow are inline crispEdges SVG (guidePointer.ts), no glow. Packs: first button of the More grid (data-more-label Packs, gem badge) and a gem-badged Packs tab; the button fires window event 'catalog-tab' (detail 'packs') after opening the Catalog. Pack card order: head (icon, name, gem price), full-width Buy, contents with rank odds. packsCards.css.
+
+## 3D HUD (30 Nov, docs/PLAN-3D-UI.md; three.html only, the 2D layout above stays for 2D)
+- The room fills the screen; the HUD is a thin rim, no strips, no frames. Fixed camera angle: nothing to turn, no turn buttons.
+- TOP BAR: left the player chip (your own 3D head in a round dark disc with a green xp ring, then "Lv N"; tap = Avatar). Right: the OPEN / SHUT sign (tavern only), the gem pill (gem icon + number; tap = Catalog), a gold pill only while there is gold, the Menu disc. All 44 px or more.
+- Under the top bar: the first-steps guide as ONE compact line + x/N (tap expands). Panels start under the top bar (and under the guide line) and end above the hotbar.
+- ONE MENU (Menu button or M): a centred popup with a 3 x 3 grid of big labelled tiles (Quests, Skills, Book, Packs, Workshop, Avatar, Worlds, First steps, Settings); Settings is a page inside it (Day / Night, Pixel look, Sound, sliders). A red dot on a tile shows on the Menu button. Tap outside, X or Escape closes it.
+- CORNER STACK bottom-right: Worlds, Catalog, Build as 52 px dark discs with one bold icon each, no word under them (tooltip / aria-label names them; the guide points at them). Phone: above the hotbar; wide screen: in the corner.
+- Hotbar + Bag bottom centre (unchanged). Orders strip bottom-left on a phone (ends left of the stack), bottom centre on a wide screen. Toasts: under the top bar on a wide screen, above the hotbar left of the stack on a phone.
+- Runs (crypt, mine): hp bar where the player chip is, floor / depth next to it; Potion, Food, Leave / Rope up / Abandon as corner discs bottom-right; the run bag pill and the run money stay bottom centre.
+- Icons: one place, three/core/hudIcons.ts (role -> icon name); a PNG of that name in client/src/assets/ui/icons/ wins. 32 px on the disc, whole pixels.
