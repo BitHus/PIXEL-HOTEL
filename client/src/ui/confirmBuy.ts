@@ -88,7 +88,9 @@ export function confirmBuy(parent: HTMLElement, q: BuyQuestion): Promise<boolean
         r.append(el('span', 'slip-label', label), el('span', 'slip-dots'), amount);
         return r;
       };
-      slip.append(line('Your purse', q.gold), line('Price', q.price), el('div', 'slip-rule'), line('Left', Math.max(0, q.gold - q.price), short(q.price) ? 'price-short' : 'slip-total'));
+      // RUN 3D-2 #6: short of money, the last line says how much is missing (not "Left 0").
+      const last = short(q.price) ? line('Missing', q.price - q.gold, 'price-short') : line('Left', q.gold - q.price, 'slip-total');
+      slip.append(line('Your purse', q.gold), line('Price', q.price), el('div', 'slip-rule'), last);
     }
 
     const yes = textButton(q.price === null ? (q.yes ?? 'Buy') : `${q.yes ?? 'Buy'} for ${q.price}`, () => finish(true));

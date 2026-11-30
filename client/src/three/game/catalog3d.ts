@@ -110,7 +110,8 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       await h.refresh();
     },
   });
-  panels.add('catalog', catalog.el);
+  // Opening the catalog reads the live wallet (RUN 3D-2 #1), so the purse and the prices never show an old number.
+  panels.add('catalog', catalog.el, () => void h.refresh());
 
   return {
     catalog,

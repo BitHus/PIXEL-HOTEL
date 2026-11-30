@@ -558,7 +558,7 @@
   align-self: flex-start;
   position: relative;
   margin-top: 2px;
-  padding: 2px 8px 2px 18px;
+  padding: 2px 8px;
   background: var(--wood-hi);
   color: var(--outline);
   box-shadow:
@@ -567,18 +567,7 @@
     0 2px 0 1px rgba(24, 20, 37, 0.4);
 }
 
-/* The string hole. */
-.hang-tag::before {
-  content: '';
-  position: absolute;
-  left: 5px;
-  top: 50%;
-  width: 6px;
-  height: 6px;
-  margin-top: -3px;
-  background: var(--outline);
-  box-shadow: 0 0 0 1px var(--wood);
-}
+/* RUN 3D-2 #6: no string hole any more (it read as a stray dark square before the gem icon). */
 
 .hang-tag.price-short {
   color: var(--no);

@@ -6,6 +6,7 @@ import {
   BARREL_REACH_PX, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
   type FurnitureItem, type GameAPI, type Point, type Room,
 } from '@pixel-hotel/shared';
+import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
@@ -32,6 +33,8 @@ export interface TavernLifeHooks {
   onPlayer(gold: number): void;
   /** The page's one set of panels. */
   panels: Panels;
+  /** The page's gain popups (a guest's payment shows "+N gems" like any other gain). */
+  popups: GainPopups;
 }
 
 export async function setupTavernLife3d(h: TavernLifeHooks) {
@@ -164,6 +167,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         break;
       case 'collected':
         fx.coinsAt(e.spot);
+        h.popups.show(e.gains);
         void store.refresh();
         break;
       case 'queue':

@@ -3,6 +3,7 @@
 // (day / night, pixel look). One column, so a 360-390 px phone keeps the bottom free for the hotbar. The buttons only call their hooks.
 import { el, iconButton } from '../../ui/dom.ts';
 import { createToast, type Toast } from '../../ui/toast.ts';
+import './hud3d.css';
 
 export interface HudHooks {
   turn(dir: 1 | -1): void;
@@ -54,15 +55,25 @@ export function createHud(ui: HTMLElement, h: HudHooks): Hud {
   const wrap = el('div', 'more-wrap');
   const menu = el('div', 'ui-panel more-menu hud3d-more');
   const more = iconButton('more', 'More', () => menu.classList.toggle('open'));
-  for (const [text, f] of [['Day / Night', h.toggleNight], ['Pixel look', h.togglePixel]] as const) {
-    const b = el('button', 'btn small hud3d-builtin', text);
-    b.type = 'button';
-    b.addEventListener('click', () => {
-      f();
-      menu.classList.remove('open');
-    });
-    menu.append(b);
-  }
+  const dayNight = el('button', 'btn small hud3d-builtin', 'Day / Night');
+  dayNight.type = 'button';
+  dayNight.addEventListener('click', () => {
+    h.toggleNight();
+    menu.classList.remove('open');
+  });
+  // RUN 3D-1 #13: Pixel look says what it does (the stage draws at a third of the resolution, chunky and lighter on the GPU).
+  let pixelOn = false;
+  const pixelName = el('span', 'hud3d-opt-name', 'Pixel look: off');
+  const pixel = el('button', 'btn small hud3d-builtin hud3d-opt');
+  pixel.type = 'button';
+  pixel.append(pixelName, el('span', 'hud3d-opt-hint', 'Big chunky pixels, easier on slow phones'));
+  pixel.addEventListener('click', () => {
+    h.togglePixel();
+    pixelOn = !pixelOn;
+    pixelName.textContent = pixelOn ? 'Pixel look: on' : 'Pixel look: off';
+    menu.classList.remove('open');
+  });
+  menu.append(dayNight, pixel);
   wrap.append(more, menu);
   col.append(worlds, catalog, slot, sign, left, right, wrap);
   window.addEventListener('pointerdown', (e) => {

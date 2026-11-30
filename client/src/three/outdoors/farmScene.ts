@@ -36,15 +36,49 @@ function grassTexture(cols: number, rows: number): THREE.CanvasTexture {
   return t;
 }
 
-/** Tilled earth: dark rows (furrows) along x. */
-const soilTex = pixelTexture(32, (g) => {
-  g.fillStyle = '#6b3d2a';
+/** Tilled earth (RUN 3D-1 #11: it read as a wooden deck): crumbly dark-brown clods, uneven ridge-and-furrow rows with a lit
+ * top and a shadowed groove, a few pebbles and straw bits; no straight plank lines. */
+const soilTex = pixelTexture(32, (g, rnd) => {
+  g.fillStyle = '#4a3024';
   g.fillRect(0, 0, 32, 32);
-  for (let y = 0; y < 32; y += 8) {
-    g.fillStyle = '#4a2a20';
-    g.fillRect(0, y + 5, 32, 2);
-    g.fillStyle = '#8a5236';
-    g.fillRect(0, y + 1, 32, 1);
+  // Grain: clods of four close earth tones.
+  const clods = ['#3f281f', '#553728', '#5e3e2c', '#462d22'];
+  for (let i = 0; i < 140; i++) {
+    g.fillStyle = clods[Math.floor(rnd() * clods.length)]!;
+    g.fillRect(Math.floor(rnd() * 32), Math.floor(rnd() * 32), 1 + Math.floor(rnd() * 2), 1);
+  }
+  // Ridges: two per texture, wavy, lit on top (light top-left) and a dark furrow under them.
+  for (const y0 of [6, 22]) {
+    for (let x = 0; x < 32; x++) {
+      const y = y0 + Math.round(Math.sin((x / 32) * Math.PI * 2 + y0) * 1.2 + (rnd() - 0.5));
+      g.fillStyle = '#2b1b17';
+      g.fillRect(x, y + 3, 1, 2);
+      g.fillStyle = '#6f4a33';
+      g.fillRect(x, y, 1, 2);
+      if (rnd() > 0.35) {
+        g.fillStyle = '#87603f';
+        g.fillRect(x, y, 1, 1);
+      }
+    }
+  }
+  // Pebbles and straw.
+  for (let i = 0; i < 5; i++) {
+    g.fillStyle = rnd() > 0.5 ? '#8b9bb4' : '#c0cbdc';
+    g.fillRect(Math.floor(rnd() * 31), Math.floor(rnd() * 31), 1, 1);
+  }
+  for (let i = 0; i < 3; i++) {
+    g.fillStyle = '#c28d4f';
+    g.fillRect(Math.floor(rnd() * 30), Math.floor(rnd() * 31), 2, 1);
+  }
+});
+
+/** The bed's sides: the same earth, darker, no wood. */
+const soilSideTex = pixelTexture(16, (g, rnd) => {
+  g.fillStyle = '#3a241c';
+  g.fillRect(0, 0, 16, 16);
+  for (let i = 0; i < 40; i++) {
+    g.fillStyle = rnd() > 0.5 ? '#2c1c17' : '#4a3024';
+    g.fillRect(Math.floor(rnd() * 16), Math.floor(rnd() * 16), 1, 1);
   }
 });
 
@@ -70,7 +104,7 @@ export function buildFarmWorld(room: Room): World {
     for (let c = 0; c < cols; c++) {
       if (!on(c, r)) continue;
       if (isSoil(room, c, r)) {
-        soil.push(placeAt(c + 0.5, SOIL_H / 2, r + 0.5, 0.98, 1, 0.98));
+        soil.push(placeAt(c + 0.5, SOIL_H / 2, r + 0.5, 1, 1, 1)); // whole cells: one patch of earth, no plank seams
         continue;
       }
       const k = hash2(c, r, 1);
@@ -80,7 +114,8 @@ export function buildFarmWorld(room: Room): World {
   }
   if (soil.length > 0) {
     const soilMat = new THREE.MeshStandardMaterial({ map: soilTex, roughness: 1 });
-    group.add(instanced(new THREE.BoxGeometry(1, SOIL_H, 1), [mat('walnut'), mat('walnut'), soilMat, mat('walnut'), mat('walnut'), mat('walnut')], soil, undefined, false));
+    const sideMat = new THREE.MeshStandardMaterial({ map: soilSideTex, roughness: 1 });
+    group.add(instanced(new THREE.BoxGeometry(1, SOIL_H, 1), [sideMat, sideMat, soilMat, sideMat, sideMat, sideMat], soil, undefined, false));
   }
   if (tufts.length > 0) group.add(tuftMesh(tufts));
   if (flowers.length > 0) group.add(flowerMesh(flowers));

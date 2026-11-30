@@ -276,8 +276,12 @@ export class DungeonScreen {
   /** The crypt's Abandon button (after its own question): give up the run, like a defeat. */
   abandon(): void {
     if (!this.run || this.halted || this.run.place === 'mine') return;
+    this.abandoned = true;
     this.input({ t: 'abandon' });
   }
+
+  /** The player chose Abandon (the result screen says so). */
+  private abandoned = false;
 
   /** The food button or E (step 9b): eats the first lunch box food that does something now. */
   eat(): void {
@@ -354,7 +358,8 @@ export class DungeonScreen {
     this.halted = true;
     this.hitStop.clear();
     this.render(0);
-    await showRunResult(this.ctx.ui, result, this.ctx.backTo());
+    await showRunResult(this.ctx.ui, result, this.ctx.backTo(), this.abandoned && result.status === 'dead');
+    this.abandoned = false;
     this.active = false;
     this.halted = false;
     this.run = null;

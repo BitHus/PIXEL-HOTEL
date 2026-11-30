@@ -9,6 +9,8 @@ export interface PlaceBarHooks {
   onPlace(): void;
   onRotate(): void;
   onCancel(): void;
+  /** 3D (RUN 3D-1 #12): docked at the bottom edge above the hotbar with a word under each glyph (2D: floats over the ghost). */
+  docked?: boolean;
 }
 
 export interface PlaceBar {
@@ -16,9 +18,16 @@ export interface PlaceBar {
   update(ghost: Rect | null, valid: boolean): void;
 }
 
-function button(text: string, title: string, cls: string, onClick: () => void): HTMLButtonElement {
+function button(text: string, title: string, cls: string, onClick: () => void, word = ''): HTMLButtonElement {
   const b = document.createElement('button');
-  b.textContent = text;
+  // The word shows only when the bar is docked (CSS .float-bar.docked .fb-word).
+  const glyph = document.createElement('span');
+  glyph.className = 'fb-glyph';
+  glyph.textContent = text;
+  const label = document.createElement('span');
+  label.className = 'fb-word';
+  label.textContent = word;
+  b.append(glyph, label);
   b.title = title;
   b.setAttribute('aria-label', title);
   b.className = cls;
@@ -28,10 +37,10 @@ function button(text: string, title: string, cls: string, onClick: () => void): 
 
 export function createPlaceBar(parent: HTMLElement, hooks: PlaceBarHooks): PlaceBar {
   const bar = document.createElement('div');
-  bar.className = 'float-bar place-bar';
-  const place = button('✓', 'Place (Enter)', 'ok', () => hooks.onPlace());
-  const rotate = button('↻', 'Rotate (R)', '', () => hooks.onRotate());
-  const cancel = button('✗', 'Cancel (Esc)', 'no', () => hooks.onCancel());
+  bar.className = hooks.docked ? 'float-bar place-bar docked' : 'float-bar place-bar';
+  const place = button('✓', 'Place (Enter)', 'ok', () => hooks.onPlace(), 'Place');
+  const rotate = button('↻', 'Rotate (R)', '', () => hooks.onRotate(), 'Rotate');
+  const cancel = button('✗', 'Cancel (Esc)', 'no', () => hooks.onCancel(), 'Cancel');
   bar.append(place, rotate, cancel);
   bar.hidden = true;
   parent.appendChild(bar);
@@ -51,7 +60,7 @@ export function createPlaceBar(parent: HTMLElement, hooks: PlaceBarHooks): Place
       bar.hidden = ghost === null;
       if (!ghost) return;
       place.disabled = !valid;
-      anchorAbove(bar, ghost);
+      if (!hooks.docked) anchorAbove(bar, ghost);
     },
   };
 }

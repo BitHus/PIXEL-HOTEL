@@ -10,6 +10,9 @@ import { anchorAbove } from './anchorAbove.ts';
 export interface ItemMenuHooks {
   onRotate(uid: number): void;
   onPickUp(uid: number): void;
+  /** 3D (RUN 3D-1 #12): the menu docks at the bottom edge above the hotbar (it does not float over the room) and every button
+   *  shows its word under the glyph; the name sits on its own line above the buttons. 2D leaves it off (floating, glyphs only). */
+  docked?: boolean;
 }
 
 export interface ItemMenu {
@@ -22,10 +25,17 @@ export interface ItemMenu {
   follow(item: Rect | null): void;
 }
 
-function button(icon: string, title: string, onClick: () => void): HTMLButtonElement {
+function button(icon: string, title: string, onClick: () => void, word = title): HTMLButtonElement {
   const b = document.createElement('button');
   b.className = 'round';
-  b.textContent = icon;
+  // The word shows only when the menu is docked (CSS .float-bar.docked .fb-word).
+  const glyph = document.createElement('span');
+  glyph.className = 'fb-glyph';
+  glyph.textContent = icon;
+  const label = document.createElement('span');
+  label.className = 'fb-word';
+  label.textContent = word;
+  b.append(glyph, label);
   b.title = title;
   b.setAttribute('aria-label', title);
   b.addEventListener('click', onClick);
@@ -34,7 +44,7 @@ function button(icon: string, title: string, onClick: () => void): HTMLButtonEle
 
 export function createItemMenu(parent: HTMLElement, hooks: ItemMenuHooks): ItemMenu {
   const menu = document.createElement('div');
-  menu.className = 'float-bar item-menu';
+  menu.className = hooks.docked ? 'float-bar item-menu docked' : 'float-bar item-menu';
   const card = document.createElement('div');
   card.className = 'item-card';
   const name = document.createElement('div');
@@ -77,7 +87,7 @@ export function createItemMenu(parent: HTMLElement, hooks: ItemMenuHooks): ItemM
     follow(item) {
       if (uid === null) return;
       if (!item) return self.close();
-      anchorAbove(menu, item);
+      if (!hooks.docked) anchorAbove(menu, item);
     },
   };
   return self;

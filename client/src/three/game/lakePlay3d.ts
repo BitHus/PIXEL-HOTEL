@@ -24,6 +24,8 @@ const SHAKE_MS = 220;
 const FALL_MS = 520;
 const SAPLING_PART = 0.3;
 const CAST_MS = 420;
+/** How much bigger the bobber is drawn than its base model (RUN 3D-1 #15). */
+const BOBBER_SCALE = 1.8;
 /** The axe stays in the hand this long after a swing. */
 const AXE_MS = 900;
 
@@ -166,6 +168,8 @@ export function setupLake3d(h: Lake3dHooks) {
   box(bang, 0.07, 0.07, 0.07, mat('gold', 1.5), 0, 0, 0, 0.02);
   bang.position.y = 0.45;
   bobber.add(bang);
+  // RUN 3D-1 #15: the bobber was tiny on a phone: drawn BOBBER_SCALE bigger (the dip and the line follow).
+  bobber.scale.setScalar(BOBBER_SCALE);
   bobber.visible = false;
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.16, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
   const LINE_N = 16;
@@ -173,7 +177,10 @@ export function setupLake3d(h: Lake3dHooks) {
   const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xead4aa, transparent: true, opacity: 0.85 }));
   line.frustumCulled = false;
   line.visible = false;
-  group.add(bobber, ring, line);
+  // A soft halo on the water round the floating bobber, so it is easy to find on a phone (RUN 3D-1 #15).
+  const halo = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.36, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff6e0, transparent: true, opacity: 0, depthWrite: false }));
+  halo.visible = false;
+  group.add(bobber, ring, halo, line);
 
   let session: FishSession | null = null;
   let target: Point | null = null;
@@ -323,14 +330,21 @@ export function setupLake3d(h: Lake3dHooks) {
     const s = session;
     if (!s || !target) {
       if (!casting) line.visible = false;
+      halo.visible = false;
       return;
     }
     const spot = at3(target, WATER_Y);
     ring.position.set(spot.x, WATER_Y + 0.01, spot.z);
     const st = bobberState(s);
+    halo.visible = castAge === null && s.phase !== 'reel';
+    if (halo.visible) {
+      halo.position.set(spot.x, WATER_Y + 0.008, spot.z);
+      halo.scale.setScalar(1 + Math.sin(t * 3) * 0.08);
+      (halo.material as THREE.MeshBasicMaterial).opacity = 0.55 + Math.sin(t * 3) * 0.15;
+    }
     let y = WATER_Y + Math.sin(t * 2.2) * 0.012;
-    if (st.look === 'nibble') y -= 0.03;
-    if (st.look === 'under') y -= 0.13 * Math.min(1, st.underFrac * 4);
+    if (st.look === 'nibble') y -= 0.03 * BOBBER_SCALE;
+    if (st.look === 'under') y -= 0.13 * BOBBER_SCALE * Math.min(1, st.underFrac * 4);
     let dx = 0;
     if (st.look === 'reel') {
       y += Math.sin(t * 18) * 0.025;
@@ -350,7 +364,7 @@ export function setupLake3d(h: Lake3dHooks) {
         ringAge = 0;
       }
     } else bobber.position.set(spot.x + dx, y, spot.z);
-    drawLine(tip, bobber.position.clone().add(new THREE.Vector3(0, 0.12, 0)), s.phase === 'reel' ? 0.02 : 0.18);
+    drawLine(tip, bobber.position.clone().add(new THREE.Vector3(0, 0.12 * BOBBER_SCALE, 0)), s.phase === 'reel' ? 0.02 : 0.18);
     if (s.phase === 'reel') {
       const r = reelNow();
       bar.set('reel', s.rank, r);

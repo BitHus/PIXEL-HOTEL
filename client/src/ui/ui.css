@@ -33,13 +33,14 @@
   unicode-range: U+0030-0039;
   size-adjust: 118%;
 }
-/* RUN 14 #4: Pixelify's capital C reads as an O at 1x ("Oommon", "OHANCE"): the capital C also comes from Jersey 15 (same file, only U+0043). */
+/* RUN 14 #4: Pixelify's capital C reads as an O at 1x ("Oommon", "OHANCE"): the capital C also comes from Jersey 15 (same file, only U+0043).
+   RUN 3D-1 #16: Pixelify's ( and ) read as braces, so the parentheses come from Jersey 15 too (U+0028-0029). */
 @font-face {
   font-family: 'Pixel Caps';
   src: url('../fonts/jersey-15-latin-400-normal.woff2') format('woff2');
   font-weight: 400 700;
   font-display: swap;
-  unicode-range: U+0043;
+  unicode-range: U+0028-0029, U+0043;
   size-adjust: 118%;
 }
 

@@ -37,3 +37,14 @@
   #ui:has(.panel:not([hidden]):not(.panel-leaving)) .toast.toast.ui-hud:has(.toast-action) .toast-text { flex: 1; min-width: 0; }
   #ui .toast.toast.ui-hud .toast-action { flex: none; min-height: 44px; }
 }
+/* RUN 3D-2 #3 (RUN 3D-1 #7): phone, a panel open: EVERY toast goes to the bottom, just above the hotbar, the full width left of the button
+   column and above the panel (z-index), so it is never clipped behind the tab rows or squeezed into the HUD strip. Up to 3 lines. */
+@media (max-width: 700px) {
+  #ui:has(.panel:not([hidden]):not(.panel-leaving)) .toast.toast.ui-hud:not([hidden]) {
+    display: flex; align-items: center; gap: 8px; top: auto; bottom: calc(var(--bottom-clear) + 4px); left: 8px; right: 68px;
+    width: auto; max-width: none; max-height: none; transform: none; overflow: visible; background: #181425; z-index: 40;
+  }
+  #ui:has(.panel:not([hidden]):not(.panel-leaving)) .toast.toast.ui-hud .toast-text {
+    flex: 1; min-width: 0; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
+  }
+}

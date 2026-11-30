@@ -10,6 +10,8 @@ import { plantLook, plantState, stageScale, type PlantForm, type PlantLook } fro
 const RECHECK_MS = 1000;
 const SHAKE_MS = 360;
 const POP_MS = 420;
+/** RUN 3D-1 #11: plants drawn bigger than the cell math alone gives, so a ripe crop reads at the outdoor zoom and peeks out from behind the avatar. */
+const PLANT_SCALE = 1.35;
 
 function leafBlade(p: THREE.Object3D, color: PaletteName, a: number, tilt: number, h: number): void {
   const m = box(p, 0.07, h, 0.03, color, 0, 0, 0, 0.012);
@@ -135,7 +137,7 @@ function plantModel(seed: string, stage: 'sprout' | 'small' | 'full'): THREE.Gro
   if (!t) {
     const look = plantLook(seed as never);
     t = stage === 'sprout' ? sproutModel(look.form, look) : fullModel(look.form, look);
-    t.scale.setScalar(stageScale(stage) / (stage === 'sprout' && look.form !== 'crystal' && look.form !== 'mushroom' ? stageScale('sprout') : 1));
+    t.scale.setScalar((PLANT_SCALE * stageScale(stage)) / (stage === 'sprout' && look.form !== 'crystal' && look.form !== 'mushroom' ? stageScale('sprout') : 1));
     templates.set(key, t);
   }
   return t.clone();
@@ -190,7 +192,7 @@ export class PlantLayer3d {
       let glint: THREE.Mesh | null = null;
       if (s.ripe) {
         glint = new THREE.Mesh(glintGeo, mat('butter', 1.6));
-        glint.position.set(0.18, 0.72, 0);
+        glint.position.set(0.2, 0.88, 0);
         root.add(glint);
       }
       this.views.set(cell, { root, key, ripe: s.ripe, shake: 0, glint, c, r });

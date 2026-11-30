@@ -11,7 +11,7 @@ import '../../ui/packsCards.css';
 import './progress3d.css';
 import * as THREE from 'three';
 import {
-  CATCH_TYPES, FIRST_TEN_STEPS, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, guestsTrayCanServe, guidePointerKind,
+  CATCH_TYPES, FIRST_TEN_STEPS, GEMS_GAIN_ID, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, guestsTrayCanServe, guidePointerKind,
   guideAutoEvents, guideStock, guideWaiting, newEntries, pointsFree, xpForNextLevel,
   type FirstTenStep, type FurnitureItem, type GameAPI, type GuideStock, type Player, type RoomKind, type TavernView,
 } from '@pixel-hotel/shared';
@@ -168,7 +168,14 @@ export function setupProgress3d(h: Progress3dHooks) {
   const hint = createHintBox(ui, h.info);
   async function refreshHint(): Promise<void> {
     hint.set(await api.currentHint());
-    popups.show(await api.takeGains()); // a finished quest pays gems
+    await questGains();
+  }
+  /** A finished quest pays gems: the popup and a toast (RUN 3D-2 #9: the 8 gems of a first-steps quest landed unseen). */
+  async function questGains(): Promise<void> {
+    const gains = await api.takeGains();
+    popups.show(gains);
+    const paid = gains.filter((g) => g.itemId === GEMS_GAIN_ID).reduce((s, g) => s + g.count, 0);
+    if (paid > 0) toast(`Quest done: +${paid} gems.`);
   }
 
   // ---------- Skills ----------
@@ -238,6 +245,8 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (panels.open === 'book') book.refresh(p);
     else bookBtn.querySelector<HTMLElement>('.new-dot')!.hidden = newEntries(p.seen, p.bookOpenedAt).length === 0;
     skillsBtn.querySelector<HTMLElement>('.new-dot')!.hidden = pointsFree(p) === 0;
+    // Any change (a buy, a placed piece, a run) may have finished a quest: its gems show now, not at the next panel.
+    void questGains();
   }
 
   // ---------- The first-steps guide (as game/tavernLife.ts + game/guideWorld.ts, without the dungeon and mine) ----------

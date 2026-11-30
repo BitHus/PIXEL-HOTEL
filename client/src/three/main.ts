@@ -40,6 +40,7 @@ import { setupProgress3d, type Progress3d } from './game/progress3d.ts';
 import { flames, U } from './kit.ts';
 import { buildFarmWorld } from './outdoors/farmScene.ts';
 import { buildLakeWorld } from './outdoors/lakeScene.ts';
+import { ARRIVAL_MAX_ZOOM, arrivalPoints } from './outdoors/arrivalView.ts';
 import { OwnAvatar3d } from './people/ownAvatar.ts';
 import { RoomView3d } from './room/roomView.ts';
 import { setupTavernLife3d } from './tavern/tavernLife3d.ts';
@@ -51,6 +52,8 @@ const FREE_TOP = 56;
 const FREE_BOTTOM = 84;
 /** First view: half the width (world units) of the box kept round the own avatar. */
 const AV_PAD = 0.7;
+/** How long after an outdoor arrival frame the camera does not follow the avatar (its arrival step). */
+const ARRIVAL_FOLLOW_HOLD_MS = 600;
 
 async function start(): Promise<void> {
   const host = document.getElementById('game');
@@ -81,6 +84,8 @@ async function start(): Promise<void> {
   const rig = createCameraRig({ x: room.w / U / 2, z: room.h / U / 2 });
   /** FIRST VIEW: until the first walk the furniture stays framed in the free area (left of the column, between top line and hotbar). */
   let walked = false;
+  /** RUN 3D-1 #11: no follow until this time (ms, performance.now), so the outdoor arrival frame stays put. */
+  let followHoldUntil = 0;
   const frameRoom = (): void => {
     const pts = view.items.flatMap((i) => {
       const c = view.centreOf(i.uid);
@@ -107,6 +112,9 @@ async function start(): Promise<void> {
   const panels = createPanels();
   const popups = createGainPopups(ui, true);
   let gold = 0;
+  // ONE wallet-changed hook (RUN 3D-2 #1): the tavern store saw a new gem count (a guest paid, a tip): the inventory refresh brings the
+  // player to the HUD, the catalog purse, its 'I can afford' sort, greyed cards and the Packs 'Need N more'. Set once the bag exists.
+  let walletChanged = (): void => {};
   const hud = createHud(ui, {
     turn: (d) => rig.turn(d),
     toggleNight: () => stage.setNight(!stage.night),
@@ -134,10 +142,13 @@ async function start(): Promise<void> {
     toast: hud.toast,
     toScreen: (p) => rig.toScreen(p),
     onPlayer: (g) => {
+      const changed = g !== gold;
       gold = g;
       hud.setGold(g);
+      if (changed) walletChanged();
     },
     panels,
+    popups,
   });
   hud.setOpen(tavern.store.view.open);
 
@@ -229,6 +240,7 @@ async function start(): Promise<void> {
     startPlacing: (id) => build.startPlacing(id),
   });
   invRef = inventory;
+  walletChanged = () => void inventory.refresh();
   await inventory.refresh();
 
   const places = setupPlaces3d({
@@ -248,7 +260,12 @@ async function start(): Promise<void> {
       hud.showOpenSign(state.room.kind === 'shop');
       audio3d.setPlace(state.room.kind);
       rig.setBounds(view.room.w / U, view.room.h / U);
-      rig.jumpTo({ x: me.pos.x / U, z: me.pos.y / U });
+      // RUN 3D-1 #11: outdoors the arrival frames the soil beds (farm) or the pond (lakeside) with the avatar; else a plain jump.
+      const arrive = arrivalPoints(state.room, me.pos);
+      // The arrival step (places3d open: a one-point walk) must not pull the framed view back to the avatar.
+      if (arrive) followHoldUntil = performance.now() + ARRIVAL_FOLLOW_HOLD_MS;
+      if (arrive) rig.frame(arrive, { x: 12, y: FREE_TOP, w: Math.max(120, innerWidth - FREE_RIGHT - 24), h: Math.max(120, innerHeight - FREE_TOP - FREE_BOTTOM) }, ARRIVAL_MAX_ZOOM);
+      else rig.jumpTo({ x: me.pos.x / U, z: me.pos.y / U });
       await inventory.refresh();
     },
   });
@@ -412,7 +429,7 @@ async function start(): Promise<void> {
     me.update(dt, t);
     audio3d.frame(dt, me.c.walking, panels.open !== null);
     if (me.c.walking) walked = true;
-    rig.update(dt, me.c.walking ? { x: me.c.root.position.x, z: me.c.root.position.z } : null);
+    rig.update(dt, me.c.walking && now >= followHoldUntil ? { x: me.c.root.position.x, z: me.c.root.position.z } : null);
     const g = rig.ground();
     places.current.update(dt, t, Math.atan2(g.x, g.z));
     build.update();

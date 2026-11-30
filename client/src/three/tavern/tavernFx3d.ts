@@ -1,5 +1,5 @@
 // 3D tavern effects (no rules): a bobbing "ready" gem over a stove or barrel whose batch waits (shared machineStates), a soft glow
-// over one that is busy, and coins that pop up where a guest paid.
+// over one that is busy, and gems that pop up where a guest paid (ECON-1: guests pay gems).
 import * as THREE from 'three';
 import { audio3d } from '../audio/audio3d.ts';
 import { machineStates, type MachineState, type Point, type TavernView } from '@pixel-hotel/shared';
@@ -10,7 +10,7 @@ export class TavernFx3d {
   private readonly marks = new Map<number, { mesh: THREE.Mesh; state: MachineState }>();
   private readonly coins: { mesh: THREE.Mesh; age: number }[] = [];
   private readonly gem = new THREE.OctahedronGeometry(0.16, 0);
-  private readonly coinGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.04, 12);
+  private readonly coinGeo = new THREE.OctahedronGeometry(0.09, 0);
 
   constructor(
     private readonly scene: THREE.Scene,
@@ -54,11 +54,11 @@ export class TavernFx3d {
     }
   }
 
-  /** A few coins pop up at a table spot (world px). */
+  /** A few cyan gems (the HUD gem colour) pop up at a table spot (world px): what a guest paid. */
   coinsAt(spot: Point): void {
     if (!this.shown) return;
     for (let i = 0; i < 5; i++) {
-      const mesh = new THREE.Mesh(this.coinGeo, mat('gold', 0.8));
+      const mesh = new THREE.Mesh(this.coinGeo, mat(i % 2 ? 'sky' : 'cyan', 0.9));
       mesh.position.set(spot.x / U + (i - 2) * 0.14, 1.0 + (i % 3) * 0.1, spot.y / U);
       this.scene.add(mesh);
       this.coins.push({ mesh, age: -i * 0.07 });
@@ -75,7 +75,7 @@ export class TavernFx3d {
       c.mesh.visible = c.age > 0;
       if (c.age > 0) {
         c.mesh.position.y += dt * 1.8;
-        c.mesh.rotation.x += dt * 9;
+        c.mesh.rotation.y += dt * 9;
       }
       if (c.age > 0.9) {
         this.scene.remove(c.mesh);

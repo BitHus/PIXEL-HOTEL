@@ -87,8 +87,13 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   const hud = createCryptHud3d(h.ui, {
     potion: () => input({ t: 'drink_potion' }),
     eat: () => input({ t: 'eat' }),
-    abandon: () => input({ t: 'abandon' }),
+    abandon: () => {
+      abandoned = true;
+      input({ t: 'abandon' });
+    },
   });
+  /** The player chose Abandon (the result screen says so, RUN 3D-2 #8). */
+  let abandoned = false;
 
   let run: DungeonRun | null = null;
   let active = false;
@@ -276,7 +281,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     press = null;
     // A short beat on death before the screen (the flash and shake play).
     if (result.status === 'dead') await new Promise((ok) => window.setTimeout(ok, 700));
-    await showRunResult(h.ui, result, h.backTo());
+    await showRunResult(h.ui, result, h.backTo(), abandoned && result.status === 'dead');
+    abandoned = false;
     active = false;
     halted = false;
     run = null;

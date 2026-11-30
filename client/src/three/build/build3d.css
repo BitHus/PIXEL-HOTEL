@@ -1,0 +1,74 @@
+/* 3D build mode (RUN 3D-1 #12): the place bar and the item menu are DOCKED at the bottom edge, just above the hotbar, so they do not
+   cover the room or the bar; every button shows its word under the glyph (Place / Rotate / Cancel, Rotate / Done / Pick up); the
+   item's name sits on its own line above the buttons. ui/placeBar.ts + ui/itemMenu.ts with docked: true. */
+#ui .float-bar.docked {
+  top: auto;
+  left: 50%;
+  /* Above the toast line (toasts sit at --bottom-clear + 12 px, one line), so a toast never covers the buttons. */
+  bottom: calc(var(--bottom-clear) + 52px);
+  transform: translateX(-50%);
+  border-radius: 14px;
+  gap: 4px;
+  padding: 4px;
+  max-width: calc(100vw - 2 * var(--edge) - var(--side-col, 56px));
+}
+
+#ui .float-bar.docked .fb-word {
+  display: block;
+}
+
+.float-bar .fb-word {
+  display: none;
+}
+
+#ui .float-bar.docked button,
+#ui .float-bar.docked .item-buttons button.round {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: auto;
+  min-width: 60px;
+  height: 52px;
+  min-height: 48px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  line-height: 1;
+}
+
+#ui .float-bar.docked .fb-glyph {
+  font-size: 20px;
+  line-height: 20px;
+}
+
+#ui .float-bar.docked .fb-word {
+  font-family: var(--font), sans-serif;
+  font-size: 11px;
+  line-height: 12px;
+  white-space: nowrap;
+}
+
+/* Item menu: the name on top, the buttons under it. */
+#ui .item-menu.docked {
+  flex-direction: column-reverse;
+  align-items: center;
+  flex-wrap: nowrap;
+}
+
+#ui .item-menu.docked .item-card {
+  padding: 2px 8px 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ui-accent, #fee761);
+  font-size: 13px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+#ui .item-menu.docked .item-buttons button.round.ok {
+  background: var(--ui-accent, #feae34);
+  color: var(--ui-line, #181425);
+}

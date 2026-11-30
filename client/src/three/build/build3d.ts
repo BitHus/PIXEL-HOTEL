@@ -16,6 +16,7 @@ import { screenRectOf, type RoomView3d } from '../room/roomView.ts';
 import { wallCentreFromHit, bandOf } from '../room/itemPose.ts';
 import { Grid3d } from './grid3d.ts';
 import { Placer3d } from './placer3d.ts';
+import './build3d.css';
 
 /** A press this far (CSS px) from the ghost's screen box still grabs it. */
 const GRAB_MARGIN_PX = 24;
@@ -91,6 +92,7 @@ export function setupBuild3d(h: Build3dHooks) {
       }),
     onRotate: () => placer.rotate(),
     onCancel: () => placer.cancel(),
+    docked: true, // RUN 3D-1 #12: at the bottom edge with words, not over the room
   });
   const menu = createItemMenu(h.ui, {
     onRotate: (uid) => void api.rotateItem(uid).then((next) => apply(next) || toast('It cannot turn there.')),
@@ -98,6 +100,7 @@ export function setupBuild3d(h: Build3dHooks) {
       menu.close();
       void api.pickUpItem(uid).then((next) => (apply(next) ? toast('Back in your bag.') : toast('That cannot be picked up now.')));
     },
+    docked: true,
   });
 
   /** Where the pointer aims a ghost of this type: the back wall (wall items), a surface top (items that sit on one), else the ground. */

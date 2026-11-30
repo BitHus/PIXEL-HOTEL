@@ -51,6 +51,11 @@ describe('furniture data', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it('catalog names are unique (RUN 3D-2 #7: two cards named "Writing desk")', () => {
+    const names = FURNITURE_TYPES.filter((t) => t.inCatalog).map((t) => t.name);
+    expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([]);
+  });
+
   it('has the 12 home types, in the catalog, common, and only the rug does not block', () => {
     const home = FURNITURE_TYPES.filter((t) => t.category === 'home_furniture' && t.inCatalog);
     expect(home).toHaveLength(12);
