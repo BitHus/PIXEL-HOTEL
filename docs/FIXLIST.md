@@ -1,3 +1,8 @@
+## FROM THE STUDIES (30 Nov, filed by the manager; design problems, read in code or data by researchers, not reproduced in play)
+1. Possible bug: the ledger folds past 2500 entries and dated quests ignore the folded counts, so a busy player could lose progress in a two-week festival (shared quests; RESEARCH-EVENTS).
+2. Common block seeds shrink (about 0.45 back per seed), farms cannot grow. Owner approved the fix (ROADMAP K2).
+3. Decor: appeal is room-wide, 3 per type, cap 100; position never counts and decor stops mattering. Menu breadth changes nothing. Guest kinds are only talk lines. Pastimes are text only. Spare clothes have no use (ROADMAP K1, K2).
+
 ## RUN 3D-4 verify (tester, 30 Nov): UNCOMMITTED working tree on `npm run dev` (port 5174), headless Chromium with GPU, 360x780 touch DPR 2 + 1280x800 mouse, new game. Verdict: DO NOT SHIP as "RUN 3D-3 done" (12, 14, 16 not done, mine judder still there). No crash seen: 0 console errors/warnings, no 4xx
 State shortcuts: player level 3 set by state for the mine; hp refilled and enemies removed for some measurements; teleports for exit and chest set-up; some runs started by API. Shots in r3d4-shots/ (p-* phone, d-* desktop; not committed).
 

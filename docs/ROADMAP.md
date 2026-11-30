@@ -15,8 +15,8 @@ RESEARCH INBOX (standing owner rule 30 Nov: every finished study goes to the man
 |---|---|
 | GROWTOPIA-PIXELWORLDS, TRAVELLERS-REST-CUBIC, HABBO | filed |
 | VISUAL (screenshots), GAPS (controls, Pixel Worlds, pricing) | filed |
-| GAPS economy of all five games | running |
-| GAMEPLAY, EVENTS, ITEMS | running |
+| GAPS economy of all five games (GA section 5) | filed |
+| GAMEPLAY (GP2), EVENTS (EV), ITEMS (IT) | filed (top picks below; the full lists are in the files) |
 
 K0 FEEL FIRST (running now)
 - [ ] RUN 3D-3 dungeon + mine feel fixes + longer enemy warnings (verify, ship).
@@ -33,6 +33,8 @@ K1 THE TAVERN COMES ALIVE (solo; OWNER 30 Nov: YES, the next big step after K0; 
 - [ ] Recipes with a free slot (any root / fruit / fish) so spliced crops reach the menu (TC 7).
 - [ ] Plan with numbers: docs/PLAN-TAVERN-DEEP.md (7 slices; owner yes/no open).
 - [ ] Looks that go with K1: three tavern tones (dark calm floor, lighter furniture, table runners) (VS 4), then candle rhythm (VS 15); small service tags over a ready stove, low tap or empty hatch (VS 7, never repeat order bubbles); living tables and bar, visible tap fill, bottle shelf that grows with the menu (VS 16); recipe grid showing have/need (VS 8).
+- [ ] GP2 (after the K1 slices; they make players think instead of count): Riddle Orders (a guest describes a wish), The Whole Round (serve a group in one trip), Pinned Wish (pin a goal, see the steps), Patron Tales and Patron's Nook. Later: Spill Run (carry full mugs through your own course, no jump needed), Grand Supper, named giant fish.
+- [ ] IT: guild sets per activity (decor appeal needs its own set rule, else new decor adds nothing), collectible tankards guests hold, maker's-mark casks (IT 2, 6, 10).
 
 K2 SEEDS AND THE BLOCK WORLD (before the one-world tutorial is built)
 - [ ] FIX: common block seeds shrink (about 0.45 seeds back per seed: SEED_BACK_CHANCE 0.3 + 2-4 blocks x 5%), so a farm cannot grow. Proposal: basic terrain returns at least 1.1, grown or placed blocks pay no gems (GP 1; balance gate). OWNER 30 Nov: YES. This replaces the "block seed ratio under 0.85" rule for basic terrain.
@@ -43,6 +45,8 @@ K2 SEEDS AND THE BLOCK WORLD (before the one-world tutorial is built)
 - [ ] Block world looks: height reads (shade per level, dark drop edges, weaker grid) (VS 2); depth haze (VS 17); Hand as the first quick slot + quiet empty slots (VS 9, 10) [OWNER: input change]; bag as a bottom drawer (VS 12).
 - [ ] Showpieces: pedestal, glass case, mannequin, sign letters with an info card (VS 18); room postcards on the Worlds cards (VS 19).
 - [ ] Fishing and pets: one last tap to land the fish, never lost for being slow (GA 4); your own pond shapes which fish bite (GA 5); a cat that now and then sniffs out a find, no care meters (GA 8). Any reach bonus is bigger at home than when visiting (GA 3).
+- [ ] IT: block shapes for every building block (slabs, stairs, posts, rails, roofs) and doors, hatches, windows (IT 1, 3). Our counts: 119 furniture (only 14 do something), 22 blocks (no shapes, none act), 44 clothes.
+- [ ] IT: storage chests and seed drawers BEFORE item numbers grow (IT 4); curio cabinet and catch boards (IT 5); item card that shows what a thing is made from and used in (IT 7); first sound and light blocks (IT 8); new wear slots: aprons, boots, back (IT 9).
 
 K3 RUNS WITH A GOAL
 - [ ] Crypt rune gate: 3 keys open the stairs, optional crystal caches (GP 4).
@@ -54,6 +58,9 @@ K4 BUILD GAMES AND ROOMS WITH A USE
 - [ ] Room purpose (Gallery, Game Hall, Alehouse) changes what visitors/NPCs do (HB 2). Guest rooms that earn (TC rentals).
 - [ ] Parkour kit: start, checkpoints, finish, best time (GP 9, TC 19). Needs a jump. [OWNER]
 
+EVENTS (EV; the calendar for a whole year is in docs/RESEARCH-EVENTS.md). Already built: 3 dailies without a streak and 4 two-week festivals that pay only gems.
+- [ ] 1 festival frame v2: kept progress, stamp card that never expires, item rewards, replay of a past festival, an off switch per event. 2 calendar board + weekly cravings. 3 Midwinter Lights (starts 15 Dec: a thin version or wait a year) [OWNER]. 4 Harvest Feast with a judged display table. 5 cosy surprises that wait for you. 6 fishing weigh-in. Later with a server: a shared town goal, build show, player-hosted events last (no fees, stakes or chance).
+
 K5 SAFE ONLINE AND TRADING (order fixed: protections first)
 - [ ] [SERVER] OWNER IDEA 30 Nov: "if it all works out, basic seeds pack should auto adjust to the economy". OWNER YES 30 Nov ("everyone should pay the same, otherwise it does not work"); design: the PRICE adjusts (contents and odds stay as shown), worked out by the server from real gem and seed supply, inside a fixed floor and ceiling, slowly (small steps, at most weekly), same price for everyone, the change shown on the pack card; no countdowns or "buy now" nudges (CLAUDE.md 13). Test it first in the money simulation, with bots and alt accounts (hoarding or dumping must not steer the price).
 - [ ] Before any trade number: a money simulation over weeks incl. bots and alt accounts (HB 3). Item passport: id, origin, serial from the first copy (HB 4).
@@ -64,6 +71,7 @@ SAFETY DECISIONS [OWNER] still open before real-money sales or meeting players: 
 - [ ] Social screen rules before online: names only when near or speaking, short capped bubbles, two offer trays with Cancel and Accept far apart (VS 20). The trade table fits the biggest honest deal, so nobody drops goods to trade (GA 9).
 - [ ] [SERVER] Basic seeds pack price, advice (GA section 4; designed by the researcher, no known precedent): a BRAKE (up when earned gems or seeds are plentiful, down when scarce) [OWNER to confirm the direction]; at most 5% a week, 170 to 340 gems; from earned-gem medians, not savings; freeze with too few players or a staff switch; run unseen for 6+ weeks first (GA 2); show an 8-week price line with the reason, never next week's price (GA 1); a purchase is refused if the price changed since the player saw it. Weak spot: if bots are over half the counted accounts, medians do not protect.
 - [ ] [SERVER] Weekend fishing weigh-in, free entry, keepsake for all (GA 6, fits the events study). Before any melt-down or collection bin: simulate players cornering its cheapest input (GA 10).
+- [ ] [SERVER] Trading basics from the economy study (GA 5): server-owned items, all-or-nothing trades, item history, backups, a stop switch for all trade or one item; a new account trades only after some play (stops alt farms); items earned in solo play need a rule (saves can be edited: keep them untradeable or reissue them) [OWNER]; no buy / craft / splice loop may profit at any pack price from 170 to 340; furniture and clothes need ways to be used up.
 
 19 NOV (artist DOORDEPTH): [x] door art redone with wall thickness (reveal, recess shadow, threshold step), same size/anchor. [ ] seen in the game, owner OK.
 18:19 NOV (artist ICONS-2): [x] 169 icons: crops, seeds, drinks, dishes, fish, 27 materials, hats/tops/bottoms/outer, hair, 24 code-only UI names (sheet method, 78 gens); [ ] skill node icons (PLAN-SKILLTREE), pack/gem tier icons, 16 px variants, ids with no art: sticky bits like furniture without PNG.
