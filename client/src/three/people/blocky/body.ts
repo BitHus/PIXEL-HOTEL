@@ -1,0 +1,48 @@
+// The parts every blocky look has: head, ears, nose, cheeks, the face (eyes, joy arcs, brows, four mouths on their own
+// bones for blink and moods) and the two mittens. Limbs are drawn by the clothes (skin where bare), so nothing is drawn twice.
+import type { Look } from '../look3d.ts';
+import type { BlockyBuilder } from './builder.ts';
+import { faceLines, headFrontZ, HEAD_BOTTOM } from './proportions.ts';
+import { curve, flatPoly, oval } from './shapes.ts';
+
+export function buildHead(f: BlockyBuilder, L: Look): void {
+  const P = f.P;
+  const S = L.skin;
+  const F = faceLines(P);
+  const k = P.headW / 0.58;
+  f.span('head', P.headW, HEAD_BOTTOM, HEAD_BOTTOM + P.headH, P.headD, S[1], 0, 0, { r: P.headR, top: P.headR * 1.05, bot: P.headR * 0.82, s: 3 });
+  for (const sx of [-1, 1]) f.ball('head', 0.05, S[1], sx * (P.headW / 2 + 0.004), F.eyeY - 0.03, -0.015, 0.7, 1.1, 0.9, 1);
+  // A small button nose and two flat rosy cheeks, set wide and low.
+  const noseY = F.eyeY - 0.06 * k;
+  f.ball('head', 0.03 * k, S[2], 0, noseY, headFrontZ(P, 0, noseY) + 0.002, 1, 0.74, 0.62, 1);
+  for (const sx of [-1, 1]) {
+    const cx = sx * 0.178 * k;
+    const cy = F.eyeY - 0.078 * k;
+    const turn = Math.atan2(headFrontZ(P, cx - 0.02, cy) - headFrontZ(P, cx + 0.02, cy), 0.04);
+    f.add('head', oval(0.074 * k, 0.04 * k, 8), 'rose', cx, cy, headFrontZ(P, cx, cy) + 0.007, { ry: turn });
+  }
+  // Eyes: tall ink beans with one glint on the lit side (blink = the eyes bone squashed flat).
+  for (const sx of [-1, 1]) {
+    const x = sx * F.eyeX;
+    f.add('eyes', oval(0.068 * k, 0.1 * k, 10), 'ink', x, 0, 0.005);
+    f.add('eyes', oval(0.03 * k, 0.032 * k, 6), 'white', x - 0.011 * k, 0.022 * k, 0.009);
+    f.add('eyesJoy', curve(0.088 * k, -0.036 * k, 0.027 * k, 4), 'ink', x, 0, 0.007);
+  }
+  const browZ = headFrontZ(P, F.eyeX, F.browY) - P.headD / 2 + 0.006;
+  for (const b of ['browL', 'browR'] as const) f.add(b, curve(0.082 * k, -0.012, 0.022 * k, 3), L.hair[3], 0, 0, browZ);
+  // Mouths (one shown at a time): a soft closed smile, a wide grin, a round "o", a small frown.
+  f.add('mouth', curve(0.08 * k, 0.017, 0.02, 4), 'walnut', 0, 0, 0.006);
+  f.add('mouthSmile', oval(0.11 * k, 0.1 * k, 8, Math.PI, Math.PI * 2), 'walnut', 0, 0.022 * k, 0.006);
+  f.add('mouthSmile', flatPoly([[-0.03 * k, -0.01 * k], [0, -0.025 * k], [0.03 * k, -0.01 * k], [0, -0.001]]), 'rose', 0, 0, 0.009);
+  f.add('mouthO', oval(0.062 * k, 0.072 * k, 8), 'walnut', 0, -0.004, 0.006);
+  f.add('mouthSad', curve(0.074 * k, -0.027, 0.021, 4), 'walnut', 0, -0.006, 0.006);
+}
+
+/** The two mittens (always skin): soft blocks with a thumb nub. */
+export function buildHands(f: BlockyBuilder, L: Look): void {
+  const h = f.P.hand;
+  for (const [bone, side] of [['handL', 1], ['handR', -1]] as const) {
+    f.box(bone, h * 0.9, h, h * 0.98, L.skin[1], 0, -0.03, 0.004, { r: h * 0.34, s: 1 });
+    f.ball(bone, h * 0.2, L.skin[1], side * h * 0.34, -0.014, h * 0.42, 0.9, 1.25, 1, 1);
+  }
+}

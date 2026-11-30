@@ -1,0 +1,368 @@
+// Blocky clothes: one builder per top, bottoms and outer id (shared/data/clothing.json ids, unchanged) plus the role-only
+// monk_robe, the waist apron and the shoes. Every piece is a soft block on the shared bones; colours come from the Look's
+// ramps [light, base, shade, deep] or the clothing icon colours.
+import type { PaletteName } from '@pixel-hotel/shared';
+import type { Look } from '../look3d.ts';
+import type { BlockyBuilder } from './builder.ts';
+import { flatPoly, oval } from './shapes.ts';
+
+type F = BlockyBuilder;
+type Part = (f: F, L: Look) => void;
+const SIDES = ['L', 'R'] as const;
+
+// ---------- shared pieces ----------
+/** The torso's scale at chest height y (it tapers toward the shoulders). */
+const taperAt = (f: F, y: number): number => 1 + (f.P.taper - 1) * Math.min(1, Math.max(0, (y + 0.025) / (f.P.torsoH + 0.025)));
+const frontZ = (f: F, y: number): number => (f.P.torsoD / 2) * taperAt(f, y);
+const lean = (f: F): number => -Math.atan2((f.P.torsoD / 2) * (1 - f.P.taper), f.P.torsoH);
+/** A thin plate lying on the torso's front (dir 1) or back (-1), from y0 to y1; `out` = how proud it stands. */
+function plate(f: F, c: PaletteName, w: number, y0: number, y1: number, x = 0, out = 0.008, dir = 1, kind?: 'metal' | 'glow'): void {
+  const y = (y0 + y1) / 2;
+  f.box('chest', w, y1 - y0, 0.024, c, x, y, dir * (frontZ(f, y) + out - 0.012), { r: 0.012, s: 0, rx: dir * lean(f), kind });
+}
+/** A round button or clasp on the chest. */
+function dot(f: F, c: PaletteName, size: number, x: number, y: number, out = 0.012, kind?: 'metal' | 'glow'): void {
+  f.add('chest', oval(size, size, 6), c, x, y, frontZ(f, y) + out, { rx: lean(f), kind });
+}
+/** A flat shape (bone chest, x/y in chest space) lying on the front. */
+function panel(f: F, c: PaletteName, points: [number, number][], atY: number, out = 0.013): void {
+  f.add('chest', flatPoly(points.map(([x, y]) => [x, y - atY] as const)), c, 0, atY, frontZ(f, atY) + out, { rx: lean(f) });
+}
+
+const torso = (f: F, c: PaletteName, grow = 0): void => {
+  const P = f.P;
+  f.span('chest', P.torsoW + grow, -0.025, P.torsoH, P.torsoD + grow, c, 0, 0, { r: 0.11, top: 0.13, bot: 0.05, s: 2, taperTop: P.taper });
+};
+
+/** Long sleeves: upper and fore colour, optional cuff band; `wide` fattens them (wide robe sleeves, puffy jumpers). */
+const sleeves = (f: F, upper: PaletteName, fore: PaletteName, cuff?: PaletteName, wide = 0): void => {
+  const P = f.P;
+  for (const s of SIDES) {
+    f.span(`arm${s}`, P.armW + 0.012 + wide, -P.upper - 0.025, 0.055, P.armW + 0.022 + wide, upper, 0, 0, { r: 0.058, s: 1 });
+    f.span(`fore${s}`, P.armW + wide, -P.fore + 0.005, 0.025, P.armW + 0.008 + wide, fore, 0, 0, { r: 0.036, flat: true });
+    if (cuff) f.span(`fore${s}`, P.armW + 0.022 + wide, -P.fore, -P.fore + 0.05, P.armW + 0.03 + wide, cuff, 0, 0, { r: 0.022, s: 1 });
+  }
+};
+/** Short or rolled sleeves over bare skin (`len` = share of the upper arm covered). */
+const bareArms = (f: F, sleeve: PaletteName, skin: PaletteName, len: number, trim?: PaletteName): void => {
+  const P = f.P;
+  for (const s of SIDES) {
+    f.span(`arm${s}`, P.armW - 0.012, -P.upper - 0.02, -0.02, P.armW - 0.006, skin, 0, 0, { r: 0.034, flat: true });
+    f.span(`fore${s}`, P.armW - 0.016, -P.fore + 0.005, 0.02, P.armW - 0.01, skin, 0, 0, { r: 0.034, flat: true });
+    f.span(`arm${s}`, P.armW + 0.028, -P.upper * len, 0.055, P.armW + 0.036, sleeve, 0, 0, { r: 0.058, s: 1 });
+    if (trim) f.span(`arm${s}`, P.armW + 0.038, -P.upper * len - 0.005, -P.upper * len + 0.035, P.armW + 0.046, trim, 0, 0, { r: 0.016, s: 1 });
+  }
+};
+
+const pelvis = (f: F, c: PaletteName): void => f.span('hips', f.P.torsoW - 0.04, -0.12, 0.04, f.P.torsoD - 0.025, c, 0, 0, { r: 0.06, flat: true });
+
+const thighLen = (f: F): number => (f.P.hipY - 0.02) * 0.47;
+const shinLen = (f: F): number => f.P.hipY - 0.02 - thighLen(f);
+/** Legs: a thigh and a shin block per side; `grow` fattens, `cuff` is a band above the shoe. */
+const legs = (f: F, thigh: PaletteName, shin: PaletteName, grow = 0, cuff?: PaletteName): void => {
+  const w = f.P.legW + grow;
+  for (const s of SIDES) {
+    f.span(`thigh${s}`, w, -thighLen(f) - 0.025, 0.035, w + 0.012, thigh, 0, 0, { r: 0.045, flat: true });
+    f.span(`shin${s}`, w - 0.012, -shinLen(f) + 0.045, 0.025, w, shin, 0, 0, { r: 0.042, flat: true });
+    if (cuff) f.span(`shin${s}`, w + 0.01, -shinLen(f) + 0.095, -shinLen(f) + 0.145, w + 0.022, cuff, 0, 0, { r: 0.024, s: 1 });
+  }
+};
+
+/** Chunky round-toed boots with a dark sole (look.shoes). */
+export function buildShoes(f: F, L: Look): void {
+  const S = L.shoes;
+  const y = -shinLen(f);
+  const w = f.P.legW + 0.012;
+  for (const s of SIDES) {
+    f.span(`shin${s}`, w, y + 0.018, y + 0.125, w + 0.075, S[1], 0, 0.035, { r: 0.068, top: 0.062, bot: 0.025, s: 1 });
+    f.span(`shin${s}`, w + 0.012, y, y + 0.034, w + 0.088, S[3], 0, 0.036, { r: 0.05, top: 0.008, bot: 0.012, s: 1 });
+  }
+}
+
+const belt = (f: F, c: PaletteName, buckle: PaletteName = 'gold'): void => {
+  const P = f.P;
+  f.belted = true;
+  f.span('hips', P.torsoW + 0.018, -0.012, 0.062, P.torsoD + 0.018, c, 0, 0, { r: 0.075, top: 0.016, bot: 0.016, s: 1 });
+  f.box('hips', 0.085, 0.075, 0.026, buckle, 0, 0.025, P.torsoD / 2 + 0.014, { r: 0.012, s: 0, kind: 'metal' });
+};
+
+/** A hanging hem from the hips (tunics, skirts, robes): a soft block that widens downward and sways with the skirt bone.
+ * `len` is a share of the leg (1 = to the floor). */
+const hem = (f: F, c: PaletteName, len: number, flare: number, trim?: PaletteName, trimKind?: 'metal' | 'glow'): void => {
+  const P = f.P;
+  const h = (P.hipY + 0.02) * len;
+  const w = (P.torsoW - 0.012) * flare;
+  const d = (P.torsoD - 0.006) * flare;
+  const y1 = 0.035;
+  f.span('skirt', w, y1 - h, y1, d, c, 0, 0, { r: 0.085, top: 0.024, bot: 0.026, s: 1, taperTop: 1 / flare });
+  if (trim) f.span('skirt', w + 0.016, y1 - h - 0.004, y1 - h + 0.04, d + 0.016, trim, 0, 0, { r: 0.1, top: 0.014, bot: 0.014, s: 1, kind: trimKind, taperTop: 0.98 });
+  f.hemFront = Math.max(f.hemFront ?? 0, d / 2);
+};
+/** The front depth of that hem at height y (skirt bone space), for pieces lying on it. */
+const hemZ = (f: F, len: number, flare: number, y: number): number => {
+  const h = (f.P.hipY + 0.02) * len;
+  const k = Math.min(1, Math.max(0, (0.035 - y) / h));
+  return ((f.P.torsoD - 0.006) / 2) * (1 + (flare - 1) * k);
+};
+
+/** A hood lying on the back and a soft collar roll. */
+const hoodDown = (f: F, c: PaletteName, inner: PaletteName): void => {
+  const P = f.P;
+  const z = -(P.torsoD * P.taper) / 2;
+  f.box('chest', P.torsoW * 0.84, 0.19, 0.15, c, 0, P.torsoH - 0.09, z - 0.035, { r: 0.065, s: 1 });
+  if (inner !== c) f.box('chest', P.torsoW * 0.6, 0.05, 0.09, inner, 0, P.torsoH + 0.002, z - 0.045, { r: 0.022, flat: true });
+};
+/** A short shoulder mantle (cloaks): a wide soft collar. */
+const mantle = (f: F, c: PaletteName): void => {
+  const P = f.P;
+  f.span('chest', P.torsoW + 0.075, P.torsoH - 0.135, P.torsoH + 0.012, P.torsoD + 0.06, c, 0, 0, { r: 0.12, top: 0.09, bot: 0.022, s: 1, taperTop: 0.74 });
+};
+/** The long cape on the cape bone (it lifts while walking). */
+const cape = (f: F, c: PaletteName, lining: PaletteName): void => {
+  const P = f.P;
+  const len = P.torsoH + P.hipY * 0.62;
+  f.span('cape', P.torsoW + 0.16, -len, 0.02, 0.055, c, 0, -0.012, { r: 0.027, s: 1, taperTop: 0.76 });
+  f.span('cape', P.torsoW + 0.17, -len - 0.005, -len + 0.05, 0.062, lining, 0, -0.012, { s: 0 });
+};
+
+// ---------- tops ----------
+export const TOPS: Record<string, Part> = {
+  t_shirt: (f, L) => {
+    const T = L.topColor;
+    const h = f.P.torsoH;
+    torso(f, T[1]);
+    bareArms(f, T[1], L.skin[1], 0.62, T[2]);
+    // A round neckline and a little patch pocket.
+    f.add('chest', oval(0.17, 0.11, 8, Math.PI, Math.PI * 2), L.skin[2], 0, h - 0.015, frontZ(f, h - 0.045) + 0.012, { rx: lean(f) });
+    plate(f, T[0], 0.09, h * 0.42, h * 0.58, -0.085);
+  },
+  long_sleeve: (f, L) => {
+    const T = L.topColor;
+    const h = f.P.torsoH;
+    torso(f, T[1]);
+    sleeves(f, T[1], T[1], T[2]);
+    plate(f, T[2], 0.05, 0.05, h - 0.055);
+    for (let i = 0; i < 3; i++) dot(f, T[0], 0.036, 0, h - 0.1 - i * 0.095, 0.016);
+    for (const sx of [-1, 1]) f.box('chest', 0.12, 0.05, 0.05, T[0], sx * 0.065, h - 0.028, frontZ(f, h - 0.05) - 0.012, { r: 0.016, s: 1, rz: sx * 0.35 });
+  },
+  vest: (f, L) => {
+    const T = L.topColor;
+    const h = f.P.torsoH;
+    torso(f, T[1]);
+    sleeves(f, 'cream', 'cream', 'sand');
+    panel(f, 'cream', [[-0.03, 0.04], [0.03, 0.04], [0.1, h - 0.025], [-0.1, h - 0.025]], h * 0.5);
+    for (let i = 0; i < 3; i++) dot(f, 'gold', 0.034, 0.088, h * 0.58 - i * 0.085, 0.017, 'metal');
+  },
+  hoodie: (f, L) => {
+    const T = L.topColor;
+    const h = f.P.torsoH;
+    torso(f, T[1], 0.025);
+    sleeves(f, T[1], T[1], T[2], 0.018);
+    hoodDown(f, T[2], T[3]);
+    plate(f, T[2], 0.26, 0.04, 0.16, 0, 0.026);
+    for (const sx of [-1, 1]) {
+      plate(f, 'cream', 0.018, h - 0.19, h - 0.04, sx * 0.055, 0.024);
+      dot(f, 'cream', 0.032, sx * 0.055, h - 0.195, 0.028);
+    }
+    f.span('hips', f.P.torsoW + 0.02, -0.03, 0.035, f.P.torsoD + 0.02, T[2], 0, 0, { r: 0.08, top: 0.014, bot: 0.014, s: 1 });
+  },
+  apron: (f, L) => {
+    const T = L.topColor;
+    const P = f.P;
+    const h = P.torsoH;
+    torso(f, T[1]);
+    bareArms(f, T[1], L.skin[1], 0.9, T[0]);
+    plate(f, 'white', 0.25, 0.02, h * 0.72, 0, 0.026);
+    for (const sx of [-1, 1]) plate(f, 'white', 0.04, h * 0.7, h - 0.025, sx * 0.1, 0.018);
+    plate(f, 'sand', 0.26, h * 0.68, h * 0.75, 0, 0.032);
+    f.span('hips', P.torsoW * 0.8, -0.25, 0.045, 0.028, 'white', 0, P.torsoD / 2 + 0.018, { r: 0.013, s: 1 });
+    f.box('hips', 0.13, 0.075, 0.016, 'sand', 0, -0.1, P.torsoD / 2 + 0.036, { s: 0 });
+  },
+  tunic: (f, L) => {
+    const T = L.topColor;
+    const h = f.P.torsoH;
+    torso(f, T[1]);
+    sleeves(f, T[1], T[1], T[2]);
+    panel(f, L.skin[2], [[0, h - 0.15], [0.075, h - 0.02], [-0.075, h - 0.02]], h - 0.09, 0.012);
+    for (const sx of [-1, 1]) f.box('chest', 0.03, 0.17, 0.02, T[0], sx * 0.048, h - 0.088, frontZ(f, h - 0.09) + 0.012, { rz: sx * -0.5, rx: lean(f), s: 0 });
+    hem(f, T[1], 0.45, 1.2, T[0]);
+    belt(f, 'walnut');
+  },
+  jerkin: (f, L) => {
+    const T = L.topColor;
+    const h = f.P.torsoH;
+    torso(f, T[1]);
+    sleeves(f, 'cream', 'cream', 'sand');
+    panel(f, 'cream', [[-0.025, h * 0.3], [0.025, h * 0.3], [0.07, h - 0.025], [-0.07, h - 0.025]], h * 0.6);
+    for (const [y, rz] of [[h * 0.45, 0.5], [h * 0.64, -0.5]] as const) f.box('chest', 0.1, 0.022, 0.014, T[3], 0, y, frontZ(f, y) + 0.018, { rz, s: 0 });
+    for (const s of SIDES) f.span(`arm${s}`, f.P.armW + 0.06, -0.04, 0.075, f.P.armW + 0.07, T[2], 0, 0, { r: 0.05, flat: true });
+    hem(f, T[1], 0.28, 1.13, T[3]);
+    belt(f, T[3]);
+  },
+  wayfarer_cloak: (f, L) => {
+    const T = L.topColor;
+    torso(f, T[1]);
+    sleeves(f, T[1], T[1], T[2]);
+    hem(f, T[1], 0.36, 1.18);
+    belt(f, 'walnut');
+    if (L.outer === 'cloak' || L.outer === 'tabard') return;
+    mantle(f, T[2]);
+    hoodDown(f, T[3], T[3]);
+    cape(f, T[2], T[3]);
+    dot(f, 'gold', 0.075, 0, f.P.torsoH - 0.095, 0.045, 'metal');
+  },
+  ember_robe: (f, L) => {
+    const T = L.topColor;
+    const P = f.P;
+    const h = P.torsoH;
+    torso(f, T[1]);
+    sleeves(f, T[1], T[1], 'gold', 0.03);
+    hem(f, T[1], 0.82, 1.3, 'gold', 'glow');
+    plate(f, 'gold', 0.055, 0, h - 0.04, 0, 0.014, 1, 'metal');
+    f.belted = true;
+    for (const sx of [-1, 1]) f.box('chest', 0.15, 0.065, 0.055, 'gold', sx * 0.085, h - 0.035, frontZ(f, h - 0.06) - 0.012, { r: 0.022, flat: true, rz: sx * 0.42, kind: 'metal' });
+    f.span('hips', P.torsoW + 0.02, -0.01, 0.065, P.torsoD + 0.02, 'gold', 0, 0, { r: 0.08, top: 0.016, bot: 0.016, s: 1, kind: 'metal' });
+    // Flames licking up from the hem, front and back.
+    const bottom = 0.035 - (P.hipY + 0.02) * 0.82;
+    for (const [i, x] of [-0.17, -0.06, 0.06, 0.17].entries()) {
+      for (const dir of [1, -1]) {
+        const tall = i % 2 ? 0.14 : 0.09;
+        f.add('skirt', flatPoly([[-0.045, 0], [0.045, 0], [0.008, tall]]), i % 2 ? 'orange' : 'butter', x, bottom + 0.035, dir * (hemZ(f, 0.82, 1.3, bottom + 0.09) + 0.012), { kind: 'glow', ry: dir > 0 ? 0 : Math.PI, rx: -0.12 });
+      }
+    }
+  },
+  // 3D role-only (roles3d.ts): a brown robe with a rope belt and a hood down the back.
+  monk_robe: (f, L) => {
+    const T = L.topColor;
+    const P = f.P;
+    torso(f, T[1]);
+    sleeves(f, T[1], T[1], T[2], 0.04);
+    hem(f, T[1], 0.82, 1.22, T[2]);
+    f.belted = true;
+    f.span('hips', P.torsoW + 0.022, 0.0, 0.045, P.torsoD + 0.022, 'sand', 0, 0, { r: 0.08, top: 0.018, bot: 0.018, s: 1 });
+    f.box('hips', 0.032, 0.25, 0.03, 'sand', 0.09, -0.11, hemZ(f, 0.82, 1.22, -0.12) + 0.014, { s: 0, rx: -0.07 });
+    f.ball('hips', 0.03, 'sand', 0.09, -0.24, hemZ(f, 0.82, 1.22, -0.24) + 0.016, 1, 1, 1, 1);
+    hoodDown(f, T[2], T[3]);
+  },
+};
+
+// ---------- bottoms ----------
+export const BOTTOMS: Record<string, Part> = {
+  trousers: (f, L) => {
+    const B = L.legsColor;
+    pelvis(f, B[1]);
+    legs(f, B[1], B[1], 0, B[2]);
+  },
+  shorts: (f, L) => {
+    const B = L.legsColor;
+    pelvis(f, B[1]);
+    legs(f, L.skin[1], L.skin[1], -0.03, 'cream');
+    for (const s of SIDES) f.span(`thigh${s}`, f.P.legW + 0.016, -thighLen(f) * 0.82, 0.04, f.P.legW + 0.03, B[1], 0, 0, { r: 0.045, top: 0.045, bot: 0.016, s: 1 });
+  },
+  skirt: (f, L) => {
+    const B = L.legsColor;
+    legs(f, L.skin[1], L.skin[1], -0.035);
+    hem(f, B[1], 0.58, 1.33, B[2]);
+  },
+  baggy: (f, L) => {
+    const B = L.legsColor;
+    pelvis(f, B[1]);
+    const w = f.P.legW;
+    for (const s of SIDES) {
+      f.span(`thigh${s}`, w + 0.045, -thighLen(f) - 0.03, 0.035, w + 0.06, B[1], 0, 0, { r: 0.075, s: 1 });
+      f.span(`shin${s}`, w + 0.045, -shinLen(f) + 0.12, 0.03, w + 0.058, B[1], 0, 0, { r: 0.075, s: 1 });
+      f.span(`shin${s}`, w - 0.012, -shinLen(f) + 0.085, -shinLen(f) + 0.135, w, B[2], 0, 0, { r: 0.024, s: 1 });
+    }
+  },
+  overalls: (f, L) => {
+    const B = L.legsColor;
+    const P = f.P;
+    const h = P.torsoH;
+    pelvis(f, B[1]);
+    legs(f, B[1], B[1], 0.006, B[0]);
+    f.span('hips', P.torsoW + 0.012, -0.03, 0.065, P.torsoD + 0.012, B[1], 0, 0, { r: 0.08, top: 0.018, bot: 0.018, s: 1 });
+    // The bib stands proud of whatever the top draws on the chest.
+    plate(f, B[1], 0.27, 0.03, h * 0.58, 0, 0.034);
+    plate(f, B[2], 0.12, h * 0.26, h * 0.43, 0, 0.04);
+    for (const sx of [-1, 1]) {
+      plate(f, B[1], 0.052, h * 0.52, h - 0.015, sx * 0.105, 0.032);
+      plate(f, B[1], 0.052, 0.03, h - 0.015, sx * 0.105, 0.016, -1);
+      dot(f, 'gold', 0.046, sx * 0.105, h * 0.56, 0.05, 'metal');
+    }
+  },
+  kilt: (f, L) => {
+    const B = L.legsColor;
+    legs(f, L.skin[1], 'cream', -0.025, 'crimson');
+    hem(f, B[1], 0.54, 1.25);
+    const h = (f.P.hipY + 0.02) * 0.54;
+    // Tartan: two bands round and two upright stripes, a sporran in front.
+    for (const [k, c] of [[0.52, 'crimson'], [0.82, 'cream']] as const) {
+      const y = 0.035 - h * k;
+      const s = 1 + 0.25 * k;
+      f.span('skirt', (f.P.torsoW - 0.012) * s + 0.008, y - 0.014, y + 0.014, (f.P.torsoD - 0.006) * s + 0.008, c, 0, 0, { r: 0.1, top: 0.008, bot: 0.008, s: 1 });
+    }
+    for (const x of [-0.14, 0.14]) f.box('skirt', 0.026, h * 0.9, 0.012, 'crimson', x, 0.035 - h * 0.52, hemZ(f, 0.54, 1.25, 0.035 - h * 0.52) + 0.009, { s: 0, rx: -0.12 });
+    f.box('skirt', 0.11, 0.11, 0.05, 'walnut', 0, 0.035 - h * 0.46, hemZ(f, 0.54, 1.25, 0.035 - h * 0.46) + 0.022, { r: 0.025, flat: true });
+  },
+  breeches: (f, L) => {
+    const B = L.legsColor;
+    pelvis(f, B[1]);
+    const w = f.P.legW;
+    for (const s of SIDES) {
+      f.span(`thigh${s}`, w + 0.06, -thighLen(f) - 0.015, 0.035, w + 0.07, B[1], 0, 0, { r: 0.075, s: 1 });
+      f.span(`shin${s}`, w - 0.02, -shinLen(f) + 0.05, 0.025, w - 0.008, 'white', 0, 0, { r: 0.05, s: 1 });
+      f.span(`shin${s}`, w + 0.002, -0.05, -0.008, w + 0.014, B[2], 0, 0, { r: 0.02, s: 1 });
+    }
+  },
+  moonweave: (f, L) => {
+    const B = L.legsColor;
+    legs(f, L.skin[1], L.skin[1], -0.035);
+    hem(f, B[1], 0.8, 1.36, B[0]);
+    // Little four-point stars scattered on the weave, front and back.
+    const star = flatPoly([[0, -0.034], [0.011, 0], [0, 0.034], [-0.011, 0]]);
+    const bar = flatPoly([[-0.03, 0], [0, -0.01], [0.03, 0], [0, 0.01]]);
+    for (const [x, k] of [[-0.15, 0.45], [0.02, 0.72], [0.15, 0.38], [-0.07, 0.25], [0.11, 0.62], [-0.18, 0.74]] as const) {
+      const y = 0.035 - (f.P.hipY + 0.02) * 0.8 * k;
+      for (const dir of [1, -1]) {
+        for (const g of [star, bar]) f.add('skirt', g, 'white', x, y, dir * (hemZ(f, 0.8, 1.36, y) + 0.008), { kind: 'glow', ry: dir > 0 ? 0 : Math.PI, rx: -0.15 });
+      }
+    }
+  },
+};
+
+// ---------- outer pieces (fixed colours: the clothing icon colours) ----------
+export const OUTER: Record<string, (f: F, a: PaletteName, b: PaletteName) => void> = {
+  belt: (f, a, b) => {
+    // The top may have belted already: then only the pouch is new.
+    if (!f.belted) belt(f, a, b);
+    f.box('hips', 0.11, 0.12, 0.075, a, f.P.torsoW / 2 - 0.05, -0.05, f.P.torsoD / 2 + 0.014, { r: 0.035, s: 1 });
+    f.box('hips', 0.115, 0.035, 0.085, 'oak', f.P.torsoW / 2 - 0.05, -0.002, f.P.torsoD / 2 + 0.014, { r: 0.016, s: 1 });
+  },
+  tabard: (f, a, b) => {
+    const P = f.P;
+    const h = P.torsoH;
+    for (const dir of [1, -1]) {
+      plate(f, a, P.torsoW * 0.6, -0.01, h - 0.015, 0, dir > 0 ? 0.046 : 0.026, dir);
+      f.span('hips', P.torsoW * 0.62, -0.24, 0.03, 0.028, a, 0, dir * (P.torsoD / 2 + 0.036), { s: 0 });
+      f.span('hips', P.torsoW * 0.63, -0.245, -0.205, 0.034, b, 0, dir * (P.torsoD / 2 + 0.036), { s: 0, kind: 'metal' });
+    }
+    plate(f, b, 0.045, h * 0.26, h * 0.74, 0, 0.052, 1, 'metal');
+    plate(f, b, 0.17, h * 0.52, h * 0.62, 0, 0.054, 1, 'metal');
+    if (!f.belted) belt(f, 'walnut');
+  },
+  cloak: (f, a, b) => {
+    cape(f, a, b);
+    mantle(f, b);
+    dot(f, 'gold', 0.08, 0, f.P.torsoH - 0.095, 0.045, 'metal');
+  },
+};
+
+/** The waiter's waist apron (Look.apron, when no outer piece is worn). */
+export function buildWaistApron(f: F): void {
+  const P = f.P;
+  const z = Math.max(P.torsoD / 2 + 0.018, (f.hemFront ?? 0) + 0.014);
+  const rx = f.hemFront ? -0.12 : 0;
+  f.span('hips', P.torsoW + 0.026, 0.0, 0.05, P.torsoD + 0.026, 'cream', 0, 0, { r: 0.08, top: 0.018, bot: 0.018, s: 1 });
+  f.box('hips', P.torsoW * 0.76, 0.24, 0.026, 'cream', 0, -0.09, z, { r: 0.012, s: 1, rx });
+  f.box('hips', 0.13, 0.07, 0.014, 'sand', 0.07, -0.1, z + 0.019, { s: 0, rx });
+}

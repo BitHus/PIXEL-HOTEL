@@ -1,0 +1,65 @@
+// 3D mobs (docs/PLAN-CONTROLS-MOBS.md Part B): the public shapes. Art only: no rules, no numbers, no behaviour.
+// The caller owns every value in MobPose (from the run state); update(pose) is a pure function of it (same pose = same picture).
+import type * as THREE from 'three';
+
+/** The 10 crypt mobs of B3 plus the Bone King. */
+export const CRYPT_MOBS = [
+  'bog_slime', 'twin_ooze', 'rattlebones', 'ash_bowman', 'tomb_ram', 'wickling',
+  'lid_warden', 'gloom_bat', 'bell_keeper', 'mimic', 'bone_king',
+] as const;
+/** The 5 mine critters of B4. */
+export const MINE_MOBS = ['cave_slime', 'cave_bat', 'pebble_mite', 'rock_worm', 'glint_beetle'] as const;
+export const MOB_KINDS = [...CRYPT_MOBS, ...MINE_MOBS] as const;
+export type MobKind = (typeof MOB_KINDS)[number];
+
+export const MOB_NAMES: Record<MobKind, string> = {
+  bog_slime: 'Bog Slime', twin_ooze: 'Twin Ooze', rattlebones: 'Rattlebones', ash_bowman: 'Ash Bowman',
+  tomb_ram: 'Tomb Ram', wickling: 'Wickling', lid_warden: 'Lid Warden', gloom_bat: 'Gloom Bat',
+  bell_keeper: 'Bell Keeper', mimic: 'Mimic', bone_king: 'Bone King', cave_slime: 'Cave Slime',
+  cave_bat: 'Cave Bat', pebble_mite: 'Pebble Mite', rock_worm: 'Rock Worm', glint_beetle: 'Glint Beetle',
+};
+
+export interface MobOpts {
+  /** "Ember-touched": orange glow outline and rising embers. */
+  elite?: boolean;
+  /** Twin Ooze only: one of the two small ones it splits into. */
+  small?: boolean;
+  /** Shifts the idle phase so a group does not move in step (use the enemy id). */
+  seed?: number;
+}
+
+export interface MobPose {
+  /** The clock in seconds. */
+  t: number;
+  /** 0..1 how much it is moving (walk / hop / scuttle). */
+  move?: number;
+  /** 0..1 the wind-up (the tell): 0 = none, 1 = the moment the hit lands. */
+  windup?: number;
+  /** 0..1 hurt strength: 1 = just hit; the caller lets it fall to 0 (about 0.2 s). */
+  hurt?: number;
+  /** 0..1 dying; at 1 nothing is left. */
+  death?: number;
+  /**
+   * 0..1 the ambush or sleep form: Mimic = a closed chest, Pebble Mite = a rock with an ore glint, Rock Worm = under the
+   * ground (only cracks), Cave Bat = hanging asleep from the ceiling. Others ignore it.
+   */
+  hidden?: number;
+  /** Mimic only, 0..1: the lid twitch while hidden (drive it up and down once when the player comes near). */
+  twitch?: number;
+  /** 0..1 dazed (Tomb Ram after a wall; any mob: wobble and circling stars). */
+  dazed?: number;
+}
+
+export interface Mob {
+  readonly kind: MobKind;
+  readonly elite: boolean;
+  /** Origin = on the floor, centre of the body; front = +z (turn with rotation.y = atan2(dx, dz)); 1 unit = one cell. */
+  readonly root: THREE.Group;
+  /** Top of the standing mob (units): a health bar goes just above this. */
+  readonly height: number;
+  /** Rough body radius on the ground (units): tap targets and ground rings. */
+  readonly radius: number;
+  update(pose: MobPose): void;
+  /** Frees this mob's own geometry and materials. */
+  dispose(): void;
+}

@@ -1,0 +1,150 @@
+// STATE (30 Nov, artist): DONE = 16 models (11 crypt incl. Bone King, 5 mine), elite look, idle / move / wind-up / hurt / death / hidden /
+// dazed poses, tests, Blender sheets (art-src/mobs/). OPEN = NOT WIRED into the crypt or mine, never seen in the three.js renderer;
+// no Gravewarden or Bone King phase 2 look yet. Sheets: export.ts, then render.py (Blender), then sheet.mjs.
+// createMob(kind, opts): the one way to make a mob. update(pose) is pure: every joint goes back to rest, the kind poses it, then the
+// shared layers go on top: the wind-up flash, the hurt flash and squash, the dazed stars, the elite embers, the death fade-out.
+import * as THREE from 'three';
+import { hex } from '../kit.ts';
+import { ashBowman, bellKeeper, lidWarden, rattlebones } from './bones.ts';
+import { boneKing } from './boneKing.ts';
+import { caveBat, gloomBat } from './bats.ts';
+import { mimic, tombRam, wickling } from './beasts.ts';
+import { glintBeetle, pebbleMite, rockWorm } from './critters.ts';
+import { clamp01, MobKit, span, type MobBuilder } from './mobKit.ts';
+import { bogSlime, caveSlime, twinOoze } from './slimes.ts';
+import type { Mob, MobKind, MobOpts, MobPose } from './mobTypes.ts';
+
+export * from './mobTypes.ts';
+
+const BUILDERS: Record<MobKind, MobBuilder> = {
+  bog_slime: bogSlime, twin_ooze: twinOoze, rattlebones, ash_bowman: ashBowman, tomb_ram: tombRam, wickling,
+  lid_warden: lidWarden, gloom_bat: gloomBat, bell_keeper: bellKeeper, mimic, bone_king: boneKing,
+  cave_slime: caveSlime, cave_bat: caveBat, pebble_mite: pebbleMite, rock_worm: rockWorm, glint_beetle: glintBeetle,
+};
+
+const EMBERS = 9;
+const STARS = 3;
+
+/** Glowing bits that circle or rise: one small mesh each, shared geometry and material per mob. */
+function sparks(n: number, radius: number, color: string): { group: THREE.Group; bits: THREE.Mesh[] } {
+  const geo = new THREE.OctahedronGeometry(radius, 0);
+  const material = new THREE.MeshBasicMaterial({ color });
+  const group = new THREE.Group();
+  const bits = Array.from({ length: n }, () => {
+    const m = new THREE.Mesh(geo, material);
+    m.raycast = () => {};
+    group.add(m);
+    return m;
+  });
+  return { group, bits };
+}
+
+export function createMob(kind: MobKind, opts: MobOpts = {}): Mob {
+  const elite = opts.elite === true;
+  const kit = new MobKit(elite);
+  const model = BUILDERS[kind](kit, opts);
+  const rest = kit.bake();
+  const root = kit.root;
+  root.name = `mob:${kind}`;
+
+  const stars = sparks(STARS, 0.07, hex('butter'));
+  stars.group.name = 'stars';
+  stars.group.visible = false;
+  root.add(stars.group);
+  const embers = elite ? sparks(EMBERS, 0.065, hex('gold')) : null;
+  if (embers) {
+    embers.group.name = 'embers';
+    root.add(embers.group);
+  }
+
+  const tellColor = new THREE.Color(hex(model.tell));
+  const hurtColor = new THREE.Color(hex('red'));
+  const eliteColor = new THREE.Color(hex('orange'));
+  const phase = ((opts.seed ?? 0) * 1.618) % (Math.PI * 2);
+  const lit = [kit.mats.lit, kit.mats.jelly] as const;
+  const full: Required<MobPose> = { t: 0, move: 0, windup: 0, hurt: 0, death: 0, hidden: 0, twitch: 0, dazed: 0 };
+
+  const update = (pose: MobPose): void => {
+    const death = clamp01(pose.death ?? 0);
+    const alive = death > 0 ? 0 : 1;
+    full.t = pose.t + phase;
+    full.move = clamp01(pose.move ?? 0) * alive;
+    full.windup = clamp01(pose.windup ?? 0) * alive;
+    full.hurt = clamp01(pose.hurt ?? 0);
+    full.death = death;
+    full.hidden = clamp01(pose.hidden ?? 0) * alive;
+    full.twitch = clamp01(pose.twitch ?? 0) * alive;
+    full.dazed = clamp01(pose.dazed ?? 0) * alive;
+    for (const r of rest) {
+      r.o.position.copy(r.p);
+      r.o.rotation.copy(r.r);
+      r.o.scale.copy(r.s);
+      r.o.visible = true;
+    }
+    model.animate(full);
+
+    // Hurt: a quick squash and a jolt backwards.
+    const jolt = full.hurt * alive;
+    const p = kit.pose;
+    p.scale.x *= 1 + 0.14 * jolt;
+    p.scale.y *= 1 - 0.2 * jolt;
+    p.scale.z *= 1 + 0.14 * jolt;
+    p.rotation.x -= 0.2 * jolt * (1 - full.hidden);
+    p.position.z -= 0.08 * jolt;
+
+    // Death: after the fall the remains sink and shrink away.
+    const gone = span(death, 0.72, 1);
+    root.visible = death < 1;
+    if (gone > 0) {
+      const s = Math.max(0.001, 1 - gone);
+      p.scale.multiplyScalar(s);
+      p.position.multiplyScalar(s);
+      for (const r of rest) if (r.o.parent === root && r.o !== p) r.o.scale.multiplyScalar(s);
+    }
+
+    // Flashes: red when hit; the tell colour builds during the wind-up and blinks fast at the end; an elite always smoulders.
+    const blink = full.windup > 0.7 ? 0.5 + 0.5 * Math.sign(Math.sin(full.t * 38)) : 0;
+    const wind = full.windup * 0.07 + blink * 0.17;
+    for (const m of lit) {
+      if (full.hurt > 0.05) m.emissive.copy(hurtColor).multiplyScalar(full.hurt * 0.95);
+      else if (wind > 0) m.emissive.copy(tellColor).multiplyScalar(wind);
+      else if (elite) m.emissive.copy(eliteColor).multiplyScalar(0.025 + 0.02 * Math.sin(full.t * 4));
+      else m.emissive.setRGB(0, 0, 0);
+    }
+    kit.mats.hull.opacity = (0.78 + 0.22 * Math.sin(full.t * 6)) * (1 - death);
+
+    stars.group.visible = full.dazed > 0.05;
+    stars.bits.forEach((b, i) => {
+      const a = full.t * 4 + (i * Math.PI * 2) / STARS;
+      b.position.set(Math.cos(a) * 0.34, model.height + 0.06 + Math.sin(a * 2) * 0.03, Math.sin(a) * 0.34);
+      b.rotation.y = a * 2;
+      b.scale.setScalar(Math.max(0.001, full.dazed));
+    });
+    if (embers) {
+      embers.group.visible = death < 0.6;
+      embers.bits.forEach((b, i) => {
+        // Each ember loops: born low at the edge of the body, drifting up and shrinking. Hidden things keep theirs close to the floor.
+        const life = (full.t * (0.55 + (i % 3) * 0.12) + i / EMBERS) % 1;
+        const a = i * 2.4 + life * 1.3;
+        const r = model.radius * (0.95 - life * 0.3);
+        b.position.set(Math.cos(a) * r, 0.08 + life * model.height * (1.1 - 0.7 * full.hidden), Math.sin(a) * r);
+        b.scale.setScalar(Math.max(0.001, (1 - life) * (1 + (i % 2) * 0.4)));
+        b.rotation.set(life * 3, a, 0);
+      });
+    }
+  };
+
+  const dispose = (): void => {
+    const seen = new Set<{ dispose(): void }>(Object.values(kit.mats));
+    root.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      seen.add(o.geometry as THREE.BufferGeometry);
+      seen.add(o.material as THREE.Material);
+    });
+    for (const x of seen) x.dispose();
+    root.removeFromParent();
+  };
+
+  update({ t: 0 });
+  return { kind, elite, root, height: model.height, radius: model.radius, update, dispose };
+}
