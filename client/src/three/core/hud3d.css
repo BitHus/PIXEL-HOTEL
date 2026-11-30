@@ -137,11 +137,22 @@
   border-image: none;
   box-shadow: none;
   pointer-events: auto;
+  display: grid;
+  place-items: center;
   background: radial-gradient(circle closest-side, var(--ui-disc, #262b44) 0 calc(var(--disc) / 2 - 1.5px), var(--ui-line, #3a4466) calc(var(--disc) / 2 - 1.5px) calc(var(--disc) / 2 - 0.5px), transparent calc(var(--disc) / 2));
 }
 
 #ui .hud3d-top .gm3d-btn.on {
   background: radial-gradient(circle closest-side, rgba(58, 68, 102, 0.85) 0 calc(var(--disc) / 2 - 3px), var(--ui-accent, #feae34) calc(var(--disc) / 2 - 3px) calc(var(--disc) / 2 - 0.5px), transparent calc(var(--disc) / 2));
+}
+
+/* One pressed state for every round HUD button: scale 0.94 (the chip has it too); never the old 2 px drop. */
+#ui .hud3d-top .gm3d-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+#ui .hud3d-top .gm3d-btn.on {
+  transform: none;
 }
 
 #ui .hud3d-top .gm3d-btn > .pixel-icon {

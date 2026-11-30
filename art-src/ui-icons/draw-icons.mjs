@@ -1,6 +1,6 @@
 // HUD icon set (docs/PLAN-3D-UI.md section 4): code-drawn 32 x 32 pixel icons, Endesga 32 only.
 // One bold object per icon, 2 px dark outline added around the whole figure, light from the top-left.
-// Run from the repo root:  node art-src/ui-icons/draw-icons.mjs [outDir]
+// Run from the repo root:  node art-src/ui-icons/draw-icons.mjs [outDir [name ...]]
 // Writes <outDir>/<name>.png (default client/src/assets/ui/icons). Original designs (no game copied).
 import fs from 'fs';
 import path from 'path';
@@ -101,11 +101,10 @@ const gemFacets = (set, cx, top, w, h) => {
 };
 
 const ICONS = {
-  // MENU: three thick cream bars on a dark plank
+  // MENU: three thick cream bars, nothing else (A1: the disc under the button is the only plate; no second plank behind the bars)
   more: () => render([
-    { m: inRound(2, 3, 29, 28, 4), ramp: WOOD_DK, edge: null },
-    ...[6, 13, 20].map((y) => ({ m: inRound(6, y, 25, y + 5, 2), ramp: CREAM, loW: 1 })),
-  ], (set) => { for (const x of [4, 27]) { set(x, 6, 6); set(x, 25, 6); } }),
+    ...[5, 12, 19].map((y) => ({ m: inRound(4, y, 27, y + 5, 2), ramp: CREAM, loW: 1 })),
+  ]),
 
   // SHOP: a fat red-and-cream striped awning with scallops, one gem hanging under it
   catalog: () => {
@@ -284,7 +283,20 @@ function sign(word, ink, glow) {
   });
 }
 
+// A1 optical centring: shift the figure by whole pixels so its visible bbox centre sits on the canvas centre (the 16 / 16 line).
+function recentre(px) {
+  let x0 = S, y0 = S, x1 = -1, y1 = -1;
+  px.forEach((c, i) => { if (c < 0) return; const x = i % S, y = Math.floor(i / S); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); });
+  if (x1 < 0) return px;
+  const dx = Math.round(S / 2 - (x0 + x1 + 1) / 2), dy = Math.round(S / 2 - (y0 + y1 + 1) / 2);
+  if (!dx && !dy) return px;
+  const out = new Array(S * S).fill(-1);
+  px.forEach((c, i) => { if (c >= 0) out[(Math.floor(i / S) + dy) * S + ((i % S) + dx)] = c; });
+  return out;
+}
+
 function write(name, px, dir) {
+  px = recentre(px);
   const png = new PNG({ width: S, height: S });
   px.forEach((c, i) => {
     const o = i * 4;
@@ -297,5 +309,8 @@ function write(name, px, dir) {
 
 const dir = process.argv[2] ?? 'client/src/assets/ui/icons';
 fs.mkdirSync(dir, { recursive: true });
-for (const [name, fn] of Object.entries(ICONS)) write(name, fn(), dir);
-console.log('wrote', Object.keys(ICONS).length, 'icons to', dir);
+// Optional names after the out dir: only those icons are written (A1: regenerate only what the centring test fails).
+const only = process.argv.slice(3);
+const list = Object.entries(ICONS).filter(([name]) => !only.length || only.includes(name));
+for (const [name, fn] of list) write(name, fn(), dir);
+console.log('wrote', list.length, 'icons to', dir);
