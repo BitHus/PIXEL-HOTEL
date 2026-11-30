@@ -16,6 +16,7 @@ import { screenRectOf, type RoomView3d } from '../room/roomView.ts';
 import { wallCentreFromHit, bandOf } from '../room/itemPose.ts';
 import { Grid3d } from './grid3d.ts';
 import { Placer3d } from './placer3d.ts';
+import { SelectMark3d } from './selectMark3d.ts';
 import './build3d.css';
 
 /** A press this far (CSS px) from the ghost's screen box still grabs it. */
@@ -46,6 +47,7 @@ export function setupBuild3d(h: Build3dHooks) {
   const { api, view, toast } = h;
   let all: FurnitureItem[] = [];
   const grid = new Grid3d(h.scene);
+  const mark = new SelectMark3d(h.scene);
   grid.setRoom(view.room);
 
   const apply = (next: ItemsResult): boolean => {
@@ -262,6 +264,9 @@ export function setupBuild3d(h: Build3dHooks) {
       placeBar.update(ghost ? screenRectOf(ghost, h.toScreen) : null, placer.valid);
       const sel = menu.uid === null ? undefined : view.model(menu.uid);
       menu.follow(sel ? screenRectOf(sel, h.toScreen) : null);
+      // The selected item shows a calm ring (none while it is being moved: then the ghost shows).
+      const selItem = menu.uid === null ? undefined : view.item(menu.uid);
+      mark.update(build.on && !placer.active && sel ? sel : null, selItem ? getFurnitureType(selItem.typeId).wall === true : false, performance.now() / 1000);
     },
   };
 }

@@ -2,13 +2,14 @@
 // Any room kind uses it (tavern, hotel, cellar; farm and lake later): setRoom swaps the whole room in place. Picking: which item, floor
 // point, surface top or back-wall point is under a ray. Wall items hide with their wall when it is cut away. No rules here.
 import * as THREE from 'three';
-import { getFurnitureType, wallBands, type FurnitureItem, type Point, type Rect, type Room } from '@pixel-hotel/shared';
-import { U } from '../kit.ts';
+import { getFurnitureType, hasOnOff, wallBands, type FurnitureItem, type Point, type Rect, type Room } from '@pixel-hotel/shared';
+import { dropFlames, U } from '../kit.ts';
 import { furnitureModel, SURFACE_Y } from '../models.ts';
 import { YAW } from '../core/facing.ts';
 import { buildWorld, type World } from '../world.ts';
 import { buildDoors } from './doors3d.ts';
 import { mergeInto, staticMeshes } from './mergeStatic.ts';
+import { disposeGlowParts, markGlowParts } from './glowParts.ts';
 import { backWallsShow, itemPose3d, WALL_FACE } from './itemPose.ts';
 
 /** Surface height when the models do not name one (world units). */
@@ -53,7 +54,7 @@ export class RoomView3d {
     disposeGeometry(this.world.group);
     disposeGeometry(this.doors);
     this.clearBatch();
-    for (const m of this.models.values()) this.group.remove(m.model);
+    for (const m of this.models.values()) this.dropModel(m.model);
     this.models.clear();
     this.room = room;
     this.world = buildWorld(room);
@@ -73,23 +74,32 @@ export class RoomView3d {
       const key = `${item.typeId}:${item.x}:${item.y}:${item.facing}:${item.onItemUid ?? ''}:${under ? `${under.x}:${under.y}` : ''}`;
       const had = this.models.get(item.uid);
       if (had?.key === key) continue;
-      if (had) this.group.remove(had.model);
+      if (had) this.dropModel(had.model);
       const type = getFurnitureType(item.typeId);
       const model = furnitureModel(item.typeId, type.w, type.d);
       const p = itemPose3d(this.room, item, type, under ? surfaceY(under.typeId) : null);
       model.position.set(p.x, p.y, p.z);
       model.rotation.y = type.wall ? 0 : YAW[item.facing];
       model.userData.uid = item.uid;
+      // Lamps and fires: their lit glass and embers stay out of the batch so itemUse3d can dim them when off.
+      if (hasOnOff(type)) markGlowParts(model);
       this.models.set(item.uid, { model, key, wall: type.wall === true });
       this.group.add(model);
     }
     for (const [uid, m] of this.models) {
       if (keep.has(uid)) continue;
-      this.group.remove(m.model);
+      this.dropModel(m.model);
       this.models.delete(uid);
     }
     this.rebuildBatch();
     this.applyVisibility();
+  }
+
+  /** A model leaves the room for good: its flames leave the shared flicker list (kit.flames), its glow material copies are freed. */
+  private dropModel(model: THREE.Group): void {
+    this.group.remove(model);
+    dropFlames(model);
+    disposeGlowParts(model);
   }
 
   /** Items not drawn now (one being moved and what stands on it). */

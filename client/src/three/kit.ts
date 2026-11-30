@@ -85,6 +85,28 @@ export function flame(p: THREE.Object3D, x: number, y: number, z: number, size: 
   flames.push({ mesh, light: l, base: light, phase: flames.length * 1.7 });
 }
 
+const inside = (o: THREE.Object3D, root: THREE.Object3D): boolean => {
+  for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === root) return true;
+  return false;
+};
+
+/**
+ * Takes every flame under `root` out of the shared flicker list (a model that leaves the room, a ghost). Without it kit.flames
+ * grows with every rebuilt model. dispose: the flame cones' own geometry is freed too (the model is gone for good).
+ * Returns the flames that were dropped.
+ */
+export function dropFlames(root: THREE.Object3D, dispose = true): Flame[] {
+  const out: Flame[] = [];
+  for (let i = flames.length - 1; i >= 0; i--) {
+    const f = flames[i]!;
+    if (!inside(f.mesh, root)) continue;
+    flames.splice(i, 1);
+    if (dispose) f.mesh.geometry.dispose();
+    out.push(f);
+  }
+  return out;
+}
+
 const extraMats = new Map<string, THREE.MeshStandardMaterial>();
 /** A shared material with its own look: rough/metal for brass and iron, opacity for glass, glow for embers and lit glass. */
 export function matLook(name: PaletteName, o: { rough?: number; metal?: number; opacity?: number; glow?: number }): THREE.MeshStandardMaterial {

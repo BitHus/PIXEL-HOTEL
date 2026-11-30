@@ -10,6 +10,7 @@ import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { Sfx3d } from '../audio/audioMap3d.ts';
 import { flames, mat, type Flame } from '../kit.ts';
+import { glowPartsOf, setGlowLevel, type GlowPart } from '../room/glowParts.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { dartSpot, fadeStep, feedbackOf, tuneSeconds } from './usableFx.ts';
 
@@ -36,6 +37,8 @@ export interface ItemUse3dHooks {
 interface Lit {
   model: THREE.Group;
   fl: Flame[];
+  /** Its lit glass and embers (room/glowParts.ts): they dim with the flame. */
+  glow: GlowPart[];
   k: number;
   /** True while its flames are out of the shared flicker list (kit.flames) because this file drives them. */
   driven: boolean;
@@ -311,7 +314,7 @@ export function setupItemUse3d(h: ItemUse3dHooks) {
       let l = lit.get(item.uid);
       if (!l || l.model !== model) {
         // A new model (first sight, a room change, a move): it starts at its state, no fade.
-        l = { model, fl: flames.filter((f) => f.mesh.parent === model), k: on ? 1 : 0, driven: false };
+        l = { model, fl: flames.filter((f) => f.mesh.parent === model), glow: glowPartsOf(model), k: on ? 1 : 0, driven: false };
         lit.set(item.uid, l);
       }
       l.k = fadeStep(l.k, on ? 1 : 0, dt);
@@ -347,6 +350,7 @@ export function setupItemUse3d(h: ItemUse3dHooks) {
       }
       l.driven = true;
     }
+    setGlowLevel(l.glow, l.k);
     const night = h.night() ? 1 : 0.35;
     for (const f of l.fl) {
       const flick = 0.88 + Math.sin(t * 11 + f.phase) * 0.08;
@@ -363,6 +367,7 @@ export function setupItemUse3d(h: ItemUse3dHooks) {
       f.mesh.scale.set(1, 1, 1);
       if (!flames.includes(f)) flames.push(f);
     }
+    setGlowLevel(l.glow, 1);
     l.driven = false;
   }
 

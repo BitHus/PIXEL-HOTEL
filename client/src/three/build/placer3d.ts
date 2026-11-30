@@ -7,7 +7,7 @@ import {
   getFurnitureType, moveGhost, moveItem, nextInventoryUid, planGhost, ridersOf, rotateGhost, startMovePlacing, startNewPlacing,
   footprintRect, wallItemRect, type FurnitureItem, type Placement, type PlacingSession, type Point, type Room,
 } from '@pixel-hotel/shared';
-import { U } from '../kit.ts';
+import { dropFlames, U } from '../kit.ts';
 import { furnitureModel } from '../models.ts';
 import { YAW } from '../core/facing.ts';
 import { itemPose3d } from '../room/itemPose.ts';
@@ -40,6 +40,8 @@ function ghostOf(typeId: string): THREE.Group {
     }
   });
   for (const l of lights) l.parent?.remove(l);
+  // A ghost has no flames: without this every rebuilt ghost (riders: every move) grew kit.flames for good.
+  for (const f of dropFlames(g)) f.mesh.removeFromParent();
   return g;
 }
 
