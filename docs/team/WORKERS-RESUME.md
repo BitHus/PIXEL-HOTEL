@@ -5,7 +5,7 @@ RULE: the game is 3D (docs/PLAN-3D.md). At startup relaunch only what is listed 
 UPDATE RULE: when you start or finish a worker, edit this file in the same turn.
 
 ## RUNNING
-NOTHING running now (22:20). Earlier: CLOUD account 1 (30 Nov ~22:00, usage 72%), branch ccr-d08412c1-dixcpo. Subagents in worktrees (if this session stopped, they are gone: check the branch log; relaunch only what is not merged):
+22:25 (owner: use the last 10% too): fish records per species + NEW RECORD + pickup filter, SAVE 47 (sonnet, shared/ slot); find-effects toggle into api/prefs (haiku). If this session ended: check the branch log, relaunch what is not merged. Earlier: CLOUD account 1 (30 Nov ~22:00, usage 72%), branch ccr-d08412c1-dixcpo. Subagents in worktrees (if this session stopped, they are gone: check the branch log; relaunch only what is not merged):
 - DONE + merged: room ground drops + bag Drop button, SAVE 46 (shared/src/roomDrops.ts, NOTES ROOM DROPS); room break drops pull from punch range (ROOM_BREAK_MAGNET_PX 112). PC: the SERVER is SAVE 43, client now 46: bump the server before cloud saves go on.
 - DONE + merged: find moment (ui/findMoment.ts; Settings 'Find effects', localStorage pb_find_effects: PC should move it into prefs), rarity in toasts; crypt rim materials shared (enemies 4-6 calls) + even wind-up hull (tester: check the red wind-up outline).
 HANDOVER: the next session (other account) merges origin/ccr-d08412c1-dixcpo into its own branch first and continues from NEXT.
