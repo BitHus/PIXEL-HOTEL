@@ -15,6 +15,7 @@ import { askSplice } from '../../game/spliceDialog.ts';
 import { BlockLayer3d } from '../blocks/blocks3d.ts';
 import { BLOCK_H, BLOCK_W, cellTop } from '../blocks/blockLayout.ts';
 import { PlantLayer3d } from '../blocks/plants3d.ts';
+import { HitLabel } from '../blocks/hitLabel.ts';
 import type { Screen } from '../core/input.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 
@@ -74,6 +75,10 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       reachAsked = false;
     }, () => (reachAsked = false));
   };
+  // VS 14: the name and hit bar over the block being broken (cracked results carry hits / hardness).
+  const label = new HitLabel(h.ui);
+  let labelAt: { c: number; r: number } | null = null;
+  const labelV = new THREE.Vector3();
 
   const standing = (): Point[] => (me.c.walking ? [] : [{ x: me.pos.x, y: me.pos.y }]);
   const problemOf = (c: number, r: number, stand: Point[]): BlockProblem | null => {
@@ -155,8 +160,15 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       if (res.clothing) toast(`New clothes unlocked: ${getClothing(res.clothing)?.name ?? res.clothing}.`);
       if (res.recipe) toast('New splice recipe found! See the Book, Splice tab.');
     } else if (res.kind === 'spliced') toast('Two seeds in one cell. Wait for it to grow, then punch it.');
-    else if (res.kind === 'cracked') blocks.punch(c, r);
-    else if (res.kind === 'broken') {
+    else if (res.kind === 'cracked') {
+      blocks.punch(c, r);
+      const top = was[was.length - 1];
+      if (top) {
+        label.show(`${c},${r}`, getBlockType(top.id).name, res.hits, res.hardness, performance.now());
+        labelAt = { c, r };
+      }
+    } else if (res.kind === 'broken') {
+      label.hide();
       const top = was[was.length - 1];
       if (top) blocks.breakFx(c, r, top.id, was.length - 1);
     }
@@ -278,6 +290,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
   h.canvas.addEventListener('pointerleave', () => (aim = null));
 
   function setRoom(next: Room): void {
+    if (!room || room.id !== next.id) label.hide();
     room = next;
     const now = Date.now();
     blocks.set(next, now);
@@ -364,6 +377,12 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     update(dt: number, t: number): void {
       hold.tick();
       updateGhost();
+      if (label.key !== null && labelAt && room) {
+        const cam = h.rayAt({ x: 0, y: 0 }).camera;
+        labelV.set(labelAt.c + 0.5, cellTop(room, labelAt.c, labelAt.r) + 0.25, labelAt.r + 0.5).project(cam);
+        const rc = h.canvas.getBoundingClientRect();
+        label.place(rc.left + ((labelV.x + 1) / 2) * rc.width, rc.top + ((1 - labelV.y) / 2) * rc.height, performance.now());
+      }
       const now = Date.now();
       blocks.update(dt, now);
       plants.update(dt, t, now);
