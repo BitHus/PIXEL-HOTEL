@@ -4,7 +4,7 @@
 // PlantLayer3d: instanced). Every change is a GameAPI call; nothing here decides what is allowed (the problems only pick the toast).
 import * as THREE from 'three';
 import {
-  blockInCell, blockProblem, blockStack, blockTapAction, cellOf, getBlockType, getClothing, inReach, isSeedId, plantInCell, plantProblem,
+  BLOCK_REACH, blockInCell, blockProblem, blockReachOf, bonusesOf, blockStack, blockTapAction, cellOf, getBlockType, getClothing, inReach, isSeedId, plantInCell, plantProblem,
   spliceNeedsAsk, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
@@ -63,6 +63,17 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
   const plants = new PlantLayer3d(h.parent);
   let room: Room | null = null;
   let selected: string | null = null;
+  /** The player's block reach with skills (the rule uses blockReachOf too), refreshed whenever the ghost shows up. */
+  let reach = BLOCK_REACH;
+  let reachAsked = false;
+  const refreshReach = (): void => {
+    if (reachAsked) return;
+    reachAsked = true;
+    void api.getPlayer().then((p) => {
+      reach = blockReachOf(bonusesOf(p));
+      reachAsked = false;
+    }, () => (reachAsked = false));
+  };
 
   const standing = (): Point[] => (me.c.walking ? [] : [{ x: me.pos.x, y: me.pos.y }]);
   const problemOf = (c: number, r: number, stand: Point[]): BlockProblem | null => {
@@ -235,6 +246,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       ghost.visible = false;
       return;
     }
+    if (!ghost.visible) refreshReach();
     const seed = selected !== null && isSeedId(selected) && !g.punch;
     const hasBlock = blockInCell(room, g.c, g.r) !== null;
     const top = cellTop(room, g.c, g.r);
@@ -243,7 +255,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     ghost.scale.set(sw * BLOCK_W, sy, sw * BLOCK_W);
     // A punch box wraps the top block (or the plant); a place box sits on the cell top.
     ghost.position.set(g.c + 0.5, g.punch ? top - (hasBlock ? BLOCK_H / 2 : -sy / 2) : top + sy / 2 + 0.005, g.r + 0.5);
-    const near = inReach(me.pos, g.c, g.r);
+    const near = inReach(me.pos, g.c, g.r, reach);
     fillMat.color.set(g.color);
     fillMat.opacity = near ? 0.35 : 0.1;
     solidLines.visible = near;
