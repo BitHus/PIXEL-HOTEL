@@ -43,8 +43,12 @@ function table(g: THREE.Group, w: number, d: number): void {
   planks(g, w * 0.96, d * 0.9, 0.7, 0.12, 'clay', 'oak', 2);
   bx(g, w * 0.84, 0.08, d * 0.74, 'walnut', 0, 0.6, 0, 0.01);
   legs4(g, w * 0.96, d * 0.9, 0.62, 0.14, 'walnut', 0.06);
-  cy(g, 0.09, 0.12, 0.05, brass(), 0, 0.82, 0, 8);
-  candle(g, 0, 0.87, 0, 0.18);
+  // VS 4: a cloth runner down the middle (a cloth accent one step off the wood) under the candle.
+  bx(g, w * 0.82, 0.014, d * 0.36, 'crimson', 0, 0.82, 0, 0);
+  bx(g, w * 0.82, 0.016, 0.03, 'gold', 0, 0.82, d * 0.18, 0);
+  bx(g, w * 0.82, 0.016, 0.03, 'gold', 0, 0.82, -d * 0.18, 0);
+  cy(g, 0.09, 0.12, 0.05, brass(), 0, 0.83, 0, 8);
+  candle(g, 0, 0.88, 0, 0.18);
 }
 
 function longTable(g: THREE.Group, w: number, d: number): void {

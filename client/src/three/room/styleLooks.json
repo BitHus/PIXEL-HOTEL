@@ -21,6 +21,7 @@
     "reed_wall": { "pattern": "reed", "colors": ["lime", "green", "tan"] }
   },
   "kindBare": {
+    "shop": { "floor": { "pattern": "planks", "colors": ["walnut", "ink", "walnut"] }, "wall": { "pattern": "plaster", "colors": ["sand", "tan", "oak"] } },
     "hotel": { "floor": { "pattern": "planks", "colors": ["oak", "walnut", "walnut"] }, "wall": { "pattern": "plaster", "colors": ["cream", "rose", "oak"] } },
     "cellar": { "floor": { "pattern": "flagstones", "colors": ["slate", "dusk", "outline"] }, "wall": { "pattern": "stone", "colors": ["slate", "dusk", "steel"] } }
   }

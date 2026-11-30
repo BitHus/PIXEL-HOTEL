@@ -3,8 +3,8 @@
 // loadTap, addToStash...), and the view draws what comes back and what the tavern events say. A tap in the room goes through tap().
 import * as THREE from 'three';
 import {
-  BARREL_REACH_PX, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
-  type FurnitureItem, type GameAPI, type Point, type Room,
+  BARREL_REACH_PX, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
+  stashPieces, type FurnitureItem, type GameAPI, type MenuRowView, type Point, type Room,
 } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -13,11 +13,14 @@ import { audio3d } from '../audio/audio3d.ts';
 import { YAW } from '../core/facing.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
+import { BarLooks3d } from './barLooks3d.ts';
 import { seatHeight } from './guestPose.ts';
 import { GuestViews3d } from './guests3d.ts';
 import { setupCasks3d } from './casks3d.ts';
 import { createPour3d } from './pour3d.ts';
+import { ServiceTags3d } from './serviceTags3d.ts';
 import { TavernFx3d } from './tavernFx3d.ts';
+import { serviceTags } from './tavernLooks.ts';
 import { createTavernPanels } from './tavernPanels.ts';
 import { createTavernStore } from './tavernStore.ts';
 
@@ -47,6 +50,15 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   guests.seatY = (uid) => seatHeight(room.items.find((i) => i.uid === uid)?.typeId);
   const fx = new TavernFx3d(h.scene, room);
   const roomNow = (): Room => room.room;
+  // K1 looks: service tags over the stations that need you, tap levels and the bottle row on the bar (tavernLooks.ts decides, no rules).
+  const tags = new ServiceTags3d(h.ui, h.toScreen, (uid) => room.topOf(uid));
+  const barLooks = new BarLooks3d(h.scene, room);
+  let menuRows: MenuRowView[] = [];
+  const looks = (): void => {
+    const hatches = stashPieces(room.items, store.view.roomId).map((i) => i.uid);
+    tags.setTags(serviceTags(store.view, Date.now(), bagDishes(store.player.materials).length > 0, hatches));
+    barLooks.sync(store.view, menuRows);
+  };
 
   async function serveTap(guestId: number): Promise<void> {
     // A mug for this guest is on the tray: the avatar carries exactly that ONE mug over (a bar guest gets a hand-over).
@@ -76,6 +88,11 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     guests.sync(store.view.guests);
     me.setTray(store.view.tray.map((m) => m.item));
     fx.setMachines(store.view, Date.now());
+    looks();
+    void api.getMenu().then((rows) => {
+      menuRows = rows;
+      barLooks.sync(store.view, menuRows);
+    });
     panels.sync(pour.guestId);
     h.onPlayer(store.player.wallet.gems);
   };
@@ -85,6 +102,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     panels.tick();
     casks.tick();
     fx.setMachines(store.view, Date.now());
+    looks();
   }, 1000);
 
   /** Walks next to a machine (when farther than reach), then runs `arrived`. */
@@ -207,6 +225,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       guests.setVisible(true);
       guests.snapToState(store.view.guests);
       fx.setVisible(true);
+      tags.setVisible(true);
+      barLooks.setVisible(true);
       void store.refresh();
     },
     leave(): void {
@@ -214,11 +234,14 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       pour.stop();
       guests.setVisible(false);
       fx.setVisible(false);
+      tags.setVisible(false);
+      barLooks.setVisible(false);
     },
     /** The tavern's items moved: the machine marks follow. */
     itemsMoved(): void {
       fx.clear();
       fx.setMachines(store.view, Date.now());
+      looks();
     },
     /** A tap in the tavern: guests first, then the tavern's pieces, then seats. False = not the tavern's (the caller walks). */
     tap(ray: THREE.Raycaster, ground: Point | null): boolean {
@@ -251,6 +274,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     update(dt: number, t: number, cameraYaw: number): void {
       guests.update(dt, t, cameraYaw, new Set(guestsTrayCanServe(store.view)));
       fx.update(dt, t);
+      tags.update(t, innerWidth, innerHeight);
       pour.update();
     },
   };
