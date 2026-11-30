@@ -49,3 +49,12 @@ Not needed for the 3D work unless you make textures or icons. ONE Aseprite insta
 
 ## Cloud / phone sessions (owner 30 Nov)
 The owner can also work from the phone in claude.ai/code (cloud, PC off). Those sessions read docs/team/CLOUD-START.md and work on cloud/* or ccr-* branches (the cloud harness names the branch; no deploy, no push to main). At every PC startup: git fetch, `git branch -r --sort=-committerdate | grep -v main`, merge EVERY unmerged cloud/* and ccr-* branch, check, push, deploy, then the tester; copy docs/team/memory changes into both memory folders. At every PC batch end: refresh docs/team/ (MANAGER-START, WORKERS-RESUME, memory) from the PC files.
+
+## STANDING OWNER RULES (30 Nov night, both accounts, PC and cloud)
+- IMPLEMENT where it can and is needed: research ideas, studies and owner wishes are not left as notes; build them in slices
+  (tests first for rules), unless a ranked number, a fixed brief rule, a style lock or money needs the owner.
+- BE CREATIVE for the game: the manager and workers may add their own original ideas that fit the five-game combination
+  and the tavern focus (every feature gives something to the tavern); write them in docs/ROADMAP.md with a short why.
+- EVERYTHING GOES IN THE DOCS by default: every owner wish -> docs/team/memory/ note + MEMORY.md line + ROADMAP item;
+  every batch -> docs/NEWS.md line, docs/team/WORKERS-RESUME.md (RUNNING / STATE / NEXT), FIXLIST ticks, NOTES for new
+  files and conventions, CLAUDE.md/BRIEF when a rule changed.
