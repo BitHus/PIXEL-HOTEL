@@ -205,6 +205,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     enter(): void {
       h.ui.classList.remove('away-from-tavern');
       guests.setVisible(true);
+      guests.snapToState(store.view.guests);
       fx.setVisible(true);
       void store.refresh();
     },
