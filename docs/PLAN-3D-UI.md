@@ -248,7 +248,9 @@ Each slice: Playwright shots at 360x780 and 1280x800 (fresh save through the cha
 - PARTLY: RUN 3D-1 #3 (first view framing) and #4 (guide peek under the card): the free-area rectangle changes in slice 4 and must be re-tuned, the fix idea stays. RUN 3D-1 #11 (pond off the right edge at the lake) gets easier without the column; re-check.
 - The more-menu overlap seen this run (a world hint tooltip "Hold anywhere to pour" over the First steps row, p03-more.png) goes with the dropdown.
 
-## 8. OPEN QUESTIONS FOR THE OWNER
+## 8. QUESTIONS (DECIDED by the manager 30 Nov, owner delegated; may revisit)
+DECIDED: 1 = keep BOTH the gem pill and the Shop corner button (easier for new players). 2 = corner stack bottom-right (thumb reach; built in slice 4). 3 = no PixelLab: the code-drawn icon set (art-src/ui-icons/draw-icons.mjs, live 6983355) stays; Aseprite hand-fixes only if a tester finds an icon unreadable.
+
 1. The gem pill opens the Shop AND a Shop corner button stays (easy for new players). Or only the gem pill, like those games (cleaner, one fewer button)?
 2. Corner stack bottom-right (thumb reach, proposed) or top-right under the menu (as today's column)?
 3. Icons: about 12 PixelLab generations for the new set (2 sheets, then hand-fixed), OK? Or Aseprite only?
