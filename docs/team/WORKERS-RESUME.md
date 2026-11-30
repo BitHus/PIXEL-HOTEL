@@ -7,8 +7,7 @@ UPDATE RULE: when you start or finish a worker, edit this file in the same turn.
 ## RUNNING
 CLOUD account 1 (30 Nov ~22:00, usage 72%), branch ccr-d08412c1-dixcpo. Subagents in worktrees (if this session stopped, they are gone: check the branch log; relaunch only what is not merged):
 - room ground drops + player drop button + SAVE 46 (opus, shared/ slot) -> not merged yet
-- rarity leftovers in toasts/labels + find moment chime/sparkle (sonnet) -> not merged yet
-- crypt rim materials shared, draw calls < 70 (haiku) -> not merged yet
+- DONE + merged: find moment (ui/findMoment.ts; Settings 'Find effects', localStorage pb_find_effects: PC should move it into prefs), rarity in toasts; crypt rim materials shared (enemies 4-6 calls) + even wind-up hull (tester: check the red wind-up outline).
 HANDOVER: the next session (other account) merges origin/ccr-d08412c1-dixcpo into its own branch first and continues from NEXT.
 
 ## STATE
