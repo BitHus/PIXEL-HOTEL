@@ -20,3 +20,4 @@
 - [research filing rule](research-filing-rule.md) — After every study, file the useful parts into the right ROADMAP stage
 - [work loop](work-loop.md) — Keep looping: learn, understand, implement, check, repeat
 - [cloud phone sessions](cloud-phone-sessions.md) — Phone work via claude.ai/code on cloud/ branches; PC merges, checks, deploys
+- [seeds multiply choices](seeds-multiply-choices.md) — Owner delegated (30 Nov): option B, ten basic blocks, no gems from room blocks, crop gems 0.30
