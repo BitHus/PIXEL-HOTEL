@@ -6,7 +6,7 @@
 // and turn. The exit choice and the result use the 2D run screens. No rule here: the run is only drawn and fed inputs.
 import * as THREE from 'three';
 import {
-  DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_UNLOCK_LEVEL, ROPE_UP_MS, digHoldReady, digLightPxOf, runPortalHint, steerCellChange,
+  DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, runPortalHint, steerCellChange,
   type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type RunResult, type RunUpdate,
 } from '@pixel-hotel/shared';
 import { FogMemory } from '../../dungeon/fog.ts';
@@ -21,7 +21,8 @@ import { hex } from '../kit.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { cellAtPx, diggableCell } from './mineLayout.ts';
 import { HIT_STOP_S, playSwing } from '../crypt/runFeel3d.ts';
-import { TickTrail, TickTrails } from '../crypt/tickTrail.ts';
+import { RenderClock, TickTrail, TickTrails } from '../crypt/tickTrail.ts';
+import { HitLabel } from '../blocks/hitLabel.ts';
 import { createMineHud3d } from './mineHud3d.ts';
 import { mineBlockLook } from './mineLooks.ts';
 import { MineMap3d } from './mineMap3d.ts';
@@ -99,8 +100,8 @@ export function setupMine3d(h: Mine3dHooks) {
   let noReachToastAt = -Infinity;
   /** RUN 3D-3 #5: tick positions, drawn interpolated one tick behind the run clock. */
   const trail = new TickTrail();
+  const renderClock = new RenderClock();
   const mobTrails = new TickTrails();
-  let inflightMs = 0;
   let hitStopUntil = 0;
   let clockS = 0;
   let steerKey: string | null = null;
@@ -145,6 +146,7 @@ export function setupMine3d(h: Mine3dHooks) {
     map.setFloor(r);
     mobs.clear();
     trail.reset();
+    renderClock.reset();
     mobTrails.clear();
     sample(r);
     digWant = null;
@@ -164,7 +166,10 @@ export function setupMine3d(h: Mine3dHooks) {
     lastFrameAt = null;
     busy = false;
     scene.add(me.c.root);
+    // RUN 3D-4 #16: no waiter's apron in a run (it read as a pale card at the hip).
+    me.setApron(false);
     me.c.hold('pickaxe');
+    me.setRunMode(true);
     newFloor(r);
     rig.setSize(innerWidth, innerHeight);
     if (!zoomed) rig.zoomBy(MINE_ZOOM);
@@ -229,15 +234,28 @@ export function setupMine3d(h: Mine3dHooks) {
     else checkStatus();
   }
 
+  // VS 14: name + hit bar over the block being dug (run.dig.hits / the kind's hits).
+  const label = new HitLabel(h.ui);
+  let labelCell = -1;
+  function showLabel(r: DungeonRun, cell: number): void {
+    const kind = r.dig?.kinds[cell];
+    if (!kind) return;
+    const mb = getMineBlock(kind);
+    label.show(String(cell), mb.name, r.dig?.hits[cell] ?? 0, mb.hits, performance.now());
+    labelCell = cell;
+  }
+
   function effects(r: DungeonRun): void {
     for (const e of r.events) {
       if (e.t === 'dig') {
         playSwing(me.c, 'chop');
         map.punch(e.cell);
+        showLabel(r, e.cell);
         h.sfx?.('punch');
         spawnChips(e.cell, r.dig?.kinds[e.cell] || 'stone', 4);
         faceCell(e.cell);
       } else if (e.t === 'dig_broken') {
+        if (label.key === String(e.cell)) label.hide();
         playSwing(me.c, 'chop');
         spawnChips(e.cell, e.kind, 10);
         h.sfx?.('break');
@@ -307,6 +325,11 @@ export function setupMine3d(h: Mine3dHooks) {
   async function finish(result: RunResult): Promise<void> {
     halted = true;
     press = null;
+    // RUN 3D-4 #12: carried out at 0 hp: the knock-down pose plays before the screen.
+    if (result.status === 'dead') {
+      me.c.gesture('death');
+      await new Promise((ok) => window.setTimeout(ok, 900));
+    }
     // RUN 3D-3 #14: the Rope up toast must not stay over the result.
     toast.clear?.();
     const shown = showRunResult(h.ui, result, h.backTo());
@@ -317,9 +340,13 @@ export function setupMine3d(h: Mine3dHooks) {
     run = null;
     hud.show(false);
     mobs.clear();
+    label.hide();
     for (const c of chips) scene.remove(c.mesh);
     chips.length = 0;
     me.c.hold(null);
+    me.c.gesture(null);
+    me.setApron(true);
+    me.setRunMode(false);
     h.stage.scene.add(me.c.root);
     if (home) me.c.pos = { ...home };
     me.c.stop();
@@ -432,11 +459,9 @@ export function setupMine3d(h: Mine3dHooks) {
         if (!busy) {
           const take = pendingMs;
           pendingMs = 0;
-          inflightMs = take;
           busy = true;
           void api.dungeonAdvance(take).then((u) => {
             busy = false;
-            inflightMs = 0;
             if (u) handle(u);
           });
         }
@@ -444,7 +469,7 @@ export function setupMine3d(h: Mine3dHooks) {
       holdDig();
       // RUN 3D-3 #5: draw one tick behind the run clock, interpolated between the tick positions around it (constant speed; a jump
       // such as a new depth starts a new trail, no glide).
-      const rt = r.timeMs + r.carryMs + inflightMs + pendingMs - DUNGEON_TICK_MS;
+      const rt = renderClock.step(realMs, r.timeMs, r.carryMs, DUNGEON_TICK_MS);
       const lp = trail.at(rt) ?? r.player;
       disp = { x: lp.x, y: lp.y };
       if (Math.hypot(disp.x - me.c.pos.x, disp.y - me.c.pos.y) > 0.05) {
@@ -489,6 +514,10 @@ export function setupMine3d(h: Mine3dHooks) {
       }
       const head = rig.toScreen(new THREE.Vector3(ax, 2.2, az));
       h.popups.update(head);
+      if (label.key !== null) {
+        const lp = rig.toScreen(new THREE.Vector3((labelCell % r.map.cols) + 0.5, 1.3, Math.floor(labelCell / r.map.cols) + 0.5));
+        label.place(lp.x, lp.y, performance.now());
+      }
       const portal = rig.toScreen(new THREE.Vector3(r.map.exit.c + 0.5, 0.6, r.map.exit.r + 0.5));
       hud.arrow(hint, rig.toScreen(new THREE.Vector3(ax, 0.8, az)), portal, t);
       const ropeAt = r.player.ropeUpAt;

@@ -31,6 +31,7 @@ export * from './bar.ts';
 export * from './drawnPieces.ts';
 export * from './guestLook.ts';
 export * from './ranks.ts';
+export { fishWeightG, formatWeight } from './fishWeight.ts';
 export * from './drops.ts';
 export * from './roomDrops.ts';
 export * from './rarityView.ts';

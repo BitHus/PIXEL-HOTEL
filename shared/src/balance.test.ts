@@ -4,7 +4,7 @@
 // `npm run simulate` (NOTES, BG9). All numbers are EXPECTED values, so there is no rng here.
 
 import { describe, expect, it } from 'vitest';
-import { BLOCK_TYPES } from './blockTypes.ts';
+import { BLOCK_TYPES, isBasicTerrain } from './blockTypes.ts';
 import {
   STAGES,
   activities,
@@ -32,6 +32,9 @@ import {
   packSellValue,
   seedProductValue,
   seedRatio,
+  seedHarvestReturn,
+  seedLineageGems,
+  gemsPerBreak,
   starterSeeds,
   bestHarvestGemsPerCellMinute,
   spliceGemRows,
@@ -55,8 +58,23 @@ import { LEVEL_TOTAL_XP, MAX_LEVEL } from './levels.ts';
 const cheapestPack = Math.min(...PACK_TYPES.map((p) => p.gemPrice));
 
 describe('the seed loop is closed', () => {
-  it('no block seed makes more seeds than it uses (ratio under the target)', () => {
-    for (const b of BLOCK_TYPES) expect(seedRatio(b.id), b.id).toBeLessThan(BALANCE_TARGETS.maxSeedRatio);
+  it('no NON-basic block seed makes more seeds than it uses (ratio under the target)', () => {
+    for (const b of BLOCK_TYPES.filter((x) => !isBasicTerrain(x.id))) expect(seedRatio(b.id), b.id).toBeLessThan(BALANCE_TARGETS.maxSeedRatio);
+  });
+  it('K2: the ten basic terrain blocks multiply: harvest only >= 1.1, the whole lineage (every block punched) <= 1.5', () => {
+    const basic = BLOCK_TYPES.filter((b) => isBasicTerrain(b.id));
+    expect(basic.map((b) => b.id).sort()).toEqual(['brick', 'clay', 'dirt', 'hay_bale', 'planks', 'rich_soil', 'sandstone', 'stone', 'thatch', 'wicker']);
+    for (const b of basic) {
+      expect(seedHarvestReturn(b.id), b.id).toBeGreaterThanOrEqual(BALANCE_TARGETS.minBasicSeedReturn);
+      expect(seedRatio(b.id), b.id).toBeLessThanOrEqual(BALANCE_TARGETS.maxBasicSeedRatio);
+    }
+    for (const b of BLOCK_TYPES.filter((x) => !isBasicTerrain(x.id))) expect(seedHarvestReturn(b.id), b.id).toBe(SEED_BACK_CHANCE);
+  });
+  it('K2: no gems from room blocks or block-seed harvests in the maths either', () => {
+    for (const b of BLOCK_TYPES) {
+      expect(gemsPerBreak(b.rank)).toBe(0);
+      expect(seedLineageGems(b.id)).toBe(0);
+    }
   });
   it('ECON-1: a block bought with gems and punched until it is gone gives back only a small part of its price', () => {
     expect(boughtBlockGemReturn()).toBeLessThanOrEqual(BALANCE_TARGETS.maxBoughtBlockGemReturn);
@@ -158,7 +176,7 @@ describe('pack timing targets (mixed play)', () => {
     expect(hoursToAfford(PACKS.common_clothes.gemPrice, 'level3')).toBeCloseTo(BALANCE_TARGETS.commonClothesHours, 0);
     expect(Math.abs(hoursToAfford(PACKS.common_clothes.gemPrice, 'level3') / BALANCE_TARGETS.commonClothesHours - 1)).toBeLessThan(0.2);
   });
-  it('a Rare Clothes Pack is about three hours at level 3 (within 20 %)', () => {
+  it('a Rare Clothes Pack is about three and a half hours at level 3 (within 20 %)', () => {
     expect(Math.abs(hoursToAfford(PACKS.rare_clothes.gemPrice, 'level3') / BALANCE_TARGETS.rareClothesHours - 1)).toBeLessThan(0.2);
   });
   it('packs are dearer in this order: first pack, common clothes, rare clothes', () => {
@@ -305,9 +323,12 @@ describe('SG2 splice gate: every pair of the general rule', () => {
     expect(SEED_BACK_CHANCE).toBeLessThan(1);
     for (const x of all) expect(x.result === x.a && x.result === x.b, 'a splice never gives both seeds back').toBe(false);
     // One splice gives exactly 1 new seed (the rule returns one id) plus the bonus item (SPLICE_BONUS_CHANCE) which, if a block, returns at most seedRatio of a seed.
-    const worstBlock = Math.max(...BLOCK_TYPES.map((b) => seedRatio(b.id)));
+    // K2: the bonus block is one block (not a seed); a splice result is never basic terrain (a new seed id), so the worst NON-basic ratio counts.
+    const worstBlock = Math.max(...BLOCK_TYPES.filter((b) => !isBasicTerrain(b.id)).map((b) => seedRatio(b.id)));
     expect(1 + SPLICE_BONUS_CHANCE * worstBlock).toBeLessThan(2);
-    for (const b of BLOCK_TYPES) expect(seedRatio(b.id), b.id).toBeLessThan(BALANCE_TARGETS.maxSeedRatio);
+    for (const b of BLOCK_TYPES.filter((x) => !isBasicTerrain(x.id))) expect(seedRatio(b.id), b.id).toBeLessThan(BALANCE_TARGETS.maxSeedRatio);
+    // Two seeds in, one out: even the basic ratio plus the bonus stays under 2 seeds, so splicing never multiplies.
+    expect(1 + SPLICE_BONUS_CHANCE * BALANCE_TARGETS.maxBasicSeedRatio).toBeLessThan(2);
   });
 
   it('5. gems: per cell-minute a splice chain stays under SPLICE_GEM_CAP times the best plain harvest, and its gems are worth no more gold than the chain costs', () => {

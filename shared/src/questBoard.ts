@@ -4,7 +4,7 @@
 // no penalty, no countdown, nothing to buy (CLAUDE.md 13). Rewards are small gems (ECON-1, were gold) through applyChange reason 'quest'.
 
 import questData from '../data/quests.json';
-import { HINTS } from './config.ts';
+import { FOLD_BUCKET_MS, HINTS } from './config.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { grantXp } from './xp.ts';
@@ -143,14 +143,21 @@ export function activeEvent(dayKey: string): { event: EventDef; startKey: string
 /** How far a quest is: ledger entries since `sinceMs` with its reasons (the 'quest' and 'debug' reasons are never listed in the data). */
 export function questProgress(state: GameState, q: QuestDef, sinceMs: number, untilMs = Number.POSITIVE_INFINITY): number {
   let n = 0;
-  // Ever-counting quests (achievements) also take the counters of the entries folded out of the ledger.
-  if (sinceMs <= 0) {
+  const take = (per: Record<string, { n: number; made: number }> | undefined): void => {
     for (const reason of q.reasons) {
-      const f = state.quests.folded?.[reason];
-      const dead = state.quests.folded?.[`${reason}:dead`];
+      const f = per?.[reason];
       if (!f) continue;
-      const one = q.measure === 'made' ? f.made - (q.notDead ? (dead?.made ?? 0) : 0) : f.n - (q.notDead ? (dead?.n ?? 0) : 0);
-      n += Math.max(0, one);
+      const dead = per?.[`${reason}:dead`];
+      n += Math.max(0, q.measure === 'made' ? f.made - (q.notDead ? (dead?.made ?? 0) : 0) : f.n - (q.notDead ? (dead?.n ?? 0) : 0));
+    }
+  };
+  // Ever-counting quests (achievements) also take the counters of the entries folded out of the ledger.
+  if (sinceMs <= 0) take(state.quests.folded);
+  else {
+    // Dated quests (dailies, events) take the folded hours that lie wholly inside their window (FIXLIST studies 1).
+    for (const [h, per] of Object.entries(state.quests.foldedHours ?? {})) {
+      const from = Number(h) * FOLD_BUCKET_MS;
+      if (from >= sinceMs && from + FOLD_BUCKET_MS <= untilMs) take(per);
     }
   }
   for (const e of state.ledger) {

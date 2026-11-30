@@ -121,7 +121,7 @@ describe('blocks through the GameAPI', () => {
     expect((await api.getRoom(s.player.hotelRoomId))!.blocks['9,2']).toBeUndefined();
   });
 
-  it('breaking can give gems and an item through the gains list and the ledger', async () => {
+  it('breaking gives items and NO gems (30 Nov, K2) through the gains list and the ledger', async () => {
     t = 1000;
     const s = fresh();
     // Many blocks broken: with the gem chance some drop gems; the ledger always agrees with the wallet.
@@ -139,7 +139,7 @@ describe('blocks through the GameAPI', () => {
         gems += r.gains.find((g) => g.itemId === 'gems')?.count ?? 0;
       }
     }
-    expect(gems).toBeGreaterThan(0);
+    expect(gems).toBe(0);
     const p = await api.getPlayer();
     expect(p.wallet.gems).toBe(START_GEMS + gems); // ECON-1: a new player starts with gems
     const snap = api.snapshot();

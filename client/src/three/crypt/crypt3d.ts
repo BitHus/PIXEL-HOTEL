@@ -7,7 +7,7 @@
 // it (it opens or wakes as a mimic). The exit choice, Resume and the result (death) use the 2D run screens. No rule here.
 import * as THREE from 'three';
 import {
-  DUNGEON_BLOCK, DUNGEON_KEY_COST, DUNGEON_LIGHT_PX, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, bonusesOf, lunchBoxMaxOf, steerCellChange,
+  CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_KEY_COST, DUNGEON_LIGHT_PX, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, bonusesOf, lunchBoxMaxOf, steerCellChange,
   type DungeonInput, type DungeonRun, type FoodId, type GameAPI, type RunResult, type RunUpdate,
 } from '@pixel-hotel/shared';
 import { FogMemory } from '../../dungeon/fog.ts';
@@ -27,7 +27,7 @@ import { buildDrop } from './cryptModels.ts';
 import { CryptMap3d } from './cryptMap3d.ts';
 import { CryptMobs3d } from './cryptMobs3d.ts';
 import { HIT_STOP_S, playSwing } from './runFeel3d.ts';
-import { TickTrail, TickTrails } from './tickTrail.ts';
+import { approachPoint, RenderClock, TickTrail, TickTrails } from './tickTrail.ts';
 
 const U = DUNGEON_BLOCK;
 /** Finger slack for tapping an enemy or a chest (CSS px). */
@@ -76,7 +76,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   scene.background = new THREE.Color(FOG_COLOR);
   const fogged = new THREE.Fog(FOG_COLOR, 10, 30);
   scene.fog = fogged;
-  const hemi = new THREE.HemisphereLight('#7080b8', '#181425', 1.45);
+  const hemi = new THREE.HemisphereLight('#7a8ac0', '#2a3050', 1.6);
   const moon = new THREE.DirectionalLight('#8fa4d8', 0.6);
   moon.position.set(-4, 10, -2);
   // The avatar's torch: the one warm light that always goes with you.
@@ -113,9 +113,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   let shake = 0;
   /** RUN 3D-3 #5: the run's positions per tick, drawn interpolated one tick behind the run clock. */
   const trail = new TickTrail();
+  const renderClock = new RenderClock();
   const mobTrails = new TickTrails();
   /** Run time sent to dungeonAdvance and not answered yet (ms). */
-  let inflightMs = 0;
   /** RUN 3D-3 #1: the enemies freeze until this clock time (s) after a hit. */
   let hitStopUntil = 0;
   let clockS = 0;
@@ -146,6 +146,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     map.setFloor(r);
     mobs.clear();
     trail.reset();
+    renderClock.reset();
     mobTrails.clear();
     sample(r);
     disp = { x: r.player.x, y: r.player.y };
@@ -164,7 +165,10 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     lastNow = 0;
     busy = false;
     scene.add(me.c.root);
+    // RUN 3D-4 #16: no waiter's apron in a run (it read as a pale card at the hip).
+    me.setApron(false);
     me.c.hold('sword');
+    me.setRunMode(true);
     newFloor(r);
     rig.setSize(innerWidth, innerHeight);
     if (!zoomed) rig.zoomBy(cryptZoom(innerWidth, innerHeight));
@@ -308,7 +312,11 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     halted = true;
     press = null;
     // A short beat on death before the screen (the flash and shake play).
-    if (result.status === 'dead') await new Promise((ok) => window.setTimeout(ok, 700));
+    // RUN 3D-4 #12: the avatar is knocked down (pose3d 'death') before the screen.
+    if (result.status === 'dead') {
+      me.c.gesture('death');
+      await new Promise((ok) => window.setTimeout(ok, 900));
+    }
     toast.clear?.();
     await showRunResult(h.ui, result, h.backTo(), abandoned && result.status === 'dead');
     abandoned = false;
@@ -320,6 +328,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     for (const c of coins) scene.remove(c.mesh);
     coins.length = 0;
     me.c.hold(null);
+    me.c.gesture(null);
+    me.setApron(true);
+    me.setRunMode(false);
     h.stage.scene.add(me.c.root);
     if (home) me.c.pos = { ...home };
     me.c.stop();
@@ -403,7 +414,11 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         if (press.kind === 'enemy') input({ t: 'click_enemy', id: press.id });
         else if (press.kind === 'chest') {
           const c = r.chests.find((x) => x.id === press!.id);
-          if (c) input({ t: 'click_point', x: c.x, y: c.y });
+          // RUN 3D-4 #10: walk to the near side of the chest (inside the rule's open reach), not onto it.
+          if (c) {
+            const to = approachPoint(r.player, c, CHEST_OPEN_REACH - 4);
+            input({ t: 'click_point', x: to.x, y: to.y });
+          }
         }
       }
       press = null;
@@ -427,17 +442,15 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         if (!busy) {
           const take = pendingMs;
           pendingMs = 0;
-          inflightMs = take;
           busy = true;
           void api.dungeonAdvance(take).then((u) => {
             busy = false;
-            inflightMs = 0;
             if (u) handle(u);
           });
         }
       }
       // RUN 3D-3 #5: draw one tick behind the run clock, interpolated between the two tick positions around it (constant speed).
-      const rt = r.timeMs + r.carryMs + inflightMs + pendingMs - DUNGEON_TICK_MS;
+      const rt = renderClock.step(realMs, r.timeMs, r.carryMs, DUNGEON_TICK_MS);
       const lp = trail.at(rt) ?? r.player;
       disp = { x: lp.x, y: lp.y };
       if (Math.hypot(disp.x - me.c.pos.x, disp.y - me.c.pos.y) > 0.05) {

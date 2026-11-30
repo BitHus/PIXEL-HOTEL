@@ -31,6 +31,8 @@ import {
   ROCK_GEM_RANK,
   PLANTS_ROOM_CAP,
   SEED_BACK_CHANCE,
+  BASIC_SEED_GUARANTEED,
+  BASIC_SEED_EXTRA_CHANCE,
   SEED_GROW_MS,
   SEED_YIELD,
   RIPEN_AFTER_MIN,
@@ -39,7 +41,7 @@ import {
   TASTE_RESERVE_CHANCE,
   TAP_SLOTS,
 } from './config.ts';
-import { BLOCK_TYPES, getBlockType, isBlockId } from './blockTypes.ts';
+import { BLOCK_TYPES, getBlockType, isBasicTerrain, isBlockId } from './blockTypes.ts';
 import { getClothing } from './clothing.ts';
 import { getFurnitureType } from './furniture.ts';
 import { CROP_TYPES, DRINK_TYPES, FOOD_TYPES, getMaterialType } from './materials.ts';
@@ -72,10 +74,9 @@ export function gemsPerEvent(source: GemSource, rank: Rank): number {
   return g.chance * dropAmount(mean(g.min, g.max)) * GEM_RANK_MULT[rank];
 }
 
-/** Expected gems of one broken block of this rank (the closed form of blockGemDrop; the rank sets the table, no rank multiplier). */
-export function gemsPerBreak(rank: Rank): number {
-  const t = BLOCK_DROPS[rank];
-  return t.gem * dropAmount(mean(t.gemMin, t.gemMax));
+/** Expected gems of one block broken in a room: 0 since 30 Nov (K2; blocks there were placed or grown by the player, blockDrops pays no gems). The rank is kept for the call sites. */
+export function gemsPerBreak(_rank: Rank): number {
+  return 0;
 }
 
 /**
@@ -94,17 +95,26 @@ export function harvestYield(rank: Rank): number {
 }
 
 /**
+ * Seeds one harvest of a block seed gives back (no block punched): BASIC TERRAIN (K2) = BASIC_SEED_GUARANTEED + BASIC_SEED_EXTRA_CHANCE,
+ * every other block seed SEED_BACK_CHANCE.
+ */
+export function seedHarvestReturn(blockId: string): number {
+  return isBasicTerrain(blockId) ? BASIC_SEED_GUARANTEED + BASIC_SEED_EXTRA_CHANCE : SEED_BACK_CHANCE;
+}
+
+/**
  * The seed ratio of a block seed: seeds a player ends up with from ONE planted seed when every block is punched until
  * it is gone (the harvest's seed-back plus the seeds of the breaks). Under 1 the loop dies out; 1 or more is free seeds forever.
  */
 export function seedRatio(blockId: string): number {
   const rank = getBlockType(blockId)!.rank;
   const l = blockLineage(rank);
-  return harvestYield(rank) * l.seeds + SEED_BACK_CHANCE;
+  return harvestYield(rank) * l.seeds + seedHarvestReturn(blockId);
 }
 
-/** Gems from ONE planted block seed over all its generations: the harvest gems plus every block punched, divided by (1 - ratio). */
+/** Gems from ONE planted block seed over all its generations: 0 since 30 Nov (K2: room blocks and block-seed harvests pay no gems). */
 export function seedLineageGems(blockId: string): number {
+  if (isBlockId(blockId)) return 0;
   const rank = getBlockType(blockId)!.rank;
   const perCycle = harvestYield(rank) * blockLineage(rank).gems + gemsPerEvent('harvest', rank);
   const r = seedRatio(blockId);

@@ -39,6 +39,23 @@ export class GuestViews3d {
     this.root.visible = on;
   }
 
+  /**
+   * The player is back in the tavern: only the current place is stepped, so while they were away (a crypt run, the hotel) the
+   * figures did not walk. Put every figure where the game state has the guest now (the shared clock kept stepping), then
+   * re-pose; else they all stand at the door and queue along old paths.
+   */
+  snapToState(guests: readonly Guest[]): void {
+    for (const g of guests) {
+      const v = this.views.get(g.id);
+      if (!v) continue;
+      v.c.stop();
+      v.c.seated = false;
+      v.c.pos = { x: g.x, y: g.y };
+      v.pathKey = '';
+    }
+    this.sync(guests);
+  }
+
   /** Shows these guests (call with every 'guests' event and after a refresh). */
   sync(guests: readonly Guest[]): void {
     const seen = new Set<number>();

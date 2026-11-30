@@ -12,6 +12,12 @@
   #ui .world-card .travel-info { min-width: 0; }
   #ui .world-card .here-tag, #ui .world-card .lock-tag { position: absolute; left: 8px; top: 8px; margin: 0; z-index: 1; }
   #ui .world-card.here .catalog-name, #ui .world-card.here .catalog-sub { color: #181425; }
+  /* RUN 3D-4 #14: all six cards fit a 360x780 phone (the crypt card was below the fold): a shorter picture, no hint line, tight rows. */
+  #ui .worlds-panel .worlds-hint { display: none; }
+  #ui .world-card .world-pic { width: 64px; height: 42px; }
+  #ui .world-card { padding: 2px 4px; min-height: 48px; }
+  #ui .worlds-panel .travel-list { gap: 4px; padding: 4px; }
+  #ui .worlds-panel .travel-list::before { left: 34px; top: 16px; bottom: 16px; }
 }
 /* Phone, a panel open: a toast WITH a button (a pack's "Wear it") takes the whole top band, so the names and the button are not clipped. */
 @media (max-width: 700px) {
@@ -63,4 +69,9 @@
 #ui .first-ten.compact .first-ten-skip { flex: none; min-width: 44px; min-height: 44px; }
 @media (max-width: 680px) {
   #ui .first-ten.compact.ui-panel { right: calc(8px + env(safe-area-inset-right)) !important; width: auto !important; max-width: none !important; }
+}
+/* RESEARCH-VISUAL #13 (slim guide): on a phone the collapsed guide line is as wide as its text (capped at 300 px, a longer line ends in "...");
+   it no longer spans the whole top band. Tap = expand: the expanded card keeps the full width. Still 44 px tall to touch. */
+@media (max-width: 680px) {
+  #ui .first-ten.compact:not(.expanded).ui-panel { width: max-content !important; max-width: min(300px, calc(100vw - 60px)) !important; right: auto !important; padding: 4px 8px 4px 8px; gap: 6px; }
 }

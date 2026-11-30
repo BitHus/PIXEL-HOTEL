@@ -3,6 +3,7 @@
 // CSS variables (--rank-common ...); ui.css uses them through the classes rank-<rank>.
 
 import { PALETTE, RANKS, RANK_COLORS, rankOf, type Rank } from '@pixel-hotel/shared';
+import { applyRarity } from './rarityName.ts';
 
 /** Puts the rank colours on the UI root (once, at start). */
 export function applyRankColors(root: HTMLElement): void {
@@ -24,5 +25,6 @@ export function rankName(tag: 'div' | 'span', cls: string, text: string, id: str
   e.className = `${cls} rank-name`.trim();
   e.textContent = text;
   setRank(e, id);
+  applyRarity(e, rankOf(id));
   return e;
 }

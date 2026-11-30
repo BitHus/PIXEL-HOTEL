@@ -1,6 +1,6 @@
 import { eventXp } from './xpTest.ts';
 import { describe, expect, it } from 'vitest';
-import { BLOCK_HIT_COOLDOWN_MS, BUILD_CELL, FARM_START_SOIL, SEED_BACK_CHANCE, SEED_GROW_MS, SEED_YIELD, SOIL_STYLE } from './config.ts';
+import { BASIC_SEED_EXTRA_CHANCE, BASIC_SEED_GUARANTEED, BLOCK_HIT_COOLDOWN_MS, BUILD_CELL, FARM_START_SOIL, SEED_BACK_CHANCE, SEED_GROW_MS, SEED_YIELD, SOIL_STYLE } from './config.ts';
 import { blockProblem, placeBlock, type BlockContext } from './blocks.ts';
 import { getBlockType } from './blockTypes.ts';
 import { buySeeds, farmCounts, growthStage, harvestPlant, hitPlant, isSoil, plantProblem, plantSeed, readyInMs, seedGrowMs, seedProduct, seedRank, soilCells } from './farm.ts';
@@ -231,12 +231,14 @@ describe('harvest by punching', () => {
     const turnip: Plant = { seed: 'turnip_seed', plantedAt: 0, readyAt: 1 };
     // rng order: amount, seed back, gems (chance, then size).
     expect(harvestPlant(turnip, seq(0, 0, 0, 0))).toMatchObject({ item: 'turnip', qty: SEED_YIELD.common.min, seedBack: true, gems: 4 }); // ECON-1: x GEM_DROP_MULT
-    expect(harvestPlant(turnip, seq(0.99, SEED_BACK_CHANCE, 0.99))).toMatchObject({ item: 'turnip', qty: SEED_YIELD.common.max, seedBack: false, gems: 0 });
+    expect(harvestPlant(turnip, seq(0.99, SEED_BACK_CHANCE, 0.99))).toMatchObject({ item: 'turnip', qty: SEED_YIELD.common.max, seedBack: false, seedQty: 0, gems: 0 });
     const cinder: Plant = { seed: 'cinder_block_seed' as never, plantedAt: 0, readyAt: 1 };
     const roll = harvestPlant(cinder, seq(0.99, 0.99, 0, 0));
     expect(roll.item).toBe('cinder_block');
     expect(roll.qty).toBe(SEED_YIELD.ultra_rare.max);
-    expect(roll.gems).toBe(16); // 1 gem x GEM_DROP_MULT x the ultra_rare multiplier
+    expect(roll.gems).toBe(0); // 30 Nov (K2): a block-seed harvest pays no gems, even with lucky gem rolls
+    // A rare CROP seed still pays harvest gems (GEMS.harvest, rank multiplied).
+    expect(harvestPlant({ seed: 'turnip_seed', plantedAt: 0, readyAt: 1 }, seq(0, 0.99, 0, 0)).gems).toBeGreaterThan(0);
     // Every rank stays inside 1 to 4.
     for (const y of Object.values(SEED_YIELD)) {
       expect(y.min).toBeGreaterThanOrEqual(1);
@@ -244,15 +246,25 @@ describe('harvest by punching', () => {
     }
   });
 
-  it('a block seed grows blocks; the seed can come back and gems can drop', () => {
+  it('a basic block seed (stone) multiplies: 1 guaranteed seed + the extra chance; no gems (K2, 30 Nov)', () => {
     const s = planted('stone_seed', 1000);
     const r = hitPlant(s, farmId(s), SOIL.c, SOIL.r, 1000 + SEED_GROW_MS.common, 0, seq(0, 0, 0, 0), null);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(r.state.player.materials.stone).toBe(SEED_YIELD.common.min);
-    expect(r.state.player.materials.stone_seed).toBe(5); // 5 - 1 + 1 back
-    expect(r.state.player.wallet.gems).toBe(s.player.wallet.gems + 4);
+    expect(r.state.player.materials.stone_seed).toBe(6); // 5 - 1 planted + 1 guaranteed + 1 extra (roll 0 < 0.1)
+    expect(r.state.player.wallet.gems).toBe(s.player.wallet.gems);
+    expect(r.roll).toMatchObject({ seedQty: 2, gems: 0 });
     ledgerAddsUp(r.state);
+    const noExtra = hitPlant(s, farmId(s), SOIL.c, SOIL.r, 1000 + SEED_GROW_MS.common, 0, seq(0, 0.99, 0, 0), null);
+    expect(noExtra.ok && noExtra.state.player.materials.stone_seed).toBe(5); // 5 - 1 + 1 guaranteed
+    expect(harvestPlant({ seed: 'stone_seed' as never, plantedAt: 0, readyAt: 1 }, seq(0, BASIC_SEED_EXTRA_CHANCE + 0.01, 0, 0)).seedQty).toBe(BASIC_SEED_GUARANTEED);
+  });
+
+  it('a non-basic block seed (glass) keeps the old 30% seed back and pays no gems', () => {
+    const plant: Plant = { seed: 'glass_seed' as never, plantedAt: 0, readyAt: 1 };
+    expect(harvestPlant(plant, seq(0, 0.2, 0, 0))).toMatchObject({ seedQty: 1, gems: 0 });
+    expect(harvestPlant(plant, seq(0, SEED_BACK_CHANCE, 0, 0))).toMatchObject({ seedQty: 0, gems: 0 });
   });
 
   it('refuses out of reach, the cooldown, an empty cell and a stranger\'s farm', () => {

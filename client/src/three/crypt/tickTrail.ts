@@ -89,3 +89,39 @@ export function pushOut(x: number, z: number, ax: number, az: number, min: numbe
   if (d < 1e-4) return { x: ax, z: az + min };
   return { x: ax + (dx / d) * min, z: az + (dz / d) * min };
 }
+
+/**
+ * RUN 3D-4 #5 (mine judder): the render time for TickTrail.at. The old formula (run clock + in-flight + pending ms - one tick)
+ * ran PAST the newest tick sample whenever carry + in-flight reached a tick, so the drawn position clamped (0.07 px) and then
+ * jumped (2.66 px) every few frames. This clock advances by the real frame time, is gently pulled toward one tick behind the
+ * run's known clock (timeMs + carryMs, which never includes requests still in flight) and never passes the newest sample.
+ * Pure: times in ms.
+ */
+export class RenderClock {
+  private rt: number | null = null;
+
+  reset(): void {
+    this.rt = null;
+  }
+
+  /** One frame: `realMs` passed; the run is known up to `timeMs` (its newest tick) + `carryMs`; `tickMs` = one rule tick. */
+  step(realMs: number, timeMs: number, carryMs: number, tickMs: number): number {
+    const target = timeMs + carryMs - tickMs;
+    if (this.rt === null || Math.abs(this.rt + realMs - target) > tickMs) this.rt = target;
+    else this.rt += realMs + (target - (this.rt + realMs)) * 0.1;
+    if (this.rt > timeMs) this.rt = timeMs;
+    return this.rt;
+  }
+}
+
+/**
+ * RUN 3D-4 #10: where to walk to open a chest: `stop` px short of it on the side the avatar comes from (the rule opens a chest
+ * within CHEST_OPEN_REACH, so `stop` must stay under that), so the avatar does not end standing inside the chest model.
+ */
+export function approachPoint(from: { x: number; y: number }, to: { x: number; y: number }, stop: number): { x: number; y: number } {
+  const dx = from.x - to.x;
+  const dy = from.y - to.y;
+  const d = Math.hypot(dx, dy);
+  if (d <= stop) return { x: from.x, y: from.y };
+  return { x: to.x + (dx / d) * stop, y: to.y + (dy / d) * stop };
+}

@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { applyChange } from './ledger.ts';
 import { MIGRATIONS } from './save.ts';
 import { createNewPlayer } from './newPlayer.ts';
-import { DAILY_BLOCK_DAYS, QUEST_DATA, activeEvent, claimQuest, dailyQuests, dayInfo, questBoard } from './questBoard.ts';
-import { HINTS } from './config.ts';
+import { DAILY_BLOCK_DAYS, QUEST_DATA, activeEvent, claimQuest, dailyQuests, dayInfo, questBoard, questProgress } from './questBoard.ts';
+import { FOLD_HOURS_KEEP, HINTS } from './config.ts';
 
 const day = dayInfo(Date.UTC(2026, 10, 17, 12), 0);
 const keys = (n: number): string[] => Array.from({ length: n }, (_, i) => new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10));
@@ -153,6 +153,29 @@ describe('review fixes 17 Nov', () => {
     expect(s.ledger.at(-1)!.id).toBeGreaterThan(2600);
     const ach = QUEST_DATA.achievements.find((q) => q.reasons.includes('plant'));
     if (ach) expect(questBoard(s, day).achievements.find((r) => r.text === ach.text)!.progress).toBe(Math.min(ach.target, s.quests.folded!.plant!.n + s.ledger.filter((e) => e.reason === 'plant').length));
+  });
+});
+
+describe('folded hours keep dated quest progress (FIXLIST studies 1)', () => {
+  it('a busy event: entries folded out of the ledger still count for a quest window, entries before it do not', () => {
+    const H = 3_600_000;
+    const since = 1000 * H;
+    let s = createNewPlayer(undefined, 0);
+    // 10 hours before the window, then 3000 entries inside it (more than the ledger keeps).
+    for (let i = 0; i < 10; i++) s = applyChange(s, { reason: 'plant', materials: { wood: 0 } }, since - 10 * H + i * 1000)!;
+    for (let i = 0; i < 3000; i++) s = applyChange(s, { reason: 'plant', materials: { wood: 0 } }, since + i * 1000)!;
+    expect(s.ledger.length).toBeLessThan(3010);
+    const q = { id: 'x', area: 'farm', text: 'plant', reasons: ['plant'], target: 1e9, gems: 1 } as unknown as Parameters<typeof questProgress>[1];
+    expect(questProgress(s, q, since, since + 24 * H)).toBe(3000);
+    expect(questProgress(s, q, 0)).toBe(3010);
+  });
+  it('old hours are dropped (bounded save size)', () => {
+    let s = createNewPlayer(undefined, 0);
+    const H = 3_600_000;
+    for (let i = 0; i < 3200; i++) s = applyChange(s, { reason: 'plant', materials: { wood: 0 } }, i < 600 ? i : 100 * 24 * H + i)!;
+    const hours = Object.keys(s.quests.foldedHours ?? {}).map(Number);
+    expect(hours.length).toBeGreaterThan(0);
+    expect(Math.min(...hours)).toBeGreaterThanOrEqual(100 * 24 - FOLD_HOURS_KEEP);
   });
 });
 

@@ -379,3 +379,11 @@ body.in-crypt3d #ui .first-ten.compact.ui-panel,
 body.in-mine3d #ui .first-ten.compact.ui-panel {
   display: none !important;
 }
+
+/* RESEARCH-VISUAL #13 (slim toasts): phone, NO panel open: a toast is as wide as its text (max 280 px, never the whole play area),
+   with smaller padding. Font size stays as it is (13 px); a panel open keeps the rules in game/progress3d.css (RUN 3D-2 #3). */
+@media (max-width: 700px) {
+  #ui:not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast.toast.ui-hud:not([hidden]) {
+    left: calc(8px + env(safe-area-inset-left)); right: auto; width: max-content; max-width: min(280px, calc(100vw - 80px)); padding: 4px 8px;
+  }
+}

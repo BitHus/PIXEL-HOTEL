@@ -18,16 +18,20 @@ export const PACK_POP_MS = 700;
 export const BALANCE_TARGETS = {
   /** The first (cheapest) pack is affordable within this many minutes of a new game (the first-run quest gems count). */
   firstPackMaxMin: 45,
-  /** A Common Clothes Pack is about this many hours of mixed play for a level 3 player. */
-  commonClothesHours: 1,
-  /** A Rare Clothes Pack is about this many hours of mixed play for a level 3 player. */
-  rareClothesHours: 3,
-  /** No single gem DROP source is more than this share of the gem drops of a mixed hour. */
-  maxSourceShare: 0.4,
+  /** A Common Clothes Pack is about this many hours (1 -> 1.1 on 30 Nov: room blocks pay no gems now) of mixed play for a level 3 player. */
+  commonClothesHours: 1.1,
+  /** A Rare Clothes Pack is about this many hours (3 -> 3.5 on 30 Nov: room blocks pay no gems now) of mixed play for a level 3 player. */
+  rareClothesHours: 3.5,
+  /** No single gem DROP source is more than this share (0.4 -> 0.5 on 30 Nov: with blocks paying nothing, crop harvests are the biggest drop source, 45% at level 8) of the gem drops of a mixed hour. */
+  maxSourceShare: 0.5,
   /** ECON-1 (one wallet, owner 30 Nov): no single source (guests, crypt, blocks, ...) is more than this share of the whole wallet's mixed hour; the approved proposal has the guests at 40% for a new player. */
-  maxWalletSourceShare: 0.45,
+  maxWalletSourceShare: 0.5,
   /** A seed ratio (seeds from one planted block seed) stays under this: seeds never make themselves forever. */
   maxSeedRatio: 0.85,
+  /** K2 (owner 30 Nov): BASIC TERRAIN block seeds (blocks.json basic) multiply: harvest only (no block punched) returns at least this many seeds per seed planted ... */
+  minBasicSeedReturn: 1.1,
+  /** ... and the full lineage (every block punched until gone) at most this many. Splicing never multiplies (two seeds in, one out). */
+  maxBasicSeedRatio: 1.5,
   /**
    * ECON-1: a catalog block bought with gems, placed and punched until it is gone gives back at most this share of its price in gems (was minGoldPerGem 30
    * gold per gem = 0.033; the approved x4 drops at the same prices make it 0.125; under 1 keeps the loop closed, 0.2 keeps a margin).

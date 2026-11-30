@@ -12,6 +12,7 @@
 //   Tap the picked-up slot again (or switch tabs, or close the bag) to put it back down.
 
 import { setRank } from './rank.ts';
+import { rarityNameEl } from './rarityName.ts';
 import {
   BAG_COLUMNS,
   BAG_COLUMNS_PHONE,
@@ -20,6 +21,7 @@ import {
   getFurnitureType,
   getMaterialType,
   isMaterialId,
+  rankOf,
   type BagTab,
   type Point,
   type SlotLayout,
@@ -172,7 +174,7 @@ export function createBagPanel(parent: HTMLElement, hooks: BagHooks): BagPanel {
     if (id === null) return;
     carry = ref;
     markCarry();
-    info.textContent = `${nameOf(id)}: ${drag ? 'drop it on a slot.' : 'now tap a slot.'}`;
+    info.replaceChildren(rarityNameEl(nameOf(id), rankOf(id)), `: ${drag ? 'drop it on a slot.' : 'now tap a slot.'}`);
     hooks.onCarry(ref.area !== 'materials');
     if (!drag) return;
     ghost.src = iconOf(id);
@@ -220,7 +222,7 @@ export function createBagPanel(parent: HTMLElement, hooks: BagHooks): BagPanel {
     if (id === null) return;
     if (isMaterialId(id)) {
       startCarry(ref, null);
-      info.textContent = `${nameOf(id)} x${contents?.count(id) ?? 0}, worth ${getMaterialType(id).baseValue} gems each. Tap a slot to move it.`;
+      info.replaceChildren(rarityNameEl(nameOf(id), rankOf(id)), ` x${contents?.count(id) ?? 0}, worth ${getMaterialType(id).baseValue} gems each. Tap a slot to move it.`);
     } else {
       hooks.onPlace(id);
     }

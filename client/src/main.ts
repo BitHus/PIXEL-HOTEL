@@ -5,6 +5,7 @@ import './ui/ui.css';
 import './ui/skin.css';
 import './ui/fishingUi.css';
 import './ui/sizes.css';
+import './ui/rarity.css';
 import './ui/layout.ts';
 import type { G0, Late, State } from './game/ctx.ts';
 import { setupCore } from './game/core.ts';
