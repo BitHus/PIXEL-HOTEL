@@ -70,3 +70,8 @@
 @media (max-width: 680px) {
   #ui .first-ten.compact.ui-panel { right: calc(8px + env(safe-area-inset-right)) !important; width: auto !important; max-width: none !important; }
 }
+/* RESEARCH-VISUAL #13 (slim guide): on a phone the collapsed guide line is as wide as its text (capped at 300 px, a longer line ends in "...");
+   it no longer spans the whole top band. Tap = expand: the expanded card keeps the full width. Still 44 px tall to touch. */
+@media (max-width: 680px) {
+  #ui .first-ten.compact:not(.expanded).ui-panel { width: max-content !important; max-width: min(300px, calc(100vw - 60px)) !important; right: auto !important; padding: 4px 8px 4px 8px; gap: 6px; }
+}
