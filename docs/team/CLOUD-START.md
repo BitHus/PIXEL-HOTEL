@@ -48,3 +48,12 @@ The owner works from the phone (often at work): reply short, in the owner's lang
 - Copy docs/team/memory/ changes into both PC memory folders (.claude and .claude-account2) and
   docs/team/MANAGER-START.md + WORKERS-RESUME.md changes into C:\Users\ajren\pixel-hotel-team.
 - After every PC batch, refresh the docs/team/ copies from the PC files so cloud sessions stay current.
+
+## STANDING OWNER RULES (30 Nov night, both accounts, PC and cloud)
+- IMPLEMENT where it can and is needed: research ideas, studies and owner wishes are not left as notes; build them in slices
+  (tests first for rules), unless a ranked number, a fixed brief rule, a style lock or money needs the owner.
+- BE CREATIVE for the game: the manager and workers may add their own original ideas that fit the five-game combination
+  and the tavern focus (every feature gives something to the tavern); write them in docs/ROADMAP.md with a short why.
+- EVERYTHING GOES IN THE DOCS by default: every owner wish -> docs/team/memory/ note + MEMORY.md line + ROADMAP item;
+  every batch -> docs/NEWS.md line, docs/team/WORKERS-RESUME.md (RUNNING / STATE / NEXT), FIXLIST ticks, NOTES for new
+  files and conventions, CLAUDE.md/BRIEF when a rule changed.
