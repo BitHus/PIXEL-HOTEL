@@ -22,6 +22,26 @@ export function playSwing(c: { gesture: (g: never, ms?: number) => void }, g: 's
   }
 }
 
+/** Hull thickness of the wind-up outline (world units). */
+const HULL_U = 0.035;
+const hulls = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+/** The geometry with every vertex pushed out along its normal (cached per source geometry; scaled copy if it has no normals). */
+function hullOf(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const hit = hulls.get(g);
+  if (hit) return hit;
+  const h = g.clone();
+  const pos = h.getAttribute('position');
+  const nor = h.getAttribute('normal');
+  if (pos && nor) {
+    for (let i = 0; i < pos.count; i++) {
+      pos.setXYZ(i, pos.getX(i) + nor.getX(i) * HULL_U, pos.getY(i) + nor.getY(i) * HULL_U, pos.getZ(i) + nor.getZ(i) * HULL_U);
+    }
+    pos.needsUpdate = true;
+  } else h.scale(1.14, 1.14, 1.14);
+  hulls.set(g, h);
+  return h;
+}
+
 const ringGeo = new THREE.RingGeometry(0.46, 0.56, 28).rotateX(-Math.PI / 2);
 const discGeo = new THREE.CircleGeometry(0.46, 28).rotateX(-Math.PI / 2);
 const RED = 0xe43b44;
@@ -53,8 +73,8 @@ export function createWindTell(body: THREE.Object3D, size = 1): WindTell {
     if (o instanceof THREE.Mesh) meshes.push(o);
   });
   for (const m of meshes) {
-    const s = new THREE.Mesh(m.geometry, lineMat);
-    s.scale.setScalar(1.14);
+    // A hull pushed out along the normals (an even line also on merged bodies, whose parts lie far from the mesh origin).
+    const s = new THREE.Mesh(hullOf(m.geometry), lineMat);
     s.visible = false;
     s.raycast = () => {};
     m.add(s);
