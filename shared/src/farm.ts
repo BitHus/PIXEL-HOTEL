@@ -6,11 +6,11 @@
 // (SEED_YIELD blocks or crops by rank, a chance for the seed back, a chance for gems); an unripe plant is
 // never harmed. Everything that changes the bag or the wallet goes through ledger.applyChange. Pure.
 
-import { BUILD_CELL, PLANT_ROOMS, PLANT_SPROUT_SHARE, SEED_YIELD, SPLICE_BONUS_CHANCE, SOIL_STYLE } from './config.ts';
-import { blockReachOf, bonusesOf, growMsScaled, harvestQtyOf, blockHitCooldownOf, plantCapOf, seedBackChanceOf } from './skillRules.ts';
+import { BASIC_SEED_GUARANTEED, BUILD_CELL, PLANT_ROOMS, PLANT_SPROUT_SHARE, SEED_YIELD, SPLICE_BONUS_CHANCE, SOIL_STYLE } from './config.ts';
+import { blockReachOf, bonusesOf, growMsScaled, harvestQtyOf, blockHitCooldownOf, plantCapOf, seedBackChanceOf, basicSeedExtraChanceOf } from './skillRules.ts';
 import type { Bonuses } from './stats.ts';
 import { cellProblem, inReach, roomOf, withRoom, type BlockContext, type BlockProblem } from './blocks.ts';
-import { getBlockType } from './blockTypes.ts';
+import { getBlockType, isBasicTerrain, isBlockId } from './blockTypes.ts';
 import { getFurnitureType, type FurnitureLookup } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { gemDrop } from './gems.ts';
@@ -159,6 +159,8 @@ export interface HarvestRoll {
   clothing: string | null;
   /** True = the seed comes back too (never for a splice: its seed is the result). */
   seedBack: boolean;
+  /** Seeds that come back: 0 or 1 for most seeds; basic terrain gives BASIC_SEED_GUARANTEED + a chance of one more (K2). */
+  seedQty: number;
   gems: number;
   /** A spliced plant: the NEW seed it gives, and the pair key of the recipe (the Book's found list). */
   result: SeedId | null;
@@ -180,21 +182,25 @@ export function harvestPlant(plant: Plant, rng: Rng, unlockedClothing: readonly 
       if (g.kind === 'material') item = g.id;
     }
     const gems = result ? gemDrop('splice', seedRank(result), rng) : 0;
-    return { item, qty: item ? 1 : 0, furniture: null, clothing: null, seedBack: false, gems, result, recipe: pairKey(plant.seed, plant.with) };
+    return { item, qty: item ? 1 : 0, furniture: null, clothing: null, seedBack: false, seedQty: 0, gems, result, recipe: pairKey(plant.seed, plant.with) };
   }
   const rank = seedRank(plant.seed);
   const grows = seedGrows(plant.seed);
   const y = SEED_YIELD[rank];
   const qty = grows.kind === 'material' ? harvestQtyOf(rngInt(rng, y.min, y.max), skills, rng) : 1; // Bountiful
-  let seedBack = rng() < seedBackChanceOf(skills); // Seed keeper
+  const basic = grows.kind === 'material' && isBasicTerrain(grows.id); // K2: basic terrain multiplies
+  let seedBack = rng() < (basic ? basicSeedExtraChanceOf(skills) : seedBackChanceOf(skills)); // Seed keeper
   if (grows.kind === 'clothing' && unlockedClothing.includes(grows.id)) seedBack = true;
+  const seedQty = basic ? BASIC_SEED_GUARANTEED + (seedBack ? 1 : 0) : seedBack ? 1 : 0;
+  const blockSeed = grows.kind === 'material' && isBlockId(grows.id); // 30 Nov: a block-seed harvest pays no gems
   return {
     item: grows.kind === 'material' ? grows.id : null,
     qty,
     furniture: grows.kind === 'furniture' ? grows.id : null,
     clothing: grows.kind === 'clothing' ? grows.id : null,
-    seedBack,
-    gems: gemDrop('harvest', rank, rng, skills),
+    seedBack: seedQty > 0,
+    seedQty,
+    gems: blockSeed ? 0 : gemDrop('harvest', rank, rng, skills),
     result: null,
     recipe: null,
   };
@@ -232,7 +238,7 @@ export function hitPlant(
   const materials: Partial<Record<MaterialId, number>> = {};
   if (roll.item && roll.qty > 0) materials[roll.item] = roll.qty;
   if (roll.result) materials[roll.result] = (materials[roll.result] ?? 0) + 1;
-  if (roll.seedBack) materials[plant.seed] = (materials[plant.seed] ?? 0) + 1;
+  if (roll.seedQty > 0) materials[plant.seed] = (materials[plant.seed] ?? 0) + roll.seedQty;
   const paid = applyChange(
     state,
     {

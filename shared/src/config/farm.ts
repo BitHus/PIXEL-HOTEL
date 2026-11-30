@@ -49,6 +49,11 @@ export const SPLICE_BONUS_MS = 60_000;
 export const SPLICE_BONUS_CHANCE = 0.25;
 /** Chance that a harvest also gives the seed back. */
 export const SEED_BACK_CHANCE = 0.3;
+/** Basic terrain blocks (blocks.json `basic: true`): a harvest always gives this many of its own seed back (owner 30 Nov, K2: they multiply). */
+export const BASIC_SEED_GUARANTEED = 1;
+/** Basic terrain: the chance of ONE extra seed on top of the guaranteed one (Seed keeper adds to it, at most BASIC_SEED_EXTRA_MAX). */
+export const BASIC_SEED_EXTRA_CHANCE = 0.1;
+export const BASIC_SEED_EXTRA_MAX = 0.5;
 /** A plant is in its first stage (sprout) until this share of its time has passed, then the small plant, then fully grown. */
 export const PLANT_SPROUT_SHARE = 0.5;
 /** The ripe marker above a grown plant bobs this many px every this many ms (client). */

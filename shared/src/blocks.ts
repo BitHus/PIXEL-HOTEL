@@ -18,7 +18,6 @@ import { fixedBlockers } from './farmLayout.ts';
 import { buildNavGrid, cellAt, cellCenter, isCellFree, nearestFreeCell, reachableCells, type NavGrid } from './nav.ts';
 import { seatKey, tavernSeats } from './tavern.ts';
 import type { GameState } from './gameState.ts';
-import { blockGemDrop } from './gems.ts';
 import { applyChange } from './ledger.ts';
 import { blockInCell, blockKey, blockStack, cellOf, cellOnFloor, cellRectOf, doorZoneRect, plantInCell, rectsOverlap, type Room, type RoomKind } from './room.ts';
 import type { FurnitureItem, MaterialId, Point, Rect, Rng } from './types.ts';
@@ -227,7 +226,7 @@ export interface BlockDrops {
 
 /**
  * What a broken block gives, each part its own roll (so: block, seed, both, gems, or nothing), by the block's
- * rank (BLOCK_DROPS). Rolls in order: block, seed, each extra drop, gem chance, gem amount.
+ * rank (BLOCK_DROPS). Rolls in order: block, seed, each extra drop. No gems since 30 Nov (K2).
  */
 export function blockDrops(type: BlockType, rng: Rng): BlockDrops {
   const t = BLOCK_DROPS[type.rank];
@@ -238,7 +237,7 @@ export function blockDrops(type: BlockType, rng: Rng): BlockDrops {
   if (rng() < t.block) add(type.id);
   if (type.seedId && rng() < t.seed) add(type.seedId);
   for (const d of type.drops) if (rng() < d.chance) add(d.item);
-  return { materials, gems: blockGemDrop(type.rank, rng) };
+  return { materials, gems: 0 }; // 30 Nov (K2): blocks broken in a room pay no gems (every block there was placed or grown by the player)
 }
 
 export type HitBlockResult =

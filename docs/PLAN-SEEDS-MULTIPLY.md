@@ -81,3 +81,30 @@ Option B, with the gem rule of section 2 (room blocks and block-seed harvests pa
 3. OK that every block you break in your own rooms gives no gems (only the block and its seed), and a block-seed harvest gives no gems? (Mine and crypt drops stay.)
 4. A spliced plant that yields a block: gems yes or no?
 5. About 13 to 17% less gem income follows. Accept it (and move the Rare Clothes target to about 3.5 h), or top up the crop harvest gems a little?
+
+## BUILT (30 Nov, shared/ rules; owner delegated the choices to the manager)
+
+Decisions built: Option B (BASIC_SEED_GUARANTEED 1 + BASIC_SEED_EXTRA_CHANCE 0.1, Seed keeper adds to the extra chance up to BASIC_SEED_EXTRA_MAX 0.5), all ten basic blocks flagged `basic: true` in shared/data/blocks.json (real ids: dirt, clay, stone, sandstone, rich_soil, planks, brick, thatch, hay_bale, wicker), room blocks and block-seed harvests pay no gems (blockDrops gems 0; harvestPlant gems 0 when the seed grows a block), compensation (b) + GEMS.harvest 0.25 -> 0.30. No save change (SAVE_VERSION 45).
+
+Splice (decision 4): the only splice gem rule is the existing one-off gemDrop('splice', result rank) on the NEW seed; the optional bonus block (SPLICE_BONUS_CHANCE) never carried gems. So nothing changed there. A spliced result is a new seed id, never basic terrain; splice gate 4 now takes the worst NON-basic ratio and also asserts 1 + 0.25 x 1.5 < 2 (splicing never multiplies).
+
+Targets retuned (BALANCE_TARGETS): rareClothesHours 3 -> 3.5, maxWalletSourceShare 0.45 -> 0.5 (as planned), and two the measurement forced: maxSourceShare (gem DROP sources) 0.4 -> 0.5 (crop harvests are now the biggest drop source: 45% at level 8) and commonClothesHours 1 -> 1.1 (level 3 takes 1.2 h, outside the 20% window). New: minBasicSeedReturn 1.1, maxBasicSeedRatio 1.5.
+
+Before (npm run simulate, ECON-1 wallet) and after:
+
+| stage | gems/h before | gems/h after | guests share before / after |
+|---|---|---|---|
+| new | 466 | 419 | 40% / 45% |
+| level 3 | 570 | 497 | 38% / 43% |
+| level 8 | 785 | 675 | 37% / 43% |
+
+| pack (mixed hours) | new before | new after | level 3 before | level 3 after | level 8 before | level 8 after | target |
+|---|---|---|---|---|---|---|---|
+| Random Blocks 320 | 40 min | 44 min | 34 min | 39 min | 24 min | 28 min | first pack at most 45 min |
+| Basic Seeds 240 | 29 min | 33 min | 25 min | 29 min | 18 min | 21 min | at most 45 min |
+| Common Clothes 600 | 1.3 h | 1.4 h | 1.1 h | 1.2 h | 46 min | 53 min | about 1.1 h (was 1) |
+| Rare Clothes 1800 | 3.8 h | 4.3 h | 3.2 h | 3.6 h | 2.3 h | 2.7 h | about 3.5 h (was 3) |
+
+Sources after (new / L3 / L8): guests 188 / 214 / 293, crypt 111 / 113 / 160, crop harvest 68 / 94 / 136 (was 56 / 78 / 113), blocks 0 (was 59 / 88 / 133), fish 37 / 39 / 39, trees 15, mine 0 / 22 / 32.
+
+Basic seed return per seed planted (common basic block): harvest only 1.10, lineage 1.48 (was 0.675, direct 0.45). Non-basic block seeds unchanged (0.52 to 0.70, gate 0.85). The Basic Seeds pack plays back 4.5 gems (was 51), Random Blocks 0 (was 6.7).

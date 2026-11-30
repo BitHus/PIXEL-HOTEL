@@ -38,8 +38,8 @@ export const GEM_TIERS = [
  */
 export const GEMS = {
   block: { chance: 0.15, min: 1, max: 2 },
-  /** Harvesting a grown plant (step BG6). */
-  harvest: { chance: 0.25, min: 1, max: 2 },
+  /** Harvesting a grown CROP, drink, furniture or clothes plant (step BG6; a block-seed harvest pays no gems since 30 Nov). 0.25 -> 0.30 compensates the gems blocks no longer pay. */
+  harvest: { chance: 0.3, min: 1, max: 2 },
   /** A harvested spliced plant (the result's rank). */
   splice: { chance: 0.3, min: 1, max: 2 },
   /** A dungeon chest (wooden = common, golden = rare). */

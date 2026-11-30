@@ -128,7 +128,7 @@ describe('gems come back in the gains list of every source', () => {
     ledgerAdds(api);
   });
 
-  it('breaking a block', async () => {
+  it('breaking a block pays no gems since 30 Nov (K2), the ledger still adds up', async () => {
     t = 1000;
     const s = applyChange(fresh(), { reason: 'debug', materials: { dirt: 3 } }, 0)!;
     const api = open(s);
@@ -138,7 +138,7 @@ describe('gems come back in the gains list of every source', () => {
     const r = await api.hitBlock(9, 9);
     expect(r.kind).toBe('broken');
     if (r.kind !== 'broken') return;
-    expect(gemsIn(r.gains)).toBeGreaterThan(0);
+    expect(gemsIn(r.gains)).toBe(0);
     ledgerAdds(api);
   });
 

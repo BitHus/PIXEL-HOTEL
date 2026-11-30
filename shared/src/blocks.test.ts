@@ -278,9 +278,10 @@ describe('drops (rng passed in)', () => {
     expect(blockDrops(getBlockType('dirt'), seq(0.99, 0.01, 0.99)).materials).toEqual({ dirt_seed: 1 });
     expect(blockDrops(getBlockType('dirt'), seq(0.1, 0.01, 0.99)).materials).toEqual({ dirt: 1, dirt_seed: 1 });
   });
-  it('gems follow after the item rolls, by rank', () => {
-    // planks (common): block 0.5 hit, seed none, wood 0.05 hit, gem 0.01 hit, amount 0 -> min 1.
-    expect(blockDrops(getBlockType('planks'), seq(0.5, 0.99, 0.05, 0.01, 0))).toEqual({ materials: { planks: 1, wood: 1 }, gems: GEM_DROP_MULT });
+  it('30 Nov (K2): a block broken in a room pays no gems, whatever the rank or the rolls (blockGemDrop stays for data, the rule never calls it)', () => {
+    // planks (common): block 0.5 hit, seed none, wood 0.05 hit; lucky gem rolls after that change nothing.
+    expect(blockDrops(getBlockType('planks'), seq(0.5, 0.99, 0.05, 0, 0))).toEqual({ materials: { planks: 1, wood: 1 }, gems: 0 });
+    for (const b of BLOCK_TYPES) expect(blockDrops(b, seq(0, 0, 0, 0, 0)).gems, b.id).toBe(0);
   });
   it('rarer blocks drop more gems, up to 12 (x GEM_DROP_MULT) for legendary (the max per rank is in config BLOCK_DROPS)', () => {
     expect(blockGemDrop('common', seq(0, 0.99))).toBe(2 * GEM_DROP_MULT);
@@ -308,14 +309,14 @@ describe('drops (rng passed in)', () => {
     const r = hitBlock(s1, id, 3, 3, 1000, 0, seq(0.5, 0.99, 0.05, 0.01, 0), null, (b) => ({ ...getBlockType(b), hardness: 1 }));
     expect(r).toMatchObject({ ok: true, kind: 'broken' });
     if (!r.ok) return;
-    expect(r.state.player.wallet.gems).toBe(s1.player.wallet.gems + GEM_DROP_MULT);
-    expect(r.state.ledger.at(-1)).toMatchObject({ reason: 'block_break', gemsDelta: GEM_DROP_MULT, materials: { planks: 1, wood: 1 } });
+    expect(r.state.player.wallet.gems).toBe(s1.player.wallet.gems); // no gems from a room block (30 Nov)
+    expect(r.state.ledger.at(-1)).toMatchObject({ reason: 'block_break', materials: { planks: 1, wood: 1 } });
+    expect(r.state.ledger.at(-1)?.gemsDelta ?? 0).toBe(0);
     expect(r.state.ledger.reduce((a, e) => a + (e.gemsDelta ?? 0), 0)).toBe(r.state.player.wallet.gems);
     expect(ledgerMaterials(r.state).planks).toBe(r.state.player.materials.planks);
     expect(gainsSince(s1, r.state)).toEqual([
       { itemId: 'planks', count: 1, rank: 'common' },
       { itemId: 'wood', count: 1, rank: 'common' },
-      { itemId: 'gems', count: GEM_DROP_MULT, rank: 'common' },
     ]);
   });
   it('place then break many times never creates or loses blocks', () => {

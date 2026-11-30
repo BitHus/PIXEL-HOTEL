@@ -166,10 +166,10 @@ Original names, art and assets only. Never copy Habbo, Travellers Rest or any ot
   all in config GEMS with gemDrop(source, rank, rng); in the dungeon and mine they are floor piles picked up by
   walking close (GEM_PICKUP_REACH) or by tapping; kept on Leave, half lost on death in the crypt (like gold),
   all kept in the mine): Player.wallet.gems (integer), ledger gemsDelta, shown in
-  the info panel next to gold; never traded or sold. BALANCED IN BG9: blocks give few gems (common break 5% x 1 to 2, rare
-  10% x 2 to 4, ultra rare 15% x 4 to 8, config BLOCK_DROPS), the seed ratio of every block seed is under 0.85, so
+  the info panel next to gold; never traded or sold. K2 (30 Nov): a block broken in a room now pays NO gems (the next sentence is the old BG9 table, kept for the data). BALANCED IN BG9: blocks give few gems (common break 5% x 1 to 2, rare
+  10% x 2 to 4, ultra rare 15% x 4 to 8, config BLOCK_DROPS), the seed ratio of every NON-basic block seed is under 0.85 (basic terrain multiplies, K2), so
   place-and-punch cannot make gems or seeds for free; the cheapest gold to gems way (catalog blocks) costs about 32 gold per gem.
-  Mixed play gives about 55 gems/h (new player), 70 (level 3), 100 (level 8) and no source is over 40% (NOTES BG9).
+  Mixed play gives about 55 gems/h (new player), 70 (level 3), 100 (level 8) and no source is over 40% (NOTES BG9; K2 30 Nov: 419 / 497 / 675 gems in ECON-1 units, no source over 50%).
 - Room ids are integers.
 
 6. MOVEMENT
@@ -329,7 +329,7 @@ FurnitureItem: { uid, typeId, ownerId, roomId (null = in inventory), x, y, facin
 - Gem sink (step BG8, prices BG9): packs are bought with gems (config PACKS; the contents are shared/data/packs.json). Packs in
   v1: Random Blocks (5 blocks, 40 gems), Basic Seeds (5 seeds, 30), Common Clothes (3 pieces, 75) and Rare Clothes (3 pieces,
   225). Targets (config BALANCE_TARGETS): the first pack within 45 minutes of a new game (about 25), a Common Clothes Pack
-  about an hour and a Rare Clothes Pack about 3 hours of mixed play at level 3. A
+  about an hour and a Rare Clothes Pack about 3.5 hours (K2: was 3) of mixed play at level 3. A
   roll picks a rank first (RANK_WEIGHTS times the pack's multiplier, as for loot), then an item of that rank in the
   pool (blocks.json; crop and block seeds; clothing.json pieces that are hidden until unlocked, each with a rank).
   The first copy of a piece of clothing unlocks it forever; every further copy is a spare (Player.clothingSpares,
@@ -483,8 +483,8 @@ FurnitureItem: { uid, typeId, ownerId, roomId (null = in inventory), x, y, facin
   (first half), small plant, full plant. Grow time by RANK of what grows (config SEED_GROW_MS): common 2 min,
   rare 20 min, ultra_rare 3 h, legendary 12 h. No watering. A full plant waits until punched, no rotting.
 - HARVEST: punch the full plant (one hit, cooldown BLOCK_HIT_COOLDOWN_MS 250, hold to repeat): SEED_YIELD blocks
-  or crops by rank (common 2-4, rare 2-3, ultra_rare 1-2, legendary 1), SEED_BACK_CHANCE (30%) for the seed, and
-  gemDrop('harvest', rank) gems. The plant goes, the cell is free again. Punching an unripe plant does nothing
+  or crops by rank (common 2-4, rare 2-3, ultra_rare 1-2, legendary 1), SEED_BACK_CHANCE (30%) for the seed (K2, 30 Nov: the ten BASIC TERRAIN blocks, blocks.json `basic` = dirt, clay, stone, sandstone, rich soil, planks, brick, thatch, hay bale, wicker, give BASIC_SEED_GUARANTEED 1 + BASIC_SEED_EXTRA_CHANCE 10% instead, so they multiply: 1.1 per harvest, at most 1.5 over the whole lineage), and
+  gemDrop('harvest', rank) gems (GEMS.harvest 30%; crops, drinks, furniture and clothes only: a block-seed harvest and every block broken in a room pay NO gems; mine and crypt drops are unchanged). The plant goes, the cell is free again. Punching an unripe plant does nothing
   (a shake and "ready in n min"), so a tap never destroys it. All results go through the gains list and ledger
   (reasons 'plant', 'harvest'). Pure functions: plantSeed, growthStage, harvestPlant, hitPlant (shared/src/farm.ts).
 - SPLICING (BG7): select a seed and tap a planted, unripe, not yet spliced cell: the second seed is used up and

@@ -33,6 +33,8 @@ export interface BlockType {
   soilHost?: boolean;
   /** True = only splicing makes this block's seed (not in the packs, step SG1). */
   spliceOnly?: boolean;
+  /** K2 (owner 30 Nov): BASIC TERRAIN. Its seed multiplies (a harvest returns BASIC_SEED_GUARANTEED seed + BASIC_SEED_EXTRA_CHANCE extra). */
+  basic?: boolean;
   /** True = the block's seed never takes part in a splice. */
   noSplice?: boolean;
 }
@@ -60,4 +62,9 @@ export function getBlockType(id: string): BlockType {
 
 export function isBlockId(id: string): id is BlockId {
   return BY_ID.has(id);
+}
+
+/** True = the id is a BASIC TERRAIN block (flag `basic` in blocks.json: dirt, clay, stone, sandstone, rich soil, planks, brick, thatch, hay bale, wicker). */
+export function isBasicTerrain(id: string): boolean {
+  return BLOCK_TYPES.some((b) => b.id === id && b.basic === true);
 }

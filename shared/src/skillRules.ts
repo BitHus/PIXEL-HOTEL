@@ -15,6 +15,8 @@ import {
   POUR_FULL_MS,
   PREP_BONUS,
   SEED_BACK_CHANCE,
+  BASIC_SEED_EXTRA_CHANCE,
+  BASIC_SEED_EXTRA_MAX,
   SPLICE_BONUS_MS,
   TASTE_RESERVE_CHANCE,
   TREE_REGROW_MS,
@@ -165,6 +167,8 @@ export const inputsKept = (inputs: Partial<Record<string, number>>, b: Bonuses |
 export const growMsScaled = (ms: number, b?: Bonuses): number => (b?.growMsPct ? Math.max(10_000, Math.round(effective(ms, 'growMsPct', b))) : ms);
 /** Seed keeper: the chance the seed comes back. */
 export const seedBackChanceOf = (b?: Bonuses): number => Math.min(0.95, SEED_BACK_CHANCE + (b?.seedBackPts ?? 0) / 100);
+/** Basic terrain seeds (K2): the chance of ONE extra seed on top of the guaranteed one; Seed keeper adds to it, capped at BASIC_SEED_EXTRA_MAX. */
+export const basicSeedExtraChanceOf = (b?: Bonuses): number => Math.min(BASIC_SEED_EXTRA_MAX, BASIC_SEED_EXTRA_CHANCE + (b?.seedBackPts ?? 0) / 100);
 /** Strong fist: the block / plant hit cooldown (ms), never under 100. */
 export const blockHitCooldownOf = (b?: Bonuses): number => Math.max(100, Math.round(effective(BLOCK_HIT_COOLDOWN_MS, 'blockHitCdPct', b)));
 /** Long arms: block reach in cells. */

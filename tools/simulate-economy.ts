@@ -95,7 +95,8 @@ import {
 
 import { bestHarvestGemsPerCellMinute, cheapestSpliceCycle, spliceGemRows } from '../shared/src/balance.ts';
 import { allRecipes } from '../shared/src/spliceRule.ts';
-import { SPLICE_GEM_CAP, PLANTS_ROOM_CAP, GEM_DROP_MULT, GOLD_PRICE_GEMS, GOLD_BUY_ENABLED } from '../shared/src/config.ts';
+import { isBasicTerrain } from '../shared/src/blockTypes.ts';
+import { SPLICE_GEM_CAP, PLANTS_ROOM_CAP, BASIC_SEED_GUARANTEED, BASIC_SEED_EXTRA_CHANCE, GEM_DROP_MULT, GOLD_PRICE_GEMS, GOLD_BUY_ENABLED } from '../shared/src/config.ts';
 
 const MINUTE = 60_000;
 const pad = (s: string | number, n: number): string => String(s).padEnd(n);
@@ -169,11 +170,11 @@ for (const b of BLOCK_TYPES) {
   const ratio = seedRatio(b.id);
   const lineage = seedLineageGems(b.id);
   console.log(
-    pad(b.id, 14) + pad(RANK_NAMES[b.rank], 11) + pad(b.hardness, 6) + pad(f1(l.breaks), 12) + pad(l.gems.toFixed(2), 10) + pad(l.seeds.toFixed(2), 11) + pad(ratio.toFixed(2) + (ratio >= 1 ? ' LOOP' : ''), 12) +
+    pad(b.id, 14) + pad(RANK_NAMES[b.rank], 11) + pad(b.hardness, 6) + pad(f1(l.breaks), 12) + pad(l.gems.toFixed(2), 10) + pad(l.seeds.toFixed(2), 11) + pad(ratio.toFixed(2) + (isBasicTerrain(b.id) ? ' basic' : ratio >= 1 ? ' LOOP' : ''), 12) +
       pad(Number.isFinite(lineage) ? f1(lineage) : 'unlimited', 11) + (b.inCatalog ? `${gemsPerBoughtBlock(b.id).toFixed(2)} gems for ${b.baseValue * CATALOG_PRICE_MULT} gems` : 'not sold'),
   );
 }
-console.log(`Seed ratio = seeds back from ONE planted seed (harvest yield x seeds per block + ${SEED_BACK_CHANCE}); at 1 or more a seed makes seeds forever. BLOCK_DROPS: ` + (Object.entries(BLOCK_DROPS) as [string, (typeof BLOCK_DROPS)['common']][]).map(([k, v]) => `${k} block ${v.block} seed ${v.seed} gem ${v.gem}`).join('; '));
+console.log(`Seed ratio = seeds back from ONE planted seed (harvest yield x seeds per block + ${SEED_BACK_CHANCE}; BASIC terrain, K2: + ${BASIC_SEED_GUARANTEED} guaranteed + ${BASIC_SEED_EXTRA_CHANCE} extra instead, harvest only ${(BASIC_SEED_GUARANTEED + BASIC_SEED_EXTRA_CHANCE).toFixed(2)}, the gate is ${BALANCE_TARGETS.minBasicSeedReturn} to ${BALANCE_TARGETS.maxBasicSeedRatio}); non-basic at 1 or more would make seeds forever. Room blocks and block-seed harvests pay no gems. BLOCK_DROPS: ` + (Object.entries(BLOCK_DROPS) as [string, (typeof BLOCK_DROPS)['common']][]).map(([k, v]) => `${k} block ${v.block} seed ${v.seed} gem ${v.gem}`).join('; '));
 const rate = BLOCK_BREAKS_CEILING_PER_HOUR;
 console.log(`A bought block gives back at most ${(boughtBlockGemReturn() * 100).toFixed(1)}% of its gem price (target at most ${Math.round(BALANCE_TARGETS.maxBoughtBlockGemReturn * 100)}%).`);
 console.log(`If blocks never ran out, ${rate} breaks/h would give ${f1(rate * 0.375)} gems/h on common blocks. They do run out: a bought dirt block (${2 * CATALOG_PRICE_MULT} gems) gives ${gemsPerBoughtBlock('dirt').toFixed(2)} gems back.`);

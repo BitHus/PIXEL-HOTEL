@@ -143,8 +143,8 @@ Original names, art and assets only. Never copy Habbo, Travellers Rest or any ot
 - GEM SINK (BG8, numbers BG9): packs cost gems (config PACKS; shared/data/packs.json; pure openPack in shared/src/packs.ts):
   Random Blocks 40, Basic Seeds 30 (5 rolls each), Common Clothes 75, Rare Clothes 225 (3 rolls). Rank first (RANK_WEIGHTS times
   the pack's multiplier), then an item. A clothes piece found again is a SPARE (Player.clothingSpares) and stays in the bag (no selling since 18 Nov). GEM INCOME (BG9, config GEMS + BLOCK_DROPS, targets BALANCE_TARGETS): a mixed hour gives about 55 gems
-  (new player), 70 (level 3), 100 (level 8); no source over 40%; first pack about 25 min, Common Clothes about 1 h, Rare Clothes
-  about 3 h at level 3. Closed loops: seed ratio of every block seed under 0.85, gold per gem through catalog blocks at least 30,
+  (new player), 70 (level 3), 100 (level 8); no source over 50% (K2, 30 Nov: blocks broken in a room and block-seed harvests pay NO gems, crop harvest gems 0.30; mixed hour now 419 / 497 / 675 gems, ECON-1 units); first pack about 25 min, Common Clothes about 1.1 h, Rare Clothes
+  about 3.5 h at level 3. Closed loops: seed ratio of every NON-basic block seed under 0.85 (the ten basic terrain blocks, blocks.json `basic`, multiply: 1.1 harvest only, at most 1.5 lineage), gold per gem through catalog blocks at least 30,
   a pack sells for less than its price, playing a pack's contents gives back at most half its price. shared/src/balance.ts (maths)
   and balance.test.ts fail when a number reopens a loop; `npm run simulate` prints the tables (NOTES BG9).
 - Trading comes later, server-owned only (owner 30 Nov: all items tradeable; this replaces "no trading in v1"). Every change to gold, gems or items goes through ONE function (ledger.ts
@@ -180,7 +180,7 @@ Original names, art and assets only. Never copy Habbo, Travellers Rest or any ot
   one plant per cell (a plant on soil blocks the cell like a small block; on a block it adds nothing; a block with a plant cannot be punched: a punch harvests a ripe plant, else it shakes). It grows in 3 stages (sprout, small, full) in real
   time, also while the game is closed (SEED_GROW_MS by rank: common 2 min, rare 20 min, ultra_rare 3 h,
   legendary 12 h; no watering, no rotting). Harvest = PUNCH the full plant (one hit, hold works): SEED_YIELD
-  blocks or crops by rank (1 to 4), SEED_BACK_CHANCE for the seed, gemDrop 'harvest'. An unripe plant only shakes
+  blocks or crops by rank (1 to 4), SEED_BACK_CHANCE for the seed (basic terrain blocks: BASIC_SEED_GUARANTEED 1 + BASIC_SEED_EXTRA_CHANCE 0.1 extra, they multiply), gemDrop 'harvest' (crops only: a block-seed harvest pays no gems). An unripe plant only shakes
   and says when it is ready. Basic crop seeds are sold (gold); block seeds and rarer ones come from drops.
   SPLICING (BG7): with a seed selected, tap a young plant: the second seed goes in and the cell grows the pair's
   NEW seed (any seed with almost any other, SG1: the GENERAL RULE shared/src/spliceRule.ts, a pure hash of the sorted pair key into result pools by category and rank, plus the hand-authored
