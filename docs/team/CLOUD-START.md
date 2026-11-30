@@ -10,13 +10,23 @@ The owner works from the phone (often at work): reply short, in the owner's lang
 
 ## Cloud limits (they win over MANAGER-START)
 - NO DEPLOY: no SSH key here and never put one in. pocketbarrel.com is deployed only from the PC.
-- DO NOT PUSH TO main: a push to main deploys GitHub Pages. Work on a branch named cloud/<date>-<topic>
-  and push that branch. The PC session checks (npm run check), merges into main and deploys.
+- DO NOT PUSH TO main: a push to main deploys GitHub Pages. Work on the branch the cloud session gives you (its system
+  prompt names it, e.g. ccr-xxxxxxxx-xxxxxx; it may only push there) or, if free to choose, cloud/<date>-<topic>.
+  The PC session checks (npm run check), merges into main and deploys.
+- FIND EARLIER CLOUD WORK (both accounts): `git fetch origin` then `git branch -r --sort=-committerdate | grep -v main`.
+  EVERY non-main branch (cloud/* AND ccr-*) may hold unmerged cloud work. Merge the newest ones into your branch first
+  (`git merge --no-edit origin/<branch>`), read that branch's docs/team/WORKERS-RESUME.md (STATE / NEXT / RUNNING) and
+  docs/NEWS.md top, and continue from there. Never redo or overwrite their work.
 - Not available here: Aseprite, PixelLab, the Playwright browser tester, the PC memory folder.
   Do code, data, tests, docs and plans; leave art generation and browser test runs for the PC.
 - Run `npm ci` then `npm run check` before every commit; never commit a red state.
-- Only ONE manager session works at a time (PC or cloud, either account). At the start, check the
-  newest cloud/ branches (git fetch; git branch -r) and continue from them, not over them.
+- Only ONE manager session works at a time (PC or cloud, either account). If another cloud manager may still be
+  running (its branch got commits in the last hour), pick topics it does not list under RUNNING, and say so in NEWS.
+- SUBAGENTS are allowed in the cloud (owner 30 Nov): use the Agent tool with isolation "worktree", Sonnet by default,
+  Haiku for easy tasks, Opus only when needed; one coder at a time on shared/ rules; cherry-pick their commits into
+  your branch, run npm run check (timing tests in shared/src/dungeon flake under parallel load: re-run alone), push.
+- DEPLOY: pocketbarrel.com is deployed ONLY from the PC (SSH key). If the owner says "publish" in the cloud: explain
+  that, keep everything green on the branch, and list it in WORKERS-RESUME for the PC's one big update.
 
 ## At the end of a cloud batch
 - Commit on the branch (message ends with the Co-Authored-By line), push the branch.
@@ -25,7 +35,8 @@ The owner works from the phone (often at work): reply short, in the owner's lang
 - Tell the owner the branch name, what is in it, and that the PC must merge and deploy it.
 
 ## Back on the PC (for the PC manager)
-- git fetch; merge the cloud/ branches into main, npm run check, push, deploy (MANAGER-START).
+- git fetch; merge EVERY non-main cloud branch (cloud/* and ccr-*, newest first, see WORKERS-RESUME on each) into main,
+  npm run check, push, deploy (MANAGER-START), then run the one tester on the merged build.
 - Copy docs/team/memory/ changes into both PC memory folders (.claude and .claude-account2) and
   docs/team/MANAGER-START.md + WORKERS-RESUME.md changes into C:\Users\ajren\pixel-hotel-team.
 - After every PC batch, refresh the docs/team/ copies from the PC files so cloud sessions stay current.
