@@ -28,6 +28,14 @@ The owner works from the phone (often at work): reply short, in the owner's lang
 - DEPLOY: pocketbarrel.com is deployed ONLY from the PC (SSH key). If the owner says "publish" in the cloud: explain
   that, keep everything green on the branch, and list it in WORKERS-RESUME for the PC's one big update.
 
+## Workers in the cloud
+- You may run several workers at once (Agent tool, subagent_type general-purpose). The PC role files
+  (coder, artist, ui, animator, lead, tester) are NOT loaded here: they are in docs/team/agents/.
+  Paste the matching role file's text at the top of each worker prompt, and tell the worker: the tree is
+  this cloud checkout on your cloud branch (cloud/* or ccr-*) (ignore the C:\Users\... paths and "branch main" in the role file).
+- Models: haiku for simple mechanical tasks, sonnet by default, opus only for risky shared/ rules or hard design.
+- Separate file ownership per worker; ONE worker at a time on shared/ and game/ logic. A worktree starts from origin/main: tell every worker to `git merge origin/<your branch>` first. Headless Chromium works for quick looks; the real tester runs on the PC.
+
 ## At the end of a cloud batch
 - Commit on the branch (message ends with the Co-Authored-By line), push the branch.
 - Update docs/team/WORKERS-RESUME.md (STATE / NEXT) and add a NEWS line, on the same branch.

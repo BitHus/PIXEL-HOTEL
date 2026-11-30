@@ -1,6 +1,6 @@
 ---
 name: cheap-models-first
-description: "Owner 30 Nov: use many cheap (Sonnet) workers if useful, Opus only when needed"
+description: "Owner 30 Nov: cheap models first (Haiku for simple tasks, Sonnet default), Opus only when needed"
 metadata:
   node_type: memory
   type: feedback
@@ -11,4 +11,6 @@ metadata:
 Owner, 30 Nov 2026: "if need put lots of cheap models at work, like the sonnet and only if needed the opus".
 
 **Why:** usage limits (account 2 hit its 5-hour limit with several Opus workers running).
-**How to apply:** default workers to sonnet; opus only for risky shared/ rules or hard design. Still only one browser-heavy worker ([[worker-rules]]).
+Owner 30 Nov (later): "haiku mag ook uiteraard" (Haiku is fine too).
+
+**How to apply:** haiku for simple, mechanical tasks (docs syncs, small data edits, searches); default workers to sonnet; opus only for risky shared/ rules or hard design. Still only one browser-heavy worker ([[worker-rules]]).

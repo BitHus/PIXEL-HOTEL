@@ -15,7 +15,7 @@
 - [controls split + mobs](controls-split-mobs.md) — Owner 30 Nov: joystick/WASD moving separate from acting; mob variety, easy+hard enemies
 - [combo of games](combo-of-games.md) — Owner 30 Nov: a combination of Growtopia, Pixel Worlds, Cubic Castles, Travellers Rest, Habbo
 - [blocky rounded characters](blocky-rounded-characters.md) — Owner 30 Nov: simple blocky 3D characters with rounded edges
-- [cheap models first](cheap-models-first.md) — Sonnet workers by default, Opus only when needed
+- [cheap models first](cheap-models-first.md) — Haiku for simple tasks, Sonnet default, Opus only when needed
 - [items tradeable](items-tradeable.md) — Owner 30 Nov: player-driven economy, all items tradeable (packs too); seeds multiply; tavern depth next
 - [research filing rule](research-filing-rule.md) — After every study, file the useful parts into the right ROADMAP stage
 - [work loop](work-loop.md) — Keep looping: learn, understand, implement, check, repeat
