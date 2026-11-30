@@ -43,23 +43,19 @@ function stoneTexture(base: string, line: string, spot: string, bricks: boolean)
  *  reads as the top of a wall (like a cut-away), never as a navy table or raised floor. Light from the top-left. */
 function wallCapTexture(): THREE.CanvasTexture {
   return pixelTexture(32, (g, rnd) => {
-    g.fillStyle = '#181425';
+    // A solid pale stone top (clearly lighter than the floor, never a hole), with a light top-left rim and a dark seam at the outer edge.
+    g.fillStyle = '#6a7898';
     g.fillRect(0, 0, 32, 32);
-    g.fillStyle = '#262b44';
-    for (let i = 0; i < 40; i++) g.fillRect(4 + Math.floor(rnd() * 23), 4 + Math.floor(rnd() * 23), 2 + Math.floor(rnd() * 2), 1 + Math.floor(rnd() * 2));
-    // The rim: light top and left edges, mid-blue bottom and right edges.
     g.fillStyle = '#5a6988';
-    g.fillRect(0, 29, 32, 3);
-    g.fillRect(29, 0, 3, 32);
-    g.fillStyle = '#8b9bb4';
-    g.fillRect(0, 0, 32, 3);
-    g.fillRect(0, 0, 3, 32);
+    for (let i = 0; i < 34; i++) g.fillRect(2 + Math.floor(rnd() * 27), 2 + Math.floor(rnd() * 27), 2 + Math.floor(rnd() * 3), 1 + Math.floor(rnd() * 2));
+    g.fillStyle = '#7f8eac';
+    for (let i = 0; i < 16; i++) g.fillRect(2 + Math.floor(rnd() * 27), 2 + Math.floor(rnd() * 27), 2, 1);
+    g.fillStyle = '#4a5578';
+    g.fillRect(0, 30, 32, 2);
+    g.fillRect(30, 0, 2, 32);
     g.fillStyle = '#c0cbdc';
-    g.fillRect(0, 0, 32, 1);
-    g.fillRect(0, 0, 1, 32);
-    g.fillStyle = '#3a4466';
-    for (let x = 6; x < 32; x += 9) g.fillRect(x, 0, 1, 3);
-    for (let y = 7; y < 32; y += 9) g.fillRect(0, y, 3, 1);
+    g.fillRect(0, 0, 32, 2);
+    g.fillRect(0, 0, 2, 32);
   });
 }
 
@@ -71,6 +67,21 @@ const FLOOR_TONES: readonly [number, number, number][] = [
   [1.08, 0.97, 0.92],
   [0.8, 0.82, 0.9],
 ];
+
+/** Pools of warm light on the floor (baked look: one additive radial gradient, instanced: one draw call, no extra lights). */
+function poolTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const g = c.getContext('2d')!;
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, 'rgba(255,255,255,0.95)');
+  grad.addColorStop(0.35, 'rgba(255,255,255,0.45)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+const poolGeo = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 
 function instanced(geo: THREE.BufferGeometry, m: THREE.Material | THREE.Material[], cap: number): THREE.InstancedMesh {
   const mesh = new THREE.InstancedMesh(geo, m, Math.max(1, cap));
@@ -94,12 +105,14 @@ interface FireSpot {
 
 export class CryptMap3d {
   readonly group = new THREE.Group();
-  private readonly floorMat = new THREE.MeshStandardMaterial({ map: stoneTexture('#262b44', '#181425', '#3a4466', false), roughness: 1 });
+  private readonly floorMat = new THREE.MeshStandardMaterial({ map: stoneTexture('#2c3350', '#1c1a30', '#3e4870', false), roughness: 1 });
   private readonly wallMats: THREE.MeshStandardMaterial[];
   private floor = instanced(tileGeo, this.floorMat, 1);
   private walls = instanced(wallGeo, new THREE.MeshBasicMaterial(), 1);
   private readonly brackets = instanced(bracketGeo, new THREE.MeshStandardMaterial({ color: hex('dusk'), roughness: 0.6, metalness: 0.4 }), 64);
   private readonly flames = instanced(flameGeo, new THREE.MeshBasicMaterial({ color: hex('gold') }), 64);
+  private readonly poolMat = new THREE.MeshBasicMaterial({ map: poolTexture(), color: '#8a5a2c', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
+  private pools = instanced(poolGeo, this.poolMat, 1);
   private readonly lights: THREE.PointLight[] = [];
   private readonly floorsAt: Cell[] = [];
   private wallsAt: Cell[] = [];
@@ -125,13 +138,15 @@ export class CryptMap3d {
 
   constructor(parent: THREE.Object3D) {
     parent.add(this.group);
-    const side = new THREE.MeshStandardMaterial({ map: stoneTexture('#3a4466', '#262b44', '#5a6988', true), roughness: 1 });
+    const side = new THREE.MeshStandardMaterial({ map: stoneTexture('#323a5c', '#222440', '#445078', true), roughness: 1 });
     // RUN 3D-1 #6: walls lighter than the floor and a light cap, so walls, floor and pillar tops read apart (all Endesga blues).
-    const top = new THREE.MeshStandardMaterial({ map: wallCapTexture(), roughness: 1 });
+    const capMap = wallCapTexture();
+    const top = new THREE.MeshStandardMaterial({ map: capMap, emissiveMap: capMap, emissive: '#ffffff', emissiveIntensity: 0.22, roughness: 1 });
     this.wallMats = [side, side, top, side, side, side];
     this.stairBeam = buildStairs(this.stairs);
     this.stairLight.position.set(0, 0.9, 0);
     this.stairs.add(this.stairLight);
+    this.pools.renderOrder = 1;
     this.group.add(this.brackets, this.flames, this.stairs, this.fill);
     for (let i = 0; i < FIRE_LIGHTS; i++) {
       const l = new THREE.PointLight(hex('orange'), 0, 6, 1.6);
@@ -187,6 +202,11 @@ export class CryptMap3d {
       this.group.add(ch.group);
       this.chunks.push(ch);
     }
+    this.group.remove(this.pools);
+    this.pools.dispose();
+    this.pools = instanced(poolGeo, this.poolMat, this.fires.length + 1);
+    this.pools.renderOrder = 1;
+    this.group.add(this.pools);
     this.stairs.position.set(m.exit.c + 0.5, 0, m.exit.r + 0.5);
     this.stairs.visible = false;
     for (const c of this.chests.values()) this.group.remove(c.root);
@@ -246,6 +266,19 @@ export class CryptMap3d {
         this.m.makeTranslation(c.c + 0.5, 0.95, c.r + 1.04);
         this.brackets.setMatrixAt(t++, this.m);
       }
+      // Light pools: one soft warm disc on the floor at every seen fire (wall torches throw theirs out into the room), plus the cold exit glow.
+      let pn = 0;
+      for (const f of this.fires) {
+        if (!seen.has(f.cell) || pn >= this.fires.length) continue;
+        const wall = f.y > 1.1;
+        const r = wall ? 4.2 : 3.4;
+        this.m.compose(this.v.set(f.x, 0.075, f.z + (wall ? 0.55 : 0)), this.q, this.s.set(r, 1, r));
+        this.pools.setMatrixAt(pn, this.m);
+        this.pools.setColorAt(pn++, this.tint.set(wall ? '#c08040' : '#c07030'));
+      }
+      this.pools.count = pn;
+      this.pools.instanceMatrix.needsUpdate = true;
+      if (this.pools.instanceColor) this.pools.instanceColor.needsUpdate = true;
       this.brackets.count = t;
       this.brackets.instanceMatrix.needsUpdate = true;
       for (const ch of this.chunks) ch.group.visible = ch.cells.some((c) => seen.has(c));

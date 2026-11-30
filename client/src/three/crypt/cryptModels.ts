@@ -13,6 +13,32 @@ export type Fire = { x: number; y: number; z: number; size: number };
 const stone = (): THREE.Material => mat('slate');
 const dark = (): THREE.Material => mat('dusk');
 
+/** RUN 3D-4 #6: a fresnel RIM on a standard material (the silhouette edge glows `color`, so a dim thing reads on dark stone; no extra draw calls). */
+export function addRim(m: THREE.MeshStandardMaterial, color: string, strength = 0.9, power = 2.2): void {
+  const c = new THREE.Color(color);
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.rimColor = { value: c };
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 rimColor;')
+      .replace('#include <opaque_fragment>', `float rimK = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), ${power.toFixed(1)});\n  outgoingLight += rimColor * rimK * ${strength.toFixed(2)};\n#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => `rim${color}${strength}${power}`;
+}
+
+/** Gives every mesh of `g` its own material copy with a rim (call after mergeStatic). */
+export function rimAll(g: THREE.Object3D, color: string, strength = 0.9, power = 2.2): void {
+  g.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const one = (m: THREE.Material): THREE.Material => {
+      if (!(m instanceof THREE.MeshStandardMaterial)) return m;
+      const c = m.clone();
+      addRim(c, color, strength, power);
+      return c;
+    };
+    o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
+  });
+}
+
 /** Builds one prop; returns the fire spots (local). `seed` varies small things. */
 export function buildProp(g: THREE.Group, look: PropLook, seed: number, acrossX = true): Fire[] {
   const fires: Fire[] = [];
@@ -177,6 +203,7 @@ export function buildStairs(g: THREE.Group): THREE.MeshBasicMaterial {
   }
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) bl(g, 0.05, glow('gold', 0.8), x * 0.46, 0.26, z * 0.46, 0);
   mergeStatic(g);
+  rimAll(g, '#8fe8ff', 0.8, 2);
   const beamMat = new THREE.MeshBasicMaterial({ color: PALETTE[18], alphaMap: beamTexture(), transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 1.5, 16, 1, true), beamMat);
   beam.position.y = 0.75;
@@ -205,6 +232,7 @@ export function buildChest(kind: 'wooden' | 'golden'): THREE.Group {
   bx(lid, 0.12, 0.14, 0.05, glow('gold', 0.9), 0, -0.05, 0.44, 0.01);
   g.add(lid);
   mergeStatic(g);
+  rimAll(g, kind === 'golden' ? '#ffd45a' : '#ffa040', 0.85, 2);
   return g;
 }
 
@@ -292,6 +320,8 @@ export function buildEnemy(kind: EnemyKind, mimic: boolean): THREE.Group {
     if (o instanceof THREE.Mesh) {
       o.material = (o.material as THREE.MeshStandardMaterial).clone();
       o.castShadow = false;
+      const mm = o.material as THREE.MeshStandardMaterial;
+      if (mm instanceof THREE.MeshStandardMaterial) addRim(mm, kind === 'slime' ? '#c8ff9a' : kind === 'bat' ? '#e0a0ff' : '#ffe0c0', 1.1, 1.8);
     }
   });
   return g;

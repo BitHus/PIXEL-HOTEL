@@ -76,7 +76,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   scene.background = new THREE.Color(FOG_COLOR);
   const fogged = new THREE.Fog(FOG_COLOR, 10, 30);
   scene.fog = fogged;
-  const hemi = new THREE.HemisphereLight('#7080b8', '#181425', 1.45);
+  const hemi = new THREE.HemisphereLight('#7a8ac0', '#2a3050', 1.6);
   const moon = new THREE.DirectionalLight('#8fa4d8', 0.6);
   moon.position.set(-4, 10, -2);
   // The avatar's torch: the one warm light that always goes with you.
