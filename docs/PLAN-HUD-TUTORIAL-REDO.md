@@ -17,8 +17,16 @@ Rules (one family, no exceptions):
 4. Check at 1x on the dark disc in a 360 x 780 phone shot AND a 1280 x 800 shot, headless Chromium (works in the cloud).
 Files: core/hud3d.css, core/hud.ts, core/gameMenu3d.css, art-src/ui-icons/draw-icons.mjs. Tests: the centring test above; existing core3d tests stay green.
 
-## 3. PART B: THE ICON SET (artist worker, code-drawn first)
-Cloud has no Aseprite and no PixelLab, so the code-drawn route (already used for the 30 Nov set) is the cloud path; PixelLab stays optional on the PC.
+## 3. PART B: THE ICON SET (artist worker)
+OWNER, 30 Nov late (second message): THE GAME MUST BE UNIFORM. The icons are all in different styles today (code-drawn HUD set, older PixelLab and hand maps, item icons from icon{shape,colors}). And the pickaxe, sword and the other item/tool icons may ALSO be made with Aseprite and PixelLab where needed (this counts as the owner's OK for generations for icons; the daily budget rule in CLAUDE.md still applies: report the count).
+UNIFORM RULES (one icon family for HUD buttons, tools, weapons, items, menu tiles):
+- ONE style sheet first: a style-lock sheet of about 12 reference icons (globe, hammer, pickaxe, sword, bag, gem, potion, bread, key, scroll, star, cog) in the SAME outline weight, palette ramp, highlight and size; the owner approves it, then every icon is drawn or generated against it (PixelLab: plain text prompt + the approved sheet as the style reference, per docs/PLAN-PIXELLAB-ART.md ICONS-2/3).
+- Audit ALL icons (client/src/assets/ui/icons/, item icons through render/drawIcon.ts, the tool/weapon icons: pickaxe, sword, axe, rod, shield) into a table: keep / redo. Anything not in the family is redone, not patched.
+- Where: code-drawn icons stay as the fallback; the PNG of the same name wins (ui/pixelIcons.ts), so no code change per icon.
+- Who: Aseprite + PixelLab need the PC (not in the cloud). The cloud can do the audit table, the style-lock sheet draft in code, and the centring test; the PC artist generates and hand-fixes.
+
+### 3a. Cloud-doable parts of B
+In the cloud only the code-drawn route is possible; the final uniform set uses Aseprite and PixelLab on the PC where needed.
 - Redraw FIRST the ugly ones named by the owner: Build and Worlds. Build: ONE big diagonal hammer (steel head, wood handle), nothing else (PLAN-3D-UI table). Worlds: keep the globe idea but a cleaner closed silhouette: bigger continents, one bright highlight, 2 px outline; it must still read from a distance.
 - Then re-check the other 18 against section 4 of PLAN-3D-UI: one object, closed bold silhouette filling about 80% of the canvas, no line under 2 px, 3 to 4 Endesga 32 colours + one highlight, own hue per button, light top-left.
 - Deliverable for the OWNER: a sheet (old vs new, 1x on the dark disc and 4x) written to Desktop/PocketBarrel-styletest/ui-icons-2/sheet.png on the PC, or, in the cloud, to docs/art-sheets/ui-icons-2.png so the owner can open it on the phone. Nothing replaces the live PNGs until the owner says OK (keep the old ones in art-src/ui-icons/old/).
