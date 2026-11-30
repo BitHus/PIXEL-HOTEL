@@ -1,6 +1,7 @@
 # STATUS: where we are in the roadmap (the manager rewrites this after EVERY batch; read it first)
 
 ## NOW (30 Nov 2026 evening, account 1). This section is current.
+- WRAP-UP at 91% usage: workers told to save and stop. LIVE f20cf89 (voxel joystick at /voxel.html). Dungeon + mine fixes still UNCOMMITTED until the tester verdict. Next session: pixel-hotel-team/WORKERS-RESUME.md.
 - LIVE: 189fc57. Uncommitted, check was green: dungeon + mine feel fixes + longer per-enemy wind-ups (tester verifying), voxel joystick (coder finishing).
 - Running: see C:/Users/ajren/pixel-hotel-team/WORKERS-RESUME.md (tester, voxel coder, 2 artists for blocky characters + monsters, tavern planner, 2 researchers).
 - Done today: 3 studies (docs/RESEARCH-GROWTOPIA-PIXELWORLDS, -TRAVELLERS-REST-CUBIC, -HABBO) and docs/ROADMAP.md COMBO ROADMAP.
