@@ -5,7 +5,7 @@ RULE: the game is 3D (docs/PLAN-3D.md). At startup relaunch only what is listed 
 UPDATE RULE: when you start or finish a worker, edit this file in the same turn.
 
 ## RUNNING
-CLOUD session 30 Nov (branch ccr-d08412c1-dixcpo), 4 subagents in their own worktrees: seed multiply PROPOSAL (sonnet, docs/PLAN-SEEDS-MULTIPLY.md), tray hidden in runs (haiku), guests bunched at the door after a run (sonnet), K0 target ghost + phone framing (sonnet). The cloud manager merges them into the branch.
+NOTHING (cloud session 30 Nov: 4 workers finished and merged on ccr-d08412c1-dixcpo; PC: merge, check, tester).
 
 ## STATE
 LIVE = c24c3b3: dungeon + mine feel fixes (check exit 0 on a clean copy, 2892 tests) + voxel joystick at /voxel.html (not tried in a browser or on a phone). Server still SAVE 43 vs client 45 (cloud off). All studies done and filed (ROADMAP COMBO ROADMAP, FIXLIST FROM THE STUDIES). Blocky characters (client/src/three/people/blocky/, hooks in the figure.ts report: character.ts setLook -> blockyFigureOf / blockySkinnedFigure, BLOCKY_HIP_Y 0.47, thumbs3d CROPS; recommendation variant B) and 16 blocky monsters (client/src/three/mobs/, createMob; hooks in cryptMobs3d/mineMobs3d) are saved but NOT wired. Sheets: Desktop/PocketBarrel-styletest/blocky and blocky-mobs.
@@ -14,8 +14,8 @@ LIVE = c24c3b3: dungeon + mine feel fixes (check exit 0 on a clean copy, 2892 te
 1. DONE in the cloud (branch ccr-d08412c1-dixcpo, FIXLIST top): RUN 3D-4 leftovers. PC: merge, check, then the one tester verifies (#5 judder by a rAF sampler, #10, #12, #14, #15, #16).
 2. DONE in the cloud: quest-progress bug confirmed and fixed (quests.foldedHours; SAVE_VERSION left at 45, PC decides on a bump).
 3. Owner OK on the sheets -> wire blocky characters, then monsters.
-4. Coder (shared/): seed multiply fix (balance tests).
-5. Readability items in ROADMAP K0 (target ghost, phone framing, crypt light).
+4. Seed multiply: proposal docs/PLAN-SEEDS-MULTIPLY.md (option B: 1 guaranteed seed + 10% extra for basic terrain, no gems from room blocks; ~15% less gems). Build after the owner answers its 5 questions.
+5. Readability K0: target ghost + phone framing DONE (cloud); left: crypt light map, rim/shadow with blocky characters.
 6. K1 tavern after the owner answers.
 
 ## OWNER OPEN
