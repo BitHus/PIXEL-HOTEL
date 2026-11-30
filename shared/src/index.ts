@@ -66,6 +66,7 @@ export * from './splice.ts';
 export * from './spliceAsk.ts';
 export * from './farm.ts';
 export * from './cooking.ts';
+export * from './slotRecipes.ts';
 export * from './kitchen.ts';
 export * from './modularBar.ts';
 export * from './kitchenAbove.ts';

@@ -91,3 +91,6 @@ export const SPLICE_RANK_CAP = 'ultra_rare' as const;
 export const SPLICE_UP_ONE_IN = 8;
 /** Gems per cell-minute of a splice harvest stay under this many times the best plain harvest's (SG2 gate, balance.test.ts). */
 export const SPLICE_GEM_CAP = 2;
+
+/** TC 7 free-slot recipes: a variant's value = template base + floor(this x (chosen item value - cheapest item of the family)). OWNER OPEN (plan says 0.8: better ingredients pay, but by less than their own extra value). */
+export const SLOT_VALUE_SHARE = 0.8;

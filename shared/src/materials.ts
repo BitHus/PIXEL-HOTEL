@@ -8,6 +8,7 @@ import cropData from '../data/crops.json';
 import foodData from '../data/food.json';
 import drinkData from '../data/drinks.json';
 import { CATCH_TYPES } from './fish.ts';
+import { expandSlotFoods } from './slotRecipes.ts';
 import { BLOCK_TYPES } from './blockTypes.ts';
 import { SPLICE_SEEDS } from './spliceData.ts';
 import type { Icon } from './icons.ts';
@@ -102,7 +103,9 @@ export const TIER_DRINK_TYPES: DrinkType[] = DRINK_TYPES.flatMap((d) =>
     rank: r.tier === 'aged' ? d.rank : nextRank(d.rank), // vintage and reserve: one rank up (CEL-5: reserve stays at the vintage rank, its value is the 5x)
   })),
 );
-export const FOOD_TYPES = foodData as FoodType[];
+/** The fixed recipes of food.json; FOOD_TYPES adds the free-slot variants (TC 7, slotRecipes.ts) after them. */
+export const FIXED_FOOD_TYPES = foodData as FoodType[];
+export const FOOD_TYPES: FoodType[] = [...FIXED_FOOD_TYPES, ...expandSlotFoods()];
 
 const base = (materialData as Omit<MaterialType, 'group'>[]).map((m): MaterialType => ({ ...m, group: 'material' }));
 

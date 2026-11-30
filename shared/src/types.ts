@@ -217,7 +217,10 @@ export type SeedId = CropSeedId | BlockSeedId | SpliceSeedId;
 export type CropId = 'turnip' | 'potato' | 'carrot' | 'pumpkin' | 'glowcap'
   | 'beet' | 'leek' | 'onion' | 'pepper' | 'berry' | 'brown_cap' | 'sunmelon' | 'honey_root';
 export type FoodId = 'roasted_turnip' | 'potato_stew' | 'carrot_soup' | 'pumpkin_pie' | 'glowcap_broth' | 'grilled_perch' | 'carp_stew' | 'eel_pie'
-  | 'pickled_beets' | 'beet_stew' | 'leek_broth' | 'onion_tart' | 'pepper_roast' | 'berry_pudding' | 'cap_skewers' | 'hearty_hotpot' | 'sunmelon_tart' | 'honeyed_roots';
+  | 'pickled_beets' | 'beet_stew' | 'leek_broth' | 'onion_tart' | 'pepper_roast' | 'berry_pudding' | 'cap_skewers' | 'hearty_hotpot' | 'sunmelon_tart' | 'honeyed_roots'
+  | SlotFoodId;
+/** TC 7 free-slot dishes (slotRecipes.ts expands template x family member into `<template>_<member>`). */
+export type SlotFoodId = `${'root_pot' | 'root_roast'}_${CropId}` | `fruit_glaze_${CropId}` | `fish_pie_${FishId}`;
 /** The lakeside (section 10d, step 9f): fish (fish.json) and the things fished up (also fish.json), and what trees give besides wood. */
 export type FishId =
   | 'mudfin' | 'reed_minnow' | 'pebble_perch' | 'silver_dace' | 'pond_loach'

@@ -6,7 +6,7 @@
 
 import { rankName } from './rank.ts';
 import {
-  FOOD_TYPES, bonusesOf, stoveBatchMaxOf, cookMs, cookReadyInMs, getFoodType, getMaterialType, maxBatchWith,
+  FOOD_TYPES, bonusesOf, slotOfDish, slotFamily, stoveBatchMaxOf, cookMs, cookReadyInMs, getFoodType, getMaterialType, maxBatchWith,
   cookYield, type Cook, type FoodEffect, type FoodType, type MaterialId, type Player,
 } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
@@ -111,7 +111,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     const info = el('div', 'catalog-info');
     info.append(
       rankName('div', 'catalog-name', owned > 0 ? `${f.name} (${owned})` : f.name, f.id),
-      el('div', 'catalog-sub', `${foodEffectText(f.effect)} Ready in ${cookTimeText(cookMs(f))}.`),
+      el('div', 'catalog-sub', `${slotOfDish(f.id) ? `Free slot: ${slotFamily(slotOfDish(f.id)!.template.family).label}. ` : ''}${foodEffectText(f.effect)} Ready in ${cookTimeText(cookMs(f))}.`),
       needs,
     );
     const can = maxBatchWith(p.materials, f, stoveBatchMaxOf(bonusesOf(p)));
@@ -150,7 +150,8 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     // The long help is folded behind a small "?" so the recipes show first (TESTER RUN 2: 5 lines before the first recipe).
     const help = helpFold(bonus > 0 ? `Prep tables next to this stove add ${bonus} dish${bonus === 1 ? '' : 'es'} to every batch, free.` : 'A prep table next to a stove in the kitchen annex adds a dish to every batch.', `A stove cooks one batch at a time, up to ${batchMax()} dishes of one recipe. Nothing is collected for you: tap the stove when it is ready. Use crops from your bag; take dishes into the dungeon in your lunch box (up to 3), or serve them to guests.`);
     top.replaceChildren(step, help);
-    list.replaceChildren(...(player ? FOOD_TYPES.map((f) => row(f, player!)) : []));
+    // TC 7: a free-slot variant (any root / fruit / fish) shows only when the bag can fill it, so the list stays short.
+    list.replaceChildren(...(player ? FOOD_TYPES.filter((f) => !slotOfDish(f.id) || maxBatchWith(player!.materials, f, 1) >= 1).map((f) => row(f, player!)) : []));
   };
 
   return {

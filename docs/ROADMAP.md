@@ -31,7 +31,7 @@ K1 THE TAVERN COMES ALIVE (solo; OWNER 30 Nov: YES, the next big step after K0; 
 - [ ] Decor that matters WHERE it stands: seat comfort glow, copies count half instead of the 3-of-a-type cap (TC 1+2). [OWNER numbers]
 - [ ] Tavern night: ring the bell, a short rush, last round, a night card (TC 5).
 - [ ] Tavern renown ladder: named unlocks, more than 8 guests (TC 4). Then the commission board (TC 8) and weekly cravings shown ahead (TC 9). [OWNER]
-- [ ] Recipes with a free slot (any root / fruit / fish) so spliced crops reach the menu (TC 7).
+- [x] Recipes with a free slot (any root / fruit / fish) so spliced crops reach the menu (TC 7).
 - [ ] Plan with numbers: docs/PLAN-TAVERN-DEEP.md (7 slices; owner yes/no open).
 - [ ] Looks that go with K1: three tavern tones (dark calm floor, lighter furniture, table runners) (VS 4), then candle rhythm (VS 15); small service tags over a ready stove, low tap or empty hatch (VS 7, never repeat order bubbles); living tables and bar, visible tap fill, bottle shelf that grows with the menu (VS 16); recipe grid showing have/need (VS 8).
 - [ ] GP2 (after the K1 slices; they make players think instead of count): Riddle Orders (a guest describes a wish), The Whole Round (serve a group in one trip), Pinned Wish (pin a goal, see the steps), Patron Tales and Patron's Nook. Later: Spill Run (carry full mugs through your own course, no jump needed), Grand Supper, named giant fish.

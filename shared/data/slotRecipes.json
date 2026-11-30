@@ -1,0 +1,14 @@
+{
+  "_note": "TC 7 free-slot recipes (docs/PLAN-TAVERN-DEEP.md slice 7). Each template x family member expands to a NORMAL dish (id template_member). value = base + floor(SLOT_VALUE_SHARE x (item value - cheapest member)). All numbers are OWNER OPEN.",
+  "families": {
+    "root": {"label": "any root", "members": ["turnip", "potato", "carrot", "onion", "beet", "leek", "honey_root"]},
+    "fruit": {"label": "any fruit", "members": ["pepper", "berry", "pumpkin", "sunmelon"]},
+    "fish": {"label": "any fish", "members": ["mudfin", "reed_minnow", "pebble_perch", "silver_dace", "pond_loach", "lantern_carp", "stripe_pike", "moss_catfish", "copper_trout"]}
+  },
+  "templates": [
+    {"id": "root_pot", "family": "root", "name": "Pot of {x}", "slotQty": 2, "extra": {}, "effect": {"kind": "heal", "amount": 14}, "baseValue": 24, "rank": "common", "cookMs": 60000, "color": 4, "icon": {"shape": "bowl", "second": "oak"}},
+    {"id": "root_roast", "family": "root", "name": "Roast {x}", "slotQty": 1, "extra": {}, "effect": {"kind": "heal", "amount": 10}, "baseValue": 16, "rank": "common", "cookMs": 30000, "color": 3, "icon": {"shape": "plate", "second": "clay"}},
+    {"id": "fruit_glaze", "family": "fruit", "name": "Glazed {x}", "slotQty": 2, "extra": {}, "effect": {"kind": "max_hp", "amount": 8}, "baseValue": 36, "rank": "rare", "cookMs": 150000, "color": 10, "icon": {"shape": "plate", "second": "butter"}},
+    {"id": "fish_pie", "family": "fish", "name": "{x} pie", "slotQty": 1, "extra": {"potato": 1}, "effect": {"kind": "heal", "amount": 14}, "baseValue": 24, "rank": "common", "cookMs": 90000, "color": 3, "icon": {"shape": "plate", "second": "cream"}}
+  ]
+}

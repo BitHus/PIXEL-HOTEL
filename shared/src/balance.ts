@@ -44,7 +44,8 @@ import {
 import { BLOCK_TYPES, getBlockType, isBasicTerrain, isBlockId } from './blockTypes.ts';
 import { getClothing } from './clothing.ts';
 import { getFurnitureType } from './furniture.ts';
-import { CROP_TYPES, DRINK_TYPES, FOOD_TYPES, getMaterialType } from './materials.ts';
+// TC 7: the hours model prices the FIXED recipes only (FOOD_TYPES here = food.json). Free-slot variants are guarded in slotRecipes.test.ts. OWNER OPEN: fold them into the model if wanted.
+import { CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES as FOOD_TYPES, getMaterialType } from './materials.ts';
 import { blockPrice } from './economy.ts';
 import { getPack, packOdds, packPool, type PackItem, type PackType } from './packs.ts';
 import { RANKS } from './ranks.ts';
