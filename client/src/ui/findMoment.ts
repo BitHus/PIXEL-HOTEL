@@ -6,9 +6,10 @@
 // Settings 'Find effects' (device pref, default on) and prefers-reduced-motion (no slow-down, no burst; the chime stays).
 
 import type { Rank } from '@pixel-hotel/shared';
+import { loadPrefs, savePrefs } from '../api/prefs.ts';
+import { browserStorage } from '../api/saveStorage.ts';
 import { el } from './dom.ts';
 
-const KEY = 'pb_find_effects';
 /** How long the legendary slow-down lasts (ms) and how slow the scene runs during it. */
 export const FIND_SLOW_MS = 250;
 export const FIND_SLOW_FACTOR = 0.2;
@@ -28,24 +29,20 @@ export function setFindSound(f: (rank: Rank) => void): void {
   soundHook = f;
 }
 
-/** Device pref 'Find effects' (default on). Never throws: private windows can block storage. */
+/** Device pref 'Find effects' (api/prefs.ts findEffects, default on). Read once and cached; storage errors never throw. */
 export function findEffectsOn(): boolean {
   if (enabledNow !== null) return enabledNow;
-  try {
-    enabledNow = localStorage.getItem(KEY) !== 'off';
-  } catch {
-    enabledNow = true;
-  }
+  enabledNow = loadPrefs(browserStorage()).findEffects;
   return enabledNow;
 }
 
+/** Sets the device pref. Callers that hold their own Prefs object (the 3D audio menu) must also set its findEffects. */
 export function setFindEffects(on: boolean): void {
   enabledNow = on;
-  try {
-    localStorage.setItem(KEY, on ? 'on' : 'off');
-  } catch {
-    /* the toggle then lasts until the page closes only */
-  }
+  const storage = browserStorage();
+  const prefs = loadPrefs(storage);
+  prefs.findEffects = on;
+  savePrefs(storage, prefs);
 }
 
 export function reducedMotion(): boolean {

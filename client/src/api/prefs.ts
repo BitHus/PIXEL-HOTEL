@@ -32,9 +32,14 @@ export interface Prefs {
   bigTaps: boolean | null;
   /** J4: Settings 'Reduce shake'; null = not chosen (follows prefers-reduced-motion). */
   reduceShake: boolean | null;
+  /** Settings 'Find effects': the chime, the small sparkle and the legendary slow-down and burst on a good find (findMoment.ts). */
+  findEffects: boolean;
 }
 
-export const DEFAULT_PREFS: Prefs = { sound: true, volume: SOUND_DEFAULT_VOLUME, musicVolume: MUSIC_DEFAULT_VOLUME, lighting: true, cellGrid: true, popups: true, nameTags: true, doorHintSeen: false, reduceEffects: false, hintsSeen: [], bigTaps: null, reduceShake: null };
+/** The old device key of 'Find effects' (before it moved into prefs); read once as a fallback, then removed. */
+export const LEGACY_FIND_EFFECTS_KEY = 'pb_find_effects';
+
+export const DEFAULT_PREFS: Prefs = { sound: true, volume: SOUND_DEFAULT_VOLUME, musicVolume: MUSIC_DEFAULT_VOLUME, lighting: true, cellGrid: true, popups: true, nameTags: true, doorHintSeen: false, reduceEffects: false, hintsSeen: [], bigTaps: null, reduceShake: null, findEffects: true };
 
 /** J4: the effective Reduce shake: the player's choice, else on when the device asks for reduced motion. */
 export function reduceShakeOn(pref: boolean | null, reducedMotion: boolean = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches): boolean {
@@ -64,13 +69,35 @@ export function parsePrefs(text: string | null): Prefs {
     hintsSeen: Array.isArray(o.hintsSeen) ? o.hintsSeen.filter((k): k is string => typeof k === 'string').slice(0, 64) : [],
     bigTaps: typeof o.bigTaps === 'boolean' ? o.bigTaps : null,
     reduceShake: typeof o.reduceShake === 'boolean' ? o.reduceShake : null,
+    findEffects: typeof o.findEffects === 'boolean' ? o.findEffects : DEFAULT_PREFS.findEffects,
   };
 }
 
-export function loadPrefs(storage: SaveStorage): Prefs {
-  return parsePrefs(storage.get(PREFS_KEY));
+/** True when the stored text already holds this pref as a boolean (so the legacy key is not needed). */
+function storedHasBoolean(text: string | null, key: keyof Prefs): boolean {
+  try {
+    const raw: unknown = text === null ? null : JSON.parse(text);
+    return typeof raw === 'object' && raw !== null && typeof (raw as Record<string, unknown>)[key] === 'boolean';
+  } catch {
+    return false;
+  }
 }
 
-export function savePrefs(storage: SaveStorage, prefs: Prefs): void {
-  storage.set(PREFS_KEY, JSON.stringify(prefs));
+export function loadPrefs(storage: SaveStorage): Prefs {
+  const text = storage.get(PREFS_KEY);
+  const prefs = parsePrefs(text);
+  if (!storedHasBoolean(text, 'findEffects')) {
+    // One-time move of the old 'pb_find_effects' key ('off' = off, anything else = on). The old key goes only once the new value is saved.
+    const legacy = storage.get(LEGACY_FIND_EFFECTS_KEY);
+    if (legacy !== null) {
+      prefs.findEffects = legacy !== 'off';
+      if (savePrefs(storage, prefs)) storage.remove(LEGACY_FIND_EFFECTS_KEY);
+    }
+  }
+  return prefs;
+}
+
+/** Saves the prefs; returns false when the storage refused the write. */
+export function savePrefs(storage: SaveStorage, prefs: Prefs): boolean {
+  return storage.set(PREFS_KEY, JSON.stringify(prefs));
 }

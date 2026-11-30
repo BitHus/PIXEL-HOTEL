@@ -132,7 +132,7 @@ class Audio3d {
     const box = document.createElement('div');
     box.className = 'audio3d-set';
     box.style.cssText = 'grid-column:1/-1;width:0;min-width:100%;display:flex;flex-direction:column;gap:4px;padding:4px 2px;font-family:var(--font);font-size:14px;color:inherit';
-    const save = (): void => savePrefs(browserStorage(), p);
+    const save = (): void => void savePrefs(browserStorage(), p);
     const toggle = document.createElement('button');
     toggle.type = 'button';
     toggle.className = 'btn small';
@@ -170,7 +170,9 @@ class Audio3d {
     };
     findLabel();
     finds.addEventListener('click', () => {
-      setFindEffects(!findEffectsOn());
+      const on = !findEffectsOn();
+      setFindEffects(on);
+      p.findEffects = on; // this menu's Prefs object is saved by the sliders too: keep it in step
       findLabel();
     });
     box.append(
