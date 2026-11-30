@@ -12,7 +12,7 @@ GitHub Pages preview of the branch is blocked by the github-pages environment ru
 LIVE = c24c3b3: dungeon + mine feel fixes (check exit 0 on a clean copy, 2892 tests) + voxel joystick at /voxel.html (not tried in a browser or on a phone). Server still SAVE 43 vs client 45 (cloud off). All studies done and filed (ROADMAP COMBO ROADMAP, FIXLIST FROM THE STUDIES). Blocky characters (client/src/three/people/blocky/, hooks in the figure.ts report: character.ts setLook -> blockyFigureOf / blockySkinnedFigure, BLOCKY_HIP_Y 0.47, thumbs3d CROPS; recommendation variant B) and 16 blocky monsters (client/src/three/mobs/, createMob; hooks in cryptMobs3d/mineMobs3d) are saved but NOT wired. Sheets: Desktop/PocketBarrel-styletest/blocky and blocky-mobs.
 
 ## NEXT (the loop: learn, understand, implement, check, repeat)
-0. FIRST (owner 30 Nov late): redo the HUD icons + round buttons (no circle under the Menu lines, glyphs centred, nicer Build / Worlds; owner sees a sheet) and redo the tutorial (memory hud-icons-tutorial-redo).
+0. FIRST (owner 30 Nov late): redo the HUD icons + round buttons (no circle under the Menu lines, glyphs centred, nicer Build / Worlds; owner sees a sheet) and redo the tutorial (memory hud-icons-tutorial-redo). PLAN written: docs/PLAN-HUD-TUTORIAL-REDO.md (A buttons -> B icon sheet for the owner -> C tutorial; start with A1).
 1. DONE in the cloud (branch ccr-d08412c1-dixcpo, FIXLIST top): RUN 3D-4 leftovers. PC: merge, check, then the one tester verifies (#5 judder by a rAF sampler, #10, #12, #14, #15, #16).
 2. DONE in the cloud: quest-progress bug confirmed and fixed (quests.foldedHours; SAVE_VERSION left at 45, PC decides on a bump).
 3. Owner OK on the sheets -> wire blocky characters, then monsters.
