@@ -4,7 +4,7 @@
 // PlantLayer3d: instanced). Every change is a GameAPI call; nothing here decides what is allowed (the problems only pick the toast).
 import * as THREE from 'three';
 import {
-  BLOCK_REACH, blockInCell, blockProblem, blockReachOf, bonusesOf, blockStack, blockTapAction, cellOf, getBlockType, getClothing, inReach, isSeedId, plantInCell, plantProblem,
+  BLOCK_REACH, blockInCell, blockProblem, blockReachOf, bonusesOf, blockStack, blockTapAction, cellOf, getBlockType, getClothing, inReach, isSeedId, plantInCell, plantProblem, rankOf,
   spliceNeedsAsk, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
@@ -157,7 +157,10 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     }
     if (res.kind === 'harvested') {
       plants.harvestFx(c, r);
-      if (res.clothing) toast(`New clothes unlocked: ${getClothing(res.clothing)?.name ?? res.clothing}.`);
+      if (res.clothing) {
+        const c = getClothing(res.clothing);
+        toast(['New clothes unlocked: ', c ? { name: c.name, rank: rankOf(res.clothing) } : res.clothing, '.']);
+      }
       if (res.recipe) toast('New splice recipe found! See the Book, Splice tab.');
     } else if (res.kind === 'spliced') toast('Two seeds in one cell. Wait for it to grow, then punch it.');
     else if (res.kind === 'cracked') {

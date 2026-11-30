@@ -3,7 +3,9 @@
 // (TEXT_FADE_MS). A tap on it hides it at once.
 
 import { TEXT_FADE_MS, readingMs } from '@pixel-hotel/shared';
+import type { Rank } from '@pixel-hotel/shared';
 import { el } from './dom.ts';
+import { rarityNameEl } from './rarityName.ts';
 import { gemImg } from './panelShell.ts';
 import { pixelIcon, type IconName } from './pixelIcons.ts';
 
@@ -18,13 +20,27 @@ export function toastKind(text: string): { icon: IconName | 'gem'; tone: 'good' 
   return { icon: 'journal', tone: 'info' };
 }
 
+/** A toast text: a plain string, or parts where an item name is {name, rank} and shows in its rarity style (silver / gold / rainbow). */
+export type ToastPart = string | { name: string; rank: Rank };
+export type ToastText = string | readonly ToastPart[];
+
+/** The plain words of a toast text (for the look, the reading time and screen readers). */
+export function toastPlain(text: ToastText): string {
+  return typeof text === 'string' ? text : text.map((p) => (typeof p === 'string' ? p : p.name)).join('');
+}
+
+/** A toast text's DOM children: strings as text, rank parts as rarity name spans. */
+export function toastNodes(text: ToastText): (string | HTMLElement)[] {
+  return typeof text === 'string' ? [text] : text.map((p) => (typeof p === 'string' ? p : rarityNameEl(p.name, p.rank)));
+}
+
 /** An optional button in the toast (BG8: "Wear it"). A tap on it runs `run` and hides the toast. */
 export interface ToastAction {
   label: string;
   run: () => void;
 }
 
-export type Toast = ((text: string, action?: ToastAction) => void) & {
+export type Toast = ((text: ToastText, action?: ToastAction) => void) & {
   /** Hides the toast at once (call on a room change so a stale tutorial line does not stay). */
   clear?: () => void;
 };
@@ -53,12 +69,15 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid): Toast {
     window.clearTimeout(hideTimer);
     box.hidden = true;
   });
-  const show: Toast = (text, action) => {
+  const show: Toast = (input, action) => {
+    const text = toastPlain(input);
     const kind = toastKind(text);
     box.className = `ui-hud toast toast-${kind.tone}`;
     const icon = kind.icon === 'gem' ? gemImg() : pixelIcon(kind.icon);
     icon.classList.add('toast-icon');
-    box.replaceChildren(icon, el('span', 'toast-text', text));
+    const words = el('span', 'toast-text');
+    words.append(...toastNodes(input));
+    box.replaceChildren(icon, words);
     if (action) {
       const b = el('button', 'btn toast-action', action.label);
       b.type = 'button';

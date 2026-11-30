@@ -9,6 +9,7 @@ import { el } from '../ui/dom.ts';
 import { materialIconUrl } from '../ui/itemIcon.ts';
 import { iconBox } from '../ui/panelShell.ts';
 import { rankName, setRank } from '../ui/rank.ts';
+import { applyRarity } from '../ui/rarityName.ts';
 
 const nameOf = (id: string): string => (isMaterialId(id) ? getMaterialType(id).name : id);
 
@@ -31,7 +32,10 @@ export async function askSplice(parent: HTMLElement, p: SplicePreview): Promise<
   extra.append(row);
   if (t.rank) {
     const label = t.resultId ? rankName('div', 'splice-rank', `${nameOf(t.resultId)} (${RANK_NAMES[t.rank]})`, t.resultId) : el('div', 'splice-rank rank-name', `A ${RANK_NAMES[t.rank]} seed`);
-    if (!t.resultId) setRank(label, null, t.rank);
+    if (!t.resultId) {
+      setRank(label, null, t.rank);
+      applyRarity(label, t.rank);
+    }
     extra.append(label);
   }
   const ok = await confirmBuy(parent, {

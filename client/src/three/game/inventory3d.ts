@@ -2,7 +2,7 @@
 // A furniture slot starts placing (build/build3d.ts); a block or seed slot is handed to `selectMaterial` (the blocks/farm worker's hook,
 // three/blocks/); moving, tidying and the long press go through the GameAPI.
 import {
-  countInInventory, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, isBlockId, isMaterialId, isSeedId,
+  countInInventory, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, isBlockId, isMaterialId, isSeedId, rankOf,
   type GameAPI, type Inventory, type Player, type Room,
 } from '@pixel-hotel/shared';
 import { createBagPanel } from '../../ui/bagPanel.ts';
@@ -54,15 +54,15 @@ export async function setupInventory3d(h: Inventory3dHooks) {
         if (material === id) {
           putAway();
           select(null);
-          return toast(`${name} put away.`);
+          return toast([{ name, rank: rankOf(id) }, ' put away.']);
         }
-        if ((inv.materials[id] ?? 0) === 0) return toast(`No ${name} left.`);
-        if (!h.selectMaterial(id)) return toast(`${name}: blocks and seeds are not in the 3D rooms yet.`);
+        if ((inv.materials[id] ?? 0) === 0) return toast(['No ', { name, rank: rankOf(id) }, ' left.']);
+        if (!h.selectMaterial(id)) return toast([{ name, rank: rankOf(id) }, ': blocks and seeds are not in the 3D rooms yet.']);
         material = id;
         return select(index);
       }
       putAway();
-      if (countInInventory(inv.furniture, id) === 0) return toast(`No ${getFurnitureType(id).name} left in the bag.`);
+      if (countInInventory(inv.furniture, id) === 0) return toast(['No ', { name: getFurnitureType(id).name, rank: rankOf(id) }, ' left in the bag.']);
       select(index);
       if (h.startPlacing(id)) panels.close();
     },

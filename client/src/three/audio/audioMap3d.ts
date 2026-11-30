@@ -10,7 +10,7 @@ export type Sfx3d =
   | 'step' | 'pourStart' | 'pourTick' | 'perfect' | 'poured' | 'coins' | 'serve' | 'arrive' | 'order' | 'ready' | 'collect'
   | 'place' | 'punch' | 'break' | 'plant' | 'harvest' | 'splice' | 'unripe'
   | 'chop' | 'treeFall' | 'cast' | 'splash' | 'bite' | 'escaped' | 'reel' | 'catch'
-  | 'click' | 'confirm' | 'uiOpen' | 'uiClose' | 'door' | 'titleCoins';
+  | 'findRare' | 'findUltra' | 'click' | 'confirm' | 'uiOpen' | 'uiClose' | 'door' | 'titleCoins';
 
 /** A sound of the 2D module, its rank (only 'found' uses it) and a fixed pitch (0 to 1; only some sounds use it). */
 export interface SfxSpec {
@@ -46,6 +46,8 @@ export const SFX3D: Record<Sfx3d, SfxSpec> = {
   escaped: { sound: 'splash' },
   reel: { sound: 'reelTick' },
   catch: { sound: 'found', rank: 'rare' },
+  findRare: { sound: 'found', rank: 'rare' },
+  findUltra: { sound: 'found', rank: 'ultra_rare' },
   click: { sound: 'click' },
   confirm: { sound: 'confirm' },
   uiOpen: { sound: 'uiOpen' },

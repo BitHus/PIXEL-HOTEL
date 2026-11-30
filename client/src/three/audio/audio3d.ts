@@ -3,11 +3,12 @@
 // (mapping: audioMap3d.ts, pure + tested). The audio context starts on the first tap or key (browser autoplay rules) and sleeps in a hidden tab.
 // Settings: the device prefs of the 2D game (api/prefs.ts: sound, volume, musicVolume), shown in the 3D More menu (mountSettings).
 // HOOK FOR MINE / CRYPT: audio3d.setPlace('mine') / audio3d.setPlace('crypt') when that place opens; audio3d.sfx(...) for events.
-import type { BlockResult, TavernClientEvent } from '@pixel-hotel/shared';
+import type { BlockResult, Rank, TavernClientEvent } from '@pixel-hotel/shared';
 import { loadPrefs, savePrefs, type Prefs } from '../../api/prefs.ts';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { reelTickPitch, reelTickStep } from '../../lakeside/lakeFeel.ts';
 import { Sound } from '../../audio/sound.ts';
+import { findEffectsOn, setFindEffects, setFindSound } from '../../ui/findMoment.ts';
 import { blockSfx, fishSfx, musicFor3d, SFX3D, STEP_EVERY_S, tavernSfx, type Sfx3d } from './audioMap3d.ts';
 
 class Audio3d {
@@ -27,6 +28,7 @@ class Audio3d {
     const p = this.prefs;
     this.sound = new Sound(p.sound, p.volume, p.musicVolume);
     this.sound.listenForFirstTap();
+    setFindSound((r) => this.find(r));
     // Every button in the HTML UI clicks; a confirm (buy, build) chimes.
     document.addEventListener('click', (e) => {
       const b = e.target instanceof Element ? e.target.closest('button') : null;
@@ -74,6 +76,18 @@ class Audio3d {
   block(kind: BlockResult['kind']): void {
     const s = blockSfx(kind);
     if (s) this.sfx(s);
+  }
+
+  /** FIND MOMENT chime (ui/findMoment.ts): rare = a soft ping, ultra rare = a brighter two-note ping, legendary = a rising run. */
+  find(rank: Rank): void {
+    if (rank === 'rare') this.sfx('findRare');
+    else if (rank === 'ultra_rare') {
+      this.sfx('findUltra');
+      this.tune([[1175, 70], [1568, 130]]);
+    } else if (rank === 'legendary') {
+      this.sfx('findUltra');
+      this.tune([[784, 70], [988, 70], [1175, 70], [1568, 80], [1976, 90], [2349, 260]]);
+    }
   }
 
   /** A fishing event (lakePlay3d). */
@@ -148,8 +162,20 @@ class Audio3d {
       row.append(input);
       return row;
     };
+    const finds = document.createElement('button');
+    finds.type = 'button';
+    finds.className = 'btn small';
+    const findLabel = (): void => {
+      finds.textContent = findEffectsOn() ? 'Find effects: on' : 'Find effects: off';
+    };
+    findLabel();
+    finds.addEventListener('click', () => {
+      setFindEffects(!findEffectsOn());
+      findLabel();
+    });
     box.append(
       toggle,
+      finds,
       slider('Effects', p.volume, (v) => {
         p.volume = v;
         this.sound?.setVolume(v);

@@ -137,7 +137,7 @@ export function setupLake3d(h: Lake3dHooks) {
       t.fall = FALL_MS;
       for (const [id, qty] of Object.entries(r.loot ?? {}) as [MaterialId, number][]) {
         const m = getMaterialType(id);
-        if (m.rank !== 'common') toast(`${m.name}! (${RANK_NAMES[m.rank]})`);
+        if (m.rank !== 'common') toast([{ name: m.name, rank: m.rank }, `! (${RANK_NAMES[m.rank]})`]);
         else if (qty > 0 && id !== 'wood') toast(`+${qty} ${m.name}`);
       }
       h.afterChange();
@@ -300,7 +300,7 @@ export function setupLake3d(h: Lake3dHooks) {
     if (caught) {
       const type = getCatchType(caught.id);
       const size = caught.cm !== null ? ` ${caught.cm} cm` : '';
-      toast(`Caught: ${type.name}${size}${caught.record && caught.cm !== null ? ' (a new record!)' : ''}`);
+      toast(['Caught: ', { name: type.name, rank: caught.rank }, `${size}${caught.record && caught.cm !== null ? ' (a new record!)' : ''}`]);
       me.c.gesture('cheer', 900);
       audio3d.sfx('catch');
       if (type.kind === 'fish') show.show({ id: caught.id, rank: caught.rank, cm: caught.cm, record: caught.record });

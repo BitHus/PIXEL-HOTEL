@@ -15,7 +15,7 @@ import { createInfoPanel, ROOM_NAMES } from '../ui/infoPanel.ts';
 import { createGainPopups } from '../ui/gainPopups.ts';
 import { createGemFly } from '../ui/gemFly.ts';
 import { createChatBubbles } from '../ui/chatBubbles.ts';
-import { createToast, toastKind, type Toast, type ToastAction } from '../ui/toast.ts';
+import { createToast, toastKind, toastPlain, type Toast, type ToastAction, type ToastText } from '../ui/toast.ts';
 import { iconButton } from '../ui/dom.ts';
 import { createHintBox } from '../ui/hintBox.ts';
 import { createHudIdle } from '../ui/hudIdle.ts';
@@ -33,8 +33,8 @@ export async function setupUiShell(g: G3) {
   });
   // AU-2: a refused action (a crimson 'warn' toast) gives the soft error sound.
   const toast: Toast = Object.assign(
-    (text: string, action?: ToastAction): void => {
-      if (toastKind(text).tone === 'warn') sound.play('error');
+    (text: ToastText, action?: ToastAction): void => {
+      if (toastKind(toastPlain(text)).tone === 'warn') sound.play('error');
       toastBase(text, action);
     },
     { clear: toastBase.clear },

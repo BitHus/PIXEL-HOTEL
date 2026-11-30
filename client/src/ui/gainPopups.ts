@@ -4,11 +4,12 @@
 // Rendering only: the numbers come from the API. A real-time age (performance.now()), so a hidden
 // page never piles popups up. Settings "Popups" switches them off.
 
-import { GEMS_GAIN_ID, GOLD_GAIN_ID, POPUP_MAX, POPUP_MS, getFurnitureType, getMaterialType, isMaterialId, sparkles, type Gain, type GainList, type Point } from '@pixel-hotel/shared';
+import { GEMS_GAIN_ID, GOLD_GAIN_ID, POPUP_MAX, POPUP_MS, RANKS, getFurnitureType, getMaterialType, isMaterialId, sparkles, type Gain, type GainList, type Point, type Rank } from '@pixel-hotel/shared';
 import { el } from './dom.ts';
 import { gainIconUrl } from './itemIcon.ts';
 import { rankClassOf } from './rank.ts';
 import { markRarity } from './rarity.ts';
+import { findEffectsOn, findMoment, spawnBurst } from './findMoment.ts';
 import { bigFind, isBigFind, rarityNameEl } from './rarityName.ts';
 import { gemIconName, goldIconName } from './pixelIconsCurrency.ts';
 import { pixelIconUrl } from './pixelIcons.ts';
@@ -72,6 +73,8 @@ export function createGainPopups(parent: HTMLElement, enabled: boolean): GainPop
   let on = enabled;
   let queue: Gain[] = [];
   let shown: Shown[] = [];
+  /** A find burst waits for the next update(), which knows where the head is. */
+  let pendingBurst: Rank | null = null;
 
   const fill = (now: number): void => {
     while (shown.length < POPUP_MAX && queue.length > 0) {
@@ -85,12 +88,19 @@ export function createGainPopups(parent: HTMLElement, enabled: boolean): GainPop
 
   return {
     show(gains) {
-      if (!on || document.hidden) return;
+      if (document.hidden) return;
+      const items = gains.filter((g) => g.count > 0 && g.itemId !== GEMS_GAIN_ID && g.itemId !== GOLD_GAIN_ID);
+      const rankIx = (r: Rank): number => RANKS.indexOf(r);
+      // FIND MOMENT (ui/findMoment.ts): one place for every source (break, harvest, chest, catch, pack): the best rank among the items.
+      const top = items.reduce<Rank>((b, g) => (rankIx(g.rank) > rankIx(b) ? g.rank : b), 'common');
+      const burst = findMoment(top);
+      if (burst) pendingBurst = burst;
+      if (!on) return;
       queue.push(...gains.filter((g) => g.count > 0));
-      // BIG FIND banner for the best new find (ultra rare / legendary), rate limited, never blocks input.
-      const best = gains.filter((g) => g.count > 0 && isBigFind(g.rank) && g.itemId !== GEMS_GAIN_ID && g.itemId !== GOLD_GAIN_ID).sort((a, b) => (a.rank === 'legendary' ? 0 : 1) - (b.rank === 'legendary' ? 0 : 1))[0];
+      // BIG FIND banner for a legendary find, rate limited, never blocks input.
+      const best = items.find((g) => isBigFind(g.rank));
       const bn = best ? gainName(best.itemId) : null;
-      if (best && bn) bigFind(parent, bn, best.rank);
+      if (best && bn && findEffectsOn()) bigFind(parent, bn, best.rank);
     },
     enabled() {
       return on;
@@ -110,7 +120,14 @@ export function createGainPopups(parent: HTMLElement, enabled: boolean): GainPop
       shown = shown.filter((s) => now - s.born < POPUP_MS);
       fill(now);
       layer.hidden = head === null;
-      if (!head) return;
+      if (!head) {
+        pendingBurst = null;
+        return;
+      }
+      if (pendingBurst) {
+        spawnBurst(layer, { x: head.x, y: head.y - 30 }, pendingBurst);
+        pendingBurst = null;
+      }
       // One row, centred above the head, rising a little while it lives; chips side by side.
       // Keep clear of the hotbar and its name plate at the bottom edge (--bar-h).
       const barH = parseFloat(getComputedStyle(layer).getPropertyValue('--bar-h')) || 62;

@@ -12,6 +12,7 @@ import '../ui/close.css';
 import '../ui/declutter.css';
 import '../ui/ob3.css';
 import '../ui/rarity.css';
+import { findSlowScale } from '../ui/findMoment.ts';
 import '../ui/stashPanel.css';
 import * as THREE from 'three';
 import { BUILD_CELL, MINE_UNLOCK_LEVEL, type FurnitureItem, type Room } from '@pixel-hotel/shared';
@@ -492,7 +493,8 @@ async function start(): Promise<void> {
   let last = performance.now();
   let t = 0;
   stage.renderer.setAnimationLoop((now: number) => {
-    const dt = frameDt(now, last);
+    // FIND MOMENT: a legendary find slows the room's animation for 0.25 s (draw only; the mine and crypt run at full speed).
+    const dt = frameDt(now, last) * (mine.active || crypt.active ? 1 : findSlowScale(now));
     last = now;
     t += dt;
     // In the mine its own scene and camera draw (mine/mine3d.ts); the room waits behind it.
