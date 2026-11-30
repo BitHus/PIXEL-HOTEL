@@ -251,6 +251,8 @@ export interface MaterialType {
   icon: Icon;
   rank: Rank;
   group: MaterialGroup;
+  /** ROOM DROPS: true = this item can never be dropped on the ground (untradeable). Set for nothing yet. */
+  noDrop?: boolean;
 }
 
 /** One thing: a unit of a material, or one furniture item (a drawn item in the hand, a hop, an icon). */
@@ -324,6 +326,9 @@ export type LedgerReason =
   | 'buy_gold'
   // ECON-1: the SAVE 45 migration turned old gold (and old gems x4) into gems.
   | 'econ_migrate'
+  // ROOM DROPS (30 Nov): a ground drop taken into the bag (by the magnet, or back to the bag when its life ends), and a player's own drop out of the bag.
+  | 'pickup'
+  | 'drop'
   | 'debug';
 
 export interface LedgerEntry {

@@ -30,6 +30,14 @@ import {
   type SeedId,
   type Avatar,
   type GameState,
+  type MaterialId,
+  type DropItemReply,
+  type RoomDropsView,
+  dropItem,
+  roomDropsHere,
+  roomDropsOf,
+  stepRoomDrops,
+  SHOP_TICK_MS,
 } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from './localGameAPI.ts';
 
@@ -47,7 +55,7 @@ export const blocksFarmApi = {
     const room = h.room();
     const me = h.avatarNow();
     const now = h.now();
-    const res = hitBlock(h.state, room.id, c, r, now, h.lastBlockHitAt, h.rng, me);
+    const res = hitBlock(h.state, room.id, c, r, now, h.lastBlockHitAt, h.rng, me, undefined, h.groundDrops(room.kind));
     if (!res.ok) return res.problem === 'reach' ? h.walkCloser(me, c, r) : { kind: 'refused', problem: res.problem };
     h.lastBlockHitAt = now;
     if (res.kind === 'cracked') {
@@ -80,7 +88,7 @@ export const blocksFarmApi = {
     const room = h.room();
     const me = h.avatarNow();
     const now = h.now();
-    const res = hitPlant(h.state, room.id, c, r, now, h.lastBlockHitAt, h.rng, me);
+    const res = hitPlant(h.state, room.id, c, r, now, h.lastBlockHitAt, h.rng, me, h.groundDrops(room.kind));
     if (!res.ok) {
       if (res.problem === 'reach') return h.walkCloser(me, c, r);
       if (res.problem === 'unripe') return { kind: 'unripe', c, r, leftMs: res.leftMs ?? 0 };
@@ -124,6 +132,34 @@ export const blocksFarmApi = {
     const at = h.now();
     const counts = room ? farmCounts(room, at) : { ripe: 0, growing: 0, free: 0 };
     return { roomId: h.state.player.farmRoomId, level: (room?.level ?? 1) as RoomLevel, ...counts, at };
+  },
+
+  /**
+   * ROOM DROPS: one step of the ground drops in the room you are in (the time since the last step, at most 1 s, else one tick), with the
+   * avatar where the walk has it now. Saved only when something went in the bag (positions are not worth a save every tick).
+   */
+  async stepRoomDrops(h: LocalGameAPI): Promise<RoomDropsView> {
+    const now = h.now();
+    const room = h.room();
+    const was = h.dropsStepAt;
+    h.dropsStepAt = now;
+    const dt = was === null ? SHOP_TICK_MS : Math.max(0, Math.min(1000, now - was));
+    const me = h.avatarNow();
+    const before = h.state;
+    const r = stepRoomDrops(before, room.id, { x: me.x, y: me.y }, dt, now);
+    if (r.picked.length > 0 || r.banked.length > 0 || r.full.length > 0) h.commit(r.state);
+    else h.state = r.state;
+    const gains = r.picked.length > 0 || r.banked.length > 0 ? gainsSince(before, h.state) : [];
+    return { roomId: room.id, drops: [...roomDropsOf(h.roomById(room.id) ?? room)], picked: r.picked, gains, bagFull: r.full.length > 0, banked: r.banked };
+  },
+
+  /** ROOM DROPS: the player drops qty of a bag material at the avatar's feet. */
+  async dropItem(h: LocalGameAPI, id: MaterialId, qty: number): Promise<DropItemReply> {
+    const me = h.avatarNow();
+    const r = dropItem(h.state, id, qty, { x: me.x, y: me.y }, h.now(), h.groundDrops(h.room().kind));
+    if (!r.ok) return r;
+    h.commit(r.state);
+    return { ok: true, drop: r.drop };
   },
 
   /** A block cell is out of reach: walk to a spot near it; the client asks again on arrival. */

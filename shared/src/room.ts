@@ -25,6 +25,7 @@ import {
 } from './config.ts';
 import type { BlockCell } from './blockTypes.ts';
 import type { Point, Rect, SeedId } from './types.ts';
+import type { RoomDrop } from './roomDrops.ts';
 
 /** The hotel room, the shop, the farm (step 9b) and the lakeside (step 9f). */
 export type RoomKind = 'hotel' | 'shop' | 'farm' | 'lakeside' | 'cellar';
@@ -67,6 +68,8 @@ export interface Room {
    * only saves older than 42 have that, and the 41 -> 42 migration turns them (kitchenAbove.ts).
    */
   annexAbove?: boolean;
+  /** ROOM DROPS (SAVE 46): items lying on the floor (roomDrops.ts). Absent = none (rooms made since 46 may leave it out). */
+  drops?: RoomDrop[];
 }
 
 /** One level of a shape as it is stored: rectangles in CELLS, and the door's x as a cell boundary. */

@@ -22,7 +22,8 @@ import {
   type GameAPI, type GameState, type Inventory, type ItemsResult, type NavGrid, type PlaceAt, type PlacingSession,
   type Player, type Point, type Rect, type Room, type RoomState, type SitResult,
 } from '@pixel-hotel/shared';
-import type { ActiveEmote, UseResult } from '@pixel-hotel/shared';
+import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind } from '@pixel-hotel/shared';
+import { roomDropsHere, ROOM_DROPS_ENABLED } from '@pixel-hotel/shared';
 import type { SaveStorage } from './saveStorage.ts';
 import { type SaveResult, type TavernTask, type WalkState } from './apiShared.ts';
 import { walkApi } from './walkApi.ts';
@@ -257,6 +258,14 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async hitPlant(c: number, r: number): Promise<BlockResult> { return blocksFarmApi.hitPlant(this, c, r); }
   async spliceSeed(c: number, r: number, seed: SeedId): Promise<BlockResult> { return blocksFarmApi.spliceSeed(this, c, r, seed); }
   async previewSplice(c: number, r: number, seed: SeedId): Promise<SplicePreview> { return blocksFarmApi.previewSplice(this, c, r, seed); }
+  async stepRoomDrops(): Promise<RoomDropsView> { return blocksFarmApi.stepRoomDrops(this); }
+  async dropItem(id: MaterialId, qty: number): Promise<DropItemReply> { return blocksFarmApi.dropItem(this, id, qty); }
+  /** ROOM DROPS: overrides config ROOM_DROPS_ENABLED for this API (undefined = the config; tests of the old straight-to-bag flow set false). */
+  roomDrops: boolean | undefined = undefined;
+  /** The clock of the last room drops step (not saved). */
+  dropsStepAt: number | null = null;
+  /** True when breaks in a room of this kind pop ground drops. */
+  groundDrops(kind: RoomKind): boolean { return roomDropsHere(kind, this.roomDrops ?? ROOM_DROPS_ENABLED); }
   async openPack(packId: string): Promise<PackOpenResult | null> { return packsApi.openPack(this, packId); }
   async buyHat(hatId: string): Promise<boolean> { return packsApi.buyHat(this, hatId); }
   async emote(kind: string): Promise<ActiveEmote | null> { return roomsApi.emote(this, kind); }

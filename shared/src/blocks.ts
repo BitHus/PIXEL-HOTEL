@@ -20,6 +20,7 @@ import { seatKey, tavernSeats } from './tavern.ts';
 import type { GameState } from './gameState.ts';
 import { blockGemDrop } from './gems.ts';
 import { applyChange } from './ledger.ts';
+import { popBreakDrops } from './roomDrops.ts';
 import { blockInCell, blockKey, blockStack, cellOf, cellOnFloor, cellRectOf, doorZoneRect, plantInCell, rectsOverlap, type Room, type RoomKind } from './room.ts';
 import type { FurnitureItem, MaterialId, Point, Rect, Rng } from './types.ts';
 
@@ -250,7 +251,7 @@ export type HitBlockResult =
  * One punch at the block in a cell. Needs the room's owner, a block there and reach; refused with
  * 'cooldown' (nothing changes) when the last punch (lastHitAt) was under BLOCK_HIT_COOLDOWN_MS ago.
  * The last block hit counts hardness hits; the block breaks and its drops go through the ledger
- * (reason 'block_break').
+ * (reason 'block_break'). `ground` (ROOM DROPS): the materials pop out as ground drops instead of going in the bag.
  */
 export function hitBlock(
   state: GameState,
@@ -262,6 +263,7 @@ export function hitBlock(
   rng: Rng,
   from: Point | null,
   lookup: BlockLookup = getBlockType,
+  ground = false,
 ): HitBlockResult {
   const room = roomOf(state, roomId);
   if (!room || room.ownerId !== state.player.id) return { ok: false, problem: 'not_owner' };
@@ -282,9 +284,12 @@ export function hitBlock(
   const rest = stackPop(blockStack(room, c, r)); // ST1: only the TOP block breaks
   if (rest.length > 0) blocks[key] = rest;
   else delete blocks[key];
-  const paid = applyChange(state, { reason: 'block_break', ...(Object.keys(drops.materials).length > 0 ? { materials: drops.materials } : {}), ...(drops.gems > 0 ? { gems: drops.gems } : {}), note: `${type.id}@${key}` }, at);
+  // ROOM DROPS: with `ground` the materials pop out on the floor (roomDrops.ts; they enter the bag at pickup), the entry keeps the gems.
+  const inBag = !ground && Object.keys(drops.materials).length > 0;
+  const paid = applyChange(state, { reason: 'block_break', ...(inBag ? { materials: drops.materials } : {}), ...(drops.gems > 0 ? { gems: drops.gems } : {}), note: `${type.id}@${key}` }, at);
   if (!paid) return { ok: false, problem: 'no_block' };
-  return { ok: true, kind: 'broken', state: withRoom(paid, { ...room, blocks }), drops };
+  const broken = withRoom(paid, { ...room, blocks });
+  return { ok: true, kind: 'broken', state: ground ? popBreakDrops(broken, roomId, c, r, drops.materials, 'block_break', at) : broken, drops };
 }
 
 /** Every block (each level of a stack) of a room whose cell overlaps a rectangle (for the door zone after an upgrade). */

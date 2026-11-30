@@ -1,0 +1,260 @@
+// ROOM DROPS (owner 30 Nov; docs/RESEARCH-DROPS-RARITY.md ideas 1, 6, 8; NOTES ROOM DROPS): ground items in the hotel, tavern and farm.
+// A broken block or a harvested plant pops its items out on the floor (by 'break'), and the player can drop bag materials at their
+// feet (by 'player'). The magnet, the pop and the touch are the OB-8 mine/crypt drops (drops.ts stepDrops); this file adds what a
+// room needs: saved drops (Room.drops), unique ids (GameState.nextUid), the ledger, the life (DROP_LIFE_MS, then back to the bag,
+// never deleted), the per-room cap (ROOM_DROP_CAP: more merge into the nearest pile of the same item) and the dropper's own delay.
+//
+// COUNTING ONCE: the break or harvest keeps its own ledger entry (reason 'block_break' / 'harvest' / 'splice', with the gems and the
+// note, WITHOUT the materials), so the quests (one entry = one break) count exactly as before, at the break. The items enter the bag
+// later in ONE 'pickup' entry per drop (magnet, life end or overflow): the Book counts them there, once. A player's own drop leaves the
+// bag in a 'drop' entry (the same state change that creates it) and comes back in a 'pickup' entry marked notFound (no Book count).
+// Pure: time is passed in, no rng (the landing spot is a hash of the id).
+
+import { BUILD_CELL, DROP_LIFE_MS, DROP_OWNER_DELAY_MS, ROOM_DROP_CAP, ROOM_DROPS_ENABLED } from './config.ts';
+import { scatterArc, stepDrops, type Drop, type DropItem } from './drops.ts';
+import type { GameState } from './gameState.ts';
+import { applyChange } from './ledger.ts';
+import { getMaterialType, isMaterialId } from './materials.ts';
+import { rankOf } from './ranks.ts';
+import type { Room, RoomKind } from './room.ts';
+import { bagSlotsOf, bonusesOf } from './skillRules.ts';
+import type { LedgerReason, MaterialId, Point } from './types.ts';
+
+export type RoomDropBy = 'break' | 'player';
+
+/** A drop lying in a room (saved with the room). x, y are room px; ageMs only drives the pop and the magnet. */
+export interface RoomDrop extends Drop {
+  item: MaterialId;
+  by: RoomDropBy;
+  /** The ledger reason of what made it: 'block_break', 'harvest' or 'splice' for a break, 'drop' for a player drop (the pickup note names it). */
+  from: LedgerReason;
+  /** When it was made (ms). At at + DROP_LIFE_MS it goes back to the bag. */
+  at: number;
+  /** A player drop: its dropper cannot take it back before this (ms). */
+  ownerPickupAt?: number;
+}
+
+export type DropProblem = 'off' | 'no_room' | 'not_material' | 'no_drop' | 'bad_qty' | 'not_enough' | 'room_full';
+
+/** The room kinds where breaks pop ground drops and the player can drop things (blocks and plants live only here). */
+export const ROOM_DROP_KINDS: readonly RoomKind[] = ['hotel', 'shop', 'farm'];
+
+/** True when breaks in this room pop ground drops (the kill switch and the room kind). */
+export const roomDropsHere = (kind: RoomKind, enabled: boolean = ROOM_DROPS_ENABLED): boolean => enabled && ROOM_DROP_KINDS.includes(kind);
+
+export const roomDropsOf = (room: Room): readonly RoomDrop[] => room.drops ?? [];
+
+/** True when an item may be dropped on the ground: a known material without the noDrop flag (untradeable). */
+export function canDropItem(id: string): boolean {
+  return isMaterialId(id) && getMaterialType(id).noDrop !== true;
+}
+
+/**
+ * True when the bag can take this item: it already holds some (it stacks), or the materials tab still has a free slot
+ * (bagSlotsOf). A drop the bag cannot take stays on the floor ("Bag full") until its life ends; then it goes in anyway.
+ */
+export function bagHasRoomFor(state: GameState, item: MaterialId): boolean {
+  const m = state.player.materials;
+  if ((m[item] ?? 0) > 0) return true;
+  return Object.values(m).filter((n) => (n ?? 0) > 0).length < bagSlotsOf(bonusesOf(state.player));
+}
+
+const withDrops = (state: GameState, roomId: number, drops: RoomDrop[]): GameState => ({
+  ...state,
+  rooms: state.rooms.map((r) => (r.id === roomId ? { ...r, drops } : r)),
+});
+
+/**
+ * Puts items on the floor of a room at a point (each item one drop on the OB-8 pop arc; ids from GameState.nextUid). Past ROOM_DROP_CAP
+ * an item merges into the nearest pile of the same item and the same maker (by and from); one with no such pile comes back in `overflow`.
+ */
+export function addRoomDrops(
+  state: GameState,
+  roomId: number,
+  at: Point,
+  items: readonly DropItem[],
+  meta: { by: RoomDropBy; from: LedgerReason; now: number; ownerPickupAt?: number },
+): { state: GameState; overflow: DropItem[]; added: RoomDrop[] } {
+  const room = state.rooms.find((r) => r.id === roomId);
+  const real = items.filter((l) => l.qty >= 1 && isMaterialId(l.item));
+  if (!room || real.length === 0) return { state, overflow: room ? [] : [...real], added: [] };
+  const drops = [...roomDropsOf(room)];
+  let nextUid = state.nextUid;
+  const overflow: DropItem[] = [];
+  const added: RoomDrop[] = [];
+  real.forEach((l, i) => {
+    if (drops.length < ROOM_DROP_CAP) {
+      const id = nextUid++;
+      const v = scatterArc(id, i, real.length);
+      const d: RoomDrop = {
+        id,
+        item: l.item as MaterialId,
+        qty: l.qty,
+        rank: l.rank ?? rankOf(l.item),
+        x: at.x,
+        y: at.y,
+        vx: v.vx,
+        vy: v.vy,
+        ageMs: 0,
+        state: 'pop',
+        by: meta.by,
+        from: meta.from,
+        at: meta.now,
+        ...(meta.ownerPickupAt !== undefined ? { ownerPickupAt: meta.ownerPickupAt } : {}),
+      };
+      drops.push(d);
+      added.push(d);
+      return;
+    }
+    let best = -1;
+    let bestDist = Infinity;
+    drops.forEach((d, j) => {
+      if (d.item !== l.item || d.by !== meta.by || d.from !== meta.from) return;
+      const dist = Math.hypot(d.x - at.x, d.y - at.y);
+      if (dist < bestDist) {
+        best = j;
+        bestDist = dist;
+      }
+    });
+    if (best < 0) {
+      overflow.push(l);
+      return;
+    }
+    const pile = drops[best]!;
+    // The pile lives as long as its newest part; a dropper's delay holds for the newest part too.
+    drops[best] = {
+      ...pile,
+      qty: pile.qty + l.qty,
+      at: Math.max(pile.at, meta.now),
+      full: false,
+      ...(meta.ownerPickupAt !== undefined ? { ownerPickupAt: Math.max(pile.ownerPickupAt ?? 0, meta.ownerPickupAt) } : {}),
+    };
+  });
+  return { state: { ...withDrops(state, roomId, drops), nextUid }, overflow, added };
+}
+
+/** The items of one drop into the bag: ONE 'pickup' ledger entry (a player's own drop is not a new find). Null if the ledger refuses. */
+export function takeRoomDrop(state: GameState, d: Pick<RoomDrop, 'item' | 'qty' | 'by' | 'from'>, now: number, how = 'pickup'): GameState | null {
+  return applyChange(
+    state,
+    {
+      reason: 'pickup',
+      materials: { [d.item]: d.qty },
+      ...(d.by === 'player' ? { notFound: { [d.item]: d.qty } } : {}),
+      note: `${how} ${d.from}`,
+    },
+    now,
+  );
+}
+
+/**
+ * A break or harvest in a room: its materials pop out on the floor at the cell's middle (by 'break', from = the break's reason).
+ * What the cap leaves over goes straight to the bag ('pickup', note 'overflow'), so nothing is lost.
+ */
+export function popBreakDrops(state: GameState, roomId: number, c: number, r: number, materials: Partial<Record<MaterialId, number>>, from: LedgerReason, now: number): GameState {
+  const items: DropItem[] = (Object.entries(materials) as [MaterialId, number][]).filter(([, n]) => n > 0).map(([item, qty]) => ({ item, qty }));
+  if (items.length === 0) return state;
+  const at = { x: (c + 0.5) * BUILD_CELL, y: (r + 0.5) * BUILD_CELL };
+  const res = addRoomDrops(state, roomId, at, items, { by: 'break', from, now });
+  let s = res.state;
+  for (const l of res.overflow) s = takeRoomDrop(s, { item: l.item as MaterialId, qty: l.qty, by: 'break', from }, now, 'overflow') ?? s;
+  return s;
+}
+
+export type DropItemResult = { ok: true; state: GameState; drop: RoomDrop } | { ok: false; problem: DropProblem };
+
+/**
+ * The player drops `qty` of a bag material at their feet in the room they are in (GameAPI dropItem). The items leave the bag ('drop')
+ * in the same state change that puts them on the floor; the dropper's own magnet ignores the drop until now + DROP_OWNER_DELAY_MS.
+ * Refused: drops off, a room without drops, not a material, a noDrop item, a bad amount, fewer in the bag, or a full room with no pile
+ * of the same item to merge into.
+ */
+export function dropItem(state: GameState, item: string, qty: number, feet: Point, now: number, enabled: boolean = ROOM_DROPS_ENABLED): DropItemResult {
+  if (!enabled) return { ok: false, problem: 'off' };
+  const room = state.rooms.find((r) => r.id === state.currentRoomId);
+  if (!room || room.ownerId !== state.player.id || !roomDropsHere(room.kind, enabled)) return { ok: false, problem: 'no_room' };
+  if (!isMaterialId(item)) return { ok: false, problem: 'not_material' };
+  if (!canDropItem(item)) return { ok: false, problem: 'no_drop' };
+  if (!Number.isInteger(qty) || qty < 1) return { ok: false, problem: 'bad_qty' };
+  if ((state.player.materials[item] ?? 0) < qty) return { ok: false, problem: 'not_enough' };
+  const paid = applyChange(state, { reason: 'drop', materials: { [item]: -qty }, note: `drop ${item}` }, now);
+  if (!paid) return { ok: false, problem: 'not_enough' };
+  const res = addRoomDrops(paid, room.id, feet, [{ item, qty }], { by: 'player', from: 'drop', now, ownerPickupAt: now + DROP_OWNER_DELAY_MS });
+  if (res.overflow.length > 0) return { ok: false, problem: 'room_full' };
+  const placed = res.added[0] ?? roomDropsOf(res.state.rooms.find((r) => r.id === room.id)!).find((d) => d.item === item && d.by === 'player');
+  return { ok: true, state: res.state, drop: placed! };
+}
+
+export interface RoomDropsStep {
+  state: GameState;
+  /** Taken by the magnet this step (popups, the fly-in). */
+  picked: RoomDrop[];
+  /** Turned "Bag full" this step (once per drop). */
+  full: RoomDrop[];
+  /** Their life ended: back in the bag (any room). */
+  banked: RoomDrop[];
+}
+
+/** True while the dropper (solo: the player stepping) must not take this drop yet. */
+export const ownerWaits = (d: RoomDrop, now: number): boolean => d.by === 'player' && d.ownerPickupAt !== undefined && now < d.ownerPickupAt;
+
+/**
+ * Ends the life of every drop in every room at now: each goes back to the bag in its own 'pickup' entry (note 'expired'), whatever the bag
+ * holds (nothing is ever lost). The offline catch-up: a room you are not in banks its drops here, the time passed in.
+ */
+export function bankExpiredDrops(state: GameState, now: number): { state: GameState; banked: RoomDrop[] } {
+  let s = state;
+  const banked: RoomDrop[] = [];
+  for (const room of state.rooms) {
+    const list = roomDropsOf(room);
+    if (!list.some((d) => now >= d.at + DROP_LIFE_MS)) continue;
+    const keep: RoomDrop[] = [];
+    for (const d of list) {
+      if (now < d.at + DROP_LIFE_MS) {
+        keep.push(d);
+        continue;
+      }
+      const next = takeRoomDrop(s, d, now, 'expired');
+      if (next) {
+        s = next;
+        banked.push(d);
+      } else keep.push(d);
+    }
+    s = withDrops(s, room.id, keep);
+  }
+  return { state: s, banked };
+}
+
+/**
+ * One step of the drops in a room for dtMs (the clock passed in): pops land, drops near the avatar fly in and go into the bag (one
+ * 'pickup' entry each; a full bag leaves them lying, reported once in `full`), the dropper's own drops wait for ownerPickupAt, and every
+ * drop whose life ended (in any room) goes back to the bag.
+ */
+export function stepRoomDrops(state: GameState, roomId: number, avatar: Point, dtMs: number, now: number): RoomDropsStep {
+  const room = state.rooms.find((r) => r.id === roomId);
+  let s = state;
+  const picked: RoomDrop[] = [];
+  const full: RoomDrop[] = [];
+  const list = room ? roomDropsOf(room) : [];
+  if (room && list.length > 0) {
+    const ready = list.filter((d) => !ownerWaits(d, now));
+    const waiting = list.filter((d) => ownerWaits(d, now));
+    const take = (d: Drop): boolean => {
+      const rd = d as RoomDrop;
+      if (!bagHasRoomFor(s, rd.item)) return false;
+      const next = takeRoomDrop(s, rd, now);
+      if (!next) return false;
+      s = next;
+      return true;
+    };
+    const a = stepDrops(ready, avatar, dtMs, take);
+    // The dropper's own drops still land and age, but no magnet reaches them yet.
+    const b = stepDrops(waiting, { x: Infinity, y: Infinity }, dtMs, () => false);
+    picked.push(...(a.picked as RoomDrop[]));
+    full.push(...(a.full as RoomDrop[]));
+    const byId = new Map<number, RoomDrop>([...(a.drops as RoomDrop[]), ...(b.drops as RoomDrop[])].map((d) => [d.id, d]));
+    s = withDrops(s, roomId, list.filter((d) => byId.has(d.id)).map((d) => byId.get(d.id)!));
+  }
+  const exp = bankExpiredDrops(s, now);
+  return { state: exp.state, picked, full, banked: exp.banked };
+}
