@@ -50,6 +50,11 @@ class Audio3d {
     this.sound?.play(s.sound, s.rank ?? 'common', pitch ?? s.pitch ?? 0);
   }
 
+  /** A short tune of [Hz, ms] notes (a music box, the bard's stool; 2D Sound.playTune). */
+  tune(notes: readonly (readonly [number, number])[]): void {
+    this.sound?.playTune(notes);
+  }
+
   /** The title Play: a short shower of coins. */
   coinBurst(): void {
     for (let i = 0; i < 6; i++) window.setTimeout(() => this.sfx('titleCoins', 0.2 + i * 0.12), 40 + i * 85);
