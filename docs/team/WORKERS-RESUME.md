@@ -23,3 +23,10 @@ LIVE = c24c3b3: dungeon + mine feel fixes (check exit 0 on a clean copy, 2892 te
 
 ## OWNER OPEN
 Blocky character variant (A/B/C) and monsters OK? Tavern questions (docs/PLAN-TAVERN-DEEP.md; manager recommends yes to all, but NO extra pay for the tavern night). Seed pack price = brake (up when plentiful)? Items earned in solo play: tradeable later or not? Voxel controls feedback. PLAN-CONTROLS-MOBS 6 questions; PLAN-ONE-WORLD questions; candy furniture values; Midwinter Lights on 15 Dec thin version or next year; server deploy SAVE 45.
+
+## FOR THE PC WORKERS (cloud 30 Nov late: what the cloud cannot do; the cloud did the rest)
+Cloud has no Aseprite, no PixelLab, no real phone, no deploy. Left for the PC (plan: docs/PLAN-HUD-TUTORIAL-REDO.md, audit: docs/ICON-AUDIT.md once merged):
+1. ARTIST (Aseprite + PixelLab, report the generation count): take the owner-approved style-lock sheet (docs/art-sheets/ui-icons-stylelock.png; the owner must OK it first), then redo every icon marked 'redo' in docs/ICON-AUDIT.md, incl. pickaxe, sword, axe, rod, shield, Build and Worlds. Drop PNGs in client/src/assets/ui/icons/ (a PNG wins over the code map). One uniform family.
+2. TESTER (the ONE tester): after the merge, check at 360x780 + 1280x800 that the Menu button has one disc only and glyphs look centred; later the forced tutorial steps 1-4 on a real phone.
+3. CODER (after the owner answers the 4 questions in the plan): C2 forced steps + highlight3d + thirsty traveller, C3 pinned guide button (shared/src/guideV2.ts rules exist from C1).
+4. MANAGER: merge origin/ccr-ccd88d5a-9yz3c6, npm run check, deploy.
