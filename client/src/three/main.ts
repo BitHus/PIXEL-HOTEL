@@ -57,6 +57,12 @@ const AV_PAD = 0.7;
 /** How long after an outdoor arrival frame the camera does not follow the avatar (its arrival step). */
 const ARRIVAL_FOLLOW_HOLD_MS = 600;
 
+/** VS 3 (phone framing): on a phone-size screen (shorter side at most this, CSS px) the rooms never sit below PHONE_ROOM_ZOOM. */
+const PHONE_MAX_SIDE_PX = 500;
+/** Zoom that makes the own avatar about 12% of the screen height (it was about 8% at the fitted 0.56); the camera stays locked on it. */
+const PHONE_ROOM_ZOOM = 1.05;
+const isPhoneSize = (): boolean => Math.min(innerWidth, innerHeight) <= PHONE_MAX_SIDE_PX;
+
 async function start(): Promise<void> {
   const host = document.getElementById('game');
   const ui = document.getElementById('ui');
@@ -88,6 +94,12 @@ async function start(): Promise<void> {
   let walked = false;
   /** RUN 3D-1 #11: no follow until this time (ms, performance.now), so the outdoor arrival frame stays put. */
   let followHoldUntil = 0;
+  /** VS 3: too far out on a phone = close in to PHONE_ROOM_ZOOM and centre on the avatar (the lock takes over from there). */
+  const phoneZoom = (): void => {
+    if (!isPhoneSize() || rig.camera.zoom >= PHONE_ROOM_ZOOM) return;
+    rig.zoomBy(PHONE_ROOM_ZOOM / rig.camera.zoom);
+    rig.jumpTo({ x: me.pos.x / U, z: me.pos.y / U });
+  };
   const frameRoom = (): void => {
     const pts = view.items.flatMap((i) => {
       const c = view.centreOf(i.uid);
@@ -100,6 +112,7 @@ async function start(): Promise<void> {
     }
     if (pts.length === 0) pts.push(new THREE.Vector3(me.pos.x / U, 0, me.pos.y / U));
     rig.frame(pts, freeArea(innerWidth, innerHeight));
+    phoneZoom();
   };
   stage.onResize((w, h) => {
     rig.setSize(w, h);
@@ -270,6 +283,7 @@ async function start(): Promise<void> {
       if (arrive) followHoldUntil = performance.now() + ARRIVAL_FOLLOW_HOLD_MS;
       if (arrive) rig.frame(arrive, freeArea(innerWidth, innerHeight), ARRIVAL_MAX_ZOOM);
       else rig.jumpTo({ x: me.pos.x / U, z: me.pos.y / U });
+      phoneZoom();
       await inventory.refresh();
       await roomPanel.refresh();
     },

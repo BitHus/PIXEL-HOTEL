@@ -4,7 +4,7 @@
 // PlantLayer3d: instanced). Every change is a GameAPI call; nothing here decides what is allowed (the problems only pick the toast).
 import * as THREE from 'three';
 import {
-  blockInCell, blockProblem, blockStack, blockTapAction, cellOf, getBlockType, getClothing, isSeedId, plantInCell, plantProblem,
+  blockInCell, blockProblem, blockStack, blockTapAction, cellOf, getBlockType, getClothing, inReach, isSeedId, plantInCell, plantProblem,
   spliceNeedsAsk, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
@@ -189,26 +189,81 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
   });
   let lineCell = '';
 
-  // ---------- The ghost of the selected block (mouse hover) ----------
-  const ghostMat = new THREE.MeshBasicMaterial({ color: 0x63c74d, transparent: true, opacity: 0.35, depthWrite: false });
-  const ghost = new THREE.Mesh(new THREE.BoxGeometry(BLOCK_W, BLOCK_H, BLOCK_W), ghostMat);
+  // ---------- TARGET GHOST (VS 1): the exact cell a tap or hold would act on ----------
+  // One reusable group (a translucent box + a solid outline + a dashed outline). In reach: bright, solid outline. Out of reach (the avatar
+  // would walk closer first): dim, dashed, grey. PC: on hover with something selected; touch: while the finger is down.
+  const ghost = new THREE.Group();
+  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+  const fillMat = new THREE.MeshBasicMaterial({ color: 0x63c74d, transparent: true, opacity: 0.35, depthWrite: false });
+  const edgeGeo = new THREE.EdgesGeometry(boxGeo);
+  const solidMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 });
+  const dashMat = new THREE.LineDashedMaterial({ color: 0xc0cbdc, transparent: true, opacity: 0.55, dashSize: 0.12, gapSize: 0.1 });
+  const solidLines = new THREE.LineSegments(edgeGeo, solidMat);
+  const dashLines = new THREE.LineSegments(edgeGeo, dashMat);
+  dashLines.computeLineDistances();
+  for (const o of [new THREE.Mesh(boxGeo, fillMat), solidLines, dashLines]) {
+    o.renderOrder = 5;
+    ghost.add(o);
+  }
   ghost.visible = false;
   h.parent.add(ghost);
-  h.canvas.addEventListener('pointermove', (e) => {
-    if (e.pointerType !== 'mouse') return;
-    const at = selected !== null && room && room.kind !== 'lakeside' && !h.busy() ? cellAt({ x: e.clientX, y: e.clientY }) : null;
-    if (!at || !room || selected === null || (at.on !== 'floor' && !stackTap(at.c, at.r) && !seedOnBlock(at.c, at.r))) {
+  /** The screen point being aimed at (hover or finger down), or null. */
+  let aim: Screen | null = null;
+  let aimTouch = false;
+  const GHOST_PLACE = 0x63c74d;
+  const GHOST_BAD = 0xe43b44;
+  const GHOST_PUNCH = 0xfeae34;
+
+  /** What the ghost shows for the cell under the pointer: place / plant / stack on it, or punch what is there. */
+  const ghostAt = (s: Screen): { c: number; r: number; color: number; punch: boolean } | null => {
+    if (!room || room.kind === 'lakeside' || h.busy()) return null;
+    const at = cellAt(s);
+    if (!at) return null;
+    const { c, r } = at;
+    const hasBlock = blockInCell(room, c, r) !== null;
+    const hasPlant = plantInCell(room, c, r) !== null;
+    if (selected !== null && (at.on === 'floor' || stackTap(c, r) || seedOnBlock(c, r))) {
+      if (at.on === 'floor' && (hasBlock || hasPlant)) return null;
+      return { c, r, color: problemOf(c, r, []) === null ? GHOST_PLACE : GHOST_BAD, punch: false };
+    }
+    if (at.on !== 'floor' && (hasBlock || hasPlant) && (aimTouch || selected !== null)) return { c, r, color: GHOST_PUNCH, punch: true };
+    return null;
+  };
+  const updateGhost = (): void => {
+    const g = aim && room ? ghostAt(aim) : null;
+    if (!g || !room) {
       ghost.visible = false;
       return;
     }
-    const seed = isSeedId(selected);
-    const ok = problemOf(at.c, at.r, []) === null;
-    ghostMat.color.set(ok ? 0x63c74d : 0xe43b44);
-    const sy = seed ? 0.1 : 1;
-    ghost.scale.set(seed ? 0.7 : 1, sy, seed ? 0.7 : 1);
-    ghost.position.set(at.c + 0.5, cellTop(room, at.c, at.r) + (BLOCK_H * sy) / 2 + 0.005, at.r + 0.5);
+    const seed = selected !== null && isSeedId(selected) && !g.punch;
+    const hasBlock = blockInCell(room, g.c, g.r) !== null;
+    const top = cellTop(room, g.c, g.r);
+    const sw = g.punch ? 1.02 : seed ? 0.7 : 1;
+    const sy = g.punch ? (hasBlock ? BLOCK_H * 1.02 : 0.8) : (seed ? 0.1 : 1) * BLOCK_H;
+    ghost.scale.set(sw * BLOCK_W, sy, sw * BLOCK_W);
+    // A punch box wraps the top block (or the plant); a place box sits on the cell top.
+    ghost.position.set(g.c + 0.5, g.punch ? top - (hasBlock ? BLOCK_H / 2 : -sy / 2) : top + sy / 2 + 0.005, g.r + 0.5);
+    const near = inReach(me.pos, g.c, g.r);
+    fillMat.color.set(g.color);
+    fillMat.opacity = near ? 0.35 : 0.1;
+    solidLines.visible = near;
+    dashLines.visible = !near;
     ghost.visible = true;
+  };
+  h.canvas.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'mouse') aim = selected !== null ? { x: e.clientX, y: e.clientY } : null;
+    else if (aim) aim = { x: e.clientX, y: e.clientY };
   });
+  h.canvas.addEventListener('pointerdown', (e) => {
+    aimTouch = e.pointerType !== 'mouse';
+    aim = { x: e.clientX, y: e.clientY };
+  });
+  const aimEnd = (e: PointerEvent): void => {
+    if (e.pointerType !== 'mouse') aim = null;
+  };
+  h.canvas.addEventListener('pointerup', aimEnd);
+  h.canvas.addEventListener('pointercancel', aimEnd);
+  h.canvas.addEventListener('pointerleave', () => (aim = null));
 
   function setRoom(next: Room): void {
     room = next;
@@ -227,7 +282,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     /** The hotbar picked a block or seed (null = put away). */
     select(id: string | null): boolean {
       selected = id;
-      if (id === null) ghost.visible = false;
+      if (id === null && aim && !aimTouch) aim = null;
       if (id !== null && room?.kind === 'lakeside') toast('Blocks and seeds do not go on the lakeside. Try the farm, the tavern or your room.');
       return true;
     },
@@ -296,6 +351,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     },
     update(dt: number, t: number): void {
       hold.tick();
+      updateGhost();
       const now = Date.now();
       blocks.update(dt, now);
       plants.update(dt, t, now);
