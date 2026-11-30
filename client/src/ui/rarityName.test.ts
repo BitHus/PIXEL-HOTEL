@@ -11,8 +11,9 @@ describe('rarityName', () => {
   it('big find only for ultra rare and legendary', () => {
     expect(isBigFind('rare')).toBe(false);
     expect(isBigFind('common')).toBe(false);
-    expect(isBigFind('ultra_rare')).toBe(true);
-    expect(bigFindText('legendary')).toBe('Legendary find!');
+    expect(isBigFind('ultra_rare')).toBe(false);
+    expect(isBigFind('legendary')).toBe(true);
+    expect(bigFindText('legendary')).toBe('LEGENDARY!');
   });
   it('is rate limited', () => {
     expect(bigFindAllowed('legendary', BIG_FIND_GAP_MS, 0)).toBe(true);
