@@ -1,12 +1,33 @@
 // VOXEL PROTOTYPE: punch feedback. The crack overlay on the block being hit (the game's crack textures, blocks/blockTextures.ts), a
 // little squash of that block, break CHIPS (one instanced mesh, gravity, bounce on the realm) and the face marker for placing.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { crackTexture } from '../three/blocks/blockTextures.ts';
 import type { Rgb } from './mesher.ts';
 import { type Realm, solid } from './world.ts';
 
 const MAX_CHIPS = 48;
 const CHIP_LIFE_S = 0.9;
+const FAR_S = 0.45;
+
+/** The 12 edges of a cell as thin bars in one mesh (GL lines are 1 px: invisible on a phone). Drawn over everything. */
+function cellFrame(color: string, thick: number): THREE.Mesh {
+  const bars: THREE.BufferGeometry[] = [];
+  for (let axis = 0; axis < 3; axis++)
+    for (const a of [-0.5, 0.5])
+      for (const b of [-0.5, 0.5]) {
+        const size = [thick, thick, thick];
+        size[axis] = 1 + thick;
+        const at = [0, 0, 0];
+        at[(axis + 1) % 3] = a;
+        at[(axis + 2) % 3] = b;
+        bars.push(new THREE.BoxGeometry(size[0], size[1], size[2]).translate(at[0]!, at[1]!, at[2]!));
+      }
+  const m = new THREE.Mesh(mergeGeometries(bars), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false, toneMapped: false }));
+  m.renderOrder = 10;
+  m.visible = false;
+  return m;
+}
 
 export class VoxelFx {
   private readonly crack: THREE.Mesh;
@@ -18,6 +39,11 @@ export class VoxelFx {
   private readonly q = new THREE.Quaternion();
   private readonly one = new THREE.Vector3();
   private punchT = -1;
+  /** THE ONE TARGET (yellow) and the red "too far" shake. */
+  private readonly aim = cellFrame('#fee761', 0.06);
+  private readonly far = cellFrame('#e43b44', 0.08);
+  private farAt = { x: 0, y: 0, z: 0 };
+  private farT = -Infinity;
 
   constructor(
     scene: THREE.Scene,
@@ -34,7 +60,19 @@ export class VoxelFx {
     // The face a placed block would go on: a soft ring-square on that face.
     this.marker = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ color: '#fee761', transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
     this.marker.visible = false;
-    scene.add(this.marker);
+    scene.add(this.marker, this.aim, this.far);
+  }
+
+  /** Outlines the one target cell (null = none). */
+  target(c: { x: number; y: number; z: number } | null): void {
+    this.aim.visible = !!c;
+    if (c) this.aim.position.set(c.x + 0.5, c.y + 0.5, c.z + 0.5);
+  }
+
+  /** This cell is out of reach: a red outline that shakes. */
+  tooFar(c: { x: number; y: number; z: number }, t: number): void {
+    this.farAt = { x: c.x + 0.5, y: c.y + 0.5, z: c.z + 0.5 };
+    this.farT = t;
   }
 
   /** Shows the crack on block (x, y, z) at this share of its hits (0 hides it), with a short squash. */
@@ -87,6 +125,12 @@ export class VoxelFx {
     // The squash of a punched block: a quick pulse on the crack box.
     const k = this.punchT < 0 ? 0 : Math.max(0, 1 - (t - this.punchT) / 0.15);
     this.crack.scale.setScalar(1 - k * 0.06);
+    const age = (t - this.farT) / FAR_S;
+    this.far.visible = age >= 0 && age < 1;
+    if (this.far.visible) {
+      const shake = Math.sin(age * Math.PI * 8) * 0.12 * (1 - age);
+      this.far.position.set(this.farAt.x + shake, this.farAt.y, this.farAt.z - shake);
+    }
     for (let i = this.chip.length - 1; i >= 0; i--) {
       const c = this.chip[i]!;
       c.life -= dt;

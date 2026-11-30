@@ -2,19 +2,29 @@
 // A separate page (voxel.html): no save, no GameAPI, no shared/ rules. Wiring only: realm -> chunk meshes, avatar, camera, input, HUD.
 // URL: ?seed=N picks the realm, ?debug shows fps / draw calls, ?noshadow turns the sun shadow off.
 import * as THREE from 'three';
-import { attachInput, type Screen } from '../three/core/input.ts';
+import type { Screen } from '../three/core/input.ts';
 import { type Hit, intentOf, placeCell, placeProblem, punch } from './actions.ts';
 import { VoxelAvatar } from './avatar.ts';
 import { createVoxelCamera } from './camera.ts';
 import { COLORS, CUT_ABOVE, CUT_RADIUS, CUT_START, createChunks } from './chunks.ts';
+import { attachControls } from './controls.ts';
+import { defaultMode, MOVE_MODES, type MoveMode, slid, stickOn, tapDoes, tapWalkOn } from './fingers.ts';
 import { VoxelFx } from './fx.ts';
-import { createHud } from './hud.ts';
+import { createHud, TOOLS } from './hud.ts';
 import { rayBlock } from './mesher.ts';
-import { type Cell, findPath, inReach, standable, standOn, steps } from './path.ts';
-import { DIRT, LAVA, makeRealm, nearLava, STONE, type BlockId } from './world.ts';
+import { bodyCells, groundDir, MOVE_SPEED, moveStep, settle, standCell, type StickVec } from './move.ts';
+import { type Cell, findPath, inReach, standable, standOn } from './path.ts';
+import { Aim, feetCell as cellUnder, punchable, type Target } from './target.ts';
+import { createTouchUi } from './touchUi.ts';
+import { DIRT, LAVA, makeRealm, nearLava, solid, STONE, type BlockId } from './world.ts';
 import './voxel.css';
 
+/** The cooldown a held punch repeats at. */
 const PUNCH_MS = 260;
+/** A placing finger draws at most one block per this long. */
+const PLACE_MS = 130;
+/** Where the "Move with" choice is kept (this browser only). */
+const MODE_KEY = 'pocketbarrel.voxel.move';
 const HOT_EVERY_MS = 900;
 /** A half-broken block heals when it is left alone this long. */
 const CRACK_HEAL_MS = 3000;
@@ -77,8 +87,9 @@ function lavaPools(): Cell[] {
 
 // ---------- Picking ----------
 const raycaster = new THREE.Raycaster();
+/** The cell reach is measured from (the same one the target pick uses). */
 function feetCell(): Cell {
-  return avatar.cell;
+  return cellUnder(avatar.body);
 }
 /** True when block (x, y, z) is cut away (see-through) right now: taps go through it, like the eye does. */
 function cutAway(x: number, y: number, z: number): boolean {
@@ -99,12 +110,15 @@ function pick(at: Screen): Hit | null {
 
 // ---------- Walking ----------
 let walkGoalKey = '';
-function walkTo(hit: Hit, then: (() => void) | null = null, near: Cell | null = null): void {
-  const from = avatar.next;
-  const goal = near ?? standOn(realm, hit) ?? { x: hit.x + hit.n[0], y: hit.y + hit.n[1], z: hit.z + hit.n[2] };
-  const done = near ? (c: Cell) => inReach(c, near) && !(c.x === near.x && c.z === near.z) : (c: Cell) => c.x === goal.x && c.y === goal.y && c.z === goal.z;
-  const { path, reached } = findPath(realm, from, done, goal);
-  avatar.follow(path, reached ? then : null);
+let stick: StickVec = { x: 0, y: 0, m: 0 };
+/** True while the stick or the keys push: they own the walking, a tap-walk waits. */
+let steering = false;
+
+function walkTo(hit: Hit): void {
+  if (steering) return;
+  const goal = standOn(realm, hit) ?? { x: hit.x + hit.n[0], y: hit.y + hit.n[1], z: hit.z + hit.n[2] };
+  const { path } = findPath(realm, avatar.next, (c) => c.x === goal.x && c.y === goal.y && c.z === goal.z, goal);
+  avatar.follow(path);
   hud.hideHint();
 }
 function holdWalk(at: Screen): void {
@@ -115,16 +129,63 @@ function holdWalk(at: Screen): void {
   walkGoalKey = key;
   walkTo(hit);
 }
+/** The stick (analog) or else the keys, both screen directions: free movement with wall slide and auto hop. */
+function steer(dt: number): void {
+  const k = controls.keyDir();
+  const v = stick.m > 0 ? stick : { x: k.x, y: k.y, m: Math.hypot(k.x, k.y) };
+  steering = v.m > 0;
+  if (!steering) return;
+  const toCam = cam.toCamera();
+  const g = groundDir(v.x, v.y, toCam.x, toCam.z);
+  const from = settle(realm, avatar.body);
+  const to = moveStep(realm, from, g.x * MOVE_SPEED * dt, g.z * MOVE_SPEED * dt);
+  if (Math.hypot(to.x - from.x, to.z - from.z) > 1e-4) {
+    avatar.moveFree(to, standCell(realm, to));
+    hud.hideHint();
+  } else {
+    // Against a wall: stand and face it (it becomes the target).
+    avatar.standFree(from, standCell(realm, from));
+    avatar.faceTo(from.x + g.x, from.z + g.z);
+  }
+}
 
 // ---------- Punch and place ----------
 let punching: { x: number; y: number; z: number; hits: number } | null = null;
-let punchHeld = false;
 let lastPunch = -Infinity;
 let lastHot = -Infinity;
 let clock = 0;
+const aim = new Aim();
+/** The Action button or E / F is down; lastAction = when it last acted. */
+let actionHeld = false;
+let lastAction = -Infinity;
+
+/**
+ * A finger or the mouse that is punching or placing. `cell` is a WORLD cell: it changes only when the finger itself slides (`anchor`),
+ * never because the camera or the avatar moved under it. `placed` = the blocks this press put down (a slide never stacks on them).
+ */
+interface Held {
+  kind: 'punch' | 'place';
+  cell: Cell;
+  face: Hit['n'];
+  anchor: Screen;
+  placedAt: number;
+  placed: Set<string>;
+  warned: boolean;
+}
+let held: Held | null = null;
+const keyOf = (c: Cell): string => `${c.x},${c.y},${c.z}`;
+const bodyNow = (): Cell[] => [...bodyCells(avatar.body), avatar.next];
+
+function tooFar(c: Cell): void {
+  fx.tooFar(c, clock);
+  hud.toast('Too far');
+}
 
 function doPunch(b: Cell): void {
-  if (!punching || punching.x !== b.x || punching.y !== b.y || punching.z !== b.z) punching = { ...b, hits: 0 };
+  if (!punching || punching.x !== b.x || punching.y !== b.y || punching.z !== b.z) {
+    fx.hideCrack();
+    punching = { x: b.x, y: b.y, z: b.z, hits: 0 };
+  }
   const id = realm.get(b.x, b.y, b.z) as BlockId;
   const res = punch(realm, b, punching.hits);
   avatar.faceTo(b.x + 0.5, b.z + 0.5);
@@ -136,6 +197,7 @@ function doPunch(b: Cell): void {
     return;
   }
   punching.hits = res.hits;
+  hud.hideHint();
   if (res.broke) {
     fx.hideCrack();
     fx.burst(b.x, b.y, b.z, COLORS[id]!.side, 12);
@@ -152,12 +214,16 @@ function doPunch(b: Cell): void {
   }
 }
 
-function doPlace(hit: Hit): void {
+/** Puts the selected block into `target`; false = refused (it says why, unless quiet: a repeat does not nag). */
+function doPlace(target: Cell, quiet = false): boolean {
   const tool = hud.tool as BlockId;
-  const target = realm.get(hit.x, hit.y, hit.z) === LAVA ? { x: hit.x, y: hit.y, z: hit.z } : placeCell(hit);
-  if ((bag[tool] ?? 0) <= 0) return hud.toast(`No ${tool === DIRT ? 'dirt' : 'stone'} in the bag: punch some first`);
-  const problem = placeProblem(realm, target, [avatar.cell, avatar.next]);
-  if (problem) return hud.toast(problem === 'avatar' ? 'You are standing there' : problem === 'outside' ? 'The edge of the realm' : 'Something is there');
+  const refuse = (text: string): boolean => {
+    if (!quiet) hud.toast(text);
+    return false;
+  };
+  if ((bag[tool] ?? 0) <= 0) return refuse(`No ${tool === DIRT ? 'dirt' : 'stone'} in the bag: punch some first`);
+  const problem = placeProblem(realm, target, bodyNow());
+  if (problem) return refuse(problem === 'avatar' ? 'You are standing there' : problem === 'outside' ? 'The edge of the realm' : 'Something is there');
   realm.set(target.x, target.y, target.z, tool);
   bag[tool] = bag[tool]! - 1;
   hud.setCounts(bag);
@@ -165,106 +231,199 @@ function doPlace(hit: Hit): void {
   avatar.faceTo(target.x + 0.5, target.z + 0.5);
   fx.burst(target.x, target.y, target.z, COLORS[tool]!.top, 4);
   hud.hideHint();
+  return true;
 }
 
-/** A press on a block in reach acts at once (punch or place) and owns the press; else the press is a walk tap or hold. */
-function act(at: Screen, fromTap: boolean): boolean {
+/** The cell a block tapped onto this face goes into (a tap on lava fills it). */
+const buildCell = (hit: Hit): Cell => (realm.get(hit.x, hit.y, hit.z) === LAVA ? { x: hit.x, y: hit.y, z: hit.z } : placeCell(hit));
+
+/** A press on a block in reach acts at once (punch or place) and owns the press; else it may walk (tap-to-walk) or says too far. */
+function press(at: Screen): boolean {
   const hit = pick(at);
   if (!hit) return false;
-  const intent = intentOf(feetCell(), hit, hud.tool === 'fist' ? 'fist' : hud.tool);
-  if (intent === 'punch') {
-    avatar.stop();
-    doPunch(hit);
-    punchHeld = !fromTap;
-    hud.hideHint();
-    return true;
+  const does = tapDoes(realm, feetCell(), hit, hud.tool, tapWalkOn(mode));
+  if (does !== 'punch' && does !== 'place') return false;
+  if (!steering) avatar.stop();
+  held = { kind: does, cell: { x: hit.x, y: hit.y, z: hit.z }, face: hit.n, anchor: at, placedAt: clock, placed: new Set(), warned: false };
+  if (does === 'punch') {
+    // A tap in reach makes it THE target.
+    aim.lock({ ...held.cell, kind: 'punch', n: hit.n }, avatar.body);
+    doPunch(held.cell);
+  } else {
+    const c = buildCell(hit);
+    if (doPlace(c)) held.placed.add(keyOf(c));
   }
-  if (intent === 'place') {
-    avatar.stop();
-    doPlace(hit);
-    return true;
-  }
-  return false;
+  return true;
 }
 
-let pointer: Screen = { x: 0, y: 0 };
-renderer.domElement.addEventListener('pointermove', (e) => {
-  pointer = { x: e.clientX, y: e.clientY };
-  if (e.pointerType === 'mouse') {
-    const hit = pick(pointer);
-    fx.mark(hit && hud.tool !== 'fist' && intentOf(feetCell(), hit, hud.tool) === 'place' ? hit : null);
+/** The finger itself slid: a punch moves on to the block under it, a placing finger draws a line (one block per new cell). */
+function slide(at: Screen): void {
+  if (!held || !slid(held.anchor, at)) return;
+  const hit = pick(at);
+  if (!hit || !inReach(feetCell(), hit)) return;
+  if (held.kind === 'punch') {
+    held.anchor = at;
+    if (keyOf(hit) === keyOf(held.cell)) return;
+    held.cell = { x: hit.x, y: hit.y, z: hit.z };
+    held.face = hit.n;
+    held.warned = false;
+    return;
   }
-});
+  if (hud.tool === 'fist' || held.placed.has(keyOf(hit)) || clock - held.placedAt < PLACE_MS / 1000) return;
+  held.anchor = at;
+  const c = buildCell(hit);
+  if (placeProblem(realm, c, bodyNow()) || (bag[hud.tool] ?? 0) <= 0) return;
+  if (doPlace(c)) {
+    held.placed.add(keyOf(c));
+    held.placedAt = clock;
+  }
+}
 
-attachInput(renderer.domElement, {
-  press: (at) => act(at, false),
-  move(at) {
-    // Sliding while punching moves on to the block under the finger (if it is in reach).
-    const hit = pick(at);
-    if (hit && punchHeld && intentOf(feetCell(), hit, 'fist') === 'punch' && (!punching || hit.x !== punching.x || hit.y !== punching.y || hit.z !== punching.z)) {
-      punching = { ...hit, hits: 0 };
-      fx.hideCrack();
+/** A short press that did not act: walk there (tap-to-walk, a floor) or the red "too far". */
+function tap(at: Screen): void {
+  const hit = pick(at);
+  if (!hit) return;
+  const does = tapDoes(realm, feetCell(), hit, hud.tool, tapWalkOn(mode));
+  if (does === 'walk') walkTo(hit);
+  else if (does === 'far') tooFar(hud.tool === 'fist' ? hit : buildCell(hit));
+}
+
+/** The Action button / E / F: acts on the one highlighted target. */
+function actOnTarget(repeated = false): void {
+  lastAction = clock;
+  const t: Target | null = aim.update(realm, avatar.body, avatar.facing, hud.tool, true);
+  if (!t) {
+    if (!repeated) hud.toast(hud.tool === 'fist' ? 'Nothing to punch in front' : 'No free spot in front');
+    return;
+  }
+  if (!steering) avatar.stop();
+  if (t.kind === 'punch') doPunch(t);
+  else doPlace(t, repeated);
+}
+function setAction(down: boolean): void {
+  if (down === actionHeld) return;
+  actionHeld = down;
+  if (down) actOnTarget();
+}
+
+/** A held Action and a held punching finger repeat at the cooldown; the finger's target stays its world cell. */
+function repeat(): void {
+  if (actionHeld && clock - lastAction >= PUNCH_MS / 1000) actOnTarget(true);
+  if (held?.kind !== 'punch' || clock - lastPunch < PUNCH_MS / 1000) return;
+  const c = held.cell;
+  if (c.y === 0 || !solid(realm.get(c.x, c.y, c.z))) return;
+  if (inReach(feetCell(), c)) {
+    held.warned = false;
+    aim.lock({ ...c, kind: 'punch', n: held.face }, avatar.body);
+    doPunch(c);
+  } else if (!held.warned) {
+    held.warned = true;
+    tooFar(c);
+  }
+}
+
+// ---------- Controls: the stick and the keys move; the other finger, the mouse and Action act ----------
+const touchFirst = matchMedia('(pointer: coarse)').matches;
+let chosen: MoveMode | null = readMode();
+let mode: MoveMode = chosen ?? defaultMode(touchFirst, innerWidth, innerHeight);
+let sawTouch = touchFirst;
+
+function readMode(): MoveMode | null {
+  try {
+    const v = localStorage.getItem(MODE_KEY) as MoveMode | null;
+    return v && MOVE_MODES.includes(v) ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+const touchUi = createTouchUi(uiRoot, {
+  action: setAction,
+  pickMode(m) {
+    chosen = m;
+    try {
+      localStorage.setItem(MODE_KEY, m);
+    } catch {
+      // Private window: the choice lasts for this visit.
     }
+    controls.reset();
+    applyMode(m);
   },
+});
+const controls = attachControls(renderer.domElement, {
+  mode: () => mode,
+  stick(view, vec) {
+    stick = vec;
+    touchUi.stick(view);
+  },
+  press,
+  slide,
   release() {
-    punchHeld = false;
+    held = null;
   },
-  tap(at) {
+  tap,
+  stickTap(at) {
     const hit = pick(at);
-    if (hit) walkTo(hit);
+    if (hit && standOn(realm, hit)) walkTo(hit);
   },
   hold: holdWalk,
-  pan: () => holdWalk(pointer),
+  action: setAction,
+  tool: (i) => hud.select(TOOLS[i]!.tool),
+  hover(at) {
+    const hit = pick(at);
+    fx.mark(hit && hud.tool !== 'fist' && intentOf(feetCell(), hit, hud.tool) === 'place' ? hit : null);
+  },
   turn: (d) => cam.turn(d),
   drag: (dx) => cam.drag(dx),
   dragEnd: () => cam.dragEnd(),
   zoom: (f) => cam.zoomBy(f),
-  blocked: () => false,
+});
+// A touch screen that did not say so (a laptop with touch) gets the touch HUD at its first touch.
+addEventListener(
+  'pointerdown',
+  (e) => {
+    if (e.pointerType === 'mouse' || sawTouch) return;
+    sawTouch = true;
+    applyMode(mode);
+  },
+  true,
+);
+hud.onTool(() => {
+  aim.clear();
+  held = null;
+  fx.mark(null);
 });
 
-// ---------- Keys: 1-3 pick the tool, WASD / arrows walk one cell at a time (camera-relative) ----------
-const keys = new Set<string>();
-addEventListener('keydown', (e) => {
-  if (e.key >= '1' && e.key <= '3') hud.select((['fist', DIRT, STONE] as const)[Number(e.key) - 1]!);
-  keys.add(e.key.toLowerCase());
-});
-addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
-addEventListener('blur', () => keys.clear());
-function keyWalk(): void {
-  let f = 0;
-  let s = 0;
-  if (keys.has('w') || keys.has('arrowup')) f++;
-  if (keys.has('s') || keys.has('arrowdown')) f--;
-  if (keys.has('d') || keys.has('arrowright')) s++;
-  if (keys.has('a') || keys.has('arrowleft')) s--;
-  if ((f === 0 && s === 0) || avatar.walking) return;
-  // Screen up = away from the camera on the ground; screen right = 90 degrees clockwise of it.
-  const y = cam.yaw;
-  const dx = -Math.sin(y) * f + Math.cos(y) * s;
-  const dz = -Math.cos(y) * f - Math.sin(y) * s;
-  const from = avatar.next;
-  let best: Cell | null = null;
-  let bestDot = 0.5;
-  for (const st of steps(realm, from)) {
-    const vx = st.cell.x - from.x;
-    const vz = st.cell.z - from.z;
-    const dot = (vx * dx + vz * dz) / (Math.hypot(vx, vz) * Math.hypot(dx, dz));
-    if (dot > bestDot) {
-      bestDot = dot;
-      best = st.cell;
-    }
+function applyMode(m: MoveMode): void {
+  mode = m;
+  touchUi.mode(m);
+  touchUi.rest(sawTouch && stickOn(m));
+  touchUi.showAction(sawTouch);
+  if (!sawTouch) {
+    hud.hint(`WASD or arrows to move${tapWalkOn(m) ? ', or click the floor' : ''}. Click a block next to you to punch or build. E or F acts on the yellow block.`);
+    return;
   }
-  if (best) avatar.follow([from, best]);
-  hud.hideHint();
+  const move = m === 'joystick' ? 'Left thumb moves.' : m === 'tap' ? 'Tap the floor to walk.' : 'Left thumb moves, or tap the floor.';
+  hud.hint(`${move} Right thumb: tap a block next to you, or use the big button.`);
 }
+applyMode(mode);
 
 // ---------- Frame ----------
+let wide = innerWidth > innerHeight;
 const resize = (): void => {
   renderer.setSize(innerWidth, innerHeight);
   cam.setSize(innerWidth, innerHeight);
+  if (wide === innerWidth > innerHeight) return;
+  // The phone was turned: let go of every finger, and take the new way's default unless a choice was made.
+  wide = innerWidth > innerHeight;
+  touchUi.release();
+  controls.reset();
+  applyMode(chosen ?? defaultMode(touchFirst, innerWidth, innerHeight));
 };
 addEventListener('resize', resize);
 resize();
+addEventListener('blur', () => touchUi.release());
+document.addEventListener('visibilitychange', () => document.hidden && touchUi.release());
 
 let last = performance.now();
 let frames = 0;
@@ -289,16 +448,22 @@ if (showDebug) Object.assign(window, { __vx: debugApi });
 
 renderer.setAnimationLoop(() => {
   const now = performance.now();
-  const dt = Math.min(0.05, (now - last) / 1000);
+  // Real time down to 10 fps (a 50 ms cap made a slow device walk in slow motion).
+  const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   clock = now / 1000;
-  keyWalk();
-  if (punching && !punchHeld && now - lastPunch * 1000 > CRACK_HEAL_MS) {
+  steer(dt);
+  repeat();
+  if (punching && clock - lastPunch > CRACK_HEAL_MS / 1000) {
     punching = null;
     fx.hideCrack();
   }
-  if (punchHeld && punching && now - lastPunch * 1000 >= PUNCH_MS && inReach(feetCell(), punching)) doPunch(punching);
   avatar.update(dt, clock);
+  const shownTarget = aim.update(realm, avatar.body, avatar.facing, hud.tool, actionHeld || held !== null);
+  // While a finger holds a block, that block wears the outline (the stick must not make it flicker).
+  const fingerOn = held?.kind === 'punch' && punchable(realm, held.cell) && inReach(feetCell(), held.cell) ? held.cell : null;
+  fx.target(fingerOn ?? shownTarget);
+  touchUi.action(hud.tool === 'fist' ? 'Punch' : 'Place', shownTarget !== null);
   const feet = avatar.feet;
   cam.update(dt, new THREE.Vector3(feet.x, feet.y + 0.8, feet.z));
   chunks.cut.uCut.value.set(feet.x, feet.y + 0.9, feet.z);

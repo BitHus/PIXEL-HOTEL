@@ -15,6 +15,8 @@ export interface VoxelHud {
   toast(text: string): void;
   hot(): void;
   hideHint(): void;
+  /** The first hint's text (it follows the way you move). */
+  hint(text: string): void;
   debug(text: string): void;
   onTool(f: (t: Tool) => void): void;
   select(t: Tool): void;
@@ -44,6 +46,9 @@ export function createHud(root: HTMLElement, showDebug: boolean): VoxelHud {
     hideHint() {
       hint.classList.add('vx-gone');
     },
+    hint(text) {
+      hint.textContent = text;
+    },
     debug(text) {
       dbg.textContent = text;
     },
@@ -65,7 +70,12 @@ export function createHud(root: HTMLElement, showDebug: boolean): VoxelHud {
     const n = document.createElement('span');
     n.className = 'vx-n';
     btn.append(icon, n);
-    btn.addEventListener('click', () => hud.select(d.tool));
+    // pointerdown: a second finger (while the stick is held) never fires 'click'. detail 0 = a click from the keyboard.
+    btn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      hud.select(d.tool);
+    });
+    btn.addEventListener('click', (e) => e.detail === 0 && hud.select(d.tool));
     slots.set(d.tool, { btn, n });
     bar.append(btn);
   }
@@ -73,7 +83,6 @@ export function createHud(root: HTMLElement, showDebug: boolean): VoxelHud {
   toastEl.className = 'vx-toast';
   const hint = document.createElement('div');
   hint.className = 'vx-hint';
-  hint.textContent = 'Tap to walk, hold to keep walking. Tap a block next to you to punch it. Pick dirt or stone, then tap a face to build.';
   const flash = document.createElement('div');
   flash.className = 'vx-flash';
   const dbg = document.createElement('div');

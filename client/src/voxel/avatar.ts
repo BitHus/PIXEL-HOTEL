@@ -6,6 +6,7 @@ import { HOTEL_WALK_SPEED, START_LOOK } from '@pixel-hotel/shared';
 import { Character } from '../three/character.ts';
 import { U } from '../three/kit.ts';
 import { lookOf } from '../three/people/look3d.ts';
+import type { Body } from './move.ts';
 import type { Cell } from './path.ts';
 
 const HOP_MS = 260;
@@ -53,8 +54,41 @@ export class VoxelAvatar {
     return new THREE.Vector3(this.c.pos.x / U, this.holder.position.y, this.c.pos.y / U);
   }
 
+  /** The free-moving body (move.ts): the middle in blocks and the stand level. */
+  get body(): Body {
+    return { x: this.c.pos.x / U, y: this.cell.y, z: this.c.pos.y / U };
+  }
+
+  /** The facing on the ground (unit x, z). */
+  get facing(): { x: number; z: number } {
+    const a = this.c.root.rotation.y;
+    return { x: Math.sin(a), z: Math.cos(a) };
+  }
+
+  /**
+   * Free movement (stick, keys): stands at body b this frame, any path is dropped. A level change hops like a path step.
+   * `stand` = the cell a later tap-walk starts from (move.ts standCell).
+   */
+  moveFree(b: Body, stand: Cell): void {
+    this.path = [];
+    this.i = 0;
+    this.arrive = null;
+    this.from = stand;
+    // One frame of walking straight to the new spot (the stride follows the distance, so the feet never slide).
+    this.c.speed = 1e6;
+    this.c.walk([this.c.pos, { x: b.x * U, y: b.z * U }]);
+  }
+
+  /** The same without a step: it stands still there (the stick pushes into a wall). */
+  standFree(b: Body, stand: Cell): void {
+    this.moveFree(b, stand);
+    this.c.stop();
+    this.c.pos = { x: b.x * U, y: b.z * U };
+  }
+
   /** Walks this path (it starts at `next`); `arrive` runs at the end. */
   follow(path: Cell[], arrive: (() => void) | null = null): void {
+    this.c.speed = HOTEL_WALK_SPEED;
     this.path = path;
     this.arrive = arrive;
     this.i = path.length > 1 ? 1 : 0;

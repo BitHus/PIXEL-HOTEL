@@ -96,7 +96,7 @@ body {
 }
 .vx-hint {
   position: absolute;
-  top: calc(14px + env(safe-area-inset-top));
+  top: calc(66px + env(safe-area-inset-top));
   left: 16px;
   right: 16px;
   text-align: center;
@@ -123,8 +123,110 @@ body {
 }
 .vx-debug {
   position: absolute;
-  top: calc(64px + env(safe-area-inset-top));
-  left: 16px;
+  top: calc(122px + env(safe-area-inset-top));
+  left: calc(16px + env(safe-area-inset-left));
   font: 13px/1.3 ui-monospace, monospace;
   white-space: pre;
+}
+
+/* ---------- Touch controls: the "Move with" toggle, the floating stick, the Action button ---------- */
+#vx-ui [hidden] {
+  display: none;
+}
+#vx-ui button {
+  font-family: inherit;
+  color: inherit;
+  text-shadow: inherit;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.vx-move {
+  position: absolute;
+  top: calc(10px + env(safe-area-inset-top));
+  right: calc(12px + env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+.vx-move button {
+  pointer-events: auto;
+  min-width: 48px;
+  height: 44px;
+  padding: 0 10px;
+  border-radius: 22px;
+  border: 2px solid rgba(255, 246, 224, 0.2);
+  background: rgba(24, 20, 37, 0.55);
+  font-size: 14px;
+  cursor: pointer;
+}
+.vx-move button.vx-on {
+  border-color: #feae34;
+  background: rgba(24, 20, 37, 0.82);
+}
+/* The stick: placed by transform, centred on its point with negative margins. */
+.vx-stick-base,
+.vx-stick-thumb {
+  position: absolute;
+  left: 0;
+  top: 0;
+  border-radius: 50%;
+}
+.vx-stick-base {
+  width: 104px;
+  height: 104px;
+  margin: -52px 0 0 -52px;
+  border: 2px solid rgba(255, 246, 224, 0.45);
+  background: rgba(24, 20, 37, 0.3);
+}
+.vx-stick-thumb {
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  background: rgba(255, 246, 224, 0.75);
+  box-shadow: 0 2px 0 rgba(24, 20, 37, 0.5);
+}
+.vx-stick-rest {
+  position: absolute;
+  left: calc(28px + env(safe-area-inset-left));
+  bottom: calc(28px + env(safe-area-inset-bottom));
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  border: 2px dashed rgba(255, 246, 224, 0.4);
+  background: rgba(24, 20, 37, 0.16);
+}
+.vx-action {
+  position: absolute;
+  right: calc(20px + env(safe-area-inset-right));
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  width: 88px;
+  height: 88px;
+  padding: 0;
+  border-radius: 50%;
+  border: 3px solid #fee761;
+  background: rgba(24, 20, 37, 0.66);
+  font-size: 18px;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: transform 0.08s ease, border-color 0.12s ease;
+}
+.vx-action.vx-idle {
+  border-color: rgba(255, 246, 224, 0.3);
+}
+.vx-action.vx-down {
+  transform: scale(0.92);
+  background: rgba(24, 20, 37, 0.86);
+}
+/* Portrait: the hotbar takes the bottom row; the stick ring, Action and the toasts sit above it. */
+@media (orientation: portrait) {
+  .vx-stick-rest,
+  .vx-action {
+    bottom: calc(96px + env(safe-area-inset-bottom));
+  }
+  .vx-toast {
+    bottom: calc(204px + env(safe-area-inset-bottom));
+  }
 }
