@@ -37,6 +37,8 @@ K1 THE TAVERN COMES ALIVE (solo; OWNER 30 Nov: YES, the next big step after K0; 
 - [ ] IT: guild sets per activity (decor appeal needs its own set rule, else new decor adds nothing), collectible tankards guests hold, maker's-mark casks (IT 2, 6, 10).
 
 K2 SEEDS AND THE BLOCK WORLD (before the one-world tutorial is built)
+- [ ] OWNER 30 Nov: GROUND DROPS everywhere: a broken block / harvested item pops out and is auto-picked up (magnet, like the mine OB-8); a player can DROP an item from the bag (drop party later, server-owned in shared rooms). Save bump. Needs the shared/ coder slot.
+- [ ] OWNER 30 Nov: every caught fish shown in 3D with weight + rarity (cloud, running). Rare names silver / gold / rainbow everywhere + big-find moment (cloud, running).
 - [ ] FIX: common block seeds shrink (about 0.45 seeds back per seed: SEED_BACK_CHANCE 0.3 + 2-4 blocks x 5%), so a farm cannot grow. Proposal: basic terrain returns at least 1.1, grown or placed blocks pay no gems (GP 1; balance gate). OWNER 30 Nov: YES. This replaces the "block seed ratio under 0.85" rule for basic terrain.
 - [ ] Basic terrain grows in 30-45 s, not a flat 2 min; ripe plant shows its count; hardness + crack stages per block (GP 3, 6). [OWNER numbers]
 - [ ] Tutorial: force only the first few steps, then a pinned guide button; a thirsty traveller at the realm by step 5-6 so the tavern is felt early (GP 2, TC problem 8). [OWNER]
