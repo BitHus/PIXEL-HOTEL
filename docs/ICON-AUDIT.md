@@ -3,6 +3,12 @@
 Owner wish: THE GAME MUST BE UNIFORM (memory uniform-icons-style, docs/PLAN-HUD-TUTORIAL-REDO.md part B). Every icon the player sees, looked at in rendered sheets (PNG contact sheets at 4x; the code shapes rendered through iconPixels.ts), judged against ONE target family.
 Draft of that family: docs/art-sheets/ui-icons-stylelock.png (12 icons; `node art-src/ui-icons/stylelock.mjs`, drafts in art-src/ui-icons/stylelock/, nothing live replaced).
 
+## 0. STATUS (30 Nov, after the owner approved the stylelock sheet and chose ONE family)
+- DONE by `node art-src/ui-icons/promote.mjs` (painter art-src/ui-icons/family.mjs, lock icons art-src/ui-icons/stylelock.mjs; before/after sheet docs/art-sheets/ui-icons-family.png; old PNGs kept in art-src/ui-icons/old/r2/): 14 LOCK names promoted + 37 redrawn (36 Table A names + close_x 31 x 31 + new wood.png). Palette bad 0, hudIconCentre test green (promote recentres every icon by its visible box).
+- STILL OPEN in Table A: purse, purseBig (PC), help, account, colors, chair (not drawn yet, code can do them next); KEEP rows (gold, signs, packs, avatar, firststeps, run_*) untouched.
+- gem/gems stay byte-identical on purpose (same art, the audit's LOCK says so); coin/coins, look/lookaround and book/journal are now DIFFERENT pictures (no alias needed).
+- Item pass experiment (Table C, 318 PNGs): art-src/ui-icons/itempass/ + docs/art-sheets/ui-icons-itempass.png, live files NOT changed (node art-src/ui-icons/itempass.mjs). Verdict in NEWS.
+
 ## 1. The style families found today
 | Family | Where | Look | Fill of the 32 canvas |
 |---|---|---|---|
@@ -22,78 +28,78 @@ Status words: LOCK = replaced by the new lock icon of that job (after owner OK),
 ## 3. TABLE A: client/src/assets/ui/icons (64 PNGs)
 | Name | Source | Family | Status | Tool | Prio |
 |---|---|---|---|---|---|
-| worlds | PNG | P (painted globe, thin outline) | LOCK globe | CODE | P1 |
-| catalog | PNG (draw-icons) | H (awning + gem = noise) | REDO | CODE | P1 |
-| build | PNG (draw-icons) | H (hammer on a plank) | LOCK hammer | CODE | P1 |
-| more | PNG (draw-icons) | H (3 bars on a plank) | REDO (three bars alone, plan part A) | CODE | P1 |
-| bag | PNG (draw-icons) | H | LOCK backpack | CODE | P1 |
-| gem | PNG | P small (19 %) | LOCK gem | CODE | P1 |
-| gems | PNG (identical to gem) | P small | LOCK gem (same art) | CODE | P2 |
+| worlds | PNG | P (painted globe, thin outline) | DONE (family, 30 Nov: lock icon) | CODE | P1 |
+| catalog | PNG (draw-icons) | H (awning + gem = noise) | DONE (family, 30 Nov: redrawn) | CODE | P1 |
+| build | PNG (draw-icons) | H (hammer on a plank) | DONE (family, 30 Nov: lock icon) | CODE | P1 |
+| more | PNG (draw-icons) | H (3 bars on a plank) | DONE (family, 30 Nov: redrawn) | CODE | P1 |
+| bag | PNG (draw-icons) | H | DONE (family, 30 Nov: lock icon) | CODE | P1 |
+| gem | PNG | P small (19 %) | DONE (family, 30 Nov: lock icon) | CODE | P1 |
+| gems | PNG (identical to gem) | P small | DONE (family, 30 Nov: lock icon) | CODE | P2 |
 | gold | PNG (draw-icons) | H | KEEP | CODE | P1 |
-| coin | PNG | P small (22 %) | REDO | CODE | P1 |
-| coins | PNG (identical to coin) | P small | REDO (a stack, not a copy) | CODE | P2 |
+| coin | PNG | P small (22 %) | DONE (family, 30 Nov: redrawn) | CODE | P1 |
+| coins | PNG (identical to coin) | P small | DONE (family, 30 Nov: redrawn) | CODE | P2 |
 | purse | PNG | P | REDO | PC | P3 |
 | purseBig | PNG | P | REDO | PC | P3 |
 | sign_open | PNG | H | KEEP | CODE | P1 |
 | sign_shut | PNG | H | KEEP | CODE | P1 |
-| quest | PNG (draw-icons) | H (scroll, seal, ribbons) | LOCK scroll | CODE | P1 |
-| skills | PNG (draw-icons) | H (star + 3 gems, busy) | REDO | CODE | P1 |
-| journal | PNG (Book tile) | P | REDO | CODE | P1 |
-| book | PNG (same look as journal) | P | REDO | CODE | P3 |
+| quest | PNG (draw-icons) | H (scroll, seal, ribbons) | DONE (family, 30 Nov: lock icon) | CODE | P1 |
+| skills | PNG (draw-icons) | H (star + 3 gems, busy) | DONE (family, 30 Nov: redrawn) | CODE | P1 |
+| journal | PNG (Book tile) | P | DONE (family, 30 Nov: redrawn) | CODE | P1 |
+| book | PNG (same look as journal) | P | DONE (family, 30 Nov: redrawn) | CODE | P3 |
 | packs | PNG (draw-icons) | H (gift box + gem) | KEEP | CODE | P1 |
-| workshop | PNG (anvil) | P | REDO | CODE | P1 |
+| workshop | PNG (anvil) | P | DONE (family, 30 Nov: redrawn) | CODE | P1 |
 | avatar | PNG (draw-icons) | H (tunic on a hanger) | KEEP | CODE | P1 |
 | firststeps | PNG (draw-icons) | H (footprints) | KEEP | CODE | P1 |
-| settings | PNG (draw-icons) | H (cog) | LOCK cog | CODE | P1 |
-| gear | PNG (grey cog) | P | LOCK cog | CODE | P3 |
+| settings | PNG (draw-icons) | H (cog) | DONE (family, 30 Nov: lock icon) | CODE | P1 |
+| gear | PNG (grey cog) | P | DONE (family, 30 Nov: lock icon) | CODE | P3 |
 | run_potion | PNG | H | KEEP | CODE | P1 |
 | run_food | PNG | H | KEEP | CODE | P1 |
 | run_leave | PNG | H | KEEP | CODE | P1 |
-| dungeon | PNG (grey arch, "a hole in a hole") | P | REDO | CODE | P1 |
-| house | PNG (room button) | P | REDO | CODE | P1 |
-| map | PNG | P | REDO | CODE | P2 |
-| pickaxe | PNG (14 % fill) | P | LOCK pickaxe | CODE | P1 |
-| sword | PNG (14 % fill) | P | LOCK sword | CODE | P1 |
-| axe | PNG (19 %) | P | REDO (same recipe as pickaxe) | CODE | P1 |
-| hammer | PNG (16 %) | P | LOCK hammer | CODE | P2 |
-| rod | PNG (19 %) | P | REDO | CODE | P1 |
-| armor | PNG | P | REDO (shield + breastplate pair) | CODE | P2 |
-| potion | PNG (22 %) | P | LOCK potion | CODE | P1 |
-| food | PNG (stew bowl) | P | LOCK bread (bowl as a second food icon, REDO) | CODE | P1 |
-| level | PNG (gold star) | P | LOCK star | CODE | P2 |
-| lantern | PNG | P | REDO | CODE | P2 |
-| fish | PNG (thin) | P | REDO | CODE | P2 |
-| sprout | PNG | P | REDO | CODE | P2 |
-| pot | PNG (cauldron) | P | REDO | CODE | P3 |
-| heart | PNG | P | REDO | CODE | P2 |
+| dungeon | PNG (grey arch, "a hole in a hole") | P | DONE (family, 30 Nov: redrawn) | CODE | P1 |
+| house | PNG (room button) | P | DONE (family, 30 Nov: redrawn) | CODE | P1 |
+| map | PNG | P | DONE (family, 30 Nov: redrawn) | CODE | P2 |
+| pickaxe | PNG (14 % fill) | P | DONE (family, 30 Nov: lock icon) | CODE | P1 |
+| sword | PNG (14 % fill) | P | DONE (family, 30 Nov: lock icon) | CODE | P1 |
+| axe | PNG (19 %) | P | DONE (family, 30 Nov: redrawn) | CODE | P1 |
+| hammer | PNG (16 %) | P | DONE (family, 30 Nov: lock icon) | CODE | P2 |
+| rod | PNG (19 %) | P | DONE (family, 30 Nov: redrawn) | CODE | P1 |
+| armor | PNG | P | DONE (family, 30 Nov: redrawn) | CODE | P2 |
+| potion | PNG (22 %) | P | DONE (family, 30 Nov: lock icon) | CODE | P1 |
+| food | PNG (stew bowl) | P | DONE (family, 30 Nov: lock icon) | CODE | P1 |
+| level | PNG (gold star) | P | DONE (family, 30 Nov: lock icon) | CODE | P2 |
+| lantern | PNG | P | DONE (family, 30 Nov: redrawn) | CODE | P2 |
+| fish | PNG (thin) | P | DONE (family, 30 Nov: redrawn) | CODE | P2 |
+| sprout | PNG | P | DONE (family, 30 Nov: redrawn) | CODE | P2 |
+| pot | PNG (cauldron) | P | DONE (family, 30 Nov: redrawn) | CODE | P3 |
+| heart | PNG | P | DONE (family, 30 Nov: redrawn) | CODE | P2 |
 | help | PNG (scroll "?") | P | REDO (lock scroll + ?) | CODE | P3 |
-| look | PNG (telescope) | P | REDO | CODE | P3 |
-| lookaround | PNG (identical to look) | P | REDO | CODE | P3 |
-| refused | PNG (red X) | P | REDO | CODE | P3 |
-| sort | PNG (arrows on a plank) | P | REDO | CODE | P3 |
-| stack | PNG (blocks) | P | REDO | CODE | P3 |
-| bricks | PNG | P | REDO | CODE | P3 |
+| look | PNG (telescope) | P | DONE (family, 30 Nov: redrawn) | CODE | P3 |
+| lookaround | PNG (identical to look) | P | DONE (family, 30 Nov: redrawn) | CODE | P3 |
+| refused | PNG (red X) | P | DONE (family, 30 Nov: redrawn) | CODE | P3 |
+| sort | PNG (arrows on a plank) | P | DONE (family, 30 Nov: redrawn) | CODE | P3 |
+| stack | PNG (blocks) | P | DONE (family, 30 Nov: redrawn) | CODE | P3 |
+| bricks | PNG | P | DONE (family, 30 Nov: redrawn) | CODE | P3 |
 | colors | PNG (24 colours) | P | REDO | CODE | P3 |
-| chat | PNG (white bubble) | M scaled | REDO | CODE | P2 |
+| chat | PNG (white bubble) | M scaled | DONE (family, 30 Nov: redrawn) | CODE | P2 |
 | chair | PNG | P | REDO | CODE | P3 |
 | account | PNG (badge) | P | REDO | CODE | P3 |
-| hair | PNG (avatar slot) | P | REDO | CODE | P2 |
-| hat | PNG (avatar slot) | P | REDO | CODE | P2 |
-| shirt | PNG (avatar slot) | P | REDO | CODE | P2 |
-| trousers | PNG (avatar slot) | P | REDO | CODE | P2 |
-| shoe | PNG (avatar slot) | P | REDO | CODE | P2 |
-| smile | PNG | E | REDO | CODE | P2 |
-| big_smile | PNG | E | REDO | CODE | P2 |
-| frown | PNG | E | REDO | CODE | P2 |
-| shrug | PNG | E | REDO | CODE | P2 |
+| hair | PNG (avatar slot) | P | DONE (family, 30 Nov: redrawn) | CODE | P2 |
+| hat | PNG (avatar slot) | P | DONE (family, 30 Nov: redrawn) | CODE | P2 |
+| shirt | PNG (avatar slot) | P | DONE (family, 30 Nov: redrawn) | CODE | P2 |
+| trousers | PNG (avatar slot) | P | DONE (family, 30 Nov: redrawn) | CODE | P2 |
+| shoe | PNG (avatar slot) | P | DONE (family, 30 Nov: redrawn) | CODE | P2 |
+| smile | PNG | E | DONE (family, 30 Nov: redrawn) | CODE | P2 |
+| big_smile | PNG | E | DONE (family, 30 Nov: redrawn) | CODE | P2 |
+| frown | PNG | E | DONE (family, 30 Nov: redrawn) | CODE | P2 |
+| shrug | PNG | E | DONE (family, 30 Nov: redrawn) | CODE | P2 |
 
 ## 4. TABLE B: other UI picture files and code maps
 | Name / group | Source | Family | Status | Tool | Prio |
 |---|---|---|---|---|---|
-| close_x | client/src/assets/ui/close_x.png | P (red disc, white X) | REDO | CODE | P1 |
+| close_x | client/src/assets/ui/close_x.png | P (red disc, white X) | DONE (family, 31 x 31) | CODE | P1 |
 | title/btn_pill* (3) | client/src/assets/ui/title | button art, not icons | out of scope | n/a | n/a |
 | panel_dark | client/src/assets/ui/panel_dark.png | panel art, not an icon | out of scope | n/a | n/a |
-| `wood` | code map in ui/pixelIcons.ts (only name with no PNG) | M | REDO as a PNG | CODE | P3 |
+| `wood` | code map in ui/pixelIcons.ts (only name with no PNG) | M | DONE (wood.png added) | CODE | P3 |
 | other names in pixelIcons*.ts (56 maps) | code maps, shadowed by the PNGs above | M | KEEP as dead fallbacks, retire once Table A is done | CODE | n/a |
 | skill node icons (99) | client/src/assets/ui/skills | P | KEEP (own panel, one family inside); restyle only if the owner picks the lock family for items too (see section 6) | PC | P2 |
 
