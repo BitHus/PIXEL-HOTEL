@@ -1,26 +1,163 @@
-/* 3D HUD extras (RUN 3D-1 #13, #15). */
+/* 3D HUD (core/hud.ts, PLAN-3D-UI) and extras (RUN 3D-1 #13, #15). */
 
-/* More menu: an option button with a short hint line under its name (Pixel look). */
-.hud3d-more .hud3d-opt {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  height: auto;
-  min-height: 44px;
-  padding-top: 4px;
-  padding-bottom: 4px;
-  text-align: left;
-  white-space: normal;
+/* ---------- TOP BAR: no strip, no frame; the room shows between the parts. 44 px targets. ---------- */
+#ui {
+  --hud3d-top-h: 52px;
 }
 
-.hud3d-more .hud3d-opt-hint {
+#ui .hud3d-info {
+  top: calc(4px + env(safe-area-inset-top));
+  left: calc(8px + env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 48px;
+  pointer-events: none;
+}
+
+/* The player chip: your own 3D head in a round dark disc, the xp ring round it (--xp 0..1). */
+#ui .hud3d-chip {
+  --xp: 0;
+  position: relative;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  pointer-events: auto;
+  background: conic-gradient(#63c74d calc(var(--xp) * 360deg), rgba(24, 20, 37, 0.8) 0);
+  box-shadow: 0 0 0 1px #181425, 0 2px 0 1px rgba(24, 20, 37, 0.35);
+}
+
+#ui .hud3d-chip::before {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background: var(--ui-disc, #262b44);
+  box-shadow: inset 0 0 0 1px var(--ui-line, #3a4466);
+}
+
+#ui .hud3d-head {
+  position: absolute;
+  inset: 4px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+#ui .hud3d-head:not([src]) {
+  visibility: hidden;
+}
+
+#ui .hud3d-chip:active {
+  transform: scale(0.94);
+}
+
+#ui .hud3d-lv {
   font-family: var(--font), sans-serif;
-  font-size: 11px;
-  line-height: 13px;
-  color: inherit;
-  opacity: 0.75;
-  max-width: 190px;
+  font-size: 18px;
+  color: #fff6e0;
+  pointer-events: auto;
+}
+
+#ui .hud3d-top {
+  top: calc(4px + env(safe-area-inset-top));
+  right: calc(8px + env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 48px;
+  pointer-events: none;
+}
+
+#ui .hud3d-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0 10px 0 4px;
+  border: 0;
+  border-radius: 22px;
+  cursor: pointer;
+  pointer-events: auto;
+  background: rgba(24, 20, 37, 0.72);
+  box-shadow: inset 0 0 0 1px var(--ui-line, #3a4466);
+  font-family: var(--font), sans-serif;
+  font-size: 20px;
+  color: #fff6e0;
+  text-shadow: inherit;
+}
+
+#ui .hud3d-pill[hidden] {
+  display: none;
+}
+
+#ui .hud3d-pill > .pixel-icon {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  image-rendering: pixelated;
+}
+
+#ui .hud3d-pill:active {
+  transform: scale(0.95);
+}
+
+#ui .hud3d-gems .hud3d-pill-n {
+  color: #2ce8f5;
+}
+
+#ui .hud3d-goldpill .hud3d-pill-n {
+  color: #fee761;
+}
+
+/* The sign is its own picture (OPEN / SHUT letters): no disc, no number. */
+#ui .hud3d-sign {
+  padding: 0 4px;
+  background: transparent;
+  box-shadow: none;
+}
+
+#ui .hud3d-sign:not(.on) > .pixel-icon {
+  filter: brightness(0.85);
+}
+
+/* The Menu button: the same round disc as the corner buttons, no word under it. */
+#ui .hud3d-top .gm3d-btn {
+  --disc: 48px;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  padding: 0;
+  border: 0;
+  border-image: none;
+  box-shadow: none;
+  pointer-events: auto;
+  background: radial-gradient(circle closest-side, var(--ui-disc, #262b44) 0 calc(var(--disc) / 2 - 1.5px), var(--ui-line, #3a4466) calc(var(--disc) / 2 - 1.5px) calc(var(--disc) / 2 - 0.5px), transparent calc(var(--disc) / 2));
+}
+
+#ui .hud3d-top .gm3d-btn.on {
+  background: radial-gradient(circle closest-side, rgba(58, 68, 102, 0.85) 0 calc(var(--disc) / 2 - 3px), var(--ui-accent, #feae34) calc(var(--disc) / 2 - 3px) calc(var(--disc) / 2 - 0.5px), transparent calc(var(--disc) / 2));
+}
+
+#ui .hud3d-top .gm3d-btn > .pixel-icon {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+
+#ui .hud3d-top .gm3d-btn::after {
+  content: none;
+}
+
+/* Panels start under the top bar on every screen (they never cover it) and end above the hotbar. */
+#ui .panel:not(.bag) {
+  top: max(calc(var(--hud3d-top-h) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px));
+  max-height: calc(100dvh - max(calc(var(--hud3d-top-h) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px)) - var(--bottom-clear));
 }
 
 /* Effects / Music sliders (three/audio/audio3d.ts): the whole input is 44 px tall to touch, with a big thumb on a 6 px track. */
@@ -74,5 +211,127 @@
    In 3D a press anywhere is the hook and the reel; the button comes back for the bite and the reel. */
 #ui .fish-bar[data-phase='wait'] .fish-tap,
 #ui .fish-bar[data-phase='done'] .fish-tap {
+  display: none;
+}
+
+/* ---------- CORNER STACK (slice 4): Worlds, Catalog, Build bottom-right, in thumb reach; 52 px discs, no words under them. ---------- */
+#ui .hud3d-col {
+  --side-btn: 52px;
+  top: auto;
+  bottom: calc(var(--bottom-clear) + 4px);
+  gap: 6px;
+}
+
+#ui .hud3d-col .icon-btn {
+  width: 52px;
+  height: 52px;
+}
+
+#ui .hud3d-col .icon-btn > .pixel-icon {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+
+#ui .hud3d-col .icon-btn::after {
+  content: none !important;
+}
+
+/* A wider screen: the hotbar sits in the middle, so the stack goes down to the corner. */
+@media (min-width: 681px) {
+  #ui .hud3d-col {
+    bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Toasts: ONE place. Desktop: centred just under the top bar (and under the guide line, --ft-bottom). Phone: above the hotbar, left of the corner stack. */
+@media (min-width: 681px) {
+  #ui .toast.toast.ui-hud {
+    top: max(calc(var(--hud3d-top-h) + 8px + env(safe-area-inset-top)), var(--ft-bottom, 0px));
+    bottom: auto;
+  }
+}
+
+@media (max-width: 680px) {
+  #ui .toast.toast.ui-hud {
+    left: 8px;
+    right: 68px;
+    width: auto;
+    max-width: none;
+    transform: none;
+    white-space: normal;
+  }
+}
+
+/* ---------- RUN HUDS (slice 6): the room's language in the crypt and the mine ---------- */
+/* The top bar: the hp bar where the player chip is, the floor / depth next to it. */
+.crypt3d-top,
+.mine3d-top {
+  top: calc(8px + env(safe-area-inset-top)) !important;
+  left: calc(8px + env(safe-area-inset-left)) !important;
+  flex-direction: row !important;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px !important;
+  max-width: calc(100vw - 16px);
+}
+
+#ui .crypt3d-hp,
+#ui .mine3d-hp {
+  order: -1;
+  width: 140px;
+  height: 20px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--ui-line, #3a4466);
+}
+
+#ui .crypt3d-hp-text,
+#ui .mine3d-hp-text {
+  line-height: 20px;
+}
+
+#ui .crypt3d-floor,
+#ui .mine3d-depth {
+  font-size: 18px;
+}
+
+#ui .mine3d-rope {
+  flex-basis: 100%;
+  width: 220px;
+  flex-grow: 0;
+}
+
+/* The corner discs: Potion (Q), Food (E), Leave / Rope up / Abandon; only while a run is on. */
+body:not(.in-crypt3d):not(.in-mine3d) #ui .run3d-corner {
+  display: none;
+}
+
+#ui .run3d-corner [hidden] {
+  display: none !important;
+}
+
+#ui .run3d-corner .icon-btn {
+  position: relative;
+}
+
+#ui .run3d-corner .icon-btn:disabled {
+  opacity: 0.45;
+}
+
+#ui .run3d-corner .btn-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+}
+
+#ui .run3d-corner .key-hint {
+  position: absolute;
+  left: -2px;
+  top: -2px;
+  font-family: var(--font), sans-serif;
+  font-size: 11px;
+}
+
+:root[data-size='phone'] #ui .run3d-corner .key-hint {
   display: none;
 }

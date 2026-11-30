@@ -1,10 +1,11 @@
 // 3D dig mine HUD (HTML over the canvas, no frames on the permanent HUD): depth and hp top-left, the J6 PORTAL ARROW at the screen
 // edge (runPortalHint: shows within the hint radius or after the pity time, stronger and pulsing the nearer the portal is), a rope-up
-// progress line, and the 2D run bar (ui/runBar.ts: bag, gems, gold, potion) whose Leave button is ROPE UP here. Buttons only call hooks.
+// progress line, the 2D run bar (ui/runBar.ts: bag, gems) and the potion + ROPE UP (its Leave) as corner discs. Buttons only call hooks.
 import './mine3d.css';
 import type { DungeonRun, PortalHint } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { createRunBar } from '../../ui/runBar.ts';
+import { dockRunButtons } from '../core/runCorner3d.ts';
 
 export interface MineHud3d {
   show(on: boolean): void;
@@ -36,6 +37,8 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     leave.textContent = 'Rope up';
     leave.title = 'Climb out from here with everything (3 s, damage breaks it)';
   }
+  // PLAN-3D-UI slice 6: Potion and Rope up as corner discs bottom-right (core/runCorner3d.ts).
+  dockRunButtons(ui, bar.el);
   ui.append(top, arrow);
   top.hidden = true;
 

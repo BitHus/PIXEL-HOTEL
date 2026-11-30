@@ -15,6 +15,7 @@ import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { seatHeight } from './guestPose.ts';
 import { GuestViews3d } from './guests3d.ts';
+import { setupCasks3d } from './casks3d.ts';
 import { createPour3d } from './pour3d.ts';
 import { TavernFx3d } from './tavernFx3d.ts';
 import { createTavernPanels } from './tavernPanels.ts';
@@ -35,6 +36,8 @@ export interface TavernLifeHooks {
   panels: Panels;
   /** The page's gain popups (a guest's payment shows "+N gems" like any other gain). */
   popups: GainPopups;
+  /** The bag changed outside the store's own refresh (cask mugs in or out): the hotbar and bag redraw. Optional. */
+  bagChanged?(): void;
 }
 
 export async function setupTavernLife3d(h: TavernLifeHooks) {
@@ -66,6 +69,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     },
   });
 
+  // The keg racks (tavern and cellar): walk over, then the Cask panel (casks3d.ts).
+  const casks = setupCasks3d({ api, ui: h.ui, panels: h.panels, store, toast, popups: h.popups, room, me, bagChanged: () => h.bagChanged?.() });
+
   const redraw = (): void => {
     guests.sync(store.view.guests);
     me.setTray(store.view.tray.map((m) => m.item));
@@ -77,6 +83,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   redraw();
   window.setInterval(() => {
     panels.tick();
+    casks.tick();
     fx.setMachines(store.view, Date.now());
   }, 1000);
 
@@ -186,6 +193,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     store,
     pour,
     panels,
+    /** The keg racks: casks.cellarPlace(places.seats) is the cellar's place (main.ts registers it). */
+    casks,
     /** Head of the guest the first-steps pointer means: one the tray can serve, else one with an open order (null = none). */
     guideGuest(): THREE.Vector3 | null {
       const ready = guestsTrayCanServe(store.view)[0];
@@ -223,6 +232,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         walkNear(item, BARREL_REACH_PX, 'barrel', () => void barrelArrived(item.uid));
         return true;
       }
+      if (casks.tapRack(item)) return true;
       const gid = guests.pick(ray, ground);
       const guest = gid === null ? undefined : store.view.guests.find((g) => g.id === gid);
       if (guest && (guest.phase === 'order' || guestsTrayCanServe(store.view).includes(guest.id))) {

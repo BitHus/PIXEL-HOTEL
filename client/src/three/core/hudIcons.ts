@@ -1,0 +1,29 @@
+// The ONE place the 3D HUD picks its icons (PLAN-3D-UI): a HUD role -> an icon name. pixelIcon(name) draws the PNG of that name in
+// client/src/assets/ui/icons/ when there is one (the artist's art wins), else the code map. A new icon = a PNG, or one line here.
+import type { IconName } from '../../ui/pixelIcons.ts';
+
+export const HUD_ICON = {
+  worlds: 'worlds',
+  shop: 'catalog',
+  build: 'build',
+  menu: 'more',
+  bag: 'bag',
+  quests: 'quest',
+  skills: 'skills',
+  book: 'journal',
+  packs: 'packs',
+  workshop: 'workshop',
+  avatar: 'avatar',
+  firstSteps: 'firststeps',
+  settings: 'settings',
+  gems: 'gem',
+  gold: 'gold',
+  open: 'sign_open',
+  shut: 'sign_shut',
+  crypt: 'dungeon',
+  potion: 'run_potion',
+  food: 'run_food',
+  leave: 'run_leave',
+} as const satisfies Record<string, IconName>;
+
+export type HudIcon = keyof typeof HUD_ICON;

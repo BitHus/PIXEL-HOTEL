@@ -1,111 +1,141 @@
-// 3D HUD (no frames on the permanent HUD): gold top-left and ONE right-edge column of round buttons like the 2D game (ui.css
-// .side-buttons): Worlds, Catalog, Build (added by the caller), the OPEN sign (tavern only), turn the room left / right and More
-// (day / night, pixel look). One column, so a 360-390 px phone keeps the bottom free for the hotbar. The buttons only call their hooks.
+// 3D HUD (PLAN-3D-UI; no frames on the permanent HUD: frameless outline text, round dark buttons). TOP BAR: left the player chip (your
+// own 3D head in an xp ring + "Lv N"; tap = Avatar), right the OPEN / SHUT sign (tavern only), the gem pill (tap = Shop), the rare gold
+// pill (only when there is gold) and the Menu button (THE ONE MENU, gameMenu3d.ts: tiles + Settings with Day / Night and Pixel look).
+// The right column holds Worlds, Catalog and Build (added by the caller). The buttons only call their hooks. Icons by name: hudIcons.ts.
 import { el, iconButton } from '../../ui/dom.ts';
 import { createToast, type Toast } from '../../ui/toast.ts';
+import type { Panels } from '../../ui/panels.ts';
+import { pixelIcon } from '../../ui/pixelIcons.ts';
+import { createGameMenu, type GameMenu } from './gameMenu3d.ts';
+import { HUD_ICON, type HudIcon } from './hudIcons.ts';
 import './hud3d.css';
 
 export interface HudHooks {
-  turn(dir: 1 | -1): void;
   toggleNight(): void;
   togglePixel(): void;
   /** Flips the OPEN sign; resolves to the new state. */
   toggleOpen(): Promise<boolean>;
   worlds(): void;
   catalog(): void;
+  /** The player chip: the Avatar panel. */
+  avatar(): void;
 }
 
 export interface Hud {
   toast: Toast;
-  /** The info block top-left (gold), for the panel layout. */
+  /** The top-left block (player chip + level), for the panel layout (--info-h). */
   info: HTMLElement;
-  setGold(gold: number): void;
+  menu: GameMenu;
+  /** The gems (the everyday money, ECON-1) in the gem pill. */
+  setGold(gems: number): void;
+  /** The rare trade gold: its pill shows only while there is some. */
+  setTradeGold(gold: number): void;
+  /** Level and the share (0..1) of the way to the next one; `title` = the xp line for the tooltip. */
+  setLevel(level: number, part: number, title: string): void;
+  /** The head picture (a data URL) on the player chip. */
+  setPortrait(url: string): void;
   setOpen(open: boolean): void;
   /** The OPEN sign shows only in the tavern. */
   showOpenSign(on: boolean): void;
   /** Puts a button (Build) into the column after Catalog. */
   addButton(b: HTMLElement): void;
-  /** Puts another button (Avatar) into the column, just above More. */
-  addBeforeMore(b: HTMLElement): void;
-  /** Puts a row (Packs, Workshop, Book, Skills) into the More menu, above Day / Night; a click closes the menu. */
-  addToMore(b: HTMLElement): void;
+  /** A labelled tile in the one menu (Quests, Skills, Book, Packs, Workshop, Avatar, First steps); returns it (for its dot). */
+  addToMenu(icon: HudIcon, label: string, title: string, on: () => void): HTMLButtonElement;
 }
 
-function roundText(text: string, label: string, on: () => void, cls = ''): HTMLButtonElement {
-  const b = el('button', `icon-btn hud3d-txt ${cls}`, text);
+/** A dark rounded pill (44 px tall): an icon and an optional number. */
+function pill(icon: HudIcon, label: string, on: () => void, cls: string): { b: HTMLButtonElement; text: HTMLElement } {
+  const b = el('button', `hud3d-pill ${cls}`);
   b.type = 'button';
   b.title = label;
   b.setAttribute('aria-label', label);
+  const text = el('span', 'hud3d-pill-n');
+  b.append(pixelIcon(HUD_ICON[icon]), text);
   b.addEventListener('click', on);
-  return b;
+  return { b, text };
 }
 
-export function createHud(ui: HTMLElement, h: HudHooks): Hud {
+export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
+  // Top-left: the player chip.
   const info = el('div', 'hud3d hud3d-info');
-  const gold = el('div', 'hud3d-gold');
-  info.append(gold);
+  const chip = el('button', 'hud3d-chip');
+  chip.type = 'button';
+  chip.title = 'Avatar: your look';
+  chip.setAttribute('aria-label', 'Avatar: your look');
+  const head = el('img', 'hud3d-head');
+  head.alt = '';
+  head.draggable = false;
+  chip.append(head);
+  chip.addEventListener('click', h.avatar);
+  const lv = el('span', 'hud3d-lv', 'Lv 1');
+  info.append(chip, lv);
 
-  const col = el('div', 'side-buttons hud3d-col');
-  const worlds = iconButton('worlds', 'Worlds: travel', h.worlds);
-  const catalog = iconButton('catalog', 'Catalog', h.catalog);
-  const slot = el('span', 'hud3d-slot');
-  const sign = roundText('OPEN', 'Open or close the tavern', () => void h.toggleOpen().then((o) => setOpen(o)), 'hud3d-sign');
-  const left = roundText('⟲', 'Turn the room left (Z)', () => h.turn(-1));
-  const right = roundText('⟳', 'Turn the room right (C)', () => h.turn(1));
-  const wrap = el('div', 'more-wrap');
-  const menu = el('div', 'ui-panel more-menu hud3d-more');
-  const more = iconButton('more', 'More', () => menu.classList.toggle('open'));
-  const dayNight = el('button', 'btn small hud3d-builtin', 'Day / Night');
-  dayNight.type = 'button';
-  dayNight.addEventListener('click', () => {
-    h.toggleNight();
-    menu.classList.remove('open');
-  });
-  // RUN 3D-1 #13: Pixel look says what it does (the stage draws at a third of the resolution, chunky and lighter on the GPU).
+  // Top-right: sign, gems, gold, Menu.
+  const top = el('div', 'hud3d hud3d-top');
+  const signBtn = el('button', 'hud3d-pill hud3d-sign');
+  signBtn.type = 'button';
+  signBtn.title = 'Open or close the tavern';
+  signBtn.setAttribute('aria-label', 'Open or close the tavern');
+  signBtn.addEventListener('click', () => void h.toggleOpen().then((o) => setOpen(o)));
+  const gems = pill('gems', 'Gems: open the catalog', h.catalog, 'hud3d-gems');
+  const gold = pill('gold', 'Gold: rare trade money', h.catalog, 'hud3d-goldpill');
+  gold.b.hidden = true;
+  const menu = createGameMenu(ui, panels);
+  top.append(signBtn, gems.b, gold.b, menu.button);
+
+  // Settings page rows (RUN 3D-1 #13: Pixel look says what it does; the stage draws at a third of the resolution).
+  let night = false;
   let pixelOn = false;
-  const pixelName = el('span', 'hud3d-opt-name', 'Pixel look: off');
-  const pixel = el('button', 'btn small hud3d-builtin hud3d-opt');
-  pixel.type = 'button';
-  pixel.append(pixelName, el('span', 'hud3d-opt-hint', 'Big chunky pixels, easier on slow phones'));
-  pixel.addEventListener('click', () => {
+  menu.addSetting(() => (night ? 'Day / Night: night' : 'Day / Night: day'), () => {
+    h.toggleNight();
+    night = !night;
+  });
+  menu.addSetting(() => (pixelOn ? 'Pixel look: on' : 'Pixel look: off'), () => {
     h.togglePixel();
     pixelOn = !pixelOn;
-    pixelName.textContent = pixelOn ? 'Pixel look: on' : 'Pixel look: off';
-    menu.classList.remove('open');
-  });
-  menu.append(dayNight, pixel);
-  wrap.append(more, menu);
-  col.append(worlds, catalog, slot, sign, left, right, wrap);
-  window.addEventListener('pointerdown', (e) => {
-    if (menu.classList.contains('open') && !(e.target instanceof Node && wrap.contains(e.target))) menu.classList.remove('open');
-  }, true);
-  ui.append(info, col);
+  }, 'Big chunky pixels, easier on slow phones');
+  menu.addTile('worlds', 'Worlds', 'Worlds: all your places', h.worlds);
+
+  // The right column: Worlds, Catalog, Build.
+  const col = el('div', 'side-buttons hud3d-col');
+  const worlds = iconButton(HUD_ICON.worlds, 'Worlds: travel', h.worlds);
+  const catalog = iconButton(HUD_ICON.shop, 'Catalog', h.catalog);
+  const slot = el('span', 'hud3d-slot');
+  col.append(worlds, catalog, slot);
+  ui.append(info, top, col);
 
   const setOpen = (open: boolean): void => {
-    sign.textContent = open ? 'OPEN' : 'SHUT';
-    sign.classList.toggle('on', open);
+    signBtn.replaceChildren(pixelIcon(open ? HUD_ICON.open : HUD_ICON.shut));
+    signBtn.classList.toggle('on', open);
+    signBtn.title = open ? 'The tavern is OPEN: tap to close' : 'The tavern is SHUT: tap to open';
   };
+  setOpen(true);
   return {
     toast: createToast(ui),
     info,
+    menu,
     setGold(g) {
-      gold.textContent = `Gems ${g}`; // ECON-1: the everyday money
+      gems.text.textContent = String(g);
+    },
+    setTradeGold(g) {
+      gold.text.textContent = String(g);
+      gold.b.hidden = g <= 0;
+    },
+    setLevel(level, part, title) {
+      lv.textContent = `Lv ${level}`;
+      chip.style.setProperty('--xp', String(Math.min(1, Math.max(0, part))));
+      lv.title = title;
+    },
+    setPortrait(url) {
+      head.src = url;
     },
     setOpen,
     showOpenSign(on) {
-      sign.hidden = !on;
+      signBtn.hidden = !on;
     },
     addButton(b) {
       slot.replaceWith(b);
     },
-    addBeforeMore(b) {
-      wrap.before(b);
-    },
-    addToMore(b) {
-      b.addEventListener('click', () => menu.classList.remove('open'));
-      const firstBuiltIn = menu.querySelector('.hud3d-builtin');
-      if (firstBuiltIn) firstBuiltIn.before(b);
-      else menu.append(b);
-    },
+    addToMenu: (icon, label, title, on) => menu.addTile(icon, label, title, on),
   };
 }

@@ -708,7 +708,11 @@ const SKILLS_ICON = {
 // UI round 4: the 16 x 16 medieval redraws win over the old 12 x 12 maps of the same name (and add level, refused).
 const ICONS = { ...BASE_ICONS, ...MEDIEVAL_ICONS, ...CURRENCY_ICONS, ...UI_ICONS, ...SKILLS_ICON };
 
-export type IconName = keyof typeof ICONS | 'account' | 'packs' | 'pickaxe' | 'lookaround';
+export type IconName =
+  | keyof typeof ICONS
+  | 'account' | 'packs' | 'pickaxe' | 'lookaround'
+  // PLAN-3D-UI icons (PNG only, client/src/assets/ui/icons): the 3D HUD, menu tiles and run buttons.
+  | 'gold' | 'sign_open' | 'sign_shut' | 'firststeps' | 'settings' | 'run_potion' | 'run_food' | 'run_leave';
 
 /** An inline SVG element for the icon (crisp edges, scaled by CSS). */
 export function pixelIcon(name: IconName): SVGSVGElement {

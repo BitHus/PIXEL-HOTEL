@@ -38,13 +38,15 @@ export interface GuideIdle {
   onGuideChange(listener: () => void): void;
 }
 
-export function createFirstTenGuide(parent: HTMLElement, storage: SaveStorage, toast: Toast, newGame = false, idle?: GuideIdle): FirstTenGuide {
+/** `compact` (3D, PLAN-3D-UI slice 5): the card is the folded one line + x/N on EVERY screen (a tap expands it), as on a phone. */
+export function createFirstTenGuide(parent: HTMLElement, storage: SaveStorage, toast: Toast, newGame = false, idle?: GuideIdle, compact = false): FirstTenGuide {
+  const folds = (): boolean => compact || isPhone();
   let state = firstTenOpen(storage.get(FIRST_TEN_KEY), newGame);
   let waiting: readonly FirstTenStep[] = [];
   let visible = true;
   let stock: GuideStock | undefined;
   const save = (): void => void storage.set(FIRST_TEN_KEY, JSON.stringify(state));
-  const card = el('div', 'ui-panel first-ten');
+  const card = el('div', compact ? 'ui-panel first-ten compact' : 'ui-panel first-ten');
   card.setAttribute('role', 'status');
   // Placement and look are in skin.css (.first-ten): top centre on a wide screen, between the info panel and the button column on a phone.
   const count = el('span', 'first-ten-count');
@@ -83,7 +85,7 @@ export function createFirstTenGuide(parent: HTMLElement, storage: SaveStorage, t
     card.hidden = !visible || goal === null || (idle !== undefined && !idle.guideAllowed());
     // Stack order on a wide screen: the orders strip is above the card; when it shows, the card sits right under it (on a phone the rail is at the bottom, the card stays in the top band).
     const strip = document.querySelector<HTMLElement>('.orders-strip:not([hidden])');
-    card.style.top = strip && !isPhone() ? `${strip.offsetTop + strip.offsetHeight + 6}px` : '';
+    card.style.top = strip && !folds() ? `${strip.offsetTop + strip.offsetHeight + 6}px` : '';
     if (goal === null) {
       announce();
       return;
@@ -91,14 +93,14 @@ export function createFirstTenGuide(parent: HTMLElement, storage: SaveStorage, t
     count.textContent = `${firstTenProgress(state)}/${FIRST_TEN_STEPS.length}`;
     // RUN 5: a folded card on a phone shows the step's short line (never cut off); a tap on the card shows the whole text.
     // A1e: when something real blocks the step (no crops, no mugs, no gold) the card says how to fix that instead.
-    text.textContent = guideCardText(goal, stock, isTouch(), isPhone() && !card.classList.contains('expanded'));
+    text.textContent = guideCardText(goal, stock, isTouch(), folds() && !card.classList.contains('expanded'));
     pips.querySelectorAll('i').forEach((p, i) => p.classList.toggle('done', state.done.includes(FIRST_TEN_STEPS[i]!)));
     card.setAttribute('aria-label', `First steps, ${count.textContent}`);
     announce();
   }
   /** Tells the layout where the card ends (--ft-bottom, px from the top of the UI): panels and the quest card start below it. */
   function announce(): void {
-    parent.style.setProperty('--ft-bottom', card.hidden || !isPhone() ? '0px' : `${card.offsetTop + card.offsetHeight + 6}px`);
+    parent.style.setProperty('--ft-bottom', card.hidden || !folds() ? '0px' : `${card.offsetTop + card.offsetHeight + 6}px`);
     window.dispatchEvent(new Event('first-ten-layout'));
   }
   window.addEventListener('resize', draw);

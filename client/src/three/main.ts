@@ -24,6 +24,7 @@ import { runCharMaker3d } from './charMaker/charMaker3d.ts';
 import { runTitle3d } from './title/title3d.ts';
 import { openGame3d } from './core/boot.ts';
 import { createCameraRig } from './core/cameraRig.ts';
+import { freeArea } from './core/freeArea.ts';
 import { createHud } from './core/hud.ts';
 import { attachInput, type Screen } from './core/input.ts';
 import { addLamps, createStage } from './core/stage.ts';
@@ -35,8 +36,9 @@ import { setupLake3d } from './game/lakePlay3d.ts';
 import { setupPlaces3d } from './game/places3d.ts';
 import { setupMine3d } from './mine/mine3d.ts';
 import { setupCrypt3d } from './crypt/crypt3d.ts';
-import { iconButton } from '../ui/dom.ts';
 import { setupProgress3d, type Progress3d } from './game/progress3d.ts';
+import { setupItemUse3d } from './game/itemUse3d.ts';
+import { setupCat3d } from './cat/cat3d.ts';
 import { flames, U } from './kit.ts';
 import { buildFarmWorld } from './outdoors/farmScene.ts';
 import { buildLakeWorld } from './outdoors/lakeScene.ts';
@@ -46,10 +48,6 @@ import { RoomView3d } from './room/roomView.ts';
 import { setupTavernLife3d } from './tavern/tavernLife3d.ts';
 import { registerWorld } from './world.ts';
 
-/** Room for the HUD around the first view (CSS px): the right button column, the top line, the hotbar. */
-const FREE_RIGHT = 68;
-const FREE_TOP = 56;
-const FREE_BOTTOM = 84;
 /** First view: half the width (world units) of the box kept round the own avatar. */
 const AV_PAD = 0.7;
 /** How long after an outdoor arrival frame the camera does not follow the avatar (its arrival step). */
@@ -82,7 +80,7 @@ async function start(): Promise<void> {
   const self = avatars[0];
   const me = new OwnAvatar3d(stage.scene, self!.look, { x: self!.x, y: self!.y });
   const rig = createCameraRig({ x: room.w / U / 2, z: room.h / U / 2 });
-  /** FIRST VIEW: until the first walk the furniture stays framed in the free area (left of the column, between top line and hotbar). */
+  /** FIRST VIEW: until the first walk the furniture stays framed in the free area (core/freeArea.ts: under the top bar, above the hotbar, clear of the corner stack). */
   let walked = false;
   /** RUN 3D-1 #11: no follow until this time (ms, performance.now), so the outdoor arrival frame stays put. */
   let followHoldUntil = 0;
@@ -97,8 +95,7 @@ async function start(): Promise<void> {
       pts.push(new THREE.Vector3(me.pos.x / U + ox, 0, me.pos.y / U + oz), new THREE.Vector3(me.pos.x / U + ox, 2, me.pos.y / U + oz));
     }
     if (pts.length === 0) pts.push(new THREE.Vector3(me.pos.x / U, 0, me.pos.y / U));
-    const pad = 12;
-    rig.frame(pts, { x: pad, y: FREE_TOP, w: Math.max(120, innerWidth - FREE_RIGHT - pad * 2), h: Math.max(120, innerHeight - FREE_TOP - FREE_BOTTOM) });
+    rig.frame(pts, freeArea(innerWidth, innerHeight));
   };
   stage.onResize((w, h) => {
     rig.setSize(w, h);
@@ -115,13 +112,13 @@ async function start(): Promise<void> {
   // ONE wallet-changed hook (RUN 3D-2 #1): the tavern store saw a new gem count (a guest paid, a tip): the inventory refresh brings the
   // player to the HUD, the catalog purse, its 'I can afford' sort, greyed cards and the Packs 'Need N more'. Set once the bag exists.
   let walletChanged = (): void => {};
-  const hud = createHud(ui, {
-    turn: (d) => rig.turn(d),
+  const hud = createHud(ui, panels, {
     toggleNight: () => stage.setNight(!stage.night),
     togglePixel: () => stage.setPixel(!stage.pixel),
     toggleOpen: () => api.setTavernOpen(!tavern.store.view.open).then(async (open) => (await tavern.store.refresh(), open)),
     worlds: () => panels.toggle('travel'),
     catalog: () => panels.toggle('catalog'),
+    avatar: () => panels.toggle('avatar'),
   });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && panels.open !== null) panels.close();
@@ -194,7 +191,7 @@ async function start(): Promise<void> {
     busy: () => build.busy || panels.open !== null,
   });
   blocks.setRoom(room);
-  setupAvatar3d({ api, ui, panels, me, look: self!.look, addButton: (b) => hud.addBeforeMore(b) });
+  setupAvatar3d({ api, ui, panels, me, look: self!.look, addEntry: (open) => hud.addToMenu('avatar', 'Avatar', 'Avatar: your look', open), portrait: (url) => hud.setPortrait(url) });
 
   let catalog: ReturnType<typeof setupCatalog3d> | null = null;
   let invRef: Inventory3d | null = null;
@@ -264,7 +261,7 @@ async function start(): Promise<void> {
       const arrive = arrivalPoints(state.room, me.pos);
       // The arrival step (places3d open: a one-point walk) must not pull the framed view back to the avatar.
       if (arrive) followHoldUntil = performance.now() + ARRIVAL_FOLLOW_HOLD_MS;
-      if (arrive) rig.frame(arrive, { x: 12, y: FREE_TOP, w: Math.max(120, innerWidth - FREE_RIGHT - 24), h: Math.max(120, innerHeight - FREE_TOP - FREE_BOTTOM) }, ARRIVAL_MAX_ZOOM);
+      if (arrive) rig.frame(arrive, freeArea(innerWidth, innerHeight), ARRIVAL_MAX_ZOOM);
       else rig.jumpTo({ x: me.pos.x / U, z: me.pos.y / U });
       await inventory.refresh();
     },
@@ -285,7 +282,7 @@ async function start(): Promise<void> {
     },
   });
   places.registerRun('mine', { status: 'Dig for ore, find the portal', locked: () => (level < MINE_UNLOCK_LEVEL ? `Opens at level ${MINE_UNLOCK_LEVEL}` : null), go: () => void mine.askEnter() });
-  // THE CRYPT (crypt/): the dungeon run with its own scene and camera; the Dungeon button (and the Worlds card) asks, a saved run resumes.
+  // THE CRYPT (crypt/): the dungeon run with its own scene and camera; the Worlds card asks (PLAN-3D-UI: no Dungeon button), a saved run resumes.
   const crypt = setupCrypt3d({
     api, ui, stage, me, toast: hud.toast, popups,
     sfx: (n) => audio3d.sfx(n),
@@ -297,7 +294,6 @@ async function start(): Promise<void> {
       await inventory.refresh();
     },
   });
-  hud.addBeforeMore(iconButton('dungeon', 'Dungeon: the crypt', () => void crypt.askEnter()));
   places.registerRun('dungeon', { status: 'Fight, open chests, bring loot home', locked: () => null, go: () => void crypt.askEnter() });
   void api.getRun().then((rv) => {
     if (rv?.run.dig) void mine.enter(rv.run, rv.paused);
@@ -305,11 +301,16 @@ async function start(): Promise<void> {
   });
   /** The run that owns the screen and the input (the mine or the crypt), or null in a room. */
   const runOn = () => (mine.active ? mine : crypt.active ? crypt : null);
+  // The cat and the usable pieces (lamps, music box, the bard's stool, the pet basket): their own modules.
+  const cat = setupCat3d({ api, scene: stage.scene, view, me, ui, toast: hud.toast, sfx: (n) => audio3d.sfx(n) });
+  const usables = setupItemUse3d({ api, scene: stage.scene, view, panels, toast: hud.toast, sfx: (n) => audio3d.sfx(n), tune: (n) => audio3d.tune(n), itemsChanged, night: () => stage.night, petAdopted: (n) => cat.setPet(n), renamePet: () => void cat.rename() });
   // Progress screens (game/progress3d.ts): Workshop, Book, Quests + card, Skills, Packs, first-steps guide, level / xp / gems.
   progress = setupProgress3d({
     api, ui, panels, toast: hud.toast, popups, info: hud.info, canvas: stage.canvas,
-    addColumn: (b) => hud.addBeforeMore(b),
-    addToMore: (b) => hud.addToMore(b),
+    addToMenu: (icon, label, title, on) => hud.addToMenu(icon, label, title, on),
+    menuOpen: () => hud.menu.isOpen,
+    setLevel: (lv, part, title) => hud.setLevel(lv, part, title),
+    setTradeGold: (g) => hud.setTradeGold(g),
     refresh: () => inventory.refresh(),
     roomKind: () => view.room.kind,
     roomItems: () => view.items,
@@ -324,11 +325,10 @@ async function start(): Promise<void> {
   await inventory.refresh();
   hud.showOpenSign(view.room.kind === 'shop');
   audio3d.setPlace(view.room.kind);
-  const moreMenu = ui.querySelector<HTMLElement>('.hud3d-more');
-  if (moreMenu) audio3d.mountSettings(moreMenu);
+  audio3d.mountSettings(hud.menu.settings);
   if (game.notice) hud.toast(game.notice);
 
-  // ---------- Input: a tap acts, a hold walks, a drag moves the view, two fingers turn ----------
+  // ---------- Input: a tap acts, a hold walks, a drag moves the view, two fingers zoom (fixed camera angle) ----------
   let holdCell = '';
   const walkTo = (s: Screen, ring: boolean): void => {
     const p = view.floorPoint(rayAt(s));
@@ -380,6 +380,7 @@ async function start(): Promise<void> {
       if (build.tap(at)) return;
       const r = rayAt(at);
       const ground = view.groundPoint(r);
+      if (cat.tap(r) || usables.tap(r)) return;
       if (places.current.tap(r, ground)) return;
       if (blocks.tap(at)) return;
       if (places.tapDoor(r, ground)) return;
@@ -399,13 +400,11 @@ async function start(): Promise<void> {
       walkTo(at, false);
     },
     turn: (d) => (runOn() ?? rig).turn(d),
-    drag: (dx) => (runOn() ?? rig).drag(dx),
     pan: (dx, dy) => {
       // The player took over the view: the first-view framing stops.
       walked = true;
       rig.pan(dx, dy);
     },
-    dragEnd: () => (runOn() ?? rig).dragEnd(),
     zoom: (f) => {
       const rn = runOn();
       if (rn) rn.zoom(f);
@@ -414,7 +413,7 @@ async function start(): Promise<void> {
   });
 
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
-  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { api, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt } });
+  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { api, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, cat, usables } });
 
   // ---------- Frame loop ----------
   let last = performance.now();
@@ -434,6 +433,8 @@ async function start(): Promise<void> {
     places.current.update(dt, t, Math.atan2(g.x, g.z));
     build.update();
     blocks.update(dt, t);
+    usables.update(dt, t);
+    cat.update(dt, t);
     const head = rig.toScreen(new THREE.Vector3(me.c.root.position.x, 2.2, me.c.root.position.z));
     popups.update(head);
     for (const f of flames) {

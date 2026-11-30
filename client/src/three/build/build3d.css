@@ -72,3 +72,12 @@
   background: var(--ui-accent, #feae34);
   color: var(--ui-line, #181425);
 }
+
+/* PLAN-3D-UI slice 4/5: on a phone the corner stack stands bottom-right above the hotbar, so the docked bars sit left of it. */
+@media (max-width: 680px) {
+  #ui .float-bar.docked {
+    left: calc(8px + env(safe-area-inset-left));
+    transform: none;
+    max-width: calc(100vw - 16px - 64px);
+  }
+}

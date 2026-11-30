@@ -1,16 +1,16 @@
 // 3D pointer and key input (no rules): a TAP acts (hooks.tap), a press held HOLD_WALK_MS walks toward the pointer while it lasts
-// (hooks.hold), a one-finger (left button) DRAG moves the view; TWO fingers turn (twist or slide sideways; right-button drag with a mouse) and settle on a quarter view, two fingers pinch-zoom, the wheel zooms, Z / C turn (Q and E belong
-// to the game: E uses / pours, Q drinks a potion). A press that something claims first (the pour: hooks.press) belongs to it until release.
-import { DRAG_TURN_RAD_PER_PX } from './isoCamera.ts';
-
-/** Two fingers turn the room only after this much (radians), so a plain pinch does not turn it. */
-const TWIST_START_RAD = 0.09;
+// (hooks.hold), a one-finger (left button) DRAG moves the view (owner 29 Nov), two fingers pinch-zoom, the wheel zooms.
+// FIXED CAMERA (PLAN-3D-UI slice 1, owner 30 Nov): nothing turns the room any more: no twist, no sideways slide, no right-button drag,
+// no buttons. Z / C stay only as a hidden desktop key behind ?turnkeys (off by default). Q and E belong to the game (E uses / pours,
+// Q drinks a potion). A press that something claims first (the pour: hooks.press) belongs to it until release.
 
 /** A press is a tap only when it moved less than this (CSS px) and was shorter than TAP_MS. */
 export const TAP_MOVE_PX = 8;
 export const TAP_MS = 300;
-/** Held this long (and not a drag), the press walks toward the pointer. */
+/** Held this long (and not a drag), the press walks toward the pointer (a drag before it moves the view, owner 29 Nov). */
 export const HOLD_WALK_MS = 300;
+/** The hidden Z / C quarter turn (desktop only): on with ?turnkeys in the address. */
+export const TURN_KEYS = typeof location !== 'undefined' && new URLSearchParams(location.search).has('turnkeys');
 
 export interface Screen {
   x: number;
@@ -27,10 +27,8 @@ export interface InputHooks {
   tap(at: Screen): void;
   /** The hold-walk: called when it starts and while the pointer moves. */
   hold(at: Screen): void;
+  /** The hidden Z / C key (TURN_KEYS only). */
   turn(dir: 1 | -1): void;
-  /** A sideways drag turns the room by dx CSS px since the last call; dragEnd lets it settle. */
-  drag(dx: number): void;
-  dragEnd(): void;
   /** One finger moved the view by this many CSS px. */
   pan(dx: number, dy: number): void;
   zoom(factor: number): void;
@@ -40,19 +38,9 @@ export interface InputHooks {
 
 export function attachInput(canvas: HTMLElement, h: InputHooks): void {
   const pointers = new Map<number, Screen>();
-  let down: { id: number; x: number; y: number; t: number; claimed: boolean; holding: boolean; turning: boolean; panning: boolean; last: Screen } | null = null;
+  let down: { id: number; x: number; y: number; t: number; claimed: boolean; holding: boolean; panning: boolean; last: Screen } | null = null;
   let pinch = 0;
   let holdTimer = 0;
-  /** Two fingers: their angle and middle at the last move, and the turn collected before it starts. */
-  let two = { angle: 0, midX: 0, pending: 0, turning: false };
-  const pair = (): { angle: number; midX: number } => {
-    const [a, b] = [...pointers.values()];
-    return a && b ? { angle: Math.atan2(b.y - a.y, b.x - a.x), midX: (a.x + b.x) / 2 } : { angle: 0, midX: 0 };
-  };
-  const endTwist = (): void => {
-    if (two.turning) h.dragEnd();
-    two = { angle: 0, midX: 0, pending: 0, turning: false };
-  };
   const spread = (): number => {
     const [a, b] = [...pointers.values()];
     return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
@@ -68,26 +56,24 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     if (pointers.size === 2) {
       // A second finger: the press is a pinch now (a claimed press ends first).
       if (down?.claimed) h.release(down.last, false);
-      if (down?.turning) h.dragEnd();
       down = null;
       window.clearTimeout(holdTimer);
       pinch = spread();
-      two = { ...pair(), pending: 0, turning: false };
       return;
     }
     if (pointers.size > 2) return;
-    const at = { x: e.clientX, y: e.clientY };
-    const claimed = !h.blocked() && h.press(at);
-    down = { id: e.pointerId, ...at, t: performance.now(), claimed, holding: false, turning: false, panning: false, last: at };
-    // Right mouse button: turn the room by dragging.
-    if (e.button === 2) {
-      down.turning = true;
+    // Only the left button (or a finger / pen) acts; the right button does nothing (it turned the room before the fixed camera).
+    if (e.button !== 0) {
+      pointers.delete(e.pointerId);
       return;
     }
+    const at = { x: e.clientX, y: e.clientY };
+    const claimed = !h.blocked() && h.press(at);
+    down = { id: e.pointerId, ...at, t: performance.now(), claimed, holding: false, panning: false, last: at };
     window.clearTimeout(holdTimer);
     if (!claimed && !h.blocked()) {
       holdTimer = window.setTimeout(() => {
-        if (!down || down.claimed || down.turning || down.panning) return;
+        if (!down || down.claimed || down.panning) return;
         down.holding = true;
         h.hold(down.last);
       }, HOLD_WALK_MS);
@@ -101,19 +87,6 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
       const now = spread();
       if (now > 0) h.zoom(now / pinch);
       pinch = now;
-      // Twisting the fingers or sliding both sideways turns the room (as the same thing: pixels of drag).
-      const p = pair();
-      const twist = Math.atan2(Math.sin(p.angle - two.angle), Math.cos(p.angle - two.angle));
-      const rad = twist - (p.midX - two.midX) * DRAG_TURN_RAD_PER_PX;
-      two = { ...two, angle: p.angle, midX: p.midX };
-      if (two.turning) h.drag(-rad / DRAG_TURN_RAD_PER_PX);
-      else {
-        two.pending += rad;
-        if (Math.abs(two.pending) >= TWIST_START_RAD) {
-          two.turning = true;
-          h.drag(-two.pending / DRAG_TURN_RAD_PER_PX);
-        }
-      }
       return;
     }
     if (!down || down.id !== e.pointerId) return;
@@ -122,10 +95,7 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     if (down.holding) return h.hold(down.last);
     if (down.claimed) return h.move(down.last);
     if (h.blocked()) return;
-    const stepX = down.last.x - before.x;
-    const stepY = down.last.y - before.y;
-    if (down.turning) h.drag(stepX);
-    else if (down.panning) h.pan(stepX, stepY);
+    if (down.panning) h.pan(down.last.x - before.x, down.last.y - before.y);
     else if (Math.hypot(down.last.x - down.x, down.last.y - down.y) >= TAP_MOVE_PX) {
       down.panning = true;
       window.clearTimeout(holdTimer);
@@ -135,10 +105,7 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
 
   const end = (e: PointerEvent, cancelled: boolean): void => {
     pointers.delete(e.pointerId);
-    if (pointers.size < 2) {
-      pinch = 0;
-      endTwist();
-    }
+    if (pointers.size < 2) pinch = 0;
     if (!down || down.id !== e.pointerId) return;
     const d = down;
     down = null;
@@ -148,7 +115,6 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
       h.release(at, !cancelled && Math.hypot(at.x - d.x, at.y - d.y) < TAP_MOVE_PX && performance.now() - d.t < TAP_MS);
       return;
     }
-    if (d.turning) return h.dragEnd();
     if (cancelled || d.holding || d.panning) return;
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
@@ -167,6 +133,7 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     },
     { passive: false },
   );
+  if (!TURN_KEYS) return;
   window.addEventListener('keydown', (e) => {
     if (e.repeat || (e.target instanceof HTMLElement && ['INPUT', 'TEXTAREA'].includes(e.target.tagName))) return;
     if (e.key === 'z' || e.key === 'Z') h.turn(-1);

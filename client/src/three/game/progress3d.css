@@ -1,19 +1,4 @@
-/* 3D progress HUD bits (game/progress3d.ts): level + xp bar + gems under the gold (frameless outline text), and the icon rows of the More menu. */
-.hud3d-stats { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-family: var(--font), sans-serif; font-size: 14px; color: #fff6e0; }
-.hud3d-lv { color: #fff6e0; }
-.hud3d-xp { position: relative; display: inline-block; width: 56px; height: 6px; background: rgba(24, 20, 37, 0.75); outline: 1px solid #181425; pointer-events: auto; }
-.hud3d-xp > i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #63c74d; transition: width 0.4s ease-out; }
-.hud3d-gems { color: #2ce8f5; }
-.hud3d-more .hud3d-more-item { display: flex; align-items: center; justify-content: flex-start; gap: 8px; min-height: 44px; min-width: 0; position: relative; font-family: var(--font), sans-serif; }
-.hud3d-more .hud3d-more-item svg, .hud3d-more .hud3d-more-item img { width: 20px; height: 20px; flex: none; }
-.hud3d-more .hud3d-more-item .new-dot { position: absolute; right: 8px; top: 50%; width: 8px; height: 8px; margin-top: -4px; border-radius: 50%; background: #e43b44; outline: 1px solid #181425; }
-.hud3d-more .hud3d-more-item .new-dot[hidden] { display: none; }
-.hud3d-more .hud3d-builtin { min-height: 44px; }
-.hud3d-col:has(.hud3d-more .new-dot:not([hidden])) > .more-wrap > .icon-btn::after { content: ''; position: absolute; right: 4px; top: 4px; width: 8px; height: 8px; border-radius: 50%; background: #e43b44; outline: 1px solid #181425; }
-/* More menu: two columns that fit a 360 px phone and grow UPWARD from the More button (never off the left or bottom edge). */
-.hud3d-more.open { grid-template-columns: 1fr 1fr; width: min(300px, calc(100vw - 80px)); box-sizing: border-box; top: auto; bottom: 0; max-height: calc(100vh - 100px); overflow-y: auto; }
-.hud3d-more .audio3d-set { grid-column: 1 / -1; }
-.hud3d-more .audio3d-set .btn { min-height: 44px; }
+/* 3D progress bits (game/progress3d.ts): panel tabs, the first-steps card, toasts. Level / xp / gems: core/hud3d.css; menu tiles: core/gameMenu3d.css. */
 /* Panel tabs: 44 px targets; on a phone a long row (Book, Skills) wraps to a second row. */
 #ui .panel-tabs .tab-btn { min-height: 44px !important; min-width: 44px !important; }
 @media (max-width: 680px) {
@@ -27,9 +12,6 @@
   #ui .world-card .travel-info { min-width: 0; }
   #ui .world-card .here-tag, #ui .world-card .lock-tag { position: absolute; left: 8px; top: 8px; margin: 0; z-index: 1; }
   #ui .world-card.here .catalog-name, #ui .world-card.here .catalog-sub { color: #181425; }
-  /* The first-steps card: the whole width left of the button column, under the gold and xp, so the line is never cut off. */
-  #ui .first-ten.ui-panel { left: 8px !important; right: 68px !important; top: calc(70px + env(safe-area-inset-top)) !important; transform: none; width: auto; max-width: none; }
-  #ui .first-ten.ui-panel .first-ten-text { display: block; overflow: visible; -webkit-line-clamp: unset; max-height: none; white-space: normal; }
 }
 /* Phone, a panel open: a toast WITH a button (a pack's "Wear it") takes the whole top band, so the names and the button are not clipped. */
 @media (max-width: 700px) {
@@ -47,4 +29,38 @@
   #ui:has(.panel:not([hidden]):not(.panel-leaving)) .toast.toast.ui-hud .toast-text {
     flex: 1; min-width: 0; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
   }
+}
+
+/* PLAN-3D-UI slice 5: THE COMPACT GUIDE LINE (firstTenGuide compact): one line + x/N right under the top bar on every screen; a tap
+   expands it (the whole text, the dots and the x to skip). It never covers the top bar; panels start under it (--ft-bottom). */
+#ui .first-ten.compact.ui-panel {
+  top: calc(56px + env(safe-area-inset-top)) !important;
+  left: calc(8px + env(safe-area-inset-left)) !important;
+  right: auto !important;
+  transform: none !important;
+  display: flex !important;
+  align-items: center;
+  gap: 6px;
+  width: max-content !important;
+  max-width: min(460px, calc(100vw - 16px)) !important;
+  min-height: 44px;
+  padding: 4px 6px 4px 8px;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+#ui .first-ten.compact .first-ten-icon { width: 24px; height: 24px; flex: none; }
+#ui .first-ten.compact .first-ten-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: row; align-items: center; gap: 8px; }
+#ui .first-ten.compact .first-ten-head { display: none; }
+#ui .first-ten.compact.ui-panel .first-ten-text { flex: 1 1 auto; min-width: 0; font-family: var(--font), sans-serif; font-size: 14px; line-height: 16px; }
+#ui .first-ten.compact:not(.expanded).ui-panel .first-ten-text { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; -webkit-line-clamp: unset; }
+#ui .first-ten.compact .first-ten-meta { flex: none; display: flex; align-items: center; gap: 6px; }
+#ui .first-ten.compact.ui-panel .first-ten-count { display: block; font-size: 13px; }
+#ui .first-ten.compact:not(.expanded) .first-ten-pips { display: none; }
+#ui .first-ten.compact:not(.expanded) .first-ten-skip { display: none; }
+#ui .first-ten.compact.expanded .first-ten-body { flex-direction: column; align-items: stretch; gap: 4px; }
+#ui .first-ten.compact.expanded.ui-panel .first-ten-text { display: block; white-space: normal; overflow: visible; max-height: none; -webkit-line-clamp: unset; }
+#ui .first-ten.compact.expanded .first-ten-pips { display: flex; }
+#ui .first-ten.compact .first-ten-skip { flex: none; min-width: 44px; min-height: 44px; }
+@media (max-width: 680px) {
+  #ui .first-ten.compact.ui-panel { right: calc(8px + env(safe-area-inset-right)) !important; width: auto !important; max-width: none !important; }
 }

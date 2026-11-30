@@ -1,9 +1,10 @@
-// 3D crypt HUD (HTML over the canvas, no frames on the permanent HUD): floor and hp top-left, the 2D run bar (ui/runBar.ts: bag,
-// gold, gems, potion Q, food E, Abandon) at the bottom, and floating damage text that follows its world point. Buttons only call hooks.
+// 3D crypt HUD (HTML over the canvas, no frames on the permanent HUD): hp and floor in the top bar, the 2D run bar (ui/runBar.ts: bag,
+// coins, gems) at the bottom, potion Q, food E and Abandon as corner discs bottom-right (core/runCorner3d.ts), and floating damage text that follows its world point. Buttons only call hooks.
 import './crypt3d.css';
 import type { DungeonRun } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { createRunBar } from '../../ui/runBar.ts';
+import { dockRunButtons } from '../core/runCorner3d.ts';
 
 export type FloatKind = 'dmg' | 'hurt' | 'heal' | 'miss' | 'xp';
 
@@ -35,6 +36,8 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
   const layer = el('div', 'crypt3d-floats');
   ui.append(top, layer);
   const bar = createRunBar(ui, h.potion, h.eat, () => {}, h.abandon);
+  // PLAN-3D-UI slice 6: Potion, Food and Abandon as corner discs bottom-right (core/runCorner3d.ts).
+  dockRunButtons(ui, bar.el);
   const floats: Float[] = [];
 
   return {

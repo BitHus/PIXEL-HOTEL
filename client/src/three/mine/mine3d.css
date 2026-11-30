@@ -1,5 +1,7 @@
 /* 3D dig mine HUD (client/src/three/mine/mineHud3d.ts). Frameless outline text on the permanent HUD; the room HUD hides in the mine. */
-body.in-mine3d .hud3d-col,
+body.in-mine3d .hud3d-col:not(.run3d-corner),
+body.in-mine3d .hud3d-top,
+body.in-mine3d .gm3d-back,
 body.in-mine3d .hud3d-info,
 body.in-mine3d .hotbar,
 body.in-mine3d .orders-strip,

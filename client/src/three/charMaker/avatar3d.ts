@@ -1,11 +1,11 @@
-// 3D: wires the Avatar panel (avatarPanel3d.ts) into the 3D page: a round Avatar button in the HUD column, the panel in the
+// 3D: wires the Avatar panel (avatarPanel3d.ts) into the 3D page: an Avatar entry (the menu tile, the player chip), the panel in the
 // one-at-a-time panels, every pick saved through api.setLook and put on the own avatar at once.
 import type { AvatarLook } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from '../../api/localGameAPI.ts';
-import { iconButton } from '../../ui/dom.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { createAvatarPanel3d } from './avatarPanel3d.ts';
+import { disposeThumbs, thumbOf } from './thumbs3d.ts';
 
 export interface Avatar3dDeps {
   api: LocalGameAPI;
@@ -14,12 +14,19 @@ export interface Avatar3dDeps {
   me: OwnAvatar3d;
   /** The look the avatar wears now (the room's own avatar). */
   look: AvatarLook;
-  /** Puts the Avatar button into the HUD column. */
-  addButton(b: HTMLElement): void;
+  /** Hands the HUD the opener of the Avatar panel (the menu tile and the player chip call it). */
+  addEntry(open: () => void): void;
+  /** The head picture of the look (a data URL) for the player chip: at the start and after the panel closes. */
+  portrait(url: string): void;
 }
 
 export function setupAvatar3d(d: Avatar3dDeps): void {
   let look: AvatarLook = { ...d.look };
+  // One render of the head, then the small renderer is freed (thumbs3d.ts).
+  const portrait = (): void => {
+    d.portrait(thumbOf(look, 'head'));
+    disposeThumbs();
+  };
   const panel = createAvatarPanel3d(d.ui, (next) => {
     look = next;
     d.me.setLook(next);
@@ -35,7 +42,11 @@ export function setupAvatar3d(d: Avatar3dDeps): void {
     'avatar',
     panel.el,
     () => void d.api.getPlayer().then((p) => panel.opened(look, p.unlockedClothing, p.name)),
-    () => panel.closed(),
+    () => {
+      panel.closed();
+      portrait();
+    },
   );
-  d.addButton(iconButton('avatar', 'Avatar: your look', () => d.panels.toggle('avatar')));
+  d.addEntry(() => d.panels.toggle('avatar'));
+  portrait();
 }

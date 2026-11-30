@@ -16,16 +16,17 @@ import {
   type FirstTenStep, type FurnitureItem, type GameAPI, type GuideStock, type Player, type RoomKind, type TavernView,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
+import { freeArea } from '../core/freeArea.ts';
+import type { HudIcon } from '../core/hudIcons.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
 import { createBookPanel } from '../../ui/bookPanel.ts';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
-import { el, iconButton } from '../../ui/dom.ts';
+import { el } from '../../ui/dom.ts';
 import { createFirstTenGuide } from '../../ui/firstTenGuide.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import { createGuidePointer } from '../../ui/guidePointer.ts';
 import { createHintBox } from '../../ui/hintBox.ts';
 import type { Panels } from '../../ui/panels.ts';
-import { pixelIcon, type IconName } from '../../ui/pixelIcons.ts';
 import { createQuestPanel } from '../../ui/questPanel.ts';
 import { createSkillsPanel } from '../../ui/skillsPanel.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -37,11 +38,15 @@ export interface Progress3dHooks {
   panels: Panels;
   toast: Toast;
   popups: GainPopups;
-  /** The HUD's info block (top-left): the level, xp bar and gems go under the gold. */
+  /** The HUD's info block (top-left: the player chip); the quest hint keeps clear of it. */
   info: HTMLElement;
-  /** Puts a button into the HUD column (Quests) and into the More menu (the rarer screens). */
-  addColumn(b: HTMLElement): void;
-  addToMore(b: HTMLElement): void;
+  /** The top bar: level + xp share (the ring on the player chip) and the rare trade gold pill. */
+  setLevel(level: number, part: number, title: string): void;
+  setTradeGold(gold: number): void;
+  /** A labelled tile in the one menu (core/gameMenu3d.ts); returns it (its .new-dot shows on the Menu button too). */
+  addToMenu(icon: HudIcon, label: string, title: string, on: () => void): HTMLButtonElement;
+  /** True while the one menu is open (the pointer then only points inside it). */
+  menuOpen(): boolean;
   /** Bag, wallet and catalog follow (inventory3d refresh; it calls onPlayer back). */
   refresh(): Promise<void>;
   canvas: HTMLElement;
@@ -61,27 +66,11 @@ export interface Progress3dHooks {
 }
 
 const FISH_IDS = CATCH_TYPES.map((c) => c.id);
-/** Guide peek: the free area a pointed-at target is eased into (CSS px from the screen edges; the arrow needs room above the target). */
-const PEEK_TOP = 56;
+/** Guide peek: a pointed-at target is eased into the free area (core/freeArea.ts); the arrow needs room above the target. */
 const PEEK_ARROW = 64;
-const PEEK_BOTTOM = 100;
-const PEEK_RIGHT = 76;
 const PEEK_SIDE = 24;
 /** How fast the gap closes (per second, exponential ease: about 0.4 s to settle, the same at any frame rate). */
 const PEEK_RATE = 8;
-
-/** One row of the 3D More menu: an icon and a word (44 px high). */
-function moreItem(icon: IconName, label: string, title: string, on: () => void): HTMLButtonElement {
-  const b = el('button', 'btn small hud3d-more-item');
-  b.type = 'button';
-  b.title = title;
-  b.setAttribute('aria-label', title);
-  const dot = el('span', 'new-dot');
-  dot.hidden = true;
-  b.append(pixelIcon(icon), el('span', '', label), dot);
-  b.addEventListener('click', on);
-  return b;
-}
 
 export function setupProgress3d(h: Progress3dHooks) {
   const { api, ui, panels, toast, popups } = h;
@@ -156,13 +145,12 @@ export function setupProgress3d(h: Progress3dHooks) {
       await refreshQuests();
     });
   });
-  const questBtn = iconButton('quest', 'Quests: daily, events, achievements', () => panels.toggle('quests'), 'quest-btn');
+  const questBtn = h.addToMenu('quests', 'Quests', 'Quests: daily, events, achievements', () => panels.toggle('quests'));
   async function refreshQuests(): Promise<void> {
     const board = await api.getQuestBoard(tz());
     // One guide at a time (RUN 3D-1 #9): while the first steps run, the old quest hint stays out of the Quests panel too.
     quests.refresh(board, panels.open === 'quests' && !guide.state.active ? await api.currentHint() : null);
-    questBtn.dataset.ready = board.ready > 0 ? '1' : '0';
-    questBtn.classList.toggle('glow', board.ready > 0);
+    questBtn.querySelector<HTMLElement>('.new-dot')!.hidden = board.ready === 0;
   }
   panels.add('quests', quests.el, () => void refreshQuests());
   const hint = createHintBox(ui, h.info);
@@ -193,36 +181,23 @@ export function setupProgress3d(h: Progress3dHooks) {
   });
   panels.add('skills', skills.el, () => void api.getSkills().then((v) => skills.refresh(v)));
 
-  // ---------- HUD: Quests in the column; Packs, Workshop, Book, Skills, Replay guide in More ----------
-  h.addColumn(questBtn);
-  panels.onChange(() => {
-    questBtn.classList.toggle('on', panels.open === 'quests');
-    hint.setCovered(panels.open !== null);
-  });
-  const packsBtn = moreItem('packs', 'Packs', 'Packs: open card packs with gems', () => {
+  // ---------- The one menu: Quests (above), Packs, Workshop, Book, Skills, First steps ----------
+  panels.onChange(() => hint.setCovered(panels.open !== null));
+  h.addToMenu('packs', 'Packs', 'Packs: open card packs with gems', () => {
     panels.show('catalog');
     window.dispatchEvent(new CustomEvent('catalog-tab', { detail: 'packs' }));
   });
-  const workshopBtn = moreItem('workshop', 'Workshop', 'Workshop: crafting, the Blacksmith and the forge', () => panels.toggle('workshop'));
-  const bookBtn = moreItem('journal', 'Book', 'Book: everything you found', () => panels.toggle('book'));
-  const skillsBtn = moreItem('skills', 'Skills', 'Skills: spend your skill points', () => panels.toggle('skills'));
-  const replayBtn = moreItem('quest', 'First steps', 'Replay the first-steps guide', () => {
+  h.addToMenu('workshop', 'Workshop', 'Workshop: crafting, the Blacksmith and the forge', () => panels.toggle('workshop'));
+  const bookBtn = h.addToMenu('book', 'Book', 'Book: everything you found', () => panels.toggle('book'));
+  const skillsBtn = h.addToMenu('skills', 'Skills', 'Skills: spend your skill points', () => panels.toggle('skills'));
+  h.addToMenu('firstSteps', 'First steps', 'Replay the first-steps guide', () => {
     guide.replay();
     walked = false; // the walk step has to be done again, as are the counts a rise proves
     for (const k of Object.keys(last) as (keyof typeof last)[]) last[k] = -1;
     toast('The first steps start again.');
   });
-  for (const b of [packsBtn, workshopBtn, bookBtn, skillsBtn, replayBtn]) h.addToMore(b);
 
-  // ---------- Level, xp and (ECON-1) the rare trade gold under the gems; the gold shows only once there is some ----------
-  const stats = el('div', 'hud3d-stats');
-  const lv = el('span', 'hud3d-lv');
-  const xpTrack = el('span', 'hud3d-xp');
-  const xpFill = el('i');
-  xpTrack.append(xpFill);
-  const gems = el('span', 'hud3d-gems');
-  stats.append(lv, xpTrack, gems);
-  h.info.append(stats);
+  // ---------- Level and xp (the ring on the player chip) and (ECON-1) the rare trade gold pill: core/hud.ts ----------
   let levelSeen = 0;
 
   /** Every bag / wallet refresh (inventory3d onPlayer) lands here. */
@@ -236,11 +211,8 @@ export function setupProgress3d(h: Progress3dHooks) {
     const next = xpForNextLevel(p.level);
     const prev = LEVEL_TOTAL_XP[p.level - 1] ?? 0;
     const part = next === null ? 1 : (p.xp - prev) / Math.max(1, next - prev);
-    lv.textContent = `Lv ${p.level}`;
-    xpFill.style.width = `${Math.round(Math.min(1, Math.max(0, part)) * 100)}%`;
-    xpTrack.title = next === null ? `Level ${p.level} (the top level)` : `${p.xp} of ${next} xp for level ${p.level + 1}`;
-    gems.textContent = p.wallet.gold > 0 ? `${p.wallet.gold} gold` : '';
-    gems.hidden = p.wallet.gold <= 0;
+    h.setLevel(p.level, part, next === null ? `Level ${p.level} (the top level)` : `${p.xp} of ${next} xp for level ${p.level + 1}`);
+    h.setTradeGold(p.wallet.gold);
     workshop.refresh(p);
     if (panels.open === 'book') book.refresh(p);
     else bookBtn.querySelector<HTMLElement>('.new-dot')!.hidden = newEntries(p.seen, p.bookOpenedAt).length === 0;
@@ -250,7 +222,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   }
 
   // ---------- The first-steps guide (as game/tavernLife.ts + game/guideWorld.ts, without the dungeon and mine) ----------
-  const guide = createFirstTenGuide(ui, prefixedStorage(browserStorage()), toast);
+  const guide = createFirstTenGuide(ui, prefixedStorage(browserStorage()), toast, false, undefined, true);
   const pointer = createGuidePointer(ui, () => false);
   hint.setHeld(guide.state.active);
   let tv: TavernView | null = null;
@@ -333,14 +305,16 @@ export function setupProgress3d(h: Progress3dHooks) {
   });
   window.setInterval(() => void poll(), 250);
 
-  // The pointer: on a HUD button (one in the closed More menu points at More), over a piece of furniture or over the guest; else hidden.
-  const button = (label: string): HTMLElement | null => document.querySelector<HTMLElement>(`#ui button[aria-label^="${label}"], #ui button[title^="${label}"]`);
+  // The pointer: on a HUD button (a tile in the closed menu points at the Menu button), over a piece of furniture or over the guest; else hidden.
+  // The Dungeon button is gone (PLAN-3D-UI): the crypt is a card in Worlds, so a 'Dungeon' target points at Worlds.
+  const ALIAS: Record<string, string> = { Dungeon: 'Worlds' };
   const shown = (b: HTMLElement): boolean => b.offsetParent !== null && b.getClientRects().length > 0;
-  const uiButton = (label: string): HTMLElement | null => {
-    const b = button(label);
-    if (!b) return null;
-    if (shown(b)) return b;
-    return b.closest('.more-menu') ? button('More') : null;
+  const uiButton = (want: string): HTMLElement | null => {
+    const label = ALIAS[want] ?? want;
+    const all = [...document.querySelectorAll<HTMLElement>(`#ui button[aria-label^="${label}"], #ui button[title^="${label}"]`)];
+    const seen = all.find(shown);
+    if (seen) return seen;
+    return all.some((b) => b.closest('.gm3d')) ? (document.querySelector<HTMLElement>('#ui .gm3d-btn') ?? null) : null;
   };
   const top = new THREE.Vector3();
   let frameAt = performance.now();
@@ -352,11 +326,11 @@ export function setupProgress3d(h: Progress3dHooks) {
     const goal = guide.goal();
     if (goal === null || panels.open !== null || player === null) return pointer.place(null);
     const t = guidePointerKind(goal, ctx(player));
-    const menuOpen = ui.querySelector('.more-menu.open') !== null;
-    // RUN 3D-1 #10: while the More menu is open only a row inside it is pointed at (a world or HUD target drew over the rows).
+    const menuOpen = h.menuOpen();
+    // RUN 3D-1 #10: while the menu is open only a tile inside it is pointed at (a world or HUD target drew over the tiles).
     if (t.kind === 'ui') {
       const b = uiButton(t.label);
-      return pointer.placeOn(menuOpen && b && !b.closest('.more-menu') ? null : b);
+      return pointer.placeOn(menuOpen && b && !b.closest('.gm3d') ? null : b);
     }
     if (menuOpen) return pointer.place(null);
     const typeId = t.kind === 'furniture' ? t.typeId : t.kind === 'stand' ? 'tap_stand' : null;
@@ -366,17 +340,19 @@ export function setupProgress3d(h: Progress3dHooks) {
     top.copy(v);
     const s = h.toScreen(top);
     pointer.place({ x: s.x, y: s.y - 6 });
-    // GUIDE PEEK (RUN 3D-1 #4): while the avatar stands and nothing is pressed, a target under the guide card, the HUD column
+    // GUIDE PEEK (RUN 3D-1 #4): while the avatar stands and nothing is pressed, a target under the guide card, the top bar, the corner stack
     // or the hotbar eases into the free area (a share of the gap per frame; the next walk's follow takes the view back).
     if (h.walking() || pressAt > 0 || h.runOn() !== null) return;
     const card = ui.querySelector<HTMLElement>('.first-ten');
     const cr = card && !card.hidden ? card.getBoundingClientRect() : null;
     const cardBottom = cr && s.x > cr.left - PEEK_SIDE && s.x < cr.right + PEEK_SIDE ? cr.bottom : 0;
-    const minY = Math.max(PEEK_TOP, cardBottom) + PEEK_ARROW;
-    const maxY = innerHeight - PEEK_BOTTOM;
-    const maxX = innerWidth - PEEK_RIGHT;
+    const free = freeArea(innerWidth, innerHeight);
+    const minY = Math.max(free.y - PEEK_ARROW, cardBottom) + PEEK_ARROW;
+    const maxY = free.y + free.h;
+    const minX = Math.max(PEEK_SIDE, free.x);
+    const maxX = free.x + free.w;
     const dy = s.y < minY ? minY - s.y : s.y > maxY ? maxY - s.y : 0;
-    const dx = s.x < PEEK_SIDE ? PEEK_SIDE - s.x : s.x > maxX ? maxX - s.x : 0;
+    const dx = s.x < minX ? minX - s.x : s.x > maxX ? maxX - s.x : 0;
     const k = 1 - Math.exp(-dtS * PEEK_RATE);
     if (Math.abs(dx) + Math.abs(dy) > 1) h.nudge(dx * k, dy * k);
   };
