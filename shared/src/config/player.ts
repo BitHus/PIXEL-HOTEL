@@ -58,6 +58,10 @@ export const SKILL_UNLEARN_GOLD_PER_RING = 10;
 /** The ledger is folded into per-reason counters (GameState.quests.folded) when it passes LEDGER_TRIM_AT entries: the newest LEDGER_KEEP stay. */
 export const LEDGER_KEEP = 2000;
 export const LEDGER_TRIM_AT = 2500;
+/** FIXLIST studies 1: folded entries are also counted per hour (GameState.quests.foldedHours) so dated quests (dailies, a two-week event)
+ *  keep their progress; hours older than FOLD_HOURS_KEEP before the newest folded entry are dropped (the longest event is 22 days). */
+export const FOLD_BUCKET_MS = 3_600_000;
+export const FOLD_HOURS_KEEP = 40 * 24;
 /** localStorage key of the save: SAVE_KEY_PREFIX + version. */
 export const SAVE_KEY_PREFIX = 'pixel-hotel.save.v';
 /** One automatic backup: the save as it was when the game was opened (or before an import). */

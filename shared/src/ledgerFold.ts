@@ -2,6 +2,7 @@
 
 import type { GameState } from './gameState.ts';
 import type { LedgerEntry } from './types.ts';
+import { FOLD_BUCKET_MS, FOLD_HOURS_KEEP } from './config.ts';
 
 export type Folded = Record<string, { n: number; made: number }>;
 
@@ -21,10 +22,28 @@ export function foldLedger(state: GameState, keep: number): GameState {
     f.n++;
     if (made) f.made++;
   };
+  const hours: Record<string, Folded> = {};
+  for (const [h, per] of Object.entries(state.quests.foldedHours ?? {})) {
+    hours[h] = {};
+    for (const [k, v] of Object.entries(per)) hours[h]![k] = { ...v };
+  }
+  let newest = -Infinity;
+  const addHour = (hour: number, key: string, made: boolean): void => {
+    const per = (hours[String(hour)] ??= {});
+    const f = (per[key] ??= { n: 0, made: 0 });
+    f.n++;
+    if (made) f.made++;
+  };
   for (const e of state.ledger.slice(0, cut)) {
     const made = entryMade(e);
+    const dead = entryDead(e);
     add(e.reason, made);
-    if (entryDead(e)) add(`${e.reason}:dead`, made);
+    if (dead) add(`${e.reason}:dead`, made);
+    const hour = Math.floor(e.at / FOLD_BUCKET_MS);
+    newest = Math.max(newest, hour);
+    addHour(hour, e.reason, made);
+    if (dead) addHour(hour, `${e.reason}:dead`, made);
   }
-  return { ...state, ledger: state.ledger.slice(cut), quests: { ...state.quests, folded } };
+  for (const h of Object.keys(hours)) if (Number(h) < newest - FOLD_HOURS_KEEP) delete hours[h];
+  return { ...state, ledger: state.ledger.slice(cut), quests: { ...state.quests, folded, foldedHours: hours } };
 }

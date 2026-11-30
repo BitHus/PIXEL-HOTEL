@@ -12,7 +12,7 @@ LIVE = c24c3b3: dungeon + mine feel fixes (check exit 0 on a clean copy, 2892 te
 
 ## NEXT (the loop: learn, understand, implement, check, repeat)
 1. DONE in the cloud (branch ccr-d08412c1-dixcpo, FIXLIST top): RUN 3D-4 leftovers. PC: merge, check, then the one tester verifies (#5 judder by a rAF sampler, #10, #12, #14, #15, #16).
-2. Check the possible quest-progress bug (FIXLIST FROM THE STUDIES 1).
+2. DONE in the cloud: quest-progress bug confirmed and fixed (quests.foldedHours; SAVE_VERSION left at 45, PC decides on a bump).
 3. Owner OK on the sheets -> wire blocky characters, then monsters.
 4. Coder (shared/): seed multiply fix (balance tests).
 5. Readability items in ROADMAP K0 (target ghost, phone framing, crypt light).
