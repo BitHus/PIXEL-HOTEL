@@ -1,190 +1,135 @@
-# PLAN: THE TAVERN DEEP (pillar C of docs/GAME-VISION.md): renown, regulars, tastes, board, staff, rooms, projects
+# PLAN: THE TAVERN COMES ALIVE (K1, 30 Nov 2026)
 
-## NEXT ACTIONS (one page; read this first)
-Lanes (the coder lane runs ONE task at a time, TEAM.md; UI and artist lanes run beside it on stubs): (L1) coder owns shared/src/{renown,tastes,guestClasses,regulars,board,staff,rent,dirt,report,projects,comforts}*.ts, shared/src/{tavern,guests,appeal,balance,save,gameState,types}.ts touch points, shared/data/{renown,tastes,guestClasses,regulars,boardOrders,staff,projects,merchantWares}.json, shared/src/config/tavernDeep.ts (new; config.ts re-exports it), api/*, game/*, text.ts, npcLines.json. (L2) ui worker owns client/src/ui/*.ts panels (renownPanel, regularsBook, boardPanel, staffPanel, reportPanel, projectsPanel), ui.css classes, pixelIcons. (L3) artist owns client/src/render/* (badges, guest looks, props), sprites, icon data fields. A lane never edits another lane's file: it asks through a stub or a hook. The shared files save.ts, balance.ts, config re-export, types.ts are serialized by task order (below).
-SHIP ORDER (most fun first): 1. TD1+TU1 Inn Renown (a long goal you see) -> 2. TD2 Tastes + variety (every guest matters) -> 3. TD3 Regulars + special guests (names, stories, tips) -> 4. TD4 Orders board (with 9i-1) -> 5. TD5 Mess + closing report -> 6. TD6 Guest classes and menu tiers (needs SG3b foods) -> 7. TD7 Staff -> 8. TD8 Tavern levels 4 and 5 -> 9. TD9 Guest rooms -> 10. TD10 Big projects -> 11. TD11 Comforts (QL-1). TD1 to TD3 are the first playable slice: playtest after TD3.
-START NOW IN PARALLEL: coder TD1 (rules, data, save) || ui TU1 (renown panel + rank-up toast on a stub API) || artist TA1 (rank badges 1..10, code-art). Then TD2 || TU2 (taste heart, bubble) || TA2.
-Gates every task: npm test, typecheck, balance.test.ts green, `npm run simulate` table recorded in NOTES, no push, a test with the fixed rng (new rng draws must not shift the existing tavern tests: see 1.5). Needs the owner's go before the matching task starts (the manager asks once, section 0 "OWNER GO").
+Owner said YES to K1, the next big step after K0 (dungeon and controls). **Every number here is a PROPOSAL (OWNER OPEN).**
+Sources: ROADMAP "COMBO ROADMAP" K1, RESEARCH-TRAVELLERS-REST-CUBIC ideas 1-5 and 7-9. "Gems" = the everyday money (ECON-1).
+Replaces the 16 Nov plan in this file for K1 (`git show 379f48b:docs/PLAN-TAVERN-DEEP.md`). Not carried over: its 10 gated ranks, tastes, regulars, staff, rooms, projects.
 
-TODO (stopped at 96% usage): the ready-to-paste coder, UI and artist prompts (TD1..TD11, TU1..TU8, TA1..TA10) are NOT yet in docs/QUEUE.md, and ROADMAP lane C is NOT yet synced with the ids above. Section 14 is the source for those prompts. Numbers in 1.2, 3 and 9 are starting values for simulate to tune.
+## 0. Read first: what really sets tavern income
 
-Lead, 16 Nov. No production code is written by the lead. Prompts: docs/QUEUE.md section "TAVERN DEEP" (TODO).
-Read first: CLAUDE.md 5, 9 (tavern, taps, kitchen, trader, appeal, gold balance), 13; docs/GAME-VISION.md; docs/RESEARCH-DEEP.md section 1 and 6; shared/src/{tavern,guests,taps,kitchen,casks,appeal,balance}.ts; docs/PLAN-1B.md 9i, MC, ME; docs/PLAN-SPLICE-DUNGEON.md (SG3b foods, special recipe hints).
+- `balance.ts guestGoldPerHour` takes the smallest of guest arrivals, seat room and supply. **Supply (mugs + dishes) is the limit at every stage.** New: 152 guests/h arrive, seats hold 195, supply is 48. Level 3 sells 27.7/h, level 8 48.3/h.
+- So in the model more appeal, more seats or a faster rush give **0 extra gems per hour**; only more pay per guest or more supply does. In real play a restocked player can run short of guests; the model does not measure that.
+- Guests per mixed hour (`npm run simulate`): new 188 of 466, level 3 214 of 570, level 8 293 of 785. The gate is 45% of the wallet (`maxWalletSourceShare`).
+- **+1 gem on every guest = about +19 / +10 / +14 gems per mixed hour** (new / L3 / L8): guest coins per mixed hour (185 / 211 / 289) divided by coins per sale (9.6 / 21.8 / 19.9).
+- `config.ts` has `BAR_GUESTS_ENABLED = false` (commit 339f0cc, "bar guests off (owner)"); CLAUDE.md says true. The slices work either way.
 
-## 0. RULES THAT CHANGE, AND OWNER GO
-Applied by the coder at the end of the matching task, in CLAUDE.md and docs/BRIEF.md, same numbers. OWNER GO (ask once, recommended yes): G1 tavern levels 4 and 5 and rank-gated upgrades (changes "levels 1..3" and free choice of upgrade order); G2 new room kind 'guest' (rooms to rent); G3 the Open/Closed sign stops new arrivals (optional tool, never forced); G4 staff that automate part of the serving (coins stay tapped by the player).
+### One shared "house bonus" (slices 1 and 2)
+- New pure `shared/src/houseBonus.ts`, numbers in new `shared/src/config/tavernDeep.ts` (re-exported by `config.ts`).
+- Per sale: `extra = min(menuBonus + seatBonus, max(1, floor(price * 0.2)))`, in whole gems. No percent rounding that gives 0 on a 9-gem ale.
+- Added to `GuestOrder.coins` when the order is made, in both `stepTavern` and `catchUpTavern` (`guests.ts`). `price`, price faces and menu history stay unchanged. Optional `GuestOrder.extra {menu, seat}` is for the popup.
+- Bonuses only add. Nothing is ever taken away (no dirt, dark or cold penalties).
+- `balance.ts`: `guestGoldPerHour` gets a house bonus input; typical raw bonus assumed new 1, L3 3, L8 4. `firstHourGold` uses 0.
 
-A. Section 5, "Room { ... level ...}" and "Room upgrade (gold)": ADD "TAVERN LEVELS (TL-1): the tavern (kind 'shop') has levels 1 to 5 (hotel, farm and guest rooms stay 1 to 3 or 1); levels 4 and 5 are the WING and the GREAT HALL (shared/data/roomShapes.json `tavernLevels`, each level contains the previous one, the kitchen zone grows with them). A tavern upgrade needs the Inn Renown rank of its level: level 2 rank 3, level 3 rank 6, level 4 rank 7, level 5 rank 9 (prices TAVERN_UPGRADE_GOLD 300 / 800 / 1500 / 3000). Saves that already own a level keep it (migration raises the rank to match)."
-   ADD to the Room kinds list: "'guest' (GR-1): a small square level 1 room, up to 3, bought with gold at rank 5 / 7 / 9, furnished like the hotel (placeIn 'hotel' furniture works), rented to travellers."
-B. Section 9, new paragraph INN RENOWN: "Inn Renown (RN-1, owner 16 Nov): renown points (RP) come from guests served (coins collected: 1 times the rank factor of the order, +1 perfect pour, +1 a liked order), regular bond levels, board orders, Book milestones, suite stars and project stages (shared/src/renown.ts, shared/data/renown.json, config RENOWN). 10 named ranks (Wayside Shelter, Roadside Tavern, Village Alehouse, Crossroads Inn, Market Tavern, Coaching Inn, Guildhall Inn, Baron's Hostelry, Royal Tavern, Legend of the Realm); a rank needs its RP AND its tavern appeal AND its Book percent; the highest rank reached is stored and NEVER lost; RP never goes down; no daily or timed gate. Each rank unlocks concrete things (table 1.2)."
-C. Section 9, GUESTS sentence "(alone, pairs, groups of 3 ...)": ADD "Every guest has a CLASS (commoner, merchant, knight, noble, envoy; rank-gated, shared/data/guestClasses.json: order tier cap and a tolerance factor) and a TASTE (a liked family, rank or aged; tastes.json). A liked order on the menu is picked with TASTE_PICK_CHANCE (0.7) and, when served, gives a small tip (TASTE_TIP 10% of the price), twice the gem tip chance and +1 RP. Menu variety (distinct families on the menu) raises every guest's tolerance by 2% per family above 2, at most 8%. REGULARS (RG-1): named repeat guests (regulars.json) with a bond (Stranger .. Dear), a small story and a gift per bond level; one at a time, a cooldown of REGULAR_COOLDOWN_MS (25 min) per regular, time passed in. SPECIAL GUESTS (NC-1): wanderer, bard, merchant, knight with a behaviour, a tip and a story (guestClasses.json `special`)."
-D. Section 9, GOLD sources sentence: replace "GOLD sources: tavern guests (main), dungeon run gold, the trader" with "GOLD sources: tavern guests (main; coins, tips, regular and special-guest tips), dungeon run gold, the trader, BOARD orders (BD-1) and guest-room rent (GR-1)". The target sentence gets: "board orders and rent are each 5% to 20% of a mixed hour; guest-side gold stays at most 50% (55% with the best kitchen) at EVERY rank (balance.ts rank stages)."
-E. Section 9, THE BOARD (BD-1): "An orders board (furniture 'orders_board', wall item, tavern, given at rank 2) holds 3 to 5 orders (slots by rank). Orders never expire and never refresh by the clock: a new one is posted after every ORDER_GAP_GUESTS (8) guests served while a slot is free. Kinds: serve (N of a thing), bring (hand in goods, ledger 'board'), craft (a furniture or forged piece), deed (a quest-style counter: kill, fish, harvest). Reward gold at most BOARD_GOLD_RATE (0.8) of the goods' base value (never above what a guest would pay), plus RP and sometimes 1 gem or an item. The player may decline any order for free. Quests (9i) share the reward and claim code."
-F. Section 9, STAFF (ST-1): "Staff (barkeep rank 4, cleaner 5, waiter 6, cook 8; one each; hire fee in gold, ledger 'hire') do a small part of the work in real time while the player is in the tavern: they never collect coins, never brew, never buy, never choose recipes, never work while the player is away. A staff-served order pays its coins minus STAFF_CUT (20%), gives no perfect tip, no gem tip and half the RP." This sits next to the existing "(nothing automatic)": the rule stays for coins and for everything the staff list does not name.
-G. Section 9, CLEANING AND THE REPORT (CL-1, CR-1): "Dirt (spills and crumbs, at most DIRT_MAX 4) appears where guests left, from rank 3; each lowers the appeal guests feel by 3 (at most -12); tap to sweep (no tool, 600 ms, no reward); never blocks a seat or the player. An Open/Closed sign: closed = no new guests arrive (guests inside finish); when the last guest has gone a CLOSING REPORT shows the tally since opening (guests, unhappy, coins, tips, gems, RP, best dish, regulars seen). It shows only when the player closes; no streaks, no daily reward, no hours."
-H. Section 9, PROJECTS (GP-1): "Big projects (Library rank 5, Great Hall 7, Brewery 8; shared/data/projects.json): 3 to 5 stages each, a stage needs delivered goods and gold (ledger 'project'), blocks or furniture that stand in the room, or a rank; a project gives appeal (at most +5 total), a plaque, a unique furniture piece, a title and a convenience that never adds gold (Library: splice hints in the Book; Hall: the feast bell; Brewery: +2 mugs per brew, tested)."
-I. Section 7 furniture types: ADD orders_board, open_sign, guest_bed, project_plaque, broom_rack (decor), stage_stool (usable decor for the bard).
-J. Section 13: ADD "Renown never decreases; there are no daily streaks, no timers on orders, no limited offers; a regular's visit cooldown only spaces visits."
-K. Section 14: "every later task adds its quests to quests.json" stays; board templates are the second place to add content.
-L. FILE MAP: shared/src add renown.ts, tastes.ts, guestClasses.ts, regulars.ts, board.ts, staff.ts, rent.ts, dirt.ts, report.ts, projects.ts, comforts.ts; shared/src/config/tavernDeep.ts; shared/data add renown, tastes, guestClasses, regulars, boardOrders, staff, projects, merchantWares (.json). CURRENT STATE and SAVE_VERSION mentions get the new numbers after each bump.
+## Slice 1: Menu breadth bonus (size S)
+**Player:** each different thing guests can order, beyond the first two, adds +1 gem per sale, at most +3. The Menu panel says "Variety: 4 things, +2 gems a guest (add 1 for +3)". The pay popup says "+24 gems (+2 menu)".
+**Rules:** `menuBreadth(state)` counts distinct ids in `menuOffers` (`tavern.ts`: on and in stock) at order time, including the thing being ordered. `root_ale` and its aged, vintage and reserve forms count once.
+**Numbers:** `MENU_BREADTH_FREE 2`, `MENU_BREADTH_PER 1`, `MENU_BREADTH_MAX 3`. A start tavern holds up to 6 (2 taps, 4 hatch slots).
+**Effect:** a new player with ale and turnip gets 0; a third item gives about +16 to +19 gems/h (+3.5 to 4% wallet). L3 with 4 things (+2): about +14 to +20; +3: at most about +29. L8 +3: about +35 to +43. Lower ends include the fifth cap.
+**UI (3D):** one line at the top of the Menu tab (`three/tavern/tavernPanels.ts`; one wrapping line at 360x780, same on PC); popup in `tavernFx3d.ts`.
+**Save:** none (guests are runtime state; new fields optional).
+**Tests:** `houseBonus.test.ts` (0 / 2 / 3 / 6 items, tiers count once, fifth cap, price 9 gives at most +1); a step test with fixed rng in both order paths; all gates in `balance.test.ts`.
 
-## 1. THE CORE: INN RENOWN (RN-1)
+## Slice 2: Seat comfort from nearby decor, copies count half (size M)
+**Player:** each table seat is Plain, Cosy (+1 gem) or Lovely (+2). While you place decor, seat spots glow (dim, warm, gold) and update with the ghost piece. Tapping a seat in build mode says "Cosy: 9. Lovely at 16". Half the time a guest group takes the best free table that fits them.
+**Rules:** new `seatComfort.ts`: `seatComfort(items, roomId, seat)` adds the appeal of pieces within 3 cells (a square, footprint edge to seat). Not counted: the seat, its table, and working pieces (bar, register, taps, stove, barrels, casks, kitchen pieces, hatch), so the start bar gives nothing free. Copies of one type, in uid order: full, half, quarter and so on; round down the total. Bar guests get no seat bonus. `pickSeats` (`tavern.ts`) takes optional comfort scores and uses rng for the choice only when scores differ.
+**Appeal change:** `appeal.ts` uses the same halving instead of the 3-of-a-type cap (`SHOP_APPEAL_MAX 100` stays). The skill with `decorTypeCapPlus` becomes "one more copy counts in full" (new text in `skills.json`). Three 4-appeal lamps drop from 12 to 7, so some taverns show less appeal. Model income change: 0.
+**Numbers:** `COMFORT_RADIUS_CELLS 3`, `COMFORT_COSY 8`, `COMFORT_LOVELY 16`, `COMFORT_GEMS [0,1,2]`, `COMFORT_PREFER_CHANCE 0.5`.
+**Effect:** all seats Cosy: about +19 / +10 / +14 gems/h; all Lovely: at most double, less under the fifth cap (a 9-gem ale never gets more than +1 in total).
+**Both bonuses:** typical +16 / +20 / +34; wallet 482 / 589 / 819; guest share 42.3 / 39.6 / 39.9%. Best case (new raw +5, L3 +5, L8 +5): wallet 490 / 598 / 825, share 43.3 / 40.5 / 40.2%. Under 45%.
+**Method:** for each stage, average `min(raw, fifth cap)` over its price list (new: 9 and 14; later: plain base drinks and dishes), divide by the average price, multiply the guest coins; raw best case for new is capped by those prices. That list's average is above the model's sale price, so these are the low estimate. Counting whole gems per sale gives up to about +19 / +29 / +55 typical; with cravings, guest share still stays under 45%.
+**Start layout and first hour:** every start seat must be Plain. Even +1 on every early sale takes the first hour from 462 to 510 gems (limit 500).
+**Coin-share gate:** best kitchen at L3 rises 80.3 to 82.4% (limit 85); the tested L8 full-cellar case 82.6 to 84.3%. An untested extreme, L3 with a full reserve cellar, goes 84.5 to 86.1%. This old two-source check predates ECON-1 (question 3).
+**UI (3D):** seat markers in `three/build/build3d.ts` with `grid3d.ts`; update when the ghost changes cell, one merged mesh for phone speed. Colour plus 1 or 2 pips (not colour alone). Phone reads it in the toast above the hotbar; PC also on hover.
+**Save:** none (all derived).
+**Tests:** radius edges, halving, excluded pieces, new game all Plain, seat preference with seeded rng, appeal examples, skill hook, `balance.test.ts` and `balanceCellar.test.ts`.
 
-### 1.1 State and rules (new shared/src/renown.ts, pure)
-- GameState.inn: InnState { rp: number; rankReached: number (1..10, never lowered); claimed: string[] (one-time RP keys such as 'book:25:foods', 'star:suite:3', 'bond:bram:2', 'project:hall:1'); later tasks add optional fields (regulars, board, staff, rent, projects, report, favourites). A normaliser `normalizeInn` fills defaults.
-- Mess gets `rp: number` (computed when the guest leaves: rankFactor of the order + perfect + liked). RP is added when the player COLLECTS the coins (nothing automatic; away orders count the base 1).
-- addRenown(state, key | null, amount, at): one function, ledger-style entry `renown` in the ledger (note = key), dedupes `key` against claimed, returns { state, rankUp?: number }. rankFromState(state, appeal, bookPct): highest r with rp >= RANKS[r].rp AND appeal >= RANKS[r].appeal AND bookPct >= RANKS[r].book; result = max(rankReached, that). rankProgress(...) returns three bars (rp, appeal, book) for the panel, with the plain hint of what is missing ("Add 12 appeal: place decor").
-- Events: `guest_served`, `rank_up` go into the quest event counters (9i-1) so quests can ask for ranks.
-- Old saves (migration): rankReached = 1; tavern level 2 -> 3, level 3 -> 6; rp = RANKS[rankReached].rp; claimed Book milestones that exist get their keys so nothing pays twice.
+## Slice 3: Tavern night, last round, night card (size M)
+**Player:** hold the OPEN sign (or "Ring the bell" in the register panel). A short sign tap still opens or closes. For 6 minutes guests come twice as often with warmer light and music. In the final minute: "Last round!", no new groups, and guests finishing in that minute may order once more. A card shows guests served, gems (tips and house bonus apart), perfect pours and best seat; slice 4 adds renown.
+Not ringing costs nothing; no streak, no daily timer. Leaving the tavern or closing the sign ends the night early; the card still shows.
+**Rules:** new `tavernNight.ts`: `startNight(state, at)`, `stepNight`, `nightCard`; `guests.ts` halves the interval and offers one second order per guest. A second order is a normal one: real stock, same price rules. Start needs the tavern open, something orderable and the rest time over. Offline catch-up never runs a night.
+**Data:** `TavernState.night?: {startedAt, leftMs, served, gems, tips, extra, perfect, bestSeat}`, `nightRestUntil: number`. Time runs only while the player is there.
+**Numbers:** `NIGHT_MS 360_000`, `NIGHT_LAST_ROUND_MS 60_000`, `NIGHT_ARRIVAL_MULT 2`, `NIGHT_REST_MS 1_200_000` (20 min from the start), second order chance 0.5, **no night coin bonus and no card reward**.
+**Effect:** **0 gems/h in the model**: stock sells sooner, no more is made. For a stocked player it moves sales forward: a new player's 6 minutes could bring 30 guests (twice 152/h), but 3 seats hold about 20 and stock may hold fewer. Keep `GUEST_MAX`. With no rest limit the rush would be on forever.
+**UI (3D):** time left under the OPEN sign (top bar, `three/core/hud3d.css`); a small corner chip on a 360 px phone; the card is one `panelShell` panel that fits 360x780. PC: same; a `night` event drives `three/tavern/tavernLife3d.ts` and the audio swell.
+**API:** `ringBell()` in `shared/api.ts` and `client/src/api/tavernApi.ts`.
+**Save:** 45 to 46 (`MIGRATIONS[45]`: no night, `nightRestUntil 0`).
+**Tests:** refusals, arrival rate, last round, one repeat, stock never below 0, early end, saved and reloaded mid-night, card totals match the ledger, migration.
 
-### 1.2 Data shared/data/renown.json (the 10 ranks; numbers are the starting point, `npm run simulate` sets the final ones)
-| rank | name | RP | appeal | Book % | unlocks (ids) |
-|---|---|---|---|---|---|
-| 1 | Wayside Shelter | 0 | 0 | 0 | start: 3 seats, common tier, tavern level 1 |
-| 2 | Roadside Tavern | 30 | 10 | 0 | orders_board (3 slots), open_sign + closing report, guest_wanderer, regulars Bram + Wenna |
-| 3 | Village Alehouse | 120 | 20 | 5 | tavern_level_2, tier_rare + guest_merchant, guest_bard, dirt starts, regulars +2 |
-| 4 | Crossroads Inn | 300 | 30 | 10 | staff_barkeep, board_slot_4, regulars +2 |
-| 5 | Market Tavern | 650 | 40 | 15 | room_1 (guest room), guest_knight, staff_cleaner, project_library |
-| 6 | Coaching Inn | 1200 | 50 | 25 | tavern_level_3, staff_waiter, tier_ultra + guest_noble, board_slot_5 |
-| 7 | Guildhall Inn | 2100 | 60 | 35 | tavern_level_4 (wing), room_2, project_hall |
-| 8 | Baron's Hostelry | 3500 | 70 | 45 | staff_cook, project_brewery, bigger kitchen (levels 4 and 5 zone) |
-| 9 | Royal Tavern | 5500 | 80 | 60 | tavern_level_5 (great hall), room_3, tier_legendary + guest_envoy |
-| 10 | Legend of the Realm | 8500 | 90 | 70 | title "Legend", hall-of-fame plaque; renown keeps counting, nothing is lost |
-`isUnlocked(state, id)` is the ONE check every other system calls. RP sources (config RENOWN): served guest 1 times the rank factor of the order (common 1, rare 2, ultra 4, legendary 8), perfect pour +1, liked +1, regular bond-up +10, board order +5 (+10 rare goods), Book milestone 25/50/75/100% +20/40/60/100, suite star +10 each once, project stage +25. Targets (BALANCE_TARGETS.rankHours, hours of max-supply tavern play from a new game): rank 2 in 0.4 to 1, rank 3 in 1.5 to 3, rank 5 in 5 to 10, rank 7 in 14 to 24, rank 10 in 30 to 60 (simulate prints the table).
+## Slice 4: Renown ladder (size M-L)
+**Player:** the tavern has its own rank. Every guest you serve gives renown. Register panel tab "Renown": bar, rank name, **the next 3 unlocks**. Rank-up shows a toast with a "Collect" gift. Player level and skills are unchanged.
+**Rules:** new `renown.ts`, data `shared/data/renown.json`. Awarded in `deliverOrder` and the bar hand-over: `10 + menu bonus (0..3) + 2 x seat tier (0..2) + 2 if perfect pour` (uncapped bonus values). Never lost; nothing gives it while away.
+**Data:** `TavernState.renown: number`, `renownClaimed: number[]`. `guestMaxOf` (`skillRules.ts`) also adds the rank seats.
 
-### 1.3 UI (UI worker, TU1)
-- Info panel: a small rank badge + name; tapping it opens the RENOWN panel (panelShell): three progress bars (Renown, Appeal, Book), the next rank name and what it unlocks as icon rows, the full ladder (grey ranks as "???" for the unlock names beyond the next two), "Add decor to raise appeal" shortcut to the Build panel.
-- Rank-up moment: a 2 s toast banner "Your inn is now a Crossroads Inn" with the unlock list, a short fanfare (AU-1 hook), the sign above the tavern door changes. Reading pace.
-- Locked things everywhere show "Rank 4: Crossroads Inn" instead of a bare lock (catalog tab, staff, upgrade button).
+| Rank | Renown | Name | Unlocks (nothing you have today gets locked) |
+|---|---|---|---|
+| 1 | 150 | Known door | commission board (slice 5) |
+| 2 | 600 | Warm stop | cravings chalkboard (slice 6) |
+| 3 | 1,500 | Busy house | guest limit 9, gift item |
+| 4 | 3,500 | Talked about | sign look item (notable guest later) |
+| 5 | 7,000 | Famed table | guest limit 10, showpiece item |
+| 6 | 12,000 | Landmark | showpiece item (guest rooms later) |
 
-### 1.4 Art (artist, TA1, code-art first)
-Rank badges 1..10 (16x16 shield with a number, tinted by band: wood, bronze, silver, gold), the tavern sign per rank (hanging sign over the door: board, plank, painted, iron, gilt; a decor piece drawn in render/, no rule), rank-up sparkle (effects setting respected). Plugin PNGs later (TA8).
+**Time:** about 12 to 16 renown a guest. A new player serving full time (48/h, about 12 each) reaches rank 1 in about 16 minutes. Mixed play serves 19 / 10 / 14.5 guests an hour, about 150 to 230 renown/h: rank 2 about 3 h, rank 3 about 8 h, rank 6 about 55 to 80 h.
+**Effect:** **0 gems/h** (no gem rewards; extra guests do not raise supply). Skill seats can make the limit 12; check 3D phone speed at 12 first.
+**Items:** every gift is a normal furniture item (`inCatalog false`, rank, `baseValue`, own art), tradeable later, added once through `applyChange` (reason `renown`). K5's item passport (origin, serial) should cover them from the first copy.
+**UI (3D):** tab in `tavernPanels.ts`, thin bar under the title; unlocks stack on phone, three cards in a row on PC.
+**Save:** next free (47). Backfill: `10 x` past `tavern` ledger entries (live plus `quests.folded.tavern.n`), at most 600; gifts wait to be collected.
+**Tests:** formula, thresholds, claim once, guest limit with and without skills, backfill with folded entries, never goes down. Check all gift art is original.
 
-### 1.5 Rng rule for ALL new guest rolls (so existing tests stay green)
-New per-guest traits (class, taste, regular, special) are rolled from a separate pure hash rng `guestTraitRng(seed, guestId, n)` (fnv1a32 like floorRng), never from the tavern step rng, so the existing fixed-rng tests and the S3 numbers are unchanged until a trait actually applies. The pick of WHICH item (chooseOrder) gets one new optional argument `taste`; without it the old behaviour is bit-identical (test).
+## Slice 5: Commission board (size S-M, from rank 1)
+**Player:** a board by the door with 3 requests, such as "2 root ale" or "1 potato stew". No expiry. "Hand in" takes them from the bag; "Hand in all" does every one you can fill. A filled slot gets a new request the next day. The stove and barrel panels pin wanted recipes.
+**Rules:** new `commissions.ts`: `rollCommission(slot, level, rank, rng)` uses only things the player can make from plain crops; `fillCommission`; day key from `dayInfo` (`questBoard.ts`), passed in. Taps and hatch stock are not taken. Slice 7 adds "a dish made with fish".
+**Data:** `TavernState.commissions: {slot, item, qty, gems, renown, filledDay?}[]`, `commissionDay {key, gems}`. Ledger reason `commission`. A clock moved back never refills early.
+**Numbers:** 1 or 2 items; gems = item base value x 1.2; renown 8 per item; at most 3 hand-ins a day and a **day cap of gems by player level: 30 (1-2), 60 (3-7), 80 (8+)**. Requests are rolled to fit the cap and never underpay.
+**Effect:** handed-in goods are not sold to guests, so if stock is the limit the gain is only the 20% extra: about 5 / 10 / 13 gems a day. If spare stock was lying in the bag, the worst case is the whole cap: 30 / 60 / 80 a day. In one mixed hour that day, with typical house bonus: L3 guest share (234+60)/(589+60) = 45.3%, L8 (327+80)/(819+80) = 45.3%, new (204+30)/(482+30) = 45.7%. **All slightly over 45% in the worst case.** Caps 20 / 50 / 70 stay under (about 44.6 / 44.4 / 44.7%), but a new player with best bonuses or cravings could still pass 45%. Model it in `balance.ts` as a daily source and set caps by the test; recommend **20 / 50 / 70**.
+**UI (3D):** board prop beside the tavern door (tap or E) and a Menu tile; three stacked cards on phone with 44 px buttons, three across on PC.
+**Save:** next free (48): empty board, rolled on first open. The prop is fixed scenery (it takes no build cell, cannot be lost).
+**Tests:** only makeable requests, never underpays, day cap, refill rule, clock back, hand in all with short stock, worst-case balance gate, migration.
 
-### 1.6 Economy safety (balance.ts, the gate for RN-1)
-Renown itself pays no gold. What ranks unlock changes SUPPLY and DEMAND, so balance.ts gets RANK STAGES: tavernSetup(stage) takes `rank` and returns seats, stands, stoves, prep tables, staff speed, class mix and tier by rank (the table 1.2). Tests (balance.test.ts):
-1. for every rank 1..10: guestGoldPerHour share of a mixed hour <= maxGoldShare 0.5 (0.55 best kitchen) and >= 0.1; the other buckets use the level typical for that rank (RANK_TYPICAL_LEVEL in config) and the board and rent buckets of later tasks;
-2. gold per hour never falls when the rank rises (no rank-up makes a player poorer) and rises by at most RANK_GOLD_STEP_MAX (1.35x) per rank, so no cliff and no runaway;
-3. rankHours of 1.2 inside the targets, rank 10 needs >= 30 h at maximum supply (no shortcut by serving one expensive dish: RP per guest is bounded by the guest rate, which is bounded by appeal and seats);
-4. every unlock id in renown.json exists in a registry (tests catch typos), every rank has at least one unlock, ids are unique.
-SAVE: bump (next free) for InnState + Mess.rp; MIGRATIONS entry; fixture tests from the previous version (level 1, level 2 and level 3 tavern).
+## Slice 6: Weekly cravings, shown ahead (size S-M, from rank 2)
+**Player:** a chalkboard shows this week and the next two: one craved drink and one craved dish. A craved sale pays more and guests ask for it somewhat more often. Every craving comes round again.
+**Rules:** new `cravings.ts`: `cravings(weekIndex)`, a pure seeded rotation (hash as in `questBoard.ts`); week index from `dayInfo`, Monday start. Each full cycle uses every item of the pool once. Pool: plain base drinks and dishes only. Aged forms count for their base drink. In `chooseOrder`, if a craved item is offered, 30% of guests want it first (rng used only then). The price rule still applies.
+**Numbers:** +15% of the price, rounded, **outside** the fifth cap (so it is still visible).
+**Effect:** if craved items are about a third of sales at +15%, guest coins rise about 5%: +9 / +11 / +14 gems/h when kept stocked, otherwise 0. With typical house bonus: wallet 491 / 599 / 831, guest share 43.4 / 40.6 / 40.7%. With best house bonus: 499 / 609 / 839, share 44.3 / 41.5 / 41.3%. All within 15% of the approved 466 / 570 / 785. Common Clothes at L3: 1.00 h (now about 1.1); Rare: 3.0 h.
+**UI (3D):** chalkboard card on the Menu tab, a star on craved menu rows and order chips; three rows on phone, three columns on PC. No countdown.
+**Save:** none (worked out from the date).
+**Tests:** same week same result, full rotation, New Year, only plain items, rng untouched when none is craved, bonus rounding, balance gate.
 
-## 2. GUEST TASTES AND VARIETY (GT-1)
+## Slice 7: Free-slot recipes (size M)
+**Player:** some recipes have one open slot ("any root", "any fruit", "any fish"). You pick the crop or fish while cooking or brewing. The result has its own name, tinted icon and Book entry, so spliced crops reach the menu. First set: 2 root dishes, 1 fruit dish, 1 fish dish, 1 fruit drink.
+**Rules and data:** families and templates in new `shared/data/slotRecipes.json`; `materials.ts` expands each pair to a **normal item** with a stable written id (for example `root_pot_beet`). Add them to the `FoodId` / `DrinkId` types in `types.ts`. So bag, hatch, taps, casks, Book, ledger and later trading work unchanged (drinks also get aged forms). `cooking.ts` and `brewing.ts` need no new state. Names and icons are original. One variant family counts once for menu breadth (no cheap +3 from three kinds of one pot).
+**Numbers:** value = template base + floor(0.8 x (chosen crop or fish value - cheapest in the family)). Better ingredients pay more, but by less than their own extra value. Same batch size and time as a like-ranked recipe.
+**Effect:** supply count is unchanged. Example: carrot (22) instead of turnip (10) = +9 a dish. The model's mixed dish rate is about 8 x 0.35 = 2.8/h at L3 and 9 x 0.3 = 2.7/h at L8, so +10 on every dish is only about +27/h, a ceiling that needs a farm feeding it. Expected +0 to +15. `balance.ts` must price every variant; if a gate fails, lower the template bases.
+**UI (3D):** an ingredient chip row in the Cooking and Brewing panels (scrolls inside itself at 360 px, grid on PC) showing what you hold and the resulting name and value. The Book groups variants under the template.
+**Save:** none, only new item ids. A removed id later would need a migration, so ids are permanent.
+**Tests:** unique ids and names, every variant has value, rank, icon, effect and cook time; value formula; no variant beats the best fixed recipe per crop value without owner approval; every plain family reachable; balance gates over all plain variants; splice-only variants also in the loop tests.
 
-### 2.1 Rules (shared/src/tastes.ts, pure; data shared/data/tastes.json)
-- Families come from data fields added to drinks.json and food.json (`family`: ale, stout, mead, wine, cider; roast, stew, pie, soup, bread, sweet...) and the existing rank and `tier` (aged, vintage). A Taste = { kind: 'family' | 'rank' | 'aged' | 'item'; value }. `rollTaste(rng, classId, menuFamilies)` weights toward families that exist in the game for that class (no taste is impossible to ever serve: test).
-- chooseOrder(offers, tolerance, rng, taste?): if a liked offer is on the menu, in stock and accepted at its price, pick it with TASTE_PICK_CHANCE (0.7); else the old rule. The K2 `tasteOffers` (aged chance 0.25) stays and becomes the default taste for guests without one.
-- Served liked: reaction 'big smile', `Mess.liked = true`, tip TASTE_TIP (10% of price, rounded, at least 1), gem chance times TASTE_GEM_MULT (2), +1 RP. Not liked: no penalty, ever.
-- menuVariety(state) = distinct families among menu offers; toleranceWithVariety(t, v) = t * (1 + min(VARIETY_CAP 0.08, max(0, v - 2) * VARIETY_STEP 0.02)).
-- Guest.taste is saved with the guest (optional field); the Taste is readable in the world only through a bubble line and a small icon on the table once the guest is seated (never a hidden stat the player cannot learn).
-### 2.2 UI / art
-Over a seated guest whose liked thing is on the menu: a small heart icon on the order bubble; the order bubble shows the item icon; a "likes ale" line when tapped. Menu panel: a VARIETY meter (families on the menu, +x% price tolerance) and per row a heart count "2 guests like this now". Art: heart/bubble variants, a happy sparkle on a liked serve (TA2).
-### 2.3 Balance
-Extra gold from tastes = tips only: expected +TASTE_TIP * P(liked served) ~ +3% of guest gold; variety up to +8% tolerance only moves accepted prices (the menu price steps stay data-bound). Tests: guest gold per hour with every taste always met and variety at cap <= the S3 hour * 1.12 and the share rules of 1.6 hold; gem share of the tavern tip stays inside maxSourceShare 0.4 (BALANCE_TARGETS); no taste needs an item the guest's class cannot order. Simulate adds a "tastes met" column.
-SAVE: bump with TD3 if shipped together, else its own (Guest.taste, Mess.liked).
+## Order, sizes and checks
+| # | Slice | Size | Save | Model gems/h (new / L3 / L8) |
+|---|---|---|---|---|
+| 1 | Menu breadth | S | none | 0 to about +19 / +29 / +43 |
+| 2 | Seat comfort, copies half | M | none | with 1, typical +16 / +20 / +34 |
+| 3 | Tavern night | M | 46 | 0 |
+| 4 | Renown | M-L | 47 | 0 |
+| 5 | Commissions | S-M | 48 | per day at most 20 / 50 / 70 |
+| 6 | Cravings | S-M | none | about +9 / +11 / +14 |
+| 7 | Free-slot recipes | M | none | 0 to +15 (estimate; recheck when built) |
 
-## 3. REGULARS AND SPECIAL GUESTS (RG-1, NC-1)
+- Slices 1 to 6 together do not reach the next stage's income. After slice 7, rerun all gates with everything on at once, since the shares above do not add commissions and free slots on top.
+- Version numbers go to whatever ships first. The server still expects SAVE 43 (cloud off): update it before the cloud is turned on.
+- Rules stay in `shared/`; UI is 3D only (2D is frozen, but shared rule changes reach it: check it does not break). Each slice: `npm run check`, `npm run simulate`, try at 360x780 and on PC, then update BRIEF, CLAUDE.md, NOTES and ROADMAP.
+- Later, not in these slices: light and hearth bonuses, notable guest, guest rooms, staff.
 
-### 3.1 Regulars (shared/src/regulars.ts, shared/data/regulars.json, 8 at launch, 10 later)
-Entry: { id, name, title, class, unlockRank, look (a fixed AvatarLook by clothing ids), likes: Taste[], lines: { arrive, liked, bonded[5] }, story: 5 beats (one per bond level, 1 to 2 sentences each, reading pace), gifts: per bond level a reward (gold small, gem 1, a seed, a hat, a furniture piece; the last one UNIQUE and inCatalog false) }. Original cast (names are placeholders for the writer): Bram Cooperfield (old cooper, stout), Wenna Thatch (thatcher, ale), Orrin Pike (jittery clerk, wine), Hale the Ratcatcher (soup, dryly funny), Grunhild Stoneback (grumpy miner, stew and aged), Tobbin Quill (scribe, trades gossip), Sir Halvard Reeve (knight), Pell the Piper (bard).
-- State inn.regulars[id] = { bond: points, visits, lastAt, beat }. Bond points: +1 per served visit, +2 when liked. Levels at 3 / 8 / 16 / 30 / 50 points: Stranger, Known, Friendly, Regular, Friend, Dear. Level-up: story beat as a toast panel, gift to claim (tap, never automatic; ledger 'regular'), +10 RP once (claimed key).
-- Arrival (rule in guests.ts via regulars.ts `pickRegular(state, rank, at, traitRng)`): when a group spawns, with REGULAR_CHANCE (12%) a regular that is unlocked, not present and past REGULAR_COOLDOWN_MS (25 min of `at`) replaces ONE guest of the group; at most one regular in the tavern; never when seats are short. Offline catch-up never spawns regulars.
-- Regular order: their taste first, the rest of the rule is unchanged. Their tip: coins x1.0 plus, per bond level, a "regular's tip" TIP_BY_BOND [0, 0.05, 0.1, 0.15, 0.2, 0.25] of the price.
-### 3.2 Special guests (shared/data/guestClasses.json `special`; rank-gated; 10% of groups when eligible, one of each kind at a time, cooldown 20 min)
-- WANDERER (rank 2): after being served, leaves a SPLICE HINT: the hint text of one undiscovered special recipe (pure pick from the specials not in splicesFound, rng passed in; none left = 1 gem). A 3-visit story. Ties the tavern to splicing.
-- BARD (rank 3): takes a stage_stool or a free seat, plays BARD_PLAY_MS (6 min): while he plays, served orders get +10% tip (cap BARD_TIP_CAP); pays nothing; leaves a TUNE (a music-box tune id from music data, 6 tunes) at bond 3; Book tab Tunes.
-- MERCHANT (rank 3): after his order opens WARES (3 of merchantWares.json, price baseValue * 2, rolled by the trait rng, one buy each, never ore or bars, never a splice-pool seed): a calm shop moment, tap to buy (confirmBuy).
-- KNIGHT (rank 5): orders rare or better, tolerance 1.2, gem tip chance x5 (cap), posts a hunt order on the board (deed: kill N of an enemy) with a bigger reward.
-- NOBLE (rank 6) and ENVOY (rank 9) are CLASSES for the menu tiers (section 6), with a short story line each, no special behaviour.
-### 3.3 Book and UI
-Book gets a REGULARS tab (portrait silhouette "???" until met, name, bond hearts, likes once learned, the stories read so far, gifts claimed) and a TUNES tab (6 slots). Guest tap shows a name tag and a heart bar for regulars. UI worker TU3, artist TA3 (portraits 32x32, 8 regular looks and 4 special looks, outfits from clothing data, hats).
-### 3.4 Balance and tests
-Regular and special tips are guest-side gold: they count in the 50%/55% share (1.6 test 1, with a "regulars at max bond, always present" stage). Gifts: gold gift <= 30 gold, gem gift <= 1, unique item baseValue sells at the thing rate (existing sell test over all gifts). Merchant: price >= 1.5x what the trader pays back for it (test over every ware). Tests: pickRegular determinism, cooldown, one at a time, offline never spawns, bond levels, one-time RP keys, wanderer never repeats a hint while hints remain, every regular's taste can be served by something the player can make by their unlock rank (reachability chain from balance.ts), story beats count 5, names unique.
-SAVE: bump (inn.regulars, inn.hints, guest.regularId, guest.special).
-
-## 4. THE ORDERS BOARD (BD-1, together with 9i questline)
-### 4.1 Rules (shared/src/board.ts, shared/data/boardOrders.json)
-- inn.board = { slots: Order[], sinceGuests: number, nextId, done: number }. Order = { id, template, from (a regular id or a class), item?, qty, progress, reward, text }.
-- postOrder(state, rank, traitRng, at): only when a slot is free and sinceGuests >= ORDER_GAP_GUESTS (8). Template filter: unlocked by rank, the thing exists and is obtainable for this player (a reachability check shared with balance.ts: item is craftable/growable from what the player has unlocked, not from future content), not a duplicate of an open order. Never time-limited, never replaced by the clock.
-- Kinds: `serve` (progress counts coins collected for that item class, fed by the tavern event), `bring` (Hand in: goods leave the bag by ledger 'board'), `craft` (a furniture or forged piece from the bag), `deed` (a counter from the 9i event stream: fish, kills, harvests, splices).
-- Reward: `orderReward(template, qty)` = gold <= BOARD_GOLD_RATE (0.8) x sum(baseValue of the goods), plus RP (5, 10 for rare goods), gems 0 or 1 (rare+ only), sometimes an item; claim by tap (ledger 'board'). Decline = free, the slot refills after the next ORDER_GAP_GUESTS (no reward for declining, no cost).
-- 9i-1 link: quests.json gets the same RewardSpec and claim code; board events (`order_done`, `rank_up`, `regular_bond`) are quest event types, so chapter 7 "The Inn grows" (data, TD4b) asks for them. A `from` regular's order raises their bond by 2 when done.
-### 4.2 UI / art
-Board = a wall item in the tavern (given at rank 2 and in the catalog for 40 gold); tap opens the BOARD panel (panelShell): order cards with a pinned-paper look (item icon, "Bram wants 3 roast turnips", reward icons, progress 1/3, Hand in / Decline), a pin dot on the info panel when an order can be handed in right now. Never a red badge pressure, just a quiet dot. Artist TA4: board prop (empty and with pinned papers by order count), paper card CSS (UI worker TU4), stamp "Done".
-### 4.3 Balance
-Board gold is its own bucket (5% to 20%). Tests: for every template and qty, reward gold + 30 * gems <= the guest revenue of the same goods (so the board is never better than serving); orders per hour <= slots * (guests per hour / 8) so gold per hour from the board <= BOARD_HOUR_CAP; every template item is obtainable at its rank; bring/craft rewards below the catalog price of what they ask (never a buy-craft-sell loop: catalog price * 3 vs reward 0.8 x baseValue).
-SAVE: bump (inn.board). Dependency: 9i-1 for the event counters; if 9i-1 is not merged, TD4 ships `serve` and `bring` only and `deed` waits.
-
-## 5. MESS, CLEANING AND THE CLOSING REPORT (CL-1, CR-1)
-- shared/src/dirt.ts: inn.dirt: { id, x, y, kind: 'spill' | 'crumbs' }[] (max DIRT_MAX 4). Created when a guest leaves with DIRT_CHANCE 0.12 (spill after drinks, crumbs after dishes) at the guest's table spot side (a cell not on a seat, not blocking nav: dirt is a floor decal, no blocker); rank >= 3. `felt appeal = appeal - min(12, 3 * dirt)` used by guestIntervalMs and the room remark line only; the Info panel shows "Dirt: 2 (-6 appeal)". sweepDirt(state, id): tap walks the avatar next to it and sweeps (600 ms), no reward, no RP (dirt comes from guests: a reward would be a loop).
-- A "rowdy guest" is NOT in this plan (violence-free troublemakers need the owner's taste; idea parked).
-- shared/src/report.ts: tavern.open (default true) and inn.report = { sinceAt, served, unhappy, coins, tips, gems, rp, byItem, regulars: string[], orders, finds }. reportAdd(report, event) is called from the same places as the ledger entries; closeInn(state, at) sets open=false; when open=false and no guest is inside, `reportClose(state, at)` returns the snapshot and resets it (`mood` 1..5 stars = share of served vs unhappy). Closed: no new arrivals, no offline catch-up (a closed inn is paused). openInn(state) re-opens. Away summary: when the player returns after catch-up, the same struct shows "While you were away" (guests seated, coins waiting); it does not reset the report.
-- UI (TU5): the sign furniture (open_sign) on the wall or door: tap toggles Open/Closed (confirm text "Close the inn? Guests inside finish."). The closing report is a ledger-page panel: header with the inn name and rank badge, rows count up one after another (coins tick sound, 1.5 s total, tap skips), a mood stamp, a quote from the last regular seen, "Open again" and "Done" buttons. No streak, no bonus, no countdown.
-- Art TA5: dirt decals (spill, crumbs), sweep puff, sign (open and closed), the ledger page frame and the stamp.
-- Tests: dirt cap and never on seats or the door zone, felt appeal never below 0 and stays within the floor of 12, sweeping never gives items, closed = no arrivals and no catch-up fill, reportClose empty when guests remain, totals equal the ledger entries of the period (test against the ledger), report resets once. Balance: dirt lowers the guest rate by at most 12 appeal points ~ 5% (documented in simulate); sweeping never required.
-SAVE: bump (tavern.open, inn.dirt, inn.report).
-
-## 6. GUEST CLASSES AND MENU TIERS FROM SPLICE FOODS
-- shared/data/guestClasses.json: commoner (all ranks, weight 100, tier cap common, tolerance x1.0), merchant (rank 3, 12, rare, 1.25), knight (5, 8, rare, 1.2), noble (6, 6, ultra_rare, 1.5), envoy (9, 2, legendary, 1.8). A guest orders only items whose rank <= its tier cap; it prefers the highest rank it may take (plus the taste rule). Rolled by classWeights(rank) with the trait rng at spawn (so a high rank tavern still has mostly commoners).
-- Menu tiers: the Menu panel groups rows by rank (common, rare, ultra, legendary) with the guest class chips that order them ("Merchants and knights order these"); a locked tier shows "Rank 3: Village Alehouse". Items above the unlocked tier can be on the menu but nobody orders them yet (no waste, no punish). This is where SG3b's food crops and splice dishes get a purpose: a rare dish is the only thing a noble orders.
-- Price rule: unchanged (price <= baseValue x tolerance); the class factor multiplies tolerance. The four faces in the Menu panel show the commoner scale; a chip row shows the accepted price for the best class.
-- Balance (balance.ts): the weighted mean tolerance by rank (class mix) enters guestGoldPerHour; tests: guest share <= 50/55% at each rank with the best tier on every tap; for every tier, gold per cell-minute of ingredients (grow cell-minutes of the crops of the dish, from chains()) times the class factor <= bestCropGoldPerCellMinute * TIER_CELL_CAP (config 1.0 + 0.15 per tier): higher tier needs MORE time, not free money; "ingredients sold at the trader < the dish" (existing) over all new splice foods; a noble can never order a dish the player cannot make by rank 6 (reachability).
-SAVE: Guest.class is optional on Guest (bump together with TD3); data only otherwise.
-
-## 7. STAFF (ST-1; OWNER GO G4)
-- shared/src/staff.ts, shared/data/staff.json: roles { id, name, unlockRank, hireGold, delayMs, task }. Barkeep (rank 4, 400 gold, 8 s): for an open order nobody tapped for delayMs, he pours at a tap and carries it through the SAME functions the player uses (requestServe, pourOrder, deliverOrder with perfect false). Cleaner (5, 300, 20 s): sweeps dirt and clears an empty dish whose coins are already taken. Waiter (6, 700, 3 s): carries a poured drink the player put in `holding` while the player starts the next pour (the mug queue is the existing SERVE_QUEUE). Cook (8, 1000, 10 s): collects a finished stove batch into the bag (no popup, a log line) and restarts the LAST recipe at batch size <= 2 when the bag holds the inputs; never buys, never picks a new recipe.
-- inn.staff: { role, name, lookSeed }[] (one per role, max 4). Staff avatars are NPCs from guestLook/clothing data with a post (behind the bar, kitchen, floor). Positions are not saved. `staffStep(state, world, dt, rng, at)` runs only while playerHere; away = nothing; catch-up ignores staff.
-- Cost: hire fee (gold sink, ledger 'hire') and STAFF_CUT 20% of the coins of every order a barkeep or waiter handled (Mess.staffCut, shown as "Barkeep took 2"). Staff never get a gem tip or perfect tip and give half RP.
-- UI (TU6): STAFF panel in the Room or Inn button (portrait, role, task text, Hire / Let go, a one-line cut explanation); a small speech bubble when staff act. Art TA6: 4 staff outfits (apron, tabard, cap), a pour animation reuse, a broom, the hire-notice board look.
-- Balance: staff change speed only. Tests: staff-served coins = coins x (1 - 0.2) rounded, never below 1; no staff action when the player is away; a staff-run tavern with every role earns at most the player-run figure of the same stage (staff are slower and take a cut), and guest share <= 50/55% at rank 8; hire fees recouped in at least 30 minutes of normal play at that rank (not a pay-to-skip); the cook never starts a batch without inputs, never beyond one stove batch per stove.
-SAVE: bump (inn.staff, Mess.staffCut).
-
-## 8. TAVERN LEVELS 4 AND 5 AND THE BIGGER KITCHEN (TL-1; OWNER GO G1)
-- shared/data/roomShapes.json gets `tavernLevels` per shape (square_shop, long, l_shape, plus, wide_hall): level 4 (wing) and 5 (great hall) as extra rectangles containing the previous level, with `kitchen` rects that grow (+1 prep table slot each). Room.level type widened to 1..5 for kind 'shop'; hotel, farm and guest rooms keep 1..3 (level helper `maxLevel(kind)`).
-- upgradeRoom: needs `isUnlocked('tavern_level_N')` and gold (TAVERN_UPGRADE_GOLD 300 / 800 / 1500 / 3000); items stay, items in the new door zone go back (existing rule); seats cap: GUEST_MAX_BY_LEVEL [8, 10, 12, 16, 20] (never more than seats). The door moves only when the shape's door cell stays (data: door stays on the same bottom edge; test per shape and level).
-- Art TA7: wall and floor look extensions for the wing and hall (tile reuse, a stair-less arch, big hearth decor piece); camera overview zoom must still fit (client check: overview zoom >= 0.5 else follow the avatar, existing rule).
-- Tests: every shape and level contains the previous one, door zone valid, kitchen zone inside the floor, nav from door to bar and kitchen after upgrade, old saves with items load at level 1..3 unchanged, upgrade refused below rank. Balance: stage model seats and stands per level (more seats raise the cap on guest gold only if supply exists; share test at ranks 7 and 9).
-SAVE: bump only if Room.level validation changes (isValidState); migration is identity; test fixture level 3.
-
-## 9. GUEST ROOMS (GR-1; OWNER GO G2)
-- Room kind 'guest': small `square` level 1 (data), placed in the Inn through the MB-2/MB-3 door system (read NOTES MB-2 for how a door joins a room), bought for ROOM_GUEST_GOLD [600, 900, 1400] at rank 5 / 7 / 9. Furniture placement reuses the hotel code through `isHotelLike(kind)`; the `guest_bed` is required for a rentable room.
-- shared/src/rent.ts: after a guest's coins are collected in the tavern and a free furnished guest room has stars >= 1 (room stars 9g-3), a traveller asks for a room with chance RENT_CHANCE (10%) once at a time: toast "A traveller asks for a room" (Accept tap; ignore = gone, no penalty). inn.rent = [{ roomId, until, rent, taken }]. Stay RENT_STAY_MS 40 min real time (also while closed or away: it is time, `at` passed in). When `until` passes, the rent lies as coins on the bed (pure `rentCoins`); the player taps them in the room (same tap-to-collect feeling as the tavern; reuse the hotel-side Mess of 9g-4 if it is merged, else `RentCoin` in InnState). Rent = RENT_BASE 8 + RENT_PER_STAR 4 x stars (stars 1..5 so 12..28).
-- UI: a ledger line "Room 1: occupied until ..." in the Room panel; coins glow; a "Rooms" chip in the Map. Art TA9 (after TD9): guest_bed (3 looks), nightstand, a "Vacant / Occupied" sign, the traveller silhouette in the window.
-- Balance: max rent income per hour = rooms x 60/RENT_STAY_MIN x max rent = 3 x 1.5 x 28 = 126 gold; arrival limit makes it ~90 (about 14% of a level 8 hour, inside 5% to 20%); test the bucket and that rooms never make the guest share drop below 10%; guest rooms cost 600 to 1400 so payback is 8 to 14 hours. Closed loop: none (no goods in or out).
-SAVE: bump (rooms kind, inn.rent); migration identity + test; room kind added to isValidState.
-
-## 10. BIG PROJECTS (GP-1)
-- shared/src/projects.ts, shared/data/projects.json: { id, name, unlockRank, stages: [{ id, text, needs: Need[] }], reward }. Need = { kind: 'goods', id, qty } | { kind: 'gold', n } | { kind: 'blocks', id, count, room } | { kind: 'furniture', type, count, room } | { kind: 'rank', n } | { kind: 'stars', n }. Goods and gold are DELIVERED (ledger 'project'); blocks and furniture are CHECKED standing in the room at the moment you tap Complete stage, and again all together at the final stage ("Unveiling"), so the project must really be built.
-- Library (rank 5; ~1 800 gold equivalent; stages: bookshelves x4 placed, 30 planks, 12 cloth, stone_brick x16 as walls blocks, unveil): reward appeal +2, plaque, title "Keeper of Tales", Splice hints: the Book Splice tab shows LIBRARY_HINTS[stage] extra hint lines for undiscovered specials. Great Hall (7; ~3 500): long tables x4, banners x4, a hearth, 20 blocks; reward appeal +2, plaque, the feast bell (ring: for 10 min guests arrive 2x as often; costs 50 gold per ring; it raises demand only, so gold stays supply-bound; tested), a unique banner. Brewery (8; ~5 000): 6 kegs, copper kettle crafted at the forge, 40 planks; reward appeal +1, +2 mugs per brew (BREW_PROJECT_BONUS, tested), plaque. Totals of appeal from projects <= +5.
-- inn.projects: { id: { stage, delivered: Record<string, number> } }. Each stage gives +25 RP once.
-- UI TU7: PROJECTS panel (blueprint look: stage list, needs as icon rows with have/need, Deliver / Complete stage, final Unveiling), a plaque furniture item shows the finished projects. Art TA10: plaque, banner stand, hall hearth, library shelf, brewery kettle (code-art first).
-- Balance: projects are SINKS; tests: each project's total gold + goods value (goods at baseValue) is between 2 and 6 hours of a mixed hour at its rank (so it is a goal, not free, not impossible); no reward adds gold per hour (the feast bell and the brew bonus are checked: brew bonus raises mugs by 2 per brew, still under the guest cap of 1.6 test 1); delivering goods can never be refunded (no un-deliver); the Library hints use the SG rule data only.
-SAVE: bump (inn.projects).
-
-## 11. SMALL COMFORTS (QL-1)
-Favourites star on recipes (brewing, cooking, forge, carpentry) listed first; "Again" button repeating the last batch of the machine (checks inputs, same function as start); bag search and sort by rank; a 1-line description for every item from data (`desc`, written once for the ~200 items by priority); menu presets (3 saved menus: on/off and prices; apply = setMenu per row, no new rule); Taps: "Refill all" from the bag. State: inn.favourites (ids), inn.menuPresets. UI worker TU8; coder TD11 (rules and data, no art). Tests: favourites persist, Again = same ledger result as a manual start, presets never change prices outside validPrice. SAVE: bump with the batch.
-
-## 12. SAVE VERSIONS (the tree is at 30; take the NEXT FREE number at merge time; 9i-1 and 9h-2 also need numbers: whoever merges first takes 31)
-TD1 inn + Mess.rp (bump) | TD2 Guest.taste, Mess.liked (bump) | TD3 inn.regulars, hints, Guest.regularId/special (bump) | TD4 inn.board (bump) | TD5 tavern.open, inn.dirt, inn.report (bump) | TD6 Guest.class (rides on TD2 or TD3 if shipped in the same batch) | TD7 inn.staff, Mess.staffCut (bump) | TD8 tavern levels (identity, only if validation changes) | TD9 room kind 'guest', inn.rent (bump) | TD10 inn.projects (bump) | TD11 inn.favourites, menuPresets (bump). Every bump: MIGRATIONS entry (normalizeInn fills defaults), fixture test from the previous version, `isValidState` check. Optional fields on guests keep old guests alive.
-
-## 13. TESTS AND SIMULATE (summary; details inside each section)
-- Pure rule tests next to each file (determinism with fixed rng and `at`; one-time keys; ledger totals).
-- balance.test.ts adds: rank stages (1.6), tastes cap (2.3), regular and special tips (3.4), board bucket (4.3), tiers (6), staff (7), levels (8), rent bucket (9), project sinks (10). Failing tests mean change config or data numbers, never loosen a test.
-- `npm run simulate` prints: hours to each rank, gold per hour per rank split into guests / dungeon / trader / board / rent, taste and variety columns, staff stage, project payback. Record in NOTES.
-- Exploit checklist (each has a test above): RP farming (guest rate bound, one-time keys, tier factor needs a supply), board loop (reward < guest revenue, catalog x3 vs 0.8), regular spam (cooldown, one at a time), rent loop (no goods), staff loop (cut, speed only), project refunds (none), report farming (no reward), dirt farming (no reward), merchant arbitrage (price >= 1.5x trader), hint farming (finite, from data).
-
-## 14. TASK LIST (owner, order, files)
-Coder (one at a time, in this order): TD1 renown rules + data + save + balance stages | TD1b client wiring (api/game: renown events, rank toast hook, locked-by-rank text) | TD2 tastes + variety | TD3 regulars + special guests | TD4 board (+TD4b quests chapter 7 data after 9i-1) | TD5 dirt + report | TD6 classes + tiers | TD7 staff | TD8 tavern levels 4/5 | TD9 guest rooms | TD10 projects | TD11 comforts.
-UI worker (on stub API until the coder lands, then wire): TU1 renown panel + badge + rank-up banner | TU2 taste heart, variety meter, menu tier grouping | TU3 Regulars and Tunes Book tabs, name tags | TU4 board panel | TU5 sign + closing report + dirt count | TU6 staff panel | TU7 projects panel | TU8 comforts UI.
-Artist: TA1 badges + hanging signs | TA2 taste/hearts/sparkle | TA3 regular and special portraits and looks | TA4 board prop + paper | TA5 dirt, sign, ledger page | TA6 staff outfits | TA7 wing/hall look | TA9 guest room set | TA10 project pieces | TA8 plugin PNG pass for all (after the plugin is back).
-Dependencies: SG3b (foods) for TD6 depth; 9i-1 for TD4 `deed` and TD4b; 9g-3 (done) for TD9 stars; 9g-4/C10 optional for TD9; MC Inn score: appeal term used by ranks is tavernAppeal, not the Inn score (avoid a circle), the Inn score shows rank as a third part later.
-Owner questions (recommended answers in brackets): G1 levels 4/5 + rank gates [yes]; G2 guest room kind [yes]; G3 closed sign stops arrivals [yes, optional]; G4 staff with a 20% cut [yes]; a rowdy-guest idea [no, later].
-
-## 15. RISKS
-- Gold shares drift when supply grows with ranks: the rank-stage tests are the gate; fix by numbers (tolerance factors, class weights, seat caps), never by loosening.
-- Rank gates feel like walls: the panel always shows the missing bar with a concrete action; points come from the thing the player already does; no gate is more than ~10 hours.
-- Too many panels: renown, regulars, board, staff, projects share panelShell and one entry (Inn button in the right column: tabs Renown, Regulars, Board, Staff, Projects, Report); no new side buttons.
-- Complexity of guests.ts: new traits live in tastes.ts, regulars.ts, guestClasses.ts and are only called from guests.ts (one line each); no new branch inside the step loop without a test.
-- Closed inn + offline: a closed inn does not fill seats while away; the sign shows "Closed" in the Map card so nobody wonders why nothing happens.
+## Questions for the owner (answer yes or no)
+1. **Variety:** +1 gem per sale for each thing past two, at most +3? **Yes.** You feel it, and the new-player start is unchanged.
+2. **Limit:** may variety and cosy seats together add at most one fifth of the price (always at least 1 gem)? **Yes.** It stops cheap drinks from paying far too much.
+3. **Old safety check:** may we drop or raise to 88% the old rule "guests are at most 85% of guest plus dungeon money"? **Yes, raise to 88%.** The newer 45% rule still looks at all money. It only matters in a rare extreme.
+4. **Seats:** should a Cosy seat pay +1 and a Lovely seat +2? **Yes.** Where you put decor starts to matter.
+5. **Copies:** should every extra copy of a decor piece count half of the one before, even though some taverns will show a lower score? **Yes.** No hard wall, and mixing decor wins. It costs no income in our model.
+6. **Night:** a 6-minute rush with twice the guests, a last minute for one more order, usable every 20 minutes? **Yes.**
+7. **Night reward:** should the night give extra money? **No.** The fun is the rush and the card; nobody should feel forced to ring.
+8. **Renown:** use the six ranks above (first after about 15 minutes of serving, last after 55 hours or more), with no money rewards? **Yes.**
+9. **More guests:** may ranks 3 and 5 raise the guest limit from 8 to 10, if phones stay smooth? **Yes.** It makes a busier room, not more money.
+10. **Commissions:** three requests with no deadline, paying 20% extra, capped per day at 20, 50 or 70 gems as you level? **Yes.** Test it, since this is closest to the safety limit.
+11. **Cravings:** show three weeks at once and pay 15% extra on craved items? **Yes.** You can plan, and nothing is gone for good.
+12. **Choose-your-ingredient recipes:** add five, where a better ingredient pays a bit more, open to everyone without a rank? **Yes.** It gives spliced crops a use.
+13. **Gifts as items:** should rank gifts be real items that can be traded later? **Yes**, as you already decided for items. Each one should record where it came from.
