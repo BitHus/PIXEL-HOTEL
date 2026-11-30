@@ -1,0 +1,28 @@
+/* Catch showcase (3D lakeside): a small card under the top bar; never blocks input. */
+.catch-show {
+  position: fixed;
+  left: 50%;
+  top: calc(env(safe-area-inset-top, 0px) + 84px);
+  transform: translateX(-50%) scale(1);
+  z-index: 40;
+  pointer-events: none;
+  min-width: 150px;
+  max-width: calc(100vw - 32px);
+  padding: 8px 14px;
+  text-align: center;
+  font-family: var(--font);
+  color: #fff;
+  background: rgba(20, 14, 10, 0.82);
+  border: 2px solid var(--rank-color, #c0cbdc);
+  border-radius: 10px;
+  text-shadow: 0 1px 0 #000;
+  animation: catch-pop 220ms ease-out both;
+}
+.catch-show.big { padding: 10px 20px; font-size: 1.15em; box-shadow: 0 0 18px var(--rank-color); }
+.catch-show.out { opacity: 0; transition: opacity 250ms; }
+.catch-name { font-size: 1.1em; font-weight: bold; color: var(--rank-color, #fff); }
+.catch-rank { font-size: 0.75em; letter-spacing: 0.08em; text-transform: uppercase; color: var(--rank-color, #fff); opacity: 0.9; }
+.catch-stats { margin-top: 2px; font-size: 0.9em; }
+@keyframes catch-pop { from { transform: translateX(-50%) scale(0.6); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+@media (max-width: 480px) { .catch-show { top: calc(env(safe-area-inset-top, 0px) + 72px); } }
+.catch-banner { font-size: 1.3em; font-weight: bold; letter-spacing: 0.12em; color: var(--rank-color); }

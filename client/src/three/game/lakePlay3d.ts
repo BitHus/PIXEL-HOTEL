@@ -18,6 +18,7 @@ import { ball, box, cyl, mat, U } from '../kit.ts';
 import { leafyTree } from '../outdoors/outdoorKit.ts';
 import { WATER_Y } from '../outdoors/lakeScene.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
+import { setupCatchShow3d } from './catchShow3d.ts';
 import type { Place3d } from './places3d.ts';
 
 const SHAKE_MS = 220;
@@ -56,6 +57,7 @@ const yawTo = (from: Point, to: Point): number => Math.atan2(to.x - from.x, to.y
 export function setupLake3d(h: Lake3dHooks) {
   const { api, me, toast } = h;
   const group = new THREE.Group();
+  const show = setupCatchShow3d({ scene: h.scene, ui: h.ui, anchor: () => me.c.root.position });
   let lake: LakesideView | null = null;
   let readAt = 0;
   let active = false;
@@ -301,6 +303,7 @@ export function setupLake3d(h: Lake3dHooks) {
       toast(`Caught: ${type.name}${size}${caught.record && caught.cm !== null ? ' (a new record!)' : ''}`);
       me.c.gesture('cheer', 900);
       audio3d.sfx('catch');
+      if (type.kind === 'fish') show.show({ id: caught.id, rank: caught.rank, cm: caught.cm, record: caught.record });
       h.afterChange();
     }
     endFishing();
@@ -410,6 +413,7 @@ export function setupLake3d(h: Lake3dHooks) {
       stopFishing();
       hold.stop();
       active = false;
+      show.update(1e9, 0);
       h.scene.remove(group);
     },
     press(_s, ray, ground) {
@@ -451,6 +455,7 @@ export function setupLake3d(h: Lake3dHooks) {
       return false;
     },
     update(dt, t) {
+      show.update(dt * 1000, t);
       if (!active) return;
       const dtMs = dt * 1000;
       hold.tick();
