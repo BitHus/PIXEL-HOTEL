@@ -1,0 +1,89 @@
+/* GUIDE V2 card (game/guideCard3d.ts): the pinned Guide button + the current step line + the percent bar, right under the top bar on the left.
+   Folded it is one 44 px round button and one short line; a tap opens the hint, the next steps and Skip. Texts are at most 8 words. */
+#ui .g2.ui-panel {
+  position: absolute;
+  top: calc(56px + env(safe-area-inset-top));
+  left: calc(8px + env(safe-area-inset-left));
+  z-index: 12;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: min(300px, calc(100vw - 16px - 60px));
+  min-height: 44px;
+  padding: 2px 8px 2px 2px;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+#ui .g2[hidden] { display: none; }
+#ui .g2-btn {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 22px;
+  background: rgba(24, 20, 37, 0.72);
+  box-shadow: inset 0 0 0 1px var(--ui-line, #3a4466);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+#ui .g2-btn > .pixel-icon { width: 28px; height: 28px; }
+#ui .g2-dot {
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #e43b44;
+  box-shadow: 0 0 0 2px #181425;
+  animation: g2-pulse 1.2s ease-in-out infinite;
+}
+#ui .g2-dot[hidden] { display: none; }
+#ui .g2-main { flex: 1 1 120px; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+#ui .g2-head { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+#ui .g2-text { flex: 1 1 auto; min-width: 0; font-family: var(--font), sans-serif; font-size: 14px; line-height: 16px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+#ui .g2.open .g2-text { -webkit-line-clamp: unset; }
+/* One guide at a time: while V2 runs the old first-steps card stays out. */
+#ui.g2-on .first-ten.compact.ui-panel { display: none !important; }
+#ui .g2-pct { flex: none; font-family: var(--font), sans-serif; font-size: 13px; opacity: 0.8; }
+#ui .g2-bar { display: block; height: 6px; border-radius: 3px; background: #262b44; box-shadow: inset 0 0 0 1px #181425; overflow: hidden; }
+#ui .g2-bar > i { display: block; height: 100%; background: #feae34; transition: width 0.4s ease-out; }
+#ui .g2-more { display: none; flex: 1 1 100%; flex-direction: column; gap: 6px; padding: 2px 0 4px 4px; }
+#ui .g2.open .g2-more { display: flex; }
+#ui .g2-row { display: flex; gap: 6px; }
+#ui .g2-row .btn { min-height: 44px; min-width: 64px; }
+#ui .g2-row .btn[hidden], #ui .g2-hint[hidden] { display: none; }
+#ui .g2-skip.holding { box-shadow: inset 0 0 0 2px #feae34; }
+#ui .g2-hint { font-family: var(--font), sans-serif; font-size: 13px; line-height: 16px; opacity: 0.9; }
+#ui .g2-list { display: flex; flex-direction: column; gap: 4px; }
+#ui .g2-step {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  align-items: center;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: rgba(24, 20, 37, 0.6);
+  color: #fff6e0;
+  font-family: var(--font), sans-serif;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+#ui .g2-step.now { box-shadow: inset 0 0 0 1px #feae34; }
+#ui .g2-step.sel { background: rgba(254, 174, 52, 0.25); }
+#ui .g2-step:not(.now) { opacity: 0.6; }
+#ui .g2-step-s { flex: none; font-size: 11px; opacity: 0.8; }
+/* The mark on a HUD button target (hotbar, gem pill, menu). */
+#ui .g2-hl, .g2-hl { outline: 3px solid #feae34; outline-offset: 2px; animation: g2-glow 1s ease-in-out infinite; }
+@keyframes g2-pulse { 50% { transform: scale(1.25); } }
+@keyframes g2-glow { 50% { outline-color: #fff6e0; } }
+@media (prefers-reduced-motion: reduce) { #ui .g2-dot, .g2-hl { animation: none; } }
+body.in-crypt3d #ui .g2.ui-panel, body.in-mine3d #ui .g2.ui-panel { display: none !important; }

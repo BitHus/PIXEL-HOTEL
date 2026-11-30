@@ -233,6 +233,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async getRoom(roomId: number): Promise<Room | null> { return roomsApi.getRoom(this, roomId); }
   async currentHint(): Promise<string | null> { return progressApi.currentHint(this); }
   async ensureTutorialCookSupplies(): Promise<boolean> { return progressApi.ensureTutorialCookSupplies(this); }
+  async grantGuide(gems: number, materials?: Record<string, number>): Promise<GainList | null> { return progressApi.grantGuide(this, gems, materials); }
 
   // ---------- The dungeon (step 9) ----------
 

@@ -1,0 +1,30 @@
+// GUIDE V2 event bus (C2): game code calls guideEvent('block_punched', cell) with a name from shared/data/guideV2.json; game/progress3d.ts listens and ticks the
+// step. No rules here, no imports: a hook in a game module is one line and a missing listener changes nothing.
+export const GUIDE_EVENT = 'guide-v2';
+
+export interface GuideEventDetail {
+  name: string;
+  /** The block cell the event happened at (a punched block, a planted cell), when it has one. */
+  cell?: { c: number; r: number };
+}
+
+export function guideEvent(name: string, cell?: { c: number; r: number }): void {
+  if (typeof window === 'undefined') return;
+  window.dispatchEvent(new CustomEvent<GuideEventDetail>(GUIDE_EVENT, { detail: { name, cell } }));
+}
+
+/** What a block result (BlockResult kind + gains) means for the guide: the event names of guideV2.json. `placedId` = the item put down (a block or a seed). */
+export function guideBlockEvents(kind: string, gains: readonly { itemId: string }[] | undefined, cell: { c: number; r: number }, placedId: string | null): void {
+  if (kind === 'broken') guideEvent('block_punched', cell);
+  else if (kind === 'placed') guideEvent('block_placed', cell);
+  else if (kind === 'planted') {
+    guideEvent('plant_planted', cell);
+    if (placedId === 'turnip_seed') guideEvent('turnip_planted', cell);
+  } else if (kind === 'spliced') guideEvent('splice_done', cell);
+  for (const g of gains ?? []) {
+    if (g.itemId.endsWith('_seed')) guideEvent('seed_gained', cell);
+    if (g.itemId === 'stone_seed') guideEvent('stone_seed_gained', cell);
+    if (kind === 'harvested' && g.itemId === 'clay') guideEvent('clay_harvested', cell);
+    if (g.itemId === 'planks') guideEvent('planks_gained', cell);
+  }
+}

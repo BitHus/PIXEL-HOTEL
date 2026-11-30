@@ -386,6 +386,8 @@ export interface GameAPI {
   currentHint(): Promise<string | null>;
   /** Tutorial stove step: gives 2 turnips when nothing can be cooked (ledger 'start'). True = given. */
   ensureTutorialCookSupplies(): Promise<boolean>;
+  /** GUIDE V2: pays a tutorial gem gift and/or starter seeds (ledger 'guide'); the gains to show, or null when nothing was given. */
+  grantGuide(gems: number, materials?: Record<string, number>): Promise<GainList | null>;
   /**
    * Gains the calls did not return themselves (step BG4: the gems a finished quest pays). Returns them once and
    * forgets them: the client calls it after every action that may finish a quest and shows the popups.

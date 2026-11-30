@@ -1,0 +1,151 @@
+// GUIDE V2 HIGHLIGHT (C2, PLAN-HUD-TUTORIAL-REDO part C): the 3D mark of the tutorial's current target: a glowing outlined box (same look as the target
+// ghost of blockPlay3d: translucent fill + edges) or a flat ring on a floor cell, with a bouncing arrow above it. A HUD button target gets the CSS class
+// .g2-hl instead (a pulsing outline). No rules: shared/src/guideV2.ts says WHICH step; this file only finds it on screen and draws it.
+import * as THREE from 'three';
+import { blockList, blockStack, cellOnFloor, getFurnitureType, type FurnitureItem, type GuideV2Target, type Room } from '@pixel-hotel/shared';
+import { BLOCK_H, cellTop } from '../blocks/blockLayout.ts';
+
+/** Where a target is: a point in the world (the mark's base centre, y = top of what it stands on), or a HUD element. */
+export type HighlightSpot =
+  | { kind: 'world'; x: number; y: number; z: number; box: boolean }
+  | { kind: 'dom'; el: HTMLElement };
+
+export interface HighlightCtx {
+  room: Room;
+  items: readonly FurnitureItem[];
+  /** The avatar's world position (cells = world units). */
+  avatar: { x: number; z: number };
+  /** The cell the player punched last (the 'punched_cell' target). */
+  lastPunched: { c: number; r: number } | null;
+  itemTop(uid: number): THREE.Vector3 | null;
+}
+
+/** furniture `object` of a building target -> the placed piece's type id. */
+const OBJECT_TYPE: Record<string, string> = { brewing_barrel: 'brewing_barrel', tap_stand: 'tap_stand', stove: 'stove', register: 'register', back_wall: 'register' };
+/** hudButton `button` -> a selector in the HUD. */
+const BUTTON_SELECTOR: Record<string, string> = { hotbar: '#ui [data-area="hotbar"]', gems: '#ui .hud3d-gems', menu: '#ui .gm3d-btn', catalog: '#ui button[aria-label^="Catalog"]' };
+
+const dist2 = (c: number, r: number, a: { x: number; z: number }): number => (c + 0.5 - a.x) ** 2 + (r + 0.5 - a.z) ** 2;
+
+/** The nearest block of this id (top of its stack) to the avatar, or null. */
+function nearestBlock(ctx: HighlightCtx, id: string): { c: number; r: number } | null {
+  let best: { c: number; r: number } | null = null;
+  let bestD = Infinity;
+  for (const b of blockList(ctx.room)) {
+    if (b.block.id !== id) continue;
+    const d = dist2(b.c, b.r, ctx.avatar);
+    if (d < bestD) {
+      bestD = d;
+      best = { c: b.c, r: b.r };
+    }
+  }
+  return best;
+}
+
+const blockSpot = (ctx: HighlightCtx, at: { c: number; r: number }): HighlightSpot => ({ kind: 'world', x: at.c + 0.5, y: cellTop(ctx.room, at.c, at.r), z: at.r + 0.5, box: blockStack(ctx.room, at.c, at.r).length > 0 });
+
+/** A free floor cell about two cells from the avatar toward the middle of the room (the first walk). */
+function cellNearAvatar(ctx: HighlightCtx): { c: number; r: number } | null {
+  const ac = Math.floor(ctx.avatar.x);
+  const ar = Math.floor(ctx.avatar.z);
+  const mc = ctx.room.w / 2;
+  const mr = ctx.room.h / 2;
+  const sx = Math.sign(mc - ac) || 1;
+  const sz = Math.sign(mr - ar) || 1;
+  for (const [dc, dr] of [[2 * sx, 0], [0, 2 * sz], [2 * sx, 2 * sz], [-2 * sx, 0], [0, -2 * sz], [3 * sx, 0], [0, 3 * sz]] as const) {
+    const c = ac + dc;
+    const r = ar + dr;
+    if (cellOnFloor(ctx.room, c, r) && blockStack(ctx.room, c, r).length === 0) return { c, r };
+  }
+  return null;
+}
+
+/** Finds the target of a step in the room on screen; null when it is not here (another room, nothing to show yet). */
+export function findTarget(t: GuideV2Target, ctx: HighlightCtx): HighlightSpot | null {
+  switch (t.kind) {
+    case 'block': {
+      const at = nearestBlock(ctx, t.block);
+      return at ? blockSpot(ctx, at) : null;
+    }
+    case 'cell': {
+      if (t.where === 'punched_cell') return ctx.lastPunched ? blockSpot(ctx, ctx.lastPunched) : null;
+      if (t.where === 'dirt_cell') {
+        const at = nearestBlock(ctx, 'dirt');
+        return at ? blockSpot(ctx, at) : null;
+      }
+      if (t.where === 'near_avatar') {
+        const at = cellNearAvatar(ctx);
+        return at ? { kind: 'world', x: at.c + 0.5, y: cellTop(ctx.room, at.c, at.r), z: at.r + 0.5, box: false } : null;
+      }
+      return null;
+    }
+    case 'building': {
+      const typeId = t.object ? OBJECT_TYPE[t.object] : undefined;
+      const item = typeId ? ctx.items.find((i) => i.typeId === typeId && getFurnitureType(i.typeId)) : undefined;
+      const top = item ? ctx.itemTop(item.uid) : null;
+      return top ? { kind: 'world', x: top.x, y: top.y, z: top.z, box: false } : null;
+    }
+    case 'hudButton': {
+      const sel = BUTTON_SELECTOR[t.button];
+      const el = sel ? document.querySelector<HTMLElement>(sel) : null;
+      return el && el.offsetParent !== null ? { kind: 'dom', el } : null;
+    }
+    default:
+      return null; // 'plot' targets (tavern front, home, cellar spot) have no place in the 3D world yet
+  }
+}
+
+/** The mark itself: one reusable group in the scene; `place` moves it, `hide` takes it away, `tick` animates (call every frame). */
+export function createHighlight3d(parent: THREE.Object3D) {
+  const group = new THREE.Group();
+  group.visible = false;
+  const fill = new THREE.MeshBasicMaterial({ color: 0xfeae34, transparent: true, opacity: 0.28, depthWrite: false, depthTest: false });
+  const edge = new THREE.LineBasicMaterial({ color: 0xfff6e0, transparent: true, opacity: 0.95, depthTest: false });
+  const boxGeo = new THREE.BoxGeometry(1.06, BLOCK_H * 1.06, 1.06);
+  const box = new THREE.Group();
+  const fillMesh = new THREE.Mesh(boxGeo, fill);
+  const lines = new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), edge);
+  box.add(fillMesh, lines);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xfeae34, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, depthTest: false });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.46, 32), ringMat);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.03;
+  const arrowMat = new THREE.MeshBasicMaterial({ color: 0xfeae34, depthTest: false });
+  const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.45, 4), arrowMat);
+  arrow.rotation.x = Math.PI; // the point looks down
+  for (const o of [fillMesh, lines, ring, arrow]) o.renderOrder = 20;
+  group.add(box, ring, arrow);
+  parent.add(group);
+  let baseY = 0;
+  let boxOn = false;
+  return {
+    place(x: number, y: number, z: number, asBox: boolean): void {
+      group.position.set(x, y, z);
+      baseY = y;
+      boxOn = asBox;
+      box.visible = asBox;
+      box.position.y = -BLOCK_H / 2;
+      ring.visible = !asBox;
+      group.visible = true;
+    },
+    hide(): void {
+      group.visible = false;
+    },
+    get shown(): boolean {
+      return group.visible;
+    },
+    tick(nowMs: number): void {
+      if (!group.visible) return;
+      const s = nowMs / 1000;
+      arrow.position.y = (boxOn ? 0.55 : 0.8) + Math.abs(Math.sin(s * 4)) * 0.28;
+      ring.scale.setScalar(1 + 0.12 * Math.sin(s * 5));
+      fill.opacity = 0.2 + 0.14 * (0.5 + 0.5 * Math.sin(s * 5));
+      group.position.y = baseY;
+    },
+    dispose(): void {
+      parent.remove(group);
+    },
+  };
+}
+
+export type Highlight3d = ReturnType<typeof createHighlight3d>;

@@ -10,3 +10,5 @@ export const GUIDE_V2_NEXT_MAX = 3;
 export const GUIDE_V2_SKIP_HOLD_MS = 700;
 /** The bar's top value. */
 export const GUIDE_V2_PERCENT_MAX = 100;
+/** Device storage key of the guide v2 state (client; not in the save). */
+export const GUIDE_V2_KEY = 'pixel-hotel.guide-v2';

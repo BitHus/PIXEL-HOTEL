@@ -12,6 +12,7 @@ import { HoldControl, type HoldResult, type HoldTarget } from '../../input/holdC
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { askSplice } from '../../game/spliceDialog.ts';
+import { guideBlockEvents } from './guideEvents3d.ts';
 import { BlockLayer3d } from '../blocks/blocks3d.ts';
 import { BLOCK_H, BLOCK_W, cellTop } from '../blocks/blockLayout.ts';
 import { PlantLayer3d } from '../blocks/plants3d.ts';
@@ -175,6 +176,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       const top = was[was.length - 1];
       if (top) blocks.breakFx(c, r, top.id, was.length - 1);
     }
+    guideBlockEvents(res.kind, res.gains, { c, r }, id);
     setRoom(res.room);
     h.roomChanged(res.room);
     h.popups.show(res.gains);

@@ -1,0 +1,142 @@
+// GUIDE V2 CARD (C2): the pinned Guide button of the 3D game. Folded = one round button (guide icon + a DOT when a step can be done now) and the line of the
+// current step (at most 8 words) over a percent bar. A tap opens it: the hint button, the next steps (free phase: pick one to highlight it) and Skip (forced
+// steps: a short tap skips ONE step, a 700 ms hold skips ALL forced steps). No rules here: shared/src/guideV2.ts decides everything.
+import {
+  GUIDE_V2_SKIP_HOLD_MS, guideV2Current, guideV2Forced, guideV2HasDoable, guideV2Hint, guideV2Next, guideV2Percent, guideV2Phase, openBonus,
+  type GuideV2State,
+} from '@pixel-hotel/shared';
+import { el } from '../../ui/dom.ts';
+import { pixelIcon } from '../../ui/pixelIcons.ts';
+import { HUD_ICON } from '../core/hudIcons.ts';
+import './guideCard3d.css';
+
+export interface GuideCard3dHooks {
+  skipOne(): void;
+  skipAll(): void;
+  /** A step row was tapped in the free phase (null = back to the current one). */
+  pick(id: string | null): void;
+}
+
+export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
+  const card = el('div', 'g2 ui-panel');
+  card.setAttribute('role', 'status');
+  card.hidden = true;
+  const btn = el('button', 'g2-btn');
+  btn.type = 'button';
+  btn.title = 'Guide: your next steps';
+  btn.setAttribute('aria-label', 'Guide: your next steps');
+  const dot = el('i', 'g2-dot');
+  dot.hidden = true;
+  btn.append(pixelIcon(HUD_ICON.firstSteps), dot);
+  const text = el('span', 'g2-text');
+  const pct = el('span', 'g2-pct');
+  const bar = el('span', 'g2-bar');
+  const fill = el('i');
+  bar.append(fill);
+  const head = el('span', 'g2-head');
+  head.append(text, pct);
+  const main = el('span', 'g2-main');
+  main.append(head, bar);
+  const more = el('div', 'g2-more');
+  const hintLine = el('div', 'g2-hint');
+  hintLine.hidden = true;
+  const hintBtn = el('button', 'btn small g2-hintbtn', 'Hint');
+  hintBtn.type = 'button';
+  const skipBtn = el('button', 'btn small g2-skip', 'Skip');
+  skipBtn.type = 'button';
+  const list = el('div', 'g2-list');
+  const row = el('div', 'g2-row');
+  row.append(hintBtn, skipBtn);
+  more.append(row, hintLine, list);
+  card.append(btn, main, more);
+  ui.appendChild(card);
+
+  let open = false;
+  let hintOn = false;
+  let last: { state: GuideV2State; picked: string | null } | null = null;
+  const toggle = (): void => {
+    open = !open;
+    draw();
+  };
+  btn.addEventListener('click', toggle);
+  main.addEventListener('click', toggle);
+  hintBtn.addEventListener('click', () => {
+    hintOn = !hintOn;
+    draw();
+  });
+  // Skip: a short press skips one step, a hold of GUIDE_V2_SKIP_HOLD_MS skips every forced step.
+  let holdTimer = 0;
+  let held = false;
+  skipBtn.addEventListener('pointerdown', () => {
+    held = false;
+    holdTimer = window.setTimeout(() => {
+      held = true;
+      skipBtn.classList.remove('holding');
+      h.skipAll();
+    }, GUIDE_V2_SKIP_HOLD_MS);
+    skipBtn.classList.add('holding');
+  });
+  const cancel = (): void => {
+    window.clearTimeout(holdTimer);
+    skipBtn.classList.remove('holding');
+  };
+  skipBtn.addEventListener('pointerleave', cancel);
+  skipBtn.addEventListener('pointercancel', cancel);
+  skipBtn.addEventListener('pointerup', () => {
+    cancel();
+    if (!held) h.skipOne();
+  });
+  skipBtn.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') h.skipOne();
+  });
+
+  function draw(): void {
+    if (!last) return;
+    const { state, picked } = last;
+    const visible = state.active && !state.legacyDone;
+    card.hidden = !visible;
+    ui.classList.toggle('g2-on', visible);
+    ui.style.setProperty('--ft-bottom', visible ? `${card.offsetTop + card.offsetHeight + 6}px` : '0px');
+    if (!visible) return;
+    const phase = guideV2Phase(state);
+    const cur = (picked ? guideV2Next(state, 99).find((n) => n.step.id === picked)?.step : null) ?? guideV2Forced(state) ?? guideV2Current(state) ?? guideV2Next(state, 1)[0]?.step ?? null;
+    const bonus = openBonus(state);
+    const line = bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.text : (cur?.text ?? 'Nothing to do right now');
+    text.textContent = line;
+    const p = guideV2Percent(state);
+    pct.textContent = `${p}%`;
+    fill.style.width = `${p}%`;
+    dot.hidden = !guideV2HasDoable(state);
+    card.classList.toggle('open', open);
+    card.classList.toggle('forced', phase === 'forced');
+    skipBtn.hidden = phase !== 'forced';
+    skipBtn.title = 'Tap: skip this step. Hold: skip all the first steps.';
+    const hintText = bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.hint : cur ? guideV2Hint(cur.id) : '';
+    hintLine.hidden = !(open && hintOn && hintText !== '');
+    hintLine.textContent = hintText;
+    hintBtn.hidden = hintText === '';
+    list.replaceChildren();
+    if (open && phase === 'free') {
+      for (const n of guideV2Next(state)) {
+        const b = el('button', `g2-step${n.canDoNow ? ' now' : ''}${n.step.id === cur?.id ? ' sel' : ''}`);
+        b.type = 'button';
+        b.append(el('span', 'g2-step-t', n.step.text), el('span', 'g2-step-s', n.canDoNow ? 'now' : 'later'));
+        b.addEventListener('click', () => h.pick(n.canDoNow ? n.step.id : null));
+        list.appendChild(b);
+      }
+    }
+  }
+
+  return {
+    update(state: GuideV2State, picked: string | null): void {
+      last = { state, picked };
+      draw();
+    },
+    el: card,
+    get isOpen(): boolean {
+      return open;
+    },
+  };
+}
+
+export type GuideCard3d = ReturnType<typeof createGuideCard3d>;

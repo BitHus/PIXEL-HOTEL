@@ -38,6 +38,16 @@ export interface GuideV2Step {
   needs: string[];
   /** The game event that ticks this step. */
   event: string;
+  /** An EVENT inside the step (owner 30 Nov: the thirsty traveller is inside step 5, not a step): while this step can be done now, `event` pays `gift` once. */
+  bonus?: GuideV2Bonus;
+}
+
+export interface GuideV2Bonus {
+  event: string;
+  gift: number;
+  /** The card line while the bonus is open (at most GUIDE_V2_TEXT_MAX_WORDS words). */
+  text: string;
+  hint: string;
 }
 
 export interface GuideV2State {
@@ -47,8 +57,10 @@ export interface GuideV2State {
   legacyDone: boolean;
   /** Step ids ticked by their event. */
   done: string[];
-  /** Step ids skipped (resolved, but no percent and no gift). */
+  /** Step ids skipped (resolved and counted in the bar, but no gift). */
   skipped: string[];
+  /** Step ids whose bonus event was paid already. */
+  bonus: string[];
 }
 
 export interface GuideV2Next {
@@ -91,6 +103,13 @@ export function validateGuideV2(raw: unknown): string[] {
     if (typeof s.percent !== 'number' || s.percent <= lastPercent || s.percent > GUIDE_V2_PERCENT_MAX) err.push(`${at}: percent must rise and stay at most ${GUIDE_V2_PERCENT_MAX}`);
     else lastPercent = s.percent;
     if (s.gift !== null && !(typeof s.gift === 'number' && Number.isInteger(s.gift) && s.gift > 0)) err.push(`${at}: gift must be null or a positive whole number`);
+    const b = s.bonus as Record<string, unknown> | undefined;
+    if (b !== undefined) {
+      if (typeof b.event !== 'string' || b.event === '') err.push(`${at}: bonus event missing`);
+      if (!(typeof b.gift === 'number' && Number.isInteger(b.gift) && b.gift > 0)) err.push(`${at}: bonus gift must be a positive whole number`);
+      if (typeof b.text !== 'string' || b.text.trim() === '' || b.text.trim().split(/\s+/).length > GUIDE_V2_TEXT_MAX_WORDS) err.push(`${at}: bonus text missing or over ${GUIDE_V2_TEXT_MAX_WORDS} words`);
+      if (typeof b.hint !== 'string' || b.hint.trim() === '') err.push(`${at}: bonus hint missing`);
+    }
     if (!Array.isArray(s.needs)) err.push(`${at}: needs missing`);
     else for (const n of s.needs) if (typeof n !== 'string' || !seen.has(n)) err.push(`${at}: needs "${String(n)}" is not an earlier step`);
     if (typeof s.id === 'string') seen.add(s.id);
@@ -107,6 +126,7 @@ export function loadGuideV2(raw: unknown): readonly GuideV2Step[] {
 }
 
 export const GUIDE_V2_STEPS: readonly GuideV2Step[] = loadGuideV2(guideV2Data.steps);
+export const GUIDE_V2_STARTER_SEEDS: Readonly<Record<string, number>> = guideV2Data.starterSeeds;
 export const GUIDE_V2_IDS: readonly string[] = GUIDE_V2_STEPS.map((s) => s.id);
 
 export function guideV2Step(id: string): GuideV2Step | undefined {
@@ -115,9 +135,9 @@ export function guideV2Step(id: string): GuideV2Step | undefined {
 
 // ---------- state ----------
 
-export const GUIDE_V2_NEW: GuideV2State = { active: true, legacyDone: false, done: [], skipped: [] };
-export const GUIDE_V2_OFF: GuideV2State = { active: false, legacyDone: false, done: [], skipped: [] };
-export const GUIDE_V2_LEGACY_DONE: GuideV2State = { active: false, legacyDone: true, done: [], skipped: [] };
+export const GUIDE_V2_NEW: GuideV2State = { active: true, legacyDone: false, done: [], skipped: [], bonus: [] };
+export const GUIDE_V2_OFF: GuideV2State = { active: false, legacyDone: false, done: [], skipped: [], bonus: [] };
+export const GUIDE_V2_LEGACY_DONE: GuideV2State = { active: false, legacyDone: true, done: [], skipped: [], bonus: [] };
 
 /**
  * Old-save mapping. The old first-ten state (guide.json) was finished or skipped (active false) = the new guide stays done (never shown, bar 100). An old tutorial
@@ -125,7 +145,7 @@ export const GUIDE_V2_LEGACY_DONE: GuideV2State = { active: false, legacyDone: t
  */
 export function guideV2FromOld(old: FirstTenState | null): GuideV2State {
   if (old && !old.active) return { ...GUIDE_V2_LEGACY_DONE };
-  return { ...GUIDE_V2_NEW, done: [], skipped: [] };
+  return { ...GUIDE_V2_NEW, done: [], skipped: [], bonus: [] };
 }
 
 /** The stored text (JSON of a GuideV2State) back to a state; nothing stored or unreadable = map from the old state. Unknown step ids are dropped. */
@@ -135,7 +155,7 @@ export function parseGuideV2(text: string | null, old: FirstTenState | null): Gu
     const o = JSON.parse(text) as Record<string, unknown>;
     if (typeof o !== 'object' || o === null) return guideV2FromOld(old);
     const list = (v: unknown): string[] => (Array.isArray(v) ? GUIDE_V2_IDS.filter((k) => v.includes(k)) : []);
-    return { active: o.active === true, legacyDone: o.legacyDone === true, done: list(o.done), skipped: list(o.skipped) };
+    return { active: o.active === true, legacyDone: o.legacyDone === true, done: list(o.done), skipped: list(o.skipped), bonus: list(o.bonus) };
   } catch {
     return guideV2FromOld(old);
   }
@@ -196,13 +216,13 @@ export function currentStep(s: GuideV2State): GuideV2Step | null {
   return first && first.canDoNow ? first.step : null;
 }
 
-/** The bar, 0 to 100: the sum of the weights (gap to the step before) of the DONE steps. Skipped steps add nothing; a done-for-good old save shows 100. */
+/** The bar, 0 to 100: the sum of the weights (gap to the step before) of the RESOLVED steps (done or skipped, owner 30 Nov: skipped steps count). A done-for-good old save shows 100. */
 export function guideV2Percent(s: GuideV2State): number {
   if (s.legacyDone) return GUIDE_V2_PERCENT_MAX;
   let prev = 0;
   let sum = 0;
   for (const st of GUIDE_V2_STEPS) {
-    if (s.done.includes(st.id)) sum += st.percent - prev;
+    if (isResolved(s, st.id)) sum += st.percent - prev;
     prev = st.percent;
   }
   return sum;
@@ -224,6 +244,33 @@ export function tickGuideV2(s: GuideV2State, event: string): GuideV2TickResult {
   if (hit.length === 0) return none;
   const done = GUIDE_V2_IDS.filter((id) => s.done.includes(id) || hit.some((h) => h.id === id));
   return finish({ ...s, done }, hit.map((h) => h.id), hit.reduce((n, h) => n + (h.gift ?? 0), 0));
+}
+
+/** What the bonus event pays (the thirsty traveller): the step it sits in must be doable now and not paid before. Pays the gems once; the step itself does not tick. */
+export function bonusGuideV2(s: GuideV2State, event: string): GuideV2TickResult {
+  const none: GuideV2TickResult = { state: s, ticked: [], gems: 0 };
+  if (!s.active) return none;
+  const st = GUIDE_V2_STEPS.find((x) => x.bonus?.event === event && !s.bonus.includes(x.id) && canDoNow(s, x.id));
+  if (!st?.bonus) return none;
+  return { state: { ...s, bonus: GUIDE_V2_IDS.filter((k) => k === st.id || s.bonus.includes(k)) }, ticked: [], gems: st.bonus.gift };
+}
+
+/** The bonus event the game should offer now (the step is doable and the bonus unpaid), or null. */
+export function openBonus(s: GuideV2State): { stepId: string; bonus: GuideV2Bonus } | null {
+  if (!s.active) return null;
+  const st = GUIDE_V2_STEPS.find((x) => x.bonus && !s.bonus.includes(x.id) && canDoNow(s, x.id));
+  return st?.bonus ? { stepId: st.id, bonus: st.bonus } : null;
+}
+
+/**
+ * Seeds for a player who skipped the forced phase (owner 30 Nov): when this change ends the forced phase and the seed step (the last forced step) was skipped,
+ * the seeds of `starterSeeds` in the data go into the bag (ledger reason 'guide', by the client). null = nothing to give.
+ */
+export function starterSeedsFor(before: GuideV2State, after: GuideV2State): Record<string, number> | null {
+  if (!before.active || before.legacyDone || forcedCurrent(before) === null || forcedCurrent(after) !== null) return null;
+  const lastForced = GUIDE_V2_STEPS.filter((st) => st.force).at(-1);
+  if (!lastForced || !after.skipped.includes(lastForced.id)) return null;
+  return { ...GUIDE_V2_STARTER_SEEDS };
 }
 
 /** The state only (see tickGuideV2 for the ticked ids and the gift). */

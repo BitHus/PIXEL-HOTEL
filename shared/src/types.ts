@@ -332,6 +332,8 @@ export type LedgerReason =
   // ROOM DROPS (30 Nov): a ground drop taken into the bag (by the magnet, or back to the bag when its life ends), and a player's own drop out of the bag.
   | 'pickup'
   | 'drop'
+  // GUIDE V2: a tutorial gem gift or the starter seeds of a player who skipped the forced steps.
+  | 'guide'
   | 'debug';
 
 export interface LedgerEntry {

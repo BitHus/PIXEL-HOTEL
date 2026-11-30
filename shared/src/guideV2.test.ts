@@ -4,7 +4,12 @@ import { FIRST_TEN_NEW, FIRST_TEN_OFF, firstTenEvent, firstTenSkip } from './fir
 import {
   GUIDE_V2_IDS,
   GUIDE_V2_NEW,
+  GUIDE_V2_OFF,
+  GUIDE_V2_STARTER_SEEDS,
   GUIDE_V2_STEPS,
+  bonusGuideV2,
+  openBonus,
+  starterSeedsFor,
   canDoNow,
   currentStep,
   forcedCurrent,
@@ -41,8 +46,8 @@ describe('guide v2 data', () => {
     expect(GUIDE_V2_STEPS.at(-1)?.percent).toBe(100);
     expect(GUIDE_V2_STEPS[0]?.percent).toBe(2);
   });
-  it('gifts are null for now and events are unique per step', () => {
-    expect(GUIDE_V2_STEPS.every((s) => s.gift === null)).toBe(true);
+  it('the first 7 steps pay no gift (the traveller and step 8 do) and events are unique per step', () => {
+    expect(GUIDE_V2_STEPS.slice(0, 7).every((s) => s.gift === null)).toBe(true);
     expect(new Set(GUIDE_V2_STEPS.map((s) => s.event)).size).toBe(26);
   });
   it('the validator catches broken data', () => {
@@ -100,10 +105,10 @@ describe('forced phase (steps 1 to 4)', () => {
 });
 
 describe('skip', () => {
-  it('skips one forced step: resolved, no percent, the next is offered', () => {
+  it('skips one forced step: resolved, it counts in the bar, the next is offered', () => {
     const s = skip(GUIDE_V2_NEW, 'walk');
     expect(s.skipped).toEqual(['walk']);
-    expect(guideV2Percent(s)).toBe(0);
+    expect(guideV2Percent(s)).toBe(2);
     expect(forcedCurrent(s)?.id).toBe('punch');
   });
   it('cannot skip a step out of turn, an unskippable step or a resolved one', () => {
@@ -117,7 +122,7 @@ describe('skip', () => {
     const s = skipForced(GUIDE_V2_NEW);
     expect(s.skipped).toEqual(GUIDE_V2_IDS.slice(0, 4));
     expect(guideV2Phase(s)).toBe('free');
-    expect(guideV2Percent(s)).toBe(0);
+    expect(guideV2Percent(s)).toBe(8);
     expect(canDoNow(s, 'plant_dirt')).toBe(true); // needs resolved steps
     expect(skipForced(s)).toBe(s);
   });
@@ -125,7 +130,7 @@ describe('skip', () => {
     const s = skipForced(tick(GUIDE_V2_NEW, 'walk'));
     expect(s.done).toEqual(['walk']);
     expect(s.skipped).toEqual(['punch', 'pickup_place', 'first_seed']);
-    expect(guideV2Percent(s)).toBe(2);
+    expect(guideV2Percent(s)).toBe(8);
   });
 });
 
@@ -189,15 +194,73 @@ describe('free phase', () => {
     let s = skipForced(GUIDE_V2_NEW);
     for (const st of GUIDE_V2_STEPS.slice(4)) s = ev(s, st.id);
     expect(guideV2Finished(s)).toBe(true);
-    expect(guideV2Percent(s)).toBe(100 - 8);
+    expect(guideV2Percent(s)).toBe(100); // skipped steps count toward the bar
   });
 });
 
 describe('gifts', () => {
-  it('pays the gift of a ticked step once (no gift today)', () => {
+  it('pays the gift of a ticked step once', () => {
     expect(tickGuideV2(GUIDE_V2_NEW, 'walk')).toMatchObject({ ticked: ['walk'], gems: 0 });
-    const withGift = tickGuideV2(GUIDE_V2_NEW, 'walk');
-    expect(tickGuideV2(withGift.state, 'walk').ticked).toEqual([]);
+    const withGift = tickGuideV2(upTo(7), 'clay_harvested');
+    expect(withGift).toMatchObject({ ticked: ['harvest_clay'], gems: 10 }); // owner: +10 at step 8
+    expect(tickGuideV2(withGift.state, 'clay_harvested').ticked).toEqual([]);
+  });
+  it('the gifts add up to about 100 gems in all, the traveller included', () => {
+    const total = GUIDE_V2_STEPS.reduce((n, st) => n + (st.gift ?? 0) + (st.bonus?.gift ?? 0), 0);
+    expect(total).toBeGreaterThanOrEqual(95);
+    expect(total).toBeLessThanOrEqual(110);
+  });
+  it('a skipped step pays no gift', () => {
+    const s = skipForced(GUIDE_V2_NEW);
+    expect(s.skipped).toHaveLength(4);
+    expect(tickGuideV2(s, 'walk').gems).toBe(0);
+  });
+});
+
+describe('the thirsty traveller (an event inside step 5)', () => {
+  it('step 5 carries it, it is no step of its own', () => {
+    expect(GUIDE_V2_STEPS).toHaveLength(26);
+    expect(GUIDE_V2_STEPS[4]?.id).toBe('plant_dirt');
+    expect(GUIDE_V2_STEPS[4]?.bonus?.event).toBe('traveller_served');
+  });
+  it('is not offered in the forced phase, then pays the first gems once; the step does not tick', () => {
+    expect(openBonus(GUIDE_V2_NEW)).toBeNull();
+    expect(bonusGuideV2(GUIDE_V2_NEW, 'traveller_served').gems).toBe(0);
+    const s = upTo(4);
+    expect(openBonus(s)?.stepId).toBe('plant_dirt');
+    const r = bonusGuideV2(s, 'traveller_served');
+    expect(r.gems).toBe(10);
+    expect(r.ticked).toEqual([]);
+    expect(r.state.done).toEqual(s.done);
+    expect(openBonus(r.state)).toBeNull();
+    expect(bonusGuideV2(r.state, 'traveller_served').gems).toBe(0);
+  });
+  it('after the plant step is done the traveller no longer comes', () => {
+    expect(bonusGuideV2(upTo(5), 'traveller_served').gems).toBe(0);
+  });
+  it('a bad bonus is refused by the validator', () => {
+    const bad = JSON.parse(JSON.stringify(GUIDE_V2_STEPS));
+    bad[4].bonus.gift = 0;
+    expect(validateGuideV2(bad).length).toBeGreaterThan(0);
+  });
+});
+
+describe('starter seeds for a skipped start', () => {
+  it('skipping the seed step (or all of the forced phase) gives the data seeds once', () => {
+    expect(GUIDE_V2_STARTER_SEEDS).toMatchObject({ dirt_seed: expect.any(Number), stone_seed: expect.any(Number) });
+    const all = skipForced(GUIDE_V2_NEW);
+    expect(starterSeedsFor(GUIDE_V2_NEW, all)).toEqual(GUIDE_V2_STARTER_SEEDS);
+    expect(starterSeedsFor(all, all)).toBeNull(); // not twice
+    let s = tick(GUIDE_V2_NEW, 'walk');
+    s = tick(s, 'block_punched');
+    s = tick(s, 'block_placed');
+    const next = skip(s, 'first_seed');
+    expect(starterSeedsFor(s, next)).toEqual(GUIDE_V2_STARTER_SEEDS);
+  });
+  it('no seeds when the seed step was done, or the forced phase goes on', () => {
+    expect(starterSeedsFor(GUIDE_V2_NEW, skip(GUIDE_V2_NEW, 'walk'))).toBeNull();
+    expect(starterSeedsFor(upTo(3), upTo(4))).toBeNull();
+    expect(starterSeedsFor(GUIDE_V2_OFF, skipForced(GUIDE_V2_OFF))).toBeNull();
   });
 });
 
@@ -235,6 +298,11 @@ describe('storage text', () => {
     const odd = parseGuideV2(JSON.stringify({ active: true, done: ['walk', 'ghost'], skipped: 'x' }), null);
     expect(odd.done).toEqual(['walk']);
     expect(odd.skipped).toEqual([]);
+    expect(odd.bonus).toEqual([]);
+    const paid = ev(upTo(4), 'plant_dirt');
+    const withBonus = bonusGuideV2(upTo(4), 'traveller_served').state;
+    expect(parseGuideV2(serializeGuideV2(withBonus), null).bonus).toEqual(['plant_dirt']);
+    expect(paid.done).toContain('plant_dirt');
   });
   it('nothing stored or garbage maps from the old state', () => {
     expect(parseGuideV2(null, FIRST_TEN_OFF).legacyDone).toBe(true);

@@ -11,11 +11,15 @@ import '../../ui/packsCards.css';
 import './progress3d.css';
 import * as THREE from 'three';
 import {
-  CATCH_TYPES, FIRST_TEN_STEPS, GEMS_GAIN_ID, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, guestsTrayCanServe, guidePointerKind,
+  CATCH_TYPES, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced,
+  starterSeedsFor, tickGuideV2, GUIDE_V2_NEW, guideV2Finished, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, guestsTrayCanServe, guidePointerKind,
   guideAutoEvents, guideStock, guideWaiting, newEntries, pointsFree, xpForNextLevel,
-  type FirstTenStep, type FurnitureItem, type GameAPI, type GuideStock, type Player, type RoomKind, type TavernView,
+  type FirstTenStep, type FurnitureItem, type GameAPI, type GuideStock, type Player, type Room, type RoomKind, type TavernView,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
+import { GUIDE_EVENT, type GuideEventDetail } from './guideEvents3d.ts';
+import { createGuideCard3d } from './guideCard3d.ts';
+import { createHighlight3d, findTarget } from './highlight3d.ts';
 import { freeArea } from '../core/freeArea.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
@@ -51,6 +55,10 @@ export interface Progress3dHooks {
   refresh(): Promise<void>;
   canvas: HTMLElement;
   roomKind(): RoomKind;
+  /** GUIDE V2: the scene (the highlight lives in it), the room on screen and the avatar's world position. */
+  scene: THREE.Object3D;
+  room(): Room;
+  avatar(): { x: number; z: number };
   roomItems(): readonly FurnitureItem[];
   /** World point (3D) of the top of a placed item, null when not in this room. */
   itemTop(uid: number): THREE.Vector3 | null;
@@ -192,6 +200,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   const skillsBtn = h.addToMenu('skills', 'Skills', 'Skills: spend your skill points', () => panels.toggle('skills'));
   h.addToMenu('firstSteps', 'First steps', 'Replay the first-steps guide', () => {
     guide.replay();
+    v2Replay();
     walked = false; // the walk step has to be done again, as are the counts a rise proves
     for (const k of Object.keys(last) as (keyof typeof last)[]) last[k] = -1;
     toast('The first steps start again.');
@@ -287,7 +296,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     const kind = h.roomKind();
     for (const step of guideAutoEvents({ walked, cooking: t.cooks.length > 0, inFarm: kind === 'farm', buildOn: h.buildOn(), inDungeon: h.runOn() === 'crypt', inMine: h.runOn() === 'mine', inLakeside: kind === 'lakeside' })) guide.event(step);
     const waiting = guideWaiting(guide.state, ctx(p));
-    guide.refresh(waiting, kind === 'shop' || guide.state.done.length === 0, stock);
+    guide.refresh(waiting, !v2On() && (kind === 'shop' || guide.state.done.length === 0), stock);
     if (!cookAsked && firstTenGoal(guide.state, waiting) === 'stove') {
       cookAsked = true;
       void api.ensureTutorialCookSupplies();
@@ -324,7 +333,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     const dtS = Math.min(0.1, (now - frameAt) / 1000);
     frameAt = now;
     const goal = guide.goal();
-    if (goal === null || panels.open !== null || player === null) return pointer.place(null);
+    if (v2On() || goal === null || panels.open !== null || player === null) return pointer.place(null);
     const t = guidePointerKind(goal, ctx(player));
     const menuOpen = h.menuOpen();
     // RUN 3D-1 #10: while the menu is open only a tile inside it is pointed at (a world or HUD target drew over the tiles).
@@ -357,6 +366,131 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (Math.abs(dx) + Math.abs(dy) > 1) h.nudge(dx * k, dy * k);
   };
   requestAnimationFrame(frame);
+
+  // ---------- GUIDE V2 (C2): the pinned 0-100 tutorial; rules in shared/src/guideV2.ts, data shared/data/guideV2.json ----------
+  const v2Store = prefixedStorage(browserStorage());
+  let v2: GuideV2State = parseGuideV2(v2Store.get(GUIDE_V2_KEY), guide.state);
+  let v2Picked: string | null = null;
+  let v2Cell: { c: number; r: number } | null = null;
+  const v2On = (): boolean => v2.active && !v2.legacyDone;
+  const v2Save = (): void => void v2Store.set(GUIDE_V2_KEY, serializeGuideV2(v2));
+  v2Save(); // fixed now: the old guide finishing later must not turn a running V2 into 'done'
+  const v2Card = createGuideCard3d(ui, {
+    skipOne: () => {
+      const cur = guideV2Forced(v2);
+      if (cur) v2Set(skipGuideV2(v2, cur.id), 0);
+    },
+    skipAll: () => v2Set(skipGuideV2Forced(v2), 0),
+    pick: (id) => {
+      v2Picked = id;
+      v2Card.update(v2, v2Picked);
+    },
+  });
+  /** Takes a new state: saves it, redraws, pays gems (and the starter seeds of a skipped start) through the ledger (reason 'guide'). */
+  function v2Set(next: GuideV2State, gems: number): void {
+    const before = v2;
+    if (next === before && gems === 0) return;
+    v2 = next;
+    if (v2Picked && (!next.active || next.done.includes(v2Picked) || next.skipped.includes(v2Picked))) v2Picked = null;
+    v2Save();
+    v2Card.update(v2, v2Picked);
+    const seeds = starterSeedsFor(before, next);
+    if (gems > 0 || seeds) {
+      void api.grantGuide(gems, seeds ?? undefined).then(async (gains) => {
+        if (gains) popups.show(gains);
+        if (gems > 0) toast(`Guide: +${gems} gems.`);
+        if (seeds) toast('Starter seeds: dirt and stone. Plant them!');
+        await h.refresh();
+      });
+    }
+    if (before.active && guideV2Finished(next)) toast('Guide complete: you know the whole path!');
+  }
+  /** A game event by its name in guideV2.json: ticks the step, then the bonus event inside the current step (the thirsty traveller). */
+  function v2Event(name: string, cell?: { c: number; r: number }): void {
+    if (cell && (name === 'block_punched' || name === 'block_placed')) v2Cell = cell;
+    if (!v2On()) return;
+    const t = tickGuideV2(v2, name);
+    const b = bonusGuideV2(t.state, name);
+    v2Set(b.state, t.gems + b.gems);
+  }
+  function v2Replay(): void {
+    v2 = { ...GUIDE_V2_NEW, done: [], skipped: [], bonus: [] };
+    v2Picked = null;
+    v2Save();
+    v2Card.update(v2, null);
+  }
+  window.addEventListener(GUIDE_EVENT, (e) => {
+    const d = (e as CustomEvent<GuideEventDetail>).detail;
+    v2Event(d.name, d.cell);
+  });
+  api.onTavern((e) => {
+    // The first served drink is the thirsty traveller until a traveller walks the realm (bonus inside step 5); every served guest is 'guest_served'.
+    if (e.t === 'served') {
+      v2Event('traveller_served');
+      v2Event('guest_served');
+    }
+  });
+  // Light poll of what the API shows (as the old guide does): the events no game hook sends.
+  const v2Last = { brews: -1, walls: -1, fish: -1, gems: -1, cellar: null as boolean | null, kind: '' as string, run: null as string | null };
+  async function pollV2(): Promise<void> {
+    if (!v2On()) return;
+    if (h.walking()) v2Event('walk');
+    const kind = h.roomKind();
+    if (v2Last.kind !== '' && kind !== v2Last.kind && kind === 'shop') v2Event('tavern_entered');
+    v2Last.kind = kind;
+    const run = h.runOn();
+    if (run !== v2Last.run && run === 'mine') v2Event('mine_found');
+    if (run !== v2Last.run && run === 'crypt') v2Event('crypt_entered');
+    v2Last.run = run;
+    const [p, inv, t] = await Promise.all([api.getPlayer(), api.getInventory(), api.getTavern()]);
+    if (v2Last.brews >= 0 && t.brews.length < v2Last.brews) v2Event('brew_collected');
+    v2Last.brews = t.brews.length;
+    const walls = h.roomItems().filter((i) => getFurnitureType(i.typeId).wall).length;
+    if (v2Last.walls >= 0 && walls > v2Last.walls) v2Event('wall_piece_hung');
+    v2Last.walls = walls;
+    const fish = FISH_IDS.reduce((n, id) => n + ((inv.materials as Record<string, number | undefined>)[id] ?? 0), 0);
+    if (v2Last.fish >= 0 && fish > v2Last.fish) v2Event('fish_caught');
+    v2Last.fish = fish;
+    if (v2Last.gems >= 0 && p.wallet.gems < v2Last.gems) v2Event('gems_spent');
+    v2Last.gems = p.wallet.gems;
+    const cellar = p.cellarRoomId !== undefined && p.cellarRoomId !== null;
+    if (v2Last.cellar === false && cellar) v2Event('cellar_built');
+    v2Last.cellar = cellar;
+  }
+
+  window.setInterval(() => void pollV2(), 400);
+  // The mark on the current (or picked) step's target, every frame; a target out of the free area is eased in like the old guide peek.
+  const hl = createHighlight3d(h.scene);
+  let hlDom: HTMLElement | null = null;
+  const v2Frame = (): void => {
+    requestAnimationFrame(v2Frame);
+    const now = performance.now();
+    hl.tick(now);
+    const step = v2On() ? ((v2Picked ? guideV2Step(v2Picked) : null) ?? guideV2Forced(v2) ?? guideV2Current(v2)) : null;
+    const spot = step && h.runOn() === null && panels.open === null ? findTarget(step.target, { room: h.room(), items: h.roomItems(), avatar: h.avatar(), lastPunched: v2Cell, itemTop: h.itemTop }) : null;
+    const dom = spot?.kind === 'dom' ? spot.el : null;
+    if (dom !== hlDom) {
+      hlDom?.classList.remove('g2-hl');
+      dom?.classList.add('g2-hl');
+      hlDom = dom;
+    }
+    if (spot?.kind !== 'world') return hl.hide();
+    hl.place(spot.x, spot.y, spot.z, spot.box);
+    if (h.walking() || pressAt > 0) return;
+    const s = h.toScreen(top.set(spot.x, spot.y + 0.6, spot.z));
+    const card = v2Card.el.getBoundingClientRect();
+    const free = freeArea(innerWidth, innerHeight);
+    const minY = Math.max(free.y, v2Card.isOpen ? card.bottom : 0) + PEEK_ARROW;
+    const maxY = free.y + free.h;
+    const dy = s.y < minY ? minY - s.y : s.y > maxY ? maxY - s.y : 0;
+    const dx = s.x < free.x + PEEK_SIDE ? free.x + PEEK_SIDE - s.x : s.x > free.x + free.w ? free.x + free.w - s.x : 0;
+    const k = 1 - Math.exp(-Math.min(0.1, (now - v2At) / 1000) * PEEK_RATE);
+    if (Math.abs(dx) + Math.abs(dy) > 1) h.nudge(dx * k, dy * k);
+    v2At = now;
+  };
+  let v2At = performance.now();
+  v2Card.update(v2, null);
+  requestAnimationFrame(v2Frame);
 
   void refreshQuests();
   void refreshHint();
