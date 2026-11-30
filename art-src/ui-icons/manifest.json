@@ -1,0 +1,25 @@
+{
+  "about": "HUD icon set 30 Nov 2026 (docs/PLAN-3D-UI.md section 4). Drawn by art-src/ui-icons/draw-icons.mjs into client/src/assets/ui/icons/<file>. 'replaces' = an existing name: ui/pixelIcons.ts picks the PNG by name, so it shows at once wherever that name is used (2D too). 'new' = needs the name added to IconName and used by the HUD code. Old PNGs kept in art-src/ui-icons/old/.",
+  "icons": [
+    { "button": "Worlds", "file": "worlds.png", "status": "kept" },
+    { "button": "Shop (catalog)", "file": "catalog.png", "status": "replaces" },
+    { "button": "Build", "file": "build.png", "status": "replaces" },
+    { "button": "Menu", "file": "more.png", "status": "replaces" },
+    { "button": "Bag", "file": "bag.png", "status": "replaces" },
+    { "button": "Gem pill", "file": "gem.png", "status": "kept" },
+    { "button": "Gold counter", "file": "gold.png", "status": "new" },
+    { "button": "OPEN sign", "file": "sign_open.png", "status": "new" },
+    { "button": "SHUT sign", "file": "sign_shut.png", "status": "new" },
+    { "button": "Quests tile", "file": "quest.png", "status": "replaces" },
+    { "button": "Skills tile", "file": "skills.png", "status": "replaces" },
+    { "button": "Book tile", "file": "journal.png", "status": "kept" },
+    { "button": "Packs tile", "file": "packs.png", "status": "replaces" },
+    { "button": "Workshop tile", "file": "workshop.png", "status": "kept" },
+    { "button": "Avatar tile", "file": "avatar.png", "status": "replaces" },
+    { "button": "First steps tile", "file": "firststeps.png", "status": "new" },
+    { "button": "Settings tile", "file": "settings.png", "status": "new" },
+    { "button": "Crypt run Potion", "file": "run_potion.png", "status": "new" },
+    { "button": "Crypt run Food", "file": "run_food.png", "status": "new" },
+    { "button": "Crypt run Leave", "file": "run_leave.png", "status": "new" }
+  ]
+}
