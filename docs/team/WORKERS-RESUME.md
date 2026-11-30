@@ -14,8 +14,9 @@ LIVE = c24c3b3: dungeon + mine feel fixes (check exit 0 on a clean copy, 2892 te
 1. DONE in the cloud (branch ccr-d08412c1-dixcpo, FIXLIST top): RUN 3D-4 leftovers. PC: merge, check, then the one tester verifies (#5 judder by a rAF sampler, #10, #12, #14, #15, #16).
 2. DONE in the cloud: quest-progress bug confirmed and fixed (quests.foldedHours; SAVE_VERSION left at 45, PC decides on a bump).
 3. Owner OK on the sheets -> wire blocky characters, then monsters.
-4. Seed multiply: proposal docs/PLAN-SEEDS-MULTIPLY.md (option B: 1 guaranteed seed + 10% extra for basic terrain, no gems from room blocks; ~15% less gems). Build after the owner answers its 5 questions.
-5. Readability K0: target ghost + phone framing DONE (cloud); left: crypt light map, rim/shadow with blocky characters.
+4. DONE (cloud): seed multiply built (PLAN-SEEDS-MULTIPLY BUILT; owner delegated the choices, memory seeds-multiply-choices).
+5. Readability K0 DONE (cloud): target ghost, phone framing, hit bar, crypt light + rims; left: rim/shadow with the blocky characters, crypt draw calls ~92 (share rim materials).
+7. NEXT (cloud): ground drops in rooms + player drop button (ROADMAP DROPS + RARITY), rarity on the remaining toasts/labels, find moment for rare+.
 6. K1 tavern after the owner answers.
 
 ## OWNER OPEN

@@ -44,8 +44,8 @@ K2 SEEDS AND THE BLOCK WORLD (before the one-world tutorial is built)
   - [ ] K1 fish records per species in the Book + "NEW RECORD" on the fish card; perfect reel lifts a quality tier (5, 12); trophy plaque furniture (11).
   - [ ] K2 server: safe drop party pouch in own realm, legendary broadcast, weekly lake board (cosmetic only), drop log (7, 9, 10, 14). Guard rails: research doc section GUARD RAILS.
 - [ ] OWNER 30 Nov: GROUND DROPS everywhere: a broken block / harvested item pops out and is auto-picked up (magnet, like the mine OB-8); a player can DROP an item from the bag (drop party later, server-owned in shared rooms). Save bump. Needs the shared/ coder slot.
-- [ ] OWNER 30 Nov: every caught fish shown in 3D with weight + rarity (cloud, running). Rare names silver / gold / rainbow everywhere + big-find moment (cloud, running).
-- [ ] FIX: common block seeds shrink (about 0.45 seeds back per seed: SEED_BACK_CHANCE 0.3 + 2-4 blocks x 5%), so a farm cannot grow. Proposal: basic terrain returns at least 1.1, grown or placed blocks pay no gems (GP 1; balance gate). OWNER 30 Nov: YES. This replaces the "block seed ratio under 0.85" rule for basic terrain.
+- [x] OWNER 30 Nov: every caught fish shown in 3D with weight + rarity; rare names silver / gold / rainbow + LEGENDARY banner (cloud 30 Nov).
+- [x] FIX (cloud 30 Nov, option B built): common block seeds shrink (about 0.45 seeds back per seed: SEED_BACK_CHANCE 0.3 + 2-4 blocks x 5%), so a farm cannot grow. Proposal: basic terrain returns at least 1.1, grown or placed blocks pay no gems (GP 1; balance gate). OWNER 30 Nov: YES. This replaces the "block seed ratio under 0.85" rule for basic terrain.
 - [ ] Basic terrain grows in 30-45 s, not a flat 2 min; ripe plant shows its count; hardness + crack stages per block (GP 3, 6). [OWNER numbers]
 - [ ] Tutorial: force only the first few steps, then a pinned guide button; a thirsty traveller at the realm by step 5-6 so the tavern is felt early (GP 2, TC problem 8). [OWNER]
 - [ ] Blocks that do things: song block, spring cushion, bell, lantern; no dice or chance games (TC 17, HB safety).
