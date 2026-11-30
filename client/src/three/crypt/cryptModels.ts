@@ -25,16 +25,24 @@ export function addRim(m: THREE.MeshStandardMaterial, color: string, strength = 
   m.customProgramCacheKey = () => `rim${color}${strength}${power}`;
 }
 
-/** Gives every mesh of `g` its own material copy with a rim (call after mergeStatic). */
+/** One rimmed copy per (base material, colour, strength, power): every object of a kind shares it (few materials, same look). */
+const rimCache = new Map<string, THREE.MeshStandardMaterial>();
+function sharedRim(base: THREE.MeshStandardMaterial, color: string, strength: number, power: number): THREE.MeshStandardMaterial {
+  const key = `${color}|${strength}|${power}|${base.uuid}`;
+  let m = rimCache.get(key);
+  if (!m) {
+    m = base.clone();
+    addRim(m, color, strength, power);
+    rimCache.set(key, m);
+  }
+  return m;
+}
+
+/** Puts the shared rim on every mesh of `g` (call after mergeStatic). Meshes with the same base material get the same rim material. */
 export function rimAll(g: THREE.Object3D, color: string, strength = 0.9, power = 2.2): void {
   g.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
-    const one = (m: THREE.Material): THREE.Material => {
-      if (!(m instanceof THREE.MeshStandardMaterial)) return m;
-      const c = m.clone();
-      addRim(c, color, strength, power);
-      return c;
-    };
+    const one = (m: THREE.Material): THREE.Material => (m instanceof THREE.MeshStandardMaterial ? sharedRim(m, color, strength, power) : m);
     o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
   });
 }
@@ -283,6 +291,7 @@ export function buildEnemy(kind: EnemyKind, mimic: boolean): THREE.Group {
     for (const s of [-1, 1]) {
       const w = new THREE.Group();
       w.name = s < 0 ? 'wingL' : 'wingR';
+      w.userData.dynamic = true; // flaps: stays its own mesh, out of the body merge
       w.position.set(s * 0.12, 0.05, 0);
       bx(w, 0.42, 0.04, 0.26, 'night', s * 0.22, 0, 0, 0.01);
       body.add(w);
@@ -315,13 +324,17 @@ export function buildEnemy(kind: EnemyKind, mimic: boolean): THREE.Group {
       bx(body, 0.5, 0.7, 0.06, 'crimson', 0, 0.45, -0.17, 0.02);
     }
   }
-  // Own material copies so one enemy can flash on its own.
+  // The static body parts merge into ONE mesh per material (a skeleton was ~16 draw calls). Wings stay apart.
+  mergeStatic(body);
+  // Own material copies so one enemy can flash on its own: one per merged mesh (the flash sets emissive per enemy, so these are not shared).
+  // The rim program is the same for every copy of a kind (customProgramCacheKey), so it compiles once.
+  const rim = kind === 'slime' ? '#c8ff9a' : kind === 'bat' ? '#e0a0ff' : '#ffe0c0';
   g.traverse((o) => {
     if (o instanceof THREE.Mesh) {
       o.material = (o.material as THREE.MeshStandardMaterial).clone();
       o.castShadow = false;
       const mm = o.material as THREE.MeshStandardMaterial;
-      if (mm instanceof THREE.MeshStandardMaterial) addRim(mm, kind === 'slime' ? '#c8ff9a' : kind === 'bat' ? '#e0a0ff' : '#ffe0c0', 1.1, 1.8);
+      if (mm instanceof THREE.MeshStandardMaterial) addRim(mm, rim, 1.1, 1.8);
     }
   });
   return g;
