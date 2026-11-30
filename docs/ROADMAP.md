@@ -37,6 +37,12 @@ K1 THE TAVERN COMES ALIVE (solo; OWNER 30 Nov: YES, the next big step after K0; 
 - [ ] IT: guild sets per activity (decor appeal needs its own set rule, else new decor adds nothing), collectible tankards guests hold, maker's-mark casks (IT 2, 6, 10).
 
 K2 SEEDS AND THE BLOCK WORLD (before the one-world tutorial is built)
+- DROPS + RARITY (docs/RESEARCH-DROPS-RARITY.md, filed 30 Nov; manager choices, owner may veto: solo player drops YES as groundwork; drop parties only in the host's OWN realm (server); 120 s ground life, then back to the dropper's bag; fish weight = display + records only, never a payout; legendary broadcast = same room only (no friends in v1)):
+  - [ ] K0 world drops for every break in hotel/tavern/farm/lakeside (reuse shared/src/drops.ts OB-8), drop life 120 s + max 40 per room (ideas 1, 8). Next shared/ coder.
+  - [x] K0 rank names silver/gold/rainbow + LEGENDARY banner (cloud 30 Nov) (idea 2, part). Left: ground glow ring under ranked drops, find moment hit-pause + chime for rare+ (idea 3).
+  - [ ] K1 player drop button (amount stepper, confirm for ranked/big stacks; untradeable items cannot drop) (idea 6); pickup filter "rare and above only" (13).
+  - [ ] K1 fish records per species in the Book + "NEW RECORD" on the fish card; perfect reel lifts a quality tier (5, 12); trophy plaque furniture (11).
+  - [ ] K2 server: safe drop party pouch in own realm, legendary broadcast, weekly lake board (cosmetic only), drop log (7, 9, 10, 14). Guard rails: research doc section GUARD RAILS.
 - [ ] OWNER 30 Nov: GROUND DROPS everywhere: a broken block / harvested item pops out and is auto-picked up (magnet, like the mine OB-8); a player can DROP an item from the bag (drop party later, server-owned in shared rooms). Save bump. Needs the shared/ coder slot.
 - [ ] OWNER 30 Nov: every caught fish shown in 3D with weight + rarity (cloud, running). Rare names silver / gold / rainbow everywhere + big-find moment (cloud, running).
 - [ ] FIX: common block seeds shrink (about 0.45 seeds back per seed: SEED_BACK_CHANCE 0.3 + 2-4 blocks x 5%), so a farm cannot grow. Proposal: basic terrain returns at least 1.1, grown or placed blocks pay no gems (GP 1; balance gate). OWNER 30 Nov: YES. This replaces the "block seed ratio under 0.85" rule for basic terrain.
