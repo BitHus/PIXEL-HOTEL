@@ -34,6 +34,7 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, 'index.html'),
         three: resolve(__dirname, 'three.html'),
+        voxel: resolve(__dirname, 'voxel.html'),
       },
     },
   },
