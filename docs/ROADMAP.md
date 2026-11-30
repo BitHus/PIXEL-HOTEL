@@ -10,10 +10,20 @@ Sources: docs/RESEARCH-GROWTOPIA-PIXELWORLDS.md (GP), RESEARCH-TRAVELLERS-REST-C
 What each game gives us: Travellers Rest = the tavern is the heart. Growtopia = seeds, splicing, farms that grow, showing off. Pixel Worlds = every activity pays, runs with a goal. Cubic Castles = your own block realm with blocks that DO things. Habbo = rooms with a use, and trading that is safe.
 MANAGER RULE for every new feature: it must give something to the tavern (menu, seats, looks or renown). That guards against Travellers Rest's biggest complaint, side loops that pull you away from the tavern.
 
+RESEARCH INBOX (standing owner rule 30 Nov: every finished study goes to the manager, who files the useful parts in the right stage here; problems in our game go to docs/FIXLIST.md). VS = RESEARCH-VISUAL.md number, GA = RESEARCH-GAPS.md.
+| Study (docs/RESEARCH-*.md) | State |
+|---|---|
+| GROWTOPIA-PIXELWORLDS, TRAVELLERS-REST-CUBIC, HABBO | filed |
+| VISUAL (screenshots), GAPS (controls, Pixel Worlds, pricing) | filed |
+| GAPS economy of all five games | running |
+| GAMEPLAY, EVENTS, ITEMS | running |
+
 K0 FEEL FIRST (running now)
 - [ ] RUN 3D-3 dungeon + mine feel fixes + longer enemy warnings (verify, ship).
 - [ ] Controls: moving never shares a finger with acting (PLAN-CONTROLS-MOBS; first try in /voxel.html, then the game). Dodge + red ground marks before new monsters.
 - [ ] Blocky characters with rounded edges (owner 30 Nov) + blocky monsters, 10 crypt + 5 mine.
+- [ ] Readability: target ghost on the exact cell, dim and dashed when out of reach (VS 1); phone framing, avatar about 12% of screen height instead of about 8% (VS 3; keeps the camera lock); crypt light map, check against the RUN 3D-3 art first (VS 6); firm shadow + rim so people stand out (VS 5, do it with the blocky characters).
+- [ ] Touch: stick and action button size and side settings (GA 7); a tiny hit bar and name on the block you work on (VS 14); slimmer guide card and toasts (VS 13). Two-thumb layout follows PLAN-CONTROLS-MOBS (VS 11).
 
 K1 THE TAVERN COMES ALIVE (solo; OWNER 30 Nov: YES, the next big step after K0; the numbers still need approval)
 - [ ] Menu breadth tip: more different things on the menu = a bit more per guest (TC 3). [OWNER number]
@@ -21,6 +31,8 @@ K1 THE TAVERN COMES ALIVE (solo; OWNER 30 Nov: YES, the next big step after K0; 
 - [ ] Tavern night: ring the bell, a short rush, last round, a night card (TC 5).
 - [ ] Tavern renown ladder: named unlocks, more than 8 guests (TC 4). Then the commission board (TC 8) and weekly cravings shown ahead (TC 9). [OWNER]
 - [ ] Recipes with a free slot (any root / fruit / fish) so spliced crops reach the menu (TC 7).
+- [ ] Plan with numbers: docs/PLAN-TAVERN-DEEP.md (7 slices; owner yes/no open).
+- [ ] Looks that go with K1: three tavern tones (dark calm floor, lighter furniture, table runners) (VS 4), then candle rhythm (VS 15); small service tags over a ready stove, low tap or empty hatch (VS 7, never repeat order bubbles); living tables and bar, visible tap fill, bottle shelf that grows with the menu (VS 16); recipe grid showing have/need (VS 8).
 
 K2 SEEDS AND THE BLOCK WORLD (before the one-world tutorial is built)
 - [ ] FIX: common block seeds shrink (about 0.45 seeds back per seed: SEED_BACK_CHANCE 0.3 + 2-4 blocks x 5%), so a farm cannot grow. Proposal: basic terrain returns at least 1.1, grown or placed blocks pay no gems (GP 1; balance gate). OWNER 30 Nov: YES. This replaces the "block seed ratio under 0.85" rule for basic terrain.
@@ -28,6 +40,9 @@ K2 SEEDS AND THE BLOCK WORLD (before the one-world tutorial is built)
 - [ ] Tutorial: force only the first few steps, then a pinned guide button; a thirsty traveller at the realm by step 5-6 so the tavern is felt early (GP 2, TC problem 8). [OWNER]
 - [ ] Blocks that do things: song block, spring cushion, bell, lantern; no dice or chance games (TC 17, HB safety).
 - [ ] Showcase pieces: outfit mannequin, curio shelf, Collection Hall pedestals for Book finds (GP 8, HB 7). Melt-down bench for spare clothes (TC 10).
+- [ ] Block world looks: height reads (shade per level, dark drop edges, weaker grid) (VS 2); depth haze (VS 17); Hand as the first quick slot + quiet empty slots (VS 9, 10) [OWNER: input change]; bag as a bottom drawer (VS 12).
+- [ ] Showpieces: pedestal, glass case, mannequin, sign letters with an info card (VS 18); room postcards on the Worlds cards (VS 19).
+- [ ] Fishing and pets: one last tap to land the fish, never lost for being slow (GA 4); your own pond shapes which fish bite (GA 5); a cat that now and then sniffs out a find, no care meters (GA 8). Any reach bonus is bigger at home than when visiting (GA 3).
 
 K3 RUNS WITH A GOAL
 - [ ] Crypt rune gate: 3 keys open the stairs, optional crystal caches (GP 4).
@@ -46,6 +61,9 @@ K5 SAFE ONLINE AND TRADING (order fixed: protections first)
 - [ ] [SERVER] Two-sided trade table: any change resets Ready, written summary, hold to confirm; market stall with anti-scam rules; no dropping items for others (HB 5, GP 10).
 OWNER DECIDED 30 Nov: items are TRADEABLE, pack contents too (a player-driven economy; nothing is bound to the account for coming from a pack). Guard that keeps this fair: real money never buys gems or packs, directly or through an exchange.
 SAFETY DECISIONS [OWNER] still open before real-money sales or meeting players: gold sold for money conflicts with CLAUDE.md 13; limited legendaries need a written rule update; a 13+ checkbox is not real age protection once players can meet.
+- [ ] Social screen rules before online: names only when near or speaking, short capped bubbles, two offer trays with Cancel and Accept far apart (VS 20). The trade table fits the biggest honest deal, so nobody drops goods to trade (GA 9).
+- [ ] [SERVER] Basic seeds pack price, advice (GA section 4; designed by the researcher, no known precedent): a BRAKE (up when earned gems or seeds are plentiful, down when scarce) [OWNER to confirm the direction]; at most 5% a week, 170 to 340 gems; from earned-gem medians, not savings; freeze with too few players or a staff switch; run unseen for 6+ weeks first (GA 2); show an 8-week price line with the reason, never next week's price (GA 1); a purchase is refused if the price changed since the player saw it. Weak spot: if bots are over half the counted accounts, medians do not protect.
+- [ ] [SERVER] Weekend fishing weigh-in, free entry, keepsake for all (GA 6, fits the events study). Before any melt-down or collection bin: simulate players cornering its cheapest input (GA 10).
 
 19 NOV (artist DOORDEPTH): [x] door art redone with wall thickness (reveal, recess shadow, threshold step), same size/anchor. [ ] seen in the game, owner OK.
 18:19 NOV (artist ICONS-2): [x] 169 icons: crops, seeds, drinks, dishes, fish, 27 materials, hats/tops/bottoms/outer, hair, 24 code-only UI names (sheet method, 78 gens); [ ] skill node icons (PLAN-SKILLTREE), pack/gem tier icons, 16 px variants, ids with no art: sticky bits like furniture without PNG.
