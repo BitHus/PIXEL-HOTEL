@@ -51,7 +51,7 @@ K2 SEEDS AND THE BLOCK WORLD (before the one-world tutorial is built)
 - [ ] Tutorial: force only the first few steps, then a pinned guide button; a thirsty traveller at the realm by step 5-6 so the tavern is felt early (GP 2, TC problem 8). [OWNER]
 - [ ] Blocks that do things: song block, spring cushion, bell, lantern; no dice or chance games (TC 17, HB safety).
 - [ ] Showcase pieces: outfit mannequin, curio shelf, Collection Hall pedestals for Book finds (GP 8, HB 7). Melt-down bench for spare clothes (TC 10).
-- [ ] Block world looks: height reads (shade per level, dark drop edges, weaker grid) (VS 2); depth haze (VS 17); Hand as the first quick slot + quiet empty slots (VS 9, 10) [OWNER: input change]; bag as a bottom drawer (VS 12).
+- [x] Block world looks: height reads (shade per level, dark drop edges, weaker grid) (VS 2); depth haze (VS 17) (ui cloud 30 Nov, heightReads.ts; left: strong seams near cursor / while building, foot shade at walls beyond AO); Hand as the first quick slot + quiet empty slots (VS 9, 10) [OWNER: input change]; bag as a bottom drawer (VS 12).
 - [ ] Showpieces: pedestal, glass case, mannequin, sign letters with an info card (VS 18); room postcards on the Worlds cards (VS 19).
 - [ ] Fishing and pets: one last tap to land the fish, never lost for being slow (GA 4); your own pond shapes which fish bite (GA 5); a cat that now and then sniffs out a find, no care meters (GA 8). Any reach bonus is bigger at home than when visiting (GA 3).
 - [ ] IT: block shapes for every building block (slabs, stairs, posts, rails, roofs) and doors, hatches, windows (IT 1, 3). Our counts: 119 furniture (only 14 do something), 22 blocks (no shapes, none act), 44 clothes.

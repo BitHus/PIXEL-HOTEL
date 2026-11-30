@@ -3,6 +3,7 @@
 // CUT-AWAY: fragments between the avatar and the camera (a soft-edged tube from the avatar's chest toward the camera) are not drawn.
 import * as THREE from 'three';
 import { PALETTE, PALETTE_NAMES, type PaletteName } from '@pixel-hotel/shared';
+import { HAZE, SEAM } from '../three/blocks/heightReads.ts';
 import { type BlockColors, CHUNK, meshChunk, type MeshArrays, type Rgb } from './mesher.ts';
 import { DIRT, GRASS, LAVA, type Realm, STONE } from './world.ts';
 
@@ -49,7 +50,7 @@ function atlasTexture(): THREE.CanvasTexture {
     for (let x = 0; x < s * 2; x++) {
       const lx = x % s;
       const e = Math.min(lx, y, s - 1 - lx, s - 1 - y) / s;
-      const rim = e < 0.035 ? 0.8 : e < 0.09 ? 1.06 : 1;
+      const rim = e < 0.035 ? SEAM.rim : e < 0.09 ? SEAM.glint : 1;
       let col = [238, 238, 238];
       if (x >= s) {
         const fringe = 15 + 3.5 * Math.sin(lx * 0.55) + 2.5 * Math.sin(lx * 1.7 + 1);
@@ -114,6 +115,18 @@ function withCut(m: THREE.Material, u: CutUniforms): void {
       if (edge > 0.0 && (edge > 0.15 || dz < edge / 0.15)) discard;
     }
   }`,
+      )
+      // Depth haze (VS 17): what lies well below the feet fades toward the sky colour (same curve as heightReads belowHaze); the
+      // distance part is scene.fog.
+      .replace(
+        '#include <fog_fragment>',
+        `#include <fog_fragment>
+  #ifdef USE_FOG
+  {
+    float hk = clamp((uFeet - vWPos.y - ${HAZE.belowStart.toFixed(2)}) / ${HAZE.belowRange.toFixed(2)}, 0.0, 1.0);
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, hk * hk * (3.0 - 2.0 * hk) * ${HAZE.belowMax.toFixed(2)});
+  }
+  #endif`,
       );
   };
 }

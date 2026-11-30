@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import type { Screen } from '../three/core/input.ts';
 import { type Hit, intentOf, placeCell, placeProblem, punch } from './actions.ts';
 import { VoxelAvatar } from './avatar.ts';
+import { HAZE } from '../three/blocks/heightReads.ts';
 import { createVoxelCamera } from './camera.ts';
 import { COLORS, CUT_ABOVE, CUT_RADIUS, CUT_START, createChunks } from './chunks.ts';
 import { attachControls } from './controls.ts';
@@ -45,6 +46,7 @@ host.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#8fc9ee');
+scene.fog = new THREE.Fog('#8fc9ee', HAZE.near, HAZE.far); // depth haze (VS 17), tuned in three/blocks/heightReads.ts
 const hemi = new THREE.HemisphereLight('#fff4e0', '#c8a888', 2.3);
 const sun = new THREE.DirectionalLight('#ffe9c2', 2.3);
 sun.castShadow = true;

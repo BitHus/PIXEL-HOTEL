@@ -1,6 +1,7 @@
 // VOXEL PROTOTYPE: one chunk of the realm as plain vertex arrays (pure, no three.js). Only faces that touch air (or lava) are made,
 // each corner gets soft ambient occlusion and a vertex colour (grass sides use a painted tile: a green fringe over earth), so the whole
 // realm is one material with no textures per block. Lava is a separate list: its top sits a little lower and it glows (chunks.ts).
+import { DROP_LIP, levelTone, toneJitter } from '../three/blocks/heightReads.ts';
 import { AIR, GRASS, LAVA, type Realm, solid } from './world.ts';
 
 export const CHUNK = 16;
@@ -34,12 +35,6 @@ const FACES: readonly { n: readonly [number, number, number]; c: readonly (reado
 /** Corner brightness by occlusion count (0 = fully open). */
 const AO = [1, 0.84, 0.7, 0.56];
 
-function jitter(x: number, y: number, z: number): number {
-  let h = Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791);
-  h = Math.imul(h ^ (h >>> 13), 1274126177);
-  return 0.95 + (((h ^ (h >>> 16)) >>> 0) / 4294967296) * 0.1;
-}
-
 function empty(): MeshArrays {
   return { pos: [], nrm: [], col: [], uv: [], idx: [] };
 }
@@ -59,7 +54,9 @@ export function meshChunk(r: Realm, cx: number, cy: number, cz: number, colors: 
         const isLava = id === LAVA;
         const m = isLava ? out.lava : out.solid;
         const col = colors[id]!;
-        const j = jitter(x, y, z);
+        // Height reads (heightReads.ts): each level a little lighter, a small tone jitter per block.
+        const j = toneJitter(x, y, z) * levelTone(y);
+        const capped = solid(r.get(x, y + 1, z));
         const lavaTop = isLava && r.get(x, y + 1, z) !== LAVA ? LAVA_TOP : 1;
         for (const f of FACES) {
           const nb = r.get(x + f.n[0], y + f.n[1], z + f.n[2]);
@@ -89,7 +86,13 @@ export function meshChunk(r: Realm, cx: number, cy: number, cz: number, colors: 
             const n = isLava ? 0 : a1 && a2 ? 3 : a1 + a2 + occ(k[0]!, k[1]!, k[2]!);
             ao.push(n);
             const rgb: Rgb = tile ? [1, 1, 1] : f.n[1] === 1 ? col.top : col.side;
-            const shade = AO[n]! * j * (f.n[1] === -1 ? 0.6 : 1);
+            // Dark lip on every drop edge: the top of an exposed side face, and the rim of a top face that has air beside it.
+            let lip = 1;
+            if (!isLava) {
+              if (f.n[1] === 0 && c[1] === 1 && !capped) lip = DROP_LIP.side;
+              else if (f.n[1] === 1 && (!solid(r.get(x + (c[0] * 2 - 1), y, z)) || !solid(r.get(x, y, z + (c[2] * 2 - 1))))) lip = DROP_LIP.top;
+            }
+            const shade = AO[n]! * j * lip * (f.n[1] === -1 ? 0.6 : 1);
             m.col.push(rgb[0] * shade, rgb[1] * shade, rgb[2] * shade);
           }
           // Split the quad along the brighter diagonal (no dark streaks across a lit face).

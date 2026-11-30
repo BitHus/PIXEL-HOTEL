@@ -8,6 +8,7 @@ import { hex, mat } from '../kit.ts';
 import { BLOCK_H, BLOCK_W, blockInstances, blockY, groupBy, groupByCrack, isTopOfStack, nextHealAt, type BlockInstance } from './blockLayout.ts';
 import { blockLook, type BlockLook } from './blockLooks.ts';
 import { crackTexture, lookFaces } from './blockTextures.ts';
+import { roomTone } from './heightReads.ts';
 
 /** At most this many real point lights from light blocks (lanterns, lava glass); the rest only glow. Always in the scene (a light that
  * comes and goes would recompile every shader), unused ones at intensity 0. */
@@ -103,7 +104,7 @@ export class BlockLayer3d {
     for (const b of list) if (!lookOf.has(b.id)) lookOf.set(b.id, blockLook(b.id));
     const byLook = groupBy(list, (b) => lookOf.get(b.id)!.key);
     const looks = new Map([...lookOf.values()].map((l) => [l.key, l]));
-    this.apply(this.ids, byLook, (key) => ({ geo, mat: materialsOf(looks.get(key)!), shadow: true }));
+    this.apply(this.ids, byLook, (key) => ({ geo, mat: materialsOf(looks.get(key)!), shadow: true }), true);
     this.sparkly = list.filter((b) => isTopOfStack(room, b) && ['twinkle', 'radiant'].includes(lookOf.get(b.id)!.rarity)).slice(0, MAX_TWINKLES);
     this.twinkle.count = this.sparkly.length;
     this.apply(this.crackMeshes, groupByCrack(list), (stage) => ({
@@ -122,7 +123,14 @@ export class BlockLayer3d {
     });
   }
 
-  private apply<K>(meshes: Map<K, IdMesh>, groups: Map<K, { key: string; items: BlockInstance[] }>, make: (k: K) => { geo: THREE.BufferGeometry; mat: THREE.Material | THREE.Material[]; shadow: boolean }): void {
+  /** Height reads (heightReads.ts): the tone of a block by its stack level, with a small jitter per block. Shared scratch colour. */
+  private tint(b: BlockInstance): THREE.Color {
+    return this.tone.setScalar(roomTone(b.level, b.c, b.r));
+  }
+
+  private readonly tone = new THREE.Color();
+
+  private apply<K>(meshes: Map<K, IdMesh>, groups: Map<K, { key: string; items: BlockInstance[] }>, make: (k: K) => { geo: THREE.BufferGeometry; mat: THREE.Material | THREE.Material[]; shadow: boolean }, tinted = false): void {
     for (const [k, g] of groups) {
       let im = meshes.get(k);
       if (im && im.key === g.key) {
@@ -145,7 +153,11 @@ export class BlockLayer3d {
       }
       im.key = g.key;
       im.items = g.items;
-      g.items.forEach((b, i) => this.write(im!.mesh, i, b, 1, 1));
+      g.items.forEach((b, i) => {
+        this.write(im!.mesh, i, b, 1, 1);
+        if (tinted) im!.mesh.setColorAt(i, this.tint(b));
+      });
+      if (tinted && im.mesh.instanceColor) im.mesh.instanceColor.needsUpdate = true;
       im.mesh.count = g.items.length;
       im.mesh.instanceMatrix.needsUpdate = true;
       im.mesh.computeBoundingSphere();
@@ -202,7 +214,7 @@ export class BlockLayer3d {
         const k = Math.min(1, next / PUNCH_MS);
         const squash = Math.sin(k * Math.PI);
         this.write(im.mesh, top, im.items[top]!, 1 - squash * 0.1, 1 + squash * 0.05);
-        im.mesh.setColorAt(top, k < 1 ? this.flash.clone().lerp(this.white, k) : this.white);
+        im.mesh.setColorAt(top, k < 1 ? this.flash.clone().lerp(this.tint(im.items[top]!), k) : this.tint(im.items[top]!));
         im.mesh.instanceMatrix.needsUpdate = true;
         if (im.mesh.instanceColor) im.mesh.instanceColor.needsUpdate = true;
       }
