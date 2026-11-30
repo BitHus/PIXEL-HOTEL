@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pushOut, TickTrail, TickTrails } from './tickTrail.ts';
+import { approachPoint, pushOut, RenderClock, TickTrail, TickTrails } from './tickTrail.ts';
 
 describe('TickTrail', () => {
   it('interpolates between ticks so the drawn speed is constant', () => {
@@ -53,5 +53,41 @@ describe('pushOut', () => {
     const p = pushOut(0.2, 0, 0, 0, 0.6);
     expect(p.x).toBeCloseTo(0.6);
     expect(pushOut(0, 0, 0, 0, 0.6)).toEqual({ x: 0, z: 0.6 });
+  });
+});
+
+describe('RenderClock (RUN 3D-4 #5)', () => {
+  it('never passes the newest tick and moves at a steady speed when the run is a frame late', () => {
+    const tr = new TickTrail();
+    const clock = new RenderClock();
+    // The run is advanced by the previous frame's time (the request resolves after the frame), 60 fps, 80 px/s.
+    let known = 0;
+    const xs: number[] = [];
+    for (let f = 0; f < 120; f++) {
+      const timeMs = Math.floor(known / 100) * 100;
+      for (let t = 0; t <= timeMs; t += 100) tr.push(t, t * 0.08, 0);
+      const rt = clock.step(16.7, timeMs, known - timeMs, 100);
+      expect(rt).toBeLessThanOrEqual(timeMs);
+      xs.push(tr.at(rt)!.x);
+      known += 16.7;
+    }
+    const steps = xs.slice(30).map((x, i, a) => (i === 0 ? null : x - a[i - 1]!)).filter((s): s is number => s !== null);
+    for (const s of steps) expect(Math.abs(s - 1.336)).toBeLessThan(0.35);
+  });
+
+  it('snaps after a long gap', () => {
+    const clock = new RenderClock();
+    clock.step(16, 0, 0, 100);
+    expect(clock.step(16, 5000, 50, 100)).toBe(4950);
+  });
+});
+
+describe('approachPoint (RUN 3D-4 #10)', () => {
+  it('stops short of the chest on the near side', () => {
+    expect(approachPoint({ x: 100, y: 0 }, { x: 0, y: 0 }, 16)).toEqual({ x: 16, y: 0 });
+    expect(approachPoint({ x: 0, y: -50 }, { x: 0, y: 0 }, 16)).toEqual({ x: 0, y: -16 });
+  });
+  it('already close: stay', () => {
+    expect(approachPoint({ x: 5, y: 5 }, { x: 0, y: 0 }, 16)).toEqual({ x: 5, y: 5 });
   });
 });

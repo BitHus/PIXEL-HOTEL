@@ -21,7 +21,7 @@ import { hex } from '../kit.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { cellAtPx, diggableCell } from './mineLayout.ts';
 import { HIT_STOP_S, playSwing } from '../crypt/runFeel3d.ts';
-import { TickTrail, TickTrails } from '../crypt/tickTrail.ts';
+import { RenderClock, TickTrail, TickTrails } from '../crypt/tickTrail.ts';
 import { createMineHud3d } from './mineHud3d.ts';
 import { mineBlockLook } from './mineLooks.ts';
 import { MineMap3d } from './mineMap3d.ts';
@@ -99,8 +99,8 @@ export function setupMine3d(h: Mine3dHooks) {
   let noReachToastAt = -Infinity;
   /** RUN 3D-3 #5: tick positions, drawn interpolated one tick behind the run clock. */
   const trail = new TickTrail();
+  const renderClock = new RenderClock();
   const mobTrails = new TickTrails();
-  let inflightMs = 0;
   let hitStopUntil = 0;
   let clockS = 0;
   let steerKey: string | null = null;
@@ -145,6 +145,7 @@ export function setupMine3d(h: Mine3dHooks) {
     map.setFloor(r);
     mobs.clear();
     trail.reset();
+    renderClock.reset();
     mobTrails.clear();
     sample(r);
     digWant = null;
@@ -164,6 +165,8 @@ export function setupMine3d(h: Mine3dHooks) {
     lastFrameAt = null;
     busy = false;
     scene.add(me.c.root);
+    // RUN 3D-4 #16: no waiter's apron in a run (it read as a pale card at the hip).
+    me.setApron(false);
     me.c.hold('pickaxe');
     newFloor(r);
     rig.setSize(innerWidth, innerHeight);
@@ -307,6 +310,11 @@ export function setupMine3d(h: Mine3dHooks) {
   async function finish(result: RunResult): Promise<void> {
     halted = true;
     press = null;
+    // RUN 3D-4 #12: carried out at 0 hp: the knock-down pose plays before the screen.
+    if (result.status === 'dead') {
+      me.c.gesture('death');
+      await new Promise((ok) => window.setTimeout(ok, 900));
+    }
     // RUN 3D-3 #14: the Rope up toast must not stay over the result.
     toast.clear?.();
     const shown = showRunResult(h.ui, result, h.backTo());
@@ -320,6 +328,8 @@ export function setupMine3d(h: Mine3dHooks) {
     for (const c of chips) scene.remove(c.mesh);
     chips.length = 0;
     me.c.hold(null);
+    me.c.gesture(null);
+    me.setApron(true);
     h.stage.scene.add(me.c.root);
     if (home) me.c.pos = { ...home };
     me.c.stop();
@@ -432,11 +442,9 @@ export function setupMine3d(h: Mine3dHooks) {
         if (!busy) {
           const take = pendingMs;
           pendingMs = 0;
-          inflightMs = take;
           busy = true;
           void api.dungeonAdvance(take).then((u) => {
             busy = false;
-            inflightMs = 0;
             if (u) handle(u);
           });
         }
@@ -444,7 +452,7 @@ export function setupMine3d(h: Mine3dHooks) {
       holdDig();
       // RUN 3D-3 #5: draw one tick behind the run clock, interpolated between the tick positions around it (constant speed; a jump
       // such as a new depth starts a new trail, no glide).
-      const rt = r.timeMs + r.carryMs + inflightMs + pendingMs - DUNGEON_TICK_MS;
+      const rt = renderClock.step(realMs, r.timeMs, r.carryMs, DUNGEON_TICK_MS);
       const lp = trail.at(rt) ?? r.player;
       disp = { x: lp.x, y: lp.y };
       if (Math.hypot(disp.x - me.c.pos.x, disp.y - me.c.pos.y) > 0.05) {

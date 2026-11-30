@@ -32,7 +32,7 @@ const NAMES: Record<Place, string> = {
   farm: 'Farm',
   lakeside: 'Lakeside',
   mine: 'Mine',
-  dungeon: 'Dungeon',
+  dungeon: 'The crypt',
 };
 
 export function createTravelPanel(parent: HTMLElement, go: (place: Place) => void): TravelPanel {
@@ -61,7 +61,8 @@ export function createTravelPanel(parent: HTMLElement, go: (place: Place) => voi
           if (c.here) b.append(el('span', 'plate here-tag', 'Here'));
           if (c.locked) b.append(el('span', 'lock-tag', 'Locked'));
           b.disabled = c.locked !== null || c.here;
-          b.title = c.locked ?? (c.here ? `You are in the ${name.toLowerCase()}` : `Go to the ${name.toLowerCase()}`);
+          const the = name.replace(/^The /, '').toLowerCase();
+          b.title = c.locked ?? (c.here ? `You are in the ${the}` : `Go to the ${the}`);
           b.addEventListener('click', () => go(c.place));
           return b;
         }),

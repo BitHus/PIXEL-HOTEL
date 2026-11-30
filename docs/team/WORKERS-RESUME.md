@@ -11,7 +11,7 @@ NOTHING (30 Nov evening, account 1 wrapped up at 91% usage; all workers finished
 LIVE = c24c3b3: dungeon + mine feel fixes (check exit 0 on a clean copy, 2892 tests) + voxel joystick at /voxel.html (not tried in a browser or on a phone). Server still SAVE 43 vs client 45 (cloud off). All studies done and filed (ROADMAP COMBO ROADMAP, FIXLIST FROM THE STUDIES). Blocky characters (client/src/three/people/blocky/, hooks in the figure.ts report: character.ts setLook -> blockyFigureOf / blockySkinnedFigure, BLOCKY_HIP_Y 0.47, thumbs3d CROPS; recommendation variant B) and 16 blocky monsters (client/src/three/mobs/, createMob; hooks in cryptMobs3d/mineMobs3d) are saved but NOT wired. Sheets: Desktop/PocketBarrel-styletest/blocky and blocky-mobs.
 
 ## NEXT (the loop: learn, understand, implement, check, repeat)
-1. Small coder: RUN 3D-4 leftovers (FIXLIST top): mine judder (mine3d.ts frame(), render time passes the newest tick), call setApron on run enter/leave (pale card), play the death gesture on died, Worlds panel fold + name, run-panel button overflow, chest stand spot. Then the one tester.
+1. DONE in the cloud (branch ccr-d08412c1-dixcpo, FIXLIST top): RUN 3D-4 leftovers. PC: merge, check, then the one tester verifies (#5 judder by a rAF sampler, #10, #12, #14, #15, #16).
 2. Check the possible quest-progress bug (FIXLIST FROM THE STUDIES 1).
 3. Owner OK on the sheets -> wire blocky characters, then monsters.
 4. Coder (shared/): seed multiply fix (balance tests).

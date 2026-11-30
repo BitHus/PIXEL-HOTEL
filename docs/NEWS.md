@@ -1,4 +1,5 @@
 # PROJECT NEWS (every session and every worker reads the top 30
+2026-11-30 [manager cloud RUN 3D-4 LEFTOVERS] branch ccr-d08412c1-dixcpo: mine/crypt judder (RenderClock in crypt/tickTrail.ts: render time never passes the newest tick; tested), apron off in runs (setApron), death knock-down pose before the result, Worlds: 'The crypt' + compact phone cards, run panel buttons inset/wrap, chest opened from its near side. check exit 0 (2970 tests); NOT seen in the game (only the panel CSS headless). PC: merge + tester.
 2026-11-30 [manager] docs/team/: cloud (phone) start file CLOUD-START.md + copies of MANAGER-START, WORKERS-RESUME and the memory notes, so claude.ai/code sessions can work on cloud/ branches (no deploy, no push to main).
 
 2026-11-30 [artist BLOCKY AVATAR step 1] new client/src/three/people/blocky/ (rounded-box body, face + moods, every clothing id + role, same rig bones, under 2k tris, 6 tests, typecheck ok), NOT WIRED; sheet Desktop/PocketBarrel-styletest/blocky/sheet.png (A/B/C, B recommended; node art-src/blocky/sheet.mjs). Owner picks; polish list in blocky/figure.ts STATE.
