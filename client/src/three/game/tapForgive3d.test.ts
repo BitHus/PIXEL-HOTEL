@@ -1,0 +1,174 @@
+// 3D tap forgiveness (gap 3): the pure choosing (tapForgivePick.ts) and the module on a real orthographic camera with box models.
+import { INTERACT_PRIORITY, getFurnitureType, tapOptions, type FurnitureItem, type Guest, type TavernView } from '@pixel-hotel/shared';
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { U } from '../kit.ts';
+import { setupTapForgive3d } from './tapForgive3d.ts';
+import { aimSamples, boxScreenRect, chooseTap3d, forgivePick, itemTapState, type TapCandidate } from './tapForgivePick.ts';
+
+const T = (id: string) => getFurnitureType(id);
+
+describe('boxScreenRect', () => {
+  it('projects the 8 corners to their screen rectangle', () => {
+    const r = boxScreenRect({ x: 0, y: 0, z: 0 }, { x: 1, y: 2, z: 1 }, (p) => ({ x: p.x * 10 + p.z * 5, y: 100 - p.y * 10 }));
+    expect(r).toEqual({ x: 0, y: 80, w: 15, h: 20 });
+  });
+  it('is null for an empty box', () => {
+    expect(boxScreenRect({ x: 1, y: 0, z: 0 }, { x: 0, y: 1, z: 1 }, (p) => p)).toBeNull();
+  });
+  it('matches a real orthographic camera (the box covers what the camera shows)', () => {
+    const cam = new THREE.OrthographicCamera(-5, 5, 5, -5, 0.1, 100);
+    cam.position.set(0, 10, 0);
+    cam.lookAt(0, 0, 0);
+    cam.updateMatrixWorld();
+    const toScreen = (p: { x: number; y: number; z: number }) => {
+      const v = new THREE.Vector3(p.x, p.y, p.z).project(cam);
+      return { x: ((v.x + 1) / 2) * 100, y: ((1 - v.y) / 2) * 100 };
+    };
+    const r = boxScreenRect({ x: -1, y: 0, z: -1 }, { x: 1, y: 1, z: 1 }, toScreen)!;
+    expect(r.x).toBeCloseTo(40);
+    expect(r.w).toBeCloseTo(20);
+    expect(r.h).toBeCloseTo(20);
+  });
+});
+
+describe('itemTapState', () => {
+  it('names machines, bar, taps, hatch, kegs, seats and usable decor; plain pieces have none', () => {
+    expect(itemTapState(T('stove'), { ready: true })).toEqual({ kind: 'stove', ready: true });
+    expect(itemTapState(T('brewing_barrel'))).toEqual({ kind: 'barrel', ready: false });
+    expect(itemTapState(T('tap_stand'))).toEqual({ kind: 'taps' });
+    expect(itemTapState(T('tap_stand'), { pourWaiting: true })).toEqual({ kind: 'pour' });
+    expect(itemTapState(T('register'), { ordersWaiting: true })).toEqual({ kind: 'bar', ready: true });
+    expect(itemTapState(T('bar'))?.kind).toBe('bar');
+    expect(itemTapState(T('keg_rack'))?.kind).toBe('cask');
+    expect(itemTapState(T('serving_hatch'))?.kind).toBe('stash');
+    expect(itemTapState(T('chair'))?.kind).toBe('seat');
+    expect(itemTapState(T('music_box'))?.kind).toBe('use');
+    expect(itemTapState(T('table'))).toBeNull();
+    expect(itemTapState(T('plant'))).toBeNull();
+  });
+});
+
+const cand = (ref: string, x: number, y: number, w: number, h: number, state: TapCandidate<string>['state']): TapCandidate<string> => ({ ref, bounds: { x, y, w, h }, depth: y + h, state });
+const touch = tapOptions(true, false);
+const mouse = tapOptions(false, false);
+const big = tapOptions(true, true);
+
+describe('forgivePick and chooseTap3d', () => {
+  const stove = cand('stove', 100, 100, 60, 40, { kind: 'stove' });
+  it('a near miss within the finger radius picks the thing; far away picks nothing', () => {
+    expect(forgivePick({ x: 100 + 60 + 20, y: 120 }, [stove], touch)?.cand.ref).toBe('stove');
+    expect(forgivePick({ x: 100 + 60 + 25, y: 120 }, [stove], mouse)).toBeNull();
+    expect(forgivePick({ x: 100 + 60 + 38, y: 120 }, [stove], touch)).toBeNull();
+    expect(forgivePick({ x: 100 + 60 + 38, y: 120 }, [stove], big)?.cand.ref).toBe('stove');
+    expect(forgivePick({ x: 400, y: 400 }, [stove], big)).toBeNull();
+  });
+  it('a tiny thing still gets a 44 px box on a phone', () => {
+    const mug = cand('taps', 200, 200, 10, 10, { kind: 'taps' });
+    const p = forgivePick({ x: 205 + 20, y: 205 }, [mug], touch)!;
+    expect(p.hit).toBe(true);
+  });
+  it('overlapping: the urgent guest beats the seat; a seat beats plain use', () => {
+    const chair = cand('chair', 100, 100, 40, 40, { kind: 'seat' });
+    const guest = cand('guest', 105, 80, 30, 60, { kind: 'guest', ready: true });
+    expect(forgivePick({ x: 120, y: 120 }, [chair, guest], touch)?.cand.ref).toBe('guest');
+    const box = cand('box', 100, 100, 40, 40, { kind: 'use' });
+    expect(forgivePick({ x: 120, y: 120 }, [box, chair], touch)?.cand.ref).toBe('chair');
+  });
+  it('chooses like the 2D chooseTap: urgent hit over the exact model, else the exact model, else the near miss unless on a door', () => {
+    const guestHit = { cand: cand('g', 0, 0, 1, 1, { kind: 'guest', ready: true }), priority: INTERACT_PRIORITY.urgent, hit: true };
+    const guestNear = { ...guestHit, hit: false };
+    expect(chooseTap3d({ priority: INTERACT_PRIORITY.seat }, guestHit, false)).toBe(guestHit);
+    expect(chooseTap3d({ priority: INTERACT_PRIORITY.urgent }, guestHit, false)).toBe('exact');
+    expect(chooseTap3d({ priority: INTERACT_PRIORITY.seat }, guestNear, false)).toBe('exact');
+    expect(chooseTap3d(null, guestNear, false)).toBe(guestNear);
+    expect(chooseTap3d(null, guestNear, true)).toBeNull();
+    expect(chooseTap3d(null, null, false)).toBeNull();
+  });
+  it('aim samples stay inside the box, nearest to the tap first', () => {
+    const s = aimSamples({ x: 0, y: 0, w: 100, h: 50 }, { x: 200, y: 25 });
+    expect(s).toHaveLength(26);
+    for (const p of s) expect(p.x >= 0 && p.x <= 100 && p.y >= 0 && p.y <= 50).toBe(true);
+    expect(s[0]!.x).toBe(90);
+  });
+});
+
+// ---------- The module on a real camera: boxes as models, a view that picks with the ray ----------
+const W = 400;
+const H = 400;
+function scene(items: FurnitureItem[], tv: TavernView | null = null) {
+  const cam = new THREE.OrthographicCamera(-W / 2 / U, W / 2 / U, H / 2 / U, -H / 2 / U, 0.1, 100);
+  cam.position.set(0, 20, 0.001);
+  cam.lookAt(0, 0, 0);
+  cam.updateMatrixWorld();
+  const models = new Map<number, THREE.Group>();
+  for (const it of items) {
+    const g = new THREE.Group();
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1));
+    m.position.set(it.x / U, 0.5, it.y / U);
+    g.add(m);
+    g.userData.uid = it.uid;
+    g.updateMatrixWorld(true);
+    models.set(it.uid, g);
+  }
+  const ray = new THREE.Raycaster();
+  const rayAt = (s: { x: number; y: number }) => {
+    ray.setFromCamera(new THREE.Vector2((s.x / W) * 2 - 1, -(s.y / H) * 2 + 1), cam);
+    return ray;
+  };
+  const toScreen = (p: THREE.Vector3) => {
+    const v = p.clone().project(cam);
+    return { x: ((v.x + 1) / 2) * W, y: ((1 - v.y) / 2) * H };
+  };
+  const view = {
+    items,
+    model: (uid: number) => models.get(uid),
+    pick: (r: THREE.Raycaster) => {
+      const hit = r.intersectObjects([...models.values()], true)[0];
+      const uid = hit?.object.parent?.userData.uid as number | undefined;
+      return uid === undefined ? null : (items.find((i) => i.uid === uid) ?? null);
+    },
+    pickDoor: () => null,
+  };
+  const f = setupTapForgive3d({ view: view as never, rayAt, toScreen, tavern: () => tv, touch: () => true, bigTaps: () => false, now: () => 0 });
+  return { f, view, rayAt, toScreen };
+}
+const item = (uid: number, typeId: string, x: number, y: number): FurnitureItem => ({ uid, typeId, roomId: 1, x, y, facing: 'down', onItemUid: null }) as FurnitureItem;
+
+describe('setupTapForgive3d', () => {
+  // Screen centre (200, 200) = world (0, 0); 1 unit = 32 px on screen; a 1-unit box = 32 px.
+  it('a near miss beside the stove aims at the stove (the ray at the aim point picks it)', () => {
+    const s = scene([item(1, 'stove', 0, 0)]);
+    const at = { x: 200 + 16 + 20, y: 200 };
+    expect(s.view.pick(s.rayAt(at))).toBeNull();
+    const aim = s.f.aim(at);
+    expect(s.view.pick(s.rayAt(aim))?.uid).toBe(1);
+  });
+  it('a tap far from everything stays where it is (it walks)', () => {
+    const s = scene([item(1, 'stove', 0, 0)]);
+    expect(s.f.aim({ x: 360, y: 360 })).toEqual({ x: 360, y: 360 });
+  });
+  it('a real hit on a usable piece stays exact', () => {
+    const s = scene([item(1, 'chair', 0, 0), item(2, 'stove', 48, 0)]);
+    expect(s.f.choose({ x: 200, y: 200 })).toBe('exact');
+  });
+  it('a tap on a plain table uses the nearest usable thing (a chair beside it)', () => {
+    const s = scene([item(1, 'table', 0, 0), item(2, 'chair', 40, 0)]);
+    const at = { x: 200 + 10, y: 200 };
+    expect(s.view.pick(s.rayAt(at))?.typeId).toBe('table');
+    expect(s.view.pick(s.rayAt(s.f.aim(at)))?.uid).toBe(2);
+  });
+  it('plain pieces alone are never picked', () => {
+    const s = scene([item(1, 'table', 0, 0)]);
+    expect(s.f.choose({ x: 200 + 30, y: 200 })).toBeNull();
+  });
+  it('a guest with an order beside a chair wins (urgent) and is aimed at its body', () => {
+    const guest = { id: 7, x: 40, y: 0, path: [], seated: true, facing: 'down', phase: 'order', order: { item: 'root_ale' } } as unknown as Guest;
+    const tv = { guests: [guest], tray: [], cooks: [], brews: [] } as unknown as TavernView;
+    const s = scene([item(1, 'chair', 0, 0)], tv);
+    const c = s.f.choose({ x: 200 + 22, y: 200 });
+    expect(c !== null && c !== 'exact' && c.cand.ref.kind).toBe('guest');
+    const aim = s.f.aim({ x: 200 + 22, y: 200 });
+    expect(Math.abs(aim.x - (200 + 40))).toBeLessThan(2);
+  });
+});

@@ -116,9 +116,9 @@ AUDIT 30 Nov (coder, against client/src/three/ + NEWS): [x] = the 3D game does i
 - [x] R* Run bag, HP, potion and food buttons, Q and E, exit and death screens: ui/runBar, ui/runScreens
 
 ### GAP LIST (30 Nov, ranked by what a player misses most; vibes, fun, smooth feel first; HUD/menu/panel layout left out: PLAN-3D-UI)
-1. ROOM PANEL + PAINT (building and farming pillar): no room upgrade, no switching owned floors and walls, no paint cells, and the farm can never grow its 6 x 2 soil. BUILT 30 Nov (game/room3d.ts, build/paint3d.ts), main.ts hooks pending.
-2. CASKS: keg racks in the tavern and the cellar did nothing, so the cellar (a level 2 goal, 300 gems) was an empty room. BUILT 30 Nov (tavern/casks3d.ts in tavernLife3d), cellar hook pending.
-3. TAP FORGIVENESS + PRIORITY on the phone: items need an exact ray hit; a near miss walks away instead of serving or using (shared tapPick/interactPriority exist; feed them projected screen boxes).
+1. ROOM PANEL + PAINT (building and farming pillar): no room upgrade, no switching owned floors and walls, no paint cells, and the farm can never grow its 6 x 2 soil. BUILT 30 Nov (game/room3d.ts, build/paint3d.ts), WIRED 30 Nov (Room tile in the Menu; Paint cells / Paint soil seen on the farm).
+2. CASKS: keg racks in the tavern and the cellar did nothing, so the cellar (a level 2 goal, 300 gems) was an empty room. BUILT 30 Nov (tavern/casks3d.ts in tavernLife3d), WIRED 30 Nov (cellar place + bagChanged in main.ts).
+3. TAP FORGIVENESS + PRIORITY on the phone: items need an exact ray hit; a near miss walks away instead of serving or using (shared tapPick/interactPriority exist; feed them projected screen boxes). BUILT 30 Nov (game/tapForgive3d.ts + tapForgivePick.ts), WIRED 30 Nov in main.ts tap (NOTES 3D TAP FORGIVENESS).
 4. LIFE AND SHOW-OFF: player emotes, name tags and guest talk bubbles (tavern 'say' events are dropped), table mess (mugs and plates left behind), low/empty marks on taps and hatch.
 5. DESKTOP FEEL: hover pick + E / Space use nearest, Space/E held pour, Tab cycling.
 6. Modular bar joins (ends and corners), register flash and tap levers.

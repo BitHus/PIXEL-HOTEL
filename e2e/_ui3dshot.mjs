@@ -79,7 +79,7 @@ for (const [name, w, h] of [['phone', 360, 780], ['desk', 1280, 800]]) {
   );
   console.log(name, 'buttons:\n ' + rects.join('\n '));
   // The crypt run HUD.
-  await page.evaluate(() => window.__ph3d.crypt.askEnter());
+  await page.evaluate(() => { void window.__ph3d.crypt.askEnter(); });
   await page.waitForTimeout(800);
   await click('.confirm-yes');
   await page.waitForTimeout(3500);

@@ -5,7 +5,7 @@ import './mine3d.css';
 import type { DungeonRun, PortalHint } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { createRunBar } from '../../ui/runBar.ts';
-import { dockRunButtons } from '../core/runCorner3d.ts';
+import { dockRunButtons, oneRunMoney } from '../core/runCorner3d.ts';
 
 export interface MineHud3d {
   show(on: boolean): void;
@@ -38,7 +38,8 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     leave.title = 'Climb out from here with everything (3 s, damage breaks it)';
   }
   // PLAN-3D-UI slice 6: Potion and Rope up as corner discs bottom-right (core/runCorner3d.ts).
-  dockRunButtons(ui, bar.el);
+  dockRunButtons(ui, bar.el, 'mine');
+  const money = oneRunMoney(bar.el);
   ui.append(top, arrow);
   top.hidden = true;
 
@@ -56,6 +57,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
       hpBar.classList.toggle('low', p.hp <= p.maxHp * 0.3);
       hpText.textContent = `${Math.max(0, p.hp)} / ${p.maxHp}`;
       bar.refresh(run);
+      money(run);
     },
     arrow(hint, from, to, t) {
       const onScreen = to.x > 24 && to.y > 60 && to.x < innerWidth - 24 && to.y < innerHeight - 90;

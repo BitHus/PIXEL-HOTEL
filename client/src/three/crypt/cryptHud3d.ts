@@ -1,10 +1,10 @@
 // 3D crypt HUD (HTML over the canvas, no frames on the permanent HUD): hp and floor in the top bar, the 2D run bar (ui/runBar.ts: bag,
-// coins, gems) at the bottom, potion Q, food E and Abandon as corner discs bottom-right (core/runCorner3d.ts), and floating damage text that follows its world point. Buttons only call hooks.
+// one gem counter: run coins are gems) at the bottom, potion Q, food E and Abandon as corner discs bottom-right (core/runCorner3d.ts), and floating damage text that follows its world point. Buttons only call hooks.
 import './crypt3d.css';
 import type { DungeonRun } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { createRunBar } from '../../ui/runBar.ts';
-import { dockRunButtons } from '../core/runCorner3d.ts';
+import { dockRunButtons, oneRunMoney } from '../core/runCorner3d.ts';
 
 export type FloatKind = 'dmg' | 'hurt' | 'heal' | 'miss' | 'xp';
 
@@ -37,7 +37,8 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
   ui.append(top, layer);
   const bar = createRunBar(ui, h.potion, h.eat, () => {}, h.abandon);
   // PLAN-3D-UI slice 6: Potion, Food and Abandon as corner discs bottom-right (core/runCorner3d.ts).
-  dockRunButtons(ui, bar.el);
+  dockRunButtons(ui, bar.el, 'crypt');
+  const money = oneRunMoney(bar.el);
   const floats: Float[] = [];
 
   return {
@@ -58,6 +59,7 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
       hpBar.classList.toggle('low', p.hp <= p.maxHp * 0.3);
       hpText.textContent = `${Math.max(0, p.hp)} / ${p.maxHp}`;
       bar.refresh(run);
+      money(run);
     },
     float(text, kind, at) {
       const node = el('div', `crypt3d-float ${kind}`, text);

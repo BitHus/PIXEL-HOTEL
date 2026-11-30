@@ -24,6 +24,7 @@ export const HUD_ICON = {
   potion: 'run_potion',
   food: 'run_food',
   leave: 'run_leave',
+  room: 'house',
 } as const satisfies Record<string, IconName>;
 
 export type HudIcon = keyof typeof HUD_ICON;

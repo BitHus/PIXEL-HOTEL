@@ -1,16 +1,14 @@
 // 3D pointer and key input (no rules): a TAP acts (hooks.tap), a press held HOLD_WALK_MS walks toward the pointer while it lasts
 // (hooks.hold), a one-finger (left button) DRAG moves the view (owner 29 Nov), two fingers pinch-zoom, the wheel zooms.
-// FIXED CAMERA (PLAN-3D-UI slice 1, owner 30 Nov): nothing turns the room any more: no twist, no sideways slide, no right-button drag,
-// no buttons. Z / C stay only as a hidden desktop key behind ?turnkeys (off by default). Q and E belong to the game (E uses / pours,
-// Q drinks a potion). A press that something claims first (the pour: hooks.press) belongs to it until release.
+// CAMERA TURN (owner 30 Nov, after PLAN-3D-UI slice 1): FIXED on touch (no twist, no sideways slide, no buttons); on a PC the RIGHT mouse
+// button dragged sideways turns the room (hooks.drag, eased to the nearest quarter on release: hooks.dragEnd) and Z / C turn a quarter.
+// Q and E belong to the game (E uses / pours, Q drinks a potion). A press that something claims first (the pour: hooks.press) belongs to it until release.
 
 /** A press is a tap only when it moved less than this (CSS px) and was shorter than TAP_MS. */
 export const TAP_MOVE_PX = 8;
 export const TAP_MS = 300;
 /** Held this long (and not a drag), the press walks toward the pointer (a drag before it moves the view, owner 29 Nov). */
 export const HOLD_WALK_MS = 300;
-/** The hidden Z / C quarter turn (desktop only): on with ?turnkeys in the address. */
-export const TURN_KEYS = typeof location !== 'undefined' && new URLSearchParams(location.search).has('turnkeys');
 
 export interface Screen {
   x: number;
@@ -27,8 +25,11 @@ export interface InputHooks {
   tap(at: Screen): void;
   /** The hold-walk: called when it starts and while the pointer moves. */
   hold(at: Screen): void;
-  /** The hidden Z / C key (TURN_KEYS only). */
+  /** Z / C: a quarter turn (PC keys). */
   turn(dir: 1 | -1): void;
+  /** A right-button mouse drag turns the room by dx CSS px since the last call; dragEnd lets it settle on a quarter view. */
+  drag(dx: number): void;
+  dragEnd(): void;
   /** One finger moved the view by this many CSS px. */
   pan(dx: number, dy: number): void;
   zoom(factor: number): void;
@@ -39,6 +40,8 @@ export interface InputHooks {
 export function attachInput(canvas: HTMLElement, h: InputHooks): void {
   const pointers = new Map<number, Screen>();
   let down: { id: number; x: number; y: number; t: number; claimed: boolean; holding: boolean; panning: boolean; last: Screen } | null = null;
+  /** The right mouse button is turning the room: its pointer id and last x (CSS px). */
+  let turning: { id: number; x: number } | null = null;
   let pinch = 0;
   let holdTimer = 0;
   const spread = (): number => {
@@ -62,9 +65,10 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
       return;
     }
     if (pointers.size > 2) return;
-    // Only the left button (or a finger / pen) acts; the right button does nothing (it turned the room before the fixed camera).
+    // The right mouse button turns the room (PC only); other non-left buttons do nothing. Only the left button (or a finger / pen) acts.
     if (e.button !== 0) {
       pointers.delete(e.pointerId);
+      if (e.pointerType === 'mouse' && e.button === 2 && !down && !h.blocked()) turning = { id: e.pointerId, x: e.clientX };
       return;
     }
     const at = { x: e.clientX, y: e.clientY };
@@ -81,6 +85,13 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
   });
 
   canvas.addEventListener('pointermove', (e) => {
+    if (turning && turning.id === e.pointerId) {
+      // Buttons bit 2 = the right button; it was let go outside the window: settle.
+      if ((e.buttons & 2) === 0) return endTurn();
+      h.drag(e.clientX - turning.x);
+      turning.x = e.clientX;
+      return;
+    }
     if (!pointers.has(e.pointerId)) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2 && pinch > 0) {
@@ -103,7 +114,12 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     }
   });
 
+  const endTurn = (): void => {
+    turning = null;
+    h.dragEnd();
+  };
   const end = (e: PointerEvent, cancelled: boolean): void => {
+    if (turning && turning.id === e.pointerId && (cancelled || (e.buttons & 2) === 0)) return endTurn();
     pointers.delete(e.pointerId);
     if (pointers.size < 2) pinch = 0;
     if (!down || down.id !== e.pointerId) return;
@@ -133,7 +149,6 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     },
     { passive: false },
   );
-  if (!TURN_KEYS) return;
   window.addEventListener('keydown', (e) => {
     if (e.repeat || (e.target instanceof HTMLElement && ['INPUT', 'TEXTAREA'].includes(e.target.tagName))) return;
     if (e.key === 'z' || e.key === 'Z') h.turn(-1);

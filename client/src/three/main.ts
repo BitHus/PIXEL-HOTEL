@@ -13,12 +13,13 @@ import '../ui/declutter.css';
 import '../ui/ob3.css';
 import '../ui/stashPanel.css';
 import * as THREE from 'three';
-import { BUILD_CELL, MINE_UNLOCK_LEVEL, type FurnitureItem } from '@pixel-hotel/shared';
+import { BUILD_CELL, MINE_UNLOCK_LEVEL, type FurnitureItem, type Room } from '@pixel-hotel/shared';
 import { browserStorage } from '../api/saveStorage.ts';
 import { createGainPopups } from '../ui/gainPopups.ts';
 import { createPanels } from '../ui/panels.ts';
 import { audio3d } from './audio/audio3d.ts';
 import { setupBuild3d } from './build/build3d.ts';
+import { setupPaint3d } from './build/paint3d.ts';
 import { setupAvatar3d } from './charMaker/avatar3d.ts';
 import { runCharMaker3d } from './charMaker/charMaker3d.ts';
 import { runTitle3d } from './title/title3d.ts';
@@ -38,6 +39,8 @@ import { setupMine3d } from './mine/mine3d.ts';
 import { setupCrypt3d } from './crypt/crypt3d.ts';
 import { setupProgress3d, type Progress3d } from './game/progress3d.ts';
 import { setupItemUse3d } from './game/itemUse3d.ts';
+import { setupRoom3d } from './game/room3d.ts';
+import { setupTapForgive3d } from './game/tapForgive3d.ts';
 import { setupCat3d } from './cat/cat3d.ts';
 import { flames, U } from './kit.ts';
 import { buildFarmWorld } from './outdoors/farmScene.ts';
@@ -146,6 +149,8 @@ async function start(): Promise<void> {
     },
     panels,
     popups,
+    // Keg racks (tavern/casks3d.ts): mugs moved into or out of a cask change the bag.
+    bagChanged: () => void invRef?.refresh(),
   });
   hud.setOpen(tavern.store.view.open);
 
@@ -249,6 +254,7 @@ async function start(): Promise<void> {
     me,
     gold: () => gold,
     opened: async (state, next) => {
+      paint.setRoom(state.room);
       blocks.setRoom(state.room);
       view.world.night?.(stage.night);
       view.world.windowGlass.emissiveIntensity = stage.night ? 1.3 : 0.15;
@@ -264,9 +270,47 @@ async function start(): Promise<void> {
       if (arrive) rig.frame(arrive, freeArea(innerWidth, innerHeight), ARRIVAL_MAX_ZOOM);
       else rig.jumpTo({ x: me.pos.x / U, z: me.pos.y / U });
       await inventory.refresh();
+      await roomPanel.refresh();
     },
   });
   places.register(['shop'], tavern);
+  // The cellar: its keg racks first (tap = walk over, then the Cask panel), then seats.
+  places.register(['cellar'], tavern.casks.cellarPlace(places.seats));
+  /** The same room came back changed (a style, painted cells): redraw it in place, no room switch. */
+  const redrawRoom = (r: Room): void => {
+    view.setRoom(r, view.items);
+    view.world.night?.(stage.night);
+    view.world.windowGlass.emissiveIntensity = stage.night ? 1.3 : 0.15;
+    blocks.setRoom(r);
+    build.setRoom(r);
+  };
+  // PAINT CELLS / PAINT SOIL (build/paint3d.ts): while on, a press is the paint's; the hotbar hides like while placing.
+  const paint = setupPaint3d({
+    api,
+    ui,
+    scene: stage.scene,
+    toast: hud.toast,
+    rayAt,
+    groundPoint: (r) => view.groundPoint(r),
+    room: () => view.room,
+    unlocked: async () => (await api.getPlayer()).unlockedStyles,
+    roomChanged: redrawRoom,
+    setActive: (on) => invRef?.setPlacing(on),
+  });
+  // THE ROOM PANEL (game/room3d.ts): a Room tile in the one Menu (upgrade, styles, paint, the Rooms cards, build the cellar).
+  const roomPanel = setupRoom3d({
+    api,
+    ui,
+    panels,
+    toast: hud.toast,
+    room: () => view.room,
+    items: () => view.items,
+    addEntry: (open) => hud.addToMenu('room', 'Room', 'Room: upgrade, styles, paint', open),
+    roomChanged: redrawRoom,
+    openRoom: (id) => places.open(id),
+    startPaint: () => void paint.start(),
+    refresh: () => inventory.refresh(),
+  });
   const lake = setupLake3d({ api, ui, scene: stage.scene, me, toast: hud.toast, popups, afterChange: () => void invRef?.refresh() });
   places.register(['lakeside'], lake);
   places.register(['farm'], places.seats);
@@ -304,6 +348,8 @@ async function start(): Promise<void> {
   // The cat and the usable pieces (lamps, music box, the bard's stool, the pet basket): their own modules.
   const cat = setupCat3d({ api, scene: stage.scene, view, me, ui, toast: hud.toast, sfx: (n) => audio3d.sfx(n) });
   const usables = setupItemUse3d({ api, scene: stage.scene, view, panels, toast: hud.toast, sfx: (n) => audio3d.sfx(n), tune: (n) => audio3d.tune(n), itemsChanged, night: () => stage.night, petAdopted: (n) => cat.setPet(n), renamePet: () => void cat.rename() });
+  // TAP FORGIVENESS (game/tapForgive3d.ts): a near miss aims at the nearest usable thing (NOTES 3D TAP FORGIVENESS).
+  const forgive = setupTapForgive3d({ view, rayAt, toScreen: (p) => rig.toScreen(p), tavern: () => (view.room.kind === 'shop' ? tavern.store.view : null), pourWaiting: () => tavern.pour.waiting });
   // Progress screens (game/progress3d.ts): Workshop, Book, Quests + card, Skills, Packs, first-steps guide, level / xp / gems.
   progress = setupProgress3d({
     api, ui, panels, toast: hud.toast, popups, info: hud.info, canvas: stage.canvas,
@@ -328,7 +374,7 @@ async function start(): Promise<void> {
   audio3d.mountSettings(hud.menu.settings);
   if (game.notice) hud.toast(game.notice);
 
-  // ---------- Input: a tap acts, a hold walks, a drag moves the view, two fingers zoom (fixed camera angle) ----------
+  // ---------- Input: a tap acts, a hold walks, a drag moves the view, two fingers zoom (fixed on touch; PC: right-drag or Z / C turns) ----------
   let holdCell = '';
   const walkTo = (s: Screen, ring: boolean): void => {
     const p = view.floorPoint(rayAt(s));
@@ -337,13 +383,17 @@ async function start(): Promise<void> {
     void api.walk(p).then((path) => path && me.follow(path, null, ring));
   };
   /** Who owns the press now: the pour or building. */
-  let owner: 'pour' | 'build' | 'lake' | 'blocks' | null = null;
+  let owner: 'pour' | 'build' | 'lake' | 'blocks' | 'paint' | null = null;
   attachInput(stage.canvas, {
     press: (at) => {
       const rn = runOn();
       if (rn) return rn.press(at);
       owner = null;
       blocks.pressEnded();
+      if (paint.press(at)) {
+        owner = 'paint';
+        return true;
+      }
       if (view.room.kind === 'shop' && tavern.pour.control.claims(at)) {
         tavern.pour.control.down(at);
         owner = 'pour';
@@ -357,6 +407,7 @@ async function start(): Promise<void> {
     move: (at) => {
       const rn = runOn();
       if (rn) return rn.move(at);
+      if (owner === 'paint') paint.move(at);
       if (owner === 'build') build.move(at);
       if (owner === 'blocks') blocks.move(at);
       if (owner === 'lake') {
@@ -368,6 +419,7 @@ async function start(): Promise<void> {
       const rn = runOn();
       if (rn) return rn.release(at, tap);
       if (owner === 'pour') tavern.pour.control.up();
+      if (owner === 'paint') paint.release(at, tap);
       if (owner === 'build') build.release(at, tap);
       if (owner === 'blocks') blocks.release();
       if (owner === 'lake') lake.release();
@@ -378,9 +430,11 @@ async function start(): Promise<void> {
       // A tap on the room with a panel open only closes the panel.
       if (panels.open !== null) return panels.close();
       if (build.tap(at)) return;
-      const r = rayAt(at);
+      if (cat.tap(rayAt(at))) return;
+      // rayAt shares one Raycaster: aim() runs before the rayAt that sets r.
+      const r = rayAt(blocks.selected !== null || view.room.kind === 'lakeside' ? at : forgive.aim(at));
       const ground = view.groundPoint(r);
-      if (cat.tap(r) || usables.tap(r)) return;
+      if (usables.tap(r)) return;
       if (places.current.tap(r, ground)) return;
       if (blocks.tap(at)) return;
       if (places.tapDoor(r, ground)) return;
@@ -400,6 +454,9 @@ async function start(): Promise<void> {
       walkTo(at, false);
     },
     turn: (d) => (runOn() ?? rig).turn(d),
+    // PC: the right mouse button dragged sideways turns the room, it settles on a quarter view (owner 30 Nov); touch stays fixed.
+    drag: (dx) => (runOn() ?? rig).drag(dx),
+    dragEnd: () => (runOn() ?? rig).dragEnd(),
     pan: (dx, dy) => {
       // The player took over the view: the first-view framing stops.
       walked = true;
@@ -413,7 +470,7 @@ async function start(): Promise<void> {
   });
 
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
-  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { api, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, cat, usables } });
+  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { api, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, cat, usables, paint, roomPanel, forgive } });
 
   // ---------- Frame loop ----------
   let last = performance.now();

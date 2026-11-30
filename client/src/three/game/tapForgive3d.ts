@@ -1,0 +1,151 @@
+// 3D TAP FORGIVENESS + MISCLICK-PROOF PRIORITY (gap 3, PLAN-3D-BUILD; CLAUDE.md INPUT). A 3D tap used to need an exact ray hit on a model: a near
+// miss walked away instead of serving or using. This module looks at every usable thing in the room (furniture with a use: bar pieces, register,
+// tap stands, stove, barrel, keg racks, hatch, seats, usable decor; and in the tavern the guests who want something), projects each bounding box
+// to a screen rectangle and lets the shared rules choose (tapForgivePick.ts -> shared tapPick + interact): a real hit stays, an urgent thing whose
+// box holds the tap beats the exact model under it, else the nearest usable thing within 20 px (mouse) / 28 px (finger) / 40 px (Big tap targets),
+// every box at least 28 / 44 / 56 px. It decides nothing else: aim(at) returns a SCREEN POINT whose ray hits the chosen thing, so every existing
+// tap handler (cat, usables, the tavern, seats, doors) works unchanged on that point. Blocks, plants, trees and the water keep their exact cells
+// (the caller skips aim while a block or seed is selected); build mode stays exact (build.tap runs first).
+
+import * as THREE from 'three';
+import { bigTapsOn, getFurnitureType, guestsTrayCanServe, interactPriority, machineStates, tapOptions, type FurnitureItem, type Point, type TavernView } from '@pixel-hotel/shared';
+import { loadPrefs } from '../../api/prefs.ts';
+import { browserStorage } from '../../api/saveStorage.ts';
+import { U } from '../kit.ts';
+import type { RoomView3d } from '../room/roomView.ts';
+import { guestPose } from '../tavern/guestPose.ts';
+import { aimSamples, boxScreenRect, chooseTap3d, forgivePick, itemTapState, type ForgivePick, type TapCandidate, type Vec3 } from './tapForgivePick.ts';
+
+/** What a forgiving tap can pick: a placed piece or a guest. */
+export type Tap3dRef = { kind: 'item'; item: FurnitureItem } | { kind: 'guest'; id: number; at: Point };
+
+/** A guest's body for the pick box: half width and height, world units (a seated or standing figure; the order marker floats above). */
+const GUEST_HALF_W = 0.3;
+const GUEST_TOP = 2.4;
+/** Heights (world units) tried when aiming at a guest: chest first, then head, belly, marker. */
+const GUEST_AIM_Y = [1.1, 1.5, 0.75, 2.2];
+
+export interface TapForgive3dHooks {
+  view: Pick<RoomView3d, 'items' | 'model' | 'pick' | 'pickDoor'>;
+  rayAt(s: Point): THREE.Raycaster;
+  toScreen(p: THREE.Vector3): Point;
+  /** The tavern's last view while the player is in the tavern (guests, machines), else null. */
+  tavern?: () => TavernView | null;
+  /** True while the avatar waits at the taps for a pour (the stand is then urgent). */
+  pourWaiting?: () => boolean;
+  /** True = a finger (coarse pointer). Default: matchMedia('(pointer: coarse)'). */
+  touch?: () => boolean;
+  /** 'Big tap targets' on. Default: the shared prefs (prefs.bigTaps, null = on for touch). */
+  bigTaps?: () => boolean;
+  /** The clock for ready machines. Default Date.now. */
+  now?: () => number;
+}
+
+const coarse = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+
+export function setupTapForgive3d(h: TapForgive3dHooks) {
+  const touch = h.touch ?? coarse;
+  const bigTaps =
+    h.bigTaps ??
+    (() => {
+      try {
+        return bigTapsOn(loadPrefs(browserStorage()).bigTaps, touch());
+      } catch {
+        return touch();
+      }
+    });
+  const opts = () => tapOptions(touch(), bigTaps());
+  const box = new THREE.Box3();
+  const v = new THREE.Vector3();
+  const project = (p: Vec3): Point => h.toScreen(v.set(p.x, p.y, p.z));
+
+  /** The state of a piece (null = a tap has no use for it). */
+  const stateOf = (item: FurnitureItem, tv: TavernView | null, ready: Map<number, string> | null) =>
+    itemTapState(getFurnitureType(item.typeId), {
+      ready: ready?.get(item.uid) === 'ready',
+      pourWaiting: h.pourWaiting?.() ?? false,
+      ordersWaiting: !!tv?.guests.some((g) => g.phase === 'order' && g.order !== null),
+    });
+
+  /** Every usable thing on screen with its projected box and state. */
+  function candidates(): TapCandidate<Tap3dRef>[] {
+    const out: TapCandidate<Tap3dRef>[] = [];
+    const tv = h.tavern?.() ?? null;
+    const ready = tv ? machineStates(tv, (h.now ?? Date.now)()) : null;
+    for (const item of h.view.items) {
+      const state = stateOf(item, tv, ready);
+      if (!state) continue;
+      const m = h.view.model(item.uid);
+      if (!m || !m.visible) continue;
+      box.setFromObject(m);
+      if (box.isEmpty()) continue;
+      const bounds = boxScreenRect(box.min, box.max, project);
+      if (bounds) out.push({ ref: { kind: 'item', item }, bounds, depth: item.y, state });
+    }
+    if (tv) {
+      const can = new Set(guestsTrayCanServe(tv));
+      for (const g of tv.guests) {
+        const ordering = g.phase === 'order' && g.order !== null;
+        if (!ordering && !can.has(g.id)) continue;
+        const pose = guestPose(g);
+        if (pose.kind === 'walk') continue;
+        const x = pose.at.x / U;
+        const z = pose.at.y / U;
+        const bounds = boxScreenRect({ x: x - GUEST_HALF_W, y: 0, z: z - GUEST_HALF_W }, { x: x + GUEST_HALF_W, y: GUEST_TOP, z: z + GUEST_HALF_W }, project);
+        if (bounds) out.push({ ref: { kind: 'guest', id: g.id, at: pose.at }, bounds, depth: pose.at.y, state: { kind: 'guest', ready: true } });
+      }
+    }
+    return out;
+  }
+
+  /** True when a ray from this screen point reaches the picked thing first (so the existing tap handlers use it). */
+  function aims(s: Point, ref: Tap3dRef): boolean {
+    const item = h.view.pick(h.rayAt(s));
+    if (ref.kind === 'item') return item?.uid === ref.item.uid;
+    // A guest: the tavern takes a machine or keg rack under the ray before a guest, so such a ray would miss.
+    const t = item ? getFurnitureType(item.typeId) : null;
+    return !(t?.cooks || t?.brews || t?.casks);
+  }
+
+  /** A screen point whose ray picks `pick` (nearest to the tap first), or null when none of the samples does. */
+  function aimAt(at: Point, pick: ForgivePick<Tap3dRef>): Point | null {
+    const ref = pick.cand.ref;
+    if (ref.kind === 'guest') {
+      for (const y of GUEST_AIM_Y) {
+        const s = h.toScreen(v.set(ref.at.x / U, y, ref.at.y / U));
+        if (aims(s, ref)) return s;
+      }
+      return null;
+    }
+    for (const s of aimSamples(pick.cand.bounds, at)) if (aims(s, ref)) return s;
+    return null;
+  }
+
+  return {
+    /** The pick options now (touch or mouse, Big tap targets). */
+    options: opts,
+    /** Every usable thing on screen (for a later hover tag, E key or Tab cycle: gap 5). */
+    candidates,
+    /**
+     * What a play-mode tap at `at` should use: 'exact' (the ray already hits a usable thing that wins), a forgiving pick (aim at it), or null
+     * (nothing near: the tap goes on as before, usually a walk).
+     */
+    choose(at: Point): 'exact' | ForgivePick<Tap3dRef> | null {
+      const ray = h.rayAt(at);
+      const hit = h.view.pick(ray);
+      const tv = h.tavern?.() ?? null;
+      const state = hit ? stateOf(hit, tv, tv ? machineStates(tv, (h.now ?? Date.now)()) : null) : null;
+      const exact = state ? { priority: interactPriority(state) } : null;
+      const onDoor = !hit && h.view.pickDoor(ray) !== null;
+      return chooseTap3d(exact, forgivePick(at, candidates(), opts()), onDoor);
+    },
+    /** The screen point a play-mode tap should use: `at` itself, or a point on the forgiven / higher-priority thing. */
+    aim(at: Point): Point {
+      const c = this.choose(at);
+      if (c === null || c === 'exact') return at;
+      return aimAt(at, c) ?? at;
+    },
+  };
+}
+
+export type TapForgive3d = ReturnType<typeof setupTapForgive3d>;
