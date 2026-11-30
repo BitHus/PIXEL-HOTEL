@@ -150,7 +150,7 @@ export function magnetStep(d: Drop, avatar: Point, dtMs: number): Drop {
  * `full`); walking onto it later offers it again. Each drop is picked at most once.
  */
 /** `magnetMinPx`: a wider pull for some places (room break drops reach the avatar from punch range); default the mine/crypt radius. */
-export function stepDrops(drops: readonly Drop[], avatar: Point, dtMs: number, take: (d: Drop) => boolean, magnetMinPx: (d: Drop) => number = () => 0): DropsStep {
+export function stepDrops(drops: readonly Drop[], avatar: Point, dtMs: number, take: (d: Drop) => boolean, magnetMinPx: (d: Drop) => number = () => 0, noMagnet: (d: Drop) => boolean = () => false): DropsStep {
   const out: Drop[] = [];
   const picked: Drop[] = [];
   const full: Drop[] = [];
@@ -162,7 +162,7 @@ export function stepDrops(drops: readonly Drop[], avatar: Point, dtMs: number, t
       const y = d0.y + (d0.vy * fly) / 1000;
       const ageMs = d0.ageMs + dtMs;
       d = ageMs >= DROP_POP_MS ? { ...d0, x, y, vx: 0, vy: 0, ageMs, state: 'rest' } : { ...d0, x, y, ageMs };
-    } else if (inMagnet(d0, avatar, magnetMinPx(d0))) {
+    } else if (!noMagnet(d0) && inMagnet(d0, avatar, magnetMinPx(d0))) {
       d = magnetStep(d0, avatar, dtMs);
     } else {
       d = { ...d0, ageMs: d0.ageMs + dtMs };

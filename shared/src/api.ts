@@ -284,7 +284,7 @@ export interface CastPlan {
 /** The fishing session after a call, and what it caught when it ended with a catch. */
 export interface FishUpdate {
   session: FishSession;
-  caught: { id: string; rank: Rank; cm: number | null; record: boolean } | null;
+  caught: { id: string; rank: Rank; cm: number | null; record: boolean; /** FISH RECORDS: 'first' = the first of its species, 'record' = a new best (record is true for both). */ recordKind?: 'first' | 'record' } | null;
   /** What the catch put in the bag: the fish or the fished-up thing (empty without a catch; step BG3). */
   gains: GainList;
 }

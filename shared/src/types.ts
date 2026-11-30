@@ -353,6 +353,13 @@ export interface LedgerEntry {
  *  piece per slot (weapon, armor, pickaxe): an upgrade replaces the piece before it. */
 export type GearId = 'copper_sword' | 'iron_sword' | 'mithril_sword' | 'leather_armor' | 'iron_armor' | 'mithril_armor' | 'steel_pickaxe' | 'steel_axe' | 'copper_reel_rod' | 'mithril_rod';
 
+/** The best catch of one fish species (Player.fishRecords). */
+export interface FishRecord {
+  cm: number;
+  g: number;
+  at: number;
+}
+
 export interface Player {
   id: number;
   name: string;
@@ -379,6 +386,8 @@ export interface Player {
   lakesideRoomId: number;
   /** The biggest catch of each fish in cm (step 9f; the Book shows it). */
   biggest: Record<string, number>;
+  /** FISH RECORDS (SAVE 47): the best catch of each fish species (cm, grams by fishWeightG, when). Display only: never changes a payout. */
+  fishRecords?: Record<string, FishRecord>;
   /** How many mine visits were started (step 9c; mithril rocks from visit MITHRIL_FROM_VISIT on). */
   mineVisits: number;
   /**

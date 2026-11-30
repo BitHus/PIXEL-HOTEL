@@ -583,3 +583,29 @@ describe('J10 bobber dip', () => {
     expect(botHookRate('common', FISH_BITE_MS.legendary + 100, { n: 40 })).toBe(1);
   });
 });
+
+describe('fish records', () => {
+  const caught = (cm: number): FishSession => ({ ...session('common'), outcome: 'caught', phase: 'done', cm });
+  it('first catch, then a longer one is a record, a shorter one is neither; grams follow fishWeightG; payouts do not change', async () => {
+    const { bankCatchResult } = await import('./fishing.ts');
+    const { fishWeightG } = await import('./fishWeight.ts');
+    let s = createNewPlayer(undefined, 0);
+    const a = bankCatchResult(s, caught(12), 100, () => 0.9999)!;
+    expect(a.record).toBe('first');
+    expect(a.state.player.fishRecords!.mudfin).toEqual({ cm: 12, g: fishWeightG('mudfin', 12), at: 100 });
+    const b = bankCatchResult(a.state, caught(9), 200, () => 0.9999)!;
+    expect(b.record).toBeNull();
+    expect(b.state.player.fishRecords!.mudfin!.cm).toBe(12);
+    const c = bankCatchResult(b.state, caught(17), 300, () => 0.9999)!;
+    expect(c.record).toBe('record');
+    expect(c.state.player.fishRecords!.mudfin).toMatchObject({ cm: 17, at: 300 });
+    // an old save (biggest, no records) is never a "first catch"
+    s = { ...s, player: { ...s.player, biggest: { mudfin: 20 } } };
+    expect(bankCatchResult(s, caught(15), 1, () => 0.9999)!.record).toBeNull();
+    expect(bankCatchResult(s, caught(25), 1, () => 0.9999)!.record).toBe('record');
+    // guard rail: wallet and xp are those of a plain bank
+    const plain = bankCatch(b.state, caught(17), 300, () => 0.9999)!;
+    expect(plain.player.wallet).toEqual(c.state.player.wallet);
+    expect(plain.player.xp).toBe(c.state.player.xp);
+  });
+});

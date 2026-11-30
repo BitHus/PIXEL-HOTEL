@@ -225,12 +225,19 @@ export function bankExpiredDrops(state: GameState, now: number): { state: GameSt
   return { state: s, banked };
 }
 
+/** Pickup filter (device setting): 'all' = the magnet takes everything (default); 'rare' = common drops are not pulled in (walking onto one still takes it). */
+export type PickupFilter = 'all' | 'rare';
+
+export interface RoomDropsStepOptions {
+  pickup?: PickupFilter;
+}
+
 /**
  * One step of the drops in a room for dtMs (the clock passed in): pops land, drops near the avatar fly in and go into the bag (one
  * 'pickup' entry each; a full bag leaves them lying, reported once in `full`), the dropper's own drops wait for ownerPickupAt, and every
  * drop whose life ended (in any room) goes back to the bag.
  */
-export function stepRoomDrops(state: GameState, roomId: number, avatar: Point, dtMs: number, now: number): RoomDropsStep {
+export function stepRoomDrops(state: GameState, roomId: number, avatar: Point, dtMs: number, now: number, opts: RoomDropsStepOptions = {}): RoomDropsStep {
   const room = state.rooms.find((r) => r.id === roomId);
   let s = state;
   const picked: RoomDrop[] = [];
@@ -247,7 +254,7 @@ export function stepRoomDrops(state: GameState, roomId: number, avatar: Point, d
       s = next;
       return true;
     };
-    const a = stepDrops(ready, avatar, dtMs, take, (d) => ((d as RoomDrop).by === 'break' ? ROOM_BREAK_MAGNET_PX : 0));
+    const a = stepDrops(ready, avatar, dtMs, take, (d) => ((d as RoomDrop).by === 'break' ? ROOM_BREAK_MAGNET_PX : 0), (d) => opts.pickup === 'rare' && d.rank === 'common');
     // The dropper's own drops still land and age, but no magnet reaches them yet.
     const b = stepDrops(waiting, { x: Infinity, y: Infinity }, dtMs, () => false);
     picked.push(...(a.picked as RoomDrop[]));

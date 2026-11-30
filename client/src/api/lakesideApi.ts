@@ -4,7 +4,7 @@
 import {
   gainsSince,
   CHOP_REACH_PX,
-  bankCatch,
+  bankCatchResult,
   chop,
   fishDone,
   fishRecastReady,
@@ -86,12 +86,11 @@ export const lakesideApi = {
       h.fish = null;
       if (next.outcome === 'early') h.fishEarlyAt = h.now();
       if (next.outcome === 'caught') {
-        const before = h.state.player.biggest[next.catchId] ?? 0;
-        const banked = bankCatch(h.state, next, h.now(), h.rng);
-        if (banked) {
-          gains = gainsSince(h.state, banked);
-          h.commit(banked);
-          caught = { id: next.catchId, rank: next.rank, cm: next.cm, record: next.cm !== null && next.cm > before };
+        const res = bankCatchResult(h.state, next, h.now(), h.rng);
+        if (res) {
+          gains = gainsSince(h.state, res.state);
+          h.commit(res.state);
+          caught = { id: next.catchId, rank: next.rank, cm: next.cm, record: res.record !== null, ...(res.record ? { recordKind: res.record } : {}) };
         }
       }
     }

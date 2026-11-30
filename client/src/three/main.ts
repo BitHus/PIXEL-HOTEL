@@ -16,6 +16,7 @@ import { findSlowScale } from '../ui/findMoment.ts';
 import '../ui/stashPanel.css';
 import * as THREE from 'three';
 import { BUILD_CELL, MINE_UNLOCK_LEVEL, type FurnitureItem, type Room } from '@pixel-hotel/shared';
+import { loadPrefs, savePrefs } from '../api/prefs.ts';
 import { browserStorage } from '../api/saveStorage.ts';
 import { createGainPopups } from '../ui/gainPopups.ts';
 import { createPanels } from '../ui/panels.ts';
@@ -75,9 +76,11 @@ async function start(): Promise<void> {
   audio3d.setPlace('title');
   await runTitle3d(); // the 3D title screen (title/): Play, coins, ease in; ?notitle skips
   // A new 3D save opens the 3D character maker first (charMaker/).
-  const game = await openGame3d(prefixedStorage(browserStorage()), Date.now, Math.random, () => runCharMaker3d(ui));
+  const storage3d = prefixedStorage(browserStorage());
+  const game = await openGame3d(storage3d, Date.now, Math.random, () => runCharMaker3d(ui));
   const { api } = game;
   api.startClock();
+  api.pickupFilter = loadPrefs(storage3d).pickup; // PICKUP FILTER: the device setting (Settings: Pick up)
   const { room, items, avatars } = game.room;
 
   const stage = createStage(host, new THREE.Vector3(room.w / U / 2, 0.6, room.h / U / 2));
@@ -135,6 +138,11 @@ async function start(): Promise<void> {
   const hud = createHud(ui, panels, {
     toggleNight: () => stage.setNight(!stage.night),
     togglePixel: () => stage.setPixel(!stage.pixel),
+    togglePickup: () => {
+      api.pickupFilter = api.pickupFilter === 'rare' ? 'all' : 'rare';
+      savePrefs(storage3d, { ...loadPrefs(storage3d), pickup: api.pickupFilter });
+      return api.pickupFilter;
+    },
     toggleOpen: () => api.setTavernOpen(!tavern.store.view.open).then(async (open) => (await tavern.store.refresh(), open)),
     worlds: () => panels.toggle('travel'),
     catalog: () => panels.toggle('catalog'),

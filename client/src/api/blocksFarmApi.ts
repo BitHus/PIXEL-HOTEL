@@ -146,7 +146,7 @@ export const blocksFarmApi = {
     const dt = was === null ? SHOP_TICK_MS : Math.max(0, Math.min(1000, now - was));
     const me = h.avatarNow();
     const before = h.state;
-    const r = stepRoomDrops(before, room.id, { x: me.x, y: me.y }, dt, now);
+    const r = stepRoomDrops(before, room.id, { x: me.x, y: me.y }, dt, now, { pickup: h.pickupFilter });
     if (r.picked.length > 0 || r.banked.length > 0 || r.full.length > 0) h.commit(r.state);
     else h.state = r.state;
     const gains = r.picked.length > 0 || r.banked.length > 0 ? gainsSince(before, h.state) : [];

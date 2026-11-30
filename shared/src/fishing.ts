@@ -43,6 +43,7 @@ import {
   FISH_WAIT_MAX_MS,
   FISH_WAIT_MIN_MS,
 } from './config.ts';
+import { fishWeightG } from './fishWeight.ts';
 import { CATCH_TYPES, getCatchType, type CatchType } from './fish.ts';
 import type { GameState } from './gameState.ts';
 import { ownedRod } from './gear.ts';
@@ -419,6 +420,14 @@ export function fishDone(s: FishSession): boolean {
  * size goes into Player.biggest when it is a record. Null unless the session ended with a catch.
  */
 export function bankCatch(state: GameState, s: FishSession, at: number, rng: Rng): GameState | null {
+  return bankCatchResult(state, s, at, rng)?.state ?? null;
+}
+
+/** What a banked catch was for the records: 'first' = the first of its species, 'record' = longer than the best so far, null = neither. */
+export type CatchRecord = 'first' | 'record' | null;
+
+/** bankCatch plus whether it set a record (FISH RECORDS). Records are display only: no payout reads them. */
+export function bankCatchResult(state: GameState, s: FishSession, at: number, rng: Rng): { state: GameState; record: CatchRecord } | null {
   if (s.outcome !== 'caught') return null;
   const type = getCatchType(s.catchId);
   // Gems (step BG4): by the rank of the catch.
@@ -428,6 +437,17 @@ export function bankCatch(state: GameState, s: FishSession, at: number, rng: Rng
   const next = applyChange(state, { reason: 'fish', materials: { [type.id]: dbl ? 2 : 1 } as Partial<Record<MaterialId, number>>, ...(gems > 0 ? { gems } : {}), note: `caught ${type.id}${s.cm ? ` ${s.cm} cm` : ''}` }, at);
   if (!next) return null;
   const biggest = { ...next.player.biggest };
+  let record: CatchRecord = null;
+  let fishRecords = next.player.fishRecords;
+  if (s.cm !== null && type.kind === 'fish') {
+    // An older save has a biggest size but no record yet: that counts as the best so far.
+    const best = Math.max(fishRecords?.[type.id]?.cm ?? 0, biggest[type.id] ?? 0);
+    if (s.cm > best) {
+      record = best > 0 ? 'record' : 'first';
+      fishRecords = { ...fishRecords, [type.id]: { cm: s.cm, g: fishWeightG(type.id, s.cm) ?? 0, at } };
+    }
+  }
   if (s.cm !== null && s.cm > (biggest[type.id] ?? 0)) biggest[type.id] = s.cm;
-  return grantXp(grantEarnedHats({ ...next, player: { ...next.player, biggest } }), { t: 'fish', rank: s.rank }, at);
+  const player = { ...next.player, biggest, ...(fishRecords ? { fishRecords } : {}) };
+  return { state: grantXp(grantEarnedHats({ ...next, player }), { t: 'fish', rank: s.rank }, at), record };
 }

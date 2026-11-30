@@ -6,6 +6,9 @@ import { el, iconButton } from '../../ui/dom.ts';
 import { createToast, type Toast } from '../../ui/toast.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { pixelIcon } from '../../ui/pixelIcons.ts';
+import { loadPrefs } from '../../api/prefs.ts';
+import { browserStorage } from '../../api/saveStorage.ts';
+import { prefixedStorage } from './storage3d.ts';
 import { createGameMenu, type GameMenu } from './gameMenu3d.ts';
 import { HUD_ICON, type HudIcon } from './hudIcons.ts';
 import './hud3d.css';
@@ -13,6 +16,8 @@ import './hud3d.css';
 export interface HudHooks {
   toggleNight(): void;
   togglePixel(): void;
+  /** Flips the pickup filter (Everything / Rare and better, a device pref); returns the new value. */
+  togglePickup(): 'all' | 'rare';
   /** Flips the OPEN sign; resolves to the new state. */
   toggleOpen(): Promise<boolean>;
   worlds(): void;
@@ -94,6 +99,15 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
     h.togglePixel();
     pixelOn = !pixelOn;
   }, 'Big chunky pixels, easier on slow phones');
+  let pickup: 'all' | 'rare' = 'all';
+  try {
+    pickup = loadPrefs(prefixedStorage(browserStorage())).pickup;
+  } catch {
+    /* no storage: the default */
+  }
+  menu.addSetting(() => (pickup === 'rare' ? 'Pick up: Rare and better' : 'Pick up: Everything'), () => {
+    pickup = h.togglePickup();
+  }, 'Rare and better: common drops are only taken when you walk onto them');
   menu.addTile('worlds', 'Worlds', 'Worlds: all your places', h.worlds);
 
   // The right column: Worlds, Catalog, Build.

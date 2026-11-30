@@ -15,6 +15,8 @@ import {
   bookProgress,
   bookRewards,
   bookTotal,
+  fishWeightG,
+  formatWeight,
   getFurnitureType,
   getMaterialType,
   isMaterialId,
@@ -30,6 +32,15 @@ import { furnitureIconUrl, materialIconUrl } from './itemIcon.ts';
 import { panelShell, tabBar } from './panelShell.ts';
 import { pixelIcon, type IconName } from './pixelIcons.ts';
 import { rankName, setRank } from './rank.ts';
+
+/** "Best: 45 cm, 1.5 kg" from the fish record (an older save falls back to its biggest size). Display only. */
+function fishBest(p: Player, id: string): string {
+  const rec = p.fishRecords?.[id];
+  const cm = rec?.cm ?? p.biggest[id];
+  if (!cm) return 'Best: ?';
+  const g = rec?.g ?? fishWeightG(id, cm);
+  return `Best: ${cm} cm${g ? `, ${formatWeight(g)}` : ''}`;
+}
 
 export interface BookPanel {
   readonly el: HTMLElement;
@@ -116,7 +127,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     c.append(el('div', 'book-count', e.kind === 'enemy' ? `Kills: ${seen.count}` : `Found: ${seen.count}`));
     if (e.kind === 'spliceSeed') c.classList.add('book-recipe');
     // A fish: the biggest one caught so far, and the size range it comes in.
-    if (e.cm) c.append(el('div', 'book-count', `Biggest: ${p.biggest[e.id] ?? '?'} cm`), el('div', 'book-sub', `${e.cm.min} to ${e.cm.max} cm`));
+    if (e.cm) c.append(el('div', 'book-count', fishBest(p, e.id)), el('div', 'book-sub', `${e.cm.min} to ${e.cm.max} cm`));
     c.append(el('div', 'book-sub', e.source));
     if (e.drops) {
       const drops = el('div', 'book-drops');

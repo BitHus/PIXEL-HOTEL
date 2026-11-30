@@ -207,7 +207,7 @@ describe('room drops: the player drops an item', () => {
 
 describe('SAVE 46 migration (45 -> 46)', () => {
   it('gives every room an empty drops list', () => {
-    expect(SAVE_VERSION).toBe(46);
+    expect(SAVE_VERSION).toBe(47);
     const old = createNewPlayer(undefined, 0);
     const r = readSave(JSON.stringify({ version: 45, savedAt: 1, state: old }));
     expect(r.ok).toBe(true);
@@ -227,5 +227,31 @@ describe('room break drops reach the avatar from punch range (owner: picked up a
     expect((far.drops[0] as { state: string }).state).toBe('rest');
     const near = stepDrops([d], { x: 0, y: 0 }, 50, () => true, () => ROOM_BREAK_MAGNET_PX);
     expect((near.drops[0] as { state?: string } | undefined)?.state ?? 'picked').not.toBe('rest');
+  });
+});
+
+describe('pickup filter (Rare and better): common drops are not magnet-pulled, walking onto them still takes them', () => {
+  it('rare filter leaves common drops lying 90 px away; all takes them; touching takes them with either', () => {
+    const { s, id } = broken();
+    const lying = dropsIn(s, id);
+    expect(lying.length).toBeGreaterThan(0);
+    expect(lying.every((d) => d.rank === 'common')).toBe(true);
+    const far = { x: mid(3, 3).x + 90, y: mid(3, 3).y };
+    const go = (pickup: 'all' | 'rare', at: Point) => {
+      let st = s;
+      const picked: RoomDrop[] = [];
+      for (let t = 1100; t <= 6000; t += 100) {
+        const r = stepRoomDrops(st, id, at, 100, t, { pickup });
+        st = r.state;
+        picked.push(...r.picked);
+      }
+      return { st, picked };
+    };
+    expect(go('all', far).picked.length).toBeGreaterThan(0);
+    const rare = go('rare', far);
+    expect(rare.picked).toEqual([]);
+    expect(dropsIn(rare.st, id).length).toBe(lying.length);
+    const d0 = dropsIn(rare.st, id)[0]!;
+    expect(go('rare', { x: d0.x, y: d0.y }).picked.length).toBeGreaterThan(0);
   });
 });

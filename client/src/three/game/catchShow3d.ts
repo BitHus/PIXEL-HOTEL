@@ -13,6 +13,8 @@ export interface CatchInfo {
   rank: Rank;
   cm: number | null;
   record?: boolean;
+  /** 'first' = first catch of the species, 'record' = a new best (the card says which). */
+  recordKind?: 'first' | 'record';
 }
 
 const SHOW_MS = 2500;
@@ -104,7 +106,7 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
       el.style.setProperty('--rank-color', rankHex);
       const rk = document.createElement('div');
       rk.className = `catch-rank rk-${c.rank}`;
-      rk.textContent = `${RANK_NAMES[c.rank]}${c.record ? ' - new record!' : ''}`;
+      rk.textContent = `${RANK_NAMES[c.rank]}${c.recordKind === 'first' ? ' - first catch!' : c.record ? ' - new record!' : ''}`;
       const nm = document.createElement('div');
       nm.className = `catch-name rk-${c.rank}`;
       nm.textContent = type.name;

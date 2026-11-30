@@ -262,6 +262,8 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async dropItem(id: MaterialId, qty: number): Promise<DropItemReply> { return blocksFarmApi.dropItem(this, id, qty); }
   /** ROOM DROPS: overrides config ROOM_DROPS_ENABLED for this API (undefined = the config; tests of the old straight-to-bag flow set false). */
   roomDrops: boolean | undefined = undefined;
+  /** PICKUP FILTER (device pref, set by the client): 'rare' = the magnet skips common room drops. */
+  pickupFilter: 'all' | 'rare' = 'all';
   /** The clock of the last room drops step (not saved). */
   dropsStepAt: number | null = null;
   /** True when breaks in a room of this kind pop ground drops. */

@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import {
   bobberState, CHOP_REACH_PX, FISH_TICK_MS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS,
-  treeAnchor, treeAt, treeStand, type FishInput, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type Rank, type Room,
+  treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type Rank, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { HoldControl } from '../../input/holdControl.ts';
@@ -270,7 +270,7 @@ export function setupLake3d(h: Lake3dHooks) {
     return { fishPos: mix(p.fishPos, c.fishPos), boxPos: mix(p.boxPos, c.boxPos), boxSize: c.boxSize, fill: mix(p.fill, c.fill) };
   };
 
-  const apply = (s: FishSession, caught: { id: string; rank: Rank; cm: number | null; record: boolean } | null): void => {
+  const apply = (s: FishSession, caught: FishUpdate['caught']): void => {
     session = s.phase === 'done' ? null : s;
     if (s.phase === 'reel' && s.timeMs !== lastTimeMs) {
       lastTimeMs = s.timeMs;
@@ -300,10 +300,10 @@ export function setupLake3d(h: Lake3dHooks) {
     if (caught) {
       const type = getCatchType(caught.id);
       const size = caught.cm !== null ? ` ${caught.cm} cm` : '';
-      toast(['Caught: ', { name: type.name, rank: caught.rank }, `${size}${caught.record && caught.cm !== null ? ' (a new record!)' : ''}`]);
+      toast(['Caught: ', { name: type.name, rank: caught.rank }, `${size}${caught.record && caught.cm !== null ? (caught.recordKind === 'first' ? ' (first catch!)' : ' (a new record!)') : ''}`]);
       me.c.gesture('cheer', 900);
       audio3d.sfx('catch');
-      if (type.kind === 'fish') show.show({ id: caught.id, rank: caught.rank, cm: caught.cm, record: caught.record });
+      if (type.kind === 'fish') show.show({ id: caught.id, rank: caught.rank, cm: caught.cm, record: caught.record, ...(caught.recordKind ? { recordKind: caught.recordKind } : {}) });
       h.afterChange();
     }
     endFishing();

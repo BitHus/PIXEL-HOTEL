@@ -383,6 +383,8 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
     };
     return { ...state, player: { ...state.player, wallet: { ...w, gold: 0, gems } }, ledger: [...state.ledger, entry] };
   },
+  // 46 -> 47 (FISH RECORDS, owner 30 Nov): Player.fishRecords (best cm and grams per fish species) starts empty; Player.biggest still counts as the best so far.
+  46: (state) => state,
   // 45 -> 46 (ROOM DROPS, owner 30 Nov): rooms keep ground items (Room.drops, roomDrops.ts). Every room starts with none.
   45: (state) => {
     if (!isObject(state) || !Array.isArray(state.rooms)) return state;

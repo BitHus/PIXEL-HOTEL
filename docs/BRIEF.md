@@ -587,6 +587,7 @@ FurnitureItem: { uid, typeId, ownerId, roomId (null = in inventory), x, y, facin
   real time (time passed in, also while the game is closed). Wood stays a dungeon drop too. Axe
   tiers at the forge: basic axe (start), steel axe (5 iron bars + 2 copper bars; each hit counts
   double).
+- FISH RECORDS (owner 30 Nov, SAVE 47): Player.fishRecords[fish] = best { cm, g, at }, set when a catch is banked (bankCatchResult: 'first' catch vs 'record'); shown on the catch card and in the Book ('Best: 45 cm, 1.5 kg'); display only, never changes a payout. PICKUP FILTER: device setting 'Pick up: Everything / Rare and better'; with Rare and better the magnet skips common room drops (walking onto them still takes them).
 - FISHING: tap the water (from the shore or the pier): the avatar walks to the NEAREST cast spot BY PATH
   LENGTH (shore or pier; A3: path + CAST_AIM_WEIGHT x the distance to the tap, never round the pond) and casts toward the tap. The bobber floats 2 to 8 s (rng), then dips with a "!" for 700 ms (shorter for rarer
   fish): tap in time to hook. BOBBER DIP (J10, 21 Nov): at the bite the bobber goes UNDER the water for that window (ring, sound,

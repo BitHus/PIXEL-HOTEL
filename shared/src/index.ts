@@ -40,7 +40,7 @@ export * from './seen.ts';
 export * from './fish.ts';
 export * from './lakeLayout.ts';
 export * from './woodcut.ts';
-export { bankCatch, bobberState, catchesOfRank, fishDone, fishInBox, fishPowerOf, fishRecastReady, fishStep, fishTopSpeed, newFishSession, rollCatch, type FishMood } from './fishing.ts';
+export { bankCatch, bankCatchResult, type CatchRecord, bobberState, catchesOfRank, fishDone, fishInBox, fishPowerOf, fishRecastReady, fishStep, fishTopSpeed, newFishSession, rollCatch, type FishMood } from './fishing.ts';
 export type { FishEvent, FishInput, FishOutcome, FishPhase, FishSession } from './fishing.ts';
 export * from './book.ts';
 export * from './npcNav.ts';
