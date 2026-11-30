@@ -5,7 +5,11 @@ RULE: the game is 3D (docs/PLAN-3D.md). At startup relaunch only what is listed 
 UPDATE RULE: when you start or finish a worker, edit this file in the same turn.
 
 ## RUNNING
-NOTHING (cloud session 30 Nov: 4 workers finished and merged on ccr-d08412c1-dixcpo; PC: merge, check, tester).
+CLOUD account 1 (30 Nov ~22:00, usage 72%), branch ccr-d08412c1-dixcpo. Subagents in worktrees (if this session stopped, they are gone: check the branch log; relaunch only what is not merged):
+- room ground drops + player drop button + SAVE 46 (opus, shared/ slot) -> not merged yet
+- rarity leftovers in toasts/labels + find moment chime/sparkle (sonnet) -> not merged yet
+- crypt rim materials shared, draw calls < 70 (haiku) -> not merged yet
+HANDOVER: the next session (other account) merges origin/ccr-d08412c1-dixcpo into its own branch first and continues from NEXT.
 
 ## STATE
 LIVE = c24c3b3: dungeon + mine feel fixes (check exit 0 on a clean copy, 2892 tests) + voxel joystick at /voxel.html (not tried in a browser or on a phone). Server still SAVE 43 vs client 45 (cloud off). All studies done and filed (ROADMAP COMBO ROADMAP, FIXLIST FROM THE STUDIES). Blocky characters (client/src/three/people/blocky/, hooks in the figure.ts report: character.ts setLook -> blockyFigureOf / blockySkinnedFigure, BLOCKY_HIP_Y 0.47, thumbs3d CROPS; recommendation variant B) and 16 blocky monsters (client/src/three/mobs/, createMob; hooks in cryptMobs3d/mineMobs3d) are saved but NOT wired. Sheets: Desktop/PocketBarrel-styletest/blocky and blocky-mobs.
