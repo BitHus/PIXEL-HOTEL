@@ -168,6 +168,7 @@ export function setupMine3d(h: Mine3dHooks) {
     // RUN 3D-4 #16: no waiter's apron in a run (it read as a pale card at the hip).
     me.setApron(false);
     me.c.hold('pickaxe');
+    me.setRunMode(true);
     newFloor(r);
     rig.setSize(innerWidth, innerHeight);
     if (!zoomed) rig.zoomBy(MINE_ZOOM);
@@ -330,6 +331,7 @@ export function setupMine3d(h: Mine3dHooks) {
     me.c.hold(null);
     me.c.gesture(null);
     me.setApron(true);
+    me.setRunMode(false);
     h.stage.scene.add(me.c.root);
     if (home) me.c.pos = { ...home };
     me.c.stop();

@@ -15,6 +15,10 @@ export class OwnAvatar3d {
   private readonly ring: THREE.Mesh;
   private look: AvatarLook;
   private aproned = true;
+  /** The tray the tavern holds (kept while a mine or crypt run hides it). */
+  private trayItems: MaterialId[] = [];
+  /** A dungeon or mine run: the tray is hidden, the arms are free (the tavern state is kept). */
+  private runMode = false;
 
   constructor(scene: THREE.Scene, look: AvatarLook, at: Point) {
     this.look = look;
@@ -66,20 +70,34 @@ export class OwnAvatar3d {
     this.c.sit(at, yaw, seatY);
   }
 
-  /** The tray in the hands: up to TRAY_MAX mugs or dishes (empty = hands free). */
+  /** The tray in the hands: up to TRAY_MAX mugs or dishes (empty = hands free). Hidden during a run (setRunMode). */
   setTray(items: readonly MaterialId[]): void {
+    this.trayItems = [...items];
     const key = items.join(',');
-    if (key === this.trayKey) return;
-    this.trayKey = key;
-    for (const child of [...this.tray.children].slice(1)) this.tray.remove(child);
-    items.forEach((item, i) => {
-      const m = itemModel(item);
-      m.scale.setScalar(0.8);
-      m.position.set((i - (items.length - 1) / 2) * 0.2, 0.03, 0);
-      this.tray.add(m);
-    });
-    this.tray.visible = items.length > 0;
-    this.c.carry(items.length > 0);
+    if (key !== this.trayKey) {
+      this.trayKey = key;
+      for (const child of [...this.tray.children].slice(1)) this.tray.remove(child);
+      items.forEach((item, i) => {
+        const m = itemModel(item);
+        m.scale.setScalar(0.8);
+        m.position.set((i - (items.length - 1) / 2) * 0.2, 0.03, 0);
+        this.tray.add(m);
+      });
+    }
+    this.applyTray();
+  }
+
+  /** A mine or crypt run: on hides the tray and frees the arms; off brings back the tavern's tray. */
+  setRunMode(on: boolean): void {
+    if (on === this.runMode) return;
+    this.runMode = on;
+    this.applyTray();
+  }
+
+  private applyTray(): void {
+    const show = !this.runMode && this.trayItems.length > 0;
+    this.tray.visible = show;
+    this.c.carry(show);
   }
 
   update(dt: number, t: number): void {
