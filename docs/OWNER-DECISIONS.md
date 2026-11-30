@@ -1,0 +1,50 @@
+# OWNER-BESLISSINGEN (30 nov 2026, 1 lijst, kort antwoord)
+
+Antwoord met het nummer + ja / nee / een getal, bv. "1 ja, 2 nee, 9 3". De manager raadt overal aan wat bij AANRADER staat.
+Volgorde: wat het meeste blokkeert eerst. Alle getallen zijn voorstellen tot jij ja zegt.
+Bron = het document met de volledige uitleg.
+
+## A. TAVERNE (K1, blokkeert de grootste stap)
+1. Menu-variatie (+1 gem per verkoop per extra gerecht boven 2, max +3) EN zitplek-comfort (+1 gezellig, +2 mooi), samen max 1/5 van de prijs? AANRADER: ja. Ontgrendelt: K1 slice 1 en 2. Bron: PLAN-TAVERN-DEEP vragen 1, 2, 4, 5.
+2. Oude veiligheidsgrens "gasten max 85% van gasten + dungeon-geld" optrekken naar 88%? AANRADER: ja (de nieuwe 45%-regel blijft). Ontgrendelt: slice 1 en 2 zonder rode balance-test. Bron: PLAN-TAVERN-DEEP vraag 3.
+3. Tavernenacht: 6 min dubbele gasten, laatste ronde, om de 20 min, GEEN extra geld? AANRADER: ja. Ontgrendelt: slice 3 (volgende vrije SAVE). Bron: PLAN-TAVERN-DEEP 6, 7; PLAN-NEXT-SLICES 1.
+4. Renown: 6 rangen zonder geldprijs, gastlimiet 8 naar 9 (rang 3) en 10 (rang 5) als telefoons soepel blijven, rangcadeaus zijn echte (later verhandelbare) items? AANRADER: ja. Ontgrendelt: slice 4 (daarna 5 en 6). Bron: PLAN-TAVERN-DEEP 8, 9, 13; PLAN-NEXT-SLICES 2.
+5. Opdrachtenbord: 3 verzoeken, geen deadline, +20%, dagcap in gems 20 / 50 / 70 per speler-niveau? AANRADER: ja, caps 20/50/70. Ontgrendelt: slice 5. Bron: PLAN-TAVERN-DEEP 10.
+6. Weekverlangens (3 weken vooruit zichtbaar, +15% op het gewilde gerecht)? AANRADER: ja. Ontgrendelt: slice 6 (geen save). Bron: PLAN-TAVERN-DEEP 11.
+7. Recepten met een vrij ingredient (5 stuks, beter ingredient = iets meer waard, geen rang nodig)? AANRADER: ja. Ontgrendelt: slice 7 (gespliceerde gewassen krijgen nut). Bron: PLAN-TAVERN-DEEP 12.
+
+## B. BEDIENING EN MONSTERS (blokkeert het aansluiten van de nieuwe mobs)
+8. Telefoon: linker zwevende stick = alleen lopen, rechterkant = alleen handelen, overal (kamers, wereld, crypt, mijn)? Tik op lege vloer loopt NIET in telefoon-liggend, WEL in staand en op PC. AANRADER: ja. Ontgrendelt: stick als standaard (voxel.html bestaat, door jou nog niet geprobeerd). Bron: PLAN-CONTROLS-MOBS 1, 2.
+9. Dodge-roll (knop / Space, 250 ms veilig) en langere waarschuwingen (900 / 650 / 450 ms) met rode vloermarkering, VOOR nieuwe monsters? AANRADER: ja. Bron: PLAN-CONTROLS-MOBS 3.
+10. Aanvalsknop richt op de dichtstbijzijnde vijand en HOUDEN herhaalt op het wapen-tempo (nu: 1 klap per tik)? AANRADER: ja, ja. Bron: PLAN-CONTROLS-MOBS 4.
+11. Geen springknop voorlopig (stapjes van 1 blok gaan vanzelf)? AANRADER: ja, tot parkour echt gebouwd wordt. Bron: PLAN-CONTROLS-MOBS 5.
+12. Monsterlijst 10 crypt + 5 mijn, eerste slice = Twin Ooze + Wickling in ronde 1 (namen en getallen mag jij wijzigen)? AANRADER: ja. Bron: PLAN-CONTROLS-MOBS 6.
+13. Blokkerige karakters: variant B (aanbevolen) en de blokkerige monsters OK om aan te sluiten? Sheets in Desktop/PocketBarrel-styletest/blocky en blocky-mobs. AANRADER: ja, B. Ontgrendelt: wiring van figuur en mobs. Bron: WORKERS-RESUME STATE en NEXT 3.
+
+## C. HUD, ICONEN, TUTORIAL (blokkeert PC-artist en coder C2)
+14. Stylelock-sheet (docs/art-sheets/ui-icons-stylelock.png) goedkeuren? AANRADER: kijk en zeg ja of wat anders. Ontgrendelt: ALLE icoon-werk (Build, Worlds, gereedschap). Bron: ICON-AUDIT, WORKERS-RESUME.
+15. EEN icoonfamilie voor HUD + gereedschap + alle 219 item-icoontjes (eerst een code-pass naar 2 px rand op 1 testsheet, PixelLab alleen als dat tegenvalt, ~320 generaties), of twee families? AANRADER: een familie via code-pass. Bron: ICON-AUDIT sectie 6.
+16. Tutorial: stappen 1-4 verplicht maar overslaanbaar, rest vrije volgorde met vaste Gids-knop; dorstige reiziger bij stap 5-6 betaalt de eerste gems; ongeveer 100 gems cadeau in totaal? AANRADER: ja, ja, ja. Bron: PLAN-HUD-TUTORIAL-REDO sectie 6, PLAN-ONE-WORLD 8.2.
+17. Details van de coder (C2): reiziger = nieuwe stap of gebeurtenis in stap 5? Startzaden voor wie 1-4 overslaat? Tellen overgeslagen stappen mee in de procentbalk (nu max 92%)? AANRADER: gebeurtenis in stap 5, ja startzaden, ja tellen mee tot 100. Bron: WORKERS-RESUME C2 QUESTIONS.
+
+## D. EEN WERELD (PLAN-ONE-WORLD, blokkeert B4 en B5)
+18. Boerderij en meer worden deel van je realm; taverne, kelder en thuis blijven kamers waar je binnenloopt (hybride)? AANRADER: ja. Bron: PLAN-ONE-WORLD 8.1.
+19. Nieuw spel begint met 0 gems en lege tas; realm start 24 x 24, land kopen met gems tot 64 x 64, 8 graven, 8 bouwen? AANRADER: ja (getallen later aan te passen). Bron: PLAN-ONE-WORLD 8.2, 8.3.
+20. Lava doet een beetje pijn; je herrijst thuis en verliest niets? AANRADER: ja. Bron: PLAN-ONE-WORLD 8.4.
+21. Camera: vaste hoek, blokken voor je weggesneden, PC rechts-slepen draait? AANRADER: ja. Bron: PLAN-ONE-WORLD 8.5.
+
+## E. ECONOMIE, SERVER, VEILIGHEID (blokkeert alles wat online is)
+22. Basiszaden-pakket: prijs als REM (omhoog bij overvloed, omlaag bij schaarste), max 5% per week, 170 tot 340 gems? AANRADER: ja, de richting. Bron: ROADMAP K5, PLAN-3D-ECONOMY.
+23. Items die je in solo-spel verdiende: later verhandelbaar of niet (saves zijn te bewerken)? AANRADER: pas verhandelbaar na de server (heruitgifte door de server), tot dan niet. Bron: ROADMAP K5, WORKERS-RESUME OWNER OPEN.
+24. Veiligheidsregels (CLAUDE.md 13) herschrijven voor spelers ontmoeten: goud voor echt geld mag niet, gelimiteerde legendaries, 13+ vinkje is geen leeftijdscontrole? AANRADER: nee op echt geld, de rest later beslissen; nu niets bouwen. Bron: ROADMAP K5 SAFETY DECISIONS.
+25. Midwinter Lights (start 15 dec): dunne versie (lantaarn-decor, 1 recept, 1 aandenken) of wachten tot volgend jaar? AANRADER: dunne versie, anders niets. Bron: RESEARCH-EVENTS, ROADMAP EVENTS.
+
+## F. KLEINE GETALLEN EN NIEUWE SLICES
+26. Inschenken: POUR_FULL_MS 1000 ms (was 1400) goed? AANRADER: ja. Bron: ROADMAP OB-1.
+27. Gasten aan de bar (BAR_GUESTS) blijven uit (config zegt uit sinds 19 nov, CLAUDE.md zegt aan)? AANRADER: laat uit, CLAUDE.md corrigeren. Bron: PLAN-TAVERN-DEEP sectie 0.
+28. Eerste speelgoedblokken: liedblok, veerkussen, bel, lantaarn, en NOOIT dobbel- of kansspel? AANRADER: ja. Ontgrendelt: blokken die iets doen. Bron: PLAN-NEXT-SLICES 3.
+29. Opslagkisten in 3 maten (12 / 24 / 48 plekken) en een zadenlade (alleen zaden, 16 soorten), alleen leeg op te pakken? AANRADER: ja. Ontgrendelt: kisten en zadenladen, voor de item-aantallen groeien. Bron: PLAN-NEXT-SLICES 4.
+30. Raadselbestelling: ongeveer 1 op 8 gasten, een foute keuze wordt gewoon tegen normale prijs geserveerd, goede keuze +25% fooi? AANRADER: ja. Ontgrendelt: GP2 raadselorders. Bron: PLAN-NEXT-SLICES 5.
+
+NIET MEER OPEN (al beslist): zaden vermenigvuldigen (optie B gebouwd, jij delegeerde), gems = dagelijks geld, alles verhandelbaar.
+Onduidelijk: "candy-meubelwaarden" (WORKERS-RESUME OWNER OPEN) staat nergens uitgewerkt; de manager vraagt het pas als het blokkeert.
