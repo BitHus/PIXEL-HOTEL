@@ -1,0 +1,259 @@
+// GUIDE V2 (C1): the 26-step 0-100 tutorial of PLAN-ONE-WORLD 3, data in shared/data/guideV2.json. Pure: the client keeps the state (device storage next to the
+// old first-ten state; NOT in the save, so no SAVE_VERSION bump) and feeds game events. The old guide.json / firstTen.ts keep working untouched.
+// Flow: steps 1 to 4 are FORCED (one at a time, in order, each skippable); then the path is FREE ORDER: a step can be done now when every step it `needs` is
+// done or skipped. A step ticks when its game `event` happens, never on a button.
+import guideV2Data from '../data/guideV2.json';
+import {
+  GUIDE_V2_FORCED_STEPS,
+  GUIDE_V2_NEXT_MAX,
+  GUIDE_V2_PERCENT_MAX,
+  GUIDE_V2_TEXT_MAX_WORDS,
+} from './config.ts';
+import type { FirstTenState } from './firstTen.ts';
+
+export type GuideV2Target =
+  | { kind: 'block'; block: string }
+  | { kind: 'cell'; where: string }
+  | { kind: 'plot'; plot: string }
+  | { kind: 'building'; building: string; object?: string }
+  | { kind: 'hudButton'; button: string };
+
+export const GUIDE_V2_TARGET_KINDS = ['block', 'cell', 'plot', 'building', 'hudButton'] as const;
+
+export interface GuideV2Step {
+  id: string;
+  /** The card line, at most GUIDE_V2_TEXT_MAX_WORDS words. */
+  text: string;
+  target: GuideV2Target;
+  /** True for the first GUIDE_V2_FORCED_STEPS steps only. */
+  force: boolean;
+  skippable: boolean;
+  /** The cumulative milestone (0-100) once this step is done; the bar adds the gap to the step before. */
+  percent: number;
+  /** Gems paid when the step ticks (null = none; OWNER OPEN). */
+  gift: number | null;
+  /** The line of the hint button. */
+  hint: string;
+  /** Step ids that must be done or skipped before this step can be done now. */
+  needs: string[];
+  /** The game event that ticks this step. */
+  event: string;
+}
+
+export interface GuideV2State {
+  /** False = never shown, finished, or an old save whose tutorial is done. */
+  active: boolean;
+  /** An old save with the tutorial done or skipped: stays done (percent 100, never shown again). */
+  legacyDone: boolean;
+  /** Step ids ticked by their event. */
+  done: string[];
+  /** Step ids skipped (resolved, but no percent and no gift). */
+  skipped: string[];
+}
+
+export interface GuideV2Next {
+  step: GuideV2Step;
+  canDoNow: boolean;
+}
+
+export type GuideV2Phase = 'forced' | 'free' | 'off';
+
+// ---------- data ----------
+
+/** The problems of a step list (empty = valid). The data file is checked by the tests and again at load. */
+export function validateGuideV2(raw: unknown): string[] {
+  const err: string[] = [];
+  if (!Array.isArray(raw) || raw.length === 0) return ['steps is not a list'];
+  const seen = new Set<string>();
+  let lastPercent = 0;
+  raw.forEach((s: Record<string, unknown>, i) => {
+    const at = `step ${i + 1} (${String(s?.id)})`;
+    if (typeof s !== 'object' || s === null) {
+      err.push(`${at}: not an object`);
+      return;
+    }
+    if (typeof s.id !== 'string' || s.id === '' || seen.has(s.id)) err.push(`${at}: id missing or duplicate`);
+    if (typeof s.text !== 'string' || s.text.trim() === '') err.push(`${at}: text missing`);
+    else if (s.text.trim().split(/\s+/).length > GUIDE_V2_TEXT_MAX_WORDS) err.push(`${at}: text over ${GUIDE_V2_TEXT_MAX_WORDS} words`);
+    if (typeof s.hint !== 'string' || s.hint.trim() === '') err.push(`${at}: hint missing`);
+    if (typeof s.event !== 'string' || s.event === '') err.push(`${at}: event missing`);
+    const t = s.target as Record<string, unknown> | undefined;
+    const need: Record<string, string> = { block: 'block', cell: 'where', plot: 'plot', building: 'building', hudButton: 'button' };
+    if (!t || typeof t.kind !== 'string' || !(t.kind in need)) err.push(`${at}: bad target kind`);
+    else if (typeof t[need[t.kind]] !== 'string' || t[need[t.kind]] === '') err.push(`${at}: target needs ${need[t.kind]}`);
+    const forced = i < GUIDE_V2_FORCED_STEPS;
+    if (s.force !== forced) err.push(`${at}: force must be ${forced}`);
+    if (typeof s.skippable !== 'boolean') err.push(`${at}: skippable missing`);
+    else if (forced && !s.skippable) err.push(`${at}: forced steps must be skippable`);
+    if (typeof s.percent !== 'number' || s.percent <= lastPercent || s.percent > GUIDE_V2_PERCENT_MAX) err.push(`${at}: percent must rise and stay at most ${GUIDE_V2_PERCENT_MAX}`);
+    else lastPercent = s.percent;
+    if (s.gift !== null && !(typeof s.gift === 'number' && Number.isInteger(s.gift) && s.gift > 0)) err.push(`${at}: gift must be null or a positive whole number`);
+    if (!Array.isArray(s.needs)) err.push(`${at}: needs missing`);
+    else for (const n of s.needs) if (typeof n !== 'string' || !seen.has(n)) err.push(`${at}: needs "${String(n)}" is not an earlier step`);
+    if (typeof s.id === 'string') seen.add(s.id);
+  });
+  if (lastPercent !== GUIDE_V2_PERCENT_MAX) err.push(`the last percent must be ${GUIDE_V2_PERCENT_MAX}`);
+  return err;
+}
+
+/** Validates and returns the steps; throws on an invalid file (a data bug, caught by the tests). */
+export function loadGuideV2(raw: unknown): readonly GuideV2Step[] {
+  const errors = validateGuideV2(raw);
+  if (errors.length > 0) throw new Error(`guideV2.json: ${errors.join('; ')}`);
+  return raw as GuideV2Step[];
+}
+
+export const GUIDE_V2_STEPS: readonly GuideV2Step[] = loadGuideV2(guideV2Data.steps);
+export const GUIDE_V2_IDS: readonly string[] = GUIDE_V2_STEPS.map((s) => s.id);
+
+export function guideV2Step(id: string): GuideV2Step | undefined {
+  return GUIDE_V2_STEPS.find((s) => s.id === id);
+}
+
+// ---------- state ----------
+
+export const GUIDE_V2_NEW: GuideV2State = { active: true, legacyDone: false, done: [], skipped: [] };
+export const GUIDE_V2_OFF: GuideV2State = { active: false, legacyDone: false, done: [], skipped: [] };
+export const GUIDE_V2_LEGACY_DONE: GuideV2State = { active: false, legacyDone: true, done: [], skipped: [] };
+
+/**
+ * Old-save mapping. The old first-ten state (guide.json) was finished or skipped (active false) = the new guide stays done (never shown, bar 100). An old tutorial
+ * still running, or no old state at all (a new game), starts the new guide fresh.
+ */
+export function guideV2FromOld(old: FirstTenState | null): GuideV2State {
+  if (old && !old.active) return { ...GUIDE_V2_LEGACY_DONE };
+  return { ...GUIDE_V2_NEW, done: [], skipped: [] };
+}
+
+/** The stored text (JSON of a GuideV2State) back to a state; nothing stored or unreadable = map from the old state. Unknown step ids are dropped. */
+export function parseGuideV2(text: string | null, old: FirstTenState | null): GuideV2State {
+  if (text === null) return guideV2FromOld(old);
+  try {
+    const o = JSON.parse(text) as Record<string, unknown>;
+    if (typeof o !== 'object' || o === null) return guideV2FromOld(old);
+    const list = (v: unknown): string[] => (Array.isArray(v) ? GUIDE_V2_IDS.filter((k) => v.includes(k)) : []);
+    return { active: o.active === true, legacyDone: o.legacyDone === true, done: list(o.done), skipped: list(o.skipped) };
+  } catch {
+    return guideV2FromOld(old);
+  }
+}
+
+export function serializeGuideV2(s: GuideV2State): string {
+  return JSON.stringify(s);
+}
+
+// ---------- rules ----------
+
+/** Done or skipped. */
+export function isResolved(s: GuideV2State, id: string): boolean {
+  return s.done.includes(id) || s.skipped.includes(id);
+}
+
+/** The step that is forced right now (the first forced step not resolved), or null when the forced phase is over. */
+export function forcedCurrent(s: GuideV2State): GuideV2Step | null {
+  if (!s.active) return null;
+  return GUIDE_V2_STEPS.find((st) => st.force && !isResolved(s, st.id)) ?? null;
+}
+
+export function guideV2Phase(s: GuideV2State): GuideV2Phase {
+  if (!s.active) return 'off';
+  return forcedCurrent(s) ? 'forced' : 'free';
+}
+
+/** Can this step be done right now? Not resolved, every `needs` resolved, and in the forced phase only the forced step in turn. */
+export function canDoNow(s: GuideV2State, id: string): boolean {
+  if (!s.active) return false;
+  const st = guideV2Step(id);
+  if (!st || isResolved(s, id)) return false;
+  const forced = forcedCurrent(s);
+  if (forced) return forced.id === id;
+  return st.needs.every((n) => isResolved(s, n));
+}
+
+/** True when at least one step can be done now (the dot on the Guide button). */
+export function hasDoableStep(s: GuideV2State): boolean {
+  return GUIDE_V2_STEPS.some((st) => canDoNow(s, st.id));
+}
+
+/**
+ * The steps to show, at most GUIDE_V2_NEXT_MAX. Forced phase: only the current forced step. Free phase: unresolved steps in path order, those that can be done
+ * now first (flagged), then the ones still waiting for a step they need.
+ */
+export function nextSteps(s: GuideV2State, max: number = GUIDE_V2_NEXT_MAX): GuideV2Next[] {
+  if (!s.active) return [];
+  const forced = forcedCurrent(s);
+  if (forced) return [{ step: forced, canDoNow: true }];
+  const open = GUIDE_V2_STEPS.filter((st) => !isResolved(s, st.id)).map((step) => ({ step, canDoNow: canDoNow(s, step.id) }));
+  return [...open.filter((n) => n.canDoNow), ...open.filter((n) => !n.canDoNow)].slice(0, max);
+}
+
+/** The step to highlight now: the forced one, else the first that can be done; null when none. */
+export function currentStep(s: GuideV2State): GuideV2Step | null {
+  const first = nextSteps(s, 1)[0];
+  return first && first.canDoNow ? first.step : null;
+}
+
+/** The bar, 0 to 100: the sum of the weights (gap to the step before) of the DONE steps. Skipped steps add nothing; a done-for-good old save shows 100. */
+export function guideV2Percent(s: GuideV2State): number {
+  if (s.legacyDone) return GUIDE_V2_PERCENT_MAX;
+  let prev = 0;
+  let sum = 0;
+  for (const st of GUIDE_V2_STEPS) {
+    if (s.done.includes(st.id)) sum += st.percent - prev;
+    prev = st.percent;
+  }
+  return sum;
+}
+
+export interface GuideV2TickResult {
+  state: GuideV2State;
+  /** Step ids that ticked by this event. */
+  ticked: string[];
+  /** Gems to pay for them (through the ledger, by the client). */
+  gems: number;
+}
+
+/** A game event arrives. Steps with that event tick when they can be done now (forced phase: only the forced step in turn). Anything else changes nothing. */
+export function tickGuideV2(s: GuideV2State, event: string): GuideV2TickResult {
+  const none: GuideV2TickResult = { state: s, ticked: [], gems: 0 };
+  if (!s.active) return none;
+  const hit = GUIDE_V2_STEPS.filter((st) => st.event === event && canDoNow(s, st.id));
+  if (hit.length === 0) return none;
+  const done = GUIDE_V2_IDS.filter((id) => s.done.includes(id) || hit.some((h) => h.id === id));
+  return finish({ ...s, done }, hit.map((h) => h.id), hit.reduce((n, h) => n + (h.gift ?? 0), 0));
+}
+
+/** The state only (see tickGuideV2 for the ticked ids and the gift). */
+export function tick(s: GuideV2State, event: string): GuideV2State {
+  return tickGuideV2(s, event).state;
+}
+
+/** Skip one step: it must be skippable, not resolved and the one that can be done now. Resolved with no percent and no gift. */
+export function skip(s: GuideV2State, id: string): GuideV2State {
+  const st = guideV2Step(id);
+  if (!s.active || !st || !st.skippable || !canDoNow(s, id)) return s;
+  return finish({ ...s, skipped: GUIDE_V2_IDS.filter((k) => k === id || s.skipped.includes(k)) }).state;
+}
+
+/** The long tap on Skip: every unresolved forced step is skipped at once (the free phase starts). */
+export function skipForced(s: GuideV2State): GuideV2State {
+  if (!s.active) return s;
+  const forced = GUIDE_V2_STEPS.filter((st) => st.force && st.skippable && !isResolved(s, st.id));
+  if (forced.length === 0) return s;
+  return finish({ ...s, skipped: GUIDE_V2_IDS.filter((k) => s.skipped.includes(k) || forced.some((f) => f.id === k)) }).state;
+}
+
+/** Every step resolved = the guide ends by itself. */
+export function guideV2Finished(s: GuideV2State): boolean {
+  return GUIDE_V2_STEPS.every((st) => isResolved(s, st.id));
+}
+
+/** The hint button's line for a step ('' for an unknown id). */
+export function guideV2Hint(id: string): string {
+  return guideV2Step(id)?.hint ?? '';
+}
+
+function finish(s: GuideV2State, ticked: string[] = [], gems = 0): GuideV2TickResult {
+  const state = guideV2Finished(s) ? { ...s, active: false } : s;
+  return { state, ticked, gems };
+}
