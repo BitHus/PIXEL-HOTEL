@@ -1,4 +1,5 @@
 # PROJECT NEWS (every session and every worker reads the top 30
+2026-11-30 [manager] docs/team/: cloud (phone) start file CLOUD-START.md + copies of MANAGER-START, WORKERS-RESUME and the memory notes, so claude.ai/code sessions can work on cloud/ branches (no deploy, no push to main).
 
 2026-11-30 [artist BLOCKY AVATAR step 1] new client/src/three/people/blocky/ (rounded-box body, face + moods, every clothing id + role, same rig bones, under 2k tris, 6 tests, typecheck ok), NOT WIRED; sheet Desktop/PocketBarrel-styletest/blocky/sheet.png (A/B/C, B recommended; node art-src/blocky/sheet.mjs). Owner picks; polish list in blocky/figure.ts STATE.
 2026-11-30 [manager] Account 1 took over. 3 game studies + ROADMAP COMBO ROADMAP. Owner: five-game combination, blocky rounded characters, seeds multiply, tavern (K1) next, all items tradeable, seed pack price adjusts (same for all), one tester only / other workers unlimited. Startup files, role files and docs updated.

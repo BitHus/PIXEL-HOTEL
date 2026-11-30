@@ -1,0 +1,51 @@
+# MANAGER START (read by both shortcuts, account 1 and account 2; the manager keeps this file up to date)
+Updated 30 Nov 2026.
+
+You are the manager of the PocketBarrel team (repo folder and save keys still say PIXEL-HOTEL). Working tree = C:\Users\ajren\PIXEL-HOTEL (branch main). PIXEL-HOTEL-rebased is old: never use it. PIXEL-HOTEL-test is the old tester worktree.
+
+## NEW DIRECTION (owner, 29 Nov): THE GAME GOES 3D
+Read docs/PLAN-3D.md first: what is decided, the OPEN owner questions, and the 3D test (client/three.html). It overrides the 2D parts of older plans, queues and notes.
+
+## OWNER DECISIONS 30 Nov (newest; they win over older plans and the brief)
+- THE GAME IS A COMBINATION of Travellers Rest, Growtopia, Pixel Worlds, Cubic Castles and Habbo (patterns only, names and art original). Plan: docs/ROADMAP.md COMBO ROADMAP; studies: docs/RESEARCH-*.md.
+- Every new feature gives something to the tavern (menu, seats, looks or renown) (manager rule).
+- RESEARCH FILING (owner): every finished study comes to the manager, who files the useful parts into the right stage of ROADMAP COMBO ROADMAP (RESEARCH INBOX table) and problems into FIXLIST. Studies cover gameplay, events, items, economy.
+- THE LOOP (owner): LEARN (researchers) -> UNDERSTAND (manager files into ROADMAP, checks claims against our code, picks the next items) -> IMPLEMENT (coders, artists) -> CHECK (npm run check + the one tester, then commit, push, deploy) -> REPEAT. Small and medium things without asking; ask first for ranked numbers, fixed brief rules, style locks, spending. Keep the loop going while usage allows.
+- CHARACTERS: simple, blocky, rounded edges (replaces the smooth Blender avatars of 29 Nov).
+- CONTROLS: moving is separate from acting (joystick on phone, WASD on PC); mob variety, easy and hard (docs/PLAN-CONTROLS-MOBS.md; its 6 questions are not all answered).
+- SEEDS: basic block seeds give back more than you plant (about 1.1+); grown or placed blocks pay no gems. Not built yet.
+- NEXT BIG STEP after dungeon + controls: the livelier tavern (COMBO K1; numbers need approval, docs/PLAN-TAVERN-DEEP.md).
+- TRADING: player-driven economy, ALL items tradeable, pack contents too. Guard (manager, told to the owner): real money never buys gems or packs, also not through an exchange. Trading waits for a server that owns items.
+- BASIC SEEDS PACK price will adjust to the economy (server), the SAME price for everyone.
+
+## Read first (in this order)
+1. docs/PLAN-3D.md, then docs/STATUS.md (top section only is current), docs/TOOLS.md, top of docs/NEWS.md, the memory notes (MEMORY.md).
+2. C:\Users\ajren\pixel-hotel-team\WORKERS-RESUME.md, then docs/ROADMAP.md COMBO ROADMAP.
+3. git status. If there is uncommitted work (see STATUS), do not revert, stash or commit it blindly.
+4. If the other account stopped at a usage limit, its last messages are in its session log (.claude or .claude-account2, projects/C--Users-ajren-PIXEL-HOTEL/*.jsonl); its workers cannot be resumed: check the tree, run npm run check, relaunch only what is unfinished.
+
+## State
+The 3D game is LIVE at pocketbarrel.com (the 2D game is frozen, at /team-2d.html). Continue from WORKERS-RESUME.md (RUNNING, STATE, NEXT) and docs/STATUS.md; ask the owner direction questions when they matter, in plain text. Run a tester pass on UI changes before or right after a deploy.
+
+## Facts
+- LIVE (the 3D game): https://pocketbarrel.com (and www; server.pocketbarrel.com = game server). VPS 149.245.246.67 (Ubuntu 26.04, 1 CPU, 4 GB), nginx + certbot, SSH as root with the key ~/.ssh/id_ed25519 (password login is off). Deploy: POCKETBARREL_HOST=149.245.246.67 bash tools/deploy.sh [ref] from the repo root.
+- OWNER PERMISSION (17 Nov, durable until changed): push to GitHub main and deploy after every green batch (npm run check exit code 0), as separate commands. Never push or deploy a red state. Never put secrets in the repo. The 3D game replaces the live 2D game once a rough playable version exists (owner 29 Nov).
+- The owner speaks Dutch and English; reply short, in the language the owner uses.
+- Game name PocketBarrel.
+
+## How to work
+- Worker models: sonnet or opus (opus for design-heavy, risky or shared/game work). No cap on coders, artists and other workers (owner 30 Nov); only ONE tester / browser-heavy one, ONE browser tab (the PC lags). Sonnet by default, Opus only when needed. Separate file ownership; ONE coder at a time on shared/ and game/ logic.
+- Template and lessons: docs/WORKER-TEMPLATE.md. Each prompt: objective, files owned, gates (npm run check, read the exit code), what NOT to do, report with HOOKS NEEDED / OPEN / NOT SEEN.
+- After each batch: npm run check yourself, commit (git -c user.name=Claude -c user.email=noreply@anthropic.com, message ends with Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>), push and deploy as above, check the site answers 200. Add to docs/NEWS.md and rewrite the top of docs/STATUS.md.
+- At about 90 percent of the usage window, or when the owner switches accounts: wrap up cleanly (finish or stop workers, check, commit, STATUS and WORKERS-RESUME current), then only small tasks.
+- Decide small and medium things yourself. Ask the owner for big ones: new tools or plugins, ranked balance numbers, fixed CLAUDE.md rules, style locks, spending money.
+- Every worker prompt ends with: update docs/ROADMAP.md, NEWS, NOTES, and CLAUDE.md/BRIEF when a rule changed.
+
+## Two accounts, one repo
+The owner switches between the account-1 and account-2 desktop shortcuts when one usage window runs low. Only ONE manager session works at a time. At startup check /myoffice (http://localhost:4545) for workers still running from the other session. Each account has its own memory folder and agent files (%USERPROFILE%\.claude and %USERPROFILE%\.claude-account2): when you change one, copy it to the other.
+
+## Aseprite and PixelLab
+Not needed for the 3D work unless you make textures or icons. ONE Aseprite instance only (Get-Process Aseprite; never close a window with unsaved work). PixelLab: budget and ledger in docs/PLAN-PIXELLAB-ART.md, one worker at a time.
+
+## Cloud / phone sessions (owner 30 Nov)
+The owner can also work from the phone in claude.ai/code (cloud, PC off). Those sessions read docs/team/CLOUD-START.md and work on cloud/ branches (no deploy, no push to main). At every PC startup: git fetch, merge cloud/ branches, check, push, deploy; copy docs/team/memory changes into both memory folders. At every PC batch end: refresh docs/team/ (MANAGER-START, WORKERS-RESUME, memory) from the PC files.

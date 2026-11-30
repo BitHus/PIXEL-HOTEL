@@ -1,0 +1,21 @@
+- [art direction medieval](art-direction-medieval.md) — Owner wants a strongly medieval pixel look (Travellers Rest style) for characters, hats, furniture and props
+- [art no squeeze](art-no-squeeze.md) — Never squeeze/stretch sprites to fit; regenerate at the right size instead
+- [auto minor actions](auto-minor-actions.md) — Owner OK (17 Nov) to automate low-importance actions, e.g. guests pay automatically after being served
+- [game goes 3d](game-goes-3d.md) — Owner 29 Nov 2026: PocketBarrel goes 3D; 2D frozen, 3D replaces it once a rough version is playable; see docs/PLAN-3D.md
+- [game values vibes fun](game-values-vibes-fun.md) — Owner judges a good game by vibes and fun; use it to rank roadmap work
+- [owner growtopia likes](owner-growtopia-likes.md) — Owner liked trading, parkour, building, splicing, showing off and breaking in Growtopia
+- [push and deploy](push-and-deploy.md) — Durable owner permission: push main and deploy after every green batch; never a red state
+- [smooth feel requirement](smooth-feel-requirement.md) — Owner wants everything to feel smooth (movement, input, camera, UI animations, dungeon)
+- [usage 90 rule](usage-90-rule.md) — At about 90% of the usage window (before the reset) wrap up big work, merge and push, then do only small tasks
+- [worker rules](worker-rules.md) — Workers: no cap on coders/artists (owner 29 Nov), only ONE tester/browser-heavy worker, lean usage
+- [blender headless ok](blender-headless-ok.md) — Owner OK 29 Nov: Blender headless scripts for connected 3D characters
+- [economy gems and gold](economy-gems-gold.md) — gems earn-and-spend, gold rare trade money; balance proposal waits for OK
+- [clean ui growtopia](clean-ui-growtopia.md) — Owner 30 Nov: clean 3D HUD like Pixel Worlds/Growtopia, no camera turn buttons
+- [one world direction](one-world-direction.md) — Owner 30 Nov: one game/economy, minimal block start, tutorial 0-100, Cubic Castles style block world
+- [controls split + mobs](controls-split-mobs.md) — Owner 30 Nov: joystick/WASD moving separate from acting; mob variety, easy+hard enemies
+- [combo of games](combo-of-games.md) — Owner 30 Nov: a combination of Growtopia, Pixel Worlds, Cubic Castles, Travellers Rest, Habbo
+- [blocky rounded characters](blocky-rounded-characters.md) — Owner 30 Nov: simple blocky 3D characters with rounded edges
+- [cheap models first](cheap-models-first.md) — Sonnet workers by default, Opus only when needed
+- [items tradeable](items-tradeable.md) — Owner 30 Nov: player-driven economy, all items tradeable (packs too); seeds multiply; tavern depth next
+- [research filing rule](research-filing-rule.md) — After every study, file the useful parts into the right ROADMAP stage
+- [work loop](work-loop.md) — Keep looping: learn, understand, implement, check, repeat
