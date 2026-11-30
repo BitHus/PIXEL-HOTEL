@@ -1,5 +1,5 @@
 // STATE (30 Nov, artist): DONE = 16 models (11 crypt incl. Bone King, 5 mine), elite look, idle / move / wind-up / hurt / death / hidden /
-// dazed poses, tests, Blender sheets (art-src/mobs/). OPEN = NOT WIRED into the crypt or mine, never seen in the three.js renderer;
+// dazed poses, tests, Blender sheets (art-src/mobs/). WIRED into the crypt and mine (30 Nov, mobs/wire.ts BLOCKY_MOBS, false = old chunky models); seen in the three.js renderer;
 // no Gravewarden or Bone King phase 2 look yet. Sheets: export.ts, then render.py (Blender), then sheet.mjs.
 // createMob(kind, opts): the one way to make a mob. update(pose) is pure: every joint goes back to rest, the kind poses it, then the
 // shared layers go on top: the wind-up flash, the hurt flash and squash, the dazed stars, the elite embers, the death fade-out.

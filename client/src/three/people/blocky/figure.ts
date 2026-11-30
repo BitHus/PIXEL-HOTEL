@@ -8,7 +8,7 @@
 // The blocky figure: a Look (people/look3d.ts, the same one the game uses today) as one baked skinned geometry, cached per
 // look and proportion. Same contract as people/figure3d.ts (figureOf / partsMissing), so character.ts only swaps imports.
 // A missing part id is never silently swapped: blockyPartsMissing() lists it and the figure warns once.
-// NOT WIRED IN YET (docs: the artist's blocky step 1).
+// WIRED IN (30 Nov, Q13): character.ts uses it behind BLOCKY_CHARACTERS (blocky/flag.ts; false = the old Blender body).
 import type * as THREE from 'three';
 import { fixedColors, lookKey, type Look } from '../look3d.ts';
 import { BlockyBuilder } from './builder.ts';

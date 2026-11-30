@@ -2,7 +2,9 @@
 // squash when hit, a poof when killed), the ground drops (OB-8 run.drops: a chunk of the item's colour on a rank ring, the pop arc from
 // shared popHeight, flying into the avatar on pickup) and the gem piles. Draws only: positions come from the run (shared/ rules).
 import * as THREE from 'three';
-import { DUNGEON_BLOCK, getMaterialType, PALETTE, popHeight, RANK_COLORS, type DungeonRun, type Enemy, type Rank } from '@pixel-hotel/shared';
+import { DUNGEON_BLOCK, getMaterialType, PALETTE, popHeight, RANK_COLORS, windupProgressOf, type DungeonRun, type Enemy, type Rank } from '@pixel-hotel/shared';
+import { createMob, type Mob } from '../mobs/createMob.ts';
+import { BLOCKY_MOBS, livePose, MOB_DEATH_S, mobKindOf, type DyingMob } from '../mobs/wire.ts';
 import { createWindTell, knockOffset, type WindTell } from '../crypt/runFeel3d.ts';
 import { pushOut } from '../crypt/tickTrail.ts';
 import type { MobDraw } from '../crypt/cryptMobs3d.ts';
@@ -22,6 +24,8 @@ interface MobView {
   tell: WindTell;
   kx: number;
   kz: number;
+  /** The blocky mob (BLOCKY_MOBS): it poses the enemy itself, the old squash / flash code is skipped. */
+  mob?: Mob;
 }
 
 interface DropView {
@@ -104,6 +108,7 @@ export class MineMobs3d {
   private readonly drops = new Map<number, DropView>();
   private readonly gems = new Map<number, THREE.Object3D>();
   private readonly poofs: { mesh: THREE.Mesh; age: number }[] = [];
+  private readonly dying: DyingMob[] = [];
   private now = 0;
 
   constructor(parent: THREE.Object3D) {
@@ -115,6 +120,9 @@ export class MineMobs3d {
     for (const v of this.mobs.values()) this.group.remove(v.root);
     for (const v of this.drops.values()) this.group.remove(v.root);
     for (const g of this.gems.values()) this.group.remove(g);
+    for (const v of this.mobs.values()) v.mob?.dispose();
+    for (const d of this.dying) d.mob.dispose();
+    this.dying.length = 0;
     this.mobs.clear();
     this.drops.clear();
     this.gems.clear();
@@ -139,7 +147,8 @@ export class MineMobs3d {
     mesh.position.set(v.x, 0.4, v.z);
     this.group.add(mesh);
     this.poofs.push({ mesh, age: 0 });
-    this.group.remove(v.root);
+    if (v.mob) this.dying.push({ mob: v.mob, age: 0 });
+    else this.group.remove(v.root);
     this.mobs.delete(id);
   }
 
@@ -150,7 +159,7 @@ export class MineMobs3d {
     for (const e of run.enemies) {
       const v = this.mobs.get(e.id);
       if (!v?.root.visible || !seen.has(Math.floor(e.y / U) * run.map.cols + Math.floor(e.x / U))) continue;
-      const s = toScreen(new THREE.Vector3(v.x, v.kind === 'bat' ? 0.9 : 0.3, v.z));
+      const s = toScreen(new THREE.Vector3(v.x, v.mob ? Math.min(v.mob.height * 0.5, 0.9) : v.kind === 'bat' ? 0.9 : 0.3, v.z));
       const d = Math.hypot(s.x - at.x, s.y - at.y);
       if (d < bestD) {
         bestD = d;
@@ -176,10 +185,13 @@ export class MineMobs3d {
       alive.add(e.id);
       let v = this.mobs.get(e.id);
       if (!v) {
-        const m = e.kind === 'bat' ? batModel() : slimeModel();
+        const mob = BLOCKY_MOBS ? createMob(mobKindOf(e, true), { seed: e.id }) : undefined;
+        const m = mob
+          ? { root: mob.root, body: new THREE.Group() as THREE.Object3D, wings: [] as THREE.Object3D[], flashMat: new THREE.MeshStandardMaterial() }
+          : e.kind === 'bat' ? batModel() : slimeModel();
         const tell = createWindTell(m.body);
         m.root.add(tell.ground);
-        v = { ...m, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, tell, kx: 0, kz: 0 };
+        v = { ...m, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, tell, kx: 0, kz: 0, mob };
         this.mobs.set(e.id, v);
         this.group.add(v.root);
       }
@@ -192,6 +204,7 @@ export class MineMobs3d {
       const kk = lp ? 1 : k;
       v.x += dx * kk;
       v.z += dz * kk;
+      const speed = dtS > 0 ? Math.hypot(dx * kk, dz * kk) / dtS : 0;
       if (Math.hypot(dx, dz) > 0.004) v.root.rotation.y = Math.atan2(dx, dz);
       // Draw-only: never inside the avatar (a bat flies over it), and the knockback after a hit.
       const sep = v.kind === 'bat' ? { x: v.x, z: v.z } : pushOut(v.x, v.z, avatar.x, avatar.z, 0.55);
@@ -199,6 +212,10 @@ export class MineMobs3d {
       v.root.position.set(sep.x + kb.x, 0, sep.z + kb.z);
       v.root.visible = lit.has(Math.floor(e.y / U) * cols + Math.floor(e.x / U));
       v.tell.update(v.root.visible ? e.windupMs : 0, t);
+      if (v.mob) {
+        v.mob.update(livePose(t, windupProgressOf(run, e), t - v.hitAt, speed));
+        continue;
+      }
       // The wind-up flashes white (the tell to step away); a hit squashes it.
       const wind = e.windupMs > 0;
       v.flashMat.emissive.setScalar(wind ? 0.6 + 0.4 * Math.sin(t * 40) : 0);
@@ -262,6 +279,15 @@ export class MineMobs3d {
       if (gemsHere.has(id)) continue;
       this.group.remove(m);
       this.gems.delete(id);
+    }
+    for (let i = this.dying.length - 1; i >= 0; i--) {
+      const d = this.dying[i]!;
+      d.age += dtS;
+      d.mob.update({ t, death: Math.min(1, d.age / MOB_DEATH_S) });
+      if (d.age >= MOB_DEATH_S) {
+        d.mob.dispose();
+        this.dying.splice(i, 1);
+      }
     }
     for (let i = this.poofs.length - 1; i >= 0; i--) {
       const p = this.poofs[i]!;

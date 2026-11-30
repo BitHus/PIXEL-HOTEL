@@ -11,6 +11,8 @@ import { heldModel } from './people/held3d.ts';
 import type { HeldId, Look } from './people/look3d.ts';
 import { faceFor, gestureBlend, JOINTS, poseFor, STRIDE_PX, type BodyState, type Gesture, type JointName, type Mood, type Pose } from './people/pose3d.ts';
 import { BONE_INDEX, HIP_Y, skinnedFigure, type BoneName } from './people/rig3d.ts';
+import { BLOCKY_BROW_Y, BLOCKY_HIP_Y, blockyFigureOf, blockySkinnedFigure } from './people/blocky/figure.ts';
+import { BLOCKY_CHARACTERS } from './people/blocky/flag.ts';
 
 export type { Look } from './people/look3d.ts';
 export type { Gesture, Mood } from './people/pose3d.ts';
@@ -65,8 +67,8 @@ export class Character {
   setLook(look: Look): void {
     this.look = look;
     if (this.mesh) this.root.remove(this.mesh);
-    const { geo, mats } = figureOf(look);
-    const { mesh, bones } = skinnedFigure(geo, mats);
+    const { geo, mats } = BLOCKY_CHARACTERS ? blockyFigureOf(look) : figureOf(look);
+    const { mesh, bones } = BLOCKY_CHARACTERS ? blockySkinnedFigure(geo, mats) : skinnedFigure(geo, mats);
     this.mesh = mesh;
     this.bones = bones;
     this.root.add(mesh);
@@ -212,7 +214,7 @@ export class Character {
       this.bone(n as JointName).rotation.set(a.x, a.y, a.z);
     }
     // Hip height: standing, seated on a seat, or lying on a bed (the middle of the body on `pos`).
-    let hipY = HIP_Y + target.hip.y;
+    let hipY = (BLOCKY_CHARACTERS ? BLOCKY_HIP_Y : HIP_Y) + target.hip.y;
     let hipZ = 0;
     if (this.state === 'sit') hipY = this.seatY + 0.07;
     if (this.state === 'lie') {
@@ -242,7 +244,7 @@ export class Character {
     for (const [n, m] of [['mouth', 'flat'], ['mouthSmile', 'smile'], ['mouthO', 'o'], ['mouthSad', 'sad']] as const) this.bone(n).scale.setScalar(f.mouth === m ? 1 : 0.0001);
     this.bone('browL').rotation.z = -f.brow;
     this.bone('browR').rotation.z = f.brow;
-    this.bone('browL').position.y = 0.36 + f.browY;
-    this.bone('browR').position.y = 0.36 + f.browY;
+    this.bone('browL').position.y = (BLOCKY_CHARACTERS ? BLOCKY_BROW_Y : 0.36) + f.browY;
+    this.bone('browR').position.y = (BLOCKY_CHARACTERS ? BLOCKY_BROW_Y : 0.36) + f.browY;
   }
 }

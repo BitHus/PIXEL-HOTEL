@@ -9,10 +9,10 @@ export type Crop = 'head' | 'body' | 'legs' | 'full';
 
 /** Centre height and view height (units) per crop. */
 const CROPS: Record<Crop, { y: number; h: number }> = {
-  head: { y: 1.3, h: 0.95 },
-  body: { y: 0.82, h: 0.95 },
-  legs: { y: 0.36, h: 0.85 },
-  full: { y: 0.86, h: 2 },
+  head: { y: 1.18, h: 0.9 },
+  body: { y: 0.74, h: 0.95 },
+  legs: { y: 0.3, h: 0.8 },
+  full: { y: 0.78, h: 1.8 },
 };
 const SIZE = 96;
 

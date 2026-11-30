@@ -3,8 +3,10 @@
 // health bar once hurt; ground drops (OB-8 run.drops: pop arc from shared popHeight, bob, magnet, then a fly into the avatar) and gem
 // piles. Draws only: positions and states come from the run (shared/ rules).
 import * as THREE from 'three';
-import { DUNGEON_BLOCK, popHeight, type DungeonRun, type Enemy } from '@pixel-hotel/shared';
+import { DUNGEON_BLOCK, popHeight, windupProgressOf, type DungeonRun, type Enemy } from '@pixel-hotel/shared';
 import { mat } from '../kit.ts';
+import { createMob, type Mob } from '../mobs/createMob.ts';
+import { BLOCKY_MOBS, livePose, MOB_DEATH_S, mobKindOf, type DyingMob } from '../mobs/wire.ts';
 import { buildDrop, buildEnemy, buildHealthBar } from './cryptModels.ts';
 import { createWindTell, knockOffset, type WindTell } from './runFeel3d.ts';
 import { pushOut } from './tickTrail.ts';
@@ -38,6 +40,8 @@ interface MobView {
   /** Knockback direction (unit, away from the avatar). */
   kx: number;
   kz: number;
+  /** The blocky mob (BLOCKY_MOBS): it poses the enemy itself, the old squash / flash code is skipped. */
+  mob?: Mob;
 }
 
 interface DropView {
@@ -53,6 +57,7 @@ export class CryptMobs3d {
   private readonly drops = new Map<number, DropView>();
   private readonly gems = new Map<number, THREE.Object3D>();
   private readonly poofs: { mesh: THREE.Mesh; age: number }[] = [];
+  private readonly dying: DyingMob[] = [];
   private now = 0;
 
   constructor(parent: THREE.Object3D) {
@@ -64,6 +69,9 @@ export class CryptMobs3d {
     for (const v of this.drops.values()) this.group.remove(v.root);
     for (const g of this.gems.values()) this.group.remove(g);
     for (const p of this.poofs) this.group.remove(p.mesh);
+    for (const v of this.mobs.values()) v.mob?.dispose();
+    for (const d of this.dying) d.mob.dispose();
+    this.dying.length = 0;
     this.mobs.clear();
     this.drops.clear();
     this.gems.clear();
@@ -89,7 +97,8 @@ export class CryptMobs3d {
     mesh.position.set(v.x, 0.4, v.z);
     this.group.add(mesh);
     this.poofs.push({ mesh, age: 0 });
-    this.group.remove(v.root);
+    if (v.mob) this.dying.push({ mob: v.mob, age: 0 });
+    else this.group.remove(v.root);
     this.mobs.delete(id);
   }
 
@@ -134,20 +143,24 @@ export class CryptMobs3d {
       alive.add(e.id);
       let v = this.mobs.get(e.id);
       if (!v) {
-        const root = buildEnemy(e.kind, e.mimic);
-        const body = root.getObjectByName('body')!;
+        const mob = BLOCKY_MOBS ? createMob(mobKindOf(e, false), { seed: e.id }) : undefined;
+        const root = mob ? mob.root : buildEnemy(e.kind, e.mimic);
+        // The wind-up ring needs a body to outline: the blocky mob has its own flash, so the ring gets an empty group.
+        const body = mob ? new THREE.Group() : root.getObjectByName('body')!;
         const mats: THREE.MeshStandardMaterial[] = [];
-        root.traverse((o) => {
-          if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) mats.push(o.material);
-        });
+        if (!mob) {
+          root.traverse((o) => {
+            if (o instanceof THREE.Mesh && o.material instanceof THREE.MeshStandardMaterial) mats.push(o.material);
+          });
+        }
         const bar = buildHealthBar();
-        const top = e.kind === 'bat' ? 1.35 : e.kind === 'slime' ? 0.62 : e.kind === 'bone_king' ? 2.05 : 1.5;
+        const top = mob ? mob.height : e.kind === 'bat' ? 1.35 : e.kind === 'slime' ? 0.62 : e.kind === 'bone_king' ? 2.05 : 1.5;
         bar.root.position.y = top + 0.15;
         bar.root.visible = false;
         root.add(bar.root);
         const tell = createWindTell(body, e.kind === 'bone_king' ? 1.6 : e.kind === 'slime' ? 1 : 1.15);
         root.add(tell.ground);
-        v = { root, body, wings: [body.getObjectByName('wingL'), body.getObjectByName('wingR')].filter((w): w is THREE.Object3D => !!w), mats, base: mats.map((m) => m.emissive.clone()), bar, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, top, tell, kx: 0, kz: 0 };
+        v = { root, body, wings: [body.getObjectByName('wingL'), body.getObjectByName('wingR')].filter((w): w is THREE.Object3D => !!w), mats, base: mats.map((m) => m.emissive.clone()), bar, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, top, tell, kx: 0, kz: 0, mob };
         this.mobs.set(e.id, v);
         this.group.add(root);
       }
@@ -160,6 +173,7 @@ export class CryptMobs3d {
       const kk = lp ? 1 : k;
       v.x += dx * kk;
       v.z += dz * kk;
+      const speed = dtS > 0 ? Math.hypot(dx * kk, dz * kk) / dtS : 0;
       if (Math.hypot(dx, dz) > 0.004) v.root.rotation.y = Math.atan2(dx, dz);
       else v.root.rotation.y += Math.atan2(Math.sin(Math.atan2(avatar.x - v.x, avatar.z - v.z) - v.root.rotation.y), Math.cos(Math.atan2(avatar.x - v.x, avatar.z - v.z) - v.root.rotation.y)) * k * 0.5;
       // Draw-only: never inside the avatar, and the knockback after a hit.
@@ -168,6 +182,13 @@ export class CryptMobs3d {
       v.root.position.set(sep.x + kb.x, 0, sep.z + kb.z);
       v.root.visible = lit.has(Math.floor(e.y / U) * cols + Math.floor(e.x / U));
       v.tell.update(v.root.visible ? e.windupMs : 0, t);
+      if (v.mob) {
+        // Blocky mob: the wind-up swell, hurt squash and flashes all come from its pose (mobs/createMob.ts).
+        v.mob.update(livePose(t, windupProgressOf(run, e), t - v.hitAt, speed));
+        v.bar.root.visible = v.root.visible && e.hp < e.maxHp;
+        v.bar.setFrac(e.hp / e.maxHp);
+        continue;
+      }
       // The tell: the wind-up swells it and flashes white-hot; a hit flashes red.
       const wind = e.windupMs > 0;
       const since = t - v.hitAt;
@@ -243,6 +264,15 @@ export class CryptMobs3d {
       if (gemsHere.has(id)) continue;
       this.group.remove(m);
       this.gems.delete(id);
+    }
+    for (let i = this.dying.length - 1; i >= 0; i--) {
+      const d = this.dying[i]!;
+      d.age += dtS;
+      d.mob.update({ t, death: Math.min(1, d.age / MOB_DEATH_S) });
+      if (d.age >= MOB_DEATH_S) {
+        d.mob.dispose();
+        this.dying.splice(i, 1);
+      }
     }
     for (let i = this.poofs.length - 1; i >= 0; i--) {
       const p = this.poofs[i]!;
