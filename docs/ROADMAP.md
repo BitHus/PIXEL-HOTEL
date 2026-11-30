@@ -5,6 +5,48 @@
 - [x] B6 SWITCH (29 Nov, owner): pocketbarrel.com = 3D, old 2D at /team-2d.html.
 - [x] ECON-1 (30 Nov, owner approved BALANCE PROPOSAL 1): gems are the everyday money (guests, run coins, all prices), gem drops x4, packs x8, SAVE 45; gold = rare trade money, buying OFF until the server owns the wallet (docs/PLAN-3D-ECONOMY.md, NOTES ECON-1).
 - [ ] Avatar: connected Blender body + head/hair (owner: ship together after the picture). [ ] B4 dig mine (running), crypt. [ ] B5 parity + phone pass (tester RUN 3D-1 running). [ ] Then (owner order proposal): accounts + visiting -> shared lobby -> server-owned inventory -> trading; content: candy-gloss collectibles, physical gold, club, couple furniture.
+## COMBO ROADMAP (30 Nov, manager; owner: "I want this game to be a combi of all games", "add your own things")
+Sources: docs/RESEARCH-GROWTOPIA-PIXELWORLDS.md (GP), RESEARCH-TRAVELLERS-REST-CUBIC.md (TC), RESEARCH-HABBO.md (HB). The ideas and numbers there are PROPOSALS; read the study before building one. [OWNER] = needs the owner's yes first. [SERVER] = needs the server to own items and gold.
+What each game gives us: Travellers Rest = the tavern is the heart. Growtopia = seeds, splicing, farms that grow, showing off. Pixel Worlds = every activity pays, runs with a goal. Cubic Castles = your own block realm with blocks that DO things. Habbo = rooms with a use, and trading that is safe.
+MANAGER RULE for every new feature: it must give something to the tavern (menu, seats, looks or renown). That guards against Travellers Rest's biggest complaint, side loops that pull you away from the tavern.
+
+K0 FEEL FIRST (running now)
+- [ ] RUN 3D-3 dungeon + mine feel fixes + longer enemy warnings (verify, ship).
+- [ ] Controls: moving never shares a finger with acting (PLAN-CONTROLS-MOBS; first try in /voxel.html, then the game). Dodge + red ground marks before new monsters.
+- [ ] Blocky characters with rounded edges (owner 30 Nov) + blocky monsters, 10 crypt + 5 mine.
+
+K1 THE TAVERN COMES ALIVE (solo; OWNER 30 Nov: YES, the next big step after K0; the numbers still need approval)
+- [ ] Menu breadth tip: more different things on the menu = a bit more per guest (TC 3). [OWNER number]
+- [ ] Decor that matters WHERE it stands: seat comfort glow, copies count half instead of the 3-of-a-type cap (TC 1+2). [OWNER numbers]
+- [ ] Tavern night: ring the bell, a short rush, last round, a night card (TC 5).
+- [ ] Tavern renown ladder: named unlocks, more than 8 guests (TC 4). Then the commission board (TC 8) and weekly cravings shown ahead (TC 9). [OWNER]
+- [ ] Recipes with a free slot (any root / fruit / fish) so spliced crops reach the menu (TC 7).
+
+K2 SEEDS AND THE BLOCK WORLD (before the one-world tutorial is built)
+- [ ] FIX: common block seeds shrink (about 0.45 seeds back per seed: SEED_BACK_CHANCE 0.3 + 2-4 blocks x 5%), so a farm cannot grow. Proposal: basic terrain returns at least 1.1, grown or placed blocks pay no gems (GP 1; balance gate). OWNER 30 Nov: YES. This replaces the "block seed ratio under 0.85" rule for basic terrain.
+- [ ] Basic terrain grows in 30-45 s, not a flat 2 min; ripe plant shows its count; hardness + crack stages per block (GP 3, 6). [OWNER numbers]
+- [ ] Tutorial: force only the first few steps, then a pinned guide button; a thirsty traveller at the realm by step 5-6 so the tavern is felt early (GP 2, TC problem 8). [OWNER]
+- [ ] Blocks that do things: song block, spring cushion, bell, lantern; no dice or chance games (TC 17, HB safety).
+- [ ] Showcase pieces: outfit mannequin, curio shelf, Collection Hall pedestals for Book finds (GP 8, HB 7). Melt-down bench for spare clothes (TC 10).
+
+K3 RUNS WITH A GOAL
+- [ ] Crypt rune gate: 3 keys open the stairs, optional crystal caches (GP 4).
+- [ ] Kitchen buffs for realm work: dishes help growing, punching, fishing for a while (GP 5). [OWNER numbers]
+- [ ] New monsters wired with their warnings (PLAN-CONTROLS-MOBS part B).
+
+K4 BUILD GAMES AND ROOMS WITH A USE
+- [ ] Cogworks + parlour games: plates, levers, bells, timers linked by two taps; no random results, no items or money moved (HB 1, builds on two-state showpieces).
+- [ ] Room purpose (Gallery, Game Hall, Alehouse) changes what visitors/NPCs do (HB 2). Guest rooms that earn (TC rentals).
+- [ ] Parkour kit: start, checkpoints, finish, best time (GP 9, TC 19). Needs a jump. [OWNER]
+
+K5 SAFE ONLINE AND TRADING (order fixed: protections first)
+- [ ] [SERVER] OWNER IDEA 30 Nov: "if it all works out, basic seeds pack should auto adjust to the economy". OWNER YES 30 Nov ("everyone should pay the same, otherwise it does not work"); design: the PRICE adjusts (contents and odds stay as shown), worked out by the server from real gem and seed supply, inside a fixed floor and ceiling, slowly (small steps, at most weekly), same price for everyone, the change shown on the pack card; no countdowns or "buy now" nudges (CLAUDE.md 13). Test it first in the money simulation, with bots and alt accounts (hoarding or dumping must not steer the price).
+- [ ] Before any trade number: a money simulation over weeks incl. bots and alt accounts (HB 3). Item passport: id, origin, serial from the first copy (HB 4).
+- [ ] [SERVER] Moderation tools + a person for reports BEFORE chat or visits (HB lesson 5). Safe Key / recovery + trade hold (HB 6). [OWNER]
+- [ ] [SERVER] Two-sided trade table: any change resets Ready, written summary, hold to confirm; market stall with anti-scam rules; no dropping items for others (HB 5, GP 10).
+OWNER DECIDED 30 Nov: items are TRADEABLE, pack contents too (a player-driven economy; nothing is bound to the account for coming from a pack). Guard that keeps this fair: real money never buys gems or packs, directly or through an exchange.
+SAFETY DECISIONS [OWNER] still open before real-money sales or meeting players: gold sold for money conflicts with CLAUDE.md 13; limited legendaries need a written rule update; a 13+ checkbox is not real age protection once players can meet.
+
 19 NOV (artist DOORDEPTH): [x] door art redone with wall thickness (reveal, recess shadow, threshold step), same size/anchor. [ ] seen in the game, owner OK.
 18:19 NOV (artist ICONS-2): [x] 169 icons: crops, seeds, drinks, dishes, fish, 27 materials, hats/tops/bottoms/outer, hair, 24 code-only UI names (sheet method, 78 gens); [ ] skill node icons (PLAN-SKILLTREE), pack/gem tier icons, 16 px variants, ids with no art: sticky bits like furniture without PNG.
 19 NOV (coder TF-6/7/9, owner go): [x] TF-6 bar guests drawn (lean/drink poses, mug on the bar, spot markers, hand-over reach), TF-7 strip (bar/table badge, pouring, Grab all, Serve all, tray tap), TF-9 balance (BAR_SHARE_ASSUMED 0.3, test + simulate), BAR_GUESTS_ENABLED = true. [ ] TF-8 art (facing right/down poses, chip icons, marker art), TF-10 variety.

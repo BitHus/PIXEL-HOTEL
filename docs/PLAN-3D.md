@@ -1,5 +1,16 @@
 # PLAN 3D: PocketBarrel goes 3D (started 29 Nov 2026)
 
+## OWNER DECISIONS 30 Nov (newest; they win over everything below)
+- THE GAME IS A COMBINATION of Travellers Rest, Growtopia, Pixel Worlds, Cubic Castles and Habbo (patterns only, names and art original). Plan: docs/ROADMAP.md COMBO ROADMAP; studies: docs/RESEARCH-*.md.
+- Every new feature gives something to the tavern (menu, seats, looks or renown) (manager rule).
+- CHARACTERS: simple, blocky, rounded edges (replaces the smooth Blender avatars of 29 Nov).
+- CONTROLS: moving is separate from acting (joystick on phone, WASD on PC); mob variety, easy and hard (docs/PLAN-CONTROLS-MOBS.md; its 6 questions are not all answered).
+- SEEDS: basic block seeds give back more than you plant (about 1.1+); grown or placed blocks pay no gems. Not built yet.
+- NEXT BIG STEP after dungeon + controls: the livelier tavern (COMBO K1; numbers need approval, docs/PLAN-TAVERN-DEEP.md).
+- TRADING: player-driven economy, ALL items tradeable, pack contents too. Guard (manager, told to the owner): real money never buys gems or packs, also not through an exchange. Trading waits for a server that owns items.
+- BASIC SEEDS PACK price will adjust to the economy (server), the SAME price for everyone.
+- This replaces the older lines below about the smooth chunky avatars. The order to trading stays: rough 3D -> accounts -> visiting -> server inventory -> trading.
+
 ## What the owner said (29 Nov)
 - "i want to change the game, make it 3d. maybe even rotate like myoffice" ... "thats just an example. i just want it 3d with full creativity at your end".
 - On the look: "you choose what you think looks best and is most fun to play".

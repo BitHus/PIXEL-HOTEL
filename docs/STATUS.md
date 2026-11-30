@@ -1,6 +1,12 @@
 # STATUS: where we are in the roadmap (the manager rewrites this after EVERY batch; read it first)
 
-## NOW (29 Nov 2026): THE GAME GOES 3D (docs/PLAN-3D.md). This section is current; everything below is 2D history.
+## NOW (30 Nov 2026 evening, account 1). This section is current.
+- LIVE: 189fc57. Uncommitted, check was green: dungeon + mine feel fixes + longer per-enemy wind-ups (tester verifying), voxel joystick (coder finishing).
+- Running: see C:/Users/ajren/pixel-hotel-team/WORKERS-RESUME.md (tester, voxel coder, 2 artists for blocky characters + monsters, tavern planner, 2 researchers).
+- Done today: 3 studies (docs/RESEARCH-GROWTOPIA-PIXELWORLDS, -TRAVELLERS-REST-CUBIC, -HABBO) and docs/ROADMAP.md COMBO ROADMAP.
+- OWNER DECIDED 30 Nov: combination of the five games; blocky rounded characters; controls split + mob variety; basic seeds multiply; livelier tavern next; all items tradeable (player-driven economy); basic seeds pack price adjusts to the economy, same for all; only one tester, other workers unlimited, Sonnet first.
+
+## EARLIER (29 Nov 2026): THE GAME GOES 3D (docs/PLAN-3D.md). This section is current; everything below is 2D history.
 - LIVE (30 Nov, account 2): 189fc57 = frame clock fix (stove walk) + VOXEL PROTOTYPE at pocketbarrel.com/voxel.html. Design doc docs/PLAN-ONE-WORLD.md (7 owner questions) + docs/RESEARCH-CUBIC-CASTLES.md. RUNNING: tester RUN 3D-3 dungeon+mine feel. Owner to try voxel.html on the phone and answer the 7 questions.
 - LIVE (30 Nov, account 2): 809ee91 = ECON-1 economy built and deployed (check exit 0, 2802 tests). Running: tester RUN 3D-2. Next: its fixes, RUN 3D-1 11-16, HUD gem/coin icons in 3D (plain text now). Owner open: candy furniture values; server deploy for SAVE 45.
 - WRAP-UP (30 Nov, account 1 at 82% usage): NOTHING RUNNING. LIVE 4384d72. Next: owner OK on BALANCE PROPOSAL 1 (docs/PLAN-3D-ECONOMY.md), then the build; meanwhile small fixes. Full list: pixel-hotel-team/WORKERS-RESUME.md. At 82%+ do small things only.

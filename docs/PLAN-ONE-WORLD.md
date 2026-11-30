@@ -1,5 +1,7 @@
 # PLAN ONE WORLD: one block world, one path 0-100, one economy (draft 30 Nov 2026, for the owner)
 
+OWNER UPDATE 30 Nov: basic block seeds multiply (about 1.1+ back; grown or placed blocks pay no gems); all items tradeable later; the basic seeds pack price adjusts to the economy (same for all); the livelier tavern comes before more of this plan. Manager suggestion, not yet decided: a thirsty traveller by tutorial step 5-6 (docs/ROADMAP.md COMBO ROADMAP).
+
 Status: PROPOSAL. Nothing built. The owner approves or changes it. The newest owner answers win over this file.
 Owner, 30 Nov: "the tutorial needs a big rework, like the highlights. finish the whole 3d game." / "i like the growtopia world, where you spawn on a world with dirt, stone, lava blocks etc. and nothing more. then u can splice those into different things. keep the beginning minimal. so you start from 0 and go to 100 throughout the tutorial" / "see how you can implement all these aspects in game and make it one game and one economy" / "wouldnt it be more fun to have the world more like cubic castles, the block world? it also was isometric" / "alongside the normal, travellers rest, growtopia and pixelworlds that i like".
 The blend (patterns only; names, art and designs stay ORIGINAL): the cozy tavern heart (Travellers Rest), break / splice / trade / show off (Growtopia, Pixel Worlds), an isometric block realm you own (Cubic Castles).

@@ -1,5 +1,7 @@
 # Next steps (after step 9)
 
+HISTORY (30 Nov 2026): these are old 2D step prompts. The current order of work is docs/ROADMAP.md COMBO ROADMAP, docs/STATUS.md and pixel-hotel-team/WORKERS-RESUME.md.
+
 Order: playtest step 9 first (the fun test: 5 dungeon runs in a row), then 9b (farm), then 9c
 (mine), then round 2 of the dungeon, then step 6 (art), then online (step 10 and later).
 The rules for the farm and the mine are in CLAUDE.md sections 10b and 10c, and the UI in
