@@ -30,3 +30,9 @@ Cloud has no Aseprite, no PixelLab, no real phone, no deploy. Left for the PC (p
 2. TESTER (the ONE tester): after the merge, check at 360x780 + 1280x800 that the Menu button has one disc only and glyphs look centred; later the forced tutorial steps 1-4 on a real phone.
 3. CODER (after the owner answers the 4 questions in the plan): C2 forced steps + highlight3d + thirsty traveller, C3 pinned guide button (shared/src/guideV2.ts rules exist from C1).
 4. MANAGER: merge origin/ccr-ccd88d5a-9yz3c6, npm run check, deploy.
+
+## CLOUD BATCH 30 Nov late (merged on ccr-ccd88d5a-9yz3c6, check exit 0, 3057 tests)
+DONE: A1 (more.png = bars only, hud3d grid centring, hudIconCentre test, sign icons recentred), B audit + stylelock sheet (docs/ICON-AUDIT.md, docs/art-sheets/ui-icons-stylelock.png, nothing live replaced), C1 guide v2 rules (shared/data/guideV2.json, shared/src/guideV2.ts; see NOTES GUIDE V2 RULES).
+OWNER OPEN: approve the stylelock sheet; ONE icon family for HUD + tools + all 219 item icons (about 320 PixelLab generations, or a code pass to 2 px outlines) or two families?
+C2 QUESTIONS (from the coder): traveller as a new step or an event inside step 5? Starter seeds for a skipper of steps 1-4? Should skipped steps count toward the percent bar (now they cap it at 92)? Gem gifts (all null)? Check the invented `needs` dependencies. Hooks: parseGuideV2/serializeGuideV2 in device storage, tickGuideV2 with the event names in the json, skip + skipForced (700 ms hold), dot via hasDoableStep.
+Build and Worlds icons are still the old art until the sheet is approved (PC artist).

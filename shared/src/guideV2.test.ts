@@ -39,7 +39,7 @@ describe('guide v2 data', () => {
     expect(GUIDE_V2_STEPS.filter((s) => s.force).map((s) => s.id)).toEqual(GUIDE_V2_IDS.slice(0, GUIDE_V2_FORCED_STEPS));
     for (const s of GUIDE_V2_STEPS) expect(s.text.split(/\s+/).length).toBeLessThanOrEqual(GUIDE_V2_TEXT_MAX_WORDS);
     expect(GUIDE_V2_STEPS.at(-1)?.percent).toBe(100);
-    expect(GUIDE_V2_STEPS[0].percent).toBe(2);
+    expect(GUIDE_V2_STEPS[0]?.percent).toBe(2);
   });
   it('gifts are null for now and events are unique per step', () => {
     expect(GUIDE_V2_STEPS.every((s) => s.gift === null)).toBe(true);

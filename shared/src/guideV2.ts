@@ -80,7 +80,10 @@ export function validateGuideV2(raw: unknown): string[] {
     const t = s.target as Record<string, unknown> | undefined;
     const need: Record<string, string> = { block: 'block', cell: 'where', plot: 'plot', building: 'building', hudButton: 'button' };
     if (!t || typeof t.kind !== 'string' || !(t.kind in need)) err.push(`${at}: bad target kind`);
-    else if (typeof t[need[t.kind]] !== 'string' || t[need[t.kind]] === '') err.push(`${at}: target needs ${need[t.kind]}`);
+    else {
+      const key = need[t.kind] as string;
+      if (typeof t[key] !== 'string' || t[key] === '') err.push(`${at}: target needs ${key}`);
+    }
     const forced = i < GUIDE_V2_FORCED_STEPS;
     if (s.force !== forced) err.push(`${at}: force must be ${forced}`);
     if (typeof s.skippable !== 'boolean') err.push(`${at}: skippable missing`);
