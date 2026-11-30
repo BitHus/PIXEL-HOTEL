@@ -1,3 +1,6 @@
+## 3D STOVE TAP ON DESKTOP (coder, 30 Nov)
+- [x] Desktop tap on the stove "never opens the panel": cause = 3D frame dt capped at 50 ms; at ~6 fps (headless 1280x800) the walk ran at 1/3 speed and was still going at (325,222) when checked. Now frameDt caps at 0.1 s (client/src/three/game/frameClock.ts). Stove, barrel and tap stand open on desk and phone. Below 10 fps walks still slow down (by design, guards hitches).
+
 ## RUN 3D-2 (tester, 30 Nov): LIVE https://pocketbarrel.com at 809ee91 (ECON-1 gems), new game (cleared storage), Chromium via Playwright MCP, ONE tab, 360x780 (mouse) then 1280x800
 State reads via ?e2e (window.__ph3d.api); everything else through the real UI. Console: 0 errors, 0 warnings over the whole run. Shots in r3d2-shots/ (not committed; p* = 360x780, d* = 1280x800).
 

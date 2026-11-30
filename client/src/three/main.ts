@@ -40,6 +40,7 @@ import { setupCrypt3d } from './crypt/crypt3d.ts';
 import { setupProgress3d, type Progress3d } from './game/progress3d.ts';
 import { setupItemUse3d } from './game/itemUse3d.ts';
 import { setupRoom3d } from './game/room3d.ts';
+import { frameDt } from './game/frameClock.ts';
 import { setupTapForgive3d } from './game/tapForgive3d.ts';
 import { setupCat3d } from './cat/cat3d.ts';
 import { flames, U } from './kit.ts';
@@ -476,7 +477,7 @@ async function start(): Promise<void> {
   let last = performance.now();
   let t = 0;
   stage.renderer.setAnimationLoop((now: number) => {
-    const dt = Math.min(0.05, (now - last) / 1000);
+    const dt = frameDt(now, last);
     last = now;
     t += dt;
     // In the mine its own scene and camera draw (mine/mine3d.ts); the room waits behind it.
