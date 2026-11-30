@@ -19,6 +19,7 @@ RESEARCH INBOX (standing owner rule 30 Nov: every finished study goes to the man
 | GAMEPLAY (GP2), EVENTS (EV), ITEMS (IT) | filed (top picks below; the full lists are in the files) |
 
 K0 FEEL FIRST (running now)
+- [ ] OWNER 30 Nov late: REDO the HUD icons and round buttons (no circle under the Menu lines, glyphs centred in their circles, nicer Build / Worlds and the rest; owner sees a sheet first) and REDO the tutorial with current knowledge (memory hud-icons-tutorial-redo). FIRST in the next batch.
 - [ ] RUN 3D-3 dungeon + mine feel fixes + longer enemy warnings (verify, ship).
 - [ ] Controls: moving never shares a finger with acting (PLAN-CONTROLS-MOBS; first try in /voxel.html, then the game). Dodge + red ground marks before new monsters.
 - [ ] Blocky characters with rounded edges (owner 30 Nov) + blocky monsters, 10 crypt + 5 mine.

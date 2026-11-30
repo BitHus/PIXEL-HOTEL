@@ -23,3 +23,4 @@
 - [seeds multiply choices](seeds-multiply-choices.md) — Owner delegated (30 Nov): option B, ten basic blocks, no gems from room blocks, crop gems 0.30
 - [drops and rarity](drops-and-rarity.md) — Owner 30 Nov: ground drops + auto pickup in rooms, player drops (drop party), 3D fish with weight, silver/gold/rainbow names
 - [implement and document](implement-and-document.md) — Owner 30 Nov: implement where possible, be creative, document everything by default
+- [hud icons + tutorial redo](hud-icons-tutorial-redo.md) — Owner 30 Nov: tutorial still not good; HUD icons ugly/off-centre, no circle under Menu lines; redo all
