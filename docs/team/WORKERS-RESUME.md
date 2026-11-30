@@ -5,7 +5,7 @@ RULE: the game is 3D (docs/PLAN-3D.md). At startup relaunch only what is listed 
 UPDATE RULE: when you start or finish a worker, edit this file in the same turn.
 
 ## RUNNING
-HANDOVER (account 1 at 95%, 30 Nov ~22:40). Merged and green on origin/ccr-d08412c1-dixcpo (last full check exit 0, 3000 tests; later commits typecheck + client tests). Possibly UNFINISHED: fish records per species + NEW RECORD + pickup filter "Rare and better", SAVE 47 (sonnet worker). If its commit is not on the branch: relaunch it (prompt: Book "Best: cm, kg", catchShow3d new record, Player.fishRecords, roomDrops pickup option + 3D Settings toggle, SAVE 46 -> 47 migration + tests). The next session merges origin/ccr-d08412c1-dixcpo into its own branch FIRST.
+HANDOVER (account 1 at 95%, 30 Nov ~22:45). OWNER said 'Merge': the branch was pushed to main (GitHub Pages deploys it; pocketbarrel.com still needs the PC deploy + server SAVE 47). Merged and green on origin/ccr-d08412c1-dixcpo (last full check exit 0, 3000 tests; later commits typecheck + client tests). DONE + merged: fish records per species (Book 'Best', card first catch / new record) + pickup filter 'Rare and better', SAVE 47. The next session merges origin/ccr-d08412c1-dixcpo into its own branch FIRST.
 GitHub Pages preview of the branch is blocked by the github-pages environment rule (main only); the owner may add ccr-* there, then re-run the Deploy workflow (workflow_dispatch, ref = the branch).
 
 ## STATE
