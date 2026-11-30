@@ -5,7 +5,7 @@ RULE: the game is 3D (docs/PLAN-3D.md). At startup relaunch only what is listed 
 UPDATE RULE: when you start or finish a worker, edit this file in the same turn.
 
 ## RUNNING
-NOTHING (30 Nov evening, account 1 wrapped up at 91% usage; all workers finished).
+CLOUD session 30 Nov (branch ccr-d08412c1-dixcpo), 4 subagents in their own worktrees: seed multiply PROPOSAL (sonnet, docs/PLAN-SEEDS-MULTIPLY.md), tray hidden in runs (haiku), guests bunched at the door after a run (sonnet), K0 target ghost + phone framing (sonnet). The cloud manager merges them into the branch.
 
 ## STATE
 LIVE = c24c3b3: dungeon + mine feel fixes (check exit 0 on a clean copy, 2892 tests) + voxel joystick at /voxel.html (not tried in a browser or on a phone). Server still SAVE 43 vs client 45 (cloud off). All studies done and filed (ROADMAP COMBO ROADMAP, FIXLIST FROM THE STUDIES). Blocky characters (client/src/three/people/blocky/, hooks in the figure.ts report: character.ts setLook -> blockyFigureOf / blockySkinnedFigure, BLOCKY_HIP_Y 0.47, thumbs3d CROPS; recommendation variant B) and 16 blocky monsters (client/src/three/mobs/, createMob; hooks in cryptMobs3d/mineMobs3d) are saved but NOT wired. Sheets: Desktop/PocketBarrel-styletest/blocky and blocky-mobs.
