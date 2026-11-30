@@ -11,6 +11,7 @@ import '../ui/panelArt.css';
 import '../ui/close.css';
 import '../ui/declutter.css';
 import '../ui/ob3.css';
+import '../ui/rarity.css';
 import '../ui/stashPanel.css';
 import * as THREE from 'three';
 import { BUILD_CELL, MINE_UNLOCK_LEVEL, type FurnitureItem, type Room } from '@pixel-hotel/shared';

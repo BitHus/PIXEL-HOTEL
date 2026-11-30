@@ -4,11 +4,12 @@
 // Rendering only: the numbers come from the API. A real-time age (performance.now()), so a hidden
 // page never piles popups up. Settings "Popups" switches them off.
 
-import { GEMS_GAIN_ID, GOLD_GAIN_ID, POPUP_MAX, POPUP_MS, sparkles, type Gain, type GainList, type Point } from '@pixel-hotel/shared';
+import { GEMS_GAIN_ID, GOLD_GAIN_ID, POPUP_MAX, POPUP_MS, getFurnitureType, getMaterialType, isMaterialId, sparkles, type Gain, type GainList, type Point } from '@pixel-hotel/shared';
 import { el } from './dom.ts';
 import { gainIconUrl } from './itemIcon.ts';
 import { rankClassOf } from './rank.ts';
 import { markRarity } from './rarity.ts';
+import { bigFind, isBigFind, rarityNameEl } from './rarityName.ts';
 import { gemIconName, goldIconName } from './pixelIconsCurrency.ts';
 import { pixelIconUrl } from './pixelIcons.ts';
 
@@ -30,6 +31,15 @@ export interface GainPopups {
   counts(): { shown: number; queued: number };
 }
 
+/** The item's display name, or null when the id is not a material or furniture type (gear, potions ...). */
+function gainName(id: string): string | null {
+  try {
+    return isMaterialId(id) ? getMaterialType(id).name : getFurnitureType(id).name;
+  } catch {
+    return null;
+  }
+}
+
 /** One chip: the icon and "x3" (rank-coloured border, a sparkle on ultra_rare and legendary). */
 export function gainChip(g: Gain): HTMLElement {
   const chip = el('div', `gain-chip ${rankClassOf(g.rank)}`);
@@ -43,6 +53,12 @@ export function gainChip(g: Gain): HTMLElement {
   chip.append(img, el('span', '', money ? `+${g.count}` : g.count > 1 ? `x${g.count}` : ''));
   // OB-8 rarity: the rank word for hover and screen readers ('x3 (Rare)'); money has no rank.
   if (!money) markRarity(chip, `x${g.count}`, g.rank);
+  // Rarity name style: a rare, ultra rare or legendary find shows its name in silver, gold or rainbow.
+  const nm = money || g.rank === 'common' ? null : gainName(g.itemId);
+  if (nm) {
+    chip.classList.add('has-name');
+    chip.append(rarityNameEl(nm, g.rank));
+  }
   if (sparkles(g.rank)) {
     chip.classList.add('sparkle');
     for (let i = 0; i < 4; i++) chip.appendChild(el('span', `sparkle-star s${i}`));
@@ -71,6 +87,10 @@ export function createGainPopups(parent: HTMLElement, enabled: boolean): GainPop
     show(gains) {
       if (!on || document.hidden) return;
       queue.push(...gains.filter((g) => g.count > 0));
+      // BIG FIND banner for the best new find (ultra rare / legendary), rate limited, never blocks input.
+      const best = gains.filter((g) => g.count > 0 && isBigFind(g.rank) && g.itemId !== GEMS_GAIN_ID && g.itemId !== GOLD_GAIN_ID).sort((a, b) => (a.rank === 'legendary' ? 0 : 1) - (b.rank === 'legendary' ? 0 : 1))[0];
+      const bn = best ? gainName(best.itemId) : null;
+      if (best && bn) bigFind(parent, bn, best.rank);
     },
     enabled() {
       return on;

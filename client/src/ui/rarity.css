@@ -1,0 +1,113 @@
+/* Rarity NAME style (owner 30 Nov): common plain, rare SILVER, ultra rare GOLD, legendary RAINBOW.
+   Use through ui/rarityName.ts (applyRarity / rarityNameEl); rankName() in ui/rank.ts does it already. */
+.rk-name.rk-rare,
+.rk-name.rk-ultra_rare,
+.rk-name.rk-legendary {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  -webkit-background-clip: text;
+  font-weight: bold;
+  /* dark outline for dark panels: drop-shadow follows the glyphs (text-shadow would show through the clear fill) */
+  filter: drop-shadow(0 1px 0 rgba(10, 8, 20, 0.95)) drop-shadow(1px 0 0 rgba(10, 8, 20, 0.7)) drop-shadow(-1px 0 0 rgba(10, 8, 20, 0.7));
+}
+.rk-name.rk-rare {
+  background-image: linear-gradient(100deg, transparent 40%, rgba(255, 255, 255, 0.95) 50%, transparent 60%), linear-gradient(100deg, #8d98a8 0%, #e8eef6 30%, #b4becb 50%, #f6f9fd 70%, #9aa5b5 100%);
+  background-size: 250% 100%, 100% 100%;
+  background-repeat: no-repeat;
+  background-position: 160% 0, 0 0;
+  animation: rk-shine 4.5s ease-in-out infinite;
+}
+.rk-name.rk-ultra_rare {
+  position: relative;
+  background-image: linear-gradient(100deg, transparent 40%, rgba(255, 255, 255, 0.95) 50%, transparent 60%), linear-gradient(100deg, #b8750f 0%, #ffd23f 30%, #f0a30a 50%, #fff0a0 70%, #c98a12 100%);
+  background-size: 250% 100%, 100% 100%;
+  background-repeat: no-repeat;
+  background-position: 160% 0, 0 0;
+  animation: rk-shine 3.2s ease-in-out infinite;
+}
+.rk-name.rk-ultra_rare::after {
+  content: '\2726';
+  position: absolute;
+  top: -0.35em;
+  right: -0.7em;
+  font-size: 0.6em;
+  -webkit-text-fill-color: #fff3b0;
+  animation: rk-twinkle 1.8s steps(2, end) infinite;
+  pointer-events: none;
+}
+.rk-name.rk-legendary {
+  background-image: linear-gradient(90deg, #ff4d4d, #ffb020, #f6e84a, #4ade80, #38bdf8, #a78bfa, #f472b6, #ff4d4d);
+  background-size: 300% 100%;
+  animation: rk-rainbow 6s linear infinite;
+  filter: drop-shadow(0 1px 0 rgba(10, 8, 20, 0.95)) drop-shadow(1px 0 0 rgba(10, 8, 20, 0.7)) drop-shadow(-1px 0 0 rgba(10, 8, 20, 0.7)) drop-shadow(0 0 5px rgba(255, 200, 255, 0.55));
+}
+@keyframes rk-shine {
+  0%, 55% { background-position: 160% 0, 0 0; }
+  100% { background-position: -60% 0, 0 0; }
+}
+@keyframes rk-rainbow {
+  to { background-position: -300% 0; }
+}
+@keyframes rk-twinkle {
+  0% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.2; transform: scale(0.6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rk-name.rk-rare,
+  .rk-name.rk-ultra_rare,
+  .rk-name.rk-legendary,
+  .rk-name.rk-ultra_rare::after {
+    animation: none;
+  }
+  .rk-name.rk-rare,
+  .rk-name.rk-ultra_rare {
+    background-position: 200% 0, 0 0;
+  }
+}
+
+/* BIG FIND banner: never blocks input */
+.big-find {
+  position: fixed;
+  left: 50%;
+  top: 18%;
+  transform: translateX(-50%);
+  z-index: 60;
+  pointer-events: none;
+  padding: 8px 16px;
+  border-radius: 10px;
+  background: rgba(14, 10, 24, 0.82);
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  font-family: var(--font);
+  font-size: 18px;
+  color: #f3ead8;
+  text-align: center;
+  white-space: nowrap;
+  max-width: 92vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  animation: big-find-in 3s ease-out both;
+}
+.big-find.is-legendary { border-color: #f472b6; box-shadow: 0 0 18px rgba(244, 114, 182, 0.55); }
+.big-find.is-ultra_rare { border-color: #ffd23f; box-shadow: 0 0 14px rgba(255, 210, 63, 0.5); }
+@keyframes big-find-in {
+  0% { opacity: 0; transform: translate(-50%, 8px) scale(0.9); }
+  10% { opacity: 1; transform: translate(-50%, 0) scale(1.05); }
+  16% { transform: translate(-50%, 0) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes big-find-fade {
+  0%, 85% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .big-find { animation: big-find-fade 3s linear both; }
+}
+
+/* Gain chip with a rarity name: dark chip so silver, gold and rainbow stay readable */
+.gain-chip.has-name {
+  background: rgba(14, 10, 24, 0.9);
+  color: #f3ead8;
+  gap: 4px;
+}
