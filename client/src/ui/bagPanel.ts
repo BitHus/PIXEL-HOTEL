@@ -40,6 +40,8 @@ export interface BagHooks {
   onTidy(tab: BagTab, how: 'sort' | 'stack'): void;
   /** A stack was picked up (true) or put down (false); the main hotbar shows it can take it. */
   onCarry(on: boolean): void;
+  /** ROOM DROPS: the Drop button of a material's info (absent = no button). */
+  onDrop?(id: string): void;
 }
 
 export interface BagContents {
@@ -223,6 +225,17 @@ export function createBagPanel(parent: HTMLElement, hooks: BagHooks): BagPanel {
     if (isMaterialId(id)) {
       startCarry(ref, null);
       info.replaceChildren(rarityNameEl(nameOf(id), rankOf(id)), ` x${contents?.count(id) ?? 0}, worth ${getMaterialType(id).baseValue} gems each. Tap a slot to move it.`);
+      if (hooks.onDrop && getMaterialType(id).noDrop !== true) {
+        const drop = hooks.onDrop;
+        const b = el('button', 'btn small bag-drop', 'Drop');
+        b.type = 'button';
+        b.title = 'Drop some on the floor at your feet';
+        b.addEventListener('click', () => {
+          endCarry();
+          drop(id);
+        });
+        info.append(' ', b);
+      }
     } else {
       hooks.onPlace(id);
     }

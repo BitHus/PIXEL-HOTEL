@@ -75,7 +75,8 @@ function batModel(): { root: THREE.Group; body: THREE.Object3D; wings: THREE.Obj
 
 const rankColor = (rank: Rank): string => PALETTE[RANK_COLORS[rank]] ?? '#ffffff';
 
-function dropModel(item: string, rank: Rank): THREE.Group {
+/** The OB-8 ground drop model (a chunk of the item colour on a rank ring; also the room drops, three/game/roomDrops3d.ts). */
+export function dropModel(item: string, rank: Rank): THREE.Group {
   const g = new THREE.Group();
   let color = hex('steel');
   if (item === 'gold') color = hex('gold');

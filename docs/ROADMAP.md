@@ -38,12 +38,12 @@ K1 THE TAVERN COMES ALIVE (solo; OWNER 30 Nov: YES, the next big step after K0; 
 
 K2 SEEDS AND THE BLOCK WORLD (before the one-world tutorial is built)
 - DROPS + RARITY (docs/RESEARCH-DROPS-RARITY.md, filed 30 Nov; manager choices, owner may veto: solo player drops YES as groundwork; drop parties only in the host's OWN realm (server); 120 s ground life, then back to the dropper's bag; fish weight = display + records only, never a payout; legendary broadcast = same room only (no friends in v1)):
-  - [ ] K0 world drops for every break in hotel/tavern/farm/lakeside (reuse shared/src/drops.ts OB-8), drop life 120 s + max 40 per room (ideas 1, 8). Next shared/ coder.
+  - [x] K0 world drops for every break in hotel/tavern/farm (shared/src/roomDrops.ts, SAVE 46, shared/ coder 30 Nov), drop life 120 s + max 40 per room (ideas 1, 8). Left: lakeside trees and chests.
   - [x] K0 rank names silver/gold/rainbow + LEGENDARY banner (cloud 30 Nov) (idea 2, part). Left: ground glow ring under ranked drops, find moment hit-pause + chime for rare+ (idea 3).
-  - [ ] K1 player drop button (amount stepper, confirm for ranked/big stacks; untradeable items cannot drop) (idea 6); pickup filter "rare and above only" (13).
+  - [x] K1 player drop button (amount stepper, confirm for ranked/big stacks; noDrop items cannot drop) (idea 6, 30 Nov). Left: pickup filter "rare and above only" (13).
   - [ ] K1 fish records per species in the Book + "NEW RECORD" on the fish card; perfect reel lifts a quality tier (5, 12); trophy plaque furniture (11).
   - [ ] K2 server: safe drop party pouch in own realm, legendary broadcast, weekly lake board (cosmetic only), drop log (7, 9, 10, 14). Guard rails: research doc section GUARD RAILS.
-- [ ] OWNER 30 Nov: GROUND DROPS everywhere: a broken block / harvested item pops out and is auto-picked up (magnet, like the mine OB-8); a player can DROP an item from the bag (drop party later, server-owned in shared rooms). Save bump. Needs the shared/ coder slot.
+- [x] (solo part done 30 Nov, SAVE 46: roomDrops.ts + Drop button) OWNER 30 Nov: GROUND DROPS everywhere: a broken block / harvested item pops out and is auto-picked up (magnet, like the mine OB-8); a player can DROP an item from the bag (drop party later, server-owned in shared rooms). Save bump. Needs the shared/ coder slot.
 - [x] OWNER 30 Nov: every caught fish shown in 3D with weight + rarity; rare names silver / gold / rainbow + LEGENDARY banner (cloud 30 Nov).
 - [x] FIX (cloud 30 Nov, option B built): common block seeds shrink (about 0.45 seeds back per seed: SEED_BACK_CHANCE 0.3 + 2-4 blocks x 5%), so a farm cannot grow. Proposal: basic terrain returns at least 1.1, grown or placed blocks pay no gems (GP 1; balance gate). OWNER 30 Nov: YES. This replaces the "block seed ratio under 0.85" rule for basic terrain.
 - [ ] Basic terrain grows in 30-45 s, not a flat 2 min; ripe plant shows its count; hardness + crack stages per block (GP 3, 6). [OWNER numbers]

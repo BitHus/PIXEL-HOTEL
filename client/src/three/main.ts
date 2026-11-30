@@ -32,6 +32,7 @@ import { attachInput, type Screen } from './core/input.ts';
 import { addLamps, createStage } from './core/stage.ts';
 import { prefixedStorage } from './core/storage3d.ts';
 import { setupBlockPlay3d } from './game/blockPlay3d.ts';
+import { setupRoomDrops3d } from './game/roomDrops3d.ts';
 import { setupCatalog3d } from './game/catalog3d.ts';
 import { setupInventory3d, type Inventory3d } from './game/inventory3d.ts';
 import { setupLake3d } from './game/lakePlay3d.ts';
@@ -211,6 +212,16 @@ async function start(): Promise<void> {
     busy: () => build.busy || panels.open !== null,
   });
   blocks.setRoom(room);
+  // ROOM DROPS: ground items of the room (breaks, harvests, the Drop button), stepped through the GameAPI and drawn here.
+  const roomDrops = setupRoomDrops3d({
+    api,
+    parent: stage.scene,
+    toast: hud.toast,
+    popups,
+    avatar: () => ({ x: me.c.root.position.x, z: me.c.root.position.z }),
+    bagChanged: () => void invRef?.refresh(),
+    active: () => !mine.active && !crypt.active,
+  });
   setupAvatar3d({ api, ui, panels, me, look: self!.look, addEntry: (open) => hud.addToMenu('avatar', 'Avatar', 'Avatar: your look', open), portrait: (url) => hud.setPortrait(url) });
 
   let catalog: ReturnType<typeof setupCatalog3d> | null = null;
@@ -228,6 +239,7 @@ async function start(): Promise<void> {
     startPlacing: (id) => build.startPlacing(id),
     // Blocks and seeds go to the block play (three/game/blockPlay3d.ts).
     selectMaterial: (id) => blocks.select(id),
+    dropped: () => roomDrops.poke(),
     onPlayer: (p) => {
       level = p.level;
       gold = p.wallet.gems;
@@ -271,6 +283,7 @@ async function start(): Promise<void> {
     opened: async (state, next) => {
       paint.setRoom(state.room);
       blocks.setRoom(state.room);
+      roomDrops.roomOpened();
       view.world.night?.(stage.night);
       view.world.windowGlass.emissiveIntensity = stage.night ? 1.3 : 0.15;
       build.setRoom(state.room);
@@ -486,7 +499,7 @@ async function start(): Promise<void> {
   });
 
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
-  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { api, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, cat, usables, paint, roomPanel, forgive } });
+  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, cat, usables, paint, roomPanel, forgive } });
 
   // ---------- Frame loop ----------
   let last = performance.now();
@@ -506,6 +519,7 @@ async function start(): Promise<void> {
     places.current.update(dt, t, Math.atan2(g.x, g.z));
     build.update();
     blocks.update(dt, t);
+    roomDrops.update(dt, t);
     usables.update(dt, t);
     cat.update(dt, t);
     const head = rig.toScreen(new THREE.Vector3(me.c.root.position.x, 2.2, me.c.root.position.z));

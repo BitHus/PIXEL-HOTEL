@@ -156,6 +156,18 @@ Original names, art and assets only. Never copy Habbo, Travellers Rest or any ot
   ('block_place', 'block_break'). The Catalog sells dirt, planks, stone and glass (Blocks tab,
   baseValue * 3, 1 or a pack of BLOCK_PACK); the rest comes from punching and later splicing.
   Input: see CLAUDE.md INPUT (play mode places and punches; Build mode moves furniture).
+- ROOM DROPS (owner 30 Nov, SAVE 46; shared/src/roomDrops.ts, docs/RESEARCH-DROPS-RARITY.md ideas 1, 6, 8, NOTES ROOM DROPS): in hotel,
+  tavern and farm a broken block or a harvested plant POPS its items out as ground drops (Room.drops: the OB-8 drop of drops.ts plus
+  by 'break' | 'player', from = the ledger reason, at, ownerPickupAt; ids from GameState.nextUid) at the cell's middle. They fly into
+  the bag when the avatar is within DROP_MAGNET_PX after DROP_PICKUP_DELAY_MS (GameAPI stepRoomDrops, about every SHOP_TICK_MS); a full
+  bag (no free materials slot for a new kind, bagSlotsOf) leaves them lying ("Bag full"). The player may DROP a bag material at the feet
+  (GameAPI dropItem, bag Drop button with an amount stepper; a ranked item or more than DROP_CONFIRM_OVER asks again); the dropper cannot
+  take it back before DROP_OWNER_DELAY_MS = 3 s; items with the data flag noDrop never drop (none yet). Every drop lives DROP_LIFE_MS =
+  120 s, then goes back to the bag of its maker (any room, also offline: time passed in; never deleted). At most ROOM_DROP_CAP = 40 per
+  room; more merge into the nearest pile of the same item and maker, a break with no such pile goes straight to the bag. Gems are not
+  drops. Kill switch ROOM_DROPS_ENABLED. LEDGER: the break keeps its own entry (reason block_break / harvest / splice, the gems, no
+  materials), so quests count the break once; each drop enters the bag in ONE 'pickup' entry (the Book counts it there); a player drop
+  leaves in a 'drop' entry (in the same change that makes it) and comes back as 'pickup' with notFound (no Book count).
   HOLD TO REPEAT (BG5b): pressing and holding on a block, a grown plant, a mine rock or a tree
   repeats the hit at that thing's cooldown (250 / 250 / 400 / 400 ms), first hit on press, until it
   breaks, the press ends, or the avatar is out of reach (it walks closer and goes on). A press that
@@ -339,7 +351,7 @@ FurnitureItem: { uid, typeId, ownerId, roomId (null = in inventory), x, y, facin
   clothes, how many pieces are still missing. Every buy asks first. Opening plays a short pop, then the items
   float above the head and land in the bag; a new piece says "New!" with a Wear it button.
 - No trading between players in v1.
-- Every change to gold, gems or items goes through one function and is written to a ledger.
+- Every change to gold, gems or items goes through one function and is written to a ledger (ROOM DROPS: reasons 'pickup' and 'drop', section 5).
 - THE TAVERN (owner's decision, step 9t; parts A, B, K1 and C are done): the shop room is a tavern (internal kind 'shop'
   and the room id stay; the counter is the bar). BAR GUESTS (TF, owner 19 Nov, config BAR_GUESTS_ENABLED = true): about 30% of single guests stand at a spot in front of the bar instead of sitting (drinks only, 60 s patience, drink 6-10 s on the spot, coins and mug ON THE BAR, a +5% speed tip when handed over within 20 s); you pour as usual and tap the guest or its chip (or Serve all) to hand the mug over from the staff side; the orders strip chips show a bar or table badge, a pouring state and Grab all / Serve all. GUESTS come alone, as a pair or as three, sit on
   free seats at a table, order one drink or dish from the menu, and wait for the player to bring
@@ -484,7 +496,7 @@ FurnitureItem: { uid, typeId, ownerId, roomId (null = in inventory), x, y, facin
   rare 20 min, ultra_rare 3 h, legendary 12 h. No watering. A full plant waits until punched, no rotting.
 - HARVEST: punch the full plant (one hit, cooldown BLOCK_HIT_COOLDOWN_MS 250, hold to repeat): SEED_YIELD blocks
   or crops by rank (common 2-4, rare 2-3, ultra_rare 1-2, legendary 1), SEED_BACK_CHANCE (30%) for the seed (K2, 30 Nov: the ten BASIC TERRAIN blocks, blocks.json `basic` = dirt, clay, stone, sandstone, rich soil, planks, brick, thatch, hay bale, wicker, give BASIC_SEED_GUARANTEED 1 + BASIC_SEED_EXTRA_CHANCE 10% instead, so they multiply: 1.1 per harvest, at most 1.5 over the whole lineage), and
-  gemDrop('harvest', rank) gems (GEMS.harvest 30%; crops, drinks, furniture and clothes only: a block-seed harvest and every block broken in a room pay NO gems; mine and crypt drops are unchanged). The plant goes, the cell is free again. Punching an unripe plant does nothing
+  gemDrop('harvest', rank) gems (GEMS.harvest 30%; crops, drinks, furniture and clothes only: a block-seed harvest and every block broken in a room pay NO gems; mine and crypt drops are unchanged). The plant goes, the cell is free again; its items pop out as ROOM DROPS (section 5). Punching an unripe plant does nothing
   (a shake and "ready in n min"), so a tap never destroys it. All results go through the gains list and ledger
   (reasons 'plant', 'harvest'). Pure functions: plantSeed, growthStage, harvestPlant, hitPlant (shared/src/farm.ts).
 - SPLICING (BG7): select a seed and tap a planted, unripe, not yet spliced cell: the second seed is used up and

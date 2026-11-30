@@ -23,7 +23,7 @@ import {
   type Player, type Point, type Rect, type Room, type RoomState, type SitResult,
 } from '@pixel-hotel/shared';
 import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind } from '@pixel-hotel/shared';
-import { roomDropsHere, ROOM_DROPS_ENABLED } from '@pixel-hotel/shared';
+import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED } from '@pixel-hotel/shared';
 import type { SaveStorage } from './saveStorage.ts';
 import { type SaveResult, type TavernTask, type WalkState } from './apiShared.ts';
 import { walkApi } from './walkApi.ts';
@@ -366,6 +366,9 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
    */
   update(): void {
     const now = this.now();
+    // ROOM DROPS: a drop whose life ended goes back to the bag even when no client steps the drops (the 2D game, a room left behind).
+    const expired = bankExpiredDrops(this.state, now);
+    if (expired.banked.length > 0) this.commit(expired.state);
     this.runErrand();
     if (now - this.state.tavern.updatedAt > SHOP_CATCH_UP_GAP_MS) {
       this.catchUp();

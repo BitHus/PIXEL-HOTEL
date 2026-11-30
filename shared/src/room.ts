@@ -173,6 +173,7 @@ export function createRoom(id: number, kind: RoomKind, level: RoomLevel, ownerId
     wallStyle: kind === 'farm' || kind === 'lakeside' ? FARM_WALL_STYLE : START_WALL_STYLE,
     blocks: {},
     plants: {},
+    drops: [],
     ownerId,
     private: false,
   };
