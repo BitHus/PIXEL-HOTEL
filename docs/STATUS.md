@@ -1,7 +1,7 @@
 # STATUS: where we are in the roadmap (the manager rewrites this after EVERY batch; read it first)
 
 ## NOW (29 Nov 2026): THE GAME GOES 3D (docs/PLAN-3D.md). This section is current; everything below is 2D history.
-- LIVE (30 Nov 15:30, account 2): df4038a (clean HUD slices 1-5) + docs 0f0006a. RUNNING: ui (slice 6 + wire Room panel/Paint/Casks), coder (gap 3 tap forgiveness). Next: tester pass on the new HUD, gaps 4-7 (PLAN-3D-BUILD GAP LIST). Owner open: candy values, server SAVE 45 deploy, PLAN-3D-UI questions.
+- LIVE (30 Nov, account 2): 78810f2 = slice 6 run HUDs, Room panel + Paint + Casks wired, tap forgiveness, PC right-drag turn (check exit 0, 2842 tests). Nothing running. BUG: desktop tap on the stove walks 4 cells short, no panel. OWNER IDEAS waiting for OK: tutorial 0-100 rework, dungeon/mine feel, minimal block start + splice up, one game one economy, Cubic Castles style block world (prototype first).
 - LIVE (30 Nov, account 2): 809ee91 = ECON-1 economy built and deployed (check exit 0, 2802 tests). Running: tester RUN 3D-2. Next: its fixes, RUN 3D-1 11-16, HUD gem/coin icons in 3D (plain text now). Owner open: candy furniture values; server deploy for SAVE 45.
 - WRAP-UP (30 Nov, account 1 at 82% usage): NOTHING RUNNING. LIVE 4384d72. Next: owner OK on BALANCE PROPOSAL 1 (docs/PLAN-3D-ECONOMY.md), then the build; meanwhile small fixes. Full list: pixel-hotel-team/WORKERS-RESUME.md. At 82%+ do small things only.
 - ECONOMY (newest): Growtopia pattern decided: gems = everyday money, gold coins = rare trade money, buyable with many gems (PLAN-3D-ECONOMY.md DECIDED 2). OPEN: how many hours of play 100 coins should take; then the simulation. Not built.
