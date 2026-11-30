@@ -1,0 +1,114 @@
+# ICON AUDIT (artist, cloud, 30 Nov 2026)
+
+Owner wish: THE GAME MUST BE UNIFORM (memory uniform-icons-style, docs/PLAN-HUD-TUTORIAL-REDO.md part B). Every icon the player sees, looked at in rendered sheets (PNG contact sheets at 4x; the code shapes rendered through iconPixels.ts), judged against ONE target family.
+Draft of that family: docs/art-sheets/ui-icons-stylelock.png (12 icons; `node art-src/ui-icons/stylelock.mjs`, drafts in art-src/ui-icons/stylelock/, nothing live replaced).
+
+## 1. The style families found today
+| Family | Where | Look | Fill of the 32 canvas |
+|---|---|---|---|
+| H, HUD code set | art-src/ui-icons/draw-icons.mjs -> client/src/assets/ui/icons (avatar, bag, build, catalog, more, packs, quest, skills, firststeps, settings, gold, sign_open, sign_shut, run_*) | 2 px #181425 outline, 3-tone bevel, light top-left, 4 to 11 colours, one bold object | 60 to 90 % |
+| P, PixelLab painterly | ui/icons (the other ~40 PNGs), sprites/icons (219 item PNGs), ui/skills (99 PNGs), sprites/blocks (10) | 1 px dark outline, soft multi-colour shading, detailed, objects often thin | 14 to 45 % for tools and small things (pickaxe 14, sword 14, hammer 16, gem 19, rod 19, axe 19), up to 60 % for big ones |
+| E, emote set | smile, big_smile, frown, shrug | round faces, hand pixel maps scaled up, 2 px outline | 20 to 47 % |
+| D, drawIcon shapes | client/src/render/iconPixels.ts, 91 ICON_SHAPES, tinted by item data `icon{shape,colors}` | flat fills + one top-left light pass + 1 px outline, chunky, 1 to 3 colours, rank frame | 50 to 80 % |
+| M, code pixel maps | client/src/ui/pixelIcons*.ts (12 px maps) | only a fallback: a PNG of the same name wins; every name has a PNG except `wood` | n/a |
+
+Result: four visibly different outline weights and shading styles meet in one screen (H on the HUD buttons, P in the bag, hotbar and tiles, D for any item without a PNG, E in emotes). The worst mismatches are the TOOLS: pickaxe, sword, axe, hammer, rod are P at 14 to 19 % fill, thin diagonal sticks that look tiny beside the fat H buttons, and `coin`/`coins`, `gem`/`gems`, `look`/`lookaround`, `book`/`journal` are byte-identical pairs.
+
+## 2. Target family (the lock, from the draft sheet)
+32 x 32, ONE object, about 80 % linear fill (bbox 26 to 30 px), 2 px #181425 outline, Endesga 32 ramps [highlight, base, shadow], light top-left (lit top/left rim, shadow bottom/right rim), no line under 2 px, own hue per object, centred by visible pixel box. This is the H renderer made consistent (same painter rules), so H icons that already follow it are KEEP.
+
+Status words: LOCK = replaced by the new lock icon of that job (after owner OK), KEEP = already in the family, REDO = draw again in the family. Tool: CODE = art-src/ui-icons script (works in the cloud), PC = Aseprite and/or PixelLab on the PC. Prio: P1 = visible on the always-on HUD or main menu, P2 = common panels and slots, P3 = rare.
+
+## 3. TABLE A: client/src/assets/ui/icons (64 PNGs)
+| Name | Source | Family | Status | Tool | Prio |
+|---|---|---|---|---|---|
+| worlds | PNG | P (painted globe, thin outline) | LOCK globe | CODE | P1 |
+| catalog | PNG (draw-icons) | H (awning + gem = noise) | REDO | CODE | P1 |
+| build | PNG (draw-icons) | H (hammer on a plank) | LOCK hammer | CODE | P1 |
+| more | PNG (draw-icons) | H (3 bars on a plank) | REDO (three bars alone, plan part A) | CODE | P1 |
+| bag | PNG (draw-icons) | H | LOCK backpack | CODE | P1 |
+| gem | PNG | P small (19 %) | LOCK gem | CODE | P1 |
+| gems | PNG (identical to gem) | P small | LOCK gem (same art) | CODE | P2 |
+| gold | PNG (draw-icons) | H | KEEP | CODE | P1 |
+| coin | PNG | P small (22 %) | REDO | CODE | P1 |
+| coins | PNG (identical to coin) | P small | REDO (a stack, not a copy) | CODE | P2 |
+| purse | PNG | P | REDO | PC | P3 |
+| purseBig | PNG | P | REDO | PC | P3 |
+| sign_open | PNG | H | KEEP | CODE | P1 |
+| sign_shut | PNG | H | KEEP | CODE | P1 |
+| quest | PNG (draw-icons) | H (scroll, seal, ribbons) | LOCK scroll | CODE | P1 |
+| skills | PNG (draw-icons) | H (star + 3 gems, busy) | REDO | CODE | P1 |
+| journal | PNG (Book tile) | P | REDO | CODE | P1 |
+| book | PNG (same look as journal) | P | REDO | CODE | P3 |
+| packs | PNG (draw-icons) | H (gift box + gem) | KEEP | CODE | P1 |
+| workshop | PNG (anvil) | P | REDO | CODE | P1 |
+| avatar | PNG (draw-icons) | H (tunic on a hanger) | KEEP | CODE | P1 |
+| firststeps | PNG (draw-icons) | H (footprints) | KEEP | CODE | P1 |
+| settings | PNG (draw-icons) | H (cog) | LOCK cog | CODE | P1 |
+| gear | PNG (grey cog) | P | LOCK cog | CODE | P3 |
+| run_potion | PNG | H | KEEP | CODE | P1 |
+| run_food | PNG | H | KEEP | CODE | P1 |
+| run_leave | PNG | H | KEEP | CODE | P1 |
+| dungeon | PNG (grey arch, "a hole in a hole") | P | REDO | CODE | P1 |
+| house | PNG (room button) | P | REDO | CODE | P1 |
+| map | PNG | P | REDO | CODE | P2 |
+| pickaxe | PNG (14 % fill) | P | LOCK pickaxe | CODE | P1 |
+| sword | PNG (14 % fill) | P | LOCK sword | CODE | P1 |
+| axe | PNG (19 %) | P | REDO (same recipe as pickaxe) | CODE | P1 |
+| hammer | PNG (16 %) | P | LOCK hammer | CODE | P2 |
+| rod | PNG (19 %) | P | REDO | CODE | P1 |
+| armor | PNG | P | REDO (shield + breastplate pair) | CODE | P2 |
+| potion | PNG (22 %) | P | LOCK potion | CODE | P1 |
+| food | PNG (stew bowl) | P | LOCK bread (bowl as a second food icon, REDO) | CODE | P1 |
+| level | PNG (gold star) | P | LOCK star | CODE | P2 |
+| lantern | PNG | P | REDO | CODE | P2 |
+| fish | PNG (thin) | P | REDO | CODE | P2 |
+| sprout | PNG | P | REDO | CODE | P2 |
+| pot | PNG (cauldron) | P | REDO | CODE | P3 |
+| heart | PNG | P | REDO | CODE | P2 |
+| help | PNG (scroll "?") | P | REDO (lock scroll + ?) | CODE | P3 |
+| look | PNG (telescope) | P | REDO | CODE | P3 |
+| lookaround | PNG (identical to look) | P | REDO | CODE | P3 |
+| refused | PNG (red X) | P | REDO | CODE | P3 |
+| sort | PNG (arrows on a plank) | P | REDO | CODE | P3 |
+| stack | PNG (blocks) | P | REDO | CODE | P3 |
+| bricks | PNG | P | REDO | CODE | P3 |
+| colors | PNG (24 colours) | P | REDO | CODE | P3 |
+| chat | PNG (white bubble) | M scaled | REDO | CODE | P2 |
+| chair | PNG | P | REDO | CODE | P3 |
+| account | PNG (badge) | P | REDO | CODE | P3 |
+| hair | PNG (avatar slot) | P | REDO | CODE | P2 |
+| hat | PNG (avatar slot) | P | REDO | CODE | P2 |
+| shirt | PNG (avatar slot) | P | REDO | CODE | P2 |
+| trousers | PNG (avatar slot) | P | REDO | CODE | P2 |
+| shoe | PNG (avatar slot) | P | REDO | CODE | P2 |
+| smile | PNG | E | REDO | CODE | P2 |
+| big_smile | PNG | E | REDO | CODE | P2 |
+| frown | PNG | E | REDO | CODE | P2 |
+| shrug | PNG | E | REDO | CODE | P2 |
+
+## 4. TABLE B: other UI picture files and code maps
+| Name / group | Source | Family | Status | Tool | Prio |
+|---|---|---|---|---|---|
+| close_x | client/src/assets/ui/close_x.png | P (red disc, white X) | REDO | CODE | P1 |
+| title/btn_pill* (3) | client/src/assets/ui/title | button art, not icons | out of scope | n/a | n/a |
+| panel_dark | client/src/assets/ui/panel_dark.png | panel art, not an icon | out of scope | n/a | n/a |
+| `wood` | code map in ui/pixelIcons.ts (only name with no PNG) | M | REDO as a PNG | CODE | P3 |
+| other names in pixelIcons*.ts (56 maps) | code maps, shadowed by the PNGs above | M | KEEP as dead fallbacks, retire once Table A is done | CODE | n/a |
+| skill node icons (99) | client/src/assets/ui/skills | P | KEEP (own panel, one family inside); restyle only if the owner picks the lock family for items too (see section 6) | PC | P2 |
+
+## 5. TABLE C: item icons (bag, hotbar, slots, drops)
+Resolved by ui/itemIcon.ts: sprites/icons/<id>.png first, then sprites/blocks/<id>.png, then the D shape from the item data.
+| Group | Source | Family | Count | Status | Tool | Prio |
+|---|---|---|---|---|---|---|
+| items with an icon PNG: food, drinks, fish, crops and seeds, ore, bars, clothing, gear (copper/iron/mithril swords, steel pickaxe and axe, rods, armor), furniture thumbs, loot | client/src/assets/sprites/icons | P, one consistent painterly family | 219 | KEEP inside itself; uniform with the lock only after the owner's decision (section 6); the gear pieces (swords, steel pickaxe, steel axe, rods) are the ones to redo FIRST so the tool icons match the HUD | PC | P1 for gear, P2 rest |
+| block icons | client/src/assets/sprites/blocks | P (tile textures) | 10 | KEEP | n/a | n/a |
+| items with NO PNG, drawn from shapes | iconPixels.ts D shapes: 22 block seeds/blocks (shape `block`), lamps 5, tables 4, thrones 4, chairs 3, plus ~25 one-offs (counter, torch, jar, box, bench, barrel, banner, anchor, sofa, rug, shelf, net, tank, post, skull, heart, gem, fish) | D | about 62 | REDO as PNG per item | PC (PixelLab) | P2 |
+| unused shapes (all other of the 91 ICON_SHAPES) | iconPixels.ts | D | about 60 | KEEP as fallback, tintable | CODE | n/a |
+| tier band (aged/vintage/reserve) and rank frame | render/drawIcon.ts | code overlay | n/a | KEEP (rule: frame colour only) | n/a | n/a |
+
+## 6. Summary
+- Table A (64 PNGs): LOCK 14 (they map to the 12 lock drafts: build and hammer share the hammer, gem and gems the gem, settings and gear the cog), KEEP 9 (gold, sign_open, sign_shut, packs, avatar, firststeps, run_potion, run_food, run_leave), REDO 41. Table B: 1 REDO PNG (close_x), 1 code-map REDO (wood), 99 skill icons KEEP. Table C: 219 item PNGs KEEP (decision below), about 62 shape-only items REDO.
+- Tool split: ALL of Table A can be redone by CODE in the cloud (the painter in stylelock.mjs / draw-icons.mjs) except purse and purseBig (nicer by hand); the PC (Aseprite + PixelLab) is needed for TABLE C (about 62 shape-only items, the gear pieces if they should look hand-drawn) and for any hand polish the owner asks for.
+- Cheap uniformity option (OWNER QUESTION, not built): the 219 item PNGs and 99 skill icons are P (1 px outline, soft). A code pass that grows their outline to 2 px #181425 and caps the fill to the same box would pull them toward the lock for no PixelLab budget; the owner should look at one test sheet before we do it. The alternative is regenerating them with PixelLab against the approved lock sheet (about 320 generations; CLAUDE.md daily budget rule applies).
+- Open decision for the owner: ONE family for HUD, tools and items (recommended; needs the pass above) or two (HUD lock family + painterly items).
