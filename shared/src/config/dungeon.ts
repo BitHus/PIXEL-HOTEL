@@ -48,13 +48,15 @@ export interface EnemyStats {
   /** Fraction of moves made in a random direction. */
   randomMoveChance: number;
   xp: number;
+  /** The attack wind-up, ms (PER-ENEMY WIND-UP, owner 30 Nov): the tell before the hit; step past ENEMY_MISS_RANGE to dodge. A mimic uses skeleton's. */
+  windupMs: number;
 }
 
 export const ENEMIES: Record<EnemyKind, EnemyStats> = {
-  slime: { hp: 8, hitMin: 2, hitMax: 3, attackEveryMs: 1600, speed: 40, randomMoveChance: 0, xp: 3 },
-  skeleton: { hp: 12, hitMin: 3, hitMax: 5, attackEveryMs: 1200, speed: 64, randomMoveChance: 0, xp: 5 },
-  bat: { hp: 6, hitMin: 2, hitMax: 4, attackEveryMs: 900, speed: 92, randomMoveChance: 0.5, xp: 4 },
-  bone_king: { hp: 60, hitMin: 5, hitMax: 8, attackEveryMs: 1500, speed: 54, randomMoveChance: 0, xp: 40 },
+  slime: { hp: 8, hitMin: 2, hitMax: 3, attackEveryMs: 1600, speed: 40, randomMoveChance: 0, xp: 3, windupMs: 700 },
+  skeleton: { hp: 12, hitMin: 3, hitMax: 5, attackEveryMs: 1200, speed: 64, randomMoveChance: 0, xp: 5, windupMs: 550 },
+  bat: { hp: 6, hitMin: 2, hitMax: 4, attackEveryMs: 900, speed: 92, randomMoveChance: 0.5, xp: 4, windupMs: 450 },
+  bone_king: { hp: 60, hitMin: 5, hitMax: 8, attackEveryMs: 1500, speed: 54, randomMoveChance: 0, xp: 40, windupMs: 650 },
 };
 /** A mimic opens like a chest, then waits this long before its first wind-up (step 9: fair). */
 export const MIMIC_WAKE_MS = 700;
@@ -90,7 +92,7 @@ export const MIMIC_XP = 8;
 
 export const ENEMY_CHASE_RANGE = 192;
 export const ATTACK_REACH = 40;
-export const ENEMY_WINDUP_MS = 300;
+// The attack wind-up is per enemy: ENEMIES[kind].windupMs (windupMsOf / enemyWindupOf in skillRules.ts).
 /** An attack misses if the player is farther than this at the end of the wind-up. */
 export const ENEMY_MISS_RANGE = 48;
 export const ENEMIES_PER_ROOM_MIN = 0;

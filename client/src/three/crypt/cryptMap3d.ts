@@ -39,6 +39,39 @@ function stoneTexture(base: string, line: string, spot: string, bricks: boolean)
   });
 }
 
+/** RUN 3D-3 #6: the cap of every wall (cut stub, front wall, full wall): dark rubble fill inside a light stone rim, so a cut wall
+ *  reads as the top of a wall (like a cut-away), never as a navy table or raised floor. Light from the top-left. */
+function wallCapTexture(): THREE.CanvasTexture {
+  return pixelTexture(32, (g, rnd) => {
+    g.fillStyle = '#181425';
+    g.fillRect(0, 0, 32, 32);
+    g.fillStyle = '#262b44';
+    for (let i = 0; i < 40; i++) g.fillRect(4 + Math.floor(rnd() * 23), 4 + Math.floor(rnd() * 23), 2 + Math.floor(rnd() * 2), 1 + Math.floor(rnd() * 2));
+    // The rim: light top and left edges, mid-blue bottom and right edges.
+    g.fillStyle = '#5a6988';
+    g.fillRect(0, 29, 32, 3);
+    g.fillRect(29, 0, 3, 32);
+    g.fillStyle = '#8b9bb4';
+    g.fillRect(0, 0, 32, 3);
+    g.fillRect(0, 0, 3, 32);
+    g.fillStyle = '#c0cbdc';
+    g.fillRect(0, 0, 32, 1);
+    g.fillRect(0, 0, 1, 32);
+    g.fillStyle = '#3a4466';
+    for (let x = 6; x < 32; x += 9) g.fillRect(x, 0, 1, 3);
+    for (let y = 7; y < 32; y += 9) g.fillRect(0, y, 3, 1);
+  });
+}
+
+/** RUN 3D-3 #6: floor patches (3 x 3 blocks) get one of a few stone tones so big rooms are no longer one sea of slabs. */
+const FLOOR_TONES: readonly [number, number, number][] = [
+  [1, 1, 1],
+  [0.86, 0.92, 1.08],
+  [0.94, 1.04, 0.88],
+  [1.08, 0.97, 0.92],
+  [0.8, 0.82, 0.9],
+];
+
 function instanced(geo: THREE.BufferGeometry, m: THREE.Material | THREE.Material[], cap: number): THREE.InstancedMesh {
   const mesh = new THREE.InstancedMesh(geo, m, Math.max(1, cap));
   mesh.count = 0;
@@ -83,15 +116,23 @@ export class CryptMap3d {
   private readonly v = new THREE.Vector3();
   private readonly s = new THREE.Vector3();
   private readonly tint = new THREE.Color();
+  /** A soft cool fill on the camera side of the avatar (its face and back never go near-black, RUN 3D-3 #6). */
+  private readonly fill = new THREE.PointLight('#c0cbdc', 0, 2.8, 1.6);
+  /** The exit's own cold glow (on while the stairs are seen). */
+  private readonly stairLight = new THREE.PointLight('#2ce8f5', 0, 4, 1.5);
+  private stairBeam: THREE.MeshBasicMaterial | null = null;
+  private g = { x: 0, z: 1 };
 
   constructor(parent: THREE.Object3D) {
     parent.add(this.group);
     const side = new THREE.MeshStandardMaterial({ map: stoneTexture('#3a4466', '#262b44', '#5a6988', true), roughness: 1 });
     // RUN 3D-1 #6: walls lighter than the floor and a light cap, so walls, floor and pillar tops read apart (all Endesga blues).
-    const top = new THREE.MeshStandardMaterial({ color: '#5a6988', roughness: 1 });
+    const top = new THREE.MeshStandardMaterial({ map: wallCapTexture(), roughness: 1 });
     this.wallMats = [side, side, top, side, side, side];
-    buildStairs(this.stairs);
-    this.group.add(this.brackets, this.flames, this.stairs);
+    this.stairBeam = buildStairs(this.stairs);
+    this.stairLight.position.set(0, 0.9, 0);
+    this.stairs.add(this.stairLight);
+    this.group.add(this.brackets, this.flames, this.stairs, this.fill);
     for (let i = 0; i < FIRE_LIGHTS; i++) {
       const l = new THREE.PointLight(hex('orange'), 0, 6, 1.6);
       this.lights.push(l);
@@ -181,6 +222,7 @@ export class CryptMap3d {
 
   /** Rebuilds the instances when the seen set grows or the avatar moves a half block (the cut-away). */
   refresh(run: DungeonRun, seen: ReadonlySet<number>, avatar: { x: number; z: number }, g: { x: number; z: number }): void {
+    this.g = g;
     const key = `${run.map.n}|${seen.size}`;
     const cutKey = `${key}|${Math.floor(avatar.x * 2)},${Math.floor(avatar.z * 2)},${g.x.toFixed(2)},${g.z.toFixed(2)}`;
     if (key !== this.key) {
@@ -190,8 +232,9 @@ export class CryptMap3d {
         if (!seen.has(f.r * this.cols + f.c)) continue;
         this.m.makeTranslation(f.c + 0.5, 0, f.r + 0.5);
         this.floor.setMatrixAt(n, this.m);
-        const h = cellHash(f.c, f.r, 2) % 5;
-        this.floor.setColorAt(n, this.tint.setScalar(0.82 + h * 0.05));
+        const h = 0.82 + (cellHash(f.c, f.r, 2) % 5) * 0.05;
+        const tone = FLOOR_TONES[cellHash(Math.floor(f.c / 3), Math.floor(f.r / 3), 9) % FLOOR_TONES.length]!;
+        this.floor.setColorAt(n, this.tint.setRGB(tone[0] * h, tone[1] * h, tone[2] * h));
         n++;
       }
       this.floor.count = n;
@@ -251,6 +294,11 @@ export class CryptMap3d {
       l.position.set(f.x, f.y + 0.2, f.z);
       l.intensity = 2.6 * (0.88 + Math.sin(t * 9 + i * 2) * 0.08 + Math.sin(t * 21 + i) * 0.04);
     });
+    this.fill.position.set(avatar.x + this.g.x * 1.1, 1.5, avatar.z + this.g.z * 1.1);
+    this.fill.intensity = 1.1;
+    const pulse = 0.5 + 0.5 * Math.sin(t * 2.2);
+    this.stairLight.intensity = this.stairs.visible ? 1.6 + pulse * 0.8 : 0;
+    if (this.stairBeam) this.stairBeam.opacity = 0.32 + pulse * 0.14;
     for (const c of this.chests.values()) {
       if (c.open > 0 && c.open < 1) c.open = Math.min(1, c.open + dtS * 4);
       c.lid.rotation.x = -c.open * 1.9 * (1 - Math.sin(c.open * Math.PI) * 0.08);

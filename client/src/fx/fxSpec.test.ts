@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ENEMY_CHASE_RANGE, ENEMY_WINDUP_MS, FX_HIT_STOP_MS, FX_LOW_HP_FRACTION, HIT_SHAKE_PX, HURT_SHAKE_PX, type RunEvent } from '@pixel-hotel/shared';
+import { ENEMY_CHASE_RANGE, ENEMIES, FX_HIT_STOP_MS, FX_LOW_HP_FRACTION, HIT_SHAKE_PX, HURT_SHAKE_PX, type RunEvent } from '@pixel-hotel/shared';
 import { aggroStarted, directionTo, fxSpec, isBigHit, isLowHp, killBits, type FxContext, type FxSpec } from './fxSpec.ts';
 
 const ctx = (over: Partial<FxContext> = {}): FxContext => ({
@@ -45,7 +45,7 @@ describe('fxSpec: the other events', () => {
     expect(types(fxSpec({ t: 'enemy_miss', enemyId: 1 }, ctx()))).toEqual(['floatText']);
   });
   it('windup: a telegraph for the whole wind-up and a sound', () => {
-    expect(fxSpec({ t: 'windup', enemyId: 1 }, ctx())).toEqual([{ t: 'telegraph', enemyId: 1, ms: ENEMY_WINDUP_MS }, { t: 'sound', name: 'windup' }]);
+    expect(fxSpec({ t: 'windup', enemyId: 1, ms: ENEMIES.slime.windupMs }, ctx())).toEqual([{ t: 'telegraph', enemyId: 1, ms: ENEMIES.slime.windupMs }, { t: 'sound', name: 'windup' }]);
   });
   it('kill: a burst of the right bits, a fade and a sound', () => {
     const slime = fxSpec({ t: 'kill', enemyId: 1, kind: 'slime', xp: 3, mimic: false }, ctx());
@@ -78,7 +78,7 @@ describe('fxSpec: the other events', () => {
 describe('reduce effects', () => {
   it('keeps only float texts and sounds for every event', () => {
     const events: RunEvent[] = [
-      { t: 'hit', enemyId: 1, damage: 6 }, { t: 'enemy_hit', enemyId: 1, damage: 3 }, { t: 'windup', enemyId: 1 },
+      { t: 'hit', enemyId: 1, damage: 6 }, { t: 'enemy_hit', enemyId: 1, damage: 3 }, { t: 'windup', enemyId: 1, ms: 700 },
       { t: 'kill', enemyId: 1, kind: 'slime', xp: 3, mimic: false }, { t: 'chest', chestId: 3 }, { t: 'loot', item: 'wood', qty: 1 },
       { t: 'swing', rockId: 9, hits: 1 }, { t: 'rock_broken', rockId: 9 }, { t: 'died' }, { t: 'mimic', enemyId: 1, chestId: 3 },
     ];

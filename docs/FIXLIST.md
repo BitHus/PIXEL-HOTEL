@@ -1,3 +1,32 @@
+## RUN 3D-4 verify (tester, 30 Nov): UNCOMMITTED working tree on `npm run dev` (port 5174), headless Chromium with GPU, 360x780 touch DPR 2 + 1280x800 mouse, new game. Verdict: DO NOT SHIP as "RUN 3D-3 done" (12, 14, 16 not done, mine judder still there). No crash seen: 0 console errors/warnings, no 4xx
+State shortcuts: player level 3 set by state for the mine; hp refilled and enemies removed for some measurements; teleports for exit and chest set-up; some runs started by API. Shots in r3d4-shots/ (p-* phone, d-* desktop; not committed).
+
+| # | Result | Evidence |
+|---|---|---|
+| 1 swing / chop / hit-stop | FIXED | armR to -2.44 (sword, about 200 ms) and -2.75 (chop); p-43-swing1.png, p-52-hold0-b.png. Hit-stop and knockback read in code only |
+| 2 wind-up tell + dodge | FIXED | slime hit lands 700 ms after the wind-up; from 24-39 px, 300 ms reaction + real tap: 4 of 6 missed; red ground ring p-42-windup.png, d-72-windup.png (ring + outline, no through-wall body silhouette seen). Other enemy kinds not seen |
+| 3 hold-dig runs off | FIXED | still holds of 3.3 to 3.9 s broke at most 1 block each (4 holds), avatar moved at most 1 cell |
+| 4 mine floor vs rock | FIXED | dark gravel floor vs rimmed raised blocks, p-51-mine-enter.png, d-82-mine-after.png |
+| 5 10 Hz judder | PARTLY | crypt desktop good (3 of 92 frames more than 50% off); crypt phone ripple 0.90 / 1.69 px; MINE NOT: at steady 16.7 ms frames repeating 0.07 then 2.66 px (normal 1.33), 18 of 60 frames off (phone 0.20 / 2.43) |
+| 6 crypt readability | PARTLY | stone rims on wall caps, brighter chests, blue stairs beam (p-28-exit-near.png); still very dark, cut stubs read as navy frames with black holes, avatar large on top of small dim enemies (d-72-windup.png) |
+| 7 phone zoom + exit arrow | FIXED | 7.0 x 15.2 blocks; arrow shown at the left edge when the seen exit is off screen (p-44-arrow.png), hidden before it is seen |
+| 8 diagonal / unreachable dig | FIXED | diagonal dug toward it; far block toast "Can't reach that block: dig a way to it first." |
+| 9 first mine visit slog | NOT FIXED | nearest ore 8.5 blocks (coal), no portal arrow at the start, exit about 41-47 rows below, Rope up "+0 xp" (p-57-rope-result.png); no mine-gen change in the diff (may be an OWNER numbers decision) |
+| 10 bodies overlap | PARTLY | slime pushed out (p-42-windup.png); chest: after a real tap from 2-3 blocks the avatar ends 0 px from the chest, standing inside it (p-27-chest-after.png, desktop distPx 0) |
+| 11 popups | FIXED | large yellow / pink digits with a dark outline, p-43-swing1.png, p-33-death-400.png |
+| 12 death beat | NOT FIXED | at +150 and +400 ms gesture = null, hipY 0, avatar stands at 0/30 (p-33-death-400.png). The 'death' pose exists in people/pose3d.ts but NOTHING calls gesture('death') (no slow-mo either) |
+| 13 empty potion / food | FIXED | grayscale, opacity 0.4, tap toasts for both (mine potion too). Nit: full colour again while the exit / death / result panel is up |
+| 14 Worlds panel 360x780 | NOT FIXED | Dungeon card still cut at the fold, still named "Dungeon" (p-11-worlds.png) |
+| 15 run panels | PARTLY | Rope up toast gone on the result; exit text 19 = HUD 19; the right button ("Leave", "Back to the tavern") still runs into the frame, its right border is cut (p-30-exit-choice.png, p-31-result.png, d-76-result.png) |
+| 16 pale card at the hip | NOT FIXED | still there (p-20-crypt-enter.png, p-44-arrow.png, d-82-mine-after.png). `OwnAvatar3d.setApron` was added but has NO caller |
+
+New / other
+1. MED mine judder, see #5. Likely cause (not proven): mine3d.ts frame() computes `rt` from the old run + inflightMs before the new tick sample is pushed, so rt passes the newest TickTrail sample, clamps, then jumps. crypt3d.ts has the same formula. Check with a rAF sampler.
+2. LOW the tavern waiter tray with mugs stays in the avatar's hands in the mine when you enter carrying drinks (d-82-mine-after.png). Entered by API; probably older than this diff.
+3. LOW (not investigated) after returning from a crypt run on the phone, many guests stood bunched in a line by the door (p-32-tavern-after.png).
+Tavern check: apron and look normal, nothing held after a mine or crypt run (held null), hand pour "Perfect pour!" + tray + Serve all work (d-79-tray.png). Frame time: median 16.6-16.7 ms, p99 18.3, crypt max 79 ms (one frame; one 449 ms spike in a run that took screenshots), mine max 27 ms; 31-55 draw calls. Not a real-phone figure.
+NOT SEEN: skeleton / bat / mimic / Bone King, Go deeper, floor 2, mine enemies and their tell, cave-in, ore dig and glint, potion / food with stock, Abandon result, Resume, 2D dungeon with the new wind-ups, pinch, Firefox, 390x844, audio, real phone. No e2e spec added (lean run); temp scripts e2e/_r3d4*.mjs.
+
 ## RUN 3D-3 (dungeon + mine feel) (tester, 30 Nov): LIVE https://pocketbarrel.com at 78810f2, new game via the char maker, headless Chromium (GPU, steady 60 fps = 16.7 ms frames, so lag below is NOT the PC), 360x780 touch DPR 2 and 1280x800 mouse
 Owner: "dungeon and mine play very weird". Compared with Hades, Enter the Gungeon, Moonlighter, Diablo-style click-to-move (crypt) and Growtopia / Terraria / dig games (mine). State read via ?e2e (__ph3d.crypt/mine.run); every action went through real taps/holds (touch via CDP), except: player level set to 3 by state for the mine (debug shortcut). Shots in r3d3-shots/ (p-* = 360x780, d-* = 1280x800; not committed). Console: 0 errors, 0 warnings, no 404s.
 

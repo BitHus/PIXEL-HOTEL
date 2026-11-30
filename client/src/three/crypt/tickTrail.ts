@@ -1,0 +1,91 @@
+// RUN 3D-3 #5: smooth drawing of a thing the run moves in fixed 100 ms ticks. Each run update pushes the thing's position at the
+// run's tick time; the frame draws it at a render time one tick behind the run clock, interpolated between the two samples around it,
+// so the drawn speed is constant (no 5-frames-glide-then-wait judder). A big jump (stairs, a new floor) starts a new trail: no glide.
+// Pure (no three.js), tested. Units: ms and px.
+
+export interface TrailPoint {
+  t: number;
+  x: number;
+  y: number;
+}
+
+/** Faster than this between two samples (px per ms, plus a little slack) is a jump, not a walk. */
+const JUMP_PX_PER_MS = 0.25;
+const JUMP_SLACK_PX = 24;
+const KEEP = 8;
+
+export class TickTrail {
+  private pts: TrailPoint[] = [];
+
+  reset(): void {
+    this.pts = [];
+  }
+
+  /** The position at run time `t` (ms; the run's timeMs after its last tick). */
+  push(t: number, x: number, y: number): void {
+    const last = this.pts[this.pts.length - 1];
+    if (last && t < last.t) this.pts = [];
+    else if (last) {
+      const jump = Math.hypot(x - last.x, y - last.y) > JUMP_SLACK_PX + (t - last.t) * JUMP_PX_PER_MS;
+      if (jump) this.pts = [];
+      else if (t === last.t) {
+        last.x = x;
+        last.y = y;
+        return;
+      }
+    }
+    this.pts.push({ t, x, y });
+    if (this.pts.length > KEEP) this.pts.shift();
+  }
+
+  /** The drawn position at render time `rt` (clamped to the samples), or null before any sample. */
+  at(rt: number): { x: number; y: number } | null {
+    const p = this.pts;
+    if (p.length === 0) return null;
+    if (rt <= p[0]!.t) return { x: p[0]!.x, y: p[0]!.y };
+    for (let i = 1; i < p.length; i++) {
+      const b = p[i]!;
+      if (rt <= b.t) {
+        const a = p[i - 1]!;
+        const k = (rt - a.t) / (b.t - a.t);
+        return { x: a.x + (b.x - a.x) * k, y: a.y + (b.y - a.y) * k };
+      }
+    }
+    const l = p[p.length - 1]!;
+    return { x: l.x, y: l.y };
+  }
+}
+
+/** Trails per id (enemies): push all, forget the ones that are gone. */
+export class TickTrails {
+  private readonly m = new Map<number, TickTrail>();
+
+  push(t: number, list: readonly { id: number; x: number; y: number }[]): void {
+    const here = new Set<number>();
+    for (const e of list) {
+      here.add(e.id);
+      let tr = this.m.get(e.id);
+      if (!tr) this.m.set(e.id, (tr = new TickTrail()));
+      tr.push(t, e.x, e.y);
+    }
+    for (const id of [...this.m.keys()]) if (!here.has(id)) this.m.delete(id);
+  }
+
+  at(id: number, rt: number): { x: number; y: number } | null {
+    return this.m.get(id)?.at(rt) ?? null;
+  }
+
+  clear(): void {
+    this.m.clear();
+  }
+}
+
+/** Draw-only separation (RUN 3D-3 #10): a body nearer than `min` to the avatar is pushed out to `min` (same units in and out). */
+export function pushOut(x: number, z: number, ax: number, az: number, min: number): { x: number; z: number } {
+  const dx = x - ax;
+  const dz = z - az;
+  const d = Math.hypot(dx, dz);
+  if (d >= min) return { x, z };
+  if (d < 1e-4) return { x: ax, z: az + min };
+  return { x: ax + (dx / d) * min, z: az + (dz / d) * min };
+}

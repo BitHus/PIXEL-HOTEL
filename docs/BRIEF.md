@@ -1,5 +1,7 @@
 # BRIEF (the full text)
 
+OWNER DECISIONS 30 Nov 2026 (newest, win over older text below; list in CLAUDE.md top): five-game combination, blocky rounded characters, moving split from acting, multiplying basic seeds, livelier tavern next, all items tradeable once server-owned (replaces "no trading in v1"; real money never buys gems or packs), self-adjusting basic seeds pack price, same for all.
+
 The full project brief, sections 1 to 14, with every number and flow. CLAUDE.md holds the short
 form that every session reads; this file is the long form. Read the section you need. Fixed
 decisions: do not change them unless the owner says so, and when a decision changes, change it
@@ -384,7 +386,10 @@ FurnitureItem: { uid, typeId, ownerId, roomId (null = in inventory), x, y, facin
 - Enemies chase the player if within 192 px (6 blocks), using the navigation code of
   section 6 on the dungeon blocks (16 px cells, DUNGEON_NAV_CELL, no avatar radius), otherwise
   they idle. When within 40 px (ATTACK_REACH) of
-  the player, an enemy starts an attack with a 300 ms wind-up (it flashes). If the player is
+  the player, an enemy starts an attack with a wind-up (it flashes) whose length is PER ENEMY
+  (owner 30 Nov, config ENEMIES windupMs: slime 700, skeleton 550 (a mimic too), bat 450,
+  Bone King 650 ms; the Parry skill adds its ms; the hit lands on the first 100 ms tick at or
+  after the wind-up, so 550 lands at 600; the windup event carries ms). If the player is
   more than 48 px away at the end of the wind-up, the attack misses. Then it waits for its
   attack cooldown. Moving away at the right moment is how a player dodges.
 - Loot goes into a run bag with 12 slots. Each different furniture item takes 1 slot,

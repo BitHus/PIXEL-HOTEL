@@ -3,6 +3,9 @@
 // shared popHeight, flying into the avatar on pickup) and the gem piles. Draws only: positions come from the run (shared/ rules).
 import * as THREE from 'three';
 import { DUNGEON_BLOCK, getMaterialType, PALETTE, popHeight, RANK_COLORS, type DungeonRun, type Enemy, type Rank } from '@pixel-hotel/shared';
+import { createWindTell, knockOffset, type WindTell } from '../crypt/runFeel3d.ts';
+import { pushOut } from '../crypt/tickTrail.ts';
+import type { MobDraw } from '../crypt/cryptMobs3d.ts';
 import { ball, box, hex, mat } from '../kit.ts';
 
 const U = DUNGEON_BLOCK;
@@ -16,6 +19,9 @@ interface MobView {
   z: number;
   hitAt: number;
   kind: string;
+  tell: WindTell;
+  kx: number;
+  kz: number;
 }
 
 interface DropView {
@@ -114,9 +120,15 @@ export class MineMobs3d {
   }
 
   /** An enemy was hit (squash) or killed (a poof where it stood). */
-  hit(id: number): void {
+  hit(id: number, from?: { x: number; z: number }): void {
     const v = this.mobs.get(id);
-    if (v) v.hitAt = this.now;
+    if (!v) return;
+    v.hitAt = this.now;
+    if (from) {
+      const d = Math.hypot(v.x - from.x, v.z - from.z) || 1;
+      v.kx = (v.x - from.x) / d;
+      v.kz = (v.z - from.z) / d;
+    }
   }
 
   kill(id: number): void {
@@ -148,8 +160,13 @@ export class MineMobs3d {
   }
 
   /** Per frame: follows the run (enemies eased, drops and gem piles placed). `lit` = cells lit now (enemies show only there). */
-  update(dtS: number, t: number, run: DungeonRun, lit: ReadonlySet<number>, avatar: { x: number; z: number }): void {
+  update(dtS: number, t: number, run: DungeonRun, lit: ReadonlySet<number>, avatar: { x: number; z: number }, draw: MobDraw = {}): void {
     this.now = t;
+    if (!draw.frozen) this.updateEnemies(dtS, t, run, lit, avatar, draw);
+    this.updateRest(dtS, t, run, avatar);
+  }
+
+  private updateEnemies(dtS: number, t: number, run: DungeonRun, lit: ReadonlySet<number>, avatar: { x: number; z: number }, draw: MobDraw): void {
     const cols = run.map.cols;
     const k = Math.min(1, dtS * 12);
     const alive = new Set<number>();
@@ -159,19 +176,28 @@ export class MineMobs3d {
       let v = this.mobs.get(e.id);
       if (!v) {
         const m = e.kind === 'bat' ? batModel() : slimeModel();
-        v = { ...m, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind };
+        const tell = createWindTell(m.body);
+        m.root.add(tell.ground);
+        v = { ...m, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, tell, kx: 0, kz: 0 };
         this.mobs.set(e.id, v);
         this.group.add(v.root);
       }
-      const tx = e.x / U;
-      const tz = e.y / U;
+      // RUN 3D-3 #5: the interpolated tick position (constant speed); without one, eased as before.
+      const lp = draw.pos?.(e.id);
+      const tx = (lp?.x ?? e.x) / U;
+      const tz = (lp?.y ?? e.y) / U;
       const dx = tx - v.x;
       const dz = tz - v.z;
-      v.x += dx * k;
-      v.z += dz * k;
-      if (Math.hypot(dx, dz) > 0.01) v.root.rotation.y = Math.atan2(dx, dz);
-      v.root.position.set(v.x, 0, v.z);
+      const kk = lp ? 1 : k;
+      v.x += dx * kk;
+      v.z += dz * kk;
+      if (Math.hypot(dx, dz) > 0.004) v.root.rotation.y = Math.atan2(dx, dz);
+      // Draw-only: never inside the avatar (a bat flies over it), and the knockback after a hit.
+      const sep = v.kind === 'bat' ? { x: v.x, z: v.z } : pushOut(v.x, v.z, avatar.x, avatar.z, 0.55);
+      const kb = knockOffset(v.hitAt, v.kx, v.kz, t);
+      v.root.position.set(sep.x + kb.x, 0, sep.z + kb.z);
       v.root.visible = lit.has(Math.floor(e.y / U) * cols + Math.floor(e.x / U));
+      v.tell.update(v.root.visible ? e.windupMs : 0, t);
       // The wind-up flashes white (the tell to step away); a hit squashes it.
       const wind = e.windupMs > 0;
       v.flashMat.emissive.setScalar(wind ? 0.6 + 0.4 * Math.sin(t * 40) : 0);
@@ -186,7 +212,10 @@ export class MineMobs3d {
         v.body.scale.set((1 + (1 - squash) * 0.6) * (1 + hop * 0.05), squash * (0.95 + hop * 0.1), (1 + (1 - squash) * 0.6) * (1 + hop * 0.05));
       }
     }
-    for (const [id, v] of this.mobs) if (!alive.has(id)) this.kill(id);
+    for (const [id] of this.mobs) if (!alive.has(id)) this.kill(id);
+  }
+
+  private updateRest(dtS: number, t: number, run: DungeonRun, avatar: { x: number; z: number }): void {
     // Ground drops: the pop arc, resting with a bob, the magnet pull (all from the rule's x, y and state); picked = flies into the avatar.
     const here = new Set<number>();
     for (const d of run.drops ?? []) {

@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CASK_SLOTS,
-  ENEMY_WINDUP_MS,
+  ENEMIES,
   FISH_BOX_BASE,
   GUEST_MAX,
   HOTEL_WALK_SPEED,
@@ -69,7 +69,7 @@ describe('rank 0 is the plain number', () => {
     expect(runBagSlotsOf('crypt')).toBe(RUN_BAG_SLOTS);
     expect(pickCooldownOf()).toBe(PICKAXE_COOLDOWN_MS);
     expect(oreQtyOf(2, undefined, () => 0)).toBe(2);
-    expect(enemyWindupOf()).toBe(ENEMY_WINDUP_MS);
+    expect(enemyWindupOf('slime')).toBe(ENEMIES.slime.windupMs);
     expect(bonusesOf({ skills: undefined })).toEqual({});
   });
   it('a new run and fish session are exactly the old ones without skills', () => {
@@ -143,7 +143,7 @@ describe('dungeon stats', () => {
     r = step(r, [{ t: 'drink_potion' }], 0, seededRng(1));
     expect(r.player.hp).toBe(1 + Math.round(POTION.heal * 1.4));
     expect(r.player.bagSlots).toBe(RUN_BAG_SLOTS + 4);
-    expect(enemyWindupOf(b)).toBe(ENEMY_WINDUP_MS + 40);
+    expect(enemyWindupOf('skeleton', b)).toBe(ENEMIES.skeleton.windupMs + 40);
   });
   it('Last stand keeps one lethal hit per run at 1 hp', () => {
     const mk = (skills?: Bonuses) => {

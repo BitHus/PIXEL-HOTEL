@@ -4,7 +4,7 @@ import './crypt3d.css';
 import type { DungeonRun } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { createRunBar } from '../../ui/runBar.ts';
-import { dockRunButtons, oneRunMoney } from '../core/runCorner3d.ts';
+import { dockRunButtons, edgeArrow, emptyRunButtons, oneRunMoney } from '../core/runCorner3d.ts';
 
 export type FloatKind = 'dmg' | 'hurt' | 'heal' | 'miss' | 'xp';
 
@@ -20,6 +20,10 @@ export interface CryptHud3d {
   /** Floating text over a world point (`at` gives its screen point each frame; null = it is gone). */
   float(text: string, kind: FloatKind, at: () => { x: number; y: number } | null): void;
   update(dtS: number): void;
+  /** RUN 3D-3 #7: the exit arrow at the screen edge (like the mine's portal arrow) once the stairs were seen and while they are off screen. */
+  arrow(seen: boolean, from: { x: number; y: number }, to: { x: number; y: number }, t: number): void;
+  /** The potion / food buttons at 0: greyed, a tap explains (RUN 3D-3 #13). */
+  empty(say: (text: string) => void): void;
 }
 
 const FLOAT_S = 0.9;
@@ -37,8 +41,13 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
   ui.append(top, layer);
   const bar = createRunBar(ui, h.potion, h.eat, () => {}, h.abandon);
   // PLAN-3D-UI slice 6: Potion, Food and Abandon as corner discs bottom-right (core/runCorner3d.ts).
-  dockRunButtons(ui, bar.el, 'crypt');
+  const corner = dockRunButtons(ui, bar.el, 'crypt');
   const money = oneRunMoney(bar.el);
+  let emptyHints: ((run: DungeonRun) => void) | null = null;
+  const arrowEl = el('div', 'mine3d-arrow crypt3d-arrow');
+  arrowEl.hidden = true;
+  arrowEl.title = 'The stairs are this way';
+  ui.append(arrowEl);
   const floats: Float[] = [];
 
   return {
@@ -46,6 +55,7 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
       top.hidden = !on;
       layer.hidden = !on;
       bar.setHidden(!on);
+      if (!on) arrowEl.hidden = true;
       document.body.classList.toggle('in-crypt3d', on);
       if (!on) {
         for (const f of floats) f.node.remove();
@@ -60,6 +70,13 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
       hpText.textContent = `${Math.max(0, p.hp)} / ${p.maxHp}`;
       bar.refresh(run);
       money(run);
+      emptyHints?.(run);
+    },
+    arrow(seen, from, to, t) {
+      edgeArrow(arrowEl, seen, from, to, seen ? 0.6 : 0, t);
+    },
+    empty(say) {
+      emptyHints = emptyRunButtons(corner, say);
     },
     float(text, kind, at) {
       const node = el('div', `crypt3d-float ${kind}`, text);

@@ -33,6 +33,55 @@ export function dockRunButtons(ui: HTMLElement, bar: HTMLElement, place: 'crypt'
 }
 
 /**
+ * RUN 3D-3 #13: Potion and Food at 0 look greyed (grayscale, dim) but stay tappable, and a tap says where to get them (`say` = the
+ * toast). Call the returned function after runBar.refresh (it undoes the bar's `disabled` only for the 0-stock case).
+ */
+export function emptyRunButtons(stack: HTMLElement, say: (text: string) => void): (run: DungeonRun) => void {
+  const why = (b: HTMLElement): string =>
+    b.classList.contains('food-btn') ? 'Lunch box empty: pack cooked food at the tavern door before a run.' : 'No potions left: buy them at the Blacksmith before a run.';
+  stack.addEventListener(
+    'click',
+    (e) => {
+      const b = (e.target as HTMLElement | null)?.closest<HTMLElement>('.run3d-empty');
+      if (!b) return;
+      e.stopPropagation();
+      e.preventDefault();
+      say(why(b));
+    },
+    true,
+  );
+  return (run) => {
+    for (const b of stack.querySelectorAll<HTMLButtonElement>('.potion-btn')) {
+      const n = b.classList.contains('food-btn') ? run.player.food.length : run.player.potions;
+      const empty = n <= 0 && run.status === 'active';
+      b.classList.toggle('run3d-empty', empty);
+      b.style.filter = empty ? 'grayscale(1)' : '';
+      b.style.opacity = empty ? '0.4' : '';
+      if (empty) {
+        b.disabled = false;
+        b.setAttribute('aria-disabled', 'true');
+      } else b.removeAttribute('aria-disabled');
+    }
+  };
+}
+
+/** A screen-edge arrow toward a world point that is off screen (the mine's portal arrow, the crypt's stairs): `near` 0..1 = stronger. */
+export function edgeArrow(arrow: HTMLElement, show: boolean, from: { x: number; y: number }, to: { x: number; y: number }, near: number, t: number): void {
+  const onScreen = to.x > 24 && to.y > 60 && to.x < innerWidth - 24 && to.y < innerHeight - 90;
+  if (!show || onScreen) {
+    arrow.hidden = true;
+    return;
+  }
+  arrow.hidden = false;
+  const a = Math.atan2(to.y - from.y, to.x - from.x);
+  const x = innerWidth / 2 + Math.cos(a) * (innerWidth / 2 - 34);
+  const y = innerHeight / 2 + Math.sin(a) * (innerHeight / 2 - 90);
+  const pulse = 0.5 + 0.5 * Math.sin(t * (3 + near * 6));
+  arrow.style.transform = `translate(${x - 18}px, ${y - 18}px) rotate(${a}rad) scale(${1 + pulse * 0.12 * (0.5 + near)})`;
+  arrow.style.opacity = String(Math.min(1, 0.45 + near * 0.55));
+}
+
+/**
  * RUN 3D-2 #4 (ECON-1): ONE money counter in a run. Run coins pay gems at home, so the coin pill hides and the gem pill shows the coins
  * plus the gems found (run.bag.gold + run.bag.gems). Call the returned function after runBar.refresh.
  */

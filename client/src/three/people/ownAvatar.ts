@@ -13,8 +13,11 @@ export class OwnAvatar3d {
   private readonly tray = new THREE.Group();
   private trayKey = '';
   private readonly ring: THREE.Mesh;
+  private look: AvatarLook;
+  private aproned = true;
 
   constructor(scene: THREE.Scene, look: AvatarLook, at: Point) {
+    this.look = look;
     this.c = new Character(lookOf(look, true), at, HOTEL_WALK_SPEED, 0);
     scene.add(this.c.root);
     // Held in both hands in front of the chest (Character.carry puts the arms there).
@@ -35,7 +38,15 @@ export class OwnAvatar3d {
 
   /** A new look (character maker, Avatar panel): the figure is rebuilt in place. */
   setLook(look: AvatarLook): void {
-    this.c.setLook(lookOf(look, true));
+    this.look = look;
+    this.c.setLook(lookOf(look, this.aproned));
+  }
+
+  /** The waiter's waist apron on (tavern, home) or off (crypt and mine runs: it read as a pale card at the hip, RUN 3D-3 #16). */
+  setApron(on: boolean): void {
+    if (on === this.aproned) return;
+    this.aproned = on;
+    this.c.setLook(lookOf(this.look, on));
   }
 
   /** Walks a path from the API (it starts at the avatar); `arrive` runs at the end. */

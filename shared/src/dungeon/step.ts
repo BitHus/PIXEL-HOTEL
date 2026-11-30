@@ -8,7 +8,7 @@
 // - Input times are exact (run.timeMs + run.carryMs), so the 350 ms cooldown is not rounded to
 //   ticks. drink_potion heals at once (1 s between potions). choose_exit answers the exit choice.
 // - Enemies chase within ENEMY_CHASE_RANGE (straight when they see the player, else a nav path),
-//   start a ENEMY_WINDUP_MS wind-up within ATTACK_REACH, and miss if the player is farther than
+//   start a wind-up within ATTACK_REACH (ENEMIES[kind].windupMs, + Parry), and miss if the player is farther than
 //   ENEMY_MISS_RANGE when it ends; then they wait their attack cooldown. Bats make half of their
 //   moves in a random direction.
 // - Walking onto the exit pauses the run (status 'exit_choice') until choose_exit.
@@ -70,6 +70,18 @@ export const MIMIC_ID_BASE = 1000;
 /** The enemy's type for drops and the Book: its kind, or 'mimic'. */
 export function enemyTypeOf(e: Pick<Enemy, 'kind' | 'mimic'>): EnemyTableId {
   return e.mimic ? 'mimic' : e.kind;
+}
+
+/** PER-ENEMY WIND-UP: the full wind-up of this enemy in this run (its kind + the player's Parry), ms. */
+export function windupTotalOf(r: Pick<DungeonRun, 'player'>, e: Pick<Enemy, 'kind'>): number {
+  return enemyWindupOf(e.kind, r.player.skill);
+}
+
+/** How far this enemy's wind-up is, 0 (just started or none) to 1 (the hit lands); for the client tell. */
+export function windupProgressOf(r: Pick<DungeonRun, 'player'>, e: Pick<Enemy, 'kind' | 'windupMs'>): number {
+  if (e.windupMs <= 0) return 0;
+  const total = windupTotalOf(r, e);
+  return Math.min(1, Math.max(0, 1 - e.windupMs / total));
 }
 
 export function distance(a: Point, b: Point): number {
@@ -672,9 +684,9 @@ function enemyTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
   }
   e.cooldownMs = Math.max(0, e.cooldownMs - TICK);
   if (d <= ATTACK_REACH && e.cooldownMs === 0) {
-    e.windupMs = enemyWindupOf(p.skill);
+    e.windupMs = enemyWindupOf(e.kind, p.skill);
     e.path = [];
-    r.events.push({ t: 'windup', enemyId: e.id });
+    r.events.push({ t: 'windup', enemyId: e.id, ms: e.windupMs });
     return;
   }
   if (d > ENEMY_CHASE_RANGE) {

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { PALETTE, RANK_COLORS, type EnemyKind, type Rank } from '@pixel-hotel/shared';
 import { mat } from '../kit.ts';
+import { mergeStatic } from '../room/mergeStatic.ts';
 import { bl, bx, cy, iron, glow, rod } from '../models/common.ts';
 import { CRYPT_LINTEL_Y, type PropLook } from './cryptLayout.ts';
 
@@ -143,13 +144,45 @@ export function buildProp(g: THREE.Group, look: PropLook, seed: number, acrossX 
   return fires;
 }
 
-/** The stairs down at the exit: a dark well with steps sinking into it and a cold glow. */
-export function buildStairs(g: THREE.Group): void {
+/** A vertical glow: bright at the foot, gone at the top (alpha gradient, additive). */
+function beamTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 1;
+  c.height = 32;
+  const g = c.getContext('2d')!;
+  for (let y = 0; y < 32; y++) {
+    g.fillStyle = `rgba(255,255,255,${((y / 31) ** 2).toFixed(3)})`;
+    g.fillRect(0, y, 1, 1);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.magFilter = THREE.NearestFilter;
+  return t;
+}
+
+/**
+ * The stairs down at the exit: a dark well with steps sinking into it, a GOLD-trimmed stone frame and a cold glow rising out of it
+ * (RUN 3D-3 #6: it must stand out on dark stone). Static parts are merged; returns the beam material (the map pulses it).
+ */
+export function buildStairs(g: THREE.Group): THREE.MeshBasicMaterial {
   bx(g, 1, 0.06, 1, dark(), 0, -0.02, 0, 0.01);
   for (let i = 0; i < 4; i++) bx(g, 0.8, 0.04, 0.2, stone(), 0, 0.02 - i * 0.002, -0.3 + i * 0.2, 0.01);
   for (let i = 0; i < 4; i++) bx(g, 0.8, 0.05, 0.18, mat('ink'), 0, 0.03, -0.3 + i * 0.2 + 0.02, 0.005).scale.set(1 - i * 0.18, 1, 1);
-  cy(g, 0.42, 0.42, 0.02, glow('cyan', 0.6), 0, 0.03, 0, 16).scale.set(1, 1, 1);
-  for (const s of [-1, 1]) bx(g, 0.12, 0.22, 1, 'slate', s * 0.46, 0, 0, 0.02);
+  cy(g, 0.42, 0.42, 0.02, glow('cyan', 1.1), 0, 0.03, 0, 16);
+  // The frame: stone kerbs on all four sides with a gold edge on top (catches the eye like the chests).
+  for (const s of [-1, 1]) {
+    bx(g, 0.12, 0.22, 1, 'slate', s * 0.46, 0, 0, 0.02);
+    bx(g, 0.05, 0.03, 1.02, glow('gold', 0.55), s * 0.46, 0.22, 0, 0.01);
+    bx(g, 0.8, 0.14, 0.1, 'slate', 0, 0, s * 0.46, 0.02);
+    bx(g, 0.8, 0.03, 0.05, glow('gold', 0.55), 0, 0.14, s * 0.46, 0.01);
+  }
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) bl(g, 0.05, glow('gold', 0.8), x * 0.46, 0.26, z * 0.46, 0);
+  mergeStatic(g);
+  const beamMat = new THREE.MeshBasicMaterial({ color: PALETTE[18], alphaMap: beamTexture(), transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 1.5, 16, 1, true), beamMat);
+  beam.position.y = 0.75;
+  beam.userData.dynamic = true;
+  g.add(beam);
+  return beamMat;
 }
 
 /** A chest: wooden (oak and iron) or golden. The lid is a child named 'lid' (hinged at the back). */
@@ -157,14 +190,21 @@ export function buildChest(kind: 'wooden' | 'golden'): THREE.Group {
   const g = new THREE.Group();
   const body = kind === 'golden' ? 'gold' : 'oak';
   const band = kind === 'golden' ? 'butter' : 'dusk';
+  // RUN 3D-3 #6: gold-trimmed corners and lid rim with a faint glow, so a chest stands out on dark stone (a warm thing in the cold).
+  const trim = glow(kind === 'golden' ? 'butter' : 'gold', kind === 'golden' ? 0.7 : 0.45);
   bx(g, 0.62, 0.36, 0.42, body, 0, 0, 0, 0.03);
   for (const s of [-1, 1]) bx(g, 0.06, 0.37, 0.44, iron(band), s * 0.22, 0, 0, 0.01);
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) bx(g, 0.05, 0.37, 0.05, trim, x * 0.3, 0, z * 0.2, 0.01);
+  bx(g, 0.64, 0.035, 0.44, trim, 0, 0.33, 0, 0.01);
   const lid = new THREE.Group();
   lid.name = 'lid';
+  lid.userData.dynamic = true;
   lid.position.set(0, 0.36, -0.21);
   bx(lid, 0.64, 0.16, 0.44, body, 0, 0, 0.21, 0.05);
-  bx(lid, 0.1, 0.12, 0.04, iron('gold'), 0, -0.04, 0.44, 0.01);
+  bx(lid, 0.66, 0.035, 0.46, trim, 0, 0.13, 0.21, 0.01);
+  bx(lid, 0.12, 0.14, 0.05, glow('gold', 0.9), 0, -0.05, 0.44, 0.01);
   g.add(lid);
+  mergeStatic(g);
   return g;
 }
 

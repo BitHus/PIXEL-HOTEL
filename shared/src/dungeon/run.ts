@@ -242,7 +242,8 @@ export type RunStatus = 'active' | 'exit_choice' | 'dead' | 'left';
 
 export type RunEvent =
   | { t: 'hit'; enemyId: number; damage: number }
-  | { t: 'windup'; enemyId: number }
+  /** ms: the whole wind-up just started (per enemy kind + Parry; PER-ENEMY WIND-UP), for the client tell. */
+  | { t: 'windup'; enemyId: number; ms: number }
   | { t: 'enemy_hit'; enemyId: number; damage: number }
   | { t: 'enemy_miss'; enemyId: number }
   | { t: 'kill'; enemyId: number; kind: EnemyKind; xp: number; mimic: boolean }

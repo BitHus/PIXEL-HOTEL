@@ -12,7 +12,7 @@ import {
   DUNGEON_BLOCK,
   DUNGEON_SEEN_DARK,
   DUNGEON_TICK_MS,
-  ENEMY_WINDUP_MS,
+  windupProgressOf,
   FX_AGGRO_MS,
   FX_KNOCKBACK_MS,
   FX_SQUASH_MS,
@@ -637,7 +637,7 @@ export class DungeonView {
     for (const e of run.enemies) {
       const v = this.enemies.get(e.id);
       if (!v || v.telegraphMs <= 0 || !v.root.visible) continue;
-      const k = 1 - v.telegraphMs / ENEMY_WINDUP_MS;
+      const k = windupProgressOf(run, e);
       const r = Math.max(4, Math.round(FX_TELEGRAPH_RADIUS * easeInQuad(Math.min(1, k + 0.15))));
       g.ellipse(Math.round(v.at.x), Math.round(v.at.y), r, Math.round(r * 0.55)).fill({ color: PALETTE[8]!, alpha: 0.18 }).stroke({ color: PALETTE[8]!, width: 1, alpha: 0.9 });
     }

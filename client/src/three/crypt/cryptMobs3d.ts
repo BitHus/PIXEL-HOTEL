@@ -6,8 +6,18 @@ import * as THREE from 'three';
 import { DUNGEON_BLOCK, popHeight, type DungeonRun, type Enemy } from '@pixel-hotel/shared';
 import { mat } from '../kit.ts';
 import { buildDrop, buildEnemy, buildHealthBar } from './cryptModels.ts';
+import { createWindTell, knockOffset, type WindTell } from './runFeel3d.ts';
+import { pushOut } from './tickTrail.ts';
 
 const U = DUNGEON_BLOCK;
+/** Draw-only: an enemy body never comes nearer the avatar than this (world units; RUN 3D-3 #10). */
+const BODY_GAP = 0.55;
+
+/** Per frame drawing input: the interpolated run position of an enemy (px), and whether the hit-stop freezes the enemies. */
+export interface MobDraw {
+  pos?(id: number): { x: number; y: number } | null;
+  frozen?: boolean;
+}
 const red = new THREE.Color('#e43b44');
 const hot = new THREE.Color('#ffffff');
 
@@ -24,6 +34,10 @@ interface MobView {
   kind: string;
   /** Height of the hit point (the health bar sits above it). */
   top: number;
+  tell: WindTell;
+  /** Knockback direction (unit, away from the avatar). */
+  kx: number;
+  kz: number;
 }
 
 interface DropView {
@@ -56,9 +70,16 @@ export class CryptMobs3d {
     this.poofs.length = 0;
   }
 
-  hit(id: number): void {
+  /** A hit: the red flash, the squash and a small knockback away from `from` (the avatar, world units). */
+  hit(id: number, from?: { x: number; z: number }): void {
     const v = this.mobs.get(id);
-    if (v) v.hitAt = this.now;
+    if (!v) return;
+    v.hitAt = this.now;
+    if (from) {
+      const d = Math.hypot(v.x - from.x, v.z - from.z) || 1;
+      v.kx = (v.x - from.x) / d;
+      v.kz = (v.z - from.z) / d;
+    }
   }
 
   kill(id: number): void {
@@ -98,8 +119,13 @@ export class CryptMobs3d {
     return best;
   }
 
-  update(dtS: number, t: number, run: DungeonRun, lit: ReadonlySet<number>, avatar: { x: number; z: number }): void {
+  update(dtS: number, t: number, run: DungeonRun, lit: ReadonlySet<number>, avatar: { x: number; z: number }, draw: MobDraw = {}): void {
     this.now = t;
+    if (!draw.frozen) this.updateEnemies(dtS, t, run, lit, avatar, draw);
+    this.updateRest(dtS, t, run, avatar);
+  }
+
+  private updateEnemies(dtS: number, t: number, run: DungeonRun, lit: ReadonlySet<number>, avatar: { x: number; z: number }, draw: MobDraw): void {
     const cols = run.map.cols;
     const k = Math.min(1, dtS * 12);
     const alive = new Set<number>();
@@ -119,20 +145,29 @@ export class CryptMobs3d {
         bar.root.position.y = top + 0.15;
         bar.root.visible = false;
         root.add(bar.root);
-        v = { root, body, wings: [body.getObjectByName('wingL'), body.getObjectByName('wingR')].filter((w): w is THREE.Object3D => !!w), mats, base: mats.map((m) => m.emissive.clone()), bar, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, top };
+        const tell = createWindTell(body, e.kind === 'bone_king' ? 1.6 : e.kind === 'slime' ? 1 : 1.15);
+        root.add(tell.ground);
+        v = { root, body, wings: [body.getObjectByName('wingL'), body.getObjectByName('wingR')].filter((w): w is THREE.Object3D => !!w), mats, base: mats.map((m) => m.emissive.clone()), bar, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, top, tell, kx: 0, kz: 0 };
         this.mobs.set(e.id, v);
         this.group.add(root);
       }
-      const tx = e.x / U;
-      const tz = e.y / U;
+      // RUN 3D-3 #5: the interpolated tick position (constant speed); without one, eased as before.
+      const lp = draw.pos?.(e.id);
+      const tx = (lp?.x ?? e.x) / U;
+      const tz = (lp?.y ?? e.y) / U;
       const dx = tx - v.x;
       const dz = tz - v.z;
-      v.x += dx * k;
-      v.z += dz * k;
-      if (Math.hypot(dx, dz) > 0.01) v.root.rotation.y = Math.atan2(dx, dz);
+      const kk = lp ? 1 : k;
+      v.x += dx * kk;
+      v.z += dz * kk;
+      if (Math.hypot(dx, dz) > 0.004) v.root.rotation.y = Math.atan2(dx, dz);
       else v.root.rotation.y += Math.atan2(Math.sin(Math.atan2(avatar.x - v.x, avatar.z - v.z) - v.root.rotation.y), Math.cos(Math.atan2(avatar.x - v.x, avatar.z - v.z) - v.root.rotation.y)) * k * 0.5;
-      v.root.position.set(v.x, 0, v.z);
+      // Draw-only: never inside the avatar, and the knockback after a hit.
+      const sep = e.kind === 'bat' ? { x: v.x, z: v.z } : pushOut(v.x, v.z, avatar.x, avatar.z, BODY_GAP);
+      const kb = knockOffset(v.hitAt, v.kx, v.kz, t);
+      v.root.position.set(sep.x + kb.x, 0, sep.z + kb.z);
       v.root.visible = lit.has(Math.floor(e.y / U) * cols + Math.floor(e.x / U));
+      v.tell.update(v.root.visible ? e.windupMs : 0, t);
       // The tell: the wind-up swells it and flashes white-hot; a hit flashes red.
       const wind = e.windupMs > 0;
       const since = t - v.hitAt;
@@ -161,6 +196,9 @@ export class CryptMobs3d {
       v.bar.setFrac(e.hp / e.maxHp);
     }
     for (const id of [...this.mobs.keys()]) if (!alive.has(id)) this.kill(id);
+  }
+
+  private updateRest(dtS: number, t: number, run: DungeonRun, avatar: { x: number; z: number }): void {
     // Ground drops (OB-8).
     const here = new Set<number>();
     for (const d of run.drops ?? []) {

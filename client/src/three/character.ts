@@ -9,7 +9,7 @@ import { figureOf } from './people/figure3d.ts';
 import { bodyMesh, onBody } from './people/body3d.ts';
 import { heldModel } from './people/held3d.ts';
 import type { HeldId, Look } from './people/look3d.ts';
-import { faceFor, JOINTS, poseFor, STRIDE_PX, type BodyState, type Gesture, type JointName, type Mood, type Pose } from './people/pose3d.ts';
+import { faceFor, gestureBlend, JOINTS, poseFor, STRIDE_PX, type BodyState, type Gesture, type JointName, type Mood, type Pose } from './people/pose3d.ts';
 import { BONE_INDEX, HIP_Y, skinnedFigure, type BoneName } from './people/rig3d.ts';
 
 export type { Look } from './people/look3d.ts';
@@ -36,6 +36,8 @@ export class Character {
   private seatY = DEFAULT_SEAT_Y;
   private gest: Gesture | null = null;
   private gestUntil = Infinity;
+  /** When the gesture started (the frame clock), for the one-shot actions. */
+  private gestAt = 0;
   private carrying = false;
   private mood: Mood = 'neutral';
   private heldId: HeldId | null = null;
@@ -143,6 +145,7 @@ export class Character {
   /** Plays a gesture (null stops it); `ms` = how long, else until stopped. */
   gesture(g: Gesture | null, ms?: number): void {
     this.gest = g;
+    this.gestAt = this.now;
     this.gestUntil = g && ms !== undefined ? this.now + ms / 1000 : Infinity;
   }
 
@@ -191,7 +194,7 @@ export class Character {
     }
     // The stride follows the distance walked, so feet never slide.
     this.phase += (moved / STRIDE_PX) * Math.PI * 2;
-    const k = Math.min(1, dt * BLEND);
+    const k = Math.min(1, dt * (this.gest ? gestureBlend(this.gest) : BLEND));
     this.walkMix += ((moving ? 1 : 0) - this.walkMix) * Math.min(1, dt * 10);
     if (!moving && this.walkMix < 0.02) this.walkMix = 0;
     let turn = this.heading - this.root.rotation.y;
@@ -199,7 +202,7 @@ export class Character {
     this.root.rotation.y += turn * Math.min(1, dt * 14);
     if (t >= this.gestUntil) this.gesture(null);
 
-    const target = poseFor({ state: this.state, gesture: this.gest, carry: this.carrying, phase: this.phase, t, seed: this.seed, walkMix: this.walkMix });
+    const target = poseFor({ state: this.state, gesture: this.gest, carry: this.carrying, phase: this.phase, t, gt: t - this.gestAt, seed: this.seed, walkMix: this.walkMix });
     for (const n of JOINTS) {
       const a = this.cur.rot[n];
       const b = target.rot[n];

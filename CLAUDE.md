@@ -2,6 +2,8 @@ PROJECT BRIEF (short form)
 
 OWNER DECISION 29 Nov 2026: THE GAME GOES 3D (Three.js; docs/PLAN-3D.md). The 2D game is frozen; the 3D game replaces it completely when finished. Sections 1, 2, 4, 5, 7, 8 and 12 below describe the LIVE 2D game; for 3D work docs/PLAN-3D.md wins. The shared/ rules architecture (section 3) stays.
 
+OWNER DECISIONS 30 Nov 2026 (newest, win over older lines): the game combines Travellers Rest, Growtopia, Pixel Worlds, Cubic Castles and Habbo (patterns only, original art; docs/ROADMAP.md COMBO ROADMAP). Characters simple, blocky, rounded edges. Moving is separate from acting (joystick / WASD, docs/PLAN-CONTROLS-MOBS.md). Basic block seeds multiply; grown/placed blocks pay no gems (not built). Next big step: the livelier tavern (K1). Player-driven economy: ALL items tradeable, pack contents too, once the server owns items; real money never buys gems or packs. The basic seeds pack price adjusts to the economy, the same for everyone.
+
 Fixed decisions. Do not change them unless I say so. Short form; the full text of each section
 (every number, flow, data shape) is docs/BRIEF.md, same numbers: read it before working on a topic.
 
@@ -109,7 +111,7 @@ Original names, art and assets only. Never copy Habbo, Travellers Rest or any ot
 - MONEY RULE (owner 30 Nov, ECON-1, SAVE 45; wins over every "gold" in this section): GEMS = the everyday money (guests, tips, run coins, quests and every price below pay/charge gems, same numbers; gem drops x4 via GEM_DROP_MULT; packs x8; start 100 gems). GOLD (wallet.gold, starts 0) = rare trade money, bought only (1 gold = 50 gems, one way, shared/src/goldBuy.ts), OFF (GOLD_BUY_ENABLED false) until the server owns the wallet. docs/BRIEF.md 9, docs/PLAN-3D-ECONOMY.md.
 - Everything has a baseValue. New player (createNewPlayer): level
   1, 100 gems, bare styles, 4 wood and 2 cloth (plus 2 turnip and 1 potato for the first brew, ledger reason start), no furniture in the inventory.
-- TAVERN (9t, done; S1 retired the loot shop): the shop room is the tavern (kind 'shop', same room id; the counter is the bar). BAR GUESTS (TF, owner 19 Nov, config BAR_GUESTS_ENABLED = true): about 30% of single guests stand at a spot in front of the bar instead of sitting (drinks only, 60 s patience, drink 6-10 s on the spot, coins and mug ON THE BAR, a +5% speed tip when handed over within 20 s); you pour as usual and tap the guest or its chip (or Serve all) to hand the mug over from the staff side; the orders strip chips show a bar or table badge, a pouring state and Grab all / Serve all. GUESTS (alone,
+- TAVERN (9t, done; S1 retired the loot shop): the shop room is the tavern (kind 'shop', same room id; the counter is the bar). BAR GUESTS (TF; OFF since 19 Nov, owner: config BAR_GUESTS_ENABLED = false; when on:) about 30% of single guests stand at a spot in front of the bar instead of sitting (drinks only, 60 s patience, drink 6-10 s on the spot, coins and mug ON THE BAR, a +5% speed tip when handed over within 20 s); you pour as usual and tap the guest or its chip (or Serve all) to hand the mug over from the staff side; the orders strip chips show a bar or table badge, a pouring state and Grab all / Serve all. GUESTS (alone,
   pairs, groups of 3 (OWN-4: the members of a group walk in ONE BY ONE, GUEST_GROUP_STAGGER_MS apart; the rate is unchanged), every 45 s * 100 / (100 + appeal), never more than seats) sit at a table, order from the MENU (tap the bar: Serve and
   Menu tabs; each drink or dish On/Off with a price stepper; price rule = tolerance + the four faces; out of stock = off), you tap the guest:
   the avatar carries the order from the bar (queue of 3), the guest eats 20 to 40 s and leaves coins + an empty mug that are COLLECTED
@@ -144,7 +146,7 @@ Original names, art and assets only. Never copy Habbo, Travellers Rest or any ot
   about 3 h at level 3. Closed loops: seed ratio of every block seed under 0.85, gold per gem through catalog blocks at least 30,
   a pack sells for less than its price, playing a pack's contents gives back at most half its price. shared/src/balance.ts (maths)
   and balance.test.ts fail when a number reopens a loop; `npm run simulate` prints the tables (NOTES BG9).
-- No trading in v1. Every change to gold, gems or items goes through ONE function (ledger.ts
+- Trading comes later, server-owned only (owner 30 Nov: all items tradeable; this replaces "no trading in v1"). Every change to gold, gems or items goes through ONE function (ledger.ts
   applyChange) and is written to the ledger.
 
 10. DUNGEON
@@ -156,7 +158,7 @@ Original names, art and assets only. Never copy Habbo, Travellers Rest or any ot
   round 1 (default) = 1 floor, 3-4 rooms, slimes only; round 2 = 3 floors, 5-8 rooms, all
   enemies, mimics, the Bone King. Both are implemented. "Rooms" means main rooms (nooks, secrets and vaults do not count).
 - Player 30 hp, attack 4-6, 80 px/s. Enemy stats are in config ENEMIES. Enemies chase within
-  192 px, attack with a 300 ms wind-up, and miss if the player is over 48 px away at its end.
+  192 px, attack after a wind-up PER ENEMY (owner 30 Nov, config ENEMIES windupMs: slime 700, skeleton and mimic 550, bat 450, Bone King 650 ms; Parry adds; ticks of 100 ms, so 550 lands at 600), and miss if the player is over 48 px away at its end.
 - Run bag: 12 slots (materials stack to 10). At the exit: Go deeper or Leave (banks the bag). GROUND DROPS (OB-8, 21 Nov, shared/src/drops.ts): dig-mine ore and crypt kill drops pop out on the ground and fly into the avatar within DROP_MAGNET_PX after DROP_PICKUP_DELAY_MS (OWNER OPEN numbers); a full bag leaves the drop lying ("Bag full"); Leave and Go deeper sweep the floor into the bag, crypt death loses them; chests, gold and gem piles go in as before.
   Death loses the bag and half the run gold; wallet gold and xp are never lost. A run costs a 10
   gold key (free under 10 gold). Stairs heal 30%.

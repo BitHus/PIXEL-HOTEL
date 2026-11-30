@@ -64,25 +64,31 @@ body.in-crypt3d .guide-pointer {
   z-index: 4;
 }
 
+/* RUN 3D-3 #10/#11: bright digits with a 2 px dark outline (8 directions) so they read on dark stone and blue walls. */
 .crypt3d-float {
   position: absolute;
   left: 0;
   top: 0;
   font-family: var(--font);
-  font-size: 18px;
+  font-size: 22px;
+  line-height: 1;
   color: #fff;
   white-space: nowrap;
-  text-shadow: 1px 1px 0 #181425, -1px 1px 0 #181425, 1px -1px 0 #181425, -1px -1px 0 #181425;
+  text-shadow:
+    2px 0 0 #181425, -2px 0 0 #181425, 0 2px 0 #181425, 0 -2px 0 #181425,
+    2px 2px 0 #181425, -2px 2px 0 #181425, 2px -2px 0 #181425, -2px -2px 0 #181425,
+    0 4px 0 #181425;
   will-change: transform, opacity;
 }
 
 .crypt3d-float.dmg {
   color: #fee761;
+  font-size: 26px;
 }
 
 .crypt3d-float.hurt {
-  color: #ff0044;
-  font-size: 20px;
+  color: #f6757a;
+  font-size: 24px;
 }
 
 .crypt3d-float.heal {
@@ -91,10 +97,10 @@ body.in-crypt3d .guide-pointer {
 
 .crypt3d-float.miss {
   color: #c0cbdc;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .crypt3d-float.xp {
   color: #2ce8f5;
-  font-size: 13px;
+  font-size: 16px;
 }

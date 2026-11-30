@@ -5,8 +5,8 @@
 import * as THREE from 'three';
 import { DIG_COLS, DIG_ROWS, digHitProgress, getMineBlock, getMineCave, glintingCells, type DungeonRun, type MineBlockId } from '@pixel-hotel/shared';
 import { crackTexture, lookFaces } from '../blocks/blockTextures.ts';
-import { makeLook, type BlockLook } from '../blocks/blockLooks.ts';
-import { hex, mat } from '../kit.ts';
+import type { BlockLook } from '../blocks/blockLooks.ts';
+import { hex, mat, pixelTexture } from '../kit.ts';
 import { CUT_H, cutsView, kindCounts, seenCells, WALL_H } from './mineLayout.ts';
 import { caveLightLook, mineBlockLook } from './mineLooks.ts';
 
@@ -17,10 +17,72 @@ const MAX_HAZARDS = 64;
 
 const blockGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
 const crackGeo = new THREE.BoxGeometry(1.012, 1.012, 1.012).translate(0, 0.5, 0);
-const tileGeo = new THREE.BoxGeometry(1, 0.06, 1).translate(0, -0.03, 0);
-const glintGeo = new THREE.OctahedronGeometry(0.09, 0);
+// The dug floor sits a little LOWER than the rock's foot (RUN 3D-3 #4: open ground reads as a pit, the rock as raised blocks).
+const tileGeo = new THREE.BoxGeometry(1, 0.06, 1).translate(0, -0.06, 0);
+const glintGeo = new THREE.OctahedronGeometry(0.12, 0);
 const tellGeo = new THREE.PlaneGeometry(0.92, 0.92).rotateX(-Math.PI / 2);
 const rubbleGeo = new THREE.DodecahedronGeometry(0.22, 0);
+
+/** A colour lighter (k > 0) or darker (k < 0) toward white or black, as a CSS hex. */
+function tone(c: string, k: number): string {
+  const col = new THREE.Color(c).lerp(new THREE.Color(k >= 0 ? '#ffffff' : '#000000'), Math.abs(k));
+  return `#${col.getHexString()}`;
+}
+
+const rimmed = new Map<string, THREE.CanvasTexture>();
+/**
+ * RUN 3D-3 #4: a block's top with a chiselled rim (1 px dark outline, a light bevel on the top-left edges, a dark one bottom-right),
+ * so solid rock reads as a raised block with an edge, never as paving of the floor. One texture per look.
+ */
+function rimTop(look: BlockLook, src: THREE.CanvasTexture): THREE.CanvasTexture {
+  let t = rimmed.get(look.key);
+  if (t) return t;
+  const img = src.image as HTMLCanvasElement;
+  const top = hex(look.top);
+  t = pixelTexture(img.width, (g) => {
+    const n = img.width;
+    g.drawImage(img, 0, 0);
+    g.fillStyle = tone(top, 0.45);
+    g.fillRect(1, 1, n - 2, 2);
+    g.fillRect(1, 1, 2, n - 2);
+    g.fillStyle = tone(top, 0.7);
+    g.fillRect(1, 1, n - 3, 1);
+    g.fillStyle = tone(top, -0.45);
+    g.fillRect(1, n - 3, n - 2, 2);
+    g.fillRect(n - 3, 1, 2, n - 2);
+    g.fillStyle = '#181425';
+    g.fillRect(0, 0, n, 1);
+    g.fillRect(0, n - 1, n, 1);
+    g.fillRect(0, 0, 1, n);
+    g.fillRect(n - 1, 0, 1, n);
+  });
+  rimmed.set(look.key, t);
+  return t;
+}
+
+/** RUN 3D-3 #4: the dug-out floor = dark packed earth and gravel, no brick or slab lines (so it never looks like the rock). */
+function caveFloorTexture(): THREE.CanvasTexture {
+  return pixelTexture(32, (g, rnd) => {
+    g.fillStyle = '#3e2731';
+    g.fillRect(0, 0, 32, 32);
+    const dots = (c: string, n: number, w: number, h: number): void => {
+      g.fillStyle = c;
+      for (let i = 0; i < n; i++) g.fillRect(Math.floor(rnd() * 32), Math.floor(rnd() * 32), w, h);
+    };
+    dots('#181425', 70, 2, 1);
+    dots('#262b44', 40, 1, 1);
+    dots('#733e39', 26, 2, 2);
+    // Pebbles: a light top-left pixel on a dark one.
+    for (let i = 0; i < 9; i++) {
+      const x = Math.floor(rnd() * 30);
+      const y = Math.floor(rnd() * 30);
+      g.fillStyle = '#181425';
+      g.fillRect(x, y + 1, 2, 1);
+      g.fillStyle = '#5a6988';
+      g.fillRect(x, y, 2, 1);
+    }
+  });
+}
 
 function lookMaterials(look: BlockLook): THREE.MeshStandardMaterial[] {
   const f = lookFaces(look);
@@ -31,7 +93,9 @@ function lookMaterials(look: BlockLook): THREE.MeshStandardMaterial[] {
     return m;
   };
   const side = make(f.side);
-  const top = make(f.top);
+  // Side faces a step darker than the top: the top catches the light, so the block edge reads (RUN 3D-3 #4).
+  side.color.setScalar(0.72);
+  const top = make(rimTop(look, f.top));
   return [side, side, top, side, side, side];
 }
 
@@ -70,12 +134,12 @@ export class MineMap3d {
   /** Cells punched just now (cell -> ms since), for the squash and flash. */
   private readonly punches = new Map<number, number>();
   private readonly white = new THREE.Color(1, 1, 1);
+  private readonly tint = new THREE.Color();
   private readonly flash = new THREE.Color(2, 2, 2);
 
   constructor(parent: THREE.Object3D) {
     parent.add(this.group);
-    const floorLook = makeLook('mine_floor', 'Cave floor', ['ink', 'slate'], 'common', { pattern: 'stone', base: 'night', detail: 'slate', top: 'night' });
-    const floorMat = new THREE.MeshStandardMaterial({ map: lookFaces(floorLook).top, roughness: 1 });
+    const floorMat = new THREE.MeshStandardMaterial({ map: caveFloorTexture(), roughness: 1 });
     this.floor = instanced(tileGeo, floorMat, DIG_COLS * DIG_ROWS);
     this.floor.receiveShadow = false;
     this.group.add(this.floor);
@@ -158,7 +222,19 @@ export class MineMap3d {
       k.mesh.count = k.cells.length;
       k.mesh.instanceMatrix.needsUpdate = true;
     }
-    open.forEach((cell, i) => this.place(this.floor, i, cell, cols, 1));
+    // Dug floor: darker where rock stands next to it (soft ambient occlusion at the foot of the walls), a little tone per cell.
+    const kinds = run.dig?.kinds ?? [];
+    open.forEach((cell, i) => {
+      this.place(this.floor, i, cell, cols, 1);
+      const c = cell % cols;
+      let walls = 0;
+      if (c > 0 && kinds[cell - 1]) walls++;
+      if (c < cols - 1 && kinds[cell + 1]) walls++;
+      if (kinds[cell - cols]) walls++;
+      if (kinds[cell + cols]) walls++;
+      this.floor.setColorAt(i, this.tint.setScalar((0.95 + ((cell * 7) % 5) * 0.025) * (1 - walls * 0.13)));
+    });
+    if (this.floor.instanceColor) this.floor.instanceColor.needsUpdate = true;
     this.floor.count = open.length;
     this.floor.instanceMatrix.needsUpdate = true;
     // Cracks on blocks being dug (stage by the part dug).

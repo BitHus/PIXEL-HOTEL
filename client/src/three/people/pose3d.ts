@@ -1,9 +1,21 @@
 // 3D avatar poses (pure maths, no three.js): joint angles for idle, walk, sit, lie, carrying the tray and the gestures
-// (wave, cheer, eat, drink), plus the face (blink, mood). Angles in radians; +rx tilts an up bone forward and swings a down
-// bone (leg, arm) back. The figure faces +z. Character blends toward these every frame, so changes never jump.
+// (wave, cheer, eat, drink), the one-shot ACTIONS (swing, chop, punch: they play once over ACTION_MS, or loop while held without
+// a time) and the death slump, plus the face (blink, mood). Angles in radians; +rx tilts an up bone forward and swings a down
+// bone (leg, arm) back. The figure faces +z. Character blends toward these every frame (fast for actions), so changes never jump.
 
 export type BodyState = 'idle' | 'walk' | 'sit' | 'lie';
-export type Gesture = 'wave' | 'cheer' | 'eat' | 'drink';
+export type Gesture = 'wave' | 'cheer' | 'eat' | 'drink' | 'swing' | 'chop' | 'punch' | 'death';
+export type ActionGesture = 'swing' | 'chop' | 'punch';
+
+/** How long one action plays (ms): call character.gesture(g, ACTION_MS[g]) on every hit, dig or punch. */
+export const ACTION_MS: Readonly<Record<ActionGesture, number>> = { swing: 260, chop: 300, punch: 200 };
+
+/** Joint blend rate (1/s) toward the pose: actions snap (the arc must read in 1/4 s), the death slump falls, the rest eases. */
+export function gestureBlend(g: Gesture | null): number {
+  if (g === 'swing' || g === 'chop' || g === 'punch') return 45;
+  if (g === 'death') return 9;
+  return 12;
+}
 export type Mood = 'neutral' | 'happy' | 'sad' | 'surprised' | 'sleep';
 
 export interface PoseIn {
@@ -14,6 +26,8 @@ export interface PoseIn {
   phase: number;
   /** Seconds (any clock). */
   t: number;
+  /** Seconds since the gesture started (actions use it; 0 when unknown). */
+  gt?: number;
   seed: number;
   /** 0..1: how much the walk is blended in (eases in and out). */
   walkMix: number;
@@ -24,7 +38,7 @@ export interface Joint {
   y: number;
   z: number;
 }
-export const JOINTS = ['hips', 'chest', 'head', 'thighL', 'shinL', 'thighR', 'shinR', 'armL', 'foreL', 'armR', 'foreR', 'skirt', 'cape'] as const;
+export const JOINTS = ['hips', 'chest', 'head', 'thighL', 'shinL', 'thighR', 'shinR', 'armL', 'foreL', 'armR', 'foreR', 'handR', 'skirt', 'cape'] as const;
 export type JointName = (typeof JOINTS)[number];
 
 export interface Pose {
@@ -39,6 +53,68 @@ function blank(): Pose {
   for (const n of JOINTS) rot[n] = j();
   return { rot, hip: j() };
 }
+
+/** 0..1 eased (smoothstep) over [a, b] of p. */
+function seg(p: number, a: number, b: number): number {
+  const k = Math.min(1, Math.max(0, (p - a) / (b - a)));
+  return k * k * (3 - 2 * k);
+}
+
+type Key = Partial<Record<JointName, readonly [number, number, number]>> & { hipY?: number };
+type Keys = readonly (readonly [number, Key])[];
+
+/**
+ * An action as key poses at fractions of its time: rest -> wind-up (anticipation) -> strike (fast) -> follow-through -> rest.
+ * Each key holds absolute joint angles for the joints it names; joints neither key names keep the base pose.
+ */
+function playKeys(o: Pose, p: number, keys: Keys): void {
+  const base = { ...o.rot };
+  const at = (k: Key, n: JointName): Joint => {
+    const v = k[n];
+    return v ? j(v[0], v[1], v[2]) : base[n];
+  };
+  let i = 0;
+  while (i < keys.length - 2 && p > keys[i + 1]![0]) i++;
+  const [ta, ka] = keys[i]!;
+  const [tb, kb] = keys[i + 1]!;
+  const f = seg(p, ta, tb);
+  for (const n of JOINTS) {
+    if (!(n in ka) && !(n in kb)) continue;
+    const a = at(ka, n);
+    const b = at(kb, n);
+    o.rot[n] = j(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f);
+  }
+  o.hip.y += (ka.hipY ?? 0) + ((kb.hipY ?? 0) - (ka.hipY ?? 0)) * f;
+}
+
+// Sword and pickaxe are held pointing forward-down (held3d.ts); arm + fore + hand angles turn them through the arc.
+const REST: Key = { armR: [0, 0, 0.09], foreR: [-0.12, 0, 0], handR: [0, 0, 0], chest: [0, 0, 0], head: [0, 0, 0], hipY: 0 };
+const REST2: Key = { ...REST, armL: [0, 0, -0.09], foreL: [-0.12, 0, 0], thighL: [0, 0, 0], thighR: [0, 0, 0], shinL: [0, 0, 0], shinR: [0, 0, 0] };
+/** Sword: a big diagonal slash from high on the sword side across the body (wind-up 30%, strike 25%, follow-through). */
+const SWING: Keys = [
+  [0, REST2],
+  [0.3, { armR: [-2.55, 0.2, 0.75], foreR: [-0.45, 0, 0], handR: [0.15, 0, 0], chest: [-0.06, -0.4, 0], head: [0, 0.2, 0], armL: [-0.3, 0, -0.35], foreL: [-0.3, 0, 0], hipY: 0.01 }],
+  [0.55, { armR: [-0.95, -0.3, -0.45], foreR: [-0.05, 0, 0], handR: [0.35, 0, 0], chest: [0.16, 0.45, 0], head: [0.05, -0.15, 0], armL: [0.35, 0, -0.2], foreL: [-0.2, 0, 0], hipY: -0.035 }],
+  [0.78, { armR: [-0.6, -0.2, -0.3], foreR: [-0.1, 0, 0], handR: [0.2, 0, 0], chest: [0.1, 0.3, 0], head: [0, -0.1, 0], armL: [0.2, 0, -0.15], foreL: [-0.15, 0, 0], hipY: -0.02 }],
+  [1, REST2],
+];
+/** Pickaxe: an overhead two-hand chop (wind-up 40% leaning back, strike 20% with a knee dip, recover). */
+const CHOP: Keys = [
+  [0, REST2],
+  [0.4, { armR: [-2.85, 0, 0.25], foreR: [-0.55, 0, 0], handR: [0, 0, 0], armL: [-2.5, 0, -0.25], foreL: [-0.5, 0, 0], chest: [-0.14, 0, 0], head: [-0.1, 0, 0], hipY: 0.015 }],
+  [0.6, { armR: [-0.8, 0, 0.02], foreR: [-0.08, 0, 0], handR: [0.3, 0, 0], armL: [-0.75, 0, -0.02], foreL: [-0.1, 0, 0], chest: [0.32, 0, 0], head: [0.15, 0, 0], thighL: [-0.3, 0, 0], thighR: [-0.3, 0, 0], shinL: [0.45, 0, 0], shinR: [0.45, 0, 0], hipY: -0.06 }],
+  [0.78, { armR: [-0.6, 0, 0.05], foreR: [-0.1, 0, 0], handR: [0.2, 0, 0], armL: [-0.55, 0, -0.05], foreL: [-0.15, 0, 0], chest: [0.2, 0, 0], head: [0.08, 0, 0], thighL: [-0.15, 0, 0], thighR: [-0.15, 0, 0], shinL: [0.25, 0, 0], shinR: [0.25, 0, 0], hipY: -0.03 }],
+  [1, REST2],
+];
+/** Fist jab: cock the fist back (25%), punch straight out with a body twist (20%), pull back. */
+const PUNCH: Keys = [
+  [0, REST2],
+  [0.25, { armR: [-0.35, 0, 0.2], foreR: [-1.7, 0, 0], chest: [0, -0.3, 0], armL: [-0.6, 0, -0.2], foreL: [-1.2, 0, 0] }],
+  [0.45, { armR: [-1.55, 0.1, -0.12], foreR: [-0.05, 0, 0], chest: [0.08, 0.35, 0], armL: [-0.4, 0, -0.25], foreL: [-1.3, 0, 0], hipY: -0.015 }],
+  [0.7, { armR: [-1.3, 0.05, -0.05], foreR: [-0.3, 0, 0], chest: [0.04, 0.2, 0], armL: [-0.4, 0, -0.2], foreL: [-1.2, 0, 0] }],
+  [1, REST2],
+];
+const ACTIONS: Readonly<Record<ActionGesture, Keys>> = { swing: SWING, chop: CHOP, punch: PUNCH };
 
 /** A walk stride: one full cycle (2 pi) per this many world px. */
 export const STRIDE_PX = 34;
@@ -153,6 +229,36 @@ export function poseFor(p: PoseIn): Pose {
       r.head.x = p.gesture === 'drink' ? -up * 0.25 : up * 0.06;
       break;
     }
+    case 'swing':
+    case 'chop':
+    case 'punch': {
+      // One play over ACTION_MS (it loops while the gesture is held without a time).
+      const dur = ACTION_MS[p.gesture] / 1000;
+      playKeys(o, ((p.gt ?? 0) % dur) / dur, ACTIONS[p.gesture]);
+      break;
+    }
+    case 'death': {
+      // Knocked down: sits down hard, legs out, slumped forward, head and arms hanging.
+      for (const n of JOINTS) r[n] = j();
+      o.hip.y = -0.36;
+      r.thighL.x = r.thighR.x = -1.45;
+      r.thighL.z = -0.18;
+      r.thighR.z = 0.22;
+      r.shinL.x = 0.15;
+      r.shinR.x = 0.3;
+      r.chest.x = 0.55;
+      r.chest.z = 0.08;
+      r.head.x = 0.5;
+      r.head.z = 0.15;
+      r.armL.x = -0.35;
+      r.armR.x = -0.2;
+      r.armL.z = -0.35;
+      r.armR.z = 0.4;
+      r.foreL.x = r.foreR.x = -0.2;
+      r.skirt.x = -0.8;
+      r.cape.x = 0.1;
+      break;
+    }
     default:
       break;
   }
@@ -200,6 +306,13 @@ export function faceFor(mood: Mood, gesture: Gesture | null, blink: boolean, t: 
     f.mouth = 'smile';
   } else if (gesture === 'eat') {
     f.mouth = Math.sin(t * 14) > 0 ? 'o' : 'flat';
+  } else if (gesture === 'swing' || gesture === 'chop' || gesture === 'punch') {
+    f.mouth = 'o';
+    f.brow = -0.25;
+  } else if (gesture === 'death') {
+    f.eyes = 0.1;
+    f.mouth = 'sad';
+    f.brow = 0.3;
   }
   if (f.joy) f.eyes = 0;
   return f;

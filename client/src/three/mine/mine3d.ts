@@ -20,10 +20,13 @@ import type { Stage } from '../core/stage.ts';
 import { hex } from '../kit.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { cellAtPx, diggableCell } from './mineLayout.ts';
+import { HIT_STOP_S, playSwing } from '../crypt/runFeel3d.ts';
+import { TickTrail, TickTrails } from '../crypt/tickTrail.ts';
 import { createMineHud3d } from './mineHud3d.ts';
 import { mineBlockLook } from './mineLooks.ts';
 import { MineMap3d } from './mineMap3d.ts';
 import { MineMobs3d } from './mineMobs3d.ts';
+import { stepToward } from './mineReach.ts';
 
 const U = DUNGEON_BLOCK;
 /** Finger slack for tapping an enemy (CSS px). */
@@ -34,6 +37,10 @@ const MINE_ZOOM = 1.25;
 const RUN_GAP_MAX_MS = 250;
 /** The camera's follow slack in the mine (share of the view height; the rooms use FOLLOW_DEADZONE 0.16). */
 const MINE_FOLLOW_SLACK = 0.08;
+/** RUN 3D-3 #3: a held dig only re-aims when the finger moved this far (CSS px) since it last aimed (the camera moving under a still finger never re-aims). */
+const HOLD_REAIM_PX = 8;
+/** At most one 'cannot reach' toast per this many ms. */
+const NO_REACH_TOAST_MS = 2500;
 
 export interface Mine3dHooks {
   api: GameAPI;
@@ -72,7 +79,7 @@ export function setupMine3d(h: Mine3dHooks) {
   const ray = new THREE.Raycaster();
   const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const fog = new FogMemory();
-  const hud = createMineHud3d(h.ui, { potion: () => input({ t: 'drink_potion' }), ropeUp: () => input({ t: 'rope_up' }) });
+  const hud = createMineHud3d(h.ui, { potion: () => input({ t: 'drink_potion' }), ropeUp: () => input({ t: 'rope_up' }), say: (text) => toast(text) });
 
   let run: DungeonRun | null = null;
   let active = false;
@@ -85,7 +92,17 @@ export function setupMine3d(h: Mine3dHooks) {
   let shake = 0;
   const chips: Chip[] = [];
   /** The press: a held dig (cell), a walk, or a tap-only enemy. */
-  let press: { kind: 'dig' | 'walk' | 'enemy'; cell: number | null; enemy: number | null; at: Screen } | null = null;
+  // RUN 3D-3 #3: imAt = the screen point where the held dig last picked its block; ia = a block dug on the way to an unreachable one (#8).
+  let press: { kind: 'dig' | 'walk' | 'enemy'; cell: number | null; enemy: number | null; at: Screen; aimAt: Screen; via: number | null } | null = null;
+  /** The last dig sent, judged on later updates: the rule dropped it without a swing = out of reach (#8). */
+  let digWant: { cell: number; at: number } | null = null;
+  let noReachToastAt = -Infinity;
+  /** RUN 3D-3 #5: tick positions, drawn interpolated one tick behind the run clock. */
+  const trail = new TickTrail();
+  const mobTrails = new TickTrails();
+  let inflightMs = 0;
+  let hitStopUntil = 0;
+  let clockS = 0;
   let steerKey: string | null = null;
   let lastDigSent = -Infinity;
   let zoomed = false;
@@ -119,6 +136,7 @@ export function setupMine3d(h: Mine3dHooks) {
   function sendDig(cell: number): void {
     if (!run) return;
     lastDigSent = run.timeMs + run.carryMs;
+    digWant = { cell, at: run.timeMs };
     input({ t: 'click_dig', c: cell % run.map.cols, r: Math.floor(cell / run.map.cols) });
   }
 
@@ -126,6 +144,10 @@ export function setupMine3d(h: Mine3dHooks) {
     fog.reset();
     map.setFloor(r);
     mobs.clear();
+    trail.reset();
+    mobTrails.clear();
+    sample(r);
+    digWant = null;
     disp = { x: r.player.x, y: r.player.y };
     me.c.pos = { ...disp };
     me.c.stop();
@@ -162,13 +184,46 @@ export function setupMine3d(h: Mine3dHooks) {
     checkStatus();
   }
 
+  function sample(r: DungeonRun): void {
+    trail.push(r.timeMs, r.player.x, r.player.y);
+    mobTrails.push(r.timeMs, r.enemies);
+  }
+
+  /** RUN 3D-3 #8: the rule dropped the last dig without a swing (no way to an open side): dig toward it, or say it cannot be reached. */
+  function judgeDig(r: DungeonRun): void {
+    const w = digWant;
+    if (!w || r.timeMs <= w.at) return; // judged only after the rule ran a tick with it
+    const swung = r.events.some((e) => (e.t === 'dig' || e.t === 'dig_broken' || e.t === 'dig_too_hard') && e.cell === w.cell);
+    if (swung || r.player.targetDig === w.cell) {
+      if (swung) digWant = null;
+      return;
+    }
+    digWant = null;
+    if (!r.dig?.kinds[w.cell] || r.status !== 'active') return;
+    const step = stepToward(r, fog.seen, r.player, w.cell);
+    if (step !== null) {
+      if (press?.kind === 'dig' && press.cell === w.cell) press.via = step;
+      sendDig(step);
+      return;
+    }
+    faceCell(w.cell);
+    shake = Math.max(shake, 0.06);
+    const now = performance.now();
+    if (now - noReachToastAt > NO_REACH_TOAST_MS) {
+      noReachToastAt = now;
+      toast("Can't reach that block: dig a way to it first.");
+    }
+  }
+
   function handle(u: RunUpdate): void {
     const before = run;
     if (!before || !active) return;
     run = u.run;
     if (u.run.map.n !== before.map.n || u.run.map.seed !== before.map.seed) newFloor(u.run);
+    else sample(u.run);
     h.popups.show(u.gains);
     effects(u.run);
+    judgeDig(u.run);
     hud.refresh(u.run);
     if (u.result) void finish(u.result);
     else checkStatus();
@@ -177,11 +232,13 @@ export function setupMine3d(h: Mine3dHooks) {
   function effects(r: DungeonRun): void {
     for (const e of r.events) {
       if (e.t === 'dig') {
+        playSwing(me.c, 'chop');
         map.punch(e.cell);
         h.sfx?.('punch');
         spawnChips(e.cell, r.dig?.kinds[e.cell] || 'stone', 4);
         faceCell(e.cell);
       } else if (e.t === 'dig_broken') {
+        playSwing(me.c, 'chop');
         spawnChips(e.cell, e.kind, 10);
         h.sfx?.('break');
         faceCell(e.cell);
@@ -194,7 +251,11 @@ export function setupMine3d(h: Mine3dHooks) {
       } else if (e.t === 'enemy_hit') {
         flashScreen(h.ui, 120);
         shake = Math.max(shake, 0.12);
-      } else if (e.t === 'hit') mobs.hit(e.enemyId);
+      } else if (e.t === 'hit') {
+        mobs.hit(e.enemyId, { x: disp.x / U, z: disp.y / U });
+        playSwing(me.c, 'swing');
+        hitStopUntil = clockS + HIT_STOP_S;
+      }
       else if (e.t === 'kill') mobs.kill(e.enemyId);
       else if (e.t === 'level_up') toast(`Level ${e.level}!`);
       else if (e.t === 'drop_full') toast('Bag full: that one stays on the ground.');
@@ -231,7 +292,10 @@ export function setupMine3d(h: Mine3dHooks) {
     const r = run;
     if (!r || halted || r.status !== 'exit_choice') return;
     halted = true;
-    const asked = showExitChoice(h.ui, { floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold });
+    press = null;
+    toast.clear?.();
+    // RUN 3D-3 #15: the same number as the run HUD's one money counter.
+    const asked = showExitChoice(h.ui, { floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold + r.bag.gems });
     skinPanels(h.ui);
     void asked.then((choice) => {
       halted = false;
@@ -243,6 +307,8 @@ export function setupMine3d(h: Mine3dHooks) {
   async function finish(result: RunResult): Promise<void> {
     halted = true;
     press = null;
+    // RUN 3D-3 #14: the Rope up toast must not stay over the result.
+    toast.clear?.();
     const shown = showRunResult(h.ui, result, h.backTo());
     skinPanels(h.ui);
     await shown;
@@ -266,13 +332,12 @@ export function setupMine3d(h: Mine3dHooks) {
   function holdDig(): void {
     const r = run;
     if (!r || !press || press.kind !== 'dig' || halted || r.status !== 'active') return;
-    let cell = press.cell;
-    if (cell === null || !r.dig?.kinds[cell]) {
-      // Broken (or slid off): go on with the block under the finger, if any.
-      cell = blockUnder(press.at);
-      press.cell = cell;
-      if (cell === null) return;
-    }
+    // RUN 3D-3 #3: the target is the WORLD block picked at the press (or the last real finger move). When it breaks the hold waits:
+    // it never re-picks under a still finger (the camera follows the avatar into the hole, so the finger points somewhere else).
+    if (press.via !== null && !r.dig?.kinds[press.via]) press.via = null;
+    const aim = press.cell;
+    if (aim === null || !r.dig?.kinds[aim]) return;
+    const cell = press.via ?? aim;
     const now = r.timeMs + r.carryMs;
     const p = r.player;
     if (p.pendingDig && p.targetDig === cell) return; // that swing is on its way
@@ -286,6 +351,7 @@ export function setupMine3d(h: Mine3dHooks) {
     const key = steerCellChange(steerKey, p, DUNGEON_NAV_CELL);
     if (key === null) return;
     steerKey = key;
+    digWant = null;
     input({ t: 'click_point', x: p.x, y: p.y });
   }
 
@@ -313,16 +379,18 @@ export function setupMine3d(h: Mine3dHooks) {
       steerKey = null;
       const enemy = mobs.enemyAt(r, (v) => rig.toScreen(v), at, ENEMY_TAP_PX, fog.lit);
       if (enemy) {
-        press = { kind: 'enemy', cell: null, enemy: enemy.id, at };
+        digWant = null;
+        press = { kind: 'enemy', cell: null, enemy: enemy.id, at, aimAt: at, via: null };
         return true;
       }
       const cell = blockUnder(at);
       if (cell !== null) {
-        press = { kind: 'dig', cell, enemy: null, at };
+        press = { kind: 'dig', cell, enemy: null, at, aimAt: at, via: null };
         sendDig(cell); // a press hits at once
         return true;
       }
-      press = { kind: 'walk', cell: null, enemy: null, at };
+      digWant = null;
+      press = { kind: 'walk', cell: null, enemy: null, at, aimAt: at, via: null };
       steer(at);
       return true;
     },
@@ -330,9 +398,14 @@ export function setupMine3d(h: Mine3dHooks) {
       if (!press) return;
       press.at = at;
       if (press.kind === 'dig') {
-        // Sliding moves on to the block under the finger (never pans).
+        // Sliding moves on to the block under the finger (never pans), but only once the finger really moved (#3: no drift).
+        if (Math.hypot(at.x - press.aimAt.x, at.y - press.aimAt.y) < HOLD_REAIM_PX) return;
+        press.aimAt = at;
         const cell = blockUnder(at);
-        if (cell !== null) press.cell = cell;
+        if (cell !== null && cell !== press.cell) {
+          press.cell = cell;
+          press.via = null;
+        }
       } else if (press.kind === 'walk') steer(at);
     },
     release(_at: Screen, tap: boolean): void {
@@ -348,8 +421,9 @@ export function setupMine3d(h: Mine3dHooks) {
     frame(dt: number, t: number): void {
       const r = run;
       if (!active || !r) return;
-      // The run's clock takes the REAL elapsed time (the frame dt is capped at 50 ms, which would slow the run on slow frames);
-      // a long gap (a hidden tab) is cut to RUN_GAP_MAX_MS.
+      clockS = t;
+      // The run's clock takes the REAL elapsed time (the frame dt is capped for the looks by game/frameClock.ts frameDt, 0.1 s, which
+      // would slow the run below 10 fps); a long gap (a hidden tab) is cut to RUN_GAP_MAX_MS.
       const nowMs = performance.now();
       const realMs = lastFrameAt === null ? dt * 1000 : Math.min(RUN_GAP_MAX_MS, nowMs - lastFrameAt);
       lastFrameAt = nowMs;
@@ -358,22 +432,22 @@ export function setupMine3d(h: Mine3dHooks) {
         if (!busy) {
           const take = pendingMs;
           pendingMs = 0;
+          inflightMs = take;
           busy = true;
           void api.dungeonAdvance(take).then((u) => {
             busy = false;
+            inflightMs = 0;
             if (u) handle(u);
           });
         }
       }
       holdDig();
-      // The avatar glides after the run's position (the rule moves it in 100 ms ticks).
-      const tx = r.player.x;
-      const ty = r.player.y;
-      const d = Math.hypot(tx - disp.x, ty - disp.y);
-      if (d > 0.3) {
-        const stepPx = Math.min(d, Math.max(90, d * 9) * dt);
-        disp = { x: disp.x + ((tx - disp.x) / d) * stepPx, y: disp.y + ((ty - disp.y) / d) * stepPx };
-        if (d > 48) disp = { x: tx, y: ty }; // a jump (stairs, a new floor): no glide
+      // RUN 3D-3 #5: draw one tick behind the run clock, interpolated between the tick positions around it (constant speed; a jump
+      // such as a new depth starts a new trail, no glide).
+      const rt = r.timeMs + r.carryMs + inflightMs + pendingMs - DUNGEON_TICK_MS;
+      const lp = trail.at(rt) ?? r.player;
+      disp = { x: lp.x, y: lp.y };
+      if (Math.hypot(disp.x - me.c.pos.x, disp.y - me.c.pos.y) > 0.05) {
         me.c.speed = 1e6;
         me.c.walk([me.c.pos, { ...disp }]);
       }
@@ -386,7 +460,7 @@ export function setupMine3d(h: Mine3dHooks) {
       map.refresh(r, fog.seen, fog.seen.size, { x: ax, z: az }, g);
       const hint = runPortalHint(r);
       map.update(dt, t, { x: ax, z: az }, hint?.near ?? 0);
-      mobs.update(dt, t, r, fog.lit, { x: ax, z: az });
+      mobs.update(dt, t, r, fog.lit, { x: ax, z: az }, { pos: (id) => mobTrails.at(id, rt), frozen: t < hitStopUntil });
       // The lantern hangs a little toward the camera, so the avatar's face and the blocks in front are lit (not only the top of its head).
       lantern.position.set(ax + g.x * 0.7, 2.3, az + g.z * 0.7);
       lantern.distance = (lightPx / U) * 1.35;

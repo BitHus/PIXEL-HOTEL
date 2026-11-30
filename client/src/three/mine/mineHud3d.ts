@@ -5,7 +5,7 @@ import './mine3d.css';
 import type { DungeonRun, PortalHint } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { createRunBar } from '../../ui/runBar.ts';
-import { dockRunButtons, oneRunMoney } from '../core/runCorner3d.ts';
+import { dockRunButtons, emptyRunButtons, oneRunMoney } from '../core/runCorner3d.ts';
 
 export interface MineHud3d {
   show(on: boolean): void;
@@ -16,7 +16,7 @@ export interface MineHud3d {
   rope(frac: number | null): void;
 }
 
-export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): void }): MineHud3d {
+export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): void; say?(text: string): void }): MineHud3d {
   const top = el('div', 'mine3d-top');
   const depth = el('div', 'mine3d-depth');
   const hpBar = el('div', 'mine3d-hp');
@@ -38,8 +38,10 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     leave.title = 'Climb out from here with everything (3 s, damage breaks it)';
   }
   // PLAN-3D-UI slice 6: Potion and Rope up as corner discs bottom-right (core/runCorner3d.ts).
-  dockRunButtons(ui, bar.el, 'mine');
+  const corner = dockRunButtons(ui, bar.el, 'mine');
   const money = oneRunMoney(bar.el);
+  // RUN 3D-3 #13: Potion at 0 greyed, a tap says where to get them.
+  const emptyHints = h.say ? emptyRunButtons(corner, h.say) : null;
   ui.append(top, arrow);
   top.hidden = true;
 
@@ -58,6 +60,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
       hpText.textContent = `${Math.max(0, p.hp)} / ${p.maxHp}`;
       bar.refresh(run);
       money(run);
+      emptyHints?.(run);
     },
     arrow(hint, from, to, t) {
       const onScreen = to.x > 24 && to.y > 60 && to.x < innerWidth - 24 && to.y < innerHeight - 90;

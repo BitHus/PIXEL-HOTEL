@@ -7,7 +7,7 @@
 // it (it opens or wakes as a mimic). The exit choice, Resume and the result (death) use the 2D run screens. No rule here.
 import * as THREE from 'three';
 import {
-  DUNGEON_BLOCK, DUNGEON_KEY_COST, DUNGEON_LIGHT_PX, DUNGEON_NAV_CELL, bonusesOf, lunchBoxMaxOf, steerCellChange,
+  DUNGEON_BLOCK, DUNGEON_KEY_COST, DUNGEON_LIGHT_PX, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, bonusesOf, lunchBoxMaxOf, steerCellChange,
   type DungeonInput, type DungeonRun, type FoodId, type GameAPI, type RunResult, type RunUpdate,
 } from '@pixel-hotel/shared';
 import { FogMemory } from '../../dungeon/fog.ts';
@@ -26,12 +26,17 @@ import { nearestOnScreen } from './cryptLayout.ts';
 import { buildDrop } from './cryptModels.ts';
 import { CryptMap3d } from './cryptMap3d.ts';
 import { CryptMobs3d } from './cryptMobs3d.ts';
+import { HIT_STOP_S, playSwing } from './runFeel3d.ts';
+import { TickTrail, TickTrails } from './tickTrail.ts';
 
 const U = DUNGEON_BLOCK;
 /** Finger slack for tapping an enemy or a chest (CSS px). */
 const ENEMY_TAP_PX = 44;
 const CHEST_TAP_PX = 40;
+/** The start zoom: wide screens 1.25; a portrait phone shows about 7 blocks across (RUN 3D-3 #7: the view is 14 units tall, so width = 14 * w / h / zoom). */
 const CRYPT_ZOOM = 1.25;
+const CRYPT_PHONE_BLOCKS_WIDE = 7;
+const cryptZoom = (w: number, h: number): number => (w < h ? Math.min(CRYPT_ZOOM, (14 * (w / h)) / CRYPT_PHONE_BLOCKS_WIDE) : CRYPT_ZOOM);
 /** The camera's follow slack in the crypt (share of the view height, as the mine's MINE_FOLLOW_SLACK; the rooms use FOLLOW_DEADZONE 0.16). */
 const CRYPT_FOLLOW_SLACK = 0.08;
 const FOG_COLOR = '#07060c';
@@ -92,6 +97,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       input({ t: 'abandon' });
     },
   });
+  hud.empty((text) => toast(text));
   /** The player chose Abandon (the result screen says so, RUN 3D-2 #8). */
   let abandoned = false;
 
@@ -105,6 +111,14 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   let home: { x: number; y: number } | null = null;
   let disp = { x: 0, y: 0 };
   let shake = 0;
+  /** RUN 3D-3 #5: the run's positions per tick, drawn interpolated one tick behind the run clock. */
+  const trail = new TickTrail();
+  const mobTrails = new TickTrails();
+  /** Run time sent to dungeonAdvance and not answered yet (ms). */
+  let inflightMs = 0;
+  /** RUN 3D-3 #1: the enemies freeze until this clock time (s) after a hit. */
+  let hitStopUntil = 0;
+  let clockS = 0;
   const coins: Coin[] = [];
   let press: { kind: 'walk' | 'enemy' | 'chest'; id: number | null; at: Screen } | null = null;
   let steerKey: string | null = null;
@@ -131,6 +145,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     fog.reset();
     map.setFloor(r);
     mobs.clear();
+    trail.reset();
+    mobTrails.clear();
+    sample(r);
     disp = { x: r.player.x, y: r.player.y };
     me.c.pos = { ...disp };
     me.c.stop();
@@ -150,7 +167,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     me.c.hold('sword');
     newFloor(r);
     rig.setSize(innerWidth, innerHeight);
-    if (!zoomed) rig.zoomBy(CRYPT_ZOOM);
+    if (!zoomed) rig.zoomBy(cryptZoom(innerWidth, innerHeight));
     zoomed = true;
     hud.show(true);
     hud.refresh(r);
@@ -165,11 +182,18 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     checkStatus();
   }
 
+  /** Keeps the tick positions of the avatar and the enemies (for the interpolated drawing). */
+  function sample(r: DungeonRun): void {
+    trail.push(r.timeMs, r.player.x, r.player.y);
+    mobTrails.push(r.timeMs, r.enemies);
+  }
+
   function handle(u: RunUpdate): void {
     const before = run;
     if (!before || !active) return;
     run = u.run;
     if (u.run.map.n !== before.map.n || u.run.map.seed !== before.map.seed) newFloor(u.run);
+    else sample(u.run);
     h.popups.show(u.gains);
     effects(u.run);
     hud.refresh(u.run);
@@ -188,7 +212,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     for (const e of r.events) {
       switch (e.t) {
         case 'hit': {
-          mobs.hit(e.enemyId);
+          mobs.hit(e.enemyId, { x: disp.x / U, z: disp.y / U });
+          playSwing(me.c, 'swing');
+          hitStopUntil = clockS + HIT_STOP_S;
           hud.float(String(e.damage), 'dmg', enemyPoint(e.enemyId));
           h.sfx?.('punch');
           const en = r.enemies.find((x) => x.id === e.enemyId);
@@ -269,7 +295,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     if (!r || halted || r.status !== 'exit_choice') return;
     halted = true;
     press = null;
-    void showExitChoice(h.ui, { floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold }).then((choice) => {
+    toast.clear?.();
+    // RUN 3D-3 #15: the same number as the run HUD's one money counter (coins + gems found).
+    void showExitChoice(h.ui, { floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold + r.bag.gems }).then((choice) => {
       halted = false;
       pendingMs = 0;
       input({ t: 'choose_exit', choice });
@@ -281,6 +309,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     press = null;
     // A short beat on death before the screen (the flash and shake play).
     if (result.status === 'dead') await new Promise((ok) => window.setTimeout(ok, 700));
+    toast.clear?.();
     await showRunResult(h.ui, result, h.backTo(), abandoned && result.status === 'dead');
     abandoned = false;
     active = false;
@@ -387,7 +416,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     frame(dt: number, t: number): void {
       const r = run;
       if (!active || !r) return;
-      // The run clock takes REAL elapsed time (the frame loop caps dt at 50 ms for the looks; on slow frames that slowed the run).
+      clockS = t;
+      // The run clock takes REAL elapsed time (the frame loop caps dt for the looks, game/frameClock.ts frameDt; on slow frames that
+      // would slow the run).
       const now = performance.now();
       const realMs = lastNow > 0 ? Math.min(RUN_CATCHUP_MS, now - lastNow) : dt * 1000;
       lastNow = now;
@@ -396,21 +427,20 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         if (!busy) {
           const take = pendingMs;
           pendingMs = 0;
+          inflightMs = take;
           busy = true;
           void api.dungeonAdvance(take).then((u) => {
             busy = false;
+            inflightMs = 0;
             if (u) handle(u);
           });
         }
       }
-      // The avatar glides after the run's position (the rule moves it in 100 ms ticks): no stop-start.
-      const tx = r.player.x;
-      const ty = r.player.y;
-      const d = Math.hypot(tx - disp.x, ty - disp.y);
-      if (d > 0.3) {
-        const stepPx = Math.min(d, Math.max(90, d * 9) * dt);
-        disp = { x: disp.x + ((tx - disp.x) / d) * stepPx, y: disp.y + ((ty - disp.y) / d) * stepPx };
-        if (d > 48) disp = { x: tx, y: ty };
+      // RUN 3D-3 #5: draw one tick behind the run clock, interpolated between the two tick positions around it (constant speed).
+      const rt = r.timeMs + r.carryMs + inflightMs + pendingMs - DUNGEON_TICK_MS;
+      const lp = trail.at(rt) ?? r.player;
+      disp = { x: lp.x, y: lp.y };
+      if (Math.hypot(disp.x - me.c.pos.x, disp.y - me.c.pos.y) > 0.05) {
         me.c.speed = 1e6;
         me.c.walk([me.c.pos, { ...disp }]);
       }
@@ -421,7 +451,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       const g = rig.ground();
       map.refresh(r, fog.seen, { x: ax, z: az }, g);
       map.update(dt, t, fog.seen, { x: ax, z: az });
-      mobs.update(dt, t, r, fog.lit, { x: ax, z: az });
+      mobs.update(dt, t, r, fog.lit, { x: ax, z: az }, { pos: (id) => mobTrails.at(id, rt), frozen: t < hitStopUntil });
+      const exitAt = r.map.exit.c >= 0 && fog.seen.has(r.map.exit.r * r.map.cols + r.map.exit.c);
+      hud.arrow(exitAt, rig.toScreen(new THREE.Vector3(ax, 0.8, az)), rig.toScreen(new THREE.Vector3(r.map.exit.c + 0.5, 0.3, r.map.exit.r + 0.5)), t);
       torch.position.set(ax + 0.3, 2.7, az + 0.2);
       torch.intensity = TORCH_POWER + Math.sin(t * 7) * 0.12 + Math.sin(t * 19) * 0.06;
       for (let i = coins.length - 1; i >= 0; i--) {

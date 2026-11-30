@@ -29,10 +29,11 @@ import {
   TAP_CAP,
   TRAY_MAX,
   GEM_CHANCE,
-  ENEMY_WINDUP_MS,
+  ENEMIES,
   DIG_GLINT_BLOCKS,
   DIG_LIGHT_BLOCKS,
   DUNGEON_BLOCK,
+  type EnemyKind,
 } from './config.ts';
 import { effective, type Bonuses, type StatId } from './stats.ts';
 import { skillStats } from './skills.ts';
@@ -70,8 +71,10 @@ export const roomSpeedOf = (base: number, b?: Bonuses): number => effective(base
 export const runSpeedOf = (base: number, b?: Bonuses): number => effective(base, 'runSpeedPct', b);
 /** Second wind: what a potion heals. */
 export const potionHealOf = (base: number, b?: Bonuses): number => Math.round(effective(base, 'potionHealPct', b));
-/** Parry: the enemy wind-up takes this long (ms): more time to step away. */
-export const enemyWindupOf = (b?: Bonuses): number => effective(ENEMY_WINDUP_MS, 'enemyMissMs', b);
+/** PER-ENEMY WIND-UP: the base wind-up of an enemy kind, ms (config ENEMIES windupMs; a mimic fights as a skeleton). */
+export const windupMsOf = (kind: EnemyKind): number => ENEMIES[kind].windupMs;
+/** Parry: the wind-up of this kind takes this long (ms) with the skills: more time to step away. */
+export const enemyWindupOf = (kind: EnemyKind, b?: Bonuses): number => effective(windupMsOf(kind), 'enemyMissMs', b);
 
 // ---------- mining ----------
 /** Strong arm: the pickaxe cooldown (shorter for more dig speed). */

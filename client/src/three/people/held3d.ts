@@ -1,5 +1,6 @@
 // 3D: small held items in the right hand (hand bone space: the hand hangs down along -y, the figure faces +z).
-// One template per id, cloned (geometry and materials shared).
+// One template per id, cloned (geometry and materials shared). Sword and pickaxe are built along +y and turned by GRIP so they
+// point forward-down out of the fist (a ready stance; pose3d.ts swing/chop turn them through the arc from there).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PaletteName } from '@pixel-hotel/shared';
@@ -29,8 +30,12 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
     a(B(0.08, 0.06, 0.05), 'walnut', 0, 0.42, 0.16);
   },
   pickaxe: (a) => {
-    a(B(0.04, 0.5, 0.04), 'oak', 0, 0.1, 0.03);
-    a(B(0.42, 0.05, 0.06), metal('slate'), 0, 0.34, 0.03, 0, 0);
+    a(B(0.045, 0.56, 0.045), 'oak', 0, 0.12, 0);
+    a(B(0.06, 0.08, 0.06), 'walnut', 0, -0.13, 0);
+    // The head: a short iron socket and two curved prongs, light steel so it reads on dark rock.
+    a(B(0.09, 0.09, 0.08), metal('slate'), 0, 0.38, 0);
+    a(B(0.2, 0.055, 0.06), metal('silver'), 0.12, 0.4, 0, 0, -0.32);
+    a(B(0.2, 0.055, 0.06), metal('silver'), -0.12, 0.4, 0, 0, 0.32);
   },
   axe: (a) => {
     a(B(0.04, 0.48, 0.04), 'oak', 0, 0.1, 0.03);
@@ -41,9 +46,13 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
     a(C(0.035, 0.035, 0.04, 8), metal('slate'), 0, -0.02, 0.06, Math.PI / 2);
   },
   sword: (a) => {
-    a(B(0.035, 0.12, 0.035), 'walnut', 0, 0, 0.03);
-    a(B(0.18, 0.03, 0.04), metal('gold'), 0, 0.07, 0.03);
-    a(B(0.05, 0.5, 0.015), metal('silver'), 0, 0.33, 0.03);
+    a(B(0.04, 0.13, 0.04), 'walnut', 0, 0, 0);
+    a(B(0.06, 0.05, 0.06), metal('gold'), 0, -0.08, 0);
+    a(B(0.22, 0.04, 0.06), metal('gold'), 0, 0.08, 0);
+    // A broad blade with a light edge so the arc reads at phone size; the tip is a turned square.
+    a(B(0.08, 0.5, 0.022), metal('silver'), 0, 0.35, 0);
+    a(B(0.03, 0.46, 0.026), mat('white', 0.25), 0, 0.33, 0);
+    a(B(0.057, 0.057, 0.022), metal('silver'), 0, 0.6, 0, 0, Math.PI / 4);
   },
   lantern: (a) => {
     a(B(0.13, 0.16, 0.13), metal('slate'), 0, -0.16, 0.02);
@@ -59,6 +68,9 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
     a(new THREE.SphereGeometry(0.06, 8, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), metal('silver'), 0, 0.3, 0.06);
   },
 };
+
+/** Turn (rx, radians) of a held item about the hand's x axis: built along +y, held pointing forward-down. */
+const GRIP: Partial<Record<HeldId, number>> = { sword: Math.PI - 0.8, pickaxe: Math.PI - 0.8 };
 
 const templates = new Map<HeldId, THREE.Group>();
 
@@ -80,6 +92,7 @@ export function heldModel(id: HeldId): THREE.Group {
       mesh.castShadow = true;
       t.add(mesh);
     }
+    t.rotation.x = GRIP[id] ?? 0;
     templates.set(id, t);
   }
   return t.clone();

@@ -4,7 +4,6 @@
 
 import {
   ENEMY_CHASE_RANGE,
-  ENEMY_WINDUP_MS,
   FX_BURST_COUNT,
   FX_DEATH_FADE_MS,
   FX_HIT_STOP_MS,
@@ -114,7 +113,7 @@ export function fxSpec(e: RunEvent, ctx: FxContext): FxSpec[] {
       out.push({ t: 'floatText', at: null, text: 'dodged!', style: 'info' });
       break;
     case 'windup':
-      out.push({ t: 'telegraph', enemyId: e.enemyId, ms: ENEMY_WINDUP_MS });
+      out.push({ t: 'telegraph', enemyId: e.enemyId, ms: e.ms });
       out.push({ t: 'sound', name: 'windup' });
       break;
     case 'kill': {
