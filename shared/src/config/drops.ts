@@ -39,3 +39,7 @@ export const ROOM_DROP_CAP = 40;
 export const DROP_OWNER_DELAY_MS = 3000;
 /** The Drop button asks first for a ranked item (rare and up) or more than this many at once. */
 export const DROP_CONFIRM_OVER = 10;
+
+/** Room BREAK drops pull from this far (px): punch reach (BLOCK_REACH 3 cells) plus half a cell, so a block broken at full reach still flies
+ *  to the avatar (owner: picked up automatically). Player drops keep the normal DROP_MAGNET_PX. */
+export const ROOM_BREAK_MAGNET_PX = 3.5 * 32;

@@ -5,8 +5,8 @@ RULE: the game is 3D (docs/PLAN-3D.md). At startup relaunch only what is listed 
 UPDATE RULE: when you start or finish a worker, edit this file in the same turn.
 
 ## RUNNING
-CLOUD account 1 (30 Nov ~22:00, usage 72%), branch ccr-d08412c1-dixcpo. Subagents in worktrees (if this session stopped, they are gone: check the branch log; relaunch only what is not merged):
-- room ground drops + player drop button + SAVE 46 (opus, shared/ slot) -> not merged yet
+NOTHING running now (22:20). Earlier: CLOUD account 1 (30 Nov ~22:00, usage 72%), branch ccr-d08412c1-dixcpo. Subagents in worktrees (if this session stopped, they are gone: check the branch log; relaunch only what is not merged):
+- DONE + merged: room ground drops + bag Drop button, SAVE 46 (shared/src/roomDrops.ts, NOTES ROOM DROPS); room break drops pull from punch range (ROOM_BREAK_MAGNET_PX 112). PC: the SERVER is SAVE 43, client now 46: bump the server before cloud saves go on.
 - DONE + merged: find moment (ui/findMoment.ts; Settings 'Find effects', localStorage pb_find_effects: PC should move it into prefs), rarity in toasts; crypt rim materials shared (enemies 4-6 calls) + even wind-up hull (tester: check the red wind-up outline).
 HANDOVER: the next session (other account) merges origin/ccr-d08412c1-dixcpo into its own branch first and continues from NEXT.
 
@@ -19,7 +19,7 @@ LIVE = c24c3b3: dungeon + mine feel fixes (check exit 0 on a clean copy, 2892 te
 3. Owner OK on the sheets -> wire blocky characters, then monsters.
 4. DONE (cloud): seed multiply built (PLAN-SEEDS-MULTIPLY BUILT; owner delegated the choices, memory seeds-multiply-choices).
 5. Readability K0 DONE (cloud): target ghost, phone framing, hit bar, crypt light + rims; left: rim/shadow with the blocky characters, crypt draw calls ~92 (share rim materials).
-7. NEXT (cloud): ground drops in rooms + player drop button (ROADMAP DROPS + RARITY), rarity on the remaining toasts/labels, find moment for rare+.
+7. DONE (cloud): room drops + Drop button, rarity everywhere, find moment. NEXT: fish records per species + NEW RECORD (K1 idea 5), pickup filter rare+ (13), find-effects pref into api/prefs, blocky characters (owner OK pending).
 6. K1 tavern after the owner answers.
 
 ## OWNER OPEN

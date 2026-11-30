@@ -10,7 +10,7 @@
 // bag in a 'drop' entry (the same state change that creates it) and comes back in a 'pickup' entry marked notFound (no Book count).
 // Pure: time is passed in, no rng (the landing spot is a hash of the id).
 
-import { BUILD_CELL, DROP_LIFE_MS, DROP_OWNER_DELAY_MS, ROOM_DROP_CAP, ROOM_DROPS_ENABLED } from './config.ts';
+import { BUILD_CELL, DROP_LIFE_MS, DROP_OWNER_DELAY_MS, ROOM_BREAK_MAGNET_PX, ROOM_DROP_CAP, ROOM_DROPS_ENABLED } from './config.ts';
 import { scatterArc, stepDrops, type Drop, type DropItem } from './drops.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
@@ -247,7 +247,7 @@ export function stepRoomDrops(state: GameState, roomId: number, avatar: Point, d
       s = next;
       return true;
     };
-    const a = stepDrops(ready, avatar, dtMs, take);
+    const a = stepDrops(ready, avatar, dtMs, take, (d) => ((d as RoomDrop).by === 'break' ? ROOM_BREAK_MAGNET_PX : 0));
     // The dropper's own drops still land and age, but no magnet reaches them yet.
     const b = stepDrops(waiting, { x: Infinity, y: Infinity }, dtMs, () => false);
     picked.push(...(a.picked as RoomDrop[]));

@@ -215,3 +215,17 @@ describe('SAVE 46 migration (45 -> 46)', () => {
     expect(s.rooms.every((x) => Array.isArray(x.drops) && x.drops.length === 0)).toBe(true);
   });
 });
+
+describe('room break drops reach the avatar from punch range (owner: picked up automatically)', () => {
+  it('a break drop 100 px away is pulled; the mine radius alone would not', async () => {
+    const { stepDrops } = await import('./drops.ts');
+    const { ROOM_BREAK_MAGNET_PX, DROP_MAGNET_PX, DROP_PICKUP_DELAY_MS } = await import('./config.ts');
+    const d = { id: 1, item: 'stone', qty: 1, x: 100, y: 0, vx: 0, vy: 0, ageMs: DROP_PICKUP_DELAY_MS + 1, state: 'rest' } as never;
+    expect(DROP_MAGNET_PX).toBeLessThan(100);
+    expect(ROOM_BREAK_MAGNET_PX).toBeGreaterThanOrEqual(100);
+    const far = stepDrops([d], { x: 0, y: 0 }, 50, () => true);
+    expect((far.drops[0] as { state: string }).state).toBe('rest');
+    const near = stepDrops([d], { x: 0, y: 0 }, 50, () => true, () => ROOM_BREAK_MAGNET_PX);
+    expect((near.drops[0] as { state?: string } | undefined)?.state ?? 'picked').not.toBe('rest');
+  });
+});
