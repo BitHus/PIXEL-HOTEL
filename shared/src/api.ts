@@ -12,6 +12,7 @@ import type { RoomLevel } from './config.ts';
 import type { NewPlayerChoice } from './newPlayer.ts';
 import type { Avatar, AvatarLook } from './avatar.ts';
 import type { Room } from './room.ts';
+import type { DropProblem, RoomDrop } from './roomDrops.ts';
 import type { ActiveEmote } from './emotes.ts';
 import type { UseResult } from './itemUse.ts';
 import type { ChatLine } from './gameState.ts';
@@ -32,6 +33,21 @@ import type { LowStockMark } from './refill.ts';
 import type { TavernEvent } from './guests.ts';
 import type { TrayMug } from './tray.ts';
 import type { SplicePreview } from './splice.ts';
+
+/** ROOM DROPS: the drops of the room you are in after a step, and what happened in it. */
+export interface RoomDropsView {
+  roomId: number;
+  drops: RoomDrop[];
+  /** Taken into the bag this step (the fly-in), with the gains to pop up. */
+  picked: RoomDrop[];
+  gains: GainList;
+  /** True when a drop could not go in this step because the bag is full (a "Bag full" toast). */
+  bagFull: boolean;
+  /** Drops whose life ended and went back to the bag (any room). */
+  banked: RoomDrop[];
+}
+
+export type DropItemReply = { ok: true; drop: RoomDrop } | { ok: false; problem: DropProblem };
 
 export interface RoomState {
   room: Room;
@@ -469,6 +485,14 @@ export interface GameAPI {
   spliceSeed(c: number, r: number, seed: SeedId): Promise<BlockResult>;
   /** SG5: what splicing `seed` into the plant in this cell would do; changes nothing. A new mix hides its result (status 'new'), a found pair shows it ('known'). */
   previewSplice(c: number, r: number, seed: SeedId): Promise<SplicePreview>;
+  // ---------- ROOM DROPS (30 Nov, roomDrops.ts) ----------
+  /**
+   * Moves the ground drops of the room you are in on to now (the pop, the magnet to your avatar, pickups into the bag; drops whose life
+   * ended go back to the bag, in any room). The client calls it about every SHOP_TICK_MS while in a room and draws `drops`.
+   */
+  stepRoomDrops(): Promise<RoomDropsView>;
+  /** Drops qty of a bag material at your feet (it leaves the bag at once; you can take it back after DROP_OWNER_DELAY_MS). */
+  dropItem(id: MaterialId, qty: number): Promise<DropItemReply>;
   // ---------- Step BG8: packs bought with gems ----------
   /** Opens a pack for gems. Null = unknown pack or not enough gems (nothing changes). */
   openPack(packId: string): Promise<PackOpenResult | null>;

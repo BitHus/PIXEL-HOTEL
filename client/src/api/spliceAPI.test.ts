@@ -11,7 +11,9 @@ function open() {
   const s0 = createNewPlayer(undefined, 0);
   const s: GameState = { ...applyChange(s0, { reason: 'debug', materials: { dirt_seed: 4, turnip_seed: 4, heartwood_throne_seed: 2 } }, 0)!, playerCreated: true, hintsDone: SPLICE_HINT };
   const storage = memoryStorage({ [saveKey()]: toSaveText(s, 0) });
-  return LocalGameAPI.open(storage, clock, seededRng(9)).api;
+  const api = LocalGameAPI.open(storage, clock, seededRng(9)).api;
+  api.roomDrops = false; // the straight-to-bag flow (ROOM DROPS: roomDropsAPI.test.ts)
+  return api;
 }
 
 async function until(call: () => Promise<BlockResult>): Promise<BlockResult> {

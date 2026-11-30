@@ -76,6 +76,7 @@ Original names, art and assets only. Never copy Habbo, Travellers Rest or any ot
   bottom block ('stacked' otherwise). Never on the door zone, off the floor, on floor furniture, plants, or
   under an avatar standing still. A stack blocks walking like one block (walkable heights are ST3): a block that would shut the door
   off from the middle or the counter's staff spot is refused. In hotel, shop and farm only (owner).
+- ROOM DROPS (owner 30 Nov, SAVE 46, shared/src/roomDrops.ts, NOTES ROOM DROPS): a broken block or harvested plant POPS its items on the floor (Room.drops, OB-8 drops.ts magnet); they fly into the bag near the avatar after DROP_PICKUP_DELAY_MS (bag full = they stay). Bag Drop button (GameAPI dropItem, stepper, a second ask for ranked or > DROP_CONFIRM_OVER): own drops wait DROP_OWNER_DELAY_MS 3 s. DROP_LIFE_MS 120 s, then back to the maker's bag (never deleted); ROOM_DROP_CAP 40 per room, more merge into the nearest same pile. Kill switch ROOM_DROPS_ENABLED; noDrop item flag (none yet).
 
 6. MOVEMENT
 - Tap the floor: walk there. Tap an item with seats: walk to its nearest reachable free side and
@@ -148,7 +149,7 @@ Original names, art and assets only. Never copy Habbo, Travellers Rest or any ot
   a pack sells for less than its price, playing a pack's contents gives back at most half its price. shared/src/balance.ts (maths)
   and balance.test.ts fail when a number reopens a loop; `npm run simulate` prints the tables (NOTES BG9).
 - Trading comes later, server-owned only (owner 30 Nov: all items tradeable; this replaces "no trading in v1"). Every change to gold, gems or items goes through ONE function (ledger.ts
-  applyChange) and is written to the ledger.
+  applyChange) and is written to the ledger. ROOM DROPS: a break keeps its own entry (gems, note; quests count it there) and its items enter the bag in ONE 'pickup' entry per drop (the Book counts there); a player drop leaves in a 'drop' entry and comes back as a 'pickup' with notFound.
 
 10. DUNGEON
 - Real-time, click-driven, same top-down view. One pure function step(run, inputs, dtMs, rng) in
@@ -180,7 +181,7 @@ Original names, art and assets only. Never copy Habbo, Travellers Rest or any ot
   one plant per cell (a plant on soil blocks the cell like a small block; on a block it adds nothing; a block with a plant cannot be punched: a punch harvests a ripe plant, else it shakes). It grows in 3 stages (sprout, small, full) in real
   time, also while the game is closed (SEED_GROW_MS by rank: common 2 min, rare 20 min, ultra_rare 3 h,
   legendary 12 h; no watering, no rotting). Harvest = PUNCH the full plant (one hit, hold works): SEED_YIELD
-  blocks or crops by rank (1 to 4), SEED_BACK_CHANCE for the seed (basic terrain blocks: BASIC_SEED_GUARANTEED 1 + BASIC_SEED_EXTRA_CHANCE 0.1 extra, they multiply), gemDrop 'harvest' (crops only: a block-seed harvest pays no gems). An unripe plant only shakes
+  blocks or crops by rank (1 to 4), SEED_BACK_CHANCE for the seed (basic terrain blocks: BASIC_SEED_GUARANTEED 1 + BASIC_SEED_EXTRA_CHANCE 0.1 extra, they multiply), gemDrop 'harvest' (crops only: a block-seed harvest pays no gems); the items pop out as ROOM DROPS (section 5). An unripe plant only shakes
   and says when it is ready. Basic crop seeds are sold (gold); block seeds and rarer ones come from drops.
   SPLICING (BG7): with a seed selected, tap a young plant: the second seed goes in and the cell grows the pair's
   NEW seed (any seed with almost any other, SG1: the GENERAL RULE shared/src/spliceRule.ts, a pure hash of the sorted pair key into result pools by category and rank, plus the hand-authored
@@ -272,7 +273,7 @@ CURRENT STATE (at most 15 lines; updated by the AI at the end of each step; the 
 - In progress: C18 layered avatar renderer (box avatar stays as fallback), avatar sit frames and more clothes, UI round 4 (title screen, pour bar, icons), furniture and item icon rounds, tester run 2 fixes
   (docs/FIXLIST.md), SG3d/SG5/SG6, ST2 stack look. Owner decisions open: the avatar style lock, pushing is done only when the owner says so.
 - Not done: step 10 (server, a placeholder), cat art, renown/regulars (tavern deep). The game has been run in a browser (Playwright e2e and tester runs); the avatar style lock is still the owner's.
-- DUNGEON_ROUND is 1. SAVE_VERSION is 45 (45 ECON-1: gems = old gold + 4 x old gems, gold = 0 (rare trade money), 44 the food stash: TavernState.stash + lastLoaded, a serving hatch per tavern, 43 the skill tree v2: Player.skills tree 2 + one free reset, 42 the kitchen is ABOVE the tavern + the modular bar replaces counter and counter_ext, 41 the stove is a 2 x 1 cell range (w 64), 40 the kitchen annex is open (no partition) and about twice as big, 39 the kitchen is an attached annex of the tavern + round table retired, 38 optional Player.skills + level cap 12, 37 the kitchen is a walled tavern area (the kitchen room is dissolved), 36 the cellar room, 35 room kinds kitchen and cellar, 34 ledger folds into quests.folded counters past 2500 entries, 33 quests.claimed for daily quests and achievements, 24 taps+register, 25 Inn name, 26 casks, 27 Inn doors, 28 usable pieces and the cat, 29 held mug perfect pour, 30 plants on blocks, 31 the waiter tray replaces holding, 32 stacked blocks: Room.blocks per cell is an array). LocalGameAPI only. The indoor lighting look is approved: keep it.
+- DUNGEON_ROUND is 1. SAVE_VERSION is 46 (46 ROOM DROPS: Room.drops, empty for every room; 45 ECON-1: gems = old gold + 4 x old gems, gold = 0 (rare trade money), 44 the food stash: TavernState.stash + lastLoaded, a serving hatch per tavern, 43 the skill tree v2: Player.skills tree 2 + one free reset, 42 the kitchen is ABOVE the tavern + the modular bar replaces counter and counter_ext, 41 the stove is a 2 x 1 cell range (w 64), 40 the kitchen annex is open (no partition) and about twice as big, 39 the kitchen is an attached annex of the tavern + round table retired, 38 optional Player.skills + level cap 12, 37 the kitchen is a walled tavern area (the kitchen room is dissolved), 36 the cellar room, 35 room kinds kitchen and cellar, 34 ledger folds into quests.folded counters past 2500 entries, 33 quests.claimed for daily quests and achievements, 24 taps+register, 25 Inn name, 26 casks, 27 Inn doors, 28 usable pieces and the cat, 29 held mug perfect pour, 30 plants on blocks, 31 the waiter tray replaces holding, 32 stacked blocks: Room.blocks per cell is an array). LocalGameAPI only. The indoor lighting look is approved: keep it.
 
 FILE MAP (one line per folder; file-by-file lists are in docs/NOTES.md)
 - Root: npm scripts dev, build, test, typecheck, e2e (Playwright smoke, e2e/), simulate, simulate:dungeon. Vite base stays './'.
@@ -319,7 +320,7 @@ CONVENTIONS EVERY SESSION NEEDS (full text and the reasons: docs/NOTES.md)
   100 ms) and the dungeon run.
 - SAVING: LocalGameAPI writes the whole GameState after every change to localStorage as
   { version, savedAt, state }, plus one automatic backup. When the GameState shape changes: bump
-  SAVE_VERSION (now 44) and add MIGRATIONS[old] in shared/src/save.ts, with a test. Device
+  SAVE_VERSION (now 46) and add MIGRATIONS[old] in shared/src/save.ts, with a test. Device
   settings (sound, lighting, grid) live in prefs, not in the GameState.
 - NAVIGATION: shared/src/nav.ts; cells are BUILD_CELL (32 px); a cell is free only if all of it is
   on the floor and no blocker touches it. Use roomBlockers(room, items) for room grids. Guests

@@ -15,7 +15,9 @@ function fresh(): GameState {
 
 function open(state: GameState, seed = 4) {
   const storage = memoryStorage({ [saveKey()]: toSaveText(state, 0) });
-  return { storage, api: LocalGameAPI.open(storage, clock, seededRng(seed)).api };
+  const api = LocalGameAPI.open(storage, clock, seededRng(seed)).api;
+  api.roomDrops = false; // the straight-to-bag flow (ROOM DROPS: roomDropsAPI.test.ts)
+  return { storage, api };
 }
 
 describe('blocks through the GameAPI', () => {

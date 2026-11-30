@@ -3,9 +3,11 @@
 // three/blocks/); moving, tidying and the long press go through the GameAPI.
 import {
   countInInventory, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, isBlockId, isMaterialId, isSeedId, rankOf,
-  type GameAPI, type Inventory, type Player, type Room,
+  roomDropsHere, type GameAPI, type Inventory, type MaterialId, type Player, type Room,
 } from '@pixel-hotel/shared';
 import { createBagPanel } from '../../ui/bagPanel.ts';
+import { askDrop } from '../../ui/dropDialog.ts';
+import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { createHotbar } from '../../ui/hotbar.ts';
 import { iconButton } from '../../ui/dom.ts';
 import { watchLayout } from '../../ui/layoutVars.ts';
@@ -24,6 +26,8 @@ export interface Inventory3dHooks {
   /** A block or seed slot was picked (null = put away). False = this place does not take it (yet). */
   selectMaterial(id: string | null): boolean;
   onPlayer(p: Player): void;
+  /** ROOM DROPS: something was dropped on the floor (the drops view steps at once). */
+  dropped?(): void;
 }
 
 export async function setupInventory3d(h: Inventory3dHooks) {
@@ -87,7 +91,25 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       }),
     onTidy: (tab, how) => void api.tidyBag(tab, how).then(() => refresh()),
     onCarry: (on) => hotbar.setChoosing(on),
+    onDrop: (id) => void dropFromBag(id),
   });
+
+  /** ROOM DROPS: the Drop button (amount stepper, a second ask for ranked or big stacks), then GameAPI dropItem. */
+  async function dropFromBag(id: string): Promise<void> {
+    if (!isMaterialId(id)) return;
+    if (!roomDropsHere(h.room().kind)) return toast('You can drop things in your rooms, the tavern and the farm.');
+    const type = getMaterialType(id);
+    const qty = await askDrop(h.ui, { name: type.name, rank: type.rank, have: inv.materials[id] ?? 0, image: materialIconUrl(id) });
+    if (qty < 1) return;
+    const r = await api.dropItem(id as MaterialId, qty);
+    if (!r.ok) {
+      const why: Record<string, string> = { room_full: 'Too many things lie on the floor here.', no_drop: 'This cannot be dropped.', not_enough: 'You do not have that many.' };
+      return toast(why[r.problem] ?? 'You cannot drop that here.');
+    }
+    toast(`Dropped ${qty} x ${type.name}.`);
+    h.dropped?.();
+    await refresh();
+  }
   panels.add('bag', bag.el, undefined, () => bag.endCarry(), bag.frame);
   // The Bag button sits at the right end of the hotbar (as in 2D).
   const bagButton = iconButton('bag', 'Bag (I)', () => panels.toggle('bag'), 'hotbar-bag');

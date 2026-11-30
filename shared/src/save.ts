@@ -383,6 +383,11 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
     };
     return { ...state, player: { ...state.player, wallet: { ...w, gold: 0, gems } }, ledger: [...state.ledger, entry] };
   },
+  // 45 -> 46 (ROOM DROPS, owner 30 Nov): rooms keep ground items (Room.drops, roomDrops.ts). Every room starts with none.
+  45: (state) => {
+    if (!isObject(state) || !Array.isArray(state.rooms)) return state;
+    return { ...state, rooms: (state.rooms as unknown[]).map((r) => (isObject(r) ? { ...r, drops: Array.isArray(r.drops) ? r.drops : [] } : r)) };
+  },
   // 42 -> 43 (SK-1, docs/PLAN-SKILLTREE.md 4.4): the skill tree v2. Unknown ids dropped, ranks clamped, an invalid v2 build cleared (points are derived, nothing lost);
   // every save with skills gets tree 2 and one free full reset (skills.ts migrateSkillsV2). No skills = nothing to change.
   42: (state) => {

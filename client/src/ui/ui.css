@@ -4033,3 +4033,9 @@
   background: var(--no);
   box-shadow: inset 1px 1px 0 #e43b44, 0 0 0 var(--px) var(--outline), var(--shadow);
 }
+
+/* ROOM DROPS: the Drop dialog's amount stepper (ui/dropDialog.ts) and the Drop button in the bag info. */
+.drop-stepper { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 8px 0; }
+.drop-stepper .btn { min-width: 44px; min-height: 44px; }
+.drop-count { min-width: 3ch; text-align: center; font-family: var(--font); font-size: 18px; }
+.bag-info .bag-drop { margin-left: 6px; min-height: 32px; }

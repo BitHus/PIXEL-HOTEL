@@ -4158,3 +4158,28 @@ RUN 16 UI fixes (21 Nov): client/src/ui/stashPanel.css (stash grid, toast-top bo
 - crypt/tickTrail.ts RenderClock: the run render time follows real frame time, pulled toward one tick behind timeMs + carryMs and never past the newest sample (the old run clock + in-flight formula clamped and jumped). approachPoint: the crypt walks to the chest's near side (CHEST_OPEN_REACH - 4 px).
 - Runs call OwnAvatar3d.setApron(false) on enter and setApron(true) + gesture(null) on leave; death plays gesture('death') for 900 ms before the result.
 - Worlds: the dungeon card is named "The crypt"; on a phone the cards are compact (64 x 42 picture, no hint line). Run panels: overflow-x hidden, button row inset, labels wrap.
+
+## ROOM DROPS (shared/ coder 30 Nov; SAVE 46; docs/RESEARCH-DROPS-RARITY.md ideas 1, 6, 8)
+- Rules: shared/src/roomDrops.ts (pure, tests roomDrops.test.ts). RoomDrop = the OB-8 Drop (drops.ts) + by 'break' | 'player', from (LedgerReason of the maker:
+  block_break / harvest / splice / drop), at (made, ms), ownerPickupAt? (player drops). Room.drops?: RoomDrop[] (createRoom gives []; MIGRATIONS[45] gives [] to every room).
+  Ids come from GameState.nextUid (unique, never reused, unlike drops.ts nextDropId). Functions: addRoomDrops (cap + merge), popBreakDrops (a break's materials at the
+  cell middle, overflow straight to the bag), dropItem (player drop: 'drop' entry + the drop in ONE state change), stepRoomDrops (stepDrops with a `take` through
+  takeRoomDrop; the dropper's own drops step with no magnet until ownerPickupAt; then bankExpiredDrops), bankExpiredDrops (every room, life end -> bag), bagHasRoomFor,
+  canDropItem, roomDropsHere (ROOM_DROP_KINDS hotel/shop/farm + the kill switch).
+- hitBlock(..., lookup, ground) and hitPlant(..., from, ground): ground = true sends the materials to popBreakDrops instead of the bag; furniture, clothing, recipes,
+  gems and xp stay at the break. splice_first xp is not given again while the result seed still lies on a floor.
+- Constants (shared/src/config/drops.ts): ROOM_DROPS_ENABLED true, DROP_LIFE_MS 120000, ROOM_DROP_CAP 40, DROP_OWNER_DELAY_MS 3000, DROP_CONFIRM_OVER 10; the magnet
+  numbers are the OB-8 ones (DROP_MAGNET_PX 64, DROP_PICKUP_DELAY_MS 350, DROP_TOUCH_PX 12). MaterialType.noDrop (materials.json flag, set for nothing yet).
+- LEDGER CONVENTION (count once): the break entry keeps its reason with the gems and the note but NO materials (quests count entries: unchanged); each drop enters the
+  bag in ONE 'pickup' entry (note 'pickup <from>' / 'expired <from>' / 'overflow <from>'); the Book (seen + Book-entry xp) counts there. 'drop' is a NO_FIND reason;
+  a player drop's pickup carries notFound (no Book count). The ledger sums still equal the bag once every drop is picked or banked.
+- Bag full = no free materials slot for a NEW kind (bagSlotsOf, BAG_SLOTS 36): the drop stays (marked full, "Bag full" once) and goes in anyway at its life end.
+- API: GameAPI stepRoomDrops(): RoomDropsView { roomId, drops, picked, gains, bagFull, banked } and dropItem(id, qty): DropItemReply (client/src/api/blocksFarmApi.ts;
+  avatar = avatarNow(); saved only when something went in the bag). LocalGameAPI.roomDrops overrides the config (old straight-to-bag API tests set false);
+  LocalGameAPI.update() also banks expired drops (so the frozen 2D game, which never steps drops, gets them back after 120 s). Tests: client/src/api/roomDropsAPI.test.ts.
+- 3D: client/src/three/game/roomDrops3d.ts (steps about every SHOP_TICK_MS from the frame loop, draws the mine dropModel (now exported from mine/mineMobs3d.ts) at
+  1.6x with a glow ring for rare (silver) / ultra rare (gold) / legendary (rainbow hue cycle), the fly-in on pickup, gain popups, a rate-limited "Bag full" toast).
+  Bag: ui/bagPanel.ts optional hook onDrop (a Drop button in a material's info); ui/dropDialog.ts askDrop (stepper -, n, +, All in confirmBuy; a second ask for
+  ranked or > DROP_CONFIRM_OVER); three/game/inventory3d.ts dropFromBag. Look script: e2e/_drops3dshot.mjs (PW_CHROME = a local chrome-headless-shell if needed).
+- Not done: lakeside trees and crypt chests stay as they were (the lakeside is no drop room); server/ untouched (on SAVE 43, cloud saves off); the 2D client does not
+  draw room drops (frozen); pickup filter "rare and above" (idea 13) and drop parties (server) later.

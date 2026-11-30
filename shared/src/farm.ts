@@ -15,6 +15,7 @@ import { getFurnitureType, type FurnitureLookup } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { gemDrop } from './gems.ts';
 import { applyChange } from './ledger.ts';
+import { popBreakDrops } from './roomDrops.ts';
 import { grantXp } from './xp.ts';
 import { CROP_TYPES, isSeedId } from './materials.ts';
 import { isFoodSeed, seedGrowMs, seedGrows, seedRank } from './seeds.ts';
@@ -215,7 +216,8 @@ export type HitPlantResult =
  * left alone (problem 'unripe', with the time left): a tap can never destroy it. 'cooldown' (nothing changes)
  * when the last punch was under BLOCK_HIT_COOLDOWN_MS ago. A grown plant is harvested: the plant goes, the
  * cell is free again, the result goes through the ledger (reason 'harvest', or 'splice' for a spliced plant;
- * a found recipe is added to Player.splicesFound, a clothes seed unlocks its piece).
+ * a found recipe is added to Player.splicesFound, a clothes seed unlocks its piece). `ground` (ROOM DROPS): the materials pop out as
+ * ground drops instead of going in the bag (furniture, clothing, gems and xp stay as they are).
  */
 export function hitPlant(
   state: GameState,
@@ -226,6 +228,7 @@ export function hitPlant(
   lastHitAt: number,
   rng: Rng,
   from: Point | null,
+  ground = false,
 ): HitPlantResult {
   const room = roomOf(state, roomId);
   if (!room || room.ownerId !== state.player.id) return { ok: false, problem: 'not_owner' };
@@ -243,7 +246,7 @@ export function hitPlant(
     state,
     {
       reason: roll.result ? 'splice' : 'harvest',
-      materials,
+      ...(ground ? {} : { materials }),
       ...(roll.furniture ? { addFurniture: [roll.furniture] } : {}),
       ...(roll.gems > 0 ? { gems: roll.gems } : {}),
       note: `${plant.seed}${plant.with ? `+${plant.with}` : ''}@${blockKey(c, r)}`,
@@ -258,7 +261,11 @@ export function hitPlant(
   if (roll.recipe && !player.splicesFound.includes(roll.recipe)) player = { ...player, splicesFound: [...player.splicesFound, roll.recipe] };
   // SK-2: xp by the seed's rank, plus a bonus the first time a splice result seed is made.
   let done = grantXp(withRoom({ ...paid, player }, { ...room, plants }), { t: 'harvest', rank: seedRank(plant.seed) }, at);
-  if (roll.result && state.player.seen[roll.result] === undefined) done = grantXp(done, { t: 'splice_first' }, at);
+  // ROOM DROPS: with `ground` the materials pop out on the floor (they enter the bag, and the Book, at pickup; the entry above counts the harvest).
+  if (ground) done = popBreakDrops(done, roomId, c, r, materials, roll.result ? 'splice' : 'harvest', at);
+  // (A result still lying on a floor, not picked up yet, is not a first any more.)
+  const lying = roll.result !== null && state.rooms.some((x) => (x.drops ?? []).some((d) => d.item === roll.result));
+  if (roll.result && state.player.seen[roll.result] === undefined && !lying) done = grantXp(done, { t: 'splice_first' }, at);
   return { ok: true, state: done, roll, seed: plant.seed };
 }
 

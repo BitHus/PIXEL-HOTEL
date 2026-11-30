@@ -17,7 +17,9 @@ function fresh(extra: Partial<GameState> = {}): GameState {
 
 function open(state: GameState) {
   const storage = memoryStorage({ [saveKey()]: toSaveText(state, 0) });
-  return { storage, api: LocalGameAPI.open(storage, clock, seededRng(4)).api };
+  const api = LocalGameAPI.open(storage, clock, seededRng(4)).api;
+  api.roomDrops = false; // the straight-to-bag flow (ROOM DROPS: roomDropsAPI.test.ts)
+  return { storage, api };
 }
 
 /** Runs a request; when the avatar has to walk closer first, time passes and it asks again (like the client does). */
@@ -64,6 +66,7 @@ describe('the farm through the GameAPI', () => {
     // Close the game and come back 20 minutes later: still growing by time.
     t += 20 * MIN;
     const again = LocalGameAPI.open(storage, clock, seededRng(9)).api;
+    again.roomDrops = false;
     expect(await again.getFarm()).toMatchObject({ ripe: 6, growing: 0 });
     let crops = 0;
     for (const [c, r] of [[2, 2], [3, 2], [4, 2], [2, 3], [3, 3], [4, 3]] as const) {
