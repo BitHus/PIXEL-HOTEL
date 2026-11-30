@@ -25,3 +25,4 @@
 - [implement and document](implement-and-document.md) — Owner 30 Nov: implement where possible, be creative, document everything by default
 - [hud icons + tutorial redo](hud-icons-tutorial-redo.md) — Owner 30 Nov: tutorial still not good; HUD icons ugly/off-centre, no circle under Menu lines; redo all
 - [Uniform icon style](uniform-icons-style.md): whole game uniform; one style-lock sheet, redo off-style icons (pickaxe, sword too) with Aseprite/PixelLab
+- [Follow recommendations](owner-follow-recommendations.md): all 30 questions in OWNER-DECISIONS decided = manager's AANRADER; owner may change later

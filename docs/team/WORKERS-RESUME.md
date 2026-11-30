@@ -37,3 +37,5 @@ DONE: A1 (more.png = bars only, hud3d grid centring, hudIconCentre test, sign ic
 OWNER OPEN: approve the stylelock sheet; ONE icon family for HUD + tools + all 219 item icons (about 320 PixelLab generations, or a code pass to 2 px outlines) or two families?
 C2 QUESTIONS (from the coder): traveller as a new step or an event inside step 5? Starter seeds for a skipper of steps 1-4? Should skipped steps count toward the percent bar (now they cap it at 92)? Gem gifts (all null)? Check the invented `needs` dependencies. Hooks: parseGuideV2/serializeGuideV2 in device storage, tickGuideV2 with the event names in the json, skip + skipForced (700 ms hold), dot via hasDoableStep.
 Build and Worlds icons are still the old art until the sheet is approved (PC artist).
+
+OWNER OPEN is now EMPTY: owner said 'do what you recommend for every question' (docs/OWNER-DECISIONS.md, memory owner-follow-recommendations). Unlocked: K1 slices 1-7, stick + dodge + blocky wiring, tutorial C2, icon family, one-world, small slices (Q26-30).

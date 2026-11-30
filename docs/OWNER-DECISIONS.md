@@ -1,5 +1,7 @@
 # OWNER-BESLISSINGEN (30 nov 2026, 1 lijst, kort antwoord)
 
+BESLIST (owner, 30 nov late): "Doe bij elke vraag wat je aanraadt." Alle 30 vragen zijn dus beantwoord met de AANRADER; de owner mag later per nummer wijzigen. Het getal blijft een voorstel dat in config staat en te tunen is. Vraag 24 (echt geld) = nee, niets bouwen. Vraag 23 = pas verhandelbaar na de server.
+
 Antwoord met het nummer + ja / nee / een getal, bv. "1 ja, 2 nee, 9 3". De manager raadt overal aan wat bij AANRADER staat.
 Volgorde: wat het meeste blokkeert eerst. Alle getallen zijn voorstellen tot jij ja zegt.
 Bron = het document met de volledige uitleg.
