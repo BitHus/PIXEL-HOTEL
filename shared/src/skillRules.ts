@@ -2,7 +2,7 @@
 // rule uses; no bonus = the plain config number, exactly. No node adds gold directly (CLAUDE.md 13). Pure.
 
 import {
-  APPEAL_MAX_PER_TYPE,
+  APPEAL_FULL_COPIES,
   AXE_COOLDOWN_MS,
   BLOCK_HIT_COOLDOWN_MS,
   BLOCK_REACH,
@@ -115,9 +115,9 @@ export const guestIntervalScaled = (ms: number, b?: Bonuses): number => {
 export const pourFullMsOf = (b?: Bonuses): number => Math.max(500, effective(POUR_FULL_MS, 'pourFullPct', b));
 /** Regulars' gem: the chance of the tavern gem tip is scaled (gems, never gold). */
 export const gemTipChanceOf = (chance: number, b?: Bonuses): number => Math.min(1, effective(chance, 'gemTipPct', b));
-/** House pride + Decorator: the appeal on top (flat) and how many pieces of one type count. */
+/** House pride + Decorator: the appeal on top (flat) and how many copies of one type count in full (K1: further copies count half of the one before). */
 export const appealPlusOf = (b?: Bonuses): number => effective(0, 'appealPlus', b);
-export const appealTypeCapOf = (b?: Bonuses): number => effective(APPEAL_MAX_PER_TYPE, 'decorTypeCapPlus', b);
+export const appealTypeCapOf = (b?: Bonuses): number => effective(APPEAL_FULL_COPIES, 'decorTypeCapPlus', b);
 /** Long nap: how far back the offline catch-up looks (ms). */
 export const offlineMaxMsOf = (b?: Bonuses): number => OFFLINE_MAX_MS + effective(0, 'offlineHoursPlus', b) * 3_600_000;
 /** Pack lunch: lunch box slots. */

@@ -320,8 +320,8 @@ FurnitureItem: { uid, typeId, ownerId, roomId (null = in inventory), x, y, facin
   Closed loops (shared/src/balance.ts, tests in balance.test.ts): the ingredients of a dish or brew sold pay less than the dish or the
   mugs; a catalog block bought and sold back loses gold; a pack's contents sold back are worth less than its gems at the gold-per-gem
   floor (30); a splice result sold back is worth less than its seeds plus the cell-minutes at the best crop rate (SG2: strict, tested over every pair of the general rule and every special recipe; gems per cell-minute of a splice chain stay under SPLICE_GEM_CAP times the best plain harvest; the plant cap earns at most 25% of a mixed hour).
-- Tavern appeal: every decoration has an appeal number. tavernAppeal = min(100, sum of the appeal of placed items, decor too, each
-  type counted at most 3 times, plus the appeal of the floor style and wall style (bare gives 0, the others give 4 each)).
+- Tavern appeal: every decoration has an appeal number. tavernAppeal = min(100, sum of the appeal of placed items, decor too, copies of one
+  type counting half of the one before (K1, 30 Nov; was at most 3 times), plus the appeal of the floor style and wall style (bare gives 0, the others give 4 each)).
   It sets the guest rate: a guest group every 45 s * 100 / (100 + appeal) (step 9t, unchanged).
 - Guests (step 9t, texts and looks from step 9d): each guest gets a random look from the free clothing and LOOK_COLORS (seeded by
   its id) and a kind: 'hurried' (walks 20% faster), 'browser', 'chatty' (talks more). They walk 72 px/s (each up to 10% faster or

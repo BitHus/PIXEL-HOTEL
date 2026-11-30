@@ -16,7 +16,7 @@
 
 import { bonusesOf, tasteReserveOf, trayMaxOf } from './skillRules.ts';
 import type { Bonuses } from './stats.ts';
-import { CUSTOMER_FIRST_ID, GUEST_TABLE_NEAR_PX, FIRST_GUEST_DELAY_MS, GUEST_BASE_INTERVAL_MS, CUSTOMER_APPEAL_BASE, MENU_HISTORY_LENGTH, SERVE_QUEUE_MAX, TASTE_AGED_CHANCE } from './config.ts';
+import { COMFORT_PREFER_CHANCE, CUSTOMER_FIRST_ID, GUEST_TABLE_NEAR_PX, FIRST_GUEST_DELAY_MS, GUEST_BASE_INTERVAL_MS, CUSTOMER_APPEAL_BASE, MENU_HISTORY_LENGTH, SERVE_QUEUE_MAX, TASTE_AGED_CHANCE } from './config.ts';
 import type { AvatarLook } from './avatar.ts';
 import type { Brew } from './brewing.ts';
 import type { Cask } from './casks.ts';
@@ -48,8 +48,10 @@ export type GuestPhase = 'enter' | 'to_seat' | 'settle' | 'order' | 'eat' | 'no_
 export interface GuestOrder {
   item: MaterialId;
   price: number;
-  /** What they leave on the table: the price plus the drink's tip. */
+  /** What they leave on the table: the price plus the drink's tip (plus the house bonus, K1). */
   coins: number;
+  /** K1 slices 1 + 2: the house bonus inside `coins` (menu variety, seat comfort), for the pay popup. Absent = none. */
+  extra?: { menu: number; seat: number };
 }
 
 export interface Guest {
@@ -396,12 +398,22 @@ export function freeTavernSeats(tavern: TavernState, seats: readonly TavernSeat[
  * Seats for a group of n: together at one table when a table has n free seats (a random such
  * table), else spread over the fullest tables. Null when fewer than n seats are free.
  */
-export function pickSeats(free: readonly TavernSeat[], n: number, rng: Rng): TavernSeat[] | null {
+export function pickSeats(free: readonly TavernSeat[], n: number, rng: Rng, comfort?: (s: TavernSeat) => number): TavernSeat[] | null {
   if (n < 1 || free.length < n) return null;
   const byTable = new Map<number, TavernSeat[]>();
   for (const s of free) byTable.set(s.tableUid, [...(byTable.get(s.tableUid) ?? []), s]);
   const tables = [...byTable.values()];
   const fits = tables.filter((t) => t.length >= n);
+  // K1 slice 2: with COMFORT_PREFER_CHANCE the group takes the comfiest table that fits (its comfiest seats). The rng is used for this only when the
+  // fitting tables differ in comfort, so a tavern without comfy seats picks exactly as before.
+  if (comfort && fits.length > 1) {
+    const ranked = fits.map((t) => {
+      const seats = [...t].sort((a, b) => comfort(b) - comfort(a)).slice(0, n);
+      return { seats, score: seats.reduce((a, s) => a + comfort(s), 0) };
+    });
+    const best = Math.max(...ranked.map((r) => r.score));
+    if (ranked.some((r) => r.score !== best) && rng() < COMFORT_PREFER_CHANCE) return ranked.find((r) => r.score === best)!.seats;
+  }
   if (fits.length > 0) return fits[Math.floor(rng() * fits.length) % fits.length]!.slice(0, n);
   return tables.sort((a, b) => b.length - a.length).flat().slice(0, n);
 }

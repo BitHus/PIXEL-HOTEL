@@ -77,10 +77,14 @@ import {
   seatKey,
   tavernSeats,
   type Guest,
+  type GuestOrder,
+  type MenuOffer,
   type Mess,
   type TavernSeat,
   type TavernState,
 } from './tavern.ts';
+import { orderHouseBonus } from './houseBonus.ts';
+import { seatGems } from './seatComfort.ts';
 import type { FurnitureItem, MaterialId, Point, Reaction, Rng } from './types.ts';
 
 /** The world a tavern step needs. */
@@ -234,6 +238,27 @@ export function deliverOrder(state: GameState, rng: Rng, guestId: number): { sta
  * Advances the live tavern by dtMs (call it in SHOP_TICK_MS steps, next to stepShop). `at` is the
  * time at the end of the step (ledger entries).
  */
+/**
+ * K1 slices 1 + 2: the order a guest makes. coins = the price + the drink's tip + the HOUSE BONUS (menu variety over everything guests can order
+ * now, the ordered thing included, and the seat's comfort gems; capped by the price, houseBonus.ts). `extra` is only set when there is a bonus.
+ */
+export function makeOrder(o: MenuOffer, offered: readonly MenuOffer[], seatGemsNow: number): GuestOrder {
+  const coins = coinsFor(o.id, o.price);
+  const h = orderHouseBonus(offered.map((x) => x.id), o.id, o.price, seatGemsNow);
+  return h.total > 0 ? { item: o.id, price: o.price, coins: coins + h.total, extra: { menu: h.menu, seat: h.seat } } : { item: o.id, price: o.price, coins };
+}
+
+/** The comfort gems of seats for one step (cached per seat key; seatComfort.ts). */
+function comfortGemsOf(w: TavernWorld, b: Bonuses | undefined): (seat: TavernSeat) => number {
+  const cache = new Map<string, number>();
+  return (seat) => {
+    const k = seatKey(seat);
+    let v = cache.get(k);
+    if (v === undefined) cache.set(k, (v = seatGems(w.items, w.room.id, seat, b)));
+    return v;
+  };
+}
+
 export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: Rng, at: number): { state: GameState; events: TavernEvent[] } {
   const events: TavernEvent[] = [];
   let s = state;
@@ -241,6 +266,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
   const g = npcGrid(w.grid, guestZones(w.items, w.room));
   const seats = tavernSeats(w.items, w.room.id, kitchenZone(w.room));
   const seatOf = (c: Guest): TavernSeat | undefined => (c.seat ? seats.find((k) => seatKey(k) === seatKey(c.seat!)) : undefined);
+  const comfortOf = comfortGemsOf(w, bonusesOf(state.player));
   const door = doorPoint(w.room);
   let spotList: BarSpot[] | null = null;
   const spotOf = (c: Guest): BarSpot | undefined => {
@@ -272,7 +298,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
     const freeSeats = n > 0 ? reachable(g, door, freeTavernSeats(s.tavern, seats, w.seatsTaken)) : [];
     // TF: bar or table (only with bar guests on; the rng is not touched otherwise).
     const where = barOn && n > 0 ? chooseSpot(rng, { size: n, seatsFree: freeSeats.length, spotsFree: spots.length }) : 'table';
-    const picks = n > 0 && where !== 'bar' ? pickSeats(freeSeats, n, rng) : null;
+    const picks = n > 0 && where !== 'bar' ? pickSeats(freeSeats, n, rng, comfortOf) : null;
     let barPicks: BarSpot[] | null = null;
     if (n > 0 && where === 'bar') {
       let rest = spots;
@@ -391,7 +417,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
         if (choice?.order && taken) {
           s = taken;
           const o = choice.order;
-          c = { ...c, phase: 'order', reaction: choice.reaction, patienceMs: c.kind2 === 'bar' ? BAR_PATIENCE_MS : guestPatienceOf(bonusesOf(s.player)), warned: false, order: { item: o.id, price: o.price, coins: coinsFor(o.id, o.price) } };
+          c = { ...c, phase: 'order', reaction: choice.reaction, patienceMs: c.kind2 === 'bar' ? BAR_PATIENCE_MS : guestPatienceOf(bonusesOf(s.player)), warned: false, order: makeOrder(o, offered, c.kind2 === 'bar' || !seat ? 0 : comfortOf(seat)) };
           events.push({ t: 'order', guestId: c.id, item: o.id, price: o.price, reaction: choice.reaction, ...(choice.refused ? { refused: choice.refused.id } : {}) });
           sayOut(c, reactionMoment(choice.reaction), 'reaction');
         } else if (choice && !choice.order && choice.refused) {
@@ -516,6 +542,7 @@ export function catchUpTavern(state: GameState, w: TavernWorld, at: number, rng:
   const cap = Math.min(guestMaxOf(bonusesOf(state.player)), seats.length);
   const g = npcGrid(w.grid, guestZones(w.items, w.room));
   const usable = reachable(g, doorPoint(w.room), seats);
+  const comfortOf = comfortGemsOf(w, bonusesOf(state.player));
   let wait = s.tavern.nextGuestInMs;
   let t = 0;
   let arrived = 0;
@@ -526,15 +553,16 @@ export function catchUpTavern(state: GameState, w: TavernWorld, at: number, rng:
     const room = Math.min(cap - s.tavern.guests.length, awayOrdersMaxOf(bonusesOf(state.player)) - openOrders(s.tavern).length);
     if (room <= 0) continue;
     const n = Math.min(rollGroupSize(rng), room);
-    const picks = pickSeats(freeTavernSeats(s.tavern, usable, w.seatsTaken), n, rng);
+    const picks = pickSeats(freeTavernSeats(s.tavern, usable, w.seatsTaken), n, rng, comfortOf);
     const first = id;
     for (const seat of picks ?? []) {
       const c = newGuest(id--, first, rng, seat, seat);
-      const choice = chooseOrder(tasteOffers(menuOffers(s), rng, bonusesOf(s.player)), c.tolerance, rng);
+      const offered = menuOffers(s);
+      const choice = chooseOrder(tasteOffers(offered, rng, bonusesOf(s.player)), c.tolerance, rng);
       const taken = choice?.order ? reserve(s, choice.order.id, at) : null;
       if (!choice?.order || !taken) continue;
       const o = choice.order;
-      const guest: Guest = { ...c, facing: seat.facing, seated: true, phase: 'order', reaction: choice.reaction, order: { item: o.id, price: o.price, coins: coinsFor(o.id, o.price) } };
+      const guest: Guest = { ...c, facing: seat.facing, seated: true, phase: 'order', reaction: choice.reaction, order: makeOrder(o, offered, comfortOf(seat)) };
       s = withTavern(taken, { guests: [...taken.tavern.guests, guest] });
       arrived++;
     }

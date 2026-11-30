@@ -15,6 +15,7 @@ import {
   goldBySource,
   goldShares,
   guestGoldPerHour,
+  houseExtraPerSale,
   runGoldPerHour,
   tavernTipGemsPerHour,
   bestCropGoldPerCellMinute,
@@ -42,7 +43,7 @@ import {
   gemsPerEvent,
   harvestYield,
 } from './balance.ts';
-import { BALANCE_TARGETS, BAR_SHARE_ASSUMED, PACKS, PLANTS_ROOM_CAP, POUR_MS, PREP_BONUS, SEED_BACK_CHANCE, SPLICE_BONUS_CHANCE, SPLICE_GEM_CAP, STOVE_BATCH_MAX, TAP_CAP } from './config.ts';
+import { BALANCE_TARGETS, BAR_SHARE_ASSUMED, HOUSE_BONUS_ASSUMED, HOUSE_BONUS_BEST, PACKS, PLANTS_ROOM_CAP, POUR_MS, PREP_BONUS, SEED_BACK_CHANCE, SPLICE_BONUS_CHANCE, SPLICE_GEM_CAP, STOVE_BATCH_MAX, TAP_CAP } from './config.ts';
 import { CROP_TYPES, getMaterialType } from './materials.ts';
 import { getFurnitureType } from './furniture.ts';
 import { PACK_TYPES } from './packs.ts';
@@ -404,4 +405,39 @@ describe('XP: every loop gives xp, no loop dominates, the curve is a long goal',
     expect(top).toBeGreaterThanOrEqual(50);
     expect(top).toBeLessThanOrEqual(90);
   });
+});
+
+// ---------- K1 slices 1 + 2: the house bonus (menu variety + seat comfort, owner 30 Nov OWNER-DECISIONS Q1 + Q2) ----------
+describe('K1 house bonus in the model', () => {
+  it('the fifth cap: a 9-gem ale gets at most +1 whatever the raw bonus; the bonus only adds', () => {
+    expect(houseExtraPerSale([9], HOUSE_BONUS_BEST)).toBe(1);
+    expect(houseExtraPerSale([9, 14], 0)).toBe(0);
+    for (const stage of STAGES) expect(guestGoldPerHour(stage).gold, stage).toBeGreaterThan(guestGoldPerHour(stage, 0, 0, 0).gold);
+  });
+  it('the typical bonus adds something at every stage, never more per sale than the assumed raw bonus (focused hour: about +48 / +67 / +132)', () => {
+    for (const stage of STAGES) {
+      const g = guestGoldPerHour(stage);
+      const add = g.gold - guestGoldPerHour(stage, 0, 0, 0).gold;
+      expect(add, stage).toBeGreaterThan(5);
+      expect(add / g.sold, stage).toBeLessThanOrEqual(HOUSE_BONUS_ASSUMED[stage] + 1e-9);
+    }
+    expect(HOUSE_BONUS_ASSUMED.new).toBeLessThanOrEqual(HOUSE_BONUS_ASSUMED.level3);
+  });
+  it('the first hour of a new game is unchanged (its start seats are Plain and it has two things on the menu)', () => {
+    expect(firstHourGold(60).gold).toBeLessThanOrEqual(BALANCE_TARGETS.firstHourGold.max);
+  });
+  for (const stage of STAGES) {
+    it(`${stage}: the BEST case house bonus (+${HOUSE_BONUS_BEST} raw) keeps every gate: wallet share, guest share (with and without the best kitchen)`, () => {
+      expect(walletBiggestShare(stage, HOUSE_BONUS_BEST).share).toBeLessThanOrEqual(BALANCE_TARGETS.maxWalletSourceShare);
+      for (const prep of [0, PREP_BONUS.max]) {
+        const rows = goldBySource(stage, seededRng(11), prep, 0, HOUSE_BONUS_BEST);
+        const total = rows.reduce((a, r) => a + r.mixed, 0);
+        for (const row of rows) {
+          const share = row.mixed / total;
+          expect(share, `${stage} prep ${prep} ${row.id} ${Math.round(share * 100)}%`).toBeGreaterThanOrEqual(BALANCE_TARGETS.minGoldShare);
+          expect(share, `${stage} prep ${prep} ${row.id} ${Math.round(share * 100)}%`).toBeLessThanOrEqual(prep ? BALANCE_TARGETS.maxGoldShareBestKitchen : BALANCE_TARGETS.maxGoldShare);
+        }
+      }
+    });
+  }
 });

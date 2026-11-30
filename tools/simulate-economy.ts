@@ -34,6 +34,8 @@ import {
   BLOCK_DROPS,
   BLOCK_TYPES,
   BALANCE_TARGETS,
+  HOUSE_BONUS_ASSUMED,
+  HOUSE_BONUS_BEST,
   XP_STAGES,
   XP_STAGE_NAMES,
   XP_HOUR_TARGET,
@@ -325,6 +327,8 @@ const barArg = process.argv.find((a) => a.startsWith('--bar-share='));
 const barShare = barArg ? Number(barArg.split('=')[1]) : BAR_SHARE_ASSUMED;
 console.log(`
 TF-9 BAR GUESTS (${Math.round(barShare * 100)}% of guests at the bar, flag BAR_GUESTS_ENABLED=${BAR_GUESTS_ENABLED}): guest gold/h new / level 3 / level 8 = ` + STAGES.map((st) => `${f1(guestGoldPerHour(st, 0, 0).gold)} -> ${f1(guestGoldPerHour(st, 0, barShare).gold)}`).join(' / ') + '; guest share of the mixed hour (best kitchen) ' + STAGES.map((st) => { const r = goldBySource(st, seededRng(11), PREP_BONUS.max, barShare); const t = r.reduce((a, x) => a + x.mixed, 0); return `${st} ${Math.round((r[0]!.mixed / t) * 100)}%`; }).join(', ') + ` (cap ${Math.round(BALANCE_TARGETS.maxGoldShareBestKitchen * 100)}%).`);
+// K1 slices 1 + 2: the house bonus (menu variety + seat comfort, capped at a fifth of the price). Typical raw = HOUSE_BONUS_ASSUMED, best = HOUSE_BONUS_BEST.
+console.log(`K1 HOUSE BONUS (variety + seat, typical raw ${STAGES.map((st) => HOUSE_BONUS_ASSUMED[st]).join(' / ')}, best ${HOUSE_BONUS_BEST}): focused guest gems/h none -> typical -> best = ` + STAGES.map((st) => `${f1(guestGoldPerHour(st, 0, 0, 0).gold)} -> ${f1(guestGoldPerHour(st).gold)} -> ${f1(guestGoldPerHour(st, 0, 0, HOUSE_BONUS_BEST).gold)}`).join(' / ') + '; wallet guest share typical / best ' + STAGES.map((st) => `${Math.round(walletBiggestShare(st).share * 1000) / 10}% / ${Math.round(walletBiggestShare(st, HOUSE_BONUS_BEST).share * 1000) / 10}%`).join(', ') + ` (gate ${BALANCE_TARGETS.maxWalletSourceShare * 100}%).`);
 console.log('Gold shares with the best kitchen (mixed hour, guests / dungeon): ' + STAGES.map((st) => { const r = goldBySource(st, seededRng(11), PREP_BONUS.max); const t = r.reduce((a, x) => a + x.mixed, 0); return `${st} ` + r.map((x) => `${Math.round((x.mixed / t) * 100)}%`).join('/'); }).join(', ') + ` (cap ${Math.round(BALANCE_TARGETS.maxGoldShareBestKitchen * 100)}% with prep tables, ${Math.round(BALANCE_TARGETS.maxGoldShare * 100)}% without).`);
 
 console.log('\n=== K2. Ripening: gold per mug fresh / aged / vintage (RIPEN ' + RIPEN.map((r) => r.tier + ' x' + r.valueMult).join(', ') + '), the wait, the casks ===');

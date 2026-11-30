@@ -10,21 +10,27 @@ import { styleAppeal } from './styles.ts';
 import type { FurnitureItem } from './types.ts';
 
 /**
- * tavernAppeal = min(100, sum of the appeal of the placed items (decor too; each type counted at
- * most 3 times) + the appeal of the floor and wall styles).
+ * K1 slice 2 (owner 30 Nov, PLAN-TAVERN-DEEP question 5): COPIES COUNT HALF. In uid order the first `fullCopies` pieces of one type count their
+ * appeal in full, every further copy half of the one before (full, half, quarter, ...). Returns the unrounded sum; callers round the total down.
  */
-export function tavernAppeal(room: Room, items: readonly FurnitureItem[], attached: readonly number[] = [], b?: Bonuses): number {
-  const typeCap = appealTypeCapOf(b);
+export function halvedAppeal(items: readonly Pick<FurnitureItem, 'uid' | 'typeId'>[], fullCopies: number): number {
   const counted = new Map<string, number>();
   let sum = 0;
-  for (const i of items) {
-    // CEL-2: the pieces of the attached kitchen and cellar count for the tavern like its own (each type at most 3 times).
-    if (i.roomId !== room.id && (i.roomId === null || !attached.includes(i.roomId))) continue;
+  for (const i of [...items].sort((a, b) => a.uid - b.uid)) {
     const n = counted.get(i.typeId) ?? 0;
-    if (n >= typeCap) continue;
     counted.set(i.typeId, n + 1);
-    sum += getFurnitureType(i.typeId).appeal;
+    sum += getFurnitureType(i.typeId).appeal * 0.5 ** Math.max(0, n - fullCopies + 1);
   }
-  sum += styleAppeal('floor', dominantFloorStyle(room)) + styleAppeal('wall', room.wallStyle) + appealPlusOf(b);
+  return sum;
+}
+
+/**
+ * tavernAppeal = min(100, floor(the appeal of the placed items, decor too, extra copies of one type counting half of the one before) + the
+ * appeal of the floor and wall styles).
+ */
+export function tavernAppeal(room: Room, items: readonly FurnitureItem[], attached: readonly number[] = [], b?: Bonuses): number {
+  // CEL-2: the pieces of the attached kitchen and cellar count for the tavern like its own.
+  const mine = items.filter((i) => i.roomId === room.id || (i.roomId !== null && attached.includes(i.roomId)));
+  const sum = Math.floor(halvedAppeal(mine, appealTypeCapOf(b))) + styleAppeal('floor', dominantFloorStyle(room)) + styleAppeal('wall', room.wallStyle) + appealPlusOf(b);
   return Math.min(SHOP_APPEAL_MAX, sum);
 }

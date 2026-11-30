@@ -52,7 +52,8 @@ import { RANKS } from './ranks.ts';
 import { getLootTable, rollLoot, type LootTableId } from './dungeon/loot.ts';
 import { CATCH_TYPES } from './fish.ts';
 import { fellLoot } from './woodcut.ts';
-import { DUNGEON_KEY_COST } from './config.ts';
+import { DUNGEON_KEY_COST, HOUSE_BONUS_ASSUMED } from './config.ts';
+import { houseBonus } from './houseBonus.ts';
 import { coinsFor } from './tavern.ts';
 import { getDrinkType, getFoodType } from './materials.ts';
 import { ROCK_ORE_MAX, ROCK_ORE_MIN, RARE_DROP_CHANCE } from './config.ts';
@@ -595,8 +596,16 @@ export function tapLastsMin(stage: Stage, taps = 1): number {
   return (TAP_CAP * taps * 60) / poursPerHour(stage);
 }
 
-/** What the tavern earns per hour at FULL attention: the smaller of the guests who come, the seats and the supply, at the average drink and dish. */
-export function guestGoldPerHour(stage: Stage, prepBonus = 0, barShare = 0): { gold: number; sold: number; limit: 'guests' | 'seats' | 'supply' } {
+/** K1 slices 1 + 2: the average house bonus per sale for a raw bonus (variety + seat) over a price list: min(raw, the fifth cap of each price). */
+export function houseExtraPerSale(prices: readonly number[], raw: number): number {
+  return prices.length === 0 ? 0 : prices.reduce((a, p) => a + houseBonus(p, raw, 0).total, 0) / prices.length;
+}
+
+/**
+ * What the tavern earns per hour at FULL attention: the smaller of the guests who come, the seats and the supply, at the average drink and dish.
+ * K1: every sale also pays the HOUSE BONUS for a typical raw bonus of the stage (HOUSE_BONUS_ASSUMED; the gates also run HOUSE_BONUS_BEST).
+ */
+export function guestGoldPerHour(stage: Stage, prepBonus = 0, barShare = 0, houseRaw: number = HOUSE_BONUS_ASSUMED[stage]): { gold: number; sold: number; limit: 'guests' | 'seats' | 'supply' } {
   const base = tavernSetup(stage);
   // Prep tables (step T1) add dishes to every batch: the batches stay the same, so dishes per hour grow by (batch + bonus) / batch.
   const t = { ...base, dishesPerHour: base.dishesPerHour * dishesPerBatch(prepBonus) / STOVE_BATCH_MAX };
@@ -613,7 +622,8 @@ export function guestGoldPerHour(stage: Stage, prepBonus = 0, barShare = 0): { g
   const sold = Math.min(arrive, cap, supply);
   const limit = sold === supply ? 'supply' : sold === cap ? 'seats' : 'guests';
   const speedTip = sold * barShare * mugPrice * BAR_SPEED_TIP_RATE;
-  return { gold: sold * ((mugs * mugPrice + t.dishesPerHour * dishPrice) / supply) + speedTip, sold, limit };
+  const house = (mugs * houseExtraPerSale(drinks.map((d) => d.baseValue), houseRaw) + t.dishesPerHour * houseExtraPerSale(dishes.map((f) => f.baseValue), houseRaw)) / supply;
+  return { gold: sold * ((mugs * mugPrice + t.dishesPerHour * dishPrice) / supply + house) + speedTip, sold, limit };
 }
 
 // ---------- The first hour of a new game (target: BALANCE_TARGETS.firstHour) ----------
@@ -659,8 +669,8 @@ export function runGoldPerHour(stage: Stage, rng: Rng): number {
 }
 
 /** Gold per hour by SOURCE for a stage (tavern guests and dungeon run gold; the trader is gone since 18 Nov): focused and mixed (equal time in every open activity; the tavern at TAVERN_ATTENTION). */
-export function goldBySource(stage: Stage, rng: Rng, prepBonus = 0, barShare = 0): GoldSource[] {
-  const guests = guestGoldPerHour(stage, prepBonus, barShare).gold;
+export function goldBySource(stage: Stage, rng: Rng, prepBonus = 0, barShare = 0, houseRaw: number = HOUSE_BONUS_ASSUMED[stage]): GoldSource[] {
+  const guests = guestGoldPerHour(stage, prepBonus, barShare, houseRaw).gold;
   const run = runGoldPerHour(stage, rng);
   return [
     { id: 'guests', label: 'Tavern guests', focused: guests, mixed: guests * TAVERN_ATTENTION_BY_STAGE[stage] },
@@ -686,10 +696,10 @@ const WALLET_RNG_SEED = 11;
  * Gems per hour of a MIXED hour by source, everything in the one wallet: the guests' coins (and their gem tip), the crypt's drops and run
  * money (minus keys), and the gem drops of blocks, harvests (and splices), fish, mine rocks and trees. Quest and Book gems are one-offs (not here).
  */
-export function walletBySource(stage: Stage, rng: Rng = seededRng(WALLET_RNG_SEED)): Map<WalletSourceId, number> {
+export function walletBySource(stage: Stage, rng: Rng = seededRng(WALLET_RNG_SEED), houseRaw: number = HOUSE_BONUS_ASSUMED[stage]): Map<WalletSourceId, number> {
   const drops = mixedBySource(stage);
   const d = (...ids: GemSource[]): number => ids.reduce((a, id) => a + (drops.get(id) ?? 0), 0);
-  const coins = goldBySource(stage, rng);
+  const coins = goldBySource(stage, rng, 0, 0, houseRaw);
   const coinsOf = (id: GoldSourceId): number => coins.find((x) => x.id === id)!.mixed;
   const out = new Map<WalletSourceId, number>([
     ['guests', coinsOf('guests') + d('tavern')],
@@ -709,8 +719,8 @@ export function walletGemsPerHour(stage: Stage, rng?: Rng): number {
 }
 
 /** The biggest share (0 to 1) one source has in the wallet's mixed hour. */
-export function walletBiggestShare(stage: Stage): { id: WalletSourceId; share: number } {
-  const by = walletBySource(stage);
+export function walletBiggestShare(stage: Stage, houseRaw: number = HOUSE_BONUS_ASSUMED[stage]): { id: WalletSourceId; share: number } {
+  const by = walletBySource(stage, undefined, houseRaw);
   const total = [...by.values()].reduce((a, b) => a + b, 0);
   let best: WalletSourceId = 'guests';
   for (const [id, g] of by) if (g > (by.get(best) ?? 0)) best = id;

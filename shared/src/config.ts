@@ -17,6 +17,7 @@ export * from './config/ripen.ts';
 export * from './config/home.ts';
 export * from './config/drops.ts';
 export * from './config/guideV2.ts';
+export * from './config/tavernDeep.ts';
 
 
 // ---------- The tavern (step 9t) ----------

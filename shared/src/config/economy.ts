@@ -17,8 +17,6 @@ export const START_CROPS = { turnip: 2, potato: 1 } as const;
 export const SHOP_PRICE_MAX = 99_999;
 
 export const SHOP_APPEAL_MAX = 100;
-/** Each furniture type counts at most this many times toward shop appeal. */
-export const APPEAL_MAX_PER_TYPE = 3;
 /** Appeal of a non-bare floor or wall style. Bare gives 0. */
 export const STYLE_APPEAL = 4;
 

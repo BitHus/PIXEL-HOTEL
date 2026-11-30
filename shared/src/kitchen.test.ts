@@ -203,7 +203,7 @@ describe('prep tables add dishes to a batch (step T1)', () => {
     expect(floorRects(roomOf(s)).length).toBeGreaterThan(0);
   });
 
-  it('kitchen pieces are catalog items for the tavern only, and count for appeal (each type at most 3 times)', () => {
+  it('kitchen pieces are catalog items for the tavern only, and count for appeal (copies count half, K1)', () => {
     for (const id of ['prep_table', 'pantry', 'sink', 'serving_hatch', 'register', 'tap_stand']) {
       const t = getFurnitureType(id);
       expect(t.placeIn, id).toBe('shop');
@@ -212,13 +212,15 @@ describe('prep tables add dishes to a batch (step T1)', () => {
     }
     expect(['prep_table', 'pantry', 'sink', 'serving_hatch'].every((id) => getFurnitureType(id).kitchen === true)).toBe(true);
     expect(planPlacement(roomOf(fresh()), [], getFurnitureType('prep_table'), 0, 0, 'down').ok).toBe(false); // off the floor
-    // Appeal: each kitchen type counts, but a type at most 3 times.
+    // Appeal: each kitchen type counts; K1 slice 2: every further copy counts half of the one before (5 sinks of 2 = 2 + 1 + 0.5 + 0.25 + 0.125).
     const s = fresh();
     const room = roomOf(s);
     const base = tavernAppeal(room, s.items);
     let more = s;
     for (let k = 0; k < 5; k++) more = withItem(more, 100 + k, 'sink', 160 + 32 * k, 320);
-    expect(tavernAppeal(room, more.items)).toBe(base + 3 * getFurnitureType('sink').appeal);
-    expect(tavernAppeal(room, withItem(s, 99, 'pantry', 480, 160).items)).toBe(base + getFurnitureType('pantry').appeal);
+    const gain = tavernAppeal(room, more.items) - base;
+    expect(gain).toBeGreaterThanOrEqual(3);
+    expect(gain).toBeLessThanOrEqual(4); // 3.875 plus the start's own fraction, rounded down
+    expect(tavernAppeal(room, withItem(s, 99, 'pantry', 480, 160).items) - base).toBeGreaterThanOrEqual(getFurnitureType('pantry').appeal);
   });
 });

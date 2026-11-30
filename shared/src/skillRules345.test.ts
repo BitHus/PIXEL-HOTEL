@@ -1,7 +1,7 @@
 // SK-3..5 (docs/PLAN-SKILLTREE.md 4.3): the hooks of the tavern, kitchen, farm, home, fishing, mining and dungeon stats. One test per helper (no bonus = the old number
 // exactly) and one per rule that reads it. Pure.
 import { describe, expect, it } from 'vitest';
-import { APPEAL_MAX_PER_TYPE, BLOCK_HIT_COOLDOWN_MS, BLOCK_REACH, DIG_CAVEIN_TELL_MS, GUEST_PATIENCE_MS, LUNCH_BOX_MAX, OFFLINE_MAX_MS, PLAYER_ATTACK_COOLDOWN_MS, POUR_FULL_MS, PREP_BONUS, SEED_BACK_CHANCE, SPLICE_BONUS_MS, TASTE_RESERVE_CHANCE, TREE_REGROW_MS } from './config.ts';
+import { APPEAL_FULL_COPIES, BLOCK_HIT_COOLDOWN_MS, BLOCK_REACH, DIG_CAVEIN_TELL_MS, GUEST_PATIENCE_MS, LUNCH_BOX_MAX, OFFLINE_MAX_MS, PLAYER_ATTACK_COOLDOWN_MS, POUR_FULL_MS, PREP_BONUS, SEED_BACK_CHANCE, SPLICE_BONUS_MS, TASTE_RESERVE_CHANCE, TREE_REGROW_MS } from './config.ts';
 import { tavernAppeal } from './appeal.ts';
 import { startBrew, collectBrew, brewMs, barrels } from './brewing.ts';
 import { cookMs, startCook, stoves } from './cooking.ts';
@@ -42,7 +42,7 @@ describe('SK-3..5: nothing owned = the plain number, exactly', () => {
     expect(pourFullMsOf()).toBe(POUR_FULL_MS);
     expect(gemTipChanceOf(0.05)).toBe(0.05);
     expect(appealPlusOf()).toBe(0);
-    expect(appealTypeCapOf()).toBe(APPEAL_MAX_PER_TYPE);
+    expect(appealTypeCapOf()).toBe(APPEAL_FULL_COPIES);
     expect(offlineMaxMsOf()).toBe(OFFLINE_MAX_MS);
     expect(lunchBoxMaxOf()).toBe(LUNCH_BOX_MAX);
     expect(cookMsScaled(20_000)).toBe(20_000);
@@ -88,7 +88,7 @@ describe('SK-3 tavern and home', () => {
     expect(gemTipChanceOf(0.05, { gemTipPct: 20 })).toBeCloseTo(0.06);
     expect(tavernGemChance('common', { gemTipPct: 20 })).toBeGreaterThan(tavernGemChance('common'));
     expect(appealPlusOf({ appealPlus: 5 })).toBe(5);
-    expect(appealTypeCapOf({ decorTypeCapPlus: 2 })).toBe(APPEAL_MAX_PER_TYPE + 2);
+    expect(appealTypeCapOf({ decorTypeCapPlus: 2 })).toBe(APPEAL_FULL_COPIES + 2);
     expect(offlineMaxMsOf({ offlineHoursPlus: 4 })).toBe(OFFLINE_MAX_MS + 4 * 3_600_000);
     expect(lunchBoxMaxOf({ lunchBoxPlus: 1 })).toBe(LUNCH_BOX_MAX + 1);
   });

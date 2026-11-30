@@ -13,6 +13,7 @@ import { createStashPanel } from '../../ui/stashPanel.ts';
 import { createTapsPanel } from '../../ui/tapsPanel.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { TavernStore } from './tavernStore.ts';
+import { showVarietyLine } from './varietyLine3d.ts';
 
 export interface TavernPanels {
   panels: Panels;
@@ -118,7 +119,10 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
 
   let menuRows: MenuRowView[] = [];
   const openOrders = (): Guest[] => store.view.guests.filter((g) => g.phase === 'order' && g.order);
-  const drawMenu = (): void => menu.update(openOrders(), menuRows, store.view.serveQueue, store.view.taps);
+  const drawMenu = (): void => {
+    menu.update(openOrders(), menuRows, store.view.serveQueue, store.view.taps);
+    showVarietyLine(menu.el, menuRows);
+  };
   const refreshMenu = async (): Promise<void> => {
     menuRows = await api.getMenu();
     drawMenu();

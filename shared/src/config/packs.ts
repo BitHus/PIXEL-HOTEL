@@ -39,11 +39,11 @@ export const BALANCE_TARGETS = {
   maxBoughtBlockGemReturn: 0.2,
   /** Playing a pack's contents (punching its blocks, planting its seeds) gives back at most this share of its gem price (planting takes cell time too). */
   maxPackGemReturn: 0.5,
-  /** Gold (step S3, rebounded 18 Nov when the trader went): the two gold sources (tavern guests, dungeon run gold) are each between these shares of the gold of a mixed hour (about 77% guests / 23% dungeon now). */
+  /** Gold (step S3, rebounded 18 Nov when the trader went): the two gold sources (tavern guests, dungeon run gold) are each between these shares of the gold of a mixed hour (about 77% guests / 23% dungeon now). The cap 85 -> 88% on 30 Nov (owner, OWNER-DECISIONS Q2: the K1 house bonus; maxWalletSourceShare still looks at all money). */
   minGoldShare: 0.15,
-  maxGoldShare: 0.85,
-  /** The same cap for a tavern with the best kitchen (two prep tables next to the stove, step T1): free dishes lift the guests' share a little (77% to 80% now); 85% is the limit (also with a full cellar of reserve, 82%). */
-  maxGoldShareBestKitchen: 0.85,
+  maxGoldShare: 0.88,
+  /** The same cap for a tavern with the best kitchen (two prep tables next to the stove, step T1): free dishes lift the guests' share a little (77% to 80% now); 88% is the limit since 30 Nov (was 85; owner Q2, the K1 house bonus). */
+  maxGoldShareBestKitchen: 0.88,
   /** A new game earns about this much gold at the tavern in its first 30 minutes and in its first hour (a perfect-play expectation: the player visits the barrel every 10 minutes). */
   firstHalfHourGold: { min: 150, max: 280 },
   firstHourGold: { min: 300, max: 500 },

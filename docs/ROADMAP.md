@@ -27,8 +27,8 @@ K0 FEEL FIRST (running now)
 - [ ] Touch: stick and action button size and side settings (GA 7); a tiny hit bar and name on the block you work on (VS 14); slimmer guide card and toasts (VS 13). Two-thumb layout follows PLAN-CONTROLS-MOBS (VS 11).
 
 K1 THE TAVERN COMES ALIVE (solo; OWNER 30 Nov: YES, the next big step after K0; the numbers still need approval)
-- [ ] Menu breadth tip: more different things on the menu = a bit more per guest (TC 3). [OWNER number]
-- [ ] Decor that matters WHERE it stands: seat comfort glow, copies count half instead of the 3-of-a-type cap (TC 1+2). [OWNER numbers]
+- [x] Menu breadth tip: more different things on the menu = a bit more per guest (TC 3). Built 30 Nov (houseBonus.ts; owner Q1 yes; NOTES K1 HOUSE BONUS).
+- [x] Decor that matters WHERE it stands: seat comfort, copies count half instead of the 3-of-a-type cap (TC 1+2). Rules built 30 Nov (seatComfort.ts, appeal.ts; owner Q1 yes). Left: the seat glow while placing decor and the build-mode seat line in the 3D client.
 - [ ] Tavern night: ring the bell, a short rush, last round, a night card (TC 5).
 - [ ] Tavern renown ladder: named unlocks, more than 8 guests (TC 4). Then the commission board (TC 8) and weekly cravings shown ahead (TC 9). [OWNER]
 - [x] Recipes with a free slot (any root / fruit / fish) so spliced crops reach the menu (TC 7).

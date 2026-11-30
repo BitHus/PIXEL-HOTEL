@@ -128,7 +128,7 @@ Original names, art and assets only. Never copy Habbo, Travellers Rest or any ot
   the order stays open. A stand that leaves the bar gives its mugs back. Old saves (version 24) get a register and a tap stand on the bar (else in the bag), drinks stay in the bag.
 - KITCHEN EFFECT (T1): each prep table (surface; kitchen pieces prep_table, pantry, sink, serving_hatch, placeIn 'shop') inside the kitchen zone and cell-adjacent to a stove inside it adds
   +1 dish per batch (PREP_BONUS max +2; fixed when the batch starts, the inputs stay those of the batch). A stove outside the zone works without the bonus. Taps, register and kitchen
-  pieces count for tavern appeal like other decor (each type at most 3 times).
+  pieces count for tavern appeal like other decor (K1: extra copies of a type count half of the one before).
 - NO SELLING (S1 15 Nov, trader removed 18 Nov): window-shoppers, buyers, the till queue, prices on slots, the stall sales AND the trader (the bar's Sell tab,
   GameAPI.getSellRows / sell, SELL_RATES, spare-clothes sales) are gone. Stall table, shelf and display case are plain DECOR. GOLD sources are ONLY tavern guests
   (drinks, dishes, tips) and dungeon run gold. Crops, seeds, fish, ore, bars, wood, spare clothes and unused things stay in the bag (player trading comes later,
@@ -138,7 +138,8 @@ Original names, art and assets only. Never copy Habbo, Travellers Rest or any ot
   about 220 gold in its first 30 minutes and 460 in its first hour at the tavern (7 root ale per 8-minute brew, roasted turnip on the menu, 3 seats), plus a few dozen per first run.
 - TAVERN GEM TIP (S3): a guest who did not have to call out for the order sometimes leaves a gem with the coins (GEMS.tavern chance 5% x
   TAVERN_GEM_CHANCE_MULT by the rank of the order: rare 2.5, ultra rare 5, legendary 10). Mess.gems; one tap takes coins and gem; popup.
-- tavernAppeal = min(100, appeal of placed items, decor too (each type at most 3 times) + floor and wall style). It sets the guest rate.
+- tavernAppeal = min(100, appeal of placed items, decor too (K1 30 Nov: copies of a type count full, half, quarter ...; rounded down) + floor and wall style). It sets the guest rate.
+- HOUSE BONUS (K1 slices 1+2, owner 30 Nov; shared/src/houseBonus.ts, seatComfort.ts, config/tavernDeep.ts): per sale + menu variety (+1 per family past 2 on the menu, max +3; aged tiers and free-slot variants count once) + seat comfort (decor within 3 cells: Cosy 8 = +1, Lovely 16 = +2; working pieces never count), together at most max(1, floor(price / 5)); added to the order's coins. Gold-share gates 85 -> 88%.
 - Guests walk 72 px/s (+-10%), at most GUEST_MAX, talk lines from shared/data/npcLines.json; behind the bar is staff only.
 - Gold sinks: catalog, room upgrades (300 / 800; farm 200 / 600), potions, key (10), basic crop seeds (block and rare seeds only drop), fees.
 - GEM SINK (BG8, numbers BG9): packs cost gems (config PACKS; shared/data/packs.json; pure openPack in shared/src/packs.ts):

@@ -68,7 +68,7 @@ const STAT_TEXT: Record<string, (v: number) => string> = {
   gemChancePts: (v) => `Gem chance ${sign(v)} points`,
   caveTellMs: (v) => `Cave-in warning ${sign(v)} ms`,
   appealPlus: (v) => `Tavern appeal ${sign(v)}`,
-  decorTypeCapPlus: (v) => `Each decor type counts ${sign(v)} more time for appeal`,
+  decorTypeCapPlus: (v) => `${sign(v)} copy of each decor type counts in full for appeal`,
   questGemsPct: (v) => `Quest gems ${pct(v)}`,
   offlineHoursPlus: (v) => `Away catch-up ${sign(v)} h`,
   lunchBoxPlus: (v) => `${sign(v)} lunch box slot`,
