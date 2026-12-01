@@ -333,6 +333,17 @@ FGT6 [ ] INFIRMARY DESK: hotel room purpose that levels with use; rest buff befo
 FGT7 [ ] WANTS SIGN: pick-an-item sign, no free text. S-M. L-S. Online-gated (wave 5).
 FGT8 [ ] TRADE SCHOOL CARD: skippable safety card before the first trade. S. L-S + L-3D. Online-gated (5.4).
 
+## WAVE F-TR: TRAVELLERS REST MEDIA PICKS (1 Dec)
+Source: docs/RESEARCH-MEDIA-TRAVELLERS-REST.md (search snippets only, pages blocked). Gems only, nothing expires, no penalty; kill switches in config/tavernDeep.ts.
+F-TR1 [ ] TALKING PERCH: an egg hatches in the hotbar over real hours; the bird on a perch says fixed lines about menu and room; counts as decor. S-M. L-S then L-3D, 1 model L-ART.
+F-TR2 [ ] FEAST TICKETS: a festival dish pays non-tradeable tickets that buy festival decor. S-M. L-S. With 3.11.
+F-TR3 [ ] COOK-OFF GUEST: a travelling cook, same fixed dish, plain rule decides, keepsake, no penalty. S-M. L-S then L-3D. With 3.11.
+F-TR4 [ ] WALL DRESSING: paint one wall section, hang clocks and cupboards; counts for appeal and seat comfort inside the cap. S-M. L-S then L-3D.
+F-TR5 [ ] TABLE DRESSING: a tablecloth adds comfort to that table's seats inside the seatComfort cap. S. L-S then L-3D.
+F-TR6 [ ] BIGGER TRAY: crafted tray or skill lifts TRAY_MAX 3 to 5; pour queue follows. S. L-S.
+F-TR7 [ ] DOG DIGGER: adopt a dog, it digs one small find per room visit, no care meters. S-M. L-S then L-3D. After cat art. Owner Q.
+F-TR8 [ ] SQUEAK TABLE: rowdy guest cue and chip, hold to calm, ignoring costs only the tip. M. L-S then L-3D.
+
 ## STANDING RULES (no build; the manager applies them)
 - WHAT IT FEEDS (FB1): every new side activity names its tavern use before it is built (already the MANAGER RULE in ROADMAP); the tester reports the tavern share of a first session (2.15). Hard gate = owner question 46.
 - Do not copy (FA, FB): prize wheels, ad spins, premium wheel, random recycler roll, wager games, decaying ownership, paid lanes, login streaks.
