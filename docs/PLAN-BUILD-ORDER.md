@@ -154,6 +154,19 @@ C10 [ ] HIRED HANDS THAT FETCH: refill taps and hatch from the bag, never pour o
 C11 [ ] WEATHER VANE + HEARTH NIGHT: mood-only rain and snow at the windows; lit hearth burning wood adds a small capped evening comfort. S-M. L-3D (mood) + L-S (cap). Owner: the cap.
 C12 [ ] TRADE BADGES: the 7 skill branches show as trades with a level and a cosmetic each, on the player chip. S-M. L-S + L-3D (hud). Runners-up: crackers, pet treats, house purpose, rune gate (fold into 3.2).
 
+## WAVE D-CC: CUBIC CASTLES PICKS (research 1 Dec)
+Source: docs/RESEARCH-DEEP-CUBIC-CASTLES.md section 3 (sources are search snippets; PocketBarrel numbers are proposals). Realm-fitting, original, every one feeds the tavern. After B1 S3 unless noted.
+DC1 [ ] REALM MOODS: sky, fog, light presets unlocked by renown and Book, cosmetic. S-M. L-S (realm/moods.ts) + L-3D. Save: optional Realm.mood.
+DC2 [ ] SURVEYOR'S TASKS: 6 realm-building jobs that teach the blocks (pairs with the B3 0-100 tutorial). S-M. L-S + L-3D.
+DC3 [ ] SPRING PAD AND GLAZE: impulse and slide blocks, with C3 toy blocks. S-M. L-S + L-3D. Needs the B3 jump.
+DC4 [ ] WAYMARK LANE: waymark, start/finish, void floor, best time; trophy only. M. L-S + L-3D. Owner question 2.
+DC5 [ ] LAND BY RENOWN: realm grows 24-64 by renown rank plus gem fee (= B5 numbers). S. L-S. Owner question 1.
+DC6 [ ] HOPSTONES: paired local warps with a safe landing rule. M. L-S + L-3D. Reuses the C9 link UI.
+DC7 [ ] CORK POPPER AND SWEEP BAR: timed hazards that push, never hurt. M. L-S + L-3D. After DC4.
+DC8 [ ] BLUEPRINT HINTS: the bench shows a recipe family's slots after one discovery. S. L-S (crafting.ts). Fold into 3.17 or C4.
+DC9 [ ] PASSPHRASE DOOR: owner-set phrase gate, hash only, throttled. S. Server-gated (Wave 5.1).
+DC10 [ ] TOUR FLAGS + STAMP BOOK + THEME WEEK SHOWPIECE: guided tour ending at the tavern door; judged weekly showpieces, same thank-you for all, no fee (FB15). M. Server-gated. Owner question 3.
+
 ## STANDING RULES (no build; the manager applies them)
 - WHAT IT FEEDS (FB1): every new side activity names its tavern use before it is built (already the MANAGER RULE in ROADMAP); the tester reports the tavern share of a first session (2.15). Hard gate = owner question 46.
 - Do not copy (FA, FB): prize wheels, ad spins, premium wheel, random recycler roll, wager games, decaying ownership, paid lanes, login streaks.
