@@ -300,6 +300,17 @@ FCC6 [ ] SMALL STORY REALM: 3 signs, one gate, one recipe chest. M. After C9.
 FCC7 [ ] NO-FIGHT CAMERA CHECK: tester line, process only. S.
 FCC8 [ ] SHOP WINDOW: realm table shows 3 listed items, no buying until 2.20. S-M. Server-gated.
 
+## WAVE F-PW: PIXEL WORLDS MEDIA PICKS (1 Dec)
+Source: docs/RESEARCH-MEDIA-PIXEL-WORLDS.md section 4 (search snippets only; original patterns, all feed the tavern).
+FPW1 [ ] WORTH HINT ON THE TRADE WINDOW: about-N-gems line, red when one side is under half; both lock then confirm. S. Needs 2.20. Feed: fair prices for tavern goods.
+FPW2 [ ] MARKET FEE BY RENOWN: trading post fee falls with renown rank, never with money. S. Wave 5. Feed: rewards running the tavern.
+FPW3 [ ] MOOD SIGNPOST AT THE DOOR: three plates (crypt, mine, lake) say what suits tonight and what the tavern lacks. S-M. L-S + L-3D. Feed: trips aim at stock.
+FPW4 [ ] HAUL VALUE LINE: whole haul as "worth about N gems cooked or forged" at exit and forge. S. Merge with PW10 if wanted. Feed: ingredients seen as dishes.
+FPW5 [ ] SHARP EYE PLAQUE: bug report with steps, room screenshot, build; confirmed report = decor, never gems. S. Owner Q: where reports go.
+FPW6 [ ] TAVERN TIME CAPSULE: export also writes a readable card (name, rank, rooms, Book, favourite dish). S. With C7 and Export save.
+FPW7 [ ] NIGHT INTRUDER: one slow telegraphed cellar rat king on tavern night, shoo it for renown; worst loss one mug. S-M. Owner Q. Feed: a moment in the night.
+FPW8 [ ] OBSTACLE ROOM TIME TRIAL: start and finish plates plus checkpoints in the block world, best-time plaque, no prize. M. After block-world S3. Feed: friends race, tavern is the hub.
+
 ## STANDING RULES (no build; the manager applies them)
 - WHAT IT FEEDS (FB1): every new side activity names its tavern use before it is built (already the MANAGER RULE in ROADMAP); the tester reports the tavern share of a first session (2.15). Hard gate = owner question 46.
 - Do not copy (FA, FB): prize wheels, ad spins, premium wheel, random recycler roll, wager games, decaying ownership, paid lanes, login streaks.
