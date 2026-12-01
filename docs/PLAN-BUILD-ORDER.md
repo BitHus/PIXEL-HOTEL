@@ -154,6 +154,19 @@ C10 [ ] HIRED HANDS THAT FETCH: refill taps and hatch from the bag, never pour o
 C11 [ ] WEATHER VANE + HEARTH NIGHT: mood-only rain and snow at the windows; lit hearth burning wood adds a small capped evening comfort. S-M. L-3D (mood) + L-S (cap). Owner: the cap.
 C12 [ ] TRADE BADGES: the 7 skill branches show as trades with a level and a cosmetic each, on the player chip. S-M. L-S + L-3D (hud). Runners-up: crackers, pet treats, house purpose, rune gate (fold into 3.2).
 
+## WAVE D-HB: HABBO PICKS (research 1 Dec)
+Source: docs/RESEARCH-DEEP-HABBO.md section 4 (all numbers are PROPOSALS). Run after wave 2 core; lanes as in wave C. Every pick feeds the tavern; no gambling, no chance prizes, no free text on pieces.
+DH1 [ ] ROOM THEMES: data-driven theme cards, small capped appeal bonus, badge; extends roomScore themes. S-M. L-S + L-3D tint.
+DH2 [ ] BUILD HELPERS: align-to-centre, pieces-in-room list with jump-to, stack lift (max 3). M. L-S (placeHelpers.ts) + L-3D build panel.
+DH3 [ ] COGWORKS KIT + PHRASE CARDS (= C9 + H7): closed vocabulary, 12 pieces / 16 links, loop cut; no item or money effects. M + M. After C3.
+DH4 [ ] BADGE SHELF: badges derived from quests, Book, renown, records; never buyable; pin up to 8. S-M. After C12.
+DH5 [ ] HOSTED EVENING (solo, NPC guests): 4 skill formats on top of tavernNight, plaque + badge only. M. After DH3 and C6. Owner Q2.
+DH6 [ ] STAFF JOBS AND UNIFORMS: roles, uniforms, shift board for NPC staff; fetching is C10. M. After C10 numbers.
+DH7 [ ] (server) VISITS WITH A DOORMAN: as 5.1 + 5.2; visitors may trigger plates, never edit or take. With wave 5.
+DH8 [ ] (server) STAFF PICKS BOARD, person-picked, not likes. M. Owner Q3.
+DH9 [ ] (server) PLAYER-HOSTED EVENTS under the no-chance rule (5.3). After DH7, DH8.
+DH10 [ ] (server, last) HOUSE CLUBS: 12 members, notice board, decor-only build right, no club chat. L.
+
 ## STANDING RULES (no build; the manager applies them)
 - WHAT IT FEEDS (FB1): every new side activity names its tavern use before it is built (already the MANAGER RULE in ROADMAP); the tester reports the tavern share of a first session (2.15). Hard gate = owner question 46.
 - Do not copy (FA, FB): prize wheels, ad spins, premium wheel, random recycler roll, wager games, decaying ownership, paid lanes, login streaks.
