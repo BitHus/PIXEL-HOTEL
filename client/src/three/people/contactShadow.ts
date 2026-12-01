@@ -14,8 +14,8 @@ function texture(): THREE.Texture | null {
   if (!g) return null;
   const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
   // Firm core, soft edge: dark warm brown rather than pure black.
-  r.addColorStop(0, 'rgba(20,10,6,0.78)');
-  r.addColorStop(0.55, 'rgba(20,10,6,0.62)');
+  r.addColorStop(0, 'rgba(12,6,3,0.95)');
+  r.addColorStop(0.5, 'rgba(12,6,3,0.82)');
   r.addColorStop(1, 'rgba(20,10,6,0)');
   g.fillStyle = r;
   g.fillRect(0, 0, 64, 64);
