@@ -193,6 +193,19 @@ PW8 [ ] TRAVELLER'S WAYSTONE: named block, jump between your OWN rooms only. M. 
 PW9 [ ] SEALED STONES: cave drops whose outcomes are listed before the fixed forge fee. S-M. After 3.6. Owner Q3.
 PW10 [ ] FIELD NOTES + EXIT CARD: Book page per creature (decor/recipe rewards only) and a "what is in your bag for" exit summary. S-M. With 3.1 and 3.3.
 
+## WAVE D-TR: TRAVELLERS REST PICKS (research 1 Dec)
+Source: docs/RESEARCH-DEEP-TRAVELLERS-REST.md (section 2: rules, files, tests, save impact). Wiki pages were not reachable that session: numbers are proposals. All positive-only, no punishing timers. Run after wave 2 core.
+D-TR9 [ ] LANTERN EYE: one-tap needs view (taps, hatch, waiting guests, craved stations). S-M. L-S (needsView.ts) then L-3D. No save. First.
+D-TR1 [ ] WAITING BENCH + DOOR LINE: arrivals with no seat wait in a short line; benches lengthen it. S-M. L-S then L-3D, 1 model L-ART.
+D-TR2 [ ] HOUSE CHEER: rolling mood gauge, floor 30, small capped upside; joins 2.7. S-M. L-S then L-3D.
+D-TR7 [ ] TAVERN CALENDAR WALL: 2 weeks of cravings + festivals, read-only. S-M. L-S then L-3D.
+D-TR4 [ ] WIPE-DOWN: crumbs wiped by a hold or a tray pass, bonus only. S. L-S then L-3D.
+D-TR3 [ ] DUSK LIGHT + WICKS: lit table +1 comfort inside the cap; candles burn down while open. M. L-S then L-3D.
+D-TR6 [ ] HOUSE SIGNATURE: name one dish from a word list, small capped bonus. S-M. L-S then L-3D.
+D-TR5 [ ] RECIPE PAGES: fragments unlock dish templates; SAVE bump; decide with C8. M. L-S. Owner Q3.
+D-TR8 [ ] SEASONS LITE: 4 seasons by month, tint + one season craving, nothing expires. M. L-S then L-3D. Owner Q1.
+D-TR10 [ ] HAND TRAITS (spec for C10): 3 weekly candidates with a quirk, fetch-only. M. L-S then L-3D. Owner Q2.
+
 ## STANDING RULES (no build; the manager applies them)
 - WHAT IT FEEDS (FB1): every new side activity names its tavern use before it is built (already the MANAGER RULE in ROADMAP); the tester reports the tavern share of a first session (2.15). Hard gate = owner question 46.
 - Do not copy (FA, FB): prize wheels, ad spins, premium wheel, random recycler roll, wager games, decaying ownership, paid lanes, login streaks.
