@@ -57,3 +57,7 @@ The owner works from the phone (often at work): reply short, in the owner's lang
 - EVERYTHING GOES IN THE DOCS by default: every owner wish -> docs/team/memory/ note + MEMORY.md line + ROADMAP item;
   every batch -> docs/NEWS.md line, docs/team/WORKERS-RESUME.md (RUNNING / STATE / NEXT), FIXLIST ticks, NOTES for new
   files and conventions, CLAUDE.md/BRIEF when a rule changed.
+
+## MAX ACCOUNT (owner 1 Dec night; memory max-account-plan)
+- 5-8 workers at once; Haiku mechanical, Sonnet default, Opus shared/ rules + migrations + risky refactors, Fable big design / creative specs / hard planning.
+- Up to two shared/ coders when their files do not overlap; SAVE bumps one at a time.
