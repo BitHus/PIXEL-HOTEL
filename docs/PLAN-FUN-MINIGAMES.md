@@ -39,3 +39,11 @@ A furniture piece for the tavern (placeIn 'shop', 2 x 1 cells, glass case on a w
 51. Also build Mug Tower and Barrel Bowling (score only) as the next small fun games? AANRADER: ja.
 </content>
 </invoke>
+
+## 5. RESEARCH (1 Dec 2026): docs/RESEARCH-FUN-MINIGAMES.md
+- Skill is the legal and design lever: full control before the grab, no weak-claw cycles (Killscreen, patents, HK consumer council).
+- Real claw apps sell tokens or grabs: paid tries + random outcome, which we avoid. ESRB/PEGI label random paid items since Apr 2020.
+- Controls proposal: two-step slider (x, then depth) + shadow line + big DROP; grip radius per rank (0.55 / 0.45 / 0.35 / 0.28 cell, proposals), deterministic near-miss nudge.
+- Tokens earned only, non-expiring, cap 20 (proposal); prizes cosmetic, bound, visible, a Book tab.
+- Minigames stay fun when short, skippable, with a personal best and a feed into the main loop (Dave the Diver lessons).
+- Guard rails and 4 owner questions are in the research file.
