@@ -86,7 +86,7 @@ This file is the ORDER. ROADMAP.md stays the list of record: each item here name
 
 2.16 [ ] OWNER 1 Dec FUN: F1 Tavern Claw (after Q49-50), F2 Mug Tower + Barrel Bowling, F3 minigame board (docs/PLAN-FUN-MINIGAMES.md). M / S-M. L-S + L-3D.
 2.17 [ ] OWNER 1 Dec BLOCK FEEL quick wins in rooms: B2-lite exact ghost incl. stairs, B5 block voices + pitch + crack stages (= 2.6) (docs/PLAN-BLOCKS-CUBIC.md). S-M. L-3D.
-2.18 [ ] OWNER 1 Dec BLOCK WORLD (research: docs/RESEARCH-BLOCK-FEEL.md; B4 fade ships WITH B2; ledge auto-stop, no sneak; jump + place under feet; auto-hop off 300 ms after a place; break times dirt ~0.3 s, stone ~1 s, common max 2 s; Quick break setting): B1 realm on the save, B3 hop/jump, B4 fade, B6 shapes + toy blocks, B7 tavern building (after Q52). L. L-S + L-3D, Opus for B1.
+2.18 [ ] OWNER 1 Dec BLOCK WORLD (tech plan: docs/PLAN-REALM-B1.md, slices S1-S4, decisions in its section 6; research: docs/RESEARCH-BLOCK-FEEL.md; B4 fade ships WITH B2; ledge auto-stop, no sneak; jump + place under feet; auto-hop off 300 ms after a place; break times dirt ~0.3 s, stone ~1 s, common max 2 s; Quick break setting): B1 realm on the save, B3 hop/jump, B4 fade, B6 shapes + toy blocks, B7 tavern building (after Q52). L. L-S + L-3D, Opus for B1.
 
 ## WAVE 3: DEPTH (after wave 2; inside: crypt, mine, lake, day 2)
 Crypt
