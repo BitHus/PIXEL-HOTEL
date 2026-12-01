@@ -50,3 +50,11 @@ Bron = het document met de volledige uitleg.
 
 NIET MEER OPEN (al beslist): zaden vermenigvuldigen (optie B gebouwd, jij delegeerde), gems = dagelijks geld, alles verhandelbaar.
 Onduidelijk: "candy-meubelwaarden" (WORKERS-RESUME OWNER OPEN) staat nergens uitgewerkt; de manager vraagt het pas als het blokkeert.
+
+## G. NIEUW (1 dec, open; antwoord met nummer + ja / nee / getal)
+31. Tutorial: eerst binnen ongeveer 3 minuten een drankje tappen, pas daarna de zaden-splice-stappen? AANRADER: ja. Bron: RESEARCH-DEPTH 3.
+32. Een uniforme stijl: wereld = vlakke paletkleuren en ronde blokken, UI/iconen = pixel met 2 px rand; iconen deels gerenderd uit onze 3D-modellen, deels getekend (0 PixelLab)? AANRADER: ja, maar je ziet eerst een testsheet van 40 iconen voor het vastzetten. Bron: RESEARCH-ART-UNIFORM.
+33. Crypt ronde 2 aanzetten (3 verdiepingen, meer vijanden, mimic, boss) zodra ontwijken er is? AANRADER: ja. Bron: RESEARCH-DEPTH 2.
+34. Mijn: lift naar diepte 4 en 7, en overgebleven erts maakt tavernemeubels (alleen mooi, niet te verkopen)? AANRADER: ja. Bron: RESEARCH-DEPTH 5, 6.
+35. Vissen: zichtbare visschaduwen om te kiezen, elke vis vecht anders, en visgerechten op krijtbord en opdrachtenbord (wijzigt vraag 5 en 6)? AANRADER: ja, in kleine stappen. Bron: RESEARCH-DEPTH 7, 8, 12.
+36. LET OP, wijzigt jouw "ja" op vraag 5: dagcap opdrachtenbord is gebouwd als 12 / 25 / 30 gems, omdat 20 / 50 / 70 de veiligheidsgrens (gastgeld max 50%) brak. AANRADER: 12 / 25 / 30 houden en na speeltests bekijken. Alternatief: opdrachten als eigen geldbron tellen, dan past 20 / 50 / 70. Nadeel nu: op level 1-2 past maar 1 root ale per dag.
