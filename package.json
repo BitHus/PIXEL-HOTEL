@@ -11,6 +11,8 @@
     "dev": "npm run dev -w client",
     "build": "npm run build -w client",
     "test": "vitest run",
+    "test:fast": "vitest run --project fast",
+    "bench": "tsx tools/layout.bench.ts && tsx tools/nav.bench.ts",
     "typecheck": "npm run typecheck --workspaces && tsc -p tools/tsconfig.json",
     "simulate": "tsx tools/simulate-economy.ts",
     "e2e": "playwright test",

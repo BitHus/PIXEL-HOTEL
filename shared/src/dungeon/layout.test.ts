@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DUNGEON_BLOCKS_H, DUNGEON_BLOCKS_W, DUNGEON_CORRIDOR_MAX, ENEMIES_PER_ROOM_MAX, PACE_ENEMY_GAP_BLOCKS, PACE_GAP_BLOCKS, PACE_NEAR_BLOCKS, ROUTE_LEN_MAX, ROUTE_LEN_MIN } from '../config.ts';
 import { blockDistances, generateFloor } from './generate.ts';
+import type { LayoutStats } from './layout.ts';
 import { blockAt, dungeonNavGrid, floorStaysConnected, isFloorBlock } from './grid.ts';
 import { isCellFree, cellAt, reachableCells } from '../nav.ts';
 import { GATES, isSolidProp } from './themes.ts';
@@ -256,18 +257,25 @@ describe('crypt layout (DG1, section 10 LAYOUT)', () => {
     expect(isFloorBlock(loaded.map, blockAt(loaded.map.spawn).c, blockAt(loaded.map.spawn).r)).toBe(true);
   });
 
-  it('generation is fast: under 20 ms on average, under 60 ms for the worst of 300 seeds', () => {
-    let total = 0;
-    let worst = 0;
+  it('generation stays inside a WORK budget: few retries, never the legacy fallback (300 seeds, deterministic)', () => {
+    let attempts = 0;
+    let worstAttempts = 0;
+    let worstRetries = 0;
     for (let seed = 1; seed <= 300; seed++) {
-      const t = Date.now();
-      generateFloor(seed, 1 + (seed % 3), 2);
-      const d = Date.now() - t;
-      total += d;
-      worst = Math.max(worst, d);
+      const stats: LayoutStats = { attempts: 0, placeRetries: 0, legacy: false, fallback: false };
+      generateFloor(seed, 1 + (seed % 3), 2, stats);
+      expect(stats.legacy, `seed ${seed} fell back to the legacy layout`).toBe(false);
+      expect(stats.fallback, `seed ${seed} took a partial draw`).toBe(false);
+      attempts += stats.attempts;
+      worstAttempts = Math.max(worstAttempts, stats.attempts);
+      worstRetries = Math.max(worstRetries, stats.placeRetries);
     }
-    expect(total / 300).toBeLessThan(20);
-    expect(worst).toBeLessThan(60);
+    // Measured 1 Dec 2026: 3316 attempts in total, worst 141 attempts, worst 2038 placement retries. The budgets leave
+    // about 25% headroom: a layout change that makes generation slower trips them on every machine, a loaded CI box never does.
+    // Speed in milliseconds: tools/layout.bench.ts (npm run bench).
+    expect(attempts).toBeLessThanOrEqual(4200);
+    expect(worstAttempts).toBeLessThanOrEqual(200);
+    expect(worstRetries).toBeLessThanOrEqual(2600);
   });
 
   it('the old layout is kept for comparison and the mine still uses it', () => {

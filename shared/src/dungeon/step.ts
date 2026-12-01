@@ -37,7 +37,6 @@ import {
   GEM_PICKUP_REACH,
   ENEMY_GEM_RANK,
   ROCK_GEM_RANK,
-  GLOWCAP_SPORE_CHANCE,
   MINE_DEATH_ORE_LOSS,
   MINE_REACH,
   ROCK_ORE_MAX,
@@ -55,6 +54,7 @@ import { xpFor } from '../xp.ts';
 import { findPath, lineOfSight, type NavGrid } from '../nav.ts';
 import { rngInt } from '../rng.ts';
 import type { Rank, FoodId, Point, Rng } from '../types.ts';
+import { chestHasSpore } from './spore.ts';
 import { generateFloor, makeEnemy } from './generate.ts';
 import { digAfterWalk, digHazardTick, digInput, digWalkTarget, ropeUpBreak, ropeUpInput, ropeUpTick, type DigHooks } from './mineStep.ts';
 import { generateCaveFloor } from './caveGen.ts';
@@ -663,7 +663,7 @@ function tick(r: DungeonRun, rng: Rng): void {
       r.events.push({ t: 'chest', chestId: c.id });
       addLoot(r, rollLoot(getLootTable(c.kind === 'golden' ? 'golden_chest' : 'wooden_chest'), rng));
       // Step 9b: sometimes a glowcap spore for the farm.
-      if (rng() < GLOWCAP_SPORE_CHANCE) addLoot(r, [{ item: 'glowcap_spore', qty: 1 }]);
+      if (chestHasSpore(r.seed, c.id)) addLoot(r, [{ item: 'glowcap_spore', qty: 1 }]);
       dropGems(r, 'chest', c.kind === 'golden' ? 'rare' : 'common', c, rng);
     }
   }
