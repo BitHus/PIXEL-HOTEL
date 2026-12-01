@@ -16,6 +16,11 @@ export const MIN_GAP_MS: Record<SoundName, number> = { step: 120, coin: 60, bell
 
 type Wave = OscillatorType;
 
+/** One piece of a built sound: a note (pitch slides f0 to f1) or a filtered noise burst. */
+export type SoundPart =
+  | { t: 'tone'; wave: OscillatorType; f0: number; f1: number; s: number; g: number; delay?: number }
+  | { t: 'hiss'; s: number; g: number; filter: BiquadFilterType; freq: number };
+
 export class Sound {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
@@ -324,6 +329,16 @@ export class Sound {
         this.tone('triangle', FOUND_HZ[rank], FOUND_HZ[rank], 0.16, 0.08);
         if (rank === 'ultra_rare' || rank === 'legendary') this.tone('triangle', FOUND_HZ[rank] * 1.5, FOUND_HZ[rank] * 1.5, 0.22, 0.06, 0.08);
         break;
+    }
+  }
+
+  /** B5: plays a list of tones and noise bursts built elsewhere (three/audio/blockVoice.ts); the caller throttles. */
+  playParts(parts: readonly SoundPart[]): void {
+    const ctx = this.ctx;
+    if (!ctx || !this.master || !this.enabled || this.volume <= 0 || ctx.state !== 'running') return;
+    for (const p of parts) {
+      if (p.t === 'tone') this.tone(p.wave, p.f0, p.f1, p.s, p.g, p.delay ?? 0);
+      else this.hiss(p.s, p.g, p.filter, p.freq);
     }
   }
 
