@@ -230,6 +230,17 @@ GT9 [ ] BOTANIST GUEST: a rare named traveller pays in a fixed recipe hint, no m
 GT10 [ ] PLANTER BOX: 3 x 3 patch, one tap plants and harvests, same drop maths, counts 9 against the plant cap. M. L-S + L-3D. SAVE bump. After B1 S2/S3.
 GT11 [ ] POPPER: a harmless crafted confetti item for Night finales. S. L-S + L-3D. With C3.
 
+## WAVE F-CC: CUBIC CASTLES MEDIA PICKS (1 Dec)
+Source: docs/RESEARCH-MEDIA-CUBIC-CASTLES.md (search snippets only; fetches were blocked). Original, each feeds the tavern. Numbers are proposals.
+FCC1 [ ] CHIME TILES: note tiles, a tune is a path. S-M. L-S + L-3D. Night finale song.
+FCC2 [ ] DEED STONE: the first realm is placed by a deed ritual. S. L-S + L-3D.
+FCC3 [ ] REALM CARD AND TAGS: one tag and one-line pitch per realm. S-M. Server-gated.
+FCC4 [ ] HELPER KEY: one zone, one hour build permission, badge. S-M. Server-gated, with 5.2.
+FCC5 [ ] BIOME POCKETS: themed mine pockets, one local find each for dishes and brews. S-M. L-S + L-3D.
+FCC6 [ ] SMALL STORY REALM: 3 signs, one gate, one recipe chest. M. After C9.
+FCC7 [ ] NO-FIGHT CAMERA CHECK: tester line, process only. S.
+FCC8 [ ] SHOP WINDOW: realm table shows 3 listed items, no buying until 2.20. S-M. Server-gated.
+
 ## STANDING RULES (no build; the manager applies them)
 - WHAT IT FEEDS (FB1): every new side activity names its tavern use before it is built (already the MANAGER RULE in ROADMAP); the tester reports the tavern share of a first session (2.15). Hard gate = owner question 46.
 - Do not copy (FA, FB): prize wheels, ad spins, premium wheel, random recycler roll, wager games, decaying ownership, paid lanes, login streaks.
