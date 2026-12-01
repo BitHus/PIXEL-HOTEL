@@ -19,7 +19,7 @@ export interface ItemMenu {
   /** The uid of the item the menu is open for, or null. */
   readonly uid: number | null;
   /** canPick: false hides Pick up (the old counter, the last bar piece of a tavern: shared canPickUp). */
-  open(uid: number, type: FurnitureType, canPick?: boolean): void;
+  open(uid: number, type: FurnitureType, canPick?: boolean, line?: string | null): void;
   close(): void;
   /** Keeps the menu above the item (screen rect); call every frame. */
   follow(item: Rect | null): void;
@@ -49,7 +49,10 @@ export function createItemMenu(parent: HTMLElement, hooks: ItemMenuHooks): ItemM
   card.className = 'item-card';
   const name = document.createElement('div');
   name.className = 'item-name';
-  card.append(name);
+  // An optional second line (build mode: the comfort of a tavern seat). Empty = hidden.
+  const line = document.createElement('span');
+  line.className = 'item-line';
+  card.append(name, line);
   const buttons = document.createElement('div');
   buttons.className = 'item-buttons';
 
@@ -73,9 +76,11 @@ export function createItemMenu(parent: HTMLElement, hooks: ItemMenuHooks): ItemM
     get uid() {
       return uid;
     },
-    open(next, type, canPick = type.noPickup !== true) {
+    open(next, type, canPick = type.noPickup !== true, extra = null) {
       uid = next;
       name.textContent = type.name;
+      line.textContent = extra ?? '';
+      line.hidden = !extra;
       // The last bar piece of a tavern (and the old counter) can be moved and rotated, never picked up.
       pickUp.hidden = !canPick;
       menu.hidden = false;

@@ -63,7 +63,9 @@ export function setupRenown3d(ui: HTMLElement, h: Renown3dHooks) {
       ...v.upcoming.map((u) => {
         const c = el('div', 'renown-card');
         c.append(el('div', 'catalog-name', `Rank ${u.rank}: ${u.name}`), el('div', 'catalog-sub', `${u.renown.toLocaleString('en-US')} renown`));
-        for (const line of u.unlocks) c.append(el('div', 'renown-unlock', line));
+        // The unlock lines sit in one wrapper: stacked on a phone, run together on one or two lines on PC (hud3d.css).
+        c.append(el('div', 'renown-unlocks'));
+        for (const line of u.unlocks) c.lastElementChild!.append(el('span', 'renown-unlock', line));
         return c;
       }),
     );

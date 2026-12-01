@@ -553,8 +553,41 @@ body.in-mine3d #ui .first-ten.compact.ui-panel {
   color: #fee761;
 }
 
-#ui .renown-how {
-  margin-top: 8px;
+/* K1 polish: the unlock lines in one wrapper. Phones: one per line. */
+#ui .renown-unlocks {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Desktop widths: each next-unlock card is a compact two-line row (name left, renown right; the unlocks run together below, separated
+   by dots) instead of 4 to 5 stacked lines. */
+@media (min-width: 681px) {
+  #ui .renown-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    column-gap: 8px;
+    row-gap: 2px;
+  }
+
+  #ui .renown-card > .catalog-sub {
+    text-align: right;
+  }
+
+  #ui .renown-unlocks {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    flex-wrap: wrap;
+    column-gap: 6px;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+
+  #ui .renown-unlock + .renown-unlock::before {
+    content: '\00b7';
+    margin-right: 6px;
+    color: #8b9bb4;
+  }
 }
 
 /* RUN 3D-5 #17: the Book's head at 360 wide: its grid columns grew past the panel ("Whole book" and the 500 seal were cut off). */

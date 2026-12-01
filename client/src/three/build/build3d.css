@@ -81,3 +81,19 @@
     max-width: calc(100vw - 16px - 64px);
   }
 }
+
+/* K1 polish: the seat comfort line next to the item name ("Cosy 9 / 16 to Lovely"). */
+#ui .item-menu .item-line {
+  margin-left: 8px;
+  color: #fee761;
+  font-weight: 400;
+}
+
+#ui .item-menu .item-line[hidden] {
+  display: none;
+}
+
+#ui .item-menu.docked .item-card {
+  white-space: normal;
+  flex-wrap: wrap;
+}
