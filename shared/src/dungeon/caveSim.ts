@@ -1,0 +1,206 @@
+// MINE CAVES balance probe (docs/PLAN-MINE-CAVES.md 2, slice 1): a SEEDED GREEDY BOT plays the real step() at DUNGEON_TICK_MS (real
+// walk speed, pickaxe cooldown, hold-dig rhythm) for a focused hour, in the OLD dig mine or in the cave floors, on the same seeds, and
+// counts ore per hour, ore-gem drops per hour, rocks (filler nodes and blocks) per hour and run xp per hour. No fights: every depth
+// starts with its enemies and cave-in tiles removed. Pure: the rng is seeded, no clock. Not a rule the game reads; tools and tests run it.
+//
+// The bot: from where it stands it prices every cell by dig cost (mineGen digDistances: open 1, a block 2 + hits, hard +100). The
+// cheapest ore or rare block within `detourMax` is the next goal (both modes), else the EXIT (dig mine: the portal; caves: the
+// ladder rock, which it digs). It digs the first solid cell on the cheapest route to the goal (holding: a new tap whenever
+// digHoldReady), or walks when the route is open. Exit choice: deeper while there is a deeper depth, else leave and start the next
+// visit (seed + visit). A cell it cannot break (hard without the steel pickaxe) is skipped.
+
+import { DUNGEON_TICK_MS } from '../config.ts';
+import { seededRng } from '../rng.ts';
+import type { GearId, MaterialId } from '../types.ts';
+import { blockAt } from './grid.ts';
+import { CAVE_GEOM } from './caveGen.ts';
+import { getMineBlock, MINE_BLOCKS, type MineBlockId } from './mineBlocks.ts';
+import { cheapestRoute, DIG_GEOM, digDistances } from './mineGen.ts';
+import { digCellCenter, digHoldReady } from './mineStep.ts';
+import { emptyRunBag, newCaveRun, newDigRun, type DungeonInput, type DungeonRun } from './run.ts';
+import { step } from './step.ts';
+
+export type MineSimMode = 'dig' | 'cave';
+
+export interface MineSimOptions {
+  mode: MineSimMode;
+  seed: number;
+  /** Simulated play time (ms of run time); default one hour. */
+  ms?: number;
+  gear?: GearId[];
+  /** The bot takes an ore or rare block whose dig cost from where it stands is at most this (default MINE_SIM_DETOUR). */
+  detourMax?: number;
+}
+
+export interface MineSimResult {
+  mode: MineSimMode;
+  seed: number;
+  hours: number;
+  /** Ore and rare items that entered the bag (coal, ores, crystal, gold nugget, diamond). */
+  ore: number;
+  /** Gem piles dropped by broken ore and rare blocks (their gemRank roll; source 'rock'), and the gems in them. */
+  gemDrops: number;
+  oreGems: number;
+  /** Filler (stone, dirt, clay) blocks or nodes broken by the bot's swings (Blaster bursts not counted). */
+  rocks: number;
+  /** Ore and rare blocks or nodes broken. */
+  oreNodes: number;
+  /** Run xp (ore, rare blocks, exits). */
+  xp: number;
+  /** Depths finished (exits taken) and visits started. */
+  depths: number;
+  visits: number;
+  /** Times the bot found nothing to do for MINE_SIM_STALL_MS and gave the visit up (0 = healthy). */
+  stalls: number;
+}
+
+/** The bot's default detour: an ore block at most this dig cost away is worth it (about 4 stone blocks of digging). */
+export const MINE_SIM_DETOUR = 16;
+const MINE_SIM_STALL_MS = 20_000;
+const ORE_ITEMS: ReadonlySet<MaterialId> = new Set(MINE_BLOCKS.filter((b) => b.drop && !b.filler).map((b) => b.drop!.item));
+
+function startVisit(mode: MineSimMode, seed: number, gear: readonly GearId[]): DungeonRun {
+  const o = { seed, xp: 0, gear, potions: 0 };
+  return mode === 'cave' ? newCaveRun(o) : newDigRun(o);
+}
+
+/** No fights in the probe: the depth's enemies and cave-in tiles go. */
+const calm = (r: DungeonRun): DungeonRun => ({ ...r, enemies: [], ...(r.dig ? { dig: { ...r.dig, hazards: [], mobs: 0 } } : {}) });
+
+/** The bot's next input, or null (keep doing what it does). `banned` = cells it gave up on. */
+function decide(r: DungeonRun, detourMax: number, banned: Set<number>): DungeonInput | null {
+  const d = r.dig!;
+  const p = r.player;
+  const cols = r.map.cols;
+  // Holding on a block: tap again as soon as the swing would land (or be queued).
+  if (p.targetDig != null && d.kinds[p.targetDig]) {
+    if (!p.pendingDig && digHoldReady(r.timeMs, p.pickReadyAt)) return { t: 'click_dig', c: p.targetDig % cols, r: Math.floor(p.targetDig / cols) };
+    return null;
+  }
+  if (p.path.length > 0) return null;
+  const g = d.cave ? CAVE_GEOM : DIG_GEOM;
+  const here = blockAt(p);
+  const from = here.r * cols + here.c;
+  const canBreak = (k: MineBlockId | ''): boolean => k !== '' && !getMineBlock(k).unbreakable && (!getMineBlock(k).hard || p.minesMithril);
+  const cost = digDistances(d.kinds, from, g);
+  let goal = -1;
+  let best = Infinity;
+  d.kinds.forEach((k, cell) => {
+    if (k === '' || banned.has(cell) || getMineBlock(k).filler || !canBreak(k)) return;
+    if (cost[cell]! <= detourMax && cost[cell]! < best) {
+      best = cost[cell]!;
+      goal = cell;
+    }
+  });
+  const exit = r.map.exit.r * cols + r.map.exit.c;
+  if (goal < 0) goal = exit;
+  const route = cheapestRoute(d.kinds, from, goal, g);
+  if (!route) {
+    banned.add(goal);
+    return null;
+  }
+  const solid = route.find((cell) => d.kinds[cell] !== '');
+  if (solid !== undefined) {
+    if (!canBreak(d.kinds[solid]!)) {
+      banned.add(goal);
+      return null;
+    }
+    return { t: 'click_dig', c: solid % cols, r: Math.floor(solid / cols) };
+  }
+  const at = digCellCenter(goal, cols);
+  return { t: 'click_point', x: at.x, y: at.y };
+}
+
+/** One bot for a focused stretch of play (default an hour) in one mode, from one seed. */
+export function simulateMine(o: MineSimOptions): MineSimResult {
+  const ms = o.ms ?? 3_600_000;
+  const gear = o.gear ?? [];
+  const detourMax = o.detourMax ?? MINE_SIM_DETOUR;
+  const rng = seededRng(o.seed);
+  const out: MineSimResult = { mode: o.mode, seed: o.seed, hours: ms / 3_600_000, ore: 0, gemDrops: 0, oreGems: 0, rocks: 0, oreNodes: 0, xp: 0, depths: 0, visits: 1, stalls: 0 };
+  let run = calm(startVisit(o.mode, o.seed, gear));
+  let floor = run.floor;
+  let banned = new Set<number>();
+  let lastProgress = 0;
+  let t = 0;
+  const nextVisit = (): void => {
+    out.xp += run.xpGained;
+    run = calm(startVisit(o.mode, o.seed + out.visits * 7919, gear));
+    out.visits += 1;
+    floor = run.floor;
+    banned = new Set();
+    lastProgress = t;
+  };
+  while (t < ms) {
+    if (run.status === 'exit_choice') {
+      const deeper = run.floor < run.maxFloors;
+      run = step(run, [{ t: 'choose_exit', choice: deeper ? 'deeper' : 'leave' }], 0, rng);
+      out.depths += 1;
+      lastProgress = t;
+    }
+    if (run.status === 'left' || run.status === 'dead') {
+      nextVisit();
+      continue;
+    }
+    if (run.floor !== floor) {
+      run = calm(run);
+      floor = run.floor;
+      banned = new Set();
+    }
+    const input = decide(run, detourMax, banned);
+    const before = { x: run.player.x, y: run.player.y };
+    run = step(run, input ? [input] : [], DUNGEON_TICK_MS, rng);
+    t += DUNGEON_TICK_MS;
+    if (run.player.x !== before.x || run.player.y !== before.y) lastProgress = t; // walking is progress too (long walks to the ladder)
+    for (const e of run.events) {
+      if (e.t === 'dig_broken') {
+        lastProgress = t;
+        if (getMineBlock(e.kind).filler) out.rocks += 1;
+        else out.oreNodes += 1;
+      } else if (e.t === 'dig') lastProgress = t;
+      else if (e.t === 'gem_drop') {
+        out.gemDrops += 1;
+        out.oreGems += e.qty;
+      } else if (e.t === 'loot' && ORE_ITEMS.has(e.item as MaterialId)) out.ore += e.qty;
+      else if (e.t === 'dig_too_hard') banned.add(e.cell);
+    }
+    // An endless bag: what came in is counted (loot events), so the bag never fills and never pushes ore out.
+    if (run.bag.slots.length > 0) run = { ...run, bag: emptyRunBag() };
+    if (t - lastProgress >= MINE_SIM_STALL_MS) {
+      out.stalls += 1;
+      nextVisit();
+    }
+  }
+  out.xp += run.xpGained;
+  return out;
+}
+
+/** The per-hour averages of both modes over the same seeds. */
+export interface MineSimRow {
+  mode: MineSimMode;
+  orePerHour: number;
+  gemDropsPerHour: number;
+  oreGemsPerHour: number;
+  rocksPerHour: number;
+  xpPerHour: number;
+  depthsPerHour: number;
+  stalls: number;
+}
+
+export function mineSimBaseline(seeds: readonly number[], opts: Omit<MineSimOptions, 'mode' | 'seed'> = {}): MineSimRow[] {
+  return (['dig', 'cave'] as const).map((mode) => {
+    const runs = seeds.map((seed) => simulateMine({ ...opts, mode, seed }));
+    const hours = runs.reduce((a, x) => a + x.hours, 0);
+    const per = (f: (x: MineSimResult) => number): number => Math.round((runs.reduce((a, x) => a + f(x), 0) / hours) * 10) / 10;
+    return {
+      mode,
+      orePerHour: per((x) => x.ore),
+      gemDropsPerHour: per((x) => x.gemDrops),
+      oreGemsPerHour: per((x) => x.oreGems),
+      rocksPerHour: per((x) => x.rocks),
+      xpPerHour: per((x) => x.xp),
+      depthsPerHour: per((x) => x.depths),
+      stalls: runs.reduce((a, x) => a + x.stalls, 0),
+    };
+  });
+}

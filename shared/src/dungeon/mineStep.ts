@@ -12,6 +12,9 @@ import {
   DIG_ROWS,
   DUNGEON_BLOCK,
   DUNGEON_TICK_MS,
+  LADDER_HINT_NODES,
+  LADDER_HINT_NODES_FIRST,
+  LADDER_PITY_MS,
   PORTAL_HINT_BLOCKS,
   PORTAL_PITY_MS,
   ROPE_UP_MS,
@@ -39,7 +42,8 @@ export interface DigHooks {
 
 const dist = (a: { x: number; y: number }, b: { x: number; y: number }): number => Math.hypot(a.x - b.x, a.y - b.y);
 
-export const digCellCenter = (cell: number): { x: number; y: number } => blockCenter(cell % DIG_COLS, Math.floor(cell / DIG_COLS));
+/** The middle of a cell (row * cols + col), world px. `cols` = the run's map.cols (default: the old dig mine's DIG_COLS). */
+export const digCellCenter = (cell: number, cols: number = DIG_COLS): { x: number; y: number } => blockCenter(cell % cols, Math.floor(cell / cols));
 
 /** J4: true when a dig request at `now` would swing now or be queued (within DIG_QUEUE_MS of the pickaxe being ready). The hold
  *  control asks this before it sends, so a held dig never wastes a request in the cooldown and never misses a beat. */
@@ -72,7 +76,7 @@ export function digInput(r: DungeonRun, c: number, row: number, now: number, rng
     p.pendingDig = digHoldReady(now, p.pickReadyAt);
     return;
   }
-  if (dist(p, digCellCenter(cell)) <= DIG_REACH_PX) swing(r, cell, now, rng, hooks);
+  if (dist(p, digCellCenter(cell, r.map.cols)) <= DIG_REACH_PX) swing(r, cell, now, rng, hooks);
   else p.pendingDig = true;
 }
 
@@ -87,7 +91,7 @@ export function digWalkTarget(r: DungeonRun, grid: NavGrid): void {
     p.pendingDig = false;
     return;
   }
-  const at = digCellCenter(cell);
+  const at = digCellCenter(cell, r.map.cols);
   if (dist(p, at) <= DIG_REACH_PX || p.path.length > 0) return;
   const c = cell % r.map.cols;
   const row = Math.floor(cell / r.map.cols);
@@ -111,16 +115,18 @@ export function digAfterWalk(r: DungeonRun, now: number, rng: Rng, hooks: DigHoo
   const d = r.dig;
   const p = r.player;
   if (!d || p.targetDig == null || !d.kinds[p.targetDig]) return;
-  if (dist(p, digCellCenter(p.targetDig)) > DIG_REACH_PX) return;
+  if (dist(p, digCellCenter(p.targetDig, r.map.cols)) > DIG_REACH_PX) return;
   p.path = [];
   if (p.pendingDig && now >= p.pickReadyAt) swing(r, p.targetDig, now, rng, hooks);
 }
 
-/** Blaster: the stone and dirt blocks around a cell turn to floor at once (nothing drops). */
+/** Blaster: the stone and dirt blocks around a cell turn to floor at once (nothing drops). MINE CAVES: the ladder rock breaks too, but
+ *  never silently (ladder_found fires as for a swing). */
 function blast(r: DungeonRun, cell: number): void {
   const d = r.dig!;
-  const c0 = cell % DIG_COLS;
-  const r0 = Math.floor(cell / DIG_COLS);
+  const cols = r.map.cols;
+  const c0 = cell % cols;
+  const r0 = Math.floor(cell / cols);
   const blocks: DungeonBlock[] = r.map.blocks.slice();
   const kinds = d.kinds.slice();
   let any = false;
@@ -128,8 +134,8 @@ function blast(r: DungeonRun, cell: number): void {
     for (let dc = -1; dc <= 1; dc++) {
       const c = c0 + dc;
       const rr = r0 + dr;
-      if ((dc === 0 && dr === 0) || c < 0 || c >= DIG_COLS || rr < 0) continue;
-      const i = rr * DIG_COLS + c;
+      if ((dc === 0 && dr === 0) || c < 0 || c >= cols || rr < 0 || rr >= r.map.rows) continue;
+      const i = rr * cols + c;
       const k = kinds[i];
       if (k !== 'stone' && k !== 'dirt') continue;
       kinds[i] = '';
@@ -137,6 +143,7 @@ function blast(r: DungeonRun, cell: number): void {
       delete d.hits[i];
       any = true;
       r.events.push({ t: 'dig_broken', cell: i, kind: k });
+      if (d.cave && i === d.ladder) r.events.push({ t: 'ladder_found', cell: i });
     }
   }
   if (!any) return;
@@ -177,8 +184,12 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
   d.rare = d.rare.filter((i) => i !== cell);
   p.targetDig = null;
   r.events.push({ t: 'dig_broken', cell, kind });
+  if (d.cave) {
+    d.broken = (d.broken ?? 0) + 1; // the ladder hint counts the nodes broken on this depth
+    if (cell === d.ladder) r.events.push({ t: 'ladder_found', cell });
+  }
   if (!b.drop) return;
-  const at = digCellCenter(cell);
+  const at = digCellCenter(cell, r.map.cols);
   if (b.filler) {
     if (rng() < DIG_FILLER_DROP_CHANCE) hooks.addFiller({ item: b.drop.item, qty: 1 }, at);
     return;
@@ -203,7 +214,7 @@ export function digHazardTick(r: DungeonRun): void {
       h.state = 'cracking';
       h.crackMs = caveTellMsOf(p.skill); // Sure footing
       d.rev += 1;
-      r.events.push({ t: 'cave_crack', cell: h.r * DIG_COLS + h.c });
+      r.events.push({ t: 'cave_crack', cell: h.r * r.map.cols + h.c });
     } else if (h.state === 'cracking') {
       h.crackMs = Math.max(0, h.crackMs - DUNGEON_TICK_MS);
       if (h.crackMs > 0) continue;
@@ -217,7 +228,7 @@ export function digHazardTick(r: DungeonRun): void {
           p.lastStandUsed = true;
         }
         r.lastHitBy = 'cave-in';
-        r.events.push({ t: 'cave_in', cell: h.r * DIG_COLS + h.c, damage });
+        r.events.push({ t: 'cave_in', cell: h.r * r.map.cols + h.c, damage });
       }
     }
   }
@@ -228,7 +239,7 @@ export function glintingCells(r: DungeonRun): number[] {
   const d = r.dig;
   if (!d) return [];
   const reach = glintBlocksOf(r.player.skill) * DUNGEON_BLOCK;
-  return d.rare.filter((cell) => dist(r.player, digCellCenter(cell)) <= reach);
+  return d.rare.filter((cell) => dist(r.player, digCellCenter(cell, r.map.cols)) <= reach);
 }
 
 /** J6: what the portal hint shows: `near` 0..1 (hum volume and arrow strength; 1 = on the portal), whether the HUD edge arrow
@@ -259,6 +270,36 @@ export function portalHint(player: { x: number; y: number }, exit: { c: number; 
 export function runPortalHint(r: DungeonRun): PortalHint | null {
   if (!r.dig || r.map.exit.c < 0) return null;
   return portalHint(r.player, r.map.exit, r.timeMs - (r.dig.enteredMs ?? 0));
+}
+
+/** MINE CAVES: is the ladder hint on (the ladder rock glints, the HUD edge arrow shows)? After LADDER_HINT_NODES nodes broken on the
+ *  depth (depth 1: LADDER_HINT_NODES_FIRST), after LADDER_PITY_MS on the depth, when every enemy of the floor is dead, or once the
+ *  ladder is found. False outside a cave floor. */
+export function ladderHintOn(r: DungeonRun): boolean {
+  const d = r.dig;
+  if (!d?.cave || d.ladder == null) return false;
+  if (d.kinds[d.ladder] === '') return true;
+  if (r.timeMs - (d.enteredMs ?? 0) >= LADDER_PITY_MS) return true;
+  if ((d.broken ?? 0) >= (d.depth <= 1 ? LADDER_HINT_NODES_FIRST : LADDER_HINT_NODES)) return true;
+  return (d.mobs ?? 0) > 0 && r.enemies.length === 0;
+}
+
+/** MINE CAVES: the hint of a mine run in the PortalHint shape. On a cave floor: showArrow = the hint is on (ladderHintOn), near 0..1
+ *  over the whole floor while on (0 while off), pity = the pity time has run out; dx, dy point at the ladder. An OLD dig run (no
+ *  dig.cave) gets runPortalHint; null outside the mine. */
+export function runLadderHint(r: DungeonRun): PortalHint | null {
+  const d = r.dig;
+  if (!d) return null;
+  if (!d.cave || d.ladder == null) return runPortalHint(r);
+  const at = digCellCenter(d.ladder, r.map.cols);
+  const ex = at.x - r.player.x;
+  const ey = at.y - r.player.y;
+  const len = Math.hypot(ex, ey);
+  const on = ladderHintOn(r);
+  const radius = Math.hypot(r.map.cols, r.map.rows);
+  const near = on ? Math.max(0, Math.min(1, 1 - len / DUNGEON_BLOCK / radius)) : 0;
+  const pity = r.timeMs - (d.enteredMs ?? 0) >= LADDER_PITY_MS;
+  return { near, showArrow: on, pity, dx: len > 0 ? ex / len : 0, dy: len > 0 ? ey / len : 0 };
 }
 
 /** J6 Rope up: starts the channel (dig mine, active, not already roping): the player stops; ROPE_UP_MS later the visit is banked. */

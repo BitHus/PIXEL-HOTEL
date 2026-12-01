@@ -59,17 +59,45 @@ export interface DigPlan extends FloorPlan {
   plugs: number[];
 }
 
-const idx = (c: number, r: number): number => r * DIG_COLS + c;
-const NEIGH: readonly (readonly [number, number])[] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-const NEIGH8: readonly (readonly [number, number])[] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
-/** Caves may open only inside this band (a solid rim inside the bedrock, and below the dirt band). */
-const C_MIN = 2;
-const C_MAX = DIG_COLS - 3;
-const R_MIN = DIG_DIRT_BAND + 2;
-const R_MAX = DIG_ROWS - 3;
-const inBand = (c: number, r: number): boolean => c >= C_MIN && c <= C_MAX && r >= R_MIN && r <= R_MAX;
+/** MINE CAVES slice 1: the size of a generated cave and the band caves may open in, so the dig mine (48 x 64) and the cave floors
+ *  (40 x 40, caveGen.ts) share the chamber, cellular-automaton, region and tunnel helpers. Plain data. */
+export interface GenGeom {
+  cols: number;
+  rows: number;
+  /** Caves open only inside this band (columns cMin..cMax, rows rMin..rMax, both ends included). */
+  cMin: number;
+  cMax: number;
+  rMin: number;
+  rMax: number;
+  /** Caves per floor (the spawn cave included). */
+  pocketsMin: number;
+  pocketsMax: number;
+  /** A non-spawn cave must reach this many blocks (Manhattan) from the spawn. */
+  farDist: number;
+  /** Chamber widths (mineCaves.json size) are multiplied by this (default 1), at most the band width minus 2. */
+  sizeScale?: number;
+}
 
-function pickWeighted<T extends { weight: number }>(rng: Rng, list: readonly T[]): T {
+/** The dig mine's geometry (a solid rim inside the bedrock, and below the dirt band). */
+export const DIG_GEOM: GenGeom = {
+  cols: DIG_COLS,
+  rows: DIG_ROWS,
+  cMin: 2,
+  cMax: DIG_COLS - 3,
+  rMin: DIG_DIRT_BAND + 2,
+  rMax: DIG_ROWS - 3,
+  pocketsMin: DIG_POCKETS_MIN,
+  pocketsMax: DIG_POCKETS_MAX,
+  farDist: DIG_EXIT_MIN_DIST,
+};
+
+const idx = (c: number, r: number): number => r * DIG_COLS + c;
+const gIdx = (g: GenGeom, c: number, r: number): number => r * g.cols + c;
+export const NEIGH: readonly (readonly [number, number])[] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+export const NEIGH8: readonly (readonly [number, number])[] = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]];
+export const inBand = (g: GenGeom, c: number, r: number): boolean => c >= g.cMin && c <= g.cMax && r >= g.rMin && r <= g.rMax;
+
+export function pickWeighted<T extends { weight: number }>(rng: Rng, list: readonly T[]): T {
   const total = list.reduce((a, x) => a + x.weight, 0);
   let roll = rng() * total;
   for (const x of list) {
@@ -128,7 +156,8 @@ function stepCost(kind: MineBlockId | ''): number {
 }
 
 /** The cheapest dig route between two cells (4 directions, fixed neighbour order = deterministic). Cell indexes, from first to last; null if none. */
-export function cheapestRoute(kinds: readonly (MineBlockId | '')[], from: number, to: number): number[] | null {
+export function cheapestRoute(kinds: readonly (MineBlockId | '')[], from: number, to: number, g: GenGeom = DIG_GEOM): number[] | null {
+  const { cols, rows } = g;
   const dist = new Float64Array(kinds.length).fill(Infinity);
   const prev = new Int32Array(kinds.length).fill(-1);
   const heap = new MinHeap();
@@ -138,13 +167,13 @@ export function cheapestRoute(kinds: readonly (MineBlockId | '')[], from: number
     const [d, cell] = heap.pop();
     if (d > dist[cell]!) continue;
     if (cell === to) break;
-    const c = cell % DIG_COLS;
-    const r = (cell - c) / DIG_COLS;
+    const c = cell % cols;
+    const r = (cell - c) / cols;
     for (const [dc, dr] of NEIGH) {
       const nc = c + dc;
       const nr = r + dr;
-      if (nc < 0 || nr < 0 || nc >= DIG_COLS || nr >= DIG_ROWS) continue;
-      const n = idx(nc, nr);
+      if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
+      const n = nr * cols + nc;
       const cost = stepCost(kinds[n]!);
       if (!Number.isFinite(cost)) continue;
       const nd = d + cost;
@@ -162,8 +191,9 @@ export function cheapestRoute(kinds: readonly (MineBlockId | '')[], from: number
 }
 
 /** Distance in blocks (4 directions, through anything) from the nearest of the given cells to every cell. */
-function distanceField(sources: readonly number[]): Int32Array {
-  const dist = new Int32Array(DIG_COLS * DIG_ROWS).fill(-1);
+export function distanceField(sources: readonly number[], g: GenGeom = DIG_GEOM): Int32Array {
+  const { cols, rows } = g;
+  const dist = new Int32Array(cols * rows).fill(-1);
   const queue: number[] = [];
   for (const s of sources) {
     dist[s] = 0;
@@ -171,13 +201,13 @@ function distanceField(sources: readonly number[]): Int32Array {
   }
   for (let k = 0; k < queue.length; k++) {
     const cell = queue[k]!;
-    const c = cell % DIG_COLS;
-    const r = (cell - c) / DIG_COLS;
+    const c = cell % cols;
+    const r = (cell - c) / cols;
     for (const [dc, dr] of NEIGH) {
       const nc = c + dc;
       const nr = r + dr;
-      if (nc < 0 || nr < 0 || nc >= DIG_COLS || nr >= DIG_ROWS) continue;
-      const n = idx(nc, nr);
+      if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
+      const n = nr * cols + nc;
       if (dist[n] !== -1) continue;
       dist[n] = dist[cell]! + 1;
       queue.push(n);
@@ -187,10 +217,11 @@ function distanceField(sources: readonly number[]): Int32Array {
 }
 
 /** Blocks away (4 directions, through anything) between two cells: the plain Manhattan distance. */
-export const blockSteps = (a: number, b: number): number => Math.abs((a % DIG_COLS) - (b % DIG_COLS)) + Math.abs(Math.floor(a / DIG_COLS) - Math.floor(b / DIG_COLS));
+export const blockSteps = (a: number, b: number, cols: number = DIG_COLS): number => Math.abs((a % cols) - (b % cols)) + Math.abs(Math.floor(a / cols) - Math.floor(b / cols));
 
 /** Dig distance from a cell to every cell (the cost cheapestRoute uses: open 1, a block 2 + hits, hard +100); Infinity where none. */
-export function digDistances(kinds: readonly (MineBlockId | '')[], from: number): Float64Array {
+export function digDistances(kinds: readonly (MineBlockId | '')[], from: number, g: GenGeom = DIG_GEOM): Float64Array {
+  const { cols, rows } = g;
   const dist = new Float64Array(kinds.length).fill(Infinity);
   const heap = new MinHeap();
   dist[from] = 0;
@@ -198,13 +229,13 @@ export function digDistances(kinds: readonly (MineBlockId | '')[], from: number)
   while (heap.size > 0) {
     const [d, cell] = heap.pop();
     if (d > dist[cell]!) continue;
-    const c = cell % DIG_COLS;
-    const r = (cell - c) / DIG_COLS;
+    const c = cell % cols;
+    const r = (cell - c) / cols;
     for (const [dc, dr] of NEIGH) {
       const nc = c + dc;
       const nr = r + dr;
-      if (nc < 0 || nr < 0 || nc >= DIG_COLS || nr >= DIG_ROWS) continue;
-      const n = idx(nc, nr);
+      if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
+      const n = nr * cols + nc;
       const nd = d + stepCost(kinds[n]!);
       if (nd < dist[n]!) {
         dist[n] = nd;
@@ -215,7 +246,7 @@ export function digDistances(kinds: readonly (MineBlockId | '')[], from: number)
   return dist;
 }
 
-interface Chamber {
+export interface Chamber {
   type: MineCaveType;
   c: number;
   r: number;
@@ -226,33 +257,34 @@ interface Chamber {
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 
 /** (b) The chambers: the entry cave at the top, the others spread down the cave, each of a type rolled for this depth. */
-function rollChambers(rng: Rng, depth: number): Chamber[] {
-  const n = rngInt(rng, DIG_POCKETS_MIN, DIG_POCKETS_MAX);
+export function rollChambers(rng: Rng, depth: number, g: GenGeom = DIG_GEOM): Chamber[] {
+  const n = rngInt(rng, g.pocketsMin, g.pocketsMax);
   const types = caveTypesAt(depth);
   const out: Chamber[] = [];
   for (let i = 0; i < n; i++) {
     const type = i === 0 || types.length === 0 ? ENTRY_CAVE : pickWeighted(rng, types);
-    const w = rngInt(rng, type.size[0], type.size[1]);
+    const w = Math.min(g.cMax - g.cMin - 1, Math.round(rngInt(rng, type.size[0], type.size[1]) * (g.sizeScale ?? 1)));
     const h = Math.max(3, Math.round(w * 0.75));
-    const row = i === 0 ? 7 : Math.round(7 + ((DIG_ROWS - 15) * i) / (n - 1)) + rngInt(rng, -3, 3);
-    const col = i === 0 ? Math.floor(DIG_COLS / 2) + rngInt(rng, -6, 6) : rngInt(rng, 6, DIG_COLS - 7);
-    out.push({ type, w, h, c: clamp(col, C_MIN + Math.floor(w / 2), C_MAX - Math.floor(w / 2)), r: clamp(row, R_MIN + Math.floor(h / 2), R_MAX - Math.floor(h / 2)) });
+    const row = i === 0 ? 7 : Math.round(7 + ((g.rows - 15) * i) / (n - 1)) + rngInt(rng, -3, 3);
+    const col = i === 0 ? Math.floor(g.cols / 2) + rngInt(rng, -6, 6) : rngInt(rng, 6, g.cols - 7);
+    out.push({ type, w, h, c: clamp(col, g.cMin + Math.floor(w / 2), g.cMax - Math.floor(w / 2)), r: clamp(row, g.rMin + Math.floor(h / 2), g.rMax - Math.floor(h / 2)) });
   }
   return out;
 }
 
 /** (b) Seeds each chamber's oval open (by its fill chance), then smooths with the 4-5 rule: a solid cell with under 4 solid neighbours
  *  (of 8) opens, an open cell with 5 or more closes. Returns the open mask and which chamber seeded each cell (-1 = none). */
-function growCaves(rng: Rng, chambers: readonly Chamber[]): { open: Uint8Array; owner: Int16Array } {
-  let open = new Uint8Array(DIG_COLS * DIG_ROWS);
-  const owner = new Int16Array(DIG_COLS * DIG_ROWS).fill(-1);
+export function growCaves(rng: Rng, chambers: readonly Chamber[], g: GenGeom = DIG_GEOM): { open: Uint8Array; owner: Int16Array } {
+  const idx = (c: number, r: number): number => gIdx(g, c, r);
+  let open = new Uint8Array(g.cols * g.rows);
+  const owner = new Int16Array(g.cols * g.rows).fill(-1);
   chambers.forEach((ch, i) => {
     const fill = ch.type.fill ?? DIG_CAVE_FILL;
     const rx = ch.w / 2;
     const ry = ch.h / 2;
     for (let r = ch.r - Math.ceil(ry); r <= ch.r + Math.ceil(ry); r++) {
       for (let c = ch.c - Math.ceil(rx); c <= ch.c + Math.ceil(rx); c++) {
-        if (!inBand(c, r)) continue;
+        if (!inBand(g, c, r)) continue;
         const dx = (c - ch.c) / rx;
         const dy = (r - ch.r) / ry;
         if (dx * dx + dy * dy > 1) continue;
@@ -265,8 +297,8 @@ function growCaves(rng: Rng, chambers: readonly Chamber[]): { open: Uint8Array; 
   });
   for (let pass = 0; pass < DIG_CAVE_SMOOTH; pass++) {
     const next = open.slice();
-    for (let r = R_MIN; r <= R_MAX; r++) {
-      for (let c = C_MIN; c <= C_MAX; c++) {
+    for (let r = g.rMin; r <= g.rMax; r++) {
+      for (let c = g.cMin; c <= g.cMax; c++) {
         let solid = 0;
         for (const [dc, dr] of NEIGH8) if (!open[idx(c + dc, r + dr)]) solid++;
         const k = idx(c, r);
@@ -280,7 +312,8 @@ function growCaves(rng: Rng, chambers: readonly Chamber[]): { open: Uint8Array; 
 }
 
 /** The 4-connected open regions, each as ascending cell indexes, in order of their first cell. */
-function regions(open: Uint8Array): number[][] {
+export function regions(open: Uint8Array, g: GenGeom = DIG_GEOM): number[][] {
+  const { cols, rows } = g;
   const seen = new Uint8Array(open.length);
   const out: number[][] = [];
   for (let s = 0; s < open.length; s++) {
@@ -289,13 +322,13 @@ function regions(open: Uint8Array): number[][] {
     seen[s] = 1;
     for (let k = 0; k < cells.length; k++) {
       const cell = cells[k]!;
-      const c = cell % DIG_COLS;
-      const r = (cell - c) / DIG_COLS;
+      const c = cell % cols;
+      const r = (cell - c) / cols;
       for (const [dc, dr] of NEIGH) {
         const nc = c + dc;
         const nr = r + dr;
-        if (nc < 0 || nr < 0 || nc >= DIG_COLS || nr >= DIG_ROWS) continue;
-        const n = idx(nc, nr);
+        if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
+        const n = nr * cols + nc;
         if (!open[n] || seen[n]) continue;
         seen[n] = 1;
         cells.push(n);
@@ -306,14 +339,15 @@ function regions(open: Uint8Array): number[][] {
   return out;
 }
 
-function boundsOf(cells: readonly number[]): BlockRect {
-  let x0 = DIG_COLS;
-  let y0 = DIG_ROWS;
+export function boundsOf(cells: readonly number[], g: GenGeom = DIG_GEOM): BlockRect {
+  const cols = g.cols;
+  let x0 = g.cols;
+  let y0 = g.rows;
   let x1 = -1;
   let y1 = -1;
   for (const cell of cells) {
-    const c = cell % DIG_COLS;
-    const r = Math.floor(cell / DIG_COLS);
+    const c = cell % cols;
+    const r = Math.floor(cell / cols);
     x0 = Math.min(x0, c);
     y0 = Math.min(y0, r);
     x1 = Math.max(x1, c);
@@ -323,7 +357,7 @@ function boundsOf(cells: readonly number[]): BlockRect {
 }
 
 /** The cave's type: the chamber that seeded most of its cells (ties: the lower chamber), else the nearest chamber. */
-function caveTypeOf(cells: readonly number[], owner: Int16Array, chambers: readonly Chamber[]): MineCaveType {
+function caveTypeOf(cells: readonly number[], owner: Int16Array, chambers: readonly Chamber[], g: GenGeom): MineCaveType {
   const counts = new Map<number, number>();
   for (const cell of cells) if (owner[cell]! >= 0) counts.set(owner[cell]!, (counts.get(owner[cell]!) ?? 0) + 1);
   let best = -1;
@@ -338,20 +372,21 @@ function caveTypeOf(cells: readonly number[], owner: Int16Array, chambers: reado
   const first = cells[0]!;
   let near = 0;
   chambers.forEach((ch, i) => {
-    if (blockSteps(first, idx(ch.c, ch.r)) < blockSteps(first, idx(chambers[near]!.c, chambers[near]!.r))) near = i;
+    if (blockSteps(first, gIdx(g, ch.c, ch.r), g.cols) < blockSteps(first, gIdx(g, chambers[near]!.c, chambers[near]!.r), g.cols)) near = i;
   });
   return chambers[near]!.type;
 }
 
 /** A wiggly 4-direction walk from one cell to another inside the cave band (each step mostly toward the goal, now and then
  *  sideways), as the cells stepped on after the start. Seeded, always ends on the goal. */
-function wigglePath(rng: Rng, from: number, to: number): number[] {
-  let c = from % DIG_COLS;
-  let r = Math.floor(from / DIG_COLS);
-  const c1 = to % DIG_COLS;
-  const r1 = Math.floor(to / DIG_COLS);
+export function wigglePath(rng: Rng, from: number, to: number, g: GenGeom = DIG_GEOM): number[] {
+  const idx = (c: number, r: number): number => gIdx(g, c, r);
+  let c = from % g.cols;
+  let r = Math.floor(from / g.cols);
+  const c1 = to % g.cols;
+  const r1 = Math.floor(to / g.cols);
   const out: number[] = [];
-  for (let guard = 4 * (blockSteps(from, to) + 4); (c !== c1 || r !== r1) && guard > 0; guard--) {
+  for (let guard = 4 * (blockSteps(from, to, g.cols) + 4); (c !== c1 || r !== r1) && guard > 0; guard--) {
     const dx = c1 - c;
     const dy = r1 - r;
     let mc = 0;
@@ -361,7 +396,7 @@ function wigglePath(rng: Rng, from: number, to: number): number[] {
       else mc = rng() < 0.5 ? -1 : 1;
     } else if (rng() * (Math.abs(dx) + Math.abs(dy)) < Math.abs(dx)) mc = Math.sign(dx);
     else mr = Math.sign(dy);
-    if (!inBand(c + mc, r + mr)) continue;
+    if (!inBand(g, c + mc, r + mr)) continue;
     c += mc;
     r += mr;
     out.push(idx(c, r));
@@ -442,33 +477,34 @@ export function placePortal(rng: Rng, caves: readonly DigCave[], spawn: number, 
 }
 
 /** Does any non-spawn cave have a cell DIG_EXIT_MIN_DIST blocks or more from the spawn (where the portal can go)? */
-const hasFarCave = (caves: readonly DigCave[], spawn: number): boolean =>
-  caves.slice(1).some((cv) => cv.cells.some((cell) => blockSteps(cell, spawn) >= DIG_EXIT_MIN_DIST));
+const hasFarCave = (caves: readonly DigCave[], spawn: number, g: GenGeom): boolean =>
+  caves.slice(1).some((cv) => cv.cells.some((cell) => blockSteps(cell, spawn, g.cols) >= g.farDist));
 
 /** One roll of the caves: chambers grown by the cellular automaton; the spawn (the entry chamber's middle) is always open; tiny
  *  bits are dropped; past DIG_POCKETS_MAX caves only the biggest stay (the spawn cave always). [0] = the spawn cave. */
-function rollCavesOnce(rng: Rng, depth: number): { caves: DigCave[]; sc: number; sr: number } {
-  const chambers = rollChambers(rng, depth);
-  const { open, owner } = growCaves(rng, chambers);
+function rollCavesOnce(rng: Rng, depth: number, g: GenGeom): { caves: DigCave[]; sc: number; sr: number } {
+  const idx = (c: number, r: number): number => gIdx(g, c, r);
+  const chambers = rollChambers(rng, depth, g);
+  const { open, owner } = growCaves(rng, chambers, g);
   const sc = chambers[0]!.c;
   const sr = chambers[0]!.r;
   const spawn = idx(sc, sr);
-  for (const [dc, dr] of [[0, 0] as const, ...NEIGH8]) if (inBand(sc + dc, sr + dr)) open[idx(sc + dc, sr + dr)] = 1;
+  for (const [dc, dr] of [[0, 0] as const, ...NEIGH8]) if (inBand(g, sc + dc, sr + dr)) open[idx(sc + dc, sr + dr)] = 1;
   let caves: DigCave[] = [];
-  for (const cells of regions(open)) {
+  for (const cells of regions(open, g)) {
     const isSpawn = cells.includes(spawn);
     if (!isSpawn && cells.length < DIG_CAVE_MIN_CELLS) continue;
-    const cave: DigCave = { type: isSpawn ? ENTRY_CAVE.id : caveTypeOf(cells, owner, chambers).id, rect: boundsOf(cells), cells };
+    const cave: DigCave = { type: isSpawn ? ENTRY_CAVE.id : caveTypeOf(cells, owner, chambers, g).id, rect: boundsOf(cells, g), cells };
     if (isSpawn) caves.unshift(cave);
     else caves.push(cave);
   }
-  if (caves.length > DIG_POCKETS_MAX) {
+  if (caves.length > g.pocketsMax) {
     const keep = new Set(
       caves
         .slice(1)
         .map((cv, i) => ({ n: cv.cells.length, i }))
         .sort((a, b) => b.n - a.n || a.i - b.i)
-        .slice(0, DIG_POCKETS_MAX - 1)
+        .slice(0, g.pocketsMax - 1)
         .map((x) => x.i + 1),
     );
     caves = caves.filter((_, i) => i === 0 || keep.has(i));
@@ -478,12 +514,13 @@ function rollCavesOnce(rng: Rng, depth: number): { caves: DigCave[]; sc: number;
 
 /** The fallback cave: a plain 5 x 4 room at the first spot (bottom rows first) with 2 solid blocks to every other cave, far from
  *  the spawn when `far`. Null when no spot fits (never in practice: the cave is mostly stone). */
-function carveFallbackCave(rng: Rng, depth: number, caves: readonly DigCave[], spawn: number, far: boolean): DigCave | null {
-  const taken = distanceField(caves.flatMap((cv) => cv.cells));
+function carveFallbackCave(rng: Rng, depth: number, caves: readonly DigCave[], spawn: number, far: boolean, g: GenGeom): DigCave | null {
+  const idx = (c: number, r: number): number => gIdx(g, c, r);
+  const taken = distanceField(caves.flatMap((cv) => cv.cells), g);
   const w = 5;
   const h = 4;
-  for (let r0 = R_MAX - h + 1; r0 >= R_MIN; r0--) {
-    for (let c0 = C_MIN; c0 + w - 1 <= C_MAX; c0++) {
+  for (let r0 = g.rMax - h + 1; r0 >= g.rMin; r0--) {
+    for (let c0 = g.cMin; c0 + w - 1 <= g.cMax; c0++) {
       const cells: number[] = [];
       let ok = true;
       for (let r = r0; r < r0 + h && ok; r++) {
@@ -496,7 +533,7 @@ function carveFallbackCave(rng: Rng, depth: number, caves: readonly DigCave[], s
           cells.push(k);
         }
       }
-      if (!ok || (far && !cells.some((cell) => blockSteps(cell, spawn) >= DIG_EXIT_MIN_DIST))) continue;
+      if (!ok || (far && !cells.some((cell) => blockSteps(cell, spawn, g.cols) >= g.farDist))) continue;
       const types = caveTypesAt(depth);
       const type = types.length > 0 ? pickWeighted(rng, types).id : ENTRY_CAVE.id;
       return { type, rect: { x: c0, y: r0, w, h }, cells };
@@ -507,21 +544,21 @@ function carveFallbackCave(rng: Rng, depth: number, caves: readonly DigCave[], s
 
 /** (b) Rolls the caves up to DIG_CAVE_TRIES times (same rng, deterministic) until there are DIG_POCKETS_MIN..MAX caves and one lies
  *  DIG_EXIT_MIN_DIST blocks or more from the spawn; after that, plain fallback caves are carved until both hold. */
-function rollCaves(rng: Rng, depth: number): { caves: DigCave[]; sc: number; sr: number } {
-  let best = rollCavesOnce(rng, depth);
+export function rollCaves(rng: Rng, depth: number, g: GenGeom = DIG_GEOM): { caves: DigCave[]; sc: number; sr: number } {
+  let best = rollCavesOnce(rng, depth, g);
   for (let t = 1; t < DIG_CAVE_TRIES; t++) {
-    if (best.caves.length >= DIG_POCKETS_MIN && hasFarCave(best.caves, idx(best.sc, best.sr))) return best;
-    best = rollCavesOnce(rng, depth);
+    if (best.caves.length >= g.pocketsMin && hasFarCave(best.caves, gIdx(g, best.sc, best.sr), g)) return best;
+    best = rollCavesOnce(rng, depth, g);
   }
-  const spawn = idx(best.sc, best.sr);
+  const spawn = gIdx(g, best.sc, best.sr);
   const caves = [...best.caves];
-  if (!hasFarCave(caves, spawn)) {
-    if (caves.length >= DIG_POCKETS_MAX) caves.pop();
-    const cave = carveFallbackCave(rng, depth, caves, spawn, true);
+  if (!hasFarCave(caves, spawn, g)) {
+    if (caves.length >= g.pocketsMax) caves.pop();
+    const cave = carveFallbackCave(rng, depth, caves, spawn, true, g);
     if (cave) caves.push(cave);
   }
-  while (caves.length < DIG_POCKETS_MIN) {
-    const cave = carveFallbackCave(rng, depth, caves, spawn, false);
+  while (caves.length < g.pocketsMin) {
+    const cave = carveFallbackCave(rng, depth, caves, spawn, false, g);
     if (!cave) break;
     caves.push(cave);
   }

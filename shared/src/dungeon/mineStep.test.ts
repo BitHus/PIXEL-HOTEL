@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { DIG_CAVEIN_DAMAGE, DIG_CAVEIN_TELL_MS, DIG_COLS, DIG_DEPTH_MAX, DIG_FILLER_DROP_CHANCE, DIG_GLINT_BLOCKS, DIG_LIGHT_BLOCKS, DIG_QUEUE_MS, DUNGEON_BLOCK, PICKAXE_COOLDOWN_MS } from '../config.ts';
+import { CAVE_COLS, CAVE_ROWS, LADDER_HINT_NODES, LADDER_HINT_NODES_FIRST, LADDER_PITY_MS, DIG_CAVEIN_DAMAGE, DIG_CAVEIN_TELL_MS, DIG_COLS, DIG_DEPTH_MAX, DIG_FILLER_DROP_CHANCE, DIG_GLINT_BLOCKS, DIG_LIGHT_BLOCKS, DIG_QUEUE_MS, DUNGEON_BLOCK, PICKAXE_COOLDOWN_MS } from '../config.ts';
 import { seededRng } from '../rng.ts';
 import { caveTellMsOf, chestGlintBlocksOf, digLightPxOf, glintBlocksOf, hazardDamageOf, HOOKED_STATS } from '../skillRules.ts';
 import type { Bonuses } from '../stats.ts';
-import { blockCenter } from './grid.ts';
+import { blockAt, blockCenter } from './grid.ts';
+import { makeEnemy } from './layoutCommon.ts';
 import type { MineBlockId } from './mineBlocks.ts';
 import { createNewPlayer } from '../newPlayer.ts';
 import { applyChange } from '../ledger.ts';
 import { finishRun, startMine } from './bank.ts';
-import { digHitProgress, digHoldReady, glintingCells, glintingChests } from './mineStep.ts';
+import { digHitProgress, digHoldReady, glintingCells, glintingChests, ladderHintOn, runLadderHint, runPortalHint } from './mineStep.ts';
 import { getMineBlock } from './mineBlocks.ts';
-import { newDigRun, type DungeonRun } from './run.ts';
+import { newCaveRun, newDigRun, type DungeonRun } from './run.ts';
 import { step } from './step.ts';
 
 const idx = (c: number, r: number): number => r * DIG_COLS + c;
@@ -386,5 +387,143 @@ describe('SK-5 Blaster and Sure footing', () => {
     const out = step(withHazard, [], 100, seededRng(2));
     expect(out.dig!.hazards[0]!.state).toBe('cracking');
     expect(out.dig!.hazards[0]!.crackMs).toBe(DIG_CAVEIN_TELL_MS + 300);
+  });
+});
+
+// ---------- MINE CAVES slice 1 (docs/PLAN-MINE-CAVES.md): a cave floor on the run's own map size (40 wide, not DIG_COLS) ----------
+describe('cave floors: the ladder, the hint, deeper', () => {
+  const COLS = CAVE_COLS;
+  const at = (c: number, row: number): number => row * COLS + c;
+  /** A hand-made cave floor: bedrock everywhere except an open strip (5..20, 5..8); the ladder is a rock at (16,6); the player at (15,6). */
+  function cave(o: { skills?: Bonuses; depth?: number; mobs?: number; ladderKind?: MineBlockId } = {}): DungeonRun {
+    const r0 = newCaveRun({ seed: 7, xp: 0, gear: [], potions: 0, ...(o.skills ? { skills: o.skills } : {}) });
+    const kinds: (MineBlockId | '')[] = new Array(COLS * CAVE_ROWS).fill('bedrock');
+    for (let row = 5; row <= 8; row++) for (let c = 5; c <= 20; c++) kinds[at(c, row)] = '';
+    kinds[at(16, 6)] = o.ladderKind ?? 'stone';
+    kinds[at(10, 7)] = 'dirt';
+    kinds[at(11, 7)] = 'coal';
+    const blocks = kinds.map((k) => (k === '' ? 'floor' : 'wall')) as ('floor' | 'wall')[];
+    const spawn = blockCenter(15, 6);
+    const dig = { ...r0.dig!, depth: o.depth ?? 1, kinds, hits: {}, hazards: [], rare: [], rev: 0, cave: true, ladder: at(16, 6), broken: 0, mobs: o.mobs ?? 0 };
+    return { ...r0, floor: o.depth ?? 1, enemies: [], dig, map: { ...r0.map, cols: COLS, rows: CAVE_ROWS, blocks, spawn, exit: { c: 16, r: 6 } }, player: { ...r0.player, x: spawn.x, y: spawn.y } };
+  }
+  function withCaveKind(r: DungeonRun, c: number, row: number, kind: MineBlockId | ''): DungeonRun {
+    const kinds = r.dig!.kinds.slice();
+    kinds[at(c, row)] = kind;
+    const blocks = r.map.blocks.slice();
+    blocks[at(c, row)] = kind === '' ? 'floor' : 'wall';
+    return { ...r, dig: { ...r.dig!, kinds }, map: { ...r.map, blocks } };
+  }
+  /** Taps a cell until it breaks (one tap per pickaxe cooldown); returns the run of the breaking step (its events). */
+  function digOut(r: DungeonRun, c: number, row: number): DungeonRun {
+    const s = seededRng(3);
+    for (let k = 0; k < 40 && r.dig!.kinds[at(c, row)] !== ''; k++) {
+      r = step(r, [{ t: 'click_dig', c, r: row }], 0, s);
+      if (r.dig!.kinds[at(c, row)] !== '') r = step(r, [], PICKAXE_COOLDOWN_MS, s);
+    }
+    return r;
+  }
+  const point = (c: number, row: number) => ({ t: 'click_point' as const, ...blockCenter(c, row) });
+
+  it('newCaveRun starts a cave floor (40 x 40, dig + cave flags, ladder = exit, hint off)', () => {
+    const r = newCaveRun({ seed: 11, xp: 0, gear: [], potions: 0 });
+    expect(r.place).toBe('mine');
+    expect(r.floor).toBe(1);
+    expect(r.maxFloors).toBe(DIG_DEPTH_MAX);
+    expect(r.lanternEndsAt).toBeNull();
+    expect(r.map.cols).toBe(CAVE_COLS);
+    expect(r.map.cave).toBe(true);
+    expect(r.dig!.cave).toBe(true);
+    expect(r.dig!.ladder).toBe(r.map.exit.r * CAVE_COLS + r.map.exit.c);
+    expect(ladderHintOn(r)).toBe(false);
+    const deep = newCaveRun({ seed: 11, xp: 0, gear: [], potions: 0, depth: 4 });
+    expect(deep.floor).toBe(4);
+    expect(deep.dig!.depth).toBe(4);
+  });
+
+  it('the exit fires only after the ladder rock breaks (ladder_found), then deeper makes another cave floor', () => {
+    let r = cave();
+    const ladder = at(16, 6);
+    // Walking at the ladder: it is a rock, nobody stands on it, no exit.
+    r = step(r, [point(16, 6)], 2000, seededRng(1));
+    expect(r.status).toBe('active');
+    expect(blockAt(r.player)).not.toEqual({ c: 16, r: 6 });
+    r = { ...r, player: { ...r.player, ...blockCenter(15, 6), path: [] } };
+    r = digOut(r, 16, 6);
+    expect(r.dig!.kinds[ladder]).toBe('');
+    expect(r.map.blocks[ladder]).toBe('floor');
+    expect(r.events).toContainEqual({ t: 'ladder_found', cell: ladder });
+    expect(r.dig!.broken).toBe(1);
+    expect(ladderHintOn(r)).toBe(true); // found: the arrow shows the way
+    r = step(r, [point(16, 6)], 1000, seededRng(1));
+    expect(r.status).toBe('exit_choice');
+    r = step(r, [{ t: 'choose_exit', choice: 'deeper' }], 0, seededRng(1));
+    expect(r.floor).toBe(2);
+    expect(r.map.cave).toBe(true);
+    expect(r.map.cols).toBe(CAVE_COLS);
+    expect(r.dig!.cave).toBe(true);
+    expect(r.dig!.depth).toBe(2);
+    expect(r.dig!.broken).toBe(0);
+    expect(r.dig!.enteredMs).toBe(r.timeMs);
+    expect(r.dig!.kinds[r.dig!.ladder!]).not.toBe('');
+  });
+
+  it('counts broken nodes on the 40-wide map (the right cell, not a DIG_COLS one); the hint starts after LADDER_HINT_NODES_FIRST on depth 1, LADDER_HINT_NODES deeper', () => {
+    let r = cave();
+    r = { ...r, player: { ...r.player, ...blockCenter(10, 6) } };
+    r = digOut(r, 10, 7); // dirt, 1 hit
+    expect(r.events).toContainEqual({ t: 'dig_broken', cell: at(10, 7), kind: 'dirt' });
+    expect(r.dig!.broken).toBe(1);
+    expect(r.events.some((e) => e.t === 'ladder_found')).toBe(false);
+    expect(ladderHintOn({ ...r, dig: { ...r.dig!, broken: LADDER_HINT_NODES_FIRST - 1 } })).toBe(false);
+    expect(ladderHintOn({ ...r, dig: { ...r.dig!, broken: LADDER_HINT_NODES_FIRST } })).toBe(true);
+    const deep = cave({ depth: 2 });
+    expect(ladderHintOn({ ...deep, dig: { ...deep.dig!, broken: LADDER_HINT_NODES - 1 } })).toBe(false);
+    expect(ladderHintOn({ ...deep, dig: { ...deep.dig!, broken: LADDER_HINT_NODES } })).toBe(true);
+    const hint = runLadderHint({ ...deep, dig: { ...deep.dig!, broken: LADDER_HINT_NODES } })!;
+    expect(hint.showArrow).toBe(true);
+    expect(hint.near).toBeGreaterThan(0.9); // one block from the ladder
+    expect(hint.dx).toBeCloseTo(1);
+    expect(runLadderHint(deep)!.showArrow).toBe(false);
+    expect(runLadderHint(deep)!.near).toBe(0);
+  });
+
+  it('starts the hint after LADDER_PITY_MS on the depth (counted from enteredMs)', () => {
+    const r = cave({ depth: 3 });
+    expect(ladderHintOn({ ...r, timeMs: LADDER_PITY_MS - 100 })).toBe(false);
+    expect(ladderHintOn({ ...r, timeMs: LADDER_PITY_MS })).toBe(true);
+    expect(runLadderHint({ ...r, timeMs: LADDER_PITY_MS })).toMatchObject({ showArrow: true, pity: true });
+    const later = { ...r, dig: { ...r.dig!, enteredMs: 50_000 } };
+    expect(ladderHintOn({ ...later, timeMs: LADDER_PITY_MS })).toBe(false);
+    expect(ladderHintOn({ ...later, timeMs: 50_000 + LADDER_PITY_MS })).toBe(true);
+  });
+
+  it('starts the hint when every enemy of the floor is dead (a floor without enemies never by kills)', () => {
+    const r = cave({ depth: 3, mobs: 2 });
+    expect(ladderHintOn({ ...r, enemies: [makeEnemy(1, 'slime', 3, 100, 100)] })).toBe(false);
+    expect(ladderHintOn({ ...r, enemies: [] })).toBe(true);
+    expect(ladderHintOn(cave({ depth: 3, mobs: 0 }))).toBe(false);
+  });
+
+  it('Blaster never eats the ladder silently: a burst that breaks the ladder rock fires ladder_found', () => {
+    let r = cave({ skills: { blastEvery: 1 } as Bonuses, ladderKind: 'dirt' });
+    r = withCaveKind(r, 16, 7, 'coal'); // the swing target, right under the ladder (16,6)
+    r = { ...r, player: { ...r.player, ...blockCenter(15, 7) } };
+    r = step(r, [{ t: 'click_dig', c: 16, r: 7 }], 0, seededRng(1));
+    expect(r.dig!.kinds[at(16, 6)]).toBe('');
+    expect(r.events).toContainEqual({ t: 'ladder_found', cell: at(16, 6) });
+  });
+
+  it('an old dig run keeps its portal hint (runLadderHint = runPortalHint) and goes deeper in the dig mine', () => {
+    const old = run();
+    expect(runLadderHint(old)).toEqual(runPortalHint(old));
+    expect(ladderHintOn(old)).toBe(false);
+    let r = { ...old, map: { ...old.map, exit: { c: 11, r: 10 } } };
+    r = step(r, [point(11, 10)], 1000, seededRng(1));
+    expect(r.status).toBe('exit_choice');
+    r = step(r, [{ t: 'choose_exit', choice: 'deeper' }], 0, seededRng(1));
+    expect(r.map.cols).toBe(DIG_COLS);
+    expect(r.map.cave).toBeUndefined();
+    expect(r.dig!.cave).toBeUndefined();
   });
 });

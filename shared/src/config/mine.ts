@@ -111,3 +111,45 @@ export const PORTAL_HINT_BLOCKS = 20;
 export const PORTAL_PITY_MS = 360_000;
 /** J6 Rope up: a channel of this many ms anywhere in the mine; damage or a new walk/dig breaks it; it banks everything (no loss) and ends the visit (OWNER OPEN). */
 export const ROPE_UP_MS = 3000;
+
+// ---------- MINE CAVES (docs/PLAN-MINE-CAVES.md; slice 1 = rules only) ----------
+// A depth is one CAVE FLOOR: open caves joined by open tunnels, a bedrock rim, breakable NODES (mineBlocks.json kinds) standing on
+// the floor, and the ladder down hidden under one rock node. Same step() and dig rules as the dig mine, on a smaller map.
+/** Kill switch: startMine starts a cave run only while this is true (slice 3 switches it on). Named _ENABLED because the cave TYPE
+ *  list (mineCaves.ts) already exports MINE_CAVES from the package. */
+export const MINE_CAVES_ENABLED = false;
+/** A cave floor's size in blocks. */
+export const CAVE_COLS = 40;
+export const CAVE_ROWS = 40;
+/** Caves per floor (the entry cave included), joined by open tunnels CAVE_TUNNEL_WIDTH blocks wide. */
+export const CAVE_POCKETS_MIN = 3;
+export const CAVE_POCKETS_MAX = 5;
+export const CAVE_TUNNEL_WIDTH = 2;
+/** Cave chambers are this much wider than the dig mine's (mineCaves.json size x this): open caves, not pockets in rock. */
+export const CAVE_SIZE_SCALE = 1.5;
+/** One non-entry cave reaches at least this many blocks (Manhattan) from the spawn (rolled again, else a fallback cave). */
+export const CAVE_FAR_DIST = 20;
+/** Nodes per floor cell: CAVE_NODE_FILL + CAVE_NODE_FILL_PER_DEPTH per depth past 1, at most CAVE_NODE_FILL_MAX. */
+export const CAVE_NODE_FILL = 0.16;
+export const CAVE_NODE_FILL_PER_DEPTH = 0.01;
+export const CAVE_NODE_FILL_MAX = 0.26;
+/** The ore share of the nodes: CAVE_ORE_SHARE + CAVE_ORE_SHARE_PER_DEPTH per depth past 1, at most CAVE_ORE_SHARE_MAX (balance knob R1). */
+export const CAVE_ORE_SHARE = 0.15;
+export const CAVE_ORE_SHARE_PER_DEPTH = 0.02;
+export const CAVE_ORE_SHARE_MAX = 0.35;
+/** A placed node grows a clump of 1 to 2 more of its kind next to it with this chance. */
+export const CAVE_CLUMP_CHANCE = 0.3;
+/** No node within this many blocks (Manhattan) of the spawn. */
+export const CAVE_NODE_SPAWN_CLEAR = 2;
+/** The ladder rock lies at a walking distance of at least this share of the farthest floor cell. */
+export const CAVE_LADDER_FAR_FRAC = 0.5;
+/** Depth 1: at least this many copper or coal nodes within CAVE_FIRST_ORE_RADIUS blocks of the spawn (first visit). */
+export const CAVE_FIRST_ORE = 3;
+export const CAVE_FIRST_ORE_RADIUS = 4;
+/** Cave-in tiles only from this depth on. */
+export const CAVE_CAVEIN_FROM_DEPTH = 2;
+/** The ladder hint (glint + HUD arrow) starts after this many nodes broken on the depth (depth 1: LADDER_HINT_NODES_FIRST), after
+ *  LADDER_PITY_MS on the depth, or when every enemy of the floor is dead. */
+export const LADDER_HINT_NODES = 10;
+export const LADDER_HINT_NODES_FIRST = 4;
+export const LADDER_PITY_MS = 180_000;
