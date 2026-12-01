@@ -19,20 +19,20 @@ RESEARCH INBOX (standing owner rule 30 Nov: every finished study goes to the man
 | GAMEPLAY (GP2), EVENTS (EV), ITEMS (IT) | filed (top picks below; the full lists are in the files) |
 
 K0 FEEL FIRST (running now)
-- [ ] OWNER 30 Nov late: REDO the HUD icons and round buttons (no circle under the Menu lines, glyphs centred in their circles, nicer Build / Worlds and the rest; owner sees a sheet first) and REDO the tutorial with current knowledge (memory hud-icons-tutorial-redo; PLAN: docs/PLAN-HUD-TUTORIAL-REDO.md, parts A/B/C; owner: the whole game UNIFORM, all icons one style incl. pickaxe/sword, Aseprite + PixelLab OK). FIRST in the next batch.
-- [ ] RUN 3D-3 dungeon + mine feel fixes + longer enemy warnings (verify, ship).
+- [~] (1 Dec: A1 one disc + centring, icon family 51 live, tutorial C2 forced steps + traveller DONE; left: PC artist gear/tool/item icons, C3 pinned guide button) OWNER 30 Nov late: REDO the HUD icons and round buttons (no circle under the Menu lines, glyphs centred in their circles, nicer Build / Worlds and the rest; owner sees a sheet first) and REDO the tutorial with current knowledge (memory hud-icons-tutorial-redo; PLAN: docs/PLAN-HUD-TUTORIAL-REDO.md, parts A/B/C; owner: the whole game UNIFORM, all icons one style incl. pickaxe/sword, Aseprite + PixelLab OK). FIRST in the next batch.
+- [~] (built 30 Nov incl. RUN 3D-4 leftovers; PC tester verifies) RUN 3D-3 dungeon + mine feel fixes + longer enemy warnings (verify, ship).
 - [ ] Controls: moving never shares a finger with acting (PLAN-CONTROLS-MOBS; first try in /voxel.html, then the game). Dodge + red ground marks before new monsters.
-- [ ] Blocky characters with rounded edges (owner 30 Nov) + blocky monsters, 10 crypt + 5 mine.
-- [ ] Readability: target ghost on the exact cell, dim and dashed when out of reach (VS 1); phone framing, avatar about 12% of screen height instead of about 8% (VS 3; keeps the camera lock); crypt light map, check against the RUN 3D-3 art first (VS 6); firm shadow + rim so people stand out (VS 5, do it with the blocky characters).
-- [ ] Touch: stick and action button size and side settings (GA 7); a tiny hit bar and name on the block you work on (VS 14); slimmer guide card and toasts (VS 13). Two-thumb layout follows PLAN-CONTROLS-MOBS (VS 11).
+- [x] (wired 30 Nov behind BLOCKY_CHARACTERS / BLOCKY_MOBS, both on; left: real-phone check, yellow-wash bug) Blocky characters with rounded edges (owner 30 Nov) + blocky monsters, 10 crypt + 5 mine.
+- [x] (30 Nov: ghost, phone framing, crypt light + rims; left: firm shadow + rim on the blocky people) Readability: target ghost on the exact cell, dim and dashed when out of reach (VS 1); phone framing, avatar about 12% of screen height instead of about 8% (VS 3; keeps the camera lock); crypt light map, check against the RUN 3D-3 art first (VS 6); firm shadow + rim so people stand out (VS 5, do it with the blocky characters).
+- [~] (hit bar VS 14 + slimmer guide/toasts VS 13 done 30 Nov; stick in the game: running 1 Dec) Touch: stick and action button size and side settings (GA 7); a tiny hit bar and name on the block you work on (VS 14); slimmer guide card and toasts (VS 13). Two-thumb layout follows PLAN-CONTROLS-MOBS (VS 11).
 
 K1 THE TAVERN COMES ALIVE (solo; OWNER 30 Nov: YES, the next big step after K0; the numbers still need approval)
 - [x] Menu breadth tip: more different things on the menu = a bit more per guest (TC 3). Built 30 Nov (houseBonus.ts; owner Q1 yes; NOTES K1 HOUSE BONUS).
 - [x] Decor that matters WHERE it stands: seat comfort, copies count half instead of the 3-of-a-type cap (TC 1+2). Rules built 30 Nov (seatComfort.ts, appeal.ts; owner Q1 yes). Left: the seat glow while placing decor and the build-mode seat line in the 3D client.
-- [ ] Tavern night: ring the bell, a short rush, last round, a night card (TC 5).
-- [ ] Tavern renown ladder: named unlocks, more than 8 guests (TC 4). Then the commission board (TC 8) and weekly cravings shown ahead (TC 9). [OWNER]
+- [~] (running 1 Dec, opus) Tavern night: ring the bell, a short rush, last round, a night card (TC 5).
+- [ ] Tavern renown ladder: named unlocks, more than 8 guests (TC 4). Then the commission board (TC 8) and weekly cravings shown ahead (TC 9). (owner: follow the recommendations; next shared/ slot after the night)
 - [x] Recipes with a free slot (any root / fruit / fish) so spliced crops reach the menu (TC 7).
-- [ ] Plan with numbers: docs/PLAN-TAVERN-DEEP.md (7 slices; owner yes/no open).
+- [x] Plan with numbers: docs/PLAN-TAVERN-DEEP.md (7 slices; owner 30 Nov: follow every recommendation, docs/OWNER-DECISIONS.md).
 - [~] Looks that go with K1 (30 Nov ui: tags, tap fill, bottle shelf, runner, dark floor DONE; left: candle rhythm VS 15, living tables, off-screen tag edge, recipe grid VS 8): three tavern tones (dark calm floor, lighter furniture, table runners) (VS 4), then candle rhythm (VS 15); small service tags over a ready stove, low tap or empty hatch (VS 7, never repeat order bubbles); living tables and bar, visible tap fill, bottle shelf that grows with the menu (VS 16); recipe grid showing have/need (VS 8).
 - [ ] GP2 (after the K1 slices; they make players think instead of count): Riddle Orders (a guest describes a wish), The Whole Round (serve a group in one trip), Pinned Wish (pin a goal, see the steps), Patron Tales and Patron's Nook. Later: Spill Run (carry full mugs through your own course, no jump needed), Grand Supper, named giant fish.
 - [ ] IT: guild sets per activity (decor appeal needs its own set rule, else new decor adds nothing), collectible tankards guests hold, maker's-mark casks (IT 2, 6, 10).
@@ -40,15 +40,15 @@ K1 THE TAVERN COMES ALIVE (solo; OWNER 30 Nov: YES, the next big step after K0; 
 K2 SEEDS AND THE BLOCK WORLD (before the one-world tutorial is built)
 - DROPS + RARITY (docs/RESEARCH-DROPS-RARITY.md, filed 30 Nov; manager choices, owner may veto: solo player drops YES as groundwork; drop parties only in the host's OWN realm (server); 120 s ground life, then back to the dropper's bag; fish weight = display + records only, never a payout; legendary broadcast = same room only (no friends in v1)):
   - [x] K0 world drops for every break in hotel/tavern/farm (shared/src/roomDrops.ts, SAVE 46, shared/ coder 30 Nov), drop life 120 s + max 40 per room (ideas 1, 8). Left: lakeside trees and chests.
-  - [x] K0 rank names silver/gold/rainbow + LEGENDARY banner (cloud 30 Nov) (idea 2, part). Left: ground glow ring under ranked drops, find moment hit-pause + chime for rare+ (idea 3).
-  - [x] K1 player drop button (amount stepper, confirm for ranked/big stacks; noDrop items cannot drop) (idea 6, 30 Nov). Left: pickup filter "rare and above only" (13).
-  - [ ] K1 fish records per species in the Book + "NEW RECORD" on the fish card; perfect reel lifts a quality tier (5, 12); trophy plaque furniture (11).
+  - [x] K0 rank names silver/gold/rainbow + LEGENDARY banner (cloud 30 Nov) (idea 2, part). Ground glow ring + find moment (chime, burst, legendary slow-down) DONE 30 Nov.
+  - [x] K1 player drop button (amount stepper, confirm for ranked/big stacks; noDrop items cannot drop) (idea 6, 30 Nov). Pickup filter 'Rare and better' DONE 30 Nov (SAVE 47).
+  - [~] K1 fish records per species in the Book + "NEW RECORD" on the fish card DONE 30 Nov (SAVE 47); left: perfect reel lifts a quality tier (12); trophy plaque furniture (11).
   - [ ] K2 server: safe drop party pouch in own realm, legendary broadcast, weekly lake board (cosmetic only), drop log (7, 9, 10, 14). Guard rails: research doc section GUARD RAILS.
 - [x] (solo part done 30 Nov, SAVE 46: roomDrops.ts + Drop button) OWNER 30 Nov: GROUND DROPS everywhere: a broken block / harvested item pops out and is auto-picked up (magnet, like the mine OB-8); a player can DROP an item from the bag (drop party later, server-owned in shared rooms). Save bump. Needs the shared/ coder slot.
 - [x] OWNER 30 Nov: every caught fish shown in 3D with weight + rarity; rare names silver / gold / rainbow + LEGENDARY banner (cloud 30 Nov).
 - [x] FIX (cloud 30 Nov, option B built): common block seeds shrink (about 0.45 seeds back per seed: SEED_BACK_CHANCE 0.3 + 2-4 blocks x 5%), so a farm cannot grow. Proposal: basic terrain returns at least 1.1, grown or placed blocks pay no gems (GP 1; balance gate). OWNER 30 Nov: YES. This replaces the "block seed ratio under 0.85" rule for basic terrain.
 - [ ] Basic terrain grows in 30-45 s, not a flat 2 min; ripe plant shows its count; hardness + crack stages per block (GP 3, 6). [OWNER numbers]
-- [ ] Tutorial: force only the first few steps, then a pinned guide button; a thirsty traveller at the realm by step 5-6 so the tavern is felt early (GP 2, TC problem 8). [OWNER]
+- [~] (C1 rules + C2 forced steps, guide card, thirsty traveller bonus DONE 30 Nov; left: C3 pinned guide button, event senders for steps without a 3D thing) Tutorial: force only the first few steps, then a pinned guide button; a thirsty traveller at the realm by step 5-6 so the tavern is felt early (GP 2, TC problem 8). [OWNER]
 - [ ] Blocks that do things: song block, spring cushion, bell, lantern; no dice or chance games (TC 17, HB safety).
 - [ ] Showcase pieces: outfit mannequin, curio shelf, Collection Hall pedestals for Book finds (GP 8, HB 7). Melt-down bench for spare clothes (TC 10).
 - [x] Block world looks: height reads (shade per level, dark drop edges, weaker grid) (VS 2); depth haze (VS 17) (ui cloud 30 Nov, heightReads.ts; left: strong seams near cursor / while building, foot shade at walls beyond AO); Hand as the first quick slot + quiet empty slots (VS 9, 10) [OWNER: input change]; bag as a bottom drawer (VS 12).
