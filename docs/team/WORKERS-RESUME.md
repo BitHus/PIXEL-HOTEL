@@ -17,8 +17,8 @@ MAX ACCOUNT (owner 1 Dec night; memory max-account-plan). Cloud account, branch 
 - H3 BUILD HELPERS DONE + merged (Pieces list, snap guides, Centre for wall items, Copy)
 - F1 TAVERN CLAW DONE + merged (SAVE 51; shared/src/claw.ts, 16 prizes noDrop, cabinet 120 gems, tokens cap 20; NOTES TAVERN CLAW). Owner Q87 may replace tokens by free tries.
 - DONE + merged: B2-lite ghost (blocks/ghost3d.ts: stairs shape + facing, own colour, refusal tag, top-block outline, hold-line ghosts)
-- REALM S1 DONE + merged (shared/src/realm: grid, terrain gen 1 golden hash d881360c, codec, walk with ledgeStop/noHop, reach, target; voxel page runs on it; NOTES REALM S1). NEXT: S2 (SAVE bump + rules + API) after the claw's SAVE bump lands
-- MINE CAVES slice 1 DONE + merged (caveGen 40x40, ladder under a rock, runLadderHint, caveSim; flag MINE_CAVES_ENABLED off). caveSim: caves give 17-23% LESS ore/h than the old dig (gate +-15%): raise CAVE_ORE_SHARE / CAVE_NODE_FILL in slice 3. NEXT: slice 2 (3D cave look), then slice 3
+- REALM S1 DONE + merged (shared/src/realm: grid, terrain gen 1 golden hash d881360c, codec, walk with ledgeStop/noHop, reach, target; voxel page runs on it; NOTES REALM S1). RUNNING: S2 (SAVE 52, rules + API, opus)
+- MINE CAVES slice 1 DONE + merged (caveGen 40x40, ladder under a rock, runLadderHint, caveSim; flag MINE_CAVES_ENABLED off). caveSim: caves give 17-23% LESS ore/h than the old dig (gate +-15%): raise CAVE_ORE_SHARE / CAVE_NODE_FILL in slice 3. RUNNING: slice 2 3D cave look (sonnet, debug toggle)
 - WAVE C SPECS DONE (docs/PLAN-WAVE-C.md, two-lane order, decisions 79-83)
 - C2 emotes DONE + merged (game/emotes3d.ts: corner-stack button, T key, 5 emotes + 8 phrases, guests answer)
 - BARREL BOWLING DONE + merged (row in the 'Tavern fun' fold, swipe to roll, 3 frames, best in prefs)
