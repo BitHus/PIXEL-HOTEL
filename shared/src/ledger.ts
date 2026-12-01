@@ -36,8 +36,9 @@ export interface Change {
   note?: string;
 }
 
-/** Changes with these reasons only move things the player already has (off a shop slot, step S1): no finds. */
-const NO_FIND_REASONS: readonly LedgerReason[] = ['shelf', 'shop_closed', 'tavern_order', 'tap', 'stash', 'cask_fill', 'drop'];
+/** Changes with these reasons only move things the player already has (off a shop slot, step S1): no finds. A TRADE is no find either
+ *  (no Book entry, no xp: trading back and forth must not farm Book rewards or xp). */
+const NO_FIND_REASONS: readonly LedgerReason[] = ['shelf', 'shop_closed', 'tavern_order', 'tap', 'stash', 'cask_fill', 'drop', 'trade'];
 /** SK-2: finds of these reasons give no Book-entry xp (the start kit, debug grants). */
 const NO_XP_REASONS: readonly LedgerReason[] = ['start', 'debug', 'guide'];
 

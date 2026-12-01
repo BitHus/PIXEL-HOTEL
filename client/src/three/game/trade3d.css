@@ -1,0 +1,121 @@
+/* TRADE WINDOW (trade3d.ts): two columns (yours / theirs) on PC, stacked on a narrow phone; the bag grid below; Lock / Accept / Cancel at the foot. */
+#ui .trade-panel .panel-body > * {
+  flex: none;
+}
+
+#ui .trade-status {
+  font-size: 0.95em;
+  margin-bottom: 6px;
+}
+
+#ui .trade-cols {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+@media (max-width: 420px) {
+  #ui .trade-cols {
+    grid-template-columns: 1fr;
+  }
+}
+
+#ui .trade-col {
+  min-width: 0;
+  padding: 6px;
+  border-radius: var(--r-s);
+  background: rgb(0 0 0 / 22%);
+}
+
+#ui .trade-col-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+#ui .trade-badge {
+  font-size: 0.8em;
+  opacity: 0.7;
+}
+
+#ui .trade-badge.on {
+  opacity: 1;
+  color: var(--ui-accent);
+}
+
+#ui .trade-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+#ui .trade-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+
+#ui .trade-row.is-new {
+  box-shadow: 0 0 0 2px var(--ui-accent);
+  border-radius: var(--r-s);
+}
+
+#ui .trade-icon {
+  width: 36px;
+  height: 36px;
+  flex: none;
+}
+
+#ui .trade-name {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  text-align: left;
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  font-family: var(--font);
+  cursor: pointer;
+}
+
+#ui .trade-minus {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+#ui .trade-warn-line {
+  margin-top: 6px;
+  color: var(--ui-accent);
+}
+
+#ui .trade-bag {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+#ui .trade-slot {
+  position: relative;
+  width: 44px;
+  height: 44px;
+}
+
+#ui .trade-slot.is-blocked {
+  opacity: 0.4;
+}
+
+#ui .trade-actions {
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+}
+
+#ui .trade-actions .btn {
+  flex: 1;
+  min-height: 44px;
+}

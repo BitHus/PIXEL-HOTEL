@@ -21,6 +21,7 @@ export * from './config/tavernDeep.ts';
 export * from './config/realm.ts';
 export * from './config/claw.ts';
 export * from './config/chat.ts';
+export * from './config/trade.ts';
 
 
 // ---------- The tavern (step 9t) ----------

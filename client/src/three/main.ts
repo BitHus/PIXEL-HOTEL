@@ -64,6 +64,7 @@ import { groundY } from './blocks/blockLayout.ts';
 import { OwnAvatar3d } from './people/ownAvatar.ts';
 import { RoomView3d } from './room/roomView.ts';
 import { setupTavernLife3d } from './tavern/tavernLife3d.ts';
+import { setupTrade3d } from './game/trade3d.ts';
 import { registerWorld } from './world.ts';
 
 /** First view: half the width (world units) of the box kept round the own avatar. */
@@ -199,6 +200,11 @@ async function start(): Promise<void> {
   hud.setOpen(tavern.store.view.open);
   // K1 slice 5: the commission board's Menu tile (the board prop by the tavern door opens the same panel).
   hud.addToMenu('commissions', 'Board', 'Commission board: requests for gems and renown', () => tavern.openCommissions());
+  // TRADE WINDOW (docs/PLAN-TRADE.md): debug only (?tradetest), against a local test partner; nothing changes hands.
+  if (new URLSearchParams(location.search).has('tradetest')) {
+    const trade = setupTrade3d({ api, ui, panels, toast: hud.toast });
+    hud.addToMenu('trade', 'Trade (test)', 'Trade window test: a pretend partner, nothing changes hands', () => void trade.open());
+  }
 
   /** The GameAPI answered with new items: the room, the tavern, the bag follow. */
   const itemsChanged = (next: FurnitureItem[]): void => {
