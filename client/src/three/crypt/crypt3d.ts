@@ -20,6 +20,7 @@ import { createCameraRig } from '../core/cameraRig.ts';
 import type { Screen } from '../core/input.ts';
 import type { Stage } from '../core/stage.ts';
 import { hex } from '../kit.ts';
+import { RIM_COOL, RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { createCryptHud3d } from './cryptHud3d.ts';
 import { nearestOnScreen } from './cryptLayout.ts';
@@ -167,6 +168,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     scene.add(me.c.root);
     // RUN 3D-4 #16: no waiter's apron in a run (it read as a pale card at the hip).
     me.setApron(false);
+    setPeopleRim(RIM_COOL);
     me.c.hold('sword');
     me.setRunMode(true);
     newFloor(r);
@@ -330,6 +332,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     me.c.hold(null);
     me.c.gesture(null);
     me.setApron(true);
+    setPeopleRim(RIM_WARM);
     me.setRunMode(false);
     h.stage.scene.add(me.c.root);
     if (home) me.c.pos = { ...home };

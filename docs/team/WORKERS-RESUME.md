@@ -10,9 +10,7 @@ UPDATE RULE: when you start or finish a worker, edit this file in the same turn.
 - K1 slice 4 RENOWN LADDER (opus, shared/ slot; maybe SAVE 49) running
 - DONE + merged: JOYSTICK/WASD in the 3D rooms ('Move with' Auto/Joystick/Tap/Both; landscape phone = Joystick, portrait + PC = Both; shared/src/stickWalk.ts; NOTES 3D STICK IN ROOMS). Left: stick in crypt/mine with Action button + dodge (PLAN-CONTROLS-MOBS M1), guide walk text per mode.
 - DONE + merged: guide C3 pinned button (44 px, red dot; under the player chip), walk text per move mode, senders tree_chopped / dish_stocked / prices_set / rich_soil_spliced (no splice pair gives rich_soil yet); not wired: tavern_built, home_built, land_bought (no 3D action). Phone panels start under the guide card.
-- recipe grid VS 8 + candle rhythm VS 15 (+ living tables) (sonnet, client)
-- firm contact shadow + rim on blocky people VS 5 (sonnet, client)
-- phone panels start under the guide line (haiku, css)
+- DONE + merged: recipe grid (ui/recipeGrid.css), candle rhythm (kit.ts flameFactor), contact shadow + rim on people (people/contactShadow.ts, blocky/rim.ts; cool rim in crypt/mine). Left: living tables (plates while guests eat).
 - DONE + merged: pay popup '+9 (+2 menu, +1 seat)' (tavern/payNote3d.ts) + seat glow while placing decor (tavern/seatGlowPlan.ts, seatGlow3d.ts; Cosy amber, Lovely orange, faint yellow hint). Left: Decorator skill bonus not passed to the glow.
 - DONE + merged: the YELLOW WASH = stacked yellow flashScreen layers on enemy hits; now one flash at a time, hurt flashes red at 0.3 (ui/runScreens.ts, ui.css). Tester: confirm in play.
 - JOYSTICK / WASD moving in the 3D rooms + 'Move with' setting (opus, client; new shared file only if needed)
