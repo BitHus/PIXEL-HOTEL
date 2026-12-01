@@ -13,6 +13,7 @@ import { faceFor, gestureBlend, JOINTS, poseFor, STRIDE_PX, type BodyState, type
 import { BONE_INDEX, HIP_Y, skinnedFigure, type BoneName } from './people/rig3d.ts';
 import { BLOCKY_BROW_Y, BLOCKY_HIP_Y, blockyFigureOf, blockySkinnedFigure } from './people/blocky/figure.ts';
 import { BLOCKY_CHARACTERS } from './people/blocky/flag.ts';
+import { contactShadow, placeShadow } from './people/contactShadow.ts';
 
 export type { Look } from './people/look3d.ts';
 export type { Gesture, Mood } from './people/pose3d.ts';
@@ -28,6 +29,8 @@ let seeds = 1;
 export class Character {
   readonly root = new THREE.Group();
   private mesh!: THREE.SkinnedMesh;
+  /** The firm contact shadow on the floor under the feet (shared geometry and material). */
+  private readonly shadow = contactShadow();
   private bones: THREE.Bone[] = [];
   private path: Point[] = [];
   private arrive: (() => void) | null = null;
@@ -57,6 +60,7 @@ export class Character {
     this.speed = speed;
     this.seed = seed;
     this.look = look;
+    this.root.add(this.shadow);
     this.setLook(look);
     this.place();
     // The connected body (people/body3d.ts) loads once; figures made before it swap to it when it arrives.
@@ -228,6 +232,8 @@ export class Character {
     hips.position.z += (hipZ - hips.position.z) * k;
     this.faceUpdate(t);
     this.place();
+    // Seated or lying: the body is higher over the floor, so the disc shrinks a little; lying stretches it.
+    placeShadow(this.shadow, this.root.position.y, this.state === 'idle' ? 0 : Math.min(0.5, this.seatY) * 0.6, this.state === 'lie' ? 1.35 : 1);
     if (moving && this.path.length === 0) {
       const done = this.arrive;
       this.arrive = null;

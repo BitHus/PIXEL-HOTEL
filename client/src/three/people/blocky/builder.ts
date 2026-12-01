@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../../kit.ts';
-import { AVATAR_MATS, BONE_INDEX, BONES, type BoneName, type MatKind } from '../rig3d.ts';
+import { BLOCKY_MATS } from './rim.ts';
+import { BONE_INDEX, BONES, type BoneName, type MatKind } from '../rig3d.ts';
 import { BLOCKY, faceLines, type Proportions } from './proportions.ts';
 import { prism, roundedBox, spike, type RoundSpec } from './shapes.ts';
 
@@ -201,7 +202,7 @@ export class BlockyBuilder {
       const list = byKind.get(k);
       if (!list) continue;
       parts.push(mergeGeometries(list, false)!);
-      mats.push(AVATAR_MATS[k]);
+      mats.push(BLOCKY_MATS[k]);
       for (const g of list) g.dispose();
     }
     const geo = mergeGeometries(parts, true)!;
