@@ -73,7 +73,7 @@ Onduidelijk: "candy-meubelwaarden" (WORKERS-RESUME OWNER OPEN) staat nergens uit
 47. Geen-kansprijzen-regel in CLAUDE.md 13 zetten voor latere spelers-evenementen (vaardigheid, jury of hetzelfde cadeau voor iedereen; geen inleg)? AANRADER: ja. Bron: RESEARCH-FIVE-GAPS-B 15.
 48. Bezoek (later, server): kamers standaard prive; open / deurbel / dicht; dichte kamers nooit in lijsten; bezoekers kunnen NOOIT iets uit kisten, taps, voorraad, fornuis of vaten halen, wat hun bouwrecht ook is? AANRADER: ja. Bron: RESEARCH-FIVE-GAPS-A 10, -B 14.
 
-## I. NIEUW (1 dec avond, owner: "leuke dingen zoals een grijpmachine" en "blokken meer als Cubic Castles"; open)
+## I. BESLIST 1 dec avond (owner: "doe je advies" = alle AANRADERS 49-54)
 49. Grijpmachine (docs/PLAN-FUN-MINIGAMES.md): een beurt kost TAVERNEMUNTJES die je verdient (nachtkaart, opdrachten, renown-rangen) + 3 gratis beurten per dag, NOOIT gems? AANRADER: ja (vaardigheid, geen gokken; vaste regel CLAUDE.md 13).
 50. Grijpmachine-prijzen = alleen schattige decor (knuffels, mini-mokken, vlaggetjes, speelgoedblokken), met rang, zichtbaar voordat je speelt, geen gems of uitrusting? AANRADER: ja.
 51. Daarna ook Mokkentoren en Tonnenbowlen (alleen score) als kleine spelletjes? AANRADER: ja.
