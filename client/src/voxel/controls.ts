@@ -3,7 +3,7 @@
 // 1-3 pick the tool; the right mouse button dragged sideways turns the view.
 import { HOLD_WALK_MS, type Screen, TAP_MOVE_PX, TAP_MS } from '../three/core/input.ts';
 import { ACT_GRACE_MS, Fingers, type MoveMode, tapWalkOn } from './fingers.ts';
-import { dragBase, type StickVec, stickVec } from './move.ts';
+import { dragBase, type StickVec, stickVec } from '../three/core/moveMode.ts';
 
 /** The stick's radius = full speed (CSS px). */
 export const STICK_R = 52;

@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { crackTexture } from '../three/blocks/blockTextures.ts';
 import type { Rgb } from './mesher.ts';
-import { type Realm, solid } from './world.ts';
+import { isSolid, type RealmGrid as Realm } from '@pixel-hotel/shared';
 
 const MAX_CHIPS = 48;
 const CHIP_LIFE_S = 0.9;
@@ -141,7 +141,7 @@ export class VoxelFx {
       }
       c.v.y -= 18 * dt;
       c.p.addScaledVector(c.v, dt);
-      if (solid(this.realm.get(Math.floor(c.p.x), Math.floor(c.p.y - 0.08), Math.floor(c.p.z))) && c.v.y < 0) {
+      if (isSolid(this.realm, Math.floor(c.p.x), Math.floor(c.p.y - 0.08), Math.floor(c.p.z)) && c.v.y < 0) {
         c.p.y = Math.floor(c.p.y - 0.08) + 1.08;
         c.v.y *= -0.35;
         c.v.x *= 0.6;

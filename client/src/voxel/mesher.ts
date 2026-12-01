@@ -2,7 +2,7 @@
 // each corner gets soft ambient occlusion and a vertex colour (grass sides use a painted tile: a green fringe over earth), so the whole
 // realm is one material with no textures per block. Lava is a separate list: its top sits a little lower and it glows (chunks.ts).
 import { DROP_LIP, levelTone, toneJitter } from '../three/blocks/heightReads.ts';
-import { AIR, GRASS, LAVA, type Realm, solid } from './world.ts';
+import { getCell, inside, R_AIR as AIR, R_GRASS as GRASS, R_LAVA as LAVA, type RealmGrid as Realm, solidIdx } from '@pixel-hotel/shared';
 
 export const CHUNK = 16;
 /** The lava surface sits this high in its cell (a liquid, below the rim). */
@@ -45,22 +45,22 @@ export function meshChunk(r: Realm, cx: number, cy: number, cz: number, colors: 
   const x0 = cx * CHUNK;
   const y0 = cy * CHUNK;
   const z0 = cz * CHUNK;
-  const occ = (x: number, y: number, z: number): number => (solid(r.get(x, y, z)) ? 1 : 0);
+  const occ = (x: number, y: number, z: number): number => (solidIdx(r, getCell(r, x, y, z)) ? 1 : 0);
   for (let y = y0; y < Math.min(y0 + CHUNK, r.h); y++)
     for (let z = z0; z < Math.min(z0 + CHUNK, r.d); z++)
       for (let x = x0; x < Math.min(x0 + CHUNK, r.w); x++) {
-        const id = r.get(x, y, z);
+        const id = getCell(r, x, y, z);
         if (id === AIR) continue;
         const isLava = id === LAVA;
         const m = isLava ? out.lava : out.solid;
         const col = colors[id]!;
         // Height reads (heightReads.ts): each level a little lighter, a small tone jitter per block.
         const j = toneJitter(x, y, z) * levelTone(y);
-        const capped = solid(r.get(x, y + 1, z));
-        const lavaTop = isLava && r.get(x, y + 1, z) !== LAVA ? LAVA_TOP : 1;
+        const capped = solidIdx(r, getCell(r, x, y + 1, z));
+        const lavaTop = isLava && getCell(r, x, y + 1, z) !== LAVA ? LAVA_TOP : 1;
         for (const f of FACES) {
-          const nb = r.get(x + f.n[0], y + f.n[1], z + f.n[2]);
-          if (isLava ? nb !== AIR : solid(nb)) continue;
+          const nb = getCell(r, x + f.n[0], y + f.n[1], z + f.n[2]);
+          if (isLava ? nb !== AIR : solidIdx(r, nb)) continue;
           const ax = f.n[0] !== 0 ? 0 : f.n[1] !== 0 ? 1 : 2;
           const t1 = ax === 0 ? 2 : 0;
           const t2 = ax === 1 ? 2 : 1;
@@ -90,7 +90,7 @@ export function meshChunk(r: Realm, cx: number, cy: number, cz: number, colors: 
             let lip = 1;
             if (!isLava) {
               if (f.n[1] === 0 && c[1] === 1 && !capped) lip = DROP_LIP.side;
-              else if (f.n[1] === 1 && (!solid(r.get(x + (c[0] * 2 - 1), y, z)) || !solid(r.get(x, y, z + (c[2] * 2 - 1))))) lip = DROP_LIP.top;
+              else if (f.n[1] === 1 && (!solidIdx(r, getCell(r, x + (c[0] * 2 - 1), y, z)) || !solidIdx(r, getCell(r, x, y, z + (c[2] * 2 - 1))))) lip = DROP_LIP.top;
             }
             const shade = AO[n]! * j * lip * (f.n[1] === -1 ? 0.6 : 1);
             m.col.push(rgb[0] * shade, rgb[1] * shade, rgb[2] * shade);
@@ -118,8 +118,8 @@ export function rayBlock(
   let n: [number, number, number] = [0, 0, 0];
   let t = 0;
   while (t <= maxDist) {
-    const id = r.get(p[0]!, p[1]!, p[2]!);
-    if (r.inside(p[0]!, p[1]!, p[2]!) && id !== AIR && !skip(p[0]!, p[1]!, p[2]!)) return { x: p[0]!, y: p[1]!, z: p[2]!, n };
+    const id = getCell(r, p[0]!, p[1]!, p[2]!);
+    if (inside(r, p[0]!, p[1]!, p[2]!) && id !== AIR && !skip(p[0]!, p[1]!, p[2]!)) return { x: p[0]!, y: p[1]!, z: p[2]!, n };
     const a = tMax[0]! < tMax[1]! ? (tMax[0]! < tMax[2]! ? 0 : 2) : tMax[1]! < tMax[2]! ? 1 : 2;
     t = tMax[a]!;
     tMax[a] = tMax[a]! + tDelta[a]!;
