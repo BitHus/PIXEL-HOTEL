@@ -230,6 +230,17 @@ GT9 [ ] BOTANIST GUEST: a rare named traveller pays in a fixed recipe hint, no m
 GT10 [ ] PLANTER BOX: 3 x 3 patch, one tap plants and harvests, same drop maths, counts 9 against the plant cap. M. L-S + L-3D. SAVE bump. After B1 S2/S3.
 GT11 [ ] POPPER: a harmless crafted confetti item for Night finales. S. L-S + L-3D. With C3.
 
+## WAVE F-GT: GROWTOPIA MEDIA PICKS (1 Dec)
+Source: docs/RESEARCH-MEDIA-GROWTOPIA.md (search snippets only; page fetches were blocked). None is in waves 0-5, C or D. Each feeds the tavern.
+FGT1 [ ] BINGO CARD: 3 x 3 seasonal card of loop actions, cosmetic reward, no streak. M. L-S + L-3D. With 3.11.
+FGT2 [ ] HEARTH SPIRIT: heart meter fed with dishes and mugs, decor unlocks by heart size, leap-for-joy cooldown. S-M. L-S + L-3D. Owner: unlock list.
+FGT3 [ ] FULL-HOUSE PARTY: all seats taken for a set time = confetti and a small party-decor chance; no gems. S. L-S + L-3D.
+FGT4 [ ] FILLED PINATA: load three own items, hit it, they burst as room drops for guests. S-M. L-S + L-3D. With GT11.
+FGT5 [ ] STEADY HANDS: tavern-branch node widens the perfect pour window slightly, capped. S. L-S. Owner: the cap.
+FGT6 [ ] INFIRMARY DESK: hotel room purpose that levels with use; rest buff before runs, daily named patient. M-L. L-S + L-3D. Owner call (weak source).
+FGT7 [ ] WANTS SIGN: pick-an-item sign, no free text. S-M. L-S. Online-gated (wave 5).
+FGT8 [ ] TRADE SCHOOL CARD: skippable safety card before the first trade. S. L-S + L-3D. Online-gated (5.4).
+
 ## STANDING RULES (no build; the manager applies them)
 - WHAT IT FEEDS (FB1): every new side activity names its tavern use before it is built (already the MANAGER RULE in ROADMAP); the tester reports the tavern share of a first session (2.15). Hard gate = owner question 46.
 - Do not copy (FA, FB): prize wheels, ad spins, premium wheel, random recycler roll, wager games, decaying ownership, paid lanes, login streaks.
