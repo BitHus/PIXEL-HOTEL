@@ -64,3 +64,42 @@ export function showBootError(storage: SaveStorage, parent: HTMLElement = docume
   screen.append(box);
   parent.append(screen);
 }
+
+// NO WEBGL (code-health slice 6, 1.4): the card when the browser cannot draw the 3D game at all. The save is untouched.
+export const NO_WEBGL_TITLE = 'This device cannot draw the game';
+export const NO_WEBGL_TEXT = 'The game needs WebGL, and this browser does not offer it right now. Your save is safe. Try another browser, turn on hardware acceleration, or try again.';
+
+/** True when a WebGL context can be made (a throwaway canvas). */
+export function webglAvailable(): boolean {
+  try {
+    const c = document.createElement('canvas');
+    const gl = c.getContext('webgl2') ?? c.getContext('webgl');
+    gl?.getExtension('WEBGL_lose_context')?.loseContext();
+    return gl !== null;
+  } catch {
+    return false;
+  }
+}
+
+export function showNoWebgl(parent: HTMLElement = document.body): void {
+  const screen = document.createElement('div');
+  screen.id = 'no-webgl';
+  screen.setAttribute('role', 'alert');
+  screen.style.cssText = 'position:fixed;inset:0;z-index:1000;overflow:auto;display:flex;background:#181425;color:#ead4aa;font-family:var(--font, system-ui),sans-serif;pointer-events:auto';
+  const box = document.createElement('div');
+  box.style.cssText = 'margin:auto;max-width:420px;width:100%;box-sizing:border-box;padding:24px 16px;display:flex;flex-direction:column;gap:12px;text-align:center';
+  const h = document.createElement('h1');
+  h.textContent = NO_WEBGL_TITLE;
+  h.style.cssText = 'margin:0;font-size:22px;line-height:1.4';
+  const p = document.createElement('p');
+  p.textContent = NO_WEBGL_TEXT;
+  p.style.cssText = 'margin:0;font-size:16px;line-height:1.4';
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.textContent = 'Try again';
+  b.style.cssText = 'min-height:48px;padding:8px 12px;border:2px solid #b86f50;border-radius:8px;background:#3e2731;color:#ead4aa;font:inherit;font-size:16px;cursor:pointer';
+  b.addEventListener('click', () => location.reload());
+  box.append(h, p, b);
+  screen.append(box);
+  parent.append(screen);
+}

@@ -129,5 +129,5 @@ export function loadBody(): Promise<void> {
   return loading;
 }
 let loading: Promise<void> | null = null;
+// Loaded lazily (character.ts / boot.ts call loadBody only when the smooth body is needed, i.e. BLOCKY_CHARACTERS is off).
 // Dev pages: ?body=0 shows the old box body (for before/after shots).
-void loadBody();
