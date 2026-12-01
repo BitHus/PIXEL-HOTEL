@@ -650,3 +650,64 @@ body.in-mine3d #ui .first-ten.compact.ui-panel {
   text-align: center;
   touch-action: none;
 }
+
+/* BARREL BOWLING: the lane canvas (swipe up to roll) and the chalk scoreboard; fits 360 px. */
+#ui .bowl-lane {
+  display: block;
+  width: 100%;
+  max-width: 164px;
+  margin: 0 auto;
+  image-rendering: pixelated;
+  touch-action: none;
+  border: 2px solid #3e2731;
+  cursor: grab;
+}
+
+#ui .bowl-score {
+  display: flex;
+  gap: 4px;
+  margin: 0 auto 6px;
+  max-width: 320px;
+}
+
+#ui .bowl-frame {
+  flex: 1;
+  min-width: 0;
+  padding: 2px 3px;
+  text-align: center;
+  color: #ead4aa;
+  border: 2px dashed #8b9bb4;
+}
+
+#ui .bowl-frame.now {
+  border-style: solid;
+  border-color: #fee761;
+}
+
+#ui .bowl-total {
+  flex: 1.1;
+}
+
+#ui .bowl-fn {
+  font-size: 10px;
+  opacity: 0.8;
+}
+
+#ui .bowl-marks {
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  min-height: 16px;
+}
+
+#ui .bowl-mark {
+  min-width: 14px;
+  border: 1px solid #8b9bb4;
+  font-size: 12px;
+  line-height: 14px;
+}
+
+#ui .bowl-ft {
+  min-height: 18px;
+  font-size: 15px;
+}
