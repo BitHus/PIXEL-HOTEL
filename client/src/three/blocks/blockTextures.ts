@@ -2,6 +2,7 @@
 // Cached by the look key, so every block with the same look shares one side and one top texture. Colours: palette names via kit.hex.
 import * as THREE from 'three';
 import { hex, pixelTexture } from '../kit.ts';
+import { bevelEdge } from './bevel.ts';
 import type { BlockLook } from './blockLooks.ts';
 
 const S = 32;
@@ -18,12 +19,19 @@ function speckle(g: G, rnd: () => number, color: string, n: number, size = 1): v
   for (let i = 0; i < n; i++) g.fillRect(Math.floor(rnd() * S), Math.floor(rnd() * S), size, size);
 }
 
-function rim(g: G, color: string): void {
-  g.fillStyle = color;
-  g.fillRect(0, 0, S, 1);
-  g.fillRect(0, S - 1, S, 1);
-  g.fillRect(0, 0, 1, S);
-  g.fillRect(S - 1, 0, 1, S);
+/** The bevel colours of a face colour: one step lighter (top, left) and one step darker (bottom, right). */
+export function bevelColors(face: string): { light: string; dark: string } {
+  return { light: shade(face, 0.22), dark: shade(face, -0.32) };
+}
+
+/** R7 bevel: 1 texel, lit top + left, shaded bottom + right (bevel.ts). */
+function bevel(g: G, face: string): void {
+  const { light, dark } = bevelColors(face);
+  for (let i = 0; i < S; i++)
+    for (const [x, y] of [[i, 0], [0, i], [i, S - 1], [S - 1, i]] as const) {
+      g.fillStyle = bevelEdge(x, y, S) === 'dark' ? dark : light;
+      g.fillRect(x, y, 1, 1);
+    }
 }
 
 /** Courses of bricks or stones: rows per face, half-offset every other row. */
@@ -176,7 +184,7 @@ function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boolean): vo
     g.fillStyle = 'rgba(255,255,255,0.28)';
     for (let i = 0; i < 6; i++) g.fillRect(20 + i, 2 + i, 2, 1);
   }
-  rim(g, dark);
+  bevel(g, base);
 }
 
 const faces = new Map<string, { side: THREE.CanvasTexture; top: THREE.CanvasTexture }>();

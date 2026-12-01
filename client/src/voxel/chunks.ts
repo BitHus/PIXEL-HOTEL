@@ -3,7 +3,7 @@
 // CUT-AWAY: fragments between the avatar and the camera (a soft-edged tube from the avatar's chest toward the camera) are not drawn.
 import * as THREE from 'three';
 import { PALETTE, PALETTE_NAMES, type PaletteName } from '@pixel-hotel/shared';
-import { HAZE, SEAM } from '../three/blocks/heightReads.ts';
+import { HAZE, REALM_TOY, SEAM } from '../three/blocks/heightReads.ts';
 import { type BlockColors, CHUNK, meshChunk, type MeshArrays, type Rgb } from './mesher.ts';
 import { DIRT, GRASS, LAVA, type Realm, STONE } from './world.ts';
 
@@ -24,9 +24,9 @@ function mix(a: Rgb, b: Rgb, t: number): Rgb {
 
 /** Endesga 32 colours only (shared/palette.ts), softened by mixing two neighbours of a ramp. */
 export const COLORS: Readonly<Record<number, BlockColors>> = {
-  [GRASS]: { top: mix(rgb('lime'), rgb('cream'), 0.12), side: mix(rgb('oak'), rgb('clay'), 0.35), sideTile: true },
-  [DIRT]: { top: mix(rgb('oak'), rgb('sand'), 0.35), side: mix(rgb('oak'), rgb('clay'), 0.35) },
-  [STONE]: { top: mix(rgb('steel'), rgb('silver'), 0.25), side: mix(rgb('steel'), rgb('slate'), 0.4) },
+  [GRASS]: { top: mix(rgb('lime'), rgb('cream'), 0.12 + REALM_TOY.topLift), side: mix(rgb('oak'), rgb('clay'), 0.35), sideTile: true },
+  [DIRT]: { top: mix(rgb('oak'), rgb('sand'), 0.35 + REALM_TOY.topLift), side: mix(rgb('oak'), rgb('clay'), 0.35) },
+  [STONE]: { top: mix(rgb('steel'), rgb('silver'), 0.25 + REALM_TOY.topLift), side: mix(rgb('steel'), rgb('slate'), 0.4) },
   [LAVA]: { top: rgb('orange'), side: rgb('red') },
 };
 
