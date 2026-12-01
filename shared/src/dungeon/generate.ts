@@ -11,7 +11,7 @@
 //   Leave button or when the lantern runs out), and rocks in every room.
 
 import { MINE_ENEMIES, MINE_ENEMIES_PER_ROOM_MAX, MINE_ROOMS_MAX, MINE_ROOMS_MIN, DUNGEON_ROUND } from '../config.ts';
-import { generateCryptLayout } from './layout.ts';
+import { generateCryptLayout, type LayoutStats } from './layout.ts';
 import { generateLegacyLayout } from './legacyLayout.ts';
 import type { FloorPlan } from './layoutCommon.ts';
 import { blockAt } from './grid.ts';
@@ -19,8 +19,8 @@ import type { DungeonRoundId } from './run.ts';
 
 export { NO_EXIT, blockDistances, blocksFromRect, chestSpotOk, enemyHp, floorRng, makeEnemy, rollRockKind, type FloorPlan } from './layoutCommon.ts';
 
-export function generateFloor(seed: number, n: number, round: DungeonRoundId = DUNGEON_ROUND): FloorPlan {
-  const plan = generateCryptLayout(seed, n, round);
+export function generateFloor(seed: number, n: number, round: DungeonRoundId = DUNGEON_ROUND, stats?: LayoutStats): FloorPlan {
+  const plan = generateCryptLayout(seed, n, round, stats);
   plan.map.chestBlocks = plan.chests.map((c) => blockAt(c));
   return plan;
 }

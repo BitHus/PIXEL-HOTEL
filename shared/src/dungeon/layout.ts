@@ -191,7 +191,7 @@ function makeRoom(rng: Rng, t: RoomTemplate, zc: number, zr: number): Placed {
 }
 
 /** Steps 1 to 5: zones, templates, rooms, links, loops. null = this draw broke a rule. */
-function buildStructure(rng: Rng, roomCount: number, round: DungeonRoundId, bossFloor: boolean): Structure | null {
+function buildStructure(rng: Rng, roomCount: number, round: DungeonRoundId, bossFloor: boolean, stats?: LayoutStats): Structure | null {
   // 1. Zones: a connected set grown from a random start zone (4-neighbour growth).
   const zones: { zc: number; zr: number; parent: number; dir: number }[] = [];
   const dirOf = (from: { zc: number; zr: number }, to: { zc: number; zr: number }): number => DIRS.findIndex((d) => d.dc === to.zc - from.zc && d.dr === to.zr - from.zr);
@@ -243,7 +243,9 @@ function buildStructure(rng: Rng, roomCount: number, round: DungeonRoundId, boss
     const zx = 1 + room.zc * PITCH;
     const zy = 1 + room.zr * PITCH;
     let placed = false;
+    let drawn = 0;
     for (let t = 0; t < PLACE_TRIES && !placed; t++) {
+      drawn++;
       const g = rngInt(rng, DUNGEON_LINK_GAP_MIN, DUNGEON_LINK_GAP_MAX);
       const { w, h } = room.rect;
       const p = parent.rect;
@@ -270,6 +272,7 @@ function buildStructure(rng: Rng, roomCount: number, round: DungeonRoundId, boss
       links.push({ a: zones[i]!.parent, b: i, cells: plan.cells });
       placed = true;
     }
+    if (stats) stats.placeRetries += drawn - (placed ? 1 : 0);
     if (!placed) return null;
   }
 
@@ -331,7 +334,19 @@ function rectOf(cells: readonly Cell[]): BlockRect {
   return { x, y, w: Math.max(...cells.map((p) => p.c)) - x + 1, h: Math.max(...cells.map((p) => p.r)) - y + 1 };
 }
 
-export function generateCryptLayout(seed: number, n: number, round: DungeonRoundId): FloorPlan {
+/** Optional work counters of one floor (tests assert a work budget instead of a wall-clock time). */
+export interface LayoutStats {
+  /** Layout attempts used (1 = the first draw fitted). */
+  attempts: number;
+  /** Corridor placement draws that did not fit, summed over all attempts. */
+  placeRetries: number;
+  /** True when the old layout had to be used. */
+  legacy: boolean;
+  /** True when the last connected draw was taken because nothing fit all rules. */
+  fallback: boolean;
+}
+
+export function generateCryptLayout(seed: number, n: number, round: DungeonRoundId, stats?: LayoutStats): FloorPlan {
   const rules = DUNGEON_ROUNDS[round];
   const rng = floorRng(seed, n);
   const bossFloor = rules.boss && n === BOSS_FLOOR;
@@ -345,7 +360,8 @@ export function generateCryptLayout(seed: number, n: number, round: DungeonRound
   let partial: DungeonMap | null = null;
   let fallback: { s: Structure; spawn: Cell; exit: Cell; exitRoom: number; route: Cell[]; partial: DungeonMap } | null = null;
   for (let attempt = 0; attempt < DUNGEON_LAYOUT_ATTEMPTS; attempt++) {
-    const built = buildStructure(rng, roomCount, round, bossFloor);
+    if (stats) stats.attempts = attempt + 1;
+    const built = buildStructure(rng, roomCount, round, bossFloor, stats);
     if (!built) continue;
     const r0 = built.rooms[0]!;
     // The spawn: the floor block of the spawn room nearest its middle.
@@ -385,7 +401,11 @@ export function generateCryptLayout(seed: number, n: number, round: DungeonRound
   }
   if (!s || !partial) {
     // Nothing fit the rules: take the last connected draw, else the old layout (practically never; a test counts it).
-    if (!fallback) return generateLegacyCrypt(seed, n, round);
+    if (stats) stats.fallback = true;
+    if (!fallback) {
+      if (stats) stats.legacy = true;
+      return generateLegacyCrypt(seed, n, round);
+    }
     s = fallback.s;
     spawn = fallback.spawn;
     exit = fallback.exit;

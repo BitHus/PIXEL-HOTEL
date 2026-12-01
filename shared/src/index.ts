@@ -132,3 +132,4 @@ export * from './hudIdle.ts';
 export * from './net/protocol.ts';
 export * from './saveConflict.ts';
 export * from './stickWalk.ts';
+export * from './fuzz.ts';

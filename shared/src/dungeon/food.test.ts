@@ -6,6 +6,8 @@ import { ledgerGold, ledgerMaterials } from '../testState.ts';
 import type { MaterialId } from '../types.ts';
 import { finishRun, packLunch, startRun } from './bank.ts';
 import { step } from './step.ts';
+import { chestHasSpore, sporeRoll } from './spore.ts';
+import { GLOWCAP_SPORE_CHANCE } from '../config.ts';
 import { enemyAt, testRun } from './testRun.ts';
 import type { DungeonRun } from './run.ts';
 
@@ -99,17 +101,41 @@ describe('the lunch box (section 10b)', () => {
   });
 });
 
-describe('the glowcap spore', () => {
-  it('drops from about 5% of opened chests', () => {
+describe('the glowcap spore (own stream: hash of run seed and chest id)', () => {
+  const openChest = (seed: number, chestId: number, rng = seededRng(1)) => {
+    const chest = { id: chestId, kind: 'wooden' as const, mimic: false, opened: false, x: 80, y: 80 };
+    const run = { ...testRun({ at: { x: 80, y: 80 }, chests: [chest] }), seed };
+    const r = step(run, [], 100, rng);
+    expect(r.chests[0]?.opened).toBe(true);
+    return r.bag.slots.some((s) => s.kind === 'material' && s.id === 'glowcap_spore');
+  };
+
+  it('golden count: 103 of 2000 run seeds give a spore from chest 1 (about 5%, pinned, never reshuffled by other rng use)', () => {
     let spores = 0;
-    const n = 2000;
-    for (let seed = 1; seed <= n; seed++) {
-      const chest = { id: 1, kind: 'wooden' as const, mimic: false, opened: false, x: 80, y: 80 };
-      const r = step(testRun({ at: { x: 80, y: 80 }, chests: [chest] }), [], 100, seededRng(seed));
-      expect(r.chests[0]?.opened).toBe(true);
-      if (r.bag.slots.some((s) => s.kind === 'material' && s.id === 'glowcap_spore')) spores++;
+    for (let seed = 1; seed <= 2000; seed++) if (chestHasSpore(seed, 1)) spores++;
+    expect(spores).toBe(103);
+  });
+
+  it('threshold: the roll must be strictly under the chance', () => {
+    const roll = sporeRoll(7, 1);
+    expect(chestHasSpore(7, 1, roll + 1e-9)).toBe(true);
+    expect(chestHasSpore(7, 1, roll)).toBe(false);
+    expect(chestHasSpore(7, 1, 0)).toBe(false);
+    expect(chestHasSpore(7, 1, 1)).toBe(true);
+  });
+
+  it('the roll does not depend on the shared rng: any rng stream gives the same spore', () => {
+    const stubs = [() => 0, () => 0.999, seededRng(99)];
+    for (let seed = 1; seed <= 60; seed++) {
+      const want = chestHasSpore(seed, 1);
+      for (const rng of stubs) expect(openChest(seed, 1, rng)).toBe(want);
     }
-    expect(spores / n).toBeGreaterThan(0.03);
-    expect(spores / n).toBeLessThan(0.07);
+  });
+
+  it('about 5% over 500 draws of the pure roll (loose band, fixed inputs)', () => {
+    let n = 0;
+    for (let id = 1; id <= 500; id++) if (sporeRoll(7, id) < GLOWCAP_SPORE_CHANCE) n++;
+    expect(n).toBeGreaterThan(10);
+    expect(n).toBeLessThan(45);
   });
 });

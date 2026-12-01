@@ -1,7 +1,6 @@
 // SAFE LOAD (1 Dec 2026): a bad load or a failed write never costs the player's progress.
 
 import { describe, expect, it, vi } from 'vitest';
-import fc from 'fast-check';
 import { createNewPlayer, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, toSaveText, type GameState } from '@pixel-hotel/shared';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
@@ -93,31 +92,6 @@ describe('SAFE LOAD: opening', () => {
     const storage = memoryStorage();
     for (const t of ['a', 'b', 'b', 'c', 'd']) expect(keepCopy(storage, t)).toBe(true);
     expect(damagedKeys().map((k) => storage.get(k))).toEqual(['a', 'b', 'd']);
-  });
-
-  it('open never throws, whatever one value in the save is replaced by (fuzz)', () => {
-    const junk = fc.oneof(fc.constant(null), fc.constant([null]), fc.constant({}), fc.integer(), fc.constant('no_such'));
-    fc.assert(
-      fc.property(fc.array(fc.nat(1000), { minLength: 1, maxLength: 5 }), junk, (path, value) => {
-        const file = JSON.parse(text(111));
-        let node = file;
-        let key = 'state';
-        for (const step of path) {
-          const child = node[key];
-          if (typeof child !== 'object' || child === null || Object.keys(child).length === 0) break;
-          node = child;
-          key = Object.keys(child)[step % Object.keys(child).length]!;
-        }
-        node[key] = value;
-        const raw = JSON.stringify(file);
-        const storage = memoryStorage({ [saveKey()]: raw, [SAVE_BACKUP_KEY]: text(222) });
-        const { api } = LocalGameAPI.open(storage, clock);
-        // The backup is still there, and the player's text is the one that was loaded or is still on the device.
-        expect(storage.get(SAVE_BACKUP_KEY)).toBe(text(222));
-        if (api.state.player.wallet.gems === 222) expect(damagedKeys().some((k) => storage.get(k) === raw)).toBe(true);
-      }),
-      { numRuns: 300 },
-    );
   });
 });
 

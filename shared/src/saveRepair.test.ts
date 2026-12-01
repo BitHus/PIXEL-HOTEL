@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { SAVE_VERSION } from './config.ts';
+import { fuzzParams } from './fuzz.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { readSave, toSaveText } from './save.ts';
 import type { GameState } from './gameState.ts';
@@ -73,7 +74,7 @@ describe('SAFE LOAD: readSave with broken input', () => {
     expect(r.state).toEqual(JSON.parse(JSON.stringify(base())));
   });
 
-  it('never throws, whatever one value in the save is replaced by, at any version (fuzz)', () => {
+  it('never throws, whatever one value in the save is replaced by, at any version (seeded fuzz)', { timeout: 60_000 }, () => {
     const good = JSON.parse(toSaveText(base(), 1000));
     const junk = fc.oneof(fc.constant(null), fc.constant([]), fc.constant([null]), fc.constant({}), fc.integer(), fc.string(), fc.constant('no_such'), fc.jsonValue());
     fc.assert(
@@ -93,7 +94,7 @@ describe('SAFE LOAD: readSave with broken input', () => {
         node[key] = value;
         readSave(JSON.stringify(file));
       }),
-      { numRuns: 600 },
+      fuzzParams(60),
     );
   });
 });

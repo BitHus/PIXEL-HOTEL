@@ -122,13 +122,11 @@ describe('findPath', () => {
     }
   });
 
-  it('finds a path across the biggest room quickly', () => {
+  it('finds a path across the biggest room', () => {
     const big = createRoom(2, 'hotel', 3, 1); // 26 x 18 cells
     const blockers = Array.from({ length: 12 }, (_, i) => ({ x: 64 + i * 64, y: i % 2 ? 0 : 128, w: 32, h: 448 }));
     const grid = buildNavGrid(big, blockers);
-    const t0 = Date.now();
-    for (let i = 0; i < 20; i++) expect(findPath(grid, { x: 20, y: 300 }, { x: 810, y: 300 })).not.toBeNull();
-    expect((Date.now() - t0) / 20).toBeLessThan(50);
+    expect(findPath(grid, { x: 20, y: 300 }, { x: 810, y: 300 })).not.toBeNull(); // speed: tools/nav.bench.ts
   });
 
   it('an unreachable target returns null', () => {
