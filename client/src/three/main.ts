@@ -47,7 +47,7 @@ import { setupRoom3d } from './game/room3d.ts';
 import { frameDt } from './game/frameClock.ts';
 import { setupTapForgive3d } from './game/tapForgive3d.ts';
 import { setupCat3d } from './cat/cat3d.ts';
-import { flames, U } from './kit.ts';
+import { flameFactor, flames, reducedMotion, U } from './kit.ts';
 import { buildFarmWorld } from './outdoors/farmScene.ts';
 import { buildLakeWorld } from './outdoors/lakeScene.ts';
 import { ARRIVAL_MAX_ZOOM, arrivalPoints } from './outdoors/arrivalView.ts';
@@ -539,8 +539,9 @@ async function start(): Promise<void> {
     cat.update(dt, t);
     const head = rig.toScreen(new THREE.Vector3(me.c.root.position.x, 2.2, me.c.root.position.z));
     popups.update(head);
+    const still = reducedMotion();
     for (const f of flames) {
-      const k = 0.88 + Math.sin(t * 11 + f.phase) * 0.08 + Math.sin(t * 23 + f.phase * 2) * 0.05;
+      const k = flameFactor(f.phase, t, still);
       f.mesh.scale.set(1, k * 1.08, 1);
       if (f.light) f.light.intensity = f.base * k * (stage.night ? 1 : 0.35);
     }

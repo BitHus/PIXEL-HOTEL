@@ -11,6 +11,7 @@ import {
 } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
+import './recipeGrid.css';
 import { helpFold, iconBox, panelShell, reasonLine } from './panelShell.ts';
 
 export interface CookingHooks {
@@ -64,7 +65,7 @@ export function shortText(inputs: readonly { id: MaterialId; have: number; need:
 
 /** An ingredient chip: its picture and have/need; red when short (UI round 5). */
 export function needChip(id: MaterialId, have: number, need: number): HTMLElement {
-  const chip = el('span', have < need ? 'need short' : 'need');
+  const chip = el('span', have < need ? 'need short' : 'need ok');
   const img = el('img', 'need-icon');
   img.src = materialIconUrl(id);
   img.alt = '';
@@ -87,7 +88,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
   const shell = panelShell(parent, 'workshop-panel cooking-panel', 'Stove');
   const panel = shell.el;
   const top = el('div', 'cook-top');
-  const list = el('div', 'catalog-list');
+  const list = el('div', 'catalog-list recipe-grid');
   shell.body.append(top, list);
   let uid: number | null = null;
   let player: Player | null = null;
@@ -151,7 +152,9 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     const help = helpFold(bonus > 0 ? `Prep tables next to this stove add ${bonus} dish${bonus === 1 ? '' : 'es'} to every batch, free.` : 'A prep table next to a stove in the kitchen annex adds a dish to every batch.', `A stove cooks one batch at a time, up to ${batchMax()} dishes of one recipe. Nothing is collected for you: tap the stove when it is ready. Use crops from your bag; take dishes into the dungeon in your lunch box (up to 3), or serve them to guests.`);
     top.replaceChildren(step, help);
     // TC 7: a free-slot variant (any root / fruit / fish) shows only when the bag can fill it, so the list stays short.
-    list.replaceChildren(...(player ? FOOD_TYPES.filter((f) => !slotOfDish(f.id) || maxBatchWith(player!.materials, f, 1) >= 1).map((f) => row(f, player!)) : []));
+    // VS 8: a grid of cards, the ones you can cook now first (stable: the data order otherwise).
+    const canNow = (f: FoodType): number => (maxBatchWith(player!.materials, f, 1) >= 1 ? 0 : 1);
+    list.replaceChildren(...(player ? FOOD_TYPES.filter((f) => !slotOfDish(f.id) || maxBatchWith(player!.materials, f, 1) >= 1).map((f, i) => ({ f, i })).sort((a, b) => canNow(a.f) - canNow(b.f) || a.i - b.i).map((x) => row(x.f, player!)) : []));
   };
 
   return {
