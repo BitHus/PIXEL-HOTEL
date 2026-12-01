@@ -8,7 +8,9 @@ UPDATE RULE: when you start or finish a worker, edit this file in the same turn.
 MAX ACCOUNT (owner 1 Dec night; memory max-account-plan). Cloud account, branch ccr-d08412c1-dixcpo. Running now (relaunch what is not merged if the session ends):
 - ONLINE planner (opus, read-only -> docs/PLAN-ONLINE-3D.md: status, gaps for a safe first 3D online milestone, slices, safety)
 - UI PASS (sonnet: every 3D panel at 360x780 + 1280x800, tidy the bar Menu panel + Settings groups, FIXLIST 'UI PASS 1 Dec')
-- DEEP RESEARCH x5 (sonnet): RESEARCH-DEEP-TRAVELLERS-REST / -GROWTOPIA / -PIXEL-WORLDS / -CUBIC-CASTLES / -HABBO, each appends WAVE D-xx picks to PLAN-BUILD-ORDER; then build them
+- DEEP RESEARCH x5 DONE + merged (RESEARCH-DEEP-*; PLAN-BUILD-ORDER waves D-HB, D-CC, D-PW, D-TR, D-GT; decisions 64-78). NOTE: page fetches were blocked by the network allowlist (wikis, Steam): a re-run with those hosts allowed would add hard numbers.
+- D-TR9 LANTERN EYE needs view (sonnet, client)
+- H3 BUILD HELPERS pieces list + align guides (sonnet, client)
 - F1 TAVERN CLAW (opus, shared: claw.ts + SAVE bump)
 - DONE + merged: B2-lite ghost (blocks/ghost3d.ts: stairs shape + facing, own colour, refusal tag, top-block outline, hold-line ghosts)
 - REALM S1 pure core (opus, shared/src/realm/, no save change; PLAN-REALM-B1)
