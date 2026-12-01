@@ -6,6 +6,8 @@ UPDATE RULE: when you start or finish a worker, edit this file in the same turn.
 
 ## RUNNING
 MAX ACCOUNT (owner 1 Dec night; memory max-account-plan). Cloud account, branch ccr-d08412c1-dixcpo. Running now (relaunch what is not merged if the session ends):
+- ONLINE planner (opus, read-only -> docs/PLAN-ONLINE-3D.md: status, gaps for a safe first 3D online milestone, slices, safety)
+- UI PASS (sonnet: every 3D panel at 360x780 + 1280x800, tidy the bar Menu panel + Settings groups, FIXLIST 'UI PASS 1 Dec')
 - DEEP RESEARCH x5 (sonnet): RESEARCH-DEEP-TRAVELLERS-REST / -GROWTOPIA / -PIXEL-WORLDS / -CUBIC-CASTLES / -HABBO, each appends WAVE D-xx picks to PLAN-BUILD-ORDER; then build them
 - F1 TAVERN CLAW (opus, shared: claw.ts + SAVE bump)
 - DONE + merged: B2-lite ghost (blocks/ghost3d.ts: stairs shape + facing, own colour, refusal tag, top-block outline, hold-line ghosts)
