@@ -174,6 +174,7 @@ async function start(): Promise<void> {
   };
 
   const tavern = await setupTavernLife3d({
+    storage: storage3d,
     api,
     scene: stage.scene,
     ui,

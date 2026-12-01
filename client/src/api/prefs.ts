@@ -38,12 +38,14 @@ export interface Prefs {
   pickup: 'all' | 'rare';
   /** 3D STICK IN ROOMS: Settings 'Move with'; null = not chosen (phone landscape Joystick, phone portrait and PC Both: defaultMode). */
   moveWith: 'joystick' | 'tap' | 'both' | null;
+  /** MUG TOWER: the best tower height (mugs) on this device; score only, 0 = none yet. */
+  mugTowerBest: number;
 }
 
 /** The old device key of 'Find effects' (before it moved into prefs); read once as a fallback, then removed. */
 export const LEGACY_FIND_EFFECTS_KEY = 'pb_find_effects';
 
-export const DEFAULT_PREFS: Prefs = { sound: true, volume: SOUND_DEFAULT_VOLUME, musicVolume: MUSIC_DEFAULT_VOLUME, lighting: true, cellGrid: true, popups: true, nameTags: true, doorHintSeen: false, reduceEffects: false, hintsSeen: [], bigTaps: null, reduceShake: null, findEffects: true, pickup: 'all', moveWith: null };
+export const DEFAULT_PREFS: Prefs = { sound: true, volume: SOUND_DEFAULT_VOLUME, musicVolume: MUSIC_DEFAULT_VOLUME, lighting: true, cellGrid: true, popups: true, nameTags: true, doorHintSeen: false, reduceEffects: false, hintsSeen: [], bigTaps: null, reduceShake: null, findEffects: true, pickup: 'all', moveWith: null, mugTowerBest: 0 };
 
 /** J4: the effective Reduce shake: the player's choice, else on when the device asks for reduced motion. */
 export function reduceShakeOn(pref: boolean | null, reducedMotion: boolean = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches): boolean {
@@ -75,6 +77,7 @@ export function parsePrefs(text: string | null): Prefs {
     reduceShake: typeof o.reduceShake === 'boolean' ? o.reduceShake : null,
     findEffects: typeof o.findEffects === 'boolean' ? o.findEffects : DEFAULT_PREFS.findEffects,
     pickup: o.pickup === 'rare' ? 'rare' : 'all',
+    mugTowerBest: typeof o.mugTowerBest === 'number' && Number.isFinite(o.mugTowerBest) ? Math.max(0, Math.min(999, Math.floor(o.mugTowerBest))) : 0,
     moveWith: o.moveWith === 'joystick' || o.moveWith === 'tap' || o.moveWith === 'both' ? o.moveWith : null,
   };
 }

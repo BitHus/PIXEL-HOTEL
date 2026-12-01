@@ -608,3 +608,45 @@ body.in-mine3d #ui .first-ten.compact.ui-panel {
   min-width: 0;
   max-width: 100%;
 }
+
+/* MUG TOWER: the row in the bar Menu panel, the chalk best line and the board (fits 360 px; a 44 px tap area under the board). */
+#ui .mug-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 6px;
+}
+
+#ui .mug-row .mug-row-line {
+  flex: 1;
+  min-width: 0;
+}
+
+#ui .mug-chalk {
+  display: inline-block;
+  padding: 2px 8px;
+  margin-bottom: 6px;
+  color: #ead4aa;
+  border-bottom: 2px dashed #8b9bb4;
+  letter-spacing: 1px;
+}
+
+#ui .mug-board {
+  display: block;
+  width: 100%;
+  max-width: 320px;
+  margin: 0 auto;
+  image-rendering: pixelated;
+  touch-action: none;
+  border: 2px solid #3e2731;
+  cursor: pointer;
+}
+
+#ui .mug-note {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  touch-action: none;
+}
