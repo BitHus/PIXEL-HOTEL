@@ -48,6 +48,8 @@ export interface Hud {
   showOpenSign(on: boolean): void;
   /** K1 slice 3: the night's time left under the OPEN sign (ms; null = no night), 'Last round' in its final minute. */
   setNight(leftMs: number | null, lastRound: boolean): void;
+  /** D-TR9: a small button beside the OPEN sign (shown with it, tavern only). */
+  addSignButton(b: HTMLElement): void;
   /** Puts a button (Build) into the column after Catalog. */
   addButton(b: HTMLElement): void;
   /** A labelled tile in the one menu (Quests, Skills, Book, Packs, Workshop, Avatar, First steps); returns it (for its dot). */
@@ -199,6 +201,9 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
       nightChip.textContent = last ? `Last ${clock}` : clock;
       nightChip.classList.toggle('last', last);
       nightChip.title = last ? 'Last round: no new guests, finishing guests may order once more' : 'Tavern night: guests come twice as often';
+    },
+    addSignButton(b) {
+      signWrap.append(b);
     },
     addButton(b) {
       slot.replaceWith(b);

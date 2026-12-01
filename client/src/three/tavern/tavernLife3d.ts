@@ -29,6 +29,7 @@ import { setupNight3d } from './night3d.ts';
 import { setupRenown3d } from './renown3d.ts';
 import { setupCommissions3d } from './commissions3d.ts';
 import { setupCravings3d } from './cravings3d.ts';
+import { messAnchor, setupLanternEye3d } from './lanternEye3d.ts';
 import { setupMugTower3d } from './mugTower3d.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 
@@ -49,6 +50,8 @@ export interface TavernLifeHooks {
   popups: GainPopups;
   /** The bag changed outside the store's own refresh (cask mugs in or out): the hotbar and bag redraw. Optional. */
   bagChanged?(): void;
+  /** D-TR9: the lantern button goes beside the OPEN sign. Optional. */
+  addSignButton?(b: HTMLElement): void;
   /** K1 slice 3: the time left of a tavern night under the OPEN sign (null = none). Optional. */
   nightChip?(leftMs: number | null, lastRound: boolean): void;
   /** The device storage (prefs): the Mug Tower best is kept there. Without it the best lasts for the session only. */
@@ -112,6 +115,26 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
 
   // The keg racks (tavern and cellar): walk over, then the Cask panel (casks3d.ts).
   const casks = setupCasks3d({ api, ui: h.ui, panels: h.panels, store, toast, popups: h.popups, room, me, bagChanged: () => h.bagChanged?.() });
+
+  // D-TR9 LANTERN EYE: dims the room and lights what needs you (lanternEye.ts picks, lanternEye3d.ts draws; taps fall through to the world).
+  const lantern = setupLanternEye3d({
+    ui: h.ui,
+    toScreen: h.toScreen,
+    anchorOf: (m) => {
+      if (m.kind === 'guest') return guests.headOf(m.ref);
+      if (m.kind === 'mess') {
+        const ms = store.view.mess.find((x) => x.id === m.ref);
+        return ms ? messAnchor(ms.x, ms.y) : null;
+      }
+      return room.topOf(m.ref);
+    },
+    read: () => ({
+      view: store.view,
+      tags: serviceTags(store.view, Date.now(), bagDishes(store.player.materials).length > 0, stashPieces(room.items, store.view.roomId).map((i) => i.uid)),
+    }),
+  });
+  h.addSignButton?.(lantern.button);
+  lantern.setActive(room.room.kind === 'shop');
 
   const redraw = (): void => {
     payNotes.observe(store.view.guests);
@@ -269,6 +292,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       guests.snapToState(store.view.guests);
       fx.setVisible(true);
       tags.setVisible(true);
+      lantern.setActive(true);
       barLooks.setVisible(true);
       commissions.place(room.room.kind === 'shop' ? room.room : null);
       night.enter();
@@ -281,6 +305,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       tables.setVisible(false);
       fx.setVisible(false);
       tags.setVisible(false);
+      lantern.setActive(false);
       barLooks.setVisible(false);
       commissions.place(null);
       night.leave();
@@ -324,6 +349,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       guests.update(dt, t, cameraYaw, new Set(guestsTrayCanServe(store.view)));
       fx.update(dt, t);
       tags.update(t, innerWidth, innerHeight);
+      lantern.update(t, innerWidth, innerHeight);
       pour.update();
       night.update(dt);
     },
