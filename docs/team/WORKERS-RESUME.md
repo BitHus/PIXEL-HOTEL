@@ -5,6 +5,15 @@ RULE: the game is 3D (docs/PLAN-3D.md). At startup relaunch only what is listed 
 UPDATE RULE: when you start or finish a worker, edit this file in the same turn.
 
 ## RUNNING
+MAX ACCOUNT (owner 1 Dec night; memory max-account-plan). Cloud account, branch ccr-d08412c1-dixcpo. Running now (relaunch what is not merged if the session ends):
+- F1 TAVERN CLAW (opus, shared: claw.ts + SAVE bump)
+- B2-lite exact block ghost (sonnet, client)
+- REALM S1 pure core (opus, shared/src/realm/, no save change; PLAN-REALM-B1)
+- MINE CAVES slice 1 rules + caveSim baseline (opus, shared/src/dungeon/, no save change; PLAN-MINE-CAVES)
+- WAVE C SPECS + original content (fable -> docs/PLAN-WAVE-C.md)
+- C2 emotes + phrase wheel in 3D (sonnet, client)
+- BARREL BOWLING (sonnet, client, score only)
+Merged tonight: item card, K1 polish, block feel research, fun minigames research, B5 block voices + cracks, mug tower, combo coverage, PLAN-REALM-B1, PLAN-MINE-CAVES.
 CLOUD account 1, 1 Dec evening (branch ccr-d08412c1-dixcpo = main + origin/ccr-ccd88d5a-9yz3c6 + item card + K1 polish; check exit 0, 3300 tests): nothing running. My duplicate commission/cravings worker was DROPPED (main already has fb39033). NEW owner wishes filed: docs/PLAN-FUN-MINIGAMES.md (claw machine, skill only) + docs/PLAN-BLOCKS-CUBIC.md (blocks like Cubic Castles), owner questions 49-54 (OWNER-DECISIONS part I), build order 2.16-2.18. Start B2-lite + B5 any time; F1 claw after Q49-50; B1 realm after Q52.
 RUNNING (owner: 'more research and workers'): researcher BLOCK FEEL (docs/RESEARCH-BLOCK-FEEL.md), researcher FUN MINIGAMES (docs/RESEARCH-FUN-MINIGAMES.md), coder B5 DONE + merged (three/audio/blockVoice.ts voices per material, pitch 1.0-1.6x, quiet hold repeats, 3 distinct crack stages, pooled chips; mine not covered), coder B2-lite exact ghost (stairs, refusal tag, top-block outline, line preview). If this session ends: relaunch what is not merged.
 ALSO RUNNING (1 Dec late, owner: 'do what is best for the whole game, lots from all five games'): MINE CAVES PLAN DONE (docs/PLAN-MINE-CAVES.md, slices 1-4, decisions section 6; build order 3.0), COMBO COVERAGE DONE (docs/COMBO-COVERAGE.md; PLAN-BUILD-ORDER WAVE C C1-C12: inspect card, emotes in 3D, toy blocks, press + mill, showcase pieces, loud singer, postcard, level-up stations, cogworks lite, hired hands, weather vane, trade badges; C4/C10/C11 numbers need a balance gate). Research merged: RESEARCH-BLOCK-FEEL, RESEARCH-FUN-MINIGAMES (decisions 56-63 in OWNER-DECISIONS).
