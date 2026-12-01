@@ -31,6 +31,7 @@ import { setupCommissions3d } from './commissions3d.ts';
 import { groupMenu } from './menuGroups3d.ts';
 import { setupCravings3d } from './cravings3d.ts';
 import { messAnchor, setupLanternEye3d } from './lanternEye3d.ts';
+import { setupBarrelBowling3d } from './barrelBowling3d.ts';
 import { setupMugTower3d } from './mugTower3d.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { setupClaw3d } from './claw3d.ts';
@@ -99,9 +100,12 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const mugTower = setupMugTower3d(h.ui, { panels: h.panels, toast, storage: h.storage });
   // F1 THE TAVERN CLAW: a placed claw cabinet opens the close-up panel.
   const claw = setupClaw3d(h.ui, { api, panels: h.panels, toast, popups: h.popups, bagChanged: () => h.bagChanged?.() });
+  // BARREL BOWLING: the second small score-only game, its row sits right after the Mug Tower row.
+  const bowling = setupBarrelBowling3d(h.ui, { panels: h.panels, toast, storage: h.storage });
   const decorateMenu = (p: HTMLElement): void => {
     night.decorateMenu(p);
     mugTower.decorateMenu(p);
+    bowling.decorateMenu(p);
     renown.decorateMenu(p);
     cravings.decorateMenu(p);
     groupMenu(p); // UI PASS 1 Dec: bell, Mug Tower etc. into one fold, cravings into another
