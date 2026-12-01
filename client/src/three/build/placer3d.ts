@@ -78,6 +78,10 @@ export class Placer3d {
   get valid(): boolean {
     return this.plan?.ok === true;
   }
+  /** The planned spot of the ghost (valid or not), or null. */
+  get planned(): Placement | null {
+    return this.session ? this.plan : null;
+  }
   get typeId(): string | null {
     return this.session?.typeId ?? null;
   }
