@@ -708,6 +708,8 @@ body.in-mine3d #ui .first-ten.compact.ui-panel {
 #ui .crave-star,
 #ui .orders-where {
   font-family: var(--font), sans-serif;
+}
+
 /* BARREL BOWLING: the lane canvas (swipe up to roll) and the chalk scoreboard; fits 360 px. */
 #ui .bowl-lane {
   display: block;
