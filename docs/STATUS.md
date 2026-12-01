@@ -1,6 +1,12 @@
 # STATUS: where we are in the roadmap (the manager rewrites this after EVERY batch; read it first)
 
-## NOW (1 Dec 2026 morning, account 1). This section is current.
+## NOW (1 Dec 2026 ~06:35, account 1). This section is current.
+- LIVE: beb1541 on pocketbarrel.com AND server (SAVE 50; DB backup pb-20261201-053119): K1 commission board + weekly cravings, tutorial dead end fixed, 3D item colours, 10 gear icons, deploy now keeps old assets 7 days. check exit 0 (3211 tests), site and health 200. The K1 slices 5+6 screens and these fixes are NOT yet seen by the tester.
+- Tester RUN 3D-5 done (FIXLIST top).
+- Running: coder safe save loading; ui phone bag overlap + clipping; planner docs/PLAN-BUILD-ORDER.md (then manager files it into ROADMAP).
+- Open for owner: OWNER-DECISIONS 31-36; tutorial now forces only walking (hidden steps wait for the realm); VPS 103 OS security updates (needs reboot); npm minor updates after the coder.
+
+## EARLIER (1 Dec 2026 morning, account 1). This section is current.
 - LIVE: fefe2d0 = all cloud work of 30 Nov / 1 Dec (SAVE 49: room drops, seeds multiply, fish records, tavern night, renown, house bonus, guide v2, icon family, blocky characters + mobs, joystick in rooms, living tables). check exit 0 (3163 tests), deployed, site 200. Game server deployed 1 Dec ~06:05 to SAVE 49 (release 20261201-050408, DB backup first; cloud flag still off). After K1 ships SAVE 50, deploy the server again (DEPLOY_SERVER=1). Open: 103 OS security updates on the VPS (nginx, openssh, kernel; needs a reboot). Mostly not yet seen in a real game.
 - Running (pixel-hotel-team/WORKERS-RESUME.md): K1 commissions + cravings (SAVE 50), tester RUN 3D-5, artist gear/tool icons.
 
