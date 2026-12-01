@@ -27,6 +27,8 @@ import { setupAvatar3d } from './charMaker/avatar3d.ts';
 import { runCharMaker3d } from './charMaker/charMaker3d.ts';
 import { runTitle3d } from './title/title3d.ts';
 import { openGame3d } from './core/boot.ts';
+import { showBootError } from './core/bootError.ts';
+import type { LocalGameAPI } from '../api/localGameAPI.ts';
 import { installFamilyIcons } from './core/familyIcons.ts';
 import { createCameraRig } from './core/cameraRig.ts';
 import { freeArea } from './core/freeArea.ts';
@@ -73,6 +75,9 @@ const PHONE_MAX_SIDE_PX = 500;
 const PHONE_ROOM_ZOOM = 1.05;
 const isPhoneSize = (): boolean => Math.min(innerWidth, innerHeight) <= PHONE_MAX_SIDE_PX;
 
+/** The open game, for the start-error path. */
+let opened: LocalGameAPI | null = null;
+
 async function start(): Promise<void> {
   const host = document.getElementById('game');
   const ui = document.getElementById('ui');
@@ -84,7 +89,7 @@ async function start(): Promise<void> {
   await runTitle3d(); // the 3D title screen (title/): Play, coins, ease in; ?notitle skips
   // A new 3D save opens the 3D character maker first (charMaker/).
   const storage3d = prefixedStorage(browserStorage());
-  const game = await openGame3d(storage3d, Date.now, Math.random, () => runCharMaker3d(ui));
+  const game = await openGame3d(storage3d, Date.now, Math.random, () => runCharMaker3d(ui), (a) => (opened = a));
   const { api } = game;
   api.startClock();
   api.pickupFilter = loadPrefs(storage3d).pickup; // PICKUP FILTER: the device setting (Settings: Pick up)
@@ -425,6 +430,7 @@ async function start(): Promise<void> {
   audio3d.setPlace(view.room.kind);
   audio3d.mountSettings(hud.menu.settings);
   if (game.notice) hud.toast(game.notice);
+  api.onSaveTrouble(hud.toast); // SAFE LOAD: a write that fails is told once
 
   // ---------- Input: a tap acts, a hold walks, a drag moves the view, two fingers zoom (fixed on touch; PC: right-drag or Z / C turns) ----------
   // 3D STICK IN ROOMS (NOTES): moving is separate from acting. 'Move with' (Settings): Joystick = the floating stick (left part of a
@@ -577,7 +583,10 @@ async function start(): Promise<void> {
   // ---------- Frame loop ----------
   let last = performance.now();
   let t = 0;
+  let frames = 0;
   stage.renderer.setAnimationLoop((now: number) => {
+    // SAFE LOAD: a second frame means the first one ran through: the game started, so the save it came from becomes the backup.
+    if (++frames === 2) api.confirmStarted();
     // FIND MOMENT: a legendary find slows the room's animation for 0.25 s (draw only; the mine and crypt run at full speed).
     const dt = frameDt(now, last) * (mine.active || crypt.active ? 1 : findSlowScale(now));
     last = now;
@@ -618,4 +627,8 @@ async function start(): Promise<void> {
   });
 }
 
-void start();
+start().catch((e: unknown) => {
+  console.error('The game could not start', e);
+  opened?.halt();
+  showBootError(prefixedStorage(browserStorage()));
+});

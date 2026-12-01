@@ -26,7 +26,7 @@ const state = applyChange(oldNew(), { reason: 'debug', addFurniture: ['chair', '
 describe('save files', () => {
   it('saving then loading gives an identical state', () => {
     const loaded = readSave(toSaveText(state, 3));
-    expect(loaded).toEqual({ ok: true, state, version: SAVE_VERSION, migrated: false, returnedToBag: 0, farmChanged: false, kitchenChanged: false, shopClosed: false, barChanged: false, doorsChanged: 0 });
+    expect(loaded).toEqual({ ok: true, state, version: SAVE_VERSION, migrated: false, returnedToBag: 0, farmChanged: false, kitchenChanged: false, shopClosed: false, barChanged: false, doorsChanged: 0, dropped: 0 });
   });
   it('uses a versioned key', () => {
     expect(saveKey()).toBe(`pixel-hotel.save.v${SAVE_VERSION}`);

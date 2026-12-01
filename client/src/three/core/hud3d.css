@@ -171,6 +171,14 @@
   max-height: calc(100dvh - max(calc(var(--hud3d-top-h) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px)) - var(--bottom-clear));
 }
 
+/* A wider screen: the bag is a side panel too, so it starts under the top bar (it covered the OPEN sign and the gem pill). */
+@media (min-width: 681px) {
+  #ui .panel.bag {
+    top: max(calc(var(--hud3d-top-h) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px));
+    max-height: calc(100dvh - max(calc(var(--hud3d-top-h) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px)) - var(--bottom-clear));
+  }
+}
+
 /* PHONE, the 3D guide line showing (#ui.g2-on, guideCard3d.ts; the folded card is 48 px tall, 56 to 104 px, 6 px gap): --ft-bottom can
    read 0px while it shows (the hidden compact first-steps card in firstTenGuide.ts writes 0px to the same #ui), so a panel also starts
    below the card by this fixed floor: its title is never under the line. Desktop keeps the rule above. */
@@ -262,6 +270,15 @@
 @media (min-width: 681px) {
   #ui .hud3d-col {
     bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+}
+
+/* RUN 3D-5 #2: on a phone a side panel spans the width, and the corner stack (z 2, panels z 1) drew over it (a tap on the bag's
+   'Stack' hit Build). While ANY side panel is open the stack and the stick's resting ring are gone; they come back as it closes. */
+@media (max-width: 680px) {
+  #ui:has(.panel:not([hidden]):not(.panel-leaving)) .hud3d-col,
+  #ui:has(.panel:not([hidden]):not(.panel-leaving)) .st3d-rest {
+    visibility: hidden;
   }
 }
 
@@ -470,7 +487,8 @@ body.in-mine3d #ui .first-ten.compact.ui-panel {
   color: #fee761;
 }
 
-/* K1 slice 4: the renown row in the bar's Menu panel and the Renown panel (unlocks stacked on a phone, three in a row on PC). */
+/* K1 slice 4: the renown row in the bar's Menu panel and the Renown panel (the next unlocks stacked: the side panel is 340 px on PC
+   too, so cards side by side were one word wide and ran out of the panel, RUN 3D-5 #6). */
 #ui .renown-row {
   display: flex;
   flex-direction: column;
@@ -518,6 +536,13 @@ body.in-mine3d #ui .first-ten.compact.ui-panel {
   gap: 6px;
 }
 
+#ui .renown-head,
+#ui .renown-cards,
+#ui .renown-card,
+#ui .renown-how {
+  flex: none;
+}
+
 #ui .renown-card {
   padding: 6px 8px;
   border-radius: 6px;
@@ -532,12 +557,21 @@ body.in-mine3d #ui .first-ten.compact.ui-panel {
   margin-top: 8px;
 }
 
-@media (min-width: 720px) {
-  #ui .renown-cards {
-    flex-direction: row;
-  }
+/* RUN 3D-5 #17: the Book's head at 360 wide: its grid columns grew past the panel ("Whole book" and the 500 seal were cut off). */
+#ui .book-head {
+  grid-template-columns: minmax(0, 1fr);
+}
 
-  #ui .renown-card {
-    flex: 1;
-  }
+#ui .book-progress {
+  flex-wrap: wrap;
+}
+
+#ui .book-rewards {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+#ui .book-reward-step {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
 }

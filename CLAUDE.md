@@ -324,8 +324,8 @@ CONVENTIONS EVERY SESSION NEEDS (full text and the reasons: docs/NOTES.md)
   draws what comes back (null = refused). LocalGameAPI also runs the shop clock (stepShop every
   100 ms) and the dungeon run.
 - SAVING: LocalGameAPI writes the whole GameState after every change to localStorage as
-  { version, savedAt, state }, plus one automatic backup. When the GameState shape changes: bump
-  SAVE_VERSION (now 49) and add MIGRATIONS[old] in shared/src/save.ts, with a test. Device
+  { version, savedAt, state }, plus one automatic backup (written only after the game STARTED:
+  api.confirmStarted; NOTES SAFE LOAD). When the GameState shape changes: bump SAVE_VERSION (now 50) and add MIGRATIONS[old] in shared/src/save.ts, with a test. Device
   settings (sound, lighting, grid) live in prefs, not in the GameState.
 - NAVIGATION: shared/src/nav.ts; cells are BUILD_CELL (32 px); a cell is free only if all of it is
   on the floor and no blocker touches it. Use roomBlockers(room, items) for room grids. Guests

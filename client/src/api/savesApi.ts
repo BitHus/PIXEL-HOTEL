@@ -6,12 +6,14 @@ import {
   createNewPlayer,
   peekSave,
   readSave,
+  saveKey,
   toSaveText,
 } from '@pixel-hotel/shared';
 import { type SaveResult } from './apiShared.ts';
 import type { SavePeek, SaveProblem } from '@pixel-hotel/shared';
 import type { SaveStorage } from './saveStorage.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
+import { keepCopy, writeBackup } from './safeLoad.ts';
 
 export function problemMessage(problem: SaveProblem): string {
   switch (problem) {
@@ -36,6 +38,22 @@ export function peekSavedGame(storage: SaveStorage): SavePeek {
   return peekSave((key) => storage.get(key));
 }
 
+const NOT_KEPT = 'Your current game could not be backed up (storage is full or blocked), so nothing was changed.';
+
+/**
+ * Keeps the current game before a save tool replaces it: as the backup, or (when the backup is from a newer build) as a copy.
+ * False = it could not be kept, so nothing may be replaced. With nothing stored yet there is nothing to lose.
+ */
+function keepCurrent(h: LocalGameAPI): boolean {
+  const text = toSaveText(h.state, h.now());
+  if (writeBackup(h.storage, text) || keepCopy(h.storage, text) || h.storage.get(saveKey()) === null) {
+    h.pendingBackup = null;
+    return true;
+  }
+  h.reportSaveTrouble();
+  return false;
+}
+
 export const savesApi = {
   exportSave(h: LocalGameAPI): string {
     return toSaveText(h.state, h.now());
@@ -44,7 +62,8 @@ export const savesApi = {
   importSave(h: LocalGameAPI, text: string): SaveResult {
     const r = readSave(text);
     if (!r.ok) return { ok: false, message: problemMessage(r.problem) };
-    h.storage.set(SAVE_BACKUP_KEY, h.exportSave());
+    if (!h.canStart(r.state)) return { ok: false, message: problemMessage('invalid') };
+    if (!keepCurrent(h)) return { ok: false, message: NOT_KEPT };
     h.commit(r.state);
     h.runPaused = r.state.run !== null;
     return { ok: true };
@@ -60,13 +79,14 @@ export const savesApi = {
     const r = b !== null ? readSave(b) : null;
     if (!r) return { ok: false, message: 'There is no backup yet.' };
     if (!r.ok) return { ok: false, message: problemMessage(r.problem) };
-    h.storage.set(SAVE_BACKUP_KEY, h.exportSave());
+    if (!h.canStart(r.state)) return { ok: false, message: problemMessage('invalid') };
+    if (!keepCurrent(h)) return { ok: false, message: NOT_KEPT };
     h.commit(r.state);
     return { ok: true };
   },
 
   newGame(h: LocalGameAPI): void {
-    h.storage.set(SAVE_BACKUP_KEY, h.exportSave());
+    if (!keepCurrent(h)) return;
     h.commit(createNewPlayer(undefined, h.now()));
     h.runPaused = false;
   },

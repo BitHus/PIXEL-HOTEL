@@ -39,7 +39,7 @@ K0 FEEL FIRST (running now)
   - [ ] Icon pipeline: render 10 furniture pieces from our 3D models with a pixel + outline step (AU3) and paint 30 flat goods with the family painter (AU4); one sheet for the owner [style lock, Q32]. Then the other renders (AU5) and about 83 painted icons (AU6).
   - [ ] Surface colours and rank glows onto palette ramps + a test against new off-palette colours (AU9, no lock). Hand models for the 4 renown pieces (AU14, no lock).
   - [ ] After the lock: character-maker thumbs pixel pass (AU10), own mugs/plates/pies (AU11), blocky trees and drop chunks (AU12), skill icons (AU13), light presets + tone mapping test shots (AU8, changes the approved warm mood). [OWNER]
-- [ ] NEXT CODER (CP1, CP2): safe loading. Never replace the backup until the save has fully loaded; catch a load crash in the 3D boot and offer the backup; tell the player when saving fails; clean old save keys. Tests with broken saves.
+- [x] (1 Dec, built; NOTES SAFE LOAD) NEXT CODER (CP1, CP2): safe loading. Never replace the backup until the save has fully loaded; catch a load crash in the 3D boot and offer the backup; tell the player when saving fails; clean old save keys. Tests with broken saves.
 - [ ] PHONE SPEED (CP3-7, after safe loading): measure on a real S24 first; free guest/skeleton/marker memory (study: 44 MB after 1 simulated unattended hour); do not block the first frame on body.glb; cap point lights (study: 8 in a new tavern, budget about 4; lighting look is approved, compare shots); shrink first load (about 697 kB gzip JS, unused PixiJS in it). Full list: RESEARCH-CODE-PERF.md.
 
 K1 THE TAVERN COMES ALIVE (solo; OWNER 30 Nov: YES, the next big step after K0; the numbers still need approval)

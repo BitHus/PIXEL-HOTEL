@@ -1,0 +1,127 @@
+// SAFE LOAD (1 Dec 2026): the storage side of "never lose a save". The rules here:
+// - the automatic backup is replaced only after the game STARTED from a save (LocalGameAPI.confirmStarted), never before;
+// - a save text this build cannot use is copied to a `.damaged` slot before anything is written over it;
+// - a save or backup from a NEWER build (after a rollback of the website) is never removed or written over;
+// - old versioned keys are removed only after the new save and the backup were written; the newest old one stays.
+
+import { readSave, SAVE_BACKUP_KEY, SAVE_VERSION, saveKey, innDoorNotice, KITCHEN_MOVED_NOTICE, TAVERN_BAR_NOTICE, type LoadResult } from '@pixel-hotel/shared';
+import type { SaveStorage } from './saveStorage.ts';
+
+export const SAVE_TROUBLE_NOTICE = 'Your progress could not be saved on this device (storage is full or blocked). You can keep playing, but it may be lost when you close the page.';
+export const FROM_BACKUP_NOTICE = 'Your save could not be read, so the automatic backup was loaded. Your old save is kept on this device.';
+export const FROM_OLDER_NOTICE = 'Your save could not be read, so an older save was loaded. Your old save is kept on this device.';
+export const ALL_FAILED_NOTICE = 'Your save could not be read. A new game was started. Your old save is kept on this device.';
+export const NEWER_SAVE_NOTICE = 'This device has a save from a newer version of the game. This version cannot read it: it is kept, and it comes back when the game is updated.';
+export const DROPPED_NOTICE = 'Some things in your save could not be read and were left out. Your old save is kept on this device.';
+
+/** How many versions above ours are looked for (a website rolled back to an older build). */
+const NEWER_LOOK = 20;
+const DAMAGED_SLOTS = ['.damaged', '.damaged2', '.damaged3'] as const;
+
+export function damagedKeys(): string[] {
+  return DAMAGED_SLOTS.map((s) => `${saveKey()}${s}`);
+}
+
+/** Keeps a copy of a save text. True when it is safely stored. When all slots are full the last one is reused (the first ones stay). */
+export function keepCopy(storage: SaveStorage, text: string): boolean {
+  const keys = damagedKeys();
+  if (keys.some((k) => storage.get(k) === text)) return true;
+  const key = keys.find((k) => storage.get(k) === null) ?? keys[keys.length - 1]!;
+  return storage.set(key, text) && storage.get(key) === text;
+}
+
+/** The version a save text says it is, or null. */
+function textVersion(text: string): number | null {
+  try {
+    const v = (JSON.parse(text) as { version?: unknown } | null)?.version;
+    return typeof v === 'number' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
+/** True when a save from a newer build is on this device (its own versioned key, or the backup). */
+export function hasNewerSave(storage: SaveStorage): boolean {
+  for (let v = SAVE_VERSION + 1; v <= SAVE_VERSION + NEWER_LOOK; v++) if (storage.get(saveKey(v)) !== null) return true;
+  const backup = storage.get(SAVE_BACKUP_KEY);
+  return backup !== null && (textVersion(backup) ?? 0) > SAVE_VERSION;
+}
+
+/** The older versioned saves that exist, newest first. */
+export function olderSaves(storage: SaveStorage): { key: string; text: string }[] {
+  const out: { key: string; text: string }[] = [];
+  for (let v = SAVE_VERSION - 1; v >= 1; v--) {
+    const text = storage.get(saveKey(v));
+    if (text !== null) out.push({ key: saveKey(v), text });
+  }
+  return out;
+}
+
+/**
+ * Replaces the automatic backup with `text` (a save the game started from). A backup from a newer build stays. A backup this build
+ * cannot read is copied away first. False = the backup was not replaced.
+ */
+export function writeBackup(storage: SaveStorage, text: string): boolean {
+  const old = storage.get(SAVE_BACKUP_KEY);
+  if (old === text) return true;
+  if (old !== null) {
+    if ((textVersion(old) ?? 0) > SAVE_VERSION) return false;
+    if (!readSave(old).ok && !keepCopy(storage, old)) return false;
+  }
+  return storage.set(SAVE_BACKUP_KEY, text);
+}
+
+/**
+ * Removes old versioned saves. Call it only after the current save and the backup were written. The newest old one stays, and the
+ * newest one that reads (if that is another); a save that does not read is never removed; nothing happens while a newer save is on
+ * the device.
+ */
+export function cleanupOldSaves(storage: SaveStorage): void {
+  if (hasNewerSave(storage)) return;
+  let keptGood = false;
+  for (const old of olderSaves(storage)) {
+    if (!readSave(old.text).ok) continue;
+    if (keptGood) storage.remove(old.key);
+    keptGood = true;
+  }
+}
+
+/** The message after an old save was migrated. */
+export function migratedNotice(r: Extract<LoadResult, { ok: true }>): string {
+  const back = r.returnedToBag;
+  const extra = back > 0 ? ` ${back} ${back === 1 ? 'item' : 'items'} did not fit the new building grid and went back to your bag.` : '';
+  const farm = r.farmChanged
+    ? ' The farm is free-form now: your old plots are soil cells. Select a seed and tap soil to plant, punch a grown plant to harvest it.'
+    : '';
+  const kitchen = r.kitchenChanged
+    ? ` Cooking has moved: you cook on a stove in your tavern now (the farm has no pot any more).${r.state.items.some((i) => i.typeId === 'stove' && i.roomId === null) ? ' A stove is in your bag: place it in the tavern.' : ''}`
+    : '';
+  const closed = r.shopClosed ? ' Nobody buys loot at a stall any more: goods that were on your stall are back in your bag, and stalls, shelves and cases are decor. Earn gems by serving guests in your tavern.' : '';
+  const bar = r.barChanged
+    ? ` ${TAVERN_BAR_NOTICE}${r.state.items.some((i) => (i.typeId === 'register' || i.typeId === 'tap_stand') && i.roomId === null) ? ' The bar had no free cell for everything: the rest is in your bag.' : ''}`
+    : '';
+  const doors = r.doorsChanged > 0 ? ` ${innDoorNotice(r.doorsChanged)}` : '';
+  // CEL-2: an old save (before save 36) got an attached kitchen: stove, barrel and prep tables moved in; keg racks moved into a cellar.
+  const rooms = r.version < 36 ? ` ${KITCHEN_MOVED_NOTICE}${r.state.player.cellarRoomId !== undefined ? ' Your keg racks are in a new cellar.' : ''}` : '';
+  return `Your save was updated to the new version of the game.${extra}${farm}${kitchen}${closed}${bar}${doors}${rooms}`;
+}
+
+// ---------- The way forward when the game cannot start (the 3D start-error screen) ----------
+
+/** The player's save text as it is on the device (for a download), or null. */
+export function savedText(storage: SaveStorage): string | null {
+  return storage.get(saveKey()) ?? olderSaves(storage)[0]?.text ?? storage.get(SAVE_BACKUP_KEY);
+}
+
+/** True when there is a backup that reads and is not the current save. */
+export function canUseBackup(storage: SaveStorage): boolean {
+  const backup = storage.get(SAVE_BACKUP_KEY);
+  return backup !== null && backup !== storage.get(saveKey()) && readSave(backup).ok;
+}
+
+/** Makes `text` the current save, after the current one was copied away. False = nothing changed. */
+export function replaceSave(storage: SaveStorage, text: string): boolean {
+  const current = storage.get(saveKey()) ?? olderSaves(storage)[0]?.text ?? null;
+  if (current !== null && !keepCopy(storage, current)) return false;
+  return storage.set(saveKey(), text);
+}

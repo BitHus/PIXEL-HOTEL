@@ -51,6 +51,23 @@
   font-family: var(--font), sans-serif;
 }
 
+/* RUN 3D-5 #17: the menu's X is the same round red close as every side panel (ui/close.css). */
+#ui .gm3d .gm3d-head .btn.gm3d-x {
+  flex: none;
+  width: 45px;
+  height: 45px;
+  min-width: 45px;
+  padding: 0;
+  border: 0;
+  border-image: none;
+  box-shadow: none;
+  font-size: 0;
+  color: transparent;
+  text-shadow: none;
+  background: url('../../assets/ui/close_x.png') center / 31px 31px no-repeat;
+  image-rendering: pixelated;
+}
+
 #ui .gm3d-backbtn[hidden] {
   display: none;
 }
@@ -150,4 +167,10 @@
 
 #ui .gm3d-settings .audio3d-set .btn {
   min-height: 44px;
+}
+
+/* The audio rows (audio3d.ts, inline padding 4px 2px) line up with the other settings rows. */
+#ui .gm3d-settings .audio3d-set {
+  padding: 0 !important;
+  gap: 6px !important;
 }

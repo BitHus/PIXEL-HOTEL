@@ -21,10 +21,13 @@ export async function openGame3d(
   now: () => number = Date.now,
   rng: Rng = Math.random,
   makeChoice: (() => Promise<NewPlayerChoice>) | null = null,
+  /** Hears of the game as soon as it is open, so a start that fails later can halt it. */
+  onOpen: (api: LocalGameAPI) => void = () => {},
 ): Promise<Game3d> {
   // The connected avatar body (people/body3d.ts) is in before any figure is built (no box-body flash).
   await loadBody();
   const { api, notice } = LocalGameAPI.open(storage, now, rng);
+  onOpen(api);
   if (await api.needsNewPlayer()) {
     if (!makeChoice) await api.createPlayer(DEFAULT_CHOICE_3D);
     else while (!(await api.createPlayer(await makeChoice())));
