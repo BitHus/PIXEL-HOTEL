@@ -9,6 +9,7 @@ UPDATE RULE: when you start or finish a worker, edit this file in the same turn.
 - K1 slice 3 TAVERN NIGHT (opus, shared/ slot; maybe SAVE 48)
 - pay popup '+N gems (+M menu)' + seat glow while placing decor (sonnet, client)
 - the one-frame YELLOW WASH with blocky mobs in crypt/mine (sonnet, client)
+- JOYSTICK / WASD moving in the 3D rooms + 'Move with' setting (opus, client; new shared file only if needed)
 
 ## STATE
 LIVE = c24c3b3: dungeon + mine feel fixes (check exit 0 on a clean copy, 2892 tests) + voxel joystick at /voxel.html (not tried in a browser or on a phone). Server still SAVE 43 vs client 45 (cloud off). All studies done and filed (ROADMAP COMBO ROADMAP, FIXLIST FROM THE STUDIES). Blocky characters (client/src/three/people/blocky/, hooks in the figure.ts report: character.ts setLook -> blockyFigureOf / blockySkinnedFigure, BLOCKY_HIP_Y 0.47, thumbs3d CROPS; recommendation variant B) and 16 blocky monsters (client/src/three/mobs/, createMob; hooks in cryptMobs3d/mineMobs3d) are saved but NOT wired. Sheets: Desktop/PocketBarrel-styletest/blocky and blocky-mobs.
