@@ -9,7 +9,7 @@ import { getFurnitureType, hasOnOff, hasSeats, isOn, isUsable, type FurnitureIte
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { Sfx3d } from '../audio/audioMap3d.ts';
-import { flames, mat, type Flame } from '../kit.ts';
+import { flameFactor, flames, mat, reducedMotion, type Flame } from '../kit.ts';
 import { glowPartsOf, setGlowLevel, type GlowPart } from '../room/glowParts.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { dartSpot, fadeStep, feedbackOf, tuneSeconds } from './usableFx.ts';
@@ -353,7 +353,7 @@ export function setupItemUse3d(h: ItemUse3dHooks) {
     setGlowLevel(l.glow, l.k);
     const night = h.night() ? 1 : 0.35;
     for (const f of l.fl) {
-      const flick = 0.88 + Math.sin(t * 11 + f.phase) * 0.08;
+      const flick = flameFactor(f.phase, t, reducedMotion());
       f.mesh.visible = l.k > 0.02;
       f.mesh.scale.set(l.k, l.k * flick * 1.08, l.k);
       if (f.light) f.light.intensity = f.base * flick * night * l.k;
