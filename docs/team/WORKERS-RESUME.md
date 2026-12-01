@@ -5,7 +5,7 @@ RULE: the game is 3D (docs/PLAN-3D.md). At startup relaunch only what is listed 
 UPDATE RULE: when you start or finish a worker, edit this file in the same turn.
 
 ## RUNNING
-PC manager (account 1), 1 Dec ~06:45. LIVE beb1541 (site + server SAVE 50). THE BUILD ORDER IS docs/PLAN-BUILD-ORDER.md (work it top down; questions in OWNER-DECISIONS 31-48). Running: (1) coder = items 1.1 + 1.2 safe load + storage care; (2) ui = item 1.9 phone bag overlap + clipped panels. After them: check, publish, ONE tester pass (new tavern screens, tutorial fix, 1.9 re-check), npm minor updates, then 1.3 onward.
+PC manager (account 1), 1 Dec ~06:50. LIVE bb30385 (site + server SAVE 50; check exit 0, 3239 tests): safe loading, phone panel fixes. BUILD ORDER = docs/PLAN-BUILD-ORDER.md. Running: (1) ONE tester RUN 3D-6 on live; (2) coder = 2.3 guide ending + 2.4 welcome back (shared lane); (3) ui = 1.3 save export/import + 1.4 WebGL message; (4) render coder = 1.5, 1.6, 1.8 memory + body.glb. After: check, commit, publish, npm minor updates, fix tester findings.
 FILING DUTY (owner): a study is done only when checked, filed as roadmap items, committed and pushed.
 
 ## STATE

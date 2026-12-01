@@ -1,6 +1,9 @@
 # STATUS: where we are in the roadmap (the manager rewrites this after EVERY batch; read it first)
 
-## NOW (1 Dec 2026 ~06:35, account 1). This section is current.
+## NOW (1 Dec 2026 ~06:50, account 1). This section is current.
+- LIVE: bb30385 site + server (SAVE 50): safe save loading + recovery screen, phone panel fixes. check exit 0 (3239 tests). Not yet seen by a tester: RUN 3D-6 is running. Build order: docs/PLAN-BUILD-ORDER.md.
+
+## EARLIER (1 Dec 2026 ~06:35, account 1). This section is current.
 - LIVE: beb1541 on pocketbarrel.com AND server (SAVE 50; DB backup pb-20261201-053119): K1 commission board + weekly cravings, tutorial dead end fixed, 3D item colours, 10 gear icons, deploy now keeps old assets 7 days. check exit 0 (3211 tests), site and health 200. The K1 slices 5+6 screens and these fixes are NOT yet seen by the tester.
 - Tester RUN 3D-5 done (FIXLIST top).
 - Running: coder safe save loading; ui phone bag overlap + clipping; planner docs/PLAN-BUILD-ORDER.md (then manager files it into ROADMAP).
