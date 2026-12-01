@@ -80,3 +80,6 @@ Onduidelijk: "candy-meubelwaarden" (WORKERS-RESUME OWNER OPEN) staat nergens uit
 52. Blokken krijgen een eigen vrije blokkenwereld (je realm, zoals /voxel.html maar opgeslagen en in het spel): op elke kant plaatsen, hoger dan 3, lopen en hoppen op blokken, een springknop; taverne en hotel blijven kamers met een deur (docs/PLAN-BLOCKS-CUBIC.md)? AANRADER: ja. LET OP: verandert de vaste regel "blokken alleen in kamers, max 3" (CLAUDE.md 5).
 53. Blokken IN de taverne/hotel: houden (max 3, als decor) of weghalen zodra de realm er is? AANRADER: voorlopig houden, beslissen na B1.
 54. Twee snelle verbeteringen nu al in de kamers: exacte blok-ghost (ook trappen) + betere blokgeluiden en barststadia? AANRADER: ja.
+
+## J. OPEN (1 dec avond): de mijn
+55. Owner: "de mijn moet anders, zonder hele blokken; werkt niet goed in isometrisch". AANRADER: GROTVLOEREN: open grotkamers met losse rotsen/ertsknollen op de vloer die je kapot slaat (de oude rotsmijn-regels newMineRun bestaan nog), lage donkere randen in plaats van hoge muren, de ladder naar beneden zit onder een rots, diepte per verdieping (+ lift 3.5). Alternatief B: zijaanzicht (2D doorsnede) alleen in de mijn. Graven in blokken komt in je eigen realm (B1).
