@@ -29,8 +29,11 @@ import { runTitle3d } from './title/title3d.ts';
 import { openGame3d } from './core/boot.ts';
 import { createCameraRig } from './core/cameraRig.ts';
 import { freeArea } from './core/freeArea.ts';
+import { FOLLOW_DEADZONE } from './core/isoCamera.ts';
 import { createHud } from './core/hud.ts';
 import { attachInput, type Screen } from './core/input.ts';
+import { defaultMode, MOVE_MODE_LABEL, type MoveMode, tapWalkOn } from './core/moveMode.ts';
+import { createStick3d } from './core/stick3d.ts';
 import { addLamps, createStage } from './core/stage.ts';
 import { prefixedStorage } from './core/storage3d.ts';
 import { setupBlockPlay3d } from './game/blockPlay3d.ts';
@@ -46,6 +49,7 @@ import { setupItemUse3d } from './game/itemUse3d.ts';
 import { setupRoom3d } from './game/room3d.ts';
 import { frameDt } from './game/frameClock.ts';
 import { setupTapForgive3d } from './game/tapForgive3d.ts';
+import { setupStickWalk3d } from './game/stickWalk3d.ts';
 import { setupCat3d } from './cat/cat3d.ts';
 import { flames, U } from './kit.ts';
 import { buildFarmWorld } from './outdoors/farmScene.ts';
@@ -418,13 +422,58 @@ async function start(): Promise<void> {
   if (game.notice) hud.toast(game.notice);
 
   // ---------- Input: a tap acts, a hold walks, a drag moves the view, two fingers zoom (fixed on touch; PC: right-drag or Z / C turns) ----------
+  // 3D STICK IN ROOMS (NOTES): moving is separate from acting. 'Move with' (Settings): Joystick = the floating stick (left part of a
+  // touch screen) and the keys move, a tap on empty floor only shows a ring; Tap = tap / hold the floor to walk (as before); Both =
+  // either. Not chosen: phone landscape Joystick, phone portrait and PC Both. WASD / arrows always move in rooms.
+  const touchFirst = matchMedia('(pointer: coarse)').matches;
+  let moveChosen: MoveMode | null = loadPrefs(storage3d).moveWith;
+  const moveMode = (): MoveMode => moveChosen ?? defaultMode(touchFirst, innerWidth, innerHeight);
+  /** The stick and the keys may move the avatar: a room in play mode, nothing open, not building or painting. */
+  const freeToMove = (): boolean => !mine.active && !crypt.active && panels.open === null && !hud.menu.isOpen && !build.busy && !paint.active;
   let holdCell = '';
   const walkTo = (s: Screen, ring: boolean): void => {
     const p = view.floorPoint(rayAt(s));
     if (!p) return;
+    // Joystick only: a tap on empty floor never walks (a ring shows where it landed); taps on things still walk there and use them.
+    if (!tapWalkOn(moveMode())) {
+      if (ring) me.mark(p);
+      return;
+    }
     walked = true;
     void api.walk(p).then((path) => path && me.follow(path, null, ring));
   };
+  const stick = createStick3d(stage.canvas, ui, {
+    mode: moveMode,
+    allowed: freeToMove,
+    tapWalk: (at) => {
+      holdCell = '';
+      walkTo(at, true);
+    },
+  });
+  const stickWalk = setupStickWalk3d({
+    api,
+    me,
+    camera: () => rig.camera,
+    room: () => view.room,
+    items: () => view.items,
+    stick: () => stick.vec,
+    enabled: freeToMove,
+    inRoom: () => !mine.active && !crypt.active,
+    moved: () => {
+      walked = true;
+      if (view.room.kind === 'lakeside') lake.walkedAway();
+    },
+  });
+  hud.menu.addSetting(
+    () => `Move with: ${MOVE_MODE_LABEL[moveMode()]}${moveChosen ? '' : ' (auto)'}`,
+    () => {
+      // Auto -> Joystick -> Tap -> Both -> Auto.
+      moveChosen = moveChosen === null ? 'joystick' : moveChosen === 'joystick' ? 'tap' : moveChosen === 'tap' ? 'both' : null;
+      savePrefs(storage3d, { ...loadPrefs(storage3d), moveWith: moveChosen });
+      stick.release();
+    },
+    'Joystick: left thumb (or WASD) moves, taps only act. Tap: tap the floor to walk. Both: either',
+  );
   /** Who owns the press now: the pour or building. */
   let owner: 'pour' | 'build' | 'lake' | 'blocks' | 'paint' | null = null;
   attachInput(stage.canvas, {
@@ -469,6 +518,7 @@ async function start(): Promise<void> {
       owner = null;
     },
     blocked: () => panels.open !== null,
+    own: (e) => stick.own(e),
     tap: (at) => {
       // A tap on the room with a panel open only closes the panel.
       if (panels.open !== null) return panels.close();
@@ -489,6 +539,8 @@ async function start(): Promise<void> {
       // A press on the pond never hold-walks (a tap casts); with a block selected a hold places a line.
       if (view.room.kind === 'lakeside' && lake.waterAt(view.groundPoint(rayAt(at)))) return;
       if (blocks.holdPlace(at)) return;
+      // Hold-to-walk only exists with tap-to-walk on (Tap or Both).
+      if (!tapWalkOn(moveMode())) return;
       const p = view.floorPoint(rayAt(at));
       if (!p) return;
       const cell = `${Math.floor(p.x / BUILD_CELL)}:${Math.floor(p.y / BUILD_CELL)}`;
@@ -513,7 +565,7 @@ async function start(): Promise<void> {
   });
 
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
-  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, cat, usables, paint, roomPanel, forgive } });
+  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, cat, usables, paint, roomPanel, forgive, stick, stickWalk } });
 
   // ---------- Frame loop ----------
   let last = performance.now();
@@ -524,12 +576,19 @@ async function start(): Promise<void> {
     last = now;
     t += dt;
     // In the mine its own scene and camera draw (mine/mine3d.ts); the room waits behind it.
+    if (mine.active || crypt.active) {
+      stick.frame();
+      stickWalk.update(now);
+    }
     if (mine.active) return mine.frame(dt, t);
     if (crypt.active) return crypt.frame(dt, t);
+    stick.frame();
+    stickWalk.update(now);
     me.update(dt, t);
     audio3d.frame(dt, me.c.walking, panels.open !== null);
     if (me.c.walking) walked = true;
-    rig.update(dt, me.c.walking && now >= followHoldUntil ? { x: me.c.root.position.x, z: me.c.root.position.z } : null);
+    // The follow slack shrinks on a narrow (portrait) screen, as in the runs: a stick walk sideways never leaves the avatar at the edge.
+    rig.update(dt, me.c.walking && now >= followHoldUntil ? { x: me.c.root.position.x, z: me.c.root.position.z } : null, FOLLOW_DEADZONE * Math.min(1, innerWidth / innerHeight));
     const g = rig.ground();
     places.current.update(dt, t, Math.atan2(g.x, g.z));
     build.update();
