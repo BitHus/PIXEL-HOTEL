@@ -5,10 +5,11 @@
 import * as THREE from 'three';
 import { BLOCK_CRACK_STAGES, type Room } from '@pixel-hotel/shared';
 import { hex, mat } from '../kit.ts';
-import { BLOCK_H, BLOCK_W, blockInstances, blockY, groupBy, groupByCrack, isTopOfStack, nextHealAt, type BlockInstance } from './blockLayout.ts';
+import { BLOCK_H, BLOCK_W, blockInstances, blockY, groupBy, isTopOfStack, nextHealAt, stairYaw, type BlockInstance } from './blockLayout.ts';
 import { blockLook, type BlockLook } from './blockLooks.ts';
 import { crackTexture, lookFaces } from './blockTextures.ts';
 import { roomTone } from './heightReads.ts';
+import { stairGeometry } from './stairGeo.ts';
 
 /** At most this many real point lights from light blocks (lanterns, lava glass); the rest only glow. Always in the scene (a light that
  * comes and goes would recompile every shader), unused ones at intensity 0. */
@@ -20,6 +21,11 @@ const MAX_TWINKLES = 128;
 
 const geo = new THREE.BoxGeometry(BLOCK_W, BLOCK_H, BLOCK_W);
 const crackGeo = new THREE.BoxGeometry(BLOCK_W + 0.012, BLOCK_H + 0.012, BLOCK_W + 0.012);
+// STYLE 7: stairs blocks share the look's materials on a stepped mesh (one instanced mesh per look + shape).
+const stairGeo = stairGeometry();
+const stairCrackGeo = stairGeometry(0.012);
+const STAIRS = '|stairs';
+const UP = new THREE.Vector3(0, 1, 0);
 const chipGeo = new THREE.BoxGeometry(0.09, 0.09, 0.09);
 const twinkleGeo = new THREE.OctahedronGeometry(0.05, 0);
 
@@ -64,7 +70,7 @@ interface Chip {
 export class BlockLayer3d {
   readonly group = new THREE.Group();
   private readonly ids = new Map<string, IdMesh>();
-  private readonly crackMeshes = new Map<number, IdMesh>();
+  private readonly crackMeshes = new Map<string, IdMesh>();
   private readonly lights: THREE.PointLight[] = [];
   private room: Room | null = null;
   private healAt: number | null = null;
@@ -72,6 +78,7 @@ export class BlockLayer3d {
   private readonly chips: Chip[] = [];
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
+  private readonly qTurn = new THREE.Quaternion();
   private readonly v = new THREE.Vector3();
   private readonly s = new THREE.Vector3();
   private readonly white = new THREE.Color(1, 1, 1);
@@ -102,14 +109,17 @@ export class BlockLayer3d {
     const list = blockInstances(room, now);
     const lookOf = new Map<string, BlockLook>();
     for (const b of list) if (!lookOf.has(b.id)) lookOf.set(b.id, blockLook(b.id));
-    const byLook = groupBy(list, (b) => lookOf.get(b.id)!.key);
+    const byLook = groupBy(list, (b) => lookOf.get(b.id)!.key + (b.stairs ? STAIRS : ''));
     const looks = new Map([...lookOf.values()].map((l) => [l.key, l]));
-    this.apply(this.ids, byLook, (key) => ({ geo, mat: materialsOf(looks.get(key)!), shadow: true }), true);
+    this.apply(this.ids, byLook, (key) => {
+      const stairs = key.endsWith(STAIRS);
+      return { geo: stairs ? stairGeo : geo, mat: materialsOf(looks.get(stairs ? key.slice(0, -STAIRS.length) : key)!), shadow: true };
+    }, true);
     this.sparkly = list.filter((b) => isTopOfStack(room, b) && ['twinkle', 'radiant'].includes(lookOf.get(b.id)!.rarity)).slice(0, MAX_TWINKLES);
     this.twinkle.count = this.sparkly.length;
-    this.apply(this.crackMeshes, groupByCrack(list), (stage) => ({
-      geo: crackGeo,
-      mat: new THREE.MeshBasicMaterial({ map: crackTexture(Math.min(BLOCK_CRACK_STAGES - 1, stage)), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
+    this.apply(this.crackMeshes, groupBy(list.filter((b) => b.crack > 0), (b) => `${b.crack}${b.stairs ? STAIRS : ''}`), (key) => ({
+      geo: key.endsWith(STAIRS) ? stairCrackGeo : crackGeo,
+      mat: new THREE.MeshBasicMaterial({ map: crackTexture(Math.min(BLOCK_CRACK_STAGES - 1, parseInt(key, 10))), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
       shadow: false,
     }));
     // Point lights for the first few light blocks.
@@ -173,7 +183,9 @@ export class BlockLayer3d {
   private write(mesh: THREE.InstancedMesh, i: number, b: BlockInstance, sy: number, sxz: number): void {
     this.v.set(b.c + 0.5, blockY(b.level) + (BLOCK_H * sy) / 2, b.r + 0.5);
     this.s.set(sxz, sy, sxz);
-    this.m.compose(this.v, this.q, this.s);
+    if (b.stairs) this.qTurn.setFromAxisAngle(UP, stairYaw(b.facing));
+    else this.qTurn.identity();
+    this.m.compose(this.v, this.qTurn, this.s);
     mesh.setMatrixAt(i, this.m);
   }
 

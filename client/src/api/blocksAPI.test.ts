@@ -52,6 +52,28 @@ describe('blocks through the GameAPI', () => {
     expect(await api.placeBlock(9, 2, 'dirt')).toMatchObject({ kind: 'placed' });
   });
 
+  it('STYLE 7: a stair rises away from the avatar (or the given facing); placing stairs on a stair turns it, nothing is used', async () => {
+    t = 1000;
+    const s0 = fresh();
+    const s = { ...applyChange(s0, { reason: 'debug', materials: { oak_stairs: 3 } }, 0)!, playerCreated: true };
+    const { api } = open(s);
+    await api.enterRoom(s.player.hotelRoomId);
+    // the avatar stands at the door (south): a stair north of it rises north (0)
+    const a = await api.placeBlock(9, 8, 'oak_stairs');
+    expect(a).toMatchObject({ kind: 'placed' });
+    if (a.kind !== 'placed') return;
+    expect(a.room.blocks['9,8']![0]).toMatchObject({ id: 'oak_stairs', facing: 0 });
+    const b = await api.placeBlock(8, 8, 'oak_stairs', 3);
+    expect(b.kind === 'placed' && b.room.blocks['8,8']![0]!.facing).toBe(3);
+    const turned = await api.placeBlock(9, 8, 'oak_stairs');
+    expect(turned.kind === 'placed' && turned.room.blocks['9,8']).toEqual([expect.objectContaining({ id: 'oak_stairs', facing: 1 })]);
+    expect((await api.getInventory()).materials.oak_stairs).toBe(1);
+    const again = await api.rotateBlock(9, 8);
+    expect(again.kind === 'placed' && again.room.blocks['9,8']![0]!.facing).toBe(2);
+    expect(await api.placeBlock(9, 8, 'dirt')).toEqual({ kind: 'refused', problem: 'stairs' });
+    expect(await api.rotateBlock(9, 7)).toEqual({ kind: 'refused', problem: 'no_block' });
+  });
+
   it('refuses the door zone, a taken cell, and a block that is not in the bag', async () => {
     t = 1000;
     const s = fresh();

@@ -74,7 +74,7 @@ Original names, art and assets only. Never copy Habbo, Travellers Rest or any ot
 - BLOCKS (BG5, ST1): Room.blocks = a foreground layer, a STACK of 1 to BLOCK_STACK_MAX (3, config) blocks per cell, bottom first (shared/data/blocks.json, items
   in the bag and hotbar). A block goes on top of the stack (cell problem 'stack_full' at the max); a punch hits and breaks only the TOP block; a plant needs a single
   bottom block ('stacked' otherwise). Never on the door zone, off the floor, on floor furniture, plants, or
-  under an avatar standing still. A stack blocks walking like one block (walkable heights are ST3): a block that would shut the door
+  under an avatar standing still. For guests and these refusals a stack is a wall; the PLAYER walks stacks as heights (ST3: a step of at most 1 level; STAIRS shape, STYLE 7 shared/src/stairs.ts: a stair on top = n - 0.5, rises toward its facing 0-3, nothing on top, tap a stair with stairs = turn): a block that would shut the door
   off from the middle or the counter's staff spot is refused. In hotel, shop and farm only (owner).
 - ROOM DROPS (owner 30 Nov, SAVE 46, shared/src/roomDrops.ts, NOTES ROOM DROPS): a broken block or harvested plant POPS its items on the floor (Room.drops, OB-8 drops.ts magnet); they fly into the bag near the avatar after DROP_PICKUP_DELAY_MS (bag full = they stay). Bag Drop button (GameAPI dropItem, stepper, a second ask for ranked or > DROP_CONFIRM_OVER): own drops wait DROP_OWNER_DELAY_MS 3 s. DROP_LIFE_MS 120 s, then back to the maker's bag (never deleted); ROOM_DROP_CAP 40 per room, more merge into the nearest same pile. Kill switch ROOM_DROPS_ENABLED; noDrop item flag (none yet).
 

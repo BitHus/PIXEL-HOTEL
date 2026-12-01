@@ -136,7 +136,7 @@ Original names, art and assets only. Never copy Habbo, Travellers Rest or any ot
 - BLOCKS (step BG5, owner's decisions): every buildable room (hotel, shop/tavern, farm; the
   lakeside stays unbuildable) has a foreground layer Room.blocks: a STACK of 1 to BLOCK_STACK_MAX (3, ST1) blocks per cell, bottom first
   ("col,row" -> [{ id, hits, hitAt }, ...]); a block is placed on top (refused 'stack_full' at the max), a punch breaks only the top block, a plant needs a single
-  bottom block ('stacked'), a stack blocks walking like one block (door and counter reachability unchanged; SAVE 32). Block types are data (shared/data/blocks.json: id, name,
+  bottom block ('stacked'), a stack blocks walking like one block for guests and the door/counter/seat refusals (SAVE 32); the PLAYER walks stacks as heights (ST3, NAV_STEP_MAX 1 level). STAIRS (STYLE 7, shared/src/stairs.ts, no SAVE bump): blocks.json shape 'stairs' (oak_stairs, plank_stairs; common, catalog) is one cell with two steps rising toward BlockCell.facing (0 north, 1 east, 2 south, 3 west; placed rising away from the avatar, GameAPI.placeBlock facing, rotateBlock; tapping a stair with stairs selected turns it); its walk level is n - 0.5 and its edges meet neighbours at n (facing side), n - 1 (back), n - 0.5 (sides), a step needs touching edges within 1 level, never diagonal; nothing goes on top (problem 'stairs'); it breaks and drops like any block. Block types are data (shared/data/blocks.json: id, name,
   hardness = hits to break, rank, baseValue, inCatalog, drops, seedId (`<id>_seed`, BG6), placeIn,
   icon); 10 starter blocks (dirt, clay, thatch, glass, planks, lantern block, stone, brick, mossy
   stone, cinder block), hardness 1 to 8. Blocks are items: they stack in Player.materials (group

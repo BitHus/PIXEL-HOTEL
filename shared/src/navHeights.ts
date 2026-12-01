@@ -9,6 +9,7 @@ import { fixedBlockers } from './farmLayout.ts';
 import { getFurnitureType, itemBlockers, type FurnitureLookup } from './furniture.ts';
 import { buildNavGrid, type NavGrid } from './nav.ts';
 import { blockStack, cellRectOf, plantList, type Room } from './room.ts';
+import { cellWalkLevel, topStair } from './stairs.ts';
 import type { FurnitureItem, Point, Rect } from './types.ts';
 
 /** The height level of a cell: the size of its block stack (0 = bare floor). */
@@ -26,12 +27,21 @@ export function walkBlockers(room: Room, items: readonly FurnitureItem[], types:
   return [...itemBlockers(items, room.id, types), ...fixedBlockers(room), ...plantList(room).map((p) => cellRectOf(p.c, p.r))];
 }
 
-/** The player's nav grid: blocks are walkable cells with a level. `extra` = more blockers (debug rects). */
+/** The player's nav grid: blocks are walkable cells with a level (STYLE 7: a stair on top = n - 0.5 plus its facing). `extra` = more blockers (debug rects). */
 export function buildWalkGrid(room: Room, items: readonly FurnitureItem[], extra: readonly Rect[] = [], types: FurnitureLookup = getFurnitureType): NavGrid {
   const grid = buildNavGrid(room, [...extra, ...walkBlockers(room, items, types)]);
   const level: number[] = [];
-  for (let r = 0; r < grid.rows; r++) for (let c = 0; c < grid.cols; c++) level.push(cellLevel(room, c, r));
-  return { ...grid, level };
+  const stair: number[] = [];
+  let anyStair = false;
+  for (let r = 0; r < grid.rows; r++) {
+    for (let c = 0; c < grid.cols; c++) {
+      const f = topStair(room, c, r);
+      if (f !== null) anyStair = true;
+      level.push(cellWalkLevel(room, c, r));
+      stair.push(f ?? -1);
+    }
+  }
+  return anyStair ? { ...grid, level, stair } : { ...grid, level };
 }
 
 /** How many px an avatar standing on a level is drawn higher (rendering only). */

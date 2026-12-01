@@ -35,6 +35,7 @@ const REFUSALS: Partial<Record<string, string>> = {
   needs_soil: 'This seed needs soil or a block that holds soil (dirt, rich soil).',
   too_many_plants: 'This room cannot hold more plants.',
   stack_full: 'The stack is as high as it goes.',
+  stairs: 'Nothing fits on top of stairs.',
   stacked: 'A plant needs a single block, not a stack.',
   taken: '',
 };
@@ -99,7 +100,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     room !== null &&
     selected !== null &&
     blockInCell(room, c, r) !== null &&
-    blockTapAction({ selectedId: selected, selectedIsSeed: isSeedId(selected), hasPlant: plantInCell(room, c, r) !== null, placeProblem: problemOf(c, r, standing()) }) === 'stack';
+    blockTapAction({ selectedId: selected, selectedIsSeed: isSeedId(selected), hasPlant: plantInCell(room, c, r) !== null, placeProblem: problemOf(c, r, standing()) }) !== 'punch';
 
   // ---------- One request (the 2D doBlock) ----------
   let spliceAsked: string | null = null;

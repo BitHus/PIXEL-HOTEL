@@ -77,7 +77,7 @@ K2 SEEDS AND THE BLOCK WORLD (before the one-world tutorial is built)
 - [x] Block world looks: height reads (shade per level, dark drop edges, weaker grid) (VS 2); depth haze (VS 17) (ui cloud 30 Nov, heightReads.ts; left: strong seams near cursor / while building, foot shade at walls beyond AO); Hand as the first quick slot + quiet empty slots (VS 9, 10) [OWNER: input change]; bag as a bottom drawer (VS 12).
 - [ ] Showpieces: pedestal, glass case, mannequin, sign letters with an info card (VS 18); room postcards on the Worlds cards (VS 19).
 - [ ] Fishing and pets: one last tap to land the fish, never lost for being slow (GA 4); your own pond shapes which fish bite (GA 5); a cat that now and then sniffs out a find, no care meters (GA 8). Any reach bonus is bigger at home than when visiting (GA 3).
-- [ ] IT: block shapes for every building block (slabs, stairs, posts, rails, roofs) and doors, hatches, windows (IT 1, 3). Our counts: 119 furniture (only 14 do something), 22 blocks (no shapes, none act), 44 clothes.
+- [ ] IT: block shapes for every building block (STAIRS done 1 Dec, STYLE 7: oak + plank stairs; slabs, posts, rails, roofs open) and doors, hatches, windows (IT 1, 3). Our counts: 119 furniture (only 14 do something), 22 blocks (no shapes, none act), 44 clothes.
 - [ ] IT: storage chests and seed drawers BEFORE item numbers grow (IT 4); curio cabinet and catch boards (IT 5); item card that shows what a thing is made from and used in (IT 7); first sound and light blocks (IT 8); new wear slots: aprons, boots, back (IT 9).
 
 K3 RUNS WITH A GOAL

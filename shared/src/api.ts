@@ -384,9 +384,13 @@ export interface GameAPI {
   paintFloor(roomId: number, from: { c: number; r: number }, to: { c: number; r: number }, id: string): Promise<Room | null>;
   /**
    * Puts a block from the bag into a cell of the current room (step BG5). Only the room's owner;
-   * a cell beyond BLOCK_REACH answers 'walk' with the path to a spot near it.
+   * a cell beyond BLOCK_REACH answers 'walk' with the path to a spot near it. STYLE 7: a STAIRS block takes `facing` (0 north, 1 east,
+   * 2 south, 3 west = the side it rises toward); without it, it rises away from the avatar. Placing a stairs block on a stair TURNS that
+   * stair instead (rotateBlock; nothing is used).
    */
-  placeBlock(c: number, r: number, blockId: string): Promise<BlockResult>;
+  placeBlock(c: number, r: number, blockId: string, facing?: number): Promise<BlockResult>;
+  /** STYLE 7: turns the stair on top of a cell one step clockwise (free). 'placed' with the room, or refused ('no_block', 'reach' = walk). */
+  rotateBlock(c: number, r: number): Promise<BlockResult>;
   /** One punch at the block in a cell (cooldown BLOCK_HIT_COOLDOWN_MS; the last hit breaks it). */
   hitBlock(c: number, r: number): Promise<BlockResult>;
   /** Buys blocks from the Catalog into the bag. Null = not sold or not enough gold. */

@@ -12,4 +12,8 @@ describe('blockTapAction (ST2)', () => {
     expect(blockTapAction({ ...base, placeProblem: 'stack_full' })).toBe('punch');
     expect(blockTapAction({ ...base, placeProblem: 'avatar' })).toBe('punch');
   });
+  it('STYLE 7: a stairs block selected on a stair turns it; any other block punches it', () => {
+    expect(blockTapAction({ ...base, selectedId: 'oak_stairs', placeProblem: 'stairs' })).toBe('turn');
+    expect(blockTapAction({ ...base, selectedId: 'dirt', placeProblem: 'stairs' })).toBe('punch');
+  });
 });

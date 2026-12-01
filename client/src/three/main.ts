@@ -59,6 +59,7 @@ import { flameFactor, flames, reducedMotion, U } from './kit.ts';
 import { buildFarmWorld } from './outdoors/farmScene.ts';
 import { buildLakeWorld } from './outdoors/lakeScene.ts';
 import { ARRIVAL_MAX_ZOOM, arrivalPoints } from './outdoors/arrivalView.ts';
+import { groundY } from './blocks/blockLayout.ts';
 import { OwnAvatar3d } from './people/ownAvatar.ts';
 import { RoomView3d } from './room/roomView.ts';
 import { setupTavernLife3d } from './tavern/tavernLife3d.ts';
@@ -107,6 +108,7 @@ async function start(): Promise<void> {
   });
   const self = avatars[0];
   const me = new OwnAvatar3d(stage.scene, self!.look, { x: self!.x, y: self!.y });
+  me.ground = (p) => groundY(view.room, p); // ST3 / STYLE 7: up block stacks and stair ramps
   const rig = createCameraRig({ x: room.w / U / 2, z: room.h / U / 2 });
   /** FIRST VIEW: until the first walk the furniture stays framed in the free area (core/freeArea.ts: under the top bar, above the hotbar, clear of the corner stack). */
   let walked = false;

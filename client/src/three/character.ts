@@ -39,6 +39,8 @@ export class Character {
   private walkMix = 0;
   private state: BodyState = 'idle';
   private seatY = DEFAULT_SEAT_Y;
+  /** ST3 / STYLE 7: the ground height under the figure (world units; block stacks and stair ramps). The owner eases it; 0 = the floor. */
+  groundY = 0;
   private gest: Gesture | null = null;
   private gestUntil = Infinity;
   /** When the gesture started (the frame clock), for the one-shot actions. */
@@ -173,7 +175,7 @@ export class Character {
   }
 
   private place(): void {
-    this.root.position.set(this.pos.x / U, 0, this.pos.y / U);
+    this.root.position.set(this.pos.x / U, this.groundY, this.pos.y / U);
   }
 
   update(dt: number, t: number): void {

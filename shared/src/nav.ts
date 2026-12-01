@@ -10,6 +10,7 @@
 
 import { NAV_CELL, NAV_STEP_MAX } from './config.ts';
 import { MinHeap } from './minHeap.ts';
+import { stepOk } from './stairs.ts';
 import { rectInsideFloor, rectsOverlap, type Room } from './room.ts';
 import type { Point, Rect } from './types.ts';
 
@@ -25,6 +26,16 @@ export interface NavGrid {
    * neighbour cells needs a level difference of at most NAV_STEP_MAX, so a stack of 1, 2, 3 blocks is a stair.
    */
   level?: number[];
+  /**
+   * STYLE 7: the stair facing of every cell (row-major; -1 = no stair on top; stairs.ts). Missing = no stairs. A stair cell's level is
+   * n - 0.5; its edges meet neighbours at n (facing side), n - 1 (back) and n - 0.5 (sides); stairs are never entered diagonally.
+   */
+  stair?: number[];
+}
+
+/** STYLE 7: the stair facing of cell index i (-1 = none). */
+export function stairOf(grid: NavGrid, i: number): number {
+  return grid.stair?.[i] ?? -1;
 }
 
 /** ST3: the level of cell index i (0 when the grid is flat). */
@@ -32,9 +43,15 @@ export function levelOf(grid: NavGrid, i: number): number {
   return grid.level?.[i] ?? 0;
 }
 
-/** ST3: true if an avatar can step from cell index a to its neighbour b (at most NAV_STEP_MAX levels up or down). */
+/**
+ * ST3: true if an avatar can step from cell index a to its neighbour b (at most NAV_STEP_MAX levels up or down). STYLE 7: with a
+ * stair on either cell the touching EDGES are compared (stairs.ts stepOk); A* (neighbours) never steps diagonally onto or off a stair.
+ */
 export function canStep(grid: NavGrid, a: number, b: number): boolean {
-  return Math.abs(levelOf(grid, a) - levelOf(grid, b)) <= NAV_STEP_MAX;
+  if (!grid.stair) return Math.abs(levelOf(grid, a) - levelOf(grid, b)) <= NAV_STEP_MAX;
+  const ca = a % grid.cols;
+  const cb = b % grid.cols;
+  return stepOk(levelOf(grid, a), stairOf(grid, a), levelOf(grid, b), stairOf(grid, b), cb - ca, (b - cb) / grid.cols - (a - ca) / grid.cols);
 }
 
 /** Grows a rectangle by r on every side. */
@@ -141,6 +158,8 @@ function neighbours(grid: NavGrid, i: number, dropFrom = -1): number[] {
     const n = (r + dr) * grid.cols + c + dc;
     if (dc !== 0 && dr !== 0) {
       if (!isCellFree(grid, c + dc, r) || !isCellFree(grid, c, r + dr)) continue;
+      if (stairOf(grid, i) >= 0 || stairOf(grid, n) >= 0) continue; // STYLE 7: stairs are walked straight
+
       const sa = r * grid.cols + c + dc;
       const sb = (r + dr) * grid.cols + c;
       if (!(ok(i, sa) && canStep(grid, sa, n) && ok(i, sb) && canStep(grid, sb, n))) continue;

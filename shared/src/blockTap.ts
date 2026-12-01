@@ -3,8 +3,10 @@
 // (the client starts a hold hit), and with no block selected a tap punches as before. Pure; the client feeds what it knows.
 
 import type { BlockProblem } from './blocks.ts';
+import { isStairsId } from './stairs.ts';
 
-export type BlockTapAction = 'stack' | 'punch';
+/** STYLE 7: 'turn' = a stairs block is selected and the cell's top is a stair: the tap turns that stair (GameAPI.placeBlock does it). */
+export type BlockTapAction = 'stack' | 'punch' | 'turn';
 
 export interface BlockTapInput {
   /** The hotbar block (or seed) id, or null. */
@@ -18,5 +20,6 @@ export interface BlockTapInput {
 /** A tap on a cell that holds a block or a plant. */
 export function blockTapAction(a: BlockTapInput): BlockTapAction {
   if (a.hasPlant || a.selectedId === null || a.selectedIsSeed) return 'punch';
+  if (a.placeProblem === 'stairs' && isStairsId(a.selectedId)) return 'turn';
   return a.placeProblem === null ? 'stack' : 'punch';
 }
