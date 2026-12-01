@@ -55,6 +55,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     refresh(run) {
       const p = run.player;
       depth.textContent = `Mine depth ${run.floor}`;
+      arrow.title = run.dig?.cave ? 'The ladder down is this way' : 'The portal is this way';
       hpFill.style.width = `${Math.max(0, Math.min(1, p.hp / p.maxHp)) * 100}%`;
       hpBar.classList.toggle('low', p.hp <= p.maxHp * 0.3);
       hpText.textContent = `${Math.max(0, p.hp)} / ${p.maxHp}`;

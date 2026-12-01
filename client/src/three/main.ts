@@ -16,6 +16,7 @@ import { findSlowScale } from '../ui/findMoment.ts';
 import '../ui/stashPanel.css';
 import * as THREE from 'three';
 import { BUILD_CELL, MINE_UNLOCK_LEVEL, type FurnitureItem, type Room } from '@pixel-hotel/shared';
+import { caveMineDebug, setCaveMineDebug } from '../api/caveDebug.ts';
 import { loadPrefs, savePrefs } from '../api/prefs.ts';
 import { browserStorage } from '../api/saveStorage.ts';
 import { createGainPopups } from '../ui/gainPopups.ts';
@@ -379,6 +380,7 @@ async function start(): Promise<void> {
   const mine = setupMine3d({
     api, ui, stage, me, toast: hud.toast, popups,
     sfx: (n) => audio3d.sfx(n),
+    block: (kind, id, progress) => audio3d.block(kind === 'hit' ? 'cracked' : 'broken', { id, progress }),
     backTo: () => (view.room.kind === 'shop' ? 'tavern' : view.room.kind === 'hotel' ? 'room' : view.room.kind),
     entered: () => audio3d.setPlace('mine'),
     done: async () => {
@@ -443,6 +445,8 @@ async function start(): Promise<void> {
   hud.showOpenSign(view.room.kind === 'shop');
   audio3d.setPlace(view.room.kind);
   audio3d.mountSettings(hud.menu.group('Sound'), hud.menu.group('Effects'));
+  // MINE CAVES slice 2: a Debug toggle; the next mine visit is a cave floor while the live flag (MINE_CAVES_ENABLED) stays off.
+  hud.menu.addSetting(() => `Start cave mine: ${caveMineDebug() ? 'on' : 'off'}`, () => setCaveMineDebug(!caveMineDebug()), 'Test: the next mine visit is a cave floor', 'Debug');
   if (game.notice) hud.toast(game.notice);
   api.onSaveTrouble(hud.toast); // SAFE LOAD: a write that fails is told once
 

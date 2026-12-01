@@ -55,3 +55,93 @@ export function diggableCell(run: DungeonRun, cell: number | null, seen: Readonl
   const k = run.dig?.kinds[cell];
   return k && k !== 'bedrock' ? cell : null;
 }
+
+// ---------- MINE CAVES (slice 2): cave floors draw low rims, rock nodes and the ladder; all pure ----------
+
+/** Height of a cave rim (the bedrock lip round the floor, world units) and the chunk size (cells) the rims are merged in. */
+export const RIM_H = 0.3;
+export const RIM_CHUNK = 8;
+
+/** True for a cave floor (caveGen.ts): rims, nodes on open floor, a ladder instead of the portal. */
+export function isCaveRun(run: DungeonRun): boolean {
+  return run.dig?.cave === true;
+}
+
+/** A small stable hash of a cell (0 .. 1), salted: the yaw, scale and height of a node never change while it stands. */
+export function cellHash(cell: number, salt = 0): number {
+  let h = (Math.imul(cell + 1, 2654435761) ^ Math.imul(salt + 1, 1597334677)) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 3266489917) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/** The look of one node: hashed yaw (rad), scale (0.9..1.1) and rock height (world units, 0.45..0.6). */
+export function nodeLook(cell: number): { yaw: number; scale: number; h: number } {
+  return { yaw: cellHash(cell, 1) * Math.PI * 2, scale: 0.9 + cellHash(cell, 2) * 0.2, h: 0.45 + cellHash(cell, 3) * 0.15 };
+}
+
+/** The seen bedrock cells that touch (8 neighbours) a cave cell, floor or node: the rim lips. Cells are in seen order. */
+export function rimCells(run: DungeonRun, seen: ReadonlySet<number>): number[] {
+  const kinds = run.dig?.kinds ?? [];
+  const { cols, rows } = run.map;
+  const out: number[] = [];
+  for (const cell of seen) {
+    if (kinds[cell] !== 'bedrock') continue;
+    const c = cell % cols;
+    const r = Math.floor(cell / cols);
+    let touches = false;
+    for (let dr = -1; dr <= 1 && !touches; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        const cc = c + dc;
+        const rr = r + dr;
+        if ((dc === 0 && dr === 0) || cc < 0 || rr < 0 || cc >= cols || rr >= rows) continue;
+        if (kinds[rr * cols + cc] !== 'bedrock') {
+          touches = true;
+          break;
+        }
+      }
+    }
+    if (touches) out.push(cell);
+  }
+  return out;
+}
+
+/** The seen NODE cells of a cave floor by kind (rocks and ore standing on floor; never bedrock). */
+export function nodeCells(run: DungeonRun, seen: ReadonlySet<number>): Map<MineBlockId, number[]> {
+  const out = new Map<MineBlockId, number[]>();
+  const kinds = run.dig?.kinds ?? [];
+  for (const cell of seen) {
+    const k = kinds[cell];
+    if (!k || k === 'bedrock') continue;
+    let list = out.get(k);
+    if (!list) out.set(k, (list = []));
+    list.push(cell);
+  }
+  return out;
+}
+
+/** The seen cells that get a floor tile on a cave floor: open floor and the floor under a node (everything but bedrock). */
+export function caveFloorCells(run: DungeonRun, seen: ReadonlySet<number>): number[] {
+  const kinds = run.dig?.kinds ?? [];
+  const out: number[] = [];
+  for (const cell of seen) if (kinds[cell] !== 'bedrock' && cell >= 0 && cell < kinds.length) out.push(cell);
+  return out;
+}
+
+/** How many nodes of each kind a cave floor starts with (the instanced meshes' sizes; bedrock is the rim, not a node). */
+export function nodeCounts(run: DungeonRun): Map<MineBlockId, number> {
+  const out = kindCounts(run);
+  out.delete('bedrock');
+  return out;
+}
+
+/** The merge chunk (RIM_CHUNK x RIM_CHUNK cells) a cell lies in, as one integer key. */
+export function rimChunkOf(cell: number, cols: number): number {
+  return Math.floor(Math.floor(cell / cols) / RIM_CHUNK) * 1000 + Math.floor((cell % cols) / RIM_CHUNK);
+}
+
+/** True when the ladder of a cave floor is open (its rock is broken): the ladder shows. */
+export function ladderOpen(run: DungeonRun): boolean {
+  const d = run.dig;
+  return !!d?.cave && d.ladder != null && !d.kinds[d.ladder];
+}

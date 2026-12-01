@@ -1,14 +1,17 @@
 // 3D dig mine map: the cave of a run (DungeonRun.map + run.dig) as INSTANCED blocks, one InstancedMesh per kind with the data-driven
 // look (mineLooks.ts, the room blocks' textures), floor tiles, crack overlays per stage, the rare-block glint, cave-in tiles (the crack
 // tell, the rubble), the portal arch and the cave lights (mineCaves.json light hint). Only seen cells are drawn (the rest stays black).
-// Walls between the avatar and the camera are drawn low. Draws only: the rules are in shared/.
+// Walls between the avatar and the camera are drawn low. MINE CAVES (slice 2, run.dig.cave): a CAVE MODE: floor on floor and node cells,
+// low dark rims round the floor (merged per chunk), nodes = low rocks / ore / crystals (caveNodes.ts), the LADDER instead of the portal,
+// a glint on the ladder rock while the hint is on, a warm pool of light at the avatar. Draws only: the rules are in shared/.
 import * as THREE from 'three';
-import { DIG_COLS, DIG_ROWS, digHitProgress, getMineBlock, getMineCave, glintingCells, type DungeonRun, type MineBlockId } from '@pixel-hotel/shared';
+import { DIG_COLS, DIG_ROWS, digHitProgress, getMineBlock, getMineCave, glintingCells, runLadderHint, type DungeonRun, type MineBlockId } from '@pixel-hotel/shared';
 import { crackTexture, lookFaces } from '../blocks/blockTextures.ts';
 import type { BlockLook } from '../blocks/blockLooks.ts';
 import { rampShade } from '../core/ramps.ts';
 import { hex, mat, pixelTexture } from '../kit.ts';
-import { CUT_H, cutsView, kindCounts, seenCells, WALL_H } from './mineLayout.ts';
+import { buildLadder, buildPool, buildRimChunk, nodeGeometry, nodeMaterial, type LadderLook } from './caveNodes.ts';
+import { CUT_H, caveFloorCells, cutsView, isCaveRun, kindCounts, ladderOpen, nodeCells, nodeCounts, nodeLook, rimCells, rimChunkOf, seenCells, WALL_H } from './mineLayout.ts';
 import { caveLightLook, mineBlockLook } from './mineLooks.ts';
 
 /** Real point lights for the caves near the avatar (always in the scene, unused at 0: no shader recompiles). */
@@ -23,6 +26,9 @@ const tileGeo = new THREE.BoxGeometry(1, 0.06, 1).translate(0, -0.06, 0);
 const glintGeo = new THREE.OctahedronGeometry(0.12, 0);
 const tellGeo = new THREE.PlaneGeometry(0.92, 0.92).rotateX(-Math.PI / 2);
 const rubbleGeo = new THREE.DodecahedronGeometry(0.22, 0);
+const UP = new THREE.Vector3(0, 1, 0);
+/** Seconds the ladder takes to pop in. */
+const LADDER_POP_S = 0.45;
 
 /** A colour lighter (k > 0) or darker (k < 0) as a whole ramp step (core/ramps.ts), as a CSS hex. */
 const tone = rampShade;
@@ -119,6 +125,13 @@ export class MineMap3d {
   private readonly portalLight: THREE.PointLight;
   private readonly portalRing: THREE.Mesh;
   private caves: { x: number; z: number; color: string; intensity: number; range: number }[] = [];
+  // MINE CAVES: cave mode state.
+  private cave = false;
+  private readonly rims = new Map<number, { mesh: THREE.Mesh | null; n: number }>();
+  private readonly ladder: LadderLook = buildLadder();
+  private readonly pool = buildPool();
+  /** Seconds since the ladder was revealed (null = not shown yet); it pops in over LADDER_POP_S. */
+  private ladderAge: number | null = null;
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
   private readonly v = new THREE.Vector3();
@@ -178,14 +191,30 @@ export class MineMap3d {
     this.portal.add(arch, disc, this.portalRing, this.portalLight);
     this.portal.visible = false;
     this.group.add(this.portal);
+    this.group.add(this.ladder.group, this.pool);
+    this.pool.visible = false;
   }
 
   /** A new floor (enter, deeper): the kind meshes are sized to it, the caves' lights and the portal are placed. */
   setFloor(run: DungeonRun): void {
     for (const k of this.kinds.values()) this.group.remove(k.mesh);
     this.kinds.clear();
-    for (const [id, n] of kindCounts(run)) {
-      const mesh = instanced(blockGeo, lookMaterials(mineBlockLook(id)), n);
+    for (const r of this.rims.values()) {
+      if (r.mesh) {
+        this.group.remove(r.mesh);
+        r.mesh.geometry.dispose();
+      }
+    }
+    this.rims.clear();
+    this.cave = isCaveRun(run);
+    this.pool.visible = this.cave;
+    this.ladder.parts.visible = false;
+    this.ladder.light.intensity = 0;
+    this.ladderAge = null;
+    this.ladderFresh = false;
+    for (const [id, n] of this.cave ? nodeCounts(run) : kindCounts(run)) {
+      const look = mineBlockLook(id);
+      const mesh = this.cave ? instanced(nodeGeometry(id, look), nodeMaterial(id, look), n) : instanced(blockGeo, lookMaterials(look), n);
       for (let i = 0; i < n; i++) mesh.setColorAt(i, this.white);
       mesh.userData.kind = id;
       this.kinds.set(id, { mesh, cells: [] });
@@ -197,6 +226,7 @@ export class MineMap3d {
       return room && look ? [{ x: room.x + room.w / 2, z: room.y + room.h / 2, color: hex(look.color), intensity: look.intensity, range: look.range }] : [];
     });
     this.portal.position.set(run.map.exit.c + 0.5, 0, run.map.exit.r + 0.5);
+    this.ladder.group.position.set(run.map.exit.c + 0.5, 0, run.map.exit.r + 0.5);
     this.key = '';
     this.cutKey = '';
   }
@@ -212,24 +242,42 @@ export class MineMap3d {
     if (key === this.key && cutKey === this.cutKey) return;
     this.key = key;
     this.cutKey = cutKey;
-    const { solid, open } = seenCells(run, seen);
     const cols = run.map.cols;
-    for (const [id, k] of this.kinds) {
-      k.cells = solid.get(id) ?? [];
-      k.cells.forEach((cell, i) => this.place(k.mesh, i, cell, cols, cutsView(cell % cols, Math.floor(cell / cols), avatar.x, avatar.z, g) ? CUT_H : WALL_H));
-      k.mesh.count = k.cells.length;
-      k.mesh.instanceMatrix.needsUpdate = true;
+    const cave = this.cave;
+    const kinds = run.dig?.kinds ?? [];
+    let open: number[];
+    if (cave) {
+      // CAVE MODE: nodes (low rocks, hashed yaw / scale), floor under every non-bedrock cell, rims merged per chunk.
+      const nodes = nodeCells(run, seen);
+      for (const [id, k] of this.kinds) {
+        k.cells = nodes.get(id) ?? [];
+        k.cells.forEach((cell, i) => this.placeNode(k.mesh, i, cell, cols, 1));
+        k.mesh.count = k.cells.length;
+        k.mesh.instanceMatrix.needsUpdate = true;
+      }
+      open = caveFloorCells(run, seen);
+      this.updateRims(run, seen);
+    } else {
+      const sc = seenCells(run, seen);
+      open = sc.open;
+      for (const [id, k] of this.kinds) {
+        k.cells = sc.solid.get(id) ?? [];
+        k.cells.forEach((cell, i) => this.place(k.mesh, i, cell, cols, cutsView(cell % cols, Math.floor(cell / cols), avatar.x, avatar.z, g) ? CUT_H : WALL_H));
+        k.mesh.count = k.cells.length;
+        k.mesh.instanceMatrix.needsUpdate = true;
+      }
     }
     // Dug floor: darker where rock stands next to it (soft ambient occlusion at the foot of the walls), a little tone per cell.
-    const kinds = run.dig?.kinds ?? [];
+    // (A cave floor: only the bedrock rim darkens it; nodes are small.)
+    const wallAt = (i: number): boolean => (cave ? kinds[i] === 'bedrock' : !!kinds[i]);
     open.forEach((cell, i) => {
       this.place(this.floor, i, cell, cols, 1);
       const c = cell % cols;
       let walls = 0;
-      if (c > 0 && kinds[cell - 1]) walls++;
-      if (c < cols - 1 && kinds[cell + 1]) walls++;
-      if (kinds[cell - cols]) walls++;
-      if (kinds[cell + cols]) walls++;
+      if (c > 0 && wallAt(cell - 1)) walls++;
+      if (c < cols - 1 && wallAt(cell + 1)) walls++;
+      if (wallAt(cell - cols)) walls++;
+      if (wallAt(cell + cols)) walls++;
       this.floor.setColorAt(i, this.tint.setScalar((0.95 + ((cell * 7) % 5) * 0.025) * (1 - walls * 0.13)));
     });
     if (this.floor.instanceColor) this.floor.instanceColor.needsUpdate = true;
@@ -247,7 +295,7 @@ export class MineMap3d {
     byStage.forEach((cells, i) => {
       const mesh = this.cracks[i]!;
       const list = cells.slice(0, 64);
-      list.forEach((cell, j) => this.place(mesh, j, cell, cols, cutsView(cell % cols, Math.floor(cell / cols), avatar.x, avatar.z, g) ? CUT_H : WALL_H));
+      list.forEach((cell, j) => (cave ? this.placeCrack(mesh, j, cell, cols) : this.place(mesh, j, cell, cols, cutsView(cell % cols, Math.floor(cell / cols), avatar.x, avatar.z, g) ? CUT_H : WALL_H)));
       mesh.count = list.length;
       mesh.instanceMatrix.needsUpdate = true;
     });
@@ -264,7 +312,59 @@ export class MineMap3d {
     }
     this.rubble.count = n;
     this.rubble.instanceMatrix.needsUpdate = true;
-    this.portal.visible = seen.has(run.map.exit.r * cols + run.map.exit.c);
+    this.portal.visible = !cave && seen.has(run.map.exit.r * cols + run.map.exit.c);
+    // The ladder: shown once its rock is broken (it pops in on the first frame it is open; a resumed visit shows it at once).
+    const open2 = cave && ladderOpen(run) && seen.has(run.map.exit.r * cols + run.map.exit.c);
+    if (open2 && this.ladderAge === null) {
+      this.ladderAge = this.ladderFresh ? 0 : LADDER_POP_S;
+      this.ladderFresh = false;
+    }
+    this.ladder.parts.visible = open2;
+  }
+
+  /** Cave mode: the rim lips of the seen bedrock, one merged mesh per RIM_CHUNK x RIM_CHUNK chunk (rebuilt only when its count grew). */
+  private updateRims(run: DungeonRun, seen: ReadonlySet<number>): void {
+    const cols = run.map.cols;
+    const by = new Map<number, number[]>();
+    for (const cell of rimCells(run, seen)) {
+      const key = rimChunkOf(cell, cols);
+      let list = by.get(key);
+      if (!list) by.set(key, (list = []));
+      list.push(cell);
+    }
+    for (const [key, cells] of by) {
+      const old = this.rims.get(key);
+      if (old && old.n === cells.length) continue;
+      if (old?.mesh) {
+        this.group.remove(old.mesh);
+        old.mesh.geometry.dispose();
+      }
+      this.rims.set(key, { mesh: buildRimChunk(cells, cols, this.group), n: cells.length });
+    }
+  }
+
+  /** The ladder rock broke just now (event ladder_found): the ladder pops in with a soft light. */
+  revealLadder(): void {
+    this.ladderFresh = true;
+    if (this.ladder.parts.visible) this.ladderAge = 0;
+  }
+  private ladderFresh = false;
+
+  /** A node: hashed yaw and scale, hashed rock height (nodeLook); sq squashes it (the punch); crystals are taller (their geometry). */
+  private placeNode(mesh: THREE.InstancedMesh, i: number, cell: number, cols: number, sq: number): void {
+    const n = nodeLook(cell);
+    this.v.set((cell % cols) + 0.5, 0, Math.floor(cell / cols) + 0.5);
+    this.q.setFromAxisAngle(UP, n.yaw);
+    this.s.set(n.scale * (1 + (1 - sq) * 0.6), n.h * sq, n.scale * (1 + (1 - sq) * 0.6));
+    this.m.compose(this.v, this.q, this.s);
+    mesh.setMatrixAt(i, this.m);
+    this.q.identity();
+  }
+
+  /** A crack overlay over a node: the box scaled to the rock. */
+  private placeCrack(mesh: THREE.InstancedMesh, i: number, cell: number, cols: number): void {
+    const n = nodeLook(cell);
+    this.place(mesh, i, cell, cols, n.h * 1.1, 0.86);
   }
 
   private place(mesh: THREE.InstancedMesh, i: number, cell: number, cols: number, h: number, sxz = 1): void {
@@ -299,8 +399,11 @@ export class MineMap3d {
       if (k && i >= 0) {
         const f = Math.min(1, next / 140);
         const sq = 1 - Math.sin(f * Math.PI) * 0.08;
-        const cut = cutsView(cell % cols, Math.floor(cell / cols), this.lastAvatar.x, this.lastAvatar.z, this.lastG);
-        this.place(k.mesh, i, cell, cols, (cut ? CUT_H : WALL_H) * sq, 1 + (1 - sq) * 0.6);
+        if (this.cave) this.placeNode(k.mesh, i, cell, cols, sq);
+        else {
+          const cut = cutsView(cell % cols, Math.floor(cell / cols), this.lastAvatar.x, this.lastAvatar.z, this.lastG);
+          this.place(k.mesh, i, cell, cols, (cut ? CUT_H : WALL_H) * sq, 1 + (1 - sq) * 0.6);
+        }
         k.mesh.setColorAt(i, next < 70 ? this.flash : this.white);
         k.mesh.instanceMatrix.needsUpdate = true;
         if (k.mesh.instanceColor) k.mesh.instanceColor.needsUpdate = true;
@@ -309,12 +412,23 @@ export class MineMap3d {
       else this.punches.set(cell, next);
     }
     // The rare blocks near the avatar glint (the Ore sense radius is in the rule).
-    const glint = glintingCells(run).filter((c) => this.seen.has(c)).slice(0, MAX_GLINTS);
+    const glint = glintingCells(run).filter((c) => this.seen.has(c)).slice(0, MAX_GLINTS - 1);
+    // MINE CAVES: while the ladder hint is on, the ladder rock glints too (bigger, slower), until it breaks.
+    let ladderGlint = -1;
+    if (this.cave && run.dig?.ladder != null) {
+      const hint = runLadderHint(run);
+      const lc = run.dig.ladder;
+      if (hint?.showArrow && run.dig.kinds[lc] && this.seen.has(lc)) {
+        ladderGlint = lc;
+        glint.push(lc);
+      }
+    }
     glint.forEach((cell, i) => {
-      const tw = 0.5 + 0.5 * Math.sin(t * 5 + cell);
-      this.v.set((cell % cols) + 0.3 + 0.4 * ((cell * 7) % 3) / 2, WALL_H + 0.08 + tw * 0.08, Math.floor(cell / cols) + 0.7);
+      const tw = 0.5 + 0.5 * Math.sin(t * (cell === ladderGlint ? 3 : 5) + cell);
+      const top = this.cave ? nodeLook(cell).h * 1.05 : WALL_H;
+      this.v.set((cell % cols) + 0.3 + 0.4 * ((cell * 7) % 3) / 2, top + 0.08 + tw * 0.08, Math.floor(cell / cols) + 0.7);
       this.q.setFromAxisAngle(this.v.clone().set(0, 1, 0), t * 2 + cell);
-      this.s.setScalar(0.4 + tw * 0.9);
+      this.s.setScalar((0.4 + tw * 0.9) * (cell === ladderGlint ? 1.5 : 1));
       this.m.compose(this.v, this.q, this.s);
       this.glints.setMatrixAt(i, this.m);
     });
@@ -331,6 +445,18 @@ export class MineMap3d {
     });
     this.tells.count = cracking.length;
     this.tells.instanceMatrix.needsUpdate = true;
+    // The ladder pops in (scale and light), the warm pool follows the avatar.
+    if (this.cave) {
+      this.pool.position.set(avatar.x, 0.01, avatar.z);
+      this.pool.scale.setScalar(5.2 + Math.sin(t * 1.3) * 0.15);
+      if (this.ladderAge !== null && this.ladder.parts.visible) {
+        this.ladderAge = Math.min(LADDER_POP_S, this.ladderAge + dtS);
+        const k = this.ladderAge / LADDER_POP_S;
+        const e = 1 - (1 - k) * (1 - k);
+        this.ladder.parts.scale.set(1, 0.3 + 0.7 * e, 1);
+        this.ladder.light.intensity = 2.6 * e * (0.93 + 0.07 * Math.sin(t * 4));
+      } else this.ladder.light.intensity = 0;
+    }
     // The portal hums: brighter and faster the nearer the avatar is.
     const pulse = 0.5 + 0.5 * Math.sin(t * (2 + near * 4));
     this.portalGlow.emissiveIntensity = 1.2 + pulse * (0.6 + near);
@@ -350,6 +476,7 @@ export class MineMap3d {
 
   /** Draw calls of the map (for the perf check). */
   calls(): number {
-    return [...this.kinds.values()].filter((k) => k.mesh.count > 0).length + (this.floor.count > 0 ? 1 : 0) + this.cracks.filter((c) => c.count > 0).length;
+    const rims = [...this.rims.values()].filter((r) => r.mesh).length;
+    return [...this.kinds.values()].filter((k) => k.mesh.count > 0).length + (this.floor.count > 0 ? 1 : 0) + this.cracks.filter((c) => c.count > 0).length + rims + (this.ladder.parts.visible ? 3 : 0);
   }
 }
