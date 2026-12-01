@@ -61,6 +61,14 @@ import {
   dayInfo,
   handIn,
   handInAll,
+  ensurePile,
+  playClaw,
+  clawView,
+  type ClawAim,
+  type ClawOutcome,
+  type ClawRefusal,
+  type ClawView,
+  
   refreshBoard,
   type CommissionBoard,
   type CommissionRefusal,
@@ -288,6 +296,23 @@ export const tavernApi = {
   /** K1 slice 6: the cravings chalkboard (cravings.ts, weeks from Monday 00:00 UTC). */
   async getCravings(h: LocalGameAPI): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }> {
     return { open: cravingsOpen(h.state.tavern.renown), fromRank: CRAVING_FROM_RANK, weeks: cravingBoard(h.now()) };
+  },
+
+  /** F1 THE TAVERN CLAW: today's pile (laid out first, saved) and tries (claw.ts). */
+  async getClaw(h: LocalGameAPI, tzOffsetMin: number): Promise<ClawView> {
+    const day = dayInfo(h.now(), tzOffsetMin).key;
+    const next = ensurePile(h.state, day);
+    if (next !== h.state) h.commit(next);
+    return structuredClone(clawView(h.state, day));
+  },
+
+  async playClaw(h: LocalGameAPI, aim: ClawAim, tzOffsetMin: number): Promise<{ outcome: ClawOutcome; prize: string | null; paidWith: 'free' | 'token'; gains: GainList; view: ClawView } | { refused: ClawRefusal }> {
+    const day = dayInfo(h.now(), tzOffsetMin).key;
+    const r = playClaw(h.state, aim, day, h.now());
+    if ('refused' in r) return r;
+    const gains = gainsSince(h.state, r.state);
+    h.commit(r.state);
+    return structuredClone({ outcome: r.outcome, prize: r.prize, paidWith: r.paidWith, gains, view: clawView(h.state, day) });
   },
 
   async closeNightCard(h: LocalGameAPI): Promise<void> {

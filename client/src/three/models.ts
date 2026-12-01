@@ -12,6 +12,7 @@ import { WALL_MODELS } from './models/wall.ts';
 import { OUTDOOR_MODELS, OUTDOOR_SURFACES } from './models/outdoor.ts';
 import { CANDY_MODELS, CANDY_SURFACES } from './models/candy.ts';
 import { STAIR_MODELS } from './models/stair.ts';
+import { CLAW_MODELS } from './models/claw.ts';
 
 export { barrel } from './models/barrel.ts';
 
@@ -19,7 +20,7 @@ export { barrel } from './models/barrel.ts';
 export const SURFACE_Y: Record<string, number> = { ...TAVERN_SURFACES, ...KITCHEN_SURFACES, ...HOME_SURFACES, ...OUTDOOR_SURFACES, ...CANDY_SURFACES };
 
 /** Every hand-made model by furniture type id. */
-export const HAND_MADE: Record<string, Build> = { ...TAVERN_MODELS, ...KITCHEN_MODELS, ...HOME_MODELS, ...WALL_MODELS, ...OUTDOOR_MODELS, ...CANDY_MODELS, ...STAIR_MODELS };
+export const HAND_MADE: Record<string, Build> = { ...TAVERN_MODELS, ...KITCHEN_MODELS, ...HOME_MODELS, ...WALL_MODELS, ...OUTDOOR_MODELS, ...CANDY_MODELS, ...STAIR_MODELS, ...CLAW_MODELS };
 
 /** Builds the model for a furniture type (footprint in world px, as in the data). */
 export function furnitureModel(typeId: string, wPx: number, dPx: number): THREE.Group {

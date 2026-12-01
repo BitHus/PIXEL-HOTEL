@@ -109,6 +109,10 @@ export interface FurnitureType {
   /** OA-2: the safe area of the DRAWN table top for dishes, mugs and coins, in footprint coordinates from the anchor (dx, dy = its top-left, w, d). A round table's
    *  art top is only its front part of the square footprint. Missing = the footprint. Used by tableSpots.ts. */
   topFace?: { dx: number; dy: number; w: number; d: number };
+  /** F1: the Tavern claw cabinet (claw.ts): a tap opens the claw panel. */
+  claw?: boolean;
+  /** F1: bound to the player (claw prizes, owner Q60 open): never dropped or traded. */
+  noDrop?: boolean;
   /** True for the brewing barrel (step 9t): crops go in, mugs come out (brewing.ts). */
   brews?: boolean;
   /** True for the keg rack (step K2): it holds CASK_SLOTS casks, each ripening mugs of one drink (casks.ts). */
@@ -339,6 +343,8 @@ export type LedgerReason =
   | 'renown'
   // K1 slice 5: a commission handed in at the board (things out of the bag, gems in; commissions.ts).
   | 'commission'
+  // F1: a prize won at the Tavern claw (claw.ts).
+  | 'claw'
   | 'debug';
 
 export interface LedgerEntry {

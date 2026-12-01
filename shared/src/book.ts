@@ -3,6 +3,7 @@
 // is Player.seen (seen.ts).
 
 import { RENOWN_RANKS } from './renown.ts';
+import { isClawPrize } from './claw.ts';
 import { RETIRED_TABLE } from './retireRoundTable.ts';
 import { RETIRED_BAR_TYPES } from './modularBar.ts';
 import rewardData from '../data/bookRewards.json';
@@ -87,6 +88,7 @@ export function sourceOf(id: string): string {
   if (RECIPES.some((r) => r.makesKind === 'furniture' && r.makes === id)) parts.push('Crafted');
   if (START_FURNITURE.includes(id)) parts.push('Your tavern');
   if (RENOWN_RANKS.some((k) => k.gift === id)) parts.push('Tavern renown');
+  if (isClawPrize(id)) parts.push('Tavern claw');
   if (id === RETIRED_TABLE || RETIRED_BAR_TYPES.includes(id)) parts.push('Retired (old saves)');
   return parts.length > 0 ? parts.join(', ') : 'Unknown';
 }

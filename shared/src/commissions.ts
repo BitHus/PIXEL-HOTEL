@@ -7,6 +7,7 @@
 // The day key ('YYYY-MM-DD', questBoard.ts dayInfo) is passed in; a clock moved back never refills early (the latest day seen counts). Pure.
 
 import {
+  CLAW_TOKENS_COMMISSION,
   COMMISSION_DAY_CAP,
   COMMISSION_FROM_RANK,
   COMMISSION_HANDINS_PER_DAY,
@@ -20,6 +21,7 @@ import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES } from './materials.ts';
 import { addRenown, renownRankOf } from './renown.ts';
+import { addClawTokens } from './claw.ts';
 import type { MaterialId, Rng } from './types.ts';
 
 export interface Commission {
@@ -159,7 +161,8 @@ export function handIn(state: GameState, slot: number, todayKey: string, at: num
   if (!paid) return { refused: 'short' };
   const count = dayCount(state, day);
   const commissions = paid.tavern.commissions.map((x) => (x.slot === slot ? { ...x, filledDay: day } : x));
-  const tavern = addRenown({ ...paid.tavern, commissions, commissionDay: { key: day, gems: count.gems + c.gems, n: count.n + 1 } }, c.renown);
+  // F1: every commission handed in earns CLAW_TOKENS_COMMISSION tavern token(s) for the claw.
+  const tavern = addClawTokens(addRenown({ ...paid.tavern, commissions, commissionDay: { key: day, gems: count.gems + c.gems, n: count.n + 1 } }, c.renown), CLAW_TOKENS_COMMISSION);
   return { state: { ...paid, tavern }, gems: c.gems, renown: c.renown, item: c.item, qty: c.qty };
 }
 

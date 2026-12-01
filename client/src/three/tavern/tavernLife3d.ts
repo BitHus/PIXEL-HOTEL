@@ -29,6 +29,7 @@ import { setupNight3d } from './night3d.ts';
 import { setupRenown3d } from './renown3d.ts';
 import { setupCommissions3d } from './commissions3d.ts';
 import { setupCravings3d } from './cravings3d.ts';
+import { setupClaw3d } from './claw3d.ts';
 
 export interface TavernLifeHooks {
   api: GameAPI;
@@ -86,6 +87,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   // K1 slices 5 + 6: the commission board (prop by the door, panel, Menu tile) and the cravings chalkboard + stars.
   const commissions = setupCommissions3d(h.ui, { api, store, panels: h.panels, toast, scene: h.scene, bagChanged: () => h.bagChanged?.() });
   const cravings = setupCravings3d({ api, store });
+  // F1 THE TAVERN CLAW: a placed claw cabinet opens the close-up panel.
+  const claw = setupClaw3d(h.ui, { api, panels: h.panels, toast, popups: h.popups, bagChanged: () => h.bagChanged?.() });
   const decorateMenu = (p: HTMLElement): void => {
     night.decorateMenu(p);
     renown.decorateMenu(p);
@@ -246,6 +249,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     casks,
     /** K1 slice 5: opens the commission board (the Menu tile). */
     openCommissions: () => commissions.open(),
+    /** F1: opens the Tavern claw close-up. */
+    openClaw: () => claw.open(),
     /** K1 slice 3: rings the bell (the HUD's held OPEN sign). */
     ringBell: night.ring,
     /** Head of the guest the first-steps pointer means: one the tray can serve, else one with an open order (null = none). */
@@ -289,6 +294,10 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       if (commissions.tap(ray)) return true;
       const item = room.pick(ray);
       const type = item ? getFurnitureType(item.typeId) : null;
+      if (item && type?.claw) {
+        walkNear(item, STOVE_REACH_PX, 'claw', () => claw.open());
+        return true;
+      }
       // A machine under the pointer wins over a guest standing in front of it.
       if (item && type?.cooks) {
         walkNear(item, STOVE_REACH_PX, 'stove', () => void stoveArrived(item.uid));

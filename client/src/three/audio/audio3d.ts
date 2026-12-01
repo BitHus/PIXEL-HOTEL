@@ -59,6 +59,15 @@ class Audio3d {
     this.sound?.playTune(notes);
   }
 
+  /** F1 THE TAVERN CLAW: motor hum going down / up, a clack when it closes, a thud in the chute, a soft "almost" on a near miss. */
+  claw(phase: 'down' | 'close' | 'up' | 'chute' | 'almost'): void {
+    if (phase === 'down') this.tune([[196, 90], [185, 90], [175, 140]]);
+    else if (phase === 'up') this.tune([[175, 90], [185, 90], [208, 140]]);
+    else if (phase === 'close') this.sfx('punch', 0.75);
+    else if (phase === 'chute') this.sfx('collect');
+    else this.tune([[392, 90], [349, 160]]);
+  }
+
   /** The title Play: a short shower of coins. */
   coinBurst(): void {
     for (let i = 0; i < 6; i++) window.setTimeout(() => this.sfx('titleCoins', 0.2 + i * 0.12), 40 + i * 85);

@@ -6,11 +6,12 @@
 // A reached rank stays PENDING until the player collects it (claimRank): the rank-up toast with Collect. No gems, no gold. Pure.
 
 import renownData from '../data/renown.json';
-import { COMFORT_GEMS, RENOWN_BACKFILL_MAX, RENOWN_BACKFILL_PER, RENOWN_BASE, RENOWN_PER_SEAT_TIER, RENOWN_PERFECT } from './config.ts';
+import { CLAW_TOKENS_RANK, COMFORT_GEMS, RENOWN_BACKFILL_MAX, RENOWN_BACKFILL_PER, RENOWN_BASE, RENOWN_PER_SEAT_TIER, RENOWN_PERFECT } from './config.ts';
 import { getFurnitureType } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { menuBonus, menuBreadth } from './houseBonus.ts';
 import { applyChange } from './ledger.ts';
+import { addClawTokens } from './claw.ts';
 import type { TavernState } from './tavern.ts';
 import type { LedgerEntry } from './types.ts';
 
@@ -107,7 +108,8 @@ export function claimRank(state: GameState, rank: number, at: number): { state: 
     s = paid;
   }
   const renownClaimed = [...(t.renownClaimed ?? []), rank].sort((a, b) => a - b);
-  return { state: { ...s, tavern: { ...s.tavern, renownClaimed } }, gift: k.gift ?? null };
+  // F1: every rank collected earns CLAW_TOKENS_RANK tavern token(s) for the claw.
+  return { state: { ...s, tavern: addClawTokens({ ...s.tavern, renownClaimed }, CLAW_TOKENS_RANK) }, gift: k.gift ?? null };
 }
 
 /** What the Renown tab shows. */

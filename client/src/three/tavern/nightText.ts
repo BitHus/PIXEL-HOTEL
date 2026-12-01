@@ -40,6 +40,7 @@ export function nightCardRows(card: NightCard, seatName: string | null): [string
     ['Perfect pours', String(card.perfect)],
     ['Renown', `+${card.renown}`],
   ];
+  if (card.tokens > 0) rows.push(['Claw tokens', `+${card.tokens}`]);
   if (card.bestSeat) rows.push(['Best seat', `${seatName ?? 'A seat'} (${card.bestSeat.gems} gems)`]);
   return rows;
 }
