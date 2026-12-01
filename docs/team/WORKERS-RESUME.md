@@ -5,8 +5,10 @@ RULE: the game is 3D (docs/PLAN-3D.md). At startup relaunch only what is listed 
 UPDATE RULE: when you start or finish a worker, edit this file in the same turn.
 
 ## RUNNING
-HANDOVER (account 1 at 95%, 30 Nov ~22:45). OWNER said 'Merge': the branch was pushed to main (GitHub Pages deploys it; pocketbarrel.com still needs the PC deploy + server SAVE 47). Merged and green on origin/ccr-d08412c1-dixcpo (last full check exit 0, 3000 tests; later commits typecheck + client tests). DONE + merged: fish records per species (Book 'Best', card first catch / new record) + pickup filter 'Rare and better', SAVE 47. The next session merges origin/ccr-d08412c1-dixcpo into its own branch FIRST.
-GitHub Pages preview of the branch is blocked by the github-pages environment rule (main only); the owner may add ccr-* there, then re-run the Deploy workflow (workflow_dispatch, ref = the branch).
+1 Dec (cloud account 1, branch ccr-d08412c1-dixcpo = main + the other account's branch ccr-ccd88d5a-9yz3c6, check exit 0, 3107 tests). Workers (worktrees; if this session ended, relaunch what is not merged):
+- K1 slice 3 TAVERN NIGHT (opus, shared/ slot; maybe SAVE 48)
+- pay popup '+N gems (+M menu)' + seat glow while placing decor (sonnet, client)
+- the one-frame YELLOW WASH with blocky mobs in crypt/mine (sonnet, client)
 
 ## STATE
 LIVE = c24c3b3: dungeon + mine feel fixes (check exit 0 on a clean copy, 2892 tests) + voxel joystick at /voxel.html (not tried in a browser or on a phone). Server still SAVE 43 vs client 45 (cloud off). All studies done and filed (ROADMAP COMBO ROADMAP, FIXLIST FROM THE STUDIES). Blocky characters (client/src/three/people/blocky/, hooks in the figure.ts report: character.ts setLook -> blockyFigureOf / blockySkinnedFigure, BLOCKY_HIP_Y 0.47, thumbs3d CROPS; recommendation variant B) and 16 blocky monsters (client/src/three/mobs/, createMob; hooks in cryptMobs3d/mineMobs3d) are saved but NOT wired. Sheets: Desktop/PocketBarrel-styletest/blocky and blocky-mobs.
