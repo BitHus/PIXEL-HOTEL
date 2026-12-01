@@ -5,7 +5,7 @@ RULE: the game is 3D (docs/PLAN-3D.md). At startup relaunch only what is listed 
 UPDATE RULE: when you start or finish a worker, edit this file in the same turn.
 
 ## RUNNING
-PC manager (account 1), 1 Dec ~06:50. LIVE bb30385 (site + server SAVE 50; check exit 0, 3239 tests): safe loading, phone panel fixes. BUILD ORDER = docs/PLAN-BUILD-ORDER.md. Running: (1) ONE tester RUN 3D-6 on live; (2) coder = 2.3 guide ending + 2.4 welcome back (shared lane); (3) ui = 1.3 save export/import + 1.4 WebGL message; (4) render coder = 1.5, 1.6, 1.8 memory + body.glb. After: check, commit, publish, npm minor updates, fix tester findings.
+NOTHING. Usage limit reached 1 Dec ~06:55 (account 1); four workers were stopped just after starting. LIVE bb30385 (site + server SAVE 50, check 3239 tests). Their unfinished edits may be in the tree, UNCOMMITTED and UNCHECKED: do not deploy or commit them blindly; inspect git status, then relaunch: (1) ONE tester RUN 3D-6 on live (safe loading, tutorial, commission board, cravings, RUN 3D-5 re-check; any partial notes in FIXLIST / r3d6-shots); (2) coder PLAN-BUILD-ORDER 2.3 + 2.4; (3) ui 1.3 + 1.4; (4) render coder 1.5, 1.6, 1.8. Then npm minor updates. VPS OS updates need owner OK. Owner questions 31-48 open.
 FILING DUTY (owner): a study is done only when checked, filed as roadmap items, committed and pushed.
 
 ## STATE
