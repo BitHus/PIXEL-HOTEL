@@ -396,9 +396,14 @@ export function setupLake3d(h: Lake3dHooks) {
     release(): void;
     readonly fishing: boolean;
     waterAt(p: Point | null): boolean;
+    /** 3D STICK IN ROOMS: the stick or the keys moved the avatar: a cast or a reel stops (the player walked away). */
+    walkedAway(): void;
   } = {
     get fishing() {
       return session !== null || casting;
+    },
+    walkedAway() {
+      if (active && (session !== null || casting)) stopFishing();
     },
     waterAt(p) {
       return p !== null && treeAt(p) === null && isWater(p);

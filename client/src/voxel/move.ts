@@ -9,10 +9,7 @@ import { LAVA, type Realm, solid } from './world.ts';
 export const BODY_R = 0.3;
 /** Walking speed in blocks per second at full stick (the game's 128 px/s = 4 blocks). */
 export const MOVE_SPEED = 4;
-/** The inner share of the stick radius that does nothing (no drift from a resting thumb). */
-export const STICK_DEAD = 0.18;
-/** A stick angle this close to one of the 8 directions snaps to it (straight lines are easy to hold). */
-export const STICK_SNAP_RAD = (10 * Math.PI) / 180;
+export { dragBase, groundDir, STICK_DEAD, STICK_SNAP_RAD, type StickVec, stickVec } from '../three/core/moveMode.ts';
 /** The longest piece one move is cut into (no tunnelling through a block on a slow frame). */
 const SUB_STEP = 0.2;
 
@@ -22,44 +19,6 @@ export interface Body {
   z: number;
   /** The stand level: the feet are in block row y. */
   y: number;
-}
-
-export interface StickVec {
-  /** Screen direction times strength (x right, y down), length = m. */
-  x: number;
-  y: number;
-  /** Strength 0..1 after the dead zone. */
-  m: number;
-}
-
-/** The stick's vector for a thumb dx, dy (CSS px) from its base, radius = full strength. */
-export function stickVec(dx: number, dy: number, radius: number): StickVec {
-  const len = Math.hypot(dx, dy);
-  if (radius <= 0 || len === 0) return { x: 0, y: 0, m: 0 };
-  const m = Math.min(1, Math.max(0, (len / radius - STICK_DEAD) / (1 - STICK_DEAD)));
-  if (m === 0) return { x: 0, y: 0, m: 0 };
-  let a = Math.atan2(dy, dx);
-  const eighth = Math.PI / 4;
-  const snap = Math.round(a / eighth) * eighth;
-  if (Math.abs(a - snap) < STICK_SNAP_RAD) a = snap;
-  return { x: Math.cos(a) * m, y: Math.sin(a) * m, m };
-}
-
-/** A floating stick's base follows a thumb that slides past the radius (it never runs out of room). */
-export function dragBase(base: { x: number; y: number }, finger: { x: number; y: number }, radius: number): { x: number; y: number } {
-  const d = Math.hypot(finger.x - base.x, finger.y - base.y);
-  if (d <= radius) return base;
-  const k = 1 - radius / d;
-  return { x: base.x + (finger.x - base.x) * k, y: base.y + (finger.y - base.y) * k };
-}
-
-/** A screen direction (x right, y down) as a ground direction, given the unit vector toward the camera (only x and z are used). */
-export function groundDir(sx: number, sy: number, camX: number, camZ: number): { x: number; z: number } {
-  const l = Math.hypot(camX, camZ) || 1;
-  const fx = -camX / l;
-  const fz = -camZ / l;
-  // Screen right is the forward direction turned a quarter clockwise seen from above.
-  return { x: -fz * sx + fx * -sy, z: fx * sx + fz * -sy };
 }
 
 /** The block columns the body covers at (x, z). */

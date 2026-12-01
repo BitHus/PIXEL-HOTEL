@@ -8,7 +8,11 @@ import { box, U } from '../kit.ts';
 import { itemModel } from '../room/itemModel.ts';
 import { lookOf } from './look3d.ts';
 
+/** How long the ring of a no-walk tap shows (ms). */
+const MARK_MS = 450;
+
 export class OwnAvatar3d {
+  private markTimer = 0;
   readonly c: Character;
   private readonly tray = new THREE.Group();
   private trayKey = '';
@@ -63,6 +67,16 @@ export class OwnAvatar3d {
       this.ring.visible = false;
       arrive?.();
     });
+  }
+
+  /** 3D STICK IN ROOMS: a tap on empty floor with 'Move with: Joystick' only flashes the ring there (no walk). */
+  mark(at: Point): void {
+    this.ring.position.set(at.x / U, 0.03, at.y / U);
+    this.ring.visible = true;
+    window.clearTimeout(this.markTimer);
+    this.markTimer = window.setTimeout(() => {
+      if (!this.c.walking) this.ring.visible = false;
+    }, MARK_MS);
   }
 
   sit(at: Point, yaw: number, seatY?: number): void {
