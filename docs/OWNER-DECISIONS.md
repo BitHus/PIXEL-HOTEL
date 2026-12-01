@@ -83,3 +83,4 @@ Onduidelijk: "candy-meubelwaarden" (WORKERS-RESUME OWNER OPEN) staat nergens uit
 
 ## J. OPEN (1 dec avond): de mijn
 55. Owner: "de mijn moet anders, zonder hele blokken; werkt niet goed in isometrisch". AANRADER: GROTVLOEREN: open grotkamers met losse rotsen/ertsknollen op de vloer die je kapot slaat (de oude rotsmijn-regels newMineRun bestaan nog), lage donkere randen in plaats van hoge muren, de ladder naar beneden zit onder een rots, diepte per verdieping (+ lift 3.5). Alternatief B: zijaanzicht (2D doorsnede) alleen in de mijn. Graven in blokken komt in je eigen realm (B1).
+56-59 (uit RESEARCH-BLOCK-FEEL, 1 dec; beslist door de manager volgens "doe je advies", owner kan terugdraaien): 56 randstop automatisch bij bouwen i.p.v. sluipknop = ja; 57 blokken tussen camera en jou vervagen (B4 samen met B2) = ja; 58 realm klein starten en laten groeien (probeer 24 x 24, 16 omhoog, 8 omlaag) = ja; 59 instelling "Snel breken" (x2) op telefoon = ja.
