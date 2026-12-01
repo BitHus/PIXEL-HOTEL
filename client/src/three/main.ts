@@ -27,7 +27,10 @@ import { setupAvatar3d } from './charMaker/avatar3d.ts';
 import { runCharMaker3d } from './charMaker/charMaker3d.ts';
 import { runTitle3d } from './title/title3d.ts';
 import { openGame3d } from './core/boot.ts';
-import { showBootError } from './core/bootError.ts';
+import { showBootError, showNoWebgl, webglAvailable } from './core/bootError.ts';
+import { watchContextLoss3d } from './core/contextLoss3d.ts';
+import { setupDebugStats3d } from './core/debugStats3d.ts';
+import { setupSaveFile3d } from './core/saveFile3d.ts';
 import type { LocalGameAPI } from '../api/localGameAPI.ts';
 import { installFamilyIcons } from './core/familyIcons.ts';
 import { createCameraRig } from './core/cameraRig.ts';
@@ -85,6 +88,7 @@ async function start(): Promise<void> {
   const ui = document.getElementById('ui');
   if (!host || !ui) throw new Error('#game or #ui element missing');
 
+  if (!webglAvailable()) return showNoWebgl();
   installFamilyIcons(); // item pictures: only the approved family PNGs (the 2D sprite set is never loaded here)
   audio3d.start(); // sound wakes on the first tap (audio/audio3d.ts)
   audio3d.setPlace('title');
@@ -443,6 +447,10 @@ async function start(): Promise<void> {
   hud.showOpenSign(view.room.kind === 'shop');
   audio3d.setPlace(view.room.kind);
   audio3d.mountSettings(hud.menu.group('Sound'), hud.menu.group('Effects'));
+  audio3d.mountSettings(hud.menu.settings);
+  const stats = setupDebugStats3d(stage.renderer, hud.menu);
+  setupSaveFile3d(hud.menu, storage3d, () => api.halt());
+  watchContextLoss3d(stage.canvas);
   if (game.notice) hud.toast(game.notice);
   api.onSaveTrouble(hud.toast); // SAFE LOAD: a write that fails is told once
 
@@ -601,6 +609,7 @@ async function start(): Promise<void> {
   let frames = 0;
   stage.renderer.setAnimationLoop((now: number) => {
     // SAFE LOAD: a second frame means the first one ran through: the game started, so the save it came from becomes the backup.
+    stats.frame(now);
     if (++frames === 2) api.confirmStarted();
     // FIND MOMENT: a legendary find slows the room's animation for 0.25 s (draw only; the mine and crypt run at full speed).
     const dt = frameDt(now, last) * (mine.active || crypt.active ? 1 : findSlowScale(now));
