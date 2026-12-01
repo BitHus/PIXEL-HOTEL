@@ -10,11 +10,19 @@ D="$(mktemp -d)/pb-deploy"
 git worktree add --detach "$D" "$REF" >/dev/null
 trap 'git worktree remove --force "$D" >/dev/null 2>&1 || true' EXIT
 (cd "$D" && npm ci --ignore-scripts --no-audit --no-fund && npm run build)
-tar czf - -C "$D/client/dist" . | ssh -o BatchMode=yes -i "$KEY" "root@$POCKETBARREL_HOST" \
-  'tar xzf - -C /var/www/html && chmod -R a+rX /var/www/html && { [ ! -d /var/www/html/assets ] || find /var/www/html/assets -type f -mtime +7 -delete; }'
-# The old files stay (RUN 3D-5: deleting them broke open pages: icons and font gone). Hashed assets not part of any build for 7 days are pruned.
-echo "deployed $REF to $POCKETBARREL_HOST"
 
+# SAVE bump safety (O1, docs/OPS.md): the server answers 409 too_new to a client with a higher SAVE_VERSION, so the SERVER goes first.
+CLIENT_SV=$(sed -n 's/^export const SAVE_VERSION = \([0-9]*\);.*/\1/p' "$D/shared/src/config/player.ts")
+live_sv() { ssh -o BatchMode=yes -i "$KEY" "root@$POCKETBARREL_HOST" 'curl -fsS http://127.0.0.1:8080/api/health 2>/dev/null' | sed -n 's/.*"saveVersion":\([0-9]*\).*/\1/p' || true; }
+if [ "${DEPLOY_SERVER:-0}" != "1" ] && [ "${FORCE_CLIENT_ONLY:-0}" != "1" ]; then
+  SERVER_SV=$(live_sv)
+  if [ -n "$SERVER_SV" ] && [ "$CLIENT_SV" -gt "$SERVER_SV" ]; then
+    echo "REFUSED: client SAVE_VERSION $CLIENT_SV is higher than the live server's $SERVER_SV (its uploads would get too_new)." >&2
+    echo "Deploy both, server first: POCKETBARREL_HOST=$POCKETBARREL_HOST DEPLOY_SERVER=1 tools/deploy.sh ${1:-HEAD}" >&2
+    echo "Or client only anyway: FORCE_CLIENT_ONLY=1 tools/deploy.sh" >&2
+    exit 1
+  fi
+fi
 # Optional server deploy (ON-7), OFF by default. DEPLOY_SERVER=1 tools/deploy.sh [ref]
 # Needs the VPS set up first (docs/OPS.md): user pocketbarrel, /opt/pocketbarrel, unit installed. Rolls back on a failed health check. tsx (root devDependency) is installed on purpose: the unit runs the TS sources.
 if [ "${DEPLOY_SERVER:-0}" = "1" ]; then
@@ -48,16 +56,24 @@ fi
 ls -1dt /opt/pocketbarrel/releases/* | tail -n +6 | xargs -r rm -rf
 REMOTE
   echo "server deployed $REF ($REL)"
+  SERVER_SV=$(live_sv)
+  if [ "$SERVER_SV" != "$CLIENT_SV" ]; then
+    echo "STOP: /api/health saveVersion '$SERVER_SV' != built SAVE_VERSION $CLIENT_SV after the server step; the client was NOT deployed." >&2
+    exit 1
+  fi
 fi
 
-# SAVE_VERSION check (REVIEW 6): the server refuses uploads from a newer client ('too_new'), so the two must match.
-# Reads the built client's version from the source and the server's from /api/health (saveVersion). Warns only (the client is already live).
-CLIENT_SV=$(sed -n 's/^export const SAVE_VERSION = \([0-9]*\);.*/\1/p' "$D/shared/src/config/player.ts")
-SERVER_SV=$(ssh -o BatchMode=yes -i "$KEY" "root@$POCKETBARREL_HOST" 'curl -fsS http://127.0.0.1:8080/api/health 2>/dev/null' | sed -n 's/.*"saveVersion":\([0-9]*\).*/\1/p' || true)
+tar czf - -C "$D/client/dist" . | ssh -o BatchMode=yes -i "$KEY" "root@$POCKETBARREL_HOST" \
+  'tar xzf - -C /var/www/html && chmod -R a+rX /var/www/html && { [ ! -d /var/www/html/assets ] || find /var/www/html/assets -type f -mtime +7 -delete; }'
+# The old files stay (RUN 3D-5: deleting them broke open pages: icons and font gone). Hashed assets not part of any build for 7 days are pruned.
+echo "deployed $REF to $POCKETBARREL_HOST"
+
+# SAVE_VERSION report (the guard above already ran).
+SERVER_SV=$(live_sv)
 if [ -z "$SERVER_SV" ]; then
-  echo "note: server health not reachable or no saveVersion (server not deployed yet?); client SAVE_VERSION is $CLIENT_SV"
+  echo "note: server health not reachable or no saveVersion; client SAVE_VERSION is $CLIENT_SV"
 elif [ "$SERVER_SV" != "$CLIENT_SV" ]; then
-  echo "WARNING: client SAVE_VERSION $CLIENT_SV != server $SERVER_SV: cloud uploads will be refused until the server is deployed (DEPLOY_SERVER=1 tools/deploy.sh)." >&2
+  echo "WARNING: client SAVE_VERSION $CLIENT_SV != server $SERVER_SV (FORCE_CLIENT_ONLY): cloud uploads are refused until the server is deployed." >&2
 else
   echo "SAVE_VERSION $CLIENT_SV matches the server"
 fi

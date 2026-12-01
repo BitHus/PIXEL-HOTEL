@@ -140,6 +140,7 @@ late.avatarPanel = avatarPanel;
       setTimer: (fn, ms) => window.setTimeout(fn, ms),
       clearTimer: (h) => window.clearTimeout(h as number),
       onBehind: () => toast('The cloud has a newer save: open Account and choose Sync now.'),
+      onTooNew: () => toast('The server is updating; your game is saved on this device.'),
     });
     const rawSet = storage.set.bind(storage);
     storage.set = (key, value) => {

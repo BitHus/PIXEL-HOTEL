@@ -6,6 +6,8 @@ import type { CloudSave } from './cloudSave.ts';
 
 /** Debounce after a change before the save goes up (the server accepts 1 upload per 2 s per account). */
 export const CLOUD_AUTOSYNC_MS = 5000;
+/** Wait before trying again when the server is older than this client (too_new: a deploy is under way). */
+export const CLOUD_AUTOSYNC_TOO_NEW_RETRY_MS = 10 * 60_000;
 /** Wait after a rate limit or a network failure before trying again. */
 export const CLOUD_AUTOSYNC_RETRY_MS = 30_000;
 
@@ -17,6 +19,8 @@ export interface AutoSyncDeps {
   clearTimer(handle: unknown): void;
   /** The cloud has a save this device has not seen: say so once (until an upload works again). */
   onBehind?(): void;
+  /** The server is older than this client (too_new): say so once (until an upload works again); local progress is untouched. */
+  onTooNew?(): void;
 }
 
 export interface CloudAutoSync {
@@ -31,6 +35,7 @@ export function createCloudAutoSync(deps: AutoSyncDeps): CloudAutoSync {
   let busy = false;
   let again = false;
   let warned = false;
+  let warnedTooNew = false;
 
   const schedule = (ms: number): void => {
     if (timer !== null) deps.clearTimer(timer);
@@ -54,13 +59,22 @@ export function createCloudAutoSync(deps: AutoSyncDeps): CloudAutoSync {
     try {
       const r = await deps.cloud.pushIfAhead(deps.localText());
       if (!r.ok) {
+        if (r.error === 'too_new') {
+          if (!warnedTooNew) deps.onTooNew?.();
+          warnedTooNew = true;
+          schedule(CLOUD_AUTOSYNC_TOO_NEW_RETRY_MS);
+          return;
+        }
         if (r.error === 'network' || r.error === 'rate_limited' || r.error === 'server_error') schedule(CLOUD_AUTOSYNC_RETRY_MS);
         return; // unauthorized, too_large, invalid...: the Account panel shows it on the next Sync now
       }
       if (r.action === 'behind') {
         if (!warned) deps.onBehind?.();
         warned = true;
-      } else if (r.action === 'uploaded') warned = false;
+      } else if (r.action === 'uploaded') {
+        warned = false;
+        warnedTooNew = false;
+      }
     } finally {
       busy = false;
       if (again) {

@@ -170,7 +170,8 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
         return send(res, 200, r.meta, origin);
       }
       if (r.error === 'newer_on_server') return send(res, 409, { error: r.error, current: r.current }, origin);
-      throw new HttpError(r.error === 'too_new' ? 409 : 422, r.error);
+      if (r.error === 'too_new') return send(res, 409, { error: r.error, saveVersion: SAVE_VERSION }, origin);
+      throw new HttpError(422, r.error);
     }
 
     const me = String(who.accountId);

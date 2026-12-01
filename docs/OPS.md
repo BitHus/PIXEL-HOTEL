@@ -31,6 +31,9 @@ POCKETBARREL_HOST=<ip> DEPLOY_SERVER=1 tools/deploy.sh <git-ref>
 This also redeploys the client (as before). The server step uploads shared/ server/ and root package files to `/opt/pocketbarrel/releases/<time>`, runs `npm ci` there (builds better-sqlite3; needs build-essential and python3: `apt-get install -y build-essential python3`), points `/opt/pocketbarrel/current` at it, restarts, checks `/api/health` and rolls back to the previous release when that fails. Five releases are kept. Without `DEPLOY_SERVER=1` the script does what it did before.
 The very first run needs the unit (step 4) installed first, so do step 4 before step 3 or the restart fails (then it just reports the failure).
 
+### Deploy order for a SAVE_VERSION bump (O1)
+The server refuses uploads from a client with a higher SAVE_VERSION (409 `too_new`, body carries the server's `saveVersion`), so the SERVER ships first, then the client. `DEPLOY_SERVER=1 tools/deploy.sh <ref>` does exactly that and STOPS (client not deployed) when `/api/health` saveVersion differs from the built SAVE_VERSION after the server step. Without `DEPLOY_SERVER=1` the script refuses a client whose SAVE_VERSION is above the live server's (set `FORCE_CLIENT_ONLY=1` to override). Players on the old client who meet a newer server keep playing; players on a new client meeting an old server see one notice ("The server is updating; your game is saved on this device") and the auto sync retries every 10 minutes; local saves are never touched.
+
 ## 4. systemd units (as root)
 ```
 scp tools/ops/pocketbarrel-server.service tools/ops/pocketbarrel-backup.service tools/ops/pocketbarrel-backup.timer root@HOST:/etc/systemd/system/
