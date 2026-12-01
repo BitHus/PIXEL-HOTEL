@@ -30,3 +30,4 @@
 - [fun minigames + cubic blocks](fun-minigames-cubic-blocks.md) — Owner 1 Dec: claw machine + fun games (skill, no gambling); blocks like Cubic Castles (realm, faces, hop/jump)
 - [combo everything](combo-everything.md) — Owner 1 Dec: lots from all five games; manager decides what is best; coverage map docs/COMBO-COVERAGE.md
 - [max account plan](max-account-plan.md) — Owner 1 Dec: Claude Max; 5-8 workers, Fable for big design/creative specs, two shared/ coders if files do not overlap
+- [push main ok](push-main-ok.md) — Owner 1 Dec: finished work may go to main from the cloud; merge the other account's finished branches; pocketbarrel.com deploy still from the PC

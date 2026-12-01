@@ -139,7 +139,7 @@ Block world and items (already decided, ROADMAP K2)
 5.3 [ ] NO-CHANCE PRIZE RULE written before any player-hosted event (FB15): skill, judged, or same gift for all; no entry fee. S doc. Owner question 47.
 5.4 [ ] Trading basics, pack price brake (Q22), storage AND trade limits for new accounts (FA warning: new accounts as warehouses), weigh-in, drop party: ROADMAP K5 as written.
 
-## WAVE C: COMBO PICKS (manager, 1 Dec)
+## WAVE C: COMBO PICKS (manager, 1 Dec) (coder-ready specs + content: docs/PLAN-WAVE-C.md; decisions 79-83)
 Source: docs/COMBO-COVERAGE.md (feature-by-feature check of the five games; ranking and owner flags there). Run AFTER wave 2 core (2.1-2.8) and in parallel with wave 3 where lanes differ. Every pick feeds the tavern. Patterns only, original names and art.
 C1 [ ] INSPECT "Lantern Glass": second hand tool, tap anything for a small info card (rank, grow time, seat comfort, made from, guest wish). S. L-S (pure card data) + L-3D.
 C2 [ ] EMOTES + PHRASE WHEEL in 3D: wire emotes.ts to the 3D avatar, 8 preset lines, guests cheer back. S. L-3D (shared/emotes.ts exists).

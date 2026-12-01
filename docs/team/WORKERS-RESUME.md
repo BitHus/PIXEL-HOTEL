@@ -6,7 +6,7 @@ UPDATE RULE: when you start or finish a worker, edit this file in the same turn.
 
 ## RUNNING
 MAX ACCOUNT (owner 1 Dec night; memory max-account-plan). Cloud account, branch ccr-d08412c1-dixcpo. Running now (relaunch what is not merged if the session ends):
-- ONLINE planner (opus, read-only -> docs/PLAN-ONLINE-3D.md: status, gaps for a safe first 3D online milestone, slices, safety)
+- ONLINE plan DONE (docs/PLAN-ONLINE-3D.md: 3D has no online code yet; slices O1-O9); running: O1 SAVE-bump safety (sonnet, server), O3 chat filter (opus, shared/net)
 - UI PASS (sonnet: every 3D panel at 360x780 + 1280x800, tidy the bar Menu panel + Settings groups, FIXLIST 'UI PASS 1 Dec')
 - DEEP RESEARCH x5 DONE + merged (RESEARCH-DEEP-*; PLAN-BUILD-ORDER waves D-HB, D-CC, D-PW, D-TR, D-GT; decisions 64-78). NOTE: page fetches were blocked by the network allowlist (wikis, Steam): a re-run with those hosts allowed would add hard numbers.
 - D-TR9 LANTERN EYE needs view (sonnet, client)
@@ -15,8 +15,8 @@ MAX ACCOUNT (owner 1 Dec night; memory max-account-plan). Cloud account, branch 
 - DONE + merged: B2-lite ghost (blocks/ghost3d.ts: stairs shape + facing, own colour, refusal tag, top-block outline, hold-line ghosts)
 - REALM S1 pure core (opus, shared/src/realm/, no save change; PLAN-REALM-B1)
 - MINE CAVES slice 1 rules + caveSim baseline (opus, shared/src/dungeon/, no save change; PLAN-MINE-CAVES)
-- WAVE C SPECS + original content (fable -> docs/PLAN-WAVE-C.md)
-- C2 emotes + phrase wheel in 3D (sonnet, client)
+- WAVE C SPECS DONE (docs/PLAN-WAVE-C.md, two-lane order, decisions 79-83)
+- C2 emotes DONE + merged (game/emotes3d.ts: corner-stack button, T key, 5 emotes + 8 phrases, guests answer)
 - BARREL BOWLING (sonnet, client, score only)
 Merged tonight: item card, K1 polish, block feel research, fun minigames research, B5 block voices + cracks, mug tower, combo coverage, PLAN-REALM-B1, PLAN-MINE-CAVES.
 CLOUD account 1, 1 Dec evening (branch ccr-d08412c1-dixcpo = main + origin/ccr-ccd88d5a-9yz3c6 + item card + K1 polish; check exit 0, 3300 tests): nothing running. My duplicate commission/cravings worker was DROPPED (main already has fb39033). NEW owner wishes filed: docs/PLAN-FUN-MINIGAMES.md (claw machine, skill only) + docs/PLAN-BLOCKS-CUBIC.md (blocks like Cubic Castles), owner questions 49-54 (OWNER-DECISIONS part I), build order 2.16-2.18. Start B2-lite + B5 any time; F1 claw after Q49-50; B1 realm after Q52.
