@@ -24,6 +24,10 @@ RESEARCH INBOX (standing owner rule 30 Nov: every finished study goes to the man
 | ART-UNIFORM (AU = action number) | filed 1 Dec. Colour bug + item pictures not loading in 3D confirmed in code, being fixed; AU3-14 filed below; AU15 (PixelLab polish) parked: about 344 generations left by the ledger, not checked live |
 | CODE-PERF (CP = finding number) | filed 1 Dec. Backup-overwritten-before-load confirmed in code; the other findings: re-check when built |
 | FIVE-GAPS-A (FA: Cubic Castles, Pixel Worlds), FIVE-GAPS-B (FB: Growtopia, Travellers Rest, Habbo) | filed 1 Dec in PLAN-BUILD-ORDER (coverage table). Claims marked "not checked" or from search summaries: re-check when built |
+| DROPS-RARITY, BLOCK-FEEL, FUN-MINIGAMES (1 Dec, cloud) | filed: ROADMAP DROPS + RARITY, PLAN-BLOCKS-CUBIC (B1-B7), PLAN-FUN-MINIGAMES (claw, mug tower, bowling ...) |
+| DEEP-TRAVELLERS-REST / -GROWTOPIA / -PIXEL-WORLDS / -CUBIC-CASTLES / -HABBO (1 Dec night, cloud) | filed in PLAN-BUILD-ORDER waves D-TR, D-GT, D-PW, D-CC, D-HB (10-11 picks each); decisions 64-78 in OWNER-DECISIONS. Web pages were blocked by the cloud network: facts from search snippets; re-run with the wiki hosts allowed (PC setting) for hard numbers |
+| COMBO-COVERAGE (1 Dec) | filed: PLAN-BUILD-ORDER WAVE C (C1-C12), specs + original content in PLAN-WAVE-C.md, decisions 79-83 |
+| PLANS 1 Dec night | PLAN-REALM-B1 (block realm, S1 running), PLAN-MINE-CAVES (slice 1 running), PLAN-ONLINE-3D (O1 done, O3 running), REVIEW-WHOLE-GAME + REVIEW-CODE-HEALTH (running) |
 
 K0 FEEL FIRST (running now)
 - [~] (1 Dec: A1 one disc + centring, icon family 51 live, tutorial C2 forced steps + traveller DONE; left: PC artist gear/tool/item icons, C3 pinned guide button) OWNER 30 Nov late: REDO the HUD icons and round buttons (no circle under the Menu lines, glyphs centred in their circles, nicer Build / Worlds and the rest; owner sees a sheet first) and REDO the tutorial with current knowledge (memory hud-icons-tutorial-redo; PLAN: docs/PLAN-HUD-TUTORIAL-REDO.md, parts A/B/C; owner: the whole game UNIFORM, all icons one style incl. pickaxe/sword, Aseprite + PixelLab OK). FIRST in the next batch.
