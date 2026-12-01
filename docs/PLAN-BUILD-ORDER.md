@@ -154,6 +154,19 @@ C10 [ ] HIRED HANDS THAT FETCH: refill taps and hatch from the bag, never pour o
 C11 [ ] WEATHER VANE + HEARTH NIGHT: mood-only rain and snow at the windows; lit hearth burning wood adds a small capped evening comfort. S-M. L-3D (mood) + L-S (cap). Owner: the cap.
 C12 [ ] TRADE BADGES: the 7 skill branches show as trades with a level and a cosmetic each, on the player chip. S-M. L-S + L-3D (hud). Runners-up: crackers, pet treats, house purpose, rune gate (fold into 3.2).
 
+## WAVE D-PW: PIXEL WORLDS PICKS (research 1 Dec)
+Source: docs/RESEARCH-DEEP-PIXEL-WORLDS.md section 6 (original patterns, all feed the tavern; owner questions 1-3 there). Run after the named item.
+PW1 [ ] TRIP TRINKETS: 2 slots (Rescue Pocket keeps 25% on death, Wick Charm, Long Line, Sure Pick), crafted from tavern goods. S-M. L-S then L-3D. After 3.1.
+PW2 [ ] CRYPT SEALS: crafted tier 1-3, harder floors, flawless tier-3 clear = Hearth Ember; no gem fee. M. L-S. After 3.2. Owner Q1.
+PW3 [ ] EMBER TINKER: embers buy recipe pages and non-power decor, no gems, no trade. S. L-S + L-3D. After PW2.
+PW4 [ ] WARDEN CONTRACT: 'hunt' commission, fixed miniboss on floor 3, drops a menu ingredient + keepsake. M + art. After PW2.
+PW5 [ ] BAIT FROM THE KITCHEN: bait item picks a fish family; makes the dormant bait skills live. M. L-S. After 3.9, with 3.10.
+PW6 [ ] RIVAL ANGLERS WEEK: 3 NPC weekly targets, keepsake, no entry fee, no streak, no server. S-M. L-S. With 3.10.
+PW7 [ ] PET OUTINGS: send the cat out with a dish for 1/4/8 h, one fixed-table find, no care meters. M. After cat art. Owner Q2.
+PW8 [ ] TRAVELLER'S WAYSTONE: named block, jump between your OWN rooms only. M. After block-world S3.
+PW9 [ ] SEALED STONES: cave drops whose outcomes are listed before the fixed forge fee. S-M. After 3.6. Owner Q3.
+PW10 [ ] FIELD NOTES + EXIT CARD: Book page per creature (decor/recipe rewards only) and a "what is in your bag for" exit summary. S-M. With 3.1 and 3.3.
+
 ## STANDING RULES (no build; the manager applies them)
 - WHAT IT FEEDS (FB1): every new side activity names its tavern use before it is built (already the MANAGER RULE in ROADMAP); the tester reports the tavern share of a first session (2.15). Hard gate = owner question 46.
 - Do not copy (FA, FB): prize wheels, ad spins, premium wheel, random recycler roll, wager games, decaying ownership, paid lanes, login streaks.

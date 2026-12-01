@@ -1,0 +1,86 @@
+# RESEARCH-DEEP-PIXEL-WORLDS: the three income activities, pets and structure (researcher, 1 Dec 2026)
+
+Builds on RESEARCH-GROWTOPIA-PIXELWORLDS (not repeated: locks, gems, exchange, events). Patterns only; original names and art; no gambling.
+Honest limit: the session network blocked the Pixel Worlds wikis (fandom, wiki.gg) and the press site for direct reading (host not allowed). Facts below come from search-result snippets of those pages. Where only remembered it says [memory]. No number is invented; numbers that differ between sources are said so.
+
+## 1. Sources
+- W1 Netherworld pages, [Fandom](https://pixelworlds.fandom.com/wiki/Netherworld) and [wiki.gg](https://pixelworlds.wiki.gg/wiki/Netherworld) (snippets): gems are carried out only through the exit gate; die and lose them unless the Gem Rescue perk (keeps 25%); find the 4 keys and exit by the gate to keep all; a kill gives 1-12 gems, chests 25-30 (versions differ); 8 monster types, each with its own attack, health, movement and drops; higher scroll levels make monsters evolve into stronger versions.
+- W2 [Deep Nether](https://pixelworlds.fandom.com/wiki/Deep_Nether) (snippet): entered by consuming a Blood Scroll bought from the Nether Vendor (1,000 gems each, snippet); clear every monster without dying and exit = 10 Nether Embers; embers combine into Nether Stones that buy vendor items; named monsters drop gear (Abyss Walker armor and sword, Staff Caster a Nether Staff, Nether Wraith a Wraith Cloak).
+- W3 [Clan Quests](https://pixelworlds.wiki.gg/wiki/Clan_Quests) and [Daily Quests](https://pixelworlds.fandom.com/wiki/Daily_Quests) (titles and one snippet only): a Netherworld Wraith miniboss clan quest rewards a Blood Scroll or Recall Magnet. Details not read.
+- W4 Pets: [MMO Huts](https://mmohuts.com/?p=163622), [MMOBomb](https://www.mmobomb.com/news/pixel-worlds-gets-pets-encourages-players-exploit-monetary-gains), [Fandom Pet Guide](https://pixelworlds.fandom.com/wiki/Pet_Guide) (snippet; may describe an older version): 4 families (Gremlin, Bird, Bunny, Robot); you acquire, grow and evolve them; equipped ones trail you; feeding drives evolution; happiness depends on health, hygiene and hunger; petting once per hour or premium food raises it; they get dirty after an Adventure; on adventures level, happiness and obedience set the result; food and feeding gear are player-made and sold.
+- W5 [Fan fishing guide](https://pacmenco.github.io/fishing.html) (snippet, unverified, maybe old): three catch categories; accuracy and combos raise the rare-fish chance; accumulated fish weight is spent on Experimental Mixture and Pet Food. A generic news page says fish have rarity, size and abilities (SEO filler, no numbers).
+- W6 Relaunch: [press release](https://www.gamespress.com/Social-Sandbox-Game-Pixel-Worlds-Returns-as-a-Clean-Reboot), [MobileGamer.biz](https://mobilegamer.biz/pixel-worlds-and-tiny-troopers-maker-kukouri-sells-ip-to-social-first/): Kukouri sold the IP to Social First; clean reboot 31 Mar 2026 on Android, iOS and PC; progression and economy wiped, a fresh start for all; some staff are from the original team; a successor (Nexus Station) is in development.
+- W7 [Steam page](https://store.steampowered.com/app/636040/Pixel_Worlds) (store text, via the earlier study P1): weekly fishing tournaments with prizes and gems; sell fish or craft better gear.
+- Not found despite several searches: mining minigame specifics, rod and lure tables, fish sizes, mannequin/portal/wiring rules, veteran forum opinion. These stay [memory] or unknown.
+
+## 2. The three income activities by mood
+Pixel Worlds offers action (nether), balanced (mining) and relaxed (fishing) to earn gems (earlier study P7). All pay the same currency, so a player picks by mood and there is no "only way".
+| | Nether (action) | Mining (balanced) | Fishing (relaxed) |
+|---|---|---|---|
+| Minute to minute | Enter a monster world with a gem bag; 8 kinds of monsters with their own attack and drop; hunt 4 keys; the exit gate banks everything [W1]. | [memory] dig blocks in a mining world for ore and gems; tool tier gates harder blocks; steady and low risk. Not verified. | Cast, wait for the bite, a timing/accuracy game; accuracy and combos favour rarer fish [W5, unverified]; fish are sold or become gear and pet food. |
+| Risk | Lose the carried gems on death, softened by a perk (25%) [W1]. | None [memory]. | None. |
+| Difficulty knob | Scroll level, monsters evolve [W1]; Blood Scroll for Deep Nether [W2]. | Tool tier [memory]. | Gear [W7]. |
+| Reward shape | Gems per kill (1-12), chests, flawless-clear embers, named gear drops [W1, W2]. | Ore and gems [memory]. | Weight and rarity, tournaments [W5, W7]. |
+Lesson: the nether's best ideas are the bag at risk with an exit gate that banks it, a paid difficulty scroll, and an ember for a flawless clear. Fishing's is the weekly contest. Mining is the calm middle.
+
+## 3. What PocketBarrel has (grep, 1 Dec)
+- Crypt: bag at risk, Leave banks (BRIEF 10); round 2 planned (3.2); rune gate inside 3.2; trophies 3.3. No difficulty tiers, no miniboss contract, no flawless reward.
+- Mine: cave floors planned (PLAN-MINE-CAVES, 3.0), lift 3.5, metalworks 3.6. No sealed finds.
+- Lake: fishing.ts bite and reel, fishWeight.ts, fishRecords, plaque C5. Bait exists ONLY as dormant skill stats in shared/data/skills.json (bait_saver, calm_hands, harvestBait, all live:false): there is NO bait item. No contest.
+- Pets: pet.ts and petWorld.ts only walk, sit, sleep, follow (cat, code-art box). Treats are COMBO-COVERAGE idea 14, no build id. No outings.
+- Trinkets, charms, a loadout before a trip: none (grep trinket/charm/amulet: no hit in shared/).
+- Travel: innDoors.ts (fixed One Inn doors); no player-placed links.
+- Dailies: commissions.ts, cravings.ts; swap one daily is 3.12.
+
+## 4. Veterans: love and hate (thin evidence: earlier study P4, W4, W6)
+- Love: social rooms, building, pick-your-mood income, pets as companions, weekly tournaments [W7]; the reboot is sold as a fresh start [W6].
+- Hate: begging and punching others into lava (P4); pets used as a money engine (MMOBomb headline [W4]); a progress wipe [W6]; hygiene and hunger upkeep on pets reads as chores (my reading of W4).
+- Rules we take: no chores on a pet, no player-to-player harm, no pet as a trade-farm, one soft currency kept safe.
+
+## 5. Crafting, item levels, world-building, quests
+Only [memory], not verified here: items carry a level requirement; wiring, portal, mannequin and display blocks exist; daily quests plus event tokens (study P8). We already cover display (C5), tool tiers (forge.json) and dailies (quests.json, 3.12). The real gap is player-placed links between OWN rooms (pick 8).
+
+## 6. BUILD FOR POCKETBARREL (original; none built or planned; checked against PLAN-BUILD-ORDER, COMBO-COVERAGE, PLAN-MINE-CAVES)
+Numbers are PROPOSALS. Gate = the balance test that must pass. Order = build order.
+
+1. TRIP TRINKETS (Gem Rescue perk pattern). Two slots in the bag screen, filled before a crypt, mine or lake trip, with crafted trinkets: Rescue Pocket (death keeps 25% of the run bag, rounded down), Wick Charm (+1 light block), Long Line (lake bite window +1 s), Sure Pick (mine: first hit on a node counts double).
+ - Rules: shared/src/trinkets.ts (equip, slots, effects), shared/data/trinkets.json { id, effect:{stat,value}, recipe }, read through skillRules.ts; Player.trinkets (2 ids). Gate: simulate:dungeon expected death loss with Rescue Pocket at least 60% of today's.
+ - 3D/UI: bag panel two slots, itemCard text, small HUD icon in crypt and mine. Tests: equip, one per stat, death keeps floor(0.25 x bag), no unequip mid-run.
+ - Size S-M. Save: optional field backfilled empty, no bump needed (as fishRecords). Tavern feed: recipes use tavern goods (an old tankard, a cooked dish). Order: after 3.1.
+2. CRYPT SEALS (scroll level pattern, crafted instead of bought). Before a run burn a Seal of tier 1-3 made at the tavern: each tier raises enemy hp and loot rank by a fixed step, shown on the trip line; a flawless tier-3 clear (no death, floor cleared) gives one Hearth Ember. No gem fee.
+ - Rules: shared/src/cryptSeal.ts, shared/data/seals.json (tier -> hp, rankMultiplier, xp), run.seal 0..3; ember in ledger reason 'seal'. Gate: gold per hour at tier 3 within 1.4x of tier 0 (simulate:dungeon); no tier beats the tavern hour (BALANCE_TARGETS).
+ - Files: dungeon/run.ts, loot.ts, config/dungeon.ts, crypt entry card. Tests: deterministic per seed, ember only if flawless.
+ - Size M. Save: optional run and Player.embers fields. Tavern feed: the Seal takes a cooked dish. Order: after 3.2 (needs round 2 and the roster; fulfils the parked "stackable difficulty" note with a gate).
+3. EMBER TINKER. A small stall at the cellar door turning Hearth Embers into recipe pages and non-power decor (ember lantern, iron brazier, a named mug). Not gems, no trade, no refresh timer.
+ - Rules: shared/data/tinker.json { item, embers }, shared/src/tinker.ts buy(state,id). Gate: nothing sells for gems; whole stock about 40 embers (about 10 tier-3 clears).
+ - Files: api/progressApi.ts, catalog-card list in three UI. Tests: cost, pages once only, ledger. Size S. Save: counts only. Feed: decor and pages for the tavern. Order: right after 2.
+4. WARDEN CONTRACT (Wraith miniboss clan-quest pattern). A commission of kind 'hunt' names a fixed miniboss (the Warden) on floor 3 of a tier-2+ run: one telegraphed move, drops one ingredient the menu wants (ghost pepper) and a keepsake page.
+ - Rules: miniboss table in shared/data/dungeonThemes.json, commissions.ts kind 'hunt', step.ts spawn only with the contract. Gate: pay in the band of other commissions; no repeat money.
+ - Files: step.ts, commissions.ts, one crypt model (L-ART). Tests: spawn only with contract, drop certain, windup inside the ENEMIES range. Size M + art. Save: commission kind, no bump. Feed: the ingredient. Order: after 2.
+5. BAIT FROM THE KITCHEN. Make the dormant bait skills real: bait is an item crafted from crops and fish scraps, three kinds (crumb, worm, glow); each picks a fish FAMILY at a spot (the existing rank table still decides rarity). One bait per cast; bait_saver and calm_hands go live.
+ - Rules: shared/src/bait.ts (bait -> family weight multiplier), shared/data/bait.json, fish.json gets `family`, fishing.ts optional bait. Gate: fish per hour with bait at most 1.25x without.
+ - Files: fishing.ts, lakesideApi.ts, lake HUD bait chip. Tests: family weights, consumption, savers, no bait = old behaviour. Size M. Save: bag items, no bump. Feed: lets the chalkboard fish dish (3.9) be fished for on purpose. Order: after 3.9, with 3.10.
+6. RIVAL ANGLERS WEEK (solo weigh-in, no server). A lake board shows three named NPC anglers, each with a fixed week-best weight for one fish family (seeded by the calendar week); beat all three once this week to get that week's keepsake (a pond lamp). No entry fee, no streak, a missed week costs nothing.
+ - Rules: shared/src/anglers.ts weekSeed -> targets from fishWeight bands; optional Player.weekBest. Gate: targets inside the 5th to 80th percentile of the family's weight roll.
+ - Files: quests.ts grant, lake board. Tests: same seed same targets, week rollover, one keepsake per week. Size S-M. Save: optional field. Feed: keepsake and the fish. The server weigh-in (ROADMAP line 113) later swaps NPCs for players. Order: with 3.10.
+7. PET OUTINGS (Adventure pattern, no care meters). Send the cat (later more pets from Book rewards) out with one dish from the bag for 1, 4 or 8 real hours (also while closed); it returns with ONE find from a small fixed table per pet and a moment card. No hunger, dirt, death; a pet never gets worse.
+ - Rules: shared/src/petOuting.ts (start, ready, collect; time passed in), shared/data/petOutings.json; dish rank lifts the find at most one step. Gate: value per hour at most 25% of a crypt hour; finds not tradeable.
+ - Files: pet.ts, progressApi.ts, three/cat (walks out the door and returns). Tests: ready at time, one at a time, offline return, dish consumed. Size M. Save: optional Player.petOuting. Needs the cat art (COMBO-COVERAGE 14). Feed: seeds, herbs, spices for dishes; treats become the same dish choice. Order: after the cat art, with C4.
+8. TRAVELLER'S WAYSTONE (portal pattern, OWN rooms only). A crafted block you place and name; use it to jump to any other waystone you own (tavern, realm rooms, lake). Guests still walk in the door.
+ - Rules: shared/src/waystone.ts (floor cell, max 6, travel = existing room switch with door arrive), furniture data. Gate: no resource effect; never to other players (griefing-safe).
+ - Files: roomsApi.ts, innDoors.ts reuse, three world transition, one model. Tests: cap, name max 16, no travel with a tray. Size M. Save: furniture only. Feed: fewer walks, the tavern stays the hub. Order: after block-world S3.
+9. SEALED STONES (reveal-first geodes). Cave floors drop a few Sealed Stones (plain, banded, glittering); the card lists the exact outcomes of that tier before you pay a fixed forge fee.
+ - Rules: shared/data/sealedStones.json { tier, gives:[...] }, shared/src/sealedStones.ts open(state,id); rng only picks among outcomes shown beforehand. Gate: every tier positive value for its fee (never pay-for-chance, FA warning); see owner question 3.
+ - Files: caveGen node kind, forge UI, itemCard. Tests: outcomes only from the card, fee, no reroll. Size S-M. Save: bag items. Feed: gems for decor and tap fronts (3.6). Order: after 3.6.
+10. FIELD NOTES (monster pages) and EXIT CARD. A Book page per crypt and mine creature fills as you see its move, learn its drop and reach a count (third line = a recipe or decor page, never power); and the exit card says what is in the bag "for" (iron: 4 of 5 bars) and what dying here would lose.
+ - Rules: book.ts rows by enemy id, thresholds in bookRewards.json; shared/src/exitCard.ts pure summary from 3.1's trip line. Files: book.ts, cryptHud3d.ts, mineHud3d.ts. Tests: first sight, thresholds once, summary strings. Size S-M. Save: optional Book counters. Feed: shows which items the tavern needs; parts become dishes (3.7). Order: with 3.1 and 3.3.
+
+## 7. Owner questions (max 3)
+1. Seals (pick 2) add a difficulty ladder before crypt runs: OK if tier 3 never pays more than about 1.4x tier 0 and no entry ever costs gems?
+2. Pet outings (pick 7): OK that pets bring real ingredients while you are away, capped near a quarter of a crypt hour, with NO care chores ever?
+3. Sealed Stones (pick 9) show tier and possible outcomes before paying, then one random pick among those: acceptable, or must it be fully deterministic (no random at all)?
+
+## 8. Rejected from Pixel Worlds
+- A Blood Scroll bought with gems: an entry fee in the soft currency with loss risk feels like gambling; we craft a Seal instead.
+- Pet hygiene and hunger meters, pet selling as a money engine (W4): chores and a money engine.
+- Daily bonus spin, wager PvP, lava punching: gambling or griefing (standing rules).
