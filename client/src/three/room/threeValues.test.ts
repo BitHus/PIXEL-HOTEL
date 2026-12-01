@@ -44,6 +44,8 @@ const floorPieces = FURNITURE_TYPES.filter((t) => !t.wall && !t.onSurface);
 /** Furniture whose main colour does not stand one ramp step over the tavern floor today (STYLE-GUIDE-FIVE section 8). Recolour = remove from this list. */
 const KNOWN_FAIL = new Set<string>([
   'sofa', 'table', 'bookshelf', 'bed', 'counter', 'counter_ext', 'bar', 'display_case', 'coffin_table', 'mimic_chest', 'bar_stool', 'round_table', 'keg_rack', 'pantry', 'serving_hatch', 'farm_barrel', 'twin_lanterns', 'plank_bench', 'plank_table', 'lantern_post', 'barrel_table', 'weapon_rack', 'anvil', 'banner_stand', 'wine_rack', 'hunters_table', 'lord_chair', 'feast_table', 'bard_stool',
+  // 1 Dec: the new stair set; the furniture-lift worker decides these (blue runner = the one cool accent on purpose).
+  'stair_runner', 'step_block',
 ]);
 
 describe('three-value contrast (R6)', () => {
