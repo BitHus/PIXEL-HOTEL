@@ -4,7 +4,7 @@
 // PlantLayer3d: instanced). Every change is a GameAPI call; nothing here decides what is allowed (the problems only pick the toast).
 import * as THREE from 'three';
 import {
-  BLOCK_REACH, blockInCell, blockKey, blockProblem, blockReachOf, bonusesOf, blockStack, blockTapAction, cellOf, getBlockType, getClothing, inReach, isSeedId, plantInCell, plantProblem, rankOf,
+  BLOCK_REACH, BUILD_CELL, blockInCell, blockKey, blockProblem, blockReachOf, bonusesOf, blockStack, blockTapAction, cellOf, getBlockType, getClothing, inReach, isSeedId, plantInCell, plantProblem, rankOf,
   splice, spliceNeedsAsk, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
@@ -138,7 +138,8 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     const wasSeed = plantInCell(room, c, r)?.seed ?? null;
     const res: BlockResult =
       kind === 'place' && id ? (isSeedId(id) ? await api.plantSeed(c, r, id) : await api.placeBlock(c, r, id)) : wasSeed ? await hitOrSplice(c, r) : await api.hitBlock(c, r);
-    audio3d.block(res.kind);
+    const soundId = kind === 'place' ? id : was[was.length - 1]?.id ?? null;
+    audio3d.block(res.kind, soundId && !wasSeed && !(id && isSeedId(id)) ? { id: soundId, progress: res.kind === 'cracked' ? res.hits / res.hardness : res.kind === 'broken' ? 1 : 0 } : undefined);
     if (res.kind === 'unripe') {
       plants.shake(c, r);
       toast(res.leftMs < 60_000 ? 'Not grown yet: ready in under a minute.' : `Not grown yet: ready in ${Math.max(1, Math.ceil(res.leftMs / 60_000))} min.`);
@@ -166,8 +167,8 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       if (res.recipe) toast('New splice recipe found! See the Book, Splice tab.');
     } else if (res.kind === 'spliced') toast('Two seeds in one cell. Wait for it to grow, then punch it.');
     else if (res.kind === 'cracked') {
-      blocks.punch(c, r);
       const top = was[was.length - 1];
+      blocks.punch(c, r, top?.id, { x: me.pos.x / BUILD_CELL, z: me.pos.y / BUILD_CELL }, was.length - 1);
       if (top) {
         label.show(`${c},${r}`, getBlockType(top.id).name, res.hits, res.hardness, performance.now());
         labelAt = { c, r };

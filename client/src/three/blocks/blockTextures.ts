@@ -204,21 +204,36 @@ export function textureCount(): number {
 
 const cracks = new Map<number, THREE.CanvasTexture>();
 
-/** A see-through crack overlay for crack stage 1..3 (more and longer lines per stage). */
+/** A see-through crack overlay for crack stage 1..3, clearly different: 1 = a few short hairlines from the middle, 2 = longer with branches,
+ * 3 = a web over the whole face with dark chips missing. Dark line with a light edge so it reads on dark and light blocks. */
 export function crackTexture(stage: number): THREE.CanvasTexture {
   let t = cracks.get(stage);
   if (!t) {
     t = pixelTexture(S, (g, rnd) => {
       g.clearRect(0, 0, S, S);
-      g.fillStyle = hex('outline');
-      for (let line = 0; line < stage * 2; line++) {
-        let x = 6 + Math.floor(rnd() * 20);
-        let y = 6 + Math.floor(rnd() * 20);
-        for (let i = 0; i < 5 + stage * 3; i++) {
-          g.fillRect(x, y, 1, 1);
-          x = Math.max(1, Math.min(S - 2, x + Math.floor(rnd() * 3) - 1));
-          y = Math.max(1, Math.min(S - 2, y + (rnd() < 0.5 ? 1 : -1)));
+      const arms = [3, 5, 7][Math.min(3, Math.max(1, stage)) - 1]!;
+      const len = [5, 10, 15][Math.min(3, Math.max(1, stage)) - 1]!;
+      const dark = hex('outline');
+      const light = hex('white');
+      const mid = S / 2;
+      const draw = (x0: number, y0: number, ang: number, n: number, branch: boolean): void => {
+        let x = x0;
+        let y = y0;
+        for (let i = 0; i < n; i++) {
+          g.fillStyle = light;
+          g.fillRect(Math.round(x) + 1, Math.round(y), 1, 1);
+          g.fillStyle = dark;
+          g.fillRect(Math.round(x), Math.round(y), 1, 1);
+          ang += (rnd() - 0.5) * 0.9;
+          x = Math.max(1, Math.min(S - 2, x + Math.cos(ang)));
+          y = Math.max(1, Math.min(S - 2, y + Math.sin(ang)));
+          if (branch && stage >= 2 && i === Math.floor(n / 2)) draw(x, y, ang + (rnd() < 0.5 ? 1 : -1) * 0.9, Math.floor(n / 2), false);
         }
+      };
+      for (let a = 0; a < arms; a++) draw(mid + (rnd() - 0.5) * 4, mid + (rnd() - 0.5) * 4, (a / arms) * Math.PI * 2 + rnd() * 0.5, len, true);
+      if (stage >= 3) {
+        g.fillStyle = dark;
+        for (let i = 0; i < 8; i++) g.fillRect(4 + Math.floor(rnd() * (S - 8)), 4 + Math.floor(rnd() * (S - 8)), 2, 2);
       }
     });
     cracks.set(stage, t);

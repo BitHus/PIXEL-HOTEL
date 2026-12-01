@@ -3,7 +3,7 @@
 // rarity effect. set(room, now) rewrites only the groups whose instances changed; cracks heal by themselves (the layer re-reads them at
 // the next heal time). Punch squash + flash, break chips. Draws only: rules are in shared/.
 import * as THREE from 'three';
-import { BLOCK_CRACK_STAGES, type Room } from '@pixel-hotel/shared';
+import { BLOCK_CRACK_STAGES, type PaletteName, type Room } from '@pixel-hotel/shared';
 import { hex, mat } from '../kit.ts';
 import { BLOCK_H, BLOCK_W, blockInstances, blockY, groupBy, isTopOfStack, nextHealAt, stairYaw, type BlockInstance } from './blockLayout.ts';
 import { blockLook, type BlockLook } from './blockLooks.ts';
@@ -65,6 +65,8 @@ interface Chip {
   mesh: THREE.Mesh;
   v: THREE.Vector3;
   age: number;
+  /** A punch chip: lives shorter. */
+  small?: boolean;
 }
 
 export class BlockLayer3d {
@@ -76,6 +78,8 @@ export class BlockLayer3d {
   private healAt: number | null = null;
   private readonly punches = new Map<string, number>();
   private readonly chips: Chip[] = [];
+  private readonly chipPool: THREE.Mesh[] = [];
+  private readonly chipMats = new Map<PaletteName, THREE.MeshStandardMaterial>();
   private readonly m = new THREE.Matrix4();
   private readonly q = new THREE.Quaternion();
   private readonly qTurn = new THREE.Quaternion();
@@ -189,21 +193,50 @@ export class BlockLayer3d {
     mesh.setMatrixAt(i, this.m);
   }
 
-  /** The top block of a cell was hit: a short squash and a white flash. */
-  punch(c: number, r: number): void {
+  /** The top block of a cell was hit: a short squash and a white flash; with `id` and where the avatar stands (cell units) a few chips fly off the hit face. */
+  punch(c: number, r: number, id?: string, from?: { x: number; z: number }, level = 0): void {
     this.punches.set(`${c},${r}`, 0);
+    if (!id || !from) return;
+    // The hit face = the side toward the avatar (dominant axis).
+    const dx = from.x - (c + 0.5);
+    const dz = from.z - (r + 0.5);
+    const nx = Math.abs(dx) >= Math.abs(dz) ? Math.sign(dx) || 1 : 0;
+    const nz = nx === 0 ? Math.sign(dz) || 1 : 0;
+    const look = blockLook(id);
+    for (let i = 0; i < 4; i++) {
+      const side = (i % 2 ? 1 : -1) * (0.1 + 0.08 * i);
+      const mesh = this.takeChip(i % 2 ? look.base : look.detail);
+      mesh.position.set(c + 0.5 + nx * 0.5 + (nz !== 0 ? side : 0), blockY(level) + BLOCK_H * (0.35 + 0.15 * (i % 3)), r + 0.5 + nz * 0.5 + (nx !== 0 ? side : 0));
+      mesh.scale.setScalar(0.6);
+      this.chips.push({ mesh, v: new THREE.Vector3(nx * (0.9 + 0.3 * i) + side, 1.4 + (i % 2) * 0.6, nz * (0.9 + 0.3 * i) + side), age: 0, small: true });
+      this.group.add(mesh);
+    }
   }
 
   /** A block broke here: chips in its colours fly out (from the top of the stack that was). */
   breakFx(c: number, r: number, id: string, level = 0): void {
     const look = blockLook(id);
     for (let i = 0; i < 10; i++) {
-      const mesh = new THREE.Mesh(chipGeo, new THREE.MeshStandardMaterial({ color: hex(i % 3 ? look.base : look.detail), roughness: 1 }));
+      const mesh = this.takeChip(i % 3 ? look.base : look.detail);
       mesh.position.set(c + 0.5, blockY(level) + BLOCK_H / 2, r + 0.5);
+      mesh.scale.setScalar(1);
       const a = (i / 10) * Math.PI * 2;
       this.chips.push({ mesh, v: new THREE.Vector3(Math.cos(a) * 1.6, 2.6 + (i % 4) * 0.5, Math.sin(a) * 1.6), age: 0 });
       this.group.add(mesh);
     }
+  }
+
+  /** A chip mesh from the pool (a material per colour, shared: nothing is made or disposed per chip). */
+  private takeChip(color: PaletteName): THREE.Mesh {
+    let m = this.chipMats.get(color);
+    if (!m) {
+      m = new THREE.MeshStandardMaterial({ color: hex(color), roughness: 1 });
+      this.chipMats.set(color, m);
+    }
+    const mesh = this.chipPool.pop() ?? new THREE.Mesh(chipGeo, m);
+    mesh.material = m;
+    mesh.rotation.set(0, 0, 0);
+    return mesh;
   }
 
   /** The cell (and stack level) of the block under a ray, or null. */
@@ -257,10 +290,11 @@ export class BlockLayer3d {
         ch.mesh.position.y = 0.04;
         ch.v.multiplyScalar(0.4);
       }
-      ch.mesh.scale.setScalar(Math.max(0.01, 1 - ch.age / CHIP_MS));
-      if (ch.age >= CHIP_MS) {
+      const life = ch.small ? CHIP_MS * 0.7 : CHIP_MS;
+      ch.mesh.scale.setScalar(Math.max(0.01, (ch.small ? 0.6 : 1) * (1 - ch.age / life)));
+      if (ch.age >= life) {
         this.group.remove(ch.mesh);
-        (ch.mesh.material as THREE.Material).dispose();
+        this.chipPool.push(ch.mesh);
         this.chips.splice(i, 1);
       }
     }
