@@ -259,6 +259,20 @@ EUI10 [ ] WORLDS LIST v2: thumbnail, owner, guests, stars, search, tabs. M.
 EUI11 [ ] HAND SETTING: Right / Left mirror of corner stack and stick. S-M. Owner Q2.
 EUI12 [ ] EMPTY-STATE HINTS: one line plus action in every empty list. S.
 
+## WAVE E-ART: ART + FEEL PICKS (research 1 Dec; detail: docs/RESEARCH-DEEP-ART.md section 5; owner questions there, max 3)
+AF2 [ ] PARTICLE KIT: one pooled instanced Points/Mesh system (chips, dust, coins, confetti, steam, motes), cap 200, Settings Effects Full / Light. M. L-3D. FIRST: AF3, AF5, AF8, AF11 use it.
+AF3 [ ] STEAM AND SMOKE over ready dishes, stove, hatch, hot brews. S. L-3D. After AF2.
+AF4 [ ] TAP FILL AND FOAM: visible amber level and foam on each tap stand, drips while pouring. S. L-3D. Any time.
+AF10 [ ] HIT FEEL STEP-UP: 30-50 ms hit-stop, small camera nudge on a break, rank number pops; no shake in the tavern, off with reduced motion. S. L-3D. Any time.
+AF5 [ ] PLACE SETTLE: drop, one bounce, dust puff, soft thud on placing blocks and furniture. S. L-3D. After AF2.
+AF1 [ ] RARE SHIMMER LAYER: additive soft quad by rank on owned ranked pieces and drops (no new lights). S-M. L-3D. Pairs with candy-gloss (STYLE-GUIDE-FIVE slice 9).
+AF8 [ ] AMBIENT LIFE: window-light motes, a fly at the bar, realm leaves/birds, light rain preset. M. L-3D. After AF2.
+AF11 [ ] EMOTE BURSTS: confetti, hearts, rain cloud for people and guests. S-M. L-3D. After AF2.
+AF9 [ ] DAY TINT: slow day cycle for windows and outside only; tavern interior rig unchanged. M. L-3D. Owner Q2 first.
+AF7 [ ] BACK ITEMS: pack, cape, banner pole, small wings change the silhouette. M. L-3D. Needs clothing data entries.
+AF6 [ ] WORN EFFECTS: earned auras and trails as a cosmetic slot, never bought with money. M-L. L-S + L-3D. SAVE bump; owner Q1 first.
+AF12 [ ] LIQUID LOOPS: UV scroll or wobble on water, lava, fountain blocks. M. L-3D. Any time.
+
 ## STANDING RULES (no build; the manager applies them)
 - WHAT IT FEEDS (FB1): every new side activity names its tavern use before it is built (already the MANAGER RULE in ROADMAP); the tester reports the tavern share of a first session (2.15). Hard gate = owner question 46.
 - Do not copy (FA, FB): prize wheels, ad spins, premium wheel, random recycler roll, wager games, decaying ownership, paid lanes, login streaks.
