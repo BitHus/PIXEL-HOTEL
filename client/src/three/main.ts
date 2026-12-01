@@ -27,6 +27,7 @@ import { setupAvatar3d } from './charMaker/avatar3d.ts';
 import { runCharMaker3d } from './charMaker/charMaker3d.ts';
 import { runTitle3d } from './title/title3d.ts';
 import { openGame3d } from './core/boot.ts';
+import { installFamilyIcons } from './core/familyIcons.ts';
 import { createCameraRig } from './core/cameraRig.ts';
 import { freeArea } from './core/freeArea.ts';
 import { FOLLOW_DEADZONE } from './core/isoCamera.ts';
@@ -77,6 +78,7 @@ async function start(): Promise<void> {
   const ui = document.getElementById('ui');
   if (!host || !ui) throw new Error('#game or #ui element missing');
 
+  installFamilyIcons(); // item pictures: only the approved family PNGs (the 2D sprite set is never loaded here)
   audio3d.start(); // sound wakes on the first tap (audio/audio3d.ts)
   audio3d.setPlace('title');
   await runTitle3d(); // the 3D title screen (title/): Play, coins, ease in; ?notitle skips

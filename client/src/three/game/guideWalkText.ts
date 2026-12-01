@@ -8,6 +8,6 @@ export function walkLine(stepId: string, mode: MoveMode, dataText: string): stri
 }
 export function walkHint(stepId: string, mode: MoveMode, dataHint: string): string {
   if (stepId !== 'walk') return dataHint;
-  return mode === 'joystick' ? 'Hold your thumb on the left side and drag.' : mode === 'both' ? 'Tap any grass cell, or drag the stick on the left.' : dataHint;
+  return mode === 'joystick' ? 'Hold your thumb on the left side and drag.' : mode === 'both' ? 'Tap any free floor cell, or drag the stick on the left.' : dataHint;
 }
 
