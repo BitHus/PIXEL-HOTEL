@@ -19,6 +19,7 @@ RESEARCH INBOX (standing owner rule 30 Nov: every finished study goes to the man
 | GAMEPLAY (GP2), EVENTS (EV), ITEMS (IT) | filed (top picks below; the full lists are in the files) |
 | DEPTH (DP = idea number): mine, crypt, fishing, first 10 minutes, day 2 | filed 1 Dec. DP1 bug confirmed in code, being fixed; DP2-18 filed below. Other "our code lacks X" claims: re-check when built |
 | ART-UNIFORM (AU = action number) | filed 1 Dec. Colour bug + item pictures not loading in 3D confirmed in code, being fixed; AU3-14 filed below; AU15 (PixelLab polish) parked: about 344 generations left by the ledger, not checked live |
+| CODE-PERF (CP = finding number) | filed 1 Dec. Backup-overwritten-before-load confirmed in code; the other findings: re-check when built |
 
 K0 FEEL FIRST (running now)
 - [~] (1 Dec: A1 one disc + centring, icon family 51 live, tutorial C2 forced steps + traveller DONE; left: PC artist gear/tool/item icons, C3 pinned guide button) OWNER 30 Nov late: REDO the HUD icons and round buttons (no circle under the Menu lines, glyphs centred in their circles, nicer Build / Worlds and the rest; owner sees a sheet first) and REDO the tutorial with current knowledge (memory hud-icons-tutorial-redo; PLAN: docs/PLAN-HUD-TUTORIAL-REDO.md, parts A/B/C; owner: the whole game UNIFORM, all icons one style incl. pickaxe/sword, Aseprite + PixelLab OK). FIRST in the next batch.
@@ -36,6 +37,8 @@ K0 FEEL FIRST (running now)
   - [ ] Icon pipeline: render 10 furniture pieces from our 3D models with a pixel + outline step (AU3) and paint 30 flat goods with the family painter (AU4); one sheet for the owner [style lock, Q32]. Then the other renders (AU5) and about 83 painted icons (AU6).
   - [ ] Surface colours and rank glows onto palette ramps + a test against new off-palette colours (AU9, no lock). Hand models for the 4 renown pieces (AU14, no lock).
   - [ ] After the lock: character-maker thumbs pixel pass (AU10), own mugs/plates/pies (AU11), blocky trees and drop chunks (AU12), skill icons (AU13), light presets + tone mapping test shots (AU8, changes the approved warm mood). [OWNER]
+- [ ] NEXT CODER (CP1, CP2): safe loading. Never replace the backup until the save has fully loaded; catch a load crash in the 3D boot and offer the backup; tell the player when saving fails; clean old save keys. Tests with broken saves.
+- [ ] PHONE SPEED (CP3-7, after safe loading): measure on a real S24 first; free guest/skeleton/marker memory (study: 44 MB after 1 simulated unattended hour); do not block the first frame on body.glb; cap point lights (study: 8 in a new tavern, budget about 4; lighting look is approved, compare shots); shrink first load (about 697 kB gzip JS, unused PixiJS in it). Full list: RESEARCH-CODE-PERF.md.
 
 K1 THE TAVERN COMES ALIVE (solo; OWNER 30 Nov: YES, the next big step after K0; the numbers still need approval)
 - [x] Menu breadth tip: more different things on the menu = a bit more per guest (TC 3). Built 30 Nov (houseBonus.ts; owner Q1 yes; NOTES K1 HOUSE BONUS).
