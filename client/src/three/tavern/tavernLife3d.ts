@@ -16,6 +16,7 @@ import type { RoomView3d } from '../room/roomView.ts';
 import { BarLooks3d } from './barLooks3d.ts';
 import { seatHeight } from './guestPose.ts';
 import { GuestViews3d } from './guests3d.ts';
+import { LivingTables3d } from './livingTables3d.ts';
 import { setupCasks3d } from './casks3d.ts';
 import { createPour3d } from './pour3d.ts';
 import { PayNoteMemo } from './payNote3d.ts';
@@ -52,6 +53,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const { api, me, room, toast } = h;
   const store = await createTavernStore(api);
   const guests = new GuestViews3d(h.scene);
+  const tables = new LivingTables3d(h.scene);
   const payNotes = new PayNoteMemo();
   guests.seatY = (uid) => seatHeight(room.items.find((i) => i.uid === uid)?.typeId);
   const fx = new TavernFx3d(h.scene, room);
@@ -101,6 +103,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const redraw = (): void => {
     payNotes.observe(store.view.guests);
     guests.sync(store.view.guests);
+    tables.sync(store.view.guests, store.view.mess);
     me.setTray(store.view.tray.map((m) => m.item));
     fx.setMachines(store.view, Date.now());
     looks();
@@ -172,6 +175,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         store.view = { ...store.view, guests: e.guests };
         payNotes.observe(e.guests);
         guests.sync(e.guests);
+        tables.sync(e.guests, store.view.mess);
         void store.refresh();
         break;
       case 'walk':
@@ -245,6 +249,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     enter(): void {
       h.ui.classList.remove('away-from-tavern');
       guests.setVisible(true);
+      tables.setVisible(true);
       guests.snapToState(store.view.guests);
       fx.setVisible(true);
       tags.setVisible(true);
@@ -256,6 +261,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       h.ui.classList.add('away-from-tavern');
       pour.stop();
       guests.setVisible(false);
+      tables.setVisible(false);
       fx.setVisible(false);
       tags.setVisible(false);
       barLooks.setVisible(false);

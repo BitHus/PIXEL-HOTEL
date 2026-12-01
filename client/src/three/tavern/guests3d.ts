@@ -6,9 +6,8 @@ import type { Guest, MaterialId } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { ball, U } from '../kit.ts';
 import { itemModel } from '../room/itemModel.ts';
-import { SURFACE_Y } from '../models.ts';
 import { lookOf } from '../people/look3d.ts';
-import { gestureOf, guestPose, moodOf, servedItem, wantedItem } from './guestPose.ts';
+import { gestureOf, guestPose, moodOf, wantedItem } from './guestPose.ts';
 
 /** A tap this close to a guest (world px, on the ground) picks them (tap forgiveness). */
 export const GUEST_PICK_PX = 26;
@@ -18,9 +17,6 @@ interface GuestView {
   pathKey: string;
   marker: THREE.Group | null;
   markerFor: MaterialId | null;
-  served: THREE.Group | null;
-  servedFor: MaterialId | null;
-  bar: boolean;
   doing: 'drink' | 'eat' | null;
 }
 
@@ -65,10 +61,9 @@ export class GuestViews3d {
       if (!v) {
         const c = new Character(lookOf(g.look), { x: g.x, y: g.y }, g.speed);
         this.root.add(c.root);
-        v = { c, pathKey: '', marker: null, markerFor: null, served: null, servedFor: null, bar: false, doing: null };
+        v = { c, pathKey: '', marker: null, markerFor: null, doing: null };
         this.views.set(g.id, v);
       }
-      v.bar = g.kind2 === 'bar';
       this.pose(v, g);
       v.c.setMood(moodOf(g));
       const doing = gestureOf(g);
@@ -79,7 +74,6 @@ export class GuestViews3d {
       if (seen.has(id)) continue;
       this.root.remove(v.c.root);
       if (v.marker) this.root.remove(v.marker);
-      if (v.served) this.root.remove(v.served);
       this.views.delete(id);
     }
   }
@@ -129,13 +123,6 @@ export class GuestViews3d {
       }
       v.markerFor = want;
     }
-    const served = servedItem(g);
-    if (served !== v.servedFor) {
-      if (v.served) this.root.remove(v.served);
-      v.served = served ? itemModel(served) : null;
-      if (v.served) this.root.add(v.served);
-      v.servedFor = served;
-    }
   }
 
   /** Animates walking and the markers; `pulse` = the guests a mug on the tray can serve. */
@@ -148,11 +135,6 @@ export class GuestViews3d {
         v.marker.scale.setScalar(s);
         v.marker.position.set(r.position.x, 2.3 + Math.sin(t * 3 + id) * 0.06, r.position.z);
         v.marker.rotation.y = cameraYaw;
-      }
-      if (v.served) {
-        const yaw = r.rotation.y;
-        const reach = v.bar ? 0.55 : 0.72;
-        v.served.position.set(r.position.x + Math.sin(yaw) * reach, v.bar ? SURFACE_Y.bar ?? 1.12 : SURFACE_Y.table ?? 0.82, r.position.z + Math.cos(yaw) * reach);
       }
     }
   }
