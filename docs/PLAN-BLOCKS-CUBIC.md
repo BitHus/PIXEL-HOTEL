@@ -32,3 +32,12 @@ Owner questions (also in docs/OWNER-DECISIONS.md part I):
 54. First two quick wins now in the rooms: exact face/cell ghost incl. stairs + better block sounds and crack stages (B2-lite, B5)? AANRADER: ja.
 </content>
 </invoke>
+
+## 5. RESEARCH (1 Dec 2026): docs/RESEARCH-BLOCK-FEEL.md
+Sources and proposal numbers (search was thin; numbers marked [memory] there). The 5 changes that matter most:
+1. B4 ships WITH B2, not after: blocks between camera and avatar AND target fade (cut-away tube); the #1 complaint in Cubic Castles and Dragon Quest Builders.
+2. B2 picks the FACE under the finger; ghost = exact shape; hold 250 ms then drag = a line along that face plane. No crosshair mode.
+3. B5 hold-to-break shows a ring or crack at once and stays short (try dirt 0.3 s, stone 1.0 s, never over 2 s common); per-material sound, rising pitch.
+4. B3 ledge stop replaces a sneak button, plus a jump button and place-under-feet while airborne for towers.
+5. B1 realm starts small and bounded (try 24 x 24, 16 up, 8 down) with a ready plot and a "build walls to the door" quest.
+New owner questions: RESEARCH-BLOCK-FEEL section 5.
