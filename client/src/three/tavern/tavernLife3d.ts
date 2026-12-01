@@ -253,6 +253,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     casks,
     /** K1 slice 5: opens the commission board (the Menu tile). */
     openCommissions: () => commissions.open(),
+    /** C2: guests near a point answer the player's cheer or wave with a small one of their own. */
+    react: (from: { x: number; y: number }, count: number, g: 'cheer' | 'wave') => guests.react(from, count, g),
     /** K1 slice 3: rings the bell (the HUD's held OPEN sign). */
     ringBell: night.ring,
     /** Head of the guest the first-steps pointer means: one the tray can serve, else one with an open order (null = none). */

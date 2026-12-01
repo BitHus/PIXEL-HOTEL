@@ -1,0 +1,10 @@
+[
+  { "id": "cheers", "text": "Cheers!", "gesture": "cheer" },
+  { "id": "welcome", "text": "Welcome in!", "gesture": "wave" },
+  { "id": "nicebuild", "text": "Nice build!", "gesture": "cheer" },
+  { "id": "oneMore", "text": "One more round!", "gesture": "cheer" },
+  { "id": "hello", "text": "Hello, friend!", "gesture": "wave" },
+  { "id": "thanks", "text": "Thank you!", "gesture": "wave" },
+  { "id": "cosy", "text": "So cosy here.", "gesture": null },
+  { "id": "goodnight", "text": "Good night!", "gesture": "wave" }
+]
