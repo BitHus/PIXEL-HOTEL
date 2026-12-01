@@ -2,7 +2,7 @@
 // 6-character visit code; 'public' also lists the room on the Rooms board. A visitor only ever gets the stored ROOM VIEW (roomView.ts), which the
 // server builds from the host's accepted save, never from anything a client says about a room. Block and report are stored for later moderation.
 
-import { readSave, type GameState } from '@pixel-hotel/shared';
+import { publicNameAllowed, readSave, type GameState } from '@pixel-hotel/shared';
 import { randomInt } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { Db } from './db.ts';
@@ -35,12 +35,13 @@ export function normalizeCode(v: unknown): string | null {
   return CODE_RE.test(s) ? s : null;
 }
 
-/** A room title: letters, digits, spaces and ' - ! . , & only, at most TITLE_MAX. Null = not allowed. (The word filter is ON-11.) */
+/** A room title: letters, digits, spaces and ' - ! . , & only, at most TITLE_MAX, and it must pass the O3 chat filter (no blocked word, link or contact). Null = not allowed. */
 export function cleanTitle(v: unknown): string | null {
   if (typeof v !== 'string' || v.length > TITLE_MAX * 4) return null;
   const s = v.trim().replace(/\s+/g, ' ');
   if (s.length === 0 || s.length > TITLE_MAX) return null;
-  return /^[\p{L}\p{N} '\-!.,&]+$/u.test(s) ? s : null;
+  if (!/^[\p{L}\p{N} '\-!.,&]+$/u.test(s)) return null;
+  return publicNameAllowed(s, TITLE_MAX) ? s : null;
 }
 
 export interface ShareRow {
