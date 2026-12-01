@@ -1,0 +1,121 @@
+/* EMOTES + PHRASE WHEEL in 3D (game/emotes3d.ts): a centred Lantern Dark popup with a ring of emote discs and the phrases under it; a bubble over the avatar. */
+#ui .em3d-back {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: rgba(24, 20, 37, 0.45);
+  pointer-events: auto;
+}
+#ui .em3d-back[hidden] { display: none; }
+
+#ui .em3d {
+  position: relative;
+  box-sizing: border-box;
+  width: min(336px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  padding: 10px 10px 12px;
+  font-family: var(--font), sans-serif;
+  animation: panel-pop 0.12s steps(3);
+}
+#ui .em3d-x {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 44px;
+  min-height: 44px;
+  font-family: var(--font), sans-serif;
+  z-index: 2;
+}
+/* The ring: 5 discs round a centre word; the box is the ring's diameter plus a disc. */
+#ui .em3d-ring {
+  position: relative;
+  width: 228px;
+  height: 228px;
+  margin: 0 auto 6px;
+}
+#ui .em3d-mid {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  color: #feae34;
+  font-family: var(--font), sans-serif;
+  font-size: 14px;
+  text-shadow: 1px 1px 0 #181425;
+  pointer-events: none;
+}
+#ui .em3d-disc {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 56px;
+  height: 56px;
+  min-width: 44px;
+  min-height: 44px;
+  margin: -28px 0 0 -28px;
+  padding: 0;
+  transform: translate(var(--dx), var(--dy));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  border-radius: 50%;
+  font-family: var(--font), sans-serif;
+}
+#ui .em3d-disc .pixel-icon { width: 24px; height: 24px; image-rendering: pixelated; }
+#ui .em3d-cap { font-size: 10px; line-height: 1; }
+#ui .em3d-says {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+#ui .em3d-say {
+  min-height: 44px;
+  padding: 2px 6px;
+  font-family: var(--font), sans-serif;
+  font-size: 13px;
+  line-height: 1.1;
+}
+/* The round button joins the corner stack (core/hud3d.css sizes 52 px there). */
+#ui .em3d-btn.on { filter: brightness(1.25); }
+/* The speech bubble over the avatar (the frame loop places it). */
+#ui .em3d-bubble {
+  position: fixed;
+  z-index: 9;
+  transform: translate(-50%, -100%);
+  max-width: min(220px, calc(100vw - 24px));
+  padding: 4px 10px;
+  border: 2px solid #181425;
+  border-radius: 10px;
+  background: #fff;
+  color: #181425;
+  font-family: var(--font), sans-serif;
+  font-size: 14px;
+  line-height: 1.2;
+  text-align: center;
+  pointer-events: none;
+  animation: panel-pop 0.12s steps(3);
+}
+#ui .em3d-bubble[hidden] { display: none; }
+#ui .em3d-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 8px;
+  height: 8px;
+  background: #fff;
+  border-right: 2px solid #181425;
+  border-bottom: 2px solid #181425;
+  transform: translateX(-50%) rotate(45deg);
+}
+body.in-crypt3d #ui .em3d-btn, body.in-mine3d #ui .em3d-btn { display: none; }
+@media (max-width: 680px) {
+  #ui:has(.panel:not([hidden]):not(.panel-leaving)) .em3d-btn { visibility: hidden; }
+}

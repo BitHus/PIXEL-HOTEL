@@ -41,6 +41,7 @@ import { addLamps, createStage } from './core/stage.ts';
 import { prefixedStorage } from './core/storage3d.ts';
 import { setupBlockPlay3d } from './game/blockPlay3d.ts';
 import { setupRoomDrops3d } from './game/roomDrops3d.ts';
+import { setupEmotes3d } from './game/emotes3d.ts';
 import { setupCatalog3d } from './game/catalog3d.ts';
 import { setupInventory3d, type Inventory3d } from './game/inventory3d.ts';
 import { setupLake3d } from './game/lakePlay3d.ts';
@@ -428,6 +429,13 @@ async function start(): Promise<void> {
     buildOn: () => build.build.on,
     runOn: () => (mine.active ? 'mine' : crypt.active ? 'crypt' : null),
   });
+  const emotes = setupEmotes3d({
+    ui, panels, me, toast: hud.toast,
+    column: ui.querySelector<HTMLElement>('.hud3d-col'),
+    night: () => tavern.store.view.night !== null,
+    react: (from, n, g) => tavern.react(from, n, g === 'wave' ? 'wave' : 'cheer'),
+    blocked: () => mine.active || crypt.active || hud.menu.isOpen || build.busy || paint.active,
+  });
   await inventory.refresh();
   hud.showOpenSign(view.room.kind === 'shop');
   audio3d.setPlace(view.room.kind);
@@ -581,7 +589,7 @@ async function start(): Promise<void> {
   });
 
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
-  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, cat, usables, paint, roomPanel, forgive, stick, stickWalk } });
+  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, cat, usables, paint, roomPanel, forgive, stick, stickWalk } });
 
   // ---------- Frame loop ----------
   let last = performance.now();
@@ -617,6 +625,7 @@ async function start(): Promise<void> {
     cat.update(dt, t);
     const head = rig.toScreen(new THREE.Vector3(me.c.root.position.x, 2.2, me.c.root.position.z));
     popups.update(head);
+    emotes.update(head);
     const still = reducedMotion();
     for (const f of flames) {
       const k = flameFactor(f.phase, t, still);

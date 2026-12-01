@@ -162,6 +162,17 @@ export class GuestViews3d {
     return v ? new THREE.Vector3(v.c.pos.x / U, 1.9, v.c.pos.y / U) : null;
   }
 
+  /** A small answer to the player's cheer or wave: up to `count` of the nearest idle guests (within `range` px) play `g` for a moment. */
+  react(from: { x: number; y: number }, count: number, g: 'cheer' | 'wave', range = 360): void {
+    if (!this.root.visible) return;
+    const near = [...this.views.values()]
+      .filter((v) => v.doing === null)
+      .map((v) => ({ v, d: Math.hypot(v.c.pos.x - from.x, v.c.pos.y - from.y) }))
+      .filter((o) => o.d <= range)
+      .sort((a, b) => a.d - b.d);
+    for (const o of near.slice(0, count)) o.v.c.gesture(g, 1600);
+  }
+
   get count(): number {
     return this.views.size;
   }
