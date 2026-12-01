@@ -58,3 +58,17 @@ Onduidelijk: "candy-meubelwaarden" (WORKERS-RESUME OWNER OPEN) staat nergens uit
 34. Mijn: lift naar diepte 4 en 7, en overgebleven erts maakt tavernemeubels (alleen mooi, niet te verkopen)? AANRADER: ja. Bron: RESEARCH-DEPTH 5, 6.
 35. Vissen: zichtbare visschaduwen om te kiezen, elke vis vecht anders, en visgerechten op krijtbord en opdrachtenbord (wijzigt vraag 5 en 6)? AANRADER: ja, in kleine stappen. Bron: RESEARCH-DEPTH 7, 8, 12.
 36. LET OP, wijzigt jouw "ja" op vraag 5: dagcap opdrachtenbord is gebouwd als 12 / 25 / 30 gems, omdat 20 / 50 / 70 de veiligheidsgrens (gastgeld max 50%) brak. AANRADER: 12 / 25 / 30 houden en na speeltests bekijken. Alternatief: opdrachten als eigen geldbron tellen, dan past 20 / 50 / 70. Nadeel nu: op level 1-2 past maar 1 root ale per dag.
+
+## H. UIT DE BOUWVOLGORDE (1 dec, open; docs/PLAN-BUILD-ORDER.md)
+37. Eerste mijnbezoek: erts binnen een paar blokken van de start, 1 xp per 10 gegraven blokken, portaal-hint vanaf het begin? AANRADER: ja (getallen in config, later bij te stellen). Bron: FIXLIST RUN 3D-4 #9.
+38. Geheugen: maximaal ongeveer 32 verschillende gastlooks tegelijk in het geheugen (de oudste wordt opnieuw gebouwd als die terugkomt)? AANRADER: ja, je ziet geen verschil. Bron: RESEARCH-CODE-PERF 2.
+39. Telefoon: standaard iets lagere resolutie (1,5x) en zachtere schaduw, plus een stand "Laag" zonder schaduwen? AANRADER: ja, pas na een meting op jouw S24. Bron: RESEARCH-CODE-PERF 7.
+40. Licht: maximaal 4-6 echte lampen, de rest nep-gloed; dit kan de goedgekeurde warme sfeer iets veranderen? AANRADER: ja, maar eerst voor/na-screenshots naast elkaar. Bron: RESEARCH-CODE-PERF 5, RESEARCH-ART-UNIFORM 8.
+41. Midwinter Lights (vraag 25 = dun): feestgerecht blijft daarna gewoon te koop voor gems (geen eventmunt), een paar gasten in feestkleding, een uit-knop; overslaan als het niet voor 8 dec klaar is? AANRADER: ja. Bron: ROADMAP EVENTS, RESEARCH-FIVE-GAPS-B 4, 5.
+42. Aandenkens: een plank/muur met vaste decor-beloningen voor de eerste overwinning op elk monster, vis-mijlpalen (3/6/10/15/18 soorten) en prestatie-sterren (elke 5 sterren een stuk); geen geld, geen kracht? AANRADER: ja. Bron: RESEARCH-DEPTH 14, 15, RESEARCH-FIVE-GAPS-A 7.
+43. Tapkoppen (bij de metaalwerk-vraag 34): alleen uiterlijk; meer tapruimte is een aparte getallenvraag later? AANRADER: ja, alleen uiterlijk. Bron: RESEARCH-FIVE-GAPS-B 8.
+44. Dagtaken: 1 keer per dag een van de 3 ruilen voor een andere met dezelfde beloning, geen reeks? AANRADER: ja. Bron: RESEARCH-FIVE-GAPS-B 11.
+45. Bewaar-markering op tasstapels: eerst laten nakijken of iets zeldzaams per ongeluk kan opgaan, alleen bouwen als dat zo is? AANRADER: ja. Bron: RESEARCH-FIVE-GAPS-A 8.
+46. "Wat het voedt" als harde regel: geen nieuwe zij-activiteit zonder benoemd nut voor de taverne, en de tester meet hoeveel tijd een nieuwe speler in de taverne zit? AANRADER: ja. Bron: RESEARCH-FIVE-GAPS-B 1.
+47. Geen-kansprijzen-regel in CLAUDE.md 13 zetten voor latere spelers-evenementen (vaardigheid, jury of hetzelfde cadeau voor iedereen; geen inleg)? AANRADER: ja. Bron: RESEARCH-FIVE-GAPS-B 15.
+48. Bezoek (later, server): kamers standaard prive; open / deurbel / dicht; dichte kamers nooit in lijsten; bezoekers kunnen NOOIT iets uit kisten, taps, voorraad, fornuis of vaten halen, wat hun bouwrecht ook is? AANRADER: ja. Bron: RESEARCH-FIVE-GAPS-A 10, -B 14.
