@@ -5,7 +5,7 @@ RULE: the game is 3D (docs/PLAN-3D.md). At startup relaunch only what is listed 
 UPDATE RULE: when you start or finish a worker, edit this file in the same turn.
 
 ## RUNNING
-03:20: K1 slices 5+6 commission board + weekly cravings (opus, shared/ slot, maybe SAVE 50); living tables (sonnet, client). Before that, 1 Dec ~03:15: Branch ccr-d08412c1-dixcpo: check exit 0 (3161 tests) on a quiet machine, SAVE 49. Not on main yet (owner says when). Done today: tavern night (SAVE 48), renown ladder (SAVE 49, shared/src/renown.ts, data/renown.json: 6 ranks, guest limit 9/10, 4 gift pieces), joystick + WASD in rooms, guide C3 pinned button + senders, pay popup split, seat glow, yellow wash fix, recipe grid, candle rhythm, contact shadow + rim on people, phone panels under the guide card.
+03:20: K1 slices 5+6 commission board + weekly cravings (opus, shared/ slot, maybe SAVE 50); living tables DONE + merged (tavern/livingTables3d.ts, pooled mugs/plates while guests eat). Before that, 1 Dec ~03:15: Branch ccr-d08412c1-dixcpo: check exit 0 (3161 tests) on a quiet machine, SAVE 49. Not on main yet (owner says when). Done today: tavern night (SAVE 48), renown ladder (SAVE 49, shared/src/renown.ts, data/renown.json: 6 ranks, guest limit 9/10, 4 gift pieces), joystick + WASD in rooms, guide C3 pinned button + senders, pay popup split, seat glow, yellow wash fix, recipe grid, candle rhythm, contact shadow + rim on people, phone panels under the guide card.
 NEXT: K1 slice 5 commission board + 6 weekly cravings (shared/ slot, ranks 1-2 say 'coming soon'), living tables, crypt/mine stick + Action button + dodge (M1), PC artist: renown gift art + gear/tool icons, PC tester: everything above on a real phone (12-guest speed check).
 
 ## STATE
