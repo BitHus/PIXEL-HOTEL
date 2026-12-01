@@ -32,6 +32,8 @@ export interface TavernNight {
   seats: Record<string, number>;
   /** The seat that earned the most (first to reach it wins a tie), or null. */
   bestSeat: { uid: number; index: number; gems: number } | null;
+  /** K1 slice 4: renown earned during the night (renown.ts addRenown; given on hand-over). Absent = 0. */
+  renown?: number;
   /** Set once the night is over: the card shows until the player closes it (dismissNightCard). */
   ended?: NightEnd;
 }
@@ -137,12 +139,14 @@ export interface NightCard {
   bestSeat: { uid: number; index: number; gems: number } | null;
   playedMs: number;
   ended: NightEnd;
+  /** K1 slice 4: renown earned during the night. */
+  renown: number;
 }
 
 export function nightCard(t: Pick<TavernState, 'night'>): NightCard | null {
   const n = t.night;
   if (!n || n.ended === undefined) return null;
-  return { served: n.served, gems: n.gems, tips: n.tips, extra: n.extra, perfect: n.perfect, bestSeat: n.bestSeat, playedMs: NIGHT_MS - n.leftMs, ended: n.ended };
+  return { served: n.served, gems: n.gems, tips: n.tips, extra: n.extra, perfect: n.perfect, bestSeat: n.bestSeat, playedMs: NIGHT_MS - n.leftMs, ended: n.ended, renown: n.renown ?? 0 };
 }
 
 /** The player closed the card: the ended night is forgotten (a running night stays). */

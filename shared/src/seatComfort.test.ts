@@ -75,13 +75,13 @@ describe('K1 seat comfort (slice 2)', () => {
     const rng = seededRng(4);
     for (let t = SHOP_TICK_MS; t < 3 * MIN && openOrders(s.tavern).length === 0; t += SHOP_TICK_MS) s = stepTavern(s, tavernWorld(s), SHOP_TICK_MS, rng, t).state;
     const [g] = openOrders(s.tavern);
-    expect(g?.order).toEqual({ item: 'root_ale', price: 9, coins: 10, extra: { menu: 0, seat: 1 } });
+    expect(g?.order).toEqual({ item: 'root_ale', price: 9, coins: 10, extra: { menu: 0, seat: 1 }, renown: 2 });
   });
 
   it('catchUpTavern: the same bonus for the guests who sat down while the game was closed', () => {
     const s0 = cosy(withAle());
     const r = catchUpTavern(s0, tavernWorld(s0, false), 6 * 60 * MIN, seededRng(19));
     expect(r.arrived).toBeGreaterThan(0);
-    for (const g of r.state.tavern.guests) expect(g.order).toEqual({ item: 'root_ale', price: 9, coins: 10, extra: { menu: 0, seat: 1 } });
+    for (const g of r.state.tavern.guests) expect(g.order).toEqual({ item: 'root_ale', price: 9, coins: 10, extra: { menu: 0, seat: 1 }, renown: 2 });
   });
 });

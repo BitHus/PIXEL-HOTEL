@@ -1,0 +1,10 @@
+{
+  "ranks": [
+    { "rank": 1, "renown": 150, "name": "Known door", "later": ["Commission board (coming soon)"] },
+    { "rank": 2, "renown": 600, "name": "Warm stop", "later": ["Cravings chalkboard (coming soon)"] },
+    { "rank": 3, "renown": 1500, "name": "Busy house", "seats": 1, "gift": "renown_tally_board" },
+    { "rank": 4, "renown": 3500, "name": "Talked about", "gift": "renown_swing_sign", "later": ["A notable guest (later)"] },
+    { "rank": 5, "renown": 7000, "name": "Famed table", "seats": 1, "gift": "renown_copper_still" },
+    { "rank": 6, "renown": 12000, "name": "Landmark", "gift": "renown_gilded_cask", "later": ["Guest rooms (later)"] }
+  ]
+}

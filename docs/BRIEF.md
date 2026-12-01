@@ -326,6 +326,16 @@ FurnitureItem: { uid, typeId, ownerId, roomId (null = in inventory), x, y, facin
   NIGHT_LAST_ROUND_MS (1 min) no new groups come and a seated guest who finishes orders once more with NIGHT_SECOND_ORDER_CHANCE 0.5 (real stock, normal
   price). The clock runs only while the player is in the tavern; leaving, the SHUT sign or an offline catch-up end it early. A NIGHT CARD shows guests
   served, gems (tips and house bonus apart), perfect pours and the best seat, counted at collectCoins so it equals the night's ledger. NO extra money, no reward.
+  K1 slice 4 adds the night's renown to the card.
+- RENOWN LADDER (K1 slice 4, owner 30 Nov Q4, SAVE 49; shared/src/renown.ts, ranks in shared/data/renown.json, config/tavernDeep.ts): the tavern has its own
+  rank. Every guest served (table deliverOrder or bar handOver) gives RENOWN_BASE 10 + the menu-variety bonus (0..3, uncapped) + RENOWN_PER_SEAT_TIER 2 x the
+  seat tier (Plain 0, Cosy 1, Lovely 2) + RENOWN_PERFECT 2 for a perfect pour (GuestOrder.renown holds the bonus, set in makeOrder). Never lost, nothing while away.
+  Ranks: 1 Known door 150 (commission board, coming soon), 2 Warm stop 600 (cravings chalkboard, coming soon), 3 Busy house 1,500 (guest limit 9, gift
+  Regulars' tally board), 4 Talked about 3,500 (gift Swinging tavern sign; notable guest later), 5 Famed table 7,000 (guest limit 10, gift Copper showpiece
+  still), 6 Landmark 12,000 (gift Gilded landmark cask; guest rooms later). guestMaxOf(bonuses, rankSeats) adds the rank seats after the skills (skills can make 12).
+  A reached rank waits until collected (claimRank: the gift, a normal inCatalog false furniture item, once through applyChange, ledger 'renown'); NO gems, no gold.
+  The bar's Menu panel shows the rank and bar (tap = the Renown panel: the next 3 unlocks); a rank-up toast has Collect. SAVE 49 backfill: 10 x past 'tavern'
+  entries (live + quests.folded.tavern.n), at most 600.
 - Tavern appeal: every decoration has an appeal number. tavernAppeal = min(100, sum of the appeal of placed items, decor too, copies of one
   type counting half of the one before (K1, 30 Nov; was at most 3 times), plus the appeal of the floor style and wall style (bare gives 0, the others give 4 each)).
   It sets the guest rate: a guest group every 45 s * 100 / (100 + appeal) (step 9t, unchanged).

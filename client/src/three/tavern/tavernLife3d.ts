@@ -25,6 +25,7 @@ import { serviceTags } from './tavernLooks.ts';
 import { createTavernPanels } from './tavernPanels.ts';
 import { createTavernStore } from './tavernStore.ts';
 import { setupNight3d } from './night3d.ts';
+import { setupRenown3d } from './renown3d.ts';
 
 export interface TavernLifeHooks {
   api: GameAPI;
@@ -76,7 +77,13 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
 
   // K1 slice 3 THE TAVERN NIGHT: the bell, the chip, the warm light and the night card.
   const night = setupNight3d(h.ui, { api, store, panels: h.panels, toast, room, scene: h.scene, setChip: (ms, last) => h.nightChip?.(ms, last) });
-  const panels = createTavernPanels(h.ui, { api, store, room: roomNow, items: () => room.items, toast, serveTap: (id) => void serveTap(id), panels: h.panels, decorateMenu: night.decorateMenu });
+  // K1 slice 4 THE RENOWN LADDER: the renown row in the bar's Menu panel, the Renown panel and the rank-up toast with Collect.
+  const renown = setupRenown3d(h.ui, { api, store, panels: h.panels, toast, bagChanged: () => h.bagChanged?.() });
+  const decorateMenu = (p: HTMLElement): void => {
+    night.decorateMenu(p);
+    renown.decorateMenu(p);
+  };
+  const panels = createTavernPanels(h.ui, { api, store, room: roomNow, items: () => room.items, toast, serveTap: (id) => void serveTap(id), panels: h.panels, decorateMenu });
   const pour = createPour3d(h.ui, {
     api,
     store,

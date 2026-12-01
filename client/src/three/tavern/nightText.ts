@@ -38,6 +38,7 @@ export function nightCardRows(card: NightCard, seatName: string | null): [string
     ['of it tips', String(card.tips)],
     ['of it house bonus', String(card.extra)],
     ['Perfect pours', String(card.perfect)],
+    ['Renown', `+${card.renown}`],
   ];
   if (card.bestSeat) rows.push(['Best seat', `${seatName ?? 'A seat'} (${card.bestSeat.gems} gems)`]);
   return rows;

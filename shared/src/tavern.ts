@@ -57,6 +57,8 @@ export interface GuestOrder {
   tip?: number;
   /** K1 slice 3: the drink was a perfect pour (set on delivery). */
   perfect?: boolean;
+  /** K1 slice 4: the renown bonus of this order (menu variety, uncapped, + 2 x seat tier; renown.ts orderRenownBonus). Absent = 0. */
+  renown?: number;
 }
 
 export interface Guest {
@@ -160,6 +162,10 @@ export interface TavernState {
   night?: TavernNight;
   /** K1 slice 3: the bell can ring again from this time (ms; 0 = now). SAVE 48. */
   nightRestUntil: number;
+  /** K1 slice 4: the tavern's renown (renown.ts), never lost. SAVE 49. */
+  renown: number;
+  /** K1 slice 4: ranks whose rank-up was collected (gift given), sorted. SAVE 49. */
+  renownClaimed: number[];
 }
 
 /** OA-14: the tavern is open for new guests (default). */
@@ -200,6 +206,8 @@ export function emptyTavern(roomId: number, at: number): TavernState {
     updatedAt: at,
     introSeen: true,
     nightRestUntil: 0,
+    renown: 0,
+    renownClaimed: [],
   };
 }
 
