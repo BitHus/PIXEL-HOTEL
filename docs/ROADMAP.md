@@ -24,7 +24,7 @@ K0 FEEL FIRST (running now)
 - [ ] Controls: moving never shares a finger with acting (PLAN-CONTROLS-MOBS; first try in /voxel.html, then the game). Dodge + red ground marks before new monsters.
 - [x] (wired 30 Nov behind BLOCKY_CHARACTERS / BLOCKY_MOBS, both on; left: real-phone check, yellow-wash bug) Blocky characters with rounded edges (owner 30 Nov) + blocky monsters, 10 crypt + 5 mine.
 - [x] (30 Nov: ghost, phone framing, crypt light + rims; left: firm shadow + rim on the blocky people) Readability: target ghost on the exact cell, dim and dashed when out of reach (VS 1); phone framing, avatar about 12% of screen height instead of about 8% (VS 3; keeps the camera lock); crypt light map, check against the RUN 3D-3 art first (VS 6); firm shadow + rim so people stand out (VS 5, do it with the blocky characters).
-- [~] (hit bar VS 14 + slimmer guide/toasts VS 13 done 30 Nov; stick in the game: running 1 Dec) Touch: stick and action button size and side settings (GA 7); a tiny hit bar and name on the block you work on (VS 14); slimmer guide card and toasts (VS 13). Two-thumb layout follows PLAN-CONTROLS-MOBS (VS 11).
+- [~] (hit bar VS 14 + slimmer guide/toasts VS 13 done 30 Nov; stick + WASD in the 3D rooms DONE 1 Dec; left: crypt/mine stick + Action button + dodge (M1)) Touch: stick and action button size and side settings (GA 7); a tiny hit bar and name on the block you work on (VS 14); slimmer guide card and toasts (VS 13). Two-thumb layout follows PLAN-CONTROLS-MOBS (VS 11).
 
 K1 THE TAVERN COMES ALIVE (solo; OWNER 30 Nov: YES, the next big step after K0; the numbers still need approval)
 - [x] Menu breadth tip: more different things on the menu = a bit more per guest (TC 3). Built 30 Nov (houseBonus.ts; owner Q1 yes; NOTES K1 HOUSE BONUS).

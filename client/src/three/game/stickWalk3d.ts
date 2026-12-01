@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { buildWalkGrid, type FurnitureItem, type GameAPI, type NavGrid, type Room } from '@pixel-hotel/shared';
 // A new shared file, reached by path (shared/src/index.ts is another coder's file right now; NOTES 3D STICK IN ROOMS).
-import { STICK_LOOK_PX, stickGoal } from '../../../../shared/src/stickWalk.ts';
+import { STICK_LOOK_PX, stickGoal } from '@pixel-hotel/shared';
 import { groundDir, isMoveKey, keysDir, type StickVec } from '../core/moveMode.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 
