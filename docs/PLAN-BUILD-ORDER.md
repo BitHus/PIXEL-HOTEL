@@ -245,6 +245,20 @@ EON10 [ ] STARTER FURNITURE GIFT at build_tavern. S. guideV2 data. Owner Q2.
 EON11 [ ] RECIPE REVEAL LIST: locked recipes as silhouettes with the rule. M. L-S + L-3D.
 EON12 [ ] WHAT'S NEXT SHELF after 100%: 3 derived mid goals. S-M. L-S + L-3D.
 
+## WAVE E-UI: UI PICKS (research 1 Dec; full text docs/RESEARCH-DEEP-UI.md section 4; sources partly [memory], fetches were blocked)
+EUI1 [ ] BAG DRAWER: hotbar peek, drag up = tabbed grid, replaces the bag side panel. M-L. Rides the drawers note; after Wave 2.
+EUI2 [ ] CHAT DRAWER: one-line peek, pull down = log + input + phrase wheel. M.
+EUI3 [ ] PLAYER CARD: tap an avatar = small card (Wave, Trade, Mute, Report; online ones greyed). S-M.
+EUI4 [ ] TRADE WINDOW UI: two columns, 4 slots, stepper, lock + accept, any change clears both (shared/src/trade.ts). M. Moves items only with Wave 5.
+EUI5 [ ] LONG-PRESS ITEM TIP: name, rank, one use line, value. S.
+EUI6 [ ] HIDE UI: Menu tile, tap to return. S.
+EUI7 [ ] BUILD PALETTE BAR: Build swaps the hotbar for a palette bar. M. Owner Q1.
+EUI8 [ ] TOAST LANE: panels end above an action toast (FIXLIST UI PASS open 1). S. Quick win.
+EUI9 [ ] MONEY FEEDBACK: +N chip flies into the gem pill. S.
+EUI10 [ ] WORLDS LIST v2: thumbnail, owner, guests, stars, search, tabs. M.
+EUI11 [ ] HAND SETTING: Right / Left mirror of corner stack and stick. S-M. Owner Q2.
+EUI12 [ ] EMPTY-STATE HINTS: one line plus action in every empty list. S.
+
 ## STANDING RULES (no build; the manager applies them)
 - WHAT IT FEEDS (FB1): every new side activity names its tavern use before it is built (already the MANAGER RULE in ROADMAP); the tester reports the tavern share of a first session (2.15). Hard gate = owner question 46.
 - Do not copy (FA, FB): prize wheels, ad spins, premium wheel, random recycler roll, wager games, decaying ownership, paid lanes, login streaks.
