@@ -402,6 +402,12 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
     const renown = backfillRenown(ledger as { reason: LedgerReason }[], folded);
     return { ...state, tavern: { ...state.tavern, renown, renownClaimed: [] } };
   },
+  // 49 -> 50 (K1 slices 5 + 6, owner 30 Nov Q10 + Q11): TavernState.commissions = [] (the board is rolled when first opened from renown rank 1)
+  // and commissionDay = no day yet. Cravings need nothing (worked out from the date).
+  49: (state) => {
+    if (!isObject(state) || !isObject(state.tavern)) return state;
+    return { ...state, tavern: { ...state.tavern, commissions: [], commissionDay: { key: '', gems: 0, n: 0 } } };
+  },
   // 45 -> 46 (ROOM DROPS, owner 30 Nov): rooms keep ground items (Room.drops, roomDrops.ts). Every room starts with none.
   45: (state) => {
     if (!isObject(state) || !Array.isArray(state.rooms)) return state;

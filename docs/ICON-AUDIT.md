@@ -5,7 +5,7 @@ Draft of that family: docs/art-sheets/ui-icons-stylelock.png (12 icons; `node ar
 
 ## 0. STATUS (30 Nov, after the owner approved the stylelock sheet and chose ONE family)
 - DONE by `node art-src/ui-icons/promote.mjs` (painter art-src/ui-icons/family.mjs, lock icons art-src/ui-icons/stylelock.mjs; before/after sheet docs/art-sheets/ui-icons-family.png; old PNGs kept in art-src/ui-icons/old/r2/): 14 LOCK names promoted + 37 redrawn (36 Table A names + close_x 31 x 31 + new wood.png). Palette bad 0, hudIconCentre test green (promote recentres every icon by its visible box).
-- STILL OPEN in Table A: purse, purseBig (PC), help, account, colors, chair (not drawn yet, code can do them next); KEEP rows (gold, signs, packs, avatar, firststeps, run_*) untouched.
+- DONE 1 Dec by `node art-src/ui-icons/gear.mjs` (before/after docs/art-sheets/ui-icons-gear.png; olds in art-src/ui-icons/old/r3/): the last Table A REDO rows (purse, purseBig, help, account, colors, chair) and the 10 gear ITEM icons (copper/iron/mithril sword, leather/iron/mithril armor, steel pickaxe and axe, copper-reel and mithril rod; no hammer item exists). Table A has no REDO left; KEEP rows (gold, signs, packs, avatar, firststeps, run_*) untouched.
 - gem/gems stay byte-identical on purpose (same art, the audit's LOCK says so); coin/coins, look/lookaround and book/journal are now DIFFERENT pictures (no alias needed).
 - Item pass experiment (Table C, 318 PNGs): art-src/ui-icons/itempass/ + docs/art-sheets/ui-icons-itempass.png, live files NOT changed (node art-src/ui-icons/itempass.mjs). Verdict in NEWS.
 
@@ -38,8 +38,8 @@ Status words: LOCK = replaced by the new lock icon of that job (after owner OK),
 | gold | PNG (draw-icons) | H | KEEP | CODE | P1 |
 | coin | PNG | P small (22 %) | DONE (family, 30 Nov: redrawn) | CODE | P1 |
 | coins | PNG (identical to coin) | P small | DONE (family, 30 Nov: redrawn) | CODE | P2 |
-| purse | PNG | P | REDO | PC | P3 |
-| purseBig | PNG | P | REDO | PC | P3 |
+| purse | PNG | P | DONE (family, 1 Dec: gear.mjs) | CODE | P3 |
+| purseBig | PNG | P | DONE (family, 1 Dec: gear.mjs) | CODE | P3 |
 | sign_open | PNG | H | KEEP | CODE | P1 |
 | sign_shut | PNG | H | KEEP | CODE | P1 |
 | quest | PNG (draw-icons) | H (scroll, seal, ribbons) | DONE (family, 30 Nov: lock icon) | CODE | P1 |
@@ -72,17 +72,17 @@ Status words: LOCK = replaced by the new lock icon of that job (after owner OK),
 | sprout | PNG | P | DONE (family, 30 Nov: redrawn) | CODE | P2 |
 | pot | PNG (cauldron) | P | DONE (family, 30 Nov: redrawn) | CODE | P3 |
 | heart | PNG | P | DONE (family, 30 Nov: redrawn) | CODE | P2 |
-| help | PNG (scroll "?") | P | REDO (lock scroll + ?) | CODE | P3 |
+| help | PNG (scroll "?") | P | DONE (family, 1 Dec: gear.mjs) | CODE | P3 |
 | look | PNG (telescope) | P | DONE (family, 30 Nov: redrawn) | CODE | P3 |
 | lookaround | PNG (identical to look) | P | DONE (family, 30 Nov: redrawn) | CODE | P3 |
 | refused | PNG (red X) | P | DONE (family, 30 Nov: redrawn) | CODE | P3 |
 | sort | PNG (arrows on a plank) | P | DONE (family, 30 Nov: redrawn) | CODE | P3 |
 | stack | PNG (blocks) | P | DONE (family, 30 Nov: redrawn) | CODE | P3 |
 | bricks | PNG | P | DONE (family, 30 Nov: redrawn) | CODE | P3 |
-| colors | PNG (24 colours) | P | REDO | CODE | P3 |
+| colors | PNG (24 colours) | P | DONE (family, 1 Dec: gear.mjs) | CODE | P3 |
 | chat | PNG (white bubble) | M scaled | DONE (family, 30 Nov: redrawn) | CODE | P2 |
-| chair | PNG | P | REDO | CODE | P3 |
-| account | PNG (badge) | P | REDO | CODE | P3 |
+| chair | PNG | P | DONE (family, 1 Dec: gear.mjs) | CODE | P3 |
+| account | PNG (badge) | P | DONE (family, 1 Dec: gear.mjs) | CODE | P3 |
 | hair | PNG (avatar slot) | P | DONE (family, 30 Nov: redrawn) | CODE | P2 |
 | hat | PNG (avatar slot) | P | DONE (family, 30 Nov: redrawn) | CODE | P2 |
 | shirt | PNG (avatar slot) | P | DONE (family, 30 Nov: redrawn) | CODE | P2 |
@@ -107,7 +107,7 @@ Status words: LOCK = replaced by the new lock icon of that job (after owner OK),
 Resolved by ui/itemIcon.ts: sprites/icons/<id>.png first, then sprites/blocks/<id>.png, then the D shape from the item data.
 | Group | Source | Family | Count | Status | Tool | Prio |
 |---|---|---|---|---|---|---|
-| items with an icon PNG: food, drinks, fish, crops and seeds, ore, bars, clothing, gear (copper/iron/mithril swords, steel pickaxe and axe, rods, armor), furniture thumbs, loot | client/src/assets/sprites/icons | P, one consistent painterly family | 219 | KEEP inside itself; uniform with the lock only after the owner's decision (section 6); the gear pieces (swords, steel pickaxe, steel axe, rods) are the ones to redo FIRST so the tool icons match the HUD | PC | P1 for gear, P2 rest |
+| items with an icon PNG: food, drinks, fish, crops and seeds, ore, bars, clothing, gear (copper/iron/mithril swords, steel pickaxe and axe, rods, armor), furniture thumbs, loot | client/src/assets/sprites/icons | P, one consistent painterly family | 219 | KEEP inside itself; uniform with the lock only after the owner's decision (section 6); the 10 gear pieces are DONE in the family (1 Dec, gear.mjs); the other 209 are still P | PC | P1 for gear, P2 rest |
 | block icons | client/src/assets/sprites/blocks | P (tile textures) | 10 | KEEP | n/a | n/a |
 | items with NO PNG, drawn from shapes | iconPixels.ts D shapes: 22 block seeds/blocks (shape `block`), lamps 5, tables 4, thrones 4, chairs 3, plus ~25 one-offs (counter, torch, jar, box, bench, barrel, banner, anchor, sofa, rug, shelf, net, tank, post, skull, heart, gem, fish) | D | about 62 | REDO as PNG per item | PC (PixelLab) | P2 |
 | unused shapes (all other of the 91 ICON_SHAPES) | iconPixels.ts | D | about 60 | KEEP as fallback, tintable | CODE | n/a |

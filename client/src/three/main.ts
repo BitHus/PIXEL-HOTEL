@@ -185,6 +185,8 @@ async function start(): Promise<void> {
     nightChip: (ms, last) => hud.setNight(ms, last),
   });
   hud.setOpen(tavern.store.view.open);
+  // K1 slice 5: the commission board's Menu tile (the board prop by the tavern door opens the same panel).
+  hud.addToMenu('commissions', 'Board', 'Commission board: requests for gems and renown', () => tavern.openCommissions());
 
   /** The GameAPI answered with new items: the room, the tavern, the bag follow. */
   const itemsChanged = (next: FurnitureItem[]): void => {

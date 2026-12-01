@@ -57,3 +57,43 @@ export const RENOWN_PERFECT = 2;
 export const RENOWN_BACKFILL_PER = 10;
 /** ... at most this much (rank 2; the gifts of reached ranks wait to be collected). */
 export const RENOWN_BACKFILL_MAX = 600;
+
+// K1 slice 5 THE COMMISSION BOARD (docs/PLAN-TAVERN-DEEP.md slice 5; owner 30 Nov OWNER-DECISIONS Q10 = the recommendation: 3 requests, no deadline,
+// +20% pay, day caps 20 / 50 / 70 gems). commissions.ts. All numbers tunable.
+/** The renown rank (renown.ts) that opens the board. */
+export const COMMISSION_FROM_RANK = 1;
+/** Requests on the board at once. */
+export const COMMISSION_SLOTS = 3;
+/** A request pays this many times the base value of what it asks (rounded UP, so it never underpays). */
+export const COMMISSION_PAY_MULT = 1.2;
+/** A request asks for 1 to this many of one thing. */
+export const COMMISSION_QTY_MAX = 2;
+/** Renown for every item handed in. */
+export const COMMISSION_RENOWN_PER_ITEM = 8;
+/** At most this many hand-ins a day. */
+export const COMMISSION_HANDINS_PER_DAY = 3;
+/**
+ * The day cap of commission gems by player level: [from level, cap], the highest matching row wins. SET BY THE TEST (owner Q10 "test it"):
+ * the approved 20 / 50 / 70 fail the wallet gate in the worst case (the whole cap inside one mixed hour, counted as guest money, with
+ * cravings and the best house bonus: 50.6 / 51.7 / 52.2% > 50%); the largest that pass with a margin are 12 / 25 / 30 (balance.ts
+ * commissionWorstShare; the limits are about 14 / 30 / 35). OWNER OPEN: keep these, or count commissions as their own wallet source.
+ */
+export const COMMISSION_DAY_CAP: readonly (readonly [number, number])[] = [
+  [1, 12],
+  [3, 25],
+  [8, 30],
+];
+/** Things made from RARE plain crops (pumpkin, glowcap) are asked from this player level; before it only common-crop things. */
+export const COMMISSION_RARE_FROM_LEVEL = 5;
+
+// K1 slice 6 WEEKLY CRAVINGS (docs/PLAN-TAVERN-DEEP.md slice 6; owner 30 Nov Q11 = the recommendation: 3 weeks shown, +15%). cravings.ts. All numbers tunable.
+/** The renown rank that opens the cravings chalkboard (and the craving pay). */
+export const CRAVING_FROM_RANK = 2;
+/** A craved sale pays this share of the price on top (rounded, at least 1), OUTSIDE the house-bonus cap. */
+export const CRAVING_BONUS = 0.15;
+/** When a craved thing is on the menu, this share of guests wants it first (the rng is only used then). */
+export const CRAVING_WANT_CHANCE = 0.3;
+/** The chalkboard shows this week and the next ones: this many weeks in all. */
+export const CRAVING_WEEKS_SHOWN = 3;
+/** balance.ts: the share of sales assumed craved (a third) when the craved things are kept stocked. */
+export const CRAVING_SALE_SHARE_ASSUMED = 1 / 3;

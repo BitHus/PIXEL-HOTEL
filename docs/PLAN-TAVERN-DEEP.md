@@ -75,7 +75,7 @@ Not ringing costs nothing; no streak, no daily timer. Leaving the tavern or clos
 **Save:** next free (47). Backfill: `10 x` past `tavern` ledger entries (live plus `quests.folded.tavern.n`), at most 600; gifts wait to be collected.
 **Tests:** formula, thresholds, claim once, guest limit with and without skills, backfill with folded entries, never goes down. Check all gift art is original.
 
-## Slice 5: Commission board (size S-M, from rank 1)
+## Slice 5: Commission board (size S-M, from rank 1) BUILT 1 Dec (SAVE 50; day caps 12 / 25 / 30 by the gate, NOTES)
 **Player:** a board by the door with 3 requests, such as "2 root ale" or "1 potato stew". No expiry. "Hand in" takes them from the bag; "Hand in all" does every one you can fill. A filled slot gets a new request the next day. The stove and barrel panels pin wanted recipes.
 **Rules:** new `commissions.ts`: `rollCommission(slot, level, rank, rng)` uses only things the player can make from plain crops; `fillCommission`; day key from `dayInfo` (`questBoard.ts`), passed in. Taps and hatch stock are not taken. Slice 7 adds "a dish made with fish".
 **Data:** `TavernState.commissions: {slot, item, qty, gems, renown, filledDay?}[]`, `commissionDay {key, gems}`. Ledger reason `commission`. A clock moved back never refills early.
@@ -85,7 +85,7 @@ Not ringing costs nothing; no streak, no daily timer. Leaving the tavern or clos
 **Save:** next free (48): empty board, rolled on first open. The prop is fixed scenery (it takes no build cell, cannot be lost).
 **Tests:** only makeable requests, never underpays, day cap, refill rule, clock back, hand in all with short stock, worst-case balance gate, migration.
 
-## Slice 6: Weekly cravings, shown ahead (size S-M, from rank 2)
+## Slice 6: Weekly cravings, shown ahead (size S-M, from rank 2) BUILT 1 Dec (weeks start Monday 00:00 UTC)
 **Player:** a chalkboard shows this week and the next two: one craved drink and one craved dish. A craved sale pays more and guests ask for it somewhat more often. Every craving comes round again.
 **Rules:** new `cravings.ts`: `cravings(weekIndex)`, a pure seeded rotation (hash as in `questBoard.ts`); week index from `dayInfo`, Monday start. Each full cycle uses every item of the pool once. Pool: plain base drinks and dishes only. Aged forms count for their base drink. In `chooseOrder`, if a craved item is offered, 30% of guests want it first (rng used only then). The price rule still applies.
 **Numbers:** +15% of the price, rounded, **outside** the fifth cap (so it is still visible).

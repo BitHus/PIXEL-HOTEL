@@ -102,6 +102,8 @@ export * from './forge.ts';
 export * from './tavern.ts';
 export * from './tavernNight.ts';
 export * from './renown.ts';
+export * from './commissions.ts';
+export * from './cravings.ts';
 export * from './brewing.ts';
 export * from './machineState.ts';
 export * from './menuEdit.ts';

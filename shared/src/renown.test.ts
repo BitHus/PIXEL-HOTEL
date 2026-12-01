@@ -69,7 +69,8 @@ describe('renown: the ladder data (K1 slice 4)', () => {
     expect(rankSeats(7000)).toBe(2);
     expect(unlockLines(3)).toEqual(["Guest limit 9", "Gift: Regulars' tally board"]);
     expect(unlockLines(5)[0]).toBe('Guest limit 10');
-    expect(unlockLines(1)).toEqual(['Commission board (coming soon)']);
+    expect(unlockLines(1)).toEqual(['Commission board']);
+    expect(unlockLines(2)).toEqual(['Weekly cravings chalkboard']);
   });
 
   it('guest limit with and without skills', () => {
@@ -175,7 +176,7 @@ describe('SAVE 49 migration (48 -> 49, the renown ladder)', () => {
   });
 
   it('an old save gets the renown its history earns; reached ranks wait to be collected', () => {
-    expect(SAVE_VERSION).toBe(49);
+    expect(SAVE_VERSION).toBe(50);
     expect(typeof MIGRATIONS[48]).toBe('function');
     const s = createNewPlayer(undefined, 0);
     const { renown: _r, renownClaimed: _c, ...old } = s.tavern;

@@ -96,6 +96,7 @@ import {
 } from '../shared/src/index.ts';
 
 import { bestHarvestGemsPerCellMinute, cheapestSpliceCycle, spliceGemRows } from '../shared/src/balance.ts';
+import { commissionWorstShare } from '../shared/src/balance.ts';
 import { allRecipes } from '../shared/src/spliceRule.ts';
 import { isBasicTerrain } from '../shared/src/blockTypes.ts';
 import { SPLICE_GEM_CAP, PLANTS_ROOM_CAP, BASIC_SEED_GUARANTEED, BASIC_SEED_EXTRA_CHANCE, GEM_DROP_MULT, GOLD_PRICE_GEMS, GOLD_BUY_ENABLED } from '../shared/src/config.ts';
@@ -329,6 +330,8 @@ console.log(`
 TF-9 BAR GUESTS (${Math.round(barShare * 100)}% of guests at the bar, flag BAR_GUESTS_ENABLED=${BAR_GUESTS_ENABLED}): guest gold/h new / level 3 / level 8 = ` + STAGES.map((st) => `${f1(guestGoldPerHour(st, 0, 0).gold)} -> ${f1(guestGoldPerHour(st, 0, barShare).gold)}`).join(' / ') + '; guest share of the mixed hour (best kitchen) ' + STAGES.map((st) => { const r = goldBySource(st, seededRng(11), PREP_BONUS.max, barShare); const t = r.reduce((a, x) => a + x.mixed, 0); return `${st} ${Math.round((r[0]!.mixed / t) * 100)}%`; }).join(', ') + ` (cap ${Math.round(BALANCE_TARGETS.maxGoldShareBestKitchen * 100)}%).`);
 // K1 slices 1 + 2: the house bonus (menu variety + seat comfort, capped at a fifth of the price). Typical raw = HOUSE_BONUS_ASSUMED, best = HOUSE_BONUS_BEST.
 console.log(`K1 HOUSE BONUS (variety + seat, typical raw ${STAGES.map((st) => HOUSE_BONUS_ASSUMED[st]).join(' / ')}, best ${HOUSE_BONUS_BEST}): focused guest gems/h none -> typical -> best = ` + STAGES.map((st) => `${f1(guestGoldPerHour(st, 0, 0, 0).gold)} -> ${f1(guestGoldPerHour(st).gold)} -> ${f1(guestGoldPerHour(st, 0, 0, HOUSE_BONUS_BEST).gold)}`).join(' / ') + '; wallet guest share typical / best ' + STAGES.map((st) => `${Math.round(walletBiggestShare(st).share * 1000) / 10}% / ${Math.round(walletBiggestShare(st, HOUSE_BONUS_BEST).share * 1000) / 10}%`).join(', ') + ` (gate ${BALANCE_TARGETS.maxWalletSourceShare * 100}%).`);
+// K1 slices 5 + 6: cravings (a third of sales craved, +15%) are inside the guest numbers above; the commission board's worst case = the whole day cap in one mixed hour.
+console.log('K1 COMMISSIONS worst case (day cap in one mixed hour, as guest money; typical / best house bonus): ' + STAGES.map((st) => { const a = commissionWorstShare(st); const b = commissionWorstShare(st, HOUSE_BONUS_BEST); return st + ' cap ' + a.cap + ': ' + Math.round(a.share * 1000) / 10 + '% / ' + Math.round(b.share * 1000) / 10 + '%'; }).join(', ') + ' (gate ' + BALANCE_TARGETS.maxWalletSourceShare * 100 + '%).');
 console.log('Gold shares with the best kitchen (mixed hour, guests / dungeon): ' + STAGES.map((st) => { const r = goldBySource(st, seededRng(11), PREP_BONUS.max); const t = r.reduce((a, x) => a + x.mixed, 0); return `${st} ` + r.map((x) => `${Math.round((x.mixed / t) * 100)}%`).join('/'); }).join(', ') + ` (cap ${Math.round(BALANCE_TARGETS.maxGoldShareBestKitchen * 100)}% with prep tables, ${Math.round(BALANCE_TARGETS.maxGoldShare * 100)}% without).`);
 
 console.log('\n=== K2. Ripening: gold per mug fresh / aged / vintage (RIPEN ' + RIPEN.map((r) => r.tier + ' x' + r.valueMult).join(', ') + '), the wait, the casks ===');

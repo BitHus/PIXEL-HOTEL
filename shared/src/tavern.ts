@@ -27,6 +27,7 @@ import { platesInStash, stashStockFor, stashStop, takePlate, type StashSlot } fr
 import { kitchenZone } from './kitchen.ts';
 import { inStaffZone, staffZones } from './npcNav.ts';
 import { behindPoint, footprintRect, getFurnitureType } from './furniture.ts';
+import type { Commission, CommissionDay } from './commissions.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { getDrinkType, getMaterialType, isDrinkId, materialGroup, MATERIAL_TYPES } from './materials.ts';
@@ -59,6 +60,8 @@ export interface GuestOrder {
   perfect?: boolean;
   /** K1 slice 4: the renown bonus of this order (menu variety, uncapped, + 2 x seat tier; renown.ts orderRenownBonus). Absent = 0. */
   renown?: number;
+  /** K1 slice 6: the craving pay inside `coins` (a craved drink or dish, cravings.ts; outside the house-bonus cap). Absent = not craved. */
+  craved?: number;
 }
 
 export interface Guest {
@@ -166,6 +169,10 @@ export interface TavernState {
   renown: number;
   /** K1 slice 4: ranks whose rank-up was collected (gift given), sorted. SAVE 49. */
   renownClaimed: number[];
+  /** K1 slice 5: the commission board's requests (commissions.ts); empty until first opened from rank 1. SAVE 50. */
+  commissions: Commission[];
+  /** K1 slice 5: today's commission count (day key, gems paid, hand-ins). SAVE 50. */
+  commissionDay: CommissionDay;
 }
 
 /** OA-14: the tavern is open for new guests (default). */
@@ -208,6 +215,8 @@ export function emptyTavern(roomId: number, at: number): TavernState {
     nightRestUntil: 0,
     renown: 0,
     renownClaimed: [],
+    commissions: [],
+    commissionDay: { key: '', gems: 0, n: 0 },
   };
 }
 

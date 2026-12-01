@@ -336,6 +336,8 @@ export type LedgerReason =
   | 'guide'
   // K1 slice 4: a renown rank's gift item (renown.ts claimRank).
   | 'renown'
+  // K1 slice 5: a commission handed in at the board (things out of the bag, gems in; commissions.ts).
+  | 'commission'
   | 'debug';
 
 export interface LedgerEntry {

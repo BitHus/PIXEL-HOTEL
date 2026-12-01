@@ -14,6 +14,8 @@ import type { Avatar, AvatarLook } from './avatar.ts';
 import type { Room } from './room.ts';
 import type { NightCard, NightRefusal } from './tavernNight.ts';
 import type { RenownView } from './renown.ts';
+import type { CommissionBoard, CommissionRefusal } from './commissions.ts';
+import type { WeekCravings } from './cravings.ts';
 import type { DropProblem, RoomDrop } from './roomDrops.ts';
 import type { ActiveEmote } from './emotes.ts';
 import type { UseResult } from './itemUse.ts';
@@ -136,6 +138,8 @@ export interface TavernView {
   nightRestMs: number;
   /** K1 slice 4: the renown ladder (rank, bar, the next 3 unlocks, ranks waiting to be collected). */
   renown: RenownView;
+  /** K1 slice 6: the drink and dish guests crave this week (empty before renown rank 2): a star on menu rows and order chips. */
+  craved: string[];
 }
 
 /** One row of the Menu panel: a drink or dish the player owns or has set, with its menu choice and the last prices paid. */
@@ -476,6 +480,14 @@ export interface GameAPI {
   closeNightCard(): Promise<void>;
   /** K1 slice 4: collects a reached renown rank (its gift item into the bag once, ledger 'renown'); the gift's furniture id (null = no gift), or null when refused. */
   claimRenownRank(rank: number): Promise<{ gift: string | null } | null>;
+  /** K1 slice 5: the commission board for the local day (tzOffsetMin = Date.getTimezoneOffset()); empty slots and slots filled on an earlier day are rolled first. */
+  getCommissionBoard(tzOffsetMin: number): Promise<CommissionBoard>;
+  /** K1 slice 5: hands one request in from the bag (gems, ledger 'commission', + renown), or why not. */
+  handInCommission(slot: number, tzOffsetMin: number): Promise<{ gems: number; renown: number } | { refused: CommissionRefusal }>;
+  /** K1 slice 5: hands in every request the bag and today's cap allow. */
+  handInAllCommissions(tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[] }>;
+  /** K1 slice 6: the cravings chalkboard: this week and the next two (shown from renown rank 2; open = the pay counts). */
+  getCravings(): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }>;
   setMenuEntry(id: string, change: { on?: boolean; price?: number }): Promise<MenuRowView[] | null>;
   /** Step T1: moves qty mugs of one drink from the bag onto a tap (a whole number from 1; the tap holds at most TAP_CAP of ONE drink). False = refused. */
   loadTap(standUid: number, slot: number, drink: DrinkId, qty: number): Promise<boolean>;
