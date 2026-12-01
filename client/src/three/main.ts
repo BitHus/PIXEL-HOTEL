@@ -431,7 +431,7 @@ async function start(): Promise<void> {
   await inventory.refresh();
   hud.showOpenSign(view.room.kind === 'shop');
   audio3d.setPlace(view.room.kind);
-  audio3d.mountSettings(hud.menu.settings);
+  audio3d.mountSettings(hud.menu.group('Sound'), hud.menu.group('Effects'));
   if (game.notice) hud.toast(game.notice);
   api.onSaveTrouble(hud.toast); // SAFE LOAD: a write that fails is told once
 
@@ -489,6 +489,7 @@ async function start(): Promise<void> {
       window.dispatchEvent(new Event('resize')); // the guide card re-reads the mode
     },
     'Joystick: left thumb (or WASD) moves, taps only act. Tap: tap the floor to walk. Both: either',
+    'Controls',
   );
   /** Who owns the press now: the pour or building. */
   let owner: 'pour' | 'build' | 'lake' | 'blocks' | 'paint' | null = null;

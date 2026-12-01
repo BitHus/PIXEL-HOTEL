@@ -12,15 +12,20 @@ import './gameMenu3d.css';
 /** The tile order in the grid (a tile added later still lands in its place). */
 const ORDER: readonly HudIcon[] = ['quests', 'skills', 'book', 'packs', 'workshop', 'avatar', 'room', 'commissions', 'worlds', 'firstSteps', 'settings'];
 
+export type SettingsGroup = 'Controls' | 'Effects' | 'Sound' | 'Account';
+const GROUPS: readonly SettingsGroup[] = ['Controls', 'Effects', 'Sound', 'Account'];
+
 export interface GameMenu {
   /** The round Menu button (the HUD places it). */
   button: HTMLButtonElement;
   /** Adds a labelled tile; `title` is its tooltip and aria-label (the guide pointer finds it by its start). A click closes the menu first. */
   addTile(icon: HudIcon, label: string, title: string, on: () => void): HTMLButtonElement;
-  /** The Settings page body: rows go in here (audio3d.mountSettings too). */
+  /** The Settings page body (the groups live inside it). */
   settings: HTMLElement;
-  /** Adds a settings row button (Day / Night, Pixel look); an optional hint line under its name. */
-  addSetting(name: () => string, on: () => void, hint?: string): HTMLButtonElement;
+  /** One settings group body (UI PASS 1 Dec: Controls / Effects / Sound / Account, a small heading each; empty groups stay hidden). */
+  group(name: SettingsGroup): HTMLElement;
+  /** Adds a settings row button (Day / Night, Pixel look); an optional hint line under its name; the group defaults to Effects. */
+  addSetting(name: () => string, on: () => void, hint?: string, group?: SettingsGroup): HTMLButtonElement;
   readonly isOpen: boolean;
   open(page?: 'tiles' | 'settings'): void;
   close(): void;
@@ -46,6 +51,21 @@ export function createGameMenu(ui: HTMLElement, panels: Panels): GameMenu {
   const grid = el('div', 'gm3d-grid');
   const settings = el('div', 'gm3d-settings');
   box.append(head, grid, settings);
+  // The settings groups (each a heading + a body; a group with no rows is hidden).
+  const groups = new Map<SettingsGroup, HTMLElement>();
+  for (const g of GROUPS) {
+    const sec = el('section', 'gm3d-group');
+    sec.hidden = true;
+    const body = el('div', 'gm3d-group-body');
+    sec.append(el('h3', 'gm3d-group-title', g), body);
+    settings.append(sec);
+    groups.set(g, body);
+  }
+  const group = (g: SettingsGroup): HTMLElement => {
+    const body = groups.get(g)!;
+    body.parentElement!.hidden = false;
+    return body;
+  };
   back.append(box);
   ui.append(back);
 
@@ -125,7 +145,7 @@ export function createGameMenu(ui: HTMLElement, panels: Panels): GameMenu {
   // The Settings tile: the tile click closes the menu, open('settings') shows it again on its page.
   addTile('settings', 'Settings', 'Settings: sound, music, day and night, pixel look', () => open('settings'));
 
-  const addSetting: GameMenu['addSetting'] = (name, on, hint) => {
+  const addSetting: GameMenu['addSetting'] = (name, on, hint, g = 'Effects') => {
     const b = el('button', 'btn small gm3d-opt');
     b.type = 'button';
     const n = el('span', 'gm3d-opt-name', name());
@@ -135,7 +155,7 @@ export function createGameMenu(ui: HTMLElement, panels: Panels): GameMenu {
       on();
       n.textContent = name();
     });
-    settings.append(b);
+    group(g).append(b);
     return b;
   };
   show('tiles');
@@ -144,6 +164,7 @@ export function createGameMenu(ui: HTMLElement, panels: Panels): GameMenu {
     button,
     addTile,
     settings,
+    group,
     addSetting,
     get isOpen() {
       return isOpen;

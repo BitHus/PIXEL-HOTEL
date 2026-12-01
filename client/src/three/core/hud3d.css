@@ -609,6 +609,59 @@ body.in-mine3d #ui .first-ten.compact.ui-panel {
   max-width: 100%;
 }
 
+/* UI PASS 1 Dec: the bar Menu panel folds ("Tavern fun": bell, Mug Tower, bowling; "Cravings this week"), menuGroups3d.ts. */
+#ui details.menu-fold {
+  margin: 0 0 6px;
+  border: 1px solid rgba(139, 155, 180, 0.35);
+  border-radius: var(--r-md, 8px);
+  background: rgba(0, 0, 0, 0.22);
+}
+
+#ui details.menu-fold > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  font-family: var(--font), sans-serif;
+  font-size: 14px;
+  color: #feae34;
+  cursor: pointer;
+  list-style: none;
+}
+
+#ui details.menu-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+#ui details.menu-fold > summary::after {
+  content: '+';
+  margin-left: auto;
+  font-size: 18px;
+}
+
+#ui details.menu-fold[open] > summary::after {
+  content: '-';
+}
+
+#ui details.menu-fold > :not(summary) {
+  margin-left: 8px;
+  margin-right: 8px;
+}
+
+/* In a fold the button takes the full width and its line sits under it (a phone gave the text a 120 px column). */
+#ui details.menu-fold .night-bell,
+#ui details.menu-fold .mug-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  margin: 0 8px 10px;
+}
+
+#ui details.menu-fold .night-bell .btn,
+#ui details.menu-fold .mug-row .btn {
+  align-self: flex-start;
+}
+
 /* MUG TOWER: the row in the bar Menu panel, the chalk best line and the board (fits 360 px; a 44 px tap area under the board). */
 #ui .mug-row {
   display: flex;
@@ -649,4 +702,10 @@ body.in-mine3d #ui .first-ten.compact.ui-panel {
   justify-content: center;
   text-align: center;
   touch-action: none;
+}
+
+/* UI PASS 1 Dec: spans that fell back to the browser font (the pixel font has no star; the digits and letters stay pixel). */
+#ui .crave-star,
+#ui .orders-where {
+  font-family: var(--font), sans-serif;
 }

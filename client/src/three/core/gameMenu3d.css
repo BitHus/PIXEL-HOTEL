@@ -144,6 +144,37 @@
   gap: 6px;
 }
 
+#ui .gm3d-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#ui .gm3d-group[hidden] {
+  display: none;
+}
+
+#ui .gm3d-group-title {
+  margin: 8px 0 0;
+  padding: 0 2px 4px;
+  font-family: var(--font), sans-serif;
+  font-size: 14px;
+  font-weight: normal;
+  letter-spacing: 1px;
+  color: #feae34;
+  border-bottom: 1px solid rgba(139, 155, 180, 0.35);
+}
+
+#ui .gm3d-group:first-of-type .gm3d-group-title {
+  margin-top: 0;
+}
+
+#ui .gm3d-group-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
 #ui .gm3d-opt {
   display: flex;
   flex-direction: column;
@@ -165,7 +196,7 @@
   opacity: 0.75;
 }
 
-#ui .gm3d-settings .audio3d-set .btn {
+#ui .gm3d-settings .btn {
   min-height: 44px;
 }
 
