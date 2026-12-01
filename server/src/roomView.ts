@@ -2,7 +2,7 @@
 // never a spread), so nothing private can ride along: no wallet, inventory, bag, hotbar, ledger, tavern state, run, quests, other rooms,
 // account or player ids. Only what is needed to DRAW the room: floor, walls, placed furniture, blocks, plants, the owner's look and display name.
 
-import { cleanDisplayName, roomScore, type AvatarLook, type Facing, type GameState, type Room, type RoomKind } from '@pixel-hotel/shared';
+import { cleanDisplayName, DISPLAY_NAME_MAX, publicNameAllowed, roomScore, type AvatarLook, type Facing, type GameState, type Room, type RoomKind } from '@pixel-hotel/shared';
 
 /** Bump when the shape below changes. */
 export const ROOM_VIEW_VERSION = 1;
@@ -57,8 +57,14 @@ const ID = /^[a-z0-9_]{1,48}$/i;
 const num = (v: unknown, d = 0): number => (typeof v === 'number' && Number.isFinite(v) ? v : d);
 const id = (v: unknown, d = ''): string => (typeof v === 'string' && ID.test(v) ? v : d);
 
-/** Shown when the saved name is missing or has characters a display name may not have. */
+/** Shown when the saved name is missing, has characters a display name may not have, or fails the O3 chat filter. */
 export const FALLBACK_NAME = 'Traveller';
+
+/** The display name other players see: the saved name when it is clean, else FALLBACK_NAME (a name is replaced, never masked). */
+export function viewName(name: unknown): string {
+  const clean = typeof name === 'string' ? cleanDisplayName(name) : null;
+  return clean && publicNameAllowed(clean, DISPLAY_NAME_MAX) ? clean : FALLBACK_NAME;
+}
 
 function viewLook(l: AvatarLook): AvatarLook {
   const out: AvatarLook = {
@@ -105,7 +111,7 @@ export function buildRoomView(state: GameState, roomId: number, savedAt: number)
   }
   return {
     v: ROOM_VIEW_VERSION,
-    owner: { name: (typeof state.player.name === 'string' && cleanDisplayName(state.player.name)) || FALLBACK_NAME, look: viewLook(state.look) },
+    owner: { name: viewName(state.player.name), look: viewLook(state.look) },
     room: {
       kind: room.kind, level: num(room.level, 1), shape: id(room.shape), w: num(room.w), h: num(room.h),
       floorStyle: id(room.floorStyle), floorCells, wallStyle: id(room.wallStyle), blocks, plants,

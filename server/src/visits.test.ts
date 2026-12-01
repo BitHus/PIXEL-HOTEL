@@ -10,7 +10,7 @@ import { openDb, type Db } from './db.ts';
 import { createApiServer } from './http.ts';
 import { RateLimiter } from './rateLimit.ts';
 import { CODE_ALPHABET, cleanTitle, listPublic, newVisitCode, normalizeCode, PUBLIC_PAGE_SIZE, setShare } from './rooms.ts';
-import { buildRoomView, FALLBACK_NAME } from './roomView.ts';
+import { buildRoomView, FALLBACK_NAME, viewName } from './roomView.ts';
 import { putSave } from './saves.ts';
 
 let now = 1_800_000_000_000;
@@ -140,6 +140,10 @@ describe('visit codes and titles (pure)', () => {
     expect(cleanTitle("  Ada's   cosy room! ")).toBe("Ada's cosy room!");
     for (const bad of ['', '   ', 'x'.repeat(25), '<script>', 'http://x.y', 7, null]) expect(cleanTitle(bad)).toBeNull();
   });
+  it('titles go through the O3 chat filter: blocked words, links and phone numbers are refused, look-alike words pass', () => {
+    for (const bad of ['Big D1ck Inn', 'K U T bar', 'visit shop.com', 'call 0612345678', 'S.L.U.T room']) expect(cleanTitle(bad), bad).toBeNull();
+    for (const ok of ['The Grape Escape', 'Scunthorpe Arms', 'Classic Bass Bar', 'Knikker hoek', 'Hoera Herberg']) expect(cleanTitle(ok), ok).toBe(ok);
+  });
   it('the limiter can tell it is full without counting a hit', () => {
     const l = new RateLimiter(1, 1000);
     expect(l.blocked('a', 0)).toBe(false);
@@ -186,6 +190,14 @@ describe('the room view (pure, leak tests)', () => {
     expect(view.owner.look.hairStyle).toBe('');
     expect(view.room.floorCells).toEqual({ '1,1': 'bare' });
     expect(JSON.stringify(view)).not.toMatch(/[<>]/);
+  });
+  it('a display name that fails the O3 chat filter is shown as the fallback, never masked', () => {
+    expect(viewName('Ada Brewer')).toBe('Ada Brewer');
+    expect(viewName('Cass Bassett')).toBe('Cass Bassett');
+    for (const bad of ['Big D1ck', 'Kut Kees', 'f u c k', 42, undefined]) expect(viewName(bad), String(bad)).toBe(FALLBACK_NAME);
+    const state = hostState('Sl0t Slut');
+    const hotel = state.rooms.find((r) => r.kind === 'hotel')!;
+    expect(buildRoomView(state, hotel.id, 1)!.owner.name).toBe(FALLBACK_NAME);
   });
 });
 
@@ -249,6 +261,7 @@ describe('sharing a room', () => {
       [{ roomId: hotel, visibility: 'code', rotate: 'yes' }, 400, 'bad_request'],
       [{ roomId: hotel, visibility: 'code', title: '<script>alert(1)</script>' }, 400, 'bad_title'],
       [{ roomId: hotel, visibility: 'code', title: 'x'.repeat(25) }, 400, 'bad_title'],
+      [{ roomId: hotel, visibility: 'public', title: 'B1tch bar' }, 400, 'bad_title'],
       [{ roomId: hotel, visibility: 'code', title: 42 }, 400, 'bad_title'],
       [{ roomId: 999_999, visibility: 'code' }, 404, 'no_room'],
       [{ roomId: roomIdOf('farm'), visibility: 'public' }, 400, 'not_visitable'],

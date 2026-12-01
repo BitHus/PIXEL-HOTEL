@@ -1,0 +1,21 @@
+{
+  "_note": "O3 chat filter starter list (English + Dutch, 13+). contains = caught inside any word; exact = only a whole word; phrases = caught across spaces, from a word start to a word end; allow = text inside a word that is fine although it holds a 'contains' term. Every change runs the corpus test (shared/src/net/chatFilter.test.ts).",
+  "contains": [
+    "fuck", "cunt", "nigger", "nigga", "faggot", "retard", "tranny", "whore", "bitch", "slut",
+    "porn", "rape", "rapist", "dildo", "blowjob", "handjob", "asshole", "pedophil",
+    "neuken", "nikker", "kankerlijer", "kankerhoer", "pedofiel"
+  ],
+  "exact": [
+    "ass", "asses", "dick", "dicks", "cock", "cocks", "pussy", "pussies", "tits", "titties", "boobs", "cum",
+    "penis", "sex", "sexy", "seks", "nude", "nudes", "horny", "fag", "fags", "dyke", "spic", "kike", "kys", "pedo",
+    "kut", "kutje", "lul", "hoer", "hoeren", "hoertje", "flikker", "flikkers", "mongool", "mongolen",
+    "pik", "piemel", "tieten", "sloerie", "slet"
+  ],
+  "phrases": [
+    "kill yourself", "kill urself", "neck yourself", "hang yourself", "hang jezelf", "maak jezelf dood", "kanker op"
+  ],
+  "allow": [
+    "scunthorpe", "grape", "drape", "therap", "rapeseed", "scrape", "trapez", "parapet",
+    "rapen", "retardant", "knikker"
+  ]
+}

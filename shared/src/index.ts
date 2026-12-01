@@ -131,5 +131,6 @@ export * from './workRooms.ts';
 export * from './cellarRooms.ts';
 export * from './hudIdle.ts';
 export * from './net/protocol.ts';
+export * from './net/chatFilter.ts';
 export * from './saveConflict.ts';
 export * from './stickWalk.ts';
