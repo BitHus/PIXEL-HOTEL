@@ -1,0 +1,122 @@
+# RESEARCH: Growtopia, second deep pass (researcher, 1 Dec 2026)
+
+Builds on docs/RESEARCH-GROWTOPIA-PIXELWORLDS.md (30 Nov, sources S1-S21 there; cited here as [prior Sn]). Not repeated: world locks, vending rules, postmortem, role minigame tiers, season events. Checked against PLAN-BUILD-ORDER, COMBO-COVERAGE, PLAN-REALM-B1, PLAN-BLOCKS-CUBIC and shared/ (grep).
+
+## 0. Method and honesty
+- This pass: 8 web searches. Search worked; PAGE FETCHES FAILED (growtopiawiki.com and growtopia.fandom.com do not resolve in this session; they would have to be allowed in the session network settings). Every fact below is a search snippet or [memory]. Where I have no source I say so; I invented no numbers.
+- Tags: [W1..] = search result (list below), [prior Sn], [M] = memory, not verified.
+- W1 [Rarity page](https://growtopia.fandom.com/wiki/Rarity); W2 [Weather Machine - Heatwave](https://growtopia.fandom.com/wiki/Weather_Machine_-_Heatwave); W3 [Weather Machine - Background](https://growtopia.fandom.com/wiki/Weather_Machine_-_Background); W4 [Infinity Weather Machine list](https://growtopia.fandom.com/wiki/Infinity_Weather_Machine); W5 [Growtopia Store](https://growtopiawiki.com/w/Growtopia_Store) (Grow Spray Fertilizer); W6 [Growtoken / Grow Pass](https://growtopia.fandom.com/wiki/Growtoken); W7 [Ghost Hunter's Crate](https://growtopia.fandom.com/wiki/Ghost_Hunter%27s_Crate) and [Eldritch Flame](https://growtopia.fandom.com/wiki/Eldritch_Flame); W8 [Door category](https://growtopia.fandom.com/wiki/Door_(block_category)); W9 [Gamezebo beginner guide](https://www.gamezebo.com/walkthroughs/growtopia-beginners-guide-how-to-survive-the-sandbox/) (doors, portals); W10 [Ubisoft news](https://news.ubisoft.com/en-gb/article/3tCqgdSlsYhmaKvKl4vz3v/growtopia-creativity-abounds-in-ubisofts-mmo) (splice tips, world lock); W11 [XP page](https://growtopiawiki.com/w/XP); W12 [STOPDONTDROP scam world](https://growtopiawiki.com/w/STOPDONTDROP); W13 [GamersDecide critique](https://gamersdecide.com/articles/why-growtopia-is-bad); W14 [Massing guide](https://gameplay.tips/guides/growtopia-quick-guide-to-massing.html) (in results, not read).
+
+## 1. FINDINGS
+### 1.1 Splicing depth
+- Rarity of a splice result = the SUM of the rarities of its components (Dirt 1 + Cave Background 1 -> Door, rarity 2); more steps = higher rarity; special items sit outside the scale [W1]. So rarity doubles as a visible "how deep is this lineage" number.
+- Grow time is driven by rarity, as are gem drops [W1]. One extreme example: a rarity-59 item lists 2 d 9 h 32 m 29 s [W1, Unearthly Chemical]. The formula page was not fetched; [prior S6] has dirt = 31 s, and my memory formula rarity^3 + 30 x rarity fits 31 s ([M], unverified at rarity 59).
+- Recipe tree shape [prior S8, W10]: any two eligible seeds; a failure only says "cannot be spliced"; the wiki groups recipes in tier bands 1-5, 6-10, 11-17. Discovery happens OUT OF GAME: the official article tells players to keep their own record of attempts and to look recipes up online [W10]. Lesson: the experiment loop is loved; note-keeping is a chore the game never does for you.
+- "Massing" = growing huge numbers of cheap trees to climb the tiers [prior 1.2, W14]. For veterans the grind is the point, and also the complaint (tedium).
+### 1.2 Consumables and boosters
+- Grow Spray Fertilizer (store) ages a tree by 1 hour [W5]. Speed-ups are SOLD for money: the pay-to-skip pattern we ban.
+- Ghost Jars / Ghost Charms are consumables of a seasonal monster hunt, sold in crates [W7]; Eldritch Flame sets fires in ANOTHER player's world [W7]: consumables that hit others are the griefing source. We keep only self-safe ones.
+- Fireworks, confetti, buffs: no source found this pass [M: toys and short buffs exist].
+### 1.3 World tools (doors, portals, weather, backgrounds, signs)
+- Doors: can be named, set to EXIT (to the world menu); linking two doors makes a portal for fast travel in your own world [W8, W9]. A very short door ID lets strangers warp straight in [W8]: warp targets need an access rule.
+- Weather machines: Background fills the whole world with a chosen background block, 150,000 gems in the store [W3]; Heatwave lets anyone with access set the sky haze RGB, one per world, cannot be destroyed (smashing returns it to the bag), not sold, from SummerFest 2016 [W2]; the Infinity list names permanent non-purchasable ones (Stargazing, Frozen Cliffs ...) [W4]. Lesson: a one-per-world sky choice is a strong cosmetic status piece; for us a long-goal reward is cheaper than a price.
+- Lighting, signs, music blocks: no source found [M: signs hold text, music blocks play notes]. Our tunes.json and C3 song block already cover music.
+### 1.4 Roles, quests, long goals
+- Role xp and perks [prior S9-S11]; this pass only found an untrusted generic planner. Level 50 gives a Mini Growtopian; level 50 plus 730 days played gives a Mini-You; level 100 completes an Epic Quest [W11]. Lesson: rewards tied to TIME PLAYED (not purchasable) are what long-lived players show off.
+- Daily quest / life goals / achievements: [prior S12, S13], not re-fetched.
+### 1.5 Monetisation as it shapes play
+- Grow Pass with Growtokens and Grow Vouchers; the Royal tier pays points faster [W6]. Not copied (CLAUDE.md 13).
+### 1.6 Abuse and what players hate
+- Drop scams, "middleman" scams, casinos, trade worlds [W12, W13]; the wiki keeps a SCAM-EDUCATION world, so scams are common enough to need teaching [W12]. Players say reports are unevenly handled [W13]. [prior S1] holds the infinite-gem recycle and dupe stories.
+- Veterans love friends, events, building, parkour [prior 1.11]; they quit when the economy or events go stale. New angle: compounding effort (massing) is loved, its note-keeping and repetition are not.
+
+## 2. WHAT POCKETBARREL HAS (verified by grep)
+| Growtopia thing | Ours |
+|---|---|
+| Splice any two, special + rule recipes | DONE: shared/src/spliceRule.ts + data/splice.json (name + hint per special recipe); no result tiers; recipe notebook only PARTLY (COMBO 1.2 #4) |
+| Grow time by rarity | PARTLY: SEED_GROW_MS has 4 buckets (config/farm.ts:38); SPLICE_BONUS_MS 60 s |
+| Fertilizer / speed-up | MISSING (grep weather/fertili/speed in shared/src: only mine/dungeon hits) |
+| Weather / background machine | MISSING; C11 weather vane is mood-only, 4.6 light presets are art |
+| Portals / door links | PARTLY: One Inn doors (innDoors.ts); no player-linked pair |
+| Role minigame with quality tiers | PARTLY: pour has a perfect window (pour.ts); stove has none (research row GP 8 only, no build id) |
+| Anti-dupe | PLANNED 5.4 + GP 24 snapshots; no pure conservation check on ledger.ts |
+| Returning events | 4 festivals; PLANNED 3.11; "each return adds one thing" only a research row (GP 26) |
+
+## 3. BUILD FOR POCKETBARREL (originals; none is in PLAN-BUILD-ORDER or COMBO-COVERAGE)
+Sizes: S under a day, M a few days, L a week. L-S = shared coder, L-3D = three/ coder. All numbers are PROPOSALS for the owner.
+
+### D-GT1 SEED NOTEBOOK (splice ledger + lineage depth)  M
+- Player: each splice result is written on a notebook page with its two parents; unfound special recipes show silhouettes; when the bag holds both halves of an unfound special recipe its page glows ("you could try this"). A DEPTH number (1 = plain seed, +1 per splice generation) shows on the item card.
+- Rules: shared/src/spliceNotebook.ts (pure: pageFor(pair), couldTry(bag, notebook), depthOf(seedId, notebook)); data = existing splice.json plus a derived pair index; Player.notebook { found: pairKey[], depth: Record<seedId, n> } (depth stored at first discovery; a drop-only seed is depth 0). Depth is DISPLAY first; D-GT2 may read it. General-rule results never glow, only special-recipe halves.
+- Balance gate: none (no money); test that the glow never fires for general-rule pairs.
+- Files: spliceNotebook.ts + test; ui Book tab "Notebook"; three/ item card line.
+- Save: SAVE bump (optional Player.notebook, backfilled from Book entries). Tavern feed: unlocks the drink and dish seeds for barrel and stove. Order: after 3.15 follow-up, before B3 farm scale; no realm needed.
+
+### D-GT2 TIER TIMES (grow time by depth inside a rank)  S
+- Player: a deeper lineage grows a bit longer, so splice chains have a ladder (rarity sum drives grow time [W1]).
+- Rules: growMsOf(seed, depth) = SEED_GROW_MS[rank] x (1 + GROW_DEPTH_STEP x min(depth, GROW_DEPTH_MAX)); PROPOSAL step 0.15, max 6 (at most x1.9). Yield and seed-back unchanged (so only time rises).
+- Balance gate: extend balance.ts: non-basic seed ratio stays under 0.85, gems per hour inside BALANCE_TARGETS.
+- Files: shared/src/farm.ts (growMsOf) + test. Save: none (depth from D-GT1; none = depth 0 = today). Order: right after D-GT1. Owner Q1.
+
+### D-GT3 MASH COMPOST (tavern waste feeds the farm)  M
+- Player: brewing and cooking leave spent mash and scraps in a bin in the kitchen; carry it to a plant and spread it: that plant gets a headstart.
+- Rules: shared/src/compost.ts: bin fills 1 per brew collected, 1 per 2 dishes (COMPOST_BIN_MAX 12); item `compost`; applying to a growing plant moves plantedAt back by COMPOST_ADVANCE (PROPOSAL 25% of that plant's grow time, once per plant, never on legendary). Ledger 'compost'. Not sold by any NPC; tradeable later like every item.
+- Balance gate: a full bin per hour raises plant output under 8% in the mixed-hour sim (tools/simulate-economy.ts); gems unchanged.
+- Files: compost.ts + test; furniture `scrap_bin` (placeIn shop); three/ bin model + sprinkle fx; farm tap with item. Save: SAVE bump (TavernState.compostBin, optional plant.boosted). Tavern feed: gives the kitchen a farm-side payoff. Order: after 2.7; rooms first, realm with B1 S2. Contrast: Growtopia sells a 1-hour age-up for money [W5]; ours is earned by serving. Owner Q2.
+
+### D-GT4 PERFECT STIR (cooking timing, quality tiers)  M
+- Player: the stove has a stir ring like the pour gauge; hold to stir, release in the green band. Plain / Hearty (perfect) / Feast (perfect twice in a row). Quality changes the tip and the dish tag; the dish is never lost (Growtopia cooking has quality tiers [prior S11]).
+- Rules: shared/src/stir.ts (clone the pour.ts shape: stirFill(heldMs), STIR_PERFECT_RANGE 0.85-1.15 PROPOSAL); TavernState.cooks entry gets optional quality; tip 10% (hearty) / 20% (feast) of price, hard-capped by the existing house bonus cap max(1, floor(price / 5)). XP +1 per perfect.
+- Balance gate: balanceTavernDeep: tip stays inside the house bonus cap; gold-share gates unchanged; never stirring loses nothing.
+- Files: stir.ts + test; cooking.ts hook; three/tavern stove gauge (reuse the pourFx pattern), audio tick. Save: optional cook.quality, SAVE bump. Order: wave 3 tavern slot, near C4.
+
+### D-GT5 WAYSTONE PAIR (warp inside your realm)  M
+- Player: craft two waystones, put one by the tavern door and one at the farm edge; step on one, arrive at the other after 1 s with a swirl. Names from a fixed list.
+- Rules: shared/src/realm/waystone.ts: Waystone { id, cell, pairId }, steppedOn(body, stones) -> target; WAYSTONE_COOLDOWN_MS 10 s, WAYSTONE_MAX_PAIRS 3 (PROPOSALS); never lands inside a block (walk.ts standCell). Online: a visitor never warps through YOUR stones (short door IDs let strangers in [W8]).
+- Balance gate: none (moves the player, not items); recipe 6 stone + 2 cloth in recipes.json.
+- Files: waystone.ts + test, recipes.json, three/realm/waystone3d.ts. Save: rides the realm SAVE (RealmState.waystones) if added in B1 S2, else a small bump. Tavern feed: crops, ore and fish back to the kitchen in seconds on a 64-wide realm. Order: after B1 S3, with 3.17. Owner Q3.
+
+### D-GT6 WINDOW VIEWS (per-room sky and backdrop choice)  S-M
+- Player: a window piece lets you choose what the glass shows: dusk hills, snowy village, harbour, starry night, orchard. One per room; unlocked by Book rewards and renown ranks, never bought or in packs (one-per-world sky machines as status [W2, W3]).
+- Rules: shared/src/windowView.ts + data/windowViews.json (id, unlock rule, light preset id); roomView(room); at most 1 per room; appeal +1 as decor (existing appeal rules).
+- Balance gate: appeal cap unchanged (test).
+- Files: windowView.ts + test; three/room window glass + light preset (shares 4.6); optional Room.view. Save: SAVE bump. Tavern feed: appeal and evening mood. Order: after 4.6; same window as C11. Owner Q3.
+
+### D-GT7 LEDGER CONSERVATION AUDIT (anti-dupe)  S
+- Player: invisible; the game proves nothing appeared from nowhere.
+- Rules: shared/src/ledgerAudit.ts (pure): auditConservation(player, ledger) sums each item and currency from allowed sources (start, drops, crafts, harvest, packs, quests ...) minus sinks (cook, tap, brew ...) and compares with holdings (bag, rooms, taps, stash, drops, realm); a mismatch lists ids and amounts. Every ledger reason (ledger.ts applyChange is the one path) needs an audit class, enforced by a test that fails on a new unclassed reason. Server: nightly job; a mismatch freezes trades of that item (per-item kill switch, GP 24).
+- Balance gate: n/a. Tests: fuzz random actions on a seed, audit stays 0; folded ledger (quests.folded counters past 2500 entries) tested.
+- Files: ledgerAudit.ts + test, a Debug view line. Save: none. Order: any time in wave 1-2; required before 5.4. Why: one infinite-gem recycle bug "wrecked the economy" [prior S1].
+
+### D-GT8 RETURNING FESTIVALS AND THE ALMANAC  M
+- Player: an Almanac page lists the festivals, when each returns, which older items stay craftable and the ONE new thing this year (recipe or mechanic). No countdown pushing buying (veterans resent recolour recycling [prior 1.10, 1.11]).
+- Rules: festivals data gets { year, newThing, keeps[] }; shared/src/almanac.ts almanacPage(now) pure; a test that every returning festival lists at least one newThing (the rule is a test, not a promise).
+- Files: almanac.ts + test, ui Almanac panel (More menu). Save: none (derived). Order: with 3.11.
+
+### D-GT9 BOTANIST GUEST (rare traveller paying in recipe hints)  S-M
+- Player: now and then a named traveller asks for one specific dish. Served, she leaves a notebook page: one half of an unfound special recipe plus a nudge. Shown on the chalkboard like the notable guests of C6.
+- Rules: shared/src/botanist.ts: appears from renown rank "Warm stop", at most once per BOTANIST_COOLDOWN_MS 3 days real time (PROPOSAL); picks a dish from the menu; hint from D-GT1's unfound list in fixed order; no gems, no gold, no chance in the reward. Ledger 'hint'.
+- Balance gate: none. Tests: never repeats a found recipe; deterministic with a seed.
+- Files: botanist.ts + test, tavern guest slot, three/guests3d look (npcRoles). Save: optional TavernState.botanistAt. Order: after C6 and D-GT1.
+
+### D-GT10 PLANTER BOX (massing for phones)  M
+- Player: a box block holds a 3 x 3 patch of one seed: one tap plants nine, one tap harvests every ripe one; same drop maths, popped as one pile. The phone-friendly massing.
+- Rules: shared/src/plantBox.ts: box { cells 9, seedId }, plantAll, harvestAll; counts as 9 plants against PLANTS_ROOM_CAP / REALM_PLANT_CAP (PROPOSAL, caps stay honest); yields and gems exactly the single-plant rules; splicing single-plant only.
+- Balance gate: test that nine box plants equal nine single plants in drops and gems; no new gem path.
+- Files: plantBox.ts + test; furniture/blocks json; three/ box with 9 sprouts (one instanced mesh). Save: SAVE bump. Tavern feed: crops in bulk for stove and barrel. Order: after B1 S2/S3.
+
+### D-GT11 POPPER (safe celebration consumable)  S
+- Player: a crafted paper popper: use it in any room for a confetti burst, a cheer from guests (emotes.ts cheer) and a sound. It touches no one else and nothing in the economy (contrast Eldritch Flame [W7]).
+- Rules: itemUse.ts adds a `popper` use with an 8 s cooldown; recipe from existing cloth + coal (check recipes.json); no appeal, gems or xp.
+- Files: itemUse + test, recipes.json, three fx. Save: none. Tavern feed: the end of a Night card. Order: with C3.
+
+## 4. REJECTED OR NOT COPIED
+- Sold speed-ups, paid pass, gem crates [W5, W6]: pay-to-skip; CLAUDE.md 13.
+- Consumables that hit other players' spaces [W7]; portals that let strangers in by short name [W8].
+- Casinos and trade-world gambling [W13]: already rejected.
+- Lock decay / renewal timers [prior 1.5]: pressure.
+
+## 5. OWNER QUESTIONS (max 3)
+1. Notebook depth (D-GT1/2): may deeper lineages grow a little longer (+15% per generation, max x1.9)? Default yes; no = depth stays display-only.
+2. Compost (D-GT3): a 25% grow-time advance, once per plant, from kitchen scraps: OK as the first tavern-to-farm link? Default yes.
+3. Waystones and Window Views (D-GT5/6): unlocked by goals (crafting, Book, renown), never in a pack? Default yes.
