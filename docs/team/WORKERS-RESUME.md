@@ -9,7 +9,7 @@ UPDATE RULE: when you start or finish a worker, edit this file in the same turn.
 - DONE + merged: K1 slice 3 TAVERN NIGHT, SAVE 48 (shared/src/tavernNight.ts; bell in the Menu panel or hold the OPEN sign; 6 min rush x2 arrivals, last round 1 min, night card; no extra pay). 
 - K1 slice 4 RENOWN LADDER (opus, shared/ slot; maybe SAVE 49) running
 - DONE + merged: JOYSTICK/WASD in the 3D rooms ('Move with' Auto/Joystick/Tap/Both; landscape phone = Joystick, portrait + PC = Both; shared/src/stickWalk.ts; NOTES 3D STICK IN ROOMS). Left: stick in crypt/mine with Action button + dodge (PLAN-CONTROLS-MOBS M1), guide walk text per mode.
-- guide C3 pinned button + missing tutorial event senders (sonnet, client)
+- DONE + merged: guide C3 pinned button (44 px, red dot; under the player chip), walk text per move mode, senders tree_chopped / dish_stocked / prices_set / rich_soil_spliced (no splice pair gives rich_soil yet); not wired: tavern_built, home_built, land_bought (no 3D action). Phone panels start under the guide card.
 - recipe grid VS 8 + candle rhythm VS 15 (+ living tables) (sonnet, client)
 - firm contact shadow + rim on blocky people VS 5 (sonnet, client)
 - phone panels start under the guide line (haiku, css)
