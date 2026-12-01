@@ -99,8 +99,17 @@ export function createFirstTenGuide(parent: HTMLElement, storage: SaveStorage, t
     announce();
   }
   /** Tells the layout where the card ends (--ft-bottom, px from the top of the UI): panels and the quest card start below it. */
+  let wrote = false;
   function announce(): void {
-    parent.style.setProperty('--ft-bottom', card.hidden || !folds() ? '0px' : `${card.offsetTop + card.offsetHeight + 6}px`);
+    // A hidden card writes once (0px, when it just hid) and then never again: the 3D guide card (guideCard3d.ts) owns --ft-bottom
+    // while this card stays hidden (it used to be reset to 0px on every draw).
+    if (card.hidden) {
+      if (wrote) parent.style.setProperty('--ft-bottom', '0px');
+      wrote = false;
+      return;
+    }
+    wrote = true;
+    parent.style.setProperty('--ft-bottom', !folds() ? '0px' : `${card.offsetTop + card.offsetHeight + 6}px`);
     window.dispatchEvent(new Event('first-ten-layout'));
   }
   window.addEventListener('resize', draw);
