@@ -17,6 +17,9 @@
   cursor: pointer;
 }
 #ui .g2[hidden] { display: none; }
+/* C3: pinned = the free phase folded to the round button with its dot (no line, no bar); the percent is in its title and the open card. */
+#ui .g2.pinned.ui-panel { padding: 2px; gap: 0; max-width: 48px; }
+#ui .g2.pinned .g2-main { display: none; }
 #ui .g2-btn {
   position: relative;
   flex: none;

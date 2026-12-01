@@ -1,0 +1,13 @@
+// GUIDE V2: the walking step's words follow the active move mode (core/moveMode.ts). No rules.
+import type { MoveMode } from '../core/moveMode.ts';
+
+/** The walking step (id 'walk') says what the active mode does; other steps keep their data text. */
+export function walkLine(stepId: string, mode: MoveMode, dataText: string): string {
+  if (stepId !== 'walk') return dataText;
+  return mode === 'joystick' ? 'Drag the stick to walk' : mode === 'both' ? 'Tap or use the stick to walk' : dataText;
+}
+export function walkHint(stepId: string, mode: MoveMode, dataHint: string): string {
+  if (stepId !== 'walk') return dataHint;
+  return mode === 'joystick' ? 'Hold your thumb on the left side and drag.' : mode === 'both' ? 'Tap any grass cell, or drag the stick on the left.' : dataHint;
+}
+
