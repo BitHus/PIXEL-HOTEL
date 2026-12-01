@@ -32,3 +32,4 @@
 - [max account plan](max-account-plan.md) — Owner 1 Dec: Claude Max; 5-8 workers, Fable for big design/creative specs, two shared/ coders if files do not overlap
 - [push main ok](push-main-ok.md) — Owner 1 Dec: finished work may go to main from the cloud; merge the other account's finished branches; pocketbarrel.com deploy still from the PC
 - [challenge owner ideas](challenge-owner-ideas.md) — Owner 1 Dec: propose better ideas than his (joystick, start, ...), try them behind a flag first
+- [inventory chat trade](inventory-chat-trade.md) — Owner 1 Dec: inventory slides up, chat slides down (compact, like Growtopia/Pixel Worlds), trade window like theirs

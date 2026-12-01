@@ -89,6 +89,9 @@ This file is the ORDER. ROADMAP.md stays the list of record: each item here name
 2.17 [ ] OWNER 1 Dec BLOCK FEEL quick wins in rooms: B2-lite exact ghost incl. stairs, B5 block voices + pitch + crack stages (= 2.6) (docs/PLAN-BLOCKS-CUBIC.md). S-M. L-3D.
 2.18 [ ] OWNER 1 Dec BLOCK WORLD (tech plan: docs/PLAN-REALM-B1.md, slices S1-S4, decisions in its section 6; research: docs/RESEARCH-BLOCK-FEEL.md; B4 fade ships WITH B2; ledge auto-stop, no sneak; jump + place under feet; auto-hop off 300 ms after a place; break times dirt ~0.3 s, stone ~1 s, common max 2 s; Quick break setting): B1 realm on the save, B3 hop/jump, B4 fade, B6 shapes + toy blocks, B7 tavern building (after Q52). L. L-S + L-3D, Opus for B1.
 
+2.19 [ ] OWNER 1 Dec night: COMPACT HUD LIKE GROWTOPIA / PIXEL WORLDS: inventory = bottom drawer that slides UP (peek = hotbar row, full = tabs + grid + item card + Drop), chat = top drawer that slides DOWN (peek = last line; open = log + input + phrase wheel; local log of system lines and emotes until the lobby exists). L-3D, Sonnet. Running.
+2.20 [ ] OWNER 1 Dec night: TRADE WINDOW like Growtopia / Pixel Worlds (our own look): shared/src/trade.ts pure rules (offer lists, lock, both accept, cancel on change, untradeable/noDrop refused, ledger 'trade' in ONE change, caps for new accounts) + the 3D trade panel against a local test partner; the real trade waits for the server (PLAN-ONLINE-3D P4/P5, guard rails RESEARCH-DROPS-RARITY, GT7 ledger audit). L-S + L-3D, Opus. Running (rules first).
+
 ## WAVE 3: DEPTH (after wave 2; inside: crypt, mine, lake, day 2)
 Crypt
 3.1 [ ] TRIP LINE (DP9). "What this trip is for" at mine/crypt entry and on the exit card ("Iron sword: 3 of 5 bars"). S. L-S (pure helper + test) then L-3D (mineHud3d.ts, cryptHud3d.ts). Sonnet. Owner: no.
