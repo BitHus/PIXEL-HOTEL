@@ -4310,3 +4310,20 @@ RUN 16 UI fixes (21 Nov): client/src/ui/stashPanel.css (stash grid, toast-top bo
 - reach.ts inRealmReach(feet, cell, bonus); target.ts Face, RealmTarget, RealmTool, RealmIntent, intentOf, placeCellOf, openCellProblem (S2 place.ts builds realmPlaceProblem on it), placeable, pickTarget, stillValid, feetCell.
 - /voxel.html runs on these (side reach 3 instead of 2, ledge stop and the 300 ms hop pause wired, the gen 1 land 24 x 24 in the middle of the 64 x 64 grid, bedrock colour added). client/src/voxel keeps page glue only: aim.ts (Aim class), protoPunch.ts (page-local hits and bag drops until S2's punch.ts), mesher / chunks / fx / camera (to three/realm in S3).
 - Tests: shared/src/realm/{grid,terrain,codec,walk,target}.test.ts (39; testKit.ts = flat grids), client voxel.test.ts (mesher + page punch) and controls.test.ts (stick, aim, fingers).
+## TAVERN CLAW (shared/ coder 1 Dec; F1, PLAN-FUN-MINIGAMES 1 + RESEARCH-FUN-MINIGAMES, owner Q49-50 + 60-63; SAVE 51)
+- Rules: shared/src/claw.ts (+ claw.test.ts), numbers shared/src/config/claw.ts (all lengths in case CELLS), prizes shared/data/clawPrizes.json (id, rank, kind
+  surface / floor / wall) and their furniture in shared/data/furniture/claw.json (with the cabinet). The JSON was generated once by a throwaway script: edit by hand.
+- State: TavernState.claw = { tokens, freeDay, freeUsed, pile: { day, special, prizes: [{ slot, id, x, z, misses }] } | null }. ensurePile lays out today's pile
+  (seededRng(clawPileSeed(day, player.id)); layoutPile = the only rng); clawGrab(pile, aim) is the pure outcome (grab / chute / nudge / empty); playClaw pays a free
+  try first, then a token, and gives the prize with applyChange (reason 'claw'). addClawTokens (cap 20) is called by commissions.ts handIn, renown.ts claimRank and
+  tavernNight.ts (closeNight: only when night.served > 0; NightCard.tokens shows it). Day guard like commissions (a later day already seen counts).
+- API: GameAPI.getClaw(tz) (lays out and saves the pile) and playClaw(aim, tz) -> outcome, prize, paidWith, gains, view.
+- Client: client/src/three/tavern/claw3d.ts (+ claw3d.css, clawText.ts + test): own small WebGL view of the case (prize = its furniture model shrunk, grip ring
+  in the rank colour, brighter after the +0.05 help), claw with prongs, landing shadow and guide line. Aim: '1 Sideways' / '2 Depth' slider (releasing the
+  sideways slider switches to depth), one drag on the view, or arrows (Shift = fine); DROP button / Space / Enter; a tap or Space during the motion skips it.
+  Motion: down 750, close 320 (a nudge slides the prize), up 700, carry 650 + drop 450 when won, open 250 ms. Sound audio3d.claw(phase) + audio3d.find(rank);
+  popups.show(gains) gives the find moment. tavernLife3d: a tap on a type with `claw` walks near and opens it; openClaw() for e2e. Cabinet model models/claw.ts;
+  prizes use the art.boxes fallback model.
+- Look check: e2e/_clawshot.mjs <port> <outdir> (PW_CHROMIUM = /opt/pw-browsers/chromium_headless_shell-1243/... in the cloud box).
+- Not built: guests playing the claw for show (cosmetic); a Book tab of its own ('Claw prizes' are in the Furniture tab with source 'Tavern claw'); prizes are
+  bound (noDrop) until owner Q60.

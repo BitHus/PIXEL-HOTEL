@@ -409,6 +409,11 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
     if (!isObject(state) || !isObject(state.tavern)) return state;
     return { ...state, tavern: { ...state.tavern, commissions: [], commissionDay: { key: '', gems: 0, n: 0 } } };
   },
+  // 50 -> 51 (F1 THE TAVERN CLAW, owner 1 Dec Q49-50): TavernState.claw = no tokens, no free tries used, no pile yet (laid out on the first look).
+  50: (state) => {
+    if (!isObject(state) || !isObject(state.tavern)) return state;
+    return { ...state, tavern: { ...state.tavern, claw: { tokens: 0, freeDay: '', freeUsed: 0, pile: null } } };
+  },
   // 45 -> 46 (ROOM DROPS, owner 30 Nov): rooms keep ground items (Room.drops, roomDrops.ts). Every room starts with none.
   45: (state) => {
     if (!isObject(state) || !Array.isArray(state.rooms)) return state;

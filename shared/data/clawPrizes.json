@@ -1,0 +1,84 @@
+{
+  "prizes": [
+    {
+      "id": "claw_plush_mouse",
+      "rank": "common",
+      "kind": "surface"
+    },
+    {
+      "id": "claw_plush_frog",
+      "rank": "common",
+      "kind": "surface"
+    },
+    {
+      "id": "claw_mini_mug",
+      "rank": "common",
+      "kind": "surface"
+    },
+    {
+      "id": "claw_toy_blocks",
+      "rank": "common",
+      "kind": "floor"
+    },
+    {
+      "id": "claw_pennant",
+      "rank": "common",
+      "kind": "wall"
+    },
+    {
+      "id": "claw_sticker_star",
+      "rank": "common",
+      "kind": "wall"
+    },
+    {
+      "id": "claw_plush_cat",
+      "rank": "rare",
+      "kind": "surface"
+    },
+    {
+      "id": "claw_mini_keg",
+      "rank": "rare",
+      "kind": "surface"
+    },
+    {
+      "id": "claw_toy_knight",
+      "rank": "rare",
+      "kind": "floor"
+    },
+    {
+      "id": "claw_barrel_banner",
+      "rank": "rare",
+      "kind": "wall"
+    },
+    {
+      "id": "claw_sticker_moon",
+      "rank": "rare",
+      "kind": "wall"
+    },
+    {
+      "id": "claw_plush_dragon",
+      "rank": "ultra_rare",
+      "kind": "surface"
+    },
+    {
+      "id": "claw_gold_tankard",
+      "rank": "ultra_rare",
+      "kind": "surface"
+    },
+    {
+      "id": "claw_toy_castle",
+      "rank": "ultra_rare",
+      "kind": "floor"
+    },
+    {
+      "id": "claw_plush_owl",
+      "rank": "legendary",
+      "kind": "surface"
+    },
+    {
+      "id": "claw_rainbow_pennant",
+      "rank": "legendary",
+      "kind": "wall"
+    }
+  ]
+}

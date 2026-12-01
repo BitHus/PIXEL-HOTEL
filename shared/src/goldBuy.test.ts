@@ -43,7 +43,7 @@ describe('ECON-1 wallet', () => {
 
 describe('SAVE 45 migration (44 -> 45)', () => {
   it('gems = old gold + 4 x old gems, gold = 0, the ledger still adds up', () => {
-    expect(SAVE_VERSION).toBe(50);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(50);
     let old = createNewPlayer(undefined, 0);
     // A version 44 wallet: 100 start gold as gold, plus 230 more gold and 12 gems earned (the ledger as the old rules wrote it).
     old = { ...old, player: { ...old.player, wallet: { gold: 330, gems: 12 } }, ledger: [{ ...old.ledger[0]!, goldDelta: 330, gemsDelta: 12 }] };

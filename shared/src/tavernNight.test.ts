@@ -161,7 +161,7 @@ describe('tavern night: early end, save, card', () => {
 
 describe('SAVE 48 migration (47 -> 48, the tavern night)', () => {
   it('an old save gets nightRestUntil 0 and no night', () => {
-    expect(SAVE_VERSION).toBe(50);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(50);
     expect(typeof MIGRATIONS[47]).toBe('function');
     const s = createNewPlayer(undefined, 0);
     const { nightRestUntil: _r, ...old } = s.tavern;

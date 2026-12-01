@@ -1,0 +1,77 @@
+/* F1 THE TAVERN CLAW close-up panel (claw3d.ts). Phone first: the view on top, one thumb slider, a big DROP button. */
+#ui .claw-panel .panel-body > * {
+  flex: none;
+}
+
+#ui .claw-view {
+  position: relative;
+  width: 100%;
+  height: clamp(190px, 34vh, 300px);
+  border-radius: var(--r-s);
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 30%, #5a3a2e, #1e1418);
+}
+
+#ui .claw-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+#ui .claw-steps {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+#ui .claw-step {
+  flex: 1;
+  min-height: 44px;
+  opacity: 0.7;
+}
+
+#ui .claw-step.on {
+  opacity: 1;
+  box-shadow: 0 0 0 2px var(--ui-accent);
+}
+
+#ui .claw-slider {
+  width: 100%;
+  height: 44px;
+  margin: 2px 0;
+  accent-color: #feae34;
+}
+
+#ui .claw-drop {
+  width: 100%;
+  min-height: 56px;
+  font-size: var(--fs-lg, 1.2em);
+  letter-spacing: 1px;
+}
+
+#ui .claw-result {
+  min-height: 1.4em;
+  margin: 6px 0 2px;
+  color: var(--ui-text);
+}
+
+#ui .claw-prizes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 4px 0;
+}
+
+#ui .claw-prize {
+  padding: 2px 6px;
+  border-radius: var(--r-s);
+  background: rgba(0, 0, 0, 0.25);
+}
+
+#ui .claw-prize.helped {
+  box-shadow: 0 0 0 1px #fee761;
+}
+
+#ui .claw-grip {
+  color: #fee761;
+}

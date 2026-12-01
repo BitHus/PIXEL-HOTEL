@@ -140,7 +140,7 @@ describe('commissions: the board', () => {
 
 describe('SAVE 50 migration (49 -> 50, commissions)', () => {
   it('an old save gets an empty board and no day yet; a new save round-trips it', () => {
-    expect(SAVE_VERSION).toBe(50);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(50);
     expect(typeof MIGRATIONS[49]).toBe('function');
     const s = createNewPlayer(undefined, 0);
     const { commissions: _c, commissionDay: _d, ...old } = s.tavern;

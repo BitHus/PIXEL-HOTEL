@@ -6,7 +6,8 @@
 // ledger's 'tavern' entries of the night). NO extra money and no card reward (owner). The clock runs only while the player is in the tavern;
 // leaving the tavern, closing the sign or an offline catch-up ends the night early (the card still shows). The bell rests NIGHT_REST_MS from the start.
 
-import { NIGHT_ARRIVAL_MULT, NIGHT_LAST_ROUND_MS, NIGHT_MS, NIGHT_REST_MS } from './config.ts';
+import { CLAW_TOKENS_NIGHT, NIGHT_ARRIVAL_MULT, NIGHT_LAST_ROUND_MS, NIGHT_MS, NIGHT_REST_MS } from './config.ts';
+import { addClawTokens } from './claw.ts';
 import type { GameState } from './gameState.ts';
 import type { TavernState } from './tavern.ts';
 
@@ -82,7 +83,16 @@ export function nightInterval(t: Pick<TavernState, 'night'>, intervalMs: number)
 /** Ends a running night now (no-op without one). */
 export function endNight(state: GameState, why: NightEnd): GameState {
   if (!nightActive(state.tavern)) return state;
-  return { ...state, tavern: { ...state.tavern, night: { ...state.tavern.night!, ended: why } } };
+  return { ...state, tavern: closeNight(state.tavern, { ...state.tavern.night!, ended: why }) };
+}
+
+/**
+ * F1 (owner 1 Dec Q49): a night card earns CLAW_TOKENS_NIGHT tavern token(s) for the claw, given once when the night ends,
+ * only when at least one guest paid during the night (ringing and walking out earns nothing).
+ */
+function closeNight(t: TavernState, ended: TavernNight): TavernState {
+  const next = { ...t, night: ended };
+  return ended.served > 0 ? addClawTokens(next, CLAW_TOKENS_NIGHT) : next;
 }
 
 /** The phase change a night step made (for the 'night' event), or null. */
@@ -101,7 +111,7 @@ export function stepNight(state: GameState, dtMs: number, playerHere: boolean): 
   const leftMs = Math.max(0, before - dtMs);
   const night: TavernNight = leftMs <= 0 ? { ...t.night!, leftMs: 0, ended: 'done' } : { ...t.night!, leftMs };
   const phase: NightPhase | null = leftMs <= 0 ? 'end' : before > NIGHT_LAST_ROUND_MS && leftMs <= NIGHT_LAST_ROUND_MS ? 'last_round' : null;
-  return { state: { ...state, tavern: { ...t, night } }, phase };
+  return { state: { ...state, tavern: leftMs <= 0 ? closeNight(t, night) : { ...t, night } }, phase };
 }
 
 /** What one paid guest adds to a running night (tavern.ts collectCoins calls it). */
@@ -141,12 +151,14 @@ export interface NightCard {
   ended: NightEnd;
   /** K1 slice 4: renown earned during the night. */
   renown: number;
+  /** F1: tavern tokens the card earned for the claw (0 when nobody paid). */
+  tokens: number;
 }
 
 export function nightCard(t: Pick<TavernState, 'night'>): NightCard | null {
   const n = t.night;
   if (!n || n.ended === undefined) return null;
-  return { served: n.served, gems: n.gems, tips: n.tips, extra: n.extra, perfect: n.perfect, bestSeat: n.bestSeat, playedMs: NIGHT_MS - n.leftMs, ended: n.ended, renown: n.renown ?? 0 };
+  return { served: n.served, gems: n.gems, tips: n.tips, extra: n.extra, perfect: n.perfect, bestSeat: n.bestSeat, playedMs: NIGHT_MS - n.leftMs, ended: n.ended, renown: n.renown ?? 0, tokens: n.served > 0 ? CLAW_TOKENS_NIGHT : 0 };
 }
 
 /** The player closed the card: the ended night is forgotten (a running night stays). */

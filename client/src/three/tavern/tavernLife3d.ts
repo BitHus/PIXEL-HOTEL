@@ -32,6 +32,7 @@ import { setupCravings3d } from './cravings3d.ts';
 import { messAnchor, setupLanternEye3d } from './lanternEye3d.ts';
 import { setupMugTower3d } from './mugTower3d.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
+import { setupClaw3d } from './claw3d.ts';
 
 export interface TavernLifeHooks {
   api: GameAPI;
@@ -95,6 +96,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const cravings = setupCravings3d({ api, store });
   // MUG TOWER: a small score-only game from a row in the bar's Menu panel (no rules, no save: the best is a device pref).
   const mugTower = setupMugTower3d(h.ui, { panels: h.panels, toast, storage: h.storage });
+  // F1 THE TAVERN CLAW: a placed claw cabinet opens the close-up panel.
+  const claw = setupClaw3d(h.ui, { api, panels: h.panels, toast, popups: h.popups, bagChanged: () => h.bagChanged?.() });
   const decorateMenu = (p: HTMLElement): void => {
     night.decorateMenu(p);
     mugTower.decorateMenu(p);
@@ -278,6 +281,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     openCommissions: () => commissions.open(),
     /** C2: guests near a point answer the player's cheer or wave with a small one of their own. */
     react: (from: { x: number; y: number }, count: number, g: 'cheer' | 'wave') => guests.react(from, count, g),
+    /** F1: opens the Tavern claw close-up. */
+    openClaw: () => claw.open(),
     /** K1 slice 3: rings the bell (the HUD's held OPEN sign). */
     ringBell: night.ring,
     /** Head of the guest the first-steps pointer means: one the tray can serve, else one with an open order (null = none). */
@@ -323,6 +328,10 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       if (commissions.tap(ray)) return true;
       const item = room.pick(ray);
       const type = item ? getFurnitureType(item.typeId) : null;
+      if (item && type?.claw) {
+        walkNear(item, STOVE_REACH_PX, 'claw', () => claw.open());
+        return true;
+      }
       // A machine under the pointer wins over a guest standing in front of it.
       if (item && type?.cooks) {
         walkNear(item, STOVE_REACH_PX, 'stove', () => void stoveArrived(item.uid));

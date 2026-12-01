@@ -345,6 +345,18 @@ FurnitureItem: { uid, typeId, ownerId, roomId (null = in inventory), x, y, facin
   (COMMISSION_DAY_CAP 12 at 1-2, 25 at 3-7, 30 from 8): every request is rolled to fit the cap, never underpays; a hand-in over what is left of today waits.
   The caps were SET BY THE TEST (owner: test it): balance.ts commissionWorstShare puts the whole day cap inside one mixed hour as guest money; the approved
   20 / 50 / 70 gave 50.6 / 51.7 / 52.2% with the best house bonus (gate 50%). OWNER OPEN: these caps, or count commissions as their own wallet source.
+- TAVERN CLAW (F1, owner 1 Dec Q49-50 + 60-63, SAVE 51; shared/src/claw.ts, shared/data/clawPrizes.json, furniture in shared/data/furniture/claw.json, config/claw.ts;
+  numbers from docs/RESEARCH-FUN-MINIGAMES.md, to try): a 'claw_cabinet' (2 x 1 cells, placeIn shop, in the catalog for 120 gems, appeal 6; tap = the close-up panel).
+  The case is CLAW_CASE_W 5 x CLAW_CASE_D 3 cells with the chute in the front-left corner (CLAW_CHUTE, radius 0.5). Each local day (questBoard dayInfo; the latest
+  day seen counts) a VISIBLE pile is laid out from a seed of the day key + player id (rng ONLY for the layout): CLAW_PILE_MIX 3 common, 2 rare, 1 ultra rare, at
+  least 0.8 apart, clear of the chute; the SPECIAL pile adds 1 legendary once CLAW_SPECIAL_AFTER_FINDS 8 different claw prizes are in the Book. A try sends the aim
+  (x, z) and the pure clawGrab decides: the claw centre inside a prize's GRIP RADIUS (CLAW_GRIP_R 0.55 / 0.45 / 0.35 / 0.28 by rank) with no other prize within
+  CLAW_BLOCK_R 0.35 = a GRAB that always holds (no weak claw, no payout rate); inside the radius but blocked, or within 1.5 x the radius = a NEAR MISS: the prize
+  slides CLAW_NUDGE 0.25 toward the chute (in the chute = won); after CLAW_HELP_AFTER 2 misses on a prize its radius grows by 0.05 (the panel says so); else nothing.
+  Tries: CLAW_FREE_PER_DAY 3 free a day, then 1 TAVERN TOKEN each. Tokens are earned only: 1 per night card where a guest paid (tavernNight.ts), 1 per commission
+  handed in, 1 per renown rank collected; cap CLAW_TOKEN_CAP 20, no expiry; never bought, never gems, gold, money or ads. Prizes: 16 original cute decor pieces
+  (plush, mini mugs, pennants, stickers, toy blocks, toy knight and castle), inCatalog false, noDrop (bound until owner Q60), into the bag through applyChange
+  (ledger reason 'claw'), Book source 'Tavern claw'. Kill switch CLAW_ENABLED. Guests playing the claw for show: not built yet.
 - WEEKLY CRAVINGS (K1 slice 6, owner 30 Nov Q11, no save; shared/src/cravings.ts): each week (Monday 00:00 UTC, weekIndexOf) guests crave one drink and one dish:
   a pure seeded rotation (hash as questBoard) where each full cycle uses every item of the pool once (pool: base drinks without a tier and fixed dishes made only
   from non-splice crops; no item two weeks running). The chalkboard on the bar Menu tab shows this week and the next two (CRAVING_WEEKS_SHOWN 3; no countdown).

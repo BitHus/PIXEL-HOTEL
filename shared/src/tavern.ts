@@ -28,6 +28,7 @@ import { kitchenZone } from './kitchen.ts';
 import { inStaffZone, staffZones } from './npcNav.ts';
 import { behindPoint, footprintRect, getFurnitureType } from './furniture.ts';
 import type { Commission, CommissionDay } from './commissions.ts';
+import type { ClawState } from './claw.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { getDrinkType, getMaterialType, isDrinkId, materialGroup, MATERIAL_TYPES } from './materials.ts';
@@ -173,6 +174,8 @@ export interface TavernState {
   commissions: Commission[];
   /** K1 slice 5: today's commission count (day key, gems paid, hand-ins). SAVE 50. */
   commissionDay: CommissionDay;
+  /** F1 THE TAVERN CLAW (claw.ts): tavern tokens, today's free tries and today's prize pile. SAVE 51. */
+  claw: ClawState;
 }
 
 /** OA-14: the tavern is open for new guests (default). */
@@ -217,6 +220,7 @@ export function emptyTavern(roomId: number, at: number): TavernState {
     renownClaimed: [],
     commissions: [],
     commissionDay: { key: '', gems: 0, n: 0 },
+    claw: { tokens: 0, freeDay: '', freeUsed: 0, pile: null },
   };
 }
 

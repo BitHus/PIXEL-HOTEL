@@ -176,7 +176,7 @@ describe('SAVE 49 migration (48 -> 49, the renown ladder)', () => {
   });
 
   it('an old save gets the renown its history earns; reached ranks wait to be collected', () => {
-    expect(SAVE_VERSION).toBe(50);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(50);
     expect(typeof MIGRATIONS[48]).toBe('function');
     const s = createNewPlayer(undefined, 0);
     const { renown: _r, renownClaimed: _c, ...old } = s.tavern;
