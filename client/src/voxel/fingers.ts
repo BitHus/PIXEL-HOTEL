@@ -1,9 +1,7 @@
 // VOXEL PROTOTYPE: which finger does what (pure; owner 30 Nov, docs/PLAN-CONTROLS-MOBS.md part A). MOVING NEVER SHARES A FINGER WITH
 // ACTING: a finger that lands in the stick zone is the stick for its whole life (it never punches or places); every other finger on the
 // world is a WORLD finger (acts); two world fingers are a pinch. Buttons are HTML and never reach this.
-import { type Hit, intentOf } from './actions.ts';
-import { type Cell, inReach, standOn } from './path.ts';
-import type { Realm } from './world.ts';
+import { type Face as Hit, inRealmReach as inReach, intentOf, type RealmCell as Cell, type RealmGrid as Realm, standOn } from '@pixel-hotel/shared';
 
 export { defaultMode, inStickZone, MOVE_MODES, type MoveMode, STICK_ZONE_TOP_PORTRAIT, STICK_ZONE_W, stickOn, tapWalkOn } from '../three/core/moveMode.ts';
 import { inStickZone, type MoveMode, stickOn } from '../three/core/moveMode.ts';

@@ -2,12 +2,10 @@
 // so a new path can start from the cell it is heading to (no turning back, no stop). A change of level is a little HOP: up a block it
 // jumps a bit before the edge, down it steps off and drops.
 import * as THREE from 'three';
-import { HOTEL_WALK_SPEED, START_LOOK } from '@pixel-hotel/shared';
+import { HOTEL_WALK_SPEED, type RealmBody as Body, type RealmCell as Cell, START_LOOK } from '@pixel-hotel/shared';
 import { Character } from '../three/character.ts';
 import { U } from '../three/kit.ts';
 import { lookOf } from '../three/people/look3d.ts';
-import type { Body } from './move.ts';
-import type { Cell } from './path.ts';
 
 const HOP_MS = 260;
 /** Extra height of the hop arc (world units) on top of the level change. */

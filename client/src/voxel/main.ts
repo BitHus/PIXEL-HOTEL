@@ -1,9 +1,40 @@
 // VOXEL PROTOTYPE (owner idea 30 Nov: an isometric block realm like the block-building games he likes; original look only).
-// A separate page (voxel.html): no save, no GameAPI, no shared/ rules. Wiring only: realm -> chunk meshes, avatar, camera, input, HUD.
+// A separate page (voxel.html): no save, no GameAPI. The realm rules come from shared/src/realm (REALM S1: grid, terrain, walk, reach,
+// target); this file is wiring only: realm -> chunk meshes, avatar, camera, input, HUD.
 // URL: ?seed=N picks the realm, ?debug shows fps / draw calls, ?noshadow turns the sun shadow off.
 import * as THREE from 'three';
+import {
+  breakable,
+  decodeRealm,
+  type Face as Hit,
+  feetCell as cellUnder,
+  findRealmPath,
+  findSpawn,
+  getCell,
+  inRealmReach as inReach,
+  intentOf,
+  nearLava,
+  newRealmTerrain,
+  openCellProblem,
+  placeCellOf,
+  R_DIRT as DIRT,
+  R_LAVA as LAVA,
+  R_STONE as STONE,
+  REALM_HOP_PAUSE_MS,
+  REALM_MOVE_SPEED as MOVE_SPEED,
+  type RealmCell as Cell,
+  type RealmTarget as Target,
+  moveStep,
+  setCell,
+  settle,
+  standable,
+  standCell,
+  standOn,
+  bodyCells,
+} from '@pixel-hotel/shared';
 import type { Screen } from '../three/core/input.ts';
-import { type Hit, intentOf, placeCell, placeProblem, punch } from './actions.ts';
+import { groundDir, type StickVec } from '../three/core/moveMode.ts';
+import { Aim } from './aim.ts';
 import { VoxelAvatar } from './avatar.ts';
 import { HAZE } from '../three/blocks/heightReads.ts';
 import { createVoxelCamera } from './camera.ts';
@@ -13,11 +44,8 @@ import { defaultMode, MOVE_MODES, type MoveMode, slid, stickOn, tapDoes, tapWalk
 import { VoxelFx } from './fx.ts';
 import { createHud, TOOLS } from './hud.ts';
 import { rayBlock } from './mesher.ts';
-import { bodyCells, groundDir, MOVE_SPEED, moveStep, settle, standCell, type StickVec } from './move.ts';
-import { type Cell, findPath, inReach, standable, standOn } from './path.ts';
-import { Aim, feetCell as cellUnder, punchable, type Target } from './target.ts';
+import { hitsOf, punch } from './protoPunch.ts';
 import { createTouchUi } from './touchUi.ts';
-import { DIRT, LAVA, makeRealm, nearLava, solid, STONE, type BlockId } from './world.ts';
 import './voxel.css';
 
 /** The cooldown a held punch repeats at. */
@@ -56,7 +84,8 @@ sun.shadow.bias = -0.0008;
 sun.shadow.normalBias = 0.04;
 scene.add(hemi, sun, sun.target);
 
-const { realm, spawn } = makeRealm(seed);
+const realm = decodeRealm(newRealmTerrain(seed));
+const spawn = findSpawn(realm);
 const chunks = createChunks(realm);
 scene.add(chunks.group);
 const fx = new VoxelFx(scene, realm);
@@ -75,10 +104,10 @@ for (const p of lavaPools().slice(0, 3)) {
 
 function lavaPools(): Cell[] {
   const out: Cell[] = [];
-  for (let z = 0; z < realm.d; z += 1)
-    for (let x = 0; x < realm.w; x += 1) {
+  for (let z = realm.z0; z < realm.z0 + realm.size; z += 1)
+    for (let x = realm.x0; x < realm.x0 + realm.size; x += 1) {
       for (let yy = realm.h - 1; yy >= 0; yy--) {
-        const id = realm.get(x, yy, z);
+        const id = getCell(realm, x, yy, z);
         if (id === 0) continue;
         if (id === LAVA && !out.some((o) => Math.hypot(o.x - x, o.z - z) < 5)) out.push({ x, y: yy, z });
         break;
@@ -119,7 +148,7 @@ let steering = false;
 function walkTo(hit: Hit): void {
   if (steering) return;
   const goal = standOn(realm, hit) ?? { x: hit.x + hit.n[0], y: hit.y + hit.n[1], z: hit.z + hit.n[2] };
-  const { path } = findPath(realm, avatar.next, (c) => c.x === goal.x && c.y === goal.y && c.z === goal.z, goal);
+  const { path } = findRealmPath(realm, avatar.next, (c) => c.x === goal.x && c.y === goal.y && c.z === goal.z, goal);
   avatar.follow(path);
   hud.hideHint();
 }
@@ -140,7 +169,8 @@ function steer(dt: number): void {
   const toCam = cam.toCamera();
   const g = groundDir(v.x, v.y, toCam.x, toCam.z);
   const from = settle(realm, avatar.body);
-  const to = moveStep(realm, from, g.x * MOVE_SPEED * dt, g.z * MOVE_SPEED * dt);
+  // Ledge stop (a soft push never drops 2+) and no auto hop just after a place (REALM_HOP_PAUSE_MS).
+  const to = moveStep(realm, from, g.x * MOVE_SPEED * dt, g.z * MOVE_SPEED * dt, { ledgeStop: true, push: v.m, noHop: clock - lastPlaceAt < REALM_HOP_PAUSE_MS / 1000 });
   if (Math.hypot(to.x - from.x, to.z - from.z) > 1e-4) {
     avatar.moveFree(to, standCell(realm, to));
     hud.hideHint();
@@ -154,6 +184,7 @@ function steer(dt: number): void {
 // ---------- Punch and place ----------
 let punching: { x: number; y: number; z: number; hits: number } | null = null;
 let lastPunch = -Infinity;
+let lastPlaceAt = -Infinity;
 let lastHot = -Infinity;
 let clock = 0;
 const aim = new Aim();
@@ -188,7 +219,7 @@ function doPunch(b: Cell): void {
     fx.hideCrack();
     punching = { x: b.x, y: b.y, z: b.z, hits: 0 };
   }
-  const id = realm.get(b.x, b.y, b.z) as BlockId;
+  const id = getCell(realm, b.x, b.y, b.z);
   const res = punch(realm, b, punching.hits);
   avatar.faceTo(b.x + 0.5, b.z + 0.5);
   avatar.c.gesture('cheer', 180);
@@ -211,22 +242,23 @@ function doPunch(b: Cell): void {
     }
     punching = null;
   } else {
-    fx.hit(b.x, b.y, b.z, res.hits / (id === STONE ? 3 : 2), clock);
+    fx.hit(b.x, b.y, b.z, res.hits / hitsOf(id), clock);
     fx.burst(b.x, b.y, b.z, COLORS[id]!.side, 3);
   }
 }
 
 /** Puts the selected block into `target`; false = refused (it says why, unless quiet: a repeat does not nag). */
 function doPlace(target: Cell, quiet = false): boolean {
-  const tool = hud.tool as BlockId;
+  const tool = hud.tool as number;
   const refuse = (text: string): boolean => {
     if (!quiet) hud.toast(text);
     return false;
   };
   if ((bag[tool] ?? 0) <= 0) return refuse(`No ${tool === DIRT ? 'dirt' : 'stone'} in the bag: punch some first`);
-  const problem = placeProblem(realm, target, bodyNow());
+  const problem = openCellProblem(realm, target, bodyNow());
   if (problem) return refuse(problem === 'avatar' ? 'You are standing there' : problem === 'outside' ? 'The edge of the realm' : 'Something is there');
-  realm.set(target.x, target.y, target.z, tool);
+  setCell(realm, target.x, target.y, target.z, tool);
+  lastPlaceAt = clock;
   bag[tool] = bag[tool]! - 1;
   hud.setCounts(bag);
   chunks.changed(target.x, target.y, target.z);
@@ -237,7 +269,7 @@ function doPlace(target: Cell, quiet = false): boolean {
 }
 
 /** The cell a block tapped onto this face goes into (a tap on lava fills it). */
-const buildCell = (hit: Hit): Cell => (realm.get(hit.x, hit.y, hit.z) === LAVA ? { x: hit.x, y: hit.y, z: hit.z } : placeCell(hit));
+const buildCell = (hit: Hit): Cell => (getCell(realm, hit.x, hit.y, hit.z) === LAVA ? { x: hit.x, y: hit.y, z: hit.z } : placeCellOf(hit));
 
 /** A press on a block in reach acts at once (punch or place) and owns the press; else it may walk (tap-to-walk) or says too far. */
 function press(at: Screen): boolean {
@@ -274,7 +306,7 @@ function slide(at: Screen): void {
   if (hud.tool === 'fist' || held.placed.has(keyOf(hit)) || clock - held.placedAt < PLACE_MS / 1000) return;
   held.anchor = at;
   const c = buildCell(hit);
-  if (placeProblem(realm, c, bodyNow()) || (bag[hud.tool] ?? 0) <= 0) return;
+  if (openCellProblem(realm, c, bodyNow()) || (bag[hud.tool] ?? 0) <= 0) return;
   if (doPlace(c)) {
     held.placed.add(keyOf(c));
     held.placedAt = clock;
@@ -313,7 +345,7 @@ function repeat(): void {
   if (actionHeld && clock - lastAction >= PUNCH_MS / 1000) actOnTarget(true);
   if (held?.kind !== 'punch' || clock - lastPunch < PUNCH_MS / 1000) return;
   const c = held.cell;
-  if (c.y === 0 || !solid(realm.get(c.x, c.y, c.z))) return;
+  if (!breakable(realm, c.x, c.y, c.z)) return;
   if (inReach(feetCell(), c)) {
     held.warned = false;
     aim.lock({ ...c, kind: 'punch', n: held.face }, avatar.body);
@@ -440,9 +472,9 @@ const debugApi = {
   feet: spawn as Cell,
   bag,
   /** Debug only (?debug): puts a block at an offset from the feet (screenshots of builds and the cut-away). */
-  put(dx: number, dy: number, dz: number, id: BlockId): void {
+  put(dx: number, dy: number, dz: number, id: number): void {
     const f = avatar.cell;
-    realm.set(f.x + dx, f.y + dy, f.z + dz, id);
+    setCell(realm, f.x + dx, f.y + dy, f.z + dz, id);
     chunks.changed(f.x + dx, f.y + dy, f.z + dz);
   },
 };
@@ -463,7 +495,7 @@ renderer.setAnimationLoop(() => {
   avatar.update(dt, clock);
   const shownTarget = aim.update(realm, avatar.body, avatar.facing, hud.tool, actionHeld || held !== null);
   // While a finger holds a block, that block wears the outline (the stick must not make it flicker).
-  const fingerOn = held?.kind === 'punch' && punchable(realm, held.cell) && inReach(feetCell(), held.cell) ? held.cell : null;
+  const fingerOn = held?.kind === 'punch' && breakable(realm, held.cell.x, held.cell.y, held.cell.z) && inReach(feetCell(), held.cell) ? held.cell : null;
   fx.target(fingerOn ?? shownTarget);
   touchUi.action(hud.tool === 'fist' ? 'Punch' : 'Place', shownTarget !== null);
   const feet = avatar.feet;

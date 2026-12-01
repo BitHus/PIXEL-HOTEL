@@ -1,6 +1,6 @@
 // VOXEL PROTOTYPE HUD (HTML over the canvas): the hotbar (fist, dirt, stone with their bag counts), one toast line, the first hint,
 // the hot flash and the ?debug readout (fps, draw calls, triangles, chunk meshes).
-import { DIRT, STONE } from './world.ts';
+import { R_DIRT as DIRT, R_STONE as STONE } from '@pixel-hotel/shared';
 
 export type Tool = 'fist' | typeof DIRT | typeof STONE;
 export const TOOLS: readonly { tool: Tool; label: string; cls: string }[] = [

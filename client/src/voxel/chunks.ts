@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { PALETTE, PALETTE_NAMES, type PaletteName } from '@pixel-hotel/shared';
 import { HAZE, REALM_TOY, SEAM } from '../three/blocks/heightReads.ts';
 import { type BlockColors, CHUNK, meshChunk, type MeshArrays, type Rgb } from './mesher.ts';
-import { DIRT, GRASS, LAVA, type Realm, STONE } from './world.ts';
+import { R_BEDROCK as BEDROCK, R_DIRT as DIRT, R_GRASS as GRASS, R_LAVA as LAVA, type RealmGrid as Realm, R_STONE as STONE } from '@pixel-hotel/shared';
 
 /** The cut-away tube radius (world units) and how far in front of the avatar it starts. */
 export const CUT_RADIUS = 1.35;
@@ -28,6 +28,7 @@ export const COLORS: Readonly<Record<number, BlockColors>> = {
   [DIRT]: { top: mix(rgb('oak'), rgb('sand'), 0.35 + REALM_TOY.topLift), side: mix(rgb('oak'), rgb('clay'), 0.35) },
   [STONE]: { top: mix(rgb('steel'), rgb('silver'), 0.25 + REALM_TOY.topLift), side: mix(rgb('steel'), rgb('slate'), 0.4) },
   [LAVA]: { top: rgb('orange'), side: rgb('red') },
+  [BEDROCK]: { top: mix(rgb('slate'), rgb('night'), 0.4), side: mix(rgb('slate'), rgb('night'), 0.55) },
 };
 
 /** The block atlas (128 x 64). Left tile: a soft grey bevel (darker rim, faint light inner edge) tinted by the vertex colours, so each

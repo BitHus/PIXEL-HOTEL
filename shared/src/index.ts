@@ -67,6 +67,7 @@ export * from './xp.ts';
 export * from './gear.ts';
 export * from './crafting.ts';
 export * from './dungeon/index.ts';
+export * from './realm/index.ts';
 export * from './farmLayout.ts';
 export * from './seeds.ts';
 export * from './splice.ts';

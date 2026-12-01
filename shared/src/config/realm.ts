@@ -1,0 +1,42 @@
+// ---------- The block realm (B1, docs/PLAN-REALM-B1.md) ----------
+// Coordinates in blocks: x, z on the ground, y up. Terrain is defined over the REALM_MAX x REALM_MAX footprint; the playable area is a
+// centred window of `size` columns (REALM_START_SIZE at the start).
+
+/** The terrain generator version (a saved realm keeps the generator it was made with). */
+export const REALM_GEN = 1;
+/** Height in blocks: y 0 bedrock, y 1..8 the dig zone (grass top at REALM_GROUND_Y), build up to y REALM_H - 1. */
+export const REALM_H = 25;
+/** The widest the land can ever grow (columns per side). */
+export const REALM_MAX = 64;
+/** A new realm's window (columns per side, centred in REALM_MAX). */
+export const REALM_START_SIZE = 24;
+/** Chunk width (x and z) for the save diff and the mesher; a chunk spans the full height. */
+export const REALM_CHUNK = 16;
+/** The grass top of the flat ground (the base stand level is one above). */
+export const REALM_GROUND_Y = 8;
+/** Dirt layers under the grass (the rest down to y 1 is stone). */
+export const REALM_DIRT_LAYERS = 2;
+/** Hills rise at most this many blocks above the flat ground. */
+export const REALM_HILL_MAX = 2;
+/** The middle of the land stays flat within this radius (blocks) for the spawn and the starter plot. */
+export const REALM_FLAT_RADIUS = 5;
+/** Deep lava pockets in the stone over the whole 64 x 64 footprint. */
+export const REALM_LAVA_POCKETS = 6;
+/** The one small surface lava pool sits this far (blocks) from the middle: inside the start window, away from the spawn. */
+export const REALM_POOL_DIST = { min: 6, max: 8 } as const;
+/** Its radius (blocks). */
+export const REALM_POOL_R = 1.6;
+/** The biggest drop one step may take (blocks). */
+export const REALM_MAX_DROP = 3;
+/** Half the body's width (blocks). */
+export const REALM_BODY_R = 0.3;
+/** Walking speed in blocks per second at full stick (the game's 128 px/s = 4 blocks). */
+export const REALM_MOVE_SPEED = 4;
+/** How far the avatar reaches to punch or place, from its feet cell (blocks). Research: try side 4 in a tester run. */
+export const REALM_REACH = { side: 3, up: 2, down: 2 } as const;
+/** LEDGE STOP: with the stick pushed less than this (0..1) a drop of 2 or more blocks is refused (no sneak button). */
+export const REALM_LEDGE_PUSH = 0.4;
+/** The drop a soft push still takes (a deeper one needs a full push). */
+export const REALM_LEDGE_SOFT_DROP = 1;
+/** AUTO-HOP PAUSE: the client sets moveStep's noHop for this long after a place (no hopping onto the block just put down). */
+export const REALM_HOP_PAUSE_MS = 300;
