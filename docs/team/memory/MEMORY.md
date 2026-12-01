@@ -28,3 +28,4 @@
 - [Follow recommendations](owner-follow-recommendations.md): all 30 questions in OWNER-DECISIONS decided = manager's AANRADER; owner may change later
 - [Style like the five](style-like-the-five.md): owner 1 Dec: style like the five games (STYLE-GUIDE-FIVE); stair photos = one staircase piece only
 - [fun minigames + cubic blocks](fun-minigames-cubic-blocks.md) — Owner 1 Dec: claw machine + fun games (skill, no gambling); blocks like Cubic Castles (realm, faces, hop/jump)
+- [combo everything](combo-everything.md) — Owner 1 Dec: lots from all five games; manager decides what is best; coverage map docs/COMBO-COVERAGE.md
