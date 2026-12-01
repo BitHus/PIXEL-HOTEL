@@ -65,7 +65,7 @@ This file is the ORDER. ROADMAP.md stays the list of record: each item here name
   - Do: pure shared/src/awaySummary.ts (+ test): ready brews and dishes, ripe plants, regrown trees, new commissions, this week's craving; one card in 3D after a gap of N hours; tap a line = go there. No gift, nothing lost. Files: shared/src/awaySummary.ts, api/localGameAPI.ts (expose), three/game/welcomeBack3d.ts.
 2.5 [ ] PUNCH TOGGLE IN 3D (FA1; OB-4 decided). Impact: decorating and serving never break your own build by accident. S. L-3D, Sonnet. Parallel with L-S. Owner: no (decided 21 Nov).
   - Checked: punchMode/punchToggle exist only in 2D (shared/src/punchMode.ts, ui/punchToggle.ts); none in three/. Do: pickaxe button at the hotbar's left end in 3D, st.punchMode read in three/game/blockPlay3d.ts.
-2.6 [ ] DIGGING AND BUILDING THAT SOUND RIGHT (FA4 + FB7, merged). Impact: calmer, nicer long building sessions. S. L-3D (audio files only), Sonnet. Parallel. Owner: no (our own sounds).
+2.6 [x] (1 Dec cloud, B5: rooms; the mine gets it with the cave look) DIGGING AND BUILDING THAT SOUND RIGHT (FA4 + FB7, merged). Impact: calmer, nicer long building sessions. S. L-3D (audio files only), Sonnet. Parallel. Owner: no (our own sounds).
   - Checked: three/audio/audioMap3d.ts:35-36 maps every punch to 'hit' and every break to 'pop'; audio3d.ts:91 block(kind) passes no progress.
   - Do: pass hit progress (pitch rises per hit, as in 2D); voices by material (wood, stone, soil, glass, leaf) from block data; a soft miss / out-of-reach tick; small variation; quiet repeats.
 2.7 [ ] NIGHT CARD "WHY" LINES (FB2). Impact: each night teaches the next menu. S-M. L-S after 2.4, Sonnet. Owner: no (no money).
