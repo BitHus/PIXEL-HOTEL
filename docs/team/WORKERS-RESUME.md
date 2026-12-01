@@ -6,8 +6,9 @@ UPDATE RULE: when you start or finish a worker, edit this file in the same turn.
 
 ## RUNNING
 MAX ACCOUNT (owner 1 Dec night; memory max-account-plan). Cloud account, branch ccr-d08412c1-dixcpo. Running now (relaunch what is not merged if the session ends):
+- DEEP RESEARCH x5 (sonnet): RESEARCH-DEEP-TRAVELLERS-REST / -GROWTOPIA / -PIXEL-WORLDS / -CUBIC-CASTLES / -HABBO, each appends WAVE D-xx picks to PLAN-BUILD-ORDER; then build them
 - F1 TAVERN CLAW (opus, shared: claw.ts + SAVE bump)
-- B2-lite exact block ghost (sonnet, client)
+- DONE + merged: B2-lite ghost (blocks/ghost3d.ts: stairs shape + facing, own colour, refusal tag, top-block outline, hold-line ghosts)
 - REALM S1 pure core (opus, shared/src/realm/, no save change; PLAN-REALM-B1)
 - MINE CAVES slice 1 rules + caveSim baseline (opus, shared/src/dungeon/, no save change; PLAN-MINE-CAVES)
 - WAVE C SPECS + original content (fable -> docs/PLAN-WAVE-C.md)
