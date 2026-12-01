@@ -99,3 +99,4 @@ Onduidelijk: "candy-meubelwaarden" (WORKERS-RESUME OWNER OPEN) staat nergens uit
 86. OMVANG: eerst 3 dingen diep en soepel (taverne, je land, laten zien aan anderen); de rest van de vijf games is een voorraadlijst; hooguit 3 nieuwe systemen per maand.
 87. GELD: het dagelijkse geld "munten" noemen in plaats van "gems" (zelfde getallen), goud verborgen tot ruilen bestaat, geen aparte grijpmachine-muntjes (gratis beurten per dag en per taverne-avond).
 88. EEN WERELD: de taverne staat op je land (deur uit = je blokkenwereld), blokken verdwijnen uit taverne en hotel (terug in je tas), de boerderij verhuist naar je land, mijn + crypte later één afdaling.
+89-91 (RESEARCH-DEEP-AUDIO-ONBOARDING, manager volgens "doe je advies"): 89 badgeplank met nieuw save-veld, alleen xp, geen gems = ja; 90 de tutorial geeft één echt meubel (stoel + kaars) bovenop de gems = ja; 91 aantal gasten stuurt het geroezemoes van de kamer = ja.
