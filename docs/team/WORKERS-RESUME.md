@@ -12,6 +12,8 @@ FILING DUTY (owner 1 Dec: "make sure it is actually in the roadmap or docs, so i
 
 1 Dec ~07:00 UPDATE: K1 5+6 DONE and pushed (fb39033, SAVE 50), NOT yet deployed to pocketbarrel.com/server (waits for the tester to finish on the live build). Running: tester RUN 3D-5; coder (tutorial dead end + 3D item colours + family icons in 3D); researchers RESEARCH-CODE-PERF, RESEARCH-FIVE-GAPS-A (Cubic Castles, Pixel Worlds), -B (Growtopia, Travellers Rest, Habbo). RESEARCH-DEPTH and -ART-UNIFORM FILED (ROADMAP, OWNER-DECISIONS 31-36).
 
+OWNER 1 Dec: when the studies are done, check with a team (if needed) how to put them in the roadmap. PLAN: after CODE-PERF + FIVE-GAPS-A/B, one lead/planner (opus: design-heavy) reads ALL new studies incl. DEPTH + ART (already filed, to be re-ordered), checks claims against the code, removes doubles, and rewrites the COMBO ROADMAP into one ordered build list (impact, size, dependencies, owner questions, which worker); the manager reviews, commits, pushes. Nothing built or approved by this step.
+
 ## STATE
 LIVE = c24c3b3: dungeon + mine feel fixes (check exit 0 on a clean copy, 2892 tests) + voxel joystick at /voxel.html (not tried in a browser or on a phone). Server still SAVE 43 vs client 45 (cloud off). All studies done and filed (ROADMAP COMBO ROADMAP, FIXLIST FROM THE STUDIES). Blocky characters (client/src/three/people/blocky/, hooks in the figure.ts report: character.ts setLook -> blockyFigureOf / blockySkinnedFigure, BLOCKY_HIP_Y 0.47, thumbs3d CROPS; recommendation variant B) and 16 blocky monsters (client/src/three/mobs/, createMob; hooks in cryptMobs3d/mineMobs3d) are saved but NOT wired. Sheets: Desktop/PocketBarrel-styletest/blocky and blocky-mobs.
 
