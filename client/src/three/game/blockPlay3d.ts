@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import {
   BLOCK_REACH, blockInCell, blockKey, blockProblem, blockReachOf, bonusesOf, blockStack, blockTapAction, cellOf, getBlockType, getClothing, inReach, isSeedId, plantInCell, plantProblem, rankOf,
-  splice, spliceNeedsAsk, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
+  isStairsId, rotateFacing, splice, spliceNeedsAsk, stairFacing, stairFacingFrom, topStair, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { HoldControl, type HoldResult, type HoldTarget } from '../../input/holdControl.ts';
@@ -15,6 +15,9 @@ import { askSplice } from '../../game/spliceDialog.ts';
 import { guideBlockEvents, guideEvent } from './guideEvents3d.ts';
 import { BlockLayer3d } from '../blocks/blocks3d.ts';
 import { BLOCK_H, BLOCK_W, cellTop } from '../blocks/blockLayout.ts';
+import { blockLook } from '../blocks/blockLooks.ts';
+import { Ghost3d, GhostTag, REFUSAL_TAGS, type GhostMode, type GhostShape } from '../blocks/ghost3d.ts';
+import { hex } from '../kit.ts';
 import { PlantLayer3d } from '../blocks/plants3d.ts';
 import { HitLabel } from '../blocks/hitLabel.ts';
 import type { Screen } from '../core/input.ts';
@@ -223,33 +226,25 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
   });
   let lineCell = '';
 
-  // ---------- TARGET GHOST (VS 1): the exact cell a tap or hold would act on ----------
-  // One reusable group (a translucent box + a solid outline + a dashed outline). In reach: bright, solid outline. Out of reach (the avatar
-  // would walk closer first): dim, dashed, grey. PC: on hover with something selected; touch: while the finger is down.
-  const ghost = new THREE.Group();
-  const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-  const fillMat = new THREE.MeshBasicMaterial({ color: 0x63c74d, transparent: true, opacity: 0.35, depthWrite: false });
-  const edgeGeo = new THREE.EdgesGeometry(boxGeo);
-  const solidMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 });
-  const dashMat = new THREE.LineDashedMaterial({ color: 0xc0cbdc, transparent: true, opacity: 0.55, dashSize: 0.12, gapSize: 0.1 });
-  const solidLines = new THREE.LineSegments(edgeGeo, solidMat);
-  const dashLines = new THREE.LineSegments(edgeGeo, dashMat);
-  dashLines.computeLineDistances();
-  for (const o of [new THREE.Mesh(boxGeo, fillMat), solidLines, dashLines]) {
-    o.renderOrder = 5;
-    ghost.add(o);
-  }
-  ghost.visible = false;
-  h.parent.add(ghost);
+  // ---------- TARGET GHOST (VS 1 + B2-lite): exactly what a tap or hold would do ----------
+  // The place ghost is the block's own shape (stairs turned to the facing the rule picks), colour and height (on top of the stack); red
+  // with a short reason tag when refused; dim and dashed out of reach. A break target is an outline around the TOP block only. While a
+  // hold-line runs, every cell of the line shows before it is placed. PC: on hover with something selected; touch: while the finger is down.
+  const ghost = new Ghost3d(h.parent);
+  const lineGhosts: Ghost3d[] = [];
+  const tag = new GhostTag(h.ui);
+  const tagV = new THREE.Vector3();
+  /** The cells a hold-line passed (key -> stack size when it was added; a cell that grew has been placed). */
+  const lineCells = new Map<string, { c: number; r: number; n: number }>();
   /** The screen point being aimed at (hover or finger down), or null. */
   let aim: Screen | null = null;
   let aimTouch = false;
-  const GHOST_PLACE = 0x63c74d;
-  const GHOST_BAD = 0xe43b44;
-  const GHOST_PUNCH = 0xfeae34;
+  const SEED_GREEN = '#63c74d';
+  const colorOf = (id: string): string => (isSeedId(id) ? SEED_GREEN : hex(blockLook(id).base));
 
-  /** What the ghost shows for the cell under the pointer: place / plant / stack on it, or punch what is there. */
-  const ghostAt = (s: Screen): { c: number; r: number; color: number; punch: boolean } | null => {
+  interface GhostPlan { c: number; r: number; mode: GhostMode; problem: BlockProblem | null; turn: boolean }
+  /** What the ghost shows for the cell under the pointer: place / plant / stack on it / turn a stair, or punch what is there. */
+  const ghostAt = (s: Screen): GhostPlan | null => {
     if (!room || room.kind === 'lakeside' || h.busy()) return null;
     const at = cellAt(s);
     if (!at) return null;
@@ -258,32 +253,74 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     const hasPlant = plantInCell(room, c, r) !== null;
     if (selected !== null && (at.on === 'floor' || stackTap(c, r) || seedOnBlock(c, r))) {
       if (at.on === 'floor' && (hasBlock || hasPlant)) return null;
-      return { c, r, color: problemOf(c, r, []) === null ? GHOST_PLACE : GHOST_BAD, punch: false };
+      const problem = problemOf(c, r, standing());
+      const turn = !isSeedId(selected) && isStairsId(selected) && topStair(room, c, r) !== null && problem === 'stairs';
+      return { c, r, mode: problem === null || turn ? 'place' : 'bad', problem: turn ? null : problem, turn };
     }
-    if (at.on !== 'floor' && (hasBlock || hasPlant) && (aimTouch || selected !== null)) return { c, r, color: GHOST_PUNCH, punch: true };
+    if (at.on !== 'floor' && (hasBlock || hasPlant) && (aimTouch || selected !== null)) return { c, r, mode: 'punch', problem: null, turn: false };
     return null;
+  };
+  /** The shape for one plan: the same geometry the placed block will have. */
+  const shapeOf = (g: GhostPlan, near: boolean): GhostShape => {
+    const rm = room!;
+    const top = cellTop(rm, g.c, g.r);
+    const x = g.c + 0.5;
+    const z = g.r + 0.5;
+    const stack = blockStack(rm, g.c, g.r);
+    if (g.mode === 'punch') {
+      const t = stack[stack.length - 1];
+      if (!t) return { kind: 'box', x, y: top + 0.4, z, sx: 1.02 * BLOCK_W, sy: 0.8, mode: 'punch', color: '#ffffff', near };
+      // The outline hugs the top block only (its own shape), not the stack under it.
+      if (isStairsId(t.id)) return { kind: 'stairs', x, y: top - BLOCK_H / 2, z, facing: stairFacing(t.facing), mode: 'punch', color: '#ffffff', near };
+      return { kind: 'box', x, y: top - BLOCK_H / 2, z, sx: 1.02 * BLOCK_W, sy: 1.02 * BLOCK_H, mode: 'punch', color: '#ffffff', near };
+    }
+    const id = selected!;
+    const color = colorOf(id);
+    if (isSeedId(id)) return { kind: 'box', x, y: top + 0.05 * BLOCK_H + 0.005, z, sx: 0.7 * BLOCK_W, sy: 0.1 * BLOCK_H, mode: g.mode, color, near };
+    if (isStairsId(id)) {
+      // Turning a stair: the facing it will have next; a new stair rises away from the avatar (shared stairFacingFrom, as the API).
+      const t = stack[stack.length - 1];
+      const facing = g.turn ? rotateFacing(t?.facing) : stairFacingFrom(me.c.walking ? null : { x: me.pos.x, y: me.pos.y }, g.c, g.r);
+      return { kind: 'stairs', x, y: g.turn ? top - BLOCK_H / 2 : top + BLOCK_H / 2 + 0.005, z, facing, mode: g.mode, color, near };
+    }
+    return { kind: 'box', x, y: top + BLOCK_H / 2 + 0.005, z, sx: BLOCK_W, sy: BLOCK_H, mode: g.mode, color, near };
   };
   const updateGhost = (): void => {
     const g = aim && room ? ghostAt(aim) : null;
+    // The line so far (before the blocks are placed): one pooled ghost per cell the hold passed.
+    let used = 0;
+    if (room && selected !== null && !isSeedId(selected) && lineCell !== '') {
+      for (const [key, cell] of lineCells) {
+        if (blockStack(room, cell.c, cell.r).length > cell.n) {
+          lineCells.delete(key);
+          continue;
+        }
+        if (g && g.c === cell.c && g.r === cell.r) continue;
+        const problem = problemOf(cell.c, cell.r, standing());
+        const lg = (lineGhosts[used] ??= new Ghost3d(h.parent));
+        const plan: GhostPlan = { c: cell.c, r: cell.r, mode: problem === null ? 'place' : 'bad', problem, turn: false };
+        lg.show(shapeOf(plan, inReach(me.pos, cell.c, cell.r, reach)));
+        used++;
+      }
+    }
+    for (let i = used; i < lineGhosts.length; i++) lineGhosts[i]!.hide();
     if (!g || !room) {
-      ghost.visible = false;
+      ghost.hide();
+      tag.hide();
       return;
     }
-    if (!ghost.visible) refreshReach();
-    const seed = selected !== null && isSeedId(selected) && !g.punch;
-    const hasBlock = blockInCell(room, g.c, g.r) !== null;
-    const top = cellTop(room, g.c, g.r);
-    const sw = g.punch ? 1.02 : seed ? 0.7 : 1;
-    const sy = g.punch ? (hasBlock ? BLOCK_H * 1.02 : 0.8) : (seed ? 0.1 : 1) * BLOCK_H;
-    ghost.scale.set(sw * BLOCK_W, sy, sw * BLOCK_W);
-    // A punch box wraps the top block (or the plant); a place box sits on the cell top.
-    ghost.position.set(g.c + 0.5, g.punch ? top - (hasBlock ? BLOCK_H / 2 : -sy / 2) : top + sy / 2 + 0.005, g.r + 0.5);
+    if (!ghost.group.visible) refreshReach();
     const near = inReach(me.pos, g.c, g.r, reach);
-    fillMat.color.set(g.color);
-    fillMat.opacity = near ? 0.35 : 0.1;
-    solidLines.visible = near;
-    dashLines.visible = !near;
-    ghost.visible = true;
+    const shape = shapeOf(g, near);
+    ghost.show(shape);
+    // The reason tag: PC on hover, touch while the finger is down (the ghost only exists then).
+    const why = g.mode === 'bad' ? (REFUSAL_TAGS[g.problem ?? ''] ?? 'Cannot place') : g.mode === 'place' && !near ? 'Too far' : '';
+    if (why && g.problem !== 'taken') {
+      const cam = h.rayAt({ x: 0, y: 0 }).camera;
+      tagV.set(shape.x, shape.y + (shape.kind === 'box' ? (shape.sy ?? BLOCK_H) / 2 : BLOCK_H / 2) + 0.12, shape.z).project(cam);
+      const rc = h.canvas.getBoundingClientRect();
+      tag.show(why, rc.left + ((tagV.x + 1) / 2) * rc.width, rc.top + ((1 - tagV.y) / 2) * rc.height);
+    } else tag.hide();
   };
   h.canvas.addEventListener('pointermove', (e) => {
     if (e.pointerType === 'mouse') aim = selected !== null ? { x: e.clientX, y: e.clientY } : null;
@@ -376,14 +413,18 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       const at = cellAt(s);
       if (!at || at.on !== 'floor') return lineCell !== '';
       const key = `${at.c},${at.r}`;
-      if (lineCell === '') hold.start({ kind: 'line', c: at.c, r: at.r });
-      else if (key !== lineCell) hold.push([{ c: at.c, r: at.r }]);
+      if (lineCell === '') {
+        hold.start({ kind: 'line', c: at.c, r: at.r });
+        lineCells.clear();
+      } else if (key !== lineCell) hold.push([{ c: at.c, r: at.r }]);
+      if (key !== lineCell && lineCells.size < 40) lineCells.set(key, { c: at.c, r: at.r, n: blockStack(room, at.c, at.r).length });
       lineCell = key;
       return true;
     },
     /** A press ended (any): the next hold starts a new line. */
     pressEnded(): void {
       lineCell = '';
+      lineCells.clear();
     },
     update(dt: number, t: number): void {
       hold.tick();
