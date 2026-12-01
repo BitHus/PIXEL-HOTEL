@@ -11,14 +11,15 @@ MAX ACCOUNT (owner 1 Dec night; memory max-account-plan). Cloud account, branch 
 - CODE HEALTH REVIEW DONE (docs/REVIEW-CODE-HEALTH.md); running: slice 1 deterministic tests (sonnet), slices 2+3+6 boot/no glb wait, debug stats overlay, context-lost card + save export/import (sonnet)
 - ONLINE plan DONE (docs/PLAN-ONLINE-3D.md: 3D has no online code yet; slices O1-O9); O1 SAVE-bump safety DONE + merged (409 carries saveVersion, autosync retries after 10 min, deploy.sh server-first + mismatch stop; script only syntax-checked); O3 chat filter DONE + merged (shared/src/net/chatFilter.ts, chatBlock.json; titles/names filtered on the server). NEXT online: O2 3D cloud save, O4 visit by name
 - UI PASS DONE + merged (bar Menu folds 'Tavern fun' + 'Cravings this week', Settings groups Controls/Effects/Sound, guide card folds under panels, skills + item card on phone; 8 items left in FIXLIST 'UI PASS 1 Dec')
-- RUNNING: INVENTORY drawer (slide up) + CHAT drawer (slide down) (opus, client, 2.19); TRADE window rules + 3D panel vs a debug NPC (opus, shared/src/trade.ts, 2.20)
+- check exit 0 at 3446 tests before the trade/caves merge; main pushed (26e3830).
+- RUNNING: INVENTORY drawer (slide up) + CHAT drawer (slide down) (opus, client, 2.19); TRADE window DONE + merged (docs/PLAN-TRADE.md, shared/src/trade.ts, TRADE_ENABLED false, try it with three.html?tradetest)
 - DEEP RESEARCH x5 DONE + merged (RESEARCH-DEEP-*; PLAN-BUILD-ORDER waves D-HB, D-CC, D-PW, D-TR, D-GT; decisions 64-78). NOTE: page fetches were blocked by the network allowlist (wikis, Steam): a re-run with those hosts allowed would add hard numbers.
 - D-TR9 LANTERN EYE DONE + merged (lantern pill next to the OPEN sign, V key; tavern/lanternEye*.ts)
 - H3 BUILD HELPERS DONE + merged (Pieces list, snap guides, Centre for wall items, Copy)
 - F1 TAVERN CLAW DONE + merged (SAVE 51; shared/src/claw.ts, 16 prizes noDrop, cabinet 120 gems, tokens cap 20; NOTES TAVERN CLAW). Owner Q87 may replace tokens by free tries.
 - DONE + merged: B2-lite ghost (blocks/ghost3d.ts: stairs shape + facing, own colour, refusal tag, top-block outline, hold-line ghosts)
 - REALM S1 DONE + merged (shared/src/realm: grid, terrain gen 1 golden hash d881360c, codec, walk with ledgeStop/noHop, reach, target; voxel page runs on it; NOTES REALM S1). RUNNING: S2 (SAVE 52, rules + API, opus)
-- MINE CAVES slice 1 DONE + merged (caveGen 40x40, ladder under a rock, runLadderHint, caveSim; flag MINE_CAVES_ENABLED off). caveSim: caves give 17-23% LESS ore/h than the old dig (gate +-15%): raise CAVE_ORE_SHARE / CAVE_NODE_FILL in slice 3. RUNNING: slice 2 3D cave look (sonnet, debug toggle)
+- MINE CAVES slice 1 DONE + merged (caveGen 40x40, ladder under a rock, runLadderHint, caveSim; flag MINE_CAVES_ENABLED off). caveSim: caves give 17-23% LESS ore/h than the old dig (gate +-15%): raise CAVE_ORE_SHARE / CAVE_NODE_FILL in slice 3. slice 2 3D cave look DONE + merged (Menu > Settings > Debug 'Start cave mine'; docs/art-sheets/mine-caves.png). NEXT: slice 3 switch on + first visit + balance (+ raise ore share), slice 4 lift
 - WAVE C SPECS DONE (docs/PLAN-WAVE-C.md, two-lane order, decisions 79-83)
 - C2 emotes DONE + merged (game/emotes3d.ts: corner-stack button, T key, 5 emotes + 8 phrases, guests answer)
 - BARREL BOWLING DONE + merged (row in the 'Tavern fun' fold, swipe to roll, 3 frames, best in prefs)
