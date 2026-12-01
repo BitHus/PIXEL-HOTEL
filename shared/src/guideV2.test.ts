@@ -19,6 +19,8 @@ import {
   guideV2Percent,
   guideV2Phase,
   hasDoableStep,
+  isShown,
+  replayGuideV2,
   loadGuideV2,
   nextSteps,
   parseGuideV2,
@@ -32,10 +34,17 @@ import {
 } from './guideV2.ts';
 
 const ev = (s: GuideV2State, id: string): GuideV2State => tick(s, GUIDE_V2_STEPS.find((x) => x.id === id)!.event);
-/** Done in path order (every step's needs come before it). */
-const upTo = (n: number): GuideV2State => GUIDE_V2_STEPS.slice(0, n).reduce((s, st) => ev(s, st.id), GUIDE_V2_NEW);
+const SHOWN = GUIDE_V2_STEPS.filter(isShown).map((s) => s.id);
+/** The first n SHOWN steps done in path order (every step's needs come before it). */
+const upTo = (n: number): GuideV2State => SHOWN.slice(0, n).reduce(ev, GUIDE_V2_NEW);
+/** The forced phase is over (today only the walk step is shown in it). */
+const free = (): GuideV2State => upTo(1);
 
 describe('guide v2 data', () => {
+  it('shows only what the 3D game can do today; the rest keeps its data', () => {
+    expect(SHOWN).toEqual(['walk', 'pour', 'brew', 'cook', 'prices', 'fishing', 'spend_gems', 'decorate', 'cellar', 'mine_shaft', 'crypt']);
+    expect(GUIDE_V2_STEPS.find((s) => s.id === 'build_tavern')).toMatchObject({ available: false, event: 'tavern_built' });
+  });
   it('is the 26-step path, valid', () => {
     expect(GUIDE_V2_STEPS).toHaveLength(26);
     expect(validateGuideV2(GUIDE_V2_STEPS)).toEqual([]);
@@ -70,6 +79,7 @@ describe('guide v2 data', () => {
     expect(bad((a) => (a[6].gift = 0)).length).toBeGreaterThan(0);
     expect(bad((a) => (a[6].event = '')).length).toBeGreaterThan(0);
     expect(bad((a) => (a[6].hint = '')).length).toBeGreaterThan(0);
+    expect(bad((a) => (a[6].available = 'no')).length).toBeGreaterThan(0);
     expect(validateGuideV2([])).not.toEqual([]);
     expect(() => loadGuideV2([{ id: 'x' }])).toThrow();
   });
@@ -79,25 +89,25 @@ describe('guide v2 data', () => {
   });
 });
 
-describe('forced phase (steps 1 to 4)', () => {
-  it('starts at 0 with only the first step offered', () => {
+describe('forced phase', () => {
+  it('starts at 0 with only the walk step offered', () => {
     expect(guideV2Percent(GUIDE_V2_NEW)).toBe(0);
     expect(guideV2Phase(GUIDE_V2_NEW)).toBe('forced');
     expect(nextSteps(GUIDE_V2_NEW).map((n) => n.step.id)).toEqual(['walk']);
     expect(currentStep(GUIDE_V2_NEW)?.id).toBe('walk');
   });
-  it('a step ticks on its event, one at a time, in order', () => {
-    let s = GUIDE_V2_NEW;
-    expect(tick(s, 'block_punched')).toBe(s); // out of turn: nothing
-    s = tick(s, 'walk');
+  it('an event out of turn waits; walking ends the forced phase, the hidden block steps never block', () => {
+    expect(tick(GUIDE_V2_NEW, 'guest_served')).toBe(GUIDE_V2_NEW);
+    const s = tick(GUIDE_V2_NEW, 'walk');
     expect(s.done).toEqual(['walk']);
-    expect(guideV2Percent(s)).toBe(2);
-    expect(forcedCurrent(s)?.id).toBe('punch');
-    expect(tick(s, 'walk')).toBe(s); // already done
-    expect(tick(s, 'seed_gained')).toBe(s); // forced step 4 not yet
-    s = tick(tick(tick(s, 'block_punched'), 'block_placed'), 'seed_gained');
+    expect(forcedCurrent(s)).toBeNull();
     expect(guideV2Phase(s)).toBe('free');
-    expect(guideV2Percent(s)).toBe(8);
+    expect(currentStep(s)?.id).toBe('pour');
+    expect(tick(s, 'walk')).toBe(s);
+  });
+  it('a hidden step never ticks, even when its event arrives', () => {
+    expect(tick(free(), 'block_punched')).toEqual(free());
+    expect(canDoNow(free(), 'punch')).toBe(false);
   });
   it('an event nobody knows changes nothing', () => {
     expect(tickGuideV2(GUIDE_V2_NEW, 'moon_landing')).toEqual({ state: GUIDE_V2_NEW, ticked: [], gems: 0 });
@@ -105,129 +115,121 @@ describe('forced phase (steps 1 to 4)', () => {
 });
 
 describe('skip', () => {
-  it('skips one forced step: resolved, it counts in the bar, the next is offered', () => {
+  it('skips the forced step: resolved, it counts in the bar, the next is offered', () => {
     const s = skip(GUIDE_V2_NEW, 'walk');
     expect(s.skipped).toEqual(['walk']);
-    expect(guideV2Percent(s)).toBe(2);
-    expect(forcedCurrent(s)?.id).toBe('punch');
+    expect(guideV2Percent(s)).toBe(guideV2Percent(free()));
+    expect(currentStep(s)?.id).toBe('pour');
   });
-  it('cannot skip a step out of turn, an unskippable step or a resolved one', () => {
+  it('cannot skip a step out of turn, hidden, unskippable or resolved', () => {
     expect(skip(GUIDE_V2_NEW, 'punch')).toBe(GUIDE_V2_NEW);
-    const free = upTo(4);
-    expect(skip(free, 'brew')).toBe(free);
-    expect(skip(free, 'nope')).toBe(free);
-    expect(skip(free, 'walk')).toBe(free);
+    const f = free();
+    for (const id of ['brew', 'punch', 'walk', 'nope']) expect(skip(f, id)).toBe(f);
   });
-  it('the long tap skips all of the forced phase and the free phase starts', () => {
+  it('the long tap skips the shown forced steps only', () => {
     const s = skipForced(GUIDE_V2_NEW);
-    expect(s.skipped).toEqual(GUIDE_V2_IDS.slice(0, 4));
+    expect(s.skipped).toEqual(['walk']);
     expect(guideV2Phase(s)).toBe('free');
-    expect(guideV2Percent(s)).toBe(8);
-    expect(canDoNow(s, 'plant_dirt')).toBe(true); // needs resolved steps
     expect(skipForced(s)).toBe(s);
-  });
-  it('keeps what was ticked when skipping the rest', () => {
-    const s = skipForced(tick(GUIDE_V2_NEW, 'walk'));
-    expect(s.done).toEqual(['walk']);
-    expect(s.skipped).toEqual(['punch', 'pickup_place', 'first_seed']);
-    expect(guideV2Percent(s)).toBe(8);
   });
 });
 
 describe('free phase', () => {
-  it('flags what can be done now and lists those first', () => {
-    const s = upTo(5); // plant_dirt done
-    const next = nextSteps(s, 99);
-    expect(next[0]).toEqual({ step: GUIDE_V2_STEPS[5], canDoNow: true }); // stone_seed
-    expect(next.find((n) => n.step.id === 'splice_first')?.canDoNow).toBe(false); // needs the stone seed
-    expect(next.filter((n) => n.canDoNow).length).toBeGreaterThan(0);
-    const firstWaiting = next.findIndex((n) => !n.canDoNow);
-    expect(next.slice(firstWaiting).every((n) => !n.canDoNow)).toBe(true);
-    expect(hasDoableStep(s)).toBe(true);
+  it('offers the first guest first, then the rest in path order, at most GUIDE_V2_NEXT_MAX', () => {
+    expect(nextSteps(free()).map((n) => n.step.id)).toEqual(['pour', 'brew', 'cook']);
+    expect(nextSteps(free()).length).toBeLessThanOrEqual(GUIDE_V2_NEXT_MAX);
+    expect(hasDoableStep(free())).toBe(true);
   });
-  it('returns at most GUIDE_V2_NEXT_MAX by default', () => {
-    expect(nextSteps(upTo(4)).length).toBeLessThanOrEqual(GUIDE_V2_NEXT_MAX);
+  it('a need on a hidden step counts as met; a need on a shown step still waits', () => {
+    for (const id of ['pour', 'brew', 'cook', 'prices', 'fishing', 'decorate', 'cellar', 'mine_shaft', 'crypt']) expect(canDoNow(free(), id), id).toBe(true);
+    expect(canDoNow(free(), 'spend_gems')).toBe(false);
+    expect(canDoNow(ev(free(), 'pour'), 'spend_gems')).toBe(true);
   });
-  it('steps can be done in any order within their needs', () => {
-    let s = upTo(4);
-    s = ev(s, 'stone_seed'); // before plant_dirt
-    s = ev(s, 'plant_dirt');
-    expect(s.done).toContain('stone_seed');
-    expect(canDoNow(s, 'splice_first')).toBe(true);
-  });
-  it('an event for a step whose needs are missing is ignored', () => {
-    const s = upTo(4);
-    expect(tick(s, 'tavern_built')).toBe(s);
-    expect(tick(s, 'brew_collected')).toBe(s);
-  });
-  it('the tavern steps open after the build; brew and cook wait for the turnip', () => {
-    const s = upTo(14); // up to enter_tavern
-    expect(s.done.at(-1)).toBe('enter_tavern');
-    expect(canDoNow(s, 'prices')).toBe(true);
-    expect(canDoNow(s, 'brew')).toBe(true);
-    expect(canDoNow(s, 'cook')).toBe(true);
-  });
-  it('percent is the sum of the done weights and matches the table when done in order', () => {
-    expect(guideV2Percent(upTo(8))).toBe(18);
-    expect(guideV2Percent(upTo(13))).toBe(40);
-    expect(guideV2Percent(upTo(25))).toBe(92);
-  });
-  it('percent never goes down and has no jump when steps are done out of order', () => {
-    let s = upTo(4);
+  it('steps can be done in any order and the bar only goes up', () => {
+    let s = free();
     let last = guideV2Percent(s);
-    for (const id of ['stone_seed', 'plant_dirt', 'splice_first', 'harvest_clay', 'fishing']) {
+    for (const id of ['crypt', 'fishing', 'cook', 'pour', 'spend_gems']) {
       s = ev(s, id);
-      expect(guideV2Percent(s)).toBeGreaterThanOrEqual(last);
+      expect(s.done).toContain(id);
+      expect(guideV2Percent(s)).toBeGreaterThan(last);
       last = guideV2Percent(s);
     }
-    expect(last).toBe(8 + 2 + 2 + 3 + 3 + 4); // each step adds the gap to the step before it in the path
+    expect(last).toBeLessThan(100);
   });
-  it('all steps done = 100, finished, and the guide ends', () => {
-    const s = upTo(26);
+  it('every shown step done = 100, finished, and the guide ends', () => {
+    expect(guideV2Percent(upTo(SHOWN.length - 1))).toBeLessThan(100);
+    const s = upTo(SHOWN.length);
     expect(guideV2Percent(s)).toBe(100);
     expect(guideV2Finished(s)).toBe(true);
     expect(s.active).toBe(false);
     expect(nextSteps(s)).toEqual([]);
     expect(tick(s, 'walk')).toBe(s);
   });
-  it('a skipped forced step does not block the later steps', () => {
-    let s = skipForced(GUIDE_V2_NEW);
-    for (const st of GUIDE_V2_STEPS.slice(4)) s = ev(s, st.id);
+  it('a skipped start still reaches 100', () => {
+    const s = SHOWN.slice(1).reduce(ev, skipForced(GUIDE_V2_NEW));
     expect(guideV2Finished(s)).toBe(true);
-    expect(guideV2Percent(s)).toBe(100); // skipped steps count toward the bar
+    expect(guideV2Percent(s)).toBe(100);
+  });
+});
+
+describe('stored states of current players', () => {
+  const stored = (done: string[], skipped: string[] = [], bonus: string[] = []) => parseGuideV2(JSON.stringify({ active: true, legacyDone: false, done, skipped, bonus }), null);
+  it('a player stuck on the glowing dirt gets unstuck', () => {
+    const s = stored(['walk']);
+    expect(guideV2Phase(s)).toBe('free');
+    expect(currentStep(s)?.id).toBe('pour');
+  });
+  it('a player who skipped the old forced steps and waits at the tavern front gets unstuck', () => {
+    const s = stored([], ['walk', 'punch', 'pickup_place', 'first_seed']);
+    for (const id of ['pour', 'brew', 'cook', 'prices']) expect(canDoNow(s, id), id).toBe(true);
+    expect(guideV2Percent(s)).toBeGreaterThan(0);
+  });
+  it('resolved steps that are hidden now still count, and the bar still ends at 100', () => {
+    const s = stored(['walk', 'punch', 'pickup_place', 'first_seed', 'plant_dirt']);
+    const end = SHOWN.slice(1).reduce(ev, s);
+    expect(guideV2Percent(end)).toBe(100);
+    expect(end.active).toBe(false);
+  });
+  it('a stored run with every shown step done ends by itself', () => {
+    expect(stored([...SHOWN]).active).toBe(false);
   });
 });
 
 describe('gifts', () => {
   it('pays the gift of a ticked step once', () => {
-    expect(tickGuideV2(GUIDE_V2_NEW, 'walk')).toMatchObject({ ticked: ['walk'], gems: 0 });
-    const withGift = tickGuideV2(upTo(7), 'clay_harvested');
-    expect(withGift).toMatchObject({ ticked: ['harvest_clay'], gems: 10 }); // owner: +10 at step 8
-    expect(tickGuideV2(withGift.state, 'clay_harvested').ticked).toEqual([]);
+    const r = tickGuideV2(free(), 'guest_served');
+    expect(r).toMatchObject({ ticked: ['pour'], gems: 10 });
+    expect(tickGuideV2(r.state, 'guest_served').ticked).toEqual([]);
   });
-  it('the gifts add up to about 100 gems in all, the traveller included', () => {
-    const total = GUIDE_V2_STEPS.reduce((n, st) => n + (st.gift ?? 0) + (st.bonus?.gift ?? 0), 0);
-    expect(total).toBeGreaterThanOrEqual(95);
-    expect(total).toBeLessThanOrEqual(110);
+  it('the shown gifts (traveller included) stay at or under the owner total of about 100', () => {
+    const total = GUIDE_V2_STEPS.filter(isShown).reduce((n, st) => n + (st.gift ?? 0) + (st.bonus?.gift ?? 0), 0);
+    expect(total).toBe(60);
   });
   it('a skipped step pays no gift', () => {
-    const s = skipForced(GUIDE_V2_NEW);
-    expect(s.skipped).toHaveLength(4);
-    expect(tickGuideV2(s, 'walk').gems).toBe(0);
+    expect(tickGuideV2(skipForced(GUIDE_V2_NEW), 'walk').gems).toBe(0);
+  });
+  it('a replay never pays the same gift or bonus twice', () => {
+    let s = bonusGuideV2(free(), 'traveller_served').state;
+    s = ev(s, 'pour');
+    let again = ev(replayGuideV2(s), 'walk');
+    expect(bonusGuideV2(again, 'traveller_served').gems).toBe(0);
+    const paid = tickGuideV2(again, 'guest_served');
+    expect(paid).toMatchObject({ ticked: ['pour'], gems: 0 });
+    again = paid.state;
+    expect(tickGuideV2(again, 'brew_collected').gems).toBe(5); // not done before: still pays
+    expect(parseGuideV2(serializeGuideV2(replayGuideV2(replayGuideV2(s))), null).paid).toEqual(['walk', 'pour']);
   });
 });
 
-describe('the thirsty traveller (an event inside step 5)', () => {
-  it('step 5 carries it, it is no step of its own', () => {
-    expect(GUIDE_V2_STEPS).toHaveLength(26);
-    expect(GUIDE_V2_STEPS[4]?.id).toBe('plant_dirt');
-    expect(GUIDE_V2_STEPS[4]?.bonus?.event).toBe('traveller_served');
+describe('the thirsty traveller (the first guest)', () => {
+  it('sits on the pour step while the plant step is hidden', () => {
+    expect(GUIDE_V2_STEPS.find((s) => s.bonus)?.id).toBe('pour');
   });
-  it('is not offered in the forced phase, then pays the first gems once; the step does not tick', () => {
+  it('is not offered in the forced phase, then pays once; the step does not tick by it', () => {
     expect(openBonus(GUIDE_V2_NEW)).toBeNull();
     expect(bonusGuideV2(GUIDE_V2_NEW, 'traveller_served').gems).toBe(0);
-    const s = upTo(4);
-    expect(openBonus(s)?.stepId).toBe('plant_dirt');
+    const s = free();
+    expect(openBonus(s)?.stepId).toBe('pour');
     const r = bonusGuideV2(s, 'traveller_served');
     expect(r.gems).toBe(10);
     expect(r.ticked).toEqual([]);
@@ -235,32 +237,29 @@ describe('the thirsty traveller (an event inside step 5)', () => {
     expect(openBonus(r.state)).toBeNull();
     expect(bonusGuideV2(r.state, 'traveller_served').gems).toBe(0);
   });
-  it('after the plant step is done the traveller no longer comes', () => {
-    expect(bonusGuideV2(upTo(5), 'traveller_served').gems).toBe(0);
+  it('a state that was paid under the old step is not paid again', () => {
+    expect(bonusGuideV2({ ...free(), bonus: ['plant_dirt'] }, 'traveller_served').gems).toBe(0);
+  });
+  it('after the pour step is done the traveller no longer comes', () => {
+    expect(bonusGuideV2(ev(free(), 'pour'), 'traveller_served').gems).toBe(0);
   });
   it('a bad bonus is refused by the validator', () => {
     const bad = JSON.parse(JSON.stringify(GUIDE_V2_STEPS));
-    bad[4].bonus.gift = 0;
+    bad.find((x: { bonus?: unknown }) => x.bonus).bonus.gift = 0;
     expect(validateGuideV2(bad).length).toBeGreaterThan(0);
   });
 });
 
 describe('starter seeds for a skipped start', () => {
-  it('skipping the seed step (or all of the forced phase) gives the data seeds once', () => {
+  it('wait with the hidden seed step: nothing is given while it cannot be shown', () => {
     expect(GUIDE_V2_STARTER_SEEDS).toMatchObject({ dirt_seed: expect.any(Number), stone_seed: expect.any(Number) });
-    const all = skipForced(GUIDE_V2_NEW);
-    expect(starterSeedsFor(GUIDE_V2_NEW, all)).toEqual(GUIDE_V2_STARTER_SEEDS);
-    expect(starterSeedsFor(all, all)).toBeNull(); // not twice
-    let s = tick(GUIDE_V2_NEW, 'walk');
-    s = tick(s, 'block_punched');
-    s = tick(s, 'block_placed');
-    const next = skip(s, 'first_seed');
-    expect(starterSeedsFor(s, next)).toEqual(GUIDE_V2_STARTER_SEEDS);
-  });
-  it('no seeds when the seed step was done, or the forced phase goes on', () => {
-    expect(starterSeedsFor(GUIDE_V2_NEW, skip(GUIDE_V2_NEW, 'walk'))).toBeNull();
-    expect(starterSeedsFor(upTo(3), upTo(4))).toBeNull();
+    expect(starterSeedsFor(GUIDE_V2_NEW, skipForced(GUIDE_V2_NEW))).toBeNull();
     expect(starterSeedsFor(GUIDE_V2_OFF, skipForced(GUIDE_V2_OFF))).toBeNull();
+  });
+  it('the rule still gives them once a state skips the seed step', () => {
+    const after: GuideV2State = { ...GUIDE_V2_NEW, skipped: ['walk', 'punch', 'pickup_place', 'first_seed'] };
+    expect(starterSeedsFor(GUIDE_V2_NEW, after)).toEqual(GUIDE_V2_STARTER_SEEDS);
+    expect(starterSeedsFor(after, after)).toBeNull();
   });
 });
 
@@ -299,10 +298,8 @@ describe('storage text', () => {
     expect(odd.done).toEqual(['walk']);
     expect(odd.skipped).toEqual([]);
     expect(odd.bonus).toEqual([]);
-    const paid = ev(upTo(4), 'plant_dirt');
-    const withBonus = bonusGuideV2(upTo(4), 'traveller_served').state;
-    expect(parseGuideV2(serializeGuideV2(withBonus), null).bonus).toEqual(['plant_dirt']);
-    expect(paid.done).toContain('plant_dirt');
+    const withBonus = bonusGuideV2(free(), 'traveller_served').state;
+    expect(parseGuideV2(serializeGuideV2(withBonus), null).bonus).toEqual(['pour']);
   });
   it('nothing stored or garbage maps from the old state', () => {
     expect(parseGuideV2(null, FIRST_TEN_OFF).legacyDone).toBe(true);

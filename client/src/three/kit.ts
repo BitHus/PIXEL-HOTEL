@@ -72,6 +72,23 @@ export interface Flame {
 /** Every flame flickers from one list. */
 export const flames: Flame[] = [];
 
+/** True when the player asked the system for less motion: candles then burn steady. */
+const motionQuery = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
+export const reducedMotion = (): boolean => motionQuery?.matches ?? false;
+
+/**
+ * VS 15 candle rhythm: the size/brightness factor of one flame at time t (seconds). Every flame has its own slow breath,
+ * a small quicker shimmer and a rare soft dip, all derived from its phase, so no two candles pulse together. Pure, ~0.8..1.0.
+ */
+export function flameFactor(phase: number, t: number, reduced = false): number {
+  if (reduced) return 0.9;
+  const r = (phase * 0.6180339) % 1;
+  const slow = Math.sin(t * (0.7 + r * 0.9) + phase) * 0.06;
+  const shimmer = Math.sin(t * (3.1 + r * 2.7) + phase * 2) * 0.035;
+  const dip = Math.max(0, Math.sin(t * (0.23 + r * 0.17) + phase * 3) - 0.9) * -1.2;
+  return 0.9 + slow + shimmer + dip;
+}
+
 export function flame(p: THREE.Object3D, x: number, y: number, z: number, size: number, light = 0, range = 4): void {
   const mesh = new THREE.Mesh(new THREE.ConeGeometry(size * 0.55, size * 1.8, 6), mat('gold', 2.2));
   mesh.position.set(x, y + size * 0.9, z);

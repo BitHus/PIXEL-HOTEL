@@ -18,6 +18,7 @@ import { createCameraRig } from '../core/cameraRig.ts';
 import type { Screen } from '../core/input.ts';
 import type { Stage } from '../core/stage.ts';
 import { hex } from '../kit.ts';
+import { RIM_COOL, RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { cellAtPx, diggableCell } from './mineLayout.ts';
 import { HIT_STOP_S, playSwing } from '../crypt/runFeel3d.ts';
@@ -168,6 +169,7 @@ export function setupMine3d(h: Mine3dHooks) {
     scene.add(me.c.root);
     // RUN 3D-4 #16: no waiter's apron in a run (it read as a pale card at the hip).
     me.setApron(false);
+    setPeopleRim(RIM_COOL);
     me.c.hold('pickaxe');
     me.setRunMode(true);
     newFloor(r);
@@ -265,9 +267,9 @@ export function setupMine3d(h: Mine3dHooks) {
       else if (e.t === 'cave_crack') toast('The floor cracks! Step away.');
       else if (e.t === 'cave_in') {
         shake = 0.25;
-        flashScreen(h.ui, 160);
+        flashScreen(h.ui, 160, 'hurt');
       } else if (e.t === 'enemy_hit') {
-        flashScreen(h.ui, 120);
+        flashScreen(h.ui, 120, 'hurt');
         shake = Math.max(shake, 0.12);
       } else if (e.t === 'hit') {
         mobs.hit(e.enemyId, { x: disp.x / U, z: disp.y / U });
@@ -346,6 +348,7 @@ export function setupMine3d(h: Mine3dHooks) {
     me.c.hold(null);
     me.c.gesture(null);
     me.setApron(true);
+    setPeopleRim(RIM_WARM);
     me.setRunMode(false);
     h.stage.scene.add(me.c.root);
     if (home) me.c.pos = { ...home };

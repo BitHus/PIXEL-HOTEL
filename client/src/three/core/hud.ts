@@ -11,6 +11,8 @@ import { browserStorage } from '../../api/saveStorage.ts';
 import { prefixedStorage } from './storage3d.ts';
 import { createGameMenu, type GameMenu } from './gameMenu3d.ts';
 import { HUD_ICON, type HudIcon } from './hudIcons.ts';
+import { LONG_PRESS_MS } from '@pixel-hotel/shared';
+import { clockText } from '../tavern/nightText.ts';
 import './hud3d.css';
 
 export interface HudHooks {
@@ -20,6 +22,8 @@ export interface HudHooks {
   togglePickup(): 'all' | 'rare';
   /** Flips the OPEN sign; resolves to the new state. */
   toggleOpen(): Promise<boolean>;
+  /** K1 slice 3: a HOLD on the OPEN sign rings the bell (the tavern night). */
+  ringBell(): void;
   worlds(): void;
   catalog(): void;
   /** The player chip: the Avatar panel. */
@@ -42,6 +46,8 @@ export interface Hud {
   setOpen(open: boolean): void;
   /** The OPEN sign shows only in the tavern. */
   showOpenSign(on: boolean): void;
+  /** K1 slice 3: the night's time left under the OPEN sign (ms; null = no night), 'Last round' in its final minute. */
+  setNight(leftMs: number | null, lastRound: boolean): void;
   /** Puts a button (Build) into the column after Catalog. */
   addButton(b: HTMLElement): void;
   /** A labelled tile in the one menu (Quests, Skills, Book, Packs, Workshop, Avatar, First steps); returns it (for its dot). */
@@ -81,12 +87,50 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   signBtn.type = 'button';
   signBtn.title = 'Open or close the tavern';
   signBtn.setAttribute('aria-label', 'Open or close the tavern');
-  signBtn.addEventListener('click', () => void h.toggleOpen().then((o) => setOpen(o)));
+  // K1 slice 3: a short tap opens or closes; a HOLD (LONG_PRESS_MS) rings the bell and swallows the click that follows.
+  let holdTimer = 0;
+  let downAt: number | null = null;
+  let rang = false;
+  const ringNow = (): void => {
+    downAt = null;
+    rang = true;
+    h.ringBell();
+  };
+  const stopHold = (): void => {
+    window.clearTimeout(holdTimer);
+    downAt = null;
+  };
+  signBtn.addEventListener('pointerdown', () => {
+    stopHold();
+    rang = false;
+    downAt = performance.now();
+    holdTimer = window.setTimeout(ringNow, LONG_PRESS_MS);
+  });
+  // A busy frame can hold the timer back: the release also rings when the press lasted long enough.
+  signBtn.addEventListener('pointerup', () => {
+    const held = downAt !== null && performance.now() - downAt >= LONG_PRESS_MS;
+    window.clearTimeout(holdTimer);
+    if (held && !rang) ringNow();
+    downAt = null;
+  });
+  for (const ev of ['pointerleave', 'pointercancel'] as const) signBtn.addEventListener(ev, stopHold);
+  signBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+  signBtn.addEventListener('click', () => {
+    if (rang) {
+      rang = false;
+      return;
+    }
+    void h.toggleOpen().then((o) => setOpen(o));
+  });
+  const signWrap = el('span', 'hud3d-signwrap');
+  const nightChip = el('span', 'hud3d-night');
+  nightChip.hidden = true;
+  signWrap.append(signBtn, nightChip);
   const gems = pill('gems', 'Gems: open the catalog', h.catalog, 'hud3d-gems');
   const gold = pill('gold', 'Gold: rare trade money', h.catalog, 'hud3d-goldpill');
   gold.b.hidden = true;
   const menu = createGameMenu(ui, panels);
-  top.append(signBtn, gems.b, gold.b, menu.button);
+  top.append(signWrap, gems.b, gold.b, menu.button);
 
   // Settings page rows (RUN 3D-1 #13: Pixel look says what it does; the stage draws at a third of the resolution).
   let night = false;
@@ -121,7 +165,7 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   const setOpen = (open: boolean): void => {
     signBtn.replaceChildren(pixelIcon(open ? HUD_ICON.open : HUD_ICON.shut));
     signBtn.classList.toggle('on', open);
-    signBtn.title = open ? 'The tavern is OPEN: tap to close' : 'The tavern is SHUT: tap to open';
+    signBtn.title = open ? 'The tavern is OPEN: tap to close, hold to ring the bell' : 'The tavern is SHUT: tap to open';
   };
   setOpen(true);
   return {
@@ -146,6 +190,15 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
     setOpen,
     showOpenSign(on) {
       signBtn.hidden = !on;
+      signWrap.hidden = !on;
+    },
+    setNight(leftMs, last) {
+      nightChip.hidden = leftMs === null;
+      if (leftMs === null) return;
+      const clock = clockText(leftMs);
+      nightChip.textContent = last ? `Last ${clock}` : clock;
+      nightChip.classList.toggle('last', last);
+      nightChip.title = last ? 'Last round: no new guests, finishing guests may order once more' : 'Tavern night: guests come twice as often';
     },
     addButton(b) {
       slot.replaceWith(b);

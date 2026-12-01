@@ -128,6 +128,7 @@ describe('the Book (step 9e)', () => {
     expect(sourceOf('turnip_seed')).toBe('Catalog');
     expect(sourceOf('glowcap_spore')).toBe('Dungeon chests, Splicing');
     expect(sourceOf('potato_stew')).toBe('Cooked');
+    expect(sourceOf('renown_tally_board')).toBe('Tavern renown');
     expect(sourceOf('iron_ore')).toBe('Mine');
     expect(sourceOf('iron_bar')).toBe('Forge');
     expect(sourceOf('counter')).toBe('Your tavern, Retired (old saves)');

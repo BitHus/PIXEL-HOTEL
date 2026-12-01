@@ -11,7 +11,8 @@ git worktree add --detach "$D" "$REF" >/dev/null
 trap 'git worktree remove --force "$D" >/dev/null 2>&1 || true' EXIT
 (cd "$D" && npm ci --ignore-scripts --no-audit --no-fund && npm run build)
 tar czf - -C "$D/client/dist" . | ssh -o BatchMode=yes -i "$KEY" "root@$POCKETBARREL_HOST" \
-  'find /var/www/html -mindepth 1 -delete && tar xzf - -C /var/www/html && chmod -R a+rX /var/www/html'
+  'tar xzf - -C /var/www/html && chmod -R a+rX /var/www/html && { [ ! -d /var/www/html/assets ] || find /var/www/html/assets -type f -mtime +7 -delete; }'
+# The old files stay (RUN 3D-5: deleting them broke open pages: icons and font gone). Hashed assets not part of any build for 7 days are pruned.
 echo "deployed $REF to $POCKETBARREL_HOST"
 
 # Optional server deploy (ON-7), OFF by default. DEPLOY_SERVER=1 tools/deploy.sh [ref]

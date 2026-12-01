@@ -171,6 +171,24 @@
   max-height: calc(100dvh - max(calc(var(--hud3d-top-h) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px)) - var(--bottom-clear));
 }
 
+/* A wider screen: the bag is a side panel too, so it starts under the top bar (it covered the OPEN sign and the gem pill). */
+@media (min-width: 681px) {
+  #ui .panel.bag {
+    top: max(calc(var(--hud3d-top-h) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px));
+    max-height: calc(100dvh - max(calc(var(--hud3d-top-h) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px)) - var(--bottom-clear));
+  }
+}
+
+/* PHONE, the 3D guide line showing (#ui.g2-on, guideCard3d.ts; the folded card is 48 px tall, 56 to 104 px, 6 px gap): --ft-bottom can
+   read 0px while it shows (the hidden compact first-steps card in firstTenGuide.ts writes 0px to the same #ui), so a panel also starts
+   below the card by this fixed floor: its title is never under the line. Desktop keeps the rule above. */
+@media (max-width: 680px) {
+  #ui.g2-on .panel:not(.bag) {
+    top: max(calc(var(--hud3d-top-h) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px), calc(var(--hud3d-top-h) + 4px + 48px + 6px + env(safe-area-inset-top)));
+    max-height: calc(100dvh - max(calc(var(--hud3d-top-h) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px), calc(var(--hud3d-top-h) + 4px + 48px + 6px + env(safe-area-inset-top))) - var(--bottom-clear));
+  }
+}
+
 /* Effects / Music sliders (three/audio/audio3d.ts): the whole input is 44 px tall to touch, with a big thumb on a 6 px track. */
 .audio3d-set input[type='range'] {
   -webkit-appearance: none;
@@ -252,6 +270,15 @@
 @media (min-width: 681px) {
   #ui .hud3d-col {
     bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+}
+
+/* RUN 3D-5 #2: on a phone a side panel spans the width, and the corner stack (z 2, panels z 1) drew over it (a tap on the bag's
+   'Stack' hit Build). While ANY side panel is open the stack and the stick's resting ring are gone; they come back as it closes. */
+@media (max-width: 680px) {
+  #ui:has(.panel:not([hidden]):not(.panel-leaving)) .hud3d-col,
+  #ui:has(.panel:not([hidden]):not(.panel-leaving)) .st3d-rest {
+    visibility: hidden;
   }
 }
 
@@ -397,4 +424,154 @@ body.in-mine3d #ui .first-ten.compact.ui-panel {
   #ui:not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast.toast.ui-hud:not([hidden]) {
     left: calc(8px + env(safe-area-inset-left)); right: auto; width: max-content; max-width: min(280px, calc(100vw - 80px)); padding: 4px 8px;
   }
+}
+
+/* K1 slice 3 THE TAVERN NIGHT: the time left, frameless outline text hanging just left of the OPEN sign (clear of the guide card and the panels' tabs; fits 360 px). */
+#ui .hud3d-signwrap {
+  position: relative;
+  display: inline-flex;
+  pointer-events: none;
+}
+
+#ui .hud3d-signwrap[hidden] {
+  display: none;
+}
+
+#ui .hud3d-night {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 2px);
+  transform: translateY(-50%);
+  white-space: nowrap;
+  font-family: var(--font), sans-serif;
+  font-size: 16px;
+  color: #fee761;
+  text-shadow: -1px -1px 0 #181425, 1px -1px 0 #181425, -1px 1px 0 #181425, 1px 1px 0 #181425;
+  pointer-events: none;
+}
+
+#ui .hud3d-night[hidden] {
+  display: none;
+}
+
+#ui .hud3d-night.last {
+  color: #f77622;
+}
+
+/* K1 slice 3: the bell row in the bar's Menu panel and the night card's rows (fits 360 px). */
+#ui .night-bell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 6px;
+}
+
+#ui .night-bell .night-bell-line {
+  flex: 1;
+  min-width: 0;
+}
+
+#ui .night-card .night-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 2px;
+}
+
+#ui .night-card .night-k.sub {
+  padding-left: 16px;
+  opacity: 0.8;
+}
+
+#ui .night-card .night-v {
+  color: #fee761;
+}
+
+/* K1 slice 4: the renown row in the bar's Menu panel and the Renown panel (the next unlocks stacked: the side panel is 340 px on PC
+   too, so cards side by side were one word wide and ran out of the panel, RUN 3D-5 #6). */
+#ui .renown-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0 0 6px;
+  text-align: left;
+}
+
+#ui .renown-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+#ui .renown-fill {
+  height: 100%;
+  background: #feae34;
+}
+
+#ui .renown-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+#ui .renown-pending {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#ui .renown-pending .catalog-sub {
+  flex: 1;
+  min-width: 0;
+}
+
+#ui .renown-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#ui .renown-head,
+#ui .renown-cards,
+#ui .renown-card,
+#ui .renown-how {
+  flex: none;
+}
+
+#ui .renown-card {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.25);
+}
+
+#ui .renown-unlock {
+  color: #fee761;
+}
+
+#ui .renown-how {
+  margin-top: 8px;
+}
+
+/* RUN 3D-5 #17: the Book's head at 360 wide: its grid columns grew past the panel ("Whole book" and the 500 seal were cut off). */
+#ui .book-head {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+#ui .book-progress {
+  flex-wrap: wrap;
+}
+
+#ui .book-rewards {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+#ui .book-reward-step {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
 }

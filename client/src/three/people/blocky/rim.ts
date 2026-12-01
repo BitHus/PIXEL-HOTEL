@@ -1,0 +1,33 @@
+// A subtle fresnel RIM on the blocky figures, so a person reads against the room (K0 Readability, VS 5).
+// Two shared materials (matte, metal) for EVERY figure: the rim colour is ONE shared uniform, so a place can retint all people at
+// once (setPeopleRim) without new materials or draw calls. Soft by design: it only lifts the silhouette edge, never a hard outline.
+import * as THREE from 'three';
+import { AVATAR_MATS } from '../rig3d.ts';
+
+/** Rim colours by place feel (warm indoors, cool in the crypt and mine). */
+export const RIM_WARM = '#ffd9a0';
+export const RIM_COOL = '#9cc8ff';
+const rimColor = { value: new THREE.Color(RIM_WARM) };
+const STRENGTH = 0.32;
+const POWER = 2.4;
+
+/** Retints the rim of every person at once (a colour string; call on entering a place). */
+export function setPeopleRim(color: string): void {
+  rimColor.value.set(color);
+}
+
+function rimmed(base: THREE.Material): THREE.Material {
+  if (!(base instanceof THREE.MeshStandardMaterial)) return base;
+  const m = base.clone();
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.rimColor = rimColor;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 rimColor;')
+      .replace('#include <opaque_fragment>', `float rimK = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), ${POWER.toFixed(1)});\n  outgoingLight += rimColor * rimK * ${STRENGTH.toFixed(2)};\n#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => `peopleRim${STRENGTH}${POWER}`;
+  return m;
+}
+
+/** The figure materials by kind: AVATAR_MATS with the rim on the lit ones (built once, shared by every person). */
+export const BLOCKY_MATS: typeof AVATAR_MATS = { matte: rimmed(AVATAR_MATS.matte), metal: rimmed(AVATAR_MATS.metal), glow: AVATAR_MATS.glow };

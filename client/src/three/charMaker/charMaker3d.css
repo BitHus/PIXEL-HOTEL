@@ -488,8 +488,23 @@
   pointer-events: none;
 }
 
+/* RUN 3D-5 #7: the panel body is a flex column: the scrolling tab row was squashed to half height and its last tabs ran off the
+   side. In the panel the preview and the tabs never shrink, and the tabs wrap onto a second row instead. */
+.cm3d-avatar-panel .cm3d-mini,
 .cm3d-avatar-panel .cm3d-tabs {
+  flex: none;
+}
+
+.cm3d-avatar-panel .cm3d-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(68px, 1fr));
   margin-top: 6px;
+  overflow: visible;
+}
+
+.cm3d-avatar-panel .cm3d-tab {
+  min-width: 0;
+  padding: 0 4px;
 }
 
 @media (prefers-reduced-motion: reduce) {

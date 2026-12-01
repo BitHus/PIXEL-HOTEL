@@ -6,6 +6,7 @@
 import { brewCards, brewMs, brewReadyInMs, getDrinkType, getMaterialType, type Brew, type BrewCard, type MaterialId } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
+import './recipeGrid.css';
 import { helpFold, iconBox, panelShell, reasonLine } from './panelShell.ts';
 import { rankName } from './rank.ts';
 import { cookTimeText, needChip, shortText, vesselBar } from './cookingPanel.ts';
@@ -33,7 +34,7 @@ export interface BrewingPanel {
 export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now: () => number = Date.now): BrewingPanel {
   const shell = panelShell(parent, 'workshop-panel brewing-panel', 'Brewing barrel');
   const top = el('div', 'cook-top');
-  const list = el('div', 'catalog-list');
+  const list = el('div', 'catalog-list recipe-grid');
   shell.body.append(top, list);
   let uid: number | null = null;
   let materials: Partial<Record<MaterialId, number>> = {};
@@ -75,7 +76,8 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
       return;
     }
     top.replaceChildren(helpFold('A barrel brews one drink at a time. Nothing is collected for you: tap the barrel when it is ready. More barrels brew more at once. Put the mugs on the menu (tap the bar) so guests can order them.'));
-    list.replaceChildren(...brewCards(materials).map(card));
+    // VS 8: cookable first (stable sort keeps the data order inside each group).
+    list.replaceChildren(...brewCards(materials).map((c, i) => ({ c, i })).sort((a, b) => Number(b.c.can) - Number(a.c.can) || a.i - b.i).map((x) => card(x.c)));
   };
 
   return {

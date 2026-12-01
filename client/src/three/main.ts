@@ -27,10 +27,16 @@ import { setupAvatar3d } from './charMaker/avatar3d.ts';
 import { runCharMaker3d } from './charMaker/charMaker3d.ts';
 import { runTitle3d } from './title/title3d.ts';
 import { openGame3d } from './core/boot.ts';
+import { showBootError } from './core/bootError.ts';
+import type { LocalGameAPI } from '../api/localGameAPI.ts';
+import { installFamilyIcons } from './core/familyIcons.ts';
 import { createCameraRig } from './core/cameraRig.ts';
 import { freeArea } from './core/freeArea.ts';
+import { FOLLOW_DEADZONE } from './core/isoCamera.ts';
 import { createHud } from './core/hud.ts';
 import { attachInput, type Screen } from './core/input.ts';
+import { defaultMode, MOVE_MODE_LABEL, type MoveMode, tapWalkOn } from './core/moveMode.ts';
+import { createStick3d } from './core/stick3d.ts';
 import { addLamps, createStage } from './core/stage.ts';
 import { prefixedStorage } from './core/storage3d.ts';
 import { setupBlockPlay3d } from './game/blockPlay3d.ts';
@@ -41,13 +47,15 @@ import { setupLake3d } from './game/lakePlay3d.ts';
 import { setupPlaces3d } from './game/places3d.ts';
 import { setupMine3d } from './mine/mine3d.ts';
 import { setupCrypt3d } from './crypt/crypt3d.ts';
+import { setGuideMoveMode } from './game/guideCard3d.ts';
 import { setupProgress3d, type Progress3d } from './game/progress3d.ts';
 import { setupItemUse3d } from './game/itemUse3d.ts';
 import { setupRoom3d } from './game/room3d.ts';
 import { frameDt } from './game/frameClock.ts';
 import { setupTapForgive3d } from './game/tapForgive3d.ts';
+import { setupStickWalk3d } from './game/stickWalk3d.ts';
 import { setupCat3d } from './cat/cat3d.ts';
-import { flames, U } from './kit.ts';
+import { flameFactor, flames, reducedMotion, U } from './kit.ts';
 import { buildFarmWorld } from './outdoors/farmScene.ts';
 import { buildLakeWorld } from './outdoors/lakeScene.ts';
 import { ARRIVAL_MAX_ZOOM, arrivalPoints } from './outdoors/arrivalView.ts';
@@ -67,17 +75,21 @@ const PHONE_MAX_SIDE_PX = 500;
 const PHONE_ROOM_ZOOM = 1.05;
 const isPhoneSize = (): boolean => Math.min(innerWidth, innerHeight) <= PHONE_MAX_SIDE_PX;
 
+/** The open game, for the start-error path. */
+let opened: LocalGameAPI | null = null;
+
 async function start(): Promise<void> {
   const host = document.getElementById('game');
   const ui = document.getElementById('ui');
   if (!host || !ui) throw new Error('#game or #ui element missing');
 
+  installFamilyIcons(); // item pictures: only the approved family PNGs (the 2D sprite set is never loaded here)
   audio3d.start(); // sound wakes on the first tap (audio/audio3d.ts)
   audio3d.setPlace('title');
   await runTitle3d(); // the 3D title screen (title/): Play, coins, ease in; ?notitle skips
   // A new 3D save opens the 3D character maker first (charMaker/).
   const storage3d = prefixedStorage(browserStorage());
-  const game = await openGame3d(storage3d, Date.now, Math.random, () => runCharMaker3d(ui));
+  const game = await openGame3d(storage3d, Date.now, Math.random, () => runCharMaker3d(ui), (a) => (opened = a));
   const { api } = game;
   api.startClock();
   api.pickupFilter = loadPrefs(storage3d).pickup; // PICKUP FILTER: the device setting (Settings: Pick up)
@@ -144,6 +156,7 @@ async function start(): Promise<void> {
       return api.pickupFilter;
     },
     toggleOpen: () => api.setTavernOpen(!tavern.store.view.open).then(async (open) => (await tavern.store.refresh(), open)),
+    ringBell: () => tavern.ringBell(),
     worlds: () => panels.toggle('travel'),
     catalog: () => panels.toggle('catalog'),
     avatar: () => panels.toggle('avatar'),
@@ -176,8 +189,11 @@ async function start(): Promise<void> {
     popups,
     // Keg racks (tavern/casks3d.ts): mugs moved into or out of a cask change the bag.
     bagChanged: () => void invRef?.refresh(),
+    nightChip: (ms, last) => hud.setNight(ms, last),
   });
   hud.setOpen(tavern.store.view.open);
+  // K1 slice 5: the commission board's Menu tile (the board prop by the tavern door opens the same panel).
+  hud.addToMenu('commissions', 'Board', 'Commission board: requests for gems and renown', () => tavern.openCommissions());
 
   /** The GameAPI answered with new items: the room, the tavern, the bag follow. */
   const itemsChanged = (next: FurnitureItem[]): void => {
@@ -414,15 +430,63 @@ async function start(): Promise<void> {
   audio3d.setPlace(view.room.kind);
   audio3d.mountSettings(hud.menu.settings);
   if (game.notice) hud.toast(game.notice);
+  api.onSaveTrouble(hud.toast); // SAFE LOAD: a write that fails is told once
 
   // ---------- Input: a tap acts, a hold walks, a drag moves the view, two fingers zoom (fixed on touch; PC: right-drag or Z / C turns) ----------
+  // 3D STICK IN ROOMS (NOTES): moving is separate from acting. 'Move with' (Settings): Joystick = the floating stick (left part of a
+  // touch screen) and the keys move, a tap on empty floor only shows a ring; Tap = tap / hold the floor to walk (as before); Both =
+  // either. Not chosen: phone landscape Joystick, phone portrait and PC Both. WASD / arrows always move in rooms.
+  const touchFirst = matchMedia('(pointer: coarse)').matches;
+  let moveChosen: MoveMode | null = loadPrefs(storage3d).moveWith;
+  const moveMode = (): MoveMode => moveChosen ?? defaultMode(touchFirst, innerWidth, innerHeight);
+  setGuideMoveMode(moveMode); // the guide's walking step names the active control
+  /** The stick and the keys may move the avatar: a room in play mode, nothing open, not building or painting. */
+  const freeToMove = (): boolean => !mine.active && !crypt.active && panels.open === null && !hud.menu.isOpen && !build.busy && !paint.active;
   let holdCell = '';
   const walkTo = (s: Screen, ring: boolean): void => {
     const p = view.floorPoint(rayAt(s));
     if (!p) return;
+    // Joystick only: a tap on empty floor never walks (a ring shows where it landed); taps on things still walk there and use them.
+    if (!tapWalkOn(moveMode())) {
+      if (ring) me.mark(p);
+      return;
+    }
     walked = true;
     void api.walk(p).then((path) => path && me.follow(path, null, ring));
   };
+  const stick = createStick3d(stage.canvas, ui, {
+    mode: moveMode,
+    allowed: freeToMove,
+    tapWalk: (at) => {
+      holdCell = '';
+      walkTo(at, true);
+    },
+  });
+  const stickWalk = setupStickWalk3d({
+    api,
+    me,
+    camera: () => rig.camera,
+    room: () => view.room,
+    items: () => view.items,
+    stick: () => stick.vec,
+    enabled: freeToMove,
+    inRoom: () => !mine.active && !crypt.active,
+    moved: () => {
+      walked = true;
+      if (view.room.kind === 'lakeside') lake.walkedAway();
+    },
+  });
+  hud.menu.addSetting(
+    () => `Move with: ${MOVE_MODE_LABEL[moveMode()]}${moveChosen ? '' : ' (auto)'}`,
+    () => {
+      // Auto -> Joystick -> Tap -> Both -> Auto.
+      moveChosen = moveChosen === null ? 'joystick' : moveChosen === 'joystick' ? 'tap' : moveChosen === 'tap' ? 'both' : null;
+      savePrefs(storage3d, { ...loadPrefs(storage3d), moveWith: moveChosen });
+      stick.release();
+      window.dispatchEvent(new Event('resize')); // the guide card re-reads the mode
+    },
+    'Joystick: left thumb (or WASD) moves, taps only act. Tap: tap the floor to walk. Both: either',
+  );
   /** Who owns the press now: the pour or building. */
   let owner: 'pour' | 'build' | 'lake' | 'blocks' | 'paint' | null = null;
   attachInput(stage.canvas, {
@@ -467,6 +531,7 @@ async function start(): Promise<void> {
       owner = null;
     },
     blocked: () => panels.open !== null,
+    own: (e) => stick.own(e),
     tap: (at) => {
       // A tap on the room with a panel open only closes the panel.
       if (panels.open !== null) return panels.close();
@@ -487,6 +552,8 @@ async function start(): Promise<void> {
       // A press on the pond never hold-walks (a tap casts); with a block selected a hold places a line.
       if (view.room.kind === 'lakeside' && lake.waterAt(view.groundPoint(rayAt(at)))) return;
       if (blocks.holdPlace(at)) return;
+      // Hold-to-walk only exists with tap-to-walk on (Tap or Both).
+      if (!tapWalkOn(moveMode())) return;
       const p = view.floorPoint(rayAt(at));
       if (!p) return;
       const cell = `${Math.floor(p.x / BUILD_CELL)}:${Math.floor(p.y / BUILD_CELL)}`;
@@ -511,23 +578,33 @@ async function start(): Promise<void> {
   });
 
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
-  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, cat, usables, paint, roomPanel, forgive } });
+  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, cat, usables, paint, roomPanel, forgive, stick, stickWalk } });
 
   // ---------- Frame loop ----------
   let last = performance.now();
   let t = 0;
+  let frames = 0;
   stage.renderer.setAnimationLoop((now: number) => {
+    // SAFE LOAD: a second frame means the first one ran through: the game started, so the save it came from becomes the backup.
+    if (++frames === 2) api.confirmStarted();
     // FIND MOMENT: a legendary find slows the room's animation for 0.25 s (draw only; the mine and crypt run at full speed).
     const dt = frameDt(now, last) * (mine.active || crypt.active ? 1 : findSlowScale(now));
     last = now;
     t += dt;
     // In the mine its own scene and camera draw (mine/mine3d.ts); the room waits behind it.
+    if (mine.active || crypt.active) {
+      stick.frame();
+      stickWalk.update(now);
+    }
     if (mine.active) return mine.frame(dt, t);
     if (crypt.active) return crypt.frame(dt, t);
+    stick.frame();
+    stickWalk.update(now);
     me.update(dt, t);
     audio3d.frame(dt, me.c.walking, panels.open !== null);
     if (me.c.walking) walked = true;
-    rig.update(dt, me.c.walking && now >= followHoldUntil ? { x: me.c.root.position.x, z: me.c.root.position.z } : null);
+    // The follow slack shrinks on a narrow (portrait) screen, as in the runs: a stick walk sideways never leaves the avatar at the edge.
+    rig.update(dt, me.c.walking && now >= followHoldUntil ? { x: me.c.root.position.x, z: me.c.root.position.z } : null, FOLLOW_DEADZONE * Math.min(1, innerWidth / innerHeight));
     const g = rig.ground();
     places.current.update(dt, t, Math.atan2(g.x, g.z));
     build.update();
@@ -537,8 +614,9 @@ async function start(): Promise<void> {
     cat.update(dt, t);
     const head = rig.toScreen(new THREE.Vector3(me.c.root.position.x, 2.2, me.c.root.position.z));
     popups.update(head);
+    const still = reducedMotion();
     for (const f of flames) {
-      const k = 0.88 + Math.sin(t * 11 + f.phase) * 0.08 + Math.sin(t * 23 + f.phase * 2) * 0.05;
+      const k = flameFactor(f.phase, t, still);
       f.mesh.scale.set(1, k * 1.08, 1);
       if (f.light) f.light.intensity = f.base * k * (stage.night ? 1 : 0.35);
     }
@@ -549,4 +627,8 @@ async function start(): Promise<void> {
   });
 }
 
-void start();
+start().catch((e: unknown) => {
+  console.error('The game could not start', e);
+  opened?.halt();
+  showBootError(prefixedStorage(browserStorage()));
+});

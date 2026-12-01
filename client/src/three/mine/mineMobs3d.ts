@@ -2,7 +2,8 @@
 // squash when hit, a poof when killed), the ground drops (OB-8 run.drops: a chunk of the item's colour on a rank ring, the pop arc from
 // shared popHeight, flying into the avatar on pickup) and the gem piles. Draws only: positions come from the run (shared/ rules).
 import * as THREE from 'three';
-import { DUNGEON_BLOCK, getMaterialType, PALETTE, popHeight, RANK_COLORS, windupProgressOf, type DungeonRun, type Enemy, type Rank } from '@pixel-hotel/shared';
+import { DUNGEON_BLOCK, PALETTE, popHeight, RANK_COLORS, windupProgressOf, type DungeonRun, type Enemy, type Rank } from '@pixel-hotel/shared';
+import { itemColor } from '../core/itemColor.ts';
 import { createMob, type Mob } from '../mobs/createMob.ts';
 import { BLOCKY_MOBS, livePose, MOB_DEATH_S, mobKindOf, type DyingMob } from '../mobs/wire.ts';
 import { createWindTell, knockOffset, type WindTell } from '../crypt/runFeel3d.ts';
@@ -85,14 +86,7 @@ export function dropModel(item: string, rank: Rank): THREE.Group {
   let color = hex('steel');
   if (item === 'gold') color = hex('gold');
   else if (item === 'gem') color = hex('cyan');
-  else {
-    try {
-      const c = getMaterialType(item as never).color;
-      if (c) color = new THREE.Color(c).getStyle();
-    } catch {
-      /* an id the client does not know: the plain chunk */
-    }
-  }
+  else color = itemColor(item, color);
   const chunk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.12, 0), new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.2, emissive: new THREE.Color(color), emissiveIntensity: 0.25 }));
   chunk.position.y = 0.14;
   chunk.name = 'chunk';

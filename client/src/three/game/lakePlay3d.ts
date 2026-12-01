@@ -20,6 +20,7 @@ import { WATER_Y } from '../outdoors/lakeScene.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { setupCatchShow3d } from './catchShow3d.ts';
 import type { Place3d } from './places3d.ts';
+import { guideEvent } from './guideEvents3d.ts';
 
 const SHAKE_MS = 220;
 const FALL_MS = 520;
@@ -134,6 +135,7 @@ export function setupLake3d(h: Lake3dHooks) {
     const t = trees[i]!;
     t.shake = SHAKE_MS;
     if (r.kind === 'felled') {
+      guideEvent('tree_chopped');
       t.fall = FALL_MS;
       for (const [id, qty] of Object.entries(r.loot ?? {}) as [MaterialId, number][]) {
         const m = getMaterialType(id);
@@ -394,9 +396,14 @@ export function setupLake3d(h: Lake3dHooks) {
     release(): void;
     readonly fishing: boolean;
     waterAt(p: Point | null): boolean;
+    /** 3D STICK IN ROOMS: the stick or the keys moved the avatar: a cast or a reel stops (the player walked away). */
+    walkedAway(): void;
   } = {
     get fishing() {
       return session !== null || casting;
+    },
+    walkedAway() {
+      if (active && (session !== null || casting)) stopFishing();
     },
     waterAt(p) {
       return p !== null && treeAt(p) === null && isWater(p);

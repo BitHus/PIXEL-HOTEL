@@ -20,9 +20,11 @@
 }
 .catch-show.big { padding: 10px 20px; font-size: 1.15em; box-shadow: 0 0 18px var(--rank-color); }
 .catch-show.out { opacity: 0; transition: opacity 250ms; }
-.catch-name { font-size: 1.1em; font-weight: bold; color: var(--rank-color, #fff); }
-.catch-rank { font-size: 0.75em; letter-spacing: 0.08em; text-transform: uppercase; color: var(--rank-color, #fff); opacity: 0.9; }
+/* The words are the rank colour made lighter (the common brown was unreadable on the dark card); the border keeps the pure colour. */
+.catch-name { font-size: 1.1em; font-weight: bold; color: color-mix(in srgb, var(--rank-color, #fff) 50%, #fff); }
+.catch-rank { font-size: 0.75em; letter-spacing: 0.08em; text-transform: uppercase; color: color-mix(in srgb, var(--rank-color, #fff) 40%, #fff); }
 .catch-stats { margin-top: 2px; font-size: 0.9em; }
 @keyframes catch-pop { from { transform: translateX(-50%) scale(0.6); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
-@media (max-width: 480px) { .catch-show { top: calc(env(safe-area-inset-top, 0px) + 72px); } }
+/* Phone: under the guide line (top bar + the folded card), never over it (RUN 3D-5 #15). */
+@media (max-width: 680px) { .catch-show { top: calc(env(safe-area-inset-top, 0px) + 116px); } }
 .catch-banner { font-size: 1.3em; font-weight: bold; letter-spacing: 0.12em; color: var(--rank-color); }

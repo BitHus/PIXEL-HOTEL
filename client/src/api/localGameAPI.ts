@@ -2,6 +2,8 @@
 // through a SaveStorage (localStorage) under a versioned key after every change. It also keeps
 // one automatic backup: the save as it was when the game was opened (or before an import).
 // Local-only save tools (export, import, restore backup, new game) are in LocalSaves.
+// SAFE LOAD (safeLoad.ts): open() never touches the backup; the client calls confirmStarted() once the game runs, and only then
+// the save it was opened from becomes the backup. A failed write is told once (onSaveTrouble).
 // The tavern runs here too. update() (main.ts calls it every SHOP_TICK_MS through startClock)
 // steps the guests in SHOP_TICK_MS steps with the shared rules; a gap longer than
 // SHOP_CATCH_UP_GAP_MS (and every time the game opens) is caught up with maths only (catchUpTavern:
@@ -11,7 +13,7 @@ import {
   gainsSince, smelt, buySeeds, openPack, buyBlocks, placeBlock, hitBlock, claimBookReward, fishStep,
   hitPlant, plantSeed, spliceSeed, buyGear, SHOP_CATCH_UP_GAP_MS, SHOP_TICK_MS, applyStyle, paintFloor, buyCatalog,
   catchUpTavern, stepTavern, collectBrew, upgradeRoom,
-  configForChoice, TAVERN_BAR_NOTICE, innDoorNotice, KITCHEN_MOVED_NOTICE, SAVE_BACKUP_KEY, START_CROPS, SAVE_VERSION, applyChange, cleanChatText, createNewPlayer, pickUpItem, readSave,
+  configForChoice, SAVE_BACKUP_KEY, START_CROPS, applyChange, cleanChatText, createNewPlayer, pickUpItem, readSave,
   saveKey, arrangeState, hotbarToBag, moveSlot, toSaveText, type BookClaim, type QuestBoard, type SkillsView, type GainList, type BarId, type GearId,
   type PackOpenResult, type BlockResult, type CastPlan, type ChopUpdate, type FishInput, type FishSession,
   type FishUpdate, type LakesideView, type BookTab, type FarmView, type FoodId, type SeedId, type DungeonInput,
@@ -22,9 +24,13 @@ import {
   type GameAPI, type GameState, type Inventory, type ItemsResult, type NavGrid, type PlaceAt, type PlacingSession,
   type Player, type Point, type Rect, type Room, type RoomState, type SitResult,
 } from '@pixel-hotel/shared';
-import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind } from '@pixel-hotel/shared';
+import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings } from '@pixel-hotel/shared';
 import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED } from '@pixel-hotel/shared';
-import type { SaveStorage } from './saveStorage.ts';
+import { memoryStorage, type SaveStorage } from './saveStorage.ts';
+import {
+  ALL_FAILED_NOTICE, DROPPED_NOTICE, FROM_BACKUP_NOTICE, FROM_OLDER_NOTICE, NEWER_SAVE_NOTICE, SAVE_TROUBLE_NOTICE,
+  cleanupOldSaves, hasNewerSave, keepCopy, migratedNotice, olderSaves, writeBackup,
+} from './safeLoad.ts';
 import { type SaveResult, type TavernTask, type WalkState } from './apiShared.ts';
 import { walkApi } from './walkApi.ts';
 import { roomsApi } from './roomsApi.ts';
@@ -40,6 +46,7 @@ import { tavernApi } from './tavernApi.ts';
 
 export type { SaveResult, TavernTask } from './apiShared.ts';
 export { peekSavedGame, problemMessage } from './savesApi.ts';
+export { SAVE_TROUBLE_NOTICE } from './safeLoad.ts';
 
 /** Save tools that only exist for a local game (the settings panel uses them). */
 export interface LocalSaves {
@@ -56,6 +63,14 @@ export interface LocalSaves {
 
 export class LocalGameAPI implements GameAPI, LocalSaves {
   state: GameState;
+  /** The text this game was opened from: it becomes the backup in confirmStarted(). Null: a new game, or a save tool already wrote the backup. */
+  pendingBackup: string | null = null;
+  /** True when a save this build cannot use could not be copied away: nothing is written over it. */
+  writeLocked = false;
+  private halted = false;
+  /** True after a write failed (told once per session). */
+  private saveTrouble = false;
+  private readonly troubleListeners = new Set<(message: string) => void>();
   /** SK-1: node ids bought since the Skills panel opened (one per rank): a free undo (progressApi.unlearnSkill). Session only, never saved. */
   skillUndo: string[] = [];
   walkState: WalkState;
@@ -96,62 +111,92 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   }
 
   /**
-   * Opens the saved game (or a new one). `notice` is a message for the player when the save was
-   * migrated, damaged or too old.
+   * Opens the saved game (or a new one). `notice` is a message for the player when the save was migrated, damaged or too old.
+   * Never throws for a bad save. Order: the current save (or the newest older one), else the backup, else an older one, else a
+   * new game; whatever could not be used is kept. The backup is not touched here: call confirmStarted() when the game runs.
    */
   static open(
     storage: SaveStorage,
     now: () => number = Date.now,
     rng: Rng = Math.random,
   ): { api: LocalGameAPI; notice: string | null } {
-    const start = (state: GameState, notice: string | null): { api: LocalGameAPI; notice: string | null } => {
-      const api = new LocalGameAPI(storage, now, state, rng);
-      api.save();
-      return { api, notice };
+    const current = storage.get(saveKey());
+    const older = olderSaves(storage).map((o) => o.text);
+    const backup = storage.get(SAVE_BACKUP_KEY);
+    const newer = hasNewerSave(storage);
+    const main = current ?? older.shift() ?? null;
+    const candidates: { text: string; from: 'main' | 'backup' | 'older' }[] = [];
+    if (main !== null) candidates.push({ text: main, from: 'main' });
+    if (backup !== null) candidates.push({ text: backup, from: 'backup' });
+    for (const text of older) candidates.push({ text, from: 'older' });
+    // The current key is the only save text that playing writes over: if it must be kept and cannot be copied, nothing is written.
+    let locked = false;
+    let failed = false;
+    const keep = (text: string): void => {
+      if (!keepCopy(storage, text) && text === current) locked = true;
     };
-    const raw = storage.get(saveKey());
-    if (raw !== null) {
-      const r = readSave(raw);
-      if (r.ok) {
-        storage.set(SAVE_BACKUP_KEY, raw);
-        return start(r.state, null);
+    const finish = (api: LocalGameAPI, ...notices: (string | null)[]): { api: LocalGameAPI; notice: string | null } => {
+      api.writeLocked = locked;
+      api.save();
+      return { api, notice: [newer ? NEWER_SAVE_NOTICE : null, ...notices].filter((n) => n !== null).join(' ') || null };
+    };
+    for (const c of candidates) {
+      let api: LocalGameAPI;
+      let r: ReturnType<typeof readSave>;
+      try {
+        r = readSave(c.text);
+        if (!r.ok) throw new Error(r.problem);
+        api = new LocalGameAPI(storage, now, r.state, rng);
+      } catch (e) {
+        console.warn('A save could not be started', e);
+        failed = true;
+        // Older versioned keys stay where they are and a newer backup is never written over: only the others need a copy.
+        if (c.text === current || (c.from === 'backup' && !newer)) keep(c.text);
+        continue;
       }
-      storage.set(`${saveKey()}.damaged`, raw);
-      const backup = storage.get(SAVE_BACKUP_KEY);
-      const b = backup !== null ? readSave(backup) : null;
-      if (b?.ok) return start(b.state, 'Your save could not be read, so the automatic backup was loaded.');
-      return start(createNewPlayer(undefined, now()), 'Your save could not be read. A new game was started.');
+      if (r.dropped > 0) keep(c.text);
+      api.pendingBackup = c.text;
+      const fallback = !failed ? null : c.from === 'older' ? FROM_OLDER_NOTICE : FROM_BACKUP_NOTICE;
+      return finish(api, fallback, r.dropped > 0 ? DROPPED_NOTICE : null, r.migrated ? migratedNotice(r) : null);
     }
-    // An older save under an older versioned key: migrate it, or reset with a message.
-    for (let v = SAVE_VERSION - 1; v >= 1; v--) {
-      const old = storage.get(saveKey(v));
-      if (old === null) continue;
-      storage.set(SAVE_BACKUP_KEY, old);
-      const r = readSave(old);
-      if (r.ok) {
-        const back = r.returnedToBag;
-        const extra = back > 0 ? ` ${back} ${back === 1 ? 'item' : 'items'} did not fit the new building grid and went back to your bag.` : '';
-        const farm = r.farmChanged
-          ? ' The farm is free-form now: your old plots are soil cells. Select a seed and tap soil to plant, punch a grown plant to harvest it.'
-          : '';
-        const kitchen = r.kitchenChanged
-          ? ` Cooking has moved: you cook on a stove in your tavern now (the farm has no pot any more).${r.state.items.some((i) => i.typeId === 'stove' && i.roomId === null) ? ' A stove is in your bag: place it in the tavern.' : ''}`
-          : '';
-        const closed = r.shopClosed ? ' Nobody buys loot at a stall any more: goods that were on your stall are back in your bag, and stalls, shelves and cases are decor. Earn gems by serving guests in your tavern.' : '';
-        const bar = r.barChanged
-          ? ` ${TAVERN_BAR_NOTICE}${r.state.items.some((i) => (i.typeId === 'register' || i.typeId === 'tap_stand') && i.roomId === null) ? ' The bar had no free cell for everything: the rest is in your bag.' : ''}`
-          : '';
-        const doors = r.doorsChanged > 0 ? ` ${innDoorNotice(r.doorsChanged)}` : '';
-        // CEL-2: an old save (before save 36) got an attached kitchen: stove, barrel and prep tables moved in; keg racks moved into a cellar.
-        const rooms = r.version < 36 ? ` ${KITCHEN_MOVED_NOTICE}${r.state.player.cellarRoomId !== undefined ? ' Your keg racks are in a new cellar.' : ''}` : '';
-        return start(r.state, `Your save was updated to the new version of the game.${extra}${farm}${kitchen}${closed}${bar}${doors}${rooms}`);
-      }
-      return start(
-        createNewPlayer(undefined, now()),
-        'Your save is from an old version that cannot be updated. A new game was started (the old save is kept as the backup).',
-      );
+    const fresh = new LocalGameAPI(storage, now, createNewPlayer(undefined, now()), rng);
+    return finish(fresh, failed && !newer ? ALL_FAILED_NOTICE : null);
+  }
+
+  /**
+   * The client calls this once the game has really started (first frame drawn). Only now the save it was opened from becomes the
+   * backup; and only when that and the current save are written, old versioned saves are cleaned up.
+   */
+  confirmStarted(): void {
+    const text = this.pendingBackup;
+    if (text === null || !this.save()) return;
+    this.pendingBackup = null;
+    if (writeBackup(this.storage, text)) cleanupOldSaves(this.storage);
+    else if (!hasNewerSave(this.storage)) this.reportSaveTrouble();
+  }
+
+  /** A write that fails is told to the player ONCE; a listener that comes later still hears it. */
+  onSaveTrouble(listener: (message: string) => void): () => void {
+    this.troubleListeners.add(listener);
+    if (this.saveTrouble) listener(SAVE_TROUBLE_NOTICE);
+    return () => this.troubleListeners.delete(listener);
+  }
+
+  reportSaveTrouble(): void {
+    if (this.saveTrouble) return;
+    this.saveTrouble = true;
+    for (const l of this.troubleListeners) l(SAVE_TROUBLE_NOTICE);
+  }
+
+  /** True when a game can really start from this state (the save tools try it before they replace anything). */
+  canStart(state: GameState): boolean {
+    try {
+      new LocalGameAPI(memoryStorage(), this.now, structuredClone(state), this.rng);
+      return true;
+    } catch (e) {
+      console.warn('A save could not be started', e);
+      return false;
     }
-    return start(createNewPlayer(undefined, now()), null);
   }
 
   async needsNewPlayer(): Promise<boolean> {
@@ -298,6 +343,13 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async getMenu(): Promise<MenuRowView[]> { return tavernApi.getMenu(this); }
   async setMenuEntry(id: string, change: { on?: boolean; price?: number }): Promise<MenuRowView[] | null> { return tavernApi.setMenuEntry(this, id, change); }
   async setTavernOpen(open: boolean): Promise<boolean> { return tavernApi.setTavernOpen(this, open); }
+  async ringBell(): Promise<{ ok: true } | { ok: false; reason: NightRefusal | 'away'; restMs: number }> { return tavernApi.ringBell(this); }
+  async closeNightCard(): Promise<void> { return tavernApi.closeNightCard(this); }
+  async claimRenownRank(rank: number): Promise<{ gift: string | null } | null> { return tavernApi.claimRenownRank(this, rank); }
+  async getCommissionBoard(tzOffsetMin: number): Promise<CommissionBoard> { return tavernApi.getCommissionBoard(this, tzOffsetMin); }
+  async handInCommission(slot: number, tzOffsetMin: number): Promise<{ gems: number; renown: number } | { refused: CommissionRefusal }> { return tavernApi.handInCommission(this, slot, tzOffsetMin); }
+  async handInAllCommissions(tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[] }> { return tavernApi.handInAllCommissions(this, tzOffsetMin); }
+  async getCravings(): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }> { return tavernApi.getCravings(this); }
   async markTavernIntroSeen(): Promise<void> { return tavernApi.markTavernIntroSeen(this); }
   async loadTap(standUid: number, slot: number, drink: DrinkId, qty: number): Promise<boolean> { return tavernApi.loadTap(this, standUid, slot, drink, qty); }
   async unloadTap(standUid: number, slot: number, qty: number | 'all'): Promise<boolean> { return tavernApi.unloadTap(this, standUid, slot, qty); }
@@ -423,8 +475,19 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
 
   // ---------- inside ----------
 
-  save(): void {
-    this.storage.set(saveKey(), toSaveText(this.state, this.now()));
+  /** The game did not start: the clock stops and nothing is written any more (the start-error screen may swap the save). */
+  halt(): void {
+    this.halted = true;
+    if (this.clock) window.clearInterval(this.clock);
+    this.clock = 0;
+  }
+
+  /** Writes the save. False = it is not on the device (full or blocked storage, or a locked old save): told once. */
+  save(): boolean {
+    if (this.halted) return false;
+    const ok = !this.writeLocked && this.storage.set(saveKey(), toSaveText(this.state, this.now()));
+    if (!ok) this.reportSaveTrouble();
+    return ok;
   }
 
   commit(state: GameState): void {

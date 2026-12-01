@@ -5,29 +5,13 @@ import { type Hit, intentOf } from './actions.ts';
 import { type Cell, inReach, standOn } from './path.ts';
 import type { Realm } from './world.ts';
 
-export type MoveMode = 'joystick' | 'tap' | 'both';
-export const MOVE_MODES: readonly MoveMode[] = ['joystick', 'tap', 'both'];
+export { defaultMode, inStickZone, MOVE_MODES, type MoveMode, STICK_ZONE_TOP_PORTRAIT, STICK_ZONE_W, stickOn, tapWalkOn } from '../three/core/moveMode.ts';
+import { inStickZone, type MoveMode, stickOn } from '../three/core/moveMode.ts';
 
-export const stickOn = (m: MoveMode): boolean => m !== 'tap';
-export const tapWalkOn = (m: MoveMode): boolean => m !== 'joystick';
-
-/** Phone landscape = Joystick, phone portrait = Both; a PC = Both (keys, and a click on the floor walks). */
-export function defaultMode(touch: boolean, w: number, h: number): MoveMode {
-  return touch && w > h ? 'joystick' : 'both';
-}
-
-/** The stick zone: this left share of the width. */
-export const STICK_ZONE_W = 0.4;
-/** In portrait only the part below this share of the height (the thumb's corner, the rest stays free for acting). */
-export const STICK_ZONE_TOP_PORTRAIT = 0.55;
 /** A touch waits this long before it acts, so the second finger of a pinch does not punch (input stays under 100 ms). */
 export const ACT_GRACE_MS = 70;
 /** A held target changes only after the finger itself moved this far (CSS px): a resting thumb jitters, and the camera moves. */
 export const SLIDE_PX = 12;
-
-export function inStickZone(x: number, y: number, w: number, h: number): boolean {
-  return x < w * STICK_ZONE_W && (w > h || y > h * STICK_ZONE_TOP_PORTRAIT);
-}
 
 /** Did the finger itself slide off the spot where its target was picked? Only screen points: the camera cannot change this. */
 export function slid(anchor: { x: number; y: number }, at: { x: number; y: number }): boolean {

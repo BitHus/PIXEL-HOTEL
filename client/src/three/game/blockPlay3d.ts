@@ -4,15 +4,15 @@
 // PlantLayer3d: instanced). Every change is a GameAPI call; nothing here decides what is allowed (the problems only pick the toast).
 import * as THREE from 'three';
 import {
-  BLOCK_REACH, blockInCell, blockProblem, blockReachOf, bonusesOf, blockStack, blockTapAction, cellOf, getBlockType, getClothing, inReach, isSeedId, plantInCell, plantProblem, rankOf,
-  spliceNeedsAsk, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
+  BLOCK_REACH, blockInCell, blockKey, blockProblem, blockReachOf, bonusesOf, blockStack, blockTapAction, cellOf, getBlockType, getClothing, inReach, isSeedId, plantInCell, plantProblem, rankOf,
+  splice, spliceNeedsAsk, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { HoldControl, type HoldResult, type HoldTarget } from '../../input/holdControl.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { askSplice } from '../../game/spliceDialog.ts';
-import { guideBlockEvents } from './guideEvents3d.ts';
+import { guideBlockEvents, guideEvent } from './guideEvents3d.ts';
 import { BlockLayer3d } from '../blocks/blocks3d.ts';
 import { BLOCK_H, BLOCK_W, cellTop } from '../blocks/blockLayout.ts';
 import { PlantLayer3d } from '../blocks/plants3d.ts';
@@ -177,6 +177,11 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       if (top) blocks.breakFx(c, r, top.id, was.length - 1);
     }
     guideBlockEvents(res.kind, res.gains, { c, r }, id);
+    if (res.kind === 'spliced') {
+      // GUIDE V2: the pair's result is the rich soil seed (step 9); the rule is shared/src/splice.ts, read-only here.
+      const plant = res.room.plants?.[blockKey(c, r)];
+      if (plant?.with && splice(plant.seed, plant.with) === 'rich_soil_seed') guideEvent('rich_soil_spliced', { c, r });
+    }
     setRoom(res.room);
     h.roomChanged(res.room);
     h.popups.show(res.gains);

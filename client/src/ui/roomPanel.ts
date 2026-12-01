@@ -33,6 +33,9 @@ export interface RoomPanel {
   refresh(room: Room, gold: number, unlocked: readonly string[], appeal: number | null, stars?: RoomStars | null, links?: RoomLinks | null): void;
 }
 
+/** The room's size in build cells (the saved w and h are world pixels). */
+const sizeText = (room: Room): string => `Size ${room.w / BUILD_CELL} x ${room.h / BUILD_CELL} cells`;
+
 export function createRoomPanel(parent: HTMLElement, hooks: RoomHooks): RoomPanel {
   const shell = panelShell(parent, 'room-panel', 'Room');
   const panel = shell.el;
@@ -83,7 +86,7 @@ export function createRoomPanel(parent: HTMLElement, hooks: RoomHooks): RoomPane
     refresh(room, gold, unlocked, appeal, stars = null, links = null) {
       title.textContent = ROOM_NAMES[room.kind];
       const facts = el('div', 'room-facts inset');
-      facts.append(el('div', '', `Level ${room.level} of ${ROOM_MAX_LEVEL}`), el('div', '', `Size ${room.w} x ${room.h}`));
+      facts.append(el('div', '', `Level ${room.level} of ${ROOM_MAX_LEVEL}`), el('div', '', sizeText(room)));
       if (appeal !== null) {
         facts.append(el('div', '', `Appeal ${appeal} / 100`));
         const bar = el('div', 'skin-bar xp room-appeal');
@@ -114,7 +117,7 @@ export function createRoomPanel(parent: HTMLElement, hooks: RoomHooks): RoomPane
       if (cost !== null) up.title = `Level ${room.level + 1}: the room grows to the right and down.`;
       if (room.kind === 'lakeside') {
         // The lakeside is not buildable in v1: no upgrade, no styles, no furniture.
-        body.replaceChildren(el('div', 'room-facts inset', `Size ${room.w} x ${room.h}`), el('div', 'panel-info', 'Chop the trees for wood and fish in the lake. You cannot build here.'));
+        body.replaceChildren(el('div', 'room-facts inset', sizeText(room)), el('div', 'panel-info', 'Chop the trees for wood and fish in the lake. You cannot build here.'));
         return;
       }
       if (room.kind === 'farm') {

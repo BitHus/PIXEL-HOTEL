@@ -98,6 +98,7 @@ export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPane
     sw.title = r.on ? 'On the menu (tap to switch off)' : 'Off the menu (tap to switch on)';
     row.append(iconBox(materialIconUrl(r.id)), info, price, sw);
     row.classList.toggle('focused', focus === r.id);
+    row.dataset.item = r.id; // K1 slice 6: the 3D craving star finds the row's drink or dish
     row.addEventListener('click', (e) => {
       if (e.target instanceof Element && e.target.closest('button')) return;
       focus = focus === r.id ? null : r.id;

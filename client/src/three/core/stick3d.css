@@ -1,0 +1,55 @@
+/* 3D STICK IN ROOMS (core/stick3d.ts): the floating stick and its faint resting ring. Pictures only: fingers go to the canvas under them. */
+#ui .st3d-base,
+#ui .st3d-thumb,
+#ui .st3d-rest {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 50%;
+  z-index: 2;
+}
+#ui .st3d-base,
+#ui .st3d-thumb {
+  left: 0;
+  top: 0;
+}
+#ui .st3d-base {
+  width: 104px;
+  height: 104px;
+  margin: -52px 0 0 -52px;
+  border: 2px solid rgba(255, 246, 224, 0.45);
+  background: rgba(24, 20, 37, 0.3);
+}
+#ui .st3d-thumb {
+  width: 48px;
+  height: 48px;
+  margin: -24px 0 0 -24px;
+  background: rgba(255, 246, 224, 0.75);
+  box-shadow: 0 2px 0 rgba(24, 20, 37, 0.5);
+}
+#ui .st3d-rest {
+  left: calc(24px + env(safe-area-inset-left));
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  width: 92px;
+  height: 92px;
+  border: 2px dashed rgba(255, 246, 224, 0.4);
+  background: rgba(24, 20, 37, 0.16);
+}
+#ui .st3d-base[hidden],
+#ui .st3d-thumb[hidden],
+#ui .st3d-rest[hidden] {
+  display: none;
+}
+/* Landscape phone: low and small, under the orders strip on the left. */
+@media (orientation: landscape) and (max-height: 500px) {
+  #ui .st3d-rest {
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    width: 80px;
+    height: 80px;
+  }
+}
+/* Portrait: the hotbar takes the bottom row; the resting ring sits above it. */
+@media (orientation: portrait) {
+  #ui .st3d-rest {
+    bottom: calc(140px + env(safe-area-inset-bottom));
+  }
+}

@@ -334,6 +334,10 @@ export type LedgerReason =
   | 'drop'
   // GUIDE V2: a tutorial gem gift or the starter seeds of a player who skipped the forced steps.
   | 'guide'
+  // K1 slice 4: a renown rank's gift item (renown.ts claimRank).
+  | 'renown'
+  // K1 slice 5: a commission handed in at the board (things out of the bag, gems in; commissions.ts).
+  | 'commission'
   | 'debug';
 
 export interface LedgerEntry {

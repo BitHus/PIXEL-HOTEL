@@ -7,9 +7,16 @@ import {
 } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { pixelIcon } from '../../ui/pixelIcons.ts';
+import type { MoveMode } from '../core/moveMode.ts';
+import { walkHint, walkLine } from './guideWalkText.ts';
 import { HUD_ICON } from '../core/hudIcons.ts';
 import './guideCard3d.css';
 
+let moveModeOf: () => MoveMode = () => 'both';
+/** main.ts hands over the active move mode (core/moveMode.ts) so the walking steps name the right control. */
+export function setGuideMoveMode(f: () => MoveMode): void {
+  moveModeOf = f;
+}
 export interface GuideCard3dHooks {
   skipOne(): void;
   skipAll(): void;
@@ -90,6 +97,8 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     if (e.key === 'Enter' || e.key === ' ') h.skipOne();
   });
 
+  window.addEventListener('resize', () => draw()); // the auto mode follows the orientation
+
   function draw(): void {
     if (!last) return;
     const { state, picked } = last;
@@ -101,7 +110,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     const phase = guideV2Phase(state);
     const cur = (picked ? guideV2Next(state, 99).find((n) => n.step.id === picked)?.step : null) ?? guideV2Forced(state) ?? guideV2Current(state) ?? guideV2Next(state, 1)[0]?.step ?? null;
     const bonus = openBonus(state);
-    const line = bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.text : (cur?.text ?? 'Nothing to do right now');
+    const line = bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.text : (cur ? walkLine(cur.id, moveModeOf(), cur.text) : 'Nothing to do right now');
     text.textContent = line;
     const p = guideV2Percent(state);
     pct.textContent = `${p}%`;
@@ -109,9 +118,12 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     dot.hidden = !guideV2HasDoable(state);
     card.classList.toggle('open', open);
     card.classList.toggle('forced', phase === 'forced');
+    // C3: after the forced steps the guide is only the pinned round button (+ the dot); a tap unfolds the card.
+    card.classList.toggle('pinned', phase !== 'forced' && !open);
+    btn.title = `Guide: ${p}% done${dot.hidden ? '' : ', a step is ready'}`;
     skipBtn.hidden = phase !== 'forced';
     skipBtn.title = 'Tap: skip this step. Hold: skip all the first steps.';
-    const hintText = bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.hint : cur ? guideV2Hint(cur.id) : '';
+    const hintText = bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.hint : cur ? walkHint(cur.id, moveModeOf(), guideV2Hint(cur.id)) : '';
     hintLine.hidden = !(open && hintOn && hintText !== '');
     hintLine.textContent = hintText;
     hintBtn.hidden = hintText === '';
@@ -120,8 +132,15 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
       for (const n of guideV2Next(state)) {
         const b = el('button', `g2-step${n.canDoNow ? ' now' : ''}${n.step.id === cur?.id ? ' sel' : ''}`);
         b.type = 'button';
-        b.append(el('span', 'g2-step-t', n.step.text), el('span', 'g2-step-s', n.canDoNow ? 'now' : 'later'));
-        b.addEventListener('click', () => h.pick(n.canDoNow ? n.step.id : null));
+        b.append(el('span', 'g2-step-t', walkLine(n.step.id, moveModeOf(), n.step.text)), el('span', 'g2-step-s', n.canDoNow ? 'now' : 'later'));
+        b.addEventListener('click', () => {
+          h.pick(n.canDoNow ? n.step.id : null);
+          if (n.canDoNow) {
+            open = false; // the picked step's mark is in the world: fold the card out of the way
+            hintOn = false;
+            draw();
+          }
+        });
         list.appendChild(b);
       }
     }

@@ -6,6 +6,7 @@
 import { BAR_DRINK_MAX_MS, BAR_DRINK_MIN_MS, BAR_PATIENCE_MS, BAR_SPEED_TIP_MS, BAR_SPEED_TIP_RATE, GUEST_SIP_MAX_MS, GUEST_SIP_MIN_MS, SERVE_QUEUE_MAX } from './config.ts';
 import type { GameState } from './gameState.ts';
 import { pourTip } from './pour.ts';
+import { addRenown, renownFor } from './renown.ts';
 import { bonusesOf, trayMaxOf } from './skillRules.ts';
 import { takeMug, type TrayMug } from './tray.ts';
 import { openOrders, requestServe, type Guest } from './tavern.ts';
@@ -27,8 +28,10 @@ export function handOver(state: GameState, rng: Rng, guestId: number): { state: 
   const taken = guest?.order ? takeMug(state.tavern.tray, guest.order.item) : null;
   if (!guest || !guest.order || !taken) return null;
   const tip = pourTip(taken.mug.perfect === true, guest.order.price) + speedTip(guest.patienceMs, guest.order.price);
-  const drinking: Guest = { ...guest, order: { ...guest.order, coins: guest.order.coins + tip }, phase: 'bar_drink', waitMs: between(rng, BAR_DRINK_MIN_MS, BAR_DRINK_MAX_MS), sipInMs: between(rng, GUEST_SIP_MIN_MS, GUEST_SIP_MAX_MS) };
-  return { state: { ...state, tavern: { ...state.tavern, tray: taken.tray, guests: state.tavern.guests.map((g) => (g.id === guest.id ? drinking : g)) } }, guestId: guest.id, item: taken.mug.item, tip, perfect: taken.mug.perfect === true };
+  const drinking: Guest = { ...guest, order: { ...guest.order, coins: guest.order.coins + tip, ...(tip > 0 ? { tip } : {}), ...(taken.mug.perfect === true ? { perfect: true } : {}) }, phase: 'bar_drink', waitMs: between(rng, BAR_DRINK_MIN_MS, BAR_DRINK_MAX_MS), sipInMs: between(rng, GUEST_SIP_MIN_MS, GUEST_SIP_MAX_MS) };
+  // K1 slice 4: a bar guest served gives renown too.
+  const tavern = addRenown({ ...state.tavern, tray: taken.tray, guests: state.tavern.guests.map((g) => (g.id === guest.id ? drinking : g)) }, renownFor(guest.order, taken.mug.perfect === true));
+  return { state: { ...state, tavern }, guestId: guest.id, item: taken.mug.item, tip, perfect: taken.mug.perfect === true };
 }
 
 /**

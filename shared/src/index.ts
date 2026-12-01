@@ -52,7 +52,7 @@ export * from './firstTen.ts';
 export {
   GUIDE_V2_IDS, GUIDE_V2_LEGACY_DONE, GUIDE_V2_NEW, GUIDE_V2_OFF, GUIDE_V2_STEPS, bonusGuideV2, canDoNow as guideV2CanDoNow, currentStep as guideV2Current, forcedCurrent as guideV2Forced,
   guideV2Finished, guideV2FromOld, guideV2Hint, guideV2Percent, guideV2Phase, guideV2Step, hasDoableStep as guideV2HasDoable, isResolved as guideV2Resolved, nextSteps as guideV2Next, openBonus,
-  parseGuideV2, serializeGuideV2, skip as skipGuideV2, skipForced as skipGuideV2Forced, starterSeedsFor, tickGuideV2,
+  isShown as guideV2Shown, parseGuideV2, replayGuideV2, serializeGuideV2, skip as skipGuideV2, skipForced as skipGuideV2Forced, starterSeedsFor, tickGuideV2,
   type GuideV2Bonus, type GuideV2State, type GuideV2Step, type GuideV2Target,
 } from './guideV2.ts';
 export * from './guideStock.ts';
@@ -100,6 +100,10 @@ export * from './cameraFollow.ts';
 export * from './casks.ts';
 export * from './forge.ts';
 export * from './tavern.ts';
+export * from './tavernNight.ts';
+export * from './renown.ts';
+export * from './commissions.ts';
+export * from './cravings.ts';
 export * from './brewing.ts';
 export * from './machineState.ts';
 export * from './menuEdit.ts';
@@ -125,3 +129,4 @@ export * from './cellarRooms.ts';
 export * from './hudIdle.ts';
 export * from './net/protocol.ts';
 export * from './saveConflict.ts';
+export * from './stickWalk.ts';

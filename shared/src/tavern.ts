@@ -27,6 +27,7 @@ import { platesInStash, stashStockFor, stashStop, takePlate, type StashSlot } fr
 import { kitchenZone } from './kitchen.ts';
 import { inStaffZone, staffZones } from './npcNav.ts';
 import { behindPoint, footprintRect, getFurnitureType } from './furniture.ts';
+import type { Commission, CommissionDay } from './commissions.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { getDrinkType, getMaterialType, isDrinkId, materialGroup, MATERIAL_TYPES } from './materials.ts';
@@ -35,6 +36,7 @@ import { seatSpots } from './seats.ts';
 import { plateSlot } from './tableSpots.ts';
 import { mugsOnTaps, pourStop, setTap, stockFor, tapFor, tapOf, type Tap } from './taps.ts';
 import { decide, validPrice } from './prices.ts';
+import { addNightSale, type TavernNight } from './tavernNight.ts';
 import type { Facing, FurnitureItem, FurnitureType, MaterialId, Point, Reaction, Rect, Rng } from './types.ts';
 
 /**
@@ -52,6 +54,14 @@ export interface GuestOrder {
   coins: number;
   /** K1 slices 1 + 2: the house bonus inside `coins` (menu variety, seat comfort), for the pay popup. Absent = none. */
   extra?: { menu: number; seat: number };
+  /** K1 slice 3: the perfect-pour tip inside `coins` (set on delivery), for the night card. Absent = none. */
+  tip?: number;
+  /** K1 slice 3: the drink was a perfect pour (set on delivery). */
+  perfect?: boolean;
+  /** K1 slice 4: the renown bonus of this order (menu variety, uncapped, + 2 x seat tier; renown.ts orderRenownBonus). Absent = 0. */
+  renown?: number;
+  /** K1 slice 6: the craving pay inside `coins` (a craved drink or dish, cravings.ts; outside the house-bonus cap). Absent = not craved. */
+  craved?: number;
 }
 
 export interface Guest {
@@ -88,6 +98,8 @@ export interface Guest {
   kind2?: 'bar' | 'table';
   /** TF: the bar spot a bar guest holds (reserved from the moment they come in). */
   barSpot?: GuestBarSpot;
+  /** K1 slice 3: true once the guest ordered a second time in a night's last round (once per guest). */
+  again?: boolean;
 }
 
 /** What a guest left on a table spot. It blocks the seat until the coins are taken and the dish is cleared. */
@@ -103,6 +115,10 @@ export interface Mess {
   gems: number;
   /** The empty mug or plate (what was served), or null. */
   dish: MaterialId | null;
+  /** K1 slice 3 (night card): the perfect-pour tip and house bonus inside `coins`, and a perfect pour. Absent = none. */
+  tip?: number;
+  extra?: number;
+  perfect?: boolean;
 }
 
 export interface MenuEntry {
@@ -145,6 +161,18 @@ export interface TavernState {
   introSeen: boolean;
   /** OA-14: the CLOSED sign: no new guests arrive (the ones inside finish). Missing = open (old saves, no SAVE bump). */
   closed?: boolean;
+  /** K1 slice 3: the tavern night (tavernNight.ts): running, or over with its card not yet closed. Missing = none. */
+  night?: TavernNight;
+  /** K1 slice 3: the bell can ring again from this time (ms; 0 = now). SAVE 48. */
+  nightRestUntil: number;
+  /** K1 slice 4: the tavern's renown (renown.ts), never lost. SAVE 49. */
+  renown: number;
+  /** K1 slice 4: ranks whose rank-up was collected (gift given), sorted. SAVE 49. */
+  renownClaimed: number[];
+  /** K1 slice 5: the commission board's requests (commissions.ts); empty until first opened from rank 1. SAVE 50. */
+  commissions: Commission[];
+  /** K1 slice 5: today's commission count (day key, gems paid, hand-ins). SAVE 50. */
+  commissionDay: CommissionDay;
 }
 
 /** OA-14: the tavern is open for new guests (default). */
@@ -184,6 +212,11 @@ export function emptyTavern(roomId: number, at: number): TavernState {
     lastLines: {},
     updatedAt: at,
     introSeen: true,
+    nightRestUntil: 0,
+    renown: 0,
+    renownClaimed: [],
+    commissions: [],
+    commissionDay: { key: '', gems: 0, n: 0 },
   };
 }
 
@@ -516,7 +549,9 @@ export function collectCoins(state: GameState, messId: number, at: number): { st
   const paid = applyChange(state, { reason: 'tavern', gems: mess.coins + gems, note: gems > 0 ? 'coins and a gem from a table' : 'coins from a table' }, at);
   if (!paid) return null;
   const rest = paid.tavern.mess.flatMap((m) => (m.id !== messId ? [m] : m.dish ? [{ ...m, coins: 0, gems: 0 }] : []));
-  return { state: withTavern(paid, { mess: rest }), coins: mess.coins, gems };
+  // K1 slice 3: a running night counts every paid guest (so the card equals the night's ledger entries).
+  const counted = addNightSale(paid.tavern, { seatUid: mess.seatUid, seatIndex: mess.seatIndex, gems: mess.coins + gems, tips: (mess.tip ?? 0) + gems, extra: mess.extra ?? 0, perfect: mess.perfect === true });
+  return { state: withTavern(paid, { ...counted, mess: rest }), coins: mess.coins, gems };
 }
 
 /** The player clears the empty mug or plate of a table spot. Null if there is none. */

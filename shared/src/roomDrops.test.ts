@@ -207,7 +207,7 @@ describe('room drops: the player drops an item', () => {
 
 describe('SAVE 46 migration (45 -> 46)', () => {
   it('gives every room an empty drops list', () => {
-    expect(SAVE_VERSION).toBe(47);
+    expect(SAVE_VERSION).toBe(50);
     const old = createNewPlayer(undefined, 0);
     const r = readSave(JSON.stringify({ version: 45, savedAt: 1, state: old }));
     expect(r.ok).toBe(true);

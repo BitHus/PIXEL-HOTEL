@@ -320,6 +320,37 @@ FurnitureItem: { uid, typeId, ownerId, roomId (null = in inventory), x, y, facin
   Closed loops (shared/src/balance.ts, tests in balance.test.ts): the ingredients of a dish or brew sold pay less than the dish or the
   mugs; a catalog block bought and sold back loses gold; a pack's contents sold back are worth less than its gems at the gold-per-gem
   floor (30); a splice result sold back is worth less than its seeds plus the cell-minutes at the best crop rate (SG2: strict, tested over every pair of the general rule and every special recipe; gems per cell-minute of a splice chain stay under SPLICE_GEM_CAP times the best plain harvest; the plant cap earns at most 25% of a mixed hour).
+- TAVERN NIGHT (K1 slice 3, owner 30 Nov Q3, SAVE 48; shared/src/tavernNight.ts, config/tavernDeep.ts): the player rings the bell (Ring the bell in the
+  register's Menu panel, or holds the OPEN sign; a short tap still opens or closes). Refused while SHUT, with nothing orderable, while a night runs, or while the
+  bell rests (NIGHT_REST_MS 20 min from the start). For NIGHT_MS (6 min) guests come NIGHT_ARRIVAL_MULT (2) times as often (GUEST_MAX stays); in the last
+  NIGHT_LAST_ROUND_MS (1 min) no new groups come and a seated guest who finishes orders once more with NIGHT_SECOND_ORDER_CHANCE 0.5 (real stock, normal
+  price). The clock runs only while the player is in the tavern; leaving, the SHUT sign or an offline catch-up end it early. A NIGHT CARD shows guests
+  served, gems (tips and house bonus apart), perfect pours and the best seat, counted at collectCoins so it equals the night's ledger. NO extra money, no reward.
+  K1 slice 4 adds the night's renown to the card.
+- RENOWN LADDER (K1 slice 4, owner 30 Nov Q4, SAVE 49; shared/src/renown.ts, ranks in shared/data/renown.json, config/tavernDeep.ts): the tavern has its own
+  rank. Every guest served (table deliverOrder or bar handOver) gives RENOWN_BASE 10 + the menu-variety bonus (0..3, uncapped) + RENOWN_PER_SEAT_TIER 2 x the
+  seat tier (Plain 0, Cosy 1, Lovely 2) + RENOWN_PERFECT 2 for a perfect pour (GuestOrder.renown holds the bonus, set in makeOrder). Never lost, nothing while away.
+  Ranks: 1 Known door 150 (commission board), 2 Warm stop 600 (cravings chalkboard), 3 Busy house 1,500 (guest limit 9, gift
+  Regulars' tally board), 4 Talked about 3,500 (gift Swinging tavern sign; notable guest later), 5 Famed table 7,000 (guest limit 10, gift Copper showpiece
+  still), 6 Landmark 12,000 (gift Gilded landmark cask; guest rooms later). guestMaxOf(bonuses, rankSeats) adds the rank seats after the skills (skills can make 12).
+  A reached rank waits until collected (claimRank: the gift, a normal inCatalog false furniture item, once through applyChange, ledger 'renown'); NO gems, no gold.
+  The bar's Menu panel shows the rank and bar (tap = the Renown panel: the next 3 unlocks); a rank-up toast has Collect. SAVE 49 backfill: 10 x past 'tavern'
+  entries (live + quests.folded.tavern.n), at most 600.
+- COMMISSION BOARD (K1 slice 5, owner 30 Nov Q10, SAVE 50; shared/src/commissions.ts, config/tavernDeep.ts): from renown rank 1 (COMMISSION_FROM_RANK) a board
+  beside the tavern guest door (fixed 3D scenery, no build cell; also the Menu tile Board) holds COMMISSION_SLOTS 3 requests: 1 to COMMISSION_QTY_MAX 2 of a plain
+  base drink or fixed dish made only from common plain crops (rare plain crops from COMMISSION_RARE_FROM_LEVEL 5; no splice-only crop, no fish). No deadline.
+  Hand in / Hand in all take the things from the BAG (never taps or hatch) and pay ceil(baseValue x qty x COMMISSION_PAY_MULT 1.2) gems (ledger reason
+  commission) + COMMISSION_RENOWN_PER_ITEM 8 renown per item. A filled slot gets a new request the NEXT day (day key from questBoard dayInfo, local day; the
+  latest day seen counts, so a clock moved back never refills early). At most COMMISSION_HANDINS_PER_DAY 3 hand-ins a day and a DAY CAP of gems by player level
+  (COMMISSION_DAY_CAP 12 at 1-2, 25 at 3-7, 30 from 8): every request is rolled to fit the cap, never underpays; a hand-in over what is left of today waits.
+  The caps were SET BY THE TEST (owner: test it): balance.ts commissionWorstShare puts the whole day cap inside one mixed hour as guest money; the approved
+  20 / 50 / 70 gave 50.6 / 51.7 / 52.2% with the best house bonus (gate 50%). OWNER OPEN: these caps, or count commissions as their own wallet source.
+- WEEKLY CRAVINGS (K1 slice 6, owner 30 Nov Q11, no save; shared/src/cravings.ts): each week (Monday 00:00 UTC, weekIndexOf) guests crave one drink and one dish:
+  a pure seeded rotation (hash as questBoard) where each full cycle uses every item of the pool once (pool: base drinks without a tier and fixed dishes made only
+  from non-splice crops; no item two weeks running). The chalkboard on the bar Menu tab shows this week and the next two (CRAVING_WEEKS_SHOWN 3; no countdown).
+  From renown rank 2 (CRAVING_FROM_RANK): a craved sale (ripened forms count for their base drink) pays CRAVING_BONUS 15% of the price more, rounded, at least 1,
+  OUTSIDE the house-bonus cap (GuestOrder.craved, inside coins), and with CRAVING_WANT_CHANCE 0.3 a guest looks at the craved offers first (rng only when one
+  is on the menu; if none suits them, the whole menu). balance.ts: a third of sales craved (CRAVING_SALE_SHARE_ASSUMED); guests 48 / 47 / 47% of the wallet.
 - Tavern appeal: every decoration has an appeal number. tavernAppeal = min(100, sum of the appeal of placed items, decor too, copies of one
   type counting half of the one before (K1, 30 Nov; was at most 3 times), plus the appeal of the floor style and wall style (bare gives 0, the others give 4 each)).
   It sets the guest rate: a guest group every 45 s * 100 / (100 + appeal) (step 9t, unchanged).

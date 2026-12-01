@@ -3979,6 +3979,20 @@
 }
 
 /* Rank-coloured screen flash for a rare, ultra rare or legendary catch (add the class next to .screen-flash). */
+.screen-flash.hurt {
+  background: #e43b44;
+  animation-name: screen-flash-hurt;
+}
+
+@keyframes screen-flash-hurt {
+  from {
+    opacity: 0.3;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 .screen-flash.rank-rare { background: #0099db; }
 .screen-flash.rank-ultra_rare { background: #b55088; }
 .screen-flash.rank-legendary { background: #feae34; }

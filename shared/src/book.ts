@@ -2,6 +2,7 @@
 // tab is filled and the rewards for that (shared/data/bookRewards.json). What the player has seen
 // is Player.seen (seen.ts).
 
+import { RENOWN_RANKS } from './renown.ts';
 import { RETIRED_TABLE } from './retireRoundTable.ts';
 import { RETIRED_BAR_TYPES } from './modularBar.ts';
 import rewardData from '../data/bookRewards.json';
@@ -85,6 +86,7 @@ export function sourceOf(id: string): string {
   if (furniture?.inCatalog) parts.push('Catalog');
   if (RECIPES.some((r) => r.makesKind === 'furniture' && r.makes === id)) parts.push('Crafted');
   if (START_FURNITURE.includes(id)) parts.push('Your tavern');
+  if (RENOWN_RANKS.some((k) => k.gift === id)) parts.push('Tavern renown');
   if (id === RETIRED_TABLE || RETIRED_BAR_TYPES.includes(id)) parts.push('Retired (old saves)');
   return parts.length > 0 ? parts.join(', ') : 'Unknown';
 }

@@ -1,0 +1,75 @@
+// K1 slices 5 + 6 (3D): the words of the commission board and the cravings chalkboard. Pure text from what the GameAPI returned
+// (shared/src/commissions.ts, cravings.ts); no rules here.
+import { getMaterialType, rankInfo, type CommissionBoard, type CommissionCard, type CommissionRefusal, type MaterialId, type WeekCravings } from '@pixel-hotel/shared';
+
+const nameOf = (id: string): string => getMaterialType(id as MaterialId).name;
+
+export const BOARD_HOW = 'Requests stay until you fill them. A filled request is replaced the next day. Hand-ins come from your bag, never from the taps or the food stash.';
+
+/** "The board opens at renown rank 1 (Known door)." */
+export function boardClosedText(fromRank: number): string {
+  return `The board opens at renown rank ${fromRank} (${rankInfo(fromRank)?.name ?? ''}). Serve guests to earn renown.`;
+}
+
+/** "Today: 11 of 25 gems paid, 2 hand-ins left." */
+export function boardDayLine(b: Pick<CommissionBoard, 'cap' | 'paidToday' | 'handInsLeft'>): string {
+  return `Today: ${b.paidToday} of ${b.cap} gems paid, ${b.handInsLeft} hand-in${b.handInsLeft === 1 ? '' : 's'} left.`;
+}
+
+/** "2 x Root ale" */
+export function cardTitle(c: Pick<CommissionCard, 'item' | 'qty'>): string {
+  return `${c.qty} x ${nameOf(c.item)}`;
+}
+
+/** "Pays 22 gems + 16 renown" */
+export function cardPay(c: Pick<CommissionCard, 'gems' | 'renown'>): string {
+  return `Pays ${c.gems} gems + ${c.renown} renown`;
+}
+
+/** The line under a card: what you hold, or why it waits. */
+export function cardState(c: Pick<CommissionCard, 'have' | 'qty' | 'filled' | 'refusal'>): string {
+  if (c.filled) return 'Done. A new request comes tomorrow.';
+  return refusalText(c.refusal) ?? `In your bag: ${c.have} of ${c.qty}. Ready to hand in.`;
+}
+
+/** Why a hand-in waits (null = it can go). */
+export function refusalText(r: CommissionRefusal | null, have?: number, qty?: number): string | null {
+  switch (r) {
+    case null:
+      return null;
+    case 'short':
+      return have !== undefined && qty !== undefined ? `In your bag: ${have} of ${qty}.` : 'Not enough in your bag yet.';
+    case 'day_cap':
+      return "Today's gem limit is reached: hand it in tomorrow.";
+    case 'day_limit':
+      return 'Three hand-ins today: come back tomorrow.';
+    case 'filled':
+      return 'Done. A new request comes tomorrow.';
+    case 'closed':
+      return 'The board is not open yet.';
+    case 'none':
+      return 'No request here.';
+  }
+}
+
+/** The toast after a hand-in. */
+export function handInToast(gems: number, renown: number): string {
+  return gems > 0 ? `Commission done: +${gems} gems, +${renown} renown.` : 'Nothing could be handed in yet.';
+}
+
+/** The chalkboard's week label: "This week", "Next week", "In 2 weeks". */
+export function weekLabel(i: number): string {
+  return i === 0 ? 'This week' : i === 1 ? 'Next week' : `In ${i} weeks`;
+}
+
+/** One chalkboard row: "Carrot cider + Potato stew". */
+export function cravingLine(w: Pick<WeekCravings, 'drink' | 'dish'>): string {
+  return `${nameOf(w.drink)} + ${nameOf(w.dish)}`;
+}
+
+/** The chalkboard's line under its title. */
+export function cravingHow(open: boolean, fromRank: number): string {
+  return open
+    ? 'Guests crave these: a craved drink or dish pays 15% more and is ordered more often.'
+    : `Cravings pay from renown rank ${fromRank} (${rankInfo(fromRank)?.name ?? ''}). Plan ahead: here is what is coming.`;
+}

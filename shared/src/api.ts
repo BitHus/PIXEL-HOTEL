@@ -12,6 +12,10 @@ import type { RoomLevel } from './config.ts';
 import type { NewPlayerChoice } from './newPlayer.ts';
 import type { Avatar, AvatarLook } from './avatar.ts';
 import type { Room } from './room.ts';
+import type { NightCard, NightRefusal } from './tavernNight.ts';
+import type { RenownView } from './renown.ts';
+import type { CommissionBoard, CommissionRefusal } from './commissions.ts';
+import type { WeekCravings } from './cravings.ts';
 import type { DropProblem, RoomDrop } from './roomDrops.ts';
 import type { ActiveEmote } from './emotes.ts';
 import type { UseResult } from './itemUse.ts';
@@ -126,6 +130,16 @@ export interface TavernView {
   introSeen: boolean;
   /** OA-14: the OPEN sign (false = closed: no new guests). */
   open: boolean;
+  /** K1 slice 3: the running tavern night (ms left, in the last round), or null. */
+  night: { leftMs: number; lastRound: boolean } | null;
+  /** K1 slice 3: the card of a night that is over and not yet closed, or null. */
+  nightCard: NightCard | null;
+  /** K1 slice 3: ms until the bell may ring again (0 = now). */
+  nightRestMs: number;
+  /** K1 slice 4: the renown ladder (rank, bar, the next 3 unlocks, ranks waiting to be collected). */
+  renown: RenownView;
+  /** K1 slice 6: the drink and dish guests crave this week (empty before renown rank 2): a star on menu rows and order chips. */
+  craved: string[];
 }
 
 /** One row of the Menu panel: a drink or dish the player owns or has set, with its menu choice and the last prices paid. */
@@ -457,6 +471,23 @@ export interface GameAPI {
   /** Puts a drink or dish on or off the menu and / or sets its price (whole gold). The new rows, or null = refused. */
   /** OA-14: flips the OPEN / CLOSED sign of the tavern (closed = no new guests, the ones inside finish). Returns the new state (true = open). */
   setTavernOpen(open: boolean): Promise<boolean>;
+  /**
+   * K1 slice 3 THE TAVERN NIGHT: rings the bell (in the tavern only): a 6-minute rush, a last round, a night card. No extra money.
+   * Refused: 'closed' (the sign), 'nothing' (nothing orderable), 'rest' (restMs left), 'running', 'away' (not in the tavern).
+   */
+  ringBell(): Promise<{ ok: true } | { ok: false; reason: NightRefusal | 'away'; restMs: number }>;
+  /** K1 slice 3: the player closed the night card (the ended night is forgotten). */
+  closeNightCard(): Promise<void>;
+  /** K1 slice 4: collects a reached renown rank (its gift item into the bag once, ledger 'renown'); the gift's furniture id (null = no gift), or null when refused. */
+  claimRenownRank(rank: number): Promise<{ gift: string | null } | null>;
+  /** K1 slice 5: the commission board for the local day (tzOffsetMin = Date.getTimezoneOffset()); empty slots and slots filled on an earlier day are rolled first. */
+  getCommissionBoard(tzOffsetMin: number): Promise<CommissionBoard>;
+  /** K1 slice 5: hands one request in from the bag (gems, ledger 'commission', + renown), or why not. */
+  handInCommission(slot: number, tzOffsetMin: number): Promise<{ gems: number; renown: number } | { refused: CommissionRefusal }>;
+  /** K1 slice 5: hands in every request the bag and today's cap allow. */
+  handInAllCommissions(tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[] }>;
+  /** K1 slice 6: the cravings chalkboard: this week and the next two (shown from renown rank 2; open = the pay counts). */
+  getCravings(): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }>;
   setMenuEntry(id: string, change: { on?: boolean; price?: number }): Promise<MenuRowView[] | null>;
   /** Step T1: moves qty mugs of one drink from the bag onto a tap (a whole number from 1; the tap holds at most TAP_CAP of ONE drink). False = refused. */
   loadTap(standUid: number, slot: number, drink: DrinkId, qty: number): Promise<boolean>;

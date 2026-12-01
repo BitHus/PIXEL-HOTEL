@@ -35,10 +35,17 @@ export interface InputHooks {
   zoom(factor: number): void;
   /** True while something (an open panel) owns the screen: presses only close it (tap is still called). */
   blocked(): boolean;
+  /**
+   * 3D STICK IN ROOMS: a finger another module takes for its whole life (the floating stick, core/stick3d.ts). True = this input never
+   * sees it: it is no press, no pan and never half of a pinch, so a second finger acts while the stick is held.
+   */
+  own?(e: PointerEvent): boolean;
 }
 
 export function attachInput(canvas: HTMLElement, h: InputHooks): void {
   const pointers = new Map<number, Screen>();
+  /** Pointers owned by another module (hooks.own): ignored until they lift. */
+  const owned = new Set<number>();
   let down: { id: number; x: number; y: number; t: number; claimed: boolean; holding: boolean; panning: boolean; last: Screen } | null = null;
   /** The right mouse button is turning the room: its pointer id and last x (CSS px). */
   let turning: { id: number; x: number } | null = null;
@@ -55,6 +62,10 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
   canvas.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     canvas.setPointerCapture?.(e.pointerId);
+    if (e.button === 0 && h.own?.(e)) {
+      owned.add(e.pointerId);
+      return;
+    }
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) {
       // A second finger: the press is a pinch now (a claimed press ends first).
@@ -85,6 +96,7 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
   });
 
   canvas.addEventListener('pointermove', (e) => {
+    if (owned.has(e.pointerId)) return;
     if (turning && turning.id === e.pointerId) {
       // Buttons bit 2 = the right button; it was let go outside the window: settle.
       if ((e.buttons & 2) === 0) return endTurn();
@@ -119,6 +131,7 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     h.dragEnd();
   };
   const end = (e: PointerEvent, cancelled: boolean): void => {
+    if (owned.delete(e.pointerId)) return;
     if (turning && turning.id === e.pointerId && (cancelled || (e.buttons & 2) === 0)) return endTurn();
     pointers.delete(e.pointerId);
     if (pointers.size < 2) pinch = 0;

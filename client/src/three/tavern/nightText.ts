@@ -1,0 +1,52 @@
+// K1 slice 3 THE TAVERN NIGHT: the words of the bell and the night card (pure, tested in nightText.test.ts). No rules: the numbers come from the GameAPI.
+import type { NightCard, NightRefusal } from '@pixel-hotel/shared';
+
+/** m:ss of a time left. */
+export function clockText(ms: number): string {
+  const sec = Math.max(0, Math.ceil(ms / 1000));
+  return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+}
+
+/** Why the bell did not ring, as a toast. */
+export function bellRefusedText(reason: NightRefusal | 'away', restMs: number): string {
+  switch (reason) {
+    case 'closed':
+      return 'The tavern is shut: open it first, then ring the bell.';
+    case 'nothing':
+      return 'Nothing to order: load a tap or the food stash first.';
+    case 'rest':
+      return `The bell rests a while: ring again in ${Math.max(1, Math.ceil(restMs / 60_000))} min.`;
+    case 'running':
+      return 'The tavern night is already on!';
+    case 'away':
+      return 'Ring the bell in the tavern.';
+  }
+}
+
+/** The line under the bell button in the bar's Menu panel. */
+export function bellLine(night: { leftMs: number; lastRound: boolean } | null, restMs: number): string {
+  if (night) return night.lastRound ? `Last round! ${clockText(night.leftMs)} left.` : `Tavern night: ${clockText(night.leftMs)} left. Guests come twice as often.`;
+  if (restMs > 0) return `The bell rests: ${clockText(restMs)}.`;
+  return 'Ring the bell: 6 minutes of twice the guests, then a last round. Holding the OPEN sign rings it too.';
+}
+
+/** The night card's rows [label, value]. `seatName` = the name of the best seat's piece (null = unknown). */
+export function nightCardRows(card: NightCard, seatName: string | null): [string, string][] {
+  const rows: [string, string][] = [
+    ['Guests served', String(card.served)],
+    ['Gems', String(card.gems)],
+    ['of it tips', String(card.tips)],
+    ['of it house bonus', String(card.extra)],
+    ['Perfect pours', String(card.perfect)],
+    ['Renown', `+${card.renown}`],
+  ];
+  if (card.bestSeat) rows.push(['Best seat', `${seatName ?? 'A seat'} (${card.bestSeat.gems} gems)`]);
+  return rows;
+}
+
+/** The card's closing line: how the night ended. */
+export function nightEndText(card: NightCard): string {
+  if (card.ended === 'done') return `A fine night! ${clockText(card.playedMs)} of rush.`;
+  if (card.ended === 'closed') return `The sign went to SHUT: the night ended early after ${clockText(card.playedMs)}.`;
+  return `You left the tavern: the night ended early after ${clockText(card.playedMs)}.`;
+}
