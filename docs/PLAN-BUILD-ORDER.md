@@ -311,6 +311,17 @@ FPW6 [ ] TAVERN TIME CAPSULE: export also writes a readable card (name, rank, ro
 FPW7 [ ] NIGHT INTRUDER: one slow telegraphed cellar rat king on tavern night, shoo it for renown; worst loss one mug. S-M. Owner Q. Feed: a moment in the night.
 FPW8 [ ] OBSTACLE ROOM TIME TRIAL: start and finish plates plus checkpoints in the block world, best-time plaque, no prize. M. After block-world S3. Feed: friends race, tavern is the hub.
 
+## WAVE F-HB: HABBO MEDIA PICKS (1 Dec)
+Source: docs/RESEARCH-MEDIA-HABBO.md section 3 (snippets only; pages were blocked). All numbers and names are PROPOSALS. No chance, no wager, nothing bought.
+FH1 [ ] OUTFIT SLOTS: 4 saved looks, one-tap swap. S. L-S + L-3D avatar panel. Feeds service apron / crypt cloak / DH6 uniforms.
+FH2 [ ] LAYOUT CARD: save a room's pieces and cells, ghost it to rebuild from your own bag. S-M. L-S + L-3D build panel. After DH2.
+FH3 [ ] HOUSE CRITIC: rare named guest writes a 3-point review of your tavern, plaque only. S-M. L-S. After DH1.
+FH4 [ ] SALVAGE COUNTER: spare pieces in, fixed shown milestones out, no random. S. L-S + L-3D. Cellar bench.
+FH5 [ ] LAKE BOTTLES: 10 one-of-a-kind finds while fishing, shelf display, never tradable. S. L-S + L-3D.
+FH6 [ ] BITING HOUR: daily short bite-rate window on a sign, no streak. S. L-S. Owner check.
+FH7 [ ] HEARTH YEARS: save-age marker by the name, no login needed. S. L-S + HUD.
+FH8 [ ] STAFF-NEVER-ASKS CARD: password/off-site/report notice at first online use and in trade. S. Before wave 5.
+
 ## STANDING RULES (no build; the manager applies them)
 - WHAT IT FEEDS (FB1): every new side activity names its tavern use before it is built (already the MANAGER RULE in ROADMAP); the tester reports the tavern share of a first session (2.15). Hard gate = owner question 46.
 - Do not copy (FA, FB): prize wheels, ad spins, premium wheel, random recycler roll, wager games, decaying ownership, paid lanes, login streaks.
