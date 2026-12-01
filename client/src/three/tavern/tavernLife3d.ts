@@ -24,6 +24,7 @@ import { TavernFx3d } from './tavernFx3d.ts';
 import { serviceTags } from './tavernLooks.ts';
 import { createTavernPanels } from './tavernPanels.ts';
 import { createTavernStore } from './tavernStore.ts';
+import { setupNight3d } from './night3d.ts';
 
 export interface TavernLifeHooks {
   api: GameAPI;
@@ -42,6 +43,8 @@ export interface TavernLifeHooks {
   popups: GainPopups;
   /** The bag changed outside the store's own refresh (cask mugs in or out): the hotbar and bag redraw. Optional. */
   bagChanged?(): void;
+  /** K1 slice 3: the time left of a tavern night under the OPEN sign (null = none). Optional. */
+  nightChip?(leftMs: number | null, lastRound: boolean): void;
 }
 
 export async function setupTavernLife3d(h: TavernLifeHooks) {
@@ -71,7 +74,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     await store.refresh();
   }
 
-  const panels = createTavernPanels(h.ui, { api, store, room: roomNow, items: () => room.items, toast, serveTap: (id) => void serveTap(id), panels: h.panels });
+  // K1 slice 3 THE TAVERN NIGHT: the bell, the chip, the warm light and the night card.
+  const night = setupNight3d(h.ui, { api, store, panels: h.panels, toast, room, scene: h.scene, setChip: (ms, last) => h.nightChip?.(ms, last) });
+  const panels = createTavernPanels(h.ui, { api, store, room: roomNow, items: () => room.items, toast, serveTap: (id) => void serveTap(id), panels: h.panels, decorateMenu: night.decorateMenu });
   const pour = createPour3d(h.ui, {
     api,
     store,
@@ -104,6 +109,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   window.setInterval(() => {
     panels.tick();
     casks.tick();
+    night.tick();
     fx.setMachines(store.view, Date.now());
     looks();
   }, 1000);
@@ -203,6 +209,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         store.view = { ...store.view, serveQueue: e.queue };
         panels.sync(pour.guestId);
         break;
+      case 'night':
+        night.event(e.phase);
+        break;
       case 'say':
       case 'sip':
         break;
@@ -217,6 +226,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     panels,
     /** The keg racks: casks.cellarPlace(places.seats) is the cellar's place (main.ts registers it). */
     casks,
+    /** K1 slice 3: rings the bell (the HUD's held OPEN sign). */
+    ringBell: night.ring,
     /** Head of the guest the first-steps pointer means: one the tray can serve, else one with an open order (null = none). */
     guideGuest(): THREE.Vector3 | null {
       const ready = guestsTrayCanServe(store.view)[0];
@@ -231,6 +242,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       fx.setVisible(true);
       tags.setVisible(true);
       barLooks.setVisible(true);
+      night.enter();
       void store.refresh();
     },
     leave(): void {
@@ -240,6 +252,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       fx.setVisible(false);
       tags.setVisible(false);
       barLooks.setVisible(false);
+      night.leave();
     },
     /** The tavern's items moved: the machine marks follow. */
     itemsMoved(): void {
@@ -280,6 +293,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       fx.update(dt, t);
       tags.update(t, innerWidth, innerHeight);
       pour.update();
+      night.update(dt);
     },
   };
 }

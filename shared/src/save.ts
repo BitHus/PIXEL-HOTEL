@@ -385,6 +385,12 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   },
   // 46 -> 47 (FISH RECORDS, owner 30 Nov): Player.fishRecords (best cm and grams per fish species) starts empty; Player.biggest still counts as the best so far.
   46: (state) => state,
+  // 47 -> 48 (K1 slice 3 THE TAVERN NIGHT, owner 30 Nov Q3): TavernState.nightRestUntil = 0 (the bell can ring at once) and no night running.
+  47: (state) => {
+    if (!isObject(state) || !isObject(state.tavern)) return state;
+    const { night: _drop, ...tavern } = state.tavern;
+    return { ...state, tavern: { ...tavern, nightRestUntil: 0 } };
+  },
   // 45 -> 46 (ROOM DROPS, owner 30 Nov): rooms keep ground items (Room.drops, roomDrops.ts). Every room starts with none.
   45: (state) => {
     if (!isObject(state) || !Array.isArray(state.rooms)) return state;

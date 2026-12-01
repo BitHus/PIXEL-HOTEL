@@ -30,7 +30,7 @@ const load = (s: GameState): GameState => {
 
 describe('migration 43 -> 44 (3e food stash)', () => {
   it('SAVE_VERSION is 44; the tavern gets a serving hatch that stands well, the dishes ON the menu go into it, the others stay in the bag', () => {
-    expect(SAVE_VERSION).toBe(47);
+    expect(SAVE_VERSION).toBe(48);
     const old = save43({ roasted_turnip: 4, potato_stew: 2 }); // the start menu has roasted turnip on, stew off
     const s = load(old);
     const room = s.rooms.find((r) => r.id === s.tavern.roomId)!;

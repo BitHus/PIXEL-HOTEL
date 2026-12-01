@@ -47,6 +47,7 @@ import {
   TALK_CHANCE,
   HURRIED_SPEED_BONUS,
   REMARK_APPEAL_MIN,
+  NIGHT_SECOND_ORDER_CHANCE,
 } from './config.ts';
 import { barSpotFor, barSpotIndex, barSpots, barTopPoint, chooseSpot, freeBarSpots, type BarSpot } from './barSpots.ts';
 import { pourTip } from './pour.ts';
@@ -84,6 +85,7 @@ import {
   type TavernState,
 } from './tavern.ts';
 import { orderHouseBonus } from './houseBonus.ts';
+import { endNight, lastRound, nightInterval, stepNight } from './tavernNight.ts';
 import { seatGems } from './seatComfort.ts';
 import type { FurnitureItem, MaterialId, Point, Reaction, Rng } from './types.ts';
 
@@ -116,7 +118,9 @@ export type TavernEvent =
   /** A guest finished: coins and the empty dish lie on the table spot. */
   | { t: 'coins'; guestId: number; mess: Mess }
   /** A guest waited too long and leaves without paying. */
-  | { t: 'unhappy'; guestId: number };
+  | { t: 'unhappy'; guestId: number }
+  /** K1 slice 3: the tavern night started (the bell), reached its last round, or ended (the card is ready: TavernView.night). */
+  | { t: 'night'; phase: 'start' | 'last_round' | 'end' };
 
 /** A guest as an avatar (for drawing and walking). */
 export function guestAvatar(g: Guest, roomId: number): Avatar {
@@ -213,7 +217,9 @@ function leaveMess(state: GameState, g: Guest, seat: TavernSeat | undefined, rng
   const at = seat?.spot ?? (g.barSpot ? barTopPoint(g, g.facing, BUILD_CELL) : { x: g.x, y: g.y });
   const seatUid = g.seat?.uid ?? g.barSpot?.barUid ?? 0;
   const seatIndex = g.seat?.index ?? (g.barSpot ? barSpotIndex({ c: g.barSpot.c, r: g.barSpot.r }) : -1);
-  const mess: Mess = { id: t.nextMessId, seatUid, seatIndex, x: at.x, y: at.y, coins: g.order.coins, gems: guestTip(g, g.order.item, rng, bonusesOf(state.player)), dish: g.order.item };
+  const o = g.order;
+  const extra = (o.extra?.menu ?? 0) + (o.extra?.seat ?? 0);
+  const mess: Mess = { id: t.nextMessId, seatUid, seatIndex, x: at.x, y: at.y, coins: o.coins, gems: guestTip(g, o.item, rng, bonusesOf(state.player)), dish: o.item, ...(o.tip ? { tip: o.tip } : {}), ...(extra > 0 ? { extra } : {}), ...(o.perfect ? { perfect: true } : {}) };
   return { state: withTavern(state, { mess: [...t.mess, mess], nextMessId: t.nextMessId + 1, history: recordOrder(t.history, g.order.item, g.order.price) }), mess };
 }
 
@@ -228,7 +234,9 @@ export function deliverOrder(state: GameState, rng: Rng, guestId: number): { sta
   if (!guest || !taken) return null;
   const hold = taken.mug;
   const tip = pourTip(hold.perfect === true, guest.order?.price ?? 0);
-  const eating: Guest = { ...guest, ...(tip > 0 && guest.order ? { order: { ...guest.order, coins: guest.order.coins + tip } } : {}), phase: 'eat', waitMs: between(rng, GUEST_EAT_MIN_MS, GUEST_EAT_MAX_MS), sipInMs: between(rng, GUEST_SIP_MIN_MS, GUEST_SIP_MAX_MS) };
+  const perfect = hold.perfect === true;
+  const order = guest.order ? { ...guest.order, coins: guest.order.coins + tip, ...(tip > 0 ? { tip } : {}), ...(perfect ? { perfect: true } : {}) } : null;
+  const eating: Guest = { ...guest, order, phase: 'eat', waitMs: between(rng, GUEST_EAT_MIN_MS, GUEST_EAT_MAX_MS), sipInMs: between(rng, GUEST_SIP_MIN_MS, GUEST_SIP_MAX_MS) };
   const served = withTavern(state, { tray: taken.tray, guests: state.tavern.guests.map((g) => (g.id === guest.id ? eating : g)) });
   // SK-2: xp for every order handed over (a perfect pour adds a little).
   return { state: grantXp(served, { t: 'order', perfect: hold.perfect === true }, 0), guestId: guest.id, item: hold.item, perfect: hold.perfect === true, tip };
@@ -261,7 +269,10 @@ function comfortGemsOf(w: TavernWorld, b: Bonuses | undefined): (seat: TavernSea
 
 export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: Rng, at: number): { state: GameState; events: TavernEvent[] } {
   const events: TavernEvent[] = [];
-  let s = state;
+  // K1 slice 3: the night clock (runs only while the player is here; leaving or the closed sign ends it).
+  const nightStep = stepNight(state, dtMs, w.playerHere);
+  let s = nightStep.state;
+  if (nightStep.phase) events.push({ t: 'night', phase: nightStep.phase });
   let changed = false;
   const g = npcGrid(w.grid, guestZones(w.items, w.room));
   const seats = tavernSeats(w.items, w.room.id, kitchenZone(w.room));
@@ -287,12 +298,13 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
   // The guest timer.
   let left = s.tavern.nextGuestInMs - dtMs;
   if (left <= 0) {
-    left += guestIntervalScaled(guestIntervalMs(tavernAppeal(w.room, w.items, w.attached, bonusesOf(s.player))), bonusesOf(s.player));
+    left += nightInterval(s.tavern, guestIntervalScaled(guestIntervalMs(tavernAppeal(w.room, w.items, w.attached, bonusesOf(s.player))), bonusesOf(s.player)));
     const here = s.tavern.guests;
     // OA-14: the CLOSED sign: the timer runs, nobody comes.
     const barOn = w.barGuests ?? BAR_GUESTS_ENABLED;
     const spots = barOn ? freeBarSpots(barSpots(w.items, w.room, g), here, s.tavern.mess) : [];
-    let n = s.tavern.closed === true ? 0 : Math.min(rollGroupSize(rng), Math.min(guestMaxOf(bonusesOf(s.player)), seats.length + spots.length) - here.length);
+    // K1 slice 3: the last round of a night: no new groups.
+    let n = s.tavern.closed === true || lastRound(s.tavern) ? 0 : Math.min(rollGroupSize(rng), Math.min(guestMaxOf(bonusesOf(s.player)), seats.length + spots.length) - here.length);
     // Away: only while fewer than AWAY_ORDERS_MAX sit (or will sit) with an open order.
     if (!w.playerHere) n = Math.min(n, awayOrdersMaxOf(bonusesOf(s.player)) - here.filter((c) => c.phase !== 'eat' && c.phase !== 'leave').length);
     const freeSeats = n > 0 ? reachable(g, door, freeTavernSeats(s.tavern, seats, w.seatsTaken)) : [];
@@ -468,9 +480,14 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
         const m = leaveMess(s, c, seat, rng);
         s = m.state;
         if (m.mess) events.push({ t: 'coins', guestId: c.id, mess: m.mess });
-        sayOut(c, rng() < 0.5 ? 'thanks' : 'leave_happy', 'leave');
         changed = true;
-        c = leave(c);
+        // K1 slice 3: in a night's last round a seated guest may order once more (the rng is only used then): back to settle, a normal order.
+        if (seat && c.again !== true && lastRound(s.tavern) && rng() < NIGHT_SECOND_ORDER_CHANCE) {
+          c = { ...c, again: true, phase: 'settle', order: null, reaction: null, warned: false, waitMs: between(rng, GUEST_ORDER_AFTER_MIN_MS, GUEST_ORDER_AFTER_MAX_MS) };
+        } else {
+          sayOut(c, rng() < 0.5 ? 'thanks' : 'leave_happy', 'leave');
+          c = leave(c);
+        }
       } else {
         if (c.sipInMs <= 0) {
           events.push({ t: 'sip', guestId: c.id });
@@ -526,7 +543,8 @@ export function repathGuests(state: GameState, w: TavernWorld): GameState {
 export function catchUpTavern(state: GameState, w: TavernWorld, at: number, rng: Rng): { state: GameState; arrived: number } {
   const seats = tavernSeats(w.items, w.room.id, kitchenZone(w.room));
   const find = (c: Guest): TavernSeat | undefined => (c.seat ? seats.find((k) => seatKey(k) === seatKey(c.seat!)) : undefined);
-  let s = withTavern(returnTray(state, at) ?? state, { serveQueue: [] });
+  // K1 slice 3: offline catch-up never runs a night: a running one ends (its card shows).
+  let s = withTavern(endNight(returnTray(state, at) ?? state, 'left'), { serveQueue: [] });
   const kept: Guest[] = [];
   for (const c of state.tavern.guests) {
     const seat = find(c);

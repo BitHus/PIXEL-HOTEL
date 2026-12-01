@@ -320,6 +320,12 @@ FurnitureItem: { uid, typeId, ownerId, roomId (null = in inventory), x, y, facin
   Closed loops (shared/src/balance.ts, tests in balance.test.ts): the ingredients of a dish or brew sold pay less than the dish or the
   mugs; a catalog block bought and sold back loses gold; a pack's contents sold back are worth less than its gems at the gold-per-gem
   floor (30); a splice result sold back is worth less than its seeds plus the cell-minutes at the best crop rate (SG2: strict, tested over every pair of the general rule and every special recipe; gems per cell-minute of a splice chain stay under SPLICE_GEM_CAP times the best plain harvest; the plant cap earns at most 25% of a mixed hour).
+- TAVERN NIGHT (K1 slice 3, owner 30 Nov Q3, SAVE 48; shared/src/tavernNight.ts, config/tavernDeep.ts): the player rings the bell (Ring the bell in the
+  register's Menu panel, or holds the OPEN sign; a short tap still opens or closes). Refused while SHUT, with nothing orderable, while a night runs, or while the
+  bell rests (NIGHT_REST_MS 20 min from the start). For NIGHT_MS (6 min) guests come NIGHT_ARRIVAL_MULT (2) times as often (GUEST_MAX stays); in the last
+  NIGHT_LAST_ROUND_MS (1 min) no new groups come and a seated guest who finishes orders once more with NIGHT_SECOND_ORDER_CHANCE 0.5 (real stock, normal
+  price). The clock runs only while the player is in the tavern; leaving, the SHUT sign or an offline catch-up end it early. A NIGHT CARD shows guests
+  served, gems (tips and house bonus apart), perfect pours and the best seat, counted at collectCoins so it equals the night's ledger. NO extra money, no reward.
 - Tavern appeal: every decoration has an appeal number. tavernAppeal = min(100, sum of the appeal of placed items, decor too, copies of one
   type counting half of the one before (K1, 30 Nov; was at most 3 times), plus the appeal of the floor style and wall style (bare gives 0, the others give 4 each)).
   It sets the guest rate: a guest group every 45 s * 100 / (100 + appeal) (step 9t, unchanged).

@@ -19,6 +19,8 @@ class Audio3d {
   private stepT = 0;
   private panelWas = false;
   private reelStep = 0;
+  /** K1 slice 3: a tavern night runs: the murmur swells. */
+  private nightOn = false;
 
   /** Makes the sound (once) and listens for the first tap; call before the title. */
   start(): void {
@@ -42,7 +44,7 @@ class Audio3d {
     const before = this.place;
     this.place = kind;
     this.sound?.setMusic(musicFor3d(kind));
-    this.sound?.setAmbience(kind === 'shop' ? 'tavern' : null, Math.min(1, (this.guests?.size ?? 0) / 6));
+    this.sound?.setAmbience(kind === 'shop' ? 'tavern' : null, this.crowd());
     if (before !== null && before !== 'title') this.sfx('door');
   }
 
@@ -68,8 +70,21 @@ class Audio3d {
     if (s) this.sfx(s);
     if (e.t === 'guests') {
       this.guests = new Set(e.guests.map((g) => g.id));
-      if (this.place === 'shop') this.sound?.setAmbience('tavern', Math.min(1, this.guests.size / 6));
+      if (this.place === 'shop') this.sound?.setAmbience('tavern', this.crowd());
     }
+  }
+
+  /** The murmur level: the guests, plus a swell while a tavern night runs. */
+  private crowd(): number {
+    return Math.min(1, (this.guests?.size ?? 0) / 6 + (this.nightOn ? 0.4 : 0));
+  }
+
+  /** K1 slice 3 THE TAVERN NIGHT: 'start' rings the bell and swells the murmur, 'last_round' a two-note call, 'end' lets it settle. */
+  night(phase: 'start' | 'last_round' | 'end'): void {
+    this.nightOn = phase !== 'end';
+    if (phase === 'start') this.tune([[1047, 180], [784, 180], [1047, 320]]);
+    if (phase === 'last_round') this.tune([[880, 200], [659, 360]]);
+    if (this.place === 'shop') this.sound?.setAmbience('tavern', this.crowd());
   }
 
   /** A block result (blockPlay3d). */

@@ -144,6 +144,7 @@ async function start(): Promise<void> {
       return api.pickupFilter;
     },
     toggleOpen: () => api.setTavernOpen(!tavern.store.view.open).then(async (open) => (await tavern.store.refresh(), open)),
+    ringBell: () => tavern.ringBell(),
     worlds: () => panels.toggle('travel'),
     catalog: () => panels.toggle('catalog'),
     avatar: () => panels.toggle('avatar'),
@@ -176,6 +177,7 @@ async function start(): Promise<void> {
     popups,
     // Keg racks (tavern/casks3d.ts): mugs moved into or out of a cask change the bag.
     bagChanged: () => void invRef?.refresh(),
+    nightChip: (ms, last) => hud.setNight(ms, last),
   });
   hud.setOpen(tavern.store.view.open);
 

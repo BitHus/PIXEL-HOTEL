@@ -12,6 +12,7 @@ import type { RoomLevel } from './config.ts';
 import type { NewPlayerChoice } from './newPlayer.ts';
 import type { Avatar, AvatarLook } from './avatar.ts';
 import type { Room } from './room.ts';
+import type { NightCard, NightRefusal } from './tavernNight.ts';
 import type { DropProblem, RoomDrop } from './roomDrops.ts';
 import type { ActiveEmote } from './emotes.ts';
 import type { UseResult } from './itemUse.ts';
@@ -126,6 +127,12 @@ export interface TavernView {
   introSeen: boolean;
   /** OA-14: the OPEN sign (false = closed: no new guests). */
   open: boolean;
+  /** K1 slice 3: the running tavern night (ms left, in the last round), or null. */
+  night: { leftMs: number; lastRound: boolean } | null;
+  /** K1 slice 3: the card of a night that is over and not yet closed, or null. */
+  nightCard: NightCard | null;
+  /** K1 slice 3: ms until the bell may ring again (0 = now). */
+  nightRestMs: number;
 }
 
 /** One row of the Menu panel: a drink or dish the player owns or has set, with its menu choice and the last prices paid. */
@@ -457,6 +464,13 @@ export interface GameAPI {
   /** Puts a drink or dish on or off the menu and / or sets its price (whole gold). The new rows, or null = refused. */
   /** OA-14: flips the OPEN / CLOSED sign of the tavern (closed = no new guests, the ones inside finish). Returns the new state (true = open). */
   setTavernOpen(open: boolean): Promise<boolean>;
+  /**
+   * K1 slice 3 THE TAVERN NIGHT: rings the bell (in the tavern only): a 6-minute rush, a last round, a night card. No extra money.
+   * Refused: 'closed' (the sign), 'nothing' (nothing orderable), 'rest' (restMs left), 'running', 'away' (not in the tavern).
+   */
+  ringBell(): Promise<{ ok: true } | { ok: false; reason: NightRefusal | 'away'; restMs: number }>;
+  /** K1 slice 3: the player closed the night card (the ended night is forgotten). */
+  closeNightCard(): Promise<void>;
   setMenuEntry(id: string, change: { on?: boolean; price?: number }): Promise<MenuRowView[] | null>;
   /** Step T1: moves qty mugs of one drink from the bag onto a tap (a whole number from 1; the tap holds at most TAP_CAP of ONE drink). False = refused. */
   loadTap(standUid: number, slot: number, drink: DrinkId, qty: number): Promise<boolean>;

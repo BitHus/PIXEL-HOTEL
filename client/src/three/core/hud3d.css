@@ -398,3 +398,64 @@ body.in-mine3d #ui .first-ten.compact.ui-panel {
     left: calc(8px + env(safe-area-inset-left)); right: auto; width: max-content; max-width: min(280px, calc(100vw - 80px)); padding: 4px 8px;
   }
 }
+
+/* K1 slice 3 THE TAVERN NIGHT: the time left, frameless outline text hanging just left of the OPEN sign (clear of the guide card and the panels' tabs; fits 360 px). */
+#ui .hud3d-signwrap {
+  position: relative;
+  display: inline-flex;
+  pointer-events: none;
+}
+
+#ui .hud3d-signwrap[hidden] {
+  display: none;
+}
+
+#ui .hud3d-night {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 2px);
+  transform: translateY(-50%);
+  white-space: nowrap;
+  font-family: var(--font), sans-serif;
+  font-size: 16px;
+  color: #fee761;
+  text-shadow: -1px -1px 0 #181425, 1px -1px 0 #181425, -1px 1px 0 #181425, 1px 1px 0 #181425;
+  pointer-events: none;
+}
+
+#ui .hud3d-night[hidden] {
+  display: none;
+}
+
+#ui .hud3d-night.last {
+  color: #f77622;
+}
+
+/* K1 slice 3: the bell row in the bar's Menu panel and the night card's rows (fits 360 px). */
+#ui .night-bell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 6px;
+}
+
+#ui .night-bell .night-bell-line {
+  flex: 1;
+  min-width: 0;
+}
+
+#ui .night-card .night-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 2px;
+}
+
+#ui .night-card .night-k.sub {
+  padding-left: 16px;
+  opacity: 0.8;
+}
+
+#ui .night-card .night-v {
+  color: #fee761;
+}

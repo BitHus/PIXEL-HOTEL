@@ -39,6 +39,8 @@ export interface TavernPanelHooks {
   serveTap(guestId: number): void;
   /** The page's one set of panels (one open at a time). */
   panels: Panels;
+  /** K1 slice 3: adds the bell row to the bar's Menu panel (night3d.ts). Optional. */
+  decorateMenu?(panel: HTMLElement): void;
 }
 
 export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): TavernPanels {
@@ -122,6 +124,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   const drawMenu = (): void => {
     menu.update(openOrders(), menuRows, store.view.serveQueue, store.view.taps);
     showVarietyLine(menu.el, menuRows);
+    h.decorateMenu?.(menu.el);
   };
   const refreshMenu = async (): Promise<void> => {
     menuRows = await api.getMenu();

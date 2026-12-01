@@ -30,6 +30,14 @@ import {
   setMenu,
   setTavernOpen,
   tavernOpen,
+  startNight,
+  menuOffers,
+  nightActive,
+  lastRound,
+  nightCard,
+  nightRestLeft,
+  dismissNightCard,
+  type NightRefusal,
   collectCook,
   startCook,
   openOrders,
@@ -109,7 +117,7 @@ export const tavernApi = {
   async getTavern(h: LocalGameAPI): Promise<TavernView> {
     const t = h.state.tavern;
     const room = h.roomById(t.roomId);
-    return structuredClone({ roomId: t.roomId, workRooms: tavernWorkRoomIds(h.state), ...(h.state.player.cellarRoomId !== undefined ? { cellarRoomId: h.state.player.cellarRoomId } : {}), guests: t.guests, mess: t.mess, serveQueue: t.serveQueue, tray: t.tray, brews: t.brews, cooks: t.cooks, taps: t.taps, stash: t.stash, lastLoaded: t.lastLoaded ?? {}, lowStock: lowStockMarks(h.state), casks: t.casks, caskCaps: Object.fromEntries(h.state.items.filter((i) => getFurnitureType(i.typeId).casks === true).map((i) => [i.uid, rackTierCap(h.state, i.uid)])), appeal: room ? tavernAppeal(room, h.state.items, attachedRooms(h.state)) : 0, at: h.now(), introSeen: t.introSeen, open: tavernOpen(t) });
+    return structuredClone({ roomId: t.roomId, workRooms: tavernWorkRoomIds(h.state), ...(h.state.player.cellarRoomId !== undefined ? { cellarRoomId: h.state.player.cellarRoomId } : {}), guests: t.guests, mess: t.mess, serveQueue: t.serveQueue, tray: t.tray, brews: t.brews, cooks: t.cooks, taps: t.taps, stash: t.stash, lastLoaded: t.lastLoaded ?? {}, lowStock: lowStockMarks(h.state), casks: t.casks, caskCaps: Object.fromEntries(h.state.items.filter((i) => getFurnitureType(i.typeId).casks === true).map((i) => [i.uid, rackTierCap(h.state, i.uid)])), appeal: room ? tavernAppeal(room, h.state.items, attachedRooms(h.state)) : 0, at: h.now(), introSeen: t.introSeen, open: tavernOpen(t), night: nightActive(t) ? { leftMs: t.night!.leftMs, lastRound: lastRound(t) } : null, nightCard: nightCard(t), nightRestMs: nightRestLeft(t, h.now()) });
   },
 
   /** What a guest step needs: the room, its items, the nav grid (rebuilt when the furniture changes) and the seats the player holds. */
@@ -219,6 +227,23 @@ export const tavernApi = {
   async setTavernOpen(h: LocalGameAPI, open: boolean): Promise<boolean> {
     h.commit(setTavernOpen(h.state, open));
     return tavernOpen(h.state.tavern);
+  },
+
+  /** K1 slice 3: rings the bell (tavernNight.ts startNight); the 'night' start event tells the client. */
+  async ringBell(h: LocalGameAPI): Promise<{ ok: true } | { ok: false; reason: NightRefusal | 'away'; restMs: number }> {
+    const now = h.now();
+    const restMs = nightRestLeft(h.state.tavern, now);
+    if (!h.inTavern()) return { ok: false, reason: 'away', restMs };
+    const r = startNight(h.state, now, menuOffers(h.state).length);
+    if ('refused' in r) return { ok: false, reason: r.refused, restMs };
+    h.commit(r.state);
+    h.emitTavern({ t: 'night', phase: 'start' });
+    return { ok: true };
+  },
+
+  async closeNightCard(h: LocalGameAPI): Promise<void> {
+    const next = dismissNightCard(h.state);
+    if (next !== h.state) h.commit(next);
   },
 
   async markTavernIntroSeen(h: LocalGameAPI): Promise<void> {

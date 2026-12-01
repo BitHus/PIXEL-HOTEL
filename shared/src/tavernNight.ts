@@ -1,0 +1,154 @@
+// K1 slice 3 THE TAVERN NIGHT (docs/PLAN-TAVERN-DEEP.md slice 3; owner 30 Nov Q3 = the recommendation). Pure: time is passed in.
+//
+// The player rings the bell (ringBell, or holds the OPEN sign): for NIGHT_MS guests come NIGHT_ARRIVAL_MULT times as often (guests.ts),
+// in the final NIGHT_LAST_ROUND_MS no new groups come and a table guest who finishes may order once more (guests.ts, real stock, normal prices).
+// At the end a NIGHT CARD sums up what the guests who PAID during the night left (counted in tavern.ts collectCoins, so the card's gems equal the
+// ledger's 'tavern' entries of the night). NO extra money and no card reward (owner). The clock runs only while the player is in the tavern;
+// leaving the tavern, closing the sign or an offline catch-up ends the night early (the card still shows). The bell rests NIGHT_REST_MS from the start.
+
+import { NIGHT_ARRIVAL_MULT, NIGHT_LAST_ROUND_MS, NIGHT_MS, NIGHT_REST_MS } from './config.ts';
+import type { GameState } from './gameState.ts';
+import type { TavernState } from './tavern.ts';
+
+/** Why a night ended: its time ran out, the player left the tavern (or the game was away), or the sign was closed. */
+export type NightEnd = 'done' | 'left' | 'closed';
+
+export interface TavernNight {
+  /** When the bell rang (ms). */
+  startedAt: number;
+  /** ms of the night still to run (counts only while the player is in the tavern). */
+  leftMs: number;
+  /** Guests who paid during the night. */
+  served: number;
+  /** Every gem they left (coins + gem tips), the same sum as the night's 'tavern' ledger entries. */
+  gems: number;
+  /** Of those: perfect-pour tips and gem tips. */
+  tips: number;
+  /** Of those: the house bonus (menu variety + seat comfort, K1 slices 1 + 2). */
+  extra: number;
+  /** Orders that were a perfect pour. */
+  perfect: number;
+  /** Gems per seat ('uid:index' of the seat, or of the bar piece for a bar guest). */
+  seats: Record<string, number>;
+  /** The seat that earned the most (first to reach it wins a tie), or null. */
+  bestSeat: { uid: number; index: number; gems: number } | null;
+  /** Set once the night is over: the card shows until the player closes it (dismissNightCard). */
+  ended?: NightEnd;
+}
+
+/** The arrival multiplier (a config of 0 or less never divides by zero). */
+const arrivalMult = (): number => (NIGHT_ARRIVAL_MULT > 0 ? NIGHT_ARRIVAL_MULT : 1);
+
+export type NightRefusal = 'closed' | 'nothing' | 'rest' | 'running';
+
+/** True while a night runs (rung and not over). */
+export function nightActive(t: Pick<TavernState, 'night'>): boolean {
+  return t.night !== undefined && t.night.ended === undefined;
+}
+
+/** True in the last round of a running night. */
+export function lastRound(t: Pick<TavernState, 'night'>): boolean {
+  return nightActive(t) && t.night!.leftMs <= NIGHT_LAST_ROUND_MS;
+}
+
+/** ms until the bell may ring again (0 = now). */
+export function nightRestLeft(t: Pick<TavernState, 'nightRestUntil'>, at: number): number {
+  return Math.max(0, (t.nightRestUntil ?? 0) - at);
+}
+
+/**
+ * Rings the bell: a night starts at `at`. Refused when the tavern is closed, nothing can be ordered (`orderable` = menuOffers(state).length,
+ * passed in so this file needs no menu rules), the bell still rests, or a night runs. The wait for the next guests is divided by
+ * NIGHT_ARRIVAL_MULT at once, so the rush starts with the bell. An old card that was not closed is replaced.
+ */
+export function startNight(state: GameState, at: number, orderable: number): { state: GameState } | { refused: NightRefusal } {
+  const t = state.tavern;
+  if (nightActive(t)) return { refused: 'running' };
+  if (t.closed === true) return { refused: 'closed' };
+  if (orderable <= 0) return { refused: 'nothing' };
+  if (nightRestLeft(t, at) > 0) return { refused: 'rest' };
+  const night: TavernNight = { startedAt: at, leftMs: NIGHT_MS, served: 0, gems: 0, tips: 0, extra: 0, perfect: 0, seats: {}, bestSeat: null };
+  return { state: { ...state, tavern: { ...t, night, nightRestUntil: at + NIGHT_REST_MS, nextGuestInMs: t.nextGuestInMs / arrivalMult() } } };
+}
+
+
+/** The arrival interval during a night (divided by NIGHT_ARRIVAL_MULT), else unchanged. */
+export function nightInterval(t: Pick<TavernState, 'night'>, intervalMs: number): number {
+  return nightActive(t) ? intervalMs / arrivalMult() : intervalMs;
+}
+
+/** Ends a running night now (no-op without one). */
+export function endNight(state: GameState, why: NightEnd): GameState {
+  if (!nightActive(state.tavern)) return state;
+  return { ...state, tavern: { ...state.tavern, night: { ...state.tavern.night!, ended: why } } };
+}
+
+/** The phase change a night step made (for the 'night' event), or null. */
+export type NightPhase = 'last_round' | 'end';
+
+/**
+ * Advances a running night by dtMs. Away from the tavern or with the sign closed it ends at once ('left' / 'closed'); else the clock runs and
+ * the night ends when it reaches 0. Returns the phase it entered (last round, end), or null.
+ */
+export function stepNight(state: GameState, dtMs: number, playerHere: boolean): { state: GameState; phase: NightPhase | null } {
+  const t = state.tavern;
+  if (!nightActive(t)) return { state, phase: null };
+  if (t.closed === true) return { state: endNight(state, 'closed'), phase: 'end' };
+  if (!playerHere) return { state: endNight(state, 'left'), phase: 'end' };
+  const before = t.night!.leftMs;
+  const leftMs = Math.max(0, before - dtMs);
+  const night: TavernNight = leftMs <= 0 ? { ...t.night!, leftMs: 0, ended: 'done' } : { ...t.night!, leftMs };
+  const phase: NightPhase | null = leftMs <= 0 ? 'end' : before > NIGHT_LAST_ROUND_MS && leftMs <= NIGHT_LAST_ROUND_MS ? 'last_round' : null;
+  return { state: { ...state, tavern: { ...t, night } }, phase };
+}
+
+/** What one paid guest adds to a running night (tavern.ts collectCoins calls it). */
+export interface NightSale {
+  seatUid: number;
+  seatIndex: number;
+  /** All gems taken: coins + gem tip. */
+  gems: number;
+  /** Perfect-pour tip + gem tip. */
+  tips: number;
+  /** House bonus. */
+  extra: number;
+  perfect: boolean;
+}
+
+export function addNightSale(t: TavernState, sale: NightSale): TavernState {
+  if (!nightActive(t)) return t;
+  const n = t.night!;
+  const key = `${sale.seatUid}:${sale.seatIndex}`;
+  const seatGems = (n.seats[key] ?? 0) + sale.gems;
+  const bestSeat = n.bestSeat === null || seatGems > n.bestSeat.gems ? { uid: sale.seatUid, index: sale.seatIndex, gems: seatGems } : n.bestSeat;
+  return {
+    ...t,
+    night: { ...n, served: n.served + 1, gems: n.gems + sale.gems, tips: n.tips + sale.tips, extra: n.extra + sale.extra, perfect: n.perfect + (sale.perfect ? 1 : 0), seats: { ...n.seats, [key]: seatGems }, bestSeat },
+  };
+}
+
+/** The night card: shown once a night is over (null while it runs or without one). `playedMs` = how long it ran. */
+export interface NightCard {
+  served: number;
+  gems: number;
+  tips: number;
+  extra: number;
+  perfect: number;
+  bestSeat: { uid: number; index: number; gems: number } | null;
+  playedMs: number;
+  ended: NightEnd;
+}
+
+export function nightCard(t: Pick<TavernState, 'night'>): NightCard | null {
+  const n = t.night;
+  if (!n || n.ended === undefined) return null;
+  return { served: n.served, gems: n.gems, tips: n.tips, extra: n.extra, perfect: n.perfect, bestSeat: n.bestSeat, playedMs: NIGHT_MS - n.leftMs, ended: n.ended };
+}
+
+/** The player closed the card: the ended night is forgotten (a running night stays). */
+export function dismissNightCard(state: GameState): GameState {
+  const t = state.tavern;
+  if (!t.night || t.night.ended === undefined) return state;
+  const { night: _drop, ...rest } = t;
+  return { ...state, tavern: rest };
+}

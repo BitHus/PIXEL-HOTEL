@@ -31,3 +31,16 @@ export const APPEAL_FULL_COPIES = 1;
 export const HOUSE_BONUS_ASSUMED = { new: 1, level3: 3, level8: 4 } as const;
 /** balance.ts: the best case raw house bonus (full variety + a Lovely seat) the gates must also pass. */
 export const HOUSE_BONUS_BEST = MENU_BREADTH_MAX + COMFORT_GEMS[COMFORT_GEMS.length - 1]!;
+
+// K1 slice 3 THE TAVERN NIGHT (docs/PLAN-TAVERN-DEEP.md slice 3, PLAN-NEXT-SLICES 1; owner 30 Nov Q3 = the recommendation: 6 min, x2, 20 min rest,
+// NO extra money and no card reward). tavernNight.ts. All numbers tunable.
+/** How long a night (the rush) lasts, ms. The clock runs only while the player is in the tavern. */
+export const NIGHT_MS = 360_000;
+/** The final part of the night: "Last round!", no new groups, finishing guests may order once more. */
+export const NIGHT_LAST_ROUND_MS = 60_000;
+/** Guests come this many times as often during a night (the arrival interval is divided by it). GUEST_MAX stays. */
+export const NIGHT_ARRIVAL_MULT = 2;
+/** The bell rests this long after a night STARTS before it can be rung again (20 min). */
+export const NIGHT_REST_MS = 1_200_000;
+/** In the last round a table guest who finishes orders once more with this chance (real stock, normal prices). */
+export const NIGHT_SECOND_ORDER_CHANCE = 0.5;
