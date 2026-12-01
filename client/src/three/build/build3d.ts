@@ -16,6 +16,8 @@ import { screenRectOf, type RoomView3d } from '../room/roomView.ts';
 import { wallCentreFromHit, bandOf } from '../room/itemPose.ts';
 import { Grid3d } from './grid3d.ts';
 import { Placer3d } from './placer3d.ts';
+import { SeatGlow3d } from '../tavern/seatGlow3d.ts';
+import { glowSeats } from '../tavern/seatGlowPlan.ts';
 import { SelectMark3d } from './selectMark3d.ts';
 import './build3d.css';
 
@@ -48,6 +50,7 @@ export function setupBuild3d(h: Build3dHooks) {
   let all: FurnitureItem[] = [];
   const grid = new Grid3d(h.scene);
   const mark = new SelectMark3d(h.scene);
+  const glow = new SeatGlow3d(h.scene);
   grid.setRoom(view.room);
 
   const apply = (next: ItemsResult): boolean => {
@@ -68,6 +71,8 @@ export function setupBuild3d(h: Build3dHooks) {
     changed: () => {
       view.setHidden(placer.hiddenUids());
       syncAids();
+      // K1 seat comfort: while a decor ghost is placed in the tavern, the seats it would make comfier glow.
+      glow.set(glowSeats(view.room, all, placer.ghostItem(), placer.moving ? placer.uid : null));
     },
   });
 
@@ -261,6 +266,7 @@ export function setupBuild3d(h: Build3dHooks) {
     /** Every frame: the bars follow the ghost or the selected item. */
     update() {
       const ghost = placer.object;
+      glow.update(performance.now() / 1000);
       placeBar.update(ghost ? screenRectOf(ghost, h.toScreen) : null, placer.valid);
       const sel = menu.uid === null ? undefined : view.model(menu.uid);
       menu.follow(sel ? screenRectOf(sel, h.toScreen) : null);

@@ -1499,6 +1499,14 @@
   margin-left: 2px;
 }
 
+.gain-chip .gain-note {
+  margin-left: 4px;
+  font-size: 0.8em;
+  color: var(--butter);
+  opacity: 0.9;
+  white-space: nowrap;
+}
+
 /* Catalog: the purse strip, sort chips, rank-coloured picture wells, the short and own captions. */
 .purse-strip {
   display: flex;

@@ -20,8 +20,8 @@ interface Shown {
 }
 
 export interface GainPopups {
-  /** Queues a gains list. Ignored when popups are off or the page is hidden. */
-  show(gains: GainList): void;
+  /** Queues a gains list. Ignored when popups are off or the page is hidden. `note` (e.g. "(+2 menu)") is added after the money chip's amount. */
+  show(gains: GainList, note?: string): void;
   setEnabled(on: boolean): void;
   /** True while popups are switched on (Settings). */
   enabled(): boolean;
@@ -72,6 +72,8 @@ export function createGainPopups(parent: HTMLElement, enabled: boolean): GainPop
   parent.appendChild(layer);
   let on = enabled;
   let queue: Gain[] = [];
+  /** A note shown beside a queued money chip (the pay split, e.g. "(+2 menu)"). */
+  const notes = new WeakMap<Gain, string>();
   let shown: Shown[] = [];
   /** A find burst waits for the next update(), which knows where the head is. */
   let pendingBurst: Rank | null = null;
@@ -81,13 +83,15 @@ export function createGainPopups(parent: HTMLElement, enabled: boolean): GainPop
       const g = queue.shift()!;
       const node = gainChip(g);
       node.classList.add('gain-popup');
+      const note = notes.get(g);
+      if (note) node.append(el('span', 'gain-note', note));
       layer.appendChild(node);
       shown.push({ node, born: now });
     }
   };
 
   return {
-    show(gains) {
+    show(gains, note) {
       if (document.hidden) return;
       const items = gains.filter((g) => g.count > 0 && g.itemId !== GEMS_GAIN_ID && g.itemId !== GOLD_GAIN_ID);
       const rankIx = (r: Rank): number => RANKS.indexOf(r);
@@ -96,7 +100,10 @@ export function createGainPopups(parent: HTMLElement, enabled: boolean): GainPop
       const burst = findMoment(top);
       if (burst) pendingBurst = burst;
       if (!on) return;
-      queue.push(...gains.filter((g) => g.count > 0));
+      const added = gains.filter((g) => g.count > 0);
+      const money = note ? added.find((g) => g.itemId === GEMS_GAIN_ID) : undefined;
+      if (money && note) notes.set(money, note);
+      queue.push(...added);
       // BIG FIND banner for a legendary find, rate limited, never blocks input.
       const best = items.find((g) => isBigFind(g.rank));
       const bn = best ? gainName(best.itemId) : null;

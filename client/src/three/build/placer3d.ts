@@ -91,6 +91,13 @@ export class Placer3d {
   get center(): Point | null {
     return this.session?.center ?? null;
   }
+  /** The ghost as a placed item (for rules that read the room with it, e.g. seat comfort), or null when none or it does not fit. */
+  ghostItem(): FurnitureItem | null {
+    const s = this.session;
+    const p = this.plan;
+    if (!s || !p?.ok) return null;
+    return { uid: -1, typeId: s.typeId, ownerId: 0, roomId: this.h.room().id, x: p.x, y: p.y, facing: p.facing, onItemUid: p.onItemUid };
+  }
   /** The ghost (for its screen rectangle), or null. */
   get object(): THREE.Object3D | null {
     return this.session ? this.group : null;

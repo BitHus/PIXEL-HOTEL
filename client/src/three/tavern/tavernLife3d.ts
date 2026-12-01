@@ -18,6 +18,7 @@ import { seatHeight } from './guestPose.ts';
 import { GuestViews3d } from './guests3d.ts';
 import { setupCasks3d } from './casks3d.ts';
 import { createPour3d } from './pour3d.ts';
+import { PayNoteMemo } from './payNote3d.ts';
 import { ServiceTags3d } from './serviceTags3d.ts';
 import { TavernFx3d } from './tavernFx3d.ts';
 import { serviceTags } from './tavernLooks.ts';
@@ -47,6 +48,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const { api, me, room, toast } = h;
   const store = await createTavernStore(api);
   const guests = new GuestViews3d(h.scene);
+  const payNotes = new PayNoteMemo();
   guests.seatY = (uid) => seatHeight(room.items.find((i) => i.uid === uid)?.typeId);
   const fx = new TavernFx3d(h.scene, room);
   const roomNow = (): Room => room.room;
@@ -85,6 +87,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const casks = setupCasks3d({ api, ui: h.ui, panels: h.panels, store, toast, popups: h.popups, room, me, bagChanged: () => h.bagChanged?.() });
 
   const redraw = (): void => {
+    payNotes.observe(store.view.guests);
     guests.sync(store.view.guests);
     me.setTray(store.view.tray.map((m) => m.item));
     fx.setMachines(store.view, Date.now());
@@ -154,6 +157,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     switch (e.t) {
       case 'guests':
         store.view = { ...store.view, guests: e.guests };
+        payNotes.observe(e.guests);
         guests.sync(e.guests);
         void store.refresh();
         break;
@@ -192,7 +196,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         break;
       case 'collected':
         fx.coinsAt(e.spot);
-        h.popups.show(e.gains);
+        h.popups.show(e.gains, payNotes.take(e.spot));
         void store.refresh();
         break;
       case 'queue':
