@@ -41,10 +41,11 @@ function mainColour(g: THREE.Object3D): string | null {
 /** The floor-standing pieces R6 applies to: not wall items, not small things on a surface. */
 const floorPieces = FURNITURE_TYPES.filter((t) => !t.wall && !t.onSurface);
 
-/** Furniture whose main colour does not stand one ramp step over the tavern floor today (STYLE-GUIDE-FIVE section 8). Recolour = remove from this list. */
+/** Furniture whose main colour does not stand one ramp step over the tavern floor (STYLE-GUIDE-FIVE section 8; 27 of 29 recoloured 1 Dec). Recolour = remove from this list. */
 const KNOWN_FAIL = new Set<string>([
-  'sofa', 'table', 'bookshelf', 'bed', 'counter', 'counter_ext', 'bar', 'display_case', 'coffin_table', 'mimic_chest', 'bar_stool', 'round_table', 'keg_rack', 'pantry', 'serving_hatch', 'farm_barrel', 'twin_lanterns', 'plank_bench', 'plank_table', 'lantern_post', 'barrel_table', 'weapon_rack', 'anvil', 'banner_stand', 'wine_rack', 'hunters_table', 'lord_chair', 'feast_table', 'bard_stool',
-  // 1 Dec: the new stair set; the furniture-lift worker decides these (blue runner = the one cool accent on purpose).
+  'coffin_table', // crypt piece: night + plum is its whole look (dark by design)
+  'twin_lanterns', // candy-gloss plum jelly lanterns: the plum is the toy look
+  // 1 Dec: the new stair set; blue runner = the one cool accent on purpose, step block still walnut.
   'stair_runner', 'step_block',
 ]);
 
