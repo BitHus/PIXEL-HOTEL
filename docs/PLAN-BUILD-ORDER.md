@@ -81,8 +81,12 @@ This file is the ORDER. ROADMAP.md stays the list of record: each item here name
 2.12 [ ] MIDWINTER LIGHTS, THIN (ROADMAP EVENTS 3; owner Q25 = thin version) + FESTIVAL FOOD STAYS (FB4) + GUESTS DRESS UP light (FB5). DATE-BOUND: starts 15 Dec. Impact: the first festival players see. M. L-S (quests/event data) + L-ART (lantern decor, 1-2 festive guest layers). Sonnet. Owner question 41.
   - Do: lantern decor, 1 recipe sold for ordinary gems that stays after the event, 1 keepsake, an off switch; some guests wear a festive layer. Skip if 2.2-2.8 are not done by 8 Dec (then wait a year, as Q25 said).
 2.13 [ ] TAVERN FUN ALREADY DECIDED (ROADMAP K1 line 52, owner Q30 yes): Riddle Orders (1 in 8 guests, +25% tip), then The Whole Round. M each. L-S, Sonnet. Owner: decided.
-2.14 [ ] K1 LEFTOVERS (ROADMAP K1 lines 45, 47, 51): build-mode seat line in 3D, off-screen tag edge, 12-guest phone check. S each. L-3D, Sonnet. Owner Q36 (commission caps) still open.
+2.14 [~] (1 Dec cloud: build-mode seat line (main) + off-screen tag edge chips + compact renown cards DONE; left: 12-guest phone check) K1 LEFTOVERS (ROADMAP K1 lines 45, 47, 51): build-mode seat line in 3D, off-screen tag edge, 12-guest phone check. S each. L-3D, Sonnet. Owner Q36 (commission caps) still open.
 2.15 [ ] TESTER RUN "FIRST 10 MINUTES" after 2.2-2.5: time to first pour (target about 3 min), nothing optional covering the room (FB10), order-marker / chip / tap colour match per drink after AU1 (FB9), share of time in the tavern (FB1). L-T, Sonnet.
+
+2.16 [ ] OWNER 1 Dec FUN: F1 Tavern Claw (after Q49-50), F2 Mug Tower + Barrel Bowling, F3 minigame board (docs/PLAN-FUN-MINIGAMES.md). M / S-M. L-S + L-3D.
+2.17 [ ] OWNER 1 Dec BLOCK FEEL quick wins in rooms: B2-lite exact ghost incl. stairs, B5 block voices + pitch + crack stages (= 2.6) (docs/PLAN-BLOCKS-CUBIC.md). S-M. L-3D.
+2.18 [ ] OWNER 1 Dec BLOCK WORLD: B1 realm on the save, B3 hop/jump, B4 fade, B6 shapes + toy blocks, B7 tavern building (after Q52). L. L-S + L-3D, Opus for B1.
 
 ## WAVE 3: DEPTH (after wave 2; inside: crypt, mine, lake, day 2)
 Crypt
@@ -108,7 +112,7 @@ Day 2 and festivals
 3.13 [ ] OLD HANDS' GUIDE PAGE (FB12). Optional pinned-guide page for systems added after a player started; no reward. S-M. L-S (guideV2) + L-3D. Owner: no.
 Block world and items (already decided, ROADMAP K2)
 3.14 [ ] Storage chests 12/24/48 + seed drawer (Q29 yes), BEFORE item counts grow. M, save bump. L-S.
-3.15 [ ] ITEM CARD (ROADMAP K2 line 75, IT 7) opened from every listing (FA5). Checked: no itemCard in client/ or shared/ (grep). M then S. L-3D + L-S for "made from / used in" data helper.
+3.15 [x] (1 Dec cloud: bag item card with made from / used in / found in, client/src/ui/itemCard.ts + itemLinks.ts) ITEM CARD (ROADMAP K2 line 75, IT 7) opened from every listing (FA5). Checked: no itemCard in client/ or shared/ (grep). M then S. L-3D + L-S for "made from / used in" data helper.
 3.16 [ ] KEEP MARK (FA8): FIRST a one-hour check which bulk actions can eat a rare stack (fill, splice, hand-in, melt-down); build only if one can. Checked: no keep/lock rule in shared/src. S check, S-M build + save bump. L-S. Owner question 45.
 3.17 [ ] Blocks that do things (Q28 yes), showcase pieces, block shapes, basic terrain grow time (owner numbers): ROADMAP K2 lines 67-75, unchanged order.
 3.18 [ ] GP2 Pinned Wish, Patron Tales (ROADMAP K1 line 52); K3 rune gate, kitchen buffs. Unchanged; after 3.1-3.6.

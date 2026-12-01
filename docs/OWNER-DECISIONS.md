@@ -72,3 +72,11 @@ Onduidelijk: "candy-meubelwaarden" (WORKERS-RESUME OWNER OPEN) staat nergens uit
 46. "Wat het voedt" als harde regel: geen nieuwe zij-activiteit zonder benoemd nut voor de taverne, en de tester meet hoeveel tijd een nieuwe speler in de taverne zit? AANRADER: ja. Bron: RESEARCH-FIVE-GAPS-B 1.
 47. Geen-kansprijzen-regel in CLAUDE.md 13 zetten voor latere spelers-evenementen (vaardigheid, jury of hetzelfde cadeau voor iedereen; geen inleg)? AANRADER: ja. Bron: RESEARCH-FIVE-GAPS-B 15.
 48. Bezoek (later, server): kamers standaard prive; open / deurbel / dicht; dichte kamers nooit in lijsten; bezoekers kunnen NOOIT iets uit kisten, taps, voorraad, fornuis of vaten halen, wat hun bouwrecht ook is? AANRADER: ja. Bron: RESEARCH-FIVE-GAPS-A 10, -B 14.
+
+## I. NIEUW (1 dec avond, owner: "leuke dingen zoals een grijpmachine" en "blokken meer als Cubic Castles"; open)
+49. Grijpmachine (docs/PLAN-FUN-MINIGAMES.md): een beurt kost TAVERNEMUNTJES die je verdient (nachtkaart, opdrachten, renown-rangen) + 3 gratis beurten per dag, NOOIT gems? AANRADER: ja (vaardigheid, geen gokken; vaste regel CLAUDE.md 13).
+50. Grijpmachine-prijzen = alleen schattige decor (knuffels, mini-mokken, vlaggetjes, speelgoedblokken), met rang, zichtbaar voordat je speelt, geen gems of uitrusting? AANRADER: ja.
+51. Daarna ook Mokkentoren en Tonnenbowlen (alleen score) als kleine spelletjes? AANRADER: ja.
+52. Blokken krijgen een eigen vrije blokkenwereld (je realm, zoals /voxel.html maar opgeslagen en in het spel): op elke kant plaatsen, hoger dan 3, lopen en hoppen op blokken, een springknop; taverne en hotel blijven kamers met een deur (docs/PLAN-BLOCKS-CUBIC.md)? AANRADER: ja. LET OP: verandert de vaste regel "blokken alleen in kamers, max 3" (CLAUDE.md 5).
+53. Blokken IN de taverne/hotel: houden (max 3, als decor) of weghalen zodra de realm er is? AANRADER: voorlopig houden, beslissen na B1.
+54. Twee snelle verbeteringen nu al in de kamers: exacte blok-ghost (ook trappen) + betere blokgeluiden en barststadia? AANRADER: ja.

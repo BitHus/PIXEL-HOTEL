@@ -27,3 +27,4 @@
 - [Uniform icon style](uniform-icons-style.md): whole game uniform; one style-lock sheet, redo off-style icons (pickaxe, sword too) with Aseprite/PixelLab
 - [Follow recommendations](owner-follow-recommendations.md): all 30 questions in OWNER-DECISIONS decided = manager's AANRADER; owner may change later
 - [Style like the five](style-like-the-five.md): owner 1 Dec: style like the five games (STYLE-GUIDE-FIVE); stair photos = one staircase piece only
+- [fun minigames + cubic blocks](fun-minigames-cubic-blocks.md) — Owner 1 Dec: claw machine + fun games (skill, no gambling); blocks like Cubic Castles (realm, faces, hop/jump)
