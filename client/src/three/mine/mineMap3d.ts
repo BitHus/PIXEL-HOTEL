@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { DIG_COLS, DIG_ROWS, digHitProgress, getMineBlock, getMineCave, glintingCells, type DungeonRun, type MineBlockId } from '@pixel-hotel/shared';
 import { crackTexture, lookFaces } from '../blocks/blockTextures.ts';
 import type { BlockLook } from '../blocks/blockLooks.ts';
+import { rampShade } from '../core/ramps.ts';
 import { hex, mat, pixelTexture } from '../kit.ts';
 import { CUT_H, cutsView, kindCounts, seenCells, WALL_H } from './mineLayout.ts';
 import { caveLightLook, mineBlockLook } from './mineLooks.ts';
@@ -23,11 +24,8 @@ const glintGeo = new THREE.OctahedronGeometry(0.12, 0);
 const tellGeo = new THREE.PlaneGeometry(0.92, 0.92).rotateX(-Math.PI / 2);
 const rubbleGeo = new THREE.DodecahedronGeometry(0.22, 0);
 
-/** A colour lighter (k > 0) or darker (k < 0) toward white or black, as a CSS hex. */
-function tone(c: string, k: number): string {
-  const col = new THREE.Color(c).lerp(new THREE.Color(k >= 0 ? '#ffffff' : '#000000'), Math.abs(k));
-  return `#${col.getHexString()}`;
-}
+/** A colour lighter (k > 0) or darker (k < 0) as a whole ramp step (core/ramps.ts), as a CSS hex. */
+const tone = rampShade;
 
 const rimmed = new Map<string, THREE.CanvasTexture>();
 /**

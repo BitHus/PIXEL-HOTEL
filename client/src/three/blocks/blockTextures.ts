@@ -2,17 +2,15 @@
 // Cached by the look key, so every block with the same look shares one side and one top texture. Colours: palette names via kit.hex.
 import * as THREE from 'three';
 import { hex, pixelTexture } from '../kit.ts';
+import { rampShade, shiftStep } from '../core/ramps.ts';
 import { bevelEdge } from './bevel.ts';
 import type { BlockLook } from './blockLooks.ts';
 
 const S = 32;
 type G = CanvasRenderingContext2D;
 
-function shade(color: string, k: number): string {
-  const c = new THREE.Color(color);
-  c.lerp(new THREE.Color(k >= 0 ? '#ffffff' : '#000000'), Math.abs(k));
-  return `#${c.getHexString()}`;
-}
+/** A colour k lighter (+) or darker (-): a whole Endesga ramp step (core/ramps.ts), never a lerp to white or black. */
+export const shade = rampShade;
 
 function speckle(g: G, rnd: () => number, color: string, n: number, size = 1): void {
   g.fillStyle = color;
@@ -21,7 +19,7 @@ function speckle(g: G, rnd: () => number, color: string, n: number, size = 1): v
 
 /** The bevel colours of a face colour: one step lighter (top, left) and one step darker (bottom, right). */
 export function bevelColors(face: string): { light: string; dark: string } {
-  return { light: shade(face, 0.22), dark: shade(face, -0.32) };
+  return { light: shiftStep(face, 1), dark: shiftStep(face, -1) };
 }
 
 /** R7 bevel: 1 texel, lit top + left, shaded bottom + right (bevel.ts). */
@@ -51,7 +49,7 @@ function courses(g: G, rnd: () => number, base: string, mortar: string, rows: nu
   }
 }
 
-function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boolean): void {
+export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boolean): void {
   const base = hex(top ? look.top : look.base);
   const detail = hex(look.detail);
   const dark = shade(hex(look.base), -0.45);
@@ -181,7 +179,7 @@ function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boolean): vo
   }
   if (look.rarity !== 'none') {
     // A diagonal glint stripe: the rarity reads even on a still picture.
-    g.fillStyle = 'rgba(255,255,255,0.28)';
+    g.fillStyle = shiftStep(base, 2);
     for (let i = 0; i < 6; i++) g.fillRect(20 + i, 2 + i, 2, 1);
   }
   bevel(g, base);
