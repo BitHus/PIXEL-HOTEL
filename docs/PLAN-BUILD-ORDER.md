@@ -167,6 +167,19 @@ DH8 [ ] (server) STAFF PICKS BOARD, person-picked, not likes. M. Owner Q3.
 DH9 [ ] (server) PLAYER-HOSTED EVENTS under the no-chance rule (5.3). After DH7, DH8.
 DH10 [ ] (server, last) HOUSE CLUBS: 12 members, notice board, decor-only build right, no club chat. L.
 
+## WAVE D-CC: CUBIC CASTLES PICKS (research 1 Dec)
+Source: docs/RESEARCH-DEEP-CUBIC-CASTLES.md section 3 (sources are search snippets; PocketBarrel numbers are proposals). Realm-fitting, original, every one feeds the tavern. After B1 S3 unless noted.
+DC1 [ ] REALM MOODS: sky, fog, light presets unlocked by renown and Book, cosmetic. S-M. L-S (realm/moods.ts) + L-3D. Save: optional Realm.mood.
+DC2 [ ] SURVEYOR'S TASKS: 6 realm-building jobs that teach the blocks (pairs with the B3 0-100 tutorial). S-M. L-S + L-3D.
+DC3 [ ] SPRING PAD AND GLAZE: impulse and slide blocks, with C3 toy blocks. S-M. L-S + L-3D. Needs the B3 jump.
+DC4 [ ] WAYMARK LANE: waymark, start/finish, void floor, best time; trophy only. M. L-S + L-3D. Owner question 2.
+DC5 [ ] LAND BY RENOWN: realm grows 24-64 by renown rank plus gem fee (= B5 numbers). S. L-S. Owner question 1.
+DC6 [ ] HOPSTONES: paired local warps with a safe landing rule. M. L-S + L-3D. Reuses the C9 link UI.
+DC7 [ ] CORK POPPER AND SWEEP BAR: timed hazards that push, never hurt. M. L-S + L-3D. After DC4.
+DC8 [ ] BLUEPRINT HINTS: the bench shows a recipe family's slots after one discovery. S. L-S (crafting.ts). Fold into 3.17 or C4.
+DC9 [ ] PASSPHRASE DOOR: owner-set phrase gate, hash only, throttled. S. Server-gated (Wave 5.1).
+DC10 [ ] TOUR FLAGS + STAMP BOOK + THEME WEEK SHOWPIECE: guided tour ending at the tavern door; judged weekly showpieces, same thank-you for all, no fee (FB15). M. Server-gated. Owner question 3.
+
 ## STANDING RULES (no build; the manager applies them)
 - WHAT IT FEEDS (FB1): every new side activity names its tavern use before it is built (already the MANAGER RULE in ROADMAP); the tester reports the tavern share of a first session (2.15). Hard gate = owner question 46.
 - Do not copy (FA, FB): prize wheels, ad spins, premium wheel, random recycler roll, wager games, decaying ownership, paid lanes, login streaks.
