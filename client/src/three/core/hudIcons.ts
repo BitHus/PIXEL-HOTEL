@@ -28,6 +28,8 @@ export const HUD_ICON = {
   room: 'house',
   // K1 slice 5: the commission board's Menu tile (the artist may draw a notice-board PNG named 'board' later).
   commissions: 'book',
+  // TRADE WINDOW (debug ?tradetest only for now): the Menu tile of the test trade.
+  trade: 'coins',
 } as const satisfies Record<string, IconName>;
 
 export type HudIcon = keyof typeof HUD_ICON;

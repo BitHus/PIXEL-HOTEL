@@ -345,6 +345,8 @@ export type LedgerReason =
   | 'commission'
   // F1: a prize won at the Tavern claw (claw.ts).
   | 'claw'
+  // TRADE WINDOW (trade.ts applyTrade): one entry per side of a finished trade (what left the bag and what came in).
+  | 'trade'
   | 'debug';
 
 export interface LedgerEntry {
