@@ -1,0 +1,115 @@
+// REALM PLACE (B1 S2, docs/PLAN-REALM-B1.md 2): putting a bag block into the realm. Pure rules on the saved realm plus its decoded grid.
+// THE GRID IS THE API'S CACHE: a rule that succeeds writes the changed cell into `g` (and copies the palette when it grows), and the new
+// state's realm carries the re-encoded chunk; a refused rule changes nothing. placeIn is ignored in the realm (every block goes).
+import { isBlockId } from '../blockTypes.ts';
+import { blockReachOf, bonusesOf } from '../skillRules.ts';
+import { BLOCK_REACH } from '../config/blocks.ts';
+import { REALM_CHUNK } from '../config/realm.ts';
+import type { GameState } from '../gameState.ts';
+import { applyChange } from '../ledger.ts';
+import type { Player } from '../types.ts';
+import { chunkOf, storeChunk } from './codec.ts';
+import { isSolid, kindIndex, kindOf, setCell, type RealmCell, type RealmGrid } from './grid.ts';
+import { isStairKind, placedKind } from './kinds.ts';
+import { inRealmReach } from './reach.ts';
+import { realmKey, type RealmState } from './state.ts';
+import { feetCell, openCellProblem, placeCellOf, type Face } from './target.ts';
+import { bodyCells, type RealmBody } from './walk.ts';
+
+export type RealmProblem =
+  | 'outside' // off the land (the window) or below it
+  | 'too_high' // above the build limit (y REALM_H - 1)
+  | 'taken' // a block is there (lava may be filled), or a plant grows there
+  | 'avatar' // where the avatar stands
+  | 'empty' // none of it in the bag
+  | 'unknown' // not a block / not a seed
+  | 'reach' // too far from the avatar's feet (the API walks closer)
+  | 'stairs' // on top of a stair (no flat top)
+  | 'support' // nothing solid next to the cell
+  | 'no_block' // nothing to hit or plant on (air, lava, bedrock, the bottom layer)
+  | 'cooldown' // too soon after the last hit (not an error)
+  | 'planted' // the block carries a plant: harvest it first
+  | 'no_soil' // nothing grows on this (bedrock)
+  | 'needs_soil' // a food crop needs dirt, grass or rich soil
+  | 'too_many_plants' // REALM_PLANT_CAP reached
+  | 'no_plant'
+  | 'unripe'
+  | 'nothing_happens'
+  | 'already_spliced'
+  | 'ripe';
+
+/** The realm's side-reach bonus from skills (Long arms): blockReachOf over BLOCK_REACH. */
+export const realmReachBonus = (player: Player): number => Math.max(0, blockReachOf(bonusesOf(player)) - BLOCK_REACH);
+
+/**
+ * Why a block cannot go into `cell` now (null = it can): too_high, outside, taken (a block, or the cell over a planted host), avatar,
+ * stairs (on a stair's top), support (nothing solid next to it), reach. `body` null = no reach and no body check (tests, the server's own).
+ */
+export function realmPlaceProblem(realm: Pick<RealmState, 'plants'>, g: RealmGrid, cell: RealmCell, body: RealmBody | null, bonus = 0): RealmProblem | null {
+  if (cell.y >= g.h) return 'too_high';
+  const open = openCellProblem(g, cell, body ? bodyCells(body) : []);
+  if (open) return open;
+  if (realm.plants[realmKey({ x: cell.x, y: cell.y - 1, z: cell.z })]) return 'taken';
+  if (isStairKind(kindOf(g, cell.x, cell.y - 1, cell.z))) return 'stairs';
+  const next = [
+    [1, 0, 0],
+    [-1, 0, 0],
+    [0, 1, 0],
+    [0, -1, 0],
+    [0, 0, 1],
+    [0, 0, -1],
+  ] as const;
+  if (!next.some(([dx, dy, dz]) => isSolid(g, cell.x + dx, cell.y + dy, cell.z + dz))) return 'support';
+  if (body && !inRealmReach(feetCell(body), cell, bonus)) return 'reach';
+  return null;
+}
+
+/** The chunks a change at `cell` touches for the mesher: its own, plus a neighbour when the cell is on a chunk edge. */
+export function changedChunks(cell: RealmCell): { cx: number; cz: number }[] {
+  const { cx, cz } = chunkOf(cell.x, cell.z);
+  const out = [{ cx, cz }];
+  const lx = cell.x - cx * REALM_CHUNK;
+  const lz = cell.z - cz * REALM_CHUNK;
+  if (lx === 0) out.push({ cx: cx - 1, cz });
+  if (lx === REALM_CHUNK - 1) out.push({ cx: cx + 1, cz });
+  if (lz === 0) out.push({ cx, cz: cz - 1 });
+  if (lz === REALM_CHUNK - 1) out.push({ cx, cz: cz + 1 });
+  return out;
+}
+
+/**
+ * Writes one cell (a kind name) into the grid and returns the realm with the re-encoded chunk (a new object; the old realm is not touched:
+ * a growing palette is copied first) and its crack cleared.
+ */
+export function writeRealmCell(realm: RealmState, g: RealmGrid, cell: RealmCell, kind: string): RealmState {
+  if (g.palette === realm.palette) g.palette = [...realm.palette];
+  setCell(g, cell.x, cell.y, cell.z, kindIndex(g, kind));
+  const next: RealmState = { ...realm, palette: g.palette, chunks: { ...realm.chunks } };
+  const { cx, cz } = chunkOf(cell.x, cell.z);
+  storeChunk(next, g, cx, cz);
+  const key = realmKey(cell);
+  if (next.cracks[key]) {
+    const cracks = { ...next.cracks };
+    delete cracks[key];
+    next.cracks = cracks;
+  }
+  return next;
+}
+
+export type RealmPlaceResult = { ok: true; state: GameState; cell: RealmCell; kind: string } | { ok: false; problem: RealmProblem };
+
+/**
+ * Puts one block of the bag on a face (the cell the face looks into; ledger 'block_place', note "<kind>@realm@x,y,z"). A stairs block keeps
+ * `facing` (0..3). Lava is filled. `body` null = no reach or body check.
+ */
+export function placeRealmBlock(state: GameState, g: RealmGrid, face: Face, blockId: string, at: number, body: RealmBody | null, facing?: number): RealmPlaceResult {
+  if (!isBlockId(blockId)) return { ok: false, problem: 'unknown' };
+  if ((state.player.materials[blockId] ?? 0) < 1) return { ok: false, problem: 'empty' };
+  const cell = placeCellOf(face);
+  const problem = realmPlaceProblem(state.realm, g, cell, body, realmReachBonus(state.player));
+  if (problem) return { ok: false, problem };
+  const kind = placedKind(blockId, facing);
+  const paid = applyChange(state, { reason: 'block_place', materials: { [blockId]: -1 }, note: `${kind}@realm@${realmKey(cell)}` }, at);
+  if (!paid) return { ok: false, problem: 'empty' };
+  return { ok: true, state: { ...paid, realm: writeRealmCell(state.realm, g, cell, kind) }, cell, kind };
+}

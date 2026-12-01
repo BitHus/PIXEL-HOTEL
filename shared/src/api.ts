@@ -38,6 +38,7 @@ import type { LowStockMark } from './refill.ts';
 import type { TavernEvent } from './guests.ts';
 import type { TrayMug } from './tray.ts';
 import type { SplicePreview } from './splice.ts';
+import type { RealmGameAPI } from './realm/api.ts';
 
 /** ROOM DROPS: the drops of the room you are in after a step, and what happened in it. */
 export interface RoomDropsView {
@@ -324,7 +325,7 @@ export type BlockResult =
   | { kind: 'walk'; path: Point[] }
   | { kind: 'refused'; problem: BlockProblem };
 
-export interface GameAPI {
+export interface GameAPI extends RealmGameAPI {
   /** The current player (gold, materials, rooms). */
   getPlayer(): Promise<Player>;
   /** The room the player was in last (a new player starts in the hotel room). */

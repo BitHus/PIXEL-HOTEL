@@ -5,6 +5,7 @@
 // positions (the shop shape's shopStart; config SHOP_START_ITEMS and TAVERN_START_ITEMS); the hotel
 // room is empty.
 
+import { newRealm, realmSeedFrom } from './realm/state.ts';
 import { addSeen } from './seen.ts';
 import { FARM_START_SOIL, SOIL_STYLE,
   HOTBAR_SLOTS,
@@ -67,6 +68,8 @@ export interface NewPlayerConfig {
   /** Room shapes (roomShapes.json) the player picked for the hotel room and the shop. */
   hotelShape: string;
   shopShape: string;
+  /** REALM S2: the block realm's terrain seed (the API rolls one for a new game); absent = a hash of the player's id and name. */
+  realmSeed?: number;
 }
 
 export const DEFAULT_NEW_PLAYER: NewPlayerConfig = {
@@ -200,6 +203,7 @@ export function createNewPlayer(config: NewPlayerConfig = DEFAULT_NEW_PLAYER, at
     quests: { claimed: [] },
     run: null,
     lakeside: emptyLakeside(config.lakesideRoomId),
+    realm: newRealm(config.realmSeed ?? realmSeedFrom(config.playerId, config.name)),
     // The start barrel holds a brew that is ready to collect.
     tavern: { ...emptyTavern(config.shopRoomId, at), menu: startMenu(), taps: [{ standUid: stand.uid, slot: 0, drink: TAVERN_START_DRINK, mugs: getDrinkType(TAVERN_START_DRINK).mugs }] },
     playerCreated: false,

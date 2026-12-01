@@ -78,15 +78,33 @@ export function addRoomDrops(
   const room = state.rooms.find((r) => r.id === roomId);
   const real = items.filter((l) => l.qty >= 1 && isMaterialId(l.item));
   if (!room || real.length === 0) return { state, overflow: room ? [] : [...real], added: [] };
-  const drops = [...roomDropsOf(room)];
-  let nextUid = state.nextUid;
+  const res = placeDrops(roomDropsOf(room), state.nextUid, at, real, meta, (d) => d);
+  return { state: { ...withDrops(state, roomId, res.drops), nextUid: res.nextUid }, overflow: res.overflow, added: res.added };
+}
+
+/**
+ * The list part of addRoomDrops (shared with the realm, realm/drops.ts): new drops on the pop arc while the list is under ROOM_DROP_CAP,
+ * past it a merge into the nearest pile with the same item and maker (`same` may narrow it, e.g. the realm's level), the rest in overflow.
+ * `make` turns a new room drop into the list's own kind (the realm adds its level). `items` must be real (qty >= 1, materials).
+ */
+export function placeDrops<T extends RoomDrop>(
+  list: readonly T[],
+  firstUid: number,
+  at: Point,
+  real: readonly DropItem[],
+  meta: { by: RoomDropBy; from: LedgerReason; now: number; ownerPickupAt?: number },
+  make: (d: RoomDrop) => T,
+  same: (d: T) => boolean = () => true,
+): { drops: T[]; nextUid: number; overflow: DropItem[]; added: T[] } {
+  const drops = [...list];
+  let nextUid = firstUid;
   const overflow: DropItem[] = [];
-  const added: RoomDrop[] = [];
+  const added: T[] = [];
   real.forEach((l, i) => {
     if (drops.length < ROOM_DROP_CAP) {
       const id = nextUid++;
       const v = scatterArc(id, i, real.length);
-      const d: RoomDrop = {
+      const d = make({
         id,
         item: l.item as MaterialId,
         qty: l.qty,
@@ -101,7 +119,7 @@ export function addRoomDrops(
         from: meta.from,
         at: meta.now,
         ...(meta.ownerPickupAt !== undefined ? { ownerPickupAt: meta.ownerPickupAt } : {}),
-      };
+      });
       drops.push(d);
       added.push(d);
       return;
@@ -109,7 +127,7 @@ export function addRoomDrops(
     let best = -1;
     let bestDist = Infinity;
     drops.forEach((d, j) => {
-      if (d.item !== l.item || d.by !== meta.by || d.from !== meta.from) return;
+      if (d.item !== l.item || d.by !== meta.by || d.from !== meta.from || !same(d)) return;
       const dist = Math.hypot(d.x - at.x, d.y - at.y);
       if (dist < bestDist) {
         best = j;
@@ -130,7 +148,12 @@ export function addRoomDrops(
       ...(meta.ownerPickupAt !== undefined ? { ownerPickupAt: Math.max(pile.ownerPickupAt ?? 0, meta.ownerPickupAt) } : {}),
     };
   });
-  return { state: { ...withDrops(state, roomId, drops), nextUid }, overflow, added };
+  return { drops, nextUid, overflow, added };
+}
+
+/** True when a drop of this item lies on any floor (a room or the realm), not picked up yet. */
+export function dropLying(state: GameState, item: string): boolean {
+  return state.rooms.some((x) => (x.drops ?? []).some((d) => d.item === item)) || (state.realm?.drops ?? []).some((d) => d.item === item);
 }
 
 /** The items of one drop into the bag: ONE 'pickup' ledger entry (a player's own drop is not a new find). Null if the ledger refuses. */
@@ -221,6 +244,19 @@ export function bankExpiredDrops(state: GameState, now: number): { state: GameSt
       } else keep.push(d);
     }
     s = withDrops(s, room.id, keep);
+  }
+  // REALM S2: the realm's drops end their life the same way.
+  const realmList = state.realm?.drops ?? [];
+  if (realmList.some((d) => now >= d.at + DROP_LIFE_MS)) {
+    const keep: typeof realmList = [];
+    for (const d of realmList) {
+      const next = now >= d.at + DROP_LIFE_MS ? takeRoomDrop(s, d, now, 'expired') : null;
+      if (next) {
+        s = next;
+        banked.push(d);
+      } else keep.push(d);
+    }
+    s = { ...s, realm: { ...s.realm, drops: keep } };
   }
   return { state: s, banked };
 }

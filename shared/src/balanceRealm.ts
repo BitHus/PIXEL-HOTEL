@@ -1,0 +1,50 @@
+// REALM START YIELD (B1 S2, the realm's balance gate; docs/PLAN-REALM-B1.md 4 + decision e): what digging out the WHOLE start land gives at
+// the expected drop rates (BLOCK_DROPS by the block a terrain kind breaks as), how long it takes at the punch cooldown, and the gems it pays
+// (REALM_TERRAIN_GEMS per terrain break: 0 in B1). balanceRealm.test.ts holds the gems under one hour of mixed play (balance.ts
+// mixedGemsPerHour('new')), so a later terrain gem source cannot outpay play. Pure (the terrain is seeded).
+import { BLOCK_DROPS, BLOCK_HIT_COOLDOWN_MS } from './config.ts';
+import { REALM_GEN, REALM_H, REALM_START_SIZE, REALM_TERRAIN_GEMS } from './config/realm.ts';
+import { getBlockType } from './blockTypes.ts';
+import { getMaterialType } from './materials.ts';
+import { REALM_BASE_PALETTE, realmWindow } from './realm/grid.ts';
+import { isTerrainKind, realmBlockId } from './realm/kinds.ts';
+import { baseCell } from './realm/terrain.ts';
+
+export interface RealmYield {
+  /** Breakable terrain cells in the start window (y 1 up; bedrock and lava never break). */
+  cells: number;
+  /** Minutes of punching at BLOCK_HIT_COOLDOWN_MS per hit (hardness hits per block). */
+  minutes: number;
+  /** Expected gems (terrain breaks x REALM_TERRAIN_GEMS). */
+  gems: number;
+  /** Expected items (blocks and seeds). */
+  items: Record<string, number>;
+  /** The items at their baseValue (nothing sells; a measure for later trading). */
+  itemValue: number;
+}
+
+/** The expected yield of digging out the whole start land of a realm with this seed. */
+export function realmStartYield(seed: number, size: number = REALM_START_SIZE, gen: number = REALM_GEN): RealmYield {
+  const win = realmWindow(size);
+  const items: Record<string, number> = {};
+  let cells = 0;
+  let hits = 0;
+  let gems = 0;
+  for (let z = win.z0; z < win.z1; z++)
+    for (let x = win.x0; x < win.x1; x++)
+      for (let y = 1; y < REALM_H; y++) {
+        const kind = REALM_BASE_PALETTE[baseCell(gen, seed, x, y, z)] ?? 'air';
+        const id = realmBlockId(kind);
+        if (!id || !isTerrainKind(kind)) continue;
+        const type = getBlockType(id);
+        const t = BLOCK_DROPS[type.rank];
+        cells++;
+        hits += type.hardness;
+        gems += REALM_TERRAIN_GEMS;
+        items[id] = (items[id] ?? 0) + t.block;
+        if (type.seedId) items[type.seedId] = (items[type.seedId] ?? 0) + t.seed;
+        for (const d of type.drops) items[d.item] = (items[d.item] ?? 0) + d.chance;
+      }
+  const itemValue = Object.entries(items).reduce((v, [id, n]) => v + n * getMaterialType(id as never).baseValue, 0);
+  return { cells, minutes: (hits * BLOCK_HIT_COOLDOWN_MS) / 60_000, gems, items, itemValue };
+}

@@ -5,3 +5,11 @@ export * from './codec.ts';
 export * from './walk.ts';
 export * from './reach.ts';
 export * from './target.ts';
+// S2 = the saved realm (state), kinds, place, punch, plants, drops.
+export * from './state.ts';
+export * from './kinds.ts';
+export * from './place.ts';
+export * from './punch.ts';
+export * from './plants.ts';
+export * from './drops.ts';
+export * from './api.ts';

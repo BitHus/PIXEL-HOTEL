@@ -15,7 +15,7 @@ import { getFurnitureType, type FurnitureLookup } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { gemDrop } from './gems.ts';
 import { applyChange } from './ledger.ts';
-import { popBreakDrops } from './roomDrops.ts';
+import { dropLying, popBreakDrops } from './roomDrops.ts';
 import { grantXp } from './xp.ts';
 import { CROP_TYPES, isSeedId } from './materials.ts';
 import { isFoodSeed, seedGrowMs, seedGrows, seedRank } from './seeds.ts';
@@ -23,7 +23,7 @@ import { pairKey } from './spliceData.ts';
 import { recipeFor, spliceGrowMs } from './splice.ts';
 import { rngInt } from './rng.ts';
 import { blockInCell, blockKey, cellOnFloor, floorStyleAt, plantInCell, plantList, type Plant, type Room } from './room.ts';
-import type { FurnitureItem, MaterialId, Point, Rng, SeedId } from './types.ts';
+import type { FurnitureItem, LedgerReason, MaterialId, Point, Rng, SeedId } from './types.ts';
 
 export type PlantStage = 'sprout' | 'small' | 'full';
 
@@ -238,35 +238,64 @@ export function hitPlant(
   if (!isRipe(plant, at)) return { ok: false, problem: 'unripe', leftMs: readyInMs(plant, at) };
   if (at - lastHitAt < blockHitCooldownOf(bonusesOf(state.player))) return { ok: false, problem: 'cooldown' };
   const roll = harvestPlant(plant, rng, state.player.unlockedClothing, bonusesOf(state.player));
+  const key = blockKey(c, r);
+  const done = harvestToState(state, plant, roll, at, {
+    key,
+    remove: (s) => {
+      const plants = { ...room.plants };
+      delete plants[key];
+      return withRoom(s, { ...room, plants });
+    },
+    // ROOM DROPS: with `ground` the materials pop out on the floor (they enter the bag, and the Book, at pickup; the entry counts the harvest).
+    ...(ground ? { pop: (s: GameState, materials: Partial<Record<MaterialId, number>>, reason: LedgerReason) => popBreakDrops(s, roomId, c, r, materials, reason, at) } : {}),
+  });
+  if (!done) return { ok: false, problem: 'no_plant' };
+  return { ok: true, state: done, roll, seed: plant.seed };
+}
+
+/** Where a harvest happens (a room cell or a realm host): the ledger note's place, how the plant leaves it, and the ground drops. */
+export interface HarvestWhere {
+  /** The note's place part: "c,r" in a room, "realm@x,y,z" in the realm. */
+  key: string;
+  /** The state without the plant (called after the ledger entry and the player's unlocks). */
+  remove: (s: GameState) => GameState;
+  /** ROOM / REALM DROPS: pops the materials out as ground drops (absent = they go in the bag with the entry). */
+  pop?: (s: GameState, materials: Partial<Record<MaterialId, number>>, reason: LedgerReason) => GameState;
+}
+
+/**
+ * The state after a grown plant gave `roll` (shared by the room hitPlant and the realm's hitRealmPlant): ONE ledger entry (reason 'harvest',
+ * or 'splice' for a spliced plant; materials only when they go in the bag), furniture, gems, the clothing unlock and the found recipe, the
+ * plant removed, xp by the seed's rank, the ground drops, and the first-splice xp (not when that result already lies on a floor). Null = the
+ * ledger refused.
+ */
+export function harvestToState(state: GameState, plant: Plant, roll: HarvestRoll, at: number, where: HarvestWhere): GameState | null {
   const materials: Partial<Record<MaterialId, number>> = {};
   if (roll.item && roll.qty > 0) materials[roll.item] = roll.qty;
   if (roll.result) materials[roll.result] = (materials[roll.result] ?? 0) + 1;
   if (roll.seedQty > 0) materials[plant.seed] = (materials[plant.seed] ?? 0) + roll.seedQty;
+  const reason: LedgerReason = roll.result ? 'splice' : 'harvest';
   const paid = applyChange(
     state,
     {
-      reason: roll.result ? 'splice' : 'harvest',
-      ...(ground ? {} : { materials }),
+      reason,
+      ...(where.pop ? {} : { materials }),
       ...(roll.furniture ? { addFurniture: [roll.furniture] } : {}),
       ...(roll.gems > 0 ? { gems: roll.gems } : {}),
-      note: `${plant.seed}${plant.with ? `+${plant.with}` : ''}@${blockKey(c, r)}`,
+      note: `${plant.seed}${plant.with ? `+${plant.with}` : ''}@${where.key}`,
     },
     at,
   );
-  if (!paid) return { ok: false, problem: 'no_plant' };
-  const plants = { ...room.plants };
-  delete plants[blockKey(c, r)];
+  if (!paid) return null;
   let player = paid.player;
   if (roll.clothing && !player.unlockedClothing.includes(roll.clothing)) player = { ...player, unlockedClothing: [...player.unlockedClothing, roll.clothing] };
   if (roll.recipe && !player.splicesFound.includes(roll.recipe)) player = { ...player, splicesFound: [...player.splicesFound, roll.recipe] };
   // SK-2: xp by the seed's rank, plus a bonus the first time a splice result seed is made.
-  let done = grantXp(withRoom({ ...paid, player }, { ...room, plants }), { t: 'harvest', rank: seedRank(plant.seed) }, at);
-  // ROOM DROPS: with `ground` the materials pop out on the floor (they enter the bag, and the Book, at pickup; the entry above counts the harvest).
-  if (ground) done = popBreakDrops(done, roomId, c, r, materials, roll.result ? 'splice' : 'harvest', at);
+  let done = grantXp(where.remove({ ...paid, player }), { t: 'harvest', rank: seedRank(plant.seed) }, at);
+  if (where.pop) done = where.pop(done, materials, reason);
   // (A result still lying on a floor, not picked up yet, is not a first any more.)
-  const lying = roll.result !== null && state.rooms.some((x) => (x.drops ?? []).some((d) => d.item === roll.result));
-  if (roll.result && state.player.seen[roll.result] === undefined && !lying) done = grantXp(done, { t: 'splice_first' }, at);
-  return { ok: true, state: done, roll, seed: plant.seed };
+  if (roll.result && state.player.seen[roll.result] === undefined && !dropLying(state, roll.result)) done = grantXp(done, { t: 'splice_first' }, at);
+  return done;
 }
 
 /** The plants of a room whose cells overlap a rectangle (the door zone after an upgrade). */

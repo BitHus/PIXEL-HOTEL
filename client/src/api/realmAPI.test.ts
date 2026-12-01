@@ -1,0 +1,106 @@
+// THE BLOCK REALM through the GameAPI (B1 S2): enter, punch (a drop pops), pick it up, place, plant, harvest, reload keeps it.
+import { describe, expect, it } from 'vitest';
+import { BLOCK_HIT_COOLDOWN_MS, SEED_GROW_MS, applyChange, createNewPlayer, decodeRealm, kindOf, saveKey, seededRng, toSaveText, type GameState, type RealmCell } from '@pixel-hotel/shared';
+import { LocalGameAPI } from './localGameAPI.ts';
+import { memoryStorage } from './saveStorage.ts';
+
+let t = 1000;
+const clock = (): number => t;
+const key = (c: RealmCell): string => `${c.x},${c.y},${c.z}`;
+
+function open() {
+  const s0 = createNewPlayer(undefined, 0);
+  const s: GameState = { ...applyChange(s0, { reason: 'debug', materials: { dirt: 10, dirt_seed: 3 } }, 0)!, playerCreated: true };
+  const storage = memoryStorage({ [saveKey()]: toSaveText(s, 0) });
+  return { storage, api: LocalGameAPI.open(storage, clock, seededRng(7)).api };
+}
+
+describe('the realm through the GameAPI', () => {
+  it('refuses actions before entering; enter puts the body on the saved spawn', async () => {
+    t = 1000;
+    const { api } = open();
+    expect(await api.realmHit({ x: 30, y: 8, z: 30 })).toEqual({ kind: 'refused', problem: 'outside' });
+    expect((await api.getRealm()).realm.spawn).toBeNull();
+    const v = (await api.enterRealm())!;
+    expect(v.realm.spawn).not.toBeNull();
+    expect(v.body).toEqual({ x: v.realm.spawn!.x + 0.5, y: v.realm.spawn!.y, z: v.realm.spawn!.z + 0.5 });
+    expect(api.snapshot().realm.spawn).toEqual(v.realm.spawn);
+  });
+
+  it('place -> hit -> pickup -> plant -> harvest with a fixed clock and rng, and a reload keeps the realm', async () => {
+    t = 1000;
+    const { api, storage } = open();
+    const v = (await api.enterRealm())!;
+    const sp = v.realm.spawn!;
+    const ground = { x: sp.x + 1, y: sp.y - 1, z: sp.z };
+    // Place a dirt block on the ground next to the avatar, then punch it out again (dirt: one hit).
+    const put = await api.realmPlace({ ...ground, n: [0, 1, 0] }, 'dirt');
+    expect(put.kind).toBe('placed');
+    const placed = { x: ground.x, y: ground.y + 1, z: ground.z };
+    expect(api.snapshot().player.materials.dirt).toBe(9);
+    t += BLOCK_HIT_COOLDOWN_MS;
+    const hit = await api.realmHit(placed);
+    expect(hit.kind).toBe('broken');
+    if (hit.kind === 'broken') expect(hit.changed.length).toBeGreaterThan(0);
+    // Punch the grass too, so at least the block or seed drops (each its own roll).
+    t += BLOCK_HIT_COOLDOWN_MS;
+    expect((await api.realmHit(ground)).kind).toBe('broken');
+    const lying = api.snapshot().realm.drops.length;
+    // Drops step: the avatar stands right there, so everything flies in.
+    let picked = 0;
+    for (let k = 0; k < 30; k++) {
+      t += 100;
+      picked += (await api.realmDropsStep(100)).picked.length;
+    }
+    expect(picked).toBe(lying);
+    expect(api.snapshot().realm.drops).toEqual([]);
+    // Plant a dirt seed on the dirt below the dug grass and harvest it when grown.
+    const host = { x: ground.x, y: ground.y - 1, z: ground.z };
+    const seedsBefore = api.snapshot().player.materials.dirt_seed ?? 0;
+    expect((await api.realmPlant(host, 'dirt_seed')).kind).toBe('planted');
+    expect(api.snapshot().realm.plants[key(host)]).toBeDefined();
+    t += 1000;
+    expect((await api.realmHit(host)).kind).toBe('unripe');
+    t += SEED_GROW_MS.common;
+    const h = await api.realmHit(host);
+    expect(h.kind).toBe('harvested');
+    expect(api.snapshot().realm.plants[key(host)]).toBeUndefined();
+    for (let k = 0; k < 30; k++) {
+      t += 100;
+      await api.realmDropsStep(100);
+    }
+    expect(api.snapshot().player.materials.dirt_seed ?? 0).toBeGreaterThanOrEqual(seedsBefore); // a basic seed comes back at least once
+    // Reload: the dug cells are still dug.
+    const again = LocalGameAPI.open(storage, clock, seededRng(1)).api;
+    const g = decodeRealm((await again.getRealm()).realm);
+    expect(kindOf(g, ground.x, ground.y, ground.z)).toBe('air');
+    expect(kindOf(g, placed.x, placed.y, placed.z)).toBe('air');
+    expect(again.snapshot().realm.spawn).toEqual(sp);
+  });
+
+  it('out of reach answers a walk toward a stand cell in reach; realmStand refuses a teleport', async () => {
+    t = 1000;
+    const { api } = open();
+    const v = (await api.enterRealm())!;
+    const sp = v.realm.spawn!;
+    // A grass block 5 or 6 columns away (the surface lava pool lies somewhere out there: skip it).
+    const g = decodeRealm(v.realm);
+    const far = [
+      { x: sp.x + 6, y: sp.y - 1, z: sp.z },
+      { x: sp.x - 6, y: sp.y - 1, z: sp.z },
+      { x: sp.x, y: sp.y - 1, z: sp.z + 6 },
+      { x: sp.x, y: sp.y - 1, z: sp.z - 6 },
+    ].find((c) => kindOf(g, c.x, c.y, c.z) === 'grass' && kindOf(g, c.x, c.y + 1, c.z) === 'air')!;
+    const r = await api.realmHit(far);
+    expect(r.kind === 'refused' ? r.problem : r.kind).toBe('walk');
+    t += 5000;
+    expect((await api.realmHit(far)).kind).toBe('broken');
+    const body = (await api.getRealm()).body;
+    t += 100;
+    const step = await api.realmStand({ x: body.x - 0.3, y: body.y, z: body.z });
+    expect(step.x).toBeCloseTo(body.x - 0.3);
+    // 100 ms later 10 blocks away: refused, the accepted body stays.
+    t += 100;
+    expect(await api.realmStand({ x: step.x + 10, y: step.y, z: step.z })).toEqual(step);
+  });
+});

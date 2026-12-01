@@ -25,7 +25,7 @@ import {
   type Player, type Point, type Rect, type Room, type RoomState, type SitResult,
 } from '@pixel-hotel/shared';
 import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings, ClawAim, ClawOutcome, ClawRefusal, ClawView } from '@pixel-hotel/shared';
-import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED } from '@pixel-hotel/shared';
+import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom } from '@pixel-hotel/shared';
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
 import {
   ALL_FAILED_NOTICE, DROPPED_NOTICE, FROM_BACKUP_NOTICE, FROM_OLDER_NOTICE, NEWER_SAVE_NOTICE, SAVE_TROUBLE_NOTICE,
@@ -43,6 +43,8 @@ import { packsApi } from './packsApi.ts';
 import { progressApi } from './progressApi.ts';
 import { savesApi } from './savesApi.ts';
 import { tavernApi } from './tavernApi.ts';
+import { realmApi } from './realmApi.ts';
+import type { Face, RealmBody, RealmCell, RealmDropsView, RealmGrid, RealmResult, RealmView } from '@pixel-hotel/shared';
 
 export type { SaveResult, TavernTask } from './apiShared.ts';
 export { peekSavedGame, problemMessage } from './savesApi.ts';
@@ -207,7 +209,9 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     if (this.state.playerCreated) return false;
     const config = configForChoice(choice);
     if (!config) return false;
-    this.commit({ ...createNewPlayer(config, this.now()), playerCreated: true });
+    // REALM S2: the realm's terrain seed comes from the clock (not the rng, so seeded runs keep their rolls) mixed with the player.
+    const realmSeed = (Math.floor(this.now()) ^ realmSeedFrom(config.playerId, config.name)) >>> 0;
+    this.commit({ ...createNewPlayer({ ...config, realmSeed }, this.now()), playerCreated: true });
     // The first-steps goal 1 (a brew) needs crops: a new game gets one root ale brew (START_CROPS), through the ledger.
     const gift = applyChange(this.state!, { reason: 'start', materials: START_CROPS, note: 'first brew' }, this.now());
     if (gift) this.commit(gift);
@@ -548,4 +552,23 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   standingAvatar(toward: Point): Avatar { return walkApi.standingAvatar(this, toward); }
 
   avatarNow(): Avatar { return walkApi.avatarNow(this); }
+
+  // ---------- THE BLOCK REALM (B1 S2, realmApi.ts) ----------
+  /** The decoded realm grid (a cache, never saved) and the saved chunks object it was decoded from. */
+  realmGrid: RealmGrid | null = null;
+  realmGridChunks: Record<string, string> | null = null;
+  /** The avatar's accepted body in the realm and when it was accepted (session only). */
+  realmBody: RealmBody | null = null;
+  realmStandAt = 0;
+  /** True between enterRealm and leaveRealm (session only). */
+  inRealm = false;
+  async getRealm(): Promise<RealmView> { return realmApi.getRealm(this); }
+  async enterRealm(): Promise<RealmView | null> { return realmApi.enterRealm(this); }
+  async leaveRealm(): Promise<boolean> { return realmApi.leaveRealm(this); }
+  async realmStand(body: RealmBody): Promise<RealmBody> { return realmApi.realmStand(this, body); }
+  async realmWalk(to: RealmCell): Promise<{ path: RealmCell[]; reached: boolean } | null> { return realmApi.realmWalk(this, to); }
+  async realmPlace(face: Face, blockId: string, facing?: number): Promise<RealmResult> { return realmApi.realmPlace(this, face, blockId, facing); }
+  async realmHit(cell: RealmCell, quick?: boolean): Promise<RealmResult> { return realmApi.realmHit(this, cell, quick); }
+  async realmPlant(host: RealmCell, seed: SeedId): Promise<RealmResult> { return realmApi.realmPlant(this, host, seed); }
+  async realmDropsStep(dtMs: number): Promise<RealmDropsView> { return realmApi.realmDropsStep(this, dtMs); }
 }
