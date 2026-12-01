@@ -29,6 +29,8 @@ import { setupNight3d } from './night3d.ts';
 import { setupRenown3d } from './renown3d.ts';
 import { setupCommissions3d } from './commissions3d.ts';
 import { setupCravings3d } from './cravings3d.ts';
+import { setupMugTower3d } from './mugTower3d.ts';
+import type { SaveStorage } from '../../api/saveStorage.ts';
 
 export interface TavernLifeHooks {
   api: GameAPI;
@@ -49,6 +51,8 @@ export interface TavernLifeHooks {
   bagChanged?(): void;
   /** K1 slice 3: the time left of a tavern night under the OPEN sign (null = none). Optional. */
   nightChip?(leftMs: number | null, lastRound: boolean): void;
+  /** The device storage (prefs): the Mug Tower best is kept there. Without it the best lasts for the session only. */
+  storage?: SaveStorage;
 }
 
 export async function setupTavernLife3d(h: TavernLifeHooks) {
@@ -86,8 +90,11 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   // K1 slices 5 + 6: the commission board (prop by the door, panel, Menu tile) and the cravings chalkboard + stars.
   const commissions = setupCommissions3d(h.ui, { api, store, panels: h.panels, toast, scene: h.scene, bagChanged: () => h.bagChanged?.() });
   const cravings = setupCravings3d({ api, store });
+  // MUG TOWER: a small score-only game from a row in the bar's Menu panel (no rules, no save: the best is a device pref).
+  const mugTower = setupMugTower3d(h.ui, { panels: h.panels, toast, storage: h.storage });
   const decorateMenu = (p: HTMLElement): void => {
     night.decorateMenu(p);
+    mugTower.decorateMenu(p);
     renown.decorateMenu(p);
     cravings.decorateMenu(p);
   };
