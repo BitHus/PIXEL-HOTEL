@@ -1,6 +1,10 @@
 # STATUS: where we are in the roadmap (the manager rewrites this after EVERY batch; read it first)
 
-## NOW (30 Nov 2026 evening, account 1). This section is current.
+## NOW (1 Dec 2026 morning, account 1). This section is current.
+- LIVE: fefe2d0 = all cloud work of 30 Nov / 1 Dec (SAVE 49: room drops, seeds multiply, fish records, tavern night, renown, house bonus, guide v2, icon family, blocky characters + mobs, joystick in rooms, living tables). check exit 0 (3163 tests), deployed, site 200. Server still SAVE 43 (cloud off). Mostly not yet seen in a real game.
+- Running (pixel-hotel-team/WORKERS-RESUME.md): K1 commissions + cravings (SAVE 50), tester RUN 3D-5, artist gear/tool icons.
+
+## EARLIER (30 Nov 2026 evening, account 1).
 - PUBLISHED: c24c3b3 live (dungeon + mine feel fixes). Open from tester RUN 3D-4: mine judder, items 9, 12 (death pose not called), 14, 16 (apron hook); 5, 6, 10, 15 partly. All studies done and filed in ROADMAP. Not wired: blocky characters and 16 blocky monsters (owner looks at the sheets first).
 - WRAP-UP at 91% usage: workers told to save and stop. LIVE f20cf89 (voxel joystick at /voxel.html). Dungeon + mine fixes still UNCOMMITTED until the tester verdict. Next session: pixel-hotel-team/WORKERS-RESUME.md.
 - LIVE: 189fc57. Uncommitted, check was green: dungeon + mine feel fixes + longer per-enemy wind-ups (tester verifying), voxel joystick (coder finishing).
