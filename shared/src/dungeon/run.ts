@@ -22,6 +22,7 @@ import { attackCooldownOf, maxHpScaled, runBagSlotsOf } from '../skillRules.ts';
 import { effective, type Bonuses } from '../stats.ts';
 import type { Rank, FoodId, GearId, MaterialId, Point } from '../types.ts';
 import { generateFloor, generateMine, type FloorPlan } from './generate.ts';
+import { generateCaveFloor } from './caveGen.ts';
 import { generateDigMine, type DigPlan } from './mineGen.ts';
 import type { MineBlockId } from './mineBlocks.ts';
 
@@ -90,6 +91,8 @@ export interface DungeonMap {
   dig?: boolean;
   /** J5: the dig mine's cave type per room (mineCaves.json ids, same order as rooms; the client may light them). Old runs have none. */
   caveTypes?: string[];
+  /** MINE CAVES: a cave floor (also dig: true). Old runs have none. */
+  cave?: boolean;
 }
 
 /** A cave-in tile of the dig mine: armed (looks cracked-free), cracking (the tell, DIG_CAVEIN_TELL_MS), fallen (done). */
@@ -119,6 +122,15 @@ export interface DigState {
   swings?: number;
   /** J6: the run time (ms) this depth began (the portal pity timer counts from it). Missing = 0 (depth 1, or an older saved run). */
   enteredMs?: number;
+  // MINE CAVES (docs/PLAN-MINE-CAVES.md): set only on a cave floor; a saved run without them stays an old dig run.
+  /** A cave floor (caveGen.ts): nodes stand on open floor and the exit is the ladder under one rock. */
+  cave?: boolean;
+  /** The cell (row * cols + col) of the rock that hides the ladder down (= map.exit; 'wall' until it breaks). */
+  ladder?: number;
+  /** Nodes (rocks and ore) broken by swings on this depth (the ladder hint counts them). */
+  broken?: number;
+  /** Enemies the floor started with (killing them all starts the ladder hint; 0 = never by kills). */
+  mobs?: number;
 }
 
 export interface Enemy {
@@ -281,6 +293,8 @@ export type RunEvent =
   | { t: 'dig'; cell: number; hits: number }
   | { t: 'dig_broken'; cell: number; kind: MineBlockId }
   | { t: 'dig_too_hard'; cell: number }
+  /** MINE CAVES: the rock over the ladder broke (by a swing or a Blaster burst); the exit is open now. */
+  | { t: 'ladder_found'; cell: number }
   | { t: 'cave_crack'; cell: number }
   | { t: 'cave_in'; cell: number; damage: number }
   | { t: 'lantern_out' }
@@ -405,6 +419,14 @@ export function newDigRun(o: NewRunOptions): DungeonRun {
   const plan = generateDigMine(o.seed, 1);
   const run = runFrom(o, plan, 1, 'mine');
   return { ...run, maxFloors: DIG_DEPTH_MAX, lanternEndsAt: null, dig: plan.dig };
+}
+
+/** MINE CAVES: a new cave visit at `depth` (default 1; the lift of slice 4 starts deeper): cave floors down to DIG_DEPTH_MAX. */
+export function newCaveRun(o: NewRunOptions & { depth?: number }): DungeonRun {
+  const depth = Math.max(1, Math.min(DIG_DEPTH_MAX, Math.floor(o.depth ?? 1)));
+  const plan = generateCaveFloor(o.seed, depth);
+  const run = runFrom(o, plan, 1, 'mine');
+  return { ...run, floor: depth, maxFloors: DIG_DEPTH_MAX, lanternEndsAt: null, dig: plan.dig };
 }
 
 /** A new mine visit (step 9c): a fresh small layout from the seed; `visit` is its number (1 = first). */

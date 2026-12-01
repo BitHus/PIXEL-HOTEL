@@ -1,7 +1,7 @@
 [
-  {"id": "stone", "name": "Stone", "hits": 2, "drop": {"item": "stone", "min": 1, "max": 1}, "filler": true, "rank": "common", "minDepth": 1, "weight": 0, "weightPerDepth": 0, "colors": ["slate", "steel"]},
-  {"id": "dirt", "name": "Dirt", "hits": 1, "drop": {"item": "dirt", "min": 1, "max": 1}, "filler": true, "rank": "common", "minDepth": 1, "weight": 0, "weightPerDepth": 0, "colors": ["walnut", "oak"]},
-  {"id": "clay", "name": "Clay", "hits": 1, "drop": {"item": "clay", "min": 1, "max": 1}, "filler": true, "rank": "common", "minDepth": 1, "weight": 0, "weightPerDepth": 0, "colors": ["clay", "rust"]},
+  {"id": "stone", "name": "Stone", "hits": 2, "drop": {"item": "stone", "min": 1, "max": 1}, "filler": true, "rank": "common", "minDepth": 1, "weight": 0, "weightPerDepth": 0, "node": {"weight": 40, "weightPerDepth": 3}, "colors": ["slate", "steel"]},
+  {"id": "dirt", "name": "Dirt", "hits": 1, "drop": {"item": "dirt", "min": 1, "max": 1}, "filler": true, "rank": "common", "minDepth": 1, "weight": 0, "weightPerDepth": 0, "node": {"weight": 40, "weightPerDepth": -2}, "colors": ["walnut", "oak"]},
+  {"id": "clay", "name": "Clay", "hits": 1, "drop": {"item": "clay", "min": 1, "max": 1}, "filler": true, "rank": "common", "minDepth": 1, "weight": 0, "weightPerDepth": 0, "node": {"weight": 20, "weightPerDepth": -1}, "colors": ["clay", "rust"]},
   {"id": "coal", "name": "Coal", "hits": 3, "drop": {"item": "coal", "min": 1, "max": 2}, "rank": "common", "gemRank": "common", "minDepth": 1, "weight": 30, "weightPerDepth": 0, "colors": ["ink", "night"]},
   {"id": "copper", "name": "Copper vein", "hits": 3, "drop": {"item": "copper_ore", "min": 1, "max": 2}, "rank": "common", "gemRank": "common", "minDepth": 1, "weight": 40, "weightPerDepth": -3, "colors": ["clay", "orange"]},
   {"id": "iron", "name": "Iron vein", "hits": 5, "drop": {"item": "iron_ore", "min": 1, "max": 2}, "rank": "common", "gemRank": "rare", "minDepth": 1, "weight": 25, "weightPerDepth": 3, "colors": ["steel", "silver"]},

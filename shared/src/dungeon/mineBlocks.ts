@@ -28,6 +28,8 @@ export interface MineBlockType {
   /** Vein weight at minDepth, plus weightPerDepth per extra depth (never below 0). */
   weight: number;
   weightPerDepth: number;
+  /** MINE CAVES: a ROCK node kind (stone, dirt, clay) of the cave floors: its pick weight at depth 1, plus weightPerDepth per extra depth (never below 0). */
+  node?: { weight: number; weightPerDepth: number };
   /** Placeholder art colours (palette names): top face, front face. */
   colors: [PaletteName, PaletteName];
 }
@@ -51,6 +53,14 @@ export function blockWeight(b: Pick<MineBlockType, 'minDepth' | 'weight' | 'weig
 export function veinWeights(depth: number): { id: MineBlockId; weight: number }[] {
   return MINE_BLOCKS.filter((b) => !b.filler && !b.rare && !b.unbreakable)
     .map((b) => ({ id: b.id, weight: blockWeight(b, depth) }))
+    .filter((v) => v.weight > 0);
+}
+
+/** MINE CAVES: the ROCK node kinds of a cave floor (blocks with a `node` weight: stone, dirt, clay) and their weights at a depth. */
+export function nodeWeights(depth: number): { id: MineBlockId; weight: number }[] {
+  const extra = Math.max(0, depth - 1);
+  return MINE_BLOCKS.filter((b) => b.node)
+    .map((b) => ({ id: b.id, weight: Math.max(0, b.node!.weight + b.node!.weightPerDepth * extra) }))
     .filter((v) => v.weight > 0);
 }
 

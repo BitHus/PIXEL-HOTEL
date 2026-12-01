@@ -57,6 +57,7 @@ import { rngInt } from '../rng.ts';
 import type { Rank, FoodId, Point, Rng } from '../types.ts';
 import { generateFloor, makeEnemy } from './generate.ts';
 import { digAfterWalk, digHazardTick, digInput, digWalkTarget, ropeUpBreak, ropeUpInput, ropeUpTick, type DigHooks } from './mineStep.ts';
+import { generateCaveFloor } from './caveGen.ts';
 import { generateDigMine } from './mineGen.ts';
 import { blockAt, dungeonNavGrid, onFloor } from './grid.ts';
 import { getLootTable, rollLoot, type EnemyTableId, type Loot } from './loot.ts';
@@ -540,7 +541,8 @@ function carriedOut(r: DungeonRun): void {
 
 function deeper(r: DungeonRun): void {
   sweepDrops(r);
-  const digPlan = r.dig ? generateDigMine(r.seed, r.floor + 1) : null;
+  // MINE CAVES: a cave run goes on in caves; an old dig run (no dig.cave) keeps the dig mine until it ends.
+  const digPlan = r.dig ? (r.dig.cave ? generateCaveFloor : generateDigMine)(r.seed, r.floor + 1) : null;
   const plan = digPlan ?? generateFloor(r.seed, r.floor + 1, r.round);
   if (digPlan) r.dig = { ...digPlan.dig, enteredMs: r.timeMs }; // J6: the portal pity timer starts with the depth
   const p = r.player;

@@ -1,0 +1,442 @@
+// MINE CAVES (docs/PLAN-MINE-CAVES.md, slice 1): one depth of the mine is a CAVE FLOOR. generateCaveFloor(seed, depth) is pure: the
+// same seed and depth give the same floor. It reuses the dig mine's organic cave generator (mineGen.ts: chambers, cellular automaton,
+// regions, wiggly tunnels) on CAVE_COLS x CAVE_ROWS. Steps: (a) 3 to 5 caves (the entry cave = spawn), every other cell is bedrock
+// (the RIM); (b) every cave joins the network by an OPEN tunnel CAVE_TUNNEL_WIDTH wide; (c) NODES (mineBlocks.json kinds) stand on
+// floor cells: depth 1 first ore near the spawn, ore by veinWeights, each cave type's blockMix, rocks by nodeWeights, 0..DIG_RARE_MAX
+// rares outside the entry cave; never on or near the spawn, never on a tunnel, and the open floor stays one piece; (d) the LADDER
+// hides under one rock node far from the spawn (map.exit = its cell, 'wall' until it breaks); (e) mobs and (from depth 2) cave-ins
+// per cave type, away from the spawn. The result is a DigPlan with dig.cave and map.cave set, so step.ts and mineStep.ts run it.
+
+import {
+  CAVE_CAVEIN_FROM_DEPTH,
+  CAVE_CLUMP_CHANCE,
+  CAVE_COLS,
+  CAVE_FAR_DIST,
+  CAVE_FIRST_ORE,
+  CAVE_FIRST_ORE_RADIUS,
+  CAVE_LADDER_FAR_FRAC,
+  CAVE_NODE_FILL,
+  CAVE_NODE_FILL_MAX,
+  CAVE_NODE_FILL_PER_DEPTH,
+  CAVE_NODE_SPAWN_CLEAR,
+  CAVE_ORE_SHARE,
+  CAVE_ORE_SHARE_MAX,
+  CAVE_ORE_SHARE_PER_DEPTH,
+  CAVE_POCKETS_MAX,
+  CAVE_POCKETS_MIN,
+  CAVE_ROWS,
+  CAVE_SIZE_SCALE,
+  CAVE_TUNNEL_WIDTH,
+  DIG_RARE_MAX,
+  DIG_SPAWN_CLEAR,
+  MINE_ENEMIES,
+} from '../config.ts';
+import { rngInt, rngPick } from '../rng.ts';
+import type { Rng } from '../types.ts';
+import { blockCenter } from './grid.ts';
+import { floorRng, makeEnemy } from './layoutCommon.ts';
+import { blockWeight, getMineBlock, nodeWeights, rareWeights, veinWeights, type MineBlockId } from './mineBlocks.ts';
+import { getMineCave } from './mineCaves.ts';
+import { blockSteps, cheapestRoute, inBand, NEIGH, pickWeighted, rollCaves, wigglePath, type DigCave, type DigPlan, type GenGeom } from './mineGen.ts';
+import type { DigHazard, DungeonBlock, DungeonMap, Enemy } from './run.ts';
+
+/** The cave floor's geometry: a 2-block bedrock rim all round (caves open inside it). */
+export const CAVE_GEOM: GenGeom = {
+  cols: CAVE_COLS,
+  rows: CAVE_ROWS,
+  cMin: 2,
+  cMax: CAVE_COLS - 3,
+  rMin: 2,
+  rMax: CAVE_ROWS - 3,
+  pocketsMin: CAVE_POCKETS_MIN,
+  pocketsMax: CAVE_POCKETS_MAX,
+  farDist: CAVE_FAR_DIST,
+  sizeScale: CAVE_SIZE_SCALE,
+};
+
+/** A generated cave floor: the dig plan (plugs empty) plus what tests and art may want. */
+export interface CavePlan extends DigPlan {
+  /** The open tunnel cells that are not cave cells (no node, enemy or hazard stands there). */
+  tunnels: number[];
+  /** Every node cell (rocks, ore, rares; the ladder rock included), ascending. */
+  nodes: number[];
+  /** The ladder rock's cell (= map.exit). */
+  ladder: number;
+}
+
+/** Nodes per floor cell at a depth. */
+export const caveNodeFill = (depth: number): number => Math.min(CAVE_NODE_FILL_MAX, CAVE_NODE_FILL + CAVE_NODE_FILL_PER_DEPTH * Math.max(0, depth - 1));
+/** The ore share of the nodes at a depth. */
+export const caveOreShare = (depth: number): number => Math.min(CAVE_ORE_SHARE_MAX, CAVE_ORE_SHARE + CAVE_ORE_SHARE_PER_DEPTH * Math.max(0, depth - 1));
+
+/** A ROCK node (may hide the ladder): a filler kind (stone, dirt, clay), never hard, ore or rare. */
+export const isRockKind = (kind: MineBlockId | ''): boolean => kind !== '' && getMineBlock(kind).filler === true && !getMineBlock(kind).hard;
+
+function shuffled<T>(rng: Rng, list: readonly T[]): T[] {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [a[i], a[j]] = [a[j]!, a[i]!];
+  }
+  return a;
+}
+
+/** The node layer under construction: the open floor, which cells hold a node, and the connectivity check. */
+class NodeLayer {
+  readonly kinds: (MineBlockId | '')[];
+  private readonly g = CAVE_GEOM;
+  constructor(
+    readonly open: Uint8Array,
+    readonly tunnel: Uint8Array,
+    readonly spawn: number,
+  ) {
+    this.kinds = Array.from(open, (o) => (o ? '' : 'bedrock'));
+  }
+  /** Open floor without a node. */
+  free(cell: number): boolean {
+    return this.open[cell] === 1 && this.kinds[cell] === '';
+  }
+  /** The open floor (cells without a node) stays one piece when `cell` gets a node. */
+  private staysConnected(cell: number): boolean {
+    const { cols, rows } = this.g;
+    let total = 0;
+    for (let i = 0; i < this.kinds.length; i++) if (i !== cell && this.free(i)) total++;
+    const seen = new Uint8Array(cols * rows);
+    seen[cell] = 1;
+    seen[this.spawn] = 1;
+    const stack = [this.spawn];
+    let n = 0;
+    while (stack.length > 0) {
+      const i = stack.pop()!;
+      n++;
+      const c = i % cols;
+      const r = (i - c) / cols;
+      for (const [dc, dr] of NEIGH) {
+        const nc = c + dc;
+        const nr = r + dr;
+        if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
+        const j = nr * cols + nc;
+        if (seen[j] || !this.free(j)) continue;
+        seen[j] = 1;
+        stack.push(j);
+      }
+    }
+    return n === total;
+  }
+  /** Can a node stand here: free floor, not a tunnel, not within CAVE_NODE_SPAWN_CLEAR of the spawn, the floor stays one piece. */
+  canHost(cell: number): boolean {
+    if (!this.free(cell) || this.tunnel[cell] || blockSteps(cell, this.spawn, this.g.cols) <= CAVE_NODE_SPAWN_CLEAR) return false;
+    return this.staysConnected(cell);
+  }
+  /** Places a node if it can stand there. */
+  put(cell: number, kind: MineBlockId): boolean {
+    if (!this.canHost(cell)) return false;
+    this.kinds[cell] = kind;
+    return true;
+  }
+  /** Places a node and, with CAVE_CLUMP_CHANCE, 1 to 2 more of its kind next to it. Returns how many were placed. */
+  putClump(rng: Rng, cell: number, kind: MineBlockId, allowed: (cell: number) => boolean): number {
+    if (!this.put(cell, kind)) return 0;
+    let n = 1;
+    if (rng() >= CAVE_CLUMP_CHANCE) return n;
+    const more = rngInt(rng, 1, 2);
+    const { cols } = this.g;
+    const c = cell % cols;
+    const r = (cell - c) / cols;
+    for (const [dc, dr] of shuffled(rng, NEIGH)) {
+      if (n > more) break;
+      if (!inBand(this.g, c + dc, r + dr)) continue;
+      const j = (r + dr) * cols + c + dc;
+      if (allowed(j) && this.put(j, kind)) n++;
+    }
+    return n;
+  }
+}
+
+/** (b) Opens a tunnel between every cave and the network (nearest joined cave first, by anchor cells), CAVE_TUNNEL_WIDTH wide. */
+function openTunnels(rng: Rng, open: Uint8Array, caves: readonly DigCave[]): Uint8Array {
+  const g = CAVE_GEOM;
+  const tunnel = new Uint8Array(open.length);
+  const anchor = caves.map((cv) => cv.cells[Math.floor(cv.cells.length / 2)]!);
+  const joined = [0];
+  const rest = caves.map((_, i) => i).slice(1);
+  while (rest.length > 0) {
+    let best = Infinity;
+    let a = 0;
+    let b = rest[0]!;
+    for (const x of joined) {
+      for (const y of rest) {
+        const d = blockSteps(anchor[x]!, anchor[y]!, g.cols);
+        if (d < best) {
+          best = d;
+          a = x;
+          b = y;
+        }
+      }
+    }
+    rest.splice(rest.indexOf(b), 1);
+    joined.push(b);
+    for (const cell of [anchor[a]!, ...wigglePath(rng, anchor[a]!, anchor[b]!, g)]) {
+      const c0 = cell % g.cols;
+      const r0 = Math.floor(cell / g.cols);
+      for (let dr = 0; dr < CAVE_TUNNEL_WIDTH; dr++) {
+        for (let dc = 0; dc < CAVE_TUNNEL_WIDTH; dc++) {
+          if (!inBand(g, c0 + dc, r0 + dr)) continue;
+          const k = (r0 + dr) * g.cols + c0 + dc;
+          if (open[k]) continue;
+          open[k] = 1;
+          tunnel[k] = 1;
+        }
+      }
+    }
+  }
+  return tunnel;
+}
+
+/** Walking distance (4 directions, over open floor, nodes counted as floor) from the spawn; -1 = not reachable. */
+function floorDistances(open: Uint8Array, spawn: number): Int32Array {
+  const { cols, rows } = CAVE_GEOM;
+  const dist = new Int32Array(open.length).fill(-1);
+  dist[spawn] = 0;
+  const queue = [spawn];
+  for (let k = 0; k < queue.length; k++) {
+    const cell = queue[k]!;
+    const c = cell % cols;
+    const r = (cell - c) / cols;
+    for (const [dc, dr] of NEIGH) {
+      const nc = c + dc;
+      const nr = r + dr;
+      if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
+      const n = nr * cols + nc;
+      if (!open[n] || dist[n] !== -1) continue;
+      dist[n] = dist[cell]! + 1;
+      queue.push(n);
+    }
+  }
+  return dist;
+}
+
+/** True when a cell has a 4-neighbour of open floor without a node (so the player can stand next to it and dig). */
+function hasFreeNeighbour(layer: NodeLayer, cell: number): boolean {
+  const { cols, rows } = CAVE_GEOM;
+  const c = cell % cols;
+  const r = (cell - c) / cols;
+  return NEIGH.some(([dc, dr]) => {
+    const nc = c + dc;
+    const nr = r + dr;
+    return nc >= 0 && nr >= 0 && nc < cols && nr < rows && layer.free(nr * cols + nc);
+  });
+}
+
+export function generateCaveFloor(seed: number, depth: number): CavePlan {
+  const g = CAVE_GEOM;
+  const rng = floorRng(seed, 2000 + depth);
+
+  // (a) the caves; every other cell is the bedrock rim.
+  const rolled = rollCaves(rng, depth, g);
+  const caves: DigCave[] = rolled.caves.map((cv) => ({ ...cv, cells: [...cv.cells] }));
+  const spawn = rolled.sr * g.cols + rolled.sc;
+  const open = new Uint8Array(g.cols * g.rows);
+  for (const cave of caves) for (const cell of cave.cells) open[cell] = 1;
+
+  // (b) open tunnels: every cave is walkable from the spawn.
+  const tunnel = openTunnels(rng, open, caves);
+  const inSpawnCave = new Uint8Array(open.length);
+  for (const cell of caves[0]!.cells) inSpawnCave[cell] = 1;
+
+  // (c1) depth 1: the first ore (copper or coal) within CAVE_FIRST_ORE_RADIUS of the spawn. When the entry cave has no room for
+  // it, the diamond of that radius round the spawn is opened (it joins the entry cave) and the ore placed again.
+  let layer = new NodeLayer(open, tunnel, spawn);
+  const near = (cell: number): boolean => blockSteps(cell, spawn, g.cols) <= CAVE_FIRST_ORE_RADIUS;
+  const firstKinds = veinWeights(1).filter((v) => v.id === 'copper' || v.id === 'coal');
+  const placeFirstOre = (): number => {
+    let n = 0;
+    const ring = shuffled(
+      rng,
+      layer.kinds.flatMap((_, cell) => (near(cell) && layer.free(cell) ? [cell] : [])),
+    );
+    for (const cell of ring) {
+      if (n >= CAVE_FIRST_ORE) break;
+      if (layer.put(cell, pickWeighted(rng, firstKinds).id)) n++;
+    }
+    return n;
+  };
+  let firstOre = 0;
+  if (depth === 1) {
+    firstOre = placeFirstOre();
+    if (firstOre < CAVE_FIRST_ORE) {
+      const sc = spawn % g.cols;
+      const sr = Math.floor(spawn / g.cols);
+      for (let r = sr - CAVE_FIRST_ORE_RADIUS; r <= sr + CAVE_FIRST_ORE_RADIUS; r++) {
+        for (let c = sc - CAVE_FIRST_ORE_RADIUS; c <= sc + CAVE_FIRST_ORE_RADIUS; c++) {
+          if (!inBand(g, c, r) || Math.abs(c - sc) + Math.abs(r - sr) > CAVE_FIRST_ORE_RADIUS) continue;
+          const k = r * g.cols + c;
+          open[k] = 1;
+          tunnel[k] = 0;
+          if (!inSpawnCave[k]) caves[0]!.cells.push(k);
+          inSpawnCave[k] = 1;
+        }
+      }
+      caves[0]!.cells.sort((a, b) => a - b);
+      for (let i = 1; i < caves.length; i++) caves[i]!.cells = caves[i]!.cells.filter((cell) => !inSpawnCave[cell]);
+      layer = new NodeLayer(open, tunnel, spawn);
+      firstOre = placeFirstOre();
+    }
+  }
+
+  // (c2) the node budget for this depth.
+  let floorCells = 0;
+  for (const o of open) floorCells += o;
+  const total = Math.round(caveNodeFill(depth) * floorCells);
+  const oreWanted = Math.round(total * caveOreShare(depth));
+  const anywhere = (): boolean => true;
+  let placed = firstOre;
+  let ore = firstOre;
+  const order = shuffled(
+    rng,
+    layer.kinds.flatMap((_, cell) => (open[cell] ? [cell] : [])),
+  );
+  let cursor = 0;
+  /** The next cell of the shuffled floor that can hold a node (null when none is left). */
+  const nextCell = (ok: (cell: number) => boolean = anywhere): number | null => {
+    for (let tries = 0; tries < order.length; tries++) {
+      const cell = order[cursor % order.length]!;
+      cursor++;
+      if (ok(cell) && layer.canHost(cell)) return cell;
+    }
+    return null;
+  };
+
+  // (c3) ore by the vein weights of the depth (hard mithril too: it only needs the steel pickaxe; it never hides the ladder).
+  const veins = veinWeights(depth);
+  while (ore < oreWanted && veins.length > 0) {
+    const cell = nextCell();
+    if (cell === null) break;
+    const n = layer.putClump(rng, cell, pickWeighted(rng, veins).id, anywhere);
+    ore += n;
+    placed += n;
+  }
+
+  // (c4) each cave type's blockMix: extra nodes of that kind inside that cave.
+  caves.forEach((cave, i) => {
+    const mix = Object.entries(getMineCave(cave.type).blockMix) as [MineBlockId, number][];
+    const mine = new Set(cave.cells);
+    for (const [kind, count] of mix) {
+      const b = getMineBlock(kind);
+      if (b.rare || b.unbreakable || (!b.filler && blockWeight(b, depth) <= 0)) continue;
+      for (let k = 0; k < count; k++) {
+        const cell = nextCell((x) => mine.has(x) && (i > 0 || !b.hard));
+        if (cell === null) break;
+        placed += layer.putClump(rng, cell, kind, (x) => mine.has(x));
+      }
+    }
+  });
+
+  // (c5) rocks until the budget is full.
+  const rocks = nodeWeights(depth);
+  while (placed < total && rocks.length > 0) {
+    const cell = nextCell();
+    if (cell === null) break;
+    placed += layer.putClump(rng, cell, pickWeighted(rng, rocks).id, anywhere);
+  }
+
+  // (c6) rares: 0 to DIG_RARE_MAX, never in the entry cave, never near the spawn.
+  const rare: number[] = [];
+  const rares = rareWeights(depth);
+  if (rares.length > 0) {
+    const want = rngInt(rng, 0, DIG_RARE_MAX);
+    for (let k = 0; k < want; k++) {
+      const cell = nextCell((x) => !inSpawnCave[x] && blockSteps(x, spawn, g.cols) >= DIG_SPAWN_CLEAR);
+      if (cell === null) break;
+      layer.put(cell, pickWeighted(rng, rares).id);
+      rare.push(cell);
+    }
+  }
+
+  // (d) the ladder: under a rock node at a walking distance >= CAVE_LADDER_FAR_FRAC of the farthest floor cell, with a free side.
+  const dist = floorDistances(open, spawn);
+  let maxDist = 0;
+  for (const d of dist) maxDist = Math.max(maxDist, d);
+  const farEnough = (cell: number): boolean => dist[cell]! >= CAVE_LADDER_FAR_FRAC * maxDist;
+  const rockPool = layer.kinds.flatMap((k, cell) => (isRockKind(k) && farEnough(cell) && hasFreeNeighbour(layer, cell) ? [cell] : []));
+  let ladder: number;
+  if (rockPool.length > 0) ladder = rngPick(rng, rockPool);
+  else {
+    // No rock far enough: a new stone goes on the farthest-first free cell that can hold one.
+    const spots = layer.kinds
+      .flatMap((_, cell) => (dist[cell]! >= 0 && layer.free(cell) ? [cell] : []))
+      .sort((a, b) => dist[b]! - dist[a]! || a - b);
+    const spot = spots.find((cell) => layer.canHost(cell) && hasFreeNeighbour(layer, cell));
+    if (spot !== undefined) {
+      layer.put(spot, 'stone');
+      ladder = spot;
+    } else {
+      // Never in practice (no far rock, no far cell that can hold one): the farthest rock with a free side.
+      ladder = layer.kinds
+        .flatMap((k, cell) => (isRockKind(k) && hasFreeNeighbour(layer, cell) ? [cell] : []))
+        .sort((a, b) => dist[b]! - dist[a]! || a - b)[0]!;
+    }
+  }
+  const kinds = layer.kinds;
+
+  // (e) mobs and cave-in tiles per cave type: not in the entry cave, not near the spawn, only on free floor.
+  const enemies: Enemy[] = [];
+  const hazards: DigHazard[] = [];
+  const taken = new Set<number>([spawn, ladder]);
+  for (let i = 1; i < caves.length; i++) {
+    const type = getMineCave(caves[i]!.type);
+    const cells = caves[i]!.cells.filter((cell) => kinds[cell] === '' && !inSpawnCave[cell] && blockSteps(cell, spawn, g.cols) >= DIG_SPAWN_CLEAR);
+    if (cells.length === 0) continue;
+    const mobKinds = type.mobKinds ?? MINE_ENEMIES;
+    const enemyCount = rngInt(rng, type.mobs[0], type.mobs[1]);
+    for (let k = 0; k < enemyCount; k++) {
+      const cell = rngPick(rng, cells);
+      if (taken.has(cell)) continue;
+      taken.add(cell);
+      const at = blockCenter(cell % g.cols, Math.floor(cell / g.cols));
+      enemies.push(makeEnemy(enemies.length + 1, rngPick(rng, mobKinds), depth, at.x, at.y));
+    }
+    if (depth < CAVE_CAVEIN_FROM_DEPTH) continue;
+    const caveCount = rngInt(rng, type.caveins[0], type.caveins[1]);
+    for (let k = 0; k < caveCount; k++) {
+      const cell = rngPick(rng, cells);
+      if (taken.has(cell)) continue;
+      taken.add(cell);
+      hazards.push({ c: cell % g.cols, r: Math.floor(cell / g.cols), kind: 'cavein', state: 'armed', crackMs: 0 });
+    }
+  }
+
+  const blocks: DungeonBlock[] = kinds.map((k) => (k === '' ? 'floor' : 'wall'));
+  const pockets = caves.map((cv) => cv.rect);
+  const map: DungeonMap = {
+    seed,
+    n: depth,
+    round: 1,
+    cols: g.cols,
+    rows: g.rows,
+    blocks,
+    rooms: pockets,
+    caveTypes: caves.map((cv) => cv.type),
+    spawn: blockCenter(spawn % g.cols, Math.floor(spawn / g.cols)),
+    exit: { c: ladder % g.cols, r: Math.floor(ladder / g.cols) },
+    dig: true,
+    cave: true,
+  };
+  const route = cheapestRoute(kinds, spawn, ladder, g) ?? [spawn, ladder];
+  const nodes = kinds.flatMap((k, cell) => (k !== '' && k !== 'bedrock' ? [cell] : []));
+  const tunnels = Array.from(tunnel).flatMap((t, cell) => (t ? [cell] : []));
+  return {
+    map,
+    enemies,
+    chests: [],
+    rocks: [],
+    dig: { depth, kinds, hits: {}, hazards, rare, rev: 0, cave: true, ladder, broken: 0, mobs: enemies.length },
+    route,
+    pockets,
+    caves,
+    plugs: [],
+    tunnels,
+    nodes,
+    ladder,
+  };
+}

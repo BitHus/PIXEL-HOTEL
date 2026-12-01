@@ -6,7 +6,7 @@
 // 'lunch_box'); finishRun gives back the food not eaten (after death the box is lost: step.ts empties it).
 
 import { addSeen, enemyKey } from '../seen.ts';
-import { DUNGEON_KEY_COST, MINE_UNLOCK_LEVEL } from '../config.ts';
+import { DUNGEON_KEY_COST, MINE_CAVES_ENABLED, MINE_UNLOCK_LEVEL } from '../config.ts';
 import { isFoodId } from '../materials.ts';
 import type { GameState } from '../gameState.ts';
 import { addXp } from '../levels.ts';
@@ -14,7 +14,7 @@ import { applyChange } from '../ledger.ts';
 import { grantEarnedHats } from '../hats.ts';
 import type { FoodId, MaterialId } from '../types.ts';
 import { bonusesOf, lunchBoxMaxOf } from '../skillRules.ts';
-import { newDigRun, newRun, type DungeonRoundId, type DungeonRun } from './run.ts';
+import { newCaveRun, newDigRun, newRun, type DungeonRoundId, type DungeonRun } from './run.ts';
 
 /** True if the next run is free (the player has less gold than the key costs). */
 export function runIsFree(state: GameState): boolean {
@@ -64,7 +64,8 @@ export function startMine(state: GameState, seed: number): { state: GameState; r
   const p = state.player;
   if (p.level < MINE_UNLOCK_LEVEL) return null;
   const visit = p.mineVisits + 1;
-  const run = newDigRun({ seed, xp: p.xp, gear: p.gear, potions: p.potions, skills: bonusesOf(p) });
+  const opts = { seed, xp: p.xp, gear: p.gear, potions: p.potions, skills: bonusesOf(p) };
+  const run = MINE_CAVES_ENABLED ? newCaveRun(opts) : newDigRun(opts); // MINE CAVES: off until slice 3
   return { state: grantEarnedHats({ ...state, player: { ...p, potions: 0, mineVisits: visit } }), run };
 }
 
