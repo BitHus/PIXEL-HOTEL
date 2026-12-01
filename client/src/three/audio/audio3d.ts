@@ -166,12 +166,12 @@ class Audio3d {
   }
 
   /** Sound on/off and the two volumes, in the More menu (saved in the device prefs). */
-  mountSettings(menu: HTMLElement): void {
+  mountSettings(sound: HTMLElement, effects: HTMLElement = sound): void {
     const p = this.prefs;
     if (!p) return;
     const box = document.createElement('div');
     box.className = 'audio3d-set';
-    box.style.cssText = 'grid-column:1/-1;width:0;min-width:100%;display:flex;flex-direction:column;gap:4px;padding:4px 2px;font-family:var(--font);font-size:14px;color:inherit';
+    box.style.cssText = 'display:flex;flex-direction:column;gap:4px;font-family:var(--font);font-size:14px;color:inherit';
     const save = (): void => void savePrefs(browserStorage(), p);
     const toggle = document.createElement('button');
     toggle.type = 'button';
@@ -189,7 +189,10 @@ class Audio3d {
     const slider = (text: string, value: number, set: (v: number) => void): HTMLElement => {
       const row = document.createElement('label');
       row.style.cssText = 'display:flex;align-items:center;gap:6px;min-height:44px';
-      row.append(text);
+      const name = document.createElement('span');
+      name.textContent = text;
+      name.style.cssText = 'flex:0 0 76px';
+      row.append(name);
       const input = document.createElement('input');
       input.type = 'range';
       input.min = '0';
@@ -215,10 +218,10 @@ class Audio3d {
       p.findEffects = on; // this menu's Prefs object is saved by the sliders too: keep it in step
       findLabel();
     });
+    effects.append(finds);
     box.append(
       toggle,
-      finds,
-      slider('Effects', p.volume, (v) => {
+      slider('Sound fx', p.volume, (v) => {
         p.volume = v;
         this.sound?.setVolume(v);
       }),
@@ -227,7 +230,7 @@ class Audio3d {
         this.sound?.setMusicVolume(v);
       }),
     );
-    menu.append(box);
+    sound.append(box);
   }
 }
 

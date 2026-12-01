@@ -152,6 +152,12 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
       draw();
     },
     el: card,
+    /** UI PASS 1 Dec: a panel opened: the unfolded card (hint, next steps, Skip) folds so it never covers the panel's title and tabs. */
+    fold(): void {
+      if (!open) return;
+      open = false;
+      draw();
+    },
     get isOpen(): boolean {
       return open;
     },

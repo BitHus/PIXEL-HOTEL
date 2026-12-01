@@ -386,6 +386,9 @@ export function setupProgress3d(h: Progress3dHooks) {
       v2Card.update(v2, v2Picked);
     },
   });
+  panels.onChange(() => {
+    if (panels.open !== null) v2Card.fold(); // UI PASS 1 Dec: an unfolded guide card never sits over a panel
+  });
   /** Takes a new state: saves it, redraws, pays gems (and the starter seeds of a skipped start) through the ledger (reason 'guide'). */
   function v2Set(next: GuideV2State, gems: number): void {
     const before = v2;

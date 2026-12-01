@@ -153,7 +153,7 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   }
   menu.addSetting(() => (pickup === 'rare' ? 'Pick up: Rare and better' : 'Pick up: Everything'), () => {
     pickup = h.togglePickup();
-  }, 'Rare and better: common drops are only taken when you walk onto them');
+  }, 'Rare and better: common drops are only taken when you walk onto them', 'Controls');
   menu.addTile('worlds', 'Worlds', 'Worlds: all your places', h.worlds);
 
   // The right column: Worlds, Catalog, Build.

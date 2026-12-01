@@ -28,6 +28,7 @@ import { createTavernStore } from './tavernStore.ts';
 import { setupNight3d } from './night3d.ts';
 import { setupRenown3d } from './renown3d.ts';
 import { setupCommissions3d } from './commissions3d.ts';
+import { groupMenu } from './menuGroups3d.ts';
 import { setupCravings3d } from './cravings3d.ts';
 import { messAnchor, setupLanternEye3d } from './lanternEye3d.ts';
 import { setupMugTower3d } from './mugTower3d.ts';
@@ -103,6 +104,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     mugTower.decorateMenu(p);
     renown.decorateMenu(p);
     cravings.decorateMenu(p);
+    groupMenu(p); // UI PASS 1 Dec: bell, Mug Tower etc. into one fold, cravings into another
   };
   const panels = createTavernPanels(h.ui, { api, store, room: roomNow, items: () => room.items, toast, serveTap: (id) => void serveTap(id), panels: h.panels, decorateMenu });
   const pour = createPour3d(h.ui, {
