@@ -162,8 +162,10 @@ export function showRunResult(parent: HTMLElement, r: RunResult, backTo: string,
 }
 
 /** A short white flash over the whole screen (level up). */
-export function flashScreen(parent: HTMLElement, ms: number): void {
-  const f = el('div', 'screen-flash');
+export function flashScreen(parent: HTMLElement, ms: number, variant?: 'hurt'): void {
+  // ONE wash at a time: several hits in one tick used to stack their 0.7 yellow layers into a ~0.9 opaque yellow screen.
+  if (parent.querySelector(':scope > .screen-flash')) return;
+  const f = el('div', variant ? `screen-flash ${variant}` : 'screen-flash');
   f.style.setProperty('--flash-ms', `${ms}ms`);
   parent.appendChild(f);
   window.setTimeout(() => f.remove(), ms);

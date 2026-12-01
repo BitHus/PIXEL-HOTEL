@@ -228,7 +228,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         }
         case 'enemy_hit':
           hud.float(`-${e.damage}`, 'hurt', avatarAt(1.9));
-          flashScreen(h.ui, 120);
+          flashScreen(h.ui, 120, 'hurt');
           shake = Math.max(shake, 0.14);
           break;
         case 'enemy_miss':
@@ -274,7 +274,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           toast('The Bone King falls! Your bag is safe.');
           break;
         case 'died':
-          flashScreen(h.ui, 400);
+          flashScreen(h.ui, 400, 'hurt');
           shake = 0.3;
           break;
         default:

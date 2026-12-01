@@ -265,9 +265,9 @@ export function setupMine3d(h: Mine3dHooks) {
       else if (e.t === 'cave_crack') toast('The floor cracks! Step away.');
       else if (e.t === 'cave_in') {
         shake = 0.25;
-        flashScreen(h.ui, 160);
+        flashScreen(h.ui, 160, 'hurt');
       } else if (e.t === 'enemy_hit') {
-        flashScreen(h.ui, 120);
+        flashScreen(h.ui, 120, 'hurt');
         shake = Math.max(shake, 0.12);
       } else if (e.t === 'hit') {
         mobs.hit(e.enemyId, { x: disp.x / U, z: disp.y / U });
