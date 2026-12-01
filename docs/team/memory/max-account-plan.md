@@ -12,3 +12,5 @@ Owner (1 Dec, cloud): "I now have a Max account, so Fable could even be used for
 - Models: Haiku for mechanical tasks, Sonnet by default, Opus for shared/ rules, save migrations and risky refactors, FABLE for big design and creative synthesis (specs from many studies, original content: names, recipes, guest lines, quests) and hard planning. Say which model in WORKERS-RESUME.
 - shared/ rule coders: up to TWO at once when their files do not overlap (e.g. shared/src/realm/ vs shared/src/dungeon/); SAVE_VERSION bumps stay one at a time (the second takes the next number at merge).
 - Keep the wrap-up rule at about 90% of the (bigger) window.
+
+Measured 1 Dec night: about 28% of the 5-hour Max window after ~30 worker tasks; keep ~8-12 workers running, wrap up at ~90%.
