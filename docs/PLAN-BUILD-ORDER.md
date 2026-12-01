@@ -154,6 +154,20 @@ C10 [ ] HIRED HANDS THAT FETCH: refill taps and hatch from the bag, never pour o
 C11 [ ] WEATHER VANE + HEARTH NIGHT: mood-only rain and snow at the windows; lit hearth burning wood adds a small capped evening comfort. S-M. L-3D (mood) + L-S (cap). Owner: the cap.
 C12 [ ] TRADE BADGES: the 7 skill branches show as trades with a level and a cosmetic each, on the player chip. S-M. L-S + L-3D (hud). Runners-up: crackers, pet treats, house purpose, rune gate (fold into 3.2).
 
+## WAVE D-GT: GROWTOPIA PICKS (research 1 Dec)
+Source: docs/RESEARCH-DEEP-GROWTOPIA.md section 3 (numbers are proposals; owner questions there). None is in waves 0-5 or wave C. Each feeds the tavern.
+GT1 [ ] SEED NOTEBOOK: splice ledger, silhouettes, glow when both halves are held, depth number. M. L-S + L-3D. SAVE bump. Before B3 farm scale.
+GT2 [ ] TIER TIMES: only grow time rises with lineage depth (x1 + 0.15 per generation, max 6). S. L-S. After GT1. Owner Q1.
+GT3 [ ] MASH COMPOST: brew and dish scraps give a once-per-plant 25% grow advance. M. L-S + L-3D. SAVE bump. Owner Q2.
+GT4 [ ] PERFECT STIR: stove timing ring, plain / hearty / feast, tip inside the house-bonus cap. M. L-S + L-3D. Wave 3 tavern slot.
+GT5 [ ] WAYSTONE PAIR: two linked stones warp you inside your realm. M. L-S + L-3D. After B1 S3 (rides the realm save). Owner Q3.
+GT6 [ ] WINDOW VIEWS: one cosmetic view per room, unlocked by goals, never bought. S-M. L-S + L-3D. After 4.6. Owner Q3.
+GT7 [ ] LEDGER CONSERVATION AUDIT: pure check that nothing appeared from nowhere, plus a test per ledger reason. S. L-S. Any time; required before 5.4.
+GT8 [ ] RETURNING FESTIVALS + ALMANAC: every return adds one new thing (tested), old items stay craftable. M. L-S + L-3D. With 3.11.
+GT9 [ ] BOTANIST GUEST: a rare named traveller pays in a fixed recipe hint, no money. S-M. L-S + L-3D. After C6 and GT1.
+GT10 [ ] PLANTER BOX: 3 x 3 patch, one tap plants and harvests, same drop maths, counts 9 against the plant cap. M. L-S + L-3D. SAVE bump. After B1 S2/S3.
+GT11 [ ] POPPER: a harmless crafted confetti item for Night finales. S. L-S + L-3D. With C3.
+
 ## STANDING RULES (no build; the manager applies them)
 - WHAT IT FEEDS (FB1): every new side activity names its tavern use before it is built (already the MANAGER RULE in ROADMAP); the tester reports the tavern share of a first session (2.15). Hard gate = owner question 46.
 - Do not copy (FA, FB): prize wheels, ad spins, premium wheel, random recycler roll, wager games, decaying ownership, paid lanes, login streaks.
