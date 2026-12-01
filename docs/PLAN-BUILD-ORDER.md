@@ -92,6 +92,12 @@ This file is the ORDER. ROADMAP.md stays the list of record: each item here name
 2.19 [~] (running) OWNER 1 Dec night: COMPACT HUD LIKE GROWTOPIA / PIXEL WORLDS: inventory = bottom drawer that slides UP (peek = hotbar row, full = tabs + grid + item card + Drop), chat = top drawer that slides DOWN (peek = last line; open = log + input + phrase wheel; local log of system lines and emotes until the lobby exists). L-3D, Sonnet. Running.
 2.20 [~] (1 Dec: rules + debug panel DONE, TRADE_ENABLED false; real trades wait for the server) OWNER 1 Dec night: TRADE WINDOW like Growtopia / Pixel Worlds (our own look): shared/src/trade.ts pure rules (offer lists, lock, both accept, cancel on change, untradeable/noDrop refused, ledger 'trade' in ONE change, caps for new accounts) + the 3D trade panel against a local test partner; the real trade waits for the server (PLAN-ONLINE-3D P4/P5, guard rails RESEARCH-DROPS-RARITY, GT7 ledger audit). L-S + L-3D, Opus. Running (rules first).
 
+2.21 [ ] OWNER Q84 CONTROLS BY PLACE (flag): tavern/hotel = tap to go and do, no stick; realm + mine + crypt = stick + one big action button. Running.
+2.22 [ ] OWNER Q85 START BEHIND YOUR BAR (flag ?start=bar): a shabby tavern, first pour within a minute, a scripted first evening, the land as the reward. Running (trial).
+2.23 [ ] OWNER Q86 SCOPE RULE: three things deep first (tavern, your land, showing off); the rest of the five games is a pool; at most 3 new systems a month (manager applies it when picking work).
+2.24 [ ] OWNER Q87 MONEY: show the everyday money as "coins" (same numbers, ids stay gems), gold hidden until trading exists, no claw token wallet: free claw tries per day + per tavern night. Running.
+2.25 [ ] OWNER Q88 ONE WORLD: the tavern stands on your land (door out = realm), blocks leave tavern/hotel (refund to the bag), the farm moves to the land, mine + crypt one descent later. After realm S3: first the door trial (flag REALM_AT_DOOR).
+
 ## WAVE 3: DEPTH (after wave 2; inside: crypt, mine, lake, day 2)
 Crypt
 3.1 [ ] TRIP LINE (DP9). "What this trip is for" at mine/crypt entry and on the exit card ("Iron sword: 3 of 5 bars"). S. L-S (pure helper + test) then L-3D (mineHud3d.ts, cryptHud3d.ts). Sonnet. Owner: no.
