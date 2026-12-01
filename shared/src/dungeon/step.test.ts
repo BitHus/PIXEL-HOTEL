@@ -101,12 +101,12 @@ describe('step: the player attacks', () => {
 describe('step: enemies', () => {
   const tooFar = (id: number) => (r: DungeonRun) => r.events.some((e) => e.t === 'enemy_miss' && e.enemyId === id);
 
-  it('winds up 700 ms (slime) when within 40 px, then hits for 2-3 if the player stayed', () => {
+  it('winds up 900 ms (slime) when within 40 px, then hits for 2-3 if the player stayed', () => {
     let r = testRun({ at: start, enemies: [enemyAt(1, start.x + 30, start.y)] });
     r = step(r, [], 100, seededRng(1));
-    expect(r.events).toContainEqual({ t: 'windup', enemyId: 1, ms: 700 });
+    expect(r.events).toContainEqual({ t: 'windup', enemyId: 1, ms: 900 });
     expect(r.enemies[0]!.windupMs).toBe(ENEMIES.slime.windupMs);
-    r = step(r, [], 600, seededRng(1));
+    r = step(r, [], 800, seededRng(1));
     expect(r.player.hp).toBe(30);
     r = step(r, [], 100, seededRng(1));
     const dmg = 30 - r.player.hp;
@@ -117,13 +117,13 @@ describe('step: enemies', () => {
   it('misses if the player is more than 48 px away at the end of the wind-up', () => {
     let r = testRun({ at: start, enemies: [enemyAt(1, start.x + 38, start.y)] });
     r = step(r, [], 100, seededRng(1)); // wind-up starts
-    r = step(r, [{ t: 'click_point', x: start.x - 100, y: start.y }], 700, seededRng(1));
+    r = step(r, [{ t: 'click_point', x: start.x - 100, y: start.y }], 900, seededRng(1));
     expect(distance(r.player, r.enemies[0]!)).toBeGreaterThan(48);
     expect(r.player.hp).toBe(30);
     // Standing still within 48 px it hits.
     let s = testRun({ at: start, enemies: [enemyAt(1, start.x + 38, start.y)] });
     s = step(s, [], 100, seededRng(1));
-    s = step(s, [], 700, seededRng(1));
+    s = step(s, [], 900, seededRng(1));
     expect(s.player.hp).toBeLessThan(30);
     expect(tooFar(1)(r) || r.player.hp === 30).toBe(true);
   });
@@ -131,22 +131,22 @@ describe('step: enemies', () => {
   it('waits for its attack cooldown after an attack', () => {
     let r = testRun({ at: start, enemies: [enemyAt(1, start.x + 30, start.y)] });
     const windups: number[] = [];
-    for (let t = 0; t < 5000; t += 100) {
+    for (let t = 0; t < 6000; t += 100) {
       r = step(r, [], 100, seededRng(t));
       if (r.events.some((e) => e.t === 'windup')) windups.push(r.timeMs);
       r = { ...r, player: { ...r.player, hp: 30 } };
     }
-    // Wind-up 700 ms, the hit, then the slime's 1600 ms cooldown before the next wind-up.
-    expect(windups.slice(0, 3)).toEqual([100, 2400, 4700]);
+    // Wind-up 900 ms, the hit, then the slime's 1600 ms cooldown before the next wind-up.
+    expect(windups.slice(0, 3)).toEqual([100, 2600, 5100]);
   });
 
   it('PER-ENEMY WIND-UP: each kind winds up its own ms (a mimic as a skeleton); the event carries it', () => {
     const cases: [string, ReturnType<typeof enemyAt>, number][] = [
-      ['slime', enemyAt(1, start.x + 30, start.y, 'slime', 99), 700],
-      ['skeleton', enemyAt(1, start.x + 30, start.y, 'skeleton', 99), 550],
+      ['slime', enemyAt(1, start.x + 30, start.y, 'slime', 99), 900],
+      ['skeleton', enemyAt(1, start.x + 30, start.y, 'skeleton', 99), 650],
       ['bat', enemyAt(1, start.x + 30, start.y, 'bat', 99), 450],
-      ['bone_king', enemyAt(1, start.x + 30, start.y, 'bone_king', 99), 650],
-      ['mimic', { ...enemyAt(1, start.x + 30, start.y, 'skeleton', 99), mimic: true }, 550],
+      ['bone_king', enemyAt(1, start.x + 30, start.y, 'bone_king', 99), 900],
+      ['mimic', { ...enemyAt(1, start.x + 30, start.y, 'skeleton', 99), mimic: true }, 650],
     ];
     for (const [name, e, ms] of cases) {
       let r = step(testRun({ at: start, enemies: [e] }), [], 100, seededRng(1));
@@ -154,7 +154,7 @@ describe('step: enemies', () => {
       expect(r.enemies[0]!.windupMs, name).toBe(ms);
       expect(windupTotalOf(r, r.enemies[0]!), name).toBe(ms);
       expect(windupProgressOf(r, r.enemies[0]!), name).toBe(0);
-      // The hit lands on the first 100 ms tick at or after ms (550 -> 600), never one tick sooner.
+      // The hit lands on the first 100 ms tick at or after ms (650 -> 700), never one tick sooner.
       const land = Math.ceil(ms / DUNGEON_TICK_MS) * DUNGEON_TICK_MS;
       r = step(r, [], land - 100, seededRng(1));
       expect(r.player.hp, name).toBe(30);
@@ -176,9 +176,9 @@ describe('step: enemies', () => {
     const play = () => {
       let r = testRun({ at: start, enemies: [enemyAt(1, start.x + 38, start.y, 'skeleton', 99)] });
       r = step(r, [], 100, seededRng(7));
-      // React 250 ms late (a human), then walk away: out of reach before the 550 ms wind-up ends.
+      // React 250 ms late (a human), then walk away: out of reach before the 650 ms wind-up ends.
       r = step(r, [], 250, seededRng(7));
-      r = step(r, [{ t: 'click_point', x: start.x - 100, y: start.y }], 400, seededRng(7));
+      r = step(r, [{ t: 'click_point', x: start.x - 100, y: start.y }], 500, seededRng(7));
       return r;
     };
     const a = play();
@@ -333,7 +333,7 @@ describe('step: chests, xp, potions, exit, death', () => {
       const ds = new Set<number>();
       for (let s = 0; s < 60; s++) {
         let r = testRun({ at: start, gear, enemies: [enemyAt(1, start.x + 30, start.y, 'slime')] });
-        r = step(r, [], 800, seededRng(s)); // the slime's 700 ms wind-up lands on the 800 ms tick
+        r = step(r, [], ENEMIES.slime.windupMs + 100, seededRng(s)); // the slime's wind-up lands on the tick after it
         ds.add(30 - r.player.hp);
       }
       return [...ds].sort();
@@ -395,7 +395,7 @@ describe('SK-5 dungeon skills in the fight', () => {
       let r = testRun({ at: start, enemies: [enemyAt(1, start.x + 30, start.y)] });
       if (skill) r = { ...r, player: { ...r.player, skill } };
       r = step(r, [], 100, seededRng(1));
-      r = step(r, [], 700, seededRng(1));
+      r = step(r, [], ENEMIES.slime.windupMs, seededRng(1));
       return 30 - r.player.hp;
     };
     expect(play({ damageTakenPlus: -1 })).toBe(Math.max(1, play() - 1));

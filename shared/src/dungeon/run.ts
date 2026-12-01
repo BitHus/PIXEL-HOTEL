@@ -235,6 +235,12 @@ export interface RunPlayer {
   exitArmed: boolean;
   /** J6 Rope up: the run time (ms) the rope channel ends and the visit is banked; missing or null = not roping up. */
   ropeUpAt?: number | null;
+  /** Q9 DODGE: the roll going on (start run time ms + unit direction); missing or null = none. Safe from hits DODGE_SAFE_MS from `at`. */
+  roll?: { at: number; dx: number; dy: number } | null;
+  /** Q9: run time (ms) from which the next dodge is allowed (missing = now). */
+  dodgeReadyAt?: number;
+  /** Q10 ATTACK BUTTON: true while the button is held: the target is hit again at the weapon cooldown until release or its death. */
+  attackHold?: boolean;
 }
 
 /** 'exit_choice' pauses the run until choose_exit; 'dead' and 'left' end it. */
@@ -246,6 +252,11 @@ export type RunEvent =
   | { t: 'windup'; enemyId: number; ms: number }
   | { t: 'enemy_hit'; enemyId: number; damage: number }
   | { t: 'enemy_miss'; enemyId: number }
+  /** Q9: a roll started (unit direction); 'dodged' = a hit that would have landed fell inside the roll's safe window. */
+  | { t: 'dodge'; dx: number; dy: number }
+  | { t: 'dodged'; enemyId: number }
+  /** Q10: the attack button found no enemy within ATTACK_AUTO_REACH. */
+  | { t: 'no_target' }
   | { t: 'kill'; enemyId: number; kind: EnemyKind; xp: number; mimic: boolean }
   | { t: 'level_up'; level: number }
   /** rank: only for drops that rolled a rank above common (step 9e: the coloured, sparkling drop text). */
@@ -332,6 +343,11 @@ export type ExitChoice = 'deeper' | 'leave' | 'stay';
 export type DungeonInput =
   | { t: 'click_point'; x: number; y: number }
   | { t: 'click_enemy'; id: number }
+  /** Q9 DODGE: roll in this direction (any length; none or zero = along the walk, else away from the nearest enemy, else down). */
+  | { t: 'dodge'; dx?: number; dy?: number }
+  /** Q10 ATTACK BUTTON: hit enemy `id` (or the nearest within ATTACK_AUTO_REACH); hold = repeat at the weapon cooldown until attack_release or its death. */
+  | { t: 'attack'; id?: number; hold?: boolean }
+  | { t: 'attack_release' }
   | { t: 'click_rock'; id: number }
   /** MG-3: dig the block at this cell (walks next to it first). */
   | { t: 'click_dig'; c: number; r: number }

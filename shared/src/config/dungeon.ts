@@ -48,15 +48,15 @@ export interface EnemyStats {
   /** Fraction of moves made in a random direction. */
   randomMoveChance: number;
   xp: number;
-  /** The attack wind-up, ms (PER-ENEMY WIND-UP, owner 30 Nov): the tell before the hit; step past ENEMY_MISS_RANGE to dodge. A mimic uses skeleton's. */
+  /** The attack wind-up, ms (PER-ENEMY WIND-UP, owner 30 Nov; Q9 tell tiers 1 Dec, OWNER OPEN: easy 900 / medium 650 / hard 450, was 700 / 550 / 450, king 650): the tell before the hit; step past ENEMY_MISS_RANGE or roll (DODGE_SAFE_MS) to dodge. A mimic uses skeleton's. */
   windupMs: number;
 }
 
 export const ENEMIES: Record<EnemyKind, EnemyStats> = {
-  slime: { hp: 8, hitMin: 2, hitMax: 3, attackEveryMs: 1600, speed: 40, randomMoveChance: 0, xp: 3, windupMs: 700 },
-  skeleton: { hp: 12, hitMin: 3, hitMax: 5, attackEveryMs: 1200, speed: 64, randomMoveChance: 0, xp: 5, windupMs: 550 },
+  slime: { hp: 8, hitMin: 2, hitMax: 3, attackEveryMs: 1600, speed: 40, randomMoveChance: 0, xp: 3, windupMs: 900 },
+  skeleton: { hp: 12, hitMin: 3, hitMax: 5, attackEveryMs: 1200, speed: 64, randomMoveChance: 0, xp: 5, windupMs: 650 },
   bat: { hp: 6, hitMin: 2, hitMax: 4, attackEveryMs: 900, speed: 92, randomMoveChance: 0.5, xp: 4, windupMs: 450 },
-  bone_king: { hp: 60, hitMin: 5, hitMax: 8, attackEveryMs: 1500, speed: 54, randomMoveChance: 0, xp: 40, windupMs: 650 },
+  bone_king: { hp: 60, hitMin: 5, hitMax: 8, attackEveryMs: 1500, speed: 54, randomMoveChance: 0, xp: 40, windupMs: 900 },
 };
 /** A mimic opens like a chest, then waits this long before its first wind-up (step 9: fair). */
 export const MIMIC_WAKE_MS = 700;
@@ -89,6 +89,17 @@ export const LEVEL_FLASH_MS = 600;
 export const RUN_SAVE_EVERY_MS = 2000;
 /** A mimic fights as a skeleton but gives this xp. */
 export const MIMIC_XP = 8;
+
+/**
+ * Q9 DODGE ROLL (owner 1 Dec; numbers OWNER OPEN, PLAN-CONTROLS-MOBS A6): the roll moves DODGE_DIST_PX over DODGE_ROLL_MS (stops at
+ * walls), no enemy hit lands while DODGE_SAFE_MS from its start runs, the next roll waits DODGE_COOLDOWN_MS from the start.
+ */
+export const DODGE_ROLL_MS = 250;
+export const DODGE_SAFE_MS = 250;
+export const DODGE_DIST_PX = 48;
+export const DODGE_COOLDOWN_MS = 800;
+/** Q10 ATTACK BUTTON (OWNER OPEN): it targets the nearest enemy within this many px (steps in to PLAYER_ATTACK_REACH to hit). */
+export const ATTACK_AUTO_REACH = 56;
 
 export const ENEMY_CHASE_RANGE = 192;
 export const ATTACK_REACH = 40;

@@ -11,6 +11,7 @@
 //   start a wind-up within ATTACK_REACH (ENEMIES[kind].windupMs, + Parry), and miss if the player is farther than
 //   ENEMY_MISS_RANGE when it ends; then they wait their attack cooldown. Bats make half of their
 //   moves in a random direction.
+// - Q9 dodge / Q10 attack button (combat.ts): a roll with a safe window ('dodged'), and the attack button's auto target + hold.
 // - Walking onto the exit pauses the run (status 'exit_choice') until choose_exit.
 // - The mine (step 9c, run.place 'mine'): click_rock walks next to a rock and swings (one swing per
 //   tap, PICKAXE_COOLDOWN_MS apart, like hits); a broken rock drops ore (and maybe a gem) into the
@@ -61,6 +62,7 @@ import { blockAt, dungeonNavGrid, onFloor } from './grid.ts';
 import { getLootTable, rollLoot, type EnemyTableId, type Loot } from './loot.ts';
 import { emptyRunBag, type DungeonInput, type DungeonRun, type Enemy, type ExitChoice, type FoodBuff, type Rock, type RunBag, type RunPlayer } from './run.ts';
 import { addToBag, bagLoot } from './runBag.ts';
+import { attackTarget, isDodgeSafe, isRolling as rollingAt, rollTick, startDodge } from './combat.ts';
 import { damageTakenOf, enemyWindupOf, foodHealOf, heavyHitOf, maxHpScaled, oreQtyOf, pickCooldownOf, potionHealOf, rockGemChanceOf, runSpeedOf } from '../skillRules.ts';
 
 const TICK = DUNGEON_TICK_MS;
@@ -157,7 +159,9 @@ function applyInput(r: DungeonRun, input: DungeonInput, rng: Rng): void {
   if (r.status !== 'active') return;
   const grid = dungeonNavGrid(r.map);
   // J6: walking, digging or hitting breaks a rope-up channel.
-  if (input.t === 'click_point' || input.t === 'click_dig' || input.t === 'click_enemy' || input.t === 'click_rock') ropeUpBreak(r, 'moved');
+  if (input.t === 'click_point' || input.t === 'click_dig' || input.t === 'click_enemy' || input.t === 'click_rock' || input.t === 'dodge' || input.t === 'attack') ropeUpBreak(r, 'moved');
+  // Q10: walking, digging or a tap on something else ends a held attack.
+  if (input.t === 'click_point' || input.t === 'click_dig' || input.t === 'click_rock' || input.t === 'click_enemy' || input.t === 'attack_release') p.attackHold = false;
   if (input.t === 'leave') {
     if (r.place === 'mine') leave(r);
   } else if (input.t === 'rope_up') {
@@ -202,7 +206,29 @@ function applyInput(r: DungeonRun, input: DungeonInput, rng: Rng): void {
       p.pendingHit = false; // a click during the cooldown is ignored (it only keeps walking there)
       return;
     }
-    if (distance(p, e) <= PLAYER_ATTACK_REACH) hit(r, e, now, rng);
+    if (distance(p, e) <= PLAYER_ATTACK_REACH && !rollingAt(p, now)) hit(r, e, now, rng);
+    else p.pendingHit = true;
+  } else if (input.t === 'dodge') {
+    startDodge(r, now, input.dx, input.dy);
+  } else if (input.t === 'attack') {
+    const e = attackTarget(r, input.id);
+    if (!e) {
+      p.attackHold = false;
+      r.events.push({ t: 'no_target' });
+      return;
+    }
+    p.targetEnemyId = e.id;
+    p.targetRockId = null;
+    p.pendingSwing = false;
+    p.targetDig = null;
+    p.pendingDig = false;
+    p.path = [];
+    p.attackHold = input.hold === true;
+    if (now < p.attackReadyAt) {
+      p.pendingHit = false; // as a click: one press during the cooldown is ignored (a held one hits when it is ready)
+      return;
+    }
+    if (distance(p, e) <= PLAYER_ATTACK_REACH && !rollingAt(p, now)) hit(r, e, now, rng);
     else p.pendingHit = true;
   } else if (input.t === 'drink_potion') {
     if (p.potions <= 0 || now < p.potionReadyAt || p.hp >= p.maxHp) return;
@@ -411,6 +437,7 @@ function kill(r: DungeonRun, e: Enemy, rng: Rng): void {
   if (p.targetEnemyId === e.id) {
     p.targetEnemyId = null;
     p.pendingHit = false;
+    p.attackHold = false; // Q10: a held attack stops when its target dies
   }
   const xp = e.mimic ? MIMIC_XP : ENEMIES[e.kind].xp;
   r.events.push({ t: 'kill', enemyId: e.id, kind: e.kind, xp, mimic: e.mimic === true });
@@ -531,6 +558,8 @@ function deeper(r: DungeonRun): void {
   p.pendingDig = false;
   p.targetEnemyId = null;
   p.pendingHit = false;
+  p.attackHold = false;
+  p.roll = null;
   p.exitArmed = true;
   p.ropeUpAt = null;
   r.status = 'active';
@@ -582,16 +611,20 @@ function tick(r: DungeonRun, rng: Rng): void {
   // The dig mine: walk next to the block being dug.
   digWalkTarget(r, grid);
 
+  // Q9: a roll moves the player instead of walking; no hit while it lasts.
+  const rolling = rollTick(r, now, grid);
   // The player: walk (towards the target enemy if there is one), then a pending hit.
   const target = r.enemies.find((e) => e.id === p.targetEnemyId) ?? null;
-  if (target && distance(p, target) > PLAYER_ATTACK_REACH) {
+  if (!rolling && target && distance(p, target) > PLAYER_ATTACK_REACH) {
     const end = p.path[p.path.length - 1];
     if (!end || distance(end, target) > ENEMY_STOP_PX) p.path = findPath(grid, p, target)?.slice(1) ?? [];
   }
-  p.path = walk(p, p.path, (runSpeedOf(PLAYER_DUNGEON_SPEED, p.skill) * TICK) / 1000);
-  if (target && distance(p, target) <= PLAYER_ATTACK_REACH) {
+  if (!rolling) p.path = walk(p, p.path, (runSpeedOf(PLAYER_DUNGEON_SPEED, p.skill) * TICK) / 1000);
+  if (!rolling && target && distance(p, target) <= PLAYER_ATTACK_REACH) {
     p.path = [];
     if (p.pendingHit && now >= p.attackReadyAt) hit(r, target, now, rng);
+    // Q10 HOLD: again at the weapon cooldown, at the exact ready time inside this tick (never rounded up to the tick).
+    else if (p.attackHold && now >= p.attackReadyAt) hit(r, target, Math.max(p.attackReadyAt, now - TICK), rng);
   }
   if (rock && distance(p, rock) <= MINE_REACH) {
     p.path = [];
@@ -640,6 +673,8 @@ function tick(r: DungeonRun, rng: Rng): void {
     p.path = [];
     p.targetEnemyId = null;
     p.pendingHit = false;
+    p.attackHold = false;
+    p.roll = null;
     r.status = 'exit_choice';
     r.events.push({ t: 'exit' });
     return;
@@ -665,7 +700,9 @@ function enemyTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
   if (e.windupMs > 0) {
     e.windupMs = Math.max(0, e.windupMs - TICK);
     if (e.windupMs > 0) return;
-    if (d <= ENEMY_MISS_RANGE) {
+    if (d <= ENEMY_MISS_RANGE && isDodgeSafe(p, r.timeMs)) {
+      r.events.push({ t: 'dodged', enemyId: e.id });
+    } else if (d <= ENEMY_MISS_RANGE) {
       const damage = damageTakenOf(Math.max(p.minDamage, rngInt(rng, stats.hitMin, stats.hitMax) - p.damageReduction), p.minDamage, p.skill);
       p.hp -= damage;
       // Last stand: the first lethal hit of a run leaves 1 hp instead.

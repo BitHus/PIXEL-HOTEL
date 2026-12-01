@@ -430,11 +430,22 @@ FurnitureItem: { uid, typeId, ownerId, roomId (null = in inventory), x, y, facin
   section 6 on the dungeon blocks (16 px cells, DUNGEON_NAV_CELL, no avatar radius), otherwise
   they idle. When within 40 px (ATTACK_REACH) of
   the player, an enemy starts an attack with a wind-up (it flashes) whose length is PER ENEMY
-  (owner 30 Nov, config ENEMIES windupMs: slime 700, skeleton 550 (a mimic too), bat 450,
-  Bone King 650 ms; the Parry skill adds its ms; the hit lands on the first 100 ms tick at or
-  after the wind-up, so 550 lands at 600; the windup event carries ms). If the player is
-  more than 48 px away at the end of the wind-up, the attack misses. Then it waits for its
-  attack cooldown. Moving away at the right moment is how a player dodges.
+  (config ENEMIES windupMs; Q9 tell tiers 1 Dec, OWNER OPEN: slime 900, skeleton 650 (a mimic
+  too), bat 450, Bone King 900 ms, were 700 / 550 / 450 / 650; the Parry skill adds its ms; the
+  hit lands on the first 100 ms tick at or after the wind-up, so 650 lands at 700; the windup
+  event carries ms). If the player is more than 48 px away at the end of the wind-up, the attack
+  misses, and a hit landing inside a dodge roll's safe window is 'dodged'. Then it waits for its
+  attack cooldown. Moving away at the right moment, or rolling, is how a player dodges.
+- FIGHT CONTROLS (owner Q9-Q11, 1 Dec; shared/src/dungeon/combat.ts; the crypt and the dig mine):
+  DODGE (input 'dodge' with an optional direction; button or Space / Shift): a straight roll of
+  DODGE_DIST_PX 48 over DODGE_ROLL_MS 250 (exact run times, spread over the ticks it overlaps,
+  stops at walls), no enemy hit lands for DODGE_SAFE_MS 250 from its start, the next roll
+  DODGE_COOLDOWN_MS 800 after the start; no walking or hitting during it; without a direction
+  it goes along the walk, else away from the nearest (winding-up) enemy, else down. ATTACK BUTTON
+  (input 'attack' { id?, hold? } and 'attack_release'; button or F): the given enemy, else the
+  nearest within ATTACK_AUTO_REACH 56 px (none = event no_target), then the click_enemy rule
+  (step in to 40 px, one hit if the cooldown is ready); HOLD repeats at the exact weapon cooldown
+  until release, a walk or dig, or the target's death. All numbers OWNER OPEN. No jump button.
 - Loot goes into a run bag with 12 slots. Each different furniture item takes 1 slot,
   materials stack up to 10 per slot, gold and potions take no slot. A full bag means leaving
   something behind. GROUND DROPS (OB-8, 21 Nov): dig-mine ore and crypt enemy drops land on the

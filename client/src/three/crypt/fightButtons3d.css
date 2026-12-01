@@ -1,0 +1,105 @@
+/* Q9 + Q10 fight buttons (crypt/fightButtons3d.ts): Attack (64 px) and Dodge (52 px) round dark discs, frameless like the room HUD,
+   bottom-right, left of the run's corner stack (52 px column at the right edge). Only while their run is on. */
+#ui .fb3d {
+  position: absolute;
+  right: calc(var(--edge, 10px) + 52px + 14px + env(safe-area-inset-right));
+  bottom: calc(var(--bottom-clear, 64px) + 4px);
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  z-index: 3;
+  pointer-events: none;
+}
+
+@media (min-width: 681px) {
+  #ui .fb3d {
+    bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+}
+
+#ui .fb3d[hidden],
+body:not(.in-crypt3d) #ui .fb3d-crypt,
+body:not(.in-mine3d) #ui .fb3d-mine {
+  display: none;
+}
+
+#ui .fb3d-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-full, 999px);
+  background: rgba(24, 20, 37, 0.72);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 0 0 2px rgba(24, 20, 37, 0.55), 0 3px 0 rgba(24, 20, 37, 0.55);
+  color: #fff;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+}
+
+#ui .fb3d-attack {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 26px;
+}
+
+#ui .fb3d-attack > .pixel-icon {
+  width: 40px;
+  height: 40px;
+  image-rendering: pixelated;
+}
+
+#ui .fb3d-dodge {
+  width: 52px;
+  height: 52px;
+}
+
+#ui .fb3d-dodge .fb3d-roll-icon {
+  width: 30px;
+  height: 30px;
+}
+
+#ui .fb3d-btn.down,
+#ui .fb3d-btn:active {
+  transform: translateY(2px) scale(0.95);
+  background: rgba(190, 74, 47, 0.85);
+}
+
+/* The dodge cooldown: a ring that fills back (conic) while --fb3d-ready goes 0 -> 1; dim until ready. */
+#ui .fb3d-dodge.cooling {
+  background: rgba(24, 20, 37, 0.5);
+}
+
+#ui .fb3d-dodge.cooling .fb3d-roll-icon {
+  opacity: 0.45;
+}
+
+#ui .fb3d-dodge.cooling::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  background: conic-gradient(#fee761 calc(var(--fb3d-ready, 1) * 360deg), transparent 0);
+  -webkit-mask: radial-gradient(circle, transparent 27px, #000 28px);
+  mask: radial-gradient(circle, transparent 27px, #000 28px);
+  pointer-events: none;
+}
+
+#ui .fb3d .key-hint {
+  position: absolute;
+  left: -2px;
+  top: -4px;
+  font-family: var(--font), sans-serif;
+  font-size: 11px;
+  color: #fff;
+  text-shadow: 1px 1px 0 #181425, -1px 1px 0 #181425, 1px -1px 0 #181425, -1px -1px 0 #181425;
+  pointer-events: none;
+}
+
+:root[data-size='phone'] #ui .fb3d .key-hint {
+  display: none;
+}

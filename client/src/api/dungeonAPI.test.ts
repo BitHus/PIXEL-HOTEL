@@ -213,3 +213,22 @@ describe('a run in the game', () => {
     expect(api.snapshot().hintsDone).toBe(4);
   });
 });
+
+describe('Q9 dodge + Q10 attack button through the GameAPI', () => {
+  it('a held attack repeats until attack_release; a dodge rolls (and no hit lands meanwhile)', async () => {
+    const at = blockCenter(3, 3);
+    const { api } = open(stateWith(0, { run: handRun({ enemies: [enemyAt(1, at.x + 30, at.y, 'slime', 1e6)] }) }));
+    await api.dungeonResume();
+    const held = (await api.dungeonInput({ t: 'attack', hold: true }))!.run;
+    expect(held.events.filter((e) => e.t === 'hit')).toHaveLength(1);
+    let hits = 0;
+    for (let k = 0; k < 7; k++) hits += (await api.dungeonAdvance(100))!.run.events.filter((e) => e.t === 'hit').length;
+    expect(hits).toBe(2); // at 350 and 700 ms
+    await api.dungeonInput({ t: 'attack_release' });
+    const rolled = (await api.dungeonInput({ t: 'dodge', dx: 0, dy: 1 }))!.run;
+    expect(rolled.events).toContainEqual({ t: 'dodge', dx: 0, dy: 1 });
+    const after = (await api.dungeonAdvance(300))!.run;
+    expect(after.player.y).toBeGreaterThan(at.y + 40);
+    expect(after.events.some((e) => e.t === 'hit')).toBe(false);
+  });
+});
