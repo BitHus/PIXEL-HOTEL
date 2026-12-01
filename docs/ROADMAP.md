@@ -28,8 +28,8 @@ RESEARCH INBOX (standing owner rule 30 Nov: every finished study goes to the man
 | DROPS-RARITY, BLOCK-FEEL, FUN-MINIGAMES (1 Dec, cloud) | filed: ROADMAP DROPS + RARITY, PLAN-BLOCKS-CUBIC (B1-B7), PLAN-FUN-MINIGAMES (claw, mug tower, bowling ...) |
 | DEEP-TRAVELLERS-REST / -GROWTOPIA / -PIXEL-WORLDS / -CUBIC-CASTLES / -HABBO (1 Dec night, cloud) | filed in PLAN-BUILD-ORDER waves D-TR, D-GT, D-PW, D-CC, D-HB (10-11 picks each); decisions 64-78 in OWNER-DECISIONS. Web pages were blocked by the cloud network: facts from search snippets; re-run with the wiki hosts allowed (PC setting) for hard numbers |
 | COMBO-COVERAGE (1 Dec) | filed: PLAN-BUILD-ORDER WAVE C (C1-C12), specs + original content in PLAN-WAVE-C.md, decisions 79-83 |
-| THEME RESEARCH x4 (1 Dec night): DEEP-UI, DEEP-ART, DEEP-EVENTS-SOCIAL, DEEP-AUDIO-ONBOARDING | running; each files a wave in PLAN-BUILD-ORDER (E-UI, E-ART, E-EV, E-ON) |
-| MEDIA SWEEP x5 (1 Dec night): blogs, posts, patch notes, reviews, screenshot descriptions per game -> docs/RESEARCH-MEDIA-<GAME>.md | running; adds to the D/E waves. Screenshots themselves cannot be opened from the cloud until the PC allows the image/wiki hosts |
+| THEME RESEARCH x4 (1 Dec night): DEEP-UI, DEEP-ART, DEEP-EVENTS-SOCIAL, DEEP-AUDIO-ONBOARDING | filed: PLAN-BUILD-ORDER waves E-UI, E-ART, E-EV (incl. a 12-month event calendar), E-ON; decisions 89-99 |
+| MEDIA SWEEP x5 (1 Dec night): RESEARCH-MEDIA-GROWTOPIA / -PIXEL-WORLDS / -CUBIC-CASTLES / -TRAVELLERS-REST / -HABBO | filed: waves F-GT, F-PW, F-CC, F-TR, F-HB (8 new ideas each, grep-checked). ~25-36 searches each, but every page fetch was blocked (DNS not allowed): snippets only, no screenshots. PC: allow the hosts listed in each doc for a real pass |
 | PLANS 1 Dec night | PLAN-REALM-B1 (block realm, S1 running), PLAN-MINE-CAVES (slice 1 running), PLAN-ONLINE-3D (O1 done, O3 running), REVIEW-WHOLE-GAME + REVIEW-CODE-HEALTH (running) |
 
 K0 FEEL FIRST (running now)
