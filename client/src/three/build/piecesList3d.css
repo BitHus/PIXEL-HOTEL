@@ -1,0 +1,141 @@
+/* BUILD HELPERS (H3): the Copy / Centre buttons of the item menu (a row that wraps on a phone), the greyed Copy, and the Pieces list. */
+#ui .item-menu.docked .item-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+
+#ui .float-bar.item-menu.docked .item-buttons button.round {
+  min-width: 48px;
+  padding: 2px 4px;
+}
+
+#ui .float-bar.item-menu.docked .item-buttons {
+  gap: 2px;
+}
+
+#ui .item-menu .item-buttons button.round.dim {
+  opacity: 0.45;
+}
+
+#ui .item-menu .item-buttons button.round[hidden] {
+  display: none;
+}
+
+/* The Pieces button: top-left under the top bar, build mode only; the list opens under it. */
+#ui .pieces-btn {
+  position: absolute;
+  z-index: 8;
+  top: 112px;
+  left: calc(8px + env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 12px;
+  border-radius: 12px;
+  border: 2px solid var(--ui-line, #181425);
+  background: var(--ui-bg, #262b44);
+  color: var(--ui-text, #f4e9d0);
+  font-family: var(--font), sans-serif;
+  font-size: 13px;
+  pointer-events: auto;
+}
+
+#ui .pieces-btn[hidden],
+#ui .pieces-list[hidden] {
+  display: none;
+}
+
+#ui .pieces-btn.on {
+  background: var(--ui-accent, #feae34);
+  color: var(--ui-line, #181425);
+}
+
+#ui .pieces-glyph {
+  font-size: 18px;
+  line-height: 1;
+}
+
+#ui .pieces-list {
+  position: absolute;
+  z-index: 9;
+  top: 162px;
+  left: calc(8px + env(safe-area-inset-left));
+  width: min(300px, calc(100vw - 16px));
+  max-height: calc(100vh - 162px - 150px);
+  display: flex;
+  flex-direction: column;
+  pointer-events: auto;
+}
+
+#ui .pieces-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px 6px 12px;
+  font-family: var(--font), sans-serif;
+  font-size: 13px;
+  color: var(--ui-accent, #fee761);
+}
+
+#ui .pieces-x {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 18px;
+}
+
+#ui .pieces-body {
+  overflow-y: auto;
+  padding: 0 6px 8px;
+}
+
+#ui .pieces-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--ui-text, #f4e9d0);
+  font-family: var(--font), sans-serif;
+  font-size: 13px;
+  text-align: left;
+}
+
+#ui .pieces-row:hover,
+#ui .pieces-row:active {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+#ui .pieces-icon {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+  flex: none;
+}
+
+#ui .pieces-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+#ui .pieces-count {
+  color: var(--ui-accent, #fee761);
+}
+
+#ui .pieces-empty {
+  padding: 12px;
+  font-family: var(--font), sans-serif;
+  font-size: 13px;
+}

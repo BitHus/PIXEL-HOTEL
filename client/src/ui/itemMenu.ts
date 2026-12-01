@@ -10,6 +10,9 @@ import { anchorAbove } from './anchorAbove.ts';
 export interface ItemMenuHooks {
   onRotate(uid: number): void;
   onPickUp(uid: number): void;
+  /** Build helpers (3D, H3): "Copy" places another of the same type from the bag; "Centre" centres a wall item on its wall. Both stay hidden until setActions shows them. */
+  onDuplicate?(uid: number): void;
+  onAlign?(uid: number): void;
   /** 3D (RUN 3D-1 #12): the menu docks at the bottom edge above the hotbar (it does not float over the room) and every button
    *  shows its word under the glyph; the name sits on its own line above the buttons. 2D leaves it off (floating, glyphs only). */
   docked?: boolean;
@@ -21,6 +24,8 @@ export interface ItemMenu {
   /** canPick: false hides Pick up (the old counter, the last bar piece of a tavern: shared canPickUp). */
   open(uid: number, type: FurnitureType, canPick?: boolean, line?: string | null): void;
   close(): void;
+  /** Shows the build helper buttons for the open item: duplicate 'on' | 'dim' (greyed: none in the bag; a tap still calls onDuplicate so it can say so) | null (hidden), and the centre button. */
+  setActions(a: { duplicate: 'on' | 'dim' | null; align: boolean }): void;
   /** Keeps the menu above the item (screen rect); call every frame. */
   follow(item: Rect | null): void;
 }
@@ -63,7 +68,11 @@ export function createItemMenu(parent: HTMLElement, hooks: ItemMenuHooks): ItemM
   const pickUp = button('⤓', 'Pick up', act(hooks.onPickUp));
   const done = button('✓', 'Done', () => self.close());
   done.classList.add('ok');
-  buttons.append(button('↻', 'Rotate', act(hooks.onRotate)), done, pickUp);
+  const dupe = button('⧉', 'Duplicate: place another of this type from your bag', act((u) => hooks.onDuplicate?.(u)), 'Copy');
+  const align = button('↔', 'Align to centre of the wall', act((u) => hooks.onAlign?.(u)), 'Centre');
+  dupe.hidden = true;
+  align.hidden = true;
+  buttons.append(button('↻', 'Rotate', act(hooks.onRotate)), dupe, align, done, pickUp);
   menu.append(buttons, card);
   menu.hidden = true;
   parent.appendChild(menu);
@@ -83,7 +92,15 @@ export function createItemMenu(parent: HTMLElement, hooks: ItemMenuHooks): ItemM
       line.hidden = !extra;
       // The last bar piece of a tavern (and the old counter) can be moved and rotated, never picked up.
       pickUp.hidden = !canPick;
+      dupe.hidden = true;
+      align.hidden = true;
       menu.hidden = false;
+    },
+    setActions(a) {
+      dupe.hidden = a.duplicate === null || !hooks.onDuplicate;
+      dupe.classList.toggle('dim', a.duplicate === 'dim');
+      dupe.setAttribute('aria-disabled', String(a.duplicate === 'dim'));
+      align.hidden = !a.align || !hooks.onAlign;
     },
     close() {
       uid = null;

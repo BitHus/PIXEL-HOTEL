@@ -221,6 +221,8 @@ async function start(): Promise<void> {
     itemsChanged,
     setPlacing: (on) => invRef?.setPlacing(on),
     panelOpen: () => panels.open !== null,
+    pan: (dx, dy) => rig.pan(dx, dy),
+    freeRect: () => freeArea(innerWidth, innerHeight),
   });
   build.setItems(await api.getItems());
   hud.addButton(build.build.button);

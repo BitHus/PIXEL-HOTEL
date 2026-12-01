@@ -5,7 +5,7 @@
 // drags it (moving it), a tap selects it (item menu), a tap on the floor moves the selected item there. Taps never walk in build mode.
 // Wall items aim at the back walls; when those are cut away the room turns to a view where they show (docs/PLAN-3D-BUILD.md risk 2).
 import * as THREE from 'three';
-import { canPickUp, fitsRoomKind, getFurnitureType, type FurnitureItem, type ItemsResult, type Point, type Room } from '@pixel-hotel/shared';
+import { canPickUp, fitsRoomKind, getFurnitureType, nextInventoryUid, type FurnitureItem, type ItemsResult, type Point, type Room } from '@pixel-hotel/shared';
 import { createBuildMode } from '../../ui/buildMode.ts';
 import { createItemMenu } from '../../ui/itemMenu.ts';
 import { createPlaceBar } from '../../ui/placeBar.ts';
@@ -16,6 +16,8 @@ import { screenRectOf, type RoomView3d } from '../room/roomView.ts';
 import { wallCentreFromHit, bandOf } from '../room/itemPose.ts';
 import { Grid3d } from './grid3d.ts';
 import { Placer3d } from './placer3d.ts';
+import { AlignGuides3d, alignGuides, wallCentreAt } from './alignGuides3d.ts';
+import { createPiecesList } from './piecesList3d.ts';
 import { seatLineFor } from './seatLine.ts';
 import { SeatGlow3d } from '../tavern/seatGlow3d.ts';
 import { glowSeats } from '../tavern/seatGlowPlan.ts';
@@ -44,6 +46,10 @@ export interface Build3dHooks {
   setPlacing(on: boolean): void;
   /** True while Escape belongs to an open panel. */
   panelOpen(): boolean;
+  /** Moves the view by a screen offset (CSS px), as a drag would (the Pieces list eases the camera to a piece). */
+  pan(dx: number, dy: number): void;
+  /** The screen rectangle the HUD leaves for the room (CSS px). */
+  freeRect(): { x: number; y: number; w: number; h: number };
 }
 
 export function setupBuild3d(h: Build3dHooks) {
@@ -52,14 +58,30 @@ export function setupBuild3d(h: Build3dHooks) {
   const grid = new Grid3d(h.scene);
   const mark = new SelectMark3d(h.scene);
   const glow = new SeatGlow3d(h.scene);
+  const guides = new AlignGuides3d(h.scene);
   grid.setRoom(view.room);
 
   const apply = (next: ItemsResult): boolean => {
     if (!next) return false;
     all = next;
     h.itemsChanged(next);
+    pieces.refresh();
+    if (menu.uid !== null) showActions(menu.uid);
     return true;
   };
+
+  // H3 Pieces list: a tap on a row eases the camera to the piece and selects it.
+  let focus: { uid: number; until: number } | null = null;
+  const pieces = createPiecesList(h.ui, {
+    room: () => view.room,
+    items: () => all,
+    select: (uid) => {
+      if (!view.item(uid)) return;
+      placer.cancel();
+      selectItem(uid);
+      focus = { uid, until: performance.now() + 1600 };
+    },
+  });
 
   const placer = new Placer3d(h.scene, {
     room: () => view.room,
@@ -78,6 +100,9 @@ export function setupBuild3d(h: Build3dHooks) {
   });
 
   const syncAids = (): void => {
+    // H3: the faint lines where the ghost lines up with a neighbour or the room's centre.
+    const plan = placer.planned;
+    guides.set(placer.active && plan && placer.typeId ? alignGuides(view.room, all, { typeId: placer.typeId, uid: placer.uid, plan }) : []);
     grid.visible = build.on || placer.active;
     h.setPlacing(placer.active);
   };
@@ -87,10 +112,12 @@ export function setupBuild3d(h: Build3dHooks) {
       if (!on) {
         placer.cancel();
         menu.close();
+        focus = null;
       }
+      pieces.setBuild(on);
       syncAids();
     },
-    escapeTaken: () => h.panelOpen() || placer.active || menu.uid !== null,
+    escapeTaken: () => h.panelOpen() || placer.active || menu.uid !== null || pieces.open,
   });
 
   const placeBar = createPlaceBar(h.ui, {
@@ -108,8 +135,38 @@ export function setupBuild3d(h: Build3dHooks) {
       menu.close();
       void api.pickUpItem(uid).then((next) => (apply(next) ? toast('Back in your bag.') : toast('That cannot be picked up now.')));
     },
+    onDuplicate: (uid) => {
+      const it = view.item(uid);
+      if (!it) return;
+      if (nextInventoryUid(all, it.typeId) === null) return void toast(`None in bag: no spare ${getFurnitureType(it.typeId).name}.`);
+      startPlacing(it.typeId); // closes the menu; the ghost is a copy to put where you like
+    },
+    onAlign: (uid) => {
+      const it = view.item(uid);
+      if (!it) return;
+      const c = wallCentreAt(view.room, it);
+      if (!c) return void toast('Already in the middle of the wall.');
+      void api.moveItem(uid, { center: c, facing: it.facing, snap: true }).then((next) => apply(next) || toast('Something is in the way in the middle.'));
+    },
     docked: true,
   });
+
+  /** The helper buttons of the item menu for this piece (Copy: greyed when the bag has none of the type; Centre: wall items). */
+  function showActions(uid: number): void {
+    const it = view.item(uid);
+    if (!it) return;
+    menu.setActions({ duplicate: nextInventoryUid(all, it.typeId) === null ? 'dim' : 'on', align: getFurnitureType(it.typeId).wall === true });
+  }
+
+  /** Selects a placed piece: the item menu opens for it (and the seat line of a tavern seat). */
+  function selectItem(uid: number): void {
+    const item = view.item(uid);
+    if (!item) return;
+    menu.open(item.uid, getFurnitureType(item.typeId), canPickUp(item, all));
+    showActions(uid);
+    const seatLine = seatLineFor(view.room, all, item.uid); // K1: "Cosy: 9. Lovely at 16"
+    if (seatLine) toast(seatLine);
+  }
 
   /** Where the pointer aims a ghost of this type: the back wall (wall items), a surface top (items that sit on one), else the ground. */
   const aim = (s: Screen, typeId: string, except: ReadonlySet<number>): Point | null => {
@@ -179,11 +236,14 @@ export function setupBuild3d(h: Build3dHooks) {
     /** The items as the GameAPI last returned them (placed and in the bag). */
     setItems(items: FurnitureItem[]) {
       all = items;
+      pieces.refresh();
     },
     /** A new room: nothing is being placed or selected any more. */
     setRoom(room: Room) {
       placer.cancel();
       menu.close();
+      pieces.close();
+      focus = null;
       grid.setRoom(room);
     },
     /** True while taps and presses belong to building (no walking). */
@@ -224,10 +284,7 @@ export function setupBuild3d(h: Build3dHooks) {
       if (d.uid !== null && !d.moved) {
         if (!tap) return;
         // A tap on an item selects it.
-        const item = view.item(d.uid);
-        if (item) menu.open(item.uid, getFurnitureType(item.typeId), canPickUp(item, all));
-        const seatLine = item ? seatLineFor(view.room, all, item.uid) : null; // K1: "Cosy: 9. Lovely at 16"
-        if (seatLine) toast(seatLine);
+        selectItem(d.uid);
         return;
       }
       if (d.uid !== null && d.moved) {
@@ -270,6 +327,19 @@ export function setupBuild3d(h: Build3dHooks) {
     update() {
       const ghost = placer.object;
       glow.update(performance.now() / 1000);
+      // H3: the camera eases to the piece the Pieces list picked (stops at once when a ghost is placed).
+      if (focus) {
+        const top = placer.active ? null : view.topOf(focus.uid);
+        if (!top || performance.now() > focus.until) focus = null;
+        else {
+          const sp = h.toScreen(top);
+          const f = h.freeRect();
+          const dx = f.x + f.w / 2 - sp.x;
+          const dy = f.y + f.h / 2 + 24 - sp.y;
+          if (Math.hypot(dx, dy) < 3) focus = null;
+          else h.pan(dx * 0.2, dy * 0.2);
+        }
+      }
       placeBar.update(ghost ? screenRectOf(ghost, h.toScreen) : null, placer.valid);
       const sel = menu.uid === null ? undefined : view.model(menu.uid);
       menu.follow(sel ? screenRectOf(sel, h.toScreen) : null);
