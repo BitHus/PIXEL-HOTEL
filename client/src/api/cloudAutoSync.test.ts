@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLOUD_AUTOSYNC_MS, CLOUD_AUTOSYNC_RETRY_MS, createCloudAutoSync } from './cloudAutoSync.ts';
+import { CLOUD_AUTOSYNC_MS, CLOUD_AUTOSYNC_RETRY_MS, CLOUD_AUTOSYNC_TOO_NEW_RETRY_MS, createCloudAutoSync } from './cloudAutoSync.ts';
 import type { PushResult } from './cloudSave.ts';
 
 /** Fake timers: run() fires every timer due by `at`. */
@@ -43,6 +43,26 @@ function fakeCloud(answers: PushResult[], user: string | null = 'Tester') {
 }
 
 describe('cloud auto sync', () => {
+  it('too_new: one notice, retry after 10 minutes, notice again only after an upload worked', async () => {
+    const c = clock();
+    const tooNew: PushResult = { ok: false, error: 'too_new' };
+    const f = fakeCloud([tooNew, tooNew, { ok: true, action: 'uploaded' }, tooNew]);
+    let told = 0;
+    const a = createCloudAutoSync({ cloud: f.cloud, localText: () => 'SAVE', ...c, onTooNew: () => told++ });
+    await a.flush();
+    expect(told).toBe(1);
+    expect(c.pending()).toEqual([CLOUD_AUTOSYNC_TOO_NEW_RETRY_MS]);
+    await c.advance(CLOUD_AUTOSYNC_TOO_NEW_RETRY_MS - 1);
+    expect(f.pushed).toHaveLength(1);
+    await c.advance(1);
+    expect(f.pushed).toHaveLength(2);
+    expect(told).toBe(1);
+    await c.advance(CLOUD_AUTOSYNC_TOO_NEW_RETRY_MS);
+    expect(f.pushed).toHaveLength(3);
+    await a.flush();
+    expect(told).toBe(2);
+    expect(f.pushed.every((t) => t === 'SAVE')).toBe(true);
+  });
   it('pushes once per CLOUD_AUTOSYNC_MS while the game keeps saving (a throttle, not a debounce)', async () => {
     const c = clock();
     const f = fakeCloud([]);

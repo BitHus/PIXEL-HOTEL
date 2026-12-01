@@ -224,6 +224,14 @@ describe('cloud save', () => {
     expect(meta.revision).toBe(1);
   });
 
+  it('too_new (409) carries the server saveVersion', async () => {
+    const token = await register();
+    now += 5000;
+    const r = await put(token, JSON.stringify({ version: SAVE_VERSION + 1, savedAt: now, state: {} }));
+    expect(r.status).toBe(409);
+    expect(await r.json()).toEqual({ error: 'too_new', saveVersion: SAVE_VERSION });
+  });
+
   it('migrates nothing server-side but accepts an older version the shared reader can read; a version-1 file is too old', async () => {
     const token = await register();
     const old = JSON.stringify({ version: 1, savedAt: now, state: {} });
