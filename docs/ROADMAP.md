@@ -28,7 +28,7 @@ K0 FEEL FIRST (running now)
 
 K1 THE TAVERN COMES ALIVE (solo; OWNER 30 Nov: YES, the next big step after K0; the numbers still need approval)
 - [x] Menu breadth tip: more different things on the menu = a bit more per guest (TC 3). Built 30 Nov (houseBonus.ts; owner Q1 yes; NOTES K1 HOUSE BONUS).
-- [x] Decor that matters WHERE it stands: seat comfort, copies count half instead of the 3-of-a-type cap (TC 1+2). Rules built 30 Nov (seatComfort.ts, appeal.ts; owner Q1 yes). Left: the seat glow while placing decor and the build-mode seat line in the 3D client.
+- [x] Decor that matters WHERE it stands: seat comfort, copies count half instead of the 3-of-a-type cap (TC 1+2). Rules built 30 Nov (seatComfort.ts, appeal.ts; owner Q1 yes). Seat glow while placing + pay popup split DONE 1 Dec; left: the build-mode seat line in the 3D client.
 - [~] (running 1 Dec, opus) Tavern night: ring the bell, a short rush, last round, a night card (TC 5).
 - [ ] Tavern renown ladder: named unlocks, more than 8 guests (TC 4). Then the commission board (TC 8) and weekly cravings shown ahead (TC 9). (owner: follow the recommendations; next shared/ slot after the night)
 - [x] Recipes with a free slot (any root / fruit / fish) so spliced crops reach the menu (TC 7).
