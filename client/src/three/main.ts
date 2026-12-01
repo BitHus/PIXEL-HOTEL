@@ -44,6 +44,7 @@ import { setupLake3d } from './game/lakePlay3d.ts';
 import { setupPlaces3d } from './game/places3d.ts';
 import { setupMine3d } from './mine/mine3d.ts';
 import { setupCrypt3d } from './crypt/crypt3d.ts';
+import { setGuideMoveMode } from './game/guideCard3d.ts';
 import { setupProgress3d, type Progress3d } from './game/progress3d.ts';
 import { setupItemUse3d } from './game/itemUse3d.ts';
 import { setupRoom3d } from './game/room3d.ts';
@@ -428,6 +429,7 @@ async function start(): Promise<void> {
   const touchFirst = matchMedia('(pointer: coarse)').matches;
   let moveChosen: MoveMode | null = loadPrefs(storage3d).moveWith;
   const moveMode = (): MoveMode => moveChosen ?? defaultMode(touchFirst, innerWidth, innerHeight);
+  setGuideMoveMode(moveMode); // the guide's walking step names the active control
   /** The stick and the keys may move the avatar: a room in play mode, nothing open, not building or painting. */
   const freeToMove = (): boolean => !mine.active && !crypt.active && panels.open === null && !hud.menu.isOpen && !build.busy && !paint.active;
   let holdCell = '';
@@ -471,6 +473,7 @@ async function start(): Promise<void> {
       moveChosen = moveChosen === null ? 'joystick' : moveChosen === 'joystick' ? 'tap' : moveChosen === 'tap' ? 'both' : null;
       savePrefs(storage3d, { ...loadPrefs(storage3d), moveWith: moveChosen });
       stick.release();
+      window.dispatchEvent(new Event('resize')); // the guide card re-reads the mode
     },
     'Joystick: left thumb (or WASD) moves, taps only act. Tap: tap the floor to walk. Both: either',
   );
