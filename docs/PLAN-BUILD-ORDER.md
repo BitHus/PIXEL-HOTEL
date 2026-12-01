@@ -96,6 +96,7 @@ Crypt
 3.3 [ ] KEEPSAKES (merged: DP14 first-defeat trophies, DP15 lake keeper's milestones, FA7 deed stars, DROPS-RARITY 11 trophy plaque). One rule: certain, one-time decor rewards on a tavern shelf or wall; no money, no power. S-M per slice. L-S (book.ts, bookRewards.json, quests) + L-ART models. Sonnet. Owner question 42.
   - Checked: quests.json has 21 ids incl. flat achievements with gem pay; no star total.
 Mine
+3.0 [ ] MINE = CAVE FLOORS (owner 1 Dec; docs/PLAN-MINE-CAVES.md slices 1-4: rules + caveSim, 3D cave look, switch on with first-visit pacing + balance, lift). Folds in 3.4 and 3.5. Next shared/ slot after the claw, parallel to realm S1 only if files do not overlap (dungeon/ vs realm/: they do not).
 3.4 [ ] FIRST MINE VISIT IS NOT A SLOG (RUN 3D-4 #9, open). Ore within a few blocks of the depth-1 spawn, a little xp per N blocks, portal hint from the start. S. L-S (mineGen.ts, xp.json). Sonnet. Owner question 37.
 3.5 [ ] MINE LIFT (DP5). Starts at depth 4 and 7 after reaching them; "deepest: N". M, SAVE bump. L-S then L-3D entry panel. Sonnet. Owner question 34.
   - Checked: run.ts:387 every dig visit starts at depth 1; no saved deepest depth in shared/src (grep).
