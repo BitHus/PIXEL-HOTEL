@@ -42,6 +42,8 @@ export interface BagHooks {
   onCarry(on: boolean): void;
   /** ROOM DROPS: the Drop button of a material's info (absent = no button). */
   onDrop?(id: string): void;
+  /** IT 7: open the item card of this item (absent = no Info button). */
+  onInfo?(id: string): void;
 }
 
 export interface BagContents {
@@ -121,6 +123,20 @@ export function createBagPanel(parent: HTMLElement, hooks: BagHooks): BagPanel {
     return b;
   };
   shell.strip.append(tool('sort', 'Sort', 'Sort', 'sort'), tool('stack', 'Stack', 'Stack (merge equal items)', 'stack'));
+  // IT 7: Info mode: while it is on, a tap on any slot opens that item's card instead of placing or picking it up.
+  let infoMode = false;
+  if (hooks.onInfo) {
+    const b = el('button', 'btn small bag-infomode', 'Info');
+    b.type = 'button';
+    b.title = 'Tap an item to see what it is made from and used in';
+    b.addEventListener('click', () => {
+      infoMode = !infoMode;
+      b.classList.toggle('on', infoMode);
+      if (infoMode) endCarry();
+      info.textContent = infoMode ? 'Info: tap an item to read its card.' : HINT[tab];
+    });
+    shell.strip.append(b);
+  }
   // The grid has fewer columns on a phone (ui.css uses the same width).
   const phone = window.matchMedia('(max-width: 680px)');
   phone.addEventListener('change', () => draw());
@@ -222,6 +238,7 @@ export function createBagPanel(parent: HTMLElement, hooks: BagHooks): BagPanel {
     if (carry) return dropOn(ref);
     const id = idAt(ref);
     if (id === null) return;
+    if (infoMode && hooks.onInfo) return hooks.onInfo(id);
     if (isMaterialId(id)) {
       startCarry(ref, null);
       info.replaceChildren(rarityNameEl(nameOf(id), rankOf(id)), ` x${contents?.count(id) ?? 0}, worth ${getMaterialType(id).baseValue} gems each. Tap a slot to move it.`);
@@ -235,6 +252,14 @@ export function createBagPanel(parent: HTMLElement, hooks: BagHooks): BagPanel {
           drop(id);
         });
         info.append(' ', b);
+      }
+      if (hooks.onInfo) {
+        const onInfo = hooks.onInfo;
+        const ib = el('button', 'btn small bag-itemcard', 'Card');
+        ib.type = 'button';
+        ib.title = 'What it is made from and used in';
+        ib.addEventListener('click', () => onInfo(id));
+        info.append(' ', ib);
       }
     } else {
       hooks.onPlace(id);

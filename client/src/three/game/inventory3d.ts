@@ -7,6 +7,7 @@ import {
 } from '@pixel-hotel/shared';
 import { createBagPanel } from '../../ui/bagPanel.ts';
 import { askDrop } from '../../ui/dropDialog.ts';
+import { openItemCard } from '../../ui/itemCard.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { createHotbar } from '../../ui/hotbar.ts';
 import { iconButton } from '../../ui/dom.ts';
@@ -92,6 +93,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     onTidy: (tab, how) => void api.tidyBag(tab, how).then(() => refresh()),
     onCarry: (on) => hotbar.setChoosing(on),
     onDrop: (id) => void dropFromBag(id),
+    onInfo: (id) => openItemCard(h.ui, id),
   });
 
   /** ROOM DROPS: the Drop button (amount stepper, a second ask for ranked or big stacks), then GameAPI dropItem. */

@@ -1,0 +1,111 @@
+// ITEM CARD (IT 7, docs/RESEARCH-ITEMS.md): a compact card for any item: icon, name in rarity style, rank, a one-line description and
+// the three sections Made from / Used in / Found in (ui/itemLinks.ts, at most CARD_MAX_LINES each then "+N more"). Read only.
+import { GEAR_PIECES, RANK_NAMES, getFurnitureType, isMaterialId, type GearId, type MaterialId } from '@pixel-hotel/shared';
+import './itemCard.css';
+import { el, textButton } from './dom.ts';
+import { furnitureIconUrl, gearIconUrl, materialIconUrl } from './itemIcon.ts';
+import { CARD_MAX_LINES, clipLines, itemFacts, itemLinks, type LinkLine } from './itemLinks.ts';
+import { iconBox } from './panelShell.ts';
+import { rarityNameEl } from './rarityName.ts';
+
+/** The picture of any item id (material, furniture or gear piece), or null. */
+export function anyItemIconUrl(id: string): string | null {
+  if (isMaterialId(id)) return materialIconUrl(id as MaterialId);
+  if (GEAR_PIECES.some((g) => g.id === id)) return gearIconUrl(id as GearId);
+  try {
+    getFurnitureType(id);
+    return furnitureIconUrl(id);
+  } catch {
+    return null;
+  }
+}
+
+function section(title: string, lines: readonly LinkLine[], emptyText: string): HTMLElement {
+  const sec = el('div', 'ic-sec');
+  sec.append(el('h3', '', title));
+  if (lines.length === 0) {
+    sec.append(el('div', 'ic-none', emptyText));
+    return sec;
+  }
+  const { shown, more } = clipLines(lines, CARD_MAX_LINES);
+  const list = el('ul', 'ic-list');
+  for (const l of shown) {
+    const row = el('li', 'ic-row');
+    const url = l.id ? anyItemIconUrl(l.id) : null;
+    if (url) {
+      const img = el('img');
+      img.src = url;
+      img.alt = '';
+      row.append(img);
+    }
+    if (l.id) row.append(rarityNameEl(l.text, itemFacts(l.id).rank));
+    else row.append(el('span', '', l.text));
+    if (l.note) row.append(el('span', 'ic-note', l.note));
+    list.append(row);
+  }
+  sec.append(list);
+  if (more > 0) sec.append(el('div', 'ic-more', `+${more} more`));
+  return sec;
+}
+
+/** The card element for an item (no shade). */
+export function buildItemCard(id: string, close: () => void): HTMLElement {
+  const f = itemFacts(id);
+  const links = itemLinks(id);
+  const box = el('div', 'ui-panel confirm-panel item-card');
+  box.setAttribute('role', 'dialog');
+  box.setAttribute('aria-modal', 'true');
+  const x = el('button', 'btn panel-close', '✗');
+  x.type = 'button';
+  x.setAttribute('aria-label', 'Close');
+  x.addEventListener('click', close);
+
+  const head = el('div', 'ic-head inset');
+  const url = anyItemIconUrl(id);
+  if (url) head.append(iconBox(url, 'confirm-icon'));
+  const who = el('div', 'ic-who');
+  const meta = `${RANK_NAMES[f.rank]}${f.value !== null ? `, worth ${f.value} gems` : ''}`;
+  const name = rarityNameEl(f.name, f.rank, 'div');
+  name.classList.add('ic-name');
+  who.append(name, el('div', 'ic-meta', meta));
+  head.append(who);
+
+  const body = el('div', 'ic-body');
+  body.append(
+    el('p', 'ic-line', f.line),
+    section('Made from', links.madeFrom, 'Not made: you find it.'),
+    section('Used in', links.usedIn, 'Not used in anything yet.'),
+    section('Found in', links.foundIn, 'No fixed source.'),
+  );
+  const actions = el('div', 'ic-actions');
+  actions.append(textButton('Close', close, 'quiet'));
+  box.append(x, el('h2', 'panel-title plate', 'Item'), head, body, actions);
+  return box;
+}
+
+let current: (() => void) | null = null;
+
+/** Opens the card over the screen; a tap outside, the close button or Escape closes it. */
+export function openItemCard(parent: HTMLElement, id: string): void {
+  current?.();
+  const shade = el('div', 'confirm-shade');
+  const close = (): void => {
+    if (current !== close) return;
+    current = null;
+    window.removeEventListener('keydown', onKey, true);
+    shade.remove();
+  };
+  const onKey = (e: KeyboardEvent): void => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    close();
+  };
+  shade.addEventListener('pointerdown', (e) => {
+    if (e.target === shade) close();
+  });
+  shade.append(buildItemCard(id, close));
+  parent.append(shade);
+  current = close;
+  window.addEventListener('keydown', onKey, true);
+}
