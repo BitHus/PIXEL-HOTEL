@@ -6,7 +6,7 @@ UPDATE RULE: when you start or finish a worker, edit this file in the same turn.
 
 ## RUNNING
 1 Dec (cloud account 1, branch ccr-d08412c1-dixcpo = main + the other account's branch ccr-ccd88d5a-9yz3c6, check exit 0, 3107 tests). Workers (worktrees; if this session ended, relaunch what is not merged):
-- K1 slice 3 TAVERN NIGHT (opus, shared/ slot; maybe SAVE 48)
+- DONE + merged: K1 slice 3 TAVERN NIGHT, SAVE 48 (shared/src/tavernNight.ts; bell in the Menu panel or hold the OPEN sign; 6 min rush x2 arrivals, last round 1 min, night card; no extra pay). NEXT shared/ slot: K1 slice 4 renown ladder.
 - DONE + merged: pay popup '+9 (+2 menu, +1 seat)' (tavern/payNote3d.ts) + seat glow while placing decor (tavern/seatGlowPlan.ts, seatGlow3d.ts; Cosy amber, Lovely orange, faint yellow hint). Left: Decorator skill bonus not passed to the glow.
 - DONE + merged: the YELLOW WASH = stacked yellow flashScreen layers on enemy hits; now one flash at a time, hurt flashes red at 0.3 (ui/runScreens.ts, ui.css). Tester: confirm in play.
 - JOYSTICK / WASD moving in the 3D rooms + 'Move with' setting (opus, client; new shared file only if needed)
