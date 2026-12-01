@@ -1,7 +1,7 @@
 # STATUS: where we are in the roadmap (the manager rewrites this after EVERY batch; read it first)
 
 ## NOW (1 Dec 2026 morning, account 1). This section is current.
-- LIVE: fefe2d0 = all cloud work of 30 Nov / 1 Dec (SAVE 49: room drops, seeds multiply, fish records, tavern night, renown, house bonus, guide v2, icon family, blocky characters + mobs, joystick in rooms, living tables). check exit 0 (3163 tests), deployed, site 200. Server still SAVE 43 (cloud off). Mostly not yet seen in a real game.
+- LIVE: fefe2d0 = all cloud work of 30 Nov / 1 Dec (SAVE 49: room drops, seeds multiply, fish records, tavern night, renown, house bonus, guide v2, icon family, blocky characters + mobs, joystick in rooms, living tables). check exit 0 (3163 tests), deployed, site 200. Game server deployed 1 Dec ~06:05 to SAVE 49 (release 20261201-050408, DB backup first; cloud flag still off). After K1 ships SAVE 50, deploy the server again (DEPLOY_SERVER=1). Open: 103 OS security updates on the VPS (nginx, openssh, kernel; needs a reboot). Mostly not yet seen in a real game.
 - Running (pixel-hotel-team/WORKERS-RESUME.md): K1 commissions + cravings (SAVE 50), tester RUN 3D-5, artist gear/tool icons.
 
 ## EARLIER (30 Nov 2026 evening, account 1).
