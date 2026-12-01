@@ -5,15 +5,8 @@ RULE: the game is 3D (docs/PLAN-3D.md). At startup relaunch only what is listed 
 UPDATE RULE: when you start or finish a worker, edit this file in the same turn.
 
 ## RUNNING
-1 Dec (cloud account 1, branch ccr-d08412c1-dixcpo = main + the other account's branch ccr-ccd88d5a-9yz3c6, check exit 0, 3107 tests). Workers (worktrees; if this session ended, relaunch what is not merged):
-- DONE + merged: K1 slice 3 TAVERN NIGHT, SAVE 48 (shared/src/tavernNight.ts; bell in the Menu panel or hold the OPEN sign; 6 min rush x2 arrivals, last round 1 min, night card; no extra pay). 
-- K1 slice 4 RENOWN LADDER (opus, shared/ slot; maybe SAVE 49) running
-- DONE + merged: JOYSTICK/WASD in the 3D rooms ('Move with' Auto/Joystick/Tap/Both; landscape phone = Joystick, portrait + PC = Both; shared/src/stickWalk.ts; NOTES 3D STICK IN ROOMS). Left: stick in crypt/mine with Action button + dodge (PLAN-CONTROLS-MOBS M1), guide walk text per mode.
-- DONE + merged: guide C3 pinned button (44 px, red dot; under the player chip), walk text per move mode, senders tree_chopped / dish_stocked / prices_set / rich_soil_spliced (no splice pair gives rich_soil yet); not wired: tavern_built, home_built, land_bought (no 3D action). Phone panels start under the guide card.
-- DONE + merged: recipe grid (ui/recipeGrid.css), candle rhythm (kit.ts flameFactor), contact shadow + rim on people (people/contactShadow.ts, blocky/rim.ts; cool rim in crypt/mine). Left: living tables (plates while guests eat).
-- DONE + merged: pay popup '+9 (+2 menu, +1 seat)' (tavern/payNote3d.ts) + seat glow while placing decor (tavern/seatGlowPlan.ts, seatGlow3d.ts; Cosy amber, Lovely orange, faint yellow hint). Left: Decorator skill bonus not passed to the glow.
-- DONE + merged: the YELLOW WASH = stacked yellow flashScreen layers on enemy hits; now one flash at a time, hurt flashes red at 0.3 (ui/runScreens.ts, ui.css). Tester: confirm in play.
-- JOYSTICK / WASD moving in the 3D rooms + 'Move with' setting (opus, client; new shared file only if needed)
+NOTHING (1 Dec ~03:15). Branch ccr-d08412c1-dixcpo: check exit 0 (3161 tests) on a quiet machine, SAVE 49. Not on main yet (owner says when). Done today: tavern night (SAVE 48), renown ladder (SAVE 49, shared/src/renown.ts, data/renown.json: 6 ranks, guest limit 9/10, 4 gift pieces), joystick + WASD in rooms, guide C3 pinned button + senders, pay popup split, seat glow, yellow wash fix, recipe grid, candle rhythm, contact shadow + rim on people, phone panels under the guide card.
+NEXT: K1 slice 5 commission board + 6 weekly cravings (shared/ slot, ranks 1-2 say 'coming soon'), living tables, crypt/mine stick + Action button + dodge (M1), PC artist: renown gift art + gear/tool icons, PC tester: everything above on a real phone (12-guest speed check).
 
 ## STATE
 LIVE = c24c3b3: dungeon + mine feel fixes (check exit 0 on a clean copy, 2892 tests) + voxel joystick at /voxel.html (not tried in a browser or on a phone). Server still SAVE 43 vs client 45 (cloud off). All studies done and filed (ROADMAP COMBO ROADMAP, FIXLIST FROM THE STUDIES). Blocky characters (client/src/three/people/blocky/, hooks in the figure.ts report: character.ts setLook -> blockyFigureOf / blockySkinnedFigure, BLOCKY_HIP_Y 0.47, thumbs3d CROPS; recommendation variant B) and 16 blocky monsters (client/src/three/mobs/, createMob; hooks in cryptMobs3d/mineMobs3d) are saved but NOT wired. Sheets: Desktop/PocketBarrel-styletest/blocky and blocky-mobs.
