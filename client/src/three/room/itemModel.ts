@@ -1,11 +1,12 @@
 // 3D: a small model of a drink (a mug) or a dish (a plate with food), coloured by the item. Used on tables, the tray and order markers.
 import * as THREE from 'three';
-import { getMaterialType, isDrinkId, type MaterialId } from '@pixel-hotel/shared';
+import { isDrinkId, type MaterialId } from '@pixel-hotel/shared';
+import { itemColor } from '../core/itemColor.ts';
 import { ball, box, cyl } from '../kit.ts';
 
 export function itemModel(item: MaterialId): THREE.Group {
   const g = new THREE.Group();
-  const color = new THREE.Color(getMaterialType(item).color || 0xc28569);
+  const color = new THREE.Color(itemColor(item));
   const fill = new THREE.MeshStandardMaterial({ color, roughness: 0.6 });
   if (isDrinkId(item)) {
     cyl(g, 0.11, 0.1, 0.22, 'oak');

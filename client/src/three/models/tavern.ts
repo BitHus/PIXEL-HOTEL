@@ -13,12 +13,12 @@ export const TAVERN_SURFACES: Record<string, number> = {
 /** A bar run of w cells: dark body, raised front panels, clay top, brass foot rail. */
 function barRun(g: THREE.Group, w: number, lamp = false): void {
   bx(g, w, 0.1, 0.78, 'outline', 0, 0, 0, 0.01);
-  bx(g, w, 0.88, 0.8, 'walnut', 0, 0.1, 0, 0.01);
+  bx(g, w, 0.88, 0.8, 'oak', 0, 0.1, 0, 0.01);
   const n = Math.max(1, Math.round(w * 2.4));
   const pw = w / n;
   for (let i = 0; i < n; i++) {
     const x = -w / 2 + pw * (i + 0.5);
-    bx(g, pw - 0.08, 0.64, 0.05, 'oak', x, 0.2, 0.41, 0.015);
+    bx(g, pw - 0.08, 0.64, 0.05, 'walnut', x, 0.2, 0.41, 0.015);
     bx(g, pw - 0.2, 0.42, 0.02, 'tan', x, 0.31, 0.44, 0);
   }
   bx(g, w + 0.02, 0.14, 1.0, 'clay', 0, 0.98, 0.02, 0.03);
@@ -41,7 +41,7 @@ function barRun(g: THREE.Group, w: number, lamp = false): void {
 
 function table(g: THREE.Group, w: number, d: number): void {
   planks(g, w * 0.96, d * 0.9, 0.7, 0.12, 'clay', 'oak', 2);
-  bx(g, w * 0.84, 0.08, d * 0.74, 'walnut', 0, 0.6, 0, 0.01);
+  bx(g, w * 0.84, 0.08, d * 0.74, 'oak', 0, 0.6, 0, 0.01);
   legs4(g, w * 0.96, d * 0.9, 0.62, 0.14, 'walnut', 0.06);
   // VS 4: a cloth runner down the middle (a cloth accent one step off the wood) under the candle.
   bx(g, w * 0.82, 0.014, d * 0.36, 'crimson', 0, 0.82, 0, 0);
@@ -73,8 +73,8 @@ function trestleTable(g: THREE.Group, w: number, d: number): void {
 function roundTable(g: THREE.Group, w: number): void {
   const r = w * 0.46;
   cy(g, r, r, 0.1, 'sand', 0, 0.72, 0, 20);
-  cy(g, r * 0.96, r * 0.92, 0.04, 'walnut', 0, 0.68, 0, 20);
-  cy(g, 0.12, 0.16, 0.68, 'walnut', 0, 0, 0, 10);
+  cy(g, r * 0.96, r * 0.92, 0.04, 'oak', 0, 0.68, 0, 20);
+  cy(g, 0.12, 0.16, 0.68, 'oak', 0, 0, 0, 10);
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
     const f = bx(g, 0.5, 0.08, 0.12, 'walnut', Math.cos(a) * 0.22, 0, Math.sin(a) * 0.22, 0.02);
@@ -85,7 +85,7 @@ function roundTable(g: THREE.Group, w: number): void {
 }
 
 function huntersTable(g: THREE.Group, w: number, d: number): void {
-  planks(g, w * 0.98, d * 0.92, 0.72, 0.14, 'walnut', 'outline', 3);
+  planks(g, w * 0.98, d * 0.92, 0.72, 0.14, 'oak', 'walnut', 3);
   for (const x of [-w / 2 + 0.2, w / 2 - 0.2]) for (const s of [-1, 1]) cy(g, 0.08, 0.06, 0.72, 'walnut', x, 0, s * (d / 2 - 0.16), 8);
   bx(g, 0.5, 0.012, d * 0.94, 'forest', 0, 0.86, 0, 0);
   bx(g, 0.5, 0.2, 0.02, 'forest', 0, 0.66, d * 0.47 + 0.01, 0);
@@ -95,7 +95,7 @@ function huntersTable(g: THREE.Group, w: number, d: number): void {
 }
 
 function feastTable(g: THREE.Group, w: number, d: number): void {
-  planks(g, w * 0.98, d * 0.92, 0.72, 0.12, 'walnut', 'outline', 4);
+  planks(g, w * 0.98, d * 0.92, 0.72, 0.12, 'oak', 'walnut', 4);
   legs4(g, w * 0.98, d * 0.92, 0.72, 0.16, 'walnut', 0.08);
   bx(g, w * 0.98, 0.014, d * 0.6, 'crimson', 0, 0.84, 0, 0);
   for (const s of [-1, 1]) {
@@ -134,15 +134,15 @@ function stool(g: THREE.Group, h = 0.56, seat: PaletteName = 'crimson'): void {
   cy(g, 0.28, 0.3, 0.12, seat, 0, h, 0, 12);
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2 + Math.PI / 2;
-    rod(g, [Math.cos(a) * 0.14, h, Math.sin(a) * 0.14], [Math.cos(a) * 0.24, 0, Math.sin(a) * 0.24], 0.045, 'walnut');
+    rod(g, [Math.cos(a) * 0.14, h, Math.sin(a) * 0.14], [Math.cos(a) * 0.24, 0, Math.sin(a) * 0.24], 0.045, 'oak');
   }
-  cy(g, 0.19, 0.19, 0.03, 'walnut', 0, h * 0.35, 0, 10);
+  cy(g, 0.19, 0.19, 0.03, 'oak', 0, h * 0.35, 0, 10);
 }
 
 function settle(g: THREE.Group, w: number): void {
-  bx(g, w * 0.96, 0.42, 0.62, 'walnut', 0, 0, 0.02, 0.03);
+  bx(g, w * 0.96, 0.42, 0.62, 'oak', 0, 0, 0.02, 0.03);
   bx(g, w * 0.9, 0.12, 0.6, 'crimson', 0, 0.42, 0.04, 0.05);
-  bx(g, w * 0.96, 1.2, 0.12, 'walnut', 0, 0.3, -0.27, 0.03);
+  bx(g, w * 0.96, 1.2, 0.12, 'oak', 0, 0.3, -0.27, 0.03);
   for (let i = 0; i < 3; i++) bx(g, w * 0.28, 0.5, 0.03, 'oak', (i - 1) * w * 0.31, 0.85, -0.2, 0.01);
   bx(g, w * 0.9, 0.36, 0.08, 'red', 0, 0.54, -0.18, 0.04);
   for (const s of [-1, 1]) bx(g, 0.1, 0.76, 0.62, 'walnut', s * (w / 2 - 0.08), 0, 0.02, 0.03);
@@ -200,7 +200,7 @@ function counterExt(g: THREE.Group): void {
 }
 
 function barrelTable(g: THREE.Group): void {
-  barrel(g, 0, 0, 0, 0.9, 'walnut');
+  barrel(g, 0, 0, 0, 0.9, 'oak');
   cy(g, 0.42, 0.42, 0.06, 'tan', 0, 0.84, 0, 14);
   mug(g, 0.12, 0.9, 0.08, 0.8, 'oak');
 }
@@ -215,7 +215,7 @@ function caskTable(g: THREE.Group): void {
 function bardStool(g: THREE.Group): void {
   stool(g, 0.72, 'crimson');
   bl(g, 0.03, 'gold', 0, 0.86, 0, 0);
-  const lute = bl(g, 0.16, 'walnut', 0.18, 0.2, 0.26, 1);
+  const lute = bl(g, 0.16, 'oak', 0.18, 0.2, 0.26, 1);
   lute.scale.set(1, 1.2, 0.45);
   rod(g, [0.18, 0.32, 0.26], [0.24, 0.72, 0.22], 0.028, 'walnut');
   bx(g, 0.07, 0.08, 0.04, 'gold', 0.245, 0.72, 0.22, 0);
@@ -247,7 +247,7 @@ export const TAVERN_MODELS: Record<string, Build> = {
   bard_stool: bardStool,
   sofa: (g, w) => settle(g, w),
   bench: (g, w) => bench(g, w, 'sand', 'oak'),
-  plank_bench: (g, w) => bench(g, w, 'walnut', 'sand'),
+  plank_bench: (g, w) => bench(g, w, 'oak', 'sand'),
   cushion_bench: (g, w) => bench(g, w, 'oak', 'walnut', 'crimson'),
   trestle_bench: (g, w) => trestleBench(g, w),
   register,

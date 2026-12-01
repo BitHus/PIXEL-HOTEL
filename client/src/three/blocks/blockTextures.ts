@@ -2,28 +2,34 @@
 // Cached by the look key, so every block with the same look shares one side and one top texture. Colours: palette names via kit.hex.
 import * as THREE from 'three';
 import { hex, pixelTexture } from '../kit.ts';
+import { rampShade, shiftStep } from '../core/ramps.ts';
+import { bevelEdge } from './bevel.ts';
 import type { BlockLook } from './blockLooks.ts';
 
 const S = 32;
 type G = CanvasRenderingContext2D;
 
-function shade(color: string, k: number): string {
-  const c = new THREE.Color(color);
-  c.lerp(new THREE.Color(k >= 0 ? '#ffffff' : '#000000'), Math.abs(k));
-  return `#${c.getHexString()}`;
-}
+/** A colour k lighter (+) or darker (-): a whole Endesga ramp step (core/ramps.ts), never a lerp to white or black. */
+export const shade = rampShade;
 
 function speckle(g: G, rnd: () => number, color: string, n: number, size = 1): void {
   g.fillStyle = color;
   for (let i = 0; i < n; i++) g.fillRect(Math.floor(rnd() * S), Math.floor(rnd() * S), size, size);
 }
 
-function rim(g: G, color: string): void {
-  g.fillStyle = color;
-  g.fillRect(0, 0, S, 1);
-  g.fillRect(0, S - 1, S, 1);
-  g.fillRect(0, 0, 1, S);
-  g.fillRect(S - 1, 0, 1, S);
+/** The bevel colours of a face colour: one step lighter (top, left) and one step darker (bottom, right). */
+export function bevelColors(face: string): { light: string; dark: string } {
+  return { light: shiftStep(face, 1), dark: shiftStep(face, -1) };
+}
+
+/** R7 bevel: 1 texel, lit top + left, shaded bottom + right (bevel.ts). */
+function bevel(g: G, face: string): void {
+  const { light, dark } = bevelColors(face);
+  for (let i = 0; i < S; i++)
+    for (const [x, y] of [[i, 0], [0, i], [i, S - 1], [S - 1, i]] as const) {
+      g.fillStyle = bevelEdge(x, y, S) === 'dark' ? dark : light;
+      g.fillRect(x, y, 1, 1);
+    }
 }
 
 /** Courses of bricks or stones: rows per face, half-offset every other row. */
@@ -43,7 +49,7 @@ function courses(g: G, rnd: () => number, base: string, mortar: string, rows: nu
   }
 }
 
-function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boolean): void {
+export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boolean): void {
   const base = hex(top ? look.top : look.base);
   const detail = hex(look.detail);
   const dark = shade(hex(look.base), -0.45);
@@ -173,10 +179,10 @@ function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boolean): vo
   }
   if (look.rarity !== 'none') {
     // A diagonal glint stripe: the rarity reads even on a still picture.
-    g.fillStyle = 'rgba(255,255,255,0.28)';
+    g.fillStyle = shiftStep(base, 2);
     for (let i = 0; i < 6; i++) g.fillRect(20 + i, 2 + i, 2, 1);
   }
-  rim(g, dark);
+  bevel(g, base);
 }
 
 const faces = new Map<string, { side: THREE.CanvasTexture; top: THREE.CanvasTexture }>();

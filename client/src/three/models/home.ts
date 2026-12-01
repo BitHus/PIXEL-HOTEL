@@ -7,21 +7,21 @@ export const HOME_SURFACES: Record<string, number> = { desk: 0.84, writing_desk:
 
 function bed(g: THREE.Group, w: number, d: number): void {
   const back = -d / 2;
-  bx(g, w * 0.94, 0.3, d * 0.92, 'walnut', 0, 0.06, 0, 0.03);
+  bx(g, w * 0.94, 0.3, d * 0.92, 'oak', 0, 0.06, 0, 0.03);
   legs4(g, w * 0.94, d * 0.92, 0.1, 0.12, 'walnut', 0.02);
   bx(g, w * 0.88, 0.18, d * 0.86, 'cream', 0, 0.34, 0, 0.06);
   bx(g, w * 0.92, 0.12, d * 0.58, 'crimson', 0, 0.44, d * 0.15, 0.05);
   bx(g, w * 0.92, 0.24, 0.04, 'crimson', 0, 0.3, d * 0.45, 0.02);
   bx(g, w * 0.92, 0.04, 0.06, 'gold', 0, 0.54, d * 0.15 - d * 0.28, 0.01);
   for (const x of [-w * 0.2, w * 0.2]) bx(g, w * 0.36, 0.14, 0.42, 'white', x, 0.5, back + 0.42, 0.06);
-  bx(g, w * 0.96, 1.1, 0.12, 'walnut', 0, 0, back + 0.08, 0.03);
-  bx(g, w * 0.8, 0.5, 0.03, 'oak', 0, 0.48, back + 0.15, 0.02);
+  bx(g, w * 0.96, 1.1, 0.12, 'oak', 0, 0, back + 0.08, 0.03);
+  bx(g, w * 0.8, 0.5, 0.03, 'clay', 0, 0.48, back + 0.15, 0.02);
   for (const s of [-1, 1]) {
     cy(g, 0.07, 0.07, 1.28, 'walnut', s * (w / 2 - 0.06), 0, back + 0.08, 8);
     bl(g, 0.08, brass(), s * (w / 2 - 0.06), 1.32, back + 0.08, 0);
     cy(g, 0.06, 0.06, 0.62, 'walnut', s * (w / 2 - 0.06), 0, d / 2 - 0.08, 8);
   }
-  bx(g, w * 0.96, 0.36, 0.08, 'walnut', 0, 0.22, d / 2 - 0.08, 0.02);
+  bx(g, w * 0.96, 0.36, 0.08, 'oak', 0, 0.22, d / 2 - 0.08, 0.02);
 }
 
 function shelfUnit(g: THREE.Group, w: number, h: number, shelves: number, wood: PaletteName, fill: (y: number, i: number) => void): void {
@@ -39,7 +39,7 @@ function shelfUnit(g: THREE.Group, w: number, h: number, shelves: number, wood: 
 }
 
 function bookshelf(g: THREE.Group, w: number): void {
-  shelfUnit(g, w * 0.96, 1.75, 4, 'walnut', (y, i) => {
+  shelfUnit(g, w * 0.96, 1.75, 4, 'oak', (y, i) => {
     books(g, -w * 0.44, i === 2 ? w * 0.05 : w * 0.44, y, -0.1, 0.36, 0.3, i * 7 + 3);
     if (i === 2) bl(g, 0.1, 'cream', w * 0.25, y + 0.1, -0.1, 0);
   });
@@ -57,8 +57,8 @@ function shelf(g: THREE.Group, w: number): void {
 }
 
 function displayCase(g: THREE.Group, w: number): void {
-  bx(g, w * 0.94, 0.86, 0.7, 'walnut', 0, 0, -0.04, 0.03);
-  for (const x of [-w / 4, w / 4]) bx(g, w * 0.4, 0.6, 0.04, 'oak', x, 0.12, 0.32, 0.02);
+  bx(g, w * 0.94, 0.86, 0.7, 'oak', 0, 0, -0.04, 0.03);
+  for (const x of [-w / 4, w / 4]) bx(g, w * 0.4, 0.6, 0.04, 'walnut', x, 0.12, 0.32, 0.02);
   bx(g, w * 0.96, 0.06, 0.74, 'oak', 0, 0.86, -0.04, 0.02);
   bx(g, w * 0.9, 0.72, 0.64, glass('sky', 0.28), 0, 0.92, -0.04, 0);
   for (const s of [-1, 1]) for (const z of [-0.34, 0.26]) bx(g, 0.04, 0.72, 0.04, brass(), s * w * 0.45, 0.92, z, 0);
@@ -213,8 +213,8 @@ function glassCabinet(g: THREE.Group, w: number, d: number): void {
 }
 
 function wineRack(g: THREE.Group, w: number): void {
-  bx(g, w * 0.94, 1.9, 0.6, 'walnut', 0, 0, -0.08, 0.03);
-  bx(g, w * 0.98, 0.08, 0.66, 'oak', 0, 1.9, -0.08, 0.02);
+  bx(g, w * 0.94, 1.9, 0.6, 'oak', 0, 0, -0.08, 0.03);
+  bx(g, w * 0.98, 0.08, 0.66, 'walnut', 0, 1.9, -0.08, 0.02);
   const cols = 5;
   const rows = 5;
   for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
@@ -234,9 +234,9 @@ function bannerStand(g: THREE.Group): void {
   for (const s of [-1, 1]) bx(g, 0.5, 0.06, 0.1, 'walnut', 0, 0, 0, 0.02).rotation.y = s > 0 ? Math.PI / 2 : 0;
   cy(g, 0.035, 0.04, 2.3, 'walnut', 0, 0, -0.05, 8);
   rod(g, [-0.32, 2.15, -0.02], [0.32, 2.15, -0.02], 0.025, 'walnut');
-  bx(g, 0.56, 1.0, 0.04, 'plum', 0, 1.15, 0.0, 0.01);
+  bx(g, 0.56, 1.0, 0.04, 'crimson', 0, 1.15, 0.0, 0.01);
   for (const s of [-1, 1]) {
-    const t = bx(g, 0.28, 0.2, 0.04, 'plum', s * 0.14, 1.0, 0.0, 0);
+    const t = bx(g, 0.28, 0.2, 0.04, 'crimson', s * 0.14, 1.0, 0.0, 0);
     t.rotation.z = s * 0.6;
   }
   bx(g, 0.56, 0.05, 0.05, 'butter', 0, 2.08, 0.01, 0);
@@ -322,8 +322,8 @@ function vineBench(g: THREE.Group, w: number): void {
 }
 
 function weaponRack(g: THREE.Group, w: number): void {
-  for (const s of [-1, 1]) bx(g, 0.1, 1.6, 0.1, 'walnut', s * (w / 2 - 0.12), 0, -0.2, 0.02);
-  for (const y of [0.3, 1.2, 1.55]) bx(g, w * 0.9, 0.08, 0.1, 'walnut', 0, y, -0.2, 0.01);
+  for (const s of [-1, 1]) bx(g, 0.1, 1.6, 0.1, 'oak', s * (w / 2 - 0.12), 0, -0.2, 0.02);
+  for (const y of [0.3, 1.2, 1.55]) bx(g, w * 0.9, 0.08, 0.1, 'oak', 0, y, -0.2, 0.01);
   bx(g, w * 0.9, 0.1, 0.5, 'walnut', 0, 0, -0.05, 0.02);
   for (const x of [-0.55, -0.25]) {
     rod(g, [x, 0.12, 0], [x, 1.55, -0.15], 0.025, 'oak');
@@ -343,7 +343,7 @@ function weaponRack(g: THREE.Group, w: number): void {
 }
 
 function anvil(g: THREE.Group): void {
-  cy(g, 0.3, 0.34, 0.42, 'walnut', 0, 0, 0, 10);
+  cy(g, 0.3, 0.34, 0.42, 'oak', 0, 0, 0, 10);
   cy(g, 0.3, 0.3, 0.02, 'tan', 0, 0.42, 0, 10);
   bx(g, 0.3, 0.12, 0.26, iron('slate'), 0, 0.44, 0, 0.02);
   bx(g, 0.18, 0.12, 0.18, iron('slate'), 0, 0.56, 0, 0.01);
@@ -390,7 +390,7 @@ export const HOME_MODELS: Record<string, Build> = {
   candelabra,
   ember_lamp: emberLamp,
   gilded_chair: (g) => grandChair(g, 'gold', 'crimson', 0.6, 'butter'),
-  lord_chair: (g) => grandChair(g, 'walnut', 'crimson', 1.1),
+  lord_chair: (g) => grandChair(g, 'oak', 'crimson', 1.1),
   heartwood_throne: (g, w, d) => throne(g, w, d, 'oak', 'crimson', 'gold'),
   vine_bench: (g, w) => vineBench(g, w),
   weapon_rack: (g, w) => weaponRack(g, w),

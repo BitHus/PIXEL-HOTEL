@@ -2,8 +2,9 @@
 // bottles on the back edge of the bar that grows with the drinks on the menu. Pure looks: the data comes from the tavern view and the
 // menu rows; the meshes follow the stand and bar pieces (position, facing) and are rebuilt when those move or the numbers change.
 import * as THREE from 'three';
-import { getMaterialType, isDrinkId, TAP_SLOTS, type FurnitureItem, type MaterialId, type MenuRowView, type TavernView } from '@pixel-hotel/shared';
+import { isDrinkId, TAP_SLOTS, type FurnitureItem, type MaterialId, type MenuRowView, type TavernView } from '@pixel-hotel/shared';
 import { YAW } from '../core/facing.ts';
+import { itemColor } from '../core/itemColor.ts';
 import { mat, U } from '../kit.ts';
 import { SURFACE_Y } from '../models.ts';
 import type { RoomView3d } from '../room/roomView.ts';
@@ -17,7 +18,7 @@ const fillMats = new Map<string, THREE.MeshStandardMaterial>();
 const fillMat = (drink: MaterialId): THREE.MeshStandardMaterial => {
   let m = fillMats.get(drink);
   if (!m) {
-    const c = new THREE.Color(getMaterialType(drink).color || 0xc28569);
+    const c = new THREE.Color(itemColor(drink));
     m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.45, emissive: c, emissiveIntensity: 0.25 });
     fillMats.set(drink, m);
   }
@@ -29,7 +30,7 @@ const bottleMats = new Map<string, THREE.MeshStandardMaterial>();
 const bottleMat = (drink: MaterialId): THREE.MeshStandardMaterial => {
   let m = bottleMats.get(drink);
   if (!m) {
-    const c = new THREE.Color(getMaterialType(drink).color || 0xc28569).lerp(new THREE.Color(0xf6ca9f), 0.4);
+    const c = new THREE.Color(itemColor(drink)).lerp(new THREE.Color(0xf6ca9f), 0.4);
     m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.35, emissive: c, emissiveIntensity: 0.2 });
     bottleMats.set(drink, m);
   }

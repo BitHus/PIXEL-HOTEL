@@ -37,7 +37,12 @@ export interface BlockType {
   basic?: boolean;
   /** True = the block's seed never takes part in a splice. */
   noSplice?: boolean;
+  /** STYLE 7: the block's SHAPE ('full' when absent). 'stairs' = a two-step half block, walked as a half step (shared/src/stairs.ts). */
+  shape?: BlockShape;
 }
+
+/** STYLE 7: block shapes. 'full' = a cube (the default); 'stairs' = two steps rising toward the cell's facing. */
+export type BlockShape = 'full' | 'stairs';
 
 /** One block standing in a cell of a room's foreground layer (Room.blocks, key "col,row"). */
 export interface BlockCell {
@@ -46,6 +51,8 @@ export interface BlockCell {
   hits: number;
   /** The time of the last hit (ms). */
   hitAt: number;
+  /** STYLE 7: a stairs block's facing = the side it RISES toward: 0 north (row - 1), 1 east, 2 south, 3 west. Absent = 0; full blocks never carry it. */
+  facing?: number;
 }
 
 export const BLOCK_TYPES = blockData as BlockType[];

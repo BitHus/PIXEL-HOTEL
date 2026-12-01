@@ -2,7 +2,8 @@
 // the run from the GameAPI (mineStart, dungeonAdvance every frame with the elapsed time, dungeonInput for taps), the cave view
 // (mineMap3d.ts), enemies and ground drops (mineMobs3d.ts), the HUD (mineHud3d.ts: hp, depth, run bag, portal arrow, Rope up).
 // INPUT like the 2D dig mine: a press on a block digs at once and holding keeps digging on the pickaxe beat (sliding moves on to the
-// next block), a press on the floor walks and a hold or drag steers, a tap on an enemy hits once (no hold-to-hit). Two fingers zoom
+// next block), a press on the floor walks and a hold or drag steers, a tap on an enemy hits once; Q9 + Q10 (crypt/fightButtons3d.ts):
+// the Attack button / F hits the nearest enemy in reach, holding repeats; Dodge / Space rolls. Two fingers zoom
 // and turn. The exit choice and the result use the 2D run screens. No rule here: the run is only drawn and fed inputs.
 import * as THREE from 'three';
 import {
@@ -21,7 +22,8 @@ import { hex } from '../kit.ts';
 import { RIM_COOL, RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { cellAtPx, diggableCell } from './mineLayout.ts';
-import { HIT_STOP_S, playSwing } from '../crypt/runFeel3d.ts';
+import { HIT_STOP_S, playSwing, rollSquash, ROLL_ANIM_S } from '../crypt/runFeel3d.ts';
+import { createFightButtons3d } from '../crypt/fightButtons3d.ts';
 import { RenderClock, TickTrail, TickTrails } from '../crypt/tickTrail.ts';
 import { HitLabel } from '../blocks/hitLabel.ts';
 import { createMineHud3d } from './mineHud3d.ts';
@@ -82,6 +84,19 @@ export function setupMine3d(h: Mine3dHooks) {
   const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const fog = new FogMemory();
   const hud = createMineHud3d(h.ui, { potion: () => input({ t: 'drink_potion' }), ropeUp: () => input({ t: 'rope_up' }), say: (text) => toast(text) });
+  // Q9 + Q10: the Attack (hold repeats) and Dodge buttons, F / Space on a PC (the same rule as the crypt).
+  const fight = createFightButtons3d(h.ui, 'mine', {
+    attack: () => input({ t: 'attack', hold: true }),
+    release: () => input({ t: 'attack_release' }),
+    dodge: () => {
+      const p = press?.kind === 'walk' ? floorPx(press.at) : null;
+      input({ t: 'dodge', ...(p ? { dx: p.x - disp.x, dy: p.y - disp.y } : {}) });
+    },
+    live: () => active && !halted && run?.status === 'active',
+  });
+  /** The roll's start on the frame clock (s), for the squash; -1 = none. */
+  let rollAt = -1;
+  let noTargetAt = 0;
 
   let run: DungeonRun | null = null;
   let active = false;
@@ -177,8 +192,10 @@ export function setupMine3d(h: Mine3dHooks) {
     if (!zoomed) rig.zoomBy(MINE_ZOOM);
     zoomed = true;
     hud.show(true);
+    fight.show(true);
     h.entered?.();
     hud.refresh(r);
+    fight.refresh(r);
     if (paused) {
       halted = true;
       const resumed = showResume(h.ui, 'Your mine visit was saved. Tap Resume to go on.');
@@ -232,6 +249,7 @@ export function setupMine3d(h: Mine3dHooks) {
     effects(u.run);
     judgeDig(u.run);
     hud.refresh(u.run);
+    fight.refresh(u.run);
     if (u.result) void finish(u.result);
     else checkStatus();
   }
@@ -275,6 +293,13 @@ export function setupMine3d(h: Mine3dHooks) {
         mobs.hit(e.enemyId, { x: disp.x / U, z: disp.y / U });
         playSwing(me.c, 'swing');
         hitStopUntil = clockS + HIT_STOP_S;
+      }
+      else if (e.t === 'dodge') {
+        rollAt = clockS;
+        me.c.face(Math.atan2(e.dx, e.dy));
+      } else if (e.t === 'no_target') {
+        if (clockS - noTargetAt > 1.5) toast('No enemy in reach.');
+        noTargetAt = clockS;
       }
       else if (e.t === 'kill') mobs.kill(e.enemyId);
       else if (e.t === 'level_up') toast(`Level ${e.level}!`);
@@ -341,6 +366,9 @@ export function setupMine3d(h: Mine3dHooks) {
     halted = false;
     run = null;
     hud.show(false);
+    fight.show(false);
+    rollAt = -1;
+    me.c.root.scale.set(1, 1, 1);
     mobs.clear();
     label.hide();
     for (const c of chips) scene.remove(c.mesh);
@@ -480,6 +508,12 @@ export function setupMine3d(h: Mine3dHooks) {
         me.c.walk([me.c.pos, { ...disp }]);
       }
       me.update(dt, t);
+      // Q9: the roll's squash-and-stretch dash (the position comes from the rule's ticks).
+      if (rollAt >= 0) {
+        const k = (t - rollAt) / ROLL_ANIM_S;
+        rollSquash(me.c.root, k);
+        if (k >= 1) rollAt = -1;
+      }
       const ax = disp.x / U;
       const az = disp.y / U;
       const lightPx = digLightPxOf(r.player.skill);

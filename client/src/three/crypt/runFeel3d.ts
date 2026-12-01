@@ -22,6 +22,19 @@ export function playSwing(c: { gesture: (g: never, ms?: number) => void }, g: 's
   }
 }
 
+/** Q9: how long the roll's squash plays (s), about the rule's DODGE_ROLL_MS. */
+export const ROLL_ANIM_S = 0.26;
+
+/** Q9 roll look on a body root, k = 0..1 through the roll: low and wide in the middle, back to 1 at the ends (k >= 1 = plain). */
+export function rollSquash(root: { scale: { set(x: number, y: number, z: number): unknown } }, k: number): void {
+  if (k <= 0 || k >= 1) {
+    root.scale.set(1, 1, 1);
+    return;
+  }
+  const s = Math.sin(Math.PI * k);
+  root.scale.set(1 + 0.2 * s, 1 - 0.38 * s, 1 + 0.2 * s);
+}
+
 /** Hull thickness of the wind-up outline (world units). */
 const HULL_U = 0.035;
 const hulls = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();

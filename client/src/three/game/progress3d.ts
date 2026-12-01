@@ -12,7 +12,7 @@ import './progress3d.css';
 import * as THREE from 'three';
 import {
   CATCH_TYPES, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced,
-  starterSeedsFor, tickGuideV2, GUIDE_V2_NEW, guideV2Finished, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, guestsTrayCanServe, guidePointerKind,
+  starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, guestsTrayCanServe, guidePointerKind,
   guideAutoEvents, guideStock, guideWaiting, newEntries, pointsFree, xpForNextLevel,
   type FirstTenStep, type FurnitureItem, type GameAPI, type GuideStock, type Player, type Room, type RoomKind, type TavernView,
 } from '@pixel-hotel/shared';
@@ -414,7 +414,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     v2Set(b.state, t.gems + b.gems);
   }
   function v2Replay(): void {
-    v2 = { ...GUIDE_V2_NEW, done: [], skipped: [], bonus: [] };
+    v2 = replayGuideV2(v2);
     v2Picked = null;
     v2Save();
     v2Card.update(v2, null);
@@ -431,12 +431,16 @@ export function setupProgress3d(h: Progress3dHooks) {
     }
   });
   // Light poll of what the API shows (as the old guide does): the events no game hook sends.
-  const v2Last = { brews: -1, walls: -1, fish: -1, gems: -1, cellar: null as boolean | null, kind: '' as string, run: null as string | null };
+  const v2Last = { brews: -1, walls: -1, fish: -1, gems: -1, kind: '' as string, run: null as string | null };
+  let v2CookAsked = false;
   async function pollV2(): Promise<void> {
     if (!v2On()) return;
     if (h.walking()) v2Event('walk');
     const kind = h.roomKind();
-    if (v2Last.kind !== '' && kind !== v2Last.kind && kind === 'shop') v2Event('tavern_entered');
+    if (v2Last.kind !== '' && kind !== v2Last.kind) {
+      if (kind === 'shop') v2Event('tavern_entered');
+      v2Last.walls = -1; // another room's wall pieces are no new hanging
+    }
     v2Last.kind = kind;
     const run = h.runOn();
     if (run !== v2Last.run && run === 'mine') v2Event('mine_found');
@@ -453,9 +457,13 @@ export function setupProgress3d(h: Progress3dHooks) {
     v2Last.fish = fish;
     if (v2Last.gems >= 0 && p.wallet.gems < v2Last.gems) v2Event('gems_spent');
     v2Last.gems = p.wallet.gems;
-    const cellar = p.cellarRoomId !== undefined && p.cellarRoomId !== null;
-    if (v2Last.cellar === false && cellar) v2Event('cellar_built');
-    v2Last.cellar = cellar;
+    // A state, not a moment: a cellar built before the step could tick still counts (otherwise nothing happens).
+    if (p.cellarRoomId !== undefined && p.cellarRoomId !== null) v2Event('cellar_built');
+    // The cooking step never dead-ends on an empty bag: the same supplies the old guide gives (only when nothing can be cooked).
+    if (!v2CookAsked && (v2Picked ?? guideV2Current(v2)?.id) === 'cook') {
+      v2CookAsked = true;
+      void api.ensureTutorialCookSupplies().then(() => h.refresh());
+    }
   }
 
   window.setInterval(() => void pollV2(), 400);

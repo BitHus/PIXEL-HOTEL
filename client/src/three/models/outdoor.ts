@@ -43,7 +43,7 @@ function glassLamp(g: THREE.Group): void {
 
 function lanternPost(g: THREE.Group): void {
   bx(g, 0.36, 0.12, 0.36, 'slate', 0, 0, 0, 0.03);
-  bx(g, 0.12, 2.3, 0.12, 'walnut', 0, 0.12, 0, 0.02);
+  bx(g, 0.12, 2.3, 0.12, 'oak', 0, 0.12, 0, 0.02);
   rod(g, [0, 2.3, 0], [0, 2.32, 0.4], 0.025, iron('dusk'));
   rod(g, [0, 2.0, 0.06], [0, 2.3, 0.3], 0.02, iron('dusk'));
   rod(g, [0, 2.32, 0.4], [0, 2.2, 0.4], 0.01, iron('dusk'));
@@ -127,7 +127,7 @@ function strawBale(g: THREE.Group): void {
 }
 
 function plankTable(g: THREE.Group, w: number, d: number): void {
-  planks(g, w * 0.94, d * 0.94, 0.7, 0.12, 'walnut', 'outline', 4);
+  planks(g, w * 0.94, d * 0.94, 0.7, 0.12, 'oak', 'walnut', 4);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(g, 0.14, 0.7, 0.14, 'walnut', sx * (w / 2 - 0.22), 0, sz * (d / 2 - 0.22), 0.015);
   for (const s of [-1, 1]) bx(g, w * 0.7, 0.06, 0.06, 'walnut', 0, 0.2, s * (d / 2 - 0.22), 0);
   bx(g, 0.7, 0.012, 0.5, 'cream', 0, 0.82, 0, 0);
@@ -207,8 +207,8 @@ function skullTrophy(g: THREE.Group): void {
 }
 
 function mimicChest(g: THREE.Group): void {
-  bx(g, 0.78, 0.46, 0.58, 'walnut', 0, 0, 0, 0.04);
-  const lid = bx(g, 0.8, 0.22, 0.6, 'walnut', 0, 0, 0, 0.06);
+  bx(g, 0.78, 0.46, 0.58, 'oak', 0, 0, 0, 0.04);
+  const lid = bx(g, 0.8, 0.22, 0.6, 'oak', 0, 0, 0, 0.06);
   lid.rotation.x = -0.45;
   lid.position.set(0, 0.62, -0.1);
   for (const x of [-0.3, 0, 0.3]) bx(g, 0.06, 0.47, 0.6, brass(), x, 0, 0, 0.01);

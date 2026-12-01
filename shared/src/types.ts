@@ -175,7 +175,8 @@ export interface FurnitureItem {
 /** Dungeon materials (section 10). */
 /** The blocks (shared/data/blocks.json, step BG5). They stack in the bag like materials. */
 export type BlockId = 'dirt' | 'clay' | 'thatch' | 'planks' | 'stone' | 'glass' | 'brick' | 'lantern_block' | 'mossy_stone' | 'cinder_block'
-  | 'sandstone' | 'hay_bale' | 'wicker' | 'copper_plate' | 'rich_soil' | 'marble' | 'frost_brick' | 'rune_stone' | 'amber_block' | 'lava_glass' | 'quartz' | 'obsidian';
+  | 'sandstone' | 'hay_bale' | 'wicker' | 'copper_plate' | 'rich_soil' | 'marble' | 'frost_brick' | 'rune_stone' | 'amber_block' | 'lava_glass' | 'quartz' | 'obsidian'
+  | 'plank_stairs' | 'oak_stairs';
 export type BaseMaterialId =
   | 'bone'
   | 'cloth'
@@ -336,6 +337,8 @@ export type LedgerReason =
   | 'guide'
   // K1 slice 4: a renown rank's gift item (renown.ts claimRank).
   | 'renown'
+  // K1 slice 5: a commission handed in at the board (things out of the bag, gems in; commissions.ts).
+  | 'commission'
   | 'debug';
 
 export interface LedgerEntry {

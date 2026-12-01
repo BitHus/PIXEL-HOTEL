@@ -244,6 +244,9 @@ export async function setupGameLoop(g: G16) {
     void dungeon.enter(saved.run, saved.paused);
   }
   if (notice) toast(notice);
+  // SAFE LOAD: the game started, so the save it was opened from becomes the backup; a write that fails is told once.
+  api.confirmStarted();
+  api.onSaveTrouble(toast);
 
   return {};
 }

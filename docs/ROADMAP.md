@@ -6,6 +6,7 @@
 - [x] ECON-1 (30 Nov, owner approved BALANCE PROPOSAL 1): gems are the everyday money (guests, run coins, all prices), gem drops x4, packs x8, SAVE 45; gold = rare trade money, buying OFF until the server owns the wallet (docs/PLAN-3D-ECONOMY.md, NOTES ECON-1).
 - [ ] Avatar: connected Blender body + head/hair (owner: ship together after the picture). [ ] B4 dig mine (running), crypt. [ ] B5 parity + phone pass (tester RUN 3D-1 running). [ ] Then (owner order proposal): accounts + visiting -> shared lobby -> server-owned inventory -> trading; content: candy-gloss collectibles, physical gold, club, couple furniture.
 ## COMBO ROADMAP (30 Nov, manager; owner: "I want this game to be a combi of all games", "add your own things")
+BUILD ORDER (1 Dec, planner + manager review): docs/PLAN-BUILD-ORDER.md says WHAT IS BUILT NEXT, in waves: 1 broken things and save risks, 2 first minutes + tavern fun, 3 depth, 4 uniform look, 5 online-gated. It wins over the order of the K stages below; the stages stay the list of record (tick both). Every idea of the five 1 Dec studies is placed or has a why-not in its coverage table.
 Sources: docs/RESEARCH-GROWTOPIA-PIXELWORLDS.md (GP), RESEARCH-TRAVELLERS-REST-CUBIC.md (TC), RESEARCH-HABBO.md (HB). The ideas and numbers there are PROPOSALS; read the study before building one. [OWNER] = needs the owner's yes first. [SERVER] = needs the server to own items and gold.
 What each game gives us: Travellers Rest = the tavern is the heart. Growtopia = seeds, splicing, farms that grow, showing off. Pixel Worlds = every activity pays, runs with a goal. Cubic Castles = your own block realm with blocks that DO things. Habbo = rooms with a use, and trading that is safe.
 MANAGER RULE for every new feature: it must give something to the tavern (menu, seats, looks or renown). That guards against Travellers Rest's biggest complaint, side loops that pull you away from the tavern.
@@ -17,25 +18,47 @@ RESEARCH INBOX (standing owner rule 30 Nov: every finished study goes to the man
 | VISUAL (screenshots), GAPS (controls, Pixel Worlds, pricing) | filed |
 | GAPS economy of all five games (GA section 5) | filed |
 | GAMEPLAY (GP2), EVENTS (EV), ITEMS (IT) | filed (top picks below; the full lists are in the files) |
+| DEPTH (DP = idea number): mine, crypt, fishing, first 10 minutes, day 2 | filed 1 Dec. DP1 bug confirmed in code, being fixed; DP2-18 filed below. Other "our code lacks X" claims: re-check when built |
+| ART-UNIFORM (AU = action number) | filed 1 Dec. Colour bug + item pictures not loading in 3D confirmed in code, being fixed; AU3-14 filed below; AU15 (PixelLab polish) parked: about 344 generations left by the ledger, not checked live |
+| CODE-PERF (CP = finding number) | filed 1 Dec. Backup-overwritten-before-load confirmed in code; the other findings: re-check when built |
+| FIVE-GAPS-A (FA: Cubic Castles, Pixel Worlds), FIVE-GAPS-B (FB: Growtopia, Travellers Rest, Habbo) | filed 1 Dec in PLAN-BUILD-ORDER (coverage table). Claims marked "not checked" or from search summaries: re-check when built |
 
 K0 FEEL FIRST (running now)
 - [~] (1 Dec: A1 one disc + centring, icon family 51 live, tutorial C2 forced steps + traveller DONE; left: PC artist gear/tool/item icons, C3 pinned guide button) OWNER 30 Nov late: REDO the HUD icons and round buttons (no circle under the Menu lines, glyphs centred in their circles, nicer Build / Worlds and the rest; owner sees a sheet first) and REDO the tutorial with current knowledge (memory hud-icons-tutorial-redo; PLAN: docs/PLAN-HUD-TUTORIAL-REDO.md, parts A/B/C; owner: the whole game UNIFORM, all icons one style incl. pickaxe/sword, Aseprite + PixelLab OK). FIRST in the next batch.
 - [~] (built 30 Nov incl. RUN 3D-4 leftovers; PC tester verifies) RUN 3D-3 dungeon + mine feel fixes + longer enemy warnings (verify, ship).
-- [ ] Controls: moving never shares a finger with acting (PLAN-CONTROLS-MOBS; first try in /voxel.html, then the game). Dodge + red ground marks before new monsters.
+- [~] (1 Dec: Q9 dodge roll + longer tells (red ground mark kept) + Q10 attack button with hold DONE in crypt and mine; left: a stick in runs, the ONE TARGET outline) Controls: moving never shares a finger with acting (PLAN-CONTROLS-MOBS; first try in /voxel.html, then the game). Dodge + red ground marks before new monsters.
 - [x] (wired 30 Nov behind BLOCKY_CHARACTERS / BLOCKY_MOBS, both on; left: real-phone check, yellow-wash bug) Blocky characters with rounded edges (owner 30 Nov) + blocky monsters, 10 crypt + 5 mine.
 - [x] (30 Nov: ghost, phone framing, crypt light + rims; shadow + rim on people DONE 1 Dec) Readability: target ghost on the exact cell, dim and dashed when out of reach (VS 1); phone framing, avatar about 12% of screen height instead of about 8% (VS 3; keeps the camera lock); crypt light map, check against the RUN 3D-3 art first (VS 6); firm shadow + rim so people stand out (VS 5, do it with the blocky characters).
 - [~] (hit bar VS 14 + slimmer guide/toasts VS 13 done 30 Nov; stick + WASD in the 3D rooms DONE 1 Dec; left: crypt/mine stick + Action button + dodge (M1)) Touch: stick and action button size and side settings (GA 7); a tiny hit bar and name on the block you work on (VS 14); slimmer guide card and toasts (VS 13). Two-thumb layout follows PLAN-CONTROLS-MOBS (VS 11).
+- [~] FIX NOW (1 Dec, coder running): tutorial dead end (DP1; also the rod line DP18), near-black item colours in 3D (AU1), family item icons in 3D (AU2; old painterly PNGs are NOT loaded, they would bring the mixed style back).
+- [ ] First pour within about 3 minutes, before the splice chain (DP3). [OWNER Q31]
+- [ ] "Welcome back" card: ready brews, dishes, ripe plants, new commissions, the craving; tap a line to go there; no gift, no expiry (DP4, S-M). No approval needed.
+- [ ] Local step timings in the debug view so a tester can time the first 10 minutes (DP17, S).
+- UNIFORM LOOK (owner: the whole game must be one style; AU):
+  - [ ] STYLE FIVE (owner 1 Dec: "make the style like those games"; docs/STYLE-GUIDE-FIVE.md, sheet docs/art-sheets/style-five.png): build its 10 ranked slices; quick wins first: 1 directional block bevel, 2 toy-bright realm day, 3 UI radius/spacing tokens; then ramps module, light presets (tavern kept), three-value check, stair block shapes + stair pieces (owner stair photos, mood only), candy-gloss rank materials, icon render pilot. The rulebook R1-R16 is the AU7 draft [style lock, OWNER Q32].
+  - [ ] World rule on one page: world = flat palette colour, rounded blocks, no outline, light top-left; UI/icons = pixel, Endesga 32, 2 px outline (AU7) [style lock, OWNER Q32].
+  - [ ] Icon pipeline: render 10 furniture pieces from our 3D models with a pixel + outline step (AU3) and paint 30 flat goods with the family painter (AU4); one sheet for the owner [style lock, Q32]. Then the other renders (AU5) and about 83 painted icons (AU6).
+  - [ ] Surface colours and rank glows onto palette ramps + a test against new off-palette colours (AU9, no lock). Hand models for the 4 renown pieces (AU14, no lock).
+  - [ ] After the lock: character-maker thumbs pixel pass (AU10), own mugs/plates/pies (AU11), blocky trees and drop chunks (AU12), skill icons (AU13), light presets + tone mapping test shots (AU8, changes the approved warm mood). [OWNER]
+- [x] (1 Dec, built; NOTES SAFE LOAD) NEXT CODER (CP1, CP2): safe loading. Never replace the backup until the save has fully loaded; catch a load crash in the 3D boot and offer the backup; tell the player when saving fails; clean old save keys. Tests with broken saves.
+- [ ] PHONE SPEED (CP3-7, after safe loading): measure on a real S24 first; free guest/skeleton/marker memory (study: 44 MB after 1 simulated unattended hour); do not block the first frame on body.glb; cap point lights (study: 8 in a new tavern, budget about 4; lighting look is approved, compare shots); shrink first load (about 697 kB gzip JS, unused PixiJS in it). Full list: RESEARCH-CODE-PERF.md.
+- [ ] Blocky characters with rounded edges (owner 30 Nov) + blocky monsters, 10 crypt + 5 mine.
+- [ ] Readability: target ghost on the exact cell, dim and dashed when out of reach (VS 1); phone framing, avatar about 12% of screen height instead of about 8% (VS 3; keeps the camera lock); crypt light map, check against the RUN 3D-3 art first (VS 6); firm shadow + rim so people stand out (VS 5, do it with the blocky characters).
+- [ ] Touch: stick and action button size and side settings (GA 7); a tiny hit bar and name on the block you work on (VS 14); slimmer guide card and toasts (VS 13). Two-thumb layout follows PLAN-CONTROLS-MOBS (VS 11).
 
 K1 THE TAVERN COMES ALIVE (solo; OWNER 30 Nov: YES, the next big step after K0; the numbers still need approval)
 - [x] Menu breadth tip: more different things on the menu = a bit more per guest (TC 3). Built 30 Nov (houseBonus.ts; owner Q1 yes; NOTES K1 HOUSE BONUS).
 - [x] Decor that matters WHERE it stands: seat comfort, copies count half instead of the 3-of-a-type cap (TC 1+2). Rules built 30 Nov (seatComfort.ts, appeal.ts; owner Q1 yes). Seat glow while placing + pay popup split DONE 1 Dec; left: the build-mode seat line in the 3D client.
 - [x] (1 Dec, SAVE 48, tavernNight.ts; NOTES TAVERN NIGHT) Tavern night: ring the bell, a short rush, last round, a night card (TC 5).
-- [x] Tavern renown ladder: named unlocks, more than 8 guests (TC 4) (K1 slice 4 done 1 Dec, SAVE 49; gift art and the 12-guest phone check open). Then the commission board (TC 8) and weekly cravings shown ahead (TC 9). (owner: follow the recommendations; next shared/ slot after the night)
+- [x] Tavern renown ladder: named unlocks, more than 8 guests (TC 4) (K1 slice 4 done 1 Dec, SAVE 49; gift art and the 12-guest phone check open). (owner: follow the recommendations)
+- [x] Commission board (TC 8, K1 slice 5, done 1 Dec, SAVE 50; day caps 12 / 25 / 30 set by the wallet gate, OWNER OPEN; wanted pins in the stove/barrel panels and E on the board prop open) and weekly cravings shown ahead (TC 9, K1 slice 6, done 1 Dec, no save).
 - [x] Recipes with a free slot (any root / fruit / fish) so spliced crops reach the menu (TC 7).
 - [x] Plan with numbers: docs/PLAN-TAVERN-DEEP.md (7 slices; owner 30 Nov: follow every recommendation, docs/OWNER-DECISIONS.md).
 - [~] Looks that go with K1 (30 Nov ui: tags, tap fill, bottle shelf, runner, dark floor DONE; candle rhythm + recipe grid DONE 1 Dec; living tables DONE 1 Dec; left: off-screen tag edge): three tavern tones (dark calm floor, lighter furniture, table runners) (VS 4), then candle rhythm (VS 15); small service tags over a ready stove, low tap or empty hatch (VS 7, never repeat order bubbles); living tables and bar, visible tap fill, bottle shelf that grows with the menu (VS 16); recipe grid showing have/need (VS 8).
 - [ ] GP2 (after the K1 slices; they make players think instead of count): Riddle Orders (a guest describes a wish), The Whole Round (serve a group in one trip), Pinned Wish (pin a goal, see the steps), Patron Tales and Patron's Nook. Later: Spill Run (carry full mugs through your own course, no jump needed), Grand Supper, named giant fish.
 - [ ] IT: guild sets per activity (decor appeal needs its own set rule, else new decor adds nothing), collectible tankards guests hold, maker's-mark casks (IT 2, 6, 10).
+- [ ] DP6 Metalworks for the tavern: spare ore forges tankards, a chandelier, a tap front, a brazier, a sign, a display case (looks and appeal, never sold). [OWNER Q34]
+- [ ] DP8 Fish on the chalkboard: some cravings and commissions name a fish dish after its first catch. [OWNER Q35]
 
 K2 SEEDS AND THE BLOCK WORLD (before the one-world tutorial is built)
 - DROPS + RARITY (docs/RESEARCH-DROPS-RARITY.md, filed 30 Nov; manager choices, owner may veto: solo player drops YES as groundwork; drop parties only in the host's OWN realm (server); 120 s ground life, then back to the dropper's bag; fish weight = display + records only, never a payout; legendary broadcast = same room only (no friends in v1)):
@@ -48,19 +71,25 @@ K2 SEEDS AND THE BLOCK WORLD (before the one-world tutorial is built)
 - [x] OWNER 30 Nov: every caught fish shown in 3D with weight + rarity; rare names silver / gold / rainbow + LEGENDARY banner (cloud 30 Nov).
 - [x] FIX (cloud 30 Nov, option B built): common block seeds shrink (about 0.45 seeds back per seed: SEED_BACK_CHANCE 0.3 + 2-4 blocks x 5%), so a farm cannot grow. Proposal: basic terrain returns at least 1.1, grown or placed blocks pay no gems (GP 1; balance gate). OWNER 30 Nov: YES. This replaces the "block seed ratio under 0.85" rule for basic terrain.
 - [ ] Basic terrain grows in 30-45 s, not a flat 2 min; ripe plant shows its count; hardness + crack stages per block (GP 3, 6). [OWNER numbers]
-- [~] (C1 rules + C2 forced steps, guide card, thirsty traveller bonus DONE 30 Nov; C3 pinned guide button + senders DONE 1 Dec; left: tavern_built/home_built/land_bought need their 3D actions, a splice pair for rich_soil) Tutorial: force only the first few steps, then a pinned guide button; a thirsty traveller at the realm by step 5-6 so the tavern is felt early (GP 2, TC problem 8). [OWNER]
+- [~] (C1 rules + C2 forced steps, guide card, thirsty traveller bonus DONE 30 Nov; C3 pinned guide button + senders DONE 1 Dec; 1 Dec dead end fixed: steps the 3D game cannot do are hidden with available:false (NOTES GUIDE V2 AVAILABILITY); left: build the realm blocks, plots (tavern_built/home_built/land_bought), a rich soil / sapling / planks seed path that matches the step texts, then show those steps again) Tutorial: force only the first few steps, then a pinned guide button; a thirsty traveller at the realm by step 5-6 so the tavern is felt early (GP 2, TC problem 8). [OWNER]
 - [ ] Blocks that do things: song block, spring cushion, bell, lantern; no dice or chance games (TC 17, HB safety).
 - [ ] Showcase pieces: outfit mannequin, curio shelf, Collection Hall pedestals for Book finds (GP 8, HB 7). Melt-down bench for spare clothes (TC 10).
 - [x] Block world looks: height reads (shade per level, dark drop edges, weaker grid) (VS 2); depth haze (VS 17) (ui cloud 30 Nov, heightReads.ts; left: strong seams near cursor / while building, foot shade at walls beyond AO); Hand as the first quick slot + quiet empty slots (VS 9, 10) [OWNER: input change]; bag as a bottom drawer (VS 12).
 - [ ] Showpieces: pedestal, glass case, mannequin, sign letters with an info card (VS 18); room postcards on the Worlds cards (VS 19).
 - [ ] Fishing and pets: one last tap to land the fish, never lost for being slow (GA 4); your own pond shapes which fish bite (GA 5); a cat that now and then sniffs out a find, no care meters (GA 8). Any reach bonus is bigger at home than when visiting (GA 3).
-- [ ] IT: block shapes for every building block (slabs, stairs, posts, rails, roofs) and doors, hatches, windows (IT 1, 3). Our counts: 119 furniture (only 14 do something), 22 blocks (no shapes, none act), 44 clothes.
+- [ ] IT: block shapes for every building block (STAIRS done 1 Dec, STYLE 7: oak + plank stairs; slabs, posts, rails, roofs open) and doors, hatches, windows (IT 1, 3). Our counts: 119 furniture (only 14 do something), 22 blocks (no shapes, none act), 44 clothes.
 - [ ] IT: storage chests and seed drawers BEFORE item numbers grow (IT 4); curio cabinet and catch boards (IT 5); item card that shows what a thing is made from and used in (IT 7); first sound and light blocks (IT 8); new wear slots: aprons, boots, back (IT 9).
 
 K3 RUNS WITH A GOAL
 - [ ] Crypt rune gate: 3 keys open the stairs, optional crystal caches (GP 4).
 - [ ] Kitchen buffs for realm work: dishes help growing, punching, fishing for a while (GP 5). [OWNER numbers]
 - [ ] New monsters wired with their warnings (PLAN-CONTROLS-MOBS part B).
+- [ ] DP2 Crypt round 2 (already written: 3 floors, more enemies, mimic, boss), with dodge and clear warnings first. [OWNER Q33]
+- [ ] DP9 "What this trip is for" line at mine and crypt entry and on the exit card (S, no approval).
+- [ ] DP5 Mine lift: reaching depth 4 and 7 opens a start there; show the deepest depth. [OWNER Q34, save change]
+- [ ] DP10 One thing to DO per cave type; DP13 hand-made room mixes (after dodge + new mobs). [OWNER]
+- [ ] DP14 First-defeat wall trophies; DP16 a new dish page from certain safe-return finds. [OWNER]
+- [ ] Fishing: DP7 visible fish shadows to choose from, DP12 each fish fights its own way, DP11 a bottle on the reel bar (fixed list, no random loot), DP15 lake keeper's milestones. [OWNER Q35]
 
 K4 BUILD GAMES AND ROOMS WITH A USE
 - [ ] Cogworks + parlour games: plates, levers, bells, timers linked by two taps; no random results, no items or money moved (HB 1, builds on two-state showpieces).

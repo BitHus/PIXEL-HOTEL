@@ -23,7 +23,7 @@ export interface HighlightCtx {
 /** furniture `object` of a building target -> the placed piece's type id. */
 const OBJECT_TYPE: Record<string, string> = { brewing_barrel: 'brewing_barrel', tap_stand: 'tap_stand', stove: 'stove', register: 'register', back_wall: 'register' };
 /** hudButton `button` -> a selector in the HUD. */
-const BUTTON_SELECTOR: Record<string, string> = { hotbar: '#ui [data-area="hotbar"]', gems: '#ui .hud3d-gems', menu: '#ui .gm3d-btn', catalog: '#ui button[aria-label^="Catalog"]' };
+const BUTTON_SELECTOR: Record<string, string> = { hotbar: '#ui [data-area="hotbar"]', gems: '#ui .hud3d-gems', menu: '#ui .gm3d-btn', catalog: '#ui button[aria-label^="Catalog"]', worlds: '#ui button[title^="Worlds: travel"]' };
 
 const dist2 = (c: number, r: number, a: { x: number; z: number }): number => (c + 0.5 - a.x) ** 2 + (r + 0.5 - a.z) ** 2;
 

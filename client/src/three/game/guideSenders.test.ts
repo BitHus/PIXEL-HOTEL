@@ -1,0 +1,53 @@
+// The tutorial can never dead-end: every step the guide SHOWS must be reachable from a new game with only the events the 3D client really sends.
+// The sender list below is checked against the client source (guideEvent('..') and v2Event('..') calls), so a removed or new sender fails here.
+// A sender only proves the event exists; a step whose ACTION is impossible in 3D stays `available: false` in shared/data/guideV2.json.
+import { readFileSync, readdirSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { GUIDE_V2_NEW, GUIDE_V2_STEPS, guideV2Current, guideV2Finished, guideV2Percent, guideV2Shown, tickGuideV2, type GuideV2State } from '@pixel-hotel/shared';
+
+const CLIENT_SENDERS = [
+  'block_placed', 'block_punched', 'brew_collected', 'cellar_built', 'clay_harvested', 'crypt_entered', 'dish_stocked', 'fish_caught', 'gems_spent',
+  'guest_served', 'mine_found', 'plant_planted', 'planks_gained', 'prices_set', 'rich_soil_spliced', 'seed_gained', 'splice_done', 'stone_seed_gained',
+  'tavern_entered', 'traveller_served', 'tree_chopped', 'turnip_planted', 'walk', 'wall_piece_hung',
+];
+
+function sentInSource(): string[] {
+  const root = new URL('../', import.meta.url);
+  const found = new Set<string>();
+  for (const f of readdirSync(root, { recursive: true, encoding: 'utf8' })) {
+    if (!f.endsWith('.ts') || f.endsWith('.test.ts')) continue;
+    const text = readFileSync(new URL(f.replaceAll('\\', '/'), root), 'utf8');
+    for (const m of text.matchAll(/\b(?:guideEvent|v2Event)\('([a-z_]+)'/g)) found.add(m[1]!);
+  }
+  return [...found];
+}
+
+describe('tutorial reachability in the 3D client', () => {
+  it('the sender list matches the client source', () => {
+    expect(sentInSource().sort()).toEqual([...CLIENT_SENDERS].sort());
+  });
+  it('every shown step has a sender', () => {
+    for (const s of GUIDE_V2_STEPS.filter(guideV2Shown)) expect(CLIENT_SENDERS, s.id).toContain(s.event);
+  });
+  it('a new game walks through every shown step to 100 with only those events', () => {
+    let s: GuideV2State = GUIDE_V2_NEW;
+    const seen: string[] = [];
+    for (let guard = 0; guard < GUIDE_V2_STEPS.length && s.active; guard++) {
+      const step = guideV2Current(s);
+      expect(step, `stuck after ${seen.join(', ')}`).not.toBeNull();
+      const before = guideV2Percent(s);
+      const t = tickGuideV2(s, step!.event);
+      expect(t.ticked).toContain(step!.id);
+      s = t.state;
+      expect(guideV2Percent(s)).toBeGreaterThan(before);
+      seen.push(...t.ticked);
+    }
+    expect(guideV2Finished(s)).toBe(true);
+    expect(guideV2Percent(s)).toBe(100);
+    expect([...seen].sort()).toEqual(GUIDE_V2_STEPS.filter(guideV2Shown).map((x) => x.id).sort());
+  });
+  it('the first guest comes right after the forced steps', () => {
+    const s = tickGuideV2(GUIDE_V2_NEW, 'walk').state;
+    expect(guideV2Current(s)?.id).toBe('pour');
+  });
+});

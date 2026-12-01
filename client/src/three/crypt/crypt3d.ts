@@ -2,9 +2,10 @@
 // follows the avatar), the run from the GameAPI (dungeonStart with the 10 gold key and the lunch box, dungeonAdvance every frame with
 // the elapsed time, dungeonInput for taps), the floor view (cryptMap3d.ts), enemies and ground drops (cryptMobs3d.ts), the HUD
 // (cryptHud3d.ts: floor, hp, run bag, potion Q, food E, Abandon, damage text). Cool dark stone in a blue fog, the warm light only from
-// the avatar's torch and the fires. INPUT like the 2D crypt: a tap on an enemy walks next to it and hits ONCE (the rule's 350 ms
-// cooldown; no auto-attack, no hold-to-hit), a press on the floor walks and a hold or drag steers it, a tap near a chest walks onto
-// it (it opens or wakes as a mimic). The exit choice, Resume and the result (death) use the 2D run screens. No rule here.
+// the avatar's torch and the fires. INPUT: a tap on an enemy walks next to it and hits ONCE (the rule's 350 ms cooldown), a press on
+// the floor walks and a hold or drag steers it, a tap near a chest walks onto it (it opens or wakes as a mimic). Q9 + Q10
+// (fightButtons3d.ts): the Attack button / F hits the nearest enemy in reach and HOLDING repeats at the weapon pace; Dodge / Space
+// rolls (toward the steering finger, else the rule's choice) with a squash; 'dodged!' floats when the roll's safe window saved you. The exit choice, Resume and the result (death) use the 2D run screens. No rule here.
 import * as THREE from 'three';
 import {
   CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_KEY_COST, DUNGEON_LIGHT_PX, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, bonusesOf, lunchBoxMaxOf, steerCellChange,
@@ -23,11 +24,12 @@ import { hex } from '../kit.ts';
 import { RIM_COOL, RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { createCryptHud3d } from './cryptHud3d.ts';
+import { createFightButtons3d } from './fightButtons3d.ts';
 import { nearestOnScreen } from './cryptLayout.ts';
 import { buildDrop } from './cryptModels.ts';
 import { CryptMap3d } from './cryptMap3d.ts';
 import { CryptMobs3d } from './cryptMobs3d.ts';
-import { HIT_STOP_S, playSwing } from './runFeel3d.ts';
+import { HIT_STOP_S, playSwing, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
 import { approachPoint, RenderClock, TickTrail, TickTrails } from './tickTrail.ts';
 
 const U = DUNGEON_BLOCK;
@@ -99,6 +101,16 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     },
   });
   hud.empty((text) => toast(text));
+  // Q9 + Q10: the Attack (hold repeats) and Dodge buttons, F / Space on a PC.
+  const fight = createFightButtons3d(h.ui, 'crypt', {
+    attack: () => input({ t: 'attack', hold: true }),
+    release: () => input({ t: 'attack_release' }),
+    dodge: () => input({ t: 'dodge', ...dodgeAim() }),
+    live: () => active && !halted && run?.status === 'active',
+  });
+  /** The roll's start on the frame clock (s), for the squash; -1 = none. */
+  let rollAt = -1;
+  let noTargetAt = 0;
   /** The player chose Abandon (the result screen says so, RUN 3D-2 #8). */
   let abandoned = false;
 
@@ -135,6 +147,11 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     return p ? { x: p.x * U, y: p.z * U } : null;
   };
   const screenOf = (v: THREE.Vector3): { x: number; y: number } => rig.toScreen(v);
+  /** The roll goes toward the finger / mouse while a walk press steers; else the rule picks (along the walk, away from the foe). */
+  const dodgeAim = (): { dx?: number; dy?: number } => {
+    const p = press?.kind === 'walk' ? floorPx(press.at) : null;
+    return p ? { dx: p.x - disp.x, dy: p.y - disp.y } : {};
+  };
   const avatarAt = (y: number) => () => screenOf(new THREE.Vector3(disp.x / U, y, disp.y / U));
 
   function input(i: DungeonInput): void {
@@ -176,7 +193,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     if (!zoomed) rig.zoomBy(cryptZoom(innerWidth, innerHeight));
     zoomed = true;
     hud.show(true);
+    fight.show(true);
     hud.refresh(r);
+    fight.refresh(r);
     h.entered?.();
     if (paused) {
       halted = true;
@@ -203,6 +222,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     h.popups.show(u.gains);
     effects(u.run);
     hud.refresh(u.run);
+    fight.refresh(u.run);
     if (u.result) void finish(u.result);
     else checkStatus();
   }
@@ -235,6 +255,17 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           break;
         case 'enemy_miss':
           hud.float('miss', 'miss', avatarAt(1.9));
+          break;
+        case 'dodge':
+          rollAt = clockS;
+          me.c.face(Math.atan2(e.dx, e.dy));
+          break;
+        case 'dodged':
+          hud.float('dodged!', 'miss', avatarAt(1.9));
+          break;
+        case 'no_target':
+          if (clockS - noTargetAt > 1.5) toast('No enemy in reach.');
+          noTargetAt = clockS;
           break;
         case 'kill': {
           const at = enemyPoint(e.enemyId);
@@ -326,6 +357,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     halted = false;
     run = null;
     hud.show(false);
+    fight.show(false);
+    rollAt = -1;
+    me.c.root.scale.set(1, 1, 1);
     mobs.clear();
     for (const c of coins) scene.remove(c.mesh);
     coins.length = 0;
@@ -461,6 +495,12 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         me.c.walk([me.c.pos, { ...disp }]);
       }
       me.update(dt, t);
+      // Q9: the roll reads as a quick squash-and-stretch dash (the position comes from the rule's ticks).
+      if (rollAt >= 0) {
+        const k = (t - rollAt) / ROLL_ANIM_S;
+        rollSquash(me.c.root, k);
+        if (k >= 1) rollAt = -1;
+      }
       const ax = disp.x / U;
       const az = disp.y / U;
       fog.update(r.map, disp, DUNGEON_LIGHT_PX);

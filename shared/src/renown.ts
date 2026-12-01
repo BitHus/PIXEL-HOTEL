@@ -23,7 +23,7 @@ export interface RenownRank {
   seats?: number;
   /** The gift: a furniture type id, given once when the rank is collected. */
   gift?: string;
-  /** Unlocks that come with a later slice (shown as text only). */
+  /** Named unlocks shown as text: rank 1 the commission board (commissions.ts), rank 2 the cravings chalkboard (cravings.ts), later slices. */
   later?: string[];
 }
 

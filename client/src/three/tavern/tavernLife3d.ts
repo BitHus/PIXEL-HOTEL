@@ -27,6 +27,8 @@ import { createTavernPanels } from './tavernPanels.ts';
 import { createTavernStore } from './tavernStore.ts';
 import { setupNight3d } from './night3d.ts';
 import { setupRenown3d } from './renown3d.ts';
+import { setupCommissions3d } from './commissions3d.ts';
+import { setupCravings3d } from './cravings3d.ts';
 
 export interface TavernLifeHooks {
   api: GameAPI;
@@ -81,9 +83,13 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const night = setupNight3d(h.ui, { api, store, panels: h.panels, toast, room, scene: h.scene, setChip: (ms, last) => h.nightChip?.(ms, last) });
   // K1 slice 4 THE RENOWN LADDER: the renown row in the bar's Menu panel, the Renown panel and the rank-up toast with Collect.
   const renown = setupRenown3d(h.ui, { api, store, panels: h.panels, toast, bagChanged: () => h.bagChanged?.() });
+  // K1 slices 5 + 6: the commission board (prop by the door, panel, Menu tile) and the cravings chalkboard + stars.
+  const commissions = setupCommissions3d(h.ui, { api, store, panels: h.panels, toast, scene: h.scene, bagChanged: () => h.bagChanged?.() });
+  const cravings = setupCravings3d({ api, store });
   const decorateMenu = (p: HTMLElement): void => {
     night.decorateMenu(p);
     renown.decorateMenu(p);
+    cravings.decorateMenu(p);
   };
   const panels = createTavernPanels(h.ui, { api, store, room: roomNow, items: () => room.items, toast, serveTap: (id) => void serveTap(id), panels: h.panels, decorateMenu });
   const pour = createPour3d(h.ui, {
@@ -112,6 +118,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       barLooks.sync(store.view, menuRows);
     });
     panels.sync(pour.guestId);
+    cravings.decorateStrip(h.ui);
     h.onPlayer(store.player.wallet.gems);
   };
   store.onChange(redraw);
@@ -237,6 +244,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     panels,
     /** The keg racks: casks.cellarPlace(places.seats) is the cellar's place (main.ts registers it). */
     casks,
+    /** K1 slice 5: opens the commission board (the Menu tile). */
+    openCommissions: () => commissions.open(),
     /** K1 slice 3: rings the bell (the HUD's held OPEN sign). */
     ringBell: night.ring,
     /** Head of the guest the first-steps pointer means: one the tray can serve, else one with an open order (null = none). */
@@ -254,6 +263,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       fx.setVisible(true);
       tags.setVisible(true);
       barLooks.setVisible(true);
+      commissions.place(room.room.kind === 'shop' ? room.room : null);
       night.enter();
       void store.refresh();
     },
@@ -265,6 +275,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       fx.setVisible(false);
       tags.setVisible(false);
       barLooks.setVisible(false);
+      commissions.place(null);
       night.leave();
     },
     /** The tavern's items moved: the machine marks follow. */
@@ -275,6 +286,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     },
     /** A tap in the tavern: guests first, then the tavern's pieces, then seats. False = not the tavern's (the caller walks). */
     tap(ray: THREE.Raycaster, ground: Point | null): boolean {
+      if (commissions.tap(ray)) return true;
       const item = room.pick(ray);
       const type = item ? getFurnitureType(item.typeId) : null;
       // A machine under the pointer wins over a guest standing in front of it.

@@ -9,3 +9,5 @@ Default workers are sonnet; opus only when needed (design-heavy, risky or shared
 
 **Why:** the owner's PC lags with many browsers/tabs; usage should still be spent on real work ("work efficient, dont waste claude coins").
 **How to apply:** start parallel workers on independent folders; never two testers. See [[usage-90-rule]].
+
+Owner 1 Dec 2026: "you decide where you need more workers and where not, you are the manager, just keep the model rules". So add or skip workers without asking. Model rules stay: Haiku for simple tasks, Sonnet by default, Opus only when needed; still one tester/browser-heavy worker and one coder at a time on shared/ and game/.

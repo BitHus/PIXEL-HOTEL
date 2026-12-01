@@ -16,6 +16,7 @@ import { screenRectOf, type RoomView3d } from '../room/roomView.ts';
 import { wallCentreFromHit, bandOf } from '../room/itemPose.ts';
 import { Grid3d } from './grid3d.ts';
 import { Placer3d } from './placer3d.ts';
+import { seatLineFor } from './seatLine.ts';
 import { SeatGlow3d } from '../tavern/seatGlow3d.ts';
 import { glowSeats } from '../tavern/seatGlowPlan.ts';
 import { SelectMark3d } from './selectMark3d.ts';
@@ -225,6 +226,8 @@ export function setupBuild3d(h: Build3dHooks) {
         // A tap on an item selects it.
         const item = view.item(d.uid);
         if (item) menu.open(item.uid, getFurnitureType(item.typeId), canPickUp(item, all));
+        const seatLine = item ? seatLineFor(view.room, all, item.uid) : null; // K1: "Cosy: 9. Lovely at 16"
+        if (seatLine) toast(seatLine);
         return;
       }
       if (d.uid !== null && d.moved) {

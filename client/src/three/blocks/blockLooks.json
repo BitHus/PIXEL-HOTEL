@@ -5,6 +5,8 @@
   "thatch": { "pattern": "straw", "top": "butter" },
   "glass": { "pattern": "glass", "top": "white", "opacity": 0.55 },
   "planks": { "pattern": "planks" },
+  "plank_stairs": { "pattern": "planks", "top": "sand" },
+  "oak_stairs": { "pattern": "planks", "base": "walnut", "detail": "oak", "top": "sand" },
   "lantern_block": { "pattern": "glow", "base": "walnut", "detail": "butter", "glow": 1.4, "light": true },
   "stone": { "pattern": "stone", "top": "steel" },
   "brick": { "pattern": "brick", "mortar": "sand" },

@@ -23,7 +23,7 @@
   height: 48px;
   padding: 0;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--r-full);
   cursor: pointer;
   pointer-events: auto;
   background: conic-gradient(#63c74d calc(var(--xp) * 360deg), rgba(24, 20, 37, 0.8) 0);
@@ -34,7 +34,7 @@
   content: '';
   position: absolute;
   inset: 4px;
-  border-radius: 50%;
+  border-radius: var(--r-full);
   background: var(--ui-disc, #262b44);
   box-shadow: inset 0 0 0 1px var(--ui-line, #3a4466);
 }
@@ -44,7 +44,7 @@
   inset: 4px;
   width: 40px;
   height: 40px;
-  border-radius: 50%;
+  border-radius: var(--r-full);
   object-fit: cover;
 }
 
@@ -81,7 +81,7 @@
   min-width: 44px;
   padding: 0 10px 0 4px;
   border: 0;
-  border-radius: 22px;
+  border-radius: var(--r-full);
   cursor: pointer;
   pointer-events: auto;
   background: rgba(24, 20, 37, 0.72);
@@ -171,6 +171,14 @@
   max-height: calc(100dvh - max(calc(var(--hud3d-top-h) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px)) - var(--bottom-clear));
 }
 
+/* A wider screen: the bag is a side panel too, so it starts under the top bar (it covered the OPEN sign and the gem pill). */
+@media (min-width: 681px) {
+  #ui .panel.bag {
+    top: max(calc(var(--hud3d-top-h) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px));
+    max-height: calc(100dvh - max(calc(var(--hud3d-top-h) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px)) - var(--bottom-clear));
+  }
+}
+
 /* PHONE, the 3D guide line showing (#ui.g2-on, guideCard3d.ts; the folded card is 48 px tall, 56 to 104 px, 6 px gap): --ft-bottom can
    read 0px while it shows (the hidden compact first-steps card in firstTenGuide.ts writes 0px to the same #ui), so a panel also starts
    below the card by this fixed floor: its title is never under the line. Desktop keeps the rule above. */
@@ -195,14 +203,14 @@
 
 .audio3d-set input[type='range']::-webkit-slider-runnable-track {
   height: 6px;
-  border-radius: 3px;
+  border-radius: var(--r-s);
   background: rgba(24, 20, 37, 0.85);
   box-shadow: inset 0 0 0 1px var(--ui-line, #3a4466);
 }
 
 .audio3d-set input[type='range']::-moz-range-track {
   height: 6px;
-  border-radius: 3px;
+  border-radius: var(--r-s);
   background: rgba(24, 20, 37, 0.85);
   box-shadow: inset 0 0 0 1px var(--ui-line, #3a4466);
 }
@@ -214,7 +222,7 @@
   height: 24px;
   margin-top: -9px;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--r-full);
   background: var(--ui-accent, #feae34);
   box-shadow: 0 0 0 2px #181425, inset 0 2px 0 rgba(255, 255, 255, 0.35);
 }
@@ -223,7 +231,7 @@
   width: 24px;
   height: 24px;
   border: 0;
-  border-radius: 50%;
+  border-radius: var(--r-full);
   background: var(--ui-accent, #feae34);
   box-shadow: 0 0 0 2px #181425;
 }
@@ -265,6 +273,15 @@
   }
 }
 
+/* RUN 3D-5 #2: on a phone a side panel spans the width, and the corner stack (z 2, panels z 1) drew over it (a tap on the bag's
+   'Stack' hit Build). While ANY side panel is open the stack and the stick's resting ring are gone; they come back as it closes. */
+@media (max-width: 680px) {
+  #ui:has(.panel:not([hidden]):not(.panel-leaving)) .hud3d-col,
+  #ui:has(.panel:not([hidden]):not(.panel-leaving)) .st3d-rest {
+    visibility: hidden;
+  }
+}
+
 /* Toasts: ONE place. Desktop: centred just under the top bar (and under the guide line, --ft-bottom). Phone: above the hotbar, left of the corner stack. */
 @media (min-width: 681px) {
   #ui .toast.toast.ui-hud {
@@ -302,7 +319,7 @@
   order: -1;
   width: 140px;
   height: 20px;
-  border-radius: 10px;
+  border-radius: var(--r-m);
   box-shadow: inset 0 0 0 1px var(--ui-line, #3a4466);
 }
 
@@ -386,7 +403,7 @@ body:not(.in-mine3d) #ui .run3d-corner.run3d-mine {
   height: 18px;
   padding: 0 4px;
   box-sizing: border-box;
-  border-radius: 9px;
+  border-radius: var(--r-m);
   border: 1px solid #181425;
   background: #262b44;
   font-family: var(--font), sans-serif;
@@ -470,7 +487,8 @@ body.in-mine3d #ui .first-ten.compact.ui-panel {
   color: #fee761;
 }
 
-/* K1 slice 4: the renown row in the bar's Menu panel and the Renown panel (unlocks stacked on a phone, three in a row on PC). */
+/* K1 slice 4: the renown row in the bar's Menu panel and the Renown panel (the next unlocks stacked: the side panel is 340 px on PC
+   too, so cards side by side were one word wide and ran out of the panel, RUN 3D-5 #6). */
 #ui .renown-row {
   display: flex;
   flex-direction: column;
@@ -484,7 +502,7 @@ body.in-mine3d #ui .first-ten.compact.ui-panel {
 
 #ui .renown-bar {
   height: 6px;
-  border-radius: 3px;
+  border-radius: var(--r-s);
   background: rgba(0, 0, 0, 0.45);
   overflow: hidden;
 }
@@ -518,9 +536,16 @@ body.in-mine3d #ui .first-ten.compact.ui-panel {
   gap: 6px;
 }
 
+#ui .renown-head,
+#ui .renown-cards,
+#ui .renown-card,
+#ui .renown-how {
+  flex: none;
+}
+
 #ui .renown-card {
   padding: 6px 8px;
-  border-radius: 6px;
+  border-radius: var(--r-s);
   background: rgba(0, 0, 0, 0.25);
 }
 
@@ -532,12 +557,21 @@ body.in-mine3d #ui .first-ten.compact.ui-panel {
   margin-top: 8px;
 }
 
-@media (min-width: 720px) {
-  #ui .renown-cards {
-    flex-direction: row;
-  }
+/* RUN 3D-5 #17: the Book's head at 360 wide: its grid columns grew past the panel ("Whole book" and the 500 seal were cut off). */
+#ui .book-head {
+  grid-template-columns: minmax(0, 1fr);
+}
 
-  #ui .renown-card {
-    flex: 1;
-  }
+#ui .book-progress {
+  flex-wrap: wrap;
+}
+
+#ui .book-rewards {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+#ui .book-reward-step {
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
 }

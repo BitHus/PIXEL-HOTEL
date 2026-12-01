@@ -118,6 +118,7 @@ export function createOrdersStrip(
         // Keep the DOM in chip order (least patience first) without rebuilding the buttons.
         if (chipsEl.children[index] !== s.button) chipsEl.insertBefore(s.button, chipsEl.children[index] ?? null);
         s.button.dataset.state = c.state;
+        s.button.dataset.guest = String(c.guestId); // K1 slice 6: the 3D craving star finds the chip's guest
         s.button.classList.toggle('urgent', c.urgent);
         s.button.style.setProperty('--p', String(Math.round(c.patience * 100)));
         s.bar.style.width = `${Math.round(c.patience * 100)}%`;

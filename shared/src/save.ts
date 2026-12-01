@@ -22,6 +22,7 @@ import { applyChange, type Change } from './ledger.ts';
 import { migrateSkillsV2 } from './skills.ts';
 import { addFoodStash } from './stashMigration.ts';
 import { backfillRenown } from './renown.ts';
+import { hasHomeRooms, repairState } from './saveRepair.ts';
 import type { LedgerReason, LootRef, Player } from './types.ts';
 import type { GameState } from './gameState.ts';
 
@@ -34,7 +35,7 @@ export interface SaveFile {
 export type SaveProblem = 'bad_json' | 'not_a_save' | 'too_old' | 'too_new' | 'invalid';
 
 export type LoadResult =
-  | { ok: true; state: GameState; version: number; migrated: boolean; returnedToBag: number; farmChanged: boolean; kitchenChanged: boolean; shopClosed: boolean; barChanged: boolean; doorsChanged: number }
+  | { ok: true; state: GameState; version: number; migrated: boolean; returnedToBag: number; farmChanged: boolean; kitchenChanged: boolean; shopClosed: boolean; barChanged: boolean; doorsChanged: number; dropped: number }
   | { ok: false; problem: SaveProblem; version?: number };
 
 /**
@@ -402,6 +403,12 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
     const renown = backfillRenown(ledger as { reason: LedgerReason }[], folded);
     return { ...state, tavern: { ...state.tavern, renown, renownClaimed: [] } };
   },
+  // 49 -> 50 (K1 slices 5 + 6, owner 30 Nov Q10 + Q11): TavernState.commissions = [] (the board is rolled when first opened from renown rank 1)
+  // and commissionDay = no day yet. Cravings need nothing (worked out from the date).
+  49: (state) => {
+    if (!isObject(state) || !isObject(state.tavern)) return state;
+    return { ...state, tavern: { ...state.tavern, commissions: [], commissionDay: { key: '', gems: 0, n: 0 } } };
+  },
   // 45 -> 46 (ROOM DROPS, owner 30 Nov): rooms keep ground items (Room.drops, roomDrops.ts). Every room starts with none.
   45: (state) => {
     if (!isObject(state) || !Array.isArray(state.rooms)) return state;
@@ -568,7 +575,8 @@ export function toSaveText(state: GameState, savedAt: number): string {
 }
 
 /**
- * Reads a save text: checks the version, migrates old ones, and checks the shape. `upTo` (tests of old migrations only) stops the migrations at that version
+ * Reads a save text: checks the version, repairs what cannot be read (saveRepair.ts, counted in `dropped`), migrates old ones, and
+ * checks the shape. It NEVER throws: a save that breaks a migration is 'invalid' (the loader then keeps it and tries the backup). `upTo` (tests of old migrations only) stops the migrations at that version
  * instead of SAVE_VERSION; the game never passes it.
  */
 export function readSave(text: string, upTo = SAVE_VERSION): LoadResult {
@@ -583,7 +591,16 @@ export function readSave(text: string, upTo = SAVE_VERSION): LoadResult {
   }
   const version = file.version;
   if (version > SAVE_VERSION) return { ok: false, problem: 'too_new', version };
-  let state: unknown = file.state;
+  try {
+    return migrateAndCheck(file.state, version, upTo);
+  } catch {
+    return { ok: false, problem: 'invalid', version };
+  }
+}
+
+function migrateAndCheck(saved: unknown, version: number, upTo: number): LoadResult {
+  const before = repairState(saved, false);
+  let state: unknown = before.state;
   let returnedToBag = 0;
   let doorsChanged = 0;
   for (let v = version; v < Math.min(upTo, SAVE_VERSION); v++) {
@@ -595,8 +612,15 @@ export function readSave(text: string, upTo = SAVE_VERSION): LoadResult {
     if (v === 26) doorsChanged = Math.max(0, spotWas - onRooms(state));
     if (v === 13 && isObject(state) && Array.isArray(state.items)) returnedToBag = Math.max(0, was - placedCount(state.items as GameState['items']));
   }
+  let dropped = before.dropped;
+  if (upTo >= SAVE_VERSION) {
+    const after = repairState(state, true);
+    state = after.state;
+    dropped += after.dropped;
+  }
   if (!isGameState(state)) return { ok: false, problem: 'invalid', version };
-  return { ok: true, state, version, migrated: version !== SAVE_VERSION, returnedToBag, farmChanged: version < 16, kitchenChanged: version < 21, shopClosed: version < 22, barChanged: version < 24, doorsChanged };
+  if (dropped > 0 && !hasHomeRooms(state)) return { ok: false, problem: 'invalid', version };
+  return { ok: true, dropped, state, version, migrated: version !== SAVE_VERSION, returnedToBag, farmChanged: version < 16, kitchenChanged: version < 21, shopClosed: version < 22, barChanged: version < 24, doorsChanged };
 }
 
 /** Furniture placed in rooms plus blocks and plants (to count what a migration sent back to the bag). */

@@ -11,7 +11,15 @@ import { fitInSlot, trimBounds } from '../render/iconTrim.ts';
 // docs/PLAN-ART-UPGRADE.md section 0: every function that knows the item's ID first asks the sprite store for assets/sprites/icons/<id>.png (a block
 // also for assets/sprites/blocks/<id>.png, one picture for the tile and the icon) and only then draws the code icon. Functions that only receive an
 // Icon (packIconUrl, gemPieceIconUrl) keep drawing it.
+const family = new Map<string, string>();
+/** The 3D page's explicit list of approved item PNGs (three/core/familyIcons.ts). It never loads the 2D sprite store, so only these show as pictures there. */
+export function useFamilyIcons(urls: ReadonlyMap<string, string>): void {
+  for (const [id, url] of urls) family.set(id, url);
+}
+
 function spriteIcon(id: string, ...kinds: ('icons' | 'blocks')[]): string | null {
+  const own = kinds.includes('icons') ? family.get(id) : undefined;
+  if (own) return own;
   for (const k of kinds) {
     const u = spriteUrl(k, id);
     if (u) return u;

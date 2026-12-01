@@ -52,7 +52,9 @@ import { RANKS } from './ranks.ts';
 import { getLootTable, rollLoot, type LootTableId } from './dungeon/loot.ts';
 import { CATCH_TYPES } from './fish.ts';
 import { fellLoot } from './woodcut.ts';
-import { DUNGEON_KEY_COST, HOUSE_BONUS_ASSUMED } from './config.ts';
+import { CRAVING_SALE_SHARE_ASSUMED, DUNGEON_KEY_COST, HOUSE_BONUS_ASSUMED } from './config.ts';
+import { commissionDayCap } from './commissions.ts';
+import { cravingBonus } from './cravings.ts';
 import { houseBonus } from './houseBonus.ts';
 import { coinsFor } from './tavern.ts';
 import { getDrinkType, getFoodType } from './materials.ts';
@@ -601,11 +603,16 @@ export function houseExtraPerSale(prices: readonly number[], raw: number): numbe
   return prices.length === 0 ? 0 : prices.reduce((a, p) => a + houseBonus(p, raw, 0).total, 0) / prices.length;
 }
 
+/** K1 slice 6: the average craving pay of one craved sale over a price list. */
+export function cravingExtraPerSale(prices: readonly number[]): number {
+  return prices.length === 0 ? 0 : prices.reduce((a, p) => a + cravingBonus(p, true), 0) / prices.length;
+}
+
 /**
  * What the tavern earns per hour at FULL attention: the smaller of the guests who come, the seats and the supply, at the average drink and dish.
  * K1: every sale also pays the HOUSE BONUS for a typical raw bonus of the stage (HOUSE_BONUS_ASSUMED; the gates also run HOUSE_BONUS_BEST).
  */
-export function guestGoldPerHour(stage: Stage, prepBonus = 0, barShare = 0, houseRaw: number = HOUSE_BONUS_ASSUMED[stage]): { gold: number; sold: number; limit: 'guests' | 'seats' | 'supply' } {
+export function guestGoldPerHour(stage: Stage, prepBonus = 0, barShare = 0, houseRaw: number = HOUSE_BONUS_ASSUMED[stage], cravedShare: number = CRAVING_SALE_SHARE_ASSUMED): { gold: number; sold: number; limit: 'guests' | 'seats' | 'supply' } {
   const base = tavernSetup(stage);
   // Prep tables (step T1) add dishes to every batch: the batches stay the same, so dishes per hour grow by (batch + bonus) / batch.
   const t = { ...base, dishesPerHour: base.dishesPerHour * dishesPerBatch(prepBonus) / STOVE_BATCH_MAX };
@@ -623,7 +630,9 @@ export function guestGoldPerHour(stage: Stage, prepBonus = 0, barShare = 0, hous
   const limit = sold === supply ? 'supply' : sold === cap ? 'seats' : 'guests';
   const speedTip = sold * barShare * mugPrice * BAR_SPEED_TIP_RATE;
   const house = (mugs * houseExtraPerSale(drinks.map((d) => d.baseValue), houseRaw) + t.dishesPerHour * houseExtraPerSale(dishes.map((f) => f.baseValue), houseRaw)) / supply;
-  return { gold: sold * ((mugs * mugPrice + t.dishesPerHour * dishPrice) / supply + house) + speedTip, sold, limit };
+  // K1 slice 6: a share of the sales is craved and pays the craving bonus on top (outside the house cap).
+  const crave = cravedShare * (mugs * cravingExtraPerSale(drinks.map((d) => d.baseValue)) + t.dishesPerHour * cravingExtraPerSale(dishes.map((f) => f.baseValue))) / supply;
+  return { gold: sold * ((mugs * mugPrice + t.dishesPerHour * dishPrice) / supply + house + crave) + speedTip, sold, limit };
 }
 
 // ---------- The first hour of a new game (target: BALANCE_TARGETS.firstHour) ----------
@@ -725,6 +734,23 @@ export function walletBiggestShare(stage: Stage, houseRaw: number = HOUSE_BONUS_
   let best: WalletSourceId = 'guests';
   for (const [id, g] of by) if (g > (by.get(best) ?? 0)) best = id;
   return { id: best, share: (by.get(best) ?? 0) / total };
+}
+
+// ---------- K1 slice 5: the commission board, a DAILY source ----------
+
+/** The player level a stage stands for (the commission day cap). */
+export const STAGE_LEVEL: Record<Stage, number> = { new: 1, level3: 3, level8: 8 };
+
+/**
+ * The WORST case of the commission board: the whole day cap paid inside ONE mixed hour (spare stock that was lying in the bag), counted as
+ * guest money. The guests' share of that hour must stay under the wallet gate (BALANCE_TARGETS.maxWalletSourceShare). Typical play gets only
+ * the +20% of goods that would else be sold (a few gems a day).
+ */
+export function commissionWorstShare(stage: Stage, houseRaw: number = HOUSE_BONUS_ASSUMED[stage]): { cap: number; share: number } {
+  const by = walletBySource(stage, undefined, houseRaw);
+  const total = [...by.values()].reduce((a, b) => a + b, 0);
+  const cap = commissionDayCap(STAGE_LEVEL[stage]);
+  return { cap, share: ((by.get('guests') ?? 0) + cap) / (total + cap) };
 }
 
 // ---------- The tavern gem tip ----------

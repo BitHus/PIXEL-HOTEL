@@ -10,6 +10,10 @@ import {
   blockReachOf,
   bonusesOf,
   placeBlock,
+  rotateStair,
+  isStairsId,
+  topStair,
+  stairFacingFrom,
   hitBlock,
   hitPlant,
   inReach,
@@ -42,10 +46,22 @@ import {
 import type { LocalGameAPI } from './localGameAPI.ts';
 
 export const blocksFarmApi = {
-  async placeBlock(h: LocalGameAPI, c: number, r: number, blockId: string): Promise<BlockResult> {
+  async placeBlock(h: LocalGameAPI, c: number, r: number, blockId: string, facing?: number): Promise<BlockResult> {
     const room = h.room();
     const me = h.avatarNow();
-    const res = placeBlock(h.state, room.id, c, r, blockId, h.now(), { standing: h.standingPoints(), from: me, reach: blockReachOf(bonusesOf(h.state.player)) });
+    // STYLE 7: a stairs block on a stair turns that stair; a new stair rises away from the avatar unless a facing is given.
+    if (isStairsId(blockId) && topStair(room, c, r) !== null) return blocksFarmApi.rotateBlock(h, c, r);
+    const face = isStairsId(blockId) ? (facing ?? stairFacingFrom(me, c, r)) : undefined;
+    const res = placeBlock(h.state, room.id, c, r, blockId, h.now(), { standing: h.standingPoints(), from: me, reach: blockReachOf(bonusesOf(h.state.player)) }, undefined, undefined, face);
+    if (!res.ok) return res.problem === 'reach' ? h.walkCloser(me, c, r) : { kind: 'refused', problem: res.problem };
+    h.commitBlocks(res.state);
+    return { kind: 'placed', room: h.roomById(room.id)!, c, r, gains: [] };
+  },
+
+  async rotateBlock(h: LocalGameAPI, c: number, r: number): Promise<BlockResult> {
+    const room = h.room();
+    const me = h.avatarNow();
+    const res = rotateStair(h.state, room.id, c, r, { from: me, reach: blockReachOf(bonusesOf(h.state.player)) });
     if (!res.ok) return res.problem === 'reach' ? h.walkCloser(me, c, r) : { kind: 'refused', problem: res.problem };
     h.commitBlocks(res.state);
     return { kind: 'placed', room: h.roomById(room.id)!, c, r, gains: [] };

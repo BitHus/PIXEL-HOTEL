@@ -26,3 +26,4 @@
 - [hud icons + tutorial redo](hud-icons-tutorial-redo.md) — Owner 30 Nov: tutorial still not good; HUD icons ugly/off-centre, no circle under Menu lines; redo all
 - [Uniform icon style](uniform-icons-style.md): whole game uniform; one style-lock sheet, redo off-style icons (pickaxe, sword too) with Aseprite/PixelLab
 - [Follow recommendations](owner-follow-recommendations.md): all 30 questions in OWNER-DECISIONS decided = manager's AANRADER; owner may change later
+- [Style like the five](style-like-the-five.md): owner 1 Dec: style like the five games (STYLE-GUIDE-FIVE); stair photos = one staircase piece only

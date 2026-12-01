@@ -2,7 +2,7 @@
 // the waiter's tray (the mugs and dishes of TavernView.tray) with both arms forward. Nothing here decides where it may go.
 import * as THREE from 'three';
 import type { AvatarLook, MaterialId, Point } from '@pixel-hotel/shared';
-import { HOTEL_WALK_SPEED } from '@pixel-hotel/shared';
+import { HOTEL_WALK_SPEED, LEVEL_LIFT_TAU_MS } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { box, U } from '../kit.ts';
 import { itemModel } from '../room/itemModel.ts';
@@ -114,7 +114,15 @@ export class OwnAvatar3d {
     this.c.carry(show);
   }
 
+  /** ST3 / STYLE 7: the ground height (world units) under a room point in world px (blocks, stair ramps); null = flat floor. */
+  ground: ((p: Point) => number) | null = null;
+
   update(dt: number, t: number): void {
+    // The figure rises onto block stacks and walks up stair ramps; a full-block step eases instead of jumping.
+    const target = this.c.seated || this.c.lying ? 0 : (this.ground?.(this.c.pos) ?? 0);
+    const k = 1 - Math.exp(-(dt * 1000) / LEVEL_LIFT_TAU_MS);
+    const y = this.c.groundY + (target - this.c.groundY) * k;
+    this.c.groundY = Math.abs(target - y) < 0.002 ? target : y;
     this.c.update(dt, t);
     if (this.ring.visible) this.ring.scale.setScalar(1 + Math.sin(t * 8) * 0.12);
   }

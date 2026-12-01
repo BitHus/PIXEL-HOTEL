@@ -136,7 +136,7 @@ Original names, art and assets only. Never copy Habbo, Travellers Rest or any ot
 - BLOCKS (step BG5, owner's decisions): every buildable room (hotel, shop/tavern, farm; the
   lakeside stays unbuildable) has a foreground layer Room.blocks: a STACK of 1 to BLOCK_STACK_MAX (3, ST1) blocks per cell, bottom first
   ("col,row" -> [{ id, hits, hitAt }, ...]); a block is placed on top (refused 'stack_full' at the max), a punch breaks only the top block, a plant needs a single
-  bottom block ('stacked'), a stack blocks walking like one block (door and counter reachability unchanged; SAVE 32). Block types are data (shared/data/blocks.json: id, name,
+  bottom block ('stacked'), a stack blocks walking like one block for guests and the door/counter/seat refusals (SAVE 32); the PLAYER walks stacks as heights (ST3, NAV_STEP_MAX 1 level). STAIRS (STYLE 7, shared/src/stairs.ts, no SAVE bump): blocks.json shape 'stairs' (oak_stairs, plank_stairs; common, catalog) is one cell with two steps rising toward BlockCell.facing (0 north, 1 east, 2 south, 3 west; placed rising away from the avatar, GameAPI.placeBlock facing, rotateBlock; tapping a stair with stairs selected turns it); its walk level is n - 0.5 and its edges meet neighbours at n (facing side), n - 1 (back), n - 0.5 (sides), a step needs touching edges within 1 level, never diagonal; nothing goes on top (problem 'stairs'); it breaks and drops like any block. Block types are data (shared/data/blocks.json: id, name,
   hardness = hits to break, rank, baseValue, inCatalog, drops, seedId (`<id>_seed`, BG6), placeIn,
   icon); 10 starter blocks (dirt, clay, thatch, glass, planks, lantern block, stone, brick, mossy
   stone, cinder block), hardness 1 to 8. Blocks are items: they stack in Player.materials (group
@@ -330,12 +330,27 @@ FurnitureItem: { uid, typeId, ownerId, roomId (null = in inventory), x, y, facin
 - RENOWN LADDER (K1 slice 4, owner 30 Nov Q4, SAVE 49; shared/src/renown.ts, ranks in shared/data/renown.json, config/tavernDeep.ts): the tavern has its own
   rank. Every guest served (table deliverOrder or bar handOver) gives RENOWN_BASE 10 + the menu-variety bonus (0..3, uncapped) + RENOWN_PER_SEAT_TIER 2 x the
   seat tier (Plain 0, Cosy 1, Lovely 2) + RENOWN_PERFECT 2 for a perfect pour (GuestOrder.renown holds the bonus, set in makeOrder). Never lost, nothing while away.
-  Ranks: 1 Known door 150 (commission board, coming soon), 2 Warm stop 600 (cravings chalkboard, coming soon), 3 Busy house 1,500 (guest limit 9, gift
+  Ranks: 1 Known door 150 (commission board), 2 Warm stop 600 (cravings chalkboard), 3 Busy house 1,500 (guest limit 9, gift
   Regulars' tally board), 4 Talked about 3,500 (gift Swinging tavern sign; notable guest later), 5 Famed table 7,000 (guest limit 10, gift Copper showpiece
   still), 6 Landmark 12,000 (gift Gilded landmark cask; guest rooms later). guestMaxOf(bonuses, rankSeats) adds the rank seats after the skills (skills can make 12).
   A reached rank waits until collected (claimRank: the gift, a normal inCatalog false furniture item, once through applyChange, ledger 'renown'); NO gems, no gold.
   The bar's Menu panel shows the rank and bar (tap = the Renown panel: the next 3 unlocks); a rank-up toast has Collect. SAVE 49 backfill: 10 x past 'tavern'
   entries (live + quests.folded.tavern.n), at most 600.
+- COMMISSION BOARD (K1 slice 5, owner 30 Nov Q10, SAVE 50; shared/src/commissions.ts, config/tavernDeep.ts): from renown rank 1 (COMMISSION_FROM_RANK) a board
+  beside the tavern guest door (fixed 3D scenery, no build cell; also the Menu tile Board) holds COMMISSION_SLOTS 3 requests: 1 to COMMISSION_QTY_MAX 2 of a plain
+  base drink or fixed dish made only from common plain crops (rare plain crops from COMMISSION_RARE_FROM_LEVEL 5; no splice-only crop, no fish). No deadline.
+  Hand in / Hand in all take the things from the BAG (never taps or hatch) and pay ceil(baseValue x qty x COMMISSION_PAY_MULT 1.2) gems (ledger reason
+  commission) + COMMISSION_RENOWN_PER_ITEM 8 renown per item. A filled slot gets a new request the NEXT day (day key from questBoard dayInfo, local day; the
+  latest day seen counts, so a clock moved back never refills early). At most COMMISSION_HANDINS_PER_DAY 3 hand-ins a day and a DAY CAP of gems by player level
+  (COMMISSION_DAY_CAP 12 at 1-2, 25 at 3-7, 30 from 8): every request is rolled to fit the cap, never underpays; a hand-in over what is left of today waits.
+  The caps were SET BY THE TEST (owner: test it): balance.ts commissionWorstShare puts the whole day cap inside one mixed hour as guest money; the approved
+  20 / 50 / 70 gave 50.6 / 51.7 / 52.2% with the best house bonus (gate 50%). OWNER OPEN: these caps, or count commissions as their own wallet source.
+- WEEKLY CRAVINGS (K1 slice 6, owner 30 Nov Q11, no save; shared/src/cravings.ts): each week (Monday 00:00 UTC, weekIndexOf) guests crave one drink and one dish:
+  a pure seeded rotation (hash as questBoard) where each full cycle uses every item of the pool once (pool: base drinks without a tier and fixed dishes made only
+  from non-splice crops; no item two weeks running). The chalkboard on the bar Menu tab shows this week and the next two (CRAVING_WEEKS_SHOWN 3; no countdown).
+  From renown rank 2 (CRAVING_FROM_RANK): a craved sale (ripened forms count for their base drink) pays CRAVING_BONUS 15% of the price more, rounded, at least 1,
+  OUTSIDE the house-bonus cap (GuestOrder.craved, inside coins), and with CRAVING_WANT_CHANCE 0.3 a guest looks at the craved offers first (rng only when one
+  is on the menu; if none suits them, the whole menu). balance.ts: a third of sales craved (CRAVING_SALE_SHARE_ASSUMED); guests 48 / 47 / 47% of the wallet.
 - Tavern appeal: every decoration has an appeal number. tavernAppeal = min(100, sum of the appeal of placed items, decor too, copies of one
   type counting half of the one before (K1, 30 Nov; was at most 3 times), plus the appeal of the floor style and wall style (bare gives 0, the others give 4 each)).
   It sets the guest rate: a guest group every 45 s * 100 / (100 + appeal) (step 9t, unchanged).
@@ -415,11 +430,22 @@ FurnitureItem: { uid, typeId, ownerId, roomId (null = in inventory), x, y, facin
   section 6 on the dungeon blocks (16 px cells, DUNGEON_NAV_CELL, no avatar radius), otherwise
   they idle. When within 40 px (ATTACK_REACH) of
   the player, an enemy starts an attack with a wind-up (it flashes) whose length is PER ENEMY
-  (owner 30 Nov, config ENEMIES windupMs: slime 700, skeleton 550 (a mimic too), bat 450,
-  Bone King 650 ms; the Parry skill adds its ms; the hit lands on the first 100 ms tick at or
-  after the wind-up, so 550 lands at 600; the windup event carries ms). If the player is
-  more than 48 px away at the end of the wind-up, the attack misses. Then it waits for its
-  attack cooldown. Moving away at the right moment is how a player dodges.
+  (config ENEMIES windupMs; Q9 tell tiers 1 Dec, OWNER OPEN: slime 900, skeleton 650 (a mimic
+  too), bat 450, Bone King 900 ms, were 700 / 550 / 450 / 650; the Parry skill adds its ms; the
+  hit lands on the first 100 ms tick at or after the wind-up, so 650 lands at 700; the windup
+  event carries ms). If the player is more than 48 px away at the end of the wind-up, the attack
+  misses, and a hit landing inside a dodge roll's safe window is 'dodged'. Then it waits for its
+  attack cooldown. Moving away at the right moment, or rolling, is how a player dodges.
+- FIGHT CONTROLS (owner Q9-Q11, 1 Dec; shared/src/dungeon/combat.ts; the crypt and the dig mine):
+  DODGE (input 'dodge' with an optional direction; button or Space / Shift): a straight roll of
+  DODGE_DIST_PX 48 over DODGE_ROLL_MS 250 (exact run times, spread over the ticks it overlaps,
+  stops at walls), no enemy hit lands for DODGE_SAFE_MS 250 from its start, the next roll
+  DODGE_COOLDOWN_MS 800 after the start; no walking or hitting during it; without a direction
+  it goes along the walk, else away from the nearest (winding-up) enemy, else down. ATTACK BUTTON
+  (input 'attack' { id?, hold? } and 'attack_release'; button or F): the given enemy, else the
+  nearest within ATTACK_AUTO_REACH 56 px (none = event no_target), then the click_enemy rule
+  (step in to 40 px, one hit if the cooldown is ready); HOLD repeats at the exact weapon cooldown
+  until release, a walk or dig, or the target's death. All numbers OWNER OPEN. No jump button.
 - Loot goes into a run bag with 12 slots. Each different furniture item takes 1 slot,
   materials stack up to 10 per slot, gold and potions take no slot. A full bag means leaving
   something behind. GROUND DROPS (OB-8, 21 Nov): dig-mine ore and crypt enemy drops land on the

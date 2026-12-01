@@ -1,0 +1,80 @@
+// K1 slice 6 WEEKLY CRAVINGS (3D): the chalkboard card on the bar's Menu tab (this week and the next two: one drink and one dish each;
+// three rows on a phone, three columns on PC; no countdown) and a star on craved menu rows and order chips. Display only: the weeks come
+// from GameAPI.getCravings, the craved ids of now from TavernView.craved, the pay from GuestOrder.craved (shared/src/cravings.ts).
+import { isCraved, type GameAPI, type WeekCravings } from '@pixel-hotel/shared';
+import { el } from '../../ui/dom.ts';
+import { cravingHow, cravingLine, weekLabel } from './commissionText.ts';
+import type { TavernStore } from './tavernStore.ts';
+
+const STAR = '★';
+
+function star(): HTMLElement {
+  const s = el('span', 'crave-star', STAR);
+  s.title = 'Craved this week: pays 15% more';
+  s.setAttribute('aria-label', 'craved this week');
+  s.style.color = 'var(--gold, #feae34)';
+  s.style.marginLeft = '4px';
+  return s;
+}
+
+export function setupCravings3d(h: { api: GameAPI; store: TavernStore }) {
+  let board: { open: boolean; fromRank: number; weeks: WeekCravings[] } | null = null;
+  let week = -1;
+  const load = async (): Promise<void> => {
+    board = await h.api.getCravings();
+    week = board.weeks[0]?.week ?? -1;
+  };
+  void load();
+
+  /** The chalkboard above the Menu list + stars on craved rows (tavernPanels decorateMenu). */
+  const decorateMenu = (panel: HTMLElement): void => {
+    const list = panel.querySelector('.catalog-list');
+    if (!list?.parentElement) return;
+    // A new week since the last read: read again (cheap, pure on the API side).
+    if (board && board.weeks[0] && Date.now() >= board.weeks[0].startMs + 7 * 86_400_000) void load();
+    if (!board) return void load().then(() => decorateMenu(panel));
+    let card = panel.querySelector<HTMLElement>('.craving-board');
+    if (!card) {
+      card = el('div', 'craving-board');
+      list.parentElement.insertBefore(card, list);
+    }
+    const key = `${week}:${board.open}`;
+    if (card.dataset.key !== key) {
+      card.dataset.key = key;
+      const cols = el('div', 'renown-cards craving-weeks');
+      board.weeks.forEach((w, i) => {
+        const c = el('div', `renown-card craving-week${i === 0 && board!.open ? ' now' : ''}`);
+        c.append(el('div', 'catalog-name', weekLabel(i)), el('div', 'renown-unlock', cravingLine(w)));
+        cols.append(c);
+      });
+      card.replaceChildren(el('div', 'catalog-name', 'Cravings'), el('div', 'catalog-sub', cravingHow(board.open, board.fromRank)), cols);
+    }
+    const craved = h.store.view.craved ?? [];
+    for (const row of panel.querySelectorAll<HTMLElement>('.menu-row[data-item]')) {
+      const want = isCraved(row.dataset.item!, craved);
+      const name = row.querySelector('.catalog-name');
+      const has = name?.querySelector('.crave-star');
+      if (want && name && !has) name.append(star());
+      else if (!want && has) has.remove();
+    }
+  };
+
+  /** Stars on order chips whose order is craved (after the strip synced). */
+  const decorateStrip = (ui: HTMLElement): void => {
+    for (const chip of ui.querySelectorAll<HTMLElement>('.orders-chip[data-guest]')) {
+      const g = h.store.view.guests.find((x) => String(x.id) === chip.dataset.guest);
+      const want = (g?.order?.craved ?? 0) > 0;
+      const has = chip.querySelector('.crave-star');
+      if (want && !has) {
+        const s = star();
+        s.style.position = 'absolute';
+        s.style.top = '-4px';
+        s.style.right = '-2px';
+        s.style.marginLeft = '0';
+        chip.append(s);
+      } else if (!want && has) has.remove();
+    }
+  };
+
+  return { decorateMenu, decorateStrip };
+}

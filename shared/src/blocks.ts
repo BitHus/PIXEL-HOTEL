@@ -20,6 +20,7 @@ import { seatKey, tavernSeats } from './tavern.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { popBreakDrops } from './roomDrops.ts';
+import { rotateFacing, stairFacing, topStair } from './stairs.ts';
 import { blockInCell, blockKey, blockStack, cellOf, cellOnFloor, cellRectOf, doorZoneRect, plantInCell, rectsOverlap, type Room, type RoomKind } from './room.ts';
 import type { FurnitureItem, MaterialId, Point, Rect, Rng } from './types.ts';
 
@@ -34,6 +35,7 @@ export type BlockProblem =
   | 'taken' // a plant is already there (or a block, for a plant)
   | 'stack_full' // ST1: the cell already holds BLOCK_STACK_MAX blocks
   | 'stacked' // ST1: a plant sits only on a single block, not on a stack
+  | 'stairs' // STYLE 7: a stairs block has no flat top: nothing goes on it (no block, no plant)
   | 'furniture' // floor furniture is there
   | 'fixed' // the farm's plots or the cooking pot
   | 'avatar' // an avatar stands still there
@@ -109,6 +111,7 @@ export function cellProblem(
   if (rectsOverlap(cell, doorZoneRect(room))) return 'door';
   if (innDoorSpotRects(room).some((x) => rectsOverlap(cell, x))) return 'inn_door';
   if (plantInCell(room, c, r)) return 'taken';
+  if (topStair(room, c, r) !== null) return 'stairs';
   const height = blockStack(room, c, r).length;
   if (allowBlock ? height > 1 : height >= BLOCK_STACK_MAX) return allowBlock ? 'stacked' : 'stack_full';
   if (floorFurniture(room, items, types).some((i) => rectsOverlap(cell, footprintRect(i, types(i.typeId))))) return 'furniture';
@@ -160,7 +163,7 @@ export function withRoom(state: GameState, room: Room): GameState {
 
 export type PlaceBlockResult = { ok: true; state: GameState } | { ok: false; problem: BlockProblem };
 
-/** Puts one block of the bag into a cell (ledger reason 'block_place'). */
+/** Puts one block of the bag into a cell (ledger reason 'block_place'). STYLE 7: a stairs block keeps `facing` (0..3, default 0). */
 export function placeBlock(
   state: GameState,
   roomId: number,
@@ -171,6 +174,7 @@ export function placeBlock(
   ctx: BlockContext,
   lookup: BlockLookup = getBlockType,
   types: FurnitureLookup = getFurnitureType,
+  facing?: number,
 ): PlaceBlockResult {
   const room = roomOf(state, roomId);
   if (!room || room.ownerId !== state.player.id) return { ok: false, problem: 'not_owner' };
@@ -181,8 +185,23 @@ export function placeBlock(
   if (problem) return { ok: false, problem };
   const paid = applyChange(state, { reason: 'block_place', materials: { [type.id]: -1 }, note: `${type.id}@${blockKey(c, r)}` }, at);
   if (!paid) return { ok: false, problem: 'empty' };
-  const cell: BlockCell = { id: type.id, hits: 0, hitAt: at };
+  const cell: BlockCell = type.shape === 'stairs' ? { id: type.id, hits: 0, hitAt: at, facing: stairFacing(facing) } : { id: type.id, hits: 0, hitAt: at };
   return { ok: true, state: withRoom(paid, { ...room, blocks: { ...room.blocks, [blockKey(c, r)]: stackPush(blockStack(room, c, r), cell) } }) };
+}
+
+/**
+ * STYLE 7: turns the stair on top of a cell one step clockwise (north, east, south, west). Nothing is paid or used; the owner only, in
+ * reach. Blocks stay walls for guests and placement checks whatever their facing, so a turn never cuts the door or a seat off.
+ */
+export function rotateStair(state: GameState, roomId: number, c: number, r: number, ctx: Pick<BlockContext, 'from' | 'reach'>): PlaceBlockResult {
+  const room = roomOf(state, roomId);
+  if (!room || room.ownerId !== state.player.id) return { ok: false, problem: 'not_owner' };
+  const stack = blockStack(room, c, r);
+  const top = stack.at(-1);
+  if (!top || topStair(room, c, r) === null) return { ok: false, problem: 'no_block' };
+  if (ctx.from && !inReach(ctx.from, c, r, ctx.reach)) return { ok: false, problem: 'reach' };
+  const turned: BlockCell = { ...top, facing: rotateFacing(top.facing) };
+  return { ok: true, state: withRoom(state, { ...room, blocks: { ...room.blocks, [blockKey(c, r)]: [...stack.slice(0, -1), turned] } }) };
 }
 
 function isKnown(id: string, lookup: BlockLookup): boolean {

@@ -1,6 +1,6 @@
 // 3D blocks: where every block of Room.blocks stands (cell, level in the stack, crack stage) and the change keys that let the
 // instanced layer rewrite only the block ids whose instances changed. Pure (no three.js): tested in Node.
-import { BLOCK_HEAL_MS, blockList, crackStage, getBlockType, type Room } from '@pixel-hotel/shared';
+import { BLOCK_HEAL_MS, blockList, crackStage, getBlockType, groundLevelAt, stairFacing, type Point, type Room } from '@pixel-hotel/shared';
 
 /** Height of one block in world units (1 unit = one 32 px cell). A full stack of 3 is 1.8 units: shoulder high on the avatar. */
 export const BLOCK_H = 0.6;
@@ -17,11 +17,28 @@ export interface BlockInstance {
   id: string;
   /** 0 (whole) to BLOCK_CRACK_STAGES - 1, from crackStage (it heals by itself after BLOCK_HEAL_MS). */
   crack: number;
+  /** STYLE 7: a stairs block (its own stepped mesh) and the side it rises toward (0 north, 1 east, 2 south, 3 west). */
+  stairs?: boolean;
+  facing?: number;
 }
 
 /** Every block of the room with its crack stage at `now`, bottom first per cell. */
 export function blockInstances(room: Room, now: number): BlockInstance[] {
-  return blockList(room).map(({ c, r, level, block }) => ({ c, r, level, id: block.id, crack: crackStage(block, getBlockType(block.id).hardness, now) }));
+  return blockList(room).map(({ c, r, level, block }) => {
+    const type = getBlockType(block.id);
+    const b: BlockInstance = { c, r, level, id: block.id, crack: crackStage(block, type.hardness, now) };
+    return type.shape === 'stairs' ? { ...b, stairs: true, facing: stairFacing(block.facing) } : b;
+  });
+}
+
+/** STYLE 7: the yaw (radians about +y) that turns the stair mesh (built rising toward -z = north) to its facing. */
+export function stairYaw(facing: number | undefined): number {
+  return -stairFacing(facing) * (Math.PI / 2);
+}
+
+/** STYLE 7 / ST3: the height (world units) of the ground under a room point in world px: block stacks and stair ramps (shared groundLevelAt). */
+export function groundY(room: Room, p: Point): number {
+  return groundLevelAt(room, p) * BLOCK_H;
 }
 
 /** The world-unit y of the bottom of a block at this stack level. */

@@ -27,6 +27,9 @@ import { setupAvatar3d } from './charMaker/avatar3d.ts';
 import { runCharMaker3d } from './charMaker/charMaker3d.ts';
 import { runTitle3d } from './title/title3d.ts';
 import { openGame3d } from './core/boot.ts';
+import { showBootError } from './core/bootError.ts';
+import type { LocalGameAPI } from '../api/localGameAPI.ts';
+import { installFamilyIcons } from './core/familyIcons.ts';
 import { createCameraRig } from './core/cameraRig.ts';
 import { freeArea } from './core/freeArea.ts';
 import { FOLLOW_DEADZONE } from './core/isoCamera.ts';
@@ -56,6 +59,7 @@ import { flameFactor, flames, reducedMotion, U } from './kit.ts';
 import { buildFarmWorld } from './outdoors/farmScene.ts';
 import { buildLakeWorld } from './outdoors/lakeScene.ts';
 import { ARRIVAL_MAX_ZOOM, arrivalPoints } from './outdoors/arrivalView.ts';
+import { groundY } from './blocks/blockLayout.ts';
 import { OwnAvatar3d } from './people/ownAvatar.ts';
 import { RoomView3d } from './room/roomView.ts';
 import { setupTavernLife3d } from './tavern/tavernLife3d.ts';
@@ -72,17 +76,21 @@ const PHONE_MAX_SIDE_PX = 500;
 const PHONE_ROOM_ZOOM = 1.05;
 const isPhoneSize = (): boolean => Math.min(innerWidth, innerHeight) <= PHONE_MAX_SIDE_PX;
 
+/** The open game, for the start-error path. */
+let opened: LocalGameAPI | null = null;
+
 async function start(): Promise<void> {
   const host = document.getElementById('game');
   const ui = document.getElementById('ui');
   if (!host || !ui) throw new Error('#game or #ui element missing');
 
+  installFamilyIcons(); // item pictures: only the approved family PNGs (the 2D sprite set is never loaded here)
   audio3d.start(); // sound wakes on the first tap (audio/audio3d.ts)
   audio3d.setPlace('title');
   await runTitle3d(); // the 3D title screen (title/): Play, coins, ease in; ?notitle skips
   // A new 3D save opens the 3D character maker first (charMaker/).
   const storage3d = prefixedStorage(browserStorage());
-  const game = await openGame3d(storage3d, Date.now, Math.random, () => runCharMaker3d(ui));
+  const game = await openGame3d(storage3d, Date.now, Math.random, () => runCharMaker3d(ui), (a) => (opened = a));
   const { api } = game;
   api.startClock();
   api.pickupFilter = loadPrefs(storage3d).pickup; // PICKUP FILTER: the device setting (Settings: Pick up)
@@ -100,6 +108,7 @@ async function start(): Promise<void> {
   });
   const self = avatars[0];
   const me = new OwnAvatar3d(stage.scene, self!.look, { x: self!.x, y: self!.y });
+  me.ground = (p) => groundY(view.room, p); // ST3 / STYLE 7: up block stacks and stair ramps
   const rig = createCameraRig({ x: room.w / U / 2, z: room.h / U / 2 });
   /** FIRST VIEW: until the first walk the furniture stays framed in the free area (core/freeArea.ts: under the top bar, above the hotbar, clear of the corner stack). */
   let walked = false;
@@ -185,6 +194,8 @@ async function start(): Promise<void> {
     nightChip: (ms, last) => hud.setNight(ms, last),
   });
   hud.setOpen(tavern.store.view.open);
+  // K1 slice 5: the commission board's Menu tile (the board prop by the tavern door opens the same panel).
+  hud.addToMenu('commissions', 'Board', 'Commission board: requests for gems and renown', () => tavern.openCommissions());
 
   /** The GameAPI answered with new items: the room, the tavern, the bag follow. */
   const itemsChanged = (next: FurnitureItem[]): void => {
@@ -421,6 +432,7 @@ async function start(): Promise<void> {
   audio3d.setPlace(view.room.kind);
   audio3d.mountSettings(hud.menu.settings);
   if (game.notice) hud.toast(game.notice);
+  api.onSaveTrouble(hud.toast); // SAFE LOAD: a write that fails is told once
 
   // ---------- Input: a tap acts, a hold walks, a drag moves the view, two fingers zoom (fixed on touch; PC: right-drag or Z / C turns) ----------
   // 3D STICK IN ROOMS (NOTES): moving is separate from acting. 'Move with' (Settings): Joystick = the floating stick (left part of a
@@ -573,7 +585,10 @@ async function start(): Promise<void> {
   // ---------- Frame loop ----------
   let last = performance.now();
   let t = 0;
+  let frames = 0;
   stage.renderer.setAnimationLoop((now: number) => {
+    // SAFE LOAD: a second frame means the first one ran through: the game started, so the save it came from becomes the backup.
+    if (++frames === 2) api.confirmStarted();
     // FIND MOMENT: a legendary find slows the room's animation for 0.25 s (draw only; the mine and crypt run at full speed).
     const dt = frameDt(now, last) * (mine.active || crypt.active ? 1 : findSlowScale(now));
     last = now;
@@ -614,4 +629,8 @@ async function start(): Promise<void> {
   });
 }
 
-void start();
+start().catch((e: unknown) => {
+  console.error('The game could not start', e);
+  opened?.halt();
+  showBootError(prefixedStorage(browserStorage()));
+});
