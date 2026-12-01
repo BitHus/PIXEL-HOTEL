@@ -7,7 +7,7 @@
 // and turn. The exit choice and the result use the 2D run screens. No rule here: the run is only drawn and fed inputs.
 import * as THREE from 'three';
 import {
-  DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, runPortalHint, steerCellChange,
+  DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, runLadderHint, steerCellChange,
   type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type RunResult, type RunUpdate,
 } from '@pixel-hotel/shared';
 import { FogMemory } from '../../dungeon/fog.ts';
@@ -15,6 +15,7 @@ import { confirmBuy } from '../../ui/confirmBuy.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import { flashScreen, showExitChoice, showResume, showRunResult } from '../../ui/runScreens.ts';
 import type { Toast } from '../../ui/toast.ts';
+import { caveMineDebug } from '../../api/caveDebug.ts';
 import { createCameraRig } from '../core/cameraRig.ts';
 import type { Screen } from '../core/input.ts';
 import type { Stage } from '../core/stage.ts';
@@ -37,6 +38,8 @@ const U = DUNGEON_BLOCK;
 const ENEMY_TAP_PX = 40;
 /** The mine's start zoom (a little closer than the rooms: the cave is dark, the blocks near). */
 const MINE_ZOOM = 1.25;
+/** MINE CAVES: the cave floors are wider and lit by pools, so the view sits at the default zoom (about 1.0). */
+const CAVE_ZOOM = 1.0;
 /** The longest real gap one frame feeds the run (ms): after a hidden tab the run does not jump ahead. */
 const RUN_GAP_MAX_MS = 250;
 /** The camera's follow slack in the mine (share of the view height; the rooms use FOLLOW_DEADZONE 0.16). */
@@ -57,6 +60,8 @@ export interface Mine3dHooks {
   backTo(): string;
   /** A sound (audio/audio3d.ts sfx). */
   sfx?(name: 'punch' | 'break'): void;
+  /** MINE CAVES (B5 block voices): a node hit or broken, in the voice of its material (audio3d.block); progress 0..1 = hits done / hardness. */
+  block?(kind: 'hit' | 'break', id: string, progress: number): void;
   /** The visit started (the mine music). */
   entered?(): void;
   /** The visit ended (banked or carried out): the caller refreshes the bag and the room HUD. */
@@ -122,7 +127,8 @@ export function setupMine3d(h: Mine3dHooks) {
   let clockS = 0;
   let steerKey: string | null = null;
   let lastDigSent = -Infinity;
-  let zoomed = false;
+  /** The zoom the mine applied to the rig so far (1 = none); a visit of the other kind moves it by the ratio. */
+  let appliedZoom = 1;
   /** performance.now() of the last frame (null = the first frame of a visit). */
   let lastFrameAt: number | null = null;
   /** The avatar's room walking speed (the mine drives it by the run's position). */
@@ -189,8 +195,9 @@ export function setupMine3d(h: Mine3dHooks) {
     me.setRunMode(true);
     newFloor(r);
     rig.setSize(innerWidth, innerHeight);
-    if (!zoomed) rig.zoomBy(MINE_ZOOM);
-    zoomed = true;
+    const wantZoom = r.dig?.cave ? CAVE_ZOOM : MINE_ZOOM;
+    if (wantZoom !== appliedZoom) rig.zoomBy(wantZoom / appliedZoom);
+    appliedZoom = wantZoom;
     hud.show(true);
     fight.show(true);
     h.entered?.();
@@ -271,16 +278,22 @@ export function setupMine3d(h: Mine3dHooks) {
         playSwing(me.c, 'chop');
         map.punch(e.cell);
         showLabel(r, e.cell);
-        h.sfx?.('punch');
+        if (r.dig?.cave && h.block) h.block('hit', r.dig.kinds[e.cell] || 'stone', blockProgress(r, e.cell));
+        else h.sfx?.('punch');
         spawnChips(e.cell, r.dig?.kinds[e.cell] || 'stone', 4);
         faceCell(e.cell);
       } else if (e.t === 'dig_broken') {
         if (label.key === String(e.cell)) label.hide();
         playSwing(me.c, 'chop');
         spawnChips(e.cell, e.kind, 10);
-        h.sfx?.('break');
+        if (r.dig?.cave && h.block) h.block('break', e.kind, 1);
+        else h.sfx?.('break');
         faceCell(e.cell);
         if (e.kind !== 'stone' && e.kind !== 'dirt' && e.kind !== 'clay') shake = Math.max(shake, 0.12);
+      } else if (e.t === 'ladder_found') {
+        map.revealLadder();
+        shake = Math.max(shake, 0.1);
+        toast('You found the ladder down!');
       } else if (e.t === 'dig_too_hard') toast('Too hard: mithril needs the steel pickaxe (forge it at the Blacksmith).');
       else if (e.t === 'cave_crack') toast('The floor cracks! Step away.');
       else if (e.t === 'cave_in') {
@@ -308,6 +321,12 @@ export function setupMine3d(h: Mine3dHooks) {
       else if (e.t === 'rope_broken') toast(e.why === 'hurt' ? 'The rope slipped: you were hurt.' : 'You let go of the rope.');
       else if (e.t === 'potion') toast(`+${e.healed} hp`);
     }
+  }
+
+  /** Hits done over the hardness of the node (0..1) for the block voice pitch. */
+  function blockProgress(r: DungeonRun, cell: number): number {
+    const kind = r.dig?.kinds[cell];
+    return kind ? Math.min(1, (r.dig?.hits[cell] ?? 0) / Math.max(1, getMineBlock(kind).hits)) : 0;
   }
 
   function faceCell(cell: number): void {
@@ -424,7 +443,9 @@ export function setupMine3d(h: Mine3dHooks) {
       if (active) return;
       const p = await api.getPlayer();
       if (p.level < MINE_UNLOCK_LEVEL) return toast(`The mine opens at level ${MINE_UNLOCK_LEVEL}.`);
-      const detail = 'Free. Dig through the rock with your pickaxe: tap a block, or hold to keep digging. Find the glowing portal to go deeper, mind the cracking floor, and Rope up any time to climb out with everything.';
+      const detail = caveMineDebug()
+        ? 'Free. Break rocks for ore. The ladder down hides under one of them: look for the glint, and follow the arrow if you are lost. Mind the cracking floor, and Rope up any time to climb out with everything.'
+        : 'Free. Dig through the rock with your pickaxe: tap a block, or hold to keep digging. Find the glowing portal to go deeper, mind the cracking floor, and Rope up any time to climb out with everything.';
       if (!(await confirmBuy(h.ui, { name: 'The mine', detail, price: null, yes: 'Enter' }))) return;
       const r = await api.mineStart();
       if (!r) return toast('The mine cannot be entered now.');
@@ -520,7 +541,7 @@ export function setupMine3d(h: Mine3dHooks) {
       fog.update(r.map, disp, lightPx);
       const g = rig.ground();
       map.refresh(r, fog.seen, fog.seen.size, { x: ax, z: az }, g);
-      const hint = runPortalHint(r);
+      const hint = runLadderHint(r); // a cave floor: the ladder hint; an old dig run: the portal hint
       map.update(dt, t, { x: ax, z: az }, hint?.near ?? 0);
       mobs.update(dt, t, r, fog.lit, { x: ax, z: az }, { pos: (id) => mobTrails.at(id, rt), frozen: t < hitStopUntil });
       // The lantern hangs a little toward the camera, so the avatar's face and the blocks in front are lit (not only the top of its head).

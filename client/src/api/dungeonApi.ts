@@ -10,6 +10,8 @@ import {
   forgePiece,
   smelt,
   startMine,
+  newCaveRun,
+  bonusesOf,
   MINE_HINT,
   buyGear,
   craft as craftRecipe,
@@ -28,6 +30,7 @@ import {
   type RunView,
   type ShopGearId,
 } from '@pixel-hotel/shared';
+import { caveMineDebug } from './caveDebug.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 
 export const dungeonApi = {
@@ -87,6 +90,11 @@ export const dungeonApi = {
     const seed = rngInt(h.rng, 1, 2 ** 31 - 1);
     const r = startMine(h.state, seed);
     if (!r) return null;
+    // MINE CAVES slice 2: the Debug toggle (Settings -> Debug: Start cave mine) swaps the new visit for a cave run; the live flag stays off.
+    if (caveMineDebug()) {
+      const p = h.state.player;
+      r.run = newCaveRun({ seed, xp: p.xp, gear: p.gear, potions: p.potions, skills: bonusesOf(p) });
+    }
     h.commit({ ...h.hintDone(r.state, MINE_HINT), run: r.run });
     h.runPaused = false;
     h.runSavedAt = 0;
