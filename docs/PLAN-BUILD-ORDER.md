@@ -138,6 +138,21 @@ Block world and items (already decided, ROADMAP K2)
 5.3 [ ] NO-CHANCE PRIZE RULE written before any player-hosted event (FB15): skill, judged, or same gift for all; no entry fee. S doc. Owner question 47.
 5.4 [ ] Trading basics, pack price brake (Q22), storage AND trade limits for new accounts (FA warning: new accounts as warehouses), weigh-in, drop party: ROADMAP K5 as written.
 
+## WAVE C: COMBO PICKS (manager, 1 Dec)
+Source: docs/COMBO-COVERAGE.md (feature-by-feature check of the five games; ranking and owner flags there). Run AFTER wave 2 core (2.1-2.8) and in parallel with wave 3 where lanes differ. Every pick feeds the tavern. Patterns only, original names and art.
+C1 [ ] INSPECT "Lantern Glass": second hand tool, tap anything for a small info card (rank, grow time, seat comfort, made from, guest wish). S. L-S (pure card data) + L-3D.
+C2 [ ] EMOTES + PHRASE WHEEL in 3D: wire emotes.ts to the 3D avatar, 8 preset lines, guests cheer back. S. L-3D (shared/emotes.ts exists).
+C3 [ ] TOY BLOCKS (= 3.17 slice, Q28): song block, spring cushion, bell, lantern; no dice. M. L-S then L-3D, L-ART for 4 models.
+C4 [ ] PRESS AND MILL: slow station makes flour, oil, syrup for dishes and brews; balance gate first. M. L-S (food.json, recipes, balance) + L-3D model. Owner: numbers.
+C5 [ ] SHOWCASE PIECES: mannequin, curio shelf, Collection Hall pedestals for Book finds, record-fish plaque. S-M. L-S + L-3D + L-ART.
+C6 [ ] LOUD SINGER + NOTABLE GUEST: join or hush a song; a named traveller on the chalkboard at renown ranks. S-M. L-S (tavern.ts, renown) then L-3D (guests3d).
+C7 [ ] TAVERN POSTCARD: one-tap framed screenshot with name, rank, date; file only, no upload. S. L-3D.
+C8 [ ] LEVEL-UP PICK 1 OF 3: stations, recipe pages or cosmetics at set levels (pairs with C4). M. L-S (skills.json, SAVE bump) + L-3D card. Owner: touches the skill tree.
+C9 [ ] COGWORKS LITE: plate, lever, bell, lantern, timer linked by two taps; no item or money moves. M. L-S (pure rules + test) then L-3D. After C3.
+C10 [ ] HIRED HANDS THAT FETCH: refill taps and hatch from the bag, never pour or hand over; paid per task in gems. M-L. L-S. Owner: pay numbers, balance gate.
+C11 [ ] WEATHER VANE + HEARTH NIGHT: mood-only rain and snow at the windows; lit hearth burning wood adds a small capped evening comfort. S-M. L-3D (mood) + L-S (cap). Owner: the cap.
+C12 [ ] TRADE BADGES: the 7 skill branches show as trades with a level and a cosmetic each, on the player chip. S-M. L-S + L-3D (hud). Runners-up: crackers, pet treats, house purpose, rune gate (fold into 3.2).
+
 ## STANDING RULES (no build; the manager applies them)
 - WHAT IT FEEDS (FB1): every new side activity names its tavern use before it is built (already the MANAGER RULE in ROADMAP); the tester reports the tavern share of a first session (2.15). Hard gate = owner question 46.
 - Do not copy (FA, FB): prize wheels, ad spins, premium wheel, random recycler roll, wager games, decaying ownership, paid lanes, login streaks.
