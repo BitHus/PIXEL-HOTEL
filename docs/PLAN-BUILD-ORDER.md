@@ -230,6 +230,21 @@ GT9 [ ] BOTANIST GUEST: a rare named traveller pays in a fixed recipe hint, no m
 GT10 [ ] PLANTER BOX: 3 x 3 patch, one tap plants and harvests, same drop maths, counts 9 against the plant cap. M. L-S + L-3D. SAVE bump. After B1 S2/S3.
 GT11 [ ] POPPER: a harmless crafted confetti item for Night finales. S. L-S + L-3D. With C3.
 
+## WAVE E-ON: AUDIO + ONBOARDING + PROGRESSION PICKS (research 1 Dec)
+Source: docs/RESEARCH-DEEP-AUDIO-ONBOARDING.md section 9 (page fetches were blocked: web = search snippets, rest [memory]; numbers are proposals). Positive-only, no streaks.
+EON1 [ ] ROOM BED: quiet ambience per room, murmur scales with guests. S-M. L-3D (three/audio). No save. Owner Q3.
+EON2 [ ] READY EARCON PER STATION: stove, barrel, empty tap, own cue each. S. L-3D. No save.
+EON3 [ ] RISING PITCH ON HOLDS: break, pour, reel. S. L-3D.
+EON4 [ ] RANK COLLECT CHIME: common..legendary collect sounds. S. L-3D.
+EON5 [ ] MUSIC DUCK + STING: perfect pour, level-up, renown rank. S. L-3D.
+EON6 [ ] HINT BUTTON + LESSONS ON DEMAND: next guideV2 step on tap. S-M. L-S (nextHint) + L-3D. No save.
+EON7 [ ] FIRST GOAL CARD: one priced target after the tavern opens. S-M. L-S + L-3D.
+EON8 [ ] BADGE SHELF: tiered small-first badges, xp only. M. L-S + L-3D. SAVE bump. Owner Q1.
+EON9 [ ] TITLES: pick one title from renown or skill capstones. S-M. After EON8.
+EON10 [ ] STARTER FURNITURE GIFT at build_tavern. S. guideV2 data. Owner Q2.
+EON11 [ ] RECIPE REVEAL LIST: locked recipes as silhouettes with the rule. M. L-S + L-3D.
+EON12 [ ] WHAT'S NEXT SHELF after 100%: 3 derived mid goals. S-M. L-S + L-3D.
+
 ## STANDING RULES (no build; the manager applies them)
 - WHAT IT FEEDS (FB1): every new side activity names its tavern use before it is built (already the MANAGER RULE in ROADMAP); the tester reports the tavern share of a first session (2.15). Hard gate = owner question 46.
 - Do not copy (FA, FB): prize wheels, ad spins, premium wheel, random recycler roll, wager games, decaying ownership, paid lanes, login streaks.
