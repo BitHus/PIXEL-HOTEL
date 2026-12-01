@@ -18,6 +18,7 @@ export const HUD_ICON = {
   settings: 'settings',
   gems: 'gem',
   gold: 'gold',
+  lantern: 'lantern',
   open: 'sign_open',
   shut: 'sign_shut',
   crypt: 'dungeon',

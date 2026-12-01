@@ -1,0 +1,82 @@
+/* LANTERN EYE (lanternEye3d.ts): a dim over the room with warm holes, labels under the lit things. Never takes a tap. */
+#ui .lantern-eye {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  pointer-events: none;
+  overflow: hidden;
+  animation: lantern-in 0.18s ease-out;
+}
+
+#ui .lantern-eye[hidden] {
+  display: none;
+}
+
+#ui .lantern-eye.still {
+  animation: none;
+}
+
+#ui .lantern-dim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+#ui .lantern-chips {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+#ui .lantern-chip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 70vw;
+  padding: 2px 8px 2px 3px;
+  border-radius: var(--r-full);
+  background: rgba(24, 20, 37, 0.92);
+  box-shadow: inset 0 0 0 2px #feae34;
+  font-family: var(--font), sans-serif;
+  font-size: 14px;
+  line-height: 1;
+  color: #fff6e0;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+#ui .lantern-chip.craved {
+  box-shadow: inset 0 0 0 2px #fee761;
+}
+
+#ui .lantern-chip img {
+  width: 22px;
+  height: 22px;
+  image-rendering: pixelated;
+}
+
+#ui .lantern-btn.on {
+  box-shadow: inset 0 0 0 2px #fee761, 0 0 10px 1px rgba(254, 174, 52, 0.55);
+}
+
+#ui .lantern-btn {
+  padding: 0 4px;
+  justify-content: center;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+@keyframes lantern-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #ui .lantern-eye { animation: none; }
+}

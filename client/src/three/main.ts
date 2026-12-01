@@ -194,6 +194,7 @@ async function start(): Promise<void> {
     // Keg racks (tavern/casks3d.ts): mugs moved into or out of a cask change the bag.
     bagChanged: () => void invRef?.refresh(),
     nightChip: (ms, last) => hud.setNight(ms, last),
+    addSignButton: (b) => hud.addSignButton(b),
   });
   hud.setOpen(tavern.store.view.open);
   // K1 slice 5: the commission board's Menu tile (the board prop by the tavern door opens the same panel).
