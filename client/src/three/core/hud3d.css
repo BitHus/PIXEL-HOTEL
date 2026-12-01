@@ -469,3 +469,75 @@ body.in-mine3d #ui .first-ten.compact.ui-panel {
 #ui .night-card .night-v {
   color: #fee761;
 }
+
+/* K1 slice 4: the renown row in the bar's Menu panel and the Renown panel (unlocks stacked on a phone, three in a row on PC). */
+#ui .renown-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  width: 100%;
+  min-height: 44px;
+  margin: 0 0 6px;
+  text-align: left;
+}
+
+#ui .renown-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+#ui .renown-fill {
+  height: 100%;
+  background: #feae34;
+}
+
+#ui .renown-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+
+#ui .renown-pending {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#ui .renown-pending .catalog-sub {
+  flex: 1;
+  min-width: 0;
+}
+
+#ui .renown-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#ui .renown-card {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.25);
+}
+
+#ui .renown-unlock {
+  color: #fee761;
+}
+
+#ui .renown-how {
+  margin-top: 8px;
+}
+
+@media (min-width: 720px) {
+  #ui .renown-cards {
+    flex-direction: row;
+  }
+
+  #ui .renown-card {
+    flex: 1;
+  }
+}

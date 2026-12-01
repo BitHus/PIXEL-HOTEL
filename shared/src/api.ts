@@ -13,6 +13,7 @@ import type { NewPlayerChoice } from './newPlayer.ts';
 import type { Avatar, AvatarLook } from './avatar.ts';
 import type { Room } from './room.ts';
 import type { NightCard, NightRefusal } from './tavernNight.ts';
+import type { RenownView } from './renown.ts';
 import type { DropProblem, RoomDrop } from './roomDrops.ts';
 import type { ActiveEmote } from './emotes.ts';
 import type { UseResult } from './itemUse.ts';
@@ -133,6 +134,8 @@ export interface TavernView {
   nightCard: NightCard | null;
   /** K1 slice 3: ms until the bell may ring again (0 = now). */
   nightRestMs: number;
+  /** K1 slice 4: the renown ladder (rank, bar, the next 3 unlocks, ranks waiting to be collected). */
+  renown: RenownView;
 }
 
 /** One row of the Menu panel: a drink or dish the player owns or has set, with its menu choice and the last prices paid. */
@@ -471,6 +474,8 @@ export interface GameAPI {
   ringBell(): Promise<{ ok: true } | { ok: false; reason: NightRefusal | 'away'; restMs: number }>;
   /** K1 slice 3: the player closed the night card (the ended night is forgotten). */
   closeNightCard(): Promise<void>;
+  /** K1 slice 4: collects a reached renown rank (its gift item into the bag once, ledger 'renown'); the gift's furniture id (null = no gift), or null when refused. */
+  claimRenownRank(rank: number): Promise<{ gift: string | null } | null>;
   setMenuEntry(id: string, change: { on?: boolean; price?: number }): Promise<MenuRowView[] | null>;
   /** Step T1: moves qty mugs of one drink from the bag onto a tap (a whole number from 1; the tap holds at most TAP_CAP of ONE drink). False = refused. */
   loadTap(standUid: number, slot: number, drink: DrinkId, qty: number): Promise<boolean>;

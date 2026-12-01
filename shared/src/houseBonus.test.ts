@@ -44,8 +44,8 @@ describe('K1 house bonus: menu variety (slice 1)', () => {
     const ale = offer('root_ale', 9);
     expect(makeOrder(ale, [ale, offer('roasted_turnip', 14)], 0)).toEqual({ item: 'root_ale', price: 9, coins: 9 });
     const wide = [ale, offer('roasted_turnip', 14), offer('carrot_cider', 20), offer('potato_stew', 30)];
-    expect(makeOrder(wide[3]!, wide, 1)).toEqual({ item: 'potato_stew', price: 30, coins: 33, extra: { menu: 2, seat: 1 } });
-    expect(makeOrder(ale, wide, 2)).toEqual({ item: 'root_ale', price: 9, coins: 10, extra: { menu: 1, seat: 0 } });
+    expect(makeOrder(wide[3]!, wide, 1)).toEqual({ item: 'potato_stew', price: 30, coins: 33, extra: { menu: 2, seat: 1 }, renown: 4 });
+    expect(makeOrder(ale, wide, 2)).toEqual({ item: 'root_ale', price: 9, coins: 10, extra: { menu: 1, seat: 0 }, renown: 6 });
   });
 
   it('the Menu panel line', () => {

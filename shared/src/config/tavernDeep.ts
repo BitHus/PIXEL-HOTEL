@@ -44,3 +44,16 @@ export const NIGHT_ARRIVAL_MULT = 2;
 export const NIGHT_REST_MS = 1_200_000;
 /** In the last round a table guest who finishes orders once more with this chance (real stock, normal prices). */
 export const NIGHT_SECOND_ORDER_CHANCE = 0.5;
+
+// K1 slice 4 THE TAVERN RENOWN LADDER (docs/PLAN-TAVERN-DEEP.md slice 4, PLAN-NEXT-SLICES 2; owner 30 Nov Q4 = the recommendation: 6 ranks, NO money rewards,
+// guest limit 9 at rank 3 and 10 at rank 5, gifts are real furniture items). renown.ts, ranks in shared/data/renown.json. All numbers tunable.
+/** Renown for every guest served (a table hand-over or a bar hand-over) ... */
+export const RENOWN_BASE = 10;
+/** ... plus this per seat-comfort tier (Plain 0, Cosy 1, Lovely 2) of the guest's seat ... */
+export const RENOWN_PER_SEAT_TIER = 2;
+/** ... plus this for a perfect pour (the menu-variety bonus 0..3, uncapped, is added as is). */
+export const RENOWN_PERFECT = 2;
+/** SAVE 49 backfill: an old save gets this much renown per past 'tavern' ledger entry (live + folded) ... */
+export const RENOWN_BACKFILL_PER = 10;
+/** ... at most this much (rank 2; the gifts of reached ranks wait to be collected). */
+export const RENOWN_BACKFILL_MAX = 600;

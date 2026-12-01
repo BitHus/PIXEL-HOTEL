@@ -300,6 +300,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async setTavernOpen(open: boolean): Promise<boolean> { return tavernApi.setTavernOpen(this, open); }
   async ringBell(): Promise<{ ok: true } | { ok: false; reason: NightRefusal | 'away'; restMs: number }> { return tavernApi.ringBell(this); }
   async closeNightCard(): Promise<void> { return tavernApi.closeNightCard(this); }
+  async claimRenownRank(rank: number): Promise<{ gift: string | null } | null> { return tavernApi.claimRenownRank(this, rank); }
   async markTavernIntroSeen(): Promise<void> { return tavernApi.markTavernIntroSeen(this); }
   async loadTap(standUid: number, slot: number, drink: DrinkId, qty: number): Promise<boolean> { return tavernApi.loadTap(this, standUid, slot, drink, qty); }
   async unloadTap(standUid: number, slot: number, qty: number | 'all'): Promise<boolean> { return tavernApi.unloadTap(this, standUid, slot, qty); }

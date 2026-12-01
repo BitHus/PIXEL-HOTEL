@@ -1,0 +1,358 @@
+[
+  {
+    "id": "renown_tally_board",
+    "name": "Regulars' tally board",
+    "category": "shop_furniture",
+    "theme": "tavern",
+    "placeIn": "shop",
+    "appeal": 3,
+    "w": 40,
+    "d": 4,
+    "height": 42,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": false,
+    "wall": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 40,
+    "rank": "rare",
+    "inCatalog": false,
+    "art": {
+      "boxes": [
+        {
+          "dx": -18,
+          "dy": 0,
+          "w": 36,
+          "d": 2,
+          "z": 12,
+          "h": 28,
+          "color": 5
+        },
+        {
+          "dx": -15,
+          "dy": 0,
+          "w": 30,
+          "d": 0,
+          "z": 15,
+          "h": 22,
+          "color": 3
+        },
+        {
+          "dx": -12,
+          "dy": 0,
+          "w": 2,
+          "d": 0,
+          "z": 20,
+          "h": 12,
+          "color": 6
+        },
+        {
+          "dx": -8,
+          "dy": 0,
+          "w": 2,
+          "d": 0,
+          "z": 20,
+          "h": 12,
+          "color": 6
+        },
+        {
+          "dx": -4,
+          "dy": 0,
+          "w": 2,
+          "d": 0,
+          "z": 20,
+          "h": 12,
+          "color": 6
+        },
+        {
+          "dx": 4,
+          "dy": 0,
+          "w": 2,
+          "d": 0,
+          "z": 20,
+          "h": 12,
+          "color": 6
+        }
+      ]
+    },
+    "icon": {
+      "shape": "sign",
+      "colors": [
+        "sand",
+        "outline"
+      ]
+    }
+  },
+  {
+    "id": "renown_swing_sign",
+    "name": "Swinging tavern sign",
+    "category": "shop_furniture",
+    "theme": "tavern",
+    "placeIn": "shop",
+    "appeal": 4,
+    "w": 40,
+    "d": 4,
+    "height": 46,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": false,
+    "wall": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 60,
+    "rank": "rare",
+    "inCatalog": false,
+    "art": {
+      "boxes": [
+        {
+          "dx": -18,
+          "dy": 0,
+          "w": 36,
+          "d": 3,
+          "z": 40,
+          "h": 3,
+          "color": 6
+        },
+        {
+          "dx": -14,
+          "dy": 0,
+          "w": 2,
+          "d": 1,
+          "z": 34,
+          "h": 6,
+          "color": 6
+        },
+        {
+          "dx": 12,
+          "dy": 0,
+          "w": 2,
+          "d": 1,
+          "z": 34,
+          "h": 6,
+          "color": 6
+        },
+        {
+          "dx": -16,
+          "dy": 0,
+          "w": 32,
+          "d": 2,
+          "z": 12,
+          "h": 22,
+          "color": 7
+        },
+        {
+          "dx": -6,
+          "dy": 0,
+          "w": 12,
+          "d": 0,
+          "z": 17,
+          "h": 12,
+          "color": 10
+        }
+      ]
+    },
+    "icon": {
+      "shape": "sign",
+      "colors": [
+        "crimson",
+        "gold"
+      ]
+    }
+  },
+  {
+    "id": "renown_copper_still",
+    "name": "Copper showpiece still",
+    "category": "shop_furniture",
+    "theme": "tavern",
+    "placeIn": "shop",
+    "appeal": 5,
+    "w": 64,
+    "d": 32,
+    "height": 76,
+    "blocks": true,
+    "sittable": false,
+    "surface": false,
+    "onSurface": false,
+    "wall": false,
+    "facings": [
+      "down",
+      "right",
+      "up",
+      "left"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 120,
+    "rank": "ultra_rare",
+    "inCatalog": false,
+    "art": {
+      "boxes": [
+        {
+          "dx": -28,
+          "dy": -2,
+          "w": 26,
+          "d": 26,
+          "z": 0,
+          "h": 30,
+          "color": 9
+        },
+        {
+          "dx": -24,
+          "dy": -6,
+          "w": 18,
+          "d": 18,
+          "z": 30,
+          "h": 14,
+          "color": 9
+        },
+        {
+          "dx": -17,
+          "dy": -12,
+          "w": 4,
+          "d": 4,
+          "z": 44,
+          "h": 16,
+          "color": 0
+        },
+        {
+          "dx": -13,
+          "dy": -12,
+          "w": 28,
+          "d": 4,
+          "z": 54,
+          "h": 4,
+          "color": 0
+        },
+        {
+          "dx": 6,
+          "dy": -2,
+          "w": 22,
+          "d": 22,
+          "z": 0,
+          "h": 34,
+          "color": 5
+        },
+        {
+          "dx": 6,
+          "dy": -2,
+          "w": 22,
+          "d": 0,
+          "z": 10,
+          "h": 3,
+          "color": 6
+        }
+      ]
+    },
+    "icon": {
+      "shape": "barrel",
+      "colors": [
+        "orange",
+        "walnut"
+      ]
+    }
+  },
+  {
+    "id": "renown_gilded_cask",
+    "name": "Gilded landmark cask",
+    "category": "shop_furniture",
+    "theme": "tavern",
+    "placeIn": "shop",
+    "appeal": 6,
+    "w": 64,
+    "d": 32,
+    "height": 72,
+    "blocks": true,
+    "sittable": false,
+    "surface": false,
+    "onSurface": false,
+    "wall": false,
+    "facings": [
+      "down",
+      "right",
+      "up",
+      "left"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 250,
+    "rank": "legendary",
+    "inCatalog": false,
+    "art": {
+      "boxes": [
+        {
+          "dx": -30,
+          "dy": -2,
+          "w": 60,
+          "d": 28,
+          "z": 0,
+          "h": 8,
+          "color": 5
+        },
+        {
+          "dx": -26,
+          "dy": -4,
+          "w": 52,
+          "d": 24,
+          "z": 8,
+          "h": 36,
+          "color": 4
+        },
+        {
+          "dx": -26,
+          "dy": -4,
+          "w": 52,
+          "d": 0,
+          "z": 12,
+          "h": 3,
+          "color": 10
+        },
+        {
+          "dx": -26,
+          "dy": -4,
+          "w": 52,
+          "d": 0,
+          "z": 36,
+          "h": 3,
+          "color": 10
+        },
+        {
+          "dx": -4,
+          "dy": -4,
+          "w": 8,
+          "d": 0,
+          "z": 20,
+          "h": 8,
+          "color": 6
+        }
+      ]
+    },
+    "icon": {
+      "shape": "barrel",
+      "colors": [
+        "gold",
+        "oak"
+      ]
+    }
+  }
+]

@@ -21,7 +21,8 @@ import { moveKitchenAbove } from './kitchenAbove.ts';
 import { applyChange, type Change } from './ledger.ts';
 import { migrateSkillsV2 } from './skills.ts';
 import { addFoodStash } from './stashMigration.ts';
-import type { LootRef, Player } from './types.ts';
+import { backfillRenown } from './renown.ts';
+import type { LedgerReason, LootRef, Player } from './types.ts';
 import type { GameState } from './gameState.ts';
 
 export interface SaveFile {
@@ -390,6 +391,16 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
     if (!isObject(state) || !isObject(state.tavern)) return state;
     const { night: _drop, ...tavern } = state.tavern;
     return { ...state, tavern: { ...tavern, nightRestUntil: 0 } };
+  },
+  // 48 -> 49 (K1 slice 4 THE RENOWN LADDER, owner 30 Nov Q4): TavernState.renown = the renown the history earns (renown.ts backfillRenown:
+  // 10 x past 'tavern' ledger entries, live + folded, at most 600) and renownClaimed = [] (reached ranks wait to be collected).
+  48: (state) => {
+    if (!isObject(state) || !isObject(state.tavern)) return state;
+    const ledger = Array.isArray(state.ledger) ? (state.ledger as { reason?: unknown }[]).filter(isObject) : [];
+    const quests = isObject(state.quests) ? state.quests : {};
+    const folded = isObject(quests.folded) ? (quests.folded as Record<string, { n: number }>) : undefined;
+    const renown = backfillRenown(ledger as { reason: LedgerReason }[], folded);
+    return { ...state, tavern: { ...state.tavern, renown, renownClaimed: [] } };
   },
   // 45 -> 46 (ROOM DROPS, owner 30 Nov): rooms keep ground items (Room.drops, roomDrops.ts). Every room starts with none.
   45: (state) => {

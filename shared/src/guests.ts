@@ -87,6 +87,7 @@ import {
 import { orderHouseBonus } from './houseBonus.ts';
 import { endNight, lastRound, nightInterval, stepNight } from './tavernNight.ts';
 import { seatGems } from './seatComfort.ts';
+import { addRenown, orderRenownBonus, rankSeats, renownFor } from './renown.ts';
 import type { FurnitureItem, MaterialId, Point, Reaction, Rng } from './types.ts';
 
 /** The world a tavern step needs. */
@@ -237,7 +238,9 @@ export function deliverOrder(state: GameState, rng: Rng, guestId: number): { sta
   const perfect = hold.perfect === true;
   const order = guest.order ? { ...guest.order, coins: guest.order.coins + tip, ...(tip > 0 ? { tip } : {}), ...(perfect ? { perfect: true } : {}) } : null;
   const eating: Guest = { ...guest, order, phase: 'eat', waitMs: between(rng, GUEST_EAT_MIN_MS, GUEST_EAT_MAX_MS), sipInMs: between(rng, GUEST_SIP_MIN_MS, GUEST_SIP_MAX_MS) };
-  const served = withTavern(state, { tray: taken.tray, guests: state.tavern.guests.map((g) => (g.id === guest.id ? eating : g)) });
+  const served0 = withTavern(state, { tray: taken.tray, guests: state.tavern.guests.map((g) => (g.id === guest.id ? eating : g)) });
+  // K1 slice 4: every guest served gives renown.
+  const served = { ...served0, tavern: addRenown(served0.tavern, renownFor(guest.order, perfect)) };
   // SK-2: xp for every order handed over (a perfect pour adds a little).
   return { state: grantXp(served, { t: 'order', perfect: hold.perfect === true }, 0), guestId: guest.id, item: hold.item, perfect: hold.perfect === true, tip };
 }
@@ -252,8 +255,11 @@ export function deliverOrder(state: GameState, rng: Rng, guestId: number): { sta
  */
 export function makeOrder(o: MenuOffer, offered: readonly MenuOffer[], seatGemsNow: number): GuestOrder {
   const coins = coinsFor(o.id, o.price);
-  const h = orderHouseBonus(offered.map((x) => x.id), o.id, o.price, seatGemsNow);
-  return h.total > 0 ? { item: o.id, price: o.price, coins: coins + h.total, extra: { menu: h.menu, seat: h.seat } } : { item: o.id, price: o.price, coins };
+  const ids = offered.map((x) => x.id);
+  const h = orderHouseBonus(ids, o.id, o.price, seatGemsNow);
+  const r = orderRenownBonus(ids, o.id, seatGemsNow);
+  const base: GuestOrder = h.total > 0 ? { item: o.id, price: o.price, coins: coins + h.total, extra: { menu: h.menu, seat: h.seat } } : { item: o.id, price: o.price, coins };
+  return r > 0 ? { ...base, renown: r } : base;
 }
 
 /** The comfort gems of seats for one step (cached per seat key; seatComfort.ts). */
@@ -304,7 +310,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
     const barOn = w.barGuests ?? BAR_GUESTS_ENABLED;
     const spots = barOn ? freeBarSpots(barSpots(w.items, w.room, g), here, s.tavern.mess) : [];
     // K1 slice 3: the last round of a night: no new groups.
-    let n = s.tavern.closed === true || lastRound(s.tavern) ? 0 : Math.min(rollGroupSize(rng), Math.min(guestMaxOf(bonusesOf(s.player)), seats.length + spots.length) - here.length);
+    let n = s.tavern.closed === true || lastRound(s.tavern) ? 0 : Math.min(rollGroupSize(rng), Math.min(guestMaxOf(bonusesOf(s.player), rankSeats(s.tavern.renown)), seats.length + spots.length) - here.length);
     // Away: only while fewer than AWAY_ORDERS_MAX sit (or will sit) with an open order.
     if (!w.playerHere) n = Math.min(n, awayOrdersMaxOf(bonusesOf(s.player)) - here.filter((c) => c.phase !== 'eat' && c.phase !== 'leave').length);
     const freeSeats = n > 0 ? reachable(g, door, freeTavernSeats(s.tavern, seats, w.seatsTaken)) : [];
@@ -557,7 +563,7 @@ export function catchUpTavern(state: GameState, w: TavernWorld, at: number, rng:
   const gap = Math.max(0, at - state.tavern.updatedAt);
   const span = state.tavern.closed === true ? 0 : Math.min(gap, offlineMaxMsOf(bonusesOf(state.player))); // OA-14: closed = nobody came while away
   const interval = guestIntervalScaled(guestIntervalMs(tavernAppeal(w.room, w.items, w.attached, bonusesOf(state.player))), bonusesOf(state.player));
-  const cap = Math.min(guestMaxOf(bonusesOf(state.player)), seats.length);
+  const cap = Math.min(guestMaxOf(bonusesOf(state.player), rankSeats(state.tavern.renown)), seats.length);
   const g = npcGrid(w.grid, guestZones(w.items, w.room));
   const usable = reachable(g, doorPoint(w.room), seats);
   const comfortOf = comfortGemsOf(w, bonusesOf(state.player));
