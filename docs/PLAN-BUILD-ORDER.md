@@ -273,6 +273,22 @@ AF7 [ ] BACK ITEMS: pack, cape, banner pole, small wings change the silhouette. 
 AF6 [ ] WORN EFFECTS: earned auras and trails as a cosmetic slot, never bought with money. M-L. L-S + L-3D. SAVE bump; owner Q1 first.
 AF12 [ ] LIQUID LOOPS: UV scroll or wobble on water, lava, fountain blocks. M. L-3D. Any time.
 
+## WAVE E-EV: EVENTS + SOCIAL PICKS (research 1 Dec)
+Source: docs/RESEARCH-DEEP-EVENTS-SOCIAL.md (section 4 specs, section 5 calendar; numbers are proposals; sources were search summaries only). Positive only: no streaks, no stakes, no chance prizes. Solo items first; server items wait for 5.1 and a named report reader (owner question 1 there).
+EE1 [ ] WHILE YOU WERE AWAY CARD: warm summary after 20+ min, capped, nothing expires. S-M. L-S + L-3D. Optional lastSeenAt. First.
+EE6 [ ] WEEKLY ROUND-UP: Monday recap on the tavern board + this week's craving. S-M. L-S + L-3D. Merges with D-TR7.
+EE2 [ ] TRAVELLING CALLER: one NPC with a 3-step tavern ask, waits for you, fixed reward. M. L-S + L-3D. With EV1.
+EE7 [ ] LANTERN STAMP BOOK: per-festival page, never expires, kept apart from the ledger. M. SAVE bump. Rides EV1.
+EE3 [ ] POSTCARD: framed picture of your own room, 12 kept on device. S-M. L-3D. No save.
+EE5 [ ] GUEST BOOK: lectern, fixed-line entries from regulars and callers. S. L-S + L-3D.
+EE4 [ ] COURSE PLATES: start/checkpoint/finish plates, best-time ghost, ribbon; skill only. M. After C3/C9 plates.
+EE12 [ ] MODERATION OPS PACK: report reader, ladder, appeals, rules page, helper role later. M. Server. Gate for EE8-EE11; with O6/O7.
+EE8 [ ] FRIENDS BY CODE + fixed gift cards (mutual accept, caps, no decay). M-L. Server. After EE12.
+EE9 [ ] SHOWCASE VOTE + STAFF PICK OF THE WEEK: blind pair votes, plaque, no gem pool. L. Server. After EE12 and 5.3.
+EE10 [ ] OPEN-HOUSE EVENING: host a course or tasting night, no stake, read-only visitors. L. Server. After 5.1, 5.3, O8.
+EE11 [ ] TOWN CASK + CLUB BOARD: tiers for every contributor, carry over. M. Server. After 5.1.
+The 12-month calendar (one line each) is in the research file section 5; owner questions (max 3) in section 7.
+
 ## STANDING RULES (no build; the manager applies them)
 - WHAT IT FEEDS (FB1): every new side activity names its tavern use before it is built (already the MANAGER RULE in ROADMAP); the tester reports the tavern share of a first session (2.15). Hard gate = owner question 46.
 - Do not copy (FA, FB): prize wheels, ad spins, premium wheel, random recycler roll, wager games, decaying ownership, paid lanes, login streaks.
