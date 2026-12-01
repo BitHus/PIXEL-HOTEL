@@ -7,16 +7,16 @@ UPDATE RULE: when you start or finish a worker, edit this file in the same turn.
 ## RUNNING
 PC TODO (owner 1 Dec night): pocketbarrel.com was NOT reachable for the owner. Check the VPS (ssh, nginx, game server, /api/health) and redeploy (server first: docs/OPS.md O1 order). Also in the cloud environment settings (PC only) allow pocketbarrel.com, www.pocketbarrel.com, server.pocketbarrel.com, bithus.github.io (and the game wikis for research) so cloud sessions can check the live site.
 MAX ACCOUNT (owner 1 Dec night; memory max-account-plan). Cloud account, branch ccr-d08412c1-dixcpo. Running now (relaunch what is not merged if the session ends):
-- WHOLE-GAME REVIEW (fable -> docs/REVIEW-WHOLE-GAME.md: today, what works, what could be different, next 20 builds)
+- WHOLE-GAME REVIEW DONE (docs/REVIEW-WHOLE-GAME.md; owner questions 84-88 open: controls per place, start behind your bar, scope 3 deep, money = coins, one world)
 - CODE HEALTH REVIEW (opus planner -> docs/REVIEW-CODE-HEALTH.md: rules, phone perf, tech debt, flaky tests fixes, 12 slices)
 - ONLINE plan DONE (docs/PLAN-ONLINE-3D.md: 3D has no online code yet; slices O1-O9); O1 SAVE-bump safety DONE + merged (409 carries saveVersion, autosync retries after 10 min, deploy.sh server-first + mismatch stop; script only syntax-checked); running: O3 chat filter (opus, shared/net)
 - UI PASS (sonnet: every 3D panel at 360x780 + 1280x800, tidy the bar Menu panel + Settings groups, FIXLIST 'UI PASS 1 Dec')
 - DEEP RESEARCH x5 DONE + merged (RESEARCH-DEEP-*; PLAN-BUILD-ORDER waves D-HB, D-CC, D-PW, D-TR, D-GT; decisions 64-78). NOTE: page fetches were blocked by the network allowlist (wikis, Steam): a re-run with those hosts allowed would add hard numbers.
-- D-TR9 LANTERN EYE needs view (sonnet, client)
+- D-TR9 LANTERN EYE DONE + merged (lantern pill next to the OPEN sign, V key; tavern/lanternEye*.ts)
 - H3 BUILD HELPERS pieces list + align guides (sonnet, client)
 - F1 TAVERN CLAW (opus, shared: claw.ts + SAVE bump)
 - DONE + merged: B2-lite ghost (blocks/ghost3d.ts: stairs shape + facing, own colour, refusal tag, top-block outline, hold-line ghosts)
-- REALM S1 pure core (opus, shared/src/realm/, no save change; PLAN-REALM-B1)
+- REALM S1 DONE + merged (shared/src/realm: grid, terrain gen 1 golden hash d881360c, codec, walk with ledgeStop/noHop, reach, target; voxel page runs on it; NOTES REALM S1). NEXT: S2 (SAVE bump + rules + API) after the claw's SAVE bump lands
 - MINE CAVES slice 1 rules + caveSim baseline (opus, shared/src/dungeon/, no save change; PLAN-MINE-CAVES)
 - WAVE C SPECS DONE (docs/PLAN-WAVE-C.md, two-lane order, decisions 79-83)
 - C2 emotes DONE + merged (game/emotes3d.ts: corner-stack button, T key, 5 emotes + 8 phrases, guests answer)
