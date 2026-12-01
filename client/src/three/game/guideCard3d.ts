@@ -109,6 +109,9 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     dot.hidden = !guideV2HasDoable(state);
     card.classList.toggle('open', open);
     card.classList.toggle('forced', phase === 'forced');
+    // C3: after the forced steps the guide is only the pinned round button (+ the dot); a tap unfolds the card.
+    card.classList.toggle('pinned', phase !== 'forced' && !open);
+    btn.title = `Guide: ${p}% done${dot.hidden ? '' : ', a step is ready'}`;
     skipBtn.hidden = phase !== 'forced';
     skipBtn.title = 'Tap: skip this step. Hold: skip all the first steps.';
     const hintText = bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.hint : cur ? guideV2Hint(cur.id) : '';
@@ -121,7 +124,14 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
         const b = el('button', `g2-step${n.canDoNow ? ' now' : ''}${n.step.id === cur?.id ? ' sel' : ''}`);
         b.type = 'button';
         b.append(el('span', 'g2-step-t', n.step.text), el('span', 'g2-step-s', n.canDoNow ? 'now' : 'later'));
-        b.addEventListener('click', () => h.pick(n.canDoNow ? n.step.id : null));
+        b.addEventListener('click', () => {
+          h.pick(n.canDoNow ? n.step.id : null);
+          if (n.canDoNow) {
+            open = false; // the picked step's mark is in the world: fold the card out of the way
+            hintOn = false;
+            draw();
+          }
+        });
         list.appendChild(b);
       }
     }

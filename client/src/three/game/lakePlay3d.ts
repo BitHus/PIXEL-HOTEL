@@ -20,6 +20,7 @@ import { WATER_Y } from '../outdoors/lakeScene.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { setupCatchShow3d } from './catchShow3d.ts';
 import type { Place3d } from './places3d.ts';
+import { guideEvent } from './guideEvents3d.ts';
 
 const SHAKE_MS = 220;
 const FALL_MS = 520;
@@ -134,6 +135,7 @@ export function setupLake3d(h: Lake3dHooks) {
     const t = trees[i]!;
     t.shake = SHAKE_MS;
     if (r.kind === 'felled') {
+      guideEvent('tree_chopped');
       t.fall = FALL_MS;
       for (const [id, qty] of Object.entries(r.loot ?? {}) as [MaterialId, number][]) {
         const m = getMaterialType(id);

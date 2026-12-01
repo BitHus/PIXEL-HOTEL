@@ -12,6 +12,7 @@ import type { Panels } from '../../ui/panels.ts';
 import { createStashPanel } from '../../ui/stashPanel.ts';
 import { createTapsPanel } from '../../ui/tapsPanel.ts';
 import type { Toast } from '../../ui/toast.ts';
+import { guideEvent } from '../game/guideEvents3d.ts';
 import type { TavernStore } from './tavernStore.ts';
 import { showVarietyLine } from './varietyLine3d.ts';
 
@@ -103,6 +104,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   const stash = createStashPanel(ui, {
     put: (dish) =>
       void api.addToStash(dish as FoodId).then(async (n) => {
+        if (n > 0) guideEvent('dish_stocked');
         toast(n > 0 ? `${n} x ${getMaterialType(dish).name} in the food stash. Guests can order it now.` : 'The food stash has no room for that.');
         await after();
       }),
@@ -134,6 +136,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     const rows = await api.setMenuEntry(id, change);
     if (!rows) return toast('That did not work.');
     menuRows = rows;
+    if (change.price !== undefined) guideEvent('prices_set');
     drawMenu();
   };
   const menu = createMenuPanel(ui, {
