@@ -1,4 +1,5 @@
 PROJECT BRIEF (short form)
+PC 18:00 (owner 3 Dec): start with docs/team/PC-HANDOVER-3DEC.md (auto deploy secrets, deploy, real-phone look, deeper research).
 PINNED (owner 3 Dec, PC TODO, keep on top until done): AUTO DEPLOY to pocketbarrel.com is PREPARED (.github/workflows/deploy-pocketbarrel.yml) but inert: the owner adds 3 GitHub secrets on the PC (docs/OPS.md AUTO DEPLOY, 5 min). Until then pocketbarrel.com lags main: deploy from the PC with tools/deploy.sh. Remove this line when the first workflow run is green.
 CLOUD SESSIONS (claude.ai/code, phone): read docs/team/CLOUD-START.md first: work on a cloud/ branch, never push to main, never deploy.
 

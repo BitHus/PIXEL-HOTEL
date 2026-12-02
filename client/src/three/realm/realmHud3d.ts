@@ -21,7 +21,7 @@ export interface RealmHud3d {
 }
 
 // OWNER PHONE 2 DEC #6: the buttons were word-only grey discs; now an icon (the hotbar tool's action) with a small word under it.
-const ACT_ICON: Record<string, IconName> = { Punch: 'punch', Place: 'stack', Plant: 'sprout' };
+const ACT_ICON: Record<string, IconName> = { Punch: 'punch', Place: 'stack', Plant: 'sprout', Scoop: 'pot', Pour: 'pot' };
 const icon = (name: IconName): SVGSVGElement => {
   const s = pixelIcon(name);
   s.classList.add('rl3d-icon');

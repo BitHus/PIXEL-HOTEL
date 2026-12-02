@@ -96,3 +96,25 @@ body.in-realm3d .g2.ui-panel {
 #ui.inv3d-on .rl3d {
   visibility: hidden;
 }
+
+/* REALM WATER 3D: the bucket in the hotbar's last empty slot (game/inventory3d.ts paintTool). A small water gauge on its bottom edge:
+   an empty outline, filled blue while the bucket carries water. */
+#ui .hotbar-slot.tool-slot {
+  position: relative;
+}
+#ui .hotbar-slot.tool-slot::after {
+  content: '';
+  position: absolute;
+  left: 22%;
+  right: 22%;
+  bottom: 4px;
+  height: 5px;
+  border-radius: 3px;
+  border: 1px solid #c0cbdc;
+  background: rgba(24, 20, 37, 0.55);
+  pointer-events: none;
+}
+#ui .hotbar-slot.tool-slot.tool-full::after {
+  background: #0099db;
+  border-color: #2ce8f5;
+}
