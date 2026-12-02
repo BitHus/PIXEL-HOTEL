@@ -1,0 +1,70 @@
+{
+  "themes": [
+    {
+      "id": "cosy_hearth",
+      "name": "Cosy Hearth",
+      "badge": "Hearth Keeper",
+      "blurb": "A warm corner with a fire, a rug and a soft seat.",
+      "needs": [
+        { "label": "a fireplace or oven", "anyOf": ["stone_fireplace", "brick_oven"], "count": 1 },
+        { "label": "a rug", "anyOf": ["rug", "thatch_rug", "swirl_rug", "shop_rug"], "count": 1 },
+        { "label": "a soft seat", "anyOf": ["sofa", "jelly_settle", "sweetheart_settle", "bench"], "count": 1 },
+        { "label": "a warm lamp", "anyOf": ["lamp", "glass_lamp", "ember_lamp", "twin_lanterns"], "count": 2 },
+        { "label": "a plant", "anyOf": ["plant", "stone_planter"], "count": 1 }
+      ]
+    },
+    {
+      "id": "hunters_lodge",
+      "name": "Hunter's Lodge",
+      "badge": "Lodge Master",
+      "blurb": "Trophies on the wall, barrels and rough benches.",
+      "needs": [
+        { "label": "a trophy", "anyOf": ["skull_trophy", "mounted_fish"], "count": 1 },
+        { "label": "a barrel", "anyOf": ["barrel", "farm_barrel"], "count": 2 },
+        { "label": "a bench", "anyOf": ["bench", "plank_bench", "vine_bench", "driftwood_bench"], "count": 1 },
+        { "label": "a wall torch or lantern", "anyOf": ["wall_torch", "brass_wall_lantern"], "count": 1 },
+        { "label": "a table", "anyOf": ["table", "plank_table", "long_table"], "count": 1 }
+      ]
+    },
+    {
+      "id": "garden_nook",
+      "name": "Garden Nook",
+      "badge": "Green Thumb",
+      "blurb": "Plants, a bench and a lantern post.",
+      "needs": [
+        { "label": "a plant", "anyOf": ["plant", "stone_planter"], "count": 3 },
+        { "label": "a bench", "anyOf": ["vine_bench", "bench", "plank_bench"], "count": 1 },
+        { "label": "a lantern post", "anyOf": ["lantern_post"], "count": 1 },
+        { "label": "a clay jug", "anyOf": ["clay_jug", "sugarglass_vase"], "count": 1 },
+        { "label": "a straw bale", "anyOf": ["straw_bale"], "count": 1 }
+      ]
+    },
+    {
+      "id": "library",
+      "name": "Library",
+      "badge": "Bookworm",
+      "blurb": "Shelves, a desk and a quiet light.",
+      "needs": [
+        { "label": "a bookshelf", "anyOf": ["bookshelf"], "count": 2 },
+        { "label": "a desk", "anyOf": ["desk", "plank_table"], "count": 1 },
+        { "label": "a reading lamp", "anyOf": ["lamp", "glass_lamp"], "count": 1 },
+        { "label": "a glass cabinet", "anyOf": ["glass_cabinet", "display_case"], "count": 1 },
+        { "label": "a wall clock", "anyOf": ["wall_clock", "wall_mirror"], "count": 1 },
+        { "label": "a rug", "anyOf": ["rug", "thatch_rug"], "count": 1 }
+      ]
+    },
+    {
+      "id": "cellar_cool",
+      "name": "Cellar Cool",
+      "badge": "Keg Warden",
+      "blurb": "Kegs, crates and stone pillars in the cool.",
+      "needs": [
+        { "label": "a keg rack", "anyOf": ["keg_rack"], "count": 1 },
+        { "label": "a barrel", "anyOf": ["barrel", "farm_barrel"], "count": 2 },
+        { "label": "a crate", "anyOf": ["crate"], "count": 2 },
+        { "label": "a stone pillar", "anyOf": ["brick_pillar"], "count": 1 },
+        { "label": "a mug shelf", "anyOf": ["mug_shelf", "shelf"], "count": 1 }
+      ]
+    }
+  ]
+}

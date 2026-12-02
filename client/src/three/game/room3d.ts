@@ -2,6 +2,7 @@
 // comfort stars (hotel), Upgrade with its price (asks first), the floor and wall swatches of your unlocked styles (free, shown at
 // once), Paint cells / Paint soil (build/paint3d.ts), and in the tavern and cellar the Rooms cards (open the tavern or the cellar,
 // build the cellar). Every change is one GameAPI call; the caller redraws the room that comes back. No rules here.
+import { themeLine } from '../../ui/themeLine.ts';
 import { CELLAR_BUILD_COST, CELLAR_RACK_MAX_BY_LEVEL, roomScore, upgradeCost, type FurnitureItem, type GameAPI, type Room } from '@pixel-hotel/shared';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { ROOM_NAMES } from '../../ui/infoPanel.ts';
@@ -84,7 +85,7 @@ export function setupRoom3d(h: Room3dHooks): Room3d {
     const [p, tavern] = await Promise.all([api.getPlayer(), room.kind === 'shop' ? api.getTavern() : Promise.resolve(null)]);
     gems = p.wallet.gems;
     const stars = room.kind === 'hotel' ? roomScore(room, h.items()) : null;
-    panel.refresh(room, gems, p.unlockedStyles, tavern ? tavern.appeal : null, stars, { tavernId: p.shopRoomId, cellarId: p.cellarRoomId, playerLevel: p.level });
+    panel.refresh(room, gems, p.unlockedStyles, tavern ? tavern.appeal : null, stars, { tavernId: p.shopRoomId, cellarId: p.cellarRoomId, playerLevel: p.level }, room.kind === 'hotel' || room.kind === 'shop' ? themeLine(room, h.items()) : null);
   }
 
   panels.add('room', panel.el, () => void draw());

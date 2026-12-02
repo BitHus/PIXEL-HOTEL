@@ -127,6 +127,7 @@ export * from './itemUse.ts';
 export * from './pastimes.ts';
 export * from './pet.ts';
 export * from './roomScore.ts';
+export * from './roomThemes.ts';
 export * from './petWorld.ts';
 export * from './blockTap.ts';
 export * from './workRooms.ts';

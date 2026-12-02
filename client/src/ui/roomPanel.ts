@@ -30,7 +30,7 @@ export interface RoomLinks {
 export interface RoomPanel {
   readonly el: HTMLElement;
   /** `stars` = the hotel's room stars (step 9g-3, shared roomScore), else null. */
-  refresh(room: Room, gold: number, unlocked: readonly string[], appeal: number | null, stars?: RoomStars | null, links?: RoomLinks | null): void;
+  refresh(room: Room, gold: number, unlocked: readonly string[], appeal: number | null, stars?: RoomStars | null, links?: RoomLinks | null, theme?: HTMLElement | null): void;
 }
 
 /** The room's size in build cells (the saved w and h are world pixels). */
@@ -83,7 +83,7 @@ export function createRoomPanel(parent: HTMLElement, hooks: RoomHooks): RoomPane
 
   return {
     el: panel,
-    refresh(room, gold, unlocked, appeal, stars = null, links = null) {
+    refresh(room, gold, unlocked, appeal, stars = null, links = null, theme = null) {
       title.textContent = ROOM_NAMES[room.kind];
       const facts = el('div', 'room-facts inset');
       facts.append(el('div', '', `Level ${room.level} of ${ROOM_MAX_LEVEL}`), el('div', '', sizeText(room)));
@@ -105,6 +105,7 @@ export function createRoomPanel(parent: HTMLElement, hooks: RoomHooks): RoomPane
         facts.append(row);
         facts.append(el('div', 'room-star-tip', `${stars.tip}${stars.toNext !== null ? ` (${stars.toNext} more points for the next star)` : ''}`));
       }
+      if (theme) facts.append(theme); // DH1: the best matching room theme
       // The kitchen (the open annex above the tavern, behind the bar, staff only); its tint shows while you place things.
       const kitchen = kitchenZone(room);
       if (kitchen) facts.append(el('div', '', `Kitchen annex ${kitchen.w / BUILD_CELL} x ${kitchen.h / BUILD_CELL} cells (staff only)`));

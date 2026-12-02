@@ -97,3 +97,8 @@ export const CRAVING_WANT_CHANCE = 0.3;
 export const CRAVING_WEEKS_SHOWN = 3;
 /** balance.ts: the share of sales assumed craved (a third) when the craved things are kept stocked. */
 export const CRAVING_SALE_SHARE_ASSUMED = 1 / 3;
+
+/** DH1 room themes: the most appeal a finished theme adds to the tavern (capped; the balance gates stay green). */
+export const THEME_APPEAL_MAX = 2;
+/** DH1: a theme must be at least this share complete before it adds any appeal. */
+export const THEME_BONUS_MIN_SHARE = 0.5;
