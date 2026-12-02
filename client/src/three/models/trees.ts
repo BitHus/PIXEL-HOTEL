@@ -36,7 +36,7 @@ const LEAF: Record<TreeArtKind, Ramp> = {
   pine: R('pine', 'forest', 'green'),
   birch: R('green', 'lime', 'butter'),
   fruit: R('forest', 'green', 'lime'),
-  giant: R('forest', 'green', 'gold'), // the old giant's crown catches the light in gold: the landmark reads from far away
+  giant: R('pine', 'forest', 'green'), // L6 (3 Dec): deep green like the other crowns (was gold); the landmark reads by its size and a few warm leaves
 };
 const FRUIT: Record<Exclude<TreeFruit, 'none'>, Ramp> = {
   apple: R('crimson', 'red', 'rose'),
@@ -45,6 +45,7 @@ const FRUIT: Record<Exclude<TreeFruit, 'none'>, Ramp> = {
   rowan: R('rust', 'orange', 'gold'),
   blossom: R('orchid', 'rose', 'skin'),
 };
+const WARM_LEAF = R('rust', 'orange', 'butter');
 const CUT = R('oak', 'sand', 'cream'); // the stump's cut face (rings)
 const BIRCH_MARK = R('dusk', 'slate', 'steel');
 const HOLLOW = R('walnut', 'walnut', 'walnut');
@@ -313,6 +314,10 @@ function giant(s: number, blobs: number, detail: boolean): Built {
     parts.push(blob({ w: 0.26, wt: 0.14, h: 0.12, d: 0.26, dt: 0.14, n: 6, x: -0.82, y: 0.06, z: 0.5 }, CAP));
   }
   for (const b of GIANT_CANOPY.slice(0, blobs)) parts.push(blob(sc(b, s), LEAF.giant));
+  if (detail) {
+    // a few warm autumn leaves as highlights on the crown (small, so the crown stays green)
+    for (const [x, y, z] of [[0.55, 2.55, 1.05], [-0.7, 3.2, 0.5], [1.25, 2.3, -0.2]] as const) parts.push(blob(sc({ w: 0.3, h: 0.18, d: 0.28, n: 5, x, y, z }, s), WARM_LEAF));
+  }
   return { parts, swayFrom: 1.6 * s };
 }
 
