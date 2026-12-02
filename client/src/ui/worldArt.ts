@@ -4,7 +4,7 @@
 
 import { PALETTE as P } from '@pixel-hotel/shared';
 
-export type WorldId = 'hotel' | 'shop' | 'farm' | 'lakeside' | 'mine' | 'dungeon';
+export type WorldId = 'realm' | 'hotel' | 'shop' | 'farm' | 'lakeside' | 'mine' | 'dungeon';
 
 export const WORLD_ART_W = 48;
 export const WORLD_ART_H = 30;
@@ -15,6 +15,26 @@ type Draw = (r: (x: number, y: number, w: number, h: number, c: number) => void)
 // 11 butter, 12 lime, 13 green, 14 forest, 15 pine, 16 navy, 17 sky, 18 cyan, 20 silver, 21 steel, 22 slate,
 // 23 dusk, 24 night, 25 ink, 31 tan.
 const SCENES: Record<WorldId, Draw> = {
+  // My realm (B1): blue sky, a stepped block hill with grass tops, dirt and stone below, one little block tower.
+  realm: (r) => {
+    r(0, 0, 48, 30, 17);
+    r(0, 0, 48, 6, 18);
+    r(36, 3, 6, 4, 2); // a cloud
+    r(34, 4, 10, 2, 2);
+    const col = (x: number, top: number): void => {
+      r(x, top, 6, 2, 12); // grass top
+      r(x, top + 2, 6, 1, 13);
+      r(x, top + 3, 6, Math.max(0, 20 - top), 4); // dirt
+      r(x, 23, 6, 7, 21); // stone
+      r(x, 23, 6, 1, 22);
+      r(x + 5, top, 1, 30 - top, 6); // the seam between blocks
+    };
+    [16, 14, 14, 12, 14, 16, 16, 18].forEach((top, i) => col(i * 6, top));
+    r(30, 6, 6, 6, 9); // a placed block tower: brick
+    r(30, 6, 6, 1, 10);
+    r(35, 6, 1, 6, 6);
+    r(31, 9, 4, 1, 7);
+  },
   // A bedroom: back wall with a window, planks, a bed with a red blanket.
   hotel: (r) => {
     r(0, 0, 48, 14, 5);

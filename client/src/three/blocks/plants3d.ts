@@ -131,7 +131,7 @@ function sproutModel(form: PlantForm, l: PlantLook): THREE.Group {
 
 const templates = new Map<string, THREE.Group>();
 
-function plantModel(seed: string, stage: 'sprout' | 'small' | 'full'): THREE.Group {
+export function plantModel(seed: string, stage: 'sprout' | 'small' | 'full'): THREE.Group {
   const key = `${seed}:${stage}`;
   let t = templates.get(key);
   if (!t) {

@@ -8,7 +8,7 @@ import { el } from './dom.ts';
 import { panelShell } from './panelShell.ts';
 import { worldArtUrl } from './worldArt.ts';
 
-export type Place = 'hotel' | 'shop' | 'farm' | 'lakeside' | 'mine' | 'dungeon';
+export type Place = 'realm' | 'hotel' | 'shop' | 'farm' | 'lakeside' | 'mine' | 'dungeon';
 
 export interface PlaceCard {
   place: Place;
@@ -27,6 +27,7 @@ export interface TravelPanel {
 }
 
 const NAMES: Record<Place, string> = {
+  realm: 'My realm',
   hotel: 'Hotel room',
   shop: 'Tavern',
   farm: 'Farm',

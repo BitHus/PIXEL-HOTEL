@@ -1,0 +1,122 @@
+// REALM PLANTS (B1 S3): every plant of realm.plants (keyed by its HOST block "x,y,z") as the room plant model (blocks/plants3d.ts
+// plantModel, three growth stages) standing on the host's top face. Ripe plants bob and glint, a punch on an unripe one shakes it, a
+// harvest pops it. The stage is re-read every second from the API clock. Draws only.
+import * as THREE from 'three';
+import { parseRealmKey, type Plant } from '@pixel-hotel/shared';
+import { ball, cyl, mat } from '../kit.ts';
+import { plantModel } from '../blocks/plants3d.ts';
+import { plantState } from '../blocks/plantLooks.ts';
+
+const RECHECK_MS = 1000;
+const SHAKE_MS = 360;
+const POP_MS = 420;
+const glintGeo = new THREE.OctahedronGeometry(0.06, 0);
+
+interface View {
+  root: THREE.Group;
+  key: string;
+  ripe: boolean;
+  shake: number;
+  glint: THREE.Mesh | null;
+  seed: number;
+}
+
+export class RealmPlants3d {
+  readonly group = new THREE.Group();
+  private readonly views = new Map<string, View>();
+  private plants: Readonly<Record<string, Plant>> = {};
+  private checkedAt = 0;
+  private readonly pops: { mesh: THREE.Group; age: number }[] = [];
+
+  constructor(parent: THREE.Object3D) {
+    this.group.name = 'realmPlants';
+    parent.add(this.group);
+  }
+
+  /** Shows these plants at `now` (the API clock); only changed plants are rebuilt. */
+  set(plants: Readonly<Record<string, Plant>>, now: number): void {
+    this.plants = plants;
+    this.checkedAt = now;
+    for (const [host, plant] of Object.entries(plants)) {
+      const c = parseRealmKey(host);
+      if (!c) continue;
+      const s = plantState(plant, now);
+      const key = `${plant.seed}:${s.stage}:${s.spliced}`;
+      const had = this.views.get(host);
+      if (had?.key === key) continue;
+      if (had) this.group.remove(had.root);
+      const root = new THREE.Group();
+      root.position.set(c.x + 0.5, c.y + 1, c.z + 0.5);
+      root.rotation.y = ((c.x * 7 + c.z * 13) % 8) * 0.4; // a little variety
+      root.add(plantModel(plant.seed, s.stage));
+      if (s.spliced) {
+        cyl(root, 0.012, 0.012, 0.3, 'walnut', 0.24, 0, 0.18, 4);
+        ball(root, 0.045, 'orchid', 0.24, 0.32, 0.18, 0);
+      }
+      let glint: THREE.Mesh | null = null;
+      if (s.ripe) {
+        glint = new THREE.Mesh(glintGeo, mat('butter', 1.6));
+        glint.position.set(0.2, 0.88, 0);
+        root.add(glint);
+      }
+      this.views.set(host, { root, key, ripe: s.ripe, shake: 0, glint, seed: c.x * 3 + c.z });
+      this.group.add(root);
+    }
+    for (const [host, v] of this.views) {
+      if (plants[host]) continue;
+      this.group.remove(v.root);
+      this.views.delete(host);
+    }
+  }
+
+  /** A punch on an unripe plant: it shakes. */
+  shake(host: string): void {
+    const v = this.views.get(host);
+    if (v) v.shake = SHAKE_MS;
+  }
+
+  /** A harvest: the old plant pops up and away (call before set() with the new plants). */
+  harvestFx(host: string): void {
+    const v = this.views.get(host);
+    if (!v) return;
+    const ghost = v.root.clone();
+    this.group.add(ghost);
+    this.pops.push({ mesh: ghost, age: 0 });
+  }
+
+  update(dtS: number, t: number, now: number): void {
+    if (now - this.checkedAt >= RECHECK_MS) this.set(this.plants, now);
+    for (const v of this.views.values()) {
+      const model = v.root.children[0];
+      if (!model) continue;
+      if (v.shake > 0) {
+        v.shake = Math.max(0, v.shake - dtS * 1000);
+        model.rotation.z = Math.sin(v.shake * 0.06) * 0.22 * (v.shake / SHAKE_MS);
+      } else if (v.ripe) {
+        model.position.y = Math.abs(Math.sin(t * 2.6 + v.seed)) * 0.03;
+        model.rotation.z = Math.sin(t * 1.3 + v.seed) * 0.04;
+      } else model.rotation.z = Math.sin(t * 1.1 + v.seed * 0.7) * 0.03;
+      if (v.glint) {
+        v.glint.rotation.y = t * 3;
+        v.glint.scale.setScalar(0.7 + Math.abs(Math.sin(t * 4 + v.seed)) * 0.6);
+      }
+    }
+    for (let i = this.pops.length - 1; i >= 0; i--) {
+      const p = this.pops[i]!;
+      p.age += dtS * 1000;
+      const k = p.age / POP_MS;
+      p.mesh.position.y += dtS * 1.6;
+      p.mesh.scale.setScalar(Math.max(0.01, 1 + k * 0.3 - k * k * 1.3));
+      if (p.age >= POP_MS) {
+        this.group.remove(p.mesh);
+        this.pops.splice(i, 1);
+      }
+    }
+  }
+
+  clear(): void {
+    for (const v of this.views.values()) this.group.remove(v.root);
+    this.views.clear();
+    this.plants = {};
+  }
+}
