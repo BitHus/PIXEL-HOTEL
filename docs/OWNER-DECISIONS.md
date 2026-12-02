@@ -149,3 +149,9 @@ Boundary that stays (CLAUDE.md 13, unchanged): limited pieces are EARNED IN PLAY
 ## L5 (3 Dec, owner): MIDWINTER LIGHTS YES
 Quote: "Ja midwinter lights is leuk."
 Decision: EV3-1 Midwinter Lights runs 15 Dec 2026 - 5 Jan 2027 (docs/RESEARCH-EVENTS-3DEC.md), with the season look ST3-1 + ST3-2 (snow on top faces, lantern light, outside only; indoor light rig untouched). Per L4 it has a few LIMITED pieces (earned in play only, marked "Midwinter Lights 2026", tradeable once trading is live). Behind a kill switch; the square part only if CS1 has landed.
+
+## L6 (3 Dec, owner delegated: "Kies jij maar bij die vragen"), manager's picks
+- Giant tree crown: GREEN (deep green like the other crowns, a few warm highlights); gold stays free for rare/special things later.
+- Lava pit by the realm door: a SAFE ZONE of 12 cells around the realm door/spawn: no lava there in gen 1 (move/fill the pit) and gen 2 (already only at the far vent).
+- Jump / Punch buttons: stay where they are (HUD owner rules: no layout change); the roof fade already cleared the view at spawn. Revisit only if a tester finds a real blocked tap.
+- Midwinter numbers (snow 0.72, 5 serves, 1 bough per tree, cider 10 min / 5 mugs): keep as built; tune after the tester.
