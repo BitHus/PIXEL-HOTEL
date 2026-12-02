@@ -35,7 +35,7 @@ The 3D game is LIVE at pocketbarrel.com (the 2D game is frozen, at /team-2d.html
 
 ## Facts
 - LIVE (the 3D game): https://pocketbarrel.com (and www; server.pocketbarrel.com = game server). VPS 149.245.246.67 (Ubuntu 26.04, 1 CPU, 4 GB), nginx + certbot, SSH as root with the key ~/.ssh/id_ed25519 (password login is off). Deploy: POCKETBARREL_HOST=149.245.246.67 bash tools/deploy.sh [ref] from the repo root.
-- OWNER PERMISSION (17 Nov, durable until changed): push to GitHub main and deploy after every green batch (npm run check exit code 0), as separate commands. Never push or deploy a red state. Never put secrets in the repo. The 3D game replaces the live 2D game once a rough playable version exists (owner 29 Nov).
+- OWNER PERMISSION (17 Nov, durable; 2 Dec: CONTINUOUS, also for future work: integrate, push and deploy every finished job once a green snapshot exists, do not let finished work pile up): push to GitHub main and deploy after every green batch (npm run check exit code 0), as separate commands. Never push or deploy a red state. Never put secrets in the repo. The 3D game replaces the live 2D game once a rough playable version exists (owner 29 Nov).
 - The owner speaks Dutch and English; reply short, in the language the owner uses.
 - Game name PocketBarrel.
 
