@@ -1,5 +1,7 @@
 # PROJECT NEWS (every session and every worker reads the top 30
 2026-12-03 [manager cloud] PC handover for 18:00 ready: docs/team/PC-HANDOVER-3DEC.md (pinned in CLAUDE.md, STATUS, ROADMAP, WORKERS-RESUME).
+
+2026-12-03 [researcher NEXT BUILDS] docs/RESEARCH-NEXT-BUILDS-3DEC.md: dyes+glass, pond stocking, tool sweeps, stalls, nameplates (search was thin: claims tagged s / known / inferred); pointers in ROADMAP CS3, WG8, GP3, ST3, SH.
 2026-12-03 [manager cloud] L6 (owner delegated): giant tree crown green, 12-cell lava-free zone at the realm door, Jump/Punch stay, Midwinter numbers as built.
 2026-12-03 [manager cloud] merged to main: SH2/SH3/SH10, C3 toy blocks, tester 3 Dec fixes, Midwinter Lights (15 Dec - 5 Jan), CS1 castle square (flag off). check 4323 green.
 
