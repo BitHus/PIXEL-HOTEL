@@ -24,10 +24,8 @@ import {
   type GameAPI, type GameState, type Inventory, type ItemsResult, type NavGrid, type PlaceAt, type PlacingSession,
   type Player, type Point, type Rect, type Room, type RoomState, type SitResult,
 } from '@pixel-hotel/shared';
-import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings, ClawAim, ClawOutcome, ClawRefusal, ClawView } from '@pixel-hotel/shared';
-import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom } from '@pixel-hotel/shared';
 import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings, ClawAim, ClawOutcome, ClawRefusal, ClawView, AwaySummary } from '@pixel-hotel/shared';
-import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED } from '@pixel-hotel/shared';
+import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom } from '@pixel-hotel/shared';
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
 import {
   ALL_FAILED_NOTICE, DROPPED_NOTICE, FROM_BACKUP_NOTICE, FROM_OLDER_NOTICE, NEWER_SAVE_NOTICE, SAVE_TROUBLE_NOTICE,
