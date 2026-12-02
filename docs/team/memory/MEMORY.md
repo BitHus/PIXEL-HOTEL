@@ -36,3 +36,4 @@
 - [pixellab 1600 credits](pixellab-1600-credits.md) — Owner 2 Dec: 1600 credits left, manager may spend on icons / full redos
 - [free to change everything](free-to-change-everything.md) — Owner 2 Dec: take anything from all 5 games, replace/change existing elements freely
 - [owner feel 1 Dec](owner-feel-1dec.md) — Owner 1 Dec: not fun yet; world must rotate on touch; ONE consistent joystick; remove light button; UI needs attention
+- [build focus, research on demand](build-focus-research-on-demand.md) — Owner 2 Dec: focus on building; ONE researcher only when really needed
