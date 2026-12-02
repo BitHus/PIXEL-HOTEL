@@ -19,6 +19,7 @@ import { flashScreen, showExitChoice, showResume, showRunResult } from '../../ui
 import type { Toast } from '../../ui/toast.ts';
 import { createCameraRig } from '../core/cameraRig.ts';
 import type { Screen } from '../core/input.ts';
+import { STICK_STEER_REACH, stickScreenPoint, type StickVec } from '../core/moveMode.ts';
 import type { Stage } from '../core/stage.ts';
 import { hex } from '../kit.ts';
 import { RIM_COOL, RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
@@ -135,6 +136,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   const coins: Coin[] = [];
   let press: { kind: 'walk' | 'enemy' | 'chest'; id: number | null; at: Screen } | null = null;
   let steerKey: string | null = null;
+  /** CONTROLS BY PLACE: the screen point the stick steers toward (null = stick let go); the roll follows it. */
+  let stickAim: Screen | null = null;
   let zoomed = false;
   let roomSpeed = me.c.speed;
 
@@ -149,7 +152,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   const screenOf = (v: THREE.Vector3): { x: number; y: number } => rig.toScreen(v);
   /** The roll goes toward the finger / mouse while a walk press steers; else the rule picks (along the walk, away from the foe). */
   const dodgeAim = (): { dx?: number; dy?: number } => {
-    const p = press?.kind === 'walk' ? floorPx(press.at) : null;
+    const p = press?.kind === 'walk' ? floorPx(press.at) : stickAim ? floorPx(stickAim) : null;
     return p ? { dx: p.x - disp.x, dy: p.y - disp.y } : {};
   };
   const avatarAt = (y: number) => () => screenOf(new THREE.Vector3(disp.x / U, y, disp.y / U));
@@ -460,6 +463,21 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       }
       press = null;
       steerKey = null;
+    },
+    /** CONTROLS BY PLACE (main.ts, every frame): the stick steers like a held finger on the floor ahead of the avatar; letting go stops. */
+    stick(v: StickVec): void {
+      const r = run;
+      if (!r || halted || r.status !== 'active') return;
+      if (v.m === 0) {
+        if (stickAim) {
+          stickAim = null;
+          steerKey = null;
+          input({ t: 'click_point', x: r.player.x, y: r.player.y });
+        }
+        return;
+      }
+      stickAim = stickScreenPoint(screenOf(new THREE.Vector3(disp.x / U, 0.3, disp.y / U)), v, STICK_STEER_REACH);
+      steer(stickAim);
     },
     turn: (d: 1 | -1) => rig.turn(d),
     drag: (dx: number) => rig.drag(dx),

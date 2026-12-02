@@ -22,3 +22,29 @@ export function stepToward(run: DungeonRun, seen: ReadonlySet<number>, from: { x
   }
   return null;
 }
+
+/** CONTROLS BY PLACE: the action button's dig target = the first diggable block ahead of the avatar (px position) along `dir` (world px, any length; none = down), within about 1.7 blocks, else null. */
+export function aheadDig(run: DungeonRun, seen: ReadonlySet<number>, from: { x: number; y: number }, dir: { x: number; y: number }): number | null {
+  const l = Math.hypot(dir.x, dir.y);
+  const d = l > 0 ? { x: dir.x / l, y: dir.y / l } : { x: 0, y: 1 };
+  for (const k of [0.7, 1.7]) {
+    const c = Math.floor((from.x + d.x * k * DUNGEON_BLOCK) / DUNGEON_BLOCK);
+    const r = Math.floor((from.y + d.y * k * DUNGEON_BLOCK) / DUNGEON_BLOCK);
+    if (c < 0 || r < 0 || c >= run.map.cols || r >= run.map.rows) continue;
+    const cell = diggableCell(run, r * run.map.cols + c, seen);
+    if (cell !== null) return cell;
+  }
+  // Nothing straight ahead: the neighbour block (4 sides) that points most the way of the stick.
+  const ac = Math.floor(from.x / DUNGEON_BLOCK);
+  const ar = Math.floor(from.y / DUNGEON_BLOCK);
+  const sides: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  sides.sort((a, b) => b[0] * d.x + b[1] * d.y - (a[0] * d.x + a[1] * d.y));
+  for (const [dc, dr] of sides) {
+    const c = ac + dc;
+    const r = ar + dr;
+    if (c < 0 || r < 0 || c >= run.map.cols || r >= run.map.rows) continue;
+    const cell = diggableCell(run, r * run.map.cols + c, seen);
+    if (cell !== null) return cell;
+  }
+  return null;
+}

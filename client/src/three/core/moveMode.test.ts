@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultMode, groundDir, inStickZone, isMoveKey, keysDir, stickOn, tapWalkOn } from './moveMode.ts';
+import { controlsStyle, defaultMode, placeMode, runStickOn, stickScreenPoint, groundDir, inStickZone, isMoveKey, keysDir, stickOn, tapWalkOn } from './moveMode.ts';
 
 describe('moveMode (3D STICK IN ROOMS)', () => {
   it('defaults: phone landscape Joystick, phone portrait and PC Both', () => {
@@ -39,5 +39,31 @@ describe('moveMode (3D STICK IN ROOMS)', () => {
     const g = groundDir(0, -1, 1, 1);
     expect(g.x).toBeLessThan(0);
     expect(g.z).toBeLessThan(0);
+  });
+});
+
+describe('CONTROLS BY PLACE (trial)', () => {
+  it('the style: the flag wins, else the stored choice, else Same everywhere', () => {
+    expect(controlsStyle(null, null)).toBe('same');
+    expect(controlsStyle('place', null)).toBe('place');
+    expect(controlsStyle('same', 'place')).toBe('place');
+    expect(controlsStyle('place', 'same')).toBe('same');
+    expect(controlsStyle(null, 'junk')).toBe('same');
+  });
+
+  it('place x setting -> mode', () => {
+    expect(placeMode('room', 'place', 'joystick')).toBe('tap');
+    expect(placeMode('room', 'place', 'both')).toBe('tap');
+    expect(placeMode('run', 'place', 'tap')).toBe('joystick');
+    expect(placeMode('room', 'same', 'both')).toBe('both');
+    expect(placeMode('room', 'same', 'joystick')).toBe('joystick');
+    expect(placeMode('run', 'same', 'joystick')).toBe('tap');
+    expect(runStickOn('place')).toBe(true);
+    expect(runStickOn('same')).toBe(false);
+  });
+
+  it('a stick vector becomes a screen point a fixed reach away', () => {
+    expect(stickScreenPoint({ x: 100, y: 100 }, { x: 0, y: -0.5 }, 120)).toEqual({ x: 100, y: -20 });
+    expect(stickScreenPoint({ x: 0, y: 0 }, { x: 0, y: 0 }, 50)).toEqual({ x: 0, y: 0 });
   });
 });
