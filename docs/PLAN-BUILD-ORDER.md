@@ -349,6 +349,10 @@ F-TR8 [ ] SQUEAK TABLE: rowdy guest cue and chip, hold to calm, ignoring costs o
 - Do not copy (FA, FB): prize wheels, ad spins, premium wheel, random recycler roll, wager games, decaying ownership, paid lanes, login streaks.
 - Owner homework (optional, not a build item): the play checklists in FIVE-GAPS-A section 6 and FIVE-GAPS-B section 5; FB checklist item 9 (show three moments to someone new) is the most useful.
 
+## WAVE D-HB2: HABBO ROUND 2 DEC (online visits and safety)
+Source: docs/RESEARCH-DEEP-HABBO.md ROUND 2 DEC (search summaries; habbo help pages and habbox blocked). Proposals. Order: H2-2 + H2-3 + H2-5 with O6-O8, H2-1 with O5, H2-4 before TRADE_ENABLED, H2-6 wave 5. No free text, no chance, 13+ rules.
+H2-1 [ ] OWNER ROOM CONTROL (kick, timed ban, list, visit cap). M. server + 3D. H2-2 [ ] HIDE WHERE I AM. S. server. H2-3 [ ] SANCTION LADDER + 'why' card. M. server. H2-4 [ ] TRADE PASS gate. S. shared + server. H2-5 [ ] REPORT FROM THE LINE + new-device check. S-M. 3D + server. H2-6 [ ] EVENT SIGN. M. server.
+
 ## REJECTED OR PARKED (one line why)
 - AU15 PixelLab polish: parked. About 344 generations left by the ledger (not checked live); painter + renders cover it.
 - FB13 Today's specialty: parked. Overlaps weekly cravings and nudges a daily habit.

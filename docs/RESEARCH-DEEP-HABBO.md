@@ -98,3 +98,45 @@ Rares priced in real money; dice furniture and casinos; prize wheels; forced mar
 1. Cogworks (H1): OK with 12 pieces, 16 links per room and a closed vocabulary (no free text, no item or money effects)? Recommend yes.
 2. Hosted evenings (H5): prize only a plaque and badge, never gems or items? Recommend yes.
 3. Staff picks (S2): a person at the studio picks, or no board until a moderator exists? Recommend human picks, later.
+
+## ROUND 2 DEC (2 Dec 2026, auto research round)
+
+Focus: online visits, room rights, safety for 13+, moderation ladder, trading gates, events. Patterns only; every number below is OUR proposal.
+
+### R1. Sources and limits
+- Network: help.habbo.com, habbox.com and habbo.fandom.com did NOT resolve from the session (not in the allowlist; WebFetch failed once per host, then I stopped). docs/research-shots/habbo/ does not exist (no pictures to view). Everything below is from WebSearch result summaries of these pages, not read page text:
+  - Room moderation tools: https://help.habbo.com/hc/en-us/articles/360011512000-Room-moderation-tools
+  - Our moderation system: https://help.habbo.com/hc/en-us/articles/360011620639-Our-moderation-system
+  - Tools to surf safely: https://help.habbo.com/hc/en-us/articles/221642468-What-tools-do-I-have-to-safely-surf-Habbo
+  - Child safety tools: https://help.habbo.com/hc/en-us/articles/360011511820-What-tools-does-Habbo-use-to-ensure-my-child-s-safety
+  - How to report: https://help.habbo.com/hc/en-us/articles/360011619159-How-do-I-report-a-problem
+  - Player-to-player trading: https://help.habbo.com/hc/en-us/articles/4408726781842-Player-to-player-trading-in-Habbo
+  - About scamming: https://help.habbo.com/hc/en-us/articles/360011619259
+  - Origins, giving room rights: https://habbohotelorigins.zendesk.com/hc/en-us/articles/19494503486365-How-do-I-give-rights-to-another-Habbo
+  - Habbox room settings: https://habbox.com/guides/basics/habbo-room-settings ; 2020 moderation guide: https://habbox.com/guides/habbo2020/moderation
+  - Guest room / The Great Mute (fan wiki): https://habbo.fandom.com/wiki/Guest_room , https://habbo.fandom.com/wiki/The_Great_Mute
+
+### R2. Findings (search summaries)
+- ROOM ACCESS: older rooms were Open / Doorbell (visitors ring) / Hidden / Password; the 2020 client simplified to Anyone / Friends and turned doorbell rooms into Friends.
+- ROOM RIGHTS: only the owner grants rights; a rights holder can move furni, open hatches, kick and delete sticky writing. The Rights tab also toggles pets and a whole-room mute; the owner chooses who may mute, kick and ban.
+- KICK vs BAN: a kick lets the person come back (unless full/closed); a ban is per room, 1 hour / 1 day / permanent (group admins only the short ones), with a banned list and unban.
+- ACCOUNT SANCTION LADDER (2020): Alert, 1 h mute, 18 h ban, 7 d, 30 d, then probation.
+- PRIVACY: a Follow Me setting limits who can follow you between rooms; "Nobody" hides your location. A safety lock locks the account on suspicious use.
+- REPORT: report from the chat history window (the line itself is the evidence).
+- TRADING: needs a trading pass (an achievement) first; the other side must accept a request; Habbo help warns of fake-login-page scams. (Lock/confirm steps NOT confirmed for Habbo; our PLAN-TRADE already has lock, 3 s countdown, no look-alike swap.)
+- 2012 Great Mute ended in limited chat behind a safety quiz.
+- Origins (2024): quick launch rooms, looser moderation (RESEARCH-DEEP section 2.8): do not copy.
+
+### R3. Gaps in our plan (PLAN-ONLINE-3D, CLAUDE.md 13, PLAN-TRADE) and ideas
+Our plan has: visit by name, door states closed/open/listed, report + block, mute, chat rate limit, word filter, admin ban. Gaps found:
+1. No OWNER-SIDE room control while a visitor is inside: only the visitor can report/block. Pattern: kick / timed ban / ban list / whole-room mute. Our twist: visits are read-only, so this is small: "Show the door" (kick, back after 10 min), ban 1 h / 1 day / for good, list with unban; no rights for visitors at all (Habbo's rights holders move furni; we stay read-only).
+2. No privacy over PRESENCE: lobby (O7/O8) will show who is where. Pattern: Follow Me "Nobody". Twist: setting "Show where I am: Everyone / Nobody" (default Nobody for the first week of an account), and a visit never shows the visitor's real login name.
+3. Admin sanctions are only ban/unban. Pattern: graduated ladder with a plain reason shown to the player. Twist: data file `shared/data/sanctions.json` (step, length, wording), a player-facing "Why was I muted?" card with the rule text, and a mute that is chat-only (play and cloud save go on).
+4. Trade gate: new accounts can trade at once in our plan. Pattern: trading pass. Twist (no quiz, no chance): trade unlocks after a small set of play deeds (account 3 days old or 2 renown ranks, 1 completed commission, "How trading stays safe" card read once). Pure rule `canTrade(player, nowMs)`; gate lives on the server.
+5. Report UX: a report should be taken FROM a chat line or a visit, not from a form. Twist: long-press a chat line = Report / Mute / Block with the line + 10 lines of context attached (O7 already stores context; this is the UI); a toast says "Thanks, a person will look".
+6. Events: Habbo's Events tab lists rooms whose host pressed an event button. Twist (E/F, wave 5 only): an owner posts ONE preset event sign (Tasting night, Tune night, Open house) for 2 h on the Listed board; no free text, no prize that can be traded (plaque/badge only), capped 1 per day.
+7. Account safety lock (suspicious login = locked, e-mail-less here): twist = a new-device login asks for the password again and shows "last sign-in" in the Account panel; cheap, no e-mail needed.
+8. Visitor cap: owner sets max guests in a visit (2 / 4 / 8), keeps the room calm and the server light.
+
+### R4. Do not copy
+Visitor rights to move furni (theft/grief vector), doorbell with free-text knock, loosened chat filter (Origins), like counts as ranking, quiz as the only chat gate (excludes kids who just want to play).
