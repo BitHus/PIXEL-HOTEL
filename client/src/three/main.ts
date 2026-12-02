@@ -55,6 +55,7 @@ import { setupCatalog3d } from './game/catalog3d.ts';
 import { setupInventory3d, type Inventory3d } from './game/inventory3d.ts';
 import { setupLake3d } from './game/lakePlay3d.ts';
 import { setupPlaces3d } from './game/places3d.ts';
+import { WORLD_MODE_KEY, doorOpensRealm, worldModeOf } from './game/oneWorld.ts';
 import { setupMine3d } from './mine/mine3d.ts';
 import { setupCrypt3d } from './crypt/crypt3d.ts';
 import { setupRealm3d, type Realm3d } from './realm/realm3d.ts';
@@ -391,6 +392,7 @@ async function start(): Promise<void> {
   walletChanged = () => void inventory.refresh();
   await inventory.refresh();
 
+  const worldMode = worldModeOf(new URLSearchParams(location.search).get('world'), storage3d.get(WORLD_MODE_KEY));
   const places = setupPlaces3d({
     api,
     ui,
@@ -399,6 +401,9 @@ async function start(): Promise<void> {
     view,
     me,
     gold: () => gold,
+    // ONE WORLD trial (owner Q88): the tavern's back door opens the realm (flag: ?world=one or Settings > Debug).
+    opensRealm: (kind, doorId) => doorOpensRealm(worldMode, kind, doorId),
+    enterRealm: async () => (realmRef ? realmRef.enter() : false),
     opened: async (state, next) => {
       paint.setRoom(state.room);
       blocks.setRoom(state.room);
@@ -513,8 +518,20 @@ async function start(): Promise<void> {
       await inventory.refresh();
     },
     bagChanged: () => void inventory.refresh(),
+    portal: () => worldMode === 'one',
+    portalUsed: () => void places.backToTavern(),
   });
   realmRef = realm;
+  hud.menu.addSetting(
+    () => `World: ${worldMode === 'one' ? 'One world (trial)' : 'Worlds panel'}`,
+    () => {
+      if (storage3d.get(WORLD_MODE_KEY) === 'one') storage3d.remove(WORLD_MODE_KEY);
+      else storage3d.set(WORLD_MODE_KEY, 'one');
+      hud.toast('Reload the page to switch the world mode.');
+    },
+    'Trial: the tavern back door leads into your realm and a door there leads back (same as ?world=one). Applies after a reload.',
+    'Debug',
+  );
   places.registerRun('realm', { status: 'Build and dig your own land', locked: () => null, go: () => void realm.askEnter(), here: () => realm.active, leave: () => realm.leave() });
   hud.menu.addSetting(
     () => `Quick break: ${quickBreak ? 'on' : 'off'}`,
@@ -565,7 +582,11 @@ async function start(): Promise<void> {
     inTavern: () => view.room.kind === 'shop' && !mine.active && !crypt.active,
     busy: () => tavern.pour.waiting || tavern.store.view.tray.length > 0 || tavern.store.view.serveQueue.length > 0,
     setNight: (on) => stage.setNight(on),
-    openLand: () => panels.show('travel'),
+    // The note's 'See my land' goes straight to the realm (B1 S3); the Worlds panel stays the fallback while a run blocks it.
+    openLand: () => {
+      if (realmRef && !mine.active && !crypt.active) void (places.away() ? Promise.resolve() : realmRef.askEnter());
+      else panels.show('travel');
+    },
   });
   const emotes = setupEmotes3d({
     ui, panels, me, toast: hud.toast,
