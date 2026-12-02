@@ -1,3 +1,14 @@
+# OWNER PHONE SCREENSHOTS 1 Dec (live GitHub Pages build, Android Chrome; shots in docs/art-sheets/ref/phone-1dec/). Owner: 'the UI deserves a lot of attention'
+- [ ] HIGH panels sit LOW and are SHORT: the Catalog / Workshop / Renown / Brewing panels use only the bottom third of the screen, about 40% of the screen above them is empty sky (shots 1, 5, 6, 8, 9). Let a panel use the free height (from under the top bar to above the hotbar) and scroll inside.
+- [ ] HIGH layers overlap: the ORDER CHIP (mug + '2' + patience bar) and the guest CHAT BUBBLE float over open panels and hide titles and numbers ('Renown', '44 / 150 renown', 'Brewing barrel', 'Random Blocks Pack'; shots 5, 6, 9, 1). While a panel is open: hide the chat bubble, move or dim the chips.
+- [ ] HIGH the guide card (first steps) opens ON TOP of an open panel, see-through, text mixes (shot 2). One layer at a time.
+- [ ] HIGH wording: 'Need 72 more COINS' for a pack priced in gems (shot 9); also 'One mug is worth 9 coins' in Brewing (shot 6) and 'coins' elsewhere: the money is GEMS (ECON-1). Sweep client strings.
+- [ ] MED the orange CAN icon in the top bar (between OPEN and the gem pill) is unclear (owner arrows on shot 4): what is it, give it a clear icon + label or remove.
+- [ ] MED right button column (shot 3, arrow): the emoji button looks like a smiley with no meaning, buttons touch the room edge; review the column (Emote, Worlds, Catalog, Build).
+- [ ] MED the serving tray bar with 'Put back' (shot 7, circled) sits over the joystick area and is wide: smaller, one row, above the stick.
+- [ ] MED catalog tab icons are in two stacked rows half hidden behind the chat bubble (shots 1, 8, 9): one clean row.
+- [ ] LOW Hint button on the guide card is a flat beige block that does not match the panel style (shot 2).
+
 ## RUN 3D-5 (tester, 1 Dec): LIVE https://pocketbarrel.com (code = fefe2d0, SAVE 49; later commits are docs only), headless Chromium with GPU, 360x780 touch DPR 2 + 1280x800 mouse, one browser at a time
 New games through the character maker, plus a built v45 save. Real taps, holds, stick and keys; state read via ?e2e. Shortcuts: mine = player level 3 set in the saved state; fishing, pour and fights were steered by reading state. Shots in r3d5-shots/ (p-* phone, d-* desktop; not committed). Console: 0 errors, 0 warnings in every run, except during the redeploy at 06:04:06 (#11). Spec (fails now, 3 of 3): `PB_URL=https://pocketbarrel.com/ npx playwright test --config e2e/run3d5.config.ts`.
 
