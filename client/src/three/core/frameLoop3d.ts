@@ -120,6 +120,7 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     view.world.animate(t);
     view.world.cutaway(g.x, g.z, dt);
     view.cutaway(g);
+    view.fadeBlockers(me.c.root.position, g, now);
     stage.renderer.render(stage.scene, rig.camera);
   });
 }
