@@ -2,6 +2,8 @@
 2026-12-03 [designer ONLINE TEST 2ACC] docs/PLAN-ONLINE-TEST-2ACC.md (ROADMAP I6): shortest safe path to a 2-account test on server.pocketbarrel.com: S0 tester gate + flags, S1 presence (ws, server paths), S2 suite visit (O5), S3 chat + filter/report/mute/rates, S4 server POUCH (server-minted test kinds, own ledger, local saves untouched), S5 real trade (pouch only, one transaction), S6 audit/reverse/kill switch; owner D1-D5. Docs only.
 
 2026-12-03 [cleanup worker P5] E2E CLEANUP: 116 throwaway e2e/_*.mjs scripts -> 52 kept in e2e/tools/ (named without the underscore, libs lib-r3d4/lib-r3d6, furn-ids.json; referenced by NOTES or used by a kept script), 64 deleted (git history). Old -> new list in docs/NOTES.md E2E CLEANUP 3 DEC. Not run in a browser here.
+
+2026-12-03 [coder I4 PHOTO MODE] Menu tile Photo (no HUD button): hides the HUD, 4 framing presets (This view / Wide / Cosy close / Top-down), shutter + close X, 2x PNG with optional "<tavern> · PocketBarrel" card, Save / Share (file share, else download), last 12 on this device (IndexedDB, memory fallback) on a Snapshots page; shared/src/photoMode.ts + client/src/three/photo/. No upload, no SAVE bump.
 2026-12-03 [manager cloud] ROADMAP section IDEAS 3 DEC (owner yes): game I1-I6 (playtest evening, first 10 min, ambient sound, photo mode, weekly small thing, online test plan), process P1-P5 (auto deploy, preview link, weekly picks, screenshot test in CI, e2e cleanup); docs/team/PLAYTEST-WATCHLIST.md + OWNER-WEEKLY-PICKS.md.
 
 2026-12-03 [artist R9] Real bucket icon (empty + water-filled, hotbar gauge) replaces the jar; soft scoop/pour water sounds; rounded 3D mug, plate and waiter tray. Skill icons already real art (99). Sheet docs/art-sheets/icons-r9.png.

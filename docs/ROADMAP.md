@@ -12,7 +12,7 @@ GAME
 - [ ] I1 REAL PLAYTEST EVENING: 2-3 friends play 20 min while the owner watches; watch list docs/team/PLAYTEST-WATCHLIST.md (manager wrote it). Owner.
 - [ ] I2 FIRST 10 MINUTES POLISH: one worker only on letter -> first guest -> first block -> first seed, after tester 3 Dec B. sonnet.
 - [ ] I3 AMBIENT SOUND: tavern murmur, rain/wind outside, fire crackle, coin tick, soft room tones by place; volume in Settings; off with sound off. sonnet. RUNNING.
-- [ ] I4 PHOTO MODE "MY PLACE": Menu tile Photo: hides the HUD, a few framing presets, saves a PNG (download/share sheet), optional caption card with tavern name; a "Snapshots" page in the Book keeps the last 12 locally. No upload until online. sonnet. RUNNING.
+- [x] I4 PHOTO MODE "MY PLACE": Menu tile Photo: hides the HUD, a few framing presets, saves a PNG (download/share sheet), optional caption card with tavern name; a "Snapshots" page in the Book keeps the last 12 locally. No upload until online. DONE 3 Dec (NOTES I4 PHOTO MODE).
 - [ ] I5 WEEKLY SMALL THING: one calm weekly change players can expect (cravings week + market front table + one commission theme), shown on the chalkboard; no countdown pushing buying. Mostly exists (cravings, CS2 front table): tie together after CS2.
 - [~] I6 ONLINE EARLIER: plan to test trading/visiting with 2 accounts step by step on server.pocketbarrel.com. PLAN DONE 3 Dec: docs/PLAN-ONLINE-TEST-2ACC.md (S0 harness + tester gate, S1 presence in one shared space, S2 suite visit read-only (=O5), S3 live chat + safety, S4 SERVER POUCH for a few server-minted kinds, S5 real 2-person trade (pouch only, both confirm, one transaction + ledger), S6 audit / reverse / kill switches; owner D1-D5). Build next: S0.
 PROCESS

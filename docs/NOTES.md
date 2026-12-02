@@ -14513,3 +14513,8 @@ shaftHouse3d.ts builds roof parts (slabs, ridge, gables, king posts, hoist wheel
 
 ## FURNITURE R5 + SH13 FEAST TABLES (artist 3 Dec; no SAVE bump)
 client/src/three/models/chunky5.ts (CHUNKY5_MODELS + CHUNKY5_SURFACES, spread in models.ts after chunky4). Rugs are rb slabs <= 0.08 high, never disc() (it stands up for wall faces; use cy). Feast set: shared/data/furniture/feast.json registered in shared/src/furniture.ts (feast_long_table 4 x 1 surface, feast_long_bench 4 x 1 with 4 seats at dx -48/-16/16/48, dy -16). Look in the real tavern: node e2e/_r5-room.mjs <prefix> (vite on 5391); wall items are placed by scanning y with placeItem until accepted.
+
+## I4 PHOTO MODE "MY PLACE" (3 Dec)
+- Menu tile Photo (icon glass until a camera icon exists). photo/photo3d.ts overlay (body.photo-mode hides every #ui child but the overlay and toasts), photo/photoCapture.ts wraps renderer.render (remembers last scene+camera, swaps in the preset camera while open; a shot re-draws at 2x, long side max 4096, copied to a 2D canvas in the same task, pixel look keeps its low res), photo/photoStore.ts (IndexedDB "pocketbarrel-photos", memory fallback). Pure: shared/src/photoMode.ts (photoPose, photoSize, photoCaption, photoFileName, keepSnapshots) + config PHOTO_*. Caption toggle remembered in localStorage pb3d.photoCaption.
+- Presets are orthographic-only (all rooms, realm, square use it). Test: e2e/_photo.mjs <port> <outDir> [w h].
+- Owner open: PHOTO_WIDE_ZOOM 0.6 / PHOTO_CLOSE_ZOOM 1.7, 2x scale, camera icon art.

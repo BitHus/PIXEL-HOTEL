@@ -10,7 +10,7 @@ import { HUD_ICON, type HudIcon } from './hudIcons.ts';
 import './gameMenu3d.css';
 
 /** The tile order in the grid (a tile added later still lands in its place). */
-const ORDER: readonly HudIcon[] = ['quests', 'skills', 'book', 'packs', 'workshop', 'emotes', 'avatar', 'room', 'commissions', 'midwinter', 'tryNext', 'worlds', 'firstSteps', 'account', 'settings'];
+const ORDER: readonly HudIcon[] = ['quests', 'skills', 'book', 'packs', 'workshop', 'emotes', 'photo', 'avatar', 'room', 'commissions', 'midwinter', 'tryNext', 'worlds', 'firstSteps', 'account', 'settings'];
 
 export type SettingsGroup = 'Controls' | 'Effects' | 'Sound' | 'Account' | 'Debug';
 const GROUPS: readonly SettingsGroup[] = ['Controls', 'Effects', 'Sound', 'Account', 'Debug'];
