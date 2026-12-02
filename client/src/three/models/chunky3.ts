@@ -17,7 +17,7 @@ function shine(p: THREE.Object3D, x: number, y: number, z: number, s = 0.05): vo
 
 /** A mid-poly ball (80 triangles) for the many sweets on a shelf. */
 function mid(p: THREE.Object3D, r: number, c: THREE.Material, x: number, y: number, z: number): THREE.Mesh {
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 5), c);
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 7, 4), c);
   mesh.position.set(x, y, z);
   p.add(mesh);
   return mesh;
@@ -89,13 +89,13 @@ function bonbonShelf(g: THREE.Group, w: number): void {
         for (const s of [-1, 1]) { const t = cy(g, 0.02, 0.08, 0.1, gloss(c), 0, 0, 0, 6); t.rotation.z = (s * Math.PI) / 2; t.position.set(x + s * 0.17, y + 0.16, 0); }
       } else {
         // A gumdrop.
-        cy(g, 0.09, 0.14, 0.2, gloss(c), x, y, 0, 10);
+        cy(g, 0.09, 0.14, 0.2, gloss(c), x, y, 0, 8);
         mid(g, 0.09, gloss(c), x, y + 0.2, 0).scale.y = 0.7;
       }
-      dot(g, 0.03, mat('white', 0.9), x - 0.05, y + 0.25, 0.09);
+      if (i % 2 === 0) dot(g, 0.03, mat('white', 0.9), x - 0.05, y + 0.25, 0.09);
     }
   }
-  for (let i = 0; i < 5; i++) mid(g, 0.13, gloss(i % 2 ? 'rose' : 'white'), -W * 0.38 + (i * W * 0.76) / 4, H + 0.12, -0.02).scale.y = 0.8;
+  for (let i = 0; i < 4; i++) mid(g, 0.15, gloss(i % 2 ? 'rose' : 'white'), -W * 0.36 + (i * W * 0.72) / 3, H + 0.12, -0.02).scale.y = 0.8;
   shine(g, -W * 0.4, H + 0.04, 0.22, 0.05);
 }
 
