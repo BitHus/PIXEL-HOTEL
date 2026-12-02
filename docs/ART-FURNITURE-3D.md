@@ -49,9 +49,12 @@ Also: the tap gauges (tavern/barLooks3d.ts) are round tubes, the two barrels by 
 4. bonbon_shelf 2744 triangles. renown_gilded_cask reads dark at night away from a light.
 5. Pieces never rebuilt: the older home / hotel / outdoor builds not in rounds 1 to 3 (see the audit sheet), lollipop_lamp, jelly_settle, glazed_table (already puffy), vault_chest, gold_stack.
 
-## Round 4 (asked 2 Dec, NOT STARTED: stopped at the usage limit, no code changed)
-Findings for whoever picks it up:
-- realm/realmLooks.ts kindColors: the gen 2 terrain kinds t:sand, t:path, t:tilled, t:moss, t:heath fall through realmBlockId to the DIRT colours, t:cobble to stone and t:fence to planks (shared/src/realm/kinds.ts TERRAIN_ALIAS), so sand, paths and moss all look like dirt. Fix = a colour entry per kind in kindColors before the alias lookup (colour data only).
-- Grass top is mix(lime, cream, 0.22): close to the lime highlight of the oak and birch crowns (models/trees.ts LEAF). Proposal: mix(mix(lime, green, 0.22), butter, 0.14) so crowns (green mid, forest shade) stand off it; warm paths = mix(sand, tan); sand = mix(sand, cream).
-- Giant tree crown: LEAF.giant is forest / green / GOLD. Gold reads as a landmark but breaks the green family; a side-by-side with forest / green / lime was asked for and is not made.
-- Still open from round 4: bonbon_shelf under 2500 triangles, gilded cask lighter at night, the never-rebuilt older builds, why placeItem refuses wall items in e2e/_furn-room.mjs, sheet furniture-r4.png with a homestead composite.
+## Round 4 (2 Dec, sheet docs/art-sheets/furniture-r4.png; models/chunky4.ts CHUNKY4_MODELS + realm/realmLooks.ts + chunky3.ts bonbon_shelf)
+DONE:
+- Realm colours (realmLooks.ts): gen 2 kinds t:sand (pale), t:path (warm tan), t:tilled (dark rich soil), t:moss (green over grey stone), t:heath (dusty plum-brown), t:cobble (light cool stone) each have their own entry (GEN2_COLORS, before the alias lookup; t:fence stays planks). Grass top = mix(mix(lime, green, 0.22), butter, 0.14 + lift): warmer and less lime, so the oak / birch crowns (green mid, lime lights) stand off it. Gen 2 stays flag off, so the sheet shows the legacy island only; the gen 2 kinds are colour data, not seen in game yet.
+- 14 never-rebuilt pieces now chunky (chunky4.ts): the 8 wall pieces banner, kings_banner (tapered cloth with a pointed tail, fat pole, border, emblem), brass_wall_lantern, mounted_fish, bat_wing_fan, fishing_net, iron_chandelier, pearl_chandelier; and lollipop_lamp, gumball_chair (seat top unchanged), skull_trophy, stone_planter, straw_bale, mimic_chest. Ids, footprints, fire() spots unchanged; all under 1800 triangles.
+- bonbon_shelf 2744 -> 2064 triangles (under the 2500 budget).
+OPEN:
+1. Giant tree crown gold vs green: OWNER question, untouched (LEAF.giant).
+2. Seen only in the dev gallery: the 8 wall pieces are not seen on a real wall in game (e2e/_furn-room.mjs still cannot place wall items); gen 2 terrain colours not seen in a gen 2 realm.
+3. Still old builds: stone_fireplace, brick_pillar, window_curtains, jelly_settle, sweetheart_settle, glazed_table, table_for_two, swirl_rug, rugs, runners, coins / gold_stack / vault_chest (rebuilt in R3 gold.ts, check), claw_cabinet, shop_rug, thatch_rug. renown_gilded_cask still reads dark at night away from a light.

@@ -18,11 +18,22 @@ export function mix(a: Rgb, b: Rgb, t: number): Rgb {
 
 /** The base kinds: Endesga 32 colours only (shared/palette.ts), softened by mixing two neighbours of a ramp. */
 export const BASE_COLORS: Readonly<Record<number, BlockColors>> = {
-  [R_GRASS]: { top: mix(rgb('lime'), rgb('cream'), 0.12 + REALM_TOY.topLift), side: mix(rgb('oak'), rgb('clay'), 0.35), sideTile: true },
+  [R_GRASS]: { top: mix(mix(rgb('lime'), rgb('green'), 0.22), rgb('butter'), 0.14 + REALM_TOY.topLift), side: mix(rgb('oak'), rgb('clay'), 0.35), sideTile: true },
   [R_DIRT]: { top: mix(rgb('oak'), rgb('sand'), 0.35 + REALM_TOY.topLift), side: mix(rgb('oak'), rgb('clay'), 0.35) },
   [R_STONE]: { top: mix(rgb('steel'), rgb('silver'), 0.25 + REALM_TOY.topLift), side: mix(rgb('steel'), rgb('slate'), 0.4) },
   [R_LAVA]: { top: rgb('orange'), side: rgb('red') },
   [R_BEDROCK]: { top: mix(rgb('slate'), rgb('night'), 0.4), side: mix(rgb('slate'), rgb('night'), 0.55) },
+};
+
+/** Gen 2 terrain kinds (shared/src/realm/kinds.ts TERRAIN_ALIAS used to make them all read as dirt, stone or planks): each its own warm or cool read.
+ * Sand = pale, path = warm tan, tilled = dark rich soil, moss = green over stone grey, heath = dusty plum-brown, cobble = lighter cool stone, fence = planks. */
+const GEN2_COLORS: Readonly<Record<string, BlockColors>> = {
+  't:sand': { top: mix(rgb('sand'), rgb('cream'), 0.3 + REALM_TOY.topLift), side: mix(rgb('sand'), rgb('tan'), 0.45) },
+  't:path': { top: mix(rgb('sand'), rgb('tan'), 0.55 + REALM_TOY.topLift), side: mix(rgb('tan'), rgb('oak'), 0.5) },
+  't:tilled': { top: mix(rgb('walnut'), rgb('oak'), 0.3 + REALM_TOY.topLift), side: mix(rgb('walnut'), rgb('oak'), 0.15) },
+  't:moss': { top: mix(rgb('forest'), rgb('green'), 0.45 + REALM_TOY.topLift), side: mix(rgb('steel'), rgb('slate'), 0.4) },
+  't:heath': { top: mix(rgb('plum'), rgb('tan'), 0.5 + REALM_TOY.topLift), side: mix(rgb('oak'), rgb('walnut'), 0.4) },
+  't:cobble': { top: mix(rgb('silver'), rgb('steel'), 0.4 + REALM_TOY.topLift), side: mix(rgb('steel'), rgb('slate'), 0.2) },
 };
 
 const FALLBACK: BlockColors = BASE_COLORS[R_STONE]!;
@@ -33,7 +44,8 @@ export function kindColors(kind: string): BlockColors {
   let c = byKind.get(kind);
   if (c) return c;
   const id = realmBlockId(kind);
-  if (kind === 't:dirt') c = BASE_COLORS[R_DIRT]!;
+  if (GEN2_COLORS[kind]) c = GEN2_COLORS[kind]!;
+  else if (kind === 't:dirt') c = BASE_COLORS[R_DIRT]!;
   else if (kind === 't:stone') c = BASE_COLORS[R_STONE]!;
   else if (kind === 'grass') c = BASE_COLORS[R_GRASS]!;
   else if (kind === 'lava') c = BASE_COLORS[R_LAVA]!;
