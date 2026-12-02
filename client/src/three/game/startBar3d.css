@@ -1,0 +1,54 @@
+/* START BEHIND YOUR BAR (trial, game/startBar3d.ts): the first-evening chip sits right of the pinned guide button, under the top bar;
+   the "first night" card and the land note reuse the night card's panel (core/hud3d.css .night-card). */
+#ui .sb3-chip.ui-panel {
+  position: absolute;
+  top: calc(56px + env(safe-area-inset-top));
+  left: calc(62px + env(safe-area-inset-left));
+  z-index: 11;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  max-width: calc(100vw - 62px - 12px);
+  padding: 4px 10px;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+#ui .sb3-chip[hidden] { display: none; }
+/* Wider screens: toasts sit top-centre, so the chip goes under the guide button instead of beside it. */
+@media (min-width: 681px) {
+  #ui .sb3-chip.ui-panel {
+    top: calc(108px + env(safe-area-inset-top));
+    left: calc(8px + env(safe-area-inset-left));
+    max-width: 300px;
+  }
+}
+/* The open guide card (hint, next steps) is wider than its button: the chip steps aside. */
+#ui.g2-on:has(.g2.open) .sb3-chip,
+#ui:has(.g2.forced) .sb3-chip { display: none; }
+#ui .sb3-line {
+  min-width: 0;
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 1.25;
+}
+#ui .sb3-count {
+  flex: none;
+  font-family: var(--font);
+  font-size: 12px;
+  color: #fee761;
+  white-space: nowrap;
+}
+#ui .sb3-lead { margin-bottom: 8px; }
+#ui .sb3-note {
+  margin: 4px 0 10px;
+  padding: 10px 12px;
+  border-left: 3px solid #fee761;
+  background: rgba(254, 231, 97, 0.08);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.35;
+}
+#ui .sb3-later { opacity: 0.8; }
+/* The stock tags over the taps float above panels; the card and the note are read in peace. */
+#ui:has(.sb3-card:not([hidden]), .sb3-land:not([hidden])) .service-tags { visibility: hidden; }
