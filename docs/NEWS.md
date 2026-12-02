@@ -1,4 +1,5 @@
 # PROJECT NEWS (every session and every worker reads the top 30
+2026-12-02 [manager cloud] merged: code health 4+5 (figure cache LRU 32 + dispose, saves coalesced 500 ms + flush on hide) and online O4 (public name + visit by name + door states closed/open/listed; server migration 4: PC backs up the DB before deploy). check exit 0 (3602 tests); main pushed.
 2026-12-02 [manager cloud] merged: realm S3+S4 (My realm card in Worlds: walk, punch, place, plant in your own 3D block land, saved; Quick break setting) and mine caves slice 3 (the mine is cave floors now, ore/h within 6% of the old dig). check exit 0 (3577 tests); main pushed.
 
 2026-12-02 [coder CODE HEALTH 4+5] figure cache is now an LRU of 32 looks with ref-counts (refLru.ts; Character.dispose frees skeleton + releases, guests/thumbs/preview call it; geometry disposed on eviction), and tavern-event saves coalesce into one write per SAVE_COALESCE_MS 500 (flush on hide/pagehide/beforeunload/export/import/save()). NOTES CODE HEALTH 4+5.
