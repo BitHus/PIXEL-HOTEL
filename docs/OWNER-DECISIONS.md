@@ -134,3 +134,7 @@ Nog open van eerder: 31-48 (deel G en H; 31, 37, 38 zijn intussen gebouwd zoals 
 
 ## L2 (2 Dec, owner): "what you said is all correct"
 Accepted the manager's opinion: no big walkable map; small hub first (tavern front W2, Travel map H1, Grand Hotel lobby offline with Townsfolk H2-H3), live lobby only after the server owns items + testers; measure phone performance before bigger steps. The detailed OV1-OV9 / O1-O7 questions keep their recommended answers (YES) unless the owner says otherwise.
+
+## L3 (3 Dec, owner): CASTLE SQUARE MARKET
+"Uiteindelijk is het beter om alleen een shop voor bepaalde dingen te hebben, en een npc die zaden verkoopt in een marktje. We moeten uiteindelijk een kasteelplein hebben waar allemaal kraampjes staan, zoals Pixel Worlds en Travellers Rest dat doen."
+Decision: the hub becomes a CASTLE SQUARE with market STALLS run by NPC sellers (seeds, furniture, cloth, tools ...) instead of one big catalog for everything; a shop only for some things. Patterns only (Pixel Worlds shops/NPC stalls, Travellers Rest market), original names and art. Plan: docs/PLAN-CASTLE-SQUARE.md (designer); it fits PLAN-OVERWORLD's small hub (the square is the hub, the Grand Hotel stands on it).
