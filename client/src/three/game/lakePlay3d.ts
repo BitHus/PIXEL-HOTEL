@@ -324,6 +324,22 @@ export function setupLake3d(h: Lake3dHooks) {
     });
   };
 
+  /** REALM WATER 3D: the API already started a cast at realm water (realmFish 'cast'; the avatar stands on the bank): the line flies to
+   * `at` (world, on the water surface) and the session runs with the lake rules (api.fishStart returns the running session). */
+  const castAtWater = (o: { scene: THREE.Object3D; at: { x: number; y: number; z: number } }): void => {
+    const my = beginCast(new THREE.Vector3(o.at.x, o.at.y, o.at.z));
+    inPond = true;
+    if (pondScene !== o.scene) {
+      pondShow?.update(1e9, 0);
+      pondShow = setupCatchShow3d({ scene: o.scene, ui: h.ui, anchor: () => me.c.root.position });
+      pondScene = o.scene;
+    }
+    o.scene.add(fishGroup);
+    const p = me.c.root.position;
+    me.c.face(Math.atan2(o.at.x - p.x, o.at.z - p.z));
+    startSession(my);
+  };
+
   const reelNow = (): ReelView | undefined => {
     if (!curReel) return undefined;
     if (!prevReel) return curReel;
@@ -467,6 +483,8 @@ export function setupLake3d(h: Lake3dHooks) {
       readonly fishing: boolean;
       /** A tap on a pond water column (getCell = R_WATER): walk to the bank, cast with the lake rules. */
       tap(o: PondCast): void;
+      /** REALM WATER 3D: realmFish answered 'cast' (any water body of 6+ columns): throw the line to `at` and run the session. */
+      castAt(o: { scene: THREE.Object3D; at: { x: number; y: number; z: number } }): void;
       /** While a pond line is out a press anywhere is the reel press; true = claimed (the realm must not punch or walk). */
       press(): boolean;
       release(): void;
@@ -481,6 +499,7 @@ export function setupLake3d(h: Lake3dHooks) {
         return inPond && (session !== null || casting);
       },
       tap: (o) => tapPond(o),
+      castAt: (o) => castAtWater(o),
       press() {
         if (!inPond || !session) return false;
         push('press');
