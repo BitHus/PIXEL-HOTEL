@@ -14470,3 +14470,6 @@ Both HUD pills are off: tavernLife3d.ts only calls setupLanternEye3d, and three/
 - Input: Place3d.claims?(ray) (places3d.ts): the router (inputRouter3d roomTap) skips tap forgiveness when the EXACT ray hits a place-owned thing; the square claims its stalls (else Big tap targets re-aimed a counter tap at the bench in front of Plank & Peg).
 - Headless: e2e/_castlesquare.mjs <port> <outdir> (3 sizes: pin, stats, tap Seed Barrow + buy, tap Plank & Peg + buy a chair, back to the tavern, 0 console errors). The test zooms out until the stall is on screen (camera lock).
 - OPEN: CS2 (lines, townsfolk, notice board, hotel door), CS3 other stalls; the benches could get a cheaper model.
+
+## FURNITURE R5 + SH13 FEAST TABLES (artist 3 Dec; no SAVE bump)
+client/src/three/models/chunky5.ts (CHUNKY5_MODELS + CHUNKY5_SURFACES, spread in models.ts after chunky4). Rugs are rb slabs <= 0.08 high, never disc() (it stands up for wall faces; use cy). Feast set: shared/data/furniture/feast.json registered in shared/src/furniture.ts (feast_long_table 4 x 1 surface, feast_long_bench 4 x 1 with 4 seats at dx -48/-16/16/48, dy -16). Look in the real tavern: node e2e/_r5-room.mjs <prefix> (vite on 5391); wall items are placed by scanning y with placeItem until accepted.
