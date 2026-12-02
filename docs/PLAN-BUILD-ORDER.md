@@ -488,6 +488,9 @@ PW14 [ ] ITEM CARD EVERYWHERE: one card from bag, trade, catalog, board, recipe,
 PW15 [ ] NO-PICKUP FLAG FOR OTHERS: bound/noDrop drops stay owner-only with a lock tag. S. L-S. Before online O4.
 PW16 [ ] CAPPED WIRING LITE: lever, lamp/door, repeater, max 12 wires per room, no advantage. M. After block-world S3 and C5.
 
+## WAVE D-GP3 GAMEPLAY LOOPS (research 3 Dec; docs/RESEARCH-GAMEPLAY-3DEC.md; ids GP3-1..14, numbers are proposals)
+GP3-2 make-max [S, L-S+L-3D] first; GP3-1 try-next card [S-M, with PW11/SH10]; GP3-6 chain pitch [S, L-3D, with 2.6]; GP3-4 splice clue ladder [S-M]; GP3-5 tool sweeps [S-M, balance gate]; then GP3-12, GP3-10, GP3-3 (with SH7); later GP3-7, GP3-8, GP3-9, GP3-11, GP3-13; GP3-14 server after 5.4.
+
 ## ECONOMY (owner 2 Dec: "must still be built further"; ROADMAP ECONOMY block EC1-EC15 is the list of record)
 Checked 2 Dec: shared/src/config/economy.ts (GOLD_BUY_ENABLED false, GOLD_PRICE_GEMS 50), shared/src/goldBuy.ts + test, ledger.ts + ledgerFold.ts, packs.ts, trade.ts + config/trade.ts (TRADE_ENABLED false, TRADE_NEW_ACCOUNT_MS 3 days, TRADE_DAILY_MAX 20, TRADE_LEGENDARY_ENABLED false, gap warn 3x / 50), gemStacks.ts + test (GEM_DENOMS 500/100/25/5/1, GEM_STACK_MAX_PIECES 12), balance*.ts (realm, pond, cellar, tavern deep, xp), tools/simulate-economy.ts (mine caves in; no crypt round 2, regulars, On the house, claw, gem stacks yet), client/src/ui/moneyWord.ts. No exchange-furniture or market code yet.
 Lanes: EC2, EC3, EC4, EC11 = L-S (one at a time, balance files); EC12, EC13 = L-3D; EC14 = L-S (gemStacks) then L-3D (fx/gems3d.ts); EC6 = L-S rules + L-ART pieces; EC1, EC5, EC7, EC8, EC9, EC15 = server coder after Q101 (land + toy blocks solo-playable).
