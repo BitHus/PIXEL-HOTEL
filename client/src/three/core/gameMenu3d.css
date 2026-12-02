@@ -213,3 +213,12 @@
 #ui .gm3d {
   max-height: calc(100dvh - var(--hud3d-top-h, 52px) - 8px - 12px - env(safe-area-inset-top));
 }
+/* FIXLIST TESTER 2 DEC EVENING #6: the Back / title / X header stays in view while the popup (or Settings) scrolls. */
+#ui .gm3d-head {
+  position: sticky;
+  top: -10px;
+  z-index: 2;
+  margin: -10px -12px 8px;
+  padding: 10px 12px 4px;
+  background: var(--ui-bg-solid, #262b44);
+}

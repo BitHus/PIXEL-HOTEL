@@ -5,7 +5,7 @@ import { EMOTE_KINDS, EMOTE_LABELS, type EmoteKind } from '@pixel-hotel/shared';
 import { el, iconButton } from './dom.ts';
 import { pixelIcon, type IconName } from './pixelIcons.ts';
 
-const EMOTE_ICONS: Record<EmoteKind, IconName> = { wave: 'smile', dance: 'big_smile', laugh: 'big_smile', cheer: 'heart', sleep: 'frown' };
+const EMOTE_ICONS: Record<EmoteKind, IconName> = { wave: 'smile', dance: 'big_smile', laugh: 'big_smile', cheer: 'heart', sleep: 'shrug' };
 
 export interface EmoteButton {
   readonly button: HTMLButtonElement;

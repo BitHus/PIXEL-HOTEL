@@ -33,6 +33,7 @@ import { CryptMap3d } from './cryptMap3d.ts';
 import { CryptMobs3d } from './cryptMobs3d.ts';
 import { HIT_STOP_S, playSwing, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
 import { approachPoint, RenderClock, TickTrail, TickTrails } from './tickTrail.ts';
+import { moneyWords } from '../../ui/moneyWord.ts';
 
 const U = DUNGEON_BLOCK;
 /** Finger slack for tapping an enemy or a chest (CSS px). */
@@ -434,7 +435,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       if (h.busy?.()) return toast('Finish this run first.');
       const p = await api.getPlayer();
       const free = p.wallet.gems < DUNGEON_KEY_COST;
-      const detail = free ? 'A free run, because you have less than 10 coins. Fight, open chests, bring the loot home.' : 'The key costs 10 coins. Fight, open chests, bring the loot home.';
+      const detail = free ? `A free run, because you have less than 10 ${moneyWords()}. Fight, open chests, bring the loot home.` : `The key costs 10 ${moneyWords()}. Fight, open chests, bring the loot home.`;
       const lunch = createLunchPicker(p.materials, lunchBoxMaxOf(bonusesOf(p)));
       if (!(await confirmBuy(h.ui, { name: 'The crypt', detail, price: free ? null : DUNGEON_KEY_COST, yes: 'Enter', extra: lunch.el }))) return;
       const r = await api.dungeonStart(lunch.chosen() as FoodId[]);

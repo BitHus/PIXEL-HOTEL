@@ -41,6 +41,16 @@
 #ui .welcome-back .welcome-lines { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 #ui .welcome-back .welcome-title,
 #ui .welcome-back .welcome-lead { flex: none; }
+/* FIXLIST TESTER 2 DEC EVENING #2: .catalog-sub is the dark-on-tan colour; on this dark card the lead uses the light text token. */
+#ui .welcome-back .welcome-lead { color: var(--ui-text, #f4e9d0); }
+/* #10: scroll hint = a soft shadow at the edge that still has more lines (CSS scroll shadows, no script). */
+#ui .welcome-back .welcome-lines {
+  background:
+    linear-gradient(var(--ui-bg-solid, #262b44) 30%, rgba(38, 43, 68, 0)) 0 0 / 100% 22px no-repeat local,
+    linear-gradient(rgba(38, 43, 68, 0), var(--ui-bg-solid, #262b44) 70%) 0 100% / 100% 22px no-repeat local,
+    linear-gradient(rgba(0, 0, 0, 0.45), rgba(0, 0, 0, 0)) 0 0 / 100% 10px no-repeat scroll,
+    linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.45)) 0 100% / 100% 10px no-repeat scroll;
+}
 #ui .welcome-back .welcome-ok {
   flex: none;
   background: rgba(24, 20, 37, 0.55);

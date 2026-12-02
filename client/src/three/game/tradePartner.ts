@@ -2,6 +2,7 @@
 // before the server exists. Nothing it "gives" is real: the window never calls applyTrade on the real save (docs/PLAN-TRADE.md slice 1).
 // Pure helpers (tested): the partner's stock, its mirrored offer, and the window's status and warning lines.
 import { lineFacts, valueGap, type TradeLine, type TradeSession } from '@pixel-hotel/shared';
+import { moneyWords } from '../../ui/moneyWord.ts';
 
 /** The pretend partner's id (negative: never a real player). */
 export const TEST_PARTNER_ID = -1;
@@ -82,7 +83,7 @@ export function tradeWarnings(s: TradeSession, me: 0 | 1): string[] {
   const out: string[] = [];
   const g = valueGap(s.sides[me].offer, s.sides[me === 0 ? 1 : 0].offer);
   if (g.gap === 'gift') out.push(s.sides[me].offer.length > 0 ? 'You get nothing back: this is a gift.' : 'They give this for nothing: are you sure it is not a trick?');
-  else if (g.gap === 'big') out.push(`Big value gap: yours is worth ${g.mine} coins, theirs ${g.theirs} coins.`);
+  else if (g.gap === 'big') out.push(`Big value gap: yours is worth ${g.mine} ${moneyWords()}, theirs ${g.theirs} ${moneyWords()}.`);
   const e = s.lastEdit;
   if (e && e.side !== me && s.phase === 'open' && !s.sides[me].locked) out.push('They just changed their offer: check it again.');
   return out;

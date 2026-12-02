@@ -17,6 +17,7 @@ import type { RoomView3d } from '../room/roomView.ts';
 import { setupTavernLife3d } from '../tavern/tavernLife3d.ts';
 import { setupTrade3d } from './trade3d.ts';
 import { setupWelcomeBack3d } from './welcomeBack3d.ts';
+import { moneyWords } from '../../ui/moneyWord.ts';
 
 export interface TavernHud3dHooks {
   api: LocalGameAPI;
@@ -71,7 +72,7 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
   });
   hud.setOpen(tavern.store.view.open);
   // K1 slice 5: the commission board's Menu tile (the board prop by the tavern door opens the same panel).
-  hud.addToMenu('commissions', 'Board', 'Commission board: requests for coins and renown', () => tavern.openCommissions());
+  hud.addToMenu('commissions', 'Board', `Commission board: requests for ${moneyWords()} and renown`, () => tavern.openCommissions());
   // WELCOME BACK CARD (2.4): after a gap of 2 h or more, one warm card of what happened; a line that can open something is a button.
   const welcome = setupWelcomeBack3d({ api, storage, ui, canGo: (g) => g === 'commissions', go: (g) => g === 'commissions' && tavern.openCommissions() });
   // O2 3D CLOUD SAVE: Account tile + autosync on the prefixed 3D storage; nothing without VITE_CLOUD_SAVE=1 + VITE_SERVER_URL.

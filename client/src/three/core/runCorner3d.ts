@@ -6,6 +6,7 @@ import type { DungeonRun } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { pixelIcon } from '../../ui/pixelIcons.ts';
 import { HUD_ICON, type HudIcon } from './hudIcons.ts';
+import { moneyWords } from '../../ui/moneyWord.ts';
 
 export function dockRunButtons(ui: HTMLElement, bar: HTMLElement, place: 'crypt' | 'mine'): HTMLElement {
   const stack = el('div', `side-buttons hud3d-col run3d-corner run3d-${place}`);
@@ -92,7 +93,7 @@ export function oneRunMoney(bar: HTMLElement): (run: DungeonRun) => void {
   return (run) => {
     if (!pill || !text) return;
     text.textContent = String(run.bag.gold + run.bag.gems);
-    pill.title = run.place === 'crypt' ? 'Coins found on this run (half is lost if you die)' : 'Coins found on this run';
-    pill.setAttribute('aria-label', `${text.textContent} coins found on this run`);
+    pill.title = run.place === 'crypt' ? `${moneyWords(true)} found on this run (half is lost if you die)` : `${moneyWords(true)} found on this run`;
+    pill.setAttribute('aria-label', `${text.textContent} ${moneyWords()} found on this run`);
   };
 }

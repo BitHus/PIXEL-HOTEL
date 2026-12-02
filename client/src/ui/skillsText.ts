@@ -1,6 +1,7 @@
 // MG-7 / SK-1: the words of the Skills panel (pure, tested). One line per stat for "what a rank gives", and the reason a node cannot be bought yet.
 
 import type { SkillBranch, SkillEffect, SkillNodeView, SkillsView } from '@pixel-hotel/shared';
+import { moneyWords } from './moneyWord.ts';
 
 export const BRANCH_NAMES: Record<SkillBranch, string> = {
   tavern: 'Tavern', kitchen: 'Kitchen', farm: 'Farm', fishing: 'Fishing', mining: 'Mining', dungeon: 'Dungeon', home: 'Home',
@@ -138,11 +139,11 @@ export function lockText(view: SkillsView, node: SkillNodeView): string {
 /** The respec line: what it costs now. */
 export function respecText(view: SkillsView): string {
   if (view.freeReset) return 'Respec: free (new tree)';
-  return view.respecCost === 0 ? `Respec: free (${view.respecFree} left)` : `Respec: ${view.respecCost} coins`;
+  return view.respecCost === 0 ? `Respec: free (${view.respecFree} left)` : `Respec: ${view.respecCost} ${moneyWords()}`;
 }
 
 /** The unlearn button: '' when the rank cannot be taken back, else "Undo" (free) or "Unlearn (20 gems)". */
 export function unlearnText(node: SkillNodeView): string {
   if (node.rank === 0 || node.unlearn !== null) return '';
-  return node.undo ? 'Undo' : `Unlearn (${node.unlearnCost} coins)`;
+  return node.undo ? 'Undo' : `Unlearn (${node.unlearnCost} ${moneyWords()})`;
 }

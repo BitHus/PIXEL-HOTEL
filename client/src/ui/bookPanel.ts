@@ -32,6 +32,7 @@ import { furnitureIconUrl, materialIconUrl } from './itemIcon.ts';
 import { panelShell, tabBar } from './panelShell.ts';
 import { pixelIcon, type IconName } from './pixelIcons.ts';
 import { rankName, setRank } from './rank.ts';
+import { moneyWords } from './moneyWord.ts';
 
 /** "Best: 45 cm, 1.5 kg" from the fish record (an older save falls back to its biggest size). Display only. */
 function fishBest(p: Player, id: string): string {
@@ -192,7 +193,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       box.append(el('span', 'book-reward-step', `${r.percent}%`));
       if (r.state === 'ready') {
         const b = textButton(String(r.gems), () => claim(tab, r.percent));
-        b.title = `Take ${r.gems} coins`;
+        b.title = `Take ${r.gems} ${moneyWords()}`;
         b.setAttribute('aria-label', b.title);
         b.prepend(pixelIcon('gem'));
         box.appendChild(b);

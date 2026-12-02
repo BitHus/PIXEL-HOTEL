@@ -169,6 +169,16 @@ export function createChatDrawer(h: ChatDrawerHooks): ChatDrawer {
   );
   window.addEventListener('resize', () => d.relayout());
 
+  // FIXLIST TESTER 2 DEC EVENING #3: one thing at a time. A side panel that OPENS closes the chat sheet; a chat sheet opened on top of an
+  // open panel hides that panel (chatDrawer3d.css, `.ch3d-on .panel`) and it comes back when the chat closes.
+  const panelOpen = (): boolean => h.ui.querySelector('.panel:not([hidden]):not(.panel-leaving)') !== null;
+  let hadPanel = panelOpen();
+  new MutationObserver(() => {
+    const now = panelOpen();
+    if (now && !hadPanel && d.isOpen) d.close();
+    hadPanel = now;
+  }).observe(h.ui, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+
   function open(focus = false): void {
     d.open();
     if (focus && d.isOpen) input.focus();

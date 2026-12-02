@@ -66,10 +66,23 @@ export function themeBadge(p: ThemeProgress | null): string | null {
   return p?.complete ? p.theme.badge : null;
 }
 
-/** One line for the Room panel: "Cosy Hearth 60%: needs a rug, 1 more warm lamp". */
+/** "barrel" -> "barrels", "wall torch or lantern" -> "wall torches or lanterns" (each 'or' part is pluralised). */
+export function pluralLabel(noun: string): string {
+  return noun
+    .split(' or ')
+    .map((part) => {
+      if (/(s|x|ch|sh)$/.test(part)) return `${part}es`;
+      if (/[^aeiou]y$/.test(part)) return `${part.slice(0, -1)}ies`;
+      if (/lf$/.test(part)) return `${part.slice(0, -1)}ves`;
+      return `${part}s`;
+    })
+    .join(' or ');
+}
+
+/** One line for the Room panel: "Cosy Hearth 60%: needs a rug, 2 more warm lamps". */
 export function themeSummary(p: ThemeProgress | null): string {
   if (!p) return 'No theme yet: place a fireplace, bookshelf or plants to start one.';
   if (p.complete) return `${p.theme.name} complete: badge ${p.theme.badge}.`;
-  const need = p.missing.slice(0, 3).map((m) => (m.short > 1 ? `${m.short} more ${m.label.replace(/^an? /, '')}` : m.label)).join(', ');
+  const need = p.missing.slice(0, 3).map((m) => (m.short > 1 ? `${m.short} more ${pluralLabel(m.label.replace(/^an? /, ''))}` : m.label)).join(', ');
   return `${p.theme.name} ${Math.round(p.share * 100)}%: needs ${need}.`;
 }

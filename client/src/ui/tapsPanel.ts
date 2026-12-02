@@ -87,7 +87,7 @@ export function createTapsPanel(parent: HTMLElement, hooks: TapsHooks): TapsPane
       const fillBtn = textButton('Fill', () => { picked.delete(key); hooks.load(c.standUid, c.slot, opt.drink, opt.fits); });
       controls.append(step, load, fillBtn);
     } else if (c.mugs < tapCap) {
-      controls.append(el('div', 'catalog-sub', c.mugs === 0 ? 'No brewed drink in your bag. Brew one at a barrel and collect it.' : 'No more of this drink in your bag.'));
+      controls.append(el('div', 'catalog-sub', c.mugs === 0 ? 'No brewed drink in your bag. Brew one at a barrel and collect it.' : 'None left in your bag.'));
     }
     if (c.mugs > 0) {
       controls.append(textButton('Unload 1', () => hooks.unload(c.standUid, c.slot, 1)), textButton('Unload all', () => hooks.unload(c.standUid, c.slot, 'all')));

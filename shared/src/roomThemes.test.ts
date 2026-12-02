@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { THEME_APPEAL_MAX } from './config.ts';
 import { getFurnitureType } from './furniture.ts';
-import { bestTheme, ROOM_THEMES, themeAppealBonus, themeBadge, themeProgress, themeSummary } from './roomThemes.ts';
+import { bestTheme, ROOM_THEMES, themeAppealBonus, themeBadge, themeProgress, themeSummary, pluralLabel } from './roomThemes.ts';
 
 const put = (ids: string[], roomId = 1) => ids.map((typeId) => ({ typeId, roomId }));
 
@@ -40,5 +40,14 @@ describe('room themes', () => {
   it('the summary names what is missing', () => {
     const s = themeSummary(bestTheme(put(['stone_fireplace']), 1));
     expect(s).toContain('needs');
+  });
+});
+
+describe('pluralLabel', () => {
+  it('pluralises the word and each "or" part', () => {
+    expect(pluralLabel('barrel')).toBe('barrels');
+    expect(pluralLabel('wall torch or lantern')).toBe('wall torches or lanterns');
+    expect(pluralLabel('trophy')).toBe('trophies');
+    expect(pluralLabel('mug shelf')).toBe('mug shelves');
   });
 });

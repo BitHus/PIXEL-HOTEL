@@ -36,6 +36,7 @@ import { pixelIcon } from './pixelIcons.ts';
 import { setRank } from './rank.ts';
 import { drawPacks, type PacksData } from './packsView.ts';
 import { stylePreviewUrl } from '../render/styleArt.ts';
+import { moneyWords } from './moneyWord.ts';
 
 export type CatalogTab = 'home' | 'shop' | 'decor' | 'blocks' | 'seeds' | 'clothes' | 'packs';
 
@@ -212,7 +213,7 @@ export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks): Ca
       return;
     }
     if (tab === 'blocks') note.textContent = 'Select a block in the hotbar, tap a free cell to place it, tap a block to punch it. More kinds drop from punching.';
-    if (tab === 'packs') note.textContent = 'Packs cost coins, which you only earn by playing. The odds and everything a pack can give are on its card. Duplicates are possible.';
+    if (tab === 'packs') note.textContent = `Packs cost ${moneyWords()}, which you only earn by playing. The odds and everything a pack can give are on its card. Duplicates are possible.`;
     if (tab === 'seeds') note.textContent = `Plant seeds in the soil of your farm and punch them when grown. The glowcap spore (${getCropType('glowcap').name}) only drops in the dungeon.`;
     if (tab === 'clothes') note.textContent = 'Hats for your avatar: wear them in the Avatar panel. Rarer hats cannot be bought: find them while you play.';
     addCards(tab);

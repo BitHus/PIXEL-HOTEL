@@ -10,6 +10,7 @@ import { gemImg, iconBox, priceTag } from './panelShell.ts';
 import { pixelIconUrl } from './pixelIcons.ts';
 import { rankClassOf, rankName } from './rank.ts';
 import type { MaterialId } from '@pixel-hotel/shared';
+import { moneyText } from './moneyWord.ts';
 
 /** What the cards need to know about the player. */
 export interface PacksData {
@@ -58,7 +59,7 @@ function packCard(pack: PackType, d: PacksData, hooks: PacksHooks): HTMLElement 
   card.appendChild(head);
 
   const short = pack.gemPrice - d.gems;
-  const btn = textButton(short > 0 ? `Need ${short} more coin${short === 1 ? '' : 's'}` : 'Buy and open for', () => hooks.open(pack), 'pack-open primary');
+  const btn = textButton(short > 0 ? `Need ${moneyText(short)} more` : 'Buy and open for', () => hooks.open(pack), 'pack-open primary');
   if (short <= 0) {
     const cost = el('span', 'pack-cost');
     cost.append(gemImg(), el('span', '', String(pack.gemPrice)));

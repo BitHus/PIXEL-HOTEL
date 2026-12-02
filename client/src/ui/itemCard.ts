@@ -7,6 +7,7 @@ import { furnitureIconUrl, gearIconUrl, materialIconUrl } from './itemIcon.ts';
 import { CARD_MAX_LINES, clipLines, itemFacts, itemLinks, type LinkLine } from './itemLinks.ts';
 import { iconBox } from './panelShell.ts';
 import { rarityNameEl } from './rarityName.ts';
+import { moneyWords } from './moneyWord.ts';
 
 /** The picture of any item id (material, furniture or gear piece), or null. */
 export function anyItemIconUrl(id: string): string | null {
@@ -64,7 +65,7 @@ export function buildItemCard(id: string, close: () => void): HTMLElement {
   const url = anyItemIconUrl(id);
   if (url) head.append(iconBox(url, 'confirm-icon'));
   const who = el('div', 'ic-who');
-  const meta = `${RANK_NAMES[f.rank]}${f.value !== null ? `, worth ${f.value} coins` : ''}`;
+  const meta = `${RANK_NAMES[f.rank]}${f.value !== null ? `, worth ${f.value} ${moneyWords()}` : ''}`;
   const name = rarityNameEl(f.name, f.rank, 'div');
   name.classList.add('ic-name');
   who.append(name, el('div', 'ic-meta', meta));

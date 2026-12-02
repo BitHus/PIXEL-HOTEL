@@ -1,5 +1,6 @@
 // K1 slice 3 THE TAVERN NIGHT: the words of the bell and the night card (pure, tested in nightText.test.ts). No rules: the numbers come from the GameAPI.
 import type { NightCard, NightRefusal } from '@pixel-hotel/shared';
+import { moneyWords } from '../../ui/moneyWord.ts';
 
 /** m:ss of a time left. */
 export function clockText(ms: number): string {
@@ -34,14 +35,14 @@ export function bellLine(night: { leftMs: number; lastRound: boolean } | null, r
 export function nightCardRows(card: NightCard, seatName: string | null): [string, string][] {
   const rows: [string, string][] = [
     ['Guests served', String(card.served)],
-    ['Coins', String(card.gems)],
+    [moneyWords(true), String(card.gems)],
     ['of it tips', String(card.tips)],
     ['of it house bonus', String(card.extra)],
     ['Perfect pours', String(card.perfect)],
     ['Renown', `+${card.renown}`],
   ];
   if (card.tokens > 0) rows.push(['Claw tries', `+${card.tokens}`]);
-  if (card.bestSeat) rows.push(['Best seat', `${seatName ?? 'A seat'} (${card.bestSeat.gems} coins)`]);
+  if (card.bestSeat) rows.push(['Best seat', `${seatName ?? 'A seat'} (${card.bestSeat.gems} ${moneyWords()})`]);
   return rows;
 }
 

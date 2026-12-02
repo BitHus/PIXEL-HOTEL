@@ -7,6 +7,7 @@ import { tavernLabel, type RoomKind } from '@pixel-hotel/shared';
 import { el } from './dom.ts';
 import { pixelIcon } from './pixelIcons.ts';
 import { countTween } from './countUp.ts';
+import { moneyWords } from './moneyWord.ts';
 
 export interface InfoPanel {
   /** The top-left column (the hint box goes under the info panel). */
@@ -55,7 +56,7 @@ export function createInfoPanel(parent: HTMLElement): InfoPanel {
   const gemText = el('span', 'cur-num', '0');
   const gems = el('span', 'cur cur-gems');
   gems.append(pixelIcon('gem'), gemText);
-  gems.title = 'Coins: your everyday money, earned by playing';
+  gems.title = `${moneyWords(true)}: your everyday money, earned by playing`;
   gold.append(gems, goldPlate); // ECON-1: gems first (the everyday money); the rare gold shows only once there is some
   goldPlate.hidden = true;
   const goldCount = countTween(goldText, goldPlate);

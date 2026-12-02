@@ -11,6 +11,7 @@ import { el, iconButton, textButton, typing } from './dom.ts';
 import { furnitureIconUrl, gemIconUrl, materialIconUrl } from './itemIcon.ts';
 import { pixelIcon } from './pixelIcons.ts';
 import { confirmBuy } from './confirmBuy.ts';
+import { moneyWords } from './moneyWord.ts';
 
 export interface RunBar {
   readonly el: HTMLElement;
@@ -53,7 +54,7 @@ export function createRunBar(parent: HTMLElement, onPotion: () => void, onEat: (
   const gold = el('div', 'run-gold');
   const goldText = el('span', '', '0');
   gold.append(pixelIcon('coin'), goldText);
-  gold.title = 'Coins found on this run: they become coins at home (half is lost if you die)';
+  gold.title = `${moneyWords(true)} found on this run: they become ${moneyWords()} at home (half is lost if you die)`;
   // The gems picked up on this run (step BG4): shown in the crypt and the mine; kept on Leave, half lost on death in the crypt.
   const gems = el('div', 'run-gold run-gems');
   const gemImg = el('img');
@@ -62,7 +63,7 @@ export function createRunBar(parent: HTMLElement, onPotion: () => void, onEat: (
   gemImg.draggable = false;
   const gemText = el('span', '', '0');
   gems.append(gemImg, gemText);
-  gems.title = 'Coins found on this run (the crypt: half is lost if you die)';
+  gems.title = `${moneyWords(true)} found on this run (the crypt: half is lost if you die)`;
   const potion = iconButton('potion', 'Drink a potion (Q)', onPotion, 'potion-btn');
   const potionCount = el('span', 'btn-badge', '0');
   potion.append(potionCount, el('span', 'key-hint', 'Q'));
@@ -76,13 +77,13 @@ export function createRunBar(parent: HTMLElement, onPotion: () => void, onEat: (
     void confirmBuy(parent, {
       name: 'Leave without the stairs',
       title: 'Abandon run?',
-      detail: 'You leave the crypt now. Like a defeat, you lose half the coins you found on this run (and the bag). Your wallet and xp are safe. To keep everything, walk to the stairs and choose Leave.',
+      detail: 'You leave the crypt now. Like a defeat, you lose half the ${moneyWords()} you found on this run (and the bag). Your wallet and xp are safe. To keep everything, walk to the stairs and choose Leave.',
       price: null,
       noPrice: true,
       yes: 'Abandon',
     }).then((ok) => ok && onAbandon?.());
   }, 'run-leave run-abandon');
-  abandon.title = 'Give up this run: half the run coins are lost';
+  abandon.title = `Give up this run: half the run ${moneyWords()} are lost`;
   abandon.hidden = true;
   const buttons = el('div', 'run-buttons');
   buttons.append(potion, food, leave, abandon);

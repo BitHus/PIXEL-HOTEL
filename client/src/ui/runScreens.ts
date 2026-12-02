@@ -7,6 +7,7 @@ import { getFurnitureType, getMaterialType, type RunBag, type RunResult } from '
 import { el, textButton } from './dom.ts';
 import { gemIconUrl } from './itemIcon.ts';
 import { pixelIcon } from './pixelIcons.ts';
+import { moneyWords } from './moneyWord.ts';
 
 function modal(parent: HTMLElement, title: string, cls = ''): { shade: HTMLElement; box: HTMLElement } {
   const shade = el('div', 'confirm-shade run-shade');
@@ -52,7 +53,7 @@ export function showExitChoice(parent: HTMLElement, o: { floor: number; maxFloor
       shade.remove();
       resolve(a);
     };
-    const bag = o.slots === 0 && o.gold === 0 ? 'Your bag is empty.' : `In your bag: ${o.slots} ${o.slots === 1 ? 'slot' : 'slots'} and ${o.gold} coins (they become coins).`;
+    const bag = o.slots === 0 && o.gold === 0 ? 'Your bag is empty.' : `In your bag: ${o.slots} ${o.slots === 1 ? 'slot' : 'slots'} and ${o.gold} ${moneyWords()} (they become ${moneyWords()}).`;
     box.append(
       el('div', 'panel-info', deeper ? `Floor ${o.floor} of ${o.maxFloors}. Go deeper and your bag stays at risk; leave and it is safe.` : 'Leave the crypt and bring your bag home.'),
       el('div', 'panel-info', bag),
@@ -101,7 +102,7 @@ function list(title: string, bag: RunBag): HTMLElement {
   const lines = bagItems(bag);
   if (bag.gold > 0) {
     const g = el('div', 'away-total');
-    g.append(pixelIcon('coin'), el('span', '', `${bag.gold} coins`));
+    g.append(pixelIcon('coin'), el('span', '', `${bag.gold} ${moneyWords()}`));
     box.append(g);
   }
   if (bag.gems > 0) {
@@ -110,7 +111,7 @@ function list(title: string, bag: RunBag): HTMLElement {
     img.src = gemIconUrl();
     img.alt = '';
     img.draggable = false;
-    g.append(img, el('span', '', `${bag.gems} coins`));
+    g.append(img, el('span', '', `${bag.gems} ${moneyWords()}`));
     box.append(g);
   }
   for (const l of lines) box.append(rankName('div', 'run-line', l.text, l.id));

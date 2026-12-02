@@ -8,6 +8,7 @@ import type { GainPopups } from './gainPopups.ts';
 import { pixelIconUrl } from './pixelIcons.ts';
 import { playPackPop } from './packPop.ts';
 import type { Toast } from './toast.ts';
+import { moneyWords } from './moneyWord.ts';
 
 export interface PackFlowDeps {
   ui: HTMLElement;
@@ -60,7 +61,7 @@ export function createPackFlow(d: PackFlowDeps): { open(pack: PackType): Promise
       try {
         const res = await d.api.openPack(pack.id);
         if (!res) {
-          d.toast('Not enough coins.');
+          d.toast(`Not enough ${moneyWords()}.`);
           return;
         }
         await playPackPop(d.ui, pixelIconUrl('packs'), bestRank(res.finds));

@@ -212,6 +212,11 @@ body.in-crypt3d #ui .ch3d {
     visibility: hidden;
   }
 }
+/* FIXLIST TESTER 2 DEC EVENING #3: the chat sheet and a side panel are never on screen together (chatDrawer3d.ts closes the chat when a panel opens). */
+#ui.ch3d-on .panel:not(.ch3d-body) {
+  visibility: hidden;
+  pointer-events: none;
+}
 /* FIXLIST 2 Dec 3: the guide chip goes under the open chat sheet and under any open side panel (it showed through / clipped them). */
 #ui.ch3d-on .g2.ui-panel,
 #ui:has(.panel:not([hidden]):not(.panel-leaving)) .g2.ui-panel {

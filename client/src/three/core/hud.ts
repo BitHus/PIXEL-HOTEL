@@ -13,6 +13,7 @@ import { createGameMenu, type GameMenu } from './gameMenu3d.ts';
 import { HUD_ICON, type HudIcon } from './hudIcons.ts';
 import { LONG_PRESS_MS } from '@pixel-hotel/shared';
 import { clockText } from '../tavern/nightText.ts';
+import { moneyWords } from '../../ui/moneyWord.ts';
 import './hud3d.css';
 import './toastLane3d.css';
 
@@ -129,7 +130,7 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   const nightChip = el('span', 'hud3d-night');
   nightChip.hidden = true;
   signWrap.append(signBtn, nightChip);
-  const gems = pill('gems', 'Coins: open the catalog', h.catalog, 'hud3d-gems');
+  const gems = pill('gems', `${moneyWords(true)}: open the catalog`, h.catalog, 'hud3d-gems');
   const gold = pill('gold', 'Gold: rare trade money', h.catalog, 'hud3d-goldpill');
   gold.b.hidden = true;
   const menu = createGameMenu(ui, panels);

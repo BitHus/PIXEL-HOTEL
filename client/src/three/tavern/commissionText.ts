@@ -1,6 +1,7 @@
 // K1 slices 5 + 6 (3D): the words of the commission board and the cravings chalkboard. Pure text from what the GameAPI returned
 // (shared/src/commissions.ts, cravings.ts); no rules here.
 import { getMaterialType, rankInfo, type CommissionBoard, type CommissionCard, type CommissionRefusal, type MaterialId, type WeekCravings } from '@pixel-hotel/shared';
+import { moneyWords } from '../../ui/moneyWord.ts';
 
 const nameOf = (id: string): string => getMaterialType(id as MaterialId).name;
 
@@ -13,7 +14,7 @@ export function boardClosedText(fromRank: number): string {
 
 /** "Today: 11 of 25 gems paid, 2 hand-ins left." */
 export function boardDayLine(b: Pick<CommissionBoard, 'cap' | 'paidToday' | 'handInsLeft'>): string {
-  return `Today: ${b.paidToday} of ${b.cap} coins paid, ${b.handInsLeft} hand-in${b.handInsLeft === 1 ? '' : 's'} left.`;
+  return `Today: ${b.paidToday} of ${b.cap} ${moneyWords()} paid, ${b.handInsLeft} hand-in${b.handInsLeft === 1 ? '' : 's'} left.`;
 }
 
 /** "2 x Root ale" */
@@ -23,7 +24,7 @@ export function cardTitle(c: Pick<CommissionCard, 'item' | 'qty'>): string {
 
 /** "Pays 22 gems + 16 renown" */
 export function cardPay(c: Pick<CommissionCard, 'gems' | 'renown'>): string {
-  return `Pays ${c.gems} coins + ${c.renown} renown`;
+  return `Pays ${c.gems} ${moneyWords()} + ${c.renown} renown`;
 }
 
 /** The line under a card: what you hold, or why it waits. */
@@ -54,7 +55,7 @@ export function refusalText(r: CommissionRefusal | null, have?: number, qty?: nu
 
 /** The toast after a hand-in. */
 export function handInToast(gems: number, renown: number): string {
-  return gems > 0 ? `Commission done: +${gems} coins, +${renown} renown.` : 'Nothing could be handed in yet.';
+  return gems > 0 ? `Commission done: +${gems} ${moneyWords()}, +${renown} renown.` : 'Nothing could be handed in yet.';
 }
 
 /** The chalkboard's week label: "This week", "Next week", "In 2 weeks". */
