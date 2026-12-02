@@ -15,6 +15,7 @@ import { grantEarnedHats } from '../hats.ts';
 import type { FoodId, MaterialId } from '../types.ts';
 import { bonusesOf, lunchBoxMaxOf } from '../skillRules.ts';
 import { newCaveRun, newDigRun, newRun, type DungeonRoundId, type DungeonRun } from './run.ts';
+import { leaveNow } from './step.ts';
 
 /** True if the next run is free (the player has less gold than the key costs). */
 export function runIsFree(state: GameState): boolean {
@@ -57,7 +58,7 @@ export function startRun(
 }
 
 /**
- * Starts a mine visit (section 10c, MG-3: the DIG mine, no lantern): free, the potions go along, the visit counter goes up.
+ * Starts a mine visit (section 10c; MINE CAVES slice 3: a cave-floor run, the old dig mine only while MINE_CAVES_ENABLED is off): free, the potions go along, the visit counter goes up.
  * Null below MINE_UNLOCK_LEVEL.
  */
 export function startMine(state: GameState, seed: number): { state: GameState; run: DungeonRun } | null {
@@ -65,7 +66,7 @@ export function startMine(state: GameState, seed: number): { state: GameState; r
   if (p.level < MINE_UNLOCK_LEVEL) return null;
   const visit = p.mineVisits + 1;
   const opts = { seed, xp: p.xp, gear: p.gear, potions: p.potions, skills: bonusesOf(p) };
-  const run = MINE_CAVES_ENABLED ? newCaveRun(opts) : newDigRun(opts); // MINE CAVES: off until slice 3
+  const run = MINE_CAVES_ENABLED ? newCaveRun(opts) : newDigRun(opts); // MINE CAVES: on since slice 3 (kill switch)
   return { state: grantEarnedHats({ ...state, player: { ...p, potions: 0, mineVisits: visit } }), run };
 }
 
@@ -96,4 +97,24 @@ export function finishRun(state: GameState, run: DungeonRun, at: number): GameSt
   for (const type of run.met) seen = addSeen(seen, enemyKey(type), 0, at);
   for (const [type, n] of Object.entries(run.kills)) seen = addSeen(seen, enemyKey(type), n ?? 0, at);
   return grantEarnedHats({ ...banked, player: { ...player, seen, potions: player.potions + run.player.potions } });
+}
+
+/** The toast text when an old dig-mine visit was ended on load (retireDigRun). */
+export const DIG_RUN_RETIRED_NOTICE = 'Your mine visit was ended; everything you carried is kept.';
+
+/** True for a saved OLD dig-mine run still going (no cave flag): the mine is cave floors now (MINE CAVES slice 3). */
+export function isOldDigRun(run: DungeonRun | null): boolean {
+  return run !== null && run.place === 'mine' && run.dig !== undefined && run.dig.cave !== true && (run.status === 'active' || run.status === 'exit_choice');
+}
+
+/**
+ * MINE CAVES slice 3 (docs/PLAN-MINE-CAVES.md R2): an OLD dig-mine visit in progress in a save ends SAFELY on load, like Rope up: the
+ * drops on the floor are swept into the bag, the bag is banked (nothing lost, no half-ore rule), the xp is kept, and the run is gone.
+ * Returns the same state when there is nothing to retire. Pure; `at` stamps the ledger entry.
+ */
+export function retireDigRun(state: GameState, at: number): { state: GameState; retired: boolean } {
+  if (!isOldDigRun(state.run)) return { state, retired: false };
+  const done = leaveNow(state.run!);
+  const banked = finishRun({ ...state, run: null }, done, at);
+  return banked ? { state: { ...banked, run: null }, retired: true } : { state, retired: false };
 }

@@ -3,6 +3,7 @@ import { CAVE_COLS, CAVE_ROWS, LADDER_HINT_NODES, LADDER_HINT_NODES_FIRST, LADDE
 import { seededRng } from '../rng.ts';
 import { caveTellMsOf, chestGlintBlocksOf, digLightPxOf, glintBlocksOf, hazardDamageOf, HOOKED_STATS } from '../skillRules.ts';
 import type { Bonuses } from '../stats.ts';
+import { XP_TABLE } from '../xp.ts';
 import { blockAt, blockCenter } from './grid.ts';
 import { makeEnemy } from './layoutCommon.ts';
 import type { MineBlockId } from './mineBlocks.ts';
@@ -486,6 +487,30 @@ describe('cave floors: the ladder, the hint, deeper', () => {
     expect(hint.dx).toBeCloseTo(1);
     expect(runLadderHint(deep)!.showArrow).toBe(false);
     expect(runLadderHint(deep)!.near).toBe(0);
+  });
+
+  it('MINE CAVES slice 3: every 5 plain rock nodes give 1 run xp (ore keeps its own xp); the ladder counts as the mine exit', () => {
+    let r = cave();
+    const xp0 = r.xpGained;
+    for (let i = 0; i < 4; i++) {
+      r = withCaveKind(r, 10, 7, 'dirt');
+      r = { ...r, player: { ...r.player, ...blockCenter(10, 6), path: [] } };
+      r = digOut(r, 10, 7);
+    }
+    expect(r.xpGained).toBe(xp0);
+    expect(r.dig!.rocksXp).toBe(4);
+    r = withCaveKind(r, 10, 7, 'dirt');
+    r = digOut(r, 10, 7);
+    expect(r.xpGained).toBe(xp0 + 1);
+    expect(r.dig!.rocksXp).toBe(0);
+    // The ladder rock (a stone) is a rock too; standing on the ladder pays mine_exit xp.
+    r = { ...r, player: { ...r.player, ...blockCenter(15, 6), path: [] } };
+    r = digOut(r, 16, 6);
+    const before = r.xpGained;
+    r = step(r, [point(16, 6)], 1000, seededRng(1));
+    expect(r.status).toBe('exit_choice');
+    r = step(r, [{ t: 'choose_exit', choice: 'deeper' }], 0, seededRng(1));
+    expect(r.xpGained).toBe(before + XP_TABLE.mineExit);
   });
 
   it('starts the hint after LADDER_PITY_MS on the depth (counted from enteredMs)', () => {

@@ -115,9 +115,11 @@ export const ROPE_UP_MS = 3000;
 // ---------- MINE CAVES (docs/PLAN-MINE-CAVES.md; slice 1 = rules only) ----------
 // A depth is one CAVE FLOOR: open caves joined by open tunnels, a bedrock rim, breakable NODES (mineBlocks.json kinds) standing on
 // the floor, and the ladder down hidden under one rock node. Same step() and dig rules as the dig mine, on a smaller map.
-/** Kill switch: startMine starts a cave run only while this is true (slice 3 switches it on). Named _ENABLED because the cave TYPE
+/** Kill switch: startMine starts a cave run only while this is true (on since slice 3; false = the old dig mine). Named _ENABLED because the cave TYPE
  *  list (mineCaves.ts) already exports MINE_CAVES from the package. */
-export const MINE_CAVES_ENABLED = false;
+export const MINE_CAVES_ENABLED = true;
+/** The balance gate (docs/PLAN-MINE-CAVES.md R1): cave ore per focused hour stays within this share of the old dig mine's (caveSim). */
+export const CAVE_ORE_BAND = 0.15;
 /** A cave floor's size in blocks. */
 export const CAVE_COLS = 40;
 export const CAVE_ROWS = 40;
@@ -134,9 +136,10 @@ export const CAVE_NODE_FILL = 0.16;
 export const CAVE_NODE_FILL_PER_DEPTH = 0.01;
 export const CAVE_NODE_FILL_MAX = 0.26;
 /** The ore share of the nodes: CAVE_ORE_SHARE + CAVE_ORE_SHARE_PER_DEPTH per depth past 1, at most CAVE_ORE_SHARE_MAX (balance knob R1). */
-export const CAVE_ORE_SHARE = 0.15;
+// MINE CAVES slice 3: raised from 0.15 / max 0.35 so a focused cave hour gives the old dig mine's ore (caveSim: was -17..-23%, now about +-3%).
+export const CAVE_ORE_SHARE = 0.27;
 export const CAVE_ORE_SHARE_PER_DEPTH = 0.02;
-export const CAVE_ORE_SHARE_MAX = 0.35;
+export const CAVE_ORE_SHARE_MAX = 0.47;
 /** A placed node grows a clump of 1 to 2 more of its kind next to it with this chance. */
 export const CAVE_CLUMP_CHANCE = 0.3;
 /** No node within this many blocks (Manhattan) of the spawn. */

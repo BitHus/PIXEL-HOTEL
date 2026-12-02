@@ -98,6 +98,7 @@ import {
 import { bestHarvestGemsPerCellMinute, cheapestSpliceCycle, spliceGemRows } from '../shared/src/balance.ts';
 import { commissionWorstShare } from '../shared/src/balance.ts';
 import { allRecipes } from '../shared/src/spliceRule.ts';
+import { caveVsDig, CAVE_GATE_MS, CAVE_GATE_SEEDS } from '../shared/src/dungeon/caveSim.ts';
 import { isBasicTerrain } from '../shared/src/blockTypes.ts';
 import { SPLICE_GEM_CAP, PLANTS_ROOM_CAP, BASIC_SEED_GUARANTEED, BASIC_SEED_EXTRA_CHANCE, GEM_DROP_MULT, GOLD_PRICE_GEMS, GOLD_BUY_ENABLED } from '../shared/src/config.ts';
 
@@ -357,3 +358,12 @@ for (const s of XP_STAGES) {
   console.log(pad(XP_STAGE_NAMES[s], 22) + rows.map((r) => pad(`${f1(r.focused)}/${f1(r.mixed)}`, 14)).join('') + pad(f1(mixedXpPerHour(s)), 12) + pad(XP_HOUR_TARGET[s], 8) + `${big.id} ${Math.round(big.share * 100)}% (cap ${Math.round(BALANCE_TARGETS.maxSourceShare * 100)}%)`);
 }
 console.log('Hours of mixed play to a level: ' + [2, 3, 5, 8, 12, 15, 20, 25, 30].map((l) => `${l}: ${hoursToLevel(l, LEVEL_TOTAL_XP).toFixed(1)} h`).join(', '));
+
+// MINE CAVES slice 3: the cave floors against the old dig mine (seeded greedy bot, bare pickaxe; full table: npx tsx tools/simulate-mine-caves.ts).
+{
+  const c = caveVsDig();
+  console.log(`\n=== MINE CAVES. Focused mine hour, bot (${CAVE_GATE_SEEDS.length} seeds x ${CAVE_GATE_MS / 60_000} min), cave vs old dig ===`);
+  console.log(`cave: ore ${f1(c.cave.orePerHour)}/h, gem drops ${f1(c.cave.gemDropsPerHour)}/h, rocks ${f1(c.cave.rocksPerHour)}/h, xp ${f1(c.cave.xpPerHour)}/h, depths ${f1(c.cave.depthsPerHour)}/h`);
+  console.log(`old dig: ore ${f1(c.dig.orePerHour)}/h, gem drops ${f1(c.dig.gemDropsPerHour)}/h, rocks ${f1(c.dig.rocksPerHour)}/h, xp ${f1(c.dig.xpPerHour)}/h, depths ${f1(c.dig.depthsPerHour)}/h`);
+  console.log(`cave / dig: ore x${c.ore.toFixed(2)}, gem drops x${c.gemDrops.toFixed(2)}, xp x${c.xp.toFixed(2)} (gate: ore and gem drops within +-15%)`);
+}

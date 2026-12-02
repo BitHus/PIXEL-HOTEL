@@ -17,6 +17,7 @@ describe('xp from every loop (xp.json)', () => {
     expect(xpFor({ t: 'ore', qty: 3 })).toBe(3);
     expect(xpFor({ t: 'rare_block' })).toBe(10);
     expect(xpFor({ t: 'mine_exit' })).toBe(5);
+    expect([0, 4, 5, 9, 10].map((count) => xpFor({ t: 'rocks', count }))).toEqual([0, 0, 1, 1, 2]); // MINE CAVES: 1 xp per 5 rock nodes
     expect(xpFor({ t: 'floor_exit' })).toBe(5);
     expect(xpFor({ t: 'book_entry', count: 2 })).toBe(4);
     expect(xpFor({ t: 'claim' })).toBe(10);

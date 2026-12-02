@@ -1,6 +1,6 @@
 // Step 9: the dungeon through the GameAPI (LocalGameAPI).
 import { describe, expect, it } from 'vitest';
-import { createNewPlayer, mergeGains, newRun, saveKey, seededRng, toSaveText, type DungeonRun, type GameState } from '@pixel-hotel/shared';
+import { createNewPlayer, DIG_RUN_RETIRED_NOTICE, mergeGains, newCaveRun, newDigRun, newRun, saveKey, seededRng, toSaveText, type DungeonRun, type GameState } from '@pixel-hotel/shared';
 import { blockCenter } from '../../../shared/src/dungeon/grid.ts';
 import { enemyAt, openMap } from '../../../shared/src/dungeon/testRun.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
@@ -230,5 +230,26 @@ describe('Q9 dodge + Q10 attack button through the GameAPI', () => {
     const after = (await api.dungeonAdvance(300))!.run;
     expect(after.player.y).toBeGreaterThan(at.y + 40);
     expect(after.events.some((e) => e.t === 'hit')).toBe(false);
+  });
+});
+
+// MINE CAVES slice 3: an OLD dig-mine visit in a save is ended safely on open (before any Resume screen), nothing lost.
+describe('opening a save with an old dig-mine visit', () => {
+  it('banks its bag, clears the run (no Resume), and tells the player; a cave run stays for Resume', () => {
+    const dig = newDigRun({ seed: 5, xp: 0, gear: [], potions: 0 });
+    const run: DungeonRun = { ...dig, bag: { slots: [{ kind: 'material', id: 'copper_ore', qty: 4 }], gold: 0, gems: 3 } };
+    const s = stateWith(50, { run });
+    const storage = memoryStorage({ [saveKey()]: toSaveText(s, 0) });
+    const { api, notice } = LocalGameAPI.open(storage, clock, seededRng(1));
+    expect(api.state.run).toBeNull();
+    expect(api.runPaused).toBe(false);
+    expect(api.state.player.materials.copper_ore ?? 0).toBe((s.player.materials.copper_ore ?? 0) + 4);
+    expect(api.state.player.wallet.gems).toBe(53);
+    expect(notice).toContain(DIG_RUN_RETIRED_NOTICE);
+    const cave = newCaveRun({ seed: 5, xp: 0, gear: [], potions: 0 });
+    const kept = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(stateWith(50, { run: cave }), 0) }), clock, seededRng(1));
+    expect(kept.api.state.run?.dig?.cave).toBe(true);
+    expect(kept.api.runPaused).toBe(true);
+    expect(kept.notice ?? '').not.toContain(DIG_RUN_RETIRED_NOTICE);
   });
 });

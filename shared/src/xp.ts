@@ -20,6 +20,8 @@ export type XpEvent =
   | { t: 'ore'; qty: number }
   | { t: 'rare_block' }
   | { t: 'mine_exit' }
+  /** MINE CAVES: plain rock nodes (stone, dirt, clay) broken; every rocks.every of them give rocks.xp (the caller passes the running count). */
+  | { t: 'rocks'; count: number }
   /** Crypt: a floor's exit reached (go deeper or leave). */
   | { t: 'floor_exit' }
   /** New Book entries (first time an id is seen). */
@@ -53,6 +55,8 @@ export function xpFor(e: XpEvent): number {
       return x.rareBlock;
     case 'mine_exit':
       return x.mineExit;
+    case 'rocks':
+      return Math.floor(Math.max(0, Math.floor(e.count)) / x.rocks.every) * x.rocks.xp;
     case 'floor_exit':
       return x.floorExit;
     case 'book_entry':

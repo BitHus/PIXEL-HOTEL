@@ -599,7 +599,8 @@ FurnitureItem: { uid, typeId, ownerId, roomId (null = in inventory), x, y, facin
 - Crops and food are also goods for the shop (category 'food' for the customers).
 
 10c. MINE (step 9c; MG-3 replaced the rock visit with the DIG MINE, see docs/NOTES.md MG-3)
-- DIG MINE (current): a 48 x 64 block cave from a seed with 4 to 7 open pockets, the spawn at the top and the exit at least 40 blocks away; every other block is solid (stone with a dirt band, ore veins
+- CAVE FLOORS (current since MINE CAVES slice 3, 2 Dec; docs/PLAN-MINE-CAVES.md): every depth is a 40 x 40 floor of open caves joined by 2-wide tunnels, a bedrock rim, rock and ore NODES standing on the floor (the dig rules below apply to them), the ladder down hidden under one rock (glint + HUD arrow after 4 nodes on depth 1, 10 deeper, 3 min, or all enemies dead). Ore share of the nodes 0.27 + 0.02 per depth (max 0.47): a focused hour gives the old dig mine's ore +-15% (caveSim gate in balance.test). Xp: ore 1 each, rare block 10, the ladder (exit) 5, 1 per 5 plain rocks. An old dig visit in a save ends on load with everything banked.
+- DIG MINE (before 2 Dec): a 48 x 64 block cave from a seed with 4 to 7 open pockets, the spawn at the top and the exit at least 40 blocks away; every other block is solid (stone with a dirt band, ore veins
   by weights per depth, 0 to 2 rare blocks from depth 2 at least 6 blocks off the cheapest route, bedrock border). Tap or hold on a block to dig it (pickaxe cooldown 400 ms, hits per kind in
   shared/data/mineBlocks.json; a broken block drops its ore; stone, dirt and clay only now and then and never into a full bag). No lantern timer. Leave any time; at the exit Deeper goes to depth 10 at most.
   Cave-in tiles (tell 700 ms, 4 damage if you still stand there), slimes and bats in pockets, none within 5 blocks of the spawn. 0 hp = carried out, half the ore lost.

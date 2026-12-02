@@ -1,6 +1,6 @@
 // Step 9c: the mine and the forge through the GameAPI (LocalGameAPI).
 import { describe, expect, it } from 'vitest';
-import { DIG_COLS, DIG_DEPTH_MAX, GEMS, GEM_DROP_MULT, MINE_HINT, PICKAXE_COOLDOWN_MS, applyChange, blockAt, createNewPlayer, mergeGains, saveKey, seededRng, toSaveText, type DungeonRun, type GainList, type GameState } from '@pixel-hotel/shared';
+import { DIG_DEPTH_MAX, GEMS, GEM_DROP_MULT, MINE_HINT, PICKAXE_COOLDOWN_MS, applyChange, blockAt, createNewPlayer, mergeGains, saveKey, seededRng, toSaveText, type DungeonRun, type GainList, type GameState } from '@pixel-hotel/shared';
 import { ledgerGems, ledgerMaterials } from '../../../shared/src/testState.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
@@ -39,7 +39,7 @@ describe('the mine through the GameAPI', () => {
     expect(run.maxFloors).toBe(DIG_DEPTH_MAX);
     // Put a coal block right next to the player (a saved run resumes in the API: Resume first).
     const at = blockAt(run.player);
-    const cell = at.r * DIG_COLS + at.c + 1;
+    const cell = at.r * run.map.cols + at.c + 1; // MINE CAVES: a cave floor is 40 wide
     const kinds = run.dig!.kinds.slice();
     kinds[cell] = 'coal';
     const blocks = run.map.blocks.slice();

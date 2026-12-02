@@ -25,7 +25,7 @@ import {
   type Player, type Point, type Rect, type Room, type RoomState, type SitResult,
 } from '@pixel-hotel/shared';
 import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings, ClawAim, ClawOutcome, ClawRefusal, ClawView, AwaySummary } from '@pixel-hotel/shared';
-import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom } from '@pixel-hotel/shared';
+import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom, retireDigRun, DIG_RUN_RETIRED_NOTICE } from '@pixel-hotel/shared';
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
 import {
   ALL_FAILED_NOTICE, DROPPED_NOTICE, FROM_BACKUP_NOTICE, FROM_OLDER_NOTICE, NEWER_SAVE_NOTICE, SAVE_TROUBLE_NOTICE,
@@ -139,8 +139,10 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     };
     const finish = (api: LocalGameAPI, ...notices: (string | null)[]): { api: LocalGameAPI; notice: string | null } => {
       api.writeLocked = locked;
+      // MINE CAVES slice 3: an OLD dig-mine visit in the save ends safely here, before any Resume screen (bag banked, nothing lost).
+      const retired = api.retireOldDigRun();
       api.save();
-      return { api, notice: [newer ? NEWER_SAVE_NOTICE : null, ...notices].filter((n) => n !== null).join(' ') || null };
+      return { api, notice: [newer ? NEWER_SAVE_NOTICE : null, ...notices, retired ? DIG_RUN_RETIRED_NOTICE : null].filter((n) => n !== null).join(' ') || null };
     };
     for (const c of candidates) {
       let api: LocalGameAPI;
@@ -163,6 +165,16 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     }
     const fresh = new LocalGameAPI(storage, now, createNewPlayer(undefined, now()), rng);
     return finish(fresh, failed && !newer ? ALL_FAILED_NOTICE : null);
+  }
+
+  /** MINE CAVES slice 3: ends an old dig-mine run from the save (retireDigRun); true when one was ended. */
+  retireOldDigRun(): boolean {
+    const r = retireDigRun(this.state, this.now());
+    if (!r.retired) return false;
+    this.state = r.state;
+    this.runPaused = false;
+    this.runSavedAt = 0;
+    return true;
   }
 
   /**

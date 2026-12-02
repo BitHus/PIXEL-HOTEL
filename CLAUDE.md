@@ -205,8 +205,8 @@ Original names, art and assets only. Never copy Habbo, Travellers Rest or any ot
   dungeon; lost on death), the tavern menu. Crops come from the bag.
 
 10c. MINE
-- Opens at player level 3. THE DIG MINE (MG-3, owner 17 Nov: no lantern timer): a dungeon-code visit (place 'mine', run.dig set) in a 48 x 64 block cave from a seed
-  (shared/src/dungeon/mineGen.ts, kinds in shared/data/mineBlocks.json: stone, dirt, clay, coal, copper, iron, mithril, crystal, gold vein, diamond, bedrock). Tap a block or hold:
+- Opens at player level 3. CAVE FLOORS (owner 1 Dec, docs/PLAN-MINE-CAVES.md, ON since slice 3, MINE_CAVES_ENABLED): each depth = a 40 x 40 floor of open caves (caveGen.ts) with rock/ore NODES on it and the LADDER down under one rock (hint after N nodes or 3 min); xp 1 per 5 rocks; ore/h = the old dig mine +-15% (caveSim gate); an old dig run in a save is banked on load (retireDigRun, nothing lost). The rules below are shared:
+  a dungeon-code visit (place 'mine', run.dig set) (old dig mine: 48 x 64, shared/src/dungeon/mineGen.ts, kinds in shared/data/mineBlocks.json: stone, dirt, clay, coal, copper, iron, mithril, crystal, gold vein, diamond, bedrock). Tap a block or hold:
   you walk next to it and dig (400 ms pickaxe cooldown, hits per kind; mithril needs the steel pickaxe). Find the EXIT (Deeper to depth 10, or Leave), cave-in tiles crack for 700 ms then
   hurt 4 if you still stand there, slimes and bats in the pockets; no timer; 0 hp = carried out, half the visit's ore lost. Skills: Lantern (light), Ore sense (rare glint), Careful step (cave-in damage).
   The old rock mine (rocks, lantern) stays in the code (newMineRun) but no entry point starts it.

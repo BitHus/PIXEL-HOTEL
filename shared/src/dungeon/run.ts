@@ -129,6 +129,8 @@ export interface DigState {
   ladder?: number;
   /** Nodes (rocks and ore) broken by swings on this depth (the ladder hint counts them). */
   broken?: number;
+  /** MINE CAVES slice 3: plain rock nodes broken this visit not yet paid as xp (xp.json rocks: every 5 = 1 xp; the rest carries over). */
+  rocksXp?: number;
   /** Enemies the floor started with (killing them all starts the ladder hint; 0 = never by kills). */
   mobs?: number;
 }
