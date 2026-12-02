@@ -101,7 +101,8 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
   const moveMode = modes.moveMode;
   /** The stick and the keys may move the avatar: a room in play mode, nothing open, not building or painting. */
   const freeToMove = (): boolean => !h.mineOrCrypt() && !realm.active && panels.open === null && !menu.isOpen && !build.busy && !paint.active && !inventory.drawer.isOpen;
-  const stickMayTake = (): boolean => (h.mineOrCrypt() ? runStickOn(modes.controls()) && panels.open === null && !menu.isOpen : freeToMove());
+  /** Q8: in a run the stick always works (no panel or menu open); By place feeds it to the run's stick(), Same to its Q8 steerer. */
+  const stickMayTake = (): boolean => (h.mineOrCrypt() ? panels.open === null && !menu.isOpen : freeToMove());
   let holdCell = '';
   const walkTo = (s: Screen, ring: boolean): void => {
     const p = view.floorPoint(rayAt(s));
@@ -115,11 +116,13 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     void api.walk(p).then((path) => path && me.follow(path, null, ring));
   };
   const stick = createStick3d(h.canvas, h.ui, {
-    mode: moveMode,
+    // A run's own press handles taps; the stick must still be on there (Q8), so the run counts as Both (Same) or Joystick (By place).
+    mode: () => (h.mineOrCrypt() && !runStickOn(modes.controls()) ? 'both' : moveMode()),
     // In the realm the stick moves the realm avatar (realm/realmInput3d.ts reads stick.vec).
     allowed: () => stickMayTake() || (realm.active && panels.open === null && !menu.isOpen),
     tapWalk: (at) => {
       if (realm.active) return realm.tapWalk(at);
+      if (h.mineOrCrypt()) return;
       holdCell = '';
       walkTo(at, true);
     },

@@ -5,7 +5,7 @@ import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import type { CameraRig } from '../core/cameraRig.ts';
-import type { MoveMode, StickVec } from '../core/moveMode.ts';
+import { NO_STICK, type MoveMode, type StickVec } from '../core/moveMode.ts';
 import type { Stage } from '../core/stage.ts';
 import { setupCrypt3d } from '../crypt/crypt3d.ts';
 import { U } from '../kit.ts';
@@ -34,6 +34,8 @@ export interface Runs3dHooks {
   level(): number;
   /** CONTROLS BY PLACE: the runs take the stick. */
   runStick(): boolean;
+  /** Q8: the stick and keys may steer a run now (no panel or menu open). */
+  steerOk(): boolean;
   stick(): StickVec;
   releaseStick(): void;
   moveMode(): MoveMode;
@@ -53,15 +55,19 @@ export function setupRuns3d(h: Runs3dHooks) {
   // THE DIG MINE (mine/): a run with its own scene and camera; the Worlds card starts it from MINE_UNLOCK_LEVEL; a saved visit resumes.
   const mine = setupMine3d({
     api, ui, stage, me, toast, popups, backTo, done,
+    stick: () => (h.runStick() ? NO_STICK : h.stick()),
+    steerOk: h.steerOk,
     sfx: (n) => audio3d.sfx(n),
     block: (kind, id, progress) => audio3d.block(kind === 'hit' ? 'cracked' : 'broken', { id, progress }),
     placeControls: () => h.runStick(),
     entered: () => audio3d.setPlace('mine'),
   });
-  places.registerRun('mine', { status: 'Dig for ore, find the portal', locked: () => (h.level() < MINE_UNLOCK_LEVEL ? `Opens at level ${MINE_UNLOCK_LEVEL}` : null), go: () => void mine.askEnter() });
+  places.registerRun('mine', { status: 'Explore the caves, find the ladder', locked: () => (h.level() < MINE_UNLOCK_LEVEL ? `Opens at level ${MINE_UNLOCK_LEVEL}` : null), go: () => void mine.askEnter() });
   // THE CRYPT (crypt/): the dungeon run with its own scene and camera; the Worlds card asks (PLAN-3D-UI: no Dungeon button), a saved run resumes.
   const crypt = setupCrypt3d({
     api, ui, stage, me, toast, popups, backTo, done,
+    stick: () => (h.runStick() ? NO_STICK : h.stick()),
+    steerOk: h.steerOk,
     sfx: (n) => audio3d.sfx(n),
     busy: () => mine.active,
     entered: () => audio3d.setPlace('crypt'),

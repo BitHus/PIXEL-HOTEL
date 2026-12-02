@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import {
   CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_KEY_COST, DUNGEON_LIGHT_PX, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, bonusesOf, lunchBoxMaxOf, steerCellChange,
-  type DungeonInput, type DungeonRun, type FoodId, type GameAPI, type RunResult, type RunUpdate,
+  dungeonNavGrid, type DungeonInput, type DungeonRun, type FoodId, type GameAPI, type RunResult, type RunUpdate,
 } from '@pixel-hotel/shared';
 import { FogMemory } from '../../dungeon/fog.ts';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
@@ -19,7 +19,8 @@ import { flashScreen, showExitChoice, showResume, showRunResult } from '../../ui
 import type { Toast } from '../../ui/toast.ts';
 import { createCameraRig } from '../core/cameraRig.ts';
 import type { Screen } from '../core/input.ts';
-import { STICK_STEER_REACH, stickScreenPoint, type StickVec } from '../core/moveMode.ts';
+import { NO_STICK, STICK_STEER_REACH, stickScreenPoint, type StickVec } from '../core/moveMode.ts';
+import { createRunSteer } from '../core/runSteer.ts';
 import type { Stage } from '../core/stage.ts';
 import { hex } from '../kit.ts';
 import { RIM_COOL, RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
@@ -58,6 +59,10 @@ export interface Crypt3dHooks {
   me: OwnAvatar3d;
   toast: Toast;
   popups: GainPopups;
+  /** Q8: the floating stick's vector (core/stick3d.ts); the run walks that way (By place keeps stick() below). */
+  stick?(): StickVec;
+  /** Q8: the stick and keys may steer now (no panel or menu open). */
+  steerOk?(): boolean;
   /** The result screen's button text ("Back to the tavern"). */
   backTo(): string;
   sfx?(name: CryptSfx): void;
@@ -109,6 +114,15 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     dodge: () => input({ t: 'dodge', ...dodgeAim() }),
     live: () => active && !halted && run?.status === 'active',
   });
+  /** Q8: the floating stick and WASD / arrows walk the run (the same click_point as the hold-steer). */
+  const steerer = createRunSteer({
+    stick: () => h.stick?.() ?? NO_STICK,
+    camera: () => rig.camera,
+    grid: () => (run ? dungeonNavGrid(run.map) : null),
+    pos: () => (run ? { x: run.player.x, y: run.player.y } : { x: 0, y: 0 }),
+    send: (p) => input({ t: 'click_point', x: p.x, y: p.y }),
+    enabled: () => active && !halted && run?.status === 'active' && (h.steerOk?.() ?? true),
+  });
   /** The roll's start on the frame clock (s), for the squash; -1 = none. */
   let rollAt = -1;
   let noTargetAt = 0;
@@ -152,6 +166,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   const screenOf = (v: THREE.Vector3): { x: number; y: number } => rig.toScreen(v);
   /** The roll goes toward the finger / mouse while a walk press steers; else the rule picks (along the walk, away from the foe). */
   const dodgeAim = (): { dx?: number; dy?: number } => {
+    const sd = steerer.dir;
+    if (sd) return { dx: sd.x, dy: sd.y };
     const p = press?.kind === 'walk' ? floorPx(press.at) : stickAim ? floorPx(stickAim) : null;
     return p ? { dx: p.x - disp.x, dy: p.y - disp.y } : {};
   };
@@ -361,6 +377,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     run = null;
     hud.show(false);
     fight.show(false);
+    steerer.reset();
     rollAt = -1;
     me.c.root.scale.set(1, 1, 1);
     mobs.clear();
@@ -487,6 +504,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       const r = run;
       if (!active || !r) return;
       clockS = t;
+      steerer.update(performance.now());
       // The run clock takes REAL elapsed time (the frame loop caps dt for the looks, game/frameClock.ts frameDt; on slow frames that
       // would slow the run).
       const now = performance.now();

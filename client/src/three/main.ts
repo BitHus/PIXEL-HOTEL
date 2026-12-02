@@ -202,6 +202,7 @@ async function start(): Promise<void> {
     showOpenSign: (on) => hud.showOpenSign(on),
     level: () => level,
     runStick: () => runStickOn(modes.controls()),
+    steerOk: () => panels.open === null && !hud.menu.isOpen,
     stick: () => input.stick.vec,
     releaseStick: () => input.stick.release(),
     moveMode: modes.moveMode,

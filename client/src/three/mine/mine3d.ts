@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import {
   ATTACK_AUTO_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_CAVES_ENABLED, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, liftDepths, runLadderHint, steerCellChange,
-  type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type RunResult, type RunUpdate,
+  dungeonNavGrid, type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type RunResult, type RunUpdate,
 } from '@pixel-hotel/shared';
 import { FogMemory } from '../../dungeon/fog.ts';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
@@ -19,7 +19,8 @@ import type { Toast } from '../../ui/toast.ts';
 import { caveMineDebug } from '../../api/caveDebug.ts';
 import { createCameraRig } from '../core/cameraRig.ts';
 import type { Screen } from '../core/input.ts';
-import { STICK_STEER_REACH, stickScreenPoint, type StickVec } from '../core/moveMode.ts';
+import { NO_STICK, STICK_STEER_REACH, stickScreenPoint, type StickVec } from '../core/moveMode.ts';
+import { createRunSteer } from '../core/runSteer.ts';
 import type { Stage } from '../core/stage.ts';
 import { hex } from '../kit.ts';
 import { RIM_COOL, RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
@@ -59,6 +60,10 @@ export interface Mine3dHooks {
   me: OwnAvatar3d;
   toast: Toast;
   popups: GainPopups;
+  /** Q8: the floating stick's vector (core/stick3d.ts); the run walks that way (By place keeps stick() below). */
+  stick?(): StickVec;
+  /** Q8: the stick and keys may steer now (no panel or menu open). */
+  steerOk?(): boolean;
   /** The result button reads "Back to the <this>" (e.g. 'tavern'). */
   backTo(): string;
   /** A sound (audio/audio3d.ts sfx). */
@@ -124,9 +129,22 @@ export function setupMine3d(h: Mine3dHooks) {
     dodge: () => {
       const q = press?.kind === 'walk' ? press.at : stickAim;
       const p = q ? floorPx(q) : null;
-      input({ t: 'dodge', ...(p ? { dx: p.x - disp.x, dy: p.y - disp.y } : {}) });
+      const sd = steerer.dir;
+      input({ t: 'dodge', ...(sd ? { dx: sd.x, dy: sd.y } : p ? { dx: p.x - disp.x, dy: p.y - disp.y } : {}) });
     },
     live: () => active && !halted && run?.status === 'active',
+  });
+  /** Q8: the floating stick and WASD / arrows walk the run (the same click_point as the hold-steer). */
+  const steerer = createRunSteer({
+    stick: () => h.stick?.() ?? NO_STICK,
+    camera: () => rig.camera,
+    grid: () => (run ? dungeonNavGrid(run.map) : null),
+    pos: () => (run ? { x: run.player.x, y: run.player.y } : { x: 0, y: 0 }),
+    send: (p) => {
+      digWant = null;
+      input({ t: 'click_point', x: p.x, y: p.y });
+    },
+    enabled: () => active && !halted && run?.status === 'active' && (h.steerOk?.() ?? true),
   });
   /** The roll's start on the frame clock (s), for the squash; -1 = none. */
   let rollAt = -1;
@@ -420,6 +438,7 @@ export function setupMine3d(h: Mine3dHooks) {
     run = null;
     hud.show(false);
     fight.show(false);
+    steerer.reset();
     rollAt = -1;
     me.c.root.scale.set(1, 1, 1);
     mobs.clear();
@@ -555,6 +574,7 @@ export function setupMine3d(h: Mine3dHooks) {
       const r = run;
       if (!active || !r) return;
       clockS = t;
+      steerer.update(performance.now());
       // The run's clock takes the REAL elapsed time (the frame dt is capped for the looks by game/frameClock.ts frameDt, 0.1 s, which
       // would slow the run below 10 fps); a long gap (a hidden tab) is cut to RUN_GAP_MAX_MS.
       const nowMs = performance.now();
