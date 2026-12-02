@@ -1,0 +1,125 @@
+// THE ONE FRAME LOOP (3D, split out of main.ts, NOTES MAIN SPLIT; code health 8: every per-frame job runs here, the guides through a
+// tick hook instead of their own requestAnimationFrame loops and setIntervals). In the mine or the crypt their own scene and camera
+// draw; in the realm its own; else the room. Per-frame scratch objects only (no new vectors per frame). No rules here.
+import * as THREE from 'three';
+import type { LocalGameAPI } from '../../api/localGameAPI.ts';
+import { findSlowScale } from '../../ui/findMoment.ts';
+import type { GainPopups } from '../../ui/gainPopups.ts';
+import type { Panels } from '../../ui/panels.ts';
+import { audio3d } from '../audio/audio3d.ts';
+import type { Build3d } from '../build/build3d.ts';
+import type { Cat3d } from '../cat/cat3d.ts';
+import type { Crypt3d } from '../crypt/crypt3d.ts';
+import type { BlockPlay3d } from '../game/blockPlay3d.ts';
+import type { Emotes3d } from '../game/emotes3d.ts';
+import { frameDt } from '../game/frameClock.ts';
+import type { ItemUse3d } from '../game/itemUse3d.ts';
+import type { Places3d } from '../game/places3d.ts';
+import type { RoomDrops3d } from '../game/roomDrops3d.ts';
+import { flameFactor, flames, reducedMotion } from '../kit.ts';
+import type { Mine3d } from '../mine/mine3d.ts';
+import type { OwnAvatar3d } from '../people/ownAvatar.ts';
+import type { Realm3d } from '../realm/realm3d.ts';
+import type { RoomView3d } from '../room/roomView.ts';
+import type { CameraRig } from './cameraRig.ts';
+import type { FirstView3d } from './firstView3d.ts';
+import type { InputRouter3d } from './inputRouter3d.ts';
+import { FOLLOW_DEADZONE } from './isoCamera.ts';
+import { runStickOn } from './moveMode.ts';
+import type { Particles3d } from './particles3d.ts';
+import type { Stage } from './stage.ts';
+
+export interface FrameLoop3dHooks {
+  api: LocalGameAPI;
+  stage: Stage;
+  rig: CameraRig;
+  view: RoomView3d;
+  me: OwnAvatar3d;
+  panels: Panels;
+  first: FirstView3d;
+  input: InputRouter3d;
+  /** The controls style (CONTROLS BY PLACE): a run reads the stick only when it is on there. */
+  controls(): Parameters<typeof runStickOn>[0];
+  stats: { frame(now: number): void };
+  mine: Mine3d;
+  crypt: Crypt3d;
+  realm: Realm3d;
+  places: Places3d;
+  build: Build3d;
+  blocks: BlockPlay3d;
+  particles: Particles3d;
+  roomDrops: RoomDrops3d;
+  usables: ItemUse3d;
+  cat: Cat3d;
+  popups: GainPopups;
+  emotes: Emotes3d;
+  /** Jobs that run every frame in every place, before the draw (the guides: game/progress3d.ts tick). */
+  ticks: readonly ((now: number) => void)[];
+}
+
+export function startFrameLoop3d(h: FrameLoop3dHooks): void {
+  const { api, stage, rig, view, me, panels, first, mine, crypt, realm, places, build, blocks, particles, roomDrops, usables, cat, popups, emotes } = h;
+  const { stick, stickWalk } = h.input;
+  /** Per-frame scratch: the own avatar's head (world) and its screen point. */
+  const headAt = new THREE.Vector3();
+  const head = { x: 0, y: 0 };
+  const avatarAt = { x: 0, z: 0 };
+  let last = performance.now();
+  let t = 0;
+  let frames = 0;
+  stage.renderer.setAnimationLoop((now: number) => {
+    // SAFE LOAD: a second frame means the first one ran through: the game started, so the save it came from becomes the backup.
+    h.stats.frame(now);
+    if (++frames === 2) api.confirmStarted();
+    for (const tick of h.ticks) tick(now);
+    // FIND MOMENT: a legendary find slows the room's animation for 0.25 s (draw only; the mine and crypt run at full speed).
+    const dt = frameDt(now, last) * (mine.active || crypt.active ? 1 : findSlowScale(now));
+    last = now;
+    t += dt;
+    // In the mine its own scene and camera draw (mine/mine3d.ts); the room waits behind it.
+    if (mine.active || crypt.active) {
+      stick.frame();
+      stickWalk.update(now);
+      if (runStickOn(h.controls())) (mine.active ? mine : crypt).stick(stick.vec);
+    }
+    if (mine.active) return mine.frame(dt, t);
+    if (crypt.active) return crypt.frame(dt, t);
+    if (realm.active) {
+      stick.frame();
+      return realm.frame(dt, t);
+    }
+    stick.frame();
+    stickWalk.update(now);
+    me.update(dt, t);
+    audio3d.frame(dt, me.c.walking, panels.open !== null);
+    if (me.c.walking) first.walked = true;
+    // The follow slack shrinks on a narrow (portrait) screen, as in the runs: a stick walk sideways never leaves the avatar at the edge.
+    const follow = me.c.walking && first.followOn(now);
+    if (follow) {
+      avatarAt.x = me.c.root.position.x;
+      avatarAt.z = me.c.root.position.z;
+    }
+    rig.update(dt, follow ? avatarAt : null, FOLLOW_DEADZONE * Math.min(1, innerWidth / innerHeight));
+    const g = rig.ground();
+    places.current.update(dt, t, Math.atan2(g.x, g.z));
+    build.update();
+    blocks.update(dt, t);
+    particles.update(dt);
+    roomDrops.update(dt, t);
+    usables.update(dt, t);
+    cat.update(dt, t);
+    rig.toScreen(headAt.set(me.c.root.position.x, 2.2, me.c.root.position.z), head);
+    popups.update(head);
+    emotes.update(head);
+    const still = reducedMotion();
+    for (const f of flames) {
+      const k = flameFactor(f.phase, t, still);
+      f.mesh.scale.set(1, k * 1.08, 1);
+      if (f.light) f.light.intensity = f.base * k * (stage.night ? 1 : 0.35);
+    }
+    view.world.animate(t);
+    view.world.cutaway(g.x, g.z, dt);
+    view.cutaway(g);
+    stage.renderer.render(stage.scene, rig.camera);
+  });
+}

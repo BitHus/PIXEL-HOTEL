@@ -1,0 +1,104 @@
+// SETTINGS ROWS (3D, split out of main.ts, NOTES MAIN SPLIT): the main page's own rows in Menu > Settings. addMenuExtras3d: the late rows (sound, debug stats, save file, cave debug). Called once, at the place in
+// the wiring where they used to be added, so every group keeps its row order (Effects: Effects; Controls: Welcome back card, Quick break,
+// Controls, Move with; Debug: World mode, before the start-bar rows). Device prefs only (api/prefs.ts, storage), no game rules.
+import type * as THREE from 'three';
+import { MINE_CAVES_ENABLED } from '@pixel-hotel/shared';
+import { caveMineDebug, setCaveMineDebug } from '../../api/caveDebug.ts';
+import { loadPrefs, savePrefs } from '../../api/prefs.ts';
+import type { SaveStorage } from '../../api/saveStorage.ts';
+import type { Toast } from '../../ui/toast.ts';
+import { audio3d } from '../audio/audio3d.ts';
+import { watchContextLoss3d } from '../core/contextLoss3d.ts';
+import { type DebugStats3d, setupDebugStats3d } from '../core/debugStats3d.ts';
+import type { GameMenu } from '../core/gameMenu3d.ts';
+import type { MoveModes3d } from '../core/inputRouter3d.ts';
+import { MOVE_MODE_LABEL } from '../core/moveMode.ts';
+import { type EffectsLevel, type Particles3d, readEffects, writeEffects } from '../core/particles3d.ts';
+import { setupSaveFile3d } from '../core/saveFile3d.ts';
+import { WORLD_MODE_KEY, type WorldMode } from './oneWorld.ts';
+
+export interface SettingsRows3dHooks {
+  menu: GameMenu;
+  storage: SaveStorage;
+  toast: Toast;
+  particles: Particles3d;
+  welcome: { off(): boolean; setOff(off: boolean): void };
+  worldMode: WorldMode;
+  modes: MoveModes3d;
+  /** Lets go of the stick (a changed control drops a held stick). */
+  releaseStick(): void;
+}
+
+/** Adds the rows; returns the live Quick break pref (the realm reads it). */
+export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boolean } {
+  const { menu, storage, modes } = h;
+  // AF2 particle kit: Settings > Effects: Full (PC default) / Light (phone default); main.ts set the stored level when it made the pool.
+  let effects: EffectsLevel = readEffects();
+  menu.addSetting(() => `Effects: ${effects === 'full' ? 'Full' : 'Light'}`, () => {
+    effects = effects === 'full' ? 'light' : 'full';
+    h.particles.setLevel(effects);
+    writeEffects(effects);
+  }, 'Full: steam, drips and dust puffs. Light: fewer of them, easier on slow phones');
+  menu.addSetting(() => `Welcome back card: ${h.welcome.off() ? 'off' : 'on'}`, () => h.welcome.setOff(!h.welcome.off()), 'A short note of what happened while you were away (2 hours or more)', 'Controls');
+  menu.addSetting(
+    () => `World: ${h.worldMode === 'one' ? 'One world (trial)' : 'Worlds panel'}`,
+    () => {
+      if (storage.get(WORLD_MODE_KEY) === 'one') storage.remove(WORLD_MODE_KEY);
+      else storage.set(WORLD_MODE_KEY, 'one');
+      h.toast('Reload the page to switch the world mode.');
+    },
+    'Trial: the tavern back door leads into your realm and a door there leads back (same as ?world=one). Applies after a reload.',
+    'Debug',
+  );
+  let quickBreak = loadPrefs(storage).quickBreak;
+  menu.addSetting(
+    () => `Quick break: ${quickBreak ? 'on' : 'off'}`,
+    () => {
+      quickBreak = !quickBreak;
+      savePrefs(storage, { ...loadPrefs(storage), quickBreak });
+    },
+    'Realm blocks break in half the hits (never paid; a setting for comfort)',
+    'Controls',
+  );
+  menu.addSetting(
+    () => `Controls: ${modes.controls() === 'place' ? 'By place (trial)' : 'Same everywhere'}${modes.controlsFlag === 'place' || modes.controlsFlag === 'same' ? ' (link)' : ''}`,
+    () => {
+      modes.controlsChosen = modes.controls() === 'place' ? 'same' : 'place';
+      savePrefs(storage, { ...loadPrefs(storage), controls: modes.controlsChosen });
+      h.releaseStick();
+      window.dispatchEvent(new Event('resize'));
+    },
+    'By place: tavern and hotel = tap to go and do; crypt and mine = a stick and one big action button. Same everywhere: the Move with row below',
+    'Controls',
+  );
+  menu.addSetting(
+    () => `Move with: ${MOVE_MODE_LABEL[modes.moveMode()]}${modes.chosen ? '' : ' (auto)'}`,
+    () => {
+      // Auto -> Joystick -> Tap -> Both -> Auto.
+      const c = modes.chosen;
+      modes.chosen = c === null ? 'joystick' : c === 'joystick' ? 'tap' : c === 'tap' ? 'both' : null;
+      savePrefs(storage, { ...loadPrefs(storage), moveWith: modes.chosen });
+      h.releaseStick();
+      window.dispatchEvent(new Event('resize')); // the guide card re-reads the mode
+    },
+    'Joystick: left thumb (or WASD) moves, taps only act. Tap: tap the floor to walk. Both: either',
+    'Controls',
+  );
+  return { quickBreak: () => quickBreak };
+}
+
+/**
+ * The late Menu rows and watchers (added last, after the guides and the start bar, as before the split): the sound rows, the debug
+ * frame stats, the save file rows, the WebGL context-loss card and the cave mine debug toggle. Returns the frame stats (the frame loop
+ * feeds them).
+ */
+export function addMenuExtras3d(menu: GameMenu, renderer: THREE.WebGLRenderer, storage: SaveStorage, halt: () => void): DebugStats3d {
+  audio3d.mountSettings(menu.group('Sound'), menu.group('Effects'));
+  audio3d.mountSettings(menu.settings);
+  const stats = setupDebugStats3d(renderer, menu);
+  setupSaveFile3d(menu, storage, halt);
+  watchContextLoss3d(renderer.domElement);
+  // MINE CAVES slice 2: a Debug toggle; the next mine visit is a cave floor while the live flag (MINE_CAVES_ENABLED) stays off.
+  if (!MINE_CAVES_ENABLED) menu.addSetting(() => `Start cave mine: ${caveMineDebug() ? 'on' : 'off'}`, () => setCaveMineDebug(!caveMineDebug()), 'Test: the next mine visit is a cave floor', 'Debug');
+  return stats;
+}

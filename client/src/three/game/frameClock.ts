@@ -11,3 +11,17 @@ export const FRAME_DT_MAX_S = 0.1;
 export function frameDt(nowMs: number, lastMs: number): number {
   return Math.max(0, Math.min(FRAME_DT_MAX_S, (nowMs - lastMs) / 1000));
 }
+
+/**
+ * A repeating beat driven by the frame loop (code health 8: one frame loop instead of setInterval): the returned check is true once
+ * every `ms` from `start`. It keeps the beat (no drift from frame jitter) and skips beats missed during a hitch or a hidden tab.
+ */
+export function everyMs(ms: number, start: number): (now: number) => boolean {
+  let next = start + ms;
+  return (now) => {
+    if (now < next) return false;
+    next += ms;
+    if (next <= now) next = now + ms;
+    return true;
+  };
+}
