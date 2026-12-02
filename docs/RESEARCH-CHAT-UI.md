@@ -152,3 +152,7 @@ Idea: the top row holds only what you read all the time (who you are, the money,
 - Is a bar 40 px left of true centre at 360 px acceptable, or should the gems pill shrink to number-only (about 56 px) so it sits closer to the middle? [recommend: accept, true centre from 412 px up]
 - Should the OPEN sign hang at the RIGHT edge (recommended: thumb reach and the free left side for the guide) or the LEFT edge?
 - Report before the lobby: a local note only, or hide the report entry until the server exists?
+
+## OWNER DECISION 1 Dec (late): chat is for ONLINE PLAYERS ONLY
+NPC / guest talk lines (npcLines.json) never go into the chat log or the peek line. Solo and offline: NO chat bar is shown (the top-centre stays free, no placeholder, no unread dot). Guest lines remain as speech bubbles over heads only. The chat bar, tabs (All / Room / System), moderation and the Settings switch exist only while online mode is on (the cloud client flag, docs/PLAN-ONLINE.md; the bar can be built and tested behind a dev flag with fake players). System lines (night started, level up) go to toasts, not the chat, while offline. The chatBus.ts guest/system feeds must be unhooked from the drawer when offline.
+
