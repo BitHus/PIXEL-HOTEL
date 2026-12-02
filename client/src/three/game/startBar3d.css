@@ -52,3 +52,5 @@
 #ui .sb3-later { opacity: 0.8; }
 /* The stock tags over the taps float above panels; the card and the note are read in peace. */
 #ui:has(.sb3-card:not([hidden]), .sb3-land:not([hidden])) .service-tags { visibility: hidden; }
+/* FIXLIST 2 Dec 7: tavern guide steps stay out of the realm / run rooms. */
+body.in-realm3d #ui .sb3-chip { display: none !important; }

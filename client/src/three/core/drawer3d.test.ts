@@ -59,7 +59,7 @@ describe('drawer snap maths', () => {
     expect(inventorySpan(780, 52, 60)).toBe(416);
     // Phone landscape 360 tall: 60% leaves too little, the sheet takes what is left under the top bar.
     const land = inventorySpan(360, 52, 60);
-    expect(land).toBe(360 - 60 - 52 - 16);
+    expect(land).toBe(Math.round(360 * 0.55) - 52);
     expect(land + 52 + 60).toBeLessThanOrEqual(360);
     // Never under 120.
     expect(inventorySpan(200, 52, 60)).toBe(120);

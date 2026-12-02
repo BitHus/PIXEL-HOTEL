@@ -31,3 +31,23 @@
 }
 #ui .welcome-back .welcome-go { cursor: pointer; border: 0; box-shadow: inset 0 1px 0 var(--ui-lit, #3a4466), 0 0 0 1px var(--ui-accent, #fee761); }
 #ui .welcome-back .welcome-ok { min-height: 44px; align-self: stretch; }
+
+/* FIXLIST 2 Dec 1 + 6: the line list scrolls, the Thanks button stays in view (landscape phone); solid Lantern Dark body and button. */
+#ui .welcome-back {
+  overflow: hidden;
+  max-height: calc(100dvh - var(--hud3d-top-h, 52px) - var(--bottom-clear, 64px) - 16px);
+  background: var(--ui-bg-solid, #262b44);
+}
+#ui .welcome-back .welcome-lines { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+#ui .welcome-back .welcome-title,
+#ui .welcome-back .welcome-lead { flex: none; }
+#ui .welcome-back .welcome-ok {
+  flex: none;
+  background: rgba(24, 20, 37, 0.55);
+  border: 0;
+  border-image: none;
+  box-shadow: 0 0 0 1px var(--ui-lit, #3a4466);
+  color: var(--ui-text, #ead4aa);
+  text-shadow: none;
+  font-family: var(--font), sans-serif;
+}

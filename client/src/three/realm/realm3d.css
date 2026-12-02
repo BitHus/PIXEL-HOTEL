@@ -60,3 +60,9 @@ body.in-realm3d .g2.ui-panel {
 .rl3d-stats[hidden] {
   display: none;
 }
+
+/* FIXLIST 2 Dec 4: the Punch / Jump buttons keep out of an open side panel (they covered the Crypt card). */
+#ui:has(.panel:not([hidden]):not(.panel-leaving)) .rl3d,
+#ui.inv3d-on .rl3d {
+  visibility: hidden;
+}

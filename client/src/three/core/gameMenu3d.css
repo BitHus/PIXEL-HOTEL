@@ -205,3 +205,11 @@
   padding: 0 !important;
   gap: 6px !important;
 }
+
+/* FIXLIST 2 Dec 8: the popup starts UNDER the top bar (its X no longer sits on the Menu button); the backdrop still dims the whole screen. */
+#ui .gm3d-back {
+  padding-top: calc(var(--hud3d-top-h, 52px) + 8px + env(safe-area-inset-top));
+}
+#ui .gm3d {
+  max-height: calc(100dvh - var(--hud3d-top-h, 52px) - 8px - 12px - env(safe-area-inset-top));
+}

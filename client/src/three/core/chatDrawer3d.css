@@ -205,3 +205,18 @@ body.in-mine3d #ui .ch3d,
 body.in-crypt3d #ui .ch3d {
   display: none;
 }
+
+/* FIXLIST 2 Dec 2: on a phone the chat peek steps aside while a side panel is open (it covered the panel's title and tabs). */
+@media (max-width: 680px) {
+  #ui:not(.ch3d-on):has(.panel:not([hidden]):not(.panel-leaving)) .ch3d {
+    visibility: hidden;
+  }
+}
+/* FIXLIST 2 Dec 3: the guide chip goes under the open chat sheet and under any open side panel (it showed through / clipped them). */
+#ui.ch3d-on .g2.ui-panel,
+#ui:has(.panel:not([hidden]):not(.panel-leaving)) .g2.ui-panel {
+  z-index: 5;
+}
+@media (max-height: 499px) {
+  #ui.ch3d-on .g2.ui-panel { visibility: hidden; }
+}

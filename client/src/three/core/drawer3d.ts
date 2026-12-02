@@ -70,7 +70,8 @@ export const DRAWER_SHORT_H = 500;
  */
 export function inventorySpan(h: number, barH: number, topClear: number): number {
   const room = h - topClear - barH - 16;
-  const want = h < DRAWER_SHORT_H ? room : Math.round(h * 0.6) - barH;
+  // A short screen (phone held sideways) gets 55%, not the whole height (FIXLIST 2 Dec, 5).
+  const want = Math.round(h * (h < DRAWER_SHORT_H ? 0.55 : 0.6)) - barH;
   return Math.max(120, Math.min(want, room));
 }
 
