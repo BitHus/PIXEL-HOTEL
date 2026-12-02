@@ -88,6 +88,7 @@ export function setupRuns3d(h: Runs3dHooks) {
     moveMode: h.moveMode,
     quickBreak: h.quickBreak,
     block: (kind, info) => audio3d.block(kind, info),
+    sfx: (name) => audio3d.sfx(name),
     selected: () => h.blocks.selected,
     entered: () => {
       audio3d.setPlace('farm', doorFade());

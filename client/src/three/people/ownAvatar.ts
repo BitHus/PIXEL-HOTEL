@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import type { AvatarLook, MaterialId, Point } from '@pixel-hotel/shared';
 import { HOTEL_WALK_SPEED, LEVEL_LIFT_TAU_MS } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
-import { box, U } from '../kit.ts';
-import { itemModel } from '../room/itemModel.ts';
+import { U } from '../kit.ts';
+import { itemModel, trayModel } from '../room/itemModel.ts';
 import { lookOf } from './look3d.ts';
 import { trayAt } from './blocky/proportions.ts';
 
@@ -32,7 +32,7 @@ export class OwnAvatar3d {
     // Held in both hands in front of the chest (Character.carry puts the arms there).
     this.tray.position.set(0, trayAt().y, trayAt().z);
     this.tray.visible = false;
-    box(this.tray, 0.62, 0.04, 0.42, 'walnut', 0, 0, 0, 0.02);
+    this.tray.add(trayModel());
     this.c.root.add(this.tray);
     // The walk-target ring on the goal (fades on arrival).
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.3, 24), new THREE.MeshBasicMaterial({ color: 0xfee761, transparent: true, depthWrite: false }));

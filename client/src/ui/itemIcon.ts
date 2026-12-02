@@ -84,6 +84,11 @@ export function gearIconUrl(id: GearId): string {
   return spriteIcon(id, 'icons') ?? iconDataUrl(getPiece(id).icon);
 }
 
+/** R9: the forged bucket, empty or full of water (the realm's hotbar tool slot). */
+export function bucketIconUrl(full: boolean): string {
+  return spriteIcon(full ? 'bucket_full' : 'bucket', 'icons') ?? gearIconUrl('bucket');
+}
+
 /** A potion from the blacksmith. */
 export function potionIconUrl(id: ShopGearId = 'health_potion'): string {
   return spriteIcon(id, 'icons') ?? iconDataUrl(getGear(id).icon);
