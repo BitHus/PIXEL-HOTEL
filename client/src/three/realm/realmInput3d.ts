@@ -106,6 +106,8 @@ export interface RealmInputHooks {
   ui: HTMLElement;
   /** The Action button's label and whether it has a target. */
   label(text: string, has: boolean): void;
+  /** C3: a spring cushion threw the avatar up (its cell and the apex in blocks). */
+  bounced?(b: { x: number; y: number; z: number; apex: number }): void;
 }
 
 interface Held {
@@ -302,6 +304,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const from = motion;
     const res = stepMotion(g, from, dir.x * d, dir.z * d, dt * 1000, jump, { ledgeStop: true, push: v.m, noHop: h.hopPaused(h.clock()) });
     motion = res.m;
+    if (res.bounce) h.bounced?.(res.bounce);
     const to = bodyOfMotion(motion);
     const stand = motion.grounded ? standCell(g, to) : feetCell(to);
     if (Math.hypot(to.x - from.x, to.z - from.z) > 1e-4) w.moveFree(to, stand);

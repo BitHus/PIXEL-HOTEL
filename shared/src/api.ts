@@ -467,6 +467,8 @@ export interface GameAPI extends RealmGameAPI {
   returnTray(): Promise<boolean>;
   /** 2.27 ON THE HOUSE: gives one mug of the tray free to a seated guest with no open order (onTheHouse.ts). False = refused (no mug, guest has an order, already treated). */
   giveOnTheHouse(guestId: number): Promise<boolean>;
+  /** C3 CALL BELL: a call bell block in the tavern was rung: the longest-waiting seated guest gets more patience, once each (toyBlocks.ts bellCall). Null = refused (no bell, too soon, not in the tavern); guestId null = nobody was waiting. */
+  ringCallBell(): Promise<{ guestId: number | null } | null>;
   /** TF-5 GRAB ALL: queues one pour per open order of the most urgent item (up to the free tray slots); the avatar pours them back to back (each pour is still a hold). False = nothing to queue. */
   grabAll(): Promise<boolean>;
   /** TF-5 SERVE ALL: one tour with the tray: bar guests first (hand-over, nearest first), then the tables by distance (shared serveRoute). False = nothing on the tray matches an open order. */

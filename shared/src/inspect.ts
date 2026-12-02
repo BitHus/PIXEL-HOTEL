@@ -2,7 +2,7 @@
 // a seat, a guest, a drop, a door) it returns a title, a rank and at most INSPECT_MAX_LINES label/text lines, all from the existing data
 // (furniture, blocks, crops, materials, comfort). Read-only; no clock inside (the plant's time left is passed in). A guest card shows only
 // what they wait for and a mood in words: never `tolerance` or any hidden number.
-import { getBlockType } from './blockTypes.ts';
+import { getBlockType, type ToyUse } from './blockTypes.ts';
 import { COMFORT_COSY, COMFORT_LOVELY } from './config/tavernDeep.ts';
 import { getFurnitureType } from './furniture.ts';
 import { goldPieceValue } from './goldFurni.ts';
@@ -134,6 +134,14 @@ function itemCard(thing: Extract<InspectThing, { kind: 'item' }>, links?: Inspec
   return { title: nameOf(id), rank: rankOf(id), itemId: id, lines: lines.slice(0, INSPECT_MAX_LINES) };
 }
 
+/** C3 TOY BLOCKS: the one line a toy block's card says. */
+const TOY_LINES: Readonly<Record<ToyUse, string>> = {
+  song: 'Plays a note when stepped on or punched; height and the block under it set the pitch',
+  spring: 'Bounces you high; jump on it to go higher',
+  bell: 'Rings; in the tavern the guest who waited longest feels seen',
+  lantern: 'Glows and counts as decor',
+};
+
 /** The card for a tapped thing, or null when it is unknown. */
 export function inspectCard(thing: InspectThing, links?: InspectLinks): InspectCard | null {
   switch (thing.kind) {
@@ -149,6 +157,7 @@ export function inspectCard(thing: InspectThing, links?: InspectLinks): InspectC
         return null;
       }
       const lines: InspectLine[] = [{ label: 'Hits', text: `${b.hardness} to break` }];
+      if (b.use) lines.push({ label: 'Toy', text: TOY_LINES[b.use] }); // C3: what the block does, one line
       if (thing.stack && thing.stack > 0) lines.push({ label: 'Stack', text: `${thing.stack} of ${thing.stackMax ?? 3}` });
       if (b.seedId) lines.push({ label: 'Seed', text: nameOf(b.seedId) });
       if (b.soilHost) lines.push({ label: 'Soil', text: 'Grows food crops' });

@@ -180,7 +180,7 @@ export interface FurnitureItem {
 /** The blocks (shared/data/blocks.json, step BG5). They stack in the bag like materials. */
 export type BlockId = 'dirt' | 'clay' | 'thatch' | 'planks' | 'stone' | 'glass' | 'brick' | 'lantern_block' | 'mossy_stone' | 'cinder_block'
   | 'sandstone' | 'hay_bale' | 'wicker' | 'copper_plate' | 'rich_soil' | 'marble' | 'frost_brick' | 'rune_stone' | 'amber_block' | 'lava_glass' | 'quartz' | 'obsidian'
-  | 'plank_stairs' | 'oak_stairs';
+  | 'plank_stairs' | 'oak_stairs' | 'song_block' | 'spring_cushion' | 'call_bell';
 export type BaseMaterialId =
   | 'bone'
   | 'cloth'

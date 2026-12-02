@@ -208,5 +208,20 @@
     "a": "dirt_seed",
     "b": "thatch_seed",
     "result": "planks_seed"
+  },
+  {
+    "a": "glass_seed",
+    "b": "stone_seed",
+    "result": "song_block_seed"
+  },
+  {
+    "a": "planks_seed",
+    "b": "thatch_seed",
+    "result": "spring_cushion_seed"
+  },
+  {
+    "a": "cinder_block_seed",
+    "b": "clay_seed",
+    "result": "call_bell_seed"
   }
 ]
