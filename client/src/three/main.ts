@@ -56,7 +56,9 @@ import { OwnAvatar3d } from './people/ownAvatar.ts';
 import type { Realm3d } from './realm/realm3d.ts';
 import { RoomView3d } from './room/roomView.ts';
 import { runTitle3d } from './title/title3d.ts';
-import { registerWorld } from './world.ts';
+import { registerShapeWorld, registerWorld } from './world.ts';
+import { squareEnabled } from './square/squareFlag.ts';
+import { buildSquareWorld } from './square/squareWorld3d.ts';
 
 /** The open game, for the start-error path. */
 let opened: LocalGameAPI | null = null;
@@ -88,6 +90,7 @@ async function start(): Promise<void> {
   // Outdoor kinds build their own ground (no tavern building): the farm and the lakeside.
   registerWorld(['farm'], buildFarmWorld);
   registerWorld(['lakeside'], buildLakeWorld);
+  registerShapeWorld('castle_square', buildSquareWorld); // CS1 THE CASTLE SQUARE (a data room, shown only while its flag is on)
   const view = new RoomView3d(stage.scene, room, items);
   /** Window glass and the world's own night pieces follow night and day (also after every room redraw). */
   const lightRoom = (): void => {
@@ -177,7 +180,7 @@ async function start(): Promise<void> {
   /** The player level (the mine's Worlds card gate). */
   let level = 1;
   // THE BAG AND THE CATALOG (game/bag3d.ts): hotbar, bag drawer, catalog.
-  const { inventory } = await setupBag3d({
+  const { inventory, catalog } = await setupBag3d({
     api, ui, panels, toast, info: hud.info, view, build, blocks,
     realm: () => realmRef,
     gold: () => gold,
@@ -204,6 +207,18 @@ async function start(): Promise<void> {
     enterRealm: async () => (realmRef ? realmRef.enter() : false),
     refresh: () => inventory.refresh(),
     setPlacing: (on) => invRef?.setPlacing(on),
+    // CS1 THE CASTLE SQUARE (flag off by default; ?square=1 or Settings > Debug): its stalls buy through the catalog's own flows.
+    ...(squareEnabled()
+      ? {
+          square: {
+            buys: { buyItem: (id: string) => catalog.buys.buyItem(id), buySeeds: (seed: string) => catalog.buys.buySeeds(seed as Parameters<typeof catalog.buys.buySeeds>[0]) },
+            hudForSquare: (on: boolean) => {
+              invRef?.setPlacing(on);
+              build.build.button.hidden = on;
+            },
+          },
+        }
+      : {}),
   });
   // THE RUNS (game/runs3d.ts): the dig mine, the crypt and the block realm, their Worlds cards; a saved run resumes.
   const modes = createMoveModes3d(storage3d, () => mine.active || crypt.active);

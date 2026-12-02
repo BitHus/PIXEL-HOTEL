@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import type { AvatarLook } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
-import { lookKey, lookOf } from '../people/look3d.ts';
+import { lookKey, lookOf, type Look } from '../people/look3d.ts';
 
 import { type Crop, cropFor } from './thumbCrops.ts';
 
@@ -32,7 +32,11 @@ function setup(): NonNullable<typeof r> {
 
 /** A data URL of the look seen from the front-left, cropped to the part that matters for the choice. */
 export function thumbOf(look: AvatarLook, crop: Crop): string {
-  const l = lookOf(look);
+  return thumbOfLook(lookOf(look), crop);
+}
+
+/** The same picture for a ready 3D look (an NPC role: the castle square's seller portraits). */
+export function thumbOfLook(l: Look, crop: Crop): string {
   const k = `${lookKey(l)}#${crop}`;
   const hit = cache.get(k);
   if (hit) return hit;

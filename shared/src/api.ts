@@ -16,6 +16,7 @@ import type { NightCard, NightRefusal } from './tavernNight.ts';
 import type { RenownView } from './renown.ts';
 import type { CommissionBoard, CommissionRefusal } from './commissions.ts';
 import type { WeekCravings } from './cravings.ts';
+import type { SquareView } from './square.ts';
 import type { VisitorsView } from './visitors.ts';
 import type { LanternProblem, MidwinterView } from './events/midwinter.ts';
 import type { SeasonLook } from './seasons.ts';
@@ -515,6 +516,8 @@ export interface GameAPI extends RealmGameAPI {
   handInAllCommissions(tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[] }>;
   /** K1 slice 6: the cravings chalkboard: this week and the next two (shown from renown rank 2; open = the pay counts). */
   getCravings(): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }>;
+  /** CS1 THE CASTLE SQUARE (read only): every stall, its seller and, for an open stall, its goods at the catalog's own prices. Buying stays buyCatalog / buySeeds / ... */
+  getSquare(): Promise<SquareView>;
   /** C6 / GT9 / FH3: the chalk line of this week's notable, the Visitors page, the critic's review, the hint pages and the running song (this week's notable is refreshed and saved). */
   getVisitors(): Promise<VisitorsView>;
   /** ST3-1: the outdoor season look now (null = the plain look; ?season=midwinter forces one). Outside only: the indoor light rig never reads it. */

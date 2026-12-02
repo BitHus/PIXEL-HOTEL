@@ -8,7 +8,8 @@ import type { Place, PlaceCard } from '../../ui/travelPanel.ts';
 import './travelMap3d.css';
 
 /** The map pins: the six places of the plan; 'grand' is the Grand Hotel (H2), 'farm' only outside one-world mode. */
-export type PinId = 'tavern' | 'realm' | 'farm' | 'grand' | 'lakeside' | 'mine' | 'dungeon';
+/** 'square' = the castle square market (CS1), only while its flag is on. */
+export type PinId = 'tavern' | 'realm' | 'farm' | 'grand' | 'square' | 'lakeside' | 'mine' | 'dungeon';
 
 export interface Pin {
   id: PinId;
@@ -30,6 +31,7 @@ const GRAND_SOON = 'Coming soon';
 const LAYOUT: Record<PinId, { place: Place | null; name: string; x: number; y: number; status: string }> = {
   farm: { place: 'farm', name: 'Your farm', x: 22, y: 12, status: 'Crops, soil and seeds' },
   grand: { place: null, name: 'Grand Hotel', x: 78, y: 12, status: 'Meet people, find rooms' },
+  square: { place: null, name: 'Castle Square', x: 50, y: 18, status: 'Market stalls: seeds and furniture' },
   realm: { place: 'realm', name: 'Your land', x: 22, y: 36, status: 'Build and dig your own land' },
   tavern: { place: 'shop', name: 'Your tavern', x: 50, y: 42, status: 'Guests, drinks and dishes' },
   mine: { place: 'mine', name: 'Mine tunnel', x: 78, y: 62, status: 'Explore the caves' },
@@ -37,7 +39,7 @@ const LAYOUT: Record<PinId, { place: Place | null; name: string; x: number; y: n
   dungeon: { place: 'dungeon', name: 'The crypt', x: 52, y: 88, status: 'Fight, open chests' },
 };
 
-const ORDER: readonly PinId[] = ['farm', 'grand', 'realm', 'tavern', 'mine', 'lakeside', 'dungeon'];
+const ORDER: readonly PinId[] = ['farm', 'grand', 'square', 'realm', 'tavern', 'mine', 'lakeside', 'dungeon'];
 
 /** The Grand Hotel pin's live state (H2): its status line and whether the player is in it. Absent = Coming soon. */
 export interface GrandPin {
@@ -46,7 +48,7 @@ export interface GrandPin {
 }
 
 /** The pins for these cards. W3: in one-world mode the land and the farm pins are gone (the tavern's back door opens the land). Flag off: every card shows. */
-export function travelPins(cards: readonly PlaceCard[], oneWorld: boolean, grand: GrandPin | null = null): Pin[] {
+export function travelPins(cards: readonly PlaceCard[], oneWorld: boolean, grand: GrandPin | null = null, square: GrandPin | null = null): Pin[] {
   const byPlace = new Map(cards.map((c) => [c.place, c] as const));
   const pins: Pin[] = [];
   for (const id of ORDER) {
@@ -54,6 +56,11 @@ export function travelPins(cards: readonly PlaceCard[], oneWorld: boolean, grand
     if (oneWorld && (id === 'realm' || id === 'farm')) continue;
     if (id === 'grand') {
       pins.push({ id, place: null, name: l.name, status: grand?.status ?? l.status, locked: grand ? null : GRAND_SOON, here: grand?.here ?? false, x: l.x, y: l.y });
+      continue;
+    }
+    // CS1: the square pin only exists while its flag is on (no Coming soon pin).
+    if (id === 'square') {
+      if (square) pins.push({ id, place: null, name: l.name, status: square.status || l.status, locked: null, here: square.here, x: l.x, y: l.y });
       continue;
     }
     const c = l.place ? byPlace.get(l.place) : undefined;
@@ -109,6 +116,8 @@ export interface TravelMapOptions {
   visit?(id: string): void;
   /** H2: the Grand Hotel pin goes live (status line, here, walk in by the front door). Absent = Coming soon. */
   grand?: { status(): string; here(): boolean; go(): void };
+  /** CS1: the castle square pin (flag on). Absent = no pin. */
+  square?: { status(): string; here(): boolean; go(): void };
 }
 
 export interface TravelMap {
@@ -136,6 +145,7 @@ function boardArt(): SVGSVGElement {
     <circle cx="12" cy="30" r="4" fill="#3e7a3a" opacity=".5"/><circle cx="8" cy="40" r="3" fill="#3e7a3a" opacity=".5"/>
     <g fill="none" stroke="#5b4326" stroke-width=".9" stroke-dasharray="2 2" stroke-linecap="round" opacity=".75">
       <path d="M50 42 L78 62"/><path d="M50 42 L22 72"/><path d="M50 42 L52 88"/><path d="M50 42 L78 12"/>
+      <path class="tm-road-square" d="M50 42 L50 18"/>
       <g class="tm-road-land"><path d="M50 42 L22 36"/><path d="M22 36 L22 12"/></g>
     </g>`;
   return svg;
@@ -164,6 +174,7 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
 
   const pinGo = (p: Pin): void => {
     if (p.id === 'grand') return opts.grand?.go();
+    if (p.id === 'square') return opts.square?.go();
     if (p.place) opts.go(p.place);
   };
 
@@ -176,7 +187,7 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     dot.setAttribute('aria-hidden', 'true');
     b.append(dot, el('span', 'tm-label', p.name));
     if (p.badge) b.append(el('span', 'btn-badge tm-badge', p.badge));
-    const open = p.place !== null || (p.id === 'grand' && opts.grand !== undefined);
+    const open = p.place !== null || (p.id === 'grand' && opts.grand !== undefined) || (p.id === 'square' && opts.square !== undefined);
     b.disabled = p.locked !== null || p.here || !open;
     b.title = p.locked ?? (p.here ? `You are at ${p.name}` : `Go to ${p.name}`);
     b.setAttribute('aria-label', `${p.name}. ${p.locked ?? (p.here ? 'You are here' : p.status)}`);
@@ -185,10 +196,11 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
   }
 
   function mapTab(): HTMLElement[] {
-    const pins = travelPins(lastCards, opts.oneWorld, opts.grand ? { status: opts.grand.status(), here: opts.grand.here() } : null);
+    const pins = travelPins(lastCards, opts.oneWorld, opts.grand ? { status: opts.grand.status(), here: opts.grand.here() } : null, opts.square ? { status: opts.square.status(), here: opts.square.here() } : null);
     const board = el('div', 'tm-board');
     const art = boardArt();
     if (opts.oneWorld) art.querySelector('.tm-road-land')?.remove();
+    if (!opts.square) art.querySelector('.tm-road-square')?.remove();
     board.append(art, ...pins.map(pinButton));
     const rows = el('div', 'tm-rows');
     for (const p of pins) {
@@ -197,7 +209,7 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
       r.append(el('span', 'tm-row-name', p.name), el('span', 'tm-row-sub', p.locked ?? (p.here ? 'You are here' : p.status)));
       if (p.locked) r.append(el('span', 'lock-tag', p.place === null ? 'Soon' : 'Locked'));
       if (p.here) r.append(el('span', 'plate here-tag', 'Here'));
-      r.disabled = p.locked !== null || p.here || (p.place === null && !(p.id === 'grand' && opts.grand));
+      r.disabled = p.locked !== null || p.here || (p.place === null && !(p.id === 'grand' && opts.grand) && !(p.id === 'square' && opts.square));
       r.addEventListener('click', () => pinGo(p));
       rows.appendChild(r);
     }

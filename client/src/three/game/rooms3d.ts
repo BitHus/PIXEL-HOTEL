@@ -19,6 +19,7 @@ import { type WorldMode, doorOpensRealm } from './oneWorld.ts';
 import { setupPlaces3d } from './places3d.ts';
 import { setupRoom3d } from './room3d.ts';
 import type { RoomDrops3d } from './roomDrops3d.ts';
+import type { Places3dHooks } from './places3d.ts';
 
 export interface Rooms3dHooks {
   api: GameAPI;
@@ -46,6 +47,8 @@ export interface Rooms3dHooks {
   refresh(): Promise<void>;
   /** Painting hides the hotbar like placing. */
   setPlacing(on: boolean): void;
+  /** CS1 THE CASTLE SQUARE (flag on): its stall buys and the HUD switch. */
+  square?: Places3dHooks['square'];
 }
 
 export function setupRooms3d(h: Rooms3dHooks) {
@@ -57,6 +60,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
     opensRealm: (kind, doorId) => doorOpensRealm(h.worldMode, kind, doorId),
     enterRealm: h.enterRealm,
     oneWorld: h.worldMode === 'one',
+    ...(h.square ? { square: h.square } : {}),
     opened: async (state, next) => {
       paint.setRoom(state.room);
       blocks.setRoom(state.room);
