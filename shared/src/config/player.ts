@@ -31,7 +31,7 @@ export const BAG_SLOTS = 36;
 export const BAG_COLUMNS = 9;
 export const BAG_COLUMNS_PHONE = 6;
 /** Version of the save format. Bump it (and add a migration in save.ts) when GameState changes. */
-export const SAVE_VERSION = 52;
+export const SAVE_VERSION = 53;
 /** CODE HEALTH 5: tavern-event saves are coalesced into one write per this window (ms); hide, pagehide, import, export and confirmStarted write at once. */
 export const SAVE_COALESCE_MS = 500;
 /**

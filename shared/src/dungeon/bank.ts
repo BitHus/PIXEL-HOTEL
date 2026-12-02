@@ -6,7 +6,7 @@
 // 'lunch_box'); finishRun gives back the food not eaten (after death the box is lost: step.ts empties it).
 
 import { addSeen, enemyKey } from '../seen.ts';
-import { DUNGEON_KEY_COST, MINE_CAVES_ENABLED, MINE_UNLOCK_LEVEL } from '../config.ts';
+import { DIG_DEPTH_MAX, DUNGEON_KEY_COST, MINE_CAVES_ENABLED, MINE_LIFT_DEPTHS, MINE_UNLOCK_LEVEL } from '../config.ts';
 import { isFoodId } from '../materials.ts';
 import type { GameState } from '../gameState.ts';
 import { addXp } from '../levels.ts';
@@ -61,12 +61,27 @@ export function startRun(
  * Starts a mine visit (section 10c; MINE CAVES slice 3: a cave-floor run, the old dig mine only while MINE_CAVES_ENABLED is off): free, the potions go along, the visit counter goes up.
  * Null below MINE_UNLOCK_LEVEL.
  */
-export function startMine(state: GameState, seed: number): { state: GameState; run: DungeonRun } | null {
+/** MINE LIFT (slice 4): the start depths open to this player (1 always; 4 and 7 once reached). The lift is free. */
+export function liftDepths(p: { mineDeepest?: number }): number[] {
+  const deepest = p.mineDeepest ?? 1;
+  return MINE_LIFT_DEPTHS.filter((d) => d === 1 || (MINE_CAVES_ENABLED && d <= deepest));
+}
+
+/** MINE LIFT: arriving at a mine depth raises Player.mineDeepest (never lowers it, capped at DIG_DEPTH_MAX). Same state when nothing changes. */
+export function noteMineDepth(state: GameState, depth: number): GameState {
+  const d = Math.min(DIG_DEPTH_MAX, Math.floor(depth));
+  if (!(d > (state.player.mineDeepest ?? 1))) return state;
+  return { ...state, player: { ...state.player, mineDeepest: d } };
+}
+
+/** Starts a mine visit (free) at `depth` (1, or a lift depth already reached: liftDepths). Null when locked or the depth is not open. */
+export function startMine(state: GameState, seed: number, depth = 1): { state: GameState; run: DungeonRun } | null {
   const p = state.player;
   if (p.level < MINE_UNLOCK_LEVEL) return null;
+  if (!liftDepths(p).includes(depth)) return null;
   const visit = p.mineVisits + 1;
   const opts = { seed, xp: p.xp, gear: p.gear, potions: p.potions, skills: bonusesOf(p) };
-  const run = MINE_CAVES_ENABLED ? newCaveRun(opts) : newDigRun(opts); // MINE CAVES: on since slice 3 (kill switch)
+  const run = MINE_CAVES_ENABLED ? newCaveRun({ ...opts, depth }) : newDigRun(opts); // MINE CAVES: on since slice 3 (kill switch)
   return { state: grantEarnedHats({ ...state, player: { ...p, potions: 0, mineVisits: visit } }), run };
 }
 
@@ -85,12 +100,14 @@ export function finishRun(state: GameState, run: DungeonRun, at: number): GameSt
     materials[id] = (materials[id] ?? 0) + 1;
     broughtBack[id] = (broughtBack[id] ?? 0) + 1;
   }
-  const banked =
+  const banked0 =
     applyChange(
       state,
       { reason: run.place === 'mine' ? 'mine_bank' : 'dungeon_bank', gems: run.banked.gold + run.banked.gems, materials, notFound: broughtBack, addFurniture: furniture, note: `${run.place === 'mine' ? 'mine visit' : 'dungeon run'} ${run.status}` },
       at,
     ) ?? state;
+  // MINE LIFT: the depth the visit ended on was reached (also after death).
+  const banked = run.place === 'mine' ? noteMineDepth(banked0, run.floor) : banked0;
   const player = addXp(banked.player, run.xpGained);
   // The Book (step 9e): the enemies met and killed count even after death, like xp.
   let seen = player.seen;

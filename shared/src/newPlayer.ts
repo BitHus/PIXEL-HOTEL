@@ -183,6 +183,7 @@ export function createNewPlayer(config: NewPlayerConfig = DEFAULT_NEW_PLAYER, at
       lakesideRoomId: config.lakesideRoomId,
       biggest: {},
       mineVisits: 0,
+      mineDeepest: 1,
       seen: {},
       bookOpenedAt: at,
       bookRewards: [],

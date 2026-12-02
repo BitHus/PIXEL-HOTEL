@@ -408,6 +408,8 @@ export interface Player {
   fishRecords?: Record<string, FishRecord>;
   /** How many mine visits were started (step 9c; mithril rocks from visit MITHRIL_FROM_VISIT on). */
   mineVisits: number;
+  /** MINE LIFT (SAVE 53): the deepest mine depth ever reached (1 = none yet); the lift starts a visit at 4 or 7 once reached. */
+  mineDeepest: number;
   /**
    * The collection book (step 9e): everything the player ever found, by id (a material id, a
    * furniture type id, or 'enemy:<kind>' for enemies met; count = found in total / kills).

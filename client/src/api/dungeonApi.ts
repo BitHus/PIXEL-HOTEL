@@ -10,6 +10,7 @@ import {
   forgePiece,
   smelt,
   startMine,
+  noteMineDepth,
   newCaveRun,
   bonusesOf,
   MINE_HINT,
@@ -86,10 +87,10 @@ export const dungeonApi = {
     return [gain(id)];
   },
 
-  async mineStart(h: LocalGameAPI): Promise<DungeonRun | null> {
+  async mineStart(h: LocalGameAPI, depth = 1): Promise<DungeonRun | null> {
     if (h.state.run) return null;
     const seed = rngInt(h.rng, 1, 2 ** 31 - 1);
-    const r = startMine(h.state, seed);
+    const r = startMine(h.state, seed, depth);
     if (!r) return null;
     // MINE CAVES slice 2: the Debug toggle (Settings -> Debug: Start cave mine) swaps the new visit for a cave run while the live flag is off (on since slice 3).
     if (!MINE_CAVES_ENABLED && caveMineDebug()) {
@@ -139,6 +140,8 @@ export const dungeonApi = {
       return { run: next, result, gains: gainsFromRunEvents(next.events) };
     }
     const worth = next.events.some((e) => e.t !== 'windup') || next.status !== h.state.run?.status;
+    // MINE LIFT: arriving at a new mine depth is remembered at once (Player.mineDeepest), not only when the visit ends.
+    if (next.place === 'mine' && next.events.some((e) => e.t === 'stairs')) h.state = noteMineDepth(h.state, next.floor);
     if (worth || next.timeMs - h.runSavedAt >= RUN_SAVE_EVERY_MS) {
       h.runSavedAt = next.timeMs;
       h.commit({ ...h.state, run: next });
