@@ -17,9 +17,9 @@ GAME
 - [ ] I6 ONLINE EARLIER: plan to test trading/visiting with 2 accounts step by step on server.pocketbarrel.com (docs/PLAN-ONLINE-TEST-2ACC.md). opus. RUNNING.
 PROCESS
 - [ ] P1 AUTO DEPLOY: workflow ready; owner adds secrets on the PC (PC-HANDOVER-3DEC step 1).
-- [ ] P2 PREVIEW LINK PER BATCH: cloud/ branches built to pocketbarrel.com/preview/<branch>/ (same workflow style, inert until secrets) so the owner checks a feature on the phone before main. sonnet. RUNNING.
+- [x] P2 PREVIEW LINK PER BATCH: cloud/ branches built to pocketbarrel.com/preview/<branch>/ (same workflow style, inert until secrets) so the owner checks a feature on the phone before main. sonnet. DONE 3 Dec (preview-pocketbarrel.yml, api/previewStorage.ts, docs/OPS.md PREVIEW LINKS; needs the 3 secrets to go live).
 - [ ] P3 WEEKLY "KIJK & KIES": docs/team/OWNER-WEEKLY-PICKS.md, the manager fills it every Monday: max 5 owner choices with pictures, answer ja/nee/nummer.
-- [ ] P4 SCREENSHOT TEST IN CI: fixed screens (tavern first view, bag, realm spawn, menu) at 412x915 compared to stored baselines on every push; a diff over the threshold fails with the images attached. sonnet. RUNNING (with P2).
+- [x] P4 SCREENSHOT TEST IN CI: fixed screens (tavern first view, bag, realm spawn, menu) at 412x915 compared to stored baselines on every push; a diff over the threshold fails with the images attached. sonnet. DONE 3 Dec (e2e/visual/run.mjs, npm run visual, ci.yml job visual; docs/OPS.md SCREENSHOT TEST).
 - [ ] P5 E2E CLEANUP: 100+ throwaway e2e/_*.mjs scripts: keep the useful ones as named helpers in e2e/tools/, delete the rest (list in NOTES). haiku. RUNNING.
 
 ## FIXED OWNER DECISIONS (do not reopen without the owner)

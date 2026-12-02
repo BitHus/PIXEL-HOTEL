@@ -1,6 +1,7 @@
 // 3D GAME PAGE (client/three.html). Only wiring: it opens the real game on the 3D page's own save and connects the parts in order (stage,
 // room, avatar, camera + first view, HUD + chat, tavern, build, blocks, bag, catalog, places, runs, guides, settings, input, frame loop).
 // Rules: shared/ through the GameAPI only. Module layout: docs/NOTES.md "3D MODULE LAYOUT" and "MAIN SPLIT".
+import '../api/previewStorageInstall.ts';
 import './styles3d.ts';
 import * as THREE from 'three';
 import { LANTERN_GLASS_ENABLED, type FurnitureItem } from '@pixel-hotel/shared';
