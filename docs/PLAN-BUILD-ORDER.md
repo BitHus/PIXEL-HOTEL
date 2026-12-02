@@ -229,6 +229,11 @@ GT8 [ ] RETURNING FESTIVALS + ALMANAC: every return adds one new thing (tested),
 GT9 [ ] BOTANIST GUEST: a rare named traveller pays in a fixed recipe hint, no money. S-M. L-S + L-3D. After C6 and GT1.
 GT10 [ ] PLANTER BOX: 3 x 3 patch, one tap plants and harvests, same drop maths, counts 9 against the plant cap. M. L-S + L-3D. SAVE bump. After B1 S2/S3.
 GT11 [ ] POPPER: a harmless crafted confetti item for Night finales. S. L-S + L-3D. With C3.
+GT12 [ ] REALM KEYS (round 2 Dec): offer / accept / leave access to your realm; holders touch only their own blocks. S-M. L-S + L-3D. Online only; with B1 follow-up. Owner Q1.
+GT13 [ ] TRADE SAFETY CARD + RECEIPTS: 3-line first-trade card, last 20 "Trade done" receipts in the Book. S. L-S + L-3D. With TRADE going live.
+GT14 [ ] GUIDE AS TASK LIST: guide v2 as optional "Things to try", only naming the home is gated; merges with EON6 hint. S. L-3D. No save.
+GT15 [ ] REALM HOST TOOLS: mute and send-out (10 min) for your realm, reports name the host. M. L-S + server. After online O4.
+GT16 [ ] TAVERN OF THE DAY: fair daily rotation of public taverns, ribbon on entry, no money. M. server + L-3D. After moderation. Owner Q2.
 
 ## WAVE E-ON: AUDIO + ONBOARDING + PROGRESSION PICKS (research 1 Dec)
 Source: docs/RESEARCH-DEEP-AUDIO-ONBOARDING.md section 9 (page fetches were blocked: web = search snippets, rest [memory]; numbers are proposals). Positive-only, no streaks.

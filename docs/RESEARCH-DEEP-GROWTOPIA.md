@@ -120,3 +120,44 @@ Sizes: S under a day, M a few days, L a week. L-S = shared coder, L-3D = three/ 
 1. Notebook depth (D-GT1/2): may deeper lineages grow a little longer (+15% per generation, max x1.9)? Default yes; no = depth stays display-only.
 2. Compost (D-GT3): a 25% grow-time advance, once per plant, from kitchen scraps: OK as the first tavern-to-farm link? Default yes.
 3. Waystones and Window Views (D-GT5/6): unlocked by goals (crafting, Book, renown), never in a pack? Default yes.
+
+## ROUND 2 DEC (researcher, 2 Dec 2026)
+### R0 Method and honesty
+- Network: growtopia.fandom.com and growtopiawiki.com FAIL to resolve (host not in the session allowlist; PC must allow both, plus news.ubisoft.com, ubisoft-mobile.helpshift.com, steamcommunity.com). WebSearch works, snippets only. docs/research-shots/growtopia/ does not exist (no pictures to view). Everything below is a snippet or [M] memory; no invented numbers. The owner's three UI asks (inventory slide-up, chat slide-down, trade window) could NOT be checked against real Growtopia pages: search gave nothing on the inventory layout, chat panel or Growtopia's trade steps (only the wiki title "Trading" appeared). We keep our own flows (PLAN-TRADE, NOTES 3D DRAWERS), which are stricter than the general two-step pattern found for other games.
+### R1 Sources
+- S1 [growtopiawiki.com World Lock](https://growtopiawiki.com/w/World_Lock) (snippet): a player offered access must wrench the lock and ACCEPT it; anyone with access can /unaccess to remove themselves.
+- S2 [Fandom lock file/Assassin's Creed Lock](https://growtopia.fandom.com/wiki/File:RubyLock.png): lock tiers cover up to 10 / 48 / 200 tiles (small / big / huge); owner edits the access list; a guest may leave it.
+- S3 [Ubisoft help 2056 new tutorial update](https://ubisoft-mobile.helpshift.com/hc/en/26-growtopia/faq/2056-new-tutorial-update): a new account gets a world named after the player at once; the forced "place my first World Lock" step stays, the other steps became optional quest-like tasks at your own pace; a guide character button and a hint button give one-shot hints (date unknown).
+- S4 [bluestacks beginners guide](https://www.bluestacks.com/blog/game-guide/growtopia/gtp-beginners-guide-en.html) and [gamezebo guide](https://www.gamezebo.com/walkthroughs/growtopia-beginners-guide-how-to-survive-the-sandbox/): tutorial world START (move, punch, exit), then lock world, farm, learn prices.
+- S5 [boonbac scam guide](https://boonbac.com/read-blog/22714_how-to-avoid-scams-in-growtopia.html): the classic is the MIDDLEMAN scam (a "neutral" third player vanishes with the items); advice: never rush, use a trusted world.
+- S6 Growtopia wiki sandbox snippet: moderator ladder Guardian (entry role since 14 Nov 2019) -> Trainee Moderator (24 Nov 2023) -> Moderator: volunteers get a graded path. itch.io dev comment: an ignore function was planned because of griefers.
+- S7 Earlier W2 (World of the Day, 10 per day, winner label on entry, /top, hub links by category), WinterFest Growch heart gifts, Anniversary party spawns where crowds gather: see RESEARCH-MEDIA-GROWTOPIA.
+- Trade pattern (other games, search snippet: guildwars wiki, Grow a Garden guides): two windows (offer, then confirm), any change resets both, a 5 s lock on the buttons. Our PLAN-TRADE already has lock + 2 s edit gap + 3 s countdown + same-version accept + look-alike refusal, so it is ahead of that pattern.
+### R2 Findings
+- Locks are an ACCESS HANDSHAKE, not just a claim: the owner offers, the guest accepts, the guest can leave alone (S1, S2). Our realm is single-owner with no access list in PLAN-REALM-B1 / PLAN-ONE-WORLD (grep: no access list, no kick). Gap for the day friends visit a realm.
+- Lock size tiers (10 / 48 / 200 tiles) mean protection grows with what you earn (S2). Pattern only: our realm start is 24 x 24, so protected size is not an issue yet; a visitor rule is.
+- Onboarding: forced steps cut to the one that gives ownership (home world + first lock), the rest become optional tasks plus a hint button (S3). Ours: guide v2 + EON6 hint exist as a card path; gap = the guide NOT being a separate task list that never blocks, and a named home from tap one.
+- Scams: middleman is the scam players name first (S5); the wiki keeps a teaching world (R1 of the first deep pass). Gap: our trade window is two-party but says nothing to new players about third parties or drop-first deals.
+- Moderation: volunteers with a ladder (S6) scale reporting; our reports table fills and nothing reads it (PLAN-ONLINE-3D).
+- Social hub: a daily list of showcased places with a winner label on entry and category links (S7).
+### R3 Pattern vs ours
+| Growtopia pattern | We do differently |
+|---|---|
+| Lock access: offer, accept, self-leave | Realm keys (GT12): same handshake, no lock tiles, key holders can build but never break the owner's plants or take drops |
+| One forced tutorial step, rest optional | Guide never blocks; tasks in a list with hint; home named from the player name at once |
+| Middleman scams taught in a world | A 3-line safety card on the first trade, in the window itself; two parties only |
+| Volunteer moderator ladder | Realm host tools first (mute, send out), a helper rank later is an owner decision |
+| World of the Day | Tavern of the Day: no money prize, a name card on entry |
+### R4 New ideas (all new; none in PLAN-BUILD-ORDER, ROADMAP, PLAN-TRADE or PLAN-ONLINE-3D)
+- D-GT12 REALM KEYS: owner offers a key to a named friend; the friend sees "X offers you a key to their realm" and accepts or declines; a key holder may place and break own-placed blocks only, plant nothing of the owner's, pick up no owner drops; holder can hand the key back; owner can take any key; max 8 keys (PROPOSAL). Pure rules shared/src/realm/keys.ts (offer, accept, leave, revoke, canAct(actor, cell, owner)); realm SAVE if added with B1 S2 follow-up, else small bump. Online only (needs the server visit). Size S-M. Owner Q: do key holders break the owner's blocks? Default no.
+- D-GT13 TRADE SAFETY CARD + RECEIPTS: first time a player opens the trade window a card shows 3 lines (only the two of you, take nothing on the floor, "I will pay after" is a scam) and needs one tap; "Trade done" cards are kept as the last 20 receipts in a Book tab (item icons, partner, time, report button). Rules in shared/src/trade.ts (receipt list) + ui. Optional Player.tradeReceipts (SAVE bump when trade goes live, since the server keeps trades anyway: may be server-only). Size S.
+- D-GT14 GUIDE AS TASK LIST: guide v2 steps shown as an optional list ("Things to try"), never blocking; the only gated step is naming the home; hint button gives the next unfinished step with the pointer (merge with EON6). Size S. No save (guide progress exists).
+- D-GT15 REALM HOST TOOLS: host can mute a visitor in their realm chat, send them out for 10 minutes (a door, not a ban) and set "visitors may only look". Pure shared/src/net/hostTools.ts + server check; reports from a realm list the host. A volunteer helper rank is NOT proposed. Size M. After O4 visit by name.
+- D-GT16 TAVERN OF THE DAY: the server shows up to 10 taverns a day by a fair rotation (not money, not rank), chosen from public ones; visitors see a "Tavern of the day" ribbon on entry; categories (cosy, brewery, kitchen). Size M, after online O4 + moderation. Owner Q: public showcase at all? Default later.
+### R5 Rejected
+- Locks as tile-count paywalls and world-lock currency (gambling-adjacent wealth).
+- Volunteer helpers with ban power before a moderation team exists.
+### R6 Owner questions (max 3)
+1. Realm keys: may a key holder break blocks of the owner? Default no, only their own.
+2. Showcase of the day: yes later, after moderation is live? Default yes.
+3. Helper rank: no for now? Default no.

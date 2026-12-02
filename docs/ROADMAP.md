@@ -22,6 +22,7 @@ RESEARCH INBOX (standing owner rule 30 Nov: every finished study goes to the man
 | GAPS economy of all five games (GA section 5) | filed |
 | GAMEPLAY (GP2), EVENTS (EV), ITEMS (IT) | filed (top picks below; the full lists are in the files) |
 | DEPTH (DP = idea number): mine, crypt, fishing, first 10 minutes, day 2 | filed 1 Dec. DP1 bug confirmed in code, being fixed; DP2-18 filed below. Other "our code lacks X" claims: re-check when built |
+| GROWTOPIA ROUND 2 DEC (RESEARCH-DEEP-GROWTOPIA ROUND 2 DEC): GT12 realm keys (offer, accept, leave), GT13 trade safety card + receipts, GT14 guide as optional task list, GT15 realm host tools, GT16 tavern of the day | filed 2 Dec, wave D-GT (pages blocked, snippets) |
 | ART-UNIFORM (AU = action number) | filed 1 Dec. Colour bug + item pictures not loading in 3D confirmed in code, being fixed; AU3-14 filed below; AU15 (PixelLab polish) parked: about 344 generations left by the ledger, not checked live |
 | CODE-PERF (CP = finding number) | filed 1 Dec. Backup-overwritten-before-load confirmed in code; the other findings: re-check when built |
 | FIVE-GAPS-A (FA: Cubic Castles, Pixel Worlds), FIVE-GAPS-B (FB: Growtopia, Travellers Rest, Habbo) | filed 1 Dec in PLAN-BUILD-ORDER (coverage table). Claims marked "not checked" or from search summaries: re-check when built |
