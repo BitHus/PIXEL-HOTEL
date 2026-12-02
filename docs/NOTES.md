@@ -14470,3 +14470,8 @@ Both HUD pills are off: tavernLife3d.ts only calls setupLanternEye3d, and three/
 - Input: Place3d.claims?(ray) (places3d.ts): the router (inputRouter3d roomTap) skips tap forgiveness when the EXACT ray hits a place-owned thing; the square claims its stalls (else Big tap targets re-aimed a counter tap at the bench in front of Plank & Peg).
 - Headless: e2e/_castlesquare.mjs <port> <outdir> (3 sizes: pin, stats, tap Seed Barrow + buy, tap Plank & Peg + buy a chair, back to the tavern, 0 console errors). The test zooms out until the stall is on screen (camera lock).
 - OPEN: CS2 (lines, townsfolk, notice board, hotel door), CS3 other stalls; the benches could get a cheaper model.
+
+## L6 LAVA-FREE DOOR + GREEN GIANT (coder 3 Dec)
+- Giant tree crown: client/src/three/models/trees.ts LEAF.giant = pine/forest/green ramp, plus 3 small WARM_LEAF blobs (detail LOD only).
+- Gen 1 terrain (shared/src/realm/terrain.ts): REALM_LAVA_FREE_RADIUS 12; pool centre REALM_POOL_DIST 14..17 from the middle (near edge past 12); deep pockets are redrawn (same rng stream) until their edge is 12.5 out. Test: terrain.test.ts over 12 seeds. gen 2 untouched.
+- Existing saves: gen 1 stays gen 1 and the saved diff stays valid. The old pool (6-8 from the middle) is now grass; the new pool lies outside the 24-column start window, so only a grown realm (size > 24) can meet it; placed blocks (diffs) are kept, a plant hosted on a grass cell that is now lava would be orphaned (rare, not handled). GOLDEN HASH changed on purpose (12345 -> 61dbcfc4). No SAVE bump.

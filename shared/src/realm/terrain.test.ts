@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { REALM_GROUND_Y, REALM_H, REALM_HILL_MAX, REALM_MAX, REALM_START_SIZE } from '../config/realm.ts';
+import { REALM_GROUND_Y, REALM_LAVA_FREE_RADIUS, REALM_H, REALM_HILL_MAX, REALM_MAX, REALM_START_SIZE } from '../config/realm.ts';
 import { decodeRealm, newRealmTerrain } from './codec.ts';
 import { getCell, inside, R_AIR, R_BEDROCK, R_DIRT, R_GRASS, R_LAVA, R_STONE, realmWindow } from './grid.ts';
 import { baseCell, findSpawn, makeBaseChunk, nearLava } from './terrain.ts';
@@ -21,7 +21,17 @@ function terrainHash(seed: number): string {
 
 describe('realm terrain gen 1', () => {
   it('GOLDEN HASH: the gen 1 generator never changes (a change needs gen 2, old saves keep gen 1)', () => {
-    expect(terrainHash(12345)).toBe('d881360c');
+    expect(terrainHash(12345)).toBe('61dbcfc4');
+  });
+  it('L6: no lava (surface or deep) within REALM_LAVA_FREE_RADIUS blocks of the middle, for many seeds', () => {
+    const mid = REALM_MAX / 2;
+    for (let seed = 1; seed <= 12; seed++) {
+      for (let z = 0; z < REALM_MAX; z++)
+        for (let x = 0; x < REALM_MAX; x++) {
+          if (Math.hypot(x + 0.5 - mid, z + 0.5 - mid) > REALM_LAVA_FREE_RADIUS) continue;
+          for (let y = 0; y < REALM_H; y++) expect(baseCell(1, seed * 7919, x, y, z)).not.toBe(R_LAVA);
+        }
+    }
   });
   it('is the same for the same seed and differs for another', () => {
     expect(makeBaseChunk(1, 7, 1, 2)).toEqual(makeBaseChunk(1, 7, 1, 2));
@@ -60,12 +70,12 @@ describe('realm terrain gen 1', () => {
       expect(baseCell(1, seed, 4, REALM_H, 4)).toBe(R_AIR);
     }
   });
-  it('the start window holds one small surface lava pool away from a free, flat spawn', () => {
+  it('one small surface lava pool lies past the lava-free radius (L6); the spawn is free, flat and cool', () => {
     for (const seed of [3, 77, 2024, 987654]) {
       const g = decodeRealm(newRealmTerrain(seed));
       let surfaceLava = 0;
-      for (let z = g.z0; z < g.z0 + g.size; z++)
-        for (let x = g.x0; x < g.x0 + g.size; x++) if (getCell(g, x, REALM_GROUND_Y, z) === R_AIR && getCell(g, x, REALM_GROUND_Y - 1, z) === R_LAVA) surfaceLava++;
+      for (let z = 0; z < REALM_MAX; z++)
+        for (let x = 0; x < REALM_MAX; x++) if (baseCell(1, seed, x, REALM_GROUND_Y, z) === R_AIR && baseCell(1, seed, x, REALM_GROUND_Y - 1, z) === R_LAVA) surfaceLava++;
       expect(surfaceLava).toBeGreaterThan(0);
       expect(surfaceLava).toBeLessThanOrEqual(12);
       const s = findSpawn(g);

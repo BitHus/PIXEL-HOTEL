@@ -1,4 +1,5 @@
 # PROJECT NEWS (every session and every worker reads the top 30
+2026-12-03 [coder L6] giant tree crown deep green (+3 warm leaf blobs); gen 1: no lava within 12 blocks of the realm middle (pool now 14-17 out, pockets redrawn); golden hash updated, test over 12 seeds; old realms: pool moves (outside the 24 start window), diffs kept, no SAVE bump.
 2026-12-03 [manager cloud] docs/team/PC-RESEARCH-QUEUE.md: the wiki/Steam/Reddit host list + which research docs to verify on the PC (by unverified-claim count) + where everything lives (nothing gets lost). Linked from the PC handover and ROADMAP top.
 2026-12-03 [manager cloud] PC handover for 18:00 ready: docs/team/PC-HANDOVER-3DEC.md (pinned in CLAUDE.md, STATUS, ROADMAP, WORKERS-RESUME).
 
