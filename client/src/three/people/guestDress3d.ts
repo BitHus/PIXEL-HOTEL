@@ -85,8 +85,17 @@ function rngOf(seed: number): () => number {
   };
 }
 
-/** The dressed game look of a guest (still an AvatarLook: palette indices + clothing ids). */
-export function dressGuest(look: AvatarLook): AvatarLook {
+/** MIDWINTER LIGHTS: the warm clothes some guests come in while the season is on (existing clothing ids; no scarf layer exists yet). */
+export const WINTER_WARDROBE = {
+  top: ['long_sleeve', 'hoodie', 'wayfarer_cloak', 'jerkin'],
+  hat: ['wool_cap', 'wool_cap', 'hood_coif'],
+  outer: ['cloak', 'belt'],
+} as const;
+/** In the season about this share of guests wears winter clothes (hat + a warm top, often a cloak). */
+export const WINTER_GUEST_SHARE = 0.4;
+
+/** The dressed game look of a guest (still an AvatarLook: palette indices + clothing ids). `winter` (season on) dresses a share of them warmly; off = the normal look, same random draws. */
+export function dressGuest(look: AvatarLook, winter = false): AvatarLook {
   const r = rngOf(lookHash(look));
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(r() * xs.length)]!;
   const out: AvatarLook = {
@@ -100,11 +109,17 @@ export function dressGuest(look: AvatarLook): AvatarLook {
   if (r() < GUEST3D_HAT_CHANCE) out.hat = pick(GUEST_WARDROBE.hat);
   // A cloak over a wayfarer cloak doubles up: only a belt then.
   if (r() < GUEST3D_OUTER_CHANCE) out.outer = out.top === 'wayfarer_cloak' ? 'belt' : pick(GUEST_WARDROBE.outer);
+  // Drawn after every normal pick, so switching the season on or off never changes the rest of a guest's look.
+  if (winter && r() < WINTER_GUEST_SHARE) {
+    out.top = pick(WINTER_WARDROBE.top);
+    out.hat = pick(WINTER_WARDROBE.hat);
+    out.outer = out.top === 'wayfarer_cloak' ? 'belt' : pick(WINTER_WARDROBE.outer);
+  }
   return unclash(out);
 }
 
 /** The 3D look of a guest (HOOK: tavern/guests3d.ts uses this instead of lookOf(g.look)). */
-export function guestLook3d(look: AvatarLook): Look {
-  return lookOf(dressGuest(look));
+export function guestLook3d(look: AvatarLook, winter = false): Look {
+  return lookOf(dressGuest(look, winter));
 }
 

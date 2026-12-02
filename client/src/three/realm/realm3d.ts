@@ -64,6 +64,7 @@ import { gridOf, syncChunks } from './realmSync.ts';
 import { RealmWalker } from './realmWalker.ts';
 import { createTavernFront, type TavernFront } from './tavernFront3d.ts';
 import { createMidwinterLanterns3d } from './midwinterLanterns3d.ts';
+import { createSnowfall3d } from './snowfall3d.ts';
 import { readEffects } from '../core/particles3d.ts';
 import { createWater3d, type Water3d } from './water3d.ts';
 import { BUCKET_TOOL, createRealmWater3d, WATER_REFUSALS } from './realmWater3d.ts';
@@ -167,6 +168,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   const lavaLights: THREE.PointLight[] = [];
   /** ST3-1: the outdoor season look of this visit (null = plain); api.getSeason() on entering and preloading. */
   let season: SeasonLook | null = null;
+  const snow = createSnowfall3d(scene);
   const applyNight = (on: boolean): void => {
     const s = on ? REALM_SKY.night : REALM_SKY.day;
     const sky = !on && season ? paletteColor(season.sky) : s.sky;
@@ -278,6 +280,8 @@ export function setupRealm3d(h: Realm3dHooks) {
 
   /** ST3-2: the season cover on the land, its roofs and the tavern front (they share the chunk uniforms); plain = 0 snow, tint 1. */
   function applySeason(): void {
+    // Falling snow: only with a season look, Effects Full and motion not reduced (one Points object).
+    snow.setOn(!!season && readEffects() === 'full' && !prefersReducedMotion());
     if (!chunks) return;
     const c = chunks.cut;
     c.uSnow.value = season?.snow ?? 0;
@@ -789,6 +793,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       plants.update(dt, t, apiNow());
       trees.update();
       lanterns.update(t);
+      snow.update(dt, t, feet);
       drops.update(dt, t);
       // The sun and its shadow box follow the avatar (whole units: no shadow shimmer).
       const sx = Math.round(feet.x);
@@ -885,7 +890,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       trees: () => ({ ...trees.stats(), list: trees.trees }),
       /** EV3-1: the Midwinter lanterns drawn and the season cover now. */
       lanterns: () => lanterns.list,
-      season: () => ({ snow: chunks?.cut.uSnow.value ?? 0, look: season }),
+      season: () => ({ snow: chunks?.cut.uSnow.value ?? 0, look: season, flakes: snow.points.visible }),
       /** Times every live chunk's rebuild now (ms each). */
       /** OW1: the MAIN-THREAD ms of each (the worker only leaves the upload here; ?mesh=main = the old cost). */
       async rebuildAll(): Promise<number[]> {

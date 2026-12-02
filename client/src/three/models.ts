@@ -18,6 +18,7 @@ import { CHUNKY_MODELS } from './models/chunky.ts';
 import { CHUNKY2_MODELS } from './models/chunky2.ts';
 import { CHUNKY3_MODELS } from './models/chunky3.ts';
 import { CHUNKY4_MODELS } from './models/chunky4.ts';
+import { MIDWINTER_MODELS } from './models/midwinter.ts';
 
 export { barrel } from './models/barrel.ts';
 
@@ -31,7 +32,7 @@ const HAND_MADE_OLD: Record<string, Build> = { ...TAVERN_MODELS, ...KITCHEN_MODE
 const SHOW_OLD = typeof location !== 'undefined' && location.pathname.endsWith('three-models.html') && new URLSearchParams(location.search).get('old') === '1';
 
 /** Every hand-made model by furniture type id; the round 1 + 2 chunky rebuilds (models/chunky.ts, chunky2.ts; docs/ART-FURNITURE-3D.md) win over the older builds. */
-export const HAND_MADE: Record<string, Build> = SHOW_OLD ? HAND_MADE_OLD : { ...HAND_MADE_OLD, ...CHUNKY_MODELS, ...CHUNKY2_MODELS, ...CHUNKY3_MODELS, ...CHUNKY4_MODELS };
+export const HAND_MADE: Record<string, Build> = SHOW_OLD ? HAND_MADE_OLD : { ...HAND_MADE_OLD, ...CHUNKY_MODELS, ...CHUNKY2_MODELS, ...CHUNKY3_MODELS, ...CHUNKY4_MODELS, ...MIDWINTER_MODELS };
 
 /** Builds the model for a furniture type (footprint in world px, as in the data). */
 export function furnitureModel(typeId: string, wPx: number, dPx: number): THREE.Group {

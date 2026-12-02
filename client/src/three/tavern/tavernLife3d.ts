@@ -15,6 +15,7 @@ import type { Particles3d } from '../core/particles3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { BarLooks3d } from './barLooks3d.ts';
+import { TableCandles3d } from './tableCandles3d.ts';
 import { seatHeight } from './guestPose.ts';
 import { GuestViews3d } from './guests3d.ts';
 import { LivingTables3d } from './livingTables3d.ts';
@@ -91,11 +92,17 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   // K1 looks: service tags over the stations that need you, tap levels and the bottle row on the bar (tavernLooks.ts decides, no rules).
   const tags = new ServiceTags3d(h.ui, h.toScreen, (uid) => room.topOf(uid));
   const barLooks = new BarLooks3d(h.scene, room);
+  // MIDWINTER LIGHTS: a candle on each table and a few guests in winter clothes, only while the season look is on (no light rig change).
+  const candles = new TableCandles3d(h.scene, room);
+  const season = await api.getSeason();
+  guests.winter = season !== null;
+  candles.setSeason(season !== null);
   let menuRows: MenuRowView[] = [];
   const looks = (): void => {
     const hatches = stashPieces(room.items, store.view.roomId).map((i) => i.uid);
     tags.setTags(serviceTags(store.view, Date.now(), bagDishes(store.player.materials).length > 0, hatches));
     barLooks.sync(store.view, menuRows);
+    candles.sync();
   };
 
   async function serveTap(guestId: number): Promise<void> {
@@ -355,6 +362,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       tags.setVisible(true);
       lantern?.setActive(true);
       barLooks.setVisible(true);
+      candles.setVisible(true);
       commissions.place(room.room.kind === 'shop' ? room.room : null);
       night.enter();
       void store.refresh();
@@ -368,6 +376,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       tags.setVisible(false);
       lantern?.setActive(false);
       barLooks.setVisible(false);
+      candles.setVisible(false);
       commissions.place(null);
       night.leave();
     },
