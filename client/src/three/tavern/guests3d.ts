@@ -46,6 +46,8 @@ export class GuestViews3d {
   private readonly root = new THREE.Group();
   /** The height of the seat with this item uid (set by the tavern, which knows the room's items). */
   seatY: (uid: number) => number | undefined = () => undefined;
+  /** Midwinter Lights: some guests come in warm clothes (set by the tavern while the season is on; guests already shown keep their look). */
+  winter = false;
 
   constructor(scene: THREE.Scene) {
     scene.add(this.root);
@@ -80,7 +82,7 @@ export class GuestViews3d {
       seen.add(g.id);
       let v = this.views.get(g.id);
       if (!v) {
-        const c = new Character(guestLook3d(g.look), { x: g.x, y: g.y }, g.speed);
+        const c = new Character(guestLook3d(g.look, this.winter), { x: g.x, y: g.y }, g.speed);
         this.root.add(c.root);
         v = { off: { x: 0, y: 0 }, c, pathKey: '', marker: null, markerFor: null, doing: null };
         this.views.set(g.id, v);

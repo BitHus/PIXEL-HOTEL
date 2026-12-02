@@ -2,7 +2,7 @@
 // leave a doll bald (a fringe under the brim), crowns of flowers sit on the full hair.
 import { describe, expect, it } from 'vitest';
 import { CLOTHING, guestLook, PALETTE_NAMES, type AvatarLook } from '@pixel-hotel/shared';
-import { CLASH, colourDistance, dressGuest, GUEST_WARDROBE, guestLook3d, unclash } from './guestDress3d.ts';
+import { CLASH, colourDistance, dressGuest, GUEST_WARDROBE, guestLook3d, unclash, WINTER_WARDROBE } from './guestDress3d.ts';
 import { BlockyBuilder } from './blocky/builder.ts';
 import { buildBlocky, blockyPartsMissing } from './blocky/figure.ts';
 import { HATS } from './blocky/hats.ts';
@@ -16,6 +16,22 @@ describe('guest dress (3D)', () => {
     for (const [slot, ids] of Object.entries(GUEST_WARDROBE)) {
       for (const id of ids) expect(CLOTHING.find((c) => c.id === id)?.slot, id).toBe(slot);
     }
+  });
+
+  it('winter wardrobe ids are real pieces; the season dresses about 40% warmly and only changes those guests', () => {
+    for (const [slot, ids] of Object.entries(WINTER_WARDROBE)) for (const id of ids) expect(CLOTHING.find((c) => c.id === id)?.slot, id).toBe(slot);
+    let warm = 0;
+    for (let i = 0; i < 200; i++) {
+      const plain = dressGuest(guestLook(i));
+      const cold = dressGuest(guestLook(i), true);
+      if (JSON.stringify(cold) !== JSON.stringify(plain)) {
+        warm++;
+        expect(WINTER_WARDROBE.hat as readonly string[]).toContain(cold.hat);
+      }
+      expect(blockyPartsMissing(guestLook3d(guestLook(i), true))).toEqual([]);
+    }
+    expect(warm).toBeGreaterThan(40);
+    expect(warm).toBeLessThan(120);
   });
 
   it('is stable for the same look and builds every part', () => {

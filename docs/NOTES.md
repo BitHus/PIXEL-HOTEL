@@ -14456,7 +14456,13 @@ Both HUD pills are off: tavernLife3d.ts only calls setupLanternEye3d, and three/
 - Limited pieces (owner L4): inCatalog false, earned in play only, never sold or in a pack; Book source starts with 'Midwinter Lights 2026' (book.ts reads midwinter.json). shared/data/furniture/events.json holds event furniture.
 - 3D: realm/midwinterLanterns3d.ts (code-drawn post + lantern + snow cap; tap = light, out of reach = walk next to it first; lit glass glows in look.lanternLight; point light + flicker only with Effects Full and no reduced motion); game/midwinter3d.ts + .css = the card (Menu tile 'midwinter', icon lantern, shown only while open or claimable; no countdown). Brewing panel: tavernPanels reads getMidwinter().open on opening a barrel.
 - Check: e2e/_midwinter.mjs <port> [shot] (412 x 915, ?season=midwinter: tile, card, snow, 3 lanterns, a real tap walks up and lights one, 0 errors); sheet docs/art-sheets/midwinter.png (+ -realm.png).
-- Open: dressed guests + table candles (FB5), falling snow fx, the castle square part (CS7: no CS1 square code yet), a 3D model for the lantern string (built from its boxes now), real icons.
+- Open: the castle square part (CS7: no CS1 square code yet). POLISH (3 Dec): see MIDWINTER POLISH below. (built from its boxes now), real icons.
+
+## MIDWINTER POLISH (worker 3 Dec)
+- Lantern string 3D model client/src/three/models/midwinter.ts (MIDWINTER_MODELS in models.ts); icons art-src/ui-icons/midwinter.mjs -> assets/sprites/icons (lantern string, stamp, pine bough, Pinewarm cider; familyIcons.ts).
+- Snow: realm/snowfall3d.ts, ONE Points object in realm3d.ts, only while the season is active; off with reduced motion / Effects Light.
+- tavern/tableCandles3d.ts (a candle per table) + people/guestDress3d.ts (a few guests in winter clothes), wired in tavernLife3d.ts / guests3d.ts; season only; core/stage.ts untouched.
+- Checks: e2e/_midwintermodel.mjs, e2e/_midwinterpolish.mjs.
 
 ## CASTLE SQUARE CS1 (coder 3 Dec; docs/PLAN-CASTLE-SQUARE.md; no SAVE bump; flag OFF)
 - Flag: shared/src/config/square.ts (CASTLE_SQUARE_ENABLED false, SHOP_PACKS_ONLY false, SQUARE_W/H 22 x 14, SQUARE_ROOM_ID -100, SQUARE_FRONT_TABLE 6, SQUARE_DRAW_CALL_MAX 120, SQUARE_OPEN_SLICE 1). Client switch client/src/three/square/squareFlag.ts: flag OR ?square=1 OR Settings > Debug 'Castle square' (localStorage pb_debug_square, reload).

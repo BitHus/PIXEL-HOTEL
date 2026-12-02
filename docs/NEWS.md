@@ -11,6 +11,8 @@
 2026-12-03 [coder ST3-3 NAMEPLATES] rounded one-line name plates (three/people/nameplate3d.ts, canvas textures reused, 8 depth-tested sprites), pure pick/cap/fade rule people/nameplatePick.ts + tests (max 8 nearest first, fade 6-12 cells, own never, NPCs only within 3 cells or 4 s after a tap, chat line hides the plate); Settings > Controls 'Names: Near / All / Off' (pref nameplates, default Near); today fed by the castle square sellers, lobby players plug in via plates.addSource. No flags, no HUD button, no save.
 
 2026-12-03 [coder SHAFT ROOF FADE] the realm shaft house roof (roof, ridge, gables, hoist wheel) is its own mesh and fades away within 5 cells like the tavern front (shared helper client/src/three/realm/roofFade3d.ts); FIXLIST tester 3 Dec rows 4/6/7/9 marked.
+
+2026-12-03 [worker MIDWINTER POLISH] lantern string 3D model, 4 event icons, falling snow (one Points), table candles, winter-dressed guests; season only, stage.ts untouched (NOTES MIDWINTER POLISH).
 2026-12-03 [manager cloud] docs/team/PC-RESEARCH-QUEUE.md: the wiki/Steam/Reddit host list + which research docs to verify on the PC (by unverified-claim count) + where everything lives (nothing gets lost). Linked from the PC handover and ROADMAP top.
 2026-12-03 [manager cloud] PC handover for 18:00 ready: docs/team/PC-HANDOVER-3DEC.md (pinned in CLAUDE.md, STATUS, ROADMAP, WORKERS-RESUME).
 
