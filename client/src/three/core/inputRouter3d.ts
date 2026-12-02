@@ -224,10 +224,12 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       h.walked();
       rig.pan(dx, dy);
     },
-    zoom: (f) => {
+    panEnd: () => rig.panEnd(),
+    // PC MOUSE: in a room the zoom eases to its goal (wheel softer, pinch tighter); runs keep their own camera.
+    zoom: (f, pinch) => {
       const rn = h.runOn();
       if (rn) rn.zoom(f);
-      else rig.zoomBy(f);
+      else rig.zoomEased(f, pinch);
     },
   });
   return { stick, stickWalk };

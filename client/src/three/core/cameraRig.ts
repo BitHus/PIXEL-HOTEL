@@ -2,6 +2,7 @@
 // only in eased quarter steps (turn), zoom is free between ISO_ZOOM_MIN and ISO_ZOOM_MAX, and the camera follows the avatar only as far as needed.
 import * as THREE from 'three';
 import { backWallStep, cameraOffset, clampZoom, DRAG_TURN_RAD_PER_PX, FOLLOW_DEADZONE, followTarget, frameZoom, ISO_DISTANCE, ISO_PITCH, ISO_VIEW_H, snapStep, springAngle, viewYaw } from './isoCamera.ts';
+import { FOLLOW_SMOOTH_S, GLIDE_REST_MS, PINCH_ZOOM_SMOOTH_S, smoothDamp, smoothZoom, stepGlide, trackGlide, WHEEL_ZOOM_SMOOTH_S } from './mouseFeel.ts';
 
 export interface CameraRig {
   camera: THREE.OrthographicCamera;
@@ -16,8 +17,12 @@ export interface CameraRig {
   pan(dx: number, dy: number, unclamped?: boolean): void;
   /** The room's size in world units: panning stays within PAN_MARGIN of it. */
   setBounds(w: number, d: number): void;
-  /** Multiplies the zoom (pinch, wheel). */
+  /** Multiplies the zoom at once (callers that read camera.zoom right after). */
   zoomBy(f: number): void;
+  /** PC MOUSE: multiplies the zoom GOAL; the zoom eases to it (critically damped, frame-rate independent). `pinch` = a tighter ease. */
+  zoomEased(f: number, pinch?: boolean): void;
+  /** A finger / the middle button let go of a pan: the view glides on a little (a pointer that rested does not). */
+  panEnd(): void;
   setSize(w: number, h: number): void;
   /** Eases the turn and the follow; `avatar` in world units (x, z), or null while it stands (the view stays put). */
   /** `deadzone` = the follow slack as a share of the view height (default FOLLOW_DEADZONE; the runs pass a tighter one on a phone). */
@@ -49,6 +54,14 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
   let target = { ...start };
   let shown = { ...start };
   let zoom = 1;
+  let zoomGoal = 1;
+  let zoomVel = 0;
+  let zoomSmooth = WHEEL_ZOOM_SMOOTH_S;
+  /** The follow ease's velocities, the pan speed (px/s) while dragging, when it last moved, and whether a pan is going. */
+  let shownVel = { x: 0, z: 0 };
+  let panSpeed = { x: 0, y: 0 };
+  let panAt = 0;
+  let panning = false;
   /** toScreen's scratch vector (no clone per call). */
   const projected = new THREE.Vector3();
   let bounds = { w: start.x * 2, d: start.z * 2 };
@@ -66,6 +79,21 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
     const o = cameraOffset(yaw);
     camera.position.set(shown.x + o.x, o.y, shown.z + o.z);
     camera.lookAt(shown.x, 0, shown.z);
+  };
+
+  const applyPan = (dx: number, dy: number, unclamped: boolean): void => {
+    const perPx = ISO_VIEW_H / zoom / h;
+    // Screen right and screen up on the floor (up is foreshortened by the tilt).
+    const side = -dx * perPx;
+    const ahead = (dy * perPx) / Math.sin(ISO_PITCH);
+    const clamp = (v: number, max: number): number => (unclamped ? v : Math.min(max + PAN_MARGIN, Math.max(-PAN_MARGIN, v)));
+    shown = {
+      x: clamp(shown.x + Math.cos(yaw) * side - Math.sin(yaw) * ahead, bounds.w),
+      z: clamp(shown.z - Math.sin(yaw) * side - Math.cos(yaw) * ahead, bounds.d),
+    };
+    target = { ...shown };
+    shownVel = { x: 0, z: 0 };
+    place();
   };
 
   return {
@@ -93,24 +121,31 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       step = snapStep(yaw, vel);
     },
     pan(dx, dy, unclamped = false) {
-      const perPx = ISO_VIEW_H / zoom / h;
-      // Screen right and screen up on the floor (up is foreshortened by the tilt).
-      const side = -dx * perPx;
-      const ahead = (dy * perPx) / Math.sin(ISO_PITCH);
-      const clamp = (v: number, max: number): number => (unclamped ? v : Math.min(max + PAN_MARGIN, Math.max(-PAN_MARGIN, v)));
-      shown = {
-        x: clamp(shown.x + Math.cos(yaw) * side - Math.sin(yaw) * ahead, bounds.w),
-        z: clamp(shown.z - Math.sin(yaw) * side - Math.cos(yaw) * ahead, bounds.d),
-      };
-      target = { ...shown };
-      place();
+      if (!unclamped) {
+        const now = performance.now();
+        panSpeed = panning ? trackGlide(panSpeed, dx, dy, (now - panAt) / 1000) : { x: 0, y: 0 };
+        panning = true;
+        panAt = now;
+      }
+      applyPan(dx, dy, unclamped);
+    },
+    panEnd() {
+      if (!panning) return;
+      panning = false;
+      if (performance.now() - panAt > GLIDE_REST_MS) panSpeed = { x: 0, y: 0 };
     },
     setBounds(bw, bd) {
       bounds = { w: bw, d: bd };
     },
     zoomBy(f) {
       zoom = clampZoom(zoom * f);
+      zoomGoal = zoom;
+      zoomVel = 0;
       frustum();
+    },
+    zoomEased(f, pinch = false) {
+      zoomGoal = clampZoom(zoomGoal * f);
+      zoomSmooth = pinch ? PINCH_ZOOM_SMOOTH_S : WHEEL_ZOOM_SMOOTH_S;
     },
     setSize(nw, nh) {
       w = Math.max(1, nw);
@@ -124,10 +159,26 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
         if (dtS > 0) vel += (dragged / dtS - vel) * Math.min(1, dtS * 20);
         dragged = 0;
       } else ({ yaw, vel } = springAngle(yaw, vel, viewYaw(step), dtS));
+      // Eased zoom (wheel / pinch): critically damped in log space.
+      if (zoom !== zoomGoal) {
+        const z = smoothZoom({ value: zoom, vel: zoomVel }, zoomGoal, zoomSmooth, dtS);
+        zoom = z.value;
+        zoomVel = z.vel;
+        frustum();
+      }
+      // A pan that let go glides on and dies off.
+      if (!panning && (panSpeed.x !== 0 || panSpeed.y !== 0)) {
+        const g = stepGlide(panSpeed, dtS);
+        panSpeed = g.next;
+        if (g.move.x !== 0 || g.move.y !== 0) applyPan(g.move.x, g.move.y, false);
+      }
       const visible = ISO_VIEW_H / zoom;
       if (avatar) target = followTarget(target, avatar, visible * deadzone);
-      const k = Math.min(1, dtS * 4);
-      shown = { x: shown.x + (target.x - shown.x) * k, z: shown.z + (target.z - shown.z) * k };
+      // The follow: critically damped, so any frame rate gives the same glide (no stop-start).
+      const sx = smoothDamp({ value: shown.x, vel: shownVel.x }, target.x, FOLLOW_SMOOTH_S, dtS);
+      const sz = smoothDamp({ value: shown.z, vel: shownVel.z }, target.z, FOLLOW_SMOOTH_S, dtS);
+      shown = { x: sx.value, z: sz.value };
+      shownVel = { x: sx.vel, z: sz.vel };
       place();
     },
     ground() {
@@ -162,6 +213,8 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       }
       const fit = frameZoom(rx1 - rx0, uy1 - uy0, free.w, free.h, h);
       zoom = clampZoom(Math.min(maxZoom, fit));
+      zoomGoal = zoom;
+      zoomVel = 0;
       frustum();
       const ppu = (h * zoom) / ISO_VIEW_H;
       // The middle of the points lands on the middle of the free rectangle; then slide along the view line down to the ground.
@@ -173,11 +226,13 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       c.add(f.clone().multiplyScalar(t));
       target = { x: c.x, z: c.z };
       shown = { ...target };
+      shownVel = { x: 0, z: 0 };
       place();
     },
     jumpTo(p) {
       target = { ...p };
       shown = { ...p };
+      shownVel = { x: 0, z: 0 };
       place();
     },
   };

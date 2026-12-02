@@ -4,9 +4,10 @@
 // button dragged sideways turns the room (hooks.drag, eased to the nearest quarter on release: hooks.dragEnd) and Z / C turn a quarter.
 // Q and E belong to the game (E uses / pours, Q drinks a potion). A press that something claims first (the pour: hooks.press) belongs to it until release.
 
-/** A press is a tap only when it moved less than this (CSS px) and was shorter than TAP_MS. */
-export const TAP_MOVE_PX = 8;
-export const TAP_MS = 300;
+import { classifyPress, TAP_MOVE_PX, TAP_MS, wheelZoomFactor } from './mouseFeel.ts';
+
+// A press is a tap only when it moved less than TAP_MOVE_PX (CSS px) and was shorter than TAP_MS (mouseFeel.ts classifyPress).
+export { TAP_MOVE_PX, TAP_MS };
 /** Held this long (and not a drag), the press walks toward the pointer (a drag before it moves the view, owner 29 Nov). */
 export const HOLD_WALK_MS = 300;
 
@@ -30,9 +31,11 @@ export interface InputHooks {
   /** A right-button mouse drag turns the room by dx CSS px since the last call; dragEnd lets it settle on a quarter view. */
   drag(dx: number): void;
   dragEnd(): void;
-  /** One finger moved the view by this many CSS px. */
+  /** One finger (or the middle mouse button) moved the view by this many CSS px; panEnd = it let go (the view may glide on). */
   pan(dx: number, dy: number): void;
-  zoom(factor: number): void;
+  panEnd?(): void;
+  /** `pinch` = two fingers (follow them closely); false = the wheel (softer ease). */
+  zoom(factor: number, pinch?: boolean): void;
   /** True while something (an open panel) owns the screen: presses only close it (tap is still called). */
   blocked(): boolean;
   /**
@@ -49,6 +52,12 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
   let down: { id: number; x: number; y: number; t: number; claimed: boolean; holding: boolean; panning: boolean; last: Screen } | null = null;
   /** The right mouse button is turning the room: its pointer id and last x (CSS px). */
   let turning: { id: number; x: number } | null = null;
+  /** PC MOUSE: the middle button pans the view (pointer id and last point). */
+  let midPan: { id: number; x: number; y: number } | null = null;
+  /** Cursor: grab while a drag moves the view, grabbing is the same drag held; '' gives the stylesheet back. */
+  const cursor = (c: string): void => {
+    canvas.style.cursor = c;
+  };
   let pinch = 0;
   let holdTimer = 0;
   const spread = (): number => {
@@ -58,6 +67,10 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
 
   // The canvas is a game, not a picture: the browser must never drag, select or open a menu on it or around it.
   for (const type of ['dragstart', 'selectstart', 'contextmenu']) document.addEventListener(type, (e) => e.target instanceof HTMLInputElement || e.preventDefault());
+  // Middle button: no browser autoscroll or paste-link; its click never reaches the game as a tap.
+  canvas.addEventListener('mousedown', (e) => e.button === 1 && e.preventDefault());
+  canvas.addEventListener('auxclick', (e) => e.preventDefault());
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   canvas.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -76,10 +89,14 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
       return;
     }
     if (pointers.size > 2) return;
-    // The right mouse button turns the room (PC only); other non-left buttons do nothing. Only the left button (or a finger / pen) acts.
+    // The right mouse button turns the room, the middle one pans (PC only); other non-left buttons do nothing. Only the left button (or a finger / pen) acts.
     if (e.button !== 0) {
       pointers.delete(e.pointerId);
-      if (e.pointerType === 'mouse' && e.button === 2 && !down && !h.blocked()) turning = { id: e.pointerId, x: e.clientX };
+      if (e.pointerType === 'mouse' && e.button === 2 && !down && !turning && !midPan && !h.blocked()) turning = { id: e.pointerId, x: e.clientX };
+      if (e.pointerType === 'mouse' && e.button === 1 && !down && !turning && !midPan && !h.blocked()) {
+        midPan = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        cursor('grabbing');
+      }
       return;
     }
     const at = { x: e.clientX, y: e.clientY };
@@ -100,15 +117,24 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     if (turning && turning.id === e.pointerId) {
       // Buttons bit 2 = the right button; it was let go outside the window: settle.
       if ((e.buttons & 2) === 0) return endTurn();
+      if (h.blocked()) return endTurn();
+      cursor('grabbing');
       h.drag(e.clientX - turning.x);
       turning.x = e.clientX;
+      return;
+    }
+    if (midPan && midPan.id === e.pointerId) {
+      if ((e.buttons & 4) === 0 || h.blocked()) return endMid();
+      h.pan(e.clientX - midPan.x, e.clientY - midPan.y);
+      midPan.x = e.clientX;
+      midPan.y = e.clientY;
       return;
     }
     if (!pointers.has(e.pointerId)) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2 && pinch > 0) {
       const now = spread();
-      if (now > 0) h.zoom(now / pinch);
+      if (now > 0) h.zoom(now / pinch, true);
       pinch = now;
       return;
     }
@@ -122,17 +148,27 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     else if (Math.hypot(down.last.x - down.x, down.last.y - down.y) >= TAP_MOVE_PX) {
       down.panning = true;
       window.clearTimeout(holdTimer);
+      if (e.pointerType === 'mouse') cursor('grabbing');
       h.pan(down.last.x - down.x, down.last.y - down.y);
     }
   });
 
   const endTurn = (): void => {
+    if (!turning) return;
     turning = null;
+    cursor('');
     h.dragEnd();
+  };
+  const endMid = (): void => {
+    if (!midPan) return;
+    midPan = null;
+    cursor('');
+    h.panEnd?.();
   };
   const end = (e: PointerEvent, cancelled: boolean): void => {
     if (owned.delete(e.pointerId)) return;
     if (turning && turning.id === e.pointerId && (cancelled || (e.buttons & 2) === 0)) return endTurn();
+    if (midPan && midPan.id === e.pointerId && (cancelled || (e.buttons & 4) === 0)) return endMid();
     pointers.delete(e.pointerId);
     if (pointers.size < 2) pinch = 0;
     if (!down || down.id !== e.pointerId) return;
@@ -144,11 +180,15 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
       h.release(at, !cancelled && Math.hypot(at.x - d.x, at.y - d.y) < TAP_MOVE_PX && performance.now() - d.t < TAP_MS);
       return;
     }
+    if (d.panning) {
+      cursor('');
+      h.panEnd?.();
+    }
     if (cancelled || d.holding || d.panning) return;
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
     const ms = performance.now() - d.t;
-    if (Math.hypot(dx, dy) < TAP_MOVE_PX && ms < TAP_MS) {
+    if (classifyPress(Math.hypot(dx, dy), ms, true) === 'tap') {
       h.tap({ x: e.clientX, y: e.clientY });
     }
   };
@@ -158,10 +198,25 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     'wheel',
     (e) => {
       e.preventDefault();
-      h.zoom(Math.exp(-e.deltaY * 0.0015));
+      if (h.blocked()) return;
+      h.zoom(wheelZoomFactor(e.deltaY, e.deltaMode), false);
     },
     { passive: false },
   );
+  // The window lost focus mid-drag (alt-tab, a dialog): settle every drag, nothing stays stuck.
+  window.addEventListener('blur', () => {
+    endTurn();
+    endMid();
+    if (down?.panning) {
+      cursor('');
+      h.panEnd?.();
+    }
+    if (down?.claimed) h.release(down.last, false);
+    down = null;
+    pointers.clear();
+    pinch = 0;
+    window.clearTimeout(holdTimer);
+  });
   window.addEventListener('keydown', (e) => {
     if (e.repeat || (e.target instanceof HTMLElement && ['INPUT', 'TEXTAREA'].includes(e.target.tagName))) return;
     if (e.key === 'z' || e.key === 'Z') h.turn(-1);
