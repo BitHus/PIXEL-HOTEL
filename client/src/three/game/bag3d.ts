@@ -11,7 +11,7 @@ import type { RoomView3d } from '../room/roomView.ts';
 import type { BlockPlay3d } from './blockPlay3d.ts';
 import { setupCatalog3d } from './catalog3d.ts';
 import { setupInventory3d } from './inventory3d.ts';
-import { gearIconUrl } from '../../ui/itemIcon.ts';
+import { bucketIconUrl } from '../../ui/itemIcon.ts';
 import { BUCKET_TOOL } from '../realm/realmWater3d.ts';
 
 export interface Bag3dHooks {
@@ -56,7 +56,7 @@ export async function setupBag3d(h: Bag3dHooks) {
     // REALM WATER 3D: the forged bucket sits in the hotbar's last empty slot while in the realm (no new button).
     toolSlot: () => {
       const b = h.realm()?.bucketSlot() ?? null;
-      return b ? { name: 'Bucket', icon: gearIconUrl('bucket'), full: b.full } : null;
+      return b ? { name: 'Bucket', icon: bucketIconUrl(b.full), full: b.full } : null;
     },
     pickTool: (on) => h.realm()?.select(on ? BUCKET_TOOL : null),
     dropped: h.dropped,

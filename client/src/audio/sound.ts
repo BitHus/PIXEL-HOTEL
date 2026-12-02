@@ -6,13 +6,13 @@ import { Music } from './music.ts';
 import type { TrackId } from './musicData.ts';
 import { volumeGain } from './sequencer.ts';
 
-export type SoundName = 'step' | 'coin' | 'bell' | 'pop' | 'click' | 'hit' | 'hurt' | 'clink' | 'murmur' | 'pour' | 'pourTick' | 'kill' | 'chestOpen' | 'windup' | 'levelUp' | 'stairs' | 'found' | 'cast' | 'splash' | 'reelTick' | 'rustle' | 'door' | 'arrive' | 'ready' | 'collect' | 'uiOpen' | 'uiClose' | 'serve' | 'bite' | 'confirm' | 'error';
+export type SoundName = 'step' | 'coin' | 'bell' | 'pop' | 'click' | 'hit' | 'hurt' | 'clink' | 'murmur' | 'pour' | 'pourTick' | 'kill' | 'chestOpen' | 'windup' | 'levelUp' | 'stairs' | 'found' | 'cast' | 'splash' | 'reelTick' | 'rustle' | 'door' | 'arrive' | 'ready' | 'collect' | 'uiOpen' | 'uiClose' | 'serve' | 'bite' | 'confirm' | 'error' | 'scoop' | 'pourWater';
 
 /** The ping of a find, by rank: the rarer, the higher (G5, B5, E6, G6). */
 const FOUND_HZ: Record<Rank, number> = { common: 784, rare: 988, ultra_rare: 1319, legendary: 1568 };
 
 /** The same sound is never started twice within this many ms. */
-export const MIN_GAP_MS: Record<SoundName, number> = { step: 120, coin: 60, bell: 6000, pop: 60, click: 40, hit: 50, hurt: 80, clink: 120, murmur: 12000, pour: 600, pourTick: 80, kill: 70, chestOpen: 300, windup: 250, levelUp: 1000, stairs: 500, found: 90, cast: 300, splash: 150, reelTick: 90, rustle: 120, door: 400, arrive: 1500, ready: 2500, collect: 120, uiOpen: 120, uiClose: 120, serve: 200, bite: 400, confirm: 150, error: 200 };
+export const MIN_GAP_MS: Record<SoundName, number> = { step: 120, coin: 60, bell: 6000, pop: 60, click: 40, hit: 50, hurt: 80, clink: 120, murmur: 12000, pour: 600, pourTick: 80, kill: 70, chestOpen: 300, windup: 250, levelUp: 1000, stairs: 500, found: 90, cast: 300, splash: 150, reelTick: 90, rustle: 120, door: 400, arrive: 1500, ready: 2500, collect: 120, uiOpen: 120, uiClose: 120, serve: 200, bite: 400, confirm: 150, error: 200, scoop: 250, pourWater: 500 };
 
 type Wave = OscillatorType;
 
@@ -271,6 +271,18 @@ export class Sound {
       case 'splash':
         this.hiss(0.22, 0.1, 'bandpass', 1100);
         this.tone('sine', 420, 180, 0.12, 0.05);
+        break;
+      case 'scoop':
+        // R9 bucket scoop: a soft dip ("bloop"), a short wet hiss and one small drip as it lifts out.
+        this.tone('sine', 300, 560, 0.1, 0.06);
+        this.hiss(0.16, 0.035, 'lowpass', 1300);
+        this.tone('sine', 760, 430, 0.09, 0.03, 0.12);
+        break;
+      case 'pourWater':
+        // R9 bucket pour: a gentle stream (soft band hiss) with a few low gurgles, ending in one small splash.
+        this.hiss(0.45, 0.045, 'bandpass', 1900);
+        [0, 0.09, 0.18, 0.27].forEach((d, i) => this.tone('sine', 250 + i * 30, 330 + i * 20, 0.1, 0.028, d));
+        this.tone('sine', 520, 220, 0.14, 0.04, 0.36);
         break;
       case 'reelTick': {
         const hz = 440 + 760 * Math.max(0, Math.min(1, pitch));

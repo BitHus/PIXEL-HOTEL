@@ -126,6 +126,8 @@ export interface Realm3dHooks {
   quickBreak(): boolean;
   /** B5 block voices (audio3d.block). */
   block(kind: BlockResult['kind'], info: { id: string; progress?: number }): void;
+  /** R9: the bucket's own water voices (audio3d.sfx 'scoop' / 'pourWater'). */
+  sfx(name: 'scoop' | 'pourWater'): void;
   /** The hotbar's block or seed now (null = the fist). */
   selected(): string | null;
   /** The visit started / ended (music, the room HUD). */
@@ -647,7 +649,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     fx: () => fx,
     ...(h.lake ? { pond: h.lake.pond } : {}),
     bagChanged: h.bagChanged,
-    sound: (kind) => h.block(kind === 'pour' ? 'placed' : 'broken', { id: 'clay' }),
+    sound: (kind) => h.sfx(kind === 'pour' ? 'pourWater' : 'scoop'),
     active: () => active,
   });
 
