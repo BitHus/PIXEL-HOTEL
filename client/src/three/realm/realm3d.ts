@@ -44,6 +44,7 @@ import { createRealmHud3d } from './realmHud3d.ts';
 import { createRealmInput3d } from './realmInput3d.ts';
 import { kindColors, meshLookOf } from './realmLooks.ts';
 import { RealmPlants3d } from './realmPlants3d.ts';
+import { portalCell, portalStep } from './realmPortal.ts';
 import { gridOf, syncChunks } from './realmSync.ts';
 import { RealmWalker } from './realmWalker.ts';
 
@@ -94,6 +95,28 @@ export interface Realm3dHooks {
   left(): void | Promise<void>;
   /** The bag changed (hotbar counts). */
   bagChanged(): void;
+  /** ONE WORLD trial: a door back to the tavern stands near the spawn while this is true. */
+  portal?(): boolean;
+  /** The avatar walked into that door. */
+  portalUsed?(): void;
+}
+
+/** The door back to the tavern: an oak frame with a warm glow in it, 1 cell wide and 2 high. */
+function portalMesh(): THREE.Group {
+  const g = new THREE.Group();
+  const oak = new THREE.MeshStandardMaterial({ color: '#8a5a2b' });
+  const glow = new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, opacity: 0.55 });
+  const part = (w: number, hh: number, d: number, x: number, y: number, m: THREE.Material): void => {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), m);
+    b.position.set(x, y, 0);
+    g.add(b);
+  };
+  part(0.14, 2.1, 0.2, -0.45, 1.05, oak);
+  part(0.14, 2.1, 0.2, 0.45, 1.05, oak);
+  part(1.04, 0.16, 0.2, 0, 2.1, oak);
+  part(0.76, 1.95, 0.04, 0, 0.98, glow);
+  g.name = 'realm-portal';
+  return g;
 }
 
 export function setupRealm3d(h: Realm3dHooks) {
@@ -138,6 +161,11 @@ export function setupRealm3d(h: Realm3dHooks) {
   /** The clock (s) of the last place: the auto-hop pauses REALM_HOP_PAUSE_MS after it. */
   let lastPlaceAt = -Infinity;
   let clock = 0;
+  let portal: { cell: RealmCell; mesh: THREE.Group; armed: boolean } | null = null;
+  function clearPortal(): void {
+    if (portal) scene.remove(portal.mesh);
+    portal = null;
+  }
   /** One request at a time (a held punch skips a beat while one is out). */
   let busy = false;
   const statsOn = new URLSearchParams(location.search).has('stats');
@@ -214,6 +242,14 @@ export function setupRealm3d(h: Realm3dHooks) {
     const stand = { x: Math.floor(v.body.x), y: v.body.y, z: Math.floor(v.body.z) };
     walker = new RealmWalker(me.c, stand);
     walker.standFree(v.body, stand);
+    clearPortal();
+    const pc = h.portal?.() && grid ? portalCell(grid, stand) : null;
+    if (pc) {
+      const mesh = portalMesh();
+      mesh.position.set(pc.x + 0.5, pc.y, pc.z + 0.5);
+      scene.add(mesh);
+      portal = { cell: pc, mesh, armed: true };
+    }
     cam.setSize(innerWidth, innerHeight);
     cam.jumpTo(new THREE.Vector3(v.body.x, v.body.y + 0.8, v.body.z));
     drops.clear();
@@ -228,6 +264,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   async function leave(): Promise<void> {
     if (!active) return;
     active = false;
+    clearPortal();
     input.reset();
     hud.show(false);
     await api.leaveRealm();
@@ -456,6 +493,11 @@ export function setupRealm3d(h: Realm3dHooks) {
       const sz = Math.round(feet.z);
       sun.position.set(sx - 2, feet.y + 22, sz + 14);
       sun.target.position.set(sx, Math.round(feet.y), sz);
+      if (portal) {
+        const st = portalStep(portal.armed, feet, portal.cell);
+        portal.armed = st.armed;
+        if (st.fire) h.portalUsed?.();
+      }
       const fc = walker.cell;
       const now = performance.now();
       if (standable(grid, fc.x, fc.y, fc.z) && nearLava(grid, fc.x, fc.y, fc.z) && now - lastHot > HOT_EVERY_MS * 4) {
@@ -482,6 +524,9 @@ export function setupRealm3d(h: Realm3dHooks) {
       },
       get cell() {
         return walker?.cell ?? null;
+      },
+      get portal(): RealmCell | null {
+        return portal?.cell ?? null;
       },
       kindAt: (x: number, y: number, z: number): string => (grid ? kindOf(grid, x, y, z) : 'air'),
       /** The screen point of a block face's middle (a hair in front of it, so the pick never lands on the edge). */

@@ -4452,3 +4452,10 @@ RUN 16 UI fixes (21 Nov): client/src/ui/stashPanel.css (stash grid, toast-top bo
 - GUARD: the 2D team page uses game/cloudFlag2d.ts cloudConfig2d (CLOUD_2D_ENABLED = false), so only the 3D page pushes into an account.
 - too_new (server older than the client, O1): toast and Account message 'Server is updating', autosync retries after 10 min (cloudAutoSync). A cloud download imports through api.importSave and reloads.
 - Tests: three/core/cloud3d.test.ts (fake fetch: flag off, prefix, push on save, too_new once + retry). No e2e.
+
+## ONE WORLD TRIAL (3D coder, 2 Dec; owner Q88 'one world', REVIEW-WHOLE-GAME; client only, no SAVE bump, no GameAPI change)
+- Flag: `three.html?world=one`, or Menu > Settings > Debug 'World: Worlds panel / One world (trial)' (device key ph3d:world-mode; applies after a reload). Default off = nothing changes (the Worlds panel stays in both modes).
+- Door in: with the flag on, the tavern's `tavern_to_garden` Inn door (the existing back-wall door prop) no longer opens the farm room: places3d.useDoor fades, then calls realm.enter() (hooks opensRealm / enterRealm; pure rule game/oneWorld.ts doorOpensRealm). The hotel door and the cellar door are untouched; the farm stays on the Worlds panel.
+- Door back: realm3d builds a 1 x 2 oak door with a warm glow (portalMesh) on a stand cell PORTAL_DIST 2 (or 3, 4) from the spawn (realm/realmPortal.ts portalCell: standable top, 2 high air); walking within PORTAL_USE_R 0.9 cells of it fires once (portalStep, re-arms after the avatar left) -> places.backToTavern(): leave the realm, open the tavern with the avatar on the back door's spot. e2e hook: __ph3d.realm.e2e.portal.
+- Start-bar note: openLand ('See my land') now enters the realm (falls back on the Worlds panel while a mine / dungeon run is on); startBar.json land.later text changed to 'The path leads out onto your own realm.'
+- Tests: three/game/oneWorld.test.ts (mode flag, door rule, portal trigger, portal cell on a real realm). Not built: a door block you place yourself, the farm room behind a door, the realm door in a hotel.

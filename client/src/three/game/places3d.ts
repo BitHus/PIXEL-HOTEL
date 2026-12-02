@@ -46,6 +46,10 @@ export interface Places3dHooks {
   gold(): number;
   /** A room opened: the caller redraws what depends on it (build grid, bag, HUD, camera). */
   opened(state: RoomState, items: FurnitureItem[]): void | Promise<void>;
+  /** ONE WORLD trial: this door of this room kind opens the realm instead of its room (see game/oneWorld.ts). */
+  opensRealm?(roomKind: RoomKind, doorId: string): boolean;
+  /** ONE WORLD trial: go into the realm (the Worlds card's entry). */
+  enterRealm?(): Promise<boolean>;
 }
 
 /** The kind each Worlds card opens. Mine and dungeon are runs, not rooms. */
@@ -81,7 +85,7 @@ export function setupPlaces3d(h: Places3dHooks) {
   h.ui.appendChild(fade);
 
   /** Opens a room: the view, the avatar where the API put it, the place's enter. */
-  async function open(roomId: number, arrived?: RoomState): Promise<void> {
+  async function open(roomId: number, arrived?: RoomState, at?: Point): Promise<void> {
     const state = arrived ?? (await api.enterRoom(roomId));
     const items = await api.getItems();
     current().leave?.();
@@ -90,6 +94,10 @@ export function setupPlaces3d(h: Places3dHooks) {
     if (mine) {
       me.c.walk([{ x: mine.x, y: mine.y }]);
       me.c.pos = { x: mine.x, y: mine.y };
+    }
+    if (at) {
+      me.c.walk([{ ...at }]);
+      me.c.pos = { ...at };
     }
     current().enter?.(state.room);
     await h.opened(state, items);
@@ -110,6 +118,17 @@ export function setupPlaces3d(h: Places3dHooks) {
   /** Steps through an Inn door: fade out, the other room opens on the matching door, fade in. */
   async function useDoor(doorId: string): Promise<boolean> {
     if (busy) return false;
+    if (h.opensRealm?.(view.room.kind, doorId) && h.enterRealm) {
+      busy = true;
+      try {
+        fade.classList.add('on');
+        await new Promise((r) => window.setTimeout(r, 200));
+        return await h.enterRealm();
+      } finally {
+        fade.classList.remove('on');
+        busy = false;
+      }
+    }
     if (doorId === 'tavern_to_cellar' && (await api.getPlayer()).cellarRoomId === undefined) {
       await offerCellar((await api.getPlayer()).level);
       return false;
@@ -131,7 +150,7 @@ export function setupPlaces3d(h: Places3dHooks) {
   }
 
   /** `again` = open it even when it is the room the view shows (coming back from the realm). */
-  async function openKind(kind: RoomKind, again = false): Promise<void> {
+  async function openKind(kind: RoomKind, again = false, at?: Point): Promise<void> {
     if ((kind === view.room.kind && !again) || busy) return;
     const p = await api.getPlayer();
     const id = kind === 'hotel' ? p.hotelRoomId : kind === 'shop' ? p.shopRoomId : kind === 'lakeside' ? p.lakesideRoomId : kind === 'farm' ? p.farmRoomId : p.cellarRoomId;
@@ -140,11 +159,17 @@ export function setupPlaces3d(h: Places3dHooks) {
     try {
       fade.classList.add('on');
       await new Promise((r) => window.setTimeout(r, 200));
-      await open(id);
+      await open(id, undefined, at);
     } finally {
       fade.classList.remove('on');
       busy = false;
     }
+  }
+
+  /** ONE WORLD trial: out of the realm by its door, back in the tavern on the spot of the back door. */
+  async function backToTavern(): Promise<void> {
+    await away()?.leave?.();
+    await openKind('shop', true, spotOf('tavern_to_garden') ?? undefined);
   }
 
   /** The away place the player is in now (the realm), if any. */
@@ -191,6 +216,9 @@ export function setupPlaces3d(h: Places3dHooks) {
     },
     open,
     openKind,
+    backToTavern,
+    /** True while the player is in an away place (the realm). */
+    away: (): boolean => away() !== null,
     useDoor,
     /** A tap on an Inn door (its picture, its spot or just in front): walk onto the spot, then step through. False = no door there. */
     tapDoor(ray: THREE.Raycaster, ground: Point | null): boolean {
