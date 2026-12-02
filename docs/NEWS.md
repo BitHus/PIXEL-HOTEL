@@ -1,5 +1,10 @@
 # PROJECT NEWS (every session and every worker reads the top 30
 2026-12-03 [artist FURNITURE R5 + SH13] models/chunky5.ts: stone_fireplace, brick_pillar, window_curtains, jelly_settle, sweetheart_settle, glazed_table, table_for_two, all rugs + runners (rug, shop_rug, rug_runner, thatch_rug, swirl_rug, stair_runner) and claw_cabinet rebuilt chunky (ids, footprints, seats, fire spots kept); NEW feast_long_table (4 x 1, red runner, 3 candles, shop, catalog 36) + feast_long_bench (4 seats, 24) in shared/data/furniture/feast.json; seen placed in the real tavern (e2e/_r5-room.mjs); sheet docs/art-sheets/furniture-r5.png.
+2026-12-03 [manager cloud] docs/team/PC-RESEARCH-QUEUE.md: the wiki/Steam/Reddit host list + which research docs to verify on the PC (by unverified-claim count) + where everything lives (nothing gets lost). Linked from the PC handover and ROADMAP top.
+2026-12-03 [manager cloud] PC handover for 18:00 ready: docs/team/PC-HANDOVER-3DEC.md (pinned in CLAUDE.md, STATUS, ROADMAP, WORKERS-RESUME).
+
+2026-12-03 [researcher NEXT BUILDS] docs/RESEARCH-NEXT-BUILDS-3DEC.md: dyes+glass, pond stocking, tool sweeps, stalls, nameplates (search was thin: claims tagged s / known / inferred); pointers in ROADMAP CS3, WG8, GP3, ST3, SH.
+2026-12-03 [manager cloud] L6 (owner delegated): giant tree crown green, 12-cell lava-free zone at the realm door, Jump/Punch stay, Midwinter numbers as built.
 2026-12-03 [manager cloud] merged to main: SH2/SH3/SH10, C3 toy blocks, tester 3 Dec fixes, Midwinter Lights (15 Dec - 5 Jan), CS1 castle square (flag off). check 4323 green.
 
 2026-12-03 [artist FURNITURE R4] 14 more pieces chunky (models/chunky4.ts: 8 wall pieces banner / kings_banner / brass_wall_lantern / mounted_fish / bat_wing_fan / fishing_net / iron_chandelier / pearl_chandelier, lollipop_lamp, gumball_chair, skull_trophy, stone_planter, straw_bale, mimic_chest), bonbon_shelf 2744 -> 2064 tris, realm gen 2 kinds sand / path / tilled / moss / heath / cobble get own colours and grass is warmer (off the tree crown lime); sheet docs/art-sheets/furniture-r4.png; giant crown gold stays an owner question.
