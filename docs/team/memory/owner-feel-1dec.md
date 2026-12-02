@@ -10,3 +10,6 @@ Owner (1 Dec, phone, live build): 'I do not enjoy playing.' 'UI deserves a lot o
 **How to apply:** one consistent touch model (stick always there, twist + buttons rotate), clean UI layers, no stray top-bar chips; many parallel workers, one tester loop; phone screenshots live in docs/art-sheets/ref/phone-1dec/.
 
 OWNER (1 Dec, later): NPC/guest talk lines do NOT belong in the chat drawer: the chat is ONLY for ONLINE players. Offline/solo there is no chat bar at all (top-centre stays free); guest lines stay as small speech bubbles over their heads (and the old talk line may go). The chat bar appears when the server/online mode is on.
+
+OWNER (1 Dec, later): characters do NOT have to be realistic: a SMALL cute figure like Cubic Castles / Growtopia / Pixel Worlds is fine (big head, tiny body, few details). Supersedes the 1.36-cell blocky B proportions (STYLE-GUIDE-FIVE R: head 37% of height). Show the owner a sheet of options before replacing the live figure.
+
