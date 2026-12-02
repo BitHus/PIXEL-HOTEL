@@ -14,6 +14,7 @@ import type { Rng } from '../types.ts';
 import { breakable, kindOf, type RealmCell, type RealmGrid } from './grid.ts';
 import { isTerrainKind, realmBlockId, realmHardness } from './kinds.ts';
 import { popRealmBreakDrops } from './drops.ts';
+import { protectedPlot } from './plots.ts';
 import { realmReachBonus, writeRealmCell, type RealmProblem } from './place.ts';
 import { inRealmReach } from './reach.ts';
 import { realmKey, type RealmCrack, type RealmState } from './state.ts';
@@ -47,6 +48,7 @@ export function realmHitsNow(realm: Pick<RealmState, 'cracks'>, cell: RealmCell,
 
 /** One punch at the block in `cell`. `body` null = no reach check. `lastHitAt` = the last punch (rooms and realm share it). */
 export function hitRealmBlock(state: GameState, g: RealmGrid, cell: RealmCell, at: number, lastHitAt: number, rng: Rng, body: RealmBody | null, opts: RealmHitOpts = {}): RealmHitResult {
+  if (protectedPlot(g, cell.x, cell.z)) return { ok: false, problem: 'protected' };
   if (!breakable(g, cell.x, cell.y, cell.z)) return { ok: false, problem: 'no_block' };
   const kind = kindOf(g, cell.x, cell.y, cell.z);
   const blockId = realmBlockId(kind);

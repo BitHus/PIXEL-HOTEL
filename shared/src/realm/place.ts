@@ -11,12 +11,14 @@ import type { Player } from '../types.ts';
 import { chunkOf, storeChunk } from './codec.ts';
 import { isSolid, kindIndex, kindOf, setCell, type RealmCell, type RealmGrid } from './grid.ts';
 import { isStairKind, placedKind } from './kinds.ts';
+import { protectedPlot } from './plots.ts';
 import { inRealmReach } from './reach.ts';
 import { realmKey, type RealmState } from './state.ts';
 import { feetCell, openCellProblem, placeCellOf, type Face } from './target.ts';
 import { bodyCells, type RealmBody } from './walk.ts';
 
 export type RealmProblem =
+  | 'protected' // inside the tavern, shaft house or pond plot (W1, plots.ts)
   | 'outside' // off the land (the window) or below it
   | 'too_high' // above the build limit (y REALM_H - 1)
   | 'taken' // a block is there (lava may be filled), or a plant grows there
@@ -47,6 +49,7 @@ export const realmReachBonus = (player: Player): number => Math.max(0, blockReac
  */
 export function realmPlaceProblem(realm: Pick<RealmState, 'plants'>, g: RealmGrid, cell: RealmCell, body: RealmBody | null, bonus = 0): RealmProblem | null {
   if (cell.y >= g.h) return 'too_high';
+  if (protectedPlot(g, cell.x, cell.z)) return 'protected';
   const open = openCellProblem(g, cell, body ? bodyCells(body) : []);
   if (open) return open;
   if (realm.plants[realmKey({ x: cell.x, y: cell.y - 1, z: cell.z })]) return 'taken';

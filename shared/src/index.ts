@@ -97,6 +97,7 @@ export * from './stashStart.ts';
 export * from './pour.ts';
 export * from './punchMode.ts';
 export * from './tray.ts';
+export * from './onTheHouse.ts';
 export * from './barSpots.ts';
 export * from './guestsBar.ts';
 export * from './cameraFollow.ts';

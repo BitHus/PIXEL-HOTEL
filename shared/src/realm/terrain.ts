@@ -148,6 +148,11 @@ export function makeBaseChunk(gen: number, seed: number, cx: number, cz: number)
   return out;
 }
 
+/** The seeded surface lava pool (centre in blocks, radius) of a seed: the W1 plot rule keeps its plots away from it. */
+export function surfacePoolOf(seed: number): { x: number; z: number; r: number } {
+  return { ...featuresOf(seed).pool };
+}
+
 /** True when lava touches this cell (same level or the block under it), so standing there is hot. */
 export function nearLava(g: RealmGrid, x: number, y: number, z: number): boolean {
   for (const [dx, dy, dz] of [

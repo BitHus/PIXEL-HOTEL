@@ -12,4 +12,6 @@ export * from './place.ts';
 export * from './punch.ts';
 export * from './plants.ts';
 export * from './drops.ts';
+// W1 = the tavern plot rule.
+export * from './plots.ts';
 export * from './api.ts';

@@ -50,3 +50,13 @@ export const REALM_QUICK_DIV = 2;
 export const REALM_STAND_SLACK = 1;
 /** S2: terrain (the seeded base) pays no gems in B1 (decision e); a later terrain gem source changes this number and the realmStartYield gate. */
 export const REALM_TERRAIN_GEMS = 0;
+
+// ---------- W1: the tavern plot (docs/PLAN-WORLD-BLEND.md 4; all sizes are PROPOSAL, owner may change) ----------
+/** PROPOSAL: the tavern's footprint on the land, columns (w across, d deep), just north of the window centre; the doorstep is the centre cell. */
+export const REALM_TAVERN_PLOT = { w: 9, d: 5 } as const;
+/** PROPOSAL: the shaft house plot (columns per side), about 7 cells south-east of the doorstep. */
+export const REALM_SHAFT_PLOT = 3;
+/** PROPOSAL: the pond plot (columns per side), west of the doorstep. */
+export const REALM_POND_PLOT = 4;
+/** A plot keeps this far (blocks, from the pool's edge to a plot cell centre) from the surface lava pool (the flat ring of the terrain). */
+export const REALM_PLOT_POOL_GAP = 2;
