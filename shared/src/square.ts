@@ -1,0 +1,354 @@
+// THE CASTLE SQUARE (docs/PLAN-CASTLE-SQUARE.md, owner L3 3 Dec): a small walled market square with stalls and their NPC sellers.
+// CS1 = the square room + The Seed Barrow + Plank & Peg (the other six stand covered), behind CASTLE_SQUARE_ENABLED.
+// Pure: no Date.now, no Math.random. The square is DATA (shared/data/stalls.json): a public room (negative id, never saved, never in
+// GameState.rooms) like the Grand Hotel lobby. A stall NEVER has its own prices: every row reads the catalog's own price function, and
+// buying goes through the existing GameAPI buys (buyCatalog, buySeeds, ...) with their ledger reasons, so quests, the Book, xp and every
+// balance gate count exactly as today. Nothing here is stored (no SAVE bump), nothing here pays (the square is a sink only).
+
+import stallData from '../data/stalls.json';
+import { getBlockType } from './blockTypes.ts';
+import { getClothing, hatCatalogPrice, HATS } from './clothing.ts';
+import { BUILD_CELL, SQUARE_FRONT_TABLE, SQUARE_H, SQUARE_OPEN_SLICE, SQUARE_ROOM_ID, SQUARE_W } from './config.ts';
+import { blockPrice, catalogBlocks, catalogPrice, catalogTypes } from './economy.ts';
+import { seedsForSale } from './farm.ts';
+import { getFurnitureType, poseAtCell, roomBlockers, type FurnitureLookup } from './furniture.ts';
+import type { GameState } from './gameState.ts';
+import { GEAR_TYPES } from './gear.ts';
+import { getMaterialType } from './materials.ts';
+import { buildNavGrid, findPath, type NavGrid } from './nav.ts';
+import { PACK_TYPES } from './packs.ts';
+import { ROOM_SHAPES, type Room, type RoomKind, type RoomShape } from './room.ts';
+import { STYLE_TYPES, stylePrice } from './styles.ts';
+import type { Facing, FurnitureItem, FurnitureType, Point, Rank, Rect } from './types.ts';
+
+export type StallId = 'seed_barrow' | 'plank_peg' | 'hoop_stave' | 'chip_chisel' | 'loose_thread' | 'square_anvil' | 'odd_shelf' | 'parcel_counter';
+/** What a stall row is: the GameAPI buy it goes through follows from it (seeds = buySeeds, furniture = buyCatalog, ...). */
+export type GoodsKind = 'seeds' | 'furniture' | 'blocks' | 'styles' | 'hats' | 'gear' | 'packs';
+
+export interface SellSpec {
+  kind: GoodsKind;
+  categories?: string[];
+  ids?: string[];
+}
+
+export interface StallDef {
+  id: StallId;
+  /** The hanging sign's words. */
+  sign: string;
+  /** Palette name of the awning. */
+  awning: string;
+  /** The CS slice that opens it; later ones stand covered. */
+  slice: number;
+  seller: { name: string; role: string; line: string };
+  /** The stall's TOP-LEFT cell (3 x 2 cells; customers stand in the row below). */
+  cell: { c: number; r: number };
+  sells: SellSpec[];
+  opens?: 'forge' | 'packs';
+}
+
+/** One good at a stall: everything the panel shows, priced by the catalog's own rule. */
+export interface StallRow {
+  kind: GoodsKind;
+  /** The id the buy call takes (styles: "floor:wood_planks"). */
+  id: string;
+  name: string;
+  price: number;
+  rank: Rank;
+  /** How many the player has now (bag pieces, seeds, potions; 1 for an unlocked hat or style). */
+  owned: number;
+  canAfford: boolean;
+  /** Hats and styles: already yours (cannot be bought twice). */
+  have: boolean;
+}
+
+export interface StallView {
+  id: StallId;
+  sign: string;
+  awning: string;
+  seller: { name: string; role: string; line: string };
+  open: boolean;
+  opens: 'forge' | 'packs' | null;
+  /** The front table (CS1: the first SQUARE_FRONT_TABLE goods of the list; CS2 rotates it weekly). Empty when closed. */
+  front: StallRow[];
+  /** Everything the stall sells (always complete). Empty when closed. */
+  rows: StallRow[];
+}
+
+export interface SquareView {
+  stalls: StallView[];
+  gems: number;
+}
+
+export interface SquareScene {
+  place: 'square';
+  room: Room;
+  /** Every piece: the stalls, the well, the board (local types) and the registered benches. Negative, stable uids. */
+  items: FurnitureItem[];
+}
+
+interface ItemSpec {
+  typeId: string;
+  col: number;
+  row: number;
+  facing: string;
+}
+
+const data = stallData as unknown as {
+  stalls: StallDef[];
+  square: { door: number; floorStyle: string; wallStyle: string; arrival: { col: number; row: number }; items: ItemSpec[]; types: FurnitureType[] };
+};
+
+export const STALLS: readonly StallDef[] = data.stalls;
+export const STALL_IDS: readonly StallId[] = STALLS.map((s) => s.id);
+/** A stall's footprint in cells. */
+export const STALL_W = 3;
+export const STALL_D = 2;
+
+export function getStall(id: string): StallDef | null {
+  return STALLS.find((s) => s.id === id) ?? null;
+}
+
+export const stallOpen = (s: StallDef): boolean => s.slice <= SQUARE_OPEN_SLICE;
+
+// ---------- local types (no catalog, no Book, no appeal) ----------
+
+export const SQUARE_TYPES: readonly FurnitureType[] = data.square.types;
+const SQUARE_BY_ID = new Map(SQUARE_TYPES.map((t) => [t.id, t]));
+export const isSquareType = (typeId: string): boolean => SQUARE_BY_ID.has(typeId);
+/** Square types first, then the furniture registry. */
+export const squareLookup: FurnitureLookup = (typeId) => SQUARE_BY_ID.get(typeId) ?? getFurnitureType(typeId);
+
+// ---------- goods ----------
+
+/** Every catalog furniture id named explicitly by some stall (they win over a category). */
+const EXPLICIT = new Map<string, StallId>();
+for (const s of STALLS) for (const spec of s.sells) if (spec.kind === 'furniture') for (const id of spec.ids ?? []) EXPLICIT.set(id, s.id);
+
+const styleKeyOf = (kind: string, id: string): string => `${kind}:${id}`;
+
+/** Every id of a kind the game sells today (the catalog's own lists). */
+function allOfKind(kind: GoodsKind): string[] {
+  switch (kind) {
+    case 'seeds':
+      return seedsForSale().map((c) => c.seed);
+    case 'furniture':
+      return catalogTypes().map((t) => t.id);
+    case 'blocks':
+      return catalogBlocks().map((b) => b.id);
+    case 'styles':
+      return STYLE_TYPES.filter((s) => s.inCatalog).map((s) => styleKeyOf(s.kind, s.id));
+    case 'hats':
+      return HATS.filter((h) => hatCatalogPrice(h.id) !== null).map((h) => h.id);
+    case 'gear':
+      return GEAR_TYPES.map((g) => g.id);
+    case 'packs':
+      return PACK_TYPES.map((p) => p.id);
+  }
+}
+
+/** The ids one spec of a stall sells, in the catalog's shelf order. */
+function specIds(stall: StallId, spec: SellSpec): string[] {
+  const all = allOfKind(spec.kind);
+  if (spec.kind !== 'furniture') return all;
+  if (spec.ids) return spec.ids.filter((id) => all.includes(id));
+  const cats = spec.categories ?? [];
+  return all.filter((id) => cats.includes(getFurnitureType(id).category) && (EXPLICIT.get(id) ?? stall) === stall);
+}
+
+/** Everything a stall sells, in shelf order (kind + id). */
+export function stallGoods(id: StallId): { kind: GoodsKind; id: string }[] {
+  const s = getStall(id);
+  if (!s) return [];
+  return s.sells.flatMap((spec) => specIds(s.id, spec).map((x) => ({ kind: spec.kind, id: x })));
+}
+
+/** The ONE stall that sells a thing, or null (not sold anywhere: dungeon, crafted, renown, claw prizes ...). */
+export function stallOfItem(kind: GoodsKind, id: string): StallId | null {
+  for (const s of STALLS) if (stallGoods(s.id).some((g) => g.kind === kind && g.id === id)) return s.id;
+  return null;
+}
+
+/** Every thing the catalog sells today (kind + id): each one belongs to exactly one stall (square.test.ts). */
+export function everythingForSale(): { kind: GoodsKind; id: string }[] {
+  return (['seeds', 'furniture', 'blocks', 'styles', 'hats', 'gear', 'packs'] as const).flatMap((kind) => allOfKind(kind).map((id) => ({ kind, id })));
+}
+
+/** The catalog's own price of a thing (a stall never has a price table). */
+export function goodsPrice(kind: GoodsKind, id: string): number {
+  switch (kind) {
+    case 'seeds':
+      return seedsForSale().find((c) => c.seed === id)?.seedPrice ?? 0;
+    case 'furniture':
+      return catalogPrice(id);
+    case 'blocks':
+      return blockPrice(id);
+    case 'styles': {
+      const s = STYLE_TYPES.find((x) => styleKeyOf(x.kind, x.id) === id);
+      return s ? stylePrice(s) : 0;
+    }
+    case 'hats':
+      return hatCatalogPrice(id) ?? 0;
+    case 'gear':
+      return GEAR_TYPES.find((g) => g.id === id)?.price ?? 0;
+    case 'packs':
+      return PACK_TYPES.find((p) => p.id === id)?.gemPrice ?? 0;
+  }
+}
+
+function goodsName(kind: GoodsKind, id: string): { name: string; rank: Rank } {
+  switch (kind) {
+    case 'seeds': {
+      const m = getMaterialType(id as never);
+      return { name: m.name, rank: m.rank };
+    }
+    case 'furniture': {
+      const t = getFurnitureType(id);
+      return { name: t.name, rank: t.rank };
+    }
+    case 'blocks': {
+      const b = getBlockType(id);
+      return { name: b.name, rank: b.rank };
+    }
+    case 'styles': {
+      const s = STYLE_TYPES.find((x) => styleKeyOf(x.kind, x.id) === id);
+      return { name: s?.name ?? id, rank: 'common' };
+    }
+    case 'hats': {
+      const c = getClothing(id);
+      return { name: c?.name ?? id, rank: c?.rank ?? 'common' };
+    }
+    case 'gear':
+      return { name: GEAR_TYPES.find((g) => g.id === id)?.name ?? id, rank: 'common' };
+    case 'packs':
+      return { name: PACK_TYPES.find((p) => p.id === id)?.name ?? id, rank: 'common' };
+  }
+}
+
+function ownedOf(state: GameState, kind: GoodsKind, id: string): { owned: number; have: boolean } {
+  const p = state.player;
+  switch (kind) {
+    case 'seeds':
+      return { owned: p.materials[id as keyof typeof p.materials] ?? 0, have: false };
+    case 'furniture':
+      return { owned: state.items.filter((i) => i.roomId === null && i.typeId === id).length, have: false };
+    case 'blocks':
+      return { owned: p.materials[id as keyof typeof p.materials] ?? 0, have: false };
+    case 'styles': {
+      const have = p.unlockedStyles.includes(id);
+      return { owned: have ? 1 : 0, have };
+    }
+    case 'hats': {
+      const have = p.unlockedClothing.includes(id);
+      return { owned: have ? 1 : 0, have };
+    }
+    case 'gear':
+      return { owned: p.potions, have: false };
+    case 'packs':
+      return { owned: 0, have: false };
+  }
+}
+
+/** A stall's full list for this state: names, the catalog's prices, what you have, what you can afford. */
+export function stallStock(id: StallId, state: GameState): StallRow[] {
+  const gems = state.player.wallet.gems;
+  return stallGoods(id).map((g) => {
+    const price = goodsPrice(g.kind, g.id);
+    const o = ownedOf(state, g.kind, g.id);
+    return { kind: g.kind, id: g.id, ...goodsName(g.kind, g.id), price, owned: o.owned, have: o.have, canAfford: !o.have && gems >= price };
+  });
+}
+
+/** The front table: CS1 shows the first SQUARE_FRONT_TABLE goods of the list (CS2 makes it a weekly rotation, the same for everyone). */
+export function frontTable(id: StallId): string[] {
+  return stallGoods(id)
+    .slice(0, SQUARE_FRONT_TABLE)
+    .map((g) => g.id);
+}
+
+/** Everything the client draws and the stall panel lists. Closed stalls carry no rows. */
+export function squareView(state: GameState): SquareView {
+  const stalls = STALLS.map((s): StallView => {
+    const open = stallOpen(s);
+    const rows = open ? stallStock(s.id, state) : [];
+    const front = new Set(open ? frontTable(s.id) : []);
+    return { id: s.id, sign: s.sign, awning: s.awning, seller: { ...s.seller }, open, opens: s.opens ?? null, front: rows.filter((r) => front.has(r.id)), rows };
+  });
+  return { stalls, gems: state.player.wallet.gems };
+}
+
+// ---------- the room ----------
+
+export const isSquareRoomId = (id: number): boolean => id === SQUARE_ROOM_ID;
+
+/** The square's shape joins ROOM_SHAPES the first time it is built (kind 'public': shapesFor never offers it to a player). */
+function ensureShape(): void {
+  if (ROOM_SHAPES.some((s) => s.id === 'castle_square')) return;
+  const level = { rects: [{ x: 0, y: 0, w: SQUARE_W, h: SQUARE_H }], door: { x: data.square.door } };
+  const shape: RoomShape = { id: 'castle_square', name: 'Castle Square', kind: 'public' as unknown as RoomKind, levels: [level, level, level] };
+  ROOM_SHAPES.push(shape);
+}
+
+/** The square room (kind 'hotel' like the other public rooms; nothing of yours lives there). */
+export function squareRoom(): Room {
+  ensureShape();
+  const d = data.square;
+  return { id: SQUARE_ROOM_ID, kind: 'hotel', level: 1, shape: 'castle_square', w: SQUARE_W * BUILD_CELL, h: SQUARE_H * BUILD_CELL, floorStyle: d.floorStyle, wallStyle: d.wallStyle, blocks: {}, plants: {}, drops: [], ownerId: 0, private: false };
+}
+
+/** The stall piece uid of a stall (stable, negative). */
+export const stallUid = (id: StallId): number => -3000 - STALL_IDS.indexOf(id);
+
+/** The square scene: one stall piece per stall (3 x 2 cells), then the well, the board and the benches. */
+export function squareScene(): SquareScene {
+  const room = squareRoom();
+  const items: FurnitureItem[] = [];
+  const add = (uid: number, typeId: string, col: number, row: number, facing: Facing): void => {
+    const p = poseAtCell(squareLookup(typeId), facing, col, row);
+    items.push({ uid, typeId, ownerId: 0, roomId: room.id, x: p.x, y: p.y, facing, onItemUid: null });
+  };
+  for (const s of STALLS) add(stallUid(s.id), 'square_stall', s.cell.c, s.cell.r, 'down');
+  data.square.items.forEach((s, i) => add(-3100 - i, s.typeId, s.col, s.row, s.facing as Facing));
+  return { place: 'square', room, items };
+}
+
+/** The pieces the room view may draw (registered furniture only: the benches). The stalls, well and board are drawn by the square scene. */
+export const squareViewItems = (scene: SquareScene): FurnitureItem[] => scene.items.filter((i) => !isSquareType(i.typeId));
+
+/** The nav grid of the square (stalls, well, board, benches block). */
+export function squareGrid(scene: SquareScene): NavGrid {
+  return buildNavGrid(scene.room, roomBlockers(scene.room, scene.items, squareLookup));
+}
+
+export function squarePath(scene: SquareScene, from: Point, to: Point, grid = squareGrid(scene)): Point[] | null {
+  return findPath(grid, from, to);
+}
+
+const cellCentre = (c: number, r: number): Point => ({ x: c * BUILD_CELL + BUILD_CELL / 2, y: r * BUILD_CELL + BUILD_CELL / 2 });
+
+/** Where you arrive: just inside the south arch, facing the well. */
+export function squareArrival(): Point {
+  const a = data.square.arrival;
+  return { x: a.col * BUILD_CELL, y: a.row * BUILD_CELL + BUILD_CELL / 2 };
+}
+
+/** Where a customer stands to talk to a stall's seller: the middle cell in front of its counter. */
+export function stallFront(id: StallId): Point | null {
+  const s = getStall(id);
+  return s ? cellCentre(s.cell.c + 1, s.cell.r + STALL_D) : null;
+}
+
+/** The stall's footprint in px. */
+export function stallRect(id: StallId): Rect | null {
+  const s = getStall(id);
+  return s ? { x: s.cell.c * BUILD_CELL, y: s.cell.r * BUILD_CELL, w: STALL_W * BUILD_CELL, h: STALL_D * BUILD_CELL } : null;
+}
+
+/** The south arch (px): stepping onto it opens the Travel map (back home). */
+export function squareArchRect(): Rect {
+  return { x: (data.square.door - 1) * BUILD_CELL, y: (SQUARE_H - 1) * BUILD_CELL, w: 2 * BUILD_CELL, h: BUILD_CELL };
+}
+
+export function onSquareArch(p: Point): boolean {
+  const r = squareArchRect();
+  return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+}

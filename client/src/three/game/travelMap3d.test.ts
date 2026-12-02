@@ -10,6 +10,12 @@ describe('travelPins', () => {
     const pins = travelPins(cards, false);
     expect(pins.map((p) => p.id).sort()).toEqual(['dungeon', 'farm', 'grand', 'lakeside', 'mine', 'realm', 'tavern']);
   });
+  it('CS1: the castle square pin exists only while its flag is on, open, with its status and here', () => {
+    expect(travelPins(cards, false).some((p) => p.id === 'square')).toBe(false);
+    const sq = travelPins(cards, false, null, { status: 'Market stalls', here: false }).find((p) => p.id === 'square');
+    expect(sq).toMatchObject({ locked: null, place: null, status: 'Market stalls', here: false });
+    expect(travelPins(cards, true, null, { status: 's', here: true }).find((p) => p.id === 'square')?.here).toBe(true);
+  });
   it('one world drops the land and farm pins (W3)', () => {
     const ids = travelPins(cards, true).map((p) => p.id);
     expect(ids).not.toContain('realm');

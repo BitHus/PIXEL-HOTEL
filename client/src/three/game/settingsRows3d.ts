@@ -4,6 +4,7 @@
 import type * as THREE from 'three';
 import { MINE_CAVES_ENABLED } from '@pixel-hotel/shared';
 import { caveMineDebug, setCaveMineDebug } from '../../api/caveDebug.ts';
+import { setSquareDebug, squareDebug } from '../square/squareFlag.ts';
 import { loadPrefs, savePrefs } from '../../api/prefs.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -62,6 +63,16 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
       h.toast('Reload the page to switch the world mode.');
     },
     'Trial: the tavern back door leads into your realm and a door there leads back (same as ?world=one). Applies after a reload.',
+    'Debug',
+  );
+  // CS1 THE CASTLE SQUARE: a Debug toggle (device only) while the live flag CASTLE_SQUARE_ENABLED stays off; same as ?square=1.
+  menu.addSetting(
+    () => `Castle square: ${squareDebug() ? 'on' : 'off'}`,
+    () => {
+      setSquareDebug(!squareDebug());
+      h.toast('Reload the page to show or hide the castle square.');
+    },
+    'Trial: the market square with its stalls on the Travel map (same as ?square=1). Applies after a reload.',
     'Debug',
   );
   let quickBreak = loadPrefs(storage).quickBreak;

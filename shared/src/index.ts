@@ -157,3 +157,4 @@ export * from './stickWalk.ts';
 export * from './fuzz.ts';
 export * from './trade.ts';
 export * from './grandHotel.ts';
+export * from './square.ts';

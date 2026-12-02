@@ -222,8 +222,9 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       if (h.glass?.tap(at)) return;
       if (build.tap(at)) return;
       if (cat.tap(rayAt(at))) return;
-      // rayAt shares one Raycaster: aim() runs before the rayAt that sets r.
-      const r = rayAt(blocks.selected !== null || view.room.kind === 'lakeside' ? at : forgive.aim(at));
+      // rayAt shares one Raycaster: aim() runs before the rayAt that sets r. A place's own exact hit (a stall) skips the forgiveness.
+      const exact = blocks.selected !== null || view.room.kind === 'lakeside' || (places.current.claims?.(rayAt(at)) ?? false);
+      const r = rayAt(exact ? at : forgive.aim(at));
       const ground = view.groundPoint(r);
       if (usables.tap(r)) return;
       if (places.current.tap(r, ground)) return;
