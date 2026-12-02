@@ -1,4 +1,5 @@
 # PROJECT NEWS (every session and every worker reads the top 30
+2026-12-02 [manager cloud] handover to PC: all finished work merged + on main (SAVE 53, 3613 tests). Open: main.ts split (WIP patch docs/team/wip/main-split-wip.patch) and the phone-width tester pass (WORKERS-RESUME HANDOVER TO PC).
 2026-12-02 [manager cloud] merged: Q88 one-world door trial (?world=one: the tavern back door walks into your realm, a door there walks back) and mine lift (SAVE 53: start at depth 1/4/7 once reached). check exit 0 (3613 tests); main pushed. PC: server first for SAVE 53.
 2026-12-02 [manager cloud] merged: code health 4+5 (figure cache LRU 32 + dispose, saves coalesced 500 ms + flush on hide) and online O4 (public name + visit by name + door states closed/open/listed; server migration 4: PC backs up the DB before deploy). check exit 0 (3602 tests); main pushed.
 
