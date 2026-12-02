@@ -75,6 +75,29 @@ const MIGRATIONS: readonly string[] = [
   // 3: bans (PLAN-ONLINE section 4, set by the admin CLI). banned_until in ms; NULL = not banned. A banned account cannot log in and its sessions stop.
   `ALTER TABLE accounts ADD COLUMN banned_until INTEGER;
    ALTER TABLE accounts ADD COLUMN ban_reason TEXT;`,
+  // 4: O4 visit by name + door states. accounts.public_name = the unique PUBLIC NAME, claimed once (public_name_key = its lower case, UNIQUE).
+  // room_shares.visibility becomes the door state: open (was code) or listed (was public); closed = no row (was private = no row).
+  `ALTER TABLE accounts ADD COLUMN public_name TEXT;
+   ALTER TABLE accounts ADD COLUMN public_name_key TEXT;
+   CREATE UNIQUE INDEX accounts_public_name_key ON accounts(public_name_key) WHERE public_name_key IS NOT NULL;
+   CREATE TABLE room_shares_new (
+     account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+     room_id INTEGER NOT NULL,
+     visibility TEXT NOT NULL CHECK (visibility IN ('open', 'listed')),
+     code TEXT NOT NULL UNIQUE,
+     title TEXT,
+     kind TEXT NOT NULL,
+     owner_name TEXT NOT NULL,
+     stars INTEGER NOT NULL,
+     view BLOB NOT NULL,
+     shared_at INTEGER NOT NULL,
+     updated_at INTEGER NOT NULL,
+     PRIMARY KEY (account_id, room_id)
+   );
+   INSERT INTO room_shares_new SELECT account_id, room_id, CASE visibility WHEN 'public' THEN 'listed' ELSE 'open' END, code, title, kind, owner_name, stars, view, shared_at, updated_at FROM room_shares;
+   DROP TABLE room_shares;
+   ALTER TABLE room_shares_new RENAME TO room_shares;
+   CREATE INDEX room_shares_public ON room_shares(visibility, updated_at);`,
 ];
 
 export function openDb(path: string): Db {
@@ -86,12 +109,13 @@ export function openDb(path: string): Db {
   return db;
 }
 
-export function migrate(db: Db): void {
+/** Runs the migrations up to `target` (default all; tests stop earlier to check an upgrade). */
+export function migrate(db: Db, target: number = MIGRATIONS.length): void {
   db.exec('CREATE TABLE IF NOT EXISTS schema_version (v INTEGER NOT NULL)');
   const row = db.prepare('SELECT v FROM schema_version').get() as { v: number } | undefined;
   let v = row?.v ?? 0;
   if (!row) db.prepare('INSERT INTO schema_version (v) VALUES (0)').run();
-  for (; v < MIGRATIONS.length; v++) {
+  for (; v < target; v++) {
     db.transaction(() => {
       db.exec(MIGRATIONS[v]!);
       db.prepare('UPDATE schema_version SET v = ?').run(v + 1);

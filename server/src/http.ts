@@ -1,5 +1,5 @@
 // The HTTP API (node:http, no framework): /api/health, /api/register, /api/login, /api/logout, /api/save (GET, PUT), /api/save/meta,
-// and the visits of PLAN-ONLINE P2: /api/rooms/mine, /api/rooms/share, /api/rooms/public, /api/rooms/block, /api/visit/<code>, /api/visit/report.
+// and the visits of PLAN-ONLINE P2: /api/rooms/mine, /api/rooms/share, /api/rooms/public, /api/rooms/block, /api/visit/<code>, /api/visit/name/<name>, /api/visit/report, /api/account/public-name (O4).
 // Every input is validated, bodies are size-limited, rate limits follow docs/PLAN-ONLINE.md section 4, CORS allows only the configured origins.
 
 import { SAVE_VERSION, type ApiErrorCode } from '@pixel-hotel/shared';
@@ -8,7 +8,7 @@ import { authenticate, checkLogin, createSession, endSession, hashIp, registerAc
 import type { ServerConfig } from './config.ts';
 import type { Db } from './db.ts';
 import { RateLimiter } from './rateLimit.ts';
-import { addReport, listMyRooms, listPublic, normalizeCode, PUBLIC_PAGE_MAX, refreshShares, setBlock, setShare, visitByCode } from './rooms.ts';
+import { addReport, claimPublicName, getPublicName, listMyRooms, listPublic, normalizeCode, PUBLIC_PAGE_MAX, refreshShares, setBlock, setShare, visitByCode, visitByName } from './rooms.ts';
 import { getSave, getSaveMeta, putSave } from './saves.ts';
 
 const SMALL_BODY_MAX = 4096;
@@ -77,6 +77,8 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
   const visitPerAccount = new RateLimiter(30, 60_000);
   const reportPerAccount = new RateLimiter(5, 60_000);
   const sharePerAccount = new RateLimiter(10, 60_000);
+  const nameClaimPerAccount = new RateLimiter(5, 3_600_000);
+  const nameClaimPerIp = new RateLimiter(20, 3_600_000);
 
   const clientIp = (req: IncomingMessage): string => {
     if (config.trustProxy) {
@@ -176,6 +178,15 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
 
     const me = String(who.accountId);
 
+    if (path === '/api/account/public-name' && method === 'GET') return send(res, 200, { name: getPublicName(db, who.accountId) }, origin);
+
+    if (path === '/api/account/public-name' && method === 'POST') {
+      if (!nameClaimPerAccount.take(me, t) || !nameClaimPerIp.take(hashIp(ip, config.ipKey), t)) throw new HttpError(429, 'rate_limited');
+      const r = claimPublicName(db, who.accountId, parseJson(await readBody(req, SMALL_BODY_MAX)).name);
+      if (!r.ok) throw new HttpError(r.error === 'bad_public_name' ? 400 : 409, r.error);
+      return send(res, 200, { name: r.name }, origin);
+    }
+
     if (path === '/api/rooms/mine' && method === 'GET') return send(res, 200, { rooms: listMyRooms(db, who.accountId) }, origin);
 
     if (path === '/api/rooms/share' && method === 'PUT') {
@@ -186,6 +197,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
     }
 
     if (path === '/api/rooms/public' && method === 'GET') {
+      if (!config.publicBoard) return send(res, 200, { rooms: [], page: 0, more: false }, origin); // the board is off until the owner says so
       const pageText = url.searchParams.get('page') ?? '0';
       const sort = url.searchParams.get('sort') ?? 'new';
       if (!/^\d{1,3}$/.test(pageText) || Number(pageText) > PUBLIC_PAGE_MAX || (sort !== 'new' && sort !== 'stars')) throw new HttpError(400, 'bad_request');
@@ -208,14 +220,25 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
 
     if (path.startsWith('/api/visit/') && method === 'GET') {
       const ipKey = hashIp(ip, config.ipKey);
-      // Guessing codes is throttled: a wrong or unknown code counts, a good one does not.
+      // Guessing codes and names is throttled: a wrong or unknown one counts, a good one does not.
       if (visitMissPerAccount.blocked(me, t) || visitMissPerIp.blocked(ipKey, t) || !visitPerAccount.take(me, t)) throw new HttpError(429, 'rate_limited');
-      const code = normalizeCode(path.slice('/api/visit/'.length));
-      const v = code ? visitByCode(db, who.accountId, code) : null;
+      let v: ReturnType<typeof visitByCode> = null;
+      if (path.startsWith('/api/visit/name/')) {
+        let name = '';
+        try {
+          name = decodeURIComponent(path.slice('/api/visit/name/'.length));
+        } catch {
+          // a broken escape is just a miss
+        }
+        v = visitByName(db, who.accountId, name);
+      } else {
+        const code = normalizeCode(path.slice('/api/visit/'.length));
+        v = code ? visitByCode(db, who.accountId, code) : null;
+      }
       if (!v) {
         visitMissPerAccount.take(me, t);
         visitMissPerIp.take(ipKey, t);
-        // One answer for a malformed code, an unknown code, a private room, a deleted host and a blocked visitor.
+        // One answer for a malformed code or name, an unknown code or name, a closed room, a deleted host and a blocked visitor.
         throw new HttpError(404, 'no_room');
       }
       return send(res, 200, v, origin);
@@ -248,7 +271,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
 
   const sweep = (): void => {
     const t = now();
-    for (const l of [registerPerIp, loginPerIp, loginPerName, savePerAccount, generalPerIp, visitMissPerAccount, visitMissPerIp, visitPerAccount, reportPerAccount, sharePerAccount]) l.sweep(t);
+    for (const l of [registerPerIp, loginPerIp, loginPerName, savePerAccount, generalPerIp, visitMissPerAccount, visitMissPerIp, visitPerAccount, reportPerAccount, sharePerAccount, nameClaimPerAccount, nameClaimPerIp]) l.sweep(t);
     db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(t);
   };
 

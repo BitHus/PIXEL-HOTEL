@@ -21,6 +21,12 @@ export interface CloudApi {
   publicRooms(page: number, sort: 'new' | 'stars'): Promise<CloudApiResult<PublicRoomsPage>>;
   /** The read-only view of a shared room. Unknown, private and blocked all give 'no_room'. */
   visit(code: string): Promise<CloudApiResult<VisitResponse>>;
+  /** O4: the hotel room of the player with this public name (open or listed). Unknown, closed and blocked all give 'no_room'. */
+  visitByName(name: string): Promise<CloudApiResult<VisitResponse>>;
+  /** O4: the own public name, or null before it was claimed. */
+  publicName(): Promise<CloudApiResult<string | null>>;
+  /** O4: claims the public name (once; 'bad_public_name' / 'public_name_taken' / 'public_name_set'). */
+  claimPublicName(name: string): Promise<CloudApiResult<string>>;
   report(req: ReportRequest): Promise<CloudApiResult<true>>;
   block(req: BlockRequest): Promise<CloudApiResult<true>>;
 }
@@ -75,6 +81,15 @@ export function createCloudApi(cfg: CloudConfig, storage: SaveStorage, fetchFn: 
     publicRooms: (page, sort) =>
       call(`${API_PATHS.roomsPublic}?page=${Math.max(0, Math.floor(page))}&sort=${sort}`, 'GET', undefined, (b): b is PublicRoomsPage => isObj(b) && Array.isArray(b.rooms) && typeof b.more === 'boolean'),
     visit: (code) => call(API_PATHS.visit + encodeURIComponent(code.slice(0, 16)), 'GET', undefined, isVisitResponse),
+    visitByName: (name) => call(API_PATHS.visitName + encodeURIComponent(name.slice(0, 64)), 'GET', undefined, isVisitResponse),
+    async publicName() {
+      const r = await call(API_PATHS.publicName, 'GET', undefined, (b): b is { name: string | null } => isObj(b) && (b.name === null || typeof b.name === 'string'));
+      return r.ok ? { ok: true, value: r.value.name } : r;
+    },
+    async claimPublicName(name) {
+      const r = await call(API_PATHS.publicName, 'POST', { name }, (b): b is { name: string } => isObj(b) && typeof b.name === 'string');
+      return r.ok ? { ok: true, value: r.value.name } : r;
+    },
     async report(req) {
       const r = await call(API_PATHS.visitReport, 'POST', req, isOk);
       return r.ok ? { ok: true, value: true } : r;

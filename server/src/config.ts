@@ -18,6 +18,8 @@ export interface ServerConfig {
   saveMaxBytes: number;
   sessionDays: number;
   backupsKept: number;
+  /** The public Rooms board (listed rooms). OFF until the owner says so (PB_PUBLIC_BOARD=1). */
+  publicBoard: boolean;
 }
 
 /**
@@ -54,5 +56,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     saveMaxBytes: num(env.PB_SAVE_MAX_BYTES, 1_000_000),
     sessionDays: num(env.PB_SESSION_DAYS, 30),
     backupsKept: num(env.PB_BACKUPS_KEPT, 10),
+    publicBoard: env.PB_PUBLIC_BOARD === '1',
   };
 }

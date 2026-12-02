@@ -79,7 +79,7 @@ function expectNoLeak(payload: unknown): void {
 
 async function start(): Promise<void> {
   db = openDb(':memory:');
-  const config = loadConfig({ PB_BCRYPT_COST: '4', PB_IP_KEY: 'test-key', PB_ORIGINS: 'https://pocketbarrel.com' });
+  const config = loadConfig({ PB_BCRYPT_COST: '4', PB_IP_KEY: 'test-key', PB_ORIGINS: 'https://pocketbarrel.com', PB_PUBLIC_BOARD: '1' });
   const server = createApiServer({ config, db, now: () => now });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -212,21 +212,21 @@ describe('sharing a room', () => {
     const a = await host();
     const mine = await json<{ rooms: Share[] }>(await get(a, '/api/rooms/mine'));
     expect(mine.rooms.map((r) => r.kind).sort()).toEqual(['hotel']);
-    for (const r of mine.rooms) expect(r).toMatchObject({ visibility: 'private', code: null });
+    for (const r of mine.rooms) expect(r).toMatchObject({ visibility: 'closed', code: null });
     expect((await json<{ rooms: unknown[] }>(await get(a, '/api/rooms/public'))).rooms).toEqual([]);
     expect(db.prepare('SELECT COUNT(*) AS n FROM room_shares').get()).toEqual({ n: 0 });
   });
   it('without a save there is nothing to list or share', async () => {
     const a = await register('NoSave');
     expect((await json<{ rooms: unknown[] }>(await get(a, '/api/rooms/mine'))).rooms).toEqual([]);
-    const r = await send('PUT', a, '/api/rooms/share', { roomId: 1, visibility: 'code' });
+    const r = await send('PUT', a, '/api/rooms/share', { roomId: 1, visibility: 'open' });
     expect(r.status).toBe(404);
     expect(await r.json()).toEqual({ error: 'no_save' });
   });
   it('a shared room gets a code; a visitor with the code sees the room view and nothing private', async () => {
     const a = await host();
     const b = await register('Visitor');
-    const s = await share(a, { roomId: roomIdOf('hotel'), visibility: 'code', title: 'Cosy corner' });
+    const s = await share(a, { roomId: roomIdOf('hotel'), visibility: 'open', title: 'Cosy corner' });
     expect(s.code).toMatch(/^[A-HJKMNP-Z2-9]{6}$/);
     const r = await get(b, `/api/visit/${s.code!.toLowerCase()}`);
     expect(r.status).toBe(200);
@@ -243,7 +243,7 @@ describe('sharing a room', () => {
   it('a client cannot plant a view, a name or a code: the body is only roomId, visibility, title, rotate', async () => {
     const a = await host();
     const b = await register('Visitor');
-    const s = await share(a, { roomId: roomIdOf('hotel'), visibility: 'code', code: 'AAAAAA', view: { owner: { name: 'Fake' } }, owner_name: 'Fake', stars: 5, account_id: 1 });
+    const s = await share(a, { roomId: roomIdOf('hotel'), visibility: 'open', code: 'AAAAAA', view: { owner: { name: 'Fake' } }, owner_name: 'Fake', stars: 5, account_id: 1 });
     expect(s.code).not.toBe('AAAAAA');
     const body = await json<{ view: { owner: { name: string } } }>(await get(b, `/api/visit/${s.code}`));
     expect(body.view.owner.name).toBe('Ada Brewer');
@@ -253,19 +253,19 @@ describe('sharing a room', () => {
     const a = await host();
     const hotel = roomIdOf('hotel');
     const bad: [unknown, number, string][] = [
-      [{ roomId: '1', visibility: 'code' }, 400, 'bad_request'],
-      [{ roomId: 1.5, visibility: 'code' }, 400, 'bad_request'],
-      [{ roomId: -1, visibility: 'code' }, 400, 'bad_request'],
+      [{ roomId: '1', visibility: 'open' }, 400, 'bad_request'],
+      [{ roomId: 1.5, visibility: 'open' }, 400, 'bad_request'],
+      [{ roomId: -1, visibility: 'open' }, 400, 'bad_request'],
       [{ roomId: hotel }, 400, 'bad_request'],
       [{ roomId: hotel, visibility: 'everyone' }, 400, 'bad_request'],
-      [{ roomId: hotel, visibility: 'code', rotate: 'yes' }, 400, 'bad_request'],
-      [{ roomId: hotel, visibility: 'code', title: '<script>alert(1)</script>' }, 400, 'bad_title'],
-      [{ roomId: hotel, visibility: 'code', title: 'x'.repeat(25) }, 400, 'bad_title'],
-      [{ roomId: hotel, visibility: 'public', title: 'B1tch bar' }, 400, 'bad_title'],
-      [{ roomId: hotel, visibility: 'code', title: 42 }, 400, 'bad_title'],
-      [{ roomId: 999_999, visibility: 'code' }, 404, 'no_room'],
-      [{ roomId: roomIdOf('farm'), visibility: 'public' }, 400, 'not_visitable'],
-      [{ roomId: roomIdOf('lakeside'), visibility: 'code' }, 400, 'not_visitable'],
+      [{ roomId: hotel, visibility: 'open', rotate: 'yes' }, 400, 'bad_request'],
+      [{ roomId: hotel, visibility: 'open', title: '<script>alert(1)</script>' }, 400, 'bad_title'],
+      [{ roomId: hotel, visibility: 'open', title: 'x'.repeat(25) }, 400, 'bad_title'],
+      [{ roomId: hotel, visibility: 'listed', title: 'B1tch bar' }, 400, 'bad_title'],
+      [{ roomId: hotel, visibility: 'open', title: 42 }, 400, 'bad_title'],
+      [{ roomId: 999_999, visibility: 'open' }, 404, 'no_room'],
+      [{ roomId: roomIdOf('farm'), visibility: 'listed' }, 400, 'not_visitable'],
+      [{ roomId: roomIdOf('lakeside'), visibility: 'open' }, 400, 'not_visitable'],
       ['[1,2]', 400, 'bad_json'],
       ['{not json', 400, 'bad_json'],
     ];
@@ -275,22 +275,22 @@ describe('sharing a room', () => {
       expect(await r.json()).toEqual({ error });
       tick(7_000);
     }
-    expect((await send('PUT', a, '/api/rooms/share', JSON.stringify({ roomId: hotel, visibility: 'code', title: 'x'.repeat(5000) }))).status).toBe(413);
+    expect((await send('PUT', a, '/api/rooms/share', JSON.stringify({ roomId: hotel, visibility: 'open', title: 'x'.repeat(5000) }))).status).toBe(413);
     expect(db.prepare('SELECT COUNT(*) AS n FROM room_shares').get()).toEqual({ n: 0 });
   });
   it('making a room private deletes the code; rotate gives a new one and the old stops working', async () => {
     const a = await host();
     const b = await register('Visitor');
     const hotel = roomIdOf('hotel');
-    const first = await share(a, { roomId: hotel, visibility: 'code' });
-    const kept = await share(a, { roomId: hotel, visibility: 'code', title: 'Kept' });
+    const first = await share(a, { roomId: hotel, visibility: 'open' });
+    const kept = await share(a, { roomId: hotel, visibility: 'open', title: 'Kept' });
     expect(kept.code).toBe(first.code);
-    const rotated = await share(a, { roomId: hotel, visibility: 'code', rotate: true });
+    const rotated = await share(a, { roomId: hotel, visibility: 'open', rotate: true });
     expect(rotated.code).not.toBe(first.code);
     expect(rotated.title).toBe('Kept'); // an absent title keeps it
     expect((await get(b, `/api/visit/${first.code}`)).status).toBe(404);
     expect((await get(b, `/api/visit/${rotated.code}`)).status).toBe(200);
-    expect(await share(a, { roomId: hotel, visibility: 'private' })).toMatchObject({ visibility: 'private', code: null });
+    expect(await share(a, { roomId: hotel, visibility: 'closed' })).toMatchObject({ visibility: 'closed', code: null });
     const gone = await get(b, `/api/visit/${rotated.code}`);
     expect(gone.status).toBe(404);
     expect(await gone.json()).toEqual({ error: 'no_room' });
@@ -299,7 +299,7 @@ describe('sharing a room', () => {
   it('the view follows the newest accepted save; a room that left the save stops being shared', async () => {
     const a = await host();
     const b = await register('Visitor');
-    const s = await share(a, { roomId: roomIdOf('hotel'), visibility: 'public' });
+    const s = await share(a, { roomId: roomIdOf('hotel'), visibility: 'listed' });
     tick();
     const next = hostState('Bo');
     next.items = next.items.filter((i) => i.uid !== 90_001);
@@ -320,8 +320,8 @@ describe('the public list', () => {
     const a = await host('HostA', 'Ada');
     const b = await host('HostB', 'Bram');
     const c = await register('Visitor');
-    const pub = await share(a, { roomId: roomIdOf('hotel'), visibility: 'public', title: 'The Barrel' });
-    await share(b, { roomId: roomIdOf('hotel'), visibility: 'code' });
+    const pub = await share(a, { roomId: roomIdOf('hotel'), visibility: 'listed', title: 'The Barrel' });
+    await share(b, { roomId: roomIdOf('hotel'), visibility: 'open' });
     const list = await json<{ rooms: Record<string, unknown>[]; page: number; more: boolean }>(await get(c, '/api/rooms/public'));
     expect(list).toMatchObject({ page: 0, more: false });
     expect(list.rooms).toHaveLength(1);
@@ -334,8 +334,8 @@ describe('the public list', () => {
     const a = await host();
     const c = await register('Visitor');
     const shop = roomIdOf('hotel');
-    const pub = await share(a, { roomId: shop, visibility: 'public' });
-    const back = await share(a, { roomId: shop, visibility: 'code' });
+    const pub = await share(a, { roomId: shop, visibility: 'listed' });
+    const back = await share(a, { roomId: shop, visibility: 'open' });
     expect(back.code).not.toBe(pub.code);
     expect((await json<{ rooms: unknown[] }>(await get(c, '/api/rooms/public'))).rooms).toEqual([]);
     expect((await get(c, `/api/visit/${pub.code}`)).status).toBe(404);
@@ -345,7 +345,7 @@ describe('the public list', () => {
     for (let i = 0; i < PUBLIC_PAGE_SIZE + 3; i++) {
       const id = Number(db.prepare("INSERT INTO accounts (username, pw_hash, created_at, age_ok, age_ok_at) VALUES (?, 'x', 0, 1, 0)").run(`Bulk${i}`).lastInsertRowid);
       expect(putSave(db, id, hostSave(now), now, 10).ok).toBe(true);
-      expect(setShare(db, id, { roomId: roomIdOf('hotel'), visibility: 'public' }, now + i).ok).toBe(true);
+      expect(setShare(db, id, { roomId: roomIdOf('hotel'), visibility: 'listed' }, now + i).ok).toBe(true);
     }
     const p0 = await json<{ rooms: { updatedAt: number }[]; more: boolean }>(await get(viewer, '/api/rooms/public?page=0'));
     expect(p0.rooms).toHaveLength(PUBLIC_PAGE_SIZE);
@@ -362,7 +362,7 @@ describe('the public list', () => {
 describe('abuse cases', () => {
   it('unknown, malformed and oversize codes all give the same 404', async () => {
     const a = await host();
-    await share(a, { roomId: roomIdOf('hotel'), visibility: 'code' });
+    await share(a, { roomId: roomIdOf('hotel'), visibility: 'open' });
     const b = await register('Visitor');
     for (const c of ['ZZZZZZ', 'abc', '%27%20OR%201=1', '..%2F..%2Fsave', '%E0%A4%A', 'A'.repeat(3000), '']) {
       const r = await get(b, `/api/visit/${c}`);
@@ -372,7 +372,7 @@ describe('abuse cases', () => {
   });
   it('guessing is throttled: after 10 wrong codes in a minute even a good code waits; a good code never counts', async () => {
     const a = await host();
-    const s = await share(a, { roomId: roomIdOf('hotel'), visibility: 'code' });
+    const s = await share(a, { roomId: roomIdOf('hotel'), visibility: 'open' });
     const b = await register('Visitor');
     for (let i = 0; i < 12; i++) expect((await get(b, `/api/visit/${s.code}`)).status).toBe(200);
     for (let i = 0; i < 10; i++) expect((await get(b, '/api/visit/ZZZZZZ')).status).toBe(404);
@@ -384,7 +384,7 @@ describe('abuse cases', () => {
   it('a deleted account takes its rooms, codes and board entries with it', async () => {
     const a = await host('Leaver');
     const b = await register('Visitor');
-    const s = await share(a, { roomId: roomIdOf('hotel'), visibility: 'public' });
+    const s = await share(a, { roomId: roomIdOf('hotel'), visibility: 'listed' });
     expect((await get(b, `/api/visit/${s.code}`)).status).toBe(200);
     db.prepare("DELETE FROM accounts WHERE username = 'Leaver'").run();
     expect((await get(b, `/api/visit/${s.code}`)).status).toBe(404);
@@ -396,7 +396,7 @@ describe('abuse cases', () => {
     const a = await host();
     const b = await register('Visitor');
     const c = await register('Other');
-    const s = await share(a, { roomId: roomIdOf('hotel'), visibility: 'public' });
+    const s = await share(a, { roomId: roomIdOf('hotel'), visibility: 'listed' });
     expect((await send('POST', a, '/api/rooms/block', { username: 'visitor', blocked: true })).status).toBe(200);
     const r = await get(b, `/api/visit/${s.code}`);
     expect(r.status).toBe(404);
@@ -417,7 +417,7 @@ describe('abuse cases', () => {
   it('reports are stored with the session account (never a sent id), validated and limited to 5 per minute', async () => {
     const a = await host();
     const b = await register('Visitor');
-    const s = await share(a, { roomId: roomIdOf('hotel'), visibility: 'code' });
+    const s = await share(a, { roomId: roomIdOf('hotel'), visibility: 'open' });
     expect((await send('POST', b, '/api/visit/report', { code: s.code, kind: 'room', note: ' rude\u0000 sign ', reporter_id: 999, target_id: 999 })).status).toBe(200);
     const row = db.prepare('SELECT reporter_id, target_id, room_id, kind, note, status FROM reports').get() as Record<string, unknown>;
     const idOf = (n: string) => (db.prepare('SELECT id FROM accounts WHERE username = ?').get(n) as { id: number }).id;
@@ -444,8 +444,8 @@ describe('abuse cases', () => {
   it('share changes are limited to 10 per minute per account', async () => {
     const a = await host();
     const hotel = roomIdOf('hotel');
-    for (let i = 0; i < 10; i++) await share(a, { roomId: hotel, visibility: i % 2 ? 'private' : 'code' });
-    expect((await send('PUT', a, '/api/rooms/share', { roomId: hotel, visibility: 'code' })).status).toBe(429);
+    for (let i = 0; i < 10; i++) await share(a, { roomId: hotel, visibility: i % 2 ? 'closed' : 'open' });
+    expect((await send('PUT', a, '/api/rooms/share', { roomId: hotel, visibility: 'open' })).status).toBe(429);
   });
   it('an old database gets the visit tables by migration 2', () => {
     expect((db.prepare('SELECT v FROM schema_version').get() as { v: number }).v).toBeGreaterThanOrEqual(2); // later migrations (3: bans) come on top
@@ -464,7 +464,7 @@ describe('scope (owner 19 Nov): online is only the hotel room; tavern, kitchen, 
   it('the share endpoint refuses every room kind but the hotel room, by Room.kind', async () => {
     const a = await host();
     for (const kind of ['shop', 'farm', 'lakeside']) {
-      const r = await send('PUT', a, '/api/rooms/share', { roomId: roomIdOf(kind), visibility: 'public' });
+      const r = await send('PUT', a, '/api/rooms/share', { roomId: roomIdOf(kind), visibility: 'listed' });
       expect(r.status, kind).toBe(400);
       expect(await r.json()).toEqual({ error: 'not_visitable' });
       tick(7_000);
@@ -475,7 +475,7 @@ describe('scope (owner 19 Nov): online is only the hotel room; tavern, kitchen, 
       const up = await send('PUT', a, '/api/save', toSaveText(withRoom(kind, 500 + i), now));
       if (up.status !== 200) continue; // the save check already refuses an unknown kind: just as good
       accepted.push(kind);
-      for (const visibility of ['code', 'public']) {
+      for (const visibility of ['open', 'listed']) {
         const r = await send('PUT', a, '/api/rooms/share', { roomId: 500 + i, visibility });
         expect(r.status, `${kind} ${visibility}`).toBe(400);
         expect(await r.json()).toEqual({ error: 'not_visitable' });
@@ -493,11 +493,11 @@ describe('scope (owner 19 Nov): online is only the hotel room; tavern, kitchen, 
     const tavern = hostState().rooms.find((r) => r.kind === 'shop')!;
     const fakeView = { v: 1, owner: { name: 'Ada', look: hostState().look }, room: { kind: 'shop', level: 1, shape: tavern.shape, w: tavern.w, h: tavern.h, floorStyle: 'bare', floorCells: {}, wallStyle: 'bare', blocks: {}, plants: {} }, items: [], stars: 3, savedAt: now };
     db.prepare(
-      `INSERT INTO room_shares (account_id, room_id, visibility, code, title, kind, owner_name, stars, view, shared_at, updated_at) VALUES (?, ?, 'public', 'TAVRNX', 'Old tavern', 'shop', 'Ada', 3, ?, ?, ?)`,
+      `INSERT INTO room_shares (account_id, room_id, visibility, code, title, kind, owner_name, stars, view, shared_at, updated_at) VALUES (?, ?, 'listed', 'TAVRNX', 'Old tavern', 'shop', 'Ada', 3, ?, ?, ?)`,
     ).run(ownerId, tavern.id, gzipSync(Buffer.from(JSON.stringify(fakeView))), now, now);
     // A hotel row whose stored view claims another kind is refused as well.
     db.prepare(
-      `INSERT INTO room_shares (account_id, room_id, visibility, code, title, kind, owner_name, stars, view, shared_at, updated_at) VALUES (?, 777, 'code', 'HTMXYZ', NULL, 'hotel', 'Ada', 3, ?, ?, ?)`,
+      `INSERT INTO room_shares (account_id, room_id, visibility, code, title, kind, owner_name, stars, view, shared_at, updated_at) VALUES (?, 777, 'open', 'HTMXYZ', NULL, 'hotel', 'Ada', 3, ?, ?, ?)`,
     ).run(ownerId, gzipSync(Buffer.from(JSON.stringify(fakeView))), now, now);
     for (const code of ['TAVRNX', 'HTMXYZ']) {
       const r = await get(b, `/api/visit/${code}`);

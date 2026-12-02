@@ -35,9 +35,9 @@ describe('config refuses an unsafe production start', () => {
 describe('migration 3 (bans)', () => {
   it('an existing database at version 2 gets the ban columns and keeps its accounts', () => {
     const db = openDb(':memory:');
-    db.exec('ALTER TABLE accounts DROP COLUMN ban_reason; ALTER TABLE accounts DROP COLUMN banned_until; UPDATE schema_version SET v = 2');
+    db.exec('DROP INDEX accounts_public_name_key; ALTER TABLE accounts DROP COLUMN public_name; ALTER TABLE accounts DROP COLUMN public_name_key; ALTER TABLE accounts DROP COLUMN ban_reason; ALTER TABLE accounts DROP COLUMN banned_until; UPDATE schema_version SET v = 2');
     db.prepare("INSERT INTO accounts (username, pw_hash, created_at, age_ok, age_ok_at) VALUES ('Old', 'h', 0, 1, 0)").run();
-    migrate(db);
+    migrate(db, 3);
     expect((db.prepare('SELECT v FROM schema_version').get() as { v: number }).v).toBe(3);
     expect(db.prepare("SELECT username, banned_until, ban_reason FROM accounts WHERE username = 'Old'").get()).toEqual({ username: 'Old', banned_until: null, ban_reason: null });
     db.close();

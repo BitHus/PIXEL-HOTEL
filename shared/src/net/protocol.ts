@@ -29,6 +29,10 @@ export const API_PATHS = {
   roomsPublic: '/api/rooms/public',
   roomsBlock: '/api/rooms/block',
   visit: '/api/visit/',
+  /** Prefix: GET `${API_PATHS.visitName}<public name>` (URL-encoded). */
+  visitName: '/api/visit/name/',
+  /** GET = the own public name (or null); POST { name } claims it once. */
+  publicName: '/api/account/public-name',
   visitReport: '/api/visit/report',
 } as const;
 
@@ -66,7 +70,7 @@ export type ApiErrorCode =
   | 'bad_request' | 'bad_json' | 'too_large' | 'rate_limited' | 'unauthorized' | 'not_found' | 'server_error'
   | 'age_required' | UsernameProblem | PasswordProblem | 'username_taken' | 'bad_login' | 'banned'
   | 'no_save' | 'not_a_save' | 'too_new' | 'too_old' | 'invalid' | 'bad_time' | 'bad_state' | 'newer_on_server'
-  | 'bad_title' | 'no_room' | 'not_visitable';
+  | 'bad_title' | 'no_room' | 'not_visitable' | 'bad_public_name' | 'public_name_taken' | 'public_name_set';
 
 export interface ApiError {
   error: ApiErrorCode;
@@ -112,7 +116,8 @@ export interface SaveConflictResponse {
 }
 
 // --- visits (read only) ---
-export type RoomVisibility = 'private' | 'code' | 'public';
+/** Door states (O4): closed = nobody can enter; open = anyone with the code or the owner's public name; listed = open and on the Rooms board (board flag). */
+export type RoomVisibility = 'closed' | 'open' | 'listed';
 
 /** PUT rooms/share body. `title`: a string sets it, null clears it, absent keeps it. `rotate` gives a new code. */
 export interface ShareRequest {
