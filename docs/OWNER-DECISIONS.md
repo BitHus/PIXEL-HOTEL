@@ -103,3 +103,31 @@ Onduidelijk: "candy-meubelwaarden" (WORKERS-RESUME OWNER OPEN) staat nergens uit
 92-93 (RESEARCH-DEEP-UI, manager volgens "doe je advies"): 92 bouwmodus: een palet-balk in plaats van de hotbar (Cubic Castles-stijl), eerst als proefje = ja; 93 linkshandige spiegel-instelling = later (na de drawers).
 94-96 (RESEARCH-DEEP-ART, manager volgens "doe je advies"; stijlkeuzes blijven bij de owner, dit zijn proefjes): 94 gedragen aura's en sporen als statussymbool, alleen cosmetisch, verdiend in het spel, nooit voor geld (SAVE-bump) = ja, na de deeltjes-kit; 95 langzame dag/nacht voor ramen en de realm, het tavernebinnen blijft zoals het nu is = ja; 96 Effecten Vol op PC, Licht op telefoon, nooit camerashake binnen de taverne = ja.
 97-99 (RESEARCH-DEEP-EVENTS-SOCIAL, manager volgens "doe je advies"): 97 eerst alleen de solo-items EE1-EE7 bouwen; vrienden/showcase/open huis pas als er een vaste lezer van meldingen is (vraag aan de owner blijft: ben jij dat?); 98 een festival-jaarstempel mag uniek blijven zolang elk item verdienbaar blijft = ja; 99 vrienden-cadeaukaart: één vaste, niet-verhandelbare per dag, geen reeks, pas na EE12 = ja.
+
+## L. NIEUW 2 dec (open; uit COMBO-FEASIBILITY, PLAN-WORLD-BLEND, RESEARCH-GAP-*, NEWS; antwoord met nummer + ja / nee / getal). Lijst in docs/ROADMAP.md onderaan.
+100. Mood-pariteit: een balanstest dat taverne, boerderij, mijn, crypte en meer ongeveer evenveel per uur betalen? AANRADER: ja. Bron: COMBO-FEASIBILITY vraag 3.
+101. Serverwerk (bezoek, ruilen) pas starten als je land en de speelgoedblokken solo goed spelen? AANRADER: ja. Bron: COMBO-FEASIBILITY vraag 5.
+102. Geen PvP, geen rijdieren, geen verzorgingsmeters voor huisdieren, voorgoed? AANRADER: ja. Bron: COMBO-FEASIBILITY vraag 9.
+103. Meer: de meer-trip blijft, plus een kleine vijver bij je taverne die ook vist; de meer-trip pas later weg? AANRADER: ja. Bron: PLAN-WORLD-BLEND O1.
+104. Betaalde boerderij-upgrades (200 / 600) terug als de boerderij naar je land verhuist? AANRADER: ja. Bron: PLAN-WORLD-BLEND O2.
+105. Binnenkant van je taverne blijft dicht voor bezoekers; zij zien je land en de voorkant? AANRADER: ja, voorlopig. Bron: PLAN-WORLD-BLEND O3.
+106. Nieuw spel houdt 100 munten en de kleine starttas (bar-start), niet 0 en leeg (vervangt vraag 19)? AANRADER: ja. Bron: PLAN-WORLD-BLEND O4.
+107. De tavernegevel op je land staat vast (eromheen bouwen, niet erin), later te versieren? AANRADER: ja. Bron: PLAN-WORLD-BLEND O5.
+108. De hotelsuite blijft achter de suitedeur van de taverne (later "boven")? AANRADER: ja. Bron: PLAN-WORLD-BLEND O6.
+109. Eén wereld pas standaard na een testerronde en jouw eigen 10 minuten? AANRADER: ja. Bron: PLAN-WORLD-BLEND O7.
+110. Menubord met plekken (start 4, +1 per renown-rang, max 10 drank / 12 gerechten)? AANRADER: ja. Bron: RESEARCH-GAP-TR-CUBIC-HABBO 2.
+111. Cocktailtafel (twee drankjes mengen) + kan-standaard, getallen via balanstest? AANRADER: ja. Bron: idem 7.
+112. Kippenren die zelf eieren legt, ZONDER verzorgingsmeters? AANRADER: ja. Bron: idem 8.
+113. Gastenbed: je hotelkamer verhuren aan reizigers (na de kleinere taverne-items)? AANRADER: ja, later. Bron: idem 11.
+114. Plattegrond-schets (vrij vakjes toevoegen aan de hotelkamer, raakt vaste regel CLAUDE.md 5)? AANRADER: nee, je land dekt vrij bouwen. Bron: idem 15.
+115. Rondje van de zaak ook voor bezoekers (online)? AANRADER: ja. Bron: RESEARCH-GAP-GROWTOPIA-PIXELWORLDS GX1.
+116. Kermisweekend: kaartjes per weekend uit overbodige spullen, prijzen op SCORE (geen geluk)? AANRADER: ja. Bron: idem GX8.
+117. Rondreizende marskramer: prijzen van zijn 3 vaste spullen (gem-afvoer, balanstest)? AANRADER: ja, getallen via simulate. Bron: idem GX10.
+118. Uitdagingsuur (2 uur, schuift rond de klok, ook later nog te spelen voor de basisbeloning)? AANRADER: ja. Bron: idem GX12.
+119. Haard-legende: 20 stappen vanaf een hoog level, uniek onverhandelbaar stuk? AANRADER: ja. Bron: idem GX13.
+120. Vriendensteen (deelcode, starter-mok + aandenken voor beiden), pas na moderatie? AANRADER: ja. Bron: idem GX14.
+121. Kamerbaas-knoppen (wegsturen 10 min, ban 1 uur / 1 dag / voorgoed, bezoekerslimiet)? AANRADER: ja. Bron: RESEARCH-DEEP-HABBO H2-1.
+122. Ruilpas: pas ruilen na accountleeftijd of renown + 1 opdracht + veiligheidskaart gelezen? AANRADER: ja (getallen later). Bron: idem H2-4.
+123. Waarschuwingstijden monsters: slijm 900, skelet/mimic 650, Botkoning 900 ms (NEWS 1 dec)? AANRADER: ja. Bron: NEWS Q9-Q11.
+124. Volle blokken blijven beklimbaar zonder trap? AANRADER: ja. Bron: NEWS STYLE slice 7.
+Nog open van eerder: 31-48 (deel G en H; 31, 37, 38 zijn intussen gebouwd zoals aangeraden), 84 en 85 (kies na het spelen), 97 (wie leest meldingen).

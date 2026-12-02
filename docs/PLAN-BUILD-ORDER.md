@@ -16,6 +16,10 @@ This file is the ORDER. ROADMAP.md stays the list of record: each item here name
   - three/main.ts, three/contract.ts, package.json, docs: integrator (manager) only; workers ask.
 - Owner rules applied to every item: gives the tavern something; vibes, fun, smooth first; one uniform look; no gambling, no streaks, no expiry, no paid chance.
 
+## MERGED DUPLICATES (2 Dec, roadmap rebuild; build each group ONCE, under the first id; docs/ROADMAP.md shows one line per group)
+- Waystones GT5 = PW8 = DC6. Cogworks C9 = DH3 = H7 = PW16 (= HB1). Badges C12 = DH4 = EON8 (+ EON9 titles). Sky and window views DC1 = GT6 = C11 weather part. Hired hands C10 = D-TR10 = DH6. Parkour DC4 = FPW8 = EE4 = K4 (= F4 Sky-Block Race). Round on the house G1 = GX1. Level picks C8 = D-TR5 (+ EON11 recipe reveal).
+- Also: welcome back 2.4 = EE1; drawers 2.19 = EUI1 + EUI2; item card everywhere PW14 = EUI5 = FA5 rest; postcard C7 = EE3 (+ FPW6); showcase C5 = D-TR12 (catch plaque); trip line 3.1 + PW10 exit card + FPW4; calendar D-TR7 = EE6; festival frame 3.11 = GT8 = EE7 (stamp book); cellar rats F4 = FPW7; notable guests C6 + GT9 + FH3; daily pool 3.12 = PW12; pinned wish 3.18 = PW11; what is new GX5 + 3.13; guide task list GT14 = EON6; trust cards GX6 = GT13 + FH8 + FGT8; coin chips GX7 = EUI9; slow makers SM-1 = GX4 (+ G8 hen yard); peddler GX10 = old 5.6 merchant; packed house D-TR15 = FGT3; house projects D-TR16 = GP-1; lake bottles DP11 = FH5; pets PW7 + GA8.
+
 ## WAVE 0: STATE (manager review, 1 Dec ~06:45)
 - [x] Tutorial dead end (DP1), rod line (DP18), 3D item colours (AU1), family icons in 3D (AU2): LIVE beb1541, check green; not yet seen by the tester.
 - [x] K1 slices 5+6 and the gear icons: LIVE beb1541, site + server SAVE 50. New screens not yet seen by the tester.
@@ -23,29 +27,29 @@ This file is the ORDER. ROADMAP.md stays the list of record: each item here name
 - [~] Running: coder = 1.1 + 1.2; ui worker = the phone bag overlap and clipped panels of 1.9.
 
 ## WAVE 1: FIX WHAT IS BROKEN OR RISKS SAVES (hand out today)
-1.1 [ ] SAFE LOAD (CP1). Sources CP1, CP12 part, FA3 dependency. Impact: a bad save no longer destroys the backup or freezes the game forever. S-M. L-S, Sonnet. Owner: no.
+1.1 [x] (1 Dec, NEWS SAFE LOAD) SAFE LOAD (CP1). Sources CP1, CP12 part, FA3 dependency. Impact: a bad save no longer destroys the backup or freezes the game forever. S-M. L-S, Sonnet. Owner: no.
   - Checked: localGameAPI.ts:116 writes the raw save over SAVE_BACKUP_KEY BEFORE the game is built; :129 does the same for an old versioned key; three/main.ts:621 is `void start();` with no catch.
   - Do: build the game first, write the backup only after it built; wrap readSave + open in try/catch and return a problem instead of throwing (study probes: `rooms:[null]`, `guests:[null]`, unknown furniture id throw); fall back to the backup; in 3D boot catch a failed start and show a recovery card (Restore backup / Export save / New game).
   - Tests: probe saves from CP section 3 + a fast-check fuzz "readSave never throws" (fast-check is a dev dependency, study) + one stored fixture per recent SAVE version.
   - Files: client/src/api/localGameAPI.ts, api/savesApi.ts, shared/src/save.ts (isGameState), three/core/boot.ts; main.ts catch via the integrator.
-1.2 [ ] STORAGE CARE (CP4, CP rollback note). Impact: no silent progress loss. S. L-S after 1.1 (same files), Sonnet. Owner: no.
+1.2 [x] (1 Dec, with SAFE LOAD) STORAGE CARE (CP4, CP rollback note). Impact: no silent progress loss. S. L-S after 1.1 (same files), Sonnet. Owner: no.
   - Checked: `save()` ignores the false from storage.set (localGameAPI.ts:434 vs saveStorage.ts set returns false on throw); no save key is ever removed (only cloud/prefs keys in api/).
   - Do: toast "Could not save on this device" (once per minute) when set fails; after a good migration delete older versioned keys (keep SAVE_BACKUP_KEY); on boot, if a key NEWER than SAVE_VERSION exists, say so instead of loading an older key (rollback case). Tests.
-1.3 [ ] SAVE FILE IN THE 3D MENU (FA3). Impact: players can keep their tavern; also the way out of 1.1's recovery card. S. L-3D (ui), Sonnet. Parallel with 1.1/1.2 (other files). Owner: no.
+1.3 [x] (1 Dec, three/core/saveFile3d.ts) SAVE FILE IN THE 3D MENU (FA3). Impact: players can keep their tavern; also the way out of 1.1's recovery card. S. L-3D (ui), Sonnet. Parallel with 1.1/1.2 (other files). Owner: no.
   - Checked: savesApi.ts:40 exportSave exists; the 2D ui/settings panel has Export/Import; nothing under three/ calls it.
   - Do: Menu > Settings: Export save, Import save (ask first), one plain line "Saved on this device, last saved hh:mm". Files: three/core/gameMenu3d.ts (+ a small three/core/saveFile3d.ts).
-1.4 [ ] NO SILENT BLACK SCREEN (CP12). Impact: WebGL missing or lost = a message, not black. S. L-3D after 1.3, Sonnet. Owner: no.
+1.4 [x] (1 Dec, three/core/contextLoss3d.ts) NO SILENT BLACK SCREEN (CP12). Impact: WebGL missing or lost = a message, not black. S. L-3D after 1.3, Sonnet. Owner: no.
   - Checked: no `webglcontextlost` handler under client/src/three (grep empty).
   - Do: WebGL-unavailable card with Export save; on context lost show "Graphics paused, tap to reload" and restore; test with WEBGL_lose_context. Files: three/core/stage.ts, boot.ts.
-1.5 [ ] AVATAR MEMORY BOUNDED (CP2). Impact: a long phone session stops growing up to ~44 MB per idle hour (study, measured in Node). S-M. L-3D, Sonnet (Opus only if shared-geometry lifetimes get hairy). Parallel with L-S. Owner question 38 (guest look pool size).
+1.5 [x] (2 Dec, refLru.ts LRU 32 + dispose) AVATAR MEMORY BOUNDED (CP2). Impact: a long phone session stops growing up to ~44 MB per idle hour (study, measured in Node). S-M. L-3D, Sonnet (Opus only if shared-geometry lifetimes get hairy). Parallel with L-S. Owner question 38 (guest look pool size).
   - Checked: three/people/blocky/figure.ts:62-77 caches every look forever ("never dispose them"); no `skeleton.dispose` anywhere in three/.
   - Do: ref-count or LRU (about 32 looks) in blockyFigureOf; dispose on last release; skeleton.dispose() in character setLook and guest removal. Test: 200 guest looks -> cache stays bounded, no geometry in use disposed.
 1.6 [ ] DISPOSE THE REST (CP3). Impact: flat memory over long play. S. L-3D after 1.5, Sonnet. Owner: no.
   - Study (not re-checked): want markers and tray rebuild meshes (guests3d.ts, ownAvatar.ts:93), kill poofs (cryptMobs3d.ts, mineMobs3d.ts), room drops (roomDrops3d.ts), InstancedMesh without dispose (mineMap3d.ts, blocks3d.ts, world.ts), farm grass CanvasTexture (farmScene.ts:94).
   - Do: pool markers/poofs/drops; dispose InstancedMesh and textures; a debug check of renderer.info.memory over 20 room swaps.
-1.7 [ ] MEASURE FIRST (CP13). Impact: numbers instead of guesses before any light/shadow change. S. L-3D (Haiku is enough), parallel. Owner: one run on the owner's S24 (no approval, just 5 minutes of his time).
+1.7 [x] (1 Dec, debugStats3d.ts; S24 run still wanted) MEASURE FIRST (CP13). Impact: numbers instead of guesses before any light/shadow change. S. L-3D (Haiku is enough), parallel. Owner: one run on the owner's S24 (no approval, just 5 minutes of his time).
   - Do: Debug overlay: renderer.info calls/triangles/geometries/textures/programs + frame time p50/p99. Files: client/src/three/core/ (new debugStats3d.ts), behind Settings > Debug.
-1.8 [ ] DO NOT WAIT FOR body.glb (CP6). Impact: earlier first frame, -89 kB. S. L-3D, Haiku. Owner: no.
+1.8 [x] (boot.ts loads it only when BLOCKY_CHARACTERS is off) DO NOT WAIT FOR body.glb (CP6). Impact: earlier first frame, -89 kB. S. L-3D, Haiku. Owner: no.
   - Checked: three/core/boot.ts:26 `await loadBody()` while BLOCKY_CHARACTERS is on. Do: load only when the flag is false; check gallery pages and tests.
 1.9 [ ] RUN 3D-5 FIXES (findings and repro in FIXLIST.md).
   - [~] HIGH phone: Worlds / Catalog / Build draw over the open bag; clipped renown panel and Avatar tabs (ui worker running).
@@ -56,11 +60,11 @@ This file is the ORDER. ROADMAP.md stays the list of record: each item here name
 ## WAVE 2: FIRST MINUTES AND TAVERN FUN (2.1-2.6 can be handed out today)
 2.1 [ ] STEP TIMINGS (DP17). Impact: we time the first 10 minutes instead of guessing; feeds 2.2 and the FB1 report. S. L-3D after the running coder releases progress3d.ts, Sonnet. Owner: no.
   - Do: Debug view lists when each guide step ticked (local only, nothing sent). Files: three/game/progress3d.ts, client/src/debug.
-2.2 [ ] FIRST POUR IN ABOUT 3 MINUTES (DP3). Impact: the player learns what the game is about at once. S-M. L-S, Sonnet. Owner question 31.
+2.2 [x] (1 Dec guide v2: pour right after the walk; start=bar trial ~16 s; 2.15 measures) FIRST POUR IN ABOUT 3 MINUTES (DP3). Impact: the player learns what the game is about at once. S-M. L-S, Sonnet. Owner question 31.
   - Note: the running coder hides the realm steps (available:false), so the tavern steps may already come first. Measure with 2.1 first; then reorder guideV2.json so walk -> tavern -> load tap -> pour for the traveller comes before splicing. Files: shared/data/guideV2.json, shared/src/guideV2.ts + test, config/guideV2.ts.
 2.3 [ ] THE GUIDE ENDS AT TOMORROW'S DOOR (FA6). Impact: the tutorial hands the player to the daily loop. S. L-S right after 2.2 (same files), Sonnet. Owner: no.
   - Checked: guideV2.json has no quest, daily, commission or craving step (grep). Do: last steps open Quests, point at the commission board and the craving (say what unlocks a locked board).
-2.4 [ ] WELCOME BACK CARD (DP4; same as old VG-9 away-report). Impact: day 2 starts with something to do. S-M. L-S after 2.3, Sonnet. Owner: no.
+2.4 [x] (2 Dec, three/game/welcomeBack3d.ts; = EE1) WELCOME BACK CARD (DP4; same as old VG-9 away-report). Impact: day 2 starts with something to do. S-M. L-S after 2.3, Sonnet. Owner: no.
   - Checked: no awaySummary / "welcome back" in shared/src, three/, ui/ (grep).
   - Do: pure shared/src/awaySummary.ts (+ test): ready brews and dishes, ripe plants, regrown trees, new commissions, this week's craving; one card in 3D after a gap of N hours; tap a line = go there. No gift, nothing lost. Files: shared/src/awaySummary.ts, api/localGameAPI.ts (expose), three/game/welcomeBack3d.ts.
 2.5 [ ] PUNCH TOGGLE IN 3D (FA1; OB-4 decided). Impact: decorating and serving never break your own build by accident. S. L-3D, Sonnet. Parallel with L-S. Owner: no (decided 21 Nov).
@@ -70,13 +74,13 @@ This file is the ORDER. ROADMAP.md stays the list of record: each item here name
   - Do: pass hit progress (pitch rises per hit, as in 2D); voices by material (wood, stone, soil, glass, leaf) from block data; a soft miss / out-of-reach tick; small variation; quiet repeats.
 2.7 [ ] NIGHT CARD "WHY" LINES (FB2). Impact: each night teaches the next menu. S-M. L-S after 2.4, Sonnet. Owner: no (no money).
   - Checked: shared/src/tavernNight.ts:22-34 keeps served, gems, tips, extra, perfect, bestSeat only. Do: add best seller, what ran out (tap/stash empty), guests who left unhappy; each line one tap to the fix (taps panel, stove, menu).
-2.8 [ ] CONTROLS M1 IN RUNS (ROADMAP K0 lines 27, 30; owner Q8, Q9, Q10 = yes) + THUMB SAFETY RULE (FA9). Impact: moving never shares a finger with acting; dodge makes fights fair; gate for crypt round 2. M. L-S (dodge in step.ts, DungeonInput) then L-3D (crypt/mine stick, Action button). Sonnet. Owner: decided.
+2.8 [~] (1-2 Dec: dodge + attack button + stick/WASD in crypt and mine DONE; left: FA9 thumb-gap test, ONE TARGET outline) CONTROLS M1 IN RUNS (ROADMAP K0 lines 27, 30; owner Q8, Q9, Q10 = yes) + THUMB SAFETY RULE (FA9). Impact: moving never shares a finger with acting; dodge makes fights fair; gate for crypt round 2. M. L-S (dodge in step.ts, DungeonInput) then L-3D (crypt/mine stick, Action button). Sonnet. Owner: decided.
   - Checked: DungeonInput has no dodge (DP section 1, study). Do: dodge roll (250 ms safe), Action button aims at the nearest enemy and hold repeats at weapon pace, red ground marks; FA9 checklist test: Action / Dodge / Potion never overlap, minimum gap, main button largest, tried at 360 and 412 px wide.
 2.9 [ ] PHONE QUALITY TIER (CP7). Impact: about 44% fewer pixels at DPR 1.5 (arithmetic), smoother phone. S. L-3D after 1.7 numbers, Sonnet. Owner question 39.
   - Checked: stage.ts:49 DPR min(dpr, 2); stage.ts:37 shadow 2048. Do: phones DPR 1.5 + 1024 shadow; Settings "Low" = no shadows.
-2.10 [ ] FEWER SAVE WRITES (CP11). Impact: less jank (study: 1526 full writes per idle hour). S. L-S after 2.7 (localGameAPI.ts), Sonnet. Owner: no.
+2.10 [x] (2 Dec, SAVE_COALESCE_MS 500) FEWER SAVE WRITES (CP11). Impact: less jank (study: 1526 full writes per idle hour). S. L-S after 2.7 (localGameAPI.ts), Sonnet. Owner: no.
   - Do: coalesce about 500 ms; flush on visibilitychange and pagehide. After 1.1/1.2 only.
-2.11 [ ] ONE FRAME LOOP (CP14). Impact: small GC and layout saving. S-M. L-3D after 2.1 (progress3d.ts), Sonnet. Owner: no.
+2.11 [x] (2 Dec, MAIN SPLIT: guide loops in core/frameLoop3d.ts) ONE FRAME LOOP (CP14). Impact: small GC and layout saving. S-M. L-3D after 2.1 (progress3d.ts), Sonnet. Owner: no.
   - Checked: progress3d.ts:315 polls every 250 ms, :469 every 400 ms, :505 every 5 s. Do: fold guide loops into the main loop, events instead of polls, reuse scratch vectors.
 2.12 [ ] MIDWINTER LIGHTS, THIN (ROADMAP EVENTS 3; owner Q25 = thin version) + FESTIVAL FOOD STAYS (FB4) + GUESTS DRESS UP light (FB5). DATE-BOUND: starts 15 Dec. Impact: the first festival players see. M. L-S (quests/event data) + L-ART (lantern decor, 1-2 festive guest layers). Sonnet. Owner question 41.
   - Do: lantern decor, 1 recipe sold for ordinary gems that stays after the event, 1 keepsake, an off switch; some guests wear a festive layer. Skip if 2.2-2.8 are not done by 8 Dec (then wait a year, as Q25 said).
@@ -85,30 +89,29 @@ This file is the ORDER. ROADMAP.md stays the list of record: each item here name
 2.15 [ ] TESTER RUN "FIRST 10 MINUTES" after 2.2-2.5: time to first pour (target about 3 min), nothing optional covering the room (FB10), order-marker / chip / tap colour match per drink after AU1 (FB9), share of time in the tavern (FB1). L-T, Sonnet.
 
 2.16 [x] (1 Dec: Tavern Claw SAVE 51, Mug Tower, Barrel Bowling DONE; left: F3 minigame board, guests playing for show) OWNER 1 Dec FUN: F1 Tavern Claw (after Q49-50), F2 Mug Tower + Barrel Bowling, F3 minigame board (docs/PLAN-FUN-MINIGAMES.md). M / S-M. L-S + L-3D.
-2.16 [ ] OWNER 1 Dec FUN: F1 Tavern Claw [x] (1 Dec, SAVE 51, NOTES TAVERN CLAW), F2 Mug Tower + Barrel Bowling, F3 minigame board (docs/PLAN-FUN-MINIGAMES.md). M / S-M. L-S + L-3D.
 2.17 [x] (1 Dec: B2-lite ghost + B5 voices/cracks DONE) OWNER 1 Dec BLOCK FEEL quick wins in rooms: B2-lite exact ghost incl. stairs, B5 block voices + pitch + crack stages (= 2.6) (docs/PLAN-BLOCKS-CUBIC.md). S-M. L-3D.
-2.18 [~] (1 Dec: S1 pure core DONE, S2 save+rules+API DONE; 2 Dec: S3 3D realm in the game DONE + S4 drops/cracks/Quick break, NOTES REALM S3; next B2-B7) OWNER 1 Dec BLOCK WORLD (tech plan: docs/PLAN-REALM-B1.md, slices S1-S4, decisions in its section 6; research: docs/RESEARCH-BLOCK-FEEL.md; B4 fade ships WITH B2; ledge auto-stop, no sneak; jump + place under feet; auto-hop off 300 ms after a place; break times dirt ~0.3 s, stone ~1 s, common max 2 s; Quick break setting): B1 realm on the save, B3 hop/jump, B4 fade, B6 shapes + toy blocks, B7 tavern building (after Q52). L. L-S + L-3D, Opus for B1.
+2.18 [x] (S1-S4 done 2 Dec; B2-B7 continue as ROADMAP wave W) (1 Dec: S1 pure core DONE, S2 save+rules+API DONE; 2 Dec: S3 3D realm in the game DONE + S4 drops/cracks/Quick break, NOTES REALM S3; next B2-B7) OWNER 1 Dec BLOCK WORLD (tech plan: docs/PLAN-REALM-B1.md, slices S1-S4, decisions in its section 6; research: docs/RESEARCH-BLOCK-FEEL.md; B4 fade ships WITH B2; ledge auto-stop, no sneak; jump + place under feet; auto-hop off 300 ms after a place; break times dirt ~0.3 s, stone ~1 s, common max 2 s; Quick break setting): B1 realm on the save, B3 hop/jump, B4 fade, B6 shapes + toy blocks, B7 tavern building (after Q52). L. L-S + L-3D, Opus for B1.
 
-2.19 [~] (running) OWNER 1 Dec night: COMPACT HUD LIKE GROWTOPIA / PIXEL WORLDS: inventory = bottom drawer that slides UP (peek = hotbar row, full = tabs + grid + item card + Drop), chat = top drawer that slides DOWN (peek = last line; open = log + input + phrase wheel; local log of system lines and emotes until the lobby exists). L-3D, Sonnet. Running.
+2.19 [x] (2 Dec merged: bag drawer + chat drawer = EUI1, EUI2) OWNER 1 Dec night: COMPACT HUD LIKE GROWTOPIA / PIXEL WORLDS: inventory = bottom drawer that slides UP (peek = hotbar row, full = tabs + grid + item card + Drop), chat = top drawer that slides DOWN (peek = last line; open = log + input + phrase wheel; local log of system lines and emotes until the lobby exists). L-3D, Sonnet. Running.
 2.20 [~] (1 Dec: rules + debug panel DONE, TRADE_ENABLED false; real trades wait for the server) OWNER 1 Dec night: TRADE WINDOW like Growtopia / Pixel Worlds (our own look): shared/src/trade.ts pure rules (offer lists, lock, both accept, cancel on change, untradeable/noDrop refused, ledger 'trade' in ONE change, caps for new accounts) + the 3D trade panel against a local test partner; the real trade waits for the server (PLAN-ONLINE-3D P4/P5, guard rails RESEARCH-DROPS-RARITY, GT7 ledger audit). L-S + L-3D, Opus. Running (rules first).
 
-2.21 [ ] OWNER Q84 CONTROLS BY PLACE (flag): tavern/hotel = tap to go and do, no stick; realm + mine + crypt = stick + one big action button. Running.
-2.22 [ ] OWNER Q85 START BEHIND YOUR BAR (flag ?start=bar): a shabby tavern, first pour within a minute, a scripted first evening, the land as the reward. Running (trial).
-2.23 [ ] OWNER Q86 SCOPE RULE: three things deep first (tavern, your land, showing off); the rest of the five games is a pool; at most 3 new systems a month (manager applies it when picking work).
-2.24 [ ] OWNER Q87 MONEY: show the everyday money as "coins" (same numbers, ids stay gems), gold hidden until trading exists, no claw token wallet: free claw tries per day + per tavern night. Running.
-2.25 [ ] OWNER Q88 ONE WORLD: the tavern stands on your land (door out = realm), blocks leave tavern/hotel (refund to the bag), the farm moves to the land, mine + crypt one descent later. After realm S3: first the door trial (flag REALM_AT_DOOR).
+2.21 [~] (trial built: ?controls=place / Settings; owner picks) OWNER Q84 CONTROLS BY PLACE (flag): tavern/hotel = tap to go and do, no stick; realm + mine + crypt = stick + one big action button. Running.
+2.22 [~] (trial built: ?start=bar; owner picks) OWNER Q85 START BEHIND YOUR BAR (flag ?start=bar): a shabby tavern, first pour within a minute, a scripted first evening, the land as the reward. Running (trial).
+2.23 [x] (standing rule, ROADMAP header) OWNER Q86 SCOPE RULE: three things deep first (tavern, your land, showing off); the rest of the five games is a pool; at most 3 new systems a month (manager applies it when picking work).
+2.24 [~] (pill says Coins, free claw tries; left: text sweep) OWNER Q87 MONEY: show the everyday money as "coins" (same numbers, ids stay gems), gold hidden until trading exists, no claw token wallet: free claw tries per day + per tavern night. Running.
+2.25 [~] (door trial built 2 Dec, ?world=one; rest = PLAN-WORLD-BLEND W1-W14, ROADMAP wave W) OWNER Q88 ONE WORLD: the tavern stands on your land (door out = realm), blocks leave tavern/hotel (refund to the bag), the farm moves to the land, mine + crypt one descent later. After realm S3: first the door trial (flag REALM_AT_DOOR).
 
 ## WAVE 3: DEPTH (after wave 2; inside: crypt, mine, lake, day 2)
 Crypt
 3.1 [ ] TRIP LINE (DP9). "What this trip is for" at mine/crypt entry and on the exit card ("Iron sword: 3 of 5 bars"). S. L-S (pure helper + test) then L-3D (mineHud3d.ts, cryptHud3d.ts). Sonnet. Owner: no.
-3.2 [ ] CRYPT ROUND 2 (DP2) + NEW MONSTERS (ROADMAP K3 line 80). After 2.8. Impact: 3 floors, more enemies, mimic, boss; makes enemy drops and their recipes reachable. S-M then M. L-S (config, balance, simulate:dungeon) + L-3D (crypt). Sonnet. Owner question 33.
+3.2 [x] (2 Dec: DUNGEON_ROUND = 2, Twin Ooze wired; other new mobs open, ROADMAP 3.2b) CRYPT ROUND 2 (DP2) + NEW MONSTERS (ROADMAP K3 line 80). After 2.8. Impact: 3 floors, more enemies, mimic, boss; makes enemy drops and their recipes reachable. S-M then M. L-S (config, balance, simulate:dungeon) + L-3D (crypt). Sonnet. Owner question 33.
   - Checked: shared/src/config/dungeon.ts:3 DUNGEON_ROUND = 1.
 3.3 [ ] KEEPSAKES (merged: DP14 first-defeat trophies, DP15 lake keeper's milestones, FA7 deed stars, DROPS-RARITY 11 trophy plaque). One rule: certain, one-time decor rewards on a tavern shelf or wall; no money, no power. S-M per slice. L-S (book.ts, bookRewards.json, quests) + L-ART models. Sonnet. Owner question 42.
   - Checked: quests.json has 21 ids incl. flat achievements with gem pay; no star total.
 Mine
-3.0 [~] (1 Dec: slices 1 rules + 2 3D look DONE behind a debug toggle; next slice 3 switch on + balance, slice 4 lift) MINE = CAVE FLOORS (owner 1 Dec; docs/PLAN-MINE-CAVES.md slices 1-4: rules + caveSim, 3D cave look, switch on with first-visit pacing + balance, lift). Folds in 3.4 and 3.5. Next shared/ slot after the claw, parallel to realm S1 only if files do not overlap (dungeon/ vs realm/: they do not).
-3.4 [ ] FIRST MINE VISIT IS NOT A SLOG (RUN 3D-4 #9, open). Ore within a few blocks of the depth-1 spawn, a little xp per N blocks, portal hint from the start. S. L-S (mineGen.ts, xp.json). Sonnet. Owner question 37.
-3.5 [ ] MINE LIFT (DP5). Starts at depth 4 and 7 after reaching them; "deepest: N". M, SAVE bump. L-S then L-3D entry panel. Sonnet. Owner question 34.
+3.0 [x] (slices 1-4 DONE 2 Dec: caves ON, lift SAVE 53) MINE = CAVE FLOORS (owner 1 Dec; docs/PLAN-MINE-CAVES.md slices 1-4: rules + caveSim, 3D cave look, switch on with first-visit pacing + balance, lift). Folds in 3.4 and 3.5. Next shared/ slot after the claw, parallel to realm S1 only if files do not overlap (dungeon/ vs realm/: they do not).
+3.4 [x] (folded into caves slice 3: first-visit pacing, xp per 5 rocks, ladder) FIRST MINE VISIT IS NOT A SLOG (RUN 3D-4 #9, open). Ore within a few blocks of the depth-1 spawn, a little xp per N blocks, portal hint from the start. S. L-S (mineGen.ts, xp.json). Sonnet. Owner question 37.
+3.5 [x] (2 Dec, SAVE 53 Player.mineDeepest) MINE LIFT (DP5). Starts at depth 4 and 7 after reaching them; "deepest: N". M, SAVE bump. L-S then L-3D entry panel. Sonnet. Owner question 34.
   - Checked: run.ts:387 every dig visit starts at depth 1; no saved deepest depth in shared/src (grep).
 3.6 [ ] METALWORKS FOR THE TAVERN (DP6) + TAP FRONTS AS STATUS (FB8, merged as one recipe family). Spare ore -> tankards, chandelier, tap front, brazier, sign, display case; looks and appeal only; tap capacity stays a separate numbers question. M + art. L-S (recipes.json, furniture.json, balance.test.ts) + L-ART models. Sonnet. Owner question 34.
   - Checked: coal, gold nugget and diamond appear in no recipes.json / food.json / forge.json entry (grep count 0).
@@ -129,7 +132,7 @@ Block world and items (already decided, ROADMAP K2)
 3.18 [ ] GP2 Pinned Wish, Patron Tales (ROADMAP K1 line 52); K3 rune gate, kitchen buffs. Unchanged; after 3.1-3.6.
 
 ## WAVE 4: LOOKS AT SCALE (style lock first; artists can start the pilot in parallel with wave 2)
-4.1 [ ] NOTHING HIDES YOU (FA2; PLAN-3D-BUILD risk 3, PLAN-ONE-WORLD). Fade furniture and stacks in front of the avatar. M. L-3D, Sonnet. Owner: no. Can move up into wave 2 if RUN 3D-5 shows it.
+4.1 [x] (furniture done 2 Dec, block stacks open) NOTHING HIDES YOU (FA2; PLAN-3D-BUILD risk 3, PLAN-ONE-WORLD). Fade furniture and stacks in front of the avatar. M. L-3D, Sonnet. Owner: no. Can move up into wave 2 if RUN 3D-5 shows it.
   - Checked: three/room, blocks, world have no fade code (only a smoke opacity at world.ts:266).
 4.2 [ ] SURFACE COLOURS ON PALETTE RAMPS + test against new off-palette surfaces (AU9). No lock. M. L-3D, Sonnet. Parallel with wave 2.
   - Checked: three/game/roomDrops3d.ts:13 own rank glow hexes instead of RANK_COLORS.
@@ -152,7 +155,7 @@ Block world and items (already decided, ROADMAP K2)
 ## WAVE C: COMBO PICKS (manager, 1 Dec) (coder-ready specs + content: docs/PLAN-WAVE-C.md; decisions 79-83)
 Source: docs/COMBO-COVERAGE.md (feature-by-feature check of the five games; ranking and owner flags there). Run AFTER wave 2 core (2.1-2.8) and in parallel with wave 3 where lanes differ. Every pick feeds the tavern. Patterns only, original names and art.
 C1 [ ] INSPECT "Lantern Glass": second hand tool, tap anything for a small info card (rank, grow time, seat comfort, made from, guest wish). S. L-S (pure card data) + L-3D.
-C2 [ ] EMOTES + PHRASE WHEEL in 3D: wire emotes.ts to the 3D avatar, 8 preset lines, guests cheer back. S. L-3D (shared/emotes.ts exists).
+C2 [x] (three/game/emotes3d.ts + phrases in the chat drawer; guest cheer: check) EMOTES + PHRASE WHEEL in 3D: wire emotes.ts to the 3D avatar, 8 preset lines, guests cheer back. S. L-3D (shared/emotes.ts exists).
 C3 [ ] TOY BLOCKS (= 3.17 slice, Q28): song block, spring cushion, bell, lantern; no dice. M. L-S then L-3D, L-ART for 4 models.
 C4 [ ] PRESS AND MILL: slow station makes flour, oil, syrup for dishes and brews; balance gate first. M. L-S (food.json, recipes, balance) + L-3D model. Owner: numbers.
 C5 [ ] SHOWCASE PIECES: mannequin, curio shelf, Collection Hall pedestals for Book finds, record-fish plaque. S-M. L-S + L-3D + L-ART.
@@ -166,8 +169,8 @@ C12 [ ] TRADE BADGES: the 7 skill branches show as trades with a level and a cos
 
 ## WAVE D-HB: HABBO PICKS (research 1 Dec)
 Source: docs/RESEARCH-DEEP-HABBO.md section 4 (all numbers are PROPOSALS). Run after wave 2 core; lanes as in wave C. Every pick feeds the tavern; no gambling, no chance prizes, no free text on pieces.
-DH1 [ ] ROOM THEMES: data-driven theme cards, small capped appeal bonus, badge; extends roomScore themes. S-M. L-S + L-3D tint.
-DH2 [ ] BUILD HELPERS: align-to-centre, pieces-in-room list with jump-to, stack lift (max 3). M. L-S (placeHelpers.ts) + L-3D build panel.
+DH1 [x] ROOM THEMES (2 Dec, solo part: data, rules, appeal cap 2, Room-panel Theme line; tint + guest lines open): data-driven theme cards, small capped appeal bonus, badge; extends roomScore themes. S-M. L-S + L-3D tint.
+DH2 [~] (align guides + pieces list built: three/build/alignGuides3d.ts, piecesList3d.ts; stack lift open) BUILD HELPERS: align-to-centre, pieces-in-room list with jump-to, stack lift (max 3). M. L-S (placeHelpers.ts) + L-3D build panel.
 DH3 [ ] COGWORKS KIT + PHRASE CARDS (= C9 + H7): closed vocabulary, 12 pieces / 16 links, loop cut; no item or money effects. M + M. After C3.
 DH4 [ ] BADGE SHELF: badges derived from quests, Book, renown, records; never buyable; pin up to 8. S-M. After C12.
 DH5 [ ] HOSTED EVENING (solo, NPC guests): 4 skill formats on top of tavernNight, plaque + badge only. M. After DH3 and C6. Owner Q2.
@@ -213,7 +216,7 @@ PW10 [ ] FIELD NOTES + EXIT CARD: Book page per creature (decor/recipe rewards o
 
 ## WAVE D-TR: TRAVELLERS REST PICKS (research 1 Dec)
 Source: docs/RESEARCH-DEEP-TRAVELLERS-REST.md (section 2: rules, files, tests, save impact). Wiki pages were not reachable that session: numbers are proposals. All positive-only, no punishing timers. Run after wave 2 core.
-D-TR9 [ ] LANTERN EYE: one-tap needs view (taps, hatch, waiting guests, craved stations). S-M. L-S (needsView.ts) then L-3D. No save. First.
+D-TR9 [x] (three/tavern/lanternEye.ts, lanternEye3d.ts) LANTERN EYE: one-tap needs view (taps, hatch, waiting guests, craved stations). S-M. L-S (needsView.ts) then L-3D. No save. First.
 D-TR1 [ ] WAITING BENCH + DOOR LINE: arrivals with no seat wait in a short line; benches lengthen it. S-M. L-S then L-3D, 1 model L-ART.
 D-TR2 [ ] HOUSE CHEER: rolling mood gauge, floor 30, small capped upside; joins 2.7. S-M. L-S then L-3D.
 D-TR7 [ ] TAVERN CALENDAR WALL: 2 weeks of cravings + festivals, read-only. S-M. L-S then L-3D.
@@ -267,25 +270,25 @@ EON11 [ ] RECIPE REVEAL LIST: locked recipes as silhouettes with the rule. M. L-
 EON12 [ ] WHAT'S NEXT SHELF after 100%: 3 derived mid goals. S-M. L-S + L-3D.
 
 ## WAVE E-UI: UI PICKS (research 1 Dec; full text docs/RESEARCH-DEEP-UI.md section 4; sources partly [memory], fetches were blocked)
-EUI1 [ ] BAG DRAWER: hotbar peek, drag up = tabbed grid, replaces the bag side panel. M-L. Rides the drawers note; after Wave 2.
-EUI2 [ ] CHAT DRAWER: one-line peek, pull down = log + input + phrase wheel. M.
+EUI1 [x] (= 2.19) BAG DRAWER: hotbar peek, drag up = tabbed grid, replaces the bag side panel. M-L. Rides the drawers note; after Wave 2.
+EUI2 [x] (= 2.19) CHAT DRAWER: one-line peek, pull down = log + input + phrase wheel. M.
 EUI3 [ ] PLAYER CARD: tap an avatar = small card (Wave, Trade, Mute, Report; online ones greyed). S-M.
 EUI4 [ ] TRADE WINDOW UI: two columns, 4 slots, stepper, lock + accept, any change clears both (shared/src/trade.ts). M. Moves items only with Wave 5.
 EUI5 [ ] LONG-PRESS ITEM TIP: name, rank, one use line, value. S.
 EUI6 [ ] HIDE UI: Menu tile, tap to return. S.
 EUI7 [ ] BUILD PALETTE BAR: Build swaps the hotbar for a palette bar. M. Owner Q1.
-EUI8 [ ] TOAST LANE: panels end above an action toast (FIXLIST UI PASS open 1). S. Quick win.
+EUI8 [x] (2 Dec) TOAST LANE: panels end above an action toast (FIXLIST UI PASS open 1). S. Quick win.
 EUI9 [ ] MONEY FEEDBACK: +N chip flies into the gem pill. S.
 EUI10 [ ] WORLDS LIST v2: thumbnail, owner, guests, stars, search, tabs. M.
 EUI11 [ ] HAND SETTING: Right / Left mirror of corner stack and stick. S-M. Owner Q2.
 EUI12 [ ] EMPTY-STATE HINTS: one line plus action in every empty list. S.
 
 ## WAVE E-ART: ART + FEEL PICKS (research 1 Dec; detail: docs/RESEARCH-DEEP-ART.md section 5; owner questions there, max 3)
-AF2 [ ] PARTICLE KIT: one pooled instanced Points/Mesh system (chips, dust, coins, confetti, steam, motes), cap 200, Settings Effects Full / Light. M. L-3D. FIRST: AF3, AF5, AF8, AF11 use it.
-AF3 [ ] STEAM AND SMOKE over ready dishes, stove, hatch, hot brews. S. L-3D. After AF2.
-AF4 [ ] TAP FILL AND FOAM: visible amber level and foam on each tap stand, drips while pouring. S. L-3D. Any time.
+AF2 [x] (2 Dec, three/core/particles3d.ts) PARTICLE KIT: one pooled instanced Points/Mesh system (chips, dust, coins, confetti, steam, motes), cap 200, Settings Effects Full / Light. M. L-3D. FIRST: AF3, AF5, AF8, AF11 use it.
+AF3 [x] (2 Dec) STEAM AND SMOKE over ready dishes, stove, hatch, hot brews. S. L-3D. After AF2.
+AF4 [x] (2 Dec) TAP FILL AND FOAM: visible amber level and foam on each tap stand, drips while pouring. S. L-3D. Any time.
 AF10 [ ] HIT FEEL STEP-UP: 30-50 ms hit-stop, small camera nudge on a break, rank number pops; no shake in the tavern, off with reduced motion. S. L-3D. Any time.
-AF5 [ ] PLACE SETTLE: drop, one bounce, dust puff, soft thud on placing blocks and furniture. S. L-3D. After AF2.
+AF5 [x] (2 Dec) PLACE SETTLE: drop, one bounce, dust puff, soft thud on placing blocks and furniture. S. L-3D. After AF2.
 AF1 [ ] RARE SHIMMER LAYER: additive soft quad by rank on owned ranked pieces and drops (no new lights). S-M. L-3D. Pairs with candy-gloss (STYLE-GUIDE-FIVE slice 9).
 AF8 [ ] AMBIENT LIFE: window-light motes, a fly at the bar, realm leaves/birds, light rain preset. M. L-3D. After AF2.
 AF11 [ ] EMOTE BURSTS: confetti, hearts, rain cloud for people and guests. S-M. L-3D. After AF2.
@@ -296,7 +299,7 @@ AF12 [ ] LIQUID LOOPS: UV scroll or wobble on water, lava, fountain blocks. M. L
 
 ## WAVE E-EV: EVENTS + SOCIAL PICKS (research 1 Dec)
 Source: docs/RESEARCH-DEEP-EVENTS-SOCIAL.md (section 4 specs, section 5 calendar; numbers are proposals; sources were search summaries only). Positive only: no streaks, no stakes, no chance prizes. Solo items first; server items wait for 5.1 and a named report reader (owner question 1 there).
-EE1 [ ] WHILE YOU WERE AWAY CARD: warm summary after 20+ min, capped, nothing expires. S-M. L-S + L-3D. Optional lastSeenAt. First.
+EE1 [x] (= 2.4, welcomeBack3d.ts) WHILE YOU WERE AWAY CARD: warm summary after 20+ min, capped, nothing expires. S-M. L-S + L-3D. Optional lastSeenAt. First.
 EE6 [ ] WEEKLY ROUND-UP: Monday recap on the tavern board + this week's craving. S-M. L-S + L-3D. Merges with D-TR7.
 EE2 [ ] TRAVELLING CALLER: one NPC with a 3-step tavern ask, waits for you, fixed reward. M. L-S + L-3D. With EV1.
 EE7 [ ] LANTERN STAMP BOOK: per-festival page, never expires, kept apart from the ledger. M. SAVE bump. Rides EV1.
