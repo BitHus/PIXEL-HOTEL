@@ -2,7 +2,7 @@
 // It runs once, in order, from start() in main.ts; what later parts need is returned.
 
 import { EMOTE_MS, GEMS_GAIN_ID, bagGains, worldToScreen, type Point, HINTS, DUNGEON_HINT, MINE_HINT } from '@pixel-hotel/shared';
-import { cloudConfig } from '../api/cloudSave.ts';
+import { cloudConfig2d } from './cloudFlag2d.ts';
 import { reduceShakeOn } from '../api/prefs.ts';
 import { createEmoteButton } from '../ui/emoteButton.ts';
 import { createNameTag, ordersStripAvoid } from '../ui/nameTag.ts';
@@ -108,7 +108,7 @@ export async function setupUiShell(g: G3) {
   const accountButton = iconButton('account', 'Account: keep your game in the cloud', () => panels.toggle('account'), 'room-only');
   accountButton.dataset.moreLabel = 'Account';
   panels.onChange(() => accountButton.classList.toggle('on', panels.open === 'account'));
-  const cloudOn = cloudConfig(import.meta.env as { VITE_CLOUD_SAVE?: string; VITE_SERVER_URL?: string }) !== null;
+  const cloudOn = cloudConfig2d(import.meta.env as { VITE_CLOUD_SAVE?: string; VITE_SERVER_URL?: string }) !== null;
   // PACKS: its own button, first in the More grid (sideButtons.ts), opens the Catalog on the Packs tab (catalogPanel.ts listens for 'catalog-tab').
   const packsButton = iconButton('packs', 'Packs: open card packs with gems', () => {
     if (panels.open !== 'catalog') panels.toggle('catalog');

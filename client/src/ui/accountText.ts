@@ -6,7 +6,7 @@ const MESSAGES: Record<string, string> = {
   rate_limited: 'Too many tries. Wait a little and try again.',
   too_large: 'The save is too big for the cloud.',
   newer_on_server: 'The cloud has a newer save. Tap Sync now to choose.',
-  too_new: 'Please reload the game to update, then try again.',
+  too_new: 'Server is updating. Your game is safe on this device; try again later.',
   too_old: 'This save is too old for the cloud. Open the game once more to update it.',
   bad_login: 'Wrong name or password.',
   banned: 'This account is banned. You can keep playing offline on this device.',
