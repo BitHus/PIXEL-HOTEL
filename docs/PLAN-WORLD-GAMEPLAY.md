@@ -51,7 +51,7 @@ Versioning: REALM_GEN 2. Gen 1 code and its golden-hash test stay untouched fore
 - Draw: chunks whose box touches the camera view plus one ring (about 9-16 chunks at the usual zoom) are meshed; one chunk rebuild per frame, budget 8 ms (today 0.6-2 ms warm); chunks more than 2 rings out are disposed (LRU, at most 25 kept). The fog rim hides the build edge; no far LOD in v1.
 - Entities (trees, patches, critters): instanced meshes per kind (1 draw call per tree kind and stage), only for loaded chunks.
 - Water: one mesh per loaded chunk (the W6 shader), not per pond.
-- BUDGET (phone, Medium tier, measured with e2e/_perf3d.mjs before a slice is called done): <= 120 draw calls, <= 80k triangles, frame p95 <= 33 ms on the reference phone, chunk rebuild <= 8 ms, memory for realm meshes <= 40 MB, save <= 600 KB worst case, world entry <= 1.5 s. Today the realm uses 14-24 draw calls and under 11k triangles, so there is room; the tavern (200-280 calls) stays the heavy scene, which is one more reason to keep it a separate room.
+- BUDGET (phone, Medium tier, measured with e2e/tools/perf3d.mjs before a slice is called done): <= 120 draw calls, <= 80k triangles, frame p95 <= 33 ms on the reference phone, chunk rebuild <= 8 ms, memory for realm meshes <= 40 MB, save <= 600 KB worst case, world entry <= 1.5 s. Today the realm uses 14-24 draw calls and under 11k triangles, so there is room; the tavern (200-280 calls) stays the heavy scene, which is one more reason to keep it a separate room.
 - Visits (1.6) send the seed + the diff, never meshes: the visitor's phone builds the same world.
 
 ### 1.4 Where the tavern sits, and inside or outside (recommendation)
