@@ -13,7 +13,7 @@ const MAX_CRACKS = 8;
 const CHIP_LIFE_S = 0.9;
 const FAR_S = 0.45;
 
-/** The 12 edges of a cell as thin bars in one mesh (GL lines are 1 px: invisible on a phone). Drawn over everything. */
+/** The 12 edges of a cell as thin bars in one mesh (GL lines are 1 px: invisible on a phone). Depth-tested: hidden behind buildings (TESTER 3 DEC #3). */
 function cellFrame(color: string, thick: number): THREE.Mesh {
   const bars: THREE.BufferGeometry[] = [];
   for (let axis = 0; axis < 3; axis++)
@@ -26,7 +26,7 @@ function cellFrame(color: string, thick: number): THREE.Mesh {
         at[(axis + 2) % 3] = b;
         bars.push(new THREE.BoxGeometry(size[0], size[1], size[2]).translate(at[0]!, at[1]!, at[2]!));
       }
-  const m = new THREE.Mesh(mergeGeometries(bars), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthTest: false, depthWrite: false, toneMapped: false }));
+  const m = new THREE.Mesh(mergeGeometries(bars), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthTest: true, depthWrite: false, toneMapped: false }));
   m.renderOrder = 10;
   m.visible = false;
   return m;
