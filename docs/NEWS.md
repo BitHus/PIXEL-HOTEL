@@ -1,4 +1,5 @@
 # PROJECT NEWS (every session and every worker reads the top 30
+2026-12-03 [manager cloud] AUTO DEPLOY prepared (owner yes): .github/workflows/deploy-pocketbarrel.yml (check, then tools/deploy.sh; server when SAVE_VERSION differs or server/ changed), inert until 3 secrets are set on the PC (docs/OPS.md AUTO DEPLOY). PINNED on top of CLAUDE.md, STATUS, WORKERS-RESUME.
 2026-12-03 [manager cloud] OWNER L5: Midwinter Lights YES (15 Dec - 5 Jan, season look + limited earned pieces); builder started.
 2026-12-03 [manager cloud] OWNER L4: limited event pieces are allowed and tradeable (earned in play only, never sold, no buy-countdowns; trading once the server owns items); RESEARCH-EVENTS rule 2 / Back Room adjusted.
 2026-12-03 [manager cloud] research round 3 Dec (owner ask): docs/RESEARCH-STYLE-3DEC.md (ST3-1..15, top: season skin kit, nameplates, slot grammar), RESEARCH-EVENTS-3DEC.md (EV3 calendar, Midwinter Lights decide by 8 Dec), RESEARCH-GAMEPLAY-3DEC.md (GP3-1..14, top: Make-max, Try-next card, chain pitch); tester 3 Dec findings in FIXLIST; update letter wording fixed (no 3D water claim). check green (gen2 world test was a load timeout, 19/19 alone).
