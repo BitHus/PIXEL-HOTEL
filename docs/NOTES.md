@@ -14493,3 +14493,6 @@ Both HUD pills are off: tavernLife3d.ts only calls setupLanternEye3d, and three/
 - Numbers (owner open): shared/src/config/nameplates.ts: NAMEPLATE_MAX 8, fade 6 to 12 cells, NPC near 3 cells, tap 4 s, talk 4 s, modes near/all/off (default near).
 - Pure rule: client/src/three/people/nameplatePick.ts (pickPlates, fadeAlpha) + test. Renderer people/nameplate3d.ts (pool of 8 sprites, canvas texture per name+pip, depth-tested); wiring people/nameplateWire3d.ts (pref via prefs.nameplates, Settings row in settingsRows3d.ts, tick from the frame loop, hidden in runs and the realm).
 - Sources: addSource(fn) per frame fills PlatePerson (id, kind self|player|npc, name, head point). Now only the square sellers; lobby players and guest taps (plates.tap) hook in later. Chat bubbles: plates.noteSaid via chatBus.
+
+## SHAFT ROOF FADE (3 Dec)
+shaftHouse3d.ts builds roof parts (slabs, ridge, gables, king posts, hoist wheel) into a second mesh/material (`realm-shaft-house-roof`, clone of the hut material, same cut-away). ShaftHouseMesh.fade(feet, dt) uses roofOpacity (tavernFrontPlan.ts) + easeRoof/applyRoofFade (roofFade3d.ts, shared with tavernFront3d.ts). realm3d passes dt in the shaft frame. The slot's `mesh` (e2e, draw-call check) is the body only; the roof adds one draw call + shadow.

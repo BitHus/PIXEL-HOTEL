@@ -9,6 +9,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { RealmGrid } from '@pixel-hotel/shared';
 import { rampHex } from '../core/ramps.ts';
 import { withCut, type CutUniforms } from './realmChunks.ts';
+import { applyRoofFade, easeRoof } from './roofFade3d.ts';
 import { footingHeight, roofOpacity, windowOffsets, type FrontPlan } from './tavernFrontPlan.ts';
 
 const STONE = rampHex('stone');
@@ -233,13 +234,8 @@ export function createTavernFront(g: RealmGrid, plan: FrontPlan, name: string, c
     group,
     update(feet, dtS): void {
       const goal = roofOpacity(plan.plot, feet);
-      roofNow += (goal - roofNow) * Math.min(1, dtS * 6);
-      if (Math.abs(goal - roofNow) < 0.01) roofNow = goal;
-      if (!rMesh) return;
-      rMesh.visible = roofNow > 0.02;
-      roofMat.transparent = roofNow < 1;
-      roofMat.depthWrite = roofNow >= 0.5;
-      roofMat.opacity = roofNow;
+      roofNow = easeRoof(roofNow, goal, dtS);
+      if (rMesh) applyRoofFade(rMesh, roofMat, roofNow);
     },
     dispose(): void {
       group.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
