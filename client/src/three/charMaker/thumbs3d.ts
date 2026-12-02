@@ -56,6 +56,7 @@ export function thumbOf(look: AvatarLook, crop: Crop): string {
   renderer.render(scene, camera);
   const url = renderer.domElement.toDataURL('image/png');
   scene.remove(c.root);
+  c.dispose();
   cache.set(k, url);
   return url;
 }

@@ -147,6 +147,7 @@ export function createLookPreview(cls: string, look: AvatarLook, zoom = 1): Look
     },
     dispose() {
       ro.disconnect();
+      c.dispose();
       renderer.setAnimationLoop(null);
       renderer.dispose();
       renderer.forceContextLoss();

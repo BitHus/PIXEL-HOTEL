@@ -11,7 +11,7 @@ import { heldModel } from './people/held3d.ts';
 import type { HeldId, Look } from './people/look3d.ts';
 import { faceFor, gestureBlend, JOINTS, poseFor, STRIDE_PX, type BodyState, type Gesture, type JointName, type Mood, type Pose } from './people/pose3d.ts';
 import { BONE_INDEX, HIP_Y, skinnedFigure, type BoneName } from './people/rig3d.ts';
-import { BLOCKY_BROW_Y, BLOCKY_HIP_Y, blockyFigureOf, blockySkinnedFigure } from './people/blocky/figure.ts';
+import { BLOCKY_BROW_Y, BLOCKY_HIP_Y, acquireBlockyFigure, blockySkinnedFigure } from './people/blocky/figure.ts';
 import { BLOCKY_CHARACTERS } from './people/blocky/flag.ts';
 import { contactShadow, placeShadow } from './people/contactShadow.ts';
 
@@ -75,8 +75,10 @@ export class Character {
   /** Swaps the whole look (clothes, colours); pose and place stay. */
   setLook(look: Look): void {
     this.look = look;
-    if (this.mesh) this.root.remove(this.mesh);
-    const { geo, mats } = BLOCKY_CHARACTERS ? blockyFigureOf(look) : figureOf(look);
+    this.disposeMesh();
+    const acq = BLOCKY_CHARACTERS ? acquireBlockyFigure(look) : null;
+    this.releaseFigure = acq ? acq.release : null;
+    const { geo, mats } = acq ?? figureOf(look);
     const { mesh, bones } = BLOCKY_CHARACTERS ? blockySkinnedFigure(geo, mats) : skinnedFigure(geo, mats);
     this.mesh = mesh;
     this.bones = bones;
@@ -85,6 +87,21 @@ export class Character {
     this.heldObj = null;
     this.heldId = null;
     this.hold(held ?? look.held ?? null);
+  }
+
+  private releaseFigure: (() => void) | null = null;
+
+  private disposeMesh(): void {
+    if (!this.mesh) return;
+    this.root.remove(this.mesh);
+    this.mesh.skeleton?.dispose();
+    this.releaseFigure?.();
+    this.releaseFigure = null;
+  }
+
+  /** Call when the figure is removed for good: frees its skeleton and gives the cached look back. */
+  dispose(): void {
+    this.disposeMesh();
   }
 
   /** True while seated (sit). Setting false stands it up where it is. */
