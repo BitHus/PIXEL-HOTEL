@@ -14,7 +14,7 @@ GAME
 - [ ] I3 AMBIENT SOUND: tavern murmur, rain/wind outside, fire crackle, coin tick, soft room tones by place; volume in Settings; off with sound off. sonnet. RUNNING.
 - [ ] I4 PHOTO MODE "MY PLACE": Menu tile Photo: hides the HUD, a few framing presets, saves a PNG (download/share sheet), optional caption card with tavern name; a "Snapshots" page in the Book keeps the last 12 locally. No upload until online. sonnet. RUNNING.
 - [ ] I5 WEEKLY SMALL THING: one calm weekly change players can expect (cravings week + market front table + one commission theme), shown on the chalkboard; no countdown pushing buying. Mostly exists (cravings, CS2 front table): tie together after CS2.
-- [ ] I6 ONLINE EARLIER: plan to test trading/visiting with 2 accounts step by step on server.pocketbarrel.com (docs/PLAN-ONLINE-TEST-2ACC.md). opus. RUNNING.
+- [~] I6 ONLINE EARLIER: plan to test trading/visiting with 2 accounts step by step on server.pocketbarrel.com. PLAN DONE 3 Dec: docs/PLAN-ONLINE-TEST-2ACC.md (S0 harness + tester gate, S1 presence in one shared space, S2 suite visit read-only (=O5), S3 live chat + safety, S4 SERVER POUCH for a few server-minted kinds, S5 real 2-person trade (pouch only, both confirm, one transaction + ledger), S6 audit / reverse / kill switches; owner D1-D5). Build next: S0.
 PROCESS
 - [ ] P1 AUTO DEPLOY: workflow ready; owner adds secrets on the PC (PC-HANDOVER-3DEC step 1).
 - [ ] P2 PREVIEW LINK PER BATCH: cloud/ branches built to pocketbarrel.com/preview/<branch>/ (same workflow style, inert until secrets) so the owner checks a feature on the phone before main. sonnet. RUNNING.
@@ -332,6 +332,7 @@ Built so far: ECON-1 two wallets (SAVE 45; gems everyday, gold rare), one ledger
 - ALSO ECONOMY, kept in their own wave: 2.20 trade window rules, 2.26 coin chips, 3.22 sealed stones, 3.33 peddler, W10 land buying, C4 press, C10 hired hands cap, FH4 salvage, GX6 trust cards, 5.6 drop party.
 
 ## WAVE 5: ONLINE-GATED (server owns items; protections first; PLAN-ONLINE-3D)
+- TWO-ACCOUNT TEST PATH (I6, 3 Dec): docs/PLAN-ONLINE-TEST-2ACC.md S0-S6 = the shortest safe order through O5/O6/O7/O8 + a server pouch (before EC1) + EC7 for pouch items only; all flags OFF, testers only.
 - [x] O1 SAVE-bump safety, O2 3D cloud save (flag off), O3 chat filter, O4 visit by name + door states. (NEWS 1-2 Dec, server/)
 - [ ] O5+DH7+FA11+5.2 3D READ-ONLY VISIT + VISIT LOG with one-tap undo; visitors never take or build. L. three+server. Q48.
 - [ ] O6+EE12+H2-3+5.1 MODERATION: reports, sanction ladder + "why" card, delete account, privacy page, a named report reader. M. server. Q97.
