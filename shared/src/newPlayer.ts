@@ -52,6 +52,7 @@ const LEGACY_STOVE_SPOT: Record<string, { x: number; y: number }> = {
 import { drawnLook } from './drawnPieces.ts';
 import { footprintCenter } from './placing.ts';
 import { STASH_PIECE, stashSpot } from './stashStart.ts';
+import { barStart, type StartVariant } from './startBar.ts';
 
 export interface NewPlayerConfig {
   playerId: number;
@@ -67,6 +68,8 @@ export interface NewPlayerConfig {
   /** Room shapes (roomShapes.json) the player picked for the hotel room and the shop. */
   hotelShape: string;
   shopShape: string;
+  /** TRIAL (owner Q85): 'bar' = the shabby START BEHIND YOUR BAR tavern (startBar.ts barStart); missing = today's start. */
+  start?: StartVariant;
 }
 
 export const DEFAULT_NEW_PLAYER: NewPlayerConfig = {
@@ -93,6 +96,8 @@ export interface NewPlayerChoice {
   hotelShape: string;
   /** Ignored since 18 Nov: every tavern is the one fixed shape (with its kitchen annex), nobody picks it any more. */
   shopShape?: string;
+  /** TRIAL (owner Q85): 'bar' = start behind your own bar (startBar.ts); missing or 'classic' = today's start. */
+  start?: StartVariant;
 }
 
 /**
@@ -108,7 +113,7 @@ export function configForChoice(choice: NewPlayerChoice): NewPlayerConfig | null
   if (given && !typed) return null;
   const innName = typed ?? defaultTavernName(name);
   if (!shapesFor('hotel').some((s) => s.id === choice.hotelShape)) return null;
-  return { ...DEFAULT_NEW_PLAYER, name, innName, look: { ...choice.look }, hotelShape: choice.hotelShape, shopShape: defaultShape('shop') };
+  return { ...DEFAULT_NEW_PLAYER, name, innName, look: { ...choice.look }, hotelShape: choice.hotelShape, shopShape: defaultShape('shop'), ...(choice.start === 'bar' ? { start: 'bar' as const } : {}) };
 }
 
 /** How an unlocked style is stored in Player.unlockedStyles (floor and wall ids may match). */
@@ -209,7 +214,8 @@ export function createNewPlayer(config: NewPlayerConfig = DEFAULT_NEW_PLAYER, at
   // The start furniture (counter, stall table) is in the Book from the start.
   let seen = state.player.seen;
   for (const item of state.items) seen = addSeen(seen, item.typeId, 1, at);
-  return arrangeState({ ...state, player: { ...state.player, seen } });
+  const made = arrangeState({ ...state, player: { ...state.player, seen } });
+  return config.start === 'bar' ? barStart(made) : made;
 }
 
 /**

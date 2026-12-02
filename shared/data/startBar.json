@@ -1,0 +1,31 @@
+{
+  "_help": "START BEHIND YOUR BAR (trial, owner Q85), read by shared/src/startBar.ts. guideSkip = guide v2 steps resolved from the start (you already stand behind the bar). keep = the start pieces a shabby tavern keeps besides the bar, its register and tap stand and the hatch. stools = start spots (roomShapes shopStart keys) that get a bar stool instead of a chair; every other start piece is left out. wornCells = main-floor cells [c, r] (from the main floor's top-left) painted with wornStyle: bare earth where the boards are gone (the player mends them for free in Room > Paint cells). lines = the evening chip by guests served (the last one repeats). Texts are original, warm and short.",
+  "guideSkip": ["walk"],
+  "keep": ["table", "brewing_barrel", "stove"],
+  "stools": ["chair_left", "chair_right", "chair_front"],
+  "wornStyle": "soil",
+  "wornCells": [[1, 1], [2, 1], [2, 2], [12, 2], [13, 2], [13, 3], [9, 4], [3, 6], [4, 6], [15, 6], [16, 6], [16, 7], [11, 7]],
+  "welcome": "Your own bar. A bit worn, but yours. Here comes someone!",
+  "lines": [
+    "A thirsty traveller! Pour the first ale",
+    "One happy guest. More are on the road",
+    "Word gets round. Keep the mugs coming",
+    "One more guest and the evening is done",
+    "A good evening. Let them drink up"
+  ],
+  "card": {
+    "title": "Your first night",
+    "lead": "The last guest heads home. You did it: your first night behind your own bar.",
+    "close": "Lock up",
+    "rows": { "guests": "Guests served", "gems": "Gems earned", "perfect": "Perfect pours" }
+  },
+  "land": {
+    "title": "A note under the door",
+    "lead": "Morning. Someone pushed a note under the back door:",
+    "note": "The land behind the tavern is yours. Grow the turnips for your next brew there.",
+    "later": "For now the path leads to your farm plot. Later it opens onto your own realm.",
+    "go": "See my land",
+    "stay": "Later",
+    "toast": "Your land is waiting: open Worlds any time."
+  }
+}

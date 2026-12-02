@@ -69,6 +69,7 @@ import { OwnAvatar3d } from './people/ownAvatar.ts';
 import { RoomView3d } from './room/roomView.ts';
 import { setupTavernLife3d } from './tavern/tavernLife3d.ts';
 import { setupTrade3d } from './game/trade3d.ts';
+import { beginBarStart, clearBarStart, setupStartBar3d, startChoice } from './game/startBar3d.ts';
 import { registerWorld } from './world.ts';
 
 /** First view: half the width (world units) of the box kept round the own avatar. */
@@ -97,7 +98,10 @@ async function start(): Promise<void> {
   await runTitle3d(); // the 3D title screen (title/): Play, coins, ease in; ?notitle skips
   // A new 3D save opens the 3D character maker first (charMaker/).
   const storage3d = prefixedStorage(browserStorage());
-  const game = await openGame3d(storage3d, Date.now, Math.random, () => runCharMaker3d(ui), (a) => (opened = a));
+  const game = await openGame3d(storage3d, Date.now, Math.random, () => runCharMaker3d(ui), (a) => (opened = a), startChoice(storage3d));
+  // START BEHIND YOUR BAR (trial, game/startBar3d.ts): a new bar-start game begins its guide at the tap and its first evening.
+  if (game.fresh === 'bar') beginBarStart(storage3d);
+  else if (game.fresh) clearBarStart(storage3d);
   const { api } = game;
   api.startClock();
   api.pickupFilter = loadPrefs(storage3d).pickup; // PICKUP FILTER: the device setting (Settings: Pick up)
@@ -121,11 +125,14 @@ async function start(): Promise<void> {
   let walked = false;
   /** RUN 3D-1 #11: no follow until this time (ms, performance.now), so the outdoor arrival frame stays put. */
   let followHoldUntil = 0;
+  /** START BEHIND YOUR BAR: the first view of a new bar-start game sits between the avatar (behind the bar) and the table, so the first guest is on screen. */
+  const startTable = game.fresh === 'bar' ? items.find((i) => i.typeId === 'table') : undefined;
+  let firstFocus: { x: number; z: number } | null = startTable ? { x: (self!.x + startTable.x) / 2 / U, z: (self!.y + startTable.y) / 2 / U } : null;
   /** VS 3: too far out on a phone = close in to PHONE_ROOM_ZOOM and centre on the avatar (the lock takes over from there). */
   const phoneZoom = (): void => {
     if (!isPhoneSize() || rig.camera.zoom >= PHONE_ROOM_ZOOM) return;
     rig.zoomBy(PHONE_ROOM_ZOOM / rig.camera.zoom);
-    rig.jumpTo({ x: me.pos.x / U, z: me.pos.y / U });
+    rig.jumpTo(firstFocus ?? { x: me.pos.x / U, z: me.pos.y / U });
   };
   const frameRoom = (): void => {
     const pts = view.items.flatMap((i) => {
@@ -334,6 +341,7 @@ async function start(): Promise<void> {
       hud.showOpenSign(state.room.kind === 'shop');
       audio3d.setPlace(state.room.kind);
       rig.setBounds(view.room.w / U, view.room.h / U);
+      firstFocus = null;
       // RUN 3D-1 #11: outdoors the arrival frames the soil beds (farm) or the pond (lakeside) with the avatar; else a plain jump.
       const arrive = arrivalPoints(state.room, me.pos);
       // The arrival step (places3d open: a one-point walk) must not pull the framed view back to the avatar.
@@ -443,6 +451,16 @@ async function start(): Promise<void> {
     walking: () => me.c.walking,
     buildOn: () => build.build.on,
     runOn: () => (mine.active ? 'mine' : crypt.active ? 'crypt' : null),
+  });
+  const startBar = setupStartBar3d({
+    api, ui, panels, toast: hud.toast, storage: storage3d, menu: hud.menu,
+    room: () => view.room,
+    items: () => view.items,
+    tilt: (uid, yaw, roll) => view.tilt(uid, yaw, roll),
+    inTavern: () => view.room.kind === 'shop' && !mine.active && !crypt.active,
+    busy: () => tavern.pour.waiting || tavern.store.view.tray.length > 0 || tavern.store.view.serveQueue.length > 0,
+    setNight: (on) => stage.setNight(on),
+    openLand: () => panels.show('travel'),
   });
   const emotes = setupEmotes3d({
     ui, panels, me, toast: hud.toast,
@@ -611,7 +629,7 @@ async function start(): Promise<void> {
   });
 
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
-  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, cat, usables, paint, roomPanel, forgive, stick, stickWalk } });
+  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, cat, usables, paint, roomPanel, forgive, stick, stickWalk } });
 
   // ---------- Frame loop ----------
   let last = performance.now();

@@ -160,6 +160,16 @@ export class RoomView3d {
     return this.models.get(uid)?.model;
   }
 
+  /** A look only (the crooked start table of the bar-start trial): turns and tips one item's model once; a move rebuilds it straight. */
+  tilt(uid: number, yaw: number, roll: number): void {
+    const m = this.models.get(uid)?.model;
+    if (!m || m.userData.tilted === true) return;
+    m.userData.tilted = true;
+    m.rotation.y += yaw;
+    m.rotation.z = roll;
+    this.rebuildBatch();
+  }
+
   private shownModels(except?: ReadonlySet<number>): THREE.Object3D[] {
     return [...this.models.entries()].filter(([uid, m]) => m.model.visible && !except?.has(uid)).map(([, m]) => m.model);
   }
