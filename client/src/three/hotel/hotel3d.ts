@@ -34,6 +34,8 @@ export interface Hotel3dHooks {
   showTravel(rooms: boolean): void;
   /** The player's look as last seen by a room switch (null = not yet): the hat and top colour of your door plate and mat. */
   look(): AvatarLook | null;
+  /** CS2: the lobby's front door walks out onto the castle square (absent = the Travel map, as before). */
+  outside?(): void;
 }
 
 const spotKey = (s: PublicSpot): string => (s ? (s.at === 'landingDoor' ? `door:${s.slot}` : s.at) : '');
@@ -100,7 +102,7 @@ export function setupHotel3d(h: Hotel3dHooks) {
   function act(t: HotelTarget | null): void {
     if (!t) return;
     if (t.go === 'lift') return lift.open(liftButtons(t.current, source.neighbours()));
-    if (t.go === 'map') return h.showTravel(false);
+    if (t.go === 'map') return h.outside ? h.outside() : h.showTravel(false);
     if (t.go === 'suite') return void h.openSuite();
     if (t.go === 'landing') return void goLanding(t.floor, { slot: t.slot });
     if (t.go === 'knock') {

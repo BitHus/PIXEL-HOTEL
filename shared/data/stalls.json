@@ -54,21 +54,33 @@
     }
   ],
   "square": {
-    "note": "The square room: 22 x 14 cells, the castle wall above row 0, the south arch (the door) at the bottom centre. Items: col,row = TOP-LEFT cell. Local types (no catalog, no Book, no appeal) live in types.",
+    "note": "The square room: 22 x 14 cells, the castle wall above row 0, the south arch (the door) at the bottom centre, the Grand Hotel front door (hotelDoor, CS2) on the back wall above cols 10-11. SH14 dressing (flower beds with low fences, lamp posts) are blocking local pieces so walkers go round them. Items: col,row = TOP-LEFT cell. Local types (no catalog, no Book, no appeal) live in types.",
     "door": 11,
+    "hotelDoor": { "col": 10, "w": 2 },
     "floorStyle": "stone_tiles",
     "wallStyle": "plaster",
     "arrival": { "col": 11, "row": 11 },
     "items": [
       { "typeId": "square_well", "col": 10, "row": 5, "facing": "down" },
-      { "typeId": "square_board", "col": 10, "row": 1, "facing": "down" },
+      { "typeId": "square_board", "col": 12, "row": 1, "facing": "down" },
       { "typeId": "bench", "col": 6, "row": 5, "facing": "down" },
-      { "typeId": "bench", "col": 14, "row": 5, "facing": "down" }
+      { "typeId": "bench", "col": 14, "row": 5, "facing": "down" },
+      { "typeId": "square_bed", "col": 1, "row": 5, "facing": "down" },
+      { "typeId": "square_bed", "col": 18, "row": 5, "facing": "down" },
+      { "typeId": "square_bed_long", "col": 2, "row": 12, "facing": "down" },
+      { "typeId": "square_bed_long", "col": 14, "row": 12, "facing": "down" },
+      { "typeId": "square_lamp", "col": 4, "row": 4, "facing": "down" },
+      { "typeId": "square_lamp", "col": 17, "row": 4, "facing": "down" },
+      { "typeId": "square_lamp", "col": 4, "row": 11, "facing": "down" },
+      { "typeId": "square_lamp", "col": 17, "row": 11, "facing": "down" }
     ],
     "types": [
       { "id": "square_stall", "name": "Market stall", "icon": { "shape": "table", "colors": ["oak", "crimson"] }, "category": "square", "theme": "tavern", "placeIn": "hotel", "appeal": 0, "w": 96, "d": 64, "height": 80, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false },
       { "id": "square_well", "name": "Well", "icon": { "shape": "orb", "colors": ["silver", "sky"] }, "category": "square", "theme": "tavern", "placeIn": "hotel", "appeal": 0, "w": 64, "d": 64, "height": 60, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false },
-      { "id": "square_board", "name": "Notice board", "icon": { "shape": "sign", "colors": ["oak", "sand"] }, "category": "square", "theme": "tavern", "placeIn": "hotel", "appeal": 0, "w": 64, "d": 32, "height": 60, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false }
+      { "id": "square_board", "name": "Notice board", "icon": { "shape": "sign", "colors": ["oak", "sand"] }, "category": "square", "theme": "tavern", "placeIn": "hotel", "appeal": 0, "w": 64, "d": 32, "height": 60, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false },
+      { "id": "square_bed", "name": "Flower bed", "icon": { "shape": "plant", "colors": ["green", "red"] }, "category": "square", "theme": "tavern", "placeIn": "hotel", "appeal": 0, "w": 96, "d": 64, "height": 24, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false },
+      { "id": "square_bed_long", "name": "Flower bed", "icon": { "shape": "plant", "colors": ["green", "butter"] }, "category": "square", "theme": "tavern", "placeIn": "hotel", "appeal": 0, "w": 192, "d": 32, "height": 24, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false },
+      { "id": "square_lamp", "name": "Lamp post", "icon": { "shape": "lamp", "colors": ["night", "gold"] }, "category": "square", "theme": "tavern", "placeIn": "hotel", "appeal": 0, "w": 32, "d": 32, "height": 96, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false }
     ]
   }
 }

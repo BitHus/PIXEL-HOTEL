@@ -1,0 +1,56 @@
+{
+  "version": 1,
+  "note": "CASTLE SQUARE CS2 seller lines (docs/PLAN-CASTLE-SQUARE.md 1.3). One list per stall. when: always (any day), craving (this week's craved drink and dish are open: renown rank 2), tap_low (one of your taps is low or empty), renown (your tavern has a renown rank), first_visit (unused for now). Placeholders: {drink} {dish} {crop} (a crop of the craved drink) {rank} (your renown rank name). A line only INFORMS: never a hurry, a price cut, an amount left or an end time (square.test.ts bans the words). Working text: the owner may change any line.",
+  "lines": {
+    "seed_barrow": [
+      { "text": "Turnips never let a brewer down." },
+      { "text": "Soil first, then the seed. Punch it when it stands tall." },
+      { "text": "Potatoes for the stove, turnips for the tap. That's my advice." },
+      { "text": "Rained all night. My carrots are very pleased about it." },
+      { "text": "Seeds keep. Put a few by for a slow week." },
+      { "text": "Folk are asking for {drink} this week. You'll want {crop} for it.", "when": "craving" },
+      { "text": "This week it's {dish} everyone wants. Next week, who knows.", "when": "craving" },
+      { "text": "A {rank}, now? Your guests will be hungry, then.", "when": "renown" }
+    ],
+    "plank_peg": [
+      { "text": "Sit on it before you buy it. Go on." },
+      { "text": "Good oak, good glue, good chair. In that order." },
+      { "text": "Every table looks better with a lamp on it." },
+      { "text": "I sand the edges round. Nobody likes a splinter." },
+      { "text": "A cosy corner keeps a guest sitting longer." },
+      { "text": "A {rank}, are you? Then you need more chairs.", "when": "renown" },
+      { "text": "I heard the {rank} has the best stools in town. Mine, of course.", "when": "renown" }
+    ],
+    "hoop_stave": [
+      { "text": "A tap that runs dry is a guest that walks." },
+      { "text": "Oak hoops, oak staves, nothing leaks." },
+      { "text": "One of your taps is running low. Brew a little more tonight.", "when": "tap_low" },
+      { "text": "{drink} is the talk of the town this week.", "when": "craving" }
+    ],
+    "chip_chisel": [
+      { "text": "Stone lasts. Paint only looks like it does." },
+      { "text": "Lay the floor first. The rest follows." },
+      { "text": "Ten blocks a bundle, cut square." }
+    ],
+    "loose_thread": [
+      { "text": "A hat says who you are before you do." },
+      { "text": "Red for a brewer, green for a gardener. Or the other way round." },
+      { "text": "Mind the hems on those stairs." }
+    ],
+    "square_anvil": [
+      { "text": "Bring me three ore and a little patience." },
+      { "text": "Copper for a start, iron for a habit." },
+      { "text": "A good pick makes a short trip." }
+    ],
+    "odd_shelf": [
+      { "text": "No idea what it is. Lovely, though." },
+      { "text": "Found it in a cart. Kept it for you." },
+      { "text": "Everything here has a story. Most of them are true." }
+    ],
+    "parcel_counter": [
+      { "text": "It's all written on the card. Read it first, love." },
+      { "text": "Every parcel says what it may hold, and how often." },
+      { "text": "No ribbon, no bows. Just the card and the parcel." }
+    ]
+  }
+}

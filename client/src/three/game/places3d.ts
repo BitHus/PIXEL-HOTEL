@@ -298,12 +298,15 @@ export function setupPlaces3d(h: Places3dHooks) {
       if (rooms) travel.showRooms();
       panels.show('travel');
     },
+    // CS2: with the square on, the lobby's front door opens onto it (the Grand Hotel pin still drops you in the lobby).
+    ...(h.square ? { outside: () => void square?.enter('hotel') } : {}),
   });
   if (h.square) {
     square = setupSquare3d({
       api, ui: h.ui, panels, toast, view, me, seats,
       show: showData,
       showTravel: () => panels.show('travel'),
+      goHotel: () => void hotel?.enterLobby(),
       buys: h.square.buys,
       gems: h.gold,
       hudForSquare: h.square.hudForSquare,

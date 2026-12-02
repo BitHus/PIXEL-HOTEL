@@ -246,6 +246,8 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
       const c = new Character(roleLook(s.seller.role), { x: (s.cell.c + STALL_W / 2) * BUILD_CELL, y: (s.cell.r + SELLER_Z) * BUILD_CELL }, 0, 40 + STALLS.indexOf(s));
       c.face(YAW.down);
       c.root.rotation.y = YAW.down;
+      // CS2 budget: sellers stand under their canopy; contact shadow only (no shadow-map pass for the doll).
+      c.root.traverse((o) => void (o.castShadow = false));
       group.add(c.root);
       sellers.set(s.id, c);
     } catch (e) {

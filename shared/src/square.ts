@@ -18,6 +18,7 @@ import { getMaterialType } from './materials.ts';
 import { buildNavGrid, findPath, type NavGrid } from './nav.ts';
 import { PACK_TYPES } from './packs.ts';
 import { ROOM_SHAPES, type Room, type RoomKind, type RoomShape } from './room.ts';
+import type { SquareBoard } from './squareLife.ts';
 import { STYLE_TYPES, stylePrice } from './styles.ts';
 import type { Facing, FurnitureItem, FurnitureType, Point, Rank, Rect } from './types.ts';
 
@@ -68,8 +69,10 @@ export interface StallView {
   seller: { name: string; role: string; line: string };
   open: boolean;
   opens: 'forge' | 'packs' | null;
-  /** The front table (CS1: the first SQUARE_FRONT_TABLE goods of the list; CS2 rotates it weekly). Empty when closed. */
+  /** This week's front table (a weekly spotlight, frontTable). Empty when closed. */
   front: StallRow[];
+  /** Next week's front table (shown so nothing is a surprise or missed). Empty when closed. */
+  next: StallRow[];
   /** Everything the stall sells (always complete). Empty when closed. */
   rows: StallRow[];
 }
@@ -77,6 +80,8 @@ export interface StallView {
 export interface SquareView {
   stalls: StallView[];
   gems: number;
+  /** The notice board (CS2, squareLife.ts squareBoard). */
+  board: SquareBoard;
 }
 
 export interface SquareScene {
@@ -95,7 +100,7 @@ interface ItemSpec {
 
 const data = stallData as unknown as {
   stalls: StallDef[];
-  square: { door: number; floorStyle: string; wallStyle: string; arrival: { col: number; row: number }; items: ItemSpec[]; types: FurnitureType[] };
+  square: { door: number; hotelDoor: { col: number; w: number }; floorStyle: string; wallStyle: string; arrival: { col: number; row: number }; items: ItemSpec[]; types: FurnitureType[] };
 };
 
 export const STALLS: readonly StallDef[] = data.stalls;
@@ -258,22 +263,41 @@ export function stallStock(id: StallId, state: GameState): StallRow[] {
   });
 }
 
-/** The front table: CS1 shows the first SQUARE_FRONT_TABLE goods of the list (CS2 makes it a weekly rotation, the same for everyone). */
-export function frontTable(id: StallId): string[] {
-  return stallGoods(id)
-    .slice(0, SQUARE_FRONT_TABLE)
-    .map((g) => g.id);
+function hashStr(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
 }
 
-/** Everything the client draws and the stall panel lists. Closed stalls carry no rows. */
-export function squareView(state: GameState): SquareView {
-  const stalls = STALLS.map((s): StallView => {
-    const open = stallOpen(s);
-    const rows = open ? stallStock(s.id, state) : [];
-    const front = new Set(open ? frontTable(s.id) : []);
-    return { id: s.id, sign: s.sign, awning: s.awning, seller: { ...s.seller }, open, opens: s.opens ?? null, front: rows.filter((r) => front.has(r.id)), rows };
-  });
-  return { stalls, gems: state.player.wallet.gems };
+/** One cycle of a stall's goods in a seeded order (every good once; the same for every player). */
+function frontCycle(id: StallId, ids: readonly string[], cycle: number): string[] {
+  return ids
+    .map((x) => ({ x, k: hashStr(`front|${id}|${cycle}|${x}`) }))
+    .sort((a, b) => a.k - b.k || (a.x < b.x ? -1 : 1))
+    .map((o) => o.x);
+}
+
+/** The FRONT TABLE of a week (CS2, owner CQ3: a weekly spotlight, the same for everyone, next week shown too): SQUARE_FRONT_TABLE goods of the
+ * stall, a seeded rotation by week index where one cycle of ceil(n / 6) weeks shows every good at least once. A stall with 6 goods or fewer
+ * shows all of them. Everything stays in the Everything list at its normal price: the front table is only a spotlight. */
+export function frontTable(id: StallId, week = 0): string[] {
+  const ids = stallGoods(id).map((g) => g.id);
+  const k = SQUARE_FRONT_TABLE;
+  if (ids.length <= k) return ids;
+  const weeks = Math.ceil(ids.length / k);
+  const cycle = Math.floor(week / weeks);
+  const j = week - cycle * weeks;
+  const order = frontCycle(id, ids, cycle);
+  const out = order.slice(j * k, j * k + k);
+  // The last week of a cycle may be short: top it up from the start of the cycle (still distinct goods).
+  for (const x of order) {
+    if (out.length >= k) break;
+    if (!out.includes(x)) out.push(x);
+  }
+  return out;
 }
 
 // ---------- the room ----------
@@ -351,4 +375,21 @@ export function squareArchRect(): Rect {
 export function onSquareArch(p: Point): boolean {
   const r = squareArchRect();
   return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+}
+
+/** CS2 THE GRAND HOTEL FRONT DOOR on the square's back wall (px): stepping onto it walks into the lobby. */
+export function squareHotelDoorRect(): Rect {
+  const d = data.square.hotelDoor;
+  return { x: d.col * BUILD_CELL, y: 0, w: d.w * BUILD_CELL, h: BUILD_CELL };
+}
+
+export function onSquareHotelDoor(p: Point): boolean {
+  const r = squareHotelDoorRect();
+  return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+}
+
+/** Where you appear coming out of the lobby's front door: one cell clear in front of the hotel door, facing the well. */
+export function squareHotelArrival(): Point {
+  const r = squareHotelDoorRect();
+  return { x: r.x + r.w / 2, y: r.y + r.h + BUILD_CELL + BUILD_CELL / 2 };
 }

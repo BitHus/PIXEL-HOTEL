@@ -162,3 +162,4 @@ export * from './updateLetter.ts';
 export * from './seasons.ts';
 export * from './events/midwinter.ts';
 export * from './square.ts';
+export * from './squareLife.ts';
