@@ -15,7 +15,7 @@ pocketbarrel.com is still on ebccb5f8 (2 Dec). Today on main: update letter (Qui
 - Realm: water, a forged bucket (scoop/pour), fishing in a pond. Spring cushion bounce (toy blocks).
 - Tell the manager what feels wrong; the cloud fixes it.
 
-## 4. Deeper research (PC only: the cloud network blocks wikis, Steam, Reddit)
+## 4. Deeper research (PC only: the cloud network blocks wikis, Steam, Reddit) — full list + hosts: docs/team/PC-RESEARCH-QUEUE.md
 Cloud researchers work from search snippets. On the PC a researcher can read the real wiki pages. Worth it for: docs/RESEARCH-NEXT-BUILDS-3DEC.md (dyes, pond stocking, tool tiers, market stalls, nameplates; RUNNING in the cloud) — check its [inferred] claims against fandom wikis / Steam guides and correct the doc.
 Optional: allow the hosts for cloud research in the environment network settings (only from the PC; the cloud cannot change it).
 
