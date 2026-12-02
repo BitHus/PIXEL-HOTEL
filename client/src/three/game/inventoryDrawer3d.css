@@ -1,0 +1,305 @@
+/* INVENTORY DRAWER (game/inventoryDrawer3d.ts, NOTES 3D DRAWERS): the hotbar is the peek; the sheet slides up under it. Lantern Dark,
+   radii 4 / 8 / full, 44 px touch, var(--font) only. */
+
+/* The slide (drawer3d.ts adds .drawer-anim for a release or a toggle; never while a finger drags). */
+#ui .drawer-anim {
+  transition: transform 200ms cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+@media (prefers-reduced-motion: reduce) {
+  #ui .drawer-anim {
+    transition: none;
+  }
+}
+
+/* The hotbar keeps its place; it gets a z above the sheet so it rides on top of it. */
+#ui .hotbar {
+  z-index: 7;
+}
+
+/* The grab handle: a short rounded bar on the hotbar's top edge; its touch box is wider and taller than the bar. */
+#ui .inv3d-handle {
+  position: absolute;
+  left: 50%;
+  top: -22px;
+  width: 88px;
+  height: 22px;
+  margin-left: -44px;
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  pointer-events: auto;
+}
+#ui .inv3d-grip {
+  width: 44px;
+  height: 6px;
+  border-radius: var(--r-full, 999px);
+  background: rgba(24, 20, 37, 0.72);
+  box-shadow: inset 0 0 0 1px var(--ui-lit, #3a4466), 0 0 0 1px var(--ui-line, #181425);
+}
+#ui .inv3d-handle:hover .inv3d-grip,
+#ui.inv3d-on .inv3d-grip {
+  background: var(--ui-accent, #feae34);
+}
+/* While the name plate shows over a slot the handle stays clickable but the plate sits above it. */
+#ui .hotbar .hotbar-name {
+  bottom: calc(100% + 24px);
+}
+
+/* Tap outside closes: a faint shade over the room while the drawer is up. */
+#ui .inv3d-back {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  background: rgba(24, 20, 37, 0.25);
+  pointer-events: auto;
+}
+
+#ui .inv3d {
+  --inv-span: 400px;
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  z-index: 6;
+  box-sizing: border-box;
+  width: min(560px, 100vw);
+  height: calc(var(--inv-span) + 4px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 8px calc(6px + env(safe-area-inset-bottom));
+  border-radius: 8px 8px 0 0;
+  background: var(--ui-bg-solid, #262b44);
+  pointer-events: auto;
+  font-family: var(--font), sans-serif;
+  color: var(--ui-text, #ead4aa);
+  visibility: hidden;
+}
+
+/* Tabs and the find field on one row; the tabs scroll sideways on a phone. */
+#ui .inv3d-head {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 44px;
+}
+#ui .inv3d-tabs {
+  display: flex;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#ui .inv3d-tabs::-webkit-scrollbar {
+  display: none;
+}
+#ui .inv3d-tab {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0 8px 0 6px;
+  border-radius: var(--r-full, 999px);
+  font-family: var(--font), sans-serif;
+  font-size: 13px;
+}
+#ui .inv3d-tab > .pixel-icon {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  image-rendering: pixelated;
+}
+/* Only the open tab shows its name (compact); the others show their icon and a count. */
+#ui .inv3d-tab:not(.on) .inv3d-tab-name {
+  display: none;
+}
+#ui .inv3d-tab.on {
+  box-shadow: inset 0 0 0 2px var(--ui-accent, #feae34);
+  color: var(--ui-accent, #feae34);
+}
+#ui .inv3d-tab.none {
+  opacity: 0.55;
+}
+#ui .inv3d-tab-n {
+  font-size: 12px;
+  color: var(--ui-muted, #8b9bb4);
+}
+#ui .inv3d-tab-n:empty {
+  display: none;
+}
+#ui .inv3d-find {
+  flex: 0 1 112px;
+  min-width: 72px;
+  height: 36px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-full, 999px);
+  background: var(--ui-cell, #181425);
+  box-shadow: inset 0 0 0 1px var(--ui-lit, #3a4466);
+  color: var(--ui-text, #ead4aa);
+  font: 14px var(--font), sans-serif;
+  outline: none;
+}
+#ui .inv3d-find:focus {
+  box-shadow: inset 0 0 0 2px var(--ui-accent, #feae34);
+}
+
+/* The grid: dense 48 px cells (52 on a wide screen), rank ring, count bottom-right, hotbar key top-left. */
+#ui .inv3d-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  grid-auto-rows: 48px;
+  gap: 4px;
+  align-content: start;
+  padding: 2px;
+  touch-action: pan-y;
+}
+#ui .inv3d-cell {
+  position: relative;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  background: rgba(24, 20, 37, 0.72);
+  box-shadow: inset 0 1px 0 var(--ui-lit, #3a4466), 0 0 0 1px var(--ui-line, #181425);
+}
+#ui .inv3d-cell.rank-rare,
+#ui .inv3d-cell.rank-ultra_rare,
+#ui .inv3d-cell.rank-legendary {
+  box-shadow: inset 0 0 0 2px var(--rank), inset 0 0 8px 0 var(--rank), 0 0 0 1px var(--ui-line, #181425);
+}
+#ui .inv3d-cell.picked {
+  background: rgba(58, 68, 102, 0.85);
+  box-shadow: inset 0 0 0 2px var(--ui-accent, #feae34), 0 0 0 1px var(--ui-line, #181425);
+}
+#ui .inv3d-cell:active {
+  transform: scale(0.94);
+}
+#ui .inv3d-cell.dim .inv3d-icon {
+  opacity: 0.4;
+}
+#ui .inv3d-icon {
+  position: absolute;
+  inset: 6px;
+  width: calc(100% - 12px);
+  height: calc(100% - 12px);
+  object-fit: contain;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+#ui .inv3d-n,
+#ui .inv3d-key {
+  position: absolute;
+  font-family: var(--font), sans-serif;
+  font-size: 12px;
+  line-height: 1;
+  text-shadow: var(--ui-hud-text-shadow, 0 1px 0 #181425, 1px 0 0 #181425, 0 -1px 0 #181425, -1px 0 0 #181425);
+  pointer-events: none;
+}
+#ui .inv3d-n {
+  right: 3px;
+  bottom: 3px;
+  color: var(--ui-text, #ead4aa);
+}
+#ui .inv3d-key {
+  left: 3px;
+  top: 3px;
+  color: var(--ui-accent, #feae34);
+}
+#ui .inv3d-empty {
+  grid-column: 1 / -1;
+  padding: 16px 4px;
+  color: var(--ui-muted, #8b9bb4);
+  font-size: 14px;
+  text-align: center;
+}
+
+/* The picked item's line: icon, name (rarity style), count, the actions. Wraps on a phone. */
+#ui .inv3d-info {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 6px;
+  border-radius: 4px;
+  background: var(--ui-cell, #181425);
+  box-shadow: inset 0 1px 0 var(--ui-lit, #3a4466);
+  font-size: 14px;
+}
+#ui .inv3d-info-icon {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+#ui .inv3d-info-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 100px;
+}
+#ui .inv3d-info-sub,
+#ui .inv3d-hint {
+  color: var(--ui-muted, #8b9bb4);
+  font-size: 13px;
+}
+#ui .inv3d-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: auto;
+}
+#ui .inv3d-act {
+  min-height: 44px;
+  min-width: 44px;
+  font-family: var(--font), sans-serif;
+}
+
+/* While the drawer is up the corner stack, the stick's resting ring and the toasts keep out of it. */
+#ui.inv3d-on .hud3d-col,
+#ui.inv3d-on .st3d-rest {
+  visibility: hidden;
+}
+/* On a short screen the lifted hotbar reaches the guide line under the top bar: the line steps aside while the drawer is up. */
+@media (max-height: 499px) {
+  #ui.inv3d-on .g2.ui-panel,
+  #ui.inv3d-on .first-ten.compact {
+    visibility: hidden;
+  }
+}
+
+/* Lantern Dark buttons inside both drawers (lantern.css only skins the panels it lists). */
+#ui :is(.inv3d, .ch3d-body).ui-panel .btn {
+  background: rgba(24, 20, 37, 0.55);
+  border: 0;
+  border-image: none;
+  box-shadow: 0 0 0 1px var(--ui-lit, #3a4466);
+  color: var(--ui-text, #ead4aa);
+  text-shadow: none;
+}
+#ui :is(.inv3d, .ch3d-body).ui-panel .btn.on {
+  background: rgba(58, 68, 102, 0.85);
+  box-shadow: inset 0 0 0 2px var(--ui-accent, #feae34), 0 0 0 1px var(--ui-line, #181425);
+  color: var(--ui-accent, #feae34);
+  transform: none;
+}
+#ui :is(.inv3d, .ch3d-body).ui-panel .btn.primary {
+  background: var(--ui-accent, #feae34);
+  box-shadow: inset 0 1px 0 #fee761, 0 0 0 1px var(--ui-line, #181425);
+  color: var(--ui-line, #181425);
+}
+#ui :is(.inv3d, .ch3d-body).ui-panel .btn:disabled {
+  opacity: 0.5;
+}
+#ui :is(.inv3d, .ch3d-body).ui-panel .btn:active:not(:disabled) {
+  transform: scale(0.94);
+}

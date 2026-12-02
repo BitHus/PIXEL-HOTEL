@@ -15,11 +15,12 @@ import '../ui/rarity.css';
 import { findSlowScale } from '../ui/findMoment.ts';
 import '../ui/stashPanel.css';
 import * as THREE from 'three';
-import { BUILD_CELL, MINE_UNLOCK_LEVEL, type FurnitureItem, type Room } from '@pixel-hotel/shared';
+import { BUILD_CELL, MINE_UNLOCK_LEVEL, getFurnitureType, getMaterialType, isMaterialId, type FurnitureItem, type Room } from '@pixel-hotel/shared';
 import { loadPrefs, savePrefs } from '../api/prefs.ts';
 import { browserStorage } from '../api/saveStorage.ts';
 import { createGainPopups } from '../ui/gainPopups.ts';
 import { createPanels } from '../ui/panels.ts';
+import { toastKind, toastPlain, type Toast } from '../ui/toast.ts';
 import { audio3d } from './audio/audio3d.ts';
 import { setupBuild3d } from './build/build3d.ts';
 import { setupPaint3d } from './build/paint3d.ts';
@@ -34,6 +35,8 @@ import { createCameraRig } from './core/cameraRig.ts';
 import { freeArea } from './core/freeArea.ts';
 import { FOLLOW_DEADZONE } from './core/isoCamera.ts';
 import { createHud } from './core/hud.ts';
+import { createChatBus, rareFindText } from './core/chatBus.ts';
+import { createChatDrawer } from './core/chatDrawer3d.ts';
 import { attachInput, type Screen } from './core/input.ts';
 import { defaultMode, MOVE_MODE_LABEL, type MoveMode, tapWalkOn } from './core/moveMode.ts';
 import { createStick3d } from './core/stick3d.ts';
@@ -146,6 +149,22 @@ async function start(): Promise<void> {
 
   const panels = createPanels();
   const popups = createGainPopups(ui, true);
+  // 2.19 THE CHAT BUS (core/chatBus.ts): the chat drawer's lines. Local until the lobby: your phrases and typed lines, guests near you,
+  // and the important system lines (a 'good' toast: level up, unlocks, the night card; a rare or better find from the gain popups).
+  const chatBus = createChatBus(() => performance.now());
+  const showGains = popups.show.bind(popups);
+  const itemName = (id: string): string | null => {
+    try {
+      return isMaterialId(id) ? getMaterialType(id).name : getFurnitureType(id).name;
+    } catch {
+      return null;
+    }
+  };
+  popups.show = (gains, note) => {
+    showGains(gains, note);
+    const line = rareFindText(gains, itemName);
+    if (line) chatBus.post({ kind: 'rare', text: line });
+  };
   let gold = 0;
   // ONE wallet-changed hook (RUN 3D-2 #1): the tavern store saw a new gem count (a guest paid, a tip): the inventory refresh brings the
   // player to the HUD, the catalog purse, its 'I can afford' sort, greyed cards and the Packs 'Need N more'. Set once the bag exists.
@@ -167,6 +186,15 @@ async function start(): Promise<void> {
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && panels.open !== null) panels.close();
   });
+  {
+    const plainToast = hud.toast;
+    const mirrored: Toast = (text, action) => {
+      plainToast(text, action);
+      if (toastKind(toastPlain(text)).tone === 'good') chatBus.post({ kind: 'system', text: toastPlain(text) });
+    };
+    mirrored.clear = plainToast.clear;
+    hud.toast = mirrored;
+  }
 
   const ray = new THREE.Raycaster();
   const rayAt = (s: Screen): THREE.Raycaster => {
@@ -195,6 +223,7 @@ async function start(): Promise<void> {
     bagChanged: () => void invRef?.refresh(),
     nightChip: (ms, last) => hud.setNight(ms, last),
     addSignButton: (b) => hud.addSignButton(b),
+    said: (text, who) => chatBus.post({ kind: who === 'guest' ? 'guest' : 'say', who: who === 'guest' ? 'Guest' : 'You', text }),
   });
   hud.setOpen(tavern.store.view.open);
   // K1 slice 5: the commission board's Menu tile (the board prop by the tavern door opens the same panel).
@@ -272,6 +301,7 @@ async function start(): Promise<void> {
     // Blocks and seeds go to the block play (three/game/blockPlay3d.ts).
     selectMaterial: (id) => blocks.select(id),
     dropped: () => roomDrops.poke(),
+    canOpenDrawer: () => !mine.active && !crypt.active && !build.busy && !paint.active,
     onPlayer: (p) => {
       level = p.level;
       gold = p.wallet.gems;
@@ -438,6 +468,15 @@ async function start(): Promise<void> {
     night: () => tavern.store.view.night !== null,
     react: (from, n, g) => tavern.react(from, n, g === 'wave' ? 'wave' : 'cheer'),
     blocked: () => mine.active || crypt.active || hud.menu.isOpen || build.busy || paint.active,
+    said: (kind, text) => chatBus.post({ kind, who: 'You', text }),
+  });
+  // 2.19 THE CHAT DRAWER (core/chatDrawer3d.ts): slides down from under the top bar; a typed line becomes your bubble (later: the lobby).
+  chatBus.setOutbox((text) => emotes.bubble(text));
+  const chat = createChatDrawer({
+    ui,
+    bus: chatBus,
+    canOpen: () => !mine.active && !crypt.active && panels.open === null && !hud.menu.isOpen,
+    openWheel: () => emotes.open(),
   });
   await inventory.refresh();
   hud.showOpenSign(view.room.kind === 'shop');
@@ -455,7 +494,7 @@ async function start(): Promise<void> {
   const moveMode = (): MoveMode => moveChosen ?? defaultMode(touchFirst, innerWidth, innerHeight);
   setGuideMoveMode(moveMode); // the guide's walking step names the active control
   /** The stick and the keys may move the avatar: a room in play mode, nothing open, not building or painting. */
-  const freeToMove = (): boolean => !mine.active && !crypt.active && panels.open === null && !hud.menu.isOpen && !build.busy && !paint.active;
+  const freeToMove = (): boolean => !mine.active && !crypt.active && panels.open === null && !hud.menu.isOpen && !build.busy && !paint.active && !inventory.drawer.isOpen;
   let holdCell = '';
   const walkTo = (s: Screen, ring: boolean): void => {
     const p = view.floorPoint(rayAt(s));
@@ -592,7 +631,7 @@ async function start(): Promise<void> {
   });
 
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
-  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, cat, usables, paint, roomPanel, forgive, stick, stickWalk } });
+  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, cat, usables, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer } });
 
   // ---------- Frame loop ----------
   let last = performance.now();

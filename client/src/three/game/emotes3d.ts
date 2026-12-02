@@ -29,6 +29,8 @@ export interface Emotes3dDeps {
   react: (from: Point, count: number, gesture: Gesture) => void;
   /** Where the player cannot emote (a run owns the screen, the menu is open ...). */
   blocked: () => boolean;
+  /** 2.19 chat drawer: the player played an emote or said a phrase (the local chat log). Optional. */
+  said?: (kind: 'say' | 'emote', text: string) => void;
 }
 
 export interface Emotes3d {
@@ -36,6 +38,8 @@ export interface Emotes3d {
   readonly isOpen: boolean;
   open(): void;
   close(): void;
+  /** 2.19: shows a line in the speech bubble over the avatar (a typed chat line; no gesture, nothing logged here). */
+  bubble(text: string): void;
   /** Every frame: head = the screen point above the avatar's head (CSS px) or null. Places the bubble, ends the emote when walking. */
   update(head: { x: number; y: number } | null): void;
 }
@@ -127,14 +131,20 @@ export function setupEmotes3d(d: Emotes3dDeps): Emotes3d {
     d.me.c.setMood(look.mood);
     emoteUntil = a.untilMs;
     perform(look.gesture, EMOTE_MS[k], k !== 'sleep');
+    d.said?.('emote', emoteLabel(k));
   }
 
-  function say(text: string, g: Gesture | null): void {
-    close();
+  function showBubble(text: string): void {
     const ms = bubbleMs(text);
     bubble.textContent = text;
     bubble.hidden = false;
     bubbleUntil = performance.now() + ms;
+  }
+
+  function say(text: string, g: Gesture | null): void {
+    close();
+    d.said?.('say', text);
+    showBubble(text);
     // The gesture only when standing; a bubble is fine while walking.
     if (g && !d.me.c.walking && !d.me.c.seated) perform(g, EMOTE_MS[g === 'wave' ? 'wave' : 'cheer'], true);
   }
@@ -168,6 +178,7 @@ export function setupEmotes3d(d: Emotes3dDeps): Emotes3d {
     },
     open,
     close,
+    bubble: showBubble,
     update(head) {
       const now = performance.now();
       if (emoteUntil > 0 && (now >= emoteUntil || d.me.c.walking)) {

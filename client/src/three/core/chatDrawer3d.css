@@ -1,0 +1,207 @@
+/* CHAT DRAWER (core/chatDrawer3d.ts, NOTES 3D DRAWERS): a one-line peek under the top bar; the log sheet slides down from behind it.
+   Lantern Dark, radii 4 / 8 / full, 44 px touch, var(--font) only. The wrapper clips the sheet, so the hidden log never covers the top bar. */
+#ui .ch3d {
+  --ch-span: 300px;
+  --ch-top: calc(var(--hud3d-top-h, 52px) + 2px + env(safe-area-inset-top));
+  position: fixed;
+  /* Under the top bar, and under the compact first-steps line when it shows (--ft-bottom, as the panels do). */
+  top: max(var(--ch-top), calc(var(--ft-bottom, 0px) + 2px));
+  left: calc(8px + env(safe-area-inset-left));
+  /* Above the speech bubble (9), under the emote wheel (30). */
+  z-index: 10;
+  width: min(480px, calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  height: calc(var(--ch-span) + 48px);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* Phone, the first-steps line showing (guideCard3d.ts, #ui.g2-on: 48 px tall under the top bar): the peek goes under it. */
+#ui.g2-on .ch3d {
+  --ch-top: calc(var(--hud3d-top-h, 52px) + 4px + 48px + 6px + env(safe-area-inset-top));
+}
+
+#ui .ch3d-sheet {
+  display: flex;
+  flex-direction: column;
+}
+
+#ui .ch3d-body {
+  box-sizing: border-box;
+  height: var(--ch-span);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--ui-bg-solid, #262b44);
+  pointer-events: auto;
+  font-family: var(--font), sans-serif;
+  visibility: hidden;
+}
+
+#ui .ch3d-log {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 4px 6px;
+  border-radius: 4px;
+  background: var(--ui-cell, #181425);
+  box-shadow: inset 0 1px 0 var(--ui-lit, #3a4466);
+  font-size: 14px;
+  line-height: 1.35;
+  touch-action: pan-y;
+}
+
+/* The line types by colour (Endesga 32): your say cream, emotes slate, guests peach, system candle gold, rare finds pink. */
+#ui .ch3d-line {
+  overflow-wrap: anywhere;
+}
+#ui .ch3d-say {
+  color: var(--ui-text, #ead4aa);
+}
+#ui .ch3d-emote {
+  color: #c0cbdc;
+  font-style: italic;
+}
+#ui .ch3d-guest {
+  color: #e8b796;
+}
+#ui .ch3d-system {
+  color: var(--ui-accent, #feae34);
+}
+#ui .ch3d-rare {
+  color: #f6757a;
+}
+#ui .ch3d-who {
+  opacity: 0.8;
+}
+
+#ui .ch3d-hint {
+  color: #f6757a;
+  font-size: 13px;
+}
+
+#ui .ch3d-row {
+  flex: none;
+  display: flex;
+  gap: 6px;
+  margin: 0;
+}
+#ui .ch3d-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 44px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 4px;
+  background: var(--ui-cell, #181425);
+  box-shadow: inset 0 0 0 1px var(--ui-lit, #3a4466);
+  color: var(--ui-text, #ead4aa);
+  font: 16px var(--font), sans-serif;
+  outline: none;
+}
+#ui .ch3d-input:focus {
+  box-shadow: inset 0 0 0 2px var(--ui-accent, #feae34);
+}
+#ui .ch3d-send {
+  min-width: 64px;
+  min-height: 44px;
+  font-family: var(--font), sans-serif;
+}
+#ui .ch3d-wheel {
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+#ui .ch3d-wheel > .pixel-icon {
+  width: 28px;
+  height: 28px;
+}
+
+/* The peek row: the chat tab (always there) and the latest line (fades). Only these two take touches. */
+#ui .ch3d-peek {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  margin-top: 2px;
+}
+#ui .ch3d-grab {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  min-width: 52px;
+  padding: 0 8px 0 6px;
+  border: 0;
+  border-radius: var(--r-full, 999px);
+  cursor: grab;
+  pointer-events: auto;
+  background: rgba(24, 20, 37, 0.72);
+  box-shadow: inset 0 0 0 1px var(--ui-lit, #3a4466);
+}
+/* The touch box is 44 px tall round the 36 px tab. */
+#ui .ch3d-grab::before {
+  content: '';
+  position: absolute;
+  inset: -4px -2px;
+}
+#ui .ch3d-grab > .pixel-icon {
+  width: 24px;
+  height: 24px;
+  image-rendering: pixelated;
+}
+/* The chevron: down when closed (pull me), up when open. */
+#ui .ch3d-chev {
+  width: 0;
+  height: 0;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+  border-top: 6px solid var(--ui-muted, #8b9bb4);
+}
+#ui .ch3d-grab.on .ch3d-chev {
+  border-top: 0;
+  border-bottom: 6px solid var(--ui-accent, #feae34);
+}
+#ui .ch3d-grab.on {
+  box-shadow: inset 0 0 0 2px var(--ui-accent, #feae34);
+}
+
+#ui .ch3d-last {
+  min-width: 0;
+  max-width: 100%;
+  padding: 4px 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-radius: var(--r-full, 999px);
+  background: rgba(24, 20, 37, 0.62);
+  font-family: var(--font), sans-serif;
+  font-size: 14px;
+  line-height: 20px;
+  cursor: pointer;
+  pointer-events: auto;
+  transition: opacity 600ms ease-out;
+}
+#ui .ch3d-last.faded {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #ui .ch3d-last {
+    transition: none;
+  }
+}
+
+/* A run (mine, crypt) owns the screen: no chat peek there. */
+body.in-mine3d #ui .ch3d,
+body.in-crypt3d #ui .ch3d {
+  display: none;
+}

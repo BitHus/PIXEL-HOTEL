@@ -1,11 +1,11 @@
-// HOTBAR and BAG in 3D: the 2D HTML pieces (ui/hotbar, ui/bagPanel, ui/press) over the canvas, wired like game/hotbarBag.ts in 2D.
-// A furniture slot starts placing (build/build3d.ts); a block or seed slot is handed to `selectMaterial` (the blocks/farm worker's hook,
-// three/blocks/); moving, tidying and the long press go through the GameAPI.
+// HOTBAR and INVENTORY DRAWER in 3D: the 2D hotbar (ui/hotbar, ui/press) over the canvas is the drawer's peek; the bag is the drawer
+// that slides up from it (game/inventoryDrawer3d.ts, 2.19; the old side Bag panel stays 2D only). A furniture slot starts placing
+// (build/build3d.ts); a block or seed slot is handed to `selectMaterial` (the blocks/farm worker's hook, three/blocks/); moving, the
+// long press and the Drop button go through the GameAPI.
 import {
   countInInventory, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, isBlockId, isMaterialId, isSeedId, rankOf,
   roomDropsHere, type GameAPI, type Inventory, type MaterialId, type Player, type Room,
 } from '@pixel-hotel/shared';
-import { createBagPanel } from '../../ui/bagPanel.ts';
 import { askDrop } from '../../ui/dropDialog.ts';
 import { openItemCard } from '../../ui/itemCard.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
@@ -14,6 +14,8 @@ import { iconButton } from '../../ui/dom.ts';
 import { watchLayout } from '../../ui/layoutVars.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
+import { createInventoryDrawer } from './inventoryDrawer3d.ts';
+import { inventoryEntries } from './inventoryModel3d.ts';
 
 export interface Inventory3dHooks {
   api: GameAPI;
@@ -29,6 +31,8 @@ export interface Inventory3dHooks {
   onPlayer(p: Player): void;
   /** ROOM DROPS: something was dropped on the floor (the drops view steps at once). */
   dropped?(): void;
+  /** May the inventory drawer open now (no run owns the screen, not placing or painting)? Default yes. */
+  canOpenDrawer?(): boolean;
 }
 
 export async function setupInventory3d(h: Inventory3dHooks) {
@@ -48,7 +52,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
 
   const hotbar = createHotbar(h.ui, {
     onTap: (index) => {
-      if (bag.carrying) return bag.dropOn({ area: 'hotbar', index });
+      if (drawer.assigning) return drawer.assignTo(index);
       const id = inv.hotbar[index];
       if (!id) {
         putAway();
@@ -78,24 +82,6 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     },
   });
 
-  const bag = createBagPanel(h.ui, {
-    onPlace: (typeId) => {
-      if (countInInventory(inv.furniture, typeId) === 0) return toast(`No ${getFurnitureType(typeId).name} left in the bag.`);
-      const i = inv.hotbar.indexOf(typeId);
-      select(i >= 0 ? i : selected);
-      if (h.startPlacing(typeId)) panels.close();
-    },
-    onMove: (from, to) =>
-      void api.moveSlot(from, to).then((l) => {
-        if (!l) toast('That cannot go there.');
-        return refresh();
-      }),
-    onTidy: (tab, how) => void api.tidyBag(tab, how).then(() => refresh()),
-    onCarry: (on) => hotbar.setChoosing(on),
-    onDrop: (id) => void dropFromBag(id),
-    onInfo: (id) => openItemCard(h.ui, id),
-  });
-
   /** ROOM DROPS: the Drop button (amount stepper, a second ask for ranked or big stacks), then GameAPI dropItem. */
   async function dropFromBag(id: string): Promise<void> {
     if (!isMaterialId(id)) return;
@@ -112,11 +98,64 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     h.dropped?.();
     await refresh();
   }
-  panels.add('bag', bag.el, undefined, () => bag.endCarry(), bag.frame);
-  // The Bag button sits at the right end of the hotbar (as in 2D).
-  const bagButton = iconButton('bag', 'Bag (I)', () => panels.toggle('bag'), 'hotbar-bag');
+  // The Bag button sits at the right end of the hotbar (as in 2D): it opens the drawer.
+  const bagButton = iconButton('bag', 'Bag (I)', () => drawer.toggle(), 'hotbar-bag');
   hotbar.el.appendChild(bagButton);
-  panels.onChange(() => bagButton.classList.toggle('on', panels.open === 'bag'));
+  const drawer = createInventoryDrawer({
+    ui: h.ui,
+    hotbar: hotbar.el,
+    bagButton,
+    canOpen: () => !hotbar.el.hidden && (h.canOpenDrawer?.() ?? true),
+    changed: (open) => {
+      if (open) panels.close();
+    },
+    place: (typeId) => {
+      if (countInInventory(inv.furniture, typeId) === 0) return toast(`No ${getFurnitureType(typeId).name} left in the bag.`);
+      putAway();
+      const i = inv.hotbar.indexOf(typeId);
+      select(i >= 0 ? i : null);
+      if (h.startPlacing(typeId)) panels.close();
+    },
+    hold: (id) => {
+      const name = isBlockId(id) ? getBlockType(id).name : getMaterialType(id as MaterialId).name;
+      if ((inv.materials[id as MaterialId] ?? 0) === 0) {
+        toast(['No ', { name, rank: rankOf(id) }, ' left.']);
+        return false;
+      }
+      if (!h.selectMaterial(id)) {
+        toast([{ name, rank: rankOf(id) }, ': not in this place.']);
+        return false;
+      }
+      material = id;
+      const i = inv.hotbar.indexOf(id);
+      select(i >= 0 ? i : null);
+      return true;
+    },
+    toHotbar: (e, slot) => {
+      if (!e.bagSlot) return;
+      void api.moveSlot(e.bagSlot, { area: 'hotbar', index: slot }).then((l) => {
+        if (!l) toast('That cannot go there.');
+        return refresh();
+      });
+    },
+    toBag: (e) => {
+      if (e.hotbar === null) return;
+      if (material === e.id) putAway();
+      void api.hotbarToBag(e.hotbar).then((l) => {
+        if (!l) toast('The bag is full.');
+        return refresh();
+      });
+    },
+    card: (id) => openItemCard(h.ui, id),
+    drop: (id) => void dropFromBag(id),
+    canDrop: (id) => isMaterialId(id) && getMaterialType(id).noDrop !== true && roomDropsHere(h.room().kind),
+    usable: (typeId) => countInInventory(inv.furniture, typeId) > 0 && fitsRoomKind(getFurnitureType(typeId), h.room()),
+    choosing: (on) => hotbar.setChoosing(on),
+  });
+  // A side panel and the drawer never show together.
+  panels.onChange(() => {
+    if (panels.open !== null) drawer.close();
+  });
   watchLayout(h.ui, h.info, [hotbar.el]);
 
   async function refresh(): Promise<void> {
@@ -129,12 +168,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       putAway();
       select(null);
     }
-    const usable = (typeId: string): boolean => countInInventory(inv.furniture, typeId) > 0 && fitsRoomKind(getFurnitureType(typeId), room);
-    bag.refresh({
-      layout: { hotbar: inv.hotbar, bag: inv.bag },
-      count: (id) => (isMaterialId(id) ? (m[id] ?? 0) : countInInventory(inv.furniture, id)),
-      usable,
-    });
+    drawer.refresh(inventoryEntries(inv, p.clothingSpares ?? {}));
     hotbar.refresh(
       inv.hotbar.map((id) => {
         if (id === null) return { typeId: id, count: 0, usable: false, name: '' };
@@ -152,19 +186,20 @@ export async function setupInventory3d(h: Inventory3dHooks) {
 
   window.addEventListener('keydown', (e) => {
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || (e.target instanceof HTMLElement && ['INPUT', 'TEXTAREA'].includes(e.target.tagName))) return;
-    if (e.key === 'i' || e.key === 'I') panels.toggle('bag');
+    if (e.key === 'i' || e.key === 'I') drawer.toggle();
   });
 
   await refresh();
   return {
     hotbar,
-    bag,
+    drawer,
     refresh,
     get inventory(): Inventory {
       return inv;
     },
     /** The hotbar hides while a ghost is being placed (as in 2D). */
     setPlacing(on: boolean) {
+      if (on) drawer.close();
       hotbar.setHidden(on);
       if (!on) select(material === null ? null : selected);
     },
