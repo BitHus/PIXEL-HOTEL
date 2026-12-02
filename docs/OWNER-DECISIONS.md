@@ -145,3 +145,7 @@ Added 3 Dec (owner): "Dan is de shop minder vol. Bijvoorbeeld alleen packs of an
 Quote: "Er mogen wel limited events zijn die je kan ruilen. Zo is het juist leuk om te verzamelen."
 Decision: events MAY have LIMITED pieces (only during that event, not repeated) and they are TRADEABLE between players (once the server owns items, like all items, 30 Nov). This replaces the research advice "missed is never lost / Back Room / untradeable event pieces" (RESEARCH-EVENTS-3DEC.md rule 2, EV3-11): the Back Room then only offers the NON-limited part of an old event.
 Boundary that stays (CLAUDE.md 13, unchanged): limited pieces are EARNED IN PLAY (event quests, crafting, drops); never a limited pack, sale or gem/money offer, no countdown that pushes buying. Until trading is live, limited pieces simply stay in the bag. Each limited piece shows its event and year (e.g. "Midwinter Lights 2026") in the Book.
+
+## L5 (3 Dec, owner): MIDWINTER LIGHTS YES
+Quote: "Ja midwinter lights is leuk."
+Decision: EV3-1 Midwinter Lights runs 15 Dec 2026 - 5 Jan 2027 (docs/RESEARCH-EVENTS-3DEC.md), with the season look ST3-1 + ST3-2 (snow on top faces, lantern light, outside only; indoor light rig untouched). Per L4 it has a few LIMITED pieces (earned in play only, marked "Midwinter Lights 2026", tradeable once trading is live). Behind a kill switch; the square part only if CS1 has landed.

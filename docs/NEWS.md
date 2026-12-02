@@ -1,4 +1,5 @@
 # PROJECT NEWS (every session and every worker reads the top 30
+2026-12-03 [manager cloud] OWNER L5: Midwinter Lights YES (15 Dec - 5 Jan, season look + limited earned pieces); builder started.
 2026-12-03 [manager cloud] OWNER L4: limited event pieces are allowed and tradeable (earned in play only, never sold, no buy-countdowns; trading once the server owns items); RESEARCH-EVENTS rule 2 / Back Room adjusted.
 2026-12-03 [manager cloud] research round 3 Dec (owner ask): docs/RESEARCH-STYLE-3DEC.md (ST3-1..15, top: season skin kit, nameplates, slot grammar), RESEARCH-EVENTS-3DEC.md (EV3 calendar, Midwinter Lights decide by 8 Dec), RESEARCH-GAMEPLAY-3DEC.md (GP3-1..14, top: Make-max, Try-next card, chain pitch); tester 3 Dec findings in FIXLIST; update letter wording fixed (no 3D water claim). check green (gen2 world test was a load timeout, 19/19 alone).
 2026-12-03 [manager cloud] owner screenshots (12, CC/GT/PW/TR) filed: docs/research-shots/ + docs/RESEARCH-SHOTS-3DEC.md (SH1-SH14) + ROADMAP research inbox row.
