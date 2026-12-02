@@ -14476,3 +14476,8 @@ Both HUD pills are off: tavernLife3d.ts only calls setupLanternEye3d, and three/
 - Sounds: audio SoundName 'scoop' + 'pourWater' (soft dip + hiss + drip; stream + gurgles + small splash), Sfx3d ids of the same names; realm3d hook sfx(name) (runs3d passes audio3d.sfx); only the water 'sound' callback changed.
 - 3D: room/itemModel.ts mug (tapered tankard, band, foam cap, handle ring), plate (rim + dip), trayModel() (oval wooden tray, rim, grips) used by ownAvatar + gallery.
 - Skill tree icons: all 92 nodes + 7 branches + hearth already have real 32x32 art (client/src/assets/ui/skills); no placeholders left.
+
+## L6 LAVA-FREE DOOR + GREEN GIANT (coder 3 Dec)
+- Giant tree crown: client/src/three/models/trees.ts LEAF.giant = pine/forest/green ramp, plus 3 small WARM_LEAF blobs (detail LOD only).
+- Gen 1 terrain (shared/src/realm/terrain.ts): REALM_LAVA_FREE_RADIUS 12; pool centre REALM_POOL_DIST 14..17 from the middle (near edge past 12); deep pockets are redrawn (same rng stream) until their edge is 12.5 out. Test: terrain.test.ts over 12 seeds. gen 2 untouched.
+- Existing saves: gen 1 stays gen 1 and the saved diff stays valid. The old pool (6-8 from the middle) is now grass; the new pool lies outside the 24-column start window, so only a grown realm (size > 24) can meet it; placed blocks (diffs) are kept, a plant hosted on a grass cell that is now lava would be orphaned (rare, not handled). GOLDEN HASH changed on purpose (12345 -> 61dbcfc4). No SAVE bump.

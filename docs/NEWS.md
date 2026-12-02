@@ -3,6 +3,8 @@
 2026-12-03 [manager cloud] ROADMAP section IDEAS 3 DEC (owner yes): game I1-I6 (playtest evening, first 10 min, ambient sound, photo mode, weekly small thing, online test plan), process P1-P5 (auto deploy, preview link, weekly picks, screenshot test in CI, e2e cleanup); docs/team/PLAYTEST-WATCHLIST.md + OWNER-WEEKLY-PICKS.md.
 
 2026-12-03 [artist R9] Real bucket icon (empty + water-filled, hotbar gauge) replaces the jar; soft scoop/pour water sounds; rounded 3D mug, plate and waiter tray. Skill icons already real art (99). Sheet docs/art-sheets/icons-r9.png.
+
+2026-12-03 [coder L6] giant tree crown deep green (+3 warm leaf blobs); gen 1: no lava within 12 blocks of the realm middle (pool now 14-17 out, pockets redrawn); golden hash updated, test over 12 seeds; old realms: pool moves (outside the 24 start window), diffs kept, no SAVE bump.
 2026-12-03 [manager cloud] docs/team/PC-RESEARCH-QUEUE.md: the wiki/Steam/Reddit host list + which research docs to verify on the PC (by unverified-claim count) + where everything lives (nothing gets lost). Linked from the PC handover and ROADMAP top.
 2026-12-03 [manager cloud] PC handover for 18:00 ready: docs/team/PC-HANDOVER-3DEC.md (pinned in CLAUDE.md, STATUS, ROADMAP, WORKERS-RESUME).
 

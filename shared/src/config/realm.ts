@@ -25,8 +25,10 @@ export const REALM_HILL_MAX = 2;
 export const REALM_FLAT_RADIUS = 5;
 /** Deep lava pockets in the stone over the whole 64 x 64 footprint. */
 export const REALM_LAVA_POCKETS = 6;
-/** The one small surface lava pool sits this far (blocks) from the middle: inside the start window, away from the spawn. */
-export const REALM_POOL_DIST = { min: 6, max: 8 } as const;
+/** L6 (3 Dec): no lava (pool or pocket, edge included) within this many blocks (horizontal) of the middle (door / spawn) in gen 1. */
+export const REALM_LAVA_FREE_RADIUS = 12;
+/** The one small surface lava pool's centre sits this far (blocks) from the middle: its near edge stays past REALM_LAVA_FREE_RADIUS (L6, was 6..8). */
+export const REALM_POOL_DIST = { min: 14, max: 17 } as const;
 /** Its radius (blocks). */
 export const REALM_POOL_R = 1.6;
 /** The biggest drop one step may take (blocks). */
