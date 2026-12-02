@@ -3,6 +3,11 @@
 Owner wish: THE GAME MUST BE UNIFORM (memory uniform-icons-style, docs/PLAN-HUD-TUTORIAL-REDO.md part B). Every icon the player sees, looked at in rendered sheets (PNG contact sheets at 4x; the code shapes rendered through iconPixels.ts), judged against ONE target family.
 Draft of that family: docs/art-sheets/ui-icons-stylelock.png (12 icons; `node art-src/ui-icons/stylelock.mjs`, drafts in art-src/ui-icons/stylelock/, nothing live replaced).
 
+## R7 DRINKS + DISHES (2 Dec, artist, stopped early at the usage cap)
+- Script `node art-src/ui-icons/r7-drinks.mjs [--live]` (--live copies only the SHIP list). Sheet docs/art-sheets/drinks-food-r1.png (row 1 = old/new pairs, rows 2-4 = drafts). Olds in art-src/ui-icons/old/r7/.
+- LIVE: root_ale (beer candidate A, the glass tankard; B = stave tankard became briar_beer, C = brass hoops, not used), roasted_turnip, potato_stew, carrot_soup; listed in three/core/familyIcons.ts so the 3D game shows them.
+- OPEN (drafts exist in art-src/ui-icons/r7/, review then add to SHIP + familyIcons.ts): the other 9 drinks (mead horn and ember stout need another pass), the 30 `<drink>_<tier>` seal icons (caskIconUrl in ui/itemIcon.ts still draws the code band; it must try the PNG first), the other 14 dishes (pie slices and eel pie weak). 3D mug/plates/tray/pour look, guest order markers, phone-size in-game check: NOT done.
+
 ## 0. STATUS (30 Nov, after the owner approved the stylelock sheet and chose ONE family)
 - DONE by `node art-src/ui-icons/promote.mjs` (painter art-src/ui-icons/family.mjs, lock icons art-src/ui-icons/stylelock.mjs; before/after sheet docs/art-sheets/ui-icons-family.png; old PNGs kept in art-src/ui-icons/old/r2/): 14 LOCK names promoted + 37 redrawn (36 Table A names + close_x 31 x 31 + new wood.png). Palette bad 0, hudIconCentre test green (promote recentres every icon by its visible box).
 - DONE 1 Dec by `node art-src/ui-icons/gear.mjs` (before/after docs/art-sheets/ui-icons-gear.png; olds in art-src/ui-icons/old/r3/): the last Table A REDO rows (purse, purseBig, help, account, colors, chair) and the 10 gear ITEM icons (copper/iron/mithril sword, leather/iron/mithril armor, steel pickaxe and axe, copper-reel and mithril rod; no hammer item exists). Table A has no REDO left; KEEP rows (gold, signs, packs, avatar, firststeps, run_*) untouched.
