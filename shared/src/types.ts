@@ -196,7 +196,10 @@ export type BaseMaterialId =
   // The mine and the forge (section 10c, step 9c).
   | OreId
   | BarId
-  | 'gem';
+  | 'gem'
+  // EV3-1 MIDWINTER LIGHTS (events/midwinter.ts): the bough from a realm tree felled during the event, and the dated keepsake stamp.
+  | 'pine_bough'
+  | 'midwinter_stamp_2026';
 export type EnemyDropId =
   | 'slime_gel' | 'sticky_core' | 'royal_jelly' | 'slime_crown'
   | 'bat_wing' | 'echo_fang' | 'moon_membrane' | 'night_pearl'
@@ -244,7 +247,7 @@ export type TreeDropId = 'resin' | 'amber' | 'golden_acorn';
 /** The tavern's drinks (step 9t, shared/data/drinks.json): brewed in a barrel, served by the mug. */
 /** The drinks drinks.json brews (fresh). */
 export type BaseDrinkId = 'root_ale' | 'carrot_cider' | 'pumpkin_stout' | 'glowcap_tonic'
-  | 'sweetmead' | 'nettle_wine' | 'briar_beer' | 'frost_cider' | 'ember_stout' | 'moonmilk_porter';
+  | 'sweetmead' | 'nettle_wine' | 'briar_beer' | 'frost_cider' | 'ember_stout' | 'moonmilk_porter' | 'pinewarm_cider';
 /** How far a drink has ripened in a cask (step K2): fresh is the plain drink. */
 export type DrinkTier = 'aged' | 'vintage' | 'reserve';
 /** A drink item: the plain drink, or its aged / vintage tier (`root_ale_aged`, built from drinks.json by materials.ts). */
@@ -353,6 +356,8 @@ export type LedgerReason =
   | 'trade'
   // GOLD AS FURNITURE (goldFurni.ts): wallet gold minted into coin pieces or pieces melted back (both ways, no fee, nothing found).
   | 'exchange'
+  // EV3-1 MIDWINTER LIGHTS: a bough from a felled realm tree, the event's limited rewards (events/midwinter.ts).
+  | 'event'
   | 'debug';
 
 export interface LedgerEntry {

@@ -36,5 +36,7 @@
   {"id": "golden_acorn", "name": "Golden acorn", "baseValue": 220, "color": 11, "rank": "legendary", "icon": {"shape": "acorn", "colors": ["gold", "butter"]}},
   {"id": "coal", "name": "Coal", "baseValue": 4, "color": 22, "rank": "common", "icon": {"shape": "ore", "colors": ["ink", "slate"]}},
   {"id": "gold_nugget", "name": "Gold nugget", "baseValue": 24, "color": 11, "rank": "rare", "icon": {"shape": "ore", "colors": ["gold", "butter"]}},
-  {"id": "diamond", "name": "Diamond", "baseValue": 60, "color": 18, "rank": "ultra_rare", "icon": {"shape": "gem", "colors": ["white", "cyan"]}}
+  {"id": "diamond", "name": "Diamond", "baseValue": 60, "color": 18, "rank": "ultra_rare", "icon": {"shape": "gem", "colors": ["white", "cyan"]}},
+  {"id": "pine_bough", "name": "Pine bough", "baseValue": 2, "color": 14, "rank": "common", "icon": {"shape": "leaf", "colors": ["forest", "pine"]}},
+  {"id": "midwinter_stamp_2026", "name": "Midwinter stamp 2026", "baseValue": 30, "color": 10, "rank": "rare", "icon": {"shape": "coin", "colors": ["gold", "crimson", "white"]}}
 ]

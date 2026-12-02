@@ -1,0 +1,10 @@
+{
+  "_note": "EV3-1 MIDWINTER LIGHTS (owner L5). Read by shared/src/events/midwinter.ts. label = the Book / card line of the limited pieces (owner L4). rewards = the fixed prize everyone who finishes gets, shown before you start; furniture goes to the bag, materials to the bag. lanternOffsets = candidate columns (dx, dz) from the realm doorstep, tried in order; the first 3 clear of the plots and the lava pool are used. recipes = event-only recipes (drinks.json event 'midwinter').",
+  "id": "midwinter",
+  "name": "Midwinter Lights",
+  "label": "Midwinter Lights 2026",
+  "rewards": { "furniture": ["midwinter_lantern_string"], "materials": { "midwinter_stamp_2026": 1 } },
+  "bough": "pine_bough",
+  "recipes": ["pinewarm_cider"],
+  "lanternOffsets": [[-3, 3], [3, 3], [0, 5], [-4, -1], [4, -1], [-5, 5], [5, 5], [0, 7], [-6, 1], [6, 1]]
+}

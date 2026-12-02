@@ -80,6 +80,8 @@ export interface DrinkType {
   color: number;
   icon: Icon;
   rank: Rank;
+  /** EV3-1: an EVENT recipe (e.g. 'midwinter'): brewable only while that event runs (events/midwinter.ts midwinterOpen). */
+  event?: string;
 }
 
 export const CROP_TYPES = cropData as CropType[];

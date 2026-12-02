@@ -85,14 +85,37 @@ export interface CutUniforms {
   uCam: { value: THREE.Vector3 };
   uFeet: { value: number };
   uR: { value: number };
+  /** ST3-2 TOP-FACE COVER (season look, outside only): 0..1 lerp of top faces toward uSnowCol (0 = none, the plain look byte for byte). */
+  uSnow: { value: number };
+  uSnowCol: { value: THREE.Color };
+  /** ST3-1: a multiply on the outdoor blocks (1, 1, 1 = none). */
+  uTint: { value: THREE.Vector3 };
 }
 
-export function withCut(m: THREE.Material, u: CutUniforms): void {
+/** The season uniforms at rest (no cover, no tint): a mix by 0 and a multiply by 1 leave every colour exactly as it was. */
+export function plainSeasonUniforms(): Pick<CutUniforms, 'uSnow' | 'uSnowCol' | 'uTint'> {
+  return { uSnow: { value: 0 }, uSnowCol: { value: new THREE.Color(1, 1, 1) }, uTint: { value: new THREE.Vector3(1, 1, 1) } };
+}
+
+/**
+ * The cut-away tube + depth haze on a realm material, and (season = true, the default) the season cover: top faces (world normal up)
+ * lerp toward the snow colour by uSnow, every face is multiplied by uTint. Lava passes season = false (no snow on lava).
+ */
+export function withCut(m: THREE.Material, u: CutUniforms, season = true): void {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWPos;${season ? '\nvarying float vUp;' : ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;${season ? '\nvUp = normalize(mat3(modelMatrix) * normal).y;' : ''}`);
+    if (season) {
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vUp;\nuniform float uSnow;\nuniform vec3 uSnowCol;\nuniform vec3 uTint;')
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+  diffuseColor.rgb = mix(diffuseColor.rgb, uSnowCol, uSnow * smoothstep(0.55, 0.8, vUp)) * uTint;`,
+        );
+    }
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nuniform vec3 uCut;\nuniform vec3 uCam;\nuniform float uFeet;\nuniform float uR;')
       .replace(
@@ -158,14 +181,14 @@ const WORKER_TIMEOUT_MS = 3000;
 export function createChunks(realm: Realm, look: MeshLook): ChunkView {
   const group = new THREE.Group();
   group.name = 'realmChunks';
-  const cut: CutUniforms = { uCut: { value: new THREE.Vector3(0, -99, 0) }, uCam: { value: new THREE.Vector3(0, 1, 0) }, uFeet: { value: -99 }, uR: { value: CUT_RADIUS } };
+  const cut: CutUniforms = { uCut: { value: new THREE.Vector3(0, -99, 0) }, uCam: { value: new THREE.Vector3(0, 1, 0) }, uFeet: { value: -99 }, uR: { value: CUT_RADIUS }, ...plainSeasonUniforms() };
   const atlas = atlasTexture();
   // OW1: packed vertex colours are colour / COL_MAX; the material colour COL_MAX brings them back (diffuse = colour x map x vertex colour).
   const solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: atlas, roughness: 0.82, metalness: 0, color: new THREE.Color(COL_MAX, COL_MAX, COL_MAX) });
   const lavaTex = lavaTexture();
   const lavaMat = new THREE.MeshStandardMaterial({ color: '#ffffff', map: lavaTex, emissive: new THREE.Color('#e8501e'), emissiveMap: lavaTex, emissiveIntensity: 0.6, roughness: 0.5 });
   withCut(solidMat, cut);
-  withCut(lavaMat, cut);
+  withCut(lavaMat, cut, false); // ST3-2: no snow on lava
   const nx = Math.ceil(realm.w / CHUNK);
   const nz = Math.ceil(realm.d / CHUNK);
   const meshes = new Map<number, { solid: THREE.Mesh | null; lava: THREE.Mesh | null }>();

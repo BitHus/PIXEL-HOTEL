@@ -19,6 +19,7 @@ import { setupTrade3d } from './trade3d.ts';
 import { setupGoldExchange3d } from '../ui/goldExchange3d.ts';
 import { setupUpdateLetter3d } from './updateLetter3d.ts';
 import { setupWelcomeBack3d } from './welcomeBack3d.ts';
+import { setupMidwinter3d } from './midwinter3d.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 
 export interface TavernHud3dHooks {
@@ -76,6 +77,8 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
   hud.setOpen(tavern.store.view.open);
   // K1 slice 5: the commission board's Menu tile (the board prop by the tavern door opens the same panel).
   hud.addToMenu('commissions', 'Board', `Commission board: requests for ${moneyWords()} and renown`, () => tavern.openCommissions());
+  // EV3-1 MIDWINTER LIGHTS: the festival card's Menu tile (hidden outside the festival; ?season=midwinter shows it early).
+  setupMidwinter3d({ api, ui, panels, toast, addToMenu: hud.addToMenu, bagChanged: h.bagChanged });
   // WELCOME BACK CARD (2.4): after a gap of 2 h or more, one warm card of what happened; a line that can open something is a button.
   // UPDATE LETTER (owner 3 Dec): first, when a newer letter is waiting; the welcome card waits for it.
   const letter = setupUpdateLetter3d({ storage, ui });

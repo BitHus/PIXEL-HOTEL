@@ -51,7 +51,10 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     await store.refresh();
   };
 
+  // EV3-1: the festive recipe shows only while Midwinter Lights runs (read when the barrel opens).
+  let eventDrinks = false;
   const brewing = createBrewingPanel(ui, {
+    eventDrinks: () => eventDrinks,
     start: (barrelUid, drink) =>
       void api.startBrew(barrelUid, drink).then(async (ok) => {
         const d = getDrinkType(drink);
@@ -169,6 +172,11 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     openBrewing(uid) {
       brewing.open(uid);
       brewing.refresh(store.inv.materials);
+      void api.getMidwinter().then((v) => {
+        if (v.open === eventDrinks) return;
+        eventDrinks = v.open;
+        brewing.refresh(store.inv.materials);
+      });
       brewing.setBrews(store.view.brews);
       panels.show('brewing');
     },

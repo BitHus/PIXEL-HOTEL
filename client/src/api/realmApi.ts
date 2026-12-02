@@ -46,6 +46,7 @@ import {
   type RealmView,
   type SeedId,
 } from '@pixel-hotel/shared';
+import { eventsApi } from './eventsApi.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 
 const sameCell = (a: RealmCell, b: RealmCell): boolean => a.x === b.x && a.y === b.y && a.z === b.z;
@@ -229,8 +230,9 @@ export const realmApi = {
       h.commit(res.state);
       return { kind: 'chopped', cell: host, tree: res.tree, hits: res.hits, need: TREE_HITS };
     }
-    const gains = gainsSince(h.state, res.state);
-    realmApi.commitRealm(h, res.state);
+    const felled = eventsApi.felled(h, res.state); // EV3-1: a pine bough while Midwinter Lights runs
+    const gains = gainsSince(h.state, felled);
+    realmApi.commitRealm(h, felled);
     return { kind: 'felled', cell: host, tree: res.tree, changed: changedChunks(host), gains };
   },
 

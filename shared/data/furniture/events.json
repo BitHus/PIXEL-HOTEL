@@ -1,0 +1,34 @@
+[
+  {
+    "id": "midwinter_lantern_string",
+    "name": "Midwinter lantern string",
+    "category": "shop_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 4,
+    "w": 64,
+    "d": 4,
+    "height": 48,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": false,
+    "wall": true,
+    "facings": ["down"],
+    "standPoint": { "dx": 0, "dy": 24 },
+    "seats": [],
+    "baseValue": 40,
+    "rank": "rare",
+    "inCatalog": false,
+    "art": {
+      "boxes": [
+        { "dx": -30, "dy": 0, "w": 60, "d": 1, "z": 46, "h": 1, "color": 6 },
+        { "dx": -24, "dy": 0, "w": 6, "d": 4, "z": 36, "h": 8, "color": 10 },
+        { "dx": -10, "dy": 0, "w": 6, "d": 4, "z": 34, "h": 8, "color": 7 },
+        { "dx": 4, "dy": 0, "w": 6, "d": 4, "z": 34, "h": 8, "color": 13 },
+        { "dx": 18, "dy": 0, "w": 6, "d": 4, "z": 36, "h": 8, "color": 10 }
+      ]
+    },
+    "icon": { "shape": "lamp", "colors": ["gold", "crimson", "forest"] }
+  }
+]

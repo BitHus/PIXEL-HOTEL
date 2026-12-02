@@ -24,6 +24,7 @@ import {
   type GameAPI, type GameState, type Inventory, type ItemsResult, type NavGrid, type PlaceAt, type PlacingSession,
   type Player, type Point, type Rect, type Room, type RoomState, type SitResult,
 } from '@pixel-hotel/shared';
+import { seasonForceFrom, type LanternProblem, type MidwinterView, type SeasonLook } from '@pixel-hotel/shared';
 import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings, ClawAim, ClawOutcome, ClawRefusal, ClawView, AwaySummary, VisitorsView } from '@pixel-hotel/shared';
 import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom, retireDigRun, DIG_RUN_RETIRED_NOTICE, SAVE_COALESCE_MS } from '@pixel-hotel/shared';
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
@@ -46,6 +47,7 @@ import { progressApi } from './progressApi.ts';
 import { savesApi } from './savesApi.ts';
 import { tavernApi } from './tavernApi.ts';
 import { visitorsApi } from './visitorsApi.ts';
+import { eventsApi } from './eventsApi.ts';
 import { realmApi } from './realmApi.ts';
 import { realmWaterApi } from './realmWaterApi.ts';
 import type { RealmFishResult, RealmWaterResult, WaterBodyView } from '@pixel-hotel/shared';
@@ -382,6 +384,12 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async handInAllCommissions(tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[] }> { return tavernApi.handInAllCommissions(this, tzOffsetMin); }
   async getCravings(): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }> { return tavernApi.getCravings(this); }
   async getVisitors(): Promise<VisitorsView> { return visitorsApi.getVisitors(this); }
+  /** ST3-1 / EV3-1: a season override for a look before the dates (?season=midwinter; session only, never saved). The kill switch still wins. */
+  seasonForce: string | null = typeof location === 'undefined' ? null : seasonForceFrom(location.search);
+  async getSeason(): Promise<SeasonLook | null> { return eventsApi.getSeason(this); }
+  async getMidwinter(): Promise<MidwinterView> { return eventsApi.getMidwinter(this); }
+  async lightMidwinterLantern(index: number): Promise<{ ok: true; lit: number } | { ok: false; problem: LanternProblem | 'outside' }> { return eventsApi.lightMidwinterLantern(this, index); }
+  async claimMidwinter(): Promise<{ furniture: string[]; materials: Record<string, number> } | null> { return eventsApi.claimMidwinter(this); }
   async joinSong(guestId: number): Promise<{ renown: number; tip: number; mates: number[] } | null> { return visitorsApi.joinSong(this, guestId); }
   async hushSong(guestId: number): Promise<{ calmed: number[] } | null> { return visitorsApi.hushSong(this, guestId); }
   async getAwaySummary(lastSeenMs: number, tzOffsetMin: number): Promise<AwaySummary> { return tavernApi.getAwaySummary(this, lastSeenMs, tzOffsetMin); }
