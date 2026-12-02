@@ -175,7 +175,7 @@ Buying uses the EXISTING rules and ledger reasons (catalog, seeds, hat, style, p
 - money gate: no ledger entry with a square note carries positive gems or gold (the square is a sink only); balance.test and balanceFaucets.test stay green untouched.
 - SHOP_PACKS_ONLY: with the flag on the Shop view lists packs only and Find it resolves every catalog name to a stall.
 - sellerLine: the craving line names this week's craved item and its crop; falls back to an 'always' line.
-- three: squareScene builds under SQUARE_DRAW_CALL_MAX (headless ?stats script, like e2e/_realmshot.mjs).
+- three: squareScene builds under SQUARE_DRAW_CALL_MAX (headless ?stats script, like e2e/tools/realmshot.mjs).
 
 ### 5.6 SLICES (ids CS*; each shippable, each passes `npm run check`; flags default OFF until the owner has seen it)
 - CS1 THE SQUARE + 2 STALLS: square.json room, outdoor light, castle backdrop, well, benches, south arch; The Seed Barrow + Plank & Peg with sellers, signs, stall panel (front table = first 6, no rotation yet), 6 covered stalls; Travel pin; shared/src/square.ts stallOfItem / stallStock + tests; getSquare. Flag CASTLE_SQUARE_ENABLED (URL ?square=1). The catalog stays complete. M. shared+three+art. No SAVE. Q no.

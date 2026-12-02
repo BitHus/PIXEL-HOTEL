@@ -22,7 +22,7 @@ Sits under docs/STYLE-GUIDE-FIVE.md (R1 no world outline, R4 ramps, R8 rounded, 
 ## How (code)
 - client/src/three/models/chunky.ts: helpers rb, sph, legs, fatCandle, tankard, fatBarrel + CHUNKY_MODELS (id -> build). models.ts spreads it over the older builds.
 - Before / after any time: the dev gallery three-models.html?only=<id>&fit=1 (new) and &old=1 (the pre-round build).
-- Sheets: `npx vite --port 5391` in client/, then `TILE=360 FIT=1 [OLD=1] node e2e/_furn-tiles.mjs <dir> id,id` and `TILE=360 node e2e/_furn-sheet.mjs out.png 4 <beforeDir> <afterDir> id,id`; in the game: `node e2e/_furn-game.mjs out.png`.
+- Sheets: `npx vite --port 5391` in client/, then `TILE=360 FIT=1 [OLD=1] node e2e/tools/furn-tiles.mjs <dir> id,id` and `TILE=360 node e2e/tools/furn-sheet.mjs out.png 4 <beforeDir> <afterDir> id,id`; in the game: `node e2e/tools/furn-game.mjs out.png`.
 
 ## Round 1 (2 Dec): 46 type ids rebuilt, sheet docs/art-sheets/furniture-r1.png
 bar, counter, counter_ext, table, long_table, chair, bar_stool, hearth_stool, plank_stool, bard_stool, sofa, bench, plank_bench, cushion_bench, register, tap_stand, barrel_table, stove, serving_hatch, prep_table, sink, brewing_barrel, barrel, farm_barrel, crate, bed, lamp, plant, potted_flowers, candle_stand, glass_lamp, lantern_post, trestle_table, trestle_bench, round_table, desk, writing_desk, gilded_chair, lord_chair, coat_rack, banner_stand, candelabra, iron_brazier, keg_rack, wall_torch, hanging_lantern.
@@ -30,7 +30,7 @@ bar, counter, counter_ext, table, long_table, chair, bar_stool, hearth_stool, pl
 ## Round 2 (2 Dec): 63 type ids rebuilt, sheet docs/art-sheets/furniture-r2.png (models/chunky2.ts, CHUNKY2_MODELS)
 bookshelf, shelf, pantry, wine_rack, display_case, glass_cabinet, hunters_table, feast_table, honey_table, plank_table, cask_table, coffin_table, stall_table, waiting_bench, vine_bench, driftwood_bench, dice_cup, music_box, ember_lamp, skull_lamp, shell_lamp, slime_jar, clay_jug, fish_tank, visitors_book, sign, mug_shelf, menu_board, tankard_rack, dartboard, spice_bundle, antler_mount, wall_clock, wall_mirror, the 4 renown gifts, the 16 claw prizes (5 sitting plush toys from one plush() helper, mug, gold tankard, keg, toy blocks, knight, castle, 3 pointed pennants, star and moon as thick extruded shapes), anchor, scarecrow, anvil, weapon_rack, bone_chair, bone_throne, pet_basket, keg_stack, sunken_throne.
 New helpers in chunky2.ts: ex() (outline extruded with a bevel), dot() (40-triangle ball for eyes and knobs), disc(), cyX(), fatBooks(), jar(), unit() (shelf unit), plush(), pennant(), skull().
-Triangles: every piece is at or under about 2550 (bone_throne 2548 is the top; bed cut 3036 -> 2460). Whole tavern, phone 360x780 @2, e2e/_perf3d.mjs: 190.9k triangles and 211 draw calls (PERF-2DEC baseline 180.7k / 219), frame p50 1.9 ms on the dev GPU.
+Triangles: every piece is at or under about 2550 (bone_throne 2548 is the top; bed cut 3036 -> 2460). Whole tavern, phone 360x780 @2, e2e/tools/perf3d.mjs: 190.9k triangles and 211 draw calls (PERF-2DEC baseline 180.7k / 219), frame p50 1.9 ms on the dev GPU.
 Also: the tap gauges (tavern/barLooks3d.ts) are round tubes, the two barrels by the door (world.ts) are fatBarrel. room/threeValues.test.ts (main colour must read off the floor) caught cask_table: its top is clay now.
 
 ## Round 3 (2 Dec): sheet docs/art-sheets/furniture-r3.png (models/chunky3.ts CHUNKY3_MODELS + edits in chunky.ts, chunky2.ts, gold.ts)
@@ -40,11 +40,11 @@ Also: the tap gauges (tavern/barLooks3d.ts) are round tubes, the two barrels by 
 - brick_oven, heartwood_throne, brass_post, step_block (oak now, off KNOWN_FAIL), renown_swing_sign emblem = a barrel relief.
 - DROPS (fx/dropShapes.ts, sheet docs/art-sheets/drops-r1.png, dev page three-drops.html): a ground drop is no longer the same chunk for every item. Shape by kind: mini block (block look colours), seed with a sprout, crop with a leaf tuft, log, ore rock with nuggets, ingot, gem, fish, mug, plate, coin, else a two-tone pebble. The rank ring, glow ring and legendary hue are unchanged (dropModel keeps them).
 - ROOM BLOCK TEXTURES (blocks/blockTextures.ts): random speckle removed from planks, stone, soil and plain; fixed clods, chips, knots and one light / one shade band instead (3 tones); moss grows from the top edge; straw 70 -> 26 streaks. Realm vertex colours (realm/realmLooks.ts) NOT changed.
-- In game at 360x780, night: docs/art-sheets/furniture-r3-game-night.png and -close.png (test tavern through e2e/_furn-room.mjs).
+- In game at 360x780, night: docs/art-sheets/furniture-r3-game-night.png and -close.png (test tavern through e2e/tools/furn-room.mjs).
 
 ## Still to do, worst first
 1. Realm block colours (realm/realmLooks.ts BASE_COLORS: grass, dirt, stone; sand and water when WG lands) against the WG2 trees: not touched, needs a look together with the tree sheet.
-2. Room block textures were changed but only brick, clay and hay were seen in game; dirt, planks, stone, soil need a look (e2e/_block-room.mjs places them, the camera does not frame them yet).
+2. Room block textures were changed but only brick, clay and hay were seen in game; dirt, planks, stone, soil need a look (e2e/tools/block-room.mjs places them, the camera does not frame them yet).
 3. Wall pieces of round 2 are not seen in game yet (the test script could not place wall items).
 4. bonbon_shelf 2744 triangles. renown_gilded_cask reads dark at night away from a light.
 5. Pieces never rebuilt: the older home / hotel / outdoor builds not in rounds 1 to 3 (see the audit sheet), lollipop_lamp, jelly_settle, glazed_table (already puffy), vault_chest, gold_stack.
@@ -56,5 +56,5 @@ DONE:
 - bonbon_shelf 2744 -> 2064 triangles (under the 2500 budget).
 OPEN:
 1. Giant tree crown gold vs green: OWNER question, untouched (LEAF.giant).
-2. Seen only in the dev gallery: the 8 wall pieces are not seen on a real wall in game (e2e/_furn-room.mjs still cannot place wall items); gen 2 terrain colours not seen in a gen 2 realm.
+2. Seen only in the dev gallery: the 8 wall pieces are not seen on a real wall in game (e2e/tools/furn-room.mjs still cannot place wall items); gen 2 terrain colours not seen in a gen 2 realm.
 3. Still old builds: stone_fireplace, brick_pillar, window_curtains, jelly_settle, sweetheart_settle, glazed_table, table_for_two, swirl_rug, rugs, runners, coins / gold_stack / vault_chest (rebuilt in R3 gold.ts, check), claw_cabinet, shop_rug, thatch_rug. renown_gilded_cask still reads dark at night away from a light.
