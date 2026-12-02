@@ -58,6 +58,7 @@ import { RoomView3d } from './room/roomView.ts';
 import { runTitle3d } from './title/title3d.ts';
 import { registerShapeWorld, registerWorld } from './world.ts';
 import { squareEnabled } from './square/squareFlag.ts';
+import { setupNameplates3d } from './people/nameplateWire3d.ts';
 import { buildSquareWorld } from './square/squareWorld3d.ts';
 
 /** The open game, for the start-error path. */
@@ -240,7 +241,15 @@ async function start(): Promise<void> {
   realmRef = realm;
   // THE LIVING TAVERN SOUND (game/soundWire3d.ts): night for birds / crickets, the realm block under the feet for footsteps.
   setupSoundWire3d({ night: () => stage.night, blockUnderFeet: () => realm.blockUnderFeet() });
-  const rows = addSettingsRows3d({ menu: hud.menu, storage: storage3d, toast, particles, welcome, letter, worldMode, modes, releaseStick: () => input.stick.release(), snapNow: () => rig.snapNow() });
+  // ST3-3 NAMEPLATES: depth-tested plates over named people (people/nameplateWire3d.ts); the own avatar never has one.
+  const names = setupNameplates3d({
+    scene: stage.scene, camera: rig.camera, api, storage: storage3d, roomId: () => view.room.id,
+    own: () => ({ x: me.c.root.position.x, z: me.c.root.position.z }),
+    away: () => mine.active || crypt.active || realm.active,
+    viewH: () => stage.canvas.clientHeight || innerHeight,
+  });
+  chatBus.on((l) => { if (l.who) names.plates.noteSaid(l.who, performance.now()); });
+  const rows = addSettingsRows3d({ names, menu: hud.menu, storage: storage3d, toast, particles, welcome, letter, worldMode, modes, releaseStick: () => input.stick.release(), snapNow: () => rig.snapNow() });
   resumeRun3d(api, runs);
   /** The run that owns the screen and the input (the mine, the crypt or the realm), or null in a room. */
   const runOn = () => (mine.active ? mine : crypt.active ? crypt : realm.active ? realm : null);
@@ -329,7 +338,7 @@ async function start(): Promise<void> {
   startFrameLoop3d({
     api, stage, rig, view, me, panels, first, input, stats, mine, crypt, realm, places, build, blocks, particles, roomDrops, usables, cat, popups, emotes,
     controls: modes.controls,
-    ticks: [(now) => progress?.tick(now), () => rotate.tick(), runs.doorTick],
+    ticks: [(now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick],
   });
 }
 
