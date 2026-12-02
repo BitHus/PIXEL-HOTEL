@@ -39,6 +39,7 @@
   border: 0;
   background: none;
   cursor: pointer;
+  pointer-events: auto; /* #ui is pointer-events:none: without this a real tap fell through to the game (tester 3 Dec B HIGH) */
   display: none;
   flex-direction: column;
   align-items: center;
