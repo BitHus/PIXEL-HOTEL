@@ -14510,3 +14510,6 @@ shaftHouse3d.ts builds roof parts (slabs, ridge, gables, king posts, hoist wheel
 ## TRY NEXT GP3-1 (coder 3 Dec; docs/RESEARCH-GAMEPLAY-3DEC.md; no SAVE bump)
 - shared/src/tryNext.ts: tryNext(facts) -> up to TRY_NEXT_COUNT 3 goals, one per loop (commission, brew, cook, quest, plant, book, gear), ranked by remaining effort, bar-ending loops get TRY_NEXT_BAR_BONUS 0.15 (OWNER OPEN), tie-break by fixed loop order. Pure, `now` passed in.
 - client/src/three/game/tryNext3d.ts (+ .css): Menu tile 'Try next' (hudIcons tryNext, gameMenu3d ORDER), Lantern Dark panel 'trynext' with title, one-line why and Go (commissions panel, quests/book/workshop panel, travel map for plants, a toast for brew/stove). No HUD button.
+
+## FURNITURE R5 + SH13 FEAST TABLES (artist 3 Dec; no SAVE bump)
+client/src/three/models/chunky5.ts (CHUNKY5_MODELS + CHUNKY5_SURFACES, spread in models.ts after chunky4). Rugs are rb slabs <= 0.08 high, never disc() (it stands up for wall faces; use cy). Feast set: shared/data/furniture/feast.json registered in shared/src/furniture.ts (feast_long_table 4 x 1 surface, feast_long_bench 4 x 1 with 4 seats at dx -48/-16/16/48, dy -16). Look in the real tavern: node e2e/_r5-room.mjs <prefix> (vite on 5391); wall items are placed by scanning y with placeItem until accepted.
