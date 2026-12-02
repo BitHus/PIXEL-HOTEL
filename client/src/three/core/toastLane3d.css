@@ -1,0 +1,24 @@
+/* TOAST LANE (RESEARCH-DEEP-UI EUI8, FIXLIST UI PASS 1 Dec item 1). Phone, a panel open: the toast sits just above the hotbar (game/progress3d.css) and
+   the panels end ABOVE it by the toast's own height (ui/toast.ts writes --toast-lane-h on #ui while a toast shows; the three max-height rules in
+   hud3d.css subtract --toast-lane). No toast covers a panel, a drawer or its buttons. The persistent action toast (rank-up "Collect") is a CHIP:
+   one line, the button beside it, no taller than a touch row. Desktop toasts sit under the top bar and need no lane. */
+@media (max-width: 680px) {
+  #ui.toast-lane:has(.panel:not([hidden]):not(.panel-leaving)) {
+    --toast-lane: var(--toast-lane-h, 0px);
+  }
+  /* The bag is a bottom sheet: it lifts by the lane instead of growing under the toast. */
+  #ui.toast-lane:has(.panel:not([hidden]):not(.panel-leaving)) .panel.bag {
+    bottom: calc(var(--bottom-clear) + var(--toast-lane));
+    max-height: calc(100dvh - var(--edge) - var(--info-h) - 6px - env(safe-area-inset-top) - var(--bottom-clear) - var(--toast-lane));
+  }
+  #ui:has(.panel:not([hidden]):not(.panel-leaving)) .toast.toast.ui-hud.toast-chip:not([hidden]) {
+    padding: 2px 6px 2px 8px;
+    max-height: 48px;
+  }
+  #ui:has(.panel:not([hidden]):not(.panel-leaving)) .toast.toast.ui-hud.toast-chip .toast-text {
+    -webkit-line-clamp: 1;
+    line-clamp: 1;
+    font-size: 12px;
+    line-height: 16px;
+  }
+}

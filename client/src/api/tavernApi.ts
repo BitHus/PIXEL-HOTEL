@@ -55,6 +55,8 @@ import {
   claimRank,
   activeCravings,
   commissionBoard,
+  awaySummary,
+  type AwaySummary,
   cravingBoard,
   cravingsOpen,
   CRAVING_FROM_RANK,
@@ -296,6 +298,11 @@ export const tavernApi = {
   /** K1 slice 6: the cravings chalkboard (cravings.ts, weeks from Monday 00:00 UTC). */
   async getCravings(h: LocalGameAPI): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }> {
     return { open: cravingsOpen(h.state.tavern.renown), fromRank: CRAVING_FROM_RANK, weeks: cravingBoard(h.now()) };
+  },
+
+  /** WELCOME BACK CARD: what happened since lastSeenMs (awaySummary.ts, read only). */
+  async getAwaySummary(h: LocalGameAPI, lastSeenMs: number, tzOffsetMin: number): Promise<AwaySummary> {
+    return awaySummary(h.state, lastSeenMs, h.now(), tzOffsetMin);
   },
 
   /** F1 THE TAVERN CLAW: today's pile (laid out first, saved) and tries (claw.ts). */

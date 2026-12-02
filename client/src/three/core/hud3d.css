@@ -168,14 +168,14 @@
 /* Panels start under the top bar on every screen (they never cover it) and end above the hotbar. */
 #ui .panel:not(.bag) {
   top: max(calc(var(--hud3d-top-h) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px));
-  max-height: calc(100dvh - max(calc(var(--hud3d-top-h) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px)) - var(--bottom-clear));
+  max-height: calc(100dvh - max(calc(var(--hud3d-top-h) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px)) - var(--bottom-clear) - var(--toast-lane, 0px));
 }
 
 /* A wider screen: the bag is a side panel too, so it starts under the top bar (it covered the OPEN sign and the gem pill). */
 @media (min-width: 681px) {
   #ui .panel.bag {
     top: max(calc(var(--hud3d-top-h) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px));
-    max-height: calc(100dvh - max(calc(var(--hud3d-top-h) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px)) - var(--bottom-clear));
+    max-height: calc(100dvh - max(calc(var(--hud3d-top-h) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px)) - var(--bottom-clear) - var(--toast-lane, 0px));
   }
 }
 
@@ -185,7 +185,7 @@
 @media (max-width: 680px) {
   #ui.g2-on .panel:not(.bag) {
     top: max(calc(var(--hud3d-top-h) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px), calc(var(--hud3d-top-h) + 4px + 48px + 6px + env(safe-area-inset-top)));
-    max-height: calc(100dvh - max(calc(var(--hud3d-top-h) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px), calc(var(--hud3d-top-h) + 4px + 48px + 6px + env(safe-area-inset-top))) - var(--bottom-clear));
+    max-height: calc(100dvh - max(calc(var(--hud3d-top-h) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px), calc(var(--hud3d-top-h) + 4px + 48px + 6px + env(safe-area-inset-top))) - var(--bottom-clear) - var(--toast-lane, 0px));
   }
 }
 

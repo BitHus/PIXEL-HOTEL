@@ -16,6 +16,7 @@ import type { NightCard, NightRefusal } from './tavernNight.ts';
 import type { RenownView } from './renown.ts';
 import type { CommissionBoard, CommissionRefusal } from './commissions.ts';
 import type { WeekCravings } from './cravings.ts';
+import type { AwaySummary } from './awaySummary.ts';
 import type { ClawAim, ClawOutcome, ClawRefusal, ClawView } from './claw.ts';
 import type { DropProblem, RoomDrop } from './roomDrops.ts';
 import type { ActiveEmote } from './emotes.ts';
@@ -494,6 +495,8 @@ export interface GameAPI extends RealmGameAPI {
   handInAllCommissions(tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[] }>;
   /** K1 slice 6: the cravings chalkboard: this week and the next two (shown from renown rank 2; open = the pay counts). */
   getCravings(): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }>;
+  /** WELCOME BACK CARD (awaySummary.ts): what happened since the game was last open (the device keeps lastSeenMs); show = a gap of AWAY_MIN_GAP_MS or more and something to say. Read only. */
+  getAwaySummary(lastSeenMs: number, tzOffsetMin: number): Promise<AwaySummary>;
   /** F1 THE TAVERN CLAW: today's visible prize pile, free tries and tavern tokens (lays out today's pile first, saved). */
   getClaw(tzOffsetMin: number): Promise<ClawView>;
   /** F1: one try at aim (x, z in case cells): a free try first, then a token; the outcome is pure skill (claw.ts clawGrab). A won prize goes to the bag (ledger 'claw'). */

@@ -1,0 +1,33 @@
+/* WELCOME BACK CARD (game/welcomeBack3d.ts): a centred Lantern Dark card, never over the top bar or the hotbar; lines are 44 px rows. */
+#ui .welcome-back {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(340px, calc(100vw - 32px));
+  max-height: calc(100dvh - 200px);
+  overflow-y: auto;
+  z-index: 36;
+  padding: 10px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#ui .welcome-back[hidden] { display: none; }
+#ui .welcome-back .welcome-lines { display: flex; flex-direction: column; gap: 6px; }
+#ui .welcome-back .welcome-line {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  padding: 6px 10px;
+  font: inherit;
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 17px;
+  text-align: left;
+  color: var(--ui-text, #f4e9d0);
+  background: var(--ui-cell, #262b44);
+  box-shadow: inset 0 1px 0 var(--ui-lit, #3a4466);
+}
+#ui .welcome-back .welcome-go { cursor: pointer; border: 0; box-shadow: inset 0 1px 0 var(--ui-lit, #3a4466), 0 0 0 1px var(--ui-accent, #fee761); }
+#ui .welcome-back .welcome-ok { min-height: 44px; align-self: stretch; }

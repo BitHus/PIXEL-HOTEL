@@ -107,6 +107,7 @@ export * from './renown.ts';
 export * from './commissions.ts';
 export * from './claw.ts';
 export * from './cravings.ts';
+export * from './awaySummary.ts';
 export * from './brewing.ts';
 export * from './machineState.ts';
 export * from './menuEdit.ts';

@@ -14,6 +14,7 @@ import { HUD_ICON, type HudIcon } from './hudIcons.ts';
 import { LONG_PRESS_MS } from '@pixel-hotel/shared';
 import { clockText } from '../tavern/nightText.ts';
 import './hud3d.css';
+import './toastLane3d.css';
 
 export interface HudHooks {
   toggleNight(): void;
