@@ -310,7 +310,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
 
   // ---------- The mine and the forge (step 9c) ----------
 
-  async mineStart(): Promise<DungeonRun | null> { return dungeonApi.mineStart(this); }
+  async mineStart(depth?: number): Promise<DungeonRun | null> { return dungeonApi.mineStart(this, depth); }
   async smelt(bar: BarId): Promise<GainList | null> { return dungeonApi.smelt(this, bar); }
   async forge(piece: GearId): Promise<GainList | null> { return dungeonApi.forge(this, piece); }
 

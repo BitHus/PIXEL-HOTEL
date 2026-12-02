@@ -39,7 +39,7 @@ TAVERN hooks (own slices later): 3.6 METALWORKS (coal finally used: copper tanka
 1. RULES (shared only, MINE_CAVES false): caveGen + mineGen exports, node weights, mineStep map.cols + ladder_found + broken + runLadderHint, newCaveRun, deeper dispatch, caveSim baseline. Tests caveGen.test (same seed same floor; one piece; ladder under a non-hard rock, reachable; no node on spawn/tunnels; depth-1 3 ore within 4; ore share rises with depth over 50 seeds; no rares in the spawn cave; enemies/cave-ins away from spawn) + mineStep.test (exit only after the ladder rock; hint after N nodes / pity / all enemies dead; Blaster never eats the ladder silently).
 2. 3D CAVE LOOK (client only, debug toggle starts newCaveRun): mineLayout helpers + tests, mineMap3d cave mode, ladder reveal, HUD arrow, zoom; shots docs/art-sheets/mine-caves.png, 0 console errors.
 3. SWITCH ON + FIRST VISIT + BALANCE: MINE_CAVES true, xp rocks + xpFor, retireDigRun on load (+ test with a saved dig run), balance numbers from caveSim with the gates, CLAUDE.md 10c + NOTES MINE CAVES + NEWS, guide mine step text.
-4. LIFT (3.5): SAVE bump + migration test, Player.mineDeepest, startMine depth 1/4/7 when reached, entry choice in 3D.
+4. LIFT (3.5) DONE 2 Dec (SAVE 53): SAVE bump + migration test, Player.mineDeepest, startMine depth 1/4/7 when reached, entry choice in 3D.
 Later: 3.6 metalworks, 3.7 supper, old rock mine + generateDigMine cleanup, mine mobs M6.
 MUST NOT CHANGE: crypt generation/step/combat numbers, the mine death rule (carried out, half of each ore lost), Rope up, run bag slots, ground-drop magnet, skill node ids, ledger reason mine_bank, DUNGEON_TICK_MS, the crypt 3D.
 

@@ -423,6 +423,14 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
     const name = typeof state.player.name === 'string' ? state.player.name : '';
     return { ...state, realm: newRealm(realmSeedFrom(id, name)) };
   },
+  // 52 -> 53 (MINE LIFT, docs/PLAN-MINE-CAVES.md slice 4): Player.mineDeepest = the deepest mine depth reached. Old saves never recorded it:
+  // veterans (10 or more mine visits) get depth 4 on the lift, everyone else 1 (manager decision 1 Dec).
+  52: (state) => {
+    if (!isObject(state) || !isObject(state.player)) return state;
+    if (typeof state.player.mineDeepest === 'number') return state;
+    const visits = typeof state.player.mineVisits === 'number' ? state.player.mineVisits : 0;
+    return { ...state, player: { ...state.player, mineDeepest: visits >= 10 ? 4 : 1 } };
+  },
   // 45 -> 46 (ROOM DROPS, owner 30 Nov): rooms keep ground items (Room.drops, roomDrops.ts). Every room starts with none.
   45: (state) => {
     if (!isObject(state) || !Array.isArray(state.rooms)) return state;

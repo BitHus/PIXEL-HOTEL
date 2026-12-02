@@ -118,6 +118,8 @@ export const ROPE_UP_MS = 3000;
 /** Kill switch: startMine starts a cave run only while this is true (on since slice 3; false = the old dig mine). Named _ENABLED because the cave TYPE
  *  list (mineCaves.ts) already exports MINE_CAVES from the package. */
 export const MINE_CAVES_ENABLED = true;
+/** MINE LIFT (slice 4, SAVE 53): the free start depths a visit may begin at, once that depth was REACHED (Player.mineDeepest). */
+export const MINE_LIFT_DEPTHS: readonly number[] = [1, 4, 7];
 /** The balance gate (docs/PLAN-MINE-CAVES.md R1): cave ore per focused hour stays within this share of the old dig mine's (caveSim). */
 export const CAVE_ORE_BAND = 0.15;
 /** A cave floor's size in blocks. */

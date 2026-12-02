@@ -601,8 +601,9 @@ export interface GameAPI extends RealmGameAPI {
   claimQuest(claimId: string, tzOffsetMin: number): Promise<{ gems: number } | null>;
   // ---------- Step 9c: the mine and the forge ----------
   /** Starts a mine visit (free; from player level 3). Null if locked or a run is already going.
-   *  The visit runs through getRun / dungeonInput / dungeonAdvance like a dungeon run. */
-  mineStart(): Promise<DungeonRun | null>;
+   *  The visit runs through getRun / dungeonInput / dungeonAdvance like a dungeon run.
+   *  MINE LIFT (SAVE 53): `depth` 1 (default) or a reached lift depth (liftDepths(player)); free. */
+  mineStart(depth?: number): Promise<DungeonRun | null>;
   /** Smelts one bar (3 ore + the fee). Null without the ore or the gold. */
   smelt(bar: BarId): Promise<GainList | null>;
   /** Makes the next gear piece at the forge (it replaces the one before). Null if it cannot. */

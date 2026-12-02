@@ -7,11 +7,12 @@
 // and turn. The exit choice and the result use the 2D run screens. No rule here: the run is only drawn and fed inputs.
 import * as THREE from 'three';
 import {
-  ATTACK_AUTO_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_CAVES_ENABLED, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, runLadderHint, steerCellChange,
+  ATTACK_AUTO_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_CAVES_ENABLED, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, liftDepths, runLadderHint, steerCellChange,
   type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type RunResult, type RunUpdate,
 } from '@pixel-hotel/shared';
 import { FogMemory } from '../../dungeon/fog.ts';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
+import { liftPicker } from './mineLift3d.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import { flashScreen, showExitChoice, showResume, showRunResult } from '../../ui/runScreens.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -231,6 +232,7 @@ export function setupMine3d(h: Mine3dHooks) {
     if (wantZoom !== appliedZoom) rig.zoomBy(wantZoom / appliedZoom);
     appliedZoom = wantZoom;
     hud.show(true);
+    void api.getPlayer().then((p) => hud.deepest(p.mineDeepest ?? 1));
     fight.show(true);
     h.entered?.();
     hud.refresh(r);
@@ -478,8 +480,11 @@ export function setupMine3d(h: Mine3dHooks) {
       const detail = MINE_CAVES_ENABLED || caveMineDebug() // MINE CAVES slice 3: caves are the mine now
         ? 'Free. Break rocks for ore. The ladder down hides under one of them: look for the glint, and follow the arrow if you are lost. Mind the cracking floor, and Rope up any time to climb out with everything.'
         : 'Free. Dig through the rock with your pickaxe: tap a block, or hold to keep digging. Find the glowing portal to go deeper, mind the cracking floor, and Rope up any time to climb out with everything.';
-      if (!(await confirmBuy(h.ui, { name: 'The mine', detail, price: null, yes: 'Enter' }))) return;
-      const r = await api.mineStart();
+      // MINE LIFT (slice 4): a free start at depth 4 or 7 once reached; "Deepest: N" always.
+      const deepest = p.mineDeepest ?? 1;
+      const lift = liftPicker(liftDepths(p), deepest);
+      if (!(await confirmBuy(h.ui, { name: 'The mine', detail, price: null, yes: 'Enter', extra: lift.el }))) return;
+      const r = await api.mineStart(lift.depth());
       if (!r) return toast('The mine cannot be entered now.');
       await enter(r, false);
     },

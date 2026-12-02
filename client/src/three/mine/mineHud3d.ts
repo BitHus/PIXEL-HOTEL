@@ -10,6 +10,8 @@ import { dockRunButtons, emptyRunButtons, oneRunMoney } from '../core/runCorner3
 export interface MineHud3d {
   show(on: boolean): void;
   refresh(run: DungeonRun): void;
+  /** MINE LIFT: the deepest depth ever reached (Player.mineDeepest), shown next to the depth. */
+  deepest(n: number): void;
   /** The portal arrow: hint (null = none), the screen point of the avatar and of the portal (CSS px). */
   arrow(hint: PortalHint | null, from: { x: number; y: number }, to: { x: number; y: number }, t: number): void;
   /** Rope progress 0..1 (null = not roping). */
@@ -44,6 +46,11 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   const emptyHints = h.say ? emptyRunButtons(corner, h.say) : null;
   ui.append(top, arrow);
   top.hidden = true;
+  let deepestEver = 1;
+  let shownFloor = 1;
+  const depthText = (): void => {
+    depth.textContent = `Mine depth ${shownFloor} · Deepest: ${Math.max(deepestEver, shownFloor)}`;
+  };
 
   return {
     show(on) {
@@ -54,7 +61,8 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     },
     refresh(run) {
       const p = run.player;
-      depth.textContent = `Mine depth ${run.floor}`;
+      shownFloor = run.floor;
+      depthText();
       arrow.title = run.dig?.cave ? 'The ladder down is this way' : 'The portal is this way';
       hpFill.style.width = `${Math.max(0, Math.min(1, p.hp / p.maxHp)) * 100}%`;
       hpBar.classList.toggle('low', p.hp <= p.maxHp * 0.3);
@@ -62,6 +70,10 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
       bar.refresh(run);
       money(run);
       emptyHints?.(run);
+    },
+    deepest(n) {
+      deepestEver = n;
+      depthText();
     },
     arrow(hint, from, to, t) {
       const onScreen = to.x > 24 && to.y > 60 && to.x < innerWidth - 24 && to.y < innerHeight - 90;
