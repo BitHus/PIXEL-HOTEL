@@ -1,0 +1,78 @@
+// GP3-1 TRY NEXT (3D): a Menu tile (no HUD button, owner rule) opens a small card with the 3 nearest unfinished goals from different
+// loops. Every goal has a one-line why and a Go button: it opens the right panel, or says where to tap when the thing stands in the
+// tavern. The ranking is shared/src/tryNext.ts (pure); this file only reads the GameAPI views and draws.
+import { bookFacts, gearFacts, tryNext, type GameAPI, type TryNextGoal } from '@pixel-hotel/shared';
+import { el } from '../../ui/dom.ts';
+import { panelShell } from '../../ui/panelShell.ts';
+import type { Panels } from '../../ui/panels.ts';
+import type { Toast } from '../../ui/toast.ts';
+import type { HudIcon } from '../core/hudIcons.ts';
+import './tryNext3d.css';
+
+export interface TryNext3dHooks {
+  api: GameAPI;
+  ui: HTMLElement;
+  panels: Panels;
+  toast: Toast;
+  addToMenu(icon: HudIcon, label: string, title: string, on: () => void): HTMLButtonElement;
+  /** Opens the tavern's commission board. */
+  openCommissions(): void;
+}
+
+export function setupTryNext3d(h: TryNext3dHooks) {
+  const { api, panels, toast } = h;
+  const shell = panelShell(h.ui, 'trynext-panel', 'Try next');
+  const intro = el('div', 'catalog-sub', 'Three things you could do right now. No rush: pick the one that feels good.');
+  const list = el('div', 'tn-list');
+  shell.body.append(intro, list);
+  panels.add('trynext', shell.el);
+  h.addToMenu('tryNext', 'Try next', 'Try next: three things you could do now', () => open());
+
+  const go = (g: TryNextGoal): void => {
+    if (g.go === 'commissions') h.openCommissions();
+    else if (g.go === 'tavern') {
+      panels.close();
+      toast(g.loop === 'brew' ? 'Tap your brewing barrel in the tavern.' : 'Tap your stove in the tavern.');
+    } else if (g.go === 'travel') {
+      panels.show('travel');
+      toast('Your plants wait in the farm: pick it on the map.');
+    } else panels.show(g.go);
+  };
+
+  async function refresh(): Promise<void> {
+    const tz = new Date().getTimezoneOffset();
+    const [p, inv, t, farm, board, quests] = await Promise.all([api.getPlayer(), api.getInventory(), api.getTavern(), api.getFarm(), api.getCommissionBoard(tz), api.getQuestBoard(tz)]);
+    const goals = tryNext({
+      now: t.at,
+      commissions: board,
+      brews: t.brews,
+      cooks: t.cooks,
+      farm,
+      quests: [...quests.daily, ...(quests.event?.rows ?? [])],
+      book: bookFacts(p),
+      gear: gearFacts(p.gear, inv.materials as Record<string, number | undefined>),
+    });
+    if (goals.length === 0) {
+      list.replaceChildren(el('div', 'catalog-sub', 'Nothing waits right now. Explore, plant a seed or pour a drink: the next goal shows up here.'));
+      return;
+    }
+    list.replaceChildren(
+      ...goals.map((g) => {
+        const row = el('div', 'tn-row');
+        const text = el('div', 'tn-text');
+        text.append(el('div', 'tn-title', g.title), el('div', 'tn-why', g.why));
+        const b = el('button', 'btn small tn-go', 'Go');
+        b.type = 'button';
+        b.setAttribute('aria-label', `Go: ${g.title}`);
+        b.addEventListener('click', () => go(g));
+        row.append(text, b);
+        return row;
+      }),
+    );
+  }
+
+  function open(): void {
+    void refresh().then(() => panels.show('trynext'));
+  }
+  return { open, refresh };
+}

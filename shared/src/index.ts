@@ -113,6 +113,7 @@ export * from './queue.ts';
 export * from './tripLine.ts';
 export * from './renown.ts';
 export * from './commissions.ts';
+export * from './tryNext.ts';
 export * from './claw.ts';
 export * from './cravings.ts';
 export * from './regulars.ts';

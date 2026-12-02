@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import { bookFacts, gearFacts, tryNext, type TryNextFacts } from './tryNext.ts';
+
+const base: TryNextFacts = { now: 1000, commissions: null, brews: [], cooks: [], farm: null, quests: [], book: [], gear: [] };
+
+describe('tryNext', () => {
+  it('is empty when nothing is open', () => {
+    expect(tryNext(base)).toEqual([]);
+  });
+
+  it('takes one goal per loop and at most 3', () => {
+    const f: TryNextFacts = {
+      ...base,
+      commissions: { open: true, cards: [{ item: 'turnip', qty: 2, have: 2, filled: false, refusal: null }, { item: 'potato', qty: 1, have: 1, filled: false, refusal: null }] },
+      brews: [{ readyAt: 500 }, { readyAt: 900 }],
+      cooks: [{ readyAt: 100 }],
+      farm: { ripe: 4, growing: 0 },
+    };
+    const g = tryNext(f);
+    expect(g).toHaveLength(3);
+    expect(new Set(g.map((x) => x.loop)).size).toBe(3);
+  });
+
+  it('puts bar goals first and a far-off cook last', () => {
+    const f: TryNextFacts = { ...base, brews: [{ readyAt: 0 }], farm: { ripe: 1, growing: 0 }, quests: [{ text: 'x', progress: 1, target: 1, claimed: false, ready: true }], cooks: [{ readyAt: 99_999_999 }] };
+    const g = tryNext(f);
+    expect(g[0]!.loop).toBe('brew');
+    expect(g.map((x) => x.loop)).not.toContain('cook');
+  });
+
+  it('uses the time passed in for brews', () => {
+    const f = { ...base, brews: [{ readyAt: 5000 }] };
+    expect(tryNext({ ...f, now: 4000 })[0]!.score).toBeGreaterThan(0);
+    expect(tryNext({ ...f, now: 5000 })[0]!.score).toBe(0);
+  });
+
+  it('ignores a closed board and claimed quests', () => {
+    const f: TryNextFacts = { ...base, commissions: { open: false, cards: [{ item: 'turnip', qty: 1, have: 1, filled: false, refusal: null }] }, quests: [{ text: 'x', progress: 1, target: 1, claimed: true, ready: false }] };
+    expect(tryNext(f)).toEqual([]);
+  });
+
+  it('says how far a commission is when not fillable', () => {
+    const g = tryNext({ ...base, commissions: { open: true, cards: [{ item: 'turnip', qty: 2, have: 1, filled: false, refusal: 'short' }] } });
+    expect(g[0]!.title).toBe('Fill a request');
+    expect(g[0]!.go).toBe('commissions');
+  });
+
+  it('is deterministic', () => {
+    const f: TryNextFacts = { ...base, farm: { ripe: 2, growing: 1 }, book: [{ tab: 'fish', name: 'Fish', found: 1, total: 10, nextPercent: 25 }] };
+    expect(tryNext(f)).toEqual(tryNext(f));
+  });
+
+  it('builds book and tool facts', () => {
+    const b = bookFacts({ seen: {}, bookRewards: [] });
+    expect(b.length).toBeGreaterThan(0);
+    expect(b[0]!.nextPercent).not.toBeNull();
+    for (const g of gearFacts([], {})) expect(g.missing).toBe(g.total);
+  });
+});
