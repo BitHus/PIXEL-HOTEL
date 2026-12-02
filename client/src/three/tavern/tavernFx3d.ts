@@ -2,7 +2,9 @@
 // over one that is busy, and gems that pop up where a guest paid (ECON-1: guests pay gems).
 import * as THREE from 'three';
 import { audio3d } from '../audio/audio3d.ts';
-import { machineStates, type MachineState, type Point, type TavernView } from '@pixel-hotel/shared';
+import { machineStates, stashPieces, type MachineState, type Point, type TavernView } from '@pixel-hotel/shared';
+import { itemColor } from '../core/itemColor.ts';
+import { PRESETS, type Particles3d } from '../core/particles3d.ts';
 import { mat, U } from '../kit.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 
@@ -12,9 +14,15 @@ export class TavernFx3d {
   private readonly gem = new THREE.OctahedronGeometry(0.16, 0);
   private readonly coinGeo = new THREE.OctahedronGeometry(0.09, 0);
 
+  /** AF3: where steam rises (a cooking stove, a ready dish, a hatch with plates) and how often (puffs per second, before the Effects level). */
+  private steam = new Map<number, { x: number; y: number; z: number; rate: number; acc: number }>();
+  /** AF4: the tap being poured (its top, the drink colour, how full the mug is 0..1), or null. */
+  private pouring: { x: number; y: number; z: number; color: [number, number, number]; fill: number; acc: number } | null = null;
+
   constructor(
     private readonly scene: THREE.Scene,
     private readonly room: RoomView3d,
+    private readonly particles?: Particles3d,
   ) {}
 
   private shown = true;
@@ -23,6 +31,8 @@ export class TavernFx3d {
   clear(): void {
     for (const m of this.marks.values()) this.scene.remove(m.mesh);
     this.marks.clear();
+    this.steam.clear();
+    this.pouring = null;
   }
 
   /** Off while the player is in another room. */
@@ -52,6 +62,36 @@ export class TavernFx3d {
       this.scene.add(mesh);
       this.marks.set(uid, { mesh, state });
     }
+    this.findSteam(view, states);
+  }
+
+  /** AF3: a stove that cooks or holds a ready batch steams (ready more), a serving hatch with plates steams a little. */
+  private findSteam(view: TavernView, states: Map<number, MachineState>): void {
+    const out: typeof this.steam = new Map();
+    // The puff counters carry over (this runs more than once a second; a reset would starve the emitter).
+    const add = (uid: number, top: THREE.Vector3, rate: number): void => void out.set(uid, { x: top.x, y: top.y + 0.05, z: top.z, rate, acc: this.steam.get(uid)?.acc ?? 0 });
+    for (const item of this.room.items) {
+      if (item.typeId !== 'stove') continue;
+      const st = states.get(item.uid);
+      const top = st ? this.room.topOf(item.uid) : null;
+      if (top) add(item.uid, top.setY(Math.min(top.y, 1.2)), st === 'ready' ? PRESETS.steam.count : PRESETS.steam.count * 0.6);
+    }
+    for (const piece of stashPieces(this.room.items, view.roomId)) {
+      if (!view.stash.some((s) => s.pieceUid === piece.uid && s.plates > 0)) continue;
+      const top = this.room.topOf(piece.uid);
+      if (top) add(piece.uid, top, PRESETS.steam.count * 0.45);
+    }
+    this.steam = out;
+  }
+
+  /** AF4: called every frame while a pour waits (fill 0..1, pressing = the tap is open): amber drips and foam at the stand. Null = none. */
+  pourAt(stand: { top: THREE.Vector3; drink: string; fill: number; pressing: boolean } | null): void {
+    if (!stand || !stand.pressing) {
+      this.pouring = null;
+      return;
+    }
+    const c = new THREE.Color(itemColor(stand.drink));
+    this.pouring = { x: stand.top.x, y: stand.top.y, z: stand.top.z, color: [Math.min(1, c.r * 1.2 + 0.1), Math.min(1, c.g * 1.2 + 0.1), Math.min(1, c.b * 1.2 + 0.05)], fill: stand.fill, acc: this.pouring?.acc ?? 0 };
   }
 
   /** A few cyan gems (the HUD gem colour) pop up at a table spot (world px): what a guest paid. */
@@ -66,6 +106,7 @@ export class TavernFx3d {
   }
 
   update(dt: number, t: number): void {
+    this.emit(dt);
     for (const { mesh, state } of this.marks.values()) {
       mesh.rotation.y = t * 2;
       mesh.position.y = (mesh.userData.baseY as number) + (state === 'ready' ? Math.sin(t * 4) * 0.1 : 0);
@@ -80,6 +121,30 @@ export class TavernFx3d {
       if (c.age > 0.9) {
         this.scene.remove(c.mesh);
         this.coins.splice(this.coins.indexOf(c), 1);
+      }
+    }
+  }
+
+  /** Steam and pour particles for this frame: rate x level, an accumulator keeps the odd puff (no allocation per frame beyond the pool). */
+  private emit(dt: number): void {
+    const pt = this.particles;
+    if (!pt || !this.shown) return;
+    const scale = pt.effects === 'full' ? 1 : 0.4;
+    for (const s of this.steam.values()) {
+      s.acc += s.rate * scale * dt;
+      while (s.acc >= 1) {
+        s.acc -= 1;
+        pt.one(PRESETS.steam, s.x, s.y, s.z);
+      }
+    }
+    const p = this.pouring;
+    if (p) {
+      p.acc += PRESETS.drip.count * scale * dt;
+      while (p.acc >= 1) {
+        p.acc -= 1;
+        // The stream falls from the spout onto the mug; foam rises once the mug is over half full.
+        pt.one(PRESETS.drip, p.x, p.y - 0.05, p.z + 0.12, p.color);
+        if (p.fill > 0.5) pt.one(PRESETS.foam, p.x, p.y - 0.42, p.z + 0.12);
       }
     }
   }

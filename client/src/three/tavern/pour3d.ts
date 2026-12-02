@@ -76,6 +76,10 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
     get waiting(): boolean {
       return waitFor !== null;
     },
+    /** AF4: what the pour looks like now (for the tap drips and foam): the stand, the drink, the fill 0..1 and whether the press is down. Null = no pour waits. */
+    get state(): { standUid: number; item: MaterialId; fill: number; pressing: boolean } | null {
+      return waitFor ? { standUid: waitFor.standUid, item: waitFor.item, fill: Math.min(1, fill / POUR_MAX_FILL), pressing: control.pressing } : null;
+    },
     get guestId(): number | null {
       return waitFor?.guestId ?? null;
     },

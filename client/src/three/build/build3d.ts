@@ -4,6 +4,7 @@
 // Pointer: while placing, a press on the ghost drags it (it follows the finger), a tap moves it there. In build mode a press on an item
 // drags it (moving it), a tap selects it (item menu), a tap on the floor moves the selected item there. Taps never walk in build mode.
 // Wall items aim at the back walls; when those are cut away the room turns to a view where they show (docs/PLAN-3D-BUILD.md risk 2).
+import { U } from '../kit.ts';
 import * as THREE from 'three';
 import { canPickUp, fitsRoomKind, getFurnitureType, nextInventoryUid, type FurnitureItem, type ItemsResult, type Point, type Room } from '@pixel-hotel/shared';
 import { createBuildMode } from '../../ui/buildMode.ts';
@@ -50,6 +51,8 @@ export interface Build3dHooks {
   pan(dx: number, dy: number): void;
   /** The screen rectangle the HUD leaves for the room (CSS px). */
   freeRect(): { x: number; y: number; w: number; h: number };
+  /** AF5: a piece was just placed from the bag (not moved): the world point (units) at its foot for a dust puff. Optional. */
+  placed?(foot: { x: number; z: number }): void;
 }
 
 export function setupBuild3d(h: Build3dHooks) {
@@ -89,7 +92,12 @@ export function setupBuild3d(h: Build3dHooks) {
     commit: async (s, snap) => {
       if (s.uid === null) return false;
       const at = { center: s.center, facing: s.facing, snap };
-      return apply(s.origin ? await api.moveItem(s.uid, at) : await api.placeItem(s.uid, at));
+      const ok = apply(s.origin ? await api.moveItem(s.uid, at) : await api.placeItem(s.uid, at));
+      if (ok && !s.origin) {
+        const c = view.centreOf(s.uid);
+        if (c) h.placed?.({ x: c.x / U, z: c.y / U });
+      }
+      return ok;
     },
     changed: () => {
       view.setHidden(placer.hiddenUids());

@@ -107,6 +107,10 @@ export class BarLooks3d {
       const fill = new THREE.Mesh(new THREE.BoxGeometry(0.1, h, 0.06), fillMat(drink));
       fill.position.set(x, 0.085 + h / 2, 0.175);
       g.add(fill);
+      // AF4: a cream foam cap on the amber level (it sinks with the mug count).
+      const foam = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 0.07), mat('cream'));
+      foam.position.set(x, 0.085 + h + 0.0125, 0.175);
+      g.add(foam);
     }
   }
 
