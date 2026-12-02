@@ -27,3 +27,4 @@
 - [Uniform icon style](uniform-icons-style.md): whole game uniform; one style-lock sheet, redo off-style icons (pickaxe, sword too) with Aseprite/PixelLab
 - [Follow recommendations](owner-follow-recommendations.md): all 30 questions in OWNER-DECISIONS decided = manager's AANRADER; owner may change later
 - [Style like the five](style-like-the-five.md): owner 1 Dec: style like the five games (STYLE-GUIDE-FIVE); stair photos = one staircase piece only
+- [Feel 1 Dec](owner-feel-1dec.md): not fun yet; rotate world on touch, one joystick rule, remove the light button, UI attention, many workers

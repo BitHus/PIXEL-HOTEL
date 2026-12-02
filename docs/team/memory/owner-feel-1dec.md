@@ -1,0 +1,10 @@
+---
+name: owner-feel-1dec
+description: Owner 1 Dec: not fun to play yet; world must rotate on touch; ONE consistent joystick; remove the light button in the top bar; use as many workers as wanted; UI deserves a lot of attention
+metadata:
+  type: feedback
+---
+Owner (1 Dec, phone, live build): 'I do not enjoy playing.' 'UI deserves a lot of attention.' Cannot rotate the world (touch camera was fixed by an older owner line: that is REVERSED, rotation on touch wanted). 'Sometimes a joystick, sometimes not, makes no sense' (auto orientation logic). 'The light button at the top is nonsense, remove it.' 'Use as many workers as you want.'
+
+**Why:** first impression and playability on the phone; the owner judges by feel.
+**How to apply:** one consistent touch model (stick always there, twist + buttons rotate), clean UI layers, no stray top-bar chips; many parallel workers, one tester loop; phone screenshots live in docs/art-sheets/ref/phone-1dec/.
