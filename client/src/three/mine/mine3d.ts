@@ -526,7 +526,7 @@ export function setupMine3d(h: Mine3dHooks) {
       }
       digWant = null;
       press = { kind: 'walk', cell: null, enemy: null, at, aimAt: at, via: null };
-      if (h.tapWalk?.() ?? true) steer(at);
+      steer(at);
       return true;
     },
     move(at: Screen): void {
@@ -541,7 +541,7 @@ export function setupMine3d(h: Mine3dHooks) {
           press.cell = cell;
           press.via = null;
         }
-      } else if (press.kind === 'walk' && (h.tapWalk?.() ?? true)) steer(at);
+      } else if (press.kind === 'walk') steer(at);
     },
     release(_at: Screen, tap: boolean): void {
       if (press?.kind === 'enemy' && tap && press.enemy !== null) input({ t: 'click_enemy', id: press.enemy });
