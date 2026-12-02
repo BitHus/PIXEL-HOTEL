@@ -1,6 +1,7 @@
 // 3D test: the building (floor, cut-away walls, decor) and the little island around it, from the shared room data.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { innDoorCells } from './room/doorCells.ts';
 import { BUILD_CELL, doorX, doorY, floorStyleAt, type PaletteName, rectInsideFloor, type Room, type RoomKind } from '@pixel-hotel/shared';
 import { ball, box, cyl, flame, hex, mat, U } from './kit.ts';
 import { barrel } from './models.ts';
@@ -41,17 +42,18 @@ function wallUppers(room: Room): THREE.Material[] {
   return [styleMaterial('wall', look)];
 }
 
-function wallPiece(p: THREE.Object3D, nx: number, nz: number, x: number, z: number, i: number, hasWindow: boolean, glass: THREE.Material, uppers: THREE.Material[], trim: PaletteName): void {
+function wallPiece(p: THREE.Object3D, nx: number, nz: number, x: number, z: number, i: number, hasWindow: boolean, glass: THREE.Material, uppers: THREE.Material[], trim: PaletteName, doorway = false): void {
   const group = new THREE.Group();
   group.position.set(x, 0, z);
   group.rotation.y = Math.atan2(-nx, -nz);
   // Local +z points into the room. The upper part is a plain box: its faces carry the style texture (32 px per cell).
   box(group, 1.02, 0.75, 0.2, trim, 0, 0, -0.1, 0);
   box(group, 1.02, WALL_H - 0.75, 0.18, uppers[i % uppers.length]!, 0, 0.75, -0.1, 0);
-  box(group, 1.04, 0.1, 0.26, 'oak', 0, 0.74, -0.08);
+  // DOOR GLITCH (2 Dec): behind an Inn door the rail, pilaster and window stuck out through the door's planks (lit glass in the gaps).
+  if (!doorway) box(group, 1.04, 0.1, 0.26, 'oak', 0, 0.74, -0.08);
   box(group, 1.04, 0.14, 0.28, trim, 0, WALL_H - 0.12, -0.08);
-  if (i % 3 === 0) box(group, 0.16, WALL_H, 0.26, trim, -0.5, 0, -0.08);
-  if (hasWindow) {
+  if (i % 3 === 0 && !doorway) box(group, 0.16, WALL_H, 0.26, trim, -0.5, 0, -0.08);
+  if (hasWindow && !doorway) {
     box(group, 0.7, 0.78, 0.26, 'walnut', 0, 1.05, -0.08);
     box(group, 0.54, 0.62, 0.29, glass, 0, 1.13, -0.08, 0);
     box(group, 0.05, 0.64, 0.31, 'walnut', 0, 1.12, -0.08, 0);
@@ -119,6 +121,7 @@ export function buildWorld(room: Room): World {
   const doorCx = doorX(room) / U;
   const doorZ = doorY(room) / U;
   const uppers = wallUppers(room);
+  const doorCells = innDoorCells(room);
   const trim: PaletteName = cellar ? 'dusk' : 'walnut';
   // Walls that face the same way lower together (cutaway), so they share one merged group per direction.
   const dirs = new Map<string, Wall>();
@@ -148,7 +151,7 @@ export function buildWorld(room: Room): World {
         const x = c + 0.5 + dx * 0.5;
         const z = r + 0.5 + dz * 0.5;
         if (dz === 1 && Math.abs(r + 1 - doorZ) < 0.1 && Math.abs(c + 0.5 - doorCx) < 1) continue;
-        wallPiece(dirGroup(dx, dz), dx, dz, x, z, n, !cellar && n % 4 === 2, glass, uppers, trim);
+        wallPiece(dirGroup(dx, dz), dx, dz, x, z, n, !cellar && n % 4 === 2, glass, uppers, trim, dz === -1 && doorCells.has(`${c},${r}`));
         n++;
       }
     }

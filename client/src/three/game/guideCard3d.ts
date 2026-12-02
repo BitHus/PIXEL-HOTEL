@@ -9,6 +9,7 @@ import { el } from '../../ui/dom.ts';
 import { pixelIcon } from '../../ui/pixelIcons.ts';
 import type { MoveMode } from '../core/moveMode.ts';
 import { walkHint, walkLine } from './guideWalkText.ts';
+import { guideLaneBottom } from './guideLane3d.ts';
 import { HUD_ICON } from '../core/hudIcons.ts';
 import './guideCard3d.css';
 
@@ -105,8 +106,31 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     const visible = state.active && !state.legacyDone;
     card.hidden = !visible;
     ui.classList.toggle('g2-on', visible);
-    ui.style.setProperty('--ft-bottom', visible ? `${card.offsetTop + card.offsetHeight + 6}px` : '0px');
-    if (!visible) return;
+    if (!visible) {
+      syncLane();
+      return;
+    }
+    drawCard(state, picked);
+    // OWNER BUG 2 Dec ("opening Quests / First steps shifts everything down and it stays"): the lane was measured BEFORE the card
+    // took its new size, so it always held the previous size (fold on a panel open kept the unfolded height; panels, chat and
+    // toasts started that far down). Measure after the card is drawn; the ResizeObserver below catches later size changes.
+    syncLane();
+  }
+
+  /** Writes the guide lane (--ft-bottom: where panels, chat and toasts may start) from the card's CURRENT box. */
+  function syncLane(): void {
+    const v = guideLaneBottom(!card.hidden, card.offsetTop, card.offsetHeight);
+    if (ui.style.getPropertyValue('--ft-bottom') !== v) ui.style.setProperty('--ft-bottom', v);
+  }
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => syncLane()).observe(card);
+  // The hidden 2D first-steps card (ui/firstTenGuide.ts) can write 0px to the same #ui after us: while this card shows, it owns the lane.
+  if (typeof MutationObserver !== 'undefined') {
+    new MutationObserver(() => {
+      if (!card.hidden) syncLane();
+    }).observe(ui, { attributes: true, attributeFilter: ['style'] });
+  }
+
+  function drawCard(state: GuideV2State, picked: string | null): void {
     const phase = guideV2Phase(state);
     const cur = (picked ? guideV2Next(state, 99).find((n) => n.step.id === picked)?.step : null) ?? guideV2Forced(state) ?? guideV2Current(state) ?? guideV2Next(state, 1)[0]?.step ?? null;
     const bonus = openBonus(state);

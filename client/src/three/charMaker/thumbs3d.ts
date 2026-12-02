@@ -5,15 +5,9 @@ import type { AvatarLook } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { lookKey, lookOf } from '../people/look3d.ts';
 
-export type Crop = 'head' | 'body' | 'legs' | 'full';
+import { type Crop, cropFor } from './thumbCrops.ts';
 
-/** Centre height and view height (units) per crop. */
-const CROPS: Record<Crop, { y: number; h: number }> = {
-  head: { y: 1.18, h: 0.9 },
-  body: { y: 0.74, h: 0.95 },
-  legs: { y: 0.3, h: 0.8 },
-  full: { y: 0.78, h: 1.8 },
-};
+export type { Crop };
 const SIZE = 96;
 
 let r: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; camera: THREE.OrthographicCamera } | null = null;
@@ -48,7 +42,8 @@ export function thumbOf(look: AvatarLook, crop: Crop): string {
   c.update(1, 0);
   c.root.rotation.y = -0.45;
   scene.add(c.root);
-  const { y, h } = CROPS[crop];
+  // The crop follows the chosen figure (doll or the old body): fixed numbers cut the doll's face in half (owner bug 2 Dec).
+  const { y, h } = cropFor(crop);
   Object.assign(camera, { left: -h / 2, right: h / 2, top: h / 2, bottom: -h / 2 });
   camera.position.set(0, y + 0.6, 6);
   camera.lookAt(0, y, 0);

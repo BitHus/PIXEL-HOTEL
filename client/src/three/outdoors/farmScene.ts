@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { BUILD_CELL, doorX, doorY, isSoil, rectInsideFloor, type Room } from '@pixel-hotel/shared';
 import { hex, mat, pixelTexture, U } from '../kit.ts';
 import type { World } from '../world.ts';
+import { innDoorCells } from '../room/doorCells.ts';
 import { Fireflies, flowerMesh, Flyers, forest, hash2, instanced, islandAround, placeAt, ringSpots, tuftMesh } from './outdoorKit.ts';
 
 /** The tilled bed is this high above the grass (plants stand on blocks/blockLayout SOIL_TOP). */
@@ -129,6 +130,7 @@ export function buildFarmWorld(room: Room): World {
   const rails: THREE.Matrix4[] = [];
   const hedge: THREE.Matrix4[] = [];
   const hedgeTops: THREE.Matrix4[] = [];
+  const doorCells = innDoorCells(room);
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       if (!on(c, r)) continue;
@@ -137,6 +139,11 @@ export function buildFarmWorld(room: Room): World {
         const x = c + 0.5 + dx * 0.5;
         const z = r + 0.5 + dz * 0.5;
         if (dz === 1 && Math.abs(r + 1 - doorZ) < 0.1 && Math.abs(c + 0.5 - doorCx) < 1) continue;
+        if (dz === -1 && doorCells.has(`${c},${r}`)) {
+          // DOOR GLITCH (2 Dec): the hedge and its bushes poked through the garden door; behind a door it sits back, no bushes.
+          hedge.push(placeAt(x, 0.35, z - 0.3, 1.02, 0.7, 0.5));
+          continue;
+        }
         if (dz === -1) {
           hedge.push(placeAt(x, 0.35, z - 0.15, 1.02, 0.7, 0.5));
           hedgeTops.push(placeAt(x + (hash2(c, r, 21) - 0.5) * 0.3, 0.72, z - 0.15, 0.3 + hash2(c, r, 22) * 0.12));

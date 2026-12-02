@@ -369,3 +369,10 @@ NOT DONE / NEXT: R5 (barrel, crate, stall_table, shelf, display_case), R6 (kitch
 
 ## PAUSE NOTE (artist R9, 16 Nov)
 DONE: counter_up/counter_right, register (32x37), tap_stand (32x48, two levers, central nozzle), lamp (32x32), menu_board (40x46). NOT DONE: shop_rug (recolour rug.png: e43b44->3e8948, a22633->265c42, 265c42->a22633), mug_shelf, banner, bed/chair/table/plant/stove already have PNGs (not re-audited). Not looked at in game (no Playwright run, no npm run check).
+
+## PAUSE NOTE (ui, 2 Dec): STICK REDESIGN (owner: "that joystick on the left is randomly strange") stopped before any code (usage limit)
+- Cause found: core/stick3d.ts is a FLOATING stick: any touch in the left 40% (portrait: below 55% height) spawns the base under the thumb, also for a plain tap (a tap on a guest in the lower left becomes a stick tap that walks, never serves). That is the "random place" ring.
+- Chosen (not built): FIXED stick by default on touch (Growtopia / Pixel Worlds). New pure core/stickPad.ts: stickHome(w, h, safe, hotbarRect) (portrait above the hotbar + toast room, landscape bottom-left left of the hotbar), grab circle STICK_GRAB_R 76 around it (only that circle is the stick: everything else on the left acts), vec from the fixed centre (knob clamped to the rim, no dragBase), speed curve 0.45 -> 1 (smoothstep to m 0.75) applied in game/stickWalk3d.ts via me.c.speed = HOTEL_WALK_SPEED * f (restore on every stop / !inRoom; runs keep rule speed), 60 ms vector smoothing (release = instant zero), floating mode shows its base only after a move >= TAP_MOVE_PX or 120 ms.
+- Settings row 'Stick: Fixed / Floating / Off' (touch only; prefs.stickStyle in api/prefs.ts; Off = rooms behave as Move with Tap); first-session 'move' glyph via prefs.hintsSeen 'stick-move' (marked when first shown).
+- Anti-stuck: add window-level pointerup/pointercancel fallbacks for the held id (canvas has capture, synthetic tests do not).
+- Measure first: hotbar (.hotbar / .punch-toggle3d), toast bottom position on phone (no panel), guide chip, run discs at 360x780, 390x844, 780x360 (e2e/_runstick.mjs prints boxes).
