@@ -6,6 +6,8 @@ import {
   countInInventory, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, isBlockId, isMaterialId, isSeedId, rankOf,
   roomDropsHere, type GameAPI, type Inventory, type MaterialId, type Player, type Room,
 } from '@pixel-hotel/shared';
+import { browserStorage } from '../../api/saveStorage.ts';
+import { prefixedStorage } from '../core/storage3d.ts';
 import { askDrop } from '../../ui/dropDialog.ts';
 import { openItemCard } from '../../ui/itemCard.ts';
 import { attachItemTip, TIP_ATTR, tipItem } from '../../ui/itemTip.ts';
@@ -112,6 +114,9 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     ui: h.ui,
     hotbar: hotbar.el,
     bagButton,
+    storage: prefixedStorage(browserStorage()),
+    // SH2: the check = the block or seed in your hand, or the furniture slot you picked (spare clothes are never worn).
+    equipped: (id) => material === id || (material === null && selected !== null && inv.hotbar[selected] === id),
     canOpen: () => !hotbar.el.hidden && (h.canOpenDrawer?.() ?? true),
     changed: (open) => {
       if (open) panels.close();

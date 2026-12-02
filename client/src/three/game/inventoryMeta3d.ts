@@ -1,0 +1,120 @@
+// BAG EXTRAS, the pure part (SH2 slot badges, SH3 sort; NOTES SH2 SH3 SH10): what is NEW since the bag was last looked at, the hearts
+// (favourites), the sort modes and the device-storage shape. No DOM, no storage calls (the drawer reads and writes the JSON string).
+import type { Rank } from '@pixel-hotel/shared';
+import { INV_TABS, type InvEntry } from './inventoryModel3d.ts';
+
+export type SortMode = 'slot' | 'kind' | 'rank' | 'count' | 'newest';
+export const SORT_MODES: readonly SortMode[] = ['slot', 'kind', 'rank', 'count', 'newest'];
+export const SORT_LABEL: Readonly<Record<SortMode, string>> = { slot: 'Bag', kind: 'Kind', rank: 'Rank', count: 'Count', newest: 'Newest' };
+
+export interface BagMeta {
+  /** The count of each item when it was last looked at (an item above it is NEW). */
+  seen: Record<string, number>;
+  /** The count of each item at the last refresh (a rise = a gain). */
+  last: Record<string, number>;
+  /** When each item was last gained (a rising number, for the Newest sort). */
+  stamp: Record<string, number>;
+  seq: number;
+  /** Hearts: favourites are never dropped or offered to a trade. */
+  fav: string[];
+  sort: SortMode;
+}
+
+export const emptyMeta = (): BagMeta => ({ seen: {}, last: {}, stamp: {}, seq: 0, fav: [], sort: 'slot' });
+
+export const META_KEY = 'bag.meta';
+
+const RANK_ORDER: Readonly<Record<Rank, number>> = { legendary: 0, ultra_rare: 1, rare: 2, common: 3 };
+
+/** Reads the stored JSON; anything off gives the empty state (a broken or foreign value never throws). */
+export function parseMeta(raw: string | null): BagMeta {
+  if (!raw) return emptyMeta();
+  try {
+    const v = JSON.parse(raw) as Partial<BagMeta>;
+    const nums = (o: unknown): Record<string, number> => {
+      const out: Record<string, number> = {};
+      if (o && typeof o === 'object') for (const [k, n] of Object.entries(o)) if (typeof n === 'number' && Number.isFinite(n)) out[k] = n;
+      return out;
+    };
+    return {
+      seen: nums(v.seen),
+      last: nums(v.last),
+      stamp: nums(v.stamp),
+      seq: typeof v.seq === 'number' && Number.isFinite(v.seq) ? v.seq : 0,
+      fav: Array.isArray(v.fav) ? v.fav.filter((x): x is string => typeof x === 'string') : [],
+      sort: SORT_MODES.includes(v.sort as SortMode) ? (v.sort as SortMode) : 'slot',
+    };
+  } catch {
+    return emptyMeta();
+  }
+}
+
+/**
+ * New stacks arrived: a stack above its last count is a gain (fresh stamp) and stays NEW until it is looked at. `first` = this device has
+ * no stored state yet: everything in the bag counts as seen (no ribbon storm on the first open). A count that fell lowers the seen count,
+ * so getting the item again shows NEW.
+ */
+export function applyGains(meta: BagMeta, entries: readonly InvEntry[], first = false): BagMeta {
+  const seen = { ...meta.seen };
+  const last = { ...meta.last };
+  const stamp = { ...meta.stamp };
+  let seq = meta.seq;
+  for (const e of entries) {
+    const had = last[e.id];
+    if (had === undefined) {
+      seen[e.id] = first ? e.count : 0;
+      if (!first && e.count > 0) stamp[e.id] = ++seq;
+    } else if (e.count > had) stamp[e.id] = ++seq;
+    else if (e.count < had) seen[e.id] = Math.min(seen[e.id] ?? e.count, e.count);
+    last[e.id] = e.count;
+  }
+  return { ...meta, seen, last, stamp, seq };
+}
+
+export function isNew(meta: Pick<BagMeta, 'seen'>, e: Pick<InvEntry, 'id' | 'count'>): boolean {
+  const had = meta.seen[e.id];
+  return e.count > 0 && had !== undefined && e.count > had;
+}
+
+/** The item was looked at: it is no longer new. */
+export function markSeen(meta: BagMeta, e: Pick<InvEntry, 'id' | 'count'>): BagMeta {
+  if (meta.seen[e.id] === e.count) return meta;
+  return { ...meta, seen: { ...meta.seen, [e.id]: e.count } };
+}
+
+export function isFavourite(meta: Pick<BagMeta, 'fav'>, id: string): boolean {
+  return meta.fav.includes(id);
+}
+
+export function toggleFavourite(meta: BagMeta, id: string): BagMeta {
+  return { ...meta, fav: isFavourite(meta, id) ? meta.fav.filter((f) => f !== id) : [...meta.fav, id] };
+}
+
+/** Any 'drop' (and later a trade picker) goes through this: favourites are left out. */
+export function withoutFavourites<T extends string>(ids: readonly T[], meta: Pick<BagMeta, 'fav'>): T[] {
+  return ids.filter((id) => !meta.fav.includes(id));
+}
+
+export function nextSort(mode: SortMode): SortMode {
+  return SORT_MODES[(SORT_MODES.indexOf(mode) + 1) % SORT_MODES.length]!;
+}
+
+/** The grid order for a sort mode (a copy; 'slot' keeps the model's order). Ties fall back to the name, then the id. */
+export function sortEntries(entries: readonly InvEntry[], mode: SortMode, meta: Pick<BagMeta, 'stamp'>): InvEntry[] {
+  const out = [...entries];
+  if (mode === 'slot') return out;
+  const byName = (a: InvEntry, b: InvEntry): number => a.name.localeCompare(b.name) || a.id.localeCompare(b.id);
+  const key = (a: InvEntry, b: InvEntry): number => {
+    switch (mode) {
+      case 'kind':
+        return INV_TABS.indexOf(a.tab) - INV_TABS.indexOf(b.tab);
+      case 'rank':
+        return RANK_ORDER[a.rank] - RANK_ORDER[b.rank];
+      case 'count':
+        return b.count - a.count;
+      default:
+        return (meta.stamp[b.id] ?? 0) - (meta.stamp[a.id] ?? 0);
+    }
+  };
+  return out.sort((a, b) => key(a, b) || byName(a, b));
+}
