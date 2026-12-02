@@ -303,3 +303,133 @@
 #ui :is(.inv3d, .ch3d-body).ui-panel .btn:active:not(:disabled) {
   transform: scale(0.94);
 }
+
+/* SH3: the hotbar slots as the bag's first row + the Sort button (44 px targets; 6 x 44 + 5 x 4 + sort fits 360 wide). */
+#ui .inv3d-hotrow {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+#ui .inv3d-slots {
+  display: flex;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#ui .inv3d-slot {
+  position: relative;
+  flex: 1 1 44px;
+  min-width: 44px;
+  max-width: 56px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  background: rgba(24, 20, 37, 0.72);
+  box-shadow: inset 0 1px 0 var(--ui-lit, #3a4466), 0 0 0 1px var(--ui-line, #181425);
+  font-family: var(--font), sans-serif;
+}
+#ui .inv3d-slot.rank-rare,
+#ui .inv3d-slot.rank-ultra_rare,
+#ui .inv3d-slot.rank-legendary {
+  box-shadow: inset 0 0 0 2px var(--rank), 0 0 0 1px var(--ui-line, #181425);
+}
+#ui .inv3d-slot.picked {
+  box-shadow: inset 0 0 0 2px var(--ui-accent, #feae34), 0 0 0 1px var(--ui-line, #181425);
+}
+#ui .inv3d-slot.empty {
+  background: rgba(24, 20, 37, 0.4);
+  box-shadow: inset 0 0 0 1px var(--ui-lit, #3a4466);
+}
+/* A slot that would take the picked item blinks softly. */
+#ui .inv3d-slot.ready {
+  animation: inv3d-ready 1s ease-in-out infinite;
+}
+@keyframes inv3d-ready {
+  50% {
+    box-shadow: inset 0 0 0 2px var(--ui-accent, #feae34), 0 0 8px 0 var(--ui-accent, #feae34);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ui .inv3d-slot.ready {
+    animation: none;
+    box-shadow: inset 0 0 0 2px var(--ui-accent, #feae34), 0 0 0 1px var(--ui-line, #181425);
+  }
+}
+#ui .inv3d-slot .inv3d-key {
+  opacity: 0.9;
+}
+#ui .inv3d-sort {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 54px;
+  height: 44px;
+  padding: 0 2px;
+  font-family: var(--font), sans-serif;
+  line-height: 1.1;
+}
+#ui .inv3d-sort-k {
+  font-size: 11px;
+  color: var(--ui-muted, #8b9bb4);
+}
+#ui .inv3d-sort-v {
+  font-size: 13px;
+}
+
+/* SH2: slot badges. Top-left = hotbar key, bottom-right = count, top-right = NEW ribbon, bottom-left = heart / check. */
+#ui .inv3d-cell {
+  overflow: hidden;
+}
+#ui .inv3d-new {
+  position: absolute;
+  top: 6px;
+  right: -14px;
+  width: 44px;
+  padding: 1px 0;
+  transform: rotate(45deg);
+  background: #e43b44;
+  color: #fff;
+  font-family: var(--font), sans-serif;
+  font-size: 9px;
+  line-height: 10px;
+  letter-spacing: 0.5px;
+  text-align: center;
+  text-transform: uppercase;
+  box-shadow: 0 1px 0 #181425;
+  pointer-events: none;
+}
+#ui .inv3d-marks {
+  position: absolute;
+  left: 3px;
+  bottom: 3px;
+  display: flex;
+  gap: 2px;
+  pointer-events: none;
+}
+#ui .inv3d-badge {
+  width: 14px;
+  height: 12px;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+#ui .inv3d-act.on {
+  color: #e43b44;
+}
+#ui .inv3d-sort-head {
+  display: none;
+}
+@media (max-height: 499px) {
+  #ui .inv3d-hotrow {
+    display: none;
+  }
+  #ui .inv3d-sort-head {
+    display: flex;
+  }
+}
