@@ -457,13 +457,13 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         return true;
       }
       press = { kind: 'walk', id: null, at };
-      steer(at);
+      if (h.tapWalk?.() ?? true) steer(at);
       return true;
     },
     move(at: Screen): void {
       if (!press) return;
       press.at = at;
-      if (press.kind === 'walk') steer(at);
+      if (press.kind === 'walk' && (h.tapWalk?.() ?? true)) steer(at);
     },
     release(_at: Screen, tap: boolean): void {
       const r = run;
