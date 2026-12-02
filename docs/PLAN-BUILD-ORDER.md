@@ -223,6 +223,14 @@ D-TR6 [ ] HOUSE SIGNATURE: name one dish from a word list, small capped bonus. S
 D-TR5 [ ] RECIPE PAGES: fragments unlock dish templates; SAVE bump; decide with C8. M. L-S. Owner Q3.
 D-TR8 [ ] SEASONS LITE: 4 seasons by month, tint + one season craving, nothing expires. M. L-S then L-3D. Owner Q1.
 D-TR10 [ ] HAND TRAITS (spec for C10): 3 weekly candidates with a quirk, fetch-only. M. L-S then L-3D. Owner Q2.
+D-TR11 [ ] BOOK COUNTS: killed/caught/served counts + best-of line per Book entry, cosmetic stamps, no gems. S. L-S then L-3D. Optional Player.counts. (R2 2 Dec)
+D-TR12 [ ] CATCH PLAQUE: mount a record catch as wall decor (name, cm, kg). S-M. L-S then L-3D, 1 model L-ART.
+D-TR13 [ ] BOOTH SEAT: 2x2 four-seat booth, groups sit together, own comfort. M. L-S then L-3D, 1 model.
+D-TR14 [ ] AISLE CHECK: build-mode tint where guest paths pinch; advice only. S-M. L-S (aisleCheck.ts) then L-3D. No save.
+D-TR15 [ ] PACKED HOUSE MARKS: whole-room achievements (N seated at once, a night without an unhappy leave). S. L-S.
+D-TR16 [ ] HOUSE PROJECTS: after rank 6, 3-step decor goals, gift piece + renown, nothing consumed. M. L-S then L-3D. Owner Q1.
+D-TR17 [ ] FRIEND HAND (wave 5, after O4): invited visitor carries trays/refills from owner stocks, cosmetic stamp only. M-L. Owner Q2.
+D-TR18 [ ] TAVERN SINK AUDIT: test that every gathered material/crop has a tavern, craft or decor use. S. L-S.
 
 ## WAVE D-GT: GROWTOPIA PICKS (research 1 Dec)
 Source: docs/RESEARCH-DEEP-GROWTOPIA.md section 3 (numbers are proposals; owner questions there). None is in waves 0-5 or wave C. Each feeds the tavern.

@@ -121,3 +121,54 @@ Common rules: no timers that punish, nothing expires, no gambling, gems only (EC
 1. Seasons (D-TR8): four seasons by real calendar month, visual plus one extra craving only: yes or no?
 2. Hired hands (D-TR10 with C10): ok that a hand has a funny quirk (a few seconds slower, never costs money) and hiring is free to undo?
 3. Recipe pages (D-TR5): should most dish templates start LOCKED behind pages (needs a SAVE bump), or stay all open?
+
+## ROUND 2 DEC (researcher, 2 Dec 2026)
+
+### R2.0 Sources and honesty
+- REAL PAGES WERE NOT REACHABLE. WebFetch failed (DNS "not allowed") for travellersrest.fandom.com, gameplay.tips and store.steampowered.com; the earlier rounds already found wiki.gg, steamcommunity, steamdb, pcgamer and others blocked. docs/research-shots/travellers-rest/ does not exist (only a README under research-shots), so there were no pictures to view. PC: allow travellersrest.wiki.gg, travellersrest.fandom.com, store.steampowered.com, steamcommunity.com, steamdb.info, gameplay.tips, reddit.com for a real pass; then re-check the [S] marks below.
+- Done instead: 8 searches (snippets only). Marks: [S] = search snippet (weak), [prior] = in earlier docs. Sources: https://steamcommunity.com/app/1139980/discussions/0/592886359937543439 , https://gamepretty.com/travellers-rest-basic-starter-guide/ , https://gameplay.tips/guides/travellers-rest-quick-guide-to-vips-and-satisfaction.html , https://hyper3d.ai/blog/how-to-optimize-your-tavern-layout-for-maximum-efficiency-in-travellers-rest (a generic AI-blog, low trust), https://pcgamer.com/games/life-sim/this-long-running-cozy-tavern-life-sim-on-steam-just-added-online-multiplayer-so-now-you-can-design-and-run-a-medieval-pub-with-your-pals , https://steamdb.info/patchnotes/ (ids 18832600, 18565684, 20033993 surfaced, not readable).
+- CORRECTION: a "Decorator's Delight" update with quest banners that give buffs belongs to the game Ale & Tale Tavern, NOT Travellers Rest (searched; no TR match). Do not file it as TR.
+- Nothing new could be confirmed for: 1.0 release date, staff wage numbers, Reddit threads. Treat as unknown.
+
+### R2.1 New findings (all [S] unless marked)
+- Gameplay: guides tell new players to hire ONE waiter or bartender first, keep decor spend low early, put one candle at every table; fewer tables stay cleaner; staff get overwhelmed past 10-20 tables though one player reports 60 guests and 8 rooms fine. Rooms pull housekeeping away from the bar, where most money is made. Expanding opens at reputation 10 and guides say to leave aisle room for "drunken flailing" (guests wander/stumble).
+- Economy: reputation ties guest count to reputation + tavern level (fixed cap); reputation is called hard to earn late. Repeated decor gives falling comfort (same as our "half, quarter" rule; no change).
+- UI: Encyclopedia pages (pets, digging), bestiary with kill counts (1.0 notes), skill tree with reset, the parrot egg living in the hotbar; a city map.
+- Art/animation: fish double as decor items; hanging cupboards, wall clocks, a wall-painting system; fog and dark nights as event mood.
+- Events: Halloween reuses the year before on purpose (cheap, stated choice); Christmas pays event TICKETS for event orders [prior in media doc].
+- Social: local co-op since 2021 (2 players, drop in and out), online beta Feb 2025 up to 4; PC Gamer frames it as "run a pub with your pals". Role split between players is NOT documented in what I could read.
+- Players' pain: late loop turns into gathering; "not much content once the tavern runs"; thin NPCs [prior + S].
+
+### R2.2 Gaps vs our game (checked by grep in docs, 2 Dec)
+- Book has found/not found, not a COUNT page per creature or dish (grep bestiary: only TR docs). Fish records exist (Player.fishRecords) but are shown only on the catch card and Book.
+- Seats: stool, chair, bench-like only; no booth. Build mode checks the door and bar reach, not guest aisles (grep aisle: no rule).
+- No long chase after renown rank 6: ranks give gifts then stop. TR's "not much content once it runs" is the same hole.
+- No co-op in the tavern; online plan has visits only.
+- Our ECON gathers (mine, lake, realm) are checked for gems/hour, but nothing proves each material has a TAVERN use, which is TR's "identity crisis".
+
+### R2.3 What we copy as a PATTERN
+- Counts and records as a quiet collection layer (bestiary kill counts, catches as decor): display only, never a payout.
+- Seating variety (booth, table, stool) so group size matters.
+- Aisle space as a layout skill (leave room), shown as advice.
+- Co-op serving as a friendly split of hands.
+- Reuse of an event's content next year as a cheap, honest event policy (already in E-EV; reinforced).
+
+### R2.4 What we do differently
+- No wage, no staff stress, no cleaning chore; a friend hand is free and moves no gems or items.
+- Nothing expires, nothing is a penalty; aisle check only advises.
+- Long-term goals are decor projects, not reputation grind; no gem payout (ECON-1), no gambling, no timers that push.
+- Own names: "Book pages", "catch plaque", "house projects", "booth".
+
+### R2.5 NEW PICKS (all numbers PROPOSALS, owner open; kill switch constant per pick in shared/src/config/tavernDeep.ts)
+- D-TR11 BOOK COUNTS: each Book entry (mob, fish, dish, drink) gets a small count (killed, caught, served) and a best-of line; at 10/50/250 a tiny cosmetic stamp. Display only, no gems. S. L-S (book counters from ledger, optional Player.counts, no bump with backfill 0) then L-3D (Book panel).
+- D-TR12 CATCH PLAQUE: mount your record catch (fishRecords) as a wall decor piece showing name, cm and kg; one plaque per species, stays when swapped. S-M. L-S (furniture with data ref) + L-3D + 1 model L-ART.
+- D-TR13 BOOTH SEAT: a 2x2 piece with 4 seats facing a table, groups of 3-4 sit together, its own cushions count for seat comfort. M. L-S (seats, tavernSeats) then L-3D, 1 model.
+- D-TR14 AISLE CHECK: in build mode a soft tint on cells where guest paths to seats narrow to 1 cell near 3+ seats; advice only, never refuses a placement. S-M. L-S (aisleCheck.ts on npcGrid) then L-3D tint. No save.
+- D-TR15 PACKED HOUSE MARKS: achievements for the whole room (N guests seated at once, a night with no unhappy leave); positive only, quest-xp reward like others. S. L-S (quests/achievements data).
+- D-TR16 HOUSE PROJECTS: after rank 6, 3-step decor goals ("Hearth Hall": a fireplace, 6 lights, 4 rugs placed at once in the tavern) with a gift piece and renown; each project reads placed items only, no items consumed, no timer. M. L-S (houseProjects.ts + data) then L-3D board. Optional TavernState.projects, no bump. Owner Q.
+- D-TR17 FRIEND HAND (wave 5, online-gated): an owner can invite a visitor who may carry trays and refill taps/hatch from the OWNER's bag stocks; visitor gets a cosmetic helper stamp, nothing else; owner can end it. M-L. After O4 visit by name. Owner Q (safety: no item or gem moves to the visitor).
+- D-TR18 TAVERN SINK AUDIT: a rule and test: every gathered material and every crop has at least one tavern, craft or decor use (list in a data file); new loops must add a row. S. L-S test only. Answers the "identity crisis" complaint.
+
+### R2.6 Owner questions (max 2)
+1. House projects (D-TR16): decor goals after rank 6, gift piece + renown, no gems: yes or no?
+2. Friend hand (D-TR17): a friend may serve in your tavern from your stocks, no rewards moved: yes or no?
