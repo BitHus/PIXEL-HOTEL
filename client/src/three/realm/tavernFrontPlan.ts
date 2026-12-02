@@ -82,3 +82,19 @@ export function windowOffsets(plotW: number, doorLocalX: number): number[] {
   }
   return out;
 }
+
+/** The roof is gone (0) while the avatar is within this many cells of the building's footprint, and fully back (1) beyond ROOF_FADE_FAR. */
+export const ROOF_FADE_NEAR = 5;
+export const ROOF_FADE_FAR = 8;
+
+/**
+ * TESTER 3 DEC #2: the big roof covered 50 to 65% of the screen at the realm spawn. Its opacity for an avatar at `feet` (cells): 0 close to
+ * the building (dollhouse cut), a smooth ramp to 1 beyond ROOF_FADE_FAR (distance to the plot rectangle, 0 inside it).
+ */
+export function roofOpacity(plot: RealmPlot, feet: { x: number; z: number }): number {
+  const dx = Math.max(plot.x0 - feet.x, 0, feet.x - (plot.x0 + plot.w));
+  const dz = Math.max(plot.z0 - feet.z, 0, feet.z - (plot.z0 + plot.d));
+  const d = Math.hypot(dx, dz);
+  const t = Math.min(1, Math.max(0, (d - ROOF_FADE_NEAR) / (ROOF_FADE_FAR - ROOF_FADE_NEAR)));
+  return t * t * (3 - 2 * t);
+}

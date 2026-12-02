@@ -1,4 +1,5 @@
 # PROJECT NEWS (every session and every worker reads the top 30
+2026-12-03 [coder TESTER 3 DEC FIXES] first view on phones keeps the avatar fully on screen (firstView3d frames avatar + bar/taps/register/stove, phone zoom 1.05 only as a ceiling); the realm tavern front's roof fades away within 5 cells (roofOpacity + test, own roof mesh); the realm target frame is depth-tested (no longer through buildings). Seen headless 412x915 + 360x780, 0 errors. Open: shaft house roof, Jump/Punch stack, lava near the door (FIXLIST).
 2026-12-03 [manager cloud] AUTO DEPLOY prepared (owner yes): .github/workflows/deploy-pocketbarrel.yml (check, then tools/deploy.sh; server when SAVE_VERSION differs or server/ changed), inert until 3 secrets are set on the PC (docs/OPS.md AUTO DEPLOY). PINNED on top of CLAUDE.md, STATUS, WORKERS-RESUME.
 2026-12-03 [manager cloud] OWNER L5: Midwinter Lights YES (15 Dec - 5 Jan, season look + limited earned pieces); builder started.
 2026-12-03 [manager cloud] OWNER L4: limited event pieces are allowed and tradeable (earned in play only, never sold, no buy-countdowns; trading once the server owns items); RESEARCH-EVENTS rule 2 / Back Room adjusted.

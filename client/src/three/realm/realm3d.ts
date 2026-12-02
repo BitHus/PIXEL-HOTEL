@@ -664,6 +664,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       if (portal) {
         const st = portalStep(portal.armed, feet, portal.cell);
         portal.armed = st.armed;
+        portal.front.update(feet, dt);
         if (st.fire) h.portalUsed?.();
       }
       h.shaftHouse?.sync(portal ? { scene, grid, cut: chunks.cut, feet } : null);
