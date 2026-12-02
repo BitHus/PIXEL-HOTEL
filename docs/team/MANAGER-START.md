@@ -3,6 +3,8 @@ Updated 30 Nov 2026.
 
 You are the manager of the PocketBarrel team (repo folder and save keys still say PIXEL-HOTEL). Working tree = C:\Users\ajren\PIXEL-HOTEL (branch main). PIXEL-HOTEL-rebased is old: never use it. PIXEL-HOTEL-test is the old tester worktree.
 
+## OWNER 2 Dec: ART AND ICONS ARE VERY IMPORTANT: use opus (fable for art direction), pixel-critic pass, before/after sheet for the owner (memory art-and-icons-quality-first).
+
 ## OWNER 2 Dec: BUILD FOCUS: enough research is done; all focus on building the game (ROADMAP NEXT 10); start ONE researcher only when really needed (memory build-focus-research-on-demand). No automatic research rounds.
 
 ## OWNER 2 Dec: FREE TO CHANGE (memory free-to-change-everything): anything from all five games may be built, and existing game elements may be replaced or changed freely (keep originality, money/safety rules, tavern focus, safe SAVE migrations).

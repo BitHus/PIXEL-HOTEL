@@ -131,3 +131,6 @@ Onduidelijk: "candy-meubelwaarden" (WORKERS-RESUME OWNER OPEN) staat nergens uit
 123. Waarschuwingstijden monsters: slijm 900, skelet/mimic 650, Botkoning 900 ms (NEWS 1 dec)? AANRADER: ja. Bron: NEWS Q9-Q11.
 124. Volle blokken blijven beklimbaar zonder trap? AANRADER: ja. Bron: NEWS STYLE slice 7.
 Nog open van eerder: 31-48 (deel G en H; 31, 37, 38 zijn intussen gebouwd zoals aangeraden), 84 en 85 (kies na het spelen), 97 (wie leest meldingen).
+
+## L2 (2 Dec, owner): "what you said is all correct"
+Accepted the manager's opinion: no big walkable map; small hub first (tavern front W2, Travel map H1, Grand Hotel lobby offline with Townsfolk H2-H3), live lobby only after the server owns items + testers; measure phone performance before bigger steps. The detailed OV1-OV9 / O1-O7 questions keep their recommended answers (YES) unless the owner says otherwise.
