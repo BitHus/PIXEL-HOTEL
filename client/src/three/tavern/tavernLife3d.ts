@@ -11,6 +11,7 @@ import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { YAW } from '../core/facing.ts';
+import type { Particles3d } from '../core/particles3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { BarLooks3d } from './barLooks3d.ts';
@@ -39,6 +40,8 @@ import { setupClaw3d } from './claw3d.ts';
 export interface TavernLifeHooks {
   api: GameAPI;
   scene: THREE.Scene;
+  /** AF2 particle kit: steam over stoves and the hatch, tap drips and foam. Optional (no particles without it). */
+  particles?: Particles3d;
   ui: HTMLElement;
   room: RoomView3d;
   me: OwnAvatar3d;
@@ -73,7 +76,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const tables = new LivingTables3d(h.scene);
   const payNotes = new PayNoteMemo();
   guests.seatY = (uid) => seatHeight(room.items.find((i) => i.uid === uid)?.typeId);
-  const fx = new TavernFx3d(h.scene, room);
+  const fx = new TavernFx3d(h.scene, room, h.particles);
   const roomNow = (): Room => room.room;
   // K1 looks: service tags over the stations that need you, tap levels and the bottle row on the bar (tavernLooks.ts decides, no rules).
   const tags = new ServiceTags3d(h.ui, h.toScreen, (uid) => room.topOf(uid));
@@ -381,6 +384,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       tags.update(t, innerWidth, innerHeight);
       lantern.update(t, innerWidth, innerHeight);
       pour.update();
+      const ps = pour.state;
+      const top = ps?.pressing ? room.topOf(ps.standUid) : null;
+      fx.pourAt(ps && top ? { top, drink: ps.item, fill: ps.fill, pressing: true } : null);
       night.update(dt);
     },
   };

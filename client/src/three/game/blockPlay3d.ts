@@ -14,13 +14,14 @@ import type { Toast } from '../../ui/toast.ts';
 import { askSplice } from '../../game/spliceDialog.ts';
 import { guideBlockEvents, guideEvent } from './guideEvents3d.ts';
 import { BlockLayer3d } from '../blocks/blocks3d.ts';
-import { BLOCK_H, BLOCK_W, cellTop } from '../blocks/blockLayout.ts';
+import { BLOCK_H, BLOCK_W, blockY, cellTop } from '../blocks/blockLayout.ts';
 import { blockLook } from '../blocks/blockLooks.ts';
 import { Ghost3d, GhostTag, REFUSAL_TAGS, type GhostMode, type GhostShape } from '../blocks/ghost3d.ts';
 import { hex } from '../kit.ts';
 import { PlantLayer3d } from '../blocks/plants3d.ts';
 import { HitLabel } from '../blocks/hitLabel.ts';
 import type { Screen } from '../core/input.ts';
+import type { Particles3d } from '../core/particles3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 
 const REFUSALS: Partial<Record<string, string>> = {
@@ -61,6 +62,8 @@ export interface BlockPlay3dHooks {
   bagChanged(): void;
   /** True while building or a panel owns the screen. */
   busy(): boolean;
+  /** AF2 particle kit: a dust puff where a block is placed. Optional. */
+  particles?: Particles3d;
 }
 
 export function setupBlockPlay3d(h: BlockPlay3dHooks) {
@@ -188,6 +191,11 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       if (plant?.with && splice(plant.seed, plant.with) === 'rich_soil_seed') guideEvent('rich_soil_spliced', { c, r });
     }
     setRoom(res.room);
+    if (res.kind === 'placed') {
+      // AF5: the block settles and a small dust puff rises at its foot (no camera move).
+      blocks.settle(c, r);
+      h.particles?.burst('dust', c + 0.5, blockY(blockStack(res.room, c, r).length - 1) + 0.05, r + 0.5);
+    }
     h.roomChanged(res.room);
     h.popups.show(res.gains);
     h.bagChanged();

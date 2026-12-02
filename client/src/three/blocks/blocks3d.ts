@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { BLOCK_CRACK_STAGES, type PaletteName, type Room } from '@pixel-hotel/shared';
 import { hex, mat } from '../kit.ts';
+import { settleOffset } from '../core/particles3d.ts';
 import { BLOCK_H, BLOCK_W, blockInstances, blockY, groupBy, isTopOfStack, nextHealAt, stairYaw, type BlockInstance } from './blockLayout.ts';
 import { blockLook, type BlockLook } from './blockLooks.ts';
 import { crackTexture, lookFaces } from './blockTextures.ts';
@@ -15,6 +16,8 @@ import { stairGeometry } from './stairGeo.ts';
  * comes and goes would recompile every shader), unused ones at intensity 0. */
 export const MAX_BLOCK_LIGHTS = 4;
 const PUNCH_MS = 140;
+/** AF5: a placed block drops 0.12 units, bounces once and rests (R16 pop timing, about 0.2 s). */
+const SETTLE_MS = 220;
 const CHIP_MS = 520;
 /** Twinkle sparks for ultra rare and legendary blocks (at most this many shown). */
 const MAX_TWINKLES = 128;
@@ -77,6 +80,9 @@ export class BlockLayer3d {
   private room: Room | null = null;
   private healAt: number | null = null;
   private readonly punches = new Map<string, number>();
+  private readonly settles = new Map<string, number>();
+  /** The y offset the next write() adds (the settle bounce of the one top block being drawn). */
+  private yOff = 0;
   private readonly chips: Chip[] = [];
   private readonly chipPool: THREE.Mesh[] = [];
   private readonly chipMats = new Map<PaletteName, THREE.MeshStandardMaterial>();
@@ -185,12 +191,17 @@ export class BlockLayer3d {
   }
 
   private write(mesh: THREE.InstancedMesh, i: number, b: BlockInstance, sy: number, sxz: number): void {
-    this.v.set(b.c + 0.5, blockY(b.level) + (BLOCK_H * sy) / 2, b.r + 0.5);
+    this.v.set(b.c + 0.5, blockY(b.level) + (BLOCK_H * sy) / 2 + this.yOff, b.r + 0.5);
     this.s.set(sxz, sy, sxz);
     if (b.stairs) this.qTurn.setFromAxisAngle(UP, stairYaw(b.facing));
     else this.qTurn.identity();
     this.m.compose(this.v, this.qTurn, this.s);
     mesh.setMatrixAt(i, this.m);
+  }
+
+  /** AF5: the top block of this cell was just placed: it settles (a small drop and one bounce). */
+  settle(c: number, r: number): void {
+    this.settles.set(`${c},${r}`, 0);
   }
 
   /** The top block of a cell was hit: a short squash and a white flash; with `id` and where the avatar stands (cell units) a few chips fly off the hit face. */
@@ -265,6 +276,21 @@ export class BlockLayer3d {
       }
       if (next >= PUNCH_MS) this.punches.delete(key);
       else this.punches.set(key, next);
+    }
+    for (const [key, age] of this.settles) {
+      const next = age + dtS * 1000;
+      const [c, r] = key.split(',').map(Number) as [number, number];
+      const k = Math.min(1, next / SETTLE_MS);
+      this.yOff = settleOffset(k);
+      for (const im of this.ids.values()) {
+        const top = im.items.reduce((best, b, i) => (b.c === c && b.r === r && (best < 0 || b.level > im.items[best]!.level) ? i : best), -1);
+        if (top < 0) continue;
+        this.write(im.mesh, top, im.items[top]!, 1, 1);
+        im.mesh.instanceMatrix.needsUpdate = true;
+      }
+      this.yOff = 0;
+      if (next >= SETTLE_MS) this.settles.delete(key);
+      else this.settles.set(key, next);
     }
     // Rarity twinkle: one spark per sparkly top block, blinking at its own phase over a top corner.
     if (this.sparkly.length > 0) {

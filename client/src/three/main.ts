@@ -46,6 +46,7 @@ import { controlsStyle, defaultMode, MOVE_MODE_LABEL, type MoveMode, placeMode, 
 import { createStick3d } from './core/stick3d.ts';
 import { addLamps, createStage } from './core/stage.ts';
 import { prefixedStorage } from './core/storage3d.ts';
+import { type EffectsLevel, Particles3d, readEffects, writeEffects } from './core/particles3d.ts';
 import { setupBlockPlay3d } from './game/blockPlay3d.ts';
 import { setupRoomDrops3d } from './game/roomDrops3d.ts';
 import { setupEmotes3d } from './game/emotes3d.ts';
@@ -210,6 +211,16 @@ async function start(): Promise<void> {
     hud.toast = mirrored;
   }
 
+  // AF2 particle kit: ONE pooled instanced mesh (one draw call); Settings > Effects: Full (PC default) / Light (phone default).
+  const particles = new Particles3d(stage.scene);
+  let effects: EffectsLevel = readEffects();
+  particles.setLevel(effects);
+  hud.menu.addSetting(() => `Effects: ${effects === 'full' ? 'Full' : 'Light'}`, () => {
+    effects = effects === 'full' ? 'light' : 'full';
+    particles.setLevel(effects);
+    writeEffects(effects);
+  }, 'Full: steam, drips and dust puffs. Light: fewer of them, easier on slow phones');
+
   const ray = new THREE.Raycaster();
   const rayAt = (s: Screen): THREE.Raycaster => {
     ray.setFromCamera(new THREE.Vector2((s.x / innerWidth) * 2 - 1, -(s.y / innerHeight) * 2 + 1), rig.camera);
@@ -220,6 +231,7 @@ async function start(): Promise<void> {
     storage: storage3d,
     api,
     scene: stage.scene,
+    particles,
     ui,
     room: view,
     me,
@@ -282,6 +294,8 @@ async function start(): Promise<void> {
     panelOpen: () => panels.open !== null,
     pan: (dx, dy) => rig.pan(dx, dy),
     freeRect: () => freeArea(innerWidth, innerHeight),
+    // AF5: a dust puff at the foot of a piece just placed (no camera move: never shake in the tavern).
+    placed: (f) => particles.burst('dust', f.x, 0.05, f.z),
   });
   build.setItems(await api.getItems());
   hud.addButton(build.build.button);
@@ -301,6 +315,7 @@ async function start(): Promise<void> {
     roomChanged: (r) => (view.room = r),
     bagChanged: () => void invRef?.refresh(),
     busy: () => build.busy || panels.open !== null,
+    particles,
   });
   blocks.setRoom(room);
   // ROOM DROPS: ground items of the room (breaks, harvests, the Drop button), stepped through the GameAPI and drawn here.
@@ -698,7 +713,7 @@ async function start(): Promise<void> {
   });
 
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
-  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, cat, usables, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer } });
+  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, cat, usables, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer } });
 
   // ---------- Frame loop ----------
   let last = performance.now();
@@ -731,6 +746,7 @@ async function start(): Promise<void> {
     places.current.update(dt, t, Math.atan2(g.x, g.z));
     build.update();
     blocks.update(dt, t);
+    particles.update(dt);
     roomDrops.update(dt, t);
     usables.update(dt, t);
     cat.update(dt, t);
