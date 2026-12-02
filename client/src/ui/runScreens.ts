@@ -71,6 +71,8 @@ const KILLER: Record<string, string> = {
   slime: 'A slime',
   skeleton: 'A skeleton',
   bat: 'A bat',
+  twin_ooze: 'A twin ooze',
+  ooze_bit: 'A small ooze',
   bone_king: 'The Bone King',
   mimic: 'A mimic',
 };

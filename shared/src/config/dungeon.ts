@@ -1,6 +1,6 @@
 // ---------- Dungeon (section 10) ----------
 /** 1 = small first round, 2 = the full dungeon. */
-export const DUNGEON_ROUND: 1 | 2 = 1;
+export const DUNGEON_ROUND: 1 | 2 = 2;
 
 export interface DungeonRoundRules {
   /** How many floors a run has. */
@@ -15,7 +15,7 @@ export interface DungeonRoundRules {
 
 export const DUNGEON_ROUNDS: Record<1 | 2, DungeonRoundRules> = {
   1: { maxFloors: 1, roomsMin: 3, roomsMax: 4, enemies: ['slime'], mimics: false, boss: false },
-  2: { maxFloors: 3, roomsMin: 5, roomsMax: 8, enemies: ['slime', 'skeleton', 'bat'], mimics: true, boss: true },
+  2: { maxFloors: 3, roomsMin: 5, roomsMax: 8, enemies: ['slime', 'skeleton', 'bat', 'twin_ooze'], mimics: true, boss: true },
 };
 
 export const DUNGEON_TICK_MS = 100;
@@ -37,7 +37,7 @@ export const PLAYER_BASE_DEFENSE = 0;
 export const PLAYER_DUNGEON_SPEED = 80;
 export const PLAYER_ATTACK_COOLDOWN_MS = 350;
 
-export type EnemyKind = 'slime' | 'skeleton' | 'bat' | 'bone_king';
+export type EnemyKind = 'slime' | 'skeleton' | 'bat' | 'bone_king' | 'twin_ooze' | 'ooze_bit';
 
 export interface EnemyStats {
   hp: number;
@@ -56,8 +56,15 @@ export const ENEMIES: Record<EnemyKind, EnemyStats> = {
   slime: { hp: 8, hitMin: 2, hitMax: 3, attackEveryMs: 1600, speed: 40, randomMoveChance: 0, xp: 3, windupMs: 900 },
   skeleton: { hp: 12, hitMin: 3, hitMax: 5, attackEveryMs: 1200, speed: 64, randomMoveChance: 0, xp: 5, windupMs: 650 },
   bat: { hp: 6, hitMin: 2, hitMax: 4, attackEveryMs: 900, speed: 92, randomMoveChance: 0.5, xp: 4, windupMs: 450 },
+  /** 3.2 NEW MONSTERS (PROPOSAL numbers, PLAN-CONTROLS-MOBS B5; OWNER OPEN): the Twin Ooze splits into TWIN_OOZE_SPLIT_COUNT small ones (ooze_bit, never spawned by a layout). */
+  twin_ooze: { hp: 12, hitMin: 3, hitMax: 3, attackEveryMs: 1600, speed: 36, randomMoveChance: 0, xp: 5, windupMs: 900 },
+  ooze_bit: { hp: 5, hitMin: 3, hitMax: 3, attackEveryMs: 1400, speed: 50, randomMoveChance: 0, xp: 1, windupMs: 900 },
   bone_king: { hp: 60, hitMin: 5, hitMax: 8, attackEveryMs: 1500, speed: 54, randomMoveChance: 0, xp: 40, windupMs: 900 },
 };
+export const TWIN_OOZE_SPLIT_COUNT = 2;
+/** The small ones come out of a dying Twin Ooze this far apart (px) and wait this long before their first wind-up (ms). */
+export const TWIN_OOZE_SPLIT_SPREAD_PX = 12;
+export const TWIN_OOZE_SPLIT_WAIT_MS = 600;
 /** A mimic opens like a chest, then waits this long before its first wind-up (step 9: fair). */
 export const MIMIC_WAKE_MS = 700;
 // ---------- The dungeon in the client (step 9) ----------

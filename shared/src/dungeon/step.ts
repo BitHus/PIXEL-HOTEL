@@ -30,6 +30,9 @@ import {
   ENEMY_REPATH_MS,
   ENEMY_STOP_PX,
   MIMIC_WAKE_MS,
+  TWIN_OOZE_SPLIT_COUNT,
+  TWIN_OOZE_SPLIT_SPREAD_PX,
+  TWIN_OOZE_SPLIT_WAIT_MS,
   MIMIC_XP,
   PLAYER_ATTACK_REACH,
   PLAYER_DUNGEON_SPEED,
@@ -72,7 +75,9 @@ export const MIMIC_ID_BASE = 1000;
 
 /** The enemy's type for drops and the Book: its kind, or 'mimic'. */
 export function enemyTypeOf(e: Pick<Enemy, 'kind' | 'mimic'>): EnemyTableId {
-  return e.mimic ? 'mimic' : e.kind;
+  if (e.mimic) return 'mimic';
+  // The Twin Ooze and its small ones are slimes for drops and the Book.
+  return e.kind === 'twin_ooze' || e.kind === 'ooze_bit' ? 'slime' : e.kind;
 }
 
 /** PER-ENEMY WIND-UP: the full wind-up of this enemy in this run (its kind + the player's Parry), ms. */
@@ -452,7 +457,9 @@ function kill(r: DungeonRun, e: Enemy, rng: Rng): void {
   // The enemy's own drop table (step 9e): RARE_DROP_CHANCE per kill, and the table decides the
   // rank. The Bone King always drops. No such drops in the mine (step 9c): only ore and gems.
   // OB-8: it lands on the ground at the enemy (the boss's goes in at once: its bag is banked in this step).
-  if (r.place === 'crypt' && (e.kind === 'bone_king' || rng() < RARE_DROP_CHANCE)) {
+  // A small ooze is a leftover: xp only, no drop roll and no gems.
+  const bit = e.kind === 'ooze_bit';
+  if (!bit && r.place === 'crypt' && (e.kind === 'bone_king' || rng() < RARE_DROP_CHANCE)) {
     const drop = rollLoot(getLootTable(type), rng);
     if (e.kind === 'bone_king') addLoot(r, drop);
     else dropLoot(r, drop, e);
@@ -460,11 +467,24 @@ function kill(r: DungeonRun, e: Enemy, rng: Rng): void {
   // Gems (step BG4): a mimic and the boss have their own sources, every other kill rolls by the enemy's rank.
   if (e.kind === 'bone_king') dropGems(r, 'boss', 'ultra_rare', e, rng, true);
   else if (e.mimic) dropGems(r, 'mimic', 'rare', e, rng);
-  else dropGems(r, 'kill', ENEMY_GEM_RANK[e.kind], e, rng);
+  else if (!bit) dropGems(r, 'kill', ENEMY_GEM_RANK[e.kind], e, rng);
+  if (e.kind === 'twin_ooze') splitOoze(r, e);
   if (e.kind === 'bone_king') {
     r.bossDefeated = true;
     bankBag(r);
     r.events.push({ t: 'boss_banked' });
+  }
+}
+
+/** 3.2: a dying Twin Ooze leaves TWIN_OOZE_SPLIT_COUNT small ones on the floor beside it (never in a wall; they wait before their first wind-up). */
+function splitOoze(r: DungeonRun, e: Enemy): void {
+  let id = r.enemies.reduce((m, x) => Math.max(m, x.id), e.id) + 1;
+  for (let i = 0; i < TWIN_OOZE_SPLIT_COUNT; i++) {
+    const a = (i / TWIN_OOZE_SPLIT_COUNT) * Math.PI * 2;
+    const at = { x: e.x + Math.cos(a) * TWIN_OOZE_SPLIT_SPREAD_PX, y: e.y + Math.sin(a) * TWIN_OOZE_SPLIT_SPREAD_PX };
+    const p = onFloor(r.map, at) ? at : { x: e.x, y: e.y };
+    const bit = makeEnemy(id++, 'ooze_bit', r.floor, p.x, p.y);
+    r.enemies.push({ ...bit, cooldownMs: TWIN_OOZE_SPLIT_WAIT_MS });
   }
 }
 

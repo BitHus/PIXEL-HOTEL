@@ -92,7 +92,7 @@ describe('generateFloor (section 10)', () => {
       const g = blockAt(golden[0]!);
       expect(Math.abs(g.c - boss.map.exit.c) + Math.abs(g.r - boss.map.exit.r)).toBe(1);
     }
-    expect([...kinds].sort()).toEqual(['bat', 'skeleton', 'slime']);
+    expect([...kinds].sort()).toEqual(['bat', 'skeleton', 'slime', 'twin_ooze']);
     expect(mimics).toBeGreaterThan(0);
   });
 

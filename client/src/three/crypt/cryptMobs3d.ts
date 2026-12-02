@@ -143,7 +143,7 @@ export class CryptMobs3d {
       alive.add(e.id);
       let v = this.mobs.get(e.id);
       if (!v) {
-        const mob = BLOCKY_MOBS ? createMob(mobKindOf(e, false), { seed: e.id }) : undefined;
+        const mob = BLOCKY_MOBS ? createMob(mobKindOf(e, false), { seed: e.id, small: e.kind === 'ooze_bit' }) : undefined;
         const root = mob ? mob.root : buildEnemy(e.kind, e.mimic);
         // The wind-up ring needs a body to outline: the blocky mob has its own flash, so the ring gets an empty group.
         const body = mob ? new THREE.Group() : root.getObjectByName('body')!;

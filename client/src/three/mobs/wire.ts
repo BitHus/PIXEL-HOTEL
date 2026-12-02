@@ -12,6 +12,8 @@ export function mobKindOf(e: Pick<Enemy, 'kind' | 'mimic'>, mine: boolean): MobK
     case 'slime': return mine ? 'cave_slime' : 'bog_slime';
     case 'bat': return mine ? 'cave_bat' : 'gloom_bat';
     case 'bone_king': return 'bone_king';
+    case 'twin_ooze': return 'twin_ooze';
+    case 'ooze_bit': return 'twin_ooze';
     default: return 'rattlebones';
   }
 }
