@@ -190,6 +190,14 @@ DC8 [ ] BLUEPRINT HINTS: the bench shows a recipe family's slots after one disco
 DC9 [ ] PASSPHRASE DOOR: owner-set phrase gate, hash only, throttled. S. Server-gated (Wave 5.1).
 DC10 [ ] TOUR FLAGS + STAMP BOOK + THEME WEEK SHOWPIECE: guided tour ending at the tavern door; judged weekly showpieces, same thank-you for all, no fee (FB15). M. Server-gated. Owner question 3.
 
+ROUND 2 DEC (docs/RESEARCH-DEEP-CUBIC-CASTLES.md ROUND 2 DEC; sources = search snippets, page fetches blocked):
+DC11 [ ] AIRBORNE BUILD: real jump (coyote 100 ms, buffer 120 ms), place under feet in the air, hop pause 300 -> 120 ms. S-M. L-S + L-3D. With B3, first.
+DC12 [ ] INSTANT FEEL: client predicts crack/chip/thock from the pure rule, rolls back on refusal; queue 2 hits not skip. S-M. L-3D + shared helper. With B5, before online.
+DC13 [ ] REALM ACCESS CARD + BUILD TRAIL: Only me default, Helper tier (no pick-up, no chests), ban list, edit trail with one-tap revert. M. Server-gated (Wave 5, with DH7). Owner question 1 there.
+DC14 [ ] LANDING STONE + ROAD BOARD: visitors land at one owner stone; tavern-door board warps (Sky Map pattern). S-M. Server-gated, with 5.1 and DH8.
+DC15 [ ] LANTERN HUNT: 5 seeded hidden glimmers, cosmetic reward, no chance. S-M. L-S + L-3D. With 3.11.
+DC16 [ ] UNDO LINE (last hold-line, 6 s). S. DC17 [ ] PLOT PREVIEW (outline + price before land step, into DC5). S. DC18 [ ] REALM SOUND BED (ambient + footsteps per material). S. L-3D.
+
 ## WAVE D-PW: PIXEL WORLDS PICKS (research 1 Dec)
 Source: docs/RESEARCH-DEEP-PIXEL-WORLDS.md section 6 (original patterns, all feed the tavern; owner questions 1-3 there). Run after the named item.
 PW1 [ ] TRIP TRINKETS: 2 slots (Rescue Pocket keeps 25% on death, Wick Charm, Long Line, Sure Pick), crafted from tavern goods. S-M. L-S then L-3D. After 3.1.
