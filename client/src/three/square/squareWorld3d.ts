@@ -3,8 +3,11 @@
 // board, bunting along the wall and the grass ring round it all. Original code-built art (palette colours only). Everything static is BAKED
 // into one vertex-coloured mesh + one glow mesh (squareBake.ts); the cobbles are one plane (the floor the taps hit). About 6 draw calls.
 // The stalls, signs and sellers are stalls3d.ts (they come and go with the visit). No rules here.
+// CS2 + SH14 (hub dressing): flagstone LANES (the arch to the well, the well to the Grand Hotel door, along both rows of stall fronts) on the
+// cobbles, low picket-fenced flower beds and iron lamp posts (blocking local pieces of stalls.json, so walkers go round them), and the gate is
+// now the GRAND HOTEL's front door (half-open oak leaves, warm light inside, a canopy and one small sign texture). All baked: about 1 call more.
 import * as THREE from 'three';
-import { BUILD_CELL, type PaletteName, type Room } from '@pixel-hotel/shared';
+import { BUILD_CELL, squareScene, type PaletteName, type Room } from '@pixel-hotel/shared';
 import { ball, box, cyl, hex, mat, U } from '../kit.ts';
 import { forest, hash2, islandAround, ringSpots, tuftMesh } from '../outdoors/outdoorKit.ts';
 import type { World } from '../world.ts';
@@ -152,6 +155,83 @@ function noticeBoard(p: THREE.Object3D, x: number, z: number): void {
   }
 }
 
+/** An iron lamp post: a stone foot, a thin post, a lantern head with a glowing glass (baked into the glow mesh). Low-poly on purpose. */
+function lampPost(p: THREE.Object3D, x: number, z: number): void {
+  box(p, 0.34, 0.16, 0.34, 'slate', x, 0, z, 0);
+  box(p, 0.09, 2.0, 0.09, 'night', x, 0.16, z, 0);
+  box(p, 0.3, 0.05, 0.3, 'night', x, 2.1, z, 0);
+  box(p, 0.22, 0.26, 0.22, mat('gold', 1.6), x, 2.15, z, 0);
+  box(p, 0.34, 0.06, 0.34, 'night', x, 2.41, z, 0);
+  box(p, 0.08, 0.1, 0.08, 'night', x, 2.47, z, 0);
+}
+
+/** A raised flower bed (w x d cells, centred on x, z): a soil box, a low picket fence round it, flowers in rows (plain boxes: 24 tris a flower,
+ * the square's triangle budget). */
+function flowerBed(p: THREE.Object3D, x: number, z: number, cw: number, cd: number, seed: number): void {
+  const w = cw - 0.2;
+  const d = cd - 0.2;
+  box(p, w, 0.14, d, 'walnut', x, 0, z, 0);
+  box(p, w - 0.12, 0.04, d - 0.12, 'oak', x, 0.14, z, 0);
+  // Low fence: rails on all four sides, pickets every 0.3.
+  for (const sz of [-1, 1]) box(p, w + 0.1, 0.05, 0.04, 'cream', x, 0.3, z + sz * (d / 2 + 0.05), 0);
+  for (const sx of [-1, 1]) box(p, 0.04, 0.05, d + 0.1, 'cream', x + sx * (w / 2 + 0.05), 0.3, z, 0);
+  const picket = (px: number, pz: number): void => void box(p, 0.06, 0.42, 0.04, 'cream', px, 0, pz, 0);
+  const step = 0.45;
+  for (let i = 0; i <= Math.round(w / step); i++) {
+    const px = x - w / 2 + (i * w) / Math.round(w / step);
+    picket(px, z - d / 2 - 0.05);
+    picket(px, z + d / 2 + 0.05);
+  }
+  for (let i = 1; i < Math.round(d / step); i++) {
+    const pz = z - d / 2 + (i * d) / Math.round(d / step);
+    picket(x - w / 2 - 0.05, pz);
+    picket(x + w / 2 + 0.05, pz);
+  }
+  // Flowers: a stem tuft and a bloom, in the warm square colours.
+  const blooms: PaletteName[] = ['red', 'butter', 'orchid', 'white', 'orange', 'sky'];
+  const nx = Math.max(2, Math.round(w / 0.55));
+  const nz = Math.max(1, Math.round(d / 0.6));
+  for (let i = 0; i < nx; i++)
+    for (let k = 0; k < nz; k++) {
+      const fx = x - w / 2 + ((i + 0.5) * w) / nx + (hash2(i, k, seed) - 0.5) * 0.12;
+      const fz = z - d / 2 + ((k + 0.5) * d) / nz + (hash2(k, i, seed + 1) - 0.5) * 0.12;
+      box(p, 0.22, 0.16, 0.22, (i + k) % 3 ? 'green' : 'forest', fx, 0.16, fz, 0);
+      box(p, 0.15, 0.12, 0.15, blooms[Math.floor(hash2(i, k, seed + 2) * blooms.length)]!, fx, 0.36, fz, 0);
+    }
+}
+
+/** The Grand Hotel's sign: warm wood, gold letters, the page font. */
+function hotelSign(): THREE.Mesh {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 48;
+  const g = c.getContext('2d')!;
+  g.fillStyle = hex('walnut');
+  g.fillRect(0, 0, 256, 48);
+  g.fillStyle = hex('crimson');
+  g.fillRect(4, 4, 248, 40);
+  g.fillStyle = 'rgba(255,240,200,0.18)';
+  g.fillRect(4, 4, 248, 3);
+  const font = (typeof getComputedStyle === 'function' ? getComputedStyle(document.body).getPropertyValue('--font').trim() : '') || 'monospace';
+  g.font = `bold 24px ${font}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = hex('outline');
+  g.fillText('Grand Hotel', 129, 27);
+  g.fillStyle = hex('butter');
+  g.fillText('Grand Hotel', 128, 25);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  const m = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.7 });
+  m.userData.ownTexture = true;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.41), m);
+  mesh.rotation.x = -0.12;
+  return mesh;
+}
+
 export function buildSquareWorld(room: Room): World {
   const group = new THREE.Group();
   const cols = Math.round(room.w / BUILD_CELL);
@@ -159,7 +239,9 @@ export function buildSquareWorld(room: Room): World {
   const w = room.w / U;
   const h = room.h / U;
   const midX = w / 2;
-  const path = (c: number, r: number): boolean => (ARCH_COLS.includes(c) && r >= 7) || (c >= 9 && c <= 12 && r >= 4 && r <= 7);
+  // Lanes: the arch to the well, the well up to the hotel door, and along both rows of stall fronts (SH14: readable walking lines).
+  const path = (c: number, r: number): boolean =>
+    (ARCH_COLS.includes(c) && (r >= 7 || r <= 4)) || (c >= 9 && c <= 12 && r >= 4 && r <= 7) || ((r === 3 || r === 10) && c >= 1 && c <= cols - 2);
 
   // The cobbles: one plane, the floor the taps hit.
   const groundMat = new THREE.MeshStandardMaterial({ map: cobbleTexture(cols, rows, path), roughness: 0.95 });
@@ -179,12 +261,29 @@ export function buildSquareWorld(room: Room): World {
   for (let i = 0; i < courses; i++) stoneCourse(t, -3, w + 3, (i * WALL_H) / courses, WALL_H / courses, -0.5, 0.9, i, stoneTones);
   box(t, w + 6.2, 0.16, 1.1, 'slate', midX, WALL_H, -0.52, 0);
   for (let x = -2.75; x < w + 3; x += 1.0) box(t, 0.55, 0.5, 0.8, hash2(Math.round(x * 4), 1, 3) > 0.5 ? 'steel' : 'silver', x, WALL_H + 0.16, -0.5, 0);
-  // The gate (the Grand Hotel door in CS2): a dark arch with oak doors and iron bands.
+  // The GRAND HOTEL front door (CS2): a deep arch, warm light inside, two oak leaves standing half open, a step and a canopy.
   box(t, 2.7, 2.55, 0.06, 'outline', midX, 0, -0.03, 0);
-  for (let k = 0; k < 5; k++) box(t, 0.44, 2.3, 0.07, k % 2 ? 'walnut' : 'oak', midX - 0.98 + k * 0.49, 0, 0.0, 0);
-  for (const y of [0.5, 1.7]) box(t, 2.5, 0.09, 0.09, 'night', midX, y, 0.03, 0);
-  box(t, 0.1, 0.1, 0.1, 'gold', midX - 0.2, 1.1, 0.06, 0);
-  box(t, 0.1, 0.1, 0.1, 'gold', midX + 0.2, 1.1, 0.06, 0);
+  box(t, 2.3, 2.25, 0.04, mat('orange', 1.1), midX, 0, -0.0, 0);
+  box(t, 2.5, 0.08, 0.4, 'silver', midX, 0, 0.2, 0);
+  for (const s of [-1, 1]) {
+    const leaf = new THREE.Group();
+    for (let k = 0; k < 3; k++) box(leaf, 0.36, 2.2, 0.07, k % 2 ? 'walnut' : 'oak', s * (0.2 + k * 0.37), 0, 0, 0);
+    for (const y of [0.5, 1.7]) box(leaf, 1.12, 0.08, 0.09, 'night', s * 0.57, y, 0.02, 0);
+    box(leaf, 0.09, 0.09, 0.09, 'gold', s * 0.95, 1.1, 0.06, 0);
+    leaf.position.set(midX - s * 1.15, 0, 0.05);
+    leaf.rotation.y = s * 0.85;
+    t.add(leaf);
+  }
+  // Canopy over the door (crimson cloth on two iron rods).
+  const canopy = box(t, 2.9, 0.08, 0.9, 'crimson', 0, 0, 0, 0);
+  canopy.position.set(midX, 2.62, 0.42);
+  canopy.rotation.x = 0.28;
+  for (let i = 0; i < 6; i++) box(t, 0.44, 0.14, 0.03, i % 2 ? 'gold' : 'crimson', midX - 1.2 + i * 0.48, 2.42, 0.86, 0);
+  for (const sx of [-1.38, 1.38]) {
+    const rod = box(t, 0.04, 0.04, 0.9, 'night', 0, 0, 0, 0);
+    rod.position.set(midX + sx, 2.5, 0.42);
+    rod.rotation.x = 0.28;
+  }
   for (let k = 0; k < 7; k++) {
     const a = Math.PI * (k / 6);
     box(t, 0.5, 0.32, 0.12, k % 2 ? 'silver' : 'steel', midX + Math.cos(a) * 1.45, 2.3 + Math.sin(a) * 0.55, 0.0, 0);
@@ -250,7 +349,13 @@ export function buildSquareWorld(room: Room): World {
     }
   }
   well(t, 11, 6);
-  noticeBoard(t, 11, 1.7);
+  noticeBoard(t, 13, 1.7);
+  // SH14 dressing: flower beds with low fences and lamp posts where the square data puts them.
+  for (const it of squareScene().items) {
+    if (it.typeId === 'square_lamp') lampPost(t, it.x / U, (it.y - BUILD_CELL / 2) / U);
+    else if (it.typeId === 'square_bed') flowerBed(t, it.x / U, (it.y - BUILD_CELL) / U, 3, 2, Math.round(it.x));
+    else if (it.typeId === 'square_bed_long') flowerBed(t, it.x / U, (it.y - BUILD_CELL / 2) / U, 6, 1, Math.round(it.x));
+  }
 
   const baked = bake(t);
   freeTemplate(t);
@@ -271,6 +376,11 @@ export function buildSquareWorld(room: Room): World {
   road.position.set(midX, 0.0, h + (radius - h / 2) / 2);
   road.receiveShadow = true;
   group.add(road);
+
+  // The hotel's sign over the door: one small texture, one plane.
+  const sign = hotelSign();
+  sign.position.set(midX, 2.95, 0.12);
+  group.add(sign);
 
   return {
     group,

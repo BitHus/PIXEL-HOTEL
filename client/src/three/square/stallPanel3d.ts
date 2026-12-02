@@ -1,6 +1,6 @@
 // CS1 THE STALL PANEL (docs/PLAN-CASTLE-SQUARE.md 1.3): one Lantern Dark side panel (panelShell, one panel at a time) for whichever stall
 // you talked to: the sign as the title, the seller's portrait, name and line, the purse, the FRONT TABLE (the first goods) and EVERYTHING
-// (the full list, with a name search). Every card buys through the catalog's own buy flow (confirm first, then one GameAPI call: the same
+// (the full list, with a name search); CS2: the front table rotates weekly and names next week's. Every card buys through the catalog's own buy flow (confirm first, then one GameAPI call: the same
 // prices and ledger reasons). Cards are the catalog's shop-card look; 44 px targets. No rules here.
 import type { StallId, StallRow, StallView } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
@@ -112,7 +112,10 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
     fill();
     const note = el('p', 'panel-info stall-note', v.id === 'seed_barrow' ? 'Plant seeds in soil and punch them when grown. Prices are the same for everyone.' : 'Goes into your bag. Place it from Build mode at home. Prices are the same for everyone.');
     // A short list (the seed barrow) is all front table: then only Everything shows (no list twice).
-    const spotlight = v.rows.length > v.front.length ? [el('h3', 'stall-sub', 'On the front table'), front] : [];
+    // CS2 (owner CQ3): the front table is a weekly spotlight, the same for everyone; next week's is named so nothing is a surprise.
+    const nextNames = v.next.filter((r) => !v.front.some((f) => f.id === r.id)).map((r) => r.name);
+    const nextLine = nextNames.length > 0 ? [el('p', 'stall-next', `Next week on the front table: ${nextNames.join(', ')}.`)] : [];
+    const spotlight = v.rows.length > v.front.length ? [el('h3', 'stall-sub', 'On the front table this week'), front, ...nextLine] : [];
     shell.body.replaceChildren(head, purse, ...spotlight, el('h3', 'stall-sub', `Everything (${v.rows.length})`), search, all, empty, note);
   }
 

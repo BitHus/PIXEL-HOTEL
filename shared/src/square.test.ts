@@ -9,8 +9,9 @@ import { createNewPlayer } from './newPlayer.ts';
 import { rectInsideFloor } from './room.ts';
 import {
   everythingForSale, frontTable, getStall, goodsPrice, isSquareRoomId, onSquareArch, squareArrival, squareGrid, squarePath, squareScene,
-  squareView, squareViewItems, STALL_D, STALL_IDS, STALL_W, stallFront, stallGoods, stallOfItem, stallOpen, stallRect, stallStock, STALLS,
+  squareViewItems, STALL_D, STALL_IDS, STALL_W, stallFront, stallGoods, stallOfItem, stallOpen, stallRect, stallStock, STALLS,
 } from './square.ts';
+import { squareView } from './squareLife.ts';
 import { STYLE_TYPES, stylePrice } from './styles.ts';
 import { GEAR_TYPES } from './gear.ts';
 import { PACK_TYPES } from './packs.ts';
@@ -98,12 +99,12 @@ describe('castle square stalls (CS1)', () => {
     expect(straw.canAfford).toBe(false);
   });
 
-  it('front table: the first goods of the list, distinct, the same for every player', () => {
+  it('front table: a weekly spotlight of distinct goods, the same for every player', () => {
     for (const id of STALL_IDS) {
-      const f = frontTable(id);
+      const f = frontTable(id, 2900);
       expect(f.length).toBe(Math.min(SQUARE_FRONT_TABLE, stallGoods(id).length));
       expect(new Set(f).size).toBe(f.length);
-      expect(f).toEqual(stallGoods(id).slice(0, SQUARE_FRONT_TABLE).map((g) => g.id));
+      expect(frontTable(id, 2900)).toEqual(f);
     }
   });
 

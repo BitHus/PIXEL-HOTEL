@@ -1,12 +1,14 @@
 // CS1 THE CASTLE SQUARE in 3D (docs/PLAN-CASTLE-SQUARE.md 3): a public data room like the Grand Hotel lobby (negative id, never saved).
 // This module is the square's Place3d: a tap on a stall (its counter, awning, sign or seller) walks to the front of its counter, the seller
 // waves and the STALL PANEL opens (open stalls); a covered stall says it is setting up; stepping onto the south arch opens the Travel map.
+// CS2: the day's townsfolk browse (squareLife3d.ts), the notice board opens its panel, and the Grand Hotel's front door on the back wall walks
+// into the lobby (stepping onto it, armed like the arch); the lobby's front door walks back out here.
 // The read-only guard (hotel/publicGuard.ts) shadows the api while you are here: walks and sits plan on the square's grid, nothing can be
 // placed or broken; buying is the catalog's own buy flow. The room switch (fade, view, camera) is places3d.ts. No rules here.
 import type * as THREE from 'three';
 import {
-  getStall, onSquareArch, squareArrival, squareLookup, squareScene, squareViewItems, stallFront, type FurnitureItem, type GameAPI, type Point,
-  type Room, type SquareScene, type StallId,
+  getStall, onSquareArch, onSquareHotelDoor, squareArrival, squareDayOf, squareHotelArrival, squareLookup, squareScene, squareViewItems, stallFront,
+  type FurnitureItem, type GameAPI, type Point, type Room, type SquareScene, type StallId,
 } from '@pixel-hotel/shared';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -15,6 +17,8 @@ import { createPublicGuard } from '../hotel/publicGuard.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { YAW } from '../core/facing.ts';
+import { createBoardPanel } from './boardPanel3d.ts';
+import { boardFront, buildSquareLife, type SquareLife3d } from './squareLife3d.ts';
 import { createStallPanel, type StallBuys } from './stallPanel3d.ts';
 import { buildStalls, type Stalls3d } from './stalls3d.ts';
 
@@ -31,6 +35,8 @@ export interface Square3dHooks {
   show(room: Room, items: FurnitureItem[], at: Point): Promise<boolean>;
   /** The Travel map. */
   showTravel(): void;
+  /** CS2: into the Grand Hotel lobby by its front door (on the square's back wall). */
+  goHotel(): void;
   /** The catalog's buy flows (confirm first, then one GameAPI call). */
   buys: StallBuys;
   gems(): number;
@@ -45,6 +51,10 @@ export function setupSquare3d(h: Square3dHooks) {
   let stalls: Stalls3d | null = null;
   /** The arch: armed once the avatar stood off it (arriving next to it never sends you away). */
   let archArmed = false;
+  /** The hotel door: armed the same way (coming out of the lobby next to it never sends you back in). */
+  let hotelArmed = false;
+  let life: SquareLife3d | null = null;
+  const board = createBoardPanel({ ui: h.ui, panels: h.panels, board: async () => (await api.getSquare()).board });
   const panel = createStallPanel({
     ui: h.ui,
     panels: h.panels,
@@ -76,12 +86,27 @@ export function setupSquare3d(h: Square3dHooks) {
   }
 
   const place: Place3d = {
-    claims: (ray) => !!scene && (stalls?.pick(ray) ?? null) !== null,
+    claims: (ray) => !!scene && ((stalls?.pick(ray) ?? null) !== null || (life?.pick(ray) ?? null) !== null),
     tap(ray: THREE.Raycaster, ground: Point | null): boolean {
       if (!scene) return false;
       const hit = stalls?.pick(ray) ?? null;
       if (hit) {
         void talk(hit);
+        return true;
+      }
+      const spot = life?.pick(ray) ?? null;
+      if (spot === 'board') {
+        walkThen(boardFront(), () => {
+          me.c.face(YAW.up);
+          void board.open();
+        });
+        return true;
+      }
+      if (spot === 'hotel') {
+        const d = squareHotelArrival();
+        const into = { x: d.x, y: 16 };
+        if (onSquareHotelDoor(me.pos) && !me.c.walking) h.goHotel();
+        else walkThen(into, null);
         return true;
       }
       if (h.seats.tap(ray, ground)) return true;
@@ -90,30 +115,43 @@ export function setupSquare3d(h: Square3dHooks) {
         h.showTravel();
         return true;
       }
+      if (onSquareHotelDoor(ground) && onSquareHotelDoor(me.pos) && !me.c.walking) {
+        h.goHotel();
+        return true;
+      }
       walkThen(ground, null);
       return true;
     },
     update(dt, t) {
       if (!scene) return;
       stalls?.update(dt, t);
+      life?.update(dt, t);
       const on = onSquareArch(me.pos);
       if (on && archArmed) {
         archArmed = false;
         h.showTravel();
       } else if (!on) archArmed = true;
+      const atHotel = onSquareHotelDoor(me.pos);
+      if (atHotel && hotelArmed) {
+        hotelArmed = false;
+        h.goHotel();
+      } else if (!atHotel) hotelArmed = true;
     },
     leave() {
       stalls?.dispose();
       stalls = null;
+      life?.dispose();
+      life = null;
       scene = null;
       h.hudForSquare(false);
-      if (h.panels.open === 'stall') h.panels.close();
+      if (h.panels.open === 'stall' || h.panels.open === 'squareBoard') h.panels.close();
     },
   };
 
-  async function enter(): Promise<void> {
+  /** Onto the square: by the south arch (the Travel pin) or out of the Grand Hotel's front door. */
+  async function enter(from: 'arch' | 'hotel' = 'arch'): Promise<void> {
     const next = squareScene();
-    const at = squareArrival();
+    const at = from === 'hotel' ? squareHotelArrival() : squareArrival();
     const viewItems = squareViewItems(next);
     guard.enter(next, () => me.pos, { lookup: squareLookup, viewItems });
     if (!(await h.show(next.room, viewItems, at))) {
@@ -122,9 +160,11 @@ export function setupSquare3d(h: Square3dHooks) {
     }
     scene = next;
     archArmed = false;
+    hotelArmed = false;
     const v = await api.getSquare();
     stalls = buildStalls(view.group.parent ?? view.group, v);
-    me.c.face(YAW.up);
+    life = buildSquareLife(view.group.parent ?? view.group, next, squareDayOf(Date.now()));
+    me.c.face(from === 'hotel' ? YAW.down : YAW.up);
     h.hudForSquare(true);
   }
 
@@ -136,6 +176,8 @@ export function setupSquare3d(h: Square3dHooks) {
     enter,
     /** Walk to a stall and talk (the same as a tap on it). */
     talk,
+    /** CS2: the notice board's panel (e2e; a tap on the board walks there first). */
+    openBoard: (): Promise<void> => board.open(),
     /** Out of the square (another room opens): props gone, the api is the real one again. */
     exit(): void {
       place.leave?.();

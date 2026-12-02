@@ -384,7 +384,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async handInCommission(slot: number, tzOffsetMin: number): Promise<{ gems: number; renown: number } | { refused: CommissionRefusal }> { return tavernApi.handInCommission(this, slot, tzOffsetMin); }
   async handInAllCommissions(tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[] }> { return tavernApi.handInAllCommissions(this, tzOffsetMin); }
   async getCravings(): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }> { return tavernApi.getCravings(this); }
-  async getSquare(): Promise<SquareView> { return squareView(this.state); }
+  async getSquare(): Promise<SquareView> { return squareView(this.state, this.now()); }
   async getVisitors(): Promise<VisitorsView> { return visitorsApi.getVisitors(this); }
   /** ST3-1 / EV3-1: a season override for a look before the dates (?season=midwinter; session only, never saved). The kill switch still wins. */
   seasonForce: string | null = typeof location === 'undefined' ? null : seasonForceFrom(location.search);
