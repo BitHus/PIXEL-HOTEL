@@ -98,7 +98,7 @@ export function setupRuns3d(h: Runs3dHooks) {
     left: async () => {
       audio3d.setPlace(view.room.kind, doorFade());
       h.showOpenSign(view.room.kind === 'shop');
-      if (view.room.kind !== 'lakeside') h.blocks.select(realm.e2e.tool);
+      if (view.room.kind !== 'lakeside') h.blocks.select(realm.bucketInHand ? null : realm.e2e.tool); // the bucket stays in the realm
       // WG3: back through the land door the room keeps the land's zoom (same framing both sides; the phone minimum still applies on arrival).
       if (h.oneWorld) h.rig.zoomBy(realm.camera.zoom / h.rig.camera.zoom);
       h.rig.jumpTo({ x: me.pos.x / U, z: me.pos.y / U });

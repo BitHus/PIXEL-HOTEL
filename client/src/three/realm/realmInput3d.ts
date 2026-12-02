@@ -63,6 +63,7 @@ import { CUT_ABOVE, CUT_RADIUS, CUT_START } from './realmChunks.ts';
 import type { RealmFx } from './realmFx.ts';
 import { rayBlock } from './realmMesher.ts';
 import type { RealmWalker } from './realmWalker.ts';
+import { BUCKET_TOOL } from './realmWater3d.ts';
 
 /** A held punch (finger or Action) repeats at this beat; the rule's cooldown (BLOCK_HIT_COOLDOWN_MS + skills) refuses anything faster. */
 export const REPEAT_MS = BLOCK_HIT_COOLDOWN_MS + 10;
@@ -73,8 +74,8 @@ const SLIDE_PX = 12;
 /** A kept target (tapped, or while Action is held) is let go once the avatar walked this far (blocks). */
 const KEEP_MOVE = 0.5;
 
-export type RealmToolKind = 'fist' | 'block' | 'seed';
-export const toolKind = (tool: string | null): RealmToolKind => (tool === null ? 'fist' : isSeedId(tool) ? 'seed' : 'block');
+export type RealmToolKind = 'fist' | 'block' | 'seed' | 'bucket';
+export const toolKind = (tool: string | null): RealmToolKind => (tool === null ? 'fist' : tool === BUCKET_TOOL ? 'bucket' : isSeedId(tool) ? 'seed' : 'block');
 
 export interface RealmInputHooks {
   canvas: HTMLCanvasElement;
@@ -100,6 +101,8 @@ export interface RealmInputHooks {
   walkTo(goal: RealmCell): void;
   /** W6 POND: the lake's pond hook (lakePlay3d place.pond); absent = no pond fishing. */
   pond?: Lake3d['pond'];
+  /** REALM WATER 3D (realmWater3d.ts): a tap on water fishes, the bucket scoops / pours; true = taken. The Action button and its word with the bucket. */
+  water?: { tap(hit: Face, tool: string | null, stickTap: boolean): boolean; action(): void; label(): string };
   /** W6 POND: walk to a stand cell; resolves true on arrival (false: no way there). */
   walkArrive?(goal: RealmCell): Promise<boolean>;
   scene: THREE.Scene;
@@ -185,7 +188,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
   /** A stairs block rises away from the avatar (shared stairFacingFrom on the avatar's point). */
   function facingFor(cell: RealmCell): number | undefined {
     const b = body();
-    if (tool === null || isSeedId(tool) || getBlockType(tool).shape !== 'stairs' || !b) return undefined;
+    if (toolKind(tool) !== 'block' || getBlockType(tool as string).shape !== 'stairs' || !b) return undefined;
     return stairFacingFrom({ x: b.x * BUILD_CELL, y: b.z * BUILD_CELL }, cell.x, cell.z);
   }
 
@@ -211,6 +214,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const b = body();
     if (!g || !w || !b) return null;
     const kind = toolKind(tool);
+    if (kind === 'bucket') return null; // the bucket aims by itself (realmWater3d action)
     if (kind === 'block' && motion && !motion.grounded && !steering) return airTarget();
     const t = kept?.t;
     if (t && kept && Math.hypot(b.x - kept.x, b.z - kept.z) < KEEP_MOVE && (kind === 'seed' ? breakable(g, t.x, t.y, t.z) : (t.kind === 'punch') === (kind === 'fist') && stillValid(g, b, t, h.bonus()))) return t;
@@ -230,6 +234,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const f = feet();
     if (!g || !f) return 'far';
     const kind = toolKind(tool);
+    if (kind === 'bucket') return 'far'; // only without the water hook: the bucket never punches or places
     const near = inRealmReach(f, hit, h.bonus());
     const walk = tapWalkOn(h.moveMode());
     const plantHere = h.realm()?.plants[realmKey(hit)] !== undefined;
@@ -257,8 +262,9 @@ export function createRealmInput3d(h: RealmInputHooks) {
     } else void h.act(kind, { x: hit.x, y: hit.y, z: hit.z }, null, quiet);
   }
 
-  /** W6 POND: a hit on a pond water column walks to the bank and casts (lakePlay3d place.pond); true = handled. */
-  function castAt(hit: Face): boolean {
+  /** REALM WATER 3D: water play first (a tap on any water fishes, the bucket scoops / pours); W6 POND fallback without it. True = handled. */
+  function castAt(hit: Face, stickTap = false): boolean {
+    if (h.water) return h.water.tap(hit, tool, stickTap);
     const g = h.grid();
     const w = h.walker();
     if (!g || !w || !h.pond || !h.walkArrive || getCell(g, hit.x, hit.y, hit.z) !== R_WATER) return false;
@@ -338,6 +344,10 @@ export function createRealmInput3d(h: RealmInputHooks) {
   function actOnTarget(repeated: boolean): void {
     lastAction = h.clock();
     const kind = toolKind(tool);
+    if (kind === 'bucket') {
+      if (!repeated) h.water?.action();
+      return;
+    }
     if (kind === 'block' && motion && !motion.grounded && !steering) {
       // W-B3: in the air the press arms the under-feet place; airPlace fires it once the feet clear the cell (this frame or later).
       armed = !motion.placed;
@@ -381,6 +391,12 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const fx = h.fx();
     if (!g || !realm || !b || !fx) return null;
     const kind = toolKind(tool);
+    if (kind === 'bucket') {
+      tag.hide();
+      ghost.hide();
+      fx.target(null);
+      return null;
+    }
     let target = aim();
     const hv = hover ? pick(hover) : null;
     if (hv && !held && !actionHeld) {
@@ -532,7 +548,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     /** 'Move with: Both': the stick thumb's short tap walks to the floor there (never acts). */
     tapWalk(at: Screen): void {
       const hit = pick(at);
-      if (hit && castAt(hit)) return; // W6: a tap on the pond walks to the bank and casts
+      if (hit && castAt(hit, true)) return; // a tap on water walks to the bank and casts
       const g = h.grid();
       if (hit && g && hit.n[1] === 1 && standOn(g, hit)) walkTo(hit);
     },
@@ -561,7 +577,8 @@ export function createRealmInput3d(h: RealmInputHooks) {
       repeat();
       const t = showGhost();
       const kind = toolKind(tool);
-      h.label(kind === 'fist' ? 'Punch' : kind === 'seed' ? 'Plant' : 'Place', t !== null);
+      if (kind === 'bucket') h.label(h.water?.label() ?? 'Scoop', true);
+      else h.label(kind === 'fist' ? 'Punch' : kind === 'seed' ? 'Plant' : 'Place', t !== null);
     },
   };
 }

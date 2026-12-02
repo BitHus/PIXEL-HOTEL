@@ -57,6 +57,8 @@ import { portalStep, sameTerrain } from './realmPortal.ts';
 import { gridOf, syncChunks } from './realmSync.ts';
 import { RealmWalker } from './realmWalker.ts';
 import { createTavernFront, type TavernFront } from './tavernFront3d.ts';
+import { createWater3d, type Water3d } from './water3d.ts';
+import { BUCKET_TOOL, createRealmWater3d, WATER_REFUSALS } from './realmWater3d.ts';
 import { frontPlan, type FrontPlan } from './tavernFrontPlan.ts';
 
 /** The stick body is reported to the API at most this often (ms) while it moves, and once when it stops. */
@@ -91,6 +93,8 @@ export const REALM_REFUSALS: Partial<Record<string, string>> = {
   growing: 'That tree is still growing.',
   tree_space: 'Too close to another tree.',
   too_many_trees: 'Your realm cannot hold more planted trees.',
+  // WG4 water (a punch on a block that holds water in; the bucket's own refusals are realmWater3d.ts WATER_REFUSALS)
+  holds_water: WATER_REFUSALS.holds_water,
 };
 
 /** The 'protected' refusal by the plot it hits (shared protectedPlot). */
@@ -181,6 +185,8 @@ export function setupRealm3d(h: Realm3dHooks) {
   let grid: RealmGrid | null = null;
   let realm: RealmState | null = null;
   let chunks: ChunkView | null = null;
+  /** REALM WATER 3D: every water cell (natural + poured), water3d.ts. */
+  let water: Water3d | null = null;
   /** WG3 PRELOAD: the terrain the grid and the chunk meshes were built from (null = rebuild on the next entry). */
   let gridFrom: RealmTerrain | null = null;
   let preloading: Promise<void> | null = null;
@@ -225,7 +231,11 @@ export function setupRealm3d(h: Realm3dHooks) {
     realm = v.realm;
     clockOffset = v.at - performance.now();
     if (gridFrom && !sameTerrain(gridFrom, v.realm)) gridFrom = null; // changed while here: the next entry builds afresh
-    if (grid && changed) for (const c of syncChunks(grid, v.realm, changed)) chunks?.dirtyChunk(c.cx, c.cz);
+    if (grid && changed)
+      for (const c of syncChunks(grid, v.realm, changed)) {
+        chunks?.dirtyChunk(c.cx, c.cz);
+        water?.dirtyChunk(c.cx, c.cz); // a block beside water hides or opens a side face
+      }
     plants.set(v.realm.plants, v.at);
     await trees.sync(); // WG2: a block change may free or cover a wild tree's column
   }
@@ -250,6 +260,16 @@ export function setupRealm3d(h: Realm3dHooks) {
     gridFrom = r;
     chunks = createChunks(grid, looks);
     scene.add(chunks.group);
+    // REALM WATER 3D: all water is drawn by water3d.ts now; the W6 pond's own surface (realmChunks) would draw the pond twice.
+    const oldPond = chunks.group.getObjectByName('pondWater');
+    if (oldPond) oldPond.visible = false;
+    if (water) {
+      scene.remove(water.group);
+      water.dispose();
+    }
+    water = createWater3d(grid, { calm: prefersReducedMotion() });
+    water.flush();
+    scene.add(water.group);
     if (!fx) fx = new RealmFx(scene, grid);
     else fx.setRealm(grid);
     for (const l of lavaLights) scene.remove(l);
@@ -281,6 +301,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     plants.set(v.realm.plants, v.at);
     await trees.sync();
     bonus = realmReachBonus(await api.getPlayer());
+    await waterPlay.sync();
+    water?.setCalm(prefersReducedMotion());
     home = { ...me.c.pos };
     roomSpeed = me.c.speed;
     active = true;
@@ -359,6 +381,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       if (!grid || !chunks || !gridFrom || !sameTerrain(gridFrom, v.realm)) show(v.realm);
       applyNight(h.stage.night);
       chunks?.flush();
+      water?.flush();
       cam.setSize(innerWidth, innerHeight);
       if (v.body) cam.jumpTo(new THREE.Vector3(v.body.x, v.body.y + 0.8, v.body.z));
       await trees.sync(); // WG2: the tree shader compiles with the rest
@@ -534,6 +557,11 @@ export function setupRealm3d(h: Realm3dHooks) {
         if (r && walker) walker.follow(r.path);
       }),
     ...(h.lake ? { pond: h.lake.pond } : {}),
+    water: {
+      tap: (hit, tool, stickTap) => waterPlay.tap(hit, tool, stickTap),
+      action: () => waterPlay.action(),
+      label: () => waterPlay.label(),
+    },
     // W6 POND: the realm walk, resolved on arrival (a walk cut short by the stick or a new walk never resolves; the cast checks its own generation).
     walkArrive: (goal) =>
       api.realmWalk(goal).then((r) => {
@@ -544,6 +572,21 @@ export function setupRealm3d(h: Realm3dHooks) {
     scene,
     ui: h.ui,
     label: (text, has) => hud.label(text, has),
+  });
+
+  // REALM WATER 3D: the bucket (scoop / pour) and fishing any water (realmWater3d.ts).
+  const waterPlay = createRealmWater3d({
+    api,
+    toast,
+    scene,
+    grid: () => grid,
+    walker: () => walker,
+    water: () => water,
+    fx: () => fx,
+    ...(h.lake ? { pond: h.lake.pond } : {}),
+    bagChanged: h.bagChanged,
+    sound: (kind) => h.block(kind === 'pour' ? 'placed' : 'broken', { id: 'clay' }),
+    active: () => active,
   });
 
   // WG2 TREES: instanced per look, chunks in view, chop / fall / sway; the trunks go onto the client grid for the walk.
@@ -613,9 +656,17 @@ export function setupRealm3d(h: Realm3dHooks) {
     get prepared(): boolean {
       return gridFrom !== null && chunks !== null;
     },
-    /** The hotbar picked a block or seed (null = the fist). */
+    /** The hotbar picked a block or seed (null = the fist; BUCKET_TOOL = the bucket in hand). */
     select(id: string | null): void {
       input.select(id);
+    },
+    /** REALM WATER 3D: the hotbar's bucket slot while in the realm (null = outside or no bucket forged); full = water in it. */
+    bucketSlot(): { full: boolean } | null {
+      return active ? waterPlay.slot() : null;
+    },
+    /** The bucket is the tool in hand. */
+    get bucketInHand(): boolean {
+      return input.tool === BUCKET_TOOL;
     },
     press: (at: Screen) => (active && trees.press(at, input.pick(at))) || input.press(at),
     move: (at: Screen) => input.move(at),
@@ -651,6 +702,8 @@ export function setupRealm3d(h: Realm3dHooks) {
       chunks.cut.uFeet.value = feet.y;
       chunks.flush();
       chunks.update(t);
+      water?.flush();
+      water?.update(t);
       fx.update(dt, t);
       fx.cracks(crackList());
       plants.update(dt, t, apiNow());
@@ -682,7 +735,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       lastFeet.z = feet.z;
       const r = h.stage.renderer;
       r.render(scene, cam.camera);
-      if (statsOn) hud.stats(`realm\ndraw calls ${r.info.render.calls}\ntriangles ${r.info.render.triangles}\nchunk meshes ${chunks.meshCount}\nrebuild last ${chunks.buildMs.last.toFixed(2)} ms\nrebuild max ${chunks.buildMs.max.toFixed(2)} ms`);
+      if (statsOn) hud.stats(`realm\ndraw calls ${r.info.render.calls}\ntriangles ${r.info.render.triangles}\nchunk meshes ${chunks.meshCount}\nwater meshes ${water?.stats().meshes ?? 0}\nrebuild last ${chunks.buildMs.last.toFixed(2)} ms\nrebuild max ${chunks.buildMs.max.toFixed(2)} ms`);
     },
     /** Draw calls of the last frame and the chunk rebuild times (perf check, e2e). */
     stats: () => ({ calls: h.stage.renderer.info.render.calls, triangles: h.stage.renderer.info.render.triangles, meshes: chunks?.meshCount ?? 0, buildMs: chunks ? { ...chunks.buildMs } : null, chunk: chunks ? { mode: chunks.mode, queued: chunks.queued, workerMs: { ...chunks.workerMs } } : null }),
@@ -717,6 +770,16 @@ export function setupRealm3d(h: Realm3dHooks) {
       pick: (x: number, y: number) => input.pick({ x, y }),
       drops: () => drops.drops,
       picked: () => drops.picked,
+      /** REALM WATER 3D: water meshes / quads, the bucket, and one water use or cast at a cell (the same path a tap takes). */
+      water: () => ({ ...(water?.stats() ?? { meshes: 0, quads: 0, buildMs: { last: 0, max: 0 } }), bucket: waterPlay.bucket }),
+      waterTap: (x: number, y: number, z: number, n: [number, number, number] = [0, 1, 0]) => waterPlay.tap({ x, y, z, n }, input.tool, false),
+      /** Walks the avatar to the stand cell nearest (x, y, z) (the realm's tap-walk); resolves on arrival. */
+      walkNear: (x: number, y: number, z: number): Promise<boolean> =>
+        api.realmWalk({ x, y, z }).then((r) => {
+          const w = walker;
+          if (!r || !w) return false;
+          return new Promise<boolean>((done) => w.follow(r.path, () => done(true)));
+        }),
       /** WG2: the trees drawn (count, looks in view = draw calls, instances) and the list. */
       trees: () => ({ ...trees.stats(), list: trees.trees }),
       /** Times every live chunk's rebuild now (ms each). */
