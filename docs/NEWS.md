@@ -1,4 +1,5 @@
 # PROJECT NEWS (every session and every worker reads the top 30
+2026-12-03 [coder CS2] Castle square life (flag off, ?square=1): seller lines (craving / low tap / renown), 4-6 townsfolk, weekly front table + next week, notice board, Grand Hotel door <-> lobby, SH14 lanes/beds/lamps; 57 calls / 83k tris. NOTES CASTLE SQUARE CS2.
 2026-12-03 [manager cloud] docs/team/PC-RESEARCH-QUEUE.md: the wiki/Steam/Reddit host list + which research docs to verify on the PC (by unverified-claim count) + where everything lives (nothing gets lost). Linked from the PC handover and ROADMAP top.
 2026-12-03 [manager cloud] PC handover for 18:00 ready: docs/team/PC-HANDOVER-3DEC.md (pinned in CLAUDE.md, STATUS, ROADMAP, WORKERS-RESUME).
 

@@ -176,6 +176,8 @@ export function setupSquare3d(h: Square3dHooks) {
     enter,
     /** Walk to a stall and talk (the same as a tap on it). */
     talk,
+    /** CS2: the notice board's panel (e2e; a tap on the board walks there first). */
+    openBoard: (): Promise<void> => board.open(),
     /** Out of the square (another room opens): props gone, the api is the real one again. */
     exit(): void {
       place.leave?.();
