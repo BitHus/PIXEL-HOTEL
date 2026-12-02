@@ -35,4 +35,6 @@ LOGO REDONE (20 Nov, artist): 12 gens (2 x create_image_pro_flash 128x128 text-o
 LEDGER 1 Dec GEAR ICONS (artist): 0 generations (10 gear item icons + 6 ui icons drawn by code, art-src/ui-icons/gear.mjs; cap was 40).
 
 ## BUDGET UPDATE 2 Dec 2026 (owner)
+NOTE 2 Dec (artist): get_balance said 344 generations remaining (1656 of 2000 used, resets 18 Dec), not 1600; the stop line of 200 left therefore means about 144 to spend this cycle.
+LEDGER 2 Dec ICONS R4 (artist): 44 generations (sheets 128x128 x4 = 24: s_gems1, s_coins1, s_emotes1, s_ui1 (UI sheet came out too small, unused); objects 32x32 x4 = 20: gemA, gemB, gemC (gem directions), cog (too muddy, unused)). Balance 1656 -> 1700 used, 300 left. Raw art-src/pixellab/icons-r4/, build node art-src/ui-icons/r4.mjs --live.
 About 1600 PixelLab credits left (owner, in Aseprite). The manager may spend them when needed: icon family redo (docs/ICON-AUDIT.md), gear/tool item icons, HUD icons, and complete redos of off-style art. One artist worker at a time; run get_balance first and log the count here after each job; ask the owner again at about 200 left.
