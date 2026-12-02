@@ -54,6 +54,16 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid): Toast {
   box.setAttribute('role', 'status');
   box.style.setProperty('--fade-ms', `${TEXT_FADE_MS}ms`);
   parent.appendChild(box);
+  // TOAST LANE (EUI8): while a toast shows, the parent knows its height (--toast-lane-h) so a phone's open panels end above it
+  // (three/core/toastLane3d.css); hidden = no lane. Panels never sit under a toast.
+  const lane = (): void => {
+    const on = !box.hidden;
+    parent.classList.toggle('toast-lane', on);
+    if (on) parent.style.setProperty('--toast-lane-h', `${Math.ceil(box.getBoundingClientRect().height) + 8}px`);
+    else parent.style.removeProperty('--toast-lane-h');
+  };
+  if (typeof MutationObserver !== 'undefined') new MutationObserver(lane).observe(box, { attributes: true, attributeFilter: ['hidden'] });
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(lane).observe(box);
   let showTimer = 0;
   let hideTimer = 0;
   const hide = (): void => {
@@ -72,7 +82,7 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid): Toast {
   const show: Toast = (input, action) => {
     const text = toastPlain(input);
     const kind = toastKind(text);
-    box.className = `ui-hud toast toast-${kind.tone}`;
+    box.className = `ui-hud toast toast-${kind.tone}${action ? ' toast-chip' : ''}`;
     const icon = kind.icon === 'gem' ? gemImg() : pixelIcon(kind.icon);
     icon.classList.add('toast-icon');
     const words = el('span', 'toast-text');

@@ -24,7 +24,7 @@ import {
   type GameAPI, type GameState, type Inventory, type ItemsResult, type NavGrid, type PlaceAt, type PlacingSession,
   type Player, type Point, type Rect, type Room, type RoomState, type SitResult,
 } from '@pixel-hotel/shared';
-import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings, ClawAim, ClawOutcome, ClawRefusal, ClawView } from '@pixel-hotel/shared';
+import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings, ClawAim, ClawOutcome, ClawRefusal, ClawView, AwaySummary } from '@pixel-hotel/shared';
 import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED } from '@pixel-hotel/shared';
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
 import {
@@ -351,6 +351,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async handInCommission(slot: number, tzOffsetMin: number): Promise<{ gems: number; renown: number } | { refused: CommissionRefusal }> { return tavernApi.handInCommission(this, slot, tzOffsetMin); }
   async handInAllCommissions(tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[] }> { return tavernApi.handInAllCommissions(this, tzOffsetMin); }
   async getCravings(): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }> { return tavernApi.getCravings(this); }
+  async getAwaySummary(lastSeenMs: number, tzOffsetMin: number): Promise<AwaySummary> { return tavernApi.getAwaySummary(this, lastSeenMs, tzOffsetMin); }
   async getClaw(tzOffsetMin: number): Promise<ClawView> { return tavernApi.getClaw(this, tzOffsetMin); }
   async playClaw(aim: ClawAim, tzOffsetMin: number): Promise<{ outcome: ClawOutcome; prize: string | null; paidWith: 'free' | 'token'; gains: GainList; view: ClawView } | { refused: ClawRefusal }> { return tavernApi.playClaw(this, aim, tzOffsetMin); }
   async markTavernIntroSeen(): Promise<void> { return tavernApi.markTavernIntroSeen(this); }

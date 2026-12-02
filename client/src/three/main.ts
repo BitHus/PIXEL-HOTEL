@@ -69,6 +69,7 @@ import { OwnAvatar3d } from './people/ownAvatar.ts';
 import { RoomView3d } from './room/roomView.ts';
 import { setupTavernLife3d } from './tavern/tavernLife3d.ts';
 import { setupTrade3d } from './game/trade3d.ts';
+import { setupWelcomeBack3d } from './game/welcomeBack3d.ts';
 import { registerWorld } from './world.ts';
 
 /** First view: half the width (world units) of the box kept round the own avatar. */
@@ -205,6 +206,17 @@ async function start(): Promise<void> {
   hud.setOpen(tavern.store.view.open);
   // K1 slice 5: the commission board's Menu tile (the board prop by the tavern door opens the same panel).
   hud.addToMenu('commissions', 'Board', 'Commission board: requests for gems and renown', () => tavern.openCommissions());
+  // WELCOME BACK CARD (2.4): after a gap of 2 h or more, one warm card of what happened; a line that can open something is a button.
+  const welcome = setupWelcomeBack3d({
+    api,
+    storage: storage3d,
+    ui,
+    canGo: (g) => g === 'commissions',
+    go: (g) => {
+      if (g === 'commissions') tavern.openCommissions();
+    },
+  });
+  hud.menu.addSetting(() => `Welcome back card: ${welcome.off() ? 'off' : 'on'}`, () => welcome.setOff(!welcome.off()), 'A short note of what happened while you were away (2 hours or more)', 'Controls');
   // TRADE WINDOW (docs/PLAN-TRADE.md): debug only (?tradetest), against a local test partner; nothing changes hands.
   if (new URLSearchParams(location.search).has('tradetest')) {
     const trade = setupTrade3d({ api, ui, panels, toast: hud.toast });
