@@ -1,16 +1,30 @@
-// 3D camera rig (owner 29 Nov): an ORTHOGRAPHIC camera at the fixed isometric angle (isoCamera.ts). The tilt never changes; the room turns
-// only in eased quarter steps (turn), zoom is free between ISO_ZOOM_MIN and ISO_ZOOM_MAX, and the camera follows the avatar only as far as needed.
+// 3D camera rig (owner 29 Nov): an ORTHOGRAPHIC camera at the fixed isometric tilt (isoCamera.ts). FREE ROTATION (owner 2 Dec): the yaw turns
+// freely (drag, two-finger twist, rotate buttons, keys; yawCtl.ts), eased; 'Snap to quarters' (cameraPrefs.ts) is an option. Zoom is free
+// between ISO_ZOOM_MIN and ISO_ZOOM_MAX, and the camera follows the avatar only as far as needed.
 import * as THREE from 'three';
-import { backWallStep, cameraOffset, clampZoom, DRAG_TURN_RAD_PER_PX, FOLLOW_DEADZONE, followTarget, frameZoom, ISO_DISTANCE, ISO_PITCH, ISO_VIEW_H, snapStep, springAngle, viewYaw } from './isoCamera.ts';
+import { cameraSnap, rememberYaw, sessionYaw } from './cameraPrefs.ts';
+import { cameraOffset, clampZoom, DRAG_TURN_RAD_PER_PX, FOLLOW_DEADZONE, followTarget, frameZoom, ISO_DISTANCE, ISO_VIEW_H, panGround } from './isoCamera.ts';
+import { YawCtl } from './yawCtl.ts';
 import { FOLLOW_SMOOTH_S, GLIDE_REST_MS, PINCH_ZOOM_SMOOTH_S, smoothDamp, smoothZoom, stepGlide, trackGlide, WHEEL_ZOOM_SMOOTH_S } from './mouseFeel.ts';
 
 export interface CameraRig {
   camera: THREE.OrthographicCamera;
-  /** Turns one quarter (+1 or -1), eased. */
+  /** One step (+1 or -1): a free step, or a whole quarter when 'Snap to quarters' is on; eased. */
   turn(dir: 1 | -1): void;
+  /** A held rotate button: -1 / +1 spins, 0 lets go. */
+  spin(dir: -1 | 0 | 1): void;
+  /** A two-finger twist turned the room by this many radians (clockwise positive); rotateEnd = the fingers lifted. */
+  rotate(rad: number): void;
+  rotateEnd(): void;
+  /** Back to the first view (a compass tap). */
+  resetYaw(): void;
+  /** The yaw now (the compass reads it). */
+  readonly yaw: number;
+  /** The Settings 'Camera: Snap to quarters' just turned on: settle on a quarter. */
+  snapNow(): void;
   /** The pointer drags the room sideways by dx CSS px: it turns with it until dragEnd. */
   drag(dx: number): void;
-  /** The drag ended: glide on to the nearest quarter view (a flick carries further). */
+  /** The drag ended: settle where it carries on to (a quarter view when snapped). */
   dragEnd(): void;
   /** Moves the view with the finger (CSS px): the floor follows it. */
   /** `unclamped` (the guide peek): no room-bounds clamp, so a target near the room edge can still be eased into view. */
@@ -31,7 +45,7 @@ export interface CameraRig {
   ground(): { x: number; z: number };
   /** Screen point (CSS px) of a world point; `out` (optional) is filled and returned, so a per-frame caller makes no garbage. */
   toScreen(p: THREE.Vector3, out?: { x: number; y: number }): { x: number; y: number };
-  /** Turns to the nearest quarter view where the back walls show (wall items are placed there). */
+  /** Turns the shorter way to a view where the back walls show (wall items are placed there). */
   showBackWalls(): void;
   /** Zooms and moves (at once) so these world points fit in the free screen rectangle (CSS px), at most zoom `maxZoom`. */
   frame(points: readonly THREE.Vector3[], free: { x: number; y: number; w: number; h: number }, maxZoom?: number): void;
@@ -44,13 +58,8 @@ const PAN_MARGIN = 2;
 
 export function createCameraRig(start: { x: number; z: number }): CameraRig {
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, ISO_DISTANCE * 2.5);
-  let step = 0;
-  let yaw = viewYaw(0);
-  let vel = 0;
-  let dragging = false;
-  /** How far the pointer has turned the room since the last frame, and when it last moved. */
-  let dragged = 0;
-  let movedAt = 0;
+  const yawCtl = new YawCtl(sessionYaw());
+  const keep = (): void => rememberYaw(yawCtl.goal);
   let target = { ...start };
   let shown = { ...start };
   let zoom = 1;
@@ -76,20 +85,17 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
     camera.updateProjectionMatrix();
   };
   const place = (): void => {
-    const o = cameraOffset(yaw);
+    const o = cameraOffset(yawCtl.yaw);
     camera.position.set(shown.x + o.x, o.y, shown.z + o.z);
     camera.lookAt(shown.x, 0, shown.z);
   };
 
   const applyPan = (dx: number, dy: number, unclamped: boolean): void => {
-    const perPx = ISO_VIEW_H / zoom / h;
-    // Screen right and screen up on the floor (up is foreshortened by the tilt).
-    const side = -dx * perPx;
-    const ahead = (dy * perPx) / Math.sin(ISO_PITCH);
+    const g = panGround(dx, dy, yawCtl.yaw, ISO_VIEW_H / zoom / h);
     const clamp = (v: number, max: number): number => (unclamped ? v : Math.min(max + PAN_MARGIN, Math.max(-PAN_MARGIN, v)));
     shown = {
-      x: clamp(shown.x + Math.cos(yaw) * side - Math.sin(yaw) * ahead, bounds.w),
-      z: clamp(shown.z - Math.sin(yaw) * side - Math.cos(yaw) * ahead, bounds.d),
+      x: clamp(shown.x + g.x, bounds.w),
+      z: clamp(shown.z + g.z, bounds.d),
     };
     target = { ...shown };
     shownVel = { x: 0, z: 0 };
@@ -99,26 +105,39 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
   return {
     camera,
     turn(dir) {
-      step += dir;
+      yawCtl.nudge(dir, cameraSnap());
+      keep();
+    },
+    spin(dir) {
+      yawCtl.spin(dir, cameraSnap());
+      if (dir === 0) keep();
+    },
+    rotate(rad) {
+      yawCtl.rotate(rad, performance.now());
+      place();
+    },
+    rotateEnd() {
+      yawCtl.end(performance.now(), cameraSnap());
+      keep();
+    },
+    resetYaw() {
+      yawCtl.reset();
+      keep();
+    },
+    snapNow() {
+      yawCtl.snapNow();
+      keep();
+    },
+    get yaw() {
+      return yawCtl.yaw;
     },
     drag(dx) {
-      if (!dragging) {
-        dragging = true;
-        vel = 0;
-        dragged = 0;
-      }
-      const d = -dx * DRAG_TURN_RAD_PER_PX;
-      yaw += d;
-      dragged += d;
-      movedAt = performance.now();
+      yawCtl.rotate(-dx * DRAG_TURN_RAD_PER_PX, performance.now());
       place();
     },
     dragEnd() {
-      if (!dragging) return;
-      dragging = false;
-      // A pointer that rested before letting go does not flick.
-      if (performance.now() - movedAt > 80) vel = 0;
-      step = snapStep(yaw, vel);
+      yawCtl.end(performance.now(), cameraSnap());
+      keep();
     },
     pan(dx, dy, unclamped = false) {
       if (!unclamped) {
@@ -154,11 +173,7 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       place();
     },
     update(dtS, avatar, deadzone = FOLLOW_DEADZONE) {
-      if (dragging) {
-        // The turning speed, smoothed, for the flick on release.
-        if (dtS > 0) vel += (dragged / dtS - vel) * Math.min(1, dtS * 20);
-        dragged = 0;
-      } else ({ yaw, vel } = springAngle(yaw, vel, viewYaw(step), dtS));
+      yawCtl.update(dtS);
       // Eased zoom (wheel / pinch): critically damped in log space.
       if (zoom !== zoomGoal) {
         const z = smoothZoom({ value: zoom, vel: zoomVel }, zoomGoal, zoomSmooth, dtS);
@@ -182,7 +197,7 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       place();
     },
     ground() {
-      return { x: Math.sin(yaw), z: Math.cos(yaw) };
+      return { x: Math.sin(yawCtl.yaw), z: Math.cos(yawCtl.yaw) };
     },
     toScreen(p, out = { x: 0, y: 0 }) {
       const v = projected.copy(p).project(camera);
@@ -191,12 +206,13 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       return out;
     },
     showBackWalls() {
-      step = backWallStep(step);
+      yawCtl.showBackWalls();
+      keep();
     },
     frame(points, free, maxZoom = 1) {
       if (points.length === 0) return;
       // The camera's screen axes on the world at the view this turn settles on.
-      const y0 = dragging ? yaw : viewYaw(step);
+      const y0 = yawCtl.dragging ? yawCtl.yaw : yawCtl.goal;
       const o = cameraOffset(y0);
       const f = new THREE.Vector3(-o.x, -o.y, -o.z).normalize();
       const r = new THREE.Vector3().crossVectors(f, new THREE.Vector3(0, 1, 0)).normalize();

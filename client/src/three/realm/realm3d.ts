@@ -468,6 +468,13 @@ export function setupRealm3d(h: Realm3dHooks) {
     turn: (d: 1 | -1) => cam.turn(d),
     drag: (dx: number) => cam.drag(dx),
     dragEnd: () => cam.dragEnd(),
+    spin: (dir: -1 | 0 | 1) => cam.spin(dir),
+    rotate: (rad: number) => cam.rotate(rad),
+    rotateEnd: () => cam.rotateEnd(),
+    resetYaw: () => cam.resetYaw(),
+    get yaw() {
+      return cam.yaw;
+    },
     zoom: (f: number) => cam.zoomBy(f),
     frame(dt: number, t: number): void {
       if (!active || !grid || !walker || !chunks || !fx) return;

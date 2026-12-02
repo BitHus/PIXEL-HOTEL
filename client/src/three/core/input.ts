@@ -1,15 +1,19 @@
 // 3D pointer and key input (no rules): a TAP acts (hooks.tap), a press held HOLD_WALK_MS walks toward the pointer while it lasts
 // (hooks.hold), a one-finger (left button) DRAG moves the view (owner 29 Nov), two fingers pinch-zoom, the wheel zooms.
-// CAMERA TURN (owner 30 Nov, after PLAN-3D-UI slice 1): FIXED on touch (no twist, no sideways slide, no buttons); on a PC the RIGHT mouse
-// button dragged sideways turns the room (hooks.drag, eased to the nearest quarter on release: hooks.dragEnd) and Z / C turn a quarter.
-// Q and E belong to the game (E uses / pours, Q drinks a potion). A press that something claims first (the pour: hooks.press) belongs to it until release.
+// CAMERA TURN (owner 2 Dec, FREE ROTATION, replaces the fixed-on-touch rule): the camera turns FREELY. Touch: two fingers TWIST (hooks.twist,
+// together with the pinch zoom; a dead zone so a pure pinch never turns) and the on-screen rotate control (core/rotateControl3d.ts); one
+// finger never turns. PC: the RIGHT mouse button dragged sideways turns the room (hooks.drag, hooks.dragEnd settles it), Z / C turn a step
+// (held = they spin: hooks.spin). Q and E belong to the game (E uses / pours, Q drinks a potion). A press that something claims first (the pour: hooks.press) belongs to it until release.
 
 import { classifyPress, TAP_MOVE_PX, TAP_MS, wheelZoomFactor } from './mouseFeel.ts';
+import { angleDelta, TWIST_START, twistStep } from './yawCtl.ts';
 
 // A press is a tap only when it moved less than TAP_MOVE_PX (CSS px) and was shorter than TAP_MS (mouseFeel.ts classifyPress).
 export { TAP_MOVE_PX, TAP_MS };
 /** Held this long (and not a drag), the press walks toward the pointer (a drag before it moves the view, owner 29 Nov). */
 export const HOLD_WALK_MS = 300;
+/** A turn key held this long (ms) goes from one step to a steady spin. */
+const SPIN_AFTER_MS = 350;
 
 export interface Screen {
   x: number;
@@ -26,8 +30,13 @@ export interface InputHooks {
   tap(at: Screen): void;
   /** The hold-walk: called when it starts and while the pointer moves. */
   hold(at: Screen): void;
-  /** Z / C: a quarter turn (PC keys). */
+  /** Z / C: one turn step (PC keys). */
   turn(dir: 1 | -1): void;
+  /** Z / C held longer than a tap: the room spins that way until the key lifts (spin(0)). */
+  spin?(dir: -1 | 0 | 1): void;
+  /** TWO-FINGER TWIST: the room turns by rad (the angle between the fingers changed, clockwise positive); twistEnd = the fingers lifted. */
+  twist?(rad: number): void;
+  twistEnd?(): void;
   /** A right-button mouse drag turns the room by dx CSS px since the last call; dragEnd lets it settle on a quarter view. */
   drag(dx: number): void;
   dragEnd(): void;
@@ -59,6 +68,17 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     canvas.style.cursor = c;
   };
   let pinch = 0;
+  /** The angle between two fingers last move, and the twist's dead zone state. */
+  let pinchAngle = 0;
+  let twist = TWIST_START;
+  const angle = (): number => {
+    const [a, b] = [...pointers.values()];
+    return a && b ? Math.atan2(b.y - a.y, b.x - a.x) : 0;
+  };
+  const endTwist = (): void => {
+    if (twist.engaged) h.twistEnd?.();
+    twist = TWIST_START;
+  };
   let holdTimer = 0;
   const spread = (): number => {
     const [a, b] = [...pointers.values()];
@@ -86,6 +106,8 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
       down = null;
       window.clearTimeout(holdTimer);
       pinch = spread();
+      pinchAngle = angle();
+      twist = TWIST_START;
       return;
     }
     if (pointers.size > 2) return;
@@ -136,6 +158,13 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
       const now = spread();
       if (now > 0) h.zoom(now / pinch, true);
       pinch = now;
+      if (h.twist) {
+        const a = angle();
+        const r = twistStep(twist, angleDelta(pinchAngle, a));
+        pinchAngle = a;
+        twist = r.state;
+        if (r.applied !== 0) h.twist(r.applied);
+      }
       return;
     }
     if (!down || down.id !== e.pointerId) return;
@@ -170,7 +199,10 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     if (turning && turning.id === e.pointerId && (cancelled || (e.buttons & 2) === 0)) return endTurn();
     if (midPan && midPan.id === e.pointerId && (cancelled || (e.buttons & 4) === 0)) return endMid();
     pointers.delete(e.pointerId);
-    if (pointers.size < 2) pinch = 0;
+    if (pointers.size < 2) {
+      pinch = 0;
+      endTwist();
+    }
     if (!down || down.id !== e.pointerId) return;
     const d = down;
     down = null;
@@ -215,11 +247,30 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     down = null;
     pointers.clear();
     pinch = 0;
+    endTwist();
+    stopSpin();
     window.clearTimeout(holdTimer);
   });
+  // Z / C: a tap = one step; held longer than SPIN_AFTER_MS = it spins until the key lifts.
+  let spinKey: string | null = null;
+  let spinTimer = 0;
+  const stopSpin = (): void => {
+    window.clearTimeout(spinTimer);
+    if (spinKey !== null) h.spin?.(0);
+    spinKey = null;
+  };
   window.addEventListener('keydown', (e) => {
     if (e.repeat || (e.target instanceof HTMLElement && ['INPUT', 'TEXTAREA'].includes(e.target.tagName))) return;
-    if (e.key === 'z' || e.key === 'Z') h.turn(-1);
-    if (e.key === 'c' || e.key === 'C') h.turn(1);
+    const k = e.key.toLowerCase();
+    if (k !== 'z' && k !== 'c') return;
+    const dir = k === 'z' ? -1 : 1;
+    h.turn(dir);
+    if (!h.spin) return;
+    stopSpin();
+    spinKey = k;
+    spinTimer = window.setTimeout(() => h.spin?.(dir), SPIN_AFTER_MS);
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.key.toLowerCase() === spinKey) stopSpin();
   });
 }

@@ -1,5 +1,5 @@
 // INPUT ROUTER (3D, split out of main.ts, NOTES MAIN SPLIT): who gets a press, a tap, a hold, a drag, a pinch and the stick.
-// A tap acts, a hold walks, a drag moves the view, two fingers zoom (fixed on touch; PC: right-drag or Z / C turns).
+// A tap acts, a hold walks, a drag moves the view, two fingers zoom AND twist (FREE ROTATION, owner 2 Dec; PC: right-drag or Z / C turns, free).
 // 3D STICK IN ROOMS (NOTES): moving is separate from acting. 'Move with' (Settings): Joystick = the floating stick (left part of a
 // touch screen) and the keys move, a tap on empty floor only shows a ring; Tap = tap / hold the floor to walk (as before); Both =
 // either. Not chosen: phone landscape Joystick, phone portrait and PC Both. WASD / arrows always move in rooms.
@@ -64,6 +64,12 @@ interface RunInput {
   turn(d: number): void;
   drag(dx: number): void;
   dragEnd(): void;
+  /** FREE ROTATION (owner 2 Dec): the camera's yaw controls, the same on the room rig, the crypt, the mine and the realm. */
+  spin(dir: -1 | 0 | 1): void;
+  rotate(rad: number): void;
+  rotateEnd(): void;
+  resetYaw(): void;
+  readonly yaw: number;
 }
 
 export interface InputRouter3dHooks {
@@ -216,7 +222,14 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       walkTo(at, false);
     },
     turn: (d) => (h.runOn() ?? rig).turn(d),
-    // PC: the right mouse button dragged sideways turns the room, it settles on a quarter view (owner 30 Nov); touch stays fixed.
+    spin: (dir) => (h.runOn() ?? rig).spin(dir),
+    // Two fingers twist the room (with the pinch zoom); a panel open or a press that something claimed never gets here (input.ts).
+    twist: (rad) => {
+      if (!h.runOn()) h.walked();
+      (h.runOn() ?? rig).rotate(rad);
+    },
+    twistEnd: () => (h.runOn() ?? rig).rotateEnd(),
+    // PC: the right mouse button dragged sideways turns the room FREELY (owner 2 Dec; Settings 'Camera: Snap to quarters' settles it on a quarter).
     drag: (dx) => (h.runOn() ?? rig).drag(dx),
     dragEnd: () => (h.runOn() ?? rig).dragEnd(),
     pan: (dx, dy) => {

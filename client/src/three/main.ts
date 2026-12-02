@@ -16,6 +16,8 @@ import { setupAvatar3d } from './charMaker/avatar3d.ts';
 import { runCharMaker3d } from './charMaker/charMaker3d.ts';
 import { openGame3d } from './core/boot.ts';
 import { showBootError, showNoWebgl, webglAvailable } from './core/bootError.ts';
+import { setCameraSnap } from './core/cameraPrefs.ts';
+import { setupRotateControl3d } from './core/rotateControl3d.ts';
 import { createCameraRig } from './core/cameraRig.ts';
 import { createChatBus } from './core/chatBus.ts';
 import { setupChatEmotes3d } from './core/chatWire3d.ts';
@@ -73,6 +75,7 @@ async function start(): Promise<void> {
   else if (game.fresh) clearBarStart(storage3d);
   const { api } = game;
   api.startClock();
+  setCameraSnap(loadPrefs(storage3d).cameraSnap); // FREE ROTATION: Free (default) / Snap to quarters, read before any camera exists
   api.pickupFilter = loadPrefs(storage3d).pickup; // PICKUP FILTER: the device setting (Settings: Pick up)
   const { room, items, avatars } = game.room;
 
@@ -211,7 +214,7 @@ async function start(): Promise<void> {
   });
   const { mine, crypt, realm } = runs;
   realmRef = realm;
-  const rows = addSettingsRows3d({ menu: hud.menu, storage: storage3d, toast, particles, welcome, worldMode, modes, releaseStick: () => input.stick.release() });
+  const rows = addSettingsRows3d({ menu: hud.menu, storage: storage3d, toast, particles, welcome, worldMode, modes, releaseStick: () => input.stick.release(), snapNow: () => rig.snapNow() });
   resumeRun3d(api, runs);
   /** The run that owns the screen and the input (the mine, the crypt or the realm), or null in a room. */
   const runOn = () => (mine.active ? mine : crypt.active ? crypt : realm.active ? realm : null);
@@ -279,6 +282,8 @@ async function start(): Promise<void> {
     pour: tavern.pour.control,
   });
   const { stick, stickWalk } = input;
+  // FREE ROTATION: the on-screen rotate control (turn left, compass, turn right) drives whichever camera is on (room, run or realm).
+  const rotate = setupRotateControl3d(ui, () => runOn() ?? rig);
 
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
   if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, cat, usables, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer } });
@@ -287,7 +292,7 @@ async function start(): Promise<void> {
   startFrameLoop3d({
     api, stage, rig, view, me, panels, first, input, stats, mine, crypt, realm, places, build, blocks, particles, roomDrops, usables, cat, popups, emotes,
     controls: modes.controls,
-    ticks: [(now) => progress?.tick(now)],
+    ticks: [(now) => progress?.tick(now), () => rotate.tick()],
   });
 }
 

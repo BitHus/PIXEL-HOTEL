@@ -499,6 +499,13 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     turn: (d: 1 | -1) => rig.turn(d),
     drag: (dx: number) => rig.drag(dx),
     dragEnd: () => rig.dragEnd(),
+    spin: (dir: -1 | 0 | 1) => rig.spin(dir),
+    rotate: (rad: number) => rig.rotate(rad),
+    rotateEnd: () => rig.rotateEnd(),
+    resetYaw: () => rig.resetYaw(),
+    get yaw() {
+      return rig.yaw;
+    },
     zoom: (f: number) => rig.zoomBy(f),
     frame(dt: number, t: number): void {
       const r = run;

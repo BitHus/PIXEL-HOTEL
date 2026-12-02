@@ -43,6 +43,7 @@ New research: file it HERE (merge into an existing line when it is the same idea
 - [ ] 1.9f RUN 3D-5 LOW #12-#14, #16-#18: guests inside the avatar, white hood box, dim avatar at the door, double roast turnip, night card seat name, old-guide key. S each. three/shared. Q no.
 - [ ] 1.9g RUN 3D-5 #4 near-black ground drops: re-check after the AU1 colour fix. S. three. Q no.
 - [ ] 1.11 TESTER 2 DEC #9: camera not centred after realm -> tavern on a phone. S. three. Q no.
+- [x] 1.13 FREE CAMERA ROTATION (owner 2 Dec): twist + rotate control + free right-drag + Z / C, Settings Camera Free / Snap, yaw per session (core/yawCtl.ts, rotateControl3d.ts). S. three. Q no. Feel on a real phone = owner.
 - [ ] 1.12 UI PASS 1 Dec OPEN 1-8: rank-up toast over panels, tan guide/menu buttons, small .btn, Account group in the 3D menu, 4 px item card, tray chip 10 px, long Taps lines. S each. three. Q no.
 - [ ] 1.10 OPS: VPS security updates + reboot; redeploy the server for SAVE 53 before the next live push. S. server. Q no (a few minutes of downtime).
 

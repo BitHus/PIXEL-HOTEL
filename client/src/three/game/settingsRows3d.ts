@@ -8,6 +8,7 @@ import { loadPrefs, savePrefs } from '../../api/prefs.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
+import { cameraSnap, setCameraSnap } from '../core/cameraPrefs.ts';
 import { watchContextLoss3d } from '../core/contextLoss3d.ts';
 import { type DebugStats3d, setupDebugStats3d } from '../core/debugStats3d.ts';
 import type { GameMenu } from '../core/gameMenu3d.ts';
@@ -27,6 +28,8 @@ export interface SettingsRows3dHooks {
   modes: MoveModes3d;
   /** Lets go of the stick (a changed control drops a held stick). */
   releaseStick(): void;
+  /** The camera turn setting flipped to Snap: the room rig settles on a quarter view. */
+  snapNow(): void;
 }
 
 /** Adds the rows; returns the live Quick break pref (the realm reads it). */
@@ -82,6 +85,17 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
       window.dispatchEvent(new Event('resize')); // the guide card re-reads the mode
     },
     'Joystick: left thumb (or WASD) moves, taps only act. Tap: tap the floor to walk. Both: either',
+    'Controls',
+  );
+  // FREE ROTATION (owner 2 Dec): Camera: Free (default) / Snap to quarters. Main.ts read the stored value before the rigs were made.
+  menu.addSetting(
+    () => `Camera: ${cameraSnap() ? 'Snap to quarters' : 'Free'}`,
+    () => {
+      setCameraSnap(!cameraSnap());
+      savePrefs(storage, { ...loadPrefs(storage), cameraSnap: cameraSnap() });
+      if (cameraSnap()) h.snapNow();
+    },
+    'Free: turn the room to any angle (two-finger twist, right-drag, the rotate buttons, Z / C). Snap: a turn settles on the nearest quarter view',
     'Controls',
   );
   return { quickBreak: () => quickBreak };

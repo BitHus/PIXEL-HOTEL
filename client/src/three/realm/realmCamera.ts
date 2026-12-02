@@ -2,7 +2,9 @@
 // 30 degrees down, 45 degrees plus quarter turns), locked on the avatar in 3D (it follows the avatar up hills and towers, eased, unlike
 // the flat room rig core/cameraRig.ts), PC turns in quarter steps, pinch and wheel zoom.
 import * as THREE from 'three';
-import { cameraOffset, clampZoom, DRAG_TURN_RAD_PER_PX, ISO_DISTANCE, ISO_VIEW_H, snapStep, springAngle, viewYaw } from '../core/isoCamera.ts';
+import { cameraSnap, rememberYaw, sessionYaw } from '../core/cameraPrefs.ts';
+import { cameraOffset, clampZoom, DRAG_TURN_RAD_PER_PX, ISO_DISTANCE, ISO_VIEW_H } from '../core/isoCamera.ts';
+import { YawCtl } from '../core/yawCtl.ts';
 
 /** How quickly the view catches up with the avatar (per second). */
 const FOLLOW_RATE = 7;
@@ -10,6 +12,12 @@ const FOLLOW_RATE = 7;
 export interface VoxelCamera {
   camera: THREE.OrthographicCamera;
   turn(dir: 1 | -1): void;
+  /** FREE ROTATION (owner 2 Dec): a held rotate button, a two-finger twist (rad, clockwise positive), the compass reset, the snap setting. */
+  spin(dir: -1 | 0 | 1): void;
+  rotate(rad: number): void;
+  rotateEnd(): void;
+  resetYaw(): void;
+  snapNow(): void;
   drag(dx: number): void;
   dragEnd(): void;
   zoomBy(f: number): void;
@@ -27,12 +35,8 @@ export interface VoxelCamera {
 
 export function createRealmCamera(start: THREE.Vector3): VoxelCamera {
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, ISO_DISTANCE * 3);
-  let step = 0;
-  let yaw = viewYaw(0);
-  let vel = 0;
-  let dragging = false;
-  let dragged = 0;
-  let movedAt = 0;
+  const yawCtl = new YawCtl(sessionYaw());
+  const keep = (): void => rememberYaw(yawCtl.goal);
   let zoom = 1.15;
   let w = 1;
   let h = 1;
@@ -44,7 +48,7 @@ export function createRealmCamera(start: THREE.Vector3): VoxelCamera {
     camera.updateProjectionMatrix();
   };
   const place = (): void => {
-    const o = cameraOffset(yaw);
+    const o = cameraOffset(yawCtl.yaw);
     camera.position.set(shown.x + o.x, shown.y + o.y, shown.z + o.z);
     camera.lookAt(shown);
   };
@@ -52,24 +56,34 @@ export function createRealmCamera(start: THREE.Vector3): VoxelCamera {
   return {
     camera,
     turn(dir) {
-      step += dir;
+      yawCtl.nudge(dir, cameraSnap());
+      keep();
+    },
+    spin(dir) {
+      yawCtl.spin(dir, cameraSnap());
+      if (dir === 0) keep();
+    },
+    rotate(rad) {
+      yawCtl.rotate(rad, performance.now());
+    },
+    rotateEnd() {
+      yawCtl.end(performance.now(), cameraSnap());
+      keep();
+    },
+    resetYaw() {
+      yawCtl.reset();
+      keep();
+    },
+    snapNow() {
+      yawCtl.snapNow();
+      keep();
     },
     drag(dx) {
-      if (!dragging) {
-        dragging = true;
-        vel = 0;
-        dragged = 0;
-      }
-      const d = -dx * DRAG_TURN_RAD_PER_PX;
-      yaw += d;
-      dragged += d;
-      movedAt = performance.now();
+      yawCtl.rotate(-dx * DRAG_TURN_RAD_PER_PX, performance.now());
     },
     dragEnd() {
-      if (!dragging) return;
-      dragging = false;
-      if (performance.now() - movedAt > 80) vel = 0;
-      step = snapStep(yaw, vel);
+      yawCtl.end(performance.now(), cameraSnap());
+      keep();
     },
     zoomBy(f) {
       zoom = clampZoom(zoom * f);
@@ -81,19 +95,16 @@ export function createRealmCamera(start: THREE.Vector3): VoxelCamera {
       frustum();
     },
     update(dtS, target) {
-      if (dragging) {
-        if (dtS > 0) vel += (dragged / dtS - vel) * Math.min(1, dtS * 20);
-        dragged = 0;
-      } else ({ yaw, vel } = springAngle(yaw, vel, viewYaw(step), dtS));
+      yawCtl.update(dtS);
       shown.lerp(target, Math.min(1, dtS * FOLLOW_RATE));
       place();
     },
     toCamera() {
-      const o = cameraOffset(yaw);
+      const o = cameraOffset(yawCtl.yaw);
       return new THREE.Vector3(o.x, o.y, o.z).normalize();
     },
     get yaw() {
-      return yaw;
+      return yawCtl.yaw;
     },
     jumpTo(p) {
       shown.copy(p);

@@ -568,6 +568,13 @@ export function setupMine3d(h: Mine3dHooks) {
     turn: (d: 1 | -1) => rig.turn(d),
     drag: (dx: number) => rig.drag(dx),
     dragEnd: () => rig.dragEnd(),
+    spin: (dir: -1 | 0 | 1) => rig.spin(dir),
+    rotate: (rad: number) => rig.rotate(rad),
+    rotateEnd: () => rig.rotateEnd(),
+    resetYaw: () => rig.resetYaw(),
+    get yaw() {
+      return rig.yaw;
+    },
     zoom: (f: number) => rig.zoomBy(f),
     /** One frame: the run advances by the real time, then the cave is drawn. */
     frame(dt: number, t: number): void {

@@ -1,0 +1,84 @@
+/* ROTATE CONTROL (core/rotateControl3d.ts): turn left, compass, turn right; three 44 px Lantern Dark discs, right edge, under the top bar. */
+#ui .rot3d {
+  position: absolute;
+  right: 8px;
+  top: calc(112px + env(safe-area-inset-top));
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  pointer-events: none;
+}
+
+#ui .rot3d-btn {
+  pointer-events: auto;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background-color: transparent;
+  background-image: radial-gradient(circle closest-side, var(--ui-disc, #181425) 0 20.5px, var(--ui-line, #5a6988) 20.5px 21.5px, transparent 22px);
+  color: var(--ui-text, #ead4aa);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#ui .rot3d-btn:hover {
+  filter: brightness(1.2);
+}
+
+#ui .rot3d-btn:active {
+  transform: scale(0.94);
+}
+
+#ui .rot3d-btn svg {
+  width: 26px;
+  height: 26px;
+}
+
+/* The compass: a ring with a needle whose red tip points at the back wall. */
+#ui .rot3d-needle {
+  position: relative;
+  display: block;
+  width: 26px;
+  height: 26px;
+  pointer-events: none;
+}
+
+#ui .rot3d-needle::before,
+#ui .rot3d-needle::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  margin-left: -5px;
+  border-left: 5px solid transparent;
+  border-right: 5px solid transparent;
+}
+
+#ui .rot3d-needle::before {
+  top: 1px;
+  border-bottom: 11px solid #e43b44;
+}
+
+#ui .rot3d-needle::after {
+  bottom: 1px;
+  border-top: 11px solid #c0cbdc;
+}
+
+/* Out of the way: a side panel (phone) or the menu is open, or a crypt or mine run (their own corner discs; the twist and keys still turn). */
+body.in-crypt3d #ui .rot3d,
+body.in-mine3d #ui .rot3d {
+  display: none;
+}
+
+@media (max-width: 680px) {
+  #ui:has(.panel:not([hidden]):not(.panel-leaving)) .rot3d {
+    visibility: hidden;
+  }
+}

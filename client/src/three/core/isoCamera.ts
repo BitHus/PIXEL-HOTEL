@@ -78,3 +78,14 @@ export function frameZoom(spanX: number, spanY: number, freeW: number, freeH: nu
 export function clampZoom(z: number): number {
   return Math.min(ISO_ZOOM_MAX, Math.max(ISO_ZOOM_MIN, z));
 }
+
+/**
+ * The ground move (world units) that follows a finger dragged by (dx, dy) CSS px at this yaw, so the floor stays under the finger at EVERY
+ * yaw: screen right is (cos yaw, -sin yaw) on the ground, screen up is (-sin yaw, -cos yaw) stretched by the tilt. `perPx` = world units
+ * per CSS px (ISO_VIEW_H / zoom / screen height). The camera moves the other way, hence the minus.
+ */
+export function panGround(dx: number, dy: number, yaw: number, perPx: number): Vec2 {
+  const side = -dx * perPx;
+  const ahead = (dy * perPx) / Math.sin(ISO_PITCH);
+  return { x: Math.cos(yaw) * side - Math.sin(yaw) * ahead, z: -Math.sin(yaw) * side - Math.cos(yaw) * ahead };
+}
