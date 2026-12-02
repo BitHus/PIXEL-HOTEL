@@ -89,6 +89,7 @@ New research: file it HERE (merge into an existing line when it is the same idea
 - [ ] W6 POND BY THE TAVERN (+GA5 your pond shapes which fish bite): fish/h capped at the lakeside's. S-M. shared+three. Q103.
 - [ ] W7 SHAFT HOUSE on the land: mine lift picker + crypt sign. S-M. three+art. Q no.
 - [ ] W8 GUIDE "YOUR LAND" CHAPTER (+FCC2 deed moment): re-enable punch/seed/plant steps on the real plot; delete build_tavern. S. shared. Q no.
+- [ ] H1-H6 SMALL HUB (PLAN-OVERWORLD): Travel map + Rooms tab (W3 folded in), Grand Hotel lobby + lift + corridors, townsfolk rooms + read-only visit scene, lobby life + events; no walkable town (maybe later). M-L. shared+three+art. Q OV1-OV9.
 - [ ] W9 LAND FEEL: realm sound bed + footsteps (DC18 = CC gap G7), outside-only day light (AF9, Q95). S each. three. Q no.
 - [ ] W-B3 = DC11 REAL JUMP + AIRBORNE BUILD (B3, CC G1/G3/G4; Q52 decided, replaces Q11 "no jump yet"). S-M. shared+three. Q no.
 - [ ] W-B4 NOTHING HIDES YOU for BLOCK STACKS (4.1 part 2, B4, Q57); the furniture fade is built (three/core/occlusion.ts). M. three. Q no.
