@@ -14470,3 +14470,6 @@ Both HUD pills are off: tavernLife3d.ts only calls setupLanternEye3d, and three/
 - Input: Place3d.claims?(ray) (places3d.ts): the router (inputRouter3d roomTap) skips tap forgiveness when the EXACT ray hits a place-owned thing; the square claims its stalls (else Big tap targets re-aimed a counter tap at the bench in front of Plank & Peg).
 - Headless: e2e/_castlesquare.mjs <port> <outdir> (3 sizes: pin, stats, tap Seed Barrow + buy, tap Plank & Peg + buy a chair, back to the tavern, 0 console errors). The test zooms out until the stall is on screen (camera lock).
 - OPEN: CS2 (lines, townsfolk, notice board, hotel door), CS3 other stalls; the benches could get a cheaper model.
+
+## SHAFT ROOF FADE (3 Dec)
+shaftHouse3d.ts builds roof parts (slabs, ridge, gables, king posts, hoist wheel) into a second mesh/material (`realm-shaft-house-roof`, clone of the hut material, same cut-away). ShaftHouseMesh.fade(feet, dt) uses roofOpacity (tavernFrontPlan.ts) + easeRoof/applyRoofFade (roofFade3d.ts, shared with tavernFront3d.ts). realm3d passes dt in the shaft frame. The slot's `mesh` (e2e, draw-call check) is the body only; the roof adds one draw call + shadow.

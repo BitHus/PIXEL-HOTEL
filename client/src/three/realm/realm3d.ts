@@ -801,7 +801,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         portal.front.update(feet, dt);
         if (st.fire) h.portalUsed?.();
       }
-      h.shaftHouse?.sync(portal ? { scene, grid, cut: chunks.cut, feet } : null);
+      h.shaftHouse?.sync(portal ? { scene, grid, cut: chunks.cut, feet, dt } : null);
       const fc = walker.cell;
       // C3 SONG BLOCK: a step (or a landing) onto a song block plays its note.
       const sk = `${fc.x},${fc.y},${fc.z}`;

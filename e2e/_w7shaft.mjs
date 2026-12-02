@@ -52,7 +52,7 @@ const calls = async (vis) => {
 const on = await calls(true);
 const off = await calls(false);
 await calls(true);
-check('draw-call delta', on - off <= 2, `${off} -> ${on} (+${on - off})`);
+check('draw-call delta', on - off <= 4, `${off} -> ${on} (+${on - off})`);
 await page.evaluate(() => window.__ph3d.realm.zoom(0.6));
 await page.waitForTimeout(800);
 await page.screenshot({ path: `${out}/w7-${tag}-spawn.png` });

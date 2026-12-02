@@ -20,6 +20,8 @@ import type { Toast } from '../../ui/toast.ts';
 import { rampHex } from '../core/ramps.ts';
 import { liftPicker } from '../mine/mineLift3d.ts';
 import { withCut, type CutUniforms } from './realmChunks.ts';
+import { applyRoofFade, easeRoof } from './roofFade3d.ts';
+import { roofOpacity } from './tavernFrontPlan.ts';
 import { portalStep } from './realmPortal.ts';
 import { FACES, mineLockText, shaftPlan, type ShaftPlan } from './shaftHousePlan.ts';
 
@@ -152,6 +154,10 @@ function atlasTextures(): { map: THREE.CanvasTexture; glow: THREE.CanvasTexture 
 
 export interface ShaftHouseMesh {
   mesh: THREE.Mesh;
+  /** Roof, ridge, gables and hoist wheel: their own mesh so it can fade away near the hut (TESTER 3 DEC #4). */
+  roof: THREE.Mesh;
+  /** Every frame: eases the roof opacity from the avatar's distance to the plot. */
+  fade(feet: { x: number; z: number }, dtS: number): void;
   dispose(): void;
 }
 
@@ -159,6 +165,7 @@ export interface ShaftHouseMesh {
 export function createShaftHouse(plan: ShaftPlan, cut: CutUniforms | null): ShaftHouseMesh {
   const parts: Parts = [];
   const side: Parts = [];
+  const roof: Parts = [];
   const W = plan.plot.w;
   const D = plan.plot.d;
   const hw = W / 2;
@@ -191,18 +198,18 @@ export function createShaftHouse(plan: ShaftPlan, cut: CutUniforms | null): Shaf
   const rise = RIDGE - WALL_TOP;
   const run = Math.hypot(half, rise);
   const ang = Math.atan2(rise, half);
-  for (const s of [-1, 1]) box(parts, run, 0.16, D + 0.7, s * (half / 2), y0 + WALL_TOP + rise / 2 + 0.05, 0, s > 0 ? STONE[2]! : STONE[1]!, 'solid', -s * ang);
-  box(parts, 0.24, 0.16, D + 0.8, 0, y0 + RIDGE + 0.08, 0, WOOD[1]!);
+  for (const s of [-1, 1]) box(roof, run, 0.16, D + 0.7, s * (half / 2), y0 + WALL_TOP + rise / 2 + 0.05, 0, s > 0 ? STONE[2]! : STONE[1]!, 'solid', -s * ang);
+  box(roof, 0.24, 0.16, D + 0.8, 0, y0 + RIDGE + 0.08, 0, WOOD[1]!);
   for (const sz of [-1, 1]) {
-    parts.push(gable(hw - 0.15, y0 + WALL_TOP, y0 + RIDGE - 0.08, sz * (fz + 0.01), WOOD[4]!));
-    box(parts, 0.12, rise - 0.1, 0.08, 0, y0 + WALL_TOP + (rise - 0.1) / 2, sz * (fz + 0.05), WOOD[1]!);
+    roof.push(gable(hw - 0.15, y0 + WALL_TOP, y0 + RIDGE - 0.08, sz * (fz + 0.01), WOOD[4]!));
+    box(roof, 0.12, rise - 0.1, 0.08, 0, y0 + WALL_TOP + (rise - 0.1) / 2, sz * (fz + 0.05), WOOD[1]!);
   }
   // The hoist wheel on the front gable (iron rim, wooden spokes, hub): the hut reads as a mine head.
   const wy = y0 + WALL_TOP + 0.55;
-  disc(parts, 0.36, 0.08, 12, 0, wy, fz + 0.12, STONE[1]!);
-  disc(parts, 0.27, 0.1, 12, 0, wy, fz + 0.13, WOOD[2]!);
-  for (const a of [0, Math.PI / 3, (2 * Math.PI) / 3]) box(parts, 0.56, 0.05, 0.05, 0, wy, fz + 0.19, WOOD[1]!, 'solid', a);
-  disc(parts, 0.07, 0.14, 6, 0, wy, fz + 0.2, STONE[3]!);
+  disc(roof, 0.36, 0.08, 12, 0, wy, fz + 0.12, STONE[1]!);
+  disc(roof, 0.27, 0.1, 12, 0, wy, fz + 0.13, WOOD[2]!);
+  for (const a of [0, Math.PI / 3, (2 * Math.PI) / 3]) box(roof, 0.56, 0.05, 0.05, 0, wy, fz + 0.19, WOOD[1]!, 'solid', a);
+  disc(roof, 0.07, 0.14, 6, 0, wy, fz + 0.2, STONE[3]!);
 
   // ---- The mine-cart doorway (front): a dark opening glowing warm inside, heavy timbers, rails out of the door, a warm spill. ----
   box(parts, DOOR_W, DOOR_H, 0.06, 0, y0 + DOOR_H / 2, fz + 0.01, STONE[0]!, 'dim');
@@ -251,24 +258,45 @@ export function createShaftHouse(plan: ShaftPlan, cut: CutUniforms | null): Shaf
 
   // Turn the hut so the mine door faces its face and move it onto the plot.
   const place = new THREE.Matrix4().makeRotationY(FACES[plan.mineFace].yaw).setPosition(plan.plot.x0 + hw, 0, plan.plot.z0 + hd);
-  const flat = parts.map((p) => {
-    const q = p.index ? p.toNonIndexed() : p;
-    if (q !== p) p.dispose();
-    return q.applyMatrix4(place);
-  });
-  const geo = mergeGeometries(flat, false)!;
-  for (const p of flat) p.dispose();
+  const bake = (list: Parts): THREE.BufferGeometry => {
+    const flat = list.map((p) => {
+      const q = p.index ? p.toNonIndexed() : p;
+      if (q !== p) p.dispose();
+      return q.applyMatrix4(place);
+    });
+    const g = mergeGeometries(flat, false)!;
+    for (const p of flat) p.dispose();
+    return g;
+  };
+  const geo = bake(parts);
+  const roofGeo = bake(roof);
   const { map, glow } = atlasTextures();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map, emissiveMap: glow, emissive: '#ffffff', roughness: 0.85 });
-  if (cut) withCut(mat, cut);
+  const roofMat = mat.clone();
+  if (cut) {
+    withCut(mat, cut);
+    withCut(roofMat, cut);
+  }
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'realm-shaft-house';
   mesh.castShadow = true;
   mesh.receiveShadow = true;
+  const roofMesh = new THREE.Mesh(roofGeo, roofMat);
+  roofMesh.name = 'realm-shaft-house-roof';
+  roofMesh.castShadow = true;
+  roofMesh.receiveShadow = true;
+  let roofNow = 1;
   return {
     mesh,
+    roof: roofMesh,
+    fade(feet, dtS): void {
+      roofNow = easeRoof(roofNow, roofOpacity(plan.plot, feet), dtS);
+      applyRoofFade(roofMesh, roofMat, roofNow);
+    },
     dispose(): void {
       geo.dispose();
+      roofGeo.dispose();
+      roofMat.dispose();
       map.dispose();
       glow.dispose();
       mat.dispose();
@@ -284,6 +312,8 @@ export interface ShaftFrame {
   grid: RealmGrid;
   cut: CutUniforms;
   feet: { x: number; y: number; z: number };
+  /** Seconds since the last frame (the roof fade). */
+  dt?: number;
 }
 
 export interface ShaftHouseHooks {
@@ -309,7 +339,7 @@ export function createShaftHouseSlot(h: ShaftHouseHooks): ShaftHouseSlot {
 
   function clear(): void {
     if (!house) return;
-    house.scene.remove(house.built.mesh);
+    house.scene.remove(house.built.mesh, house.built.roof);
     house.built.dispose();
     house = null;
   }
@@ -361,10 +391,11 @@ export function createShaftHouseSlot(h: ShaftHouseHooks): ShaftHouseSlot {
         clear();
         const plan = shaftPlan(at.grid);
         const built = createShaftHouse(plan, at.cut);
-        at.scene.add(built.mesh);
+        at.scene.add(built.mesh, built.roof);
         // Armed only once the avatar is away from a door (an arrival never fires one).
         house = { grid: at.grid, scene: at.scene, plan, built, mineArmed: false, cryptArmed: false };
       }
+      house.built.fade(at.feet, at.dt ?? 0.016);
       const m = portalStep(house.mineArmed, at.feet, house.plan.mineDoor);
       house.mineArmed = m.armed;
       const c = portalStep(house.cryptArmed, at.feet, house.plan.cryptDoor);
