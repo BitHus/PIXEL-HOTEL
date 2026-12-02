@@ -1,6 +1,8 @@
 # STATUS: where we are in the roadmap (the manager rewrites this after EVERY batch; read it first)
 
-## NOW (2 Dec 2026 ~07:00, account 2). LIVE = eee6b12 on pocketbarrel.com AND server (SAVE 53), check exit 0 (3671 tests). The site had been down for a domain contact-verification block at the registrar (fixed by the owner; docs/OPS.md INCIDENT 2 Dec). All today's work is in: icons R4, PC mouse + FREE camera rotation (twist, rotate control, Snap setting), furniture fade, room themes, crypt round 2 + Twin Ooze, W1 plots, On the house, tester fixes, ROADMAP rebuilt (docs/ROADMAP.md = list of record, NEXT 10), PLAN-OVERWORLD + PLAN-WORLD-BLEND, owner plays after ~1 day (docs/WHAT-TO-TRY.md).
+## NOW (2 Dec 2026 ~08:00, account 2). LIVE = 415a8b3 on pocketbarrel.com + server (SAVE 53). check exit 0 (3922 tests), verify:snapshot GREEN. Built today: free camera rotation + PC mouse, icons R4+R5, dolls r1+r2 (variant A default, owner picks on docs/art-sheets/dolls-r2.png), crypt round 2, regulars, night why lines + waiting bench, On the house, Lantern Glass, travel map + Rooms tab, tavern front + shaft house + pond on your land (W1/W2/W4/W6/W7), Grand Hotel lobby H2, sound layer, gem stacks + one magnet, gold-as-furniture (OFF), tooling. OPEN for the owner: docs/WHAT-TO-TRY.md, doll variant, gold ladder + room-star cap, money word coins vs gems, PLAN-GRAND-HOTEL G1-G10, OV1-OV9, 100-124. NEXT: roadmap NEXT 10 (docs/ROADMAP.md). Perf/quality tier worker may leave UNCOMMITTED edits (docs/PERF-2DEC.md): verify with npm run verify:snapshot before committing.
+
+## BEFORE (2 Dec evening)
 
 ## BEFORE (earlier 2 Dec) (1 Dec 2026 ~06:50, account 1). This section is current.
 - LIVE: bb30385 site + server (SAVE 50): safe save loading + recovery screen, phone panel fixes. check exit 0 (3239 tests). Not yet seen by a tester: RUN 3D-6 is running. Build order: docs/PLAN-BUILD-ORDER.md.
