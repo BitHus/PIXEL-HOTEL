@@ -6,7 +6,8 @@ import { createChatPanel } from '../ui/chatPanel.ts';
 import { createSettingsPanel } from '../ui/settingsPanel.ts';
 import { typing } from '../ui/dom.ts';
 import { reduceShakeOn, savePrefs } from '../api/prefs.ts';
-import { cloudConfig, createCloudSave } from '../api/cloudSave.ts';
+import { createCloudSave } from '../api/cloudSave.ts';
+import { cloudConfig2d } from './cloudFlag2d.ts';
 import { createCloudAutoSync } from '../api/cloudAutoSync.ts';
 import { createAccountPanel } from '../ui/accountPanel.ts';
 import { bigTapsOn, saveKey } from '@pixel-hotel/shared';
@@ -46,7 +47,7 @@ late.avatarPanel = avatarPanel;
   });
 
   // ON-1: the cloud save Account section exists only when the build flag is on (VITE_CLOUD_SAVE=1 and VITE_SERVER_URL); default off = the game does not change.
-  const cloudCfg = cloudConfig(import.meta.env as { VITE_CLOUD_SAVE?: string; VITE_SERVER_URL?: string });
+  const cloudCfg = cloudConfig2d(import.meta.env as { VITE_CLOUD_SAVE?: string; VITE_SERVER_URL?: string });
   const importSaveText = (text: string): void => {
     const r = api.importSave(text);
     if (r.ok) window.location.reload();

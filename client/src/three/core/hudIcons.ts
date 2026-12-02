@@ -15,6 +15,7 @@ export const HUD_ICON = {
   workshop: 'workshop',
   avatar: 'avatar',
   firstSteps: 'firststeps',
+  account: 'account',
   settings: 'settings',
   gems: 'gem',
   gold: 'gold',

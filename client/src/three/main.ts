@@ -46,6 +46,7 @@ import { controlsStyle, defaultMode, MOVE_MODE_LABEL, type MoveMode, placeMode, 
 import { createStick3d } from './core/stick3d.ts';
 import { addLamps, createStage } from './core/stage.ts';
 import { prefixedStorage } from './core/storage3d.ts';
+import { setupCloud3d } from './core/cloud3d.ts';
 import { setupBlockPlay3d } from './game/blockPlay3d.ts';
 import { setupRoomDrops3d } from './game/roomDrops3d.ts';
 import { setupEmotes3d } from './game/emotes3d.ts';
@@ -246,6 +247,8 @@ async function start(): Promise<void> {
     },
   });
   hud.menu.addSetting(() => `Welcome back card: ${welcome.off() ? 'off' : 'on'}`, () => welcome.setOff(!welcome.off()), 'A short note of what happened while you were away (2 hours or more)', 'Controls');
+  // O2 3D CLOUD SAVE: Account tile + autosync on the prefixed 3D storage; nothing without VITE_CLOUD_SAVE=1 + VITE_SERVER_URL.
+  setupCloud3d(import.meta.env as { VITE_CLOUD_SAVE?: string; VITE_SERVER_URL?: string }, { storage: storage3d, toast: hud.toast }, { ui, panels, addToMenu: hud.addToMenu, importSave: (t) => api.importSave(t) });
   // TRADE WINDOW (docs/PLAN-TRADE.md): debug only (?tradetest), against a local test partner; nothing changes hands.
   if (new URLSearchParams(location.search).has('tradetest')) {
     const trade = setupTrade3d({ api, ui, panels, toast: hud.toast });
