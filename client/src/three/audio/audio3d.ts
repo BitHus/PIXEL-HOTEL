@@ -12,7 +12,7 @@ import { findEffectsOn, setFindEffects, setFindSound } from '../../ui/findMoment
 import { blockMaterial, blockVoice, HOLD_GAP_MS, variation, type BlockMaterial, type BlockSound } from './blockVoice.ts';
 import { blockSfx,fishSfx, musicFor3d, SFX3D, STEP_EVERY_S, tavernSfx, type Sfx3d } from './audioMap3d.ts';
 import { AmbienceClock, ambienceScene, type AmbientCue } from './ambience3d.ts';
-import { birdChirp, cheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, kaChing, laugh, mugClink, nightBell, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
+import { birdChirp, cheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
 import { footstep, placeSurface, type Surface } from './surfaces3d.ts';
 import { toastCue, watchToasts } from './uiCues3d.ts';
 import { cueMs, VoiceLimiter, type StartOpts } from './voiceLimiter.ts';
@@ -23,7 +23,7 @@ const AMBIENCE_KEY = 'pixelhotel.ambience3d';
 const PLAIN_SFX_MS = 250;
 
 /** THE LIVING TAVERN cue names (cues3d.ts) with their throttle gap in ms. */
-const CUE_GAP_MS = { gurgle: 70, clink: 120, kaching: 180, cheer: 900, laugh: 1500, bell: 1500, tick: 40, whoosh: 120, toast: 350, fanfare: 1200, error: 250, step: 110 } as const;
+const CUE_GAP_MS = { gurgle: 70, clink: 120, kaching: 180, cheer: 900, laugh: 1500, bell: 1500, tick: 40, whoosh: 120, toast: 350, fanfare: 1200, error: 250, step: 110, pill: 90 } as const;
 
 class Audio3d {
   private sound: Sound | null = null;
@@ -186,6 +186,11 @@ class Audio3d {
     else if (phase === 'close') this.sfx('punch', 0.75);
     else if (phase === 'chute') this.sfx('collect');
     else this.tune([[392, 90], [349, 160]]);
+  }
+
+  /** 2.26 EUI9: a money chip lands in the gem pill (fx/moneyFly3d.ts): `clinks` 1..4 and `low` 0..1 from fx/moneyChips.ts chipLookOf. */
+  moneyIn(clinks: number, low: number): void {
+    this.cue(pillClink(clinks, low), { key: 'pill', gapMs: CUE_GAP_MS.pill });
   }
 
   /** The title Play: a short shower of coins. */

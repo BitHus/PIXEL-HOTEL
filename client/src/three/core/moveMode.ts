@@ -11,9 +11,10 @@ export const stickOn = (m: MoveMode): boolean => m !== 'tap';
 /** A tap or hold on empty floor walks in this mode (with Joystick only it does nothing). */
 export const tapWalkOn = (m: MoveMode): boolean => m !== 'joystick';
 
-/** Phone landscape = Joystick, phone portrait = Both; a PC = Both (keys move, and a click on the floor still walks). */
-export function defaultMode(touch: boolean, w: number, h: number): MoveMode {
-  return touch && w > h ? 'joystick' : 'both';
+/** AUDIT 2 DEC (owner 1 Dec: orientation-dependence is nonsense): ONE behaviour everywhere = Both (the stick under a dragging or
+ *  holding thumb, taps act and walk). The arguments stay for the callers. */
+export function defaultMode(_touch: boolean, _w: number, _h: number): MoveMode {
+  return 'both';
 }
 
 // CONTROLS BY PLACE (trial, owner Q84, NOTES CONTROLS BY PLACE): 'same' = the Move with setting everywhere (rooms only; runs keep their tap

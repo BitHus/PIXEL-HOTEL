@@ -52,6 +52,7 @@ describe('cues are soft, finite and short', () => {
     ['gurgle', C.pourGurgle(0.5, r)],
     ['clink', C.mugClink(r)],
     ['kaChing', C.kaChing()],
+    ['pillClink', C.pillClink(4, 1)],
     ['cheer', C.cheer(3, r)],
     ['laugh', C.laugh(r)],
     ['bell', C.nightBell(3)],
@@ -78,6 +79,18 @@ describe('cues are soft, finite and short', () => {
     for (const p of [C.uiTick(), C.whoosh(true), C.errorBuzz(), C.toastChime('good'), C.fanfare()]) expect(cueMs(p)).toBeLessThanOrEqual(800);
     expect(cueMs(C.uiTick())).toBeLessThanOrEqual(60);
     expect(cueMs(C.kaChing())).toBeLessThanOrEqual(500);
+  });
+  it('2.26 pill clink: a bigger amount = more, lower, louder clinks, all under 0.4 s', () => {
+    const small = C.pillClink(1, 0);
+    const big = C.pillClink(4, 1);
+    expect(small.length).toBe(1);
+    expect(big.length).toBe(4);
+    const f = (p: CuePart[]): number => (p[0]!.t === 'tone' ? p[0]!.f0 : 0);
+    const g = (p: CuePart[]): number => p[0]!.g;
+    expect(f(big)).toBeLessThan(f(small));
+    expect(g(big)).toBeGreaterThan(g(small));
+    expect(cueMs(big)).toBeLessThanOrEqual(400);
+    expect(C.pillClink(9, 2).length).toBe(4);
   });
   it('a bigger cheer has more voices, the bell rings as often as asked', () => {
     expect(C.cheer(3, () => 0.5).length).toBeGreaterThan(C.cheer(1, () => 0.5).length);

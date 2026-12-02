@@ -19,6 +19,8 @@ export const TAP_MAX_MOVE_PX = 8;
 export const TAP_MAX_MS = 300;
 /** A press held this long without moving is a long press (opens the item menu, step 4b). */
 export const LONG_PRESS_MS = 500;
+/** 3.15b EUI5: an item slot or row held still this long opens its item card (the tip). */
+export const ITEM_TIP_MS = 350;
 
 // ---------- Debug tools (step 3) ----------
 /** Blockers mode: drawn rectangles smaller than this (px, either side) are dropped. */

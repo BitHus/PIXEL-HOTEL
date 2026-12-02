@@ -22,6 +22,8 @@ export interface FirstTenGuide {
   refresh(waiting: readonly FirstTenStep[], visible: boolean, stock?: GuideStock): void;
   /** Settings: start the guide again from step 1. */
   replay(): void;
+  /** RUN 3D-5 #18: ends it as skipped (a returning player on a new device; same as the card's Skip). */
+  skip(): void;
   /** The step the card shows now (null = none), for the pointer. */
   goal(): FirstTenStep | null;
   readonly state: FirstTenState;
@@ -123,6 +125,11 @@ export function createFirstTenGuide(parent: HTMLElement, storage: SaveStorage, t
     },
     replay() {
       state = firstTenReplay(state);
+      save();
+      draw();
+    },
+    skip() {
+      state = firstTenSkip(state);
       save();
       draw();
     },

@@ -25,9 +25,13 @@ function cap(f: F, H: Ramp4, down = 0.2, grow = 0.034, lift = 0.045, tone = 1): 
  *  `front` = where its front face stands, as a share of hd (0 = the head's middle; the face stays clear). */
 function shell(f: F, H: Ramp4, capped: boolean, low: number, front = 0.25, grow = 0.032, tone = 1, flare = 1, seg = 2): void {
   const { hw, hd, t, r, y } = dims(f);
+  const band = f.hatBand;
+  // r3: under a real hat the shell reaches up into the hat band and forward to the cheeks (sideburns), so the doll is
+  // never bald under a brim; shaved styles (front <= 0.1) keep their short sides.
+  if (capped && band !== null && front > 0.1) front = Math.max(front, 0.5);
   const z0 = -hd - grow;
   const z1 = hd * front;
-  const top = capped ? y(0.78) : t - 0.03;
+  const top = capped ? (band !== null ? Math.min(t - 0.03, band + 0.03) : y(0.78)) : t - 0.03;
   f.span('head', hw * 2 + grow * 2, y(low), top, z1 - z0, H[tone]!, 0, (z0 + z1) / 2, { r: Math.min(r + grow * 0.5, (z1 - z0) / 2 - 0.005), top: 0.04, bot: 0.05, s: seg, taperBot: flare });
 }
 /** One chunky fringe block across the forehead, tipped to a side (`side` 1 = swept to the viewer's left). */
@@ -35,6 +39,31 @@ function fringe(f: F, H: Ramp4, drop = 0.22, side = 1, w = 1.5): void {
   const { hw, hd, y, s } = dims(f);
   f.box('head', hw * w, 0.11 * s, 0.09, H[1], -side * hw * 0.18, y(1 - drop), hd + 0.012, { r: 0.045, s: 1, rz: side * 0.14 });
   // r3: the small light tab tipped the other way is gone: on the face it read as a strange slanted eyebrow (owner 2 Dec).
+}
+
+/** Styles that show no fringe under a hat (shaved sides). */
+const NO_HAT_FRINGE = new Set(['buzz', 'mohawk', 'tonsure']);
+/** r3 UNDER A HAT: a chunky fringe peeking out under the hat's lower edge (f.hatBand) across the forehead, so a hat reads
+ *  as a hat ON hair (Cubic Castles dolls), not a bald head. Long styles get a fuller, lower one. */
+export function underHat(f: F, H: Ramp4, style: string): void {
+  const band = f.hatBand;
+  if (band === null || NO_HAT_FRINGE.has(style)) return;
+  const { hw, hd, s, y } = dims(f);
+  const full = style === 'long' || style === 'bob' || style === 'curly';
+  const h = (full ? 0.15 : 0.125) * s;
+  // Never higher than a normal fringe (crowns sit high: there the fringe stays on the brow, the shell fills up to the band).
+  const top = Math.min(band + 0.025, y(0.86));
+  f.box('head', hw * (full ? 1.94 : 1.8), h, 0.08, H[1], 0, top - h / 2, hd, { r: 0.045, s: 1, rx: 0.06 });
+  // Critic r3: two darker locks below the band give it an uneven edge, so pale hair reads as hair, not a headband.
+  for (const x of [-0.42, 0.3]) f.box('head', 0.1 * s, 0.07 * s, 0.07, H[2], x * hw, top - h - 0.02 * s, hd + 0.005, { r: 0.02, s: 0, taperBot: 0.6 });
+}
+
+/** r3 UNDER A CROWN (onHair hats: flower crown, circlet): the plain cap and fringe of the hair, without its crown extras
+ *  (puffs, beads, spikes, buns would fight the ring and cost triangles). The style's side pieces are drawn by the style. */
+export function hairUnderCrown(f: F, H: Ramp4, style: string): void {
+  if (NO_HAT_FRINGE.has(style)) return;
+  cap(f, H);
+  fringe(f, H);
 }
 
 export const HAIR: Record<string, HairPart> = {
@@ -151,6 +180,47 @@ export const HAIR: Record<string, HairPart> = {
     }
     f.ball('head', 0.065, 'white', hw * 0.7, t + 0.04, hd * 0.82, 1, 1, 0.8, 1);
     f.ball('head', 0.028, 'gold', hw * 0.72, t + 0.045, hd * 0.82 + 0.05, 1, 1, 1, 1);
+  },
+  // ---- r3 new styles (free in clothing.json) ----
+  pigtails: (f, H, capped) => {
+    const { hw, y } = dims(f);
+    shell(f, H, capped, 0.4, 0.2);
+    // Two fat tails sticking out high at the sides, each on a red tie: the doll's happiest silhouette.
+    for (const sx of [-1, 1]) {
+      f.ball('head', 0.06, 'crimson', sx * (hw + 0.04), y(0.64), 0, 0.8, 1, 1, 1);
+      f.box('head', 0.18, 0.3, 0.17, H[1], sx * (hw + 0.14), y(0.5), 0, { r: 0.08, s: 1, rz: sx * 0.85, taperBot: 0.7 });
+    }
+    if (capped) return;
+    cap(f, H, 0.2);
+    fringe(f, H, 0.22, -1);
+  },
+  bowl: (f, H, capped) => {
+    const { hw, hd, y } = dims(f);
+    // A round bowl cut: one helmet of hair level all round, a straight blunt fringe just over the eyes.
+    shell(f, H, capped, 0.5, 0.45, 0.05);
+    if (capped) return;
+    cap(f, H, 0.3, 0.05, 0.05);
+    f.box('head', hw * 2.02, 0.1, 0.1, H[1], 0, y(0.7), hd + 0.015, { r: 0.045, s: 1 });
+    f.box('head', hw * 1.4, 0.03, 0.04, H[0], -hw * 0.1, y(0.93), hd * 0.6, { r: 0.015, s: 0, rx: -0.6 });
+  },
+  fluffy: (f, H, capped) => {
+    const { hw, hd, t, y } = dims(f);
+    // One big round cloud of hair round the whole head (bigger than the head), a soft fringe line under it.
+    shell(f, H, capped, 0.3, 0.3, 0.06, 1, 1.04);
+    if (capped) return;
+    const k = f.P.headW / 0.66;
+    f.ball('head', hw + 0.15 * k, H[1], 0, t - 0.04, -0.06, 1, 0.7, (hd + 0.12) / (hw + 0.15 * k), 3);
+    f.box('head', hw * 1.7, 0.09, 0.08, H[1], 0, y(0.8), hd + 0.01, { r: 0.04, s: 1 });
+    f.ball('head', 0.09 * k, H[0], -hw * 0.4, t + 0.1, hd * 0.2, 1, 0.7, 1, 1);
+  },
+  side_swept: (f, H, capped) => {
+    const { hw, hd, t, y } = dims(f);
+    shell(f, H, capped, 0.4, 0.3);
+    if (capped) return;
+    cap(f, H, 0.18, 0.04, 0.06);
+    // One big swoop over the brow from the parting (viewer's right) down to the other temple, and a lifted wave on top.
+    f.box('head', hw * 1.75, 0.15, 0.11, H[1], -hw * 0.16, y(0.8), hd + 0.015, { r: 0.055, s: 1, rz: 0.24 });
+    f.box('head', 0.12, 0.1, hd * 1.4, H[1], hw * 0.42, t + 0.035, 0, { r: 0.045, s: 1, rz: -0.3 });
   },
   // 3D role-only (roles3d.ts): a thick ring of hair round a bare crown.
   tonsure: (f, H) => {

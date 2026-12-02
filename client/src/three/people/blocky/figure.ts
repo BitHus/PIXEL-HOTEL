@@ -14,8 +14,8 @@ import { fixedColors, lookKey, type Look } from '../look3d.ts';
 import { BlockyBuilder } from './builder.ts';
 import { buildHands, buildHead } from './body.ts';
 import { BOTTOMS, buildShoes, buildWaistApron, OUTER, TOPS } from './clothes.ts';
-import { HAIR } from './hair.ts';
-import { HATS } from './hats.ts';
+import { HAIR, hairUnderCrown, underHat } from './hair.ts';
+import { hatLow, HATS } from './hats.ts';
 import { BLOCKY, faceLines, type Proportions } from './proportions.ts';
 import { RefLru } from './refLru.ts';
 
@@ -48,7 +48,16 @@ export function buildBlocky(f: BlockyBuilder, L: Look): void {
   BOTTOMS[L.bottoms]?.(f, L);
   TOPS[L.top]?.(f, L);
   const hat = L.hat ? HATS[L.hat] : undefined;
-  if (hat?.hides !== 'all') HAIR[L.hairStyle]?.(f, L.hair, !!hat);
+  if (hat?.hides !== 'all') {
+    // r3: a hat over the hair sets its lower edge, the hair tucks under it and a fringe peeks out (never bald).
+    // A crown of flowers or a circlet rests on the plain hair (cap + fringe, no crown extras).
+    const over = !!hat && !hat.onHair;
+    f.hatBand = over ? hatLow(f, hat!) : null;
+    HAIR[L.hairStyle]?.(f, L.hair, !!hat);
+    if (over) underHat(f, L.hair, L.hairStyle);
+    else if (hat) hairUnderCrown(f, L.hair, L.hairStyle);
+    f.hatBand = null;
+  }
   if (hat && L.hat) {
     const [a, b] = fixedColors(L.hat, hat.fallback);
     hat.build(f, a, b);

@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import type { DungeonRun } from '@pixel-hotel/shared';
 import { hex, pixelTexture } from '../kit.ts';
 import { mergeStatic } from '../room/mergeStatic.ts';
-import { CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, cellHash, frontWall, floorCells, gateAcrossX, propBurns, propFloorCells, propLook, torchCells, wallCells, wallCut, type Cell } from './cryptLayout.ts';
+import { CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, cellHash, frontWall, floorCells, gateAcrossX, lowWall, propBurns, propFloorCells, propLook, torchCells, wallCells, wallCut, type Cell } from './cryptLayout.ts';
 import { buildChest, buildProp, buildStairs, type Fire } from './cryptModels.ts';
 
 const FIRE_LIGHTS = 4;
@@ -56,6 +56,26 @@ function wallCapTexture(): THREE.CanvasTexture {
     g.fillStyle = '#c0cbdc';
     g.fillRect(0, 0, 32, 2);
     g.fillRect(0, 0, 2, 32);
+  });
+}
+
+/**
+ * RUN 3D-5 #10: the cap of a LOW wall (a cut stub or a front wall, cryptLayout.lowWall). A pale top at knee height read as a floor tile
+ * or a table the avatar stood on; a cut-away shows the wall's INSIDE: near-black (the void beyond the room) inside a bright stone rim,
+ * so it reads as the edge of the wall, never as somewhere to walk. Light from the top-left.
+ */
+function lowCapTexture(): THREE.CanvasTexture {
+  return pixelTexture(32, (g, rnd) => {
+    g.fillStyle = '#0c0a16';
+    g.fillRect(0, 0, 32, 32);
+    g.fillStyle = '#16142a';
+    for (let i = 0; i < 18; i++) g.fillRect(6 + Math.floor(rnd() * 20), 6 + Math.floor(rnd() * 20), 2, 1);
+    g.fillStyle = '#5a6988';
+    g.fillRect(0, 28, 32, 4);
+    g.fillRect(28, 0, 4, 32);
+    g.fillStyle = '#c0cbdc';
+    g.fillRect(0, 0, 32, 4);
+    g.fillRect(0, 0, 4, 32);
   });
 }
 
@@ -109,6 +129,9 @@ export class CryptMap3d {
   private readonly wallMats: THREE.MeshStandardMaterial[];
   private floor = instanced(tileGeo, this.floorMat, 1);
   private walls = instanced(wallGeo, new THREE.MeshBasicMaterial(), 1);
+  /** RUN 3D-5 #10: cut stubs and front walls (one more draw call), with the dark cut-away cap. */
+  private readonly lowWallMats: THREE.MeshStandardMaterial[];
+  private lowWalls = instanced(wallGeo, new THREE.MeshBasicMaterial(), 1);
   private readonly brackets = instanced(bracketGeo, new THREE.MeshStandardMaterial({ color: hex('dusk'), roughness: 0.6, metalness: 0.4 }), 64);
   private readonly flames = instanced(flameGeo, new THREE.MeshBasicMaterial({ color: hex('gold') }), 64);
   private readonly poolMat = new THREE.MeshBasicMaterial({ map: poolTexture(), color: '#8a5a2c', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -143,6 +166,10 @@ export class CryptMap3d {
     const capMap = wallCapTexture();
     const top = new THREE.MeshStandardMaterial({ map: capMap, emissiveMap: capMap, emissive: '#ffffff', emissiveIntensity: 0.22, roughness: 1 });
     this.wallMats = [side, side, top, side, side, side];
+    const lowMap = lowCapTexture();
+    // The rim glows a little (emissive map = the cap), the dark inside stays dark.
+    const lowTop = new THREE.MeshStandardMaterial({ map: lowMap, emissiveMap: lowMap, emissive: '#ffffff', emissiveIntensity: 0.3, roughness: 1 });
+    this.lowWallMats = [side, side, lowTop, side, side, side];
     this.stairBeam = buildStairs(this.stairs);
     this.stairLight.position.set(0, 0.9, 0);
     this.stairs.add(this.stairLight);
@@ -159,15 +186,17 @@ export class CryptMap3d {
   setFloor(run: DungeonRun): void {
     const m = run.map;
     this.cols = m.cols;
-    this.group.remove(this.floor, this.walls);
+    this.group.remove(this.floor, this.walls, this.lowWalls);
     this.floor.dispose();
     this.walls.dispose();
+    this.lowWalls.dispose();
     this.floorsAt.length = 0;
     this.floorsAt.push(...floorCells(m), ...propFloorCells(m));
     this.wallsAt = wallCells(m);
     this.floor = instanced(tileGeo, this.floorMat, this.floorsAt.length);
     this.walls = instanced(wallGeo, this.wallMats, this.wallsAt.length);
-    this.group.add(this.floor, this.walls);
+    this.lowWalls = instanced(wallGeo, this.lowWallMats, this.wallsAt.length);
+    this.group.add(this.floor, this.walls, this.lowWalls);
     this.torches = torchCells(m);
     this.fires = this.torches.map((t) => ({ x: t.c + 0.5, y: 1.25, z: t.r + 1.02, cell: (t.r + 1) * m.cols + t.c }));
     for (const ch of this.chunks) this.group.remove(ch.group);
@@ -288,6 +317,7 @@ export class CryptMap3d {
     if (cutKey !== this.cutKey) {
       this.cutKey = cutKey;
       let n = 0;
+      let low = 0;
       for (const w of this.wallsAt) {
         let near = false;
         for (let dr = -1; dr <= 1 && !near; dr++) for (let dc = -1; dc <= 1 && !near; dc++) if (seen.has((w.r + dr) * this.cols + w.c + dc)) near = true;
@@ -295,13 +325,17 @@ export class CryptMap3d {
         const cut = wallCut(w.c + 0.5, w.r + 0.5, avatar.x, avatar.z, g);
         const h = cut ? CRYPT_WALL_STUB : frontWall(run.map, w.c, w.r, g) ? CRYPT_WALL_FRONT : CRYPT_WALL_H + (cellHash(w.c, w.r, 4) % 3) * 0.04;
         this.m.compose(this.v.set(w.c + 0.5, 0, w.r + 0.5), this.q, this.s.set(1, h, 1));
-        this.walls.setMatrixAt(n, this.m);
-        this.walls.setColorAt(n, this.tint.setScalar(0.85 + (cellHash(w.c, w.r, 6) % 4) * 0.05));
-        n++;
+        const mesh = lowWall(h) ? this.lowWalls : this.walls;
+        const i = mesh === this.walls ? n++ : low++;
+        mesh.setMatrixAt(i, this.m);
+        mesh.setColorAt(i, this.tint.setScalar(0.85 + (cellHash(w.c, w.r, 6) % 4) * 0.05));
       }
       this.walls.count = n;
-      this.walls.instanceMatrix.needsUpdate = true;
-      if (this.walls.instanceColor) this.walls.instanceColor.needsUpdate = true;
+      this.lowWalls.count = low;
+      for (const mesh of [this.walls, this.lowWalls]) {
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      }
     }
   }
 

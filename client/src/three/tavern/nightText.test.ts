@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { NightCard } from '@pixel-hotel/shared';
-import { bellLine, bellRefusedText, clockText, nightCardRows, nightEndText, nightWhyRows, whyFixLabel, whyRefillText } from './nightText.ts';
+import type { FurnitureItem, NightCard } from '@pixel-hotel/shared';
+import { bellLine, bellRefusedText, bestSeatName, clockText, nightCardRows, nightEndText, nightWhyRows, whyFixLabel, whyRefillText } from './nightText.ts';
 
 const card: NightCard = { served: 12, gems: 140, tips: 9, extra: 14, perfect: 5, bestSeat: { uid: 3, index: 0, gems: 40 }, playedMs: 360_000, ended: 'done', renown: 150, tokens: 1, regulars: [] };
 
@@ -15,6 +15,13 @@ describe('tavern night texts', () => {
     expect(bellRefusedText('nothing', 0)).toContain('tap');
     expect(bellLine({ leftMs: 30_000, lastRound: true }, 0)).toBe('Last round! 0:30 left.');
     expect(bellLine(null, 90_000)).toContain('1:30');
+  });
+  it('RUN 3D-5 #17: the best seat keeps its piece name when the card opens in another room', () => {
+    const chair = { uid: 3, typeId: 'chair' } as FurnitureItem;
+    const farmBench = { uid: 9, typeId: 'chair' } as FurnitureItem;
+    expect(bestSeatName(3, [chair], null)).toBe('Wooden chair');
+    expect(bestSeatName(3, [farmBench], [chair])).toBe('Wooden chair');
+    expect(bestSeatName(3, [], null)).toBeNull();
   });
   it('card rows and the end line', () => {
     expect(nightCardRows(card, 'Bar stool')).toContainEqual(['Best seat', 'Bar stool (40 coins)']);

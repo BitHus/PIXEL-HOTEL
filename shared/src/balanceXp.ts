@@ -3,7 +3,7 @@
 // The ASSUMPTIONS below (book finds, claims, mine digs, splices per hour) are in one place. Gates: balance.test.ts (XP section).
 
 import { DUNGEON_ROUNDS, ENEMIES, MIMIC_XP, RANK_WEIGHTS } from './config.ts';
-import { activities, guestGoldPerHour, poursPerHour, runsPerHour, TAVERN_ATTENTION_BY_STAGE, type Stage } from './balance.ts';
+import { activities, cryptRound, guestGoldPerHour, poursPerHour, runsPerHour, TAVERN_ATTENTION_BY_STAGE, type Stage } from './balance.ts';
 import { RANKS } from './ranks.ts';
 import type { Rank } from './types.ts';
 import { XP_TABLE, xpFor } from './xp.ts';
@@ -51,7 +51,7 @@ function cryptXp(stage: Stage): number {
     if (l.source === 'boss') return sum + l.perHour * ENEMIES.bone_king.xp;
     return sum;
   }, 0);
-  const floors = stage === 'level8' ? DUNGEON_ROUNDS[2].maxFloors : DUNGEON_ROUNDS[1].maxFloors;
+  const floors = DUNGEON_ROUNDS[cryptRound(stage)].maxFloors;
   return kills + runsPerHour(stage) * floors * XP_TABLE.floorExit;
 }
 

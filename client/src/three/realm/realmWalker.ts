@@ -1,7 +1,8 @@
 // REALM WALKER (B1 S3; the /voxel.html prototype avatar.ts driving the game's OWN avatar): moves a Character (OwnAvatar3d.c) over the
 // realm. Free movement (stick, keys: the body from shared moveStep) or a path of stand cells (tap-walk: shared findRealmPath through
 // GameAPI.realmWalk), one cell at a time, so a new path starts from the cell it is heading to. A change of level is a little HOP (up a
-// block it jumps a bit before the edge, down it steps off and drops); the Jump button adds a cosmetic hop in place. Draws only.
+// block it jumps a bit before the edge, down it steps off and drops). W-B3: in the air (a real jump or a fall, shared stepMotion) the
+// height is the motion's own (setAir), no eased hop. Draws only.
 import { HOTEL_WALK_SPEED, type RealmBody, type RealmCell } from '@pixel-hotel/shared';
 import type { Character } from '../character.ts';
 import { U } from '../kit.ts';
@@ -9,9 +10,6 @@ import { U } from '../kit.ts';
 const HOP_MS = 260;
 /** Extra height of the hop arc (world units) on top of the level change. */
 const HOP_ARC = 0.42;
-/** The Jump button's hop in place (world units, ms). */
-const JUMP_ARC = 0.55;
-const JUMP_MS = 340;
 
 export class RealmWalker {
   private path: RealmCell[] = [];
@@ -22,6 +20,8 @@ export class RealmWalker {
   private hop: { a: number; b: number; t0: number; arc: number; ms: number } | null = null;
   private now = 0;
   private arrive: (() => void) | null = null;
+  /** W-B3: the feet height while airborne (shared stepMotion), null on the ground. */
+  private air: number | null = null;
 
   constructor(
     readonly c: Character,
@@ -39,6 +39,7 @@ export class RealmWalker {
     this.i = 0;
     this.arrive = null;
     this.hop = null;
+    this.air = null;
     this.from = { ...at };
     this.y = this.shownY = at.y;
     this.c.stop();
@@ -130,14 +131,20 @@ export class RealmWalker {
     if (Math.hypot(dx, dz) > 0.05) this.c.face(Math.atan2(dx, dz));
   }
 
-  /** The Jump button: a hop in place (looks only; climbing one block is the auto-hop of the walk rule). */
-  jump(): void {
-    if (this.hop) return;
-    this.hop = { a: this.shownY, b: this.y, t0: this.now, arc: JUMP_ARC, ms: JUMP_MS };
+  /**
+   * W-B3: the feet height of the airborne motion (null = on the ground again). Call it AFTER moveFree / standFree of the same frame: on
+   * landing the shown height takes the new stand level at once (no eased hop on top of the fall).
+   */
+  setAir(h: number | null): void {
+    if (h === null) {
+      if (this.air !== null) this.y = this.shownY = this.cell.y;
+    } else this.hop = null;
+    this.air = h;
   }
 
-  get jumping(): boolean {
-    return this.hop !== null;
+  /** In the air (a jump or a fall). */
+  get airborne(): boolean {
+    return this.air !== null;
   }
 
   private go(): void {
@@ -170,6 +177,12 @@ export class RealmWalker {
   /** Per frame, BEFORE the character's own update (it places the root from groundY). */
   update(t: number): void {
     this.now = t * 1000;
+    if (this.air !== null) {
+      this.shownY = this.air;
+      this.y = this.cell.y;
+      this.c.groundY = this.air;
+      return;
+    }
     const want = this.cell.y;
     if (want !== this.y && (!this.hop || this.hop.b !== want)) {
       const a = this.shownY;

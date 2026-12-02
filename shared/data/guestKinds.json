@@ -1,0 +1,44 @@
+{
+  "kinds": [
+    {
+      "id": "tipsy_bard", "name": "Tipsy bard", "lookSeed": 7101, "sings": true,
+      "lookNotes": "feathered cap askew, red nose, a recorder in the belt",
+      "lines": {
+        "arrive": ["A song for a supper? No? Fine.", "Hic. Lovely room. Two rooms?"],
+        "leave": ["I'll write a verse about you.", "Farewell, fair... floor."]
+      }
+    },
+    {
+      "id": "grumpy_dwarf", "name": "Grumpy dwarf", "lookSeed": 7102,
+      "lookNotes": "short and broad, huge braided beard, iron helmet, scowl",
+      "lines": {
+        "arrive": ["Stools too tall. Always too tall.", "Don't talk to me. Just ale."],
+        "leave": ["Hmph. It'll do.", "Not bad. Don't tell anyone."]
+      }
+    },
+    {
+      "id": "jittery_clerk", "name": "Jittery clerk", "lookSeed": 7103,
+      "lookNotes": "thin, ink-blot sleeves, quill behind both ears, darting eyes",
+      "lines": {
+        "arrive": ["Is this seat taken? Sorry. Sorry.", "Quick one. I'm late. Always late."],
+        "leave": ["Must run! The ledgers!", "Thank you! Sorry! Bye!"]
+      }
+    },
+    {
+      "id": "sleepy_shepherd", "name": "Sleepy shepherd", "lookSeed": 7104,
+      "lookNotes": "woolly cloak, crook, a sheep's bell on the belt, half-closed eyes",
+      "lines": {
+        "arrive": ["Counted sheep all day. Yawn.", "Wake me when it's ready."],
+        "leave": ["Back to the flock. Zzz.", "Best nap I've had in weeks."]
+      }
+    },
+    {
+      "id": "village_gossip", "name": "Village gossip", "lookSeed": 7105,
+      "lookNotes": "big bonnet, shawl, basket, leans in to every table",
+      "lines": {
+        "arrive": ["Have you HEARD? No? Sit down.", "Who's that? And who's that?"],
+        "leave": ["Wait till I tell the well.", "My lips are sealed. Mostly."]
+      }
+    }
+  ]
+}

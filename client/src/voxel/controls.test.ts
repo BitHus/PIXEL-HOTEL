@@ -72,8 +72,8 @@ describe('voxel aim', () => {
 describe('voxel fingers', () => {
   const W = 780;
   const H = 360;
-  it('defaults: phone landscape Joystick, phone portrait and PC Both', () => {
-    expect(defaultMode(true, W, H)).toBe('joystick');
+  it('defaults: Both in every orientation (AUDIT 2 DEC)', () => {
+    expect(defaultMode(true, W, H)).toBe('both');
     expect(defaultMode(true, H, W)).toBe('both');
     expect(defaultMode(false, 1280, 800)).toBe('both');
     expect([stickOn('tap'), tapWalkOn('joystick')]).toEqual([false, false]);

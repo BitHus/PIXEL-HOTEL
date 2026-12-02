@@ -161,11 +161,11 @@ function bottle({ glass = PLUM, label = CERAMIC, det = () => {} } = {}) {
 }
 
 // the wax seal of an aged / vintage / reserve drink: a round seal bottom-left with a raised star
-const SEAL = { aged: [11, 10, 9], vintage: [8, 7, 6], reserve: [29, 28, 27] };
+const SEAL = { aged: [19, 2, 3], vintage: [8, 7, 6], reserve: [29, 28, 27] }; // R7b: aged = cream wax (gold merged with amber drinks)
 function withSeal(drawFn, tier) {
   const px = drawFn();
   const c = SEAL[tier];
-  const sx = 7, sy = 24, r = 5;
+  const sx = 7, sy = 25, r = 4.4;
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const d = Math.hypot(x + 0.5 - sx, y + 0.5 - sy);
     if (d <= r + 2.2 && d > r) px[y * S + x] = INK;
@@ -176,7 +176,7 @@ function withSeal(drawFn, tier) {
   }
   // a little star on the seal (aged 1 dot, vintage 3, reserve the full star)
   const star = { aged: [[7, 23], [6, 24], [7, 24], [8, 24], [7, 25]], vintage: [[7, 22], [6, 23], [7, 23], [8, 23], [5, 24], [6, 24], [7, 24], [8, 24], [9, 24], [6, 25], [8, 25]], reserve: [[7, 21], [7, 22], [5, 23], [6, 23], [7, 23], [8, 23], [9, 23], [6, 24], [7, 24], [8, 24], [5, 25], [9, 25]] }[tier];
-  for (const [x, y] of star) px[y * S + x] = W;
+  for (const [x, y] of star) px[(y + 1) * S + x] = tier === 'aged' ? 10 : W;
   return px;
 }
 
@@ -186,7 +186,7 @@ export const DRINKS = {
   // BEER: the oak stave tankard with iron hoops (a darker, rougher beer)
   briar_beer: () => woodMug({ wood: WOOD, foam: [19, 11, 3] }),
   // STOUTS: the tall pint; pumpkin = dark brown body, cream head, a pumpkin wedge on the rim
-  pumpkin_stout: () => pint({ extra: [{ m: inPoly([[20, 7], [27, 4], [28, 10]]), ramp: [10, 9, 1], loW: 1 }], det: (set) => dots(set, 13, [[26, 4], [27, 3]]) }),
+  pumpkin_stout: () => pint({ foam: [2, 3, 4], extra: [{ m: inPoly([[20, 7], [27, 4], [28, 10]]), ramp: [10, 9, 1], loW: 1 }], det: (set) => dots(set, 13, [[26, 4], [27, 3]]) }),
   // ember stout = black body with a glowing ember core, orange-tinged head, sparks (added after the outline)
   ember_stout: () => {
     const px = pint({ liquid: [6, 24, 24], foam: [11, 10, 9], det: (set) => { dots(set, 9, [[15, 18], [16, 18], [15, 19], [16, 19], [17, 19], [16, 20], [14, 20]]); dots(set, 10, [[15, 19], [16, 19]]); dots(set, 0, [[17, 22], [14, 22], [18, 17]]); } });
@@ -197,7 +197,7 @@ export const DRINKS = {
   // frost cider = pale ice-blue, ice cubes, frosted rim, snow flecks
   frost_cider: () => {
     const px = beaker({ liquid: FROST, rim: [19, 20, 20], extra: [
-      { m: inRound(8, 9, 13, 14, 1), ramp: [19, 19, 20], loW: 1 }, { m: inRound(15, 8, 20, 13, 1), ramp: [19, 19, 20], loW: 1 },
+      { m: inRound(14, 8, 19, 13, 1), ramp: [19, 19, 20], loW: 1 },
     ], det: (set) => { dots(set, 18, [[11, 12], [18, 11]]); dots(set, 17, [[16, 22], [10, 24]]); } });
     return post(px, 20, [[3, 5], [27, 7], [26, 3], [6, 2]]);
   },
@@ -236,7 +236,7 @@ const bowlParts = ({ cy = 14, rx = 13, body = CLAY, food, foodEdge = INK, deep =
 const potParts = ({ cy = 13, food = SOUP_O } = {}) => [
   { m: or(inRound(2, cy + 1, 7, cy + 6, 2), inRound(25, cy + 1, 30, cy + 6, 2)), ramp: DIRON, loW: 1 },
   { m: or(inRect(9, 26, 11, 29), inRect(21, 26, 23, 29)), ramp: DIRON, shade: 'flat' },
-  { m: and(inRound(5, cy - 2, 27, 28, 6), below(cy)), ramp: [22, 23, 24], shade: 'sphere', c: [11, cy + 4, 12, 12] },
+  { m: and(inRound(5, cy - 2, 27, 28, 6), below(cy)), ramp: [21, 22, 23], shade: 'sphere', c: [11, cy + 4, 12, 12] },
   { m: inEllipse(16, cy, 11.6, 3.8), ramp: DIRON, loW: 1 },
   { m: inEllipse(16, cy + 0.2, 9.4, 2.4), ramp: food, loW: 1 },
 ];
@@ -249,7 +249,7 @@ export const DISHES = {
     { m: or(inLine(16, 11, 16, 6, 2.6), inLine(16, 10, 20, 6, 2.6)), ramp: LEAF, loW: 1 },
   ], (set) => { dots(set, 0, [[18, 18], [19, 18], [19, 19], [20, 17], [12, 20], [13, 20], [17, 20]]); dots(set, 1, [[18, 19], [20, 16], [14, 20]]); dots(set, W, [[11, 13], [12, 12], [10, 14]]); }), 9, 7),
   // POTATO STEW: a wooden bowl of brown stew with potato chunks, a carrot coin and steam
-  potato_stew: () => steam(steam(render(bowlParts({ cy: 14, body: WOOD_DK, food: [1, 4, 5] }), (set) => {
+  potato_stew: () => steam(steam(render(bowlParts({ cy: 14, body: CERAMIC, food: [1, 4, 5] }), (set) => {
     dots(set, 2, [[10, 13], [11, 13], [10, 14], [11, 14], [16, 12], [17, 12], [16, 13], [17, 13], [20, 14], [21, 14], [20, 15], [21, 15]]); dots(set, W, [[10, 13], [16, 12], [20, 14]]); dots(set, 9, [[13, 15], [14, 15], [18, 15]]); dots(set, 13, [[14, 12], [15, 12]]);
     dots(set, 3, [[7, 18], [7, 19], [8, 20]]);
   }), 11, 7), 19, 6),
@@ -258,7 +258,7 @@ export const DISHES = {
     dots(set, W, [[13, 13], [14, 13], [15, 13], [16, 14], [17, 14], [18, 13]]); dots(set, 13, [[15, 15], [16, 15], [20, 13], [21, 14]]); dots(set, 12, [[16, 16]]); dots(set, 3, [[24, 22], [23, 24]]);
   }), 15, 7),
   // GLOWCAP BROTH: a dark bowl of glowing cyan broth with floating mushroom caps and sparkles
-  glowcap_broth: () => post(render(bowlParts({ cy: 14, body: [22, 23, 24], food: TONIC }), (set) => {
+  glowcap_broth: () => post(render(bowlParts({ cy: 14, body: [21, 22, 23], food: TONIC }), (set) => {
     dots(set, 27, [[11, 13], [12, 13], [12, 12], [19, 14], [20, 14], [20, 13]]); dots(set, 28, [[12, 12], [20, 13]]); dots(set, W, [[15, 13], [16, 13], [9, 18]]);
   }), 18, [[7, 6], [24, 5], [15, 4], [26, 9]]),
   // CARP STEW: a clay bowl of golden stew with a fish tail sticking up
@@ -281,7 +281,7 @@ export const DISHES = {
     for (let y = 13; y <= 25; y++) set(10, y, W); dots(set, W, [[11, 13], [10, 5], [11, 5], [12, 5]]);
   }),
   // BEET STEW: a clay bowl of deep red stew with a cream dollop and a herb
-  beet_stew: () => steam(render(bowlParts({ cy: 14, body: CLAY, food: [8, 7, 6] }), (set) => {
+  beet_stew: () => steam(render(bowlParts({ cy: 14, body: CERAMIC, food: [8, 7, 6] }), (set) => {
     dots(set, W, [[15, 13], [16, 13], [17, 13]]); dots(set, 2, [[15, 14], [16, 14], [17, 14], [14, 13]]); dots(set, 13, [[19, 12], [20, 13]]); dots(set, 27, [[10, 14], [11, 14]]);
   }), 16, 7),
   // LEEK BROTH: a ceramic bowl of pale green broth with leek rings
@@ -364,6 +364,95 @@ export const DISHES = {
   }),
 };
 
+// ===================== R7b (2 Dec, second pass on the weak drafts; these REPLACE the r1 versions above) =====================
+// MEAD: a real CURVED drinking horn (crescent: wide brass-rimmed mouth top-right, tip curling up at the left), honey at the mouth, a brass band
+// and a brass tip cap; no stand (the stand made it read as a torch / club)
+const HORN_PTS = [[23.5, 10, 12.4], [18.5, 16.5, 10], [13, 21, 8], [8, 22.6, 6], [4.8, 20.2, 4], [3.8, 16.6, 2.6]];
+const hornMask = or(...HORN_PTS.slice(1).map(([x, y, w], i) => { const [a, b, v] = HORN_PTS[i]; return or(inLine(a, b, x, y, (v + w) / 2), inEllipse(x, y, w / 2, w / 2)); }));
+function horn2() {
+  return render([
+    { m: hornMask, ramp: [2, 3, 5], loW: 2 },
+    { m: and(hornMask, inLine(13, 15.5, 19.5, 23, 2.6)), ramp: BRASS, loW: 1 },
+    { m: and(hornMask, inEllipse(4.2, 17.6, 2.4, 2.6)), ramp: BRASS, shade: 'flat' },
+    { m: inEllipse(23.5, 9.2, 6.6, 4.6), ramp: BRASS, loW: 1 },
+    { m: inEllipse(23.8, 9.1, 5, 3.2), ramp: [11, 10, 9], shade: 'flat', edge: null },
+  ], (set) => {
+    dots(set, 11, [[22, 8], [23, 8], [21, 9]]); dots(set, W, [[22, 8]]);
+    dots(set, W, [[15, 14], [16, 13], [10, 18], [11, 18], [7, 20]]); // ivory glints on the lit top edge
+    dots(set, 4, [[19, 21], [20, 20], [10, 24], [11, 24]]); // horn grain on the shaded belly
+    dots(set, 10, [[18, 13], [18, 14], [18, 15]]); // a honey drip down the mouth
+  });
+}
+
+// PIE SLICE in 3/4 view: a wedge whose tip points left: the filling top face, the cut side showing crust under filling, the raised back crust
+function pieSlice({ fill = [10, 9, 1], det = () => {}, extra = [] } = {}) {
+  const top = inPoly([[4, 20], [18, 9], [28, 13]]);
+  return render([
+    ...plateParts(25, 13.5, 4.4),
+    { m: inPoly([[4, 20], [28, 13], [28, 21], [4.5, 25]]), ramp: (x, y) => (y + 0.5 > 20.8 + (x - 4) * -0.21 + 2.2 ? CRUST : [fill[1], fill[1], fill[2]]), shade: 'flat' },
+    { m: top, ramp: fill, loW: 1 },
+    { m: or(inLine(18, 9.6, 28.4, 13.6, 3.6), inEllipse(28, 16, 2, 5.5)), ramp: CRUST, loW: 1 },
+    ...extra,
+  ], (set, get) => {
+    dots(set, 4, [[19, 10], [22, 11], [25, 12]]); // crust crimp marks
+    for (let x = 6; x <= 26; x += 4) { const y = Math.round(23.2 - (x - 4) * 0.21); if (get(x, y) === CRUST[1]) set(x, y, CRUST[0]); }
+    det(set, get);
+  });
+}
+
+// EEL PIE: a pewter pie dish, a golden domed lid with a crimped rim and steam slits, ONE big eel head poking out of the middle
+function eelPie() {
+  return steam(render([
+    { m: inRound(3, 19, 28, 28, 3), ramp: [20, 21, 22], loW: 1 },
+    { m: or(and(inEllipse(15.5, 19, 12.5, 8.5), above(20)), inEllipse(15.5, 19.5, 13, 4.2)), ramp: [10, 3, 4], loW: 2 },
+    { m: or(inLine(14, 17, 14.5, 10, 4), inLine(14.5, 10, 17, 6.5, 4), inEllipse(19.5, 6.8, 4.4, 2.9)), ramp: [28, 27, 6], loW: 1 },
+  ], (set) => {
+    dots(set, 11, [[20, 5]]); dots(set, INK, [[21, 5]]); dots(set, W, [[14, 10], [14, 11], [16, 6]]); // eye + glints
+    dots(set, 6, [[21, 8], [22, 8], [23, 7]]); // mouth line
+    for (let x = 4; x <= 27; x += 2) set(x, 22, 4); // crimp
+    dots(set, 5, [[9, 17], [10, 16], [22, 16], [23, 15]]); // slits
+    dots(set, W, [[8, 13], [9, 12], [10, 12]]);
+  }), 25, 9);
+}
+
+// CAP SKEWERS: ONE bold skewer (bottom-left to top-right) with three grilled mushroom caps (dome top, cream gills) and char marks
+function capSkewer() {
+  const caps = [[9, 22], [16, 16], [23, 10]];
+  return render([
+    { m: inLine(3, 29, 29, 3, 3), ramp: [2, 3, 3], shade: 'flat' },
+    ...caps.flatMap(([x, y]) => [
+      { m: inRound(x - 1.5, y, x + 1.5, y + 4, 1), ramp: [2, 2, 3], loW: 1 },
+      { m: and(inEllipse(x, y + 1, 5.2, 5.4), above(y + 1.5)), ramp: [3, 4, 5], shade: 'sphere', c: [x - 1, y - 2, 5, 4] },
+    ]),
+  ], (set) => {
+    for (const [x, y] of caps) { dots(set, 5, [[x - 1, y - 1], [x, y - 2], [x + 2, y - 1]]);  dots(set, 3, [[x - 3, y - 2], [x - 2, y - 3]]); dots(set, 4, [[x - 2, y + 1], [x + 2, y + 1]]); }
+    dots(set, 13, [[19, 14], [20, 14], [12, 20]]); // herb flecks
+  });
+}
+
+Object.assign(DRINKS, {
+  sweetmead: () => horn2(),
+  // ember stout: toasted cream head (not cheese yellow), a bigger glowing ember core, sparks
+  ember_stout: () => {
+    const px = pint({ liquid: [6, 24, 24], foam: [19, 2, 10], det: (set) => {
+      dots(set, 9, [[14, 18], [15, 18], [16, 18], [14, 19], [15, 19], [16, 19], [17, 19], [15, 20], [16, 20], [15, 21], [17, 17]]); dots(set, 10, [[15, 19], [16, 19], [15, 18]]); dots(set, 11, [[15, 19]]);
+      dots(set, 0, [[17, 23], [13, 22], [18, 16]]); dots(set, 9, [[21, 9], [13, 10]]);
+    } });
+    return post(post(px, 9, [[4, 4], [27, 6], [26, 1]]), 10, [[5, 1], [28, 3]]);
+  },
+});
+Object.assign(DISHES, {
+  pumpkin_pie: () => pieSlice({ extra: [{ m: or(inEllipse(16, 12.5, 3.6, 2.6), inEllipse(16.5, 10.2, 2, 1.8)), ramp: CERAMIC, loW: 1 }], det: (set) => dots(set, 0, [[10, 17], [22, 14]]) }),
+  sunmelon_tart: () => render([
+    { m: and(inEllipse(16, 19, 14, 9), below(17)), ramp: CRUST, loW: 1 },
+    { m: inEllipse(16, 17, 14, 6.5), ramp: CRUST, loW: 1 },
+    { m: inEllipse(16, 17, 11, 4.4), ramp: [11, 11, 10], loW: 1 },
+    ...[[10, 16], [16, 15], [22, 17], [15, 19]].map(([x, y]) => ({ m: and(inEllipse(x, y, 3.2, 2.2), not(inEllipse(x, y - 0.9, 2.4, 1.6))), ramp: [12, 13, 14], shade: 'flat' })),
+  ], (set) => { for (let x = 4; x <= 28; x += 3) { set(x, 24, 4); set(x, 25, 4); } dots(set, W, [[6, 14], [7, 13], [9, 12]]); dots(set, 9, [[13, 17], [19, 16]]); }),
+  eel_pie: () => eelPie(),
+  cap_skewers: () => capSkewer(),
+});
+
 // ---------------- write ----------------
 const live = process.argv.includes('--live');
 const OUTD = 'art-src/ui-icons/r7';
@@ -372,8 +461,8 @@ const png = (px) => PNG.sync.write(toPng(recentre(px)));
 for (const [n, fn] of Object.entries(CAND)) fs.writeFileSync(`${OUTD}/cand/beer_${n}.png`, png(fn()));
 const all = { ...DRINKS, ...DISHES };
 for (const [id, fn] of Object.entries(DRINKS)) for (const t of ['aged', 'vintage', 'reserve']) all[`${id}_${t}`] = () => withSeal(fn, t);
-// shipped this round (usage cap 2 Dec): the beer + the most seen dishes; the rest stay drafts (docs/ICON-AUDIT.md R7)
-export const SHIP = ['root_ale', 'roasted_turnip', 'potato_stew', 'carrot_soup'];
+// R7 first pass shipped only root_ale + 3 dishes; R7b (2 Dec) ships ALL 58 (10 drinks, 30 seal tiers, 18 dishes)
+export const SHIP = Object.keys(all);
 let n = 0;
 for (const [id, fn] of Object.entries(all)) {
   const buf = png(fn());

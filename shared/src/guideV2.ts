@@ -9,6 +9,7 @@ import {
   GUIDE_V2_NEXT_MAX,
   GUIDE_V2_PERCENT_MAX,
   GUIDE_V2_TEXT_MAX_WORDS,
+  GUIDE_V2_VETERAN_LEVEL,
 } from './config.ts';
 import type { FirstTenState } from './firstTen.ts';
 
@@ -84,6 +85,7 @@ export function validateGuideV2(raw: unknown): string[] {
   const err: string[] = [];
   if (!Array.isArray(raw) || raw.length === 0) return ['steps is not a list'];
   const seen = new Set<string>();
+  const allIds = new Set(raw.map((x: Record<string, unknown>) => String(x?.id)));
   let lastPercent = 0;
   raw.forEach((s: Record<string, unknown>, i) => {
     const at = `step ${i + 1} (${String(s?.id)})`;
@@ -119,7 +121,7 @@ export function validateGuideV2(raw: unknown): string[] {
       if (typeof b.hint !== 'string' || b.hint.trim() === '') err.push(`${at}: bonus hint missing`);
     }
     if (!Array.isArray(s.needs)) err.push(`${at}: needs missing`);
-    else for (const n of s.needs) if (typeof n !== 'string' || !seen.has(n)) err.push(`${at}: needs "${String(n)}" is not an earlier step`);
+    else for (const n of s.needs) if (typeof n !== 'string' || n === s.id || !allIds.has(n)) err.push(`${at}: needs "${String(n)}" is not another step`);
     if (typeof s.id === 'string') seen.add(s.id);
   });
   if (lastPercent !== GUIDE_V2_PERCENT_MAX) err.push(`the last percent must be ${GUIDE_V2_PERCENT_MAX}`);
@@ -154,6 +156,17 @@ export const GUIDE_V2_LEGACY_DONE: GuideV2State = { active: false, legacyDone: t
 export function guideV2FromOld(old: FirstTenState | null): GuideV2State {
   if (old && !old.active) return { ...GUIDE_V2_LEGACY_DONE };
   return { ...GUIDE_V2_NEW, done: [], skipped: [], bonus: [] };
+}
+
+/**
+ * RUN 3D-5 #18 (old player, no guide key on this device): an active guide that has not moved at all (nothing done, skipped, bonus or
+ * paid) for a player of GUIDE_V2_VETERAN_LEVEL or more is a returning player, not a new one: the guide is done (legacy, never shown).
+ * The walk step ticks within seconds of a new game, so a real new player never reaches the level with an untouched guide. Else unchanged.
+ */
+export function guideV2ForPlayer(s: GuideV2State, level: number): GuideV2State {
+  const untouched = s.done.length === 0 && s.skipped.length === 0 && s.bonus.length === 0 && (s.paid?.length ?? 0) === 0;
+  if (!s.active || s.legacyDone || !untouched || level < GUIDE_V2_VETERAN_LEVEL) return s;
+  return { ...GUIDE_V2_LEGACY_DONE, done: [], skipped: [], bonus: [] };
 }
 
 /** The stored text (JSON of a GuideV2State) back to a state; nothing stored or unreadable = map from the old state. Unknown step ids are dropped. */

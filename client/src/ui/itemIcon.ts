@@ -118,9 +118,12 @@ export function packIconUrl(icon: Icon): string {
   return iconDataUrl(icon);
 }
 
-/** A plain drink's icon with the ripening band of its tier (step K2b; the band comes from the artist's `tier` option of iconDataUrl, A2). Fresh = the plain icon. */
+/** A plain drink's icon for its tier: the R7 tier PNG (`<drink>_<tier>.png`, the drink with a wax seal) when there is one, else the code icon with
+ *  the ripening band (step K2b, the artist's `tier` option of iconDataUrl, A2). Fresh = the plain icon. */
 export function caskIconUrl(drink: MaterialId, tier: 'fresh' | 'aged' | 'vintage' | 'reserve'): string {
   if (tier === 'fresh') return materialIconUrl(drink);
+  const sealed = spriteIcon(`${drink}_${tier}`, 'icons');
+  if (sealed) return sealed;
   const type = getMaterialType(drink);
   return iconDataUrl(type.icon, type.rank, tier);
 }

@@ -11,6 +11,10 @@ export interface HatDef {
   build: (f: F, a: PaletteName, b: PaletteName) => void;
   hides: 'front' | 'all';
   fallback: [PaletteName, PaletteName];
+  /** r3: head bone y of the hat's lower edge (the hair tucks under it). Default: just over the hat seat. */
+  low?: (f: F) => number;
+  /** r3: the hat sits ON the full hair (a ring of flowers, a thin circlet): the hair is drawn as without a hat. */
+  onHair?: boolean;
 }
 
 function dims(f: F): { w: number; d: number; hw: number; hd: number; t: number; r: number; k: number } {
@@ -19,6 +23,12 @@ function dims(f: F): { w: number; d: number; hw: number; hd: number; t: number; 
 }
 /** The height where a hat sits (just over the brows). */
 const seat = (f: F): number => dims(f).t - 0.105 * dims(f).k;
+/** The head bone y where this hat's lower edge sits (figure.ts sets it as the builder's hatBand). */
+export function hatLow(f: F, h: HatDef): number {
+  return h.low ? h.low(f) : seat(f) + 0.015;
+}
+/** Crowns sit high on the head: their band starts here. */
+const crownLow = (f: F): number => dims(f).t - 0.045;
 
 /** A rounded-square slab centred over the head, from y0 to y1, `grow` wider than the head on every side. */
 function slab(f: F, c: PaletteName, grow: number, y0: number, y1: number, o: BoxOpts = {}, z = 0): void {
@@ -109,19 +119,19 @@ export const HATS: Record<string, HatDef> = {
     f.add('head', flatPoly([[-0.028, -0.025], [0.028, -0.025], [0.028, 0.012], [-0.028, 0.012]]), 'cream', 0, y + 0.058, hd + 0.037);
     for (const sx of [-1, 1]) f.add('head', oval(0.03, 0.032, 6), 'ink', sx * 0.022, y + 0.095, hd + 0.039);
   } },
-  flower_crown: { hides: 'front', fallback: ['pine', 'orchid'], build: (f, a, b) => {
+  flower_crown: { hides: 'front', onHair: true, fallback: ['pine', 'orchid'], build: (f, a, b) => {
     const { hw, hd, t } = dims(f);
-    slab(f, a, 0.035, t - 0.04, t + 0.012, {}, 0);
+    // r3: a ring of flowers ON the hair (the solid green slab read as a bald green cap), on a thin green band hugging it.
+    slab(f, a, 0.05, t - 0.03, t - 0.002, {}, 0);
     const cols: PaletteName[] = [b, 'butter', 'rose', 'white'];
-    const n = 7;
+    const n = 6;
     const sq = (v: number): number => Math.sign(v) * Math.abs(v) ** 0.7;
     for (let i = 0; i < n; i++) {
       const g = (i / n) * Math.PI * 2;
-      const x = sq(Math.sin(g)) * (hw + 0.04);
-      const z = sq(Math.cos(g)) * (hd + 0.04);
-      const y = t + 0.002 + (i % 2) * 0.018;
-      f.box('head', 0.115, 0.085, 0.115, cols[i % 4]!, x, y, z, { r: 0.05, flat: true, ry: g });
-      if (Math.cos(g) > 0.1) f.ball('head', 0.022, cols[i % 4] === 'butter' ? 'orange' : 'gold', x * 1.12, y + 0.015, z * 1.12, 1, 1, 1, 1);
+      const x = sq(Math.sin(g)) * (hw + 0.025);
+      const z = sq(Math.cos(g)) * (hd + 0.025);
+      const y = t - 0.012 + (i % 2) * 0.016;
+      f.box('head', 0.135, 0.09, 0.135, cols[i % 4]!, x, y, z, { r: 0.055, flat: true, ry: g });
     }
   } },
   knight_helm: { hides: 'all', fallback: ['steel', 'silver'], build: (f, a, b) => {
@@ -139,7 +149,7 @@ export const HATS: Record<string, HatDef> = {
     }
     f.box('head', 0.09, 0.22, 0.1, 'crimson', 0, t + 0.1, -hd * 0.85, { r: 0.044, s: 1, rx: -0.75, taperTop: 0.6 });
   } },
-  gold_crown: { hides: 'front', fallback: ['gold', 'butter'], build: (f, a, b) => {
+  gold_crown: { hides: 'front', low: crownLow, fallback: ['gold', 'butter'], build: (f, a, b) => {
     const { hw, hd, t } = dims(f);
     const y = t - 0.045;
     slab(f, a, -0.015, y, y + 0.13, { r: 0.13, kind: 'metal', taperTop: 1.05 }, -0.01);
@@ -153,7 +163,7 @@ export const HATS: Record<string, HatDef> = {
     f.ball('head', 0.042, 'red', 0, y + 0.065, hd - 0.002, 1, 1.15, 0.6, 2);
     for (const sx of [-1, 1]) f.ball('head', 0.026, 'sky', sx * 0.14, y + 0.062, hd - 0.004, 1, 1, 0.6, 1);
   } },
-  sunken_crown_hat: { hides: 'front', fallback: ['forest', 'silver'], build: (f, a, b) => {
+  sunken_crown_hat: { hides: 'front', low: crownLow, fallback: ['forest', 'silver'], build: (f, a, b) => {
     const { hw, hd, t } = dims(f);
     const y = t - 0.045;
     slab(f, a, -0.012, y, y + 0.115, { r: 0.13, kind: 'metal', rz: 0.08 }, -0.01);
@@ -189,11 +199,11 @@ export const HATS: Record<string, HatDef> = {
     slab(f, b, 0.014, y + 0.025, y + 0.07, { kind: 'metal' }, -0.015);
     feather(f, 'cream', 'sand', dims(f).hw + 0.03, y + 0.24, -0.09, -0.6);
   } },
-  circlet: { hides: 'front', fallback: ['gold', 'sky'], build: (f, a, b) => {
+  circlet: { hides: 'front', onHair: true, fallback: ['gold', 'sky'], build: (f, a, b) => {
     const { hd, t, k } = dims(f);
     const y = t - 0.1 * k;
-    slab(f, a, 0.04, y, y + 0.034, { kind: 'metal' }, 0);
-    f.spike('head', 0.09, 0.08, 0.03, a, 0, y + 0.026, hd + 0.045, { kind: 'metal' });
-    f.ball('head', 0.036, b, 0, y + 0.02, hd + 0.052, 1, 1.15, 0.6, 2, { kind: 'glow' });
+    slab(f, a, 0.058, y, y + 0.034, { kind: 'metal' }, 0);
+    f.spike('head', 0.09, 0.08, 0.03, a, 0, y + 0.026, hd + 0.063, { kind: 'metal' });
+    f.ball('head', 0.036, b, 0, y + 0.02, hd + 0.07, 1, 1.15, 0.6, 2, { kind: 'glow' });
   } },
 };

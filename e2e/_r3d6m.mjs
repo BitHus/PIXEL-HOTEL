@@ -1,0 +1,13 @@
+import { boot } from './_r3d6lib.mjs';
+const t = await boot('d');
+const { page, S } = t;
+await page.mouse.move(640, 300);
+const fad = () => page.evaluate(() => window.__ph3d.view.fading.size);
+let max = 0;
+const hold = async (keys, ms, n) => { for (const k of keys) await page.keyboard.down(k); const t0=Date.now(); while (Date.now()-t0<ms){ await page.waitForTimeout(150); max=Math.max(max, await fad()); } for (const k of keys) await page.keyboard.up(k); await page.waitForTimeout(500); if(n) await S('95-'+n); console.log(n, await fad()); };
+await hold(['d'], 3500, 'd1');
+await hold(['w'], 3500, 'w1');
+await hold(['w'], 3000, 'w2');
+await hold(['d'], 3000, 'd2');
+console.log('max fading', max);
+console.log(t.errors); await t.browser.close();

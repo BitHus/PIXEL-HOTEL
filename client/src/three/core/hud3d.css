@@ -63,6 +63,24 @@
   pointer-events: auto;
 }
 
+/* HUD FIT (ui 2 Dec): on a narrow phone "Lv N" beside the chip ran into the OPEN sign once the coin number, the night time or the
+   level grew. Under 421 px the level is a small badge ON the chip's lower right edge, so the top bar keeps the whole middle. */
+@media (max-width: 420px) {
+  #ui .hud3d-lv {
+    position: absolute;
+    left: 30px;
+    top: 30px;
+    padding: 0 4px;
+    border-radius: var(--r-full);
+    background: rgba(24, 20, 37, 0.85);
+    box-shadow: 0 0 0 1px var(--ui-line, #3a4466);
+    font-size: 13px;
+    line-height: 17px;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+}
+
 #ui .hud3d-top {
   top: calc(4px + env(safe-area-inset-top));
   right: calc(8px + env(safe-area-inset-right));
@@ -261,6 +279,21 @@
 #ui .fish-bar[data-phase='wait'] .fish-tap,
 #ui .fish-bar[data-phase='done'] .fish-tap {
   display: none;
+}
+
+/* OWNER PHONE 2 DEC #3: on a phone the centred reel ran under the right corner stack, and a toast ('Too early!', 'Too slow') sat on
+   the reel's text. Phone: the reel hangs from the left edge and ends left of the 52 px column; while the reel shows, a toast moves
+   ABOVE it (the reel is about 180-200 px tall on a phone; measured by e2e/_ownerphone.mjs fish). */
+@media (max-width: 680px) {
+  #ui .fish-bar.ui-panel {
+    left: calc(8px + env(safe-area-inset-left));
+    transform: none;
+    width: min(380px, calc(100vw - 16px - 64px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  }
+  #ui:has(.fish-bar:not([hidden])) .toast.toast.ui-hud:not([hidden]) {
+    top: auto;
+    bottom: calc(var(--bar-h) + var(--edge) + 38px + var(--fish-bar-h, 212px) + env(safe-area-inset-bottom));
+  }
 }
 
 /* ---------- CORNER STACK (slice 4): Worlds, Catalog, Build bottom-right, in thumb reach; 52 px discs, no words under them. ---------- */
@@ -789,4 +822,39 @@ body.in-mine3d #ui .first-ten.compact.ui-panel {
 #ui .bowl-ft {
   min-height: 18px;
   font-size: 15px;
+}
+
+/* OWNER PHONE 2 DEC #1: the world-anchored station tags (service tags: dish / tap / hatch stock) and regulars' name tags sat at
+   z-index 12, over the Bar and Book panels and the chat drawer, and stayed frozen on screen in the realm, mine and crypt (the tavern
+   camera no longer moves them). They hide while a panel or a drawer is open and outside the tavern rooms. */
+#ui:has(.panel:not([hidden]):not(.panel-leaving)) .service-tags,
+#ui:has(.panel:not([hidden]):not(.panel-leaving)) .regular-tags,
+#ui.ch3d-on .service-tags,
+#ui.ch3d-on .regular-tags,
+#ui.inv3d-on .service-tags,
+#ui.inv3d-on .regular-tags,
+body:is(.in-realm3d, .in-mine3d, .in-crypt3d) #ui .service-tags,
+body:is(.in-realm3d, .in-mine3d, .in-crypt3d) #ui .regular-tags {
+  visibility: hidden;
+}
+
+/* RUN TRIP LINES (coordinator 2 Dec): the trip line under the floor / depth line (crypt/cryptHud3d.ts, mine/mineHud3d.ts) and the note
+   lines on the exit card (ui/runScreens.ts) are secondary: smaller and dimmer than the line above them. */
+#ui .run3d-trip.run3d-trip {
+  font-size: 13px;
+  line-height: 16px;
+  color: #c0cbdc;
+  opacity: 0.9;
+}
+#ui .run-trip-note.run-trip-note {
+  font-size: 12px;
+  line-height: 15px;
+  opacity: 0.75;
+  margin-top: 2px;
+}
+
+/* HUD CUT (owner 2 Dec, real phone: "too many icons on the right"): the right column is Worlds + Catalog + Build (the compass sits alone under
+   the top bar). The round emote button stays in the DOM for T and the code, but the wheel opens from the Menu tile "Emotes". */
+#ui .hud3d-col .em3d-btn {
+  display: none;
 }

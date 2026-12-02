@@ -53,3 +53,23 @@
     bottom: calc(140px + env(safe-area-inset-bottom));
   }
 }
+/* OWNER 2 DEC (real phone: "the dashed circle bottom-left is random"): NO permanent ring. The stick zone still works everywhere it did;
+   the base and thumb fade in under the finger when it lands and go when it lifts. */
+#ui .st3d-rest {
+  display: none !important;
+}
+#ui .st3d-base:not([hidden]),
+#ui .st3d-thumb:not([hidden]) {
+  animation: st3d-in 0.12s ease-out;
+}
+@keyframes st3d-in {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ui .st3d-base:not([hidden]),
+  #ui .st3d-thumb:not([hidden]) {
+    animation: none;
+  }
+}

@@ -19,6 +19,9 @@
 #ui .g2[hidden] { display: none; }
 /* C3: pinned = the free phase folded to the round button with its dot (no line, no bar); the percent is in its title and the open card. */
 #ui .g2.pinned.ui-panel { padding: 2px; gap: 0; max-width: 48px; }
+/* OWNER PHONE 2 DEC #5: pinned, the Lantern Dark panel frame showed as a dark SQUARE round the round button: no frame, only the disc. */
+#ui .g2.pinned.ui-panel { background: none; border: 0; border-image: none; box-shadow: none; }
+#ui .g2.pinned.ui-panel::before, #ui .g2.pinned.ui-panel::after { display: none; }
 #ui .g2.pinned .g2-main { display: none; }
 #ui .g2-btn {
   position: relative;

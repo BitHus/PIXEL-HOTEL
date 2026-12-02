@@ -24,6 +24,17 @@ const PHONE_ROOM_ZOOM = 1.05;
 const WORK_TYPES: ReadonlySet<string> = new Set(['bar', 'tap_stand', 'register', 'stove']);
 const isPhoneSize = (): boolean => Math.min(innerWidth, innerHeight) <= PHONE_MAX_SIDE_PX;
 
+type GroundPt = { x: number; z: number };
+/**
+ * Where the phone zoom-in centres. The FIRST view of the game: the start focus, else the box of the avatar and the tavern's working
+ * pieces. An ARRIVAL (a room switch, back from the realm or a run): always the own avatar, the camera is locked on it in play
+ * (TESTER 2 DEC #9: back from the realm the work-centre jump left the avatar at the screen edge, and a still avatar never re-centres).
+ */
+export function phoneZoomCentre(arrival: boolean, focus: GroundPt | null, work: () => GroundPt, avatar: GroundPt): GroundPt {
+  if (arrival) return avatar;
+  return focus ?? work();
+}
+
 export interface FirstView3d {
   /** True once the player walked or moved the view: the first-view framing stops. */
   walked: boolean;
@@ -55,10 +66,10 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
     }
     return { x: (x0 + x1) / 2, z: (z0 + z1) / 2 };
   };
-  const phoneZoom = (): void => {
+  const phoneZoom = (arrival = false): void => {
     if (!isPhoneSize() || rig.camera.zoom >= PHONE_ROOM_ZOOM) return;
     rig.zoomBy(PHONE_ROOM_ZOOM / rig.camera.zoom);
-    rig.jumpTo(focus ?? workCentre());
+    rig.jumpTo(phoneZoomCentre(arrival, focus, workCentre, { x: me.pos.x / U, z: me.pos.y / U }));
   };
   const frameRoom = (): void => {
     const pts = view.items.flatMap((i) => {
@@ -86,7 +97,8 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
       if (arrive) followHoldUntil = performance.now() + ARRIVAL_FOLLOW_HOLD_MS;
       if (arrive) rig.frame(arrive, freeArea(innerWidth, innerHeight), ARRIVAL_MAX_ZOOM);
       else rig.jumpTo({ x: me.pos.x / U, z: me.pos.y / U });
-      phoneZoom();
+      // A phone zoom-in after a room switch stays on the avatar (never the tavern's work centre).
+      phoneZoom(true);
     },
   };
   h.stage.onResize((w, hh) => {

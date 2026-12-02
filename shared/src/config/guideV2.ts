@@ -10,5 +10,8 @@ export const GUIDE_V2_NEXT_MAX = 3;
 export const GUIDE_V2_SKIP_HOLD_MS = 700;
 /** The bar's top value. */
 export const GUIDE_V2_PERCENT_MAX = 100;
+/** RUN 3D-5 #18: a player at this level or above whose guide has not moved at all (no step done or skipped: the device had no guide
+ *  key, e.g. a save loaded on a new device) has played before: the guide counts as done instead of forcing the tutorial from 0%. */
+export const GUIDE_V2_VETERAN_LEVEL = 2;
 /** Device storage key of the guide v2 state (client; not in the save). */
 export const GUIDE_V2_KEY = 'pixel-hotel.guide-v2';

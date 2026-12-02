@@ -35,6 +35,8 @@ import { CryptMobs3d } from './cryptMobs3d.ts';
 import { HIT_STOP_S, playSwing, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
 import { chestApproach, RenderClock, TickTrail, TickTrails } from './tickTrail.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
+import { tripCard, tripEntryLine, type TripCard } from '../core/tripCard3d.ts';
+import { createMoneyFly } from '../fx/moneyFly3d.ts';
 
 const U = DUNGEON_BLOCK;
 /** Finger slack for tapping an enemy or a chest (CSS px). */
@@ -52,6 +54,8 @@ const RUN_CATCHUP_MS = 500;
 /** The avatar torch: soft, a slow gentle flicker (warm only near you; the crypt stays cool). */
 const TORCH_POWER = 2.5;
 
+/** Chips fly into the run bar money pill (the top-bar gem pill is not the run counter). One per page. */
+const runMoneyFly = createMoneyFly(() => document.querySelector<HTMLElement>('.run-gems'));
 export type CryptSfx = 'punch' | 'break' | 'collect' | 'coins' | 'door';
 
 export interface Crypt3dHooks {
@@ -96,6 +100,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   const map = new CryptMap3d(scene);
   const mobs = new CryptMobs3d(scene);
   const rig = createCameraRig({ x: 0, z: 0 });
+  // 2.26 EUI9: a picked-up gem sends a "+N" chip into the RUN money pill (.run-gems: run coins + gems, runCorner3d oneRunMoney).
+  mobs.gemField.onArrive = (v, p) => runMoneyFly.fly(rig.toScreen(p), v);
   h.stage.onResize((w, hh) => rig.setSize(w, hh));
   const ray = new THREE.Raycaster();
   const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -130,6 +136,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   let noTargetAt = 0;
   /** The player chose Abandon (the result screen says so, RUN 3D-2 #8). */
   let abandoned = false;
+  /** 3.1 TRIP LINE: the goal picked at entry (null until the player is read). */
+  let trip: TripCard | null = null;
 
   let run: DungeonRun | null = null;
   let active = false;
@@ -217,6 +225,13 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     fight.show(true);
     hud.refresh(r);
     fight.refresh(r);
+    trip = null;
+    hud.trip(null);
+    void api.getPlayer().then((p) => {
+      if (!active) return;
+      trip = tripCard(p, 'crypt');
+      if (run) trip.hudUpdate(run.bag, hud.trip);
+    });
     h.entered?.();
     if (paused) {
       halted = true;
@@ -244,6 +259,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     effects(u.run);
     hud.refresh(u.run);
     fight.refresh(u.run);
+    trip?.hudUpdate(u.run.bag, hud.trip);
     if (u.result) void finish(u.result);
     else checkStatus();
   }
@@ -367,7 +383,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     press = null;
     toast.clear?.();
     // RUN 3D-3 #15: the same number as the run HUD's one money counter (coins + gems found).
-    void showExitChoice(h.ui, { floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold + r.bag.gems }).then((choice) => {
+    void showExitChoice(h.ui, { floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold + r.bag.gems, notes: trip?.exitNotes(r.bag) }).then((choice) => {
       halted = false;
       pendingMs = 0;
       input({ t: 'choose_exit', choice });
@@ -384,8 +400,10 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       await new Promise((ok) => window.setTimeout(ok, 900));
     }
     toast.clear?.();
-    await showRunResult(h.ui, result, h.backTo(), abandoned && result.status === 'dead');
+    await showRunResult(h.ui, result, h.backTo(), abandoned && result.status === 'dead', trip?.resultNotes(result));
     abandoned = false;
+    trip = null;
+    hud.trip(null);
     active = false;
     halted = false;
     run = null;
@@ -448,7 +466,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       if (h.busy?.()) return toast('Finish this run first.');
       const p = await api.getPlayer();
       const free = p.wallet.gems < DUNGEON_KEY_COST;
-      const detail = free ? `A free run, because you have less than 10 ${moneyWords()}. Fight, open chests, bring the loot home.` : `The key costs 10 ${moneyWords()}. Fight, open chests, bring the loot home.`;
+      const aim = tripEntryLine(p, 'crypt');
+      const detail = (free ? `A free run, because you have less than 10 ${moneyWords()}. Fight, open chests, bring the loot home.` : `The key costs 10 ${moneyWords()}. Fight, open chests, bring the loot home.`) + (aim ? ` ${aim}` : '');
       const lunch = createLunchPicker(p.materials, lunchBoxMaxOf(bonusesOf(p)));
       if (!(await confirmBuy(h.ui, { name: 'The crypt', detail, price: free ? null : DUNGEON_KEY_COST, yes: 'Enter', extra: lunch.el }))) return;
       const r = await api.dungeonStart(lunch.chosen() as FoodId[]);

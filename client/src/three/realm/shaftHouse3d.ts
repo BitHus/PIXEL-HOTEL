@@ -15,6 +15,7 @@ import { caveMineDebug } from '../../api/caveDebug.ts';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { createLunchPicker } from '../../ui/lunchPicker.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
+import { tripEntryLine } from '../core/tripCard3d.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { rampHex } from '../core/ramps.ts';
 import { liftPicker } from '../mine/mineLift3d.ts';
@@ -323,7 +324,8 @@ export function createShaftHouseSlot(h: ShaftHouseHooks): ShaftHouseSlot {
       ? 'Free. Break rocks for ore. The ladder down hides under one of them: look for the glint, and follow the arrow if you are lost. Mind the cracking floor, and Rope up any time to climb out with everything.'
       : 'Free. Dig through the rock with your pickaxe: tap a block, or hold to keep digging. Find the glowing portal to go deeper, mind the cracking floor, and Rope up any time to climb out with everything.';
     const lift = liftPicker(liftDepths(p), p.mineDeepest ?? 1);
-    if (!(await confirmBuy(h.ui, { name: 'The mine', detail, price: null, yes: 'Enter', extra: lift.el }))) return;
+    const aim = tripEntryLine(p, 'mine');
+    if (!(await confirmBuy(h.ui, { name: 'The mine', detail: aim ? `${detail} ${aim}` : detail, price: null, yes: 'Enter', extra: lift.el }))) return;
     await h.leaveRealm();
     const r = await h.api.mineStart(lift.depth());
     if (!r) return h.toast('The mine cannot be entered now.');
@@ -336,7 +338,8 @@ export function createShaftHouseSlot(h: ShaftHouseHooks): ShaftHouseSlot {
     const free = p.wallet.gems < DUNGEON_KEY_COST;
     const detail = free ? `A free run, because you have less than 10 ${moneyWords()}. Fight, open chests, bring the loot home.` : `The key costs 10 ${moneyWords()}. Fight, open chests, bring the loot home.`;
     const lunch = createLunchPicker(p.materials, lunchBoxMaxOf(bonusesOf(p)));
-    if (!(await confirmBuy(h.ui, { name: 'The crypt', detail, price: free ? null : DUNGEON_KEY_COST, yes: 'Enter', extra: lunch.el }))) return;
+    const aim = tripEntryLine(p, 'crypt');
+    if (!(await confirmBuy(h.ui, { name: 'The crypt', detail: aim ? `${detail} ${aim}` : detail, price: free ? null : DUNGEON_KEY_COST, yes: 'Enter', extra: lunch.el }))) return;
     await h.leaveRealm();
     const r = await h.api.dungeonStart(lunch.chosen() as FoodId[]);
     if (!r) return h.toast('The crypt cannot be entered now.');

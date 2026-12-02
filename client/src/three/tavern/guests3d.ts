@@ -6,15 +6,34 @@ import type { Guest, MaterialId } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { ball, U } from '../kit.ts';
 import { itemModel } from '../room/itemModel.ts';
-import { lookOf } from '../people/look3d.ts';
+import { guestLook3d } from '../people/guestDress3d.ts';
 import { floatAbove, MARKER_LIFT } from '../people/blocky/heights.ts';
 import { BLOCKY } from '../people/blocky/proportions.ts';
 import { gestureOf, guestPose, moodOf, wantedItem } from './guestPose.ts';
 
 /** A tap this close to a guest (world px, on the ground) picks them (tap forgiveness). */
 export const GUEST_PICK_PX = 26;
+/** RUN 3D-5 #12: draw-only, a standing or walking guest's body keeps at least this far (world px) from the own avatar (avatars never block each other: only the drawing steps aside). */
+export const GUEST_BODY_GAP_PX = 18;
+/** How fast that side step eases in and out (per second). */
+const GAP_RATE = 10;
+
+/** The draw offset (world px) that keeps a guest at `pos` GUEST_BODY_GAP_PX from the avatar; zero when far enough or seated. */
+export function guestGapOffset(pos: { x: number; y: number }, avatar: { x: number; y: number } | null, seated: boolean): { x: number; y: number } {
+  if (!avatar || seated) return { x: 0, y: 0 };
+  const dx = pos.x - avatar.x;
+  const dy = pos.y - avatar.y;
+  const d = Math.hypot(dx, dy);
+  if (d >= GUEST_BODY_GAP_PX) return { x: 0, y: 0 };
+  // Exactly on top: step aside sideways (+x), never toward nowhere.
+  if (d < 1e-3) return { x: GUEST_BODY_GAP_PX, y: 0 };
+  const k = (GUEST_BODY_GAP_PX - d) / d;
+  return { x: dx * k, y: dy * k };
+}
 
 interface GuestView {
+  /** The eased draw offset (world px) of RUN 3D-5 #12. */
+  off: { x: number; y: number };
   c: Character;
   pathKey: string;
   marker: THREE.Group | null;
@@ -61,9 +80,9 @@ export class GuestViews3d {
       seen.add(g.id);
       let v = this.views.get(g.id);
       if (!v) {
-        const c = new Character(lookOf(g.look), { x: g.x, y: g.y }, g.speed);
+        const c = new Character(guestLook3d(g.look), { x: g.x, y: g.y }, g.speed);
         this.root.add(c.root);
-        v = { c, pathKey: '', marker: null, markerFor: null, doing: null };
+        v = { off: { x: 0, y: 0 }, c, pathKey: '', marker: null, markerFor: null, doing: null };
         this.views.set(g.id, v);
       }
       this.pose(v, g);
@@ -128,11 +147,20 @@ export class GuestViews3d {
     }
   }
 
-  /** Animates walking and the markers; `pulse` = the guests a mug on the tray can serve. */
-  update(dt: number, t: number, cameraYaw: number, pulse: ReadonlySet<number>): void {
+  /** Animates walking and the markers; `pulse` = the guests a mug on the tray can serve; `avatar` = the own avatar's feet (world px). */
+  update(dt: number, t: number, cameraYaw: number, pulse: ReadonlySet<number>, avatar: { x: number; y: number } | null = null): void {
+    const ease = Math.min(1, dt * GAP_RATE);
     for (const [id, v] of this.views) {
       v.c.update(dt, t);
       const r = v.c.root;
+      // RUN 3D-5 #12: never drawn inside the avatar (the guest's game position is unchanged).
+      const goal = guestGapOffset(v.c.pos, avatar, v.c.seated);
+      v.off.x += (goal.x - v.off.x) * ease;
+      v.off.y += (goal.y - v.off.y) * ease;
+      if (Math.abs(v.off.x) + Math.abs(v.off.y) > 0.01) {
+        r.position.x += v.off.x / U;
+        r.position.z += v.off.y / U;
+      }
       if (v.marker) {
         const s = pulse.has(id) ? 1 + Math.sin(t * 9) * 0.18 : 1;
         v.marker.scale.setScalar(s);

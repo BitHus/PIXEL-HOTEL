@@ -1,6 +1,11 @@
 // ONE icon family painter (shared by stylelock.mjs and promote.mjs): masks, the 2 px outline painter, ramps, PNG writer, centring.
 import fs from 'fs';
 import { PNG } from 'pngjs';
+import { softenPx } from './outline.mjs';
+
+// R8 (owner 2 Dec): every icon leaves the painter with the soft 'lit' outline (1 px, a darker tone of the colour it borders, deeper
+// on the bottom-right); the 2 px ink ring below is drawn first and converted in toPng. OUTLINE_STYLE 'ink2' = the old look.
+export const OUTLINE_STYLE = process.env.ICON_OUTLINE ?? 'lit';
 
 const src = fs.readFileSync('shared/src/palette.ts', 'utf8');
 export const PAL = [...src.matchAll(/'#([0-9a-fA-F]{6})'/g)].map((m) => m[1].toLowerCase());
@@ -102,6 +107,7 @@ export function recentre(px) {
   return out;
 }
 export function toPng(px) {
+  px = softenPx(px, S, S, OUTLINE_STYLE);
   const png = new PNG({ width: S, height: S });
   px.forEach((c, i) => {
     if (c === -1) return;

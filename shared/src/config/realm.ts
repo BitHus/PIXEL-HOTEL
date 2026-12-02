@@ -38,8 +38,21 @@ export const REALM_REACH = { side: 3, up: 2, down: 2 } as const;
 export const REALM_LEDGE_PUSH = 0.4;
 /** The drop a soft push still takes (a deeper one needs a full push). */
 export const REALM_LEDGE_SOFT_DROP = 1;
-/** AUTO-HOP PAUSE: the client sets moveStep's noHop for this long after a place (no hopping onto the block just put down). */
-export const REALM_HOP_PAUSE_MS = 300;
+/** AUTO-HOP PAUSE: the client sets moveStep's noHop for this long after a place made STANDING STILL (no hopping onto the block just put
+ * down); a place made while moving or in the air sets no pause (W-B3 / DC11 G3: was 300 ms after every place). */
+export const REALM_HOP_PAUSE_MS = 120;
+
+// ---------- W-B3 / DC11: the real jump (shared/src/realm/jump.ts; RESEARCH-DEEP-CUBIC-CASTLES G1/G3/G4, owner Q52) ----------
+/** PROPOSAL (owner may change): the jump's apex above the take-off level (blocks): clears a 1-block ledge, never 2. */
+export const REALM_JUMP_APEX = 1.3;
+/** PROPOSAL: gravity (blocks/s^2); with the apex it sets the take-off speed sqrt(2 g apex) and about 0.3 s up, 0.6 s in the air. */
+export const REALM_GRAVITY = 30;
+/** The fastest fall (blocks/s). */
+export const REALM_FALL_MAX = 20;
+/** COYOTE TIME: a Jump still works this long after walking off a ledge. */
+export const REALM_COYOTE_MS = 100;
+/** JUMP BUFFER: a Jump pressed this long before landing fires on landing. */
+export const REALM_JUMP_BUFFER_MS = 120;
 /** S2: plants in one realm at most (decision c). */
 export const REALM_PLANT_CAP = 120;
 /** S2: a realm drop is picked up only by a body standing within this many levels of the drop's level. */

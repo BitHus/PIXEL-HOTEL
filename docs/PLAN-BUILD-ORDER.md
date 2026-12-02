@@ -103,7 +103,7 @@ This file is the ORDER. ROADMAP.md stays the list of record: each item here name
 
 ## WAVE 3: DEPTH (after wave 2; inside: crypt, mine, lake, day 2)
 Crypt
-3.1 [ ] TRIP LINE (DP9). "What this trip is for" at mine/crypt entry and on the exit card ("Iron sword: 3 of 5 bars"). S. L-S (pure helper + test) then L-3D (mineHud3d.ts, cryptHud3d.ts). Sonnet. Owner: no.
+3.1 [x] (2 Dec: shared/src/tripLine.ts + three/core/tripCard3d.ts, with FPW4 haul value and the PW10 exit card) TRIP LINE (DP9). "What this trip is for" at mine/crypt entry and on the exit card ("Iron sword: 3 of 5 bars"). S. L-S (pure helper + test) then L-3D (mineHud3d.ts, cryptHud3d.ts). Sonnet. Owner: no.
 3.2 [x] (2 Dec: DUNGEON_ROUND = 2, Twin Ooze wired; other new mobs open, ROADMAP 3.2b) CRYPT ROUND 2 (DP2) + NEW MONSTERS (ROADMAP K3 line 80). After 2.8. Impact: 3 floors, more enemies, mimic, boss; makes enemy drops and their recipes reachable. S-M then M. L-S (config, balance, simulate:dungeon) + L-3D (crypt). Sonnet. Owner question 33.
   - Checked: shared/src/config/dungeon.ts:3 DUNGEON_ROUND = 1.
 3.3 [ ] KEEPSAKES (merged: DP14 first-defeat trophies, DP15 lake keeper's milestones, FA7 deed stars, DROPS-RARITY 11 trophy plaque). One rule: certain, one-time decor rewards on a tavern shelf or wall; no money, no power. S-M per slice. L-S (book.ts, bookRewards.json, quests) + L-ART models. Sonnet. Owner question 42.

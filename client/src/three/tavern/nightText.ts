@@ -1,6 +1,15 @@
 // K1 slice 3 THE TAVERN NIGHT: the words of the bell and the night card (pure, tested in nightText.test.ts). No rules: the numbers come from the GameAPI.
-import { nightWhyLines, regularOf, type NightCard, type NightFix, type NightRefusal, type NightWhyLine } from '@pixel-hotel/shared';
+import { getFurnitureType, nightWhyLines, regularOf, type FurnitureItem, type NightCard, type NightFix, type NightRefusal, type NightWhyLine } from '@pixel-hotel/shared';
 import { moneyWords } from '../../ui/moneyWord.ts';
+
+/**
+ * RUN 3D-5 #17: the name of the night's best seat piece. The card can open in another room (the farm): look in the room on screen
+ * first, then in the tavern's own items (`tavernItems`, null = not read yet); null when the piece is gone.
+ */
+export function bestSeatName(uid: number, here: readonly FurnitureItem[], tavernItems: readonly FurnitureItem[] | null): string | null {
+  const item = here.find((i) => i.uid === uid) ?? tavernItems?.find((i) => i.uid === uid);
+  return item ? getFurnitureType(item.typeId).name : null;
+}
 
 /** m:ss of a time left. */
 export function clockText(ms: number): string {

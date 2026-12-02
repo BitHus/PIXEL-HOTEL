@@ -24,6 +24,8 @@ export interface CryptHud3d {
   arrow(seen: boolean, from: { x: number; y: number }, to: { x: number; y: number }, t: number): void;
   /** The potion / food buttons at 0: greyed, a tap explains (RUN 3D-3 #13). */
   empty(say: (text: string) => void): void;
+  /** 3.1 TRIP LINE: "This trip: Skull lamp: 3 of 6 parts" under the floor (null = hidden). */
+  trip(text: string | null): void;
 }
 
 const FLOAT_S = 0.9;
@@ -35,7 +37,9 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
   const hpFill = el('div', 'crypt3d-hp-fill');
   const hpText = el('span', 'crypt3d-hp-text');
   hpBar.append(hpFill, hpText);
-  top.append(floor, hpBar);
+  const tripLine = el('div', 'crypt3d-floor run3d-trip');
+  tripLine.hidden = true;
+  top.append(floor, tripLine, hpBar);
   top.hidden = true;
   const layer = el('div', 'crypt3d-floats');
   ui.append(top, layer);
@@ -77,6 +81,10 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
     },
     empty(say) {
       emptyHints = emptyRunButtons(corner, say);
+    },
+    trip(text) {
+      tripLine.hidden = !text;
+      tripLine.textContent = text ?? '';
     },
     float(text, kind, at) {
       const node = el('div', `crypt3d-float ${kind}`, text);

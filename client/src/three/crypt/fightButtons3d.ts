@@ -24,19 +24,10 @@ export interface FightButtons3d {
   readonly el: HTMLElement;
 }
 
-const SVG = 'http://www.w3.org/2000/svg';
-/** A code-drawn roll glyph (two chevrons, pixel steps) until the artist draws a 'dodge' icon. */
+/** The dodge icon (icon artist 2 Dec, assets/ui/icons/dodge.png); the class keeps the cooldown dim (fightButtons3d.css). */
 function rollIcon(): SVGSVGElement {
-  const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('viewBox', '0 0 16 16');
-  svg.setAttribute('shape-rendering', 'crispEdges');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.classList.add('pixel-icon', 'fb3d-roll-icon');
-  const path = document.createElementNS(SVG, 'path');
-  // >> made of 2 px steps, outline-free (the disc gives the contrast).
-  path.setAttribute('d', 'M2 3h2v2h2v2h2v2h-2v2h-2v2h-2v-2h2v-2h2v-2h-2v-2h-2zM8 3h2v2h2v2h2v2h-2v2h-2v2h-2v-2h2v-2h2v-2h-2v-2h-2z');
-  path.setAttribute('fill', '#f4f4f4');
-  svg.append(path);
+  const svg = pixelIcon('dodge');
+  svg.classList.add('fb3d-roll-icon');
   return svg;
 }
 

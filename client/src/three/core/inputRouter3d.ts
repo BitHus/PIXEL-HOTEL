@@ -2,7 +2,7 @@
 // A tap acts, a hold walks, a drag moves the view, two fingers zoom AND twist (FREE ROTATION, owner 2 Dec; PC: right-drag or Z / C turns, free).
 // 3D STICK IN ROOMS (NOTES): moving is separate from acting. 'Move with' (Settings): Joystick = the floating stick (left part of a
 // touch screen) and the keys move, a tap on empty floor only shows a ring; Tap = tap / hold the floor to walk (as before); Both =
-// either. Not chosen: phone landscape Joystick, phone portrait and PC Both. WASD / arrows always move in rooms.
+// either. Not chosen: Both everywhere (AUDIT 2 DEC). WASD / arrows always move in rooms.
 // Order (NOTES 3D MODULE LAYOUT): press = run > paint > pour > build > lake > blocks; tap = panel close > build > cat > usable > place >
 // blocks > door > walk; hold = water stop > line place > hold-walk. No rules here.
 import type * as THREE from 'three';
@@ -124,6 +124,8 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     h.walked();
     void api.walk(p).then((path) => path && me.follow(path, null, ring));
   };
+  /** The normal room tap (set where attachInput is wired below); a quick stick tap in a room uses it too (AUDIT 2 DEC). */
+  let roomTap: (at: Screen) => void = () => {};
   const stick = createStick3d(h.canvas, h.ui, {
     // A run's own press handles taps; the stick must still be on there (Q8), so the run counts as Both (Same) or Joystick (By place).
     mode: () => (h.mineOrCrypt() && !runStickOn(modes.controls()) ? 'both' : moveMode()),
@@ -137,9 +139,15 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     },
     // REVIEW M1: in the crypt and the mine a short stick tap is a normal run tap (hit an enemy, open a chest, dig, walk there).
     tapActs: () => h.mineOrCrypt(),
+    inRealm: () => realm.active,
+    // AUDIT 2 DEC: in a room a quick tap by the stick thumb is the normal room tap (a guest or a thing in the stick zone is served / used).
     act: (at) => {
       const rn = h.runOn();
-      if (rn?.press(at)) rn.release(at, true);
+      if (rn) {
+        if (rn.press(at)) rn.release(at, true);
+        return;
+      }
+      roomTap(at);
     },
   });
   const stickWalk = setupStickWalk3d({
@@ -208,7 +216,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     disown: () => stick.release(),
     // REVIEW M5: a second finger never places a dragged piece at the half-way cell, nor ends a held pour (gestures.ts).
     keepsClaim: () => !h.runOn() && secondFingerOnClaim(owner) === 'keep',
-    tap: (at) => {
+    tap: (roomTap = (at) => {
       // A tap on the room with a panel open only closes the panel.
       if (panels.open !== null) return panels.close();
       if (h.glass?.tap(at)) return;
@@ -223,7 +231,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       if (places.tapDoor(r, ground)) return;
       holdCell = '';
       walkTo(at, true);
-    },
+    }),
     hold: (at) => {
       if (build.busy || h.glass?.on()) return;
       // A press on the pond never hold-walks (a tap casts); with a block selected a hold places a line.

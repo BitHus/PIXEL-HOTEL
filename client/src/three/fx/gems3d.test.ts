@@ -69,6 +69,12 @@ describe('GemLayer / GemField (instanced, pooled)', () => {
   it('draws any number of gems in five instanced meshes and hops a gone gem in with a pop', () => {
     const scene = new THREE.Scene();
     const f = new GemField(scene);
+    // 2.26 EUI9 hook: every gem that reaches the avatar reports its value once (the chip into the gem pill).
+    const arrived: number[] = [];
+    f.onArrive = (v, at) => {
+      arrived.push(v);
+      expect(at.x).toBe(3);
+    };
     const spots = [100, 5, 5, 5, 5].map((value, i) => ({ id: `g${i}`, value, x: i * 0.2, z: 0 }));
     f.sync(spots, { x: 3, z: 0 }, 1 / 60, 0);
     expect(f.layer.drawn).toBe(5);
@@ -79,6 +85,7 @@ describe('GemLayer / GemField (instanced, pooled)', () => {
     for (let i = 0; i < Math.ceil(FLY_IN_S * 60) + 2; i++) f.sync([], { x: 3, z: 0 }, 1 / 60, (t += 1 / 60));
     expect(f.layer.drawn).toBe(0);
     expect(f.layer.popping).toBeGreaterThan(0);
+    expect(arrived.sort((a, b) => a - b)).toEqual([5, 5, 5, 5, 100]);
     for (let i = 0; i < 60; i++) f.sync([], { x: 3, z: 0 }, 1 / 60, (t += 1 / 60));
     expect(f.layer.popping).toBe(0);
     f.dispose();

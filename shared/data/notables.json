@@ -1,0 +1,161 @@
+{
+  "notables": [
+    {
+      "id": "marrow_finch", "name": "Marrow Finch", "title": "road mapmaker", "fromRank": 4, "lookSeed": 6101,
+      "lookNotes": "tall, grey cloak, rolled maps on the back, ink-stained hands, short dark hair",
+      "wish": { "kind": "family", "family": "root_pot" }, "wishText": "any root pot",
+      "lines": {
+        "arrive": ["Is this the tavern on my map?", "Forty miles since my last stool."],
+        "wish": ["A pot of roots would set me right.", "Roots. In a pot. That's the dream."],
+        "met": ["I'm drawing a star on this spot.", "This goes on the map in ink."],
+        "plain": ["Good. Not map-worthy. Yet.", "A fair stop. I'll pencil it in."]
+      }
+    },
+    {
+      "id": "hesper_vole", "name": "Granny Hesper Vole", "title": "pie judge", "fromRank": 4, "lookSeed": 6102,
+      "lookNotes": "small, round, white bun, plum shawl, a wooden spoon in the belt",
+      "wish": { "kind": "item", "ids": ["pumpkin_pie", "eel_pie", "onion_tart", "sunmelon_tart"] }, "wishText": "a pie, any pie",
+      "lines": {
+        "arrive": ["I judge pies. Don't be nervous.", "My spoon and I have arrived."],
+        "wish": ["Is there pie? There should be pie.", "I came a long way for a crust."],
+        "met": ["Now THAT is a crust.", "First prize. I've decided."],
+        "plain": ["Nice. But it isn't pie.", "Next time, dear: pie."]
+      }
+    },
+    {
+      "id": "tobias_quill", "name": "Tobias Quill", "title": "travelling clerk", "fromRank": 4, "lookSeed": 6103,
+      "lookNotes": "thin, neat, green cap, ledger under the arm, never smiles until served",
+      "wish": { "kind": "perfect" }, "wishText": "anything, poured perfectly",
+      "lines": {
+        "arrive": ["Evening. I shall be brief.", "One seat. One mug. One hope."],
+        "wish": ["Pour it exactly. I'll know.", "Not a drop over, if you please."],
+        "met": ["Exact. I may smile later.", "Correct to the bubble. Noted."],
+        "plain": ["Close. I round down.", "Adequate. I'll file it."]
+      }
+    },
+    {
+      "id": "ines_thorne", "name": "Captain Ines Thorne", "title": "ferry skipper", "fromRank": 4, "lookSeed": 6104,
+      "lookNotes": "broad, blue coat with brass buttons, weathered face, rope belt",
+      "wish": { "kind": "family", "family": "fish", "ids": ["grilled_perch", "carp_stew", "eel_pie"] }, "wishText": "a fish dish",
+      "lines": {
+        "arrive": ["Tie her up, lads. I'm ashore.", "Solid floor. How strange."],
+        "wish": ["Got anything that swam today?", "Fish, cooked by someone else."],
+        "met": ["Better than my own galley!", "The ferry stops here from now on."],
+        "plain": ["Not fish, but it floats.", "Fine. The lake's still hungry."]
+      }
+    },
+    {
+      "id": "pepper_liddy", "name": "Pepper Liddy", "title": "juggler", "fromRank": 4, "lookSeed": 6105,
+      "lookNotes": "bright patched tunic (crimson and butter), freckles, three balls in a net bag",
+      "wish": { "kind": "seat", "tier": 2 }, "wishText": "a Lovely seat to perform from",
+      "lines": {
+        "arrive": ["Mind your heads, I juggle!", "Which seat has the best light?"],
+        "wish": ["I need a seat worth seeing.", "A pretty corner for a pretty trick."],
+        "met": ["What a stage! Watch this!", "Three balls, one lovely seat."],
+        "plain": ["I'll juggle quietly, then.", "No stage today. Small tricks."]
+      }
+    },
+    {
+      "id": "wren_tallow", "name": "Wren Tallow", "title": "candle seller", "fromRank": 4, "lookSeed": 6106,
+      "lookNotes": "apron hung with candle stubs, soot on one cheek, warm brown hood",
+      "wish": { "kind": "seat", "tier": 1 }, "wishText": "a Cosy corner",
+      "lines": {
+        "arrive": ["Candles! No? Just supper, then.", "I know a good flame when I see one."],
+        "wish": ["A snug corner, if you have one.", "Somewhere a candle would be happy."],
+        "met": ["Snug as a wick in wax.", "I'd light this corner for free."],
+        "plain": ["A bit bare, this corner.", "Needs a candle. I know a seller."]
+      }
+    },
+    {
+      "id": "guddle", "name": "Old Mother Guddle", "title": "forager", "fromRank": 5, "lookSeed": 6107,
+      "lookNotes": "moss-green cloak, basket of caps, muddy boots, very long scarf",
+      "wish": { "kind": "item", "ids": ["cap_skewers", "glowcap_broth"] }, "wishText": "something with caps",
+      "lines": {
+        "arrive": ["I smelled this place from the woods.", "My basket's full. My belly isn't."],
+        "wish": ["Anything with caps in it?", "Caps, dear. Cooked this time."],
+        "met": ["You cook caps like a forager!", "I'll tell the woods about you."],
+        "plain": ["Tasty. Not a cap in sight.", "I'll bring you a basket next time."]
+      }
+    },
+    {
+      "id": "alban_moss", "name": "Brother Alban Moss", "title": "cellar monk", "fromRank": 5, "lookSeed": 6108,
+      "lookNotes": "brown habit, rope belt with a tasting cup, bald, kind eyes",
+      "wish": { "kind": "tier", "tier": "vintage" }, "wishText": "a vintage mug",
+      "lines": {
+        "arrive": ["Peace on this house and its casks.", "I only taste. Thoroughly."],
+        "wish": ["Have you something well aged?", "A mug that has had time to think."],
+        "met": ["Patience, in a mug. Bless it.", "The cask and I are friends now."],
+        "plain": ["Young, but honest.", "Let it rest. Then call me."]
+      }
+    },
+    {
+      "id": "cuthbert_ploom", "name": "Sir Cuthbert Ploom", "title": "knight at leisure", "fromRank": 5, "lookSeed": 6109,
+      "lookNotes": "dented breastplate over a soft tunic, big moustache, no sword, a napkin",
+      "wish": { "kind": "pair" }, "wishText": "a dish AND a drink",
+      "lines": {
+        "arrive": ["Fear not! I'm only hungry.", "A knight never dines by halves."],
+        "wish": ["A plate AND a mug, good host.", "Both. A proper supper has two parts."],
+        "met": ["A full supper! Huzzah!", "Plate, mug, knight: all content."],
+        "plain": ["Half a supper. Half a huzzah.", "Next time: both, I beg you."]
+      }
+    },
+    {
+      "id": "fenwick_drabble", "name": "Fenwick Drabble", "title": "bard between jobs", "fromRank": 5, "lookSeed": 6110,
+      "lookNotes": "feathered cap, lute case with no lute, threadbare velvet",
+      "wish": { "kind": "song" }, "wishText": "someone to sing with",
+      "lines": {
+        "arrive": ["I sing for supper. Or near it.", "Does this room have an echo?"],
+        "wish": ["Will no one sing with me?", "A song is lonely with one voice."],
+        "met": ["A duet! I'm employed again!", "You've a fine voice, barkeep."],
+        "plain": ["Sang alone. As usual.", "The stool listened, at least."]
+      }
+    },
+    {
+      "id": "ottoline_brack", "name": "Dame Ottoline Brack", "title": "retired crypt warden", "fromRank": 6, "lookSeed": 6111,
+      "lookNotes": "steel-grey braid, lantern at the hip, dark cloak with a bone clasp",
+      "wish": { "kind": "tier", "tier": "reserve" }, "wishText": "a reserve mug",
+      "lines": {
+        "arrive": ["Thirty years below. I've a thirst.", "Warm. Bright. No bones. Good."],
+        "wish": ["Your oldest and your best.", "Pour me something that waited."],
+        "met": ["Worth every year in the dark.", "I'd guard this cask myself."],
+        "plain": ["Decent. I've had older rations.", "I'll come back when it's ripe."]
+      }
+    },
+    {
+      "id": "quiet_duchess", "name": "The Quiet Duchess", "title": "she gives no name", "fromRank": 6, "lookSeed": 6112,
+      "lookNotes": "plain travelling hood over a far too fine dress hem, gloves, a signet turned inward",
+      "wish": { "kind": "craved" }, "wishText": "whatever the valley craves this week",
+      "lines": {
+        "arrive": ["Just a traveller. Truly.", "Pay me no mind at all."],
+        "wish": ["What does everyone want this week?", "I'll have what the valley has."],
+        "met": ["So that is what they crave.", "I shall remember this house."],
+        "plain": ["Pleasant. Rather ordinary.", "I'd hoped for the week's favourite."]
+      }
+    }
+  ],
+  "botanist": {
+    "id": "botanist", "name": "Fern Halloway", "title": "wandering botanist", "lookSeed": 6201,
+    "lookNotes": "wide-brimmed straw hat, satchel of pressed leaves, green fingertips, spectacles on a string",
+    "lines": {
+      "arrive": ["Mind the satchel. Rare leaves.", "I follow the seeds. They led here."],
+      "wish": ["Just this, please. Research.", "I've a theory about this dish."],
+      "met": ["Splendid! Here, a page for you.", "Theory proven. Take this note."],
+      "plain": ["Hm. Not what I asked. Fine.", "No matter. Another time, perhaps."]
+    }
+  },
+  "critic": {
+    "id": "critic", "name": "Mistress Sable Quint", "title": "house critic", "lookSeed": 6301,
+    "lookNotes": "tall black hat, sharp grey coat, quill behind the ear, a tiny notebook",
+    "lines": {
+      "arrive": ["Don't mind me. I'm only writing.", "A table, please. A good one."],
+      "leave": ["The review will be fair.", "Noted. All of it."]
+    },
+    "quotes": [
+      "A long way to come for so little.",
+      "Honest, plain, and a little bare.",
+      "A solid house. Worth the walk.",
+      "Warm, bright and well run. Go.",
+      "The finest table in the valley."
+    ]
+  }
+}

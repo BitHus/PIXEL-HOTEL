@@ -9,6 +9,7 @@ import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
 import { GemField, type GemSpot } from '../fx/gems3d.ts';
 import { createMob, type Mob } from '../mobs/createMob.ts';
 import { BLOCKY_MOBS, livePose, MOB_DEATH_S, mobKindOf, type DyingMob } from '../mobs/wire.ts';
+import { canSee } from './cryptLayout.ts';
 import { buildDrop, buildEnemy, buildHealthBar } from './cryptModels.ts';
 import { createWindTell, knockOffset, type WindTell } from './runFeel3d.ts';
 import { pushOut } from './tickTrail.ts';
@@ -58,7 +59,7 @@ export class CryptMobs3d {
   private readonly mobs = new Map<number, MobView>();
   private readonly drops = new Map<number, DropView>();
   /** GEM STACKS (owner 2 Dec): gem piles and gem drops as instanced denomination gems (fx/gems3d.ts). */
-  private readonly gemField: GemField;
+  readonly gemField: GemField;
   private readonly gemSpots: GemSpot[] = [];
   private readonly poofs: { mesh: THREE.Mesh; age: number }[] = [];
   private readonly dying: DyingMob[] = [];
@@ -135,6 +136,17 @@ export class CryptMobs3d {
     return best;
   }
 
+  private solidMap: DungeonRun['map'] | null = null;
+  private solid: ReadonlySet<number> = new Set();
+  /** The blocks of the floor's solid props (low: the view goes over them), built once per floor map. */
+  private solidOf(run: DungeonRun): ReadonlySet<number> {
+    if (this.solidMap !== run.map) {
+      this.solidMap = run.map;
+      this.solid = new Set((run.map.decor ?? []).filter((d) => d.solid).map((d) => d.r * run.map.cols + d.c));
+    }
+    return this.solid;
+  }
+
   update(dtS: number, t: number, run: DungeonRun, lit: ReadonlySet<number>, avatar: { x: number; z: number }, draw: MobDraw = {}): void {
     this.now = t;
     if (!draw.frozen) this.updateEnemies(dtS, t, run, lit, avatar, draw);
@@ -187,7 +199,8 @@ export class CryptMobs3d {
       const sep = e.kind === 'bat' ? { x: v.x, z: v.z } : pushOut(v.x, v.z, avatar.x, avatar.z, BODY_GAP);
       const kb = knockOffset(v.hitAt, v.kx, v.kz, t);
       v.root.position.set(sep.x + kb.x, 0, sep.z + kb.z);
-      v.root.visible = lit.has(Math.floor(e.y / U) * cols + Math.floor(e.x / U));
+      // RUN 3D-5 #10: lit (the light radius) AND in sight (no wall between): the light alone reached through walls into the dark.
+      v.root.visible = lit.has(Math.floor(e.y / U) * cols + Math.floor(e.x / U)) && canSee(run.map, avatar.x, avatar.z, e.x / U, e.y / U, this.solidOf(run));
       v.tell.update(v.root.visible ? e.windupMs : 0, t);
       if (v.mob) {
         // Blocky mob: the wind-up swell, hurt squash and flashes all come from its pose (mobs/createMob.ts).

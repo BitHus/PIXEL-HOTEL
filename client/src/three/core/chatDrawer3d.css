@@ -225,3 +225,8 @@ body.in-crypt3d #ui .ch3d {
 @media (max-height: 499px) {
   #ui.ch3d-on .g2.ui-panel { visibility: hidden; }
 }
+
+/* Owner 1 Dec: no chat offline (CHAT_OFFLINE_ENABLED): the wrapper carries [hidden]. */
+#ui .ch3d[hidden] {
+  display: none;
+}

@@ -16,11 +16,12 @@ export function joinsTwist(ageMs: number, movedPx: number): boolean {
 
 /**
  * A short tap by the stick finger (it never moved; M1). In the crypt and the mine it ACTS like a tap anywhere else (hit, open, dig: the
- * run's press + release), whatever the controls: a run's stick zone is never dead for acting. In the realm and the rooms it walks to the
- * floor there only when tap-walking is on (Tap or Both); with Joystick it does nothing (moving is separate from acting).
+ * run's press + release), whatever the controls: a run's stick zone is never dead for acting. AUDIT 2 DEC (owner: the stick stole taps on
+ * guests): in the ROOMS it is a normal room tap too (serve, use, sit; empty floor walks only with Tap or Both, the room tap's own rule).
+ * In the realm it walks to the floor there only when tap-walking is on (Tap or Both); with Joystick it does nothing.
  */
 export function stickTapRoute(place: 'run' | 'realm' | 'room', tapWalk: boolean): 'act' | 'walk' | 'none' {
-  if (place === 'run') return 'act';
+  if (place === 'run' || place === 'room') return 'act';
   return tapWalk ? 'walk' : 'none';
 }
 

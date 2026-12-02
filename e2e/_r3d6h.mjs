@@ -1,0 +1,12 @@
+import { boot } from './_r3d6lib.mjs';
+const v = process.argv[2];
+const t = await boot(v);
+const { page, S, input } = t;
+const W = v === 'p' ? [325,555] : v==='l' ? [745,205] : [1240,300];
+await input.tap(...W); await page.waitForTimeout(900);
+await page.getByText('My realm').first().click(); 
+await page.waitForTimeout(6000); await S('70-realm');
+await input.tap(...W); await page.waitForTimeout(900); await S('71-realm-worlds');
+console.log(await page.evaluate(() => [...document.querySelectorAll('button')].filter(e=>e.offsetParent).map(e=>(e.innerText||e.ariaLabel||e.title||e.className).slice(0,20)+'@'+(e.getBoundingClientRect().x|0)+','+(e.getBoundingClientRect().y|0)).join(' ; ')));
+console.log(t.errors);
+await t.browser.close();

@@ -9,6 +9,7 @@ import { pourTip } from './pour.ts';
 import { addRenown, renownFor } from './renown.ts';
 import { bonusesOf, trayMaxOf } from './skillRules.ts';
 import { takeMug, type TrayMug } from './tray.ts';
+import { riddleOpen } from './riddle.ts';
 import { openOrders, requestServe, type Guest } from './tavern.ts';
 import type { MaterialId, Point, Rng } from './types.ts';
 
@@ -41,7 +42,7 @@ export function handOver(state: GameState, rng: Rng, guestId: number): { state: 
 export function grabAll(state: GameState): { state: GameState; queued: number[]; item: MaterialId } | null {
   const t0 = state.tavern;
   const trayMax = trayMaxOf(bonusesOf(state.player));
-  const open = [...openOrders(t0)].sort((a, b) => a.patienceMs - b.patienceMs);
+  const open = [...openOrders(t0)].filter((g) => !riddleOpen(g.order)).sort((a, b) => a.patienceMs - b.patienceMs);
   const claimedBy = (item: MaterialId, s: GameState): number => s.tavern.tray.filter((m) => m.item === item).length + s.tavern.serveQueue.filter((id) => s.tavern.guests.some((g) => g.id === id && g.order?.item === item)).length;
   // The most urgent item that still has a guest nobody is on.
   const first = open.find((g) => g.order && claimedBy(g.order.item, state) < open.filter((o) => o.order?.item === g.order!.item).length);
@@ -66,7 +67,7 @@ export function grabAll(state: GameState): { state: GameState; queued: number[];
  * bar guests first (nearest first from `from`, then each next nearest), then table guests the same way. Pure; `where` is read from Guest.kind2.
  */
 export function serveRoute(tray: readonly TrayMug[], guests: readonly Guest[], from: Point): number[] {
-  const open = guests.filter((g) => g.phase === 'order' && g.order !== null).sort((a, b) => a.patienceMs - b.patienceMs);
+  const open = guests.filter((g) => g.phase === 'order' && g.order !== null && !riddleOpen(g.order)).sort((a, b) => a.patienceMs - b.patienceMs);
   const left = [...tray];
   const targets: Guest[] = [];
   for (const g of open) {

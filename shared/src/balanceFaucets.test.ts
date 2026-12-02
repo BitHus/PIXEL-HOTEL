@@ -1,0 +1,181 @@
+// EC3 ANTI-INFLATION GATES (docs/ROADMAP.md ECONOMY EC3): one gate per faucet added since ECON-1, a faucet / sink check per stage and a
+// gems-per-hour ceiling. The maths is balanceFaucets.ts; the printed table is `npm run simulate` (section EC3). A failing gate = a game
+// number must change (owner decision), never the limit.
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { cryptRound, guestGoldPerHour, STAGES, walletBiggestShare, walletGemsPerHour, walletBySource } from './balance.ts';
+import {
+  SONG_GEMS_SHARE_MAX,
+  songGemsPerHourMax,
+  songWorstShare,
+  clawPileValue,
+  clawTriesPerDayMax,
+  commissionDayShare,
+  cryptRound2Mixed,
+  cryptRound2Share,
+  DAILY_FAUCET_SHARE_MAX,
+  faucetSink,
+  gemsHourCeiling,
+  harvestGemsPerSeedCost,
+  incomeToLevel12,
+  nightGuestGems,
+  oneOffSinks,
+  realmDigRate,
+  regularsWorstShare,
+  SINK_HOURS_MIN,
+  TREAT_RENOWN_GUESTS_MAX,
+  treatRenownPerNight,
+  worstHour,
+  WORST_HOUR_MULT,
+} from './balanceFaucets.ts';
+import { CLAW_PRIZES } from './claw.ts';
+import { BALANCE_TARGETS, CLAW_TOKEN_CAP, DUNGEON_ROUND, GEM_STACK_MAX_PIECES, GOLD_PRICE_GEMS, HOUSE_BONUS_BEST, REALM_TERRAIN_GEMS, REGULAR_FAV_GEMS, RENOWN_BASE, SONG_TIP } from './config.ts';
+import { getFurnitureType } from './furniture.ts';
+import { gemStacks } from './gemStacks.ts';
+import { GOLD_PIECES, goldPieceGems } from './goldFurni.ts';
+import { houseBonus, houseBonusCap } from './houseBonus.ts';
+import { regularGems } from './regulars.ts';
+
+describe('EC3 gems-per-hour ceiling', () => {
+  for (const stage of STAGES) {
+    it(`${stage}: the typical mixed hour stays under the ceiling (approved hour + 15%)`, () => {
+      expect(walletGemsPerHour(stage)).toBeLessThanOrEqual(gemsHourCeiling(stage));
+    });
+    it(`${stage}: the WORST hour (best house bonus + a favourite regular on every sale, back-to-back nights, a full reserve cellar, crypt round 2, the commission day cap) stays under ${WORST_HOUR_MULT}x the ceiling`, () => {
+      const w = worstHour(stage);
+      expect(w.total, JSON.stringify(w.parts)).toBeLessThanOrEqual(gemsHourCeiling(stage) * WORST_HOUR_MULT);
+    });
+  }
+});
+
+describe('EC3 G4 regulars: their part rides inside the house bonus cap', () => {
+  it('for every price and any raw bonus a regular never lifts a sale past its cap (a fifth of the price, at least 1)', () => {
+    for (let price = 1; price <= 400; price++)
+      for (const wish of ['fav', 'taste', null] as const) {
+        const b = houseBonus(price, HOUSE_BONUS_BEST, HOUSE_BONUS_BEST, regularGems(wish));
+        expect(b.total, `price ${price}`).toBeLessThanOrEqual(houseBonusCap(price));
+      }
+  });
+  for (const stage of STAGES) {
+    it(`${stage}: with a favourite regular on EVERY sale the guests stay under the wallet gate`, () => {
+      expect(regularsWorstShare(stage)).toBeLessThanOrEqual(BALANCE_TARGETS.maxWalletSourceShare);
+    });
+  }
+  it('the favourite part is at most a couple of gems (REGULAR_FAV_GEMS)', () => {
+    expect(regularGems('fav')).toBe(REGULAR_FAV_GEMS);
+    expect(regularGems('fav')).toBeLessThanOrEqual(2);
+  });
+});
+
+describe('EC3 2.27 On the house: renown only', () => {
+  it(`a whole night of treats gives at most ${TREAT_RENOWN_GUESTS_MAX} served guest's base renown (and never gems: onTheHouse.test)`, () => {
+    expect(treatRenownPerNight()).toBeLessThanOrEqual(TREAT_RENOWN_GUESTS_MAX * RENOWN_BASE);
+  });
+});
+
+describe('EC3 K1 tavern night: no extra money while the supply is the limit', () => {
+  for (const stage of STAGES) {
+    it(`${stage}: back-to-back nights add at most 10% to a focused tavern hour`, () => {
+      const n = nightGuestGems(stage);
+      expect(n.extra, n.limit).toBeLessThanOrEqual(n.plain * 0.1);
+    });
+  }
+});
+
+describe('EC3 F1 tavern claw: a finite daily pile of decor, never money', () => {
+  it('claw prizes are not in the catalog and are worth items only (the ledger entry adds furniture, no gems or gold: claw.ts playClaw)', () => {
+    for (const p of CLAW_PRIZES) expect(getFurnitureType(p.id).inCatalog, p.id).toBe(false);
+  });
+  for (const stage of STAGES) {
+    it(`${stage}: the whole special pile (mean ${clawPileValue(true).mean}) is at most ${DAILY_FAUCET_SHARE_MAX * 100}% of ONE mixed hour, per day`, () => {
+      expect(clawPileValue(true).max).toBeLessThanOrEqual(walletGemsPerHour(stage) * DAILY_FAUCET_SHARE_MAX);
+    });
+  }
+  it('more tries than prizes: the pile, not the tries, is the daily limit; the token store is capped', () => {
+    expect(clawTriesPerDayMax()).toBeGreaterThanOrEqual(clawPileValue(true).prizes);
+    expect(CLAW_TOKEN_CAP).toBeLessThanOrEqual(20);
+  });
+});
+
+describe('EC3 K1 commissions: the day cap', () => {
+  for (const stage of STAGES) {
+    it(`${stage}: the commission day cap is at most 10% of one mixed hour`, () => {
+      expect(commissionDayShare(stage)).toBeLessThanOrEqual(0.1);
+    });
+  }
+});
+
+describe('EC3 crypt round 2 (DUNGEON_ROUND 2 is live) at every stage', () => {
+  for (const stage of STAGES) {
+    it(`${stage}: with round 2 rules the crypt stays under the wallet gate and the hour under the ceiling`, () => {
+      expect(cryptRound2Share(stage)).toBeLessThanOrEqual(BALANCE_TARGETS.maxWalletSourceShare);
+      const c = cryptRound2Mixed(stage);
+      expect(walletGemsPerHour(stage) - c.round1 + c.round2).toBeLessThanOrEqual(gemsHourCeiling(stage));
+    });
+    it(`${stage}: the model plays the LIVE round (balance.ts cryptRound = DUNGEON_ROUND), so the modelled crypt IS the round 2 crypt`, () => {
+      expect(cryptRound(stage)).toBe(DUNGEON_ROUND);
+      if (DUNGEON_ROUND === 2) expect(cryptRound2Mixed(stage).round1).toBeCloseTo(cryptRound2Mixed(stage).round2, 1);
+    });
+  }
+});
+
+describe('EC3 realm drops and the plant cap', () => {
+  it('realm terrain pays no gems (B1 decision e)', () => {
+    expect(REALM_TERRAIN_GEMS).toBe(0);
+    expect(realmDigRate().gemsPerHour).toBe(0);
+  });
+  it('no food crop is a gem loop: a harvest pays fewer gems than its net seed cost, so a bigger plant cap (realm 120) adds no free gems', () => {
+    for (const r of harvestGemsPerSeedCost()) expect(r.ratio, r.crop).toBeLessThan(1);
+  });
+});
+
+describe('EC3 EC14 gem stacks keep totals', () => {
+  it('every amount 0..5000 splits into pieces that sum exactly to it, never more than the max pieces', () => {
+    for (let n = 0; n <= 5000; n++) {
+      const p = gemStacks(n);
+      expect(p.reduce((a, x) => a + x.value, 0)).toBe(n);
+      expect(p.length).toBeLessThanOrEqual(GEM_STACK_MAX_PIECES);
+    }
+  });
+  it('property: any big amount keeps its total', () => {
+    fc.assert(fc.property(fc.integer({ min: 0, max: 10_000_000 }), (n) => gemStacks(n).reduce((a, x) => a + x.value, 0) === n));
+  });
+});
+
+describe('EC3 EC6 gold exchange is lossless in value', () => {
+  it('every gold piece is worth exactly its gold in gems (baseValue = gold x GOLD_PRICE_GEMS): no value made or lost', () => {
+    for (const p of GOLD_PIECES) {
+      expect(goldPieceGems(p.id), p.id).toBe(p.gold * GOLD_PRICE_GEMS);
+      expect(getFurnitureType(p.id).baseValue, p.id).toBe(p.gold * GOLD_PRICE_GEMS);
+    }
+  });
+});
+
+describe('EC3 faucet / sink per stage', () => {
+  for (const stage of STAGES) {
+    it(`${stage}: the one-off sinks absorb at least ${SINK_HOURS_MIN} hours of mixed income`, () => {
+      expect(faucetSink(stage).sinkHours).toBeGreaterThanOrEqual(SINK_HOURS_MIN);
+    });
+  }
+  it('all gems earned up to level 12 fit in the one-off sinks (no pile-up before level 12; packs keep sinking after)', () => {
+    expect(incomeToLevel12()).toBeLessThanOrEqual(oneOffSinks().total);
+  });
+  it('the wallet stays split: no source over the gate, every stage', () => {
+    for (const stage of STAGES) {
+      expect(walletBiggestShare(stage).share).toBeLessThanOrEqual(BALANCE_TARGETS.maxWalletSourceShare);
+      expect([...walletBySource(stage).values()].every((v) => v >= 0)).toBe(true);
+    }
+  });
+});
+
+describe('EC3 C6 the song tip (owner Q80: 1 gem + 3 renown per table guest)', () => {
+  for (const stage of STAGES) {
+    it(`${stage}: the most song gems in an hour stay under ${SONG_GEMS_SHARE_MAX * 100}% of the guests' focused gems, and the wallet gate holds`, () => {
+      expect(songGemsPerHourMax()).toBeLessThanOrEqual(SONG_GEMS_SHARE_MAX * guestGoldPerHour(stage).gold);
+      expect(songWorstShare(stage)).toBeLessThanOrEqual(BALANCE_TARGETS.maxWalletSourceShare);
+    });
+  }
+  it('the tip is the owner\'s 1 gem', () => {
+    expect(SONG_TIP).toBe(1);
+  });
+});

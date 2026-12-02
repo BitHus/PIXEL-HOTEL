@@ -609,3 +609,8 @@ export function buildWaistApron(f: F): void {
 
 export const hatDef = (id: string): HatDef | undefined => HATS[id];
 export const outerColors = (id: string): [PaletteName, PaletteName] => fixedColors(id, ['walnut', 'gold']);
+
+// r3 doll pieces (free in clothing.json): the old Blender body (BLOCKY_CHARACTERS off) draws its nearest piece.
+Object.assign(HAIR, { pigtails: HAIR.braids!, bowl: HAIR.bob!, fluffy: HAIR.curly!, side_swept: HAIR.short! });
+Object.assign(TOPS, { smock: TOPS.tunic!, striped_shirt: TOPS.long_sleeve!, kirtle: TOPS.tunic! });
+Object.assign(BOTTOMS, { patched: BOTTOMS.trousers! });

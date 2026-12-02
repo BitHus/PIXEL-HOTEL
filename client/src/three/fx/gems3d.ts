@@ -267,6 +267,12 @@ export class GemField {
   private readonly views = new Map<string, FieldView>();
   private readonly seen = new Set<string>();
   private seq = 0;
+  /**
+   * 2.26 EUI9 hook: a gem reached the avatar (value, world point of the pop). A scene sets it to send a "+N" chip into the gem pill
+   * (fx/moneyFly3d.ts moneyFly().fly(toScreen(point), value)). Unset = nothing.
+   */
+  onArrive: ((value: number, at: THREE.Vector3) => void) | null = null;
+  private readonly arriveAt = new THREE.Vector3();
 
   constructor(parent: THREE.Object3D) {
     this.layer = new GemLayer(parent);
@@ -303,6 +309,7 @@ export class GemField {
       const y = v.y + (ay + 0.7 - v.y) * c.p + c.lift;
       if (v.fly >= 1) {
         L.pop(avatar.x, ay + 0.8, avatar.z, hexOf(gemLookOf(v.value).ramp[2]));
+        this.onArrive?.(v.value, this.arriveAt.set(avatar.x, ay + 0.8, avatar.z));
         this.views.delete(id);
         continue;
       }

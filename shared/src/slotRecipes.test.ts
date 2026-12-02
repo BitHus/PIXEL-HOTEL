@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FIXED_FOOD_TYPES, FOOD_TYPES, getFoodType, getMaterialType, CROP_TYPES } from './materials.ts';
-import { SLOT_FAMILIES, SLOT_TEMPLATES, expandSlotFoods, menuFamilyOf, slotChoices, slotDishName, slotDishValue, slotOfDish } from './slotRecipes.ts';
+import { SLOT_FAMILIES, SLOT_TEMPLATES, expandSlotFoods, menuFamilyOf, slotChoices, slotDishName, slotDishValue, slotOfDish, slotShadowed } from './slotRecipes.ts';
 import { SLOT_VALUE_SHARE } from './config.ts';
 import { canCookWith } from './cooking.ts';
 
@@ -67,5 +67,17 @@ describe('free-slot recipes (TC 7)', () => {
   it('a spliced (splice-only) crop reaches the menu through a root slot', () => {
     expect(CROP_TYPES.find((c) => c.id === 'honey_root')!.spliceOnly).toBe(true);
     expect(FOOD_TYPES.some((f) => f.id === 'root_roast_honey_root')).toBe(true);
+  });
+  it('RUN 3D-5 #16: a variant with exactly the inputs of a fixed dish is shadowed (Roast turnip vs Roasted turnip), the rest are not', () => {
+    expect(slotShadowed('root_roast_turnip')).toBe(true);
+    expect(slotShadowed('roasted_turnip')).toBe(false);
+    expect(slotShadowed('root_roast_potato')).toBe(false);
+    expect(slotShadowed('root_roast_honey_root')).toBe(false);
+    // Every shadowed variant really has a fixed twin with the same inputs, and it stays a valid dish.
+    const key = (i: Record<string, number | undefined>): string => JSON.stringify(Object.entries(i).sort());
+    for (const f of slotFoods.filter((x) => slotShadowed(x.id))) {
+      expect(FIXED_FOOD_TYPES.some((d) => key(d.inputs) === key(f.inputs)), f.id).toBe(true);
+      expect(getFoodType(f.id).id).toBe(f.id);
+    }
   });
 });

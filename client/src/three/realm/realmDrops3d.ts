@@ -11,6 +11,7 @@ import { disposeOwn } from '../core/disposeTree.ts';
 import { itemColor } from '../core/itemColor.ts';
 import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
 import { GemLayer } from '../fx/gems3d.ts';
+import { guideEvent } from '../game/guideEvents3d.ts';
 import { dropModel } from '../mine/mineMobs3d.ts';
 
 const GLOW: Partial<Record<Rank, number>> = { rare: 0xd8dee9, ultra_rare: 0xffc83d, legendary: 0xff4fd8 };
@@ -75,6 +76,10 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
     }
     picked += v.picked.length;
     if (v.gains.length > 0) h.popups.show(v.gains);
+    for (const g of v.gains) {
+      if (g.itemId.endsWith('_seed')) guideEvent('seed_gained');
+      if (g.itemId === 'stone_seed') guideEvent('stone_seed_gained');
+    }
     if (v.picked.length > 0 || v.banked.length > 0) h.bagChanged();
     if (v.bagFull && performance.now() - lastFull > BAG_FULL_GAP_MS) {
       lastFull = performance.now();

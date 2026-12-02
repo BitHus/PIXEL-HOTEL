@@ -18,7 +18,9 @@ export interface Stick3dHooks {
   tapWalk(at: Screen): void;
   /** REVIEW M1: true = a short tap by the stick thumb ACTS here (the crypt and the mine: hit, open, dig), whatever the move mode. */
   tapActs?(): boolean;
-  /** The act for such a tap (the run's press + release). */
+  /** AUDIT 2 DEC: true while the realm is on (a quick stick tap there walks; in a room it is a normal room tap through act). */
+  inRealm?(): boolean;
+  /** The act for such a tap (a run's press + release; in a room the normal room tap: serve, use, sit, walk). */
   act?(at: Screen): void;
 }
 
@@ -47,7 +49,8 @@ export function createStick3d(canvas: HTMLElement, ui: HTMLElement, h: Stick3dHo
   ui.append(rest, baseEl, thumbEl);
 
   let sawTouch = matchMedia('(pointer: coarse)').matches;
-  let held: { id: number; start: Screen; t: number; base: Screen; moved: boolean } | null = null;
+  let held: { id: number; start: Screen; t: number; base: Screen; moved: boolean; shown: boolean } | null = null;
+  let showTimer = 0;
   let vec: StickVec = NO_STICK;
   const put = (el: HTMLElement, p: Screen): void => {
     el.style.transform = `translate(${p.x}px, ${p.y}px)`;
@@ -58,6 +61,7 @@ export function createStick3d(canvas: HTMLElement, ui: HTMLElement, h: Stick3dHo
     if (thumb) put(thumbEl, thumb);
   };
   const release = (): void => {
+    window.clearTimeout(showTimer);
     held = null;
     vec = NO_STICK;
     show(null, null);
@@ -73,6 +77,9 @@ export function createStick3d(canvas: HTMLElement, ui: HTMLElement, h: Stick3dHo
     if (!held || e.pointerId !== held.id) return;
     const at = { x: e.clientX, y: e.clientY };
     if (Math.hypot(at.x - held.start.x, at.y - held.start.y) >= TAP_MOVE_PX) held.moved = true;
+    // AUDIT 2 DEC: the stick only shows (and steers) once the thumb drags or holds; a quick tap never flashes a ring.
+    if (!held.moved && !held.shown) return;
+    held.shown = true;
     push(at);
   });
   const end = (e: PointerEvent, cancelled: boolean): void => {
@@ -81,7 +88,7 @@ export function createStick3d(canvas: HTMLElement, ui: HTMLElement, h: Stick3dHo
     release();
     if (!short) return;
     const at = { x: e.clientX, y: e.clientY };
-    const route = stickTapRoute(h.tapActs?.() ? 'run' : 'room', tapWalkOn(h.mode()));
+    const route = stickTapRoute(h.tapActs?.() ? 'run' : h.inRealm?.() ? 'realm' : 'room', tapWalkOn(h.mode()));
     if (route === 'act') h.act?.(at);
     else if (route === 'walk') h.tapWalk(at);
   };
@@ -104,8 +111,14 @@ export function createStick3d(canvas: HTMLElement, ui: HTMLElement, h: Stick3dHo
       sawTouch = true;
       if (held || !stickOn(h.mode()) || !h.allowed() || !inStickZone(e.clientX, e.clientY, innerWidth, innerHeight)) return false;
       const at = { x: e.clientX, y: e.clientY };
-      held = { id: e.pointerId, start: at, t: performance.now(), base: at, moved: false };
-      push(at);
+      held = { id: e.pointerId, start: at, t: performance.now(), base: at, moved: false, shown: false };
+      const id = e.pointerId;
+      // A still hold past the tap time shows the stick where the thumb rests (ready to drag).
+      showTimer = window.setTimeout(() => {
+        if (!held || held.id !== id || held.shown) return;
+        held.shown = true;
+        show(held.base, held.base);
+      }, TAP_MS);
       return true;
     },
     get vec() {
@@ -115,8 +128,8 @@ export function createStick3d(canvas: HTMLElement, ui: HTMLElement, h: Stick3dHo
     frame() {
       const on = sawTouch && stickOn(h.mode()) && h.allowed();
       if (held && !on) release();
-      const want = on && !held;
-      if (rest.hidden === want) rest.hidden = !want;
+      // OWNER 2 DEC: no resting ring any more; the stick shows only under a dragging or holding thumb.
+      if (!rest.hidden) rest.hidden = true;
     },
   };
 }

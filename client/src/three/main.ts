@@ -276,6 +276,8 @@ async function start(): Promise<void> {
     blocked: () => mine.active || crypt.active || hud.menu.isOpen || build.busy || paint.active,
     canOpenChat: () => !mine.active && !crypt.active && panels.open === null && !hud.menu.isOpen,
   });
+  // HUD CUT (owner 2 Dec): the emote wheel opens from a Menu tile (and T, and the chat drawer's wheel button); its round button is hidden (hud3d.css).
+  hud.addToMenu('emotes', 'Emotes', 'Emotes and phrases (T)', () => emotes.open());
   await inventory.refresh();
   hud.showOpenSign(view.room.kind === 'shop');
   audio3d.setPlace(view.room.kind);

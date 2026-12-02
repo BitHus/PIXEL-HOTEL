@@ -45,6 +45,8 @@ export interface TavernNight {
   ranOut?: NightRanOut[];
   /** 2.7: guests who left unhappy, per reason (noteNightUnhappy). Absent = nobody. */
   leftUnhappy?: Partial<Record<UnhappyWhy, number>>;
+  /** C6 THE SINGER: songs the player joined during the night (song.ts joinSong). Absent = none. */
+  songs?: number;
   /** Set once the night is over: the card shows until the player closes it (dismissNightCard). */
   ended?: NightEnd;
 }
@@ -202,6 +204,8 @@ export interface NightCard {
   sold?: Record<string, number>;
   ranOut?: NightRanOut[];
   leftUnhappy?: Partial<Record<UnhappyWhy, number>>;
+  /** C6: songs joined (song.ts nightSongLine makes the line). Absent = none. */
+  songs?: number;
 }
 
 export function nightCard(t: Pick<TavernState, 'night'>): NightCard | null {
@@ -210,6 +214,7 @@ export function nightCard(t: Pick<TavernState, 'night'>): NightCard | null {
   return {
     served: n.served, gems: n.gems, tips: n.tips, extra: n.extra, perfect: n.perfect, bestSeat: n.bestSeat, playedMs: NIGHT_MS - n.leftMs, ended: n.ended, renown: n.renown ?? 0, tokens: n.served > 0 ? CLAW_TOKENS_NIGHT : 0, regulars: n.regulars ?? [],
     sold: n.sold ?? {}, ranOut: n.ranOut ?? [], leftUnhappy: n.leftUnhappy ?? {},
+    ...(n.songs ? { songs: n.songs } : {}),
   };
 }
 

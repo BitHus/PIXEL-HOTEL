@@ -54,7 +54,7 @@ export * from './emotes.ts';
 export * from './firstTen.ts';
 export {
   GUIDE_V2_IDS, GUIDE_V2_LEGACY_DONE, GUIDE_V2_NEW, GUIDE_V2_OFF, GUIDE_V2_STEPS, bonusGuideV2, canDoNow as guideV2CanDoNow, currentStep as guideV2Current, forcedCurrent as guideV2Forced,
-  guideV2Finished, guideV2FromOld, guideV2Hint, guideV2Percent, guideV2Phase, guideV2Step, hasDoableStep as guideV2HasDoable, isResolved as guideV2Resolved, nextSteps as guideV2Next, openBonus,
+  guideV2Finished, guideV2ForPlayer, guideV2FromOld, guideV2Hint, guideV2Percent, guideV2Phase, guideV2Step, hasDoableStep as guideV2HasDoable, isResolved as guideV2Resolved, nextSteps as guideV2Next, openBonus,
   isShown as guideV2Shown, parseGuideV2, replayGuideV2, serializeGuideV2, skip as skipGuideV2, skipForced as skipGuideV2Forced, starterSeedsFor, tickGuideV2,
   type GuideV2Bonus, type GuideV2State, type GuideV2Step, type GuideV2Target,
 } from './guideV2.ts';
@@ -109,11 +109,20 @@ export * from './tavern.ts';
 export * from './tavernNight.ts';
 export * from './tavernNightWhy.ts';
 export * from './queue.ts';
+export * from './tripLine.ts';
 export * from './renown.ts';
 export * from './commissions.ts';
 export * from './claw.ts';
 export * from './cravings.ts';
 export * from './regulars.ts';
+export * from './song.ts';
+export * from './notables.ts';
+export * from './visitors.ts';
+export * from './visitorsLive.ts';
+export * from './guestKinds.ts';
+export * from './riddle.ts';
+export * from './riddleGuess.ts';
+export * from './wholeRound.ts';
 export * from './awaySummary.ts';
 export * from './brewing.ts';
 export * from './machineState.ts';

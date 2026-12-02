@@ -46,7 +46,7 @@ describe('tutorial reachability in the 3D client', () => {
     expect(guideV2Percent(s)).toBe(100);
     expect([...seen].sort()).toEqual(GUIDE_V2_STEPS.filter(guideV2Shown).map((x) => x.id).sort());
   });
-  it('the first guest comes right after the forced steps', () => {
+  it('the first guest comes right after the forced steps (the realm seed steps wait for it)', () => {
     const s = tickGuideV2(GUIDE_V2_NEW, 'walk').state;
     expect(guideV2Current(s)?.id).toBe('pour');
   });

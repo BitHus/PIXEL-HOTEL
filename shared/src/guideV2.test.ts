@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { GUIDE_V2_FORCED_STEPS, GUIDE_V2_NEXT_MAX, GUIDE_V2_TEXT_MAX_WORDS } from './config.ts';
+import { GUIDE_V2_FORCED_STEPS, GUIDE_V2_NEXT_MAX, GUIDE_V2_TEXT_MAX_WORDS, GUIDE_V2_VETERAN_LEVEL } from './config.ts';
 import { FIRST_TEN_NEW, FIRST_TEN_OFF, firstTenEvent, firstTenSkip } from './firstTen.ts';
 import {
+  guideV2ForPlayer,
   GUIDE_V2_IDS,
   GUIDE_V2_NEW,
   GUIDE_V2_OFF,
@@ -35,15 +36,43 @@ import {
 
 const ev = (s: GuideV2State, id: string): GuideV2State => tick(s, GUIDE_V2_STEPS.find((x) => x.id === id)!.event);
 const SHOWN = GUIDE_V2_STEPS.filter(isShown).map((s) => s.id);
-/** The first n SHOWN steps done in path order (every step's needs come before it). */
-const upTo = (n: number): GuideV2State => SHOWN.slice(0, n).reduce(ev, GUIDE_V2_NEW);
+/** Tick the steps in path order, repeated until nothing more ticks (a need may point at a later step). */
+const evAll = (ids: string[], from: GuideV2State): GuideV2State => {
+  let s = from;
+  for (let pass = 0; pass < ids.length; pass++) s = ids.reduce(ev, s);
+  return s;
+};
+/** The first n SHOWN steps done, ticking again until nothing more can (a need may point at a later step, e.g. the realm seed steps wait for the pour). */
+const upTo = (n: number): GuideV2State => {
+  const ids = SHOWN.slice(0, n);
+  let s = GUIDE_V2_NEW;
+  for (let pass = 0; pass < ids.length; pass++) s = ids.reduce(ev, s);
+  return s;
+};
 /** The forced phase is over (today only the walk step is shown in it). */
 const free = (): GuideV2State => upTo(1);
 
 describe('guide v2 data', () => {
   it('shows only what the 3D game can do today; the rest keeps its data', () => {
-    expect(SHOWN).toEqual(['walk', 'pour', 'brew', 'cook', 'prices', 'fishing', 'spend_gems', 'decorate', 'cellar', 'mine_shaft', 'crypt']);
+    expect(SHOWN).toEqual(['walk', 'plant_dirt', 'stone_seed', 'splice_first', 'pour', 'brew', 'cook', 'prices', 'fishing', 'spend_gems', 'decorate', 'cellar', 'mine_shaft', 'crypt']);
     expect(GUIDE_V2_STEPS.find((s) => s.id === 'build_tavern')).toMatchObject({ available: false, event: 'tavern_built' });
+  });
+  it('the realm seed steps (plant, stone seed, splice) are live and wait for the first pour; punch, pickup, first seed stay hidden', () => {
+    for (const id of ['plant_dirt', 'stone_seed', 'splice_first']) expect(GUIDE_V2_STEPS.find((s) => s.id === id)?.available).not.toBe(false);
+    for (const id of ['plant_dirt', 'stone_seed']) expect(GUIDE_V2_STEPS.find((s) => s.id === id)?.needs).toContain('pour');
+    let s = tick(GUIDE_V2_NEW, 'walk');
+    expect(tick(s, 'plant_planted')).toBe(s); // not before the pour
+    s = tick(s, 'guest_served');
+    for (const e of ['plant_planted', 'stone_seed_gained', 'splice_done']) s = tick(s, e);
+    expect(s.done).toEqual(expect.arrayContaining(['plant_dirt', 'stone_seed', 'splice_first']));
+  });
+  it('a need may point at a later step but never at itself or an unknown id', () => {
+    const ok = JSON.parse(JSON.stringify(GUIDE_V2_STEPS));
+    expect(validateGuideV2(ok)).toEqual([]);
+    ok[1].needs = [ok[1].id];
+    expect(validateGuideV2(ok).length).toBeGreaterThan(0);
+    ok[1].needs = ['nope'];
+    expect(validateGuideV2(ok).length).toBeGreaterThan(0);
   });
   it('is the 26-step path, valid', () => {
     expect(GUIDE_V2_STEPS).toHaveLength(26);
@@ -73,7 +102,6 @@ describe('guide v2 data', () => {
     expect(bad((a) => (a[3].percent = 1)).length).toBeGreaterThan(0);
     expect(bad((a) => (a[25].percent = 99)).length).toBeGreaterThan(0);
     expect(bad((a) => (a[6].needs = ['nope'])).length).toBeGreaterThan(0);
-    expect(bad((a) => (a[6].needs = ['harvest_clay'])).length).toBeGreaterThan(0);
     expect(bad((a) => (a[6].target = { kind: 'moon' })).length).toBeGreaterThan(0);
     expect(bad((a) => (a[6].target = { kind: 'block' })).length).toBeGreaterThan(0);
     expect(bad((a) => (a[6].gift = 0)).length).toBeGreaterThan(0);
@@ -166,7 +194,7 @@ describe('free phase', () => {
     expect(tick(s, 'walk')).toBe(s);
   });
   it('a skipped start still reaches 100', () => {
-    const s = SHOWN.slice(1).reduce(ev, skipForced(GUIDE_V2_NEW));
+    const s = evAll(SHOWN.slice(1), skipForced(GUIDE_V2_NEW));
     expect(guideV2Finished(s)).toBe(true);
     expect(guideV2Percent(s)).toBe(100);
   });
@@ -186,7 +214,7 @@ describe('stored states of current players', () => {
   });
   it('resolved steps that are hidden now still count, and the bar still ends at 100', () => {
     const s = stored(['walk', 'punch', 'pickup_place', 'first_seed', 'plant_dirt']);
-    const end = SHOWN.slice(1).reduce(ev, s);
+    const end = evAll(SHOWN.slice(1), s);
     expect(guideV2Percent(end)).toBe(100);
     expect(end.active).toBe(false);
   });
@@ -306,5 +334,22 @@ describe('storage text', () => {
     expect(parseGuideV2(null, null)).toEqual(GUIDE_V2_NEW);
     expect(parseGuideV2('{not json', FIRST_TEN_OFF).legacyDone).toBe(true);
     expect(parseGuideV2('7', null)).toEqual(GUIDE_V2_NEW);
+  });
+});
+
+describe('RUN 3D-5 #18: a returning player on a device without the guide key', () => {
+  it('an untouched guide of a player at the veteran level is done (legacy), never forced from 0%', () => {
+    const s = guideV2ForPlayer(GUIDE_V2_NEW, GUIDE_V2_VETERAN_LEVEL);
+    expect(s.active).toBe(false);
+    expect(s.legacyDone).toBe(true);
+    expect(guideV2ForPlayer(GUIDE_V2_NEW, 4).legacyDone).toBe(true);
+  });
+  it('a new player (level 1) or a guide that moved keeps its state', () => {
+    expect(guideV2ForPlayer(GUIDE_V2_NEW, 1)).toBe(GUIDE_V2_NEW);
+    const walked = { ...GUIDE_V2_NEW, done: [GUIDE_V2_IDS[0]!] };
+    expect(guideV2ForPlayer(walked, 9)).toBe(walked);
+    const skipped = { ...GUIDE_V2_NEW, skipped: [GUIDE_V2_IDS[0]!] };
+    expect(guideV2ForPlayer(skipped, 9)).toBe(skipped);
+    expect(guideV2ForPlayer(GUIDE_V2_OFF, 9)).toBe(GUIDE_V2_OFF);
   });
 });

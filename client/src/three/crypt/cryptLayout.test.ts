@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { generateFloor } from '@pixel-hotel/shared';
-import { easeToward, floorCells, gateAcrossX, nearestOnScreen, propLook, torchCells, wallCells, wallCut } from './cryptLayout.ts';
+import { generateFloor, type DungeonMap } from '@pixel-hotel/shared';
+import { CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, canSee, easeToward, floorCells, lowWall, gateAcrossX, nearestOnScreen, propLook, torchCells, wallCells, wallCut } from './cryptLayout.ts';
 
 describe('crypt 3D layout', () => {
   const plan = generateFloor(1234, 1, 1);
@@ -53,5 +53,24 @@ describe('crypt 3D layout', () => {
     expect(a.x).toBeGreaterThan(0);
     expect(a.x).toBeLessThan(10);
     expect(easeToward({ x: 0, y: 0 }, { x: 500, y: 0 }, 0.016).x).toBe(500);
+  });
+
+  it('RUN 3D-5 #10: an enemy behind a wall is not seen, one in the open is; a solid prop never hides it', () => {
+    // 7 x 3: two rooms (cols 0-2 and 4-6) split by a wall column 3.
+    const rows = ['fffwfff', 'fffwfff', 'fffwfff'];
+    const map = { cols: 7, rows: 3, blocks: rows.join('').split('').map((ch) => (ch === 'f' ? 'floor' : 'wall')) } as unknown as DungeonMap;
+    expect(canSee(map, 0.5, 1.5, 2.5, 1.5)).toBe(true);
+    expect(canSee(map, 0.5, 1.5, 5.5, 1.5)).toBe(false);
+    expect(canSee(map, 0.5, 0.5, 6.5, 2.5)).toBe(false);
+    // The wall column as solid props (a row of barrels): the view goes over them.
+    expect(canSee(map, 0.5, 1.5, 5.5, 1.5, new Set([3, 10, 17]))).toBe(true);
+    // The own cell and the target cell never block.
+    expect(canSee(map, 3.5, 1.5, 4.5, 1.5)).toBe(true);
+  });
+
+  it('RUN 3D-5 #10: stubs and front walls are low (dark cap), full walls are not', () => {
+    expect(lowWall(CRYPT_WALL_STUB)).toBe(true);
+    expect(lowWall(CRYPT_WALL_FRONT)).toBe(true);
+    expect(lowWall(CRYPT_WALL_H)).toBe(false);
   });
 });

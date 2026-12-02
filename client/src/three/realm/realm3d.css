@@ -41,6 +41,36 @@ body.in-realm3d .g2.ui-panel {
   width: 52px;
   height: 52px;
 }
+/* OWNER PHONE 2 DEC #6: icon + small word in each disc; Jump sits ABOVE Action (one column left of the corner stack), so neither
+   comes near the stick zone on the left half of a phone. */
+#ui .rl3d {
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+#ui .rl3d .rl3d-act {
+  margin-bottom: 0;
+}
+#ui .rl3d .fb3d-btn {
+  grid-template-rows: auto auto;
+  align-content: center;
+  gap: 0;
+  font-size: 11px;
+  line-height: 12px;
+}
+#ui .rl3d .rl3d-icon {
+  width: 28px;
+  height: 28px;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+#ui .rl3d-act .rl3d-icon {
+  width: 36px;
+  height: 36px;
+}
+#ui .rl3d .rl3d-label {
+  pointer-events: none;
+}
 #ui .rl3d .rl3d-btn-down {
   transform: translateY(2px) scale(0.95);
   background: rgba(190, 74, 47, 0.85);

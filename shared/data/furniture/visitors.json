@@ -1,0 +1,35 @@
+[
+  {
+    "id": "visitors_book",
+    "name": "Visitors' Book",
+    "category": "shop_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 3,
+    "w": 32,
+    "d": 32,
+    "height": 22,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "facings": ["down"],
+    "standPoint": { "dx": 0, "dy": 24 },
+    "seats": [],
+    "baseValue": 40,
+    "rank": "rare",
+    "inCatalog": false,
+    "art": {
+      "boxes": [
+        { "dx": -9, "dy": -6, "w": 18, "d": 12, "z": 0, "h": 3, "color": 5 },
+        { "dx": -8, "dy": -5, "w": 7, "d": 10, "z": 3, "h": 1, "color": 2 },
+        { "dx": 1, "dy": -5, "w": 7, "d": 10, "z": 3, "h": 1, "color": 2 },
+        { "dx": -1, "dy": -6, "w": 2, "d": 12, "z": 3, "h": 1, "color": 4 },
+        { "dx": 3, "dy": -2, "w": 1, "d": 3, "z": 0, "h": 3, "color": 7 }
+      ]
+    },
+    "icon": { "shape": "box", "colors": ["walnut", "cream"] }
+  }
+]

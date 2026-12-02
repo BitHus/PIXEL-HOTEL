@@ -1,0 +1,12 @@
+import { boot } from './_r3d6lib.mjs';
+const v = process.argv[2];
+const t = await boot(v);
+const { page, S, input } = t;
+await t.ctx.addInitScript(() => { try { const k='ph3d:pixel-hotel.save.v53'; const j=JSON.parse(localStorage.getItem(k)); if(j){ j.state.player.level=5; j.state.player.hp=j.state.player.maxHp; localStorage.setItem(k, JSON.stringify(j)); } } catch(e){} });
+await page.reload(); await page.waitForTimeout(4500);
+const W = v === 'p' ? [325,555] : v==='l' ? [745,205] : [1245,643];
+await input.tap(...W); await page.waitForTimeout(900);
+console.log(await page.evaluate(() => [...document.querySelectorAll('button')].filter(e=>e.offsetParent).map(e=>(e.innerText||'').split('\n')[0].slice(0,25)+'@'+(e.getBoundingClientRect().x|0)+','+(e.getBoundingClientRect().y|0)).join(' ; ')));
+await page.getByText('The crypt').first().click(); await page.waitForTimeout(2500); await S('100-crypt-card');
+console.log(await page.evaluate(() => [...document.querySelectorAll('button')].filter(e=>e.offsetParent).map(e=>(e.innerText||'').split('\n')[0].slice(0,25)+'@'+(e.getBoundingClientRect().x|0)+','+(e.getBoundingClientRect().y|0)).join(' ; ')));
+console.log(t.errors); await t.browser.close();

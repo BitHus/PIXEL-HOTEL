@@ -2,7 +2,7 @@
 // "Last round!", a warm light that swells over the tavern while the night runs, and the NIGHT CARD (one panelShell panel) at the end.
 // Every number comes from the GameAPI (TavernView.night / nightCard / nightRestMs); the rules are shared/src/tavernNight.ts.
 import * as THREE from 'three';
-import { getFurnitureType, NIGHT_LAST_ROUND_MS, type FurnitureItem, type GameAPI, type NightFix } from '@pixel-hotel/shared';
+import { NIGHT_LAST_ROUND_MS, type FurnitureItem, type GameAPI, type NightFix } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -10,7 +10,7 @@ import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { hex, U } from '../kit.ts';
 import type { RoomView3d } from '../room/roomView.ts';
-import { bellLine, bellRefusedText, nightCardRows, nightEndText, nightWhyRows, whyFixLabel, whyRefillText } from './nightText.ts';
+import { bellLine, bellRefusedText, bestSeatName, nightCardRows, nightEndText, nightWhyRows, whyFixLabel, whyRefillText } from './nightText.ts';
 import type { TavernStore } from './tavernStore.ts';
 
 export interface Night3dHooks {
@@ -33,6 +33,12 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
   let readAt = Date.now();
   let here = true;
   let cardWanted = store.view.nightCard !== null;
+  /** RUN 3D-5 #17: the tavern's pieces as last seen there, so the card names the best seat also when it opens in another room. */
+  let tavernItems: readonly FurnitureItem[] | null = null;
+  const inTavern = (): boolean => h.room.room.kind === 'shop';
+  const keepTavernItems = (): void => {
+    if (inTavern()) tavernItems = [...h.room.items];
+  };
 
   // The night card: one panel, a list of rows and a Close button; closing forgets the card (GameAPI closeNightCard).
   const shell = panelShell(ui, 'night-card-panel', 'Tavern night');
@@ -50,10 +56,11 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
   const showCard = (): void => {
     const card = store.view.nightCard;
     if (!card) return;
-    const seat = card.bestSeat ? h.room.items.find((i: FurnitureItem) => i.uid === card.bestSeat!.uid) : undefined;
+    keepTavernItems();
+    const seatName = card.bestSeat ? bestSeatName(card.bestSeat.uid, inTavern() ? h.room.items : [], tavernItems) : null;
     end.textContent = nightEndText(card);
     list.replaceChildren(
-      ...nightCardRows(card, seat ? getFurnitureType(seat.typeId).name : null).map(([k, v]) => {
+      ...nightCardRows(card, seatName).map(([k, v]) => {
         const row = el('div', 'night-row');
         row.append(el('span', k.startsWith('of it') ? 'night-k sub' : 'night-k', k), el('span', 'night-v', v));
         return row;
@@ -148,11 +155,13 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
     },
     enter(): void {
       here = true;
+      keepTavernItems();
       placeGlow();
       glow.visible = true;
       drawChip();
     },
     leave(): void {
+      keepTavernItems(); // still the tavern's view: the room switch calls leave before it draws the next room
       here = false;
       glow.visible = false;
       drawChip();

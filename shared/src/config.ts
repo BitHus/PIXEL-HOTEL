@@ -24,6 +24,7 @@ export * from './config/chat.ts';
 export * from './config/trade.ts';
 export * from './config/away.ts';
 export * from './config/startBar.ts';
+export * from './config/riddle.ts';
 
 
 // ---------- The tavern (step 9t) ----------
@@ -204,3 +205,4 @@ export const DOOR_TAP_SIDE_CELLS = 1;
 /** After a door trip the avatar stands this many cells in front of the arrival spot (never inside the arch or the wall); the nearest free cell if blocked. */
 export const DOOR_ARRIVE_CELLS = 1;
 export * from './config/hotel.ts';
+export * from './config/visitors.ts';

@@ -6,6 +6,7 @@ import { CLOTHING, getFurnitureType, guestLook, PALETTE_NAMES } from '@pixel-hot
 import { hex } from '../kit.ts';
 import { Character, type Gesture, type Look } from '../character.ts';
 import { lookOf } from './look3d.ts';
+import { guestLook3d } from './guestDress3d.ts';
 import { ROLES, roleLook } from './roles3d.ts';
 import { furnitureModel } from '../models.ts';
 import { itemModel } from '../room/itemModel.ts';
@@ -146,6 +147,12 @@ if (rowsWanted.includes('faces')) {
       })),
     );
   }
+}
+// DOLL POLISH r3: 20 guests as the game dresses them (before = lookOf(guestLook), after = guestLook3d: wardrobe + clash rule),
+// in two rows of ten each.
+for (const [key, dress] of [['guests', (n: number) => lookOf(guestLook(n))], ['guests3d', (n: number) => guestLook3d(guestLook(n))]] as const) {
+  if (!rowsWanted.includes(key)) continue;
+  for (const half of [0, 10]) addRow(Array.from({ length: 10 }, (_, i) => ({ name: `guest ${half + i + 1}`, look: dress(half + i + 1) })));
 }
 if (rowsWanted.includes('hair'))addRow(ids('hair').map((id) => ({ name: id, look: { ...base, hairStyle: id } })));
 if (rowsWanted.includes('top')) addRow(ids('top').map((id) => ({ name: id, look: { ...base, top: id } })));

@@ -8,6 +8,7 @@ import { CARD_MAX_LINES, clipLines, itemFacts, itemLinks, type LinkLine } from '
 import { iconBox } from './panelShell.ts';
 import { rarityNameEl } from './rarityName.ts';
 import { moneyWords } from './moneyWord.ts';
+import { tradeNote } from './itemTradeNote.ts';
 
 /** The picture of any item id (material, furniture or gear piece), or null. */
 export function anyItemIconUrl(id: string): string | null {
@@ -81,6 +82,7 @@ export function buildItemCard(id: string, close: () => void): HTMLElement {
   const body = el('div', 'ic-body');
   body.append(
     el('p', 'ic-line', f.line),
+    ...(tradeNote(id) ? [el('p', 'ic-line ic-bound', tradeNote(id)!)] : []),
     section('Made from', links.madeFrom, 'Not made: you find it.'),
     section('Used in', links.usedIn, 'Not used in anything yet.'),
     section('Found in', links.foundIn, 'No fixed source.'),

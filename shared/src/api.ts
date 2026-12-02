@@ -16,6 +16,7 @@ import type { NightCard, NightRefusal } from './tavernNight.ts';
 import type { RenownView } from './renown.ts';
 import type { CommissionBoard, CommissionRefusal } from './commissions.ts';
 import type { WeekCravings } from './cravings.ts';
+import type { VisitorsView } from './visitors.ts';
 import type { AwaySummary } from './awaySummary.ts';
 import type { ClawAim, ClawOutcome, ClawRefusal, ClawView } from './claw.ts';
 import type { GoldExchangeView } from './goldFurni.ts';
@@ -177,6 +178,10 @@ export type TavernClientEvent =
   | { t: 'poured'; grade: 'under' | 'perfect' | 'over' }
   /** The order was put on the guest's table spot. */
   | { t: 'served'; guestId: number; item: MaterialId; spot: Point }
+  /** GP2 THE WHOLE ROUND: a table group got all its orders on one tray trip and raises a toast (`tip` = the group tip in total). */
+  | { t: 'whole_round'; guestIds: number[]; tip: number }
+  /** 2.13: a riddle was guessed (`hit` = it fit every clue, `tip` the riddle tip). */
+  | { t: 'riddle'; guestId: number; item: MaterialId; hit: boolean; tip: number }
   /** The player took the coins (and a tipped gem) of a table spot (`gains` = the gold and the gems, for the popup). */
   | { t: 'collected'; messId: number; coins: number; spot: Point; gains: GainList }
   /** The player cleared an empty mug or plate. */
@@ -190,7 +195,9 @@ export type TavernClientEvent =
   /** 3e: the stash held no plate of the ordered dish (when tapped, or when the avatar came to fetch it): the order stays open. */
   | { t: 'stash_empty'; guestId: number; item: MaterialId }
   /** 3e REFILL LOOP: a serve took the LAST mug of a tap (kind 'tap', n = the tap's number in the Taps panel) or the last plate of a stash slot (kind 'stash', n = the slot number). */
-  | { t: 'ran_dry'; kind: 'tap' | 'stash'; uid: number; slot: number; n: number; item: MaterialId };
+  | { t: 'ran_dry'; kind: 'tap' | 'stash'; uid: number; slot: number; n: number; item: MaterialId }
+  /** C6: a guest started singing ('start'; Join / Hush chip), the player joined or hushed, or the song ended. */
+  | { t: 'song'; guestId: number; phase: 'start' | 'joined' | 'hushed' | 'end' };
 
 /** The walk to the spot behind the counter (step 7). */
 export interface ServeResult {
@@ -452,6 +459,10 @@ export interface GameAPI extends RealmGameAPI {
   pourHeld(heldMs: number, pick?: { standUid: number; slot: number }): Promise<boolean>;
   /** COD-1: the player taps a guest who waits for something on the tray: the avatar carries exactly ONE matching mug to their table (a dish goes by itself). False = no matching mug or no way. */
   carryHeld(guestId: number): Promise<boolean>;
+  /** 2.13 RIDDLE ORDERS: what the player can guess for this guest's riddle (empty = no unguessed riddle). */
+  riddleChoices(guestId: number): Promise<MaterialId[]>;
+  /** 2.13: the player guesses `item` for the guest's riddle; the order becomes that item and joins the serve queue like a tap on the guest. Null = refused. */
+  guessRiddle(guestId: number, item: MaterialId): Promise<{ hit: boolean; tip: number; queued: boolean } | null>;
   /** COD-1: puts every mug of the tray back in the bag. False = the tray was empty. */
   returnTray(): Promise<boolean>;
   /** 2.27 ON THE HOUSE: gives one mug of the tray free to a seated guest with no open order (onTheHouse.ts). False = refused (no mug, guest has an order, already treated). */
@@ -500,6 +511,12 @@ export interface GameAPI extends RealmGameAPI {
   handInAllCommissions(tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[] }>;
   /** K1 slice 6: the cravings chalkboard: this week and the next two (shown from renown rank 2; open = the pay counts). */
   getCravings(): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }>;
+  /** C6 / GT9 / FH3: the chalk line of this week's notable, the Visitors page, the critic's review, the hint pages and the running song (this week's notable is refreshed and saved). */
+  getVisitors(): Promise<VisitorsView>;
+  /** C6: JOIN the singing guest (renown for the table, a 1 gem tip on the singer's order at most once per SONG_TIP_GAP_MS), or null when no song runs. */
+  joinSong(guestId: number): Promise<{ renown: number; tip: number; mates: number[] } | null>;
+  /** C6: HUSH the singing guest (the waiting guests get more patience), or null when no song runs. */
+  hushSong(guestId: number): Promise<{ calmed: number[] } | null>;
   /** WELCOME BACK CARD (awaySummary.ts): what happened since the game was last open (the device keeps lastSeenMs); show = a gap of AWAY_MIN_GAP_MS or more and something to say. Read only. */
   getAwaySummary(lastSeenMs: number, tzOffsetMin: number): Promise<AwaySummary>;
   /** F1 THE TAVERN CLAW: today's visible prize pile, free tries and tavern tokens (lays out today's pile first, saved). */

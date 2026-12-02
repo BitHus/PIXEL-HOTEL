@@ -30,6 +30,8 @@ import {
   type StyleType,
 } from '@pixel-hotel/shared';
 import { el } from './dom.ts';
+import { anyItemIconUrl } from './itemCard.ts';
+import { attachItemTip, tipItem } from './itemTip.ts';
 import { clothingIconUrl, furnitureIconUrl, materialIconUrl } from './itemIcon.ts';
 import { gemImg, panelShell, priceTag, tabBar } from './panelShell.ts';
 import { pixelIcon } from './pixelIcons.ts';
@@ -109,6 +111,7 @@ export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks): Ca
   const count = el('span', 'catalog-count');
   const note = el('div', 'panel-info');
   const list = el('div', 'card-grid');
+  attachItemTip(list, parent);
   shell.body.append(searchRow, sortBar, note, list, empty);
   let sort: 'shelf' | 'cheap' | 'afford' = 'shelf';
   const SORTS = [
@@ -159,6 +162,7 @@ export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks): Ca
   const card = (img: string, name: string, price: number, tag: string | null, owned: boolean, buy: () => void, rankId: string | null = null, own = 0): HTMLElement => {
     const c = el('button', `shop-card${owned ? ' owned' : gold < price ? ' poor' : ''}`);
     if (rankId !== null) setRank(c, rankId);
+    if (rankId !== null && anyItemIconUrl(rankId) !== null) tipItem(c, rankId); // 3.15b: hold = item card
     c.type = 'button';
     const icon = el('img', 'shop-card-icon');
     icon.src = img;

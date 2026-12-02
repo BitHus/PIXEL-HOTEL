@@ -8,6 +8,7 @@
 import slotData from '../data/slotRecipes.json';
 import cropData from '../data/crops.json';
 import fishData from '../data/fish.json';
+import foodData from '../data/food.json';
 import type { PaletteName } from './palette.ts';
 import type { FoodType, FoodEffect } from './materials.ts';
 import { SLOT_VALUE_SHARE } from './config/farm.ts';
@@ -112,6 +113,24 @@ export function slotChoices(materials: Partial<Record<string, number>>, t: SlotT
   return slotFamily(t.family).members
     .filter((m) => (materials[m] ?? 0) >= t.slotQty && Object.entries(t.extra).every(([id, n]) => (materials[id] ?? 0) >= n))
     .sort((a, b) => ITEMS.get(b)!.value - ITEMS.get(a)!.value);
+}
+
+const inputsKey = (inputs: Record<string, number>): string =>
+  Object.entries(inputs)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([id, n]) => `${id}:${n}`)
+    .join(',');
+/** The inputs of every fixed food.json dish. */
+const FIXED_INPUTS = new Set((foodData as unknown as { inputs: Record<string, number> }[]).map((f) => inputsKey(f.inputs)));
+
+/**
+ * RUN 3D-5 #16 (the stove showed "Roasted turnip" and "Roast turnip" side by side): a free-slot variant whose inputs are EXACTLY
+ * those of a fixed dish is shadowed by it, so the cooking list leaves it out. The id stays a normal dish (bags, menus and saves that
+ * hold one keep working); only the choice is not offered twice.
+ */
+export function slotShadowed(dishId: string): boolean {
+  const s = slotOfDish(dishId);
+  return s !== null && FIXED_INPUTS.has(inputsKey({ [s.member]: s.template.slotQty, ...s.template.extra }));
 }
 
 /** The menu-breadth family of a dish: all variants of one template count once (the plan's "one variant family counts once"). */

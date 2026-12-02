@@ -1,0 +1,10 @@
+import { boot } from './_r3d6lib.mjs';
+const t = await boot('p');
+const { page, S, input } = t;
+await page.screenshot({ path: 'r3d6-shots/p-120-topbar.png', clip: { x: 120, y: 0, width: 240, height: 60 } });
+await input.tap(325, 500); await page.waitForTimeout(900); await S('121-emotes');
+await page.keyboard.press('Escape'); await page.waitForTimeout(400);
+await input.tap(325, 28); await page.waitForTimeout(900); await S('122-menu');
+console.log(await page.evaluate(()=>[...document.querySelectorAll('.gm3d-tile')].map(e=>e.innerText.trim()).join('|')));
+console.log(await page.evaluate(()=>{const e=document.querySelector('[class*=purse],[class*=coin],[title*=urse],[aria-label*=urse]'); return e? e.className+' '+e.getAttribute('aria-label') : 'none'}));
+await t.browser.close();

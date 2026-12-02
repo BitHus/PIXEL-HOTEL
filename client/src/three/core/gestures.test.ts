@@ -8,10 +8,13 @@ describe('REVIEW 2 DEC M1: a short stick tap in a run acts', () => {
     expect(stickTapRoute('run', true)).toBe('act');
     expect(stickTapRoute('run', false)).toBe('act');
   });
-  it('rooms and the realm keep their rule: walk with Tap / Both, nothing with Joystick', () => {
-    expect(stickTapRoute('room', true)).toBe('walk');
-    expect(stickTapRoute('room', false)).toBe('none');
+  it('AUDIT 2 DEC: in a room a quick stick tap is a normal room tap (a guest in the zone is served)', () => {
+    expect(stickTapRoute('room', true)).toBe('act');
+    expect(stickTapRoute('room', false)).toBe('act');
+  });
+  it('the realm keeps its rule: walk with Tap / Both, nothing with Joystick', () => {
     expect(stickTapRoute('realm', true)).toBe('walk');
+    expect(stickTapRoute('realm', false)).toBe('none');
   });
   it('landscape 780x360: a slime at the left edge is inside the stick zone (the scenario of the review)', () => {
     expect(inStickZone(100, 180, 780, 360)).toBe(true);

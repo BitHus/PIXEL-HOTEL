@@ -22,6 +22,7 @@ import {
   TAP_CAP,
   POUR_MS,
   CATALOG_PRICE_MULT,
+  DUNGEON_ROUND,
   ENEMY_GEM_RANK,
   GEMS,
   GEM_RANK_MULT,
@@ -153,10 +154,19 @@ const u: Mix = [['ultra_rare', 1]];
 const rolled: Mix = RANKS.map((k) => [k, RANK_WEIGHTS[k]] as const);
 
 /**
- * What a player does per hour when they do ONLY that, by stage (assumptions, not rules; the dungeon is DUNGEON_ROUND 1 for
- * the first two stages and round 2 at level 8). A "mixed" hour gives each open activity an equal share of the time.
+ * The crypt round the model plays at a stage: the LIVE config DUNGEON_ROUND at EVERY stage (EC3 finding 2 Dec: the game is round 2 for
+ * everybody, so a new player's crypt hour is the round 2 hour). The stage argument stays so a later per-stage round can come back.
+ */
+export function cryptRound(_stage: Stage): 1 | 2 {
+  return DUNGEON_ROUND;
+}
+
+/**
+ * What a player does per hour when they do ONLY that, by stage (assumptions, not rules; the crypt plays cryptRound(stage), the live
+ * DUNGEON_ROUND, at every stage). A "mixed" hour gives each open activity an equal share of the time.
  */
 export function activities(stage: Stage): Activity[] {
+  const round2 = cryptRound(stage) === 2;
   const blockMix: Mix = stage === 'new' ? [['common', 9], ['rare', 1]] : stage === 'level3' ? [['common', 13], ['rare', 6], ['ultra_rare', 1]] : [['common', 10], ['rare', 7], ['ultra_rare', 3]];
   const harvestMix: Mix = stage === 'new' ? c : stage === 'level3' ? [['common', 7], ['rare', 3]] : [['common', 80], ['rare', 17], ['ultra_rare', 3]];
   const out: Activity[] = [
@@ -168,9 +178,9 @@ export function activities(stage: Stage): Activity[] {
     },
     {
       id: 'crypt',
-      label: stage === 'level8' ? 'Crypt (round 2 rules)' : 'Crypt (round 1: slimes only)',
+      label: round2 ? 'Crypt (round 2 rules)' : 'Crypt (round 1: slimes only)',
       lines:
-        stage === 'level8'
+        round2
           ? [
               { source: 'chest', perHour: 24, mix: c, note: 'wooden chests' },
               { source: 'chest', perHour: 12, mix: r, note: 'golden chests' },
@@ -509,7 +519,7 @@ function lootDroppedGold(table: LootTableId, rng: Rng, n = 600): number {
 }
 
 /** Run gold ONE event of a dungeon line drops (the gold that goes into the bag; the other loot is not gold: nothing is sold any more). */
-function lineRunGoldPerEvent(line: GemLine, rng: Rng): number {
+export function lineRunGoldPerEvent(line: GemLine, rng: Rng): number {
   switch (line.source) {
     case 'chest': return lootDroppedGold(line.mix[0]![0] === 'common' ? 'wooden_chest' : 'golden_chest', rng);
     case 'kill': return RARE_DROP_CHANCE * lootDroppedGold(line.note.startsWith('skeleton') ? 'skeleton' : 'slime', rng);
@@ -530,9 +540,9 @@ function lineRunGoldPerEvent(line: GemLine, rng: Rng): number {
 
 /** The player is at the tavern (serving, brewing, cooking, tapping coins) this share of a mixed hour; the barrels brew and the guests wait meanwhile. The more there is to do (more activities open), the less time is spent at the bar. */
 export const TAVERN_ATTENTION_BY_STAGE: Record<Stage, number> = { new: 0.4, level3: 0.35, level8: 0.3 };
-/** Dungeon runs per hour of FOCUSED crypt play (a key costs DUNGEON_KEY_COST gold; round 1 runs are short, round 2 runs are longer). */
+/** Dungeon runs per hour of FOCUSED crypt play (a key costs DUNGEON_KEY_COST gold; round 1 runs are short, round 2 runs are longer; cryptRound). */
 export function runsPerHour(stage: Stage): number {
-  return stage === 'level8' ? 4 : 7;
+  return cryptRound(stage) === 2 ? 4 : 7;
 }
 /** The player visits the barrel and the stove every this many minutes (a brew or batch is collected and the next one started). */
 export const VISIT_EVERY_MIN = 10;
@@ -612,7 +622,7 @@ export function cravingExtraPerSale(prices: readonly number[]): number {
  * What the tavern earns per hour at FULL attention: the smaller of the guests who come, the seats and the supply, at the average drink and dish.
  * K1: every sale also pays the HOUSE BONUS for a typical raw bonus of the stage (HOUSE_BONUS_ASSUMED; the gates also run HOUSE_BONUS_BEST).
  */
-export function guestGoldPerHour(stage: Stage, prepBonus = 0, barShare = 0, houseRaw: number = HOUSE_BONUS_ASSUMED[stage], cravedShare: number = CRAVING_SALE_SHARE_ASSUMED): { gold: number; sold: number; limit: 'guests' | 'seats' | 'supply' } {
+export function guestGoldPerHour(stage: Stage, prepBonus = 0, barShare = 0, houseRaw: number = HOUSE_BONUS_ASSUMED[stage], cravedShare: number = CRAVING_SALE_SHARE_ASSUMED, arrivalMult = 1): { gold: number; sold: number; limit: 'guests' | 'seats' | 'supply' } {
   const base = tavernSetup(stage);
   // Prep tables (step T1) add dishes to every batch: the batches stay the same, so dishes per hour grow by (batch + bonus) / batch.
   const t = { ...base, dishesPerHour: base.dishesPerHour * dishesPerBatch(prepBonus) / STOVE_BATCH_MAX };
@@ -623,7 +633,7 @@ export function guestGoldPerHour(stage: Stage, prepBonus = 0, barShare = 0, hous
   const mugPrice = drinks.reduce((a, d) => a + drinkGold(d.id), 0) / drinks.length;
   const dishPrice = dishes.reduce((a, f) => a + f.baseValue, 0) / dishes.length;
   const supply = mugs + t.dishesPerHour;
-  const arrive = guestsPerHour(t.appeal);
+  const arrive = guestsPerHour(t.appeal) * arrivalMult; // EC3: a tavern night brings guests NIGHT_ARRIVAL_MULT times as often
   // TF-9: a bar guest holds a bar spot only BAR_STAY_S instead of a seat's GUEST_STAY_S (a CEILING: the spots are not limited here), so with a bar share the seats turn over faster; each bar guest also tips the speed tip on a drink (assumed always earned).
   const cap = seatCapPerHour(t.seats) * (GUEST_STAY_S / ((1 - barShare) * GUEST_STAY_S + barShare * BAR_STAY_S));
   const sold = Math.min(arrive, cap, supply);

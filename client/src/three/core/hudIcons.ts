@@ -32,6 +32,8 @@ export const HUD_ICON = {
   commissions: 'board',
   // TRADE WINDOW (debug ?tradetest only for now): the Menu tile of the test trade.
   trade: 'coins',
+  // HUD CUT (owner 2 Dec): the emote wheel's Menu tile (the round emote button left the right column).
+  emotes: 'smile',
 } as const satisfies Record<string, IconName>;
 
 export type HudIcon = keyof typeof HUD_ICON;

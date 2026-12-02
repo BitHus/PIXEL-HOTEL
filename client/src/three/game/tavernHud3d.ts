@@ -69,7 +69,8 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
     bagChanged: h.bagChanged,
     nightChip: (ms, last) => hud.setNight(ms, last),
     addSignButton: (b) => hud.addSignButton(b),
-    said: (text, who) => chatBus.post({ kind: who === 'guest' ? 'guest' : 'say', who: who === 'guest' ? 'Guest' : 'You', text }),
+    // OWNER 1 DEC: chat = online players only; guest talk stays bubbles over heads, never a chat line.
+    said: (text, who) => (who === 'guest' ? undefined : chatBus.post({ kind: 'say', who: 'You', text })),
   });
   hud.setOpen(tavern.store.view.open);
   // K1 slice 5: the commission board's Menu tile (the board prop by the tavern door opens the same panel).

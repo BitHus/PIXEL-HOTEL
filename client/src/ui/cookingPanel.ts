@@ -6,7 +6,7 @@
 
 import { rankName } from './rank.ts';
 import {
-  FOOD_TYPES, bonusesOf, slotOfDish, slotFamily, stoveBatchMaxOf, cookMs, cookReadyInMs, getFoodType, getMaterialType, maxBatchWith,
+  FOOD_TYPES, bonusesOf, slotOfDish, slotShadowed, slotFamily, stoveBatchMaxOf, cookMs, cookReadyInMs, getFoodType, getMaterialType, maxBatchWith,
   cookYield, type Cook, type FoodEffect, type FoodType, type MaterialId, type Player,
 } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
@@ -154,7 +154,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     // TC 7: a free-slot variant (any root / fruit / fish) shows only when the bag can fill it, so the list stays short.
     // VS 8: a grid of cards, the ones you can cook now first (stable: the data order otherwise).
     const canNow = (f: FoodType): number => (maxBatchWith(player!.materials, f, 1) >= 1 ? 0 : 1);
-    list.replaceChildren(...(player ? FOOD_TYPES.filter((f) => !slotOfDish(f.id) || maxBatchWith(player!.materials, f, 1) >= 1).map((f, i) => ({ f, i })).sort((a, b) => canNow(a.f) - canNow(b.f) || a.i - b.i).map((x) => row(x.f, player!)) : []));
+    list.replaceChildren(...(player ? FOOD_TYPES.filter((f) => !slotOfDish(f.id) || (!slotShadowed(f.id) && maxBatchWith(player!.materials, f, 1) >= 1)).map((f, i) => ({ f, i })).sort((a, b) => canNow(a.f) - canNow(b.f) || a.i - b.i).map((x) => row(x.f, player!)) : []));
   };
 
   return {

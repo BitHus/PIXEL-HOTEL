@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { MATERIAL_TYPES, PALETTE, paletteColor } from '@pixel-hotel/shared';
-import { itemColor } from './itemColor.ts';
+import { colorLuminance, DROP_MIN_LUM, itemColor, readableColor } from './itemColor.ts';
 
 describe('3D item colours', () => {
   it('reads the colour field as a palette index', () => {
@@ -16,6 +16,16 @@ describe('3D item colours', () => {
     for (const m of MATERIAL_TYPES) expect(PALETTE as readonly string[], m.id).toContain(itemColor(m.id));
     expect(itemColor('nothing')).toBe(paletteColor('tan'));
     expect(itemColor('nothing', '#123456')).toBe('#123456');
+  });
+  it('RUN 3D-5 #4: every ground drop colour reads (never near-black), light ones stay as they are', () => {
+    for (const m of MATERIAL_TYPES) expect(colorLuminance(readableColor(itemColor(m.id))), m.id).toBeGreaterThanOrEqual(DROP_MIN_LUM);
+    expect(readableColor(paletteColor('orchid'))).toBe(paletteColor('orchid'));
+    const lifted = readableColor('#181425');
+    expect(colorLuminance(lifted)).toBeGreaterThanOrEqual(DROP_MIN_LUM);
+    expect(colorLuminance(lifted)).toBeLessThan(DROP_MIN_LUM + 0.02);
+    // The hue family stays: blue stays the strongest channel of a dark navy.
+    const n = Number.parseInt(lifted.slice(1), 16);
+    expect(n & 255).toBeGreaterThan((n >> 16) & 255);
   });
   it('no 3D file hands the raw index to three.js', () => {
     const root = new URL('../', import.meta.url);

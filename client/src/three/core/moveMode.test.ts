@@ -3,7 +3,7 @@ import { controlsStyle, defaultMode, placeMode, runStickOn, stickScreenPoint, gr
 
 describe('moveMode (3D STICK IN ROOMS)', () => {
   it('defaults: phone landscape Joystick, phone portrait and PC Both', () => {
-    expect(defaultMode(true, 780, 360)).toBe('joystick');
+    expect(defaultMode(true, 780, 360)).toBe('both');
     expect(defaultMode(true, 360, 780)).toBe('both');
     expect(defaultMode(false, 1280, 800)).toBe('both');
   });

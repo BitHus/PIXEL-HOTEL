@@ -6,8 +6,9 @@
 //         prices guests paid show beside it. An empty menu says how to fill it (brew, cook).
 // The rules (step, switch, hint) are in shared/src/menuEdit.ts; this file only draws them.
 
-import { EMPTY_MENU_HELP, MENU_HISTORY_LENGTH, TAP_CAP, isDrinkId, priceHint, priceCeiling, getMaterialType, type Guest, type MenuRowView, type MaterialId, type Tap } from '@pixel-hotel/shared';
+import { EMPTY_MENU_HELP, MENU_HISTORY_LENGTH, TAP_CAP, isDrinkId, priceHint, priceCeiling, getMaterialType, riddleOpen, type Guest, type MenuRowView, type MaterialId, type Tap } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
+import { attachItemTip, tipItem } from './itemTip.ts';
 import { materialIconUrl } from './itemIcon.ts';
 import { iconBox, panelShell, tabBar } from './panelShell.ts';
 import { pixelIcon } from './pixelIcons.ts';
@@ -48,6 +49,7 @@ export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPane
   const shell = panelShell(parent, 'workshop-panel menu-panel tabs-named', 'Bar');
   const list = el('div', 'catalog-list');
   shell.body.append(list);
+  attachItemTip(list, parent);
   let tab: MenuTab = 'serve';
   /** The row whose detail (gauge, price mood, last prices) shows; null = all folded. */
   let focus: MaterialId | null = null;
@@ -67,12 +69,20 @@ export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPane
 
   const serveRow = (g: Guest): HTMLElement => {
     const row = el('div', 'catalog-row');
+    // 2.13: an unguessed riddle never shows its wish: the words and a Guess button (the tap opens the guess sheet).
+    if (riddleOpen(g.order)) {
+      const info = el('div', 'catalog-info');
+      info.append(el('div', 'catalog-name', 'A riddle'), el('div', 'catalog-sub', g.order!.riddle!.text));
+      row.append(el('div', 'catalog-name riddle-mark', '?'), info, textButton('Guess', () => hooks.serve(g.id)));
+      return row;
+    }
     const item = g.order!.item;
     const taken = queued.includes(g.id);
     const info = el('div', 'catalog-info');
     info.append(rankName('div', 'catalog-name', getMaterialType(item).name, item), el('div', 'catalog-sub', g.warned ? 'Waiting a long time!' : 'Waiting at a table.'));
     const b = textButton(taken ? 'On the way' : 'Serve', () => hooks.serve(g.id));
     b.disabled = taken;
+    tipItem(row, item);
     row.append(iconBox(materialIconUrl(item)), info, b);
     return row;
   };
@@ -99,6 +109,7 @@ export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPane
     sw.title = r.on ? 'On the menu (tap to switch off)' : 'Off the menu (tap to switch on)';
     row.append(iconBox(materialIconUrl(r.id)), info, price, sw);
     row.classList.toggle('focused', focus === r.id);
+    tipItem(row, r.id); // 3.15b: hold = item card
     row.dataset.item = r.id; // K1 slice 6: the 3D craving star finds the row's drink or dish
     row.addEventListener('click', (e) => {
       if (e.target instanceof Element && e.target.closest('button')) return;

@@ -33,9 +33,11 @@ import { createFightButtons3d } from '../crypt/fightButtons3d.ts';
 import { RenderClock, TickTrail, TickTrails } from '../crypt/tickTrail.ts';
 import { HitLabel } from '../blocks/hitLabel.ts';
 import { createMineHud3d } from './mineHud3d.ts';
+import { tripCard, tripEntryLine, type TripCard } from '../core/tripCard3d.ts';
 import { mineBlockLook } from './mineLooks.ts';
 import { MineMap3d } from './mineMap3d.ts';
 import { MineMobs3d } from './mineMobs3d.ts';
+import { createMoneyFly } from '../fx/moneyFly3d.ts';
 import { stepToward } from './mineReach.ts';
 
 const U = DUNGEON_BLOCK;
@@ -54,6 +56,8 @@ const HOLD_REAIM_PX = 8;
 /** At most one 'cannot reach' toast per this many ms. */
 const NO_REACH_TOAST_MS = 2500;
 
+/** Chips fly into the run bar money pill (the top-bar gem pill is not the run counter). One per page. */
+const runMoneyFly = createMoneyFly(() => document.querySelector<HTMLElement>('.run-gems'));
 export interface Mine3dHooks {
   api: GameAPI;
   ui: HTMLElement;
@@ -95,6 +99,8 @@ export function setupMine3d(h: Mine3dHooks) {
   const map = new MineMap3d(scene);
   const mobs = new MineMobs3d(scene);
   const rig = createCameraRig({ x: 0, z: 0 });
+  // 2.26 EUI9: a picked-up gem sends a "+N" chip into the RUN money pill (.run-gems: run coins + gems, runCorner3d oneRunMoney).
+  mobs.gemField.onArrive = (v, p) => runMoneyFly.fly(rig.toScreen(p), v);
   h.stage.onResize((w, hh) => rig.setSize(w, hh));
   const ray = new THREE.Raycaster();
   const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -154,6 +160,8 @@ export function setupMine3d(h: Mine3dHooks) {
   let run: DungeonRun | null = null;
   let active = false;
   let halted = false;
+  /** 3.1 TRIP LINE: the goal picked at entry (null until the player is read). */
+  let trip: TripCard | null = null;
   let busy = false;
   let pendingMs = 0;
   /** Where the avatar was in its room before the visit (it comes back there). */
@@ -251,7 +259,14 @@ export function setupMine3d(h: Mine3dHooks) {
     if (wantZoom !== appliedZoom) rig.zoomBy(wantZoom / appliedZoom);
     appliedZoom = wantZoom;
     hud.show(true);
-    void api.getPlayer().then((p) => hud.deepest(p.mineDeepest ?? 1));
+    trip = null;
+    hud.trip(null);
+    void api.getPlayer().then((p) => {
+      hud.deepest(p.mineDeepest ?? 1);
+      if (!active) return;
+      trip = tripCard(p, 'mine');
+      if (run) trip.hudUpdate(run.bag, hud.trip);
+    });
     fight.show(true);
     h.entered?.();
     hud.refresh(r);
@@ -310,6 +325,7 @@ export function setupMine3d(h: Mine3dHooks) {
     judgeDig(u.run);
     hud.refresh(u.run);
     fight.refresh(u.run);
+    trip?.hudUpdate(u.run.bag, hud.trip);
     if (u.result) void finish(u.result);
     else checkStatus();
   }
@@ -423,7 +439,7 @@ export function setupMine3d(h: Mine3dHooks) {
     press = null;
     toast.clear?.();
     // RUN 3D-3 #15: the same number as the run HUD's one money counter.
-    const asked = showExitChoice(h.ui, { floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold + r.bag.gems });
+    const asked = showExitChoice(h.ui, { floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold + r.bag.gems, notes: trip?.exitNotes(r.bag) });
     skinPanels(h.ui);
     void asked.then((choice) => {
       halted = false;
@@ -442,9 +458,11 @@ export function setupMine3d(h: Mine3dHooks) {
     }
     // RUN 3D-3 #14: the Rope up toast must not stay over the result.
     toast.clear?.();
-    const shown = showRunResult(h.ui, result, h.backTo());
+    const shown = showRunResult(h.ui, result, h.backTo(), false, trip?.resultNotes(result));
     skinPanels(h.ui);
     await shown;
+    trip = null;
+    hud.trip(null);
     active = false;
     halted = false;
     run = null;
@@ -514,7 +532,8 @@ export function setupMine3d(h: Mine3dHooks) {
       // MINE LIFT (slice 4): a free start at depth 4 or 7 once reached; "Deepest: N" always.
       const deepest = p.mineDeepest ?? 1;
       const lift = liftPicker(liftDepths(p), deepest);
-      if (!(await confirmBuy(h.ui, { name: 'The mine', detail, price: null, yes: 'Enter', extra: lift.el }))) return;
+      const aim = tripEntryLine(p, 'mine');
+      if (!(await confirmBuy(h.ui, { name: 'The mine', detail: aim ? `${detail} ${aim}` : detail, price: null, yes: 'Enter', extra: lift.el }))) return;
       const r = await api.mineStart(lift.depth());
       if (!r) return toast('The mine cannot be entered now.');
       await enter(r, false);

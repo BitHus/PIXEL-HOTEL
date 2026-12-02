@@ -20,7 +20,9 @@ describe('iconPixels', () => {
       for (let i = 0; i < ICON_SIZE; i++) {
         for (const [x, y] of [[i, 0], [i, ICON_SIZE - 1], [0, i], [ICON_SIZE - 1, i]] as const) expect(at(px, x, y), `${shape} ${x},${y}`).toBeNull();
       }
-      expect(px).toContain(paletteColor('outline'));
+      // R8: a coloured outline (no pure ink): some pixel is much darker than the fill colours
+      const lum = (hex: string): number => parseInt(hex.slice(1, 3), 16) + parseInt(hex.slice(3, 5), 16) + parseInt(hex.slice(5, 7), 16);
+      expect(px.some((c) => c !== null && lum(c) < 180)).toBe(true);
     });
   }
 

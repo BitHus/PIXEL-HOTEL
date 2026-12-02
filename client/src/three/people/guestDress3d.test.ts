@@ -1,0 +1,78 @@
+// DOLL POLISH r3: guests get the whole doll wardrobe, never a clashing colour pair, the same look every time; hats never
+// leave a doll bald (a fringe under the brim), crowns of flowers sit on the full hair.
+import { describe, expect, it } from 'vitest';
+import { CLOTHING, guestLook, PALETTE_NAMES, type AvatarLook } from '@pixel-hotel/shared';
+import { CLASH, colourDistance, dressGuest, GUEST_WARDROBE, guestLook3d, unclash } from './guestDress3d.ts';
+import { BlockyBuilder } from './blocky/builder.ts';
+import { buildBlocky, blockyPartsMissing } from './blocky/figure.ts';
+import { HATS } from './blocky/hats.ts';
+import { lookOf } from './look3d.ts';
+
+const n = (i: number): (typeof PALETTE_NAMES)[number] => PALETTE_NAMES[i]!;
+const pi = (name: string): number => PALETTE_NAMES.indexOf(name as (typeof PALETTE_NAMES)[number]);
+
+describe('guest dress (3D)', () => {
+  it('wardrobe ids are real clothing pieces of their slot', () => {
+    for (const [slot, ids] of Object.entries(GUEST_WARDROBE)) {
+      for (const id of ids) expect(CLOTHING.find((c) => c.id === id)?.slot, id).toBe(slot);
+    }
+  });
+
+  it('is stable for the same look and builds every part', () => {
+    for (let i = 0; i < 60; i++) {
+      expect(dressGuest(guestLook(i))).toEqual(dressGuest(guestLook(i)));
+      expect(blockyPartsMissing(guestLook3d(guestLook(i)))).toEqual([]);
+    }
+  });
+
+  it('gives guests variety: many hair styles, tops and some hats', () => {
+    const looks = Array.from({ length: 80 }, (_, i) => dressGuest(guestLook(i + 1)));
+    expect(new Set(looks.map((l) => l.hairStyle)).size).toBeGreaterThanOrEqual(10);
+    expect(new Set(looks.map((l) => l.top)).size).toBeGreaterThanOrEqual(7);
+    const hats = looks.filter((l) => l.hat).length;
+    expect(hats).toBeGreaterThan(10);
+    expect(hats).toBeLessThan(45);
+  });
+
+  it('never leaves a clash: hair vs skin, top vs hair and skin, legs vs top', () => {
+    for (let i = 0; i < 200; i++) {
+      const l = dressGuest(guestLook(i));
+      expect(colourDistance(n(l.hair), n(l.skin)), `guest ${i} hair`).toBeGreaterThanOrEqual(CLASH.hairSkin);
+      expect(colourDistance(n(l.shirt), n(l.hair)), `guest ${i} top`).toBeGreaterThanOrEqual(CLASH.topHair);
+      expect(colourDistance(n(l.shirt), n(l.skin))).toBeGreaterThanOrEqual(CLASH.topSkin);
+      expect(colourDistance(n(l.legs), n(l.shirt))).toBeGreaterThanOrEqual(CLASH.legsTop);
+    }
+  });
+
+  it('fixes the owner examples (orange hair on tan skin, white hair on a cream top) and leaves good pairs alone', () => {
+    const base: AvatarLook = { skin: pi('tan'), hair: pi('clay'), hairStyle: 'short', top: 'tunic', shirt: pi('forest'), bottoms: 'trousers', legs: pi('walnut'), shoes: pi('walnut') };
+    expect(unclash(base).hair).not.toBe(pi('clay'));
+    const pale = unclash({ ...base, skin: pi('tan'), hair: pi('silver'), shirt: pi('cream') });
+    expect(pale.shirt).not.toBe(pi('cream'));
+    const good = { ...base, hair: pi('walnut') };
+    expect(unclash(good)).toEqual(good);
+  });
+});
+
+describe('hats on dolls (r3)', () => {
+  const pieces = (hat: string | undefined, hairStyle = 'short'): number => {
+    const f = new BlockyBuilder();
+    buildBlocky(f, { ...lookOf(guestLook(33)), hairStyle, hat });
+    return f.pieces.length;
+  };
+  it('a brimmed hat keeps a fringe and sides of hair (not bald)', () => {
+    const f = new BlockyBuilder();
+    buildBlocky(f, { ...lookOf(guestLook(33)), hairStyle: 'short', hat: 'wool_cap' });
+    const hairCol = lookOf(guestLook(33)).hair[1];
+    // shell + fringe under the brim, both on the head bone in the hair colour
+    expect(f.pieces.filter((p) => p.bone === 'head' && p.color === hairCol).length).toBeGreaterThanOrEqual(2);
+    expect(f.hatBand).toBeNull();
+  });
+  it('flower crown and circlet sit on the full hair; hoods and helms hide it', () => {
+    expect(HATS.flower_crown!.onHair).toBe(true);
+    expect(HATS.circlet!.onHair).toBe(true);
+    const bare = pieces(undefined);
+    expect(pieces('flower_crown')).toBeGreaterThan(bare);
+    expect(HATS.hood_coif!.hides).toBe('all');
+  });
+});

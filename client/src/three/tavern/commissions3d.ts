@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { doorZoneRect, type CommissionBoard, type GameAPI, type Room } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
+import { attachItemTip, tipItem } from '../../ui/itemTip.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -52,6 +53,7 @@ export function setupCommissions3d(ui: HTMLElement, h: Commissions3dHooks) {
   const all = el('button', 'btn commission-all', 'Hand in all');
   all.type = 'button';
   const how = el('div', 'catalog-sub commission-how', BOARD_HOW);
+  attachItemTip(cards, ui);
   shell.body.append(head, cards, all, how);
   panels.add('commissions', shell.el);
 
@@ -70,6 +72,7 @@ export function setupCommissions3d(ui: HTMLElement, h: Commissions3dHooks) {
     cards.replaceChildren(
       ...b.cards.map((c) => {
         const card = el('div', `renown-card commission-card${c.filled ? ' done' : ''}`);
+        tipItem(card, c.item);
         const btn = el('button', 'btn small commission-in', c.filled ? 'Done' : 'Hand in');
         btn.type = 'button';
         btn.disabled = c.refusal !== null;

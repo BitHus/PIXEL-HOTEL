@@ -5,6 +5,8 @@ export * from './codec.ts';
 export * from './walk.ts';
 export * from './reach.ts';
 export * from './target.ts';
+// W-B3 / DC11 = the real jump and the airborne place.
+export * from './jump.ts';
 // S2 = the saved realm (state), kinds, place, punch, plants, drops.
 export * from './state.ts';
 export * from './kinds.ts';

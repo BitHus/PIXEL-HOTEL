@@ -6,6 +6,7 @@
 import { TRAY_MAX, type MaterialId, type OrderChip } from '@pixel-hotel/shared';
 import { el } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
+import { attachItemTip, tipItem } from './itemTip.ts';
 import { bestGuestForTrayItem, chipTitle, showGrabAll, showServeAll } from './ordersStripLogic.ts';
 import './ordersStrip.css';
 
@@ -57,6 +58,7 @@ export function createOrdersStrip(
   const moreEl = el('span', 'orders-more');
   moreEl.hidden = true;
   root.append(chipsEl, moreEl, grabBtn, serveBtn, trayEl);
+  attachItemTip(chipsEl);
   const CHIP_CAP: Record<string, number> = { phone: 4, tablet: 5, desktop: 6 };
   const shown = new Map<number, { button: HTMLButtonElement; img: HTMLImageElement; bar: HTMLElement; badge: HTMLElement; item: MaterialId }>();
   let trayKey = '';
@@ -107,12 +109,14 @@ export function createOrdersStrip(
             e.stopPropagation();
             h.onChip(c.guestId);
           });
+          tipItem(button, c.item); // 3.15b: hold a chip = item card
           s = { button, img, bar, badge, item: c.item };
           img.src = materialIconUrl(c.item);
           shown.set(c.guestId, s);
         }
         if (s.item !== c.item) {
           s.item = c.item;
+          tipItem(s.button, c.item);
           s.img.src = materialIconUrl(c.item);
         }
         // Keep the DOM in chip order (least patience first) without rebuilding the buttons.

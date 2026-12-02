@@ -16,6 +16,8 @@ export interface MineHud3d {
   arrow(hint: PortalHint | null, from: { x: number; y: number }, to: { x: number; y: number }, t: number): void;
   /** Rope progress 0..1 (null = not roping). */
   rope(frac: number | null): void;
+  /** 3.1 TRIP LINE: "This trip: Iron sword: 3 of 5 bars" under the depth (null = hidden). */
+  trip(text: string | null): void;
 }
 
 export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): void; say?(text: string): void }): MineHud3d {
@@ -29,7 +31,9 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   const ropeFill = el('div', 'mine3d-rope-fill');
   ropeBar.append(ropeFill, el('span', 'mine3d-rope-text', 'Roping up... stand still'));
   ropeBar.hidden = true;
-  top.append(depth, hpBar, ropeBar);
+  const tripLine = el('div', 'mine3d-depth run3d-trip');
+  tripLine.hidden = true;
+  top.append(depth, tripLine, hpBar, ropeBar);
   const arrow = el('div', 'mine3d-arrow');
   arrow.hidden = true;
   arrow.title = 'The portal is this way';
@@ -95,6 +99,10 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     rope(frac) {
       ropeBar.hidden = frac === null;
       if (frac !== null) ropeFill.style.width = `${Math.round(frac * 100)}%`;
+    },
+    trip(text) {
+      tripLine.hidden = !text;
+      tripLine.textContent = text ?? '';
     },
   };
 }

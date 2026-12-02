@@ -19,7 +19,7 @@ import { CROP_TYPES, MATERIAL_TYPES } from './materials.ts';
 import { enemyKey } from './seen.ts';
 import { SPLICE_RECIPES, SPLICE_SEEDS, isSpliceResult, pairKey } from './splice.ts';
 import { poolResultSeeds } from './spliceRule.ts';
-import { BOOK_GEM_RANK } from './config.ts';
+import { BOOK_GEM_RANK, VISITORS_BOOK_ID } from './config.ts';
 import { gemDrop } from './gems.ts';
 import type { Rank, Rng, SeenMap } from './types.ts';
 
@@ -91,6 +91,7 @@ export function sourceOf(id: string): string {
   if (RENOWN_RANKS.some((k) => k.gift === id)) parts.push('Tavern renown');
   if (isClawPrize(id)) parts.push('Tavern claw');
   if (isGoldPiece(id)) parts.push('Gold exchange');
+  if (id === VISITORS_BOOK_ID) parts.push('Notable guests');
   if (id === RETIRED_TABLE || RETIRED_BAR_TYPES.includes(id)) parts.push('Retired (old saves)');
   return parts.length > 0 ? parts.join(', ') : 'Unknown';
 }

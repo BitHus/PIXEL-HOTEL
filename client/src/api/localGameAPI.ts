@@ -24,7 +24,7 @@ import {
   type GameAPI, type GameState, type Inventory, type ItemsResult, type NavGrid, type PlaceAt, type PlacingSession,
   type Player, type Point, type Rect, type Room, type RoomState, type SitResult,
 } from '@pixel-hotel/shared';
-import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings, ClawAim, ClawOutcome, ClawRefusal, ClawView, AwaySummary } from '@pixel-hotel/shared';
+import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings, ClawAim, ClawOutcome, ClawRefusal, ClawView, AwaySummary, VisitorsView } from '@pixel-hotel/shared';
 import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom, retireDigRun, DIG_RUN_RETIRED_NOTICE, SAVE_COALESCE_MS } from '@pixel-hotel/shared';
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
 import {
@@ -45,6 +45,7 @@ import type { GoldExchangeView } from '@pixel-hotel/shared';
 import { progressApi } from './progressApi.ts';
 import { savesApi } from './savesApi.ts';
 import { tavernApi } from './tavernApi.ts';
+import { visitorsApi } from './visitorsApi.ts';
 import { realmApi } from './realmApi.ts';
 import type { Face, RealmBody, RealmCell, RealmDropsView, RealmGrid, RealmResult, RealmView } from '@pixel-hotel/shared';
 
@@ -355,6 +356,8 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async serveGuest(guestId: number): Promise<boolean> { return tavernApi.serveGuest(this, guestId); }
   async pourHeld(heldMs: number, pick?: { standUid: number; slot: number }): Promise<boolean> { return tavernApi.pourHeld(this, heldMs, pick); }
   async carryHeld(guestId: number): Promise<boolean> { return tavernApi.carryHeld(this, guestId); }
+  async riddleChoices(guestId: number): Promise<MaterialId[]> { return tavernApi.riddleChoices(this, guestId); }
+  async guessRiddle(guestId: number, item: MaterialId): Promise<{ hit: boolean; tip: number; queued: boolean } | null> { return tavernApi.guessRiddle(this, guestId, item); }
   async returnTray(): Promise<boolean> { return tavernApi.returnTray(this); }
   async giveOnTheHouse(guestId: number): Promise<boolean> { return tavernApi.giveOnTheHouse(this, guestId); }
   async grabAll(): Promise<boolean> { return tavernApi.grabAll(this); }
@@ -376,6 +379,9 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async handInCommission(slot: number, tzOffsetMin: number): Promise<{ gems: number; renown: number } | { refused: CommissionRefusal }> { return tavernApi.handInCommission(this, slot, tzOffsetMin); }
   async handInAllCommissions(tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[] }> { return tavernApi.handInAllCommissions(this, tzOffsetMin); }
   async getCravings(): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }> { return tavernApi.getCravings(this); }
+  async getVisitors(): Promise<VisitorsView> { return visitorsApi.getVisitors(this); }
+  async joinSong(guestId: number): Promise<{ renown: number; tip: number; mates: number[] } | null> { return visitorsApi.joinSong(this, guestId); }
+  async hushSong(guestId: number): Promise<{ calmed: number[] } | null> { return visitorsApi.hushSong(this, guestId); }
   async getAwaySummary(lastSeenMs: number, tzOffsetMin: number): Promise<AwaySummary> { return tavernApi.getAwaySummary(this, lastSeenMs, tzOffsetMin); }
   async getClaw(tzOffsetMin: number): Promise<ClawView> { return tavernApi.getClaw(this, tzOffsetMin); }
   async playClaw(aim: ClawAim, tzOffsetMin: number): Promise<{ outcome: ClawOutcome; prize: string | null; paidWith: 'free' | 'token'; gains: GainList; view: ClawView } | { refused: ClawRefusal }> { return tavernApi.playClaw(this, aim, tzOffsetMin); }
@@ -499,6 +505,9 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
       s = r.state;
       tavernEvents.push(...r.events);
     }
+    // C6: songs end, and now and then an eating guest starts one (visitorsApi.stepSongs; only while the player is in the tavern).
+    const songs = visitorsApi.stepSongs(this, s, now);
+    s = songs.state;
     // Also piles that were already lying there (an old save, a missed event): sweep when nothing else changed.
     if (s === this.state && s.tavern.mess.length === 0) return;
     // Auto-collect (owner 17 Nov): a guest's coins, gem tip and empty mug go straight to the wallet; the usual events still play.
@@ -506,12 +515,13 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     s = swept.events.length > 0 ? this.hintDone(swept.state, 2) : swept.state;
     // Only events change what is worth saving; walking positions are not saved every step.
     // CODE HEALTH 5: coalesced (one write per SAVE_COALESCE_MS), flushed on hide / pagehide and by every explicit save.
-    if (tavernEvents.length > 0 || swept.events.length > 0) {
+    if (tavernEvents.length > 0 || swept.events.length > 0 || songs.events.length > 0) {
       this.state = arrangeState(s);
       this.saveSoon();
     } else this.state = s;
     for (const e of tavernEvents) this.emitTavern(e);
     for (const e of swept.events) this.emitTavern(e);
+    for (const e of songs.events) this.emitTavern(e);
   }
 
   /** Debug (Blockers mode): rectangles that block walking in the current room (not saved). */

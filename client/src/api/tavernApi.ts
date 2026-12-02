@@ -8,6 +8,8 @@ import {
   gain,
   gainsSince,
   deliverOrder,
+  guessRiddle,
+  riddleChoices,
   handOver,
   grabAll,
   serveRoute,
@@ -184,6 +186,22 @@ export const tavernApi = {
     if (h.nextServe()) return true;
     h.dropServe();
     return false;
+  },
+
+  /** 2.13 RIDDLE ORDERS: the menu things the player can guess for this guest (empty = no unguessed riddle). */
+  async riddleChoices(h: LocalGameAPI, guestId: number): Promise<MaterialId[]> {
+    return h.inTavern() ? riddleChoices(h.state, guestId) : [];
+  },
+
+  /** 2.13: the guess turns the riddle into a normal order for that item; then it is served like a tap on the guest (queued, or a toast event when the tap or stash is empty). */
+  async guessRiddle(h: LocalGameAPI, guestId: number, item: MaterialId): Promise<{ hit: boolean; tip: number; queued: boolean } | null> {
+    if (!h.inTavern()) return null;
+    const r = guessRiddle(h.state, guestId, item, h.now());
+    if (!r) return null;
+    h.commit(r.state);
+    h.emitTavern({ t: 'riddle', guestId, item, hit: r.hit, tip: r.tip });
+    const queued = await tavernApi.serveGuest(h, guestId);
+    return { hit: r.hit, tip: r.tip, queued };
   },
 
   async tidyTable(h: LocalGameAPI, messId: number, what: 'coins' | 'dish'): Promise<boolean> {
@@ -643,6 +661,7 @@ export const tavernApi = {
       if (d && spot) {
         h.commit(d.state);
         h.emitTavern({ t: 'served', guestId: d.guestId, item: d.item, spot });
+        if (d.round) h.emitTavern({ t: 'whole_round', guestIds: d.round.guestIds, tip: d.round.tip }); // GP2
         tavernApi.deliverySays(h, d);
       }
       h.emitTavern({ t: 'tray', mugs: h.state.tavern.tray.map((m) => ({ ...m })) });

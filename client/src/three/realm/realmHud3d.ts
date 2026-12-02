@@ -4,6 +4,7 @@
 import '../crypt/fightButtons3d.css';
 import './realm3d.css';
 import { el } from '../../ui/dom.ts';
+import { pixelIcon, type IconName } from '../../ui/pixelIcons.ts';
 
 export interface RealmHudHooks {
   /** The Action button (or E / F) went down (true) or up (false). */
@@ -19,6 +20,14 @@ export interface RealmHud3d {
   stats(text: string | null): void;
 }
 
+// OWNER PHONE 2 DEC #6: the buttons were word-only grey discs; now an icon (the hotbar tool's action) with a small word under it.
+const ACT_ICON: Record<string, IconName> = { Punch: 'punch', Place: 'stack', Plant: 'sprout' };
+const icon = (name: IconName): SVGSVGElement => {
+  const s = pixelIcon(name);
+  s.classList.add('rl3d-icon');
+  return s;
+};
+
 const typing = (e: KeyboardEvent): boolean => {
   const t = e.target as HTMLElement | null;
   return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
@@ -31,8 +40,10 @@ export function createRealmHud3d(ui: HTMLElement, h: RealmHudHooks): RealmHud3d 
   act.type = 'button';
   act.title = 'Act on the yellow block (hold to repeat) [E]';
   const actText = el('span', 'rl3d-label', 'Punch');
-  act.append(actText);
-  const jump = el('button', 'fb3d-btn rl3d-jump', 'Jump');
+  let actIcon = icon('punch');
+  act.append(actIcon, actText);
+  const jump = el('button', 'fb3d-btn rl3d-jump');
+  jump.append(icon('jump'), el('span', 'rl3d-label', 'Jump'));
   jump.type = 'button';
   jump.title = 'Jump [Space]';
   wrap.append(jump, act);
@@ -103,7 +114,12 @@ export function createRealmHud3d(ui: HTMLElement, h: RealmHudHooks): RealmHud3d 
       }
     },
     label(text, has) {
-      if (actText.textContent !== text) actText.textContent = text;
+      if (actText.textContent !== text) {
+        actText.textContent = text;
+        const next = icon(ACT_ICON[text] ?? 'punch');
+        actIcon.replaceWith(next);
+        actIcon = next;
+      }
       act.classList.toggle('none', !has);
     },
     stats(text) {

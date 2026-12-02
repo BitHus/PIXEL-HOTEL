@@ -120,6 +120,9 @@ export class BlockyBuilder {
   hemFront: number | null = null;
   /** Set once a belt is on (an outer piece does not draw a second one). */
   belted = false;
+  /** Set while a hat is worn over the hair (head bone y of the hat's lower edge): the hair shell tucks under it and a
+   *  fringe shows below it (r3: under a hat the doll looked bald). null = no hat. */
+  hatBand: number | null = null;
 
   constructor(readonly P: Proportions = BLOCKY) {}
 

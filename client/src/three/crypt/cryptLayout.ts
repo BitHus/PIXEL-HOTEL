@@ -143,6 +143,33 @@ export function frontWall(m: DungeonMap, c: number, r: number, g: { x: number; z
   return (sx !== 0 && isFloor(m, c - sx, r)) || (sz !== 0 && isFloor(m, c, r - sz)) || (sx !== 0 && sz !== 0 && isFloor(m, c - sx, r - sz));
 }
 
+/** A wall drawn at this height or lower is a LOW wall (a cut stub or a front wall): its top gets the dark cut-away cap (RUN 3D-5 #10). */
+export function lowWall(h: number): boolean {
+  return h <= CRYPT_WALL_FRONT + 1e-6;
+}
+
+/** Sampling step (units) of canSee. */
+const SIGHT_STEP = 0.2;
+
+/**
+ * RUN 3D-5 #10 (slimes in the void): true when no wall block lies on the straight line between two ground points (units, cell = 1).
+ * The two end cells never block; a solid prop's block (`solid`, row-major index) is low and does not block the view. The light
+ * radius alone (dungeon/fog.ts litBlocks) reaches through walls, so an enemy in the next room showed in the dark.
+ */
+export function canSee(m: DungeonMap, ax: number, az: number, bx: number, bz: number, solid?: ReadonlySet<number>): boolean {
+  const d = Math.hypot(bx - ax, bz - az);
+  const n = Math.ceil(d / SIGHT_STEP);
+  const ac = Math.floor(ax), ar = Math.floor(az), bc = Math.floor(bx), br = Math.floor(bz);
+  for (let i = 1; i < n; i++) {
+    const t = i / n;
+    const c = Math.floor(ax + (bx - ax) * t);
+    const r = Math.floor(az + (bz - az) * t);
+    if ((c === ac && r === ar) || (c === bc && r === br)) continue;
+    if (!isFloor(m, c, r) && !solid?.has(r * m.cols + c)) return false;
+  }
+  return true;
+}
+
 /** World px of a cell's middle. */
 export function cellMid(c: Cell): { x: number; y: number } {
   return { x: (c.c + 0.5) * DUNGEON_BLOCK, y: (c.r + 0.5) * DUNGEON_BLOCK };

@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { getFurnitureType, type ClawOutcome, type ClawView, type GameAPI, type GainList, type Rank } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
+import { attachItemTip, tipItem } from '../../ui/itemTip.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -61,6 +62,7 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
   const special = el('div', 'catalog-sub claw-special');
   const how = el('div', 'catalog-sub claw-how');
   shell.body.append(tries, view, steps, slider, drop, result, prizeList, special, how);
+  attachItemTip(prizeList, ui);
 
   let v: ClawView | null = null;
   let aim = { x: 2.5, z: 1.5 };
@@ -296,6 +298,7 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
     prizeList.replaceChildren(
       ...v.prizes.map((p) => {
         const row = el('div', `claw-prize${p.helped ? ' helped' : ''}`);
+        tipItem(row, p.id);
         row.append(rarityNameEl(getFurnitureType(p.id).name, p.rank), el('span', 'claw-grip', p.helped ? ' wider ring' : p.misses > 0 ? ` ${p.misses} miss` : ''));
         return row;
       }),

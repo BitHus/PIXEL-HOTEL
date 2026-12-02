@@ -10,6 +10,7 @@ import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import type { Guest, TavernState } from './tavern.ts';
 import type { MaterialId } from './types.ts';
+import { riddleOpen } from './riddle.ts';
 
 /** One mug or dish on the tray. `perfect` = poured in the perfect window (a small tip on delivery). */
 export interface TrayMug {
@@ -24,13 +25,13 @@ export function trayFull(t: Pick<TavernState, 'tray'>, max = TRAY_MAX): boolean 
 
 /** The guests with an OPEN order for exactly this item (they pulse while a matching mug is on the tray), in guest order. */
 export function guestsWaitingFor(t: Pick<TavernState, 'guests'>, item: MaterialId): number[] {
-  return t.guests.filter((g) => g.phase === 'order' && g.order?.item === item).map((g) => g.id);
+  return t.guests.filter((g) => g.phase === 'order' && g.order?.item === item && !riddleOpen(g.order)).map((g) => g.id);
 }
 
 /** The guests the tray can serve right now: open orders for any item on the tray. */
 export function guestsTrayCanServe(t: Pick<TavernState, 'guests' | 'tray'>): number[] {
   const items = new Set(t.tray.map((m) => m.item));
-  return t.guests.filter((g) => g.phase === 'order' && g.order !== null && items.has(g.order.item)).map((g) => g.id);
+  return t.guests.filter((g) => g.phase === 'order' && g.order !== null && !riddleOpen(g.order) && items.has(g.order.item)).map((g) => g.id);
 }
 
 /** The tray without ONE mug of `item` (a perfect one goes first, it earns the tip), and that mug. Null = none of that item. */
@@ -63,6 +64,8 @@ export interface OrderChip {
   state: 'waiting' | 'queued' | 'pouring' | 'ready';
   /** TF: where it is delivered: a bar guest takes a hand-over at the bar, a table guest gets the mug carried. */
   where: 'bar' | 'table';
+  /** 2.13: an unguessed riddle: what the guest said (the item stays hidden; a tap opens the guess). Absent = a plain order. */
+  riddle?: string;
 }
 
 /** The orders strip: one chip per open order, the guest who waits longest first (least patience left). */
@@ -73,7 +76,8 @@ export function ordersStrip(t: Pick<TavernState, 'guests' | 'tray' | 'serveQueue
   const sorted = [...open].sort((a, b) => a.patienceMs - b.patienceMs);
   const chips: OrderChip[] = [];
   for (const g of sorted) {
-    const left = have.get(g.order.item) ?? 0;
+    const riddle = riddleOpen(g.order) ? g.order.riddle!.text : undefined;
+    const left = riddle ? 0 : (have.get(g.order.item) ?? 0);
     const ready = left > 0;
     if (ready) have.set(g.order.item, left - 1); // one mug serves one guest
     chips.push({
@@ -83,6 +87,7 @@ export function ordersStrip(t: Pick<TavernState, 'guests' | 'tray' | 'serveQueue
       urgent: g.patienceMs <= (g.kind2 === 'bar' ? BAR_PATIENCE_WARN_MS : GUEST_PATIENCE_WARN_MS),
       state: ready ? 'ready' : g.id === pouringId ? 'pouring' : t.serveQueue.includes(g.id) ? 'queued' : 'waiting',
       where: g.kind2 === 'bar' ? 'bar' : 'table',
+      ...(riddle ? { riddle } : {}),
     });
   }
   return chips;

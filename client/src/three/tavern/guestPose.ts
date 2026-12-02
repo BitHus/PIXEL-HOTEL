@@ -1,6 +1,6 @@
 // 3D: what a game Guest looks like right now (pure): walking a path, sitting at its seat spot, or standing (bar guests, waiting).
 // The GameAPI sends the guest list with each one's path; the 3D view animates the path itself (like the 2D GuestViews).
-import { DRINK_TYPES, type Guest, type MaterialId, type Point } from '@pixel-hotel/shared';
+import { DRINK_TYPES, riddleOpen, type Guest, type MaterialId, type Point } from '@pixel-hotel/shared';
 import { YAW } from '../core/facing.ts';
 
 export { YAW };
@@ -23,7 +23,8 @@ export function servedItem(g: Guest): MaterialId | null {
 
 /** What the guest wants (an open order), or null. */
 export function wantedItem(g: Guest): MaterialId | null {
-  return g.phase === 'order' && g.order ? g.order.item : null;
+  // 2.13: an unguessed riddle hides the wish (riddle3d.ts floats a '?' instead).
+  return g.phase === 'order' && g.order && !riddleOpen(g.order) ? g.order.item : null;
 }
 
 /** How high each seat's top is in the 3D models (world units); other seats use the avatar's default. */

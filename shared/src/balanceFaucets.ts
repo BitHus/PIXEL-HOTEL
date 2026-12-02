@@ -1,0 +1,279 @@
+// EC3 ANTI-INFLATION GATES (docs/ROADMAP.md ECONOMY block EC3 + EC4): the EXPECTED and WORST-CASE money of every faucet added since ECON-1
+// (regulars G4, On the house 2.27, the tavern claw F1, the commission board, the tavern night, crypt round 2 at every stage, cave gems,
+// realm drops, gem stacks EC14, gold as furniture EC6), a faucet / sink ratio per stage and a gems-per-hour ceiling. Pure maths on the
+// real rules and data (no rng except the seeded run-gold expectation of balance.ts); balanceFaucets.test.ts holds the gates and
+// tools/simulate-economy.ts prints faucetReport(). The gate limits below are TEST limits (not game numbers): a failing gate means a
+// game number must change (owner decision), never the limit.
+
+import {
+  activities,
+  focusedGems,
+  gemsPerEvent,
+  guestGoldPerHour,
+  lineRunGoldPerEvent,
+  STAGE_LEVEL,
+  STAGES,
+  TAVERN_ATTENTION_BY_STAGE,
+  walletBySource,
+  walletGemsPerHour,
+  guestShareWithReserve,
+  type Stage,
+} from './balance.ts';
+import { hoursToLevel } from './balanceXp.ts';
+import { realmStartYield } from './balanceRealm.ts';
+import { CLAW_PRIZES } from './claw.ts';
+import { commissionDayCap } from './commissions.ts';
+import {
+  BLOCK_HIT_COOLDOWN_MS,
+  CELLAR_BUILD_COST,
+  CELLAR_UPGRADE_COST,
+  CLAW_FREE_PER_DAY,
+  CLAW_PILE_MIX,
+  CLAW_SPECIAL_LEGENDARY,
+  CLAW_TOKENS_COMMISSION,
+  CLAW_TOKENS_NIGHT,
+  COMMISSION_HANDINS_PER_DAY,
+  DUNGEON_KEY_COST,
+  FARM_UPGRADE_COST,
+  HOUSE_BONUS_ASSUMED,
+  HOUSE_BONUS_BEST,
+  HOUSE_ROUND_NIGHT_CAP,
+  HOUSE_ROUND_RENOWN,
+  NIGHT_ARRIVAL_MULT,
+  NIGHT_MS,
+  NIGHT_REST_MS,
+  REALM_PLANT_CAP,
+  REGULAR_EVERY,
+  REGULAR_FAV_GEMS,
+  ROOM_UPGRADE_COST,
+  SEED_BACK_CHANCE,
+  SEED_GROW_MS,
+  SONG_TIP,
+  SONG_TIP_GAP_MS,
+} from './config.ts';
+import { catalogPrice, catalogTypes } from './economy.ts';
+import { getFurnitureType } from './furniture.ts';
+import { LEVEL_TOTAL_XP } from './levels.ts';
+import { CROP_TYPES } from './materials.ts';
+import { PACK_TYPES } from './packs.ts';
+import { seededRng } from './rng.ts';
+import { stylePrice, STYLE_TYPES } from './styles.ts';
+import type { Rank } from './types.ts';
+
+// ---------- The gate limits (test limits, not game numbers) ----------
+
+/** The approved ECON-1 wallet hour (docs/PLAN-3D-ECONOMY.md BALANCE PROPOSAL 1): 466 / 570 / 785 gems. */
+export const APPROVED_WALLET_HOUR: Record<Stage, number> = { new: 466, level3: 570, level8: 785 };
+/** The gems-per-hour CEILING of a typical mixed hour: the approved hour + 15% (the drift balance.test already allows). */
+export const GEMS_HOUR_CEILING_MULT = 1.15;
+/** The WORST hour (every capped faucet at its cap inside one hour, best house bonus, a favourite regular on every sale, back-to-back nights, a full reserve cellar) stays under this times the ceiling. */
+export const WORST_HOUR_MULT = 1.5;
+/** One faucet with a DAILY cap (commissions, the claw pile) pays at most this share of ONE mixed hour per day. */
+export const DAILY_FAUCET_SHARE_MAX = 0.5;
+/** On the house: the renown of a whole night of treats is at most this many served guests' base renown. */
+export const TREAT_RENOWN_GUESTS_MAX = 1;
+/** The one-off gem sinks (catalog once, room upgrades, cellar, styles) absorb at least this many hours of mixed income at every stage. */
+export const SINK_HOURS_MIN = 10;
+
+/** The ceiling of a stage. */
+export function gemsHourCeiling(stage: Stage): number {
+  return APPROVED_WALLET_HOUR[stage] * GEMS_HOUR_CEILING_MULT;
+}
+
+// ---------- G4 regulars: their part rides the HOUSE BONUS and its cap ----------
+
+/** Share of guests who can be regulars: a single guest whose id is a multiple of REGULAR_EVERY (an upper bound: all guests counted). */
+export const REGULAR_SHARE_MAX = 1 / REGULAR_EVERY;
+
+/** The guests' wallet share when EVERY sale pays the best house bonus AND a favourite regular's part (the worst case). */
+export function regularsWorstShare(stage: Stage): number {
+  const by = walletBySource(stage, undefined, HOUSE_BONUS_BEST + REGULAR_FAV_GEMS);
+  const total = [...by.values()].reduce((a, b) => a + b, 0);
+  return (by.get('guests') ?? 0) / total;
+}
+
+/** Extra gems per FOCUSED tavern hour a favourite regular on every sale adds over the best house bonus alone (worst case). */
+export function regularsWorstExtraPerHour(stage: Stage): number {
+  return guestGoldPerHour(stage, 0, 0, HOUSE_BONUS_BEST + REGULAR_FAV_GEMS).gold - guestGoldPerHour(stage, 0, 0, HOUSE_BONUS_BEST).gold;
+}
+
+// ---------- 2.27 On the house: renown only ----------
+
+/** The most renown one night of treats can give (HOUSE_ROUND_NIGHT_CAP x HOUSE_ROUND_RENOWN); never gems or gold (onTheHouse.test). */
+export function treatRenownPerNight(): number {
+  return HOUSE_ROUND_NIGHT_CAP * HOUSE_ROUND_RENOWN;
+}
+
+/** Nights per hour at most (a night every NIGHT_REST_MS while the player stays in the tavern). */
+export function nightsPerHourMax(): number {
+  return 3_600_000 / NIGHT_REST_MS;
+}
+
+// ---------- K1 slice 3: the tavern night ----------
+
+/** The arrival multiplier of an hour of back-to-back nights (NIGHT_MS of every NIGHT_REST_MS at NIGHT_ARRIVAL_MULT). */
+export function nightArrivalMult(): number {
+  const share = Math.min(1, NIGHT_MS / NIGHT_REST_MS);
+  return 1 + share * (NIGHT_ARRIVAL_MULT - 1);
+}
+
+/** Focused guest gems per hour without and with back-to-back nights (the extra is only there when the guests, not the supply, were the limit). */
+export function nightGuestGems(stage: Stage): { plain: number; nights: number; extra: number; limit: string } {
+  const plain = guestGoldPerHour(stage);
+  const nights = guestGoldPerHour(stage, 0, 0, HOUSE_BONUS_ASSUMED[stage], undefined, nightArrivalMult());
+  return { plain: plain.gold, nights: nights.gold, extra: nights.gold - plain.gold, limit: nights.limit };
+}
+
+// ---------- F1 the tavern claw: a finite DAILY pile of decor ----------
+
+const valueOf = (id: string): number => getFurnitureType(id).baseValue;
+const meanValueOfRank = (rank: Rank): number => {
+  const ids = CLAW_PRIZES.filter((p) => p.rank === rank).map((p) => p.id);
+  return ids.length ? ids.reduce((a, id) => a + valueOf(id), 0) / ids.length : 0;
+};
+const maxValueOfRank = (rank: Rank): number => Math.max(0, ...CLAW_PRIZES.filter((p) => p.rank === rank).map((p) => valueOf(p.id)));
+
+/** The value (baseValue, gem units) of a whole day's pile: mean and max, plain and special. The pile never refills within a day. */
+export function clawPileValue(special: boolean): { mean: number; max: number; prizes: number } {
+  const mix: [Rank, number][] = [
+    ['common', CLAW_PILE_MIX.common],
+    ['rare', CLAW_PILE_MIX.rare],
+    ['ultra_rare', CLAW_PILE_MIX.ultra_rare],
+    ['legendary', CLAW_PILE_MIX.legendary + (special ? CLAW_SPECIAL_LEGENDARY : 0)],
+  ];
+  return {
+    mean: mix.reduce((a, [r, n]) => a + n * meanValueOfRank(r), 0),
+    max: mix.reduce((a, [r, n]) => a + n * maxValueOfRank(r), 0),
+    prizes: mix.reduce((a, [, n]) => a + n, 0),
+  };
+}
+
+/** Tries a day at most: the free ones + tokens earned in a day (back-to-back nights all day + every commission hand-in). */
+export function clawTriesPerDayMax(): number {
+  return CLAW_FREE_PER_DAY + Math.floor(24 * nightsPerHourMax()) * CLAW_TOKENS_NIGHT + COMMISSION_HANDINS_PER_DAY * CLAW_TOKENS_COMMISSION;
+}
+
+// ---------- K1 slice 5: commissions ----------
+
+/** The commission day cap as a share of one mixed hour. */
+export function commissionDayShare(stage: Stage): number {
+  return commissionDayCap(STAGE_LEVEL[stage]) / walletGemsPerHour(stage);
+}
+
+// ---------- Crypt round 2 at EVERY stage (DUNGEON_ROUND = 2 is live; since 2 Dec balance.ts cryptRound models the live round at every stage,
+// so round1 (= the modelled crypt) equals round2 while DUNGEON_ROUND is 2; the check stays as a guard if the round or the model changes) ----------
+
+/** Runs per focused hour of round 2 (balance.ts runsPerHour at round 2). */
+const ROUND2_RUNS_PER_HOUR = 4;
+
+/** The crypt's mixed wallet gems: round1 = the MODELLED crypt (balance.ts, the live round), round2 = ROUND 2 rules (the level 8 lines) at this stage. */
+export function cryptRound2Mixed(stage: Stage): { round1: number; round2: number } {
+  const rng = seededRng(11);
+  const acts = activities(stage);
+  const r2 = activities('level8').find((a) => a.id === 'crypt')!;
+  const gems = focusedGems(r2);
+  const run = r2.lines.reduce((s, l) => s + l.perHour * lineRunGoldPerEvent(l, rng), 0) - ROUND2_RUNS_PER_HOUR * DUNGEON_KEY_COST;
+  return { round1: walletBySource(stage).get('crypt') ?? 0, round2: (gems + run) / acts.length };
+}
+
+/** The wallet's biggest share when the crypt plays round 2 at this stage. */
+export function cryptRound2Share(stage: Stage): number {
+  const by = walletBySource(stage);
+  const c = cryptRound2Mixed(stage);
+  by.set('crypt', c.round2);
+  const total = [...by.values()].reduce((a, b) => a + b, 0);
+  return Math.max(...by.values()) / total;
+}
+
+// ---------- Realm drops ----------
+
+/** Realm terrain gems (0 in B1) and the item value of digging the start land per hour of punching. */
+export function realmDigRate(seed = 1): { gemsPerHour: number; itemValuePerHour: number; minutes: number } {
+  const y = realmStartYield(seed);
+  return { gemsPerHour: (y.gems * 60) / y.minutes, itemValuePerHour: (y.itemValue * 60) / y.minutes, minutes: y.minutes };
+}
+
+/** The harvest gems a FULL realm plant cap of the fastest crop could pay per hour if every plant were punched the moment it ripened (a ceiling, play-limited in fact). */
+export function realmPlantCapHarvestGems(): { harvestsPerHour: number; gemsPerHour: number; punchesPerSecond: number } {
+  const harvestsPerHour = REALM_PLANT_CAP * (3_600_000 / SEED_GROW_MS.common);
+  return { harvestsPerHour, gemsPerHour: harvestsPerHour * gemsPerEvent('harvest', 'common'), punchesPerSecond: harvestsPerHour / 3600 };
+}
+
+/** Breaks per hour at the punch cooldown (one hit blocks), the most a player can punch. */
+export const PUNCHES_PER_HOUR_MAX = 3_600_000 / BLOCK_HIT_COOLDOWN_MS;
+
+// ---------- The worst hour and the ceiling ----------
+
+/** Every WALLET faucet at its worst inside ONE mixed hour (see WORST_HOUR_MULT). The claw pile is items (decor, bound until Q60), gated on its own by DAILY_FAUCET_SHARE_MAX. */
+export function worstHour(stage: Stage): { total: number; parts: Record<string, number> } {
+  const rng = seededRng(11);
+  const base = walletBySource(stage, undefined, HOUSE_BONUS_BEST + REGULAR_FAV_GEMS);
+  const crypt = cryptRound2Mixed(stage);
+  base.set('crypt', Math.max(crypt.round1, crypt.round2));
+  const att = TAVERN_ATTENTION_BY_STAGE[stage];
+  const best = guestGoldPerHour(stage, 0, 0, HOUSE_BONUS_BEST + REGULAR_FAV_GEMS);
+  const nights = guestGoldPerHour(stage, 0, 0, HOUSE_BONUS_BEST + REGULAR_FAV_GEMS, undefined, nightArrivalMult());
+  const reserve = guestShareWithReserve(stage, rng).extraMixed;
+  const parts: Record<string, number> = {
+    wallet: [...base.values()].reduce((a, b) => a + b, 0),
+    nights: (nights.gold - best.gold) * att,
+    reserveCellar: reserve,
+    commissionDayCap: commissionDayCap(STAGE_LEVEL[stage]),
+  };
+  return { total: Object.values(parts).reduce((a, b) => a + b, 0), parts };
+}
+
+// ---------- Faucet / sink per stage ----------
+
+/** The one-off gem sinks: every catalog piece once, every catalog style once, the room upgrades (hotel + tavern + farm) and the cellar. */
+export function oneOffSinks(): { catalog: number; styles: number; rooms: number; cellar: number; total: number } {
+  const catalog = catalogTypes().reduce((a, t) => a + catalogPrice(t.id), 0);
+  const styles = STYLE_TYPES.filter((s) => s.inCatalog).reduce((a, s) => a + stylePrice(s), 0);
+  const roomUp = ROOM_UPGRADE_COST[2] + ROOM_UPGRADE_COST[3];
+  const rooms = 2 * roomUp + FARM_UPGRADE_COST[2] + FARM_UPGRADE_COST[3];
+  const cellar = CELLAR_BUILD_COST + CELLAR_UPGRADE_COST[0] + CELLAR_UPGRADE_COST[1];
+  return { catalog, styles, rooms, cellar, total: catalog + styles + rooms + cellar };
+}
+
+/** The level a stage ends at (the next stage's level; level 8 runs to 12). */
+const STAGE_END: Record<Stage, number> = { new: 3, level3: 8, level8: 12 };
+
+/** Per stage: mixed income per hour, hours in the stage, income earned in it, and how many hours of that income the one-off sinks absorb. */
+export function faucetSink(stage: Stage): { perHour: number; stageHours: number; stageIncome: number; sinkHours: number; repeatSinks: number } {
+  const perHour = walletGemsPerHour(stage);
+  const stageHours = hoursToLevel(STAGE_END[stage], LEVEL_TOTAL_XP) - hoursToLevel(STAGE_LEVEL[stage], LEVEL_TOTAL_XP);
+  return { perHour, stageHours, stageIncome: perHour * stageHours, sinkHours: oneOffSinks().total / perHour, repeatSinks: PACK_TYPES.length };
+}
+
+/** Gem income from the start to level 12 (the three stages back to back) against the one-off sinks: gems must not pile up before level 12. */
+export function incomeToLevel12(): number {
+  return STAGES.reduce((a, s) => a + faucetSink(s).stageIncome, 0);
+}
+
+// ---------- The plant cap is no gem loop (rooms and the realm, REALM_PLANT_CAP) ----------
+
+/** Per buyable food seed: the harvest gems against the net seed cost (seed price minus the seed that comes back). Under 1 = every harvest costs more than it pays. */
+export function harvestGemsPerSeedCost(): { crop: string; gems: number; seedCost: number; ratio: number }[] {
+  return CROP_TYPES.filter((c) => c.seedPrice !== null).map((c) => {
+    const gems = gemsPerEvent('harvest', c.rank);
+    const seedCost = (c.seedPrice ?? 0) * (1 - SEED_BACK_CHANCE);
+    return { crop: c.id, gems, seedCost, ratio: gems / seedCost };
+  });
+}
+
+// ---------- C6 the singer: joining a song tips SONG_TIP gem (owner Q80), at most once per SONG_TIP_GAP_MS ----------
+
+/** The share of the guests' focused gems per hour the song tips may reach (a TEST limit: plan C6 "under 1% at every stage"). */
+export const SONG_GEMS_SHARE_MAX = 0.01;
+
+/** The most song gems in one hour: one tip per SONG_TIP_GAP_MS (however many songs are joined; the renown has no gem). */
+export function songGemsPerHourMax(): number {
+  return SONG_TIP * Math.ceil(3_600_000 / SONG_TIP_GAP_MS);
+}
+
+/** The guests' wallet share of a stage's mixed hour with the most song gems on top (the worst case). */
+export function songWorstShare(stage: Stage): number {
+  const by = walletBySource(stage);
+  const total = [...by.values()].reduce((a, b) => a + b, 0) + songGemsPerHourMax();
+  return ((by.get('guests') ?? 0) + songGemsPerHourMax()) / total;
+}

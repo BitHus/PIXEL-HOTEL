@@ -12,6 +12,13 @@ const STRENGTH = 0.32;
 const POWER = 2.4;
 /** Warm fill on warm (skin-like) albedo, so a face stays warm and readable under cool night light (tester 2 Dec: grey mask at the door). */
 const SKIN_FILL = 0.3;
+/** RUN 3D-5 #13: pure white albedo clips under the lamps and tone mapping, so a white hood or hair read as one flat box (no shading).
+ *  Near-white surfaces (every channel high, linear) are dimmed by up to this share, so their light and shade show again; cream,
+ *  silver and every coloured piece are untouched. */
+const WHITE_DIM = 0.22;
+/** RUN 3D-5 #14: a soft warm lift of every person's own colours (people only, no light, no draw call), so a figure far from the lamps
+ *  (the tavern door at night) keeps its colours instead of going grey; the room's lighting look is unchanged. */
+const PEOPLE_FILL = 0.12;
 
 /** Retints the rim of every person at once (a colour string; call on entering a place). */
 export function setPeopleRim(color: string): void {
@@ -25,9 +32,10 @@ function rimmed(base: THREE.Material): THREE.Material {
     sh.uniforms.rimColor = rimColor;
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 rimColor;')
-      .replace('#include <opaque_fragment>', `float rimK = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), ${POWER.toFixed(1)});\n  outgoingLight += rimColor * rimK * ${STRENGTH.toFixed(2)};\n  float skinK = clamp((diffuseColor.r - diffuseColor.b) * 3.0, 0.0, 1.0) * step(0.45, diffuseColor.r);\n  outgoingLight += diffuseColor.rgb * vec3(1.0, 0.72, 0.5) * skinK * ${SKIN_FILL.toFixed(2)};\n#include <opaque_fragment>`);
+      .replace('#include <color_fragment>', `#include <color_fragment>\n  diffuseColor.rgb *= 1.0 - smoothstep(0.55, 0.9, min(min(diffuseColor.r, diffuseColor.g), diffuseColor.b)) * ${WHITE_DIM.toFixed(2)};`)
+      .replace('#include <opaque_fragment>', `float rimK = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), ${POWER.toFixed(1)});\n  outgoingLight += rimColor * rimK * ${STRENGTH.toFixed(2)};\n  float skinK = clamp((diffuseColor.r - diffuseColor.b) * 3.0, 0.0, 1.0) * step(0.45, diffuseColor.r);\n  outgoingLight += diffuseColor.rgb * vec3(1.0, 0.72, 0.5) * skinK * ${SKIN_FILL.toFixed(2)};\n  outgoingLight += diffuseColor.rgb * vec3(1.0, 0.86, 0.7) * ${PEOPLE_FILL.toFixed(2)};\n#include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => `peopleRim${STRENGTH}${POWER}${SKIN_FILL}`;
+  m.customProgramCacheKey = () => `peopleRim${STRENGTH}${POWER}${SKIN_FILL}${WHITE_DIM}${PEOPLE_FILL}`;
   return m;
 }
 

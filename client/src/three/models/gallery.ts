@@ -88,6 +88,8 @@ const target = new THREE.Vector3(Math.min(cols, 3) * SLOT / 2, 0.8, Math.min(row
 let turn = Number(params.get('turn') ?? 0);
 let yaw = Math.PI / 4 + (turn * Math.PI) / 2;
 let zoom = Number(params.get('zoom') ?? (only ? 60 : 20));
+// ?fit=1 with one type: zoom so its footprint fills the view (sheets: e2e/_furn-tiles.mjs).
+if (params.get('fit') === '1' && types.length === 1) zoom = Math.min(112, (innerWidth * 0.86) / ((types[0]!.w + types[0]!.d) / U * 0.7071 + 0.5));
 target.set((cols * SLOT) / 2, 0.8, (rows * SLOT) / 2);
 
 function placeCamera(): void {

@@ -8,6 +8,7 @@ import {
 } from '@pixel-hotel/shared';
 import { askDrop } from '../../ui/dropDialog.ts';
 import { openItemCard } from '../../ui/itemCard.ts';
+import { attachItemTip, TIP_ATTR, tipItem } from '../../ui/itemTip.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { createHotbar } from '../../ui/hotbar.ts';
 import { iconButton } from '../../ui/dom.ts';
@@ -79,6 +80,9 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     },
     onHold: (index) => {
       if (!inv.hotbar[index]) return;
+      // ITEM TIP (3.15b): a still hold opens the item card at ITEM_TIP_MS (350); when the card is up, the long press (500) that
+      // follows does NOT also move the slot to the bag (the drawer still does that).
+      if (h.ui.querySelector('.item-card')) return;
       void api.hotbarToBag(index).then(() => refresh());
       toast('Moved to the bag.');
     },
@@ -103,6 +107,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   // The Bag button sits at the right end of the hotbar (as in 2D): it opens the drawer.
   const bagButton = iconButton('bag', 'Bag (I)', () => drawer.toggle(), 'hotbar-bag');
   hotbar.el.appendChild(bagButton);
+  attachItemTip(hotbar.el, h.ui);
   const drawer = createInventoryDrawer({
     ui: h.ui,
     hotbar: hotbar.el,
@@ -184,6 +189,12 @@ export async function setupInventory3d(h: Inventory3dHooks) {
         return { typeId: id, count, usable: count > 0 && fitsRoomKind(getFurnitureType(id), room), name: getFurnitureType(id).name };
       }),
     );
+    // ITEM TIP: each filled slot carries its item id (a hold opens the card); an empty slot carries none.
+    hotbar.el.querySelectorAll<HTMLElement>('.hotbar-slot').forEach((slot, i) => {
+      const id = inv.hotbar[i];
+      if (id) tipItem(slot, id);
+      else delete slot.dataset[TIP_ATTR];
+    });
   }
 
   window.addEventListener('keydown', (e) => {

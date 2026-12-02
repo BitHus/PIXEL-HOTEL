@@ -158,7 +158,8 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   }, 'Rare and better: common drops are only taken when you walk onto them', 'Controls');
   menu.addTile('worlds', 'Worlds', 'Worlds: all your places', h.worlds);
 
-  // The right column: Worlds, Catalog, Build.
+  // The right column: Worlds, Catalog (Shop), Build (HUD CUT, owner 2 Dec: "too many icons on the right"; the compass sits alone under
+  // the top bar, the emote wheel is a Menu tile, T and the chat drawer's wheel button, main.ts).
   const col = el('div', 'side-buttons hud3d-col');
   const worlds = iconButton(HUD_ICON.worlds, 'Worlds: travel', h.worlds);
   const catalog = iconButton(HUD_ICON.shop, 'Catalog', h.catalog);

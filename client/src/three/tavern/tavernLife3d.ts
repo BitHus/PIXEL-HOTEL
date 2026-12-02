@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import {
   BARREL_REACH_PX, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
-  stashPieces, LANTERN_EYE_BUTTON_ENABLED, type FurnitureItem, type GameAPI, type MenuRowView, type Point, type Room,
+  stashPieces, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, type FurnitureItem, type GameAPI, type MenuRowView, type Point, type Room,
 } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -37,7 +37,15 @@ import { setupMugTower3d } from './mugTower3d.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { setupClaw3d } from './claw3d.ts';
 import { setupOnTheHouse3d } from './onTheHouse3d.ts';
+import { setupRiddle3d } from './riddle3d.ts';
 import { setupRegulars3d } from './regulars3d.ts';
+import { setupVisitors3d } from './visitors3d.ts';
+import { moneyFly } from '../fx/moneyFly3d.ts';
+import { U } from '../kit.ts';
+
+/** 2.26 EUI9: the pay chip starts at this height over the table spot (world units) once the rising gems are up (ms). */
+const PAY_CHIP_Y = 1.4;
+const PAY_CHIP_DELAY_MS = 420;
 
 export interface TavernLifeHooks {
   api: GameAPI;
@@ -91,6 +99,11 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   };
 
   async function serveTap(guestId: number): Promise<void> {
+    // 2.13: a riddle nobody guessed yet opens the guess sheet first (the guess then queues the order like this tap).
+    if (riddle.isRiddle(guestId)) {
+      if (!(await riddle.open(guestId))) toast('Nothing on the menu to guess from right now.');
+      return;
+    }
     // A mug for this guest is on the tray: the avatar carries exactly that ONE mug over (a bar guest gets a hand-over).
     if (guestsTrayCanServe(store.view).includes(guestId)) {
       if (!(await api.carryHeld(guestId))) toast('There is no way to that table.');
@@ -108,7 +121,11 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const cravings = setupCravings3d({ api, store });
   // G4 REGULARS: name tags over the six locals, a toast when one walks in, the Regulars fold in the Menu panel.
   const regulars = setupRegulars3d(h.ui, { store, toast, toScreen: h.toScreen, headOf: (id) => guests.headOf(id), menuIds: () => menuRows.filter((r) => r.on && r.stock > 0).map((r) => r.id) });
+  // C6 / GT9 / FH3: star name tags over named visitors, the Join / Hush song chip, leave toasts, the Visitors fold in the Menu panel.
+  const visitors = setupVisitors3d(h.ui, { api, store, toast, toScreen: h.toScreen, headOf: (id) => guests.headOf(id) });
   const house = setupOnTheHouse3d({ api, store, toast, guests, particles: h.particles });
+  // 2.13 RIDDLE ORDERS + GP2 THE WHOLE ROUND: the '?' marks, the guess sheet, the strip chips and the table's toast.
+  const riddle = setupRiddle3d(h.ui, { api, store, panels: h.panels, toast, guests, scene: h.scene, particles: h.particles });
   // MUG TOWER: a small score-only game from a row in the bar's Menu panel (no rules, no save: the best is a device pref).
   const mugTower = setupMugTower3d(h.ui, { panels: h.panels, toast, storage: h.storage });
   // F1 THE TAVERN CLAW: a placed claw cabinet opens the close-up panel.
@@ -122,6 +139,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     renown.decorateMenu(p);
     cravings.decorateMenu(p);
     regulars.decorateMenu(p);
+    visitors.decorateMenu(p);
     groupMenu(p); // UI PASS 1 Dec: bell, Mug Tower etc. into one fold, cravings into another
   };
   const panels = createTavernPanels(h.ui, { api, store, room: roomNow, items: () => room.items, toast, serveTap: (id) => void serveTap(id), panels: h.panels, decorateMenu });
@@ -172,6 +190,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     });
     panels.sync(pour.guestId);
     cravings.decorateStrip(h.ui);
+    riddle.decorateStrip(h.ui);
     h.onPlayer(store.player.wallet.gems);
   };
   store.onChange(redraw);
@@ -231,6 +250,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   api.onTavern((e) => {
     audio3d.tavern(e);
     house.onEvent(e);
+    riddle.onEvent(e);
+    visitors.onEvent(e);
     switch (e.t) {
       case 'guests':
         store.view = { ...store.view, guests: e.guests };
@@ -272,11 +293,15 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         toast(e.kind === 'tap' ? `Tap ${e.n} is empty: refill it with ${getMaterialType(e.item).name}.` : `Food stash slot ${e.n} is empty: refill it at the serving hatch.`);
         void store.refresh();
         break;
-      case 'collected':
-        fx.coinsAt(e.spot);
+      case 'collected': {
+        // 2.26 GX7 + EUI9: the paid gems rise at the table as denomination gems, then a "+N" chip flies into the gem pill.
+        const paid = e.gains.find((g) => g.itemId === GEMS_GAIN_ID)?.count ?? 0;
+        fx.coinsAt(e.spot, paid > 0 ? paid : 5);
+        if (paid > 0) moneyFly().fly(h.toScreen(new THREE.Vector3(e.spot.x / U, PAY_CHIP_Y, e.spot.y / U)), paid, PAY_CHIP_DELAY_MS);
         h.popups.show(e.gains, payNotes.take(e.spot));
         void store.refresh();
         break;
+      }
       case 'queue':
         store.view = { ...store.view, serveQueue: e.queue };
         panels.sync(pour.guestId);
@@ -387,7 +412,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       return true;
     },
     update(dt: number, t: number, cameraYaw: number): void {
-      guests.update(dt, t, cameraYaw, new Set(guestsTrayCanServe(store.view)));
+      guests.update(dt, t, cameraYaw, new Set(guestsTrayCanServe(store.view)), me.pos);
+      riddle.update(t, !h.ui.classList.contains('away-from-tavern'));
       fx.update(dt, t);
       tags.update(t, innerWidth, innerHeight);
       lantern?.update(t, innerWidth, innerHeight);
@@ -397,6 +423,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       fx.pourAt(ps && top ? { top, drink: ps.item, fill: ps.fill, pressing: true } : null);
       night.update(dt);
       regulars.update();
+      visitors.update();
     },
   };
 }

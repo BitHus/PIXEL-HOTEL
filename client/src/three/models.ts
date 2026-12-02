@@ -14,14 +14,21 @@ import { CANDY_MODELS, CANDY_SURFACES } from './models/candy.ts';
 import { STAIR_MODELS } from './models/stair.ts';
 import { CLAW_MODELS } from './models/claw.ts';
 import { GOLD_MODELS } from './models/gold.ts';
+import { CHUNKY_MODELS } from './models/chunky.ts';
 
 export { barrel } from './models/barrel.ts';
 
 /** The top of every surface piece in units (what onSurface items stand on). */
 export const SURFACE_Y: Record<string, number> = { ...TAVERN_SURFACES, ...KITCHEN_SURFACES, ...HOME_SURFACES, ...OUTDOOR_SURFACES, ...CANDY_SURFACES };
 
-/** Every hand-made model by furniture type id. */
-export const HAND_MADE: Record<string, Build> = { ...TAVERN_MODELS, ...KITCHEN_MODELS, ...HOME_MODELS, ...WALL_MODELS, ...OUTDOOR_MODELS, ...CANDY_MODELS, ...STAIR_MODELS, ...CLAW_MODELS, ...GOLD_MODELS };
+/** The builds from before furniture round 1 (kept so the dev gallery can show a before / after: ?old=1). */
+const HAND_MADE_OLD: Record<string, Build> = { ...TAVERN_MODELS, ...KITCHEN_MODELS, ...HOME_MODELS, ...WALL_MODELS, ...OUTDOOR_MODELS, ...CANDY_MODELS, ...STAIR_MODELS, ...CLAW_MODELS, ...GOLD_MODELS };
+
+/** Dev only (three-models.html?old=1): show the pre-round-1 builds. Never true in the game. */
+const SHOW_OLD = typeof location !== 'undefined' && location.pathname.endsWith('three-models.html') && new URLSearchParams(location.search).get('old') === '1';
+
+/** Every hand-made model by furniture type id; the round 1 chunky rebuilds (models/chunky.ts, docs/ART-FURNITURE-3D.md) win over the older builds. */
+export const HAND_MADE: Record<string, Build> = SHOW_OLD ? HAND_MADE_OLD : { ...HAND_MADE_OLD, ...CHUNKY_MODELS };
 
 /** Builds the model for a furniture type (footprint in world px, as in the data). */
 export function furnitureModel(typeId: string, wPx: number, dPx: number): THREE.Group {

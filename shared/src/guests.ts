@@ -49,6 +49,7 @@ import {
   REMARK_APPEAL_MIN,
   NIGHT_SECOND_ORDER_CHANCE,
   REGULARS_ENABLED,
+  RIDDLES_ENABLED,
   DOOR_LINE_ENABLED,
 } from './config.ts';
 import { lineCap, lineGivesUp, lineSpots, lineWaitStep, type LineSpot } from './queue.ts';
@@ -94,6 +95,10 @@ import { seatGems } from './seatComfort.ts';
 import { addRenown, orderRenownBonus, rankSeats, renownFor } from './renown.ts';
 import { meetRegular, pickRegular, regularGems, regularLine, regularOf, regularVisits, regularWish, wishOffers } from './regulars.ts';
 import type { FurnitureItem, MaterialId, Point, Reaction, Rng } from './types.ts';
+import { isRiddleGuest, makeRiddle } from './riddle.ts';
+import { noteDelivery } from './wholeRound.ts';
+import { noteServed, visitorLeaves, visitorOffers, visitorOrdersAgain, visitorWishLine, visitorInfo } from './visitors.ts';
+import { arriveSpecials, oddLeaveLine, specialArriveLine, type VisitorEvent } from './visitorsLive.ts';
 
 /** The world a tavern step needs. */
 export interface TavernWorld {
@@ -113,6 +118,12 @@ export interface TavernWorld {
   regulars?: boolean;
   /** D-TR1: the door line on or off for this step (default config DOOR_LINE_ENABLED). */
   doorLine?: boolean;
+  /** C6 / GT9 / FH3: named visitors on or off for this step (default config VISITORS_ENABLED). */
+  visitors?: boolean;
+  /** NC-1: odd guests on or off for this step (default config ODD_GUESTS_ENABLED). */
+  oddGuests?: boolean;
+  /** 2.13: riddle orders on or off for this step (default config RIDDLES_ENABLED). */
+  riddles?: boolean;
 }
 
 export type TavernEvent =
@@ -120,7 +131,7 @@ export type TavernEvent =
   | { t: 'guests'; guests: Guest[] }
   | { t: 'say'; guestId: number; text: string }
   /** A guest ordered (the order bubble). `refused`: what they wanted first but found too expensive. */
-  | { t: 'order'; guestId: number; item: MaterialId; price: number; reaction: Reaction; refused?: MaterialId }
+  | { t: 'order'; guestId: number; item: MaterialId; price: number; reaction: Reaction; refused?: MaterialId; /** 2.13: a riddle order: what they said (the item is hidden until a guess). */ riddle?: string }
   /** A guest found the menu too expensive and orders nothing (the face). */
   | { t: 'refuse'; guestId: number; item: MaterialId; reaction: Reaction }
   /** A sip or a bite. */
@@ -130,7 +141,9 @@ export type TavernEvent =
   /** A guest waited too long and leaves without paying. */
   | { t: 'unhappy'; guestId: number }
   /** K1 slice 3: the tavern night started (the bell), reached its last round, or ended (the card is ready: TavernView.night). */
-  | { t: 'night'; phase: 'start' | 'last_round' | 'end' };
+  | { t: 'night'; phase: 'start' | 'last_round' | 'end' }
+  /** C6 / GT9 / FH3: a named visitor left (signed the Visitors' Book, gave a notebook page, wrote a review; visitorsLive.ts). */
+  | VisitorEvent;
 
 /** A guest as an avatar (for drawing and walking). */
 export function guestAvatar(g: Guest, roomId: number): Avatar {
@@ -238,7 +251,7 @@ function leaveMess(state: GameState, g: Guest, seat: TavernSeat | undefined, rng
  * guest's own item (COD-1: a mug is not tied to the guest it was poured for). Null when that guest no longer waits or the tray
  * has no mug of what they ordered.
  */
-export function deliverOrder(state: GameState, rng: Rng, guestId: number): { state: GameState; guestId: number; item: MaterialId; perfect: boolean; tip: number } | null {
+export function deliverOrder(state: GameState, rng: Rng, guestId: number): { state: GameState; guestId: number; item: MaterialId; perfect: boolean; tip: number; round: { guestIds: number[]; tip: number } | null } | null {
   const guest = state.tavern.guests.find((g) => g.id === guestId && g.phase === 'order');
   const taken = guest?.order ? takeMug(state.tavern.tray, guest.order.item) : null;
   if (!guest || !taken) return null;
@@ -246,13 +259,16 @@ export function deliverOrder(state: GameState, rng: Rng, guestId: number): { sta
   const tip = pourTip(hold.perfect === true, guest.order?.price ?? 0);
   const perfect = hold.perfect === true;
   const order = guest.order ? { ...guest.order, coins: guest.order.coins + tip, ...(tip > 0 ? { tip } : {}), ...(perfect ? { perfect: true } : {}) } : null;
-  const eating: Guest = { ...guest, order, phase: 'eat', waitMs: between(rng, GUEST_EAT_MIN_MS, GUEST_EAT_MAX_MS), sipInMs: between(rng, GUEST_SIP_MIN_MS, GUEST_SIP_MAX_MS) };
+  // C6 / GT9 / FH3: a visitor's hand-over is noted (the wish is judged when they leave; visitors.ts).
+  const eating: Guest = noteServed({ ...guest, order, phase: 'eat', waitMs: between(rng, GUEST_EAT_MIN_MS, GUEST_EAT_MAX_MS), sipInMs: between(rng, GUEST_SIP_MIN_MS, GUEST_SIP_MAX_MS) }, hold.item, perfect, (guest.order?.craved ?? 0) > 0);
   const served0 = withTavern(state, { tray: taken.tray, guests: state.tavern.guests.map((g) => (g.id === guest.id ? eating : g)) });
   // K1 slice 4: every guest served gives renown.
   // 2.7: a running night counts what was handed over (the best seller line).
-  const served = { ...served0, tavern: noteNightServed(addRenown(served0.tavern, renownFor(guest.order, perfect)), hold.item) };
+  const served1 = { ...served0, tavern: noteNightServed(addRenown(served0.tavern, renownFor(guest.order, perfect)), hold.item) };
+  // GP2 THE WHOLE ROUND: the trip this guest was served on; a whole table group on one trip raises a toast (wholeRound.ts).
+  const { state: served, round } = noteDelivery(served1, guest.id);
   // SK-2: xp for every order handed over (a perfect pour adds a little).
-  return { state: grantXp(served, { t: 'order', perfect: hold.perfect === true }, 0), guestId: guest.id, item: hold.item, perfect: hold.perfect === true, tip };
+  return { state: grantXp(served, { t: 'order', perfect: hold.perfect === true }, 0), guestId: guest.id, item: hold.item, perfect: hold.perfect === true, tip, round };
 }
 
 /**
@@ -369,8 +385,11 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
         const c = newGuest(id--, first, rng, { x: out.x, y: out.y + k * GUEST_GROUP_GAP_PX }, picks?.[k] ?? null, barPicks?.[k]);
         group.push({ ...c, path: [door], waitMs: CUSTOMER_ENTER_PAUSE_MS + k * GUEST_GROUP_STAGGER_MS });
       }
+      // C6 / GT9 / FH3: a lone table guest while the player is here may be this week's notable, the botanist or the house critic (visitors.ts; no rng).
+      // NC-1: other guests with the right id are odd characters (guestKinds.ts; cosmetic). Both before the regulars, who skip a visitor.
+      s = arriveSpecials(s, w, group, picks, comfortOf, at);
       // G4 REGULARS: a lone table guest may be a regular (deterministic by the guest id, no rng; regulars.ts pickRegular).
-      if (n === 1 && picks && group[0] && (w.regulars ?? REGULARS_ENABLED)) {
+      if (n === 1 && picks && group[0] && !group[0].visitor && (w.regulars ?? REGULARS_ENABLED)) {
         const reg = pickRegular(group[0].id, menuOffers(s, here).map((o) => o.id), here.flatMap((o) => (o.regular ? [o.regular] : [])));
         if (reg) {
           group[0] = { ...group[0], regular: reg.id, look: guestLook(reg.lookSeed) };
@@ -455,7 +474,9 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
         const bar = spotOf(c);
         // 3g: stepping in: the first of a group says it for all, a lone guest greets (a bar guest talks at the bar instead).
         const reg = regularOf(c.regular);
+        const special = reg ? null : specialArriveLine(c); // C6 / NC-1: a visitor or an odd character has their own word
         if (reg) events.push({ t: 'say', guestId: c.id, text: regularLine(reg, 'arrive', regularVisits(s.player.seen, reg.id)) });
+        else if (special) events.push({ t: 'say', guestId: c.id, text: special });
         else if (!bar && c.groupId === c.id) sayOut(c, all.some((o) => o.groupId === c.id && o.id !== c.id) ? 'arrive_group' : 'arrive', 'arrive');
         if (bar) {
           c = { ...c, phase: 'to_bar', waitMs: 0, path: [...npcPath(g, c, bar), { x: bar.x, y: bar.y }] };
@@ -491,15 +512,22 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
         const pool = c.kind2 === 'bar' ? offered.filter((o) => isDrinkId(o.id)) : offered;
         // G4: a regular looks at their favourite first, then their tastes (the normal price rule), else orders like anyone.
         const reg = regularOf(c.regular);
-        const wished = reg ? wishOffers(reg, pool) : [];
+        // C6 / GT9: a visitor's wish steers the order when the menu has a match; else they say their wish and order like anyone (visitors.ts).
+        const wished = reg ? wishOffers(reg, pool) : c.visitor ? visitorOffers(c.visitor, pool, craved) : [];
+        const wishLine = c.visitor && wished.length === 0 ? visitorWishLine(c.visitor, c.id) : null;
+        if (wishLine) events.push({ t: 'say', guestId: c.id, text: wishLine });
         const wishChoice = wished.length > 0 ? chooseOrder(wished, c.tolerance, rng) : null;
         const choice = wishChoice?.order ? wishChoice : chooseCraved(tasteOffers(pool, rng, bonusesOf(s.player)), craved, c.tolerance, rng);
         const taken = choice?.order ? reserve(s, choice.order.id, at) : null;
         if (choice?.order && taken) {
           s = taken;
           const o = choice.order;
-          c = { ...c, phase: 'order', reaction: choice.reaction, patienceMs: c.kind2 === 'bar' ? BAR_PATIENCE_MS : guestPatienceOf(bonusesOf(s.player)), warned: false, order: makeOrder(o, offered, c.kind2 === 'bar' || !seat ? 0 : comfortOf(seat), craved, reg ? regularGems(regularWish(reg, o.id)) : 0) };
-          events.push({ t: 'order', guestId: c.id, item: o.id, price: o.price, reaction: choice.reaction, ...(choice.refused ? { refused: choice.refused.id } : {}) });
+          const seatGemsNow = c.kind2 === 'bar' || !seat ? 0 : comfortOf(seat);
+          const order = makeOrder(o, offered, seatGemsNow, craved, reg ? regularGems(regularWish(reg, o.id)) : 0);
+          // 2.13 RIDDLE ORDERS: about 1 table guest in 8 (by id, no rng; never a regular or a bar guest) describes the wish instead (riddle.ts).
+          const riddle = (w.riddles ?? RIDDLES_ENABLED) && seat && c.kind2 !== 'bar' && !reg && isRiddleGuest(c.id) ? makeRiddle(c.id, o.id, offered.map((x) => x.id), seatGemsNow) : null;
+          c = { ...c, phase: 'order', reaction: choice.reaction, patienceMs: c.kind2 === 'bar' ? BAR_PATIENCE_MS : guestPatienceOf(bonusesOf(s.player)), warned: false, order: riddle ? { ...order, riddle } : order };
+          events.push({ t: 'order', guestId: c.id, item: o.id, price: o.price, reaction: choice.reaction, ...(choice.refused ? { refused: choice.refused.id } : {}), ...(riddle ? { riddle: riddle.text } : {}) });
           sayOut(c, reactionMoment(choice.reaction), 'reaction');
         } else if (choice && !choice.order && choice.refused) {
           // Too expensive: the face, a word, and out after a moment.
@@ -552,13 +580,24 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
         if (m.mess) events.push({ t: 'coins', guestId: c.id, mess: m.mess });
         changed = true;
         // K1 slice 3: in a night's last round a seated guest may order once more (the rng is only used then): back to settle, a normal order.
-        if (seat && c.again !== true && lastRound(s.tavern) && rng() < NIGHT_SECOND_ORDER_CHANCE) {
+        // C6: a notable who wishes for a dish AND a drink always orders a second time (visitors.ts visitorOrdersAgain).
+        if (seat && visitorOrdersAgain(c)) {
+          c = { ...c, again: true, phase: 'settle', order: null, reaction: null, warned: false, waitMs: between(rng, GUEST_ORDER_AFTER_MIN_MS, GUEST_ORDER_AFTER_MAX_MS) };
+        } else if (seat && c.again !== true && lastRound(s.tavern) && rng() < NIGHT_SECOND_ORDER_CHANCE) {
           c = { ...c, again: true, phase: 'settle', order: null, reaction: null, warned: false, waitMs: between(rng, GUEST_ORDER_AFTER_MIN_MS, GUEST_ORDER_AFTER_MAX_MS) };
         } else {
           const reg = regularOf(c.regular);
           // G4: a regular says their own word: delighted with their favourite, kind about anything else.
           const thanks = rng() < 0.5; // drawn for everyone, so the rng runs the same with or without a regular
-          if (reg && c.order) events.push({ t: 'say', guestId: c.id, text: regularLine(reg, regularWish(reg, c.order.item) === 'fav' ? 'fav' : 'plain', regularVisits(s.player.seen, reg.id)) });
+          // C6 / GT9 / FH3: a visitor's wish is judged as they leave (renown + the Visitors' Book, a notebook page, a review); NC-1: an odd character's own word.
+          const vis = c.visitor ? visitorLeaves(s, c, at, menuOffers(s).map((o) => o.id), craved) : null;
+          const oddLine = vis ? null : oddLeaveLine(c);
+          if (vis && c.visitor) {
+            s = vis.state;
+            events.push({ t: 'visitor', guestId: c.id, kind: c.visitor.kind, id: c.visitor.id, name: visitorInfo(c.visitor)?.name ?? '', met: vis.met, gift: vis.gift, hint: vis.hint, review: vis.review, renown: vis.renown });
+            if (vis.text) events.push({ t: 'say', guestId: c.id, text: vis.text });
+          } else if (reg && c.order) events.push({ t: 'say', guestId: c.id, text: regularLine(reg, regularWish(reg, c.order.item) === 'fav' ? 'fav' : 'plain', regularVisits(s.player.seen, reg.id)) });
+          else if (oddLine) events.push({ t: 'say', guestId: c.id, text: oddLine });
           else sayOut(c, thanks ? 'thanks' : 'leave_happy', 'leave');
           c = leave(c);
         }

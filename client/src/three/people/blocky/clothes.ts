@@ -238,6 +238,43 @@ export const TOPS: Record<string, Part> = {
       }
     }
   },
+  // ---- r3 new tops (free in clothing.json): big readable colour shapes, the doll's clothes are the star ----
+  smock: (f, L) => {
+    const T = L.topColor;
+    const h = f.P.torsoH;
+    // A peasant smock: puffy cream shirt sleeves, a cream bib down the belly (the doll head hides the chest top) with red ties, a short flared hem.
+    torso(f, T[1], 0.012);
+    sleeves(f, 'cream', 'cream', T[2], 0.03);
+    plate(f, 'cream', 0.24, 0.03, h * 0.72, 0, 0.02);
+    for (let i = 0; i < 2; i++) dot(f, 'crimson', 0.042, 0, h * (0.55 - i * 0.25), 0.034);
+    hem(f, T[1], 0.3, 1.24, 'cream');
+  },
+  striped_shirt: (f, L) => {
+    const T = L.topColor;
+    const P = f.P;
+    const h = P.torsoH;
+    // Bold cream stripes round the torso and the upper arms (they read as stripes even at 24 px).
+    torso(f, T[1]);
+    sleeves(f, T[1], T[1], T[2]);
+    for (const k of [0.22, 0.5, 0.78]) {
+      const y = h * k;
+      const s = taperAt(f, y);
+      f.span('chest', P.torsoW * s + 0.014, y - 0.028, y + 0.028, P.torsoD * s + 0.014, 'cream', 0, 0, { r: 0.1, top: 0.01, bot: 0.01, s: 1 });
+    }
+    for (const s of SIDES) f.span(`arm${s}`, P.armW + 0.026, -P.upper * 0.6, -P.upper * 0.6 + 0.05, P.armW + 0.034, 'cream', 0, 0, { r: 0.04, flat: true });
+    footBand(f, T[2]);
+  },
+  kirtle: (f, L) => {
+    const T = L.topColor;
+    const h = f.P.torsoH;
+    // A long medieval dress: a laced bodice (cream X lacing), short puffed cream sleeves and a skirt to the ankles.
+    torso(f, T[1]);
+    bareArms(f, 'cream', L.skin[1], 0.55, T[2]);
+    plate(f, T[2], 0.1, 0.03, h - 0.03, 0, 0.012);
+    for (const [y, rz] of [[h * 0.3, 0.6], [h * 0.3, -0.6], [h * 0.6, 0.6], [h * 0.6, -0.6]] as const) f.box('chest', 0.09, 0.02, 0.012, 'cream', 0, y, frontZ(f, y) + 0.026, { rz, s: 0 });
+    hem(f, T[1], 0.78, 1.32, T[2]);
+    f.belted = true;
+  },
   // 3D role-only (roles3d.ts): a brown robe with a rope belt and a hood down the back.
   monk_robe: (f, L) => {
     const T = L.topColor;
@@ -321,6 +358,14 @@ export const BOTTOMS: Record<string, Part> = {
       f.span(`shin${s}`, w - 0.02, -shinLen(f) + 0.05, 0.025, w - 0.008, 'white', 0, 0, { r: 0.05, s: 1 });
       f.span(`shin${s}`, w + 0.002, -0.05, -0.008, w + 0.014, B[2], 0, 0, { r: 0.02, s: 1 });
     }
+  },
+  // r3 (free): trousers with big contrasting knee patches and a rolled cuff.
+  patched: (f, L) => {
+    const B = L.legsColor;
+    pelvis(f, B[1]);
+    legs(f, B[1], B[1], 0.004, B[0]);
+    const w = f.P.legW;
+    for (const [s, c] of [['L', 'tan'], ['R', 'oak']] as const) f.box(`thigh${s}`, w * 0.88, 0.13, 0.016, c, s === 'L' ? 0.008 : -0.01, -thighLen(f) * 0.62, (w + 0.012) / 2 + 0.008, { s: 0, rz: s === 'L' ? 0.14 : -0.12 });
   },
   moonweave: (f, L) => {
     const B = L.legsColor;

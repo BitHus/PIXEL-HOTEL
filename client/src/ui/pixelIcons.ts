@@ -712,7 +712,9 @@ export type IconName =
   | keyof typeof ICONS
   | 'account' | 'packs' | 'pickaxe' | 'lookaround' | 'sleep' | 'glass' | 'board'
   // PLAN-3D-UI icons (PNG only, client/src/assets/ui/icons): the 3D HUD, menu tiles and run buttons.
-  | 'gold' | 'sign_open' | 'sign_shut' | 'firststeps' | 'settings' | 'run_potion' | 'run_food' | 'run_leave';
+  | 'gold' | 'sign_open' | 'sign_shut' | 'firststeps' | 'settings' | 'run_potion' | 'run_food' | 'run_leave'
+  // Action buttons (icon artist 2 Dec): realm Punch / Jump, run Dodge.
+  | 'punch' | 'jump' | 'dodge';
 
 /** An inline SVG element for the icon (crisp edges, scaled by CSS). */
 export function pixelIcon(name: IconName): SVGSVGElement {

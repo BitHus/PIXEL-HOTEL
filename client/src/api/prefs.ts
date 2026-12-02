@@ -36,7 +36,7 @@ export interface Prefs {
   findEffects: boolean;
   /** PICKUP FILTER (idea 13): 'all' = the magnet takes every ground drop; 'rare' = Rare and better only (common ones are picked by walking onto them). */
   pickup: 'all' | 'rare';
-  /** 3D STICK IN ROOMS: Settings 'Move with'; null = not chosen (phone landscape Joystick, phone portrait and PC Both: defaultMode). */
+  /** 3D STICK IN ROOMS: Settings 'Move with'; null = not chosen (Both everywhere since AUDIT 2 DEC: defaultMode). */
   moveWith: 'joystick' | 'tap' | 'both' | null;
   /** CONTROLS BY PLACE (trial): Settings 'Controls: By place / Same everywhere'; null = not chosen (Same everywhere; ?controls=place overrides). */
   controls: 'same' | 'place' | null;

@@ -29,6 +29,9 @@ import { inStaffZone, staffZones } from './npcNav.ts';
 import { behindPoint, footprintRect, getFurnitureType } from './furniture.ts';
 import type { Commission, CommissionDay } from './commissions.ts';
 import type { ClawState } from './claw.ts';
+import type { GuestSong } from './song.ts';
+import type { NotableState } from './notables.ts';
+import type { CriticReview, GuestVisitor } from './visitors.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { getDrinkType, getMaterialType, isDrinkId, materialGroup, MATERIAL_TYPES } from './materials.ts';
@@ -37,6 +40,8 @@ import { seatSpots } from './seats.ts';
 import { plateSlot } from './tableSpots.ts';
 import { mugsOnTaps, pourStop, setTap, stockFor, tapFor, tapOf, type Tap } from './taps.ts';
 import { decide, validPrice } from './prices.ts';
+import { riddleOpen, type Riddle } from './riddle.ts';
+import { tripOnLoad } from './wholeRound.ts';
 import { addNightSale, noteNightRanOut, type TavernNight } from './tavernNight.ts';
 import type { Facing, FurnitureItem, FurnitureType, MaterialId, Point, Reaction, Rect, Rng } from './types.ts';
 
@@ -64,6 +69,10 @@ export interface GuestOrder {
   renown?: number;
   /** K1 slice 6: the craving pay inside `coins` (a craved drink or dish, cravings.ts; outside the house-bonus cap). Absent = not craved. */
   craved?: number;
+  /** 2.13 RIDDLE ORDERS: the guest described the order instead of naming it (riddle.ts). Until `riddle.guess` is set the order is not poured or carried. */
+  riddle?: Riddle;
+  /** GP2 THE WHOLE ROUND: the group tip inside `coins` (wholeRound.ts). Absent = none. */
+  round?: number;
 }
 
 export interface Guest {
@@ -104,10 +113,18 @@ export interface Guest {
   again?: boolean;
   /** 2.27 ON THE HOUSE: true once this guest got a free mug (one treat each; guests are runtime state). */
   treated?: boolean;
+  /** GP2 THE WHOLE ROUND: the tray trip (TavernState.trip) this guest was served on (wholeRound.ts). */
+  servedTrip?: number;
   /** G4 REGULARS: the id of the regular this guest is (regulars.ts; runtime, no SAVE bump). Absent = an ordinary guest. */
   regular?: string;
   /** D-TR1 DOOR LINE: line time waited so far (queue.ts lineWaitStep; only in phase 'line'; runtime, no SAVE bump). */
   lineMs?: number;
+  /** C6 THE SINGER: this guest sings (song.ts; runtime, no SAVE bump). Absent = not singing. */
+  song?: GuestSong;
+  /** C6 / GT9 / FH3: this guest is a named visitor (notable, botanist, house critic; visitors.ts; runtime). Absent = an ordinary guest. */
+  visitor?: GuestVisitor;
+  /** NC-1: this guest is an odd character (guestKinds.ts id; cosmetic lines and look; runtime). Absent = ordinary. */
+  odd?: string;
 }
 
 /** What a guest left on a table spot. It blocks the seat until the coins are taken and the dish is cleared. */
@@ -183,6 +200,22 @@ export interface TavernState {
   commissionDay: CommissionDay;
   /** F1 THE TAVERN CLAW (claw.ts): tavern tokens, today's free tries and today's prize pile. SAVE 51. */
   claw: ClawState;
+  /** GP2 THE WHOLE ROUND (wholeRound.ts): the waiter's tray trip count (a load after a delivery starts the next trip). Missing = 0 (optional, no SAVE bump). */
+  trip?: number;
+  /** GP2: a delivery happened on the current trip. Missing = no. */
+  tripServed?: boolean;
+  /** C6: the next time a song may start (song.ts maybeStartSong). Missing = now (optional, no SAVE bump). */
+  songCheckAt?: number;
+  /** C6: when a joined song last paid its gem tip (song.ts; SONG_TIP_GAP_MS). Missing = never (optional, no SAVE bump). */
+  songTipAt?: number;
+  /** C6: this week's notable visitor (notables.ts). Missing = none chosen yet (optional, no SAVE bump). */
+  notable?: NotableState;
+  /** GT9: when the botanist last came (ms). Missing = never (optional, no SAVE bump). */
+  botanistAt?: number;
+  /** FH3: when the house critic last came (ms). Missing = never (optional, no SAVE bump). */
+  criticAt?: number;
+  /** FH3: the house critic's last review (visitors.ts). Missing = none yet (optional, no SAVE bump). */
+  critic?: CriticReview;
 }
 
 /** OA-14: the tavern is open for new guests (default). */
@@ -476,7 +509,7 @@ export function openOrders(tavern: TavernState): Guest[] {
  */
 export function requestServe(state: GameState, guestId: number): GameState | null {
   const t = state.tavern;
-  if (!openOrders(t).some((g) => g.id === guestId)) return null;
+  if (!openOrders(t).some((g) => g.id === guestId && !riddleOpen(g.order))) return null; // 2.13: a riddle is guessed first (riddleGuess.ts)
   if (t.serveQueue.includes(guestId) || t.serveQueue.length >= SERVE_QUEUE_MAX) return null;
   // COD-1: no more is poured than guests want it: mugs on the tray plus queued pours must stay under the guests waiting for that item.
   const item = openOrders(t).find((g) => g.id === guestId)!.order!.item;
@@ -493,7 +526,7 @@ export function requestServe(state: GameState, guestId: number): GameState | nul
 export function pickUpOrder(state: GameState): { state: GameState; guestId: number; item: MaterialId } | null {
   const n = nextOrder(state);
   if (!n) return null;
-  return { state: withTavern(state, { serveQueue: n.queue.slice(1), tray: [...state.tavern.tray, { item: n.item }] }), guestId: n.guestId, item: n.item };
+  return { state: withTavern(state, { ...tripOnLoad(state.tavern), serveQueue: n.queue.slice(1), tray: [...state.tavern.tray, { item: n.item }] }), guestId: n.guestId, item: n.item };
 }
 
 /** The order the player carries next (orders of guests who left are skipped), with the cleaned queue. Null with full hands or an empty queue. */
@@ -533,7 +566,7 @@ export function pourOrder(state: GameState, pick?: { standUid: number; slot: num
   const taps = setTap(state.tavern.taps, { ...tap, mugs: tap.mugs - 1 });
   // 2.7: the last mug of that drink left the taps during a night: the card says it ran dry.
   const noted = mugsOnTaps(taps, n.item) <= 0 ? { ...state, tavern: noteNightRanOut(state.tavern, n.item, 'tap') } : state;
-  return { empty: false, state: withTavern(noted, { taps, serveQueue: n.queue.slice(1), tray: [...state.tavern.tray, { item: n.item }] }), guestId: n.guestId, item: n.item, standUid: tap.standUid, slot: tap.slot };
+  return { empty: false, state: withTavern(noted, { ...tripOnLoad(state.tavern), taps, serveQueue: n.queue.slice(1), tray: [...state.tavern.tray, { item: n.item }] }), guestId: n.guestId, item: n.item, standUid: tap.standUid, slot: tap.slot };
 }
 
 /** Forgets the serve queue (the orders stay open). Mugs already on the tray stay there (tray.ts returnTray puts them back). */

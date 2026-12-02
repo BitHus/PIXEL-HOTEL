@@ -12,7 +12,7 @@ import '../../ui/packsCards.css';
 import './progress3d.css';
 import * as THREE from 'three';
 import {
-  CATCH_TYPES, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced,
+  CATCH_TYPES, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2ForPlayer, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced,
   starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, guestsTrayCanServe, guidePointerKind,
   guideAutoEvents, guideStock, guideWaiting, newEntries, pointsFree, xpForNextLevel,
   type FirstTenStep, type FurnitureItem, type GameAPI, type GuideStock, type Player, type Room, type RoomKind, type TavernView,
@@ -211,6 +211,8 @@ export function setupProgress3d(h: Progress3dHooks) {
 
   // ---------- Level and xp (the ring on the player chip) and (ECON-1) the rare trade gold pill: core/hud.ts ----------
   let levelSeen = 0;
+  /** RUN 3D-5 #18: set once the guide v2 state exists (below); an untouched guide of a returning player becomes done. */
+  let guideVeteran: ((level: number) => void) | null = null;
 
   /** Every bag / wallet refresh (inventory3d onPlayer) lands here. */
   function onPlayer(p: Player): void {
@@ -220,6 +222,7 @@ export function setupProgress3d(h: Progress3dHooks) {
       toast(free > 0 ? `Level ${p.level}! ${free} skill point${free === 1 ? '' : 's'}` : `Level ${p.level}!`);
     }
     levelSeen = p.level;
+    guideVeteran?.(p.level);
     const next = xpForNextLevel(p.level);
     const prev = LEVEL_TOTAL_XP[p.level - 1] ?? 0;
     const part = next === null ? 1 : (p.xp - prev) / Math.max(1, next - prev);
@@ -375,6 +378,15 @@ export function setupProgress3d(h: Progress3dHooks) {
   const v2On = (): boolean => v2.active && !v2.legacyDone;
   const v2Save = (): void => void v2Store.set(GUIDE_V2_KEY, serializeGuideV2(v2));
   v2Save(); // fixed now: the old guide finishing later must not turn a running V2 into 'done'
+  guideVeteran = (level) => {
+    const next = guideV2ForPlayer(v2, level);
+    if (next === v2) return;
+    v2 = next;
+    v2Picked = null;
+    v2Save();
+    v2Card.update(v2, null);
+    if (guide.state.active) guide.skip(); // the old first-steps pointer must not come back for a returning player
+  };
   const v2Card = createGuideCard3d(ui, {
     skipOne: () => {
       const cur = guideV2Forced(v2);

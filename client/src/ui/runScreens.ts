@@ -45,7 +45,7 @@ export function showResume(parent: HTMLElement, text: string): Promise<void> {
 export type ExitAnswer = 'deeper' | 'leave' | 'stay';
 
 /** The exit: Go deeper (the bag stays at risk) or Leave (bank the bag). 'stay' = not yet. */
-export function showExitChoice(parent: HTMLElement, o: { floor: number; maxFloors: number; slots: number; gold: number }): Promise<ExitAnswer> {
+export function showExitChoice(parent: HTMLElement, o: { floor: number; maxFloors: number; slots: number; gold: number; notes?: string[] }): Promise<ExitAnswer> {
   return new Promise((resolve) => {
     const deeper = o.floor < o.maxFloors;
     const { shade, box } = modal(parent, deeper ? 'Stairs down' : 'The way out');
@@ -58,6 +58,8 @@ export function showExitChoice(parent: HTMLElement, o: { floor: number; maxFloor
       el('div', 'panel-info', deeper ? `Floor ${o.floor} of ${o.maxFloors}. Go deeper and your bag stays at risk; leave and it is safe.` : 'Leave the crypt and bring your bag home.'),
       el('div', 'panel-info', bag),
     );
+    // 3.1 TRIP LINE + HAUL VALUE: what this trip is for and what the bag is worth (three/core/tripCard3d.ts).
+    for (const n of o.notes ?? []) box.append(el('div', 'panel-info run-trip-note', n));
     const row = el('div', 'confirm-buttons');
     row.append(textButton('Not yet', () => finish('stay')));
     if (deeper) row.append(textButton('Go deeper (risk it)', () => finish('deeper'), 'run-deeper'));
@@ -120,7 +122,7 @@ function list(title: string, bag: RunBag): HTMLElement {
 }
 
 /** The death or leave summary. Resolves when the player taps the button. `abandoned` = the player chose Abandon (a defeat by the rules, but not a fall). */
-export function showRunResult(parent: HTMLElement, r: RunResult, backTo: string, abandoned = false): Promise<void> {
+export function showRunResult(parent: HTMLElement, r: RunResult, backTo: string, abandoned = false, notes: string[] = []): Promise<void> {
   return new Promise((resolve) => {
     const dead = r.status === 'dead';
     const mine = r.place === 'mine';
@@ -149,6 +151,7 @@ export function showRunResult(parent: HTMLElement, r: RunResult, backTo: string,
       box.append(list('Brought home', r.banked));
       if (r.lost.slots.length > 0) box.append(list('Left behind (bag full)', r.lost));
     }
+    for (const n of notes) box.append(el('div', 'panel-info run-trip-note', n));
     const xp = el('div', 'run-xp');
     const up = r.levelAfter > r.levelBefore ? ` (up from ${r.levelBefore}!)` : '';
     xp.textContent = `+${r.xpGained} xp. Level ${r.levelAfter}${up}`;

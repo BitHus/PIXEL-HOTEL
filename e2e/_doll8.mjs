@@ -7,7 +7,7 @@ const page = await ctx.newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-await page.goto(`http://localhost:5391/three-avatars.html?rows=${rows}&zoom=${zoom}&yaw=18&pitch=24&${extra}`);
+await page.goto(`http://localhost:5391/three-avatars.html?${extra}&rows=${rows}&zoom=${zoom}&yaw=18&pitch=24`);
 await page.waitForTimeout(3000);
 await page.screenshot({ path: `${out}/${tag}.png` });
 console.log('errors', errors.length, errors.slice(0, 3));

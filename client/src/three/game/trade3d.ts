@@ -19,6 +19,7 @@ import {
 } from '@pixel-hotel/shared';
 import { el, textButton } from '../../ui/dom.ts';
 import { openItemCard } from '../../ui/itemCard.ts';
+import { attachItemTip, tipItem } from '../../ui/itemTip.ts';
 import { clothingIconUrl, furnitureIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
 import { iconBox, panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -64,6 +65,7 @@ export function setupTrade3d(h: Trade3dHooks) {
   const bag = el('div', 'trade-bag');
   const note = el('div', 'catalog-sub trade-note', 'Test partner only: nothing changes hands.');
   shell.body.append(status, cols, warn, bagHead, bag, note);
+  attachItemTip(shell.body, ui);
   const lockBtn = textButton('Lock', () => act({ t: sOf().sides[0].locked ? 'unlock' : 'lock', by: ME }));
   const acceptBtn = textButton('Accept', () => act({ t: 'accept', by: ME }), 'trade-accept');
   // Cancel any time (the window closes); after a finished or cancelled trade the same button is Close.
@@ -122,6 +124,7 @@ export function setupTrade3d(h: Trade3dHooks) {
     name.append(rarityNameEl(f?.name ?? lineItemId(l), f?.rank ?? 'common'));
     if (l.kind !== 'furniture') name.append(el('span', 'trade-qty', ` x${l.qty}`));
     name.addEventListener('click', () => openItemCard(ui, lineItemId(l)));
+    tipItem(name, lineItemId(l));
     r.append(name);
     if (mine) r.append(textButton('−', () => removeOne(l), 'small trade-minus'));
     return r;
@@ -177,6 +180,7 @@ export function setupTrade3d(h: Trade3dHooks) {
       b.append(img);
       if (l.kind !== 'furniture') b.append(el('span', 'slot-count', String(n)));
       if (f) b.dataset.rarity = f.rank;
+      tipItem(b, lineItemId(l)); // 3.15b: hold a slot = item card
       b.addEventListener('click', () => addOne(l.kind === 'furniture' ? l : { ...l, qty: 1 }));
       bag.append(b);
     }

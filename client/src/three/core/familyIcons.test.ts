@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { gearIconUrl } from '../../ui/itemIcon.ts';
+import { caskIconUrl, gearIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
 import { FAMILY_ITEM_ICONS, familyIconUrls, installFamilyIcons } from './familyIcons.ts';
 
 describe('3D family item icons', () => {
@@ -17,5 +17,11 @@ describe('3D family item icons', () => {
   it('serves the PNG to the panels after the 3D boot installed the list', () => {
     installFamilyIcons();
     expect(gearIconUrl('copper_sword')).toBe(familyIconUrls().get('copper_sword'));
+  });
+  it('serves the R7 drink, dish and cask-tier PNGs (caskIconUrl prefers the sealed picture)', () => {
+    installFamilyIcons();
+    expect(materialIconUrl('eel_pie')).toBe(familyIconUrls().get('eel_pie'));
+    expect(caskIconUrl('sweetmead', 'reserve')).toBe(familyIconUrls().get('sweetmead_reserve'));
+    expect(caskIconUrl('root_ale', 'fresh')).toBe(familyIconUrls().get('root_ale'));
   });
 });

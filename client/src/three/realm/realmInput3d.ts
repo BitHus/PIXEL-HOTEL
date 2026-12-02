@@ -1,7 +1,9 @@
 // REALM INPUT (B1 S3; the /voxel.html prototype's controls on the game's input, core/input.ts + core/stick3d.ts). MOVING IS SEPARATE
 // FROM ACTING (Q84: the realm uses the stick + the Action button):
-// - the floating stick (left thumb) or WASD / arrows move freely (shared moveStep: wall slide, auto hop, LEDGE STOP at a soft push, no
-//   hop for REALM_HOP_PAUSE_MS after a place); the Jump button / Space hops (looks only: a one-block climb is the walk rule's auto hop);
+// - the floating stick (left thumb) or WASD / arrows move freely (shared stepMotion over moveStep: wall slide, auto hop, LEDGE STOP at a
+//   soft push, no hop for REALM_HOP_PAUSE_MS after a place made standing still); the Jump button / Space JUMPS for real (W-B3 / DC11:
+//   apex 1.3 blocks, gravity, coyote, buffer; walking off a ledge falls); in the air with a block tool and the stick idle, Action places
+//   under the feet once they clear the cell (the tower move, one per jump);
 // - the HOTBAR TOOL acts: the empty hand punches, a block places on the tapped FACE (the exact ghost: its shape and facing, red with a
 //   refusal tag, dim when out of reach), a seed plants on the tapped block. A press on a block in reach acts AT ONCE and holding repeats
 //   at the punch beat (sliding moves on to the block under the finger; a placing finger draws a line, one block per new cell);
@@ -19,7 +21,11 @@ import {
   intentOf,
   isSeedId,
   isSolid,
-  moveStep,
+  airPlaceTarget,
+  bodyOfMotion,
+  motionIdle,
+  motionOf,
+  stepMotion,
   pickTarget,
   placeCellOf,
   R_AIR,
@@ -39,6 +45,7 @@ import {
   type RealmBody,
   type RealmCell,
   type RealmGrid,
+  type RealmMotion,
   type RealmResult,
   type RealmState,
   type RealmTarget,
@@ -122,6 +129,12 @@ export function createRealmInput3d(h: RealmInputHooks) {
   let lastRepeat = -Infinity;
   let steering = false;
   let kept: { t: RealmTarget; x: number; z: number } | null = null;
+  /** W-B3: the stick body's motion (shared stepMotion) while it moves, jumps or falls; null = standing (the walker holds the body). */
+  let motion: RealmMotion | null = null;
+  /** The Jump went down since the last frame. */
+  let jumpPressed = false;
+  /** An Action press in the air waits for the feet to clear the cell under them (one place per jump). */
+  let armed = false;
   let hover: Screen | null = null;
   const keys = new Set<string>();
   const ghost = new Ghost3d(h.scene);
@@ -198,6 +211,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const b = body();
     if (!g || !w || !b) return null;
     const kind = toolKind(tool);
+    if (kind === 'block' && motion && !motion.grounded && !steering) return airTarget();
     const t = kept?.t;
     if (t && kept && Math.hypot(b.x - kept.x, b.z - kept.z) < KEEP_MOVE && (kind === 'seed' ? breakable(g, t.x, t.y, t.z) : (t.kind === 'punch') === (kind === 'fist') && stillValid(g, b, t, h.bonus()))) return t;
     kept = null;
@@ -254,12 +268,15 @@ export function createRealmInput3d(h: RealmInputHooks) {
 
   function walkTo(hit: Face): void {
     const g = h.grid();
-    if (!g || steering) return;
+    if (!g || steering || (motion !== null && !motion.grounded)) return; // no tap-walk from the air
     const goal = standOn(g, hit) ?? placeCellOf(hit);
     h.walkTo(goal);
   }
 
-  /** The stick (analog) or else the keys, both screen directions: free movement with wall slide, auto hop and ledge stop. */
+  /**
+   * The stick (analog) or else the keys, both screen directions: free movement with wall slide, auto hop and ledge stop, and (W-B3) the
+   * real jump: shared stepMotion runs while the stick is pushed, a Jump is pending or the body is in the air (gravity, coyote, buffer).
+   */
   function steer(dt: number): void {
     const g = h.grid();
     const w = h.walker();
@@ -269,34 +286,65 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const v = s.m > 0 ? s : { x: k.x, y: k.y, m: Math.hypot(k.x, k.y) };
     const was = steering;
     steering = v.m > 0;
-    if (!steering) {
+    const jump = jumpPressed;
+    jumpPressed = false;
+    if (!steering && !jump && (motion === null || motionIdle(motion))) {
+      motion = null; // the next step starts from the walker again (a tap-walk may move it meanwhile)
       if (was) h.stopped();
       return;
     }
     if (w.walking) w.stop();
-    if (h.pond?.fishing) h.pond.stop(); // W6: walking away brings the pond line in
+    if (steering && h.pond?.fishing) h.pond.stop(); // W6: walking away brings the pond line in
+    if (motion === null || motion.grounded) motion = { ...motionOf(settle(g, w.body)), bufMs: motion?.bufMs ?? Infinity };
     const toCam = h.camera.toCamera();
     const dir = groundDir(v.x, v.y, toCam.x, toCam.z);
-    const from = settle(g, w.body);
-    const to = moveStep(g, from, dir.x * REALM_MOVE_SPEED * v.m * dt, dir.z * REALM_MOVE_SPEED * v.m * dt, {
-      ledgeStop: true,
-      push: v.m,
-      noHop: h.hopPaused(h.clock()) && !w.jumping,
-    });
-    if (Math.hypot(to.x - from.x, to.z - from.z) > 1e-4) {
-      w.moveFree(to, standCell(g, to));
-      h.moved();
-    } else {
-      // Against a wall: stand and face it (it becomes the target).
-      w.standFree(from, standCell(g, from));
-      w.faceTo(from.x + dir.x, from.z + dir.z);
+    const d = steering ? REALM_MOVE_SPEED * v.m * dt : 0;
+    const from = motion;
+    const res = stepMotion(g, from, dir.x * d, dir.z * d, dt * 1000, jump, { ledgeStop: true, push: v.m, noHop: h.hopPaused(h.clock()) });
+    motion = res.m;
+    const to = bodyOfMotion(motion);
+    const stand = motion.grounded ? standCell(g, to) : feetCell(to);
+    if (Math.hypot(to.x - from.x, to.z - from.z) > 1e-4) w.moveFree(to, stand);
+    else {
+      // Against a wall (or straight up and down): stand and face the push (it becomes the target).
+      w.standFree(to, stand);
+      if (steering) w.faceTo(to.x + dir.x, to.z + dir.z);
     }
+    w.setAir(motion.grounded ? null : motion.h);
+    if (res.landed) armed = false;
+    if (res.landed && !steering) h.stopped();
+    else if (to.x !== from.x || to.z !== from.z || motion.h !== from.h) h.moved();
+  }
+
+  /** W-B3 AIRBORNE BUILD: in the air with a block tool and the stick idle, the target is the cell under the feet (shared airPlaceTarget). */
+  function airTarget(): RealmTarget | null {
+    const g = h.grid();
+    if (!g || !motion || motion.grounded || steering || toolKind(tool) !== 'block') return null;
+    return airPlaceTarget(g, motion);
+  }
+
+  /** In the air with a block tool and the stick idle: the under-feet place (one per jump) once the feet clear the cell. */
+  function airPlace(): void {
+    if (!motion || motion.grounded || motion.placed || steering || toolKind(tool) !== 'block' || h.busy()) return;
+    if (!armed && !actionHeld) return;
+    const t = airTarget();
+    if (!t) return;
+    armed = false;
+    motion = { ...motion, placed: true };
+    kept = null;
+    void h.act('place', t, { x: t.x - t.n[0], y: t.y - t.n[1], z: t.z - t.n[2], n: t.n }, true);
   }
 
   function actOnTarget(repeated: boolean): void {
     lastAction = h.clock();
-    const t = aim();
     const kind = toolKind(tool);
+    if (kind === 'block' && motion && !motion.grounded && !steering) {
+      // W-B3: in the air the press arms the under-feet place; airPlace fires it once the feet clear the cell (this frame or later).
+      armed = !motion.placed;
+      airPlace();
+      return;
+    }
+    const t = aim();
     if (!t) {
       if (!repeated) h.toast(kind === 'fist' ? 'Nothing to punch in front.' : kind === 'seed' ? 'No block top in front to plant on.' : 'No free spot in front.');
       return;
@@ -400,6 +448,9 @@ export function createRealmInput3d(h: RealmInputHooks) {
       actionHeld = false;
       kept = null;
       steering = false;
+      motion = null;
+      jumpPressed = false;
+      armed = false;
       keys.clear();
       hover = null;
       ghost.hide();
@@ -490,13 +541,23 @@ export function createRealmInput3d(h: RealmInputHooks) {
       actionHeld = down;
       if (down) actOnTarget(false);
     },
+    /** The Jump button / Space went down (W-B3: a real jump on the next frame; buffered just before a landing, coyote just after a ledge). */
     jump(): void {
-      h.walker()?.jump();
+      jumpPressed = true;
     },
-    /** Per frame: steer, repeat, the ghost and the Action label. */
+    /** In the air (a jump or a fall). */
+    get airborne(): boolean {
+      return motion !== null && !motion.grounded;
+    },
+    /** The stick or keys are pushed (G3: a place made while moving sets no hop pause). */
+    get steering(): boolean {
+      return steering;
+    },
+    /** Per frame: steer (and fall), the airborne place, repeat, the ghost and the Action label. */
     frame(dt: number): void {
       on = true;
       steer(dt);
+      airPlace();
       repeat();
       const t = showGhost();
       const kind = toolKind(tool);

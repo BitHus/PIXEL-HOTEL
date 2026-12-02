@@ -3,7 +3,7 @@
 // or press Enter: a Lantern Dark sheet slides down with the scrolling log (each line type in its own colour), an input + Send and a
 // shortcut to the phrase wheel. Drag the grab bar up, Escape, or tap the tab again closes it. It is not modal: the room keeps playing.
 // Lines come from the chat bus (core/chatBus.ts); typed text goes through the bus (the O3 chat filter) to its outbox.
-import { CHAT_TEXT_MAX, readingMs } from '@pixel-hotel/shared';
+import { CHAT_OFFLINE_ENABLED, CHAT_TEXT_MAX, readingMs } from '@pixel-hotel/shared';
 import { el, typing } from '../../ui/dom.ts';
 import { pixelIcon } from '../../ui/pixelIcons.ts';
 import { chatRefusedText, type ChatBus, type ChatLine } from './chatBus.ts';
@@ -17,6 +17,8 @@ export interface ChatDrawerHooks {
   canOpen(): boolean;
   /** The phrase wheel (game/emotes3d.ts). */
   openWheel(): void;
+  /** Is chat on at all (owner 1 Dec: online players only)? Default: CHAT_OFFLINE_ENABLED. Off = the peek and sheet are hidden and Enter does nothing. */
+  enabled?(): boolean;
 }
 
 export interface ChatDrawer {
@@ -70,6 +72,9 @@ export function createChatDrawer(h: ChatDrawerHooks): ChatDrawer {
   sheet.append(body, peek);
   wrap.append(sheet);
   h.ui.append(wrap);
+  const on = (): boolean => (h.enabled ? h.enabled() : CHAT_OFFLINE_ENABLED);
+  wrap.hidden = !on();
+  const canOpen = (): boolean => on() && h.canOpen();
 
   const lineEl = (l: ChatLine): HTMLElement => {
     const p = el('div', `ch3d-line ch3d-${l.kind}`);
@@ -100,7 +105,7 @@ export function createChatDrawer(h: ChatDrawerHooks): ChatDrawer {
   const d = createDrawer({
     side: 'top',
     span: () => chatSpan(innerHeight),
-    canOpen: h.canOpen,
+    canOpen,
     apply(p, animate) {
       const span = chatSpan(innerHeight);
       wrap.style.setProperty('--ch-span', `${span}px`);
@@ -155,12 +160,13 @@ export function createChatDrawer(h: ChatDrawerHooks): ChatDrawer {
         d.close();
         return;
       }
+      if (!on()) return;
       if (e.key !== 'Enter' || typing(e) || document.querySelector('.confirm-shade')) return;
       if (e.target instanceof HTMLButtonElement) return; // Enter on a focused button presses it
       if (d.isOpen) {
         e.preventDefault();
         input.focus();
-      } else if (h.canOpen()) {
+      } else if (canOpen()) {
         e.preventDefault();
         open(true);
       }

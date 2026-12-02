@@ -1,18 +1,28 @@
 // 3D tavern effects (no rules): a bobbing "ready" gem over a stove or barrel whose batch waits (shared machineStates), a soft glow
-// over one that is busy, and gems that pop up where a guest paid (ECON-1: guests pay gems).
+// over one that is busy, and gems that pop up where a guest paid (ECON-1: guests pay gems). 2.26 GX7: the paid gems are the EC14
+// denomination gems (fx/gems3d.ts GemLayer: 1 blue, 5 green, 25 violet, 100 amber, 500 crimson), split from the amount by gemStacks.
 import * as THREE from 'three';
 import { audio3d } from '../audio/audio3d.ts';
-import { machineStates, stashPieces, type MachineState, type Point, type TavernView } from '@pixel-hotel/shared';
+import { gemStacks, machineStates, PALETTE, PALETTE_NAMES, stashPieces, type MachineState, type PaletteName, type Point, type TavernView } from '@pixel-hotel/shared';
+import { gemLookOf } from '../fx/gemLook.ts';
+import { GemLayer } from '../fx/gems3d.ts';
 import { itemColor } from '../core/itemColor.ts';
 import { PRESETS, type Particles3d } from '../core/particles3d.ts';
 import { mat, U } from '../kit.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 
+const hexOf = (n: PaletteName): string => PALETTE[PALETTE_NAMES.indexOf(n)]!;
+/** 2.26: at most this many gems rise for one payment, and how long each rises before it pops (s). */
+const COIN_PIECES_MAX = 6;
+const COIN_RISE_S = 0.8;
+
 export class TavernFx3d {
   private readonly marks = new Map<number, { mesh: THREE.Mesh; state: MachineState }>();
-  private readonly coins: { mesh: THREE.Mesh; age: number }[] = [];
+  /** 2.26: the paid gems rising over a table (world units; age < 0 = not out yet). */
+  private readonly coins: { value: number; x: number; z: number; age: number; seed: number }[] = [];
+  private coinLayer: GemLayer | null = null;
+  private coinSeq = 0;
   private readonly gem = new THREE.OctahedronGeometry(0.16, 0);
-  private readonly coinGeo = new THREE.OctahedronGeometry(0.09, 0);
 
   /** AF3: where steam rises (a cooking stove, a ready dish, a hatch with plates) and how often (puffs per second, before the Effects level). */
   private steam = new Map<number, { x: number; y: number; z: number; rate: number; acc: number }>();
@@ -38,7 +48,10 @@ export class TavernFx3d {
   /** Off while the player is in another room. */
   setVisible(on: boolean): void {
     this.shown = on;
-    if (!on) this.clear();
+    if (!on) {
+      this.clear();
+      this.coins.length = 0;
+    }
   }
 
   /** The look of every machine now (call after a refresh and about once a second). */
@@ -94,15 +107,39 @@ export class TavernFx3d {
     this.pouring = { x: stand.top.x, y: stand.top.y, z: stand.top.z, color: [Math.min(1, c.r * 1.2 + 0.1), Math.min(1, c.g * 1.2 + 0.1), Math.min(1, c.b * 1.2 + 0.05)], fill: stand.fill, acc: this.pouring?.acc ?? 0 };
   }
 
-  /** A few cyan gems (the HUD gem colour) pop up at a table spot (world px): what a guest paid. */
-  coinsAt(spot: Point): void {
+  /**
+   * 2.26 GX7: what a guest paid pops up at the table spot (world px) as the denomination gems of `gems` (EC14 gemStacks, at most
+   * COIN_PIECES_MAX pieces, the last one carries the rest), one after the other, each bursting into its colour at the top.
+   */
+  coinsAt(spot: Point, gems = 5): void {
     if (!this.shown) return;
-    for (let i = 0; i < 5; i++) {
-      const mesh = new THREE.Mesh(this.coinGeo, mat(i % 2 ? 'sky' : 'cyan', 0.9));
-      mesh.position.set(spot.x / U + (i - 2) * 0.14, 1.0 + (i % 3) * 0.1, spot.y / U);
-      this.scene.add(mesh);
-      this.coins.push({ mesh, age: -i * 0.07 });
+    const pieces = gemStacks(gems, COIN_PIECES_MAX);
+    const list = pieces.length > 0 ? pieces : [{ value: 1 }];
+    list.forEach((p, i) => {
+      this.coins.push({ value: p.value, x: spot.x / U + (i - (list.length - 1) / 2) * 0.17, z: spot.y / U, age: -i * 0.06, seed: this.coinSeq++ });
+    });
+  }
+
+  /** The paid gems: rise, spin, pop (instanced: 5 draw calls at most; nothing is made before the first payment). */
+  private drawCoins(dt: number, t: number): void {
+    if (this.coins.length === 0 && !this.coinLayer) return;
+    this.coinLayer ??= new GemLayer(this.scene, 32);
+    const L = this.coinLayer;
+    L.begin();
+    for (let i = this.coins.length - 1; i >= 0; i--) {
+      const c = this.coins[i]!;
+      c.age += dt;
+      if (c.age <= 0) continue;
+      const k = Math.min(1, c.age / COIN_RISE_S);
+      const y = 0.95 + (1 - (1 - k) * (1 - k)) * 0.55;
+      if (c.age >= COIN_RISE_S) {
+        L.pop(c.x, y + 0.1, c.z, hexOf(gemLookOf(c.value).ramp[2]), 5);
+        this.coins.splice(i, 1);
+        continue;
+      }
+      L.gem(c.value, c.x, y, c.z, t * 7 + c.seed, Math.min(1, c.age / 0.12) * 1.35);
     }
+    L.end(dt);
   }
 
   update(dt: number, t: number): void {
@@ -111,18 +148,7 @@ export class TavernFx3d {
       mesh.rotation.y = t * 2;
       mesh.position.y = (mesh.userData.baseY as number) + (state === 'ready' ? Math.sin(t * 4) * 0.1 : 0);
     }
-    for (const c of [...this.coins]) {
-      c.age += dt;
-      c.mesh.visible = c.age > 0;
-      if (c.age > 0) {
-        c.mesh.position.y += dt * 1.8;
-        c.mesh.rotation.y += dt * 9;
-      }
-      if (c.age > 0.9) {
-        this.scene.remove(c.mesh);
-        this.coins.splice(this.coins.indexOf(c), 1);
-      }
-    }
+    this.drawCoins(dt, t);
   }
 
   /** Steam and pour particles for this frame: rate x level, an accumulator keeps the odd puff (no allocation per frame beyond the pool). */

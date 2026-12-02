@@ -5,6 +5,7 @@ ORIGINAL ONLY: never prompt with Habbo or any game name or copy its pieces.
 ORDER: 1 tavern pieces the player sees first (bar, table, stools, chairs, benches, barrel, stove, shelves, lamps, plants), 2 hotel room (bed, wardrobe, rugs), 3 decor, 4 farm/lakeside, later walls/floors/avatar (separate decision).
 PIPELINE: generate -> download PNG to art-src/pixellab/<id>.png -> normalise to the game footprint (anchor bottom centre, whole cells: W x H of furniture.json w,d) -> client/src/assets/sprites/furniture/<id>.png only when the id exists in shared/data/furniture.json (spriteAssets.test fails on unknown ids) -> palette: PixelLab output is NOT Endesga 32; tests check palette, so use PixelLab max_colors/palette = Endesga 32 hex list (shared/palette.ts) on each call.
 LEDGER: tests 60 (couch, stool, statue, + 8 batch 2 incl. stool2).
+LEDGER R7b drinks + dishes (2 Dec): 0 generations (all 58 code-drawn, art-src/ui-icons/r7-drinks.mjs).
 LEDGER R6 tools (2 Dec): 0 generations (pickaxe redrawn in code, art-src/ui-icons/r6.mjs; code beat the need for PixelLab).
 LEDGER batch 3 (18 Nov): 18 tavern pieces (counter 96x64, long_table 128x64 = 6, rest 5 each, 1 spare job) = 101; TOTAL USED 156 of 200 (get_balance generations_used 156). 44 left.
 LEDGER 19 Nov DOORS: 0 generations (doors drawn by tools/gen-door-art.mjs, same script as the cellar door).

@@ -7,6 +7,7 @@
 import { getMaterialType, isMaterialId, type MaterialId } from '@pixel-hotel/shared';
 import { el, typing } from '../../ui/dom.ts';
 import { clothingIconUrl, furnitureIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
+import { attachItemTip, tipItem } from '../../ui/itemTip.ts';
 import { pixelIcon, type IconName } from '../../ui/pixelIcons.ts';
 import { setRank } from '../../ui/rank.ts';
 import { rarityNameEl } from '../../ui/rarityName.ts';
@@ -93,6 +94,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
   const head = el('div', 'inv3d-head');
   head.append(tabsRow, find);
   const grid = el('div', 'inv3d-grid');
+  attachItemTip(grid, h.ui);
   const empty = el('div', 'inv3d-empty');
   const info = el('div', 'inv3d-info');
   sheet.append(head, grid, info);
@@ -208,6 +210,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       const c = el('button', 'inv3d-cell');
       c.type = 'button';
       c.dataset.id = e.id;
+      if (e.kind !== 'clothes') tipItem(c, e.id); // 3.15b: hold a cell = item card
       c.title = `${e.name} (${e.count})`;
       c.setAttribute('aria-label', `${e.name}, ${e.count}`);
       setRank(c, e.id, e.rank);

@@ -61,6 +61,7 @@ body:not(.in-mine3d) #ui .fb3d-mine {
 #ui .fb3d-dodge .fb3d-roll-icon {
   width: 30px;
   height: 30px;
+  image-rendering: pixelated;
 }
 
 #ui .fb3d-btn.down,

@@ -96,11 +96,11 @@ import {
 } from '../shared/src/index.ts';
 
 import { bestHarvestGemsPerCellMinute, cheapestSpliceCycle, spliceGemRows } from '../shared/src/balance.ts';
-import { commissionWorstShare } from '../shared/src/balance.ts';
+import { commissionWorstShare, cryptRound, runsPerHour } from '../shared/src/balance.ts';
 import { allRecipes } from '../shared/src/spliceRule.ts';
 import { caveVsDig, CAVE_GATE_MS, CAVE_GATE_SEEDS } from '../shared/src/dungeon/caveSim.ts';
 import { isBasicTerrain } from '../shared/src/blockTypes.ts';
-import { SPLICE_GEM_CAP, PLANTS_ROOM_CAP, BASIC_SEED_GUARANTEED, BASIC_SEED_EXTRA_CHANCE, GEM_DROP_MULT, GOLD_PRICE_GEMS, GOLD_BUY_ENABLED } from '../shared/src/config.ts';
+import { SPLICE_GEM_CAP, PLANTS_ROOM_CAP, BASIC_SEED_GUARANTEED, BASIC_SEED_EXTRA_CHANCE, GEM_DROP_MULT, GOLD_PRICE_GEMS, GOLD_BUY_ENABLED, DUNGEON_ROUND } from '../shared/src/config.ts';
 
 const MINUTE = 60_000;
 const pad = (s: string | number, n: number): string => String(s).padEnd(n);
@@ -115,6 +115,7 @@ const hr = (h: number): string => (h < 1 ? `${Math.round(h * 60)} min` : `${h.to
 const f1 = (n: number): string => n.toFixed(1);
 
 console.log('\n=== BG9 1. Gems per hour by source (focused hour in one activity; mixed hour = equal time in each open activity) ===');
+console.log(`Crypt model: the LIVE round DUNGEON_ROUND = ${DUNGEON_ROUND} at every stage (` + STAGES.map((st) => `${st} round ${cryptRound(st)}, ${runsPerHour(st)} runs/h`).join(', ') + ').');
 for (const stage of STAGES) {
   console.log(`\n-- ${STAGE_NAMES[stage]} --`);
   console.log(pad('activity / source', 26) + pad('events/h', 10) + pad('gems/event', 12) + pad('focused gems/h', 16) + 'mixed gems/h');
@@ -366,4 +367,42 @@ console.log('Hours of mixed play to a level: ' + [2, 3, 5, 8, 12, 15, 20, 25, 30
   console.log(`cave: ore ${f1(c.cave.orePerHour)}/h, gem drops ${f1(c.cave.gemDropsPerHour)}/h, rocks ${f1(c.cave.rocksPerHour)}/h, xp ${f1(c.cave.xpPerHour)}/h, depths ${f1(c.cave.depthsPerHour)}/h`);
   console.log(`old dig: ore ${f1(c.dig.orePerHour)}/h, gem drops ${f1(c.dig.gemDropsPerHour)}/h, rocks ${f1(c.dig.rocksPerHour)}/h, xp ${f1(c.dig.xpPerHour)}/h, depths ${f1(c.dig.depthsPerHour)}/h`);
   console.log(`cave / dig: ore x${c.ore.toFixed(2)}, gem drops x${c.gemDrops.toFixed(2)}, xp x${c.xp.toFixed(2)} (gate: ore and gem drops within +-15%)`);
+}
+
+// EC3 + EC4 (ECONOMY block): the 3D loops and every faucet added since ECON-1, worst cases next to the gate limits (balanceFaucets.ts; gates in balanceFaucets.test.ts).
+{
+  const F = await import('../shared/src/balanceFaucets.ts');
+  const { realmStartYield } = await import('../shared/src/balanceRealm.ts');
+  const { fishPerHour } = await import('../shared/src/balancePond.ts');
+  const pct = (x: number): string => `${Math.round(x * 1000) / 10}%`;
+  console.log('\n=== EC3/EC4. Faucets of the 3D game: typical, worst case and the gate (OK / OVER) ===');
+  const ok = (v: number, max: number): string => (v <= max ? 'OK' : 'OVER');
+  console.log(pad('stage', 9) + pad('wallet/h', 10) + pad('ceiling', 9) + pad('worst hour', 12) + pad('limit', 8) + pad('regular worst', 15) + pad('night extra', 13) + pad('commission/day', 16) + pad('crypt model->r2', 16) + 'crypt r2 share');
+  for (const s of STAGES) {
+    const w = F.worstHour(s);
+    const c = F.cryptRound2Mixed(s);
+    const n = F.nightGuestGems(s);
+    const lim = F.gemsHourCeiling(s) * F.WORST_HOUR_MULT;
+    console.log(
+      pad(s, 9) + pad(f1(walletGemsPerHour(s)), 10) + pad(f1(F.gemsHourCeiling(s)), 9) + pad(`${f1(w.total)} ${ok(w.total, lim)}`, 12) + pad(f1(lim), 8) + pad(pct(F.regularsWorstShare(s)), 15) +
+        pad(`${f1(n.extra)} (${n.limit})`, 13) + pad(pct(F.commissionDayShare(s)), 16) + pad(`${f1(c.round1)} -> ${f1(c.round2)}`, 16) + pct(F.cryptRound2Share(s)),
+    );
+    console.log('  worst hour parts: ' + Object.entries(w.parts).map(([k, v]) => `${k} ${f1(v)}`).join(', '));
+  }
+  const claw = F.clawPileValue(true);
+  console.log(`Claw: a day's pile = ${F.clawPileValue(false).prizes} prizes worth ${F.clawPileValue(false).mean} (special ${claw.prizes} worth ${claw.mean}) in item value, decor only, never gems; tries/day at most ${F.clawTriesPerDayMax()} (the pile is the limit); gate ${pct(F.DAILY_FAUCET_SHARE_MAX)} of one mixed hour = ${STAGES.map((s) => f1(walletGemsPerHour(s) * F.DAILY_FAUCET_SHARE_MAX)).join(' / ')}.`);
+  console.log(`On the house: at most ${F.treatRenownPerNight()} renown a night (${f1(F.nightsPerHourMax())} nights/h max), never gems. Night arrivals x${F.nightArrivalMult().toFixed(2)} over back-to-back nights; no extra money while the supply is the limit.`);
+  const rd = F.realmDigRate();
+  const ry = realmStartYield(1);
+  const pc = F.realmPlantCapHarvestGems();
+  console.log(`Realm: digging the whole start land = ${ry.cells} cells in ${f1(rd.minutes)} min, ${rd.gemsPerHour} gems, ${Math.round(ry.itemValue)} item value (${Math.round(rd.itemValuePerHour)}/h; items only, nothing sells; NOTE for trading EC7). Plant cap ceiling: ${pc.harvestsPerHour} harvests/h = ${Math.round(pc.gemsPerHour)} gems/h at ${pc.punchesPerSecond} punch/s, but every harvest costs more seed than it pays: ` + F.harvestGemsPerSeedCost().map((r) => `${r.crop} ${r.gems.toFixed(2)}/${r.seedCost.toFixed(1)}`).join(', ') + '.');
+  console.log(`Pond (realm W6) ${f1(fishPerHour('pond'))} fish/h vs lake ${f1(fishPerHour('lake'))} fish/h (gate: pond under lake).`);
+  const sinks = F.oneOffSinks();
+  console.log(`Sinks (one-off): catalog ${sinks.catalog} + styles ${sinks.styles} + rooms ${sinks.rooms} + cellar ${sinks.cellar} = ${sinks.total} gems; repeatable: ${PACK_TYPES.length} packs, keys, fees.`);
+  console.log(pad('stage', 9) + pad('income/h', 10) + pad('hours in stage', 16) + pad('income in stage', 17) + `sink hours (gate >= ${F.SINK_HOURS_MIN})`);
+  for (const s of STAGES) {
+    const x = F.faucetSink(s);
+    console.log(pad(s, 9) + pad(f1(x.perHour), 10) + pad(f1(x.stageHours), 16) + pad(f1(x.stageIncome), 17) + f1(x.sinkHours));
+  }
+  console.log(`Income to level 12: ${f1(F.incomeToLevel12())} of ${sinks.total} one-off sink gems. Not modelled yet (EC4 left): the peddler (3.33, not built), trade bots for the EC8 price brake.`);
 }

@@ -8,12 +8,12 @@ import * as THREE from 'three';
 import {
   BLOCK_HEAL_MS,
   getCell,
+  hopPauseOn,
   kindOf,
   nearLava,
   parseRealmKey,
   protectedPlot,
   R_LAVA,
-  REALM_HOP_PAUSE_MS,
   realmBlockId,
   realmHardness,
   realmHitsNow,
@@ -37,6 +37,7 @@ import type { Stage } from '../core/stage.ts';
 import { HAZE } from '../blocks/heightReads.ts';
 import { RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
+import { guideBlockEvents } from '../game/guideEvents3d.ts';
 import { mayPunchNow } from '../game/punchToggle3d.ts';
 import type { Lake3d } from '../game/lakePlay3d.ts';
 import { floatAbove } from '../people/blocky/heights.ts';
@@ -158,8 +159,9 @@ export function setupRealm3d(h: Realm3dHooks) {
   let home: { x: number; y: number } | null = null;
   let roomSpeed = me.c.speed;
   let lastHot = -Infinity;
-  /** The clock (s) of the last place: the auto-hop pauses REALM_HOP_PAUSE_MS after it. */
+  /** The clock (s) of the last place: the auto-hop pauses REALM_HOP_PAUSE_MS after it, only when it was made standing still (G3). */
   let lastPlaceAt = -Infinity;
+  let placedStill = false;
   let clock = 0;
   /** The feet last frame: the realm is 'walking' (footsteps) while they move. */
   const lastFeet = { x: 0, y: 0, z: 0 };
@@ -333,7 +335,11 @@ export function setupRealm3d(h: Realm3dHooks) {
     try {
       if (kind === 'punch') res = await api.realmHit(cell, h.quickBreak());
       else if (kind === 'plant') res = await api.realmPlant(cell, input.tool as never);
-      else res = await api.realmPlace(face!, input.tool!, input.facingFor(cell));
+      else {
+        // W-B3: an airborne place reports the body first (its level is above the cell under the feet, so the API's 'avatar' rule passes).
+        if (input.airborne) await api.realmStand(walker.body);
+        res = await api.realmPlace(face!, input.tool!, input.facingFor(cell));
+      }
     } finally {
       busy = false;
     }
@@ -342,6 +348,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     switch (res.kind) {
       case 'placed': {
         lastPlaceAt = t;
+        placedStill = !input.steering && !input.airborne;
         h.block('placed', { id: voiceId(input.tool ?? 'stone') });
         await refresh(res.changed);
         fx?.burst(res.cell.x, res.cell.y, res.cell.z, kindColors(kindOf(g, res.cell.x, res.cell.y, res.cell.z)).top, 4);
@@ -405,6 +412,8 @@ export function setupRealm3d(h: Realm3dHooks) {
         refused(res.problem, quiet, cell);
         break;
     }
+    // GUIDE V2: the realm punches, places, plants, splices and harvests tick the same steps as the rooms (cell = x, z).
+    guideBlockEvents(res.kind, 'gains' in res ? res.gains : undefined, { c: cell.x, r: cell.z }, kind === 'punch' ? null : (input.tool ?? null));
     return res;
   }
 
@@ -435,7 +444,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     moveMode: h.moveMode,
     bonus: () => bonus,
     clock: () => clock,
-    hopPaused: (now) => now - lastPlaceAt < REALM_HOP_PAUSE_MS / 1000,
+    hopPaused: (now) => hopPauseOn((now - lastPlaceAt) * 1000, placedStill),
     act: (kind, cell, face, quiet) => act(kind, cell, face, quiet),
     busy: () => busy,
     moved: () => reportStand(false),

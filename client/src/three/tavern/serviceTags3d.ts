@@ -5,7 +5,7 @@ import type * as THREE from 'three';
 import type { MaterialId } from '@pixel-hotel/shared';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { pixelIconUrl } from '../../ui/pixelIcons.ts';
-import { freeArea } from '../core/freeArea.ts';
+import { edgeArea } from '../core/freeArea.ts';
 import { edgeChips, EDGE_CHIP_MAX, type EdgeTarget } from './edgeChips3d.ts';
 import type { ServiceTag, TagKind } from './tavernLooks.ts';
 
@@ -154,7 +154,7 @@ export class ServiceTags3d {
         iconOf.set(key, { src: el.querySelector('img')!.getAttribute('src') ?? '', color: BORDER[tag.level], label: el.title });
       }
     }
-    const chips = edgeChips(away, freeArea(w, h), () => false);
+    const chips = edgeChips(away, edgeArea(w, h), () => false);
     this.edges.forEach((e, i) => {
       const c = chips[i];
       if (!c) {

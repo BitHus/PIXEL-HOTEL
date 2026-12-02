@@ -43,6 +43,23 @@ export function kaChing(): CuePart[] {
   ];
 }
 
+/**
+ * 2.26 EUI9: money lands in the gem pill. `clinks` (1..4) small coin notes 55 ms apart; `low` 0..1 lowers and warms them (a bigger
+ * amount sounds heavier: 2349 Hz down to about 1250 Hz) and makes them a little louder.
+ */
+export function pillClink(clinks: number, low: number): CuePart[] {
+  const n = Math.max(1, Math.min(4, Math.round(clinks)));
+  const l = clamp01(low);
+  const base = 2349 * 2 ** (-0.9 * l);
+  const g = 0.03 + 0.025 * l;
+  const parts: CuePart[] = [];
+  for (let i = 0; i < n; i++) {
+    const f = base * (i % 2 ? 1.122 : 1);
+    parts.push({ t: 'tone', wave: 'triangle', f0: f, f1: f, s: 0.12, g, delay: i * 0.055 });
+  }
+  return parts;
+}
+
 /** Guests cheer (On the house, a perfect pour): a short crowd "hey!" (noise vowels) and rising voiced tones. `size` 1..3 = how many voices. */
 export function cheer(size: number, rng: Rng): CuePart[] {
   const n = Math.max(1, Math.min(3, Math.round(size)));

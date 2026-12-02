@@ -1,0 +1,12 @@
+import { boot } from './_r3d6lib.mjs';
+const t = await boot('p');
+const { page, S, input } = t;
+await input.down(70, 590); await input.move(100, 560); await page.waitForTimeout(1500); await input.move(110, 540); await page.waitForTimeout(1500); await input.up();
+await page.waitForTimeout(11000);
+const toasts = () => page.evaluate(() => [...document.querySelectorAll('.toast')].filter(e=>e.offsetParent).map(e=>e.innerText).join(' / '));
+await input.tap(40, 672); await page.waitForTimeout(2500); await S('141-chiptap'); console.log('t1', await toasts());
+await input.down(200, 800/2+100); await page.waitForTimeout(500); await S('142-hold'); await page.waitForTimeout(600); await input.up(); await page.waitForTimeout(800); await S('143-rel'); console.log('t2', await toasts());
+await page.waitForTimeout(1500);
+console.log(await page.evaluate(() => document.body.innerText.slice(0,300)));
+await S('144');
+console.log(t.errors); await t.browser.close();

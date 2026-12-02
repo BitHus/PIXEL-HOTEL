@@ -504,8 +504,9 @@ export function iconPixels(icon: Icon, rank?: Rank): IconPixels {
       } else {
         const nb = at(x, y - 1) ?? at(x - 1, y);
         const far = at(x, y + 1) ?? at(x + 1, y);
-        if (far) out[y * ICON_SIZE + x] = OUTLINE;
-        else if (nb) out[y * ICON_SIZE + x] = mixDark(nb);
+        // R8 (owner 2 Dec: no hard black lines): a coloured outline, a deep tone of the colour it borders on the shadow side, a lighter one on the lit side
+        if (far) out[y * ICON_SIZE + x] = mixDark(far);
+        else if (nb) out[y * ICON_SIZE + x] = shade(nb, 0.55);
       }
     }
   }
