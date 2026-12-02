@@ -137,4 +137,5 @@ Accepted the manager's opinion: no big walkable map; small hub first (tavern fro
 
 ## L3 (3 Dec, owner): CASTLE SQUARE MARKET
 "Uiteindelijk is het beter om alleen een shop voor bepaalde dingen te hebben, en een npc die zaden verkoopt in een marktje. We moeten uiteindelijk een kasteelplein hebben waar allemaal kraampjes staan, zoals Pixel Worlds en Travellers Rest dat doen."
+Addition (same day): the shop in the menu then holds only packs (or a few other special things); everything else is sold at the stalls.
 Decision: the hub becomes a CASTLE SQUARE with market STALLS run by NPC sellers (seeds, furniture, cloth, tools ...) instead of one big catalog for everything; a shop only for some things. Patterns only (Pixel Worlds shops/NPC stalls, Travellers Rest market), original names and art. Plan: docs/PLAN-CASTLE-SQUARE.md (designer); it fits PLAN-OVERWORLD's small hub (the square is the hub, the Grand Hotel stands on it).
