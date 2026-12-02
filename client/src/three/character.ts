@@ -281,9 +281,15 @@ export class Character {
     this.bone('eyesJoy').scale.setScalar(joy ? 1 : 0.0001);
     if (joy) this.bone('eyes').scale.set(1, 0.0001, 1);
     for (const [n, m] of [['mouth', 'flat'], ['mouthSmile', 'smile'], ['mouthO', 'o'], ['mouthSad', 'sad']] as const) this.bone(n).scale.setScalar(f.mouth === m ? 1 : 0.0001);
-    this.bone('browL').rotation.z = -f.brow;
-    this.bone('browR').rotation.z = f.brow;
+    // browL sits at -x = the viewer's LEFT on a figure facing the camera, so its inner end is +x: a + tilt (inner end up =
+    // worried) is a + z turn there (r3 fix: the signs were swapped, so sad looked angry and angry looked worried).
+    this.bone('browL').rotation.z = f.brow;
+    this.bone('browR').rotation.z = -f.brow;
     this.bone('browL').position.y = (BLOCKY_CHARACTERS ? BLOCKY_BROW_Y : 0.36) + f.browY;
     this.bone('browR').position.y = (BLOCKY_CHARACTERS ? BLOCKY_BROW_Y : 0.36) + f.browY;
+    // Doll r3: the brow dashes only show on a mood that needs them (neutral and happy dolls have a plain forehead).
+    const brows = !(BLOCKY_CHARACTERS && BLOCKY.doll) || f.browShow ? 1 : 0.0001;
+    this.bone('browL').scale.setScalar(brows);
+    this.bone('browR').scale.setScalar(brows);
   }
 }

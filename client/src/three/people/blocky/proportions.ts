@@ -76,10 +76,41 @@ export function trayAt(P: Proportions = BLOCKY): { y: number; z: number } {
 /** Where the head's bottom sits (head bone space). */
 export const HEAD_BOTTOM = 0.005;
 
+const r3 = (n: number): number => Math.round(n * 1000) / 1000;
+
+/** DOLL BROWS (r3): 'mood' = two tiny dark dashes tight over the eyes, shown ONLY for a mood that needs them (sad, angry,
+ *  surprised, a swing); neutral and happy faces have none. 'none' = no brow geometry at all (the mood reads from eyes and
+ *  mouth). In a dev build ?brows=none|mood overrides it (sheets). */
+export type DollBrows = 'none' | 'mood';
+export const DOLL_BROWS_CHOICE: DollBrows = 'mood';
+function chosenBrows(): DollBrows {
+  try {
+    if (import.meta.env?.DEV && typeof location !== 'undefined') {
+      const q = new URLSearchParams(location.search).get('brows');
+      if (q === 'none' || q === 'mood') return q;
+    }
+  } catch {
+    /* the constant */
+  }
+  return DOLL_BROWS_CHOICE;
+}
+export const DOLL_BROWS: DollBrows = chosenBrows();
+
+/** Doll face part sizes (head bone units), all scaled from the head width (k = 1 on a 0.66 wide head). */
+export function dollFace(P: Proportions): { k: number; eyeW: number; eyeH: number; browW: number; browT: number; browGap: number } {
+  const k = P.headW / 0.66;
+  return { k, eyeW: 0.078 * k, eyeH: 0.092 * k, browW: 0.056 * k, browT: 0.017 * k, browGap: 0.03 * k };
+}
+
 /** Face heights in head bone space. For B the brow rests at 0.36, the value character.ts uses today. */
 export function faceLines(P: Proportions): { eyeY: number; browY: number; mouthY: number; eyeX: number } {
-  // Doll: low-set eyes wide apart (the cute proportion) and a mouth close under them.
-  if (P.doll) return { eyeY: 0.37 * P.headH, browY: 0.37 * P.headH + 0.12, mouthY: 0.2 * P.headH, eyeX: 0.215 * P.headW };
+  // Doll: low-set eyes wide apart (the cute proportion) and a mouth close under them. r3 (owner 2 Dec: "strange eyebrows"):
+  // the brow rests TIGHT over the eye dot (was 0.12 over the eye centre: it floated a full eye height above the dot).
+  if (P.doll) {
+    const e = dollFace(P);
+    const eyeY = 0.37 * P.headH;
+    return { eyeY, browY: r3(eyeY + e.eyeH / 2 + e.browGap), mouthY: 0.2 * P.headH, eyeX: 0.215 * P.headW };
+  }
   const k = P.headH / 0.5;
   return { eyeY: 0.228 * k, browY: Math.round(0.36 * k * 1000) / 1000, mouthY: 0.1 * k, eyeX: 0.118 * (P.headW / 0.58) };
 }

@@ -132,6 +132,21 @@ if (rowsWanted.includes('scene')) {
   }
   row++;
 }
+// DOLL FACES r3: per row one look (3 hairs bare, 3 hairs under a hat); per column a mood (blink holds the eyes shut).
+const blinkers: Character[] = [];
+if (rowsWanted.includes('faces')) {
+  const looks: [string, string | undefined][] = [['short', undefined], ['bob', undefined], ['spiky', undefined], ['long', 'feather_cap'], ['curly', 'hood_coif'], ['ponytail', 'straw_hat']];
+  for (const [hair, hat] of looks) {
+    const L = lookOf({ ...guestLook(looks.findIndex((l) => l[0] === hair) * 3 + 1), hairStyle: hair, hat });
+    addRow(
+      (['neutral', 'happy', 'sad', 'angry', 'surprised', 'blink'] as const).map((m) => ({
+        name: `${hair}${hat ? '+hat' : ''} ${m}`,
+        look: L,
+        act: (c: Character) => (m === 'blink' ? blinkers.push(c) : c.setMood(m)),
+      })),
+    );
+  }
+}
 if (rowsWanted.includes('hair'))addRow(ids('hair').map((id) => ({ name: id, look: { ...base, hairStyle: id } })));
 if (rowsWanted.includes('top')) addRow(ids('top').map((id) => ({ name: id, look: { ...base, top: id } })));
 if (rowsWanted.includes('bottoms')) addRow(ids('bottoms').map((id) => ({ name: id, look: { ...base, bottoms: id } })));
@@ -184,6 +199,7 @@ function frame(): void {
     c.update(dt, t);
     if (c.walking) c.pos = { ...c.pos, y: Math.round(c.pos.y / 80) * 80 }; // walks on the spot (treadmill)
   }
+  for (const c of blinkers) c.root.getObjectByName('eyes')?.scale.set(1, 0.12, 1);
   renderer.render(scene, camera);
   for (const l of labels) {
     v.copy(l.at).project(camera);

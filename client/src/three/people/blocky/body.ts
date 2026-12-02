@@ -2,18 +2,19 @@
 // bones for blink and moods) and the two mittens. Limbs are drawn by the clothes (skin where bare), so nothing is drawn twice.
 import type { Look } from '../look3d.ts';
 import type { BlockyBuilder } from './builder.ts';
-import { faceLines, headFrontZ, HEAD_BOTTOM } from './proportions.ts';
+import { DOLL_BROWS, dollFace, faceLines, headFrontZ, HEAD_BOTTOM } from './proportions.ts';
 import { curve, flatPoly, oval } from './shapes.ts';
 
 /** The doll face: a plain head, two round dot eyes with one glint, a small blush, a tiny mouth. No nose, no ears. */
 function buildDollFace(f: BlockyBuilder, L: Look): void {
   const P = f.P;
   const F = faceLines(P);
-  const k = P.headW / 0.66;
+  const D = dollFace(P);
+  const k = D.k;
   f.span('head', P.headW, HEAD_BOTTOM, HEAD_BOTTOM + P.headH, P.headD, L.skin[1], 0, 0, { r: P.headR, top: P.headR * 1.05, bot: P.headR * 0.85, s: 3 });
   for (const sx of [-1, 1]) {
     const x = sx * F.eyeX;
-    f.add('eyes', oval(0.078 * k, 0.092 * k, 10), 'ink', x, 0, 0.005);
+    f.add('eyes', oval(D.eyeW, D.eyeH, 10), 'ink', x, 0, 0.005);
     f.add('eyes', oval(0.028 * k, 0.03 * k, 6), 'white', x - 0.014 * k, 0.026 * k, 0.009);
     f.add('eyesJoy', curve(0.096 * k, -0.04 * k, 0.03 * k, 4), 'ink', x, 0, 0.007);
     const cx = sx * 0.3 * P.headW;
@@ -21,8 +22,12 @@ function buildDollFace(f: BlockyBuilder, L: Look): void {
     const turn = Math.atan2(headFrontZ(P, cx - 0.02, cy) - headFrontZ(P, cx + 0.02, cy), 0.04);
     f.add('head', oval(0.09 * k, 0.05 * k, 8), 'rose', cx, cy, headFrontZ(P, cx, cy) + 0.006, { ry: turn });
   }
-  const browZ = headFrontZ(P, F.eyeX, F.browY) - P.headD / 2 + 0.006;
-  for (const b of ['browL', 'browR'] as const) f.add(b, curve(0.06 * k, -0.01, 0.018 * k, 3), L.hair[3], 0, 0, browZ);
+  // r3 brows: a tiny flat ink dash on the face surface just over each eye dot (never in the hair colour: on light hair a
+  // pale brow vanished and on dark hair it read as a floating hook). Shown only on moods (character.ts faceUpdate).
+  if (DOLL_BROWS === 'mood') {
+    const browZ = headFrontZ(P, F.eyeX, F.browY) - P.headD / 2 + 0.006;
+    for (const b of ['browL', 'browR'] as const) f.add(b, oval(D.browW, D.browT, 8), 'ink', 0, 0, browZ);
+  }
   f.add('mouth', curve(0.05 * k, 0.012, 0.016, 4), 'walnut', 0, 0, 0.006);
   f.add('mouthSmile', oval(0.075 * k, 0.07 * k, 8, Math.PI, Math.PI * 2), 'walnut', 0, 0.016 * k, 0.006);
   f.add('mouthSmile', flatPoly([[-0.02 * k, -0.007 * k], [0, -0.017 * k], [0.02 * k, -0.007 * k], [0, -0.001]]), 'rose', 0, 0, 0.009);

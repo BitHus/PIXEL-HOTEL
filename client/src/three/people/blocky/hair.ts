@@ -34,7 +34,7 @@ function shell(f: F, H: Ramp4, capped: boolean, low: number, front = 0.25, grow 
 function fringe(f: F, H: Ramp4, drop = 0.22, side = 1, w = 1.5): void {
   const { hw, hd, y, s } = dims(f);
   f.box('head', hw * w, 0.11 * s, 0.09, H[1], -side * hw * 0.18, y(1 - drop), hd + 0.012, { r: 0.045, s: 1, rz: side * 0.14 });
-  f.box('head', hw * 0.55, 0.075 * s, 0.075, H[0], side * hw * 0.55, y(1 - drop + 0.03), hd + 0.004, { r: 0.034, flat: true, rz: -side * 0.32 });
+  // r3: the small light tab tipped the other way is gone: on the face it read as a strange slanted eyebrow (owner 2 Dec).
 }
 
 export const HAIR: Record<string, HairPart> = {
@@ -90,7 +90,6 @@ export const HAIR: Record<string, HairPart> = {
     if (capped) return;
     cap(f, H, 0.24, 0.05, 0.05);
     f.box('head', hw * 1.86, 0.12, 0.09, H[1], 0, y(0.79), hd + 0.02, { r: 0.045, s: 1 });
-    f.box('head', hw * 0.5, 0.03, 0.02, H[0], -hw * 0.45, y(0.86), hd + 0.07, { s: 0, rz: 0.1 });
   },
   curly: (f, H, capped) => {
     const { hw, hd, t, y } = dims(f);

@@ -16,7 +16,7 @@ export function gestureBlend(g: Gesture | null): number {
   if (g === 'death') return 9;
   return 12;
 }
-export type Mood = 'neutral' | 'happy' | 'sad' | 'surprised' | 'sleep';
+export type Mood = 'neutral' | 'happy' | 'sad' | 'surprised' | 'sleep' | 'angry';
 
 export interface PoseIn {
   state: BodyState;
@@ -273,10 +273,12 @@ export interface Face {
   /** Brow tilt (radians, + = inner ends up: worried). */
   brow: number;
   browY: number;
+  /** Doll brows (r3): shown only when a mood or gesture needs them (tilted, raised); neutral and happy faces have none. */
+  browShow: boolean;
 }
 
 export function faceFor(mood: Mood, gesture: Gesture | null, blink: boolean, t: number): Face {
-  const f: Face = { eyes: blink ? 0.12 : 1, joy: false, mouth: 'flat', brow: 0, browY: 0 };
+  const f: Face = { eyes: blink ? 0.12 : 1, joy: false, mouth: 'flat', brow: 0, browY: 0, browShow: false };
   switch (mood) {
     case 'happy':
       f.mouth = 'smile';
@@ -291,6 +293,11 @@ export function faceFor(mood: Mood, gesture: Gesture | null, blink: boolean, t: 
       f.mouth = 'o';
       f.browY = 0.03;
       f.eyes = 1.15;
+      break;
+    case 'angry':
+      f.mouth = 'sad';
+      f.brow = -0.38;
+      f.browY = -0.008;
       break;
     case 'sleep':
       f.eyes = 0.1;
@@ -315,5 +322,6 @@ export function faceFor(mood: Mood, gesture: Gesture | null, blink: boolean, t: 
     f.brow = 0.3;
   }
   if (f.joy) f.eyes = 0;
+  f.browShow = f.brow !== 0 || f.browY >= 0.02;
   return f;
 }

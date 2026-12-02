@@ -6,9 +6,9 @@ import { CLOTHING, guestLook, PALETTE } from '@pixel-hotel/shared';
 import { lookOf, type Look } from '../look3d.ts';
 import { ROLES, ROLE_ONLY, roleLook } from '../roles3d.ts';
 import { BONE_INDEX, BONES } from '../rig3d.ts';
-import { JOINTS, poseFor } from '../pose3d.ts';
+import { faceFor, JOINTS, poseFor } from '../pose3d.ts';
 import { BLOCKY, BLOCKY_BROW_Y, BLOCKY_MAX_TRIS, blockyFigureOf, blockyPartsMissing, blockySkinnedFigure, faceLines, VARIANTS } from './figure.ts';
-import { BLOCKY_DOLL_VARIANT, DOLLS } from './proportions.ts';
+import { BLOCKY_DOLL_VARIANT, dollFace, DOLLS, HEAD_BOTTOM, headFrontZ } from './proportions.ts';
 import { restPositions } from './builder.ts';
 import { BOTTOMS, OUTER, TOPS } from './clothes.ts';
 import { HAIR } from './hair.ts';
@@ -150,6 +150,38 @@ describe('blocky avatar', () => {
       }
       for (const id of Object.keys(ROLES)) max = Math.max(max, blockyFigureOf(roleLook(id), P).geo.getAttribute('position').count / 3);
       expect(max).toBeLessThan(BLOCKY_MAX_TRIS);
+    });
+
+    // DOLL FACES r3 (owner 2 Dec: 'strange eyebrows'): the brow dash rests just over the eye dot, on the flat face, under
+    // every fringe and hat seat even when a mood lifts it; neutral and happy faces show no brows, the moods that need them do.
+    it.each(['A', 'B', 'C'] as const)('doll %s: brows tight over the eyes, on the face, under the fringe and the hat', (v) => {
+      const P = DOLLS[v];
+      const F = faceLines(P);
+      const D = dollFace(P);
+      const eyeTop = F.eyeY + D.eyeH / 2;
+      const gap = F.browY - D.browT / 2 - eyeTop;
+      expect(gap).toBeGreaterThan(0.01);
+      expect(gap).toBeLessThan(D.eyeH * 0.4);
+      // Highest brow (surprised lifts 0.03) stays under the lowest fringe edge (fringe y(0.78) minus half its 0.11 s height and
+      // its tilt) and under the hat seat (head top minus 0.105 k).
+      const s = P.headW / 0.66;
+      const browTop = F.browY + 0.03 + D.browT / 2;
+      const fringeLow = HEAD_BOTTOM + 0.78 * P.headH - 0.055 * s - (P.headW / 2) * 0.75 * Math.sin(0.14);
+      expect(browTop).toBeLessThan(fringeLow);
+      expect(browTop).toBeLessThan(HEAD_BOTTOM + P.headH - 0.105 * (P.headH / 0.5));
+      // On the front of the head: the dash's outer end sinks at most 0.012 round a rounded corner (body.ts lifts it 0.006 off it).
+      expect(headFrontZ(P, F.eyeX + D.browW / 2, F.browY)).toBeGreaterThan(P.headD / 2 - (P.headR > 0.2 ? 0.025 : 0.012)); // B: the round head (unused)
+      expect(F.eyeX + D.eyeW / 2).toBeLessThan(P.headW / 2 - P.headR * 0.5);
+    });
+
+    it('shows doll brows only on the moods that need them, and sad tilts the other way from angry', () => {
+      expect(faceFor('neutral', null, false, 0).browShow).toBe(false);
+      expect(faceFor('happy', null, false, 0).browShow).toBe(false);
+      expect(faceFor('neutral', null, true, 0).browShow).toBe(false);
+      for (const m of ['sad', 'angry', 'surprised'] as const) expect(faceFor(m, null, false, 0).browShow).toBe(true);
+      expect(faceFor('sad', null, false, 0).brow).toBeGreaterThan(0);
+      expect(faceFor('angry', null, false, 0).brow).toBeLessThan(0);
+      expect(faceFor('angry', null, false, 0).mouth).toBe('sad');
     });
 
     it('a doll has no nose and no ears: fewer triangles than the classic face', () => {
