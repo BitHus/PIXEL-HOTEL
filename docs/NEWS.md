@@ -1,4 +1,5 @@
 # PROJECT NEWS (every session and every worker reads the top 30
+2026-12-02 [manager cloud] merged: Q88 one-world door trial (?world=one: the tavern back door walks into your realm, a door there walks back) and mine lift (SAVE 53: start at depth 1/4/7 once reached). check exit 0 (3613 tests); main pushed. PC: server first for SAVE 53.
 2026-12-02 [manager cloud] merged: code health 4+5 (figure cache LRU 32 + dispose, saves coalesced 500 ms + flush on hide) and online O4 (public name + visit by name + door states closed/open/listed; server migration 4: PC backs up the DB before deploy). check exit 0 (3602 tests); main pushed.
 
 2026-12-02 [3D coder ONE WORLD TRIAL] Q88 trial, off by default (?world=one or Settings > Debug 'World: Worlds panel / One world (trial)', reload): the tavern's back (garden) door walks straight into your realm, a warm oak door near the realm spawn walks back to that spot; the start-bar note's 'See my land' now enters the realm (text only change in startBar.json). Client only, no SAVE / GameAPI change; NOTES ONE WORLD TRIAL.
