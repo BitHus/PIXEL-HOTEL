@@ -1,0 +1,194 @@
+// 3D DRAWERS (PLAN-BUILD-ORDER 2.19, owner 1 Dec: "the chat you slide DOWN, the inventory you slide UP"; NOTES 3D DRAWERS): the shared
+// mechanics of a sheet that slides in from an edge. A drawer has a progress p (0 = closed, only its peek shows; 1 = open). A finger or the
+// mouse on a GRAB area (the handle, the peek) drags p along with it; letting go snaps open or closed by the release speed (a flick) or,
+// when slow, by the half-way mark. A short tap on a grab area toggles. Reduced motion = no slide. The pure maths are exported for tests;
+// createDrawer only feeds pointer events to them. Grab areas are HTML over the canvas, so they never fight the stick (it only takes
+// fingers that land on the canvas): a drawer wins only on its own handle and peek.
+
+/** Which edge the drawer comes from: 'bottom' opens by dragging UP, 'top' opens by dragging DOWN. */
+export type DrawerSide = 'top' | 'bottom';
+
+/** A release faster than this (CSS px per ms, about 500 px/s) toward open or closed decides by direction alone. */
+export const DRAWER_FLICK_PX_MS = 0.5;
+/** A press that moved less than this (CSS px) and lasted less than DRAWER_TAP_MS is a tap (the room's TAP thresholds). */
+export const DRAWER_TAP_PX = 8;
+export const DRAWER_TAP_MS = 300;
+/** The release speed looks back this far (ms). */
+export const DRAWER_VELOCITY_WINDOW_MS = 100;
+/** The slide after a release or a toggle (ms; reduced motion: none). */
+export const DRAWER_SLIDE_MS = 200;
+
+const clamp01 = (v: number): number => Math.min(1, Math.max(0, v));
+
+/** The progress while dragging: the start progress plus the finger's travel `dy` (CSS px, + = down) over the span. */
+export function dragProgress(start: number, dy: number, span: number, side: DrawerSide): number {
+  if (span <= 0) return clamp01(start);
+  const toward = side === 'bottom' ? -dy : dy;
+  return clamp01(start + toward / span);
+}
+
+/** The speed toward OPEN (px/ms) of a screen-y speed `vy` (+ = down). */
+export const openSpeed = (vy: number, side: DrawerSide): number => (side === 'bottom' ? -vy : vy);
+
+/** Open or closed after a release at progress `p` with screen-y speed `vy` (px/ms): a flick decides by direction, else the half-way mark. */
+export function snapOpen(p: number, vy: number, side: DrawerSide): boolean {
+  const v = openSpeed(vy, side);
+  if (Math.abs(v) >= DRAWER_FLICK_PX_MS) return v > 0;
+  return p >= 0.5;
+}
+
+export interface DragSample {
+  /** ms */
+  t: number;
+  /** Screen y, CSS px. */
+  y: number;
+}
+
+/** The screen-y speed (px/ms) over the last DRAWER_VELOCITY_WINDOW_MS of samples (0 with fewer than two). */
+export function releaseVelocity(samples: readonly DragSample[], windowMs = DRAWER_VELOCITY_WINDOW_MS): number {
+  const last = samples[samples.length - 1];
+  if (!last || samples.length < 2) return 0;
+  let first = last;
+  for (let i = samples.length - 2; i >= 0; i--) {
+    const s = samples[i]!;
+    if (last.t - s.t > windowMs) break;
+    first = s;
+  }
+  const dt = last.t - first.t;
+  return dt > 0 ? (last.y - first.y) / dt : 0;
+}
+
+/** A press that stayed put and was short: a tap. */
+export const isTap = (movedPx: number, ms: number): boolean => movedPx < DRAWER_TAP_PX && ms < DRAWER_TAP_MS;
+
+/** Below this screen height (CSS px: a phone held sideways) the inventory takes all the room under the top bar. */
+export const DRAWER_SHORT_H = 500;
+
+/**
+ * The inventory sheet's height (CSS px) on a screen `h` tall: about 60% of the screen (with the hotbar row on top of it), but never so
+ * tall that the lifted hotbar reaches under the top bar (`topClear`); a short screen gets all of that room; at least 120 px.
+ */
+export function inventorySpan(h: number, barH: number, topClear: number): number {
+  const room = h - topClear - barH - 16;
+  const want = h < DRAWER_SHORT_H ? room : Math.round(h * 0.6) - barH;
+  return Math.max(120, Math.min(want, room));
+}
+
+/** The chat sheet's height (CSS px): about 40% of the screen, at least 120, at most 360. */
+export function chatSpan(h: number): number {
+  return Math.max(120, Math.min(360, Math.round(h * 0.4)));
+}
+
+// ---------------------------------------------------------------- DOM part ----------------------------------------------------------------
+
+export interface DrawerOptions {
+  side: DrawerSide;
+  /** The full travel (CSS px) between closed and open. */
+  span(): number;
+  /** Draws progress p (0..1); `animate` = slide there (false while a finger drags, or reduced motion). */
+  apply(p: number, animate: boolean): void;
+  /** Called after the drawer settled open or closed (not during a drag). */
+  changed?(open: boolean): void;
+  /** May it open now (false: a run owns the screen, placing ...)? Default yes. */
+  canOpen?(): boolean;
+}
+
+export interface Drawer {
+  readonly isOpen: boolean;
+  /** The drawn progress now (0..1). */
+  readonly progress: number;
+  /** True while a finger or the mouse drags it. */
+  readonly dragging: boolean;
+  open(): void;
+  close(): void;
+  toggle(): void;
+  /** Makes `el` a grab area: drag to move the drawer, a tap runs `tap` (default: toggle). `touchOnly`: a mouse press is left alone. */
+  grab(el: HTMLElement, o?: { tap?: () => void; touchOnly?: boolean }): void;
+  /** Redraws at the current state (after a resize changed the span). */
+  relayout(): void;
+}
+
+export const prefersReducedMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** A press already taken by a grab area (a handle inside another grab area, such as the hotbar's handle). */
+const taken = new WeakSet<Event>();
+
+export function createDrawer(o: DrawerOptions): Drawer {
+  let open = false;
+  let p = 0;
+  let drag: { id: number; startY: number; startX: number; startP: number; t0: number; samples: DragSample[]; moved: boolean; el: HTMLElement } | null = null;
+
+  const settle = (next: boolean): void => {
+    if (next && o.canOpen && !o.canOpen()) next = false;
+    const was = open;
+    open = next;
+    p = next ? 1 : 0;
+    o.apply(p, !prefersReducedMotion());
+    if (was !== open) o.changed?.(open);
+  };
+
+  const d: Drawer = {
+    get isOpen() {
+      return open;
+    },
+    get progress() {
+      return p;
+    },
+    get dragging() {
+      return drag !== null && drag.moved;
+    },
+    open: () => settle(true),
+    close: () => settle(false),
+    toggle: () => settle(!open),
+    relayout: () => o.apply(p, false),
+    grab(el, g = {}) {
+      el.style.touchAction = 'none';
+      el.addEventListener('pointerdown', (e) => {
+        if (drag || taken.has(e) || (g.touchOnly && e.pointerType === 'mouse') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+        taken.add(e);
+        drag = { id: e.pointerId, startY: e.clientY, startX: e.clientX, startP: p, t0: performance.now(), samples: [{ t: performance.now(), y: e.clientY }], moved: false, el };
+      });
+      el.addEventListener('pointermove', (e) => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const now = performance.now();
+        drag.samples.push({ t: now, y: e.clientY });
+        if (drag.samples.length > 12) drag.samples.shift();
+        const moved = Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY);
+        if (!drag.moved && moved < DRAWER_TAP_PX) return;
+        if (!drag.moved && o.canOpen && !open && !o.canOpen()) return;
+        if (!drag.moved) {
+          drag.moved = true;
+          // From here the drag is the drawer's: the pointer stays with the grab area (a slot under the finger gets no tap).
+          try {
+            el.setPointerCapture(e.pointerId);
+          } catch {
+            /* a synthetic event: no capture */
+          }
+        }
+        p = dragProgress(drag.startP, e.clientY - drag.startY, o.span(), o.side);
+        o.apply(p, false);
+      });
+      const end = (e: PointerEvent, cancelled: boolean): void => {
+        if (!drag || e.pointerId !== drag.id) return;
+        const t = drag;
+        drag = null;
+        if (!t.moved) {
+          if (!cancelled && isTap(0, performance.now() - t.t0)) (g.tap ?? d.toggle)();
+          return;
+        }
+        settle(cancelled ? t.startP >= 0.5 : snapOpen(p, releaseVelocity(t.samples), o.side));
+        // The click that follows a drag must not also toggle or pick a slot.
+        const swallow = (c: Event): void => {
+          c.stopPropagation();
+          c.preventDefault();
+        };
+        t.el.addEventListener('click', swallow, { capture: true, once: true });
+        window.setTimeout(() => t.el.removeEventListener('click', swallow, { capture: true }), 0);
+      };
+      el.addEventListener('pointerup', (e) => end(e, false));
+      el.addEventListener('pointercancel', (e) => end(e, true));
+    },
+  };
+  o.apply(0, false);
+  return d;
+}

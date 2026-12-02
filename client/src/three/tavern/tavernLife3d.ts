@@ -59,7 +59,12 @@ export interface TavernLifeHooks {
   nightChip?(leftMs: number | null, lastRound: boolean): void;
   /** The device storage (prefs): the Mug Tower best is kept there. Without it the best lasts for the session only. */
   storage?: SaveStorage;
+  /** 2.19 chat drawer: a guest near the avatar said a line (talk), or the waiter (you) called one. Optional. */
+  said?(text: string, who: 'guest' | 'you'): void;
 }
+
+/** A guest's talk reaches the chat log within this distance of the avatar (world px, about 8 cells). */
+const TALK_NEAR_PX = 256;
 
 export async function setupTavernLife3d(h: TavernLifeHooks) {
   const { api, me, room, toast } = h;
@@ -269,7 +274,15 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       case 'night':
         night.event(e.phase);
         break;
-      case 'say':
+      case 'say': {
+        // 2.19: the chat log hears guests near you (and the waiter's own call); nothing else changes.
+        if (e.guestId >= 0) h.said?.(e.text, 'you');
+        else {
+          const g = store.view.guests.find((x) => x.id === e.guestId);
+          if (g && Math.hypot(g.x - me.pos.x, g.y - me.pos.y) <= TALK_NEAR_PX) h.said?.(e.text, 'guest');
+        }
+        break;
+      }
       case 'sip':
         break;
       default:
