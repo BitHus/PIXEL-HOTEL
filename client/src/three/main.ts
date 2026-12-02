@@ -13,6 +13,7 @@ import { audio3d } from './audio/audio3d.ts';
 import { setupBuild3d } from './build/build3d.ts';
 import { setupCat3d } from './cat/cat3d.ts';
 import { setupAvatar3d } from './charMaker/avatar3d.ts';
+import { setupPhoto3d } from './photo/photo3d.ts';
 import { runCharMaker3d } from './charMaker/charMaker3d.ts';
 import { openGame3d } from './core/boot.ts';
 import { showBootError, showNoWebgl, webglAvailable } from './core/bootError.ts';
@@ -172,6 +173,8 @@ async function start(): Promise<void> {
   const avatarAt = (): { x: number; z: number } => ({ x: me.c.root.position.x, z: me.c.root.position.z });
   const roomDrops = setupRoomDrops3d({ api, parent: stage.scene, toast, popups, avatar: avatarAt, bagChanged: () => void invRef?.refresh(), active: () => !mine.active && !crypt.active && !realm.active });
   setupAvatar3d({ api, ui, panels, me, look: self.look, addEntry: (open) => hud.addToMenu('avatar', 'Avatar', 'Avatar: your look', open), portrait: (url) => hud.setPortrait(url) });
+  // I4 PHOTO MODE: a Menu tile; the overlay hides the HUD while it is open (photo/photo3d.ts).
+  setupPhoto3d({ api, ui, panels, toast, renderer: stage.renderer, pixel: () => stage.pixel, addToMenu: hud.addToMenu });
 
   /** THE BLOCK REALM (set up later, after the runs): the bag's hooks read it through this. */
   let realmRef: Realm3d | null = null;

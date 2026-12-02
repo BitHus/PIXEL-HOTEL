@@ -21,6 +21,7 @@ export * from './gameState.ts';
 export * from './ledger.ts';
 export * from './newPlayer.ts';
 export * from './startBar.ts';
+export * from './photoMode.ts';
 export * from './inventory.ts';
 export * from './bag.ts';
 export * from './chat.ts';

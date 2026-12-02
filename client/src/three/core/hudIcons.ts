@@ -36,6 +36,8 @@ export const HUD_ICON = {
   emotes: 'smile',
   // EV3-1 MIDWINTER LIGHTS: the event card's Menu tile (shown only while the festival runs).
   midwinter: 'lantern',
+  // I4 PHOTO MODE: the Menu tile (the magnifier stands in until the artist draws a camera).
+  photo: 'glass',
 } as const satisfies Record<string, IconName>;
 
 export type HudIcon = keyof typeof HUD_ICON;

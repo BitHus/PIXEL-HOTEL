@@ -14470,3 +14470,8 @@ Both HUD pills are off: tavernLife3d.ts only calls setupLanternEye3d, and three/
 - Input: Place3d.claims?(ray) (places3d.ts): the router (inputRouter3d roomTap) skips tap forgiveness when the EXACT ray hits a place-owned thing; the square claims its stalls (else Big tap targets re-aimed a counter tap at the bench in front of Plank & Peg).
 - Headless: e2e/_castlesquare.mjs <port> <outdir> (3 sizes: pin, stats, tap Seed Barrow + buy, tap Plank & Peg + buy a chair, back to the tavern, 0 console errors). The test zooms out until the stall is on screen (camera lock).
 - OPEN: CS2 (lines, townsfolk, notice board, hotel door), CS3 other stalls; the benches could get a cheaper model.
+
+## I4 PHOTO MODE "MY PLACE" (3 Dec)
+- Menu tile Photo (icon glass until a camera icon exists). photo/photo3d.ts overlay (body.photo-mode hides every #ui child but the overlay and toasts), photo/photoCapture.ts wraps renderer.render (remembers last scene+camera, swaps in the preset camera while open; a shot re-draws at 2x, long side max 4096, copied to a 2D canvas in the same task, pixel look keeps its low res), photo/photoStore.ts (IndexedDB "pocketbarrel-photos", memory fallback). Pure: shared/src/photoMode.ts (photoPose, photoSize, photoCaption, photoFileName, keepSnapshots) + config PHOTO_*. Caption toggle remembered in localStorage pb3d.photoCaption.
+- Presets are orthographic-only (all rooms, realm, square use it). Test: e2e/_photo.mjs <port> <outDir> [w h].
+- Owner open: PHOTO_WIDE_ZOOM 0.6 / PHOTO_CLOSE_ZOOM 1.7, 2x scale, camera icon art.

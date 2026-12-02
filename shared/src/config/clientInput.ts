@@ -109,3 +109,14 @@ export const DOOR_PUSH_MS = 280;
 export const DOOR_PRELOAD_CELLS = 8;
 /** The music crossfade through that door (ms); other place changes keep the long fade. */
 export const DOOR_SOUND_FADE_MS = 400;
+
+// ---------- I4 PHOTO MODE "MY PLACE" (docs/NOTES.md I4 PHOTO MODE; client only, nothing is uploaded) ----------
+/** A shot renders at this many times the CSS size (device pixels are not used: the same file on every phone)... */
+export const PHOTO_SCALE = 2;
+/** ... but never past this many px on the long side (a 4K desktop window would otherwise make a huge file). */
+export const PHOTO_MAX_SIDE = 4096;
+/** The newest snapshots kept on this device (IndexedDB); the 13th pushes the oldest out. */
+export const PHOTO_KEEP = 12;
+/** The wide preset zooms out to this share of the current zoom, the close preset zooms in by this factor. */
+export const PHOTO_WIDE_ZOOM = 0.6;
+export const PHOTO_CLOSE_ZOOM = 1.7;
