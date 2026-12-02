@@ -14470,3 +14470,9 @@ Both HUD pills are off: tavernLife3d.ts only calls setupLanternEye3d, and three/
 - Input: Place3d.claims?(ray) (places3d.ts): the router (inputRouter3d roomTap) skips tap forgiveness when the EXACT ray hits a place-owned thing; the square claims its stalls (else Big tap targets re-aimed a counter tap at the bench in front of Plank & Peg).
 - Headless: e2e/_castlesquare.mjs <port> <outdir> (3 sizes: pin, stats, tap Seed Barrow + buy, tap Plank & Peg + buy a chair, back to the tavern, 0 console errors). The test zooms out until the stall is on screen (camera lock).
 - OPEN: CS2 (lines, townsfolk, notice board, hotel door), CS3 other stalls; the benches could get a cheaper model.
+
+## R9 BUCKET ICON + WATER SOUNDS + ROUND MUG/TRAY (artist 3 Dec; no SAVE, no rules)
+- art-src/ui-icons/r9-bucket.mjs draws sprites/icons/bucket.png + bucket_full.png (wood staves, copper hoops, rope handle; full = blue water). Listed in three/core/familyIcons.ts; ui/itemIcon.ts bucketIconUrl(full) is used by bag3d toolSlot (hotbar gauge shows empty/full). Drafts in art-src/ui-icons/old/r9. Sheet docs/art-sheets/icons-r9.png.
+- Sounds: audio SoundName 'scoop' + 'pourWater' (soft dip + hiss + drip; stream + gurgles + small splash), Sfx3d ids of the same names; realm3d hook sfx(name) (runs3d passes audio3d.sfx); only the water 'sound' callback changed.
+- 3D: room/itemModel.ts mug (tapered tankard, band, foam cap, handle ring), plate (rim + dip), trayModel() (oval wooden tray, rim, grips) used by ownAvatar + gallery.
+- Skill tree icons: all 92 nodes + 7 branches + hearth already have real 32x32 art (client/src/assets/ui/skills); no placeholders left.
