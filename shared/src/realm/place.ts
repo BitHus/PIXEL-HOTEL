@@ -46,7 +46,19 @@ export type RealmProblem =
   | 'regrowing' // a stump: the wild tree grows back (leftMs)
   | 'growing' // a planted tree that is not grown yet (leftMs)
   | 'tree_space' // another trunk is too close (REALM_TREE_SPACING)
-  | 'too_many_trees'; // REALM_TREE_CAP planted trees reached
+  | 'too_many_trees' // REALM_TREE_CAP planted trees reached
+  // WG4 water (water.ts)
+  | 'leaks' // the cell's basin is open: "Close the hole first"
+  | 'holds_water' // this block holds water in: "Scoop the water first"
+  | 'scoop_top' // higher water leans on this cell: scoop the top level first
+  | 'too_deep' // REALM_WATER_DEPTH_MAX water cells in the column already
+  | 'water_cap' // the land's placed water columns are full (realmWaterCap)
+  | 'body_cap' // one made body would pass REALM_WATER_BODY_MAX surface columns
+  | 'no_water' // no water there
+  | 'no_bucket' // forge a bucket first
+  | 'bucket_empty' // fill the bucket at any water first
+  | 'bucket_full' // pour it out first
+  | 'too_small'; // WG5: under REALM_FISH_MIN_SURFACE surface columns: "Too small to hold fish"
 
 /** The realm's side-reach bonus from skills (Long arms): blockReachOf over BLOCK_REACH. */
 export const realmReachBonus = (player: Player): number => Math.max(0, blockReachOf(bonusesOf(player)) - BLOCK_REACH);

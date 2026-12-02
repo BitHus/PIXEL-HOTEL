@@ -1,3 +1,7 @@
+// OW1 / OW4 REALM MESH BENCH (coder, 2 Dec): enters the realm (?world=one) headless at phone and PC size, rebuilds every live chunk 5 times
+// and prints the MAIN-THREAD ms per chunk (worker: upload only) and the worker ms, then seeds 100 plants and prints the draw calls.
+// Usage: node e2e/_realmmesh.mjs <port> [extra query, e.g. '&mesh=main' for the main-thread fallback]; THROTTLE=4 = CPU x4 (phone-like).
+// Run it on a BUILD served on your own port (not the dev server). Numbers of 2 Dec: docs/NOTES.md OW1 WORKER MESHER.
 import { chromium } from 'playwright';
 const port = process.argv[2];
 const mode = process.argv[3] ?? '';
@@ -5,6 +9,7 @@ const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gp
 for (const v of [{ name: 'phone', width: 360, height: 780, dpr: 2, touch: true }, { name: 'pc', width: 1280, height: 800, dpr: 1, touch: false }]) {
   const ctx = await browser.newContext({ viewport: { width: v.width, height: v.height }, deviceScaleFactor: v.dpr, hasTouch: v.touch });
   const page = await ctx.newPage();
+  if (process.env.THROTTLE) { const cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.THROTTLE) }); }
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });

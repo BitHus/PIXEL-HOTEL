@@ -1,0 +1,18 @@
+{
+  "_note": "WG5 (docs/PLAN-WORLD-GAMEPLAY.md 3.3): what bites in realm water by body size, depth and region. A body takes the LAST tier whose conditions hold; under the first tier's minSurface nothing bites. waitMult stretches the lake's bite wait (gate: shared/src/balanceWorld.ts, every tier <= the lakeside's fish per hour). Regions put their fish to the front (weight x regionBoost within the fish's own rank); a richer region bites a little slower so value per hour never rises (waterFish.ts regionWaitMult). PROPOSAL numbers.",
+  "tiers": [
+    {"id": "small_pond", "name": "Small pond", "minSurface": 6, "minDepth": 1, "ranks": ["common"], "waitMult": 1.4},
+    {"id": "pond", "name": "Pond", "minSurface": 16, "minDepth": 1, "ranks": ["common", "rare"], "waitMult": 1.25},
+    {"id": "big_pond", "name": "Big pond", "minSurface": 40, "minDepth": 2, "ranks": ["common", "rare", "ultra_rare"], "waitMult": 1.1},
+    {"id": "wild", "name": "Wild water", "minSurface": 40, "minDepth": 1, "naturalOnly": true, "ranks": ["common", "rare", "ultra_rare", "legendary"], "waitMult": 1}
+  ],
+  "regionBoost": 2,
+  "regions": {
+    "meadow": [],
+    "marsh": ["moss_catfish", "pond_loach"],
+    "pine": ["copper_trout", "stripe_pike"],
+    "birchwood": ["silver_dace", "lantern_carp"],
+    "heath": ["pebble_perch", "mudfin"],
+    "orchard": ["reed_minnow", "lantern_carp"]
+  }
+}

@@ -15,6 +15,7 @@
     {"id": "steel_pickaxe", "name": "Steel pickaxe", "slot": "pickaxe", "needs": null, "bars": {"iron_bar": 5, "copper_bar": 2}, "hitsPerSwing": 2, "minesMithril": true, "icon": {"shape": "pickaxe", "colors": ["steel", "oak"]}},
     {"id": "steel_axe", "name": "Steel axe", "slot": "axe", "needs": null, "bars": {"iron_bar": 5, "copper_bar": 2}, "hitsPerSwing": 2, "icon": {"shape": "axe", "colors": ["steel", "oak"]}},
     {"id": "copper_reel_rod", "name": "Copper-reel rod", "slot": "rod", "needs": null, "bars": {"copper_bar": 4}, "rankMultiplier": {"common": 0.85, "rare": 1.5, "ultra_rare": 1.5, "legendary": 1.5}, "boxBonus": 6, "gravityScale": 0.85, "icon": {"shape": "rod", "colors": ["orange", "oak"]}},
-    {"id": "mithril_rod", "name": "Mithril rod", "slot": "rod", "needs": "copper_reel_rod", "bars": {"mithril_bar": 4}, "rankMultiplier": {"common": 0.65, "rare": 2, "ultra_rare": 2.5, "legendary": 3}, "boxBonus": 12, "gravityScale": 0.7, "icon": {"shape": "rod", "colors": ["cyan", "oak"]}}
+    {"id": "mithril_rod", "name": "Mithril rod", "slot": "rod", "needs": "copper_reel_rod", "bars": {"mithril_bar": 4}, "rankMultiplier": {"common": 0.65, "rare": 2, "ultra_rare": 2.5, "legendary": 3}, "boxBonus": 12, "gravityScale": 0.7, "icon": {"shape": "rod", "colors": ["cyan", "oak"]}},
+    {"id": "bucket", "name": "Bucket", "slot": "bucket", "needs": null, "bars": {"copper_bar": 2}, "icon": {"shape": "jar", "colors": ["orange", "oak"]}}
   ]
 }

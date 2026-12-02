@@ -51,8 +51,8 @@ export interface WorkshopPanel {
   refresh(player: Player): void;
 }
 
-const SLOT_ICON: Record<GearSlot, IconName> = { weapon: 'sword', armor: 'armor', pickaxe: 'hammer', axe: 'axe', rod: 'rod' };
-const SLOT_NAME: Record<GearSlot, string> = { weapon: 'Sword', armor: 'Armor', pickaxe: 'Pickaxe', axe: 'Axe', rod: 'Fishing rod' };
+const SLOT_ICON: Record<GearSlot, IconName> = { weapon: 'sword', armor: 'armor', pickaxe: 'hammer', axe: 'axe', rod: 'rod', bucket: 'glass' };
+const SLOT_NAME: Record<GearSlot, string> = { weapon: 'Sword', armor: 'Armor', pickaxe: 'Pickaxe', axe: 'Axe', rod: 'Fishing rod', bucket: 'Bucket' };
 /** What you have before the first tier of each slot. */
 const START_PIECE: Record<GearSlot, [string, string]> = {
   weapon: ['Starting sword', 'Hits for 4 to 6.'],
@@ -60,6 +60,7 @@ const START_PIECE: Record<GearSlot, [string, string]> = {
   pickaxe: ['Basic pickaxe', 'Mines copper and iron.'],
   axe: ['Basic axe', 'Each swing counts 1.'],
   rod: ['Basic rod', 'The normal catch box and the base odds for rare fish.'],
+  bucket: ['No bucket', 'Water stays where it is.'],
 };
 
 /** The sub line of a furniture recipe: what it is good for, in a few words. */
@@ -88,6 +89,7 @@ export function pieceEffect(g: GearPiece): string {
   if (g.slot === 'weapon') return `Hits for ${g.attackMin} to ${g.attackMax}.`;
   if (g.slot === 'armor') return `Every hit you take does ${g.damageReduction} less (at least ${g.minDamage}).`;
   if (g.slot === 'axe') return `Each swing counts ${g.hitsPerSwing}: trees fall faster.`;
+  if (g.slot === 'bucket') return 'Carries water on your land: fill it at any water, pour it into a closed hole to make a pond.';
   if (g.slot === 'rod') return `The catch box is ${g.boxBonus} wider and falls ${Math.round((1 - g.gravityScale) * 100)}% slower. Better odds for rare fish: ${rodOdds(g.rankMultiplier)}.`;
   return `Each swing counts ${g.hitsPerSwing}.${g.minesMithril ? ' Mines mithril.' : ''}`;
 }
@@ -247,7 +249,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       for (const r of FORGE.smelting) smelting.append(smeltRow(r.bar, p));
       const upgrades = el('div', 'forge-upgrades');
       upgrades.append(el('h3', '', 'Gear'), el('div', 'panel-info', 'Each piece replaces the one before it. Gear is yours forever.'));
-      for (const slot of ['weapon', 'armor', 'pickaxe', 'axe', 'rod'] as const) upgrades.append(tree(slot, p));
+      for (const slot of ['weapon', 'armor', 'pickaxe', 'axe', 'rod', 'bucket'] as const) upgrades.append(tree(slot, p));
       grid.append(smelting, upgrades);
       list.append(grid);
     }

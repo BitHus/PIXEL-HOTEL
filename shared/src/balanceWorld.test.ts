@@ -55,3 +55,19 @@ describe('balanceWorld (WG1 gates)', () => {
     }
   });
 });
+
+describe('balanceWorld (WG5 gates: realm water <= the lakeside)', () => {
+  it('fish per hour and value per hour of every tier and region <= the lakeside; 0 gems', async () => {
+    const { LAKE_TIER, waterFishPerHour, waterValuePerHour } = await import('./balanceWorld.ts');
+    const { WATER_TIERS, frontOf } = await import('./realm/waterFish.ts');
+    const { REALM_WATER_GEMS } = await import('./config/realmWater.ts');
+    const lakeFish = waterFishPerHour(LAKE_TIER);
+    const lakeValue = waterValuePerHour(LAKE_TIER);
+    for (const t of WATER_TIERS)
+      for (const r of ['meadow', 'marsh', 'pine', 'birchwood', 'heath', 'orchard'] as const) {
+        expect(waterFishPerHour(t, frontOf(r)), `${t.id} ${r}`).toBeLessThanOrEqual(lakeFish + 1e-9);
+        expect(waterValuePerHour(t, frontOf(r)), `${t.id} ${r}`).toBeLessThanOrEqual(lakeValue * (1 + 1e-9));
+      }
+    expect(REALM_WATER_GEMS).toBe(0);
+  });
+});

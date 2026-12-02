@@ -33,9 +33,25 @@ New helpers in chunky2.ts: ex() (outline extruded with a bevel), dot() (40-trian
 Triangles: every piece is at or under about 2550 (bone_throne 2548 is the top; bed cut 3036 -> 2460). Whole tavern, phone 360x780 @2, e2e/_perf3d.mjs: 190.9k triangles and 211 draw calls (PERF-2DEC baseline 180.7k / 219), frame p50 1.9 ms on the dev GPU.
 Also: the tap gauges (tavern/barLooks3d.ts) are round tubes, the two barrels by the door (world.ts) are fatBarrel. room/threeValues.test.ts (main colour must read off the floor) caught cask_table: its top is clay now.
 
+## Round 3 (2 Dec): sheet docs/art-sheets/furniture-r3.png (models/chunky3.ts CHUNKY3_MODELS + edits in chunky.ts, chunky2.ts, gold.ts)
+- chair: light build, 1464 -> 624 triangles (8-sided legs and posts, only seat and back are rounded boxes). bone_throne 2548 -> 2128. Tavern on phone: 177.3k triangles, 201 draw calls (baseline 180.7k / 219).
+- Candy line: gumdrop_lamp, sugarglass_vase, twin_lanterns (cream and rose now, off the KNOWN_FAIL contrast list), bonbon_shelf (4 big sweets per shelf; 2744 triangles, the one piece over 2500), grand_jelly_throne.
+- Gold coins (models/gold.ts, in place): coin twice as thick with a fat rim on both sides, bolder emblem, bigger stand, two loose coins; the coin bag spills bigger coins. Still under 0.5 high (gold.test.ts).
+- brick_oven, heartwood_throne, brass_post, step_block (oak now, off KNOWN_FAIL), renown_swing_sign emblem = a barrel relief.
+- DROPS (fx/dropShapes.ts, sheet docs/art-sheets/drops-r1.png, dev page three-drops.html): a ground drop is no longer the same chunk for every item. Shape by kind: mini block (block look colours), seed with a sprout, crop with a leaf tuft, log, ore rock with nuggets, ingot, gem, fish, mug, plate, coin, else a two-tone pebble. The rank ring, glow ring and legendary hue are unchanged (dropModel keeps them).
+- ROOM BLOCK TEXTURES (blocks/blockTextures.ts): random speckle removed from planks, stone, soil and plain; fixed clods, chips, knots and one light / one shade band instead (3 tones); moss grows from the top edge; straw 70 -> 26 streaks. Realm vertex colours (realm/realmLooks.ts) NOT changed.
+- In game at 360x780, night: docs/art-sheets/furniture-r3-game-night.png and -close.png (test tavern through e2e/_furn-room.mjs).
+
 ## Still to do, worst first
-1. Candy line: bonbon_shelf, sugarglass_vase, gumdrop_lamp, grand jelly throne, twin_lanterns (old thin builds).
-2. Gold line (coins are 2 px), brick_oven, heartwood throne, the stair set (brass_post, step_block).
-3. chair is 1464 triangles and stands 4+ times in a tavern: a lighter build would give the most back.
-4. renown_swing_sign: the emblem is a plain gold disc; a real barrel relief would be better. Plush toys are about 0.6 wide: fine on a table, small on the floor.
-5. Outside the furniture registry: block looks and room drops (dropped items) are NOT touched yet; models/barrel.ts is now unused by world.ts.
+1. Realm block colours (realm/realmLooks.ts BASE_COLORS: grass, dirt, stone; sand and water when WG lands) against the WG2 trees: not touched, needs a look together with the tree sheet.
+2. Room block textures were changed but only brick, clay and hay were seen in game; dirt, planks, stone, soil need a look (e2e/_block-room.mjs places them, the camera does not frame them yet).
+3. Wall pieces of round 2 are not seen in game yet (the test script could not place wall items).
+4. bonbon_shelf 2744 triangles. renown_gilded_cask reads dark at night away from a light.
+5. Pieces never rebuilt: the older home / hotel / outdoor builds not in rounds 1 to 3 (see the audit sheet), lollipop_lamp, jelly_settle, glazed_table (already puffy), vault_chest, gold_stack.
+
+## Round 4 (asked 2 Dec, NOT STARTED: stopped at the usage limit, no code changed)
+Findings for whoever picks it up:
+- realm/realmLooks.ts kindColors: the gen 2 terrain kinds t:sand, t:path, t:tilled, t:moss, t:heath fall through realmBlockId to the DIRT colours, t:cobble to stone and t:fence to planks (shared/src/realm/kinds.ts TERRAIN_ALIAS), so sand, paths and moss all look like dirt. Fix = a colour entry per kind in kindColors before the alias lookup (colour data only).
+- Grass top is mix(lime, cream, 0.22): close to the lime highlight of the oak and birch crowns (models/trees.ts LEAF). Proposal: mix(mix(lime, green, 0.22), butter, 0.14) so crowns (green mid, forest shade) stand off it; warm paths = mix(sand, tan); sand = mix(sand, cream).
+- Giant tree crown: LEAF.giant is forest / green / GOLD. Gold reads as a landmark but breaks the green family; a side-by-side with forest / green / lime was asked for and is not made.
+- Still open from round 4: bonbon_shelf under 2500 triangles, gilded cask lighter at night, the never-rebuilt older builds, why placeItem refuses wall items in e2e/_furn-room.mjs, sheet furniture-r4.png with a homestead composite.

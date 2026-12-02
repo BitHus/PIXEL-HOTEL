@@ -1,0 +1,501 @@
+// REALM TREES in 3D (WG2, docs/PLAN-WORLD-GAMEPLAY.md; art: models/trees.ts, rules: shared/src/realm/trees.ts). The trees the GameAPI
+// reports (getRealmTrees: wild ones from the seed + planted ones, every stage) are drawn as ONE InstancedMesh per look (kind, stage,
+// fruit) with the ONE shared tree material, so the draw calls = the looks in view. Only trees in column chunks inside the camera's view
+// (REALM_CHUNK, padded for the canopies) are instanced; the list is rebuilt when the trees or the chunks in view change. The crown sways
+// in the shader (TREE_SWAY, amp 0 for reduced motion). A chop jiggles the tree (JIGGLE_MS) and bursts its leaves; a felled tree falls
+// over FALL_MS (a one-instance mesh, the same shader) while the stump the rules left shows under it. A tap or hold on a tree with the
+// empty hand (the axe hand) chops through the realm's act (GameAPI realmChop), repeating at the axe's beat while held. The trunk cells
+// go onto the client grid (shared walk.ts setRealmTrunks) so the stick and the tap-walk go round them. Nothing here decides a rule.
+import * as THREE from 'three';
+import {
+  AXE_COOLDOWN_MS,
+  REALM_CHUNK,
+  realmKey,
+  setRealmTrunks,
+  type BlockResult,
+  type Face,
+  type GameAPI,
+  type RealmCell,
+  type RealmGrid,
+  type RealmResult,
+  type RealmTreeView,
+} from '@pixel-hotel/shared';
+import type { Screen } from '../core/input.ts';
+import { hex } from '../kit.ts';
+import { TREE_SWAY, treeGeometry, treeLeafColors, treeLook, treeMaterial, treeMatrix, treeVariation, type TreeArtKind, type TreeFruit, type TreeStage, type TreeVariation } from '../models/trees.ts';
+import type { RealmFx } from './realmFx.ts';
+
+/** A held chop repeats at the axe's beat (the rule's chopCooldownOf refuses anything faster, quietly). */
+export const CHOP_REPEAT_MS = AXE_COOLDOWN_MS + 10;
+/** A chop hit shakes the tree this long. */
+export const JIGGLE_MS = 150;
+/** A felled tree falls over this long. */
+export const FALL_MS = 600;
+/** The trees are read again this often (stumps regrow, saplings grow up: stages change by time). */
+const RESYNC_MS = 4000;
+/** The chunks in view are checked this often (ms). */
+const VIEW_EVERY_MS = 150;
+/** Blocks added round a chunk's box for the view test (a canopy hangs over the chunk border; a fall reaches further). */
+const VIEW_PAD = 4;
+/** The axe stays in the hand this long after the last swing. */
+const AXE_HOLD_MS = 1500;
+/** The art's crown sway at rest (models/trees.ts default). */
+const SWAY_AMP = 0.04;
+
+export interface TreeLookKey {
+  kind: TreeArtKind;
+  stage: TreeStage;
+  fruit: TreeFruit;
+}
+
+export const lookKeyOf = (l: TreeLookKey): string => `${l.kind}:${l.stage}:${l.fruit}`;
+export const treeChunkOf = (t: RealmCell): { cx: number; cz: number } => ({ cx: Math.floor(t.x / REALM_CHUNK), cz: Math.floor(t.z / REALM_CHUNK) });
+export const chunkKey = (cx: number, cz: number): string => `${cx},${cz}`;
+
+/** The trees in visible chunks, grouped by look (one InstancedMesh each). Pure. */
+export function treesByLook(trees: readonly RealmTreeView[], visible: (cx: number, cz: number) => boolean): Map<string, { look: TreeLookKey; trees: RealmTreeView[] }> {
+  const out = new Map<string, { look: TreeLookKey; trees: RealmTreeView[] }>();
+  for (const t of trees) {
+    const c = treeChunkOf(t);
+    if (!visible(c.cx, c.cz)) continue;
+    const look = treeLook(t);
+    const k = lookKeyOf(look);
+    const g = out.get(k);
+    if (g) g.trees.push(t);
+    else out.set(k, { look, trees: [t] });
+  }
+  return out;
+}
+
+/** The trunk cells of these trees ("x,y,z", 1..blocksUp above the host): solid for the walk (shared setRealmTrunks). Pure. */
+export function trunkCellsOf(trees: readonly RealmTreeView[]): Set<string> {
+  const out = new Set<string>();
+  for (const t of trees) for (let k = 1; k <= t.blocksUp; k++) out.add(realmKey({ x: t.x, y: t.y + k, z: t.z }));
+  return out;
+}
+
+/** What the view must redraw when it changes: each tree's host, kind and stage. Pure. */
+export const treeSignature = (trees: readonly RealmTreeView[]): string => trees.map((t) => `${t.key}:${t.kind}:${t.stage}`).join('|');
+
+/** The fall: slow at first, then faster (a tree tipping over), 0..1. */
+export const fallEase = (k: number): number => {
+  const c = Math.max(0, Math.min(1, k));
+  return c * c;
+};
+
+/** The jiggle's extra lean at share k (0..1) of JIGGLE_MS: a damped wobble, 0 at both ends. */
+export const jiggleLean = (k: number): number => (k <= 0 || k >= 1 ? 0 : Math.sin(k * Math.PI * 3) * 0.07 * (1 - k));
+
+const fallQ = new THREE.Quaternion();
+const fallAxis = new THREE.Vector3();
+const fallM = new THREE.Matrix4();
+
+/**
+ * The matrix of a falling tree: its standing look (treeMatrix at the origin) tipped over its foot toward (dx, dz) by fallEase-d
+ * share `k` of a quarter turn, then moved onto the host's top (x, y, z). The yaw of the look never changes during the fall.
+ */
+export function fallMatrix(x: number, y: number, z: number, v: TreeVariation, dx: number, dz: number, k: number, out: THREE.Matrix4): THREE.Matrix4 {
+  const len = Math.hypot(dx, dz) || 1;
+  fallAxis.set(dz / len, 0, -dx / len); // up x d: a positive turn about it tips the top toward d
+  fallQ.setFromAxisAngle(fallAxis, fallEase(k) * (Math.PI / 2) * 0.96);
+  treeMatrix(0, 0, 0, v, fallM, 0);
+  return out.makeRotationFromQuaternion(fallQ).multiply(fallM).setPosition(x, y, z);
+}
+
+/** The empty hand is the axe hand (an axe tool id, if one comes, too). */
+export const choppingTool = (tool: string | null): boolean => tool === null || /(^|_)axe$/.test(tool);
+
+/** The leaf colours of a kind as burst chips (linear rgb). */
+function leafRgb(kind: TreeArtKind): [number, number, number][] {
+  return treeLeafColors(kind).map((n) => {
+    const c = new THREE.Color(hex(n));
+    return [c.r, c.g, c.b];
+  });
+}
+
+const tmpBox = new THREE.Box3();
+const tmpSphere = new THREE.Sphere();
+const tmpV = new THREE.Vector3();
+
+/**
+ * The nearest tree a ray hits (a trunk box from the host's top, then the crown as a sphere; sizes from the geometry, times the
+ * variation's scale), with its distance along the ray. Pure on its inputs.
+ */
+export function treeRayHit(ray: THREE.Ray, trees: readonly RealmTreeView[]): { tree: RealmTreeView; t: number } | null {
+  let best: { tree: RealmTreeView; t: number } | null = null;
+  for (const tr of trees) {
+    const look = treeLook(tr);
+    const g = treeGeometry(look.kind, look.stage, look.fruit);
+    const s = treeVariation(tr.x, tr.z).scale;
+    const h = (g.userData.height as number) * s;
+    const r = (g.userData.radius as number) * s;
+    const base = tr.y + 1;
+    let t = Infinity;
+    tmpBox.min.set(tr.x + 0.15, base, tr.z + 0.15);
+    tmpBox.max.set(tr.x + 0.85, base + Math.max(0.4, h * 0.6), tr.z + 0.85);
+    if (ray.intersectBox(tmpBox, tmpV)) t = Math.min(t, tmpV.distanceTo(ray.origin));
+    if (h > 1) {
+      tmpSphere.center.set(tr.x + 0.5, base + h * 0.62, tr.z + 0.5);
+      tmpSphere.radius = Math.min(r, h * 0.5) * 0.85;
+      if (ray.intersectSphere(tmpSphere, tmpV)) t = Math.min(t, tmpV.distanceTo(ray.origin));
+    }
+    if (t < (best?.t ?? Infinity)) best = { tree: tr, t };
+  }
+  return best;
+}
+
+export interface RealmTrees3dHooks {
+  api: GameAPI;
+  scene: THREE.Scene;
+  camera(): THREE.Camera;
+  grid(): RealmGrid | null;
+  fx(): RealmFx | null;
+  /** The hotbar tool (null = the empty hand). */
+  tool(): string | null;
+  /** A pond line is out: a press is the reel's, never a chop. */
+  fishing(): boolean;
+  /** The realm's act('chop'): GameAPI realmChop, walks closer on 'walk', draws the answer (it calls result()). */
+  chop(host: RealmCell, quiet: boolean): Promise<RealmResult | null>;
+  busy(): boolean;
+  toast(text: string): void;
+  /** B5 block voices (audio3d.block). */
+  block(kind: BlockResult['kind'], info: { id: string; progress?: number }): void;
+  /** The avatar faces the tree and swings. */
+  swing(x: number, z: number): void;
+  /** The axe in the hand (true) or put away. */
+  holdAxe(on: boolean): void;
+  /** prefers-reduced-motion: no sway, no jiggle, no fall (the stump at once). */
+  reducedMotion(): boolean;
+}
+
+interface Placed {
+  mesh: THREE.InstancedMesh;
+  index: number;
+  tree: RealmTreeView;
+  v: TreeVariation;
+}
+
+interface Fall {
+  mesh: THREE.InstancedMesh;
+  tree: RealmTreeView;
+  v: TreeVariation;
+  /** The fall direction (world x / z). */
+  dx: number;
+  dz: number;
+  start: number;
+}
+
+const mat4 = new THREE.Matrix4();
+
+export function createRealmTrees3d(h: RealmTrees3dHooks) {
+  const group = new THREE.Group();
+  group.name = 'realmTrees';
+  h.scene.add(group);
+  const meshes = new Map<string, THREE.InstancedMesh>();
+  const placed = new Map<string, Placed>();
+  const jiggles = new Map<string, number>();
+  const falls: Fall[] = [];
+  const frustum = new THREE.Frustum();
+  const box = new THREE.Box3();
+  const ray = new THREE.Raycaster();
+  let trees: RealmTreeView[] = [];
+  let sig = '';
+  let viewSig = '';
+  let trunkGrid: RealmGrid | null = null;
+  let lastSync = -Infinity;
+  let lastView = -Infinity;
+  let syncing = false;
+  let held: { host: RealmCell; at: number } | null = null;
+  let axeUntil = 0;
+  let axeOn = false;
+
+  function meshFor(key: string, look: TreeLookKey, n: number): THREE.InstancedMesh {
+    let m = meshes.get(key);
+    if (m && m.instanceMatrix.count >= n) return m;
+    if (m) {
+      group.remove(m);
+      m.dispose(); // the instance buffers only: the geometry and the material are shared (never disposed)
+    }
+    let cap = 8;
+    while (cap < n) cap *= 2;
+    m = new THREE.InstancedMesh(treeGeometry(look.kind, look.stage, look.fruit), treeMaterial(), cap);
+    m.name = `trees:${key}`;
+    m.castShadow = true;
+    m.receiveShadow = true;
+    m.frustumCulled = false; // the chunks in view are chosen here; the instance bounds would go stale
+    m.count = 0;
+    meshes.set(key, m);
+    group.add(m);
+    return m;
+  }
+
+  function matrixOf(p: { tree: RealmTreeView; v: TreeVariation }, out: THREE.Matrix4, extra = 0, fall = 0): THREE.Matrix4 {
+    const v = extra === 0 ? p.v : { ...p.v, lean: p.v.lean + extra };
+    return treeMatrix(p.tree.x + 0.5, p.tree.y + 1, p.tree.z + 0.5, v, out, fall);
+  }
+
+  /** The chunks inside the camera's view (padded boxes), as a sorted key string; `visible` answers per chunk. */
+  function chunksInView(): { key: string; visible: (cx: number, cz: number) => boolean } {
+    const g = h.grid();
+    const cam = h.camera();
+    cam.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(mat4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+    const seen = new Set<string>();
+    const top = (g?.h ?? 32) + 6;
+    for (const t of trees) {
+      const c = treeChunkOf(t);
+      const k = chunkKey(c.cx, c.cz);
+      if (seen.has(k)) continue;
+      box.min.set(c.cx * REALM_CHUNK - VIEW_PAD, 0, c.cz * REALM_CHUNK - VIEW_PAD);
+      box.max.set((c.cx + 1) * REALM_CHUNK + VIEW_PAD, top, (c.cz + 1) * REALM_CHUNK + VIEW_PAD);
+      if (frustum.intersectsBox(box)) seen.add(k);
+    }
+    return { key: [...seen].sort().join(';'), visible: (cx, cz) => seen.has(chunkKey(cx, cz)) };
+  }
+
+  /** Puts the trees of the chunks in view into their look's InstancedMesh (count = trees of that look; no trees = hidden). */
+  function rebuild(visible: (cx: number, cz: number) => boolean): void {
+    placed.clear();
+    const groups = treesByLook(trees, visible);
+    for (const [key, m] of meshes) if (!groups.has(key)) {
+      m.count = 0;
+      m.visible = false;
+    }
+    for (const [key, { look, trees: list }] of groups) {
+      const m = meshFor(key, look, list.length);
+      list.forEach((tree, i) => {
+        const v = treeVariation(tree.x, tree.z);
+        const p = { mesh: m, index: i, tree, v };
+        m.setMatrixAt(i, matrixOf(p, mat4));
+        m.setColorAt(i, v.tint);
+        placed.set(tree.key, p);
+      });
+      m.count = list.length;
+      m.visible = list.length > 0;
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    }
+  }
+
+  /** The trunks onto the current client grid (a new grid after a re-entry gets them too). */
+  function setTrunks(): void {
+    const g = h.grid();
+    if (!g) return;
+    setRealmTrunks(g, trunkCellsOf(trees));
+    trunkGrid = g;
+  }
+
+  /** Reads the trees from the GameAPI; redraws only when something a player sees changed. */
+  async function sync(): Promise<void> {
+    if (syncing) return;
+    syncing = true;
+    try {
+      const next = await h.api.getRealmTrees();
+      lastSync = performance.now();
+      const s = treeSignature(next);
+      trees = next;
+      if (s !== sig || trunkGrid !== h.grid()) {
+        sig = s;
+        setTrunks();
+        const v = chunksInView();
+        viewSig = v.key;
+        rebuild(v.visible);
+      }
+    } finally {
+      syncing = false;
+    }
+  }
+
+  function leafBurst(tree: RealmTreeView, n: number, at?: THREE.Vector3): void {
+    const fx = h.fx();
+    if (!fx) return;
+    const look = treeLook(tree);
+    const g = treeGeometry(look.kind, look.stage, look.fruit);
+    const hgt = g.userData.height as number;
+    const p = at ?? new THREE.Vector3(tree.x, tree.y + 1 + Math.max(0.2, hgt * 0.55), tree.z);
+    for (const c of leafRgb(look.kind)) fx.burst(p.x, p.y - 0.5, p.z, c, n);
+  }
+
+  function startFall(tree: RealmTreeView, from: { x: number; z: number } | null): void {
+    if (h.reducedMotion()) return;
+    const look = treeLook({ kind: tree.kind, stage: 'grown' });
+    const m = new THREE.InstancedMesh(treeGeometry(look.kind, look.stage, look.fruit), treeMaterial(), 1);
+    m.castShadow = true;
+    m.frustumCulled = false;
+    const v = treeVariation(tree.x, tree.z);
+    // It falls away from the avatar (no avatar: along its own lean).
+    let dx = from ? tree.x + 0.5 - from.x : Math.cos(v.leanDir);
+    let dz = from ? tree.z + 0.5 - from.z : Math.sin(v.leanDir);
+    if (Math.hypot(dx, dz) < 1e-3) [dx, dz] = [1, 0];
+    m.setColorAt(0, v.tint);
+    m.setMatrixAt(0, fallMatrix(tree.x + 0.5, tree.y + 1, tree.z + 0.5, v, dx, dz, 0, mat4));
+    group.add(m);
+    falls.push({ mesh: m, tree, v, dx, dz, start: performance.now() });
+  }
+
+  function endFall(f: Fall): void {
+    group.remove(f.mesh);
+    f.mesh.dispose();
+    const look = treeLook({ kind: f.tree.kind, stage: 'grown' });
+    const reach = (treeGeometry(look.kind, look.stage, look.fruit).userData.height as number) * 0.7;
+    const len = Math.hypot(f.dx, f.dz) || 1;
+    const at = new THREE.Vector3(f.tree.x + (f.dx / len) * reach, f.tree.y + 1.6, f.tree.z + (f.dz / len) * reach);
+    leafBurst(f.tree, 5, at);
+  }
+
+  function reset(): void {
+    held = null;
+    jiggles.clear();
+    for (const f of falls.splice(0)) {
+      group.remove(f.mesh);
+      f.mesh.dispose();
+    }
+    if (axeOn) h.holdAxe(false);
+    axeOn = false;
+  }
+
+  function swingAxe(tree: RealmTreeView): void {
+    axeUntil = performance.now() + AXE_HOLD_MS;
+    if (!axeOn) h.holdAxe(true);
+    axeOn = true;
+    h.swing(tree.x + 0.5, tree.z + 0.5);
+  }
+
+  return {
+    group,
+    sync,
+    reset,
+    get trees(): readonly RealmTreeView[] {
+      return trees;
+    },
+    /** The looks drawn now (= the tree draw calls, shadows aside) and the instances (e2e, ?stats). */
+    stats(): { trees: number; looks: number; instances: number } {
+      let looks = 0;
+      let instances = 0;
+      for (const m of meshes.values()) if (m.visible && m.count > 0) {
+        looks++;
+        instances += m.count;
+      }
+      return { trees: trees.length, looks, instances };
+    },
+
+    /**
+     * A press: with the axe hand on a tree nearer than the block under the finger (`blockHit`, the realm input's pick) it chops at
+     * once and owns the press (holding repeats at the axe's beat). False = not a tree press (the block input takes it).
+     */
+    press(at: Screen, blockHit: Face | null): boolean {
+      held = null;
+      if (h.fishing() || !choppingTool(h.tool()) || trees.length === 0) return false;
+      ray.setFromCamera(new THREE.Vector2((at.x / innerWidth) * 2 - 1, -(at.y / innerHeight) * 2 + 1), h.camera());
+      const hit = treeRayHit(ray.ray, trees);
+      if (!hit) return false;
+      if (blockHit) {
+        const c = new THREE.Vector3(blockHit.x + 0.5, blockHit.y + 0.5, blockHit.z + 0.5);
+        const bt = c.sub(ray.ray.origin).dot(ray.ray.direction) - 0.5;
+        // The tree's own host block (or a block right at its foot) never hides it; a block clearly in front does.
+        const own = blockHit.x === hit.tree.x && blockHit.z === hit.tree.z;
+        if (!own && bt < hit.t - 0.3) return false;
+      }
+      const host = { x: hit.tree.x, y: hit.tree.y, z: hit.tree.z };
+      held = { host, at: performance.now() };
+      void h.chop(host, false);
+      return true;
+    },
+    /** The press ended (a tree press stops repeating). */
+    release(): void {
+      held = null;
+    },
+
+    /** The answer to a chop or a sapling plant (the realm's act calls it): the look, the voice and the words. */
+    async result(res: RealmResult, quiet: boolean, from: { x: number; z: number } | null): Promise<void> {
+      switch (res.kind) {
+        case 'chopped': {
+          if (!h.reducedMotion()) jiggles.set(res.tree.key, performance.now());
+          leafBurst(res.tree, 2);
+          h.block('cracked', { id: 'planks', progress: res.hits / Math.max(1, res.need) });
+          swingAxe(res.tree);
+          break;
+        }
+        case 'felled': {
+          jiggles.delete(res.tree.key);
+          if (held && realmKey(held.host) === res.tree.key) held = null;
+          h.block('broken', { id: 'planks', progress: 1 });
+          swingAxe(res.tree);
+          startFall(res.tree, from);
+          leafBurst(res.tree, 4);
+          await sync();
+          break;
+        }
+        case 'tree_wait': {
+          if (!h.reducedMotion()) jiggles.set(res.tree.key, performance.now());
+          if (!quiet) {
+            const min = Math.max(1, Math.ceil(res.leftMs / 60000));
+            const s = Math.ceil(res.leftMs / 1000);
+            const left = s > 90 ? `about ${min} min` : `${s} s`;
+            h.toast(res.tree.stage === 'stump' ? `A stump: it grows back in ${left}.` : `Still growing: ready in ${left}.`);
+          }
+          break;
+        }
+        case 'tree_planted':
+          h.block('placed', { id: 'dirt' });
+          await sync();
+          break;
+        default:
+          break;
+      }
+    },
+
+    /** Per frame: sway, the chunks in view, jiggles, falls, the held chop and the periodic re-read. */
+    update(): void {
+      const now = performance.now();
+      TREE_SWAY.time.value = now / 1000;
+      TREE_SWAY.amp.value = h.reducedMotion() ? 0 : SWAY_AMP;
+      if (now - lastSync >= RESYNC_MS) void sync();
+      if (trunkGrid !== h.grid()) setTrunks();
+      if (now - lastView >= VIEW_EVERY_MS) {
+        lastView = now;
+        const v = chunksInView();
+        if (v.key !== viewSig) {
+          viewSig = v.key;
+          rebuild(v.visible);
+        }
+      }
+      for (const [key, start] of jiggles) {
+        const p = placed.get(key);
+        const k = (now - start) / JIGGLE_MS;
+        if (!p) {
+          jiggles.delete(key);
+          continue;
+        }
+        if (k >= 1) jiggles.delete(key);
+        p.mesh.setMatrixAt(p.index, matrixOf(p, mat4, k >= 1 ? 0 : jiggleLean(k)));
+        p.mesh.instanceMatrix.needsUpdate = true;
+      }
+      for (let i = falls.length - 1; i >= 0; i--) {
+        const f = falls[i]!;
+        const k = (now - f.start) / FALL_MS;
+        if (k >= 1) {
+          falls.splice(i, 1);
+          endFall(f);
+          continue;
+        }
+        f.mesh.setMatrixAt(0, fallMatrix(f.tree.x + 0.5, f.tree.y + 1, f.tree.z + 0.5, f.v, f.dx, f.dz, k, mat4));
+        f.mesh.instanceMatrix.needsUpdate = true;
+      }
+      if (held && now - held.at >= CHOP_REPEAT_MS && !h.busy()) {
+        held.at = now;
+        void h.chop(held.host, true);
+      }
+      if (axeOn && now > axeUntil) {
+        axeOn = false;
+        h.holdAxe(false);
+      }
+    },
+    /** The screen point of a tree's crown (e2e). */
+    crownOf(tree: RealmCell): THREE.Vector3 {
+      return new THREE.Vector3(tree.x + 0.5, tree.y + 1.8, tree.z + 0.5);
+    },
+  };
+}
+
+export type RealmTrees3d = ReturnType<typeof createRealmTrees3d>;

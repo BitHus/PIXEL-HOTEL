@@ -427,11 +427,12 @@ export function bankCatch(state: GameState, s: FishSession, at: number, rng: Rng
 export type CatchRecord = 'first' | 'record' | null;
 
 /** bankCatch plus whether it set a record (FISH RECORDS). Records are display only: no payout reads them. */
-export function bankCatchResult(state: GameState, s: FishSession, at: number, rng: Rng): { state: GameState; record: CatchRecord } | null {
+export function bankCatchResult(state: GameState, s: FishSession, at: number, rng: Rng, opts: { noGems?: boolean } = {}): { state: GameState; record: CatchRecord } | null {
   if (s.outcome !== 'caught') return null;
   const type = getCatchType(s.catchId);
   // Gems (step BG4): by the rank of the catch.
-  const gems = gemDrop('fish', s.rank, rng);
+  // WG5: realm water (opts.noGems) pays no gems; the fish, xp and records stay.
+  const gems = opts.noGems ? 0 : gemDrop('fish', s.rank, rng);
   // Double hook: sometimes a second fish of the same kind is on the line (rng only used with the skill).
   const dbl = (state.player.skills ? bonusesOf(state.player).doubleCatchPct ?? 0 : 0) > 0 && rng() < (bonusesOf(state.player).doubleCatchPct ?? 0) / 100;
   const next = applyChange(state, { reason: 'fish', materials: { [type.id]: dbl ? 2 : 1 } as Partial<Record<MaterialId, number>>, ...(gems > 0 ? { gems } : {}), note: `caught ${type.id}${s.cm ? ` ${s.cm} cm` : ''}` }, at);

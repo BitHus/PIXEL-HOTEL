@@ -28,7 +28,9 @@ import {
   realmReachBonus,
   realmRegrowMs,
   realmTreeAt,
+  realmTreeTrunkCells,
   realmTrees,
+  setRealmTrunks,
   settle,
   spliceRealmSeed,
   standCell,
@@ -57,6 +59,12 @@ export const realmApi = {
       h.realmGridChunks = h.state.realm.chunks;
     }
     return h.realmGrid;
+  },
+
+  /** WG2: the grid with the trees' trunk cells set as solid for the walk (shared walk.ts setRealmTrunks), worked out now. */
+  walkGrid(h: LocalGameAPI): RealmGrid {
+    const g = realmApi.grid(h);
+    return setRealmTrunks(g, realmTreeTrunkCells(h.state.realm, g, h.now()));
   },
 
   /** The avatar's body: where it stands now, else on the spawn (worked out, not saved, when the realm was never entered). */
@@ -97,7 +105,7 @@ export const realmApi = {
   async realmStand(h: LocalGameAPI, b: RealmBody): Promise<RealmBody> {
     const cur = realmApi.body(h);
     if (!h.inRealm || ![b.x, b.y, b.z].every(Number.isFinite) || !Number.isInteger(b.y)) return cur;
-    const g = realmApi.grid(h);
+    const g = realmApi.walkGrid(h);
     const next = settle(g, b);
     const now = h.now();
     const maxD = (REALM_MOVE_SPEED * Math.max(0, now - h.realmStandAt)) / 1000 + REALM_STAND_SLACK;
@@ -114,7 +122,7 @@ export const realmApi = {
 
   async realmWalk(h: LocalGameAPI, to: RealmCell): Promise<{ path: RealmCell[]; reached: boolean } | null> {
     if (!h.inRealm) return null;
-    const g = realmApi.grid(h);
+    const g = realmApi.walkGrid(h);
     const from = standCell(g, realmApi.body(h));
     const res = findRealmPath(g, from, (c) => sameCell(c, to), to);
     if (res.path.length === 0) return null;
@@ -130,7 +138,7 @@ export const realmApi = {
 
   /** Out of reach: walk to the nearest stand cell from which `target` is in reach (not into its column). */
   walkCloser(h: LocalGameAPI, target: RealmCell): RealmResult {
-    const g = realmApi.grid(h);
+    const g = realmApi.walkGrid(h);
     const bonus = realmReachBonus(h.state.player);
     const from = standCell(g, realmApi.body(h));
     const res = findRealmPath(g, from, (c) => inRealmReach(c, target, bonus) && !(c.x === target.x && c.z === target.z), target);

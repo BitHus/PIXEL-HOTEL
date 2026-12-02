@@ -31,7 +31,7 @@ import {
 } from '@pixel-hotel/shared';
 import { finitePoint } from './apiShared.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
-import { realmApi } from './realmApi.ts';
+import { realmWaterApi } from './realmWaterApi.ts';
 
 export const lakesideApi = {
   async getLakeside(h: LocalGameAPI): Promise<LakesideView> {
@@ -71,12 +71,16 @@ export const lakesideApi = {
   },
 
   async fishStart(h: LocalGameAPI): Promise<FishSession | null> {
-    // W6 POND: in the realm the body must stand on the pond's bank (pondCastOk); the pond fishes as the 'pond' water type.
-    const pond = h.inRealm && pondCastOk(realmApi.grid(h), realmApi.body(h));
-    if (h.inRealm ? !pond : h.room().kind !== 'lakeside') return null;
+    // WG5 (was W6 pond only): in the realm the body must stand on the bank of a fishable water body (realmWaterApi.sessionHere: the
+    // body's tier, region and wait); the lakeside fishes the lake.
+    if (!h.inRealm && h.room().kind !== 'lakeside') return null;
     if (h.fish && !fishDone(h.fish)) return structuredClone(h.fish);
     if (!fishRecastReady(h.fishEarlyAt, h.now())) return null; // J10: an early pull-up locks the next cast for a moment
-    h.fish = newWaterSession(pond ? 'pond' : 'lake', h.rng, h.state.player.gear, bonusesOf(h.state.player));
+    if (h.inRealm) {
+      const s = realmWaterApi.sessionHere(h);
+      if (!s) return null;
+      h.fish = s;
+    } else h.fish = newWaterSession('lake', h.rng, h.state.player.gear, bonusesOf(h.state.player));
     return structuredClone(h.fish);
   },
 
@@ -90,11 +94,11 @@ export const lakesideApi = {
       h.fish = null;
       if (next.outcome === 'early') h.fishEarlyAt = h.now();
       if (next.outcome === 'caught') {
-        const res = bankCatchResult(h.state, next, h.now(), h.rng);
+        const res = bankCatchResult(h.state, next, h.now(), h.rng, { noGems: h.inRealm }); // WG5: realm water pays no gems
         if (res) {
           gains = gainsSince(h.state, res.state);
           h.commit(res.state);
-          caught = { id: next.catchId, rank: next.rank, cm: next.cm, record: res.record !== null, ...(res.record ? { recordKind: res.record } : {}) };
+          caught = { id: next.catchId, rank: next.rank, cm: next.cm, record: res.record !== null, ...(res.record ? { recordKind: res.record } : {}), ...(h.inRealm && realmWaterApi.castHome(h) ? { home: true } : {}) };
         }
       }
     }

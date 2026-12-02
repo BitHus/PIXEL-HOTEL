@@ -142,8 +142,9 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       if (!top) { g.fillStyle = shade(base, -0.14); g.fillRect(0, S - 6, S, 6); }
       break;
     case 'straw':
-      for (let i = 0; i < 70; i++) {
-        g.fillStyle = shade(i % 3 ? base : detail, (rnd() - 0.5) * 0.3);
+      // fewer, calmer straws (was 70 with a wide shade jitter: it read as noise at phone size)
+      for (let i = 0; i < 26; i++) {
+        g.fillStyle = shade(i % 3 ? base : detail, i % 2 ? 0.14 : -0.14);
         const x = Math.floor(rnd() * S);
         const y = Math.floor(rnd() * S);
         if (top) g.fillRect(x, y, 4, 1);

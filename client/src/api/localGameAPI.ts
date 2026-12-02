@@ -47,6 +47,8 @@ import { savesApi } from './savesApi.ts';
 import { tavernApi } from './tavernApi.ts';
 import { visitorsApi } from './visitorsApi.ts';
 import { realmApi } from './realmApi.ts';
+import { realmWaterApi } from './realmWaterApi.ts';
+import type { RealmFishResult, RealmWaterResult, WaterBodyView } from '@pixel-hotel/shared';
 import type { Face, RealmBody, RealmCell, RealmDropsView, RealmGrid, RealmResult, RealmTreeView, RealmView } from '@pixel-hotel/shared';
 
 export type { SaveResult, TavernTask } from './apiShared.ts';
@@ -642,5 +644,11 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async realmChop(host: RealmCell): Promise<RealmResult> { return realmApi.realmChop(this, host); }
   async realmPlantTree(host: RealmCell, sapling: SeedId): Promise<RealmResult> { return realmApi.realmPlantTree(this, host, sapling); }
   async getRealmTrees(): Promise<RealmTreeView[]> { return realmApi.getRealmTrees(this); }
+  // WG4 + WG5: water in the realm (client/src/api/realmWaterApi.ts).
+  async realmFill(cell: RealmCell): Promise<RealmWaterResult> { return realmWaterApi.realmFill(this, cell); }
+  async realmBucket(face: Face): Promise<RealmWaterResult> { return realmWaterApi.realmBucket(this, face); }
+  async getRealmBucket(): Promise<{ owned: boolean; water: number }> { return realmWaterApi.getRealmBucket(this); }
+  async getRealmWater(cell: RealmCell): Promise<WaterBodyView | null> { return realmWaterApi.getRealmWater(this, cell); }
+  async realmFish(cell: RealmCell): Promise<RealmFishResult> { return realmWaterApi.realmFish(this, cell); }
   async realmDropsStep(dtMs: number): Promise<RealmDropsView> { return realmApi.realmDropsStep(this, dtMs); }
 }

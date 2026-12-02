@@ -9,6 +9,8 @@ import type { RealmDrop, RealmState } from './state.ts';
 import type { Face } from './target.ts';
 import type { RealmTreeView } from './trees.ts';
 import type { RealmBody } from './walk.ts';
+import type { FishSession } from '../fishing.ts';
+import type { WaterBodyView } from './waterFish.ts';
 
 /** The realm as the client needs it: the saved realm (decode it for the grid), the avatar's accepted body, the clock. */
 export interface RealmView {
@@ -37,6 +39,27 @@ export type RealmResult =
   | { kind: 'felled'; cell: RealmCell; tree: RealmTreeView; changed: RealmChunkList; gains: GainList }
   | { kind: 'tree_wait'; cell: RealmCell; tree: RealmTreeView; leftMs: number }
   | { kind: 'tree_planted'; cell: RealmCell; tree: RealmTreeView; changed: RealmChunkList; gains: GainList }
+  | { kind: 'walk'; path: RealmCell[] }
+  | { kind: 'refused'; problem: RealmProblem };
+
+/**
+ * WG4: the answer to a bucket request. 'filled' = the bucket took water from `cell` (natural water stays; a placed cell is now air),
+ * 'poured' = `cell` is water now; `bucket` = the water in the bucket after it; `changed` = the chunks whose WATER mesh must be redrawn
+ * (the terrain diff does not change: placed water is kept in realm.water). 'walk' and 'refused' as RealmResult.
+ */
+export type RealmWaterResult =
+  | { kind: 'filled'; cell: RealmCell; natural: boolean; bucket: number; changed: RealmChunkList }
+  | { kind: 'poured'; cell: RealmCell; bucket: number; changed: RealmChunkList; body: WaterBodyView }
+  | { kind: 'walk'; path: RealmCell[] }
+  | { kind: 'refused'; problem: RealmProblem };
+
+/**
+ * WG5: the answer to a cast at realm water. 'cast' = the session started (then fishStep / fishStop as at the lakeside; the bobber lands on
+ * `bobber`, a surface cell of `water`); 'walk' = walk this path to a cast cell on its bank, then ask again; 'refused': no_water, too_small
+ * (a puddle), cooldown (the J10 early lock), reach (no bank cell reachable).
+ */
+export type RealmFishResult =
+  | { kind: 'cast'; session: FishSession; water: WaterBodyView; bobber: RealmCell }
   | { kind: 'walk'; path: RealmCell[] }
   | { kind: 'refused'; problem: RealmProblem };
 
@@ -79,6 +102,16 @@ export interface RealmGameAPI {
   realmPlantTree(host: RealmCell, sapling: SeedId): Promise<RealmResult>;
   /** WG1: every tree on the land now (wild from the seed + planted; stage, hits, readyInMs, blocksUp) for the 3D view. */
   getRealmTrees(): Promise<RealmTreeView[]>;
+  /** WG4: fills the bucket at the water of `cell` (a water cell, or the block under water): walks closer when out of reach. */
+  realmFill(cell: RealmCell): Promise<RealmWaterResult>;
+  /** WG4: pours the bucket into the cell a face looks into (placeCellOf; on a water cell: the air cell over that column's top water). */
+  realmBucket(face: Face): Promise<RealmWaterResult>;
+  /** WG4: the bucket now (owned = forged; water in it). */
+  getRealmBucket(): Promise<{ owned: boolean; water: number }>;
+  /** WG4/WG5: the water body at `cell` (a water cell, or the block under water), or null: for "what bites" and the 3D water look. */
+  getRealmWater(cell: RealmCell): Promise<WaterBodyView | null>;
+  /** WG5: casts at the water body at `cell` (fishing.ts session: then fishStep / fishStop). */
+  realmFish(cell: RealmCell): Promise<RealmFishResult>;
   /** Moves the realm's drops on by dtMs (pickups into the bag, life ends banked). */
   realmDropsStep(dtMs: number): Promise<RealmDropsView>;
 }

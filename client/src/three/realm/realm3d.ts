@@ -9,6 +9,7 @@ import {
   BLOCK_HEAL_MS,
   getCell,
   hopPauseOn,
+  isSaplingId,
   kindOf,
   nearLava,
   parseRealmKey,
@@ -50,6 +51,8 @@ import { createRealmHud3d } from './realmHud3d.ts';
 import { createRealmInput3d } from './realmInput3d.ts';
 import { kindColors, meshLookOf } from './realmLooks.ts';
 import { RealmPlants3d } from './realmPlants3d.ts';
+import { createRealmTrees3d } from './realmTrees3d.ts';
+import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { portalStep, sameTerrain } from './realmPortal.ts';
 import { gridOf, syncChunks } from './realmSync.ts';
 import { RealmWalker } from './realmWalker.ts';
@@ -81,6 +84,13 @@ export const REALM_REFUSALS: Partial<Record<string, string>> = {
   ripe: 'It is ripe: punch it to harvest.',
   protected: 'That is your tavern - build around it',
   cooldown: '',
+  // WG1/WG2 trees
+  tree: 'A tree stands there.',
+  no_tree: '',
+  regrowing: 'That stump is still growing back.',
+  growing: 'That tree is still growing.',
+  tree_space: 'Too close to another tree.',
+  too_many_trees: 'Your realm cannot hold more planted trees.',
 };
 
 /** The 'protected' refusal by the plot it hits (shared protectedPlot). */
@@ -217,6 +227,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     if (gridFrom && !sameTerrain(gridFrom, v.realm)) gridFrom = null; // changed while here: the next entry builds afresh
     if (grid && changed) for (const c of syncChunks(grid, v.realm, changed)) chunks?.dirtyChunk(c.cx, c.cz);
     plants.set(v.realm.plants, v.at);
+    await trees.sync(); // WG2: a block change may free or cover a wild tree's column
   }
 
   function lavaPools(g: RealmGrid): RealmCell[] {
@@ -268,6 +279,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     applyNight(h.stage.night);
     if (h.portal?.() && h.roomZoom) cam.zoomBy(h.roomZoom() / cam.camera.zoom);
     plants.set(v.realm.plants, v.at);
+    await trees.sync();
     bonus = realmReachBonus(await api.getPlayer());
     home = { ...me.c.pos };
     roomSpeed = me.c.speed;
@@ -318,6 +330,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     walkingNow = false;
     clearPortal();
     input.reset();
+    trees.reset();
     hud.show(false);
     await api.leaveRealm();
     fx?.hideCrack();
@@ -348,6 +361,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       chunks?.flush();
       cam.setSize(innerWidth, innerHeight);
       if (v.body) cam.jumpTo(new THREE.Vector3(v.body.x, v.body.y + 0.8, v.body.z));
+      await trees.sync(); // WG2: the tree shader compiles with the rest
       h.stage.renderer.compile(scene, cam.camera);
     })().finally(() => {
       preloading = null;
@@ -356,7 +370,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   }
 
   // ---------- Actions: one GameAPI call each, then draw the answer ----------
-  type Kind = 'punch' | 'place' | 'plant';
+  type Kind = 'punch' | 'place' | 'plant' | 'chop';
   /** What a refusal says (not while repeating: a held press must not nag). */
   function refused(problem: string, quiet: boolean, cell?: RealmCell): void {
     if (quiet) return;
@@ -385,6 +399,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     const was = kindOf(g, cell.x, cell.y, cell.z);
     try {
       if (kind === 'punch') res = await api.realmHit(cell, h.quickBreak());
+      else if (kind === 'chop') res = await api.realmChop(cell); // WG2: a tap / hold on a tree (realmTrees3d)
+      else if (kind === 'plant' && isSaplingId(input.tool ?? '')) res = await api.realmPlantTree(cell, input.tool as never);
       else if (kind === 'plant') res = await api.realmPlant(cell, input.tool as never);
       else {
         // W-B3: an airborne place reports the body first (its level is above the cell under the feet, so the API's 'avatar' rule passes).
@@ -462,6 +478,19 @@ export function setupRealm3d(h: Realm3dHooks) {
       case 'refused':
         refused(res.problem, quiet, cell);
         break;
+      // WG2 trees (a chop, also a punch on a tree's host via realmHit; a sapling planted): realmTrees3d draws and says it.
+      case 'chopped':
+      case 'felled':
+      case 'tree_wait':
+      case 'tree_planted':
+        await trees.result(res, quiet, walker.feet);
+        if (res.kind === 'felled' || res.kind === 'tree_planted') {
+          await refresh();
+          gains(res.gains);
+          drops.poke();
+          h.bagChanged();
+        }
+        break;
     }
     // GUIDE V2: the realm punches, places, plants, splices and harvests tick the same steps as the rooms (cell = x, z).
     guideBlockEvents(res.kind, 'gains' in res ? res.gains : undefined, { c: cell.x, r: cell.z }, kind === 'punch' ? null : (input.tool ?? null));
@@ -517,6 +546,27 @@ export function setupRealm3d(h: Realm3dHooks) {
     label: (text, has) => hud.label(text, has),
   });
 
+  // WG2 TREES: instanced per look, chunks in view, chop / fall / sway; the trunks go onto the client grid for the walk.
+  const trees = createRealmTrees3d({
+    api,
+    scene,
+    camera: () => cam.camera,
+    grid: () => grid,
+    fx: () => fx,
+    tool: () => input.tool,
+    fishing: () => h.lake?.pond.fishing ?? false,
+    chop: (host, quiet) => act('chop', host, null, quiet),
+    busy: () => busy,
+    toast,
+    block: h.block,
+    swing: (x, z) => {
+      walker?.faceTo(x, z);
+      me.c.gesture('cheer', 180);
+    },
+    holdAxe: (on) => me.c.hold(on ? 'axe' : null),
+    reducedMotion: prefersReducedMotion,
+  });
+
   /** The cracks of the saved realm as share of their hardness (the nearest MAX first). */
   function crackList(): { x: number; y: number; z: number; share: number }[] {
     if (!realm || !grid || !walker) return [];
@@ -567,9 +617,12 @@ export function setupRealm3d(h: Realm3dHooks) {
     select(id: string | null): void {
       input.select(id);
     },
-    press: (at: Screen) => input.press(at),
+    press: (at: Screen) => (active && trees.press(at, input.pick(at))) || input.press(at),
     move: (at: Screen) => input.move(at),
-    release: (at: Screen, tap: boolean) => input.release(at, tap),
+    release: (at: Screen, tap: boolean) => {
+      trees.release();
+      input.release(at, tap);
+    },
     /** 'Move with: Both': a short tap by the stick thumb walks there. */
     tapWalk: (at: Screen) => input.tapWalk(at),
     turn: (d: 1 | -1) => cam.turn(d),
@@ -601,6 +654,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       fx.update(dt, t);
       fx.cracks(crackList());
       plants.update(dt, t, apiNow());
+      trees.update();
       drops.update(dt, t);
       // The sun and its shadow box follow the avatar (whole units: no shadow shimmer).
       const sx = Math.round(feet.x);
@@ -663,6 +717,8 @@ export function setupRealm3d(h: Realm3dHooks) {
       pick: (x: number, y: number) => input.pick({ x, y }),
       drops: () => drops.drops,
       picked: () => drops.picked,
+      /** WG2: the trees drawn (count, looks in view = draw calls, instances) and the list. */
+      trees: () => ({ ...trees.stats(), list: trees.trees }),
       /** Times every live chunk's rebuild now (ms each). */
       /** OW1: the MAIN-THREAD ms of each (the worker only leaves the upload here; ?mesh=main = the old cost). */
       async rebuildAll(): Promise<number[]> {

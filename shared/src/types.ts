@@ -375,7 +375,7 @@ export interface LedgerEntry {
 
 /** Gear made at the forge (section 10c, shared/data/forge.json). Player.gear holds at most one
  *  piece per slot (weapon, armor, pickaxe): an upgrade replaces the piece before it. */
-export type GearId = 'copper_sword' | 'iron_sword' | 'mithril_sword' | 'leather_armor' | 'iron_armor' | 'mithril_armor' | 'steel_pickaxe' | 'steel_axe' | 'copper_reel_rod' | 'mithril_rod';
+export type GearId = 'copper_sword' | 'iron_sword' | 'mithril_sword' | 'leather_armor' | 'iron_armor' | 'mithril_armor' | 'steel_pickaxe' | 'steel_axe' | 'copper_reel_rod' | 'mithril_rod' | 'bucket';
 
 /** The best catch of one fish species (Player.fishRecords). */
 export interface FishRecord {

@@ -18,6 +18,7 @@ import { TREE_COUNT } from './lakeLayout.ts';
 import { getMaterialType } from './materials.ts';
 import { wildTreesOf } from './realm/trees.ts';
 import { TREE_DATA } from './treeData.ts';
+import { catchValue, regionWaitMult, tierCycleMs, waterCatchTable, type WaterTier } from './realm/waterFish.ts';
 import type { MaterialId, Rank } from './types.ts';
 import { TREE_RANK_DROPS } from './woodcut.ts';
 
@@ -94,3 +95,18 @@ export function wildSaplingValuePerHour(seed: number, size: number = REALM_START
 export function realmTreeGemsPerHour(seed: number, size: number = REALM_START_SIZE): number {
   return realmFellsPerHour(seed, size, true) * REALM_TREE_GEMS;
 }
+
+// ---------- WG5 GATES (docs/PLAN-WORLD-GAMEPLAY.md 3.3): realm water never outfishes the lakeside ----------
+
+/** Catches per hour of steady fishing in a water tier with a front list (region / stocked): the cycle model of waterFish.ts. */
+export function waterFishPerHour(tier: WaterTier, front: ReadonlySet<string> = new Set()): number {
+  return 3_600_000 / tierCycleMs(tier, Math.max(1, tier.waitMult) * regionWaitMult(tier, front));
+}
+
+/** Item value per hour of a water tier (fish per hour x the value of a catch). */
+export function waterValuePerHour(tier: WaterTier, front: ReadonlySet<string> = new Set()): number {
+  return waterFishPerHour(tier, front) * catchValue(waterCatchTable(tier, front));
+}
+
+/** The lakeside today in the same model: every rank, no front, wait x1. */
+export const LAKE_TIER: WaterTier = { id: 'wild', name: 'Lakeside', minSurface: 0, minDepth: 0, ranks: ['common', 'rare', 'ultra_rare', 'legendary'], waitMult: 1 };

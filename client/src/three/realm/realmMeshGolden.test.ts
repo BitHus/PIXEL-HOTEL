@@ -103,6 +103,22 @@ describe('OW1 realm mesh core = the old mesher', () => {
       }
   });
 
+  it('a gen 2 island (its own footprint, terrain kinds, the whole claim): identical, chunk by chunk', () => {
+    const g = decodeRealm(newRealmTerrain(5, 96, 2));
+    expect(g.gen).toBe(2);
+    const look = lookOf(g);
+    let faces = 0;
+    for (let cz = 0; cz < Math.ceil(g.d / CHUNK_W); cz++)
+      for (let cx = 0; cx < Math.ceil(g.w / CHUNK_W); cx++) {
+        const now = meshChunk(g, cx, cz, look);
+        const old = legacyMeshChunk(g, cx, cz, look);
+        expectSame(now.solid, old.solid);
+        expectSame(now.lava, old.lava);
+        faces += now.solid.idx.length / 6;
+      }
+    expect(faces).toBeGreaterThan(5000);
+  });
+
   it('property: random small lands (any kinds, stairs flagged by hand) mesh identically', () => {
     const STAIR = 9;
     fc.assert(

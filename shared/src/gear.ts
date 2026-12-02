@@ -10,7 +10,7 @@ import forgeData from '../data/forge.json';
 import type { Icon } from './icons.ts';
 import type { BarId, GearId, Rank } from './types.ts';
 
-export type GearSlot = 'weapon' | 'armor' | 'pickaxe' | 'axe' | 'rod';
+export type GearSlot = 'weapon' | 'armor' | 'pickaxe' | 'axe' | 'rod' | 'bucket';
 
 interface PieceBase {
   id: GearId;
@@ -55,7 +55,11 @@ export interface RodType extends PieceBase {
   /** ...and falls this much as fast (1 = the basic rod; less = a better drag). */
   gravityScale: number;
 }
-export type GearPiece = WeaponType | ArmorType | PickaxeType | AxeType | RodType;
+/** WG4: the bucket carries water in the realm (shared/src/realm/water.ts; how much: config REALM_BUCKET_CAP). */
+export interface BucketType extends PieceBase {
+  slot: 'bucket';
+}
+export type GearPiece = WeaponType | ArmorType | PickaxeType | AxeType | RodType | BucketType;
 
 export interface PotionType {
   id: 'health_potion';

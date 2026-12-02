@@ -1,0 +1,131 @@
+// LocalGameAPI helpers: WATER IN THE REALM (WG4 bucket + WG5 fishing any water; shared/src/realm/water.ts + waterFish.ts). Kept apart from
+// realmApi.ts (the block realm) the WG1 way: the grid cache, the body and walkCloser come from realmApi. A cast here starts the lake's
+// FishSession (h.fish), so fishStep / fishStop / bankCatchResult (lakesideApi.ts) run it; realm water pays NO gems (REALM_WATER_GEMS 0).
+
+import {
+  bonusesOf,
+  bucketOf,
+  castBodyNear,
+  changedChunks,
+  factsOf,
+  fillBucket,
+  findRealmPath,
+  fishable,
+  fishRecastReady,
+  newBodySession,
+  placeCellOf,
+  pourBucket,
+  standCell,
+  waterBodyAt,
+  waterBodyView,
+  waterCastSpots,
+  waterTopAt,
+  getCell,
+  R_WATER,
+  type Face,
+  type FishSession,
+  type RealmCell,
+  type RealmFishResult,
+  type RealmWaterResult,
+  type WaterBodyView,
+} from '@pixel-hotel/shared';
+import type { LocalGameAPI } from './localGameAPI.ts';
+import { realmApi } from './realmApi.ts';
+
+/** Whether the running cast went into a MADE body ("caught at home"); session only, never saved. */
+const homeCast = new WeakMap<LocalGameAPI, boolean>();
+
+export const realmWaterApi = {
+  /** The pour cell of a face: the cell it looks into; on water, the air cell over that column's top water. */
+  pourCell(h: LocalGameAPI, face: Face): RealmCell {
+    const g = realmApi.grid(h);
+    const into = placeCellOf(face);
+    const top = getCell(g, face.x, face.y, face.z) === R_WATER ? waterTopAt(g, face) : getCell(g, into.x, into.y, into.z) === R_WATER ? waterTopAt(g, into) : null;
+    return top ? { x: top.x, y: top.y + 1, z: top.z } : into;
+  },
+
+  async realmFill(h: LocalGameAPI, cell: RealmCell): Promise<RealmWaterResult> {
+    if (!h.inRealm) return { kind: 'refused', problem: 'outside' };
+    const g = realmApi.grid(h);
+    const res = fillBucket(h.state, g, cell, realmApi.body(h));
+    if (!res.ok) {
+      if (res.problem === 'reach') {
+        const r = realmApi.walkCloser(h, waterTopAt(g, cell) ?? cell);
+        return r.kind === 'walk' ? r : { kind: 'refused', problem: 'reach' };
+      }
+      return { kind: 'refused', problem: res.problem };
+    }
+    realmApi.commitRealm(h, res.state);
+    return { kind: 'filled', cell: res.cell, natural: res.natural, bucket: bucketOf(h.state).water, changed: res.natural ? [] : changedChunks(res.cell) };
+  },
+
+  async realmBucket(h: LocalGameAPI, face: Face): Promise<RealmWaterResult> {
+    if (!h.inRealm) return { kind: 'refused', problem: 'outside' };
+    const g = realmApi.grid(h);
+    const cell = realmWaterApi.pourCell(h, face);
+    const res = pourBucket(h.state, g, cell, realmApi.body(h), h.now());
+    if (!res.ok) {
+      if (res.problem === 'reach') {
+        const r = realmApi.walkCloser(h, cell);
+        return r.kind === 'walk' ? r : { kind: 'refused', problem: 'reach' };
+      }
+      return { kind: 'refused', problem: res.problem };
+    }
+    realmApi.commitRealm(h, res.state);
+    const body = waterBodyAt(h.state.realm, g, res.cell);
+    return { kind: 'poured', cell: res.cell, bucket: bucketOf(h.state).water, changed: changedChunks(res.cell), body: waterBodyView(body!) };
+  },
+
+  async getRealmBucket(h: LocalGameAPI): Promise<{ owned: boolean; water: number }> {
+    return bucketOf(h.state);
+  },
+
+  async getRealmWater(h: LocalGameAPI, cell: RealmCell): Promise<WaterBodyView | null> {
+    const g = realmApi.grid(h);
+    const top = waterTopAt(g, cell);
+    const body = top ? waterBodyAt(h.state.realm, g, top) : null;
+    return body ? waterBodyView(body) : null;
+  },
+
+  /** A session for a cast from where the avatar stands (null when no fishable body is in cast reach). Sets the "caught at home" flag. */
+  sessionHere(h: LocalGameAPI): FishSession | null {
+    const g = realmApi.grid(h);
+    const body = castBodyNear(h.state.realm, g, realmApi.body(h));
+    if (!body || !fishable(body)) return null;
+    const s = newBodySession({ ...factsOf(body), region: body.region }, h.rng, h.state.player.gear, bonusesOf(h.state.player));
+    if (s) homeCast.set(h, !body.natural);
+    return s;
+  },
+
+  /** True when the running (or just finished) cast went into a made body. */
+  castHome(h: LocalGameAPI): boolean {
+    return homeCast.get(h) === true;
+  },
+
+  async realmFish(h: LocalGameAPI, cell: RealmCell): Promise<RealmFishResult> {
+    if (!h.inRealm) return { kind: 'refused', problem: 'outside' };
+    const g = realmApi.grid(h);
+    const top = waterTopAt(g, cell);
+    const body = top ? waterBodyAt(h.state.realm, g, top) : null;
+    if (!top || !body) return { kind: 'refused', problem: 'no_water' };
+    if (!fishable(body)) return { kind: 'refused', problem: 'too_small' };
+    const here = castBodyNear(h.state.realm, g, realmApi.body(h));
+    if (here && here.cells.has(`${top.x},${top.y},${top.z}`)) {
+      if (h.fish && h.fish.phase !== 'done') return { kind: 'cast', session: structuredClone(h.fish), water: waterBodyView(body), bobber: top };
+      if (!fishRecastReady(h.fishEarlyAt, h.now())) return { kind: 'refused', problem: 'cooldown' };
+      const s = newBodySession({ ...factsOf(body), region: body.region }, h.rng, h.state.player.gear, bonusesOf(h.state.player));
+      if (!s) return { kind: 'refused', problem: 'too_small' };
+      h.fish = s;
+      homeCast.set(h, !body.natural);
+      return { kind: 'cast', session: structuredClone(s), water: waterBodyView(body), bobber: top };
+    }
+    // Walk to the bank cell nearest the tapped water (by path), then the client asks again on arrival.
+    const spots = new Set(waterCastSpots(g, body).map((c) => `${c.x},${c.y},${c.z}`));
+    if (spots.size === 0) return { kind: 'refused', problem: 'reach' };
+    const from = standCell(g, realmApi.body(h));
+    const res = findRealmPath(g, from, (c) => spots.has(`${c.x},${c.y},${c.z}`), top);
+    if (!res.reached || res.path.length === 0) return { kind: 'refused', problem: 'reach' };
+    realmApi.arrive(h, res.path);
+    return { kind: 'walk', path: res.path };
+  },
+};

@@ -73,13 +73,13 @@ function bonbonShelf(g: THREE.Group, w: number): void {
   const W = w * 0.94;
   const H = 1.9;
   rb(g, W, 0.14, 0.66, gloss('rose'), 0, 0, -0.1, 0.05);
-  rb(g, W * 0.9, H - 0.1, 0.06, gloss('rose'), 0, 0.08, -0.37, 0.02);
+  bx(g, W * 0.9, H - 0.1, 0.06, gloss('rose'), 0, 0.08, -0.37, 0);
   for (const s of [-1, 1]) rb(g, 0.16, H, 0.62, gloss('cream'), s * (W / 2 - 0.08), 0, -0.1, 0.07);
   rb(g, W + 0.06, 0.15, 0.7, gloss('cream'), 0, H - 0.04, -0.1, 0.07);
   const cols: PaletteName[] = ['magenta', 'butter', 'lime', 'orange', 'orchid', 'cyan', 'crimson'];
   for (let r = 0; r < 3; r++) {
     const y = 0.14 + r * 0.56;
-    if (r > 0) rb(g, W * 0.88, 0.08, 0.56, gloss('cream'), 0, y - 0.08, -0.1, 0.03);
+    if (r > 0) bx(g, W * 0.88, 0.08, 0.56, gloss('cream'), 0, y - 0.08, -0.1, 0.02);
     for (let i = 0; i < 4; i++) {
       const x = -W * 0.3 + (i * W * 0.6) / 3;
       const c = cols[(i * 2 + r * 3) % cols.length]!;

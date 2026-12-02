@@ -20,6 +20,7 @@ import { inRealmReach } from './reach.ts';
 import { realmKey, type RealmCrack, type RealmState } from './state.ts';
 import { feetCell } from './target.ts';
 import { realmTreeAt } from './trees.ts';
+import { holdsWater } from './water.ts';
 import type { RealmBody } from './walk.ts';
 
 export interface RealmHitOpts {
@@ -58,6 +59,7 @@ export function hitRealmBlock(state: GameState, g: RealmGrid, cell: RealmCell, a
   const key = realmKey(cell);
   if (state.realm.plants[key]) return { ok: false, problem: 'planted' };
   if (realmTreeAt(state.realm, g, cell, at)) return { ok: false, problem: 'tree' }; // WG1: a tree's host waits (chop it: chopRealmTree)
+  if (holdsWater(g, cell)) return { ok: false, problem: 'holds_water' }; // WG4: the basin rule (water.ts): scoop the water first
   if (body && !inRealmReach(feetCell(body), cell, realmReachBonus(state.player))) return { ok: false, problem: 'reach' };
   if (at - lastHitAt < blockHitCooldownOf(bonusesOf(state.player))) return { ok: false, problem: 'cooldown' };
   const hits = realmHitsNow(state.realm, cell, at) + 1;
