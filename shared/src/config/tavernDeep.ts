@@ -53,6 +53,10 @@ export const RENOWN_BASE = 10;
 export const RENOWN_PER_SEAT_TIER = 2;
 /** ... plus this for a perfect pour (the menu-variety bonus 0..3, uncapped, is added as is). */
 export const RENOWN_PERFECT = 2;
+/** 2.27 ON THE HOUSE (onTheHouse.ts; PROPOSAL values): renown one free mug to a seated guest gives ... */
+export const HOUSE_ROUND_RENOWN = 1;
+/** ... at most this many treats count per tavern night (more still cheer, no renown). */
+export const HOUSE_ROUND_NIGHT_CAP = 3;
 /** SAVE 49 backfill: an old save gets this much renown per past 'tavern' ledger entry (live + folded) ... */
 export const RENOWN_BACKFILL_PER = 10;
 /** ... at most this much (rank 2; the gifts of reached ranks wait to be collected). */

@@ -35,6 +35,8 @@ export interface TavernNight {
   bestSeat: { uid: number; index: number; gems: number } | null;
   /** K1 slice 4: renown earned during the night (renown.ts addRenown; given on hand-over). Absent = 0. */
   renown?: number;
+  /** 2.27 ON THE HOUSE: free mugs that counted toward the night's cap (onTheHouse.ts). Absent = 0. */
+  treats?: number;
   /** Set once the night is over: the card shows until the player closes it (dismissNightCard). */
   ended?: NightEnd;
 }

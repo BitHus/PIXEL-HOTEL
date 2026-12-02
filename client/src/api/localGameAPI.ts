@@ -348,6 +348,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async pourHeld(heldMs: number, pick?: { standUid: number; slot: number }): Promise<boolean> { return tavernApi.pourHeld(this, heldMs, pick); }
   async carryHeld(guestId: number): Promise<boolean> { return tavernApi.carryHeld(this, guestId); }
   async returnTray(): Promise<boolean> { return tavernApi.returnTray(this); }
+  async giveOnTheHouse(guestId: number): Promise<boolean> { return tavernApi.giveOnTheHouse(this, guestId); }
   async grabAll(): Promise<boolean> { return tavernApi.grabAll(this); }
   async serveAll(): Promise<boolean> { return tavernApi.serveAll(this); }
   async handOver(guestId: number): Promise<boolean> { return tavernApi.carryHeld(this, guestId); }

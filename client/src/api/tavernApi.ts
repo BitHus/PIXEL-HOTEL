@@ -47,6 +47,7 @@ import {
   pourOrder,
   pourStop,
   returnTray,
+  giveOnTheHouse,
   guestsTrayCanServe,
   tapFor,
   isDrinkId,
@@ -466,6 +467,17 @@ export const tavernApi = {
     h.walkState = { ...h.walkState, task: { stage: 'pourwait', guestId: next.guestId, item: next.item } };
     h.errand = true;
     h.emitTavern({ t: 'pour_ready', guestId: next.guestId, item: next.item, standUid: stop.stand.uid });
+    return true;
+  },
+
+  /** 2.27 ON THE HOUSE: one tray mug, free, to a seated guest without an open order (shared onTheHouse.ts). Needs no walking. */
+  async giveOnTheHouse(h: LocalGameAPI, guestId: number): Promise<boolean> {
+    if (!h.inTavern()) return false;
+    const r = giveOnTheHouse(h.state, guestId);
+    if (!('state' in r)) return false;
+    h.commit(r.state);
+    h.emitTavern({ t: 'tray', mugs: r.state.tavern.tray.map((m) => ({ ...m })) });
+    h.emitTavern({ t: 'treat', guestId, item: r.item, renown: r.renown });
     return true;
   },
 

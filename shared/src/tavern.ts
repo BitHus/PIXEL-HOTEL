@@ -101,6 +101,8 @@ export interface Guest {
   barSpot?: GuestBarSpot;
   /** K1 slice 3: true once the guest ordered a second time in a night's last round (once per guest). */
   again?: boolean;
+  /** 2.27 ON THE HOUSE: true once this guest got a free mug (one treat each; guests are runtime state). */
+  treated?: boolean;
 }
 
 /** What a guest left on a table spot. It blocks the seat until the coins are taken and the dish is cleared. */

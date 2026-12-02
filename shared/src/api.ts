@@ -168,6 +168,8 @@ export type TavernClientEvent =
   | { t: 'tray'; mugs: TrayMug[] }
   /** COD-1: the pour wait at the taps was dropped (the player went to serve a guest instead). */
   | { t: 'pour_cancel' }
+  /** 2.27 ON THE HOUSE: a seated guest got a free mug (renown 0 = the night's cap reached or no night). */
+  | { t: 'treat'; guestId: number; item: MaterialId; renown: number }
   /** G2: the avatar stands at the taps and waits for the player to hold the pour (pourHeld). */
   | { t: 'pour_ready'; guestId: number; item: MaterialId; standUid: number }
   /** G2: the pour was released: the grade of the fill (a perfect one pays a tip on delivery). */
@@ -451,6 +453,8 @@ export interface GameAPI extends RealmGameAPI {
   carryHeld(guestId: number): Promise<boolean>;
   /** COD-1: puts every mug of the tray back in the bag. False = the tray was empty. */
   returnTray(): Promise<boolean>;
+  /** 2.27 ON THE HOUSE: gives one mug of the tray free to a seated guest with no open order (onTheHouse.ts). False = refused (no mug, guest has an order, already treated). */
+  giveOnTheHouse(guestId: number): Promise<boolean>;
   /** TF-5 GRAB ALL: queues one pour per open order of the most urgent item (up to the free tray slots); the avatar pours them back to back (each pour is still a hold). False = nothing to queue. */
   grabAll(): Promise<boolean>;
   /** TF-5 SERVE ALL: one tour with the tray: bar guests first (hand-over, nearest first), then the tables by distance (shared serveRoute). False = nothing on the tray matches an open order. */
