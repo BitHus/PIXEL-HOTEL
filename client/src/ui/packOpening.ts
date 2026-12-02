@@ -60,7 +60,7 @@ export function createPackFlow(d: PackFlowDeps): { open(pack: PackType): Promise
       try {
         const res = await d.api.openPack(pack.id);
         if (!res) {
-          d.toast('Not enough gems.');
+          d.toast('Not enough coins.');
           return;
         }
         await playPackPop(d.ui, pixelIconUrl('packs'), bestRank(res.finds));

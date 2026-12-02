@@ -192,7 +192,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       box.append(el('span', 'book-reward-step', `${r.percent}%`));
       if (r.state === 'ready') {
         const b = textButton(String(r.gems), () => claim(tab, r.percent));
-        b.title = `Take ${r.gems} gems`;
+        b.title = `Take ${r.gems} coins`;
         b.setAttribute('aria-label', b.title);
         b.prepend(pixelIcon('gem'));
         box.appendChild(b);

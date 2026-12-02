@@ -64,7 +64,7 @@ export function buildItemCard(id: string, close: () => void): HTMLElement {
   const url = anyItemIconUrl(id);
   if (url) head.append(iconBox(url, 'confirm-icon'));
   const who = el('div', 'ic-who');
-  const meta = `${RANK_NAMES[f.rank]}${f.value !== null ? `, worth ${f.value} gems` : ''}`;
+  const meta = `${RANK_NAMES[f.rank]}${f.value !== null ? `, worth ${f.value} coins` : ''}`;
   const name = rarityNameEl(f.name, f.rank, 'div');
   name.classList.add('ic-name');
   who.append(name, el('div', 'ic-meta', meta));

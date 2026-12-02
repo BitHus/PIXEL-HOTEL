@@ -234,7 +234,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       list.append(el('div', 'panel-info', 'Make crypt and lake furniture and styles from the materials you bring back.'));
       for (const r of recipesAt('crafting')) list.append(recipeRow(r, p));
     } else if (tab === 'carpentry') {
-      list.append(el('div', 'panel-info', 'Turn blocks into furniture. No gems and no fee: just the blocks and a few materials. Pieces you cannot afford yet are greyed out.'));
+      list.append(el('div', 'panel-info', 'Turn blocks into furniture. No coins and no fee: just the blocks and a few materials. Pieces you cannot afford yet are greyed out.'));
       for (const r of recipesAt('carpentry')) list.append(recipeRow(r, p));
     } else if (tab === 'blacksmith') {
       list.append(el('div', 'panel-info', 'Potions go with you into the dungeon and the mine. Swords and armor are made at the Forge.'));

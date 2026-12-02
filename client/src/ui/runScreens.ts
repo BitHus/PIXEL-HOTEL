@@ -52,7 +52,7 @@ export function showExitChoice(parent: HTMLElement, o: { floor: number; maxFloor
       shade.remove();
       resolve(a);
     };
-    const bag = o.slots === 0 && o.gold === 0 ? 'Your bag is empty.' : `In your bag: ${o.slots} ${o.slots === 1 ? 'slot' : 'slots'} and ${o.gold} coins (they become gems).`;
+    const bag = o.slots === 0 && o.gold === 0 ? 'Your bag is empty.' : `In your bag: ${o.slots} ${o.slots === 1 ? 'slot' : 'slots'} and ${o.gold} coins (they become coins).`;
     box.append(
       el('div', 'panel-info', deeper ? `Floor ${o.floor} of ${o.maxFloors}. Go deeper and your bag stays at risk; leave and it is safe.` : 'Leave the crypt and bring your bag home.'),
       el('div', 'panel-info', bag),
@@ -108,7 +108,7 @@ function list(title: string, bag: RunBag): HTMLElement {
     img.src = gemIconUrl();
     img.alt = '';
     img.draggable = false;
-    g.append(img, el('span', '', `${bag.gems} gems`));
+    g.append(img, el('span', '', `${bag.gems} coins`));
     box.append(g);
   }
   for (const l of lines) box.append(rankName('div', 'run-line', l.text, l.id));

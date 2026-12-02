@@ -112,7 +112,7 @@ export function createQuestPanel(parent: HTMLElement, take: (claimId: string) =>
     if (r.claimed) side.append(el('span', 'quest-stamp', 'Done'));
     else if (r.ready) {
       const b = textButton('Claim', () => take(r.claimId), 'primary quest-take');
-      b.setAttribute('aria-label', r.gems > 0 ? `Claim ${r.gems} gems` : 'Claim');
+      b.setAttribute('aria-label', r.gems > 0 ? `Claim ${r.gems} coins` : 'Claim');
       if (r.gems > 0) b.append(reward(r.gems));
       side.append(b);
     } else if (r.gems > 0) side.append(reward(r.gems));

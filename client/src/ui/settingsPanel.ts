@@ -145,7 +145,7 @@ export function createSettingsPanel(parent: HTMLElement, hooks: SettingsHooks): 
     hooks.onPopups(popups);
   });
   popBtn.classList.toggle('on', popups);
-  const popNote = el('p', 'panel-note', 'Small icons float above your head for what you get (blocks, loot, gems).');
+  const popNote = el('p', 'panel-note', 'Small icons float above your head for what you get (blocks, loot, coins).');
 
   let nameTags = hooks.prefs.nameTags;
   const tagBtn = textButton(`Name tags: ${nameTags ? 'on' : 'off'}`, () => {

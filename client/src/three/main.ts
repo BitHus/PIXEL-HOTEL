@@ -204,7 +204,7 @@ async function start(): Promise<void> {
   });
   hud.setOpen(tavern.store.view.open);
   // K1 slice 5: the commission board's Menu tile (the board prop by the tavern door opens the same panel).
-  hud.addToMenu('commissions', 'Board', 'Commission board: requests for gems and renown', () => tavern.openCommissions());
+  hud.addToMenu('commissions', 'Board', 'Commission board: requests for coins and renown', () => tavern.openCommissions());
   // TRADE WINDOW (docs/PLAN-TRADE.md): debug only (?tradetest), against a local test partner; nothing changes hands.
   if (new URLSearchParams(location.search).has('tradetest')) {
     const trade = setupTrade3d({ api, ui, panels, toast: hud.toast });

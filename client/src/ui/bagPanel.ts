@@ -241,7 +241,7 @@ export function createBagPanel(parent: HTMLElement, hooks: BagHooks): BagPanel {
     if (infoMode && hooks.onInfo) return hooks.onInfo(id);
     if (isMaterialId(id)) {
       startCarry(ref, null);
-      info.replaceChildren(rarityNameEl(nameOf(id), rankOf(id)), ` x${contents?.count(id) ?? 0}, worth ${getMaterialType(id).baseValue} gems each. Tap a slot to move it.`);
+      info.replaceChildren(rarityNameEl(nameOf(id), rankOf(id)), ` x${contents?.count(id) ?? 0}, worth ${getMaterialType(id).baseValue} coins each. Tap a slot to move it.`);
       if (hooks.onDrop && getMaterialType(id).noDrop !== true) {
         const drop = hooks.onDrop;
         const b = el('button', 'btn small bag-drop', 'Drop');

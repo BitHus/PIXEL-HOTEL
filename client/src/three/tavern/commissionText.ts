@@ -13,7 +13,7 @@ export function boardClosedText(fromRank: number): string {
 
 /** "Today: 11 of 25 gems paid, 2 hand-ins left." */
 export function boardDayLine(b: Pick<CommissionBoard, 'cap' | 'paidToday' | 'handInsLeft'>): string {
-  return `Today: ${b.paidToday} of ${b.cap} gems paid, ${b.handInsLeft} hand-in${b.handInsLeft === 1 ? '' : 's'} left.`;
+  return `Today: ${b.paidToday} of ${b.cap} coins paid, ${b.handInsLeft} hand-in${b.handInsLeft === 1 ? '' : 's'} left.`;
 }
 
 /** "2 x Root ale" */
@@ -23,7 +23,7 @@ export function cardTitle(c: Pick<CommissionCard, 'item' | 'qty'>): string {
 
 /** "Pays 22 gems + 16 renown" */
 export function cardPay(c: Pick<CommissionCard, 'gems' | 'renown'>): string {
-  return `Pays ${c.gems} gems + ${c.renown} renown`;
+  return `Pays ${c.gems} coins + ${c.renown} renown`;
 }
 
 /** The line under a card: what you hold, or why it waits. */
@@ -40,7 +40,7 @@ export function refusalText(r: CommissionRefusal | null, have?: number, qty?: nu
     case 'short':
       return have !== undefined && qty !== undefined ? `In your bag: ${have} of ${qty}.` : 'Not enough in your bag yet.';
     case 'day_cap':
-      return "Today's gem limit is reached: hand it in tomorrow.";
+      return "Today's coin limit is reached: hand it in tomorrow.";
     case 'day_limit':
       return 'Three hand-ins today: come back tomorrow.';
     case 'filled':
@@ -54,7 +54,7 @@ export function refusalText(r: CommissionRefusal | null, have?: number, qty?: nu
 
 /** The toast after a hand-in. */
 export function handInToast(gems: number, renown: number): string {
-  return gems > 0 ? `Commission done: +${gems} gems, +${renown} renown.` : 'Nothing could be handed in yet.';
+  return gems > 0 ? `Commission done: +${gems} coins, +${renown} renown.` : 'Nothing could be handed in yet.';
 }
 
 /** The chalkboard's week label: "This week", "Next week", "In 2 weeks". */

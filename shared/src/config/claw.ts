@@ -27,7 +27,7 @@ export const CLAW_SPECIAL_AFTER_FINDS = 8;
 /** Prizes lie at least this far apart (centre to centre) and this far from the walls when the pile is laid out. */
 export const CLAW_PILE_GAP = 0.8;
 export const CLAW_PILE_MARGIN = 0.4;
-/** Free tries a day (owner Q49), then tavern tokens. */
+/** Free tries a day (owner Q49), then EXTRA free tries (Q87: no token wallet; the saved field stays named tokens = bonus tries). */
 export const CLAW_FREE_PER_DAY = 3;
 /** Tavern tokens never expire; at most this many are kept (research, owner Q63). */
 export const CLAW_TOKEN_CAP = 20;

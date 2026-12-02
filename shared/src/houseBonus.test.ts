@@ -50,8 +50,8 @@ describe('K1 house bonus: menu variety (slice 1)', () => {
 
   it('the Menu panel line', () => {
     expect(varietyLine(2)).toBe('Variety: 2 things, add 1 for +1 a guest');
-    expect(varietyLine(4)).toBe('Variety: 4 things, +2 gems a guest (add 1 for +3)');
-    expect(varietyLine(6)).toBe('Variety: 6 things, +3 gems a guest (the most)');
+    expect(varietyLine(4)).toBe('Variety: 4 things, +2 coins a guest (add 1 for +3)');
+    expect(varietyLine(6)).toBe('Variety: 6 things, +3 coins a guest (the most)');
     // Off or out of stock does not count; an aged tier counts as its drink.
     const rows = [
       { id: 'root_ale', on: true, stock: 3 },
@@ -61,6 +61,6 @@ describe('K1 house bonus: menu variety (slice 1)', () => {
       { id: 'potato_stew', on: true, stock: 0 },
       { id: 'carrot_soup', on: true, stock: 1 },
     ];
-    expect(menuVarietyLine(rows)).toBe('Variety: 3 things, +1 gem a guest (add 1 for +2)');
+    expect(menuVarietyLine(rows)).toBe('Variety: 3 things, +1 coin a guest (add 1 for +2)');
   });
 });

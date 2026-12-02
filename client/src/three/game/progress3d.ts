@@ -101,7 +101,7 @@ export function setupProgress3d(h: Progress3dHooks) {
       if (!(await confirmBuy(ui, { name: gear.name, detail: gearEffect(gear), price: gear.price, gold: player?.wallet.gems }))) return;
       const ok = await api.buyGear(gear.id);
       if (ok) popups.show(ok);
-      toast(ok ? `${gear.name}: yours.` : 'Not enough gems.');
+      toast(ok ? `${gear.name}: yours.` : 'Not enough coins.');
       await after();
     },
     smelt: (bar) => {
@@ -129,7 +129,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     void api.claimBookReward(tab, percent).then(async (claim) => {
       if (claim !== null) {
         popups.show(claim.gains);
-        toast(`Book reward: +${claim.gems} gems.`);
+        toast(`Book reward: +${claim.gems} coins.`);
       }
       await after();
     });
@@ -147,7 +147,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   const quests = createQuestPanel(ui, (claimId) => {
     void api.claimQuest(claimId, tz()).then(async (r) => {
       if (r) {
-        toast(r.gems > 0 ? `Quest done: +${r.gems} gems.` : 'Quest done.');
+        toast(r.gems > 0 ? `Quest done: +${r.gems} coins.` : 'Quest done.');
         await after();
       }
       await refreshQuests();
@@ -171,7 +171,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     const gains = await api.takeGains();
     popups.show(gains);
     const paid = gains.filter((g) => g.itemId === GEMS_GAIN_ID).reduce((s, g) => s + g.count, 0);
-    if (paid > 0) toast(`Quest done: +${paid} gems.`);
+    if (paid > 0) toast(`Quest done: +${paid} coins.`);
   }
 
   // ---------- Skills ----------
@@ -191,7 +191,7 @@ export function setupProgress3d(h: Progress3dHooks) {
 
   // ---------- The one menu: Quests (above), Packs, Workshop, Book, Skills, First steps ----------
   panels.onChange(() => hint.setCovered(panels.open !== null));
-  h.addToMenu('packs', 'Packs', 'Packs: open card packs with gems', () => {
+  h.addToMenu('packs', 'Packs', 'Packs: open card packs with coins', () => {
     panels.show('catalog');
     window.dispatchEvent(new CustomEvent('catalog-tab', { detail: 'packs' }));
   });
@@ -401,7 +401,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (gems > 0 || seeds) {
       void api.grantGuide(gems, seeds ?? undefined).then(async (gains) => {
         if (gains) popups.show(gains);
-        if (gems > 0) toast(`Guide: +${gems} gems.`);
+        if (gems > 0) toast(`Guide: +${gems} coins.`);
         if (seeds) toast('Starter seeds: dirt and stone. Plant them!');
         await h.refresh();
       });

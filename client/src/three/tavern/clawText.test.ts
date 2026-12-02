@@ -3,11 +3,11 @@ import { dropLabel, outcomeText, refusalText, specialLine, triesLine } from './c
 
 describe('claw panel texts', () => {
   it('tries, special pile and drop label', () => {
-    expect(triesLine({ free: 2, freePerDay: 3, tokens: 4, tokenCap: 20 })).toBe('Free tries 2 / 3 · Tokens 4 / 20');
+    expect(triesLine({ free: 2, freePerDay: 3, tokens: 4, tokenCap: 20 })).toBe('Free tries 2 / 3 · Extra tries 4 / 20');
     expect(specialLine({ special: false, finds: 3, specialAfter: 8 })).toContain('3 / 8');
     expect(specialLine({ special: true, finds: 9, specialAfter: 8 })).toContain('legendary prize lies');
     expect(dropLabel({ free: 1, tokens: 0 })).toBe('DROP (free)');
-    expect(dropLabel({ free: 0, tokens: 2 })).toBe('DROP (1 token)');
+    expect(dropLabel({ free: 0, tokens: 2 })).toBe('DROP (extra try)');
     expect(dropLabel({ free: 0, tokens: 0 })).toBe('DROP');
   });
   it('outcomes and refusals', () => {
@@ -16,6 +16,6 @@ describe('claw panel texts', () => {
     expect(outcomeText(nudge)).toContain('neighbour');
     expect(outcomeText(nudge)).toContain('wider');
     expect(outcomeText({ kind: 'empty' })).toContain('nothing');
-    expect(refusalText('no_tries')).toContain('tokens');
+    expect(refusalText('no_tries')).toContain('extra free tries');
   });
 });

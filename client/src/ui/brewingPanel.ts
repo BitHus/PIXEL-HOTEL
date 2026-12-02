@@ -49,7 +49,7 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
     const owned = materials[c.id] ?? 0;
     info.append(
       rankName('div', 'catalog-name', owned > 0 ? `${d.name} (${owned})` : d.name, c.id),
-      el('div', 'catalog-sub', `${c.mugs} mugs, ${cookTimeText(brewMs(c.id))}. One mug is worth ${c.value} gems.${d.tip > 0 ? ' Guests tip extra.' : ''}`),
+      el('div', 'catalog-sub', `${c.mugs} mugs, ${cookTimeText(brewMs(c.id))}. One mug is worth ${c.value} coins.${d.tip > 0 ? ' Guests tip extra.' : ''}`),
       needs,
     );
     const b = textButton('Brew', () => uid !== null && hooks.start(uid, c.id), c.can ? 'primary' : '');
