@@ -61,7 +61,7 @@ describe('cloudApi (visits, read only)', () => {
   });
 
   it('share, rooms, board, report and block send the protocol shapes', async () => {
-    const row = { roomId: 1, kind: 'hotel', visibility: 'code', code: 'K7QX2M', title: null };
+    const row = { roomId: 1, kind: 'hotel', visibility: 'open', code: 'K7QX2M', title: null };
     const f = fakeFetch({
       'PUT /api/rooms/share': { status: 200, body: row },
       'GET /api/rooms/mine': { status: 200, body: { rooms: [row] } },
@@ -70,12 +70,28 @@ describe('cloudApi (visits, read only)', () => {
       'POST /api/rooms/block': { status: 200, body: { ok: true } },
     });
     const api = createCloudApi(cfg, signedIn(), f.fn);
-    expect(await api.share({ roomId: 1, visibility: 'code' })).toEqual({ ok: true, value: row });
+    expect(await api.share({ roomId: 1, visibility: 'open' })).toEqual({ ok: true, value: row });
     expect(await api.myRooms()).toEqual({ ok: true, value: [row] });
     expect((await api.publicRooms(2.7, 'stars')).ok).toBe(true);
     expect(f.calls[2]?.url).toBe('https://server.example/api/rooms/public?page=2&sort=stars');
     expect(await api.report({ code: 'K7QX2M', kind: 'room' })).toEqual({ ok: true, value: true });
     expect(await api.block({ username: 'Cy', blocked: true })).toEqual({ ok: true, value: true });
-    expect(JSON.parse(f.calls[0]?.body ?? '')).toEqual({ roomId: 1, visibility: 'code' });
+    expect(JSON.parse(f.calls[0]?.body ?? '')).toEqual({ roomId: 1, visibility: 'open' });
+  });
+
+  it('O4: visit by name encodes the name; the public name is read and claimed once', async () => {
+    const f = fakeFetch({
+      'GET /api/visit/name/Old%20Barrel': { status: 200, body: view },
+      'GET /api/account/public-name': { status: 200, body: { name: null } },
+      'POST /api/account/public-name': { status: 409, body: { error: 'public_name_set' } },
+    });
+    const api = createCloudApi(cfg, signedIn(), f.fn);
+    const r = await api.visitByName('Old Barrel');
+    expect(r.ok && r.value.code).toBe('K7QX2M');
+    expect(await api.publicName()).toEqual({ ok: true, value: null });
+    expect(await api.claimPublicName('Old Barrel')).toEqual({ ok: false, error: 'public_name_set' });
+    expect(JSON.parse(f.calls[2]?.body ?? '')).toEqual({ name: 'Old Barrel' });
+    const ok = fakeFetch({ 'POST /api/account/public-name': { status: 200, body: { name: 'Old Barrel' } } });
+    expect(await createCloudApi(cfg, signedIn(), ok.fn).claimPublicName('Old Barrel')).toEqual({ ok: true, value: 'Old Barrel' });
   });
 });

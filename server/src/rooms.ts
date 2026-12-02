@@ -18,7 +18,8 @@ export const PUBLIC_PAGE_MAX = 50;
 export const REPORT_NOTE_MAX = 120;
 export const REPORT_KINDS = ['room', 'name', 'title', 'other'] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
-export type Visibility = 'private' | 'code' | 'public';
+export type Visibility = 'closed' | 'open' | 'listed';
+export const VISIBILITIES: readonly Visibility[] = ['closed', 'open', 'listed'];
 
 const CODE_RE = new RegExp(`^[${CODE_ALPHABET}]{${CODE_LENGTH}}$`);
 
@@ -54,7 +55,7 @@ export interface ShareRow {
 
 interface DbShare {
   room_id: number;
-  visibility: 'code' | 'public';
+  visibility: 'open' | 'listed';
   code: string;
   title: string | null;
 }
@@ -77,20 +78,20 @@ export function listMyRooms(db: Db, accountId: number): ShareRow[] {
     .filter((r) => VISITABLE_KINDS.includes(r.kind))
     .map((r) => {
       const s = rows.find((x) => x.room_id === r.id);
-      return { roomId: r.id, kind: r.kind, visibility: s?.visibility ?? 'private', code: s?.code ?? null, title: s?.title ?? null };
+      return { roomId: r.id, kind: r.kind, visibility: s?.visibility ?? 'closed', code: s?.code ?? null, title: s?.title ?? null };
     });
 }
 
 export type ShareResult = { ok: true; room: ShareRow } | { ok: false; error: 'bad_request' | 'bad_title' | 'no_save' | 'no_room' | 'not_visitable' };
 
 /**
- * Sets one own room private (code deleted), 'code' (visit code only) or 'public' (code + the Rooms board). `rotate` gives a new code; going
- * from public back to code also does (the old code was on the board). `title`: a string sets it, null clears it, absent keeps it.
+ * Sets one own room's door: 'closed' (row deleted), 'open' (visit code + public name) or 'listed' (open + the Rooms board). `rotate` gives a new code; going
+ * from listed back to open also does (the old code was on the board). `title`: a string sets it, null clears it, absent keeps it.
  */
 export function setShare(db: Db, accountId: number, input: Record<string, unknown>, now: number, rand?: (max: number) => number): ShareResult {
   const { roomId, visibility, title, rotate } = input;
   if (typeof roomId !== 'number' || !Number.isInteger(roomId) || roomId < 0 || roomId > 1_000_000) return { ok: false, error: 'bad_request' };
-  if (visibility !== 'private' && visibility !== 'code' && visibility !== 'public') return { ok: false, error: 'bad_request' };
+  if (typeof visibility !== 'string' || !(VISIBILITIES as readonly string[]).includes(visibility)) return { ok: false, error: 'bad_request' };
   if (rotate !== undefined && typeof rotate !== 'boolean') return { ok: false, error: 'bad_request' };
   let newTitle: string | null | undefined;
   if (title === null) newTitle = null;
@@ -105,12 +106,12 @@ export function setShare(db: Db, accountId: number, input: Record<string, unknow
   const view = buildRoomView(loaded.state, roomId, loaded.savedAt);
   if (!view) return { ok: false, error: 'not_visitable' };
 
-  if (visibility === 'private') {
+  if (visibility === 'closed') {
     db.prepare('DELETE FROM room_shares WHERE account_id = ? AND room_id = ?').run(accountId, roomId);
-    return { ok: true, room: { roomId, kind: room.kind, visibility, code: null, title: null } };
+    return { ok: true, room: { roomId, kind: room.kind, visibility: 'closed', code: null, title: null } };
   }
   const cur = db.prepare('SELECT room_id, visibility, code, title FROM room_shares WHERE account_id = ? AND room_id = ?').get(accountId, roomId) as DbShare | undefined;
-  const fresh = !cur || rotate === true || (cur.visibility === 'public' && visibility === 'code');
+  const fresh = !cur || rotate === true || (cur.visibility === 'listed' && visibility === 'open');
   const keptTitle = newTitle === undefined ? (cur?.title ?? null) : newTitle;
   for (let attempt = 0; ; attempt++) {
     const code = cur && !fresh ? cur.code : newVisitCode(rand);
@@ -121,7 +122,7 @@ export function setShare(db: Db, accountId: number, input: Record<string, unknow
          ON CONFLICT(account_id, room_id) DO UPDATE SET visibility = excluded.visibility, code = excluded.code, title = excluded.title,
            kind = excluded.kind, owner_name = excluded.owner_name, stars = excluded.stars, view = excluded.view, updated_at = excluded.updated_at`,
       ).run(accountId, roomId, visibility, code, keptTitle, room.kind, view.owner.name, view.stars, pack(view), now, now);
-      return { ok: true, room: { roomId, kind: room.kind, visibility, code, title: keptTitle } };
+      return { ok: true, room: { roomId, kind: room.kind, visibility: visibility as Visibility, code, title: keptTitle } };
     } catch (e) {
       // A code collision (UNIQUE): draw again, a few times.
       if (!fresh || attempt >= 5) throw e;
@@ -179,7 +180,7 @@ export function listPublic(db: Db, viewerId: number, page: number, sort: 'new' |
   const order = sort === 'stars' ? 'stars DESC, updated_at DESC' : 'updated_at DESC';
   const rows = db.prepare(
     `SELECT code, title, owner_name AS owner, kind, stars, updated_at AS updatedAt FROM room_shares s
-     WHERE visibility = 'public' AND ${KIND_SQL} AND NOT EXISTS (SELECT 1 FROM visit_blocks b WHERE b.owner_id = s.account_id AND b.blocked_id = ?)
+     WHERE visibility = 'listed' AND ${KIND_SQL} AND NOT EXISTS (SELECT 1 FROM visit_blocks b WHERE b.owner_id = s.account_id AND b.blocked_id = ?)
      ORDER BY ${order}, code LIMIT ? OFFSET ?`,
   ).all(...VISITABLE_KINDS, viewerId, PUBLIC_PAGE_SIZE + 1, page * PUBLIC_PAGE_SIZE) as PublicRoom[];
   return { rooms: rows.slice(0, PUBLIC_PAGE_SIZE), page, more: rows.length > PUBLIC_PAGE_SIZE };
@@ -213,4 +214,58 @@ export function addReport(db: Db, reporterId: number, input: Record<string, unkn
   if (!row || !isVisitableKind(row.kind) || row.account_id === reporterId || isBlocked(db, row.account_id, reporterId)) return { ok: false, error: 'no_room' };
   db.prepare("INSERT INTO reports (reporter_id, target_id, room_id, kind, note, created_at, status) VALUES (?, ?, ?, ?, ?, ?, 'open')").run(reporterId, row.account_id, row.room_id, kind, note, now);
   return { ok: true };
+}
+
+// --- O4: the PUBLIC NAME (claimed once per account) and visiting by name ---
+export const PUBLIC_NAME_MIN = 3;
+export const PUBLIC_NAME_MAX = 16;
+
+/** A typed public name in its stored form (trimmed, spaces collapsed): 3-16 letters, digits and spaces that pass the chat filter. Null = not allowed. */
+export function cleanPublicName(v: unknown): string | null {
+  if (typeof v !== 'string' || v.length > PUBLIC_NAME_MAX * 4) return null;
+  const s = v.trim().replace(/\s+/g, ' ');
+  if (s.length < PUBLIC_NAME_MIN || s.length > PUBLIC_NAME_MAX) return null;
+  if (!/^[\p{L}\p{N} ]+$/u.test(s)) return null;
+  return publicNameAllowed(s, PUBLIC_NAME_MAX) ? s : null;
+}
+
+/** Case-insensitive key of a public name (unique in the DB). */
+export const publicNameKey = (name: string): string => name.toLowerCase();
+
+export function getPublicName(db: Db, accountId: number): string | null {
+  const row = db.prepare('SELECT public_name AS n FROM accounts WHERE id = ?').get(accountId) as { n: string | null } | undefined;
+  return row?.n ?? null;
+}
+
+export type ClaimResult = { ok: true; name: string } | { ok: false; error: 'bad_public_name' | 'public_name_taken' | 'public_name_set' };
+
+/**
+ * Claims the account's public name. Once only (a second claim is refused, also with the same name). Unique ignoring case; it may equal the
+ * account's OWN login name, never another account's (that would be an impersonation).
+ */
+export function claimPublicName(db: Db, accountId: number, v: unknown): ClaimResult {
+  const name = cleanPublicName(v);
+  if (!name) return { ok: false, error: 'bad_public_name' };
+  const key = publicNameKey(name);
+  return db.transaction((): ClaimResult => {
+    if (getPublicName(db, accountId) !== null) return { ok: false, error: 'public_name_set' };
+    const clash = db.prepare('SELECT 1 FROM accounts WHERE id != ? AND (public_name_key = ? OR lower(username) = ?)').get(accountId, key, key);
+    if (clash) return { ok: false, error: 'public_name_taken' };
+    try {
+      db.prepare('UPDATE accounts SET public_name = ?, public_name_key = ? WHERE id = ?').run(name, key, accountId);
+    } catch {
+      return { ok: false, error: 'public_name_taken' }; // lost a race on the UNIQUE index
+    }
+    return { ok: true, name };
+  })();
+}
+
+/** The hotel room of the player with this public name, if its door is open or listed and the visitor is not blocked. All other cases look the same (null). */
+export function visitByName(db: Db, visitorId: number, rawName: unknown): VisitResult | null {
+  const name = cleanPublicName(rawName);
+  if (!name) return null;
+  const acc = db.prepare('SELECT id FROM accounts WHERE public_name_key = ?').get(publicNameKey(name)) as { id: number } | undefined;
+  if (!acc) return null;
+  const row = db.prepare("SELECT code FROM room_shares WHERE account_id = ? AND kind = 'hotel' AND visibility IN ('open', 'listed') ORDER BY room_id LIMIT 1").get(acc.id) as { code: string } | undefined;
+  return row ? visitByCode(db, visitorId, row.code) : null;
 }

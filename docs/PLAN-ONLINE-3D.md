@@ -31,7 +31,7 @@ D. REALM AS A VISITABLE PLACE (after B1 S3): buildRealmView whitelist (gen, seed
 - O1 SAVE-bump safety: too_new carries the server saveVersion; cloudAutoSync retries too_new after 10 min with one notice; deploy.sh uploads the SERVER first with DEPLOY_SERVER=1 and stops on a mismatch; test. S. server + 3D client.
 - O2 3D cloud save: Account tile, login/register (13+), cloud on storage3d, conflict dialog, autosync hooks; 2D page cloud guard off. M. 3D client. After O1.
 - O3 shared chat filter + sanitize (pure, corpus test), also for display names and room titles. M. server/shared.
-- O4 visit by name + door states (public name claim, /api/visit/name, closed/open/listed, migration 4); codes kept in the DB, no UI. M. server. After O3 + owner Q2.
+- [x] O4 (DONE 2 Dec, NOTES ONLINE O4) visit by name + door states (public name claim, /api/visit/name, closed/open/listed, migration 4); codes kept in the DB, no UI. M. server. After O3 + owner Q2.
 - O5 3D read-only visit: adapter, scene, Visit tile, board, Leave/Report/Block, Share setting; e2e two contexts. L. 3D client. After O2 + O4.
 - O6 moderation: adminCli reports / resolve / mute, retention 90 days; player "Delete my account" (POST /api/account/delete with password); a short privacy page. M. server. Owner Q1.
 - O7 ws hub + lobby: server/src/ws/{hub,lobby,presence,chat}.ts, shared/src/net/lobby.ts, mutes, chat_log, reports with context; integration test with two ws clients. L. server. After O3 + O6.

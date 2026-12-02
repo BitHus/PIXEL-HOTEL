@@ -4425,3 +4425,11 @@ RUN 16 UI fixes (21 Nov): client/src/ui/stashPanel.css (stash grid, toast-top bo
 - GUARD: the 2D team page uses game/cloudFlag2d.ts cloudConfig2d (CLOUD_2D_ENABLED = false), so only the 3D page pushes into an account.
 - too_new (server older than the client, O1): toast and Account message 'Server is updating', autosync retries after 10 min (cloudAutoSync). A cloud download imports through api.importSave and reloads.
 - Tests: three/core/cloud3d.test.ts (fake fetch: flag off, prefix, push on save, too_new once + retry). No e2e.
+
+## ONLINE O4 (server coder 2 Dec; docs/PLAN-ONLINE-3D.md 2B + manager decision 2; no SAVE change)
+- DB migration 4: accounts.public_name + public_name_key (lower case, UNIQUE partial index); room_shares rebuilt with visibility IN ('open','listed'): old code -> open, old public -> listed; private (= no row) = closed. db.migrate(db, target) can stop early (tests).
+- Door states (shared RoomVisibility = closed | open | listed; PUT /api/rooms/share): closed deletes the row, open = visit code + public name, listed = open + the Rooms board. The old names private / code / public are refused (400). Codes stay in the DB and /api/visit/<code> works as before; no UI.
+- POST /api/account/public-name { name }: once per account (409 public_name_set), 3-16 letters / numbers / spaces (collapsed), must pass the chat filter (400 bad_public_name), unique ignoring case and never another account's login name (409 public_name_taken); your own login name is allowed. 5 per hour per account, 20 per hour per IP. GET returns { name | null }.
+- GET /api/visit/name/<name> (URL-encoded): the host's lowest-id hotel room that is open or listed, same view and code as the code visit. Unknown, malformed, closed, never shared and blocked all give the SAME 404 { error: 'no_room' }; the miss limiter is shared with codes (10 per min per account and IP). VISITABLE_KINDS unchanged.
+- BOARD FLAG: GET /api/rooms/public answers an empty page unless the server runs with PB_PUBLIC_BOARD=1 (default off).
+- Client: api/cloudApi.ts visitByName, publicName, claimPublicName (no UI; O5). Tests: server/src/visitName.test.ts.
