@@ -1,0 +1,103 @@
+// REALM PLANTS (B1 S2, docs/PLAN-REALM-B1.md 2): seeds on realm blocks. A plant sits on the top face of a solid, non-stair HOST block with
+// air above (RealmState.plants keyed by the host "x,y,z"); food crops need a soil host (dirt, grass, rich soil); bedrock and lava never host;
+// at most REALM_PLANT_CAP plants. Growth, splicing and the harvest reuse the farm's pure parts (farm.ts harvestPlant / harvestToState,
+// splice.ts); the ledger reasons are the room ones ('plant', 'splice', 'harvest'), notes "<seed>@realm@x,y,z". Plants do not block walking.
+import { REALM_PLANT_CAP } from '../config/realm.ts';
+import { harvestPlant, harvestToState, isRipe, readyInMs, type HarvestRoll } from '../farm.ts';
+import type { GameState } from '../gameState.ts';
+import { applyChange } from '../ledger.ts';
+import { isSeedId } from '../materials.ts';
+import type { Plant } from '../room.ts';
+import { isFoodSeed, seedGrowMs } from '../seeds.ts';
+import { blockHitCooldownOf, bonusesOf, growMsScaled } from '../skillRules.ts';
+import { recipeFor, spliceGrowMs } from '../splice.ts';
+import type { Rng, SeedId } from '../types.ts';
+import { getCell, inside, isSolid, kindOf, R_AIR, R_BEDROCK, type RealmCell, type RealmGrid } from './grid.ts';
+import { isStairKind, realmSoilHost } from './kinds.ts';
+import { popRealmBreakDrops } from './drops.ts';
+import { realmReachBonus, type RealmProblem } from './place.ts';
+import { inRealmReach } from './reach.ts';
+import { realmKey, type RealmState } from './state.ts';
+import { feetCell } from './target.ts';
+import type { RealmBody } from './walk.ts';
+
+const above = (c: RealmCell): RealmCell => ({ x: c.x, y: c.y + 1, z: c.z });
+
+/**
+ * Why `seed` cannot be planted on `host` now (null = it can). Without a seed only the host is judged. `body` null = no reach check.
+ */
+export function realmPlantProblem(realm: Pick<RealmState, 'plants'>, g: RealmGrid, host: RealmCell, seed: SeedId | null, body: RealmBody | null, bonus = 0): RealmProblem | null {
+  if (!inside(g, host.x, host.y, host.z)) return 'outside';
+  if (host.y + 1 >= g.h) return 'too_high';
+  const idx = getCell(g, host.x, host.y, host.z);
+  if (!isSolid(g, host.x, host.y, host.z)) return 'no_block';
+  if (idx === R_BEDROCK) return 'no_soil';
+  const kind = kindOf(g, host.x, host.y, host.z);
+  if (isStairKind(kind)) return 'stairs';
+  if (realm.plants[realmKey(host)] || getCell(g, host.x, host.y + 1, host.z) !== R_AIR) return 'taken';
+  if (seed !== null && isFoodSeed(seed) && !realmSoilHost(kind)) return 'needs_soil';
+  if (Object.keys(realm.plants).length >= REALM_PLANT_CAP) return 'too_many_plants';
+  if (body && !inRealmReach(feetCell(body), host, bonus)) return 'reach';
+  return null;
+}
+
+export type RealmPlantResult = { ok: true; state: GameState } | { ok: false; problem: RealmProblem };
+
+/** Plants one bag seed on a host block (ledger 'plant'). */
+export function plantRealmSeed(state: GameState, g: RealmGrid, host: RealmCell, seed: string, at: number, body: RealmBody | null): RealmPlantResult {
+  if (!isSeedId(seed)) return { ok: false, problem: 'unknown' };
+  if ((state.player.materials[seed] ?? 0) < 1) return { ok: false, problem: 'empty' };
+  const problem = realmPlantProblem(state.realm, g, host, seed, body, realmReachBonus(state.player));
+  if (problem) return { ok: false, problem };
+  const key = realmKey(host);
+  const paid = applyChange(state, { reason: 'plant', materials: { [seed]: -1 }, note: `${seed}@realm@${key}` }, at);
+  if (!paid) return { ok: false, problem: 'empty' };
+  const plant: Plant = { seed, plantedAt: at, readyAt: at + growMsScaled(seedGrowMs(seed), bonusesOf(state.player)) };
+  return { ok: true, state: { ...paid, realm: { ...state.realm, plants: { ...state.realm.plants, [key]: plant } } } };
+}
+
+/** A second seed on a young realm plant (farm.ts spliceSeed rules; ledger 'splice'). */
+export function spliceRealmSeed(state: GameState, host: RealmCell, seed: string, at: number, body: RealmBody | null): RealmPlantResult {
+  if (!isSeedId(seed)) return { ok: false, problem: 'unknown' };
+  const key = realmKey(host);
+  const plant = state.realm.plants[key];
+  if (!plant) return { ok: false, problem: 'no_plant' };
+  if (plant.with) return { ok: false, problem: 'already_spliced' };
+  if (isRipe(plant, at)) return { ok: false, problem: 'ripe' };
+  if ((state.player.materials[seed] ?? 0) < 1) return { ok: false, problem: 'empty' };
+  if (!recipeFor(plant.seed, seed)) return { ok: false, problem: 'nothing_happens' };
+  if (body && !inRealmReach(feetCell(body), host, realmReachBonus(state.player))) return { ok: false, problem: 'reach' };
+  const paid = applyChange(state, { reason: 'splice', materials: { [seed]: -1 }, note: `${plant.seed}+${seed}@realm@${key}` }, at);
+  if (!paid) return { ok: false, problem: 'empty' };
+  const spliced: Plant = { seed: plant.seed, with: seed, plantedAt: at, readyAt: at + spliceGrowMs(plant.seed, seed, bonusesOf(state.player)) };
+  return { ok: true, state: { ...paid, realm: { ...state.realm, plants: { ...state.realm.plants, [key]: spliced } } } };
+}
+
+export type RealmHarvestResult =
+  | { ok: false; problem: RealmProblem; leftMs?: number }
+  | { ok: true; state: GameState; roll: HarvestRoll; seed: SeedId };
+
+/**
+ * One punch at the plant on `host`: an unripe plant is left alone ('unripe' with the time left), a grown one is harvested exactly like a
+ * room plant (farm.ts harvestToState); with `ground` (default) the materials pop out on the host's top as realm drops.
+ */
+export function hitRealmPlant(state: GameState, host: RealmCell, at: number, lastHitAt: number, rng: Rng, body: RealmBody | null, ground = true): RealmHarvestResult {
+  const key = realmKey(host);
+  const plant = state.realm.plants[key];
+  if (!plant) return { ok: false, problem: 'no_plant' };
+  if (body && !inRealmReach(feetCell(body), host, realmReachBonus(state.player))) return { ok: false, problem: 'reach' };
+  if (!isRipe(plant, at)) return { ok: false, problem: 'unripe', leftMs: readyInMs(plant, at) };
+  if (at - lastHitAt < blockHitCooldownOf(bonusesOf(state.player))) return { ok: false, problem: 'cooldown' };
+  const roll = harvestPlant(plant, rng, state.player.unlockedClothing, bonusesOf(state.player));
+  const done = harvestToState(state, plant, roll, at, {
+    key: `realm@${key}`,
+    remove: (s) => {
+      const plants = { ...s.realm.plants };
+      delete plants[key];
+      return { ...s, realm: { ...s.realm, plants } };
+    },
+    ...(ground ? { pop: (s: GameState, materials: Parameters<typeof popRealmBreakDrops>[2], reason: Parameters<typeof popRealmBreakDrops>[3]) => popRealmBreakDrops(s, above(host), materials, reason, at) } : {}),
+  });
+  if (!done) return { ok: false, problem: 'no_plant' };
+  return { ok: true, state: done, roll, seed: plant.seed };
+}

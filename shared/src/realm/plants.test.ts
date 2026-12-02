@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest';
+import { BLOCK_HIT_COOLDOWN_MS } from '../config/blocks.ts';
+import { SEED_GROW_MS } from '../config/farm.ts';
+import { REALM_PLANT_CAP } from '../config/realm.ts';
+import { ledgerMaterials } from '../testState.ts';
+import { R_LAVA, setCell } from './grid.ts';
+import { placeRealmBlock } from './place.ts';
+import { hitRealmPlant, plantRealmSeed, realmPlantProblem, spliceRealmSeed } from './plants.ts';
+import { always, realmKit } from './testKit.ts';
+
+const up = [0, 1, 0] as const;
+const key = (c: { x: number; y: number; z: number }): string => `${c.x},${c.y},${c.z}`;
+
+describe('realm plants (S2)', () => {
+  it('a basic block seed on grass grows and multiplies: the harvest gives the block and the seed back (+1 extra on rng 0)', () => {
+    const { s, g, ground, body } = realmKit();
+    const p = plantRealmSeed(s, g, ground, 'dirt_seed', 1000, body);
+    if (!p.ok) throw new Error(p.problem);
+    expect(p.state.player.materials.dirt_seed).toBe(4);
+    expect(p.state.ledger.at(-1)).toMatchObject({ reason: 'plant', note: `dirt_seed@realm@${key(ground)}` });
+    const ready = p.state.realm.plants[key(ground)]!.readyAt;
+    expect(ready - 1000).toBe(SEED_GROW_MS.common);
+    // Unripe: left alone.
+    const early = hitRealmPlant(p.state, ground, 2000, 0, always(0), body, false);
+    expect(early).toEqual({ ok: false, problem: 'unripe', leftMs: ready - 2000 });
+    const h = hitRealmPlant(p.state, ground, ready, 0, always(0), body, false);
+    if (!h.ok) throw new Error(h.problem);
+    expect(h.state.player.materials.dirt_seed).toBe(6); // planted 1, got 2 back: it multiplies
+    expect(h.state.player.materials.dirt! - s.player.materials.dirt!).toBeGreaterThan(0);
+    expect(h.state.realm.plants[key(ground)]).toBeUndefined();
+    expect(h.state.ledger.at(-1)).toMatchObject({ reason: 'harvest', note: `dirt_seed@realm@${key(ground)}` });
+    expect(ledgerMaterials(h.state).dirt_seed).toBe(6);
+    expect(h.state.player.xp).toBeGreaterThan(s.player.xp);
+  });
+
+  it('a harvest with ground pops the items on the host top (level host.y + 1)', () => {
+    const { s, g, ground, body } = realmKit();
+    const p = plantRealmSeed(s, g, ground, 'dirt_seed', 1000, body);
+    if (!p.ok) throw new Error(p.problem);
+    const h = hitRealmPlant(p.state, ground, 1000 + SEED_GROW_MS.common, 0, always(0), body);
+    if (!h.ok) throw new Error(h.problem);
+    expect(h.state.player.materials.dirt_seed).toBe(4);
+    expect(h.state.realm.drops.length).toBeGreaterThan(0);
+    expect(h.state.realm.drops.every((d) => d.lvl === ground.y + 1 && d.from === 'harvest')).toBe(true);
+  });
+
+  it('food seeds need a soil host: grass yes, stone no', () => {
+    const { s, g, ground, body } = realmKit();
+    expect(realmPlantProblem(s.realm, g, ground, 'turnip_seed', body)).toBeNull();
+    const st = placeRealmBlock(s, g, { ...ground, n: up }, 'stone', 1, body);
+    if (!st.ok) throw new Error(st.problem);
+    expect(plantRealmSeed(st.state, g, st.cell, 'turnip_seed', 2, body)).toEqual({ ok: false, problem: 'needs_soil' });
+    expect(plantRealmSeed(st.state, g, st.cell, 'dirt_seed', 2, body).ok).toBe(true);
+  });
+
+  it('refuses: unknown, empty, outside, air, lava, bedrock, stairs, taken, the cap, reach', () => {
+    const { s, g, ground, body } = realmKit();
+    expect(plantRealmSeed(s, g, ground, 'nope', 1, body)).toEqual({ ok: false, problem: 'unknown' });
+    expect(plantRealmSeed(s, g, ground, 'stone_seed', 1, body)).toEqual({ ok: false, problem: 'empty' });
+    expect(realmPlantProblem(s.realm, g, { ...ground, x: g.x0 - 1 }, null, null)).toBe('outside');
+    expect(realmPlantProblem(s.realm, g, { ...ground, y: ground.y + 1 }, null, null)).toBe('no_block');
+    expect(realmPlantProblem(s.realm, g, { ...ground, y: 0 }, null, null)).toBe('no_soil');
+    expect(realmPlantProblem(s.realm, g, { ...ground, y: ground.y - 1 }, null, null)).toBe('taken'); // a block above it
+    const stairs = placeRealmBlock(s, g, { ...ground, n: up }, 'oak_stairs', 1, body);
+    if (!stairs.ok) throw new Error(stairs.problem);
+    expect(realmPlantProblem(stairs.state.realm, g, stairs.cell, null, null)).toBe('stairs');
+    const other = { x: ground.x - 2, y: ground.y, z: ground.z };
+    setCell(g, other.x, other.y, other.z, R_LAVA);
+    expect(realmPlantProblem(s.realm, g, other, null, null)).toBe('no_block');
+    const near = { x: ground.x, y: ground.y, z: ground.z + 1 };
+    const planted = plantRealmSeed(s, g, near, 'dirt_seed', 1, body);
+    if (!planted.ok) throw new Error(planted.problem);
+    expect(realmPlantProblem(planted.state.realm, g, near, null, null)).toBe('taken');
+    const full = Object.fromEntries(Array.from({ length: REALM_PLANT_CAP }, (_, i) => [`${i},99,0`, { seed: 'dirt_seed' as const, plantedAt: 0, readyAt: 1 }]));
+    expect(realmPlantProblem({ plants: full }, g, { x: ground.x, y: ground.y, z: ground.z - 1 }, null, null)).toBe('too_many_plants');
+    expect(realmPlantProblem(s.realm, g, { x: ground.x + 4, y: ground.y, z: ground.z }, null, body)).toBe('reach');
+  });
+
+  it('splicing: the same seed twice is "nothing happens" and takes nothing; no plant, ripe', () => {
+    const { s, g, ground, body } = realmKit();
+    expect(spliceRealmSeed(s, ground, 'dirt_seed', 1, body)).toEqual({ ok: false, problem: 'no_plant' });
+    const p = plantRealmSeed(s, g, ground, 'dirt_seed', 1000, body);
+    if (!p.ok) throw new Error(p.problem);
+    expect(spliceRealmSeed(p.state, ground, 'dirt_seed', 1001, body)).toEqual({ ok: false, problem: 'nothing_happens' });
+    expect(spliceRealmSeed(p.state, ground, 'turnip_seed', 1000 + SEED_GROW_MS.common, body)).toEqual({ ok: false, problem: 'ripe' });
+    const sp = spliceRealmSeed(p.state, ground, 'turnip_seed', 1001, body);
+    if (sp.ok) {
+      expect(sp.state.realm.plants[key(ground)]!.with).toBe('turnip_seed');
+      expect(sp.state.ledger.at(-1)?.reason).toBe('splice');
+    } else expect(sp.problem).toBe('nothing_happens');
+  });
+
+  it('the harvest respects the punch cooldown', () => {
+    const { s, g, ground, body } = realmKit();
+    const p = plantRealmSeed(s, g, ground, 'dirt_seed', 1000, body);
+    if (!p.ok) throw new Error(p.problem);
+    const at = 1000 + SEED_GROW_MS.common;
+    expect(hitRealmPlant(p.state, ground, at, at - BLOCK_HIT_COOLDOWN_MS + 1, always(0), body)).toEqual({ ok: false, problem: 'cooldown' });
+  });
+});

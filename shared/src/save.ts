@@ -23,6 +23,7 @@ import { migrateSkillsV2 } from './skills.ts';
 import { addFoodStash } from './stashMigration.ts';
 import { backfillRenown } from './renown.ts';
 import { hasHomeRooms, repairState } from './saveRepair.ts';
+import { newRealm, realmSeedFrom } from './realm/state.ts';
 import type { LedgerReason, LootRef, Player } from './types.ts';
 import type { GameState } from './gameState.ts';
 
@@ -414,6 +415,14 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
     if (!isObject(state) || !isObject(state.tavern)) return state;
     return { ...state, tavern: { ...state.tavern, claw: { tokens: 0, freeDay: '', freeUsed: 0, pile: null } } };
   },
+  // 51 -> 52 (REALM S2, docs/PLAN-REALM-B1.md 1): every save gets its block realm: the seeded start land (seed = a pure hash of the player's
+  // id and name, no rng), nothing changed, no plants, cracks or drops, no spawn yet (findSpawn on the first entry). Rooms, bag, wallet untouched.
+  51: (state) => {
+    if (!isObject(state) || !isObject(state.player)) return state;
+    const id = typeof state.player.id === 'number' ? state.player.id : 0;
+    const name = typeof state.player.name === 'string' ? state.player.name : '';
+    return { ...state, realm: newRealm(realmSeedFrom(id, name)) };
+  },
   // 45 -> 46 (ROOM DROPS, owner 30 Nov): rooms keep ground items (Room.drops, roomDrops.ts). Every room starts with none.
   45: (state) => {
     if (!isObject(state) || !Array.isArray(state.rooms)) return state;
@@ -662,6 +671,8 @@ export function isGameState(x: unknown): x is GameState {
   if (!isObject(x.lakeside) || !isInt(x.lakeside.roomId) || !Array.isArray(x.lakeside.trees) || !isInt(p.lakesideRoomId) || !isObject(p.biggest)) return false;
   const t = x.tavern;
   if (!isObject(t) || !isInt(t.roomId) || !isObject(t.menu) || !Array.isArray(t.guests) || !Array.isArray(t.mess) || !Array.isArray(t.brews) || !Array.isArray(t.cooks) || !Array.isArray(t.taps) || !Array.isArray(t.casks) || !Array.isArray(t.serveQueue) || !isInt(t.nextGuestId)) return false;
+  const realm = x.realm;
+  if (!isObject(realm) || !isInt(realm.seed) || !Array.isArray(realm.palette) || !isObject(realm.chunks) || !isObject(realm.plants) || !Array.isArray(realm.drops)) return false;
   if (x.run !== null && !(isObject(x.run) && isObject(x.run.map) && isObject(x.run.player) && Array.isArray(x.run.enemies))) return false;
   return isInt(x.nextUid) && Array.isArray(x.ledger);
 }

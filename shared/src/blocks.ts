@@ -230,12 +230,12 @@ export function stackFull(stack: readonly BlockCell[]): boolean {
 }
 
 /** Hits a block has taken now: a block that was left alone for BLOCK_HEAL_MS has healed. */
-export function hitsNow(cell: BlockCell, at: number): number {
+export function hitsNow(cell: Pick<BlockCell, 'hits' | 'hitAt'>, at: number): number {
   return at - cell.hitAt > BLOCK_HEAL_MS ? 0 : cell.hits;
 }
 
 /** The crack picture of a block: 0 (whole) to BLOCK_CRACK_STAGES - 1 (about to break). Rendering only. */
-export function crackStage(cell: BlockCell, hardness: number, at: number): number {
+export function crackStage(cell: Pick<BlockCell, 'hits' | 'hitAt'>, hardness: number, at: number): number {
   return Math.min(BLOCK_CRACK_STAGES - 1, Math.floor((hitsNow(cell, at) * BLOCK_CRACK_STAGES) / hardness));
 }
 

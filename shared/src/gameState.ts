@@ -8,6 +8,7 @@ import type { FurnitureItem, LedgerEntry, Player } from './types.ts';
 import type { DungeonRun } from './dungeon/run.ts';
 import type { LakesideState } from './woodcut.ts';
 import type { TavernState } from './tavern.ts';
+import type { RealmState } from './realm/state.ts';
 
 export interface GameState {
   player: Player;
@@ -36,6 +37,8 @@ export interface GameState {
   lakeside: LakesideState;
   /** The tavern (step 9t, tavern.ts): the menu, guests, coins and dishes on the tables, brews. It is the shop room. */
   tavern: TavernState;
+  /** REALM S2 (SAVE 52, docs/PLAN-REALM-B1.md): the player's block realm (terrain diff, plants, cracks, drops, spawn). */
+  realm: RealmState;
 }
 
 /** One chat message (not saved). */

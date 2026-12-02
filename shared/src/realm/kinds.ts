@@ -1,0 +1,38 @@
+// REALM KINDS (B1 S2): what a palette kind is in the block rules. Terrain kinds keep their origin ("t:dirt", "t:stone", "grass"), so a
+// later terrain gem source can never pay for placed blocks; placed blocks are "<id>" and stairs "<id>@<0-3>". Breaking terrain dirt and
+// putting it back stores "dirt". bedrock, lava and air are no blocks.
+import { getBlockType, isBlockId } from '../blockTypes.ts';
+import { REALM_QUICK_DIV } from '../config/realm.ts';
+import { stairFacing } from '../stairs.ts';
+
+/** The blocks.json id a kind breaks as (terrain dirt and grass = dirt, terrain stone = stone, a stair = its block), or null (air, bedrock, lava, unknown). */
+export function realmBlockId(kind: string): string | null {
+  if (kind === 'grass') return 'dirt';
+  const id = kind.startsWith('t:') ? kind.slice(2) : kind.split('@')[0]!;
+  return isBlockId(id) ? id : null;
+}
+
+/** True for the seeded base kinds (they never pay gems in B1). */
+export const isTerrainKind = (kind: string): boolean => kind.startsWith('t:') || kind === 'grass';
+
+/** True for a placed stairs kind (no flat top: nothing goes on it). */
+export const isStairKind = (kind: string): boolean => kind.includes('@');
+
+/** The kind a placed block is stored as: "<id>", a stairs block "<id>@<facing 0-3>". */
+export function placedKind(blockId: string, facing?: number): string {
+  return getBlockType(blockId).shape === 'stairs' ? `${blockId}@${stairFacing(facing)}` : blockId;
+}
+
+/** Hits to break a kind: its block's hardness, with QUICK BREAK ceil(hardness / REALM_QUICK_DIV). Null when it never breaks. */
+export function realmHardness(kind: string, quick = false): number | null {
+  const id = realmBlockId(kind);
+  if (!id) return null;
+  const h = getBlockType(id).hardness;
+  return quick ? Math.max(1, Math.ceil(h / REALM_QUICK_DIV)) : h;
+}
+
+/** True when food crops grow on this kind (blocks.json soilHost: dirt, rich soil; grass counts as dirt). */
+export function realmSoilHost(kind: string): boolean {
+  const id = realmBlockId(kind);
+  return id !== null && getBlockType(id).soilHost === true;
+}

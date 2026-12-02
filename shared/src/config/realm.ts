@@ -40,3 +40,13 @@ export const REALM_LEDGE_PUSH = 0.4;
 export const REALM_LEDGE_SOFT_DROP = 1;
 /** AUTO-HOP PAUSE: the client sets moveStep's noHop for this long after a place (no hopping onto the block just put down). */
 export const REALM_HOP_PAUSE_MS = 300;
+/** S2: plants in one realm at most (decision c). */
+export const REALM_PLANT_CAP = 120;
+/** S2: a realm drop is picked up only by a body standing within this many levels of the drop's level. */
+export const REALM_DROP_LEVELS = 2;
+/** S2: QUICK BREAK (a setting, never paid): a block takes ceil(hardness / REALM_QUICK_DIV) hits. */
+export const REALM_QUICK_DIV = 2;
+/** S2: the stand check of realmStand: a body may move at most REALM_MOVE_SPEED * dt + this many blocks between two reports. */
+export const REALM_STAND_SLACK = 1;
+/** S2: terrain (the seeded base) pays no gems in B1 (decision e); a later terrain gem source changes this number and the realmStartYield gate. */
+export const REALM_TERRAIN_GEMS = 0;

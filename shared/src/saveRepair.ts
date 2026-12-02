@@ -6,6 +6,10 @@
 import { isBlockId } from './blockTypes.ts';
 import { FURNITURE_TYPES } from './furniture.ts';
 import { isSeedId } from './materials.ts';
+import { REALM_CHUNK, REALM_H } from './config/realm.ts';
+import { decodeChunk, REALM_CHUNKS_PER_SIDE } from './realm/codec.ts';
+import { REALM_BASE_PALETTE } from './realm/grid.ts';
+import { newRealm, realmSeedFrom } from './realm/state.ts';
 
 type Obj = Record<string, unknown>;
 const isObj = (x: unknown): x is Obj => typeof x === 'object' && x !== null && !Array.isArray(x);
@@ -50,6 +54,12 @@ export function repairState(state: unknown, layers: boolean): { state: unknown; 
     const rooms = keep(next.rooms, isObj) as Obj[];
     next.rooms = layers ? rooms.map((r) => repairLayers(r, (n) => (dropped += n))) : rooms;
   }
+  // REALM S2: only in the current shape (the realm exists from SAVE 52 on).
+  if (layers) {
+    const realm = repairRealm(next.realm, next.player);
+    if (realm.dropped > 0 || realm.realm !== next.realm) next.realm = realm.realm;
+    dropped += realm.dropped;
+  }
   return { state: next, dropped };
 }
 
@@ -79,6 +89,56 @@ function repairLayers(room: Obj, count: (n: number) => void): Obj {
     out.drops = drops;
   }
   return out;
+}
+
+/**
+ * REALM S2: a realm that cannot be read (wrong shape, a chunk the codec refuses, a palette that does not start with the base kinds) is
+ * reset to a fresh one with the same seed (counted as 1 dropped); unknown plants and non-object drops are dropped one by one. A missing
+ * realm (a damaged file) gets a fresh one from the player's id and name, also counted.
+ */
+function repairRealm(realm: unknown, player: unknown): { realm: unknown; dropped: number } {
+  const p = isObj(player) ? player : {};
+  const fresh = (seed: number): unknown => newRealm(seed);
+  if (!isObj(realm)) return { realm: fresh(realmSeedFrom(typeof p.id === 'number' ? p.id : 0, typeof p.name === 'string' ? p.name : '')), dropped: 1 };
+  const seed = typeof realm.seed === 'number' && Number.isInteger(realm.seed) ? realm.seed >>> 0 : realmSeedFrom(typeof p.id === 'number' ? p.id : 0, typeof p.name === 'string' ? p.name : '');
+  try {
+    const palette = realm.palette;
+    const ok =
+      typeof realm.gen === 'number' &&
+      typeof realm.size === 'number' &&
+      Array.isArray(palette) &&
+      palette.length <= 256 &&
+      palette.every((k) => typeof k === 'string') &&
+      REALM_BASE_PALETTE.every((k, i) => palette[i] === k) &&
+      isObj(realm.chunks) &&
+      Object.values(realm.chunks).every((c) => typeof c === 'string') &&
+      isObj(realm.cracks) &&
+      (realm.spawn === null || isObj(realm.spawn));
+    if (!ok || realm.seed !== seed) return { realm: fresh(seed), dropped: 1 };
+    // Each saved chunk must decode (the codec throws on damage); the base does not matter for that, so no terrain is generated here.
+    const blank = new Uint8Array(REALM_CHUNK * REALM_H * REALM_CHUNK);
+    for (const [key, diff] of Object.entries(realm.chunks as Record<string, string>)) {
+      const [cx, cz] = key.split(',').map(Number) as [number, number];
+      if (!Number.isInteger(cx) || !Number.isInteger(cz) || cx < 0 || cz < 0 || cx >= REALM_CHUNKS_PER_SIDE || cz >= REALM_CHUNKS_PER_SIDE) throw new Error('bad chunk key');
+      decodeChunk(diff, blank, palette.length);
+    }
+  } catch {
+    return { realm: fresh(seed), dropped: 1 };
+  }
+  let dropped = 0;
+  const out: Obj = { ...realm };
+  const plants: Obj = {};
+  for (const [key, pl] of Object.entries(isObj(realm.plants) ? realm.plants : {})) {
+    if (isObj(pl) && typeof pl.seed === 'string' && isSeedId(pl.seed)) plants[key] = pl;
+    else dropped++;
+  }
+  if (!isObj(realm.plants)) dropped++;
+  out.plants = plants;
+  const list = Array.isArray(realm.drops) ? realm.drops : [];
+  const drops = list.filter(isObj);
+  dropped += list.length - drops.length + (Array.isArray(realm.drops) ? 0 : 1);
+  out.drops = drops;
+  return dropped > 0 ? { realm: out, dropped } : { realm, dropped: 0 };
 }
 
 /** True when the rooms the game cannot run without are in the save (hotel, tavern). */

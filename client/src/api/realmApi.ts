@@ -1,0 +1,204 @@
+// LocalGameAPI helpers: THE BLOCK REALM (B1 S2, docs/PLAN-REALM-B1.md 3; the blocksFarmApi pattern). The class keeps the decoded grid as a
+// cache (realmGrid, re-decoded when the saved realm's chunks object changes: a load, an import, a new game) and the avatar's body
+// (realmBody, session only). The punch cooldown (lastBlockHitAt) is shared with the rooms. A 'reach' answer walks toward a stand cell in reach.
+
+import {
+  REALM_MAX_DROP,
+  REALM_MOVE_SPEED,
+  REALM_STAND_SLACK,
+  ROOM_DROPS_ENABLED,
+  changedChunks,
+  decodeRealm,
+  findRealmPath,
+  findSpawn,
+  fits,
+  gainsSince,
+  hitRealmBlock,
+  hitRealmPlant,
+  inRealmReach,
+  inside,
+  placeCellOf,
+  placeRealmBlock,
+  plantRealmSeed,
+  realmKey,
+  realmReachBonus,
+  settle,
+  spliceRealmSeed,
+  standCell,
+  stepRealmDrops,
+  type Face,
+  type GameState,
+  type RealmBody,
+  type RealmCell,
+  type RealmDropsView,
+  type RealmGrid,
+  type RealmResult,
+  type RealmView,
+  type SeedId,
+} from '@pixel-hotel/shared';
+import type { LocalGameAPI } from './localGameAPI.ts';
+
+const sameCell = (a: RealmCell, b: RealmCell): boolean => a.x === b.x && a.y === b.y && a.z === b.z;
+const middle = (c: RealmCell): RealmBody => ({ x: c.x + 0.5, y: c.y, z: c.z + 0.5 });
+
+export const realmApi = {
+  /** The decoded grid of the saved realm (decoded again only when its chunks changed outside the realm rules). */
+  grid(h: LocalGameAPI): RealmGrid {
+    if (!h.realmGrid || h.realmGridChunks !== h.state.realm.chunks) {
+      h.realmGrid = decodeRealm(h.state.realm);
+      h.realmGridChunks = h.state.realm.chunks;
+    }
+    return h.realmGrid;
+  },
+
+  /** The avatar's body: where it stands now, else on the spawn (worked out, not saved, when the realm was never entered). */
+  body(h: LocalGameAPI): RealmBody {
+    if (h.realmBody) return h.realmBody;
+    const g = realmApi.grid(h);
+    return middle(h.state.realm.spawn ?? findSpawn(g));
+  },
+
+  view(h: LocalGameAPI): RealmView {
+    return { realm: h.state.realm, body: realmApi.body(h), at: h.now() };
+  },
+
+  async getRealm(h: LocalGameAPI): Promise<RealmView> {
+    return realmApi.view(h);
+  },
+
+  async enterRealm(h: LocalGameAPI): Promise<RealmView | null> {
+    if (h.state.run !== null) return null;
+    const g = realmApi.grid(h);
+    let spawn = h.state.realm.spawn;
+    if (!spawn) {
+      spawn = findSpawn(g);
+      h.commit({ ...h.state, realm: { ...h.state.realm, spawn } });
+    }
+    h.inRealm = true;
+    h.realmBody = settle(g, middle(spawn));
+    h.realmStandAt = h.now();
+    return realmApi.view(h);
+  },
+
+  async leaveRealm(h: LocalGameAPI): Promise<boolean> {
+    const was = h.inRealm;
+    h.inRealm = false;
+    return was;
+  },
+
+  async realmStand(h: LocalGameAPI, b: RealmBody): Promise<RealmBody> {
+    const cur = realmApi.body(h);
+    if (!h.inRealm || ![b.x, b.y, b.z].every(Number.isFinite) || !Number.isInteger(b.y)) return cur;
+    const g = realmApi.grid(h);
+    const next = settle(g, b);
+    const now = h.now();
+    const maxD = (REALM_MOVE_SPEED * Math.max(0, now - h.realmStandAt)) / 1000 + REALM_STAND_SLACK;
+    const ok =
+      inside(g, Math.floor(next.x), Math.max(0, next.y), Math.floor(next.z)) &&
+      fits(g, next.x, next.z, next.y) &&
+      Math.hypot(next.x - cur.x, next.z - cur.z) <= maxD &&
+      Math.abs(next.y - cur.y) <= maxD + REALM_MAX_DROP;
+    if (!ok) return cur;
+    h.realmBody = next;
+    h.realmStandAt = now;
+    return next;
+  },
+
+  async realmWalk(h: LocalGameAPI, to: RealmCell): Promise<{ path: RealmCell[]; reached: boolean } | null> {
+    if (!h.inRealm) return null;
+    const g = realmApi.grid(h);
+    const from = standCell(g, realmApi.body(h));
+    const res = findRealmPath(g, from, (c) => sameCell(c, to), to);
+    if (res.path.length === 0) return null;
+    realmApi.arrive(h, res.path);
+    return res;
+  },
+
+  /** The body is at the end of a walk path (local play trusts the client's walk; the stick reports go on from there). */
+  arrive(h: LocalGameAPI, path: readonly RealmCell[]): void {
+    h.realmBody = middle(path[path.length - 1]!);
+    h.realmStandAt = h.now();
+  },
+
+  /** Out of reach: walk to the nearest stand cell from which `target` is in reach (not into its column). */
+  walkCloser(h: LocalGameAPI, target: RealmCell): RealmResult {
+    const g = realmApi.grid(h);
+    const bonus = realmReachBonus(h.state.player);
+    const from = standCell(g, realmApi.body(h));
+    const res = findRealmPath(g, from, (c) => inRealmReach(c, target, bonus) && !(c.x === target.x && c.z === target.z), target);
+    if (!res.reached || res.path.length === 0) return { kind: 'refused', problem: 'reach' };
+    realmApi.arrive(h, res.path);
+    return { kind: 'walk', path: res.path };
+  },
+
+  /** Saves a realm change; the grid cache stays (the rules wrote into it). */
+  commitRealm(h: LocalGameAPI, next: GameState): void {
+    h.commit(next);
+    h.realmGridChunks = h.state.realm.chunks;
+  },
+
+  ground(h: LocalGameAPI): boolean {
+    return h.roomDrops ?? ROOM_DROPS_ENABLED;
+  },
+
+  async realmPlace(h: LocalGameAPI, face: Face, blockId: string, facing?: number): Promise<RealmResult> {
+    if (!h.inRealm) return { kind: 'refused', problem: 'outside' };
+    const g = realmApi.grid(h);
+    const res = placeRealmBlock(h.state, g, face, blockId, h.now(), realmApi.body(h), facing);
+    if (!res.ok) return res.problem === 'reach' ? realmApi.walkCloser(h, placeCellOf(face)) : { kind: 'refused', problem: res.problem };
+    const gains = gainsSince(h.state, res.state);
+    realmApi.commitRealm(h, res.state);
+    return { kind: 'placed', cell: res.cell, changed: changedChunks(res.cell), gains };
+  },
+
+  async realmHit(h: LocalGameAPI, cell: RealmCell, quick = false): Promise<RealmResult> {
+    if (!h.inRealm) return { kind: 'refused', problem: 'outside' };
+    const now = h.now();
+    const body = realmApi.body(h);
+    if (h.state.realm.plants[realmKey(cell)]) {
+      const res = hitRealmPlant(h.state, cell, now, h.lastBlockHitAt, h.rng, body, realmApi.ground(h));
+      if (!res.ok) {
+        if (res.problem === 'reach') return realmApi.walkCloser(h, cell);
+        if (res.problem === 'unripe') return { kind: 'unripe', cell, leftMs: res.leftMs ?? 0 };
+        return { kind: 'refused', problem: res.problem };
+      }
+      h.lastBlockHitAt = now;
+      const gains = gainsSince(h.state, res.state);
+      const clothing = res.state.player.unlockedClothing.find((id) => !h.state.player.unlockedClothing.includes(id));
+      const recipe = res.state.player.splicesFound.find((k) => !h.state.player.splicesFound.includes(k));
+      realmApi.commitRealm(h, res.state);
+      return { kind: 'harvested', cell, changed: changedChunks(cell), gains, ...(clothing ? { clothing } : {}), ...(recipe ? { recipe } : {}) };
+    }
+    const g = realmApi.grid(h);
+    const res = hitRealmBlock(h.state, g, cell, now, h.lastBlockHitAt, h.rng, body, { quick, ground: realmApi.ground(h) });
+    if (!res.ok) return res.problem === 'reach' ? realmApi.walkCloser(h, cell) : { kind: 'refused', problem: res.problem };
+    h.lastBlockHitAt = now;
+    const gains = gainsSince(h.state, res.state);
+    realmApi.commitRealm(h, res.state);
+    if (res.kind === 'cracked') return { kind: 'cracked', cell, hits: res.hits, hardness: res.hardness, changed: changedChunks(cell), gains };
+    return { kind: 'broken', cell, changed: changedChunks(cell), gains };
+  },
+
+  async realmPlant(h: LocalGameAPI, host: RealmCell, seed: SeedId): Promise<RealmResult> {
+    if (!h.inRealm) return { kind: 'refused', problem: 'outside' };
+    const body = realmApi.body(h);
+    const splice = h.state.realm.plants[realmKey(host)] !== undefined;
+    const res = splice ? spliceRealmSeed(h.state, host, seed, h.now(), body) : plantRealmSeed(h.state, realmApi.grid(h), host, seed, h.now(), body);
+    if (!res.ok) return res.problem === 'reach' ? realmApi.walkCloser(h, host) : { kind: 'refused', problem: res.problem };
+    const gains = gainsSince(h.state, res.state);
+    realmApi.commitRealm(h, res.state);
+    return { kind: splice ? 'spliced' : 'planted', cell: host, changed: changedChunks(host), gains };
+  },
+
+  /** One step of the realm's drops (dtMs clamped to 0..1000). Saved only when something went in the bag or turned full. */
+  async realmDropsStep(h: LocalGameAPI, dtMs: number): Promise<RealmDropsView> {
+    const now = h.now();
+    const dt = Number.isFinite(dtMs) ? Math.max(0, Math.min(1000, dtMs)) : 0;
+    const before = h.state;
+    const r = stepRealmDrops(before, realmApi.body(h), dt, now, { pickup: h.pickupFilter });
+    if (r.picked.length > 0 || r.banked.length > 0 || r.full.length > 0) h.commit(r.state);
+    else h.state = r.state;
+    const gains = r.picked.length > 0 || r.banked.length > 0 ? gainsSince(before, h.state) : [];
+    return { drops: [...h.state.realm.drops], picked: r.picked, gains, bagFull: r.full.length > 0, banked: r.banked };
+  },
+};

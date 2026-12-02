@@ -1,0 +1,74 @@
+// REALM PUNCH (B1 S2, docs/PLAN-REALM-B1.md 2): one punch at a realm block. A break takes the block's hardness in hits
+// (blockHitCooldownOf apart; QUICK BREAK = ceil(hardness / 2), a setting, never paid); the hits live in RealmState.cracks and heal after
+// BLOCK_HEAL_MS like a room BlockCell. The last hit rolls blockDrops by the block it breaks as (terrain dirt and grass = dirt) and writes a
+// 'block_break' entry (note "<kind>@realm@x,y,z"; quests count it as today); no gems for terrain (REALM_TERRAIN_GEMS 0) nor placed blocks
+// (K2). With `ground` the materials pop out as realm drops. bedrock, lava and the bottom layer never break; a plant's host waits for the harvest.
+import { BLOCK_HEAL_MS } from '../config/blocks.ts';
+import { REALM_TERRAIN_GEMS } from '../config/realm.ts';
+import { blockDrops, hitsNow, type BlockDrops } from '../blocks.ts';
+import { getBlockType } from '../blockTypes.ts';
+import type { GameState } from '../gameState.ts';
+import { applyChange } from '../ledger.ts';
+import { blockHitCooldownOf, bonusesOf } from '../skillRules.ts';
+import type { Rng } from '../types.ts';
+import { breakable, kindOf, type RealmCell, type RealmGrid } from './grid.ts';
+import { isTerrainKind, realmBlockId, realmHardness } from './kinds.ts';
+import { popRealmBreakDrops } from './drops.ts';
+import { realmReachBonus, writeRealmCell, type RealmProblem } from './place.ts';
+import { inRealmReach } from './reach.ts';
+import { realmKey, type RealmCrack, type RealmState } from './state.ts';
+import { feetCell } from './target.ts';
+import type { RealmBody } from './walk.ts';
+
+export interface RealmHitOpts {
+  /** QUICK BREAK (a setting): half the hits. */
+  quick?: boolean;
+  /** REALM DROPS: the materials pop out on the ground (default true); false = straight into the bag. */
+  ground?: boolean;
+}
+
+export type RealmHitResult =
+  | { ok: false; problem: RealmProblem }
+  | { ok: true; kind: 'cracked'; state: GameState; cell: RealmCell; hits: number; hardness: number }
+  | { ok: true; kind: 'broken'; state: GameState; cell: RealmCell; block: string; drops: BlockDrops };
+
+/** The cracks still worth keeping at `at` (a crack left alone for BLOCK_HEAL_MS has healed). */
+export function pruneCracks(cracks: Record<string, RealmCrack>, at: number): Record<string, RealmCrack> {
+  const out: Record<string, RealmCrack> = {};
+  for (const [k, c] of Object.entries(cracks)) if (at - c.hitAt <= BLOCK_HEAL_MS) out[k] = c;
+  return out;
+}
+
+/** Hits a realm block has now (0 when healed or never hit). */
+export function realmHitsNow(realm: Pick<RealmState, 'cracks'>, cell: RealmCell, at: number): number {
+  const c = realm.cracks[realmKey(cell)];
+  return c ? hitsNow(c, at) : 0;
+}
+
+/** One punch at the block in `cell`. `body` null = no reach check. `lastHitAt` = the last punch (rooms and realm share it). */
+export function hitRealmBlock(state: GameState, g: RealmGrid, cell: RealmCell, at: number, lastHitAt: number, rng: Rng, body: RealmBody | null, opts: RealmHitOpts = {}): RealmHitResult {
+  if (!breakable(g, cell.x, cell.y, cell.z)) return { ok: false, problem: 'no_block' };
+  const kind = kindOf(g, cell.x, cell.y, cell.z);
+  const blockId = realmBlockId(kind);
+  const hardness = realmHardness(kind, opts.quick === true);
+  if (!blockId || hardness === null) return { ok: false, problem: 'no_block' };
+  const key = realmKey(cell);
+  if (state.realm.plants[key]) return { ok: false, problem: 'planted' };
+  if (body && !inRealmReach(feetCell(body), cell, realmReachBonus(state.player))) return { ok: false, problem: 'reach' };
+  if (at - lastHitAt < blockHitCooldownOf(bonusesOf(state.player))) return { ok: false, problem: 'cooldown' };
+  const hits = realmHitsNow(state.realm, cell, at) + 1;
+  const cracks = pruneCracks(state.realm.cracks, at);
+  if (hits < hardness) {
+    return { ok: true, kind: 'cracked', state: { ...state, realm: { ...state.realm, cracks: { ...cracks, [key]: { hits, hitAt: at } } } }, cell, hits, hardness };
+  }
+  const rolled = blockDrops(getBlockType(blockId), rng);
+  const gems = isTerrainKind(kind) ? REALM_TERRAIN_GEMS : 0; // K2: placed blocks never pay; terrain pays nothing in B1 (decision e)
+  const drops: BlockDrops = { materials: rolled.materials, gems };
+  const ground = opts.ground !== false;
+  const inBag = !ground && Object.keys(drops.materials).length > 0;
+  const paid = applyChange(state, { reason: 'block_break', ...(inBag ? { materials: drops.materials } : {}), ...(gems > 0 ? { gems } : {}), note: `${kind}@realm@${key}` }, at);
+  if (!paid) return { ok: false, problem: 'no_block' };
+  const realm = writeRealmCell({ ...state.realm, cracks }, g, cell, 'air');
+  const broken: GameState = { ...paid, realm };
+  return { ok: true, kind: 'broken', state: ground ? popRealmBreakDrops(broken, cell, drops.materials, 'block_break', at) : broken, cell, block: blockId, drops };
+}
