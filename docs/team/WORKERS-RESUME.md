@@ -2,6 +2,7 @@
 Updated 30 Nov 2026 (account 1).
 
 RULE: the game is 3D (docs/PLAN-3D.md). At startup relaunch only what is listed under RUNNING, after checking /myoffice that it is not still running; tell it to continue from the files in the tree. ONLY ONE tester / browser-heavy worker; coders, artists and other workers are not limited (owner 30 Nov). Sonnet by default, Opus only when needed. One coder at a time on shared/ and game/ logic.
+MODELS (owner 2 Dec, Max): all models, as many workers as needed, ONE tester; haiku for mechanical, sonnet default, opus for shared/risky, fable only for big design. Running 2 Dec (sonnet): ui TESTER 2 DEC bugs 1-8+11, coder Q8 stick port; both leave changes uncommitted in the tree for the manager to check + commit.
 UPDATE RULE: when you start or finish a worker, edit this file in the same turn.
 
 ## RUNNING

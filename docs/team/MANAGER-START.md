@@ -34,7 +34,7 @@ The 3D game is LIVE at pocketbarrel.com (the 2D game is frozen, at /team-2d.html
 - Game name PocketBarrel.
 
 ## How to work
-- Worker models: sonnet or opus (opus for design-heavy, risky or shared/game work). No cap on coders, artists and other workers (owner 30 Nov); only ONE tester / browser-heavy one, ONE browser tab (the PC lags). Sonnet by default, Opus only when needed. Separate file ownership; ONE coder at a time on shared/ and game/ logic.
+- Worker models (owner 1-2 Dec, Claude MAX, memory max-account-plan + cheap-models-first): ALL models allowed (haiku, sonnet, opus, fable) and as many workers as needed (5-12 in parallel is fine); only ONE tester / browser-heavy worker, ONE browser tab. Do not waste big models: haiku for mechanical work (docs, data, searches), sonnet by default, opus for shared/ rules, save migrations, risky refactors, fable only for big design/creative specs and hard planning. Separate file ownership; up to TWO shared/ coders if files do not overlap (SAVE bumps one at a time). State the model in WORKERS-RESUME.
 - Template and lessons: docs/WORKER-TEMPLATE.md. Each prompt: objective, files owned, gates (npm run check, read the exit code), what NOT to do, report with HOOKS NEEDED / OPEN / NOT SEEN.
 - After each batch: npm run check yourself, commit (git -c user.name=Claude -c user.email=noreply@anthropic.com, message ends with Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>), push and deploy as above, check the site answers 200. Add to docs/NEWS.md and rewrite the top of docs/STATUS.md.
 - At about 90 percent of the usage window, or when the owner switches accounts: wrap up cleanly (finish or stop workers, check, commit, STATUS and WORKERS-RESUME current), then only small tasks.

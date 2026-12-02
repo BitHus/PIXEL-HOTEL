@@ -27,3 +27,6 @@
 - Game studio style gates (design -> implement -> review -> done): our npm run check + tester spec per bug is the gate; add a pixel-critic gate for art.
 - Aseprite MCP servers exist with art-QA sweeps and screenshot loops; our plugin already has validate, look and pixel-critic: no new install needed.
 - Genre lessons: a tavern sim needs a relaxed mode (no pressure), narrative events (rumours board, regulars) and a visible money feedback loop; core systems must be tuned until fun.
+
+## Models and worker count (owner 1-2 Dec, Claude Max)
+All models allowed, as many workers as needed, but ONE tester / browser-heavy worker. Cheapest model that can do the job: haiku (docs, data, searches), sonnet (default coder/ui/artist), opus (shared/ rules, save migrations, risky refactors), fable (big design and creative specs only). Say the model in WORKERS-RESUME.
