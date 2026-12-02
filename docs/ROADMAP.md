@@ -31,13 +31,13 @@ New research: file it HERE (merge into an existing line when it is the same idea
 - [x] 1.3 SAVE FILE IN THE 3D MENU (FA3): export / import. S. three. (three/core/saveFile3d.ts)
 - [x] 1.4 NO SILENT BLACK SCREEN (CP12): context-loss card. S. three. (three/core/contextLoss3d.ts)
 - [x] 1.5 AVATAR MEMORY BOUNDED (CP2, Q38): LRU of 32 looks + dispose. S-M. three. (refLru.ts, NEWS 2 Dec CODE HEALTH 4+5)
-- [ ] 1.6 DISPOSE THE REST (CP3): markers, poofs, drops, InstancedMesh, farm grass texture. S. three. Q no.
+- [x] 1.6 DISPOSE THE REST (CP3): markers, poofs, drops, InstancedMesh, farm grass texture. S. three. Q no.
 - [x] 1.7 MEASURE FIRST (CP13): debug stats overlay; one run on the owner's S24 still wanted. S. three. (three/core/debugStats3d.ts)
 - [x] 1.8 DO NOT WAIT FOR body.glb (CP6). S. three. (core/boot.ts loads it only when BLOCKY_CHARACTERS is off)
-- [ ] 1.9a RUN 3D-5 #3 walk ring + arrow on the sill or a tree. S. three. Q no.
+- [x] 1.9a RUN 3D-5 #3 walk ring + arrow on the sill or a tree. S. three. Q no.
 - [ ] 1.9b RUN 3D-5 #5 lakeside cast leaves the avatar standing in the water. S. shared. Q no.
 - [ ] 1.9c RUN 3D-5 #8 crypt chest: avatar ends inside the chest on the far side. S. three. Q no.
-- [ ] 1.9d RUN 3D-5 #9 + TESTER 2 DEC #10 phone first view: bar, taps, stove off screen; steam cubes read as dice. S. three. Q no.
+- [x] 1.9d RUN 3D-5 #9 + TESTER 2 DEC #10 phone first view: bar, taps, stove off screen; steam cubes read as dice. S. three. Q no.
 - [ ] 1.9e RUN 3D-5 #10 crypt readability (wall caps read as floor, slimes in the void). S-M. three. Q no.
 - [ ] 1.9f RUN 3D-5 LOW #12-#14, #16-#18: guests inside the avatar, white hood box, dim avatar at the door, double roast turnip, night card seat name, old-guide key. S each. three/shared. Q no.
 - [ ] 1.9g RUN 3D-5 #4 near-black ground drops: re-check after the AU1 colour fix. S. three. Q no.
@@ -74,13 +74,13 @@ New research: file it HERE (merge into an existing line when it is the same idea
 - [~] 2.24 Q87 MONEY WORD "coins": pill says Coins (core/hud.ts:132), claw uses free tries (no token wallet); left: sweep every player text for "gems". S. three. Q no.
 - [~] 2.25 Q88 ONE WORLD: door trial built (W0); the rest is wave W.
 - [ ] 2.26 GX7 COIN CHIPS BY SIZE + EUI9 MONEY FEEDBACK: fixed colour/size per 1/5/10/50/100, +N chip flies into the pill. S. three. Q no.
-- [ ] 2.27 GX1+G1 ROUND ON THE HOUSE (solo): treat from the tray, cheer, renown max 3 a night; visitors = 5.13. S-M. shared+three. Q no.
+- [x] 2.27 GX1+G1 ROUND ON THE HOUSE (solo): treat from the tray, cheer, renown max 3 a night; visitors = 5.13. S-M. shared+three. Q no.
 - [x] 2.28 D-TR9 LANTERN EYE (one-tap needs view, V key). (three/tavern/lanternEye.ts, lanternEye3d.ts)
 - [x] 2.29 C2 EMOTES + PHRASE WHEEL IN 3D. (three/game/emotes3d.ts, emotes3dModel.ts, chat drawer phrases); guests cheering back: check in play.
 
 ## WAVE W: YOUR LAND (one world blend, PLAN-WORLD-BLEND; realm slices B2-B7 of PLAN-BLOCKS-CUBIC; the 2nd "deep" thing)
 - [x] W0 ONE WORLD DOOR TRIAL (Q88): ?world=one, tavern back door <-> realm door. (three/game/oneWorld.ts, realm/realmPortal.ts)
-- [ ] W1 TAVERN PLOT RULE: protected footprint, doorstep = spawn, shaft house + pond plots. S. shared. Q no.
+- [x] W1 TAVERN PLOT RULE: protected footprint, doorstep = spawn, shaft house + pond plots. S. shared. Q no.
 - [ ] W2 TAVERN FRONT ON THE LAND (+TCH13 DOORSTEP: crest sign, season flowerbed, snow, warm windows; B7). M. three+art. Q107.
 - [ ] W3 TRAVEL PANEL in one-world mode (Worlds -> Travel: runs, lakeside). S. three. Q no.
 - [ ] W4 NO BLOCKS IN ROOMS rule ("Blocks go on your land"), flag. S. shared+three. Q no (Q88 decided).
