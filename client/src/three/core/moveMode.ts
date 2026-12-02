@@ -16,6 +16,35 @@ export function defaultMode(touch: boolean, w: number, h: number): MoveMode {
   return touch && w > h ? 'joystick' : 'both';
 }
 
+// CONTROLS BY PLACE (trial, owner Q84, NOTES CONTROLS BY PLACE): 'same' = the Move with setting everywhere (rooms only; runs keep their tap
+// input), 'place' = rooms are tap to go and do (no stick), runs (crypt, mine, later the realm) are a stick + the big action button.
+export type ControlsStyle = 'same' | 'place';
+export type ControlPlace = 'room' | 'run';
+
+/** The ?controls= flag ('place' turns the trial on), else the Settings value, else Same everywhere: the style in force. */
+export function controlsStyle(stored: ControlsStyle | null, flag: string | null): ControlsStyle {
+  if (flag === 'place' || flag === 'same') return flag;
+  return stored ?? 'same';
+}
+
+/** The move mode a place uses: By place = Tap in rooms, Joystick in runs; Same everywhere = the chosen mode in rooms, Tap in runs (their own input). */
+export function placeMode(place: ControlPlace, style: ControlsStyle, chosen: MoveMode): MoveMode {
+  if (style === 'place') return place === 'room' ? 'tap' : 'joystick';
+  return place === 'room' ? chosen : 'tap';
+}
+
+/** The stick belongs to a run only in By place. */
+export const runStickOn = (style: ControlsStyle): boolean => style === 'place';
+
+/** How far (screen px) from the avatar the stick's steer point lies. */
+export const STICK_STEER_REACH = 140;
+
+/** A stick vector as a point on the screen `reach` px from the avatar's screen point (a run steers toward a screen point). */
+export function stickScreenPoint(origin: { x: number; y: number }, v: { x: number; y: number }, reach: number): { x: number; y: number } {
+  const l = Math.hypot(v.x, v.y) || 1;
+  return { x: origin.x + (v.x / l) * reach, y: origin.y + (v.y / l) * reach };
+}
+
 /** The stick zone: this left share of the width. */
 export const STICK_ZONE_W = 0.4;
 /** In portrait only the part below this share of the height (the thumb's corner, the rest stays free for acting). */

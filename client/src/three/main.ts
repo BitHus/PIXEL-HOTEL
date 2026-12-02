@@ -39,7 +39,7 @@ import { freeArea } from './core/freeArea.ts';
 import { FOLLOW_DEADZONE } from './core/isoCamera.ts';
 import { createHud } from './core/hud.ts';
 import { attachInput, type Screen } from './core/input.ts';
-import { defaultMode, MOVE_MODE_LABEL, type MoveMode, tapWalkOn } from './core/moveMode.ts';
+import { controlsStyle, defaultMode, MOVE_MODE_LABEL, type MoveMode, placeMode, runStickOn, tapWalkOn } from './core/moveMode.ts';
 import { createStick3d } from './core/stick3d.ts';
 import { addLamps, createStage } from './core/stage.ts';
 import { prefixedStorage } from './core/storage3d.ts';
@@ -392,6 +392,7 @@ async function start(): Promise<void> {
     sfx: (n) => audio3d.sfx(n),
     block: (kind, id, progress) => audio3d.block(kind === 'hit' ? 'cracked' : 'broken', { id, progress }),
     backTo: () => (view.room.kind === 'shop' ? 'tavern' : view.room.kind === 'hotel' ? 'room' : view.room.kind),
+    placeControls: () => runStickOn(controls()),
     entered: () => audio3d.setPlace('mine'),
     done: async () => {
       audio3d.setPlace(view.room.kind);
@@ -470,9 +471,15 @@ async function start(): Promise<void> {
   // either. Not chosen: phone landscape Joystick, phone portrait and PC Both. WASD / arrows always move in rooms.
   const touchFirst = matchMedia('(pointer: coarse)').matches;
   let moveChosen: MoveMode | null = loadPrefs(storage3d).moveWith;
-  const moveMode = (): MoveMode => moveChosen ?? defaultMode(touchFirst, innerWidth, innerHeight);
+  const chosenMove = (): MoveMode => moveChosen ?? defaultMode(touchFirst, innerWidth, innerHeight);
+  // CONTROLS BY PLACE (trial, NOTES CONTROLS BY PLACE): the Settings row or ?controls=place; default Same everywhere.
+  let controlsChosen = loadPrefs(storage3d).controls;
+  const controlsFlag = new URLSearchParams(location.search).get('controls');
+  const controls = () => controlsStyle(controlsChosen, controlsFlag);
+  const moveMode = (): MoveMode => placeMode(mine.active || crypt.active ? 'run' : 'room', controls(), chosenMove());
   setGuideMoveMode(moveMode); // the guide's walking step names the active control
   /** The stick and the keys may move the avatar: a room in play mode, nothing open, not building or painting. */
+  const stickMayTake = (): boolean => (mine.active || crypt.active ? runStickOn(controls()) && panels.open === null && !hud.menu.isOpen : freeToMove());
   const freeToMove = (): boolean => !mine.active && !crypt.active && panels.open === null && !hud.menu.isOpen && !build.busy && !paint.active;
   let holdCell = '';
   const walkTo = (s: Screen, ring: boolean): void => {
@@ -488,7 +495,7 @@ async function start(): Promise<void> {
   };
   const stick = createStick3d(stage.canvas, ui, {
     mode: moveMode,
-    allowed: freeToMove,
+    allowed: stickMayTake,
     tapWalk: (at) => {
       holdCell = '';
       walkTo(at, true);
@@ -508,6 +515,17 @@ async function start(): Promise<void> {
       if (view.room.kind === 'lakeside') lake.walkedAway();
     },
   });
+  hud.menu.addSetting(
+    () => `Controls: ${controls() === 'place' ? 'By place (trial)' : 'Same everywhere'}${controlsFlag === 'place' || controlsFlag === 'same' ? ' (link)' : ''}`,
+    () => {
+      controlsChosen = controls() === 'place' ? 'same' : 'place';
+      savePrefs(storage3d, { ...loadPrefs(storage3d), controls: controlsChosen });
+      stick.release();
+      window.dispatchEvent(new Event('resize'));
+    },
+    'By place: tavern and hotel = tap to go and do; crypt and mine = a stick and one big action button. Same everywhere: the Move with row below',
+    'Controls',
+  );
   hud.menu.addSetting(
     () => `Move with: ${MOVE_MODE_LABEL[moveMode()]}${moveChosen ? '' : ' (auto)'}`,
     () => {
@@ -629,6 +647,7 @@ async function start(): Promise<void> {
     if (mine.active || crypt.active) {
       stick.frame();
       stickWalk.update(now);
+      if (runStickOn(controls())) (mine.active ? mine : crypt).stick(stick.vec);
     }
     if (mine.active) return mine.frame(dt, t);
     if (crypt.active) return crypt.frame(dt, t);

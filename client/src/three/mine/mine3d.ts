@@ -7,7 +7,7 @@
 // and turn. The exit choice and the result use the 2D run screens. No rule here: the run is only drawn and fed inputs.
 import * as THREE from 'three';
 import {
-  DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, runLadderHint, steerCellChange,
+  ATTACK_AUTO_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, runLadderHint, steerCellChange,
   type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type RunResult, type RunUpdate,
 } from '@pixel-hotel/shared';
 import { FogMemory } from '../../dungeon/fog.ts';
@@ -18,11 +18,13 @@ import type { Toast } from '../../ui/toast.ts';
 import { caveMineDebug } from '../../api/caveDebug.ts';
 import { createCameraRig } from '../core/cameraRig.ts';
 import type { Screen } from '../core/input.ts';
+import { STICK_STEER_REACH, stickScreenPoint, type StickVec } from '../core/moveMode.ts';
 import type { Stage } from '../core/stage.ts';
 import { hex } from '../kit.ts';
 import { RIM_COOL, RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { cellAtPx, diggableCell } from './mineLayout.ts';
+import { aheadDig } from './mineReach.ts';
 import { HIT_STOP_S, playSwing, rollSquash, ROLL_ANIM_S } from '../crypt/runFeel3d.ts';
 import { createFightButtons3d } from '../crypt/fightButtons3d.ts';
 import { RenderClock, TickTrail, TickTrails } from '../crypt/tickTrail.ts';
@@ -62,6 +64,8 @@ export interface Mine3dHooks {
   sfx?(name: 'punch' | 'break'): void;
   /** MINE CAVES (B5 block voices): a node hit or broken, in the voice of its material (audio3d.block); progress 0..1 = hits done / hardness. */
   block?(kind: 'hit' | 'break', id: string, progress: number): void;
+  /** CONTROLS BY PLACE: the big action button digs the block ahead when no enemy is in reach. */
+  placeControls?(): boolean;
   /** The visit started (the mine music). */
   entered?(): void;
   /** The visit ended (banked or carried out): the caller refreshes the bag and the room HUD. */
@@ -91,10 +95,34 @@ export function setupMine3d(h: Mine3dHooks) {
   const hud = createMineHud3d(h.ui, { potion: () => input({ t: 'drink_potion' }), ropeUp: () => input({ t: 'rope_up' }), say: (text) => toast(text) });
   // Q9 + Q10: the Attack (hold repeats) and Dodge buttons, F / Space on a PC (the same rule as the crypt).
   const fight = createFightButtons3d(h.ui, 'mine', {
-    attack: () => input({ t: 'attack', hold: true }),
-    release: () => input({ t: 'attack_release' }),
+    attack: () => {
+      // CONTROLS BY PLACE: with no enemy in reach the action button DIGS the block ahead (hold repeats on the pickaxe beat).
+      const r = run;
+      if (r && h.placeControls?.() && !r.enemies.some((e) => e.hp > 0 && Math.hypot(e.x - r.player.x, e.y - r.player.y) <= ATTACK_AUTO_REACH)) {
+        const cell = aheadDig(r, fog.seen, r.player, aimDir);
+        if (cell === null) {
+          if (clockS - noTargetAt > 1.5) toast('Nothing to dig ahead.');
+          noTargetAt = clockS;
+          return;
+        }
+        press = { kind: 'dig', cell, enemy: null, at: { x: 0, y: 0 }, aimAt: { x: 0, y: 0 }, via: null };
+        actionDig = true;
+        sendDig(cell);
+        return;
+      }
+      input({ t: 'attack', hold: true });
+    },
+    release: () => {
+      if (actionDig) {
+        actionDig = false;
+        press = null;
+        return;
+      }
+      input({ t: 'attack_release' });
+    },
     dodge: () => {
-      const p = press?.kind === 'walk' ? floorPx(press.at) : null;
+      const q = press?.kind === 'walk' ? press.at : stickAim;
+      const p = q ? floorPx(q) : null;
       input({ t: 'dodge', ...(p ? { dx: p.x - disp.x, dy: p.y - disp.y } : {}) });
     },
     live: () => active && !halted && run?.status === 'active',
@@ -126,6 +154,10 @@ export function setupMine3d(h: Mine3dHooks) {
   let hitStopUntil = 0;
   let clockS = 0;
   let steerKey: string | null = null;
+  /** CONTROLS BY PLACE: the stick's steer point (null = let go), the way it points on the ground (the dig-ahead direction), the action button holds a dig. */
+  let stickAim: Screen | null = null;
+  let aimDir = { x: 0, y: 1 };
+  let actionDig = false;
   let lastDigSent = -Infinity;
   /** The zoom the mine applied to the rig so far (1 = none); a visit of the other kind moves it by the ratio. */
   let appliedZoom = 1;
@@ -491,6 +523,23 @@ export function setupMine3d(h: Mine3dHooks) {
       if (press?.kind === 'enemy' && tap && press.enemy !== null) input({ t: 'click_enemy', id: press.enemy });
       press = null;
       steerKey = null;
+    },
+    /** CONTROLS BY PLACE (main.ts, every frame): the stick steers toward the floor ahead of the avatar; letting go stops. */
+    stick(v: StickVec): void {
+      const r = run;
+      if (!r || halted || r.status !== 'active') return;
+      if (v.m === 0) {
+        if (stickAim) {
+          stickAim = null;
+          steerKey = null;
+          input({ t: 'click_point', x: r.player.x, y: r.player.y });
+        }
+        return;
+      }
+      stickAim = stickScreenPoint(rig.toScreen(new THREE.Vector3(disp.x / U, 0.3, disp.y / U)), v, STICK_STEER_REACH);
+      const g = floorPx(stickAim);
+      if (g) aimDir = { x: g.x - disp.x, y: g.y - disp.y };
+      steer(stickAim);
     },
     turn: (d: 1 | -1) => rig.turn(d),
     drag: (dx: number) => rig.drag(dx),
