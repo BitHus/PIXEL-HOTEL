@@ -1,5 +1,5 @@
 # ROADMAP (3D, one clean list; rebuilt 2 Dec 2026)
-PC 18:00 (owner 3 Dec): start with docs/team/PC-HANDOVER-3DEC.md (auto deploy secrets, deploy, real-phone look, deeper research).
+PC 18:00 (owner 3 Dec): start with docs/team/PC-HANDOVER-3DEC.md (auto deploy secrets, deploy, real-phone look, deeper research). PC research queue (verify cloud research on real wiki pages, host list): docs/team/PC-RESEARCH-QUEUE.md.
 
 The 2D game is frozen; its phases, history and idea pools, plus the old K0-K5 text, are in docs/ROADMAP-2D-ARCHIVE.md.
 This file is the LIST OF RECORD. docs/PLAN-BUILD-ORDER.md holds the per-item detail (checked files, tests, lanes); ids match. Specs: PLAN-WAVE-C (C1-C12), PLAN-WORLD-BLEND (W1-W14, P), PLAN-REALM-B1, PLAN-MINE-CAVES, PLAN-ONLINE-3D (O1-O9), PLAN-FUN-MINIGAMES (F1-F4), PLAN-TAVERN-DEEP, PLAN-CONTROLS-MOBS.
