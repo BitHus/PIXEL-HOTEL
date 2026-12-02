@@ -14470,3 +14470,8 @@ Both HUD pills are off: tavernLife3d.ts only calls setupLanternEye3d, and three/
 - Input: Place3d.claims?(ray) (places3d.ts): the router (inputRouter3d roomTap) skips tap forgiveness when the EXACT ray hits a place-owned thing; the square claims its stalls (else Big tap targets re-aimed a counter tap at the bench in front of Plank & Peg).
 - Headless: e2e/_castlesquare.mjs <port> <outdir> (3 sizes: pin, stats, tap Seed Barrow + buy, tap Plank & Peg + buy a chair, back to the tavern, 0 console errors). The test zooms out until the stall is on screen (camera lock).
 - OPEN: CS2 (lines, townsfolk, notice board, hotel door), CS3 other stalls; the benches could get a cheaper model.
+
+## ST3-3 NAMEPLATES (3 Dec)
+- Numbers (owner open): shared/src/config/nameplates.ts: NAMEPLATE_MAX 8, fade 6 to 12 cells, NPC near 3 cells, tap 4 s, talk 4 s, modes near/all/off (default near).
+- Pure rule: client/src/three/people/nameplatePick.ts (pickPlates, fadeAlpha) + test. Renderer people/nameplate3d.ts (pool of 8 sprites, canvas texture per name+pip, depth-tested); wiring people/nameplateWire3d.ts (pref via prefs.nameplates, Settings row in settingsRows3d.ts, tick from the frame loop, hidden in runs and the realm).
+- Sources: addSource(fn) per frame fills PlatePerson (id, kind self|player|npc, name, head point). Now only the square sellers; lobby players and guest taps (plates.tap) hook in later. Chat bubbles: plates.noteSaid via chatBus.

@@ -1,4 +1,5 @@
 # PROJECT NEWS (every session and every worker reads the top 30
+2026-12-03 [coder ST3-3 NAMEPLATES] rounded one-line name plates (three/people/nameplate3d.ts, canvas textures reused, 8 depth-tested sprites), pure pick/cap/fade rule people/nameplatePick.ts + tests (max 8 nearest first, fade 6-12 cells, own never, NPCs only within 3 cells or 4 s after a tap, chat line hides the plate); Settings > Controls 'Names: Near / All / Off' (pref nameplates, default Near); today fed by the castle square sellers, lobby players plug in via plates.addSource. No flags, no HUD button, no save.
 2026-12-03 [manager cloud] docs/team/PC-RESEARCH-QUEUE.md: the wiki/Steam/Reddit host list + which research docs to verify on the PC (by unverified-claim count) + where everything lives (nothing gets lost). Linked from the PC handover and ROADMAP top.
 2026-12-03 [manager cloud] PC handover for 18:00 ready: docs/team/PC-HANDOVER-3DEC.md (pinned in CLAUDE.md, STATUS, ROADMAP, WORKERS-RESUME).
 
