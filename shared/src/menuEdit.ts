@@ -45,7 +45,7 @@ export interface PriceHint {
 export function priceHint(price: number, baseValue: number): PriceHint {
   const face = decide(price, baseValue, MENU_FACE_TOLERANCE).reaction;
   const text: Record<Reaction, string> = {
-    big_smile: 'Very cheap: every guest takes it, but you give gems away.',
+    big_smile: 'Very cheap: every guest takes it, but you give coins away.',
     smile: 'A fair price: most guests take it.',
     shrug: 'A bit high: some guests will not take it.',
     frown: 'Too high: most guests say no.',

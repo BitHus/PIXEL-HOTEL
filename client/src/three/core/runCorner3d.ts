@@ -92,7 +92,7 @@ export function oneRunMoney(bar: HTMLElement): (run: DungeonRun) => void {
   return (run) => {
     if (!pill || !text) return;
     text.textContent = String(run.bag.gold + run.bag.gems);
-    pill.title = run.place === 'crypt' ? 'Gems found on this run (half is lost if you die)' : 'Gems found on this run';
-    pill.setAttribute('aria-label', `${text.textContent} gems found on this run`);
+    pill.title = run.place === 'crypt' ? 'Coins found on this run (half is lost if you die)' : 'Coins found on this run';
+    pill.setAttribute('aria-label', `${text.textContent} coins found on this run`);
   };
 }

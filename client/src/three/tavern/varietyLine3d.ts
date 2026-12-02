@@ -1,4 +1,4 @@
-// K1 slice 1 (menu variety): one line at the top of the bar's Menu panel, e.g. "Variety: 4 things, +2 gems a guest (add 1 for +3)".
+// K1 slice 1 (menu variety): one line at the top of the bar's Menu panel, e.g. "Variety: 4 things, +2 coins a guest (add 1 for +3)".
 // Display only: the text comes from shared/src/houseBonus.ts menuVarietyLine; the bonus itself is paid by the guest rules.
 import { menuVarietyLine, type MenuRowView } from '@pixel-hotel/shared';
 

@@ -17,9 +17,9 @@ describe('tavern night texts', () => {
     expect(bellLine(null, 90_000)).toContain('1:30');
   });
   it('card rows and the end line', () => {
-    expect(nightCardRows(card, 'Bar stool')).toContainEqual(['Best seat', 'Bar stool (40 gems)']);
+    expect(nightCardRows(card, 'Bar stool')).toContainEqual(['Best seat', 'Bar stool (40 coins)']);
     expect(nightCardRows({ ...card, bestSeat: null, tokens: 0 }, null)).toHaveLength(6);
-    expect(nightCardRows(card, null)).toContainEqual(['Claw tokens', '+1']);
+    expect(nightCardRows(card, null)).toContainEqual(['Claw tries', '+1']);
     expect(nightCardRows(card, null)).toContainEqual(['Renown', '+150']);
     expect(nightEndText(card)).toContain('6:00');
     expect(nightEndText({ ...card, ended: 'left', playedMs: 90_000 })).toContain('left the tavern');

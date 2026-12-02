@@ -3,11 +3,11 @@ import { getFurnitureType, type ClawOutcome, type ClawRefusal, type ClawView } f
 
 export const CLAW_HOW =
   'Skill, never luck: the claw lands on its shadow. Inside a prize\'s ring it grabs and always holds. A near miss slides the prize toward the chute. ' +
-  'Two misses on one prize make its ring a little wider. Tries: free ones each day, then tavern tokens (night cards, commissions, renown ranks).';
+  'Two misses on one prize make its ring a little wider. Tries: 3 free each day, plus extra free tries from night cards, commissions and renown ranks.';
 
-/** "Free tries 2 / 3 · Tokens 4 / 20". */
+/** "Free tries 2 / 3 · Extra tries 4 / 20". */
 export function triesLine(v: Pick<ClawView, 'free' | 'freePerDay' | 'tokens' | 'tokenCap'>): string {
-  return `Free tries ${v.free} / ${v.freePerDay} · Tokens ${v.tokens} / ${v.tokenCap}`;
+  return `Free tries ${v.free} / ${v.freePerDay} · Extra tries ${v.tokens} / ${v.tokenCap}`;
 }
 
 /** The special pile line: open, or how many claw prizes the Book still needs. */
@@ -36,7 +36,7 @@ export function outcomeText(o: ClawOutcome): string {
 }
 
 export function refusalText(r: ClawRefusal): string {
-  if (r === 'no_tries') return 'No tries left: the free ones come back tomorrow; tavern tokens come from night cards, commissions and renown ranks.';
+  if (r === 'no_tries') return 'No tries left: the free ones come back tomorrow; extra free tries come from night cards, commissions and renown ranks.';
   if (r === 'empty') return 'The case is empty: a new pile comes tomorrow.';
   if (r === 'off') return 'The claw is switched off.';
   return 'Aim inside the case.';
@@ -45,6 +45,6 @@ export function refusalText(r: ClawRefusal): string {
 /** The DROP button's label (what the try will cost). */
 export function dropLabel(v: Pick<ClawView, 'free' | 'tokens'>): string {
   if (v.free > 0) return 'DROP (free)';
-  if (v.tokens > 0) return 'DROP (1 token)';
+  if (v.tokens > 0) return 'DROP (extra try)';
   return 'DROP';
 }

@@ -1,4 +1,4 @@
-// K1 slices 1 + 2 look: the pay popup shows WHY a guest paid more ("+9 gems (+2 menu, +1 seat)"). The 'collected' event does not carry the
+// K1 slices 1 + 2 look: the pay popup shows WHY a guest paid more ("+9 coins (+2 menu, +1 seat)"). The 'collected' event does not carry the
 // split, but the guest's order does (GuestOrder.extra, shared guests.ts makeOrder) and it is read while the guest still sits. This memo keeps the
 // split per seat from every guest list the client sees, so the later payment (the mess left at that seat) can be explained. No rule is repeated.
 import type { Guest, Point } from '@pixel-hotel/shared';

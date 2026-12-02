@@ -82,7 +82,7 @@ export function tradeWarnings(s: TradeSession, me: 0 | 1): string[] {
   const out: string[] = [];
   const g = valueGap(s.sides[me].offer, s.sides[me === 0 ? 1 : 0].offer);
   if (g.gap === 'gift') out.push(s.sides[me].offer.length > 0 ? 'You get nothing back: this is a gift.' : 'They give this for nothing: are you sure it is not a trick?');
-  else if (g.gap === 'big') out.push(`Big value gap: yours is worth ${g.mine} gems, theirs ${g.theirs} gems.`);
+  else if (g.gap === 'big') out.push(`Big value gap: yours is worth ${g.mine} coins, theirs ${g.theirs} coins.`);
   const e = s.lastEdit;
   if (e && e.side !== me && s.phase === 'open' && !s.sides[me].locked) out.push('They just changed their offer: check it again.');
   return out;

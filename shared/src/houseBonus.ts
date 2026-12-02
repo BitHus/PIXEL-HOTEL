@@ -55,10 +55,10 @@ export function orderHouseBonus(offerIds: readonly string[], item: string, price
 export function varietyLine(breadth: number): string {
   const now = menuBonus(breadth);
   const things = `${breadth} ${breadth === 1 ? 'thing' : 'things'}`;
-  if (now >= MENU_BREADTH_MAX) return `Variety: ${things}, +${now} gems a guest (the most)`;
+  if (now >= MENU_BREADTH_MAX) return `Variety: ${things}, +${now} coins a guest (the most)`;
   const next = Math.min(MENU_BREADTH_MAX, now + MENU_BREADTH_PER);
   if (now === 0) return `Variety: ${things}, add ${MENU_BREADTH_FREE + 1 - breadth} for +${next} a guest`;
-  return `Variety: ${things}, +${now} ${now === 1 ? 'gem' : 'gems'} a guest (add 1 for +${next})`;
+  return `Variety: ${things}, +${now} ${now === 1 ? 'coin' : 'coins'} a guest (add 1 for +${next})`;
 }
 
 /** The variety line for the Menu panel rows: what guests can order now (on and in stock), families counted once. */

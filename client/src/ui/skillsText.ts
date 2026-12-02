@@ -22,7 +22,7 @@ const STAT_TEXT: Record<string, (v: number) => string> = {
   guestPatiencePct: (v) => `Guest patience ${pct(v)}`,
   guestRatePct: (v) => `Guests come ${pct(v)} more often`,
   pourFullPct: (v) => `Pour fill time ${pct(v)}`,
-  gemTipPct: (v) => `Gem tip chance ${pct(v)}`,
+  gemTipPct: (v) => `Coin tip chance ${pct(v)}`,
   secondOrderPct: (v) => `${v}% chance a guest orders a second drink`,
   maxHpPlus: (v) => `${sign(v)} max hp`,
   runBagPlus: (v) => `${sign(v)} dungeon bag slots`,
@@ -48,7 +48,7 @@ const STAT_TEXT: Record<string, (v: number) => string> = {
   harvestBonusPct: (v) => `${v}% chance of +1 harvest`,
   blockReachPlus: (v) => `Block reach ${sign(v)}`,
   spliceMsPct: (v) => `Splice extra time ${pct(v)}`,
-  harvestGemPct: (v) => `Harvest gem chance ${pct(v)}`,
+  harvestGemPct: (v) => `Harvest coin chance ${pct(v)}`,
   plantCapPlus: (v) => `${sign(v)} plants on the farm`,
   biteWaitPct: (v) => `Bite wait ${pct(v)}`,
   boxSizePct: (v) => `Catch box ${pct(v)}`,
@@ -65,11 +65,11 @@ const STAT_TEXT: Record<string, (v: number) => string> = {
   doubleStrikePct: (v) => `${v}% of swings count double`,
   mineBagPlus: (v) => `${sign(v)} mine bag slots`,
   oreBonusPct: (v) => `${pct(v)} ore from rocks`,
-  gemChancePts: (v) => `Gem chance ${sign(v)} points`,
+  gemChancePts: (v) => `Coin chance ${sign(v)} points`,
   caveTellMs: (v) => `Cave-in warning ${sign(v)} ms`,
   appealPlus: (v) => `Tavern appeal ${sign(v)}`,
   decorTypeCapPlus: (v) => `${sign(v)} copy of each decor type counts in full for appeal`,
-  questGemsPct: (v) => `Quest gems ${pct(v)}`,
+  questGemsPct: (v) => `Quest coins ${pct(v)}`,
   offlineHoursPlus: (v) => `Away catch-up ${sign(v)} h`,
   lunchBoxPlus: (v) => `${sign(v)} lunch box slot`,
   catVisitPct: (v) => `The cat visits ${pct(v)} more`,
@@ -138,11 +138,11 @@ export function lockText(view: SkillsView, node: SkillNodeView): string {
 /** The respec line: what it costs now. */
 export function respecText(view: SkillsView): string {
   if (view.freeReset) return 'Respec: free (new tree)';
-  return view.respecCost === 0 ? `Respec: free (${view.respecFree} left)` : `Respec: ${view.respecCost} gems`;
+  return view.respecCost === 0 ? `Respec: free (${view.respecFree} left)` : `Respec: ${view.respecCost} coins`;
 }
 
 /** The unlearn button: '' when the rank cannot be taken back, else "Undo" (free) or "Unlearn (20 gems)". */
 export function unlearnText(node: SkillNodeView): string {
   if (node.rank === 0 || node.unlearn !== null) return '';
-  return node.undo ? 'Undo' : `Unlearn (${node.unlearnCost} gems)`;
+  return node.undo ? 'Undo' : `Unlearn (${node.unlearnCost} coins)`;
 }

@@ -87,7 +87,7 @@ export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPane
     plus.disabled = r.price >= priceCeiling(r.baseValue);
     const num = el('span', 'menu-price-num');
     num.append(pixelIcon('gem'), el('b', '', String(r.price)));
-    num.title = `${r.price} gems`;
+    num.title = `${r.price} coins`;
     price.append(minus, num, plus);
     // DECLUTTER: a row is icon, name (+ the stock as a number), price stepper, switch. The explanation, mood face, stock gauge and
     // the last prices show only for the FOCUSED row (tap the row; a second tap folds it).
@@ -111,7 +111,7 @@ export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPane
     const detail = el('div', 'menu-detail');
     detail.append(
       ...(isDrinkId(r.id) ? [mugGauge(Math.min(r.stock, TAP_CAP))] : []),
-      el('div', 'catalog-sub', r.stock === 0 ? (isDrinkId(r.id) ? 'Not on a tap: load it to serve it.' : 'Out of stock: it is off the menu until you have more.') : `Worth ${r.baseValue} gems.${isDrinkId(r.id) ? ` ${r.stock} on tap.` : ''}`),
+      el('div', 'catalog-sub', r.stock === 0 ? (isDrinkId(r.id) ? 'Not on a tap: load it to serve it.' : 'Out of stock: it is off the menu until you have more.') : `Worth ${r.baseValue} coins.${isDrinkId(r.id) ? ` ${r.stock} on tap.` : ''}`),
       hintLine,
       el('div', 'catalog-sub', last.length > 0 ? `Guests paid: ${last.join(', ')}` : 'Nobody paid for it yet.'),
     );

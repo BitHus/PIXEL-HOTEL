@@ -53,7 +53,7 @@ export function createRunBar(parent: HTMLElement, onPotion: () => void, onEat: (
   const gold = el('div', 'run-gold');
   const goldText = el('span', '', '0');
   gold.append(pixelIcon('coin'), goldText);
-  gold.title = 'Coins found on this run: they become gems at home (half is lost if you die)';
+  gold.title = 'Coins found on this run: they become coins at home (half is lost if you die)';
   // The gems picked up on this run (step BG4): shown in the crypt and the mine; kept on Leave, half lost on death in the crypt.
   const gems = el('div', 'run-gold run-gems');
   const gemImg = el('img');
@@ -62,7 +62,7 @@ export function createRunBar(parent: HTMLElement, onPotion: () => void, onEat: (
   gemImg.draggable = false;
   const gemText = el('span', '', '0');
   gems.append(gemImg, gemText);
-  gems.title = 'Gems found on this run (the crypt: half is lost if you die)';
+  gems.title = 'Coins found on this run (the crypt: half is lost if you die)';
   const potion = iconButton('potion', 'Drink a potion (Q)', onPotion, 'potion-btn');
   const potionCount = el('span', 'btn-badge', '0');
   potion.append(potionCount, el('span', 'key-hint', 'Q'));

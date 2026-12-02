@@ -58,7 +58,7 @@ function packCard(pack: PackType, d: PacksData, hooks: PacksHooks): HTMLElement 
   card.appendChild(head);
 
   const short = pack.gemPrice - d.gems;
-  const btn = textButton(short > 0 ? `Need ${short} more gem${short === 1 ? '' : 's'}` : 'Buy and open for', () => hooks.open(pack), 'pack-open primary');
+  const btn = textButton(short > 0 ? `Need ${short} more coin${short === 1 ? '' : 's'}` : 'Buy and open for', () => hooks.open(pack), 'pack-open primary');
   if (short <= 0) {
     const cost = el('span', 'pack-cost');
     cost.append(gemImg(), el('span', '', String(pack.gemPrice)));
