@@ -14502,3 +14502,7 @@ Both HUD pills are off: tavernLife3d.ts only calls setupLanternEye3d, and three/
 
 ## SHAFT ROOF FADE (3 Dec)
 shaftHouse3d.ts builds roof parts (slabs, ridge, gables, king posts, hoist wheel) into a second mesh/material (`realm-shaft-house-roof`, clone of the hut material, same cut-away). ShaftHouseMesh.fade(feet, dt) uses roofOpacity (tavernFrontPlan.ts) + easeRoof/applyRoofFade (roofFade3d.ts, shared with tavernFront3d.ts). realm3d passes dt in the shaft frame. The slot's `mesh` (e2e, draw-call check) is the body only; the roof adds one draw call + shadow.
+
+## GP3-2 MAKE-MAX EVERYWHERE (coder 3 Dec; docs/RESEARCH-GAMEPLAY-3DEC.md GP3-2; no SAVE change, no new faucet)
+- Pure: shared/src/makeMax.ts maxCookQty (bag + stepper cap; the prep bonus stays on top, free), againCookQty (same dish and count as the last batch, never more), canBrewAgain, maxSmelts (ore/3 and fee), maxCrafts (furniture copies; a style 0/1). Tests: makeMax.test.ts.
+- UI: stove stepper has Max (cap = stoveBatchMaxOf), an Again card shows at the top of an idle stove / barrel (last batch remembered per station for the session, from the cook/brew seen on it); forge Smelt and workshop furniture Craft get "Max (n)" (hooks craft/smelt take an optional qty and loop the normal API call, so every unit goes through the ledger as before). Taps keep Fill; the stash already moves all that fits per click. The 3D cook/brew panels no longer close on Collect so Again is one tap away. Barrels brew one fixed batch, so no Max there. Not done in the frozen 2D hooks (they ignore qty).

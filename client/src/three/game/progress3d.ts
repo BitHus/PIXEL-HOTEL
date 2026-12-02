@@ -93,12 +93,18 @@ export function setupProgress3d(h: Progress3dHooks) {
 
   // ---------- Workshop (as game/craftPanels.ts) ----------
   const workshop = createWorkshopPanel(ui, {
-    craft: (recipe) => {
-      void api.craft(recipe.id).then(async (ok) => {
-        if (ok) popups.show(ok);
-        toast(ok ? `Made: ${recipeName(recipe)}.${recipe.makesKind === 'furniture' ? ' It is in your bag.' : ' It is yours now.'}` : 'You need more materials.');
+    craft: (recipe, qty = 1) => {
+      void (async () => {
+        let made = 0;
+        for (let i = 0; i < qty; i++) {
+          const ok = await api.craft(recipe.id);
+          if (!ok) break;
+          popups.show(ok);
+          made++;
+        }
+        toast(made > 0 ? `Made${made > 1 ? ` ${made} x` : ':'} ${recipeName(recipe)}.${recipe.makesKind === 'furniture' ? ' It is in your bag.' : ' It is yours now.'}` : 'You need more materials.');
         await after();
-      });
+      })();
     },
     buy: async (gear) => {
       if (!(await confirmBuy(ui, { name: gear.name, detail: gearEffect(gear), price: gear.price, gold: player?.wallet.gems }))) return;
@@ -107,12 +113,18 @@ export function setupProgress3d(h: Progress3dHooks) {
       toast(ok ? `${gear.name}: yours.` : `Not enough ${moneyWords()}.`);
       await after();
     },
-    smelt: (bar) => {
-      void api.smelt(bar).then(async (ok) => {
-        if (ok) popups.show(ok);
-        toast(ok ? `Smelted: ${getMaterialType(bar).name}.` : 'You need 3 ore and the fee.');
+    smelt: (bar, qty = 1) => {
+      void (async () => {
+        let made = 0;
+        for (let i = 0; i < qty; i++) {
+          const ok = await api.smelt(bar);
+          if (!ok) break;
+          popups.show(ok);
+          made++;
+        }
+        toast(made > 0 ? `Smelted${made > 1 ? ` ${made} x` : ':'} ${getMaterialType(bar).name}.` : 'You need 3 ore and the fee.');
         await after();
-      });
+      })();
     },
     forge: async (piece) => {
       const detail = `${pieceEffect(piece)} It replaces what you have now. Uses ${Object.entries(piece.bars)

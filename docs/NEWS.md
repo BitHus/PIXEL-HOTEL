@@ -13,6 +13,8 @@
 2026-12-03 [coder SHAFT ROOF FADE] the realm shaft house roof (roof, ridge, gables, hoist wheel) is its own mesh and fades away within 5 cells like the tavern front (shared helper client/src/three/realm/roofFade3d.ts); FIXLIST tester 3 Dec rows 4/6/7/9 marked.
 
 2026-12-03 [worker MIDWINTER POLISH] lantern string 3D model, 4 event icons, falling snow (one Points), table candles, winter-dressed guests; season only, stage.ts untouched (NOTES MIDWINTER POLISH).
+
+2026-12-03 [coder GP3-2 MAKE-MAX] Max + Again: stove Max (to the batch cap) and Again (same dish and count as the last batch, if the bag has it), barrel Again (one fixed batch, so no Max), forge Smelt Max and workshop Craft Max (n in one tap), pure shared/src/makeMax.ts (maxCookQty, againCookQty, canBrewAgain, maxSmelts, maxCrafts) + tests; stash already moves all that fits in one click; cook/brew panels stay open after Collect; same inputs and outputs, no faucet, no save bump.
 2026-12-03 [manager cloud] docs/team/PC-RESEARCH-QUEUE.md: the wiki/Steam/Reddit host list + which research docs to verify on the PC (by unverified-claim count) + where everything lives (nothing gets lost). Linked from the PC handover and ROADMAP top.
 2026-12-03 [manager cloud] PC handover for 18:00 ready: docs/team/PC-HANDOVER-3DEC.md (pinned in CLAUDE.md, STATUS, ROADMAP, WORKERS-RESUME).
 
