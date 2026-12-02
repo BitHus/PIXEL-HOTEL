@@ -1,0 +1,62 @@
+/* THE BLOCK REALM in 3D (realm/realm3d.ts, realmHud3d.ts). The room-only HUD hides; the top bar (Worlds = the way out), the hotbar (the
+   tool: empty hand = punch, a block = place, a seed = plant) and the menu stay. Frameless round dark buttons (fightButtons3d.css look). */
+body.in-realm3d .hud3d-slot,
+body.in-realm3d .hud3d-info,
+body.in-realm3d .orders-strip,
+body.in-realm3d .pour-hint,
+body.in-realm3d .first-ten,
+body.in-realm3d .guide-pointer,
+body.in-realm3d .em3d-btn,
+body.in-realm3d .g2.ui-panel {
+  display: none !important;
+}
+
+#ui .rl3d {
+  position: absolute;
+  right: calc(var(--edge, 10px) + 52px + 14px + env(safe-area-inset-right));
+  bottom: calc(var(--bottom-clear, 64px) + 4px);
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  z-index: 3;
+  pointer-events: none;
+}
+#ui .rl3d[hidden] {
+  display: none;
+}
+#ui .rl3d .fb3d-btn {
+  font-family: var(--font);
+  font-size: 13px;
+  text-shadow: 1px 1px 0 #181425, -1px 1px 0 #181425, 1px -1px 0 #181425, -1px -1px 0 #181425;
+}
+#ui .rl3d-act {
+  width: 68px;
+  height: 68px;
+  margin-bottom: 26px;
+}
+#ui .rl3d-act.none {
+  opacity: 0.55;
+}
+#ui .rl3d-jump {
+  width: 52px;
+  height: 52px;
+}
+#ui .rl3d .rl3d-btn-down {
+  transform: translateY(2px) scale(0.95);
+  background: rgba(190, 74, 47, 0.85);
+}
+.rl3d-stats {
+  position: fixed;
+  left: 8px;
+  bottom: 120px;
+  z-index: 9;
+  pointer-events: none;
+  white-space: pre;
+  font: 11px/13px monospace;
+  color: #fff;
+  background: #18142599;
+  padding: 3px 5px;
+}
+.rl3d-stats[hidden] {
+  display: none;
+}

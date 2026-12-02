@@ -1,6 +1,7 @@
 // VOXEL PROTOTYPE (owner idea 30 Nov: an isometric block realm like the block-building games he likes; original look only).
 // A separate page (voxel.html): no save, no GameAPI. The realm rules come from shared/src/realm (REALM S1: grid, terrain, walk, reach,
-// target); this file is wiring only: realm -> chunk meshes, avatar, camera, input, HUD.
+// target); this file is wiring only: realm -> chunk meshes, avatar, camera, input, HUD. The mesher, chunks, fx and camera moved to
+// client/src/three/realm/ (REALM S3: the realm in the real game); this page imports them from there until it is deleted after B3.
 // URL: ?seed=N picks the realm, ?debug shows fps / draw calls, ?noshadow turns the sun shadow off.
 import * as THREE from 'three';
 import {
@@ -37,13 +38,14 @@ import { groundDir, type StickVec } from '../three/core/moveMode.ts';
 import { Aim } from './aim.ts';
 import { VoxelAvatar } from './avatar.ts';
 import { HAZE } from '../three/blocks/heightReads.ts';
-import { createVoxelCamera } from './camera.ts';
-import { COLORS, CUT_ABOVE, CUT_RADIUS, CUT_START, createChunks } from './chunks.ts';
+import { createVoxelCamera } from '../three/realm/realmCamera.ts';
+import { CUT_ABOVE, CUT_RADIUS, CUT_START, createChunks } from '../three/realm/realmChunks.ts';
+import { BASE_COLORS as COLORS, meshLookOf } from '../three/realm/realmLooks.ts';
 import { attachControls } from './controls.ts';
 import { defaultMode, MOVE_MODES, type MoveMode, slid, stickOn, tapDoes, tapWalkOn } from './fingers.ts';
-import { VoxelFx } from './fx.ts';
+import { VoxelFx } from '../three/realm/realmFx.ts';
 import { createHud, TOOLS } from './hud.ts';
-import { rayBlock } from './mesher.ts';
+import { rayBlock } from '../three/realm/realmMesher.ts';
 import { hitsOf, punch } from './protoPunch.ts';
 import { createTouchUi } from './touchUi.ts';
 import './voxel.css';
@@ -86,7 +88,7 @@ scene.add(hemi, sun, sun.target);
 
 const realm = decodeRealm(newRealmTerrain(seed));
 const spawn = findSpawn(realm);
-const chunks = createChunks(realm);
+const chunks = createChunks(realm, meshLookOf(() => realm.palette));
 scene.add(chunks.group);
 const fx = new VoxelFx(scene, realm);
 const avatar = new VoxelAvatar(scene, spawn);

@@ -57,6 +57,7 @@ import { setupLake3d } from './game/lakePlay3d.ts';
 import { setupPlaces3d } from './game/places3d.ts';
 import { setupMine3d } from './mine/mine3d.ts';
 import { setupCrypt3d } from './crypt/crypt3d.ts';
+import { setupRealm3d, type Realm3d } from './realm/realm3d.ts';
 import { setGuideMoveMode } from './game/guideCard3d.ts';
 import { setupProgress3d, type Progress3d } from './game/progress3d.ts';
 import { setupItemUse3d } from './game/itemUse3d.ts';
@@ -329,11 +330,13 @@ async function start(): Promise<void> {
     popups,
     avatar: () => ({ x: me.c.root.position.x, z: me.c.root.position.z }),
     bagChanged: () => void invRef?.refresh(),
-    active: () => !mine.active && !crypt.active,
+    active: () => !mine.active && !crypt.active && !realm.active,
   });
   setupAvatar3d({ api, ui, panels, me, look: self!.look, addEntry: (open) => hud.addToMenu('avatar', 'Avatar', 'Avatar: your look', open), portrait: (url) => hud.setPortrait(url) });
 
   let catalog: ReturnType<typeof setupCatalog3d> | null = null;
+  /** THE BLOCK REALM (set up later, after the runs): the bag's hooks read it through this. */
+  let realmRef: Realm3d | null = null;
   let invRef: Inventory3d | null = null;
   let progress: Progress3d | null = null;
   /** The player level (the mine's Worlds card gate). */
@@ -347,7 +350,13 @@ async function start(): Promise<void> {
     room: () => view.room,
     startPlacing: (id) => build.startPlacing(id),
     // Blocks and seeds go to the block play (three/game/blockPlay3d.ts).
-    selectMaterial: (id) => blocks.select(id),
+    selectMaterial: (id) => {
+      if (!realmRef?.active) return blocks.select(id);
+      realmRef.select(id);
+      return true;
+    },
+    // THE BLOCK REALM: every block and seed works there (no room kind). (realmRef: the realm is set up after the bag.)
+    anywhere: () => realmRef?.active === true,
     dropped: () => roomDrops.poke(),
     canOpenDrawer: () => !mine.active && !crypt.active && !build.busy && !paint.active,
     onPlayer: (p) => {
@@ -481,12 +490,47 @@ async function start(): Promise<void> {
     },
   });
   places.registerRun('dungeon', { status: 'Fight, open chests, bring loot home', locked: () => null, go: () => void crypt.askEnter() });
+  // THE BLOCK REALM (realm/, B1 S3): its own scene and camera; the Worlds card "My realm" goes in, Worlds again comes back.
+  let quickBreak = loadPrefs(storage3d).quickBreak;
+  const realm = setupRealm3d({
+    api, ui, stage, me, toast: hud.toast, popups,
+    stick: () => stick.vec,
+    moveMode: () => moveMode(),
+    quickBreak: () => quickBreak,
+    block: (kind, info) => audio3d.block(kind, info),
+    selected: () => blocks.selected,
+    entered: () => {
+      audio3d.setPlace('farm');
+      hud.showOpenSign(false);
+      stick.release();
+      void inventory.refresh();
+    },
+    left: async () => {
+      audio3d.setPlace(view.room.kind);
+      hud.showOpenSign(view.room.kind === 'shop');
+      if (view.room.kind !== 'lakeside') blocks.select(realm.e2e.tool);
+      rig.jumpTo({ x: me.pos.x / U, z: me.pos.y / U });
+      await inventory.refresh();
+    },
+    bagChanged: () => void inventory.refresh(),
+  });
+  realmRef = realm;
+  places.registerRun('realm', { status: 'Build and dig your own land', locked: () => null, go: () => void realm.askEnter(), here: () => realm.active, leave: () => realm.leave() });
+  hud.menu.addSetting(
+    () => `Quick break: ${quickBreak ? 'on' : 'off'}`,
+    () => {
+      quickBreak = !quickBreak;
+      savePrefs(storage3d, { ...loadPrefs(storage3d), quickBreak });
+    },
+    'Realm blocks break in half the hits (never paid; a setting for comfort)',
+    'Controls',
+  );
   void api.getRun().then((rv) => {
     if (rv?.run.dig) void mine.enter(rv.run, rv.paused);
     else if (rv?.run.place === 'crypt') void crypt.enter(rv.run, rv.paused);
   });
   /** The run that owns the screen and the input (the mine or the crypt), or null in a room. */
-  const runOn = () => (mine.active ? mine : crypt.active ? crypt : null);
+  const runOn = () => (mine.active ? mine : crypt.active ? crypt : realm.active ? realm : null);
   // The cat and the usable pieces (lamps, music box, the bard's stool, the pet basket): their own modules.
   const cat = setupCat3d({ api, scene: stage.scene, view, me, ui, toast: hud.toast, sfx: (n) => audio3d.sfx(n) });
   const usables = setupItemUse3d({ api, scene: stage.scene, view, panels, toast: hud.toast, sfx: (n) => audio3d.sfx(n), tune: (n) => audio3d.tune(n), itemsChanged, night: () => stage.night, petAdopted: (n) => cat.setPet(n), renamePet: () => void cat.rename() });
@@ -567,7 +611,7 @@ async function start(): Promise<void> {
   setGuideMoveMode(moveMode); // the guide's walking step names the active control
   /** The stick and the keys may move the avatar: a room in play mode, nothing open, not building or painting. */
   const stickMayTake = (): boolean => (mine.active || crypt.active ? runStickOn(controls()) && panels.open === null && !hud.menu.isOpen : freeToMove());
-  const freeToMove = (): boolean => !mine.active && !crypt.active && panels.open === null && !hud.menu.isOpen && !build.busy && !paint.active && !inventory.drawer.isOpen;
+  const freeToMove = (): boolean => !mine.active && !crypt.active && !realm.active && panels.open === null && !hud.menu.isOpen && !build.busy && !paint.active && !inventory.drawer.isOpen;
   let holdCell = '';
   const walkTo = (s: Screen, ring: boolean): void => {
     const p = view.floorPoint(rayAt(s));
@@ -582,8 +626,10 @@ async function start(): Promise<void> {
   };
   const stick = createStick3d(stage.canvas, ui, {
     mode: moveMode,
-    allowed: stickMayTake,
+    // In the realm the stick moves the realm avatar (realm/realmInput3d.ts reads stick.vec).
+    allowed: () => stickMayTake() || (realm.active && panels.open === null && !hud.menu.isOpen),
     tapWalk: (at) => {
+      if (realm.active) return realm.tapWalk(at);
       holdCell = '';
       walkTo(at, true);
     },
@@ -596,7 +642,7 @@ async function start(): Promise<void> {
     items: () => view.items,
     stick: () => stick.vec,
     enabled: freeToMove,
-    inRoom: () => !mine.active && !crypt.active,
+    inRoom: () => !mine.active && !crypt.active && !realm.active,
     moved: () => {
       walked = true;
       if (view.room.kind === 'lakeside') lake.walkedAway();
@@ -716,7 +762,7 @@ async function start(): Promise<void> {
   });
 
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
-  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, cat, usables, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer } });
+  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, cat, usables, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer } });
 
   // ---------- Frame loop ----------
   let last = performance.now();
@@ -738,6 +784,10 @@ async function start(): Promise<void> {
     }
     if (mine.active) return mine.frame(dt, t);
     if (crypt.active) return crypt.frame(dt, t);
+    if (realm.active) {
+      stick.frame();
+      return realm.frame(dt, t);
+    }
     stick.frame();
     stickWalk.update(now);
     me.update(dt, t);

@@ -1,0 +1,511 @@
+// THE BLOCK REALM in 3D (B1 S3 + S4, docs/PLAN-REALM-B1.md 3; the mine3d.ts pattern): its own scene (sky, sun, haze), its own camera
+// (realmCamera.ts: follows the avatar up and down), the land as column chunk meshes (realmChunks.ts: atlas, AO, the cut-away tube),
+// plants, ground drops that fly into the avatar, cracks from realm.cracks, and the game's own avatar walking on it (realmWalker.ts).
+// The rules are the GameAPI realm methods (shared/src/realm): this file sends the stick body (realmStand), walks (realmWalk), punches
+// (realmHit), places (realmPlace) and plants (realmPlant), then draws what the answer says. Input: realmInput3d.ts. The Worlds card
+// "My realm" enters (askEnter); Worlds again leaves (leave). Nothing here decides what is allowed.
+import * as THREE from 'three';
+import {
+  BLOCK_HEAL_MS,
+  getCell,
+  kindOf,
+  nearLava,
+  parseRealmKey,
+  R_LAVA,
+  REALM_HOP_PAUSE_MS,
+  realmBlockId,
+  realmHardness,
+  realmHitsNow,
+  realmKey,
+  realmReachBonus,
+  standable,
+  type BlockResult,
+  type Face,
+  type GameAPI,
+  type GainList,
+  type RealmCell,
+  type RealmGrid,
+  type RealmResult,
+  type RealmState,
+} from '@pixel-hotel/shared';
+import type { GainPopups } from '../../ui/gainPopups.ts';
+import type { Toast } from '../../ui/toast.ts';
+import type { Screen } from '../core/input.ts';
+import type { MoveMode, StickVec } from '../core/moveMode.ts';
+import type { Stage } from '../core/stage.ts';
+import { HAZE } from '../blocks/heightReads.ts';
+import { RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
+import type { OwnAvatar3d } from '../people/ownAvatar.ts';
+import { createRealmCamera } from './realmCamera.ts';
+import { createChunks, type ChunkView } from './realmChunks.ts';
+import { setupRealmDrops3d } from './realmDrops3d.ts';
+import { RealmFx } from './realmFx.ts';
+import { createRealmHud3d } from './realmHud3d.ts';
+import { createRealmInput3d } from './realmInput3d.ts';
+import { kindColors, meshLookOf } from './realmLooks.ts';
+import { RealmPlants3d } from './realmPlants3d.ts';
+import { gridOf, syncChunks } from './realmSync.ts';
+import { RealmWalker } from './realmWalker.ts';
+
+/** The stick body is reported to the API at most this often (ms) while it moves, and once when it stops. */
+export const STAND_EVERY_MS = 150;
+const HOT_EVERY_MS = 900;
+
+/** The long sentence for a refusal on a press (the ghost shows the short tag). '' = say nothing. */
+export const REALM_REFUSALS: Partial<Record<string, string>> = {
+  outside: 'That is the edge of your land.',
+  too_high: 'That is as high as you can build.',
+  taken: 'Something is there already.',
+  avatar: 'You are standing there.',
+  empty: 'None left in the bag.',
+  unknown: 'That cannot go into the realm.',
+  reach: 'Too far: walk closer.',
+  stairs: 'Nothing fits on top of stairs.',
+  support: 'A block needs a block next to it.',
+  no_block: 'That never breaks.',
+  planted: 'Harvest the plant on it first.',
+  no_soil: 'Nothing grows on that.',
+  needs_soil: 'This seed needs dirt, grass or rich soil.',
+  too_many_plants: 'Your realm cannot hold more plants.',
+  nothing_happens: 'Nothing happens. Both seeds are safe in your bag.',
+  already_spliced: 'This plant already holds two seeds.',
+  ripe: 'It is ripe: punch it to harvest.',
+  cooldown: '',
+};
+
+export interface Realm3dHooks {
+  api: GameAPI;
+  ui: HTMLElement;
+  stage: Stage;
+  me: OwnAvatar3d;
+  toast: Toast;
+  popups: GainPopups;
+  /** The floating stick's vector (core/stick3d.ts). */
+  stick(): StickVec;
+  moveMode(): MoveMode;
+  /** S4 QUICK BREAK (Settings): half the hits. */
+  quickBreak(): boolean;
+  /** B5 block voices (audio3d.block). */
+  block(kind: BlockResult['kind'], info: { id: string; progress?: number }): void;
+  /** The hotbar's block or seed now (null = the fist). */
+  selected(): string | null;
+  /** The visit started / ended (music, the room HUD). */
+  entered(): void;
+  left(): void | Promise<void>;
+  /** The bag changed (hotbar counts). */
+  bagChanged(): void;
+}
+
+export function setupRealm3d(h: Realm3dHooks) {
+  const { api, me, toast } = h;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#8fc9ee');
+  scene.fog = new THREE.Fog('#8fc9ee', HAZE.near, HAZE.far);
+  const hemi = new THREE.HemisphereLight('#fff4e0', '#c8a888', 2.3);
+  const sun = new THREE.DirectionalLight('#ffe9c2', 2.3);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 80 });
+  sun.shadow.bias = -0.0008;
+  sun.shadow.normalBias = 0.04;
+  scene.add(hemi, sun, sun.target);
+  const lavaLights: THREE.PointLight[] = [];
+
+  const cam = createRealmCamera(new THREE.Vector3());
+  h.stage.onResize((w, hh) => cam.setSize(w, hh));
+  const plants = new RealmPlants3d(scene);
+  const drops = setupRealmDrops3d({
+    api,
+    parent: scene,
+    toast,
+    popups: h.popups,
+    avatar: () => walker?.feet ?? { x: 0, y: 0, z: 0 },
+    bagChanged: h.bagChanged,
+  });
+
+  let active = false;
+  let grid: RealmGrid | null = null;
+  let realm: RealmState | null = null;
+  let chunks: ChunkView | null = null;
+  let fx: RealmFx | null = null;
+  let walker: RealmWalker | null = null;
+  /** The API clock minus performance.now() (plants and cracks read the API's time). */
+  let clockOffset = 0;
+  let bonus = 0;
+  let home: { x: number; y: number } | null = null;
+  let roomSpeed = me.c.speed;
+  let lastHot = -Infinity;
+  /** The clock (s) of the last place: the auto-hop pauses REALM_HOP_PAUSE_MS after it. */
+  let lastPlaceAt = -Infinity;
+  let clock = 0;
+  /** One request at a time (a held punch skips a beat while one is out). */
+  let busy = false;
+  const statsOn = new URLSearchParams(location.search).has('stats');
+
+  const apiNow = (): number => performance.now() + clockOffset;
+  const looks = meshLookOf(() => grid?.palette ?? []);
+
+  const hud = createRealmHud3d(h.ui, {
+    action: (down) => input.action(down),
+    jump: () => input.jump(),
+  });
+
+  /** Re-reads the saved realm; `changed` chunks are decoded again into the client grid and meshed on the next flush. */
+  async function refresh(changed?: readonly { cx: number; cz: number }[]): Promise<void> {
+    const v = await api.getRealm();
+    realm = v.realm;
+    clockOffset = v.at - performance.now();
+    if (grid && changed) for (const c of syncChunks(grid, v.realm, changed)) chunks?.dirtyChunk(c.cx, c.cz);
+    plants.set(v.realm.plants, v.at);
+  }
+
+  function lavaPools(g: RealmGrid): RealmCell[] {
+    const out: RealmCell[] = [];
+    for (let z = g.z0; z < g.z0 + g.size; z++)
+      for (let x = g.x0; x < g.x0 + g.size; x++)
+        for (let y = g.h - 1; y >= 0; y--) {
+          const id = getCell(g, x, y, z);
+          if (id === 0) continue;
+          if (id === R_LAVA && !out.some((o) => Math.hypot(o.x - x, o.z - z) < 5)) out.push({ x, y, z });
+          break;
+        }
+    return out;
+  }
+
+  function show(r: RealmState): void {
+    chunks?.dispose();
+    if (chunks) scene.remove(chunks.group);
+    grid = gridOf(r);
+    chunks = createChunks(grid, looks);
+    scene.add(chunks.group);
+    if (!fx) fx = new RealmFx(scene, grid);
+    else fx.setRealm(grid);
+    for (const l of lavaLights) scene.remove(l);
+    lavaLights.length = 0;
+    // A warm light over each lava pool on the surface (a few at most: lights cost on a phone).
+    for (const p of lavaPools(grid).slice(0, 3)) {
+      const l = new THREE.PointLight('#f77622', 6, 7, 1.4);
+      l.position.set(p.x + 0.5, p.y + 1.4, p.z + 0.5);
+      lavaLights.push(l);
+      scene.add(l);
+    }
+  }
+
+  async function enter(): Promise<boolean> {
+    if (active) return true;
+    const v = await api.enterRealm();
+    if (!v) {
+      toast('Your realm cannot be entered now.');
+      return false;
+    }
+    realm = v.realm;
+    clockOffset = v.at - performance.now();
+    show(v.realm);
+    plants.set(v.realm.plants, v.at);
+    bonus = realmReachBonus(await api.getPlayer());
+    home = { ...me.c.pos };
+    roomSpeed = me.c.speed;
+    active = true;
+    scene.add(me.c.root);
+    me.setApron(false);
+    setPeopleRim(RIM_WARM);
+    me.setRunMode(true);
+    me.c.hold(null);
+    const stand = { x: Math.floor(v.body.x), y: v.body.y, z: Math.floor(v.body.z) };
+    walker = new RealmWalker(me.c, stand);
+    walker.standFree(v.body, stand);
+    cam.setSize(innerWidth, innerHeight);
+    cam.jumpTo(new THREE.Vector3(v.body.x, v.body.y + 0.8, v.body.z));
+    drops.clear();
+    drops.poke();
+    input.reset();
+    input.select(h.selected());
+    hud.show(true);
+    h.entered();
+    return true;
+  }
+
+  async function leave(): Promise<void> {
+    if (!active) return;
+    active = false;
+    input.reset();
+    hud.show(false);
+    await api.leaveRealm();
+    fx?.hideCrack();
+    fx?.target(null);
+    me.setRunMode(false);
+    me.setApron(true);
+    me.c.groundY = 0;
+    h.stage.scene.add(me.c.root);
+    me.c.stop();
+    if (home) me.c.pos = { ...home };
+    me.c.speed = roomSpeed;
+    drops.clear();
+    await h.left();
+  }
+
+  // ---------- Actions: one GameAPI call each, then draw the answer ----------
+  type Kind = 'punch' | 'place' | 'plant';
+  /** What a refusal says (not while repeating: a held press must not nag). */
+  function refused(problem: string, quiet: boolean): void {
+    if (quiet) return;
+    const text = REALM_REFUSALS[problem];
+    if (text) toast(text);
+  }
+
+  function gains(g: GainList | undefined): void {
+    if (g && g.length > 0) h.popups.show(g);
+  }
+
+  /** The block id a kind sounds like (its material voice). */
+  const voiceId = (kind: string): string => realmBlockId(kind) ?? 'stone';
+
+  /**
+   * One action at `cell` (punch: the block; place: the face; plant: the host). `quiet` = a repeat. 'walk' answers walk the avatar
+   * closer, then the action is tried once more on arrival (not for a repeat: the hold tries again by itself).
+   */
+  async function act(kind: Kind, cell: RealmCell, face: Face | null, quiet: boolean, retry = true): Promise<RealmResult | null> {
+    if (!grid || !walker || busy) return null;
+    busy = true;
+    let res: RealmResult;
+    const g = grid;
+    const was = kindOf(g, cell.x, cell.y, cell.z);
+    try {
+      if (kind === 'punch') res = await api.realmHit(cell, h.quickBreak());
+      else if (kind === 'plant') res = await api.realmPlant(cell, input.tool as never);
+      else res = await api.realmPlace(face!, input.tool!, input.facingFor(cell));
+    } finally {
+      busy = false;
+    }
+    if (!active) return res;
+    const t = clock;
+    switch (res.kind) {
+      case 'placed': {
+        lastPlaceAt = t;
+        h.block('placed', { id: voiceId(input.tool ?? 'stone') });
+        await refresh(res.changed);
+        fx?.burst(res.cell.x, res.cell.y, res.cell.z, kindColors(kindOf(g, res.cell.x, res.cell.y, res.cell.z)).top, 4);
+        walker.faceTo(res.cell.x + 0.5, res.cell.z + 0.5);
+        h.bagChanged();
+        break;
+      }
+      case 'cracked': {
+        h.block('cracked', { id: voiceId(was), progress: res.hits / Math.max(1, res.hardness) });
+        fx?.hit(cell.x, cell.y, cell.z, res.hits / Math.max(1, res.hardness), t);
+        fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 3);
+        me.c.gesture('cheer', 180);
+        walker.faceTo(cell.x + 0.5, cell.z + 0.5);
+        await refresh();
+        break;
+      }
+      case 'broken': {
+        h.block('broken', { id: voiceId(was), progress: 1 });
+        fx?.hideCrack();
+        fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 12);
+        me.c.gesture('cheer', 180);
+        walker.faceTo(cell.x + 0.5, cell.z + 0.5);
+        await refresh(res.changed);
+        gains(res.gains);
+        drops.poke();
+        h.bagChanged();
+        break;
+      }
+      case 'planted':
+      case 'spliced':
+        h.block('placed', { id: 'dirt' });
+        await refresh();
+        gains(res.gains);
+        if (res.kind === 'spliced') toast('Two seeds in one plant: something new will grow.');
+        h.bagChanged();
+        break;
+      case 'harvested':
+        plants.harvestFx(realmKey(cell));
+        h.block('broken', { id: 'thatch', progress: 1 });
+        await refresh(res.changed);
+        gains(res.gains);
+        drops.poke();
+        h.bagChanged();
+        break;
+      case 'unripe':
+        plants.shake(realmKey(cell));
+        if (!quiet) {
+          const s = Math.ceil(res.leftMs / 1000);
+          const text = s > 90 ? `Not ripe yet: about ${Math.ceil(s / 60)} min.` : `Not ripe yet: ${s} s.`;
+          toast(text);
+        }
+        break;
+      case 'walk': {
+        h.block('walk', { id: voiceId(was) });
+        if (quiet || !retry) break;
+        input.stopSteer();
+        walker.follow(res.path, () => void act(kind, cell, face, false, false));
+        break;
+      }
+      case 'refused':
+        refused(res.problem, quiet);
+        break;
+    }
+    return res;
+  }
+
+  /** The body is sent to the API at most every STAND_EVERY_MS, and once more when it stops. */
+  let standSent = -Infinity;
+  let standDirty = false;
+  function reportStand(force: boolean): void {
+    if (!walker || !active) return;
+    const now = performance.now();
+    if (!force && now - standSent < STAND_EVERY_MS) {
+      standDirty = true;
+      return;
+    }
+    standSent = now;
+    standDirty = false;
+    void api.realmStand(walker.body);
+  }
+
+  const input = createRealmInput3d({
+    canvas: h.stage.canvas,
+    toast,
+    grid: () => grid,
+    realm: () => realm,
+    walker: () => walker,
+    camera: cam,
+    fx: () => fx,
+    stick: h.stick,
+    moveMode: h.moveMode,
+    bonus: () => bonus,
+    clock: () => clock,
+    hopPaused: (now) => now - lastPlaceAt < REALM_HOP_PAUSE_MS / 1000,
+    act: (kind, cell, face, quiet) => act(kind, cell, face, quiet),
+    busy: () => busy,
+    moved: () => reportStand(false),
+    stopped: () => reportStand(true),
+    walkTo: (goal) =>
+      void api.realmWalk(goal).then((r) => {
+        if (r && walker) walker.follow(r.path);
+      }),
+    scene,
+    ui: h.ui,
+    label: (text, has) => hud.label(text, has),
+  });
+
+  /** The cracks of the saved realm as share of their hardness (the nearest MAX first). */
+  function crackList(): { x: number; y: number; z: number; share: number }[] {
+    if (!realm || !grid || !walker) return [];
+    const at = apiNow();
+    const f = walker.feet;
+    const out: { x: number; y: number; z: number; share: number; d: number }[] = [];
+    for (const [k, c] of Object.entries(realm.cracks)) {
+      if (at - c.hitAt > BLOCK_HEAL_MS) continue;
+      const cell = parseRealmKey(k);
+      if (!cell) continue;
+      const hard = realmHardness(kindOf(grid, cell.x, cell.y, cell.z), h.quickBreak());
+      const hits = realmHitsNow(realm, cell, at);
+      if (!hard || hits <= 0) continue;
+      out.push({ ...cell, share: Math.min(1, hits / hard), d: Math.hypot(cell.x - f.x, cell.y - f.y, cell.z - f.z) });
+    }
+    return out.sort((a, b) => a.d - b.d);
+  }
+
+  return {
+    get active(): boolean {
+      return active;
+    },
+    scene,
+    camera: cam.camera,
+    /** The Worlds card: in at once (no price, no gate). */
+    async askEnter(): Promise<void> {
+      await enter();
+    },
+    enter,
+    leave,
+    /** The hotbar picked a block or seed (null = the fist). */
+    select(id: string | null): void {
+      input.select(id);
+    },
+    press: (at: Screen) => input.press(at),
+    move: (at: Screen) => input.move(at),
+    release: (at: Screen, tap: boolean) => input.release(at, tap),
+    /** 'Move with: Both': a short tap by the stick thumb walks there. */
+    tapWalk: (at: Screen) => input.tapWalk(at),
+    turn: (d: 1 | -1) => cam.turn(d),
+    drag: (dx: number) => cam.drag(dx),
+    dragEnd: () => cam.dragEnd(),
+    zoom: (f: number) => cam.zoomBy(f),
+    frame(dt: number, t: number): void {
+      if (!active || !grid || !walker || !chunks || !fx) return;
+      clock = t;
+      input.frame(dt);
+      if (standDirty) reportStand(false);
+      // The walker sets the height (hops); the character then walks and places itself (not me.update: that eases to the room floor).
+      walker.update(t);
+      me.c.update(dt, t);
+      const feet = walker.feet;
+      cam.update(dt, new THREE.Vector3(feet.x, feet.y + 0.8, feet.z));
+      chunks.cut.uCut.value.set(feet.x, feet.y + 0.9, feet.z);
+      chunks.cut.uCam.value.copy(cam.toCamera());
+      chunks.cut.uFeet.value = feet.y;
+      chunks.flush();
+      chunks.update(t);
+      fx.update(dt, t);
+      fx.cracks(crackList());
+      plants.update(dt, t, apiNow());
+      drops.update(dt, t);
+      // The sun and its shadow box follow the avatar (whole units: no shadow shimmer).
+      const sx = Math.round(feet.x);
+      const sz = Math.round(feet.z);
+      sun.position.set(sx - 2, feet.y + 22, sz + 14);
+      sun.target.position.set(sx, Math.round(feet.y), sz);
+      const fc = walker.cell;
+      const now = performance.now();
+      if (standable(grid, fc.x, fc.y, fc.z) && nearLava(grid, fc.x, fc.y, fc.z) && now - lastHot > HOT_EVERY_MS * 4) {
+        lastHot = now;
+        toast('Hot! Lava next to you.');
+      }
+      h.popups.update(cam.toScreen(new THREE.Vector3(feet.x, feet.y + 2.2, feet.z)));
+      const r = h.stage.renderer;
+      r.render(scene, cam.camera);
+      if (statsOn) hud.stats(`realm\ndraw calls ${r.info.render.calls}\ntriangles ${r.info.render.triangles}\nchunk meshes ${chunks.meshCount}\nrebuild last ${chunks.buildMs.last.toFixed(2)} ms\nrebuild max ${chunks.buildMs.max.toFixed(2)} ms`);
+    },
+    /** Draw calls of the last frame and the chunk rebuild times (perf check, e2e). */
+    stats: () => ({ calls: h.stage.renderer.info.render.calls, triangles: h.stage.renderer.info.render.triangles, meshes: chunks?.meshCount ?? 0, buildMs: chunks ? { ...chunks.buildMs } : null }),
+    /** For the end-to-end hook. */
+    e2e: {
+      get grid(): RealmGrid | null {
+        return grid;
+      },
+      get realm(): RealmState | null {
+        return realm;
+      },
+      get feet() {
+        return walker?.feet ?? null;
+      },
+      get cell() {
+        return walker?.cell ?? null;
+      },
+      kindAt: (x: number, y: number, z: number): string => (grid ? kindOf(grid, x, y, z) : 'air'),
+      /** The screen point of a block face's middle (a hair in front of it, so the pick never lands on the edge). */
+      screenOf: (x: number, y: number, z: number, n: readonly [number, number, number], up = 0.5) =>
+        cam.toScreen(new THREE.Vector3(x + 0.5 + n[0] * 0.52, y + (n[1] === 0 ? up : 0.5) + n[1] * 0.52, z + 0.5 + n[2] * 0.52)),
+      get tool() {
+        return input.tool;
+      },
+      pick: (x: number, y: number) => input.pick({ x, y }),
+      drops: () => drops.drops,
+      picked: () => drops.picked,
+      /** Times every live chunk's rebuild now (ms each). */
+      rebuildAll(): number[] {
+        if (!chunks || !grid) return [];
+        const out: number[] = [];
+        for (let cz = 0; cz < 4; cz++)
+          for (let cx = 0; cx < 4; cx++) {
+            chunks.dirtyChunk(cx, cz);
+            if (chunks.flush() > 0) out.push(chunks.buildMs.last);
+          }
+        return out;
+      },
+    },
+  };
+}
+
+export type Realm3d = ReturnType<typeof setupRealm3d>;

@@ -30,6 +30,10 @@ export interface RunPlace3d {
   status: string;
   locked(): string | null;
   go(): void;
+  /** True while the player is there (the realm): its card says Here, and every room card opens (also the room the player left). */
+  here?(): boolean;
+  /** Leaves it first when another card is chosen (the realm: back to the stage scene). */
+  leave?(): Promise<void>;
 }
 
 export interface Places3dHooks {
@@ -126,8 +130,9 @@ export function setupPlaces3d(h: Places3dHooks) {
     }
   }
 
-  async function openKind(kind: RoomKind): Promise<void> {
-    if (kind === view.room.kind || busy) return;
+  /** `again` = open it even when it is the room the view shows (coming back from the realm). */
+  async function openKind(kind: RoomKind, again = false): Promise<void> {
+    if ((kind === view.room.kind && !again) || busy) return;
     const p = await api.getPlayer();
     const id = kind === 'hotel' ? p.hotelRoomId : kind === 'shop' ? p.shopRoomId : kind === 'lakeside' ? p.lakesideRoomId : kind === 'farm' ? p.farmRoomId : p.cellarRoomId;
     if (id === undefined) return;
@@ -142,25 +147,31 @@ export function setupPlaces3d(h: Places3dHooks) {
     }
   }
 
+  /** The away place the player is in now (the realm), if any. */
+  const away = (): RunPlace3d | null => [...runs.values()].find((r) => r.here?.()) ?? null;
   const travel = createTravelPanel(h.ui, (place) => {
     const kind = CARD_KIND[place];
     const run = runs.get(place);
+    const there = away();
     if (run && !run.locked()) {
       panels.close();
+      if (there && there !== run) return void there.leave?.().then(() => run.go());
       return run.go();
     }
     if (!kind) return;
     panels.close();
+    if (there) return void there.leave?.().then(() => openKind(kind, true));
     void openKind(kind);
   });
   panels.add('travel', travel.el, () => travel.refresh(cards()));
   const cards = (): PlaceCard[] =>
-    (['hotel', 'shop', 'farm', 'lakeside', 'mine', 'dungeon'] as const).map((place) => {
+    (['realm', 'hotel', 'shop', 'farm', 'lakeside', 'mine', 'dungeon'] as const).flatMap((place) => {
       const kind = CARD_KIND[place];
       const run = runs.get(place);
-      if (run) return { place, status: run.status, locked: run.locked(), here: false };
+      if (run) return [{ place, status: run.status, locked: run.locked(), here: run.here?.() ?? false }];
+      if (place === 'realm') return [];
       const ready = kind === 'hotel' || kind === 'shop' || (kind !== undefined && places.has(kind));
-      return { place, status: place === 'shop' ? 'Guests, drinks and dishes' : place === 'hotel' ? 'Your own room' : '', locked: ready ? null : 'Not in 3D yet', here: kind === view.room.kind };
+      return [{ place, status: place === 'shop' ? 'Guests, drinks and dishes' : place === 'hotel' ? 'Your own room' : '', locked: ready ? null : 'Not in 3D yet', here: kind === view.room.kind && away() === null }];
     });
 
   return {

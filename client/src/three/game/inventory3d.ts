@@ -33,6 +33,8 @@ export interface Inventory3dHooks {
   dropped?(): void;
   /** May the inventory drawer open now (no run owns the screen, not placing or painting)? Default yes. */
   canOpenDrawer?(): boolean;
+  /** THE BLOCK REALM: true while every block and seed works where the player is (no room kind greys them out). */
+  anywhere?(): boolean;
 }
 
 export async function setupInventory3d(h: Inventory3dHooks) {
@@ -175,7 +177,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
         if (isSeedId(id) || isBlockId(id)) {
           const n = m[id] ?? 0;
           const name = isBlockId(id) ? getBlockType(id).name : getMaterialType(id).name;
-          const fits = isBlockId(id) ? getBlockType(id).placeIn.includes(room.kind) : room.kind === 'farm';
+          const fits = h.anywhere?.() === true || (isBlockId(id) ? getBlockType(id).placeIn.includes(room.kind) : room.kind === 'farm');
           return { typeId: id, count: n, usable: n > 0 && fits, name };
         }
         const count = countInInventory(inv.furniture, id);

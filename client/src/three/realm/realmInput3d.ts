@@ -1,0 +1,481 @@
+// REALM INPUT (B1 S3; the /voxel.html prototype's controls on the game's input, core/input.ts + core/stick3d.ts). MOVING IS SEPARATE
+// FROM ACTING (Q84: the realm uses the stick + the Action button):
+// - the floating stick (left thumb) or WASD / arrows move freely (shared moveStep: wall slide, auto hop, LEDGE STOP at a soft push, no
+//   hop for REALM_HOP_PAUSE_MS after a place); the Jump button / Space hops (looks only: a one-block climb is the walk rule's auto hop);
+// - the HOTBAR TOOL acts: the empty hand punches, a block places on the tapped FACE (the exact ghost: its shape and facing, red with a
+//   refusal tag, dim when out of reach), a seed plants on the tapped block. A press on a block in reach acts AT ONCE and holding repeats
+//   at the punch beat (sliding moves on to the block under the finger; a placing finger draws a line, one block per new cell);
+// - the ACTION button (or E / F) acts on THE ONE yellow target in front (shared pickTarget), holding repeats;
+// - a tap on the floor walks there (Tap / Both), a tap on a block out of reach asks the API, which walks closer first.
+// Nothing here decides what is allowed: the problems only pick the ghost's look and tag; the GameAPI answers.
+import * as THREE from 'three';
+import {
+  BLOCK_HIT_COOLDOWN_MS,
+  breakable,
+  feetCell,
+  getBlockType,
+  getCell,
+  inRealmReach,
+  intentOf,
+  isSeedId,
+  isSolid,
+  moveStep,
+  pickTarget,
+  placeCellOf,
+  R_AIR,
+  R_LAVA,
+  REALM_MOVE_SPEED,
+  realmKey,
+  realmPlaceProblem,
+  realmPlantProblem,
+  settle,
+  standCell,
+  standOn,
+  stairFacingFrom,
+  stillValid,
+  BUILD_CELL,
+  type Face,
+  type RealmBody,
+  type RealmCell,
+  type RealmGrid,
+  type RealmResult,
+  type RealmState,
+  type RealmTarget,
+  type SeedId,
+} from '@pixel-hotel/shared';
+import type { Toast } from '../../ui/toast.ts';
+import { blockLook } from '../blocks/blockLooks.ts';
+import { Ghost3d, GhostTag, REFUSAL_TAGS } from '../blocks/ghost3d.ts';
+import type { Screen } from '../core/input.ts';
+import { groundDir, isMoveKey, keysDir, type MoveMode, type StickVec, tapWalkOn } from '../core/moveMode.ts';
+import { hex } from '../kit.ts';
+import type { VoxelCamera } from './realmCamera.ts';
+import { CUT_ABOVE, CUT_RADIUS, CUT_START } from './realmChunks.ts';
+import type { RealmFx } from './realmFx.ts';
+import { rayBlock } from './realmMesher.ts';
+import type { RealmWalker } from './realmWalker.ts';
+
+/** A held punch (finger or Action) repeats at this beat; the rule's cooldown (BLOCK_HIT_COOLDOWN_MS + skills) refuses anything faster. */
+export const REPEAT_MS = BLOCK_HIT_COOLDOWN_MS + 10;
+/** A placing finger draws at most one block per this long. */
+const PLACE_MS = 130;
+/** A held target changes only after the finger itself moved this far (CSS px): a resting thumb jitters, and the camera moves. */
+const SLIDE_PX = 12;
+/** A kept target (tapped, or while Action is held) is let go once the avatar walked this far (blocks). */
+const KEEP_MOVE = 0.5;
+
+export type RealmToolKind = 'fist' | 'block' | 'seed';
+export const toolKind = (tool: string | null): RealmToolKind => (tool === null ? 'fist' : isSeedId(tool) ? 'seed' : 'block');
+
+export interface RealmInputHooks {
+  canvas: HTMLCanvasElement;
+  toast: Toast;
+  grid(): RealmGrid | null;
+  realm(): RealmState | null;
+  walker(): RealmWalker | null;
+  camera: VoxelCamera;
+  fx(): RealmFx | null;
+  stick(): StickVec;
+  moveMode(): MoveMode;
+  /** The side-reach bonus (Long arms). */
+  bonus(): number;
+  /** The frame clock (s). */
+  clock(): number;
+  /** True during the auto-hop pause after a place (clock s). */
+  hopPaused(now: number): boolean;
+  act(kind: 'punch' | 'place' | 'plant', cell: RealmCell, face: Face | null, quiet: boolean): Promise<RealmResult | null>;
+  busy(): boolean;
+  /** The stick moved the body (report it, throttled) / stopped (report it now). */
+  moved(): void;
+  stopped(): void;
+  walkTo(goal: RealmCell): void;
+  scene: THREE.Scene;
+  ui: HTMLElement;
+  /** The Action button's label and whether it has a target. */
+  label(text: string, has: boolean): void;
+}
+
+interface Held {
+  kind: 'punch' | 'place' | 'plant';
+  cell: RealmCell;
+  face: Face;
+  anchor: Screen;
+  at: number;
+  placed: Set<string>;
+}
+
+const typing = (e: KeyboardEvent): boolean => e.target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName);
+
+export function createRealmInput3d(h: RealmInputHooks) {
+  let tool: string | null = null;
+  let held: Held | null = null;
+  /** The press: where it went down and whether it acted (a press that did not act may still be a tap-walk). */
+  let press: { at: Screen; acted: boolean } | null = null;
+  let actionHeld = false;
+  let lastAction = -Infinity;
+  let lastRepeat = -Infinity;
+  let steering = false;
+  let kept: { t: RealmTarget; x: number; z: number } | null = null;
+  let hover: Screen | null = null;
+  const keys = new Set<string>();
+  const ghost = new Ghost3d(h.scene);
+  const tag = new GhostTag(h.ui);
+  const ray = new THREE.Raycaster();
+  let on = false;
+
+  addEventListener('keydown', (e) => {
+    if (!on || e.ctrlKey || e.metaKey || e.altKey || typing(e) || !isMoveKey(e.code)) return;
+    e.preventDefault();
+    keys.add(e.code);
+  });
+  addEventListener('keyup', (e) => keys.delete(e.code));
+  addEventListener('blur', () => keys.clear());
+  h.canvas.addEventListener('pointermove', (e) => {
+    if (on && e.pointerType === 'mouse') hover = { x: e.clientX, y: e.clientY };
+  });
+  h.canvas.addEventListener('pointerleave', () => (hover = null));
+
+  const body = (): RealmBody | null => h.walker()?.body ?? null;
+  const feet = (): RealmCell | null => {
+    const b = body();
+    return b ? feetCell(b) : null;
+  };
+
+  /** True when block (x, y, z) is cut away (see-through) right now: taps go through it, like the eye does. */
+  function cutAway(x: number, y: number, z: number): boolean {
+    const w = h.walker();
+    if (!w) return false;
+    const f = w.feet;
+    const c = new THREE.Vector3(f.x, f.y + 0.9, f.z);
+    const toCam = h.camera.toCamera();
+    const v = new THREE.Vector3(x + 0.5, y + 0.5, z + 0.5).sub(c);
+    const t = v.dot(toCam);
+    if (t <= CUT_START || y + 0.5 <= f.y + CUT_ABOVE) return false;
+    return v.sub(toCam.multiplyScalar(t)).length() < CUT_RADIUS - 0.25;
+  }
+
+  function pick(at: Screen): Face | null {
+    const g = h.grid();
+    if (!g) return null;
+    ray.setFromCamera(new THREE.Vector2((at.x / innerWidth) * 2 - 1, -(at.y / innerHeight) * 2 + 1), h.camera.camera);
+    const o = ray.ray.origin;
+    const d = ray.ray.direction;
+    return rayBlock(g, [o.x, o.y, o.z], [d.x, d.y, d.z], 400, cutAway);
+  }
+
+  /** A stairs block rises away from the avatar (shared stairFacingFrom on the avatar's point). */
+  function facingFor(cell: RealmCell): number | undefined {
+    const b = body();
+    if (tool === null || isSeedId(tool) || getBlockType(tool).shape !== 'stairs' || !b) return undefined;
+    return stairFacingFrom({ x: b.x * BUILD_CELL, y: b.z * BUILD_CELL }, cell.x, cell.z);
+  }
+
+  /** The face a block tapped onto `hit` goes through: a tap on lava fills the lava cell itself. */
+  function placeFace(g: RealmGrid, hit: Face): Face {
+    if (getCell(g, hit.x, hit.y, hit.z) !== R_LAVA) return hit;
+    return { x: hit.x - hit.n[0], y: hit.y - hit.n[1], z: hit.z - hit.n[2], n: hit.n };
+  }
+
+  /** The seed's host for the Action button: the block in front whose top is open (the floor ahead first). */
+  function seedHost(g: RealmGrid, b: RealmBody, facing: { x: number; z: number }): RealmTarget | null {
+    const f = feetCell(b);
+    const ahead = { x: Math.floor(b.x + facing.x * 0.9), y: f.y - 1, z: Math.floor(b.z + facing.z * 0.9) };
+    for (const c of [ahead, { x: f.x, y: f.y - 1, z: f.z }]) if (isSolid(g, c.x, c.y, c.z) && getCell(g, c.x, c.y + 1, c.z) === R_AIR) return { ...c, kind: 'punch', n: [0, 1, 0] };
+    const t = pickTarget(g, b, facing, 'fist', h.bonus());
+    return t && getCell(g, t.x, t.y + 1, t.z) === R_AIR ? { ...t, n: [0, 1, 0] } : null;
+  }
+
+  /** THE ONE TARGET for the Action button: the one in front, except that a tapped or held one stays while valid and you stand still. */
+  function aim(): RealmTarget | null {
+    const g = h.grid();
+    const w = h.walker();
+    const b = body();
+    if (!g || !w || !b) return null;
+    const kind = toolKind(tool);
+    const t = kept?.t;
+    if (t && kept && Math.hypot(b.x - kept.x, b.z - kept.z) < KEEP_MOVE && (kind === 'seed' ? breakable(g, t.x, t.y, t.z) : (t.kind === 'punch') === (kind === 'fist') && stillValid(g, b, t, h.bonus()))) return t;
+    kept = null;
+    if (kind === 'seed') return seedHost(g, b, w.facing);
+    return pickTarget(g, b, w.facing, kind === 'fist' ? 'fist' : (tool as string), h.bonus());
+  }
+
+  function tooFar(c: RealmCell): void {
+    h.fx()?.tooFar(c, h.clock());
+    h.toast('Too far');
+  }
+
+  /** The action a press or tap on `hit` does with the tool now. */
+  function doesOn(hit: Face): 'punch' | 'place' | 'plant' | 'walk' | 'far' {
+    const g = h.grid();
+    const f = feet();
+    if (!g || !f) return 'far';
+    const kind = toolKind(tool);
+    const near = inRealmReach(f, hit, h.bonus());
+    const walk = tapWalkOn(h.moveMode());
+    const plantHere = h.realm()?.plants[realmKey(hit)] !== undefined;
+    if (near) {
+      if (kind === 'seed') return plantHere || hit.n[1] === 1 ? 'plant' : 'place';
+      if (kind === 'block') return 'place';
+      // The fist: intentOf (the floor further than the next cell walks, with tap-to-walk on); a plant is punched (harvest).
+      const intent = walk ? intentOf(f, hit, 'fist', h.bonus()) : 'punch';
+      return plantHere ? 'punch' : intent === 'walk' ? 'walk' : 'punch';
+    }
+    return walk && hit.n[1] === 1 && standOn(g, hit) ? 'walk' : walk ? (kind === 'fist' ? 'punch' : kind === 'seed' ? 'plant' : 'place') : 'far';
+  }
+
+  function run(kind: 'punch' | 'place' | 'plant', hit: Face, quiet: boolean): void {
+    const g = h.grid();
+    if (!g) return;
+    if (kind === 'place' && toolKind(tool) === 'seed') {
+      // A seed on a side face plants on the block's top only: say so.
+      if (!quiet) h.toast('Seeds go on the top of a block.');
+      return;
+    }
+    if (kind === 'place') {
+      const face = placeFace(g, hit);
+      void h.act('place', placeCellOf(face), face, quiet);
+    } else void h.act(kind, { x: hit.x, y: hit.y, z: hit.z }, null, quiet);
+  }
+
+  function walkTo(hit: Face): void {
+    const g = h.grid();
+    if (!g || steering) return;
+    const goal = standOn(g, hit) ?? placeCellOf(hit);
+    h.walkTo(goal);
+  }
+
+  /** The stick (analog) or else the keys, both screen directions: free movement with wall slide, auto hop and ledge stop. */
+  function steer(dt: number): void {
+    const g = h.grid();
+    const w = h.walker();
+    if (!g || !w) return;
+    const s = h.stick();
+    const k = keysDir(keys);
+    const v = s.m > 0 ? s : { x: k.x, y: k.y, m: Math.hypot(k.x, k.y) };
+    const was = steering;
+    steering = v.m > 0;
+    if (!steering) {
+      if (was) h.stopped();
+      return;
+    }
+    if (w.walking) w.stop();
+    const toCam = h.camera.toCamera();
+    const dir = groundDir(v.x, v.y, toCam.x, toCam.z);
+    const from = settle(g, w.body);
+    const to = moveStep(g, from, dir.x * REALM_MOVE_SPEED * v.m * dt, dir.z * REALM_MOVE_SPEED * v.m * dt, {
+      ledgeStop: true,
+      push: v.m,
+      noHop: h.hopPaused(h.clock()) && !w.jumping,
+    });
+    if (Math.hypot(to.x - from.x, to.z - from.z) > 1e-4) {
+      w.moveFree(to, standCell(g, to));
+      h.moved();
+    } else {
+      // Against a wall: stand and face it (it becomes the target).
+      w.standFree(from, standCell(g, from));
+      w.faceTo(from.x + dir.x, from.z + dir.z);
+    }
+  }
+
+  function actOnTarget(repeated: boolean): void {
+    lastAction = h.clock();
+    const t = aim();
+    const kind = toolKind(tool);
+    if (!t) {
+      if (!repeated) h.toast(kind === 'fist' ? 'Nothing to punch in front.' : kind === 'seed' ? 'No block top in front to plant on.' : 'No free spot in front.');
+      return;
+    }
+    const b = body();
+    if (b) kept = { t, x: b.x, z: b.z };
+    if (kind === 'fist') void h.act('punch', t, null, repeated);
+    else if (kind === 'seed') void h.act('plant', t, null, repeated);
+    // A place target is the free cell; the face is the block it rests on, looking into the cell.
+    else void h.act('place', t, { x: t.x - t.n[0], y: t.y - t.n[1], z: t.z - t.n[2], n: t.n }, repeated);
+  }
+
+  /** A held press or the Action button repeats at the beat; the finger's target stays its world cell. */
+  function repeat(): void {
+    const now = h.clock();
+    if (actionHeld && now - lastAction >= REPEAT_MS / 1000 && !h.busy()) actOnTarget(true);
+    if (!held || held.kind === 'place' || now - lastRepeat < REPEAT_MS / 1000 || h.busy()) return;
+    const g = h.grid();
+    const f = feet();
+    if (!g || !f) return;
+    const c = held.cell;
+    if (held.kind === 'punch' && !breakable(g, c.x, c.y, c.z) && !h.realm()?.plants[realmKey(c)]) return;
+    if (!inRealmReach(f, c, h.bonus())) return;
+    lastRepeat = now;
+    if (held.kind === 'plant') return; // one seed per press
+    void h.act('punch', c, null, true);
+  }
+
+  /** The ghost: what a tap or the Action button would do now (PC: under the mouse; touch: the target in front). */
+  function showGhost(): RealmTarget | null {
+    const g = h.grid();
+    const realm = h.realm();
+    const b = body();
+    const fx = h.fx();
+    if (!g || !realm || !b || !fx) return null;
+    const kind = toolKind(tool);
+    let target = aim();
+    const hv = hover ? pick(hover) : null;
+    if (hv && !held && !actionHeld) {
+      if (kind === 'block') {
+        const face = placeFace(g, hv);
+        target = { ...placeCellOf(face), kind: 'place', n: face.n };
+      } else if (breakable(g, hv.x, hv.y, hv.z)) target = { x: hv.x, y: hv.y, z: hv.z, kind: 'punch', n: hv.n };
+    }
+    if (held?.kind === 'punch') target = { ...held.cell, kind: 'punch', n: held.face.n };
+    tag.hide();
+    ghost.hide();
+    if (!target) {
+      fx.target(null);
+      return null;
+    }
+    if (kind === 'fist') {
+      fx.target(target);
+      return target;
+    }
+    // A seed on a young plant splices into it (the API's realmPlant): no refusal tag for 'taken' there.
+    const splice = kind === 'seed' && realm.plants[realmKey(target)] !== undefined;
+    const problem = splice ? null : kind === 'seed' ? realmPlantProblem(realm, g, target, tool as SeedId, b, h.bonus()) : realmPlaceProblem(realm, g, target, b, h.bonus());
+    if (kind === 'seed') {
+      fx.target(problem === null || problem === 'reach' ? target : null);
+    } else {
+      fx.target(null);
+      const stairs = getBlockType(tool as string).shape === 'stairs';
+      ghost.show({
+        kind: stairs ? 'stairs' : 'box',
+        x: target.x + 0.5,
+        y: target.y + (stairs ? 0.5 : 0.5),
+        z: target.z + 0.5,
+        sx: 1.002,
+        sy: 1.002,
+        facing: facingFor(target),
+        mode: problem && problem !== 'reach' ? 'bad' : 'place',
+        color: hex(blockLook(tool as string).base),
+        near: problem !== 'reach',
+      });
+      if (stairs) ghost.group.scale.set(1 / 0.96, 1 / 0.6, 1 / 0.96);
+    }
+    const text = problem && problem !== 'reach' ? REFUSAL_TAGS[problem] ?? (problem === 'support' ? 'Needs a block beside' : null) : null;
+    if (text) {
+      const p = h.camera.toScreen(new THREE.Vector3(target.x + 0.5, target.y + 1.1, target.z + 0.5));
+      tag.show(text, p.x, p.y);
+    }
+    return target;
+  }
+
+  return {
+    get tool(): string | null {
+      return tool;
+    },
+    facingFor,
+    /** The block face under a screen point (e2e, the same pick a press uses). */
+    pick,
+    select(id: string | null): void {
+      tool = id;
+      kept = null;
+      held = null;
+    },
+    reset(): void {
+      held = null;
+      press = null;
+      actionHeld = false;
+      kept = null;
+      steering = false;
+      keys.clear();
+      hover = null;
+      ghost.hide();
+      tag.hide();
+      on = false;
+    },
+    stopSteer(): void {
+      held = null;
+    },
+    /** A press: a block in reach acts at once and owns the press; else it may be a tap-walk on release. Always claimed. */
+    press(at: Screen): boolean {
+      on = true;
+      held = null;
+      press = { at, acted: false };
+      const hit = pick(at);
+      if (!hit) return true;
+      const does = doesOn(hit);
+      const f = feet();
+      if (does === 'walk' || does === 'far' || !f || !inRealmReach(f, hit, h.bonus())) return true;
+      press.acted = true;
+      h.walker()?.stop();
+      held = { kind: does, cell: { x: hit.x, y: hit.y, z: hit.z }, face: hit, anchor: at, at: h.clock(), placed: new Set() };
+      if (does === 'punch') {
+        const b = body();
+        if (b) kept = { t: { ...held.cell, kind: 'punch', n: hit.n }, x: b.x, z: b.z };
+        lastRepeat = h.clock();
+      }
+      if (does === 'place') {
+        const g = h.grid();
+        if (g) held.placed.add(realmKey(placeCellOf(placeFace(g, hit))));
+      }
+      run(does, hit, false);
+      return true;
+    },
+    /** The finger itself slid: a punch moves on to the block under it, a placing finger draws a line (one block per new cell). */
+    move(at: Screen): void {
+      if (!held || Math.hypot(at.x - held.anchor.x, at.y - held.anchor.y) < SLIDE_PX) return;
+      const hit = pick(at);
+      const f = feet();
+      const g = h.grid();
+      if (!hit || !f || !g || !inRealmReach(f, hit, h.bonus())) return;
+      held.anchor = at;
+      if (held.kind === 'punch') {
+        held.cell = { x: hit.x, y: hit.y, z: hit.z };
+        held.face = hit;
+        return;
+      }
+      if (held.kind !== 'place' || h.clock() - held.at < PLACE_MS / 1000 || h.busy()) return;
+      const face = placeFace(g, hit);
+      const k = realmKey(placeCellOf(face));
+      if (held.placed.has(k)) return;
+      held.placed.add(k);
+      held.at = h.clock();
+      void h.act('place', placeCellOf(face), face, true);
+    },
+    release(at: Screen, tap: boolean): void {
+      const p = press;
+      held = null;
+      press = null;
+      if (!p || p.acted || !tap) return;
+      const hit = pick(at);
+      if (!hit) return;
+      const does = doesOn(hit);
+      if (does === 'walk') walkTo(hit);
+      else if (does === 'far') tooFar(hit);
+      // Out of reach with tap-to-walk on: the API walks closer, then acts.
+      else run(does, hit, false);
+    },
+    /** 'Move with: Both': the stick thumb's short tap walks to the floor there (never acts). */
+    tapWalk(at: Screen): void {
+      const hit = pick(at);
+      const g = h.grid();
+      if (hit && g && hit.n[1] === 1 && standOn(g, hit)) walkTo(hit);
+    },
+    action(down: boolean): void {
+      if (down === actionHeld) return;
+      actionHeld = down;
+      if (down) actOnTarget(false);
+    },
+    jump(): void {
+      h.walker()?.jump();
+    },
+    /** Per frame: steer, repeat, the ghost and the Action label. */
+    frame(dt: number): void {
+      on = true;
+      steer(dt);
+      repeat();
+      const t = showGhost();
+      const kind = toolKind(tool);
+      h.label(kind === 'fist' ? 'Punch' : kind === 'seed' ? 'Plant' : 'Place', t !== null);
+    },
+  };
+}
+
+export type RealmInput3d = ReturnType<typeof createRealmInput3d>;

@@ -1,12 +1,15 @@
-// VOXEL PROTOTYPE: punch feedback. The crack overlay on the block being hit (the game's crack textures, blocks/blockTextures.ts), a
-// little squash of that block, break CHIPS (one instanced mesh, gravity, bounce on the realm) and the face marker for placing.
+// REALM FX (B1 S3; moved from the /voxel.html prototype fx.ts): punch feedback. CRACKS on every block the saved realm lists in
+// realm.cracks (the game's crack textures, blocks/blockTextures.ts; a pool of boxes, share = hits / hardness), a little squash of the
+// block just hit, break CHIPS (one instanced mesh, gravity, bounce on the realm), the target outline and the red "too far" shake.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { crackTexture } from '../three/blocks/blockTextures.ts';
-import type { Rgb } from './mesher.ts';
+import { crackTexture } from '../blocks/blockTextures.ts';
+import type { Rgb } from './realmMesher.ts';
 import { isSolid, type RealmGrid as Realm } from '@pixel-hotel/shared';
 
 const MAX_CHIPS = 48;
+/** At most this many cracked blocks show at once (the nearest ones; cracks heal after BLOCK_HEAL_MS anyway). */
+const MAX_CRACKS = 8;
 const CHIP_LIFE_S = 0.9;
 const FAR_S = 0.45;
 
@@ -31,6 +34,7 @@ function cellFrame(color: string, thick: number): THREE.Mesh {
 
 export class VoxelFx {
   private readonly crack: THREE.Mesh;
+  private readonly crackPool: THREE.Mesh[] = [];
   private readonly crackMats: THREE.MeshBasicMaterial[];
   private readonly chips: THREE.InstancedMesh;
   private readonly chip: { p: THREE.Vector3; v: THREE.Vector3; r: THREE.Euler; life: number }[] = [];
@@ -47,12 +51,18 @@ export class VoxelFx {
 
   constructor(
     scene: THREE.Scene,
-    private readonly realm: Realm,
+    private realm: Realm,
   ) {
     this.crackMats = [1, 2, 3].map((s) => new THREE.MeshBasicMaterial({ map: crackTexture(s), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
     this.crack = new THREE.Mesh(new THREE.BoxGeometry(1.01, 1.01, 1.01), this.crackMats[0]);
     this.crack.visible = false;
     scene.add(this.crack);
+    for (let i = 0; i < MAX_CRACKS; i++) {
+      const m = new THREE.Mesh(this.crack.geometry, this.crackMats[0]);
+      m.visible = false;
+      this.crackPool.push(m);
+      scene.add(m);
+    }
     this.chips = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.16, 0.16), new THREE.MeshStandardMaterial({ roughness: 0.8 }), MAX_CHIPS);
     this.chips.count = 0;
     this.chips.frustumCulled = false;
@@ -61,6 +71,11 @@ export class VoxelFx {
     this.marker = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.9), new THREE.MeshBasicMaterial({ color: '#fee761', transparent: true, opacity: 0.55, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }));
     this.marker.visible = false;
     scene.add(this.marker, this.aim, this.far);
+  }
+
+  /** The grid the chips bounce on (a new realm grid after a reload). */
+  setRealm(r: Realm): void {
+    this.realm = r;
   }
 
   /** Outlines the one target cell (null = none). */
@@ -85,6 +100,20 @@ export class VoxelFx {
     this.crack.position.set(x + 0.5, y + 0.5, z + 0.5);
     this.crack.material = this.crackMats[Math.min(2, Math.floor(share * 3))]!;
     this.punchT = t;
+  }
+
+  /** The saved cracks (share = hits / hardness, 0..1): one crack box each, the stage by the share. The one just hit squashes. */
+  cracks(list: readonly { x: number; y: number; z: number; share: number }[]): void {
+    this.crack.visible = false;
+    this.crackPool.forEach((m, i) => {
+      const c = list[i];
+      m.visible = !!c && c.share > 0;
+      if (!c) return;
+      m.position.set(c.x + 0.5, c.y + 0.5, c.z + 0.5);
+      m.material = this.crackMats[Math.min(2, Math.floor(c.share * 3))]!;
+      const near = this.crack.position.distanceToSquared(m.position) < 0.01;
+      m.scale.copy(near ? this.crack.scale : this.one.set(1, 1, 1));
+    });
   }
 
   hideCrack(): void {
@@ -161,3 +190,6 @@ export class VoxelFx {
     if (this.chips.instanceColor) this.chips.instanceColor.needsUpdate = true;
   }
 }
+
+/** The realm game name. */
+export { VoxelFx as RealmFx };
