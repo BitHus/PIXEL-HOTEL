@@ -3,7 +3,7 @@
 // (mapping: audioMap3d.ts, pure + tested). The audio context starts on the first tap or key (browser autoplay rules) and sleeps in a hidden tab.
 // Settings: the device prefs of the 2D game (api/prefs.ts: sound, volume, musicVolume), shown in the 3D More menu (mountSettings).
 // HOOK FOR MINE / CRYPT: audio3d.setPlace('mine') / audio3d.setPlace('crypt') when that place opens; audio3d.sfx(...) for events.
-import { noteHz, type BlockResult, type Rank, type TavernClientEvent } from '@pixel-hotel/shared';
+import { AMBIENCE_DEFAULT_VOLUME, noteHz, type BlockResult, type Rank, type TavernClientEvent } from '@pixel-hotel/shared';
 import { loadPrefs, savePrefs, type Prefs } from '../../api/prefs.ts';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { reelTickPitch, reelTickStep } from '../../lakeside/lakeFeel.ts';
@@ -11,6 +11,7 @@ import { Sound } from '../../audio/sound.ts';
 import { findEffectsOn, setFindEffects, setFindSound } from '../../ui/findMoment.ts';
 import { blockMaterial, blockVoice, HOLD_GAP_MS, variation, type BlockMaterial, type BlockSound } from './blockVoice.ts';
 import { blockSfx,fishSfx, musicFor3d, SFX3D, STEP_EVERY_S, tavernSfx, type Sfx3d } from './audioMap3d.ts';
+import { ambienceGain, scaleParts } from '../../audio/ambienceMix.ts';
 import { AmbienceClock, ambienceScene, type AmbientCue } from './ambience3d.ts';
 import { birdChirp, callBellDing, songChime, springBoing, cheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
 import { footstep, placeSurface, type Surface } from './surfaces3d.ts';
@@ -53,7 +54,7 @@ class Audio3d {
     this.prefs = loadPrefs(storage);
     const p = this.prefs;
     this.ambience = readAmbience();
-    this.sound = new Sound(p.sound, p.volume, p.musicVolume);
+    this.sound = new Sound(p.sound, p.volume, p.musicVolume, p.ambienceVolume);
     this.sound.listenForFirstTap();
     // Mobile: some browsers (iOS) only let a touchend or click resume a suspended or interrupted context; unlock() is a no-op when running.
     const wake = (): void => this.sound?.unlock();
@@ -93,10 +94,12 @@ class Audio3d {
     this.applyAmbience();
   }
 
-  /** The murmur bed of the 2D sound module: on in the tavern while Ambience is on. */
+  /** The looping bed of the place (tavern: rumble, hearth, murmur; outdoors incl. the realm: wind), while Ambience is on and above 0. */
   private applyAmbience(): void {
-    this.sound?.setAmbience(this.ambience && ambienceScene(this.place) === 'tavern' ? 'tavern' : null, this.crowd());
+    this.bedNight = this.isNight();
+    this.sound?.setAmbience(this.ambience ? ambienceScene(this.place) : null, this.crowd(), this.bedNight);
   }
+  private bedNight = false;
 
   /** The place now: 'title', a room kind, 'mine', 'crypt' (or 'dungeon'). Music crossfades; the tavern adds its murmur. A change of room knocks the door. */
   /** `fadeS` (WG3 seamless door): a shorter music crossfade for this change only. */
@@ -172,7 +175,9 @@ class Audio3d {
       : c === 'wind' ? windGust(this.isNight() ? 0.6 : 0.4, Math.random)
       : c === 'bird' ? birdChirp(Math.random)
       : cricket(Math.random);
-    this.cue(parts, { key: `amb_${c}`, priority: 'ambient' });
+    const factor = ambienceGain(this.prefs?.ambienceVolume ?? AMBIENCE_DEFAULT_VOLUME);
+    if (factor <= 0) return;
+    this.cue(scaleParts(parts, factor), { key: `amb_${c}`, priority: 'ambient' });
   }
 
   /** C3 TOY BLOCKS: 'song' plays note `v` (0..7) of the scale, 'spring' boings for a throw of `v` blocks, 'bell' dings. */
@@ -304,6 +309,7 @@ class Audio3d {
     this.panelWas = panelOpen;
     // The ambient one-shots (hearth, chatter, wind, birds or crickets); nothing while Ambience is off or the tab sleeps.
     if (this.ambience && this.sound && !document.hidden) {
+      if (this.isNight() !== this.bedNight) this.applyAmbience(); // dusk and dawn change the wind
       const due = this.clock.tick({ scene: ambienceScene(this.place), crowd: this.crowd(), night: this.isNight() }, Math.min(dt, 0.25) * 1000, Math.random);
       for (const c of due) this.ambient(c);
     }
@@ -368,6 +374,10 @@ class Audio3d {
       slider('Sound fx', p.volume, (v) => {
         p.volume = v;
         this.sound?.setVolume(v);
+      }),
+      slider('Ambience', p.ambienceVolume, (v) => {
+        p.ambienceVolume = v;
+        this.sound?.setAmbienceVolume(v);
       }),
       slider('Music', p.musicVolume, (v) => {
         p.musicVolume = v;
