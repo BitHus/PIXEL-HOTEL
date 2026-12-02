@@ -297,6 +297,8 @@ AF7 [ ] BACK ITEMS: pack, cape, banner pole, small wings change the silhouette. 
 AF6 [ ] WORN EFFECTS: earned auras and trails as a cosmetic slot, never bought with money. M-L. L-S + L-3D. SAVE bump; owner Q1 first.
 AF12 [ ] LIQUID LOOPS: UV scroll or wobble on water, lava, fountain blocks. M. L-3D. Any time.
 
+## WAVE E-ART (3 Dec STYLE ROUND): ST3-1..ST3-15 from docs/RESEARCH-STYLE-3DEC.md (filed in ROADMAP research inbox). Lane L-3D except ST3-6/11 L-ART and ST3-15 L-T. Order: ST3-5, ST3-13, ST3-4, ST3-3, then ST3-1 + ST3-2 (before Midwinter 15 Dec), then the rest. Q: seasons for all, nameplates near players only.
+
 ## WAVE E-EV: EVENTS + SOCIAL PICKS (research 1 Dec)
 Source: docs/RESEARCH-DEEP-EVENTS-SOCIAL.md (section 4 specs, section 5 calendar; numbers are proposals; sources were search summaries only). Positive only: no streaks, no stakes, no chance prizes. Solo items first; server items wait for 5.1 and a named report reader (owner question 1 there).
 EE1 [x] (= 2.4, welcomeBack3d.ts) WHILE YOU WERE AWAY CARD: warm summary after 20+ min, capped, nothing expires. S-M. L-S + L-3D. Optional lastSeenAt. First.
