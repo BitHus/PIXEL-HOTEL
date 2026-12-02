@@ -29,6 +29,8 @@ import {
   type Rank,
   type Recipe,
   RANK_NAMES,
+  maxCrafts,
+  maxSmelts,
 } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
 import { furnitureIconUrl, gearIconUrl, materialIconUrl, potionIconUrl } from './itemIcon.ts';
@@ -40,9 +42,11 @@ import { moneyWords } from './moneyWord.ts';
 export type WorkshopTab = 'crafting' | 'carpentry' | 'blacksmith' | 'forge';
 
 export interface WorkshopHooks {
-  craft(recipe: Recipe): void;
+  /** qty (GP3-2 Max): how many copies in one tap; absent = 1. */
+  craft(recipe: Recipe, qty?: number): void;
   buy(gear: GearType): void;
-  smelt(bar: BarId): void;
+  /** qty (GP3-2 Max): how many bars in one tap; absent = 1. */
+  smelt(bar: BarId, qty?: number): void;
   forge(piece: GearPiece): void;
 }
 
@@ -153,7 +157,12 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     const b = textButton(owned ? 'Owned' : 'Craft', () => hooks.craft(r));
     b.disabled = owned || !ok;
     row.classList.toggle('missing', !owned && !ok);
-    row.append(iconSlot(icon), info, b);
+    // GP3-2: Max makes every copy the bag allows in one tap (furniture only; a style is made once).
+    const most = maxCrafts(r, p.materials, owned);
+    const btns = el('div', 'make-btns');
+    btns.append(b);
+    if (r.makesKind === 'furniture' && most > 1) btns.append(textButton(`Max (${most})`, () => hooks.craft(r, most), 'make-max'));
+    row.append(iconSlot(icon), info, btns);
     return row;
   };
 
@@ -183,7 +192,11 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     info.append(el('div', 'catalog-name', bars > 0 ? `${getMaterialType(r.bar).name} (${bars})` : getMaterialType(r.bar).name), needs);
     const b = textButton('Smelt', () => hooks.smelt(r.bar));
     b.disabled = have < FORGE.orePerBar || p.wallet.gems < r.fee;
-    row.append(iconSlot(img(materialIconUrl(r.bar))), info, b);
+    const most = maxSmelts(p.materials, p.wallet.gems, bar);
+    const btns = el('div', 'make-btns');
+    btns.append(b);
+    if (most > 1) btns.append(textButton(`Max (${most})`, () => hooks.smelt(r.bar, most), 'make-max'));
+    row.append(iconSlot(img(materialIconUrl(r.bar))), info, btns);
     return row;
   };
 

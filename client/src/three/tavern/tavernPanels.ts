@@ -64,7 +64,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     collect: (barrelUid) =>
       void api.collectBrew(barrelUid).then(async (r) => {
         if (r) toast(`${r.mugs} x ${getDrinkType(r.drink as DrinkId).name} are in your bag. Load them on a tap.`);
-        panels.close();
+        // GP3-2: the panel stays open so Again can repeat the brew in one tap.
         await after();
       }),
   });
@@ -79,7 +79,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     collect: (stoveUid) =>
       void api.collectCook(stoveUid).then(async (r) => {
         if (r) toast(`${r.qty} x ${getMaterialType(r.food).name} are in your bag. Put them in the food stash.`);
-        panels.close();
+        // GP3-2: the panel stays open so Again can repeat the batch in one tap.
         await after();
       }),
   });

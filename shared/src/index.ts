@@ -126,6 +126,7 @@ export * from './riddleGuess.ts';
 export * from './wholeRound.ts';
 export * from './awaySummary.ts';
 export * from './brewing.ts';
+export * from './makeMax.ts';
 export * from './machineState.ts';
 export * from './menuEdit.ts';
 export * from './guests.ts';
