@@ -14470,3 +14470,7 @@ Both HUD pills are off: tavernLife3d.ts only calls setupLanternEye3d, and three/
 - Input: Place3d.claims?(ray) (places3d.ts): the router (inputRouter3d roomTap) skips tap forgiveness when the EXACT ray hits a place-owned thing; the square claims its stalls (else Big tap targets re-aimed a counter tap at the bench in front of Plank & Peg).
 - Headless: e2e/_castlesquare.mjs <port> <outdir> (3 sizes: pin, stats, tap Seed Barrow + buy, tap Plank & Peg + buy a chair, back to the tavern, 0 console errors). The test zooms out until the stall is on screen (camera lock).
 - OPEN: CS2 (lines, townsfolk, notice board, hotel door), CS3 other stalls; the benches could get a cheaper model.
+
+## TRY NEXT GP3-1 (coder 3 Dec; docs/RESEARCH-GAMEPLAY-3DEC.md; no SAVE bump)
+- shared/src/tryNext.ts: tryNext(facts) -> up to TRY_NEXT_COUNT 3 goals, one per loop (commission, brew, cook, quest, plant, book, gear), ranked by remaining effort, bar-ending loops get TRY_NEXT_BAR_BONUS 0.15 (OWNER OPEN), tie-break by fixed loop order. Pure, `now` passed in.
+- client/src/three/game/tryNext3d.ts (+ .css): Menu tile 'Try next' (hudIcons tryNext, gameMenu3d ORDER), Lantern Dark panel 'trynext' with title, one-line why and Go (commissions panel, quests/book/workshop panel, travel map for plants, a toast for brew/stove). No HUD button.
