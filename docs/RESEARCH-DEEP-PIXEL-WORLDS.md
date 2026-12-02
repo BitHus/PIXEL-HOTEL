@@ -84,3 +84,32 @@ Numbers are PROPOSALS. Gate = the balance test that must pass. Order = build ord
 - A Blood Scroll bought with gems: an entry fee in the soft currency with loss risk feels like gambling; we craft a Seal instead.
 - Pet hygiene and hunger meters, pet selling as a money engine (W4): chores and a money engine.
 - Daily bonus spin, wager PvP, lava punching: gambling or griefing (standing rules).
+
+## ROUND 2 DEC (researcher, 2 Dec 2026)
+HONEST LIMIT: WebFetch failed again (DNS not allowed) for pixelworlds.fandom.com and steamdb.info; steamcommunity.com, store.steampowered.com, wiki.gg, reddit and YouTube were not fetchable either (only search snippets). docs/research-shots/pixel-worlds/ does not exist (no pictures to view). 5 searches ran. PC TODO: allow pixelworlds.fandom.com, pixelworlds.wiki.gg, steamdb.info, steamcommunity.com, store.steampowered.com, reddit.com, then re-run for hard numbers.
+
+### Sources (snippets)
+- [Steam News 1.0.8](https://store.steampowered.com/news/app/636040/view/4041374038290232312): summer questline + quest character; worlds with "free collectables" cannot be traded.
+- [Steam News 1.1.0](https://store.steampowered.com/news/app/636040/view/4041374038290232124): item info screen reworked.
+- [1.2.6 August update](https://steamcommunity.com/games/pixelworlds/announcements/detail/1708440754696110425): 50+ new daily quests.
+- [1.4.0 Wiring](https://steamcommunity.com/games/pixelworlds/announcements/detail/1611640632614685724), [MMO Huts video](https://mmohuts.com/video/pixel-worlds-update-1-4-0-wiring-summer-update/): wiring added as a summer feature (details not read).
+- [SteamDB 31 Mar 2026](https://steamdb.info/patchnotes/22546100/): "Pixel Worlds is Back": full restart, item LEVEL REQUIREMENTS, new languages; later April balancing; Update 2.1.28 (Oct 2026): setting for showing email/username back in the client UI; 2.1.41: item info opens from everywhere an item is listed, untradeable community items can no longer be picked up by others.
+- [SteamDB quest note](https://steamdb.info/patchnotes/15211074) / 15110045 (undated, snippet): leaving the quests popup clears the highlight of selected quests; combat quests give one random pet with no duplicates until all are collected; pets can be levelled; WEEKLY quests added and can be auto-completed while dailies keep priority.
+
+### Findings
+- Quests: dailies grew to 50+ variants over versions (a big pool keeps days different); weeklies sit beside dailies; a quest can be SELECTED and highlighted (tracked) in the popup.
+- Item info is one shared card reachable from every list (bag, trade, shop). We have the item card (2.x); gap is "open from everywhere".
+- Untradeable flag stops OTHERS picking the item up: relevant to our ROOM DROPS (noDrop) and claw prizes (noDrop/bound).
+- Pet reward from quests, no duplicates until the full set: a collection pacing pattern that is not a gamble (a shuffled bag, not a roll).
+- Relaunch lesson: item level requirements gate gear by player level; we have level gates on skills and mine, not on gear display.
+
+### New ideas (original; grep-checked against PW1-10, F-PW, COMBO-COVERAGE: none present)
+PW11 TRACKED ORDER PIN: pick up to 2 commissions/quests/guide steps to pin; the top bar shows their progress line and a world marker; unpinning free. Pure pin list in quests.ts, UI only. S. Feed: aims play at the tavern's needs.
+PW12 BIG DAILY POOL, SMALL DAILY SHOW: a pool of 40+ tiny daily tasks (cook 3 stew, harvest 5 carrots, pour 2 perfect), 3 shown per day from a seeded shuffle that never repeats within a cycle; weekly 1 bigger task; pays gems within the commission cap. M. Overlaps 3.12 swap-one-daily; build as its data pool.
+PW13 SHUFFLE-BAG COMPANIONS: companion/pet unlocks (cat, dog, crow, rabbit...) come from milestones in a seeded shuffled order, no duplicates until the set is done; no roll shown, no purchase. S-M. Feeds PW7 outings (needs more than one pet).
+PW14 ITEM CARD EVERYWHERE: the same item card opens from bag, trade window, catalog, commission board, recipe, order chip (long press); shows "not tradeable" and why. S. Feed: fewer dead ends in the trade/market.
+PW15 NO-PICKUP FLAG FOR OTHERS: noDrop/bound items placed in a shared room (later online) stay owner-only, shown as a small lock tag on the floor drop. S. Gate for online O4+. Feed: safe claw prizes and keepsakes.
+PW16 CAPPED WIRING LITE: 3 tiny logic pieces (lever, lamp/door, repeater) so a showroom can have a lit sign or secret cellar door; no power or speed advantage, max 12 wires per room. M. After block-world S3 and C5. Feed: tavern show pieces.
+
+### Rejected this round
+Random pet drop with duplicates as a pull (chance purchase), item level requirements that block using decor, a gem fee for tracking quests.

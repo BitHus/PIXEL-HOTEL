@@ -30,6 +30,7 @@ RESEARCH INBOX (standing owner rule 30 Nov: every finished study goes to the man
 | COMBO-COVERAGE (1 Dec) | filed: PLAN-BUILD-ORDER WAVE C (C1-C12), specs + original content in PLAN-WAVE-C.md, decisions 79-83 |
 | THEME RESEARCH x4 (1 Dec night): DEEP-UI, DEEP-ART, DEEP-EVENTS-SOCIAL, DEEP-AUDIO-ONBOARDING | filed: PLAN-BUILD-ORDER waves E-UI, E-ART, E-EV (incl. a 12-month event calendar), E-ON; decisions 89-99 |
 | MEDIA SWEEP x5 (1 Dec night): RESEARCH-MEDIA-GROWTOPIA / -PIXEL-WORLDS / -CUBIC-CASTLES / -TRAVELLERS-REST / -HABBO | filed: waves F-GT, F-PW, F-CC, F-TR, F-HB (8 new ideas each, grep-checked). ~25-36 searches each, but every page fetch was blocked (DNS not allowed): snippets only, no screenshots. PC: allow the hosts listed in each doc for a real pass |
+| ROUND 2 DEC, Pixel Worlds (2 Dec, cloud): RESEARCH-DEEP-PIXEL-WORLDS 'ROUND 2 DEC' | filed: PW11-PW16 in PLAN-BUILD-ORDER wave D-PW ROUND 2 (tracked pin, big daily pool, shuffle-bag companions, item card everywhere, no-pickup flag, wiring lite). Pages still blocked (DNS): snippets only; PC must allow pixelworlds.fandom.com, steamdb.info, steamcommunity.com, reddit.com |
 | PLANS 1 Dec night | PLAN-REALM-B1 (block realm, S1 running), PLAN-MINE-CAVES (slice 1 running), PLAN-ONLINE-3D (O1 done, O3 running), REVIEW-WHOLE-GAME + REVIEW-CODE-HEALTH (running) |
 
 K0 FEEL FIRST (running now)

@@ -450,3 +450,11 @@ Vragen 37-48 staan in docs/OWNER-DECISIONS.md, deel H.
 | FB13 today's specialty | parked |
 | FB14 door and list rules | 5.1 (Q48) |
 | FB15 no-chance prize rule | 5.3 (Q47) |
+
+## WAVE D-PW ROUND 2 (research 2 Dec; docs/RESEARCH-DEEP-PIXEL-WORLDS.md ROUND 2 DEC; snippets only, numbers are proposals)
+PW11 [ ] TRACKED ORDER PIN: pin up to 2 commissions/quests/guide steps; top-bar progress + world marker. S. L-S (quests.ts) then L-3D. With 3.12.
+PW12 [ ] BIG DAILY POOL: 40+ tiny dailies, 3 shown from a seeded shuffle, 1 weekly; inside the commission cap. M. L-S. Same slot as 3.12.
+PW13 [ ] SHUFFLE-BAG COMPANIONS: pets unlock by milestones in a seeded no-duplicate order; no roll, no purchase. S-M. After cat art, before PW7.
+PW14 [ ] ITEM CARD EVERYWHERE: one card from bag, trade, catalog, board, recipe, chip; shows not-tradeable reason. S. L-3D. With 2.20.
+PW15 [ ] NO-PICKUP FLAG FOR OTHERS: bound/noDrop drops stay owner-only with a lock tag. S. L-S. Before online O4.
+PW16 [ ] CAPPED WIRING LITE: lever, lamp/door, repeater, max 12 wires per room, no advantage. M. After block-world S3 and C5.
