@@ -29,4 +29,4 @@
 - Genre lessons: a tavern sim needs a relaxed mode (no pressure), narrative events (rumours board, regulars) and a visible money feedback loop; core systems must be tuned until fun.
 
 ## Models and worker count (owner 1-2 Dec, Claude Max)
-All models allowed, as many workers as needed, but ONE tester / browser-heavy worker. Cheapest model that can do the job: haiku (docs, data, searches), sonnet (default coder/ui/artist), opus (shared/ rules, save migrations, risky refactors), fable (big design and creative specs only). Say the model in WORKERS-RESUME.
+QUALITY FIRST (owner 2 Dec, Max): opus default for rules/shared/3D/camera/anything felt; opus or fable for art, UI look, characters, specs; sonnet only for well-specified medium tasks; haiku only mechanical. As many workers as needed, ONE tester. Say the model in WORKERS-RESUME.

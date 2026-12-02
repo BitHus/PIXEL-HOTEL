@@ -16,3 +16,5 @@ Owner 30 Nov (later): "haiku mag ook uiteraard" (Haiku is fine too).
 **How to apply:** haiku for simple, mechanical tasks (docs syncs, small data edits, searches); default workers to sonnet; opus only for risky shared/ rules or hard design. Still only one browser-heavy worker ([[worker-rules]]).
 
 **Update 2 Dec:** ALL models allowed (fable, opus, sonnet, haiku), as many workers as needed except testers (ONE). Small models first; opus/fable only for hard or risky work.
+
+**Update 2 Dec (late, owner):** "Look yourself as manager who needs which model. It must become QUALITY, I have Claude Max now so there is much more room." => QUALITY FIRST: default to OPUS for coding that touches game rules, shared/, camera/input, balance, saves, 3D rendering and anything the player feels; OPUS or FABLE for art, UI look, characters, design specs and planning; SONNET only for well-specified medium tasks (CSS fixes, wiring, tests, docs); HAIKU only for mechanical chores (renames, id filing, formatting). Add a review pass (a second model reads the diff or the tester checks) for risky work. Still ONE tester at a time. Cost is no longer the main limit; low quality is.
