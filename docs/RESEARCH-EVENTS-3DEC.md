@@ -55,7 +55,7 @@ Owner 3 Dec: "the style and events of the games are cool too; research style, ev
 
 ## 3. DESIGN RULES FOR OUR CALENDAR
 1. Prizes = cosmetic, FIXED and shown before you start, the same for everyone who does the task. No chance rolls, no stake, no pack.
-2. Missed is never lost: every event returns next year and, after the first year, a "Back Room" shelf (the stamp book, EE7) lets the previous year's page be earned in any later season at a calmer pace (old-time week). Only the dated STAMP stays a once-only keepsake.
+2. [OVERRULED by owner L4, 3 Dec: events may have LIMITED, TRADEABLE pieces earned in play; the Back Room keeps only the non-limited part] Missed is never lost: every event returns next year and, after the first year, a "Back Room" shelf (the stamp book, EE7) lets the previous year's page be earned in any later season at a calmer pace (old-time week). Only the dated STAMP stays a once-only keepsake.
 3. Tasks happen inside the tavern loop (serve, brew, cook, fish, farm, mine), never a new grind; nothing needs more than ~30 min a day, most finish in 2 evenings.
 4. Each event adds ONE new thing to last year's version (TR carry-over, GT8 rule).
 5. Square + tavern show it; nothing is sold; every event has a kill switch and plain words for 13+.
