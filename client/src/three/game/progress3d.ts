@@ -17,6 +17,7 @@ import {
   type FirstTenStep, type FurnitureItem, type GameAPI, type GuideStock, type Player, type Room, type RoomKind, type TavernView,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
+import { everyMs } from './frameClock.ts';
 import { GUIDE_EVENT, type GuideEventDetail } from './guideEvents3d.ts';
 import { createGuideCard3d } from './guideCard3d.ts';
 import { createHighlight3d, findTarget } from './highlight3d.ts';
@@ -312,7 +313,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     cellarBuilt: p.cellarRoomId !== undefined && p.cellarRoomId !== null,
     stock,
   });
-  window.setInterval(() => void poll(), 250);
+  const pollDue = everyMs(250, performance.now());
 
   // The pointer: on a HUD button (a tile in the closed menu points at the Menu button), over a piece of furniture or over the guest; else hidden.
   // The Dungeon button is gone (PLAN-3D-UI): the crypt is a card in Worlds, so a 'Dungeon' target points at Worlds.
@@ -327,9 +328,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   };
   const top = new THREE.Vector3();
   let frameAt = performance.now();
-  const frame = (): void => {
-    requestAnimationFrame(frame);
-    const now = performance.now();
+  const frame = (now: number): void => {
     const dtS = Math.min(0.1, (now - frameAt) / 1000);
     frameAt = now;
     const goal = guide.goal();
@@ -365,7 +364,6 @@ export function setupProgress3d(h: Progress3dHooks) {
     const k = 1 - Math.exp(-dtS * PEEK_RATE);
     if (Math.abs(dx) + Math.abs(dy) > 1) h.nudge(dx * k, dy * k);
   };
-  requestAnimationFrame(frame);
 
   // ---------- GUIDE V2 (C2): the pinned 0-100 tutorial; rules in shared/src/guideV2.ts, data shared/data/guideV2.json ----------
   const v2Store = prefixedStorage(browserStorage());
@@ -469,13 +467,11 @@ export function setupProgress3d(h: Progress3dHooks) {
     }
   }
 
-  window.setInterval(() => void pollV2(), 400);
+  const pollV2Due = everyMs(400, performance.now());
   // The mark on the current (or picked) step's target, every frame; a target out of the free area is eased in like the old guide peek.
   const hl = createHighlight3d(h.scene);
   let hlDom: HTMLElement | null = null;
-  const v2Frame = (): void => {
-    requestAnimationFrame(v2Frame);
-    const now = performance.now();
+  const v2Frame = (now: number): void => {
     hl.tick(now);
     const step = v2On() ? ((v2Picked ? guideV2Step(v2Picked) : null) ?? guideV2Forced(v2) ?? guideV2Current(v2)) : null;
     const spot = step && h.runOn() === null && panels.open === null ? findTarget(step.target, { room: h.room(), items: h.roomItems(), avatar: h.avatar(), lastPunched: v2Cell, itemTop: h.itemTop }) : null;
@@ -501,12 +497,22 @@ export function setupProgress3d(h: Progress3dHooks) {
   };
   let v2At = performance.now();
   v2Card.update(v2, null);
-  requestAnimationFrame(v2Frame);
 
   void refreshQuests();
   void refreshHint();
-  window.setInterval(() => void refreshQuests(), 5000);
-  return { onPlayer, guide, refreshHint, steps: FIRST_TEN_STEPS.length };
+  const questsDue = everyMs(5000, performance.now());
+  /**
+   * One step of the guides, called by the one frame loop (core/frameLoop3d.ts) every frame, also during a run (code health 8: was two
+   * permanent requestAnimationFrame loops and three setIntervals): the pointer + peek, the V2 mark, the polls at 250 / 400 / 5000 ms.
+   */
+  const tick = (now: number): void => {
+    frame(now);
+    v2Frame(now);
+    if (pollDue(now)) void poll();
+    if (pollV2Due(now)) void pollV2();
+    if (questsDue(now)) void refreshQuests();
+  };
+  return { onPlayer, guide, refreshHint, tick, steps: FIRST_TEN_STEPS.length };
 }
 
 export type Progress3d = ReturnType<typeof setupProgress3d>;

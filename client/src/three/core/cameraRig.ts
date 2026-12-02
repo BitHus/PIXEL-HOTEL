@@ -24,8 +24,8 @@ export interface CameraRig {
   update(dtS: number, avatar: { x: number; z: number } | null, deadzone?: number): void;
   /** The camera direction on the ground (from the target to the camera), for the wall cut-away. */
   ground(): { x: number; z: number };
-  /** Screen point (CSS px) of a world point. */
-  toScreen(p: THREE.Vector3): { x: number; y: number };
+  /** Screen point (CSS px) of a world point; `out` (optional) is filled and returned, so a per-frame caller makes no garbage. */
+  toScreen(p: THREE.Vector3, out?: { x: number; y: number }): { x: number; y: number };
   /** Turns to the nearest quarter view where the back walls show (wall items are placed there). */
   showBackWalls(): void;
   /** Zooms and moves (at once) so these world points fit in the free screen rectangle (CSS px), at most zoom `maxZoom`. */
@@ -49,6 +49,8 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
   let target = { ...start };
   let shown = { ...start };
   let zoom = 1;
+  /** toScreen's scratch vector (no clone per call). */
+  const projected = new THREE.Vector3();
   let bounds = { w: start.x * 2, d: start.z * 2 };
   let w = 1;
   let h = 1;
@@ -131,9 +133,11 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
     ground() {
       return { x: Math.sin(yaw), z: Math.cos(yaw) };
     },
-    toScreen(p) {
-      const v = p.clone().project(camera);
-      return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h };
+    toScreen(p, out = { x: 0, y: 0 }) {
+      const v = projected.copy(p).project(camera);
+      out.x = ((v.x + 1) / 2) * w;
+      out.y = ((1 - v.y) / 2) * h;
+      return out;
     },
     showBackWalls() {
       step = backWallStep(step);

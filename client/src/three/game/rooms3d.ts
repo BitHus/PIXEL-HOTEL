@@ -1,0 +1,107 @@
+// THE ROOMS (3D, split out of main.ts, NOTES MAIN SPLIT): the room switch (places + its Worlds cards), what follows a room change, the
+// paint mode, the Room panel and the lakeside. The tavern, the cellar, the lakeside and the farm register their place here. No rules here.
+import type * as THREE from 'three';
+import type { GameAPI, Room } from '@pixel-hotel/shared';
+import type { GainPopups } from '../../ui/gainPopups.ts';
+import type { Panels } from '../../ui/panels.ts';
+import type { Toast } from '../../ui/toast.ts';
+import { audio3d } from '../audio/audio3d.ts';
+import type { Build3d } from '../build/build3d.ts';
+import { setupPaint3d } from '../build/paint3d.ts';
+import type { FirstView3d } from '../core/firstView3d.ts';
+import type { Screen } from '../core/input.ts';
+import type { OwnAvatar3d } from '../people/ownAvatar.ts';
+import type { RoomView3d } from '../room/roomView.ts';
+import type { setupTavernLife3d } from '../tavern/tavernLife3d.ts';
+import type { BlockPlay3d } from './blockPlay3d.ts';
+import { setupLake3d } from './lakePlay3d.ts';
+import { type WorldMode, doorOpensRealm } from './oneWorld.ts';
+import { setupPlaces3d } from './places3d.ts';
+import { setupRoom3d } from './room3d.ts';
+import type { RoomDrops3d } from './roomDrops3d.ts';
+
+export interface Rooms3dHooks {
+  api: GameAPI;
+  ui: HTMLElement;
+  panels: Panels;
+  toast: Toast;
+  popups: GainPopups;
+  scene: THREE.Scene;
+  view: RoomView3d;
+  me: OwnAvatar3d;
+  first: FirstView3d;
+  build: Build3d;
+  blocks: BlockPlay3d;
+  roomDrops: RoomDrops3d;
+  tavern: Awaited<ReturnType<typeof setupTavernLife3d>>;
+  hud: { showOpenSign(on: boolean): void; addToMenu(icon: string, label: string, title: string, open: () => void): void };
+  worldMode: WorldMode;
+  rayAt(s: Screen): THREE.Raycaster;
+  gold(): number;
+  /** Window glass and the world's night pieces follow night and day (after every room redraw). */
+  lightRoom(): void;
+  /** ONE WORLD trial: go into the realm (null before the runs exist). */
+  enterRealm(): Promise<boolean>;
+  /** The bag, wallet and HUD follow (inventory3d refresh). */
+  refresh(): Promise<void>;
+  /** Painting hides the hotbar like placing. */
+  setPlacing(on: boolean): void;
+}
+
+export function setupRooms3d(h: Rooms3dHooks) {
+  const { api, ui, panels, toast, view, me, build, blocks } = h;
+  const places = setupPlaces3d({
+    api, ui, panels, toast, view, me,
+    gold: h.gold,
+    // ONE WORLD trial (owner Q88): the tavern's back door opens the realm (flag: ?world=one or Settings > Debug).
+    opensRealm: (kind, doorId) => doorOpensRealm(h.worldMode, kind, doorId),
+    enterRealm: h.enterRealm,
+    opened: async (state, next) => {
+      paint.setRoom(state.room);
+      blocks.setRoom(state.room);
+      h.roomDrops.roomOpened();
+      h.lightRoom();
+      build.setRoom(state.room);
+      build.setItems(next);
+      h.hud.showOpenSign(state.room.kind === 'shop');
+      audio3d.setPlace(state.room.kind);
+      h.first.arrived(state.room);
+      await h.refresh();
+      await roomPanel.refresh();
+    },
+  });
+  places.register(['shop'], h.tavern);
+  // The cellar: its keg racks first (tap = walk over, then the Cask panel), then seats.
+  places.register(['cellar'], h.tavern.casks.cellarPlace(places.seats));
+  /** The same room came back changed (a style, painted cells): redraw it in place, no room switch. */
+  const redrawRoom = (r: Room): void => {
+    view.setRoom(r, view.items);
+    h.lightRoom();
+    blocks.setRoom(r);
+    build.setRoom(r);
+  };
+  // PAINT CELLS / PAINT SOIL (build/paint3d.ts): while on, a press is the paint's; the hotbar hides like while placing.
+  const paint = setupPaint3d({
+    api, ui, scene: h.scene, toast, rayAt: h.rayAt,
+    groundPoint: (r) => view.groundPoint(r),
+    room: () => view.room,
+    unlocked: async () => (await api.getPlayer()).unlockedStyles,
+    roomChanged: redrawRoom,
+    setActive: h.setPlacing,
+  });
+  // THE ROOM PANEL (game/room3d.ts): a Room tile in the one Menu (upgrade, styles, paint, the Rooms cards, build the cellar).
+  const roomPanel = setupRoom3d({
+    api, ui, panels, toast,
+    room: () => view.room,
+    items: () => view.items,
+    addEntry: (open) => h.hud.addToMenu('room', 'Room', 'Room: upgrade, styles, paint', open),
+    roomChanged: redrawRoom,
+    openRoom: (id) => places.open(id),
+    startPaint: () => void paint.start(),
+    refresh: h.refresh,
+  });
+  const lake = setupLake3d({ api, ui, scene: h.scene, me, toast, popups: h.popups, afterChange: () => void h.refresh() });
+  places.register(['lakeside'], lake);
+  places.register(['farm'], places.seats);
+  return { places, paint, roomPanel, lake };
+}

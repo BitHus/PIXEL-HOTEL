@@ -1,0 +1,85 @@
+// THE HUD AND THE TAVERN (3D, split out of main.ts, NOTES MAIN SPLIT): the top bar and its one Menu, the chat bus wiring of the toast,
+// the tavern life (guests, bar, taps, kitchen, casks, the night), the commission board tile, the welcome back card, the cloud save tile
+// and the debug trade window. Order of the Menu rows is the old main.ts order. No rules here.
+import type { LocalGameAPI } from '../../api/localGameAPI.ts';
+import { loadPrefs, savePrefs } from '../../api/prefs.ts';
+import type { SaveStorage } from '../../api/saveStorage.ts';
+import type { GainPopups } from '../../ui/gainPopups.ts';
+import type { Panels } from '../../ui/panels.ts';
+import type { ChatBus } from '../core/chatBus.ts';
+import { wireChat3d } from '../core/chatWire3d.ts';
+import { setupCloud3d } from '../core/cloud3d.ts';
+import { createHud } from '../core/hud.ts';
+import type { Particles3d } from '../core/particles3d.ts';
+import type { Stage } from '../core/stage.ts';
+import type { OwnAvatar3d } from '../people/ownAvatar.ts';
+import type { RoomView3d } from '../room/roomView.ts';
+import { setupTavernLife3d } from '../tavern/tavernLife3d.ts';
+import { setupTrade3d } from './trade3d.ts';
+import { setupWelcomeBack3d } from './welcomeBack3d.ts';
+
+export interface TavernHud3dHooks {
+  api: LocalGameAPI;
+  ui: HTMLElement;
+  panels: Panels;
+  popups: GainPopups;
+  storage: SaveStorage;
+  stage: Stage;
+  view: RoomView3d;
+  me: OwnAvatar3d;
+  particles: Particles3d;
+  chatBus: ChatBus;
+  toScreen(p: import('three').Vector3): { x: number; y: number };
+  /** The gems the tavern store reported (the HUD pill is already set). */
+  gems(g: number): void;
+  /** Keg racks (tavern/casks3d.ts): mugs moved into or out of a cask change the bag. */
+  bagChanged(): void;
+}
+
+export async function setupTavernHud3d(h: TavernHud3dHooks) {
+  const { api, ui, panels, popups, storage, stage, chatBus } = h;
+  const hud = createHud(ui, panels, {
+    toggleNight: () => stage.setNight(!stage.night),
+    togglePixel: () => stage.setPixel(!stage.pixel),
+    togglePickup: () => {
+      api.pickupFilter = api.pickupFilter === 'rare' ? 'all' : 'rare';
+      savePrefs(storage, { ...loadPrefs(storage), pickup: api.pickupFilter });
+      return api.pickupFilter;
+    },
+    toggleOpen: () => api.setTavernOpen(!tavern.store.view.open).then(async (open) => (await tavern.store.refresh(), open)),
+    ringBell: () => tavern.ringBell(),
+    worlds: () => panels.toggle('travel'),
+    catalog: () => panels.toggle('catalog'),
+    avatar: () => panels.toggle('avatar'),
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && panels.open !== null) panels.close();
+  });
+  hud.toast = wireChat3d(chatBus, popups, hud.toast);
+  const toast = hud.toast;
+
+  const tavern = await setupTavernLife3d({
+    storage, api, scene: stage.scene, particles: h.particles, ui, room: h.view, me: h.me, toast, toScreen: h.toScreen, panels, popups,
+    onPlayer: (g) => {
+      hud.setGold(g);
+      h.gems(g);
+    },
+    bagChanged: h.bagChanged,
+    nightChip: (ms, last) => hud.setNight(ms, last),
+    addSignButton: (b) => hud.addSignButton(b),
+    said: (text, who) => chatBus.post({ kind: who === 'guest' ? 'guest' : 'say', who: who === 'guest' ? 'Guest' : 'You', text }),
+  });
+  hud.setOpen(tavern.store.view.open);
+  // K1 slice 5: the commission board's Menu tile (the board prop by the tavern door opens the same panel).
+  hud.addToMenu('commissions', 'Board', 'Commission board: requests for coins and renown', () => tavern.openCommissions());
+  // WELCOME BACK CARD (2.4): after a gap of 2 h or more, one warm card of what happened; a line that can open something is a button.
+  const welcome = setupWelcomeBack3d({ api, storage, ui, canGo: (g) => g === 'commissions', go: (g) => g === 'commissions' && tavern.openCommissions() });
+  // O2 3D CLOUD SAVE: Account tile + autosync on the prefixed 3D storage; nothing without VITE_CLOUD_SAVE=1 + VITE_SERVER_URL.
+  setupCloud3d(import.meta.env as { VITE_CLOUD_SAVE?: string; VITE_SERVER_URL?: string }, { storage, toast }, { ui, panels, addToMenu: hud.addToMenu, importSave: (t) => api.importSave(t) });
+  // TRADE WINDOW (docs/PLAN-TRADE.md): debug only (?tradetest), against a local test partner; nothing changes hands.
+  if (new URLSearchParams(location.search).has('tradetest')) {
+    const trade = setupTrade3d({ api, ui, panels, toast });
+    hud.addToMenu('trade', 'Trade (test)', 'Trade window test: a pretend partner, nothing changes hands', () => void trade.open());
+  }
+  return { hud, toast, tavern, welcome };
+}
