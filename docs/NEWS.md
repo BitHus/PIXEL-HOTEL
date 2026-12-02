@@ -1,4 +1,5 @@
 # PROJECT NEWS (every session and every worker reads the top 30
+2026-12-03 [tester TESTER 3 DEC B cloud] FIXLIST: HIGH the update letter envelope has no pointer-events (real tap goes to the canvas, letter never opens); 6 more rows; partial pass (load 75, castle square / 1280 / 10-minute run not reached).
 2026-12-03 [manager cloud] docs/team/PC-RESEARCH-QUEUE.md: the wiki/Steam/Reddit host list + which research docs to verify on the PC (by unverified-claim count) + where everything lives (nothing gets lost). Linked from the PC handover and ROADMAP top.
 2026-12-03 [manager cloud] PC handover for 18:00 ready: docs/team/PC-HANDOVER-3DEC.md (pinned in CLAUDE.md, STATUS, ROADMAP, WORKERS-RESUME).
 
