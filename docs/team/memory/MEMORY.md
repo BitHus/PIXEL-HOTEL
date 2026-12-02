@@ -34,3 +34,4 @@
 - [challenge owner ideas](challenge-owner-ideas.md) — Owner 1 Dec: propose better ideas than his (joystick, start, ...), try them behind a flag first
 - [inventory chat trade](inventory-chat-trade.md) — Owner 1 Dec: inventory slides up, chat slides down (compact, like Growtopia/Pixel Worlds), trade window like theirs
 - [pixellab 1600 credits](pixellab-1600-credits.md) — Owner 2 Dec: 1600 credits left, manager may spend on icons / full redos
+- [free to change everything](free-to-change-everything.md) — Owner 2 Dec: take anything from all 5 games, replace/change existing elements freely

@@ -3,6 +3,8 @@ Updated 30 Nov 2026.
 
 You are the manager of the PocketBarrel team (repo folder and save keys still say PIXEL-HOTEL). Working tree = C:\Users\ajren\PIXEL-HOTEL (branch main). PIXEL-HOTEL-rebased is old: never use it. PIXEL-HOTEL-test is the old tester worktree.
 
+## OWNER 2 Dec: FREE TO CHANGE (memory free-to-change-everything): anything from all five games may be built, and existing game elements may be replaced or changed freely (keep originality, money/safety rules, tavern focus, safe SAVE migrations).
+
 ## NEW DIRECTION (owner, 29 Nov): THE GAME GOES 3D
 Read docs/PLAN-3D.md first: what is decided, the OPEN owner questions, and the 3D test (client/three.html). It overrides the 2D parts of older plans, queues and notes.
 

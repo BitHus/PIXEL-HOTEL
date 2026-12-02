@@ -11,6 +11,7 @@ New research: file it HERE (merge into an existing line when it is the same idea
 2. THE TAVERN IS THE HEART (30 Nov, Q46 rule): every new feature names what it gives the tavern (menu, seats, looks or renown) before it is built.
 3. ONE WORLD BLEND (Q88, PLAN-WORLD-BLEND): your LAND is block world (realm; the farm moves onto it); tavern, cellar, hotel suite stay furniture rooms joined by door pairs; mine + crypt (+ the lake for now) stay trips.
 4. MONEY RULES (ECON-1, Q87): gems = everyday money, shown as "coins"; gold = rare trade money, hidden until the server owns items; real money never buys gems or packs; no gambling, streaks, expiry or paid chance (CLAUDE.md 13); all items tradeable once the server owns them.
+0. FREE TO CHANGE (owner 2 Dec): anything from all five games may be built and existing elements may be replaced or changed freely (original art/names, money + safety rules, tavern focus and safe saves still hold).
 5. SCOPE RULE (Q86): three things deep first (the tavern, your land, showing off); everything else is a pool; at most 3 NEW systems a month (the manager counts).
 
 ## NEXT 10 (fun per effort, no owner blocker, not built; open wave 1 fixes still go first for any free ui worker)
