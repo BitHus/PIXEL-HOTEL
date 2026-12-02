@@ -374,6 +374,9 @@ async function start(): Promise<void> {
   const mine = setupMine3d({
     api, ui, stage, me, toast: hud.toast, popups,
     sfx: (n) => audio3d.sfx(n),
+    stick: () => stick.vec,
+    tapWalk: () => tapWalkOn(moveMode()),
+    steerOk: () => panels.open === null && !hud.menu.isOpen,
     backTo: () => (view.room.kind === 'shop' ? 'tavern' : view.room.kind === 'hotel' ? 'room' : view.room.kind),
     entered: () => audio3d.setPlace('mine'),
     done: async () => {
@@ -386,6 +389,9 @@ async function start(): Promise<void> {
   const crypt = setupCrypt3d({
     api, ui, stage, me, toast: hud.toast, popups,
     sfx: (n) => audio3d.sfx(n),
+    stick: () => stick.vec,
+    tapWalk: () => tapWalkOn(moveMode()),
+    steerOk: () => panels.open === null && !hud.menu.isOpen,
     busy: () => mine.active,
     backTo: () => (view.room.kind === 'shop' ? 'tavern' : view.room.kind === 'hotel' ? 'room' : view.room.kind),
     entered: () => audio3d.setPlace('crypt'),
@@ -458,7 +464,8 @@ async function start(): Promise<void> {
   };
   const stick = createStick3d(stage.canvas, ui, {
     mode: moveMode,
-    allowed: freeToMove,
+    // In a run the stick steers the run too (Q8); there the run's own live check and the panels decide.
+    allowed: () => (runOn() ? panels.open === null && !hud.menu.isOpen : freeToMove()),
     tapWalk: (at) => {
       holdCell = '';
       walkTo(at, true);
