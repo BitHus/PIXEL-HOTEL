@@ -7,6 +7,21 @@ Line format: [x] built (where) / [~] part built / [ ] open, id(s), what, size (S
 MERGED lines list every source id (GT = Growtopia, PW = Pixel Worlds, DC/FCC = Cubic Castles, DH/FH/H2 = Habbo, D-TR/F-TR = Travellers Rest, EON/EUI/AF/EE = theme studies, GX/G/TCH = gap studies 2 Dec, DP/AU/CP/FA/FB = 1 Dec studies, VS/GA/GP/IT/TC/HB = 30 Nov studies). Search an id to find its one line.
 New research: file it HERE (merge into an existing line when it is the same idea), never as a second list.
 
+## IDEAS 3 DEC: GAME + PROCESS (manager proposal, owner "zet alles in de roadmap en doe maar")
+GAME
+- [ ] I1 REAL PLAYTEST EVENING: 2-3 friends play 20 min while the owner watches; watch list docs/team/PLAYTEST-WATCHLIST.md (manager wrote it). Owner.
+- [ ] I2 FIRST 10 MINUTES POLISH: one worker only on letter -> first guest -> first block -> first seed, after tester 3 Dec B. sonnet.
+- [ ] I3 AMBIENT SOUND: tavern murmur, rain/wind outside, fire crackle, coin tick, soft room tones by place; volume in Settings; off with sound off. sonnet. RUNNING.
+- [ ] I4 PHOTO MODE "MY PLACE": Menu tile Photo: hides the HUD, a few framing presets, saves a PNG (download/share sheet), optional caption card with tavern name; a "Snapshots" page in the Book keeps the last 12 locally. No upload until online. sonnet. RUNNING.
+- [ ] I5 WEEKLY SMALL THING: one calm weekly change players can expect (cravings week + market front table + one commission theme), shown on the chalkboard; no countdown pushing buying. Mostly exists (cravings, CS2 front table): tie together after CS2.
+- [ ] I6 ONLINE EARLIER: plan to test trading/visiting with 2 accounts step by step on server.pocketbarrel.com (docs/PLAN-ONLINE-TEST-2ACC.md). opus. RUNNING.
+PROCESS
+- [ ] P1 AUTO DEPLOY: workflow ready; owner adds secrets on the PC (PC-HANDOVER-3DEC step 1).
+- [ ] P2 PREVIEW LINK PER BATCH: cloud/ branches built to pocketbarrel.com/preview/<branch>/ (same workflow style, inert until secrets) so the owner checks a feature on the phone before main. sonnet. RUNNING.
+- [ ] P3 WEEKLY "KIJK & KIES": docs/team/OWNER-WEEKLY-PICKS.md, the manager fills it every Monday: max 5 owner choices with pictures, answer ja/nee/nummer.
+- [ ] P4 SCREENSHOT TEST IN CI: fixed screens (tavern first view, bag, realm spawn, menu) at 412x915 compared to stored baselines on every push; a diff over the threshold fails with the images attached. sonnet. RUNNING (with P2).
+- [ ] P5 E2E CLEANUP: 100+ throwaway e2e/_*.mjs scripts: keep the useful ones as named helpers in e2e/tools/, delete the rest (list in NOTES). haiku. RUNNING.
+
 ## FIXED OWNER DECISIONS (do not reopen without the owner)
 1. COMBO OF FIVE GAMES (30 Nov): Travellers Rest + Growtopia + Pixel Worlds + Cubic Castles + Habbo, patterns only, original names and art; blocky rounded characters; moving (stick / WASD) is separate from acting.
 2. THE TAVERN IS THE HEART (30 Nov, Q46 rule): every new feature names what it gives the tavern (menu, seats, looks or renown) before it is built.

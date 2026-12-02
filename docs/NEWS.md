@@ -1,4 +1,5 @@
 # PROJECT NEWS (every session and every worker reads the top 30
+2026-12-03 [manager cloud] ROADMAP section IDEAS 3 DEC (owner yes): game I1-I6 (playtest evening, first 10 min, ambient sound, photo mode, weekly small thing, online test plan), process P1-P5 (auto deploy, preview link, weekly picks, screenshot test in CI, e2e cleanup); docs/team/PLAYTEST-WATCHLIST.md + OWNER-WEEKLY-PICKS.md.
 2026-12-03 [manager cloud] docs/team/PC-RESEARCH-QUEUE.md: the wiki/Steam/Reddit host list + which research docs to verify on the PC (by unverified-claim count) + where everything lives (nothing gets lost). Linked from the PC handover and ROADMAP top.
 2026-12-03 [manager cloud] PC handover for 18:00 ready: docs/team/PC-HANDOVER-3DEC.md (pinned in CLAUDE.md, STATUS, ROADMAP, WORKERS-RESUME).
 
