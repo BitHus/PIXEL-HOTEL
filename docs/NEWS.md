@@ -21,6 +21,8 @@
 2026-12-03 [coder GP3-1] Try next card: Menu tile 'Try next' (no HUD button) shows the 3 nearest goals from different loops (commission, brew, dish, quest, plant, Book, gear) with Go; pure shared/src/tryNext.ts + tests; no SAVE bump.
 
 2026-12-03 [artist FURNITURE R5 + SH13] models/chunky5.ts: stone_fireplace, brick_pillar, window_curtains, jelly_settle, sweetheart_settle, glazed_table, table_for_two, all rugs + runners (rug, shop_rug, rug_runner, thatch_rug, swirl_rug, stair_runner) and claw_cabinet rebuilt chunky (ids, footprints, seats, fire spots kept); NEW feast_long_table (4 x 1, red runner, 3 candles, shop, catalog 36) + feast_long_bench (4 seats, 24) in shared/data/furniture/feast.json; seen placed in the real tavern (e2e/_r5-room.mjs); sheet docs/art-sheets/furniture-r5.png.
+
+2026-12-03 [tester TESTER 3 DEC B cloud] FIXLIST: HIGH the update letter envelope has no pointer-events (real tap goes to the canvas, letter never opens); 6 more rows; partial pass (load 75, castle square / 1280 / 10-minute run not reached).
 2026-12-03 [manager cloud] docs/team/PC-RESEARCH-QUEUE.md: the wiki/Steam/Reddit host list + which research docs to verify on the PC (by unverified-claim count) + where everything lives (nothing gets lost). Linked from the PC handover and ROADMAP top.
 2026-12-03 [manager cloud] PC handover for 18:00 ready: docs/team/PC-HANDOVER-3DEC.md (pinned in CLAUDE.md, STATUS, ROADMAP, WORKERS-RESUME).
 
