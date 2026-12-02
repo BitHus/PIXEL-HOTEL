@@ -2,7 +2,7 @@
 // this device, not the game, so they are kept next to the save (through the same SaveStorage
 // interface) and not inside it.
 
-import { NAMEPLATE_DEFAULT_MODE, PREFS_KEY, SOUND_DEFAULT_VOLUME, type NameplateMode } from '@pixel-hotel/shared';
+import { AMBIENCE_DEFAULT_VOLUME, NAMEPLATE_DEFAULT_MODE, PREFS_KEY, SOUND_DEFAULT_VOLUME, type NameplateMode } from '@pixel-hotel/shared';
 import type { SaveStorage } from './saveStorage.ts';
 
 /** The music volume a new player starts with (0 to 1). */
@@ -14,6 +14,8 @@ export interface Prefs {
   volume: number;
   /** AU-2: music volume 0 to 1 (`volume` is the sound-effects volume). */
   musicVolume: number;
+  /** I3: the Ambience slider 0 to 1 (place beds and ambient one-shots; 0 = off). */
+  ambienceVolume: number;
   lighting: boolean;
   /** Show the faint cell grid while placing furniture and painting floors (step BG1). */
   cellGrid: boolean;
@@ -55,7 +57,7 @@ export interface Prefs {
 /** The old device key of 'Find effects' (before it moved into prefs); read once as a fallback, then removed. */
 export const LEGACY_FIND_EFFECTS_KEY = 'pb_find_effects';
 
-export const DEFAULT_PREFS: Prefs = { sound: true, volume: SOUND_DEFAULT_VOLUME, musicVolume: MUSIC_DEFAULT_VOLUME, lighting: true, cellGrid: true, popups: true, nameTags: true, doorHintSeen: false, reduceEffects: false, hintsSeen: [], bigTaps: null, reduceShake: null, findEffects: true, pickup: 'all', moveWith: null, controls: null, mugTowerBest: 0, barrelBowlingBest: 0, quickBreak: false, cameraSnap: false, nameplates: NAMEPLATE_DEFAULT_MODE };
+export const DEFAULT_PREFS: Prefs = { sound: true, volume: SOUND_DEFAULT_VOLUME, musicVolume: MUSIC_DEFAULT_VOLUME, ambienceVolume: AMBIENCE_DEFAULT_VOLUME, lighting: true, cellGrid: true, popups: true, nameTags: true, doorHintSeen: false, reduceEffects: false, hintsSeen: [], bigTaps: null, reduceShake: null, findEffects: true, pickup: 'all', moveWith: null, controls: null, mugTowerBest: 0, barrelBowlingBest: 0, quickBreak: false, cameraSnap: false, nameplates: NAMEPLATE_DEFAULT_MODE };
 
 /** J4: the effective Reduce shake: the player's choice, else on when the device asks for reduced motion. */
 export function reduceShakeOn(pref: boolean | null, reducedMotion: boolean = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches): boolean {
@@ -76,6 +78,7 @@ export function parsePrefs(text: string | null): Prefs {
     sound: typeof o.sound === 'boolean' ? o.sound : DEFAULT_PREFS.sound,
     volume,
     musicVolume: typeof o.musicVolume === 'number' && Number.isFinite(o.musicVolume) ? Math.max(0, Math.min(1, o.musicVolume)) : DEFAULT_PREFS.musicVolume,
+    ambienceVolume: typeof o.ambienceVolume === 'number' && Number.isFinite(o.ambienceVolume) ? Math.max(0, Math.min(1, o.ambienceVolume)) : DEFAULT_PREFS.ambienceVolume,
     lighting: typeof o.lighting === 'boolean' ? o.lighting : DEFAULT_PREFS.lighting,
     cellGrid: typeof o.cellGrid === 'boolean' ? o.cellGrid : DEFAULT_PREFS.cellGrid,
     popups: typeof o.popups === 'boolean' ? o.popups : DEFAULT_PREFS.popups,

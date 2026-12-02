@@ -4,6 +4,8 @@
 2026-12-03 [cleanup worker P5] E2E CLEANUP: 116 throwaway e2e/_*.mjs scripts -> 52 kept in e2e/tools/ (named without the underscore, libs lib-r3d4/lib-r3d6, furn-ids.json; referenced by NOTES or used by a kept script), 64 deleted (git history). Old -> new list in docs/NOTES.md E2E CLEANUP 3 DEC. Not run in a browser here.
 
 2026-12-03 [coder I4 PHOTO MODE] Menu tile Photo (no HUD button): hides the HUD, 4 framing presets (This view / Wide / Cosy close / Top-down), shutter + close X, 2x PNG with optional "<tavern> · PocketBarrel" card, Save / Share (file share, else download), last 12 on this device (IndexedDB, memory fallback) on a Snapshots page; shared/src/photoMode.ts + client/src/three/photo/. No upload, no SAVE bump.
+
+2026-12-03 [coder I3 AMBIENT SOUND] looping WebAudio beds per place (audio/ambienceBed.ts + pure ambienceMix.ts, seamless noise loop, 0.8 s crossfade): tavern rumble + hearth hum + murmur that grows with guests, outdoors/realm soft wind (stronger at night), birds by day / crickets by night as before; Settings > Sound 'Ambience' slider 0-100 (default 60, pref ambienceVolume, scales beds + one-shots); off with sound off, slider 0 or hidden tab. No weather state, so no rain.
 2026-12-03 [manager cloud] ROADMAP section IDEAS 3 DEC (owner yes): game I1-I6 (playtest evening, first 10 min, ambient sound, photo mode, weekly small thing, online test plan), process P1-P5 (auto deploy, preview link, weekly picks, screenshot test in CI, e2e cleanup); docs/team/PLAYTEST-WATCHLIST.md + OWNER-WEEKLY-PICKS.md.
 
 2026-12-03 [artist R9] Real bucket icon (empty + water-filled, hotbar gauge) replaces the jar; soft scoop/pour water sounds; rounded 3D mug, plate and waiter tray. Skill icons already real art (99). Sheet docs/art-sheets/icons-r9.png.
