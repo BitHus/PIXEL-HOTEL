@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import {
   BARREL_REACH_PX, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
-  stashPieces, type FurnitureItem, type GameAPI, type MenuRowView, type Point, type Room,
+  stashPieces, LANTERN_EYE_BUTTON_ENABLED, type FurnitureItem, type GameAPI, type MenuRowView, type Point, type Room,
 } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -140,7 +140,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const casks = setupCasks3d({ api, ui: h.ui, panels: h.panels, store, toast, popups: h.popups, room, me, bagChanged: () => h.bagChanged?.() });
 
   // D-TR9 LANTERN EYE: dims the room and lights what needs you (lanternEye.ts picks, lanternEye3d.ts draws; taps fall through to the world).
-  const lantern = setupLanternEye3d({
+  const lantern = LANTERN_EYE_BUTTON_ENABLED ? setupLanternEye3d({
     ui: h.ui,
     toScreen: h.toScreen,
     anchorOf: (m) => {
@@ -155,9 +155,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       view: store.view,
       tags: serviceTags(store.view, Date.now(), bagDishes(store.player.materials).length > 0, stashPieces(room.items, store.view.roomId).map((i) => i.uid)),
     }),
-  });
-  h.addSignButton?.(lantern.button);
-  lantern.setActive(room.room.kind === 'shop');
+  }) : null;
+  if (lantern) h.addSignButton?.(lantern.button);
+  lantern?.setActive(room.room.kind === 'shop');
 
   const redraw = (): void => {
     payNotes.observe(store.view.guests);
@@ -328,7 +328,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       guests.snapToState(store.view.guests);
       fx.setVisible(true);
       tags.setVisible(true);
-      lantern.setActive(true);
+      lantern?.setActive(true);
       barLooks.setVisible(true);
       commissions.place(room.room.kind === 'shop' ? room.room : null);
       night.enter();
@@ -341,7 +341,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       tables.setVisible(false);
       fx.setVisible(false);
       tags.setVisible(false);
-      lantern.setActive(false);
+      lantern?.setActive(false);
       barLooks.setVisible(false);
       commissions.place(null);
       night.leave();
@@ -390,7 +390,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       guests.update(dt, t, cameraYaw, new Set(guestsTrayCanServe(store.view)));
       fx.update(dt, t);
       tags.update(t, innerWidth, innerHeight);
-      lantern.update(t, innerWidth, innerHeight);
+      lantern?.update(t, innerWidth, innerHeight);
       pour.update();
       const ps = pour.state;
       const top = ps?.pressing ? room.topOf(ps.standUid) : null;

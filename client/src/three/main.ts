@@ -3,7 +3,7 @@
 // Rules: shared/ through the GameAPI only. Module layout: docs/NOTES.md "3D MODULE LAYOUT" and "MAIN SPLIT".
 import './styles3d.ts';
 import * as THREE from 'three';
-import type { FurnitureItem } from '@pixel-hotel/shared';
+import { LANTERN_GLASS_ENABLED, type FurnitureItem } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from '../api/localGameAPI.ts';
 import { loadPrefs } from '../api/prefs.ts';
 import { browserStorage } from '../api/saveStorage.ts';
@@ -287,19 +287,19 @@ async function start(): Promise<void> {
   // the blocks, the place or a walk. The guide's walking step names the active control.
   setGuideMoveMode(modes.moveMode);
   // C1 LANTERN GLASS (tavern/lanternGlass3d.ts): a tap shows an info card instead of using the thing.
-  const glass = setupLanternGlass3d({
+  const glass = LANTERN_GLASS_ENABLED ? setupLanternGlass3d({
     ui, canvas: stage.canvas, rayAt, view,
     pickBlock: (r) => blocks.blocks.pick(r), pickPlant: (r) => blocks.plants.pick(r),
     pickGuest: (at) => { const c = forgive.choose(at); return c !== null && c !== 'exact' && c.cand.ref.kind === 'guest' ? c.cand.ref.id : null; },
     tavern: () => (view.room.kind === 'shop' ? tavern.store.view : null),
-  });
-  hud.addSignButton(glass.button);
+  }) : null;
+  if (glass) hud.addSignButton(glass.button);
   const input = setupInputRouter3d({
     api, canvas: stage.canvas, ui, panels, menu: hud.menu, rig, view, me, modes, rayAt, runOn, realm, build, paint, blocks, lake, places, cat, usables, forgive, inventory,
     walked: () => (first.walked = true),
     mineOrCrypt: () => mine.active || crypt.active,
     pour: tavern.pour.control,
-    glass,
+    ...(glass ? { glass } : {}),
   });
   const { stick, stickWalk } = input;
   // FREE ROTATION: the on-screen rotate control (turn left, compass, turn right) drives whichever camera is on (room, run or realm).

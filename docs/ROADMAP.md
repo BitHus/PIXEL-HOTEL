@@ -83,7 +83,7 @@ Done from the previous NEXT 10 (2 Dec, NEWS): 2.27 round on the house (shared/sr
 - [~] 2.25 Q88 ONE WORLD: door trial built (W0); the rest is wave W.
 - [ ] 2.26 GX7 COIN CHIPS BY SIZE + EUI9 MONEY FEEDBACK: fixed colour/size per 1/5/10/50/100, +N chip flies into the pill; use the EC14 gem denominations (1/5/25/100/500) so ground and HUD match. S. three. Q no.
 - [x] 2.27 GX1+G1 ROUND ON THE HOUSE (solo): treat from the tray, cheer, renown max 3 a night; visitors = 5.13. S-M. shared+three. Q no.
-- [x] 2.28 D-TR9 LANTERN EYE (one-tap needs view, V key). (three/tavern/lanternEye.ts, lanternEye3d.ts)
+- [x] 2.28 D-TR9 LANTERN EYE (one-tap needs view, V key). (three/tavern/lanternEye.ts, lanternEye3d.ts) HUD button removed by owner 2 Dec, code kept behind a flag (LANTERN_EYE_BUTTON_ENABLED=false).
 - [x] 2.29 C2 EMOTES + PHRASE WHEEL IN 3D. (three/game/emotes3d.ts, emotes3dModel.ts, chat drawer phrases); guests cheering back: check in play.
 
 ## WAVE W: YOUR LAND (one world blend, PLAN-WORLD-BLEND; realm slices B2-B7 of PLAN-BLOCKS-CUBIC; the 2nd "deep" thing)
@@ -122,7 +122,7 @@ Done from the previous NEXT 10 (2 Dec, NEWS): 2.27 round on the house (shared/sr
 - [ ] SM-1+GX4+G8+5.3 SLOW MAKERS ON THE LAND: hen yard (eggs, later milk), beehive, cheese press on a 1 h / 8-12 h / 24 h / 3 d ladder; nothing spoils, NO care meters. M. shared+three+art. Q112.
 
 ## WAVE C: COMBO PICKS (PLAN-WAVE-C specs + original content; decisions 79-83; showing off = the 3rd "deep" thing)
-- [x] C1 LANTERN GLASS inspect (GT wrench): shared/src/inspect.ts + three/tavern/lanternGlass3d.ts (NEWS 2 Dec; not seen in a browser). S. shared+three. Q no.
+- [x] C1 LANTERN GLASS inspect (GT wrench): shared/src/inspect.ts + three/tavern/lanternGlass3d.ts (NEWS 2 Dec; not seen in a browser). S. shared+three. Q no. HUD button removed by owner 2 Dec, code kept behind a flag (LANTERN_GLASS_ENABLED=false).
 - [ ] C3 TOY BLOCKS (= old 3.17 slice, K2 "blocks that do things", IT8 sound + light blocks, FCC1 chime tiles, B6 part; Q28): song block, spring cushion, bell, lantern. M. shared+three+art. Q no.
 - [ ] C4 PRESS AND MILL (TC16, Q79 decided, 90 gems): flour, oil, syrup for dishes and brews; balance gate first. M. shared+three. Q no.
 - [ ] G7 COCKTAIL TABLE + STATION LADDER (pairs with C4): mix two finished drinks, pitcher stand, press + still as renown gifts. M. shared+three. Q111.

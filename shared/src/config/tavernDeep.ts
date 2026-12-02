@@ -132,3 +132,8 @@ export const DOOR_LINE_LIMIT_MS = 45_000;
 export const DOOR_LINE_WAIT_RATE = 0.5;
 /** The furniture type of the waiting bench: its seats are line places, never table seats. */
 export const WAITING_BENCH_ID = 'waiting_bench';
+
+/** Owner 2 Dec: the Lantern Eye pill (V key) is off in the 3D HUD; the code stays, flip this to bring it back. */
+export const LANTERN_EYE_BUTTON_ENABLED = false;
+/** Owner 2 Dec: the Lantern Glass pill (I key, Alt hover) is off in the 3D HUD; the code stays, flip this to bring it back. */
+export const LANTERN_GLASS_ENABLED = false;

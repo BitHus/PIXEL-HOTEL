@@ -4651,3 +4651,6 @@ shared/src/inspect.ts inspectCard(InspectThing, links?) -> { title, rank, itemId
 - Shadows on change (core/shadowDirty3d.ts): casterSignature over visible casters (matrices, geometry id + versions, instance matrices, skinned bones, shadow lights). Tavern finding: the idle avatar's breathing and the candle cones (castShadow) change every frame, so High still redraws 100%; the win needs a static/dynamic shadow split (PERF-2DEC next slices).
 - FLAGS OFF (quality3d.ts): QUALITY_AUTO_ENABLED (off = Auto is High everywhere, no probe) and SHADOW_ON_CHANGE_ENABLED (off = shadow every frame); turn on after the owner judges Medium.
 - Settings: Menu > Settings > Effects 'Quality: Auto (High) / High / Medium / Low' (game/settingsRows3d.ts, after the Effects row).
+
+## LANTERN PILLS OFF (coder 2 Dec; owner)
+Both HUD pills are off: tavernLife3d.ts only calls setupLanternEye3d, and three/main.ts only setupLanternGlass3d, when the flag in shared/src/config/tavernDeep.ts is true. Off = no button, no V / I / Alt keys, no cards; the inputRouter3d glass hook is simply not passed. Flip a flag to bring one back.
