@@ -1,0 +1,148 @@
+/* UPDATE LETTER (game/updateLetter3d.ts): Quill the post-pigeon, the sealed letter, the parchment card. Original pixel art (letterArt3d.ts). */
+#ui .letter-pix { image-rendering: pixelated; display: block; }
+
+/* Quill: flaps in from the left edge, hovers while the letter drops, flies off right (animationend removes him). */
+#ui .letter-bird {
+  position: fixed;
+  top: 30%;
+  left: 0;
+  z-index: 38;
+  pointer-events: none;
+  animation: letter-fly 2.4s ease-in-out forwards;
+}
+#ui .letter-bird .letter-pix:first-child { position: relative; }
+#ui .letter-bird .letter-wing {
+  position: absolute;
+  left: 8px;
+  top: 14px;
+  transform-origin: 80% 90%;
+  animation: letter-flap 0.28s steps(2, jump-none) infinite alternate;
+}
+@keyframes letter-fly {
+  0% { transform: translate(-90px, 20px); }
+  35% { transform: translate(calc(50vw - 32px), -8px); }
+  62% { transform: translate(calc(50vw - 32px), 0); }
+  100% { transform: translate(calc(100vw + 90px), -40px); }
+}
+@keyframes letter-flap { from { transform: rotate(-35deg); } to { transform: rotate(30deg); } }
+
+/* The sealed letter: a folded parchment with the wax seal; the whole thing is one 44 px+ button. */
+#ui .letter-env {
+  position: fixed;
+  left: 50%;
+  top: calc(30% + 40px);
+  transform: translateX(-50%);
+  z-index: 37;
+  min-width: 96px;
+  min-height: 72px;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--font);
+}
+#ui .letter-env.letter-env-shown { display: flex; }
+#ui .letter-env-paper {
+  width: 96px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    linear-gradient(to bottom right, transparent 49%, rgba(90, 58, 34, 0.35) 50%, transparent 52%) 0 0 / 50% 55% no-repeat,
+    linear-gradient(to bottom left, transparent 49%, rgba(90, 58, 34, 0.35) 50%, transparent 52%) 100% 0 / 50% 55% no-repeat,
+    #ead4aa;
+  box-shadow: 0 0 0 3px #5a3a22, 0 6px 0 3px rgba(24, 20, 37, 0.5);
+}
+#ui .letter-env-tag { font-size: 12px; color: #ead4aa; text-shadow: 0 1px 0 #181425, 1px 0 0 #181425, -1px 0 0 #181425; }
+#ui .letter-env-drop .letter-env-paper { animation: letter-drop 0.5s cubic-bezier(0.3, 1.5, 0.5, 1) both; }
+#ui .letter-env-shown:not(.letter-env-drop) .letter-env-paper,
+#ui .letter-env-drop .letter-env-tag { animation: none; }
+#ui .letter-env-drop .letter-env-tag { animation: letter-bob 1.6s ease-in-out 0.6s infinite; }
+@keyframes letter-drop { from { transform: translateY(-50px) rotate(-12deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes letter-bob { 50% { transform: translateY(3px); } }
+
+/* The parchment card: centred, never over the top bar or the hotbar; the body scrolls, the footer (Close) never leaves. */
+#ui .letter-card {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: min(360px, calc(100vw - 32px));
+  max-height: calc(100dvh - var(--hud3d-top-h, 52px) - var(--bottom-clear, 64px) - 16px);
+  z-index: 39;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px 8px;
+  font-family: var(--font);
+  color: #3a2a1c;
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 21px, rgba(90, 58, 34, 0.10) 21px 22px),
+    #ead4aa;
+  box-shadow: 0 0 0 3px #5a3a22, inset 0 0 0 2px #d4b887, 0 10px 0 3px rgba(24, 20, 37, 0.45);
+}
+#ui .letter-card[hidden] { display: none; }
+#ui .letter-card.letter-unfold { animation: letter-unfold 0.24s steps(6, end) both; }
+@keyframes letter-unfold { from { transform: translate(-50%, -50%) scaleY(0.12); } to { transform: translate(-50%, -50%); } }
+#ui .letter-head { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+#ui .letter-date { font-size: 11px; color: #7a5a3a; }
+#ui .letter-title { margin: 2px 0 0; font-family: var(--font); font-size: 17px; line-height: 21px; color: #3a2a1c; }
+#ui .letter-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 6px; }
+#ui .letter-line { margin: 0; font-size: 13px; line-height: 22px; }
+#ui .letter-ps { margin: 2px 0 0; font-size: 12px; line-height: 18px; color: #7a3a2a; }
+#ui .letter-sign { display: flex; align-items: center; gap: 10px; margin-top: 4px; }
+#ui .letter-by { font-size: 12px; line-height: 16px; color: #5a3a22; white-space: pre-line; }
+#ui .letter-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 4px; }
+#ui .letter-close {
+  min-width: 110px;
+  min-height: 44px;
+  background: #5a3a22;
+  color: #ead4aa;
+  border: 0;
+  border-image: none;
+  box-shadow: 0 0 0 1px #3a2a1c;
+  text-shadow: none;
+  font-family: var(--font), sans-serif;
+}
+#ui .letter-link {
+  min-height: 44px;
+  padding: 0 4px;
+  background: none;
+  border: 0;
+  font-family: var(--font);
+  font-size: 13px;
+  color: #7a3a2a;
+  text-decoration: underline;
+  cursor: pointer;
+}
+#ui .letter-old {
+  display: grid;
+  grid-template-columns: 24px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border: 0;
+  background: rgba(90, 58, 34, 0.12);
+  box-shadow: inset 0 0 0 1px rgba(90, 58, 34, 0.4);
+  font-family: var(--font);
+  font-size: 13px;
+  text-align: left;
+  color: #3a2a1c;
+  cursor: pointer;
+}
+#ui .letter-old-date { font-size: 11px; color: #7a5a3a; }
+
+@media (prefers-reduced-motion: reduce) {
+  #ui .letter-card.letter-unfold, #ui .letter-env-drop .letter-env-paper, #ui .letter-env-drop .letter-env-tag { animation: none; }
+}
+@media (max-height: 420px) {
+  #ui .letter-card { padding: 8px 12px 4px; }
+  #ui .letter-title { font-size: 15px; line-height: 18px; }
+  #ui .letter-line { line-height: 18px; }
+}

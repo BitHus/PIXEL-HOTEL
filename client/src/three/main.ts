@@ -120,7 +120,7 @@ async function start(): Promise<void> {
     return ray;
   };
   const toScreen = (p: THREE.Vector3): { x: number; y: number } => rig.toScreen(p);
-  const { hud, toast, tavern, welcome } = await setupTavernHud3d({
+  const { hud, toast, tavern, welcome, letter } = await setupTavernHud3d({
     api, ui, panels, popups, storage: storage3d, stage, view, me, particles, chatBus, toScreen,
     gems: (g) => {
       const changed = g !== gold;
@@ -225,7 +225,7 @@ async function start(): Promise<void> {
   realmRef = realm;
   // THE LIVING TAVERN SOUND (game/soundWire3d.ts): night for birds / crickets, the realm block under the feet for footsteps.
   setupSoundWire3d({ night: () => stage.night, blockUnderFeet: () => realm.blockUnderFeet() });
-  const rows = addSettingsRows3d({ menu: hud.menu, storage: storage3d, toast, particles, welcome, worldMode, modes, releaseStick: () => input.stick.release(), snapNow: () => rig.snapNow() });
+  const rows = addSettingsRows3d({ menu: hud.menu, storage: storage3d, toast, particles, welcome, letter, worldMode, modes, releaseStick: () => input.stick.release(), snapNow: () => rig.snapNow() });
   resumeRun3d(api, runs);
   /** The run that owns the screen and the input (the mine, the crypt or the realm), or null in a room. */
   const runOn = () => (mine.active ? mine : crypt.active ? crypt : realm.active ? realm : null);

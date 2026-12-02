@@ -17,6 +17,7 @@ import type { RoomView3d } from '../room/roomView.ts';
 import { setupTavernLife3d } from '../tavern/tavernLife3d.ts';
 import { setupTrade3d } from './trade3d.ts';
 import { setupGoldExchange3d } from '../ui/goldExchange3d.ts';
+import { setupUpdateLetter3d } from './updateLetter3d.ts';
 import { setupWelcomeBack3d } from './welcomeBack3d.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 
@@ -76,7 +77,9 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
   // K1 slice 5: the commission board's Menu tile (the board prop by the tavern door opens the same panel).
   hud.addToMenu('commissions', 'Board', `Commission board: requests for ${moneyWords()} and renown`, () => tavern.openCommissions());
   // WELCOME BACK CARD (2.4): after a gap of 2 h or more, one warm card of what happened; a line that can open something is a button.
-  const welcome = setupWelcomeBack3d({ api, storage, ui, canGo: (g) => g === 'commissions', go: (g) => g === 'commissions' && tavern.openCommissions() });
+  // UPDATE LETTER (owner 3 Dec): first, when a newer letter is waiting; the welcome card waits for it.
+  const letter = setupUpdateLetter3d({ storage, ui });
+  const welcome = setupWelcomeBack3d({ gate: letter.gate, api, storage, ui, canGo: (g) => g === 'commissions', go: (g) => g === 'commissions' && tavern.openCommissions() });
   // O2 3D CLOUD SAVE: Account tile + autosync on the prefixed 3D storage; nothing without VITE_CLOUD_SAVE=1 + VITE_SERVER_URL.
   setupCloud3d(import.meta.env as { VITE_CLOUD_SAVE?: string; VITE_SERVER_URL?: string }, { storage, toast }, { ui, panels, addToMenu: hud.addToMenu, importSave: (t) => api.importSave(t) });
   // TRADE WINDOW (docs/PLAN-TRADE.md): debug only (?tradetest), against a local test partner; nothing changes hands.
@@ -86,5 +89,5 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
   }
   // GOLD EXCHANGE (goldFurni.ts): coins / bags / ingots as furniture; hidden while GOLD_FURNI_ENABLED is off (Settings > Debug turns it on for a session).
   setupGoldExchange3d({ api, ui, panels, toast, menu: hud.menu, changed: (g) => (hud.setTradeGold(g), h.bagChanged()) });
-  return { hud, toast, tavern, welcome };
+  return { hud, toast, tavern, welcome, letter };
 }

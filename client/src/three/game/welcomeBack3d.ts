@@ -22,6 +22,8 @@ export interface WelcomeBack3dHooks {
   canGo: (go: AwayLine['go']) => boolean;
   go: (go: AwayLine['go']) => void;
   now?: () => number;
+  /** Resolves when the update letter is done: the welcome card never shows at the same time. */
+  gate?: () => Promise<void>;
 }
 
 export function readLastSeen(storage: SaveStorage): number {
@@ -75,6 +77,8 @@ export function setupWelcomeBack3d(h: WelcomeBack3dHooks) {
     if (off || last <= 0 || !card.hidden) return;
     const s = await h.api.getAwaySummary(last, tz());
     if (!s.show) return;
+    await h.gate?.();
+    if (!card.hidden) return;
     draw(s.lines);
     card.hidden = false;
   }
