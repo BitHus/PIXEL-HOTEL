@@ -1,6 +1,8 @@
 # STATUS: where we are in the roadmap (the manager rewrites this after EVERY batch; read it first)
 
-## NOW (1 Dec 2026 ~06:50, account 1). This section is current.
+## NOW (2 Dec 2026 ~07:00, account 2). LIVE = eee6b12 on pocketbarrel.com AND server (SAVE 53), check exit 0 (3671 tests). The site had been down for a domain contact-verification block at the registrar (fixed by the owner; docs/OPS.md INCIDENT 2 Dec). All today's work is in: icons R4, PC mouse + FREE camera rotation (twist, rotate control, Snap setting), furniture fade, room themes, crypt round 2 + Twin Ooze, W1 plots, On the house, tester fixes, ROADMAP rebuilt (docs/ROADMAP.md = list of record, NEXT 10), PLAN-OVERWORLD + PLAN-WORLD-BLEND, owner plays after ~1 day (docs/WHAT-TO-TRY.md).
+
+## BEFORE (earlier 2 Dec) (1 Dec 2026 ~06:50, account 1). This section is current.
 - LIVE: bb30385 site + server (SAVE 50): safe save loading + recovery screen, phone panel fixes. check exit 0 (3239 tests). Not yet seen by a tester: RUN 3D-6 is running. Build order: docs/PLAN-BUILD-ORDER.md.
 
 ## EARLIER (1 Dec 2026 ~06:35, account 1). This section is current.
