@@ -20,6 +20,7 @@ import { grantXp } from './xp.ts';
 import { CROP_TYPES, isSeedId } from './materials.ts';
 import { isFoodSeed, seedGrowMs, seedGrows, seedRank } from './seeds.ts';
 import { pairKey } from './spliceData.ts';
+import { isSaplingId } from './treeData.ts';
 import { recipeFor, spliceGrowMs } from './splice.ts';
 import { rngInt } from './rng.ts';
 import { blockInCell, blockKey, cellOnFloor, floorStyleAt, plantInCell, plantList, type Plant, type Room } from './room.ts';
@@ -87,6 +88,7 @@ export function plantProblem(
 ): BlockProblem | null {
   if (room.kind === 'lakeside') return 'not_buildable';
   if (!PLANT_ROOMS.includes(room.kind as (typeof PLANT_ROOMS)[number])) return 'wrong_room';
+  if (seed !== undefined && isSaplingId(seed)) return 'wrong_room'; // WG1: a sapling grows a tree in the realm only (realm/trees.ts)
   const host = blockInCell(room, c, r);
   if (!host && cellOnFloor(room, c, r) && !isSoil(room, c, r)) return 'no_soil';
   if (host && seed !== undefined && isFoodSeed(seed) && !getBlockType(host.id).soilHost) return 'needs_soil';

@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { DUNGEON_BLOCK, PALETTE, popHeight, RANK_COLORS, windupProgressOf, type DungeonRun, type Enemy, type Rank } from '@pixel-hotel/shared';
 import { disposeOwn } from '../core/disposeTree.ts';
 import { itemColor, readableColor } from '../core/itemColor.ts';
+import { dropChunk } from '../fx/dropShapes.ts';
 import { createMob, type Mob } from '../mobs/createMob.ts';
 import { BLOCKY_MOBS, livePose, MOB_DEATH_S, mobKindOf, type DyingMob } from '../mobs/wire.ts';
 import { createWindTell, knockOffset, type WindTell } from '../crypt/runFeel3d.ts';
@@ -90,9 +91,7 @@ export function dropModel(item: string, rank: Rank): THREE.Group {
   if (item === 'gold') color = hex('gold');
   else if (item === 'gem') color = hex('cyan');
   else color = readableColor(itemColor(item, color)); // RUN 3D-5 #4: never a near-black chunk
-  const chunk = new THREE.Mesh(new THREE.DodecahedronGeometry(0.12, 0), new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.2, emissive: new THREE.Color(color), emissiveIntensity: 0.35 }));
-  chunk.position.y = 0.14;
-  chunk.name = 'chunk';
+  const chunk = dropChunk(item, color); // the shape says what it is (fx/dropShapes.ts); the rank ring below is unchanged
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.14, 0.2, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: rankColor(rank), transparent: true, opacity: rank === 'common' ? 0.35 : 0.8, depthWrite: false }));
   ring.position.y = 0.02;
   g.add(chunk, ring);

@@ -1,6 +1,19 @@
 // ONE WORLD trial (owner Q88): the door back to the tavern, standing in the realm a few cells from the spawn. Pure helpers (tested): where
 // the door stands and when walking into it fires. The mesh and the wiring are in realm3d.ts.
-import { isSolid, standable, topSolid, type RealmCell, type RealmGrid } from '@pixel-hotel/shared';
+import { isSolid, standable, topSolid, type RealmCell, type RealmGrid, type RealmTerrain } from '@pixel-hotel/shared';
+
+/**
+ * WG3 PRELOAD: is the terrain of `b` the one `a` was built from (the prepared chunk meshes can be reused)? The same object, or the
+ * same generator, seed, window, palette and chunk diffs (a server answer is a fresh object every time).
+ */
+export function sameTerrain(a: RealmTerrain, b: RealmTerrain): boolean {
+  if (a === b || (a.chunks === b.chunks && a.palette === b.palette && a.gen === b.gen && a.seed === b.seed && a.size === b.size)) return true;
+  if (a.gen !== b.gen || a.seed !== b.seed || a.size !== b.size || a.palette.length !== b.palette.length) return false;
+  if (a.palette.some((k, i) => k !== b.palette[i])) return false;
+  const ka = Object.keys(a.chunks);
+  if (ka.length !== Object.keys(b.chunks).length) return false;
+  return ka.every((k) => a.chunks[k] === b.chunks[k]);
+}
 
 /** The door stands this far (cells, Chebyshev) from the spawn, so the avatar arrives in front of it and not inside it. */
 export const PORTAL_DIST = 2;

@@ -27,14 +27,15 @@ Sits under docs/STYLE-GUIDE-FIVE.md (R1 no world outline, R4 ramps, R8 rounded, 
 ## Round 1 (2 Dec): 46 type ids rebuilt, sheet docs/art-sheets/furniture-r1.png
 bar, counter, counter_ext, table, long_table, chair, bar_stool, hearth_stool, plank_stool, bard_stool, sofa, bench, plank_bench, cushion_bench, register, tap_stand, barrel_table, stove, serving_hatch, prep_table, sink, brewing_barrel, barrel, farm_barrel, crate, bed, lamp, plant, potted_flowers, candle_stand, glass_lamp, lantern_post, trestle_table, trestle_bench, round_table, desk, writing_desk, gilded_chair, lord_chair, coat_rack, banner_stand, candelabra, iron_brazier, keg_rack, wall_torch, hanging_lantern.
 
+## Round 2 (2 Dec): 63 type ids rebuilt, sheet docs/art-sheets/furniture-r2.png (models/chunky2.ts, CHUNKY2_MODELS)
+bookshelf, shelf, pantry, wine_rack, display_case, glass_cabinet, hunters_table, feast_table, honey_table, plank_table, cask_table, coffin_table, stall_table, waiting_bench, vine_bench, driftwood_bench, dice_cup, music_box, ember_lamp, skull_lamp, shell_lamp, slime_jar, clay_jug, fish_tank, visitors_book, sign, mug_shelf, menu_board, tankard_rack, dartboard, spice_bundle, antler_mount, wall_clock, wall_mirror, the 4 renown gifts, the 16 claw prizes (5 sitting plush toys from one plush() helper, mug, gold tankard, keg, toy blocks, knight, castle, 3 pointed pennants, star and moon as thick extruded shapes), anchor, scarecrow, anvil, weapon_rack, bone_chair, bone_throne, pet_basket, keg_stack, sunken_throne.
+New helpers in chunky2.ts: ex() (outline extruded with a bevel), dot() (40-triangle ball for eyes and knobs), disc(), cyX(), fatBooks(), jar(), unit() (shelf unit), plush(), pennant(), skull().
+Triangles: every piece is at or under about 2550 (bone_throne 2548 is the top; bed cut 3036 -> 2460). Whole tavern, phone 360x780 @2, e2e/_perf3d.mjs: 190.9k triangles and 211 draw calls (PERF-2DEC baseline 180.7k / 219), frame p50 1.9 ms on the dev GPU.
+Also: the tap gauges (tavern/barLooks3d.ts) are round tubes, the two barrels by the door (world.ts) are fatBarrel. room/threeValues.test.ts (main colour must read off the floor) caught cask_table: its top is clay now.
+
 ## Still to do, worst first
-1. Shelving: bookshelf, shelf, pantry, wine_rack, display_case, glass_cabinet, bonbon_shelf (thin sides, flat fill).
-2. Tables with thin legs: hunters_table, feast_table, honey_table, plank_table, cask_table, coffin_table, stall_table.
-3. Benches: waiting_bench, vine_bench, driftwood_bench.
-4. Small surface props (unreadable at phone size): dice_cup, music_box, ember_lamp, skull_lamp, shell_lamp, slime_jar, clay_jug, sugarglass_vase, gumdrop_lamp, fish_tank.
-5. Claw prizes (16): the plush toys are stacked cubes, stickers and pennants are flat cards.
-6. Renown gifts: renown_copper_still and renown_gilded_cask are plain boxes; tally board, swing sign.
-7. Wall pieces: sign, menu_board, mug_shelf, tankard_rack, spice_bundle, antler_mount, wall_clock, wall_mirror, dartboard (thin, small).
-8. Rod builds: anchor, scarecrow, anvil, weapon_rack, bone_chair, bone_throne, pet_basket.
-9. Gold line (coins are 2 px), keg_stack, brick_oven, thrones (heartwood, sunken, grand jelly), the stair set (brass_post, step_block).
-10. Outside the furniture registry: models/barrel.ts (the loose barrel by the door, world.ts), block looks, room drops (dropped items): not touched in round 1.
+1. Candy line: bonbon_shelf, sugarglass_vase, gumdrop_lamp, grand jelly throne, twin_lanterns (old thin builds).
+2. Gold line (coins are 2 px), brick_oven, heartwood throne, the stair set (brass_post, step_block).
+3. chair is 1464 triangles and stands 4+ times in a tavern: a lighter build would give the most back.
+4. renown_swing_sign: the emblem is a plain gold disc; a real barrel relief would be better. Plush toys are about 0.6 wide: fine on a table, small on the floor.
+5. Outside the furniture registry: block looks and room drops (dropped items) are NOT touched yet; models/barrel.ts is now unused by world.ts.

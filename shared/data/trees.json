@@ -1,0 +1,7 @@
+[
+  {"id": "oak", "name": "Oak", "rank": "common", "wild": true, "weight": 3, "growMs": 2700000, "saplingValue": 2, "icon": {"shape": "leaf", "colors": ["green", "walnut"]}},
+  {"id": "birch", "name": "Birch", "rank": "common", "wild": true, "weight": 2, "growMs": 2700000, "saplingValue": 2, "icon": {"shape": "leaf", "colors": ["lime", "white"]}},
+  {"id": "pine", "name": "Pine", "rank": "common", "wild": true, "weight": 2, "growMs": 2700000, "saplingValue": 2, "icon": {"shape": "leaf", "colors": ["forest", "oak"]}},
+  {"id": "willow", "name": "Willow", "rank": "common", "wild": true, "weight": 1, "nearWater": true, "growMs": 2700000, "saplingValue": 2, "icon": {"shape": "leaf", "colors": ["lime", "pine"]}},
+  {"id": "rowan", "name": "Rowan", "rank": "rare", "wild": true, "weight": 1, "growMs": 3600000, "saplingValue": 4, "icon": {"shape": "leaf", "colors": ["green", "red"]}}
+]

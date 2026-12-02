@@ -164,8 +164,8 @@ export class Sound {
   }
 
   /** Music for a place (AU-2): a TrackId from sequencer.ts trackFor(), or null for none. Crossfades; starts after the first tap. */
-  setMusic(id: TrackId | null): void {
-    this.music.play(id);
+  setMusic(id: TrackId | null, fadeS?: number): void {
+    this.music.play(id, fadeS);
   }
 
   /** Music volume 0 to 1 (its own slider); `setVolume` stays the sound-effects volume. */

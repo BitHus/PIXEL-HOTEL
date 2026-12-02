@@ -19,6 +19,8 @@ export * from './config/drops.ts';
 export * from './config/guideV2.ts';
 export * from './config/tavernDeep.ts';
 export * from './config/realm.ts';
+export * from './config/realmTrees.ts';
+export * from './config/realmWater.ts';
 export * from './config/claw.ts';
 export * from './config/chat.ts';
 export * from './config/trade.ts';

@@ -16,6 +16,7 @@ import { BLOCK_TYPES } from './blockTypes.ts';
 import { FURNITURE_TYPES } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { CROP_TYPES, MATERIAL_TYPES } from './materials.ts';
+import { isSaplingId } from './treeData.ts';
 import { enemyKey } from './seen.ts';
 import { SPLICE_RECIPES, SPLICE_SEEDS, isSpliceResult, pairKey } from './splice.ts';
 import { poolResultSeeds } from './spliceRule.ts';
@@ -76,6 +77,7 @@ export function sourceOf(id: string): string {
   const material = MATERIAL_TYPES.find((m) => m.id === id);
   if (material?.group === 'seed' && id !== 'glowcap_spore' && !isSpliceResult(id) && CROP_TYPES.some((c) => c.seed === id && c.seedPrice !== null)) parts.push('Catalog');
   if (material?.group === 'seed' && BLOCK_TYPES.some((b) => b.seedId === id)) parts.push('Punching blocks');
+  if (isSaplingId(id)) parts.push('Felling trees in your realm'); // WG1
   if (isSpliceResult(id) || FURNITURE_GROWN.has(id) || CLOTHING_GROWN.has(id) || (material?.group === 'seed' && (SPLICE_SEEDS.some((s) => s.id === id) || CROP_TYPES.some((c) => c.seed === id && c.spliceOnly)))) parts.push('Splicing');
   if (material?.group === 'crop') parts.push('Farm');
   if (material?.group === 'food') parts.push('Cooked');

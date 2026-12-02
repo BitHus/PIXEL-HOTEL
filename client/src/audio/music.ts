@@ -129,10 +129,15 @@ export class Music {
   }
 
   /** The track for this place (null = none). Safe before the first tap: it starts on attach. */
-  play(id: TrackId | null): void {
+  /** `fadeS` = this change's crossfade (WG3: the tavern's land door uses 0.4 s); default FADE_S. */
+  play(id: TrackId | null, fadeS?: number): void {
     this.wanted = id;
+    this.nextFadeS = fadeS ?? null;
     this.sync();
+    this.nextFadeS = null;
   }
+
+  private nextFadeS: number | null = null;
 
   private audible(): boolean {
     return this.enabled && this.volume > 0;
@@ -151,8 +156,9 @@ export class Music {
     const action = fadePlan(current?.id ?? null, want);
     if (action === 'stop') this.fadeOut(current!, ctx.currentTime, 0.4);
     else if (action === 'start' || action === 'crossfade') {
-      if (current) this.fadeOut(current, ctx.currentTime, FADE_S);
-      this.start(want!, action === 'crossfade' ? FADE_S : 0.5);
+      const fade = this.nextFadeS ?? FADE_S;
+      if (current) this.fadeOut(current, ctx.currentTime, fade);
+      this.start(want!, action === 'crossfade' ? fade : Math.min(0.5, fade));
     }
     if (this.live.length > 0 && !this.timer) this.timer = window.setInterval(() => this.tick(), TICK_MS);
     if (this.live.length === 0 && this.timer) {

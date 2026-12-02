@@ -2,13 +2,16 @@
 // step them (realmDropsStep: the pop, the magnet, pickups into the bag within REALM_DROP_LEVELS, life end) and draws what comes back:
 // the mine's drop model on a rank glow ring, lying on its level (RealmDrop.lvl), the pop arc, a bob at rest, and the FLY-IN to the
 // avatar on pickup. Draws only.
+// OW4: each drop is a PROXY group (a clone of one cached model per item and rank, never in the scene) drawn by InstancedParts: one
+// InstancedMesh per (geometry, material), so a drop party costs a handful of draw calls. The rank glow ring is ONE shared additive material
+// per rank; its per-drop pulse (and the legendary hue) is the instance colour (additive: colour x opacity looks the same as before).
 import * as THREE from 'three';
 import { popHeight, SHOP_TICK_MS, type GameAPI, type Rank, type RealmDrop, type RealmDropsView } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { U } from '../kit.ts';
-import { disposeOwn } from '../core/disposeTree.ts';
 import { itemColor } from '../core/itemColor.ts';
+import { InstancedParts, setInstColor } from './instancedParts.ts';
 import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
 import { GemLayer } from '../fx/gems3d.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
@@ -42,15 +45,33 @@ export interface RealmDrops3dHooks {
   bagChanged(): void;
 }
 
+const glowGeo = new THREE.RingGeometry(0.2, 0.3, 24).rotateX(-Math.PI / 2);
+const glowMats = new Map<Rank, THREE.MeshBasicMaterial>();
+/** A rank glow ring: shared geometry and one white additive material per rank; the colour x pulse is the instance colour (update). */
 function glowRing(rank: Rank): THREE.Mesh | null {
   const c = GLOW[rank];
   if (c === undefined) return null;
-  const ring = new THREE.Mesh(
-    new THREE.RingGeometry(0.2, 0.3, 24).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending }),
-  );
+  let m = glowMats.get(rank);
+  if (!m) {
+    m = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending });
+    glowMats.set(rank, m);
+  }
+  const ring = new THREE.Mesh(glowGeo, m);
   ring.position.y = 0.025;
+  setInstColor(ring, new THREE.Color(c).multiplyScalar(0.75));
   return ring;
+}
+
+const models = new Map<string, THREE.Group>();
+/** The mine's drop model, built once per item and rank and cloned (shared geometry and material: instanced). */
+function dropProxy(item: string, rank: Rank): THREE.Group {
+  const k = `${item}|${rank}`;
+  let t = models.get(k);
+  if (!t) {
+    t = dropModel(item, rank);
+    models.set(k, t);
+  }
+  return t.clone();
 }
 
 export function setupRealmDrops3d(h: RealmDrops3dHooks) {
@@ -59,6 +80,7 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
   h.parent.add(group);
   /** The collect pop (instanced, pooled particles; fx/gems3d.ts). */
   const fx = new GemLayer(group, 48);
+  const parts = new InstancedParts(group);
   const views = new Map<number, View>();
   let drops: RealmDrop[] = [];
   let wait = 0;
@@ -115,13 +137,13 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
         here.add(d.id);
         let v = views.get(d.id);
         if (!v) {
-          const root = dropModel(d.item, d.rank);
+          const root = dropProxy(d.item, d.rank);
           const glow = glowRing(d.rank);
           if (glow) root.add(glow);
           root.scale.setScalar(SCALE);
           v = { root, glow, rank: d.rank, color: itemColor(d.item), x: d.x / U, y: d.lvl, z: d.y / U, fly: -1 };
           views.set(d.id, v);
-          group.add(root);
+          parts.add(root);
         }
         if (v.fly >= 0) continue;
         v.x += (d.x / U - v.x) * k;
@@ -135,9 +157,11 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
       }
       for (const [id, v] of views) {
         if (v.glow) {
-          const m = v.glow.material as THREE.MeshBasicMaterial;
-          if (v.rank === 'legendary') m.color.setHSL((t * 0.4 + id * 0.13) % 1, 0.9, 0.6);
-          m.opacity = 0.55 + Math.sin(t * 4 + id) * 0.2;
+          // The old per-drop material colour x opacity, as the instance colour of the shared additive ring.
+          const c = v.glow.userData.instColor as THREE.Color;
+          if (v.rank === 'legendary') c.setHSL((t * 0.4 + id * 0.13) % 1, 0.9, 0.6);
+          else c.set(GLOW[v.rank]!);
+          c.multiplyScalar(0.55 + Math.sin(t * 4 + id) * 0.2);
         }
         if (here.has(id) && v.fly < 0) continue;
         if (v.fly < 0) v.fly = 0;
@@ -147,18 +171,23 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
         v.root.scale.setScalar(SCALE * Math.max(0.01, c.scale));
         if (v.fly >= 1) {
           fx.pop(me.x, me.y + 0.9, me.z, v.color);
-          disposeOwn(v.root);
+          parts.remove(v.root);
           views.delete(id);
         }
       }
       fx.end(dt);
+      parts.sync();
+    },
+    /** OW4: drops shown and instanced meshes drawn (perf, e2e). */
+    get counts(): { drops: number; drawn: number } {
+      return { drops: views.size, drawn: parts.drawn };
     },
     /** Step on the next frame (entering, a break just popped drops). */
     poke(): void {
       wait = 0;
     },
     clear(): void {
-      for (const v of views.values()) disposeOwn(v.root);
+      parts.clear();
       views.clear();
       drops = [];
       lastStep = performance.now();

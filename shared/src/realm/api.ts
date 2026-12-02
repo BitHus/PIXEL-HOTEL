@@ -7,6 +7,7 @@ import type { RealmCell } from './grid.ts';
 import type { RealmProblem } from './place.ts';
 import type { RealmDrop, RealmState } from './state.ts';
 import type { Face } from './target.ts';
+import type { RealmTreeView } from './trees.ts';
 import type { RealmBody } from './walk.ts';
 
 /** The realm as the client needs it: the saved realm (decode it for the grid), the avatar's accepted body, the clock. */
@@ -31,6 +32,11 @@ export type RealmResult =
   | { kind: 'spliced'; cell: RealmCell; changed: RealmChunkList; gains: GainList }
   | { kind: 'harvested'; cell: RealmCell; changed: RealmChunkList; gains: GainList; clothing?: string; recipe?: string }
   | { kind: 'unripe'; cell: RealmCell; leftMs: number }
+  // WG1 trees: a swing that did not fell it (hits of TREE_HITS), a fell (loot as gains; a wild tree is now a stump), a stump or a young tree (leftMs).
+  | { kind: 'chopped'; cell: RealmCell; tree: RealmTreeView; hits: number; need: number }
+  | { kind: 'felled'; cell: RealmCell; tree: RealmTreeView; changed: RealmChunkList; gains: GainList }
+  | { kind: 'tree_wait'; cell: RealmCell; tree: RealmTreeView; leftMs: number }
+  | { kind: 'tree_planted'; cell: RealmCell; tree: RealmTreeView; changed: RealmChunkList; gains: GainList }
   | { kind: 'walk'; path: RealmCell[] }
   | { kind: 'refused'; problem: RealmProblem };
 
@@ -64,6 +70,15 @@ export interface RealmGameAPI {
   realmHit(cell: RealmCell, quick?: boolean): Promise<RealmResult>;
   /** Plants a bag seed on a host block, or splices it into the young plant already there. */
   realmPlant(host: RealmCell, seed: SeedId): Promise<RealmResult>;
+  /**
+   * WG1: one axe swing at the tree standing on `host` (the block under the trunk). A punch (realmHit) on a tree's host chops too. Hits
+   * chopCooldownOf apart (its own clock, not the block punch's); 'walk' when out of reach. No gems; loot pops as realm drops.
+   */
+  realmChop(host: RealmCell): Promise<RealmResult>;
+  /** WG1: plants a bag sapling on a soil host (realmPlant routes saplings here too). */
+  realmPlantTree(host: RealmCell, sapling: SeedId): Promise<RealmResult>;
+  /** WG1: every tree on the land now (wild from the seed + planted; stage, hits, readyInMs, blocksUp) for the 3D view. */
+  getRealmTrees(): Promise<RealmTreeView[]>;
   /** Moves the realm's drops on by dtMs (pickups into the bag, life ends banked). */
   realmDropsStep(dtMs: number): Promise<RealmDropsView>;
 }

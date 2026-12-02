@@ -98,18 +98,18 @@ export class BarLooks3d {
     if (!g) return;
     for (let slot = 0; slot < TAP_SLOTS; slot++) {
       const x = TAP_X[slot] ?? 0;
-      const tube = new THREE.Mesh(new THREE.BoxGeometry(0.13, TUBE_H, 0.08), glassMat);
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, TUBE_H, 10), glassMat);
       tube.position.set(x, 0.07 + TUBE_H / 2, 0.17);
       g.add(tube);
       const { frac, drink } = tapFill(view.taps, stand.uid, slot);
       if (!drink || frac <= 0) continue;
       const h = Math.max(0.025, (TUBE_H - 0.03) * frac);
-      const fill = new THREE.Mesh(new THREE.BoxGeometry(0.1, h, 0.06), fillMat(drink));
-      fill.position.set(x, 0.085 + h / 2, 0.175);
+      const fill = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, h, 10), fillMat(drink));
+      fill.position.set(x, 0.085 + h / 2, 0.17);
       g.add(fill);
       // AF4: a cream foam cap on the amber level (it sinks with the mug count).
-      const foam = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.025, 0.07), mat('cream'));
-      foam.position.set(x, 0.085 + h + 0.0125, 0.175);
+      const foam = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.025, 10), mat('cream'));
+      foam.position.set(x, 0.085 + h + 0.0125, 0.17);
       g.add(foam);
     }
   }

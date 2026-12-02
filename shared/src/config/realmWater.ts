@@ -1,0 +1,28 @@
+// ---------- WG4 + WG5: water in the realm, the bucket, fishing any water (docs/PLAN-WORLD-GAMEPLAY.md 3.2 + 3.3) ----------
+// No fluid sim: water never moves by itself (shared/src/realm/water.ts THE BASIN RULE). The fish tiers are data (shared/data/waterFish.json);
+// the fish-per-hour gates are in shared/src/balanceWorld.ts (every tier <= the lakeside's).
+
+/** A water column holds at most this many water cells (pour on water in a deeper hole). */
+export const REALM_WATER_DEPTH_MAX = 3;
+/** The basin and body flood fills stop here (a basin that needs more cells counts as open: a pour there leaks). */
+export const REALM_WATER_FLOOD_CAP = 400;
+/** PROPOSAL (plan 3.2): placed water SURFACE columns per land at the start size ... */
+export const REALM_WATER_CAP_BASE = 64;
+/** ... plus this many per land strip ... */
+export const REALM_WATER_CAP_PER_STRIP = 32;
+/** ... (a strip = this many more columns of land size) ... */
+export const REALM_WATER_STRIP = 8;
+/** ... at most this many. */
+export const REALM_WATER_CAP_MAX = 256;
+/** PROPOSAL (plan 3.2): one MADE body (no natural water in it) holds at most this many surface columns. */
+export const REALM_WATER_BODY_MAX = 100;
+/** The bucket carries this much water (1; a later barrel cart carries 8). */
+export const REALM_BUCKET_CAP = 1;
+/** Water pays nothing: no gems for pouring, scooping or fishing in the realm (fish keep their items and xp). */
+export const REALM_WATER_GEMS = 0;
+/** WG5: a body needs this many surface columns before fish live in it (smaller: "Too small to hold fish"). */
+export const REALM_FISH_MIN_SURFACE = 6;
+/** WG5: a cast from the body's bank reaches water within this many blocks (the W6 REALM_POND_CAST_REACH). */
+export const REALM_WATER_CAST_REACH = 1.3;
+/** WG5: a cast cell stands at most this many blocks above the water's surface cell (a bank on a low hill still fishes). */
+export const REALM_WATER_BANK_UP = 2;

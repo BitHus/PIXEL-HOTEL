@@ -28,6 +28,7 @@ import {
   type RealmGrid,
   type RealmResult,
   type RealmState,
+  type RealmTerrain,
 } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -49,7 +50,7 @@ import { createRealmHud3d } from './realmHud3d.ts';
 import { createRealmInput3d } from './realmInput3d.ts';
 import { kindColors, meshLookOf } from './realmLooks.ts';
 import { RealmPlants3d } from './realmPlants3d.ts';
-import { portalStep } from './realmPortal.ts';
+import { portalStep, sameTerrain } from './realmPortal.ts';
 import { gridOf, syncChunks } from './realmSync.ts';
 import { RealmWalker } from './realmWalker.ts';
 import { createTavernFront, type TavernFront } from './tavernFront3d.ts';
@@ -118,7 +119,15 @@ export interface Realm3dHooks {
   shaftHouse?: import('./shaftHouse3d.ts').ShaftHouseSlot;
   /** W6 POND: the lakeside module (rooms3d); its pond hook fishes the realm pond. */
   lake?: Lake3d;
+  /** WG3 SEAMLESS DOOR: the room camera's zoom; entering by the tavern door keeps it (same framing both sides). */
+  roomZoom?(): number;
 }
+
+/** WG3: the land's sky and lights by day and by night (the room's night toggle: the door shows the same hour on both sides). PROPOSAL look. */
+const REALM_SKY = {
+  day: { sky: '#8fc9ee', hemi: '#fff4e0', ground: '#c8a888', hemiI: 2.3, sun: '#ffe9c2', sunI: 2.3 },
+  night: { sky: '#1d2747', hemi: '#7f8fd0', ground: '#3a2a30', hemiI: 1.6, sun: '#9fb2ff', sunI: 1.1 },
+} as const;
 
 export function setupRealm3d(h: Realm3dHooks) {
   const { api, me, toast } = h;
@@ -134,6 +143,17 @@ export function setupRealm3d(h: Realm3dHooks) {
   sun.shadow.normalBias = 0.04;
   scene.add(hemi, sun, sun.target);
   const lavaLights: THREE.PointLight[] = [];
+  const applyNight = (on: boolean): void => {
+    const s = on ? REALM_SKY.night : REALM_SKY.day;
+    (scene.background as THREE.Color).set(s.sky);
+    (scene.fog as THREE.Fog).color.set(s.sky);
+    hemi.color.set(s.hemi);
+    hemi.groundColor.set(s.ground);
+    hemi.intensity = s.hemiI;
+    sun.color.set(s.sun);
+    sun.intensity = s.sunI;
+  };
+  h.stage.onNight(applyNight);
 
   const cam = createRealmCamera(new THREE.Vector3());
   h.stage.onResize((w, hh) => cam.setSize(w, hh));
@@ -151,6 +171,9 @@ export function setupRealm3d(h: Realm3dHooks) {
   let grid: RealmGrid | null = null;
   let realm: RealmState | null = null;
   let chunks: ChunkView | null = null;
+  /** WG3 PRELOAD: the terrain the grid and the chunk meshes were built from (null = rebuild on the next entry). */
+  let gridFrom: RealmTerrain | null = null;
+  let preloading: Promise<void> | null = null;
   let fx: RealmFx | null = null;
   let walker: RealmWalker | null = null;
   /** The API clock minus performance.now() (plants and cracks read the API's time). */
@@ -191,6 +214,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     const v = await api.getRealm();
     realm = v.realm;
     clockOffset = v.at - performance.now();
+    if (gridFrom && !sameTerrain(gridFrom, v.realm)) gridFrom = null; // changed while here: the next entry builds afresh
     if (grid && changed) for (const c of syncChunks(grid, v.realm, changed)) chunks?.dirtyChunk(c.cx, c.cz);
     plants.set(v.realm.plants, v.at);
   }
@@ -212,6 +236,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     chunks?.dispose();
     if (chunks) scene.remove(chunks.group);
     grid = gridOf(r);
+    gridFrom = r;
     chunks = createChunks(grid, looks);
     scene.add(chunks.group);
     if (!fx) fx = new RealmFx(scene, grid);
@@ -229,6 +254,7 @@ export function setupRealm3d(h: Realm3dHooks) {
 
   async function enter(): Promise<boolean> {
     if (active) return true;
+    if (preloading) await preloading;
     const v = await api.enterRealm();
     const tavernName = h.portal?.() ? (await api.getPlayer()).innName || 'Your Tavern' : '';
     if (!v) {
@@ -237,7 +263,10 @@ export function setupRealm3d(h: Realm3dHooks) {
     }
     realm = v.realm;
     clockOffset = v.at - performance.now();
-    show(v.realm);
+    // WG3 PRELOAD: the land prepared while walking up to the door (or left from the last visit) is reused when its terrain is unchanged.
+    if (!grid || !chunks || !gridFrom || !sameTerrain(gridFrom, v.realm)) show(v.realm);
+    applyNight(h.stage.night);
+    if (h.portal?.() && h.roomZoom) cam.zoomBy(h.roomZoom() / cam.camera.zoom);
     plants.set(v.realm.plants, v.at);
     bonus = realmReachBonus(await api.getPlayer());
     home = { ...me.c.pos };
@@ -302,6 +331,28 @@ export function setupRealm3d(h: Realm3dHooks) {
     me.c.speed = roomSpeed;
     drops.clear();
     await h.left();
+  }
+
+  /**
+   * WG3 PRELOAD (the avatar walks up to the tavern's land door): read the saved land and build its grid, chunk meshes and shaders now,
+   * so stepping through needs no meshing and no shader compile. Nothing is entered and nothing is drawn; a land already built from the
+   * same terrain is kept. One at a time.
+   */
+  function preload(): Promise<void> {
+    if (active || preloading) return preloading ?? Promise.resolve();
+    preloading = (async () => {
+      const v = await api.getRealm();
+      if (active) return;
+      if (!grid || !chunks || !gridFrom || !sameTerrain(gridFrom, v.realm)) show(v.realm);
+      applyNight(h.stage.night);
+      chunks?.flush();
+      cam.setSize(innerWidth, innerHeight);
+      if (v.body) cam.jumpTo(new THREE.Vector3(v.body.x, v.body.y + 0.8, v.body.z));
+      h.stage.renderer.compile(scene, cam.camera);
+    })().finally(() => {
+      preloading = null;
+    });
+    return preloading;
   }
 
   // ---------- Actions: one GameAPI call each, then draw the answer ----------
@@ -507,6 +558,11 @@ export function setupRealm3d(h: Realm3dHooks) {
     },
     enter,
     leave,
+    preload,
+    /** WG3: a built land is waiting (preloaded or kept from the last visit, terrain unchanged since). */
+    get prepared(): boolean {
+      return gridFrom !== null && chunks !== null;
+    },
     /** The hotbar picked a block or seed (null = the fist). */
     select(id: string | null): void {
       input.select(id);
@@ -575,7 +631,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       if (statsOn) hud.stats(`realm\ndraw calls ${r.info.render.calls}\ntriangles ${r.info.render.triangles}\nchunk meshes ${chunks.meshCount}\nrebuild last ${chunks.buildMs.last.toFixed(2)} ms\nrebuild max ${chunks.buildMs.max.toFixed(2)} ms`);
     },
     /** Draw calls of the last frame and the chunk rebuild times (perf check, e2e). */
-    stats: () => ({ calls: h.stage.renderer.info.render.calls, triangles: h.stage.renderer.info.render.triangles, meshes: chunks?.meshCount ?? 0, buildMs: chunks ? { ...chunks.buildMs } : null }),
+    stats: () => ({ calls: h.stage.renderer.info.render.calls, triangles: h.stage.renderer.info.render.triangles, meshes: chunks?.meshCount ?? 0, buildMs: chunks ? { ...chunks.buildMs } : null, chunk: chunks ? { mode: chunks.mode, queued: chunks.queued, workerMs: { ...chunks.workerMs } } : null }),
     /** For the end-to-end hook. */
     e2e: {
       get grid(): RealmGrid | null {
@@ -608,15 +664,13 @@ export function setupRealm3d(h: Realm3dHooks) {
       drops: () => drops.drops,
       picked: () => drops.picked,
       /** Times every live chunk's rebuild now (ms each). */
-      rebuildAll(): number[] {
-        if (!chunks || !grid) return [];
-        const out: number[] = [];
-        for (let cz = 0; cz < 4; cz++)
-          for (let cx = 0; cx < 4; cx++) {
-            chunks.dirtyChunk(cx, cz);
-            if (chunks.flush() > 0) out.push(chunks.buildMs.last);
-          }
-        return out;
+      /** OW1: the MAIN-THREAD ms of each (the worker only leaves the upload here; ?mesh=main = the old cost). */
+      async rebuildAll(): Promise<number[]> {
+        return chunks && grid ? (await chunks.rebuildAll()).main : [];
+      },
+      /** OW1: main-thread and worker ms per chunk, and the mode ('worker' | 'main'). */
+      async rebuildTimes(): Promise<{ main: number[]; worker: number[]; mode: string } | null> {
+        return chunks ? { ...(await chunks.rebuildAll()), mode: chunks.mode } : null;
       },
     },
   };

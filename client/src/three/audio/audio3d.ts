@@ -99,11 +99,12 @@ class Audio3d {
   }
 
   /** The place now: 'title', a room kind, 'mine', 'crypt' (or 'dungeon'). Music crossfades; the tavern adds its murmur. A change of room knocks the door. */
-  setPlace(kind: string): void {
+  /** `fadeS` (WG3 seamless door): a shorter music crossfade for this change only. */
+  setPlace(kind: string, fadeS?: number): void {
     if (kind === this.place) return;
     const before = this.place;
     this.place = kind;
-    this.sound?.setMusic(musicFor3d(kind));
+    this.sound?.setMusic(musicFor3d(kind), fadeS);
     this.applyAmbience();
     if (before !== null && before !== 'title') this.sfx('door');
   }

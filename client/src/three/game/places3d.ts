@@ -18,6 +18,7 @@ import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 import { setupHotel3d, type Hotel3d } from '../hotel/hotel3d.ts';
+import type { DoorPush } from '../core/doorPush3d.ts';
 import { viewItemsOf } from '../hotel/publicGuard.ts';
 
 /** What a room kind adds: its taps (true = used) and its per-frame update. */
@@ -67,6 +68,8 @@ export function setupPlaces3d(h: Places3dHooks) {
   /** Worlds cards that start a run instead of opening a room (the mine; later the dungeon). */
   const runs = new Map<Place, RunPlace3d>();
   let busy = false;
+  /** WG3: the push-through for the land door (set by runs3d once the stage's renderer is known); null = the old black fade. */
+  let push: DoorPush | null = null;
   /** The door hint shows once per visit to the page. */
   let hinted = false;
 
@@ -134,11 +137,14 @@ export function setupPlaces3d(h: Places3dHooks) {
   async function useDoor(doorId: string): Promise<boolean> {
     if (busy) return false;
     if (h.opensRealm?.(view.room.kind, doorId) && h.enterRealm) {
+      const enterRealm = h.enterRealm;
       busy = true;
       try {
+        // WG3 SEAMLESS DOOR: the push-through (core/doorPush3d.ts), no black fade; without it (not wired yet) the old fade.
+        if (push) return await push.run(enterRealm, 'out');
         fade.classList.add('on');
         await new Promise((r) => window.setTimeout(r, 200));
-        return await h.enterRealm();
+        return await enterRealm();
       } finally {
         fade.classList.remove('on');
         busy = false;
@@ -183,8 +189,24 @@ export function setupPlaces3d(h: Places3dHooks) {
 
   /** ONE WORLD trial: out of the realm by its door, back in the tavern on the spot of the back door. */
   async function backToTavern(): Promise<void> {
-    await away()?.leave?.();
-    await openKind('shop', true, spotOf('tavern_to_garden') ?? undefined);
+    if (!push) {
+      await away()?.leave?.();
+      return openKind('shop', true, spotOf('tavern_to_garden') ?? undefined);
+    }
+    // WG3 SEAMLESS DOOR: back in under the push-through, on the door's spot, facing into the room (away from the door).
+    if (busy) return;
+    busy = true;
+    try {
+      await push.run(async () => {
+        await away()?.leave?.();
+        const id = (await api.getPlayer()).shopRoomId;
+        await open(id, undefined, spotOf('tavern_to_garden') ?? undefined);
+        me.c.face(YAW.down);
+        return true;
+      }, 'in');
+    } finally {
+      busy = false;
+    }
   }
 
   /** The away place the player is in now (the realm), if any. */
@@ -286,6 +308,14 @@ export function setupPlaces3d(h: Places3dHooks) {
     open,
     openKind,
     backToTavern,
+    /** WG3 SEAMLESS DOOR: the land door uses this push-through instead of the black fade. */
+    setPush(p: DoorPush): void {
+      push = p;
+    },
+    /** WG3: the land door's spot (room px) in the room shown now, or null (no land door here). */
+    realmDoorSpot(): Point | null {
+      return h.opensRealm?.(view.room.kind, 'tavern_to_garden') ? spotOf('tavern_to_garden') : null;
+    },
     /** True while the player is in an away place (the realm). */
     away: (): boolean => away() !== null,
     useDoor,

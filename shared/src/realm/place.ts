@@ -15,6 +15,7 @@ import { protectedPlot } from './plots.ts';
 import { inRealmReach } from './reach.ts';
 import { realmKey, type RealmState } from './state.ts';
 import { feetCell, openCellProblem, placeCellOf, type Face } from './target.ts';
+import { realmTreeTrunkAt } from './trees.ts';
 import { bodyCells, type RealmBody } from './walk.ts';
 
 export type RealmProblem =
@@ -38,7 +39,14 @@ export type RealmProblem =
   | 'unripe'
   | 'nothing_happens'
   | 'already_spliced'
-  | 'ripe';
+  | 'ripe'
+  // WG1 trees (trees.ts)
+  | 'tree' // a tree stands on this block or fills this cell (chop it first)
+  | 'no_tree' // no tree on this block
+  | 'regrowing' // a stump: the wild tree grows back (leftMs)
+  | 'growing' // a planted tree that is not grown yet (leftMs)
+  | 'tree_space' // another trunk is too close (REALM_TREE_SPACING)
+  | 'too_many_trees'; // REALM_TREE_CAP planted trees reached
 
 /** The realm's side-reach bonus from skills (Long arms): blockReachOf over BLOCK_REACH. */
 export const realmReachBonus = (player: Player): number => Math.max(0, blockReachOf(bonusesOf(player)) - BLOCK_REACH);
@@ -111,6 +119,7 @@ export function placeRealmBlock(state: GameState, g: RealmGrid, face: Face, bloc
   const cell = placeCellOf(face);
   const problem = realmPlaceProblem(state.realm, g, cell, body, realmReachBonus(state.player));
   if (problem) return { ok: false, problem };
+  if (realmTreeTrunkAt(state.realm, g, cell, at)) return { ok: false, problem: 'tree' }; // WG1: a trunk fills the cell
   const kind = placedKind(blockId, facing);
   const paid = applyChange(state, { reason: 'block_place', materials: { [blockId]: -1 }, note: `${kind}@realm@${realmKey(cell)}` }, at);
   if (!paid) return { ok: false, problem: 'empty' };

@@ -85,12 +85,13 @@ describe('the realm through the GameAPI', () => {
     const sp = v.realm.spawn!;
     // A grass block 5 or 6 columns away (the surface lava pool lies somewhere out there: skip it).
     const g = decodeRealm(v.realm);
+    const trees = new Set((await api.getRealmTrees()).map((tr) => tr.key)); // WG1: a tree host chops instead
     const far = [
       { x: sp.x + 6, y: sp.y - 1, z: sp.z },
       { x: sp.x - 6, y: sp.y - 1, z: sp.z },
       { x: sp.x, y: sp.y - 1, z: sp.z + 6 },
       { x: sp.x, y: sp.y - 1, z: sp.z - 6 },
-    ].find((c) => kindOf(g, c.x, c.y, c.z) === 'grass' && kindOf(g, c.x, c.y + 1, c.z) === 'air')!;
+    ].find((c) => kindOf(g, c.x, c.y, c.z) === 'grass' && kindOf(g, c.x, c.y + 1, c.z) === 'air' && !trees.has(key(c)))!;
     const r = await api.realmHit(far);
     expect(r.kind === 'refused' ? r.problem : r.kind).toBe('walk');
     t += 5000;

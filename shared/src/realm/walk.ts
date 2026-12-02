@@ -14,8 +14,23 @@ const HOT_COST = 4;
 /** The longest piece one move is cut into (no tunnelling through a block on a slow frame). */
 const SUB_STEP = 0.2;
 
+/**
+ * WG2 TRUNK HOOK: the trunk cells of the realm's trees ("x,y,z", trees.ts realmTreeTrunkCells) carried on the grid object, so the walk
+ * (standable, fits: tap-walk and the grounded stick) treats a trunk as solid. The grid's cells stay untouched (codec, golden hash).
+ */
+export type TrunkGrid = RealmGrid & { trunks?: ReadonlySet<string> };
+
+/** Sets (or clears, null) the trunk cells the walk treats as solid on this grid; returns the grid. */
+export function setRealmTrunks<G extends RealmGrid>(g: G, cells: ReadonlySet<string> | null): G {
+  (g as TrunkGrid).trunks = cells && cells.size > 0 ? cells : undefined;
+  return g;
+}
+
+/** A tree trunk fills (x, y, z) on this grid (see setRealmTrunks). */
+export const trunkAt = (g: RealmGrid, x: number, y: number, z: number): boolean => (g as TrunkGrid).trunks?.has(`${x},${y},${z}`) === true;
+
 export function standable(g: RealmGrid, x: number, y: number, z: number): boolean {
-  return y >= 1 && inside(g, x, y, z) && isSolid(g, x, y - 1, z) && getCell(g, x, y, z) === R_AIR && getCell(g, x, y + 1, z) === R_AIR;
+  return y >= 1 && inside(g, x, y, z) && isSolid(g, x, y - 1, z) && getCell(g, x, y, z) === R_AIR && getCell(g, x, y + 1, z) === R_AIR && !trunkAt(g, x, y, z) && !trunkAt(g, x, y + 1, z);
 }
 
 const DIRS = [
@@ -191,7 +206,7 @@ export function bodyCells(b: RealmBody): RealmCell[] {
   return bodyColumns(b.x, b.z).map(([x, z]) => ({ x, y: b.y, z }));
 }
 
-const open = (g: RealmGrid, x: number, y: number, z: number): boolean => !isSolid(g, x, y, z) && !isLava(g, x, y, z) && !isRealmWater(g, x, y, z);
+const open = (g: RealmGrid, x: number, y: number, z: number): boolean => !isSolid(g, x, y, z) && !isLava(g, x, y, z) && !isRealmWater(g, x, y, z) && !trunkAt(g, x, y, z);
 
 /** The body fits at (x, z) on level y: two free cells (no block, no lava) in every column it covers. */
 export function fits(g: RealmGrid, x: number, z: number, y: number): boolean {

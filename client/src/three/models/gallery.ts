@@ -5,10 +5,13 @@ import { FURNITURE_TYPES } from '@pixel-hotel/shared';
 import { flames, hex, U } from '../kit.ts';
 import { furnitureModel, HAND_MADE, SURFACE_Y } from '../models.ts';
 import { bx, modelStats } from './common.ts';
+import { treeGallery, TREE_GALLERY_COLS, TREE_GALLERY_ROWS, tickTreeGallery } from './treeGallery.ts';
 
 const params = new URLSearchParams(location.search);
 const only = params.get('only')?.split(',').filter(Boolean);
-const types = FURNITURE_TYPES.filter((t) => !only || only.includes(t.id));
+// ?trees=1: the WG2 tree rows instead of the furniture (models/treeGallery.ts).
+const treeMode = params.get('trees') === '1';
+const types = treeMode ? [] : FURNITURE_TYPES.filter((t) => !only || only.includes(t.id));
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));
@@ -27,8 +30,9 @@ sun.shadow.normalBias = 0.03;
 scene.add(hemi, sun, sun.target);
 
 const SLOT = 5;
-const cols = Math.min(types.length, Math.max(1, Math.ceil(Math.sqrt(types.length * 1.6))));
-const rows = Math.ceil(types.length / cols);
+const treePick = params.get('tree') ?? undefined; // one tree: kind:stage, kind:inst, before:0
+const cols = treeMode ? (treePick ? 1 : TREE_GALLERY_COLS) : Math.min(types.length, Math.max(1, Math.ceil(Math.sqrt(types.length * 1.6))));
+const rows = treeMode ? (treePick ? 1 : TREE_GALLERY_ROWS) : Math.ceil(types.length / cols);
 const labels = document.getElementById('labels')!;
 const tags: { el: HTMLElement; at: THREE.Vector3 }[] = [];
 let tris = 0;
@@ -78,6 +82,17 @@ types.forEach((t, i) => {
   labels.appendChild(el);
   tags.push({ el, at: new THREE.Vector3(cx, 0, cz + Math.max(1, d) / 2 + 0.5) });
 });
+if (treeMode) {
+  const s = treeGallery(scene, SLOT, treePick, (text, at) => {
+    const el = document.createElement('div');
+    el.className = 'lbl';
+    el.innerHTML = text;
+    labels.appendChild(el);
+    tags.push({ el, at });
+  });
+  tris += s.tris;
+  calls += s.calls;
+}
 const hand = types.filter((t) => HAND_MADE[t.id]).length;
 document.getElementById('count')!.textContent = `${types.length} types: ${hand} hand-made, ${types.length - hand} fallback; ${tris} triangles, ${calls} draw calls, ${flames.filter((f) => f.light).length} point lights`;
 
@@ -151,6 +166,7 @@ const v = new THREE.Vector3();
 const clock = new THREE.Clock();
 function frame(): void {
   const t = clock.getElapsedTime();
+  if (treeMode) tickTreeGallery(t);
   const goal = Math.PI / 4 + (turn * Math.PI) / 2;
   yaw += (goal - yaw) * 0.18;
   renderer.setSize(innerWidth, innerHeight, false);

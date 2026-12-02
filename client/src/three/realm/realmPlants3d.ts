@@ -1,16 +1,30 @@
 // REALM PLANTS (B1 S3): every plant of realm.plants (keyed by its HOST block "x,y,z") as the room plant model (blocks/plants3d.ts
 // plantModel, three growth stages) standing on the host's top face. Ripe plants bob and glint, a punch on an unripe one shakes it, a
 // harvest pops it. The stage is re-read every second from the API clock. Draws only.
+// OW4: the plant groups are PROXIES (never in the scene) drawn by InstancedParts: one InstancedMesh per (geometry, material) of a kind
+// and stage, so 100 turnips cost the draw calls of one. plantModel clones share their template's geometry; the splice marker and the
+// glint are shared too.
 import * as THREE from 'three';
 import { parseRealmKey, type Plant } from '@pixel-hotel/shared';
 import { ball, cyl, mat } from '../kit.ts';
 import { plantModel } from '../blocks/plants3d.ts';
 import { plantState } from '../blocks/plantLooks.ts';
+import { InstancedParts } from './instancedParts.ts';
 
 const RECHECK_MS = 1000;
 const SHAKE_MS = 360;
 const POP_MS = 420;
 const glintGeo = new THREE.OctahedronGeometry(0.06, 0);
+let spliceTemplate: THREE.Group | null = null;
+/** The splice marker (a stake with a ball), one template, cloned (shared geometry: instanced). */
+function spliceMarker(): THREE.Group {
+  if (!spliceTemplate) {
+    spliceTemplate = new THREE.Group();
+    cyl(spliceTemplate, 0.012, 0.012, 0.3, 'walnut', 0.24, 0, 0.18, 4);
+    ball(spliceTemplate, 0.045, 'orchid', 0.24, 0.32, 0.18, 0);
+  }
+  return spliceTemplate.clone();
+}
 
 interface View {
   root: THREE.Group;
@@ -27,10 +41,16 @@ export class RealmPlants3d {
   private plants: Readonly<Record<string, Plant>> = {};
   private checkedAt = 0;
   private readonly pops: { mesh: THREE.Group; age: number }[] = [];
+  private readonly parts = new InstancedParts(this.group);
 
   constructor(parent: THREE.Object3D) {
     this.group.name = 'realmPlants';
     parent.add(this.group);
+  }
+
+  /** OW4: plant proxies shown and instanced meshes drawn (perf, e2e). */
+  get counts(): { plants: number; drawn: number } {
+    return { plants: this.views.size, drawn: this.parts.drawn };
   }
 
   /** Shows these plants at `now` (the API clock); only changed plants are rebuilt. */
@@ -44,15 +64,12 @@ export class RealmPlants3d {
       const key = `${plant.seed}:${s.stage}:${s.spliced}`;
       const had = this.views.get(host);
       if (had?.key === key) continue;
-      if (had) this.group.remove(had.root);
+      if (had) this.parts.remove(had.root);
       const root = new THREE.Group();
       root.position.set(c.x + 0.5, c.y + 1, c.z + 0.5);
       root.rotation.y = ((c.x * 7 + c.z * 13) % 8) * 0.4; // a little variety
       root.add(plantModel(plant.seed, s.stage));
-      if (s.spliced) {
-        cyl(root, 0.012, 0.012, 0.3, 'walnut', 0.24, 0, 0.18, 4);
-        ball(root, 0.045, 'orchid', 0.24, 0.32, 0.18, 0);
-      }
+      if (s.spliced) root.add(spliceMarker());
       let glint: THREE.Mesh | null = null;
       if (s.ripe) {
         glint = new THREE.Mesh(glintGeo, mat('butter', 1.6));
@@ -60,11 +77,11 @@ export class RealmPlants3d {
         root.add(glint);
       }
       this.views.set(host, { root, key, ripe: s.ripe, shake: 0, glint, seed: c.x * 3 + c.z });
-      this.group.add(root);
+      this.parts.add(root);
     }
     for (const [host, v] of this.views) {
       if (plants[host]) continue;
-      this.group.remove(v.root);
+      this.parts.remove(v.root);
       this.views.delete(host);
     }
   }
@@ -80,7 +97,7 @@ export class RealmPlants3d {
     const v = this.views.get(host);
     if (!v) return;
     const ghost = v.root.clone();
-    this.group.add(ghost);
+    this.parts.add(ghost);
     this.pops.push({ mesh: ghost, age: 0 });
   }
 
@@ -108,14 +125,16 @@ export class RealmPlants3d {
       p.mesh.position.y += dtS * 1.6;
       p.mesh.scale.setScalar(Math.max(0.01, 1 + k * 0.3 - k * k * 1.3));
       if (p.age >= POP_MS) {
-        this.group.remove(p.mesh);
+        this.parts.remove(p.mesh);
         this.pops.splice(i, 1);
       }
     }
+    this.parts.sync();
   }
 
   clear(): void {
-    for (const v of this.views.values()) this.group.remove(v.root);
+    this.parts.clear();
+    this.pops.length = 0;
     this.views.clear();
     this.plants = {};
   }

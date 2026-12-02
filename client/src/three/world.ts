@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { innDoorCells } from './room/doorCells.ts';
 import { BUILD_CELL, doorX, doorY, floorStyleAt, type PaletteName, rectInsideFloor, type Room, type RoomKind } from '@pixel-hotel/shared';
 import { ball, box, cyl, flame, hex, mat, U } from './kit.ts';
-import { barrel } from './models.ts';
+import { fatBarrel } from './models/chunky.ts';
 import { mergeStatic } from './room/mergeStatic.ts';
 import { lookFor, styleMaterial } from './room/styleLooks.ts';
 
@@ -252,8 +252,8 @@ export function buildWorld(room: Room): World {
     }
   }
   for (let z = doorZ + 0.7; Math.hypot(0, z - cz) < radius - 0.5; z += 0.75) box(outside, 1.1 + rnd() * 0.3, 0.08, 0.55, 'tan', doorCx + (rnd() - 0.5) * 0.35, 0, z).castShadow = false;
-  barrel(outside, doorCx - 2.2, 0, doorZ + 0.9);
-  barrel(outside, doorCx - 3.0, 0, doorZ + 0.8, 0.8);
+  fatBarrel(outside, doorCx - 2.2, 0, doorZ + 0.9, 1, 'oak', 'walnut', 'tan', false);
+  fatBarrel(outside, doorCx - 3.0, 0, doorZ + 0.8, 0.8, 'oak', 'walnut', 'tan', false);
   const sway = trees(outside, treeSpots);
 
   const flies = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.035, 0), mat('butter', 3), 26);

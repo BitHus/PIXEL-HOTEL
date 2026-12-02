@@ -101,3 +101,11 @@ export const GUIDE_PEEK_DELAY_MS = 900;
 export const GUIDE_PEEK_TAU_MS = 260;
 /** The peek keeps the target and the avatar at least this many screen px inside the free area. */
 export const GUIDE_PEEK_MARGIN_PX = 56;
+
+// ---------- WG3 SEAMLESS DOOR (docs/PLAN-WORLD-GAMEPLAY.md 1.4; client feel only) ----------
+/** The push-through between the tavern and the land: the old view swings away and dissolves over this long (ms); never a black frame. */
+export const DOOR_PUSH_MS = 280;
+/** The land is prepared (terrain meshed, shaders compiled) once the avatar walks within this many cells of the tavern's land door. */
+export const DOOR_PRELOAD_CELLS = 8;
+/** The music crossfade through that door (ms); other place changes keep the long fade. */
+export const DOOR_SOUND_FADE_MS = 400;

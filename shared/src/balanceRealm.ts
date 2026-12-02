@@ -3,10 +3,11 @@
 // (REALM_TERRAIN_GEMS per terrain break: 0 in B1). balanceRealm.test.ts holds the gems under one hour of mixed play (balance.ts
 // mixedGemsPerHour('new')), so a later terrain gem source cannot outpay play. Pure (the terrain is seeded).
 import { BLOCK_DROPS, BLOCK_HIT_COOLDOWN_MS } from './config.ts';
-import { REALM_GEN, REALM_H, REALM_START_SIZE, REALM_TERRAIN_GEMS } from './config/realm.ts';
+import { REALM_GEN, REALM_H, REALM_TERRAIN_GEMS } from './config/realm.ts';
 import { getBlockType } from './blockTypes.ts';
 import { getMaterialType } from './materials.ts';
-import { REALM_BASE_PALETTE, realmWindow } from './realm/grid.ts';
+import { startSizeOf } from './realm/codec.ts';
+import { basePaletteOf, footprintOf, realmWindow } from './realm/grid.ts';
 import { isTerrainKind, realmBlockId } from './realm/kinds.ts';
 import { baseCell } from './realm/terrain.ts';
 
@@ -24,8 +25,9 @@ export interface RealmYield {
 }
 
 /** The expected yield of digging out the whole start land of a realm with this seed. */
-export function realmStartYield(seed: number, size: number = REALM_START_SIZE, gen: number = REALM_GEN): RealmYield {
-  const win = realmWindow(size);
+export function realmStartYield(seed: number, size?: number, gen: number = REALM_GEN): RealmYield {
+  const win = realmWindow(size ?? startSizeOf(gen), footprintOf(gen));
+  const palette = basePaletteOf(gen);
   const items: Record<string, number> = {};
   let cells = 0;
   let hits = 0;
@@ -33,7 +35,7 @@ export function realmStartYield(seed: number, size: number = REALM_START_SIZE, g
   for (let z = win.z0; z < win.z1; z++)
     for (let x = win.x0; x < win.x1; x++)
       for (let y = 1; y < REALM_H; y++) {
-        const kind = REALM_BASE_PALETTE[baseCell(gen, seed, x, y, z)] ?? 'air';
+        const kind = palette[baseCell(gen, seed, x, y, z)] ?? 'air';
         const id = realmBlockId(kind);
         if (!id || !isTerrainKind(kind)) continue;
         const type = getBlockType(id);

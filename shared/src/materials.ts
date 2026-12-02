@@ -11,6 +11,7 @@ import { CATCH_TYPES } from './fish.ts';
 import { expandSlotFoods } from './slotRecipes.ts';
 import { BLOCK_TYPES } from './blockTypes.ts';
 import { SPLICE_SEEDS } from './spliceData.ts';
+import { TREE_DATA } from './treeData.ts';
 import type { Icon } from './icons.ts';
 import { RIPEN } from './config/ripen.ts';
 import type { BaseDrinkId, CropId, DrinkId, DrinkTier, FoodId, MaterialGroup, MaterialId, MaterialType, Rank, SeedId } from './types.ts';
@@ -125,6 +126,8 @@ export const MATERIAL_TYPES: MaterialType[] = [
   })),
   // The seeds only splicing makes (step BG7).
   ...SPLICE_SEEDS.map((s): MaterialType => ({ id: s.id, name: s.name, baseValue: s.baseValue, color: 0, icon: s.icon, rank: s.rank, group: 'seed' })),
+  // WG1: the realm's saplings (shared/data/trees.json): seed items that grow a tree entity (shared/src/realm/trees.ts).
+  ...TREE_DATA.map((t): MaterialType => ({ id: `${t.id}_sapling`, name: `${t.name} sapling`, baseValue: t.saplingValue, color: 0, icon: t.icon, rank: t.rank, group: 'seed' })),
   ...CROP_TYPES.map((c): MaterialType => ({ id: c.seed, name: c.seedName, baseValue: c.seedValue, color: c.seedColor, icon: c.seedIcon, rank: c.rank, group: 'seed' })),
   ...CROP_TYPES.map((c): MaterialType => ({ id: c.id, name: c.name, baseValue: c.baseValue, color: c.color, icon: c.icon, rank: c.rank, group: 'crop' })),
   ...FOOD_TYPES.map((f): MaterialType => ({ id: f.id, name: f.name, baseValue: f.baseValue, color: f.color, icon: f.icon, rank: f.rank, group: 'food' })),

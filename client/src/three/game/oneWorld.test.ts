@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { doorOpensRealm, worldModeOf } from './oneWorld.ts';
-import { PORTAL_USE_R, portalCell, portalStep } from '../realm/realmPortal.ts';
+import { doorOpensRealm, nearRealmDoor, worldModeOf } from './oneWorld.ts';
+import { PORTAL_USE_R, portalCell, portalStep, sameTerrain } from '../realm/realmPortal.ts';
 import { gridOf } from '../realm/realmSync.ts';
-import { findSpawn, newRealm } from '@pixel-hotel/shared';
+import { BUILD_CELL, DOOR_PRELOAD_CELLS, findSpawn, newRealm } from '@pixel-hotel/shared';
 
 describe('one world trial', () => {
   it('defaults to the Worlds panel; the query wins over the stored choice', () => {
@@ -35,5 +35,22 @@ describe('one world trial', () => {
     const c = portalCell(g, spawn);
     expect(c).not.toBeNull();
     expect(Math.max(Math.abs(c!.x - spawn.x), Math.abs(c!.z - spawn.z))).toBeGreaterThanOrEqual(2);
+  });
+  it('WG3: the land is prepared within DOOR_PRELOAD_CELLS cells of the land door, never without a door', () => {
+    const spot = { x: 100, y: 40 };
+    expect(nearRealmDoor({ x: 100, y: 40 + DOOR_PRELOAD_CELLS * BUILD_CELL }, spot)).toBe(true);
+    expect(nearRealmDoor({ x: 100, y: 41 + DOOR_PRELOAD_CELLS * BUILD_CELL }, spot)).toBe(false);
+    expect(nearRealmDoor({ x: 100, y: 40 }, null)).toBe(false);
+  });
+  it('WG3: prepared terrain is reused only for the same terrain', () => {
+    const a = newRealm(7);
+    expect(sameTerrain(a, a)).toBe(true);
+    const spawned = { ...a, spawn: { x: 1, y: 2, z: 3 } };
+    expect(sameTerrain(a, spawned)).toBe(true); // the first-entry spawn changes nothing drawn
+    const copy = JSON.parse(JSON.stringify(a)) as typeof a;
+    expect(sameTerrain(a, copy)).toBe(true);
+    expect(sameTerrain(a, { ...copy, chunks: { ...copy.chunks, '0,0': 'x' } })).toBe(false);
+    expect(sameTerrain(a, { ...copy, palette: [...copy.palette, 'brick'] })).toBe(false);
+    expect(sameTerrain(a, newRealm(8))).toBe(false);
   });
 });

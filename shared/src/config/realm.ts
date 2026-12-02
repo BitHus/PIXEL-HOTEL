@@ -2,8 +2,11 @@
 // Coordinates in blocks: x, z on the ground, y up. Terrain is defined over the REALM_MAX x REALM_MAX footprint; the playable area is a
 // centred window of `size` columns (REALM_START_SIZE at the start).
 
-/** The terrain generator version (a saved realm keeps the generator it was made with). */
-export const REALM_GEN = 1;
+/** GEN 2 SWITCH (2 Dec, docs/PLAN-WORLD-GAMEPLAY.md 1.2): new realms use the gen 2 island once this is on. OFF until the client draws its
+ * water, trees and gate and the owner has seen it on a phone; old realms always keep the generator they were made with (RealmTerrain.gen). */
+export const REALM_GEN2_ENABLED = false;
+/** The terrain generator version NEW realms get (a saved realm keeps the generator it was made with). */
+export const REALM_GEN = REALM_GEN2_ENABLED ? 2 : 1;
 /** Height in blocks: y 0 bedrock, y 1..8 the dig zone (grass top at REALM_GROUND_Y), build up to y REALM_H - 1. */
 export const REALM_H = 25;
 /** The widest the land can ever grow (columns per side). */
@@ -79,6 +82,27 @@ export const REALM_PLOT_POOL_GAP = 2;
 export const REALM_POND_RIM = 1;
 /** The water surface height inside its cell (the rim's grass top is 1: the surface sits a little lower, like a real bank). */
 export const REALM_POND_WATER_TOP = 0.8;
+// ---------- GEN 2: the designed island (shared/src/realm/gen2/; RESEARCH-ONE-WORLD-DESIGN R1-R9, PLAN-WORLD-GAMEPLAY 1.2) ----------
+/** PROPOSAL: the gen 2 footprint (columns, x and z): an island of 6 x 6 chunks. Integer maths only in gen 2 (RESEARCH-ONE-WORLD-TECH). */
+export const REALM_ISLAND_W = 96;
+export const REALM_ISLAND_H = 96;
+/** PROPOSAL: the sea ring round the island (no land within this many columns of the footprint edge). */
+export const REALM_ISLAND_SEA = 6;
+/** PROPOSAL: the coast moves inward by up to this many columns (integer noise), so the coastline is irregular. */
+export const REALM_ISLAND_WOBBLE = 4;
+/** PROPOSAL: the owned centre of a gen 2 island (columns per side, centred): data only for now (the claim rules are a later slice). */
+export const REALM_ISLAND_CLAIM = 48;
+/** PROPOSAL: hills rise at most this many blocks; within REALM_HOME_HILL_R of the door at most REALM_HOME_HILL_MAX. */
+export const REALM_GEN2_HILL_MAX = 5;
+export const REALM_HOME_HILL_R = 16;
+export const REALM_HOME_HILL_MAX = 2;
+/** PROPOSAL: the flat homestead pad blends into the hills over this many columns (no hard ring). */
+export const REALM_PAD_BLEND = 5;
+/** PROPOSAL: no tree within this many columns of the tavern door. */
+export const REALM_TREE_DOOR_GAP = 6;
+/** PROPOSAL: the generator's check pass retries with the next detail seed at most this many times. */
+export const REALM_GEN2_TRIES = 8;
+
 /** PROPOSAL (owner may change): how far (blocks, from the body's middle to the water's edge) a cast from the bank may stand. */
 export const REALM_POND_CAST_REACH = 1.3;
 /** PROPOSAL (owner may change): CATCH-RATE GATE: a pond bite waits this much longer than a lake bite, so fish per hour from the pond stay

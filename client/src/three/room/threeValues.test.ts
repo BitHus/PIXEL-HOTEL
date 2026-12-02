@@ -44,9 +44,8 @@ const floorPieces = FURNITURE_TYPES.filter((t) => !t.wall && !t.onSurface);
 /** Furniture whose main colour does not stand one ramp step over the tavern floor (STYLE-GUIDE-FIVE section 8; 27 of 29 recoloured 1 Dec). Recolour = remove from this list. */
 const KNOWN_FAIL = new Set<string>([
   'coffin_table', // crypt piece: night + plum is its whole look (dark by design)
-  'twin_lanterns', // candy-gloss plum jelly lanterns: the plum is the toy look
-  // 1 Dec: the new stair set; blue runner = the one cool accent on purpose, step block still walnut.
-  'stair_runner', 'step_block',
+  // 1 Dec: the new stair set; blue runner = the one cool accent on purpose (the step block is oak since furniture round 3).
+  'stair_runner',
 ]);
 
 describe('three-value contrast (R6)', () => {

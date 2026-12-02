@@ -6,8 +6,10 @@ import {
   REALM_MAX_DROP,
   REALM_MOVE_SPEED,
   REALM_STAND_SLACK,
+  TREE_HITS,
   ROOM_DROPS_ENABLED,
   changedChunks,
+  chopRealmTree,
   decodeRealm,
   findRealmPath,
   findSpawn,
@@ -17,11 +19,16 @@ import {
   hitRealmPlant,
   inRealmReach,
   inside,
+  isSaplingId,
   placeCellOf,
   placeRealmBlock,
   plantRealmSeed,
+  plantRealmTree,
   realmKey,
   realmReachBonus,
+  realmRegrowMs,
+  realmTreeAt,
+  realmTrees,
   settle,
   spliceRealmSeed,
   standCell,
@@ -33,6 +40,7 @@ import {
   type RealmDropsView,
   type RealmGrid,
   type RealmResult,
+  type RealmTreeView,
   type RealmView,
   type SeedId,
 } from '@pixel-hotel/shared';
@@ -170,6 +178,7 @@ export const realmApi = {
       return { kind: 'harvested', cell, changed: changedChunks(cell), gains, ...(clothing ? { clothing } : {}), ...(recipe ? { recipe } : {}) };
     }
     const g = realmApi.grid(h);
+    if (realmTreeAt(h.state.realm, g, cell, now, realmRegrowMs(h.state))) return realmApi.realmChop(h, cell); // WG1: a punch on a tree's host chops
     const res = hitRealmBlock(h.state, g, cell, now, h.lastBlockHitAt, h.rng, body, { quick, ground: realmApi.ground(h) });
     if (!res.ok) return res.problem === 'reach' ? realmApi.walkCloser(h, cell) : { kind: 'refused', problem: res.problem };
     h.lastBlockHitAt = now;
@@ -182,12 +191,52 @@ export const realmApi = {
   async realmPlant(h: LocalGameAPI, host: RealmCell, seed: SeedId): Promise<RealmResult> {
     if (!h.inRealm) return { kind: 'refused', problem: 'outside' };
     const body = realmApi.body(h);
+    if (isSaplingId(seed)) return realmApi.realmPlantTree(h, host, seed); // WG1: saplings grow trees
     const splice = h.state.realm.plants[realmKey(host)] !== undefined;
     const res = splice ? spliceRealmSeed(h.state, host, seed, h.now(), body) : plantRealmSeed(h.state, realmApi.grid(h), host, seed, h.now(), body);
     if (!res.ok) return res.problem === 'reach' ? realmApi.walkCloser(h, host) : { kind: 'refused', problem: res.problem };
     const gains = gainsSince(h.state, res.state);
     realmApi.commitRealm(h, res.state);
     return { kind: splice ? 'spliced' : 'planted', cell: host, changed: changedChunks(host), gains };
+  },
+
+  // ---------- WG1 trees (shared/src/realm/trees.ts) ----------
+
+  /** One axe swing at the tree on `host` (its own clock h.realmChopAt, chopCooldownOf apart). */
+  async realmChop(h: LocalGameAPI, host: RealmCell): Promise<RealmResult> {
+    if (!h.inRealm) return { kind: 'refused', problem: 'outside' };
+    const now = h.now();
+    const g = realmApi.grid(h);
+    const res = chopRealmTree(h.state, g, host, now, h.realmChopAt, h.rng, realmApi.body(h), realmApi.ground(h));
+    if (!res.ok) {
+      if (res.problem === 'reach') return realmApi.walkCloser(h, { x: host.x, y: host.y + 1, z: host.z });
+      if (res.problem === 'regrowing' || res.problem === 'growing') {
+        const tree = realmTreeAt(h.state.realm, g, host, now, realmRegrowMs(h.state));
+        if (tree) return { kind: 'tree_wait', cell: host, tree, leftMs: res.leftMs ?? tree.readyInMs };
+      }
+      return { kind: 'refused', problem: res.problem };
+    }
+    h.realmChopAt = now;
+    if (res.kind === 'hit') {
+      h.commit(res.state);
+      return { kind: 'chopped', cell: host, tree: res.tree, hits: res.hits, need: TREE_HITS };
+    }
+    const gains = gainsSince(h.state, res.state);
+    realmApi.commitRealm(h, res.state);
+    return { kind: 'felled', cell: host, tree: res.tree, changed: changedChunks(host), gains };
+  },
+
+  async realmPlantTree(h: LocalGameAPI, host: RealmCell, sapling: SeedId): Promise<RealmResult> {
+    if (!h.inRealm) return { kind: 'refused', problem: 'outside' };
+    const res = plantRealmTree(h.state, realmApi.grid(h), host, sapling, h.now(), realmApi.body(h));
+    if (!res.ok) return res.problem === 'reach' ? realmApi.walkCloser(h, host) : { kind: 'refused', problem: res.problem };
+    const gains = gainsSince(h.state, res.state);
+    realmApi.commitRealm(h, res.state);
+    return { kind: 'tree_planted', cell: host, tree: res.tree, changed: changedChunks(host), gains };
+  },
+
+  async getRealmTrees(h: LocalGameAPI): Promise<RealmTreeView[]> {
+    return realmTrees(h.state.realm, realmApi.grid(h), h.now(), realmRegrowMs(h.state));
   },
 
   /** One step of the realm's drops (dtMs clamped to 0..1000). Saved only when something went in the bag or turned full. */

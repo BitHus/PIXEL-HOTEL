@@ -1,6 +1,8 @@
 // THE RUNS (3D, split out of main.ts, NOTES MAIN SPLIT): the dig mine, the crypt and the block realm, each with its own scene and camera,
 // their Worlds cards and the resume of a saved run. One backTo for both runs (the place the run's Leave goes back to). No rules here.
-import { MINE_UNLOCK_LEVEL, type GameAPI } from '@pixel-hotel/shared';
+import { DOOR_SOUND_FADE_MS, MINE_UNLOCK_LEVEL, type GameAPI } from '@pixel-hotel/shared';
+import { createDoorPush } from '../core/doorPush3d.ts';
+import { nearRealmDoor } from './oneWorld.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
@@ -8,7 +10,7 @@ import type { CameraRig } from '../core/cameraRig.ts';
 import { NO_STICK, type MoveMode, type StickVec } from '../core/moveMode.ts';
 import type { Stage } from '../core/stage.ts';
 import { setupCrypt3d } from '../crypt/crypt3d.ts';
-import { U } from '../kit.ts';
+import { reducedMotion, U } from '../kit.ts';
 import { setupMine3d } from '../mine/mine3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { setupRealm3d } from '../realm/realm3d.ts';
@@ -50,6 +52,8 @@ export interface Runs3dHooks {
 
 export function setupRuns3d(h: Runs3dHooks) {
   const { api, ui, stage, me, toast, popups, view, places } = h;
+  /** WG3: through the land door the music crossfades in DOOR_SOUND_FADE_MS (the Worlds card keeps the long fade). */
+  const doorFade = (): number | undefined => (h.oneWorld ? DOOR_SOUND_FADE_MS / 1000 : undefined);
   /** Where a run's Leave goes back to (the Worlds name of the room under it). */
   const backTo = (): string => (view.room.kind === 'shop' ? 'tavern' : view.room.kind === 'hotel' ? 'room' : view.room.kind);
   const done = async (): Promise<void> => {
@@ -86,18 +90,21 @@ export function setupRuns3d(h: Runs3dHooks) {
     block: (kind, info) => audio3d.block(kind, info),
     selected: () => h.blocks.selected,
     entered: () => {
-      audio3d.setPlace('farm');
+      audio3d.setPlace('farm', doorFade());
       h.showOpenSign(false);
       h.releaseStick();
       void h.refresh();
     },
     left: async () => {
-      audio3d.setPlace(view.room.kind);
+      audio3d.setPlace(view.room.kind, doorFade());
       h.showOpenSign(view.room.kind === 'shop');
       if (view.room.kind !== 'lakeside') h.blocks.select(realm.e2e.tool);
+      // WG3: back through the land door the room keeps the land's zoom (same framing both sides; the phone minimum still applies on arrival).
+      if (h.oneWorld) h.rig.zoomBy(realm.camera.zoom / h.rig.camera.zoom);
       h.rig.jumpTo({ x: me.pos.x / U, z: me.pos.y / U });
       await h.refresh();
     },
+    roomZoom: () => h.rig.camera.zoom,
     bagChanged: () => void h.refresh(),
     portal: () => h.oneWorld,
     portalUsed: () => void places.backToTavern(),
@@ -105,7 +112,15 @@ export function setupRuns3d(h: Runs3dHooks) {
     ...(h.lake ? { lake: h.lake } : {}),
   });
   places.registerRun('realm', { status: 'Build and dig your own land', locked: () => null, go: () => void realm.askEnter(), here: () => realm.active, leave: () => realm.leave() });
-  return { mine, crypt, realm };
+  // WG3 SEAMLESS DOOR (core/doorPush3d.ts): the tavern's land door pushes through instead of fading to black.
+  const push = createDoorPush(stage.renderer, reducedMotion);
+  if (h.oneWorld) places.setPush(push);
+  /** Every frame (main.ts ticks): near the land door, the land is prepared (meshes + shaders) before the step through. */
+  const doorTick = (): void => {
+    if (!h.oneWorld || realm.active || realm.prepared || push.busy || mine.active || crypt.active) return;
+    if (nearRealmDoor(me.pos, places.realmDoorSpot())) void realm.preload();
+  };
+  return { mine, crypt, realm, push, doorTick };
 }
 
 /** A saved mine visit or crypt run resumes (api.getRun). */

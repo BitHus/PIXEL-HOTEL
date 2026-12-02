@@ -1,0 +1,273 @@
+// REALM MESH CORE (OW1, docs/RESEARCH-ONE-WORLD-TECH.md 9): the realm mesher's pure heart, free of three.js and of the shared barrel so
+// the mesh WORKER (realmMeshWorker.ts) bundles only this file and heightReads. It meshes one column chunk from a PADDED SLAB (the chunk's
+// cells plus a one-cell border, read through the grid's own window rules on the main thread, realmMesher.ts chunkSlab) with a LOOK TABLE
+// (colours, solid flags and stair facings per palette index, realmMesher.ts lookTable), then PACKS the vertices (19 bytes a vertex):
+//   position Uint16 x3 = (world - chunk origin) x POS_Q (the mesh is placed at the origin and scaled 1 / POS_Q; every corner the mesher
+//   makes is a multiple of 0.01, so the packed position is exact), normal Int8 x3 (normalized), colour Uint16 x3 normalized as
+//   colour / COL_MAX (the solid material's colour is COL_MAX, so vertex colours above 1 stay as bright as before), uv Uint16 x2 normalized.
+// The face and corner maths are the old realmMesher.ts meshChunk line by line (per-corner AO, tone, drop-edge lips, the brighter diagonal),
+// so the look is unchanged: realmMeshGolden.test.ts compares it with a frozen copy of the old mesher.
+import { DROP_LIP, levelTone, toneJitter } from '../blocks/heightReads.ts';
+
+/** The shared grid's fixed indices and flag (asserted equal to shared/src/realm/grid.ts in realmMeshGolden.test.ts). */
+export const AIR = 0;
+export const BEDROCK = 1;
+export const GRASS = 4;
+export const LAVA = 5;
+export const WATER = 255;
+export const CHUNK_W = 16;
+/** The lava surface sits this high in its cell (a liquid, below the rim). */
+export const LAVA_TOP = 0.82;
+/** Corner brightness by occlusion count (0 = fully open). */
+export const AO = [1, 0.84, 0.7, 0.56];
+/** Packed position steps per block (positions are multiples of 0.01: halves, quarters of the stair steps, the lava top 0.82). */
+export const POS_Q = 100;
+/** Packed colours are stored as colour / COL_MAX (AO x tone x lip can lift a channel a little above 1). */
+export const COL_MAX = 2;
+
+export interface MeshArrays {
+  pos: number[];
+  nrm: number[];
+  col: number[];
+  uv: number[];
+  idx: number[];
+}
+
+/** What the mesher knows per palette index (256 entries; index i at i, colours at i * 6: top rgb, side rgb). */
+export interface LookTable {
+  solid: Uint8Array;
+  /** Stair facing 0..3, -1 = a full cube (or not a stair). */
+  stair: Int8Array;
+  col: Float64Array;
+  sideTile: Uint8Array;
+  /** The stair step boxes in cell space (stairGeo.ts stairSteps(1, 1)): cx, cy, cz, sx, sy, sz per box. */
+  steps: Float64Array;
+}
+
+/** One column chunk's cells with a one-cell border: x and z from origin - 1 to origin + CHUNK_W, y 0..h-1, at (y * S + z) * S + x. */
+export interface ChunkSlab {
+  cx: number;
+  cz: number;
+  h: number;
+  cells: Uint8Array;
+}
+
+export interface PackedMesh {
+  pos: Uint16Array;
+  nrm: Int8Array;
+  /** Null for lava (its material has no vertex colours). */
+  col: Uint16Array | null;
+  uv: Uint16Array;
+  idx: Uint16Array | Uint32Array;
+}
+
+export interface PackedChunk {
+  solid: PackedMesh | null;
+  lava: PackedMesh | null;
+}
+
+export const SLAB_W = CHUNK_W + 2;
+
+const FACES: readonly { n: readonly [number, number, number]; c: readonly (readonly [number, number, number])[] }[] = [
+  { n: [1, 0, 0], c: [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]] },
+  { n: [-1, 0, 0], c: [[0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0]] },
+  { n: [0, 1, 0], c: [[0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]] },
+  { n: [0, -1, 0], c: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]] },
+  { n: [0, 0, 1], c: [[1, 0, 1], [1, 1, 1], [0, 1, 1], [0, 0, 1]] },
+  { n: [0, 0, -1], c: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]] },
+];
+
+function empty(): MeshArrays {
+  return { pos: [], nrm: [], col: [], uv: [], idx: [] };
+}
+
+/** The two step boxes of a stairs block in cell space (0..1), turned to `facing` (it rises toward FACING_VEC[facing]). */
+function stairQuads(m: MeshArrays, x: number, y: number, z: number, facing: number, t: LookTable, ci: number, tone: number): void {
+  // three.js rotation.y by stairYaw(facing) = -facing * 90 degrees about the cell's middle.
+  const a = -facing * (Math.PI / 2);
+  const ca = Math.round(Math.cos(a));
+  const sa = Math.round(Math.sin(a));
+  const rot = (px: number, pz: number): [number, number] => [px * ca + pz * sa, -px * sa + pz * ca];
+  for (let b = 0; b < t.steps.length; b += 6) {
+    const scx = t.steps[b]!;
+    const scy = t.steps[b + 1]!;
+    const scz = t.steps[b + 2]!;
+    const ssx = t.steps[b + 3]!;
+    const ssy = t.steps[b + 4]!;
+    const ssz = t.steps[b + 5]!;
+    const lo = [scx - ssx / 2, scy - ssy / 2 + 0.5, scz - ssz / 2];
+    const hi = [scx + ssx / 2, scy + ssy / 2 + 0.5, scz + ssz / 2];
+    for (const f of FACES) {
+      const base = m.pos.length / 3;
+      const [nx, nz] = rot(f.n[0], f.n[2]);
+      for (const c of f.c) {
+        const px = c[0] ? hi[0]! : lo[0]!;
+        const py = c[1] ? hi[1]! : lo[1]!;
+        const pz = c[2] ? hi[2]! : lo[2]!;
+        const [rx, rz] = rot(px, pz);
+        m.pos.push(x + 0.5 + rx, y + py, z + 0.5 + rz);
+        m.nrm.push(nx, f.n[1], nz);
+        const ax = f.n[0] !== 0 ? 0 : f.n[1] !== 0 ? 1 : 2;
+        const t1 = ax === 0 ? 2 : 0;
+        const t2 = ax === 1 ? 2 : 1;
+        m.uv.push(0.01 + c[t1]! * 0.48, c[t2]!);
+        const o = f.n[1] === 1 ? ci : ci + 3;
+        const shade = tone * (f.n[1] === -1 ? 0.6 : 1);
+        m.col.push(t.col[o]! * shade, t.col[o + 1]! * shade, t.col[o + 2]! * shade);
+      }
+      m.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    }
+  }
+}
+
+/** The faces of the slab's chunk in world coordinates: `solid` = every block (stairs too), `lava` = the lava. */
+export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava: MeshArrays } {
+  const out = { solid: empty(), lava: empty() };
+  const x0 = s.cx * CHUNK_W;
+  const z0 = s.cz * CHUNK_W;
+  const cells = s.cells;
+  const h = s.h;
+  /** The grid's getCell over the slab: bedrock below y 0, air above (the border holds the window's air already). */
+  const get = (x: number, y: number, z: number): number => (y < 0 ? BEDROCK : y >= h ? AIR : cells[(y * SLAB_W + (z - z0 + 1)) * SLAB_W + (x - x0 + 1)]!);
+  const opaque = (idx: number): boolean => t.solid[idx] === 1 && t.stair[idx]! < 0;
+  const occ = (x: number, y: number, z: number): number => (opaque(get(x, y, z)) ? 1 : 0);
+  for (let y = 0; y < h; y++)
+    for (let z = z0; z < z0 + CHUNK_W; z++)
+      for (let x = x0; x < x0 + CHUNK_W; x++) {
+        const id = get(x, y, z);
+        // W6: pond water is drawn by pondWater3d.ts (one surface); the faces round it are made like faces to air.
+        if (id === AIR || id === WATER) continue;
+        const isLava = id === LAVA;
+        const m = isLava ? out.lava : out.solid;
+        const ci = id * 6;
+        // Height reads (heightReads.ts): each level a little lighter, a small tone jitter per block.
+        const j = toneJitter(x, y, z) * levelTone(y);
+        const facing = isLava ? -1 : t.stair[id]!;
+        if (facing >= 0) {
+          stairQuads(m, x, y, z, facing, t, ci, j);
+          continue;
+        }
+        const capped = opaque(get(x, y + 1, z));
+        const lavaTop = isLava && get(x, y + 1, z) !== LAVA ? LAVA_TOP : 1;
+        for (const f of FACES) {
+          const nb = get(x + f.n[0], y + f.n[1], z + f.n[2]);
+          if (isLava ? nb !== AIR : opaque(nb)) continue;
+          const ax = f.n[0] !== 0 ? 0 : f.n[1] !== 0 ? 1 : 2;
+          const t1 = ax === 0 ? 2 : 0;
+          const t2 = ax === 1 ? 2 : 1;
+          const base = m.pos.length / 3;
+          const ao: number[] = [];
+          for (const c of f.c) {
+            m.pos.push(x + c[0], y + (c[1] === 1 ? lavaTop : 0), z + c[2]);
+            m.nrm.push(f.n[0], f.n[1], f.n[2]);
+            const tile = id === GRASS && f.n[1] === 0 && t.sideTile[id] === 1;
+            // The atlas (realmChunks.ts): left half = the grey bevel tinted by the vertex colour, right half = the painted grass side.
+            m.uv.push((tile ? 0.51 : 0.01) + c[t1]! * 0.48, c[t2]!);
+            // Occlusion from the three blocks around this corner in the layer the face looks into.
+            const o = [x + f.n[0], y + f.n[1], z + f.n[2]];
+            const s1 = [...o];
+            const s2 = [...o];
+            s1[t1] = s1[t1]! + (c[t1]! * 2 - 1);
+            s2[t2] = s2[t2]! + (c[t2]! * 2 - 1);
+            const k = [...s1];
+            k[t2] = k[t2]! + (c[t2]! * 2 - 1);
+            const a1 = occ(s1[0]!, s1[1]!, s1[2]!);
+            const a2 = occ(s2[0]!, s2[1]!, s2[2]!);
+            const n = isLava ? 0 : a1 && a2 ? 3 : a1 + a2 + occ(k[0]!, k[1]!, k[2]!);
+            ao.push(n);
+            const co = f.n[1] === 1 ? ci : ci + 3;
+            const r0 = tile ? 1 : t.col[co]!;
+            const r1 = tile ? 1 : t.col[co + 1]!;
+            const r2 = tile ? 1 : t.col[co + 2]!;
+            // Dark lip on every drop edge: the top of an exposed side face, and the rim of a top face that has air beside it.
+            let lip = 1;
+            if (!isLava) {
+              if (f.n[1] === 0 && c[1] === 1 && !capped) lip = DROP_LIP.side;
+              else if (f.n[1] === 1 && (t.solid[get(x + (c[0] * 2 - 1), y, z)] !== 1 || t.solid[get(x, y, z + (c[2] * 2 - 1))] !== 1)) lip = DROP_LIP.top;
+            }
+            const shade = AO[n]! * j * lip * (f.n[1] === -1 ? 0.6 : 1);
+            m.col.push(r0 * shade, r1 * shade, r2 * shade);
+          }
+          // Split the quad along the brighter diagonal (no dark streaks across a lit face).
+          if (ao[0]! + ao[2]! > ao[1]! + ao[3]!) m.idx.push(base + 1, base + 2, base + 3, base + 1, base + 3, base);
+          else m.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        }
+      }
+  return out;
+}
+
+const q16 = (v: number): number => Math.max(0, Math.min(65535, Math.round(v * 65535)));
+
+/** Packs one vertex list relative to the chunk origin (ox, oz); `uvScale` scales the uvs (lava 0.5), `color` keeps the colours. */
+export function packMesh(a: MeshArrays, ox: number, oz: number, uvScale: number, color: boolean): PackedMesh | null {
+  if (a.idx.length === 0) return null;
+  const n = a.pos.length / 3;
+  const pos = new Uint16Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    pos[i * 3] = Math.round((a.pos[i * 3]! - ox) * POS_Q);
+    pos[i * 3 + 1] = Math.round(a.pos[i * 3 + 1]! * POS_Q);
+    pos[i * 3 + 2] = Math.round((a.pos[i * 3 + 2]! - oz) * POS_Q);
+  }
+  const nrm = new Int8Array(n * 3);
+  for (let i = 0; i < n * 3; i++) nrm[i] = a.nrm[i]! * 127;
+  let col: Uint16Array | null = null;
+  if (color) {
+    col = new Uint16Array(n * 3);
+    for (let i = 0; i < n * 3; i++) col[i] = q16(a.col[i]! / COL_MAX);
+  }
+  const uv = new Uint16Array(n * 2);
+  for (let i = 0; i < n * 2; i++) uv[i] = q16(a.uv[i]! * uvScale);
+  const idx = n > 65535 ? Uint32Array.from(a.idx) : Uint16Array.from(a.idx);
+  return { pos, nrm, col, uv, idx };
+}
+
+/** One chunk, meshed and packed (the same call on the main thread and in the worker). */
+export function buildPacked(s: ChunkSlab, t: LookTable): PackedChunk {
+  const m = meshSlab(s, t);
+  const ox = s.cx * CHUNK_W;
+  const oz = s.cz * CHUNK_W;
+  return { solid: packMesh(m.solid, ox, oz, 1, true), lava: packMesh(m.lava, ox, oz, 0.5, false) };
+}
+
+/** The buffers of a packed chunk (to transfer them out of the worker). */
+export function packedBuffers(p: PackedChunk): ArrayBuffer[] {
+  const out: ArrayBuffer[] = [];
+  for (const m of [p.solid, p.lava]) if (m) for (const a of [m.pos, m.nrm, m.col, m.uv, m.idx]) if (a) out.push(a.buffer as ArrayBuffer);
+  return out;
+}
+
+// ---------- The worker protocol (pure: realmMeshWorker.ts is only the postMessage glue, tested here) ----------
+export type ToWorker =
+  | { t: 'look'; view: number; table: LookTable }
+  | { t: 'mesh'; view: number; k: number; seq: number; slab: ChunkSlab }
+  | { t: 'drop'; view: number };
+export interface FromWorker {
+  t: 'done';
+  view: number;
+  k: number;
+  seq: number;
+  chunk: PackedChunk;
+  ms: number;
+}
+
+/** The worker's state: the look table per chunk view. */
+export function meshWorkerState(): Map<number, LookTable> {
+  return new Map();
+}
+
+/** Handles one message; a mesh job answers with the packed chunk (and the buffers to transfer). */
+export function handleMeshMessage(tables: Map<number, LookTable>, msg: ToWorker, now: () => number): { reply: FromWorker; transfer: ArrayBuffer[] } | null {
+  if (msg.t === 'look') {
+    tables.set(msg.view, msg.table);
+    return null;
+  }
+  if (msg.t === 'drop') {
+    tables.delete(msg.view);
+    return null;
+  }
+  const table = tables.get(msg.view);
+  if (!table) return null;
+  const t0 = now();
+  const chunk = buildPacked(msg.slab, table);
+  return { reply: { t: 'done', view: msg.view, k: msg.k, seq: msg.seq, chunk, ms: now() - t0 }, transfer: packedBuffers(chunk) };
+}

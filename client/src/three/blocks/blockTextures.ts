@@ -64,15 +64,23 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
         g.fillStyle = dark;
         g.fillRect(0, row * 8, S, 1);
         g.fillRect((row * 11 + 5) % S, row * 8, 1, 8);
+        // one soft highlight line under the seam (3 tones: seam, board, light), no speckle
+        g.fillStyle = shade(base, 0.16);
+        g.fillRect(0, row * 8 + 1, S, 1);
       }
-      speckle(g, rnd, shade(detail, 0.2), 8);
+      // two knots
+      g.fillStyle = dark;
+      g.fillRect(8, 11, 2, 2);
+      g.fillRect(22, 27, 2, 2);
       break;
     case 'brick':
       courses(g, rnd, base, mortar, 4, 2, 0.3);
       break;
     case 'stone':
       courses(g, rnd, base, mortar, 2, 2, 0.25);
-      speckle(g, rnd, shade(base, -0.2), 12);
+      // three designed chips instead of random speckle
+      g.fillStyle = shade(base, -0.2);
+      for (const [x, y] of [[6, 9], [22, 5], [12, 24]] as const) g.fillRect(x, y, 3, 2);
       break;
     case 'tile':
       courses(g, rnd, base, mortar, 2, 2, 0.08);
@@ -126,9 +134,12 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       g.fillRect(0, S / 2 - 1, S, 2);
       break;
     case 'soil':
-      speckle(g, rnd, shade(base, -0.25), 40, 2);
-      speckle(g, rnd, shade(detail, 0.15), 18);
-      if (top) speckle(g, rnd, hex('green'), 5, 2);
+      // Calm soil: a few dark clods and light pebbles in fixed spots (no noise), one darker band at the foot of a side.
+      g.fillStyle = shade(base, -0.22);
+      for (const [x, y] of [[4, 6], [19, 4], [11, 15], [25, 18], [6, 24], [17, 26]] as const) g.fillRect(x, y, 4, 2);
+      g.fillStyle = shade(base, 0.18);
+      for (const [x, y] of [[13, 8], [26, 10], [4, 17], [21, 23]] as const) g.fillRect(x, y, 2, 2);
+      if (!top) { g.fillStyle = shade(base, -0.14); g.fillRect(0, S - 6, S, 6); }
       break;
     case 'straw':
       for (let i = 0; i < 70; i++) {
@@ -147,15 +158,21 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       g.fillRect(10, 20, 4, 3);
       break;
     case 'plain':
-      speckle(g, rnd, shade(base, -0.12), 14);
+      // a clean face: one light band on top, one shade band at the foot of a side
+      g.fillStyle = shade(base, 0.12);
+      g.fillRect(0, 1, S, 3);
+      if (!top) { g.fillStyle = shade(base, -0.12); g.fillRect(0, S - 6, S, 6); }
       break;
   }
   switch (look.overlay) {
     case 'moss':
-      speckle(g, rnd, detail, 26, 3);
+      // moss grows from the top edge and in two patches, not as noise
+      g.fillStyle = detail;
+      g.fillRect(0, 0, S, 3);
+      for (const [x, y, w] of [[3, 3, 7], [18, 3, 9], [8, 16, 6], [22, 20, 5]] as const) g.fillRect(x, y, w, 3);
       break;
     case 'speckle':
-      speckle(g, rnd, shade(detail, 0.1), 14, 2);
+      speckle(g, rnd, shade(detail, 0.1), 6, 2);
       break;
     case 'veins':
       g.strokeStyle = shade(detail, -0.1);
@@ -165,7 +182,7 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       g.stroke();
       break;
     case 'frost':
-      speckle(g, rnd, hex('white'), 16);
+      speckle(g, rnd, hex('white'), 7);
       break;
     case 'bands':
       if (!top) {

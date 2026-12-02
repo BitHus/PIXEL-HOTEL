@@ -2,7 +2,7 @@
 // palette is the realm's own, append-only list of kinds: the fixed base kinds first (REALM_BASE_PALETTE), then blocks.json ids
 // ("<id>", stairs "<id>@<0-3>"). The grid always spans the full REALM_MAX x REALM_H x REALM_MAX footprint; only the centred window of
 // `size` columns is playable: outside it every read is air (and below y 0 bedrock, so no bottom faces are drawn).
-import { REALM_H, REALM_MAX } from '../config/realm.ts';
+import { REALM_H, REALM_ISLAND_H, REALM_ISLAND_W, REALM_MAX } from '../config/realm.ts';
 
 /** The base kinds, always the first palette entries in this order (gen 1 terrain uses only these). */
 export const REALM_BASE_PALETTE: readonly string[] = ['air', 'bedrock', 't:stone', 't:dirt', 'grass', 'lava'];
@@ -12,6 +12,20 @@ export const R_STONE = 2;
 export const R_DIRT = 3;
 export const R_GRASS = 4;
 export const R_LAVA = 5;
+/** GEN 2 (shared/src/realm/gen2/): its base palette = the gen 1 kinds, then these terrain kinds in this fixed order (indices 6..16).
+ * Aliases (kinds.ts realmBlockId) break as cheap common blocks: sand, path, tilled, moss, heath = dirt; fence = planks; cobble = stone. */
+export const REALM_GEN2_KINDS: readonly string[] = ['t:sand', 't:path', 't:tilled', 't:fence', 't:cobble', 't:planks', 't:thatch', 't:brick', 't:clay', 't:moss', 't:heath'];
+export const R2_SAND = 6;
+export const R2_PATH = 7;
+export const R2_TILLED = 8;
+export const R2_FENCE = 9;
+export const R2_COBBLE = 10;
+export const R2_PLANKS = 11;
+export const R2_THATCH = 12;
+export const R2_BRICK = 13;
+export const R2_CLAY = 14;
+export const R2_MOSS = 15;
+export const R2_HEATH = 16;
 /** W6 POND: the realm-only water kind. A FIXED index outside every palette (a palette stops at 255 entries) and never saved: the codec's
  * base (pond.ts pondBaseChunk) holds it, so a diff never names it. kindOf says 'water'. */
 export const R_WATER = 255;
@@ -48,11 +62,19 @@ export interface RealmGrid {
   flags: Uint8Array;
 }
 
-/** The playable window of a land of `size` columns, centred in the REALM_MAX footprint (x1, z1 exclusive). */
-export function realmWindow(size: number): { x0: number; z0: number; x1: number; z1: number } {
-  const s = Math.max(1, Math.min(REALM_MAX, Math.floor(size)));
-  const x0 = Math.floor((REALM_MAX - s) / 2);
-  return { x0, z0: x0, x1: x0 + s, z1: x0 + s };
+/** The gen 2 base palette: the gen 1 kinds, then REALM_GEN2_KINDS. */
+export const REALM_BASE_PALETTE_2: readonly string[] = [...REALM_BASE_PALETTE, ...REALM_GEN2_KINDS];
+/** The base palette a generator's terrain uses (a saved realm's palette starts with it). */
+export const basePaletteOf = (gen: number): readonly string[] => (gen === 2 ? REALM_BASE_PALETTE_2 : REALM_BASE_PALETTE);
+/** The footprint (columns along x and z) of a generator: gen 1 the REALM_MAX square, gen 2 the island. */
+export const footprintOf = (gen: number): { w: number; d: number } => (gen === 2 ? { w: REALM_ISLAND_W, d: REALM_ISLAND_H } : { w: REALM_MAX, d: REALM_MAX });
+
+/** The playable window of a land of `size` columns, centred in the footprint (default gen 1's REALM_MAX; x1, z1 exclusive). */
+export function realmWindow(size: number, foot: { w: number; d: number } = { w: REALM_MAX, d: REALM_MAX }): { x0: number; z0: number; x1: number; z1: number } {
+  const s = Math.max(1, Math.min(foot.w, foot.d, Math.floor(size)));
+  const x0 = Math.floor((foot.w - s) / 2);
+  const z0 = Math.floor((foot.d - s) / 2);
+  return { x0, z0, x1: x0 + s, z1: z0 + s };
 }
 
 /** The flags of a kind: air none, lava liquid, bedrock solid and unbreakable, everything else solid. */
@@ -65,14 +87,15 @@ export function kindFlags(kind: string): number {
 }
 
 /** An all-air grid (the codec fills it with terrain). */
-export function newGrid(gen: number, seed: number, size: number, palette: string[] = [...REALM_BASE_PALETTE]): RealmGrid {
-  const win = realmWindow(size);
+export function newGrid(gen: number, seed: number, size: number, palette: string[] = [...basePaletteOf(gen)]): RealmGrid {
+  const foot = footprintOf(gen);
+  const win = realmWindow(size, foot);
   const flags = new Uint8Array(256);
   palette.forEach((k, i) => {
     flags[i] = kindFlags(k);
   });
   flags[R_WATER] = KIND_WATER;
-  return { gen, seed, w: REALM_MAX, h: REALM_H, d: REALM_MAX, size: win.x1 - win.x0, x0: win.x0, z0: win.z0, cells: new Uint8Array(REALM_MAX * REALM_H * REALM_MAX), palette, flags };
+  return { gen, seed, w: foot.w, h: REALM_H, d: foot.d, size: win.x1 - win.x0, x0: win.x0, z0: win.z0, cells: new Uint8Array(foot.w * REALM_H * foot.d), palette, flags };
 }
 
 /** The palette index of a kind in this grid, appended (with its flags) when new. */

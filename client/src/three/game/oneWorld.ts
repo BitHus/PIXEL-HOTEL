@@ -1,5 +1,7 @@
 // ONE WORLD trial (owner Q88, docs/NOTES.md "ONE WORLD TRIAL"): the tavern's back door leads straight into the realm and a door in the realm
 // leads back, no Worlds panel hop. Off by default. Flag: ?world=one in the address, else the Debug row's stored choice (device key).
+import { BUILD_CELL, DOOR_PRELOAD_CELLS } from '@pixel-hotel/shared';
+
 export type WorldMode = 'worlds' | 'one';
 
 export const WORLD_MODE_KEY = 'world-mode';
@@ -15,4 +17,9 @@ export function worldModeOf(query: string | null, stored: string | null | undefi
 /** Does this door, in this room kind, open the realm? */
 export function doorOpensRealm(mode: WorldMode, roomKind: string, doorId: string): boolean {
   return mode === 'one' && roomKind === 'shop' && doorId === REALM_DOOR_ID;
+}
+
+/** WG3: is the avatar (room px) close enough to the land door's spot (room px) to prepare the land? Null spot = no door = never. */
+export function nearRealmDoor(avatar: { x: number; y: number }, spot: { x: number; y: number } | null, cells = DOOR_PRELOAD_CELLS): boolean {
+  return spot !== null && Math.hypot(avatar.x - spot.x, avatar.y - spot.y) <= cells * BUILD_CELL;
 }

@@ -26,38 +26,42 @@ const GOLDEN: CoinLook = { face: 'gold', rim: 'orange', emblem: 'butter' };
 function uprightCoin(p: THREE.Object3D, r: number, look: CoinLook, emblem: 'dot' | 'star' | 'crown', x: number, y: number, z: number): void {
   const coin = new THREE.Group();
   coin.position.set(x, y, z);
-  const face = cy(coin, r, r, 0.04, metal(look.face), 0, -0.02, 0, 16);
+  const face = cy(coin, r, r, 0.08, metal(look.face), 0, -0.04, 0, 16);
   face.rotation.x = Math.PI / 2;
   face.position.set(0, 0, 0);
-  const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 0.94, 0.016, 4, 16), metal(look.rim));
-  rim.position.set(0, 0, 0.02);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(r * 0.9, 0.03, 6, 16), metal(look.rim));
+  rim.position.set(0, 0, 0.04);
   coin.add(rim);
+  const back = rim.clone();
+  back.position.z = -0.04;
+  coin.add(back);
   const e = metal(look.emblem);
-  if (emblem === 'dot') bx(coin, r * 0.55, r * 0.55, 0.02, e, 0, -r * 0.275, 0.02, 0.01);
+  if (emblem === 'dot') bx(coin, r * 0.62, r * 0.62, 0.03, e, 0, -r * 0.31, 0.045, 0.012);
   else if (emblem === 'star') {
-    const a = bx(coin, r * 0.22, r * 0.9, 0.02, e, 0, -r * 0.45, 0.02, 0);
-    const b = bx(coin, r * 0.22, r * 0.9, 0.02, e, 0, -r * 0.45, 0.02, 0);
+    const a = bx(coin, r * 0.3, r * 1.0, 0.03, e, 0, -r * 0.5, 0.045, 0);
+    const b = bx(coin, r * 0.3, r * 1.0, 0.03, e, 0, -r * 0.5, 0.045, 0);
     a.rotation.z = Math.PI / 4;
     b.rotation.z = -Math.PI / 4;
   } else {
-    bx(coin, r * 0.8, r * 0.2, 0.02, e, 0, -r * 0.3, 0.02, 0);
-    for (const dx of [-0.32, 0, 0.32]) bx(coin, r * 0.16, r * (dx === 0 ? 0.45 : 0.32), 0.02, e, dx * r, -r * 0.1, 0.02, 0);
+    bx(coin, r * 0.9, r * 0.28, 0.03, e, 0, -r * 0.38, 0.045, 0);
+    for (const dx of [-0.33, 0, 0.33]) bx(coin, r * 0.24, r * (dx === 0 ? 0.55 : 0.4), 0.03, e, dx * r, -r * 0.1, 0.045, 0);
   }
   p.add(coin);
 }
 
 /** A coin lying flat (y = its bottom). */
 function flatCoin(p: THREE.Object3D, r: number, look: CoinLook, x: number, y: number, z: number): void {
-  cy(p, r, r, 0.025, metal(look.face), x, y, z, 12);
-  cy(p, r * 0.55, r * 0.55, 0.006, metal(look.emblem), x, y + 0.025, z, 10);
+  cy(p, r, r, 0.045, metal(look.face), x, y, z, 12);
+  cy(p, r * 0.6, r * 0.6, 0.012, metal(look.emblem), x, y + 0.045, z, 10);
 }
 
 /** One coin on a little oak display stand. */
 const coinOnStand = (look: CoinLook, emblem: 'dot' | 'star' | 'crown', r: number): Build => (m) => {
-  bx(m, r * 1.6, 0.05, 0.14, 'oak', 0, 0, 0, 0.015);
-  bx(m, r * 1.2, 0.03, 0.08, 'walnut', 0, 0.05, 0, 0.01);
-  uprightCoin(m, r, look, emblem, 0, 0.08 + r, 0);
-  flatCoin(m, r * 0.7, look, r * 1.15, 0, 0.1);
+  bx(m, r * 2.1, 0.06, 0.3, 'oak', 0, 0, 0, 0.025);
+  bx(m, r * 1.4, 0.03, 0.16, 'crimson', 0, 0.06, 0, 0.01);
+  uprightCoin(m, r, look, emblem, 0, 0.075 + r, 0);
+  flatCoin(m, r * 0.62, look, r * 1.25, 0, 0.2);
+  flatCoin(m, r * 0.62, look, -r * 1.2, 0, 0.22);
 };
 
 /** A tied cloth bag of coins with a few spilled in front. */
@@ -71,9 +75,9 @@ const coinBag: Build = (m) => {
   cy(m, 0.075, 0.075, 0.012, GOLD(), 0, 0.37, 0, 10);
   // A stamped mark on the front.
   bx(m, 0.08, 0.08, 0.02, 'walnut', 0, 0.11, 0.165, 0.01);
-  flatCoin(m, 0.055, GOLDEN, 0.17, 0, 0.12);
-  flatCoin(m, 0.05, GOLDEN, 0.1, 0, 0.19);
-  flatCoin(m, 0.05, GOLDEN, 0.13, 0.025, 0.15);
+  flatCoin(m, 0.09, GOLDEN, 0.24, 0, 0.14);
+  flatCoin(m, 0.085, GOLDEN, 0.08, 0, 0.27);
+  flatCoin(m, 0.085, GOLDEN, 0.17, 0.045, 0.2);
 };
 
 /** One gold ingot along z: a bevelled bar (narrower top), a stamp on the top face. y = its bottom. */
@@ -137,9 +141,9 @@ const vaultChest: Build = (m, w, d) => {
 };
 
 export const GOLD_MODELS: Record<string, Build> = {
-  coin_bronze: coinOnStand(BRONZE, 'dot', 0.15),
-  coin_silver: coinOnStand(SILVER, 'star', 0.16),
-  coin_gold: coinOnStand(GOLDEN, 'crown', 0.17),
+  coin_bronze: coinOnStand(BRONZE, 'dot', 0.175),
+  coin_silver: coinOnStand(SILVER, 'star', 0.185),
+  coin_gold: coinOnStand(GOLDEN, 'crown', 0.195),
   coin_bag: coinBag,
   gold_ingot: goldIngot,
   gold_stack: goldStack,

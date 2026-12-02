@@ -4,6 +4,7 @@
 // A plot protects its whole column (any y): realmPlaceProblem and hitRealmBlock answer 'protected'. Blocks a trial player already put inside a
 // footprint stay until P (then they go to the bag). Sizes: config/realm.ts REALM_TAVERN_PLOT / REALM_SHAFT_PLOT / REALM_POND_PLOT (PROPOSAL).
 import { REALM_PLOT_POOL_GAP, REALM_POND_PLOT, REALM_POND_RIM, REALM_SHAFT_PLOT, REALM_TAVERN_PLOT } from '../config/realm.ts';
+import { world2 } from './gen2/world.ts';
 import { realmWindow } from './grid.ts';
 import { surfacePoolOf } from './terrain.ts';
 
@@ -28,6 +29,8 @@ export interface TavernPlots {
 export interface PlotLand {
   seed: number;
   size: number;
+  /** The generator (absent = gen 1). Gen 2 takes its plots from the island's homestead stamp (gen2/world.ts). */
+  gen?: number;
 }
 
 /** True when the column (x, z) lies inside the plot. */
@@ -43,6 +46,10 @@ const clearOfPool = (p: RealmPlot, pool: { x: number; z: number; r: number }): b
 
 /** The plots of a land: pure, the same for the same seed and size. */
 export function tavernPlot(land: PlotLand): TavernPlots {
+  if (land.gen === 2) {
+    const w = world2(land.seed);
+    return { tavern: { ...w.tavern }, door: { ...w.door }, shaft: { ...w.shaft }, pond: { ...w.pond } };
+  }
   const win = realmWindow(land.size);
   const cx = win.x0 + Math.floor(land.size / 2);
   const cz = win.z0 + Math.floor(land.size / 2);

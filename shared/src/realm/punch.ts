@@ -19,6 +19,7 @@ import { realmReachBonus, writeRealmCell, type RealmProblem } from './place.ts';
 import { inRealmReach } from './reach.ts';
 import { realmKey, type RealmCrack, type RealmState } from './state.ts';
 import { feetCell } from './target.ts';
+import { realmTreeAt } from './trees.ts';
 import type { RealmBody } from './walk.ts';
 
 export interface RealmHitOpts {
@@ -56,6 +57,7 @@ export function hitRealmBlock(state: GameState, g: RealmGrid, cell: RealmCell, a
   if (!blockId || hardness === null) return { ok: false, problem: 'no_block' };
   const key = realmKey(cell);
   if (state.realm.plants[key]) return { ok: false, problem: 'planted' };
+  if (realmTreeAt(state.realm, g, cell, at)) return { ok: false, problem: 'tree' }; // WG1: a tree's host waits (chop it: chopRealmTree)
   if (body && !inRealmReach(feetCell(body), cell, realmReachBonus(state.player))) return { ok: false, problem: 'reach' };
   if (at - lastHitAt < blockHitCooldownOf(bonusesOf(state.player))) return { ok: false, problem: 'cooldown' };
   const hits = realmHitsNow(state.realm, cell, at) + 1;

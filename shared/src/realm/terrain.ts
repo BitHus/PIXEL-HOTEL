@@ -2,7 +2,8 @@
 // REALM_MAX footprint in absolute coordinates, so growing the window never changes terrain already seen. Nothing of it is stored: a
 // saved realm keeps only its diff against this (codec.ts). Gen 1 (frozen, pinned by a golden-hash test): y 0 bedrock, stone up to
 // y 5, REALM_DIRT_LAYERS dirt, a grass top at REALM_GROUND_Y; low hills (at most +REALM_HILL_MAX) away from the flat middle; a few
-// deep lava pockets in the stone and ONE small surface lava pool near (not at) the middle.
+// deep lava pockets in the stone and ONE small surface lava pool near (not at) the middle. GEN 2 (the designed island, 2 Dec) lives in
+// gen2/world.ts: these functions only dispatch to it; the gen 1 code is never changed.
 import {
   REALM_CHUNK,
   REALM_DIRT_LAYERS,
@@ -15,6 +16,7 @@ import {
   REALM_POOL_DIST,
   REALM_POOL_R,
 } from '../config/realm.ts';
+import { cell2, ground2, world2 } from './gen2/world.ts';
 import { getCell, isSolid, R_AIR, R_BEDROCK, R_DIRT, R_GRASS, R_LAVA, R_STONE, type RealmCell, type RealmGrid, topSolid } from './grid.ts';
 
 /** A small seeded rng (mulberry32). */
@@ -79,7 +81,7 @@ function featuresOf(seed: number): Features {
 }
 
 function checkGen(gen: number): void {
-  if (gen !== 1) throw new Error(`unknown realm generator ${gen}`);
+  if (gen !== 1 && gen !== 2) throw new Error(`unknown realm generator ${gen}`);
 }
 
 function inPool(f: Features, x: number, z: number): boolean {
@@ -89,6 +91,7 @@ function inPool(f: Features, x: number, z: number): boolean {
 /** The grass top y of a column (the base stand level is one above). Pool columns report their lava level. */
 export function groundAt(gen: number, seed: number, x: number, z: number): number {
   checkGen(gen);
+  if (gen === 2) return ground2(world2(seed), x, z);
   const f = featuresOf(seed);
   if (inPool(f, x, z)) return REALM_GROUND_Y - 1;
   const dMid = Math.hypot(x + 0.5 - MID, z + 0.5 - MID);
@@ -125,6 +128,7 @@ function cellIn(f: Features, top: number, pool: boolean, x: number, y: number, z
 /** The base (untouched) kind of a cell as an index into REALM_BASE_PALETTE. Outside the footprint: air (below y 0 bedrock). */
 export function baseCell(gen: number, seed: number, x: number, y: number, z: number): number {
   checkGen(gen);
+  if (gen === 2) return cell2(world2(seed), x, y, z);
   if (y < 0) return R_BEDROCK;
   if (x < 0 || z < 0 || x >= REALM_MAX || z >= REALM_MAX || y >= REALM_H) return R_AIR;
   const f = featuresOf(seed);
@@ -136,6 +140,11 @@ export function makeBaseChunk(gen: number, seed: number, cx: number, cz: number)
   checkGen(gen);
   const C = REALM_CHUNK;
   const out = new Uint8Array(C * REALM_H * C);
+  if (gen === 2) {
+    const w = world2(seed);
+    for (let y = 0; y < REALM_H; y++) for (let lz = 0; lz < C; lz++) for (let lx = 0; lx < C; lx++) out[(y * C + lz) * C + lx] = cell2(w, cx * C + lx, y, cz * C + lz);
+    return out;
+  }
   const f = featuresOf(seed);
   for (let lz = 0; lz < C; lz++)
     for (let lx = 0; lx < C; lx++) {

@@ -19,4 +19,6 @@ export * from './plots.ts';
 // W6 = the pond by the tavern (water kind, cast cells, the pond's water type).
 export * from './pond.ts';
 export * from './pondFish.ts';
+// WG1 = tree entities (wild from the seed, chop, regrow, saplings).
+export * from './trees.ts';
 export * from './api.ts';

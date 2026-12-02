@@ -1,3 +1,4 @@
+- [x] CHAT BAR 2 Dec (owner): the chat is ONE SMALL BAR at the top edge (top bar gap, the inventory handle mirrored); pull down / tap opens, swipe up / tap closes, a red unread dot for others' lines; peek tab + message line gone. e2e/_chatbar.mjs FAILS 0 at 412x915 + 360x780; before/after docs/art-sheets/chat-bar-2dec.png.
 - [x] HUD SHIFT 2 Dec (owner): Quests / First steps moved panels, chat and toasts down and it stayed (stale --ft-bottom, guideCard3d.ts); player chip half a doll face (thumbs3d crops); punch toggle cut at 360 px (hotbar 392 px). Fixed, e2e/_quests-shift.mjs. Open: right-column cluster + actions submenu (plan only, NOTES).
 - [x] DOOR GLITCH 2 Dec (owner): wall rail/pilaster/window and the farm hedge poked through Inn doors; fixed (world.ts, farmScene.ts, room/doorCells.ts). Open: landing doorway gap 0.14 off the wall (side view), realm doors not checked closely.
 ## CODER 2 DEC (AUDIT 4+9)

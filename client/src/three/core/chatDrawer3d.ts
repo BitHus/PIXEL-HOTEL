@@ -1,9 +1,11 @@
-// CHAT DRAWER (2.19, owner 1 Dec: "the chat you slide DOWN"; NOTES 3D DRAWERS; patterns of Growtopia / Pixel Worlds, our own look). Under
-// the top bar sits a one-line PEEK: a small chat tab and the latest line, which fades after its reading time. Drag the peek down, tap it
-// or press Enter: a Lantern Dark sheet slides down with the scrolling log (each line type in its own colour), an input + Send and a
-// shortcut to the phrase wheel. Drag the grab bar up, Escape, or tap the tab again closes it. It is not modal: the room keeps playing.
+// CHAT DRAWER (2.19, owner 1 Dec: "the chat you slide DOWN"; NOTES 3D DRAWERS; patterns of Growtopia / Pixel Worlds, our own look).
+// CHAT BAR (owner 2 Dec: "as hidden as the inventory: ONE SMALL BAR you pull down"): closed, the chat is only a thin HANDLE BAR at the top
+// edge, in the top bar's free gap between the player chip and the OPEN sign (the inventory handle's look, mirrored); no tab, no message
+// line. A red UNREAD DOT sits on it when someone else's line arrives while it is closed. Swipe the handle down, tap it or press Enter: a
+// Lantern Dark sheet slides down under the top bar with the scrolling log, an input + Send and a shortcut to the phrase wheel. Swipe up
+// (the sheet's bottom grip or the handle), tap the handle, or Escape closes it. Not modal: the room keeps playing.
 // Lines come from the chat bus (core/chatBus.ts); typed text goes through the bus (the O3 chat filter) to its outbox.
-import { CHAT_OFFLINE_ENABLED, CHAT_TEXT_MAX, readingMs } from '@pixel-hotel/shared';
+import { CHAT_OFFLINE_ENABLED, CHAT_TEXT_MAX } from '@pixel-hotel/shared';
 import { el, typing } from '../../ui/dom.ts';
 import { pixelIcon } from '../../ui/pixelIcons.ts';
 import { chatRefusedText, type ChatBus, type ChatLine } from './chatBus.ts';
@@ -28,8 +30,32 @@ export interface ChatDrawer {
   close(): void;
 }
 
-/** A peek line stays at least this long (ms) before it fades; longer lines stay their reading time. */
-const PEEK_MIN_MS = 4000;
+/** The grip under the open sheet (CSS px): part of the slide, so the sheet hides fully above the wrapper. */
+const PULL_H = 44;
+/** The handle's touch box (CSS px): at most this wide, at least 44 (the touch rule), centred in the top bar's free gap. */
+const HANDLE_W = 88;
+const HANDLE_MIN_W = 44;
+
+/** Owner 1 Dec: chat is for online players; e2e may force it on with ?e2e&chat to check the layout (CHAT_OFFLINE_ENABLED stays false). */
+const e2eChat = (): boolean => {
+  if (typeof location === 'undefined') return false;
+  const q = new URLSearchParams(location.search);
+  return q.has('e2e') && q.has('chat');
+};
+
+/** Someone else's line (another player): the lines that light the unread dot. Your own lines and local system lines never do. */
+export const isUnreadLine = (l: ChatLine, me = 'You'): boolean => (l.kind === 'say' || l.kind === 'emote') && !!l.who && l.who !== me;
+
+/**
+ * Where the handle sits (CSS px): centred in the gap between the player chip's right edge and the top bar's left edge, `HANDLE_W` wide
+ * at most and `HANDLE_MIN_W` at least (4 px clear of both); null when even that does not fit (the handle then hides).
+ */
+export function handleSlot(chipRight: number, topLeft: number): { left: number; width: number } | null {
+  const gap = topLeft - chipRight - 8;
+  if (gap < HANDLE_MIN_W) return null;
+  const width = Math.min(HANDLE_W, gap);
+  return { left: Math.round(chipRight + 4 + (gap - width) / 2), width };
+}
 
 const whoText = (l: ChatLine): string => (l.who ? `${l.who}: ` : '');
 
@@ -61,20 +87,48 @@ export function createChatDrawer(h: ChatDrawerHooks): ChatDrawer {
   row.append(input, send, wheel);
   body.append(log, hint, row);
 
-  const peek = el('div', 'ch3d-peek');
-  const grab = el('button', 'ch3d-grab');
-  grab.type = 'button';
-  grab.title = 'Chat (Enter): drag down';
-  grab.setAttribute('aria-label', 'Chat: drag down or tap');
-  grab.append(pixelIcon('chat'), el('span', 'ch3d-chev'));
-  const last = el('div', 'ch3d-last');
-  peek.append(grab, last);
-  sheet.append(body, peek);
+  // The sheet's bottom grip: swipe it up (or tap it) to close.
+  const pull = el('div', 'ch3d-pull');
+  pull.append(el('span', 'ch3d-grip'));
+  sheet.append(body, pull);
   wrap.append(sheet);
-  h.ui.append(wrap);
-  const on = (): boolean => (h.enabled ? h.enabled() : CHAT_OFFLINE_ENABLED);
+
+  // The handle bar at the top edge (closed: the only thing of the chat on screen).
+  const handle = el('button', 'ch3d-handle');
+  handle.type = 'button';
+  handle.title = 'Chat (Enter): pull down';
+  handle.setAttribute('aria-label', 'Chat: pull down or tap');
+  const dot = el('span', 'ch3d-dot');
+  dot.hidden = true;
+  handle.append(el('span', 'ch3d-grip'), dot);
+  h.ui.append(wrap, handle);
+  const on = (): boolean => (h.enabled ? h.enabled() : CHAT_OFFLINE_ENABLED || e2eChat());
   wrap.hidden = !on();
+  handle.hidden = !on();
   const canOpen = (): boolean => on() && h.canOpen();
+
+  /** Centres the handle in the top bar's free gap (the gem pill grows with the number, the chip is fixed). */
+  const placeHandle = (): void => {
+    const chip = h.ui.querySelector('.hud3d-info');
+    const top = h.ui.querySelector('.hud3d-top');
+    const cr = chip?.getBoundingClientRect();
+    const tr = top?.getBoundingClientRect();
+    const slot = handleSlot(cr && cr.width > 0 ? cr.right : 56, tr && tr.width > 0 ? tr.left : innerWidth - 8);
+    handle.classList.toggle('ch3d-nofit', slot === null);
+    if (!slot) return;
+    handle.style.left = `${slot.left}px`;
+    handle.style.width = `${slot.width}px`;
+  };
+  placeHandle();
+  if (typeof ResizeObserver === 'function') {
+    const ro = new ResizeObserver(placeHandle);
+    for (const sel of ['.hud3d-info', '.hud3d-top']) {
+      const e = h.ui.querySelector(sel);
+      if (e) ro.observe(e);
+    }
+  }
+  // The top bar may be built after the chat: place again once the page has laid out.
+  requestAnimationFrame(placeHandle);
 
   const lineEl = (l: ChatLine): HTMLElement => {
     const p = el('div', `ch3d-line ch3d-${l.kind}`);
@@ -84,40 +138,30 @@ export function createChatDrawer(h: ChatDrawerHooks): ChatDrawer {
   };
   for (const l of h.bus.lines) log.append(lineEl(l));
 
-  let fadeTimer = 0;
-  const showPeek = (l: ChatLine): void => {
-    last.className = `ch3d-last ch3d-${l.kind}`;
-    last.replaceChildren(...(l.who ? [el('span', 'ch3d-who', whoText(l))] : []), document.createTextNode(l.text));
-    last.classList.remove('faded');
-    window.clearTimeout(fadeTimer);
-    fadeTimer = window.setTimeout(() => last.classList.add('faded'), Math.max(PEEK_MIN_MS, readingMs(l.text)));
-  };
-  last.classList.add('faded');
-
   h.bus.on((l) => {
     const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 24;
     log.append(lineEl(l));
     while (log.childElementCount > 100) log.firstElementChild?.remove();
     if (atEnd || !d.isOpen) log.scrollTop = log.scrollHeight;
-    if (!d.isOpen) showPeek(l);
+    if (!d.isOpen && isUnreadLine(l)) dot.hidden = false;
   });
 
   const d = createDrawer({
     side: 'top',
-    span: () => chatSpan(innerHeight),
+    span: () => chatSpan(innerHeight) + PULL_H,
     canOpen,
     apply(p, animate) {
       const span = chatSpan(innerHeight);
       wrap.style.setProperty('--ch-span', `${span}px`);
       sheet.classList.toggle('drawer-anim', animate);
-      sheet.style.transform = `translateY(${-Math.round((1 - p) * span)}px)`;
+      sheet.style.transform = `translateY(${-Math.round((1 - p) * (span + PULL_H))}px)`;
       body.style.visibility = p > 0 ? 'visible' : 'hidden';
       h.ui.classList.toggle('ch3d-on', p > 0);
     },
     changed(open) {
-      grab.classList.toggle('on', open);
+      handle.classList.toggle('on', open);
       if (open) {
-        last.classList.add('faded');
+        dot.hidden = true;
         log.scrollTop = log.scrollHeight;
       } else {
         input.blur();
@@ -125,8 +169,8 @@ export function createChatDrawer(h: ChatDrawerHooks): ChatDrawer {
       }
     },
   });
-  d.grab(grab);
-  d.grab(last, { tap: () => d.open() });
+  d.grab(handle);
+  d.grab(pull);
 
   row.addEventListener('submit', (e) => {
     e.preventDefault();
@@ -173,7 +217,10 @@ export function createChatDrawer(h: ChatDrawerHooks): ChatDrawer {
     },
     true,
   );
-  window.addEventListener('resize', () => d.relayout());
+  window.addEventListener('resize', () => {
+    d.relayout();
+    placeHandle();
+  });
 
   // FIXLIST TESTER 2 DEC EVENING #3: one thing at a time. A side panel that OPENS closes the chat sheet; a chat sheet opened on top of an
   // open panel hides that panel (chatDrawer3d.css, `.ch3d-on .panel`) and it comes back when the chat closes.

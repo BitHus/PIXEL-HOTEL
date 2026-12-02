@@ -6,9 +6,10 @@
 import { isBlockId } from './blockTypes.ts';
 import { FURNITURE_TYPES } from './furniture.ts';
 import { isSeedId } from './materials.ts';
+import { isTreeKindId } from './treeData.ts';
 import { REALM_CHUNK, REALM_H } from './config/realm.ts';
-import { decodeChunk, REALM_CHUNKS_PER_SIDE } from './realm/codec.ts';
-import { REALM_BASE_PALETTE } from './realm/grid.ts';
+import { chunksOf, decodeChunk } from './realm/codec.ts';
+import { basePaletteOf } from './realm/grid.ts';
 import { newRealm, realmSeedFrom } from './realm/state.ts';
 
 type Obj = Record<string, unknown>;
@@ -104,12 +105,12 @@ function repairRealm(realm: unknown, player: unknown): { realm: unknown; dropped
   try {
     const palette = realm.palette;
     const ok =
-      typeof realm.gen === 'number' &&
+      (realm.gen === 1 || realm.gen === 2) &&
       typeof realm.size === 'number' &&
       Array.isArray(palette) &&
       palette.length <= 256 &&
       palette.every((k) => typeof k === 'string') &&
-      REALM_BASE_PALETTE.every((k, i) => palette[i] === k) &&
+      basePaletteOf(realm.gen).every((k, i) => palette[i] === k) &&
       isObj(realm.chunks) &&
       Object.values(realm.chunks).every((c) => typeof c === 'string') &&
       isObj(realm.cracks) &&
@@ -117,9 +118,10 @@ function repairRealm(realm: unknown, player: unknown): { realm: unknown; dropped
     if (!ok || realm.seed !== seed) return { realm: fresh(seed), dropped: 1 };
     // Each saved chunk must decode (the codec throws on damage); the base does not matter for that, so no terrain is generated here.
     const blank = new Uint8Array(REALM_CHUNK * REALM_H * REALM_CHUNK);
+    const { nx, nz } = chunksOf(realm.gen as number);
     for (const [key, diff] of Object.entries(realm.chunks as Record<string, string>)) {
       const [cx, cz] = key.split(',').map(Number) as [number, number];
-      if (!Number.isInteger(cx) || !Number.isInteger(cz) || cx < 0 || cz < 0 || cx >= REALM_CHUNKS_PER_SIDE || cz >= REALM_CHUNKS_PER_SIDE) throw new Error('bad chunk key');
+      if (!Number.isInteger(cx) || !Number.isInteger(cz) || cx < 0 || cz < 0 || cx >= nx || cz >= nz) throw new Error('bad chunk key');
       decodeChunk(diff, blank, palette.length);
     }
   } catch {
@@ -138,6 +140,21 @@ function repairRealm(realm: unknown, player: unknown): { realm: unknown; dropped
   const drops = list.filter(isObj);
   dropped += list.length - drops.length + (Array.isArray(realm.drops) ? 0 : 1);
   out.drops = drops;
+  // WG1: optional realm.trees: a record that is not a known tree shape is dropped (a wild tree then simply stands untouched again).
+  if (realm.trees !== undefined) {
+    const trees: Obj = {};
+    const num = (v: unknown): boolean => typeof v === 'number' && Number.isFinite(v);
+    for (const [key, r] of Object.entries(isObj(realm.trees) ? realm.trees : {})) {
+      const good =
+        isObj(r) &&
+        (r.gone === true ||
+          (typeof r.kind === 'string' && isTreeKindId(r.kind) && num(r.hits) && ((num(r.plantedAt) && num(r.readyAt)) || r.felledAt === null || num(r.felledAt))));
+      if (good) trees[key] = r;
+      else dropped++;
+    }
+    if (!isObj(realm.trees)) dropped++;
+    out.trees = trees;
+  }
   return dropped > 0 ? { realm: out, dropped } : { realm, dropped: 0 };
 }
 

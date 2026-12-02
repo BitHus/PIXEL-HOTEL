@@ -3,7 +3,7 @@
 // (y * CHUNK + lz) * CHUNK + lx: "." = same as the base, a letter A-Z a-z = palette index 0..51, "_" + 2 base-36 digits = index 52+;
 // a decimal count follows when the run is 2 or longer. Example ".120B5A" = 120 base cells, 5 x index 1, 1 x index 0.
 import { REALM_CHUNK, REALM_GEN, REALM_H, REALM_MAX, REALM_START_SIZE } from '../config/realm.ts';
-import { newGrid, REALM_BASE_PALETTE, type RealmGrid } from './grid.ts';
+import { basePaletteOf, footprintOf, getCell, newGrid, R_AIR, R_WATER, setCell, type RealmGrid } from './grid.ts';
 import { pondBaseChunk } from './pond.ts';
 
 /** The terrain part of a saved realm (S2 adds plants, cracks, drops and spawn around it). */
@@ -22,12 +22,19 @@ export interface RealmTerrain {
 const SKIP = '.';
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 const CHUNK_CELLS = REALM_CHUNK * REALM_H * REALM_CHUNK;
-/** The chunk columns of the full footprint per side. */
+/** The chunk columns of the full gen 1 footprint per side. */
 export const REALM_CHUNKS_PER_SIDE = REALM_MAX / REALM_CHUNK;
+/** The chunk columns of a generator's footprint (gen 1: 4 x 4, gen 2: the island, 6 x 6). */
+export function chunksOf(gen: number): { nx: number; nz: number } {
+  const f = footprintOf(gen);
+  return { nx: Math.ceil(f.w / REALM_CHUNK), nz: Math.ceil(f.d / REALM_CHUNK) };
+}
+/** A new realm's window of a generator: gen 1 REALM_START_SIZE, gen 2 the whole island (the claim rules come later). */
+export const startSizeOf = (gen: number): number => (gen === 2 ? Math.min(footprintOf(2).w, footprintOf(2).d) : REALM_START_SIZE);
 
-/** A fresh realm terrain: the current generator, an empty diff. */
-export function newRealmTerrain(seed: number, size = REALM_START_SIZE): RealmTerrain {
-  return { gen: REALM_GEN, seed: seed >>> 0, size, palette: [...REALM_BASE_PALETTE], chunks: {} };
+/** A fresh realm terrain: the generator new realms use (REALM_GEN) unless one is given, an empty diff. */
+export function newRealmTerrain(seed: number, size?: number, gen: number = REALM_GEN): RealmTerrain {
+  return { gen, seed: seed >>> 0, size: size ?? startSizeOf(gen), palette: [...basePaletteOf(gen)], chunks: {} };
 }
 
 /** The palette index of a kind, appended when new. */
@@ -58,6 +65,9 @@ function chunkCells(g: RealmGrid, cx: number, cz: number): Uint8Array {
 /** The diff string of chunk (cx, cz) vs its base, or null when it equals the base (no entry). */
 export function encodeChunk(g: RealmGrid, cx: number, cz: number, base: Uint8Array = pondBaseChunk(g.gen, g.seed, g.size, cx, cz)): string | null {
   const cells = chunkCells(g, cx, cz);
+  // WG4: PLACED water (water where the base has none) is saved as air here and laid back from realm.water (decodeRealm), so no
+  // chunk ever names R_WATER (it is outside every palette).
+  for (let k = 0; k < CHUNK_CELLS; k++) if (cells[k] === R_WATER && base[k] !== R_WATER) cells[k] = R_AIR;
   let out = '';
   let changed = false;
   let i = 0;
@@ -115,14 +125,21 @@ function putChunk(g: RealmGrid, cx: number, cz: number, cells: Uint8Array): void
 }
 
 /** The playable grid of a saved realm: the base terrain (with the W6 pond laid in, pond.ts) everywhere plus each chunk's diff. Throws on damaged data. */
-export function decodeRealm(realm: RealmTerrain): RealmGrid {
+export function decodeRealm(realm: RealmTerrain & { water?: readonly string[] }): RealmGrid {
   const g = newGrid(realm.gen, realm.seed, realm.size, realm.palette);
-  for (let cz = 0; cz < REALM_CHUNKS_PER_SIDE; cz++)
-    for (let cx = 0; cx < REALM_CHUNKS_PER_SIDE; cx++) {
+  const { nx, nz } = chunksOf(realm.gen);
+  for (let cz = 0; cz < nz; cz++)
+    for (let cx = 0; cx < nx; cx++) {
       const base = pondBaseChunk(realm.gen, realm.seed, realm.size, cx, cz);
       const diff = realm.chunks[chunkKey(cx, cz)];
       putChunk(g, cx, cz, diff === undefined ? base : decodeChunk(diff, base, realm.palette.length));
     }
+  // WG4: the placed water goes back in (only into air: a key that is no cell, or a cell an older build filled, is skipped).
+  for (const k of realm.water ?? []) {
+    const p = typeof k === 'string' ? k.split(',').map(Number) : [];
+    if (p.length !== 3 || !p.every(Number.isInteger)) continue;
+    if (getCell(g, p[0]!, p[1]!, p[2]!) === R_AIR && p[1]! > 0) setCell(g, p[0]!, p[1]!, p[2]!, R_WATER);
+  }
   return g;
 }
 

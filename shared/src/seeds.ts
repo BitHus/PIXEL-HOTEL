@@ -5,6 +5,7 @@ import { SEED_GROW_MS } from './config.ts';
 import { BLOCK_TYPES, isBlockId } from './blockTypes.ts';
 import { CROP_TYPES, MATERIAL_TYPES, cropOfSeed, getMaterialType, materialGroup } from './materials.ts';
 import { SPLICE_SEEDS, type SeedGrows, type SpliceSeedType } from './spliceData.ts';
+import { treeKindOfSapling } from './treeData.ts';
 import type { MaterialId, Rank, SeedId } from './types.ts';
 
 const SPLICE_BY_ID = new Map<string, SpliceSeedType>(SPLICE_SEEDS.map((s) => [s.id, s]));
@@ -17,6 +18,7 @@ export function spliceSeedType(seed: string): SpliceSeedType | undefined {
 export function seedGrows(seed: SeedId): SeedGrows {
   const s = SPLICE_BY_ID.get(seed);
   if (s) return s.grows;
+  if (treeKindOfSapling(seed)) return { kind: 'material', id: 'wood' }; // WG1: a sapling grows a tree entity (realm/trees.ts); its product is wood
   const block = seed.endsWith('_seed') ? seed.slice(0, -'_seed'.length) : null;
   if (block !== null && isBlockId(block)) return { kind: 'material', id: block };
   return { kind: 'material', id: cropOfSeed(seed).id };
@@ -31,12 +33,14 @@ export function seedProduct(seed: SeedId): MaterialId {
 /** The rank of a seed: a splice seed has its own, else the rank of what it grows. */
 export function seedRank(seed: SeedId): Rank {
   const s = SPLICE_BY_ID.get(seed);
-  return s ? s.rank : getMaterialType(seedProduct(seed)).rank;
+  if (s) return s.rank;
+  const tree = treeKindOfSapling(seed);
+  return tree ? tree.rank : getMaterialType(seedProduct(seed)).rank;
 }
 
 /** How long a fresh plant of this seed takes to be fully grown, ms (config SEED_GROW_MS by rank). */
 export function seedGrowMs(seed: SeedId): number {
-  return SEED_GROW_MS[seedRank(seed)];
+  return treeKindOfSapling(seed)?.growMs ?? SEED_GROW_MS[seedRank(seed)]; // WG1: a sapling grows in its tree kind's time
 }
 
 /** True for a seed that grows a food crop (a crop seed, or a splice seed that grows a crop): it needs soil or a soilHost block (step SG4). */
@@ -55,6 +59,7 @@ export function isStarterSeed(seed: SeedId): boolean {
 /** True if this seed may take part in a splice: not legendary and not marked noSplice. */
 export function isSpliceable(seed: SeedId): boolean {
   if (seedRank(seed) === 'legendary') return false;
+  if (treeKindOfSapling(seed)) return false; // WG1: saplings stay out of the splice pools until WG11 (tree family)
   const s = SPLICE_BY_ID.get(seed);
   if (s) return s.noSplice !== true;
   const crop = CROP_TYPES.find((c) => c.seed === seed);

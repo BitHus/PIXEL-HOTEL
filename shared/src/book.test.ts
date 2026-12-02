@@ -145,7 +145,7 @@ describe('the Book (step 9e)', () => {
     expect(bookProgress(s.player.seen, 'enemies').found).toBe(0);
     const total = bookTotal(s.player.seen);
     expect(total.found).toBe(11);
-    expect(total.percent).toBe(Math.floor(1000 / total.total));
+    expect(total.percent).toBe(Math.floor(1100 / total.total)); // 11 found (was 1000: equal only while the Book had under 550 entries)
     let seen = s.player.seen;
     for (const tab of BOOK_TABS) for (const e of bookEntries(tab)) seen = addSeen(seen, e.kind === 'spliceSeed' ? e.id : e.key, 1, 5);
     expect(bookTotal(seen, bookEntries('splice').map((e) => e.key)).percent).toBe(100);

@@ -1,7 +1,7 @@
 // REALM STATE (B1 S2, docs/PLAN-REALM-B1.md 1): the saved block realm = the terrain diff (codec.ts RealmTerrain) plus what lives on it:
 // plants (keyed by their HOST block "x,y,z", the plant sits on its top face), cracks (hits on blocks, pruned after BLOCK_HEAL_MS), ground
 // drops (room drops with a level) and the spawn (null until the first entry: findSpawn). GameState.realm holds one (SAVE 52).
-import { REALM_START_SIZE } from '../config/realm.ts';
+import { REALM_GEN } from '../config/realm.ts';
 import type { Plant } from '../room.ts';
 import type { RoomDrop } from '../roomDrops.ts';
 import { newRealmTerrain, type RealmTerrain } from './codec.ts';
@@ -25,7 +25,38 @@ export interface RealmState extends RealmTerrain {
   drops: RealmDrop[];
   /** The first stand spot (findSpawn on the first entry), then kept. */
   spawn: RealmCell | null;
+  /**
+   * WG1 (optional, no SAVE bump): only the trees that CHANGED, by host block "x,y,z" (trees.ts). Wild trees are computed from the seed;
+   * missing = untouched (or none yet).
+   */
+  trees?: Record<string, RealmTreeRecord>;
+  /**
+   * WG4 (optional, no SAVE bump): the PLACED water cells "x,y,z" (water.ts). Natural water is computed from the seed, never saved; the
+   * terrain diff stores air where placed water stands, so an older build just sees an empty hole. Missing = none.
+   */
+  water?: string[];
+  /** WG4 (optional): water in the bucket now (0..REALM_BUCKET_CAP). Missing = empty. */
+  bucket?: number;
 }
+
+/** WG1: a touched WILD tree (hits so far; felledAt = a stump until it regrows). */
+export interface WildTreeRecord {
+  kind: string;
+  hits: number;
+  felledAt: number | null;
+}
+/** WG1: a PLANTED tree (from a sapling): grown at readyAt; felled = gone (the record is removed). */
+export interface PlantedTreeRecord {
+  kind: string;
+  plantedAt: number;
+  readyAt: number;
+  hits: number;
+}
+/** WG1: a wild tree that is gone for good (dug out on the claim, later slices). */
+export interface GoneTreeRecord {
+  gone: true;
+}
+export type RealmTreeRecord = WildTreeRecord | PlantedTreeRecord | GoneTreeRecord;
 
 /** The key of a realm block. */
 export const realmKey = (c: RealmCell): string => `${c.x},${c.y},${c.z}`;
@@ -37,9 +68,9 @@ export function parseRealmKey(k: string): RealmCell | null {
   return { x: p[0]!, y: p[1]!, z: p[2]! };
 }
 
-/** A fresh realm: the seeded terrain, nothing on it, no spawn yet. */
-export function newRealm(seed: number, size = REALM_START_SIZE): RealmState {
-  return { ...newRealmTerrain(seed, size), plants: {}, cracks: {}, drops: [], spawn: null };
+/** A fresh realm: the seeded terrain (REALM_GEN unless a generator is given; its own start window unless a size is), nothing on it, no spawn yet. */
+export function newRealm(seed: number, size?: number, gen: number = REALM_GEN): RealmState {
+  return { ...newRealmTerrain(seed, size, gen), plants: {}, cracks: {}, drops: [], spawn: null };
 }
 
 /** A realm seed from the player (a pure string hash, no rng: the save migration and old players). */

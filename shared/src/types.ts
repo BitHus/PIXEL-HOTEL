@@ -218,7 +218,11 @@ export type SpliceSeedId =
   | 'belt_seed' | 'apron_seed' | 'braids_seed' | 'tabard_seed' | 'cloak_seed' | 'kilt_seed' | 'wayfarer_cloak_seed' | 'moonweave_seed' | 'top_knot_seed'
   | 'hearth_stool_seed' | 'cask_table_seed' | 'trestle_bench_seed' | 'rug_runner_seed' | 'candle_stand_seed' | 'banner_stand_seed' | 'candelabra_seed'
   | 'wine_rack_seed' | 'hunters_table_seed' | 'cushion_bench_seed' | 'coat_rack_seed' | 'lord_chair_seed' | 'feast_table_seed' | 'iron_brazier_seed';
-export type SeedId = CropSeedId | BlockSeedId | SpliceSeedId;
+/** WG1: the realm's tree kinds (shared/data/trees.json); a tree is an entity on a host block, never voxels (shared/src/realm/trees.ts). */
+export type TreeKindId = 'oak' | 'birch' | 'pine' | 'willow' | 'rowan';
+/** WG1: a SAPLING is a seed item (`<tree>_sapling`): planted in the realm it grows a tree entity, never a block plant. */
+export type SaplingId = `${TreeKindId}_sapling`;
+export type SeedId = CropSeedId | BlockSeedId | SpliceSeedId | SaplingId;
 export type CropId = 'turnip' | 'potato' | 'carrot' | 'pumpkin' | 'glowcap'
   | 'beet' | 'leek' | 'onion' | 'pepper' | 'berry' | 'brown_cap' | 'sunmelon' | 'honey_root';
 export type FoodId = 'roasted_turnip' | 'potato_stew' | 'carrot_soup' | 'pumpkin_pie' | 'glowcap_broth' | 'grilled_perch' | 'carp_stew' | 'eel_pie'

@@ -124,12 +124,13 @@ function longTable(g: THREE.Group, w: number, d: number): void {
 
 /** The tavern chair: a fat seat with a red pad, four stout legs and ONE solid rounded back (no thin slats). Seat top 0.52. */
 function chair(g: THREE.Group): void {
-  legs(g, 0.7, 0.66, 0.4, 0.16, 'walnut', 0.02);
-  rb(g, 0.74, 0.14, 0.7, 'oak', 0, 0.36, 0.02, 0.06, 2);
-  rb(g, 0.56, 0.05, 0.5, 'crimson', 0, 0.475, 0.06, 0.025);
-  for (const sx of [-1, 1]) rb(g, 0.15, 0.6, 0.14, 'walnut', sx * 0.27, 0.48, -0.27, 0.05);
+  // Light build (round 3: it stands 4+ times per tavern): 8-sided legs and posts, only the seat and back are rounded boxes.
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) cy(g, 0.09, 0.075, 0.4, 'walnut', sx * 0.26, 0, sz * 0.24 + 0.01, 8);
+  rb(g, 0.74, 0.14, 0.7, 'oak', 0, 0.36, 0.02, 0.06);
+  bx(g, 0.56, 0.035, 0.5, 'crimson', 0, 0.49, 0.06, 0.012);
+  for (const sx of [-1, 1]) cy(g, 0.08, 0.08, 0.6, 'walnut', sx * 0.27, 0.48, -0.27, 8);
   rb(g, 0.72, 0.44, 0.15, 'oak', 0, 0.8, -0.27, 0.12, 2);
-  rb(g, 0.42, 0.2, 0.03, 'clay', 0, 0.93, -0.19, 0.015);
+  bx(g, 0.42, 0.2, 0.03, 'clay', 0, 0.93, -0.19, 0.01);
 }
 
 /** A stool: a fat round cushion on a wooden disc, four splayed stout legs and a foot ring. Seat top = h + 0.12. */
@@ -333,10 +334,10 @@ function bed(g: THREE.Group, w: number, d: number): void {
   const back = -d / 2;
   legs(g, w * 0.94, d * 0.94, 0.12, 0.2, 'walnut', 0);
   rb(g, w * 0.95, 0.26, d * 0.9, 'oak', 0, 0.08, 0.02, 0.06);
-  rb(g, w * 0.88, 0.2, d * 0.82, 'cream', 0, 0.32, 0, 0.09, 2);
+  rb(g, w * 0.88, 0.2, d * 0.82, 'cream', 0, 0.32, 0, 0.09);
   rb(g, w * 0.93, 0.16, d * 0.56, 'crimson', 0, 0.4, d * 0.17, 0.08, 2);
   rb(g, w * 0.93, 0.07, 0.14, 'gold', 0, 0.5, d * 0.17 - d * 0.28, 0.035);
-  for (const x of [-w * 0.21, w * 0.21]) rb(g, w * 0.36, 0.16, 0.44, 'white', x, 0.47, back + 0.44, 0.08, 2);
+  for (const x of [-w * 0.21, w * 0.21]) rb(g, w * 0.36, 0.16, 0.44, 'white', x, 0.47, back + 0.44, 0.08);
   rb(g, w * 0.96, 1.12, 0.18, 'oak', 0, 0, back + 0.1, 0.12, 2);
   rb(g, w * 0.7, 0.42, 0.04, 'clay', 0, 0.56, back + 0.2, 0.06);
   for (const s of [-1, 1]) {

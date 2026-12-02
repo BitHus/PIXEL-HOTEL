@@ -19,6 +19,8 @@ import { realmReachBonus, type RealmProblem } from './place.ts';
 import { inRealmReach } from './reach.ts';
 import { realmKey, type RealmState } from './state.ts';
 import { feetCell } from './target.ts';
+import { plantRealmTree, realmTreeAt, realmTreeTrunkAt } from './trees.ts';
+import { isSaplingId } from '../treeData.ts';
 import type { RealmBody } from './walk.ts';
 
 const above = (c: RealmCell): RealmCell => ({ x: c.x, y: c.y + 1, z: c.z });
@@ -46,9 +48,11 @@ export type RealmPlantResult = { ok: true; state: GameState } | { ok: false; pro
 /** Plants one bag seed on a host block (ledger 'plant'). */
 export function plantRealmSeed(state: GameState, g: RealmGrid, host: RealmCell, seed: string, at: number, body: RealmBody | null): RealmPlantResult {
   if (!isSeedId(seed)) return { ok: false, problem: 'unknown' };
+  if (isSaplingId(seed)) return plantRealmTree(state, g, host, seed, at, body); // WG1: a sapling grows a tree entity, never a block plant
   if ((state.player.materials[seed] ?? 0) < 1) return { ok: false, problem: 'empty' };
   const problem = realmPlantProblem(state.realm, g, host, seed, body, realmReachBonus(state.player));
   if (problem) return { ok: false, problem };
+  if (realmTreeAt(state.realm, g, host, at) || realmTreeTrunkAt(state.realm, g, above(host), at)) return { ok: false, problem: 'tree' };
   const key = realmKey(host);
   const paid = applyChange(state, { reason: 'plant', materials: { [seed]: -1 }, note: `${seed}@realm@${key}` }, at);
   if (!paid) return { ok: false, problem: 'empty' };

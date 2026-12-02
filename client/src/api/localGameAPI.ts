@@ -47,7 +47,7 @@ import { savesApi } from './savesApi.ts';
 import { tavernApi } from './tavernApi.ts';
 import { visitorsApi } from './visitorsApi.ts';
 import { realmApi } from './realmApi.ts';
-import type { Face, RealmBody, RealmCell, RealmDropsView, RealmGrid, RealmResult, RealmView } from '@pixel-hotel/shared';
+import type { Face, RealmBody, RealmCell, RealmDropsView, RealmGrid, RealmResult, RealmTreeView, RealmView } from '@pixel-hotel/shared';
 
 export type { SaveResult, TavernTask } from './apiShared.ts';
 export { peekSavedGame, problemMessage } from './savesApi.ts';
@@ -637,5 +637,10 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async realmPlace(face: Face, blockId: string, facing?: number): Promise<RealmResult> { return realmApi.realmPlace(this, face, blockId, facing); }
   async realmHit(cell: RealmCell, quick?: boolean): Promise<RealmResult> { return realmApi.realmHit(this, cell, quick); }
   async realmPlant(host: RealmCell, seed: SeedId): Promise<RealmResult> { return realmApi.realmPlant(this, host, seed); }
+  /** WG1: the axe clock of realm trees (session only; chopCooldownOf apart). */
+  realmChopAt = -Infinity;
+  async realmChop(host: RealmCell): Promise<RealmResult> { return realmApi.realmChop(this, host); }
+  async realmPlantTree(host: RealmCell, sapling: SeedId): Promise<RealmResult> { return realmApi.realmPlantTree(this, host, sapling); }
+  async getRealmTrees(): Promise<RealmTreeView[]> { return realmApi.getRealmTrees(this); }
   async realmDropsStep(dtMs: number): Promise<RealmDropsView> { return realmApi.realmDropsStep(this, dtMs); }
 }

@@ -5,10 +5,14 @@ import { getBlockType, isBlockId } from '../blockTypes.ts';
 import { REALM_QUICK_DIV } from '../config/realm.ts';
 import { stairFacing } from '../stairs.ts';
 
-/** The blocks.json id a kind breaks as (terrain dirt and grass = dirt, terrain stone = stone, a stair = its block), or null (air, bedrock, lava, unknown). */
+/** GEN 2 terrain aliases (grid.ts REALM_GEN2_KINDS): a look of their own, but they break as a cheap common block (never a splice-only one). */
+const TERRAIN_ALIAS: Readonly<Record<string, string>> = { sand: 'dirt', path: 'dirt', tilled: 'dirt', moss: 'dirt', heath: 'dirt', fence: 'planks', cobble: 'stone' };
+
+/** The blocks.json id a kind breaks as (terrain dirt and grass = dirt, terrain stone = stone, a gen 2 alias its block, a stair = its block), or null (air, bedrock, lava, unknown). */
 export function realmBlockId(kind: string): string | null {
   if (kind === 'grass') return 'dirt';
-  const id = kind.startsWith('t:') ? kind.slice(2) : kind.split('@')[0]!;
+  const raw = kind.startsWith('t:') ? kind.slice(2) : kind.split('@')[0]!;
+  const id = kind.startsWith('t:') ? (TERRAIN_ALIAS[raw] ?? raw) : raw;
   return isBlockId(id) ? id : null;
 }
 

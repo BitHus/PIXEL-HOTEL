@@ -3,12 +3,17 @@
 // 4 + 4 draw calls (plus shadows). A block change rebuilds only its chunk (and the neighbour across a border, realmMesher touchedChunks).
 // Both materials share the CUT-AWAY (B4 fade): fragments between the avatar and the camera (a soft-edged tube from the avatar's chest
 // toward the camera) are not drawn, with a dithered edge.
+// OW1 (2 Dec): chunks are meshed in a WEB WORKER (realmMeshPool.ts / realmMeshWorker.ts, the pure realmMeshCore.ts) into PACKED vertex
+// arrays (19 bytes a vertex, transferred, no copy); the main thread only uploads, at most ONE finished edit batch per frame. When the
+// worker cannot run, the same core runs here (the old cost). The look is the old mesher's, proven by realmMeshGolden.test.ts.
 import * as THREE from 'three';
 import { PALETTE, PALETTE_NAMES, R_GRASS as GRASS, type RealmGrid as Realm } from '@pixel-hotel/shared';
 import { HAZE, SEAM } from '../blocks/heightReads.ts';
 import { BASE_COLORS, mix, rgb } from './realmLooks.ts';
 import { createPondWater } from './pondWater3d.ts';
-import { CHUNK, meshChunk, type MeshArrays, type MeshLook, type Rgb, touchedChunks } from './realmMesher.ts';
+import { buildPacked, COL_MAX, type LookTable, type PackedChunk, type PackedMesh, POS_Q } from './realmMeshCore.ts';
+import { CHUNK, chunkSlab, lookTable, type MeshLook, type Rgb, touchedChunks } from './realmMesher.ts';
+import { type MeshClient, meshClient } from './realmMeshPool.ts';
 
 /** The cut-away tube radius (world units) and how far in front of the avatar it starts. */
 export const CUT_RADIUS = 1.35;
@@ -125,23 +130,38 @@ export interface ChunkView {
   changed(x: number, y: number, z: number): void;
   /** This column chunk must be rebuilt on the next flush. */
   dirtyChunk(cx: number, cz: number): void;
-  /** Rebuilds what changed (call once per frame); returns how many chunks were rebuilt. */
+  /** Sends what changed to the mesher and puts at most ONE finished edit batch on screen (call once per frame); returns how many chunk
+   * meshes it replaced. On the main-thread fallback it rebuilds every changed chunk at once (the old way). */
   flush(): number;
   /** Lava shimmer. */
   update(t: number): void;
   /** Frees the meshes, geometries and materials (leaving the realm). */
   dispose(): void;
   readonly meshCount: number;
-  /** The longest single chunk rebuild so far (ms) and the last one (?stats). */
+  /** MAIN-THREAD ms of a single chunk rebuild (worker: only the geometry upload; fallback: mesh + pack + upload), last and max (?stats). */
   readonly buildMs: { last: number; max: number };
+  /** Worker ms per chunk (mesh + pack off the main thread), last and max; 0 on the fallback. */
+  readonly workerMs: { last: number; max: number };
+  /** 'worker' or 'main' (the fallback). */
+  readonly mode: 'worker' | 'main';
+  /** Chunks still out at the worker. */
+  readonly queued: number;
+  /** Resolves once the first full land is on screen (at once on the fallback); never waits longer than `ms`. */
+  whenReady(ms?: number): Promise<void>;
+  /** Perf (e2e): rebuilds every live chunk and resolves with the main-thread and the worker ms per chunk. */
+  rebuildAll(): Promise<{ main: number[]; worker: number[] }>;
 }
+
+/** A worker job unanswered this long = the worker is stuck: fall back to the main thread. */
+const WORKER_TIMEOUT_MS = 3000;
 
 export function createChunks(realm: Realm, look: MeshLook): ChunkView {
   const group = new THREE.Group();
   group.name = 'realmChunks';
   const cut: CutUniforms = { uCut: { value: new THREE.Vector3(0, -99, 0) }, uCam: { value: new THREE.Vector3(0, 1, 0) }, uFeet: { value: -99 }, uR: { value: CUT_RADIUS } };
   const atlas = atlasTexture();
-  const solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: atlas, roughness: 0.82, metalness: 0 });
+  // OW1: packed vertex colours are colour / COL_MAX; the material colour COL_MAX brings them back (diffuse = colour x map x vertex colour).
+  const solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: atlas, roughness: 0.82, metalness: 0, color: new THREE.Color(COL_MAX, COL_MAX, COL_MAX) });
   const lavaTex = lavaTexture();
   const lavaMat = new THREE.MeshStandardMaterial({ color: '#ffffff', map: lavaTex, emissive: new THREE.Color('#e8501e'), emissiveMap: lavaTex, emissiveIntensity: 0.6, roughness: 0.5 });
   withCut(solidMat, cut);
@@ -151,46 +171,180 @@ export function createChunks(realm: Realm, look: MeshLook): ChunkView {
   const meshes = new Map<number, { solid: THREE.Mesh | null; lava: THREE.Mesh | null }>();
   const dirty = new Set<number>();
   const key = (cx: number, cz: number): number => cz * nx + cx;
+  const cxOf = (k: number): number => k % nx;
+  const czOf = (k: number): number => Math.floor(k / nx);
   const buildMs = { last: 0, max: 0 };
+  const workerMs = { last: 0, max: 0 };
   /** Only chunks that overlap the playable window hold anything. */
   const live = (cx: number, cz: number): boolean =>
     cx >= 0 && cz >= 0 && cx < nx && cz < nz && (cx + 1) * CHUNK > realm.x0 && cx * CHUNK < realm.x0 + realm.size && (cz + 1) * CHUNK > realm.z0 && cz * CHUNK < realm.z0 + realm.size;
+  const allLive = (): void => {
+    for (let cz = 0; cz < nz; cz++) for (let cx = 0; cx < nx; cx++) if (live(cx, cz)) dirty.add(key(cx, cz));
+  };
 
-  const toGeo = (a: MeshArrays, uvScale: number): THREE.BufferGeometry | null => {
-    if (a.idx.length === 0) return null;
+  // The look table, rebuilt when the palette grows (append-only) and sent to the worker before the next job.
+  let table: LookTable | null = null;
+  let tableLen = -1;
+  let tableSent = -1;
+  const lookNow = (): LookTable => {
+    if (!table || tableLen !== realm.palette.length) {
+      table = lookTable(realm, look);
+      tableLen = realm.palette.length;
+    }
+    return table;
+  };
+
+  const toGeo = (p: PackedMesh): THREE.BufferGeometry => {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(a.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(a.nrm, 3));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(a.col, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(uvScale === 1 ? a.uv : a.uv.map((v) => v * uvScale), 2));
-    g.setIndex(a.idx);
+    g.setAttribute('position', new THREE.BufferAttribute(p.pos, 3));
+    g.setAttribute('normal', new THREE.BufferAttribute(p.nrm, 3, true));
+    if (p.col) g.setAttribute('color', new THREE.BufferAttribute(p.col, 3, true));
+    g.setAttribute('uv', new THREE.BufferAttribute(p.uv, 2, true));
+    g.setIndex(new THREE.BufferAttribute(p.idx, 1));
     g.computeBoundingSphere();
     return g;
   };
-  const place = (geo: THREE.BufferGeometry | null, m: THREE.Material, old: THREE.Mesh | null, lava: boolean): THREE.Mesh | null => {
+  const place = (p: PackedMesh | null, m: THREE.Material, old: THREE.Mesh | null, lava: boolean, k: number): THREE.Mesh | null => {
     if (old) {
       old.geometry.dispose();
       group.remove(old);
     }
-    if (!geo) return null;
-    const mesh = new THREE.Mesh(geo, m);
+    if (!p) return null;
+    const mesh = new THREE.Mesh(toGeo(p), m);
     mesh.castShadow = !lava;
     mesh.receiveShadow = true;
+    // Packed positions are chunk-local x POS_Q.
+    mesh.position.set(cxOf(k) * CHUNK, 0, czOf(k) * CHUNK);
+    mesh.scale.setScalar(1 / POS_Q);
     mesh.matrixAutoUpdate = false;
+    mesh.updateMatrix();
     group.add(mesh);
     return mesh;
   };
-  const build = (k: number): void => {
-    const cx = k % nx;
-    const cz = Math.floor(k / nx);
-    const t0 = performance.now();
-    const a = meshChunk(realm, cx, cz, look);
+  let timing: { main: number[]; worker: number[] } | null = null;
+  const upload = (k: number, c: PackedChunk, t0 = performance.now()): void => {
     const old = meshes.get(k) ?? { solid: null, lava: null };
-    meshes.set(k, { solid: place(toGeo(a.solid, 1), solidMat, old.solid, false), lava: place(toGeo(a.lava, 0.5), lavaMat, old.lava, true) });
+    meshes.set(k, { solid: place(c.solid, solidMat, old.solid, false, k), lava: place(c.lava, lavaMat, old.lava, true, k) });
     buildMs.last = performance.now() - t0;
     buildMs.max = Math.max(buildMs.max, buildMs.last);
+    timing?.main.push(buildMs.last);
   };
-  for (let cz = 0; cz < nz; cz++) for (let cx = 0; cx < nx; cx++) if (live(cx, cz)) build(key(cx, cz));
+  /** The fallback: mesh, pack and upload on the main thread (the old cost). */
+  const buildHere = (k: number): void => {
+    const t0 = performance.now();
+    upload(k, buildPacked(chunkSlab(realm, cxOf(k), czOf(k)), lookNow()), t0);
+  };
+
+  // The worker pipeline: every flush that sends jobs makes one BATCH (one edit: 1 chunk, up to 4 at a corner; the entry: the whole land).
+  // A batch goes on screen whole once all its chunks are back, so a border edit never shows a one-frame hole. A chunk sent again later
+  // leaves its old batch (its old answer is dropped by seq).
+  let seq = 0;
+  let batchId = 0;
+  let disposed = false;
+  const latest = new Map<number, { seq: number; batch: number; sent: number }>();
+  const ready = new Map<number, PackedChunk>();
+  const batches: { id: number; keys: Set<number> }[] = [];
+  let firstBatch = -1;
+  let firstShown = false;
+  const readyWaiters: (() => void)[] = [];
+  const shownFirst = (): void => {
+    firstShown = true;
+    for (const w of readyWaiters.splice(0)) w();
+  };
+
+  /** Puts the oldest batch on screen when it is whole: the chunks it replaced (0 = an empty batch skipped, -1 = still waiting / none). */
+  const applyBatch = (): number => {
+    const b = batches[0];
+    if (!b) return -1;
+    for (const k of b.keys) if (latest.get(k)?.batch !== b.id) b.keys.delete(k);
+    for (const k of b.keys) if (!ready.has(k)) return -1;
+    batches.shift();
+    for (const k of b.keys) {
+      upload(k, ready.get(k)!);
+      ready.delete(k);
+      latest.delete(k);
+    }
+    if (b.id === firstBatch) shownFirst();
+    return b.keys.size;
+  };
+
+  const client: MeshClient = meshClient({
+    done(r) {
+      if (disposed) return;
+      const l = latest.get(r.k);
+      if (!l || l.seq !== r.seq) return;
+      ready.set(r.k, r.chunk);
+      workerMs.last = r.ms;
+      workerMs.max = Math.max(workerMs.max, r.ms);
+      timing?.worker.push(r.ms);
+      // The first land goes up as soon as it is whole (the entry, before the frame loop runs).
+      if (!firstShown && batches[0]?.id === firstBatch) applyBatch();
+    },
+    failed() {
+      if (disposed) return;
+      // Everything still out is meshed here now; later flushes stay on the main thread.
+      for (const k of latest.keys()) dirty.add(k);
+      latest.clear();
+      ready.clear();
+      batches.length = 0;
+      for (const k of dirty) buildHere(k);
+      dirty.clear();
+      if (!firstShown) shownFirst();
+    },
+  });
+
+  const flush = (): number => {
+    if (disposed) return 0;
+    // A stuck worker: give up on it (failed() rebuilds what was out).
+    const now = performance.now();
+    for (const l of latest.values())
+      if (now - l.sent > WORKER_TIMEOUT_MS) {
+        client.fail();
+        break;
+      }
+    let n = 0;
+    if (dirty.size > 0) {
+      if (client.onWorker) {
+        const t = lookNow();
+        if (tableSent !== tableLen) {
+          client.look(t);
+          tableSent = tableLen;
+        }
+        const id = ++batchId;
+        const keys = new Set<number>();
+        for (const k of dirty) {
+          const s = ++seq;
+          if (!client.mesh(k, s, chunkSlab(realm, cxOf(k), czOf(k)))) {
+            buildHere(k);
+            n++;
+            continue;
+          }
+          latest.set(k, { seq: s, batch: id, sent: now });
+          keys.add(k);
+        }
+        if (keys.size > 0) {
+          batches.push({ id, keys });
+          if (firstBatch < 0) firstBatch = id;
+        }
+      } else {
+        for (const k of dirty) buildHere(k);
+        n += dirty.size;
+      }
+      dirty.clear();
+    }
+    if (!firstShown && batches.length === 0) shownFirst();
+    // At most one finished batch per frame (empty ones, all superseded by a later edit, are skipped).
+    for (;;) {
+      const a = applyBatch();
+      if (a === 0) continue;
+      if (a > 0) n += a;
+      break;
+    }
+    return n;
+  };
+
+  allLive();
+  flush();
   // W6: the pond's water material (pondWater3d.ts): one see-through surface with a shimmer and bank foam, +1 draw call.
   const pond = createPondWater(realm);
   if (pond.mesh) group.add(pond.mesh);
@@ -204,30 +358,58 @@ export function createChunks(realm: Realm, look: MeshLook): ChunkView {
     dirtyChunk(cx, cz) {
       if (live(cx, cz)) dirty.add(key(cx, cz));
     },
-    flush() {
-      const n = dirty.size;
-      for (const k of dirty) build(k);
-      dirty.clear();
-      return n;
-    },
+    flush,
     update(t) {
       lavaTex.offset.set(Math.sin(t * 0.3) * 0.08, t * 0.03);
       lavaMat.emissiveIntensity = 1.1 + Math.sin(t * 2.1) * 0.15;
       pond.update(t);
     },
     dispose() {
+      disposed = true;
+      client.dispose();
       for (const m of meshes.values()) for (const o of [m.solid, m.lava]) if (o) o.geometry.dispose();
       meshes.clear();
+      latest.clear();
+      ready.clear();
+      batches.length = 0;
       group.clear();
       solidMat.dispose();
       lavaMat.dispose();
       atlas.dispose();
       lavaTex.dispose();
       pond.dispose();
+      shownFirst();
     },
     get meshCount() {
       return group.children.length;
     },
     buildMs,
+    workerMs,
+    get mode() {
+      return client.onWorker ? 'worker' : 'main';
+    },
+    get queued() {
+      return latest.size;
+    },
+    whenReady(ms = 1500) {
+      if (firstShown) return Promise.resolve();
+      return new Promise((ok) => {
+        readyWaiters.push(ok);
+        setTimeout(ok, ms);
+      });
+    },
+    async rebuildAll() {
+      const out = { main: [] as number[], worker: [] as number[] };
+      timing = out;
+      allLive();
+      const t0 = performance.now();
+      for (;;) {
+        flush();
+        if ((dirty.size === 0 && latest.size === 0 && batches.length === 0) || disposed || performance.now() - t0 > 5000) break;
+        await new Promise((ok) => setTimeout(ok, 4));
+      }
+      timing = null;
+      return out;
+    },
   };
 }
