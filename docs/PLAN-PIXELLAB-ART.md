@@ -33,3 +33,6 @@ LEDGER 20 Nov ore_sense redo (artist): 15 generations (3 x create_object_pro_fla
 LOGO REDONE (20 Nov, artist): 12 gens (2 x create_image_pro_flash 128x128 text-only, no style image; seeds 3 and 11, a = seed 3 used); generations_used 1656 of 2000. Sources art-src/pixellab/logo20 (a/b, a_256 = final base), tools/logo-snap.mjs, tools/build-logo-gif20.mjs. Old logo in art-src/pixellab/old20.
 
 LEDGER 1 Dec GEAR ICONS (artist): 0 generations (10 gear item icons + 6 ui icons drawn by code, art-src/ui-icons/gear.mjs; cap was 40).
+
+## BUDGET UPDATE 2 Dec 2026 (owner)
+About 1600 PixelLab credits left (owner, in Aseprite). The manager may spend them when needed: icon family redo (docs/ICON-AUDIT.md), gear/tool item icons, HUD icons, and complete redos of off-style art. One artist worker at a time; run get_balance first and log the count here after each job; ask the owner again at about 200 left.
