@@ -204,3 +204,13 @@ export function mineSimBaseline(seeds: readonly number[], opts: Omit<MineSimOpti
     };
   });
 }
+
+/** MINE CAVES slice 3 gate (balance.test, npm run simulate): the seeds and play time of the quick cave-vs-dig check (bare pickaxe, default detour). */
+export const CAVE_GATE_SEEDS: readonly number[] = [101, 1078, 2055];
+export const CAVE_GATE_MS = 20 * 60_000;
+
+/** Cave / old dig ratios of ore, ore-gem drops and xp per focused hour on the same seeds (1 = the same). */
+export function caveVsDig(seeds: readonly number[] = CAVE_GATE_SEEDS, ms: number = CAVE_GATE_MS): { dig: MineSimRow; cave: MineSimRow; ore: number; gemDrops: number; xp: number } {
+  const [dig, cave] = mineSimBaseline(seeds, { ms }) as [MineSimRow, MineSimRow];
+  return { dig, cave, ore: cave.orePerHour / dig.orePerHour, gemDrops: cave.gemDropsPerHour / dig.gemDropsPerHour, xp: cave.xpPerHour / dig.xpPerHour };
+}

@@ -21,7 +21,7 @@ import {
 } from '../config.ts';
 import { findPath, type NavGrid } from '../nav.ts';
 import { rngInt } from '../rng.ts';
-import { xpFor } from '../xp.ts';
+import { XP_TABLE, xpFor } from '../xp.ts';
 import { blastNow, caveTellMsOf, glintBlocksOf, hazardDamageOf, oreQtyOf, pickCooldownOf, rockGemChanceOf, chestGlintBlocksOf } from '../skillRules.ts';
 import type { Rank, Rng } from '../types.ts';
 import { blockAt, blockCenter, isFloorBlock } from './grid.ts';
@@ -187,6 +187,13 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
   if (d.cave) {
     d.broken = (d.broken ?? 0) + 1; // the ladder hint counts the nodes broken on this depth
     if (cell === d.ladder) r.events.push({ t: 'ladder_found', cell });
+    if (b.filler) {
+      // MINE CAVES slice 3: every XP_TABLE.rocks.every plain rock nodes broken give rocks.xp (the rest carries over).
+      const n = (d.rocksXp ?? 0) + 1;
+      const xp = xpFor({ t: 'rocks', count: n });
+      d.rocksXp = xp > 0 ? n % XP_TABLE.rocks.every : n;
+      hooks.gainXp(xp);
+    }
   }
   if (!b.drop) return;
   const at = digCellCenter(cell, r.map.cols);

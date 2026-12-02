@@ -488,6 +488,15 @@ function gainRunXp(r: DungeonRun, xp: number): void {
   }
 }
 
+/** MINE CAVES slice 3: ends a run at once like Leave / Rope up (the floor's drops swept into the bag, the bag banked, status 'left';
+ *  nothing lost). Pure: a copy comes back. bank.ts retireDigRun uses it for an old dig run found in a save. */
+export function leaveNow(run: DungeonRun): DungeonRun {
+  const r = cloneRun(run);
+  r.player.ropeUpAt = null;
+  leave(r);
+  return r;
+}
+
 function leave(r: DungeonRun): void {
   sweepDrops(r);
   bankBag(r);

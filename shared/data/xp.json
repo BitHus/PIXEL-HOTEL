@@ -10,6 +10,7 @@
   "tree": 2,
   "ore": 1,
   "rareBlock": 10,
+  "rocks": { "every": 5, "xp": 1 },
   "mineExit": 5,
   "floorExit": 5,
   "bookEntry": 2,

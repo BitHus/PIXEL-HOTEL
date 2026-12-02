@@ -7,7 +7,7 @@
 // and turn. The exit choice and the result use the 2D run screens. No rule here: the run is only drawn and fed inputs.
 import * as THREE from 'three';
 import {
-  ATTACK_AUTO_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, runLadderHint, steerCellChange,
+  ATTACK_AUTO_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_CAVES_ENABLED, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, runLadderHint, steerCellChange,
   type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type RunResult, type RunUpdate,
 } from '@pixel-hotel/shared';
 import { FogMemory } from '../../dungeon/fog.ts';
@@ -475,7 +475,7 @@ export function setupMine3d(h: Mine3dHooks) {
       if (active) return;
       const p = await api.getPlayer();
       if (p.level < MINE_UNLOCK_LEVEL) return toast(`The mine opens at level ${MINE_UNLOCK_LEVEL}.`);
-      const detail = caveMineDebug()
+      const detail = MINE_CAVES_ENABLED || caveMineDebug() // MINE CAVES slice 3: caves are the mine now
         ? 'Free. Break rocks for ore. The ladder down hides under one of them: look for the glint, and follow the arrow if you are lost. Mind the cracking floor, and Rope up any time to climb out with everything.'
         : 'Free. Dig through the rock with your pickaxe: tap a block, or hold to keep digging. Find the glowing portal to go deeper, mind the cracking floor, and Rope up any time to climb out with everything.';
       if (!(await confirmBuy(h.ui, { name: 'The mine', detail, price: null, yes: 'Enter' }))) return;

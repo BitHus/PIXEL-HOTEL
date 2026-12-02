@@ -189,7 +189,7 @@ export function activities(stage: Stage): Activity[] {
   if (stage !== 'new') {
     out.push({
       id: 'mine',
-      label: 'Mine (rocks, 4-minute visits)',
+      label: 'Mine (cave floors)', // MINE CAVES slice 3: the same ore per hour as the old dig mine (caveSim gate +-15%, balance.test)
       lines:
         stage === 'level3'
           ? [

@@ -13,6 +13,7 @@ import {
   newCaveRun,
   bonusesOf,
   MINE_HINT,
+  MINE_CAVES_ENABLED,
   buyGear,
   craft as craftRecipe,
   finishRun,
@@ -90,8 +91,8 @@ export const dungeonApi = {
     const seed = rngInt(h.rng, 1, 2 ** 31 - 1);
     const r = startMine(h.state, seed);
     if (!r) return null;
-    // MINE CAVES slice 2: the Debug toggle (Settings -> Debug: Start cave mine) swaps the new visit for a cave run; the live flag stays off.
-    if (caveMineDebug()) {
+    // MINE CAVES slice 2: the Debug toggle (Settings -> Debug: Start cave mine) swaps the new visit for a cave run while the live flag is off (on since slice 3).
+    if (!MINE_CAVES_ENABLED && caveMineDebug()) {
       const p = h.state.player;
       r.run = newCaveRun({ seed, xp: p.xp, gear: p.gear, potions: p.potions, skills: bonusesOf(p) });
     }

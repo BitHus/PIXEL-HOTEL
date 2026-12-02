@@ -43,7 +43,7 @@ import {
   gemsPerEvent,
   harvestYield,
 } from './balance.ts';
-import { BALANCE_TARGETS, BAR_SHARE_ASSUMED, HOUSE_BONUS_ASSUMED, HOUSE_BONUS_BEST, PACKS, PLANTS_ROOM_CAP, POUR_MS, PREP_BONUS, SEED_BACK_CHANCE, SPLICE_BONUS_CHANCE, SPLICE_GEM_CAP, STOVE_BATCH_MAX, TAP_CAP } from './config.ts';
+import { BALANCE_TARGETS, BAR_SHARE_ASSUMED, CAVE_ORE_BAND, HOUSE_BONUS_ASSUMED, HOUSE_BONUS_BEST, PACKS, PLANTS_ROOM_CAP, POUR_MS, PREP_BONUS, SEED_BACK_CHANCE, SPLICE_BONUS_CHANCE, SPLICE_GEM_CAP, STOVE_BATCH_MAX, TAP_CAP } from './config.ts';
 import { CROP_TYPES, getMaterialType } from './materials.ts';
 import { getFurnitureType } from './furniture.ts';
 import { PACK_TYPES } from './packs.ts';
@@ -55,6 +55,7 @@ import { allSeedIds, isSpliceable, isStarterSeed, seedGrows, seedRank } from './
 import { packPool } from './packs.ts';
 import { biggestXpShare, focusedCommonFarmXp, hoursToLevel, mixedXpPerHour, xpBySource, XP_STAGES } from './balanceXp.ts';
 import { LEVEL_TOTAL_XP, MAX_LEVEL } from './levels.ts';
+import { caveVsDig } from './dungeon/caveSim.ts';
 
 const cheapestPack = Math.min(...PACK_TYPES.map((p) => p.gemPrice));
 
@@ -440,4 +441,24 @@ describe('K1 house bonus in the model', () => {
       }
     });
   }
+});
+
+// MINE CAVES slice 3 (docs/PLAN-MINE-CAVES.md 2 + R1): the cave floors pay the old dig mine's ore per focused hour (+-CAVE_ORE_BAND), measured by the
+// seeded greedy bot on the real step() (caveSim.ts; the full table: npx tsx tools/simulate-mine-caves.ts). The wallet's mine lines are unchanged.
+describe('MINE CAVES: the cave floors keep the mine income', () => {
+  it(`cave ore per focused hour within +-${CAVE_ORE_BAND * 100}% of the old dig mine; ore-gem drops too; no stalls`, () => {
+    const r = caveVsDig();
+    expect(r.ore, `ore ratio ${r.ore.toFixed(3)}`).toBeGreaterThanOrEqual(1 - CAVE_ORE_BAND);
+    expect(r.ore, `ore ratio ${r.ore.toFixed(3)}`).toBeLessThanOrEqual(1 + CAVE_ORE_BAND);
+    expect(r.gemDrops, `gem drop ratio ${r.gemDrops.toFixed(3)}`).toBeGreaterThanOrEqual(1 - CAVE_ORE_BAND);
+    expect(r.gemDrops, `gem drop ratio ${r.gemDrops.toFixed(3)}`).toBeLessThanOrEqual(1 + CAVE_ORE_BAND);
+    expect(r.dig.stalls + r.cave.stalls).toBe(0);
+  }, 120_000);
+  it('the mine stays a real xp source but never the biggest one', () => {
+    for (const s of XP_STAGES.filter((x) => x !== 'new')) {
+      const mine = xpBySource(s).find((x) => x.id === 'mine')!;
+      expect(mine.mixed, s).toBeGreaterThan(0);
+      expect(biggestXpShare(s).id, s).not.toBe('mine');
+    }
+  });
 });

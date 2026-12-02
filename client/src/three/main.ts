@@ -15,7 +15,7 @@ import '../ui/rarity.css';
 import { findSlowScale } from '../ui/findMoment.ts';
 import '../ui/stashPanel.css';
 import * as THREE from 'three';
-import { BUILD_CELL, MINE_UNLOCK_LEVEL, getFurnitureType, getMaterialType, isMaterialId, type FurnitureItem, type Room } from '@pixel-hotel/shared';
+import { BUILD_CELL, MINE_CAVES_ENABLED, MINE_UNLOCK_LEVEL, getFurnitureType, getMaterialType, isMaterialId, type FurnitureItem, type Room } from '@pixel-hotel/shared';
 import { caveMineDebug, setCaveMineDebug } from '../api/caveDebug.ts';
 import { loadPrefs, savePrefs } from '../api/prefs.ts';
 import { browserStorage } from '../api/saveStorage.ts';
@@ -512,7 +512,7 @@ async function start(): Promise<void> {
   setupSaveFile3d(hud.menu, storage3d, () => api.halt());
   watchContextLoss3d(stage.canvas);
   // MINE CAVES slice 2: a Debug toggle; the next mine visit is a cave floor while the live flag (MINE_CAVES_ENABLED) stays off.
-  hud.menu.addSetting(() => `Start cave mine: ${caveMineDebug() ? 'on' : 'off'}`, () => setCaveMineDebug(!caveMineDebug()), 'Test: the next mine visit is a cave floor', 'Debug');
+  if (!MINE_CAVES_ENABLED) hud.menu.addSetting(() => `Start cave mine: ${caveMineDebug() ? 'on' : 'off'}`, () => setCaveMineDebug(!caveMineDebug()), 'Test: the next mine visit is a cave floor', 'Debug');
   if (game.notice) hud.toast(game.notice);
   api.onSaveTrouble(hud.toast); // SAFE LOAD: a write that fails is told once
 
