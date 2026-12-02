@@ -17,6 +17,7 @@ import { BOTTOMS, buildShoes, buildWaistApron, OUTER, TOPS } from './clothes.ts'
 import { HAIR } from './hair.ts';
 import { HATS } from './hats.ts';
 import { BLOCKY, type Proportions } from './proportions.ts';
+import { RefLru } from './refLru.ts';
 
 export { blockySkinnedFigure } from './builder.ts';
 export { BLOCKY, VARIANTS, faceLines, type Proportions } from './proportions.ts';
@@ -59,22 +60,47 @@ export function buildBlocky(f: BlockyBuilder, L: Look): void {
 }
 
 const warned = new Set<string>();
-const cache = new Map<string, { geo: THREE.BufferGeometry; mats: THREE.Material[] }>();
+type Baked = { geo: THREE.BufferGeometry; mats: THREE.Material[] };
+/** Looks kept baked (CODE HEALTH 4). Materials are the shared BLOCKY_MATS: only the geometry is disposed on eviction. */
+export const FIGURE_CACHE_MAX = 32;
+const cache = new RefLru<Baked>(FIGURE_CACHE_MAX, (_k, v) => v.geo.dispose());
 
-/** The baked geometry and materials of a look (shared, never dispose them). */
-export function blockyFigureOf(L: Look, P: Proportions = BLOCKY): { geo: THREE.BufferGeometry; mats: THREE.Material[] } {
-  const key = `${P.id}|${lookKey(L)}`;
-  let hit = cache.get(key);
-  if (!hit) {
-    for (const m of blockyPartsMissing(L)) {
-      if (warned.has(m)) continue;
-      warned.add(m);
-      console.warn(`[3D avatar] no blocky part for ${m}: drawn without it`);
-    }
-    const f = new BlockyBuilder(P);
-    buildBlocky(f, L);
-    hit = f.bake();
-    cache.set(key, hit);
+function bakeLook(L: Look, P: Proportions): Baked {
+  for (const m of blockyPartsMissing(L)) {
+    if (warned.has(m)) continue;
+    warned.add(m);
+    console.warn(`[3D avatar] no blocky part for ${m}: drawn without it`);
   }
+  const f = new BlockyBuilder(P);
+  buildBlocky(f, L);
+  return f.bake();
+}
+
+/** The baked geometry and materials of a look, with one reference taken: call `release()` when the figure goes away. */
+export function acquireBlockyFigure(L: Look, P: Proportions = BLOCKY): Baked & { release: () => void } {
+  const key = `${P.id}|${lookKey(L)}`;
+  const hit = cache.acquire(key, () => bakeLook(L, P));
+  let done = false;
+  return {
+    geo: hit.geo,
+    mats: hit.mats,
+    release: () => {
+      if (done) return;
+      done = true;
+      cache.release(key);
+    },
+  };
+}
+
+/** Looks currently cached (tests). */
+export function blockyCacheSize(): number {
+  return cache.size;
+}
+
+/** The baked geometry of a look without keeping a reference (it may be evicted later; tests and tools). */
+export function blockyFigureOf(L: Look, P: Proportions = BLOCKY): Baked {
+  const key = `${P.id}|${lookKey(L)}`;
+  const hit = cache.acquire(key, () => bakeLook(L, P));
+  cache.release(key);
   return hit;
 }

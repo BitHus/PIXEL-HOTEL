@@ -25,7 +25,7 @@ import {
   type Player, type Point, type Rect, type Room, type RoomState, type SitResult,
 } from '@pixel-hotel/shared';
 import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings, ClawAim, ClawOutcome, ClawRefusal, ClawView, AwaySummary } from '@pixel-hotel/shared';
-import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom, retireDigRun, DIG_RUN_RETIRED_NOTICE } from '@pixel-hotel/shared';
+import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom, retireDigRun, DIG_RUN_RETIRED_NOTICE, SAVE_COALESCE_MS } from '@pixel-hotel/shared';
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
 import {
   ALL_FAILED_NOTICE, DROPPED_NOTICE, FROM_BACKUP_NOTICE, FROM_OLDER_NOTICE, NEWER_SAVE_NOTICE, SAVE_TROUBLE_NOTICE,
@@ -433,6 +433,33 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   startClock(): void {
     if (this.clock) return;
     this.clock = window.setInterval(() => this.update(), SHOP_TICK_MS);
+    // CODE HEALTH 5: write a pending coalesced save before the page hides or goes. Capture phase = before the cloud sync's own
+    // listeners (cloud3d.ts) read the save text.
+    const onHide = (): void => this.flushSave();
+    window.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') onHide(); }, true);
+    window.addEventListener('pagehide', onHide, true);
+    window.addEventListener('beforeunload', onHide, true);
+  }
+
+  /** CODE HEALTH 5: the state is dirty and a write is due within SAVE_COALESCE_MS. */
+  private saveDirty = false;
+  private saveTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** Marks the state to be saved; many calls inside the window make ONE write. */
+  saveSoon(): void {
+    if (this.halted) return;
+    this.saveDirty = true;
+    if (this.saveTimer === null) this.saveTimer = setTimeout(() => this.flushSave(), SAVE_COALESCE_MS);
+  }
+
+  /** Writes now if a coalesced save is waiting (else nothing). */
+  flushSave(): void {
+    if (this.saveDirty) this.save();
+  }
+
+  /** True while a coalesced write is waiting. */
+  get savePending(): boolean {
+    return this.saveDirty;
   }
 
   /**
@@ -469,8 +496,11 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     const swept = tavernApi.autoCollect(s, now);
     s = swept.events.length > 0 ? this.hintDone(swept.state, 2) : swept.state;
     // Only events change what is worth saving; walking positions are not saved every step.
-    if (tavernEvents.length > 0 || swept.events.length > 0) this.commit(s);
-    else this.state = s;
+    // CODE HEALTH 5: coalesced (one write per SAVE_COALESCE_MS), flushed on hide / pagehide and by every explicit save.
+    if (tavernEvents.length > 0 || swept.events.length > 0) {
+      this.state = arrangeState(s);
+      this.saveSoon();
+    } else this.state = s;
     for (const e of tavernEvents) this.emitTavern(e);
     for (const e of swept.events) this.emitTavern(e);
   }
@@ -483,9 +513,9 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
 
   // ---------- LocalSaves ----------
 
-  exportSave(): string { return savesApi.exportSave(this); }
+  exportSave(): string { this.flushSave(); return savesApi.exportSave(this); }
 
-  importSave(text: string): SaveResult { return savesApi.importSave(this, text); }
+  importSave(text: string): SaveResult { this.flushSave(); return savesApi.importSave(this, text); }
 
   hasBackup(): boolean { return savesApi.hasBackup(this); }
 
@@ -504,6 +534,11 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
 
   /** Writes the save. False = it is not on the device (full or blocked storage, or a locked old save): told once. */
   save(): boolean {
+    this.saveDirty = false;
+    if (this.saveTimer !== null) {
+      clearTimeout(this.saveTimer);
+      this.saveTimer = null;
+    }
     if (this.halted) return false;
     const ok = !this.writeLocked && this.storage.set(saveKey(), toSaveText(this.state, this.now()));
     if (!ok) this.reportSaveTrouble();

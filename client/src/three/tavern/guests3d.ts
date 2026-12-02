@@ -73,6 +73,7 @@ export class GuestViews3d {
     for (const [id, v] of this.views) {
       if (seen.has(id)) continue;
       this.root.remove(v.c.root);
+      v.c.dispose();
       if (v.marker) this.root.remove(v.marker);
       this.views.delete(id);
     }
