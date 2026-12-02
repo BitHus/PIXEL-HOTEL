@@ -68,7 +68,8 @@ describe('pref', () => {
   });
   it('a fixed pref wins over the hints', () => {
     expect(startTier('low', pc)).toBe('low');
-    expect(startTier('auto', s24)).toBe('medium');
+    expect(startTier('auto', s24, true)).toBe('medium');
+    expect(startTier('auto', s24, false)).toBe('high');
   });
   it('row label', () => {
     expect(qualityRowLabel('auto', 'medium')).toBe('Quality: Auto (Medium)');

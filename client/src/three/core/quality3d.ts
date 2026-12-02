@@ -99,9 +99,18 @@ export function nextQualityPref(p: QualityPref): QualityPref {
   return QUALITY_PREFS[(QUALITY_PREFS.indexOf(p) + 1) % QUALITY_PREFS.length]!;
 }
 
-/** The tier in use: a fixed pref wins; Auto = the hints (the probe may lower it later). */
-export function startTier(pref: QualityPref, h: DeviceHints): QualityTier {
-  return pref === 'auto' ? tierFromHints(h) : pref;
+/**
+ * FLAGS (2 Dec, default OFF until Medium / Low are judged on screen by the owner): with QUALITY_AUTO_ENABLED off, Auto = High on every
+ * device and no probe (the game looks exactly as before; Medium / Low only when the player picks them in Settings). With
+ * SHADOW_ON_CHANGE_ENABLED off the sun shadow is redrawn every frame as before (core/shadowDirty3d.ts unused).
+ */
+export const QUALITY_AUTO_ENABLED = false;
+export const SHADOW_ON_CHANGE_ENABLED = false;
+
+/** The tier in use: a fixed pref wins; Auto = the hints (the probe may lower it later), or High while the auto flag is off. */
+export function startTier(pref: QualityPref, h: DeviceHints, auto = QUALITY_AUTO_ENABLED): QualityTier {
+  if (pref !== 'auto') return pref;
+  return auto ? tierFromHints(h) : 'high';
 }
 
 /** The settings row text: 'Quality: Auto (Medium)' or 'Quality: Low'. */

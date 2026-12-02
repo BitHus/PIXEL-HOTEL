@@ -6,6 +6,7 @@ import {
   PROBE_FRAMES,
   PROBE_SKIP,
   QUALITY,
+  QUALITY_AUTO_ENABLED,
   type QualityPref,
   type QualitySettings,
   type QualityTier,
@@ -69,7 +70,7 @@ export function createQualityControl(): QualityControl {
   };
   // The probe: skip PROBE_SKIP frames (shader compiles, intro), then collect PROBE_FRAMES deltas; a hidden tab's long gaps are left out.
   // Test runs (?e2e) never probe: a software-rendered headless browser is slow, and a test wants the same tier every run.
-  let probeDone = pref !== 'auto' || new URLSearchParams(location.search).has('e2e');
+  let probeDone = !QUALITY_AUTO_ENABLED || pref !== 'auto' || new URLSearchParams(location.search).has('e2e');
   let seen = 0;
   let last = 0;
   const deltas: number[] = [];

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { hex } from '../kit.ts';
 import { LightPool3d } from './lightPool3d.ts';
-import { type QualitySettings, shadowRedrawNow } from './quality3d.ts';
+import { type QualitySettings, SHADOW_ON_CHANGE_ENABLED, shadowRedrawNow } from './quality3d.ts';
 import { createQualityControl, type QualityControl } from './qualityStage3d.ts';
 import { ShadowDirty3d } from './shadowDirty3d.ts';
 
@@ -70,6 +70,14 @@ export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
   scene.onBeforeRender = (_r, _s, camera) => {
     const now = performance.now();
     quality.probeFrame(now);
+    if (SHADOW_ON_CHANGE_ENABLED) updateShadowGate();
+    if (!pool.size) return;
+    camera.getWorldPosition(camAt);
+    camera.getWorldDirection(camDir);
+    const k = camDir.y < -1e-3 ? -camAt.y / camDir.y : 0;
+    pool.update(camAt.x + camDir.x * k, camAt.z + camDir.z * k, now);
+  };
+  const updateShadowGate = (): void => {
     renderer.shadowMap.autoUpdate = false;
     shadowStats.frames++;
     shadowPending = dirty.changed(scene) || shadowPending;
@@ -80,11 +88,6 @@ export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
       shadowPending = false;
       framesSince = 0;
     }
-    if (!pool.size) return;
-    camera.getWorldPosition(camAt);
-    camera.getWorldDirection(camDir);
-    const k = camDir.y < -1e-3 ? -camAt.y / camDir.y : 0;
-    pool.update(camAt.x + camDir.x * k, camAt.z + camDir.z * k, now);
   };
   const applyQuality = (q: QualitySettings): void => {
     sun.castShadow = q.shadows;
