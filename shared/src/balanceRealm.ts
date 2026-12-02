@@ -10,6 +10,8 @@ import { startSizeOf } from './realm/codec.ts';
 import { basePaletteOf, footprintOf, realmWindow } from './realm/grid.ts';
 import { isTerrainKind, realmBlockId } from './realm/kinds.ts';
 import { baseCell } from './realm/terrain.ts';
+import type { SweepTier } from './config/sweep.ts';
+import { sweepLength, toolHardness } from './sweep.ts';
 
 export interface RealmYield {
   /** Breakable terrain cells in the start window (y 1 up; bedrock and lava never break). */
@@ -24,8 +26,12 @@ export interface RealmYield {
   itemValue: number;
 }
 
-/** The expected yield of digging out the whole start land of a realm with this seed. */
-export function realmStartYield(seed: number, size?: number, gen: number = REALM_GEN): RealmYield {
+/**
+ * The expected yield of digging out the whole start land of a realm with this seed. GP3-5: `tier` (the forged pickaxe) and the Sweep
+ * setting change only the SWINGS (toolHardness hits per block, a line of sweepLength blocks per swing); the items per block never change.
+ */
+export function realmStartYield(seed: number, size?: number, gen: number = REALM_GEN, tier: SweepTier = 'hand', sweepOn = true): RealmYield {
+  const line = sweepLength(tier, sweepOn);
   const win = realmWindow(size ?? startSizeOf(gen), footprintOf(gen));
   const palette = basePaletteOf(gen);
   const items: Record<string, number> = {};
@@ -41,7 +47,7 @@ export function realmStartYield(seed: number, size?: number, gen: number = REALM
         const type = getBlockType(id);
         const t = BLOCK_DROPS[type.rank];
         cells++;
-        hits += type.hardness;
+        hits += toolHardness(type.hardness, tier) / line;
         gems += REALM_TERRAIN_GEMS;
         items[id] = (items[id] ?? 0) + t.block;
         if (type.seedId) items[type.seedId] = (items[type.seedId] ?? 0) + t.seed;
