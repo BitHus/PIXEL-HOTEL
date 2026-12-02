@@ -3,10 +3,12 @@
 // walk to the cast spot the API picks, cast, the bobber floats, nibbles and goes UNDER on a bite; then the reel in the 2D fish bar,
 // ui/fishBar.ts). While the line is out a press anywhere on the room is the reel press (press = hook / push the box, release = let go),
 // like the pour. The session runs in shared/src/fishing.ts through the GameAPI (fishStart / fishStep / fishStop). No rules here.
+// W6 POND (the realm's pond by the tavern): place.pond is the same fishing (bobber dip, reel, fish bar) cast from a pond bank in the
+// realm scene: the realm hands it a tap on a water column and its own walk; shared/src/realm/pond.ts picks the bank cell (never water).
 import * as THREE from 'three';
 import {
   bobberState, CHOP_REACH_PX, FISH_TICK_MS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS,
-  treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type Rank, type Room,
+  nearestPondCast, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type Rank, type RealmCell, type RealmGrid, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { HoldControl } from '../../input/holdControl.ts';
@@ -54,6 +56,17 @@ export interface Lake3dHooks {
 }
 
 const yawTo = (from: Point, to: Point): number => Math.atan2(to.x - from.x, to.y - from.y);
+
+/** W6: a cast into the realm pond: the realm scene, its grid, where the avatar stands, the tapped water column and the realm's walk. */
+export interface PondCast {
+  scene: THREE.Object3D;
+  grid: RealmGrid;
+  /** The avatar's stand cell (ties between bank cells go to the nearer one). */
+  from: RealmCell | null;
+  water: { x: number; z: number };
+  /** Walks the avatar to the bank cell; resolves true on arrival (false: no way there, or the walk was cut). */
+  walk(to: RealmCell): Promise<boolean>;
+}
 
 export function setupLake3d(h: Lake3dHooks) {
   const { api, me, toast } = h;
@@ -184,10 +197,18 @@ export function setupLake3d(h: Lake3dHooks) {
   // A soft halo on the water round the floating bobber, so it is easy to find on a phone (RUN 3D-1 #15).
   const halo = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.36, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff6e0, transparent: true, opacity: 0, depthWrite: false }));
   halo.visible = false;
-  group.add(bobber, ring, halo, line);
+  // The line, bobber, ring and halo: their own group, in the lake's group or (W6) moved into the realm scene for a pond cast.
+  const fishGroup = new THREE.Group();
+  fishGroup.add(bobber, ring, halo, line);
+  group.add(fishGroup);
 
   let session: FishSession | null = null;
-  let target: Point | null = null;
+  /** Where the bobber floats (world units, at the water surface): the lake's plan.bobber or the pond's water column. */
+  let target: THREE.Vector3 | null = null;
+  /** W6: the catch show of the realm scene for a pond cast (the lake one lives in the room scene). */
+  let pondShow: ReturnType<typeof setupCatchShow3d> | null = null;
+  let pondScene: THREE.Object3D | null = null;
+  let inPond = false;
   let casting = false;
   let stepping = false;
   let acc = 0;
@@ -227,39 +248,80 @@ export function setupLake3d(h: Lake3dHooks) {
     endFishing();
   }
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && active) stopFishing();
+    if (e.key === 'Escape' && (active || inPond)) stopFishing();
   });
 
   const tapWater = async (p: Point): Promise<void> => {
     if (!fishRecastReady(earlyAt, performance.now())) return;
     const plan = await api.castAt(p);
     if (!plan) return toast('There is no way to the water there.');
+    const my = beginCast(at3(plan.bobber, WATER_Y));
+    inPond = false;
+    group.add(fishGroup);
+    me.follow(plan.path, () => {
+      if (my !== gen) return;
+      me.c.face(yawTo(plan.spot, plan.bobber));
+      startSession(my);
+    }, false);
+  };
+
+  /** The line goes out toward `spot` (world, on the water): the rod in the hand, the bar waits. Returns the cast's generation. */
+  function beginCast(spot: THREE.Vector3): number {
     const my = ++gen;
-    target = plan.bobber;
+    target = spot;
     casting = true;
     bar.show(true);
     bar.set('wait', 'common');
     me.c.hold('rod');
     audio3d.sfx('cast');
-    me.follow(plan.path, () => {
+    return my;
+  }
+
+  /** At the cast spot: the API starts the session (the lake rules; W6: the pond type when standing on a pond bank). */
+  function startSession(my: number): void {
+    void api.fishStart().then((s) => {
       if (my !== gen) return;
-      me.c.face(yawTo(plan.spot, plan.bobber));
-      void api.fishStart().then((s) => {
-        if (my !== gen) return;
-        casting = false;
-        if (!s) return endFishing();
-        session = s;
-        audio3d.sfx('splash');
-        acc = 0;
-        queue = [];
-        prevReel = null;
-        curReel = null;
-        lastTimeMs = -1;
-        bar.show(true);
-        bar.set('wait', s.rank);
-        castAge = 0;
-      });
-    }, false);
+      casting = false;
+      if (!s) return endFishing();
+      session = s;
+      audio3d.sfx('splash');
+      acc = 0;
+      queue = [];
+      prevReel = null;
+      curReel = null;
+      lastTimeMs = -1;
+      bar.show(true);
+      bar.set('wait', s.rank);
+      castAge = 0;
+    });
+  }
+
+  /** W6: a tap on a pond water column in the realm: walk to the nearest bank cell (never the water), face the water, cast. */
+  const tapPond = (o: PondCast): void => {
+    if (!fishRecastReady(earlyAt, performance.now())) return;
+    const spot = nearestPondCast(o.grid, o.from, o.water);
+    const bob = spot ? pondBobberCell(o.grid, spot, o.water) : null;
+    if (!spot || !bob) return toast('There is no way to the water there.');
+    if (session || casting) stopFishing();
+    const y = pondOf(o.grid).level + REALM_POND_WATER_TOP;
+    const my = beginCast(new THREE.Vector3(bob.x + 0.5, y, bob.z + 0.5));
+    inPond = true;
+    if (pondScene !== o.scene) {
+      pondShow?.update(1e9, 0);
+      pondShow = setupCatchShow3d({ scene: o.scene, ui: h.ui, anchor: () => me.c.root.position });
+      pondScene = o.scene;
+    }
+    o.scene.add(fishGroup);
+    void o.walk(spot).then((ok) => {
+      if (my !== gen) return;
+      if (!ok) {
+        toast('There is no way to the water there.');
+        return stopFishing();
+      }
+      const p = me.c.root.position;
+      me.c.face(Math.atan2(bob.x + 0.5 - p.x, bob.z + 0.5 - p.z));
+      startSession(my);
+    });
   };
 
   const reelNow = (): ReelView | undefined => {
@@ -305,7 +367,7 @@ export function setupLake3d(h: Lake3dHooks) {
       toast(['Caught: ', { name: type.name, rank: caught.rank }, `${size}${caught.record && caught.cm !== null ? (caught.recordKind === 'first' ? ' (first catch!)' : ' (a new record!)') : ''}`]);
       me.c.gesture('cheer', 900);
       audio3d.sfx('catch');
-      if (type.kind === 'fish') show.show({ id: caught.id, rank: caught.rank, cm: caught.cm, record: caught.record, ...(caught.recordKind ? { recordKind: caught.recordKind } : {}) });
+      if (type.kind === 'fish') (inPond && pondShow ? pondShow : show).show({ id: caught.id, rank: caught.rank, cm: caught.cm, record: caught.record, ...(caught.recordKind ? { recordKind: caught.recordKind } : {}) });
       h.afterChange();
     }
     endFishing();
@@ -338,16 +400,17 @@ export function setupLake3d(h: Lake3dHooks) {
       halo.visible = false;
       return;
     }
-    const spot = at3(target, WATER_Y);
-    ring.position.set(spot.x, WATER_Y + 0.01, spot.z);
+    const spot = target;
+    const wy = spot.y;
+    ring.position.set(spot.x, wy + 0.01, spot.z);
     const st = bobberState(s);
     halo.visible = castAge === null && s.phase !== 'reel';
     if (halo.visible) {
-      halo.position.set(spot.x, WATER_Y + 0.008, spot.z);
+      halo.position.set(spot.x, wy + 0.008, spot.z);
       halo.scale.setScalar(1 + Math.sin(t * 3) * 0.08);
       (halo.material as THREE.MeshBasicMaterial).opacity = 0.55 + Math.sin(t * 3) * 0.15;
     }
-    let y = WATER_Y + Math.sin(t * 2.2) * 0.012;
+    let y = wy + Math.sin(t * 2.2) * 0.012;
     if (st.look === 'nibble') y -= 0.03 * BOBBER_SCALE;
     if (st.look === 'under') y -= 0.13 * BOBBER_SCALE * Math.min(1, st.underFrac * 4);
     let dx = 0;
@@ -398,7 +461,42 @@ export function setupLake3d(h: Lake3dHooks) {
     waterAt(p: Point | null): boolean;
     /** 3D STICK IN ROOMS: the stick or the keys moved the avatar: a cast or a reel stops (the player walked away). */
     walkedAway(): void;
+    /** W6 POND: the realm's hook (see the header). */
+    readonly pond: {
+      /** A line is out or on its way from a pond bank. */
+      readonly fishing: boolean;
+      /** A tap on a pond water column (getCell = R_WATER): walk to the bank, cast with the lake rules. */
+      tap(o: PondCast): void;
+      /** While a pond line is out a press anywhere is the reel press; true = claimed (the realm must not punch or walk). */
+      press(): boolean;
+      release(): void;
+      /** Per realm frame (dt s, t s). */
+      update(dt: number, t: number): void;
+      /** Leaving the realm, the stick moved, Escape: the line comes in. */
+      stop(): void;
+    };
   } = {
+    pond: {
+      get fishing() {
+        return inPond && (session !== null || casting);
+      },
+      tap: (o) => tapPond(o),
+      press() {
+        if (!inPond || !session) return false;
+        push('press');
+        return true;
+      },
+      release() {
+        if (inPond && session) push('release');
+      },
+      update(dt, t) {
+        pondShow?.update(dt * 1000, t);
+        if (inPond) updateFishing(dt * 1000, t);
+      },
+      stop() {
+        if (inPond) stopFishing();
+      },
+    },
     get fishing() {
       return session !== null || casting;
     },

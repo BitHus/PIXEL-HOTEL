@@ -7,6 +7,7 @@
 
 import { classifyPress, TAP_MOVE_PX, TAP_MS, wheelZoomFactor } from './mouseFeel.ts';
 import { angleDelta, TWIST_START, twistStep } from './yawCtl.ts';
+import { joinsTwist, turnKeyDir } from './gestures.ts';
 
 // A press is a tap only when it moved less than TAP_MOVE_PX (CSS px) and was shorter than TAP_MS (mouseFeel.ts classifyPress).
 export { TAP_MOVE_PX, TAP_MS };
@@ -52,12 +53,16 @@ export interface InputHooks {
    * sees it: it is no press, no pan and never half of a pinch, so a second finger acts while the stick is held.
    */
   own?(e: PointerEvent): boolean;
+  /** TWO-THUMB TWIST (REVIEW M4): the owner of this finger lets go of it (the stick releases); it becomes half of a pinch / twist. */
+  disown?(id: number): void;
+  /** REVIEW M5: true = the claimed press goes on when a second finger lands (a build drag, a held pour); the second finger is ignored. */
+  keepsClaim?(): boolean;
 }
 
 export function attachInput(canvas: HTMLElement, h: InputHooks): void {
   const pointers = new Map<number, Screen>();
   /** Pointers owned by another module (hooks.own): ignored until they lift. */
-  const owned = new Set<number>();
+  const owned = new Map<number, { x: number; y: number; t: number; last: Screen }>();
   let down: { id: number; x: number; y: number; t: number; claimed: boolean; holding: boolean; panning: boolean; last: Screen } | null = null;
   /** The right mouse button is turning the room: its pointer id and last x (CSS px). */
   let turning: { id: number; x: number } | null = null;
@@ -95,14 +100,33 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
   canvas.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     canvas.setPointerCapture?.(e.pointerId);
-    if (e.button === 0 && h.own?.(e)) {
-      owned.add(e.pointerId);
+    const now = performance.now();
+    // REVIEW M4: a plain press that just went down and has not moved + this finger = a two-finger twist, so the stick must not take this one.
+    const joinPress = e.button === 0 && down !== null && !down.claimed && pointers.size === 1 && joinsTwist(now - down.t, Math.hypot(down.last.x - down.x, down.last.y - down.y));
+    if (e.button === 0 && !joinPress && h.own?.(e)) {
+      owned.set(e.pointerId, { x: e.clientX, y: e.clientY, t: now, last: { x: e.clientX, y: e.clientY } });
       return;
     }
+    // REVIEW M4: a stick finger that just went down and has not moved + this finger = a twist: the stick lets go, nobody walks.
+    if (e.button === 0 && pointers.size === 0 && h.disown) {
+      for (const [id, o] of owned) {
+        if (!joinsTwist(now - o.t, Math.hypot(o.last.x - o.x, o.last.y - o.y))) continue;
+        h.disown(id);
+        owned.delete(id);
+        pointers.set(id, o.last);
+        break;
+      }
+    }
+    // REVIEW M5: a build drag or a held pour keeps its press; the second finger does nothing (the rotate buttons and Z / C still turn).
+    if (e.button === 0 && pointers.size === 1 && down?.claimed && h.keepsClaim?.()) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 2) {
-      // A second finger: the press is a pinch now (a claimed press ends first).
+      // A second finger: the press is a pinch now (a claimed press ends first; a pan ends so its glide state is clean, REVIEW L6).
       if (down?.claimed) h.release(down.last, false);
+      if (down?.panning) {
+        cursor('');
+        h.panEnd?.();
+      }
       down = null;
       window.clearTimeout(holdTimer);
       pinch = spread();
@@ -135,7 +159,11 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
   });
 
   canvas.addEventListener('pointermove', (e) => {
-    if (owned.has(e.pointerId)) return;
+    const o = owned.get(e.pointerId);
+    if (o) {
+      o.last = { x: e.clientX, y: e.clientY };
+      return;
+    }
     if (turning && turning.id === e.pointerId) {
       // Buttons bit 2 = the right button; it was let go outside the window: settle.
       if ((e.buttons & 2) === 0) return endTurn();
@@ -158,7 +186,8 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
       const now = spread();
       if (now > 0) h.zoom(now / pinch, true);
       pinch = now;
-      if (h.twist) {
+      // REVIEW L3: an open panel owns the screen: two fingers may still zoom the room behind it, never turn it.
+      if (h.twist && !h.blocked()) {
         const a = angle();
         const r = twistStep(twist, angleDelta(pinchAngle, a));
         pinchAngle = a;
@@ -246,6 +275,7 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     if (down?.claimed) h.release(down.last, false);
     down = null;
     pointers.clear();
+    owned.clear();
     pinch = 0;
     endTwist();
     stopSpin();
@@ -259,11 +289,15 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     if (spinKey !== null) h.spin?.(0);
     spinKey = null;
   };
+  // The page was hidden mid-spin (REVIEW L2): it stops like on blur.
+  document.addEventListener('visibilitychange', () => document.hidden && stopSpin());
   window.addEventListener('keydown', (e) => {
-    if (e.repeat || (e.target instanceof HTMLElement && ['INPUT', 'TEXTAREA'].includes(e.target.tagName))) return;
+    if (e.repeat) return;
+    // REVIEW L4: Ctrl+C / Ctrl+Z (and Cmd, Alt) never turn the room; text fields never do.
+    const field = e.target instanceof HTMLElement && (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable);
+    const dir = turnKeyDir(e.key, { ctrl: e.ctrlKey, meta: e.metaKey, alt: e.altKey }, field);
+    if (dir === 0) return;
     const k = e.key.toLowerCase();
-    if (k !== 'z' && k !== 'c') return;
-    const dir = k === 'z' ? -1 : 1;
     h.turn(dir);
     if (!h.spin) return;
     stopSpin();

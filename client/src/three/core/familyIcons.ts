@@ -9,11 +9,12 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'leather_armor', 'iron_armor', 'mithril_armor',
   'steel_pickaxe', 'steel_axe',
   'copper_reel_rod', 'mithril_rod',
+  'potato', 'turnip', 'onion', 'cloth', 'turnip_seed', 'potato_seed', 'carrot_seed', 'pumpkin_seed', 'beet_seed', 'leek_seed', 'onion_seed', 'pepper_seed', 'berry_seed', 'brown_cap_seed', 'sunmelon_seed', 'honey_root_seed', 'glowcap_spore',
 ];
 
 // Vite needs a literal pattern here (the test fails when it and the list above differ).
 const URLS = import.meta.glob(
-  '../../assets/sprites/icons/{copper_sword,iron_sword,mithril_sword,leather_armor,iron_armor,mithril_armor,steel_pickaxe,steel_axe,copper_reel_rod,mithril_rod}.png',
+  '../../assets/sprites/icons/{copper_sword,iron_sword,mithril_sword,leather_armor,iron_armor,mithril_armor,steel_pickaxe,steel_axe,copper_reel_rod,mithril_rod,potato,turnip,onion,cloth,turnip_seed,potato_seed,carrot_seed,pumpkin_seed,beet_seed,leek_seed,onion_seed,pepper_seed,berry_seed,brown_cap_seed,sunmelon_seed,honey_root_seed,glowcap_spore}.png',
   { eager: true, query: '?url', import: 'default' },
 ) as Record<string, string>;
 

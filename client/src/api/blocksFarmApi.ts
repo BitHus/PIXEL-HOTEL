@@ -18,6 +18,7 @@ import {
   hitPlant,
   inReach,
   plantSeed,
+  roomBlocksProblem,
   SPLICE_HINT,
   spliceSeed,
   splicePreview,
@@ -52,7 +53,8 @@ export const blocksFarmApi = {
     // STYLE 7: a stairs block on a stair turns that stair; a new stair rises away from the avatar unless a facing is given.
     if (isStairsId(blockId) && topStair(room, c, r) !== null) return blocksFarmApi.rotateBlock(h, c, r);
     const face = isStairsId(blockId) ? (facing ?? stairFacingFrom(me, c, r)) : undefined;
-    const res = placeBlock(h.state, room.id, c, r, blockId, h.now(), { standing: h.standingPoints(), from: me, reach: blockReachOf(bonusesOf(h.state.player)) }, undefined, undefined, face);
+    const ctx = { standing: h.standingPoints(), from: me, reach: blockReachOf(bonusesOf(h.state.player)), ...(h.roomBlocks !== undefined ? { roomBlocks: h.roomBlocks } : {}) };
+    const res = placeBlock(h.state, room.id, c, r, blockId, h.now(), ctx, undefined, undefined, face);
     if (!res.ok) return res.problem === 'reach' ? h.walkCloser(me, c, r) : { kind: 'refused', problem: res.problem };
     h.commitBlocks(res.state);
     return { kind: 'placed', room: h.roomById(room.id)!, c, r, gains: [] };
@@ -92,6 +94,9 @@ export const blocksFarmApi = {
   async plantSeed(h: LocalGameAPI, c: number, r: number, seed: SeedId): Promise<BlockResult> {
     const room = h.room();
     const me = h.avatarNow();
+    // W4: a block seed in a room is refused in one-world mode (other seeds unchanged).
+    const notHere = roomBlocksProblem(room.kind, seed, h.roomBlocks);
+    if (notHere) return { kind: 'refused', problem: notHere };
     const res = plantSeed(h.state, room.id, c, r, seed, h.now(), { standing: h.standingPoints(), from: me, reach: blockReachOf(bonusesOf(h.state.player)) });
     if (!res.ok) return res.problem === 'reach' ? h.walkCloser(me, c, r) : { kind: 'refused', problem: res.problem };
     // The farm quest: plant your first seed (any seed counts).

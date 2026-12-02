@@ -5,7 +5,7 @@
 // Lava is a separate list: its top sits a little lower and it glows (realmChunks.ts).
 import { DROP_LIP, levelTone, toneJitter } from '../blocks/heightReads.ts';
 import { stairSteps } from '../blocks/stairGeo.ts';
-import { getCell, inside, R_AIR as AIR, R_GRASS as GRASS, R_LAVA as LAVA, REALM_CHUNK, type RealmGrid, solidIdx } from '@pixel-hotel/shared';
+import { getCell, inside, R_AIR as AIR, R_GRASS as GRASS, R_LAVA as LAVA, R_WATER as WATER, REALM_CHUNK, type RealmGrid, solidIdx } from '@pixel-hotel/shared';
 
 export const CHUNK = REALM_CHUNK;
 /** The lava surface sits this high in its cell (a liquid, below the rim). */
@@ -97,7 +97,8 @@ export function meshChunk(r: RealmGrid, cx: number, cz: number, look: MeshLook):
       for (let x = x0; x < Math.min(x0 + CHUNK, r.w); x++) {
         if (!inside(r, x, y, z)) continue;
         const id = getCell(r, x, y, z);
-        if (id === AIR) continue;
+        // W6: pond water is drawn by pondWater3d.ts (one surface); the faces round it are made like faces to air.
+        if (id === AIR || id === WATER) continue;
         const isLava = id === LAVA;
         const m = isLava ? out.lava : out.solid;
         const col = look.color(id);

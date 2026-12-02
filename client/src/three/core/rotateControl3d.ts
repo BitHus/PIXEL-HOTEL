@@ -16,6 +16,10 @@ export interface YawTarget {
 /** A held button goes from one step to a steady spin after this long (ms); the same as the turn keys (input.ts). */
 const SPIN_AFTER_MS = 350;
 const SVG = 'http://www.w3.org/2000/svg';
+/** The screens where the control folds to the compass (the same query as rotateControl3d.css). */
+const SHORT_QUERY = '(max-height: 500px)';
+/** The open control folds again after this long without a press (ms). */
+const FOLD_AFTER_MS = 4000;
 
 function arrow(dir: -1 | 1): SVGSVGElement {
   const s = document.createElementNS(SVG, 'svg');
@@ -58,12 +62,13 @@ export function setupRotateControl3d(ui: HTMLElement, target: () => YawTarget): 
   compass.append(needle);
 
   let timer = 0;
-  let spinning = false;
+  /** The camera that spins now (REVIEW L2: the one it started on is the one stopped, even when a run began or ended meanwhile). */
+  let spunOn: YawTarget | null = null;
   let held: HTMLButtonElement | null = null;
   const stop = (): void => {
     window.clearTimeout(timer);
-    if (spinning) target().spin(0);
-    spinning = false;
+    spunOn?.spin(0);
+    spunOn = null;
     held = null;
   };
   const hold = (b: HTMLButtonElement, dir: 1 | -1): void => {
@@ -73,21 +78,38 @@ export function setupRotateControl3d(ui: HTMLElement, target: () => YawTarget): 
       b.setPointerCapture?.(e.pointerId);
       stop();
       held = b;
-      target().turn(dir);
+      const t = target();
+      t.turn(dir);
       timer = window.setTimeout(() => {
         if (held !== b) return;
-        spinning = true;
-        target().spin(dir);
+        spunOn = t;
+        t.spin(dir);
       }, SPIN_AFTER_MS);
     });
-    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) b.addEventListener(t, stop);
+    // REVIEW L7: only the held button's own release stops the spin.
+    for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) b.addEventListener(t, () => held === b && stop());
   };
   hold(left, -1);
   hold(right, 1);
   compass.addEventListener('pointerdown', (e) => e.stopPropagation());
-  compass.addEventListener('click', () => target().resetYaw());
-  // The window lost focus mid-hold: nothing keeps spinning.
+  // SHORT SCREENS (REVIEW H1): the control folds to the compass alone; a tap on the folded compass opens the two turn buttons beside it,
+  // a tap on the open compass resets the view and folds it again. It folds by itself after FOLD_AFTER_MS without use.
+  let foldTimer = 0;
+  const short = (): boolean => matchMedia(SHORT_QUERY).matches;
+  const fold = (open: boolean): void => {
+    window.clearTimeout(foldTimer);
+    root.classList.toggle('open', open);
+    if (open) foldTimer = window.setTimeout(() => (held ? fold(true) : fold(false)), FOLD_AFTER_MS);
+  };
+  compass.addEventListener('click', () => {
+    if (short() && !root.classList.contains('open')) return fold(true);
+    target().resetYaw();
+    if (short()) fold(false);
+  });
+  for (const b of [left, right]) b.addEventListener('pointerdown', () => short() && fold(true));
+  // The window lost focus or the page was hidden mid-hold: nothing keeps spinning.
   window.addEventListener('blur', stop);
+  document.addEventListener('visibilitychange', () => document.hidden && stop());
 
   root.append(left, compass, right);
   ui.append(root);

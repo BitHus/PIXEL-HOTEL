@@ -190,12 +190,22 @@ export interface RunBag {
   gems: number;
 }
 
-/** Gems lying on the floor (step BG4), collected by walking within GEM_PICKUP_REACH. Not in the bag until then. */
+/**
+ * Gems lying on the floor (step BG4), collected within GEM_PICKUP_REACH. Not in the bag until then. Since 2 Dec a drop lies as GEM STACKS
+ * (gemStacks: one pile per denomination gem, qty = its value) and piles fly to the player inside DROP_MAGNET_PX after DROP_PICKUP_DELAY_MS
+ * (the OB-8 magnet). The optional fields are absent on older piles (they count as old enough and lying still).
+ */
 export interface GemPickup {
   id: number;
   x: number;
   y: number;
   qty: number;
+  /** r.timeMs when it fell (the pickup delay runs from here). */
+  bornMs?: number;
+  /** True once the magnet pulls it (it keeps flying); vx, vy = its flight velocity (px/s). */
+  fly?: boolean;
+  vx?: number;
+  vy?: number;
 }
 
 export interface RunPlayer {

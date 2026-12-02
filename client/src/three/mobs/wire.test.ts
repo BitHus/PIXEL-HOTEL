@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCKY_CHARACTERS } from '../people/blocky/flag.ts';
-import { BLOCKY_HIP_Y } from '../people/blocky/figure.ts';
+import { BLOCKY, BLOCKY_HIP_Y } from '../people/blocky/figure.ts';
 import { createMob } from './createMob.ts';
 import { BLOCKY_MOBS, livePose, mobKindOf } from './wire.ts';
 
 describe('blocky wiring switches', () => {
-  it('both switches are on (Q13) and the blocky hip height is the cosy one', () => {
+  it('both switches are on (Q13) and the blocky hip height is the chosen figures', () => {
     expect(BLOCKY_CHARACTERS).toBe(true);
     expect(BLOCKY_MOBS).toBe(true);
-    expect(BLOCKY_HIP_Y).toBe(0.47);
+    expect(BLOCKY_HIP_Y).toBe(BLOCKY.hipY);
   });
 
   it('maps every run enemy to a mob kind (crypt and mine)', () => {

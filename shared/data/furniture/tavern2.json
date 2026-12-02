@@ -1,1 +1,3 @@
-[]
+[
+  {"id":"waiting_bench","name":"Waiting bench","category":"shop_furniture","theme":"tavern","placeIn":"shop","appeal":1,"w":96,"d":32,"height":65,"blocks":true,"sittable":true,"surface":false,"onSurface":false,"wall":false,"facings":["down","right","up","left"],"standPoint":{"dx":0,"dy":24},"seats":[{"dx":-32,"dy":-16,"pose":"sit"},{"dx":0,"dy":-16,"pose":"sit"},{"dx":32,"dy":-16,"pose":"sit"}],"baseValue":10,"rank":"common","inCatalog":true,"art":{"boxes":[{"dx":-44,"dy":-6,"w":6,"d":20,"z":0,"h":15,"color":5},{"dx":38,"dy":-6,"w":6,"d":20,"z":0,"h":15,"color":5},{"dx":-48,"dy":-2,"w":96,"d":28,"z":15,"h":3,"color":4},{"dx":-48,"dy":-26,"w":96,"d":4,"z":15,"h":20,"color":5}]},"icon":{"shape":"bench","colors":["oak","walnut"]}}
+]

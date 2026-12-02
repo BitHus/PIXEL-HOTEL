@@ -9,6 +9,9 @@ import {
   BOOK_TABS,
   BOOK_TAB_NAMES,
   PALETTE,
+  REGULARS,
+  regularsMet,
+  regularVisits,
   RANK_NAMES,
   SPLICE_BOOK_HINT,
   bookEntries,
@@ -48,6 +51,9 @@ export interface BookPanel {
   /** Draws the book for this player. `fresh` = just opened: remember what is new now. */
   refresh(player: Player, fresh?: boolean): void;
 }
+
+/** G4 REGULARS: an extra Book view (no rewards, not in the Book percent): the six locals, met or not. */
+type BookView = BookTab | 'regulars';
 
 const TAB_ICONS: Record<BookTab, IconName> = { materials: 'wood', blocks: 'bricks', furniture: 'chair', food: 'food', fish: 'fish', enemies: 'sword', splice: 'hammer' };
 
@@ -98,7 +104,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
   const head = el('div', 'book-head inset');
   const grid = el('div', 'book-grid');
   shell.body.append(head, grid);
-  let tab: BookTab = 'materials';
+  let tab: BookView = 'materials';
   let player: Player | null = null;
   /** The keys that were new when the Book was opened (they keep their mark while it stays open). */
   let fresh = new Set<string>();
@@ -175,9 +181,34 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     return c;
   };
 
+  /** G4: a regular's card: their favourite's icon, name, role, visits and what they love (unmet: only their favourite, as a hint). */
+  const regularCard = (r: (typeof REGULARS)[number], p: Player): HTMLElement => {
+    const visits = regularVisits(p.seen, r.id);
+    const c = el('div', `book-card book-regular${visits > 0 ? '' : ' unseen'}`);
+    c.appendChild(icon(materialIconUrl(r.favourite as MaterialId), visits > 0));
+    const loves = `Loves: ${nameOfItem(r.favourite)}`;
+    if (visits === 0) {
+      c.append(el('div', 'book-name', '???'), el('div', 'book-sub', 'Not met yet'), el('div', 'book-sub', loves));
+      return c;
+    }
+    c.append(el('div', 'book-name', r.name), el('div', 'book-sub', r.role), el('div', 'book-count', `Visits: ${visits}`), el('div', 'book-sub', loves));
+    c.append(el('div', 'book-sub', `Also likes: ${r.tastes.map(nameOfItem).join(', ')}`));
+    return c;
+  };
+
+  const drawRegulars = (p: Player): void => {
+    const line = el('div', 'book-progress');
+    line.append(el('span', 'book-found', `${regularsMet(p.seen)} / ${REGULARS.length} met`));
+    head.replaceChildren(el('div', 'catalog-name', 'Regulars'), line, el('div', 'panel-info', 'Locals who come back for their favourite. Keep it on the menu and they tip a little more.'));
+    grid.replaceChildren(...REGULARS.map((r) => regularCard(r, p)));
+    mark(tab);
+  };
+
   const draw = (): void => {
     const p = player;
     if (!p) return;
+    if (tab === 'regulars') return drawRegulars(p);
+    const shown: BookTab = tab;
     const prog = bookProgress(p.seen, tab, p.splicesFound);
     const total = bookTotal(p.seen, p.splicesFound);
     const line = el('div', 'book-progress');
@@ -192,7 +223,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       const box = el('div', `book-reward ${r.state}`);
       box.append(el('span', 'book-reward-step', `${r.percent}%`));
       if (r.state === 'ready') {
-        const b = textButton(String(r.gems), () => claim(tab, r.percent));
+        const b = textButton(String(r.gems), () => claim(shown, r.percent));
         b.title = `Take ${r.gems} ${moneyWords()}`;
         b.setAttribute('aria-label', b.title);
         b.prepend(pixelIcon('gem'));
@@ -212,7 +243,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
 
   const mark = tabBar(
     shell.tabs,
-    BOOK_TABS.map((t) => [t, TAB_ICONS[t], BOOK_TAB_NAMES[t]] as const),
+    [...BOOK_TABS.map((t) => [t, TAB_ICONS[t], BOOK_TAB_NAMES[t]] as const), ['regulars', 'heart', 'Regulars'] as const],
     (t) => {
       tab = t;
       shell.body.scrollTop = 0;

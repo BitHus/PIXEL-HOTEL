@@ -15,8 +15,11 @@ import type { GameMenu } from '../core/gameMenu3d.ts';
 import type { MoveModes3d } from '../core/inputRouter3d.ts';
 import { MOVE_MODE_LABEL } from '../core/moveMode.ts';
 import { type EffectsLevel, type Particles3d, readEffects, writeEffects } from '../core/particles3d.ts';
+import { nextQualityPref, qualityRowLabel } from '../core/quality3d.ts';
+import { activeQuality } from '../core/qualityStage3d.ts';
 import { setupSaveFile3d } from '../core/saveFile3d.ts';
 import { WORLD_MODE_KEY, type WorldMode } from './oneWorld.ts';
+import { timingsText } from './stepTimings3d.ts';
 
 export interface SettingsRows3dHooks {
   menu: GameMenu;
@@ -42,6 +45,14 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
     h.particles.setLevel(effects);
     writeEffects(effects);
   }, 'Full: steam, drips and dust puffs. Light: fewer of them, easier on slow phones');
+  // 2.9 PHONE QUALITY TIER (core/quality3d.ts): Auto -> High -> Medium -> Low; a device pref, applied at once (sharp edges after a reload).
+  const quality = activeQuality();
+  if (quality) {
+    menu.addSetting(() => qualityRowLabel(quality.pref, quality.tier), () => {
+      quality.setPref(nextQualityPref(quality.pref));
+      if (quality.settings.antialias !== quality.contextAntialias) h.toast('Smooth edges change after a reload.');
+    }, 'Auto picks for this device. High: sharpest, every candle lights the room. Medium: a bit softer, 6 candle lights near you. Low: no shadows, for slow phones');
+  }
   menu.addSetting(() => `Welcome back card: ${h.welcome.off() ? 'off' : 'on'}`, () => h.welcome.setOff(!h.welcome.off()), 'A short note of what happened while you were away (2 hours or more)', 'Controls');
   menu.addSetting(
     () => `World: ${h.worldMode === 'one' ? 'One world (trial)' : 'Worlds panel'}`,
@@ -106,11 +117,14 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
  * frame stats, the save file rows, the WebGL context-loss card and the cave mine debug toggle. Returns the frame stats (the frame loop
  * feeds them).
  */
-export function addMenuExtras3d(menu: GameMenu, renderer: THREE.WebGLRenderer, storage: SaveStorage, halt: () => void): DebugStats3d {
+export function addMenuExtras3d(menu: GameMenu, renderer: THREE.WebGLRenderer, storage: SaveStorage, halt: () => void, toast: Toast): DebugStats3d {
   audio3d.mountSettings(menu.group('Sound'), menu.group('Effects'));
+  menu.addSetting(() => `Ambience: ${audio3d.ambienceOn() ? 'on' : 'off'}`, () => audio3d.setAmbienceOn(!audio3d.ambienceOn()), 'Tavern murmur and hearth, wind, birds and crickets outside', 'Sound');
   audio3d.mountSettings(menu.settings);
   const stats = setupDebugStats3d(renderer, menu);
   setupSaveFile3d(menu, storage, halt);
+  // 2.1 STEP TIMINGS: when each guide step ticked and the first pour (this session, else the last one).
+  menu.addSetting(() => 'Step timings: tap to show', () => toast(timingsText()), 'How long into the session each first-steps step ticked, and the first pour (a debug list, device only)', 'Debug');
   watchContextLoss3d(renderer.domElement);
   // MINE CAVES slice 2: a Debug toggle; the next mine visit is a cave floor while the live flag (MINE_CAVES_ENABLED) stays off.
   if (!MINE_CAVES_ENABLED) menu.addSetting(() => `Start cave mine: ${caveMineDebug() ? 'on' : 'off'}`, () => setCaveMineDebug(!caveMineDebug()), 'Test: the next mine visit is a cave floor', 'Debug');

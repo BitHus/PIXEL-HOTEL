@@ -1,0 +1,428 @@
+[
+  {
+    "id": "coin_bronze",
+    "name": "Bronze coin",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 21,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 50,
+    "rank": "common",
+    "inCatalog": false,
+    "art": {
+      "boxes": [
+        {
+          "dx": -5,
+          "dy": -11,
+          "w": 10,
+          "d": 8,
+          "z": 0,
+          "h": 2,
+          "color": 0
+        },
+        {
+          "dx": -3,
+          "dy": -13,
+          "w": 6,
+          "d": 4,
+          "z": 2,
+          "h": 1,
+          "color": 1
+        }
+      ]
+    },
+    "icon": {
+      "shape": "coin",
+      "colors": [
+        "rust",
+        "clay"
+      ]
+    }
+  },
+  {
+    "id": "coin_silver",
+    "name": "Silver coin",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 21,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 250,
+    "rank": "common",
+    "inCatalog": false,
+    "art": {
+      "boxes": [
+        {
+          "dx": -5,
+          "dy": -11,
+          "w": 10,
+          "d": 8,
+          "z": 0,
+          "h": 2,
+          "color": 21
+        },
+        {
+          "dx": -3,
+          "dy": -13,
+          "w": 6,
+          "d": 4,
+          "z": 2,
+          "h": 1,
+          "color": 20
+        }
+      ]
+    },
+    "icon": {
+      "shape": "coin",
+      "colors": [
+        "silver",
+        "steel"
+      ]
+    }
+  },
+  {
+    "id": "coin_gold",
+    "name": "Gold coin",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 21,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 500,
+    "rank": "rare",
+    "inCatalog": false,
+    "art": {
+      "boxes": [
+        {
+          "dx": -6,
+          "dy": -10,
+          "w": 12,
+          "d": 9,
+          "z": 0,
+          "h": 2,
+          "color": 10
+        },
+        {
+          "dx": -4,
+          "dy": -12,
+          "w": 8,
+          "d": 5,
+          "z": 2,
+          "h": 1,
+          "color": 11
+        }
+      ]
+    },
+    "icon": {
+      "shape": "coin",
+      "colors": [
+        "gold",
+        "butter"
+      ]
+    }
+  },
+  {
+    "id": "coin_bag",
+    "name": "Coin bag",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 31,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 1000,
+    "rank": "rare",
+    "inCatalog": false,
+    "art": {
+      "boxes": [
+        {
+          "dx": -7,
+          "dy": -6,
+          "w": 14,
+          "d": 12,
+          "z": 0,
+          "h": 10,
+          "color": 3
+        },
+        {
+          "dx": -4,
+          "dy": -9,
+          "w": 8,
+          "d": 6,
+          "z": 10,
+          "h": 4,
+          "color": 5
+        },
+        {
+          "dx": -3,
+          "dy": -10,
+          "w": 6,
+          "d": 4,
+          "z": 14,
+          "h": 3,
+          "color": 3
+        }
+      ]
+    },
+    "icon": {
+      "shape": "blob",
+      "colors": [
+        "sand",
+        "gold"
+      ]
+    }
+  },
+  {
+    "id": "gold_ingot",
+    "name": "Gold ingot",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 1,
+    "w": 32,
+    "d": 32,
+    "height": 23,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 2500,
+    "rank": "ultra_rare",
+    "inCatalog": false,
+    "art": {
+      "boxes": [
+        {
+          "dx": -9,
+          "dy": -8,
+          "w": 18,
+          "d": 10,
+          "z": 0,
+          "h": 5,
+          "color": 10
+        },
+        {
+          "dx": -7,
+          "dy": -10,
+          "w": 14,
+          "d": 6,
+          "z": 5,
+          "h": 2,
+          "color": 11
+        }
+      ]
+    },
+    "icon": {
+      "shape": "bar",
+      "colors": [
+        "gold",
+        "butter"
+      ]
+    }
+  },
+  {
+    "id": "gold_stack",
+    "name": "Gold stack",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 1,
+    "w": 32,
+    "d": 32,
+    "height": 40,
+    "blocks": true,
+    "sittable": false,
+    "surface": false,
+    "onSurface": false,
+    "wall": false,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 10000,
+    "rank": "ultra_rare",
+    "inCatalog": false,
+    "art": {
+      "boxes": [
+        {
+          "dx": -13,
+          "dy": -4,
+          "w": 26,
+          "d": 24,
+          "z": 0,
+          "h": 6,
+          "color": 10
+        },
+        {
+          "dx": -10,
+          "dy": -7,
+          "w": 20,
+          "d": 18,
+          "z": 6,
+          "h": 6,
+          "color": 10
+        },
+        {
+          "dx": -7,
+          "dy": -10,
+          "w": 14,
+          "d": 12,
+          "z": 12,
+          "h": 6,
+          "color": 11
+        }
+      ]
+    },
+    "icon": {
+      "shape": "bar",
+      "colors": [
+        "orange",
+        "gold",
+        "butter"
+      ]
+    }
+  },
+  {
+    "id": "vault_chest",
+    "name": "Vault chest",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 2,
+    "w": 32,
+    "d": 32,
+    "height": 52,
+    "blocks": true,
+    "sittable": false,
+    "surface": false,
+    "onSurface": false,
+    "wall": false,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 50000,
+    "rank": "legendary",
+    "inCatalog": false,
+    "art": {
+      "boxes": [
+        {
+          "dx": -14,
+          "dy": -2,
+          "w": 28,
+          "d": 26,
+          "z": 0,
+          "h": 16,
+          "color": 5
+        },
+        {
+          "dx": -14,
+          "dy": -2,
+          "w": 28,
+          "d": 26,
+          "z": 16,
+          "h": 6,
+          "color": 22
+        },
+        {
+          "dx": -12,
+          "dy": -4,
+          "w": 24,
+          "d": 22,
+          "z": 22,
+          "h": 4,
+          "color": 10
+        }
+      ]
+    },
+    "icon": {
+      "shape": "box",
+      "colors": [
+        "walnut",
+        "slate",
+        "gold"
+      ]
+    }
+  }
+]

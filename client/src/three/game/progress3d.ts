@@ -2,6 +2,7 @@
 // game/hotbarBag.ts, game/tavernLife.ts): Workshop (crafting, blacksmith, forge), Book + rewards, Quests + the quest card (hintBox),
 // Skills, Packs (the catalog's Packs tab), the first-steps guide card with replay, and level / xp / gems + the level-up toast in the HUD.
 // No rules here: the guide steps tick from API events and a light poll of what the API shows (as game/guideWorld.ts does in 2D).
+import { recordFirstPour, recordGuideSteps } from './stepTimings3d.ts';
 import '../../ui/quests.css';
 import '../../ui/skills.css';
 import '../../ui/guide.css';
@@ -393,6 +394,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     const before = v2;
     if (next === before && gems === 0) return;
     v2 = next;
+    recordGuideSteps(before.done, next.done); // 2.1 step timings
     if (v2Picked && (!next.active || next.done.includes(v2Picked) || next.skipped.includes(v2Picked))) v2Picked = null;
     v2Save();
     v2Card.update(v2, v2Picked);
@@ -427,6 +429,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   });
   api.onTavern((e) => {
     // The first served drink is the thirsty traveller until a traveller walks the realm (bonus inside step 5); every served guest is 'guest_served'.
+    if (e.t === 'poured') recordFirstPour(); // 2.1
     if (e.t === 'served') {
       v2Event('traveller_served');
       v2Event('guest_served');

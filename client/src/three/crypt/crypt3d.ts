@@ -24,6 +24,7 @@ import { createRunSteer } from '../core/runSteer.ts';
 import type { Stage } from '../core/stage.ts';
 import { hex } from '../kit.ts';
 import { RIM_COOL, RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
+import { floatAbove } from '../people/blocky/heights.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { createCryptHud3d } from './cryptHud3d.ts';
 import { createFightButtons3d } from './fightButtons3d.ts';
@@ -32,7 +33,7 @@ import { buildDrop } from './cryptModels.ts';
 import { CryptMap3d } from './cryptMap3d.ts';
 import { CryptMobs3d } from './cryptMobs3d.ts';
 import { HIT_STOP_S, playSwing, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
-import { approachPoint, RenderClock, TickTrail, TickTrails } from './tickTrail.ts';
+import { chestApproach, RenderClock, TickTrail, TickTrails } from './tickTrail.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 
 const U = DUNGEON_BLOCK;
@@ -254,6 +255,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     return () => screenOf(p);
   }
 
+  /** The last gem clink (performance.now ms); a stack's pieces clink at most once per GEM_SFX_GAP_MS. */
+  const GEM_SFX_GAP_MS = 60;
+  let gemSfxAt = -Infinity;
   function effects(r: DungeonRun): void {
     for (const e of r.events) {
       switch (e.t) {
@@ -326,6 +330,15 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         case 'boss_banked':
           toast('The Bone King falls! Your bag is safe.');
           break;
+        case 'gem_pickup': {
+          // EC14: a gem stack fires one event per piece: one clink per GEM_SFX_GAP_MS.
+          const now = performance.now();
+          if (now - gemSfxAt >= GEM_SFX_GAP_MS) {
+            h.sfx?.('coins');
+            gemSfxAt = now;
+          }
+          break;
+        }
         case 'died':
           flashScreen(h.ui, 400, 'hurt');
           shake = 0.3;
@@ -474,7 +487,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           const c = r.chests.find((x) => x.id === press!.id);
           // RUN 3D-4 #10: walk to the near side of the chest (inside the rule's open reach), not onto it.
           if (c) {
-            const to = approachPoint(r.player, c, CHEST_OPEN_REACH - 4);
+            const to = chestApproach(r.player, c, CHEST_OPEN_REACH);
             input({ t: 'click_point', x: to.x, y: to.y });
           }
         }
@@ -585,7 +598,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         rig.camera.position.x += Math.sin(t * 70) * a;
         rig.camera.position.z += Math.cos(t * 83) * a;
       }
-      h.popups.update(rig.toScreen(new THREE.Vector3(ax, 2.2, az)));
+      h.popups.update(rig.toScreen(new THREE.Vector3(ax, floatAbove(me.c.headTopY()), az))); // DOLL HEIGHTS
       hud.update(dt);
       h.stage.renderer.render(scene, rig.camera);
     },

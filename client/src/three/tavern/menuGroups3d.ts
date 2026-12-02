@@ -30,10 +30,11 @@ export function groupMenu(panel: HTMLElement): void {
   const board = panel.querySelector<HTMLElement>('.craving-board');
   const craves = fold(panel, 'craving-fold', 'Cravings this week');
   if (board && board.parentElement !== craves) craves.append(board);
-  // Order: variety line, renown row, fun fold, cravings fold, then the list.
+  // Order: variety line, renown row, regulars fold (G4), fun fold, cravings fold, then the list.
   const wanted: (Element | null)[] = [
     panel.querySelector('.menu-variety'),
     panel.querySelector('.renown-row'),
+    panel.querySelector('details.regulars-fold'),
     hasFun ? fun : null,
     board ? craves : null,
   ];

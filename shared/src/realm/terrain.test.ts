@@ -3,6 +3,8 @@ import { REALM_GROUND_Y, REALM_H, REALM_HILL_MAX, REALM_MAX, REALM_START_SIZE } 
 import { decodeRealm, newRealmTerrain } from './codec.ts';
 import { getCell, inside, R_AIR, R_BEDROCK, R_DIRT, R_GRASS, R_LAVA, R_STONE, realmWindow } from './grid.ts';
 import { baseCell, findSpawn, makeBaseChunk, nearLava } from './terrain.ts';
+import { inPlot } from './plots.ts';
+import { pondOf } from './pond.ts';
 import { standable } from './walk.ts';
 
 /** FNV-1a over every base cell of the full footprint (pins the gen 1 generator). */
@@ -25,7 +27,7 @@ describe('realm terrain gen 1', () => {
     expect(makeBaseChunk(1, 7, 1, 2)).toEqual(makeBaseChunk(1, 7, 1, 2));
     expect(terrainHash(7)).not.toBe(terrainHash(8));
   });
-  it('baseCell is deterministic in every window size: a bigger window shows the same land plus more', () => {
+  it('baseCell is deterministic in every window size: a bigger window shows the same land plus more (the W6 pond plot aside: pond.test.ts)', () => {
     const seed = 4242;
     const sizes = [REALM_START_SIZE, 32, 40, 48, REALM_MAX];
     const grids = sizes.map((size) => decodeRealm({ ...newRealmTerrain(seed, size) }));
@@ -33,7 +35,7 @@ describe('realm terrain gen 1', () => {
       for (let y = 0; y < REALM_H; y++)
         for (let z = 0; z < REALM_MAX; z++)
           for (let x = 0; x < REALM_MAX; x++) {
-            if (!inside(g, x, y, z)) continue;
+            if (!inside(g, x, y, z) || inPlot(pondOf(g), x, z)) continue;
             expect(getCell(g, x, y, z)).toBe(baseCell(1, seed, x, y, z));
           }
     // A cell inside the smallest window reads the same in every grid.

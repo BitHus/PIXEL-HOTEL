@@ -145,3 +145,41 @@ describe('drops (OB-8)', () => {
     ]);
   });
 });
+
+describe('gem stacks and the one magnet radius (owner 2 Dec)', () => {
+  it('a gem amount spawns as denomination gems that add up to it', () => {
+    const { drops } = spawnDrops({ x: 0, y: 0 }, [{ item: 'gem', qty: 120 }, { item: 'stone', qty: 2 }], 1);
+    expect(drops.filter((d) => d.item === 'gem').map((d) => d.qty)).toEqual([100, 5, 5, 5, 5]);
+    expect(drops.filter((d) => d.item === 'stone').map((d) => d.qty)).toEqual([2]);
+  });
+
+  it('every kind of drop pulls from the same radius', () => {
+    const base: Drop = { id: 1, item: 'stone', qty: 1, rank: 'common', x: 0, y: 0, vx: 0, vy: 0, ageMs: DROP_PICKUP_DELAY_MS, state: 'rest' };
+    for (const item of ['stone', 'gem', 'gold', 'iron_ore']) {
+      expect(inMagnet({ ...base, item }, { x: DROP_MAGNET_PX - 1, y: 0 })).toBe(true);
+      expect(inMagnet({ ...base, item }, { x: DROP_MAGNET_PX + 1, y: 0 })).toBe(false);
+    }
+  });
+
+  it('the flight starts slow, speeds up, and lands at about the same time at 30 and 144 steps a second', () => {
+    const fly = (dtMs: number): { ms: number; speeds: number[] } => {
+      let d: Drop = { id: 1, item: 'gem', qty: 1, rank: 'common', x: DROP_MAGNET_PX - 2, y: 0, vx: 0, vy: 0, ageMs: DROP_PICKUP_DELAY_MS, state: 'rest' };
+      const speeds: number[] = [];
+      let ms = 0;
+      while (Math.hypot(d.x, d.y) > 0.01 && ms < 5000) {
+        d = magnetStep(d, { x: 0, y: 0 }, dtMs);
+        speeds.push(Math.hypot(d.vx, d.vy));
+        ms += dtMs;
+      }
+      return { ms, speeds };
+    };
+    const slow = fly(1000 / 30);
+    const fast = fly(1000 / 144);
+    expect(slow.ms).toBeLessThan(600);
+    expect(Math.abs(slow.ms - fast.ms)).toBeLessThan(80);
+    // Accelerating: each speed at least the one before, until the landing step.
+    const sp = fast.speeds.slice(0, -1);
+    for (let i = 1; i < sp.length; i++) expect(sp[i]!).toBeGreaterThanOrEqual(sp[i - 1]! - 1e-9);
+    expect(sp[0]!).toBeLessThan(sp.at(-1)!);
+  });
+});

@@ -19,6 +19,7 @@ import {
   DROP_SCATTER_MIN_PX,
   DROP_TOUCH_PX,
 } from './config.ts';
+import { gemStacks } from './gemStacks.ts';
 import { rankOf } from './ranks.ts';
 import type { Point, Rank } from './types.ts';
 
@@ -103,7 +104,8 @@ export function nextDropId(drops: readonly Drop[], base = 0): number {
  * (DROP_CAP_PER_ROOM minus what lies there); the rest comes back in `overflow` for the caller to put in the bag at once.
  */
 export function spawnDrops(at: Point, items: readonly DropItem[], firstId: number, room = DROP_CAP_PER_ROOM): { drops: Drop[]; overflow: DropItem[] } {
-  const real = items.filter((l) => l.qty >= 1);
+  // GEM STACKS (owner 2 Dec): a gem amount lies as denomination gems (gemStacks), each piece paying its own value on pickup.
+  const real = items.filter((l) => l.qty >= 1).flatMap((l) => (l.item === 'gem' ? gemStacks(l.qty).map((p) => ({ ...l, qty: p.value })) : [l]));
   const n = Math.min(real.length, Math.max(0, room));
   const drops: Drop[] = [];
   for (let i = 0; i < n; i++) {
@@ -119,7 +121,12 @@ export function spawnDrops(at: Point, items: readonly DropItem[], firstId: numbe
 export function inMagnet(d: Drop, avatar: Point, minPx = 0): boolean {
   if (d.full || d.state === 'pop' || d.ageMs < DROP_PICKUP_DELAY_MS) return false;
   if (d.state === 'magnet') return true;
-  return Math.hypot(avatar.x - d.x, avatar.y - d.y) <= Math.max(minPx, fastMagnet(d.item) ? DROP_MAGNET_FAST_PX : DROP_MAGNET_PX);
+  return Math.hypot(avatar.x - d.x, avatar.y - d.y) <= Math.max(minPx, magnetRadiusOf(d.item));
+}
+
+/** The pull radius of a ground thing (px). One radius for everything since 2 Dec (DROP_MAGNET_PX; gold and gems the same). */
+export function magnetRadiusOf(item: string): number {
+  return fastMagnet(item) ? DROP_MAGNET_FAST_PX : DROP_MAGNET_PX;
 }
 
 /**
@@ -131,9 +138,11 @@ export function magnetStep(d: Drop, avatar: Point, dtMs: number): Drop {
   const dx = avatar.x - d.x;
   const dy = avatar.y - d.y;
   const dist = Math.hypot(dx, dy);
-  const was = Math.hypot(d.vx, d.vy);
-  const speed = Math.min(DROP_MAGNET_MAX_SPEED, d.state === 'magnet' ? Math.max(DROP_MAGNET_SPEED, was) + DROP_MAGNET_ACCEL * dt : DROP_MAGNET_SPEED);
-  const move = speed * dt;
+  // 2 Dec: vx, vy hold the speed ALONG the line only (not the sideways curve part), and the step uses the mean of the speed before and
+  // after it (exact for a steady acceleration), so the flight takes the same time at 30, 60 or 144 steps a second.
+  const prev = d.state === 'magnet' ? Math.max(DROP_MAGNET_SPEED, Math.hypot(d.vx, d.vy)) : DROP_MAGNET_SPEED;
+  const speed = Math.min(DROP_MAGNET_MAX_SPEED, prev + DROP_MAGNET_ACCEL * dt);
+  const move = ((prev + speed) / 2) * dt;
   if (dist <= move || dist === 0) return { ...d, x: avatar.x, y: avatar.y, vx: 0, vy: 0, state: 'magnet', ageMs: d.ageMs + dtMs };
   const ux = dx / dist;
   const uy = dy / dist;
@@ -141,7 +150,7 @@ export function magnetStep(d: Drop, avatar: Point, dtMs: number): Drop {
   // The sideways part turns the path; the step along the line to the avatar keeps its full length, so it always arrives.
   const sx = -uy * side;
   const sy = ux * side;
-  return { ...d, x: d.x + (ux + sx) * move, y: d.y + (uy + sy) * move, vx: (ux + sx) * speed, vy: (uy + sy) * speed, state: 'magnet', ageMs: d.ageMs + dtMs };
+  return { ...d, x: d.x + (ux + sx) * move, y: d.y + (uy + sy) * move, vx: ux * speed, vy: uy * speed, state: 'magnet', ageMs: d.ageMs + dtMs };
 }
 
 /**

@@ -8,6 +8,9 @@ import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { U } from '../kit.ts';
 import { disposeOwn } from '../core/disposeTree.ts';
+import { itemColor } from '../core/itemColor.ts';
+import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
+import { GemLayer } from '../fx/gems3d.ts';
 import { dropModel } from '../mine/mineMobs3d.ts';
 
 /** The glow ring colour by rank (common has none); legendary cycles the rainbow in update(). */
@@ -21,6 +24,8 @@ interface View {
   root: THREE.Group;
   glow: THREE.Mesh | null;
   rank: Rank;
+  /** The pop colour on arrival. */
+  color: string;
   x: number;
   z: number;
   /** Flying into the avatar after pickup: 0..1, or -1 while on the ground. */
@@ -56,6 +61,8 @@ export function setupRoomDrops3d(h: RoomDrops3dHooks) {
   const group = new THREE.Group();
   group.name = 'roomDrops';
   h.parent.add(group);
+  /** The collect pop (instanced, pooled particles; fx/gems3d.ts). */
+  const fx = new GemLayer(group, 48);
   const views = new Map<number, View>();
   let drops: RoomDrop[] = [];
   let roomId: number | null = null;
@@ -108,6 +115,9 @@ export function setupRoomDrops3d(h: RoomDrops3dHooks) {
         step();
       }
       const here = new Set<number>();
+      const me = h.avatar();
+      const k = followK(dt);
+      fx.begin();
       for (const d of drops) {
         here.add(d.id);
         let v = views.get(d.id);
@@ -116,19 +126,19 @@ export function setupRoomDrops3d(h: RoomDrops3dHooks) {
           const glow = glowRing(d.rank);
           if (glow) root.add(glow);
           root.scale.setScalar(SCALE);
-          v = { root, glow, rank: d.rank, x: d.x / U, z: d.y / U, fly: -1 };
+          v = { root, glow, rank: d.rank, color: itemColor(d.item), x: d.x / U, z: d.y / U, fly: -1 };
           views.set(d.id, v);
           group.add(root);
         }
         if (v.fly >= 0) continue;
-        v.x += (d.x / U - v.x) * Math.min(1, dt * 18);
-        v.z += (d.y / U - v.z) * Math.min(1, dt * 18);
+        v.x += (d.x / U - v.x) * k;
+        v.z += (d.y / U - v.z) * k;
         const bob = d.state === 'rest' ? Math.sin(t * 3 + d.id) * 0.04 : 0;
-        v.root.position.set(v.x, popHeight(d) / U + bob, v.z);
+        const arc = d.state === 'magnet' ? magnetLift(Math.hypot(d.x - me.x * U, d.y - me.z * U)) : 0;
+        v.root.position.set(v.x, popHeight(d) / U + bob + arc, v.z);
         const chunk = v.root.getObjectByName('chunk');
         if (chunk) chunk.rotation.y = t * 2 + d.id;
       }
-      const me = h.avatar();
       for (const [id, v] of views) {
         if (v.glow) {
           const m = v.glow.material as THREE.MeshBasicMaterial;
@@ -138,14 +148,17 @@ export function setupRoomDrops3d(h: RoomDrops3dHooks) {
         }
         if (here.has(id) && v.fly < 0) continue;
         if (v.fly < 0) v.fly = 0;
-        v.fly += dt / 0.25;
-        v.root.position.set(v.x + (me.x - v.x) * v.fly, 0.2 + Math.sin(v.fly * Math.PI) * 0.6 + v.fly * 0.8, v.z + (me.z - v.z) * v.fly);
-        v.root.scale.setScalar(SCALE * Math.max(0.01, 1 - v.fly * 0.7));
+        v.fly += dt / FLY_IN_S;
+        const c = flyCurve(v.fly);
+        v.root.position.set(v.x + (me.x - v.x) * c.p, 0.9 * c.p + c.lift, v.z + (me.z - v.z) * c.p);
+        v.root.scale.setScalar(SCALE * Math.max(0.01, c.scale));
         if (v.fly >= 1) {
+          fx.pop(me.x, 0.9, me.z, v.color);
           disposeOwn(v.root);
           views.delete(id);
         }
       }
+      fx.end(dt);
     },
     /** A room opened: forget the old room's drops at once and step the new one. */
     roomOpened(): void {

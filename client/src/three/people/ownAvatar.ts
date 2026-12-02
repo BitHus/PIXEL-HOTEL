@@ -7,6 +7,7 @@ import { Character } from '../character.ts';
 import { box, U } from '../kit.ts';
 import { itemModel } from '../room/itemModel.ts';
 import { lookOf } from './look3d.ts';
+import { trayAt } from './blocky/proportions.ts';
 
 /** How long the ring of a no-walk tap shows (ms). */
 const MARK_MS = 450;
@@ -29,7 +30,7 @@ export class OwnAvatar3d {
     this.c = new Character(lookOf(look, true), at, HOTEL_WALK_SPEED, 0);
     scene.add(this.c.root);
     // Held in both hands in front of the chest (Character.carry puts the arms there).
-    this.tray.position.set(0, 0.86, 0.4);
+    this.tray.position.set(0, trayAt().y, trayAt().z);
     this.tray.visible = false;
     box(this.tray, 0.62, 0.04, 0.42, 'walnut', 0, 0, 0, 0.02);
     this.c.root.add(this.tray);

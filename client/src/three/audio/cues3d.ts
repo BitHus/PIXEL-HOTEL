@@ -1,0 +1,153 @@
+// PURE (cues3d.test.ts): the LIVING TAVERN sound cues, built as tone and noise parts (audio/sound.ts SoundPart) that audio3d.ts plays.
+// All synthesised (no files). `at` = start offset in seconds (noise parts have no delay of their own; audio3d schedules them).
+// Random variation comes in as rng (0..1) so every cue is testable. Gains are small: the master volume does the rest.
+import type { SoundPart } from '../../audio/sound.ts';
+
+export type CuePart = SoundPart & { at?: number };
+export type Rng = () => number;
+
+const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
+
+/** POUR GURGLE pitch: fill 0..1 (pourControl's glug pitch = fill / top of the perfect window) maps to 170 Hz .. 520 Hz, rising (an octave and a half). */
+export function gurgleHz(fill: number): number {
+  return 170 * 2 ** (1.6 * clamp01(fill));
+}
+
+/** One glug of the tap while the mug fills: a bubbly sine that bends up, a wet hiss that brightens with the fill. */
+export function pourGurgle(fill: number, rng: Rng): CuePart[] {
+  const hz = gurgleHz(fill) * (0.96 + rng() * 0.08);
+  return [
+    { t: 'tone', wave: 'sine', f0: hz, f1: hz * 1.3, s: 0.08, g: 0.06 },
+    { t: 'tone', wave: 'sine', f0: hz * 1.5, f1: hz * 1.8, s: 0.05, g: 0.025, delay: 0.035 },
+    { t: 'hiss', s: 0.09, g: 0.03, filter: 'bandpass', freq: 900 + 900 * clamp01(fill) },
+  ];
+}
+
+/** A mug set on the table: a wooden thunk and two glassy notes. */
+export function mugClink(rng: Rng): CuePart[] {
+  const v = 0.97 + rng() * 0.06;
+  return [
+    { t: 'tone', wave: 'sine', f0: 190, f1: 110, s: 0.08, g: 0.09 },
+    { t: 'tone', wave: 'triangle', f0: 2093 * v, f1: 2093 * v, s: 0.09, g: 0.055, delay: 0.04 },
+    { t: 'tone', wave: 'triangle', f0: 2794 * v, f1: 2794 * v, s: 0.16, g: 0.035, delay: 0.085 },
+  ];
+}
+
+/** The register on payment: a soft short "ka" (drawer click) and a bell "ching". */
+export function kaChing(): CuePart[] {
+  return [
+    { t: 'hiss', s: 0.04, g: 0.07, filter: 'bandpass', freq: 2600 },
+    { t: 'tone', wave: 'square', f0: 330, f1: 260, s: 0.04, g: 0.03 },
+    { t: 'tone', wave: 'triangle', f0: 1568, f1: 1568, s: 0.35, g: 0.06, delay: 0.07 },
+    { t: 'tone', wave: 'sine', f0: 2349, f1: 2349, s: 0.3, g: 0.035, delay: 0.07 },
+  ];
+}
+
+/** Guests cheer (On the house, a perfect pour): a short crowd "hey!" (noise vowels) and rising voiced tones. `size` 1..3 = how many voices. */
+export function cheer(size: number, rng: Rng): CuePart[] {
+  const n = Math.max(1, Math.min(3, Math.round(size)));
+  const parts: CuePart[] = [{ t: 'hiss', s: 0.35, g: 0.045, filter: 'bandpass', freq: 900 }];
+  for (let i = 0; i < n; i++) {
+    const hz = 210 + rng() * 140;
+    const d = i * 0.05 + rng() * 0.04;
+    parts.push({ t: 'tone', wave: 'sawtooth', f0: hz, f1: hz * 1.35, s: 0.28, g: 0.018, delay: d });
+  }
+  return parts;
+}
+
+/** A soft guest laugh: three falling "ha" pulses. */
+export function laugh(rng: Rng): CuePart[] {
+  const hz = 240 + rng() * 120;
+  return [0, 1, 2].map((i) => ({ t: 'tone' as const, wave: 'triangle' as const, f0: hz * (1 - i * 0.06), f1: hz * (0.9 - i * 0.06), s: 0.09, g: 0.03, delay: i * 0.13 }));
+}
+
+/** The tavern-night bell: a struck bell (inharmonic partials, long ring), rung `strikes` times. */
+export function nightBell(strikes: number): CuePart[] {
+  const parts: CuePart[] = [];
+  for (let i = 0; i < strikes; i++) {
+    const d = i * 0.55;
+    parts.push(
+      { t: 'tone', wave: 'sine', f0: 523, f1: 523, s: 1.6, g: 0.07, delay: d },
+      { t: 'tone', wave: 'sine', f0: 523 * 2.76, f1: 523 * 2.76, s: 0.9, g: 0.025, delay: d },
+      { t: 'tone', wave: 'sine', f0: 523 * 5.4, f1: 523 * 5.4, s: 0.4, g: 0.012, delay: d },
+    );
+  }
+  return parts;
+}
+
+/** One fire crackle at the hearth: one to three tiny high noise pops, sometimes a low wood "thup". */
+export function fireCrackle(rng: Rng): CuePart[] {
+  const parts: CuePart[] = [];
+  const pops = 1 + Math.floor(rng() * 3);
+  for (let i = 0; i < pops; i++) parts.push({ t: 'hiss', s: 0.02 + rng() * 0.03, g: 0.03 + rng() * 0.03, filter: 'highpass', freq: 2500 + rng() * 2500, at: i * (0.03 + rng() * 0.06) });
+  if (rng() < 0.25) parts.push({ t: 'hiss', s: 0.12, g: 0.03, filter: 'lowpass', freq: 300 });
+  return parts;
+}
+
+/** A swell of table talk (on top of the murmur bed): louder with more guests (crowd 0..1). */
+export function chatter(crowd: number, rng: Rng): CuePart[] {
+  const c = clamp01(crowd);
+  return [{ t: 'hiss', s: 0.8 + rng() * 0.8, g: 0.02 + 0.03 * c, filter: 'bandpass', freq: 500 + rng() * 300 }];
+}
+
+/** UI: a soft tick for a button. */
+export function uiTick(): CuePart[] {
+  return [{ t: 'tone', wave: 'triangle', f0: 1200, f1: 900, s: 0.03, g: 0.05 }];
+}
+
+/** UI: a panel opens (rising air) or closes (falling air). */
+export function whoosh(open: boolean): CuePart[] {
+  return [
+    { t: 'hiss', s: 0.12, g: 0.035, filter: 'bandpass', freq: open ? 1800 : 1100 },
+    { t: 'tone', wave: 'triangle', f0: open ? 520 : 760, f1: open ? 780 : 460, s: 0.08, g: 0.04 },
+  ];
+}
+
+/** A toast: good = a light two-note chime, info = one soft note. */
+export function toastChime(tone: 'good' | 'info'): CuePart[] {
+  if (tone === 'info') return [{ t: 'tone', wave: 'sine', f0: 988, f1: 988, s: 0.18, g: 0.035 }];
+  return [
+    { t: 'tone', wave: 'sine', f0: 1319, f1: 1319, s: 0.14, g: 0.04 },
+    { t: 'tone', wave: 'sine', f0: 1760, f1: 1760, s: 0.24, g: 0.035, delay: 0.08 },
+  ];
+}
+
+/** A rank-up or level-up: a short four-note fanfare with a held top note. */
+export function fanfare(): CuePart[] {
+  const notes = [523, 659, 784, 1047];
+  const parts: CuePart[] = notes.map((hz, i) => ({ t: 'tone' as const, wave: 'square' as const, f0: hz, f1: hz, s: i === 3 ? 0.45 : 0.1, g: 0.03, delay: i * 0.09 }));
+  parts.push({ t: 'tone', wave: 'triangle', f0: 1047, f1: 1047, s: 0.5, g: 0.05, delay: 0.27 });
+  return parts;
+}
+
+/** A refused action: a low, short two-step buzz (soft, never harsh). */
+export function errorBuzz(): CuePart[] {
+  return [
+    { t: 'tone', wave: 'square', f0: 196, f1: 185, s: 0.07, g: 0.035 },
+    { t: 'tone', wave: 'square', f0: 165, f1: 150, s: 0.1, g: 0.035, delay: 0.08 },
+  ];
+}
+
+/** Outdoors: a wind gust (low noise that fades). `strength` 0..1. */
+export function windGust(strength: number, rng: Rng): CuePart[] {
+  const s = clamp01(strength);
+  return [{ t: 'hiss', s: 1.6 + rng() * 1.4, g: 0.025 + 0.03 * s, filter: 'lowpass', freq: 260 + rng() * 260 }];
+}
+
+/** Outdoors by day: one bird, two to four quick chirps that slide. */
+export function birdChirp(rng: Rng): CuePart[] {
+  const base = 2200 + rng() * 1400;
+  const n = 2 + Math.floor(rng() * 3);
+  const parts: CuePart[] = [];
+  for (let i = 0; i < n; i++) {
+    const hz = base * (0.92 + rng() * 0.16);
+    parts.push({ t: 'tone', wave: 'sine', f0: hz, f1: hz * (rng() < 0.5 ? 1.25 : 0.8), s: 0.06, g: 0.025, delay: i * (0.08 + rng() * 0.05) });
+  }
+  return parts;
+}
+
+/** Outdoors by night: a cricket, a burst of three very short high pulses. */
+export function cricket(rng: Rng): CuePart[] {
+  const hz = 4200 + rng() * 600;
+  return [0, 1, 2].map((i) => ({ t: 'tone' as const, wave: 'triangle' as const, f0: hz, f1: hz, s: 0.025, g: 0.012, delay: i * 0.045 }));
+}

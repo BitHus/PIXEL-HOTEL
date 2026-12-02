@@ -18,6 +18,7 @@ import type { CommissionBoard, CommissionRefusal } from './commissions.ts';
 import type { WeekCravings } from './cravings.ts';
 import type { AwaySummary } from './awaySummary.ts';
 import type { ClawAim, ClawOutcome, ClawRefusal, ClawView } from './claw.ts';
+import type { GoldExchangeView } from './goldFurni.ts';
 import type { DropProblem, RoomDrop } from './roomDrops.ts';
 import type { ActiveEmote } from './emotes.ts';
 import type { UseResult } from './itemUse.ts';
@@ -543,6 +544,15 @@ export interface GameAPI extends RealmGameAPI {
   stepRoomDrops(): Promise<RoomDropsView>;
   /** Drops qty of a bag material at your feet (it leaves the bag at once; you can take it back after DROP_OWNER_DELAY_MS). */
   dropItem(id: MaterialId, qty: number): Promise<DropItemReply>;
+  // ---------- GOLD AS FURNITURE (owner 2 Dec, goldFurni.ts; off behind GOLD_FURNI_ENABLED) ----------
+  /** What the Exchange panel shows: wallet gold, the ladder, pieces in the bag, what the gold can mint; enabled false = hide it. */
+  goldExchange(): Promise<GoldExchangeView>;
+  /** Mints qty pieces of a gold piece type from wallet gold (ledger 'exchange'). Null = off, unknown piece, bad qty or short gold. */
+  mintGold(typeId: string, qty: number): Promise<GoldExchangeView | null>;
+  /** Melts qty pieces in the BAG back into wallet gold (ledger 'exchange'). Null = off, unknown piece, bad qty or too few in the bag. */
+  meltGold(typeId: string, qty: number): Promise<GoldExchangeView | null>;
+  /** Debug only (Settings > Debug; local saves): turns the exchange on for this session and grants that much test gold (ledger 'debug'). */
+  debugGoldFurni?(gold: number): Promise<GoldExchangeView>;
   // ---------- Step BG8: packs bought with gems ----------
   /** Opens a pack for gems. Null = unknown pack or not enough gems (nothing changes). */
   openPack(packId: string): Promise<PackOpenResult | null>;

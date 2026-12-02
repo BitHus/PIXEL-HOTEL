@@ -182,7 +182,8 @@ export function castSpots(grid: NavGrid): Point[] {
     for (let c = 0; c < grid.cols; c++) {
       if (!isCellFree(grid, c, r)) continue;
       const p = cellCenter(grid, c, r);
-      if (isPierCell(c, r) || distToWater(p) <= CAST_REACH_PX) out.push(p);
+      // 1.9b: a shore cell whose centre is already watery (terrain >= 1.5) is no spot: the avatar would stand in the pond.
+      if (isPierCell(c, r) || (distToWater(p) <= CAST_REACH_PX && !isWater(p))) out.push(p);
     }
   }
   return out;

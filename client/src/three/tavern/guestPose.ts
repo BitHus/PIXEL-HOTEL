@@ -27,7 +27,7 @@ export function wantedItem(g: Guest): MaterialId | null {
 }
 
 /** How high each seat's top is in the 3D models (world units); other seats use the avatar's default. */
-const SEAT_HEIGHT: Readonly<Record<string, number>> = { chair: 0.52, bar_stool: 0.68, hearth_stool: 0.52, plank_stool: 0.48 };
+const SEAT_HEIGHT: Readonly<Record<string, number>> = { chair: 0.52, bar_stool: 0.68, hearth_stool: 0.52, plank_stool: 0.48, waiting_bench: 0.52 };
 export function seatHeight(typeId: string | undefined): number | undefined {
   return typeId ? SEAT_HEIGHT[typeId] : undefined;
 }

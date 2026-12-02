@@ -56,6 +56,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
     // ONE WORLD trial (owner Q88): the tavern's back door opens the realm (flag: ?world=one or Settings > Debug).
     opensRealm: (kind, doorId) => doorOpensRealm(h.worldMode, kind, doorId),
     enterRealm: h.enterRealm,
+    oneWorld: h.worldMode === 'one',
     opened: async (state, next) => {
       paint.setRoom(state.room);
       blocks.setRoom(state.room);

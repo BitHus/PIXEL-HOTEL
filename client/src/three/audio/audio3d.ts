@@ -11,17 +11,40 @@ import { Sound } from '../../audio/sound.ts';
 import { findEffectsOn, setFindEffects, setFindSound } from '../../ui/findMoment.ts';
 import { blockMaterial, blockVoice, HOLD_GAP_MS, variation, type BlockMaterial, type BlockSound } from './blockVoice.ts';
 import { blockSfx,fishSfx, musicFor3d, SFX3D, STEP_EVERY_S, tavernSfx, type Sfx3d } from './audioMap3d.ts';
+import { AmbienceClock, ambienceScene, type AmbientCue } from './ambience3d.ts';
+import { birdChirp, cheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, kaChing, laugh, mugClink, nightBell, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
+import { footstep, placeSurface, type Surface } from './surfaces3d.ts';
+import { toastCue, watchToasts } from './uiCues3d.ts';
+import { cueMs, VoiceLimiter, type StartOpts } from './voiceLimiter.ts';
+
+/** Device key of the Settings > Sound 'Ambience' toggle ('0' = off; default on). */
+const AMBIENCE_KEY = 'pixelhotel.ambience3d';
+/** Length a plain 2D sound counts for in the voice limiter. */
+const PLAIN_SFX_MS = 250;
+
+/** THE LIVING TAVERN cue names (cues3d.ts) with their throttle gap in ms. */
+const CUE_GAP_MS = { gurgle: 70, clink: 120, kaching: 180, cheer: 900, laugh: 1500, bell: 1500, tick: 40, whoosh: 120, toast: 350, fanfare: 1200, error: 250, step: 110 } as const;
 
 class Audio3d {
   private sound: Sound | null = null;
   private prefs: Prefs | null = null;
   private place: string | null = null;
   private guests: Set<number> | null = null;
+  /** Seated guests in the last guest list (the murmur scales by them). */
+  private seated = 0;
   private stepT = 0;
+  private stepFlip = false;
   private panelWas = false;
   private reelStep = 0;
   /** K1 slice 3: a tavern night runs: the murmur swells. */
   private nightOn = false;
+  private readonly voices = new VoiceLimiter();
+  private readonly clock = new AmbienceClock();
+  private ambience = true;
+  /** Day or night outdoors (soundWire3d sets it from the stage; default day). */
+  private isNight: () => boolean = () => false;
+  /** The surface under the feet when a place knows it (the realm's block), else null = the place's own (surfaces3d placeSurface). */
+  private surfaceAt: () => Surface | null = () => null;
 
   /** Makes the sound (once) and listens for the first tap; call before the title. */
   start(): void {
@@ -29,14 +52,50 @@ class Audio3d {
     const storage = browserStorage();
     this.prefs = loadPrefs(storage);
     const p = this.prefs;
+    this.ambience = readAmbience();
     this.sound = new Sound(p.sound, p.volume, p.musicVolume);
     this.sound.listenForFirstTap();
+    // Mobile: some browsers (iOS) only let a touchend or click resume a suspended or interrupted context; unlock() is a no-op when running.
+    const wake = (): void => this.sound?.unlock();
+    window.addEventListener('touchend', wake, { capture: true, passive: true });
+    window.addEventListener('click', wake, { capture: true, passive: true });
     setFindSound((r) => this.find(r));
-    // Every button in the HTML UI clicks; a confirm (buy, build) chimes.
+    // Every button in the HTML UI ticks; a confirm (buy, build) chimes.
     document.addEventListener('click', (e) => {
       const b = e.target instanceof Element ? e.target.closest('button') : null;
       if (b) this.sfx(b.classList.contains('confirm-yes') ? 'confirm' : 'click');
     }, true);
+    // Toasts: a chime, a soft buzz when refused, a fanfare on a level or rank up (uiCues3d.ts).
+    watchToasts((text) => this.toastSound(text));
+  }
+
+  /** soundWire3d: day or night outdoors (birds or crickets). */
+  setNightSource(f: () => boolean): void {
+    this.isNight = f;
+  }
+
+  /** soundWire3d: the surface under the feet (realm blocks), null = the place's own. */
+  setSurfaceSource(f: () => Surface | null): void {
+    this.surfaceAt = f;
+  }
+
+  /** Settings > Sound 'Ambience': the beds (murmur, hearth, wind, birds) on or off; saved on the device. */
+  ambienceOn(): boolean {
+    return this.ambience;
+  }
+  setAmbienceOn(on: boolean): void {
+    this.ambience = on;
+    try {
+      localStorage.setItem(AMBIENCE_KEY, on ? '1' : '0');
+    } catch {
+      // no storage: the choice holds for this session
+    }
+    this.applyAmbience();
+  }
+
+  /** The murmur bed of the 2D sound module: on in the tavern while Ambience is on. */
+  private applyAmbience(): void {
+    this.sound?.setAmbience(this.ambience && ambienceScene(this.place) === 'tavern' ? 'tavern' : null, this.crowd());
   }
 
   /** The place now: 'title', a room kind, 'mine', 'crypt' (or 'dungeon'). Music crossfades; the tavern adds its murmur. A change of room knocks the door. */
@@ -45,14 +104,74 @@ class Audio3d {
     const before = this.place;
     this.place = kind;
     this.sound?.setMusic(musicFor3d(kind));
-    this.sound?.setAmbience(kind === 'shop' ? 'tavern' : null, this.crowd());
+    this.applyAmbience();
     if (before !== null && before !== 'title') this.sfx('door');
   }
 
-  /** One sound event; `pitch` (0 to 1) overrides the table's. */
+  /** Plays a built cue when a voice is free (voiceLimiter.ts); noise parts with a start offset are scheduled. */
+  private cue(parts: readonly CuePart[], opts: StartOpts): void {
+    if (!this.sound || !this.voices.tryStart(performance.now(), cueMs(parts), opts)) return;
+    const now = parts.filter((p) => !p.at);
+    if (now.length > 0) this.sound.playParts(now);
+    for (const p of parts) if (p.at) window.setTimeout(() => this.sound?.playParts([p]), p.at * 1000);
+  }
+
+  /** One sound event; `pitch` (0 to 1) overrides the table's. Some events play the richer 3D cues (cues3d.ts). */
   sfx(name: Sfx3d, pitch?: number): void {
-    const s = SFX3D[name];
-    this.sound?.play(s.sound, s.rank ?? 'common', pitch ?? s.pitch ?? 0);
+    switch (name) {
+      case 'pourTick':
+        return this.cue(pourGurgle(pitch ?? 0, Math.random), { key: 'gurgle', gapMs: CUE_GAP_MS.gurgle });
+      case 'serve':
+        return this.cue(mugClink(Math.random), { key: 'clink', gapMs: CUE_GAP_MS.clink });
+      case 'coins':
+        return this.cue(kaChing(), { key: 'kaching', gapMs: CUE_GAP_MS.kaching });
+      case 'click':
+        return this.cue(uiTick(), { key: 'tick', gapMs: CUE_GAP_MS.tick });
+      case 'uiOpen':
+      case 'uiClose':
+        return this.cue(whoosh(name === 'uiOpen'), { key: 'whoosh', gapMs: CUE_GAP_MS.whoosh });
+      case 'step':
+        return this.step();
+      default: {
+        if (!this.voices.tryStart(performance.now(), PLAIN_SFX_MS)) return;
+        const s = SFX3D[name];
+        this.sound?.play(s.sound, s.rank ?? 'common', pitch ?? s.pitch ?? 0);
+      }
+    }
+  }
+
+  /** A footstep on the surface under the feet. */
+  private step(): void {
+    this.stepFlip = !this.stepFlip;
+    const surface = this.surfaceAt() ?? placeSurface(this.place);
+    this.cue(footstep(surface, this.stepFlip, Math.random), { key: 'step', gapMs: CUE_GAP_MS.step });
+  }
+
+  /** A toast's sound (uiCues3d toastCue). */
+  private toastSound(text: string): void {
+    const c = toastCue(text);
+    if (c === 'fanfare') this.cue(fanfare(), { key: 'fanfare', gapMs: CUE_GAP_MS.fanfare });
+    else if (c === 'error') this.cue(errorBuzz(), { key: 'error', gapMs: CUE_GAP_MS.error });
+    else this.cue(toastChime(c), { key: 'toast', gapMs: CUE_GAP_MS.toast });
+  }
+
+  /** Guests cheer (On the house, a perfect pour); a bigger room cheers louder and sometimes laughs after. */
+  private cheer(): void {
+    const voices = 1 + Math.min(2, Math.floor(this.seated / 3));
+    this.cue(cheer(voices, Math.random), { key: 'cheer', gapMs: CUE_GAP_MS.cheer });
+    if (this.seated >= 2) window.setTimeout(() => this.cue(laugh(Math.random), { key: 'laugh', gapMs: CUE_GAP_MS.laugh }), 380);
+  }
+
+  /** One ambient one-shot (ambience3d.ts), on the voices above the event reserve. */
+  private ambient(c: AmbientCue): void {
+    const parts =
+      c === 'crackle' ? fireCrackle(Math.random)
+      : c === 'chatter' ? chatter(this.crowd(), Math.random)
+      : c === 'laugh' ? laugh(Math.random)
+      : c === 'wind' ? windGust(this.isNight() ? 0.6 : 0.4, Math.random)
+      : c === 'bird' ? birdChirp(Math.random)
+      : cricket(Math.random);
+    this.cue(parts, { key: `amb_${c}`, priority: 'ambient' });
   }
 
   /** A short tune of [Hz, ms] notes (a music box, the bard's stool; 2D Sound.playTune). */
@@ -80,21 +199,28 @@ class Audio3d {
     if (s) this.sfx(s);
     if (e.t === 'guests') {
       this.guests = new Set(e.guests.map((g) => g.id));
-      if (this.place === 'shop') this.sound?.setAmbience('tavern', this.crowd());
+      this.seated = e.guests.filter((g) => g.seated).length;
+      this.applyAmbience();
     }
+    // The room cheers a free mug (2.27 On the house) and a perfect pour.
+    if (e.t === 'treat' || (e.t === 'poured' && e.grade === 'perfect')) this.cheer();
   }
 
-  /** The murmur level: the guests, plus a swell while a tavern night runs. */
+  /** The murmur level: the SEATED guests (6 = full), standing ones count half, plus a swell while a tavern night runs. */
   private crowd(): number {
-    return Math.min(1, (this.guests?.size ?? 0) / 6 + (this.nightOn ? 0.4 : 0));
+    const standing = Math.max(0, (this.guests?.size ?? 0) - this.seated);
+    return Math.min(1, (this.seated + standing * 0.5) / 6 + (this.nightOn ? 0.4 : 0));
   }
 
-  /** K1 slice 3 THE TAVERN NIGHT: 'start' rings the bell and swells the murmur, 'last_round' a two-note call, 'end' lets it settle. */
+  /** K1 slice 3 THE TAVERN NIGHT: 'start' rings the bell three times and swells the murmur, 'last_round' one strike and a call, 'end' lets it settle. */
   night(phase: 'start' | 'last_round' | 'end'): void {
     this.nightOn = phase !== 'end';
-    if (phase === 'start') this.tune([[1047, 180], [784, 180], [1047, 320]]);
-    if (phase === 'last_round') this.tune([[880, 200], [659, 360]]);
-    if (this.place === 'shop') this.sound?.setAmbience('tavern', this.crowd());
+    if (phase === 'start') this.cue(nightBell(3), { key: 'bell', gapMs: CUE_GAP_MS.bell });
+    if (phase === 'last_round') {
+      this.cue(nightBell(1), { key: 'bell', gapMs: CUE_GAP_MS.bell });
+      this.tune([[880, 200], [659, 360]]);
+    }
+    this.applyAmbience();
   }
 
   /** A block result (blockPlay3d). */
@@ -163,6 +289,11 @@ class Audio3d {
     } else this.stepT = STEP_EVERY_S * 0.6; // the first step comes soon after starting
     if (panelOpen !== this.panelWas) this.sfx(panelOpen ? 'uiOpen' : 'uiClose');
     this.panelWas = panelOpen;
+    // The ambient one-shots (hearth, chatter, wind, birds or crickets); nothing while Ambience is off or the tab sleeps.
+    if (this.ambience && this.sound && !document.hidden) {
+      const due = this.clock.tick({ scene: ambienceScene(this.place), crowd: this.crowd(), night: this.isNight() }, Math.min(dt, 0.25) * 1000, Math.random);
+      for (const c of due) this.ambient(c);
+    }
   }
 
   /** Sound on/off and the two volumes, in the More menu (saved in the device prefs). */
@@ -231,6 +362,15 @@ class Audio3d {
       }),
     );
     sound.append(box);
+  }
+}
+
+/** The saved Ambience toggle (default on; no storage = on). */
+function readAmbience(): boolean {
+  try {
+    return localStorage.getItem(AMBIENCE_KEY) !== '0';
+  } catch {
+    return true;
   }
 }
 

@@ -5,8 +5,21 @@ import { bl, brass, bx, candle, cy, fire, glass, glow, iron, planks, ring, rod, 
 
 export const OUTDOOR_SURFACES: Record<string, number> = { plank_table: 0.82, coffin_table: 0.72 };
 
-function stones(g: THREE.Group, w: number, h: number, d: number, y: number, z: number, a: PaletteName, b: PaletteName): void {
+/** Brick courses on one face (front +z, back -z) of a block, or on both sides (x). */
+function courses(g: THREE.Group, w: number, h: number, y: number, zFace: number, b: PaletteName, flip = 1): void {
+  const rows = Math.max(1, Math.round(h / 0.22));
+  const n = Math.max(2, Math.round(w / 0.32));
+  for (let r = 0; r < rows; r++) {
+    for (let i = 0; i < n; i++) {
+      if ((i + r) % 2) continue;
+      bx(g, w / n - 0.04, h / rows - 0.04, 0.02, b, -w / 2 + (w / n) * (i + 0.5), y + (h / rows) * r + 0.02, zFace * flip, 0);
+    }
+  }
+}
+
+function stones(g: THREE.Group, w: number, h: number, d: number, y: number, z: number, a: PaletteName, b: PaletteName, back = false): void {
   bx(g, w, h, d, a, 0, y, z, 0.05);
+  if (back) courses(g, w, h, y, z - d / 2, b);
   const rows = Math.max(1, Math.round(h / 0.22));
   for (let r = 0; r < rows; r++) {
     const n = Math.max(2, Math.round(w / 0.32));
@@ -18,11 +31,14 @@ function stones(g: THREE.Group, w: number, h: number, d: number, y: number, z: n
 }
 
 function fireplace(g: THREE.Group, w: number): void {
-  stones(g, w * 0.96, 1.3, 0.7, 0, -0.1, 'slate', 'steel');
+  // Tester 2 Dec: the back was a plain blue slab. Warm brick (walnut mortar, rust bricks) on the front, back and the chimney.
+  stones(g, w * 0.96, 1.3, 0.7, 0, -0.1, 'clay', 'rust', true);
   bx(g, w * 0.5, 0.62, 0.12, 'ink', 0, 0.12, 0.22, 0.04);
   bx(g, w * 0.6, 0.12, 0.5, 'slate', 0, 0, 0.3, 0.03);
   bx(g, w * 1.02, 0.12, 0.84, 'walnut', 0, 1.3, -0.06, 0.03);
-  bx(g, 0.6, 0.7, 0.5, 'slate', 0, 1.42, -0.2, 0.04);
+  bx(g, 0.6, 0.7, 0.5, 'clay', 0, 1.42, -0.2, 0.04);
+  courses(g, 0.6, 0.7, 1.42, 0.05, 'rust');
+  courses(g, 0.6, 0.7, 1.42, -0.45, 'rust');
   for (const x of [-0.18, 0.12]) { const l = cy(g, 0.06, 0.06, 0.42, 'walnut', x, 0.18, 0.2, 6); l.rotation.z = Math.PI / 2 + x; }
   bl(g, 0.12, glow('orange', 1.8), 0, 0.28, 0.22, 0);
   bl(g, 0.08, glow('gold', 2), 0.08, 0.32, 0.24, 0);

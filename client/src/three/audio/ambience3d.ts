@@ -1,0 +1,73 @@
+// PURE (ambience3d.test.ts): the AMBIENT ONE-SHOTS over the beds: when the hearth crackles, the tables chatter or laugh (tavern),
+// and when the wind gusts, a bird sings (day) or a cricket chirps (night) outdoors. Time (dt) and rng come in; tick() says what to play.
+// The looping murmur bed itself stays in audio/sound.ts setAmbience (scaled by the guests).
+
+export type AmbienceScene = 'tavern' | 'outdoor';
+export type AmbientCue = 'crackle' | 'chatter' | 'laugh' | 'wind' | 'bird' | 'cricket';
+
+/** The ambience of a place: the tavern (kind 'shop', and a kitchen room) or outdoors (farm, lakeside; the realm plays as 'farm'). */
+export function ambienceScene(place: string | null): AmbienceScene | null {
+  if (place === 'shop' || place === 'kitchen') return 'tavern';
+  if (place === 'farm' || place === 'lakeside') return 'outdoor';
+  return null;
+}
+
+export interface AmbienceState {
+  scene: AmbienceScene | null;
+  /** Seated guests 0..1 (audio3d crowd()). */
+  crowd: number;
+  night: boolean;
+}
+
+/** Gap between two of a cue in ms [min, max] (the random gap is drawn in between). Chatter gaps shrink with the crowd. */
+export const AMBIENT_GAP_MS: Record<AmbientCue, readonly [number, number]> = {
+  crackle: [250, 1400],
+  chatter: [2500, 6500],
+  laugh: [9000, 22000],
+  wind: [4000, 9000],
+  bird: [1800, 7000],
+  cricket: [700, 2600],
+};
+
+/** The cues that may play now. Chatter needs a guest; a laugh needs a few (crowd >= 0.3); birds by day, crickets by night. */
+export function cuesFor(s: AmbienceState): AmbientCue[] {
+  if (s.scene === 'tavern') {
+    const out: AmbientCue[] = ['crackle'];
+    if (s.crowd > 0) out.push('chatter');
+    if (s.crowd >= 0.3) out.push('laugh');
+    return out;
+  }
+  if (s.scene === 'outdoor') return ['wind', s.night ? 'cricket' : 'bird'];
+  return [];
+}
+
+/** The next gap of a cue (ms); chatter comes faster in a full room (down to 2/3 less at crowd 1). */
+export function gapMs(cue: AmbientCue, crowd: number, rng: () => number): number {
+  const [lo, hi] = AMBIENT_GAP_MS[cue];
+  const g = lo + rng() * (hi - lo);
+  return cue === 'chatter' ? g / (1 + 2 * Math.max(0, Math.min(1, crowd))) : g;
+}
+
+export class AmbienceClock {
+  private wait = new Map<AmbientCue, number>();
+  private scene: AmbienceScene | null = null;
+
+  /** Advances `dtMs`; returns the cues due now (each at most once per tick). A scene change restarts every timer. */
+  tick(s: AmbienceState, dtMs: number, rng: () => number): AmbientCue[] {
+    if (s.scene !== this.scene) {
+      this.scene = s.scene;
+      this.wait.clear();
+    }
+    const due: AmbientCue[] = [];
+    const live = cuesFor(s);
+    for (const cue of live) {
+      const left = (this.wait.get(cue) ?? gapMs(cue, s.crowd, rng)) - dtMs;
+      if (left <= 0) {
+        due.push(cue);
+        this.wait.set(cue, gapMs(cue, s.crowd, rng));
+      } else this.wait.set(cue, left);
+    }
+    for (const cue of this.wait.keys()) if (!live.includes(cue)) this.wait.delete(cue);
+    return due;
+  }
+}

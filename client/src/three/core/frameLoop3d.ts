@@ -18,6 +18,7 @@ import type { Places3d } from '../game/places3d.ts';
 import type { RoomDrops3d } from '../game/roomDrops3d.ts';
 import { flameFactor, flames, reducedMotion } from '../kit.ts';
 import type { Mine3d } from '../mine/mine3d.ts';
+import { floatAbove } from '../people/blocky/heights.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { Realm3d } from '../realm/realm3d.ts';
 import type { RoomView3d } from '../room/roomView.ts';
@@ -86,6 +87,7 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     if (crypt.active) return crypt.frame(dt, t);
     if (realm.active) {
       stick.frame();
+      audio3d.frame(dt, realm.walking, panels.open !== null); // footsteps by surface, wind and birds on the land
       return realm.frame(dt, t);
     }
     stick.frame();
@@ -108,7 +110,7 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     roomDrops.update(dt, t);
     usables.update(dt, t);
     cat.update(dt, t);
-    rig.toScreen(headAt.set(me.c.root.position.x, 2.2, me.c.root.position.z), head);
+    rig.toScreen(headAt.set(me.c.root.position.x, floatAbove(me.c.headTopY()), me.c.root.position.z), head); // DOLL HEIGHTS
     popups.update(head);
     emotes.update(head);
     const still = reducedMotion();

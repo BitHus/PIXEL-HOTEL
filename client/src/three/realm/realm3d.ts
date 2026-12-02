@@ -11,6 +11,7 @@ import {
   kindOf,
   nearLava,
   parseRealmKey,
+  protectedPlot,
   R_LAVA,
   REALM_HOP_PAUSE_MS,
   realmBlockId,
@@ -36,6 +37,9 @@ import type { Stage } from '../core/stage.ts';
 import { HAZE } from '../blocks/heightReads.ts';
 import { RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
+import { mayPunchNow } from '../game/punchToggle3d.ts';
+import type { Lake3d } from '../game/lakePlay3d.ts';
+import { floatAbove } from '../people/blocky/heights.ts';
 import { createRealmCamera } from './realmCamera.ts';
 import { createChunks, type ChunkView } from './realmChunks.ts';
 import { setupRealmDrops3d } from './realmDrops3d.ts';
@@ -44,9 +48,11 @@ import { createRealmHud3d } from './realmHud3d.ts';
 import { createRealmInput3d } from './realmInput3d.ts';
 import { kindColors, meshLookOf } from './realmLooks.ts';
 import { RealmPlants3d } from './realmPlants3d.ts';
-import { portalCell, portalStep } from './realmPortal.ts';
+import { portalStep } from './realmPortal.ts';
 import { gridOf, syncChunks } from './realmSync.ts';
 import { RealmWalker } from './realmWalker.ts';
+import { createTavernFront, type TavernFront } from './tavernFront3d.ts';
+import { frontPlan, type FrontPlan } from './tavernFrontPlan.ts';
 
 /** The stick body is reported to the API at most this often (ms) while it moves, and once when it stops. */
 export const STAND_EVERY_MS = 150;
@@ -71,7 +77,15 @@ export const REALM_REFUSALS: Partial<Record<string, string>> = {
   nothing_happens: 'Nothing happens. Both seeds are safe in your bag.',
   already_spliced: 'This plant already holds two seeds.',
   ripe: 'It is ripe: punch it to harvest.',
+  protected: 'That is your tavern - build around it',
   cooldown: '',
+};
+
+/** The 'protected' refusal by the plot it hits (shared protectedPlot). */
+export const PROTECTED_TEXT: Record<'tavern' | 'pond' | 'shaft', string> = {
+  tavern: 'That is your tavern - build around it',
+  pond: 'The pond is yours to fish, not to build on',
+  shaft: 'The shaft house stands here',
 };
 
 export interface Realm3dHooks {
@@ -99,24 +113,10 @@ export interface Realm3dHooks {
   portal?(): boolean;
   /** The avatar walked into that door. */
   portalUsed?(): void;
-}
-
-/** The door back to the tavern: an oak frame with a warm glow in it, 1 cell wide and 2 high. */
-function portalMesh(): THREE.Group {
-  const g = new THREE.Group();
-  const oak = new THREE.MeshStandardMaterial({ color: '#8a5a2b' });
-  const glow = new THREE.MeshBasicMaterial({ color: '#ffd27a', transparent: true, opacity: 0.55 });
-  const part = (w: number, hh: number, d: number, x: number, y: number, m: THREE.Material): void => {
-    const b = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), m);
-    b.position.set(x, y, 0);
-    g.add(b);
-  };
-  part(0.14, 2.1, 0.2, -0.45, 1.05, oak);
-  part(0.14, 2.1, 0.2, 0.45, 1.05, oak);
-  part(1.04, 0.16, 0.2, 0, 2.1, oak);
-  part(0.76, 1.95, 0.04, 0, 0.98, glow);
-  g.name = 'realm-portal';
-  return g;
+  /** W7: the shaft house on the shaft plot (one-world mode; its doors start the mine and the crypt). */
+  shaftHouse?: import('./shaftHouse3d.ts').ShaftHouseSlot;
+  /** W6 POND: the lakeside module (rooms3d); its pond hook fishes the realm pond. */
+  lake?: Lake3d;
 }
 
 export function setupRealm3d(h: Realm3dHooks) {
@@ -161,9 +161,15 @@ export function setupRealm3d(h: Realm3dHooks) {
   /** The clock (s) of the last place: the auto-hop pauses REALM_HOP_PAUSE_MS after it. */
   let lastPlaceAt = -Infinity;
   let clock = 0;
-  let portal: { cell: RealmCell; mesh: THREE.Group; armed: boolean } | null = null;
+  /** The feet last frame: the realm is 'walking' (footsteps) while they move. */
+  const lastFeet = { x: 0, y: 0, z: 0 };
+  let walkingNow = false;
+  let portal: { cell: RealmCell; front: TavernFront; plan: FrontPlan; armed: boolean } | null = null;
   function clearPortal(): void {
-    if (portal) scene.remove(portal.mesh);
+    if (portal) {
+      scene.remove(portal.front.group);
+      portal.front.dispose();
+    }
     portal = null;
   }
   /** One request at a time (a held punch skips a beat while one is out). */
@@ -222,6 +228,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   async function enter(): Promise<boolean> {
     if (active) return true;
     const v = await api.enterRealm();
+    const tavernName = h.portal?.() ? (await api.getPlayer()).innName || 'Your Tavern' : '';
     if (!v) {
       toast('Your realm cannot be entered now.');
       return false;
@@ -239,19 +246,31 @@ export function setupRealm3d(h: Realm3dHooks) {
     setPeopleRim(RIM_WARM);
     me.setRunMode(true);
     me.c.hold(null);
-    const stand = { x: Math.floor(v.body.x), y: v.body.y, z: Math.floor(v.body.z) };
-    walker = new RealmWalker(me.c, stand);
-    walker.standFree(v.body, stand);
     clearPortal();
-    const pc = h.portal?.() && grid ? portalCell(grid, stand) : null;
-    if (pc) {
-      const mesh = portalMesh();
-      mesh.position.set(pc.x + 0.5, pc.y, pc.z + 0.5);
-      scene.add(mesh);
-      portal = { cell: pc, mesh, armed: true };
+    let body = v.body;
+    let stand = { x: Math.floor(v.body.x), y: v.body.y, z: Math.floor(v.body.z) };
+    // ONE WORLD (W2): the tavern front stands on its plot and its lit door leads back; coming out of the door you stand on the doorstep, looking away from the front.
+    let faceYaw: number | null = null;
+    if (h.portal?.() && grid && chunks) {
+      const plan = frontPlan(grid);
+      const front = createTavernFront(grid, plan, tavernName, chunks.cut);
+      scene.add(front.group);
+      portal = { cell: plan.door, front, plan, armed: true };
+      const ds = plan.doorstep;
+      if (standable(grid, ds.x, ds.y, ds.z)) {
+        stand = { ...ds };
+        body = { x: ds.x + 0.5, y: ds.y, z: ds.z + 0.5 };
+        faceYaw = plan.awayYaw;
+      }
+    }
+    walker = new RealmWalker(me.c, stand);
+    walker.standFree(body, stand);
+    if (faceYaw !== null) {
+      me.c.face(faceYaw);
+      void api.realmStand(body);
     }
     cam.setSize(innerWidth, innerHeight);
-    cam.jumpTo(new THREE.Vector3(v.body.x, v.body.y + 0.8, v.body.z));
+    cam.jumpTo(new THREE.Vector3(body.x, body.y + 0.8, body.z));
     drops.clear();
     drops.poke();
     input.reset();
@@ -264,6 +283,8 @@ export function setupRealm3d(h: Realm3dHooks) {
   async function leave(): Promise<void> {
     if (!active) return;
     active = false;
+    h.lake?.pond.stop();
+    walkingNow = false;
     clearPortal();
     input.reset();
     hud.show(false);
@@ -284,9 +305,10 @@ export function setupRealm3d(h: Realm3dHooks) {
   // ---------- Actions: one GameAPI call each, then draw the answer ----------
   type Kind = 'punch' | 'place' | 'plant';
   /** What a refusal says (not while repeating: a held press must not nag). */
-  function refused(problem: string, quiet: boolean): void {
+  function refused(problem: string, quiet: boolean, cell?: RealmCell): void {
     if (quiet) return;
-    const text = REALM_REFUSALS[problem];
+    const plot = problem === 'protected' && grid && cell ? protectedPlot(grid, cell.x, cell.z) : null;
+    const text = plot ? PROTECTED_TEXT[plot] : REALM_REFUSALS[problem];
     if (text) toast(text);
   }
 
@@ -303,6 +325,7 @@ export function setupRealm3d(h: Realm3dHooks) {
    */
   async function act(kind: Kind, cell: RealmCell, face: Face | null, quiet: boolean, retry = true): Promise<RealmResult | null> {
     if (!grid || !walker || busy) return null;
+    if (kind === 'punch' && !mayPunchNow()) return null; // 2.5 chill mode: never breaks or harvests
     busy = true;
     let res: RealmResult;
     const g = grid;
@@ -379,7 +402,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         break;
       }
       case 'refused':
-        refused(res.problem, quiet);
+        refused(res.problem, quiet, cell);
         break;
     }
     return res;
@@ -421,6 +444,14 @@ export function setupRealm3d(h: Realm3dHooks) {
       void api.realmWalk(goal).then((r) => {
         if (r && walker) walker.follow(r.path);
       }),
+    ...(h.lake ? { pond: h.lake.pond } : {}),
+    // W6 POND: the realm walk, resolved on arrival (a walk cut short by the stick or a new walk never resolves; the cast checks its own generation).
+    walkArrive: (goal) =>
+      api.realmWalk(goal).then((r) => {
+        const w = walker;
+        if (!r || !w || !active) return false;
+        return new Promise<boolean>((done) => w.follow(r.path, () => done(true)));
+      }),
     scene,
     ui: h.ui,
     label: (text, has) => hud.label(text, has),
@@ -447,6 +478,17 @@ export function setupRealm3d(h: Realm3dHooks) {
   return {
     get active(): boolean {
       return active;
+    },
+    /** The avatar moved last frame (footsteps, audio3d.frame). */
+    get walking(): boolean {
+      return active && walkingNow;
+    },
+    /** The block id under the avatar's feet (footsteps by surface), or null. */
+    blockUnderFeet(): string | null {
+      if (!active || !grid || !walker) return null;
+      const c = walker.cell;
+      const k = kindOf(grid, c.x, c.y - 1, c.z);
+      return k === 'grass' ? 'grass' : realmBlockId(k); // the realm's grass top sounds like grass (realmBlockId maps it to dirt)
     },
     scene,
     camera: cam.camera,
@@ -505,13 +547,20 @@ export function setupRealm3d(h: Realm3dHooks) {
         portal.armed = st.armed;
         if (st.fire) h.portalUsed?.();
       }
+      h.shaftHouse?.sync(portal ? { scene, grid, cut: chunks.cut, feet } : null);
       const fc = walker.cell;
       const now = performance.now();
       if (standable(grid, fc.x, fc.y, fc.z) && nearLava(grid, fc.x, fc.y, fc.z) && now - lastHot > HOT_EVERY_MS * 4) {
         lastHot = now;
         toast('Hot! Lava next to you.');
       }
-      h.popups.update(cam.toScreen(new THREE.Vector3(feet.x, feet.y + 2.2, feet.z)));
+      h.popups.update(cam.toScreen(new THREE.Vector3(feet.x, floatAbove(me.c.headTopY()), feet.z))); // DOLL HEIGHTS
+      h.lake?.pond.update(dt, t);
+      const mv = Math.hypot(feet.x - lastFeet.x, feet.y - lastFeet.y, feet.z - lastFeet.z);
+      walkingNow = mv > 0.002 && mv < 1;
+      lastFeet.x = feet.x;
+      lastFeet.y = feet.y;
+      lastFeet.z = feet.z;
       const r = h.stage.renderer;
       r.render(scene, cam.camera);
       if (statsOn) hud.stats(`realm\ndraw calls ${r.info.render.calls}\ntriangles ${r.info.render.triangles}\nchunk meshes ${chunks.meshCount}\nrebuild last ${chunks.buildMs.last.toFixed(2)} ms\nrebuild max ${chunks.buildMs.max.toFixed(2)} ms`);
@@ -531,6 +580,10 @@ export function setupRealm3d(h: Realm3dHooks) {
       },
       get cell() {
         return walker?.cell ?? null;
+      },
+      /** The tavern front group (ONE WORLD trial): the draw-call check hides it. */
+      get front(): THREE.Group | null {
+        return portal?.front.group ?? null;
       },
       get portal(): RealmCell | null {
         return portal?.cell ?? null;

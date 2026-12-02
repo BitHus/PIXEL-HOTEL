@@ -5,17 +5,20 @@
 import { seatHeight } from '../tavern/guestPose.ts';
 import * as THREE from 'three';
 import {
-  CELLAR_BUILD_COST, CELLAR_RACK_MAX_BY_LEVEL, CELLAR_UNLOCK_LEVEL, doorTapAt, doorWalkPoint, getFurnitureType, innDoorHint, innDoorSpots,
-  type FurnitureItem, type GameAPI, type Point, type Room, type RoomKind, type RoomState,
+  CELLAR_BUILD_COST, CELLAR_RACK_MAX_BY_LEVEL, CELLAR_UNLOCK_LEVEL, doorTapAt, doorWalkPoint, getFurnitureType, innDoorHint, innDoorSpots, isPublicRoomId,
+  suiteArrival, type AvatarLook, type FurnitureItem, type GameAPI, type Point, type PublicScene, type Room, type RoomKind, type RoomState,
 } from '@pixel-hotel/shared';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
-import { createTravelPanel, type Place, type PlaceCard } from '../../ui/travelPanel.ts';
+import type { Place, PlaceCard } from '../../ui/travelPanel.ts';
+import { createTravelMap } from './travelMap3d.ts';
 import { YAW } from '../core/facing.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
+import { setupHotel3d, type Hotel3d } from '../hotel/hotel3d.ts';
+import { viewItemsOf } from '../hotel/publicGuard.ts';
 
 /** What a room kind adds: its taps (true = used) and its per-frame update. */
 export interface Place3d {
@@ -51,6 +54,8 @@ export interface Places3dHooks {
   opensRealm?(roomKind: RoomKind, doorId: string): boolean;
   /** ONE WORLD trial: go into the realm (the Worlds card's entry). */
   enterRealm?(): Promise<boolean>;
+  /** ONE WORLD (world=one): the Travel map drops the land and farm pins (W3). */
+  oneWorld?: boolean;
 }
 
 /** The kind each Worlds card opens. Mine and dungeon are runs, not rooms. */
@@ -78,20 +83,29 @@ export function setupPlaces3d(h: Places3dHooks) {
     },
     update() {},
   };
-  const placeOf = (kind: RoomKind): Place3d => places.get(kind) ?? seats;
-  const current = (): Place3d => placeOf(view.room.kind);
+  /** H2 THE GRAND HOTEL (hotel/hotel3d.ts): set up below, after the Travel map it opens. */
+  let hotel: Hotel3d | null = null;
+  /** The player's look as the last room switch reported it (the door plate's hat and mat on the hotel landing). */
+  let look: AvatarLook | null = null;
+  // The own suite (kind 'hotel', saved) is the hotel's suite place: seats + its MAIN door onto Lantern Landing; a public room is the hotel's place.
+  const placeOf = (kind: RoomKind): Place3d => places.get(kind) ?? (kind === 'hotel' && hotel ? hotel.suite : seats);
+  const current = (): Place3d => (hotel && isPublicRoomId(view.room.id) ? hotel.place : placeOf(view.room.kind));
 
   const fade = document.createElement('div');
   fade.className = 'room-fade';
+  fade.style.transitionDuration = '300ms';
   h.ui.appendChild(fade);
 
   /** Opens a room: the view, the avatar where the API put it, the place's enter. */
   async function open(roomId: number, arrived?: RoomState, at?: Point): Promise<void> {
+    // Out of a Grand Hotel public room first: its props go and the api is the real one again (before the api is asked anything).
+    hotel?.exit();
     const state = arrived ?? (await api.enterRoom(roomId));
     const items = await api.getItems();
     current().leave?.();
     view.setRoom(state.room, items);
     const mine = state.avatars[0];
+    if (mine) look = mine.look;
     if (mine) {
       me.c.walk([{ x: mine.x, y: mine.y }]);
       me.c.pos = { x: mine.x, y: mine.y };
@@ -159,7 +173,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     busy = true;
     try {
       fade.classList.add('on');
-      await new Promise((r) => window.setTimeout(r, 200));
+      await new Promise((r) => window.setTimeout(r, 300));
       await open(id, undefined, at);
     } finally {
       fade.classList.remove('on');
@@ -175,7 +189,7 @@ export function setupPlaces3d(h: Places3dHooks) {
 
   /** The away place the player is in now (the realm), if any. */
   const away = (): RunPlace3d | null => [...runs.values()].find((r) => r.here?.()) ?? null;
-  const travel = createTravelPanel(h.ui, (place) => {
+  const goPlace = (place: Place): void => {
     const kind = CARD_KIND[place];
     const run = runs.get(place);
     const there = away();
@@ -188,8 +202,62 @@ export function setupPlaces3d(h: Places3dHooks) {
     panels.close();
     if (there) return void there.leave?.().then(() => openKind(kind, true));
     void openKind(kind);
+  };
+  // H1: the Worlds panel is the TRAVEL map (pins + Rooms tab); the plain card list stays in the 2D game (ui/travelPanel.ts).
+  /** Into the Grand Hotel lobby by its front door (leaves the realm first). */
+  const goGrand = (): void => {
+    panels.close();
+    const there = away();
+    if (there) return void there.leave?.().then(() => hotel?.enterLobby());
+    void hotel?.enterLobby();
+  };
+  const travel = createTravelMap(h.ui, {
+    oneWorld: h.oneWorld ?? false,
+    go: goPlace,
+    myRoom: () => goPlace('hotel'),
+    rooms: () => hotel?.source.rows() ?? [],
+    visit: (id) => {
+      panels.close();
+      const there = away();
+      if (there) return void there.leave?.().then(() => hotel?.showDoor(id));
+      void hotel?.showDoor(id);
+    },
+    grand: { status: () => hotel?.status() ?? '', here: () => (hotel?.inHotel ?? false) && away() === null, go: goGrand },
   });
   panels.add('travel', travel.el, () => travel.refresh(cards()));
+  /** Shows a public room of the Grand Hotel (no api room switch: it is data): fade, the view, the avatar, the room hooks. */
+  async function showPublic(scene: PublicScene, at: Point): Promise<boolean> {
+    if (busy) return false;
+    busy = true;
+    try {
+      fade.classList.add('on');
+      await new Promise((r) => window.setTimeout(r, 250));
+      current().leave?.();
+      const items = viewItemsOf(scene);
+      view.setRoom(scene.room, items);
+      me.c.walk([{ ...at }]);
+      me.c.pos = { ...at };
+      await h.opened({ room: scene.room, items, avatars: [] }, items);
+      return true;
+    } finally {
+      fade.classList.remove('on');
+      busy = false;
+    }
+  }
+  hotel = setupHotel3d({
+    api, ui: h.ui, toast, view, me, seats,
+    show: showPublic,
+    look: () => look,
+    openSuite: async () => {
+      const p = await api.getPlayer();
+      const room = await api.getRoom(p.hotelRoomId);
+      if (room) await openKind('hotel', true, suiteArrival(room));
+    },
+    showTravel: (rooms) => {
+      if (rooms) travel.showRooms();
+      panels.show('travel');
+    },
+  });
   const cards = (): PlaceCard[] =>
     (['realm', 'hotel', 'shop', 'farm', 'lakeside', 'mine', 'dungeon'] as const).flatMap((place) => {
       const kind = CARD_KIND[place];
@@ -197,7 +265,7 @@ export function setupPlaces3d(h: Places3dHooks) {
       if (run) return [{ place, status: run.status, locked: run.locked(), here: run.here?.() ?? false }];
       if (place === 'realm') return [];
       const ready = kind === 'hotel' || kind === 'shop' || (kind !== undefined && places.has(kind));
-      return [{ place, status: place === 'shop' ? 'Guests, drinks and dishes' : place === 'hotel' ? 'Your own room' : '', locked: ready ? null : 'Not in 3D yet', here: kind === view.room.kind && away() === null }];
+      return [{ place, status: place === 'shop' ? 'Guests, drinks and dishes' : place === 'hotel' ? 'Your own room' : '', locked: ready ? null : 'Not in 3D yet', here: kind === view.room.kind && away() === null && !isPublicRoomId(view.room.id) }];
     });
 
   return {

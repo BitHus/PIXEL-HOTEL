@@ -152,4 +152,5 @@ export const REFUSAL_TAGS: Partial<Record<string, string>> = {
   empty: 'None left',
   planted: 'Has a plant',
   fixed: 'Fixed',
+  not_here: 'Your land',
 };

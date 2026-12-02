@@ -710,7 +710,7 @@ const ICONS = { ...BASE_ICONS, ...MEDIEVAL_ICONS, ...CURRENCY_ICONS, ...UI_ICONS
 
 export type IconName =
   | keyof typeof ICONS
-  | 'account' | 'packs' | 'pickaxe' | 'lookaround'
+  | 'account' | 'packs' | 'pickaxe' | 'lookaround' | 'sleep' | 'glass' | 'board'
   // PLAN-3D-UI icons (PNG only, client/src/assets/ui/icons): the 3D HUD, menu tiles and run buttons.
   | 'gold' | 'sign_open' | 'sign_shut' | 'firststeps' | 'settings' | 'run_potion' | 'run_food' | 'run_leave';
 

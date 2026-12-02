@@ -125,3 +125,8 @@ export function approachPoint(from: { x: number; y: number }, to: { x: number; y
   if (d <= stop) return { x: from.x, y: from.y };
   return { x: to.x + (dx / d) * stop, y: to.y + (dy / d) * stop };
 }
+
+/** 1.9c: the chest model is ~32 px wide (half 16), so the walk ends 1 px inside the open reach (19 of 20), clear of the model. */
+export function chestApproach(from: { x: number; y: number }, chest: { x: number; y: number }, openReach: number): { x: number; y: number } {
+  return approachPoint(from, chest, openReach - 1);
+}

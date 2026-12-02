@@ -4,7 +4,7 @@
 // a decimal count follows when the run is 2 or longer. Example ".120B5A" = 120 base cells, 5 x index 1, 1 x index 0.
 import { REALM_CHUNK, REALM_GEN, REALM_H, REALM_MAX, REALM_START_SIZE } from '../config/realm.ts';
 import { newGrid, REALM_BASE_PALETTE, type RealmGrid } from './grid.ts';
-import { makeBaseChunk } from './terrain.ts';
+import { pondBaseChunk } from './pond.ts';
 
 /** The terrain part of a saved realm (S2 adds plants, cracks, drops and spawn around it). */
 export interface RealmTerrain {
@@ -56,7 +56,7 @@ function chunkCells(g: RealmGrid, cx: number, cz: number): Uint8Array {
 }
 
 /** The diff string of chunk (cx, cz) vs its base, or null when it equals the base (no entry). */
-export function encodeChunk(g: RealmGrid, cx: number, cz: number, base: Uint8Array = makeBaseChunk(g.gen, g.seed, cx, cz)): string | null {
+export function encodeChunk(g: RealmGrid, cx: number, cz: number, base: Uint8Array = pondBaseChunk(g.gen, g.seed, g.size, cx, cz)): string | null {
   const cells = chunkCells(g, cx, cz);
   let out = '';
   let changed = false;
@@ -114,12 +114,12 @@ function putChunk(g: RealmGrid, cx: number, cz: number, cells: Uint8Array): void
     for (let lz = 0; lz < C; lz++) g.cells.set(cells.subarray((y * C + lz) * C, (y * C + lz + 1) * C), (y * g.d + cz * C + lz) * g.w + cx * C);
 }
 
-/** The playable grid of a saved realm: the base terrain everywhere plus each chunk's diff. Throws on damaged data. */
+/** The playable grid of a saved realm: the base terrain (with the W6 pond laid in, pond.ts) everywhere plus each chunk's diff. Throws on damaged data. */
 export function decodeRealm(realm: RealmTerrain): RealmGrid {
   const g = newGrid(realm.gen, realm.seed, realm.size, realm.palette);
   for (let cz = 0; cz < REALM_CHUNKS_PER_SIDE; cz++)
     for (let cx = 0; cx < REALM_CHUNKS_PER_SIDE; cx++) {
-      const base = makeBaseChunk(realm.gen, realm.seed, cx, cz);
+      const base = pondBaseChunk(realm.gen, realm.seed, realm.size, cx, cz);
       const diff = realm.chunks[chunkKey(cx, cz)];
       putChunk(g, cx, cz, diff === undefined ? base : decodeChunk(diff, base, realm.palette.length));
     }

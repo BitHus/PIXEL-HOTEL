@@ -1,6 +1,10 @@
 // 3D stage: the WebGL renderer, the scene, the lights (night / day) and the canvas size. No game rules here.
 import * as THREE from 'three';
 import { hex } from '../kit.ts';
+import { LightPool3d } from './lightPool3d.ts';
+import { type QualitySettings, shadowRedrawNow } from './quality3d.ts';
+import { createQualityControl, type QualityControl } from './qualityStage3d.ts';
+import { ShadowDirty3d } from './shadowDirty3d.ts';
 
 export interface Stage {
   renderer: THREE.WebGLRenderer;
@@ -16,11 +20,16 @@ export interface Stage {
   onResize(f: (w: number, h: number) => void): void;
   /** Extra lights or glass that follow night and day (the world's windows, lamps). */
   onNight(f: (night: boolean) => void): void;
+  /** PHONE QUALITY TIER (2.9, core/quality3d.ts): the tier in use, the Settings row's control. */
+  readonly quality: QualityControl;
+  /** 4.7: room frames drawn and how many of them redrew the sun's shadow map (debug / e2e/_perf3d.mjs). */
+  readonly shadowStats: { frames: number; redraws: number };
 }
 
 /** centre: the middle of the room in world units (the sun aims there). */
 export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  const quality = createQualityControl();
+  const renderer = new THREE.WebGLRenderer({ antialias: quality.contextAntialias, powerPreference: 'high-performance' });
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -45,18 +54,69 @@ export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
   let night = true;
   let pixel = false;
 
+  // LIGHT POOL (4.6): on Medium / Low N pooled lights stand in for the room lights that matter most to the middle of the view; the probe times the first frames.
+  const pool = new LightPool3d(scene);
+  const camAt = new THREE.Vector3();
+  const camDir = new THREE.Vector3();
+  // SHADOWS ONLY ON CHANGE (4.7, core/shadowDirty3d.ts): the room's shadow pass runs only when a caster changed; other scenes
+  // (realm, mine, crypt) share the renderer and keep the automatic update (restored after the room's draw).
+  const dirty = new ShadowDirty3d();
+  const shadowStats = { frames: 0, redraws: 0 };
+  let shadowPending = true;
+  let framesSince = 0;
+  scene.onAfterRender = () => {
+    renderer.shadowMap.autoUpdate = true;
+  };
+  scene.onBeforeRender = (_r, _s, camera) => {
+    const now = performance.now();
+    quality.probeFrame(now);
+    renderer.shadowMap.autoUpdate = false;
+    shadowStats.frames++;
+    shadowPending = dirty.changed(scene) || shadowPending;
+    framesSince++;
+    if (shadowRedrawNow(shadowPending, framesSince, quality.settings.shadowEvery)) {
+      renderer.shadowMap.needsUpdate = true;
+      shadowStats.redraws++;
+      shadowPending = false;
+      framesSince = 0;
+    }
+    if (!pool.size) return;
+    camera.getWorldPosition(camAt);
+    camera.getWorldDirection(camDir);
+    const k = camDir.y < -1e-3 ? -camAt.y / camDir.y : 0;
+    pool.update(camAt.x + camDir.x * k, camAt.z + camDir.z * k, now);
+  };
+  const applyQuality = (q: QualitySettings): void => {
+    sun.castShadow = q.shadows;
+    if (sun.shadow.mapSize.x !== q.shadowMapSize) {
+      sun.shadow.mapSize.set(q.shadowMapSize, q.shadowMapSize);
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+      dirty.force();
+      framesSince = 99; // the new (empty) map is drawn on the very next frame
+    }
+    pool.setSize(q.lightPool);
+  };
+  applyQuality(quality.settings);
+
   const resize = (): void => {
-    renderer.setPixelRatio(pixel ? 1 / 3 : Math.min(devicePixelRatio, 2));
+    renderer.setPixelRatio(pixel ? 1 / 3 : Math.min(devicePixelRatio, quality.settings.maxPixelRatio));
     renderer.setSize(innerWidth, innerHeight);
     canvas.style.imageRendering = pixel ? 'pixelated' : 'auto';
     for (const f of resizeHooks) f(innerWidth, innerHeight);
   };
   addEventListener('resize', resize);
+  quality.onChange((q) => {
+    applyQuality(q);
+    resize();
+  });
 
   const stage: Stage = {
     renderer,
     scene,
     canvas,
+    quality,
+    shadowStats,
     get night() {
       return night;
     },

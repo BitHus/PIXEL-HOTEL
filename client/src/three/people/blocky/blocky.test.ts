@@ -8,6 +8,7 @@ import { ROLES, ROLE_ONLY, roleLook } from '../roles3d.ts';
 import { BONE_INDEX, BONES } from '../rig3d.ts';
 import { JOINTS, poseFor } from '../pose3d.ts';
 import { BLOCKY, BLOCKY_BROW_Y, BLOCKY_MAX_TRIS, blockyFigureOf, blockyPartsMissing, blockySkinnedFigure, faceLines, VARIANTS } from './figure.ts';
+import { BLOCKY_DOLL_VARIANT, DOLLS } from './proportions.ts';
 import { restPositions } from './builder.ts';
 import { BOTTOMS, OUTER, TOPS } from './clothes.ts';
 import { HAIR } from './hair.ts';
@@ -99,12 +100,12 @@ describe('blocky avatar', () => {
       expect(g.boundingBox!.max.y).toBeGreaterThan(1.3);
       expect(g.boundingBox!.max.y).toBeLessThan(1.75);
     }
-    const { geo, mats } = blockyFigureOf(base());
+    const { geo, mats } = blockyFigureOf(base(), VARIANTS.B);
     geo.computeBoundingBox();
-    const heads = geo.boundingBox!.max.y / BLOCKY.headH;
+    const heads = geo.boundingBox!.max.y / VARIANTS.B.headH;
     expect(heads).toBeGreaterThan(2.7);
     expect(heads).toBeLessThan(3.3);
-    const { mesh, bones } = blockySkinnedFigure(geo, mats);
+    const { mesh, bones } = blockySkinnedFigure(geo, mats, VARIANTS.B);
     const pose = poseFor({ state: 'idle', gesture: null, carry: false, phase: Math.PI / 2, t: 0, seed: 1, walkMix: 1 });
     for (const n of JOINTS) bones[BONE_INDEX[n]]!.rotation.set(pose.rot[n].x, pose.rot[n].y, pose.rot[n].z);
     mesh.updateMatrixWorld(true);
@@ -118,5 +119,42 @@ describe('blocky avatar', () => {
       moved = Math.max(moved, v.distanceTo(before));
     }
     expect(moved).toBeGreaterThan(0.1);
+  });
+
+  // DOLL CHARACTERS (owner 2 Dec): three doll variants behind BLOCKY_DOLL_VARIANT; ids, bones and the triangle cap stay.
+  describe('doll variants', () => {
+    it('picks a doll by default and the choice constant is one of A, B, C, off', () => {
+      expect(['A', 'B', 'C', 'off']).toContain(BLOCKY_DOLL_VARIANT);
+      expect(BLOCKY === VARIANTS.B || Object.values(DOLLS).includes(BLOCKY)).toBe(true);
+    });
+
+    it.each(['A', 'B', 'C'] as const)('doll %s: small figure, big head, feet on the floor, every id builds under the cap', (v) => {
+      const P = DOLLS[v];
+      const g = blockyFigureOf(base(), P).geo;
+      g.computeBoundingBox();
+      const top = g.boundingBox!.max.y;
+      expect(Math.abs(g.boundingBox!.min.y)).toBeLessThan(0.012);
+      expect(top).toBeGreaterThan(1.0);
+      expect(top).toBeLessThan(1.3);
+      expect(P.headH / top).toBeGreaterThan(0.42);
+      expect(P.headH / top).toBeLessThan(0.58);
+      const bones = blockySkinnedFigure(g, blockyFigureOf(base(), P).mats, P).bones;
+      expect(bones.map((b) => b.name)).toEqual(BONES.map((b) => b[0]));
+      expect(restPositions(P).browL[1]).toBe(faceLines(P).browY);
+      let max = 0;
+      for (const slot of SLOTS) {
+        for (const id of idsOf(slot)) {
+          const L = { ...base(), [FIELD[slot]]: id } as Look;
+          max = Math.max(max, blockyFigureOf(L, P).geo.getAttribute('position').count / 3);
+        }
+      }
+      for (const id of Object.keys(ROLES)) max = Math.max(max, blockyFigureOf(roleLook(id), P).geo.getAttribute('position').count / 3);
+      expect(max).toBeLessThan(BLOCKY_MAX_TRIS);
+    });
+
+    it('a doll has no nose and no ears: fewer triangles than the classic face', () => {
+      const classic = blockyFigureOf(base(), VARIANTS.B).geo.getAttribute('position').count;
+      for (const v of ['A', 'B', 'C'] as const) expect(blockyFigureOf(base(), DOLLS[v]).geo.getAttribute('position').count).toBeLessThanOrEqual(classic);
+    });
   });
 });

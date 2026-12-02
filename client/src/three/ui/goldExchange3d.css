@@ -1,0 +1,87 @@
+/* GOLD EXCHANGE (goldExchange3d.ts): the purse line, a wrap of 44 px denomination tiles, the chosen piece, a stepper, Exchange / Melt back. */
+#ui .gold-exchange-panel .panel-body > * {
+  flex: none;
+}
+
+#ui .gx-purse {
+  margin-bottom: 6px;
+  white-space: pre-wrap;
+}
+
+#ui .gx-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+#ui .gx-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 52px;
+  min-height: 60px;
+  padding: 4px;
+  gap: 2px;
+}
+
+#ui .gx-tile.on {
+  outline: 2px solid var(--gold, #feae34);
+  outline-offset: -2px;
+}
+
+#ui .gx-tile .gx-icon {
+  width: 44px;
+  height: 44px;
+}
+
+#ui .gx-val {
+  font-size: 0.85em;
+}
+
+#ui .gx-count {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-size: 0.75em;
+}
+
+#ui .gx-pick {
+  margin-bottom: 6px;
+}
+
+#ui .gx-line {
+  font-size: 0.9em;
+  opacity: 0.85;
+}
+
+#ui .gx-stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+#ui .gx-step {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+#ui .gx-qty {
+  min-width: 2.5em;
+  text-align: center;
+}
+
+#ui .gx-actions {
+  display: flex;
+  gap: 8px;
+  padding: 8px;
+  flex-wrap: wrap;
+}
+
+#ui .gx-actions .btn {
+  min-height: 44px;
+  flex: 1 1 auto;
+}

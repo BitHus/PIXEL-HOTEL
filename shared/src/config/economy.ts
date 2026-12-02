@@ -9,6 +9,24 @@ export const START_GEMS = 100;
 export const GOLD_PRICE_GEMS = 50;
 /** ECON-1: buying gold stays OFF until the server owns the wallet (client saves can be edited). */
 export const GOLD_BUY_ENABLED = false;
+/**
+ * GOLD AS FURNITURE (owner 2 Dec, Habbo-like coin furni; shared/src/goldFurni.ts): wallet gold can be minted into display pieces and
+ * melted back, lossless, no fee (ledger 'exchange'). OFF until the server owns the wallet (client saves can be edited); the pieces
+ * cannot be had while it is off. GOLD_BUY_ENABLED is a separate switch.
+ */
+export const GOLD_FURNI_ENABLED = false;
+/** The ladder: furniture type id -> the gold one piece holds (PROPOSAL, owner to confirm). baseValue of each = gold x GOLD_PRICE_GEMS. */
+export const GOLD_FURNI_LADDER = {
+  coin_bronze: 1,
+  coin_silver: 5,
+  coin_gold: 10,
+  coin_bag: 20,
+  gold_ingot: 50,
+  gold_stack: 200,
+  vault_chest: 1000,
+} as const;
+/** Most pieces minted or melted in one exchange. */
+export const GOLD_FURNI_MAX_QTY = 99;
 export const START_MATERIALS = { wood: 4, cloth: 2 } as const;
 /** First-steps goal 1 needs one root ale brew: the API gives these crops to a NEW GAME only (ledger reason start_crops), not to createNewPlayer. */
 export const START_CROPS = { turnip: 2, potato: 1 } as const;

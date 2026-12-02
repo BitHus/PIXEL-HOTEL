@@ -1,0 +1,274 @@
+// H1 TRAVEL MAP (docs/PLAN-OVERWORLD.md 3, PLAN-WORLD-BLEND W3): the Worlds panel in 3D becomes TRAVEL. A MAP tab (a code-drawn parchment board
+// with pins: Your tavern, Your land, Grand Hotel, Lake and woods, Mine tunnel, The crypt) and a ROOMS tab (My room, Popular, New, Search by name).
+// Pins come from the pure travelPins(); the rooms list from the pure roomsView(). Offline there is no room list yet: an empty state and your own
+// suite. A tap on a pin calls go(place), the same entry the old cards used (places3d.ts), after a short fade. Lantern Dark, 44 px targets.
+import { el } from '../../ui/dom.ts';
+import { panelShell } from '../../ui/panelShell.ts';
+import type { Place, PlaceCard } from '../../ui/travelPanel.ts';
+import './travelMap3d.css';
+
+/** The map pins: the six places of the plan; 'grand' is the Grand Hotel (H2), 'farm' only outside one-world mode. */
+export type PinId = 'tavern' | 'realm' | 'farm' | 'grand' | 'lakeside' | 'mine' | 'dungeon';
+
+export interface Pin {
+  id: PinId;
+  /** The existing place it opens (none = Coming soon). */
+  place: Place | null;
+  name: string;
+  status: string;
+  /** null = open; else why not. */
+  locked: string | null;
+  here: boolean;
+  badge?: string;
+  /** Position on the board, in percent. */
+  x: number;
+  y: number;
+}
+
+const GRAND_SOON = 'Coming soon';
+
+const LAYOUT: Record<PinId, { place: Place | null; name: string; x: number; y: number; status: string }> = {
+  farm: { place: 'farm', name: 'Your farm', x: 22, y: 12, status: 'Crops, soil and seeds' },
+  grand: { place: null, name: 'Grand Hotel', x: 78, y: 12, status: 'Meet people, find rooms' },
+  realm: { place: 'realm', name: 'Your land', x: 22, y: 36, status: 'Build and dig your own land' },
+  tavern: { place: 'shop', name: 'Your tavern', x: 50, y: 42, status: 'Guests, drinks and dishes' },
+  mine: { place: 'mine', name: 'Mine tunnel', x: 78, y: 62, status: 'Explore the caves' },
+  lakeside: { place: 'lakeside', name: 'Lake and woods', x: 22, y: 72, status: 'Fish and chop wood' },
+  dungeon: { place: 'dungeon', name: 'The crypt', x: 52, y: 88, status: 'Fight, open chests' },
+};
+
+const ORDER: readonly PinId[] = ['farm', 'grand', 'realm', 'tavern', 'mine', 'lakeside', 'dungeon'];
+
+/** The Grand Hotel pin's live state (H2): its status line and whether the player is in it. Absent = Coming soon. */
+export interface GrandPin {
+  status: string;
+  here: boolean;
+}
+
+/** The pins for these cards. W3: in one-world mode the land and the farm pins are gone (the tavern's back door opens the land). Flag off: every card shows. */
+export function travelPins(cards: readonly PlaceCard[], oneWorld: boolean, grand: GrandPin | null = null): Pin[] {
+  const byPlace = new Map(cards.map((c) => [c.place, c] as const));
+  const pins: Pin[] = [];
+  for (const id of ORDER) {
+    const l = LAYOUT[id];
+    if (oneWorld && (id === 'realm' || id === 'farm')) continue;
+    if (id === 'grand') {
+      pins.push({ id, place: null, name: l.name, status: grand?.status ?? l.status, locked: grand ? null : GRAND_SOON, here: grand?.here ?? false, x: l.x, y: l.y });
+      continue;
+    }
+    const c = l.place ? byPlace.get(l.place) : undefined;
+    // A card the host did not make (the realm before its run exists) is not a pin.
+    if (!c) continue;
+    pins.push({ id, place: l.place, name: l.name, status: c.status || l.status, locked: c.locked, here: c.here, badge: c.badge, x: l.x, y: l.y });
+  }
+  return pins;
+}
+
+// ---------- ROOMS tab ----------
+
+export type RoomsSort = 'mine' | 'popular' | 'new';
+
+export interface RoomRow {
+  id: string;
+  name: string;
+  /** 1 to 5. */
+  stars: number;
+  /** Ghost rooms of the hotel's townsfolk (always labelled, never shown as players). */
+  townsfolk: boolean;
+  /** Days since it was made; smaller = newer. */
+  ageDays: number;
+}
+
+export interface RoomsView {
+  rows: RoomRow[];
+  /** Why the list is empty (null = it is not). */
+  empty: string | null;
+}
+
+export const ROOMS_EMPTY = 'Rooms of other players will appear here.';
+
+/** Filters, searches by name (case, spaces ignored at the ends) and sorts. Offline `all` is empty until the townsfolk rooms exist (H3). */
+export function roomsView(all: readonly RoomRow[], sort: RoomsSort, query: string): RoomsView {
+  const q = query.trim().toLowerCase();
+  let rows = all.filter((r) => q === '' || r.name.toLowerCase().includes(q));
+  if (sort === 'popular') rows = [...rows].sort((a, b) => b.stars - a.stars || a.name.localeCompare(b.name));
+  else if (sort === 'new') rows = [...rows].sort((a, b) => a.ageDays - b.ageDays || a.name.localeCompare(b.name));
+  if (rows.length > 0) return { rows, empty: null };
+  return { rows, empty: q !== '' ? `No room named "${query.trim()}".` : ROOMS_EMPTY };
+}
+
+export interface TravelMapOptions {
+  oneWorld: boolean;
+  /** A tap on a pin / row that is open and not here. */
+  go(place: Place): void;
+  /** Opens the player's own suite (My room). */
+  myRoom(): void;
+  /** The rooms of others (townsfolk now, listed rooms online later). Optional: none = the empty state. */
+  rooms?(): RoomRow[];
+  /** Opens a listed room read-only (H3); offline: travels to that neighbour's door on its landing. */
+  visit?(id: string): void;
+  /** H2: the Grand Hotel pin goes live (status line, here, walk in by the front door). Absent = Coming soon. */
+  grand?: { status(): string; here(): boolean; go(): void };
+}
+
+export interface TravelMap {
+  readonly el: HTMLElement;
+  refresh(cards: readonly PlaceCard[]): void;
+  /** Opens on the Rooms tab, Popular first (the hotel desk, the lift's Find a room). */
+  showRooms(): void;
+}
+
+type Tab = 'map' | 'rooms';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/** The parchment board: a lake, a wood, hills and the dotted roads between the pins, all inline SVG on one cream sheet. */
+function boardArt(): SVGSVGElement {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 100 100');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('class', 'tm-art');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = `
+    <path d="M6 66 Q14 58 30 62 Q40 70 30 82 Q14 88 6 80 Z" fill="#3a6f9a" opacity=".55"/>
+    <path d="M62 54 L72 44 L82 56 L92 50 L96 70 L60 70 Z" fill="#7a5a3a" opacity=".45"/>
+    <path d="M60 4 L68 -2 L100 -2 L100 22 L56 22 Z" fill="#8a7d5a" opacity=".35"/>
+    <circle cx="12" cy="30" r="4" fill="#3e7a3a" opacity=".5"/><circle cx="8" cy="40" r="3" fill="#3e7a3a" opacity=".5"/>
+    <g fill="none" stroke="#5b4326" stroke-width=".9" stroke-dasharray="2 2" stroke-linecap="round" opacity=".75">
+      <path d="M50 42 L78 62"/><path d="M50 42 L22 72"/><path d="M50 42 L52 88"/><path d="M50 42 L78 12"/>
+      <g class="tm-road-land"><path d="M50 42 L22 36"/><path d="M22 36 L22 12"/></g>
+    </g>`;
+  return svg;
+}
+
+export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): TravelMap {
+  const shell = panelShell(parent, 'travel-panel worlds-panel travel-map', 'Travel');
+  let tab: Tab = 'map';
+  let sort: RoomsSort = 'mine';
+  let query = '';
+  let lastCards: readonly PlaceCard[] = [];
+
+  const tabs = el('div', 'tm-tabs');
+  const tabBtns = (['map', 'rooms'] as const).map((id) => {
+    const b = el('button', 'btn tm-tab', id === 'map' ? 'Map' : 'Rooms');
+    b.type = 'button';
+    b.addEventListener('click', () => {
+      tab = id;
+      render();
+    });
+    tabs.appendChild(b);
+    return [id, b] as const;
+  });
+  const content = el('div', 'tm-content');
+  shell.body.append(tabs, content);
+
+  const pinGo = (p: Pin): void => {
+    if (p.id === 'grand') return opts.grand?.go();
+    if (p.place) opts.go(p.place);
+  };
+
+  function pinButton(p: Pin): HTMLButtonElement {
+    const b = el('button', `tm-pin pin-${p.id}${p.here ? ' here' : ''}${p.locked ? ' locked' : ''}`);
+    b.type = 'button';
+    b.style.left = `${p.x}%`;
+    b.style.top = `${p.y}%`;
+    const dot = el('span', 'tm-dot');
+    dot.setAttribute('aria-hidden', 'true');
+    b.append(dot, el('span', 'tm-label', p.name));
+    if (p.badge) b.append(el('span', 'btn-badge tm-badge', p.badge));
+    const open = p.place !== null || (p.id === 'grand' && opts.grand !== undefined);
+    b.disabled = p.locked !== null || p.here || !open;
+    b.title = p.locked ?? (p.here ? `You are at ${p.name}` : `Go to ${p.name}`);
+    b.setAttribute('aria-label', `${p.name}. ${p.locked ?? (p.here ? 'You are here' : p.status)}`);
+    b.addEventListener('click', () => pinGo(p));
+    return b;
+  }
+
+  function mapTab(): HTMLElement[] {
+    const pins = travelPins(lastCards, opts.oneWorld, opts.grand ? { status: opts.grand.status(), here: opts.grand.here() } : null);
+    const board = el('div', 'tm-board');
+    const art = boardArt();
+    if (opts.oneWorld) art.querySelector('.tm-road-land')?.remove();
+    board.append(art, ...pins.map(pinButton));
+    const rows = el('div', 'tm-rows');
+    for (const p of pins) {
+      const r = el('button', `tm-row${p.here ? ' here' : ''}${p.locked ? ' locked' : ''}`);
+      r.type = 'button';
+      r.append(el('span', 'tm-row-name', p.name), el('span', 'tm-row-sub', p.locked ?? (p.here ? 'You are here' : p.status)));
+      if (p.locked) r.append(el('span', 'lock-tag', p.place === null ? 'Soon' : 'Locked'));
+      if (p.here) r.append(el('span', 'plate here-tag', 'Here'));
+      r.disabled = p.locked !== null || p.here || (p.place === null && !(p.id === 'grand' && opts.grand));
+      r.addEventListener('click', () => pinGo(p));
+      rows.appendChild(r);
+    }
+    return [board, rows];
+  }
+
+  function roomsTab(): HTMLElement[] {
+    const bar = el('div', 'tm-sorts');
+    for (const [id, label] of [['mine', 'My room'], ['popular', 'Popular'], ['new', 'New']] as const) {
+      const b = el('button', `btn tm-sort${sort === id ? ' on' : ''}`, label);
+      b.type = 'button';
+      b.addEventListener('click', () => {
+        sort = id;
+        render();
+      });
+      bar.appendChild(b);
+    }
+    const search = el('input', 'tm-search');
+    search.type = 'search';
+    search.placeholder = 'Search by name';
+    search.maxLength = 24;
+    search.value = query;
+    search.setAttribute('aria-label', 'Search rooms by name');
+    const list = el('div', 'tm-rooms');
+    const fill = (): void => {
+      const items: HTMLElement[] = [];
+      if (sort === 'mine') {
+        const mine = el('button', 'tm-room mine');
+        mine.type = 'button';
+        mine.append(el('span', 'tm-row-name', 'My room'), el('span', 'tm-row-sub', 'Your own hotel room'));
+        mine.addEventListener('click', () => opts.myRoom());
+        items.push(mine);
+      }
+      const v = roomsView(opts.rooms?.() ?? [], sort === 'mine' ? 'popular' : sort, query);
+      for (const r of sort === 'mine' && query === '' ? [] : v.rows) {
+        const b = el('button', 'tm-room');
+        b.type = 'button';
+        b.append(el('span', 'tm-row-name', r.name), el('span', 'tm-row-sub', `${'*'.repeat(Math.max(1, Math.min(5, r.stars)))}${r.townsfolk ? ' Townsfolk' : ''}`));
+        b.addEventListener('click', () => opts.visit?.(r.id));
+        items.push(b);
+      }
+      if (v.rows.length === 0 && (sort !== 'mine' || query !== '')) items.push(el('p', 'tm-empty', v.empty ?? ROOMS_EMPTY));
+      else if (sort === 'mine' && (opts.rooms?.().length ?? 0) === 0) items.push(el('p', 'tm-empty', ROOMS_EMPTY));
+      list.replaceChildren(...items);
+    };
+    search.addEventListener('input', () => {
+      query = search.value;
+      fill();
+    });
+    fill();
+    return [bar, search, list];
+  }
+
+  function render(): void {
+    for (const [id, b] of tabBtns) b.classList.toggle('on', id === tab);
+    content.replaceChildren(...(tab === 'map' ? mapTab() : roomsTab()));
+  }
+
+  return {
+    el: shell.el,
+    refresh(cards) {
+      lastCards = cards;
+      render();
+    },
+    showRooms() {
+      tab = 'rooms';
+      sort = 'popular';
+      query = '';
+      render();
+    },
+  };
+}
+
+export type { Place, PlaceCard };

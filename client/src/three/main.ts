@@ -32,6 +32,7 @@ import { Particles3d, readEffects } from './core/particles3d.ts';
 import { addLamps, createStage } from './core/stage.ts';
 import { prefixedStorage } from './core/storage3d.ts';
 import { setupBlockPlay3d } from './game/blockPlay3d.ts';
+import { startStepTimings } from './game/stepTimings3d.ts';
 import { setupBag3d } from './game/bag3d.ts';
 import { setGuideMoveMode } from './game/guideCard3d.ts';
 import type { Inventory3d } from './game/inventory3d.ts';
@@ -41,9 +42,11 @@ import { setupProgress3d, type Progress3d } from './game/progress3d.ts';
 import { setupRoomDrops3d } from './game/roomDrops3d.ts';
 import { setupRooms3d } from './game/rooms3d.ts';
 import { resumeRun3d, setupRuns3d } from './game/runs3d.ts';
+import { setupSoundWire3d } from './game/soundWire3d.ts';
 import { addMenuExtras3d, addSettingsRows3d } from './game/settingsRows3d.ts';
 import { beginBarStart, clearBarStart, setupStartBar3d, startChoice } from './game/startBar3d.ts';
 import { setupTapForgive3d } from './game/tapForgive3d.ts';
+import { setupLanternGlass3d } from './tavern/lanternGlass3d.ts';
 import { setupTavernHud3d } from './game/tavernHud3d.ts';
 import { groundY } from './blocks/blockLayout.ts';
 import { U } from './kit.ts';
@@ -69,6 +72,7 @@ async function start(): Promise<void> {
   await runTitle3d(); // the 3D title screen (title/): Play, coins, ease in; ?notitle skips
   // A new 3D save opens the 3D character maker first (charMaker/).
   const storage3d = prefixedStorage(browserStorage());
+  startStepTimings(storage3d, performance.now()); // 2.1
   const game = await openGame3d(storage3d, Date.now, Math.random, () => runCharMaker3d(ui), (a) => (opened = a), startChoice(storage3d));
   // START BEHIND YOUR BAR (trial, game/startBar3d.ts): a new bar-start game begins its guide at the tap and its first evening.
   if (game.fresh === 'bar') beginBarStart(storage3d);
@@ -156,6 +160,9 @@ async function start(): Promise<void> {
     roomChanged: (r) => (view.room = r),
     bagChanged: () => void invRef?.refresh(),
     busy: () => build.busy || panels.open !== null,
+    // W4 NO BLOCKS IN ROOMS: one-world mode sets api.roomBlocks = false (below); the refusal toast's button walks out onto your land.
+    roomBlocks: () => api.roomBlocks,
+    openLand: () => void realmRef?.enter(),
   });
   blocks.setRoom(room);
   // ROOM DROPS: ground items of the room (breaks, harvests, the Drop button), stepped through the GameAPI and drawn here.
@@ -189,6 +196,7 @@ async function start(): Promise<void> {
   await inventory.refresh();
 
   const worldMode = worldModeOf(new URLSearchParams(location.search).get('world'), storage3d.get(WORLD_MODE_KEY));
+  if (worldMode === 'one') api.roomBlocks = false; // W4: new blocks and block seeds go on the land, not in rooms (device pref, not the save)
   // THE ROOMS (game/rooms3d.ts): the room switch and its Worlds cards, paint mode, the Room panel, the lakeside.
   const { places, paint, roomPanel, lake } = setupRooms3d({
     api, ui, panels, toast, popups, scene: stage.scene, view, me, first, build, blocks, roomDrops, tavern, hud, worldMode, rayAt, lightRoom,
@@ -211,9 +219,12 @@ async function start(): Promise<void> {
     moveMode: modes.moveMode,
     quickBreak: () => rows.quickBreak(),
     oneWorld: worldMode === 'one',
+    lake,
   });
   const { mine, crypt, realm } = runs;
   realmRef = realm;
+  // THE LIVING TAVERN SOUND (game/soundWire3d.ts): night for birds / crickets, the realm block under the feet for footsteps.
+  setupSoundWire3d({ night: () => stage.night, blockUnderFeet: () => realm.blockUnderFeet() });
   const rows = addSettingsRows3d({ menu: hud.menu, storage: storage3d, toast, particles, welcome, worldMode, modes, releaseStick: () => input.stick.release(), snapNow: () => rig.snapNow() });
   resumeRun3d(api, runs);
   /** The run that owns the screen and the input (the mine, the crypt or the realm), or null in a room. */
@@ -268,18 +279,27 @@ async function start(): Promise<void> {
   await inventory.refresh();
   hud.showOpenSign(view.room.kind === 'shop');
   audio3d.setPlace(view.room.kind);
-  const stats = addMenuExtras3d(hud.menu, stage.renderer, storage3d, () => api.halt()); // sound, debug stats, save file, cave debug
+  const stats = addMenuExtras3d(hud.menu, stage.renderer, storage3d, () => api.halt(), toast); // sound, debug stats, save file, cave debug
   if (game.notice) toast(game.notice);
   api.onSaveTrouble(toast); // SAFE LOAD: a write that fails is told once
 
   // INPUT (core/inputRouter3d.ts): press, tap, hold, drag, pinch and the stick go to the run, the paint, the pour, building, the lake,
   // the blocks, the place or a walk. The guide's walking step names the active control.
   setGuideMoveMode(modes.moveMode);
+  // C1 LANTERN GLASS (tavern/lanternGlass3d.ts): a tap shows an info card instead of using the thing.
+  const glass = setupLanternGlass3d({
+    ui, canvas: stage.canvas, rayAt, view,
+    pickBlock: (r) => blocks.blocks.pick(r), pickPlant: (r) => blocks.plants.pick(r),
+    pickGuest: (at) => { const c = forgive.choose(at); return c !== null && c !== 'exact' && c.cand.ref.kind === 'guest' ? c.cand.ref.id : null; },
+    tavern: () => (view.room.kind === 'shop' ? tavern.store.view : null),
+  });
+  hud.addSignButton(glass.button);
   const input = setupInputRouter3d({
     api, canvas: stage.canvas, ui, panels, menu: hud.menu, rig, view, me, modes, rayAt, runOn, realm, build, paint, blocks, lake, places, cat, usables, forgive, inventory,
     walked: () => (first.walked = true),
     mineOrCrypt: () => mine.active || crypt.active,
     pour: tavern.pour.control,
+    glass,
   });
   const { stick, stickWalk } = input;
   // FREE ROTATION: the on-screen rotate control (turn left, compass, turn right) drives whichever camera is on (room, run or realm).

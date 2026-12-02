@@ -1,0 +1,46 @@
+// UI SOUNDS for toasts: toastCue (PURE, uiCues3d.test.ts) picks the sound of a toast from its words (the same reading as ui/toast.ts
+// toastKind: refused = the soft error buzz, a level or rank up = the short fanfare, good news = a chime, the rest = one soft note).
+// watchToasts (DOM) listens to every toast box on the page (no hook in the game files needed): it calls back with the new text.
+
+export type ToastCue = 'fanfare' | 'error' | 'good' | 'info';
+
+const WARN = /not enough|cannot|can't|nothing|refused|too |no .* left|need more|you need|full|blocked|not grown|opens at/;
+const UP = /^level \d+!|rank up|new rank|upgraded to level|reached rank|renown rank/;
+const GOOD = /gem|gold|coin|book|recipe|unlocked|new |caught|collected|ready/;
+
+export function toastCue(text: string): ToastCue {
+  const t = text.toLowerCase().trim();
+  if (UP.test(t)) return 'fanfare';
+  if (WARN.test(t)) return 'error';
+  if (GOOD.test(t)) return 'good';
+  return 'info';
+}
+
+/** Calls `onText` whenever a toast box (.toast) shows a new text. Finds the boxes now and again every 2 s (a box made later); cheap. Returns stop. */
+export function watchToasts(onText: (text: string) => void): () => void {
+  const seen = new WeakSet<Element>();
+  const observers: MutationObserver[] = [];
+  const attach = (box: Element): void => {
+    if (seen.has(box)) return;
+    seen.add(box);
+    let last = '';
+    const check = (): void => {
+      const shown = !(box as HTMLElement).hidden;
+      const text = shown ? (box.textContent ?? '').trim() : '';
+      if (shown && text !== '' && text !== last) onText(text);
+      last = text;
+    };
+    const mo = new MutationObserver(check);
+    mo.observe(box, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
+    observers.push(mo);
+  };
+  const scan = (): void => {
+    for (const b of document.querySelectorAll('.toast')) attach(b);
+  };
+  scan();
+  const timer = window.setInterval(scan, 2000);
+  return () => {
+    window.clearInterval(timer);
+    for (const mo of observers) mo.disconnect();
+  };
+}

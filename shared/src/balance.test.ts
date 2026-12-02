@@ -462,3 +462,21 @@ describe('MINE CAVES: the cave floors keep the mine income', () => {
     }
   });
 });
+// GOLD AS FURNITURE (owner 2 Dec, goldFurni.ts): the coin pieces are a closed loop: minting and melting move the same gold, and a
+// piece is worth in gems exactly its gold at the store price (so no gold -> gems path opens through the pieces).
+describe('gold as furniture stays a closed loop', () => {
+  it('mint then melt gives back exactly the same gold, and each piece is worth its gold in gems', async () => {
+    const { GOLD_PIECES, exchangeFurniToGold, exchangeGoldToFurni, goldPieceGems } = await import('./goldFurni.ts');
+    const { GOLD_PRICE_GEMS } = await import('./config.ts');
+    const { applyChange } = await import('./ledger.ts');
+    const { createNewPlayer } = await import('./newPlayer.ts');
+    const { getFurnitureType } = await import('./furniture.ts');
+    for (const p of GOLD_PIECES) {
+      const s0 = applyChange(createNewPlayer(undefined, 1000), { reason: 'debug', gold: p.gold * 3 }, 0)!;
+      const s2 = exchangeFurniToGold(exchangeGoldToFurni(s0, p.id, 3, 1, true)!, p.id, 3, 2, true)!;
+      expect(s2.player.wallet, p.id).toEqual(s0.player.wallet);
+      expect(goldPieceGems(p.id), p.id).toBe(p.gold * GOLD_PRICE_GEMS);
+      expect(getFurnitureType(p.id).inCatalog, p.id).toBe(false);
+    }
+  });
+});

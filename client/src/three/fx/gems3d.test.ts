@@ -1,0 +1,97 @@
+import * as THREE from 'three';
+import { describe, expect, it } from 'vitest';
+import { DROP_MAGNET_PX, GEM_DENOMS } from '@pixel-hotel/shared';
+import { inPalette } from '../core/ramps.ts';
+import { FLY_IN_S, flyCurve, followK, GEM_LOOKS, gemLookOf, magnetLift, sparkleOf } from './gemLook.ts';
+import { GemField, GemLayer, gemGeometry } from './gems3d.ts';
+
+describe('gem looks (owner 2 Dec)', () => {
+  it('five looks, each its own colour family, growing with value (0.55 .. 1.25 of the base)', () => {
+    const scales = GEM_DENOMS.map((d) => GEM_LOOKS[d].scale);
+    expect(scales).toEqual([1.25, 1, 0.8, 0.65, 0.55]);
+    const mids = new Set(GEM_DENOMS.map((d) => GEM_LOOKS[d].ramp[1]));
+    expect(mids.size).toBe(5);
+    expect(GEM_LOOKS[1].ramp[1]).toBe('sky');
+    expect(gemLookOf(120).denom).toBe(100);
+    expect(gemLookOf(3).denom).toBe(1);
+  });
+
+  it('the faceted gem uses only its Endesga ramp colours and faces outward', () => {
+    const g = gemGeometry(GEM_LOOKS[25].ramp);
+    const pos = g.getAttribute('position');
+    expect(pos.count).toBe(6 * 4 * 3);
+    const col = g.getAttribute('color');
+    const hexes = new Set<string>();
+    for (let i = 0; i < col.count; i++) hexes.add(`#${new THREE.Color(col.getX(i), col.getY(i), col.getZ(i)).getHexString()}`);
+    for (const h of hexes) expect(inPalette(h)).toBe(true);
+    expect(hexes.size).toBeGreaterThanOrEqual(2);
+    g.dispose();
+  });
+});
+
+describe('pickup curves are time-based, not frame-based', () => {
+  it('flyCurve: starts slow, speeds up, lands exactly, small arc, shrinks at the end', () => {
+    expect(flyCurve(0)).toEqual({ p: 0, lift: 0, scale: 1 });
+    const end = flyCurve(1);
+    expect(end.p).toBeCloseTo(1);
+    expect(end.lift).toBeCloseTo(0);
+    expect(end.scale).toBeCloseTo(0.15);
+    // Ease-in: the first quarter covers less than a quarter of the way, and every step moves forward.
+    expect(flyCurve(0.25).p).toBeLessThan(0.25);
+    for (let k = 0.05; k <= 1; k += 0.05) expect(flyCurve(k).p).toBeGreaterThanOrEqual(flyCurve(k - 0.05).p);
+    expect(flyCurve(0.5).lift).toBeGreaterThan(0.3);
+  });
+
+  it('followK closes the same share over the same time at 30 and 144 fps', () => {
+    const after = (fps: number): number => {
+      let gap = 1;
+      for (let i = 0; i < fps / 2; i++) gap *= 1 - followK(1 / fps); // half a second
+      return gap;
+    };
+    expect(after(30)).toBeCloseTo(after(144), 6);
+  });
+
+  it('magnetLift: 0 at the radius edge and on arrival, up in between', () => {
+    expect(magnetLift(DROP_MAGNET_PX)).toBeCloseTo(0);
+    expect(magnetLift(0)).toBeCloseTo(0);
+    expect(magnetLift(DROP_MAGNET_PX / 2)).toBeGreaterThan(0.2);
+  });
+
+  it('sparkle is off most of the time and differs per gem', () => {
+    let on = 0;
+    for (let t = 0; t < 22; t += 0.05) if (sparkleOf(t, 3) > 0) on++;
+    expect(on / 440).toBeLessThan(0.2);
+    expect(sparkleOf(1, 1)).not.toBe(sparkleOf(1, 2));
+  });
+});
+
+describe('GemLayer / GemField (instanced, pooled)', () => {
+  it('draws any number of gems in five instanced meshes and hops a gone gem in with a pop', () => {
+    const scene = new THREE.Scene();
+    const f = new GemField(scene);
+    const spots = [100, 5, 5, 5, 5].map((value, i) => ({ id: `g${i}`, value, x: i * 0.2, z: 0 }));
+    f.sync(spots, { x: 3, z: 0 }, 1 / 60, 0);
+    expect(f.layer.drawn).toBe(5);
+    const instanced = f.layer.group.children.filter((c) => c instanceof THREE.InstancedMesh);
+    expect(instanced.length).toBe(5 + 2);
+    // All picked up: they fly for FLY_IN_S, then pop.
+    let t = 0;
+    for (let i = 0; i < Math.ceil(FLY_IN_S * 60) + 2; i++) f.sync([], { x: 3, z: 0 }, 1 / 60, (t += 1 / 60));
+    expect(f.layer.drawn).toBe(0);
+    expect(f.layer.popping).toBeGreaterThan(0);
+    for (let i = 0; i < 60; i++) f.sync([], { x: 3, z: 0 }, 1 / 60, (t += 1 / 60));
+    expect(f.layer.popping).toBe(0);
+    f.dispose();
+    expect(scene.children).toHaveLength(0);
+  });
+
+  it('caps at its capacity instead of growing', () => {
+    const scene = new THREE.Scene();
+    const L = new GemLayer(scene, 4);
+    L.begin();
+    for (let i = 0; i < 10; i++) L.gem(1, 0, 0, 0, 0);
+    L.end(0);
+    expect(L.drawn).toBe(4);
+    L.dispose();
+  });
+});

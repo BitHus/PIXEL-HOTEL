@@ -24,6 +24,7 @@ import { createRunSteer } from '../core/runSteer.ts';
 import type { Stage } from '../core/stage.ts';
 import { hex } from '../kit.ts';
 import { RIM_COOL, RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
+import { floatAbove } from '../people/blocky/heights.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { cellAtPx, diggableCell } from './mineLayout.ts';
 import { aheadDig } from './mineReach.ts';
@@ -67,7 +68,7 @@ export interface Mine3dHooks {
   /** The result button reads "Back to the <this>" (e.g. 'tavern'). */
   backTo(): string;
   /** A sound (audio/audio3d.ts sfx). */
-  sfx?(name: 'punch' | 'break'): void;
+  sfx?(name: 'punch' | 'break' | 'coins'): void;
   /** MINE CAVES (B5 block voices): a node hit or broken, in the voice of its material (audio3d.block); progress 0..1 = hits done / hardness. */
   block?(kind: 'hit' | 'break', id: string, progress: number): void;
   /** CONTROLS BY PLACE: the big action button digs the block ahead when no enemy is in reach. */
@@ -372,8 +373,19 @@ export function setupMine3d(h: Mine3dHooks) {
       else if (e.t === 'rope_start') toast('Roping up: stand still for 3 seconds.');
       else if (e.t === 'rope_broken') toast(e.why === 'hurt' ? 'The rope slipped: you were hurt.' : 'You let go of the rope.');
       else if (e.t === 'potion') toast(`+${e.healed} hp`);
+      else if (e.t === 'gem_pickup') {
+        // EC14: a gem stack fires one event per piece: one clink per GEM_SFX_GAP_MS.
+        const now = performance.now();
+        if (now - gemSfxAt >= GEM_SFX_GAP_MS) {
+          h.sfx?.('coins');
+          gemSfxAt = now;
+        }
+      }
     }
   }
+  /** The last gem clink (performance.now ms); a stack's pieces clink at most once per GEM_SFX_GAP_MS. */
+  const GEM_SFX_GAP_MS = 60;
+  let gemSfxAt = -Infinity;
 
   /** Hits done over the hardness of the node (0..1) for the block voice pitch. */
   function blockProgress(r: DungeonRun, cell: number): number {
@@ -651,7 +663,7 @@ export function setupMine3d(h: Mine3dHooks) {
         rig.camera.position.x += Math.sin(t * 70) * a;
         rig.camera.position.z += Math.cos(t * 83) * a;
       }
-      const head = rig.toScreen(new THREE.Vector3(ax, 2.2, az));
+      const head = rig.toScreen(new THREE.Vector3(ax, floatAbove(me.c.headTopY()), az)); // DOLL HEIGHTS
       h.popups.update(head);
       if (label.key !== null) {
         const lp = rig.toScreen(new THREE.Vector3((labelCell % r.map.cols) + 0.5, 1.3, Math.floor(labelCell / r.map.cols) + 0.5));

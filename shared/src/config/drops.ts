@@ -10,16 +10,22 @@ export const DROP_SCATTER_MIN_PX = 4;
 export const DROP_SCATTER_MAX_PX = 12;
 /** OWNER OPEN: a drop waits this long after it spawned before it can fly to the avatar (so the pop is seen). */
 export const DROP_PICKUP_DELAY_MS = 350;
-/** OWNER OPEN: the avatar pulls a drop within this many px of its feet (plan proposal 48; 64 because the avatar stops at dig reach, up to about 48 px from the broken block, plus the scatter)... */
-export const DROP_MAGNET_PX = 64;
-/** ...and gold and gems from this far (they fly faster and on a curve). */
-export const DROP_MAGNET_FAST_PX = 80;
+/** PROPOSAL (owner 2 Dec: "everything flies to you when you are near, you do not have to stand in it"; was 64, gold and gems 80, room
+ *  breaks 112): ONE pull radius for EVERY ground thing (items, ore, gems, gold, plant yields, room, realm, mine and crypt drops, the
+ *  crypt/mine gem piles): 3.5 cells = punch / dig reach (3 cells) plus half a cell, so whatever you break in reach comes to you, and a
+ *  drop lying a few steps away does too (the small doll characters stop farther from things). */
+export const DROP_MAGNET_PX = 3.5 * 32;
+/** Gold and gems: the same radius since 2 Dec (they still fly faster and on a curve). */
+export const DROP_MAGNET_FAST_PX = DROP_MAGNET_PX;
 /** A flying drop is picked up once it is this close to the avatar (px). */
 export const DROP_TOUCH_PX = 12;
-/** The magnet flight: start speed, acceleration and top speed (px/s, px/s^2). Always faster than any walk. */
-export const DROP_MAGNET_SPEED = 160;
-export const DROP_MAGNET_ACCEL = 900;
-export const DROP_MAGNET_MAX_SPEED = 480;
+/** The magnet flight (PROPOSAL 2 Dec, was 160 / 900 / 480): it starts slow (the eye sees it lift off), then accelerates hard up to a
+ *  top speed far above any walk (px/s, px/s^2). From the edge of the radius it lands in about 0.3 s. */
+export const DROP_MAGNET_SPEED = 96;
+export const DROP_MAGNET_ACCEL = 1600;
+export const DROP_MAGNET_MAX_SPEED = 560;
+/** GEM STACKS (owner 2 Dec, shared/src/gemStacks.ts): one gem drop shows as at most this many denomination gems (1 / 5 / 25 / 100 / 500). */
+export const GEM_STACK_MAX_PIECES = 12;
 /** Gold and gems curve in: the sideways share of the speed at the edge of the radius (0 = straight). */
 export const DROP_MAGNET_CURVE = 0.5;
 /** At most this many drops lie on one floor or room; past it new loot goes straight to the bag. */
@@ -41,5 +47,5 @@ export const DROP_OWNER_DELAY_MS = 3000;
 export const DROP_CONFIRM_OVER = 10;
 
 /** Room BREAK drops pull from this far (px): punch reach (BLOCK_REACH 3 cells) plus half a cell, so a block broken at full reach still flies
- *  to the avatar (owner: picked up automatically). Player drops keep the normal DROP_MAGNET_PX. */
-export const ROOM_BREAK_MAGNET_PX = 3.5 * 32;
+ *  to the avatar (owner: picked up automatically). Since 2 Dec this IS DROP_MAGNET_PX (one radius everywhere); kept as a name for callers. */
+export const ROOM_BREAK_MAGNET_PX = DROP_MAGNET_PX;

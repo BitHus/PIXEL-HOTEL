@@ -1,12 +1,16 @@
 // DEV-ONLY 3D avatar gallery (client/three-avatars.html; vite build only builds index.html, so it never ships).
 // Every hair, top, bottoms, hat, outer and role, plus the poses, seen with the game camera (orthographic 2:1 iso, yaw 45, 30 down).
-// ?turn=0..3 ?zoom=N ?night=1 ?rows=hair,top,bottoms,hat,outer,role,pose ?guest=N (base look) ?yaw=deg ?pitch=deg
+// ?turn=0..3 ?zoom=N ?night=1 ?rows=hair,top,bottoms,hat,outer,role,pose,dolls,scene ?guest=N (base look) ?yaw=deg ?pitch=deg
 import * as THREE from 'three';
-import { CLOTHING, guestLook } from '@pixel-hotel/shared';
+import { CLOTHING, getFurnitureType, guestLook, PALETTE_NAMES } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import { Character, type Gesture, type Look } from '../character.ts';
 import { lookOf } from './look3d.ts';
 import { ROLES, roleLook } from './roles3d.ts';
+import { furnitureModel } from '../models.ts';
+import { itemModel } from '../room/itemModel.ts';
+import { floatAbove, headTopAt, MARKER_LIFT, sitHipLift } from './blocky/heights.ts';
+import { BLOCKY, trayAt } from './blocky/proportions.ts';
 
 const params = new URLSearchParams(location.search);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -45,7 +49,90 @@ function addRow(items: { name: string; look: Look; act?: (c: Character) => void 
   row++;
 }
 const ids = (slot: string): string[] => CLOTHING.filter((c) => c.slot === slot).map((c) => c.id);
-if (rowsWanted.includes('hair')) addRow(ids('hair').map((id) => ({ name: id, look: { ...base, hairStyle: id } })));
+if (rowsWanted.includes('dolls')) {
+  // DOLL SHEET row: the default look, six clothing combos (clothes are the star), two guests.
+  const g3 = guestLook(3);
+  const ci = (n: string): number => PALETTE_NAMES.indexOf(n as (typeof PALETTE_NAMES)[number]);
+  const C = (name: string, o: Partial<typeof g3>) => ({ name, look: lookOf({ ...g3, ...o }) });
+  addRow([
+    { name: 'default', look: base },
+    C('cook', { skin: ci('tan'), top: 'apron', bottoms: 'trousers', hat: 'cook_cap', shirt: ci('cream'), legs: ci('dusk'), hairStyle: 'bob' }),
+    C('knight', { skin: ci('skin'), top: 'jerkin', bottoms: 'breeches', hat: 'knight_helm', outer: 'tabard', shirt: ci('steel'), legs: ci('slate'), hairStyle: 'short' }),
+    C('keeper', { skin: ci('sand'), top: 'tunic', bottoms: 'trousers', hat: 'tavern_keeper_hat', outer: 'belt', shirt: ci('crimson'), legs: ci('walnut'), hairStyle: 'curly' }),
+    C('mage', { skin: ci('tan'), top: 'ember_robe', bottoms: 'skirt', hat: 'feather_cap', shirt: ci('orchid'), legs: ci('plum'), hairStyle: 'long' }),
+    C('traveller', { skin: ci('skin'), top: 'wayfarer_cloak', bottoms: 'baggy', hat: 'hood_coif', outer: 'cloak', shirt: ci('forest'), legs: ci('oak'), hairStyle: 'braids' }),
+    C('farmer', { skin: ci('sand'), top: 't_shirt', bottoms: 'overalls', hat: 'straw_hat', shirt: ci('butter'), legs: ci('sky'), hairStyle: 'ponytail' }),
+    { name: 'guest 5', look: lookOf(guestLook(5)) },
+    { name: 'guest 9', look: lookOf(guestLook(9)) },
+  ]);
+}
+if (rowsWanted.includes('scene')) {
+  // DOLL SHEET r2: the doll with real furniture: a bar stool at a bar piece, a chair behind a table (the camera's view of a
+  // seated guest), a bed, a waiter with a tray of mugs, and a guest with the order marker over a seated head.
+  const y0 = row * 80;
+  const fm = (id: string, x: number, z: number, ry = 0): void => {
+    const t = getFurnitureType(id);
+    const m = furnitureModel(id, t.w, t.d);
+    m.position.set(x / 32, 0, z / 32);
+    m.rotation.y = ry;
+    scene.add(m);
+  };
+  const seat = (x: number, z: number, yaw: number, y: number, look: Look, name: string, act?: (c: Character) => void): void => {
+    const c = new Character(look, { x, y: z }, 40, x);
+    c.sit({ x, y: z }, yaw, y);
+    act?.(c);
+    scene.add(c.root);
+    people.push(c);
+    const el = document.createElement('div');
+    el.className = 'lbl';
+    el.textContent = name;
+    lblRoot.appendChild(el);
+    labels.push({ el, at: new THREE.Vector3(x / 32, 0, z / 32 + 0.9) });
+  };
+  const g3 = guestLook(3);
+  const ci = (n: string): number => PALETTE_NAMES.indexOf(n as (typeof PALETTE_NAMES)[number]);
+  const farmer = lookOf({ ...g3, skin: ci('sand'), top: 't_shirt', bottoms: 'overalls', hat: 'straw_hat', shirt: ci('butter'), legs: ci('sky'), hairStyle: 'ponytail' });
+  const mage = lookOf({ ...g3, skin: ci('tan'), top: 'ember_robe', bottoms: 'skirt', shirt: ci('orchid'), legs: ci('plum'), hairStyle: 'bob' });
+  // Bar stool beside a bar piece (side view), then a chair behind a table facing the camera.
+  fm('bar', 32, y0);
+  fm('bar_stool', 0, y0);
+  seat(0, y0, Math.PI / 2, 0.68, farmer, 'bar stool');
+  fm('table', 128, y0 + 16);
+  fm('chair', 128, y0 - 16);
+  seat(128, y0 - 16, 0, 0.52, mage, 'chair + table');
+  const marker = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), new THREE.MeshStandardMaterial({ color: hex('cream') }));
+  marker.position.set(128 / 32, floatAbove(headTopAt(BLOCKY, 0.52 + sitHipLift())) + MARKER_LIFT, (y0 - 16) / 32);
+  scene.add(marker);
+  // A bed (the doll lies on its back, head on the far end) and a waiter with a tray of mugs.
+  fm('bed', 240, y0);
+  const sleeper = new Character(lookOf(guestLook(5)), { x: 240, y: y0 }, 40, 3);
+  sleeper.lie({ x: 240, y: y0 }, 0);
+  scene.add(sleeper.root);
+  people.push(sleeper);
+  const waiter = new Character(lookOf(guestLook(8), true), { x: 340, y: y0 }, 40, 4);
+  waiter.carry(true);
+  const tray = new THREE.Group();
+  tray.position.set(0, trayAt().y, trayAt().z);
+  tray.add(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.04, 0.42), new THREE.MeshStandardMaterial({ color: hex('walnut') })));
+  for (let i = 0; i < 3; i++) {
+    const m = itemModel('root_ale');
+    m.scale.setScalar(0.8);
+    m.position.set((i - 1) * 0.2, 0.03, 0);
+    tray.add(m);
+  }
+  waiter.root.add(tray);
+  scene.add(waiter.root);
+  people.push(waiter);
+  for (const [x, name] of [[240, 'bed'], [340, 'tray']] as const) {
+    const el = document.createElement('div');
+    el.className = 'lbl';
+    el.textContent = name;
+    lblRoot.appendChild(el);
+    labels.push({ el, at: new THREE.Vector3(x / 32, 0, y0 / 32 + 0.9) });
+  }
+  row++;
+}
+if (rowsWanted.includes('hair'))addRow(ids('hair').map((id) => ({ name: id, look: { ...base, hairStyle: id } })));
 if (rowsWanted.includes('top')) addRow(ids('top').map((id) => ({ name: id, look: { ...base, top: id } })));
 if (rowsWanted.includes('bottoms')) addRow(ids('bottoms').map((id) => ({ name: id, look: { ...base, bottoms: id } })));
 if (rowsWanted.includes('hat')) addRow(ids('hat').map((id) => ({ name: id, look: { ...base, hat: id } })));

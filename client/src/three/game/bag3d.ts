@@ -1,6 +1,7 @@
 // THE BAG AND THE CATALOG (3D, split out of main.ts, NOTES MAIN SPLIT): the inventory (hotbar, bag drawer, its slot picks) and the
 // catalog, which reads the bag's free pieces as "owned". A picked block or seed goes to the block play, or to the realm while it is on.
 // No rules here.
+import { mountPunchToggle } from './punchToggle3d.ts';
 import type { GameAPI, Player, Room } from '@pixel-hotel/shared';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -75,6 +76,9 @@ export async function setupBag3d(h: Bag3dHooks) {
       }),
     startPlacing: (id) => build.startPlacing(id),
   });
+  // 2.5: the punch / chill toggle at the hotbar's left end.
+  const bar = ui.querySelector<HTMLElement>('.hotbar');
+  if (bar && !bar.querySelector('.punch-toggle3d')) mountPunchToggle(bar);
   inv = inventory;
   return { inventory, catalog };
 }

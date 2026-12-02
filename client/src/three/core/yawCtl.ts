@@ -125,6 +125,16 @@ export class YawCtl {
     this.goal = nearestQuarter(this.goal);
   }
 
+  /** ONE SHARED YAW (cameraPrefs.followShared): another camera turned while this one was off screen; jump there, no spin, no drag left. */
+  adopt(v: number): void {
+    this.yaw = v;
+    this.goal = v;
+    this.vel = 0;
+    this.spinning = 0;
+    this.dragging = false;
+    this.dragged = 0;
+  }
+
   /** Back to the first view (a compass tap). */
   reset(): void {
     this.goal = nearestStartYaw(this.goal);

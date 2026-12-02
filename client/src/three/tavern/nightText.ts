@@ -1,5 +1,5 @@
 // K1 slice 3 THE TAVERN NIGHT: the words of the bell and the night card (pure, tested in nightText.test.ts). No rules: the numbers come from the GameAPI.
-import type { NightCard, NightRefusal } from '@pixel-hotel/shared';
+import { nightWhyLines, regularOf, type NightCard, type NightFix, type NightRefusal, type NightWhyLine } from '@pixel-hotel/shared';
 import { moneyWords } from '../../ui/moneyWord.ts';
 
 /** m:ss of a time left. */
@@ -42,8 +42,37 @@ export function nightCardRows(card: NightCard, seatName: string | null): [string
     ['Renown', `+${card.renown}`],
   ];
   if (card.tokens > 0) rows.push(['Claw tries', `+${card.tokens}`]);
+  // G4 REGULARS: who of the six locals came in tonight.
+  const regs = (card.regulars ?? []).map((id) => regularOf(id)?.name).filter((n): n is string => !!n);
+  if (regs.length > 0) rows.push(['Regulars', regs.join(', ')]);
   if (card.bestSeat) rows.push(['Best seat', `${seatName ?? 'A seat'} (${card.bestSeat.gems} ${moneyWords()})`]);
   return rows;
+}
+
+/** 2.7 WHY LINES for the card (shared nightWhyLines); the regulars line is left out because the rows above already name them. */
+export function nightWhyRows(card: NightCard): NightWhyLine[] {
+  return nightWhyLines(card).filter((l) => l.kind !== 'regulars');
+}
+
+/** The one-tap fix button of a why line. */
+export function whyFixLabel(fix: NightFix): string {
+  switch (fix) {
+    case 'refill_taps':
+      return 'Refill taps';
+    case 'refill_stash':
+      return 'Refill stash';
+    case 'add_seats':
+      return 'Add seats';
+    case 'menu':
+      return 'Menu';
+  }
+}
+
+/** The toast after a refill fix: how many mugs or plates moved (0 = nothing in the bag to put in). */
+export function whyRefillText(fix: 'refill_taps' | 'refill_stash', moved: number): string {
+  const what = fix === 'refill_taps' ? 'taps' : 'food stash';
+  if (moved <= 0) return fix === 'refill_taps' ? 'Nothing to refill the taps with: brew more first.' : 'Nothing to refill the food stash with: cook more first.';
+  return `Refilled the ${what}: ${moved} ${fix === 'refill_taps' ? (moved === 1 ? 'mug' : 'mugs') : moved === 1 ? 'plate' : 'plates'}.`;
 }
 
 /** The card's closing line: how the night ended. */

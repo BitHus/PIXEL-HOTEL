@@ -1,6 +1,6 @@
 // ITEM CARD (IT 7, docs/RESEARCH-ITEMS.md): a compact card for any item: icon, name in rarity style, rank, a one-line description and
 // the three sections Made from / Used in / Found in (ui/itemLinks.ts, at most CARD_MAX_LINES each then "+N more"). Read only.
-import { GEAR_PIECES, RANK_NAMES, getFurnitureType, isMaterialId, type GearId, type MaterialId } from '@pixel-hotel/shared';
+import { GEAR_PIECES, RANK_NAMES, getFurnitureType, goldPieceValue, isMaterialId, type GearId, type MaterialId } from '@pixel-hotel/shared';
 import './itemCard.css';
 import { el, textButton } from './dom.ts';
 import { furnitureIconUrl, gearIconUrl, materialIconUrl } from './itemIcon.ts';
@@ -49,6 +49,12 @@ function section(title: string, lines: readonly LinkLine[], emptyText: string): 
   return sec;
 }
 
+/** GOLD AS FURNITURE: one extra button per item card (the Exchange button on a gold piece), set by the game; null = none. */
+let extra: ((id: string, close: () => void) => HTMLElement | null) | null = null;
+export function setItemCardExtra(f: typeof extra): void {
+  extra = f;
+}
+
 /** The card element for an item (no shade). */
 export function buildItemCard(id: string, close: () => void): HTMLElement {
   const f = itemFacts(id);
@@ -65,7 +71,8 @@ export function buildItemCard(id: string, close: () => void): HTMLElement {
   const url = anyItemIconUrl(id);
   if (url) head.append(iconBox(url, 'confirm-icon'));
   const who = el('div', 'ic-who');
-  const meta = `${RANK_NAMES[f.rank]}${f.value !== null ? `, worth ${f.value} ${moneyWords()}` : ''}`;
+  const goldWorth = goldPieceValue(id);
+  const meta = `${RANK_NAMES[f.rank]}${goldWorth > 0 ? `, worth ${goldWorth} gold` : f.value !== null ? `, worth ${f.value} ${moneyWords()}` : ''}`;
   const name = rarityNameEl(f.name, f.rank, 'div');
   name.classList.add('ic-name');
   who.append(name, el('div', 'ic-meta', meta));
@@ -79,6 +86,8 @@ export function buildItemCard(id: string, close: () => void): HTMLElement {
     section('Found in', links.foundIn, 'No fixed source.'),
   );
   const actions = el('div', 'ic-actions');
+  const more = extra?.(id, close);
+  if (more) actions.append(more);
   actions.append(textButton('Close', close, 'quiet'));
   box.append(x, el('h2', 'panel-title plate', 'Item'), head, body, actions);
   return box;

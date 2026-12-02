@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCK_TYPES, getBlockType, type BlockType } from './blockTypes.ts';
-import { approachSpot, blockDrops, blockProblem, crackStage, hitBlock, hitsNow, inReach, placeBlock, type BlockContext } from './blocks.ts';
-import { BLOCK_HEAL_MS, BLOCK_HIT_COOLDOWN_MS, BLOCK_REACH, BUILD_CELL, GEM_DROP_MULT, GEM_RANK_MULT } from './config.ts';
+import { approachSpot, blockDrops, blockProblem, crackStage, hitBlock, hitsNow, inReach, isBlockSeed, placeBlock, roomBlocksProblem, type BlockContext } from './blocks.ts';
+import { BLOCK_HEAL_MS, BLOCK_HIT_COOLDOWN_MS, BLOCK_REACH, BUILD_CELL, GEM_DROP_MULT, GEM_RANK_MULT, ROOM_BLOCKS_ENABLED } from './config.ts';
 import { buyBlocks, blockPrice, upgradeRoom } from './economy.ts';
 import { behindPoint, behindReachable, doorReachesMiddle, getFurnitureType, roomBlockers } from './furniture.ts';
 import type { GameState } from './gameState.ts';
@@ -372,5 +372,36 @@ describe('walking closer', () => {
     const grid = buildNavGrid(hotel(s), roomBlockers(hotel(s), s.items));
     // The wall at column 6 spans rows 0-9; rows 10-11 stay open, so the left side is reachable around the bottom.
     expect(approachSpot(grid, { x: 15 * 32 + 16, y: 2 * 32 + 16 }, 1, 2)).not.toBeNull();
+  });
+});
+
+describe('W4: no new blocks in rooms (one-world mode)', () => {
+  it('the rule refuses blocks and block seeds in hotel, tavern and farm only when room blocks are off', () => {
+    for (const kind of ['hotel', 'shop', 'farm'] as const) {
+      expect(roomBlocksProblem(kind, 'dirt', false)).toBe('not_here');
+      expect(roomBlocksProblem(kind, 'dirt_seed', false)).toBe('not_here');
+      expect(roomBlocksProblem(kind, 'dirt', true)).toBeNull();
+      expect(roomBlocksProblem(kind, 'dirt_seed', true)).toBeNull();
+      expect(roomBlocksProblem(kind, 'turnip_seed', false)).toBeNull(); // food crops on soil are unchanged
+    }
+    expect(roomBlocksProblem('lakeside', 'dirt', false)).toBeNull(); // other kinds keep their own answer
+    expect(roomBlocksProblem('hotel', 'dirt')).toBe(ROOM_BLOCKS_ENABLED ? null : 'not_here'); // default = the config
+    expect(isBlockSeed('dirt_seed')).toBe(true);
+    expect(isBlockSeed('turnip_seed')).toBe(false);
+    expect(isBlockSeed('dirt')).toBe(false);
+  });
+  it('placeBlock answers not_here with roomBlocks false and keeps the bag; true (and absent) places as before', () => {
+    const s = rich();
+    const id = s.player.hotelRoomId;
+    const off = placeBlock(s, id, 3, 3, 'dirt', 10, { ...free, roomBlocks: false });
+    expect(off).toEqual({ ok: false, problem: 'not_here' });
+    expect(placeBlock(s, id, 3, 3, 'dirt', 10, { ...free, roomBlocks: true }).ok).toBe(true);
+    expect(placeBlock(s, id, 3, 3, 'dirt', 10, free).ok).toBe(ROOM_BLOCKS_ENABLED);
+    // Stacking is refused too, and blocks already there stay and still break.
+    const one = put(s, id, 3, 3);
+    expect(placeBlock(one, id, 3, 3, 'stone', 10, { ...free, roomBlocks: false })).toEqual({ ok: false, problem: 'not_here' });
+    expect(blockProblem(hotel(one), one.items, getBlockType('stone'), 3, 3, { ...free, roomBlocks: false })).toBe('not_here');
+    const hit = hitBlock(one, id, 3, 3, 10_000, 0, seq(0.99), null);
+    expect(hit.ok && hit.kind).toBe('broken');
   });
 });

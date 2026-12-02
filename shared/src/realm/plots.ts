@@ -3,7 +3,7 @@
 // spawn), the shaft house plot to the south-east and the pond plot to the west. Every plot keeps clear of the surface lava pool and of the others.
 // A plot protects its whole column (any y): realmPlaceProblem and hitRealmBlock answer 'protected'. Blocks a trial player already put inside a
 // footprint stay until P (then they go to the bag). Sizes: config/realm.ts REALM_TAVERN_PLOT / REALM_SHAFT_PLOT / REALM_POND_PLOT (PROPOSAL).
-import { REALM_PLOT_POOL_GAP, REALM_POND_PLOT, REALM_SHAFT_PLOT, REALM_TAVERN_PLOT } from '../config/realm.ts';
+import { REALM_PLOT_POOL_GAP, REALM_POND_PLOT, REALM_POND_RIM, REALM_SHAFT_PLOT, REALM_TAVERN_PLOT } from '../config/realm.ts';
 import { realmWindow } from './grid.ts';
 import { surfacePoolOf } from './terrain.ts';
 
@@ -69,6 +69,8 @@ export function protectedPlot(land: PlotLand, x: number, z: number): 'tavern' | 
   const p = tavernPlot(land);
   if (inPlot(p.tavern, x, z)) return 'tavern';
   if (inPlot(p.shaft, x, z)) return 'shaft';
-  if (inPlot(p.pond, x, z)) return 'pond';
+  // W6: the pond's RIM (REALM_POND_RIM columns round it) is protected too, so its cast cells stay put.
+  const R = REALM_POND_RIM;
+  if (inPlot({ x0: p.pond.x0 - R, z0: p.pond.z0 - R, w: p.pond.w + 2 * R, d: p.pond.d + 2 * R }, x, z)) return 'pond';
   return null;
 }

@@ -13,7 +13,8 @@ import {
   isStump,
   nearestCastSpot,
   bobberPoint,
-  newFishSession,
+  newWaterSession,
+  pondCastOk,
   bonusesOf,
   treeRegrowMsOf,
   regrowInMs,
@@ -30,6 +31,7 @@ import {
 } from '@pixel-hotel/shared';
 import { finitePoint } from './apiShared.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
+import { realmApi } from './realmApi.ts';
 
 export const lakesideApi = {
   async getLakeside(h: LocalGameAPI): Promise<LakesideView> {
@@ -69,10 +71,12 @@ export const lakesideApi = {
   },
 
   async fishStart(h: LocalGameAPI): Promise<FishSession | null> {
-    if (h.room().kind !== 'lakeside') return null;
+    // W6 POND: in the realm the body must stand on the pond's bank (pondCastOk); the pond fishes as the 'pond' water type.
+    const pond = h.inRealm && pondCastOk(realmApi.grid(h), realmApi.body(h));
+    if (h.inRealm ? !pond : h.room().kind !== 'lakeside') return null;
     if (h.fish && !fishDone(h.fish)) return structuredClone(h.fish);
     if (!fishRecastReady(h.fishEarlyAt, h.now())) return null; // J10: an early pull-up locks the next cast for a moment
-    h.fish = newFishSession(h.rng, h.state.player.gear, bonusesOf(h.state.player));
+    h.fish = newWaterSession(pond ? 'pond' : 'lake', h.rng, h.state.player.gear, bonusesOf(h.state.player));
     return structuredClone(h.fish);
   },
 

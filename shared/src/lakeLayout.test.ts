@@ -156,9 +156,13 @@ describe('the lakeside layout (section 10d)', () => {
 });
 
 describe('casting (A3: the nearest spot by path, never round the pond)', () => {
+  it('1.9b: no cast spot stands in the water (a shore cell whose centre is watery is no spot)', () => {
+    for (const p of castSpots(grid)) expect(isWater(p), `${p.x},${p.y}`).toBe(false);
+  });
+
   it('cast spots are free cells next to the water: the shore all round and every pier cell', () => {
     const spots = castSpots(grid);
-    expect(spots.length).toBeGreaterThan(20);
+    expect(spots.length).toBeGreaterThan(14);
     for (const p of spots) {
       const c = cellAt(grid, p);
       expect(isCellFree(grid, c.c, c.r)).toBe(true);

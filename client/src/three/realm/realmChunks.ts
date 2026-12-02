@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { PALETTE, PALETTE_NAMES, R_GRASS as GRASS, type RealmGrid as Realm } from '@pixel-hotel/shared';
 import { HAZE, SEAM } from '../blocks/heightReads.ts';
 import { BASE_COLORS, mix, rgb } from './realmLooks.ts';
+import { createPondWater } from './pondWater3d.ts';
 import { CHUNK, meshChunk, type MeshArrays, type MeshLook, type Rgb, touchedChunks } from './realmMesher.ts';
 
 /** The cut-away tube radius (world units) and how far in front of the avatar it starts. */
@@ -57,12 +58,13 @@ function lavaTexture(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = c.height = s;
   const g = c.getContext('2d')!;
-  g.fillStyle = PALETTE[PALETTE_NAMES.indexOf('red')]!;
+  g.fillStyle = PALETTE[PALETTE_NAMES.indexOf('crimson')]!;
   g.fillRect(0, 0, s, s);
   let seed = 3;
   const rnd = (): number => (seed = (seed * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 26; i++) {
-    g.fillStyle = PALETTE[PALETTE_NAMES.indexOf(i % 3 === 0 ? 'butter' : i % 3 === 1 ? 'gold' : 'orange')]!;
+    // Tester 2 Dec: butter blobs + strong glow read as a pale orange cloud. Now a dark crust with orange veins and a few gold sparks.
+    g.fillStyle = PALETTE[PALETTE_NAMES.indexOf(i % 6 === 0 ? 'gold' : i % 3 === 1 ? 'walnut' : 'rust')]!;
     g.beginPath();
     g.arc(rnd() * s, rnd() * s, 2 + rnd() * 6, 0, Math.PI * 2);
     g.fill();
@@ -80,7 +82,7 @@ export interface CutUniforms {
   uR: { value: number };
 }
 
-function withCut(m: THREE.Material, u: CutUniforms): void {
+export function withCut(m: THREE.Material, u: CutUniforms): void {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
@@ -141,7 +143,7 @@ export function createChunks(realm: Realm, look: MeshLook): ChunkView {
   const atlas = atlasTexture();
   const solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: atlas, roughness: 0.82, metalness: 0 });
   const lavaTex = lavaTexture();
-  const lavaMat = new THREE.MeshStandardMaterial({ color: '#ffffff', map: lavaTex, emissive: new THREE.Color('#ff8a3a'), emissiveMap: lavaTex, emissiveIntensity: 1.2, roughness: 0.5 });
+  const lavaMat = new THREE.MeshStandardMaterial({ color: '#ffffff', map: lavaTex, emissive: new THREE.Color('#e8501e'), emissiveMap: lavaTex, emissiveIntensity: 0.6, roughness: 0.5 });
   withCut(solidMat, cut);
   withCut(lavaMat, cut);
   const nx = Math.ceil(realm.w / CHUNK);
@@ -189,6 +191,9 @@ export function createChunks(realm: Realm, look: MeshLook): ChunkView {
     buildMs.max = Math.max(buildMs.max, buildMs.last);
   };
   for (let cz = 0; cz < nz; cz++) for (let cx = 0; cx < nx; cx++) if (live(cx, cz)) build(key(cx, cz));
+  // W6: the pond's water material (pondWater3d.ts): one see-through surface with a shimmer and bank foam, +1 draw call.
+  const pond = createPondWater(realm);
+  if (pond.mesh) group.add(pond.mesh);
 
   return {
     group,
@@ -208,6 +213,7 @@ export function createChunks(realm: Realm, look: MeshLook): ChunkView {
     update(t) {
       lavaTex.offset.set(Math.sin(t * 0.3) * 0.08, t * 0.03);
       lavaMat.emissiveIntensity = 1.1 + Math.sin(t * 2.1) * 0.15;
+      pond.update(t);
     },
     dispose() {
       for (const m of meshes.values()) for (const o of [m.solid, m.lava]) if (o) o.geometry.dispose();
@@ -217,6 +223,7 @@ export function createChunks(realm: Realm, look: MeshLook): ChunkView {
       lavaMat.dispose();
       atlas.dispose();
       lavaTex.dispose();
+      pond.dispose();
     },
     get meshCount() {
       return group.children.length;

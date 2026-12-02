@@ -13,14 +13,16 @@ import { faceFor, gestureBlend, JOINTS, poseFor, STRIDE_PX, type BodyState, type
 import { BONE_INDEX, HIP_Y, skinnedFigure, type BoneName } from './people/rig3d.ts';
 import { BLOCKY_BROW_Y, BLOCKY_HIP_Y, acquireBlockyFigure, blockySkinnedFigure } from './people/blocky/figure.ts';
 import { BLOCKY_CHARACTERS } from './people/blocky/flag.ts';
+import { DEFAULT_BED_Y, DEFAULT_SEAT_Y } from './people/blocky/seatDefaults.ts';
+import { headTopAt, lieHip, sitHipLift } from './people/blocky/heights.ts';
+import { BLOCKY } from './people/blocky/proportions.ts';
 import { contactShadow, placeShadow } from './people/contactShadow.ts';
 
 export type { Look } from './people/look3d.ts';
 export type { Gesture, Mood } from './people/pose3d.ts';
 
-/** Seat and bed heights when the caller gives none (world units above the floor). */
-export const DEFAULT_SEAT_Y = 0.52;
-export const DEFAULT_BED_Y = 0.5;
+/** Seat and bed heights when the caller gives none (world units above the floor; people/blocky/seatDefaults.ts). */
+export { DEFAULT_BED_Y, DEFAULT_SEAT_Y };
 /** How quickly joints follow a new pose (per second; higher = snappier). */
 const BLEND = 12;
 
@@ -116,6 +118,13 @@ export class Character {
   /** Lying in a bed (lie). */
   get lying(): boolean {
     return this.state === 'lie';
+  }
+
+  /** DOLL HEIGHTS: world y of the bare head top now (standing, seated or on a block stack; lying = the body's top). */
+  headTopY(): number {
+    const hipY = this.bones.length ? this.bone('hips').position.y : BLOCKY.hipY;
+    if (this.state === 'lie') return this.root.position.y + hipY + Math.max(BLOCKY.headD, BLOCKY.torsoD) / 2;
+    return this.root.position.y + headTopAt(BLOCKY, hipY);
   }
 
   walk(path: Point[], arrive: (() => void) | null = null): void {
@@ -242,10 +251,12 @@ export class Character {
     // Hip height: standing, seated on a seat, or lying on a bed (the middle of the body on `pos`).
     let hipY = (BLOCKY_CHARACTERS ? BLOCKY_HIP_Y : HIP_Y) + target.hip.y;
     let hipZ = 0;
-    if (this.state === 'sit') hipY = this.seatY + 0.07;
+    if (this.state === 'sit') hipY = this.seatY + (BLOCKY_CHARACTERS ? sitHipLift(BLOCKY) : 0.07);
     if (this.state === 'lie') {
-      hipY = this.seatY + 0.17;
-      hipZ = 0.26;
+      // DOLL HEIGHTS: the lift and shift come from the proportions (the old body: 0.17 and 0.26).
+      const lie = BLOCKY_CHARACTERS ? lieHip(BLOCKY) : { lift: 0.17, z: 0.26 };
+      hipY = this.seatY + lie.lift;
+      hipZ = lie.z;
     }
     const hips = this.bone('hips');
     // Small changes (the walk bob) follow at once; big ones (sitting down, getting up) ease.

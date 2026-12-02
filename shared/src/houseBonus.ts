@@ -32,6 +32,8 @@ export function houseBonusCap(price: number): number {
 }
 
 export interface HouseBonus {
+  /** G4 REGULARS: the regular's favourite / taste part that was paid (after the cap; paid last, so it never adds past it). Absent = 0. */
+  regular?: number;
   /** The variety part that was paid (after the cap). */
   menu: number;
   /** The seat part that was paid (after the cap; the cap takes from the seat part last). */
@@ -39,16 +41,18 @@ export interface HouseBonus {
   total: number;
 }
 
-/** The house bonus of one sale: variety + seat gems, capped by the price. */
-export function houseBonus(price: number, menu: number, seat: number): HouseBonus {
-  const total = Math.min(Math.max(0, menu) + Math.max(0, seat), houseBonusCap(price));
+/** The house bonus of one sale: variety + seat gems (+ a regular's part, G4), together capped by the price. */
+export function houseBonus(price: number, menu: number, seat: number, regular = 0): HouseBonus {
+  const total = Math.min(Math.max(0, menu) + Math.max(0, seat) + Math.max(0, regular), houseBonusCap(price));
   const m = Math.min(Math.max(0, menu), total);
-  return { menu: m, seat: total - m, total };
+  const st = Math.min(Math.max(0, seat), total - m);
+  const r = total - m - st;
+  return r > 0 ? { regular: r, menu: m, seat: st, total } : { menu: m, seat: st, total };
 }
 
-/** The house bonus of an order: the breadth of what guests can order now (the ordered thing included), plus the seat's gems. */
-export function orderHouseBonus(offerIds: readonly string[], item: string, price: number, seatGems: number): HouseBonus {
-  return houseBonus(price, menuBonus(menuBreadth([...offerIds, item])), seatGems);
+/** The house bonus of an order: the breadth of what guests can order now (the ordered thing included), plus the seat's gems (+ a regular's part). */
+export function orderHouseBonus(offerIds: readonly string[], item: string, price: number, seatGems: number, regularGems = 0): HouseBonus {
+  return houseBonus(price, menuBonus(menuBreadth([...offerIds, item])), seatGems, regularGems);
 }
 
 /** What the Menu panel says about variety, e.g. "Variety: 4 things, +2 gems a guest (add 1 for +3)". */

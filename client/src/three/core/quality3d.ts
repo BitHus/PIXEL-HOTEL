@@ -1,0 +1,110 @@
+// PHONE QUALITY TIER (ROADMAP 2.9, CP7; docs/PERF-2DEC.md): High / Medium / Low graphics settings for the 3D renderer, picked
+// automatically from device hints (pixel ratio, screen size, touch, memory and core hints) and a short startup frame-time probe,
+// or chosen in Settings (Quality: Auto / High / Medium / Low, a DEVICE pref, never in the save). Pure decisions here; core/stage.ts
+// applies them. High = the approved look exactly as before (pixel ratio up to 2, 2048 PCF sun shadow, every light).
+
+export type QualityTier = 'high' | 'medium' | 'low';
+export type QualityPref = 'auto' | QualityTier;
+
+export interface QualitySettings {
+  /** The renderer's pixel ratio is min(devicePixelRatio, this). */
+  maxPixelRatio: number;
+  /** MSAA; fixed when the WebGL context is made (a change applies after a reload). */
+  antialias: boolean;
+  /** The sun casts shadows. */
+  shadows: boolean;
+  /** Sun shadow map size (square). */
+  shadowMapSize: number;
+  /** 0 = every candle and torch flame keeps its own light; N = N pooled lights follow the flames nearest the view (core/lightPool3d.ts). */
+  lightPool: number;
+  /** 4.7: the sun's shadow map is redrawn only when a caster changed (core/shadowDirty3d.ts), and at most every Nth frame (2 = 30 Hz at 60 fps). */
+  shadowEvery: number;
+}
+// Particles are not part of the tier: Settings > Effects already defaults to Light on a phone (core/particles3d.ts readEffects).
+
+export const QUALITY: Record<QualityTier, QualitySettings> = {
+  high: { maxPixelRatio: 2, antialias: true, shadows: true, shadowMapSize: 2048, lightPool: 0, shadowEvery: 1 },
+  medium: { maxPixelRatio: 1.5, antialias: true, shadows: true, shadowMapSize: 1024, lightPool: 6, shadowEvery: 2 },
+  low: { maxPixelRatio: 1, antialias: false, shadows: false, shadowMapSize: 512, lightPool: 4, shadowEvery: 2 },
+};
+
+/** Should the shadow map be redrawn this frame? dirty = a caster changed since the last redraw; framesSince = frames since that redraw. */
+export function shadowRedrawNow(dirty: boolean, framesSince: number, every: number): boolean {
+  return dirty && framesSince >= Math.max(1, every);
+}
+
+export const QUALITY_TIERS: readonly QualityTier[] = ['high', 'medium', 'low'];
+export const QUALITY_PREFS: readonly QualityPref[] = ['auto', 'high', 'medium', 'low'];
+export const QUALITY_LABEL: Record<QualityPref, string> = { auto: 'Auto', high: 'High', medium: 'Medium', low: 'Low' };
+
+export interface DeviceHints {
+  /** window.devicePixelRatio. */
+  dpr: number;
+  /** CSS px. */
+  width: number;
+  height: number;
+  /** A coarse pointer (phone, tablet). */
+  touch: boolean;
+  /** navigator.deviceMemory (GB, capped at 8 by the browser), null when unknown. */
+  memoryGB: number | null;
+  /** navigator.hardwareConcurrency, null when unknown. */
+  cores: number | null;
+}
+
+/** The tier from hints alone: a PC is High; a phone or tablet is Medium (a full-DPR 3x phone screen is ~4x the pixels of 1.5x); a weak device is Low. */
+export function tierFromHints(h: DeviceHints): QualityTier {
+  const weakMemory = h.memoryGB !== null && h.memoryGB <= 2;
+  const weakCpu = h.cores !== null && h.cores <= 2;
+  if (weakMemory || weakCpu) return 'low';
+  if (!h.touch) {
+    // A big screen at a high pixel ratio (4K laptop) on a low-memory machine renders a lot of pixels: Medium.
+    const devicePx = h.width * h.height * Math.min(h.dpr, 2) ** 2;
+    if (h.memoryGB !== null && h.memoryGB <= 4 && devicePx > 4_000_000) return 'medium';
+    return 'high';
+  }
+  if (h.memoryGB !== null && h.memoryGB <= 3) return 'low';
+  if (h.cores !== null && h.cores <= 4) return 'low';
+  return 'medium';
+}
+
+/** Probe thresholds: the median frame of the probe above STEP_MS (under ~40 fps) steps one tier down, above DROP_MS (under ~22 fps) to Low. */
+export const PROBE_STEP_MS = 25;
+export const PROBE_DROP_MS = 45;
+/** Frames the probe skips (shader compiles, the intro) and then measures. */
+export const PROBE_SKIP = 40;
+export const PROBE_FRAMES = 90;
+
+export function median(xs: readonly number[]): number {
+  if (xs.length === 0) return 0;
+  const s = [...xs].sort((a, b) => a - b);
+  return s[Math.floor(s.length / 2)]!;
+}
+
+/** The tier after the startup probe (frame deltas in ms). Never steps UP: the probe only rescues a struggling device. */
+export function tierAfterProbe(tier: QualityTier, frameMs: readonly number[]): QualityTier {
+  if (frameMs.length < 10) return tier;
+  const m = median(frameMs);
+  if (m > PROBE_DROP_MS) return 'low';
+  if (m > PROBE_STEP_MS) return tier === 'high' ? 'medium' : 'low';
+  return tier;
+}
+
+/** A pref string from storage or the URL; anything else = null. */
+export function parseQualityPref(v: string | null | undefined): QualityPref | null {
+  return v === 'auto' || v === 'high' || v === 'medium' || v === 'low' ? v : null;
+}
+
+/** Settings row order: Auto -> High -> Medium -> Low -> Auto. */
+export function nextQualityPref(p: QualityPref): QualityPref {
+  return QUALITY_PREFS[(QUALITY_PREFS.indexOf(p) + 1) % QUALITY_PREFS.length]!;
+}
+
+/** The tier in use: a fixed pref wins; Auto = the hints (the probe may lower it later). */
+export function startTier(pref: QualityPref, h: DeviceHints): QualityTier {
+  return pref === 'auto' ? tierFromHints(h) : pref;
+}
+
+/** The settings row text: 'Quality: Auto (Medium)' or 'Quality: Low'. */
+export function qualityRowLabel(pref: QualityPref, tier: QualityTier): string {
+  return pref === 'auto' ? `Quality: Auto (${QUALITY_LABEL[tier]})` : `Quality: ${QUALITY_LABEL[pref]}`;
+}

@@ -106,3 +106,29 @@ export const CRAVING_SALE_SHARE_ASSUMED = 1 / 3;
 export const THEME_APPEAL_MAX = 2;
 /** DH1: a theme must be at least this share complete before it adds any appeal. */
 export const THEME_BONUS_MIN_SHARE = 0.5;
+
+// G4 REGULARS (+RG-1, GT-1 tastes; docs/ROADMAP.md NEXT 10 item 3). regulars.ts + data/regulars.json. PROPOSAL numbers, OWNER OPEN.
+/** A guest who comes in ALONE is a regular when |guest id| is a multiple of this (pure, no rng) and a regular's favourite or taste is on the menu. */
+export const REGULAR_EVERY = 4;
+/** Kill switch: regulars come (TavernWorld.regulars overrides it per step; the older seeded rules tests run without them, like bar guests). */
+export const REGULARS_ENABLED = true;
+/** A regular who orders their favourite adds this many gems to the house bonus (INSIDE the house-bonus cap, never on top of it) ... */
+export const REGULAR_FAV_GEMS = 2;
+/** ... and this many for a dish or drink of their taste. */
+export const REGULAR_TASTE_GEMS = 1;
+
+// D-TR1 WAITING BENCH + DOOR LINE (docs/RESEARCH-DEEP-TRAVELLERS-REST.md D-TR1). queue.ts. PROPOSAL numbers, OWNER OPEN. No money of its own.
+/** Kill switch: guests who find no free seat wait in a line by the door (TavernWorld.doorLine overrides it per step; older rules tests run without it). */
+export const DOOR_LINE_ENABLED = true;
+/** Line places by the door without a bench. */
+export const DOOR_LINE_BASE = 2;
+/** Each waiting bench adds this many line places (its 3 seats). */
+export const DOOR_LINE_PER_BENCH = 3;
+/** The line never holds more than this (GUEST_MAX still caps all guests). */
+export const DOOR_LINE_MAX = 8;
+/** A guest gives up after this much LINE time; line time runs at DOOR_LINE_WAIT_RATE of real time (and only while the player is in the tavern). */
+export const DOOR_LINE_LIMIT_MS = 45_000;
+/** Line patience ticks slower than order patience: 0.5 = a line guest waits 90 s of real time. */
+export const DOOR_LINE_WAIT_RATE = 0.5;
+/** The furniture type of the waiting bench: its seats are line places, never table seats. */
+export const WAITING_BENCH_ID = 'waiting_bench';

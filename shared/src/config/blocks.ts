@@ -5,6 +5,12 @@ import { TAP_MAX_MS } from './clientInput.ts';
 export const BLOCK_REACH = 3;
 /** ST1: the most blocks stacked on one cell of a room (bottom first; a stack blocks walking like one block). */
 export const BLOCK_STACK_MAX = 3;
+/**
+ * W4 (docs/PLAN-WORLD-BLEND.md): may NEW blocks and block seeds go into rooms (hotel, tavern, farm)? true = today. One-world mode
+ * passes false at runtime (BlockContext.roomBlocks, from the device's world-mode pref): they answer 'not_here' ("Blocks go on your land").
+ * Blocks already in a room stay (and can be broken) until the promote step P moves them out.
+ */
+export const ROOM_BLOCKS_ENABLED = true;
 /** ST1: how many px each stacked block is drawn higher than the one under it (rendering only). */
 export const BLOCK_STACK_RISE_PX = 14;
 /** ST3: an avatar steps up or down at most this many block levels between two neighbour cells (a stack of 1, 2, 3 is a stair; a taller step is a wall). */

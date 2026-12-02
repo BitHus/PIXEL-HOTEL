@@ -11,7 +11,9 @@
 import { innDoorSpotRects } from './innDoors.ts';
 import { blockHitCooldownOf, blockReachOf, bonusesOf } from './skillRules.ts';
 import { kitchenZone } from './kitchen.ts';
-import { GUEST_SEAT_REACH_PX, BLOCK_CRACK_STAGES, BLOCK_HEAL_MS, BLOCK_DROPS, BLOCK_REACH, BLOCK_STACK_MAX, BUILD_CELL } from './config.ts';
+import { GUEST_SEAT_REACH_PX, BLOCK_CRACK_STAGES, BLOCK_HEAL_MS, BLOCK_DROPS, BLOCK_REACH, BLOCK_STACK_MAX, BUILD_CELL, ROOM_BLOCKS_ENABLED } from './config.ts';
+import { isSeedId } from './materials.ts';
+import { seedGrows } from './seeds.ts';
 import { getBlockType, isBlockId, type BlockCell, type BlockLookup, type BlockType } from './blockTypes.ts';
 import { footprintRect, getFurnitureType, behindPoint, behindReachable, doorPoint, doorReachesMiddle, roomBlockers, type FurnitureLookup } from './furniture.ts';
 import { fixedBlockers } from './farmLayout.ts';
@@ -53,7 +55,8 @@ export type BlockProblem =
   | 'unripe' // the plant is not fully grown yet
   | 'nothing_happens' // splicing: this pair makes nothing (or the same seed twice); the seeds stay in the bag
   | 'already_spliced' // the cell already holds two seeds
-  | 'ripe'; // splicing: the plant is already fully grown, harvest it first
+  | 'ripe' // splicing: the plant is already fully grown, harvest it first
+  | 'not_here'; // W4: one-world mode, new blocks and block seeds go on your land, not in a room (ROOM_BLOCKS_ENABLED / BlockContext.roomBlocks)
 
 /** Who is where: the avatars standing still (cells that stay free) and the one who places or hits. */
 export interface BlockContext {
@@ -63,6 +66,27 @@ export interface BlockContext {
   from: Point | null;
   /** Long arms: the reach in cells (BLOCK_REACH when absent). */
   reach?: number;
+  /** W4: may new blocks go in this room? Absent = config ROOM_BLOCKS_ENABLED; one-world mode passes false. */
+  roomBlocks?: boolean;
+}
+
+/** W4: the room kinds where blocks and block seeds would go (the lakeside and the cellar never take them anyway). */
+export const ROOM_BLOCK_KINDS: readonly RoomKind[] = ['hotel', 'shop', 'farm'];
+
+/** True for a seed that grows a block (`<block>_seed`, or a splice seed whose result is a block). */
+export function isBlockSeed(id: string): boolean {
+  if (!isSeedId(id)) return false;
+  const g = seedGrows(id);
+  return g.kind === 'material' && isBlockId(g.id);
+}
+
+/**
+ * W4 NO BLOCKS IN ROOMS: 'not_here' when room blocks are off and this is a block or a block seed going into a hotel, tavern or farm;
+ * null otherwise (blocks on, another kind, or any other seed: food crops on soil stay as they are). Existing blocks are never judged here.
+ */
+export function roomBlocksProblem(kind: RoomKind, id: string, enabled: boolean = ROOM_BLOCKS_ENABLED): 'not_here' | null {
+  if (enabled || !ROOM_BLOCK_KINDS.includes(kind)) return null;
+  return isBlockId(id) || isBlockSeed(id) ? 'not_here' : null;
 }
 
 /** True if the cell's centre is within BLOCK_REACH cells of the avatar. */
@@ -86,7 +110,7 @@ export function blockProblem(
   ctx: BlockContext,
   types: FurnitureLookup = getFurnitureType,
 ): BlockProblem | null {
-  return cellProblem(room, items, type.placeIn, c, r, ctx, types);
+  return roomBlocksProblem(room.kind, type.id, ctx.roomBlocks) ?? cellProblem(room, items, type.placeIn, c, r, ctx, types);
 }
 
 /**

@@ -12,7 +12,7 @@ import type { Gesture } from '../people/pose3d.ts';
 import { bubbleMs, emoteLabel, emoteLook, PHRASES, reactors, ringLayout, wheelEmotes } from './emotes3dModel.ts';
 import './emotes3d.css';
 
-const ICON: Record<EmoteKind, IconName> = { wave: 'smile', dance: 'big_smile', laugh: 'big_smile', cheer: 'heart', sleep: 'shrug' };
+const ICON: Record<EmoteKind, IconName> = { wave: 'smile', dance: 'big_smile', laugh: 'big_smile', cheer: 'heart', sleep: 'sleep' };
 /** The ring of emotes: radius (px) from the wheel centre. 5 discs of 48 px fit well inside. */
 const RING_R = 84;
 

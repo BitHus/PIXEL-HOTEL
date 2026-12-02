@@ -347,6 +347,8 @@ export type LedgerReason =
   | 'claw'
   // TRADE WINDOW (trade.ts applyTrade): one entry per side of a finished trade (what left the bag and what came in).
   | 'trade'
+  // GOLD AS FURNITURE (goldFurni.ts): wallet gold minted into coin pieces or pieces melted back (both ways, no fee, nothing found).
+  | 'exchange'
   | 'debug';
 
 export interface LedgerEntry {

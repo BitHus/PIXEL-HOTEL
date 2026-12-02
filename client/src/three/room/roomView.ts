@@ -2,7 +2,7 @@
 // Any room kind uses it (tavern, hotel, cellar; farm and lake later): setRoom swaps the whole room in place. Picking: which item, floor
 // point, surface top or back-wall point is under a ray. Wall items hide with their wall when it is cut away. No rules here.
 import * as THREE from 'three';
-import { getFurnitureType, hasOnOff, wallBands, type FurnitureItem, type Point, type Rect, type Room } from '@pixel-hotel/shared';
+import { getFurnitureType, hasOnOff, inStaffZone, kitchenZone, staffZones, wallBands, type FurnitureItem, type Point, type Rect, type Room } from '@pixel-hotel/shared';
 import { dropFlames, U } from '../kit.ts';
 import { furnitureModel, SURFACE_Y } from '../models.ts';
 import { YAW } from '../core/facing.ts';
@@ -10,7 +10,7 @@ import { buildWorld, type World } from '../world.ts';
 import { buildDoors } from './doors3d.ts';
 import { mergeInto, staticMeshes } from './mergeStatic.ts';
 import { disposeGlowParts, markGlowParts } from './glowParts.ts';
-import { occludesAvatar, type Box3u } from '../core/occlusion.ts';
+import { FADE_REBUILD_MS, fadeKept, fadeScanDue, fadeWanted, OCCLUDE_MIN_HEIGHT, type Box3u } from '../core/occlusion.ts';
 import { backWallsShow, itemPose3d, WALL_FACE } from './itemPose.ts';
 
 /** Surface height when the models do not name one (world units). */
@@ -34,8 +34,6 @@ function disposeGeometry(o: THREE.Object3D): void {
 
 /** Opacity of a piece that stands in front of the avatar. */
 export const FADE_OPACITY = 0.28;
-/** Least time between two fade changes (ms): a walk past a row of furniture never rebuilds the batch more than this often. */
-export const FADE_MIN_MS = 160;
 
 const faded = new WeakMap<THREE.Material, THREE.Material>();
 /** One see-through copy per solid material, made once and shared (no per-frame allocation). */
@@ -61,14 +59,26 @@ export class RoomView3d {
   readonly group = new THREE.Group();
   world: World;
   doors: THREE.Group;
-  private readonly models = new Map<number, { model: THREE.Group; key: string; wall: boolean; box?: Box3u }>();
+  /** `tall` = a fade candidate (a floor piece at least OCCLUDE_MIN_HEIGHT high); its box is measured once when the model is built. */
+  private readonly models = new Map<number, { model: THREE.Group; key: string; wall: boolean; typeId: string; tall: boolean; box: Box3u }>();
   /** NOTHING HIDES YOU: items between the camera and the avatar, drawn see-through (own meshes, shared faded material copies) instead of in the batch. */
   private fading = new Set<number>();
-  private fadeAt = 0;
+  private fadeAt = -Infinity;
+  /** REVIEW 2 DEC M3: where the last fade check looked from (it runs again only after a move or a turn), and a change still waiting for its slot. */
+  private readonly fadeLast = { x: Number.NaN, z: Number.NaN, gx: Number.NaN, gz: Number.NaN };
+  private fadePending = false;
+  /** The staff zones behind the bar and the kitchen annex (world px): the working bar pieces never fade while the avatar stands there. */
+  private behindBarZones: Rect[] = [];
+  private readonly avatarPx = { x: 0, y: 0 };
   private hidden = new Set<number>();
   private wallsShow = true;
-  /** PERFORMANCE: every shown item drawn as one merged mesh per material (floor pieces, wall pieces); the per-item models stay for picking, bounds and hiding, their merged meshes are not drawn themselves. */
+  /**
+   * PERFORMANCE: every shown item drawn as one merged mesh per material; the per-item models stay for picking, bounds and hiding, their
+   * merged meshes are not drawn themselves. Low floor pieces, TALL floor pieces (the fade candidates) and wall pieces are three batches,
+   * so a fade change re-merges only the tall one (REVIEW M3).
+   */
   private readonly batchFloor = new THREE.Group();
+  private readonly batchTall = new THREE.Group();
   private readonly batchWall = new THREE.Group();
   items: FurnitureItem[] = [];
 
@@ -79,7 +89,7 @@ export class RoomView3d {
   ) {
     this.world = buildWorld(room);
     this.doors = buildDoors(room);
-    this.group.add(this.world.group, this.doors, this.batchFloor, this.batchWall);
+    this.group.add(this.world.group, this.doors, this.batchFloor, this.batchTall, this.batchWall);
     scene.add(this.group);
     this.setItems(items);
   }
@@ -93,6 +103,8 @@ export class RoomView3d {
     for (const m of this.models.values()) this.dropModel(m.model);
     this.models.clear();
     this.fading = new Set();
+    this.fadePending = false;
+    this.fadeLast.x = Number.NaN;
     this.room = room;
     this.world = buildWorld(room);
     this.doors = buildDoors(room);
@@ -120,14 +132,18 @@ export class RoomView3d {
       model.userData.uid = item.uid;
       // Lamps and fires: their lit glass and embers stay out of the batch so itemUse3d can dim them when off.
       if (hasOnOff(type)) markGlowParts(model);
-      this.models.set(item.uid, { model, key, wall: type.wall === true });
       this.group.add(model);
+      const box = boxOf(model);
+      this.models.set(item.uid, { model, key, wall: type.wall === true, typeId: item.typeId, tall: type.wall !== true && box.maxY - box.minY >= OCCLUDE_MIN_HEIGHT, box });
     }
     for (const [uid, m] of this.models) {
       if (keep.has(uid)) continue;
       this.dropModel(m.model);
       this.models.delete(uid);
+      this.fading.delete(uid);
     }
+    this.behindBarZones = this.room.kind === 'shop' ? [...staffZones(this.items, this.room.id), ...[kitchenZone(this.room)].filter((z): z is Rect => z !== null)] : [];
+    this.fadeLast.x = Number.NaN;
     this.rebuildBatch();
     this.applyVisibility();
   }
@@ -165,22 +181,43 @@ export class RoomView3d {
     this.batchWall.visible = this.wallsShow;
   }
 
-  private clearBatch(): void {
-    for (const b of [this.batchFloor, this.batchWall]) {
-      for (const c of [...b.children]) {
-        if (c instanceof THREE.Mesh) c.geometry.dispose();
-        b.remove(c);
-      }
+  private static clear(b: THREE.Group): void {
+    for (const c of [...b.children]) {
+      if (c instanceof THREE.Mesh) c.geometry.dispose();
+      b.remove(c);
     }
   }
 
-  /** Rebuilds the merged item meshes (after items or the hidden set change; never per frame). */
+  private clearBatch(): void {
+    RoomView3d.clear(this.batchFloor);
+    RoomView3d.clear(this.batchTall);
+    RoomView3d.clear(this.batchWall);
+  }
+
+  /** Rebuilds all merged item meshes (after items or the hidden set change; never per frame). */
   private rebuildBatch(): void {
     this.clearBatch();
     this.group.updateMatrixWorld(true);
     const floor: THREE.Mesh[] = [];
     const wall: THREE.Mesh[] = [];
     for (const [uid, m] of this.models) {
+      if (m.tall) continue;
+      const meshes = staticMeshes(m.model);
+      for (const mesh of meshes) mesh.visible = false;
+      if (!this.hidden.has(uid)) (m.wall ? wall : floor).push(...meshes);
+    }
+    mergeInto(floor, this.batchFloor);
+    mergeInto(wall, this.batchWall);
+    this.rebuildTall();
+  }
+
+  /** Rebuilds only the tall floor pieces' batch: a see-through piece is drawn as its own meshes with the faded copies, the rest merged. */
+  private rebuildTall(): void {
+    RoomView3d.clear(this.batchTall);
+    this.group.updateMatrixWorld(true);
+    const tall: THREE.Mesh[] = [];
+    for (const [uid, m] of this.models) {
+      if (!m.tall) continue;
       const meshes = staticMeshes(m.model);
       const fade = this.fading.has(uid) && !this.hidden.has(uid);
       for (const mesh of meshes) {
@@ -188,30 +225,52 @@ export class RoomView3d {
         mesh.material = fade ? fadedMaterial(solid) : solid;
         mesh.visible = fade;
       }
-      if (!this.hidden.has(uid) && !fade) (m.wall ? wall : floor).push(...meshes);
+      if (!this.hidden.has(uid) && !fade) tall.push(...meshes);
     }
-    mergeInto(floor, this.batchFloor);
-    mergeInto(wall, this.batchWall);
+    mergeInto(tall, this.batchTall);
   }
 
-  /** Call every frame with the avatar (world units) and the camera's ground direction: floor items in front of the avatar fade. Rebuilds the batch only when the set changes (at most every FADE_MIN_MS). */
+  /**
+   * Call every frame with the avatar (world units) and the camera's ground direction: tall floor items in front of the avatar fade.
+   * REVIEW 2 DEC M3: it looks again only after the avatar moved or the camera turned (fadeScanDue), allocates nothing while the set
+   * stays the same, keeps a faded piece until the ray clearly misses it (fadeWanted, hysteresis), changes the set at most once per
+   * FADE_REBUILD_MS (a change found sooner waits for its slot) and then re-merges only the tall batch. The working bar pieces stay solid
+   * while the avatar works behind the bar or in the kitchen (fadeKept).
+   */
   fadeBlockers(avatar: { x: number; z: number }, g: { x: number; z: number }, nowMs: number): void {
-    if (nowMs - this.fadeAt < FADE_MIN_MS) return;
-    let same = true;
-    let n = 0;
-    for (const [uid, m] of this.models) {
-      if (m.wall || this.hidden.has(uid)) continue;
-      m.box ??= boxOf(m.model);
-      const hit = occludesAvatar(m.box, avatar, g);
-      if (hit) n++;
-      if (hit !== this.fading.has(uid)) same = false;
+    const last = this.fadeLast;
+    if (!this.fadePending && !fadeScanDue(last, avatar, g)) return;
+    if (nowMs - this.fadeAt < FADE_REBUILD_MS) {
+      // Too soon after the last change: look again once the slot opens (the avatar may have stopped by then).
+      this.fadePending = true;
+      return;
     }
-    if (same && n === this.fading.size) return;
+    last.x = avatar.x;
+    last.z = avatar.z;
+    last.gx = g.x;
+    last.gz = g.z;
+    this.fadePending = false;
+    this.avatarPx.x = avatar.x * U;
+    this.avatarPx.y = avatar.z * U;
+    const behindBar = this.behindBarZones.length > 0 && inStaffZone(this.behindBarZones, this.avatarPx);
+    let changed = false;
+    for (const [uid, m] of this.models) {
+      if (!m.tall) continue;
+      const was = this.fading.has(uid);
+      const want = !this.hidden.has(uid) && !fadeKept(m.typeId, behindBar) && fadeWanted(was, m.box, avatar, g);
+      if (want === was) continue;
+      changed = true;
+      if (want) this.fading.add(uid);
+      else this.fading.delete(uid);
+    }
+    if (!changed) return;
     this.fadeAt = nowMs;
-    const next = new Set<number>();
-    for (const [uid, m] of this.models) if (m.box && !m.wall && !this.hidden.has(uid) && occludesAvatar(m.box, avatar, g)) next.add(uid);
-    this.fading = next;
-    this.rebuildBatch();
+    this.rebuildTall();
+  }
+
+  /** The uids drawn see-through now (tests and the e2e hook). */
+  get fadingUids(): ReadonlySet<number> {
+    return this.fading;
   }
 
   item(uid: number): FurnitureItem | undefined {
@@ -229,6 +288,8 @@ export class RoomView3d {
     m.userData.tilted = true;
     m.rotation.y += yaw;
     m.rotation.z = roll;
+    const entry = this.models.get(uid);
+    if (entry) entry.box = boxOf(m);
     this.rebuildBatch();
   }
 

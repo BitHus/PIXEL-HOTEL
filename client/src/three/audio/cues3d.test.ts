@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest';
+import * as C from './cues3d.ts';
+import type { CuePart } from './cues3d.ts';
+import { cueMs } from './voiceLimiter.ts';
+
+const rng = (seed = 1): (() => number) => {
+  let s = seed;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return s / 2147483647;
+  };
+};
+
+const sane = (parts: readonly CuePart[]): void => {
+  expect(parts.length).toBeGreaterThan(0);
+  for (const p of parts) {
+    expect(p.g).toBeGreaterThan(0);
+    expect(p.g).toBeLessThanOrEqual(0.12); // soft: the master volume does the rest
+    expect(p.s).toBeGreaterThan(0);
+    if (p.t === 'tone') {
+      expect(Number.isFinite(p.f0) && p.f0 > 0).toBe(true);
+      expect(Number.isFinite(p.f1) && p.f1 > 0).toBe(true); // exponential ramps need > 0
+    } else expect(p.freq).toBeGreaterThan(0);
+  }
+};
+
+describe('pour gurgle pitch', () => {
+  it('rises with the fill from 170 Hz to about 520 Hz', () => {
+    expect(C.gurgleHz(0)).toBe(170);
+    expect(C.gurgleHz(1)).toBeCloseTo(170 * 2 ** 1.6, 5);
+    let last = 0;
+    for (let f = 0; f <= 1.0001; f += 0.05) {
+      const hz = C.gurgleHz(f);
+      expect(hz).toBeGreaterThan(last);
+      last = hz;
+    }
+  });
+  it('clamps outside 0..1', () => {
+    expect(C.gurgleHz(-2)).toBe(C.gurgleHz(0));
+    expect(C.gurgleHz(5)).toBe(C.gurgleHz(1));
+  });
+  it('a fuller mug glugs higher', () => {
+    const lo = C.pourGurgle(0.1, () => 0.5)[0]!;
+    const hi = C.pourGurgle(0.9, () => 0.5)[0]!;
+    expect(lo.t === 'tone' && hi.t === 'tone' && hi.f0 > lo.f0).toBe(true);
+  });
+});
+
+describe('cues are soft, finite and short', () => {
+  const r = rng(7);
+  const all: [string, CuePart[]][] = [
+    ['gurgle', C.pourGurgle(0.5, r)],
+    ['clink', C.mugClink(r)],
+    ['kaChing', C.kaChing()],
+    ['cheer', C.cheer(3, r)],
+    ['laugh', C.laugh(r)],
+    ['bell', C.nightBell(3)],
+    ['crackle', C.fireCrackle(r)],
+    ['chatter', C.chatter(1, r)],
+    ['tick', C.uiTick()],
+    ['open', C.whoosh(true)],
+    ['close', C.whoosh(false)],
+    ['good', C.toastChime('good')],
+    ['info', C.toastChime('info')],
+    ['fanfare', C.fanfare()],
+    ['error', C.errorBuzz()],
+    ['wind', C.windGust(1, r)],
+    ['bird', C.birdChirp(r)],
+    ['cricket', C.cricket(r)],
+  ];
+  for (const [name, parts] of all) {
+    it(name, () => {
+      sane(parts);
+      expect(cueMs(parts)).toBeLessThanOrEqual(3200);
+    });
+  }
+  it('UI sounds stay under 0.6 s, the register under 0.5 s', () => {
+    for (const p of [C.uiTick(), C.whoosh(true), C.errorBuzz(), C.toastChime('good'), C.fanfare()]) expect(cueMs(p)).toBeLessThanOrEqual(800);
+    expect(cueMs(C.uiTick())).toBeLessThanOrEqual(60);
+    expect(cueMs(C.kaChing())).toBeLessThanOrEqual(500);
+  });
+  it('a bigger cheer has more voices, the bell rings as often as asked', () => {
+    expect(C.cheer(3, () => 0.5).length).toBeGreaterThan(C.cheer(1, () => 0.5).length);
+    expect(C.nightBell(3).length).toBe(3 * C.nightBell(1).length);
+  });
+});

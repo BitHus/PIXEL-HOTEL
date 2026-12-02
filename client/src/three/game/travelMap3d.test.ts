@@ -1,0 +1,59 @@
+import { describe, expect, it } from 'vitest';
+import type { PlaceCard } from '../../ui/travelPanel.ts';
+import { ROOMS_EMPTY, roomsView, travelPins, type RoomRow } from './travelMap3d.ts';
+
+const card = (place: PlaceCard['place'], locked: string | null = null, here = false): PlaceCard => ({ place, status: 's', locked, here });
+const cards = [card('realm'), card('hotel'), card('shop', null, true), card('farm'), card('lakeside'), card('mine', 'Opens at level 3'), card('dungeon')];
+
+describe('travelPins', () => {
+  it('worlds mode: tavern, land, farm, hotel (soon), lake, mine, crypt', () => {
+    const pins = travelPins(cards, false);
+    expect(pins.map((p) => p.id).sort()).toEqual(['dungeon', 'farm', 'grand', 'lakeside', 'mine', 'realm', 'tavern']);
+  });
+  it('one world drops the land and farm pins (W3)', () => {
+    const ids = travelPins(cards, true).map((p) => p.id);
+    expect(ids).not.toContain('realm');
+    expect(ids).not.toContain('farm');
+    expect(ids).toContain('tavern');
+  });
+  it('the Grand Hotel is Coming soon and opens nothing; level locks and here carry through', () => {
+    const pins = travelPins(cards, false);
+    const grand = pins.find((p) => p.id === 'grand');
+    expect(grand?.locked).toBe('Coming soon');
+    expect(grand?.place).toBeNull();
+    expect(pins.find((p) => p.id === 'mine')?.locked).toBe('Opens at level 3');
+    expect(pins.find((p) => p.id === 'tavern')?.here).toBe(true);
+  });
+  it('H2: with the hotel wired the Grand Hotel pin is open, shows its status line and says here while inside', () => {
+    const grand = travelPins(cards, false, { status: 'Lobby, lift and your door', here: false }).find((p) => p.id === 'grand');
+    expect(grand).toMatchObject({ locked: null, status: 'Lobby, lift and your door', here: false });
+    expect(travelPins(cards, true, { status: 's', here: true }).find((p) => p.id === 'grand')?.here).toBe(true);
+  });
+  it('a card the host did not make gives no pin', () => {
+    expect(travelPins([card('shop')], false).map((p) => p.id)).toEqual(['grand', 'tavern']);
+  });
+  it('pins stay inside the board with room for their labels', () => {
+    for (const p of travelPins(cards, false)) {
+      expect(p.x).toBeGreaterThanOrEqual(18);
+      expect(p.x).toBeLessThanOrEqual(82);
+      expect(p.y).toBeGreaterThanOrEqual(8);
+      expect(p.y).toBeLessThanOrEqual(92);
+    }
+  });
+});
+
+describe('roomsView', () => {
+  const rows: RoomRow[] = [
+    { id: 'a', name: 'Old Oak', stars: 2, townsfolk: true, ageDays: 30 },
+    { id: 'b', name: 'Hearth Hall', stars: 5, townsfolk: true, ageDays: 3 },
+  ];
+  it('empty offline list gives the empty state', () => {
+    expect(roomsView([], 'popular', '')).toEqual({ rows: [], empty: ROOMS_EMPTY });
+  });
+  it('sorts by stars and by newest, searches by name', () => {
+    expect(roomsView(rows, 'popular', '').rows[0]?.id).toBe('b');
+    expect(roomsView(rows, 'new', '').rows[0]?.id).toBe('b');
+    expect(roomsView(rows, 'new', ' oak ').rows.map((r) => r.id)).toEqual(['a']);
+    expect(roomsView(rows, 'new', 'zzz').empty).toContain('zzz');
+  });
+});

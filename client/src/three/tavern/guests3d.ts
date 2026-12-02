@@ -7,6 +7,8 @@ import { Character } from '../character.ts';
 import { ball, U } from '../kit.ts';
 import { itemModel } from '../room/itemModel.ts';
 import { lookOf } from '../people/look3d.ts';
+import { floatAbove, MARKER_LIFT } from '../people/blocky/heights.ts';
+import { BLOCKY } from '../people/blocky/proportions.ts';
 import { gestureOf, guestPose, moodOf, wantedItem } from './guestPose.ts';
 
 /** A tap this close to a guest (world px, on the ground) picks them (tap forgiveness). */
@@ -134,7 +136,8 @@ export class GuestViews3d {
       if (v.marker) {
         const s = pulse.has(id) ? 1 + Math.sin(t * 9) * 0.18 : 1;
         v.marker.scale.setScalar(s);
-        v.marker.position.set(r.position.x, 2.3 + Math.sin(t * 3 + id) * 0.06, r.position.z);
+        // DOLL HEIGHTS: over the head it has now (standing or seated), clear of the hat zone.
+        v.marker.position.set(r.position.x, floatAbove(v.c.headTopY()) + MARKER_LIFT + Math.sin(t * 3 + id) * 0.06, r.position.z);
         v.marker.rotation.y = cameraYaw;
       }
     }
@@ -160,7 +163,7 @@ export class GuestViews3d {
   /** Where a guest stands (world units, head height), for effects. */
   headOf(id: number): THREE.Vector3 | null {
     const v = this.views.get(id);
-    return v ? new THREE.Vector3(v.c.pos.x / U, 1.9, v.c.pos.y / U) : null;
+    return v ? new THREE.Vector3(v.c.pos.x / U, v.c.headTopY() + BLOCKY.headH * 0.4, v.c.pos.y / U) : null;
   }
 
   /** A small answer to the player's cheer or wave: up to `count` of the nearest idle guests (within `range` px) play `g` for a moment. */

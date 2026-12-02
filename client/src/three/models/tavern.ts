@@ -3,6 +3,7 @@ import type * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { barrel } from './barrel.ts';
 import { bl, brass, bx, candle, cy, fire, glow, iron, keg, legs4, mug, planks, rod, type Build } from './common.ts';
+import { RAMPS } from '../core/ramps.ts';
 
 /** Top heights of the surfaces in this file (units). */
 export const TAVERN_SURFACES: Record<string, number> = {
@@ -159,6 +160,28 @@ function bench(g: THREE.Group, w: number, top: PaletteName = 'oak', leg: Palette
   }
 }
 
+/**
+ * D-TR1 WAITING BENCH (3 x 1 cells, 3 line places): a warm oak settle by the door with a slatted back, sand armrests, three red cushions
+ * (one per place, so the three seats read) and a brass plate on the back rail. Colours from the wood and red-cloth ramps.
+ */
+function waitingBench(g: THREE.Group, w: number): void {
+  const [, walnut, oak, sand] = RAMPS.wood;
+  const cloth = RAMPS.redCloth[2];
+  planks(g, w * 0.96, 0.5, 0.36, 0.1, oak, walnut, 3, 0.04);
+  for (const x of [-w / 2 + 0.12, 0, w / 2 - 0.12]) {
+    bx(g, 0.1, 0.36, 0.1, walnut, x, 0, 0.22, 0.02);
+    bx(g, 0.1, 1.12, 0.1, walnut, x, 0, -0.22, 0.02);
+  }
+  for (const y of [0.6, 0.84]) bx(g, w * 0.94, 0.14, 0.06, oak, 0, y, -0.23, 0.02);
+  bx(g, w * 0.98, 0.06, 0.12, sand, 0, 1.1, -0.22, 0.02);
+  for (const s of [-1, 1]) {
+    bx(g, 0.1, 0.06, 0.5, sand, s * (w / 2 - 0.06), 0.66, 0.02, 0.02);
+    bx(g, 0.08, 0.2, 0.08, walnut, s * (w / 2 - 0.06), 0.46, 0.2, 0.02);
+  }
+  for (let i = -1; i <= 1; i++) bx(g, w * 0.28, 0.06, 0.38, cloth, (i * w) / 3, 0.46, 0.06, 0.03);
+  bx(g, 0.24, 0.1, 0.02, brass(), 0, 0.96, -0.19, 0);
+}
+
 function trestleBench(g: THREE.Group, w: number): void {
   planks(g, w * 0.96, 0.46, 0.36, 0.1, 'oak', 'tan', 2);
   for (const x of [-w / 2 + 0.28, w / 2 - 0.28]) for (const s of [-1, 1]) rod(g, [x, 0.38, 0], [x, 0, s * 0.2], 0.04, 'tan');
@@ -250,6 +273,7 @@ export const TAVERN_MODELS: Record<string, Build> = {
   plank_bench: (g, w) => bench(g, w, 'oak', 'sand'),
   cushion_bench: (g, w) => bench(g, w, 'oak', 'walnut', 'crimson'),
   trestle_bench: (g, w) => trestleBench(g, w),
+  waiting_bench: (g, w) => waitingBench(g, w),
   register,
   tap_stand: tapStand,
   barrel_table: barrelTable,

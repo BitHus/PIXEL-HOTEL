@@ -1,0 +1,37 @@
+/* THE LIFT PLATE (hotel/lift3d.ts): a Lantern Dark bottom sheet with brass trim, 56 px rows, round brass keys. Landscape phone: a left side sheet.
+   Height: 5 rows of 56 px + the head need 372 px (the plan said 320 at most: then the fifth row scrolled). */
+#ui .hotel-lift {
+  position: fixed; left: 50%; bottom: calc(96px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 30;
+  width: min(360px, calc(100vw - 32px)); max-height: min(372px, 70vh); box-sizing: border-box; padding: 8px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 6px; border: 2px solid #feae34; box-shadow: 0 0 0 2px #3e2731, 0 8px 24px rgba(24, 20, 37, 0.6);
+  font-family: var(--font), sans-serif;
+}
+#ui .hotel-lift[hidden] { display: none; }
+#ui .hotel-lift .hl-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#ui .hotel-lift .hl-title { margin: 0; font-size: 16px; }
+#ui .hotel-lift .hl-close { min-width: 64px; min-height: 44px; font-family: var(--font), sans-serif; }
+#ui .hotel-lift .hl-list { display: flex; flex-direction: column; gap: 4px; }
+#ui .hotel-lift .hl-row {
+  display: grid; grid-template-columns: 44px 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center;
+  min-height: 56px; padding: 4px 10px 4px 6px; box-sizing: border-box; text-align: left; cursor: pointer;
+  font-family: var(--font), sans-serif; color: var(--ui-text, #ead4aa);
+  background: rgba(24, 20, 37, 0.55); border: 1px solid var(--ui-line, #3a4466); border-radius: var(--r-s, 6px);
+}
+#ui .hotel-lift .hl-row:not(:disabled):hover { border-color: #feae34; }
+#ui .hotel-lift .hl-row:not(:disabled):active .hl-key { transform: translateY(2px); box-shadow: 0 0 0 #3e2731; }
+#ui .hotel-lift .hl-key {
+  grid-row: 1 / span 2; width: 40px; height: 40px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 35% 30%, #fee761 0%, #feae34 55%, #b86f50 100%); color: #181425; font-size: 18px;
+  border: 2px solid #3e2731; box-shadow: 0 2px 0 #3e2731;
+}
+#ui .hotel-lift .hl-label { font-size: 15px; line-height: 18px; }
+#ui .hotel-lift .hl-sub { font-size: 12px; line-height: 15px; opacity: 0.85; }
+#ui .hotel-lift .hl-row.current { background: #feae34; color: #181425; cursor: default; }
+#ui .hotel-lift .hl-row.current .hl-key { background: #fee761; box-shadow: 0 0 10px #fee761; }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  #ui .hotel-lift { left: 12px; top: 56px; bottom: 12px; transform: none; width: 280px; max-height: none; }
+}
+@media (min-width: 900px) {
+  #ui .hotel-lift { left: auto; right: 72px; transform: none; width: 420px; }
+}

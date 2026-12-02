@@ -7,18 +7,23 @@ import { popHeight, SHOP_TICK_MS, type GameAPI, type Rank, type RealmDrop, type 
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { U } from '../kit.ts';
+import { disposeOwn } from '../core/disposeTree.ts';
+import { itemColor } from '../core/itemColor.ts';
+import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
+import { GemLayer } from '../fx/gems3d.ts';
 import { dropModel } from '../mine/mineMobs3d.ts';
 
 const GLOW: Partial<Record<Rank, number>> = { rare: 0xd8dee9, ultra_rare: 0xffc83d, legendary: 0xff4fd8 };
 /** Realm drops draw a little bigger than the mine's (the realm is seen from farther away). */
 const SCALE = 1.5;
 const BAG_FULL_GAP_MS = 4000;
-const FLY_S = 0.25;
 
 interface View {
   root: THREE.Group;
   glow: THREE.Mesh | null;
   rank: Rank;
+  /** The pop colour on arrival. */
+  color: string;
   x: number;
   y: number;
   z: number;
@@ -51,6 +56,8 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
   const group = new THREE.Group();
   group.name = 'realmDrops';
   h.parent.add(group);
+  /** The collect pop (instanced, pooled particles; fx/gems3d.ts). */
+  const fx = new GemLayer(group, 48);
   const views = new Map<number, View>();
   let drops: RealmDrop[] = [];
   let wait = 0;
@@ -96,6 +103,9 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
         step();
       }
       const here = new Set<number>();
+      const me = h.avatar();
+      const k = followK(dt);
+      fx.begin();
       for (const d of drops) {
         here.add(d.id);
         let v = views.get(d.id);
@@ -104,20 +114,20 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
           const glow = glowRing(d.rank);
           if (glow) root.add(glow);
           root.scale.setScalar(SCALE);
-          v = { root, glow, rank: d.rank, x: d.x / U, y: d.lvl, z: d.y / U, fly: -1 };
+          v = { root, glow, rank: d.rank, color: itemColor(d.item), x: d.x / U, y: d.lvl, z: d.y / U, fly: -1 };
           views.set(d.id, v);
           group.add(root);
         }
         if (v.fly >= 0) continue;
-        v.x += (d.x / U - v.x) * Math.min(1, dt * 18);
-        v.z += (d.y / U - v.z) * Math.min(1, dt * 18);
+        v.x += (d.x / U - v.x) * k;
+        v.z += (d.y / U - v.z) * k;
         v.y = d.lvl;
         const bob = d.state === 'rest' ? Math.sin(t * 3 + d.id) * 0.04 : 0;
-        v.root.position.set(v.x, v.y + popHeight(d) / U + bob, v.z);
+        const arc = d.state === 'magnet' ? magnetLift(Math.hypot(d.x - me.x * U, d.y - me.z * U)) : 0;
+        v.root.position.set(v.x, v.y + popHeight(d) / U + bob + arc, v.z);
         const chunk = v.root.getObjectByName('chunk');
         if (chunk) chunk.rotation.y = t * 2 + d.id;
       }
-      const me = h.avatar();
       for (const [id, v] of views) {
         if (v.glow) {
           const m = v.glow.material as THREE.MeshBasicMaterial;
@@ -126,22 +136,24 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
         }
         if (here.has(id) && v.fly < 0) continue;
         if (v.fly < 0) v.fly = 0;
-        v.fly += dt / FLY_S;
-        const k = Math.min(1, v.fly);
-        v.root.position.set(v.x + (me.x - v.x) * k, v.y + (me.y + 0.9 - v.y) * k + Math.sin(k * Math.PI) * 0.6, v.z + (me.z - v.z) * k);
-        v.root.scale.setScalar(SCALE * Math.max(0.01, 1 - k * 0.7));
+        v.fly += dt / FLY_IN_S;
+        const c = flyCurve(v.fly);
+        v.root.position.set(v.x + (me.x - v.x) * c.p, v.y + (me.y + 0.9 - v.y) * c.p + c.lift, v.z + (me.z - v.z) * c.p);
+        v.root.scale.setScalar(SCALE * Math.max(0.01, c.scale));
         if (v.fly >= 1) {
-          group.remove(v.root);
+          fx.pop(me.x, me.y + 0.9, me.z, v.color);
+          disposeOwn(v.root);
           views.delete(id);
         }
       }
+      fx.end(dt);
     },
     /** Step on the next frame (entering, a break just popped drops). */
     poke(): void {
       wait = 0;
     },
     clear(): void {
-      for (const v of views.values()) group.remove(v.root);
+      for (const v of views.values()) disposeOwn(v.root);
       views.clear();
       drops = [];
       lastStep = performance.now();

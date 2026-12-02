@@ -37,6 +37,7 @@ import { setupMugTower3d } from './mugTower3d.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { setupClaw3d } from './claw3d.ts';
 import { setupOnTheHouse3d } from './onTheHouse3d.ts';
+import { setupRegulars3d } from './regulars3d.ts';
 
 export interface TavernLifeHooks {
   api: GameAPI;
@@ -105,6 +106,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   // K1 slices 5 + 6: the commission board (prop by the door, panel, Menu tile) and the cravings chalkboard + stars.
   const commissions = setupCommissions3d(h.ui, { api, store, panels: h.panels, toast, scene: h.scene, bagChanged: () => h.bagChanged?.() });
   const cravings = setupCravings3d({ api, store });
+  // G4 REGULARS: name tags over the six locals, a toast when one walks in, the Regulars fold in the Menu panel.
+  const regulars = setupRegulars3d(h.ui, { store, toast, toScreen: h.toScreen, headOf: (id) => guests.headOf(id), menuIds: () => menuRows.filter((r) => r.on && r.stock > 0).map((r) => r.id) });
   const house = setupOnTheHouse3d({ api, store, toast, guests, particles: h.particles });
   // MUG TOWER: a small score-only game from a row in the bar's Menu panel (no rules, no save: the best is a device pref).
   const mugTower = setupMugTower3d(h.ui, { panels: h.panels, toast, storage: h.storage });
@@ -118,6 +121,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     bowling.decorateMenu(p);
     renown.decorateMenu(p);
     cravings.decorateMenu(p);
+    regulars.decorateMenu(p);
     groupMenu(p); // UI PASS 1 Dec: bell, Mug Tower etc. into one fold, cravings into another
   };
   const panels = createTavernPanels(h.ui, { api, store, room: roomNow, items: () => room.items, toast, serveTap: (id) => void serveTap(id), panels: h.panels, decorateMenu });
@@ -392,6 +396,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       const top = ps?.pressing ? room.topOf(ps.standUid) : null;
       fx.pourAt(ps && top ? { top, drink: ps.item, fill: ps.fill, pressing: true } : null);
       night.update(dt);
+      regulars.update();
     },
   };
 }

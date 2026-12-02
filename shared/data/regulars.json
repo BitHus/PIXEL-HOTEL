@@ -1,0 +1,82 @@
+{
+  "regulars": [
+    {
+      "id": "hob_wicket",
+      "name": "Hob Wicket",
+      "role": "Miller",
+      "favourite": "root_ale",
+      "tastes": ["roasted_turnip", "potato_stew"],
+      "lookSeed": 4101,
+      "lines": {
+        "arrive": ["Flour in my hair, thirst in my throat.", "The wheel can turn without me a while."],
+        "fav": ["Root ale. The mill can wait.", "Just how I like it. Bless you."],
+        "plain": ["Fair enough. Ale next time?", "Good. Not my usual, mind."]
+      }
+    },
+    {
+      "id": "maudie_fenn",
+      "name": "Maudie Fenn",
+      "role": "Washerwoman",
+      "favourite": "roasted_turnip",
+      "tastes": ["potato_stew", "carrot_cider"],
+      "lookSeed": 4202,
+      "lines": {
+        "arrive": ["Sheets are on the line. I'm off duty.", "My hands are pink. My feet are done."],
+        "fav": ["Roast turnip! You remembered.", "Warm and crisp. Just right."],
+        "plain": ["Lovely. I'd still take a turnip.", "Not bad at all, dear."]
+      }
+    },
+    {
+      "id": "tam_rook",
+      "name": "Tam Rook",
+      "role": "Pier hand",
+      "favourite": "grilled_perch",
+      "tastes": ["carp_stew", "eel_pie", "briar_beer"],
+      "lookSeed": 4303,
+      "lines": {
+        "arrive": ["Smell of the lake? Sorry. It sticks.", "Boats are tied. Belly's empty."],
+        "fav": ["Perch off the grill. Perfect.", "Tastes like the pier at dawn."],
+        "plain": ["Fine. Any fish later?", "It floats my boat. Nearly."]
+      }
+    },
+    {
+      "id": "bess_cobble",
+      "name": "Bess Cobble",
+      "role": "Cobbler",
+      "favourite": "carrot_cider",
+      "tastes": ["carrot_soup", "pumpkin_pie"],
+      "lookSeed": 4404,
+      "lines": {
+        "arrive": ["Twelve boots mended. One cider earned.", "My thumbs need a rest."],
+        "fav": ["Carrot cider. Sweet as new soles.", "That's the one. Thank you."],
+        "plain": ["Nice. A cider would've been nicer.", "Not my usual, but I'll mend."]
+      }
+    },
+    {
+      "id": "old_gorran",
+      "name": "Old Gorran",
+      "role": "Retired miner",
+      "favourite": "pumpkin_stout",
+      "tastes": ["hearty_hotpot", "beet_stew"],
+      "lookSeed": 4505,
+      "lines": {
+        "arrive": ["Forty years under. Now I sit.", "Mind the dust. It's mine."],
+        "fav": ["Pumpkin stout. Dark as a seam.", "Now that's worth the climb up."],
+        "plain": ["It'll do. Stout tomorrow, eh?", "Honest grub. No complaints."]
+      }
+    },
+    {
+      "id": "linnet_ash",
+      "name": "Linnet Ash",
+      "role": "Herb gatherer",
+      "favourite": "nettle_wine",
+      "tastes": ["leek_broth", "pickled_beets", "sweetmead"],
+      "lookSeed": 4606,
+      "lines": {
+        "arrive": ["Muddy boots, full basket. Hello!", "The hedges were kind today."],
+        "fav": ["Nettle wine! Green and bright.", "Exactly what the woods ordered."],
+        "plain": ["Pleasant. Nettles next time?", "Nice. I'll bring you herbs."]
+      }
+    }
+  ]
+}

@@ -34,13 +34,21 @@ const torso = (f: F, c: PaletteName, grow = 0): void => {
   f.span('chest', P.torsoW + grow, -0.025, P.torsoH, P.torsoD + grow, c, 0, 0, { r: 0.11, top: 0.13, bot: 0.05, s: 2, taperTop: P.taper });
 };
 
+/** CLOTHES ARE THE STAR (doll r2): a contrasting band round the torso foot (the doll head hides any collar from the camera). */
+const footBand = (f: F, c: PaletteName, h = 0.055): void => {
+  const P = f.P;
+  f.span('chest', P.torsoW + 0.02, -0.03, -0.03 + h, P.torsoD + 0.02, c, 0, 0, { r: 0.1, top: 0.012, bot: 0.012, s: 1 });
+};
+/** Leg-relative length (fixed hanging lengths were written for the 0.47 hip of the old body). */
+const drop = (f: F, share: number): number => (f.P.hipY + 0.02) * share;
+
 /** Long sleeves: upper and fore colour, optional cuff band; `wide` fattens them (wide robe sleeves, puffy jumpers). */
 const sleeves = (f: F, upper: PaletteName, fore: PaletteName, cuff?: PaletteName, wide = 0): void => {
   const P = f.P;
   for (const s of SIDES) {
     f.span(`arm${s}`, P.armW + 0.012 + wide, -P.upper - 0.025, 0.055, P.armW + 0.022 + wide, upper, 0, 0, { r: 0.058, s: 1 });
     f.span(`fore${s}`, P.armW + wide, -P.fore + 0.005, 0.025, P.armW + 0.008 + wide, fore, 0, 0, { r: 0.036, flat: true });
-    if (cuff) f.span(`fore${s}`, P.armW + 0.022 + wide, -P.fore, -P.fore + 0.05, P.armW + 0.03 + wide, cuff, 0, 0, { r: 0.022, s: 1 });
+    if (cuff) f.span(`fore${s}`, P.armW + 0.024 + wide, -P.fore - 0.005, -P.fore + 0.065, P.armW + 0.032 + wide, cuff, 0, 0, { r: 0.022, s: 1 });
   }
 };
 /** Short or rolled sleeves over bare skin (`len` = share of the upper arm covered). */
@@ -134,16 +142,15 @@ export const TOPS: Record<string, Part> = {
     bareArms(f, T[1], L.skin[1], 0.62, T[2]);
     // A round neckline and a little patch pocket.
     f.add('chest', oval(0.17, 0.11, 8, Math.PI, Math.PI * 2), L.skin[2], 0, h - 0.015, frontZ(f, h - 0.045) + 0.012, { rx: lean(f) });
-    plate(f, T[0], 0.09, h * 0.42, h * 0.58, -0.085);
+    footBand(f, T[2]);
   },
   long_sleeve: (f, L) => {
     const T = L.topColor;
     const h = f.P.torsoH;
     torso(f, T[1]);
     sleeves(f, T[1], T[1], T[2]);
-    plate(f, T[2], 0.05, 0.05, h - 0.055);
-    for (let i = 0; i < 3; i++) dot(f, T[0], 0.036, 0, h - 0.1 - i * 0.095, 0.016);
-    for (const sx of [-1, 1]) f.box('chest', 0.12, 0.05, 0.05, T[0], sx * 0.065, h - 0.028, frontZ(f, h - 0.05) - 0.012, { r: 0.016, s: 1, rz: sx * 0.35 });
+    plate(f, T[2], 0.06, 0.02, h - 0.06);
+    for (let i = 0; i < 2; i++) dot(f, T[0], 0.05, 0, h * (0.62 - i * 0.3), 0.016);
   },
   vest: (f, L) => {
     const T = L.topColor;
@@ -151,7 +158,8 @@ export const TOPS: Record<string, Part> = {
     torso(f, T[1]);
     sleeves(f, 'cream', 'cream', 'sand');
     panel(f, 'cream', [[-0.03, 0.04], [0.03, 0.04], [0.1, h - 0.025], [-0.1, h - 0.025]], h * 0.5);
-    for (let i = 0; i < 3; i++) dot(f, 'gold', 0.034, 0.088, h * 0.58 - i * 0.085, 0.017, 'metal');
+    for (let i = 0; i < 2; i++) dot(f, 'gold', 0.045, 0.088, h * (0.6 - i * 0.28), 0.017, 'metal');
+    footBand(f, T[2]);
   },
   hoodie: (f, L) => {
     const T = L.topColor;
@@ -175,16 +183,15 @@ export const TOPS: Record<string, Part> = {
     plate(f, 'white', 0.25, 0.02, h * 0.72, 0, 0.026);
     for (const sx of [-1, 1]) plate(f, 'white', 0.04, h * 0.7, h - 0.025, sx * 0.1, 0.018);
     plate(f, 'sand', 0.26, h * 0.68, h * 0.75, 0, 0.032);
-    f.span('hips', P.torsoW * 0.8, -0.25, 0.045, 0.028, 'white', 0, P.torsoD / 2 + 0.018, { r: 0.013, s: 1 });
-    f.box('hips', 0.13, 0.075, 0.016, 'sand', 0, -0.1, P.torsoD / 2 + 0.036, { s: 0 });
+    f.span('hips', P.torsoW * 0.8, -drop(f, 0.6), 0.045, 0.028, 'white', 0, P.torsoD / 2 + 0.018, { r: 0.013, s: 1 });
+    f.box('hips', 0.15, 0.08, 0.016, 'sand', 0, -drop(f, 0.25), P.torsoD / 2 + 0.036, { s: 0 });
   },
   tunic: (f, L) => {
     const T = L.topColor;
     const h = f.P.torsoH;
     torso(f, T[1]);
     sleeves(f, T[1], T[1], T[2]);
-    panel(f, L.skin[2], [[0, h - 0.15], [0.075, h - 0.02], [-0.075, h - 0.02]], h - 0.09, 0.012);
-    for (const sx of [-1, 1]) f.box('chest', 0.03, 0.17, 0.02, T[0], sx * 0.048, h - 0.088, frontZ(f, h - 0.09) + 0.012, { rz: sx * -0.5, rx: lean(f), s: 0 });
+    panel(f, L.skin[2], [[0, h - 0.15], [0.075, h - 0.02], [-0.075, h - 0.02]], h - 0.09, 0.016);
     hem(f, T[1], 0.45, 1.2, T[0]);
     belt(f, 'walnut');
   },
@@ -240,8 +247,9 @@ export const TOPS: Record<string, Part> = {
     hem(f, T[1], 0.82, 1.22, T[2]);
     f.belted = true;
     f.span('hips', P.torsoW + 0.022, 0.0, 0.045, P.torsoD + 0.022, 'sand', 0, 0, { r: 0.08, top: 0.018, bot: 0.018, s: 1 });
-    f.box('hips', 0.032, 0.25, 0.03, 'sand', 0.09, -0.11, hemZ(f, 0.82, 1.22, -0.12) + 0.014, { s: 0, rx: -0.07 });
-    f.ball('hips', 0.03, 'sand', 0.09, -0.24, hemZ(f, 0.82, 1.22, -0.24) + 0.016, 1, 1, 1, 1);
+    const rope = drop(f, 0.5);
+    f.box('hips', 0.036, rope, 0.03, 'sand', 0.09, -rope / 2 + 0.015, hemZ(f, 0.82, 1.22, -rope / 2) + 0.014, { s: 0, rx: -0.07 });
+    f.ball('hips', 0.036, 'sand', 0.09, -rope + 0.01, hemZ(f, 0.82, 1.22, -rope) + 0.016, 1, 1, 1, 1);
     hoodDown(f, T[2], T[3]);
   },
 };
@@ -343,8 +351,8 @@ export const OUTER: Record<string, (f: F, a: PaletteName, b: PaletteName) => voi
     const h = P.torsoH;
     for (const dir of [1, -1]) {
       plate(f, a, P.torsoW * 0.6, -0.01, h - 0.015, 0, dir > 0 ? 0.046 : 0.026, dir);
-      f.span('hips', P.torsoW * 0.62, -0.24, 0.03, 0.028, a, 0, dir * (P.torsoD / 2 + 0.036), { s: 0 });
-      f.span('hips', P.torsoW * 0.63, -0.245, -0.205, 0.034, b, 0, dir * (P.torsoD / 2 + 0.036), { s: 0, kind: 'metal' });
+      f.span('hips', P.torsoW * 0.62, -drop(f, 0.55), 0.03, 0.028, a, 0, dir * (P.torsoD / 2 + 0.036), { s: 0 });
+      f.span('hips', P.torsoW * 0.63, -drop(f, 0.55) - 0.005, -drop(f, 0.55) + 0.04, 0.034, b, 0, dir * (P.torsoD / 2 + 0.036), { s: 0, kind: 'metal' });
     }
     plate(f, b, 0.045, h * 0.26, h * 0.74, 0, 0.052, 1, 'metal');
     plate(f, b, 0.17, h * 0.52, h * 0.62, 0, 0.054, 1, 'metal');
@@ -363,6 +371,7 @@ export function buildWaistApron(f: F): void {
   const z = Math.max(P.torsoD / 2 + 0.018, (f.hemFront ?? 0) + 0.014);
   const rx = f.hemFront ? -0.12 : 0;
   f.span('hips', P.torsoW + 0.026, 0.0, 0.05, P.torsoD + 0.026, 'cream', 0, 0, { r: 0.08, top: 0.018, bot: 0.018, s: 1 });
-  f.box('hips', P.torsoW * 0.76, 0.24, 0.026, 'cream', 0, -0.09, z, { r: 0.012, s: 1, rx });
-  f.box('hips', 0.13, 0.07, 0.014, 'sand', 0.07, -0.1, z + 0.019, { s: 0, rx });
+  const h = Math.min(0.24, drop(f, 0.55));
+  f.box('hips', P.torsoW * 0.76, h, 0.026, 'cream', 0, 0.03 - h / 2, z, { r: 0.012, s: 1, rx });
+  f.box('hips', 0.13, Math.min(0.07, h * 0.4), 0.014, 'sand', 0.07, 0.03 - h * 0.45, z + 0.019, { s: 0, rx });
 }

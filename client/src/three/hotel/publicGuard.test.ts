@@ -1,0 +1,75 @@
+// GH2 public-room guard + the lobby BALANCE GATE (docs/PLAN-GRAND-HOTEL.md 11): while the player is in the lobby or on a landing, no call writes
+// a ledger entry, the wallet and the items stay as they were, the walk and the sit run on the public grid, and leaving restores the real api.
+import { describe, expect, it } from 'vitest';
+import { applyChange, createNewPlayer, lobbyScene, landingScene, publicArrival, saveKey, seededRng, toSaveText, type GameState } from '@pixel-hotel/shared';
+import { LocalGameAPI } from '../../api/localGameAPI.ts';
+import { memoryStorage } from '../../api/saveStorage.ts';
+import { createPublicGuard, viewItemsOf } from './publicGuard.ts';
+
+const t = 1000;
+function open() {
+  const s0 = createNewPlayer(undefined, 0);
+  const s: GameState = { ...applyChange(s0, { reason: 'debug', materials: { dirt: 10 } }, 0)!, playerCreated: true };
+  const api = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(s, 0) }), () => t, seededRng(3)).api;
+  return { api, s };
+}
+
+describe('public room guard', () => {
+  it('refuses every room-changing call in the lobby: no ledger entry, the same wallet, the same items (balance gate)', async () => {
+    const { api, s } = open();
+    await api.enterRoom(s.player.hotelRoomId);
+    const before = api.snapshot();
+    const guard = createPublicGuard(api);
+    const scene = lobbyScene();
+    guard.enter(scene, () => publicArrival('lobby', 'door'));
+    expect(guard.on).toBe(true);
+    expect((await api.placeBlock(3, 3, 'dirt')).kind).toBe('refused');
+    expect((await api.hitBlock(3, 3)).kind).toBe('refused');
+    expect((await api.plantSeed(3, 3, 'turnip_seed')).kind).toBe('refused');
+    expect((await api.hitPlant(3, 3)).kind).toBe('refused');
+    expect(await api.dropItem('dirt', 1)).toEqual({ ok: false, problem: 'no_room' });
+    expect(await api.useDoor('suite_to_tavern')).toBeNull();
+    expect(await api.placeItem(1, { x: 48, y: 48, facing: 'down' } as never)).toBeNull();
+    expect(await api.pickUpItem(scene.items[0]!.uid)).toBeNull();
+    expect(await api.useItem(scene.items[0]!.uid)).toBeNull();
+    expect(await api.upgradeRoom(scene.room.id)).toBeNull();
+    expect(await api.paintFloor(scene.room.id, { c: 0, r: 0 }, { c: 1, r: 1 }, 'wood_planks')).toBeNull();
+    const after = api.snapshot();
+    expect(after.ledger.length).toBe(before.ledger.length);
+    expect(after.player.wallet).toEqual(before.player.wallet);
+    expect(after.items).toEqual(before.items);
+    expect(after.rooms).toEqual(before.rooms);
+    guard.exit();
+  });
+
+  it('walks and sits on the public grid; items are the scene pieces the view can draw', async () => {
+    const { api } = open();
+    const guard = createPublicGuard(api);
+    const scene = lobbyScene();
+    const from = publicArrival('lobby', 'door');
+    guard.enter(scene, () => from);
+    const path = await api.walk({ x: 17 * 32 + 16, y: 2 * 32 + 16 });
+    expect(path?.[0]).toEqual(from);
+    expect(path?.length).toBeGreaterThan(1);
+    const sofa = scene.items.find((i) => i.typeId === 'sofa')!;
+    const sit = await api.sit(sofa.uid);
+    expect(sit?.seat).toBeDefined();
+    const items = await api.getItems();
+    expect(items).toEqual(viewItemsOf(scene));
+    expect(items.some((i) => i.typeId === 'fire_bowl')).toBe(false);
+    expect((await api.stepRoomDrops()).drops).toEqual([]);
+    guard.exit();
+  });
+
+  it('a landing works the same; exit restores the real methods', async () => {
+    const { api, s } = open();
+    const guard = createPublicGuard(api);
+    guard.enter(landingScene(1), () => publicArrival({ landing: 1 }, 'lift'));
+    expect(await api.getItems()).toEqual(viewItemsOf(landingScene(1)));
+    guard.exit();
+    expect(guard.on).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(api, 'walk')).toBe(false);
+    await api.enterRoom(s.player.hotelRoomId);
+    expect((await api.getItems()).every((i) => i.uid >= 0)).toBe(true);
+  });
+});

@@ -181,10 +181,30 @@ export function buildWorld(room: Room): World {
   if (tavern) {
     const hearth = new THREE.Group();
     hearth.position.set(0.34, 0, hz);
-    box(hearth, 0.66, 1.25, 1.9, 'slate', 0, 0, 0, 0.1);
+    // Tester 2 Dec: slate read as a blue monolith from behind. Warm brick (clay mortar, rust courses) on every outer face.
+    box(hearth, 0.66, 1.25, 1.9, 'clay', 0, 0, 0, 0.1);
+    const bricks = (x: number, y: number, z: number, along: 'x' | 'z', len: number, h: number): void => {
+      const rows = Math.round(h / 0.22);
+      const n = Math.max(2, Math.round(len / 0.32));
+      for (let r = 0; r < rows; r++) for (let i = 0; i < n; i++) {
+        if ((i + r) % 2) continue;
+        const o = -len / 2 + (len / n) * (i + 0.5);
+        const w = len / n - 0.04;
+        const ph = h / rows - 0.04;
+        if (along === 'z') box(hearth, 0.02, ph, w, 'rust', x, y + (h / rows) * r + 0.02, z + o, 0);
+        else box(hearth, w, ph, 0.02, 'rust', x + o, y + (h / rows) * r + 0.02, z, 0);
+      }
+    };
+    bricks(-0.33, 0, 0, 'z', 1.9, 1.25); // back
+    bricks(0, 0, 0.95, 'x', 0.66, 1.25); // north end
+    bricks(0, 0, -0.95, 'x', 0.66, 1.25); // south end
+    bricks(-0.31, 1.4, 0, 'z', 0.9, 1.8); // chimney back
+    bricks(-0.08, 1.4, 0.45, 'x', 0.46, 1.8);
+    bricks(-0.08, 1.4, -0.45, 'x', 0.46, 1.8);
     box(hearth, 0.3, 0.78, 1.15, 'ink', 0.22, 0.08, 0);
     box(hearth, 0.86, 0.16, 2.1, 'walnut', 0.06, 1.25, 0);
-    box(hearth, 0.46, 1.8, 0.9, 'slate', -0.08, 1.4, 0, 0.08);
+    box(hearth, 0.46, 1.8, 0.9, 'clay', -0.08, 1.4, 0, 0.08);
+    bricks(0.15, 1.4, 0, 'z', 0.9, 1.8); // chimney front
     for (const [z, s] of [[-0.25, 0.17], [0.05, 0.25], [0.3, 0.14]] as const) flame(hearth, 0.36, 0.16, z, s);
     // No shadow from the fire light: a point-light shadow renders every caster 6 more times (the cube map).
     const fire = new THREE.PointLight(hex('orange'), 12, 9, 1.4);

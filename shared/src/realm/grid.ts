@@ -12,11 +12,16 @@ export const R_STONE = 2;
 export const R_DIRT = 3;
 export const R_GRASS = 4;
 export const R_LAVA = 5;
+/** W6 POND: the realm-only water kind. A FIXED index outside every palette (a palette stops at 255 entries) and never saved: the codec's
+ * base (pond.ts pondBaseChunk) holds it, so a diff never names it. kindOf says 'water'. */
+export const R_WATER = 255;
 
 /** Kind flags per palette index. */
 export const KIND_SOLID = 1;
 export const KIND_LAVA = 2;
 export const KIND_UNBREAKABLE = 4;
+/** W6: pond water (not solid, never stood in, never filled). */
+export const KIND_WATER = 8;
 
 export interface RealmCell {
   x: number;
@@ -54,6 +59,7 @@ export function realmWindow(size: number): { x0: number; z0: number; x1: number;
 export function kindFlags(kind: string): number {
   if (kind === 'air') return 0;
   if (kind === 'lava') return KIND_LAVA;
+  if (kind === 'water') return KIND_WATER;
   if (kind === 'bedrock') return KIND_SOLID | KIND_UNBREAKABLE;
   return KIND_SOLID;
 }
@@ -65,6 +71,7 @@ export function newGrid(gen: number, seed: number, size: number, palette: string
   palette.forEach((k, i) => {
     flags[i] = kindFlags(k);
   });
+  flags[R_WATER] = KIND_WATER;
   return { gen, seed, w: REALM_MAX, h: REALM_H, d: REALM_MAX, size: win.x1 - win.x0, x0: win.x0, z0: win.z0, cells: new Uint8Array(REALM_MAX * REALM_H * REALM_MAX), palette, flags };
 }
 
@@ -72,7 +79,7 @@ export function newGrid(gen: number, seed: number, size: number, palette: string
 export function kindIndex(g: RealmGrid, kind: string): number {
   let i = g.palette.indexOf(kind);
   if (i < 0) {
-    if (g.palette.length >= 256) throw new Error('realm palette full');
+    if (g.palette.length >= R_WATER) throw new Error('realm palette full');
     i = g.palette.push(kind) - 1;
   }
   g.flags[i] = kindFlags(kind);
@@ -98,12 +105,15 @@ export function setCell(g: RealmGrid, x: number, y: number, z: number, idx: numb
 
 /** The kind name at a cell (palette string). */
 export function kindOf(g: RealmGrid, x: number, y: number, z: number): string {
-  return g.palette[getCell(g, x, y, z)] ?? 'air';
+  const i = getCell(g, x, y, z);
+  return i === R_WATER ? 'water' : (g.palette[i] ?? 'air');
 }
 
 export const solidIdx = (g: RealmGrid, idx: number): boolean => (g.flags[idx]! & KIND_SOLID) !== 0;
 export const isSolid = (g: RealmGrid, x: number, y: number, z: number): boolean => solidIdx(g, getCell(g, x, y, z));
 export const isLava = (g: RealmGrid, x: number, y: number, z: number): boolean => (g.flags[getCell(g, x, y, z)]! & KIND_LAVA) !== 0;
+/** W6: pond water at a cell (named so it never clashes with lakeLayout's isWater). */
+export const isRealmWater = (g: RealmGrid, x: number, y: number, z: number): boolean => getCell(g, x, y, z) === R_WATER;
 
 /** A block the fist can break: solid, not bedrock (unbreakable) and never the bottom layer y 0. */
 export function breakable(g: RealmGrid, x: number, y: number, z: number): boolean {

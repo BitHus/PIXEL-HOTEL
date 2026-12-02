@@ -16,6 +16,7 @@ import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { setupTavernLife3d } from '../tavern/tavernLife3d.ts';
 import { setupTrade3d } from './trade3d.ts';
+import { setupGoldExchange3d } from '../ui/goldExchange3d.ts';
 import { setupWelcomeBack3d } from './welcomeBack3d.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 
@@ -82,5 +83,7 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
     const trade = setupTrade3d({ api, ui, panels, toast });
     hud.addToMenu('trade', 'Trade (test)', 'Trade window test: a pretend partner, nothing changes hands', () => void trade.open());
   }
+  // GOLD EXCHANGE (goldFurni.ts): coins / bags / ingots as furniture; hidden while GOLD_FURNI_ENABLED is off (Settings > Debug turns it on for a session).
+  setupGoldExchange3d({ api, ui, panels, toast, menu: hud.menu, changed: (g) => (hud.setTradeGold(g), h.bagChanged()) });
   return { hud, toast, tavern, welcome };
 }

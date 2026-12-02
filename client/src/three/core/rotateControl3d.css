@@ -1,7 +1,11 @@
-/* ROTATE CONTROL (core/rotateControl3d.ts): turn left, compass, turn right; three 44 px Lantern Dark discs, right edge, under the top bar. */
+/* ROTATE CONTROL (core/rotateControl3d.ts): turn left, compass, turn right; three 44 px Lantern Dark discs, right edge, under the top bar.
+   REVIEW 2 DEC H1: it never overlaps the corner stack (Worlds / Catalog / Build) or the realm buttons: tall screens keep the column at
+   y 112..252 (the stack starts lower: portrait from about y 528, wide screens at the bottom corner); SHORT screens (landscape phones,
+   max-height 500px) fold it to the compass alone right under the top bar (y 56..100), and a tap opens the two turn buttons in a row to
+   its LEFT (the stack starts at y 139 or lower there). The right edge follows the safe area like the top bar. */
 #ui .rot3d {
   position: absolute;
-  right: 8px;
+  right: calc(8px + env(safe-area-inset-right));
   top: calc(112px + env(safe-area-inset-top));
   z-index: 2;
   display: flex;
@@ -78,6 +82,31 @@ body.in-mine3d #ui .rot3d {
 }
 
 @media (max-width: 680px) {
+  #ui:has(.panel:not([hidden]):not(.panel-leaving)) .rot3d {
+    visibility: hidden;
+  }
+}
+
+/* Short screens: a row under the top bar, folded to the compass (rightmost) until a tap opens it. */
+@media (max-height: 500px) {
+  #ui .rot3d {
+    top: calc(56px + env(safe-area-inset-top));
+    flex-direction: row;
+  }
+  #ui .rot3d .rot3d-left {
+    order: 1;
+  }
+  #ui .rot3d .rot3d-right {
+    order: 2;
+  }
+  #ui .rot3d .rot3d-compass {
+    order: 3;
+  }
+  #ui .rot3d:not(.open) .rot3d-left,
+  #ui .rot3d:not(.open) .rot3d-right {
+    display: none;
+  }
+  /* Any open side panel or drawer on a short screen: the control steps aside (the panels start under the top bar). */
   #ui:has(.panel:not([hidden]):not(.panel-leaving)) .rot3d {
     visibility: hidden;
   }

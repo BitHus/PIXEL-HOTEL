@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import {
   BLOCK_REACH, BUILD_CELL, blockInCell, blockKey, blockProblem, blockReachOf, bonusesOf, blockStack, blockTapAction, cellOf, getBlockType, getClothing, inReach, isSeedId, plantInCell, plantProblem, rankOf,
-  isStairsId, rotateFacing, splice, spliceNeedsAsk, stairFacing, stairFacingFrom, topStair, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
+  isStairsId, rotateFacing, roomBlocksProblem, splice, spliceNeedsAsk, stairFacing, stairFacingFrom, topStair, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { HoldControl, type HoldResult, type HoldTarget } from '../../input/holdControl.ts';
@@ -13,6 +13,7 @@ import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { askSplice } from '../../game/spliceDialog.ts';
 import { guideBlockEvents, guideEvent } from './guideEvents3d.ts';
+import { mayPunchNow } from './punchToggle3d.ts';
 import { BlockLayer3d } from '../blocks/blocks3d.ts';
 import { BLOCK_H, BLOCK_W, blockY, cellTop } from '../blocks/blockLayout.ts';
 import { blockLook } from '../blocks/blockLooks.ts';
@@ -41,6 +42,7 @@ const REFUSALS: Partial<Record<string, string>> = {
   stack_full: 'The stack is as high as it goes.',
   stairs: 'Nothing fits on top of stairs.',
   stacked: 'A plant needs a single block, not a stack.',
+  not_here: 'Blocks go on your land.',
   taken: '',
 };
 
@@ -64,6 +66,10 @@ export interface BlockPlay3dHooks {
   busy(): boolean;
   /** AF2 particle kit: a dust puff where a block is placed. Optional. */
   particles?: Particles3d;
+  /** W4: may new blocks go in rooms (the API's roomBlocks; undefined = config ROOM_BLOCKS_ENABLED). Only picks the ghost and the toast. */
+  roomBlocks?: () => boolean | undefined;
+  /** W4: the 'Blocks go on your land' toast's button: travel to the realm's doorstep. Absent = a plain toast. */
+  openLand?: () => void;
 }
 
 export function setupBlockPlay3d(h: BlockPlay3dHooks) {
@@ -91,15 +97,24 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
   const standing = (): Point[] => (me.c.walking ? [] : [{ x: me.pos.x, y: me.pos.y }]);
   const problemOf = (c: number, r: number, stand: Point[]): BlockProblem | null => {
     if (!room || selected === null) return 'empty';
+    const on = h.roomBlocks?.();
+    const ctx = { standing: stand, from: null, ...(on !== undefined ? { roomBlocks: on } : {}) };
     return isSeedId(selected)
-      ? plantProblem(room, h.items(), c, r, { standing: stand, from: null }, undefined, selected)
-      : blockProblem(room, h.items(), getBlockType(selected), c, r, { standing: stand, from: null });
+      ? (roomBlocksProblem(room.kind, selected, on) ?? plantProblem(room, h.items(), c, r, ctx, undefined, selected))
+      : blockProblem(room, h.items(), getBlockType(selected), c, r, ctx);
+  };
+  /** W4: one refusal toast; 'not_here' carries a button that travels to your land (the realm's doorstep). */
+  const refuse = (problem: BlockProblem): void => {
+    const text = REFUSALS[problem];
+    if (!text) return;
+    if (problem === 'not_here' && h.openLand) toast(text, { label: 'Go there', run: h.openLand });
+    else toast(text);
   };
   /** A seed is selected and the cell is a block without a plant: a tap plants on its top (a press never punches it). */
   const seedOnBlock = (c: number, r: number): boolean => {
     if (!room || selected === null || !isSeedId(selected) || !blockInCell(room, c, r) || plantInCell(room, c, r)) return false;
     const p = problemOf(c, r, []);
-    return p === null || p === 'needs_soil' || p === 'too_many_plants';
+    return p === null || p === 'needs_soil' || p === 'too_many_plants' || p === 'not_here';
   };
   /** A block is selected and the stack has room: a tap stacks it on top. */
   const stackTap = (c: number, r: number): boolean =>
@@ -160,9 +175,9 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     }
     if (res.kind === 'refused') {
       if (res.problem === 'cooldown') return 'retry';
-      const text = REFUSALS[res.problem];
-      if (text && !o.line) toast(text);
-      return o.line ? 'go' : 'stop';
+      // W4: a hold-line that meets 'not_here' says it once and stops (every next cell would answer the same).
+      if (!o.line || res.problem === 'not_here') refuse(res.problem);
+      return o.line && res.problem !== 'not_here' ? 'go' : 'stop';
     }
     if (res.kind === 'harvested') {
       plants.harvestFx(c, r);
@@ -215,7 +230,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
   };
   /** A held thing under the pointer (a block to punch, a plant to harvest), or null. */
   const holdTargetAt = (s: Screen): HoldTarget | null => {
-    if (!room || room.kind === 'lakeside' || h.busy()) return null;
+    if (!room || room.kind === 'lakeside' || h.busy() || !mayPunchNow()) return null; // 2.5: chill mode never breaks or harvests
     const at = cellAt(s);
     if (!at || at.on === 'floor') return null;
     const { c, r } = at;
@@ -266,7 +281,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       const turn = !isSeedId(selected) && isStairsId(selected) && topStair(room, c, r) !== null && problem === 'stairs';
       return { c, r, mode: problem === null || turn ? 'place' : 'bad', problem: turn ? null : problem, turn };
     }
-    if (at.on !== 'floor' && (hasBlock || hasPlant) && (aimTouch || selected !== null)) return { c, r, mode: 'punch', problem: null, turn: false };
+    if (mayPunchNow() && at.on !== 'floor' && (hasBlock || hasPlant) && (aimTouch || selected !== null)) return { c, r, mode: 'punch', problem: null, turn: false };
     return null;
   };
   /** The shape for one plan: the same geometry the placed block will have. */
@@ -393,7 +408,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       if (seedOnBlock(c, r)) {
         const why = problemOf(c, r, standing());
         if (why === null) void doBlock('place', c, r, selected);
-        else toast(REFUSALS[why] ?? '');
+        else refuse(why);
         return true;
       }
       if (blockInCell(room, c, r) || plantInCell(room, c, r)) {
@@ -411,7 +426,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
         return false;
       }
       if (REFUSALS[problem] && !['wrong_room', 'empty', 'not_buildable', 'taken'].includes(problem)) {
-        toast(REFUSALS[problem]!);
+        refuse(problem);
         return true;
       }
       return false;

@@ -1,0 +1,60 @@
+// GEM LOOKS + PICKUP CURVES (owner 2 Dec): pure numbers for the 3D gems (fx/gems3d.ts) and every ground-drop fly-in. No three.js here.
+// A gem's look follows its DENOMINATION (shared/src/gemStacks.ts): 1 blue, 5 green, 25 violet, 100 amber, 500 crimson, each a bit bigger.
+// The curves are functions of time only (never of frames), so 30 and 144 fps look the same.
+import { DROP_MAGNET_PX, gemDenomOf, type GemDenom, type PaletteName } from '@pixel-hotel/shared';
+
+export interface GemLook {
+  denom: GemDenom;
+  /** Endesga steps dark, mid, light (the light falls from the top-left on the facets). */
+  ramp: readonly [PaletteName, PaletteName, PaletteName];
+  /** Size against the base gem (100 = 1). */
+  scale: number;
+}
+
+/** Radius of the base gem (the 100), in world units (1 unit = 32 px = one cell or block). */
+export const GEM_BASE_RADIUS = 0.2;
+
+export const GEM_LOOKS: Record<GemDenom, GemLook> = {
+  1: { denom: 1, ramp: ['navy', 'sky', 'cyan'], scale: 0.55 },
+  5: { denom: 5, ramp: ['forest', 'green', 'lime'], scale: 0.65 },
+  25: { denom: 25, ramp: ['plum', 'orchid', 'rose'], scale: 0.8 },
+  100: { denom: 100, ramp: ['rust', 'orange', 'gold'], scale: 1 },
+  500: { denom: 500, ramp: ['plum', 'crimson', 'red'], scale: 1.25 },
+};
+
+/** The look of a gem piece worth `value` (a merged piece over the cap looks like its largest denomination). */
+export const gemLookOf = (value: number): GemLook => GEM_LOOKS[gemDenomOf(value)];
+
+/** Frame-rate independent follow: the share of the gap to close this frame (1 - e^(-rate * dt)). */
+export const followK = (dtS: number, rate = 18): number => 1 - Math.exp(-rate * Math.max(0, dtS));
+
+/** How long the last hop into the avatar takes after the rule took the drop (s). */
+export const FLY_IN_S = 0.28;
+
+/**
+ * The last hop into the avatar, k = 0..1 of FLY_IN_S: `p` = share of the way (starts slow, speeds up: ease-in), `lift` = a small arc up
+ * (world units, 0 at both ends), `scale` = 1 until three quarters, then shrinks to 0.15 on arrival.
+ */
+export function flyCurve(k: number): { p: number; lift: number; scale: number } {
+  const c = Math.min(1, Math.max(0, k));
+  const p = c * c * (2.2 - 1.2 * c);
+  const lift = Math.sin(c * Math.PI) * 0.45;
+  const scale = c < 0.75 ? 1 : 1 - ((c - 0.75) / 0.25) * 0.85;
+  return { p, lift, scale };
+}
+
+/** While the shared magnet pulls a drop (state 'magnet'): a gentle arc up by its distance to the avatar (px): 0 at the radius and on arrival. */
+export function magnetLift(distPx: number): number {
+  const s = 1 - Math.min(1, Math.max(0, distPx / DROP_MAGNET_PX));
+  return Math.sin(s * Math.PI) * 0.3;
+}
+
+/** The slow bob of a gem at rest (world units). */
+export const gemBob = (t: number, id: number): number => Math.sin(t * 2.6 + id * 1.7) * 0.035;
+
+/** A short twinkle now and then (0 = none, 1 = brightest), different per gem: on for 0.3 s of every ~2.2 s. */
+export function sparkleOf(t: number, id: number): number {
+  const phase = (t / 2.2 + ((id * 0.618) % 1)) % 1;
+  const on = 0.3 / 2.2;
+  return phase < on ? Math.sin((phase / on) * Math.PI) : 0;
+}

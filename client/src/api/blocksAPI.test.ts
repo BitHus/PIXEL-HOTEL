@@ -1,6 +1,6 @@
 // Step BG5: blocks and punching through the GameAPI (LocalGameAPI).
 import { describe, expect, it } from 'vitest';
-import { BLOCK_HIT_COOLDOWN_MS, START_GEMS, applyChange, holdStart, holdTick, createNewPlayer, saveKey, seededRng, toSaveText, type GameState } from '@pixel-hotel/shared';
+import { BLOCK_HIT_COOLDOWN_MS, START_GEMS, applyChange, holdStart, holdTick, createNewPlayer, saveKey, seededRng, soilCells, toSaveText, type GameState } from '@pixel-hotel/shared';
 import { ledgerGems, ledgerMaterials } from '../../../shared/src/testState.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
@@ -221,5 +221,29 @@ describe('blocks through the GameAPI', () => {
     expect(view.roomId).toBe(s.player.shopRoomId);
     const counter = (await api.getItems()).find((i) => i.typeId === 'bar')!;
     expect(await api.serve(counter.uid)).not.toBeNull();
+  });
+});
+
+describe('W4: no new blocks in rooms (roomBlocks = false, one-world mode)', () => {
+  it('placing, stacking and a block seed answer not_here; existing blocks still break; food seeds on soil unchanged', async () => {
+    t = 1000;
+    const s0 = fresh();
+    const s = { ...applyChange(s0, { reason: 'debug', materials: { dirt_seed: 2, turnip_seed: 2 } }, 0)!, playerCreated: true };
+    const { api } = open(s);
+    await api.enterRoom(s.player.hotelRoomId);
+    expect(await api.placeBlock(9, 9, 'dirt')).toMatchObject({ kind: 'placed' }); // flag absent = today
+    api.roomBlocks = false;
+    expect(await api.placeBlock(9, 8, 'dirt')).toEqual({ kind: 'refused', problem: 'not_here' });
+    expect(await api.placeBlock(9, 9, 'stone')).toEqual({ kind: 'refused', problem: 'not_here' }); // no stacking
+    expect(await api.plantSeed(9, 9, 'dirt_seed')).toEqual({ kind: 'refused', problem: 'not_here' });
+    expect((await api.getInventory()).materials.dirt).toBe(29);
+    expect((await api.getInventory()).materials.dirt_seed).toBe(2);
+    t += 20_000;
+    expect((await api.hitBlock(9, 9)).kind).not.toBe('refused'); // the existing block is untouched by the rule
+    await api.enterRoom(s.player.farmRoomId);
+    const farm = (await api.getRoom(s.player.farmRoomId))!;
+    const soil = soilCells(farm)[0]!;
+    const res = await api.plantSeed(soil.c, soil.r, 'turnip_seed');
+    expect(res.kind === 'refused' && res.problem === 'not_here').toBe(false);
   });
 });

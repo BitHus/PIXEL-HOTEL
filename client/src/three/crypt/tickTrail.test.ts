@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { approachPoint, pushOut, RenderClock, TickTrail, TickTrails } from './tickTrail.ts';
+import { approachPoint, chestApproach, pushOut, RenderClock, TickTrail, TickTrails } from './tickTrail.ts';
 
 describe('TickTrail', () => {
   it('interpolates between ticks so the drawn speed is constant', () => {
@@ -89,5 +89,16 @@ describe('approachPoint (RUN 3D-4 #10)', () => {
   });
   it('already close: stay', () => {
     expect(approachPoint({ x: 5, y: 5 }, { x: 0, y: 0 }, 16)).toEqual({ x: 5, y: 5 });
+  });
+});
+
+describe('chestApproach (1.9c)', () => {
+  it('ends outside the chest model (over 16 px) and still inside the open reach (20)', () => {
+    for (const from of [{ x: 120, y: 3 }, { x: -2, y: -90 }, { x: 60, y: 60 }]) {
+      const p = chestApproach(from, { x: 0, y: 0 }, 20);
+      const d = Math.hypot(p.x, p.y);
+      expect(d).toBeGreaterThan(16);
+      expect(d).toBeLessThanOrEqual(20);
+    }
   });
 });

@@ -16,7 +16,7 @@
 
 import { bonusesOf, tasteReserveOf, trayMaxOf } from './skillRules.ts';
 import type { Bonuses } from './stats.ts';
-import { COMFORT_PREFER_CHANCE, CUSTOMER_FIRST_ID, GUEST_TABLE_NEAR_PX, FIRST_GUEST_DELAY_MS, GUEST_BASE_INTERVAL_MS, CUSTOMER_APPEAL_BASE, MENU_HISTORY_LENGTH, SERVE_QUEUE_MAX, TASTE_AGED_CHANCE } from './config.ts';
+import { COMFORT_PREFER_CHANCE, CUSTOMER_FIRST_ID, GUEST_TABLE_NEAR_PX, FIRST_GUEST_DELAY_MS, GUEST_BASE_INTERVAL_MS, CUSTOMER_APPEAL_BASE, MENU_HISTORY_LENGTH, SERVE_QUEUE_MAX, TASTE_AGED_CHANCE, WAITING_BENCH_ID } from './config.ts';
 import type { AvatarLook } from './avatar.ts';
 import type { Brew } from './brewing.ts';
 import type { Cask } from './casks.ts';
@@ -37,7 +37,7 @@ import { seatSpots } from './seats.ts';
 import { plateSlot } from './tableSpots.ts';
 import { mugsOnTaps, pourStop, setTap, stockFor, tapFor, tapOf, type Tap } from './taps.ts';
 import { decide, validPrice } from './prices.ts';
-import { addNightSale, type TavernNight } from './tavernNight.ts';
+import { addNightSale, noteNightRanOut, type TavernNight } from './tavernNight.ts';
 import type { Facing, FurnitureItem, FurnitureType, MaterialId, Point, Reaction, Rect, Rng } from './types.ts';
 
 /**
@@ -46,7 +46,8 @@ import type { Facing, FurnitureItem, FurnitureType, MaterialId, Point, Reaction,
  * stands a moment. no_menu: sits without an order (an empty menu, or everything too expensive).
  * leave: walks out. TF (bar guests, plan TAVERN-FLOW): to_bar walks to a bar spot, bar_wait stands a moment before ordering, bar_drink drinks the handed-over mug on the spot.
  */
-export type GuestPhase = 'enter' | 'to_seat' | 'settle' | 'order' | 'eat' | 'no_seat' | 'no_menu' | 'leave' | 'to_bar' | 'bar_wait' | 'bar_drink';
+/** D-TR1: 'line' = waits by the door (or on a waiting bench) for a seat to free up (queue.ts). */
+export type GuestPhase = 'enter' | 'to_seat' | 'settle' | 'order' | 'eat' | 'no_seat' | 'no_menu' | 'leave' | 'to_bar' | 'bar_wait' | 'bar_drink' | 'line';
 
 export interface GuestOrder {
   item: MaterialId;
@@ -54,7 +55,7 @@ export interface GuestOrder {
   /** What they leave on the table: the price plus the drink's tip (plus the house bonus, K1). */
   coins: number;
   /** K1 slices 1 + 2: the house bonus inside `coins` (menu variety, seat comfort), for the pay popup. Absent = none. */
-  extra?: { menu: number; seat: number };
+  extra?: { menu: number; seat: number; regular?: number };
   /** K1 slice 3: the perfect-pour tip inside `coins` (set on delivery), for the night card. Absent = none. */
   tip?: number;
   /** K1 slice 3: the drink was a perfect pour (set on delivery). */
@@ -103,6 +104,10 @@ export interface Guest {
   again?: boolean;
   /** 2.27 ON THE HOUSE: true once this guest got a free mug (one treat each; guests are runtime state). */
   treated?: boolean;
+  /** G4 REGULARS: the id of the regular this guest is (regulars.ts; runtime, no SAVE bump). Absent = an ordinary guest. */
+  regular?: string;
+  /** D-TR1 DOOR LINE: line time waited so far (queue.ts lineWaitStep; only in phase 'line'; runtime, no SAVE bump). */
+  lineMs?: number;
 }
 
 /** What a guest left on a table spot. It blocks the seat until the coins are taken and the dish is cleared. */
@@ -399,6 +404,7 @@ export function tavernSeats(items: readonly FurnitureItem[], roomId: number, kit
   });
   const out: TavernSeat[] = [];
   for (const item of floor) {
+    if (item.typeId === WAITING_BENCH_ID) continue; // D-TR1: a waiting bench's seats are line places, never table seats
     for (const s of seatSpots(item, getFurnitureType(item.typeId))) {
       if (s.pose !== 'sit' || inStaffZone(zones, s)) continue;
       let best: { uid: number; rect: Rect; item: FurnitureItem; type: FurnitureType } | null = null;
@@ -515,15 +521,19 @@ export function pourOrder(state: GameState, pick?: { standUid: number; slot: num
   if (!isDrinkId(n.item)) {
     // 3e: a dish is fetched from the food stash; an empty stash leaves the order open (like an empty tap).
     const plate = takePlate(state.tavern.stash, n.item);
-    if (!plate) return { empty: true, state: withTavern(state, { serveQueue: n.queue.slice(1) }), guestId: n.guestId, item: n.item };
-    const r = pickUpOrder(withTavern(state, { stash: plate.stash }))!;
+    if (!plate) return { empty: true, state: withTavern(state, { ...noteNightRanOut(state.tavern, n.item, 'stash'), serveQueue: n.queue.slice(1) }), guestId: n.guestId, item: n.item };
+    // 2.7: the last plate of that dish left the stash during a night: the card says it ran out.
+    const noted = platesInStash(plate.stash, n.item) <= 0 ? { ...state, tavern: noteNightRanOut(state.tavern, n.item, 'stash') } : state;
+    const r = pickUpOrder(withTavern(noted, { stash: plate.stash }))!;
     return { empty: false, state: r.state, guestId: r.guestId, item: r.item, standUid: null, slot: null, stash: { pieceUid: plate.from.pieceUid, slot: plate.from.slot } };
   }
   const picked = pick ? tapOf(state.tavern.taps, pick.standUid, pick.slot) : undefined;
   const tap = picked && picked.drink === n.item && picked.mugs > 0 ? picked : tapFor(state.tavern.taps, n.item);
-  if (!tap) return { empty: true, state: withTavern(state, { serveQueue: n.queue.slice(1) }), guestId: n.guestId, item: n.item };
+  if (!tap) return { empty: true, state: withTavern(state, { ...noteNightRanOut(state.tavern, n.item, 'tap'), serveQueue: n.queue.slice(1) }), guestId: n.guestId, item: n.item };
   const taps = setTap(state.tavern.taps, { ...tap, mugs: tap.mugs - 1 });
-  return { empty: false, state: withTavern(state, { taps, serveQueue: n.queue.slice(1), tray: [...state.tavern.tray, { item: n.item }] }), guestId: n.guestId, item: n.item, standUid: tap.standUid, slot: tap.slot };
+  // 2.7: the last mug of that drink left the taps during a night: the card says it ran dry.
+  const noted = mugsOnTaps(taps, n.item) <= 0 ? { ...state, tavern: noteNightRanOut(state.tavern, n.item, 'tap') } : state;
+  return { empty: false, state: withTavern(noted, { taps, serveQueue: n.queue.slice(1), tray: [...state.tavern.tray, { item: n.item }] }), guestId: n.guestId, item: n.item, standUid: tap.standUid, slot: tap.slot };
 }
 
 /** Forgets the serve queue (the orders stay open). Mugs already on the tray stay there (tray.ts returnTray puts them back). */

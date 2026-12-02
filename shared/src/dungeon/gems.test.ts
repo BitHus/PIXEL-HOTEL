@@ -1,8 +1,9 @@
 // Gems in the dungeon and the mine (step BG4): sources, pickups, the death rule, banking through the ledger.
 
 import { describe, expect, it } from 'vitest';
-import { DEATH_GOLD_LOSS, GEMS, GEM_DROP_MULT, GEM_PICKUP_REACH, GEM_RANK_MULT, MINE_LANTERN_MS, ROCK_HITS } from '../config.ts';
+import { DEATH_GOLD_LOSS, DROP_MAGNET_PX, GEMS, GEM_DROP_MULT, GEM_PICKUP_REACH, GEM_RANK_MULT, MINE_LANTERN_MS, ROCK_HITS } from '../config.ts';
 import { gainsFromRunEvents } from '../gains.ts';
+import { gemStacks } from '../gemStacks.ts';
 import { createNewPlayer } from '../newPlayer.ts';
 import { seededRng } from '../rng.ts';
 import type { Rng } from '../types.ts';
@@ -60,7 +61,7 @@ describe('gem sources in the run', () => {
 });
 
 describe('gem pickups', () => {
-  const withPile = (at = { x: start.x + 100, y: start.y }): DungeonRun => ({ ...testRun({ at: start }), pickups: [{ id: 1, x: at.x, y: at.y, qty: 3 }] });
+  const withPile = (at = { x: start.x + DROP_MAGNET_PX + 40, y: start.y }): DungeonRun => ({ ...testRun({ at: start }), pickups: [{ id: 1, x: at.x, y: at.y, qty: 3 }] });
 
   it('a pile far away stays on the floor', () => {
     const r = step(withPile(), [], 100, low);
@@ -70,7 +71,7 @@ describe('gem pickups', () => {
 
   it('walking onto it puts the gems in the bag (a click on the pile is a walk)', () => {
     let r = withPile();
-    r = step(r, [{ t: 'click_point', x: start.x + 100, y: start.y }], 0, low);
+    r = step(r, [{ t: 'click_point', x: start.x + DROP_MAGNET_PX + 40, y: start.y }], 0, low);
     for (let i = 0; i < 20 && r.pickups.length > 0; i++) r = step(r, [], 100, low);
     expect(r.pickups).toEqual([]);
     expect(r.bag.gems).toBe(3);
@@ -80,6 +81,42 @@ describe('gem pickups', () => {
     const r = step(withPile({ x: start.x + GEM_PICKUP_REACH - 1, y: start.y }), [], 100, low);
     expect(r.bag.gems).toBe(3);
     expect(gainsFromRunEvents(r.events)).toEqual([{ itemId: 'gems', count: 3, rank: 'common' }]);
+  });
+
+  it('owner 2 Dec: a pile inside the magnet radius flies to the player (no need to stand in it), one beyond it stays', () => {
+    const near = withPile({ x: start.x + DROP_MAGNET_PX - 4, y: start.y });
+    let r = near;
+    for (let i = 0; i < 10 && r.pickups.length > 0; i++) r = step(r, [], 100, low);
+    expect(r.pickups).toEqual([]);
+    expect(r.bag.gems).toBe(3);
+    let far = withPile({ x: start.x + DROP_MAGNET_PX + 40, y: start.y });
+    for (let i = 0; i < 10; i++) far = step(far, [], 100, low);
+    expect(far.pickups).toHaveLength(1);
+    expect(far.bag.gems).toBe(0);
+  });
+
+  it('a fresh pile waits DROP_PICKUP_DELAY_MS before it flies (the pop is seen)', () => {
+    const r0: DungeonRun = { ...testRun({ at: start }), pickups: [{ id: 1, x: start.x + 80, y: start.y, qty: 3, bornMs: 0 }] };
+    const r = step(r0, [], 100, low);
+    expect(r.pickups[0]!.x).toBe(start.x + 80);
+    expect(r.pickups[0]!.fly).toBeUndefined();
+  });
+
+  it('GEM STACKS: a chest drop lies as denomination gems that add up to the roll, and all of it reaches the bag', () => {
+    const golden = step(testRun({ at: start, chests: [{ id: 1, kind: 'golden', mimic: false, opened: false, x: start.x, y: start.y }] }), [], 200, low);
+    const qty = GEMS.chest.min * GEM_DROP_MULT * GEM_RANK_MULT.rare;
+    // One drop event for the whole amount, one pickup per denomination piece, the same total in the bag.
+    expect(golden.events.filter((e) => e.t === 'gem_drop')).toHaveLength(1);
+    const picks = golden.events.filter((e) => e.t === 'gem_pickup');
+    expect(picks.map((e) => (e as { qty: number }).qty)).toEqual(gemStacks(qty).map((p) => p.value));
+    expect(golden.bag.gems).toBe(qty);
+    // A big hand-made amount: every piece flies in and the bag gets exactly the total.
+    const total = 137;
+    const pieces = gemStacks(total);
+    expect(pieces.map((p) => p.value)).toEqual([100, 25, 5, 5, 1, 1]);
+    let s: DungeonRun = { ...testRun({ at: start }), pickups: pieces.map((p, i) => ({ id: i + 1, x: start.x + 40 + i * 6, y: start.y, qty: p.value, bornMs: 0 })) };
+    for (let i = 0; i < 20 && s.pickups.length > 0; i++) s = step(s, [], 100, low);
+    expect(s.bag.gems).toBe(total);
   });
 
   it('a pile the player left behind is gone with the floor', () => {

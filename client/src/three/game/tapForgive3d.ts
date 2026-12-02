@@ -13,6 +13,7 @@ import { loadPrefs } from '../../api/prefs.ts';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { U } from '../kit.ts';
 import type { RoomView3d } from '../room/roomView.ts';
+import { HEIGHTS } from '../people/blocky/heights.ts';
 import { guestPose } from '../tavern/guestPose.ts';
 import { aimSamples, boxScreenRect, chooseTap3d, forgivePick, itemTapState, type ForgivePick, type TapCandidate, type Vec3 } from './tapForgivePick.ts';
 
@@ -21,9 +22,9 @@ export type Tap3dRef = { kind: 'item'; item: FurnitureItem } | { kind: 'guest'; 
 
 /** A guest's body for the pick box: half width and height, world units (a seated or standing figure; the order marker floats above). */
 const GUEST_HALF_W = 0.3;
-const GUEST_TOP = 2.4;
-/** Heights (world units) tried when aiming at a guest: chest first, then head, belly, marker. */
-const GUEST_AIM_Y = [1.1, 1.5, 0.75, 2.2];
+const GUEST_TOP = HEIGHTS.pickTop;
+/** Heights (world units) tried when aiming at a guest (DOLL HEIGHTS: from the figure's proportions): head seated / standing, chest, marker. */
+const GUEST_AIM_Y = HEIGHTS.aim;
 
 export interface TapForgive3dHooks {
   view: Pick<RoomView3d, 'items' | 'model' | 'pick' | 'pickDoor'>;

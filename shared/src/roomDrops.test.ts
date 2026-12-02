@@ -217,16 +217,18 @@ describe('SAVE 46 migration (45 -> 46)', () => {
 });
 
 describe('room break drops reach the avatar from punch range (owner: picked up automatically)', () => {
-  it('a break drop 100 px away is pulled; the mine radius alone would not', async () => {
-    const { stepDrops } = await import('./drops.ts');
-    const { ROOM_BREAK_MAGNET_PX, DROP_MAGNET_PX, DROP_PICKUP_DELAY_MS } = await import('./config.ts');
+  it('ONE radius since 2 Dec: a drop 100 px away is pulled everywhere (break, player drop, mine), one beyond the radius is not', async () => {
+    const { stepDrops, magnetRadiusOf } = await import('./drops.ts');
+    const { ROOM_BREAK_MAGNET_PX, DROP_MAGNET_PX, DROP_PICKUP_DELAY_MS, BLOCK_REACH } = await import('./config.ts');
     const d = { id: 1, item: 'stone', qty: 1, x: 100, y: 0, vx: 0, vy: 0, ageMs: DROP_PICKUP_DELAY_MS + 1, state: 'rest' } as never;
-    expect(DROP_MAGNET_PX).toBeLessThan(100);
-    expect(ROOM_BREAK_MAGNET_PX).toBeGreaterThanOrEqual(100);
-    const far = stepDrops([d], { x: 0, y: 0 }, 50, () => true);
-    expect((far.drops[0] as { state: string }).state).toBe('rest');
-    const near = stepDrops([d], { x: 0, y: 0 }, 50, () => true, () => ROOM_BREAK_MAGNET_PX);
+    expect(ROOM_BREAK_MAGNET_PX).toBe(DROP_MAGNET_PX);
+    expect(DROP_MAGNET_PX).toBeGreaterThanOrEqual((BLOCK_REACH + 0.5) * BUILD_CELL);
+    for (const item of ['stone', 'gem', 'gold', 'turnip']) expect(magnetRadiusOf(item)).toBe(DROP_MAGNET_PX);
+    const near = stepDrops([d], { x: 0, y: 0 }, 50, () => true);
     expect((near.drops[0] as { state?: string } | undefined)?.state ?? 'picked').not.toBe('rest');
+    const out = { ...(d as object), x: DROP_MAGNET_PX + 1 } as never;
+    const far = stepDrops([out], { x: 0, y: 0 }, 50, () => true);
+    expect((far.drops[0] as { state: string }).state).toBe('rest');
   });
 });
 

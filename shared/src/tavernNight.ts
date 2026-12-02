@@ -37,8 +37,25 @@ export interface TavernNight {
   renown?: number;
   /** 2.27 ON THE HOUSE: free mugs that counted toward the night's cap (onTheHouse.ts). Absent = 0. */
   treats?: number;
+  /** G4 REGULARS: the regulars who came in during the night, once each (regulars.ts noteNightRegular). Absent = none. */
+  regulars?: string[];
+  /** 2.7 WHY LINES: orders handed over per item during the night (noteNightServed). Absent = none. */
+  sold?: Record<string, number>;
+  /** 2.7: what ran dry during the night, once per item, in the order it happened (noteNightRanOut). Absent = nothing. */
+  ranOut?: NightRanOut[];
+  /** 2.7: guests who left unhappy, per reason (noteNightUnhappy). Absent = nobody. */
+  leftUnhappy?: Partial<Record<UnhappyWhy, number>>;
   /** Set once the night is over: the card shows until the player closes it (dismissNightCard). */
   ended?: NightEnd;
+}
+
+/** 2.7: why a guest left unhappy: waited too long for the order, found no seat (or gave up in the door line), nothing to order, or too dear. */
+export type UnhappyWhy = 'wait' | 'seat' | 'stock' | 'price';
+
+/** 2.7: a drink that ran dry on the taps, or a dish in the food stash. */
+export interface NightRanOut {
+  item: string;
+  where: 'tap' | 'stash';
 }
 
 /** The arrival multiplier (a config of 0 or less never divides by zero). */
@@ -141,6 +158,30 @@ export function addNightSale(t: TavernState, sale: NightSale): TavernState {
   };
 }
 
+/** 2.7: an order of `item` was handed over during a running night (guests.ts deliverOrder). */
+export function noteNightServed(t: TavernState, item: string): TavernState {
+  if (!nightActive(t)) return t;
+  const n = t.night!;
+  const sold = n.sold ?? {};
+  return { ...t, night: { ...n, sold: { ...sold, [item]: (sold[item] ?? 0) + 1 } } };
+}
+
+/** 2.7: `item` ran dry (its last mug or plate was taken, or a pour found it empty) during a running night; noted once per item. */
+export function noteNightRanOut(t: TavernState, item: string, where: NightRanOut['where']): TavernState {
+  if (!nightActive(t)) return t;
+  const n = t.night!;
+  const list = n.ranOut ?? [];
+  return list.some((r) => r.item === item) ? t : { ...t, night: { ...n, ranOut: [...list, { item, where }] } };
+}
+
+/** 2.7: a guest left unhappy during a running night. */
+export function noteNightUnhappy(t: TavernState, why: UnhappyWhy): TavernState {
+  if (!nightActive(t)) return t;
+  const n = t.night!;
+  const left = n.leftUnhappy ?? {};
+  return { ...t, night: { ...n, leftUnhappy: { ...left, [why]: (left[why] ?? 0) + 1 } } };
+}
+
 /** The night card: shown once a night is over (null while it runs or without one). `playedMs` = how long it ran. */
 export interface NightCard {
   served: number;
@@ -155,12 +196,21 @@ export interface NightCard {
   renown: number;
   /** F1: tavern tokens the card earned for the claw (0 when nobody paid). */
   tokens: number;
+  /** G4 REGULARS: ids of the regulars who came in (regulars.ts nightRegularsLine makes the line). */
+  regulars: string[];
+  /** 2.7 WHY LINES (tavernNightWhy.ts nightWhyLines makes the sentences): orders per item, what ran dry, who left unhappy. */
+  sold?: Record<string, number>;
+  ranOut?: NightRanOut[];
+  leftUnhappy?: Partial<Record<UnhappyWhy, number>>;
 }
 
 export function nightCard(t: Pick<TavernState, 'night'>): NightCard | null {
   const n = t.night;
   if (!n || n.ended === undefined) return null;
-  return { served: n.served, gems: n.gems, tips: n.tips, extra: n.extra, perfect: n.perfect, bestSeat: n.bestSeat, playedMs: NIGHT_MS - n.leftMs, ended: n.ended, renown: n.renown ?? 0, tokens: n.served > 0 ? CLAW_TOKENS_NIGHT : 0 };
+  return {
+    served: n.served, gems: n.gems, tips: n.tips, extra: n.extra, perfect: n.perfect, bestSeat: n.bestSeat, playedMs: NIGHT_MS - n.leftMs, ended: n.ended, renown: n.renown ?? 0, tokens: n.served > 0 ? CLAW_TOKENS_NIGHT : 0, regulars: n.regulars ?? [],
+    sold: n.sold ?? {}, ranOut: n.ranOut ?? [], leftUnhappy: n.leftUnhappy ?? {},
+  };
 }
 
 /** The player closed the card: the ended night is forgotten (a running night stays). */

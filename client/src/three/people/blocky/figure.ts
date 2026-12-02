@@ -16,7 +16,7 @@ import { buildHands, buildHead } from './body.ts';
 import { BOTTOMS, buildShoes, buildWaistApron, OUTER, TOPS } from './clothes.ts';
 import { HAIR } from './hair.ts';
 import { HATS } from './hats.ts';
-import { BLOCKY, type Proportions } from './proportions.ts';
+import { BLOCKY, faceLines, type Proportions } from './proportions.ts';
 import { RefLru } from './refLru.ts';
 
 export { blockySkinnedFigure } from './builder.ts';
@@ -25,7 +25,7 @@ export { BLOCKY, VARIANTS, faceLines, type Proportions } from './proportions.ts'
 /** Height of the hip joint at rest (replaces rig3d.ts HIP_Y). */
 export const BLOCKY_HIP_Y = BLOCKY.hipY;
 /** The brows' rest height on the head bone (character.ts faceUpdate adds the mood's offset to it). */
-export const BLOCKY_BROW_Y = 0.36;
+export const BLOCKY_BROW_Y = faceLines(BLOCKY).browY;
 /** The triangle budget of one figure (face included, held item not). */
 export const BLOCKY_MAX_TRIS = 2000;
 

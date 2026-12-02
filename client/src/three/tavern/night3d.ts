@@ -2,7 +2,7 @@
 // "Last round!", a warm light that swells over the tavern while the night runs, and the NIGHT CARD (one panelShell panel) at the end.
 // Every number comes from the GameAPI (TavernView.night / nightCard / nightRestMs); the rules are shared/src/tavernNight.ts.
 import * as THREE from 'three';
-import { getFurnitureType, NIGHT_LAST_ROUND_MS, type FurnitureItem, type GameAPI } from '@pixel-hotel/shared';
+import { getFurnitureType, NIGHT_LAST_ROUND_MS, type FurnitureItem, type GameAPI, type NightFix } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -10,7 +10,7 @@ import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { hex, U } from '../kit.ts';
 import type { RoomView3d } from '../room/roomView.ts';
-import { bellLine, bellRefusedText, nightCardRows, nightEndText } from './nightText.ts';
+import { bellLine, bellRefusedText, nightCardRows, nightEndText, nightWhyRows, whyFixLabel, whyRefillText } from './nightText.ts';
 import type { TavernStore } from './tavernStore.ts';
 
 export interface Night3dHooks {
@@ -58,9 +58,34 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
         row.append(el('span', k.startsWith('of it') ? 'night-k sub' : 'night-k', k), el('span', 'night-v', v));
         return row;
       }),
+      // 2.7 WHY LINES: one sentence each, with a one-tap fix where there is one.
+      ...nightWhyRows(card).map((line) => {
+        const row = el('div', `night-why night-why-${line.kind}`);
+        row.append(el('span', 'night-why-text', line.text));
+        if (line.fix) {
+          const fix = line.fix;
+          const b = el('button', 'btn small night-why-fix', whyFixLabel(fix));
+          b.type = 'button';
+          b.addEventListener('click', () => void runFix(fix, b));
+          row.append(b);
+        }
+        return row;
+      }),
     );
     panels.show('night');
   };
+  /** A why line's fix: refills right here (the card stays), seats open the catalog, prices the bar's Menu panel. */
+  async function runFix(fix: NightFix, b: HTMLButtonElement): Promise<void> {
+    if (fix === 'refill_taps' || fix === 'refill_stash') {
+      b.disabled = true;
+      const moved = await api.refillAll(fix === 'refill_taps' ? 'taps' : 'stash');
+      toast(whyRefillText(fix, moved));
+      if (moved <= 0) b.disabled = false;
+      await store.refresh();
+      return;
+    }
+    panels.show(fix === 'add_seats' ? 'catalog' : 'menu');
+  }
 
   // The warm light: one point light over the middle of the tavern, eased up while a night runs.
   const glow = new THREE.PointLight(hex('orange'), 0, 16, 1.2);

@@ -6,7 +6,7 @@
 //   SLIDE), walks up a one-block step by itself (AUTO HOP, needs head room; off with noHop), steps off a ledge of up to REALM_MAX_DROP
 //   (LEDGE STOP: with ledgeStop on and a soft push only REALM_LEDGE_SOFT_DROP), and a deeper drop, lava or a two-high wall stops it.
 import { REALM_BODY_R, REALM_LEDGE_PUSH, REALM_LEDGE_SOFT_DROP, REALM_MAX_DROP } from '../config/realm.ts';
-import { getCell, inside, isLava, isSolid, R_AIR, type RealmCell, type RealmGrid } from './grid.ts';
+import { getCell, inside, isLava, isRealmWater, isSolid, R_AIR, type RealmCell, type RealmGrid } from './grid.ts';
 import { nearLava } from './terrain.ts';
 
 const MAX_NODES = 8000;
@@ -191,7 +191,7 @@ export function bodyCells(b: RealmBody): RealmCell[] {
   return bodyColumns(b.x, b.z).map(([x, z]) => ({ x, y: b.y, z }));
 }
 
-const open = (g: RealmGrid, x: number, y: number, z: number): boolean => !isSolid(g, x, y, z) && !isLava(g, x, y, z);
+const open = (g: RealmGrid, x: number, y: number, z: number): boolean => !isSolid(g, x, y, z) && !isLava(g, x, y, z) && !isRealmWater(g, x, y, z);
 
 /** The body fits at (x, z) on level y: two free cells (no block, no lava) in every column it covers. */
 export function fits(g: RealmGrid, x: number, z: number, y: number): boolean {

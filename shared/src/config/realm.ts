@@ -60,3 +60,14 @@ export const REALM_SHAFT_PLOT = 3;
 export const REALM_POND_PLOT = 4;
 /** A plot keeps this far (blocks, from the pool's edge to a plot cell centre) from the surface lava pool (the flat ring of the terrain). */
 export const REALM_PLOT_POOL_GAP = 2;
+
+// ---------- W6: the pond by the tavern (docs/PLAN-WORLD-BLEND.md W6; shared/src/realm/pond.ts) ----------
+/** The ring of columns round the pond plot that is protected too (the rim: the cast cells stay put). */
+export const REALM_POND_RIM = 1;
+/** The water surface height inside its cell (the rim's grass top is 1: the surface sits a little lower, like a real bank). */
+export const REALM_POND_WATER_TOP = 0.8;
+/** PROPOSAL (owner may change): how far (blocks, from the body's middle to the water's edge) a cast from the bank may stand. */
+export const REALM_POND_CAST_REACH = 1.3;
+/** PROPOSAL (owner may change): CATCH-RATE GATE: a pond bite waits this much longer than a lake bite, so fish per hour from the pond stay
+ * below the lakeside's (balancePond.test.ts). 1.25 = about 20% fewer bites per hour of waiting. Never under 1. */
+export const REALM_POND_WAIT_MULT = 1.25;

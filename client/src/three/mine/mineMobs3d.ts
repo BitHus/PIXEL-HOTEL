@@ -3,7 +3,7 @@
 // shared popHeight, flying into the avatar on pickup) and the gem piles. Draws only: positions come from the run (shared/ rules).
 import * as THREE from 'three';
 import { DUNGEON_BLOCK, PALETTE, popHeight, RANK_COLORS, windupProgressOf, type DungeonRun, type Enemy, type Rank } from '@pixel-hotel/shared';
-import { disposeGeometry, disposeOwn } from '../core/disposeTree.ts';
+import { disposeOwn } from '../core/disposeTree.ts';
 import { itemColor } from '../core/itemColor.ts';
 import { createMob, type Mob } from '../mobs/createMob.ts';
 import { BLOCKY_MOBS, livePose, MOB_DEATH_S, mobKindOf, type DyingMob } from '../mobs/wire.ts';
@@ -11,6 +11,8 @@ import { createWindTell, knockOffset, type WindTell } from '../crypt/runFeel3d.t
 import { pushOut } from '../crypt/tickTrail.ts';
 import type { MobDraw } from '../crypt/cryptMobs3d.ts';
 import { ball, box, hex, mat } from '../kit.ts';
+import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
+import { GemField, type GemSpot } from '../fx/gems3d.ts';
 
 const U = DUNGEON_BLOCK;
 
@@ -101,21 +103,23 @@ export class MineMobs3d {
   readonly group = new THREE.Group();
   private readonly mobs = new Map<number, MobView>();
   private readonly drops = new Map<number, DropView>();
-  private readonly gems = new Map<number, THREE.Object3D>();
+  /** GEM STACKS (owner 2 Dec): gem piles and gem drops as instanced denomination gems (fx/gems3d.ts). */
+  private readonly gemField: GemField;
+  private readonly gemSpots: GemSpot[] = [];
   private readonly poofs: { mesh: THREE.Mesh; age: number }[] = [];
   private readonly dying: DyingMob[] = [];
   private now = 0;
 
   constructor(parent: THREE.Object3D) {
     parent.add(this.group);
+    this.gemField = new GemField(this.group);
   }
 
   /** Clears everything (a new floor or the end of the visit). */
   clear(): void {
     for (const v of this.mobs.values()) this.group.remove(v.root);
     for (const v of this.drops.values()) disposeOwn(v.root);
-    for (const g of this.gems.values()) disposeGeometry(g);
-    for (const g of this.gems.values()) this.group.remove(g);
+    this.gemField.clear();
     for (const p of this.poofs) disposeOwn(p.mesh);
     this.poofs.length = 0;
     for (const v of this.mobs.values()) v.mob?.dispose();
@@ -123,7 +127,6 @@ export class MineMobs3d {
     this.dying.length = 0;
     this.mobs.clear();
     this.drops.clear();
-    this.gems.clear();
   }
 
   /** An enemy was hit (squash) or killed (a poof where it stood). */
@@ -233,8 +236,17 @@ export class MineMobs3d {
 
   private updateRest(dtS: number, t: number, run: DungeonRun, avatar: { x: number; z: number }): void {
     // Ground drops: the pop arc, resting with a bob, the magnet pull (all from the rule's x, y and state); picked = flies into the avatar.
+    // Gems go to the gem field (GEM STACKS); every other drop keeps its chunk model and gets the magnet arc + the eased hop in.
     const here = new Set<number>();
+    const spots = this.gemSpots;
+    spots.length = 0;
+    const k = followK(dtS);
+    const distPx = (x: number, y: number): number => Math.hypot(x - avatar.x * U, y - avatar.z * U);
     for (const d of run.drops ?? []) {
+      if (d.item === 'gem') {
+        spots.push({ id: `d${d.id}`, value: d.qty, x: d.x / U, z: d.y / U, lift: popHeight(d) / U + (d.state === 'magnet' ? magnetLift(distPx(d.x, d.y)) : 0) });
+        continue;
+      }
       here.add(d.id);
       let v = this.drops.get(d.id);
       if (!v) {
@@ -242,9 +254,9 @@ export class MineMobs3d {
         this.drops.set(d.id, v);
         this.group.add(v.root);
       }
-      v.x += (d.x / U - v.x) * Math.min(1, dtS * 18);
-      v.z += (d.y / U - v.z) * Math.min(1, dtS * 18);
-      const lift = popHeight(d) / U;
+      v.x += (d.x / U - v.x) * k;
+      v.z += (d.y / U - v.z) * k;
+      const lift = popHeight(d) / U + (d.state === 'magnet' ? magnetLift(distPx(d.x, d.y)) : 0);
       const bob = d.state === 'rest' ? Math.sin(t * 3 + d.id) * 0.04 : 0;
       v.root.position.set(v.x, lift + bob, v.z);
       v.root.getObjectByName('chunk')!.rotation.y = t * 2 + d.id;
@@ -252,33 +264,18 @@ export class MineMobs3d {
     for (const [id, v] of this.drops) {
       if (here.has(id)) continue;
       if (v.fly < 0) v.fly = 0;
-      v.fly += dtS / 0.25;
-      v.root.position.set(v.x + (avatar.x - v.x) * v.fly, 0.2 + Math.sin(v.fly * Math.PI) * 0.6 + v.fly * 0.8, v.z + (avatar.z - v.z) * v.fly);
-      v.root.scale.setScalar(Math.max(0.01, 1 - v.fly * 0.7));
+      v.fly += dtS / FLY_IN_S;
+      const c = flyCurve(v.fly);
+      v.root.position.set(v.x + (avatar.x - v.x) * c.p, 0.7 * c.p + c.lift, v.z + (avatar.z - v.z) * c.p);
+      v.root.scale.setScalar(Math.max(0.01, c.scale));
       if (v.fly >= 1) {
         disposeOwn(v.root);
         this.drops.delete(id);
       }
     }
-    // Gem piles (walked over to pick up).
-    const gemsHere = new Set<number>();
-    for (const g of run.pickups) {
-      gemsHere.add(g.id);
-      let m = this.gems.get(g.id);
-      if (!m) {
-        m = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), mat('cyan', 1.2));
-        this.gems.set(g.id, m);
-        this.group.add(m);
-      }
-      m.position.set(g.x / U, 0.25 + Math.sin(t * 3 + g.id) * 0.05, g.y / U);
-      m.rotation.y = t * 1.5;
-    }
-    for (const [id, m] of this.gems) {
-      if (gemsHere.has(id)) continue;
-      disposeGeometry(m);
-      this.group.remove(m);
-      this.gems.delete(id);
-    }
+    // Gem piles (GEM STACKS: one per denomination gem; the rule's magnet pulls them in, flagged `fly`).
+    for (const g of run.pickups) spots.push({ id: `p${g.id}`, value: g.qty, x: g.x / U, z: g.y / U, lift: g.fly ? magnetLift(distPx(g.x, g.y)) : 0 });
+    this.gemField.sync(spots, avatar, dtS, t);
     for (let i = this.dying.length - 1; i >= 0; i--) {
       const d = this.dying[i]!;
       d.age += dtS;

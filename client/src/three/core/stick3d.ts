@@ -1,11 +1,13 @@
 // 3D STICK IN ROOMS (owner 30 Nov, docs/PLAN-CONTROLS-MOBS.md A2/A5, OWNER-DECISIONS 8): the FLOATING STICK of the live 3D rooms. A
 // touch finger that lands in the stick zone (core/moveMode.ts: left 40%; in portrait only its lower part) is the stick for its whole
-// life: it appears where the thumb lands, drags = walk that way (game/stickWalk3d.ts), lifting = stop. It never acts (no serve, use,
-// punch, place, pour, cast) and is never half of a pinch (core/input.ts hooks.own). With 'Move with: Both' a short tap by that thumb
-// still walks to the floor there. A mouse is never the stick. No rules here.
+// life: it appears where the thumb lands, drags = walk that way (game/stickWalk3d.ts), lifting = stop. In rooms it never acts (no serve,
+// use, punch, place, pour, cast); with 'Move with: Both' a short tap by that thumb still walks to the floor there. In the crypt and the
+// mine a short tap that never moved ACTS like any tap (REVIEW 2 DEC M1: hit, open, dig; gestures.ts stickTapRoute). It is half of a pinch
+// only when a second finger lands within TWIST_JOIN_MS while it has not moved (REVIEW M4, input.ts). A mouse is never the stick. No rules here.
 import type { Screen } from './input.ts';
 import { TAP_MOVE_PX, TAP_MS } from './input.ts';
 import { dragBase, inStickZone, type MoveMode, NO_STICK, STICK_R, stickOn, type StickVec, stickVec, tapWalkOn } from './moveMode.ts';
+import { stickTapRoute } from './gestures.ts';
 import './stick3d.css';
 
 export interface Stick3dHooks {
@@ -14,6 +16,10 @@ export interface Stick3dHooks {
   allowed(): boolean;
   /** 'Move with: Both': a short tap by the stick thumb walks to the floor there (it never acts). */
   tapWalk(at: Screen): void;
+  /** REVIEW M1: true = a short tap by the stick thumb ACTS here (the crypt and the mine: hit, open, dig), whatever the move mode. */
+  tapActs?(): boolean;
+  /** The act for such a tap (the run's press + release). */
+  act?(at: Screen): void;
 }
 
 export interface Stick3d {
@@ -73,7 +79,11 @@ export function createStick3d(canvas: HTMLElement, ui: HTMLElement, h: Stick3dHo
     if (!held || e.pointerId !== held.id) return;
     const short = !cancelled && !held.moved && performance.now() - held.t < TAP_MS;
     release();
-    if (short && tapWalkOn(h.mode())) h.tapWalk({ x: e.clientX, y: e.clientY });
+    if (!short) return;
+    const at = { x: e.clientX, y: e.clientY };
+    const route = stickTapRoute(h.tapActs?.() ? 'run' : 'room', tapWalkOn(h.mode()));
+    if (route === 'act') h.act?.(at);
+    else if (route === 'walk') h.tapWalk(at);
   };
   canvas.addEventListener('pointerup', (e) => end(e, false));
   canvas.addEventListener('pointercancel', (e) => end(e, true));

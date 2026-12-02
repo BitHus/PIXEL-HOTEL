@@ -48,7 +48,10 @@ import {
   HURRIED_SPEED_BONUS,
   REMARK_APPEAL_MIN,
   NIGHT_SECOND_ORDER_CHANCE,
+  REGULARS_ENABLED,
+  DOOR_LINE_ENABLED,
 } from './config.ts';
+import { lineCap, lineGivesUp, lineSpots, lineWaitStep, type LineSpot } from './queue.ts';
 import { barSpotFor, barSpotIndex, barSpots, barTopPoint, chooseSpot, freeBarSpots, type BarSpot } from './barSpots.ts';
 import { pourTip } from './pour.ts';
 import type { Bonuses } from './stats.ts';
@@ -86,9 +89,10 @@ import {
 } from './tavern.ts';
 import { activeCravings, cravingBonus, cravingOffers, isCraved } from './cravings.ts';
 import { orderHouseBonus } from './houseBonus.ts';
-import { endNight, lastRound, nightInterval, stepNight } from './tavernNight.ts';
+import { endNight, lastRound, nightInterval, noteNightServed, noteNightUnhappy, stepNight } from './tavernNight.ts';
 import { seatGems } from './seatComfort.ts';
 import { addRenown, orderRenownBonus, rankSeats, renownFor } from './renown.ts';
+import { meetRegular, pickRegular, regularGems, regularLine, regularOf, regularVisits, regularWish, wishOffers } from './regulars.ts';
 import type { FurnitureItem, MaterialId, Point, Reaction, Rng } from './types.ts';
 
 /** The world a tavern step needs. */
@@ -105,6 +109,10 @@ export interface TavernWorld {
   attached?: readonly number[];
   /** TF: bar guests on or off for this step (default config BAR_GUESTS_ENABLED, off until the client draws them). */
   barGuests?: boolean;
+  /** G4: regulars on or off for this step (default config REGULARS_ENABLED). */
+  regulars?: boolean;
+  /** D-TR1: the door line on or off for this step (default config DOOR_LINE_ENABLED). */
+  doorLine?: boolean;
 }
 
 export type TavernEvent =
@@ -220,7 +228,7 @@ function leaveMess(state: GameState, g: Guest, seat: TavernSeat | undefined, rng
   const seatUid = g.seat?.uid ?? g.barSpot?.barUid ?? 0;
   const seatIndex = g.seat?.index ?? (g.barSpot ? barSpotIndex({ c: g.barSpot.c, r: g.barSpot.r }) : -1);
   const o = g.order;
-  const extra = (o.extra?.menu ?? 0) + (o.extra?.seat ?? 0);
+  const extra = (o.extra?.menu ?? 0) + (o.extra?.seat ?? 0) + (o.extra?.regular ?? 0);
   const mess: Mess = { id: t.nextMessId, seatUid, seatIndex, x: at.x, y: at.y, coins: o.coins, gems: guestTip(g, o.item, rng, bonusesOf(state.player)), dish: o.item, ...(o.tip ? { tip: o.tip } : {}), ...(extra > 0 ? { extra } : {}), ...(o.perfect ? { perfect: true } : {}) };
   return { state: withTavern(state, { mess: [...t.mess, mess], nextMessId: t.nextMessId + 1, history: recordOrder(t.history, g.order.item, g.order.price) }), mess };
 }
@@ -241,7 +249,8 @@ export function deliverOrder(state: GameState, rng: Rng, guestId: number): { sta
   const eating: Guest = { ...guest, order, phase: 'eat', waitMs: between(rng, GUEST_EAT_MIN_MS, GUEST_EAT_MAX_MS), sipInMs: between(rng, GUEST_SIP_MIN_MS, GUEST_SIP_MAX_MS) };
   const served0 = withTavern(state, { tray: taken.tray, guests: state.tavern.guests.map((g) => (g.id === guest.id ? eating : g)) });
   // K1 slice 4: every guest served gives renown.
-  const served = { ...served0, tavern: addRenown(served0.tavern, renownFor(guest.order, perfect)) };
+  // 2.7: a running night counts what was handed over (the best seller line).
+  const served = { ...served0, tavern: noteNightServed(addRenown(served0.tavern, renownFor(guest.order, perfect)), hold.item) };
   // SK-2: xp for every order handed over (a perfect pour adds a little).
   return { state: grantXp(served, { t: 'order', perfect: hold.perfect === true }, 0), guestId: guest.id, item: hold.item, perfect: hold.perfect === true, tip };
 }
@@ -254,14 +263,15 @@ export function deliverOrder(state: GameState, rng: Rng, guestId: number): { sta
  * K1 slices 1 + 2: the order a guest makes. coins = the price + the drink's tip + the HOUSE BONUS (menu variety over everything guests can order
  * now, the ordered thing included, and the seat's comfort gems; capped by the price, houseBonus.ts). `extra` is only set when there is a bonus.
  */
-export function makeOrder(o: MenuOffer, offered: readonly MenuOffer[], seatGemsNow: number, craved: readonly string[] = []): GuestOrder {
+export function makeOrder(o: MenuOffer, offered: readonly MenuOffer[], seatGemsNow: number, craved: readonly string[] = [], regularGemsNow = 0): GuestOrder {
   const coins = coinsFor(o.id, o.price);
   const ids = offered.map((x) => x.id);
-  const h = orderHouseBonus(ids, o.id, o.price, seatGemsNow);
+  // G4: a regular's favourite / taste part goes INTO the house bonus, so the same price cap holds it.
+  const h = orderHouseBonus(ids, o.id, o.price, seatGemsNow, regularGemsNow);
   const r = orderRenownBonus(ids, o.id, seatGemsNow);
   // K1 slice 6: a craved sale pays CRAVING_BONUS more, outside the house-bonus cap (cravings.ts).
   const cv = cravingBonus(o.price, isCraved(o.id, craved));
-  const base: GuestOrder = h.total > 0 ? { item: o.id, price: o.price, coins: coins + h.total, extra: { menu: h.menu, seat: h.seat } } : { item: o.id, price: o.price, coins };
+  const base: GuestOrder = h.total > 0 ? { item: o.id, price: o.price, coins: coins + h.total, extra: { menu: h.menu, seat: h.seat, ...(h.regular ? { regular: h.regular } : {}) } } : { item: o.id, price: o.price, coins };
   const withCrave: GuestOrder = cv > 0 ? { ...base, coins: base.coins + cv, craved: cv } : base;
   return r > 0 ? { ...withCrave, renown: r } : withCrave;
 }
@@ -300,6 +310,11 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
   const comfortOf = comfortGemsOf(w, bonusesOf(state.player));
   const craved = activeCravings(state.tavern.renown, at);
   const door = doorPoint(w.room);
+  // D-TR1: the door line (queue.ts): its places only while the player is here (the AWAY RULE: nobody new waits while away).
+  const lineOn = w.doorLine ?? DOOR_LINE_ENABLED;
+  let lineList: LineSpot[] | null = null;
+  const lineOf = (): LineSpot[] => (lineList ??= lineOn ? lineSpots(w.items, w.room, g) : []);
+  const lineMax = (): number => (lineOn && w.playerHere ? Math.min(lineCap(w.items, w.room.id), lineOf().length) : 0);
   let spotList: BarSpot[] | null = null;
   const spotOf = (c: Guest): BarSpot | undefined => {
     if (!c.barSpot) return undefined;
@@ -325,10 +340,12 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
     const barOn = w.barGuests ?? BAR_GUESTS_ENABLED;
     const spots = barOn ? freeBarSpots(barSpots(w.items, w.room, g), here, s.tavern.mess) : [];
     // K1 slice 3: the last round of a night: no new groups.
-    let n = s.tavern.closed === true || lastRound(s.tavern) ? 0 : Math.min(rollGroupSize(rng), Math.min(guestMaxOf(bonusesOf(s.player), rankSeats(s.tavern.renown)), seats.length + spots.length) - here.length);
+    let n = s.tavern.closed === true || lastRound(s.tavern) ? 0 : Math.min(rollGroupSize(rng), Math.min(guestMaxOf(bonusesOf(s.player), rankSeats(s.tavern.renown)), seats.length + spots.length + lineMax()) - here.length);
     // Away: only while fewer than AWAY_ORDERS_MAX sit (or will sit) with an open order.
     if (!w.playerHere) n = Math.min(n, awayOrdersMaxOf(bonusesOf(s.player)) - here.filter((c) => c.phase !== 'eat' && c.phase !== 'leave').length);
-    const freeSeats = n > 0 ? reachable(g, door, freeTavernSeats(s.tavern, seats, w.seatsTaken)) : [];
+    // D-TR1: while guests wait in the door line, newcomers never jump it: they join its end (the first in line takes the next seat).
+    const lineWaits = lineMax() > 0 && here.some((c) => c.phase === 'line');
+    const freeSeats = n > 0 && !lineWaits ? reachable(g, door, freeTavernSeats(s.tavern, seats, w.seatsTaken)) : [];
     // TF: bar or table (only with bar guests on; the rng is not touched otherwise).
     const where = barOn && n > 0 ? chooseSpot(rng, { size: n, seatsFree: freeSeats.length, spotsFree: spots.length }) : 'table';
     const picks = n > 0 && where !== 'bar' ? pickSeats(freeSeats, n, rng, comfortOf) : null;
@@ -352,6 +369,14 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
         const c = newGuest(id--, first, rng, { x: out.x, y: out.y + k * GUEST_GROUP_GAP_PX }, picks?.[k] ?? null, barPicks?.[k]);
         group.push({ ...c, path: [door], waitMs: CUSTOMER_ENTER_PAUSE_MS + k * GUEST_GROUP_STAGGER_MS });
       }
+      // G4 REGULARS: a lone table guest may be a regular (deterministic by the guest id, no rng; regulars.ts pickRegular).
+      if (n === 1 && picks && group[0] && (w.regulars ?? REGULARS_ENABLED)) {
+        const reg = pickRegular(group[0].id, menuOffers(s, here).map((o) => o.id), here.flatMap((o) => (o.regular ? [o.regular] : [])));
+        if (reg) {
+          group[0] = { ...group[0], regular: reg.id, look: guestLook(reg.lookSeed) };
+          s = meetRegular(s, reg.id, at).state;
+        }
+      }
       s = withTavern(s, { guests: [...here, ...group], nextGuestId: id });
       changed = true;
     }
@@ -361,6 +386,16 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
   const roomAppeal = tavernAppeal(w.room, w.items, w.attached, bonusesOf(s.player));
   const all = s.tavern.guests;
   const out: Guest[] = [];
+  // D-TR1: the line in arrival order; guests who leave it this step move the ones behind them up.
+  const lineIds = all.filter((o) => o.phase === 'line').map((o) => o.id);
+  let lineCount = lineIds.length;
+  let lineGone = 0;
+  const claimed = new Set<string>();
+  let lineFree: TavernSeat[] | null = null;
+  const lineSeat = (): TavernSeat | undefined => {
+    lineFree ??= reachable(g, door, freeTavernSeats(s.tavern, seats, w.seatsTaken));
+    return lineFree.find((k) => !claimed.has(seatKey(k)));
+  };
   /** Maybe a line at the table: a toast or a word about the drink while eating with someone, else small talk. */
   const tableTalk = (c: Guest): Guest => {
     const talkIn = c.talkInMs - dtMs;
@@ -419,11 +454,19 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
         changed = true;
         const bar = spotOf(c);
         // 3g: stepping in: the first of a group says it for all, a lone guest greets (a bar guest talks at the bar instead).
-        if (!bar && c.groupId === c.id) sayOut(c, all.some((o) => o.groupId === c.id && o.id !== c.id) ? 'arrive_group' : 'arrive', 'arrive');
+        const reg = regularOf(c.regular);
+        if (reg) events.push({ t: 'say', guestId: c.id, text: regularLine(reg, 'arrive', regularVisits(s.player.seen, reg.id)) });
+        else if (!bar && c.groupId === c.id) sayOut(c, all.some((o) => o.groupId === c.id && o.id !== c.id) ? 'arrive_group' : 'arrive', 'arrive');
         if (bar) {
           c = { ...c, phase: 'to_bar', waitMs: 0, path: [...npcPath(g, c, bar), { x: bar.x, y: bar.y }] };
         } else if (seat) {
           c = { ...c, phase: 'to_seat', waitMs: 0, path: [...npcPath(g, c, seat), { x: seat.x, y: seat.y }] };
+        } else if (lineCount < lineMax()) {
+          // D-TR1: no seat, but the line has room: wait by the door (or on a waiting bench) for a seat.
+          const spot = lineOf()[lineCount++]!;
+          c = { ...c, seat: null, phase: 'line', lineMs: 0, waitMs: 0, path: [...npcPath(g, c, spot), { x: spot.x, y: spot.y }] };
+          delete c.barSpot;
+          delete c.kind2;
         } else {
           c = { ...c, seat: null, phase: 'no_seat', waitMs: GUEST_NO_SEAT_MS };
           delete c.barSpot;
@@ -445,12 +488,17 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
         changed = true;
         const offered = menuOffers(s, [...out, ...all.filter((o) => !out.some((x) => x.id === o.id))]);
         // TF: a bar guest orders drinks only (plan open decision 5).
-        const choice = chooseCraved(tasteOffers(c.kind2 === 'bar' ? offered.filter((o) => isDrinkId(o.id)) : offered, rng, bonusesOf(s.player)), craved, c.tolerance, rng);
+        const pool = c.kind2 === 'bar' ? offered.filter((o) => isDrinkId(o.id)) : offered;
+        // G4: a regular looks at their favourite first, then their tastes (the normal price rule), else orders like anyone.
+        const reg = regularOf(c.regular);
+        const wished = reg ? wishOffers(reg, pool) : [];
+        const wishChoice = wished.length > 0 ? chooseOrder(wished, c.tolerance, rng) : null;
+        const choice = wishChoice?.order ? wishChoice : chooseCraved(tasteOffers(pool, rng, bonusesOf(s.player)), craved, c.tolerance, rng);
         const taken = choice?.order ? reserve(s, choice.order.id, at) : null;
         if (choice?.order && taken) {
           s = taken;
           const o = choice.order;
-          c = { ...c, phase: 'order', reaction: choice.reaction, patienceMs: c.kind2 === 'bar' ? BAR_PATIENCE_MS : guestPatienceOf(bonusesOf(s.player)), warned: false, order: makeOrder(o, offered, c.kind2 === 'bar' || !seat ? 0 : comfortOf(seat), craved) };
+          c = { ...c, phase: 'order', reaction: choice.reaction, patienceMs: c.kind2 === 'bar' ? BAR_PATIENCE_MS : guestPatienceOf(bonusesOf(s.player)), warned: false, order: makeOrder(o, offered, c.kind2 === 'bar' || !seat ? 0 : comfortOf(seat), craved, reg ? regularGems(regularWish(reg, o.id)) : 0) };
           events.push({ t: 'order', guestId: c.id, item: o.id, price: o.price, reaction: choice.reaction, ...(choice.refused ? { refused: choice.refused.id } : {}) });
           sayOut(c, reactionMoment(choice.reaction), 'reaction');
         } else if (choice && !choice.order && choice.refused) {
@@ -474,6 +522,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
       }
       if (c.patienceMs <= 0) {
         s = giveBack(s, c, at);
+        s = withTavern(s, noteNightUnhappy(s.tavern, 'wait')); // 2.7
         events.push({ t: 'unhappy', guestId: c.id });
         sayOut(c, 'unhappy', 'always');
         c = { ...leave(c), reaction: 'frown' };
@@ -506,7 +555,11 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
         if (seat && c.again !== true && lastRound(s.tavern) && rng() < NIGHT_SECOND_ORDER_CHANCE) {
           c = { ...c, again: true, phase: 'settle', order: null, reaction: null, warned: false, waitMs: between(rng, GUEST_ORDER_AFTER_MIN_MS, GUEST_ORDER_AFTER_MAX_MS) };
         } else {
-          sayOut(c, rng() < 0.5 ? 'thanks' : 'leave_happy', 'leave');
+          const reg = regularOf(c.regular);
+          // G4: a regular says their own word: delighted with their favourite, kind about anything else.
+          const thanks = rng() < 0.5; // drawn for everyone, so the rng runs the same with or without a regular
+          if (reg && c.order) events.push({ t: 'say', guestId: c.id, text: regularLine(reg, regularWish(reg, c.order.item) === 'fav' ? 'fav' : 'plain', regularVisits(s.player.seen, reg.id)) });
+          else sayOut(c, thanks ? 'thanks' : 'leave_happy', 'leave');
           c = leave(c);
         }
       } else {
@@ -517,10 +570,41 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
         }
         c = tableTalk(c);
       }
+    } else if (c.phase === 'line') {
+      // D-TR1: in line. A free seat goes to the first in line who stands still; else line time runs (slower, only while the player is here).
+      const rank = lineIds.indexOf(c.id) - lineGone;
+      const free = lineSeat();
+      const spot = lineOf()[rank];
+      const lineMs = lineWaitStep(c.lineMs ?? 0, dtMs, w.playerHere);
+      if (free) {
+        claimed.add(seatKey(free));
+        const { lineMs: _l, ...rest } = c;
+        c = { ...rest, phase: 'to_seat', seat: { uid: free.uid, index: free.index }, seated: false, path: [...npcPath(g, c, free), { x: free.x, y: free.y }] };
+        lineGone++;
+        lineCount--;
+        changed = true;
+      } else if (lineGivesUp(lineMs) || !spot) {
+        // Gave up (or the line got shorter: a bench was taken away): out, unhappy, no money either way.
+        sayOut(c, 'leave_unhappy', 'leave');
+        s = withTavern(s, noteNightUnhappy(s.tavern, 'seat'));
+        c = { ...leave(c), reaction: 'frown' };
+        lineGone++;
+        lineCount--;
+        changed = true;
+      } else if (Math.abs(c.x - spot.x) >= 1 || Math.abs(c.y - spot.y) >= 1) {
+        // The line moved up (or the places changed): walk to the new place.
+        c = { ...c, lineMs, seated: false, path: [...npcPath(g, c, spot), { x: spot.x, y: spot.y }] };
+        changed = true;
+      } else {
+        if (c.seated !== spot.seated || c.facing !== spot.facing) changed = true;
+        c = { ...c, lineMs, x: spot.x, y: spot.y, seated: spot.seated, facing: spot.facing };
+      }
     } else if (c.phase === 'no_seat' || c.phase === 'no_menu') {
       c = { ...c, waitMs: c.waitMs - dtMs };
       if (c.waitMs <= 0) {
         sayOut(c, 'leave_unhappy', 'leave'); // 3g: no seat, or nothing they wanted at that price
+        // 2.7: why they left (no seat; a refused price shows a reaction; else nothing was in stock).
+        s = withTavern(s, noteNightUnhappy(s.tavern, c.phase === 'no_seat' ? 'seat' : c.reaction ? 'price' : 'stock'));
         c = leave(c);
         changed = true;
       } else if (c.phase === 'no_menu' && c.reaction === null && c.kind2 !== 'bar') {
@@ -543,6 +627,11 @@ export function repathGuests(state: GameState, w: TavernWorld): GameState {
     if (c.phase === 'leave') return { ...c, path: [...npcPath(g, c, doorPoint(w.room)), outsidePoint(w.room)] };
     const seat = c.seat ? seats.find((k) => seatKey(k) === seatKey(c.seat!)) : undefined;
     if (c.phase === 'to_seat' && seat) return { ...c, path: [...npcPath(g, c, seat), { x: seat.x, y: seat.y }] };
+    // D-TR1: a line guest walks on to the same place (the next step moves them if the line's places changed).
+    if (c.phase === 'line') {
+      const end = c.path[c.path.length - 1]!;
+      return { ...c, path: [...npcPath(g, c, end), end] };
+    }
     if (c.phase === 'to_bar' && c.barSpot) {
       const b = c.barSpot;
       const spot = barSpots(w.items, w.room, g).find((p) => p.barUid === b.barUid && p.cell.c === b.c && p.cell.r === b.r);

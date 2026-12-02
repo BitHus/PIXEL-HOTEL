@@ -11,6 +11,7 @@ export const HUD_ICON = {
   quests: 'quest',
   skills: 'skills',
   book: 'journal',
+  glass: 'glass',
   packs: 'packs',
   workshop: 'workshop',
   avatar: 'avatar',
@@ -28,7 +29,7 @@ export const HUD_ICON = {
   leave: 'run_leave',
   room: 'house',
   // K1 slice 5: the commission board's Menu tile (the artist may draw a notice-board PNG named 'board' later).
-  commissions: 'book',
+  commissions: 'board',
   // TRADE WINDOW (debug ?tradetest only for now): the Menu tile of the test trade.
   trade: 'coins',
 } as const satisfies Record<string, IconName>;

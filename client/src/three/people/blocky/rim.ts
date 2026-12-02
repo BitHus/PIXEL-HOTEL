@@ -10,6 +10,8 @@ export const RIM_COOL = '#9cc8ff';
 const rimColor = { value: new THREE.Color(RIM_WARM) };
 const STRENGTH = 0.32;
 const POWER = 2.4;
+/** Warm fill on warm (skin-like) albedo, so a face stays warm and readable under cool night light (tester 2 Dec: grey mask at the door). */
+const SKIN_FILL = 0.3;
 
 /** Retints the rim of every person at once (a colour string; call on entering a place). */
 export function setPeopleRim(color: string): void {
@@ -23,9 +25,9 @@ function rimmed(base: THREE.Material): THREE.Material {
     sh.uniforms.rimColor = rimColor;
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 rimColor;')
-      .replace('#include <opaque_fragment>', `float rimK = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), ${POWER.toFixed(1)});\n  outgoingLight += rimColor * rimK * ${STRENGTH.toFixed(2)};\n#include <opaque_fragment>`);
+      .replace('#include <opaque_fragment>', `float rimK = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), ${POWER.toFixed(1)});\n  outgoingLight += rimColor * rimK * ${STRENGTH.toFixed(2)};\n  float skinK = clamp((diffuseColor.r - diffuseColor.b) * 3.0, 0.0, 1.0) * step(0.45, diffuseColor.r);\n  outgoingLight += diffuseColor.rgb * vec3(1.0, 0.72, 0.5) * skinK * ${SKIN_FILL.toFixed(2)};\n#include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => `peopleRim${STRENGTH}${POWER}`;
+  m.customProgramCacheKey = () => `peopleRim${STRENGTH}${POWER}${SKIN_FILL}`;
   return m;
 }
 

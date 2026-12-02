@@ -28,6 +28,7 @@ import type { GameMenu } from './gameMenu3d.ts';
 import { attachInput, type Screen } from './input.ts';
 import { controlsStyle, defaultMode, type MoveMode, placeMode, tapWalkOn, runStickOn } from './moveMode.ts';
 import { createStick3d } from './stick3d.ts';
+import { secondFingerOnClaim } from './gestures.ts';
 
 /** The move settings: 'Move with' (null = auto) and CONTROLS BY PLACE (trial, NOTES CONTROLS BY PLACE: the Settings row or ?controls=place). */
 export interface MoveModes3d {
@@ -100,6 +101,8 @@ export interface InputRouter3dHooks {
   inventory: Inventory3d;
   /** The tavern's pour (a press anywhere in the tavern while a pour waits). */
   pour: { claims(at: Screen): boolean; down(at: Screen): void; up(): void };
+  /** C1 Lantern Glass: while on, a tap shows an info card and a press never punches or walks. */
+  glass?: { on(): boolean; tap(at: Screen): boolean };
 }
 
 export function setupInputRouter3d(h: InputRouter3dHooks) {
@@ -132,6 +135,12 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       holdCell = '';
       walkTo(at, true);
     },
+    // REVIEW M1: in the crypt and the mine a short stick tap is a normal run tap (hit an enemy, open a chest, dig, walk there).
+    tapActs: () => h.mineOrCrypt(),
+    act: (at) => {
+      const rn = h.runOn();
+      if (rn?.press(at)) rn.release(at, true);
+    },
   });
   const stickWalk = setupStickWalk3d({
     api,
@@ -149,12 +158,15 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
   });
   /** Who owns the press now: the pour, building, the lake, the blocks or the paint. */
   let owner: 'pour' | 'build' | 'lake' | 'blocks' | 'paint' | null = null;
+  /** The camera a held Z / C spins (REVIEW L2). */
+  let spunOn: { spin(dir: -1 | 0 | 1): void } | null = null;
   attachInput(h.canvas, {
     press: (at) => {
       const rn = h.runOn();
       if (rn) return rn.press(at);
       owner = null;
       blocks.pressEnded();
+      if (h.glass?.on()) return false;
       if (paint.press(at)) {
         owner = 'paint';
         return true;
@@ -192,9 +204,14 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     },
     blocked: () => panels.open !== null,
     own: (e) => stick.own(e),
+    // REVIEW M4: two thumbs that land together twist / pinch: the stick lets go of the first one (nobody walks).
+    disown: () => stick.release(),
+    // REVIEW M5: a second finger never places a dragged piece at the half-way cell, nor ends a held pour (gestures.ts).
+    keepsClaim: () => !h.runOn() && secondFingerOnClaim(owner) === 'keep',
     tap: (at) => {
       // A tap on the room with a panel open only closes the panel.
       if (panels.open !== null) return panels.close();
+      if (h.glass?.tap(at)) return;
       if (build.tap(at)) return;
       if (cat.tap(rayAt(at))) return;
       // rayAt shares one Raycaster: aim() runs before the rayAt that sets r.
@@ -208,7 +225,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       walkTo(at, true);
     },
     hold: (at) => {
-      if (build.busy) return;
+      if (build.busy || h.glass?.on()) return;
       // A press on the pond never hold-walks (a tap casts); with a block selected a hold places a line.
       if (view.room.kind === 'lakeside' && lake.waterAt(view.groundPoint(rayAt(at)))) return;
       if (blocks.holdPlace(at)) return;
@@ -222,8 +239,13 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       walkTo(at, false);
     },
     turn: (d) => (h.runOn() ?? rig).turn(d),
-    spin: (dir) => (h.runOn() ?? rig).spin(dir),
-    // Two fingers twist the room (with the pinch zoom); a panel open or a press that something claimed never gets here (input.ts).
+    // REVIEW L2: a key spin stops on the camera it started on (a run that began or ended meanwhile never keeps spinning).
+    spin: (dir) => {
+      spunOn?.spin(0);
+      spunOn = dir === 0 ? null : (h.runOn() ?? rig);
+      spunOn?.spin(dir);
+    },
+    // Two fingers twist the room (with the pinch zoom); an open panel never turns it (input.ts, REVIEW L3).
     twist: (rad) => {
       if (!h.runOn()) h.walked();
       (h.runOn() ?? rig).rotate(rad);
@@ -233,6 +255,8 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     drag: (dx) => (h.runOn() ?? rig).drag(dx),
     dragEnd: () => (h.runOn() ?? rig).dragEnd(),
     pan: (dx, dy) => {
+      // REVIEW L5: a run (crypt, mine, realm) steers its own camera; a middle drag there never moves the hidden room view.
+      if (h.runOn()) return;
       // The player took over the view: the first-view framing stops.
       h.walked();
       rig.pan(dx, dy);

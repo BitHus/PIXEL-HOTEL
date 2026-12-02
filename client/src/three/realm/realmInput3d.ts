@@ -24,6 +24,7 @@ import {
   placeCellOf,
   R_AIR,
   R_LAVA,
+  R_WATER,
   REALM_MOVE_SPEED,
   realmKey,
   realmPlaceProblem,
@@ -47,6 +48,7 @@ import type { Toast } from '../../ui/toast.ts';
 import { blockLook } from '../blocks/blockLooks.ts';
 import { Ghost3d, GhostTag, REFUSAL_TAGS } from '../blocks/ghost3d.ts';
 import type { Screen } from '../core/input.ts';
+import type { Lake3d } from '../game/lakePlay3d.ts';
 import { groundDir, isMoveKey, keysDir, type MoveMode, type StickVec, tapWalkOn } from '../core/moveMode.ts';
 import { hex } from '../kit.ts';
 import type { VoxelCamera } from './realmCamera.ts';
@@ -89,6 +91,10 @@ export interface RealmInputHooks {
   moved(): void;
   stopped(): void;
   walkTo(goal: RealmCell): void;
+  /** W6 POND: the lake's pond hook (lakePlay3d place.pond); absent = no pond fishing. */
+  pond?: Lake3d['pond'];
+  /** W6 POND: walk to a stand cell; resolves true on arrival (false: no way there). */
+  walkArrive?(goal: RealmCell): Promise<boolean>;
   scene: THREE.Scene;
   ui: HTMLElement;
   /** The Action button's label and whether it has a target. */
@@ -237,6 +243,15 @@ export function createRealmInput3d(h: RealmInputHooks) {
     } else void h.act(kind, { x: hit.x, y: hit.y, z: hit.z }, null, quiet);
   }
 
+  /** W6 POND: a hit on a pond water column walks to the bank and casts (lakePlay3d place.pond); true = handled. */
+  function castAt(hit: Face): boolean {
+    const g = h.grid();
+    const w = h.walker();
+    if (!g || !w || !h.pond || !h.walkArrive || getCell(g, hit.x, hit.y, hit.z) !== R_WATER) return false;
+    h.pond.tap({ scene: h.scene, grid: g, from: w.cell, water: { x: hit.x, z: hit.z }, walk: h.walkArrive });
+    return true;
+  }
+
   function walkTo(hit: Face): void {
     const g = h.grid();
     if (!g || steering) return;
@@ -259,6 +274,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       return;
     }
     if (w.walking) w.stop();
+    if (h.pond?.fishing) h.pond.stop(); // W6: walking away brings the pond line in
     const toCam = h.camera.toCamera();
     const dir = groundDir(v.x, v.y, toCam.x, toCam.z);
     const from = settle(g, w.body);
@@ -399,6 +415,15 @@ export function createRealmInput3d(h: RealmInputHooks) {
       held = null;
       press = { at, acted: false };
       const hit = pick(at);
+      // W6 POND: while a pond line is out a press is the reel press; a press on the water walks to the bank and casts.
+      if (h.pond?.fishing && h.pond.press()) {
+        press.acted = true;
+        return true;
+      }
+      if (hit && castAt(hit)) {
+        press.acted = true;
+        return true;
+      }
       if (!hit) return true;
       const does = doesOn(hit);
       const f = feet();
@@ -443,6 +468,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       const p = press;
       held = null;
       press = null;
+      if (h.pond?.fishing) h.pond.release();
       if (!p || p.acted || !tap) return;
       const hit = pick(at);
       if (!hit) return;
@@ -455,6 +481,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     /** 'Move with: Both': the stick thumb's short tap walks to the floor there (never acts). */
     tapWalk(at: Screen): void {
       const hit = pick(at);
+      if (hit && castAt(hit)) return; // W6: a tap on the pond walks to the bank and casts
       const g = h.grid();
       if (hit && g && hit.n[1] === 1 && standOn(g, hit)) walkTo(hit);
     },

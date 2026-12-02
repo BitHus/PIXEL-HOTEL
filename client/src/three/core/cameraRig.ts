@@ -2,7 +2,7 @@
 // freely (drag, two-finger twist, rotate buttons, keys; yawCtl.ts), eased; 'Snap to quarters' (cameraPrefs.ts) is an option. Zoom is free
 // between ISO_ZOOM_MIN and ISO_ZOOM_MAX, and the camera follows the avatar only as far as needed.
 import * as THREE from 'three';
-import { cameraSnap, rememberYaw, sessionYaw } from './cameraPrefs.ts';
+import { cameraSnap, followShared, rememberYaw, sessionYaw, yawSync } from './cameraPrefs.ts';
 import { cameraOffset, clampZoom, DRAG_TURN_RAD_PER_PX, FOLLOW_DEADZONE, followTarget, frameZoom, ISO_DISTANCE, ISO_VIEW_H, panGround } from './isoCamera.ts';
 import { YawCtl } from './yawCtl.ts';
 import { FOLLOW_SMOOTH_S, GLIDE_REST_MS, PINCH_ZOOM_SMOOTH_S, smoothDamp, smoothZoom, stepGlide, trackGlide, WHEEL_ZOOM_SMOOTH_S } from './mouseFeel.ts';
@@ -59,7 +59,11 @@ const PAN_MARGIN = 2;
 export function createCameraRig(start: { x: number; z: number }): CameraRig {
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, ISO_DISTANCE * 2.5);
   const yawCtl = new YawCtl(sessionYaw());
-  const keep = (): void => rememberYaw(yawCtl.goal);
+  // ONE SHARED YAW (cameraPrefs.ts): this rig writes the shared yaw when it settles and adopts another camera's before it turns or draws.
+  const me = {};
+  const sync = yawSync();
+  const keep = (): void => rememberYaw(yawCtl.goal, me);
+  const follow = (): void => followShared(yawCtl, sync, me);
   let target = { ...start };
   let shown = { ...start };
   let zoom = 1;
@@ -105,14 +109,17 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
   return {
     camera,
     turn(dir) {
+      follow();
       yawCtl.nudge(dir, cameraSnap());
       keep();
     },
     spin(dir) {
+      follow();
       yawCtl.spin(dir, cameraSnap());
       if (dir === 0) keep();
     },
     rotate(rad) {
+      follow();
       yawCtl.rotate(rad, performance.now());
       place();
     },
@@ -121,10 +128,12 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       keep();
     },
     resetYaw() {
+      follow();
       yawCtl.reset();
       keep();
     },
     snapNow() {
+      follow();
       yawCtl.snapNow();
       keep();
     },
@@ -132,6 +141,7 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       return yawCtl.yaw;
     },
     drag(dx) {
+      follow();
       yawCtl.rotate(-dx * DRAG_TURN_RAD_PER_PX, performance.now());
       place();
     },
@@ -173,6 +183,7 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       place();
     },
     update(dtS, avatar, deadzone = FOLLOW_DEADZONE) {
+      follow();
       yawCtl.update(dtS);
       // Eased zoom (wheel / pinch): critically damped in log space.
       if (zoom !== zoomGoal) {
@@ -206,11 +217,13 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       return out;
     },
     showBackWalls() {
+      follow();
       yawCtl.showBackWalls();
       keep();
     },
     frame(points, free, maxZoom = 1) {
       if (points.length === 0) return;
+      follow();
       // The camera's screen axes on the world at the view this turn settles on.
       const y0 = yawCtl.dragging ? yawCtl.yaw : yawCtl.goal;
       const o = cameraOffset(y0);

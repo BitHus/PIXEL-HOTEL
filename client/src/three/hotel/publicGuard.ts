@@ -1,0 +1,67 @@
+// THE READ-ONLY GUARD of a public room (GH2, docs/PLAN-GRAND-HOTEL.md 1.5 'inPublicRoom'). While the player stands in the Grand Hotel lobby or a
+// landing (data rooms, negative ids, never saved), the GameAPI's own current room is still the saved room the player came from. So every
+// room-bound call is shadowed on the api object for the visit: the walk and the sit plan on the PUBLIC grid (shared grandHotel.ts publicGrid +
+// the same A* and seat rule), the items read back are the scene's, and every call that would change a room, the bag or the wallet from where
+// the avatar stands (PUBLIC_REFUSED_CALLS) is refused. Leaving the public room takes the shadows off (the prototype methods come back).
+// STAND-IN: the plan's GameAPI enterPublic / leavePublic + an inPublicRoom guard inside LocalGameAPI replace this (HOOKS NEEDED in NOTES).
+import {
+  PUBLIC_REFUSED_CALLS, hotelLookup, isHotelType, planSit, publicGrid, publicPath, type BlockResult, type DropItemReply, type FurnitureItem,
+  type GameAPI, type NavGrid, type Point, type PublicScene, type RoomDropsView, type SitResult,
+} from '@pixel-hotel/shared';
+
+/** Refusal replies by call (the shape each caller expects; null where the API answers null). */
+const BLOCK_NO: BlockResult = { kind: 'refused', problem: 'not_buildable' };
+const DROP_NO: DropItemReply = { ok: false, problem: 'no_room' };
+const REFUSAL: Record<(typeof PUBLIC_REFUSED_CALLS)[number], unknown> = {
+  useDoor: null, placeItem: null, moveItem: null, rotateItem: null, pickUpItem: null, serve: null, applyStyle: null, paintFloor: null,
+  placeBlock: BLOCK_NO, rotateBlock: BLOCK_NO, hitBlock: BLOCK_NO, plantSeed: BLOCK_NO, hitPlant: BLOCK_NO, spliceSeed: BLOCK_NO,
+  upgradeRoom: null, dropItem: DROP_NO, useItem: null, castAt: null, chopTree: null,
+};
+
+/** The scene's pieces the room view may draw (registered furniture types only; hotel-only types are drawn by hotel/lobby3d.ts). */
+export const viewItemsOf = (scene: PublicScene): FurnitureItem[] => scene.items.filter((i) => !isHotelType(i.typeId));
+
+export interface PublicGuard {
+  readonly on: boolean;
+  /** Shadows the api for this scene; `from` is where the avatar stands now (px). */
+  enter(scene: PublicScene, from: () => Point): void;
+  /** Takes every shadow off. */
+  exit(): void;
+}
+
+export function createPublicGuard(api: GameAPI): PublicGuard {
+  const target = api as unknown as Record<string, unknown>;
+  const shadowed: string[] = [];
+  const shadow = (name: string, fn: (...a: never[]) => unknown): void => {
+    Object.defineProperty(target, name, { value: fn, configurable: true, writable: true, enumerable: false });
+    shadowed.push(name);
+  };
+  const exit = (): void => {
+    for (const n of shadowed.splice(0)) delete target[n];
+  };
+  return {
+    get on() {
+      return shadowed.length > 0;
+    },
+    enter(scene, from) {
+      exit();
+      let grid: NavGrid | null = null;
+      const g = (): NavGrid => (grid ??= publicGrid(scene));
+      const viewItems = viewItemsOf(scene);
+      shadow('walk', async (to: Point): Promise<Point[] | null> => (Number.isFinite(to.x) && Number.isFinite(to.y) ? publicPath(scene, from(), to, g()) : null));
+      shadow('stopWalk', async (): Promise<void> => {});
+      shadow('sit', async (uid: number, tap?: Point): Promise<SitResult | null> => {
+        const item = scene.items.find((i) => i.uid === uid);
+        if (!item) return null;
+        return planSit(g(), from(), item, hotelLookup(item.typeId), tap ?? null, []);
+      });
+      shadow('getItems', async (): Promise<FurnitureItem[]> => viewItems.map((i) => ({ ...i })));
+      shadow('stepRoomDrops', async (): Promise<RoomDropsView> => ({ roomId: scene.room.id, drops: [], picked: [], gains: [], bagFull: false, banked: [] }));
+      for (const n of PUBLIC_REFUSED_CALLS) {
+        const reply = REFUSAL[n];
+        shadow(n, async () => (reply && typeof reply === 'object' ? { ...reply } : reply));
+      }
+    },
+    exit,
+  };
+}

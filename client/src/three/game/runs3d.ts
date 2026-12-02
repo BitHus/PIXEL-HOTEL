@@ -12,8 +12,10 @@ import { U } from '../kit.ts';
 import { setupMine3d } from '../mine/mine3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { setupRealm3d } from '../realm/realm3d.ts';
+import { createShaftHouseSlot } from '../realm/shaftHouse3d.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import type { BlockPlay3d } from './blockPlay3d.ts';
+import type { Lake3d } from './lakePlay3d.ts';
 import type { Places3d } from './places3d.ts';
 
 export interface Runs3dHooks {
@@ -42,6 +44,8 @@ export interface Runs3dHooks {
   quickBreak(): boolean;
   /** ONE WORLD trial: the realm's door back to the tavern. */
   oneWorld: boolean;
+  /** W6 POND: the lakeside module (rooms3d); the realm fishes its pond with it. */
+  lake?: Lake3d;
 }
 
 export function setupRuns3d(h: Runs3dHooks) {
@@ -97,6 +101,8 @@ export function setupRuns3d(h: Runs3dHooks) {
     bagChanged: () => void h.refresh(),
     portal: () => h.oneWorld,
     portalUsed: () => void places.backToTavern(),
+    shaftHouse: createShaftHouseSlot({ api, ui, toast, mine, crypt, leaveRealm: () => realm.leave() }),
+    ...(h.lake ? { lake: h.lake } : {}),
   });
   places.registerRun('realm', { status: 'Build and dig your own land', locked: () => null, go: () => void realm.askEnter(), here: () => realm.active, leave: () => realm.leave() });
   return { mine, crypt, realm };

@@ -1,0 +1,32 @@
+.punch-toggle3d {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-right: 6px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+  color: var(--ui-text);
+  background: rgba(24, 20, 37, 0.45);
+  box-shadow: inset 0 1px 0 var(--ui-lit), 0 0 0 1px var(--ui-line), 0 2px 0 1px rgba(24, 20, 37, 0.35);
+  opacity: 0.65;
+  transition: opacity 0.1s, background 0.1s;
+}
+.punch-toggle3d.on {
+  opacity: 1;
+  background: rgba(58, 68, 102, 0.85);
+  box-shadow: inset 0 0 0 2px var(--ui-accent), 0 0 0 1px var(--ui-line), 0 2px 0 1px rgba(24, 20, 37, 0.35);
+}
+.punch-toggle3d:active {
+  transform: translateY(1px);
+}
+.punch-toggle3d svg {
+  width: 28px;
+  height: 28px;
+  image-rendering: pixelated;
+  pointer-events: none;
+}

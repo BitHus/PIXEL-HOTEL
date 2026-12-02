@@ -47,8 +47,10 @@ import {
   RARE_DROP_CHANCE,
   STAIRS_HEAL,
   DROP_CAP_PER_ROOM,
+  DROP_POP_MS,
 } from '../config.ts';
-import { dropsLoot, nextDropId, spawnDrops, stepDrops, type Drop } from '../drops.ts';
+import { dropsLoot, inMagnet, magnetStep, nextDropId, scatterArc, spawnDrops, stepDrops, type Drop } from '../drops.ts';
+import { gemStacks } from '../gemStacks.ts';
 import { POTION } from '../gear.ts';
 import { gemDrop, type GemSource } from '../gems.ts';
 import { getFoodType } from '../materials.ts';
@@ -64,7 +66,7 @@ import { generateCaveFloor } from './caveGen.ts';
 import { generateDigMine } from './mineGen.ts';
 import { blockAt, dungeonNavGrid, onFloor } from './grid.ts';
 import { getLootTable, rollLoot, type EnemyTableId, type Loot } from './loot.ts';
-import { emptyRunBag, type DungeonInput, type DungeonRun, type Enemy, type ExitChoice, type FoodBuff, type Rock, type RunBag, type RunPlayer } from './run.ts';
+import { emptyRunBag, type DungeonInput, type DungeonRun, type Enemy, type ExitChoice, type FoodBuff, type GemPickup, type Rock, type RunBag, type RunPlayer } from './run.ts';
 import { addToBag, bagLoot } from './runBag.ts';
 import { attackTarget, isDodgeSafe, isRolling as rollingAt, rollTick, startDodge } from './combat.ts';
 import { damageTakenOf, enemyWindupOf, foodHealOf, heavyHitOf, maxHpScaled, oreQtyOf, pickCooldownOf, potionHealOf, rockGemChanceOf, runSpeedOf } from '../skillRules.ts';
@@ -354,15 +356,33 @@ function dropGems(r: DungeonRun, source: GemSource, rank: Rank, at: Point, rng: 
     r.events.push({ t: 'gem_pickup', id, qty });
     return;
   }
-  r.pickups.push({ id, x: at.x, y: at.y, qty });
+  // GEM STACKS (owner 2 Dec): the amount lies as denomination gems, spread a little round the point (a hash of the id, no rng). One
+  // 'gem_drop' event per drop as before (its id = the first piece; caveSim counts drops, not pieces).
+  const pieces = gemStacks(qty);
+  pieces.forEach((piece, i) => {
+    const o = pieces.length > 1 ? scatterArc(id + i, i, pieces.length) : { vx: 0, vy: 0 };
+    r.pickups.push({ id: id + i, x: at.x + (o.vx * DROP_POP_MS) / 1000, y: at.y + (o.vy * DROP_POP_MS) / 1000, qty: piece.value, bornMs: r.timeMs });
+  });
   r.events.push({ t: 'gem_drop', id, x: at.x, y: at.y, qty });
 }
 
-/** Picks up every gem pile the player stands close to (into the run bag). */
+/**
+ * Gem piles: one within GEM_PICKUP_REACH goes into the run bag at once (as before); one inside the magnet radius (DROP_MAGNET_PX, after
+ * DROP_PICKUP_DELAY_MS) flies to the player on the OB-8 magnet (drops.ts magnetStep) and goes in on arrival. Each piece pays its own value.
+ */
 function collectGems(r: DungeonRun): void {
   const p = r.player;
-  const left = [];
-  for (const g of r.pickups) {
+  const left: GemPickup[] = [];
+  for (const g0 of r.pickups) {
+    let g = g0;
+    if (distance(p, g) > GEM_PICKUP_REACH) {
+      const ageMs = r.timeMs - (g.bornMs ?? -Infinity);
+      const asDrop: Drop = { id: g.id, item: 'gem', qty: g.qty, rank: 'common', x: g.x, y: g.y, vx: g.vx ?? 0, vy: g.vy ?? 0, ageMs, state: g.fly ? 'magnet' : 'rest' };
+      if (inMagnet(asDrop, p)) {
+        const m = magnetStep(asDrop, p, TICK);
+        g = { ...g, x: m.x, y: m.y, vx: m.vx, vy: m.vy, fly: true };
+      }
+    }
     if (distance(p, g) <= GEM_PICKUP_REACH) {
       r.bag.gems += g.qty;
       r.events.push({ t: 'gem_pickup', id: g.id, qty: g.qty });
