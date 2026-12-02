@@ -14488,3 +14488,8 @@ Both HUD pills are off: tavernLife3d.ts only calls setupLanternEye3d, and three/
 - Deleted: 64 e2e/_* files (the rest of the 116; the 2D-era and one-off shots, the _r3d6a..v and _r3d4a..c series, the _doll1/2/3/7 series, and the stale _ow1shot.tmp.mjs). Find them in git history before this commit.
 - Docs still naming deleted scripts (old ROADMAP/FIXLIST/NEWS log lines) are history and left as written; NOTES references to names that never existed in e2e (_sh2sh3shot, _toyshot, _midwinter, _castlesquare) are left as they were.
 - Run: `node e2e/tools/<name>.mjs <port> <outdir>` as the usage line of each script says (dev server first, as before).
+
+## ST3-3 NAMEPLATES (3 Dec)
+- Numbers (owner open): shared/src/config/nameplates.ts: NAMEPLATE_MAX 8, fade 6 to 12 cells, NPC near 3 cells, tap 4 s, talk 4 s, modes near/all/off (default near).
+- Pure rule: client/src/three/people/nameplatePick.ts (pickPlates, fadeAlpha) + test. Renderer people/nameplate3d.ts (pool of 8 sprites, canvas texture per name+pip, depth-tested); wiring people/nameplateWire3d.ts (pref via prefs.nameplates, Settings row in settingsRows3d.ts, tick from the frame loop, hidden in runs and the realm).
+- Sources: addSource(fn) per frame fills PlatePerson (id, kind self|player|npc, name, head point). Now only the square sellers; lobby players and guest taps (plates.tap) hook in later. Chat bubbles: plates.noteSaid via chatBus.

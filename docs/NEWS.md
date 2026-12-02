@@ -7,6 +7,8 @@
 2026-12-03 [artist R9] Real bucket icon (empty + water-filled, hotbar gauge) replaces the jar; soft scoop/pour water sounds; rounded 3D mug, plate and waiter tray. Skill icons already real art (99). Sheet docs/art-sheets/icons-r9.png.
 
 2026-12-03 [coder L6] giant tree crown deep green (+3 warm leaf blobs); gen 1: no lava within 12 blocks of the realm middle (pool now 14-17 out, pockets redrawn); golden hash updated, test over 12 seeds; old realms: pool moves (outside the 24 start window), diffs kept, no SAVE bump.
+
+2026-12-03 [coder ST3-3 NAMEPLATES] rounded one-line name plates (three/people/nameplate3d.ts, canvas textures reused, 8 depth-tested sprites), pure pick/cap/fade rule people/nameplatePick.ts + tests (max 8 nearest first, fade 6-12 cells, own never, NPCs only within 3 cells or 4 s after a tap, chat line hides the plate); Settings > Controls 'Names: Near / All / Off' (pref nameplates, default Near); today fed by the castle square sellers, lobby players plug in via plates.addSource. No flags, no HUD button, no save.
 2026-12-03 [manager cloud] docs/team/PC-RESEARCH-QUEUE.md: the wiki/Steam/Reddit host list + which research docs to verify on the PC (by unverified-claim count) + where everything lives (nothing gets lost). Linked from the PC handover and ROADMAP top.
 2026-12-03 [manager cloud] PC handover for 18:00 ready: docs/team/PC-HANDOVER-3DEC.md (pinned in CLAUDE.md, STATUS, ROADMAP, WORKERS-RESUME).
 

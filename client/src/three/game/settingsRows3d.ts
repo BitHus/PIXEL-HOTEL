@@ -35,6 +35,8 @@ export interface SettingsRows3dHooks {
   releaseStick(): void;
   /** The camera turn setting flipped to Snap: the room rig settles on a quarter view. */
   snapNow(): void;
+  /** ST3-3: the 'Names: Near / All / Off' row (people/nameplateWire3d.ts). */
+  names: { label(): string; cycle(): void };
 }
 
 /** Adds the rows; returns the live Quick break pref (the realm reads it). */
@@ -120,6 +122,13 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
       if (cameraSnap()) h.snapNow();
     },
     'Free: turn the room to any angle (two-finger twist, right-drag, the rotate buttons, Z / C). Snap: a turn settles on the nearest quarter view',
+    'Controls',
+  );
+  // ST3-3 NAMEPLATES: Names: Near / All / Off (default Near).
+  menu.addSetting(
+    () => h.names.label(),
+    () => h.names.cycle(),
+    'Near: names of people close to you (guests and sellers only when you walk up or tap them). All: everyone in sight. Off: no name plates',
     'Controls',
   );
   return { quickBreak: () => quickBreak };

@@ -2,7 +2,7 @@
 // this device, not the game, so they are kept next to the save (through the same SaveStorage
 // interface) and not inside it.
 
-import { PREFS_KEY, SOUND_DEFAULT_VOLUME } from '@pixel-hotel/shared';
+import { NAMEPLATE_DEFAULT_MODE, PREFS_KEY, SOUND_DEFAULT_VOLUME, type NameplateMode } from '@pixel-hotel/shared';
 import type { SaveStorage } from './saveStorage.ts';
 
 /** The music volume a new player starts with (0 to 1). */
@@ -48,12 +48,14 @@ export interface Prefs {
   quickBreak: boolean;
   /** FREE ROTATION (owner 2 Dec): Settings 'Camera: Free / Snap to quarters'; false = Free (the default), true = a turn settles on a quarter view. */
   cameraSnap: boolean;
+  /** ST3-3 NAMEPLATES: Settings > Controls 'Names: Near / All / Off' (default Near). */
+  nameplates: NameplateMode;
 }
 
 /** The old device key of 'Find effects' (before it moved into prefs); read once as a fallback, then removed. */
 export const LEGACY_FIND_EFFECTS_KEY = 'pb_find_effects';
 
-export const DEFAULT_PREFS: Prefs = { sound: true, volume: SOUND_DEFAULT_VOLUME, musicVolume: MUSIC_DEFAULT_VOLUME, lighting: true, cellGrid: true, popups: true, nameTags: true, doorHintSeen: false, reduceEffects: false, hintsSeen: [], bigTaps: null, reduceShake: null, findEffects: true, pickup: 'all', moveWith: null, controls: null, mugTowerBest: 0, barrelBowlingBest: 0, quickBreak: false, cameraSnap: false };
+export const DEFAULT_PREFS: Prefs = { sound: true, volume: SOUND_DEFAULT_VOLUME, musicVolume: MUSIC_DEFAULT_VOLUME, lighting: true, cellGrid: true, popups: true, nameTags: true, doorHintSeen: false, reduceEffects: false, hintsSeen: [], bigTaps: null, reduceShake: null, findEffects: true, pickup: 'all', moveWith: null, controls: null, mugTowerBest: 0, barrelBowlingBest: 0, quickBreak: false, cameraSnap: false, nameplates: NAMEPLATE_DEFAULT_MODE };
 
 /** J4: the effective Reduce shake: the player's choice, else on when the device asks for reduced motion. */
 export function reduceShakeOn(pref: boolean | null, reducedMotion: boolean = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches): boolean {
@@ -90,6 +92,7 @@ export function parsePrefs(text: string | null): Prefs {
     controls: o.controls === 'same' || o.controls === 'place' ? o.controls : null,
     quickBreak: o.quickBreak === true,
     cameraSnap: o.cameraSnap === true,
+    nameplates: o.nameplates === 'all' || o.nameplates === 'off' || o.nameplates === 'near' ? o.nameplates : DEFAULT_PREFS.nameplates,
     moveWith: o.moveWith === 'joystick' || o.moveWith === 'tap' || o.moveWith === 'both' ? o.moveWith : null,
   };
 }

@@ -211,3 +211,4 @@ export const DOOR_ARRIVE_CELLS = 1;
 export * from './config/hotel.ts';
 export * from './config/square.ts';
 export * from './config/visitors.ts';
+export * from './config/nameplates.ts';
