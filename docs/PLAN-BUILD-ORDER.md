@@ -44,7 +44,7 @@ This file is the ORDER. ROADMAP.md stays the list of record: each item here name
 1.5 [x] (2 Dec, refLru.ts LRU 32 + dispose) AVATAR MEMORY BOUNDED (CP2). Impact: a long phone session stops growing up to ~44 MB per idle hour (study, measured in Node). S-M. L-3D, Sonnet (Opus only if shared-geometry lifetimes get hairy). Parallel with L-S. Owner question 38 (guest look pool size).
   - Checked: three/people/blocky/figure.ts:62-77 caches every look forever ("never dispose them"); no `skeleton.dispose` anywhere in three/.
   - Do: ref-count or LRU (about 32 looks) in blockyFigureOf; dispose on last release; skeleton.dispose() in character setLook and guest removal. Test: 200 guest looks -> cache stays bounded, no geometry in use disposed.
-1.6 [ ] DISPOSE THE REST (CP3). Impact: flat memory over long play. S. L-3D after 1.5, Sonnet. Owner: no.
+1.6 [x] (2 Dec, core/disposeTree.ts) DISPOSE THE REST (CP3). Impact: flat memory over long play. S. L-3D after 1.5, Sonnet. Owner: no.
   - Study (not re-checked): want markers and tray rebuild meshes (guests3d.ts, ownAvatar.ts:93), kill poofs (cryptMobs3d.ts, mineMobs3d.ts), room drops (roomDrops3d.ts), InstancedMesh without dispose (mineMap3d.ts, blocks3d.ts, world.ts), farm grass CanvasTexture (farmScene.ts:94).
   - Do: pool markers/poofs/drops; dispose InstancedMesh and textures; a debug check of renderer.info.memory over 20 room swaps.
 1.7 [x] (1 Dec, debugStats3d.ts; S24 run still wanted) MEASURE FIRST (CP13). Impact: numbers instead of guesses before any light/shadow change. S. L-3D (Haiku is enough), parallel. Owner: one run on the owner's S24 (no approval, just 5 minutes of his time).
@@ -58,7 +58,7 @@ This file is the ORDER. ROADMAP.md stays the list of record: each item here name
 1.10 [ ] OPS: 103 OS security updates on the VPS (STATUS line 4, needs a reboot). Manager. Owner OK for a few minutes of server downtime (cloud flag is off, so players do not notice).
 
 ## WAVE 2: FIRST MINUTES AND TAVERN FUN (2.1-2.6 can be handed out today)
-2.1 [ ] STEP TIMINGS (DP17). Impact: we time the first 10 minutes instead of guessing; feeds 2.2 and the FB1 report. S. L-3D after the running coder releases progress3d.ts, Sonnet. Owner: no.
+2.1 [x] (2 Dec, three/game/stepTimings3d.ts) STEP TIMINGS (DP17). Impact: we time the first 10 minutes instead of guessing; feeds 2.2 and the FB1 report. S. L-3D after the running coder releases progress3d.ts, Sonnet. Owner: no.
   - Do: Debug view lists when each guide step ticked (local only, nothing sent). Files: three/game/progress3d.ts, client/src/debug.
 2.2 [x] (1 Dec guide v2: pour right after the walk; start=bar trial ~16 s; 2.15 measures) FIRST POUR IN ABOUT 3 MINUTES (DP3). Impact: the player learns what the game is about at once. S-M. L-S, Sonnet. Owner question 31.
   - Note: the running coder hides the realm steps (available:false), so the tavern steps may already come first. Measure with 2.1 first; then reorder guideV2.json so walk -> tavern -> load tap -> pour for the traveller comes before splicing. Files: shared/data/guideV2.json, shared/src/guideV2.ts + test, config/guideV2.ts.
@@ -67,7 +67,7 @@ This file is the ORDER. ROADMAP.md stays the list of record: each item here name
 2.4 [x] (2 Dec, three/game/welcomeBack3d.ts; = EE1) WELCOME BACK CARD (DP4; same as old VG-9 away-report). Impact: day 2 starts with something to do. S-M. L-S after 2.3, Sonnet. Owner: no.
   - Checked: no awaySummary / "welcome back" in shared/src, three/, ui/ (grep).
   - Do: pure shared/src/awaySummary.ts (+ test): ready brews and dishes, ripe plants, regrown trees, new commissions, this week's craving; one card in 3D after a gap of N hours; tap a line = go there. No gift, nothing lost. Files: shared/src/awaySummary.ts, api/localGameAPI.ts (expose), three/game/welcomeBack3d.ts.
-2.5 [ ] PUNCH TOGGLE IN 3D (FA1; OB-4 decided). Impact: decorating and serving never break your own build by accident. S. L-3D, Sonnet. Parallel with L-S. Owner: no (decided 21 Nov).
+2.5 [x] (2 Dec, three/game/punchToggle3d.ts; realm not wired) PUNCH TOGGLE IN 3D (FA1; OB-4 decided). Impact: decorating and serving never break your own build by accident. S. L-3D, Sonnet. Parallel with L-S. Owner: no (decided 21 Nov).
   - Checked: punchMode/punchToggle exist only in 2D (shared/src/punchMode.ts, ui/punchToggle.ts); none in three/. Do: pickaxe button at the hotbar's left end in 3D, st.punchMode read in three/game/blockPlay3d.ts.
 2.6 [x] (1 Dec cloud, B5: rooms; the mine gets it with the cave look) DIGGING AND BUILDING THAT SOUND RIGHT (FA4 + FB7, merged). Impact: calmer, nicer long building sessions. S. L-3D (audio files only), Sonnet. Parallel. Owner: no (our own sounds).
   - Checked: three/audio/audioMap3d.ts:35-36 maps every punch to 'hit' and every break to 'pop'; audio3d.ts:91 block(kind) passes no progress.
@@ -150,11 +150,11 @@ Block world and items (already decided, ROADMAP K2)
 5.1 [ ] Protections first: moderation + a person for reports, access levels and no floor giving (GP 20, 22), CONTENTS HAVE THEIR OWN LOCK (FA10: visitors never take from chests, taps, stash, stove, casks; default Only me), DOOR AND LIST RULES (FB14: private by default, open / doorbell / closed, locked rooms never listed). Owner question 48.
 5.2 [ ] VISIT LOG with one-tap undo of one visit's building (FA11). M, server.
 5.3 [ ] NO-CHANCE PRIZE RULE written before any player-hosted event (FB15): skill, judged, or same gift for all; no entry fee. S doc. Owner question 47.
-5.4 [ ] Trading basics, pack price brake (Q22), storage AND trade limits for new accounts (FA warning: new accounts as warehouses), weigh-in, drop party: ROADMAP K5 as written.
+5.4 [ ] Trading basics, pack price brake (Q22), storage AND trade limits for new accounts (FA warning: new accounts as warehouses), weigh-in, drop party: ROADMAP K5 as written. (2 Dec: trading, price brake and stalls now live in the ROADMAP ECONOMY block EC1-EC15; detail in the ECONOMY section at the end of this file.)
 
 ## WAVE C: COMBO PICKS (manager, 1 Dec) (coder-ready specs + content: docs/PLAN-WAVE-C.md; decisions 79-83)
 Source: docs/COMBO-COVERAGE.md (feature-by-feature check of the five games; ranking and owner flags there). Run AFTER wave 2 core (2.1-2.8) and in parallel with wave 3 where lanes differ. Every pick feeds the tavern. Patterns only, original names and art.
-C1 [ ] INSPECT "Lantern Glass": second hand tool, tap anything for a small info card (rank, grow time, seat comfort, made from, guest wish). S. L-S (pure card data) + L-3D.
+C1 [x] (2 Dec, shared/src/inspect.ts + three/tavern/lanternGlass3d.ts) INSPECT "Lantern Glass": second hand tool, tap anything for a small info card (rank, grow time, seat comfort, made from, guest wish). S. L-S (pure card data) + L-3D.
 C2 [x] (three/game/emotes3d.ts + phrases in the chat drawer; guest cheer: check) EMOTES + PHRASE WHEEL in 3D: wire emotes.ts to the 3D avatar, 8 preset lines, guests cheer back. S. L-3D (shared/emotes.ts exists).
 C3 [ ] TOY BLOCKS (= 3.17 slice, Q28): song block, spring cushion, bell, lantern; no dice. M. L-S then L-3D, L-ART for 4 models.
 C4 [ ] PRESS AND MILL: slow station makes flour, oil, syrup for dishes and brews; balance gate first. M. L-S (food.json, recipes, balance) + L-3D model. Owner: numbers.
@@ -256,7 +256,7 @@ GT16 [ ] TAVERN OF THE DAY: fair daily rotation of public taverns, ribbon on ent
 
 ## WAVE E-ON: AUDIO + ONBOARDING + PROGRESSION PICKS (research 1 Dec)
 Source: docs/RESEARCH-DEEP-AUDIO-ONBOARDING.md section 9 (page fetches were blocked: web = search snippets, rest [memory]; numbers are proposals). Positive-only, no streaks.
-EON1 [ ] ROOM BED: quiet ambience per room, murmur scales with guests. S-M. L-3D (three/audio). No save. Owner Q3.
+EON1 [x] (2 Dec, three/audio/ambience3d.ts; soundWire3d.ts hook pending) ROOM BED: quiet ambience per room, murmur scales with guests. S-M. L-3D (three/audio). No save. Owner Q3.
 EON2 [ ] READY EARCON PER STATION: stove, barrel, empty tap, own cue each. S. L-3D. No save.
 EON3 [ ] RISING PITCH ON HOLDS: break, pour, reel. S. L-3D.
 EON4 [ ] RANK COLLECT CHIME: common..legendary collect sounds. S. L-3D.
@@ -486,3 +486,10 @@ PW13 [ ] SHUFFLE-BAG COMPANIONS: pets unlock by milestones in a seeded no-duplic
 PW14 [ ] ITEM CARD EVERYWHERE: one card from bag, trade, catalog, board, recipe, chip; shows not-tradeable reason. S. L-3D. With 2.20.
 PW15 [ ] NO-PICKUP FLAG FOR OTHERS: bound/noDrop drops stay owner-only with a lock tag. S. L-S. Before online O4.
 PW16 [ ] CAPPED WIRING LITE: lever, lamp/door, repeater, max 12 wires per room, no advantage. M. After block-world S3 and C5.
+
+## ECONOMY (owner 2 Dec: "must still be built further"; ROADMAP ECONOMY block EC1-EC15 is the list of record)
+Checked 2 Dec: shared/src/config/economy.ts (GOLD_BUY_ENABLED false, GOLD_PRICE_GEMS 50), shared/src/goldBuy.ts + test, ledger.ts + ledgerFold.ts, packs.ts, trade.ts + config/trade.ts (TRADE_ENABLED false, TRADE_NEW_ACCOUNT_MS 3 days, TRADE_DAILY_MAX 20, TRADE_LEGENDARY_ENABLED false, gap warn 3x / 50), gemStacks.ts + test (GEM_DENOMS 500/100/25/5/1, GEM_STACK_MAX_PIECES 12), balance*.ts (realm, pond, cellar, tavern deep, xp), tools/simulate-economy.ts (mine caves in; no crypt round 2, regulars, On the house, claw, gem stacks yet), client/src/ui/moneyWord.ts. No exchange-furniture or market code yet.
+Lanes: EC2, EC3, EC4, EC11 = L-S (one at a time, balance files); EC12, EC13 = L-3D; EC14 = L-S (gemStacks) then L-3D (fx/gems3d.ts); EC6 = L-S rules + L-ART pieces; EC1, EC5, EC7, EC8, EC9, EC15 = server coder after Q101 (land + toy blocks solo-playable).
+Order: EC3 + EC4 first (they gate every later number), then EC2 (GT7 before any real trade), EC11, EC13, EC14 finish; EC6 rules may land now behind its flag; server: EC1 -> EC5 -> EC7 -> EC15 -> EC8 -> EC9.
+Rules for every EC item: no real money, no paid chance, no streaks or expiry (CLAUDE.md 13); every change through applyChange with its own ledger reason; every new faucet gets a balance gate in the same batch; gold stays hidden (EC13) until EC1.
+Open owner points: gems in trades (recommended NO), undo window length (PROPOSAL 24 h admin reversal), Q36 commission caps, Q122 trade pass.

@@ -15,16 +15,17 @@ New research: file it HERE (merge into an existing line when it is the same idea
 5. SCOPE RULE (Q86): three things deep first (the tavern, your land, showing off); everything else is a pool; at most 3 NEW systems a month (the manager counts).
 
 ## NEXT 10 (fun per effort, no owner blocker, not built; open wave 1 fixes still go first for any free ui worker)
-1. 2.27 GX1+G1 ROUND ON THE HOUSE: treat seated guests from your tray, cheer + capped renown. S-M. shared+three.
-2. C1 LANTERN GLASS: tap anything for an info card (rank, grow time, comfort, made from, wish). S. shared+three.
-3. G4 REGULARS (+RG-1, GT-1 tastes): 6 named locals who come back for their favourite dish. S-M. shared+three.
-4. 2.7 NIGHT CARD WHY LINES (FB2, CR-1): best seller, what ran out, who left unhappy, each a tap to the fix. S-M. shared+three.
-5. D-TR1 WAITING BENCH + DOOR LINE: guests with no seat queue; benches lengthen it. S-M. shared+three+art.
-6. 2.13 RIDDLE ORDERS, then THE WHOLE ROUND (GP2; Q30 decided). M each. shared+three.
-7. C6 LOUD SINGER + NOTABLE GUESTS (+GT9 botanist, FH3 house critic, NC-1; Q80 decided). S-M. shared+three.
-8. W1+W2 TAVERN PLOT + TAVERN FRONT ON YOUR LAND (+TCH13 doorstep). S + M. shared, three+art.
-9. W-B3 = DC11 REAL JUMP + AIRBORNE BUILD (B3, CC gaps G1/G3/G4; Q52 decided). S-M. shared+three.
-10. C3 TOY BLOCKS (+FCC1 chime tiles, IT8; Q28 decided): song block, spring cushion, bell, lantern; never dice. M. shared+three+art.
+Done from the previous NEXT 10 (2 Dec, NEWS): 2.27 round on the house (shared/src/onTheHouse.ts), C1 Lantern Glass (shared/src/inspect.ts), G4 regulars (shared/src/regulars.ts), W1 + W2 tavern plot + front (shared/src/realm/plots.ts, three/realm/tavernFront3d.ts).
+1. 2.7 NIGHT CARD WHY LINES (FB2, CR-1): best seller, what ran out, who left unhappy, each a tap to the fix. S-M. shared+three. DONE 2 Dec (shared/src/tavernNightWhy.ts).
+2. D-TR1 WAITING BENCH + DOOR LINE: guests with no seat queue; benches lengthen it. S-M. shared+three+art. DONE 2 Dec (shared/src/queue.ts, waiting_bench).
+3. EC3+EC4 ECONOMY GATES + 3D SIMULATE (ECONOMY block): anti-inflation gates for every new faucet + npm run simulate over the 3D loops. S-M. shared+tools.
+4. 2.26 GX7+EUI9 COIN CHIPS BY SIZE + MONEY FEEDBACK (pairs with EC14 gem stacks). S. three.
+5. 2.13 RIDDLE ORDERS, then THE WHOLE ROUND (GP2; Q30 decided). M each. shared+three.
+6. C6 LOUD SINGER + NOTABLE GUESTS (+GT9 botanist, FH3 house critic, NC-1; Q80 decided). S-M. shared+three.
+7. W-B3 = DC11 REAL JUMP + AIRBORNE BUILD (B3, CC gaps G1/G3/G4; Q52 decided). S-M. shared+three.
+8. C3 TOY BLOCKS (+FCC1 chime tiles, IT8; Q28 decided): song block, spring cushion, bell, lantern; never dice. M. shared+three+art.
+9. 3.1 TRIP LINE + EXIT CARD + HAUL VALUE (DP9, PW10, FPW4). S. shared+three.
+10. 3.15b ITEM CARD EVERYWHERE + LONG-PRESS TIP (PW14, EUI5, FA5). S. three.
 
 ## WAVE 1: FIX WHAT IS BROKEN OR RISKS SAVES
 - [x] 1.1 SAFE LOAD (CP1): backup only after the game runs, damaged saves kept, recovery card. S-M. shared+three. (NEWS 1 Dec SAFE LOAD, three/core/bootError.ts)
@@ -36,27 +37,32 @@ New research: file it HERE (merge into an existing line when it is the same idea
 - [x] 1.7 MEASURE FIRST (CP13): debug stats overlay; one run on the owner's S24 still wanted. S. three. (three/core/debugStats3d.ts)
 - [x] 1.8 DO NOT WAIT FOR body.glb (CP6). S. three. (core/boot.ts loads it only when BLOCKY_CHARACTERS is off)
 - [x] 1.9a RUN 3D-5 #3 walk ring + arrow on the sill or a tree. S. three. Q no.
-- [ ] 1.9b RUN 3D-5 #5 lakeside cast leaves the avatar standing in the water. S. shared. Q no.
-- [ ] 1.9c RUN 3D-5 #8 crypt chest: avatar ends inside the chest on the far side. S. three. Q no.
+- [x] 1.9b RUN 3D-5 #5 lakeside cast leaves the avatar standing in the water. S. shared. Q no.
+- [x] 1.9c RUN 3D-5 #8 crypt chest: avatar ends inside the chest on the far side. S. three. Q no.
 - [x] 1.9d RUN 3D-5 #9 + TESTER 2 DEC #10 phone first view: bar, taps, stove off screen; steam cubes read as dice. S. three. Q no.
 - [ ] 1.9e RUN 3D-5 #10 crypt readability (wall caps read as floor, slimes in the void). S-M. three. Q no.
 - [ ] 1.9f RUN 3D-5 LOW #12-#14, #16-#18: guests inside the avatar, white hood box, dim avatar at the door, double roast turnip, night card seat name, old-guide key. S each. three/shared. Q no.
 - [ ] 1.9g RUN 3D-5 #4 near-black ground drops: re-check after the AU1 colour fix. S. three. Q no.
 - [ ] 1.11 TESTER 2 DEC #9: camera not centred after realm -> tavern on a phone. S. three. Q no.
-- [x] 1.13 FREE CAMERA ROTATION (owner 2 Dec): twist + rotate control + free right-drag + Z / C, Settings Camera Free / Snap, yaw per session (core/yawCtl.ts, rotateControl3d.ts). S. three. Q no. Feel on a real phone = owner.
-- [ ] 1.12 UI PASS 1 Dec OPEN 1-8: rank-up toast over panels, tan guide/menu buttons, small .btn, Account group in the 3D menu, 4 px item card, tray chip 10 px, long Taps lines. S each. three. Q no.
+- [x] 1.13 FREE CAMERA ROTATION (owner 2 Dec): twist + rotate control + free right-drag + Z / C, Settings Camera Free / Snap, yaw per session (core/yawCtl.ts, rotateControl3d.ts; d865ff6). S. three. Q no. Feel on a real phone = owner. Review fixes running 2 Dec (docs/REVIEW-2DEC-CAMERA.md).
+- [~] 1.12 UI PASS 1 Dec OPEN 1-8: rank-up toast over panels, tan guide/menu buttons, small .btn, Account group in the 3D menu, 4 px item card, tray chip 10 px, long Taps lines. S each. three. Q no. (2 Dec: 2/4/6/7 done, NEWS SMALL 3D+UI FIXES; 1/3/5/8 open)
 - [ ] 1.10 OPS: VPS security updates + reboot; redeploy the server for SAVE 53 before the next live push. S. server. Q no (a few minutes of downtime).
+- [ ] 1.14 OPS STANDING CHECKLIST (incident 2 Dec, docs/OPS.md INCIDENT): before every domain renewal and once a quarter: registrar CONTACT VERIFICATION done (a failed one parks the domain), A records pocketbarrel.com / www / server = the VPS IP, cert expiry, off-box backup. S. owner+ops. Q no (owner holds the registrar login).
+- [x] 1.15 TEAM TOOLING: npm run verify:snapshot, npm run shots (visual regression, one browser worker), npm run icon-sheet (docs/TOOLS.md TEAM TOOLING, NEWS 2 Dec). S. tools. Q no.
+- [x] DP1 TUTORIAL DEAD END: 15 guide steps the 3D game cannot do yet are hidden (guide v2 available false), stuck players freed. S. shared+three. Q no. (NEWS 1 Dec, three/game/guideSenders.test.ts)
+- [~] DP18 ROD LINE: the fishing line is drawn from the rod in 3D (three/game/lakePlay3d.ts); the tester check is still open. S. three. Q no.
+- [~] AU2 FAMILY ICONS IN 3D: the 10 gear family pictures are live (three/core/familyIcons.ts); the other families follow with 4.5. S. three+art. Q no.
 
 ## WAVE 2: FIRST MINUTES AND TAVERN FUN (the 1st "deep" thing)
-- [ ] 2.1 STEP TIMINGS (DP17): debug list of when each guide step ticked. S. three. Q no.
+- [x] 2.1 STEP TIMINGS (DP17): debug list of when each guide step ticked. S. three. Q no.
 - [x] 2.2 FIRST POUR IN ABOUT 3 MINUTES (DP3, Q31): guide v2 pours right after the walk; the start=bar trial pours in ~16 s. (NEWS 1 Dec guide; 2.15 measures it)
 - [ ] 2.3 THE GUIDE ENDS AT TOMORROW'S DOOR (FA6): last steps open Quests, the board and the craving (guideV2.json has none). S. shared. Q no.
 - [x] 2.4 WELCOME BACK CARD (DP4 = EE1 = VG-9): ready things, tap to go, no gift. (three/game/welcomeBack3d.ts, shared awaySummary)
-- [ ] 2.5 PUNCH TOGGLE IN 3D (FA1, OB-4): pickaxe button; matters on the land after W4. S. three. Q no.
+- [x] 2.5 PUNCH TOGGLE IN 3D (FA1, OB-4): pickaxe button; matters on the land after W4. S. three. Q no.
 - [x] 2.6 + 2.17 BLOCK FEEL (FA4, FB7, B2-lite, B5): exact ghost incl. stairs, material voices, pitch, crack stages. (NEWS 1 Dec)
-- [ ] 2.7 NIGHT CARD WHY LINES (FB2 = CR-1 closing report). S-M. shared+three. Q no.
+- [x] 2.7 NIGHT CARD WHY LINES (FB2 = CR-1 closing report). S-M. shared+three. Q no. (shared/src/tavernNightWhy.ts, three/tavern/night3d.ts; NOTES NIGHT WHY LINES)
 - [~] 2.8 CONTROLS IN RUNS (Q8-Q10, FA9): dodge + attack button + stick/WASD in crypt and mine built (shared/src/dungeon/combat.ts, NEWS 2 Dec Q8 PORT); left: FA9 thumb-gap test, ONE TARGET outline. S. three. Q no.
-- [ ] 2.9 PHONE QUALITY TIER (CP7): DPR 1.5 + 1024 shadow, "Low" = no shadows; after the S24 numbers. S. three. Q39.
+- [~] 2.9 PHONE QUALITY TIER (CP7): DPR 1.5 + 1024 shadow, "Low" = no shadows; after the S24 numbers. S. three. Q39. (2 Dec: built, core/quality3d.ts + qualityStage3d.ts + stage.ts, Settings Effects 'Quality: Auto / High / Medium / Low', auto = PC High, phone Medium, weak Low + startup probe; numbers docs/PERF-2DEC.md. OPEN: a real S24 run, the realm's own sun shadow not tiered yet)
 - [x] 2.10 FEWER SAVE WRITES (CP11): 500 ms coalesce + flush on hide. (SAVE_COALESCE_MS, NEWS 2 Dec)
 - [x] 2.11 ONE FRAME LOOP (CP14): guide loops tick in the one loop. (NEWS 2 Dec MAIN SPLIT, core/frameLoop3d.ts)
 - [ ] 2.12 MIDWINTER LIGHTS THIN (EVENTS 3, FB4 food stays, FB5 guests dress up; Q25 thin): DATE-BOUND, starts 15 Dec, skip if not ready by 8 Dec. M. shared+art. Q41.
@@ -69,13 +75,13 @@ New research: file it HERE (merge into an existing line when it is the same idea
 - [ ] 2.16d F4 BARD'S BEAT (+PT-1 pastimes) and DARTS 2.0 (aim + power swipe). S-M each. three. Q no.
 - [x] 2.18 BLOCK REALM S1-S4 (B1): realm on the save (SAVE 52), 3D realm, drops, cracks, Quick break. (shared/src/realm, three/realm, NEWS 2 Dec). Next slices: wave W.
 - [x] 2.19 COMPACT HUD (EUI1 bag drawer slides up, EUI2 chat drawer slides down). (NEWS 2 Dec, core/chatDrawer3d.ts)
-- [~] 2.20 TRADE WINDOW (EUI4): pure rules + debug panel (shared/src/trade.ts, three/game/trade3d.ts), TRADE_ENABLED false; real trades = 5.4. L. Q no.
+- [~] 2.20 TRADE WINDOW (EUI4): pure rules + debug panel (shared/src/trade.ts, three/game/trade3d.ts), TRADE_ENABLED false; real trades = EC7 (ECONOMY block). L. Q no.
 - [~] 2.21 Q84 CONTROLS BY PLACE: trial built (?controls=place / Settings); the owner plays both and picks. S. three. Q84.
 - [~] 2.22 Q85 START BEHIND YOUR BAR: trial built (?start=bar, shared/src/startBar.ts); the owner picks. S. shared+three. Q85.
 - [x] 2.23 Q86 SCOPE RULE: standing rule (header 5).
-- [~] 2.24 Q87 MONEY WORD "coins": pill says Coins (core/hud.ts:132), claw uses free tries (no token wallet); left: sweep every player text for "gems". S. three. Q no.
+- [~] 2.24 Q87 MONEY WORD "coins" (= EC12): ONE constant client/src/ui/moneyWord.ts (MONEY_WORDS, now "coins"; flip it to change every text), pill says Coins (core/hud.ts), claw uses free tries (no token wallet); left: sweep every 3D player text through moneyWord. S. three. Q no (owner may flip coins / gems later).
 - [~] 2.25 Q88 ONE WORLD: door trial built (W0); the rest is wave W.
-- [ ] 2.26 GX7 COIN CHIPS BY SIZE + EUI9 MONEY FEEDBACK: fixed colour/size per 1/5/10/50/100, +N chip flies into the pill. S. three. Q no.
+- [ ] 2.26 GX7 COIN CHIPS BY SIZE + EUI9 MONEY FEEDBACK: fixed colour/size per 1/5/10/50/100, +N chip flies into the pill; use the EC14 gem denominations (1/5/25/100/500) so ground and HUD match. S. three. Q no.
 - [x] 2.27 GX1+G1 ROUND ON THE HOUSE (solo): treat from the tray, cheer, renown max 3 a night; visitors = 5.13. S-M. shared+three. Q no.
 - [x] 2.28 D-TR9 LANTERN EYE (one-tap needs view, V key). (three/tavern/lanternEye.ts, lanternEye3d.ts)
 - [x] 2.29 C2 EMOTES + PHRASE WHEEL IN 3D. (three/game/emotes3d.ts, emotes3dModel.ts, chat drawer phrases); guests cheering back: check in play.
@@ -83,15 +89,15 @@ New research: file it HERE (merge into an existing line when it is the same idea
 ## WAVE W: YOUR LAND (one world blend, PLAN-WORLD-BLEND; realm slices B2-B7 of PLAN-BLOCKS-CUBIC; the 2nd "deep" thing)
 - [x] W0 ONE WORLD DOOR TRIAL (Q88): ?world=one, tavern back door <-> realm door. (three/game/oneWorld.ts, realm/realmPortal.ts)
 - [x] W1 TAVERN PLOT RULE: protected footprint, doorstep = spawn, shaft house + pond plots. S. shared. Q no.
-- [ ] W2 TAVERN FRONT ON THE LAND (+TCH13 DOORSTEP: crest sign, season flowerbed, snow, warm windows; B7). M. three+art. Q107.
-- [ ] W3 TRAVEL PANEL in one-world mode (Worlds -> Travel: runs, lakeside). S. three. Q no.
-- [ ] W4 NO BLOCKS IN ROOMS rule ("Blocks go on your land"), flag. S. shared+three. Q no (Q88 decided).
+- [x] W2 TAVERN FRONT ON THE LAND (+TCH13 DOORSTEP: crest sign, season flowerbed, snow, warm windows; B7). M. three+art. Q107.
+- [x] W3 TRAVEL PANEL in one-world mode (Worlds -> Travel: runs, lakeside). S. three. Q no.
+- [x] W4 NO BLOCKS IN ROOMS rule ("Blocks go on your land"), flag. S. shared+three. Q no (Q88 decided). (2 Dec: ROOM_BLOCKS_ENABLED + 'not_here', one-world sets it off; room blocks move out at P.)
 - [ ] W5 FARM ON THE LAND: farmToRealm rule + migration code (shipped in P). M. shared. Q104.
-- [ ] W6 POND BY THE TAVERN (+GA5 your pond shapes which fish bite): fish/h capped at the lakeside's. S-M. shared+three. Q103.
-- [ ] W7 SHAFT HOUSE on the land: mine lift picker + crypt sign. S-M. three+art. Q no.
+- [~] W6 POND BY THE TAVERN (+GA5 your pond shapes which fish bite): fish/h capped at the lakeside's. S-M. shared+three. Q103. (2 Dec: rules, water look, API and gate DONE (NOTES W6 POND); open: wire lakePlay3d place.pond into realm3d/realmInput3d; GA5 open)
+- [x] W7 SHAFT HOUSE on the land: mine lift picker + crypt sign. S-M. three+art. Q no.
 - [ ] W8 GUIDE "YOUR LAND" CHAPTER (+FCC2 deed moment): re-enable punch/seed/plant steps on the real plot; delete build_tavern. S. shared. Q no.
-- [ ] H1-H6 SMALL HUB (PLAN-OVERWORLD): Travel map + Rooms tab (W3 folded in), Grand Hotel lobby + lift + corridors, townsfolk rooms + read-only visit scene, lobby life + events; no walkable town (maybe later). M-L. shared+three+art. Q OV1-OV9.
-- [ ] W9 LAND FEEL: realm sound bed + footsteps (DC18 = CC gap G7), outside-only day light (AF9, Q95). S each. three. Q no.
+- [~] H1-H6 SMALL HUB (H1 Travel map + Rooms tab DONE 2 Dec; H2 = GH1-GH3 lobby + lift plate + 2 landings + suite main door DONE 2 Dec, NOTES GRAND HOTEL LOBBY; rest open) (PLAN-OVERWORLD): Travel map + Rooms tab (W3 folded in), Grand Hotel lobby + lift + corridors, townsfolk rooms + read-only visit scene, lobby life + events; no walkable town (maybe later). H2 + H3 (+ H4, H5) coder-ready spec: docs/PLAN-GRAND-HOTEL.md (slices GH1-GH10: H2 = GH1-GH3, H3 = GH4-GH6). Owner 2 Dec: small hub confirmed (no walkable town); W2 front done. M-L. shared+three+art. Q OV1-OV9, G1-G10 (GH1 may start on the recommended answers).
+- [~] W9 LAND FEEL: realm sound bed + footsteps (DC18 = CC gap G7), outside-only day light (AF9, Q95). S each. three. Q no. (2 Dec: wind + birds by day / crickets by night outdoors and footsteps by surface built; game/soundWire3d.ts still to be called from main.ts; day light open)
 - [ ] W-B3 = DC11 REAL JUMP + AIRBORNE BUILD (B3, CC G1/G3/G4; Q52 decided, replaces Q11 "no jump yet"). S-M. shared+three. Q no.
 - [ ] W-B4 NOTHING HIDES YOU for BLOCK STACKS (4.1 part 2, B4, Q57); the furniture fade is built (three/core/occlusion.ts). M. three. Q no.
 - [ ] W-B5 DC12 INSTANT FEEL (CC G2/G5): predict crack/thock, roll back on refusal, queue 2 hits. S-M. three+shared. Q no.
@@ -116,14 +122,14 @@ New research: file it HERE (merge into an existing line when it is the same idea
 - [ ] SM-1+GX4+G8+5.3 SLOW MAKERS ON THE LAND: hen yard (eggs, later milk), beehive, cheese press on a 1 h / 8-12 h / 24 h / 3 d ladder; nothing spoils, NO care meters. M. shared+three+art. Q112.
 
 ## WAVE C: COMBO PICKS (PLAN-WAVE-C specs + original content; decisions 79-83; showing off = the 3rd "deep" thing)
-- [ ] C1 LANTERN GLASS inspect (GT wrench; card data = ui/itemCard.ts). S. shared+three. Q no.
+- [x] C1 LANTERN GLASS inspect (GT wrench): shared/src/inspect.ts + three/tavern/lanternGlass3d.ts (NEWS 2 Dec; not seen in a browser). S. shared+three. Q no.
 - [ ] C3 TOY BLOCKS (= old 3.17 slice, K2 "blocks that do things", IT8 sound + light blocks, FCC1 chime tiles, B6 part; Q28): song block, spring cushion, bell, lantern. M. shared+three+art. Q no.
 - [ ] C4 PRESS AND MILL (TC16, Q79 decided, 90 gems): flour, oil, syrup for dishes and brews; balance gate first. M. shared+three. Q no.
 - [ ] G7 COCKTAIL TABLE + STATION LADDER (pairs with C4): mix two finished drinks, pitcher stand, press + still as renown gifts. M. shared+three. Q111.
 - [ ] C5+D-TR12+VS18+GP8+HB7+DROPS11 SHOWCASE PIECES: mannequin, curio shelf (3 items out of the bag, Q83), Collection Hall pedestals, CATCH PLAQUE for a record fish. S-M. shared+three+art. Q no.
 - [ ] C6+GT9+FH3+NC-1 LOUD SINGER + NOTABLE GUESTS (12 notables in PLAN-WAVE-C; botanist pays a recipe hint, house critic writes a review; Q80). S-M. shared+three. Q no.
 - [ ] C7+EE3+VS19+FPW6 TAVERN POSTCARD: framed picture, name, rank, date; file only, 12 kept; postcards on Worlds cards; a time-capsule card with Export. S. three. Q no.
-- [ ] C8+D-TR5+EON11+JR-1 LEVEL-UP PICK 1 OF 3 + RECIPE PAGES: station / recipe page / clothing at 4, 8 ... 24, never points; pages open only NEW variants (Q75, Q79); locked recipes as silhouettes. M. shared+three. Q no.
+- [ ] C8+D-TR5+EON11+JR-1+DC8 LEVEL-UP PICK 1 OF 3 + RECIPE PAGES: station / recipe page / clothing at 4, 8 ... 24, never points; pages open only NEW variants (Q75, Q79); locked recipes as silhouettes. M. shared+three. Q no.
 - [ ] C9+DH3+H7+PW16+HB1 COGWORKS LITE: plate, lever, bell, lamp, timer linked by two taps; 12 pieces / 16 links, phrase cards, no items or money move (Q64); guests may step on plates (Q83). M + M. shared+three. Q no (after C3).
 - [ ] C10+D-TR10+DH6+TC13+7.1 HIRED HANDS THAT FETCH: refill taps and hatch only, never pour; from renown rank 2, 2 gems a refill, max ~10% of guest income (Q81); traits with a funny quirk (Q74); then staff jobs + uniforms. M-L. shared+three. Q no (balance gate).
 - [ ] C11b HEARTH NIGHT: 1 wood = 10 min, seats within 4 cells +4 comfort (Q82). S-M. shared+three. Q no.
@@ -132,10 +138,10 @@ New research: file it HERE (merge into an existing line when it is the same idea
 - [x] DH1 ROOM THEMES (solo part: data, appeal cap 2, Room-panel line; shared/src/roomThemes.ts); left: tint + guest lines. S. three. Q no.
 
 ## WAVE 3: DEPTH (crypt, mine, lake, day 2, items)
-- [x] 3.0 MINE = CAVE FLOORS (Q55; slices 1-4) incl. 3.4 FIRST VISIT NOT A SLOG and 3.5 MINE LIFT (SAVE 53). (shared/src/dungeon caves, NEWS 2 Dec)
+- [x] 3.0 MINE = CAVE FLOORS (Q55; slices 1-4) incl. 3.4 FIRST VISIT NOT A SLOG and 3.5 MINE LIFT (DP5, SAVE 53). (shared/src/dungeon caves, NEWS 2 Dec)
 - [x] 3.2 CRYPT ROUND 2 (DP2): ON since 2 Dec (DUNGEON_ROUND = 2, shared/src/config/dungeon.ts; Q33: the owner may switch it back).
 - [~] 3.2b NEW MONSTERS (PLAN-CONTROLS-MOBS part B, Q12): Twin Ooze wired (2 Dec); Wickling, Rattlebones, Ash Bowman, Tomb Ram, Gloom Bat, Lid Warden, Bell Keeper still models only. M. shared+three. Q no.
-- [ ] 3.1+PW10b+FPW4 TRIP LINE + EXIT CARD + HAUL VALUE: "what this trip is for" at entry, "worth about N cooked or forged" at exit. S. shared+three. Q no.
+- [ ] 3.1+DP9+PW10+PW10b+FPW4 TRIP LINE + EXIT CARD + HAUL VALUE: "what this trip is for" at entry, "worth about N cooked or forged" at exit. S. shared+three. Q no.
 - [ ] 3.3 KEEPSAKES (DP14 first-defeat trophies, DP15 lake keeper, FA7 deed stars): certain one-time decor on a shelf or wall. S-M per slice. shared+art. Q42.
 - [ ] 3.6 METALWORKS + TAP FRONTS (DP6, FB8; coal, gold nugget, diamond get a use). M. shared+art. Q34, Q43.
 - [ ] 3.7 SUPPER FROM THE TRIP (DP16): cave mushroom + slime gel unlock a dish page. M. shared. Q no (balance gate).
@@ -168,7 +174,7 @@ New research: file it HERE (merge into an existing line when it is the same idea
 - [ ] 3.27 GT4 PERFECT STIR at the stove (plain / hearty / feast). M. shared+three. Q no.
 - [ ] 3.28 GT11 POPPER + FGT4 FILLED PINATA (own items burst as room drops). S-M. shared+three. Q no.
 - [ ] 3.29 PW7+GA8 PET OUTINGS / THE CAT FINDS (after cat art; capped, no care meters, Q71) + PW13+5.1 SHUFFLE-BAG COMPANIONS + F-TR1 TALKING PERCH + F-TR7 DOG DIGGER. M each. shared+three+art. Q (F-TR7 only).
-- [ ] 3.30 BALANCE GATES: CF1 MOOD PARITY (every loop pays about the same per hour, GP12), GT7 LEDGER CONSERVATION AUDIT (required before 5.4), D-TR18 TAVERN SINK AUDIT. S each. shared. Q100 (parity only).
+- [ ] 3.30 BALANCE GATES -> moved to EC2 (ECONOMY block). Q100 (parity only).
 - [ ] 3.31 GX13 HEARTH LEGEND CHAIN (20 level-gated tavern steps, signature untradable piece). M. shared+art. Q119.
 - [ ] 3.32 GX12 CHALLENGE HOUR (2 h window walking round the clock, NPC rivals, floor reward, replayable). M. shared+three. Q118.
 - [ ] 3.33 GX10+5.6 TRAVELLING PEDDLER (twice a month, 10 min, 3 fixed oddities for gems, local only). S-M. shared+three. Q117.
@@ -176,14 +182,14 @@ New research: file it HERE (merge into an existing line when it is the same idea
 - [ ] 3.35 GX9 RUNWAY NIGHT (theme card, 3 NPC judges, fixed rubric, plaque). S-M. shared+three. Q no.
 
 ## WAVE D: TAVERN LIFE AND HOME POOL (deep + gap research; pick by the scope rule after the NEXT 10)
-- [ ] D-TR1 WAITING BENCH + DOOR LINE. S-M. shared+three+art. Q no.
+- [x] D-TR1 WAITING BENCH + DOOR LINE. S-M. shared+three+art. Q no. (shared/src/queue.ts, furniture waiting_bench, models/tavern.ts; NOTES DOOR LINE; numbers OWNER OPEN)
 - [ ] D-TR2 HOUSE CHEER gauge (floor 30, capped upside; joins 2.7). S-M. shared+three. Q no.
 - [ ] D-TR3+VG-10 DUSK LIGHT + WICKS (lit table +1 comfort, candles burn down). M. shared+three. Q no.
 - [ ] D-TR4+CL-1 WIPE-DOWN (crumbs, bonus only, never required). S. shared+three. Q no.
 - [ ] D-TR6 HOUSE SIGNATURE dish from a word list. S-M. shared+three. Q no.
 - [ ] D-TR7+EE6+EV2 TAVERN CALENDAR WALL + WEEKLY ROUND-UP (2 weeks of cravings + festivals, Monday recap). S-M. shared+three. Q no.
 - [ ] D-TR8+SE-1 SEASONS LITE: tint + one season craving per month, nothing expires (Q73). M. shared+three. Q no.
-- [ ] D-TR11+PW10a BOOK COUNTS + FIELD NOTES (killed / caught / served, best-of line, stamps). S. shared+three. Q no.
+- [ ] D-TR11+PW10+PW10a BOOK COUNTS + FIELD NOTES (killed / caught / served, best-of line, stamps). S. shared+three. Q no.
 - [ ] D-TR13 BOOTH SEAT 2 x 2. M. shared+three+art. Q no.
 - [ ] D-TR14 AISLE CHECK in build mode. S-M. shared+three. Q no.
 - [ ] D-TR15+FGT3 PACKED HOUSE MARKS + FULL-HOUSE PARTY (confetti, no gems). S. shared+three. Q no.
@@ -192,7 +198,7 @@ New research: file it HERE (merge into an existing line when it is the same idea
 - [ ] F-TR6 BIGGER TRAY (3 -> 5) + TCH14 PITCHER ROUND (one pour serves a table of 3+). S-M. shared+three. Q no.
 - [ ] F-TR8 SQUEAK TABLE: rowdy guest, hold to calm, ignoring costs only the tip. M. shared+three. Q no.
 - [ ] G2 MENU BOARD SLOTS (start 4, +1 per renown rank). S. shared. Q110.
-- [ ] G4+RG-1+GT-1 REGULARS: 6 named locals with a favourite order; tip + Book entry. S-M. shared+three. Q no.
+- [x] G4+RG-1+GT-1 REGULARS (2 Dec, NOTES REGULARS): 6 named locals with a favourite order; tip + Book entry. S-M. shared+three. Q no.
 - [ ] G5 TAVERN CREST (shield, 2 colours, symbol; sign, banner, apron, postcard). S-M. shared+three. Q no.
 - [ ] G9+VG-8 HAND ITEM + TOAST emote (carry a mug, guests cheer). S. three. Q no.
 - [ ] G10 HAGGLE TAP on commission hand-in (inside the day cap). S. shared+three. Q no.
@@ -209,20 +215,20 @@ New research: file it HERE (merge into an existing line when it is the same idea
 - [ ] EON7 FIRST GOAL CARD + EON12 WHAT'S NEXT SHELF after 100%. S-M. shared+three. Q no.
 - [ ] EON10 STARTER FURNITURE GIFT (chair + candle, Q90). S. data. Q no.
 - [ ] GX2 TOOL SKINS (3-5 looks per tool, earned only). S-M. shared+three+art. Q no.
-- [ ] GX6+GT13+FH8+FGT8 TRUST CARDS: economy promise, trade safety + receipts, staff-never-asks, trade school. S. three. Q no (receipts with 5.4).
+- [ ] GX6+GT13+FH8+FGT8 TRUST CARDS: economy promise, trade safety + receipts, staff-never-asks, trade school. S. three. Q no (receipts with EC7).
 - [ ] TF-10 + SLOT PIECES (owner 19 Nov): bigger tap stands with 3-4 slots, mixed drink+food pieces. S-M. shared+art. Q no.
 - [ ] WRITABLE SIGNS (owner 19 Nov; FGT7 wants sign = pick-an-item variant): filtered text, bubble when near. M. shared+three (+server view). Q no.
 
 ## WAVE E: FEEL, SOUND, UI (theme studies 1 Dec)
-- [x] AF2-AF5 PARTICLE KIT, STEAM, TAP FOAM + DRIPS, PLACE SETTLE (Effects Full/Light, Q96). (three/core/particles3d.ts, NEWS 2 Dec)
+- [x] AF2+AF3+AF4+AF5 PARTICLE KIT, STEAM, TAP FOAM + DRIPS, PLACE SETTLE (Effects Full/Light, Q96). (three/core/particles3d.ts, NEWS 2 Dec)
 - [ ] AF1 RARE SHIMMER (+ candy-gloss rank materials, STYLE FIVE slice 9). S-M. three. Q no.
 - [ ] AF6 WORN EFFECTS (auras, trails; earned, Q94). M-L. shared+three. Q no.
 - [ ] AF7+IT9 BACK ITEMS + NEW WEAR SLOTS (pack, cape, apron, boots, small wings). M. shared+three+art. Q no.
 - [ ] AF8 AMBIENT LIFE + AF11 EMOTE BURSTS. M / S-M. three. Q no.
 - [ ] AF10 HIT FEEL STEP-UP (hit-stop, nudge, no shake in the tavern). S. three. Q no.
 - [ ] AF12 LIQUID LOOPS (water, lava, fountain). M. three. Q no.
-- [ ] EON1+Q91 ROOM BED (murmur scales with guests). S-M. three. Q no.
-- [ ] EON2-EON5 SOUND CUES: ready earcon per station, rising pitch on holds, rank collect chime, music duck + sting. S each. three. Q no.
+- [x] EON1+AU-1+Q91 ROOM BED (murmur scales with guests). S-M. three. Q no. (2 Dec: murmur by SEATED guests + hearth crackle, chatter, laughs; three/audio/ambience3d.ts; Settings > Sound Ambience; not heard by the owner yet)
+- [~] EON2+EON3+EON4+EON5 SOUND CUES: ready earcon per station, rising pitch on holds, rank collect chime, music duck + sting. S each. three. Q no. (2 Dec: pour gurgle rises with the fill, ka-ching, mug clink, cheer on On the house / perfect pour, night bell, level/rank fanfare, toast chime + error buzz, voice limiter 12 (three/audio/cues3d.ts); OPEN: a different ready earcon per station, music duck + sting, and the HOOKS: game/soundWire3d.ts is not called from main.ts yet (integrator), so most cues and the outdoor bed are still silent in play)
 - [ ] OB-9 MUSIC + SFX: music rebuilt 21 Nov (the owner must listen); more and better SFX; SFX default volume. S. three. Q (listen).
 - [x] PC MOUSE FEEL: right-drag orbit, left/middle-drag pan with glide, eased wheel + pinch zoom. (three/core/mouseFeel.ts, NEWS 2 Dec; feel not judged yet)
 - [ ] EUI3 PLAYER CARD (online actions greyed). S-M. three. Q no.
@@ -235,37 +241,58 @@ New research: file it HERE (merge into an existing line when it is the same idea
 
 ## WAVE 4 + ICONS/ART: ONE LOOK (style lock first; artists run in parallel)
 - [x] A1 ROUND BUTTONS + ICON FAMILY (51 live) + GEAR ICONS + ICONS R4 (gems, coins, purse, emotes, gear cog). (NEWS 30 Nov, 1 Dec, 2 Dec)
+- [~] A2 ART + ICONS QUALITY FIRST (owner 2 Dec): R4 + R5 done (R5: 9 ui icons, glass + board, potato/turnip/onion/cloth, 13 crop seed sacks; art-src/ui-icons/r5.mjs, docs/art-sheets/ui-icons-r5.png); left: the 24 basic block seed icons, dirt block + coin code shapes (art-src/ui-icons/r5-codeshapes.ts), item icons for every family (joins 4.5), a facade art pass (tavern front, shaft house, Grand Hotel). M. art. Q no (one-look lock = Q32 for the rest).
 - [x] STYLE FIVE slices 1-4, 6-8: block bevel, toy-bright realm, radius tokens, ramps, value test, stair blocks + pieces; furniture lift (27 of 29 pass). (NEWS 1 Dec)
 - [x] 4.1 NOTHING HIDES YOU, furniture (FA2). (three/core/occlusion.ts; block stacks = W-B4)
 - [ ] 4.2 SURFACE COLOURS ON PALETTE RAMPS + test (AU9; roomDrops3d still has its own rank hexes). M. three. Q no.
 - [ ] 4.3 RENOWN PIECES GET HAND MODELS (AU14) + renown gift art. S. art+three. Q no.
 - [ ] 4.4 STYLE SHEET + 40-ICON PILOT (AU7, AU3, AU4; rulebook R1-R16). M. art+three. Q32.
 - [ ] 4.5 AFTER THE LOCK: renders (AU5), the ~209 old painterly item icons (AU6, ICON-AUDIT), char-maker thumbs (AU10), own mugs/plates/fish (AU11), blocky trees + drop chunks (AU12), skill icons (AU13), tool icons (OB-5). M-L. art+three. Q32.
-- [ ] 4.6 LIGHT PRESETS + LIGHT POOL (AU8, CP5, STYLE FIVE slice 5): 4-6 real lights, before/after shots. M. three. Q40.
-- [ ] 4.7 SHADOWS ONLY ON CHANGE (CP8). M. three. Q no.
-- [ ] 4.8 SMALLER FIRST LOAD (CP9, CP10): PixiJS out of 3D, dynamic imports. M. three. Q no.
+- [~] 4.6 LIGHT PRESETS + LIGHT POOL (AU8, CP5, STYLE FIVE slice 5): 4-6 real lights, before/after shots. M. three. Q40. (2 Dec: LIGHT POOL built, core/lightPool3d.ts: Medium 6 / Low 4 pooled lights stand in for the room's point lights that matter most to the view, High unchanged; presets not done)
+- [~] 4.7 SHADOWS ONLY ON CHANGE (CP8). M. three. Q no. (2 Dec: core/shadowDirty3d.ts, the room's sun shadow redraws only when a caster changed, Medium/Low at most 30 Hz; in the tavern the idle avatar and candle cones change every frame, so High still redraws every frame: next = static/dynamic split, docs/PERF-2DEC.md)
+- [ ] 4.8 SMALLER FIRST LOAD (CP9, CP10): PixiJS out of 3D, dynamic imports. M. three. Q no. (2 Dec measured: three.html loads 2.6 MB JS / 800 kB gzip, PixiJS ~85 kB gzip of it, docs/PERF-2DEC.md)
 - [ ] 4.9 Vite plugin uses the real outDir (CP15 part). S. three. Q no.
-- [ ] 4.10 AVATAR: connected Blender body + head/hair (ship together after the picture); blocky variant B is live. M. art+three. Q (avatar style lock).
+- [ ] 4.10 AVATAR: connected Blender body + head/hair (ship together after the picture); blocky variant B is live; DOLL variants A/B/C (Cubic Castles style "little dolls, clothes are the star") built behind BLOCKY_DOLL_VARIANT (2 Dec, sheets docs/art-sheets/dolls-r1.png / r2, owner picks; recommended A). M. art+three. Q (avatar style lock).
 - [ ] 4.11 STYLE FIVE slice 10 icon render pilot (with 4.4) + coffin_table and twin_lanterns value fix. S-M. art+three. Q32.
 - [ ] 4.12 TAVERN FLOOR art (OB-9; RESEARCH-FLOOR-MUSIC recipe, max 31 generations). S. art. Q no.
 - [ ] 4.13 OPEN ART HOOKS that 3D still lacks: low-stock marker, CEL-6 cask chips, CEL-8/9 cellar art + decor, cat art, steampunk jellyfish (owner idea: ask for the reference). S each. art. Q no.
+
+## ECONOMY (owner 2 Dec: "the economy / gold system must still be built further"; ECON-1 + Q87 + Q22 rules hold; specs PLAN-3D-ECONOMY, PLAN-TRADE, PLAN-ONLINE-3D; research RESEARCH-GAPS 3.1, RESEARCH-DEEP-GROWTOPIA, -PIXEL-WORLDS, -HABBO)
+Built so far: ECON-1 two wallets (SAVE 45; gems everyday, gold rare), one ledger (shared/src/ledger.ts applyChange + ledgerFold.ts), gold buy rule (shared/src/goldBuy.ts, tested, OFF), packs (shared/src/packs.ts), trade rules + test partner (shared/src/trade.ts, 2.20), balance gates (shared/src/balance*.ts: wallet source share, seed ratio, bought block return, gold per gem, realm, pond, cellar, tavern deep), simulate (tools/simulate-economy.ts incl. mine caves). Order: EC1 gates EC5-EC9 and EC15; EC2-EC4, EC11-EC14 are solo and can run now.
+- [ ] EC1 SERVER OWNS WALLET + ITEMS (P5, PLAN-ONLINE P4/P5, Q23): the server is authoritative for gems, gold, bag and ledger; the client only sends requests; solo items reissued once by the server; every ECON flag below stays OFF until this ships. L. server+shared. Q no (Q101: after the land + toy blocks are solo-playable).
+- [ ] EC2 = 3.30 + GT7 + CF1 + D-TR18 BALANCE GATES: GT7 LEDGER CONSERVATION AUDIT (sources - sinks = holdings, one test per ledger reason; required before EC7), CF1 MOOD PARITY (every loop pays about the same per hour, GP12), D-TR18 TAVERN SINK AUDIT. S each. shared. Q100 (parity only).
+- [ ] EC3 ANTI-INFLATION GATES in balance.test for every faucet added since ECON-1: regulars tip (G4), On the house renown (2.27), claw prizes, realm drops, crypt round 2 + cave gems, gem stacks keep totals (EC14), commission caps (Q36), exchange lossless (EC6); plus a faucet / sink ratio per stage and a gems-per-hour ceiling. S-M. shared. Q no.
+- [~] EC4 SIMULATION TOOLING: npm run simulate over the 3D loops: realm (balanceRealm.ts) + mine caves (caveSim) + pond (balancePond.ts) partly in; left: crypt round 2, regulars, On the house, tavern night, claw, gem stacks, peddler, and trade bots for the EC8 price brake. M. shared+tools. Q no.
+- [~] EC5 GOLD BUY SWITCH: GOLD_BUY_ENABLED (shared/src/config/economy.ts, false) over the built goldBuy.ts (50 gems -> 1 gold, one way, ledger buy_gold); left: the store row with confirmBuy, a gold day cap, account-age gate, a balance gate (gold never buys back gems). S. three+server. Q no (after EC1).
+- [~] EC6 GOLD EXCHANGE FURNITURE (Habbo coin-furni pattern, original art): bronze coin 1 / silver coin 5 / gold bag 20 / gold bar 50 / gold stack / vault; gold in, piece out and back, LOSSLESS both ways, placeable decor and tradeable, ledger 'exchange'; flag off until EC1. Being built 2 Dec. M. shared+three+art. Q no. BUILT 2 Dec (OFF, GOLD_FURNI_ENABLED false): shared/src/goldFurni.ts (+property test), data/furniture/gold.json (7 pieces 1/5/10/20/50/200/1000, PROPOSAL ladder), ledger exchange, 3D models/gold.ts, three/ui/goldExchange3d.ts panel + Settings > Debug row; left: owner OK of the ladder, switch on with EC1.
+- [~] EC7 = 5.4 TRADE WINDOW LIVE (2.20 rules built): server sessions, escrow, one SQLite transaction, trades table, report on the Trade done card; NEW-ACCOUNT LIMITS (TRADE_NEW_ACCOUNT_MS 3 days, Q122 trade pass, storage limits), TRADE_DAILY_MAX 20, legendary off; LOGS (one 'trade' ledger row per side) + RECEIPTS (GX6 trust card); UNDO WINDOW (a reported trade can be reversed by an admin from the trades table within 24 h; PROPOSAL); SCAM GUARDS built in trade.ts (look-alike lock, value-gap warning, no drop trading, no wagers, no finds from trades) + FGT8 trade school card; HB4 item passport, PW15 no-pickup flag, FPW1 worth hint, FPW2 fee by renown. L. server+shared+three. Q122 (+ new Q: gems in trades?).
+- [ ] EC8 = 5.5 BASIC SEEDS PACK PRICE BRAKE (K5, GA1-2, Q22 decided): the price follows the economy, the SAME for everyone, at most 5% a week, 170-340 gems, price line shown on the pack card; bots in EC4 first. M. server+shared. Q no.
+- [ ] EC9 = 5.11 MARKET: STALLS / VENDING / PRICE BOARD (Growtopia vending, FCC8 shop window, FGT7 wants sign; RESEARCH-GAPS 3.1): a stall in your own land or tavern sells while you are away, quantity 0 = closed, 15 s warm-up after a price change, confirm screen with the item card, max per sale; a price board = median price per item from the trades table (EC15). Server-gated. M-L. server+shared+three. Q no (after EC7).
+- [ ] EC10 GEM + ITEM SINK LADDER: one named sink per stage so gems never pile up: land strips (W10), cosmetics for gems (dyes, outfit pieces, tool skins stay earned), 3D room upgrades (300 / 800 path), peddler (3.33), press fee (C4), salvage bench as the item sink (FH4); priced through EC4. S-M each. shared+three. Q no.
+- [ ] EC11 DAILY / WEEKLY CAPS TABLE: one place for every capped faucet (commission day cap 12 / 25 / 30 = Q36, On the house 3 a night, claw free tries, TRADE_DAILY_MAX, gold buy day cap) + a test that any faucet without a natural limit has a cap; never a streak or expiry. S. shared. Q36 (numbers).
+- [~] EC12 = 2.24 MONEY WORD constant (client/src/ui/moneyWord.ts; owner decides coins vs gems). S. three. Q no.
+- [ ] EC13 WHAT IS SHOWN WHEN: one visibility table + test: gold (wallet pill, gold prices, exchange furniture) hidden until GOLD_BUY_ENABLED / EC1, Trade tile hidden until TRADE_ENABLED, market until EC9, pack price line only with EC8; a trust card (GX6) explains the money rules. S. shared+three. Q no.
+- [x] EC14 GEM DENOMINATIONS + DROP MAGNET (owner 2 Dec): gem drops lie as 1 blue / 5 green / 25 violet / 100 orange / 500 red pieces, at most GEM_STACK_MAX_PIECES 12, totals exact (a boss never drops 50 loose gems): shared/src/gemStacks.ts, crypt/mine gem piles + 'gem' drops split, instanced 3D gems (three/fx/gems3d.ts, gemLook.ts), ONE pull radius DROP_MAGNET_PX 112 for every ground thing incl. gem piles, eased fly-in + collect pop in crypt, mine, rooms, realm (NOTES GEM STACKS + ONE MAGNET). Open: the pickup 'tick' sound hook in crypt3d/mine3d, boss gems still go straight to the bag. S-M. shared+three. Q no.
+- [ ] EC15 ECONOMY WATCH (server, PLAN-TRADE 3 + slice 4): median price per item, alarms on spikes and dupes (EC2 audit over both ledgers), per-item trade switch, kill switches TRADE_ENABLED / GOLD_BUY_ENABLED / exchange. M. server. Q no (after EC7).
+- ALSO ECONOMY, kept in their own wave: 2.20 trade window rules, 2.26 coin chips, 3.22 sealed stones, 3.33 peddler, W10 land buying, C4 press, C10 hired hands cap, FH4 salvage, GX6 trust cards, 5.6 drop party.
 
 ## WAVE 5: ONLINE-GATED (server owns items; protections first; PLAN-ONLINE-3D)
 - [x] O1 SAVE-bump safety, O2 3D cloud save (flag off), O3 chat filter, O4 visit by name + door states. (NEWS 1-2 Dec, server/)
 - [ ] O5+DH7+FA11+5.2 3D READ-ONLY VISIT + VISIT LOG with one-tap undo; visitors never take or build. L. three+server. Q48.
 - [ ] O6+EE12+H2-3+5.1 MODERATION: reports, sanction ladder + "why" card, delete account, privacy page, a named report reader. M. server. Q97.
+- [ ] FPW5 SHARP EYE PLAQUE: bug report with steps, room screenshot, build; a confirmed report pays decor, never gems. S. server+three. Q97 (where reports go).
 - [ ] O7+O8+H2-5 WS HUB + LOBBY + 3D lobby: remote avatars, bubbles, report from the line, new-device check. L + L. server+three. Q no (after O6).
 - [ ] FA10+FB14+H2-1+H2-2+DC13+GT12+GT15+FCC4+DC9 ACCESS AND DOOR RULES: private by default, contents lock, owner room control (kick, timed ban), hide where I am, realm access card + build trail, realm keys, helper key, host tools, passphrase door. M each. server+three. Q121.
 - [ ] O9+W12 LAND VISITS read-only (the land takes the old garden slot; the tavern inside stays closed). M. server+three. Q105.
 - [ ] 5.3 NO-CHANCE PRIZE RULE in CLAUDE.md 13 (FB15) before any player-hosted event. S. doc. Q47.
-- [ ] 5.4 TRADING BASICS (K5, GA5, HB4 item passport, PW15 no-pickup flag, H2-4 trade pass, FPW1 worth hint, FPW2 fee by renown, new-account limits; solo items reissued by the server, Q23): after GT7. L. server+shared. Q122.
-- [ ] 5.5 BASIC SEEDS PACK PRICE BRAKE (K5, GA1-2, Q22 decided): weekly <=5%, 170-340, price line shown, simulated with bots first. M. server. Q no.
+- [ ] 5.4 TRADING BASICS (K5, GA5, HB4, PW15, H2-4, FPW1, FPW2, Q23) -> moved to EC1 + EC7 (ECONOMY block). Q122.
+- [ ] 5.5 BASIC SEEDS PACK PRICE BRAKE -> moved to EC8 (ECONOMY block).
 - [ ] 5.6 DROP PARTY in your own land, legendary broadcast (same room), weekly lake board + GA6 weigh-in, drop log (DROPS 7, 9, 10, 14). M. server. Q no.
 - [ ] 5.7 DH8+EE9+GT16+DC10+FCC3+DC14 FEATURED PLACES: staff picks (person-picked), showcase vote, tavern of the day, tour stamps, realm card + tags, landing stone + road board. L. server+three. Q no (after moderation).
 - [ ] 5.8 DH9+EE10+H2-6 PLAYER-HOSTED EVENTS + EVENT SIGN (no stake; after 5.3). L. server. Q no.
 - [ ] 5.9 EE8+GX14+D-TR17 FRIENDS BY CODE + FRIEND STONE + FRIEND HAND (one fixed gift card a day, Q99). M-L. server. Q120.
 - [ ] 5.10 DH10+EE11 HOUSE CLUBS + TOWN CASK (last). L. server. Q no.
-- [ ] 5.11 FCC8+FGT7 SHOP WINDOW / WANTS SIGN / stalls (after server items). M. server. Q no.
+- [ ] 5.11 FCC8+FGT7 SHOP WINDOW / WANTS SIGN / stalls -> moved to EC9 (ECONOMY block).
 - [ ] 5.12 RECIPE ROOM public space (owner 19 Nov; after visits): admin public-space flag, recipe cards from data. L. server+three. Q no.
 - [ ] 5.13 GX1 ROUND ON THE HOUSE for visitors. S. server. Q115.
 - [ ] 5.14 RELEASE (legal 13+, Windows app, Steam page) only when playable end to end. L. Q no.
@@ -296,4 +323,6 @@ New research: file it HERE (merge into an existing line when it is the same idea
 - 115 round on the house for visitors. YES. 116 fairground stubs per weekend, prizes by score. YES. 117 peddler prices (gem sink gate). YES. 118 challenge hour with a replayable floor. YES. 119 hearth legend chain, level gate. YES. 120 friend stone share code. YES (server, after moderation).
 - 121 owner room control (kick 10 min, ban 1 h / 1 day / for good). YES. 122 trade pass numbers (account age or renown + 1 commission + safety card read). YES.
 - 123 fight wind-ups slime 900, skeleton/mimic 650, Bone King 900 ms. YES. 124 full blocks stay climbable without stairs. YES.
+- NEW (2 Dec, no number yet) gems in player trades (EC7)? Recommended: NO, gold is the trade money (ECON-1); gems stay earned.
+- NEW (2 Dec) hub questions OV1-OV9 (docs/PLAN-OVERWORLD.md) and G1-G10 (docs/PLAN-GRAND-HOTEL.md): answers and recommendations in those files.
 - Numbers to confirm when built: basic terrain grow time (W-B8), kitchen buffs (3.21), hearth spirit unlocks, steady hands cap, music and SFX volume (listen).
