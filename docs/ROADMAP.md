@@ -30,7 +30,7 @@ Done from the previous NEXT 10 (2 Dec, NEWS): 2.27 round on the house (shared/sr
 5. 2.13 RIDDLE ORDERS, then THE WHOLE ROUND (GP2; Q30 decided). M each. shared+three. DONE 2 Dec (shared/src/riddle.ts, riddleGuess.ts, wholeRound.ts, three/tavern/riddle3d.ts).
 6. C6 LOUD SINGER + NOTABLE GUESTS (+GT9 botanist, FH3 house critic, NC-1; Q80 decided). S-M. shared+three. DONE 2 Dec (shared/src/song.ts, notables.ts, visitors.ts, guestKinds.ts; three/tavern/visitors3d.ts; NOTES C6 SINGER + VISITORS; looks + plaque art open).
 7. W-B3 = DC11 REAL JUMP + AIRBORNE BUILD (B3, CC gaps G1/G3/G4; Q52 decided). S-M. shared+three. DONE 2 Dec (shared/src/realm/jump.ts; not seen in a browser).
-8. C3 TOY BLOCKS (+FCC1 chime tiles, IT8; Q28 decided): song block, spring cushion, bell, lantern; never dice. M. shared+three+art.
+8. C3 TOY BLOCKS (+FCC1 chime tiles, IT8; Q28 decided): song block, spring cushion, bell, lantern; never dice. M. shared+three+art. DONE 2 Dec (shared/src/toyBlocks.ts, realm/toys.ts, three/realm/realmToys3d.ts; NOTES C3 TOY BLOCKS; second set + tap-to-change-note not built).
 9. 3.1 TRIP LINE + EXIT CARD + HAUL VALUE (DP9, PW10, FPW4). S. shared+three. DONE 2 Dec (shared/src/tripLine.ts, three/core/tripCard3d.ts).
 10. 3.15b ITEM CARD EVERYWHERE + LONG-PRESS TIP (PW14, EUI5, FA5). S. three. DONE 2 Dec except hotbar slots + 3D drops (hooks listed in NOTES ITEM TIP).
 
@@ -161,7 +161,7 @@ Leans on (not repeated): H1 Travel map, H2 Grand Hotel lobby, EC8 seeds pack pri
 
 ## WAVE C: COMBO PICKS (PLAN-WAVE-C specs + original content; decisions 79-83; showing off = the 3rd "deep" thing)
 - [x] C1 LANTERN GLASS inspect (GT wrench): shared/src/inspect.ts + three/tavern/lanternGlass3d.ts (NEWS 2 Dec; not seen in a browser). S. shared+three. Q no. HUD button removed by owner 2 Dec, code kept behind a flag (LANTERN_GLASS_ENABLED=false).
-- [ ] C3 TOY BLOCKS (= old 3.17 slice, K2 "blocks that do things", IT8 sound + light blocks, FCC1 chime tiles, B6 part; Q28): song block, spring cushion, bell, lantern. M. shared+three+art. Q no.
+- [x] C3 TOY BLOCKS (= old 3.17 slice, K2 "blocks that do things", IT8 sound + light blocks, FCC1 chime tiles, B6 part; Q28): song block, spring cushion, bell, lantern. M. shared+three+art. Q no.
 - [ ] C4 PRESS AND MILL (TC16, Q79 decided, 90 gems): flour, oil, syrup for dishes and brews; balance gate first. M. shared+three. Q no.
 - [ ] G7 COCKTAIL TABLE + STATION LADDER (pairs with C4): mix two finished drinks, pitcher stand, press + still as renown gifts. M. shared+three. Q111.
 - [ ] C5+D-TR12+VS18+GP8+HB7+DROPS11 SHOWCASE PIECES: mannequin, curio shelf (3 items out of the bag, Q83), Collection Hall pedestals, CATCH PLAQUE for a record fish. S-M. shared+three+art. Q no.

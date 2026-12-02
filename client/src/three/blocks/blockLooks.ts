@@ -1,12 +1,12 @@
 // 3D blocks: the LOOK of every block, fully DATA-DRIVEN (owner: hundreds of blocks to come). A look = one of a small set of reusable
-// PATTERNS (planks, brick, stone, tile, glass, metal, leaves, cloth, glow, soil, straw, crystal, rune, plain) + an optional OVERLAY
+// PATTERNS (planks, brick, stone, tile, glass, metal, leaves, cloth, glow, soil, straw, crystal, rune, plain; C3 toys: chime, cushion, bell) + an optional OVERLAY
 // (moss, speckle, veins, frost, bands) + palette colours + glow / glass / shine, + a RARITY effect from the block's rank.
 // A new block needs NO code: an optional line in blockLooks.json (else the look is derived from its name and icon colours).
 // Blocks with the same look share one texture, one material and one instanced mesh. Pure data, no three.js: tested in Node.
 import { BLOCK_TYPES, getBlockType, isPaletteName, type PaletteName, type Rank } from '@pixel-hotel/shared';
 import lookData from './blockLooks.json';
 
-export const BLOCK_PATTERN_LIST = ['planks', 'brick', 'stone', 'tile', 'glass', 'metal', 'leaves', 'cloth', 'glow', 'soil', 'straw', 'crystal', 'rune', 'plain'] as const;
+export const BLOCK_PATTERN_LIST = ['planks', 'brick', 'stone', 'tile', 'glass', 'metal', 'leaves', 'cloth', 'glow', 'soil', 'straw', 'crystal', 'rune', 'plain', 'chime', 'cushion', 'bell'] as const;
 export type BlockPattern = (typeof BLOCK_PATTERN_LIST)[number];
 export const BLOCK_OVERLAY_LIST = ['none', 'moss', 'speckle', 'veins', 'frost', 'bands'] as const;
 export type BlockOverlay = (typeof BLOCK_OVERLAY_LIST)[number];

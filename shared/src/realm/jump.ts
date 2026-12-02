@@ -8,6 +8,9 @@
 // - AIRBORNE BUILD (the tower move): in the air the place target is the cell under the feet, once the feet are fully above it, one place
 //   per jump, only into free air next to a solid (the 'support' rule stays: placeable).
 // - G3: the auto-hop pause after a place only when the place was made standing still (hopPauseOn).
+// - C3 SPRING CUSHION (toys.ts): walking onto one (the middle column enters it), a Jump on it, or landing on it throws the body up with the
+//   same rule at a higher apex (REALM_SPRING_APEX, a Jump REALM_SPRING_JUMP_APEX); each landing bounces back REALM_SPRING_KEEP of the fall
+//   until that is under REALM_SPRING_MIN_APEX. A spring throw counts as a real jump (it may come down anywhere).
 // Pure: time comes in as dtMs, no rng. The body is 2 cells tall (like fits); at a fractional height it covers 3 rows.
 import {
   REALM_COYOTE_MS,
@@ -20,6 +23,8 @@ import {
   REALM_LEDGE_SOFT_DROP,
   REALM_MAX_DROP,
 } from '../config/realm.ts';
+import { REALM_SPRING_APEX, REALM_SPRING_JUMP_APEX, REALM_SPRING_KEEP, REALM_SPRING_MIN_APEX } from '../config/toys.ts';
+import { realmToyUnder } from './toys.ts';
 import { getCell, inside, isLava, isRealmWater, isSolid, R_AIR, type RealmCell, type RealmGrid } from './grid.ts';
 import { placeable, type RealmTarget } from './target.ts';
 import { bodyColumns, moveStep, type MoveOpts, type RealmBody } from './walk.ts';
@@ -32,6 +37,9 @@ const EPS = 1e-6;
 
 /** The take-off speed (blocks/s) for the apex. */
 export const REALM_JUMP_SPEED = Math.sqrt(2 * REALM_GRAVITY * REALM_JUMP_APEX);
+
+/** The take-off speed (blocks/s) that reaches `apex` blocks above the take-off level. */
+export const speedForApex = (apex: number): number => Math.sqrt(2 * REALM_GRAVITY * Math.max(0, apex));
 
 export interface RealmMotion {
   /** The middle of the body (blocks). */
@@ -60,6 +68,8 @@ export interface MotionStep {
   jumped: boolean;
   /** It came down on a floor this step. */
   landed: boolean;
+  /** C3: a spring cushion threw it up this step: the cushion's cell and the apex (blocks); null = none. */
+  bounce: { x: number; y: number; z: number; apex: number } | null;
 }
 
 /** A grounded motion standing at this body. */
@@ -130,7 +140,38 @@ function airAxis(g: RealmGrid, m: RealmMotion, dx: number, dz: number, minLevel:
   }
 }
 
-function land(m: RealmMotion, level: number, ev: MotionStep): void {
+/** C3: throws the body up from the cushion under it (the jump rule at `apex`). */
+function springUp(m: RealmMotion, level: number, apex: number, ev: MotionStep): void {
+  m.h = level;
+  m.vy = speedForApex(apex);
+  m.grounded = false;
+  m.base = level;
+  m.fromJump = true;
+  m.offMs = Infinity;
+  m.bufMs = Infinity;
+  m.placed = false;
+  ev.jumped = true;
+  ev.bounce = { x: Math.floor(m.x), y: level - 1, z: Math.floor(m.z), apex };
+}
+
+/**
+ * C3: the apex a spring cushion under the middle column gives a body landing at `level` with the speed `vy` (down is -), or 0 (no cushion,
+ * or the bounce would be under REALM_SPRING_MIN_APEX). A buffered Jump gives REALM_SPRING_JUMP_APEX.
+ */
+export function springLandApex(g: RealmGrid, x: number, level: number, z: number, vy: number, jumpBuffered: boolean): number {
+  if (realmToyUnder(g, x, level, z) !== 'spring') return 0;
+  if (jumpBuffered) return REALM_SPRING_JUMP_APEX;
+  const fall = (vy * vy) / (2 * REALM_GRAVITY);
+  const apex = fall * REALM_SPRING_KEEP;
+  return apex >= REALM_SPRING_MIN_APEX ? Math.min(apex, REALM_SPRING_JUMP_APEX) : 0;
+}
+
+function land(g: RealmGrid, m: RealmMotion, level: number, ev: MotionStep, vy: number): void {
+  const apex = springLandApex(g, m.x, level, m.z, vy, m.bufMs <= REALM_JUMP_BUFFER_MS);
+  if (apex > 0) {
+    springUp(m, level, apex, ev);
+    return;
+  }
   m.h = level;
   m.vy = 0;
   m.grounded = true;
@@ -143,7 +184,9 @@ function land(m: RealmMotion, level: number, ev: MotionStep): void {
 
 function tick(g: RealmGrid, m: RealmMotion, dx: number, dz: number, dtMs: number, opts: MoveOpts, ev: MotionStep): void {
   // JUMP: grounded, or just walked off (coyote), with a press in the buffer.
-  if (m.bufMs <= REALM_JUMP_BUFFER_MS && (m.grounded || (!m.fromJump && m.offMs <= REALM_COYOTE_MS))) {
+  if (m.bufMs <= REALM_JUMP_BUFFER_MS && m.grounded && realmToyUnder(g, m.x, m.h, m.z) === 'spring') {
+    springUp(m, m.h, REALM_SPRING_JUMP_APEX, ev); // C3: a Jump on a cushion goes higher
+  } else if (m.bufMs <= REALM_JUMP_BUFFER_MS && (m.grounded || (!m.fromJump && m.offMs <= REALM_COYOTE_MS))) {
     m.vy = REALM_JUMP_SPEED;
     m.grounded = false;
     m.fromJump = true;
@@ -155,6 +198,7 @@ function tick(g: RealmGrid, m: RealmMotion, dx: number, dz: number, dtMs: number
   if (m.grounded) {
     if (dx !== 0 || dz !== 0) {
       const cur = { x: m.x, y: m.h, z: m.z };
+      const col = Math.floor(m.x) * 4096 + Math.floor(m.z);
       // Never out of the window (moveStep alone lets the middle hang over the edge): slide along it on the other axis.
       let b: RealmBody | undefined;
       for (const [ax, az] of [
@@ -183,13 +227,15 @@ function tick(g: RealmGrid, m: RealmMotion, dx: number, dz: number, dtMs: number
         m.z = b.z;
         if (b.y !== m.h) m.base = b.y;
         m.h = b.y;
+        // C3: the middle stepped onto a spring cushion: it throws the body up.
+        if (Math.floor(m.x) * 4096 + Math.floor(m.z) !== col && realmToyUnder(g, m.x, m.h, m.z) === 'spring') springUp(m, m.h, REALM_SPRING_APEX, ev);
       }
     }
   } else {
     if (!fitsAtHeight(g, m.x, m.z, m.h)) {
       // A block appeared in the body (a place racing the fall): stand on top of it (settle's one level up), else where it is.
       const up = Math.floor(m.h + EPS) + 1;
-      land(m, fitsAtHeight(g, m.x, m.z, up) ? up : Math.floor(m.h + EPS), ev);
+      land(g, m, fitsAtHeight(g, m.x, m.z, up) ? up : Math.floor(m.h + EPS), ev, 0);
       return;
     }
     if (Number.isFinite(m.offMs)) m.offMs += dtMs;
@@ -209,7 +255,7 @@ function tick(g: RealmGrid, m: RealmMotion, dx: number, dz: number, dtMs: number
       // Head bump: just under the blocking row, then fall.
       m.h = Math.max(m.h, rows(nh)[1] - 2);
       m.vy = 0;
-    } else land(m, Math.floor(nh + EPS) + 1, ev);
+    } else land(g, m, Math.floor(nh + EPS) + 1, ev, vy1);
   }
   if (Number.isFinite(m.bufMs)) m.bufMs += dtMs;
 }
@@ -219,7 +265,7 @@ function tick(g: RealmGrid, m: RealmMotion, dx: number, dz: number, dtMs: number
  * opts = moveStep's (ledgeStop, push, noHop) for the grounded part and the walk-off drop limit in the air.
  */
 export function stepMotion(g: RealmGrid, from: RealmMotion, dx: number, dz: number, dtMs: number, jump: boolean, opts: MoveOpts = {}): MotionStep {
-  const ev: MotionStep = { m: { ...from }, jumped: false, landed: false };
+  const ev: MotionStep = { m: { ...from }, jumped: false, landed: false, bounce: null };
   if (jump) ev.m.bufMs = 0;
   const dt = Math.max(0, dtMs);
   const n = Math.max(1, Math.ceil(dt / TICK_MS));

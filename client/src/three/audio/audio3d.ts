@@ -3,7 +3,7 @@
 // (mapping: audioMap3d.ts, pure + tested). The audio context starts on the first tap or key (browser autoplay rules) and sleeps in a hidden tab.
 // Settings: the device prefs of the 2D game (api/prefs.ts: sound, volume, musicVolume), shown in the 3D More menu (mountSettings).
 // HOOK FOR MINE / CRYPT: audio3d.setPlace('mine') / audio3d.setPlace('crypt') when that place opens; audio3d.sfx(...) for events.
-import type { BlockResult, Rank, TavernClientEvent } from '@pixel-hotel/shared';
+import { noteHz, type BlockResult, type Rank, type TavernClientEvent } from '@pixel-hotel/shared';
 import { loadPrefs, savePrefs, type Prefs } from '../../api/prefs.ts';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { reelTickPitch, reelTickStep } from '../../lakeside/lakeFeel.ts';
@@ -12,7 +12,7 @@ import { findEffectsOn, setFindEffects, setFindSound } from '../../ui/findMoment
 import { blockMaterial, blockVoice, HOLD_GAP_MS, variation, type BlockMaterial, type BlockSound } from './blockVoice.ts';
 import { blockSfx,fishSfx, musicFor3d, SFX3D, STEP_EVERY_S, tavernSfx, type Sfx3d } from './audioMap3d.ts';
 import { AmbienceClock, ambienceScene, type AmbientCue } from './ambience3d.ts';
-import { birdChirp, cheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
+import { birdChirp, callBellDing, songChime, springBoing, cheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
 import { footstep, placeSurface, type Surface } from './surfaces3d.ts';
 import { toastCue, watchToasts } from './uiCues3d.ts';
 import { cueMs, VoiceLimiter, type StartOpts } from './voiceLimiter.ts';
@@ -173,6 +173,13 @@ class Audio3d {
       : c === 'bird' ? birdChirp(Math.random)
       : cricket(Math.random);
     this.cue(parts, { key: `amb_${c}`, priority: 'ambient' });
+  }
+
+  /** C3 TOY BLOCKS: 'song' plays note `v` (0..7) of the scale, 'spring' boings for a throw of `v` blocks, 'bell' dings. */
+  toy(kind: 'song' | 'spring' | 'bell', v = 0): void {
+    if (kind === 'song') this.cue(songChime(noteHz(v)), { key: `song${v}`, gapMs: 60 });
+    else if (kind === 'spring') this.cue(springBoing(v), { key: 'spring', gapMs: 120 });
+    else this.cue(callBellDing(), { key: 'callbell', gapMs: 150 });
   }
 
   /** A short tune of [Hz, ms] notes (a music box, the bard's stool; 2D Sound.playTune). */

@@ -24,4 +24,6 @@ export * from './trees.ts';
 // WG4 + WG5 = water blocks (basin rule, bucket) and fishing any water.
 export * from './water.ts';
 export * from './waterFish.ts';
+// C3 = toy blocks on the realm grid (song notes, the spring under the feet).
+export * from './toys.ts';
 export * from './api.ts';

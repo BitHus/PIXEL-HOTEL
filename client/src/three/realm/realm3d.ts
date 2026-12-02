@@ -20,6 +20,8 @@ import {
   realmHitsNow,
   realmKey,
   realmReachBonus,
+  realmSongNote,
+  realmToyAt,
   standable,
   type BlockResult,
   type Face,
@@ -51,6 +53,8 @@ import { createRealmHud3d } from './realmHud3d.ts';
 import { createRealmInput3d } from './realmInput3d.ts';
 import { kindColors, meshLookOf } from './realmLooks.ts';
 import { RealmPlants3d } from './realmPlants3d.ts';
+import { RealmToys3d } from './realmToys3d.ts';
+import { audio3d } from '../audio/audio3d.ts';
 import { createRealmTrees3d } from './realmTrees3d.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { portalStep, sameTerrain } from './realmPortal.ts';
@@ -168,6 +172,16 @@ export function setupRealm3d(h: Realm3dHooks) {
   const cam = createRealmCamera(new THREE.Vector3());
   h.stage.onResize((w, hh) => cam.setSize(w, hh));
   const plants = new RealmPlants3d(scene);
+  // C3 TOY BLOCKS: song keys, cushion, bell, lantern panes + lights on the toy blocks of the land.
+  const toys = new RealmToys3d(scene);
+  /** C3: the stand cell last frame (a song block plays when a step or a landing arrives on it). */
+  let stepKey = '';
+  /** C3: the last toy sounds (e2e: what played, newest last). */
+  const toyLog: { kind: string; v: number }[] = [];
+  const logToy = (kind: string, v: number): void => {
+    toyLog.push({ kind, v });
+    if (toyLog.length > 30) toyLog.shift();
+  };
   const drops = setupRealmDrops3d({
     api,
     parent: scene,
@@ -226,6 +240,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     clockOffset = v.at - performance.now();
     if (gridFrom && !sameTerrain(gridFrom, v.realm)) gridFrom = null; // changed while here: the next entry builds afresh
     if (grid && changed) for (const c of syncChunks(grid, v.realm, changed)) chunks?.dirtyChunk(c.cx, c.cz);
+    if (grid && changed) toys.set(grid);
     plants.set(v.realm.plants, v.at);
     await trees.sync(); // WG2: a block change may free or cover a wild tree's column
   }
@@ -250,6 +265,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     gridFrom = r;
     chunks = createChunks(grid, looks);
     scene.add(chunks.group);
+    toys.set(grid);
     if (!fx) fx = new RealmFx(scene, grid);
     else fx.setRealm(grid);
     for (const l of lavaLights) scene.remove(l);
@@ -397,6 +413,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     let res: RealmResult;
     const g = grid;
     const was = kindOf(g, cell.x, cell.y, cell.z);
+    const toy = kind === 'punch' ? realmToyAt(g, cell.x, cell.y, cell.z) : null;
+    const note = toy === 'song' ? realmSongNote(g, cell.x, cell.y, cell.z) : null;
     try {
       if (kind === 'punch') res = await api.realmHit(cell, h.quickBreak());
       else if (kind === 'chop') res = await api.realmChop(cell); // WG2: a tap / hold on a tree (realmTrees3d)
@@ -424,6 +442,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         break;
       }
       case 'cracked': {
+        playToy(toy, note, cell);
         h.block('cracked', { id: voiceId(was), progress: res.hits / Math.max(1, res.hardness) });
         fx?.hit(cell.x, cell.y, cell.z, res.hits / Math.max(1, res.hardness), t);
         fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 3);
@@ -433,6 +452,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         break;
       }
       case 'broken': {
+        playToy(toy, note, cell);
         h.block('broken', { id: voiceId(was), progress: 1 });
         fx?.hideCrack();
         fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 12);
@@ -497,6 +517,16 @@ export function setupRealm3d(h: Realm3dHooks) {
     return res;
   }
 
+  /** C3: a punched toy speaks: a song block its note, a bell its ding, a cushion a small boing (and its model moves). */
+  function playToy(toy: string | null, note: number | null, cell: RealmCell): void {
+    if (toy === 'song' && note !== null) audio3d.toy('song', note);
+    else if (toy === 'bell') audio3d.toy('bell');
+    else if (toy === 'spring') audio3d.toy('spring', 0.6);
+    else return;
+    logToy(toy, note ?? 0);
+    toys.poke(cell.x, cell.y, cell.z, clock, 0.5);
+  }
+
   /** The body is sent to the API at most every STAND_EVERY_MS, and once more when it stops. */
   let standSent = -Infinity;
   let standDirty = false;
@@ -544,6 +574,13 @@ export function setupRealm3d(h: Realm3dHooks) {
     scene,
     ui: h.ui,
     label: (text, has) => hud.label(text, has),
+    // C3 SPRING CUSHION: the boing, the squash, a puff of dust.
+    bounced: (b) => {
+      audio3d.toy('spring', b.apex);
+      logToy('bounce', b.apex);
+      toys.poke(b.x, b.y, b.z, clock, b.apex / 3);
+      if (grid) fx?.burst(b.x, b.y, b.z, kindColors(kindOf(grid, b.x, b.y, b.z)).top, 4);
+    },
   });
 
   // WG2 TREES: instanced per look, chunks in view, chop / fall / sway; the trunks go onto the client grid for the walk.
@@ -668,6 +705,22 @@ export function setupRealm3d(h: Realm3dHooks) {
       }
       h.shaftHouse?.sync(portal ? { scene, grid, cut: chunks.cut, feet } : null);
       const fc = walker.cell;
+      // C3 SONG BLOCK: a step (or a landing) onto a song block plays its note.
+      const sk = `${fc.x},${fc.y},${fc.z}`;
+      if (sk !== stepKey) {
+        stepKey = sk;
+        const note = input.airborne ? null : realmSongNote(grid, fc.x, fc.y - 1, fc.z);
+        if (note !== null) {
+          audio3d.toy('song', note);
+          logToy('step', note);
+          toys.poke(fc.x, fc.y - 1, fc.z, t);
+        } else if (walker.walking && realmToyAt(grid, fc.x, fc.y - 1, fc.z) === 'spring') {
+          // A tap-walk path crosses a cushion: it squashes and boings (the throw needs the stick or a jump: the rule's motion).
+          audio3d.toy('spring', 0.4);
+          toys.poke(fc.x, fc.y - 1, fc.z, t, 0.4);
+        }
+      }
+      toys.update(t, feet);
       const now = performance.now();
       if (standable(grid, fc.x, fc.y, fc.z) && nearLava(grid, fc.x, fc.y, fc.z) && now - lastHot > HOT_EVERY_MS * 4) {
         lastHot = now;
@@ -717,6 +770,9 @@ export function setupRealm3d(h: Realm3dHooks) {
       pick: (x: number, y: number) => input.pick({ x, y }),
       drops: () => drops.drops,
       picked: () => drops.picked,
+      /** C3: the toy blocks drawn (use, cell, note). */
+      toys: () => toys.list(),
+      toyLog: () => toyLog.slice(),
       /** WG2: the trees drawn (count, looks in view = draw calls, instances) and the list. */
       trees: () => ({ ...trees.stats(), list: trees.trees }),
       /** Times every live chunk's rebuild now (ms each). */

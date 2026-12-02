@@ -125,6 +125,8 @@ export interface Guest {
   visitor?: GuestVisitor;
   /** NC-1: this guest is an odd character (guestKinds.ts id; cosmetic lines and look; runtime). Absent = ordinary. */
   odd?: string;
+  /** C3 CALL BELL: true once a ring of the call bell gave this guest more patience (toyBlocks.ts bellCall; once per guest; runtime). */
+  belled?: boolean;
 }
 
 /** What a guest left on a table spot. It blocks the seat until the coins are taken and the dish is cleared. */

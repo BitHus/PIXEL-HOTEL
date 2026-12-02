@@ -441,10 +441,37 @@ const DRAW: Record<IconShape, Draw> = {
     p.rect(7, 14, 4, 5, PALETTE[9]); p.rect(13, 14, 4, 5, PALETTE[9]); p.rect(19, 14, 6, 5, b); p.rect(20, 13, 4, 1, PALETTE[12]);
     p.oval(9, 23, 3, 3, PALETTE[12]); p.oval(16, 23, 3, 3, PALETTE[12]); p.oval(23, 23, 3, 3, PALETTE[10]); p.rect(22, 20, 2, 1, PALETTE[13]);
   },
+  // ---- C3 toy blocks: the block with its emblem ----
+  song_block: (p, a, b, c) => {
+    // A wooden block with xylophone keys on top (three notes) and a gold note on its front.
+    p.rect(5, 11, 22, 16, a); p.rect(5, 5, 22, 7, lt(a)); p.rect(5, 25, 22, 2, dk(a));
+    p.rect(7, 6, 5, 4, PALETTE[8]); p.rect(13, 6, 6, 4, c); p.rect(20, 6, 5, 4, b);
+    p.rect(7, 10, 5, 1, dk(PALETTE[8])); p.rect(13, 10, 6, 1, dk(c)); p.rect(20, 10, 5, 1, dk(b));
+    p.oval(13, 21.5, 3.2, 2.4, c); p.rect(15, 13, 2, 9, c); p.rect(16, 13, 5, 2, c); p.rect(19, 15, 2, 2, c); p.rect(12, 20, 2, 1, lt(c));
+  },
+  spring_block: (p, a, c, b) => {
+    // A puffy stitched cushion with a button on a wooden base with a gold coil.
+    p.rect(6, 18, 20, 10, WOOD); p.rect(6, 18, 20, 1, lt(WOOD)); p.rect(6, 26, 20, 2, dk(WOOD));
+    for (let i = 0; i < 5; i++) p.line(8 + i * 3.5, i % 2 ? 25 : 20, 11.5 + i * 3.5, i % 2 ? 20 : 25, b);
+    p.oval(16, 13, 13, 6.5, a); p.oval(15, 11, 10, 3.5, c); p.oval(16, 13, 1.6, 1.3, dk(a)); p.rect(15, 12, 1, 1, b);
+    p.rect(5, 15, 3, 1, dk(a)); p.rect(24, 15, 3, 1, dk(a)); p.rect(11, 9, 3, 1, WHITE);
+  },
+  bell_block: (p, b, a, c) => {
+    // A brass call bell on a low wooden block.
+    p.rect(5, 19, 22, 9, a); p.rect(5, 19, 22, 2, lt(a)); p.rect(5, 26, 22, 2, dk(a));
+    p.oval(16, 11, 6.5, 6.5, b); p.rect(9, 11, 14, 5, b); p.rect(7, 15, 18, 3, b); p.rect(7, 17, 18, 1, dk(b));
+    p.rect(15, 2, 2, 3, dk(b)); p.rect(14, 4, 4, 1, dk(b)); p.rect(11, 8, 2, 6, c); p.rect(13, 6, 2, 1, c); p.rect(15, 18, 2, 1, dk(b));
+  },
+  lantern_block: (p, a, b, c) => {
+    // A caged candle block: a dark frame, glowing panes and a cross of bars.
+    p.rect(5, 6, 22, 21, a); p.rect(8, 9, 16, 15, b); p.rect(10, 11, 12, 11, c); p.oval(16, 16, 2.5, 3.5, WHITE);
+    p.rect(15, 9, 2, 15, a); p.rect(8, 16, 16, 2, a);
+    p.rect(4, 4, 24, 3, dk(a)); p.rect(4, 26, 24, 2, dk(a)); p.rect(14, 2, 4, 2, dk(a)); p.rect(15, 2, 2, 1, c);
+  },
 };
 
 /** Shapes with a shiny surface: they get a small glint near the top-left. */
-const GLOSSY = new Set<IconShape>(['gem', 'potion', 'orb', 'ring', 'jar', 'bottle', 'mug', 'bar', 'ore', 'helmet', 'armor', 'sword', 'crown', 'heart', 'key', 'tank', 'lamp', 'pumpkin', 'plate', 'bowl', 'register']);
+const GLOSSY = new Set<IconShape>(['gem', 'potion', 'orb', 'ring', 'jar', 'bottle', 'mug', 'bar', 'ore', 'helmet', 'armor', 'sword', 'crown', 'heart', 'key', 'tank', 'lamp', 'pumpkin', 'plate', 'bowl', 'register', 'bell_block']);
 
 /** The outline on the light side: a very dark version of the colour it borders (a warm, coloured outline). */
 function mixDark(c: string): string {

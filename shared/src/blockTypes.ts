@@ -39,7 +39,15 @@ export interface BlockType {
   noSplice?: boolean;
   /** STYLE 7: the block's SHAPE ('full' when absent). 'stairs' = a two-step half block, walked as a half step (shared/src/stairs.ts). */
   shape?: BlockShape;
+  /** C3 TOY BLOCKS (shared/src/toyBlocks.ts): what the block does. 'song' plays a note when stepped on or punched, 'spring' bounces the
+   *  player, 'bell' rings (in the tavern it calls the longest-waiting guest), 'lantern' glows. Absent = a plain block. */
+  use?: ToyUse;
+  /** C3: tavern appeal of one block of this id in the tavern (copies count half of the one before, like decor). Absent = 0. */
+  appeal?: number;
 }
+
+/** C3 TOY BLOCKS: the uses. Never random, never money (Q28). */
+export type ToyUse = 'song' | 'spring' | 'bell' | 'lantern';
 
 /** STYLE 7: block shapes. 'full' = a cube (the default); 'stairs' = two steps rising toward the cell's facing. */
 export type BlockShape = 'full' | 'stairs';

@@ -50,6 +50,7 @@ import {
   pourStop,
   returnTray,
   giveOnTheHouse,
+  bellCall,
   guestsTrayCanServe,
   tapFor,
   isDrinkId,
@@ -116,6 +117,9 @@ import type { LocalGameAPI } from './localGameAPI.ts';
 
 /** CEL-2: the ids of the attached kitchen and cellar rooms. */
 const attachedRooms = (s: GameState): number[] => tavernWorkRoomIds(s).filter((id) => id !== s.tavern.roomId);
+
+/** C3: the time of the last call-bell ring that counted, per API (session state, never saved). */
+const bellRungAt = new WeakMap<LocalGameAPI, number>();
 
 export const tavernApi = {
   /**
@@ -497,6 +501,20 @@ export const tavernApi = {
     h.emitTavern({ t: 'tray', mugs: r.state.tavern.tray.map((m) => ({ ...m })) });
     h.emitTavern({ t: 'treat', guestId, item: r.item, renown: r.renown });
     return true;
+  },
+
+  /** C3 CALL BELL: the ring calms the longest-waiting guest (shared toyBlocks.ts bellCall); the cooldown is session state per API. */
+  async ringCallBell(h: LocalGameAPI): Promise<{ guestId: number | null } | null> {
+    if (!h.inTavern()) return null;
+    const at = h.now();
+    const r = bellCall(h.state, at, bellRungAt.get(h) ?? -Infinity);
+    if (!r.ok) return null;
+    bellRungAt.set(h, at);
+    if (r.guestId !== null) {
+      h.commit(r.state);
+      h.emitTavern({ t: 'guests', guests: h.state.tavern.guests });
+    }
+    return { guestId: r.guestId };
   },
 
   /** COD-1: puts the whole tray back in the bag. */

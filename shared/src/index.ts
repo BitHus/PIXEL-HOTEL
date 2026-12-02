@@ -131,6 +131,7 @@ export * from './menuEdit.ts';
 export * from './guests.ts';
 export * from './blockTypes.ts';
 export * from './blocks.ts';
+export * from './toyBlocks.ts';
 export * from './gems.ts';
 export * from './goldBuy.ts';
 export * from './goldFurni.ts';

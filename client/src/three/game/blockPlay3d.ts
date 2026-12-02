@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import {
   BLOCK_REACH, BUILD_CELL, blockInCell, blockKey, blockProblem, blockReachOf, bonusesOf, blockStack, blockTapAction, cellOf, getBlockType, getClothing, inReach, isSeedId, plantInCell, plantProblem, rankOf,
-  isStairsId, rotateFacing, roomBlocksProblem, splice, spliceNeedsAsk, stairFacing, stairFacingFrom, topStair, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
+  isStairsId, rotateFacing, roomBlocksProblem, roomSongNote, roomToyAt, splice, spliceNeedsAsk, stairFacing, stairFacingFrom, topStair, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { HoldControl, type HoldResult, type HoldTarget } from '../../input/holdControl.ts';
@@ -123,6 +123,18 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     blockInCell(room, c, r) !== null &&
     blockTapAction({ selectedId: selected, selectedIsSeed: isSeedId(selected), hasPlant: plantInCell(room, c, r) !== null, placeProblem: problemOf(c, r, standing()) }) !== 'punch';
 
+  /** C3 TOY BLOCKS: a song block plays its note, a bell dings (in the tavern it calls the guest who waited longest), a cushion boings. */
+  function playToy(toy: string, note: number | null): void {
+    if (toy === 'song' && note !== null) audio3d.toy('song', note);
+    else if (toy === 'spring') audio3d.toy('spring', 0.6);
+    else if (toy === 'bell') {
+      audio3d.toy('bell');
+      if (room?.kind === 'shop') void api.ringCallBell().then((r) => r && r.guestId !== null && toast('A waiting guest looks up: they will wait a little longer.'));
+    }
+  }
+  /** C3: the cell the avatar stood in last frame (a step onto a song block plays its note). */
+  let stepAt = '';
+
   // ---------- One request (the 2D doBlock) ----------
   let spliceAsked: string | null = null;
   let spliceBusy: string | null = null;
@@ -157,6 +169,9 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     if (!room) return 'stop';
     const was = blockStack(room, c, r);
     const wasSeed = plantInCell(room, c, r)?.seed ?? null;
+    // C3: a toy on top of the stack speaks when punched (its note from the room before the hit).
+    const toy = kind === 'hit' && !wasSeed ? roomToyAt(room, c, r) : null;
+    const toyNote = toy === 'song' ? roomSongNote(room, c, r) : null;
     const res: BlockResult =
       kind === 'place' && id ? (isSeedId(id) ? await api.plantSeed(c, r, id) : await api.placeBlock(c, r, id)) : wasSeed ? await hitOrSplice(c, r) : await api.hitBlock(c, r);
     const soundId = kind === 'place' ? id : was[was.length - 1]?.id ?? null;
@@ -187,7 +202,8 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       }
       if (res.recipe) toast('New splice recipe found! See the Book, Splice tab.');
     } else if (res.kind === 'spliced') toast('Two seeds in one cell. Wait for it to grow, then punch it.');
-    else if (res.kind === 'cracked') {
+    if ((res.kind === 'cracked' || res.kind === 'broken') && toy) playToy(toy, toyNote);
+    if (res.kind === 'cracked') {
       const top = was[was.length - 1];
       blocks.punch(c, r, top?.id, { x: me.pos.x / BUILD_CELL, z: me.pos.y / BUILD_CELL }, was.length - 1);
       if (top) {
@@ -452,6 +468,18 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     },
     update(dt: number, t: number): void {
       hold.tick();
+      if (room) {
+        const fc = cellOf(me.pos);
+        const k = `${room.id}:${fc.c},${fc.r}`;
+        if (k !== stepAt) {
+          stepAt = k;
+          const note = roomSongNote(room, fc.c, fc.r);
+          if (note !== null) {
+            audio3d.toy('song', note);
+            blocks.settle(fc.c, fc.r);
+          }
+        }
+      }
       updateGhost();
       if (label.key !== null && labelAt && room) {
         const cam = h.rayAt({ x: 0, y: 0 }).camera;
