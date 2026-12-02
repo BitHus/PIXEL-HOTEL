@@ -1,0 +1,235 @@
+// EV3-1 MIDWINTER LIGHTS (owner L4 + L5, 3 Dec; docs/RESEARCH-EVENTS-3DEC.md, NOTES MIDWINTER LIGHTS). A thin, calm event inside the loops
+// the player already has, 15 Dec 2026 - 5 Jan 2027 (UTC; config MIDWINTER_START_MS / END_MS, kill switch MIDWINTER_ENABLED):
+//   1. serve MIDWINTER_SERVE_GOAL guests something WARM (riddle tag 'warm': warm drinks and hot dishes, riddleTags.json);
+//   2. light MIDWINTER_LANTERNS lanterns that stand in the realm near the doorstep (walk up, tap);
+//   3. fetch a pine bough: every realm tree felled while the event runs gives MIDWINTER_BOUGHS_PER_TREE (it also brews the festive drink).
+// Finishing all three lets the player take the FIXED reward once: a lantern string decor + the dated keepsake stamp (LIMITED pieces, owner
+// L4: inCatalog false, earned in play only, never sold for gems, gold or money, no pack, no countdown; they stay in the bag until trading).
+// Pure: time is passed in; `force` = a debug / URL override (?season=midwinter) that opens the event before its dates (never past the kill switch).
+// State: GameState.events.midwinter (OPTIONAL, missing = nothing done yet: no SAVE bump).
+import data from '../../data/midwinter.json';
+import {
+  MIDWINTER_BOUGH_GOAL,
+  MIDWINTER_BOUGHS_PER_TREE,
+  MIDWINTER_ENABLED,
+  MIDWINTER_END_MS,
+  MIDWINTER_LANTERN_REACH,
+  MIDWINTER_LANTERNS,
+  MIDWINTER_SERVE_GOAL,
+  MIDWINTER_START_MS,
+} from '../config.ts';
+import type { GameState } from '../gameState.ts';
+import { applyChange } from '../ledger.ts';
+import { getDrinkType, isDrinkId } from '../materials.ts';
+import { realmWindow } from '../realm/grid.ts';
+import { inPlot, tavernPlot, type PlotLand } from '../realm/plots.ts';
+import { surfacePoolOf } from '../realm/terrain.ts';
+import { riddleTagsOf } from '../riddle.ts';
+import type { MaterialId } from '../types.ts';
+
+/** What the player did in the event (all optional in the save). */
+export interface MidwinterProgress {
+  /** Guests served something warm (counts up to MIDWINTER_SERVE_GOAL). */
+  served: number;
+  /** The lantern indexes lit (0..MIDWINTER_LANTERNS - 1). */
+  lit: number[];
+  /** Pine boughs fetched during the event. */
+  boughs: number;
+  /** The reward was taken (once). */
+  claimed: boolean;
+}
+
+/** GameState.events (optional, no SAVE bump): one progress record per event. */
+export interface EventsState {
+  midwinter?: MidwinterProgress;
+}
+
+export const MIDWINTER = data as unknown as {
+  id: string;
+  name: string;
+  label: string;
+  rewards: { furniture: string[]; materials: Record<string, number> };
+  bough: string;
+  recipes: string[];
+  lanternOffsets: [number, number][];
+};
+
+export type MidwinterTaskId = 'serve' | 'lanterns' | 'bough';
+
+export interface MidwinterTask {
+  id: MidwinterTaskId;
+  have: number;
+  need: number;
+  done: boolean;
+}
+
+export interface MidwinterView {
+  /** The kill switch. */
+  enabled: boolean;
+  /** The event runs now (window or override, and enabled). */
+  open: boolean;
+  name: string;
+  /** "Midwinter Lights 2026": the Book and card line of the limited pieces. */
+  label: string;
+  startMs: number;
+  endMs: number;
+  tasks: MidwinterTask[];
+  lanterns: { x: number; z: number; lit: boolean }[];
+  /** Every task done. */
+  done: boolean;
+  claimed: boolean;
+  /** done, not claimed yet. */
+  canClaim: boolean;
+  rewards: { furniture: string[]; materials: Record<string, number> };
+  recipes: string[];
+}
+
+const EMPTY: MidwinterProgress = { served: 0, lit: [], boughs: 0, claimed: false };
+
+/** True while the event runs: enabled, and inside its window (or forced by a debug override). */
+export function midwinterOpen(at: number, force = false): boolean {
+  return MIDWINTER_ENABLED && (force || (at >= MIDWINTER_START_MS && at < MIDWINTER_END_MS));
+}
+
+export function midwinterOf(state: Pick<GameState, 'events'>): MidwinterProgress {
+  return state.events?.midwinter ?? EMPTY;
+}
+
+function withMidwinter(state: GameState, p: MidwinterProgress): GameState {
+  return { ...state, events: { ...state.events, midwinter: p } };
+}
+
+/** True for an item that counts for the serve task: a warm drink or a hot dish (riddle tag 'warm'). */
+export function isWarmServe(item: string): boolean {
+  return riddleTagsOf(item).has('warm');
+}
+
+/** True for an event-only recipe (drinks.json event set). */
+export function isEventRecipe(id: string): boolean {
+  return isDrinkId(id) && getDrinkType(id).event !== undefined;
+}
+
+/** May this recipe be brewed now? Plain recipes always; an event recipe only while its event runs. */
+export function recipeOpen(id: string, at: number, force = false): boolean {
+  if (!isEventRecipe(id)) return true;
+  const ev = getDrinkType(id as never).event;
+  return ev === 'midwinter' ? midwinterOpen(at, force) : false;
+}
+
+/** A guest was handed `item` (tavern delivery): counts for task 1 while the event runs. */
+export function noteMidwinterServe(state: GameState, item: MaterialId, at: number, force = false): GameState {
+  if (!midwinterOpen(at, force) || !isWarmServe(item)) return state;
+  const p = midwinterOf(state);
+  if (p.claimed || p.served >= MIDWINTER_SERVE_GOAL) return state;
+  return withMidwinter(state, { ...p, served: p.served + 1 });
+}
+
+/**
+ * A realm tree was felled: while the event runs it gives MIDWINTER_BOUGHS_PER_TREE pine boughs into the bag (ledger 'event'). Every felled
+ * tree gives them (they brew the festive drink); task 3 counts the first ones.
+ */
+export function midwinterBoughs(state: GameState, at: number, force = false): { state: GameState; boughs: number } {
+  if (!midwinterOpen(at, force)) return { state, boughs: 0 };
+  const n = MIDWINTER_BOUGHS_PER_TREE;
+  const paid = applyChange(state, { reason: 'event', materials: { [MIDWINTER.bough]: n } as Partial<Record<MaterialId, number>>, note: `${MIDWINTER.id}:bough` }, at);
+  if (!paid) return { state, boughs: 0 };
+  const p = midwinterOf(paid);
+  return { state: withMidwinter(paid, { ...p, boughs: p.boughs + n }), boughs: n };
+}
+
+/**
+ * The lantern columns of a land: the first MIDWINTER_LANTERNS candidates (data lanternOffsets from the doorstep) that lie outside the
+ * tavern, shaft and pond plots (and the pond rim), inside the window and clear of the gen 1 surface lava pool. Pure, the same for the same land.
+ */
+export function midwinterLanternSpots(land: PlotLand): { x: number; z: number }[] {
+  const plots = tavernPlot(land);
+  const pool = land.gen === 2 ? null : surfacePoolOf(land.seed);
+  const rim = (p: typeof plots.pond, r: number) => ({ x0: p.x0 - r, z0: p.z0 - r, w: p.w + 2 * r, d: p.d + 2 * r });
+  const win = realmWindow(land.size);
+  const out: { x: number; z: number }[] = [];
+  for (const [dx, dz] of [...MIDWINTER.lanternOffsets, ...RING]) {
+    const x = plots.door.x + dx;
+    const z = plots.door.z + dz;
+    if (x < win.x0 + 1 || z < win.z0 + 1 || x >= win.x1 - 1 || z >= win.z1 - 1) continue;
+    if (inPlot(plots.tavern, x, z) || inPlot(plots.shaft, x, z) || inPlot(rim(plots.pond, 1), x, z)) continue;
+    if (pool && Math.hypot(x + 0.5 - pool.x, z + 0.5 - pool.z) < pool.r + 2) continue;
+    if (out.some((o) => Math.max(Math.abs(o.x - x), Math.abs(o.z - z)) < 2)) continue;
+    out.push({ x, z });
+    if (out.length === MIDWINTER_LANTERNS) break;
+  }
+  return out;
+}
+
+/** The fallback candidates after the data list: every column 2..9 from the doorstep, nearest ring first (a fixed order). */
+const RING: [number, number][] = [];
+for (let r = 2; r <= 9; r++)
+  for (let dz = -r; dz <= r; dz++)
+    for (let dx = -r; dx <= r; dx++) if (Math.max(Math.abs(dx), Math.abs(dz)) === r) RING.push([dx, dz]);
+
+export type LanternProblem = 'closed' | 'unknown' | 'lit' | 'reach';
+
+/**
+ * Lights lantern `index` (task 2). `feet` = the avatar's feet cell (null = no reach check); it must stand within MIDWINTER_LANTERN_REACH
+ * columns (x and z) of the lantern.
+ */
+export function lightMidwinterLantern(
+  state: GameState,
+  index: number,
+  at: number,
+  force: boolean,
+  feet: { x: number; z: number } | null,
+): { ok: true; state: GameState; lit: number } | { ok: false; problem: LanternProblem } {
+  if (!midwinterOpen(at, force)) return { ok: false, problem: 'closed' };
+  const spot = midwinterLanternSpots(state.realm)[index];
+  if (!spot) return { ok: false, problem: 'unknown' };
+  const p = midwinterOf(state);
+  if (p.lit.includes(index)) return { ok: false, problem: 'lit' };
+  if (feet && Math.max(Math.abs(feet.x - spot.x), Math.abs(feet.z - spot.z)) > MIDWINTER_LANTERN_REACH) return { ok: false, problem: 'reach' };
+  const lit = [...p.lit, index].sort((a, b) => a - b);
+  return { ok: true, state: withMidwinter(state, { ...p, lit }), lit: lit.length };
+}
+
+function tasksOf(p: MidwinterProgress): MidwinterTask[] {
+  const t = (id: MidwinterTaskId, have: number, need: number): MidwinterTask => ({ id, have: Math.min(have, need), need, done: have >= need });
+  return [t('serve', p.served, MIDWINTER_SERVE_GOAL), t('lanterns', p.lit.length, MIDWINTER_LANTERNS), t('bough', p.boughs, MIDWINTER_BOUGH_GOAL)];
+}
+
+/** Everything the progress card shows. */
+export function midwinterView(state: GameState, at: number, force = false): MidwinterView {
+  const p = midwinterOf(state);
+  const tasks = tasksOf(p);
+  const done = tasks.every((t) => t.done);
+  return {
+    enabled: MIDWINTER_ENABLED,
+    open: midwinterOpen(at, force),
+    name: MIDWINTER.name,
+    label: MIDWINTER.label,
+    startMs: MIDWINTER_START_MS,
+    endMs: MIDWINTER_END_MS,
+    tasks,
+    lanterns: midwinterLanternSpots(state.realm).map((s, i) => ({ ...s, lit: p.lit.includes(i) })),
+    done,
+    claimed: p.claimed,
+    canClaim: MIDWINTER_ENABLED && done && !p.claimed,
+    rewards: { furniture: [...MIDWINTER.rewards.furniture], materials: { ...MIDWINTER.rewards.materials } },
+    recipes: [...MIDWINTER.recipes],
+  };
+}
+
+/**
+ * Takes the fixed reward once all three tasks are done (ledger 'event'; the pieces go to the bag). Also after the window, so a finished
+ * card never expires; never twice. Null when not done, already taken, or switched off.
+ */
+export function claimMidwinter(state: GameState, at: number): GameState | null {
+  const p = midwinterOf(state);
+  if (!MIDWINTER_ENABLED || p.claimed || !tasksOf(p).every((t) => t.done)) return null;
+  const paid = applyChange(
+    state,
+    { reason: 'event', addFurniture: [...MIDWINTER.rewards.furniture], materials: { ...MIDWINTER.rewards.materials } as Partial<Record<MaterialId, number>>, note: MIDWINTER.label },
+    at,
+  );
+  return paid && withMidwinter(paid, { ...p, claimed: true });
+}
+
+/** The ids of everything the event hands out or makes (the Book shows MIDWINTER.label as their source). */
+export const MIDWINTER_ITEM_IDS: readonly string[] = [...MIDWINTER.rewards.furniture, ...Object.keys(MIDWINTER.rewards.materials), MIDWINTER.bough, ...MIDWINTER.recipes];

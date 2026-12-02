@@ -17,6 +17,8 @@ import type { RenownView } from './renown.ts';
 import type { CommissionBoard, CommissionRefusal } from './commissions.ts';
 import type { WeekCravings } from './cravings.ts';
 import type { VisitorsView } from './visitors.ts';
+import type { LanternProblem, MidwinterView } from './events/midwinter.ts';
+import type { SeasonLook } from './seasons.ts';
 import type { AwaySummary } from './awaySummary.ts';
 import type { ClawAim, ClawOutcome, ClawRefusal, ClawView } from './claw.ts';
 import type { GoldExchangeView } from './goldFurni.ts';
@@ -515,6 +517,14 @@ export interface GameAPI extends RealmGameAPI {
   getCravings(): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }>;
   /** C6 / GT9 / FH3: the chalk line of this week's notable, the Visitors page, the critic's review, the hint pages and the running song (this week's notable is refreshed and saved). */
   getVisitors(): Promise<VisitorsView>;
+  /** ST3-1: the outdoor season look now (null = the plain look; ?season=midwinter forces one). Outside only: the indoor light rig never reads it. */
+  getSeason(): Promise<SeasonLook | null>;
+  /** EV3-1 MIDWINTER LIGHTS: the progress card (tasks, lantern spots, the fixed reward). Read only. */
+  getMidwinter(): Promise<MidwinterView>;
+  /** EV3-1: lights realm lantern `index` (in the realm, within reach), or why not ('far' = walk closer first). */
+  lightMidwinterLantern(index: number): Promise<{ ok: true; lit: number } | { ok: false; problem: LanternProblem | 'outside' }>;
+  /** EV3-1: takes the fixed reward once every task is done (the limited pieces into the bag), or null. */
+  claimMidwinter(): Promise<{ furniture: string[]; materials: Record<string, number> } | null>;
   /** C6: JOIN the singing guest (renown for the table, a 1 gem tip on the singer's order at most once per SONG_TIP_GAP_MS), or null when no song runs. */
   joinSong(guestId: number): Promise<{ renown: number; tip: number; mates: number[] } | null>;
   /** C6: HUSH the singing guest (the waiting guests get more patience), or null when no song runs. */

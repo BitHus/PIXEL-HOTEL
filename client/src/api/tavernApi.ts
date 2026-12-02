@@ -113,6 +113,7 @@ import {
   STASH_SLOTS,
 } from '@pixel-hotel/shared';
 import type { TavernTask } from './apiShared.ts';
+import { eventsApi } from './eventsApi.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 
 /** CEL-2: the ids of the attached kitchen and cellar rooms. */
@@ -250,7 +251,7 @@ export const tavernApi = {
 
   async startBrew(h: LocalGameAPI, barrelUid: number, drink: DrinkId): Promise<boolean> {
     if (!h.inWork()) return false;
-    const next = startBrew(h.state, barrelUid, drink, h.now(), h.rng);
+    const next = startBrew(h.state, barrelUid, drink, h.now(), h.rng, eventsApi.recipeOpen(h, drink)); // EV3-1: event recipes while their event runs
     if (!next) return false;
     h.commit(next);
     return true;
@@ -677,7 +678,7 @@ export const tavernApi = {
       const spot = serveStops(h.state, task.guestId)?.table;
       const d = deliverOrder(h.state, h.rng, task.guestId);
       if (d && spot) {
-        h.commit(d.state);
+        h.commit(eventsApi.served(h, d.state, d.item)); // EV3-1: a warm serve counts for Midwinter Lights
         h.emitTavern({ t: 'served', guestId: d.guestId, item: d.item, spot });
         if (d.round) h.emitTavern({ t: 'whole_round', guestIds: d.round.guestIds, tip: d.round.tip }); // GP2
         tavernApi.deliverySays(h, d);
@@ -690,7 +691,7 @@ export const tavernApi = {
       const spot = guest ? { x: guest.x, y: guest.y } : null;
       const d = handOver(h.state, h.rng, task.guestId);
       if (d && spot) {
-        h.commit(d.state);
+        h.commit(eventsApi.served(h, d.state, d.item)); // EV3-1
         h.emitTavern({ t: 'served', guestId: d.guestId, item: d.item, spot });
         tavernApi.deliverySays(h, d);
       }

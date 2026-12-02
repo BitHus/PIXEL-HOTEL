@@ -34,6 +34,8 @@ export const HUD_ICON = {
   trade: 'coins',
   // HUD CUT (owner 2 Dec): the emote wheel's Menu tile (the round emote button left the right column).
   emotes: 'smile',
+  // EV3-1 MIDWINTER LIGHTS: the event card's Menu tile (shown only while the festival runs).
+  midwinter: 'lantern',
 } as const satisfies Record<string, IconName>;
 
 export type HudIcon = keyof typeof HUD_ICON;

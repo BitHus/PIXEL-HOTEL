@@ -22,8 +22,10 @@ import {
   realmReachBonus,
   realmSongNote,
   realmToyAt,
+  paletteColor,
   standable,
   type BlockResult,
+  type SeasonLook,
   type Face,
   type GameAPI,
   type GainList,
@@ -61,6 +63,8 @@ import { portalStep, sameTerrain } from './realmPortal.ts';
 import { gridOf, syncChunks } from './realmSync.ts';
 import { RealmWalker } from './realmWalker.ts';
 import { createTavernFront, type TavernFront } from './tavernFront3d.ts';
+import { createMidwinterLanterns3d } from './midwinterLanterns3d.ts';
+import { readEffects } from '../core/particles3d.ts';
 import { frontPlan, type FrontPlan } from './tavernFrontPlan.ts';
 
 /** The stick body is reported to the API at most this often (ms) while it moves, and once when it stops. */
@@ -157,10 +161,13 @@ export function setupRealm3d(h: Realm3dHooks) {
   sun.shadow.normalBias = 0.04;
   scene.add(hemi, sun, sun.target);
   const lavaLights: THREE.PointLight[] = [];
+  /** ST3-1: the outdoor season look of this visit (null = plain); api.getSeason() on entering and preloading. */
+  let season: SeasonLook | null = null;
   const applyNight = (on: boolean): void => {
     const s = on ? REALM_SKY.night : REALM_SKY.day;
-    (scene.background as THREE.Color).set(s.sky);
-    (scene.fog as THREE.Fog).color.set(s.sky);
+    const sky = !on && season ? paletteColor(season.sky) : s.sky;
+    (scene.background as THREE.Color).set(sky);
+    (scene.fog as THREE.Fog).color.set(sky);
     hemi.color.set(s.hemi);
     hemi.groundColor.set(s.ground);
     hemi.intensity = s.hemiI;
@@ -243,6 +250,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     if (grid && changed) toys.set(grid);
     plants.set(v.realm.plants, v.at);
     await trees.sync(); // WG2: a block change may free or cover a wild tree's column
+    await lanterns.sync(); // EV3-1: a lantern stands on the top of its column
   }
 
   function lavaPools(g: RealmGrid): RealmCell[] {
@@ -258,12 +266,23 @@ export function setupRealm3d(h: Realm3dHooks) {
     return out;
   }
 
+  /** ST3-2: the season cover on the land, its roofs and the tavern front (they share the chunk uniforms); plain = 0 snow, tint 1. */
+  function applySeason(): void {
+    if (!chunks) return;
+    const c = chunks.cut;
+    c.uSnow.value = season?.snow ?? 0;
+    c.uSnowCol.value.set(season ? paletteColor(season.snowColor) : '#ffffff');
+    const t = season?.groundTint ?? [1, 1, 1];
+    c.uTint.value.set(t[0], t[1], t[2]);
+  }
+
   function show(r: RealmState): void {
     chunks?.dispose();
     if (chunks) scene.remove(chunks.group);
     grid = gridOf(r);
     gridFrom = r;
     chunks = createChunks(grid, looks);
+    applySeason();
     scene.add(chunks.group);
     toys.set(grid);
     if (!fx) fx = new RealmFx(scene, grid);
@@ -290,12 +309,15 @@ export function setupRealm3d(h: Realm3dHooks) {
     }
     realm = v.realm;
     clockOffset = v.at - performance.now();
+    season = await api.getSeason();
+    applySeason();
     // WG3 PRELOAD: the land prepared while walking up to the door (or left from the last visit) is reused when its terrain is unchanged.
     if (!grid || !chunks || !gridFrom || !sameTerrain(gridFrom, v.realm)) show(v.realm);
     applyNight(h.stage.night);
     if (h.portal?.() && h.roomZoom) cam.zoomBy(h.roomZoom() / cam.camera.zoom);
     plants.set(v.realm.plants, v.at);
     await trees.sync();
+    await lanterns.sync(); // EV3-1: the Midwinter lanterns (nothing while the event is closed)
     bonus = realmReachBonus(await api.getPlayer());
     home = { ...me.c.pos };
     roomSpeed = me.c.speed;
@@ -347,6 +369,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     clearPortal();
     input.reset();
     trees.reset();
+    lanterns.reset();
     hud.show(false);
     await api.leaveRealm();
     fx?.hideCrack();
@@ -372,6 +395,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     preloading = (async () => {
       const v = await api.getRealm();
       if (active) return;
+      season = await api.getSeason();
+      applySeason();
       if (!grid || !chunks || !gridFrom || !sameTerrain(gridFrom, v.realm)) show(v.realm);
       applyNight(h.stage.night);
       chunks?.flush();
@@ -604,6 +629,24 @@ export function setupRealm3d(h: Realm3dHooks) {
     reducedMotion: prefersReducedMotion,
   });
 
+  // EV3-1 MIDWINTER LIGHTS: three lanterns near the doorstep while the event runs (walk up, tap).
+  const lanterns = createMidwinterLanterns3d({
+    api,
+    scene,
+    camera: () => cam.camera,
+    grid: () => grid,
+    toast,
+    walkArrive: (goal) =>
+      api.realmWalk(goal).then((r) => {
+        const w = walker;
+        if (!r || !w || !active) return false;
+        return new Promise<boolean>((done) => w.follow(r.path, () => done(true)));
+      }),
+    faceTo: (x, z) => walker?.faceTo(x, z),
+    fancy: () => readEffects() === 'full' && !prefersReducedMotion(),
+    lightColor: () => season?.lanternLight ?? 'gold',
+  });
+
   /** The cracks of the saved realm as share of their hardness (the nearest MAX first). */
   function crackList(): { x: number; y: number; z: number; share: number }[] {
     if (!realm || !grid || !walker) return [];
@@ -654,7 +697,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     select(id: string | null): void {
       input.select(id);
     },
-    press: (at: Screen) => (active && trees.press(at, input.pick(at))) || input.press(at),
+    press: (at: Screen) => (active && (lanterns.press(at) || trees.press(at, input.pick(at)))) || input.press(at),
     move: (at: Screen) => input.move(at),
     release: (at: Screen, tap: boolean) => {
       trees.release();
@@ -692,6 +735,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       fx.cracks(crackList());
       plants.update(dt, t, apiNow());
       trees.update();
+      lanterns.update(t);
       drops.update(dt, t);
       // The sun and its shadow box follow the avatar (whole units: no shadow shimmer).
       const sx = Math.round(feet.x);
@@ -776,6 +820,9 @@ export function setupRealm3d(h: Realm3dHooks) {
       toyLog: () => toyLog.slice(),
       /** WG2: the trees drawn (count, looks in view = draw calls, instances) and the list. */
       trees: () => ({ ...trees.stats(), list: trees.trees }),
+      /** EV3-1: the Midwinter lanterns drawn and the season cover now. */
+      lanterns: () => lanterns.list,
+      season: () => ({ snow: chunks?.cut.uSnow.value ?? 0, look: season }),
       /** Times every live chunk's rebuild now (ms each). */
       /** OW1: the MAIN-THREAD ms of each (the worker only leaves the upload here; ?mesh=main = the old cost). */
       async rebuildAll(): Promise<number[]> {

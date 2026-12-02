@@ -1,0 +1,19 @@
+{
+  "_note": "ST3-1 SEASON SKIN KIT (docs/RESEARCH-STYLE-3DEC.md). One look per season, OUTSIDE ONLY (the realm, its roofs and the tavern front; the indoor light rig never reads this). from/to = month-day in UTC, both inclusive; a window may wrap the new year. snow 0..1 = how far block top faces lerp toward snowColor (ST3-2); groundTint = a multiply on the outdoor blocks (r, g, b; 1 = none); lanternLight = the palette colour of outdoor lantern light; sky = the day sky. Colours are Endesga 32 palette names. 'event' = the event whose kill switch also turns the look off (config MIDWINTER_ENABLED).",
+  "seasons": [
+    {
+      "id": "midwinter",
+      "name": "Midwinter",
+      "event": "midwinter",
+      "from": "12-15",
+      "to": "01-05",
+      "look": {
+        "snow": 0.72,
+        "snowColor": "white",
+        "groundTint": [0.93, 0.97, 1.04],
+        "lanternLight": "gold",
+        "sky": "silver"
+      }
+    }
+  ]
+}
