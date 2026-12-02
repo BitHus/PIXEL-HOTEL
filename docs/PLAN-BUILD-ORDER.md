@@ -312,6 +312,7 @@ EE9 [ ] SHOWCASE VOTE + STAFF PICK OF THE WEEK: blind pair votes, plaque, no gem
 EE10 [ ] OPEN-HOUSE EVENING: host a course or tasting night, no stake, read-only visitors. L. Server. After 5.1, 5.3, O8.
 EE11 [ ] TOWN CASK + CLUB BOARD: tiers for every contributor, carry over. M. Server. After 5.1.
 The 12-month calendar (one line each) is in the research file section 5; owner questions (max 3) in section 7.
+E-EV 3 Dec: docs/RESEARCH-EVENTS-3DEC.md = our calendar EV3-1..EV3-17 (10 yearly events + weekly happenings; data file shared/data/events.json on the festival frame 3.11+EV1+EE7, effort S-L per event). Order: EV3-1 thin by 8 Dec, EV3-12/13, Spring EV3-4, then Hollow + Feast; build-day and fair after server/EE4. Reshapes section 5 above; no new wave.
 
 ## WAVE F-CC: CUBIC CASTLES MEDIA PICKS (1 Dec)
 Source: docs/RESEARCH-MEDIA-CUBIC-CASTLES.md (search snippets only; fetches were blocked). Original, each feeds the tavern. Numbers are proposals.
