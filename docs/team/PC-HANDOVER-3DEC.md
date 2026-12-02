@@ -5,6 +5,9 @@ Written by the cloud manager (branch ccr-d08412c1-dixcpo). Everything below is a
 docs/OPS.md "AUTO DEPLOY": make the deploy key, add it on the VPS, add 3 GitHub secrets (POCKETBARREL_HOST, POCKETBARREL_SSH_KEY, POCKETBARREL_KNOWN_HOSTS), then Actions > "Deploy to pocketbarrel.com" > Run workflow (server: auto). Green + site 200 + health = done; then delete the PINNED line in CLAUDE.md, docs/STATUS.md, docs/team/WORKERS-RESUME.md.
 If it fails: paste the failing step's log to the PC session; meanwhile deploy by hand: `git pull && npm run check && POCKETBARREL_HOST=<ip> tools/deploy.sh origin/main`.
 
+## 1b. Cloud network: allow the research sites (owner, on the PC only; the phone app cannot do it, and the cloud approval card was refused twice)
+claude.ai (browser on the PC) > this project's cloud environment "Default" > Edit > Network access: keep Limited, add every host under docs/team/PC-RESEARCH-QUEUE.md "HOSTS" to Allowed domains (keep "Allow package managers" ticked), save. Docs: https://code.claude.com/docs/en/cloud-environments#network-access. After this, cloud researchers can read the wikis too and the PC research queue can also be worked from the phone.
+
 ## 2. Deploy today's main to pocketbarrel.com (if step 1 is not done)
 pocketbarrel.com is still on ebccb5f8 (2 Dec). Today on main: update letter (Quill), bag badges / hotbar row / Sort / ready dot, toy blocks, tester fixes (first view, roof fade, target depth), Midwinter Lights (starts 15 Dec, preview ?season=midwinter), castle square CS1 (flag off, ?square=1), furniture R4, realm water 3D + bucket + fish any water. Plus whatever the running workers land (see STATUS line 3).
 
