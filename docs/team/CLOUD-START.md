@@ -34,7 +34,7 @@ The owner works from the phone (often at work): reply short, in the owner's lang
   Paste the matching role file's text at the top of each worker prompt, and tell the worker: the tree is
   this cloud checkout on your cloud branch (cloud/* or ccr-*) (ignore the C:\Users\... paths and "branch main" in the role file).
 - Models: haiku for simple mechanical tasks, sonnet by default, opus only for risky shared/ rules or hard design.
-- Separate file ownership per worker; ONE worker at a time on shared/ and game/ logic. A worktree starts from origin/main: tell every worker to `git merge origin/<your branch>` first. Headless Chromium works for quick looks; the real tester runs on the PC.
+- Models and count (owner 2 Dec, Max): all models allowed, as many workers as needed, ONE tester; haiku mechanical, sonnet default, opus shared/risky, fable only big design. Separate file ownership per worker; up to two shared/ coders if files do not overlap. A worktree starts from origin/main: tell every worker to `git merge origin/<your branch>` first. Headless Chromium works for quick looks; the real tester runs on the PC.
 
 ## At the end of a cloud batch
 - Commit on the branch (message ends with the Co-Authored-By line), push the branch.
