@@ -21,6 +21,7 @@ import { setupUpdateLetter3d } from './updateLetter3d.ts';
 import { setupWelcomeBack3d } from './welcomeBack3d.ts';
 import { readyFlags, readyTitle } from '../core/readyBadge.ts';
 import { setupMidwinter3d } from './midwinter3d.ts';
+import { setupTryNext3d } from './tryNext3d.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 
 export interface TavernHud3dHooks {
@@ -103,6 +104,8 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
   window.setInterval(() => void readyPoll(), 6000);
   // EV3-1 MIDWINTER LIGHTS: the festival card's Menu tile (hidden outside the festival; ?season=midwinter shows it early).
   setupMidwinter3d({ api, ui, panels, toast, addToMenu: hud.addToMenu, bagChanged: h.bagChanged });
+  // GP3-1 TRY NEXT: the Menu tile + card of the three nearest goals from different loops.
+  setupTryNext3d({ api, ui, panels, toast, addToMenu: hud.addToMenu, openCommissions: () => void tavern.openCommissions() });
   // WELCOME BACK CARD (2.4): after a gap of 2 h or more, one warm card of what happened; a line that can open something is a button.
   // UPDATE LETTER (owner 3 Dec): first, when a newer letter is waiting; the welcome card waits for it.
   const letter = setupUpdateLetter3d({ storage, ui });
