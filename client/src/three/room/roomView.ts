@@ -18,10 +18,17 @@ export const SURFACE_FALLBACK = 0.8;
 
 export const surfaceY = (typeId: string): number => SURFACE_Y[typeId] ?? SURFACE_FALLBACK;
 
-/** Frees the geometry a world built (materials are shared through kit.ts and stay). */
+/** Frees the geometry a world built (materials are shared through kit.ts and stay), plus the few materials that own a texture (userData.ownTexture: the farm's grass canvas, CP3). */
 function disposeGeometry(o: THREE.Object3D): void {
   o.traverse((c) => {
-    if (c instanceof THREE.Mesh) c.geometry.dispose();
+    if (!(c instanceof THREE.Mesh)) return;
+    c.geometry.dispose();
+    const m = c.material as THREE.Material | THREE.Material[];
+    for (const x of Array.isArray(m) ? m : [m]) {
+      if (!x.userData.ownTexture) continue;
+      (x as THREE.MeshStandardMaterial).map?.dispose();
+      x.dispose();
+    }
   });
 }
 

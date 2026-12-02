@@ -91,7 +91,9 @@ export function buildFarmWorld(room: Room): World {
   const on = (c: number, r: number): boolean => rectInsideFloor(room, { x: c * BUILD_CELL, y: r * BUILD_CELL, w: BUILD_CELL, h: BUILD_CELL });
 
   // The field: one plane (the floor the taps hit).
-  const field = new THREE.Mesh(new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: grassTexture(cols, rows), roughness: 0.95 }));
+  const fieldMat = new THREE.MeshStandardMaterial({ map: grassTexture(cols, rows), roughness: 0.95 });
+  fieldMat.userData.ownTexture = true; // room/roomView.ts frees this material and its canvas texture when the farm world is swapped out (CP3)
+  const field = new THREE.Mesh(new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2), fieldMat);
   field.position.set(w / 2, 0, h / 2);
   field.receiveShadow = true;
   group.add(field);

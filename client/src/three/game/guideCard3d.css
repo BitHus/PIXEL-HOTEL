@@ -60,6 +60,9 @@
 #ui .g2.open .g2-more { display: flex; }
 #ui .g2-row { display: flex; gap: 6px; }
 #ui .g2-row .btn { min-height: 44px; min-width: 64px; }
+/* UI PASS item 2: Hint / Skip use the Lantern Dark ghost button like every other in-world button (slate outline, no tan tile). */
+#ui .g2.ui-panel .btn { background: none; border: 0; border-image: none; box-shadow: 0 0 0 1px var(--ui-lit); color: var(--ui-text); text-shadow: none; }
+#ui .g2.ui-panel .btn.primary { background: var(--ui-accent); box-shadow: inset 0 1px 0 #fee761, 0 0 0 1px var(--ui-line); color: var(--ui-line); }
 #ui .g2-row .btn[hidden], #ui .g2-hint[hidden] { display: none; }
 #ui .g2-skip.holding { box-shadow: inset 0 0 0 2px #feae34; }
 #ui .g2-hint { font-family: var(--font), sans-serif; font-size: 13px; line-height: 16px; opacity: 0.9; }

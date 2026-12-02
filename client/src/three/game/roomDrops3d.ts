@@ -7,6 +7,7 @@ import { popHeight, SHOP_TICK_MS, type GameAPI, type Rank, type RoomDrop, type R
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { U } from '../kit.ts';
+import { disposeOwn } from '../core/disposeTree.ts';
 import { dropModel } from '../mine/mineMobs3d.ts';
 
 /** The glow ring colour by rank (common has none); legendary cycles the rainbow in update(). */
@@ -63,7 +64,7 @@ export function setupRoomDrops3d(h: RoomDrops3dHooks) {
   let lastFull = -Infinity;
 
   const clear = (): void => {
-    for (const v of views.values()) group.remove(v.root);
+    for (const v of views.values()) disposeOwn(v.root);
     views.clear();
     drops = [];
   };
@@ -141,7 +142,7 @@ export function setupRoomDrops3d(h: RoomDrops3dHooks) {
         v.root.position.set(v.x + (me.x - v.x) * v.fly, 0.2 + Math.sin(v.fly * Math.PI) * 0.6 + v.fly * 0.8, v.z + (me.z - v.z) * v.fly);
         v.root.scale.setScalar(SCALE * Math.max(0.01, 1 - v.fly * 0.7));
         if (v.fly >= 1) {
-          group.remove(v.root);
+          disposeOwn(v.root);
           views.delete(id);
         }
       }

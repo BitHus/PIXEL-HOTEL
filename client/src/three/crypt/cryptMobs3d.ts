@@ -4,6 +4,7 @@
 // piles. Draws only: positions and states come from the run (shared/ rules).
 import * as THREE from 'three';
 import { DUNGEON_BLOCK, popHeight, windupProgressOf, type DungeonRun, type Enemy } from '@pixel-hotel/shared';
+import { disposeGeometry, disposeOwn } from '../core/disposeTree.ts';
 import { mat } from '../kit.ts';
 import { createMob, type Mob } from '../mobs/createMob.ts';
 import { BLOCKY_MOBS, livePose, MOB_DEATH_S, mobKindOf, type DyingMob } from '../mobs/wire.ts';
@@ -66,9 +67,15 @@ export class CryptMobs3d {
 
   clear(): void {
     for (const v of this.mobs.values()) this.group.remove(v.root);
-    for (const v of this.drops.values()) this.group.remove(v.root);
-    for (const g of this.gems.values()) this.group.remove(g);
-    for (const p of this.poofs) this.group.remove(p.mesh);
+    for (const v of this.drops.values()) {
+      disposeGeometry(v.root);
+      this.group.remove(v.root);
+    }
+    for (const g of this.gems.values()) {
+      disposeGeometry(g);
+      this.group.remove(g);
+    }
+    for (const p of this.poofs) disposeOwn(p.mesh);
     for (const v of this.mobs.values()) v.mob?.dispose();
     for (const d of this.dying) d.mob.dispose();
     this.dying.length = 0;
@@ -243,6 +250,7 @@ export class CryptMobs3d {
       v.root.position.set(v.x + (avatar.x - v.x) * v.fly, 0.2 + Math.sin(v.fly * Math.PI) * 0.6 + v.fly * 0.8, v.z + (avatar.z - v.z) * v.fly);
       v.root.scale.setScalar(Math.max(0.01, 1 - v.fly * 0.7));
       if (v.fly >= 1) {
+        disposeGeometry(v.root);
         this.group.remove(v.root);
         this.drops.delete(id);
       }
@@ -262,6 +270,7 @@ export class CryptMobs3d {
     }
     for (const [id, m] of this.gems) {
       if (gemsHere.has(id)) continue;
+      disposeGeometry(m);
       this.group.remove(m);
       this.gems.delete(id);
     }
@@ -280,7 +289,7 @@ export class CryptMobs3d {
       p.mesh.scale.setScalar(1 + p.age * 4);
       (p.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.7 - p.age * 2.4);
       if (p.age > 0.3) {
-        this.group.remove(p.mesh);
+        disposeOwn(p.mesh);
         this.poofs.splice(i, 1);
       }
     }

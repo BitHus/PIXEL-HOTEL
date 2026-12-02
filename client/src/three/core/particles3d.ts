@@ -1,4 +1,4 @@
-// ONE POOLED PARTICLE KIT (AF2, docs/RESEARCH-DEEP-ART.md): a fixed pool of small cubes drawn as ONE instanced mesh (one draw call, zero
+// ONE POOLED PARTICLE KIT (AF2, docs/RESEARCH-DEEP-ART.md): a fixed pool of small round puffs (low-poly spheres, RUN 3D-5 #9: cubes read as dice) drawn as ONE instanced mesh (one draw call, zero
 // when nothing lives), additive so a fade is a colour fade (no per-particle alpha). Used by steam (AF3), tap drips and foam (AF4) and
 // dust puffs on placing (AF5). No lights, no per-frame allocation (typed arrays, scratch objects). The maths is the pure ParticlePool:
 // time and rng are passed in, so it is testable without a renderer. Effects level: Full on PC, Light on phone (Settings > Effects).
@@ -16,7 +16,7 @@ export interface Spawn {
   life: number;
   /** Downward pull (units/s^2; negative rises). */
   gravity: number;
-  /** Cube edge at birth and at death (world units). */
+  /** Puff diameter at birth and at death (world units). */
   size0: number; size1: number;
   /** Colour 0..1 per channel (additive: this is the peak brightness). */
   r: number; g: number; b: number;
@@ -147,7 +147,7 @@ export class Particles3d {
 
   constructor(parent: THREE.Object3D, private readonly rng: () => number = Math.random) {
     const mat = new THREE.MeshBasicMaterial({ blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false });
-    this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat, PARTICLE_CAP);
+    this.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.5, 1), mat, PARTICLE_CAP);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.setColorAt(0, this.c.setRGB(0, 0, 0));
     this.mesh.frustumCulled = false;
@@ -156,6 +156,14 @@ export class Particles3d {
     this.mesh.visible = false;
     this.mesh.count = 0;
     parent.add(this.mesh);
+  }
+
+  /** CP3 (dispose the rest): frees the instanced mesh's geometry, material and instance buffers and takes it out of the scene. */
+  dispose(): void {
+    this.mesh.removeFromParent();
+    this.mesh.geometry.dispose();
+    (this.mesh.material as THREE.Material).dispose();
+    this.mesh.dispose();
   }
 
   setLevel(level: EffectsLevel): void {

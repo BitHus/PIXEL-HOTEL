@@ -1018,6 +1018,9 @@
   font-size: var(--fs-sm);
 }
 
+/* UI PASS item 4: a small button inside a panel row is a full 44 px touch row, level with the 44 px Settings rows. */
+.panel-frame.ui-panel .btn.small:not(.tab-btn):not(.panel-close):not(.sort-btn) { min-height: 44px; }
+
 /* Segmented controls and small buttons in panels are soft pills; primary actions are wider pills; lists stay flat lines. */
 .sort-btn,
 .panel-frame.ui-panel .btn.small:not(.tab-btn) {

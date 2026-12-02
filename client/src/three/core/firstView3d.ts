@@ -20,6 +20,8 @@ const ARRIVAL_FOLLOW_HOLD_MS = 600;
 const PHONE_MAX_SIDE_PX = 500;
 /** Zoom that makes the own avatar about 12% of the screen height (it was about 8% at the fitted 0.56); the camera stays locked on it. */
 const PHONE_ROOM_ZOOM = 1.05;
+/** The furniture types that make the tavern's first view: the bar, taps, register and stove. */
+const WORK_TYPES: ReadonlySet<string> = new Set(['bar', 'tap_stand', 'register', 'stove']);
 const isPhoneSize = (): boolean => Math.min(innerWidth, innerHeight) <= PHONE_MAX_SIDE_PX;
 
 export interface FirstView3d {
@@ -41,10 +43,22 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
   /** RUN 3D-1 #11: no follow until this time (ms, performance.now), so the outdoor arrival frame stays put. */
   let followHoldUntil = 0;
   /** VS 3: too far out on a phone = close in to PHONE_ROOM_ZOOM and centre on the avatar (the lock takes over from there). */
+  /** RUN 3D-5 #9 / TESTER 2 DEC #10: the phone first view centres the box of the avatar and the tavern's working pieces (bar, taps, register, stove), so they are seen together, not the avatar alone. */
+  const workCentre = (): { x: number; z: number } => {
+    let x0 = me.pos.x / U, x1 = x0, z0 = me.pos.y / U, z1 = z0;
+    for (const i of view.items) {
+      if (!WORK_TYPES.has(i.typeId) && !i.typeId.startsWith('bar_')) continue;
+      const c = view.centreOf(i.uid);
+      if (!c) continue;
+      x0 = Math.min(x0, c.x / U); x1 = Math.max(x1, c.x / U);
+      z0 = Math.min(z0, c.y / U); z1 = Math.max(z1, c.y / U);
+    }
+    return { x: (x0 + x1) / 2, z: (z0 + z1) / 2 };
+  };
   const phoneZoom = (): void => {
     if (!isPhoneSize() || rig.camera.zoom >= PHONE_ROOM_ZOOM) return;
     rig.zoomBy(PHONE_ROOM_ZOOM / rig.camera.zoom);
-    rig.jumpTo(focus ?? { x: me.pos.x / U, z: me.pos.y / U });
+    rig.jumpTo(focus ?? workCentre());
   };
   const frameRoom = (): void => {
     const pts = view.items.flatMap((i) => {
