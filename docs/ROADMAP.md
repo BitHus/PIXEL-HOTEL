@@ -13,6 +13,7 @@ New research: file it HERE (merge into an existing line when it is the same idea
 4. MONEY RULES (ECON-1, Q87): gems = everyday money, shown as "coins"; gold = rare trade money, hidden until the server owns items; real money never buys gems or packs; no gambling, streaks, expiry or paid chance (CLAUDE.md 13); all items tradeable once the server owns them.
 0. FREE TO CHANGE (owner 2 Dec): anything from all five games may be built and existing elements may be replaced or changed freely (original art/names, money + safety rules, tavern focus and safe saves still hold).
 5. SCOPE RULE (Q86): three things deep first (the tavern, your land, showing off); everything else is a pool; at most 3 NEW systems a month (the manager counts).
+6. CASTLE SQUARE (L3, 3 Dec): buying moves to market stalls with NPC sellers on a castle square (the hub; the Grand Hotel stands on it); the in-menu Shop keeps only packs (+ gold rows later). Spec docs/PLAN-CASTLE-SQUARE.md, lines CS1-CS8.
 
 ## TOP PRIORITY (owner 2 Dec, audit docs/AUDIT-2DEC.md): ART QUALITY + HUD CUT
 A. 3D FURNITURE + ITEM ART REDO (owner: 'very important', above features): audit sheet, art spec, worst ~20 pieces first, before/after sheets (artist fable, docs/art-sheets/furniture-r1.png). Then the rest.
@@ -145,6 +146,18 @@ Existing lines this wave leans on stay where they are (not repeated here): W5 fa
 - [ ] WG13 = W-P + W5 + W14 PROMOTE: the world is the default, farm and lakeside move in, Travel + gate; CLAUDE.md 5 / 10b / 10d rewrite. M. shared+three. SAVE 54, 55 + lakeside. Q109, WG-Q3.
 - [ ] WG14 LATER POOL: terrace seats on the land (WG-I10), pier + lake light (WG-I11), wanderers' camp (WG-I12), seasons (WG-I8), coach card (WG-I13), rain barrel (WG-I14), tavern-in-world embed trial (option B). L each. Q per item.
 - Owner questions WG-Q1..Q5 (recommended YES each): claim + wilds on a 128 world; tavern stays a room with a seamless door; lakeside + farm move into the world; no coins from trees / water / ponds (items, appeal, renown only); regions by seed, old lands kept in the middle. Text: PLAN-WORLD-GAMEPLAY 10.
+
+## CASTLE SQUARE CS (owner L3, 3 Dec: a castle square with market stalls run by NPC sellers; the Shop keeps only packs; spec docs/PLAN-CASTLE-SQUARE.md; ONE new system that REPLACES the catalog list; no SAVE bump in CS1-CS5; flags CASTLE_SQUARE_ENABLED + SHOP_PACKS_ONLY default OFF until the owner has seen it)
+Leans on (not repeated): H1 Travel map, H2 Grand Hotel lobby, EC8 seeds pack price brake, EC9 player stalls, 3.11 festival frame, 3.33 peddler, EC5/EC6 gold rows.
+- [ ] CS1 THE SQUARE + 2 STALLS: fixed data room (shared/data/square.json, 22 x 14 cells), castle backdrop, well, south arch, Travel pin; The Seed Barrow (seeds) + Plank & Peg (carpenter) with sellers and the stall panel; 6 covered stalls; shared/src/square.ts stallOfItem / stallStock + tests; GameAPI getSquare; catalog untouched; budget 120 draw calls / 90k tris. M. shared+three+art. Q no.
+- [ ] CS2 SQUARE LIFE + HOTEL DOOR: seller lines (squareLines.json; craving / tap-low / renown aware, banned-word test), 4-6 browsing townsfolk, weekly front table with next week shown, notice board, Grand Hotel front door on the square. S-M. shared+three. Q CQ2, CQ3.
+- [ ] CS3 THE OTHER STOCK STALLS: cooper (working tavern pieces), block mason (blocks + styles), weaver (hats), smith (Forge panel + potion / key shelf), Parcel Counter (packs, odds on the card); every inCatalog thing in exactly one stall (test). M. shared+three+art. Q no.
+- [ ] CS4 SHOP SHRINK: Shop = Packs + Find it (which stall sells X); guide first-buy step via the square; Build list link (+ re-order, CQ1); buyAtStall wrapper for P5; default ON only after a tester pass + the owner's 10 minutes. S-M. shared+three. Q CQ1, CQ5.
+- [ ] CS5 THE ODD SHELF: weekly shelf of 6 from other stalls (spotlight only, normal prices), hosts the peddler (3.33) + the claw cabinet. S. shared+three. Q117.
+- [ ] CS6 PRICE LINE on the Basic Seeds Pack card + the seed seller's line (display; moving numbers arrive with EC8). S. shared+three. Q no.
+- [ ] CS7 SQUARE EVENTS: festival dressing hooks + Midwinter Lights look on the square (with 3.11). M. three+art. Q41.
+- [ ] CS8 LATER: TRADERS' ROW = player stalls on the square (= EC9, after EC1 + EC7). L. server+shared+three. Q no.
+- Owner questions CQ1..CQ5 (advice: yes / yes / yes / later / yes): re-order from Build mode; small fixed square with the hotel door; weekly spotlight only, everything always for sale; new plain goods at stalls later via simulate; shrink default after tester + owner. Text: PLAN-CASTLE-SQUARE 6.
 
 ## WAVE C: COMBO PICKS (PLAN-WAVE-C specs + original content; decisions 79-83; showing off = the 3rd "deep" thing)
 - [x] C1 LANTERN GLASS inspect (GT wrench): shared/src/inspect.ts + three/tavern/lanternGlass3d.ts (NEWS 2 Dec; not seen in a browser). S. shared+three. Q no. HUD button removed by owner 2 Dec, code kept behind a flag (LANTERN_GLASS_ENABLED=false).
