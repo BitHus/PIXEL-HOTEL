@@ -19,7 +19,10 @@
     "lint": "biome lint",
     "check": "npm test && npm run typecheck && npm run build",
     "simulate:dungeon": "tsx tools/simulate-dungeon.ts",
-    "server": "npm run start -w server"
+    "server": "npm run start -w server",
+    "verify:snapshot": "node tools/verify-snapshot.mjs",
+    "shots": "node tools/shots/run.mjs",
+    "icon-sheet": "node tools/icon-sheet.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",
@@ -33,8 +36,8 @@
     "pngjs": "^7.0.0",
     "sharp": "^0.35.5",
     "stats.js": "^0.17.0",
-    "tsx": "^4.19.2",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   }
 }
