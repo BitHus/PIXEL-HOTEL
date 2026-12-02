@@ -1,0 +1,29 @@
+{
+  "letters": [
+    {
+      "id": "2026-12-03",
+      "title": "A fresh coat of paint",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "The screen is calmer now: a little compass, fewer buttons, and the chat tucks away in a small bar you pull down.",
+        "Over a hundred pieces of furniture were rebuilt chunkier and friendlier, and the drinks and dishes have new little pictures.",
+        "Break a block or pick a crop and the loot pops out onto the ground, ready to scoop up.",
+        "Out in your realm, trees now sway, can be chopped down and grow back, and water finally flows where you pour it."
+      ],
+      "ps": "P.S. Quill ate half of the last letter. Please do not feed him ink."
+    },
+    {
+      "id": "2026-12-01",
+      "title": "Tonight the bell rings",
+      "seal": "star",
+      "doodle": "star",
+      "lines": [
+        "Ring the bell on your bar for a tavern night: twice as many guests, six lively minutes.",
+        "A commission board now hangs by your door, and the guests crave something new every week.",
+        "Your coins now pay for everyday things, and gold is saved for rare trades."
+      ],
+      "ps": "P.S. The claw machine is not rigged. It is just very, very wiggly."
+    }
+  ]
+}
