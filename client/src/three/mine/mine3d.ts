@@ -7,7 +7,7 @@
 // and turn. The exit choice and the result use the 2D run screens. No rule here: the run is only drawn and fed inputs.
 import * as THREE from 'three';
 import {
-  ATTACK_AUTO_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_CAVES_ENABLED, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, liftDepths, runLadderHint, steerCellChange,
+  ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_CAVES_ENABLED, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, liftDepths, runLadderHint, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type RunResult, type RunUpdate,
   PICKAXE_COOLDOWN_MS,
 } from '@pixel-hotel/shared';
@@ -23,6 +23,7 @@ import { createCameraRig } from '../core/cameraRig.ts';
 import type { Screen } from '../core/input.ts';
 import { NO_STICK, STICK_STEER_REACH, stickScreenPoint, type StickVec } from '../core/moveMode.ts';
 import { createRunSteer } from '../core/runSteer.ts';
+import { runTapRoute } from '../core/thumbs.ts';
 import type { Stage } from '../core/stage.ts';
 import { hex } from '../kit.ts';
 import { RIM_COOL, RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
@@ -81,6 +82,10 @@ export interface Mine3dHooks {
   block?(kind: 'hit' | 'break', id: string, progress: number): void;
   /** CONTROLS BY PLACE: the big action button digs the block ahead when no enemy is in reach. */
   placeControls?(): boolean;
+  /** TWO THUMBS (?controls=thumbs): the scheme is on for this press (a finger): floor = ping, far block / enemy = red ping + Too far, never a walk. */
+  thumbs?(): boolean;
+  /** TWO THUMBS: the cell ping (core/tapPing3d.ts); far = red with a shake. */
+  ping?(at: Screen, far: boolean): void;
   /** The visit started (the mine music). */
   entered?(): void;
   /** The visit ended (banked or carried out): the caller refreshes the bag and the room HUD. */
@@ -207,6 +212,22 @@ export function setupMine3d(h: Mine3dHooks) {
     return p ? { x: p.x * U, y: p.z * U } : null;
   };
   /** The diggable block under a screen point: the drawn block hit, else the cell under the floor point (a wall cut low). */
+  /** TWO THUMBS: a block (cell) is within the rule's dig reach of the avatar now (DIG_REACH_PX to its middle). */
+  const blockInReach = (r: DungeonRun, cell: number): boolean => {
+    const cx = ((cell % r.map.cols) + 0.5) * DUNGEON_BLOCK;
+    const cy = (Math.floor(cell / r.map.cols) + 0.5) * DUNGEON_BLOCK;
+    return Math.hypot(cx - r.player.x, cy - r.player.y) <= DIG_REACH_PX;
+  };
+  let tooFarAt = -Infinity;
+  /** TWO THUMBS: a red ping, and 'Too far' at most every NO_REACH_TOAST_MS. */
+  const tooFar = (at: Screen): void => {
+    h.ping?.(at, true);
+    const now = performance.now();
+    if (now - tooFarAt > NO_REACH_TOAST_MS) {
+      tooFarAt = now;
+      toast('Too far');
+    }
+  };
   const blockUnder = (s: Screen): number | null => {
     if (!run) return null;
     const hit = map.pick(rayAt(s));
@@ -560,19 +581,39 @@ export function setupMine3d(h: Mine3dHooks) {
       const r = run;
       if (!r || halted || r.status !== 'active') return true;
       steerKey = null;
+      const thumbs = h.thumbs?.() ?? false;
       const enemy = mobs.enemyAt(r, (v) => rig.toScreen(v), at, ENEMY_TAP_PX, fog.lit);
       if (enemy) {
         digWant = null;
+        if (thumbs) {
+          // TWO THUMBS: an enemy in reach is hit AT THE PRESS; farther = a red ping (never a walk).
+          press = null;
+          const near = Math.hypot(enemy.x - r.player.x, enemy.y - r.player.y) <= ATTACK_AUTO_REACH;
+          if (runTapRoute('enemy', near, stickAim !== null) === 'act') input({ t: 'click_enemy', id: enemy.id });
+          else tooFar(at);
+          return true;
+        }
         press = { kind: 'enemy', cell: null, enemy: enemy.id, at, aimAt: at, via: null };
         return true;
       }
       const cell = blockUnder(at);
+      if (cell !== null && thumbs && runTapRoute('block', blockInReach(r, cell), stickAim !== null) === 'far') {
+        press = null;
+        tooFar(at);
+        return true;
+      }
       if (cell !== null) {
         press = { kind: 'dig', cell, enemy: null, at, aimAt: at, via: null };
         sendDig(cell); // a press hits at once
         return true;
       }
       digWant = null;
+      // TWO THUMBS: empty floor never walks on a finger: a small ping only.
+      if (thumbs) {
+        press = null;
+        h.ping?.(at, false);
+        return true;
+      }
       press = { kind: 'walk', cell: null, enemy: null, at, aimAt: at, via: null };
       steer(at);
       return true;
@@ -585,6 +626,8 @@ export function setupMine3d(h: Mine3dHooks) {
         if (Math.hypot(at.x - press.aimAt.x, at.y - press.aimAt.y) < HOLD_REAIM_PX) return;
         press.aimAt = at;
         const cell = blockUnder(at);
+        // TWO THUMBS: sliding re-aims only at a block in reach (a far block never makes the avatar walk).
+        if (cell !== null && run && h.thumbs?.() && !blockInReach(run, cell)) return;
         if (cell !== null && cell !== press.cell) {
           press.cell = cell;
           press.via = null;

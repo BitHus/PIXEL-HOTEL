@@ -9,5 +9,8 @@ describe('guide walk text', () => {
     expect(walkLine('punch', 'joystick', 'Hold to punch')).toBe('Hold to punch');
     expect(walkHint('walk', 'tap', 'h')).toBe('h');
     expect(walkHint('walk', 'joystick', 'h')).not.toBe('h');
+    expect(walkHint('walk', 'both', 'h')).toContain('on the left');
+    expect(walkHint('walk', 'both', 'h', 'right')).toContain('on the right');
+    expect(walkHint('walk', 'joystick', 'h', 'right')).toContain('right side');
   });
 });

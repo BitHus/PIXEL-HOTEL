@@ -30,6 +30,8 @@ import { attachInput, type Screen } from './input.ts';
 import { controlsStyle, defaultMode, type MoveMode, placeMode, tapWalkOn, runStickOn } from './moveMode.ts';
 import { createStick3d } from './stick3d.ts';
 import { secondFingerOnClaim } from './gestures.ts';
+import { type ThumbCtx, type ThumbPlace, zoneOf } from './thumbs.ts';
+import { PALM_PX } from './thumbsConfig.ts';
 
 /** The move settings: 'Move with' (null = auto) and CONTROLS BY PLACE (trial, NOTES CONTROLS BY PLACE: the Settings row or ?controls=place). */
 export interface MoveModes3d {
@@ -42,17 +44,61 @@ export interface MoveModes3d {
   controls(): ReturnType<typeof controlsStyle>;
   /** The active mode: the place (a run or a room) and the controls style decide, else the chosen (or auto) mode. */
   moveMode(): MoveMode;
+  /** TWO THUMBS (?controls=thumbs): Settings 'Left-handed' (the stick on the right). */
+  leftHand: boolean;
+  /** TWO THUMBS: the scheme is on for the pointer now (style thumbs, not Tap only, the last press was a finger or a pen; a mouse never). */
+  thumbs(): boolean;
+  /** TWO THUMBS: the screen context of core/thumbs.ts zoneOf (size, hand, safe area, top bar) for this place. */
+  thumbCtx(place: ThumbPlace): ThumbCtx;
 }
 
-export function createMoveModes3d(storage: SaveStorage, inRun: () => boolean): MoveModes3d {
+/** The safe-area insets (CSS px): one hidden probe padded by env(safe-area-inset-*), read when asked (0 on a plain screen). */
+let saProbe: HTMLDivElement | null = null;
+function safeInsets(): ThumbCtx['safe'] {
+  if (!saProbe) {
+    saProbe = document.createElement('div');
+    saProbe.setAttribute('aria-hidden', 'true');
+    saProbe.style.cssText =
+      'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)';
+    document.body.append(saProbe);
+  }
+  const cs = getComputedStyle(saProbe);
+  const px = (v: string): number => Number.parseFloat(v) || 0;
+  return { top: px(cs.paddingTop), right: px(cs.paddingRight), bottom: px(cs.paddingBottom), left: px(cs.paddingLeft) };
+}
+
+export function createMoveModes3d(storage: SaveStorage, inRun: () => boolean, inRealm: () => boolean = () => false): MoveModes3d {
   const touchFirst = matchMedia('(pointer: coarse)').matches;
   const prefs = loadPrefs(storage);
+  /** The pointer type of the last press anywhere (the capture runs before the canvas and the stick see it). */
+  let touchNow = touchFirst;
+  addEventListener('pointerdown', (e) => (touchNow = e.pointerType !== 'mouse'), { capture: true });
   const m: MoveModes3d = {
     chosen: prefs.moveWith,
     controlsChosen: prefs.controls,
     controlsFlag: new URLSearchParams(location.search).get('controls'),
+    leftHand: prefs.leftHand,
     controls: () => controlsStyle(m.controlsChosen, m.controlsFlag),
-    moveMode: () => placeMode(inRun() ? 'run' : 'room', m.controls(), m.chosen ?? defaultMode(touchFirst, innerWidth, innerHeight)),
+    moveMode: () => {
+      const style = m.controls();
+      // TWO THUMBS: the realm is a run for the scheme (the stick moves, a floor tap never walks on touch).
+      const run = inRun() || (style === 'thumbs' && inRealm());
+      return placeMode(run ? 'run' : 'room', style, m.chosen ?? defaultMode(touchFirst, innerWidth, innerHeight), touchNow);
+    },
+    thumbs: () => m.controls() === 'thumbs' && m.chosen !== 'tap' && touchNow,
+    thumbCtx: (place) => {
+      const safe = safeInsets();
+      return {
+        w: innerWidth,
+        h: innerHeight,
+        hand: m.leftHand ? 'left' : 'right',
+        style: m.chosen === 'tap' ? 'tap' : 'thumbs',
+        place,
+        safe,
+        // Fingers over the top bar belong to the HUD (a hidden bar measures 0: the safe area only).
+        topBar: Math.max(safe.top, document.querySelector<HTMLElement>('.hud3d-top')?.getBoundingClientRect().bottom ?? 0),
+      };
+    },
   };
   return m;
 }
@@ -107,6 +153,8 @@ export interface InputRouter3dHooks {
   pour: { claims(at: Screen): boolean; down(at: Screen): void; up(): void };
   /** C1 Lantern Glass: while on, a tap shows an info card and a press never punches or walks. */
   glass?: { on(): boolean; tap(at: Screen): boolean };
+  /** TWO THUMBS: the first-time stick hint (core/stickHint3d.ts) counts the stick's use. */
+  hint?: { engaged(): void; pushed(ms: number): void };
 }
 
 export function setupInputRouter3d(h: InputRouter3dHooks) {
@@ -116,6 +164,11 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
   const freeToMove = (): boolean => !h.mineOrCrypt() && !realm.active && panels.open === null && !menu.isOpen && !build.busy && !paint.active && !inventory.drawer.isOpen;
   /** Q8: in a run the stick always works (no panel or menu open); By place feeds it to the run's stick(), Same to its Q8 steerer. */
   const stickMayTake = (): boolean => (h.mineOrCrypt() ? panels.open === null && !menu.isOpen : freeToMove());
+  // TWO THUMBS (?controls=thumbs, docs/PLAN-PHONE-CONTROLS-RUNS.md T2): the place of the scheme, its screen context while it is on for
+  // this pointer, and fishing (a line is out: the stick is OFF and every finger is the reel).
+  const fishingNow = (): boolean => (view.room.kind === 'lakeside' && lake.fishing) || lake.pond.fishing;
+  const thumbPlace = (): ThumbPlace => (fishingNow() ? 'fishing' : realm.active ? 'realm' : h.mineOrCrypt() ? 'run' : 'room');
+  const thumbsNow = (): ThumbCtx | null => (modes.thumbs() ? modes.thumbCtx(thumbPlace()) : null);
   let holdCell = '';
   // O18 NEVER STUCK ON A SEAT: seated or lying, a tap on your own figure stands up (GameAPI.walk to where you are: the rule picks the
   // nearest cell the door reaches, never a shut pocket), and in Joystick mode a floor tap stands up too instead of only the ring.
@@ -149,7 +202,9 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     // A run's own press handles taps; the stick must still be on there (Q8), so the run counts as Both (Same) or Joystick (By place).
     mode: () => (h.mineOrCrypt() && !runStickOn(modes.controls()) ? 'both' : moveMode()),
     // In the realm the stick moves the realm avatar (realm/realmInput3d.ts reads stick.vec).
-    allowed: () => stickMayTake() || (realm.active && panels.open === null && !menu.isOpen),
+    allowed: () => (stickMayTake() || (realm.active && panels.open === null && !menu.isOpen)) && !(modes.thumbs() && fishingNow()),
+    thumbs: thumbsNow,
+    ...(h.hint ? { engaged: () => h.hint?.engaged(), pushed: (ms: number) => h.hint?.pushed(ms) } : {}),
     tapWalk: (at) => {
       if (realm.active) return realm.tapWalk(at);
       if (h.mineOrCrypt()) return;
@@ -234,7 +289,14 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     // REVIEW M4: two thumbs that land together twist / pinch: the stick lets go of the first one (nobody walks).
     disown: () => stick.release(),
     // REVIEW M5: a second finger never places a dragged piece at the half-way cell, nor ends a held pour (gestures.ts).
-    keepsClaim: () => !h.runOn() && secondFingerOnClaim(owner) === 'keep',
+    // TWO THUMBS fishing: the reel keeps its press (no pinch while a line is out; the other finger does nothing).
+    keepsClaim: () => (modes.thumbs() && fishingNow()) || (!h.runOn() && secondFingerOnClaim(owner) === 'keep'),
+    // TWO THUMBS: a palm is ignored; fingers from the move and the act zone never join a pinch / twist (move + act at once).
+    ignore: (e) => modes.thumbs() && e.pointerType !== 'mouse' && (e.width ?? 0) > PALM_PX,
+    sameSide: (a, b) => {
+      const ctx = thumbsNow();
+      return !ctx || zoneOf(a.x, a.y, ctx) === zoneOf(b.x, b.y, ctx);
+    },
     tap: (roomTap = (at) => {
       // A tap on the room with a panel open only closes the panel.
       if (panels.open !== null) return panels.close();

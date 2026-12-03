@@ -9,9 +9,12 @@ import { TAP_MOVE_PX } from './mouseFeel.ts';
  */
 export const TWIST_JOIN_MS = 180;
 
-/** True when a second finger turns the first one (age ms since it went down, moved px since then) into half of a pinch / twist. */
-export function joinsTwist(ageMs: number, movedPx: number): boolean {
-  return ageMs <= TWIST_JOIN_MS && movedPx < TAP_MOVE_PX;
+/**
+ * True when a second finger turns the first one (age ms since it went down, moved px since then) into half of a pinch / twist.
+ * TWO THUMBS (docs/PLAN-PHONE-CONTROLS-RUNS.md): sameZone false = the fingers landed in different zones (move + act): they never join.
+ */
+export function joinsTwist(ageMs: number, movedPx: number, sameZone = true): boolean {
+  return sameZone && ageMs <= TWIST_JOIN_MS && movedPx < TAP_MOVE_PX;
 }
 
 /**
@@ -20,7 +23,9 @@ export function joinsTwist(ageMs: number, movedPx: number): boolean {
  * guests): in the ROOMS it is a normal room tap too (serve, use, sit; empty floor walks only with Tap or Both, the room tap's own rule).
  * In the realm it walks to the floor there only when tap-walking is on (Tap or Both); with Joystick it does nothing.
  */
-export function stickTapRoute(place: 'run' | 'realm' | 'room', tapWalk: boolean): 'act' | 'walk' | 'none' {
+export function stickTapRoute(place: 'run' | 'realm' | 'room', tapWalk: boolean, thumbs = false): 'act' | 'thing' | 'walk' | 'none' {
+  // TWO THUMBS: in a run or the realm the stick thumb's quick tap acts on a THING only (the run's own press: empty floor = a ping).
+  if (thumbs && place !== 'room') return 'thing';
   if (place === 'run' || place === 'room') return 'act';
   return tapWalk ? 'walk' : 'none';
 }

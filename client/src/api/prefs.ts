@@ -41,7 +41,13 @@ export interface Prefs {
   /** 3D STICK IN ROOMS: Settings 'Move with'; null = not chosen (Both everywhere since AUDIT 2 DEC: defaultMode). */
   moveWith: 'joystick' | 'tap' | 'both' | null;
   /** CONTROLS BY PLACE (trial): Settings 'Controls: By place / Same everywhere'; null = not chosen (Same everywhere; ?controls=place overrides). */
-  controls: 'same' | 'place' | null;
+  controls: 'same' | 'place' | 'thumbs' | null;
+  /** TWO THUMBS (?controls=thumbs): Settings 'Left-handed' = the stick on the right, the action buttons on the left (body.hand-left). */
+  leftHand: boolean;
+  /** TWO THUMBS: the first-time chevron hint is done (the stick was dragged 2 s in total, or 3 run entries showed it). */
+  stickHintDone: boolean;
+  /** TWO THUMBS: how many run entries showed the chevron hint (at most 3). */
+  stickHintRuns: number;
   /** MUG TOWER: the best tower height (mugs) on this device; score only, 0 = none yet. */
   mugTowerBest: number;
   /** BARREL BOWLING: the best total (3 frames) on this device; score only, 0 = none yet. */
@@ -59,7 +65,7 @@ export interface Prefs {
 /** The old device key of 'Find effects' (before it moved into prefs); read once as a fallback, then removed. */
 export const LEGACY_FIND_EFFECTS_KEY = 'pb_find_effects';
 
-export const DEFAULT_PREFS: Prefs = { sound: true, volume: SOUND_DEFAULT_VOLUME, musicVolume: MUSIC_DEFAULT_VOLUME, ambienceVolume: AMBIENCE_DEFAULT_VOLUME, lighting: true, cellGrid: true, popups: true, nameTags: true, doorHintSeen: false, reduceEffects: false, hintsSeen: [], bigTaps: null, reduceShake: null, findEffects: true, pickup: 'all', moveWith: null, controls: null, mugTowerBest: 0, barrelBowlingBest: 0, quickBreak: false, sweep: true, cameraSnap: false, nameplates: NAMEPLATE_DEFAULT_MODE };
+export const DEFAULT_PREFS: Prefs = { sound: true, volume: SOUND_DEFAULT_VOLUME, musicVolume: MUSIC_DEFAULT_VOLUME, ambienceVolume: AMBIENCE_DEFAULT_VOLUME, lighting: true, cellGrid: true, popups: true, nameTags: true, doorHintSeen: false, reduceEffects: false, hintsSeen: [], bigTaps: null, reduceShake: null, findEffects: true, pickup: 'all', moveWith: null, controls: null, leftHand: false, stickHintDone: false, stickHintRuns: 0, mugTowerBest: 0, barrelBowlingBest: 0, quickBreak: false, sweep: true, cameraSnap: false, nameplates: NAMEPLATE_DEFAULT_MODE };
 
 /** J4: the effective Reduce shake: the player's choice, else on when the device asks for reduced motion. */
 export function reduceShakeOn(pref: boolean | null, reducedMotion: boolean = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches): boolean {
@@ -94,7 +100,10 @@ export function parsePrefs(text: string | null): Prefs {
     pickup: o.pickup === 'rare' ? 'rare' : 'all',
     mugTowerBest: typeof o.mugTowerBest === 'number' && Number.isFinite(o.mugTowerBest) ? Math.max(0, Math.min(999, Math.floor(o.mugTowerBest))) : 0,
     barrelBowlingBest: typeof o.barrelBowlingBest === 'number' && Number.isFinite(o.barrelBowlingBest) ? Math.max(0, Math.min(999, Math.floor(o.barrelBowlingBest))) : 0,
-    controls: o.controls === 'same' || o.controls === 'place' ? o.controls : null,
+    controls: o.controls === 'same' || o.controls === 'place' || o.controls === 'thumbs' ? o.controls : null,
+    leftHand: o.leftHand === true,
+    stickHintDone: o.stickHintDone === true,
+    stickHintRuns: typeof o.stickHintRuns === 'number' && Number.isFinite(o.stickHintRuns) ? Math.max(0, Math.min(3, Math.floor(o.stickHintRuns))) : 0,
     quickBreak: o.quickBreak === true,
     sweep: o.sweep !== false,
     cameraSnap: o.cameraSnap === true,

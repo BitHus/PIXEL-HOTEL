@@ -8,7 +8,7 @@
 // rolls (toward the steering finger, else the rule's choice) with a squash; 'dodged!' floats when the roll's safe window saved you. The exit choice, Resume and the result (death) use the 2D run screens. No rule here.
 import * as THREE from 'three';
 import {
-  CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_KEY_COST, DUNGEON_LIGHT_PX, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, bonusesOf, lunchBoxMaxOf, steerCellChange,
+  ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_KEY_COST, DUNGEON_LIGHT_PX, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, bonusesOf, lunchBoxMaxOf, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type FoodId, type GameAPI, type RunResult, type RunUpdate,
 } from '@pixel-hotel/shared';
 import { FogMemory } from '../../dungeon/fog.ts';
@@ -20,6 +20,7 @@ import type { Toast } from '../../ui/toast.ts';
 import { createCameraRig } from '../core/cameraRig.ts';
 import type { Screen } from '../core/input.ts';
 import { NO_STICK, STICK_STEER_REACH, stickScreenPoint, type StickVec } from '../core/moveMode.ts';
+import { runTapRoute } from '../core/thumbs.ts';
 import { createRunSteer } from '../core/runSteer.ts';
 import type { Stage } from '../core/stage.ts';
 import { hex } from '../kit.ts';
@@ -69,6 +70,10 @@ export interface Crypt3dHooks {
   stick?(): StickVec;
   /** Q8: the stick and keys may steer now (no panel or menu open). */
   steerOk?(): boolean;
+  /** TWO THUMBS (?controls=thumbs): the scheme is on for this press (a finger): floor = ping, far enemy = red ping, never a walk. */
+  thumbs?(): boolean;
+  /** TWO THUMBS: the cell ping (core/tapPing3d.ts); far = red with a shake. */
+  ping?(at: Screen, far: boolean): void;
   /** The result screen's button text ("Back to the tavern"). */
   backTo(): string;
   sfx?(name: CryptSfx): void;
@@ -182,6 +187,15 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     return p ? { dx: p.x - disp.x, dy: p.y - disp.y } : {};
   };
   const avatarAt = (y: number) => () => screenOf(new THREE.Vector3(disp.x / U, y, disp.y / U));
+
+  /** TWO THUMBS: an enemy within ATTACK_AUTO_REACH is hit AT THE PRESS (the rule steps in); farther = a red ping, never a walk. */
+  function thumbEnemy(r: DungeonRun, enemy: { id: number; x: number; y: number }, at: Screen): true {
+    press = null;
+    const route = runTapRoute('enemy', Math.hypot(enemy.x - r.player.x, enemy.y - r.player.y) <= ATTACK_AUTO_REACH, stickAim !== null);
+    if (route === 'act') input({ t: 'click_enemy', id: enemy.id });
+    else h.ping?.(at, true);
+    return true;
+  }
 
   function input(i: DungeonInput): void {
     if (!run || halted) return;
@@ -479,14 +493,28 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       const r = run;
       if (!r || halted || r.status !== 'active') return true;
       steerKey = null;
+      const thumbs = h.thumbs?.() ?? false;
       const enemy = mobs.enemyAt(r, screenOf, at, ENEMY_TAP_PX);
       if (enemy) {
+        if (thumbs) return thumbEnemy(r, enemy, at);
         press = { kind: 'enemy', id: enemy.id, at };
         return true;
       }
       const chest = chestUnder(r, at);
       if (chest !== null) {
+        // TWO THUMBS: a chest walks there and opens (walk-and-use) only while the stick is idle; a stick push cancels it (stick()).
+        if (thumbs && stickAim !== null) {
+          press = null;
+          h.ping?.(at, true);
+          return true;
+        }
         press = { kind: 'chest', id: chest, at };
+        return true;
+      }
+      // TWO THUMBS: empty floor never walks on a finger: a small ping only.
+      if (thumbs) {
+        press = null;
+        h.ping?.(at, false);
         return true;
       }
       press = { kind: 'walk', id: null, at };

@@ -1,0 +1,173 @@
+/* TWO THUMBS HUD (core/stickHint3d.ts, docs/PLAN-PHONE-CONTROLS-RUNS.md T5; only with ?controls=thumbs on a touch screen = body.thumbs-on).
+   Right-thumb cluster at 360x780 (centres from right / bottom): ACTION 68 px (50 / 114), DODGE 52 px (126 / 96), POTION 48 px (40 / 200),
+   FOOD 48 px (40 / 256); LEAVE / Rope up 44 px top right under the Menu disc. body.hand-left mirrors it (the stick goes right).
+   The hint: 4 chevrons in a cross (44 px, centre dot 6 px, cream 38 %), no circle, no dashes, no fill (HUD OWNER RULES: no stick ring). */
+
+/* ---------- the right-thumb cluster ---------- */
+body.thumbs-on #ui .fb3d {
+  inset: 0;
+  right: 0;
+  bottom: 0;
+  display: block;
+}
+body.thumbs-on #ui .fb3d[hidden] {
+  display: none;
+}
+body.thumbs-on #ui .fb3d-btn {
+  position: absolute;
+  margin: 0;
+}
+body.thumbs-on #ui .fb3d-attack {
+  width: 68px;
+  height: 68px;
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(80px + env(safe-area-inset-bottom));
+}
+body.thumbs-on #ui .fb3d-dodge {
+  right: calc(100px + env(safe-area-inset-right));
+  bottom: calc(70px + env(safe-area-inset-bottom));
+}
+body.thumbs-on #ui .hud3d-col.run3d-corner {
+  inset: 0;
+  top: 0;
+  bottom: 0;
+  width: auto;
+  pointer-events: none;
+}
+body.thumbs-on #ui .run3d-corner > * {
+  position: absolute;
+  pointer-events: auto;
+}
+body.thumbs-on #ui .run3d-corner .icon-btn {
+  position: absolute;
+  width: 48px;
+  height: 48px;
+}
+body.thumbs-on #ui .run3d-corner .potion-btn {
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(176px + env(safe-area-inset-bottom));
+}
+body.thumbs-on #ui .run3d-corner .food-btn {
+  bottom: calc(232px + env(safe-area-inset-bottom));
+}
+body.thumbs-on #ui .run3d-corner .run-leave {
+  width: 44px;
+  height: 44px;
+  right: calc(10px + env(safe-area-inset-right));
+  top: calc(var(--hud3d-top-h, 52px) + 4px + env(safe-area-inset-top));
+  bottom: auto;
+}
+
+/* ---------- left-handed: the cluster goes left (the stick zone is mirrored in core/thumbs.ts zoneOf) ---------- */
+body.thumbs-on.hand-left #ui .fb3d-attack {
+  right: auto;
+  left: calc(16px + env(safe-area-inset-left));
+}
+body.thumbs-on.hand-left #ui .fb3d-dodge {
+  right: auto;
+  left: calc(100px + env(safe-area-inset-left));
+}
+body.thumbs-on.hand-left #ui .run3d-corner .potion-btn {
+  right: auto;
+  left: calc(16px + env(safe-area-inset-left));
+}
+
+/* ---------- the first-time hint ---------- */
+#ui .th3d-hint {
+  position: absolute;
+  left: calc(76px - 22px + env(safe-area-inset-left));
+  bottom: calc(var(--bottom-clear, 64px) + 96px);
+  width: 44px;
+  height: 44px;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0.38;
+  transition: opacity 0.4s ease-out;
+}
+body.hand-left #ui .th3d-hint {
+  left: auto;
+  right: calc(76px - 22px + env(safe-area-inset-right));
+}
+#ui .th3d-hint[hidden],
+#ui .th3d-line[hidden],
+body:not(.thumbs-on) #ui .th3d-hint,
+body:not(.thumbs-on) #ui .th3d-line {
+  display: none;
+}
+#ui .th3d-hint.gone {
+  opacity: 0;
+}
+#ui .th3d-hint > i {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  border: solid #ead4aa;
+  border-width: 3px 3px 0 0;
+}
+#ui .th3d-hint > .th3d-up {
+  left: 17px;
+  top: 2px;
+  transform: rotate(-45deg);
+}
+#ui .th3d-hint > .th3d-right {
+  right: 2px;
+  top: 17px;
+  transform: rotate(45deg);
+}
+#ui .th3d-hint > .th3d-down {
+  left: 17px;
+  bottom: 2px;
+  transform: rotate(135deg);
+}
+#ui .th3d-hint > .th3d-left {
+  left: 2px;
+  top: 17px;
+  transform: rotate(-135deg);
+}
+#ui .th3d-hint > .th3d-dot {
+  left: 19px;
+  top: 19px;
+  width: 6px;
+  height: 6px;
+  border: 0;
+  border-radius: 50%;
+  background: #ead4aa;
+}
+#ui .th3d-hint.pulse {
+  animation: th3d-pulse 0.9s ease-in-out;
+}
+@keyframes th3d-pulse {
+  0%,
+  100% {
+    opacity: 0.38;
+    scale: 1;
+  }
+  50% {
+    opacity: 0.8;
+    scale: 1.15;
+  }
+}
+#ui .th3d-line {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--bottom-clear, 64px) + 160px);
+  transform: translateX(-50%);
+  max-width: calc(100vw - 32px);
+  padding: 6px 12px;
+  border-radius: var(--r-full, 999px);
+  background: rgba(24, 20, 37, 0.72);
+  color: #ead4aa;
+  font-family: var(--font), sans-serif;
+  font-size: 14px;
+  text-align: center;
+  pointer-events: none;
+  z-index: 2;
+}
+@media (prefers-reduced-motion: reduce) {
+  #ui .th3d-hint {
+    transition: none;
+  }
+  #ui .th3d-hint.pulse {
+    animation: none;
+  }
+}

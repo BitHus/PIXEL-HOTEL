@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { controlsStyle, defaultMode, placeMode, runStickOn, stickScreenPoint, groundDir, inStickZone, isMoveKey, keysDir, stickOn, tapWalkOn } from './moveMode.ts';
+import { controlsStyle, defaultMode, placeMode, runStickOn, stickScreenPoint, groundDir, inStickZone, isMoveKey, keysDir, stickOn, tapWalkOn, thumbsChoice } from './moveMode.ts';
 
 describe('moveMode (3D STICK IN ROOMS)', () => {
   it('defaults: phone landscape Joystick, phone portrait and PC Both', () => {
@@ -60,6 +60,24 @@ describe('CONTROLS BY PLACE (trial)', () => {
     expect(placeMode('run', 'same', 'joystick')).toBe('tap');
     expect(runStickOn('place')).toBe(true);
     expect(runStickOn('same')).toBe(false);
+  });
+
+  it('TWO THUMBS: the flag and the stored choice, the place modes, the run stick and the Settings migration', () => {
+    expect(controlsStyle(null, 'thumbs')).toBe('thumbs');
+    expect(controlsStyle('thumbs', null)).toBe('thumbs');
+    expect(controlsStyle('thumbs', 'same')).toBe('same');
+    expect(placeMode('run', 'thumbs', 'both')).toBe('joystick');
+    expect(placeMode('run', 'thumbs', 'joystick')).toBe('joystick');
+    expect(placeMode('room', 'thumbs', 'joystick')).toBe('both');
+    expect(placeMode('room', 'thumbs', 'tap')).toBe('tap');
+    expect(placeMode('run', 'thumbs', 'tap')).toBe('tap');
+    // A mouse keeps today's run input (PC unchanged).
+    expect(placeMode('run', 'thumbs', 'both', false)).toBe('tap');
+    expect(runStickOn('thumbs')).toBe(true);
+    expect(thumbsChoice('tap')).toBe('tap');
+    expect(thumbsChoice('joystick')).toBe('thumbs');
+    expect(thumbsChoice('both')).toBe('thumbs');
+    expect(thumbsChoice(null)).toBe('thumbs');
   });
 
   it('a stick vector becomes a screen point a fixed reach away', () => {

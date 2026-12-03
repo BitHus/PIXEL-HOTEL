@@ -19,6 +19,11 @@ let moveModeOf: () => MoveMode = () => 'both';
 export function setGuideMoveMode(f: () => MoveMode): void {
   moveModeOf = f;
 }
+/** TWO THUMBS 'Left-handed': the walking hint names the stick's side (right for the left hand). */
+let handOf: () => 'left' | 'right' = () => 'left';
+export function setGuideHand(f: () => 'left' | 'right'): void {
+  handOf = f;
+}
 export interface GuideCard3dHooks {
   skipOne(): void;
   skipAll(): void;
@@ -196,7 +201,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     skipBtn.hidden = phase !== 'forced';
     skipBtn.title = 'Tap: skip this step. Hold: skip all the first steps.';
     // TESTER 3 DEC 2: a blank hint (missing or only spaces) never shows: no Hint button, no empty hint box.
-    const hintText = (bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.hint : cur ? walkHint(cur.id, moveModeOf(), guideV2Hint(cur.id)) : '')?.trim() ?? '';
+    const hintText = (bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.hint : cur ? walkHint(cur.id, moveModeOf(), guideV2Hint(cur.id), handOf()) : '')?.trim() ?? '';
     hintLine.hidden = !(open && hintOn && hintText !== '');
     hintLine.textContent = hintText;
     hintBtn.hidden = hintText === '';

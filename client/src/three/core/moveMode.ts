@@ -19,23 +19,37 @@ export function defaultMode(_touch: boolean, _w: number, _h: number): MoveMode {
 
 // CONTROLS BY PLACE (trial, owner Q84, NOTES CONTROLS BY PLACE): 'same' = the Move with setting everywhere (rooms only; runs keep their tap
 // input), 'place' = rooms are tap to go and do (no stick), runs (crypt, mine, later the realm) are a stick + the big action button.
-export type ControlsStyle = 'same' | 'place';
+// TWO THUMBS (docs/PLAN-PHONE-CONTROLS-RUNS.md, ?controls=thumbs): 'thumbs' = on a touch screen the left thumb moves (stick) and the right
+// thumb does (taps on things) in runs and the realm; rooms keep the stick + tap; 'Move with: Tap only' (chosen 'tap') = no stick anywhere.
+export type ControlsStyle = 'same' | 'place' | 'thumbs';
 export type ControlPlace = 'room' | 'run';
+const STYLES: readonly string[] = ['same', 'place', 'thumbs'];
 
-/** The ?controls= flag ('place' turns the trial on), else the Settings value, else Same everywhere: the style in force. */
+/** The ?controls= flag ('place' / 'thumbs' turn a trial on), else the Settings value, else Same everywhere: the style in force. */
 export function controlsStyle(stored: ControlsStyle | null, flag: string | null): ControlsStyle {
-  if (flag === 'place' || flag === 'same') return flag;
+  if (flag !== null && STYLES.includes(flag)) return flag as ControlsStyle;
   return stored ?? 'same';
 }
 
-/** The move mode a place uses: By place = Tap in rooms, Joystick in runs; Same everywhere = the chosen mode in rooms, Tap in runs (their own input). */
-export function placeMode(place: ControlPlace, style: ControlsStyle, chosen: MoveMode): MoveMode {
+/**
+ * The move mode a place uses: By place = Tap in rooms, Joystick in runs; Same everywhere = the chosen mode in rooms, Tap in runs (their own
+ * input); Two thumbs = Tap only (chosen 'tap') everywhere when chosen, else rooms Both and runs Joystick (a touch pointer; mouse = Same).
+ */
+export function placeMode(place: ControlPlace, style: ControlsStyle, chosen: MoveMode, touch = true): MoveMode {
   if (style === 'place') return place === 'room' ? 'tap' : 'joystick';
+  if (style === 'thumbs') {
+    if (chosen === 'tap') return 'tap';
+    if (!touch) return place === 'room' ? 'both' : 'tap';
+    return place === 'room' ? 'both' : 'joystick';
+  }
   return place === 'room' ? chosen : 'tap';
 }
 
-/** The stick belongs to a run only in By place. */
-export const runStickOn = (style: ControlsStyle): boolean => style === 'place';
+/** The stick belongs to a run in By place and Two thumbs. */
+export const runStickOn = (style: ControlsStyle): boolean => style === 'place' || style === 'thumbs';
+
+/** TWO THUMBS Settings: the old 'Move with' choice as the new one-row choice ('tap' = Tap only, everything else = Thumbs). */
+export const thumbsChoice = (moveWith: MoveMode | null): 'thumbs' | 'tap' => (moveWith === 'tap' ? 'tap' : 'thumbs');
 
 /** How far (screen px) from the avatar the stick's steer point lies. */
 export const STICK_STEER_REACH = 140;

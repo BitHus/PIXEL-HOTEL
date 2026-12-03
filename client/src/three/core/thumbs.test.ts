@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { initThumbs, type ThumbCtx, type ThumbEffect, type ThumbEvent, type ThumbOver, type ThumbPointerEvent, thumbStep, zoneOf } from './thumbs.ts';
+import { initThumbs, type ThumbCtx, type ThumbEffect, type ThumbEvent, type ThumbOver, type ThumbPointerEvent, actsAtPress, runTapRoute, thumbStep, zoneOf } from './thumbs.ts';
 
 // Phone portrait 360 x 780: move zone = x < 144 and y > 429 (outside the 16 px edge guard); act zone e.g. (280, 600).
 const CTX: ThumbCtx = { w: 360, h: 780, hand: 'right', style: 'thumbs', place: 'run', safe: { top: 0, right: 0, bottom: 0, left: 0 }, topBar: 56 };
@@ -257,5 +257,24 @@ describe('thumbs: rooms, nudge, pinch maths', () => {
     thumbStep(r.state, move(1, { x: 130, y: 650 }, 50), CTX);
     expect(r.state.fingers[0]?.live).toBe(false);
     expect(r.state.stick.m).toBe(0);
+  });
+});
+
+describe('runTapRoute (T2/T3: the runs share the reducer tap rule)', () => {
+  it('enemy / block: act in reach, far out of reach (never a walk)', () => {
+    expect(runTapRoute('enemy', true, false)).toBe('act');
+    expect(runTapRoute('enemy', false, false)).toBe('far');
+    expect(runTapRoute('block', false, true)).toBe('far');
+    expect(actsAtPress('enemy') && actsAtPress('block') && !actsAtPress('chest')).toBe(true);
+  });
+  it('chest / ladder: use in reach, walk-and-use while the stick is idle, far while it walks', () => {
+    expect(runTapRoute('chest', true, true)).toBe('act');
+    expect(runTapRoute('chest', false, false)).toBe('walkUse');
+    expect(runTapRoute('ladder', false, true)).toBe('far');
+  });
+  it('floor = ping, water acts, nothing = none', () => {
+    expect(runTapRoute('floor', true, false)).toBe('ping');
+    expect(runTapRoute('water', false, false)).toBe('act');
+    expect(runTapRoute('none', true, false)).toBe('none');
   });
 });

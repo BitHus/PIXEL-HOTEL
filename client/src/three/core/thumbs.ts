@@ -3,7 +3,7 @@
 // thumb DOES (tap / hold on a THING); in a run a floor touch never walks (a ping), far enemies / blocks never auto-walk, a far chest /
 // ladder walks there and uses it while the stick is idle. Fishing: every finger is the reel. Mouse and 'Tap only' keep today's classic
 // tap + hold-to-walk. Time comes in on the events; send { kind: 'tick', t } every frame so the stick can show and holds can repeat.
-// Not wired yet (T2: input.ts, stick3d.ts, gestures.ts).
+// T2 wiring (?controls=thumbs): zoneOf, runTapRoute and actsAtPress drive core/stick3d.ts, core/input.ts and the runs (crypt, mine, realm).
 import { HOLD_WALK_MS } from './input.ts';
 import { TAP_MOVE_PX, TAP_MS } from './mouseFeel.ts';
 import { TWIST_JOIN_MS } from './gestures.ts';
@@ -146,6 +146,22 @@ const PRESS_KINDS: readonly ThumbOver[] = ['enemy', 'block'];
 const USE_KINDS: readonly ThumbOver[] = ['chest', 'ladder'];
 const isRunLike = (p: ThumbPlace): boolean => p === 'run' || p === 'realm';
 
+/** An enemy or a block: it acts AT THE PRESS (hold repeats); out of reach it is 'far' (never a walk). */
+export const actsAtPress = (o: ThumbOver): boolean => PRESS_KINDS.includes(o);
+
+/**
+ * What a finished quick tap on the thing (over) does in a run (T2/T3 wiring shares this with the reducer): 'act' = use / hit it here, 'far' = an
+ * enemy or block out of reach (target ring / red shake + Too far), or a chest / ladder while the stick walks; 'walkUse' = walk to the
+ * chest / ladder and use it (the stick is idle; any stick push cancels); 'ping' = empty floor (a small ring, nothing else); 'none'.
+ */
+export type RunTapRoute = 'act' | 'far' | 'walkUse' | 'ping' | 'none';
+export function runTapRoute(over: ThumbOver, inReach: boolean, stickBusy: boolean): RunTapRoute {
+  if (PRESS_KINDS.includes(over)) return inReach ? 'act' : 'far';
+  if (over === 'water') return 'act';
+  if (USE_KINDS.includes(over)) return inReach ? 'act' : stickBusy ? 'far' : 'walkUse';
+  return over === 'floor' ? 'ping' : 'none';
+}
+
 export function thumbStep(state: ThumbState, ev: ThumbEvent, ctx: ThumbCtx): ThumbResult {
   const s: { fingers: ThumbFinger[]; stick: StickVec; walkUse: boolean; floorTaps: number[]; nudged: boolean } = {
     fingers: state.fingers.map((f) => ({ ...f, base: { ...f.base } })),
@@ -189,20 +205,15 @@ export function thumbStep(state: ThumbState, ev: ThumbEvent, ctx: ThumbCtx): Thu
   /** A finished quick tap in a run / the realm, by either thumb. */
   const runTap = (f: ThumbFinger, t: number): void => {
     const o = f.over;
-    if (PRESS_KINDS.includes(o) || o === 'water' || (USE_KINDS.includes(o) && f.inReach)) {
-      if (PRESS_KINDS.includes(o) && !f.inReach) {
-        fx.push({ kind: 'far', id: f.id, x: f.x, y: f.y, over: o });
-        return;
-      }
+    const route = runTapRoute(o, f.inReach, stickBusy());
+    if (route === 'far') fx.push({ kind: 'far', id: f.id, x: f.x, y: f.y, over: o });
+    else if (route === 'act') {
       fx.push({ kind: 'act', phase: 'down', id: f.id, x: f.x, y: f.y, over: o });
       fx.push({ kind: 'act', phase: 'up', id: f.id, x: f.x, y: f.y, over: o });
-    } else if (USE_KINDS.includes(o)) {
-      if (stickBusy()) fx.push({ kind: 'far', id: f.id, x: f.x, y: f.y, over: o });
-      else {
-        s.walkUse = true;
-        fx.push({ kind: 'walkUse', id: f.id, x: f.x, y: f.y, over: o });
-      }
-    } else if (o === 'floor') {
+    } else if (route === 'walkUse') {
+      s.walkUse = true;
+      fx.push({ kind: 'walkUse', id: f.id, x: f.x, y: f.y, over: o });
+    } else if (route === 'ping') {
       fx.push({ kind: 'ping', x: f.x, y: f.y });
       if (f.zone !== 'act') return;
       s.floorTaps = [...s.floorTaps.filter((ft) => t - ft <= THUMB_NUDGE_WINDOW_MS), t];

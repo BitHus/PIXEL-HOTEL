@@ -30,6 +30,8 @@ import { startFrameLoop3d } from './core/frameLoop3d.ts';
 import { freeArea } from './core/freeArea.ts';
 import type { Screen } from './core/input.ts';
 import { createMoveModes3d, setupInputRouter3d } from './core/inputRouter3d.ts';
+import { createStickHint3d } from './core/stickHint3d.ts';
+import { zoneOf } from './core/thumbs.ts';
 import { runStickOn } from './core/moveMode.ts';
 import { Particles3d, readEffects } from './core/particles3d.ts';
 import { addLamps, createStage } from './core/stage.ts';
@@ -37,7 +39,7 @@ import { prefixedStorage } from './core/storage3d.ts';
 import { setupBlockPlay3d } from './game/blockPlay3d.ts';
 import { startStepTimings } from './game/stepTimings3d.ts';
 import { setupBag3d } from './game/bag3d.ts';
-import { setGuideMoveMode } from './game/guideCard3d.ts';
+import { setGuideHand, setGuideMoveMode } from './game/guideCard3d.ts';
 import type { Inventory3d } from './game/inventory3d.ts';
 import { setupItemUse3d } from './game/itemUse3d.ts';
 import { WORLD_MODE_KEY, worldModeOf } from './game/oneWorld.ts';
@@ -240,13 +242,22 @@ async function start(): Promise<void> {
       : {}),
   });
   // THE RUNS (game/runs3d.ts): the dig mine, the crypt and the block realm, their Worlds cards; a saved run resumes.
-  const modes = createMoveModes3d(storage3d, () => mine.active || crypt.active);
+  const modes = createMoveModes3d(storage3d, () => mine.active || crypt.active, () => realmRef?.active ?? false);
+  // TWO THUMBS (?controls=thumbs): body classes for the run cluster + the first-time stick hint (core/stickHint3d.ts).
+  const stickHint = createStickHint3d(ui, {
+    storage: storage3d,
+    styleOn: () => modes.controls() === 'thumbs' && modes.chosen !== 'tap',
+    leftHand: () => modes.leftHand,
+    inActZone: (at) => zoneOf(at.x, at.y, modes.thumbCtx('run')) === 'act',
+  });
   const runs = setupRuns3d({
     api, ui, stage, me, toast, popups, view, rig, places, blocks,
     refresh: () => inventory.refresh(),
     showOpenSign: (on) => hud.showOpenSign(on),
     level: () => level,
     runStick: () => runStickOn(modes.controls()),
+    thumbs: () => modes.thumbs(),
+    floorPing: (at) => stickHint.floorPing(at),
     steerOk: () => panels.open === null && !hud.menu.isOpen,
     stick: () => input.stick.vec,
     releaseStick: () => input.stick.release(),
@@ -268,7 +279,7 @@ async function start(): Promise<void> {
     viewH: () => stage.canvas.clientHeight || innerHeight,
   });
   chatBus.on((l) => { if (l.who) names.plates.noteSaid(l.who, performance.now()); });
-  const rows = addSettingsRows3d({ names, menu: hud.menu, storage: storage3d, toast, particles, welcome, letter, worldMode, modes, releaseStick: () => input.stick.release(), snapNow: () => rig.snapNow() });
+  const rows = addSettingsRows3d({ names, menu: hud.menu, storage: storage3d, toast, particles, welcome, letter, worldMode, modes, releaseStick: () => input.stick.release(), thumbsChanged: () => stickHint.sync(), snapNow: () => rig.snapNow() });
   resumeRun3d(api, runs);
   /** The run that owns the screen and the input (the mine, the crypt or the realm), or null in a room. */
   const runOn = () => (mine.active ? mine : crypt.active ? crypt : realm.active ? realm : null);
@@ -334,6 +345,7 @@ async function start(): Promise<void> {
   // INPUT (core/inputRouter3d.ts): press, tap, hold, drag, pinch and the stick go to the run, the paint, the pour, building, the lake,
   // the blocks, the place or a walk. The guide's walking step names the active control.
   setGuideMoveMode(modes.moveMode);
+  setGuideHand(() => (modes.controls() === 'thumbs' && modes.leftHand ? 'right' : 'left'));
   // C1 LANTERN GLASS (tavern/lanternGlass3d.ts): a tap shows an info card instead of using the thing.
   const glass = LANTERN_GLASS_ENABLED ? setupLanternGlass3d({
     ui, canvas: stage.canvas, rayAt, view,
@@ -348,6 +360,7 @@ async function start(): Promise<void> {
     mineOrCrypt: () => mine.active || crypt.active,
     pour: tavern.pour.control,
     ...(glass ? { glass } : {}),
+    hint: stickHint,
   });
   const { stick, stickWalk } = input;
   // FREE ROTATION: the on-screen rotate control (turn left, compass, turn right) drives whichever camera is on (room, run or realm).
