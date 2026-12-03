@@ -98,7 +98,7 @@ import { meetRegular, pickRegular, regularGems, regularLine, regularOf, regularV
 import type { FurnitureItem, MaterialId, Point, Reaction, Rng } from './types.ts';
 import { isRiddleGuest, makeRiddle } from './riddle.ts';
 import { noteDelivery } from './wholeRound.ts';
-import { PAIRING_RENOWN, pairingAtTable } from './pairings.ts';
+import { PAIRING_RENOWN, pairingAtTable, recordPairing } from './pairings.ts';
 import { noteServed, visitorLeaves, visitorOffers, visitorOrdersAgain, visitorWishLine, visitorInfo } from './visitors.ts';
 import { arriveSpecials, oddLeaveLine, specialArriveLine, type VisitorEvent } from './visitorsLive.ts';
 
@@ -253,7 +253,7 @@ function leaveMess(state: GameState, g: Guest, seat: TavernSeat | undefined, rng
  * guest's own item (COD-1: a mug is not tied to the guest it was poured for). Null when that guest no longer waits or the tray
  * has no mug of what they ordered.
  */
-export function deliverOrder(state: GameState, rng: Rng, guestId: number): { state: GameState; guestId: number; item: MaterialId; perfect: boolean; tip: number; round: { guestIds: number[]; tip: number } | null; pairing?: { drink: string; dish: string } } | null {
+export function deliverOrder(state: GameState, rng: Rng, guestId: number, at = 0): { state: GameState; guestId: number; item: MaterialId; perfect: boolean; tip: number; round: { guestIds: number[]; tip: number } | null; pairing?: { drink: string; dish: string } } | null {
   const guest = state.tavern.guests.find((g) => g.id === guestId && g.phase === 'order');
   const taken = guest?.order ? takeMug(state.tavern.tray, guest.order.item) : null;
   if (!guest || !taken) return null;
@@ -268,7 +268,12 @@ export function deliverOrder(state: GameState, rng: Rng, guestId: number): { sta
   // 2.7: a running night counts what was handed over (the best seller line).
   // GP3-10: a drink + dish pairing at one table adds a little renown (renown only).
   const pairing = pairingAtTable(state, guest.id, hold.item);
-  const served1 = { ...served0, tavern: noteNightServed(addRenown(served0.tavern, renownFor(guest.order, perfect) + (pairing ? PAIRING_RENOWN : 0)), hold.item) };
+  // GP3-10 (found): a served pairing is kept in Player.seen ('pairing:<drink>+<dish>') for the chalkboard list.
+  const served1 = {
+    ...served0,
+    tavern: noteNightServed(addRenown(served0.tavern, renownFor(guest.order, perfect) + (pairing ? PAIRING_RENOWN : 0)), hold.item),
+    ...(pairing ? { player: { ...served0.player, seen: recordPairing(served0.player.seen, pairing, at) } } : {}),
+  };
   // GP2 THE WHOLE ROUND: the trip this guest was served on; a whole table group on one trip raises a toast (wholeRound.ts).
   const { state: served, round } = noteDelivery(served1, guest.id);
   // SK-2: xp for every order handed over (a perfect pour adds a little).

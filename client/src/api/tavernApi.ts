@@ -676,7 +676,7 @@ export const tavernApi = {
       if (!stops || !h.startErrand(stops.table, { stage: 'table', guestId: r.guestId })) h.dropServe();
     } else if (task.stage === 'table') {
       const spot = serveStops(h.state, task.guestId)?.table;
-      const d = deliverOrder(h.state, h.rng, task.guestId);
+      const d = deliverOrder(h.state, h.rng, task.guestId, h.now());
       if (d && spot) {
         h.commit(eventsApi.served(h, d.state, d.item)); // EV3-1: a warm serve counts for Midwinter Lights
         h.emitTavern({ t: 'served', guestId: d.guestId, item: d.item, spot });

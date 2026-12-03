@@ -1,6 +1,24 @@
 import { describe, expect, it } from 'vitest';
 import { DRINK_TYPES, FOOD_TYPES } from './materials.ts';
-import { PAIRINGS, pairingAtTable, pairingOf } from './pairings.ts';
+import { PAIRINGS, foundPairings, pairingAtTable, pairingKey, pairingOf, recordPairing } from './pairings.ts';
+
+describe('found pairings (GP3-10, Player.seen)', () => {
+  it('key is pairing:<drink>+<dish> and found pairs come back in list order', () => {
+    expect(pairingKey({ drink: 'root_ale', dish: 'roasted_turnip' })).toBe('pairing:root_ale+roasted_turnip');
+    expect(foundPairings({})).toEqual([]);
+    const first = PAIRINGS[0]!;
+    const sixth = PAIRINGS[5]!;
+    let seen = recordPairing({}, sixth, 100);
+    seen = recordPairing(seen, first, 200);
+    seen = recordPairing(seen, first, 300); // a second serve counts, lists once
+    expect(foundPairings(seen)).toEqual([first, sixth].map((p) => ({ drink: p.drink, dish: p.dish })));
+    expect(seen[pairingKey(first)]).toEqual({ count: 2, firstSeenAt: 200 });
+  });
+  it('never lists a pair that is not in Player.seen, and ignores other keys', () => {
+    const seen = { 'errand:x': { count: 1, firstSeenAt: 1 }, 'enemy:slime': { count: 0, firstSeenAt: 1 }, 'pairing:root_ale+carrot_soup': { count: 1, firstSeenAt: 1 } };
+    expect(foundPairings(seen)).toEqual([]); // root_ale + carrot_soup is not a pairing
+  });
+});
 
 describe('pairings (GP3-10)', () => {
   it('every pair is a real drink and a real dish, no duplicates', () => {
