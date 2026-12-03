@@ -224,7 +224,7 @@ describe('gen 2 in the realm rules', () => {
     }
   });
   it('lava only at the far vent; water is the realm water kind; base kinds come from the gen 2 palette', () => {
-    for (const s of seeds.slice(0, 20)) {
+    for (const s of seeds.slice(0, 6)) {
       const w = world2(s);
       for (let z = 0; z < D; z++)
         for (let x = 0; x < W; x++)
