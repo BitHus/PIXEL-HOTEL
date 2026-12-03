@@ -1,6 +1,8 @@
 // GP3-10 PAIRINGS (docs/RESEARCH-GAMEPLAY-3DEC.md): a named drink + dish served at ONE table (the same group) within the visit toasts and
 // adds a small renown. Renown only (display ladder, no gems, no gold, no faucet). A fixed list; order does not matter.
 import type { GameState } from './gameState.ts';
+import { addSeen } from './seen.ts';
+import type { SeenMap } from './types.ts';
 
 export const PAIRING_RENOWN = 3;
 
@@ -37,4 +39,19 @@ export function pairingAtTable(state: Pick<GameState, 'tavern'>, guestId: number
     if (p) return p;
   }
   return null;
+}
+
+/** The Player.seen key of a pairing (no SAVE bump: the same keys as errands). The count = times served. */
+export function pairingKey(p: { drink: string; dish: string }): string {
+  return `pairing:${p.drink}+${p.dish}`;
+}
+
+/** Records one served pairing in Player.seen (firstSeenAt = the first time). */
+export function recordPairing(seen: SeenMap, p: { drink: string; dish: string }, at: number): SeenMap {
+  return addSeen(seen, pairingKey(p), 1, at);
+}
+
+/** The pairings the player has found so far, in PAIRINGS order. Never lists an unfound one. */
+export function foundPairings(seen: SeenMap): { drink: string; dish: string }[] {
+  return PAIRINGS.filter((p) => (seen[pairingKey(p)]?.count ?? 0) > 0).map((p) => ({ drink: p.drink, dish: p.dish }));
 }

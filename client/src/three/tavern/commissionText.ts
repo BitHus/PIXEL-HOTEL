@@ -68,6 +68,14 @@ export function cravingLine(w: Pick<WeekCravings, 'drink' | 'dish'>): string {
   return `${nameOf(w.drink)} + ${nameOf(w.dish)}`;
 }
 
+/** GP3-10 found pairings: "Pairings found: Root ale + Roasted turnip, ..." or, with none yet, "Pairings: 14 of 14 to find". Never names an unfound pair. */
+export function pairingsLine(found: readonly { drink: string; dish: string }[], total: number): string {
+  const left = total - found.length;
+  if (found.length === 0) return `Pairings: ${total} of ${total} to find`;
+  const list = found.map((p) => `${nameOf(p.drink)} + ${nameOf(p.dish)}`).join(', ');
+  return left > 0 ? `Pairings found: ${list} (${left} to find)` : `Pairings found: ${list}`;
+}
+
 /** The chalkboard's line under its title. */
 export function cravingHow(open: boolean, fromRank: number): string {
   return open

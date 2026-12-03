@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { boardClosedText, boardDayLine, cardPay, cardState, cardTitle, cravingHow, cravingLine, handInToast, refusalText, weekLabel } from './commissionText.ts';
+import { boardClosedText, boardDayLine, cardPay, cardState, cardTitle, cravingHow, cravingLine, handInToast, pairingsLine, refusalText, weekLabel } from './commissionText.ts';
 
 describe('commission board and cravings words', () => {
   it('board lines', () => {
@@ -18,5 +18,11 @@ describe('commission board and cravings words', () => {
     expect(cravingLine({ drink: 'root_ale', dish: 'potato_stew' })).toBe('Root ale + Potato stew');
     expect(cravingHow(false, 2)).toContain('rank 2 (Warm stop)');
     expect(cravingHow(true, 2)).toContain('15% more');
+  });
+  it('pairings line', () => {
+    expect(pairingsLine([], 14)).toBe('Pairings: 14 of 14 to find');
+    expect(pairingsLine([{ drink: 'root_ale', dish: 'roasted_turnip' }], 14)).toBe('Pairings found: Root ale + Roasted turnip (13 to find)');
+    const all = Array.from({ length: 14 }, () => ({ drink: 'root_ale', dish: 'roasted_turnip' }));
+    expect(pairingsLine(all, 14)).not.toContain('to find)');
   });
 });
