@@ -41,6 +41,9 @@ import {
   type RealmCell,
   type RealmGrid,
   type RealmResult,
+  type RealmForageResult,
+  type MaterialId,
+  getMaterialType,
   type RealmState,
   type RealmTerrain,
   loopArrow,
@@ -66,6 +69,7 @@ import { createRealmHud3d } from './realmHud3d.ts';
 import { createRealmInput3d } from './realmInput3d.ts';
 import { kindColors, meshLookOf } from './realmLooks.ts';
 import { RealmPlants3d } from './realmPlants3d.ts';
+import { Forage3d } from './forage3d.ts';
 import { RealmToys3d } from './realmToys3d.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { createRealmTrees3d } from './realmTrees3d.ts';
@@ -209,6 +213,11 @@ export function setupRealm3d(h: Realm3dHooks) {
   const plants = new RealmPlants3d(scene);
   // C3 TOY BLOCKS: song keys, cushion, bell, lantern panes + lights on the toy blocks of the land.
   const toys = new RealmToys3d(scene);
+  // G6 WILD PATCHES: the forage spots of the island (instanced markers; a punch on one picks it via api.realmForage).
+  const forage = new Forage3d(scene);
+  const loadForage = async (): Promise<void> => {
+    forage.set(await api.getRealmForage());
+  };
   const pieces = new RealmPieces3d(scene); // GEN 2: the island's seeded decor (lantern posts, woodpile, reeds, flowers)
   /** C3: the stand cell last frame (a song block plays when a step or a landing arrives on it). */
   let stepKey = '';
@@ -364,6 +373,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     scene.add(decals.group);
     toys.set(grid);
     pieces.set(grid);
+    void loadForage();
     // REALM WATER 3D: all water is drawn by water3d.ts now; the W6 pond's own surface (realmChunks) would draw the pond twice.
     const oldPond = chunks.group.getObjectByName('pondWater');
     if (oldPond) oldPond.visible = false;
@@ -539,6 +549,34 @@ export function setupRealm3d(h: Realm3dHooks) {
   /** The block id a kind sounds like (its material voice). */
   const voiceId = (kind: string): string => realmBlockId(kind) ?? 'stone';
 
+  /** G6: what a forage pick says: a toast with the haul, a wait line, or a walk closer (then one more try on arrival). */
+  async function forageResult(fr: RealmForageResult, cell: RealmCell, quiet: boolean, retry: boolean): Promise<void> {
+    if (!active) return;
+    switch (fr.kind) {
+      case 'picked':
+        toast(`${fr.name}: +${fr.qty} ${getMaterialType(fr.item as MaterialId).name}.`);
+        h.block('broken', { id: 'thatch', progress: 1 });
+        gains(fr.gains);
+        h.bagChanged();
+        await loadForage();
+        break;
+      case 'wait':
+        if (!quiet) {
+          const m = Math.ceil(fr.leftMs / 60_000);
+          toast(m > 90 ? `Grows back in about ${Math.ceil(m / 60)} h.` : `Grows back in about ${m} min.`);
+        }
+        break;
+      case 'walk':
+        if (quiet || !retry) break;
+        input.stopSteer();
+        walker?.follow(fr.path, () => void act('punch', cell, null, false, false));
+        break;
+      case 'refused':
+        refused(fr.problem, quiet, cell);
+        break;
+    }
+  }
+
   /**
    * One action at `cell` (punch: the block; place: the face; plant: the host). `quiet` = a repeat. 'walk' answers walk the avatar
    * closer, then the action is tried once more on arrival (not for a repeat: the hold tries again by itself).
@@ -553,6 +591,15 @@ export function setupRealm3d(h: Realm3dHooks) {
     const toy = kind === 'punch' ? realmToyAt(g, cell.x, cell.y, cell.z) : null;
     const note = toy === 'song' ? realmSongNote(g, cell.x, cell.y, cell.z) : null;
     try {
+      if (kind === 'punch' && forage.list().some((f) => f.id === `${cell.x},${cell.z}`)) {
+        // G6: the punch landed on a forage column: a spot there is picked (a refusal 'no_plant' = no spot at this height: punch as usual).
+        const fr = await api.realmForage(cell);
+        if (fr.kind !== 'refused' || fr.problem !== 'no_plant') {
+          busy = false;
+          await forageResult(fr, cell, quiet, retry);
+          return null;
+        }
+      }
       if (kind === 'punch') res = await api.realmHit(cell, h.quickBreak(), h.sweep());
       else if (kind === 'chop') res = await api.realmChop(cell); // WG2: a tap / hold on a tree (realmTrees3d)
       else if (kind === 'plant' && isSaplingId(input.tool ?? '')) res = await api.realmPlantTree(cell, input.tool as never);
@@ -924,6 +971,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         }
       }
       toys.update(t, feet);
+      if (forage.due(performance.now())) void loadForage();
       const now = performance.now();
       if (standable(grid, fc.x, fc.y, fc.z) && nearLava(grid, fc.x, fc.y, fc.z) && now - lastHot > HOT_EVERY_MS * 4) {
         lastHot = now;

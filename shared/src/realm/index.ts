@@ -37,4 +37,6 @@ export * from './toys.ts';
 export * from './landmarks.ts';
 // DC15 = lantern hunt (5 hidden glimmers, cosmetic).
 export * from './lanternHunt.ts';
+// G6 = wild forage patches (seeded spots, real-time regrow, existing crops only).
+export * from './forage.ts';
 export * from './api.ts';
