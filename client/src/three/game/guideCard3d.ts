@@ -3,7 +3,7 @@
 // steps: a short tap skips ONE step, a 700 ms hold skips ALL forced steps). No rules here: shared/src/guideV2.ts decides everything.
 import {
   GUIDE_V2_AUTO_FOLD_MS, GUIDE_V2_SKIP_HOLD_MS, guideV2Current, guideV2Forced, guideV2HasDoable, guideV2Hint, guideV2Next, guideV2Percent, guideV2HoldOpen, guideV2Phase, openBonus,
-  type GuideV2State, type SquareTravelLine,
+  type BrewWait, type GuideV2State, type SquareTravelLine,
 } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { pixelIcon } from '../../ui/pixelIcons.ts';
@@ -50,13 +50,15 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   btn.append(pixelIcon(HUD_ICON.firstSteps), dot);
   const text = el('span', 'g2-text');
   const pct = el('span', 'g2-pct');
+  const waitLine = el('span', 'g2-wait');
+  waitLine.hidden = true;
   const bar = el('span', 'g2-bar');
   const fill = el('i');
   bar.append(fill);
   const head = el('span', 'g2-head');
   head.append(text, pct);
   const main = el('span', 'g2-main');
-  main.append(head, bar);
+  main.append(head, waitLine, bar);
   const more = el('div', 'g2-more');
   const hintLine = el('div', 'g2-hint');
   hintLine.hidden = true;
@@ -78,6 +80,8 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   let last: { state: GuideV2State; picked: string | null } | null = null;
   let autoShownFor: string | null = null; // the step the hold-open last unfolded the card for
   let foldTimer = 0;
+  /** I2b: the first brew's countdown (shared guideBrewWait); shown under the line while a brew runs. */
+  let wait: BrewWait | null = null;
   /** F7a: on the castle square, the travel line + hint of the current step (shared squareGuide; null = the step's own line). */
   let square: SquareTravelLine | null = null;
   /** The auto-unfolded card folds (timer ran out or the player acted); a card the player opened stays. */
@@ -192,6 +196,9 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     // F7a: on the square a step that lives elsewhere says where to travel (never "Hold to pour" with no tap in reach).
     const line = square ? square.text : bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.text : (cur ? walkLine(cur.id, moveModeOf(), cur.text) : 'Nothing to do right now');
     text.textContent = line;
+    waitLine.hidden = wait === null;
+    waitLine.textContent = wait?.line ?? '';
+    waitLine.classList.toggle('ready', wait?.ready === true);
     const p = guideV2Percent(state);
     pct.textContent = `${p}%`;
     fill.style.width = `${p}%`;
@@ -233,6 +240,12 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
       draw();
     },
     el: card,
+    /** I2b BREW WAIT: the countdown line (null = none); redraws only when the text changes. */
+    setWait(w: BrewWait | null): void {
+      if ((w?.line ?? null) === (wait?.line ?? null)) return;
+      wait = w;
+      if (last) draw();
+    },
     /** F7a: the square's travel line for the current step (called every frame; redraws only when it changes). */
     setSquare(line: SquareTravelLine | null): void {
       if (line === square) return;

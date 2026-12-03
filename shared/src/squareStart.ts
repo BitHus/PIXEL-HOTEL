@@ -86,7 +86,7 @@ export interface SquareGuide {
  * it is). A step that can be done on the square keeps its target and line; one that lives elsewhere points at Worlds, pulses its pin and
  * says "Open Worlds and travel to ..." (never "Hold to pour" while no tap is in reach).
  */
-export function squareGuide(step: GuideV2Step | null, onSquare: boolean, oneWorld: boolean): SquareGuide | null {
+export function squareGuide(step: Pick<GuideV2Step, 'target'> | null, onSquare: boolean, oneWorld: boolean): SquareGuide | null {
   if (!step || !onSquare) return null;
   const { target, pin } = squareGuideTarget(step.target, oneWorld);
   return { target, pin, line: pin ? SQUARE_TRAVEL[pin] : null };
