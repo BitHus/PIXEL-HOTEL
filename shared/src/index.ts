@@ -133,6 +133,7 @@ export * from './cravings.ts';
 export * from './tavernCalendar.ts';
 export * from './bookCounts.ts';
 export * from './loopArrows.ts';
+export * from './chainPitch.ts';
 export * from './errands.ts';
 export * from './pairings.ts';
 export * from './regulars.ts';

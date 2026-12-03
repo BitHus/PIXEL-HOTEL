@@ -4,7 +4,7 @@
 // point light, so the tavern's light rig stays as it is.
 import type { PaletteName } from '@pixel-hotel/shared';
 import { brass, cy, fire, glow, rod, type Build } from './common.ts';
-import { rb, sph } from './chunky.ts';
+import { lanternPost, rb, sph } from './chunky.ts';
 import { dot } from './chunky2.ts';
 import { matLook } from '../kit.ts';
 
@@ -58,7 +58,22 @@ function lanternString(g: Parameters<Build>[0], w: number): void {
   }
 }
 
+/** ICONS R12: the Midwinter lantern post = the lantern post (was a cyan-tinted copy) + snow on the roof and post cap, a fat crimson
+ *  bow on the post with gold tails. */
+function midwinterLanternPost(g: Parameters<Build>[0]): void {
+  lanternPost(g);
+  sph(g, 0.24, 'white', 0, 2.2, 0.4).scale.set(1, 0.32, 1);
+  sph(g, 0.17, 'white', 0, 2.47, 0).scale.set(1, 0.4, 1);
+  for (const s of [-1, 1]) {
+    const loop = sph(g, 0.12, 'crimson', s * 0.13, 1.42, 0.1);
+    loop.scale.set(1.1, 0.75, 0.5);
+    rod(g, [s * 0.04, 1.38, 0.1], [s * 0.12, 1.16, 0.12], 0.035, 'gold', 5);
+  }
+  dot(g, 0.06, 'red', 0, 1.42, 0.13);
+}
+
 /** Midwinter event furniture by type id. */
 export const MIDWINTER_MODELS: Record<string, Build> = {
   midwinter_lantern_string: lanternString,
+  midwinter_lantern_post: midwinterLanternPost,
 };

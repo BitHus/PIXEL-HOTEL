@@ -50,6 +50,10 @@ export const MATERIAL_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> 
   cloth: ['mt_cloth', { d: C.plum, m: C.orchid, l: C.rose, a: C.sand }],
   throne_piece: ['mt_throne_piece', { d: C.plum, m: C.orchid, l: C.rose, a: C.amber }],
   slime_crown: ['mt_slime_crown', { d: C.forest, m: C.green, l: C.lime, a: C.amber }],
+  // ICONS R12: the crops / loot still on old spiky pixel icons, as charms in the same family.
+  turnip: ['mt_turnip', { d: C.plum, m: C.orchid, l: C.cream, a: C.green }],
+  potato: ['mt_potato', { d: C.walnut, m: C.sand, l: C.cream, a: C.lime }],
+  slime_gel: ['mt_slime_gel', { d: C.forest, m: C.green, l: C.lime, a: C.white }],
 };
 /** MATERIAL ICON FAMILY R10 + Book clash list: furniture bag / Book pictures baked from the REAL world model (models.ts furnitureModel),
  *  same rig, so a chair in the bag is the chair in the room (playbook rule 2). Type ids; out = sprites/icons/<id>.png, 32 px. */
@@ -70,17 +74,24 @@ export const FURNITURE_ICONS: readonly string[] = [
   'renown_gilded_cask', 'hearth_stool', 'cask_table', 'trestle_bench', 'rug_runner', 'candle_stand', 'candelabra', 'wine_rack',
   'cushion_bench', 'lord_chair', 'feast_table', 'iron_brazier', 'wall_clock', 'wall_mirror', 'music_box', 'bard_stool', 'step_block',
   'waiting_bench', 'barrel_table', 'hanging_lantern', 'dartboard', 'antler_mount', 'window_curtains', 'potted_flowers', 'visitors_book',
-];
-/** ICONS R11: furniture kept on its old picture (world model a stand-in, too thin, or the same as another piece at 32 px; critic R11 moved
- *  stair_runner .. lollipop_lamp here: the bake lost the cat / pips / quill / antlers or went dark). gold_ingot = ORES. */
-export const FURNITURE_KEEP_OLD: readonly string[] = [
+  // ICONS R12 (4 Dec): the 42 R11 keep-old pieces, after their world models got the identifying prop (cat in the basket, pips, quill,
+  // antlers, coffin lid, skull faces, rope, snow, flake, ...; docs/ART-FURNITURE-3D.md round 6).
   'anchor', 'bone_chair', 'bone_throne', 'coin_bronze', 'coin_silver', 'coin_gold', 'coin_bag', 'claw_gold_tankard', 'coat_rack',
-  'coffin_table', 'gold_ingot', 'gold_stack', 'grand_jelly_throne', 'gumball_chair', 'lantern_post', 'midwinter_lantern_post',
+  'coffin_table', 'gold_stack', 'grand_jelly_throne', 'gumball_chair', 'lantern_post', 'midwinter_lantern_post',
   'skull_trophy', 'skull_lamp', 'sunken_throne', 'tap_stand', 'twin_lanterns', 'table_for_two', 'renown_swing_sign', 'scarecrow',
   'brass_post', 'kings_banner', 'midwinter_banner', 'brass_wall_lantern', 'glass_lamp', 'heartwood_throne', 'stair_runner', 'pet_basket',
   'dice_cup', 'spice_bundle', 'writing_desk', 'hunters_table', 'shell_lamp', 'gumdrop_lamp', 'vine_bench', 'tankard_rack', 'stove',
   'banner_stand', 'lollipop_lamp',
 ];
+/** ICONS R11 kept 43 pieces on their old picture; ICONS R12 moved all of them to FURNITURE_ICONS (gold_ingot is an ORES charm, not a
+ *  furniture bake). A piece whose world model loses its identity at 32 px goes back here, with the reason in a comment. */
+export const FURNITURE_KEEP_OLD: readonly string[] = [];
+/** ICONS R12: own bake turn (rotation y, radians) for a model whose identifying face is not its +z front at the stand turn (-0.12):
+ *  0.45 = the +z face nearly square to the camera (yaw 45 deg - 0.33: anchor, coins, scarecrow arms); -0.45 = the +x face (swing sign board). */
+export const ICON_TURN: Readonly<Record<string, number>> = {
+  anchor: 0.45, scarecrow: 0.45, coin_bronze: 0.45, coin_silver: 0.45, coin_gold: 0.45, renown_swing_sign: -0.45, bone_throne: 0.3,
+  skull_lamp: 0.45, skull_trophy: 0.45,
+};
 /** The orders-strip seat badges (bar = a stool, table = a table; skin.css .orders-where), baked from the world models. */
 // ICONS R11: the table badge = the chunky square plank piece (thick top, 4 legs): at 16-18 px the long 'table' model was a thin sliver.
 export const WHERE_BADGES: Readonly<Record<string, string>> = { bar: 'bar_stool', table: 'plank_stool' };

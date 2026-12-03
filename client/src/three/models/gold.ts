@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { matLook } from '../kit.ts';
-import { bl, bx, cy, iron, type Build } from './common.ts';
+import { bl, bx, cy, iron, rod, type Build } from './common.ts';
+import { sph } from './chunky.ts';
 
 /** Polished metal: one shared material per palette step. */
 const metal = (c: PaletteName): THREE.Material => matLook(c, { rough: 0.32, metal: 0.55 });
@@ -65,16 +66,29 @@ const coinOnStand = (look: CoinLook, emblem: 'dot' | 'star' | 'crown', r: number
 };
 
 /** A tied cloth bag of coins with a few spilled in front. */
+// ICONS R12 (it read as a clay pot): a tan cloth sack, a pinched neck under a FAT crimson cord with a bow tail, a ragged frill, gold
+// coins standing up out of the mouth and a big gold coin stamp on the front. Still under 0.5 high (gold.test.ts).
 const coinBag: Build = (m) => {
-  const body = bl(m, 0.17, 'sand', 0, 0.15, 0, 2);
+  const body = bl(m, 0.18, 'tan', 0, 0.16, 0, 2);
   body.scale.set(1.05, 0.9, 1);
-  cy(m, 0.07, 0.1, 0.07, 'sand', 0, 0.27, 0, 10);
-  cy(m, 0.075, 0.075, 0.025, 'crimson', 0, 0.3, 0, 10);
-  // The open mouth: a frill and the coins showing.
-  cy(m, 0.1, 0.07, 0.05, 'sand', 0, 0.33, 0, 10);
-  cy(m, 0.075, 0.075, 0.012, GOLD(), 0, 0.37, 0, 10);
-  // A stamped mark on the front.
-  bx(m, 0.08, 0.08, 0.02, 'walnut', 0, 0.11, 0.165, 0.01);
+  cy(m, 0.06, 0.11, 0.08, 'tan', 0, 0.27, 0, 10);
+  cy(m, 0.075, 0.075, 0.04, 'crimson', 0, 0.3, 0, 10);
+  rod(m, [0.05, 0.32, 0.06], [0.1, 0.2, 0.15], 0.022, 'crimson', 5);
+  // The open mouth: a ragged frill and coins standing in it.
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    sph(m, 0.045, 'tan', Math.cos(a) * 0.09, 0.37, Math.sin(a) * 0.09);
+  }
+  for (const [x, rz] of [[-0.04, 0.3], [0.04, -0.25]] as const) {
+    const c = cy(m, 0.06, 0.06, 0.025, GOLD(), x, 0, 0, 12);
+    c.rotation.set(Math.PI / 2, 0, rz);
+    c.position.set(x, 0.42, 0);
+  }
+  // A big stamped gold coin on the front.
+  const mark = cy(m, 0.07, 0.07, 0.02, GOLD(), 0, 0, 0, 12);
+  mark.rotation.x = Math.PI / 2;
+  mark.position.set(0, 0.15, 0.185);
+  bx(m, 0.04, 0.04, 0.012, GOLD_DARK(), 0, 0.13, 0.198, 0);
   flatCoin(m, 0.09, GOLDEN, 0.24, 0, 0.14);
   flatCoin(m, 0.085, GOLDEN, 0.08, 0, 0.27);
   flatCoin(m, 0.085, GOLDEN, 0.17, 0.045, 0.2);

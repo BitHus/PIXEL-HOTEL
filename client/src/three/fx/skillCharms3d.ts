@@ -213,20 +213,23 @@ export const SKILL_SHAPES: Record<string, Shape> = {
     { geo: ca(0.07, 0.25), c: k.l, p: [0.35, 0.35, 0], r: [0, 0, 0.25] },
     ...[0, 0.3, 0.6].map((x): Part => ({ geo: co(0.15, 0.38, 12), c: A(k), p: [x, -0.55, 0.12] })),
   ] },
+  // ICONS R12 (red round berries read as a raspberry): a TEARDROP cone of flat green SHINGLES tipped outward-down like a real hop (the
+  // accent is the bract colour), cream bract tips, a kitchen-red stem tag and a wide green leaf.
   sk_hopcone: { pose: 'stand', turn: 0.3, parts: (k) => [
-    ...[0, 1, 2, 3, 4].flatMap((row): Part[] => {
-      const n = row === 4 ? 1 : 5;
-      const r = [0.42, 0.5, 0.46, 0.36, 0][row]!;
-      const y = 0.45 - row * 0.3;
+    { geo: sp(0.34), c: A(k), p: [0, 0.05, 0], s: [1, 1.5, 1] },
+    ...[0, 1, 2, 3].flatMap((row): Part[] => {
+      const n = [6, 6, 5, 4][row]!;
+      const r = [0.36, 0.4, 0.32, 0.2][row]!;
+      const y = 0.5 - row * 0.3;
       return Array.from({ length: n }, (_, i): Part => {
-        const a = (i / n) * PI * 2 + row * 0.6;
-        return { geo: sp(0.24 - row * 0.02), c: (i + row) % 2 ? k.d : k.m, p: [Math.cos(a) * r * 0.62, y, Math.sin(a) * r * 0.62], s: [1, 0.7, 1], r: [0, -a, 0.5] };
+        const a = (i / n) * PI * 2 + row * 0.5;
+        return { geo: sp(0.25 - row * 0.03), c: (i + row) % 3 === 0 ? k.l : A(k), p: [Math.cos(a) * r, y, Math.sin(a) * r], s: [1, 0.32, 0.85], r: [0, -a, -0.75] };
       });
     }),
-    { geo: sp(0.3), c: k.d, p: [0, 0.2, 0] },
-    { geo: cy(0.04, 0.05, 0.35, 8), c: k.d, p: [0, 0.75, 0] },
-    { geo: sp(0.3), c: A(k), p: [0.38, 0.78, 0.05], s: [1.3, 0.25, 0.75], r: [0, 0, -0.35] },
-    { geo: sp(0.24), c: A(k), p: [-0.3, 0.8, 0.0], s: [1.2, 0.25, 0.7], r: [0, 0, 0.4] },
+    { geo: co(0.12, 0.22, 10), c: A(k), p: [0, -0.68, 0], r: [PI, 0, 0] },
+    { geo: cy(0.05, 0.06, 0.32, 8), c: k.d, p: [0, 0.82, 0] },
+    { geo: rb(0.22, 0.12, 0.08, 0.03), c: k.m, p: [0.1, 0.86, 0.08] },
+    { geo: sp(0.3), c: A(k), p: [0.36, 0.86, 0.05], s: [1.3, 0.25, 0.75], r: [0, 0, -0.35] },
   ] },
   sk_heapbowl: { pose: 'stand', parts: (k) => [
     { geo: cy(0.85, 0.48, 0.55, 28), c: k.m, p: [0, -0.4, 0] },
@@ -534,14 +537,18 @@ export const SKILL_SHAPES: Record<string, Shape> = {
     ...([[0.3, 0.38, 0.3], [-0.25, 0.35, 0.35], [0.5, 0.0, 0.5], [-0.05, 0.05, 0.75]] as const).map(([x, y, z], i): Part => ({ geo: ic(i % 2 ? 0.17 : 0.22), c: A(k), p: [x, y, z], r: [i, i * 2, 0], flat: true })),
     glint(k.l, 1.1, [0.55, 0.75, 0.3]), glint(k.l, 0.7, [-0.55, 0.65, 0.3]),
   ] },
+  // ICONS R12 (critic: the long dark sole with a row of white dots read as a rail): a sole no longer than the foot, a heel, laces on the
+  // shaft and hobnails as short silver SPIKES pointing down under sole and heel (a cleated boot, not a track).
   sk_hobboot: { pose: 'stand', turn: 0.95, parts: (k) => [
-    { geo: rb(0.62, 1.0, 0.58, 0.2), c: A(k), p: [-0.38, 0.2, 0] },
-    { geo: rb(1.35, 0.48, 0.6, 0.2), c: A(k), p: [0.0, -0.3, 0] },
-    { geo: sp(0.34), c: k.m, p: [0.6, -0.3, 0], s: [1, 0.9, 1] },
-    { geo: rb(1.55, 0.18, 0.66, 0.07), c: k.d, p: [0.05, -0.62, 0] },
-    { geo: rb(0.42, 0.2, 0.64, 0.06), c: k.d, p: [-0.5, -0.8, 0] },
-    ...[-0.1, 0.25, 0.6].map((x): Part => ({ geo: sp(0.07), c: k.l, p: [x, -0.66, 0.32] })),
-    { geo: rb(0.7, 0.18, 0.64, 0.08), c: k.m, p: [-0.38, 0.68, 0] },
+    { geo: rb(0.62, 1.0, 0.58, 0.2), c: A(k), p: [-0.38, 0.22, 0] },
+    { geo: rb(1.3, 0.48, 0.6, 0.2), c: A(k), p: [0.0, -0.26, 0] },
+    { geo: sp(0.32), c: k.m, p: [0.56, -0.28, 0], s: [1, 0.9, 1] },
+    { geo: rb(1.36, 0.14, 0.64, 0.06), c: k.d, p: [0.04, -0.55, 0] },
+    { geo: rb(0.44, 0.16, 0.62, 0.06), c: k.d, p: [-0.42, -0.68, 0] },
+    ...[0.0, 0.32, 0.6].flatMap((x): Part[] => [-0.18, 0.18].map((z): Part => ({ geo: co(0.075, 0.17, 8), c: k.l, p: [x, -0.68, z], r: [PI, 0, 0] }))),
+    ...[-0.18, 0.18].map((z): Part => ({ geo: co(0.075, 0.17, 8), c: k.l, p: [-0.42, -0.82, z], r: [PI, 0, 0] })),
+    ...[0.02, 0.24, 0.46].map((y): Part => ({ geo: rb(0.06, 0.07, 0.4, 0.03), c: k.l, p: [-0.06, y, 0] })),
+    { geo: rb(0.7, 0.18, 0.64, 0.08), c: k.m, p: [-0.38, 0.7, 0] },
   ] },
   sk_bell: { pose: 'stand', parts: (k) => [
     { geo: cy(0.3, 0.62, 0.8, 28), c: k.m, p: [0, -0.1, 0] },

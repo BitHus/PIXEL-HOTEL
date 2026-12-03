@@ -121,15 +121,29 @@ function tableForTwo(g: THREE.Group, w: number, d: number): void {
   for (const s of [-1, 1]) ex(g, heartPts(0.08), 0.03, gloss('rose'), s * W * 0.27, 0.62, D / 2 - 0.005, 0.01);
   cy(g, 0.11, 0.09, 0.08, jelly('rose', 0.75, 0.4), 0, 0.75, 0, 10);
   fatCandle(g, 0, 0.8, 0, 0.12, 1.4, 0.04);
+  // ICONS R12: a big standing rose heart behind the candle and two plates, so it reads as a table FOR TWO at 32 px.
+  ex(g, heartPts(0.2), 0.05, gloss('rose'), 0, 0.97, -0.2, 0.02);
+  for (const s of [-1, 1]) cy(g, 0.15, 0.13, 0.03, gloss('cream'), s * W * 0.3, 0.75, 0, 12);
 }
 
 // ---- rugs ----
 /** A woven rug: a gold-trimmed rounded slab, a base field, a mid band, a centre lozenge and fat tassels on the short ends. */
-function rug(g: THREE.Group, w: number, d: number, base: PaletteName, edge: PaletteName, mid: PaletteName): void {
+function rug(g: THREE.Group, w: number, d: number, base: PaletteName, edge: PaletteName, mid: PaletteName, centre: 'band' | 'diamond' | 'coin' = 'band'): void {
   rb(g, w * 0.94, 0.05, d * 0.9, edge, 0, 0, 0, 0.022);
   rb(g, w * 0.84, 0.06, d * 0.78, base, 0, 0, 0, 0.022);
   rb(g, w * 0.54, 0.07, d * 0.44, mid, 0, 0, 0, 0.025);
-  rb(g, w * 0.34, 0.08, d * 0.24, base, 0, 0, 0, 0.025);
+  // ICONS R12: rug and shop rug were one shape in two colours: the rug's centre is a gold-edged DIAMOND, the shop rug's a big gold COIN.
+  if (centre === 'diamond') {
+    const s = Math.min(w, d) * 0.3;
+    rb(g, s, 0.08, s, edge, 0, 0, 0, 0.025).rotation.y = Math.PI / 4;
+    rb(g, s * 0.6, 0.09, s * 0.6, base, 0, 0, 0, 0.02).rotation.y = Math.PI / 4;
+    for (const sx of [-1, 1]) rb(g, 0.16, 0.08, 0.16, edge, sx * w * 0.2, 0, 0, 0.025).rotation.y = Math.PI / 4;
+  } else if (centre === 'coin') {
+    const r = Math.min(w, d) * 0.17;
+    cy(g, r, r, 0.08, edge, 0, 0, 0, 16);
+    cy(g, r * 0.7, r * 0.7, 0.09, 'butter', 0, 0, 0, 14);
+    cy(g, r * 0.32, r * 0.32, 0.1, edge, 0, 0, 0, 10);
+  } else rb(g, w * 0.34, 0.08, d * 0.24, base, 0, 0, 0, 0.025);
   for (const s of [-1, 1]) rb(g, 0.1, 0.035, d * 0.74, 'cream', s * (w * 0.47 + 0.05), 0, 0, 0.02);
 }
 function thatchRug(g: THREE.Group, w: number, d: number): void {
@@ -153,8 +167,13 @@ function stairRunner(g: THREE.Group, w: number, d: number): void {
     rb(g, 0.06, 0.07, d * 0.94, 'sky', s * w * 0.28, 0, 0, 0.025);
   }
   rb(g, w * 0.26, 0.07, d * 0.94, 'sky', 0, 0, 0, 0.025);
+  // ICONS R12: fat brass STAIR RODS with round end knobs every half cell (cream lines read as a striped mat, not a stair runner).
   const n = Math.round(d * 2);
-  for (let i = 0; i < n; i++) rb(g, w * 0.84, 0.085, 0.04, 'cream', 0, 0, -d * 0.46 + (d * 0.92 * (i + 0.5)) / n, 0.015);
+  for (let i = 0; i < n; i++) {
+    const z = -d * 0.46 + (d * 0.92 * (i + 0.5)) / n;
+    cyX(g, 0.045, w * 0.92, brass(), 0, 0.08, z, 8);
+    for (const s of [-1, 1]) sph(g, 0.065, brass(), s * w * 0.46, 0.08, z);
+  }
   for (const z of [-d * 0.5, d * 0.5]) rb(g, w * 0.7, 0.035, 0.1, 'sand', 0, 0, z, 0.02);
 }
 
@@ -222,8 +241,8 @@ export const CHUNKY5_MODELS: Record<string, Build> = {
   sweetheart_settle: (g, w) => sweetheartSettle(g, w),
   glazed_table: glazedTable,
   table_for_two: tableForTwo,
-  rug: (g, w, d) => rug(g, w, d, 'crimson', 'gold', 'navy'),
-  shop_rug: (g, w, d) => rug(g, w, d, 'green', 'gold', 'crimson'),
+  rug: (g, w, d) => rug(g, w, d, 'crimson', 'gold', 'navy', 'diamond'),
+  shop_rug: (g, w, d) => rug(g, w, d, 'green', 'gold', 'crimson', 'coin'),
   rug_runner: (g, w, d) => rug(g, w, d, 'forest', 'gold', 'crimson'),
   thatch_rug: thatchRug,
   swirl_rug: swirlRug,

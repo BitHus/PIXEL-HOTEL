@@ -13,7 +13,7 @@ import { fatBarrel } from '../models/chunky.ts';
 import { iron } from '../models/common.ts';
 import { dropFlames } from '../kit.ts';
 import { shapeOf, type Ramp } from './iconCharms3d.ts';
-import { bakeList, beerVariants, furnitureReview, type BakeItem } from './iconBakeList.ts';
+import { ICON_TURN, bakeList, beerVariants, furnitureReview, type BakeItem } from './iconBakeList.ts';
 
 const q = new URLSearchParams(location.search);
 const ONLY = q.get('only');
@@ -73,6 +73,9 @@ function build(item: BakeItem): THREE.Group {
       // into depth, so the fit makes it taller; a FLAT piece (rugs) is tipped toward the camera so its pattern shows.
       else if (t.w >= 2 * t.d && t.height < 40) turn = -0.3; // only LOW long pieces: a tall shelf keeps its front to the camera
       if (!t.wall && (t.height ?? 99) <= 6) flat = true;
+      // ICONS R12: a piece whose identifying side is not its +z front (swing sign board, anchor, coins, scarecrow) names its own turn.
+      const own = ICON_TURN[item.model];
+      if (own !== undefined) turn = own;
     }
     const g = new THREE.Group();
     m.rotation.y = turn;
@@ -192,7 +195,9 @@ function bake(item: BakeItem): Record<number, string> {
 const nodeBranch: Record<string, string> = {};
 for (const n of (skillsData as { nodes: { icon: string; branch: string }[] }).nodes) nodeBranch[n.icon] = n.branch;
 const SET = q.get('set');
-const list = (SET === 'beer' ? beerVariants() : SET === 'furnall' ? furnitureReview(FURNITURE_TYPES.map((t) => t.id)) : bakeList(nodeBranch).filter((it) => !SET || it.group === SET)).filter((it) => !ONLY || it.out.includes(ONLY));
+/** ICONS R12 dev: ?set=furnall&ids=a,b bakes only those furniture types. */
+const IDS = q.get('ids')?.split(',');
+const list = (SET === 'beer' ? beerVariants() : SET === 'furnall' ? furnitureReview(FURNITURE_TYPES.map((t) => t.id).filter((id) => !IDS || IDS.includes(id))) : bakeList(nodeBranch).filter((it) => !SET || it.group === SET)).filter((it) => !ONLY || it.out.includes(ONLY));
 const result: Record<string, Record<number, string>> = {};
 for (const it of list) result[it.out] = bake(it);
 const show = document.getElementById('show')!;

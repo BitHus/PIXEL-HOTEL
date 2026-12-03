@@ -194,6 +194,16 @@ function huntersTable(g: THREE.Group, w: number, d: number): void {
   bx(g, 0.6, 0.04, 0.05, 'gold', 0, 0.68, d * 0.47 + 0.012, 0);
   sph(g, 0.15, 'clay', -w / 2 + 0.5, 0.95, 0).scale.set(1.2, 0.75, 0.95);
   tankard(g, w / 2 - 0.45, 0.86, 0.05);
+  // ICONS R12: the hunter's trophy in the middle of the cloth: a tan stag skull plate with two BIG cream antler racks (the bag icon).
+  sph(g, 0.17, 'tan', 0, 0.97, -0.02).scale.set(0.9, 0.8, 1.1);
+  const A = (x: number, y: number, z: number): [number, number, number] => [x * 1.4, 0.96 + (y - 0.96) * 1.4, z];
+  for (const s of [-1, 1]) {
+    rod(g, A(s * 0.07, 1.0, -0.04), A(s * 0.3, 1.3, -0.08), 0.06, 'cream', 6);
+    rod(g, A(s * 0.3, 1.3, -0.08), A(s * 0.38, 1.58, -0.06), 0.052, 'cream', 6);
+    rod(g, A(s * 0.2, 1.17, -0.06), A(s * 0.14, 1.42, -0.02), 0.045, 'cream', 6);
+    rod(g, A(s * 0.32, 1.34, -0.08), A(s * 0.52, 1.42, -0.08), 0.045, 'cream', 6);
+    for (const [x, y] of [[0.38, 1.58], [0.14, 1.42], [0.52, 1.42]] as const) dot(g, 0.055, 'cream', ...A(s * x, y, -0.06));
+  }
 }
 
 function feastTable(g: THREE.Group, w: number, d: number): void {
@@ -243,13 +253,19 @@ function caskTable(g: THREE.Group): void {
   fatCandle(g, -0.12, 0.94, -0.1, 0.14);
 }
 
+/** ICONS R12: a coffin outline (x = length, y = width): narrow head and foot, wide shoulders a third from the head end. */
+const coffinPts = (L: number, W: number): [number, number][] => [[-L / 2, -W * 0.3], [-L / 2 + L * 0.3, -W / 2], [L / 2, -W * 0.34], [L / 2, W * 0.34], [-L / 2 + L * 0.3, W / 2], [-L / 2, W * 0.3]];
+
 function coffinTable(g: THREE.Group, w: number, d: number): void {
-  rb(g, w * 0.92, 0.18, d * 0.8, 'dusk', 0, 0.54, 0, 0.07, 2);
-  bx(g, w * 0.78, 0.02, d * 0.62, 'plum', 0, 0.72, 0, 0);
-  bx(g, 0.12, 0.03, 0.44, 'gold', -w * 0.1, 0.725, 0, 0);
-  bx(g, 0.4, 0.03, 0.12, 'gold', -w * 0.1, 0.725, 0.06, 0);
+  // ICONS R12: the top IS a coffin (six-sided lid, plum inlay, gold cross; it read as a plain table). Lid top stays 0.72 (OUTDOOR_SURFACES).
+  const body = ex(g, coffinPts(w * 0.94, d * 0.86), 0.12, 'dusk', 0, 0.56, 0, 0.03);
+  body.rotation.x = -Math.PI / 2;
+  const lid = ex(g, coffinPts(w * 0.78, d * 0.64), 0.02, 'plum', 0, 0.69, 0, 0.01);
+  lid.rotation.x = -Math.PI / 2;
+  bx(g, 0.12, 0.03, 0.4, 'gold', -w * 0.16, 0.715, 0, 0);
+  bx(g, 0.36, 0.03, 0.12, 'gold', -w * 0.16, 0.716, 0, 0);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) cy(g, 0.08, 0.12, 0.56, 'night', sx * (w / 2 - 0.22), 0, sz * (d / 2 - 0.2), 8);
-  for (const sx of [-1, 1]) sph(g, 0.06, iron('steel'), sx * w * 0.4, 0.63, d * 0.4);
+  for (const sx of [-1, 1]) sph(g, 0.06, iron('steel'), sx * w * 0.3, 0.63, d * 0.44);
 }
 
 function stallTable(g: THREE.Group, w: number, d: number): void {
@@ -282,14 +298,19 @@ function waitingBench(g: THREE.Group, w: number): void {
 }
 
 function vineBench(g: THREE.Group, w: number): void {
-  rb(g, w * 0.96, 0.14, 0.54, 'forest', 0, 0.26, 0, 0.06, 2);
-  for (const x of [-w / 2 + 0.25, w / 2 - 0.25]) rb(g, 0.17, 0.28, 0.44, 'pine', x, 0, 0, 0.06);
-  cyX(g, 0.04, w * 0.9, 'pine', 0, 0.37, 0.26, 6);
-  for (let i = 0; i < 6; i++) {
-    const x = -w * 0.42 + (i * w * 0.84) / 5;
-    sph(g, 0.1 + (i % 3) * 0.02, i % 2 ? 'lime' : 'green', x, 0.4 + (i % 2) * 0.03, 0.26);
+  // ICONS R12: a real oak bench (seat, two slab ends, a low back; it read as a green caterpillar) with the vine growing ALONG the back
+  // rail and down one end, leaves and three rose blooms. Seat top 0.4 as before.
+  rb(g, w * 0.96, 0.14, 0.54, 'oak', 0, 0.26, 0.02, 0.06, 2);
+  for (const x of [-w / 2 + 0.25, w / 2 - 0.25]) rb(g, 0.17, 0.28, 0.44, 'walnut', x, 0, 0.02, 0.06);
+  for (const x of [-w / 2 + 0.12, w / 2 - 0.12]) rb(g, 0.13, 0.5, 0.13, 'walnut', x, 0.38, -0.2, 0.05);
+  rb(g, w * 0.96, 0.24, 0.12, 'tan', 0, 0.66, -0.2, 0.06, 2);
+  cyX(g, 0.045, w * 0.92, 'forest', 0, 0.92, -0.16, 6);
+  for (let i = 0; i < 7; i++) {
+    const x = -w * 0.44 + (i * w * 0.88) / 6;
+    sph(g, 0.1 + (i % 3) * 0.02, i % 2 ? 'lime' : 'green', x, 0.93 + (i % 2) * 0.04, -0.14).scale.set(1, 0.75, 0.8);
   }
-  for (const x of [-0.62, 0.12, 0.7]) sph(g, 0.065, 'rose', x * w / 2, 0.5, 0.3);
+  for (const y of [0.5, 0.68]) sph(g, 0.09, 'green', w / 2 - 0.12, y, -0.08).scale.set(0.8, 1, 0.8);
+  for (const x of [-0.62, 0.12, 0.7]) sph(g, 0.075, 'rose', x * w / 2, 1.02, -0.06);
 }
 
 function driftwoodBench(g: THREE.Group, w: number): void {
@@ -308,10 +329,19 @@ function diceCup(g: THREE.Group): void {
   cy(g, 0.17, 0.14, 0.3, 'oak', -0.1, 0, -0.02, 12);
   cy(g, 0.18, 0.18, 0.05, 'walnut', -0.1, 0.27, -0.02, 12);
   cy(g, 0.175, 0.175, 0.05, 'walnut', -0.1, 0.04, -0.02, 12);
-  for (const [x, z, r] of [[0.2, 0.12, 0.3], [0.26, -0.14, 0.9]] as const) {
-    const d = rb(g, 0.15, 0.15, 0.15, 'cream', x, 0, z, 0.035, 2);
-    d.rotation.y = r;
-    dot(g, 0.025, 'crimson', x, 0.155, z);
+  // ICONS R12: two 1.3x dice WITH pips on the top and the two faces the camera sees (cheap flat squares, not balls).
+  const pips: Record<number, [number, number][]> = { 1: [[0, 0]], 2: [[-1, -1], [1, 1]], 3: [[-1, -1], [0, 0], [1, 1]], 5: [[-1, -1], [1, -1], [0, 0], [-1, 1], [1, 1]] };
+  for (const [x, z, r, top, front, side] of [[0.2, 0.12, 0.3, 5, 3, 2], [0.26, -0.16, 0.9, 3, 1, 5]] as const) {
+    const die = new THREE.Group();
+    die.position.set(x, 0, z);
+    die.rotation.y = r;
+    g.add(die);
+    const s = 0.2;
+    rb(die, s, s, s, 'cream', 0, 0, 0, 0.032, 2);
+    const q = s * 0.27;
+    for (const [a, b] of pips[top]!) bx(die, 0.038, 0.012, 0.038, 'crimson', a * q, s, b * q, 0);
+    for (const [a, b] of pips[front]!) bx(die, 0.038, 0.038, 0.012, 'night', a * q, s / 2 - 0.019 + b * q, s / 2, 0);
+    for (const [a, b] of pips[side]!) bx(die, 0.012, 0.038, 0.038, 'night', s / 2, s / 2 - 0.019 + b * q, a * q, 0);
   }
 }
 
@@ -349,8 +379,10 @@ function emberLamp(g: THREE.Group): void {
 export function skull(g: THREE.Group, x: number, y: number, z: number, r: number, eye: C = 'night'): void {
   sph(g, r, 'cream', x, y + r * 1.05, z).scale.set(1, 0.95, 1);
   rb(g, r * 1.15, r * 0.6, r * 1.0, 'cream', x, y, z + r * 0.18, r * 0.2);
-  for (const s of [-1, 1]) dot(g, r * 0.27, eye, x + s * r * 0.4, y + r * 1.0, z + r * 0.8);
-  rb(g, r * 0.2, r * 0.24, 0.03, 'tan', x, y + r * 0.56, z + r * 0.92, 0.01);
+  // ICONS R12: big dark sockets set into the face (they were pin dots inside the ball), a nose dot and a wide tooth line: a skull at 32 px.
+  for (const s of [-1, 1]) dot(g, r * 0.3, eye, x + s * r * 0.38, y + r * 0.98, z + r * 0.9).scale.set(1, 1.1, 0.55);
+  dot(g, r * 0.11, eye, x, y + r * 0.66, z + r * 0.94).scale.set(1, 1, 0.5);
+  rb(g, r * 0.62, r * 0.12, 0.03, 'tan', x, y + r * 0.3, z + r * 0.69, 0.01);
 }
 
 function skullLamp(g: THREE.Group): void {
@@ -360,12 +392,28 @@ function skullLamp(g: THREE.Group): void {
   fire(g, 0, 0.6, -0.02, 0.06, 1.6, 3);
 }
 
+/** ICONS R12: a standing scallop shell facing +z: a fan with a scalloped rim (hinge at the bottom), raised ribs, two ear tabs. */
+export function scallop(g: THREE.Group, x: number, y: number, z: number, R: number, c: C, rib: C, depth = 0.1): void {
+  const pts: [number, number][] = [[0, 0]];
+  const n = 7;
+  for (let i = 0; i <= n * 2; i++) {
+    const a = Math.PI * 0.12 + (i / (n * 2)) * Math.PI * 0.76;
+    const k = i % 2 ? R * 0.9 : R;
+    pts.push([-Math.cos(a) * k, Math.sin(a) * k]);
+  }
+  ex(g, pts, depth, c, x, y, z - depth / 2, 0.02);
+  for (let i = 0; i < n; i++) {
+    const a = Math.PI * 0.12 + ((i + 0.5) / n) * Math.PI * 0.76;
+    rod(g, [x, y + R * 0.08, z + depth / 2 + 0.02], [x - Math.cos(a) * R * 0.86, y + Math.sin(a) * R * 0.86, z + depth / 2 + 0.02], R * 0.07, rib, 5);
+  }
+  for (const s of [-1, 1]) bx(g, R * 0.3, R * 0.2, depth, c, x + s * R * 0.2, y - R * 0.02, z, 0.02);
+}
+
 function shellLamp(g: THREE.Group): void {
-  cy(g, 0.2, 0.24, 0.07, 'cream', 0, 0, 0, 12);
-  const sh = sph(g, 0.26, glow('rose', 0.5), 0, 0.3, -0.02);
-  sh.scale.set(1, 0.95, 0.6);
-  for (let i = 0; i < 5; i++) rod(g, [0, 0.08, 0.12], [-0.2 + i * 0.1, 0.5, 0.1 - Math.abs(i - 2) * 0.03], 0.025, 'rose', 5);
-  sph(g, 0.085, 'white', 0, 0.16, 0.16);
+  // ICONS R12: a true scallop fan (it read as a pink mitten), lit from behind, with a glowing pearl at its hinge.
+  cy(g, 0.22, 0.26, 0.08, 'cream', 0, 0, 0, 12);
+  scallop(g, 0, 0.1, -0.04, 0.4, glow('rose', 0.5), 'cream', 0.12);
+  sph(g, 0.085, glow('white', 0.6), 0, 0.17, 0.12);
   fire(g, 0, 0.2, 0.1, 0.03, 1.5, 3);
 }
 
@@ -462,10 +510,12 @@ function tankardRack(g: THREE.Group, w: number): void {
   plaque(g, w * 0.9, 0.22, 0.98, 'oak', 0.09);
   for (const [x, c] of [[-0.36, 'clay'], [0, 'oak'], [0.36, 'tan']] as const) {
     const X = x * w / 1.25;
+    // ICONS R12: fatter tankards (1.25x) with a cream foam head and a thick handle toward the camera.
     rod(g, [X, 1.1, WALL + 0.06], [X, 1.07, WALL + 0.26], 0.035, brass(), 6);
-    cy(g, 0.1, 0.11, 0.24, c, X, 0.72, WALL + 0.19, 10);
-    cy(g, 0.115, 0.115, 0.045, iron('steel'), X, 0.77, WALL + 0.19, 10);
-    rb(g, 0.05, 0.16, 0.06, c, X, 0.78, WALL + 0.31, 0.02);
+    cy(g, 0.125, 0.135, 0.3, c, X, 0.66, WALL + 0.21, 10);
+    cy(g, 0.14, 0.14, 0.05, iron('steel'), X, 0.71, WALL + 0.21, 10);
+    cy(g, 0.11, 0.12, 0.05, 'cream', X, 0.95, WALL + 0.21, 10);
+    rb(g, 0.07, 0.2, 0.07, c, X + 0.15, 0.72, WALL + 0.21, 0.025);
   }
 }
 
@@ -485,7 +535,9 @@ function spiceBundle(g: THREE.Group): void {
   const bunches: [number, PaletteName, number][] = [[-0.24, 'green', 0.5], [0, 'rust', 0.42], [0.24, 'forest', 0.55]];
   for (const [x, c, h] of bunches) {
     cy(g, 0.035, 0.14, h, c, x, 1.24 - h, WALL + 0.14, 8);
-    cy(g, 0.05, 0.05, 0.05, 'sand', x, 1.2, WALL + 0.14, 6);
+    // ICONS R12: a fatter twine tie and a leafy tuft at the bottom of each bunch, so they read as tied herbs (not cones).
+    cy(g, 0.065, 0.065, 0.06, 'sand', x, 1.172, WALL + 0.14, 6);
+    for (const s of [-1, 0, 1]) sph(g, 0.07, c, x + s * 0.08, 1.24 - h + 0.02 - Math.abs(s) * 0.03, WALL + 0.16).scale.set(0.8, 1.2, 0.7);
   }
   for (const y of [0.98, 0.86, 0.75]) sph(g, 0.065, 'crimson', 0.12, y, WALL + 0.17);
 }
@@ -544,6 +596,7 @@ function swingSign(g: THREE.Group): void {
   rod(g, [0, 1.46, WALL], [0, 1.46, 0.6], 0.05, iron('dusk'), 6);
   rod(g, [0, 1.2, WALL + 0.04], [0, 1.44, 0.34], 0.035, iron('dusk'), 6);
   for (const z of [0.2, 0.5]) rod(g, [0, 1.46, z], [0, 1.28, z], 0.025, iron('dusk'), 5);
+  // ICONS R12: the bag icon looks at this board's +x face (iconBakeList ICON_TURN), not the wall-front turn that showed only its edge.
   const board = ex(g, [[-0.42, 0.46], [0.42, 0.46], [0.42, -0.1], [0, -0.46], [-0.42, -0.1]], 0.1, 'crimson', 0, 0.82, 0, 0.03);
   board.rotation.y = Math.PI / 2;
   board.position.set(-0.05, 0.82, 0.35 + 0.0);
@@ -663,7 +716,7 @@ function miniMug(gold: boolean): Build {
     sph(g, 0.2, 'cream', -0.03, 0.37, 0).scale.set(1, 0.5, 1);
     sph(g, 0.09, 'cream', 0.08, 0.44, 0.06);
     sph(g, 0.07, 'white', -0.1, 0.45, -0.02);
-    if (gold) ex(g, starPts(0.08, 0.036), 0.02, 'butter', -0.03, 0.2, 0.225, 0.008);
+    if (gold) ex(g, starPts(0.12, 0.052), 0.02, 'butter', -0.03, 0.18, 0.225, 0.008); // ICONS R12: 1.5x star
   };
 }
 
@@ -761,13 +814,22 @@ function anchor(g: THREE.Group): void {
   const st = iron('steel');
   rb(g, 0.13, 0.92, 0.13, st, 0, 0.14, 0, 0.04);
   rb(g, 0.52, 0.1, 0.12, st, 0, 0.88, 0, 0.04);
-  ring(g, 0.1, 0.04, st, 0, 1.16, 0, 10).rotation.x = 0;
+  // ICONS R12: a fat top ring, a curved crown of 4 segments a side and big arrow flukes (the old 2-segment arms read as a T stand).
+  ring(g, 0.14, 0.05, st, 0, 1.2, 0, 12).rotation.x = 0;
+  sph(g, 0.1, st, 0, 0.22, 0);
   for (const s of [-1, 1]) {
-    rod(g, [0, 0.2, 0], [s * 0.32, 0.32, 0], 0.065, st, 6);
-    rod(g, [s * 0.32, 0.32, 0], [s * 0.36, 0.52, 0], 0.065, st, 6);
-    cy(g, 0, 0.1, 0.16, st, s * 0.36, 0.52, 0, 4);
+    let prev: [number, number, number] = [0, 0.22, 0];
+    for (let i = 1; i <= 4; i++) {
+      const a = (i / 4) * Math.PI * 0.5;
+      const p: [number, number, number] = [s * Math.sin(a) * 0.36, 0.56 - Math.cos(a) * 0.34, 0];
+      rod(g, prev, p, 0.07, st, 6);
+      sph(g, 0.07, st, ...p);
+      prev = p;
+    }
+    const fl = ex(g, [[0, 0.16], [-0.1, -0.04], [0.1, -0.04]], 0.07, st, s * 0.36, 0.62, -0.035, 0.02);
+    fl.rotation.z = s * 0.25;
   }
-  rod(g, [0.06, 1.1, 0.05], [0.26, 0.18, 0.24], 0.035, 'tan', 5);
+  rod(g, [0.08, 1.12, 0.07], [0.28, 0.2, 0.26], 0.04, 'tan', 5);
 }
 
 function scarecrow(g: THREE.Group): void {
@@ -775,10 +837,13 @@ function scarecrow(g: THREE.Group): void {
   cyX(g, 0.06, 1.04, 'oak', 0, 1.35, -0.05, 6);
   const shirt = cy(g, 0.24, 0.32, 0.62, 'crimson', 0, 0.8, 0, 10);
   shirt.scale.z = 0.65;
+  // ICONS R12: longer sleeves and fat straw tufts at the cuffs (the arms-out cross is what says scarecrow), a sand patch on the shirt.
   for (const s of [-1, 1]) {
-    cyX(g, 0.12, 0.42, 'crimson', s * 0.34, 1.35, -0.02, 8);
-    sph(g, 0.1, 'butter', s * 0.6, 1.33, -0.02);
+    cyX(g, 0.12, 0.5, 'crimson', s * 0.36, 1.35, -0.02, 8);
+    sph(g, 0.13, 'butter', s * 0.66, 1.33, -0.02).scale.set(1, 0.8, 0.9);
+    cy(g, 0.02, 0.05, 0.16, 'gold', s * 0.72, 1.16, -0.02, 4);
   }
+  rb(g, 0.14, 0.14, 0.03, 'sand', 0.08, 1.06, 0.2, 0.02);
   rb(g, 0.54, 0.09, 0.36, 'walnut', 0, 0.92, 0, 0.03);
   sph(g, 0.22, 'sand', 0, 1.64, 0);
   for (const s of [-1, 1]) dot(g, 0.04, 'night', s * 0.08, 1.67, 0.2);
@@ -833,8 +898,13 @@ function boneChair(g: THREE.Group): void {
     cy(g, 0.065, 0.065, 0.86, 'cream', sx * 0.27, 0.5, -0.26, 8);
     sph(g, 0.09, 'cream', sx * 0.27, 1.38, -0.26);
   }
-  for (const y of [0.72, 0.98]) cyX(g, 0.055, 0.54, 'cream', 0, y, -0.26, 6);
-  skull(g, 0, 1.16, -0.26, 0.16);
+  // ICONS R12: crossed bones on the back and a big skull crest between the post tops (a plain chair at 32 px before).
+  cyX(g, 0.055, 0.54, 'cream', 0, 0.62, -0.26, 6);
+  for (const s of [-1, 1]) {
+    rod(g, [-0.2 * s, 0.66, -0.2], [0.2 * s, 1.06, -0.2], 0.05, 'cream', 6);
+    for (const e of [-1, 1]) dot(g, 0.065, 'cream', e * 0.2 * s, e > 0 ? 1.06 : 0.66, -0.2);
+  }
+  skull(g, 0, 1.0, -0.22, 0.28);
 }
 
 function boneThrone(g: THREE.Group, w: number, d: number): void {
@@ -849,9 +919,12 @@ function boneThrone(g: THREE.Group, w: number, d: number): void {
   }
   for (const s of [-1, 1]) {
     rod(g, [s * w * 0.33, 0.52, -d * 0.2], [s * w * 0.33, 0.88, d * 0.2], 0.075, 'cream', 6);
-    skull(g, s * w * 0.33, 0.84, d * 0.2, 0.13);
+    skull(g, s * w * 0.33, 0.84, d * 0.2, 0.15);
   }
-  skull(g, 0, 2.3, -d * 0.24, 0.22, glow('cyan', 1.5));
+  // ICONS R12: a dark slate back slab behind the bone pipes (the throne silhouette) and the crown skull IN FRONT of the middle pipe
+  // (it sat inside it), bigger, with glowing eyes.
+  rb(g, w * 0.78, 1.5, 0.14, 'dusk', 0, 0.14, -d * 0.36, 0.08, 2);
+  skull(g, 0, 1.5, -d * 0.1, 0.36, glow('cyan', 1.5));
 }
 
 function petBasket(g: THREE.Group): void {
@@ -859,8 +932,19 @@ function petBasket(g: THREE.Group): void {
   for (const y of [0.07, 0.17]) ring(g, y < 0.1 ? 0.39 : 0.425, 0.03, 'tan', 0, y, 0, 16);
   ring(g, 0.43, 0.065, 'oak', 0, 0.28, 0, 16);
   cy(g, 0.36, 0.36, 0.11, 'crimson', 0, 0.18, 0, 16);
-  sph(g, 0.15, 'cream', -0.1, 0.28, 0.06).scale.set(1.4, 0.5, 1);
-  sph(g, 0.06, 'rose', 0.2, 0.3, -0.12);
+  // ICONS R12: a curled sleeping cat on the cushion (the bag icon is a basket WITH a cat): a fat orange body, a head with two ears and
+  // closed eyes, a cream chest, a tail wrapped round the front; the rose yarn ball beside it.
+  sph(g, 0.24, 'orange', 0.04, 0.33, -0.04).scale.set(1.2, 0.62, 1);
+  sph(g, 0.15, 'orange', -0.16, 0.42, 0.12);
+  sph(g, 0.09, 'cream', -0.14, 0.38, 0.22).scale.set(1, 0.8, 0.7);
+  for (const s of [-1, 1]) cy(g, 0, 0.06, 0.12, 'rust', -0.16 + s * 0.08, 0.52, 0.1, 4);
+  for (const s of [-1, 1]) bx(g, 0.05, 0.015, 0.015, 'walnut', -0.16 + s * 0.055, 0.44, 0.27, 0);
+  const tail = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.05, 5, 10, Math.PI * 0.9), m('rust'));
+  tail.rotation.x = Math.PI / 2;
+  tail.rotation.z = 0.2;
+  tail.position.set(0.1, 0.33, 0.04);
+  g.add(tail);
+  sph(g, 0.08, 'rose', 0.3, 0.32, 0.2);
 }
 
 // ---------- 9. keg stack, the green throne ----------
@@ -891,6 +975,16 @@ function sunkenThrone(g: THREE.Group): void {
     sph(g, 0.08, 'gold', s * 0.33, 0.78, 0.28);
   }
   for (const [x, y, c] of [[-0.24, 0.82, 'cyan'], [0.22, 1.2, 'white'], [-0.08, 1.46, 'rose'], [0.26, 0.4, 'sky']] as const) sph(g, 0.075, c, x, y, -0.2);
+  // ICONS R12: what makes it SUNKEN at 32 px: a big rose scallop crest on the back, lime seaweed fronds up both sides.
+  scallop(g, 0, 1.6, -0.17, 0.3, 'rose', 'cream', 0.08);
+  for (const s of [-1, 1]) {
+    let prev: [number, number, number] = [s * 0.42, 0.14, -0.1];
+    for (let i = 1; i <= 4; i++) {
+      const p: [number, number, number] = [s * (0.42 + (i % 2 ? 0.07 : -0.02)), 0.14 + i * 0.32, -0.1 + (i % 2) * 0.05];
+      rod(g, prev, p, 0.05, 'lime', 5);
+      prev = p;
+    }
+  }
 }
 
 /** Round 2 (2 Dec): the rebuilt pieces by furniture type id. */

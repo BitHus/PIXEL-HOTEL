@@ -1,4 +1,4 @@
-// The parts every blocky look has: head, ears, nose, cheeks, the face (eyes, joy arcs, brows, four mouths on their own
+// The parts every blocky look has: head, ears, nose, cheeks, the face (eyes, joy arcs, four mouths on their own
 // bones for blink and moods) and the two mittens. Limbs are drawn by the clothes (skin where bare), so nothing is drawn twice.
 import type { Look } from '../look3d.ts';
 import type { BlockyBuilder } from './builder.ts';
@@ -59,8 +59,11 @@ export function buildHead(f: BlockyBuilder, L: Look): void {
     f.add('eyes', oval(0.03 * k, 0.032 * k, 6), 'white', x - 0.011 * k, 0.022 * k, 0.009);
     f.add('eyesJoy', curve(0.088 * k, -0.036 * k, 0.027 * k, 4), 'ink', x, 0, 0.007);
   }
-  const browZ = headFrontZ(P, F.eyeX, F.browY) - P.headD / 2 + 0.006;
-  for (const b of ['browL', 'browR'] as const) f.add(b, curve(0.082 * k, -0.012, 0.022 * k, 3), L.hair[3], 0, 0, browZ);
+  // Owner 3 Dec late: no brows (DOLL_BROWS 'none' covers the classic face too; ?brows=mood in a dev build for sheets).
+  if (DOLL_BROWS === 'mood') {
+    const browZ = headFrontZ(P, F.eyeX, F.browY) - P.headD / 2 + 0.006;
+    for (const b of ['browL', 'browR'] as const) f.add(b, curve(0.082 * k, -0.012, 0.022 * k, 3), 'ink', 0, 0, browZ);
+  }
   // Mouths (one shown at a time): a soft closed smile, a wide grin, a round "o", a small frown.
   f.add('mouth', curve(0.08 * k, 0.017, 0.02, 4), 'walnut', 0, 0, 0.006);
   f.add('mouthSmile', oval(0.11 * k, 0.1 * k, 8, Math.PI, Math.PI * 2), 'walnut', 0, 0.022 * k, 0.006);

@@ -1,0 +1,118 @@
+// LW6 CRITTERS THAT REACT in the realm (3D; docs/PLAN-LIVELY-WORLDS-4DEC.md LW6): rabbits in the meadow, frogs on the banks, ground
+// birds on grass and paths, crabs on the sandy shore, only near the avatar (critterPlan.ts crittersOf: each UTC day elsewhere). They idle
+// (nibble, peck, snip) and flee the moment the avatar comes within 3 blocks: hop away, scurry sideways, dive, fly off and come back later.
+// ALL drawn by ONE instanced box mesh (boxBatch.ts: 1 draw call, <= CRITTER_TRIS_MAX = 672 triangles), culled per column chunk with the
+// realm's view test; Low quality hides them; reduced motion = they sit still (no hop, no flight). Draw only: nothing caught, nothing saved.
+// Behind REALM_LIFE_ENABLED or `?life=1` (client/src/api/lifeFlags.ts).
+import * as THREE from 'three';
+import { REALM_CHUNK, type RealmGrid } from '@pixel-hotel/shared';
+import { lifeFlags } from '../../api/lifeFlags.ts';
+import { activeQuality } from '../core/qualityStage3d.ts';
+import { BoxBatch } from './boxBatch.ts';
+import { CRITTER_MODELS, CRITTER_PARTS_MAX, CRITTER_REPICK_STEP, type Critter, type CritterLand, critterLandOf, critterPose, crittersOf, newCritter, stepCritter } from './critterPlan.ts';
+
+const tmp = { model: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), p: new THREE.Vector3(), s: new THREE.Vector3(1, 1, 1) };
+
+/** The chunk box a critter is culled with (its spot's column chunk, a few blocks up for a flying bird). */
+function chunkBox(x: number, y: number, z: number): THREE.Box3 {
+  const cx = Math.floor(x / REALM_CHUNK);
+  const cz = Math.floor(z / REALM_CHUNK);
+  return new THREE.Box3(new THREE.Vector3(cx * REALM_CHUNK - 8, y - 1, cz * REALM_CHUNK - 8), new THREE.Vector3((cx + 1) * REALM_CHUNK + 8, y + 5, (cz + 1) * REALM_CHUNK + 8));
+}
+
+export class RealmCritters3d {
+  readonly group = new THREE.Group();
+  private readonly batch: BoxBatch;
+  private grid: RealmGrid | null = null;
+  private land: CritterLand | null = null;
+  private at: { x: number; z: number; day: number } | null = null;
+  private live: { c: Critter; box: THREE.Box3 }[] = [];
+  private shown = 0;
+  private fled = 0;
+  private readonly on: boolean;
+
+  constructor(parent: THREE.Object3D, on: boolean = lifeFlags().life) {
+    this.on = on;
+    this.group.name = 'realmCritters';
+    this.batch = new BoxBatch(this.group, CRITTER_PARTS_MAX, 'critters');
+    this.group.visible = on;
+    parent.add(this.group);
+  }
+
+  /** The land (null = leaving the realm). Picks again on the next update. */
+  set(g: RealmGrid | null): void {
+    this.grid = g;
+    this.land = g ? critterLandOf(g) : null;
+    this.at = null;
+    if (!g) this.live = [];
+  }
+
+  /**
+   * Once a frame. `nowMs` = the API clock (the UTC day of the spots); `feet` = the avatar; `needs` = the realm's view test; `still` =
+   * reduced motion. Re-picks when the avatar moved CRITTER_REPICK_STEP columns or the day changed (a critter that is still picked keeps
+   * its state, so a fleeing rabbit is never reset).
+   */
+  update(nowMs: number, feet: { x: number; z: number }, needs: ((box: THREE.Box3, casts: boolean) => boolean) | null, still: boolean): void {
+    const low = activeQuality()?.tier === 'low';
+    this.group.visible = this.on && !!this.grid && !low;
+    if (!this.group.visible || !this.grid || !this.land) {
+      this.shown = 0;
+      return;
+    }
+    const day = Math.floor(nowMs / 86_400_000);
+    const a = this.at;
+    if (!a || a.day !== day || Math.max(Math.abs(a.x - feet.x), Math.abs(a.z - feet.z)) >= CRITTER_REPICK_STEP) this.repick(feet, day);
+    const t = performance.now();
+    const { model, q, e, p, s } = tmp;
+    this.batch.begin();
+    let shown = 0;
+    for (const L of this.live) {
+      if (stepCritter(L.c, feet.x, feet.z, t, this.land, still)) this.fled++;
+      if (needs && !needs(L.box, false)) continue;
+      const pose = critterPose(L.c, t, still);
+      if (!pose.visible) continue;
+      shown++;
+      e.set(0, pose.yaw, 0);
+      model.compose(p.set(pose.x, pose.y, pose.z), q.setFromEuler(e), s);
+      for (const pt of CRITTER_MODELS[L.c.spot.kind]) {
+        if (!pt.role) this.batch.part(model, pt);
+        else if (pt.role === 'head') this.batch.part(model, { ...pt, y: pt.y - pose.head, z: pt.z + Math.abs(pose.head) * 0.6 });
+        else if (pt.role === 'claw') this.batch.part(model, { ...pt, rx: -pose.claw });
+        else this.batch.part(model, { ...pt, rz: (pt.role === 'wingL' ? 1 : -1) * (0.2 + pose.flap) });
+      }
+    }
+    this.batch.end();
+    this.shown = shown;
+  }
+
+  private repick(feet: { x: number; z: number }, day: number): void {
+    this.at = { x: feet.x, z: feet.z, day };
+    const spots = crittersOf(this.land!, this.grid!.seed, day, feet.x, feet.z);
+    const keep = new Map(this.live.map((L) => [L.c.spot.id, L]));
+    this.live = spots.map((sp) => keep.get(sp.id) ?? { c: newCritter(sp), box: chunkBox(sp.x, sp.y, sp.z) });
+  }
+
+  /** Leaving the realm. */
+  clear(): void {
+    this.set(null);
+    this.batch.begin();
+    this.batch.end();
+    this.shown = 0;
+  }
+
+  /** e2e / perf: flag, critters picked per kind, drawn now, flights so far, instances, draw calls, where they sit. */
+  stats(): { on: boolean; critters: number; kinds: Record<string, number>; shown: number; fled: number; parts: number; calls: number; spots: { kind: string; x: number; z: number; away: boolean; fleeing: boolean }[] } {
+    const kinds: Record<string, number> = {};
+    for (const L of this.live) kinds[L.c.spot.kind] = (kinds[L.c.spot.kind] ?? 0) + 1;
+    return {
+      on: this.on && this.group.visible,
+      critters: this.live.length,
+      kinds,
+      shown: this.shown,
+      fled: this.fled,
+      parts: this.batch.count,
+      calls: this.group.visible ? this.batch.calls : 0,
+      spots: this.live.map((L) => ({ kind: L.c.spot.kind, x: L.c.x, z: L.c.z, away: L.c.away > 0, fleeing: L.c.flee !== null })),
+    };
+  }
+}

@@ -3,7 +3,7 @@
 // (build/build3d.ts); a block or seed slot is handed to `selectMaterial` (the blocks/farm worker's hook, three/blocks/); moving, the
 // long press and the Drop button go through the GameAPI.
 import {
-  countInInventory, couldTryPairs, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, glowingSeeds, isBlockId, isMaterialId, isSeedId, markGlowed, rankOf,
+  chainLine, countInInventory, couldTryPairs, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, glowingSeeds, isBlockId, isMaterialId, isSeedId, markGlowed, rankOf,
   roomDropsHere, type GameAPI, type Inventory, type MaterialId, type Player, type Room, type SeedId,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
@@ -146,7 +146,10 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   }
   let tryPairs = new Map<SeedId, string[]>();
   let glowing = new Set<string>();
+  // GP3-6 / GP3-12: the gear owned, read on every refresh, so a bar's loop line names the next forge piece.
+  let gearNow: readonly string[] = [];
   const drawer = createInventoryDrawer({
+    next: (id) => chainLine({ materials: inv.materials as Record<string, number | undefined>, gear: gearNow }, id),
     ui: h.ui,
     hotbar: hotbar.el,
     bagButton,
@@ -224,6 +227,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   async function refresh(): Promise<void> {
     inv = await api.getInventory();
     const p = await api.getPlayer();
+    gearNow = p.gear;
     h.onPlayer(p);
     const room = h.room();
     const m = inv.materials;

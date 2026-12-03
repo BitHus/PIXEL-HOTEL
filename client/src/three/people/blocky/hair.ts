@@ -1,3 +1,5 @@
+// RETIRED (owner 3 Dec late, ROADMAP L11, FIXLIST O22 option C: NO HAIR): the game never calls these builders any more
+// (figure.ts draws no hair). Kept only for the dev sheets / art-src/blocky/tris.ts and in case the owner brings hair back.
 // Blocky hair, r2 (DOLL POLISH 2 Dec): every style is a few CHUNKY rounded blocks that hug the head, so the silhouette reads
 // as a cute doll at 24 to 40 px. The base is a SHELL (one rounded block round the back and both sides, its front edge
 // behind the cheeks, so it never sticks out like a flap or a headphone), a CAP over the crown and one chunky fringe; each

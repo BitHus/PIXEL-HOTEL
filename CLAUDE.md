@@ -94,6 +94,7 @@ Original names, art and assets only. Never copy Habbo, Travellers Rest or any ot
 - Proportions: cosy three-head figure on a 32x64 canvas, feet bottom centre, about 54 px tall, nothing above 64; down, up, right drawn, left mirrored; walk = 4 frames, sit = 1 per facing. (full: docs/BRIEF.md (already there))
 - Look: medieval (docs/ART-STYLE.md), Endesga 32 only, 1 px dark warm outline added by code, light top-left; the box avatar (avatarParts.ts) is the FALLBACK until the new avatar is signed off. (full: docs/BRIEF.md (already there))
 - Clothing is data (clothing.json); an id never changes; NPCs use the same body and layers, roles in npcRoles.json. (full: docs/BRIEF.md MOVED-AV-CLOTHING)
+- 3D NO HAIR, NO BROWS (owner 3 Dec late, ROADMAP L11): 3D characters draw no hair and no eyebrows; hair ids and colours stay in looks, saves and role data but draw nothing; the maker has no Hair tab; hats sit on the bare head.
 - Character creation once at a new game: look pickers, display name max 16 (letters, digits, spaces), no tavern-name question (innName = "<Name>'s Tavern"), say "tavern" never "inn"; then hotel shape, then the intro. (full: docs/BRIEF.md MOVED-AV-CREATE)
 
 9. ECONOMY (all numbers in shared/config.ts)

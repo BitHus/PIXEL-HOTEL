@@ -1,12 +1,14 @@
 // 3D character maker: WHAT can be picked (pure, no DOM). The tabs, the clothing choices per slot (free, starter and
 // unlocked pieces of shared/data/clothing.json; every id has a 3D part, so no "drawn PNG" filter as in 2D) and the
 // colour lists (config LOOK_COLORS). createPlayer / setLook check the result again (lookAllowed).
+// NO HAIR (owner 3 Dec late, ROADMAP L11): no Hair tab; a look keeps its hair style and colour (saves stay valid), the
+// figure draws nothing for them and the random look leaves them as they were.
 import { LOOK_COLORS, SLOT_FIELD, selectableClothing, type AvatarLook, type ClothingSlot, type ClothingType } from '@pixel-hotel/shared';
 
-export type ColorField = 'skin' | 'hair' | 'shirt' | 'legs' | 'shoes';
+export type ColorField = 'skin' | 'shirt' | 'legs' | 'shoes';
 
 export interface TabDef {
-  id: 'body' | 'hair' | 'top' | 'bottoms' | 'shoes' | 'hat' | 'outer';
+  id: 'body' | 'top' | 'bottoms' | 'shoes' | 'hat' | 'outer';
   label: string;
   /** The clothing slot whose pieces this tab shows (none for Body and Shoes). */
   slot?: ClothingSlot;
@@ -18,7 +20,6 @@ export interface TabDef {
 
 export const TABS: readonly TabDef[] = [
   { id: 'body', label: 'Body', color: { field: 'skin', list: LOOK_COLORS.skin, label: 'Skin' } },
-  { id: 'hair', label: 'Hair', slot: 'hair', color: { field: 'hair', list: LOOK_COLORS.hair, label: 'Hair colour' } },
   { id: 'top', label: 'Top', slot: 'top', color: { field: 'shirt', list: LOOK_COLORS.top, label: 'Top colour' } },
   { id: 'bottoms', label: 'Legs', slot: 'bottoms', color: { field: 'legs', list: LOOK_COLORS.bottoms, label: 'Legs colour' } },
   { id: 'shoes', label: 'Shoes', color: { field: 'shoes', list: LOOK_COLORS.shoes, label: 'Shoes colour' } },
@@ -44,18 +45,16 @@ export function withPiece(look: AvatarLook, slot: ClothingSlot, id: string): Ava
   return next;
 }
 
-/** A random look from the free choices; `rng` in [0, 1). Hats and outer pieces stay as they were. */
+/** A random look from the free choices; `rng` in [0, 1). Hats, outer pieces and the (undrawn) hair stay as they were. */
 export function randomLook(base: AvatarLook, rng: () => number, unlocked: readonly string[] = []): AvatarLook {
   const pick = <T>(xs: readonly T[]): T => xs[Math.min(xs.length - 1, Math.floor(rng() * xs.length))]!;
-  const style = (slot: 'hair' | 'top' | 'bottoms'): string => pick(optionsFor(slot, unlocked)).id;
+  const style = (slot: 'top' | 'bottoms'): string => pick(optionsFor(slot, unlocked)).id;
   return {
     ...base,
     skin: pick(LOOK_COLORS.skin),
-    hair: pick(LOOK_COLORS.hair),
     shirt: pick(LOOK_COLORS.top),
     legs: pick(LOOK_COLORS.bottoms),
     shoes: pick(LOOK_COLORS.shoes),
-    hairStyle: style('hair'),
     top: style('top'),
     bottoms: style('bottoms'),
   };

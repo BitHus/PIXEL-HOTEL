@@ -122,7 +122,56 @@ function coalHeap(k: Ramp): Part[] {
   ];
 }
 
+/** The top part of a sphere (0 .. frac of the half from the pole): a cap that sits on a bigger ball (turnip shoulder, gel dome). */
+const cap = (r: number, frac: number): THREE.BufferGeometry => new THREE.SphereGeometry(r, 24, 12, 0, Math.PI * 2, 0, (Math.PI / 2) * frac);
+
+/** ICONS R12 TURNIP (the old spiky pixel icon): a round cream bulb with a purple shoulder cap (k.m) and a plum rim (k.d), a pointed
+ *  taproot, three fat green leaves (accent) fanning up from a short stem. */
+function turnip(k: Ramp): Part[] {
+  const leaf = k.a ?? C.green;
+  return [
+    { geo: sp(0.62), c: k.l, p: [0, -0.18, 0], s: [1, 0.92, 1] },
+    { geo: cap(0.64, 0.72), c: k.m, p: [0, -0.16, 0], s: [1, 0.92, 1] },
+    { geo: to(0.5, 0.05), c: k.d, p: [0, 0.18, 0], r: [Math.PI / 2, 0, 0] },
+    { geo: co(0.16, 0.42, 12), c: k.l, p: [0.04, -0.9, 0], r: [Math.PI, 0, 0.15] },
+    { geo: cy(0.09, 0.13, 0.18, 10), c: k.d, p: [0, 0.48, 0] },
+    { geo: sp(0.24), c: leaf, p: [-0.3, 0.82, 0.02], s: [0.55, 1.35, 0.32], r: [0, 0.2, 0.55] },
+    { geo: sp(0.26), c: leaf, p: [0.02, 0.92, -0.04], s: [0.55, 1.45, 0.32], r: [0, -0.3, 0] },
+    { geo: sp(0.24), c: leaf, p: [0.32, 0.8, 0.04], s: [0.55, 1.35, 0.32], r: [0, -0.2, -0.55] },
+  ];
+}
+
+/** ICONS R12 POTATO: one knobbly oval (three welded lumps, k.m), dark eyes (k.d), a lit top-left patch (k.l), one tiny sprout (accent). */
+function potato(k: Ramp): Part[] {
+  return [
+    { geo: sp(0.6), c: k.m, p: [0, -0.05, 0], s: [1.4, 0.82, 1] },
+    { geo: sp(0.38), c: k.m, p: [0.5, 0.0, 0.1], s: [1, 0.85, 1] },
+    { geo: sp(0.36), c: k.m, p: [-0.5, -0.1, -0.05], s: [1, 0.85, 1] },
+    { geo: sp(0.3), c: k.l, p: [-0.28, 0.24, 0.14], s: [1.3, 0.45, 0.9] },
+    ...([[0.25, 0.12, 0.5], [-0.15, -0.12, 0.55], [0.62, -0.08, 0.4], [-0.6, 0.05, 0.3]] as const).map(([x, y, z]): Part => ({ geo: sp(0.065), c: k.d, p: [x, y, z], s: [1, 0.7, 0.5] })),
+    { geo: cy(0.04, 0.05, 0.2, 8), c: k.a ?? C.lime, p: [0.28, 0.48, 0.1], r: [0, 0, -0.4] },
+    { geo: sp(0.08), c: k.a ?? C.lime, p: [0.34, 0.6, 0.1], s: [1.4, 0.6, 1] },
+  ];
+}
+
+/** ICONS R12 SLIME GEL: a wobbly jelly drop (dome + a curled tip, k.m), a darker foot puddle (k.d), two lime bubbles (k.l), one white
+ *  shine (accent): the jelly read as a spiky crystal in the old pixel icon. */
+function slimeGel(k: Ramp): Part[] {
+  return [
+    { geo: cy(0.66, 0.7, 0.12, 28), c: k.d, p: [0, -0.7, 0] },
+    { geo: cap(0.62, 1), c: k.m, p: [0, -0.66, 0], s: [1, 1.25, 1] },
+    { geo: sp(0.36), c: k.m, p: [0.03, 0.12, 0] },
+    { geo: co(0.22, 0.5, 16), c: k.m, p: [0.14, 0.58, 0], r: [0, 0, -0.5] },
+    { geo: sp(0.14), c: k.l, p: [0.3, -0.32, 0.48] },
+    { geo: sp(0.1), c: k.l, p: [-0.3, -0.5, 0.45] },
+    { geo: sp(0.16), c: k.a ?? C.white, p: [-0.24, 0.02, 0.4], s: [1.3, 0.8, 0.6], r: [0, 0, 0.5] },
+  ];
+}
+
 export const MATERIAL_SHAPES: Record<string, Shape> = {
+  mt_turnip: { pose: 'stand', parts: turnip },
+  mt_potato: { pose: 'stand', parts: potato },
+  mt_slime_gel: { pose: 'stand', parts: slimeGel },
   mt_wood: { pose: 'stand', parts: wood },
   mt_cloth: { pose: 'stand', parts: cloth },
   mt_nugget: { pose: 'stand', parts: nugget },

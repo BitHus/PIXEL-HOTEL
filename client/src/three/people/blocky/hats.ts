@@ -1,5 +1,6 @@
 // Blocky hats: rounded-square hats that follow the blocky head, one per hat id (clothing.json plus the role-only ones).
-// Colours are the clothing icon colours (a, b). 'front' hats keep the lower hair; 'all' hats hide it.
+// Colours are the clothing icon colours (a, b). 'front' / 'all' (hides) is kept as data; since NO HAIR (owner 3 Dec late)
+// every hat sits on the bare head.
 // Brims sit high and tip back so the face stays readable from the 30 degree camera.
 import type { PaletteName } from '@pixel-hotel/shared';
 import type { BlockyBuilder, BoxOpts } from './builder.ts';
@@ -13,7 +14,7 @@ export interface HatDef {
   fallback: [PaletteName, PaletteName];
   /** r3: head bone y of the hat's lower edge (the hair tucks under it). Default: just over the hat seat. */
   low?: (f: F) => number;
-  /** r3: the hat sits ON the full hair (a ring of flowers, a thin circlet): the hair is drawn as without a hat. */
+  /** r3: a ring that rests on the head (flowers, a thin circlet). Since NO HAIR (3 Dec late) it hugs the bare head. */
   onHair?: boolean;
 }
 
@@ -29,6 +30,18 @@ export function hatLow(f: F, h: HatDef): number {
 }
 /** Crowns sit high on the head: their band starts here. */
 const crownLow = (f: F): number => dims(f).t - 0.045;
+/** NO HAIR (owner 3 Dec late): how far the bare head's side stands in from its full half width at head bone y (the head's
+ *  top bevel is about headR * 1.05, body.ts). A ring that rests ON the head (flower crown, circlet) uses it to hug it. */
+export function headInsetAt(f: F, y: number): number {
+  const { t, r } = dims(f);
+  const tr = r * 1.05;
+  const below = t - y;
+  if (below >= tr) return 0;
+  const dy = tr - below;
+  return tr - Math.sqrt(Math.max(0, tr * tr - dy * dy));
+}
+/** A ring resting on the bare head: its band runs from y0 to y1 and stands `gap` off the head at its middle. */
+const ringGrow = (f: F, y0: number, y1: number, gap: number): number => gap - headInsetAt(f, (y0 + y1) / 2);
 
 /** A rounded-square slab centred over the head, from y0 to y1, `grow` wider than the head on every side. */
 function slab(f: F, c: PaletteName, grow: number, y0: number, y1: number, o: BoxOpts = {}, z = 0): void {
@@ -120,17 +133,23 @@ export const HATS: Record<string, HatDef> = {
     for (const sx of [-1, 1]) f.add('head', oval(0.03, 0.032, 6), 'ink', sx * 0.022, y + 0.095, hd + 0.039);
   } },
   flower_crown: { hides: 'front', onHair: true, fallback: ['pine', 'orchid'], build: (f, a, b) => {
-    const { hw, hd, t } = dims(f);
-    // r3: a ring of flowers ON the hair (the solid green slab read as a bald green cap), on a thin green band hugging it.
-    slab(f, a, 0.05, t - 0.03, t - 0.002, {}, 0);
+    const { hw, hd } = dims(f);
+    // r3: a ring of flowers (the solid green slab read as a bald green cap), on a thin green band hugging it. NO HAIR
+    // (3 Dec late): the ring rests on the bare head at the hat seat (was on the hair cap at the very top, where the bare
+    // head is rounded in and the ring floated) and hugs it (grow from the head's inset there).
+    const y0 = seat(f) + 0.005;
+    const y1 = y0 + 0.028;
+    const g0 = ringGrow(f, y0, y1, 0.014);
+    slab(f, a, g0, y0, y1, {}, 0);
     const cols: PaletteName[] = [b, 'butter', 'rose', 'white'];
     const n = 6;
     const sq = (v: number): number => Math.sign(v) * Math.abs(v) ** 0.7;
+    const out = g0 - 0.004;
     for (let i = 0; i < n; i++) {
       const g = (i / n) * Math.PI * 2;
-      const x = sq(Math.sin(g)) * (hw + 0.025);
-      const z = sq(Math.cos(g)) * (hd + 0.025);
-      const y = t - 0.012 + (i % 2) * 0.016;
+      const x = sq(Math.sin(g)) * (hw + out);
+      const z = sq(Math.cos(g)) * (hd + out);
+      const y = y1 - 0.004 + (i % 2) * 0.016;
       f.ball('head', 0.072, cols[i % 4]!, x, y, z, 1, 0.66, 1, 1, { ry: g + Math.PI / 4 }); // r1: a soft blossom (8 tris, was a 28-tri block)
     }
   } },
@@ -202,8 +221,10 @@ export const HATS: Record<string, HatDef> = {
   circlet: { hides: 'front', onHair: true, fallback: ['gold', 'sky'], build: (f, a, b) => {
     const { hd, t, k } = dims(f);
     const y = t - 0.1 * k;
-    slab(f, a, 0.058, y, y + 0.034, { kind: 'metal' }, 0);
-    f.spike('head', 0.09, 0.08, 0.03, a, 0, y + 0.026, hd + 0.063, { kind: 'metal' });
-    f.ball('head', 0.036, b, 0, y + 0.02, hd + 0.07, 1, 1.15, 0.6, 2, { kind: 'glow' });
+    // NO HAIR (3 Dec late): the band hugs the bare head (was grown 0.058 round the hair); the gem sits on its front.
+    const g = ringGrow(f, y, y + 0.034, 0.012);
+    slab(f, a, g, y, y + 0.034, { kind: 'metal' }, 0);
+    f.spike('head', 0.09, 0.08, 0.03, a, 0, y + 0.026, hd + g + 0.005, { kind: 'metal' });
+    f.ball('head', 0.036, b, 0, y + 0.02, hd + g + 0.012, 1, 1.15, 0.6, 2, { kind: 'glow' });
   } },
 };

@@ -81,9 +81,10 @@ const r3 = (n: number): number => Math.round(n * 1000) / 1000;
 
 /** DOLL BROWS (r3): 'mood' = two tiny dark dashes tight over the eyes, shown ONLY for a mood that needs them (sad, angry,
  *  surprised, a swing); neutral and happy faces have none. 'none' = no brow geometry at all (the mood reads from eyes and
- *  mouth). In a dev build ?brows=none|mood overrides it (sheets). */
+ *  mouth). In a dev build ?brows=none|mood overrides it (sheets). OWNER 3 Dec late (ROADMAP L11, FIXLIST O22 C): 'none',
+ *  no brows on any face (the brow bones stay in the rig so poses and saves are unchanged; they carry no geometry). */
 export type DollBrows = 'none' | 'mood';
-export const DOLL_BROWS_CHOICE: DollBrows = 'mood';
+export const DOLL_BROWS_CHOICE: DollBrows = 'none';
 function chosenBrows(): DollBrows {
   try {
     if (import.meta.env?.DEV && typeof location !== 'undefined') {

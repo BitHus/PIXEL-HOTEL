@@ -76,19 +76,23 @@ describe('hats on dolls (r3)', () => {
     buildBlocky(f, { ...lookOf(guestLook(33)), hairStyle, hat });
     return f.pieces.length;
   };
-  it('a brimmed hat keeps a fringe and sides of hair (not bald)', () => {
+  // NO HAIR (owner 3 Dec late, FIXLIST O22 C): a guest's hair style draws nothing, a hat sits on the bare head.
+  it('a brimmed hat sits on the bare head: no hair pieces, whatever the hair style', () => {
+    const plain = pieces(undefined, 'short');
+    for (const hairStyle of GUEST_WARDROBE.hair) {
+      expect(pieces(undefined, hairStyle), hairStyle).toBe(plain);
+      expect(pieces('wool_cap', hairStyle), hairStyle).toBe(pieces('wool_cap', 'short'));
+    }
     const f = new BlockyBuilder();
-    buildBlocky(f, { ...lookOf(guestLook(33)), hairStyle: 'short', hat: 'wool_cap' });
-    const hairCol = lookOf(guestLook(33)).hair[1];
-    // shell + fringe under the brim, both on the head bone in the hair colour
-    expect(f.pieces.filter((p) => p.bone === 'head' && p.color === hairCol).length).toBeGreaterThanOrEqual(2);
+    buildBlocky(f, { ...lookOf(guestLook(33)), hairStyle: 'long', hat: 'wool_cap' });
     expect(f.hatBand).toBeNull();
   });
-  it('flower crown and circlet sit on the full hair; hoods and helms hide it', () => {
+  it('flower crown and circlet rest on the head and add pieces; hoods still cover it', () => {
     expect(HATS.flower_crown!.onHair).toBe(true);
     expect(HATS.circlet!.onHair).toBe(true);
     const bare = pieces(undefined);
     expect(pieces('flower_crown')).toBeGreaterThan(bare);
+    expect(pieces('circlet')).toBeGreaterThan(bare);
     expect(HATS.hood_coif!.hides).toBe('all');
   });
 });

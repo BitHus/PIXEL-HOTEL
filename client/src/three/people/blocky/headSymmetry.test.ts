@@ -5,12 +5,13 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { roleLook } from '../roles3d.ts';
 import { BlockyBuilder } from './builder.ts';
+import { CLOTHING } from '@pixel-hotel/shared';
 import { buildBlocky } from './figure.ts';
-import { HAIR, HAT_SHELL_SIDE } from './hair.ts';
 import { hatLow, HATS } from './hats.ts';
 import { BLOCKY, DOLLS, faceLines, HEAD_BOTTOM, type Proportions, VARIANTS } from './proportions.ts';
 import type { Look } from '../look3d.ts';
 
+const HAIR_IDS = CLOTHING.filter((c) => c.slot === 'hair').map((c) => c.id);
 const OVER_HATS = Object.keys(HATS).filter((h) => HATS[h]!.hides === 'front' && !HATS[h]!.onHair);
 const BODIES: Proportions[] = [BLOCKY, DOLLS.A, DOLLS.B, DOLLS.C, VARIANTS.B];
 
@@ -34,7 +35,7 @@ const look = (hairStyle: string, hat?: string): Look => ({ ...roleLook('waiter')
 describe('head symmetry (ears)', () => {
   it.each(BODIES.map((P) => [P.id, P] as const))('%s: left and right reach the same width at ear height, every hair with and without a hat', (_id, P) => {
     const eyeY = faceLines(P).eyeY;
-    for (const style of Object.keys(HAIR)) {
+    for (const style of HAIR_IDS) {
       for (const hat of [undefined, ...OVER_HATS]) {
         const f = new BlockyBuilder(P);
         const band = hat ? hatLow(f, HATS[hat]!) : HEAD_BOTTOM + P.headH - 0.12;
@@ -52,21 +53,13 @@ describe('head symmetry (ears)', () => {
     }
   });
 
-  it.each(BODIES.map((P) => [P.id, P] as const))('%s: under a hat the hair shell lies flush on the head sides (no ear flap)', (_id, P) => {
-    const hw = P.headW / 2;
-    for (const style of Object.keys(HAIR)) {
-      for (const hat of OVER_HATS) {
-        // A hair colour no hat uses, so only hair pieces count.
+  // NO HAIR (owner 3 Dec late): there is no hair shell at all any more, so nothing can stick out beside the cheek.
+  it.each(BODIES.map((P) => [P.id, P] as const))('%s: no hair piece on the head with or without a hat (no ear flap possible)', (_id, P) => {
+    for (const style of HAIR_IDS) {
+      for (const hat of [undefined, ...Object.keys(HATS)]) {
+        // A hair colour no hat uses, so only hair pieces would count.
         const L: Look = { ...look(style, hat), hair: ['lime', 'lime', 'lime', 'lime'] };
-        const band = hatLow(new BlockyBuilder(P), HATS[hat]!);
-        const hair = new Set<string>(L.hair);
-        let reach = 0;
-        // Centred hair pieces (shell, fringe): side pieces of a style (puffs, plaits, pigtails, the long falls) are its look.
-        for (const piece of headPieces(P, L)) {
-          if (!hair.has(piece.color) || Math.abs(piece.tx) > 1e-9) continue;
-          for (const p of piece.verts) if (p.y <= band) reach = Math.max(reach, Math.abs(p.x));
-        }
-        expect(reach, `${style} + ${hat}`).toBeLessThanOrEqual(hw + HAT_SHELL_SIDE + 1e-6);
+        expect(headPieces(P, L).filter((p) => p.color === 'lime').length, `${style} + ${hat ?? 'no hat'}`).toBe(0);
       }
     }
   });
