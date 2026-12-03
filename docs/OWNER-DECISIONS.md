@@ -172,3 +172,7 @@ Decision: Quill update letters never arrive before their date.
 
 ## L12 (3 Dec, owner): TAVERN DEPTH BATCH EXISTS
 Built (NOTES sections HOUSE CHEER + PACKED HOUSE, AISLE CHECK, BOOK COUNTS + FIELD NOTES, TAVERN CALENDAR WALL): house cheer, packed house, aisle check, Book counts, tavern calendar. Display/advice only, no new money faucet, no SAVE bump.
+
+## L13 (3 Dec late, owner): THE SQUARE IS ON, FOR EVERY SAVE, AND BECOMES A BIG TOWN
+- The castle square is the default start (CASTLE_SQUARE_ENABLED true); existing saves open on it too (once per page load; ?square=0 turns it off; ?start=bar keeps the bar).
+- It grows into a BIG TOWN MAP like the Travellers Rest town hub (fountain plaza, streets, houses, south wall, a parchment town map with building pins). The Worlds Travel map (circles/pins) stays for when you are inside a room, house or the tavern. Patterns only, original art. Plan: docs/PLAN-TOWN-MAP.md (worker writing it).

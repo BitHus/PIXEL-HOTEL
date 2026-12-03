@@ -3,7 +3,7 @@
 Owner, 3 Dec (L3, NL): "Uiteindelijk is het beter om alleen een shop voor bepaalde dingen te hebben, en een npc die zaden verkoopt in een marktje. We moeten uiteindelijk een kasteelplein hebben waar allemaal kraampjes staan, zoals Pixel Worlds en Travellers Rest dat doen." Added the same day: "Dan is de shop minder vol. Bijvoorbeeld alleen packs of andere dingen."
 DECIDED by that (not a question): the in-menu Shop keeps ONLY packs (plus the few special rows named in 2.3); everything else is bought at a stall on the square.
 Sources read: CLAUDE.md 9 + 13, STATUS NOW, PLAN-OVERWORLD (small hub, Travel map, Grand Hotel), PLAN-WORLD-GAMEPLAY, PLAN-3D-ECONOMY, PLAN-TRADE, ROADMAP ECONOMY (EC1-EC15) + 3.11 + 3.33, the catalog code (client/src/three/game/catalog3d.ts, client/src/ui/catalogPanel.ts, shared/src/economy.ts, farm.ts buySeeds, packs.ts, config/packs.ts), hotel data rooms (shared/data/hotelRooms.json), RESEARCH-DEEP-PIXEL-WORLDS + -TRAVELLERS-REST, HUD CUT (ROADMAP top C), scope rule Q86.
-Status: PROPOSAL. Names and numbers marked PROPOSAL are starting points. Patterns only: every name, seller, line, layout and number here is our own. No code yet.
+Status: BUILT AND LIVE (3 Dec late, flag ON for every save; growing into a big town, see docs/PLAN-TOWN-MAP.md). Original status: PROPOSAL. Names and numbers marked PROPOSAL are starting points. Patterns only: every name, seller, line, layout and number here is our own. No code yet.
 Note: the task named shared/data/npcRoles.json; that file does not exist. Roles live in client/src/three/people/roles3d.ts; this plan adds seller roles there and seller data in shared/data/stalls.json.
 
 ## 0. IN ONE MINUTE

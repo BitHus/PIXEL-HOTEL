@@ -51,3 +51,5 @@ Do first: merge the branch, `npm run check`, push main, deploy (server first, do
 15. GUIDE TAIL (2.3): 3 new steps quests / board / craving at 94-98%; hint text 'It opens at renown rank 1' is the worker's wording.
 16. YOUR BESTS card (2.16b): Mug Tower + Barrel Bowling only (darts keeps no best); cheer on a new best.
 17. TESTER 3 DEC C low findings 2-6 were fixed by workers but not re-looked at: pennant clear of guide chip, bait chip row (3 visible + scroll), errand toast 5 lines (check ob3.css clamp), market line wording, letter envelope hidden in square/lake.
+
+18. CASTLE SQUARE IS ON FOR EVERY SAVE (3 Dec late): open pocketbarrel.com on the phone with a hard reload: do you land on the square? Does the guide point to Worlds then Your tavern? ?stats on the square plain and ?season=midwinter: tris under 90k? Big town map (L2b) comes next.
