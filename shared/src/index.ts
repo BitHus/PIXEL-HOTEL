@@ -117,6 +117,7 @@ export * from './commissions.ts';
 export * from './tryNext.ts';
 export * from './claw.ts';
 export * from './cravings.ts';
+export * from './loopArrows.ts';
 export * from './regulars.ts';
 export * from './song.ts';
 export * from './notables.ts';

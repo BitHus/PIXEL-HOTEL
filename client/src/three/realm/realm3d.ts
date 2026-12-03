@@ -40,6 +40,7 @@ import {
   type RealmResult,
   type RealmState,
   type RealmTerrain,
+  loopArrow,
 } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -441,6 +442,9 @@ export function setupRealm3d(h: Realm3dHooks) {
     me.c.speed = roomSpeed;
     drops.clear();
     await h.left();
+    // GP3-12: one line where the haul goes (ore: the forge, crops: the stove), only while the bag still holds it
+    const arrow = loopArrow('dungeon', ((await api.getInventory()).materials as Record<string, number>));
+    if (arrow) toast(arrow.line);
   }
 
   /**

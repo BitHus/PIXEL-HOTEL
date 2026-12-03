@@ -1,3 +1,5 @@
+2026-12-03 [coder GP3-12 LOOP ARROWS] leaving the realm toasts one line where the haul goes ("6 ore: the forge", crops/fish: the stove) only while the bag holds it; pure shared/src/loopArrows.ts loopArrow(ended, bag) + tests (also mine/farm/lake/tavern ends, taps for mugs). Only the realm exit is wired; the glow on compass/minimap is not.
+
 2026-12-03 [coder I5 WEEKLY NOTE] the chalkboard (bar Menu, Cravings card) gets one calm line "At the market this week: <stall sign> has <good> up front.": pure marketNote(week) in shared/src/square.ts (one stall per week, fixed rotation, front table / weekly pick), test in squareLife.test.ts. No price, timer or save change.
 
 2026-12-03 [coder GP3-6 CHAIN PITCH] block breaks within 2.5 s of each other raise the break sound a whole tone per step (max 5), a pause resets; pure three/audio/chainPitch.ts + tests, hooked in audio3d blockVoice. Sound only, no reward, no counter. The small ring on the pop and pours/harvests not wired yet.
