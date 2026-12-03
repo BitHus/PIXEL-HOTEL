@@ -47,6 +47,18 @@
   font-family: var(--font);
 }
 #ui .letter-env.letter-env-shown { display: flex; }
+/* TESTER 3 DEC 5: in the middle it sat right over the bar and register of the first tavern view. It waits at the right edge, just above
+   the corner stack (Worlds, Catalog, Build: 3 x 52 px + 2 x 6 px gaps), clear of the bar, the hotbar, the toasts (left) and the top bar. */
+#ui .letter-env {
+  left: auto;
+  top: auto;
+  right: calc(var(--edge, 10px) + env(safe-area-inset-right));
+  bottom: calc(var(--bottom-clear, 64px) + 4px + 168px + 14px);
+  transform: none;
+}
+@media (min-width: 681px) {
+  #ui .letter-env { bottom: calc(12px + 168px + 14px + env(safe-area-inset-bottom)); }
+}
 /* Behind open panels it would cover their text (tester 3 Dec B 2): hidden while any panel or the menu popup is open, back when they close. */
 #ui:has(.panel:not([hidden]):not(.panel-leaving)) .letter-env,
 #ui.inv3d-on .letter-env,

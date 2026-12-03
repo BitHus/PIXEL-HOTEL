@@ -25,6 +25,12 @@ export interface GuideCard3dHooks {
   pick(id: string | null): void;
 }
 
+/** Away from the tavern rooms: the land (realm), the square, the lake view or a run (body classes set by those modes). */
+function awayFromTavern(): boolean {
+  const c = document.body.classList;
+  return c.contains('in-realm3d') || c.contains('in-square3d') || c.contains('in-lake3d') || c.contains('in-mine3d') || c.contains('in-crypt3d');
+}
+
 export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   const card = el('div', 'g2 ui-panel');
   card.setAttribute('role', 'status');
@@ -62,9 +68,11 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   let open = false;
   let underPanel = false; // a panel is open: the hold-open (I2d) waits until it closes
   let hintOn = false;
+  let autoOpened = false; // the hold-open (I2d) unfolded the card, not the player
   let last: { state: GuideV2State; picked: string | null } | null = null;
   const toggle = (): void => {
     open = !open;
+    autoOpened = false;
     draw();
   };
   btn.addEventListener('click', toggle);
@@ -100,6 +108,16 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   });
 
   window.addEventListener('resize', () => draw()); // the auto mode follows the orientation
+  // Going to the land, the square, the lake or a run (body classes) folds a held-open card; coming back to the tavern opens it again.
+  let lastAway = awayFromTavern();
+  if (typeof MutationObserver !== 'undefined') {
+    new MutationObserver(() => {
+      const a = awayFromTavern();
+      if (a === lastAway) return;
+      lastAway = a;
+      draw();
+    }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  }
 
   function draw(): void {
     if (!last) return;
@@ -133,7 +151,17 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
 
   function drawCard(state: GuideV2State, picked: string | null): void {
     const phase = guideV2Phase(state);
-    if (guideV2HoldOpen(state) && !underPanel) open = true; // I2d (owner 3 Dec): the card stays open until the first pour
+    // I2d (owner 3 Dec): the card stays open until the first pour, but only in the tavern, where the pour happens. TESTER 3 DEC 2: it
+    // also unfolded itself on the land (realm), the square and the lake and covered the top third while fishing: away it folds.
+    const away = awayFromTavern();
+    if (guideV2HoldOpen(state) && !underPanel && !away) {
+      if (!open) autoOpened = true;
+      open = true;
+    } else if (away && autoOpened) {
+      open = false;
+      autoOpened = false;
+      hintOn = false;
+    }
     const cur = (picked ? guideV2Next(state, 99).find((n) => n.step.id === picked)?.step : null) ?? guideV2Forced(state) ?? guideV2Current(state) ?? guideV2Next(state, 1)[0]?.step ?? null;
     const bonus = openBonus(state);
     const line = bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.text : (cur ? walkLine(cur.id, moveModeOf(), cur.text) : 'Nothing to do right now');
@@ -149,7 +177,8 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     btn.title = `Guide: ${p}% done${dot.hidden ? '' : ', a step is ready'}`;
     skipBtn.hidden = phase !== 'forced';
     skipBtn.title = 'Tap: skip this step. Hold: skip all the first steps.';
-    const hintText = bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.hint : cur ? walkHint(cur.id, moveModeOf(), guideV2Hint(cur.id)) : '';
+    // TESTER 3 DEC 2: a blank hint (missing or only spaces) never shows: no Hint button, no empty hint box.
+    const hintText = (bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.hint : cur ? walkHint(cur.id, moveModeOf(), guideV2Hint(cur.id)) : '')?.trim() ?? '';
     hintLine.hidden = !(open && hintOn && hintText !== '');
     hintLine.textContent = hintText;
     hintBtn.hidden = hintText === '';

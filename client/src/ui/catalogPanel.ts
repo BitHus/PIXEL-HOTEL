@@ -69,7 +69,7 @@ const TABS = [
   ['decor', 'house', 'Decor'],
   ['blocks', 'bricks', 'Blocks'],
   ['seeds', 'sprout', 'Seeds'],
-  ['clothes', 'shirt', 'Clothes'],
+  ['clothes', 'hat', 'Hats'], // TESTER 3 DEC 7: only hats are sold here (tops, legs, shoes come from the clothes packs)
   ['packs', 'packs', 'Packs'],
 ] as const;
 
@@ -241,7 +241,7 @@ export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks): Ca
     if (tab === 'blocks') note.textContent = 'Select a block in the hotbar, tap a free cell to place it, tap a block to punch it. More kinds drop from punching.';
     if (tab === 'packs') note.textContent = `Packs cost ${moneyWords()}, which you only earn by playing. The odds and everything a pack can give are on its card. Duplicates are possible.`;
     if (tab === 'seeds') note.textContent = `Plant seeds in the soil of your farm and punch them when grown. The glowcap spore (${getCropType('glowcap').name}) only drops in the dungeon.`;
-    if (tab === 'clothes') note.textContent = 'Hats for your avatar: wear them in the Avatar panel. Rarer hats cannot be bought: find them while you play.';
+    if (tab === 'clothes') note.textContent = 'Hats for your avatar: wear them in the Avatar panel. Rarer hats cannot be bought: find them while you play. Tops, legs and shoes come from the clothes packs.';
     addCards(tab);
   };
 

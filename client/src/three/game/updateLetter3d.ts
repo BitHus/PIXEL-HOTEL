@@ -4,7 +4,7 @@
 // on the device (3D page storage), never in the save. Reduced motion = the letter just appears and unfolds without movement.
 // `gate` resolves when no letter is waiting or showing; the welcome-back card waits for it (letter first, never both).
 
-import { LETTER_BIRD, LETTER_WRITER, UPDATE_LETTERS, letterToShow, pastLetters, type UpdateLetter } from '@pixel-hotel/shared';
+import { LETTER_BIRD, LETTER_WRITER, UPDATE_LETTERS, letterDay, letterToShow, lettersDue, pastLetters, type UpdateLetter } from '@pixel-hotel/shared';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { el } from '../../ui/dom.ts';
 import { audio3d } from '../audio/audio3d.ts';
@@ -23,7 +23,9 @@ export interface UpdateLetter3dHooks {
 const reduced = (): boolean => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
 export function setupUpdateLetter3d(h: UpdateLetter3dHooks) {
-  const letters = h.letters ?? UPDATE_LETTERS;
+  // TESTER 3 DEC 6: a letter waits for its date on the reader's own calendar (local day), so one written ahead never shows early.
+  const now = new Date();
+  const letters = lettersDue(h.letters ?? UPDATE_LETTERS, letterDay(now.getFullYear(), now.getMonth() + 1, now.getDate()));
   let resolveGate: () => void = () => undefined;
   let gate = Promise.resolve();
   let busy = false;
