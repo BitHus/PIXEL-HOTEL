@@ -10,8 +10,8 @@ import { startSizeOf } from './realm/codec.ts';
 import { basePaletteOf, footprintOf, realmWindow } from './realm/grid.ts';
 import { isTerrainKind, realmBlockId, realmHardness } from './realm/kinds.ts';
 import { baseCell } from './realm/terrain.ts';
-import { sweepLength, toolHardness } from './sweep.ts';
-import { lineTierOf, tierForKind, type ToolTiers } from './toolClass.ts';
+import { sweepLength } from './sweep.ts';
+import { hitsForKind, lineTierOf, type ToolTiers } from './toolClass.ts';
 import { world2 } from './realm/gen2/world.ts';
 import { REALM_TREE_GEMS } from './config/realmTrees.ts';
 import { AVG_TREE_WOOD, chopSecondsPerTree } from './balanceWorld.ts';
@@ -58,7 +58,7 @@ function yieldOf(gen: number, seed: number, win: { x0: number; z0: number; x1: n
         const type = getBlockType(id);
         const t = BLOCK_DROPS[type.rank];
         cells++;
-        hits += toolHardness(realmHardness(kind) ?? type.hardness, tierForKind(kind, tier)) / line; // W-B8: per-kind hardness; WG10: a ToolKit by family
+        hits += hitsForKind(realmHardness(kind) ?? type.hardness, kind, tier) / line; // W-B8: per-kind hardness; WG10: a ToolKit by family
         gems += REALM_TERRAIN_GEMS;
         items[id] = (items[id] ?? 0) + t.block;
         if (type.seedId) items[type.seedId] = (items[type.seedId] ?? 0) + t.seed;

@@ -23,8 +23,7 @@ import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { popBreakDrops } from './roomDrops.ts';
 import { rotateFacing, stairFacing, topStair } from './stairs.ts';
-import { toolHardness } from './sweep.ts';
-import { tierForFamily, type ToolTiers } from './toolClass.ts';
+import { hitsWith, type ToolTiers } from './toolClass.ts';
 import { blockInCell, blockKey, blockStack, cellOf, cellOnFloor, cellRectOf, doorZoneRect, plantInCell, rectsOverlap, type Room, type RoomKind } from './room.ts';
 import type { FurnitureItem, MaterialId, Point, Rect, Rng } from './types.ts';
 
@@ -319,7 +318,7 @@ export function hitBlock(
   if (from && !inReach(from, c, r, blockReachOf(bonusesOf(state.player)))) return { ok: false, problem: 'reach' };
   if (at - lastHitAt < blockHitCooldownOf(bonusesOf(state.player))) return { ok: false, problem: 'cooldown' };
   const type = lookup(cell.id);
-  const hardness = toolHardness(type.hardness, tierForFamily(type.family, tier)); // GP3-5 + WG10: the right forged tool for the block's family needs fewer hits
+  const hardness = hitsWith(type.hardness, type.family, tier); // GP3-5 + WG10: the right forged tool for the block's family needs fewer hits
   const hits = hitsNow(cell, at) + 1;
   const key = blockKey(c, r);
   if (hits < hardness) {

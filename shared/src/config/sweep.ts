@@ -29,6 +29,13 @@ export const SHOVEL_TIER_OF_SHOVEL: Readonly<Record<string, SweepTier>> = {
   steel_shovel: 'steel',
 };
 
+/**
+ * WG10 follow-up: the shovel's hits factor on SOIL. Basic soil takes 2 hits by hand (dirt, grass, sand, tilled, moss) and a factor over 0.5
+ * can never take a 2-hit block to 1 (ceil), so EVERY shovel halves soil (1 hit); 0.5 = the 2x tap-saving cap. The tiers do not differ on
+ * soil yet (OWNER OPEN: a later perk for iron / steel, or retire them).
+ */
+export const SHOVEL_HIT_FACTOR: Readonly<Record<SweepTier, number>> = { hand: 1, copper: 0.5, iron: 0.5, steel: 0.5 };
+
 // GP3-5 part 2: the AXE tiers and the WIDE HOE. Time saved only: items per tree and per seed never change. OWNER OPEN numbers.
 
 /** The forged axe -> its tier (gear ids, shared/data/forge.json). The steel axe also counts 2 hits per swing (its piece data). */

@@ -5,7 +5,7 @@ import { getClothing, PALETTE_NAMES, rampFor, type AvatarLook, type PaletteName 
 export type Ramp4 = readonly [PaletteName, PaletteName, PaletteName, PaletteName];
 
 /** A held item drawn in the right hand (the tray is the own avatar's, see ownAvatar.ts). */
-export const HELD_IDS = ['mug', 'plate', 'lute', 'pickaxe', 'axe', 'rod', 'sword', 'lantern', 'broom', 'ladle'] as const;
+export const HELD_IDS = ['mug', 'plate', 'lute', 'pickaxe', 'axe', 'shovel', 'rod', 'sword', 'lantern', 'broom', 'ladle'] as const;
 export type HeldId = (typeof HELD_IDS)[number];
 
 export interface Look {

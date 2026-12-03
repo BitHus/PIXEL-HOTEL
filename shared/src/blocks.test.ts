@@ -226,10 +226,12 @@ describe('punching', () => {
     expect(final.state.player.materials.stone).toBe(60);
     expect(final.state.ledger.at(-1)).toMatchObject({ reason: 'block_break' });
   });
-  it('a hardness 1 block breaks with one hit', () => {
+  it('dirt (hardness 2 since the WG10 follow-up) breaks with its second hit', () => {
     const s0 = rich();
     const id = s0.player.hotelRoomId;
-    const r = hitBlock(put(s0, id, 3, 3, 'dirt'), id, 3, 3, 1000, 0, seq(), null);
+    const r1 = hitBlock(put(s0, id, 3, 3, 'dirt'), id, 3, 3, 1000, 0, seq(), null);
+    expect(r1).toMatchObject({ ok: true, kind: 'cracked', hits: 1, hardness: 2 });
+    const r = r1.ok ? hitBlock(r1.state, id, 3, 3, 1000 + BLOCK_HIT_COOLDOWN_MS, 1000, seq(), null) : r1;
     expect(r).toMatchObject({ ok: true, kind: 'broken' });
   });
   it('a hit inside the cooldown does nothing; a tap on an empty cell is refused', () => {
@@ -401,7 +403,8 @@ describe('W4: no new blocks in rooms (one-world mode)', () => {
     const one = put(s, id, 3, 3);
     expect(placeBlock(one, id, 3, 3, 'stone', 10, { ...free, roomBlocks: false })).toEqual({ ok: false, problem: 'not_here' });
     expect(blockProblem(hotel(one), one.items, getBlockType('stone'), 3, 3, { ...free, roomBlocks: false })).toBe('not_here');
-    const hit = hitBlock(one, id, 3, 3, 10_000, 0, seq(0.99), null);
+    const crack = hitBlock(one, id, 3, 3, 10_000, 0, seq(0.99), null); // dirt: 2 hits (WG10 follow-up)
+    const hit = crack.ok ? hitBlock(crack.state, id, 3, 3, 10_000 + BLOCK_HIT_COOLDOWN_MS, 10_000, seq(0.99), null) : crack;
     expect(hit.ok && hit.kind).toBe('broken');
   });
 });

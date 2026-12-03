@@ -18,13 +18,15 @@ import {
   type ProtectedPlotName,
   R_LAVA,
   realmBlockId,
-  realmHardness,
+  hitsToBreak,
+  HAND_KIT,
+  toolKitOf,
+  type ToolKit,
   realmSweepPreview,
   hoeRowLength,
   rowLine3,
   feetCell,
   sweepTierOf,
-  toolHardness,
   type SweepTier,
   realmHitsNow,
   realmKey,
@@ -58,6 +60,7 @@ import { RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { guideBlockEvents } from '../game/guideEvents3d.ts';
 import { mayPunchNow } from '../game/punchToggle3d.ts';
+import { createToolFlash } from '../game/toolInHand.ts';
 import type { Lake3d } from '../game/lakePlay3d.ts';
 import { floatAbove } from '../people/blocky/heights.ts';
 import { createRealmCamera } from './realmCamera.ts';
@@ -276,6 +279,9 @@ export function setupRealm3d(h: Realm3dHooks) {
   let bonus = 0;
   /** GP3-5: the forged pickaxe's tier (read on entering; the forge is not in the realm). */
   let tier: SweepTier = 'hand';
+  /** WG10: the owned tools (pickaxe, axe, shovel tiers): the crack bar's hits and the tool shown in the hand. */
+  let kit: ToolKit = HAND_KIT;
+  const flashTool = createToolFlash(() => me.c);
   /** GP3-5 hoe ghost: cells one seed tap plants (1 = no wide hoe or Sweep off). */
   let hoeLen = 1;
   let home: { x: number; y: number } | null = null;
@@ -433,6 +439,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     const player = await api.getPlayer();
     bonus = realmReachBonus(player);
     tier = sweepTierOf(player.gear);
+    kit = toolKitOf(player.gear);
     hoeLen = hoeRowLength(player.gear);
     await waterPlay.sync();
     water?.setCalm(prefersReducedMotion());
@@ -639,6 +646,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         fx?.hit(cell.x, cell.y, cell.z, res.hits / Math.max(1, res.hardness), t);
         fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 3);
         me.c.gesture('cheer', 180);
+        flashTool(was, kit); // WG10: the picked tool in the hand
         walker.faceTo(cell.x + 0.5, cell.z + 0.5);
         sweptFx(res.swept, was);
         await refresh(res.swept ? res.changed : undefined);
@@ -655,6 +663,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         fx?.hideCrack();
         fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 12);
         me.c.gesture('cheer', 180);
+        flashTool(was, kit);
         walker.faceTo(cell.x + 0.5, cell.z + 0.5);
         sweptFx(res.swept, was);
         await refresh(res.changed);
@@ -856,8 +865,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       if (at - c.hitAt > BLOCK_HEAL_MS) continue;
       const cell = parseRealmKey(k);
       if (!cell) continue;
-      const base = realmHardness(kindOf(grid, cell.x, cell.y, cell.z), h.quickBreak());
-      const hard = base === null ? null : toolHardness(base, tier);
+      const hard = hitsToBreak(kindOf(grid, cell.x, cell.y, cell.z), { tier: kit, quick: h.quickBreak() }); // WG10: the best tool per family
       const hits = realmHitsNow(realm, cell, at);
       if (!hard || hits <= 0) continue;
       out.push({ ...cell, share: Math.min(1, hits / hard), d: Math.hypot(cell.x - f.x, cell.y - f.y, cell.z - f.z) });

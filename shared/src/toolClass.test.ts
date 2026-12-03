@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { hitsToBreak } from './blockHardness.ts';
 import { BLOCK_FAMILIES, BLOCK_TYPES, getBlockType } from './blockTypes.ts';
 import { hitBlock, placeBlock } from './blocks.ts';
-import { SWEEP_HIT_FACTOR } from './config/sweep.ts';
+import { SHOVEL_HIT_FACTOR } from './config/sweep.ts';
 import { canForge, forgePiece, forgeSlotOpen, nextPiece } from './forge.ts';
 import type { GameState } from './gameState.ts';
 import { getPiece, ownedShovel, type ShovelType } from './gear.ts';
 import { applyChange } from './ledger.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { toolHardness } from './sweep.ts';
-import { bestToolFor, FAMILY_TOOL, HAND_KIT, kindFamily, lineTierOf, shovelEffect, tierForKind, toolKitOf, type ToolKit } from './toolClass.ts';
+import { bestToolFor, FAMILY_TOOL, HAND_KIT, hitsForKind, kindFamily, lineTierOf, shovelEffect, toolKitOf, type ToolKit } from './toolClass.ts';
 
 const kit = (k: Partial<ToolKit>): ToolKit => ({ ...HAND_KIT, ...k });
 
@@ -45,12 +45,12 @@ describe('WG10 tools: the right tool is picked by itself', () => {
   it('each family has its tool; glass takes the best owned tool of any class', () => {
     expect(FAMILY_TOOL).toEqual({ soil: 'shovel', wood: 'axe', stone: 'pickaxe', metal: 'pickaxe', glass: null });
     const k = kit({ pickaxe: 'copper', axe: 'steel', shovel: 'iron' });
-    expect(bestToolFor('soil', k)).toEqual({ tool: 'shovel', tier: 'iron' });
-    expect(bestToolFor('wood', k)).toEqual({ tool: 'axe', tier: 'steel' });
-    expect(bestToolFor('stone', k)).toEqual({ tool: 'pickaxe', tier: 'copper' });
-    expect(bestToolFor('metal', k)).toEqual({ tool: 'pickaxe', tier: 'copper' });
-    expect(bestToolFor('glass', k)).toEqual({ tool: 'axe', tier: 'steel' });
-    expect(bestToolFor('glass', HAND_KIT)).toEqual({ tool: null, tier: 'hand' });
+    expect(bestToolFor('soil', k)).toEqual({ tool: 'shovel', tier: 'iron', factor: 0.5 });
+    expect(bestToolFor('wood', k)).toEqual({ tool: 'axe', tier: 'steel', factor: 0.5 });
+    expect(bestToolFor('stone', k)).toEqual({ tool: 'pickaxe', tier: 'copper', factor: 0.75 });
+    expect(bestToolFor('metal', k)).toEqual({ tool: 'pickaxe', tier: 'copper', factor: 0.75 });
+    expect(bestToolFor('glass', k)).toEqual({ tool: 'axe', tier: 'steel', factor: 0.5 }); // the lowest factor (the first class on a tie)
+    expect(bestToolFor('glass', HAND_KIT)).toEqual({ tool: null, tier: 'hand', factor: 1 });
   });
   it('the wrong tool changes nothing: a steel shovel and axe leave stone at its hand hardness', () => {
     const k = kit({ axe: 'steel', shovel: 'steel' });
@@ -63,12 +63,17 @@ describe('WG10 tools: the right tool is picked by itself', () => {
     expect(hitsToBreak('planks', { tier: kit({ pickaxe: 'steel' }) })).toBe(3); // a pickaxe is no wood tool
     expect(hitsToBreak('clay', { tier: kit({ shovel: 'steel' }) })).toBe(1);
     expect(hitsToBreak('t:path', { tier: kit({ shovel: 'steel' }) })).toBe(1);
-    expect(hitsToBreak('dirt', { tier: kit({ shovel: 'steel' }) })).toBe(1);
+    // basic soil: 2 by hand, 1 with ANY shovel (SHOVEL_HIT_FACTOR 0.5); the pickaxe does not help
+    for (const k of ['dirt', 'grass', 't:dirt', 't:sand', 't:tilled', 't:moss']) {
+      expect(hitsToBreak(k), k).toBe(2);
+      for (const t of ['copper', 'iron', 'steel'] as const) expect(hitsToBreak(k, { tier: kit({ shovel: t }) }), k + t).toBe(1);
+      expect(hitsToBreak(k, { tier: kit({ pickaxe: 'steel' }) }), k).toBe(2);
+    }
     expect(hitsToBreak('obsidian', { tier: kit({ pickaxe: 'steel' }) })).toBe(4);
   });
   it('a single tier still means every block (balance tables, old callers)', () => {
-    expect(tierForKind('dirt', 'steel')).toBe('steel');
-    expect(tierForKind('dirt', undefined)).toBe('hand');
+    expect(hitsForKind(4, 'stone', 'steel')).toBe(2);
+    expect(hitsForKind(4, 'stone', undefined)).toBe(4);
     expect(lineTierOf(kit({ pickaxe: 'iron' }))).toBe('iron');
   });
   it('never faster than twice the hand for any kit and any block (tap saving <= 2)', () => {
@@ -119,6 +124,6 @@ describe('WG10 the shovel at the forge', () => {
     expect(toolKitOf(s.player.gear).shovel).toBe('copper');
   });
   it('workshop text names soil and the hit saving', () => {
-    expect(shovelEffect(getPiece('steel_shovel') as ShovelType)).toContain(`${Math.round((1 - SWEEP_HIT_FACTOR.steel) * 100)}% fewer hits`);
+    expect(shovelEffect(getPiece('copper_shovel') as ShovelType)).toContain(`${Math.round((1 - SHOVEL_HIT_FACTOR.copper) * 100)}% fewer hits`);
   });
 });

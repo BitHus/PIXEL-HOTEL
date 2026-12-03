@@ -5,8 +5,7 @@ import { BLOCK_TYPES, getBlockType, isBlockId } from './blockTypes.ts';
 import { TERRAIN_HARDNESS } from './config/blocks.ts';
 import { REALM_QUICK_DIV } from './config/realm.ts';
 import { realmBlockId, realmHardness } from './realm/kinds.ts';
-import { toolHardness } from './sweep.ts';
-import { tierForKind, type ToolTiers } from './toolClass.ts';
+import { hitsForKind, type ToolTiers } from './toolClass.ts';
 
 /** Every block id -> its hardness (blocks.json). */
 export const BLOCK_HARDNESS: Readonly<Record<string, number>> = Object.fromEntries(BLOCK_TYPES.map((b) => [b.id, b.hardness]));
@@ -29,5 +28,5 @@ export function hitsToBreak(kind: string, opts: { tier?: ToolTiers; quick?: bool
   const h = kindHardness(kind);
   if (h === null) return null;
   const base = opts.quick ? Math.max(1, Math.ceil(h / REALM_QUICK_DIV)) : h;
-  return toolHardness(base, tierForKind(kind, opts.tier)); // WG10: a ToolKit picks the best tool for the kind's family
+  return hitsForKind(base, kind, opts.tier); // WG10: a ToolKit picks the best tool for the kind's family
 }

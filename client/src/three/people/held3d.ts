@@ -41,6 +41,13 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
     a(B(0.04, 0.48, 0.04), 'oak', 0, 0.1, 0.03);
     a(B(0.06, 0.16, 0.16), metal('steel'), 0, 0.28, 0.11);
   },
+  // WG10: the shovel (shown while digging soil): a shaft with a D-grip and a flat spade blade.
+  shovel: (a) => {
+    a(B(0.04, 0.5, 0.04), 'oak', 0, 0.1, 0);
+    a(B(0.12, 0.035, 0.04), 'walnut', 0, -0.15, 0);
+    a(B(0.15, 0.2, 0.025), metal('silver'), 0, 0.42, 0);
+    a(B(0.08, 0.05, 0.03), metal('slate'), 0, 0.31, 0);
+  },
   rod: (a) => {
     a(C(0.015, 0.025, 0.9, 6), 'oak', 0, 0.3, 0.2, 0.5);
     a(C(0.035, 0.035, 0.04, 8), metal('slate'), 0, -0.02, 0.06, Math.PI / 2);
@@ -70,7 +77,7 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
 };
 
 /** Turn (rx, radians) of a held item about the hand's x axis: built along +y, held pointing forward-down. */
-const GRIP: Partial<Record<HeldId, number>> = { sword: Math.PI - 0.8, pickaxe: Math.PI - 0.8 };
+const GRIP: Partial<Record<HeldId, number>> = { sword: Math.PI - 0.8, pickaxe: Math.PI - 0.8, shovel: Math.PI - 0.8 };
 
 const templates = new Map<HeldId, THREE.Group>();
 

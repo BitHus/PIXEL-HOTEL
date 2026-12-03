@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BUILD_CELL } from './config.ts';
+import { BLOCK_HIT_COOLDOWN_MS, BUILD_CELL } from './config.ts';
 import { HOE_ENABLED, SWEEP_ENABLED, SWEEP_LINE } from './config/sweep.ts';
 import { getPiece, type AxeType, type PickaxeType } from './gear.ts';
 import { forgePiece, nextPiece } from './forge.ts';
@@ -81,7 +81,9 @@ describe('room sweeps (sweepHitBlock)', () => {
   it('owner 3 Dec: every tier (also steel with Sweep on) breaks ONLY the hit block: one block_break, one set of drops', () => {
     const s = row();
     for (const tier of ['hand', 'copper', 'iron', 'steel'] as const) {
-      const res = sweepHitBlock(s, hotelId(s), 3, 3, 1000, 0, zero, from, { tier, sweep: true });
+      // dirt is 2 hits by hand (WG10 follow-up): a first hit may only crack it
+      const first = sweepHitBlock(s, hotelId(s), 3, 3, 1000, 0, zero, from, { tier, sweep: true });
+      const res = first.ok && first.kind === 'cracked' ? sweepHitBlock(first.state, hotelId(s), 3, 3, 1000 + BLOCK_HIT_COOLDOWN_MS, 1000, zero, from, { tier, sweep: true }) : first;
       if (!res.ok || res.kind !== 'broken') throw new Error(`not broken: ${tier}`);
       expect(res.swept, tier).toBeFalsy();
       expect(blockInCell(room(res.state), 3, 3)).toBeNull();

@@ -172,6 +172,7 @@ export * from './blockTap.ts';
 export * from './sweep.ts';
 export * from './sweepHit.ts';
 export * from './toolClass.ts';
+export { hitsToBreak } from './blockHardness.ts';
 export * from './hoeRow.ts';
 export * from './workRooms.ts';
 export * from './cellarRooms.ts';

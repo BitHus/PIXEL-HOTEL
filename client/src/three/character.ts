@@ -190,6 +190,11 @@ export class Character {
     this.mood = m;
   }
 
+  /** What the right hand holds now (null = empty). */
+  get held(): HeldId | null {
+    return this.heldId;
+  }
+
   /** Something in the right hand (null = empty). */
   hold(id: HeldId | null): void {
     if (id === this.heldId) return;

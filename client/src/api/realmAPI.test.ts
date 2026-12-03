@@ -35,18 +35,18 @@ describe('the realm through the GameAPI', () => {
     const v = (await api.enterRealm())!;
     const sp = v.realm.spawn!;
     const ground = { x: sp.x + 1, y: sp.y - 1, z: sp.z };
-    // Place a dirt block on the ground next to the avatar, then punch it out again (dirt: one hit).
+    // Place a dirt block on the ground next to the avatar, then punch it out again (dirt: one hit with Quick break; 2 by hand since the WG10 follow-up).
     const put = await api.realmPlace({ ...ground, n: [0, 1, 0] }, 'dirt');
     expect(put.kind).toBe('placed');
     const placed = { x: ground.x, y: ground.y + 1, z: ground.z };
     expect(api.snapshot().player.materials.dirt).toBe(9);
     t += BLOCK_HIT_COOLDOWN_MS;
-    const hit = await api.realmHit(placed);
+    const hit = await api.realmHit(placed, true);
     expect(hit.kind).toBe('broken');
     if (hit.kind === 'broken') expect(hit.changed.length).toBeGreaterThan(0);
     // Punch the grass too, so at least the block or seed drops (each its own roll).
     t += BLOCK_HIT_COOLDOWN_MS;
-    expect((await api.realmHit(ground)).kind).toBe('broken');
+    expect((await api.realmHit(ground, true)).kind).toBe('broken');
     const lying = api.snapshot().realm.drops.length;
     // Drops step: the avatar stands right there, so everything flies in.
     let picked = 0;
@@ -97,7 +97,7 @@ describe('the realm through the GameAPI', () => {
     const r = await api.realmHit(far);
     expect(r.kind === 'refused' ? r.problem : r.kind).toBe('walk');
     t += 5000;
-    expect((await api.realmHit(far)).kind).toBe('broken');
+    expect((await api.realmHit(far, true)).kind).toBe('broken');
     const body = (await api.getRealm()).body;
     t += 100;
     const step = await api.realmStand({ x: body.x - 0.3, y: body.y, z: body.z });

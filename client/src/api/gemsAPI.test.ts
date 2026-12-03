@@ -135,7 +135,11 @@ describe('gems come back in the gains list of every source', () => {
     await api.enterRoom(s.player.hotelRoomId);
     await api.placeBlock(9, 9, 'dirt');
     t += BLOCK_HIT_COOLDOWN_MS + 1;
-    const r = await api.hitBlock(9, 9);
+    let r = await api.hitBlock(9, 9);
+    if (r.kind === 'cracked') {
+      t += BLOCK_HIT_COOLDOWN_MS + 1;
+      r = await api.hitBlock(9, 9); // dirt: 2 hits by hand (WG10 follow-up)
+    }
     expect(r.kind).toBe('broken');
     if (r.kind !== 'broken') return;
     expect(gemsIn(r.gains)).toBe(0);

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import {
   BLOCK_REACH, BUILD_CELL, blockInCell, blockKey, blockProblem, blockReachOf, bonusesOf, blockStack, blockTapAction, cellOf, getBlockType, getClothing, inReach, isSeedId, plantInCell, plantProblem, rankOf,
-  isStairsId, rotateFacing, roomBlocksProblem, roomSweepPreview, sweepTierOf, type SweepTier, roomSongNote, roomToyAt, splice, spliceNeedsAsk, stairFacing, stairFacingFrom, topStair, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
+  isStairsId, rotateFacing, roomBlocksProblem, roomSweepPreview, sweepTierOf, type SweepTier, HAND_KIT, toolKitOf, type ToolKit, roomSongNote, roomToyAt, splice, spliceNeedsAsk, stairFacing, stairFacingFrom, topStair, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { HoldControl, type HoldResult, type HoldTarget } from '../../input/holdControl.ts';
@@ -14,6 +14,7 @@ import type { Toast } from '../../ui/toast.ts';
 import { askSplice } from '../../game/spliceDialog.ts';
 import { guideBlockEvents, guideEvent } from './guideEvents3d.ts';
 import { mayPunchNow } from './punchToggle3d.ts';
+import { createToolFlash } from './toolInHand.ts';
 import { BlockLayer3d } from '../blocks/blocks3d.ts';
 import { BLOCK_H, BLOCK_W, blockY, cellTop } from '../blocks/blockLayout.ts';
 import { blockLook } from '../blocks/blockLooks.ts';
@@ -99,6 +100,9 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
   let reach = BLOCK_REACH;
   /** GP3-5: the forged pickaxe's tier (refreshed with the reach). */
   let tier: SweepTier = 'hand';
+  /** WG10: the owned tools; a punch shows the picked one in the hand (the hits come back from the rule). */
+  let kit: ToolKit = HAND_KIT;
+  const flashTool = createToolFlash(() => me.c);
   const sweepOn = (): boolean => h.sweep?.() ?? true;
   let reachAsked = false;
   const refreshReach = (): void => {
@@ -107,6 +111,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     void api.getPlayer().then((p) => {
       reach = blockReachOf(bonusesOf(p));
       tier = sweepTierOf(p.gear);
+      kit = toolKitOf(p.gear);
       reachAsked = false;
     }, () => (reachAsked = false));
   };
@@ -225,6 +230,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       if (res.recipe) toast('New splice recipe found! See the Book, Splice tab.');
     } else if (res.kind === 'spliced') toast('Two seeds in one cell. Wait for it to grow, then punch it.');
     if ((res.kind === 'cracked' || res.kind === 'broken') && toy) playToy(toy, toyNote);
+    if ((res.kind === 'cracked' || res.kind === 'broken') && was.length > 0) flashTool(was[was.length - 1]!.id, kit); // WG10
     if (res.kind === 'cracked') {
       const top = was[was.length - 1];
       blocks.punch(c, r, top?.id, { x: me.pos.x / BUILD_CELL, z: me.pos.y / BUILD_CELL }, was.length - 1);

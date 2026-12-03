@@ -12,9 +12,9 @@ const CD = BLOCK_HIT_COOLDOWN_MS;
 const up = [0, 1, 0] as const;
 
 describe('realm punch (S2)', () => {
-  it('terrain grass breaks in one hit as dirt: 0 gems, dirt and its seed by BLOCK_DROPS (rng 0 = both), ledger block_break', () => {
+  it('terrain grass breaks in one hit with Quick break (2 by hand since the WG10 follow-up) as dirt: 0 gems, dirt and its seed by BLOCK_DROPS (rng 0 = both), ledger block_break', () => {
     const { s, g, ground, body } = realmKit();
-    const r = hitRealmBlock(s, g, ground, 1000, 0, always(0), body, { ground: false });
+    const r = hitRealmBlock(s, g, ground, 1000, 0, always(0), body, { ground: false, quick: true });
     if (!r.ok || r.kind !== 'broken') throw new Error('not broken');
     expect(r.block).toBe('dirt');
     expect(r.drops).toEqual({ materials: { dirt: 1, dirt_seed: 1 }, gems: 0 });
@@ -32,14 +32,14 @@ describe('realm punch (S2)', () => {
 
   it('rng 0.99 drops nothing (each part its own roll)', () => {
     const { s, g, ground, body } = realmKit();
-    const r = hitRealmBlock(s, g, ground, 1000, 0, always(0.99), body, { ground: false });
+    const r = hitRealmBlock(s, g, ground, 1000, 0, always(0.99), body, { ground: false, quick: true });
     if (!r.ok || r.kind !== 'broken') throw new Error('not broken');
     expect(r.drops.materials).toEqual({});
   });
 
   it('with ground (default) the items pop out as realm drops on the broken cell level; the bag waits for the pickup', () => {
     const { s, g, ground, body } = realmKit();
-    const r = hitRealmBlock(s, g, ground, 1000, 0, always(0), body);
+    const r = hitRealmBlock(s, g, ground, 1000, 0, always(0), body, { quick: true });
     if (!r.ok) throw new Error(r.problem);
     expect(r.state.player.materials.dirt).toBe(20);
     expect(r.state.realm.drops.map((d) => [d.item, d.qty, d.lvl])).toEqual([
@@ -50,11 +50,11 @@ describe('realm punch (S2)', () => {
 
   it('placed flips the origin: breaking terrain dirt and putting it back stores "dirt"', () => {
     const { s, g, ground, body } = realmKit();
-    const a = hitRealmBlock(s, g, ground, 1000, 0, always(0.99), body, { ground: false });
+    const a = hitRealmBlock(s, g, ground, 1000, 0, always(0.99), body, { ground: false, quick: true });
     if (!a.ok) throw new Error(a.problem);
     const dirt = { x: ground.x, y: ground.y - 1, z: ground.z };
     expect(kindOf(g, dirt.x, dirt.y, dirt.z)).toBe('t:dirt');
-    const b = hitRealmBlock(a.state, g, dirt, 1000 + CD, 1000, always(0.99), body, { ground: false });
+    const b = hitRealmBlock(a.state, g, dirt, 1000 + CD, 1000, always(0.99), body, { ground: false, quick: true });
     if (!b.ok) throw new Error(b.problem);
     const put = placeRealmBlock(b.state, g, { x: dirt.x, y: dirt.y - 1, z: dirt.z, n: up }, 'dirt', 2000, body);
     if (!put.ok) throw new Error(put.problem);

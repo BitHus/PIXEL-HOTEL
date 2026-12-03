@@ -27,7 +27,7 @@ describe('W-B8 hardness per block', () => {
     expect(kindHardness('t:stone')).toBe(4);
     expect(kindHardness('t:cobble')).toBe(5);
     expect(kindHardness('t:path')).toBe(2);
-    expect(kindHardness('grass')).toBe(1);
+    expect(kindHardness('grass')).toBe(2); // WG10 follow-up: basic soil 2 by hand
     expect(kindHardness('oak_stairs@2')).toBe(3);
     for (const k of ['air', 'bedrock', 'lava']) expect(kindHardness(k), k).toBeNull();
     for (const k of REALM_BASE_PALETTE_2) expect(kindHardness(k), k).toBe(realmHardness(k));

@@ -26,9 +26,9 @@ export const BLOCK_HIT_COOLDOWN_MS = 250;
 /**
  * W-B8 HARDNESS PER KIND (shared/src/blockHardness.ts): realm terrain kinds that break AS another block (realm/kinds.ts TERRAIN_ALIAS) may be
  * harder than that block, never softer (gate: blockHardness.test.ts), so a look of its own can never dig faster than the block it drops.
- * Kinds not listed use their block's blocks.json hardness. OWNER OPEN numbers.
+ * Kinds not listed use their block's blocks.json hardness. OWNER OPEN numbers. WG10 follow-up (3 Dec): basic soil (dirt, grass, sand, tilled, moss) is 2 by hand, 1 with any shovel.
  */
-export const TERRAIN_HARDNESS: Readonly<Record<string, number>> = { grass: 1, 't:sand': 1, 't:tilled': 1, 't:moss': 1, 't:path': 2, 't:heath': 2, 't:cobble': 5 };
+export const TERRAIN_HARDNESS: Readonly<Record<string, number>> = { grass: 2, 't:sand': 2, 't:tilled': 2, 't:moss': 2, 't:path': 2, 't:heath': 2, 't:cobble': 5 };
 /** A half-broken block heals (its hits reset) when it was not hit for this long. */
 export const BLOCK_HEAL_MS = 6000;
 /**

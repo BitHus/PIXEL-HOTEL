@@ -98,6 +98,33 @@ moves. So the real win needs the split below.
 - Light presets (4.6 first half) not done. Particles are not part of the tier (Effects already defaults to Light on a phone).
 - First load (4.8) only measured.
 
+## G2-1 GEN 2 CHUNK CULLING (coder, 3 Dec)
+
+One view test a frame (client/src/three/realm/realmCull.ts RealmView: frustum + fog distance HAZE.far + the sun-shadow sweep for casters)
+hides terrain chunk meshes, water chunk meshes, island pieces, trees, plants and drops that cannot show. Hidden objects skip the sun
+shadow pass too. Measured with `e2e/_g2cull.mjs <port> [W H DPR]` (SAVE= / LOAD= one game for the same seed; 12 camera spins per spot;
+builds served by vite preview, before = the tree without this batch, after = with it; GPU counts, ANGLE). Budget 120 calls / 90k tris.
+
+| seed | view | spot | before worst calls / tris | after worst calls / tris | after mean tris |
+|---|---|---|---|---|---|
+| A | phone 412x915 @2 | door, default zoom | 70 / 83,358 | 61 / 57,806 | 47,020 |
+| A | phone | door, wide zoom (0.35) | 80 / 93,532 | 70 / 68,312 | 61,534 |
+| A | phone | densest grove, default | 36 / 66,694 | 32 / 42,994 | 36,646 |
+| A | phone | densest grove, wide | 59 / 91,086 | 54 / 64,712 | 55,795 |
+| B | phone | door, default | 69 / 75,766 | 60 / 59,546 | 45,186 |
+| B | phone | door, wide | 78 / 94,190 | 69 / 69,816 | 58,020 |
+| B | phone | grove, default | 42 / 64,028 | 38 / 39,190 | 33,146 |
+| B | phone | grove, wide | 68 / 90,130 | 59 / 67,006 | 51,205 |
+| A | PC 1280x800 @1 | door, default | 71 / 91,254 | 63 / 70,688 | 55,198 |
+| A | PC | door, wide | 119 / 129,258 | 109 / 123,886 | 121,458 |
+| A | PC | grove, default | 41 / 82,410 | 41 / 55,710 | 47,969 |
+| A | PC | grove, wide | 91 / 116,936 | 84 / 96,872 | 83,491 |
+
+Phone: every spot now under 70k (was up to 94k, two spots over budget). PC at the widest zoom still shows nearly the whole island
+(little to cull: OPEN, OW3 streaming / LOD). LOOK: `e2e/_g2cullshot.mjs` (reduced motion, ?cull=off vs on, 4 spots x 3 yaws,
+pixelmatch 0.05): off/on differs by the same pixels as two off runs (13-218 px, the noise floor), so nothing visible changed.
+`?cull=off` turns the test off (A/B); `?stats` shows chunk / water meshes shown and the boxes culled.
+
 ## Next 3 perf slices (proposal)
 
 1. STATIC / DYNAMIC SHADOW SPLIT (4.7 for real): bake the static casters (walls, furniture, island) into the sun shadow map only on a build

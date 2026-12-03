@@ -21,8 +21,7 @@ import { realmKey, type RealmCrack, type RealmState } from './state.ts';
 import { feetCell } from './target.ts';
 import { realmTreeAt } from './trees.ts';
 import { holdsWater } from './water.ts';
-import { toolHardness } from '../sweep.ts';
-import { tierForKind, type ToolTiers } from '../toolClass.ts';
+import { hitsForKind, type ToolTiers } from '../toolClass.ts';
 import type { RealmBody } from './walk.ts';
 
 export interface RealmHitOpts {
@@ -60,7 +59,7 @@ export function hitRealmBlock(state: GameState, g: RealmGrid, cell: RealmCell, a
   const blockId = realmBlockId(kind);
   const base = realmHardness(kind, opts.quick === true);
   if (!blockId || base === null) return { ok: false, problem: 'no_block' };
-  const hardness = toolHardness(base, tierForKind(kind, opts.tier));
+  const hardness = hitsForKind(base, kind, opts.tier);
   const key = realmKey(cell);
   if (state.realm.plants[key]) return { ok: false, problem: 'planted' };
   if (realmTreeAt(state.realm, g, cell, at)) return { ok: false, problem: 'tree' }; // WG1: a tree's host waits (chop it: chopRealmTree)
