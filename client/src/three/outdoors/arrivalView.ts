@@ -22,11 +22,11 @@ function corners(pts: THREE.Vector3[], x: number, z: number, k: number, top: num
   }
 }
 
-/** A stall with its awning and sign stands about this tall (units); the well about one unit. */
+/** A stall with its awning and sign stands about this tall (units); the fountain's statue about three (TOWN MAP slice 1: the well became the fountain). */
 const STALL_TOP = 2.2;
-const WELL_TOP = 1.2;
+const FOUNTAIN_TOP = 2.9;
 
-/** The castle square: the well and the two open stalls nearest the avatar (by their centres). */
+/** The castle square: the fountain and the two open stalls nearest the avatar (by their centres). */
 function squarePoints(pts: THREE.Vector3[], at: { x: number; y: number }): void {
   const k = BUILD_CELL / U;
   const rects = STALLS.filter(stallOpen)
@@ -38,8 +38,8 @@ function squarePoints(pts: THREE.Vector3[], at: { x: number; y: number }): void 
       pts.push(new THREE.Vector3(x / U, 0, z / U), new THREE.Vector3(x / U, STALL_TOP, z / U));
     }
   }
-  const well = squareScene().items.find((i) => i.typeId === 'square_well');
-  if (well) corners(pts, well.x / U - k, well.y / U - 2 * k, 2 * k, WELL_TOP);
+  const f = squareScene().items.find((i) => i.typeId === 'square_fountain');
+  if (f) corners(pts, f.x / U - 2 * k, f.y / U - 4 * k, 4 * k, FOUNTAIN_TOP);
 }
 
 /** True when the arrival frame of `room` is the whole picture: no phone zoom-in to the avatar after it (the square shows its stalls). */
@@ -70,7 +70,7 @@ export function arrivalPoints(room: Room, at: { x: number; y: number }): THREE.V
       }
     }
   } else if (isSquareRoomId(room.id)) {
-    // TESTER 3 DEC EVENING #7 (ART-ONE-WORLD-LOOK Town): the square's first view shows the well and the two open stalls nearest you.
+    // TESTER 3 DEC EVENING #7 (ART-ONE-WORLD-LOOK Town): the square's first view shows the fountain and the two open stalls nearest you.
     squarePoints(pts, at);
   } else return null;
   if (pts.length === 0) return null;

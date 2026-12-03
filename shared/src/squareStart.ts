@@ -96,8 +96,10 @@ export function squareGuide(step: GuideV2Step | null, onSquare: boolean, oneWorl
  * Where the guide POINTER goes on the square: the Worlds button until the Travel map is open, then the pin the step needs on it.
  * null = no trip needed (the step's own mark shows) or another panel is open.
  */
-export function squarePointerAt(g: SquareGuide | null, openPanel: string | null): 'worlds' | 'pin' | null {
+export function squarePointerAt(g: SquareGuide | null, openPanel: string | null): 'worlds' | 'pin' | 'leave' | null {
   if (!g || g.pin === null) return null;
   if (openPanel === 'travel') return 'pin';
+  // TOWN MAP slice 1: on the square Worlds opens the TOWN MAP; the pointer goes to its way out (the tavern door pin or the Travel map button).
+  if (openPanel === 'townMap') return 'leave';
   return openPanel === null ? 'worlds' : null;
 }

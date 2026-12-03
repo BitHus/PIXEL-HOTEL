@@ -16,7 +16,7 @@ import { DRINK_TYPES, FIXED_FOOD_TYPES, getMaterialType } from './materials.ts';
 import { lowStockMarks } from './refill.ts';
 import { rankInfo, renownRankOf } from './renown.ts';
 import {
-  fixedGoods, frontTable, getStall, goodsRows, STALL_W, STALLS, stallFront, stallOpen, stallStock, weeklyPick, type OddRow, type SquareView, type StallId, type StallRow,
+  fixedGoods, frontTable, getStall, goodsRows, SQUARE_BOARD_CELL, squareScene, STALL_W, STALLS, stallFront, stallOpen, stallStock, weeklyPick, type OddRow, type SquareView, type StallId, type StallRow,
   type StallView,
 } from './square.ts';
 import { squareFestivalAt } from './squareFestival.ts';
@@ -228,10 +228,14 @@ export function folkStops(): { at: Point; face: 'up' | 'down' | 'left' | 'right'
     const r = Math.floor(front.y / BUILD_CELL);
     out.push({ at: cellPoint(s.cell.c, r), face: 'up' }, { at: cellPoint(s.cell.c + STALL_W - 1, r), face: 'up' });
   }
-  // The well (cells 10-11, rows 5-6): its sides and its front.
-  out.push({ at: cellPoint(9, 6), face: 'right' }, { at: cellPoint(12, 6), face: 'left' }, { at: cellPoint(10, 7), face: 'up' });
-  // The notice board (cells 12-13, row 1): in front of it.
-  out.push({ at: cellPoint(13, 2), face: 'up' });
+  // TOWN MAP slice 1: the fountain (its data cell, 4 x 4): its two sides and its front; then in front of the notice board.
+  const f = squareScene().items.find((i) => i.typeId === 'square_fountain');
+  if (f) {
+    const c = Math.round(f.x / BUILD_CELL) - 2;
+    const r = Math.round(f.y / BUILD_CELL) - 4;
+    out.push({ at: cellPoint(c - 1, r + 2), face: 'right' }, { at: cellPoint(c + 4, r + 2), face: 'left' }, { at: cellPoint(c + 1, r + 4), face: 'up' });
+  }
+  out.push({ at: cellPoint(SQUARE_BOARD_CELL.col + 1, SQUARE_BOARD_CELL.row + 1), face: 'up' });
   return out;
 }
 

@@ -54,6 +54,7 @@ describe('START IN THE TOWN (square start)', () => {
     // the pointer: the Worlds button first, the pin once the Travel map is open, nothing over another panel
     expect(squarePointerAt(g, null)).toBe('worlds');
     expect(squarePointerAt(g, 'travel')).toBe('pin');
+    expect(squarePointerAt(g, 'townMap')).toBe('leave');
     expect(squarePointerAt(g, 'bag')).toBeNull();
     // in the tavern (not on the square) the step is as it was
     expect(squareGuide(step, false, false)).toBeNull();

@@ -3,7 +3,7 @@
 // they go next is pure (shared squareLife.ts squareFolk / folkNext); this only walks them on the square's grid. No rules here.
 import * as THREE from 'three';
 import {
-  barkLine, BUILD_CELL, canChat, folkChat, folkIdleLine, folkNext, folkStops, guestLook, noticeStart, noticeStep, readingMs, squareFolk, squareGrid,
+  barkLine, BUILD_CELL, canChat, SQUARE_BOARD_CELL, SQUARE_ERRAND_CELL, squareTavernDoorRect, folkChat, folkIdleLine, folkNext, folkStops, guestLook, noticeStart, noticeStep, readingMs, squareFolk, squareGrid,
   squareHotelDoorRect, squarePath, type NoticeState, type Point, type SquareScene, type StallId,
 } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
@@ -12,7 +12,7 @@ import { U } from '../kit.ts';
 import { guestLook3d } from '../people/guestDress3d.ts';
 import { createTownBubbles } from './townBubbles3d.ts';
 
-export type SquareSpot = 'board' | 'hotel' | 'errand';
+export type SquareSpot = 'board' | 'hotel' | 'errand' | 'tavern';
 
 /** THE STARTING TOWN life hooks (all optional): where you are, the sellers (stalls3d sellers()), the seller wave and a sound cue. */
 export interface TownLifeHooks {
@@ -47,11 +47,11 @@ interface Folk {
   arrived: number;
 }
 
-/** Board footprint (cells 12-13, row 1) and its height, world units. */
-const BOARD = { x: 12, z: 1, w: 2, d: 1, h: 2.2 };
+/** Board footprint (its data cell, 2 x 1) and its height, world units. */
+const BOARD = { x: SQUARE_BOARD_CELL.col, z: SQUARE_BOARD_CELL.row, w: 2, d: 1, h: 2.2 };
 
-/** GP3-13: where the errand townsfolk stands (cell 8, 10: by the south gate, left of the arrival) and the cell to walk to (just below). */
-const ERRAND_AT: Point = { x: 8 * BUILD_CELL + BUILD_CELL / 2, y: 10 * BUILD_CELL + BUILD_CELL / 2 };
+/** GP3-13: where the errand townsfolk stands (its data cell: by the south gate, left of the arrival) and the cell to walk to (just below). */
+const ERRAND_AT: Point = { x: SQUARE_ERRAND_CELL.col * BUILD_CELL + BUILD_CELL / 2, y: SQUARE_ERRAND_CELL.row * BUILD_CELL + BUILD_CELL / 2 };
 export const errandFront = (): Point => ({ x: ERRAND_AT.x, y: ERRAND_AT.y + BUILD_CELL });
 
 export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day: number, errandSeed: number | null = null, town: TownLifeHooks = {}): SquareLife3d {
@@ -79,6 +79,9 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
   hitBox('board', BOARD.x, BOARD.z, BOARD.w, BOARD.d, BOARD.h);
   const door = squareHotelDoorRect();
   hitBox('hotel', door.x / U - 0.35, -0.2, door.w / U + 0.7, 0.6, 2.6);
+  // TOWN MAP slice 1: your tavern's door on its facade (the one house you can walk into).
+  const tav = squareTavernDoorRect();
+  hitBox('tavern', tav.x / U - 0.3, tav.y / U - 0.6, tav.w / U + 0.6, 0.6, 2.4);
 
   // The errand asker: one doll standing still by the gate (only while an errand is on offer), tap box on it.
   let asker: Character | null = null;

@@ -4,7 +4,7 @@
 // The 3D dressing (garlands on the wall and every stall's awning, a dressed pine, snow caps, falling snow, the festival sign) is
 // client/src/three/square/squareFestival3d.ts.
 import data from '../data/squareFestivals.json';
-import { STALLS, STALL_W } from './square.ts';
+import { buildingCols, SQUARE_HOTEL_DOOR, STALLS, STALL_W, TOWN } from './square.ts';
 import { SQUARE_H, SQUARE_W } from './config.ts';
 import type { PaletteName } from './palette.ts';
 import { seasonAt, type SeasonId } from './seasons.ts';
@@ -52,15 +52,30 @@ export interface FestivalSwag {
   sag: number;
 }
 
-/** The castle wall's garland (below the bunting) and one swag along the front edge of every stall's canopy. Pure, cells. */
+/** The castle wall's garland (below the bunting) and one swag along the front edge of every stall's canopy. Pure, cells.
+ * TOWN MAP slice 1: the wall swags hang only on the stretches of the back wall that no house front covers and that are not the Grand Hotel
+ * door, each at most WALL_SWAG_MAX cells (a stretch under 1.5 cells gets none). */
 export function festivalSwags(): FestivalSwag[] {
   const wall: FestivalSwag[] = [];
-  // The wall: 4 swags of 5.5 cells across the 22-cell face, broken at the Grand Hotel door (cols 9.6 .. 12.4).
-  for (const [x0, x1] of [[0.3, 4.9], [4.9, 9.5], [12.5, 17.1], [17.1, 21.7]] as const) wall.push({ x0, x1, z: 0.2, y: 1.85, sag: 0.25 });
+  const door = { x0: SQUARE_HOTEL_DOOR.col - 0.4, x1: SQUARE_HOTEL_DOOR.col + SQUARE_HOTEL_DOOR.w + 0.4 };
+  const covered = [door, ...TOWN.buildings.filter((b) => b.row === 0).map((b) => ({ x0: b.col - 0.3, x1: b.col + buildingCols(b.typeId) + 0.3 }))].sort((a, b) => a.x0 - b.x0);
+  let x = 0.3;
+  for (const c of [...covered, { x0: SQUARE_W - 0.3, x1: SQUARE_W }]) {
+    const end = Math.min(c.x0, SQUARE_W - 0.3);
+    const len = end - x;
+    if (len >= 1.5) {
+      const n = Math.ceil(len / WALL_SWAG_MAX);
+      for (let i = 0; i < n; i++) wall.push({ x0: x + (len * i) / n, x1: x + (len * (i + 1)) / n, z: 0.2, y: 1.85, sag: 0.25 });
+    }
+    x = Math.max(x, c.x1);
+  }
   // The stalls: the canopy's front edge (stalls3d AWNING_FRONT 2.3, AWNING_EDGE 0.86 from the back), corner to corner.
   const stalls = STALLS.map((s) => ({ x0: s.cell.c + 0.12, x1: s.cell.c + STALL_W - 0.12, z: s.cell.r + 0.96, y: 2.2, sag: 0.15 }));
   return [...wall, ...stalls];
 }
+
+/** A wall swag is at most this many cells long. */
+export const WALL_SWAG_MAX = 5.5;
 
 /** True when a cell lies on the square (0..SQUARE_W, 0..SQUARE_H). */
 export const onSquareCells = (col: number, row: number): boolean => col >= 0 && row >= 0 && col < SQUARE_W && row < SQUARE_H;

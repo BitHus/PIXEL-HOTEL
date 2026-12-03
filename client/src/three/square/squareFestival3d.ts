@@ -6,7 +6,7 @@
 // with Effects Full and motion not reduced. About 2k baked triangles while a festival is on (squareTris.test.ts keeps the whole square under budget).
 // The square world is built by world.ts from the room alone, so square3d.ts sets the festival here BEFORE the room is shown.
 import * as THREE from 'three';
-import { festivalSwags, STALLS, STALL_W, type PaletteName, type SquareFestival } from '@pixel-hotel/shared';
+import { festivalSwags, fountainRect, SQUARE_BOARD_CELL, STALLS, STALL_W, type PaletteName, type SquareFestival } from '@pixel-hotel/shared';
 import { box, cyl, mat } from '../kit.ts';
 
 let current: SquareFestival | null = null;
@@ -51,9 +51,10 @@ function pine(t: THREE.Object3D, f: SquareFestival, x: number, z: number): void 
   box(t, 0.16, 0.16, 0.06, mat('gold', 1.8), x, 1.6, z, 0);
 }
 
-/** The festival board over the well: two posts on the well's roof ridge, a board (its words are the stalls' sign atlas row), pine ends. */
+/** The festival board on the fountain's front rim (TOWN MAP slice 1; it hung on the well's roof before): two tall posts standing on the rim,
+ * a board (its words are the stalls' sign atlas row), pine ends. */
 function board(t: THREE.Object3D, f: SquareFestival, x: number, z: number): void {
-  for (const sx of [-0.7, 0.7]) box(t, 0.07, 0.75, 0.07, 'walnut', x + sx, 2.1, z, 0);
+  for (const sx of [-0.7, 0.7]) box(t, 0.07, 2.3, 0.07, 'walnut', x + sx, 0.55, z, 0);
   box(t, 1.62, 0.5, 0.05, 'walnut', x, 2.72, z - 0.03, 0);
   for (const sx of [-0.88, 0.88]) {
     box(t, 0.2, 0.2, 0.12, f.garland[0], x + sx, 2.86, z, 0);
@@ -61,7 +62,7 @@ function board(t: THREE.Object3D, f: SquareFestival, x: number, z: number): void
   }
 }
 
-/** Snow caps on the tops the camera sees: the wall walk, the stall canopies, the lamp heads, the notice board roof, the well's ridge. */
+/** Snow caps on the tops the camera sees: the wall walk, the stall canopies, the lamp heads, the notice board roof, the fountain's rim. */
 function snowCaps(t: THREE.Object3D, w: number, wallH: number, lamps: readonly { x: number; z: number }[]): void {
   box(t, w + 6.2, 0.05, 1.0, 'white', w / 2, wallH + 0.16, -0.52, 0);
   // Stall canopies: the same lean-to the stripes follow (stalls3d.ts AWNING_BACK 2.75 / AWNING_FRONT 2.3 / AWNING_EDGE 0.86).
@@ -74,8 +75,9 @@ function snowCaps(t: THREE.Object3D, w: number, wallH: number, lamps: readonly {
     cap.rotation.x = tilt;
   }
   for (const l of lamps) box(t, 0.36, 0.05, 0.36, 'white', l.x, 2.47, l.z, 0);
-  box(t, 1.95, 0.05, 0.46, 'white', 13, 2.0, 1.75, 0);
-  box(t, 2.0, 0.06, 0.16, 'white', 11, 2.46, 6, 0);
+  box(t, 1.95, 0.05, 0.46, 'white', SQUARE_BOARD_CELL.col + 1, 2.0, SQUARE_BOARD_CELL.row + 0.75, 0);
+  const fr = fountainRect();
+  if (fr) cyl(t, 1.97, 1.97, 0.04, 'white', fr.c + fr.w / 2, 0.6, fr.r + fr.h / 2, 8);
 }
 
 /** Adds the festival's dressing to the square's static template `t` (world units = cells). Baked with it by squareWorld3d.ts. */

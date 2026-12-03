@@ -122,10 +122,60 @@ interface ItemSpec {
   facing: string;
 }
 
+/** TOWN MAP slice 1 (docs/PLAN-TOWN-MAP.md): the town around the market, in cells. Read by townMap.ts and the 3D square. */
+export interface TownBuilding {
+  typeId: string;
+  col: number;
+  row: number;
+  roof: string;
+  name: string;
+}
+export interface TownExit {
+  id: 'north' | 'south' | 'west' | 'east';
+  label: string;
+  /** The exit's middle on the town edge, in cells (col 0..SQUARE_W, row 0..SQUARE_H). */
+  col: number;
+  row: number;
+  dir: 'up' | 'down' | 'left' | 'right';
+  /** False = a road for later (an arrow on the map, nothing happens yet). */
+  open: boolean;
+}
+export interface TownData {
+  plaza: { col: number; row: number; r: number };
+  ring: { c0: number; r0: number; c1: number; r1: number; width: number };
+  streets: { c: number; r: number; w: number; h: number }[];
+  tavernDoor: { col: number; row: number; w: number };
+  exits: TownExit[];
+  buildings: TownBuilding[];
+}
+
 const data = stallData as unknown as {
   stalls: StallDef[];
-  square: { door: number; hotelDoor: { col: number; w: number }; floorStyle: string; wallStyle: string; arrival: { col: number; row: number }; items: ItemSpec[]; types: FurnitureType[] };
+  square: {
+    door: number; hotelDoor: { col: number; w: number }; floorStyle: string; wallStyle: string; arrival: { col: number; row: number };
+    board: { col: number; row: number }; errand: { col: number; row: number }; town: TownData; items: ItemSpec[]; types: FurnitureType[];
+  };
 };
+
+/** The town layout (streets, plaza, ring road, buildings, exits), in cells. */
+export const TOWN: Readonly<TownData> = data.square.town;
+/** The notice board's top-left cell and the errand asker's cell. */
+export const SQUARE_BOARD_CELL: Readonly<{ col: number; row: number }> = data.square.board;
+export const SQUARE_ERRAND_CELL: Readonly<{ col: number; row: number }> = data.square.errand;
+/** The Grand Hotel front door on the back wall, in cells. */
+export const SQUARE_HOTEL_DOOR: Readonly<{ col: number; w: number }> = data.square.hotelDoor;
+/** The south arch's middle column (the room's door). */
+export const SQUARE_ARCH_COL: number = data.square.door;
+
+/** A local square piece's footprint in cells (a house facade, the fountain ...); 0 x 0 for an unknown type. */
+export function buildingCols(typeId: string): number {
+  const t = data.square.types.find((x) => x.id === typeId);
+  return t ? t.w / BUILD_CELL : 0;
+}
+export function buildingRows(typeId: string): number {
+  const t = data.square.types.find((x) => x.id === typeId);
+  return t ? t.d / BUILD_CELL : 0;
+}
 
 export const STALLS: readonly StallDef[] = data.stalls;
 export const STALL_IDS: readonly StallId[] = STALLS.map((s) => s.id);
@@ -371,7 +421,7 @@ export function squareRoom(): Room {
 /** The stall piece uid of a stall (stable, negative). */
 export const stallUid = (id: StallId): number => -3000 - STALL_IDS.indexOf(id);
 
-/** The square scene: one stall piece per stall (3 x 2 cells), then the well, the board and the benches. */
+/** The square scene: one stall piece per stall (3 x 2 cells), then the fountain, the board, the benches, beds, lamps and the house facades. */
 export function squareScene(): SquareScene {
   const room = squareRoom();
   const items: FurnitureItem[] = [];
@@ -381,13 +431,15 @@ export function squareScene(): SquareScene {
   };
   for (const s of STALLS) add(stallUid(s.id), 'square_stall', s.cell.c, s.cell.r, 'down');
   data.square.items.forEach((s, i) => add(-3100 - i, s.typeId, s.col, s.row, s.facing as Facing));
+  // TOWN MAP slice 1: the house facades (blocking local pieces; never entered, only the tavern's door is a way in).
+  TOWN.buildings.forEach((b, i) => add(-3300 - i, b.typeId, b.col, b.row, 'down'));
   return { place: 'square', room, items };
 }
 
 /** The pieces the room view may draw (registered furniture only: the benches). The stalls, well and board are drawn by the square scene. */
 export const squareViewItems = (scene: SquareScene): FurnitureItem[] => scene.items.filter((i) => !isSquareType(i.typeId));
 
-/** The nav grid of the square (stalls, well, board, benches block). */
+/** The nav grid of the square (stalls, fountain, board, benches, beds, lamps and houses block). */
 export function squareGrid(scene: SquareScene): NavGrid {
   return buildNavGrid(scene.room, roomBlockers(scene.room, scene.items, squareLookup));
 }
@@ -398,7 +450,7 @@ export function squarePath(scene: SquareScene, from: Point, to: Point, grid = sq
 
 const cellCentre = (c: number, r: number): Point => ({ x: c * BUILD_CELL + BUILD_CELL / 2, y: r * BUILD_CELL + BUILD_CELL / 2 });
 
-/** Where you arrive: just inside the south arch, facing the well. */
+/** Where you arrive: just inside the south arch, facing the fountain. */
 export function squareArrival(): Point {
   const a = data.square.arrival;
   return { x: a.col * BUILD_CELL, y: a.row * BUILD_CELL + BUILD_CELL / 2 };
@@ -441,6 +493,17 @@ export function onSquareHotelDoor(p: Point): boolean {
 export function squareHotelArrival(): Point {
   const r = squareHotelDoorRect();
   return { x: r.x + r.w / 2, y: r.y + r.h + BUILD_CELL + BUILD_CELL / 2 };
+}
+
+/** TOWN MAP slice 1: the doorstep of YOUR TAVERN's facade on the square (px): stepping onto it walks into your tavern. */
+export function squareTavernDoorRect(): Rect {
+  const d = TOWN.tavernDoor;
+  return { x: d.col * BUILD_CELL, y: d.row * BUILD_CELL, w: d.w * BUILD_CELL, h: BUILD_CELL };
+}
+
+export function onSquareTavernDoor(p: Point): boolean {
+  const r = squareTavernDoorRect();
+  return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
 }
 
 /** I5 WEEKLY SMALL THING: one calm line for the chalkboard, "At the market this week: <good> is up front at <Stall>". One stall per week in a fixed rotation (the same for
