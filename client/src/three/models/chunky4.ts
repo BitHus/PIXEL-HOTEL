@@ -1,193 +1,220 @@
-// FURNITURE ROUND 4 (artist, 2 Dec; docs/ART-FURNITURE-3D.md): the worst of the never-rebuilt builds, chunky (CH1-CH8):
-// the wall pieces with sticks and strings (fishing net, iron and pearl chandeliers, bat-wing fan, mounted fish) and the dark or
-// spindly floor pieces (skull trophy, mimic chest, lollipop lamp, stone planter). Ids, footprints, wall plane, fire() spots
-// (light, range) and heights as before; models.ts spreads CHUNKY4_MODELS last.
+// 3D furniture ROUND 4 (artist 2 Dec, docs/ART-FURNITURE-3D.md): the wall pieces and the last thin old builds (banners, lanterns,
+// chandeliers, fish, net, bat fan; lollipop lamp, gumball chair, skull trophy, planter, bale, mimic). Same rules CH1-CH8:
+// fat parts (>= 0.12 structure), rounded, 3 tones, no black, ids / footprints / fire spots / seat height unchanged.
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
-import { matLook } from '../kit.ts';
-import { brass, cy, fire, glow, iron, rod, type Build } from './common.ts';
-import { fatCandle, rb, sph } from './chunky.ts';
-import { cyX, disc, dot, ex, skull } from './chunky2.ts';
+import { mat, matLook } from '../kit.ts';
+import { brass, cy, fire, glass, glow, iron, ring, rod, type Build } from './common.ts';
+import { rb, sph } from './chunky.ts';
+import { cyX, disc, dot, ex } from './chunky2.ts';
 
 const WALL = -0.06; // the wall plane (models/wall.ts W)
 const gloss = (c: PaletteName): THREE.Material => matLook(c, { rough: 0.16, metal: 0.04 });
+const jelly = (c: PaletteName, opacity = 0.7, glowAmt = 0.4): THREE.Material => matLook(c, { rough: 0.08, opacity, glow: glowAmt });
+const shine = (p: THREE.Object3D, x: number, y: number, z: number, s = 0.05): void => { dot(p, s, mat('white', 0.9), x, y, z).scale.set(1.3, 0.55, 1); };
 
-/** A fat round torus (a ring you can see on a phone): radius r, tube t, lying flat at (x, y, z). */
-function fatRing(p: THREE.Object3D, r: number, t: number, c: THREE.Material | PaletteName, x: number, y: number, z: number, seg = 16): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.TorusGeometry(r, t, 6, seg), typeof c === 'string' ? matLook(c, {}) : c);
-  m.rotation.x = Math.PI / 2;
-  m.position.set(x, y, z);
-  p.add(m);
-  return m;
+/** A hanging cloth banner: fat dark pole with brass knobs, a chunky tapered cloth with a pointed tail, a gold border and an emblem. */
+function banner(g: THREE.Group, w: number, cloth: PaletteName, trim: PaletteName, crown: boolean): void {
+  const hw = Math.min(0.4, w * 0.4);
+  cyX(g, 0.04, hw * 2 + 0.1, 'walnut', 0, 1.62, WALL + 0.08, 6);
+  for (const s of [-1, 1]) sph(g, 0.06, brass(), s * (hw + 0.05), 1.62, WALL + 0.08);
+  ex(g, [[-hw, 1.56], [hw, 1.56], [hw, 0.34], [0, 0.12], [-hw, 0.34]], 0.05, cloth, 0, 0, WALL + 0.03, 0.02);
+  rb(g, hw * 2 + 0.04, 0.09, 0.05, trim, 0, 1.44, WALL + 0.1, 0.03);
+  rb(g, hw * 2 + 0.04, 0.07, 0.05, trim, 0, 0.5, WALL + 0.1, 0.025);
+  if (crown) {
+    rb(g, 0.34, 0.14, 0.05, trim, 0, 0.9, WALL + 0.12, 0.04);
+    for (const x of [-0.12, 0, 0.12]) rb(g, 0.09, 0.14, 0.05, trim, x, 1.04, WALL + 0.12, 0.03);
+  } else {
+    disc(g, 0.17, 0.05, trim, 0, 0.98, WALL + 0.12, 14);
+    disc(g, 0.09, 0.05, cloth, 0, 0.98, WALL + 0.15, 12);
+  }
 }
 
-// ---------- wall pieces ----------
+/** Brass wall lantern: a fat bracket plate, a thick arm, a glass box with a lit flame and a cap. */
+function brassWallLantern(g: THREE.Group): void {
+  rb(g, 0.2, 0.42, 0.07, brass(), 0, 0.62, WALL + 0.035, 0.03);
+  rod(g, [0, 0.84, WALL + 0.06], [0, 0.84, 0.16], 0.04, brass(), 6);
+  rb(g, 0.32, 0.07, 0.32, brass(), 0, 0.58, 0.16, 0.03);
+  rb(g, 0.26, 0.3, 0.26, glass('butter', 0.5), 0, 0.64, 0.16, 0.05);
+  sph(g, 0.09, glow('butter', 1.5), 0, 0.78, 0.16);
+  fire(g, 0, 0.77, 0.16, 0.08, 1.8, 3.2);
+  rb(g, 0.32, 0.09, 0.32, brass(), 0, 0.94, 0.16, 0.04);
+  sph(g, 0.06, brass(), 0, 1.04, 0.16);
+}
 
-/** Fishing net: a thick oak pole, the net as 3 fat sagging cords + 3 drops (no hair-thin grid), two cork floats, a crab and a starfish. */
-const fishingNet: Build = (g, w) => {
-  const W = w * 0.92;
-  cyX(g, 0.06, W, 'oak', 0, 1.4, WALL + 0.08, 8);
-  for (const s of [-1, 1]) dot(g, 0.075, 'walnut', s * W * 0.5, 1.4, WALL + 0.08);
-  // The net: a soft sand sheet with a few raised cords (one big shape, the cords say "net").
-  const sheet = ex(g, [[-W * 0.46, 0], [W * 0.46, 0], [W * 0.4, -0.5], [W * 0.18, -0.86], [-W * 0.16, -0.9], [-W * 0.42, -0.52]], 0.04, 'clay', 0, 1.36, WALL + 0.05, 0.015); // clay: a sand net vanished on the sand wall
-  sheet.position.set(0, 1.36, WALL + 0.05);
-  for (const [y, k] of [[1.18, 0.9], [0.96, 0.78], [0.74, 0.55]] as const) rod(g, [-W * 0.44 * k, y + 0.04, WALL + 0.11], [W * 0.44 * k, y - 0.02, WALL + 0.11], 0.026, 'cream', 6);
-  for (const x of [-0.28, 0, 0.28]) rod(g, [x * W, 1.36, WALL + 0.11], [x * W * 0.8, 0.56 + Math.abs(x) * 0.3, WALL + 0.11], 0.024, 'cream', 6);
-  for (const [x, y] of [[-0.36, 1.02], [0.38, 0.86]] as const) { const f = sph(g, 0.08, 'red', x * W, y, WALL + 0.15); f.scale.set(1, 1.25, 0.8); }
-  // A starfish and a crab caught in it.
-  ex(g, Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * Math.PI * 2 + Math.PI / 2; const r = i % 2 ? 0.05 : 0.13; return [Math.cos(a) * r, Math.sin(a) * r] as [number, number]; }), 0.04, 'butter', -0.1 * W, 0.84, WALL + 0.12, 0.012);
-  const crab = sph(g, 0.1, 'crimson', 0.14 * W, 1.12, WALL + 0.14);
-  crab.scale.set(1.3, 0.8, 0.6);
-  for (const s of [-1, 1]) dot(g, 0.05, 'crimson', 0.14 * W + s * 0.15, 1.15, WALL + 0.15);
-  for (const s of [-1, 1]) dot(g, 0.025, 'cream', 0.14 * W + s * 0.04, 1.2, WALL + 0.2);
-};
+/** Mounted fish: an oak plaque on the wall, a fat silver fish with a tail fin and an eye, a brass tag. */
+function mountedFish(g: THREE.Group, w: number): void {
+  rb(g, w * 0.92, 0.62, 0.12, 'oak', 0, 0.86, WALL + 0.06, 0.05);
+  rb(g, w * 0.82, 0.5, 0.05, 'walnut', 0, 0.92, WALL + 0.14, 0.03);
+  const body = sph(g, 0.3, iron('steel'), -0.08, 1.16, WALL + 0.26);
+  body.scale.set(1.5, 0.78, 0.5);
+  const belly = sph(g, 0.2, 'silver', -0.1, 1.07, WALL + 0.3);
+  belly.scale.set(1.5, 0.55, 0.5);
+  ex(g, [[0, 0], [0.26, 0.2], [0.26, -0.2]], 0.07, 'slate', 0.34, 1.16, WALL + 0.2, 0.02);
+  ex(g, [[0, 0], [0.18, 0.14], [0.3, 0]], 0.06, 'steel', -0.14, 1.3, WALL + 0.22, 0.015);
+  dot(g, 0.06, 'cream', -0.4, 1.2, WALL + 0.4);
+  dot(g, 0.03, 'night', -0.4, 1.2, WALL + 0.45);
+  rb(g, 0.34, 0.1, 0.04, brass(), 0, 0.72, WALL + 0.17, 0.02);
+}
 
-/** Iron chandelier: a fat dusk-iron hoop on three short thick chains, four fat candles on brass cups, a heavy bracket. Light as before. */
-const ironChandelier: Build = (g, w) => {
-  rb(g, 0.14, 0.32, 0.1, iron('dusk'), 0, 1.34, WALL + 0.05, 0.03);
-  rod(g, [0, 1.6, WALL + 0.06], [0, 1.6, 0.36], 0.04, iron('dusk'), 6);
-  dot(g, 0.06, iron('dusk'), 0, 1.6, 0.36);
-  const R = Math.max(0.26, w * 0.3);
-  for (let i = 0; i < 3; i++) {
-    const a = (i / 3) * Math.PI * 2 + Math.PI / 2;
-    rod(g, [0, 1.58, 0.36], [Math.cos(a) * R, 1.18, 0.36 + Math.sin(a) * R * 0.8], 0.028, iron('dusk'), 5);
+/** Bat wing fan: two fat leathery wings of chunky vanes on a dusk boss, a brass nub. */
+function batWingFan(g: THREE.Group, w: number): void {
+  const cyy = 0.92;
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+    const a = 0.1 + i * 0.5;
+    const len = w * 0.46 - i * 0.06;
+    const vane = rb(g, len, 0.22, 0.07, i % 2 ? 'plum' : 'orchid', 0, 0, 0, 0.04);
+    vane.rotation.z = s * a;
+    vane.position.set(s * Math.cos(a) * len * 0.5, cyy + Math.sin(a) * len * 0.5, WALL + 0.07 + i * 0.012);
   }
-  fatRing(g, R, 0.05, iron('slate'), 0, 1.14, 0.36, 18).scale.set(1, 0.8, 1);
+  sph(g, 0.15, 'dusk', 0, cyy, WALL + 0.12);
+  sph(g, 0.07, brass(), 0, cyy, WALL + 0.26);
+}
+
+/** Fishing net: an oak pole, a hanging net as a thick diamond mesh (fat ropes), three red floats and an orange star. */
+function fishingNet(g: THREE.Group, w: number): void {
+  cyX(g, 0.045, w * 0.95, 'oak', 0, 1.5, WALL + 0.08, 6);
+  const top = 1.44, bot = 0.34;
+  for (let i = 0; i < 5; i++) {
+    const x = -w * 0.38 + (i * w * 0.76) / 4;
+    rod(g, [x, top, WALL + 0.07], [x * 0.8, bot + Math.abs(i - 2) * 0.1, WALL + 0.09], 0.025, 'sand', 5);
+  }
+  for (let j = 0; j < 4; j++) {
+    const y = top - 0.22 - j * 0.28;
+    const x0 = w * (0.38 - j * 0.04);
+    rod(g, [-x0, y, WALL + 0.1], [x0, y - 0.06, WALL + 0.1], 0.025, 'tan', 5);
+  }
+  for (const [x, y] of [[-0.38, 0.86], [0.2, 0.62], [0.42, 1.06]] as const) sph(g, 0.1, 'red', x, y, WALL + 0.17);
+  const star = sph(g, 0.1, 'orange', -0.04, 1.02, WALL + 0.17);
+  star.scale.z = 0.6;
+}
+
+/** Iron chandelier: a thick arm, a fat iron ring, four fat candles on brass dishes. */
+function ironChandelier(g: THREE.Group, w: number): void {
+  rb(g, 0.14, 0.34, 0.09, iron('dusk'), 0, 1.3, WALL + 0.045, 0.04);
+  rod(g, [0, 1.52, WALL + 0.06], [0, 1.58, 0.36], 0.045, iron('dusk'), 6);
+  for (const s of [-1, 1]) rod(g, [0, 1.58, 0.36], [s * 0.32, 1.16, 0.36], 0.025, iron('dusk'), 5);
+  rod(g, [0, 1.58, 0.36], [0, 1.16, 0.36], 0.025, iron('dusk'), 5);
+  ring(g, w * 0.3, 0.06, iron('slate'), 0, 1.1, 0.36, 14);
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    const x = Math.cos(a) * R;
-    const z = 0.36 + Math.sin(a) * R * 0.8;
-    cy(g, 0.075, 0.05, 0.06, brass(), x, 1.13, z, 8);
-    fatCandle(g, x, 1.19, z, 0.14, i === 0 ? 2.2 : 0, 0.05);
+    const x = Math.cos(a) * w * 0.3;
+    const z = 0.36 + Math.sin(a) * w * 0.3 * 0.7;
+    cy(g, 0.09, 0.06, 0.06, brass(), x, 1.1, z, 8);
+    cy(g, 0.055, 0.055, 0.16, 'cream', x, 1.16, z, 8);
+    sph(g, 0.045, glow('butter', 1.5), x, 1.36, z);
+    if (i === 0) fire(g, x, 1.38, z, 0.06, 2.2, 3.5);
   }
-  sph(g, 0.08, iron('dusk'), 0, 1.05, 0.36).scale.y = 1.3;
-};
+}
 
-/** Pearl chandelier: a fat rose shell dome on a brass arm, a lit pearl inside, six fat pearls hanging on short brass drops. */
-const pearlChandelier: Build = (g) => {
-  rb(g, 0.12, 0.26, 0.08, brass(), 0, 1.44, WALL + 0.04, 0.03);
-  rod(g, [0, 1.62, WALL + 0.05], [0, 1.62, 0.32], 0.035, brass(), 6);
-  rod(g, [0, 1.62, 0.32], [0, 1.46, 0.32], 0.035, brass(), 6);
-  const shell = sph(g, 0.26, gloss('rose'), 0, 1.3, 0.32);
-  shell.scale.set(1, 0.55, 1);
+/** Pearl chandelier: a brass arm, a fat rose shell dome, a thick brass ring and 6 big pearls. */
+function pearlChandelier(g: THREE.Group): void {
+  rb(g, 0.12, 0.3, 0.08, brass(), 0, 1.4, WALL + 0.04, 0.03);
+  rod(g, [0, 1.56, WALL + 0.06], [0, 1.58, 0.32], 0.04, brass(), 6);
+  sph(g, 0.27, 'rose', 0, 1.26, 0.32).scale.set(1, 0.6, 1);
+  ring(g, 0.27, 0.05, brass(), 0, 1.16, 0.32, 14);
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2;
-    rod(g, [Math.sin(a) * 0.05, 1.44, 0.32 + Math.cos(a) * 0.05], [Math.sin(a) * 0.24, 1.3, 0.32 + Math.cos(a) * 0.24], 0.03, gloss('orchid'), 5);
+    dot(g, 0.07, 'white', Math.cos(a) * 0.27, 1.0 - (i % 2) * 0.1, 0.32 + Math.sin(a) * 0.27);
   }
-  fatRing(g, 0.27, 0.035, brass(), 0, 1.22, 0.32, 18);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2 + 0.5;
-    const x = Math.cos(a) * 0.24;
-    const z = 0.32 + Math.sin(a) * 0.24;
-    const y = 1.08 - (i % 2) * 0.07;
-    rod(g, [x, 1.2, z], [x, y + 0.05, z], 0.018, brass(), 4);
-    sph(g, 0.06, gloss('white'), x, y, z);
-  }
-  sph(g, 0.09, glow('white', 1.2), 0, 1.12, 0.32);
-  fire(g, 0, 1.08, 0.32, 0.04, 1.8, 3.5);
-};
+  sph(g, 0.1, glow('white', 1.2), 0, 1.06, 0.32);
+  fire(g, 0, 1.08, 0.32, 0.05, 1.8, 3.5);
+}
 
-/** Bat-wing fan: two fat leathery wings (extruded shapes in plum with dusk ribs) from a brass boss, no thin vanes. */
-const batWingFan: Build = (g, w) => {
-  const R = w * 0.46;
+/** Lollipop lamp: a fat cream plinth, a fat striped stem, a big lit sugar globe with a swirl ring and a bow. */
+function lollipopLamp(g: THREE.Group): void {
+  rb(g, 0.6, 0.14, 0.6, gloss('cream'), 0, 0, 0, 0.06);
+  for (let i = 0; i < 5; i++) cy(g, 0.075, 0.075, 0.25, gloss(i % 2 ? 'rose' : 'white'), 0, 0.12 + i * 0.25, 0, 8);
+  sph(g, 0.4, jelly('rose', 0.6, 0.6), 0, 1.8, 0);
+  const swirl = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.06, 5, 18), gloss('magenta'));
+  swirl.position.set(0, 1.8, 0);
+  swirl.rotation.y = 0.25;
+  g.add(swirl);
+  const sw2 = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.05, 5, 14), gloss('magenta'));
+  sw2.position.set(0, 1.8, 0.3);
+  g.add(sw2);
+  for (const s of [-1, 1]) { const b = rb(g, 0.2, 0.13, 0.08, gloss('crimson'), 0, 0, 0, 0.04); b.rotation.z = s * 0.5; b.position.set(s * 0.1, 1.38, 0.06); }
+  sph(g, 0.07, gloss('crimson'), 0, 1.38, 0.08);
+  shine(g, -0.18, 2.02, 0.28, 0.07);
+  fire(g, 0, 1.72, 0, 0.07, 1.8, 4);
+}
+
+/** Gumball chair: a fat cyan seat on four gumball feet, a big round dotted back on two fat posts (seat top about 0.55). */
+function gumballChair(g: THREE.Group): void {
+  rb(g, 0.64, 0.16, 0.62, gloss('cyan'), 0, 0.36, 0.02, 0.08, 2);
+  rb(g, 0.5, 0.07, 0.48, jelly('sky', 0.85, 0.1), 0, 0.5, 0.04, 0.03);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    cy(g, 0.075, 0.075, 0.3, gloss('sky'), sx * 0.24, 0.1, sz * 0.22, 8);
+    sph(g, 0.11, gloss(sz > 0 ? 'butter' : 'magenta'), sx * 0.24, 0.1, sz * 0.22);
+  }
+  for (const sx of [-1, 1]) cy(g, 0.06, 0.06, 0.4, gloss('sky'), sx * 0.17, 0.5, -0.26, 8);
+  disc(g, 0.34, 0.14, gloss('cyan'), 0, 1.06, -0.26, 20);
+  const dots: [number, number, PaletteName][] = [[-0.15, 0.1, 'magenta'], [0.1, 0.15, 'butter'], [0.16, -0.08, 'lime'], [-0.1, -0.13, 'orange'], [0, 0, 'rose']];
+  for (const [x, y, c] of dots) sph(g, 0.08, gloss(c), x, 1.06 + y, -0.17).scale.z = 0.6;
+  shine(g, -0.17, 1.28, -0.16, 0.05);
+}
+
+/** Skull trophy: a fat slate plinth with a steel cap, a big skull with two thick horns. */
+function skullTrophy(g: THREE.Group): void {
+  rb(g, 0.56, 0.32, 0.56, 'slate', 0, 0, 0, 0.08);
+  rb(g, 0.64, 0.08, 0.64, 'steel', 0, 0.32, 0, 0.04);
+  sph(g, 0.24, 'cream', 0, 0.66, 0).scale.set(1, 0.95, 1);
+  rb(g, 0.28, 0.16, 0.24, 'cream', 0, 0.42, 0.1, 0.05);
   for (const s of [-1, 1]) {
-    const pts: [number, number][] = [[0, 0], [R * 0.25, R * 0.55], [R * 0.6, R * 0.66], [R * 0.72, R * 0.44], [R, R * 0.38], [R * 0.86, R * 0.14], [R * 0.95, -0.02], [R * 0.6, 0.02], [R * 0.36, -0.12]];
-    const wing = ex(g, pts.map(([x, y]) => [s * x, y] as [number, number]), 0.05, 'plum', 0, 0.82, WALL + 0.05, 0.015);
-    wing.position.set(0, 0.82, WALL + 0.05);
-    for (const [x, y] of [[0.6, 0.66], [1, 0.38], [0.95, -0.02]] as const) rod(g, [0, 0.84, WALL + 0.12], [s * R * x * 0.95, 0.82 + R * y * 0.95, WALL + 0.12], 0.026, 'dusk', 5);
+    dot(g, 0.07, 'night', s * 0.1, 0.68, 0.2);
+    rod(g, [s * 0.17, 0.78, 0], [s * 0.34, 1.02, -0.04], 0.055, 'cream', 6);
   }
-  sph(g, 0.12, 'dusk', 0, 0.84, WALL + 0.12);
-  dot(g, 0.06, brass(), 0, 0.86, WALL + 0.22);
-};
+}
 
-/** Mounted fish: an oak shield plaque, a fat silver-blue fish with a light belly, a sky fin, a big eye, a brass name plate. */
-const mountedFish: Build = (g, w) => {
-  rb(g, w * 0.88, 0.52, 0.08, 'oak', 0, 0.94, WALL + 0.04, 0.06, 2);
-  rb(g, w * 0.76, 0.42, 0.04, 'walnut', 0, 0.99, WALL + 0.09, 0.04);
-  const body = sph(g, 0.22, 'steel', -0.04, 1.2, WALL + 0.16);
-  body.scale.set(1.55, 0.72, 0.45);
-  const belly = sph(g, 0.17, 'silver', -0.06, 1.14, WALL + 0.19);
-  belly.scale.set(1.6, 0.5, 0.4);
-  const tail = ex(g, [[0, 0], [0.2, 0.16], [0.17, 0], [0.2, -0.16]], 0.05, 'sky', 0.27, 1.2, WALL + 0.14, 0.012);
-  tail.position.set(0.27, 1.2, WALL + 0.14);
-  const fin = ex(g, [[-0.1, 0], [0.04, 0.12], [0.12, 0]], 0.04, 'sky', -0.02, 1.33, WALL + 0.15, 0.01);
-  fin.position.set(-0.02, 1.33, WALL + 0.15);
-  dot(g, 0.045, 'white', -0.27, 1.24, WALL + 0.25);
-  dot(g, 0.025, 'night', -0.28, 1.24, WALL + 0.28);
-  rb(g, 0.34, 0.08, 0.03, brass(), 0, 0.99, WALL + 0.115, 0.015);
-};
+/** Stone planter: a fat slate tub with a steel rim, soil and a round bush with butter flowers. */
+function stonePlanter(g: THREE.Group): void {
+  rb(g, 0.78, 0.52, 0.78, 'slate', 0, 0, 0, 0.1);
+  rb(g, 0.86, 0.1, 0.86, 'steel', 0, 0.5, 0, 0.05);
+  rb(g, 0.64, 0.05, 0.64, 'walnut', 0, 0.58, 0, 0.02);
+  for (const [x, z, r, y, c] of [[0, 0, 0.32, 0.9, 'green'], [0.2, 0.14, 0.22, 0.72, 'forest'], [-0.2, 0.14, 0.2, 0.7, 'forest'], [-0.12, -0.18, 0.22, 0.76, 'forest'], [0.18, -0.12, 0.2, 0.74, 'green']] as const) sph(g, r, c, x, y, z);
+  for (const [x, y, z] of [[0.1, 0.84, 0.3], [-0.24, 0.8, 0.06], [0.04, 1.2, 0.04]] as const) dot(g, 0.06, 'butter', x, y, z);
+}
 
-// ---------- floor pieces ----------
+/** Straw bale: a fat butter bale with two thick tan bands and gold straw tufts. */
+function strawBale(g: THREE.Group): void {
+  rb(g, 0.88, 0.58, 0.72, 'butter', 0, 0, 0, 0.12, 2);
+  for (const x of [-0.22, 0.22]) rb(g, 0.1, 0.62, 0.76, 'tan', x, -0.02, 0, 0.04);
+  for (let i = 0; i < 4; i++) rb(g, 0.16, 0.05, 0.05, 'gold', -0.3 + i * 0.2, 0.2 + (i % 2) * 0.16, 0.37, 0.02).rotation.z = i % 2 ? 0.3 : -0.3;
+  for (let i = 0; i < 3; i++) rb(g, 0.04, 0.04, 0.16, 'sand', -0.26 + i * 0.26, 0.6, (i % 2) * 0.1, 0.015).rotation.y = i;
+}
 
-/** Skull trophy: a two-tone stone plinth, a big skull, two fat curling horns (three thick segments each, cream to tan). */
-const skullTrophy: Build = (g) => {
-  rb(g, 0.56, 0.12, 0.56, 'slate', 0, 0, 0, 0.04);
-  rb(g, 0.46, 0.24, 0.46, 'steel', 0, 0.1, 0, 0.05);
-  rb(g, 0.54, 0.07, 0.54, 'silver', 0, 0.32, 0, 0.03);
-  skull(g, 0, 0.38, 0.02, 0.2);
-  for (const s of [-1, 1]) {
-    const pts: [number, number, number][] = [[s * 0.15, 0.68, 0], [s * 0.3, 0.78, -0.03], [s * 0.38, 0.94, -0.02], [s * 0.32, 1.06, 0.02]];
-    for (let i = 0; i < 3; i++) rod(g, pts[i]!, pts[i + 1]!, 0.065 - i * 0.015, i < 2 ? 'cream' : 'tan', 7);
-    dot(g, 0.035, 'tan', pts[3]![0], pts[3]![1], pts[3]![2]);
+/** Mimic chest: a fat oak chest with brass straps, a wide open lid, a red mouth with big teeth and glowing eyes. */
+function mimicChest(g: THREE.Group): void {
+  rb(g, 0.82, 0.5, 0.62, 'oak', 0, 0, 0, 0.08);
+  const lid = rb(g, 0.84, 0.26, 0.64, 'oak', 0, 0, 0, 0.1);
+  lid.rotation.x = -0.5;
+  lid.position.set(0, 0.7, -0.12);
+  for (const x of [-0.3, 0.3]) rb(g, 0.1, 0.52, 0.64, brass(), x, 0, 0, 0.03);
+  rb(g, 0.74, 0.1, 0.52, 'red', 0, 0.46, 0, 0.04);
+  for (let i = 0; i < 5; i++) {
+    const t = cy(g, 0, 0.06, 0.13, 'cream', -0.28 + i * 0.14, 0.5, 0.27, 5);
+    t.rotation.x = Math.PI;
+    t.position.y = 0.55;
   }
-};
+  const tongue = rb(g, 0.22, 0.06, 0.36, 'rose', 0.05, 0.46, 0.34, 0.03);
+  tongue.rotation.x = 0.5;
+  for (const s of [-1, 1]) sph(g, 0.065, glow('butter', 1.4), s * 0.16, 0.74, 0.16);
+}
 
-/** Mimic chest: a fat oak chest with the lid open like a jaw, big cream teeth, a rose tongue, two glowing eyes under the lid, brass bands. */
-const mimicChest: Build = (g) => {
-  rb(g, 0.8, 0.44, 0.6, 'oak', 0, 0.02, 0, 0.06, 2);
-  rb(g, 0.84, 0.08, 0.64, 'walnut', 0, 0, 0, 0.03);
-  for (const x of [-0.27, 0.27]) rb(g, 0.08, 0.46, 0.63, brass(), x, 0.02, 0, 0.02);
-  rb(g, 0.72, 0.07, 0.5, 'crimson', 0, 0.42, 0, 0.03);
-  const lid = new THREE.Group();
-  lid.position.set(0, 0.46, -0.28);
-  lid.rotation.x = -0.6;
-  rb(lid, 0.82, 0.2, 0.6, 'oak', 0, 0, 0.3, 0.07, 2);
-  for (const x of [-0.27, 0.27]) rb(lid, 0.08, 0.22, 0.62, brass(), x, -0.005, 0.3, 0.02);
-  for (let i = 0; i < 5; i++) { const t = cy(lid, 0.055, 0, 0.1, 'cream', -0.28 + i * 0.14, 0, 0, 4); t.rotation.x = Math.PI; t.position.set(-0.28 + i * 0.14, -0.04, 0.56); }
-  g.add(lid);
-  for (let i = 0; i < 5; i++) cy(g, 0.055, 0, 0.11, 'cream', -0.28 + i * 0.14, 0.46, 0.27, 4);
-  const tongue = rb(g, 0.2, 0.05, 0.36, 'rose', 0.05, 0.44, 0.24, 0.025);
-  tongue.rotation.x = 0.45;
-  for (const s of [-1, 1]) dot(g, 0.055, glow('butter', 1.4), s * 0.15, 0.6, 0.12);
-};
-
-/** Lollipop lamp: a puffy cream base, a FAT striped stick, a big lit sugar-glass disc with a fat swirl and a bow. Light as before. */
-const lollipopLamp: Build = (g) => {
-  rb(g, 0.54, 0.12, 0.54, gloss('cream'), 0, 0, 0, 0.06, 2);
-  for (let i = 0; i < 7; i++) cy(g, 0.065, 0.065, 0.18, gloss(i % 2 ? 'rose' : 'white'), 0, 0.12 + i * 0.18, 0, 10);
-  const pop = disc(g, 0.36, 0.16, matLook('rose', { rough: 0.1, opacity: 0.82, glow: 0.5 }), 0, 1.82, 0, 20);
-  pop.rotation.x = Math.PI / 2;
-  const sw = fatRing(g, 0.22, 0.045, gloss('magenta'), 0, 1.82, 0.08, 18);
-  sw.rotation.x = 0;
-  dot(g, 0.08, gloss('magenta'), 0, 1.82, 0.1);
-  for (const s of [-1, 1]) { const b = rb(g, 0.16, 0.11, 0.06, gloss('crimson'), 0, 0, 0, 0.03); b.rotation.z = s * 0.5; b.position.set(s * 0.09, 1.42, 0.04); }
-  dot(g, 0.05, gloss('crimson'), 0, 1.47, 0.07);
-  dot(g, 0.06, matLook('white', { glow: 0.9 }), -0.15, 1.96, 0.16);
-  fire(g, 0, 1.72, 0, 0.06, 1.8, 4);
-};
-
-/** Stone planter: a warm sandstone tub (no dark slate block) with a fat rim, a round green shrub and three butter flowers. */
-const stonePlanter: Build = (g) => {
-  rb(g, 0.66, 0.08, 0.66, 'steel', 0, 0, 0, 0.03);
-  rb(g, 0.62, 0.46, 0.62, 'tan', 0, 0.06, 0, 0.06, 2);
-  rb(g, 0.74, 0.1, 0.74, 'sand', 0, 0.48, 0, 0.04, 2);
-  rb(g, 0.58, 0.04, 0.58, 'walnut', 0, 0.53, 0, 0.02);
-  for (const [x, z, r, y, c] of [[0, 0, 0.25, 0.8, 'green'], [0.18, 0.13, 0.17, 0.68, 'forest'], [-0.17, 0.14, 0.16, 0.66, 'green'], [-0.1, -0.16, 0.17, 0.72, 'forest'], [0.15, -0.12, 0.15, 0.72, 'green']] as const) sph(g, r, c, x, y, z);
-  for (const [x, y, z] of [[0.08, 0.98, 0.18], [-0.2, 0.86, 0.2], [0.24, 0.82, -0.02]] as const) {
-    sph(g, 0.06, 'butter', x, y, z);
-    dot(g, 0.03, 'orange', x, y + 0.01, z + 0.05);
-  }
-};
-
-/** Round 4 type ids (models.ts spreads this last). */
+/** Round 4 (2 Dec): the rebuilt pieces by furniture type id. */
 export const CHUNKY4_MODELS: Record<string, Build> = {
-  fishing_net: fishingNet,
-  iron_chandelier: ironChandelier,
+  banner: (g, w) => banner(g, w, 'crimson', 'gold', false),
+  kings_banner: (g, w) => banner(g, w, 'plum', 'gold', true),
+  brass_wall_lantern: brassWallLantern,
+  mounted_fish: (g, w) => mountedFish(g, w),
+  bat_wing_fan: (g, w) => batWingFan(g, w),
+  fishing_net: (g, w) => fishingNet(g, w),
+  iron_chandelier: (g, w) => ironChandelier(g, w),
   pearl_chandelier: pearlChandelier,
-  bat_wing_fan: batWingFan,
-  mounted_fish: mountedFish,
-  skull_trophy: skullTrophy,
-  mimic_chest: mimicChest,
   lollipop_lamp: lollipopLamp,
+  gumball_chair: gumballChair,
+  skull_trophy: skullTrophy,
   stone_planter: stonePlanter,
+  straw_bale: strawBale,
+  mimic_chest: mimicChest,
 };

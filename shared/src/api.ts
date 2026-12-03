@@ -7,6 +7,7 @@ import type { SkillsView } from './skills.ts';
 import type { BookTab } from './book.ts';
 import type { BarId, CropId, DrinkId, DrinkTier, FoodId, FurnitureItem, GearId, MaterialId, Player, Point, Facing, Rank, SeedId, StyleKind } from './types.ts';
 import type { FishInput, FishSession } from './fishing.ts';
+import type { FishFamily } from './fish.ts';
 import type { ChopKind } from './woodcut.ts';
 import type { RoomLevel } from './config.ts';
 import type { NewPlayerChoice } from './newPlayer.ts';
@@ -16,7 +17,11 @@ import type { NightCard, NightRefusal } from './tavernNight.ts';
 import type { RenownView } from './renown.ts';
 import type { CommissionBoard, CommissionRefusal } from './commissions.ts';
 import type { WeekCravings } from './cravings.ts';
+import type { SquareView } from './square.ts';
 import type { VisitorsView } from './visitors.ts';
+import type { ErrandView } from './errands.ts';
+import type { LanternProblem, MidwinterView } from './events/midwinter.ts';
+import type { SeasonLook } from './seasons.ts';
 import type { AwaySummary } from './awaySummary.ts';
 import type { ClawAim, ClawOutcome, ClawRefusal, ClawView } from './claw.ts';
 import type { GoldExchangeView } from './goldFurni.ts';
@@ -31,6 +36,7 @@ import type { ShopGearId } from './gear.ts';
 import type { GainList } from './gains.ts';
 import type { PackFind } from './packs.ts';
 import type { BlockProblem } from './blocks.ts';
+import type { UndoCell } from './blockUndo.ts';
 import type { Guest, Mess } from './tavern.ts';
 import type { Brew } from './brewing.ts';
 import type { Cook } from './cooking.ts';
@@ -180,6 +186,8 @@ export type TavernClientEvent =
   | { t: 'served'; guestId: number; item: MaterialId; spot: Point }
   /** GP2 THE WHOLE ROUND: a table group got all its orders on one tray trip and raises a toast (`tip` = the group tip in total). */
   | { t: 'whole_round'; guestIds: number[]; tip: number }
+  /** GP3-10 PAIRINGS: a drink + dish pairing at one table (renown only). */
+  | { t: 'pairing'; drink: string; dish: string }
   /** 2.13: a riddle was guessed (`hit` = it fit every clue, `tip` the riddle tip). */
   | { t: 'riddle'; guestId: number; item: MaterialId; hit: boolean; tip: number }
   /** The player took the coins (and a tipped gem) of a table spot (`gains` = the gold and the gems, for the popup). */
@@ -302,6 +310,12 @@ export interface ChopUpdate {
 }
 
 /** Walking to a cast spot (step 9f): the path (starting at the avatar), the spot and where the bobber lands. */
+/** GP3-9: the dish (food id) used as bait and the family it aims at. */
+export interface FishBait {
+  dish: string;
+  family: FishFamily;
+}
+
 export interface CastPlan {
   path: Point[];
   spot: Point;
@@ -323,10 +337,11 @@ export interface FishUpdate {
  */
 export type BlockResult =
   | { kind: 'placed'; room: Room; c: number; r: number; gains: GainList }
-  | { kind: 'cracked'; room: Room; c: number; r: number; hits: number; hardness: number; gains: GainList }
-  | { kind: 'broken'; room: Room; c: number; r: number; gains: GainList }
+  /** `swept` (GP3-5 TOOL SWEEPS): the extra cells behind (c, r) the same swing hit (iron / steel pickaxe). */
+  | { kind: 'cracked'; room: Room; c: number; r: number; hits: number; hardness: number; gains: GainList; swept?: { c: number; r: number }[] }
+  | { kind: 'broken'; room: Room; c: number; r: number; gains: GainList; swept?: { c: number; r: number }[] }
   /** A seed went into a soil cell (step BG6). */
-  | { kind: 'planted'; room: Room; c: number; r: number; gains: GainList }
+  | { kind: 'planted'; room: Room; c: number; r: number; gains: GainList; /** GP3-5 wide hoe: the extra cells of the row. */ extra?: { c: number; r: number }[] }
   /** A grown plant was punched and harvested: `gains` has what grew, the seed back and gems. */
   | { kind: 'harvested'; room: Room; c: number; r: number; gains: GainList; /** Step BG7: a clothing piece this harvest unlocked (id). */ clothing?: string; /** Step BG7: a splice recipe found by this harvest (pair key). */ recipe?: string }
   /** A second seed went into a planted cell (step BG7): it now grows the pair's new seed. */
@@ -402,10 +417,18 @@ export interface GameAPI extends RealmGameAPI {
    * stair instead (rotateBlock; nothing is used).
    */
   placeBlock(c: number, r: number, blockId: string, facing?: number): Promise<BlockResult>;
+  /**
+   * W-B7 DC16 UNDO LINE: takes the last placed line of ROOM blocks back (cells as the client noted them, `blockId` the block). Every cell
+   * still holding that block on top (no plant on it) goes back to the bag in one 'block_return' entry; others stay. Null = nothing was undone.
+   */
+  undoBlockLine(cells: readonly UndoCell[], blockId: string): Promise<{ room: Room; returned: number } | null>;
   /** STYLE 7: turns the stair on top of a cell one step clockwise (free). 'placed' with the room, or refused ('no_block', 'reach' = walk). */
   rotateBlock(c: number, r: number): Promise<BlockResult>;
-  /** One punch at the block in a cell (cooldown BLOCK_HIT_COOLDOWN_MS; the last hit breaks it). */
-  hitBlock(c: number, r: number): Promise<BlockResult>;
+  /**
+   * One punch at the block in a cell (cooldown BLOCK_HIT_COOLDOWN_MS; the last hit breaks it). GP3-5: the forged pickaxe needs fewer hits
+   * and (iron / steel, `sweep` on = the default) also hits the line of blocks behind the cell (shared sweepHit.ts).
+   */
+  hitBlock(c: number, r: number, sweep?: boolean): Promise<BlockResult>;
   /** Buys blocks from the Catalog into the bag. Null = not sold or not enough gold. */
   buyBlocks(blockId: string, qty: number): Promise<GainList | null>;
   /** Upgrades a room one level (the items keep their places). Null = max level or not enough gold. */
@@ -417,6 +440,8 @@ export interface GameAPI extends RealmGameAPI {
   currentHint(): Promise<string | null>;
   /** Tutorial stove step: gives 2 turnips when nothing can be cooked (ledger 'start'). True = given. */
   ensureTutorialCookSupplies(): Promise<boolean>;
+  /** I2: the guide's brew step: tops the bag up to one root ale brew when nothing can be brewed, once per save (ledger 'start'). True = given. */
+  ensureTutorialBrewSupplies(): Promise<boolean>;
   /** GUIDE V2: pays a tutorial gem gift and/or starter seeds (ledger 'guide'); the gains to show, or null when nothing was given. */
   grantGuide(gems: number, materials?: Record<string, number>): Promise<GainList | null>;
   /**
@@ -467,6 +492,8 @@ export interface GameAPI extends RealmGameAPI {
   returnTray(): Promise<boolean>;
   /** 2.27 ON THE HOUSE: gives one mug of the tray free to a seated guest with no open order (onTheHouse.ts). False = refused (no mug, guest has an order, already treated). */
   giveOnTheHouse(guestId: number): Promise<boolean>;
+  /** C3 CALL BELL: a call bell block in the tavern was rung: the longest-waiting seated guest gets more patience, once each (toyBlocks.ts bellCall). Null = refused (no bell, too soon, not in the tavern); guestId null = nobody was waiting. */
+  ringCallBell(): Promise<{ guestId: number | null } | null>;
   /** TF-5 GRAB ALL: queues one pour per open order of the most urgent item (up to the free tray slots); the avatar pours them back to back (each pour is still a hold). False = nothing to queue. */
   grabAll(): Promise<boolean>;
   /** TF-5 SERVE ALL: one tour with the tray: bar guests first (hand-over, nearest first), then the tables by distance (shared serveRoute). False = nothing on the tray matches an open order. */
@@ -511,8 +538,22 @@ export interface GameAPI extends RealmGameAPI {
   handInAllCommissions(tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[] }>;
   /** K1 slice 6: the cravings chalkboard: this week and the next two (shown from renown rank 2; open = the pay counts). */
   getCravings(): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }>;
+  /** CS1 THE CASTLE SQUARE (read only): every stall, its seller and, for an open stall, its goods at the catalog's own prices. Buying stays buyCatalog / buySeeds / ... */
+  getSquare(): Promise<SquareView>;
+  /** GP3-13: today's errand at the square gate (null when all are done); read only. */
+  getErrand(): Promise<ErrandView | null>;
+  /** GP3-13: hand the asked items over (once per errand): the thank-you note and the gift's name, or null when refused. */
+  handInErrand(id: string): Promise<{ thanks: string; gift: string; giftName: string } | null>;
   /** C6 / GT9 / FH3: the chalk line of this week's notable, the Visitors page, the critic's review, the hint pages and the running song (this week's notable is refreshed and saved). */
   getVisitors(): Promise<VisitorsView>;
+  /** ST3-1: the outdoor season look now (null = the plain look; ?season=midwinter forces one). Outside only: the indoor light rig never reads it. */
+  getSeason(): Promise<SeasonLook | null>;
+  /** EV3-1 MIDWINTER LIGHTS: the progress card (tasks, lantern spots, the fixed reward). Read only. */
+  getMidwinter(): Promise<MidwinterView>;
+  /** EV3-1: lights realm lantern `index` (in the realm, within reach), or why not ('far' = walk closer first). */
+  lightMidwinterLantern(index: number): Promise<{ ok: true; lit: number } | { ok: false; problem: LanternProblem | 'outside' }>;
+  /** EV3-1: takes the fixed reward once every task is done (the limited pieces into the bag), or null. */
+  claimMidwinter(): Promise<{ furniture: string[]; materials: Record<string, number> } | null>;
   /** C6: JOIN the singing guest (renown for the table, a 1 gem tip on the singer's order at most once per SONG_TIP_GAP_MS), or null when no song runs. */
   joinSong(guestId: number): Promise<{ renown: number; tip: number; mates: number[] } | null>;
   /** C6: HUSH the singing guest (the waiting guests get more patience), or null when no song runs. */
@@ -541,8 +582,8 @@ export interface GameAPI extends RealmGameAPI {
   // ---------- Step 9b: the farm and cooking ----------
   /** Counts for the Map card (ripe, growing, free soil). */
   getFarm(): Promise<FarmView>;
-  /** Plants one seed from the bag in a soil cell within BLOCK_REACH ('walk' when farther; 'refused' says why: no_soil, taken...). */
-  plantSeed(c: number, r: number, seed: SeedId): Promise<BlockResult>;
+  /** (GP3-5: with the wide hoe and `sweep` on = the default it plants a row of 3, one seed each; a bare farm cell of the row is tilled free.) Plants one seed from the bag in a soil cell within BLOCK_REACH ('walk' when farther; 'refused' says why: no_soil, taken...). */
+  plantSeed(c: number, r: number, seed: SeedId, sweep?: boolean): Promise<BlockResult>;
   /** One punch at the plant in a cell (cooldown BLOCK_HIT_COOLDOWN_MS): a grown plant is harvested, an unripe one answers 'unripe' and is left alone. */
   hitPlant(c: number, r: number): Promise<BlockResult>;
   /**
@@ -606,7 +647,8 @@ export interface GameAPI extends RealmGameAPI {
   /** Walks to the shore or pier spot nearest to a tapped water point and returns the plan (null = no way). */
   castAt(target: Point): Promise<CastPlan | null>;
   /** Casts the line (rolls the catch with the player's rod). Null if not on the lakeside; a running session is kept. */
-  fishStart(): Promise<FishSession | null>;
+  /** GP3-9: with `bait` a cooked dish from the bag is used up and the cast rolls only fish of that family (rare or better); refused (null) if the dish is not in the bag or not valid bait for the family. */
+  fishStart(bait?: FishBait): Promise<FishSession | null>;
   /** Moves the session on: the inputs first, then dtMs (100 ms ticks). A catch is banked at once. Null without a session. */
   fishStep(inputs: readonly FishInput[], dtMs: number): Promise<FishUpdate | null>;
   /** Stops fishing without a result (the player walked away). */

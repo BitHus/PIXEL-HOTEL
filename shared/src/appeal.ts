@@ -8,6 +8,7 @@ import { getFurnitureType } from './furniture.ts';
 import { dominantFloorStyle, type Room } from './room.ts';
 import { bestTheme, themeAppealBonus } from './roomThemes.ts';
 import { styleAppeal } from './styles.ts';
+import { blockAppeal } from './toyBlocks.ts';
 import type { FurnitureItem } from './types.ts';
 
 /**
@@ -27,11 +28,11 @@ export function halvedAppeal(items: readonly Pick<FurnitureItem, 'uid' | 'typeId
 
 /**
  * tavernAppeal = min(100, floor(the appeal of the placed items, decor too, extra copies of one type counting half of the one before) + the
- * appeal of the floor and wall styles).
+ * appeal of the floor and wall styles). C3: toy blocks with `appeal` (lantern, song, spring, bell) count like decor (toyBlocks.ts blockAppeal).
  */
 export function tavernAppeal(room: Room, items: readonly FurnitureItem[], attached: readonly number[] = [], b?: Bonuses): number {
   // CEL-2: the pieces of the attached kitchen and cellar count for the tavern like its own.
   const mine = items.filter((i) => i.roomId === room.id || (i.roomId !== null && attached.includes(i.roomId)));
-  const sum = Math.floor(halvedAppeal(mine, appealTypeCapOf(b))) + styleAppeal('floor', dominantFloorStyle(room)) + styleAppeal('wall', room.wallStyle) + appealPlusOf(b) + themeAppealBonus(bestTheme(mine, room.id)); // DH1: a themed room adds up to THEME_APPEAL_MAX
+  const sum = Math.floor(halvedAppeal(mine, appealTypeCapOf(b)) + blockAppeal(room, appealTypeCapOf(b))) + styleAppeal('floor', dominantFloorStyle(room)) + styleAppeal('wall', room.wallStyle) + appealPlusOf(b) + themeAppealBonus(bestTheme(mine, room.id)); // DH1: a themed room adds up to THEME_APPEAL_MAX
   return Math.min(SHOP_APPEAL_MAX, sum);
 }

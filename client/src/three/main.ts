@@ -1,6 +1,7 @@
 // 3D GAME PAGE (client/three.html). Only wiring: it opens the real game on the 3D page's own save and connects the parts in order (stage,
 // room, avatar, camera + first view, HUD + chat, tavern, build, blocks, bag, catalog, places, runs, guides, settings, input, frame loop).
 // Rules: shared/ through the GameAPI only. Module layout: docs/NOTES.md "3D MODULE LAYOUT" and "MAIN SPLIT".
+import '../api/previewStorageInstall.ts';
 import './styles3d.ts';
 import * as THREE from 'three';
 import { LANTERN_GLASS_ENABLED, type FurnitureItem } from '@pixel-hotel/shared';
@@ -13,6 +14,7 @@ import { audio3d } from './audio/audio3d.ts';
 import { setupBuild3d } from './build/build3d.ts';
 import { setupCat3d } from './cat/cat3d.ts';
 import { setupAvatar3d } from './charMaker/avatar3d.ts';
+import { setupPhoto3d } from './photo/photo3d.ts';
 import { runCharMaker3d } from './charMaker/charMaker3d.ts';
 import { openGame3d } from './core/boot.ts';
 import { showBootError, showNoWebgl, webglAvailable } from './core/bootError.ts';
@@ -56,7 +58,10 @@ import { OwnAvatar3d } from './people/ownAvatar.ts';
 import type { Realm3d } from './realm/realm3d.ts';
 import { RoomView3d } from './room/roomView.ts';
 import { runTitle3d } from './title/title3d.ts';
-import { registerWorld } from './world.ts';
+import { registerShapeWorld, registerWorld } from './world.ts';
+import { squareEnabled } from './square/squareFlag.ts';
+import { setupNameplates3d } from './people/nameplateWire3d.ts';
+import { buildSquareWorld } from './square/squareWorld3d.ts';
 
 /** The open game, for the start-error path. */
 let opened: LocalGameAPI | null = null;
@@ -88,6 +93,7 @@ async function start(): Promise<void> {
   // Outdoor kinds build their own ground (no tavern building): the farm and the lakeside.
   registerWorld(['farm'], buildFarmWorld);
   registerWorld(['lakeside'], buildLakeWorld);
+  registerShapeWorld('castle_square', buildSquareWorld); // CS1 THE CASTLE SQUARE (a data room, shown only while its flag is on)
   const view = new RoomView3d(stage.scene, room, items);
   /** Window glass and the world's own night pieces follow night and day (also after every room redraw). */
   const lightRoom = (): void => {
@@ -120,7 +126,7 @@ async function start(): Promise<void> {
     return ray;
   };
   const toScreen = (p: THREE.Vector3): { x: number; y: number } => rig.toScreen(p);
-  const { hud, toast, tavern, welcome } = await setupTavernHud3d({
+  const { hud, toast, tavern, welcome, letter } = await setupTavernHud3d({
     api, ui, panels, popups, storage: storage3d, stage, view, me, particles, chatBus, toScreen,
     gems: (g) => {
       const changed = g !== gold;
@@ -163,12 +169,15 @@ async function start(): Promise<void> {
     // W4 NO BLOCKS IN ROOMS: one-world mode sets api.roomBlocks = false (below); the refusal toast's button walks out onto your land.
     roomBlocks: () => api.roomBlocks,
     openLand: () => void realmRef?.enter(),
+    sweep: () => rows.sweep(),
   });
   blocks.setRoom(room);
   // ROOM DROPS: ground items of the room (breaks, harvests, the Drop button), stepped through the GameAPI and drawn here.
   const avatarAt = (): { x: number; z: number } => ({ x: me.c.root.position.x, z: me.c.root.position.z });
   const roomDrops = setupRoomDrops3d({ api, parent: stage.scene, toast, popups, avatar: avatarAt, bagChanged: () => void invRef?.refresh(), active: () => !mine.active && !crypt.active && !realm.active });
   setupAvatar3d({ api, ui, panels, me, look: self.look, addEntry: (open) => hud.addToMenu('avatar', 'Avatar', 'Avatar: your look', open), portrait: (url) => hud.setPortrait(url) });
+  // I4 PHOTO MODE: a Menu tile; the overlay hides the HUD while it is open (photo/photo3d.ts).
+  setupPhoto3d({ api, ui, panels, toast, renderer: stage.renderer, pixel: () => stage.pixel, addToMenu: hud.addToMenu });
 
   /** THE BLOCK REALM (set up later, after the runs): the bag's hooks read it through this. */
   let realmRef: Realm3d | null = null;
@@ -177,7 +186,7 @@ async function start(): Promise<void> {
   /** The player level (the mine's Worlds card gate). */
   let level = 1;
   // THE BAG AND THE CATALOG (game/bag3d.ts): hotbar, bag drawer, catalog.
-  const { inventory } = await setupBag3d({
+  const { inventory, catalog } = await setupBag3d({
     api, ui, panels, toast, info: hud.info, view, build, blocks,
     realm: () => realmRef,
     gold: () => gold,
@@ -204,6 +213,24 @@ async function start(): Promise<void> {
     enterRealm: async () => (realmRef ? realmRef.enter() : false),
     refresh: () => inventory.refresh(),
     setPlacing: (on) => invRef?.setPlacing(on),
+    // CS1 THE CASTLE SQUARE (flag off by default; ?square=1 or Settings > Debug): its stalls buy through the catalog's own flows.
+    ...(squareEnabled()
+      ? {
+          square: {
+            // CS3: every stall kind (blocks, styles, hats, the potion shelf, the pack card) and the smith's Forge door.
+            buys: {
+              ...catalog.buys,
+              buySeeds: (seed: string) => catalog.buys.buySeeds(seed as Parameters<typeof catalog.buys.buySeeds>[0]),
+              openForge: () => progress?.openForge(),
+            },
+            hudForSquare: (on: boolean) => {
+              invRef?.setPlacing(on);
+              build.build.button.hidden = on;
+              document.body.classList.toggle('in-square3d', on); // the letter envelope waits out of sight here (updateLetter3d.css)
+            },
+          },
+        }
+      : {}),
   });
   // THE RUNS (game/runs3d.ts): the dig mine, the crypt and the block realm, their Worlds cards; a saved run resumes.
   const modes = createMoveModes3d(storage3d, () => mine.active || crypt.active);
@@ -218,6 +245,7 @@ async function start(): Promise<void> {
     releaseStick: () => input.stick.release(),
     moveMode: modes.moveMode,
     quickBreak: () => rows.quickBreak(),
+    sweep: () => rows.sweep(),
     oneWorld: worldMode === 'one',
     lake,
   });
@@ -225,7 +253,15 @@ async function start(): Promise<void> {
   realmRef = realm;
   // THE LIVING TAVERN SOUND (game/soundWire3d.ts): night for birds / crickets, the realm block under the feet for footsteps.
   setupSoundWire3d({ night: () => stage.night, blockUnderFeet: () => realm.blockUnderFeet() });
-  const rows = addSettingsRows3d({ menu: hud.menu, storage: storage3d, toast, particles, welcome, worldMode, modes, releaseStick: () => input.stick.release(), snapNow: () => rig.snapNow() });
+  // ST3-3 NAMEPLATES: depth-tested plates over named people (people/nameplateWire3d.ts); the own avatar never has one.
+  const names = setupNameplates3d({
+    scene: stage.scene, camera: rig.camera, api, storage: storage3d, roomId: () => view.room.id,
+    own: () => ({ x: me.c.root.position.x, z: me.c.root.position.z }),
+    away: () => mine.active || crypt.active || realm.active,
+    viewH: () => stage.canvas.clientHeight || innerHeight,
+  });
+  chatBus.on((l) => { if (l.who) names.plates.noteSaid(l.who, performance.now()); });
+  const rows = addSettingsRows3d({ names, menu: hud.menu, storage: storage3d, toast, particles, welcome, letter, worldMode, modes, releaseStick: () => input.stick.release(), snapNow: () => rig.snapNow() });
   resumeRun3d(api, runs);
   /** The run that owns the screen and the input (the mine, the crypt or the realm), or null in a room. */
   const runOn = () => (mine.active ? mine : crypt.active ? crypt : realm.active ? realm : null);
@@ -314,7 +350,7 @@ async function start(): Promise<void> {
   startFrameLoop3d({
     api, stage, rig, view, me, panels, first, input, stats, mine, crypt, realm, places, build, blocks, particles, roomDrops, usables, cat, popups, emotes,
     controls: modes.controls,
-    ticks: [(now) => progress?.tick(now), () => rotate.tick(), runs.doorTick],
+    ticks: [(now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick],
   });
 }
 

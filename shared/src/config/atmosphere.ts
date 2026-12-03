@@ -35,6 +35,10 @@ export const IDLE_SHIFT_EVERY_MS = 2600;
 export const IDLE_SHIFT_HOLD_MS = 700;
 /** Sound: the volume a new player starts with (0 to 1; quiet on purpose). */
 export const SOUND_DEFAULT_VOLUME = 0.35;
+/** I3 AMBIENT SOUND: the Settings 'Ambience' slider (0 to 1) a new player starts with; 0.6 = the designed level of the beds (ambienceGain 1). */
+export const AMBIENCE_DEFAULT_VOLUME = 0.6;
+/** I3: crossfade between two places' ambience beds, in seconds (about 95% of the way). */
+export const AMBIENCE_FADE_S = 0.8;
 /** Where the device settings (sound, volume, lighting) are stored. */
 export const PREFS_KEY = 'pixel-hotel.prefs';
 /** Device storage key of the first-ten-minutes guide state (FP-1; not part of the save). */

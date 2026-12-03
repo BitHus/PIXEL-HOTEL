@@ -15,7 +15,7 @@ import {
   catchUpTavern, stepTavern, collectBrew, upgradeRoom,
   configForChoice, SAVE_BACKUP_KEY, START_CROPS, applyChange, cleanChatText, createNewPlayer, pickUpItem, readSave,
   saveKey, arrangeState, hotbarToBag, moveSlot, toSaveText, type BookClaim, type QuestBoard, type SkillsView, type GainList, type BarId, type GearId,
-  type PackOpenResult, type BlockResult, type CastPlan, type ChopUpdate, type FishInput, type FishSession,
+  type PackOpenResult, type BlockResult, type CastPlan, type FishBait, type ChopUpdate, type FishInput, type FishSession,
   type FishUpdate, type LakesideView, type BookTab, type FarmView, type FoodId, type SeedId, type DungeonInput,
   type DungeonRun, type RunUpdate, type RunView, type ShopGearId, type MaterialId, type TavernClientEvent,
   type TavernEvent, type TavernView, type DrinkTier, type TavernWorld, type CaskView, type DrinkId, type MenuRowView, type BuyResult,
@@ -24,7 +24,8 @@ import {
   type GameAPI, type GameState, type Inventory, type ItemsResult, type NavGrid, type PlaceAt, type PlacingSession,
   type Player, type Point, type Rect, type Room, type RoomState, type SitResult,
 } from '@pixel-hotel/shared';
-import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings, ClawAim, ClawOutcome, ClawRefusal, ClawView, AwaySummary, VisitorsView } from '@pixel-hotel/shared';
+import { seasonForceFrom, squareView, type LanternProblem, type MidwinterView, type SeasonLook } from '@pixel-hotel/shared';
+import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings, ClawAim, ClawOutcome, ClawRefusal, ClawView, AwaySummary, VisitorsView, SquareView } from '@pixel-hotel/shared';
 import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom, retireDigRun, DIG_RUN_RETIRED_NOTICE, SAVE_COALESCE_MS } from '@pixel-hotel/shared';
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
 import {
@@ -41,14 +42,18 @@ import { dungeonApi } from './dungeonApi.ts';
 import { lakesideApi } from './lakesideApi.ts';
 import { packsApi } from './packsApi.ts';
 import { goldApi } from './goldApi.ts';
-import type { GoldExchangeView } from '@pixel-hotel/shared';
+import type { GoldExchangeView, UndoCell } from '@pixel-hotel/shared';
 import { progressApi } from './progressApi.ts';
 import { savesApi } from './savesApi.ts';
 import { tavernApi } from './tavernApi.ts';
 import { visitorsApi } from './visitorsApi.ts';
+import { errandsApi } from './errandsApi.ts';
+import { eventsApi } from './eventsApi.ts';
 import { realmApi } from './realmApi.ts';
+import { realmForageApi } from './realmForageApi.ts';
 import { realmWaterApi } from './realmWaterApi.ts';
-import type { RealmFishResult, RealmWaterResult, WaterBodyView } from '@pixel-hotel/shared';
+import type { ForageView, RealmForageResult } from '@pixel-hotel/shared';
+import type { PondStockView, StockedPond, RealmFishResult, RealmStockResult, RealmWaterResult, WaterBodyView } from '@pixel-hotel/shared';
 import type { Face, RealmBody, RealmCell, RealmDropsView, RealmGrid, RealmResult, RealmTreeView, RealmView } from '@pixel-hotel/shared';
 
 export type { SaveResult, TavernTask } from './apiShared.ts';
@@ -292,14 +297,16 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async applyStyle(roomId: number, kind: StyleKind, id: string): Promise<Room | null> { return roomsApi.applyStyle(this, roomId, kind, id); }
   async paintFloor(roomId: number, from: { c: number; r: number }, to: { c: number; r: number }, id: string): Promise<Room | null> { return roomsApi.paintFloor(this, roomId, from, to, id); }
   async placeBlock(c: number, r: number, blockId: string, facing?: number): Promise<BlockResult> { return blocksFarmApi.placeBlock(this, c, r, blockId, facing); }
+  async undoBlockLine(cells: readonly UndoCell[], blockId: string): Promise<{ room: Room; returned: number } | null> { return blocksFarmApi.undoBlockLine(this, cells, blockId); }
   async rotateBlock(c: number, r: number): Promise<BlockResult> { return blocksFarmApi.rotateBlock(this, c, r); }
-  async hitBlock(c: number, r: number): Promise<BlockResult> { return blocksFarmApi.hitBlock(this, c, r); }
+  async hitBlock(c: number, r: number, sweep?: boolean): Promise<BlockResult> { return blocksFarmApi.hitBlock(this, c, r, sweep); }
   async buyBlocks(blockId: string, qty: number): Promise<GainList | null> { return blocksFarmApi.buyBlocks(this, blockId, qty); }
   async upgradeRoom(roomId: number): Promise<Room | null> { return roomsApi.upgradeRoom(this, roomId); }
   async buildCellar(): Promise<Room | null> { return roomsApi.buildCellar(this); }
   async getRoom(roomId: number): Promise<Room | null> { return roomsApi.getRoom(this, roomId); }
   async currentHint(): Promise<string | null> { return progressApi.currentHint(this); }
   async ensureTutorialCookSupplies(): Promise<boolean> { return progressApi.ensureTutorialCookSupplies(this); }
+  async ensureTutorialBrewSupplies(): Promise<boolean> { return progressApi.ensureTutorialBrewSupplies(this); }
   async grantGuide(gems: number, materials?: Record<string, number>): Promise<GainList | null> { return progressApi.grantGuide(this, gems, materials); }
 
   // ---------- The dungeon (step 9) ----------
@@ -322,7 +329,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   // ---------- The farm and cooking (step 9b) ----------
 
   async getFarm(): Promise<FarmView> { return blocksFarmApi.getFarm(this); }
-  async plantSeed(c: number, r: number, seed: SeedId): Promise<BlockResult> { return blocksFarmApi.plantSeed(this, c, r, seed); }
+  async plantSeed(c: number, r: number, seed: SeedId, sweep = true): Promise<BlockResult> { return blocksFarmApi.plantSeed(this, c, r, seed, sweep); }
   async hitPlant(c: number, r: number): Promise<BlockResult> { return blocksFarmApi.hitPlant(this, c, r); }
   async spliceSeed(c: number, r: number, seed: SeedId): Promise<BlockResult> { return blocksFarmApi.spliceSeed(this, c, r, seed); }
   async previewSplice(c: number, r: number, seed: SeedId): Promise<SplicePreview> { return blocksFarmApi.previewSplice(this, c, r, seed); }
@@ -362,6 +369,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async guessRiddle(guestId: number, item: MaterialId): Promise<{ hit: boolean; tip: number; queued: boolean } | null> { return tavernApi.guessRiddle(this, guestId, item); }
   async returnTray(): Promise<boolean> { return tavernApi.returnTray(this); }
   async giveOnTheHouse(guestId: number): Promise<boolean> { return tavernApi.giveOnTheHouse(this, guestId); }
+  async ringCallBell(): Promise<{ guestId: number | null } | null> { return tavernApi.ringCallBell(this); }
   async grabAll(): Promise<boolean> { return tavernApi.grabAll(this); }
   async serveAll(): Promise<boolean> { return tavernApi.serveAll(this); }
   async handOver(guestId: number): Promise<boolean> { return tavernApi.carryHeld(this, guestId); }
@@ -381,7 +389,16 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async handInCommission(slot: number, tzOffsetMin: number): Promise<{ gems: number; renown: number } | { refused: CommissionRefusal }> { return tavernApi.handInCommission(this, slot, tzOffsetMin); }
   async handInAllCommissions(tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[] }> { return tavernApi.handInAllCommissions(this, tzOffsetMin); }
   async getCravings(): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }> { return tavernApi.getCravings(this); }
+  async getSquare(): Promise<SquareView> { return squareView(this.state, this.now()); }
+  async getErrand() { return errandsApi.getErrand(this); }
+  async handInErrand(id: string) { return errandsApi.handInErrand(this, id); }
   async getVisitors(): Promise<VisitorsView> { return visitorsApi.getVisitors(this); }
+  /** ST3-1 / EV3-1: a season override for a look before the dates (?season=midwinter; session only, never saved). The kill switch still wins. */
+  seasonForce: string | null = typeof location === 'undefined' ? null : seasonForceFrom(location.search);
+  async getSeason(): Promise<SeasonLook | null> { return eventsApi.getSeason(this); }
+  async getMidwinter(): Promise<MidwinterView> { return eventsApi.getMidwinter(this); }
+  async lightMidwinterLantern(index: number): Promise<{ ok: true; lit: number } | { ok: false; problem: LanternProblem | 'outside' }> { return eventsApi.lightMidwinterLantern(this, index); }
+  async claimMidwinter(): Promise<{ furniture: string[]; materials: Record<string, number> } | null> { return eventsApi.claimMidwinter(this); }
   async joinSong(guestId: number): Promise<{ renown: number; tip: number; mates: number[] } | null> { return visitorsApi.joinSong(this, guestId); }
   async hushSong(guestId: number): Promise<{ calmed: number[] } | null> { return visitorsApi.hushSong(this, guestId); }
   async getAwaySummary(lastSeenMs: number, tzOffsetMin: number): Promise<AwaySummary> { return tavernApi.getAwaySummary(this, lastSeenMs, tzOffsetMin); }
@@ -410,7 +427,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async getLakeside(): Promise<LakesideView> { return lakesideApi.getLakeside(this); }
   async chopTree(index: number): Promise<ChopUpdate | null> { return lakesideApi.chopTree(this, index); }
   async castAt(target: Point): Promise<CastPlan | null> { return lakesideApi.castAt(this, target); }
-  async fishStart(): Promise<FishSession | null> { return lakesideApi.fishStart(this); }
+  async fishStart(bait?: FishBait): Promise<FishSession | null> { return lakesideApi.fishStart(this, bait); }
   async fishStep(inputs: readonly FishInput[], dtMs: number): Promise<FishUpdate | null> { return lakesideApi.fishStep(this, inputs, dtMs); }
   async fishStop(): Promise<void> { return lakesideApi.fishStop(this); }
   async bookOpened(): Promise<void> { return progressApi.bookOpened(this); }
@@ -636,19 +653,27 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async leaveRealm(): Promise<boolean> { return realmApi.leaveRealm(this); }
   async realmStand(body: RealmBody): Promise<RealmBody> { return realmApi.realmStand(this, body); }
   async realmWalk(to: RealmCell): Promise<{ path: RealmCell[]; reached: boolean } | null> { return realmApi.realmWalk(this, to); }
+  async realmUndoLine(cells: readonly UndoCell[], blockId: string) { return realmApi.realmUndoLine(this, cells, blockId); }
   async realmPlace(face: Face, blockId: string, facing?: number): Promise<RealmResult> { return realmApi.realmPlace(this, face, blockId, facing); }
-  async realmHit(cell: RealmCell, quick?: boolean): Promise<RealmResult> { return realmApi.realmHit(this, cell, quick); }
-  async realmPlant(host: RealmCell, seed: SeedId): Promise<RealmResult> { return realmApi.realmPlant(this, host, seed); }
+  async realmHit(cell: RealmCell, quick?: boolean, sweep?: boolean): Promise<RealmResult> { return realmApi.realmHit(this, cell, quick, sweep); }
+  async realmPlant(host: RealmCell, seed: SeedId, sweep = true): Promise<RealmResult> { return realmApi.realmPlant(this, host, seed, sweep); }
   /** WG1: the axe clock of realm trees (session only; chopCooldownOf apart). */
   realmChopAt = -Infinity;
   async realmChop(host: RealmCell): Promise<RealmResult> { return realmApi.realmChop(this, host); }
   async realmPlantTree(host: RealmCell, sapling: SeedId): Promise<RealmResult> { return realmApi.realmPlantTree(this, host, sapling); }
   async getRealmTrees(): Promise<RealmTreeView[]> { return realmApi.getRealmTrees(this); }
+  // G6 WILD PATCHES (client/src/api/realmForageApi.ts).
+  async getRealmForage(): Promise<ForageView[]> { return realmForageApi.getRealmForage(this); }
+  async realmForage(cell: RealmCell): Promise<RealmForageResult> { return realmForageApi.realmForage(this, cell); }
   // WG4 + WG5: water in the realm (client/src/api/realmWaterApi.ts).
   async realmFill(cell: RealmCell): Promise<RealmWaterResult> { return realmWaterApi.realmFill(this, cell); }
   async realmBucket(face: Face): Promise<RealmWaterResult> { return realmWaterApi.realmBucket(this, face); }
   async getRealmBucket(): Promise<{ owned: boolean; water: number }> { return realmWaterApi.getRealmBucket(this); }
+  async getStockedPonds(): Promise<StockedPond[]> { return realmWaterApi.getStockedPonds(this); }
+  async getPondStock(): Promise<PondStockView | null> { return realmWaterApi.getPondStock(this); }
+  async realmStock(fish: string): Promise<RealmStockResult> { return realmWaterApi.realmStock(this, fish); }
+  async realmUnstock(fish: string, adrift?: boolean): Promise<RealmStockResult> { return realmWaterApi.realmUnstock(this, fish, adrift); }
   async getRealmWater(cell: RealmCell): Promise<WaterBodyView | null> { return realmWaterApi.getRealmWater(this, cell); }
-  async realmFish(cell: RealmCell): Promise<RealmFishResult> { return realmWaterApi.realmFish(this, cell); }
+  async realmFish(cell: RealmCell, bait?: FishBait): Promise<RealmFishResult> { return realmWaterApi.realmFish(this, cell, bait); }
   async realmDropsStep(dtMs: number): Promise<RealmDropsView> { return realmApi.realmDropsStep(this, dtMs); }
 }

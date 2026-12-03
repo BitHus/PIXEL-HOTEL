@@ -15,6 +15,7 @@ import type { Particles3d } from '../core/particles3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { BarLooks3d } from './barLooks3d.ts';
+import { TableCandles3d } from './tableCandles3d.ts';
 import { seatHeight } from './guestPose.ts';
 import { GuestViews3d } from './guests3d.ts';
 import { LivingTables3d } from './livingTables3d.ts';
@@ -34,12 +35,14 @@ import { setupCravings3d } from './cravings3d.ts';
 import { messAnchor, setupLanternEye3d } from './lanternEye3d.ts';
 import { setupBarrelBowling3d } from './barrelBowling3d.ts';
 import { setupMugTower3d } from './mugTower3d.ts';
+import { setupBests3d } from './bests3d.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { setupClaw3d } from './claw3d.ts';
 import { setupOnTheHouse3d } from './onTheHouse3d.ts';
 import { setupRiddle3d } from './riddle3d.ts';
 import { setupRegulars3d } from './regulars3d.ts';
 import { setupVisitors3d } from './visitors3d.ts';
+import { dishCollectedText } from './kitchenText.ts';
 import { moneyFly } from '../fx/moneyFly3d.ts';
 import { U } from '../kit.ts';
 
@@ -91,11 +94,17 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   // K1 looks: service tags over the stations that need you, tap levels and the bottle row on the bar (tavernLooks.ts decides, no rules).
   const tags = new ServiceTags3d(h.ui, h.toScreen, (uid) => room.topOf(uid));
   const barLooks = new BarLooks3d(h.scene, room);
+  // MIDWINTER LIGHTS: a candle on each table and a few guests in winter clothes, only while the season look is on (no light rig change).
+  const candles = new TableCandles3d(h.scene, room);
+  const season = await api.getSeason();
+  guests.winter = season !== null;
+  candles.setSeason(season !== null);
   let menuRows: MenuRowView[] = [];
   const looks = (): void => {
     const hatches = stashPieces(room.items, store.view.roomId).map((i) => i.uid);
     tags.setTags(serviceTags(store.view, Date.now(), bagDishes(store.player.materials).length > 0, hatches));
     barLooks.sync(store.view, menuRows);
+    candles.sync();
   };
 
   async function serveTap(guestId: number): Promise<void> {
@@ -127,15 +136,22 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   // 2.13 RIDDLE ORDERS + GP2 THE WHOLE ROUND: the '?' marks, the guess sheet, the strip chips and the table's toast.
   const riddle = setupRiddle3d(h.ui, { api, store, panels: h.panels, toast, guests, scene: h.scene, particles: h.particles });
   // MUG TOWER: a small score-only game from a row in the bar's Menu panel (no rules, no save: the best is a device pref).
-  const mugTower = setupMugTower3d(h.ui, { panels: h.panels, toast, storage: h.storage });
+  // 2.16b YOUR BESTS: a new best makes the nearest seated guests cheer (cosmetic only); the card lists the bests in the Tavern fun fold.
+  const cheerForBest = (): void => {
+    const g = store.view.guests.find((x) => x.seated);
+    if (g) guests.react({ x: g.x, y: g.y }, 3, 'cheer', 120);
+  };
+  const bests = setupBests3d({ storage: h.storage });
+  const mugTower = setupMugTower3d(h.ui, { panels: h.panels, toast, storage: h.storage, onBest: cheerForBest });
   // F1 THE TAVERN CLAW: a placed claw cabinet opens the close-up panel.
   const claw = setupClaw3d(h.ui, { api, panels: h.panels, toast, popups: h.popups, bagChanged: () => h.bagChanged?.() });
   // BARREL BOWLING: the second small score-only game, its row sits right after the Mug Tower row.
-  const bowling = setupBarrelBowling3d(h.ui, { panels: h.panels, toast, storage: h.storage });
+  const bowling = setupBarrelBowling3d(h.ui, { panels: h.panels, toast, storage: h.storage, onBest: cheerForBest });
   const decorateMenu = (p: HTMLElement): void => {
     night.decorateMenu(p);
     mugTower.decorateMenu(p);
     bowling.decorateMenu(p);
+    bests.decorateMenu(p);
     renown.decorateMenu(p);
     cravings.decorateMenu(p);
     regulars.decorateMenu(p);
@@ -220,7 +236,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       const r = await api.collectCook(uid);
       if (r) {
         audio3d.sfx('collect');
-        toast(`${r.qty} x ${getMaterialType(r.food).name} are in your bag. Put them in the food stash.`);
+        toast(dishCollectedText(r.qty, getMaterialType(r.food).name));
         return store.refresh();
       }
     }
@@ -355,6 +371,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       tags.setVisible(true);
       lantern?.setActive(true);
       barLooks.setVisible(true);
+      candles.setVisible(true);
       commissions.place(room.room.kind === 'shop' ? room.room : null);
       night.enter();
       void store.refresh();
@@ -368,6 +385,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       tags.setVisible(false);
       lantern?.setActive(false);
       barLooks.setVisible(false);
+      candles.setVisible(false);
       commissions.place(null);
       night.leave();
     },

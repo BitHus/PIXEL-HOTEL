@@ -1,0 +1,86 @@
+# Deploys every push to main to pocketbarrel.com (client) and, when needed, server.pocketbarrel.com.
+# INERT until the owner adds three repository secrets on the PC (docs/OPS.md "AUTO DEPLOY"):
+#   POCKETBARREL_HOST        the VPS IP
+#   POCKETBARREL_SSH_KEY     a NEW private deploy key (ed25519) whose public half is in root's authorized_keys
+#   POCKETBARREL_KNOWN_HOSTS output of `ssh-keyscan <ip>` (pins the server key)
+# Without them the job says "skipped" and stays green. Uses tools/deploy.sh, same as the PC.
+name: Deploy to pocketbarrel.com
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      server:
+        description: "Also deploy the server (auto = only when the SAVE_VERSION differs or server/ changed)"
+        type: choice
+        options: [auto, "yes", "no"]
+        default: auto
+
+permissions:
+  contents: read
+
+# One deploy at a time; a newer push waits, the newest one wins.
+concurrency:
+  group: pocketbarrel-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      HAS_SECRETS: ${{ secrets.POCKETBARREL_HOST != '' && secrets.POCKETBARREL_SSH_KEY != '' && secrets.POCKETBARREL_KNOWN_HOSTS != '' }}
+    steps:
+      - name: Secrets present?
+        run: |
+          if [ "$HAS_SECRETS" != "true" ]; then echo "::notice::pocketbarrel deploy skipped: secrets not set (docs/OPS.md AUTO DEPLOY)"; fi
+      - uses: actions/checkout@v7
+        if: env.HAS_SECRETS == 'true'
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v7
+        if: env.HAS_SECRETS == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install and check (tests + typecheck + build)
+        if: env.HAS_SECRETS == 'true'
+        run: |
+          npm ci --no-audit --no-fund
+          npm run check
+      - name: SSH key
+        if: env.HAS_SECRETS == 'true'
+        env:
+          KEY: ${{ secrets.POCKETBARREL_SSH_KEY }}
+          KNOWN: ${{ secrets.POCKETBARREL_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/pb_deploy && chmod 600 ~/.ssh/pb_deploy
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
+      - name: Deploy
+        if: env.HAS_SECRETS == 'true'
+        env:
+          POCKETBARREL_HOST: ${{ secrets.POCKETBARREL_HOST }}
+          POCKETBARREL_KEY: /home/runner/.ssh/pb_deploy
+          SERVER_INPUT: ${{ github.event.inputs.server || 'auto' }}
+        run: |
+          CLIENT_SV=$(sed -n 's/^export const SAVE_VERSION = \([0-9]*\);.*/\1/p' shared/src/config/player.ts)
+          LIVE_SV=$(ssh -o BatchMode=yes -i "$POCKETBARREL_KEY" "root@$POCKETBARREL_HOST" 'curl -fsS http://127.0.0.1:8080/api/health 2>/dev/null' | sed -n 's/.*"saveVersion":\([0-9]*\).*/\1/p' || true)
+          SERVER_CHANGED=0
+          if git diff --name-only HEAD~1 HEAD 2>/dev/null | grep -q '^server/'; then SERVER_CHANGED=1; fi
+          case "$SERVER_INPUT" in
+            yes) DS=1 ;;
+            no) DS=0 ;;
+            *) if [ "$CLIENT_SV" != "$LIVE_SV" ] || [ "$SERVER_CHANGED" = 1 ]; then DS=1; else DS=0; fi ;;
+          esac
+          echo "client SAVE_VERSION $CLIENT_SV, live server '$LIVE_SV', server changed $SERVER_CHANGED -> DEPLOY_SERVER=$DS"
+          DEPLOY_SERVER=$DS tools/deploy.sh HEAD
+      - name: Site answers
+        if: env.HAS_SECRETS == 'true'
+        run: |
+          curl -fsS -o /dev/null -w "pocketbarrel.com %{http_code}\n" https://pocketbarrel.com/
+          curl -fsS https://server.pocketbarrel.com/api/health && echo
+      - name: Remove key
+        if: always()
+        run: rm -f ~/.ssh/pb_deploy

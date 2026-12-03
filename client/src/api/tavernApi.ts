@@ -50,6 +50,7 @@ import {
   pourStop,
   returnTray,
   giveOnTheHouse,
+  bellCall,
   guestsTrayCanServe,
   tapFor,
   isDrinkId,
@@ -112,10 +113,14 @@ import {
   STASH_SLOTS,
 } from '@pixel-hotel/shared';
 import type { TavernTask } from './apiShared.ts';
+import { eventsApi } from './eventsApi.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 
 /** CEL-2: the ids of the attached kitchen and cellar rooms. */
 const attachedRooms = (s: GameState): number[] => tavernWorkRoomIds(s).filter((id) => id !== s.tavern.roomId);
+
+/** C3: the time of the last call-bell ring that counted, per API (session state, never saved). */
+const bellRungAt = new WeakMap<LocalGameAPI, number>();
 
 export const tavernApi = {
   /**
@@ -246,7 +251,7 @@ export const tavernApi = {
 
   async startBrew(h: LocalGameAPI, barrelUid: number, drink: DrinkId): Promise<boolean> {
     if (!h.inWork()) return false;
-    const next = startBrew(h.state, barrelUid, drink, h.now(), h.rng);
+    const next = startBrew(h.state, barrelUid, drink, h.now(), h.rng, eventsApi.recipeOpen(h, drink)); // EV3-1: event recipes while their event runs
     if (!next) return false;
     h.commit(next);
     return true;
@@ -499,6 +504,20 @@ export const tavernApi = {
     return true;
   },
 
+  /** C3 CALL BELL: the ring calms the longest-waiting guest (shared toyBlocks.ts bellCall); the cooldown is session state per API. */
+  async ringCallBell(h: LocalGameAPI): Promise<{ guestId: number | null } | null> {
+    if (!h.inTavern()) return null;
+    const at = h.now();
+    const r = bellCall(h.state, at, bellRungAt.get(h) ?? -Infinity);
+    if (!r.ok) return null;
+    bellRungAt.set(h, at);
+    if (r.guestId !== null) {
+      h.commit(r.state);
+      h.emitTavern({ t: 'guests', guests: h.state.tavern.guests });
+    }
+    return { guestId: r.guestId };
+  },
+
   /** COD-1: puts the whole tray back in the bag. */
   async returnTray(h: LocalGameAPI): Promise<boolean> {
     if (!h.inTavern()) return false;
@@ -657,11 +676,12 @@ export const tavernApi = {
       if (!stops || !h.startErrand(stops.table, { stage: 'table', guestId: r.guestId })) h.dropServe();
     } else if (task.stage === 'table') {
       const spot = serveStops(h.state, task.guestId)?.table;
-      const d = deliverOrder(h.state, h.rng, task.guestId);
+      const d = deliverOrder(h.state, h.rng, task.guestId, h.now());
       if (d && spot) {
-        h.commit(d.state);
+        h.commit(eventsApi.served(h, d.state, d.item)); // EV3-1: a warm serve counts for Midwinter Lights
         h.emitTavern({ t: 'served', guestId: d.guestId, item: d.item, spot });
         if (d.round) h.emitTavern({ t: 'whole_round', guestIds: d.round.guestIds, tip: d.round.tip }); // GP2
+        if (d.pairing) h.emitTavern({ t: 'pairing', drink: d.pairing.drink, dish: d.pairing.dish }); // GP3-10
         tavernApi.deliverySays(h, d);
       }
       h.emitTavern({ t: 'tray', mugs: h.state.tavern.tray.map((m) => ({ ...m })) });
@@ -672,7 +692,7 @@ export const tavernApi = {
       const spot = guest ? { x: guest.x, y: guest.y } : null;
       const d = handOver(h.state, h.rng, task.guestId);
       if (d && spot) {
-        h.commit(d.state);
+        h.commit(eventsApi.served(h, d.state, d.item)); // EV3-1
         h.emitTavern({ t: 'served', guestId: d.guestId, item: d.item, spot });
         tavernApi.deliverySays(h, d);
       }

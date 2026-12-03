@@ -4,7 +4,7 @@ Coder, 2 Dec 2026. Client only; no SAVE, GameAPI or rule change.
 
 ## How it was measured (repeatable)
 
-- Script: `e2e/_perf3d.mjs <port> [none|auto|high|medium|low] [gpu|swiftshader] [places]`.
+- Script: `e2e/tools/perf3d.mjs <port> [none|auto|high|medium|low] [gpu|swiftshader] [places]`.
   Places: tavern, realm (`?world=one`, through the back door), crypt, mine. Views: 360x780 at DPR 2 (phone) and 1280x800 at DPR 1 (PC).
   10 s idle + 10 s walking (WASD held, a square), frames UNCAPPED (`--disable-gpu-vsync --disable-frame-rate-limit`), so a frame time is the real cost.
   Records: draw calls, triangles, programs, geometries, textures, lights (point / shadow-casting), JS heap, JS kB loaded, frame p50 / p95 / p99,

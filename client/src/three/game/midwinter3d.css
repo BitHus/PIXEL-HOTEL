@@ -1,0 +1,39 @@
+/* EV3-1 MIDWINTER LIGHTS card (game/midwinter3d.ts): Lantern Dark panel, task rows with a check and a count. */
+#ui .midwinter-panel .mw-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 8px 0;
+}
+#ui .midwinter-panel .mw-task {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  font-family: var(--font);
+}
+#ui .midwinter-panel .mw-task.done {
+  opacity: 0.75;
+}
+#ui .midwinter-panel .mw-mark {
+  width: 16px;
+  text-align: center;
+  color: #feae34;
+}
+#ui .midwinter-panel .mw-text {
+  flex: 1;
+}
+#ui .midwinter-panel .mw-count {
+  white-space: nowrap;
+  color: #fee761;
+}
+#ui .midwinter-panel .mw-reward {
+  margin: 8px 0;
+}
+#ui .midwinter-panel .mw-take {
+  min-height: 44px;
+  width: 100%;
+}

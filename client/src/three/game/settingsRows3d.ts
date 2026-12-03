@@ -4,6 +4,8 @@
 import type * as THREE from 'three';
 import { MINE_CAVES_ENABLED } from '@pixel-hotel/shared';
 import { caveMineDebug, setCaveMineDebug } from '../../api/caveDebug.ts';
+import { previewName } from '../../api/previewStorage.ts';
+import { setSquareDebug, squareDebug } from '../square/squareFlag.ts';
 import { loadPrefs, savePrefs } from '../../api/prefs.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -27,16 +29,19 @@ export interface SettingsRows3dHooks {
   toast: Toast;
   particles: Particles3d;
   welcome: { off(): boolean; setOff(off: boolean): void };
+  letter: { off(): boolean; setOff(off: boolean): void };
   worldMode: WorldMode;
   modes: MoveModes3d;
   /** Lets go of the stick (a changed control drops a held stick). */
   releaseStick(): void;
   /** The camera turn setting flipped to Snap: the room rig settles on a quarter view. */
   snapNow(): void;
+  /** ST3-3: the 'Names: Near / All / Off' row (people/nameplateWire3d.ts). */
+  names: { label(): string; cycle(): void };
 }
 
-/** Adds the rows; returns the live Quick break pref (the realm reads it). */
-export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boolean } {
+/** Adds the rows; returns the live Quick break and Sweep prefs (the realm and the room blocks read them). */
+export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boolean; sweep(): boolean } {
   const { menu, storage, modes } = h;
   // AF2 particle kit: Settings > Effects: Full (PC default) / Light (phone default); main.ts set the stored level when it made the pool.
   let effects: EffectsLevel = readEffects();
@@ -53,6 +58,10 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
       if (quality.settings.antialias !== quality.contextAntialias) h.toast('Smooth edges change after a reload.');
     }, 'Auto picks for this device. High: sharpest, every candle lights the room. Medium: a bit softer, 6 candle lights near you. Low: no shadows, for slow phones');
   }
+  // P2 PREVIEW LINK: a branch build under /preview/<branch>/ says so here (a Settings row, never a HUD button); its saves are separate.
+  const preview = previewName(location.pathname);
+  if (preview) menu.addSetting(() => `PREVIEW build: ${preview}`, () => h.toast('A test copy of the game. Its saves are separate from the live game.'), 'A test build of a work branch. Your live save is not touched');
+  menu.addSetting(() => `Show update letters: ${h.letter.off() ? 'off' : 'on'}`, () => h.letter.setOff(!h.letter.off()), 'Quill the post-pigeon brings a short letter when the game has news', 'Controls');
   menu.addSetting(() => `Welcome back card: ${h.welcome.off() ? 'off' : 'on'}`, () => h.welcome.setOff(!h.welcome.off()), 'A short note of what happened while you were away (2 hours or more)', 'Controls');
   menu.addSetting(
     () => `World: ${h.worldMode === 'one' ? 'One world (trial)' : 'Worlds panel'}`,
@@ -64,6 +73,16 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
     'Trial: the tavern back door leads into your realm and a door there leads back (same as ?world=one). Applies after a reload.',
     'Debug',
   );
+  // CS1 THE CASTLE SQUARE: a Debug toggle (device only) while the live flag CASTLE_SQUARE_ENABLED stays off; same as ?square=1.
+  menu.addSetting(
+    () => `Castle square: ${squareDebug() ? 'on' : 'off'}`,
+    () => {
+      setSquareDebug(!squareDebug());
+      h.toast('Reload the page to show or hide the castle square.');
+    },
+    'Trial: the market square with its stalls on the Travel map (same as ?square=1). Applies after a reload.',
+    'Debug',
+  );
   let quickBreak = loadPrefs(storage).quickBreak;
   menu.addSetting(
     () => `Quick break: ${quickBreak ? 'on' : 'off'}`,
@@ -72,6 +91,17 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
       savePrefs(storage, { ...loadPrefs(storage), quickBreak });
     },
     'Realm blocks break in half the hits (never paid; a setting for comfort)',
+    'Controls',
+  );
+  // GP3-5 TOOL SWEEPS: an iron pickaxe hits 2 blocks in a line, steel 3; Off = one block per swing (the fewer hits stay).
+  let sweep = loadPrefs(storage).sweep;
+  menu.addSetting(
+    () => `Sweep: ${sweep ? 'On' : 'Off'}`,
+    () => {
+      sweep = !sweep;
+      savePrefs(storage, { ...loadPrefs(storage), sweep });
+    },
+    'An iron pickaxe also breaks the block behind the one you hit, steel the two behind it (a dotted outline shows them). Off: one block per swing',
     'Controls',
   );
   menu.addSetting(
@@ -109,7 +139,14 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
     'Free: turn the room to any angle (two-finger twist, right-drag, the rotate buttons, Z / C). Snap: a turn settles on the nearest quarter view',
     'Controls',
   );
-  return { quickBreak: () => quickBreak };
+  // ST3-3 NAMEPLATES: Names: Near / All / Off (default Near).
+  menu.addSetting(
+    () => h.names.label(),
+    () => h.names.cycle(),
+    'Near: names of people close to you (guests and sellers only when you walk up or tap them). All: everyone in sight. Off: no name plates',
+    'Controls',
+  );
+  return { quickBreak: () => quickBreak, sweep: () => sweep };
 }
 
 /**

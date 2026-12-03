@@ -3,7 +3,7 @@
 // clothes packs how many pieces are still missing (duplicates are possible). Below the cards: the player's spare pieces,
 // kept in the bag. Rendering only: every number comes from shared/ (packOdds, piecesMissing, spareValue).
 
-import { PACK_TYPES, RANK_NAMES, getClothing, packOdds, piecesMissing, type PackItem, type PackType } from '@pixel-hotel/shared';
+import { PACK_TYPES, RANK_NAMES, getClothing, packOdds, piecesMissing, samePriceLine, type PackItem, type PackType } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
 import { clothingIconUrl, materialIconUrl } from './itemIcon.ts';
 import { gemImg, iconBox, priceTag } from './panelShell.ts';
@@ -56,6 +56,8 @@ function packCard(pack: PackType, d: PacksData, hooks: PacksHooks): HTMLElement 
     el('div', 'catalog-sub', `${pack.rolls} things per pack`),
     priceTag(pack.gemPrice, d.gems, 'gems'),
   );
+  const priceLine = samePriceLine(pack);
+  if (priceLine) info.append(el('div', 'catalog-sub pack-price-line', priceLine));
   // SHOP ART: the illustrated cover on its own backdrop (pack-cover-<id>), else the old sack icon.
   const cover = packCoverUrl(pack.id);
   if (cover) card.classList.add('has-cover', `pack-cover-${pack.id}`);

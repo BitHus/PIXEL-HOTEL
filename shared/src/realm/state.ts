@@ -1,7 +1,6 @@
 // REALM STATE (B1 S2, docs/PLAN-REALM-B1.md 1): the saved block realm = the terrain diff (codec.ts RealmTerrain) plus what lives on it:
 // plants (keyed by their HOST block "x,y,z", the plant sits on its top face), cracks (hits on blocks, pruned after BLOCK_HEAL_MS), ground
 // drops (room drops with a level) and the spawn (null until the first entry: findSpawn). GameState.realm holds one (SAVE 52).
-import { REALM_GEN } from '../config/realm.ts';
 import type { Plant } from '../room.ts';
 import type { RoomDrop } from '../roomDrops.ts';
 import { newRealmTerrain, type RealmTerrain } from './codec.ts';
@@ -35,8 +34,19 @@ export interface RealmState extends RealmTerrain {
    * terrain diff stores air where placed water stands, so an older build just sees an empty hole. Missing = none.
    */
   water?: string[];
+  /**
+   * WG8 (optional, no SAVE bump): stocked pond fish, by the surface cell "x,y,z" they were released at (a body's stock = the entries whose
+   * cell is in it; an entry whose cell is no longer water is ADRIFT and can be taken back). Missing = none.
+   */
+  pondStock?: Record<string, string[]>;
   /** WG4 (optional): water in the bucket now (0..REALM_BUCKET_CAP). Missing = empty. */
   bucket?: number;
+  /** WG12 (optional, no SAVE bump): landmarks found, id -> the time found (landmarks.ts; each once). Missing = none found. */
+  landmarks?: Record<string, number>;
+  /** DC15 (optional, no SAVE bump): the LANTERN HUNT glimmers found, by index 0..4 (lanternHunt.ts; cosmetic). Missing = none. */
+  lanternHunt?: number[];
+  /** G6 WILD PATCHES (optional, no SAVE bump): forage spot id "x,z" -> the time it was last picked (forage.ts). Missing = every spot ripe. */
+  forage?: Record<string, number>;
 }
 
 /** WG1: a touched WILD tree (hits so far; felledAt = a stump until it regrows). */
@@ -68,8 +78,8 @@ export function parseRealmKey(k: string): RealmCell | null {
   return { x: p[0]!, y: p[1]!, z: p[2]! };
 }
 
-/** A fresh realm: the seeded terrain (REALM_GEN unless a generator is given; its own start window unless a size is), nothing on it, no spawn yet. */
-export function newRealm(seed: number, size?: number, gen: number = REALM_GEN): RealmState {
+/** A fresh realm: the seeded terrain (gen 1 unless a generator is given: new games pass REALM_GEN; its own start window unless a size is), nothing on it, no spawn yet. */
+export function newRealm(seed: number, size?: number, gen = 1): RealmState {
   return { ...newRealmTerrain(seed, size, gen), plants: {}, cracks: {}, drops: [], spawn: null };
 }
 

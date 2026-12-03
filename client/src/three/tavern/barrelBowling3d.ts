@@ -19,6 +19,8 @@ export interface BarrelBowling3dHooks {
   toast: Toast;
   /** The device storage for the best. Without it the best lasts for the session. */
   storage?: SaveStorage;
+  /** A new best was set: guests nearby cheer (cosmetic only, no reward). */
+  onBest?: () => void;
 }
 
 const MARGIN = 6;
@@ -199,6 +201,7 @@ export function setupBarrelBowling3d(ui: HTMLElement, h: BarrelBowling3dHooks) {
       best = rec.best;
       if (h.storage) savePrefs(h.storage, { ...loadPrefs(h.storage), barrelBowlingBest: best });
       chalk.textContent = bestLine(best);
+      h.onBest?.();
       audio3d.sfx('findUltra');
       toast(`New best bowling game: ${best} points!`);
     }

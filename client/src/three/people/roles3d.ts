@@ -34,6 +34,15 @@ export const ROLES: Record<string, RoleDef> = {
   farmer: { name: 'Farmer', skin: 'tan', hair: 'oak', hairStyle: 'short', top: 'long_sleeve', topColor: 'cream', bottoms: 'overalls', legs: 'navy', shoes: 'walnut', hat: 'straw_hat' },
   miner: { name: 'Miner', skin: 'oak', hair: 'walnut', hairStyle: 'buzz', top: 'jerkin', topColor: 'walnut', bottoms: 'trousers', legs: 'slate', shoes: 'outline', hat: 'miner_lamp_cap', held: 'pickaxe' },
   fisher: { name: 'Fisher', skin: 'sand', hair: 'silver', hairStyle: 'ponytail', top: 'hoodie', topColor: 'navy', bottoms: 'baggy', legs: 'pine', shoes: 'walnut', hat: 'fisher_hat', held: 'rod' },
+  // CASTLE SQUARE sellers (docs/PLAN-CASTLE-SQUARE.md 1.2; existing pieces only in CS1).
+  greengrocer: { name: 'Greengrocer', skin: 'tan', hair: 'rust', hairStyle: 'braids', top: 'long_sleeve', topColor: 'green', bottoms: 'skirt', legs: 'walnut', shoes: 'walnut', hat: 'straw_hat', apron: true },
+  carpenter: { name: 'Carpenter', skin: 'skin', hair: 'walnut', hairStyle: 'curly', top: 'jerkin', topColor: 'oak', bottoms: 'trousers', legs: 'slate', shoes: 'outline', hat: 'wool_cap', apron: true, outer: 'belt', held: 'axe' },
+  cooper: { name: 'Cooper', skin: 'sand', hair: 'night', hairStyle: 'ponytail', top: 'vest', topColor: 'orange', bottoms: 'trousers', legs: 'walnut', shoes: 'walnut', apron: true },
+  mason: { name: 'Mason', skin: 'oak', hair: 'silver', hairStyle: 'buzz', top: 'long_sleeve', topColor: 'steel', bottoms: 'baggy', legs: 'slate', shoes: 'outline', hat: 'wool_cap' },
+  weaver: { name: 'Weaver', skin: 'cream', hair: 'gold', hairStyle: 'long', top: 'tunic', topColor: 'plum', bottoms: 'skirt', legs: 'orchid', shoes: 'walnut', hat: 'hood_coif' },
+  smith: { name: 'Smith', skin: 'tan', hair: 'outline', hairStyle: 'short', top: 'jerkin', topColor: 'walnut', bottoms: 'trousers', legs: 'dusk', shoes: 'outline', apron: true, held: 'pickaxe' },
+  curio: { name: 'Curio seller', skin: 'skin', hair: 'orchid', hairStyle: 'curly', top: 'vest', topColor: 'navy', bottoms: 'breeches', legs: 'gold', shoes: 'walnut', hat: 'feather_cap', outer: 'cloak' },
+  parcels: { name: 'Parcel keeper', skin: 'sand', hair: 'clay', hairStyle: 'crown_braid', top: 'tunic', topColor: 'gold', bottoms: 'skirt', legs: 'walnut', shoes: 'walnut', apron: true },
   noble: { name: 'Noble', skin: 'cream', hair: 'gold', hairStyle: 'crown_braid', top: 'ember_robe', topColor: 'crimson', bottoms: 'moonweave', legs: 'plum', shoes: 'outline', hat: 'circlet', outer: 'cloak' },
 };
 

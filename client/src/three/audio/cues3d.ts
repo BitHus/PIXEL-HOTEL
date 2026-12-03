@@ -168,3 +168,33 @@ export function cricket(rng: Rng): CuePart[] {
   const hz = 4200 + rng() * 600;
   return [0, 1, 2].map((i) => ({ t: 'tone' as const, wave: 'triangle' as const, f0: hz, f1: hz, s: 0.025, g: 0.012, delay: i * 0.045 }));
 }
+
+// ---------- C3 TOY BLOCKS (shared/src/toyBlocks.ts) ----------
+
+/** SONG BLOCK: one wooden-key note at `hz` (a soft marimba: the note, a short bright overtone, a low body). */
+export function songChime(hz: number): CuePart[] {
+  return [
+    { t: 'tone', wave: 'sine', f0: hz, f1: hz, s: 0.55, g: 0.11 },
+    { t: 'tone', wave: 'triangle', f0: hz * 4, f1: hz * 4, s: 0.09, g: 0.02 },
+    { t: 'tone', wave: 'sine', f0: hz * 0.5, f1: hz * 0.5, s: 0.18, g: 0.03 },
+  ];
+}
+
+/** SPRING CUSHION: a soft "boing" that bends up more for a higher throw (apex in blocks). */
+export function springBoing(apex: number): CuePart[] {
+  const top = 220 * (1.4 + Math.min(4, Math.max(0, apex)) * 0.18);
+  return [
+    { t: 'tone', wave: 'sine', f0: 150, f1: top, s: 0.26, g: 0.12 },
+    { t: 'tone', wave: 'triangle', f0: 75, f1: top / 2, s: 0.18, g: 0.05 },
+    { t: 'hiss', s: 0.05, g: 0.03, filter: 'lowpass', freq: 600 },
+  ];
+}
+
+/** CALL BELL: one bright "ding" of a counter bell (higher and shorter than the night bell). */
+export function callBellDing(): CuePart[] {
+  return [
+    { t: 'tone', wave: 'sine', f0: 1318, f1: 1318, s: 0.9, g: 0.06 },
+    { t: 'tone', wave: 'sine', f0: 1318 * 2.76, f1: 1318 * 2.76, s: 0.35, g: 0.018 },
+    { t: 'tone', wave: 'triangle', f0: 2600, f1: 2200, s: 0.03, g: 0.03 },
+  ];
+}

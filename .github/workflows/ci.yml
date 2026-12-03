@@ -16,3 +16,26 @@ jobs:
       - run: npm test
       - run: npm run typecheck
       - run: npm run build
+  # P4: screenshot test of 5 fixed screens at 412x915 against e2e/visual/baselines (npm run visual:update refreshes them).
+  visual:
+    runs-on: ubuntu-latest
+    # Non-blocking until the baselines are confirmed on a CI runner (fonts/GL may differ from the cloud).
+    continue-on-error: true
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run visual
+      - name: Upload diff images
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-diffs
+          path: e2e/visual/diffs/
+          if-no-files-found: ignore

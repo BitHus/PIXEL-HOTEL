@@ -55,19 +55,39 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
   let followHoldUntil = 0;
   /** VS 3: too far out on a phone = close in to PHONE_ROOM_ZOOM and centre on the avatar (the lock takes over from there). */
   /** RUN 3D-5 #9 / TESTER 2 DEC #10: the phone first view centres the box of the avatar and the tavern's working pieces (bar, taps, register, stove), so they are seen together, not the avatar alone. */
-  const workCentre = (): { x: number; z: number } => {
-    let x0 = me.pos.x / U, x1 = x0, z0 = me.pos.y / U, z1 = z0;
+  /** The box points of the avatar (body and head) and the tavern's working pieces, in world units. */
+  const avatarPoints = (): THREE.Vector3[] => {
+    const pts: THREE.Vector3[] = [];
+    for (const [ox, oz] of [[-AV_PAD, -AV_PAD], [AV_PAD, AV_PAD], [-AV_PAD, AV_PAD], [AV_PAD, -AV_PAD]] as const) {
+      pts.push(new THREE.Vector3(me.pos.x / U + ox, 0, me.pos.y / U + oz), new THREE.Vector3(me.pos.x / U + ox, 2, me.pos.y / U + oz));
+    }
+    return pts;
+  };
+  const workPoints = (): THREE.Vector3[] => {
+    const pts = avatarPoints();
     for (const i of view.items) {
       if (!WORK_TYPES.has(i.typeId) && !i.typeId.startsWith('bar_')) continue;
       const c = view.centreOf(i.uid);
-      if (!c) continue;
-      x0 = Math.min(x0, c.x / U); x1 = Math.max(x1, c.x / U);
-      z0 = Math.min(z0, c.y / U); z1 = Math.max(z1, c.y / U);
+      if (c) pts.push(new THREE.Vector3(c.x / U, 0, c.y / U), new THREE.Vector3(c.x / U, 1.2, c.y / U));
+    }
+    return pts;
+  };
+  const workCentre = (): { x: number; z: number } => {
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (const p of workPoints()) {
+      x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x);
+      z0 = Math.min(z0, p.z); z1 = Math.max(z1, p.z);
     }
     return { x: (x0 + x1) / 2, z: (z0 + z1) / 2 };
   };
   const phoneZoom = (arrival = false): void => {
     if (!isPhoneSize() || rig.camera.zoom >= PHONE_ROOM_ZOOM) return;
+    if (!arrival && !focus) {
+      // TESTER 3 DEC #1: zoom in on the avatar + work pieces only as far as they ALL fit the free area (the avatar was cut off at the left
+      // edge when the box was wider than the screen at PHONE_ROOM_ZOOM): frame the box with PHONE_ROOM_ZOOM as the ceiling.
+      rig.frame(workPoints(), freeArea(innerWidth, innerHeight), PHONE_ROOM_ZOOM);
+      return;
+    }
     rig.zoomBy(PHONE_ROOM_ZOOM / rig.camera.zoom);
     rig.jumpTo(phoneZoomCentre(arrival, focus, workCentre, { x: me.pos.x / U, z: me.pos.y / U }));
   };

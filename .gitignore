@@ -11,3 +11,6 @@ tools/out/
 # tools/shots (docs/TOOLS.md): baselines are per machine, diffs are scratch
 e2e/baselines/
 r-diffs/
+
+# visual test output
+e2e/visual/diffs/

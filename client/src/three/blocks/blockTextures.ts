@@ -87,6 +87,14 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       break;
     case 'glass':
     case 'crystal':
+      if (look.pattern === 'glass' && look.mortar) {
+        // SH4 stained glass: lead came (the mortar colour) round the face and a cross, four panes; the shine stays in the top-left pane.
+        g.fillStyle = mortar;
+        g.fillRect(0, 0, S, 2); g.fillRect(0, S - 2, S, 2); g.fillRect(0, 0, 2, S); g.fillRect(S - 2, 0, 2, S);
+        g.fillRect(S / 2 - 1, 0, 2, S); g.fillRect(0, S / 2 - 1, S, 2);
+        g.fillStyle = shade(detail, 0.1);
+        g.fillRect(S / 2 + 3, 4, 9, 9); g.fillRect(4, S / 2 + 3, 9, 9);
+      }
       g.fillStyle = shade(base, 0.35);
       g.fillRect(4, 4, 3, 12);
       g.fillRect(4, 4, 10, 3);
@@ -157,6 +165,94 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       g.fillRect(14, 6, 3, 20);
       g.fillRect(9, 11, 13, 3);
       g.fillRect(10, 20, 4, 3);
+      break;
+    // ---- C3 toy blocks ----
+    case 'chime':
+      if (top) {
+        // Xylophone keys across the top: four notes of the scale on two dark rails.
+        g.fillStyle = shade(detail, -0.2);
+        g.fillRect(0, 6, S, 2);
+        g.fillRect(0, S - 8, S, 2);
+        ['red', 'gold', 'lime', 'sky'].forEach((n, i) => {
+          const c = hex(n as 'red');
+          g.fillStyle = c;
+          g.fillRect(3 + i * 7, 3 + i, 5, S - 6 - i * 2);
+          g.fillStyle = shade(c, 0.2);
+          g.fillRect(3 + i * 7, 3 + i, 5, 1);
+          g.fillStyle = hex('steel');
+          g.fillRect(5 + i * 7, 7, 1, 1);
+          g.fillRect(5 + i * 7, S - 8, 1, 1);
+        });
+      } else {
+        // Wood with a band and a gold note on each side.
+        g.fillStyle = shade(base, 0.12);
+        g.fillRect(0, 1, S, 2);
+        g.fillStyle = detail;
+        g.fillRect(0, S - 5, S, 2);
+        const note = hex('gold');
+        g.fillStyle = note;
+        g.fillRect(11, 17, 6, 5);
+        g.fillRect(10, 18, 8, 3);
+        g.fillRect(16, 7, 2, 12);
+        g.fillRect(17, 7, 5, 2);
+        g.fillRect(20, 9, 2, 3);
+        g.fillStyle = shade(note, 0.25);
+        g.fillRect(11, 18, 2, 1);
+      }
+      break;
+    case 'cushion':
+      if (top) {
+        // A quilted cushion: diagonal stitching, four buttons, a soft light corner.
+        g.fillStyle = shade(base, 0.12);
+        g.fillRect(2, 2, 12, 12);
+        g.fillStyle = shade(base, -0.18);
+        for (let i = -S; i < S; i += 8) for (let k = 0; k < S; k += 2) {
+          g.fillRect(i + k, k, 1, 1);
+          g.fillRect(S - (i + k), k, 1, 1);
+        }
+        g.fillStyle = detail;
+        for (const [x, y] of [[7, 7], [23, 7], [7, 23], [23, 23]] as const) g.fillRect(x, y, 3, 3);
+        g.fillStyle = shade(detail, 0.25);
+        for (const [x, y] of [[7, 7], [23, 7], [7, 23], [23, 23]] as const) g.fillRect(x, y, 1, 1);
+      } else {
+        // The cushion bulges over a wooden base with a gold coil.
+        g.fillStyle = hex(look.top);
+        g.fillRect(0, 0, S, 12);
+        g.fillStyle = shade(hex(look.top), -0.2);
+        g.fillRect(0, 11, S, 2);
+        g.fillStyle = hex('oak');
+        g.fillRect(0, 13, S, S - 13);
+        g.fillStyle = shade(hex('oak'), -0.2);
+        g.fillRect(0, S - 3, S, 3);
+        g.fillStyle = detail;
+        for (let x = 0; x < S; x++) g.fillRect(x, 16 + Math.abs(((x + 2) % 8) - 4) * 2, 1, 2);
+      }
+      break;
+    case 'bell':
+      if (top) {
+        // The brass bell seen from above: a round dome with a light rim and the knob.
+        g.fillStyle = shade(base, -0.1);
+        g.fillRect(0, 0, S, S);
+        g.fillStyle = detail;
+        for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if ((x - 15.5) ** 2 + (y - 15.5) ** 2 < 11 * 11) g.fillRect(x, y, 1, 1);
+        g.fillStyle = shade(detail, 0.3);
+        for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if ((x - 13) ** 2 + (y - 13) ** 2 < 4 * 4) g.fillRect(x, y, 1, 1);
+        g.fillStyle = shade(detail, -0.3);
+        g.fillRect(14, 14, 4, 4);
+      } else {
+        // Wood with a brass bell emblem and a brass foot band.
+        g.fillStyle = detail;
+        g.fillRect(0, S - 5, S, 3);
+        g.fillRect(14, 4, 4, 2);
+        g.fillRect(11, 6, 10, 4);
+        g.fillRect(10, 10, 12, 6);
+        g.fillRect(8, 16, 16, 3);
+        g.fillStyle = shade(detail, 0.3);
+        g.fillRect(12, 8, 2, 7);
+        g.fillStyle = shade(detail, -0.3);
+        g.fillRect(8, 18, 16, 1);
+        g.fillRect(15, 19, 2, 2);
+      }
       break;
     case 'plain':
       // a clean face: one light band on top, one shade band at the foot of a side

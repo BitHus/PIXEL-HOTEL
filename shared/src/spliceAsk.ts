@@ -21,7 +21,11 @@ export interface SpliceDialogText {
   rank: Rank | null;
   /** "about 22 min" / "about 3 h", or '' when unknown. */
   growText: string;
+  /** GP3-4: "a drink" style clue for a new mix, or null. */
+  clueText: string | null;
 }
+
+const CLUE_NAMES: Record<string, string> = { block: 'a block', crop: 'a crop', drink: 'a drink', ore: 'an ore', furniture: 'a piece of furniture', clothing: 'a piece of clothing', style: 'a style', material: 'a material' };
 
 export function spliceGrowText(ms: number): string {
   const min = Math.max(1, Math.round(ms / 60_000));
@@ -35,5 +39,6 @@ export function spliceDialogText(p: SplicePreview): SpliceDialogText {
     resultId: p.status === 'known' && p.result ? p.result : null,
     rank: p.rank ?? null,
     growText: p.growMs !== undefined ? spliceGrowText(p.growMs) : '',
+    clueText: p.status === 'new' && p.clue ? `This grows ${CLUE_NAMES[p.clue] ?? p.clue}.` : null,
   };
 }

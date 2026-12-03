@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { PALETTE, PALETTE_NAMES, R_GRASS as GRASS, type RealmGrid as Realm } from '@pixel-hotel/shared';
 import { HAZE, SEAM } from '../blocks/heightReads.ts';
 import { BASE_COLORS, mix, rgb } from './realmLooks.ts';
-import { createWaterMaterial } from './realmWater3d.ts';
+import { createPondWater } from './pondWater3d.ts';
 import { buildPacked, COL_MAX, type LookTable, type PackedChunk, type PackedMesh, POS_Q } from './realmMeshCore.ts';
 import { CHUNK, chunkSlab, lookTable, type MeshLook, type Rgb, touchedChunks } from './realmMesher.ts';
 import { type MeshClient, meshClient } from './realmMeshPool.ts';
@@ -85,14 +85,37 @@ export interface CutUniforms {
   uCam: { value: THREE.Vector3 };
   uFeet: { value: number };
   uR: { value: number };
+  /** ST3-2 TOP-FACE COVER (season look, outside only): 0..1 lerp of top faces toward uSnowCol (0 = none, the plain look byte for byte). */
+  uSnow: { value: number };
+  uSnowCol: { value: THREE.Color };
+  /** ST3-1: a multiply on the outdoor blocks (1, 1, 1 = none). */
+  uTint: { value: THREE.Vector3 };
 }
 
-export function withCut(m: THREE.Material, u: CutUniforms): void {
+/** The season uniforms at rest (no cover, no tint): a mix by 0 and a multiply by 1 leave every colour exactly as it was. */
+export function plainSeasonUniforms(): Pick<CutUniforms, 'uSnow' | 'uSnowCol' | 'uTint'> {
+  return { uSnow: { value: 0 }, uSnowCol: { value: new THREE.Color(1, 1, 1) }, uTint: { value: new THREE.Vector3(1, 1, 1) } };
+}
+
+/**
+ * The cut-away tube + depth haze on a realm material, and (season = true, the default) the season cover: top faces (world normal up)
+ * lerp toward the snow colour by uSnow, every face is multiplied by uTint. Lava passes season = false (no snow on lava).
+ */
+export function withCut(m: THREE.Material, u: CutUniforms, season = true): void {
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <common>', `#include <common>\nvarying vec3 vWPos;${season ? '\nvarying float vUp;' : ''}`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;${season ? '\nvUp = normalize(mat3(modelMatrix) * normal).y;' : ''}`);
+    if (season) {
+      sh.fragmentShader = sh.fragmentShader
+        .replace('#include <common>', '#include <common>\nvarying float vUp;\nuniform float uSnow;\nuniform vec3 uSnowCol;\nuniform vec3 uTint;')
+        .replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+  diffuseColor.rgb = mix(diffuseColor.rgb, uSnowCol, uSnow * smoothstep(0.55, 0.8, vUp)) * uTint;`,
+        );
+    }
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\nuniform vec3 uCut;\nuniform vec3 uCam;\nuniform float uFeet;\nuniform float uR;')
       .replace(
@@ -133,13 +156,11 @@ export interface ChunkView {
   /** Sends what changed to the mesher and puts at most ONE finished edit batch on screen (call once per frame); returns how many chunk
    * meshes it replaced. On the main-thread fallback it rebuilds every changed chunk at once (the old way). */
   flush(): number;
-  /** Lava shimmer and the water (WG4). */
+  /** Lava shimmer. */
   update(t: number): void;
   /** Frees the meshes, geometries and materials (leaving the realm). */
   dispose(): void;
   readonly meshCount: number;
-  /** WG4: the chunk water meshes and their triangles (e2e perf). */
-  waterStats(): { meshes: number; tris: number };
   /** MAIN-THREAD ms of a single chunk rebuild (worker: only the geometry upload; fallback: mesh + pack + upload), last and max (?stats). */
   readonly buildMs: { last: number; max: number };
   /** Worker ms per chunk (mesh + pack off the main thread), last and max; 0 on the fallback. */
@@ -154,25 +175,30 @@ export interface ChunkView {
   rebuildAll(): Promise<{ main: number[]; worker: number[] }>;
 }
 
+/** SH4: how much of the light a realm glass block stops (rooms: blockLooks.ts 0.55; a little more here so the tint reads over grass). */
+const REALM_GLASS_OPACITY = 0.62;
+
 /** A worker job unanswered this long = the worker is stuck: fall back to the main thread. */
 const WORKER_TIMEOUT_MS = 3000;
 
-export function createChunks(realm: Realm, look: MeshLook, opts: { reducedMotion?: () => boolean } = {}): ChunkView {
+export function createChunks(realm: Realm, look: MeshLook): ChunkView {
   const group = new THREE.Group();
   group.name = 'realmChunks';
-  const cut: CutUniforms = { uCut: { value: new THREE.Vector3(0, -99, 0) }, uCam: { value: new THREE.Vector3(0, 1, 0) }, uFeet: { value: -99 }, uR: { value: CUT_RADIUS } };
+  const cut: CutUniforms = { uCut: { value: new THREE.Vector3(0, -99, 0) }, uCam: { value: new THREE.Vector3(0, 1, 0) }, uFeet: { value: -99 }, uR: { value: CUT_RADIUS }, ...plainSeasonUniforms() };
   const atlas = atlasTexture();
   // OW1: packed vertex colours are colour / COL_MAX; the material colour COL_MAX brings them back (diffuse = colour x map x vertex colour).
   const solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: atlas, roughness: 0.82, metalness: 0, color: new THREE.Color(COL_MAX, COL_MAX, COL_MAX) });
   const lavaTex = lavaTexture();
   const lavaMat = new THREE.MeshStandardMaterial({ color: '#ffffff', map: lavaTex, emissive: new THREE.Color('#e8501e'), emissiveMap: lavaTex, emissiveIntensity: 0.6, roughness: 0.5 });
+  // SH4: clear and stained glass: the same atlas and vertex colours, see-through (no depth write: what lies behind always shows through;
+  // three.js draws the glass after every opaque mesh, chunk by chunk from far to near). Glass casts no shadow.
+  const glassMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: atlas, roughness: 0.25, metalness: 0, transparent: true, opacity: REALM_GLASS_OPACITY, depthWrite: false, color: new THREE.Color(COL_MAX, COL_MAX, COL_MAX) });
   withCut(solidMat, cut);
-  withCut(lavaMat, cut);
-  // WG4: ALL water (natural + placed, the W6 pond too) is meshed per chunk with the blocks; one shared see-through material.
-  const water = createWaterMaterial(opts.reducedMotion);
+  withCut(lavaMat, cut, false); // ST3-2: no snow on lava
+  withCut(glassMat, cut);
   const nx = Math.ceil(realm.w / CHUNK);
   const nz = Math.ceil(realm.d / CHUNK);
-  const meshes = new Map<number, { solid: THREE.Mesh | null; lava: THREE.Mesh | null; water: THREE.Mesh | null }>();
+  const meshes = new Map<number, { solid: THREE.Mesh | null; lava: THREE.Mesh | null; glass: THREE.Mesh | null }>();
   const dirty = new Set<number>();
   const key = (cx: number, cz: number): number => cz * nx + cx;
   const cxOf = (k: number): number => k % nx;
@@ -208,16 +234,14 @@ export function createChunks(realm: Realm, look: MeshLook, opts: { reducedMotion
     g.computeBoundingSphere();
     return g;
   };
-  const place = (p: PackedMesh | null, m: THREE.Material, old: THREE.Mesh | null, lava: boolean, k: number, wet = false): THREE.Mesh | null => {
+  const place = (p: PackedMesh | null, m: THREE.Material, old: THREE.Mesh | null, lava: boolean, k: number, glass = false): THREE.Mesh | null => {
     if (old) {
       old.geometry.dispose();
       group.remove(old);
     }
     if (!p) return null;
     const mesh = new THREE.Mesh(toGeo(p), m);
-    // WG4: water is see-through: drawn after the blocks, casts no shadow.
-    if (wet) mesh.renderOrder = 1;
-    mesh.castShadow = !lava && !wet;
+    mesh.castShadow = !lava && !glass;
     mesh.receiveShadow = true;
     // Packed positions are chunk-local x POS_Q.
     mesh.position.set(cxOf(k) * CHUNK, 0, czOf(k) * CHUNK);
@@ -229,12 +253,8 @@ export function createChunks(realm: Realm, look: MeshLook, opts: { reducedMotion
   };
   let timing: { main: number[]; worker: number[] } | null = null;
   const upload = (k: number, c: PackedChunk, t0 = performance.now()): void => {
-    const old = meshes.get(k) ?? { solid: null, lava: null, water: null };
-    meshes.set(k, {
-      solid: place(c.solid, solidMat, old.solid, false, k),
-      lava: place(c.lava, lavaMat, old.lava, true, k),
-      water: place(c.water, water.material, old.water, false, k, true),
-    });
+    const old = meshes.get(k) ?? { solid: null, lava: null, glass: null };
+    meshes.set(k, { solid: place(c.solid, solidMat, old.solid, false, k), lava: place(c.lava, lavaMat, old.lava, true, k), glass: place(c.glass, glassMat, old.glass, false, k, true) });
     buildMs.last = performance.now() - t0;
     buildMs.max = Math.max(buildMs.max, buildMs.last);
     timing?.main.push(buildMs.last);
@@ -355,6 +375,9 @@ export function createChunks(realm: Realm, look: MeshLook, opts: { reducedMotion
 
   allLive();
   flush();
+  // W6: the pond's water material (pondWater3d.ts): one see-through surface with a shimmer and bank foam, +1 draw call.
+  const pond = createPondWater(realm);
+  if (pond.mesh) group.add(pond.mesh);
 
   return {
     group,
@@ -369,12 +392,12 @@ export function createChunks(realm: Realm, look: MeshLook, opts: { reducedMotion
     update(t) {
       lavaTex.offset.set(Math.sin(t * 0.3) * 0.08, t * 0.03);
       lavaMat.emissiveIntensity = 1.1 + Math.sin(t * 2.1) * 0.15;
-      water.update(t);
+      pond.update(t);
     },
     dispose() {
       disposed = true;
       client.dispose();
-      for (const m of meshes.values()) for (const o of [m.solid, m.lava, m.water]) if (o) o.geometry.dispose();
+      for (const m of meshes.values()) for (const o of [m.solid, m.lava, m.glass]) if (o) o.geometry.dispose();
       meshes.clear();
       latest.clear();
       ready.clear();
@@ -382,20 +405,11 @@ export function createChunks(realm: Realm, look: MeshLook, opts: { reducedMotion
       group.clear();
       solidMat.dispose();
       lavaMat.dispose();
+      glassMat.dispose();
       atlas.dispose();
       lavaTex.dispose();
-      water.dispose();
+      pond.dispose();
       shownFirst();
-    },
-    waterStats() {
-      let n = 0;
-      let tris = 0;
-      for (const m of meshes.values())
-        if (m.water) {
-          n++;
-          tris += (m.water.geometry.index?.count ?? 0) / 3;
-        }
-      return { meshes: n, tris };
     },
     get meshCount() {
       return group.children.length;

@@ -3,6 +3,8 @@ Updated 30 Nov 2026.
 
 You are the manager of the PocketBarrel team (repo folder and save keys still say PIXEL-HOTEL). Working tree = C:\Users\ajren\PIXEL-HOTEL (branch main). PIXEL-HOTEL-rebased is old: never use it. PIXEL-HOTEL-test is the old tester worktree.
 
+## RULE (owner 3 Dec): THE UPDATE LETTER. Every deploy batch adds a NEW entry on top of shared/data/updateLetters.json (id = the date, title, seal + doodle, 3-6 warm player-facing lines in plain words: 'coins', no internal names or flags, only things a player can see, a funny P.S. from Mabel). Players get it once as Quill the post-pigeon's letter at login (NOTES UPDATE LETTER). npm test fails on a bad letter.
+
 ## OWNER 2 Dec: ART AND ICONS ARE VERY IMPORTANT: use opus (fable for art direction), pixel-critic pass, before/after sheet for the owner (memory art-and-icons-quality-first).
 
 ## OWNER 2 Dec: BUILD FOCUS: enough research is done; all focus on building the game (ROADMAP NEXT 10); start ONE researcher only when really needed (memory build-focus-research-on-demand). No automatic research rounds.

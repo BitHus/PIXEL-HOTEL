@@ -1,0 +1,24 @@
+/* CS1 THE STALL PANEL (square/stallPanel3d.ts): Lantern Dark, the catalog's shop cards, 44 px targets, the page font. */
+#ui .stall-panel .panel-body { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+#ui .stall-panel .stall-head { display: flex; align-items: center; gap: 10px; }
+#ui .stall-panel .stall-portrait {
+  flex: none; width: 56px; height: 56px; border-radius: 50%; image-rendering: pixelated;
+  background: var(--ui-cell, #181425); box-shadow: inset 0 1px 0 var(--ui-lit, #3a4466), 0 0 0 2px var(--ui-accent, #feae34);
+}
+#ui .stall-panel .stall-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-family: var(--font), sans-serif; }
+#ui .stall-panel .stall-seller { color: var(--ui-accent, #feae34); font-size: var(--fs-md, 15px); }
+#ui .stall-panel .stall-line { color: var(--ui-text, #ead4aa); font-size: var(--fs-sm, 13px); font-style: italic; }
+#ui .stall-panel .stall-sub {
+  margin: 4px 0 0; font-family: var(--font), sans-serif; font-size: var(--fs-sm, 13px); font-weight: normal;
+  color: var(--ui-muted, #8b9bb4); border-bottom: 1px solid var(--ui-lit, #3a4466); padding-bottom: 2px;
+}
+#ui .stall-panel .stall-search {
+  box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 10px; font: inherit; font-family: var(--font), sans-serif;
+  font-size: var(--fs-md, 15px); color: var(--ui-text, #ead4aa); background: var(--ui-cell, #181425);
+  border: 1px solid var(--ui-lit, #3a4466); border-radius: 6px;
+}
+#ui .stall-panel .stall-search:focus { outline: 2px solid var(--ui-accent, #feae34); outline-offset: 1px; }
+#ui .stall-panel .stall-search::placeholder { color: var(--ui-muted, #8b9bb4); }
+#ui .stall-panel .shop-card { min-height: 44px; }
+#ui .stall-panel .stall-empty, #ui .stall-panel .stall-note { margin: 0; font-family: var(--font), sans-serif; font-size: var(--fs-sm, 13px); color: var(--ui-muted, #8b9bb4); }
+#ui .stall-panel .stall-next { margin: 0; font-family: var(--font), sans-serif; font-size: var(--fs-sm, 13px); color: var(--ui-muted, #8b9bb4); font-style: italic; }

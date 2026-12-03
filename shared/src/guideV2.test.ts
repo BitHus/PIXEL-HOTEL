@@ -23,6 +23,7 @@ import {
   isShown,
   replayGuideV2,
   loadGuideV2,
+  nextAfterDone,
   nextSteps,
   parseGuideV2,
   serializeGuideV2,
@@ -54,15 +55,17 @@ const free = (): GuideV2State => upTo(1);
 
 describe('guide v2 data', () => {
   it('shows only what the 3D game can do today; the rest keeps its data', () => {
-    expect(SHOWN).toEqual(['walk', 'plant_dirt', 'stone_seed', 'splice_first', 'pour', 'brew', 'cook', 'prices', 'fishing', 'spend_gems', 'decorate', 'cellar', 'mine_shaft', 'crypt']);
+    expect(SHOWN).toEqual(['walk', 'plant_dirt', 'stone_seed', 'splice_first', 'pour', 'brew', 'cook', 'prices', 'fishing', 'spend_gems', 'decorate', 'cellar', 'mine_shaft', 'crypt', 'quests', 'board', 'craving']);
     expect(GUIDE_V2_STEPS.find((s) => s.id === 'build_tavern')).toMatchObject({ available: false, event: 'tavern_built' });
   });
-  it('the realm seed steps (plant, stone seed, splice) are live and wait for the first pour; punch, pickup, first seed stay hidden', () => {
+  it('the realm seed steps (plant, stone seed, splice) are live and wait for the first pour and the first dish; punch, pickup, first seed stay hidden', () => {
     for (const id of ['plant_dirt', 'stone_seed', 'splice_first']) expect(GUIDE_V2_STEPS.find((s) => s.id === id)?.available).not.toBe(false);
-    for (const id of ['plant_dirt', 'stone_seed']) expect(GUIDE_V2_STEPS.find((s) => s.id === id)?.needs).toContain('pour');
+    for (const id of ['plant_dirt', 'stone_seed']) expect(GUIDE_V2_STEPS.find((s) => s.id === id)?.needs).toEqual(expect.arrayContaining(['pour', 'cook']));
     let s = tick(GUIDE_V2_NEW, 'walk');
     expect(tick(s, 'plant_planted')).toBe(s); // not before the pour
     s = tick(s, 'guest_served');
+    expect(tick(s, 'plant_planted')).toBe(s); // I2: nor before the first dish (the tavern loop comes first)
+    s = tick(s, 'dish_stocked');
     for (const e of ['plant_planted', 'stone_seed_gained', 'splice_done']) s = tick(s, e);
     expect(s.done).toEqual(expect.arrayContaining(['plant_dirt', 'stone_seed', 'splice_first']));
   });
@@ -74,8 +77,8 @@ describe('guide v2 data', () => {
     ok[1].needs = ['nope'];
     expect(validateGuideV2(ok).length).toBeGreaterThan(0);
   });
-  it('is the 26-step path, valid', () => {
-    expect(GUIDE_V2_STEPS).toHaveLength(26);
+  it('is the 29-step path, valid', () => {
+    expect(GUIDE_V2_STEPS).toHaveLength(29);
     expect(validateGuideV2(GUIDE_V2_STEPS)).toEqual([]);
   });
   it('forces steps 1 to 4 only, all skippable; text is short; percent rises to 100', () => {
@@ -84,9 +87,34 @@ describe('guide v2 data', () => {
     expect(GUIDE_V2_STEPS.at(-1)?.percent).toBe(100);
     expect(GUIDE_V2_STEPS[0]?.percent).toBe(2);
   });
+  it('FA6: the guide ends at the daily loops: quests, board, craving come last, in order', () => {
+    const tail = GUIDE_V2_IDS.slice(-4);
+    expect(tail).toEqual(['quests', 'board', 'craving', 'land']);
+    expect(SHOWN.slice(-3)).toEqual(['quests', 'board', 'craving']);
+    const base = upTo(SHOWN.length - 3);
+    expect(guideV2Percent(base)).toBeLessThan(100);
+    // order: the board waits for quests, the craving for the board (and the price step)
+    expect(tick(base, 'board_opened')).toEqual(base);
+    expect(tick(base, 'craving_seen')).toEqual(base);
+    const q = tick(base, 'quests_opened');
+    expect(q.done).toContain('quests');
+    expect(tick(q, 'craving_seen')).toEqual(q);
+    const b = tick(q, 'board_opened');
+    expect(guideV2Percent(b)).toBeLessThan(100);
+    const end = tick(b, 'craving_seen');
+    expect(guideV2Percent(end)).toBe(100);
+    expect(end.active).toBe(false);
+  });
+  it('FA6: a skipped start and a skipped need still cap at 100 through the new tail', () => {
+    let s = skipForced(GUIDE_V2_NEW);
+    s = evAll(SHOWN.filter((id) => !GUIDE_V2_STEPS.find((x) => x.id === id)!.force), s);
+    expect(guideV2Percent(s)).toBe(100);
+    expect(s.active).toBe(false);
+    expect(s.done).toEqual(expect.arrayContaining(['quests', 'board', 'craving']));
+  });
   it('the first 7 steps pay no gift (the traveller and step 8 do) and events are unique per step', () => {
     expect(GUIDE_V2_STEPS.slice(0, 7).every((s) => s.gift === null)).toBe(true);
-    expect(new Set(GUIDE_V2_STEPS.map((s) => s.event)).size).toBe(26);
+    expect(new Set(GUIDE_V2_STEPS.map((s) => s.event)).size).toBe(29);
   });
   it('the validator catches broken data', () => {
     const ok = JSON.parse(JSON.stringify(GUIDE_V2_STEPS));
@@ -100,7 +128,7 @@ describe('guide v2 data', () => {
     expect(bad((a) => (a[0].skippable = false)).length).toBeGreaterThan(0);
     expect(bad((a) => (a[2].id = a[1].id)).length).toBeGreaterThan(0);
     expect(bad((a) => (a[3].percent = 1)).length).toBeGreaterThan(0);
-    expect(bad((a) => (a[25].percent = 99)).length).toBeGreaterThan(0);
+    expect(bad((a) => (a[28].percent = 99)).length).toBeGreaterThan(0);
     expect(bad((a) => (a[6].needs = ['nope'])).length).toBeGreaterThan(0);
     expect(bad((a) => (a[6].target = { kind: 'moon' })).length).toBeGreaterThan(0);
     expect(bad((a) => (a[6].target = { kind: 'block' })).length).toBeGreaterThan(0);
@@ -244,8 +272,33 @@ describe('gifts', () => {
     const paid = tickGuideV2(again, 'guest_served');
     expect(paid).toMatchObject({ ticked: ['pour'], gems: 0 });
     again = paid.state;
-    expect(tickGuideV2(again, 'brew_collected').gems).toBe(5); // not done before: still pays
+    expect(tickGuideV2(again, 'brew_started').gems).toBe(5); // not done before: still pays
     expect(parseGuideV2(serializeGuideV2(replayGuideV2(replayGuideV2(s))), null).paid).toEqual(['walk', 'pour']);
+  });
+});
+
+describe('I2 first 10 minutes: the order after the first guest and the "Next" line', () => {
+  it('after the first pour the guide leads through the tavern (brew, then cook) before the land', () => {
+    let s = tick(GUIDE_V2_NEW, 'walk');
+    expect(currentStep(s)?.id).toBe('pour');
+    s = tick(s, 'guest_served');
+    expect(currentStep(s)?.id).toBe('brew');
+    s = tick(s, 'brew_started'); // the brew step ticks when the brew STARTS (8 minutes of waiting are not a step)
+    expect(currentStep(s)?.id).toBe('cook');
+    s = tick(s, 'dish_stocked');
+    expect(currentStep(s)?.id).toBe('plant_dirt');
+  });
+  it('nextAfterDone names the next step only when a step was newly done', () => {
+    const walked = tick(GUIDE_V2_NEW, 'walk');
+    expect(nextAfterDone(GUIDE_V2_NEW, walked)?.id).toBe('pour');
+    expect(nextAfterDone(walked, walked)).toBeNull();
+    expect(nextAfterDone(GUIDE_V2_NEW, skipForced(GUIDE_V2_NEW))).toBeNull(); // a skip is not a done step
+    const poured = tick(walked, 'guest_served');
+    expect(nextAfterDone(walked, poured)?.id).toBe('brew');
+    expect(nextAfterDone(walked, { ...poured, active: false })).toBeNull();
+  });
+  it('every shown step line stays short enough for one toast with its gift', () => {
+    for (const st of GUIDE_V2_STEPS.filter(isShown)) expect(`Guide: +10 coins. Next: ${st.text}.`.length, st.id).toBeLessThanOrEqual(80);
   });
 });
 
@@ -353,3 +406,17 @@ describe('RUN 3D-5 #18: a returning player on a device without the guide key', (
     expect(guideV2ForPlayer(GUIDE_V2_OFF, 9)).toBe(GUIDE_V2_OFF);
   });
 });
+
+describe('I2d guide card hold-open', () => {
+  it('holds the card open in the free phase until the first pour, never in the forced phase', async () => {
+    const g = await import('./guideV2.ts');
+    const fresh = g.GUIDE_V2_NEW;
+    expect(g.guideV2HoldOpen(fresh)).toBe(g.guideV2Phase(fresh) === 'free');
+    const free = g.skipForced(fresh);
+    expect(g.guideV2Phase(free)).toBe('free');
+    expect(g.guideV2HoldOpen(free)).toBe(true);
+    const poured = { ...free, done: [...free.done, 'pour'] };
+    expect(g.guideV2HoldOpen(poured)).toBe(false);
+  });
+});
+

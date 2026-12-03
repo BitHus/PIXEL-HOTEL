@@ -162,58 +162,6 @@
   padding: 2px;
   touch-action: pan-y;
 }
-#ui .inv3d-cell {
-  position: relative;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  cursor: pointer;
-  background: rgba(24, 20, 37, 0.72);
-  box-shadow: inset 0 1px 0 var(--ui-lit, #3a4466), 0 0 0 1px var(--ui-line, #181425);
-}
-#ui .inv3d-cell.rank-rare,
-#ui .inv3d-cell.rank-ultra_rare,
-#ui .inv3d-cell.rank-legendary {
-  box-shadow: inset 0 0 0 2px var(--rank), inset 0 0 8px 0 var(--rank), 0 0 0 1px var(--ui-line, #181425);
-}
-#ui .inv3d-cell.picked {
-  background: rgba(58, 68, 102, 0.85);
-  box-shadow: inset 0 0 0 2px var(--ui-accent, #feae34), 0 0 0 1px var(--ui-line, #181425);
-}
-#ui .inv3d-cell:active {
-  transform: scale(0.94);
-}
-#ui .inv3d-cell.dim .inv3d-icon {
-  opacity: 0.4;
-}
-#ui .inv3d-icon {
-  position: absolute;
-  inset: 6px;
-  width: calc(100% - 12px);
-  height: calc(100% - 12px);
-  object-fit: contain;
-  image-rendering: pixelated;
-  pointer-events: none;
-}
-#ui .inv3d-n,
-#ui .inv3d-key {
-  position: absolute;
-  font-family: var(--font), sans-serif;
-  font-size: 12px;
-  line-height: 1;
-  text-shadow: var(--ui-hud-text-shadow, 0 1px 0 #181425, 1px 0 0 #181425, 0 -1px 0 #181425, -1px 0 0 #181425);
-  pointer-events: none;
-}
-#ui .inv3d-n {
-  right: 3px;
-  bottom: 3px;
-  color: var(--ui-text, #ead4aa);
-}
-#ui .inv3d-key {
-  left: 3px;
-  top: 3px;
-  color: var(--ui-accent, #feae34);
-}
 #ui .inv3d-empty {
   grid-column: 1 / -1;
   padding: 16px 4px;
@@ -302,4 +250,108 @@
 }
 #ui :is(.inv3d, .ch3d-body).ui-panel .btn:active:not(:disabled) {
   transform: scale(0.94);
+}
+
+/* SH3: the hotbar slots as the bag's first row + the Sort button (44 px targets; 6 x 44 + 5 x 4 + sort fits 360 wide). */
+#ui .inv3d-hotrow {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+#ui .inv3d-slots {
+  display: flex;
+  gap: 4px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+#ui .inv3d-slot {
+  flex: 1 1 44px;
+  min-width: 44px;
+  max-width: 56px;
+  height: 44px;
+}
+/* A slot that would take the picked item blinks softly. */
+#ui .inv3d-slot.ready {
+  animation: inv3d-ready 1s ease-in-out infinite;
+}
+@keyframes inv3d-ready {
+  50% {
+    box-shadow: inset 0 0 0 2px var(--ui-accent, #feae34), 0 0 8px 0 var(--ui-accent, #feae34);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ui .inv3d-slot.ready {
+    animation: none;
+    box-shadow: inset 0 0 0 2px var(--ui-accent, #feae34), 0 0 0 1px var(--ui-line, #181425);
+  }
+}
+#ui .inv3d-slot .slot-key {
+  opacity: 0.9;
+}
+#ui .inv3d-sort {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 54px;
+  height: 44px;
+  padding: 0 2px;
+  font-family: var(--font), sans-serif;
+  line-height: 1.1;
+}
+#ui .inv3d-sort-k {
+  font-size: 11px;
+  color: var(--ui-muted, #8b9bb4);
+}
+#ui .inv3d-sort-v {
+  font-size: 13px;
+}
+
+/* SH2: slot badges. Top-left = hotbar key, bottom-right = count, top-right = NEW ribbon, bottom-left = heart / check. */
+#ui .inv3d-cell {
+  overflow: hidden;
+}
+#ui .inv3d-new {
+  position: absolute;
+  top: 6px;
+  right: -14px;
+  width: 44px;
+  padding: 1px 0;
+  transform: rotate(45deg);
+  background: #e43b44;
+  color: #fff;
+  font-family: var(--font), sans-serif;
+  font-size: 9px;
+  line-height: 10px;
+  letter-spacing: 0.5px;
+  text-align: center;
+  text-transform: uppercase;
+  box-shadow: 0 1px 0 #181425;
+  pointer-events: none;
+}
+#ui .inv3d-badge {
+  width: 14px;
+  height: 12px;
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+#ui .inv3d-act.on {
+  color: #e43b44;
+}
+#ui .inv3d-sort-head {
+  display: none;
+}
+/* Phone width too (tester 3 Dec B 6): the real hotbar rides right above the sheet and takes the slot taps while a stack waits (assignTo),
+   so the in-sheet slot row would be a second hotbar. A mouse screen keeps it (drag a stack onto a slot). */
+@media (max-height: 499px), (max-width: 680px) {
+  #ui .inv3d-hotrow {
+    display: none;
+  }
+  #ui .inv3d-sort-head {
+    display: flex;
+  }
 }

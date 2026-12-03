@@ -20,6 +20,8 @@ import { moneyWords } from '../../ui/moneyWord.ts';
 import { setupHotel3d, type Hotel3d } from '../hotel/hotel3d.ts';
 import type { DoorPush } from '../core/doorPush3d.ts';
 import { viewItemsOf } from '../hotel/publicGuard.ts';
+import { setupSquare3d, type Square3d } from '../square/square3d.ts';
+import type { StallBuys } from '../square/stallPanel3d.ts';
 
 /** What a room kind adds: its taps (true = used) and its per-frame update. */
 export interface Place3d {
@@ -28,6 +30,9 @@ export interface Place3d {
   /** The player came in (room as entered) or went out of a room of this kind. */
   enter?(room: Room): void;
   leave?(): void;
+  /** True when the EXACT tap ray hits something this place owns (a market stall): the router then skips tap forgiveness, so a piece
+   * near it (a bench in front of a stall) never steals the tap. A real hit wins (CLAUDE.md INPUT). */
+  claims?(ray: THREE.Raycaster): boolean;
 }
 
 /** A Worlds card that starts a run: its status line, why it is locked (null = open), and how to go in. */
@@ -57,6 +62,8 @@ export interface Places3dHooks {
   enterRealm?(): Promise<boolean>;
   /** ONE WORLD (world=one): the Travel map drops the land and farm pins (W3). */
   oneWorld?: boolean;
+  /** CS1 THE CASTLE SQUARE (flag on: square/squareFlag.ts): the catalog's buy flows for its stalls; absent = no square pin. */
+  square?: { buys: StallBuys; hudForSquare(on: boolean): void };
 }
 
 /** The kind each Worlds card opens. Mine and dungeon are runs, not rooms. */
@@ -92,7 +99,9 @@ export function setupPlaces3d(h: Places3dHooks) {
   let look: AvatarLook | null = null;
   // The own suite (kind 'hotel', saved) is the hotel's suite place: seats + its MAIN door onto Lantern Landing; a public room is the hotel's place.
   const placeOf = (kind: RoomKind): Place3d => places.get(kind) ?? (kind === 'hotel' && hotel ? hotel.suite : seats);
-  const current = (): Place3d => (hotel && isPublicRoomId(view.room.id) ? hotel.place : placeOf(view.room.kind));
+  /** CS1 THE CASTLE SQUARE (square/square3d.ts): set up below when its flag is on. */
+  let square: Square3d | null = null;
+  const current = (): Place3d => (square?.inSquare ? square.place : hotel && isPublicRoomId(view.room.id) ? hotel.place : placeOf(view.room.kind));
 
   const fade = document.createElement('div');
   fade.className = 'room-fade';
@@ -103,6 +112,7 @@ export function setupPlaces3d(h: Places3dHooks) {
   async function open(roomId: number, arrived?: RoomState, at?: Point): Promise<void> {
     // Out of a Grand Hotel public room first: its props go and the api is the real one again (before the api is asked anything).
     hotel?.exit();
+    square?.exit();
     const state = arrived ?? (await api.enterRoom(roomId));
     const items = await api.getItems();
     current().leave?.();
@@ -233,6 +243,13 @@ export function setupPlaces3d(h: Places3dHooks) {
     if (there) return void there.leave?.().then(() => hotel?.enterLobby());
     void hotel?.enterLobby();
   };
+  /** Onto the castle square by its south arch (leaves the realm first). */
+  const goSquare = (): void => {
+    panels.close();
+    const there = away();
+    if (there) return void there.leave?.().then(() => square?.enter());
+    void square?.enter();
+  };
   const travel = createTravelMap(h.ui, {
     oneWorld: h.oneWorld ?? false,
     go: goPlace,
@@ -245,21 +262,23 @@ export function setupPlaces3d(h: Places3dHooks) {
       void hotel?.showDoor(id);
     },
     grand: { status: () => hotel?.status() ?? '', here: () => (hotel?.inHotel ?? false) && away() === null, go: goGrand },
+    ...(h.square ? { square: { status: () => square?.status() ?? '', here: () => (square?.inSquare ?? false) && away() === null, go: goSquare } } : {}),
   });
   panels.add('travel', travel.el, () => travel.refresh(cards()));
   /** Shows a public room of the Grand Hotel (no api room switch: it is data): fade, the view, the avatar, the room hooks. */
-  async function showPublic(scene: PublicScene, at: Point): Promise<boolean> {
+  const showPublic = (scene: PublicScene, at: Point): Promise<boolean> => showData(scene.room, viewItemsOf(scene), at);
+  /** Shows a data room (the hotel's public rooms, the castle square): `items` are the pieces the room view draws. */
+  async function showData(room: Room, items: FurnitureItem[], at: Point): Promise<boolean> {
     if (busy) return false;
     busy = true;
     try {
       fade.classList.add('on');
       await new Promise((r) => window.setTimeout(r, 250));
       current().leave?.();
-      const items = viewItemsOf(scene);
-      view.setRoom(scene.room, items);
+      view.setRoom(room, items);
       me.c.walk([{ ...at }]);
       me.c.pos = { ...at };
-      await h.opened({ room: scene.room, items, avatars: [] }, items);
+      await h.opened({ room, items, avatars: [] }, items);
       return true;
     } finally {
       fade.classList.remove('on');
@@ -279,7 +298,20 @@ export function setupPlaces3d(h: Places3dHooks) {
       if (rooms) travel.showRooms();
       panels.show('travel');
     },
+    // CS2: with the square on, the lobby's front door opens onto it (the Grand Hotel pin still drops you in the lobby).
+    ...(h.square ? { outside: () => void square?.enter('hotel') } : {}),
   });
+  if (h.square) {
+    square = setupSquare3d({
+      api, ui: h.ui, panels, toast, view, me, seats,
+      show: showData,
+      showTravel: () => panels.show('travel'),
+      goHotel: () => void hotel?.enterLobby(),
+      buys: h.square.buys,
+      gems: h.gold,
+      hudForSquare: h.square.hudForSquare,
+    });
+  }
   const cards = (): PlaceCard[] =>
     (['realm', 'hotel', 'shop', 'farm', 'lakeside', 'mine', 'dungeon'] as const).flatMap((place) => {
       const kind = CARD_KIND[place];
@@ -316,6 +348,8 @@ export function setupPlaces3d(h: Places3dHooks) {
     realmDoorSpot(): Point | null {
       return h.opensRealm?.(view.room.kind, 'tavern_to_garden') ? spotOf('tavern_to_garden') : null;
     },
+    /** CS1: the castle square (null while its flag is off); e2e and the Travel pin use it. */
+    square: (): Square3d | null => square,
     /** True while the player is in an away place (the realm). */
     away: (): boolean => away() !== null,
     useDoor,

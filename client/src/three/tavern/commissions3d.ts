@@ -2,6 +2,7 @@
 // tap it), the Commission board panel (three cards, stacked on a phone, three across on PC, Hand in / Hand in all) and the Menu tile
 // (main.ts adds it with open()). Every number comes from the GameAPI (getCommissionBoard, handInCommission, handInAllCommissions);
 // the rules are shared/src/commissions.ts.
+import { guideEvent } from '../game/guideEvents3d.ts';
 import * as THREE from 'three';
 import { doorZoneRect, type CommissionBoard, type GameAPI, type Room } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
@@ -44,6 +45,9 @@ function buildBoardProp(): THREE.Group {
   }
   return g;
 }
+
+/** Cells between the doorway's right edge and the board (was 0.7: the board stood in front of the arriving avatar). */
+const BOARD_DOOR_GAP = 1.8;
 
 export function setupCommissions3d(ui: HTMLElement, h: Commissions3dHooks) {
   const { api, store, panels, toast } = h;
@@ -119,7 +123,10 @@ export function setupCommissions3d(ui: HTMLElement, h: Commissions3dHooks) {
 
   return {
     open(): void {
-      void refresh().then(() => panels.show('commissions'));
+      void refresh().then(() => {
+        panels.show('commissions');
+        guideEvent('board_opened');
+      });
     },
     /** Places the board prop beside the guest door of the tavern (call on entering the tavern; null hides it). */
     place(room: Room | null): void {
@@ -131,8 +138,9 @@ export function setupCommissions3d(ui: HTMLElement, h: Commissions3dHooks) {
       if (!room) return;
       const dz = doorZoneRect(room);
       prop = buildBoardProp();
-      // Just outside the floor's bottom edge, right of the doorway, facing the room's front (the camera side).
-      prop.position.set((dz.x + dz.w) / U + 0.7, 0, (dz.y + dz.h) / U + 0.3);
+      // Just outside the floor's bottom edge, right of the doorway, facing the room's front (the camera side). I2: BOARD_DOOR_GAP cells clear of
+      // the doorway, so the avatar arriving in the door zone (a new game's first view) is never hidden behind the board.
+      prop.position.set((dz.x + dz.w) / U + BOARD_DOOR_GAP, 0, (dz.y + dz.h) / U + 0.3);
       h.scene.add(prop);
     },
     /** True (and the panel opens) when the ray hits the board prop. */

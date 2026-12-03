@@ -18,7 +18,7 @@ const MATERIAL: Record<string, BlockMaterial> = {
 };
 
 export function blockMaterial(id: string): BlockMaterial {
-  return MATERIAL[id] ?? 'stone';
+  return MATERIAL[id] ?? (id.endsWith('_glass') ? 'glass' : 'stone'); // SH4: every stained glass rings like glass
 }
 
 export type BlockSound = 'hit' | 'break' | 'place' | 'tick';

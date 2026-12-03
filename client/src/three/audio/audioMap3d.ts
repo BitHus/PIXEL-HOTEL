@@ -9,7 +9,7 @@ import type { SoundName } from '../../audio/sound.ts';
 export type Sfx3d =
   | 'step' | 'pourStart' | 'pourTick' | 'perfect' | 'poured' | 'coins' | 'serve' | 'arrive' | 'order' | 'ready' | 'collect'
   | 'place' | 'punch' | 'break' | 'plant' | 'harvest' | 'splice' | 'unripe'
-  | 'chop' | 'treeFall' | 'cast' | 'splash' | 'bite' | 'escaped' | 'reel' | 'catch'
+  | 'chop' | 'treeFall' | 'cast' | 'splash' | 'scoop' | 'pourWater' | 'bite' | 'escaped' | 'reel' | 'catch'
   | 'findRare' | 'findUltra' | 'click' | 'confirm' | 'uiOpen' | 'uiClose' | 'door' | 'titleCoins';
 
 /** A sound of the 2D module, its rank (only 'found' uses it) and a fixed pitch (0 to 1; only some sounds use it). */
@@ -42,6 +42,8 @@ export const SFX3D: Record<Sfx3d, SfxSpec> = {
   treeFall: { sound: 'rustle' },
   cast: { sound: 'cast' },
   splash: { sound: 'splash' },
+  scoop: { sound: 'scoop' },
+  pourWater: { sound: 'pourWater' },
   bite: { sound: 'bite' },
   escaped: { sound: 'splash' },
   reel: { sound: 'reelTick' },

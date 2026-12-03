@@ -36,7 +36,7 @@ No code was changed. The measurement scripts are in the scratchpad (see section 
 | Draw calls | 1 solid + 1 lava per live chunk, + pond 1. Shadow casting on |
 | Face culling | yes (faces only toward air). No greedy merge: per-vertex AO, tone jitter and lips make every face unique |
 
-### 1c. Live 3D (e2e/_perf3d.mjs, private dev port, GPU ANGLE, 5 s idle, `?world=one`)
+### 1c. Live 3D (e2e/tools/perf3d.mjs, private dev port, GPU ANGLE, 5 s idle, `?world=one`)
 | Place | Draw calls | Triangles | Lights | Frame p50 / p95 |
 |---|---|---|---|---|
 | realm 24 x 24 + tavern front + shaft house, phone view @2 | 21 | 12.4k | 1 point + sun | 0.3 / 0.6 ms |
@@ -202,7 +202,7 @@ Check on the device: Settings > Debug stats + Copy on the S24 (PERF-2DEC), plus 
 | OW9 | Interior preload at the door (tavern, cellar, suite), fade at most 0.3 s | S | three: game/places3d.ts, rooms3d.ts | none |
 | OW10 | Server per-chunk realm storage + realm visit view (O9) | L | server: server/src/*, shared/src/net | O1-O5, OW5 |
 Order: OW1, OW2, OW4, OW9 can run side by side (they touch different files). Then OW3, then OW5, then OW6, then OW7, then OW8. OW10 waits for the online plan.
-Each slice: npm run check green; e2e/_perf3d.mjs realm row before and after (use a build, not the dev server).
+Each slice: npm run check green; e2e/tools/perf3d.mjs realm row before and after (use a build, not the dev server).
 
 ## 10. SOURCES (web, 2 Dec)
 - Three.js forum, BatchedMesh vs merged meshes: https://discourse.threejs.org/t/how-to-choose-between-instancedmesh-and-batchedmesh/81221 , https://discourse.threejs.org/t/significant-performance-drop-and-high-cpu-usage-with-batchedmesh/67324 , docs https://threejs.org/docs/pages/BatchedMesh.html , multi-draw fallback https://github.com/mrdoob/three.js/pull/28404

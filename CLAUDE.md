@@ -1,4 +1,6 @@
 PROJECT BRIEF (short form)
+PC 18:00 (owner 3 Dec): start with docs/team/PC-HANDOVER-3DEC.md (auto deploy secrets, deploy, real-phone look, deeper research).
+PINNED (owner 3 Dec, PC TODO, keep on top until done): AUTO DEPLOY to pocketbarrel.com is PREPARED (.github/workflows/deploy-pocketbarrel.yml) but inert: the owner adds 3 GitHub secrets on the PC (docs/OPS.md AUTO DEPLOY, 5 min). Until then pocketbarrel.com lags main: deploy from the PC with tools/deploy.sh. Remove this line when the first workflow run is green.
 CLOUD SESSIONS (claude.ai/code, phone): read docs/team/CLOUD-START.md first: work on a cloud/ branch, never push to main, never deploy.
 
 OWNER DECISION 29 Nov 2026: THE GAME GOES 3D (Three.js; docs/PLAN-3D.md). The 2D game is frozen; the 3D game replaces it completely when finished. Sections 1, 2, 4, 5, 7, 8 and 12 below describe the LIVE 2D game; for 3D work docs/PLAN-3D.md wins. The shared/ rules architecture (section 3) stays.

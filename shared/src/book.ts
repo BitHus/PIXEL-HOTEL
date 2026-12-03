@@ -8,6 +8,7 @@ import { isGoldPiece } from './goldFurni.ts';
 import { RETIRED_TABLE } from './retireRoundTable.ts';
 import { RETIRED_BAR_TYPES } from './modularBar.ts';
 import rewardData from '../data/bookRewards.json';
+import midwinterData from '../data/midwinter.json';
 import { applyChange } from './ledger.ts';
 import { RECIPES } from './crafting.ts';
 import { isCatchId, CATCH_TYPES } from './fish.ts';
@@ -63,6 +64,8 @@ const START_FURNITURE = ['bar', 'counter', 'stall_table'];
 const FURNITURE_GROWN = new Set(SPLICE_SEEDS.flatMap((s) => (s.grows.kind === 'furniture' ? [s.grows.id] : [])));
 const CLOTHING_GROWN = new Set(SPLICE_SEEDS.flatMap((s) => (s.grows.kind === 'clothing' ? [s.grows.id] : [])));
 
+const MIDWINTER_IDS: readonly string[] = [...midwinterData.rewards.furniture, ...Object.keys(midwinterData.rewards.materials), midwinterData.bough, ...midwinterData.recipes];
+
 /** Where a material or furniture type comes from, as one short line. */
 export function sourceOf(id: string): string {
   const parts: string[] = [];
@@ -83,17 +86,21 @@ export function sourceOf(id: string): string {
   if (material?.group === 'food') parts.push('Cooked');
   if (material?.group === 'drink') parts.push(/_(aged|vintage|reserve)$/.test(id) ? 'Ripened in a cask' : 'Brewed');
   if (material?.group === 'block') {
-    if (BLOCK_TYPES.find((b) => b.id === id)?.inCatalog) parts.push('Catalog');
-    parts.push('Punching blocks');
+    const bt = BLOCK_TYPES.find((b) => b.id === id);
+    if (bt?.inCatalog) parts.push('Catalog');
+    if (!bt?.crafted) parts.push('Punching blocks');
   }
   const furniture = FURNITURE_TYPES.find((f) => f.id === id);
   if (furniture?.inCatalog) parts.push('Catalog');
   if (RECIPES.some((r) => r.makesKind === 'furniture' && r.makes === id)) parts.push('Crafted');
+  if (RECIPES.some((r) => r.station === 'dye' && r.makes === id)) parts.push('Workshop dye tub'); // SH1 + SH4
   if (START_FURNITURE.includes(id)) parts.push('Your tavern');
   if (RENOWN_RANKS.some((k) => k.gift === id)) parts.push('Tavern renown');
   if (isClawPrize(id)) parts.push('Tavern claw');
   if (isGoldPiece(id)) parts.push('Gold exchange');
   if (id === VISITORS_BOOK_ID) parts.push('Notable guests');
+  // EV3-1 (owner L4): limited event pieces name their event and year ("Midwinter Lights 2026").
+  if (MIDWINTER_IDS.includes(id)) parts.unshift(midwinterData.label);
   if (id === RETIRED_TABLE || RETIRED_BAR_TYPES.includes(id)) parts.push('Retired (old saves)');
   return parts.length > 0 ? parts.join(', ') : 'Unknown';
 }

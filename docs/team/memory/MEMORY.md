@@ -39,3 +39,5 @@
 - [build focus, research on demand](build-focus-research-on-demand.md) — Owner 2 Dec: focus on building; ONE researcher only when really needed
 - [characters = simple dolls](characters-simple-dolls.md) — Owner 2 Dec: Cubic Castles-style very simple doll figures, clothes the star
 - [art and icons quality first](art-and-icons-quality-first.md) — Owner 2 Dec: art/icons are very important: opus/fable + critic + sheet
+- [castle square market](castle-square-market.md) — Owner 3 Dec: NPC market stalls on a castle square replace most of the catalog
+- [manager owns roadmap](manager-owns-roadmap.md) — Owner 3 Dec: manager runs the roadmap, picks work, starts workers with fitting models, merges; only real decisions to the owner

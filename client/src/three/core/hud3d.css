@@ -662,6 +662,13 @@ body.in-mine3d #ui .first-ten.compact.ui-panel {
   max-width: 100%;
 }
 
+/* I2 FIRST 10 MINUTES: the Serve tab is for serving: the orders come first and alone; the folds, variety and renown stay on the Menu tab. */
+#ui .menu-tab-serve details.menu-fold,
+#ui .menu-tab-serve .menu-variety,
+#ui .menu-tab-serve .renown-row {
+  display: none;
+}
+
 /* UI PASS 1 Dec: the bar Menu panel folds ("Tavern fun": bell, Mug Tower, bowling; "Cravings this week"), menuGroups3d.ts. */
 #ui details.menu-fold {
   margin: 0 0 6px;

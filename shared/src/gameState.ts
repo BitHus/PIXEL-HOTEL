@@ -9,6 +9,7 @@ import type { DungeonRun } from './dungeon/run.ts';
 import type { LakesideState } from './woodcut.ts';
 import type { TavernState } from './tavern.ts';
 import type { RealmState } from './realm/state.ts';
+import type { EventsState } from './events/midwinter.ts';
 
 export interface GameState {
   player: Player;
@@ -39,6 +40,8 @@ export interface GameState {
   tavern: TavernState;
   /** REALM S2 (SAVE 52, docs/PLAN-REALM-B1.md): the player's block realm (terrain diff, plants, cracks, drops, spawn). */
   realm: RealmState;
+  /** EV3-1 (optional, no SAVE bump): progress in seasonal events (events/midwinter.ts). Missing = nothing done yet. */
+  events?: EventsState;
 }
 
 /** One chat message (not saved). */

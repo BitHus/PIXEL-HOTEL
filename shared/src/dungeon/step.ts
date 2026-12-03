@@ -61,6 +61,7 @@ import { rngInt } from '../rng.ts';
 import type { Rank, FoodId, Point, Rng } from '../types.ts';
 import { chestHasSpore } from './spore.ts';
 import { generateFloor, makeEnemy } from './generate.ts';
+import { guardianStep } from './caveGuardian.ts';
 import { digAfterWalk, digHazardTick, digInput, digWalkTarget, ropeUpBreak, ropeUpInput, ropeUpTick, type DigHooks } from './mineStep.ts';
 import { generateCaveFloor } from './caveGen.ts';
 import { generateDigMine } from './mineGen.ts';
@@ -489,6 +490,12 @@ function kill(r: DungeonRun, e: Enemy, rng: Rng): void {
   else if (e.mimic) dropGems(r, 'mimic', 'rare', e, rng);
   else if (!bit) dropGems(r, 'kill', ENEMY_GEM_RANK[e.kind], e, rng);
   if (e.kind === 'twin_ooze') splitOoze(r, e);
+  if (r.dig?.guardian?.id === e.id && !r.dig.guardian.done) {
+    // GP3-8: the cave guardian fell: ONE roll of the existing skeleton table on the ground (materials only; gems and gold never come from it).
+    r.dig.guardian.done = true;
+    dropLoot(r, rollLoot(getLootTable('skeleton'), rng), e);
+    r.events.push({ t: 'guardian_down' });
+  }
   if (e.kind === 'bone_king') {
     r.bossDefeated = true;
     bankBag(r);
@@ -686,6 +693,7 @@ function tick(r: DungeonRun, rng: Rng): void {
   if (r.dig) {
     digAfterWalk(r, now, rng, digHooks(r, rng));
     digHazardTick(r);
+    guardianStep(r);
     grid = dungeonNavGrid(r.map);
     if (p.hp <= 0) {
       die(r);

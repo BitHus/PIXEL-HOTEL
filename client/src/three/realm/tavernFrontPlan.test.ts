@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newRealm, protectedPlot, tavernPlot } from '@pixel-hotel/shared';
 import { gridOf } from './realmSync.ts';
-import { footingHeight, frontPlan, groundY, windowOffsets } from './tavernFrontPlan.ts';
+import { footingHeight, frontPlan, groundY, ROOF_BEHIND_DEPTH, ROOF_FADE_FAR, ROOF_FADE_NEAR, roofOpacity, windowOffsets } from './tavernFrontPlan.ts';
 import { PORTAL_USE_R, portalStep } from './realmPortal.ts';
 import { REALM_REFUSALS } from './realm3d.ts';
 
@@ -66,5 +66,40 @@ describe('tavern front plan (W2)', () => {
   });
   it('the protected refusal has its toast', () => {
     expect(REALM_REFUSALS.protected).toBe('That is your tavern - build around it');
+  });
+});
+
+describe('roof fade (TESTER 3 DEC #2)', () => {
+  it('the roof is gone on the doorstep, back far away, and never grows nearer', () => {
+    for (const seed of SEEDS) {
+      const p = frontPlan(gridOf(newRealm(seed)));
+      expect(roofOpacity(p.plot, { x: p.doorstep.x + 0.5, z: p.doorstep.z + 0.5 })).toBe(0);
+      expect(roofOpacity(p.plot, { x: p.plot.x0 + 2, z: p.plot.z0 + 2 })).toBe(0);
+      expect(roofOpacity(p.plot, { x: p.plot.x0 - ROOF_FADE_FAR - 1, z: p.plot.z0 })).toBe(1);
+      let last = 0;
+      for (let d = 0; d <= ROOF_FADE_FAR + 2; d += 0.5) {
+        const o = roofOpacity(p.plot, { x: p.plot.x0 - d, z: p.plot.z0 + 1 });
+        expect(o).toBeGreaterThanOrEqual(last);
+        last = o;
+      }
+      expect(roofOpacity(p.plot, { x: p.plot.x0 - ROOF_FADE_NEAR, z: p.plot.z0 + 1 })).toBe(0);
+    }
+  });
+
+  it('the roof is also gone for an avatar on the bank BEHIND the building, and comes back far behind or to the side', () => {
+    for (const seed of SEEDS) {
+      const p = frontPlan(gridOf(newRealm(seed)));
+      const sign = p.side === 'south' ? -1 : 1;
+      const backZ = p.side === 'south' ? p.plot.z0 : p.plot.z0 + p.plot.d;
+      const cx = p.plot.x0 + p.plot.w / 2;
+      // Behind and a bit out: without `side` the old distance rule says closed (1) from 9 cells, with it the roof is gone.
+      const feet = { x: cx, z: backZ + sign * 9 };
+      expect(roofOpacity(p.plot, feet)).toBeGreaterThan(0.9);
+      expect(roofOpacity(p.plot, feet, p.side)).toBe(0);
+      // Far behind: back to 1.
+      expect(roofOpacity(p.plot, { x: cx, z: backZ + sign * (ROOF_BEHIND_DEPTH + ROOF_FADE_FAR + 1) }, p.side)).toBe(1);
+      // In FRONT the new rule changes nothing.
+      expect(roofOpacity(p.plot, { x: cx, z: backZ - sign * (p.plot.d + 12) }, p.side)).toBe(1);
+    }
   });
 });

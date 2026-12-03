@@ -137,3 +137,16 @@ export const WAITING_BENCH_ID = 'waiting_bench';
 export const LANTERN_EYE_BUTTON_ENABLED = false;
 /** Owner 2 Dec: the Lantern Glass pill (I key, Alt hover) is off in the 3D HUD; the code stays, flip this to bring it back. */
 export const LANTERN_GLASS_ENABLED = false;
+
+// F4 CELLAR RATS = FPW7 NIGHT INTRUDER (docs/PLAN-FUN-MINIGAMES.md, cellarRats.ts). One skill round per night in the cellar; worst loss ONE mug; a win gives nothing.
+/** Kill switch: false = no rats ever. */
+export const CELLAR_RATS_ENABLED = true;
+/** Rats come only after this much of the night has run (ms) and never in the last round. */
+export const RATS_AFTER_NIGHT_MS = 90_000;
+/** Rats in one round (min, max). */
+export const RATS_COUNT: readonly [number, number] = [3, 5];
+/** Each rat runs from its start to the kegs in this many ms (min, max), and starts within RATS_SPAWN_SPREAD_MS of the round start. */
+export const RATS_RUN_MS: readonly [number, number] = [2600, 4200];
+export const RATS_SPAWN_SPREAD_MS = 3200;
+/** Lanes the rats run along (the client lays them across the cellar). */
+export const RATS_LANES = 4;

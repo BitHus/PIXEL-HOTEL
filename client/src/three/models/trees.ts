@@ -36,7 +36,7 @@ const LEAF: Record<TreeArtKind, Ramp> = {
   pine: R('pine', 'forest', 'green'),
   birch: R('green', 'lime', 'butter'),
   fruit: R('forest', 'green', 'lime'),
-  giant: R('forest', 'green', 'gold'), // the old giant's crown catches the light in gold: the landmark reads from far away
+  giant: R('pine', 'forest', 'green'), // L6 (3 Dec): deep green like the other crowns (was gold); the landmark reads by its size and a few warm leaves
 };
 // DEV ONLY (R4 owner question, three-models.html?giantLeaf=green): the giant with the oak's green ramp, for a side-by-side. Never in the game.
 if (typeof location !== 'undefined' && location.pathname.endsWith('three-models.html') && new URLSearchParams(location.search).get('giantLeaf') === 'green') LEAF.giant = R('forest', 'green', 'lime');
@@ -47,6 +47,7 @@ const FRUIT: Record<Exclude<TreeFruit, 'none'>, Ramp> = {
   rowan: R('rust', 'orange', 'gold'),
   blossom: R('orchid', 'rose', 'skin'),
 };
+const WARM_LEAF = R('rust', 'orange', 'butter');
 const CUT = R('oak', 'sand', 'cream'); // the stump's cut face (rings)
 const BIRCH_MARK = R('dusk', 'slate', 'steel');
 const HOLLOW = R('walnut', 'walnut', 'walnut');
@@ -298,7 +299,7 @@ const GIANT_CANOPY: BlobOpts[] = [
   { w: 2.6, h: 1.35, d: 2.4, r: 0.42, y: 1.85 },
   { w: 1.6, h: 1.1, d: 1.55, r: 0.36, n: 8, x: -1.25, y: 1.7, z: 0.42, ry: 0.3 },
   { w: 1.5, h: 1.0, d: 1.45, r: 0.34, n: 8, x: 1.15, y: 2.0, z: -0.5, ry: -0.2 },
-  { w: 1.75, h: 1.05, d: 1.6, r: 0.36, x: 0.05, y: 2.95, z: -0.1, ry: 0.45 },
+  { w: 1.75, h: 1.05, d: 1.6, r: 0.36, n: 8, x: 0.05, y: 2.95, z: -0.1, ry: 0.45 }, // n 8 (was 12): keeps the warm highlights inside TREE_TRI_BUDGET
   { w: 1.1, h: 0.82, d: 1.05, r: 0.28, n: 8, x: 0.85, y: 1.7, z: 0.95, ry: 0.1 },
 ];
 
@@ -315,6 +316,10 @@ function giant(s: number, blobs: number, detail: boolean): Built {
     parts.push(blob({ w: 0.26, wt: 0.14, h: 0.12, d: 0.26, dt: 0.14, n: 6, x: -0.82, y: 0.06, z: 0.5 }, CAP));
   }
   for (const b of GIANT_CANOPY.slice(0, blobs)) parts.push(blob(sc(b, s), LEAF.giant));
+  if (detail) {
+    // a few warm autumn leaves as highlights on the crown (small, so the crown stays green)
+    for (const [x, y, z] of [[0.55, 2.55, 1.05], [-0.7, 3.2, 0.5], [1.25, 2.3, -0.2]] as const) parts.push(blob(sc({ w: 0.3, h: 0.18, d: 0.28, n: 5, x, y, z }, s), WARM_LEAF));
+  }
   return { parts, swayFrom: 1.6 * s };
 }
 

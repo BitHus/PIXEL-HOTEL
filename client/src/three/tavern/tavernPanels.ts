@@ -15,6 +15,7 @@ import type { Toast } from '../../ui/toast.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
 import type { TavernStore } from './tavernStore.ts';
 import { showVarietyLine } from './varietyLine3d.ts';
+import { dishCollectedText } from './kitchenText.ts';
 
 export interface TavernPanels {
   panels: Panels;
@@ -51,7 +52,10 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     await store.refresh();
   };
 
+  // EV3-1: the festive recipe shows only while Midwinter Lights runs (read when the barrel opens).
+  let eventDrinks = false;
   const brewing = createBrewingPanel(ui, {
+    eventDrinks: () => eventDrinks,
     start: (barrelUid, drink) =>
       void api.startBrew(barrelUid, drink).then(async (ok) => {
         const d = getDrinkType(drink);
@@ -61,7 +65,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     collect: (barrelUid) =>
       void api.collectBrew(barrelUid).then(async (r) => {
         if (r) toast(`${r.mugs} x ${getDrinkType(r.drink as DrinkId).name} are in your bag. Load them on a tap.`);
-        panels.close();
+        // GP3-2: the panel stays open so Again can repeat the brew in one tap.
         await after();
       }),
   });
@@ -75,8 +79,8 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       }),
     collect: (stoveUid) =>
       void api.collectCook(stoveUid).then(async (r) => {
-        if (r) toast(`${r.qty} x ${getMaterialType(r.food).name} are in your bag. Put them in the food stash.`);
-        panels.close();
+        if (r) toast(dishCollectedText(r.qty, getMaterialType(r.food).name));
+        // GP3-2: the panel stays open so Again can repeat the batch in one tap.
         await after();
       }),
   });
@@ -169,6 +173,11 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     openBrewing(uid) {
       brewing.open(uid);
       brewing.refresh(store.inv.materials);
+      void api.getMidwinter().then((v) => {
+        if (v.open === eventDrinks) return;
+        eventDrinks = v.open;
+        brewing.refresh(store.inv.materials);
+      });
       brewing.setBrews(store.view.brews);
       panels.show('brewing');
     },

@@ -6,8 +6,10 @@ import {
   countInInventory, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, isBlockId, isMaterialId, isSeedId, rankOf,
   roomDropsHere, type GameAPI, type Inventory, type MaterialId, type Player, type Room,
 } from '@pixel-hotel/shared';
+import { browserStorage } from '../../api/saveStorage.ts';
+import { prefixedStorage } from '../core/storage3d.ts';
 import { askDrop } from '../../ui/dropDialog.ts';
-import { openItemCard } from '../../ui/itemCard.ts';
+import { openItemCard, setItemCardLineage } from '../../ui/itemCard.ts';
 import { attachItemTip, TIP_ATTR, tipItem } from '../../ui/itemTip.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { createHotbar } from '../../ui/hotbar.ts';
@@ -36,6 +38,10 @@ export interface Inventory3dHooks {
   canOpenDrawer?(): boolean;
   /** THE BLOCK REALM: true while every block and seed works where the player is (no room kind greys them out). */
   anywhere?(): boolean;
+  /** REALM WATER 3D: a held TOOL shown in the hotbar's last empty slot (the realm's bucket; never saved in the layout). Null = none. */
+  toolSlot?(): { name: string; icon: string; full: boolean } | null;
+  /** That tool went into the hand (true) or was put away (false). */
+  pickTool?(on: boolean): void;
 }
 
 export async function setupInventory3d(h: Inventory3dHooks) {
@@ -43,6 +49,14 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   let inv: Inventory = await api.getInventory();
   let selected: number | null = null;
   let material: string | null = null;
+  /** REALM WATER 3D: the slot that shows the tool now (null = no tool) and whether it is in the hand. */
+  let toolAt: number | null = null;
+  let toolHeld = false;
+  const dropTool = (): void => {
+    if (!toolHeld) return;
+    toolHeld = false;
+    h.pickTool?.(false);
+  };
 
   const select = (index: number | null): void => {
     selected = index;
@@ -57,6 +71,18 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     onTap: (index) => {
       if (drawer.assigning) return drawer.assignTo(index);
       const id = inv.hotbar[index];
+      if (!id && index === toolAt) {
+        // The tool slot: the tool in the hand, or put away again.
+        if (toolHeld) {
+          dropTool();
+          return select(null);
+        }
+        putAway();
+        toolHeld = true;
+        h.pickTool?.(true);
+        return select(index);
+      }
+      dropTool();
       if (!id) {
         putAway();
         return select(index);
@@ -112,6 +138,9 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     ui: h.ui,
     hotbar: hotbar.el,
     bagButton,
+    storage: prefixedStorage(browserStorage()),
+    // SH2: the check = the block or seed in your hand, or the furniture slot you picked (spare clothes are never worn).
+    equipped: (id) => material === id || (material === null && selected !== null && inv.hotbar[selected] === id),
     canOpen: () => !hotbar.el.hidden && (h.canOpenDrawer?.() ?? true),
     changed: (open) => {
       if (open) panels.close();
@@ -153,7 +182,12 @@ export async function setupInventory3d(h: Inventory3dHooks) {
         return refresh();
       });
     },
-    card: (id) => openItemCard(h.ui, id),
+    card: (id) =>
+      void api.getPlayer().then((p) => {
+        // GP3-11: the splice lineage + "First found" lines read the player's finds.
+        setItemCardLineage(() => ({ found: p.splicesFound, seen: p.seen }));
+        openItemCard(h.ui, id);
+      }),
     drop: (id) => void dropFromBag(id),
     canDrop: (id) => isMaterialId(id) && getMaterialType(id).noDrop !== true && roomDropsHere(h.room().kind),
     usable: (typeId) => countInInventory(inv.furniture, typeId) > 0 && fitsRoomKind(getFurnitureType(typeId), h.room()),
@@ -189,11 +223,45 @@ export async function setupInventory3d(h: Inventory3dHooks) {
         return { typeId: id, count, usable: count > 0 && fitsRoomKind(getFurnitureType(id), room), name: getFurnitureType(id).name };
       }),
     );
+    paintTool();
     // ITEM TIP: each filled slot carries its item id (a hold opens the card); an empty slot carries none.
     hotbar.el.querySelectorAll<HTMLElement>('.hotbar-slot').forEach((slot, i) => {
       const id = inv.hotbar[i];
       if (id) tipItem(slot, id);
       else delete slot.dataset[TIP_ATTR];
+    });
+  }
+
+  /** REALM WATER 3D: the tool (the realm's bucket) in the hotbar's LAST empty slot, with a water marker when full. */
+  function paintTool(): void {
+    const tool = h.toolSlot?.() ?? null;
+    let at: number | null = null;
+    if (tool) for (let i = inv.hotbar.length - 1; i >= 0; i--) if (!inv.hotbar[i]) {
+      at = i;
+      break;
+    }
+    if (at !== toolAt && toolHeld) {
+      // The slot moved or the tool is gone (left the realm, the slot was filled).
+      if (at === null) {
+        dropTool();
+        select(null);
+      } else select(at);
+    }
+    toolAt = at;
+    hotbar.el.querySelectorAll<HTMLElement>('.hotbar-slot').forEach((slot, i) => {
+      const on = tool !== null && i === at;
+      const was = slot.classList.contains('tool-slot');
+      slot.classList.toggle('tool-slot', on);
+      slot.classList.toggle('tool-full', on && tool.full);
+      const img = slot.querySelector<HTMLImageElement>('img.slot-icon');
+      if (on) {
+        slot.classList.remove('is-empty');
+        slot.title = `${tool.name} (${tool.full ? 'full of water' : 'empty'})`;
+        if (img) {
+          img.hidden = false;
+          if (img.getAttribute('src') !== tool.icon) img.src = tool.icon;
+        }
+      } else if (was && img && !inv.hotbar[i]) img.hidden = true;
     });
   }
 

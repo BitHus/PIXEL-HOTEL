@@ -35,11 +35,23 @@ export interface BlockType {
   spliceOnly?: boolean;
   /** K2 (owner 30 Nov): BASIC TERRAIN. Its seed multiplies (a harvest returns BASIC_SEED_GUARANTEED seed + BASIC_SEED_EXTRA_CHANCE extra). */
   basic?: boolean;
+  /** W-B8: a basic terrain block's own grow time, ms (BASIC_GROW_MS_MIN..MAX, config/farm.ts); absent = SEED_GROW_MS by rank. */
+  growMs?: number;
+  /** SH4: true = only the Workshop makes it (stained glass from glass + a dye): never in a pack, no seed (seedId null), not in the catalog. */
+  crafted?: boolean;
   /** True = the block's seed never takes part in a splice. */
   noSplice?: boolean;
   /** STYLE 7: the block's SHAPE ('full' when absent). 'stairs' = a two-step half block, walked as a half step (shared/src/stairs.ts). */
   shape?: BlockShape;
+  /** C3 TOY BLOCKS (shared/src/toyBlocks.ts): what the block does. 'song' plays a note when stepped on or punched, 'spring' bounces the
+   *  player, 'bell' rings (in the tavern it calls the longest-waiting guest), 'lantern' glows. Absent = a plain block. */
+  use?: ToyUse;
+  /** C3: tavern appeal of one block of this id in the tavern (copies count half of the one before, like decor). Absent = 0. */
+  appeal?: number;
 }
+
+/** C3 TOY BLOCKS: the uses. Never random, never money (Q28). */
+export type ToyUse = 'song' | 'spring' | 'bell' | 'lantern';
 
 /** STYLE 7: block shapes. 'full' = a cube (the default); 'stairs' = two steps rising toward the cell's facing. */
 export type BlockShape = 'full' | 'stairs';

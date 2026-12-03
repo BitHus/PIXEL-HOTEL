@@ -591,7 +591,8 @@ export function dishesPerBatch(prepBonus: number, batch = STOVE_BATCH_MAX): numb
 
 /** SG3b: the drinks and dishes a plain farm can make every day (no splice-only crop in them); the tavern hours use these, the splice-crop ones are an optional extra reached by splicing (their loops are tested over ALL recipes). */
 const PLAIN_INPUTS = (inputs: Partial<Record<string, number>>): boolean => Object.keys(inputs).every((id) => !CROP_TYPES.some((c) => c.id === id && c.spliceOnly));
-const PLAIN_DRINKS = DRINK_TYPES.filter((d) => PLAIN_INPUTS(d.inputs));
+// EV3-1: event-only recipes (drinks.json `event`) are not part of an everyday hour.
+const PLAIN_DRINKS = DRINK_TYPES.filter((d) => d.event === undefined && PLAIN_INPUTS(d.inputs));
 const PLAIN_DISHES = FOOD_TYPES.filter((f) => PLAIN_INPUTS(f.inputs));
 
 /** Drinks poured per hour at full attention (step T1): the drinks among the things sold. A pour is one mug off a tap. */

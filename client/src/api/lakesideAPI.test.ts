@@ -96,8 +96,10 @@ describe('woodcutting through the GameAPI', () => {
   it('the steel axe made at the forge counts every swing double', async () => {
     t = 1000;
     let s = fresh();
-    s = applyChange(s, { reason: 'debug', materials: { iron_bar: 5, copper_bar: 2 } }, 0)!;
+    s = applyChange(s, { reason: 'debug', materials: { iron_bar: 8, copper_bar: 5 } }, 0)!;
     const { api } = open(s);
+    expect(await api.forge('copper_axe')).not.toBeNull();
+    expect(await api.forge('iron_axe')).not.toBeNull();
     expect(await api.forge('steel_axe')).not.toBeNull();
     expect((await api.getPlayer()).gear).toContain('steel_axe');
     const p = await api.getPlayer();
@@ -194,6 +196,20 @@ describe('fishing through the GameAPI', () => {
     expect(await api.fishStart()).toBeNull();
     t += FISH_EARLY_LOCK_MS;
     expect(await api.fishStart()).not.toBeNull();
+  });
+
+  it('GP3-9 bait: a dish is used up and aims the family (rare or better); no dish, a wrong dish or an unfit dish = refused, nothing lost', async () => {
+    t = 1000;
+    const { api } = open(applyChange(fresh(), { reason: 'debug', materials: { roasted_turnip: 1 } }, 0)!, 6);
+    await api.enterRoom((await api.getPlayer()).lakesideRoomId);
+    expect(await api.fishStart({ dish: 'potato_stew', family: 'pond' })).toBeNull(); // not in the bag
+    expect(await api.fishStart({ dish: 'turnip', family: 'pond' })).toBeNull(); // not a dish
+    const s = await api.fishStart({ dish: 'roasted_turnip', family: 'pond' });
+    expect(s).not.toBeNull();
+    expect(['lantern_carp', 'moss_catfish']).toContain(s!.catchId);
+    expect((await api.getPlayer()).materials.roasted_turnip).toBeUndefined();
+    await api.fishStop();
+    expect(await api.fishStart({ dish: 'roasted_turnip', family: 'pond' })).toBeNull(); // used up
   });
 
   it('the rod from the forge is used for the cast, fish go on the shop table (food) and into the pot', async () => {

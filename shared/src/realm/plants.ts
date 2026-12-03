@@ -8,6 +8,7 @@ import type { GameState } from '../gameState.ts';
 import { applyChange } from '../ledger.ts';
 import { isSeedId } from '../materials.ts';
 import type { Plant } from '../room.ts';
+import { applyCompanions, realmNeighbourKeys } from '../farmCompanions.ts';
 import { isFoodSeed, seedGrowMs } from '../seeds.ts';
 import { blockHitCooldownOf, bonusesOf, growMsScaled } from '../skillRules.ts';
 import { recipeFor, spliceGrowMs } from '../splice.ts';
@@ -22,6 +23,7 @@ import { feetCell } from './target.ts';
 import { plantRealmTree, realmTreeAt, realmTreeTrunkAt } from './trees.ts';
 import { isSaplingId } from '../treeData.ts';
 import type { RealmBody } from './walk.ts';
+import { inWilds } from './plots.ts';
 
 const above = (c: RealmCell): RealmCell => ({ x: c.x, y: c.y + 1, z: c.z });
 
@@ -31,6 +33,7 @@ const above = (c: RealmCell): RealmCell => ({ x: c.x, y: c.y + 1, z: c.z });
 export function realmPlantProblem(realm: Pick<RealmState, 'plants'>, g: RealmGrid, host: RealmCell, seed: SeedId | null, body: RealmBody | null, bonus = 0): RealmProblem | null {
   if (!inside(g, host.x, host.y, host.z)) return 'outside';
   if (host.y + 1 >= g.h) return 'too_high';
+  if (inWilds(g, host.x, host.z)) return 'protected'; // GEN 2: the wilds grow their own (plots.ts inWilds)
   const idx = getCell(g, host.x, host.y, host.z);
   if (!isSolid(g, host.x, host.y, host.z)) return 'no_block';
   if (idx === R_BEDROCK) return 'no_soil';
@@ -57,7 +60,8 @@ export function plantRealmSeed(state: GameState, g: RealmGrid, host: RealmCell, 
   const paid = applyChange(state, { reason: 'plant', materials: { [seed]: -1 }, note: `${seed}@realm@${key}` }, at);
   if (!paid) return { ok: false, problem: 'empty' };
   const plant: Plant = { seed, plantedAt: at, readyAt: at + growMsScaled(seedGrowMs(seed), bonusesOf(state.player)) };
-  return { ok: true, state: { ...paid, realm: { ...state.realm, plants: { ...state.realm.plants, [key]: plant } } } };
+  const plants = applyCompanions({ ...state.realm.plants, [key]: plant }, key, realmNeighbourKeys(host), at); // GP3-7 companion rows
+  return { ok: true, state: { ...paid, realm: { ...state.realm, plants } } };
 }
 
 /** A second seed on a young realm plant (farm.ts spliceSeed rules; ledger 'splice'). */

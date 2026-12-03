@@ -1,0 +1,39 @@
+/* W-B7 DC16 UNDO LINE chip (game/blockUndo3d.ts): one small Lantern Dark chip just above the hotbar for 6 s after a placed line; no HUD button. */
+#ui .undo-chip3d {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--bottom-clear) + 58px);
+  transform: translateX(-50%);
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 22px;
+  cursor: pointer;
+  overflow: hidden;
+  font-family: var(--font);
+  font-size: 15px;
+  color: var(--ui-text);
+  background: rgba(24, 20, 37, 0.82);
+  box-shadow: inset 0 1px 0 var(--ui-lit), 0 0 0 1px var(--ui-line), 0 2px 0 1px rgba(24, 20, 37, 0.35);
+}
+#ui .undo-chip3d[hidden] {
+  display: none;
+}
+#ui .undo-chip3d:active {
+  transform: translateX(-50%) translateY(1px);
+}
+/* The window running out: a thin bar along the bottom edge, shrinking from full to empty over the window (set by --undo-left, 1 to 0). */
+#ui .undo-chip3d .undo-left {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  width: 100%;
+  background: var(--ui-accent);
+  transform-origin: left center;
+  transform: scaleX(var(--undo-left, 1));
+}

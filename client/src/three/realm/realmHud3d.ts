@@ -10,8 +10,6 @@ export interface RealmHudHooks {
   /** The Action button (or E / F) went down (true) or up (false). */
   action(down: boolean): void;
   jump(): void;
-  /** WG4: the bucket button was tapped (take the bucket in hand / put it away). */
-  bucket?(): void;
 }
 
 export interface RealmHud3d {
@@ -20,12 +18,9 @@ export interface RealmHud3d {
   label(text: string, has: boolean): void;
   /** ?stats: the realm numbers (draw calls, chunk rebuild ms); null hides them. */
   stats(text: string | null): void;
-  /** WG4: the bucket button (hidden without a forged bucket); `on` = in hand, `water` = what it carries. */
-  bucket(state: { owned: boolean; on: boolean; water: number }): void;
 }
 
 // OWNER PHONE 2 DEC #6: the buttons were word-only grey discs; now an icon (the hotbar tool's action) with a small word under it.
-// WG4: Scoop / Pour use the pot icon until the artist's 'bucket' icon exists (HOOK).
 const ACT_ICON: Record<string, IconName> = { Punch: 'punch', Place: 'stack', Plant: 'sprout', Scoop: 'pot', Pour: 'pot' };
 const icon = (name: IconName): SVGSVGElement => {
   const s = pixelIcon(name);
@@ -51,18 +46,7 @@ export function createRealmHud3d(ui: HTMLElement, h: RealmHudHooks): RealmHud3d 
   jump.append(icon('jump'), el('span', 'rl3d-label', 'Jump'));
   jump.type = 'button';
   jump.title = 'Jump [Space]';
-  const bucket = el('button', 'fb3d-btn rl3d-bucket');
-  bucket.type = 'button';
-  bucket.title = 'Bucket: scoop water, pour it into a closed hole';
-  const bucketText = el('span', 'rl3d-label', 'Bucket');
-  bucket.append(icon('pot'), bucketText);
-  bucket.hidden = true;
-  bucket.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    h.bucket?.();
-  });
-  wrap.append(bucket, jump, act);
+  wrap.append(jump, act);
   const statsEl = el('div', 'rl3d-stats');
   statsEl.hidden = true;
   ui.append(wrap, statsEl);
@@ -137,13 +121,6 @@ export function createRealmHud3d(ui: HTMLElement, h: RealmHudHooks): RealmHud3d 
         actIcon = next;
       }
       act.classList.toggle('none', !has);
-    },
-    bucket(s) {
-      bucket.hidden = !s.owned;
-      bucket.classList.toggle('on', s.owned && s.on);
-      bucket.classList.toggle('full', s.owned && s.water >= 1);
-      bucket.setAttribute('aria-pressed', String(s.on));
-      bucketText.textContent = s.water >= 1 ? 'Full' : 'Bucket';
     },
     stats(text) {
       statsEl.hidden = text === null;

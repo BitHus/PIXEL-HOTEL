@@ -7,6 +7,12 @@ import {
   bankCatchResult,
   chop,
   fishDone,
+  applyChange,
+  baitOk,
+  baitPool,
+  FISH_FAMILIES,
+  type MaterialId,
+  type FishBait,
   fishRecastReady,
   fishStep,
   growTrees,
@@ -70,16 +76,23 @@ export const lakesideApi = {
     return { path, spot, bobber: bobberPoint(spot, target) };
   },
 
-  async fishStart(h: LocalGameAPI): Promise<FishSession | null> {
+  async fishStart(h: LocalGameAPI, bait?: FishBait): Promise<FishSession | null> {
     // WG5 (was W6 pond only): in the realm the body must stand on the bank of a fishable water body (realmWaterApi.sessionHere: the
     // body's tier, region and wait); the lakeside fishes the lake.
     if (!h.inRealm && h.room().kind !== 'lakeside') return null;
     if (h.fish && !fishDone(h.fish)) return structuredClone(h.fish);
     if (!fishRecastReady(h.fishEarlyAt, h.now())) return null; // J10: an early pull-up locks the next cast for a moment
     if (h.inRealm) {
-      const s = realmWaterApi.sessionHere(h);
+      const s = realmWaterApi.sessionHere(h, bait);
       if (!s) return null;
       h.fish = s;
+    } else if (bait) {
+      // GP3-9: the lake only (realm water: hook not wired). The dish is used up when the line goes in.
+      if (!FISH_FAMILIES.includes(bait.family) || !baitOk(bait.dish, bait.family)) return null;
+      const paid = applyChange(h.state, { reason: 'fish', materials: { [bait.dish]: -1 } as Partial<Record<MaterialId, number>>, note: `bait ${bait.dish}` }, h.now());
+      if (!paid) return null;
+      h.commit(paid);
+      h.fish = newWaterSession('lake', h.rng, h.state.player.gear, bonusesOf(h.state.player), baitPool(bait.family));
     } else h.fish = newWaterSession('lake', h.rng, h.state.player.gear, bonusesOf(h.state.player));
     return structuredClone(h.fish);
   },

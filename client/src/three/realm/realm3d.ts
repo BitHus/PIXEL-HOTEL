@@ -14,24 +14,39 @@ import {
   nearLava,
   parseRealmKey,
   protectedPlot,
+  REALM_CHUNK,
+  type ProtectedPlotName,
   R_LAVA,
-  REALM_FISH_MIN_SURFACE,
   realmBlockId,
   realmHardness,
+  realmSweepPreview,
+  hoeRowLength,
+  rowLine3,
+  feetCell,
+  sweepTierOf,
+  toolHardness,
+  type SweepTier,
   realmHitsNow,
   realmKey,
   realmReachBonus,
+  realmSongNote,
+  realmToyAt,
+  paletteColor,
   standable,
   type BlockResult,
+  type SeasonLook,
   type Face,
   type GameAPI,
   type GainList,
   type RealmCell,
   type RealmGrid,
   type RealmResult,
-  type RealmWaterResult,
+  type RealmForageResult,
+  type MaterialId,
+  getMaterialType,
   type RealmState,
   type RealmTerrain,
+  loopArrow,
 } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -46,6 +61,7 @@ import { mayPunchNow } from '../game/punchToggle3d.ts';
 import type { Lake3d } from '../game/lakePlay3d.ts';
 import { floatAbove } from '../people/blocky/heights.ts';
 import { createRealmCamera } from './realmCamera.ts';
+import { createGroundDecals, type GroundDecals } from './groundDecals3d.ts';
 import { createChunks, type ChunkView } from './realmChunks.ts';
 import { setupRealmDrops3d } from './realmDrops3d.ts';
 import { RealmFx } from './realmFx.ts';
@@ -53,16 +69,24 @@ import { createRealmHud3d } from './realmHud3d.ts';
 import { createRealmInput3d } from './realmInput3d.ts';
 import { kindColors, meshLookOf } from './realmLooks.ts';
 import { RealmPlants3d } from './realmPlants3d.ts';
+import { Forage3d } from './forage3d.ts';
+import { RealmToys3d } from './realmToys3d.ts';
+import { audio3d } from '../audio/audio3d.ts';
 import { createRealmTrees3d } from './realmTrees3d.ts';
+import { RealmPieces3d } from './realmPieces3d.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { portalStep, sameTerrain } from './realmPortal.ts';
 import { gridOf, syncChunks } from './realmSync.ts';
 import { RealmWalker } from './realmWalker.ts';
-import { WATER_COLORS } from './realmWater3d.ts';
-import { WATER_TEXT } from './realmWaterText.ts';
-import { audio3d } from '../audio/audio3d.ts';
 import { createTavernFront, type TavernFront } from './tavernFront3d.ts';
+import { createMidwinterLanterns3d } from './midwinterLanterns3d.ts';
+import { createSnowfall3d } from './snowfall3d.ts';
+import { readEffects } from '../core/particles3d.ts';
+import { createWater3d, type Water3d } from './water3d.ts';
+import { createPondFish3d, type PondFish3d } from './pondFish3d.ts';
+import { BUCKET_TOOL, createRealmWater3d, WATER_REFUSALS } from './realmWater3d.ts';
 import { frontPlan, type FrontPlan } from './tavernFrontPlan.ts';
+import { setupBlockUndo3d } from '../game/blockUndo3d.ts';
 
 /** The stick body is reported to the API at most this often (ms) while it moves, and once when it stops. */
 export const STAND_EVERY_MS = 150;
@@ -70,11 +94,9 @@ const HOT_EVERY_MS = 900;
 
 /** The long sentence for a refusal on a press (the ghost shows the short tag). '' = say nothing. */
 export const REALM_REFUSALS: Partial<Record<string, string>> = {
-  // WG4/WG5 water (leaks, holds_water, bucket_empty, ...): the lines below win where both name a problem (reach, outside).
-  ...WATER_TEXT,
   outside: 'That is the edge of your land.',
   too_high: 'That is as high as you can build.',
-  taken: 'Something is there already.',
+  taken: 'Something is already in that spot: pick the next one.',
   avatar: 'You are standing there.',
   empty: 'None left in the bag.',
   unknown: 'That cannot go into the realm.',
@@ -98,13 +120,16 @@ export const REALM_REFUSALS: Partial<Record<string, string>> = {
   growing: 'That tree is still growing.',
   tree_space: 'Too close to another tree.',
   too_many_trees: 'Your realm cannot hold more planted trees.',
+  // WG4 water (a punch on a block that holds water in; the bucket's own refusals are realmWater3d.ts WATER_REFUSALS)
+  holds_water: WATER_REFUSALS.holds_water,
 };
 
 /** The 'protected' refusal by the plot it hits (shared protectedPlot). */
-export const PROTECTED_TEXT: Record<'tavern' | 'pond' | 'shaft', string> = {
+export const PROTECTED_TEXT: Record<ProtectedPlotName, string> = {
   tavern: 'That is your tavern - build around it',
   pond: 'The pond is yours to fish, not to build on',
   shaft: 'The shaft house stands here',
+  wilds: 'The wilds stay wild - build on your own land',
 };
 
 export interface Realm3dHooks {
@@ -119,8 +144,12 @@ export interface Realm3dHooks {
   moveMode(): MoveMode;
   /** S4 QUICK BREAK (Settings): half the hits. */
   quickBreak(): boolean;
+  /** GP3-5 Settings 'Sweep' (an iron / steel pickaxe also hits the line behind the block). */
+  sweep(): boolean;
   /** B5 block voices (audio3d.block). */
   block(kind: BlockResult['kind'], info: { id: string; progress?: number }): void;
+  /** R9: the bucket's own water voices (audio3d.sfx 'scoop' / 'pourWater'). */
+  sfx(name: 'scoop' | 'pourWater'): void;
   /** The hotbar's block or seed now (null = the fist). */
   selected(): string | null;
   /** The visit started / ended (music, the room HUD). */
@@ -139,6 +168,9 @@ export interface Realm3dHooks {
   /** WG3 SEAMLESS DOOR: the room camera's zoom; entering by the tavern door keeps it (same framing both sides). */
   roomZoom?(): number;
 }
+
+/** W-B7: a quiet (repeat / slide) place this soon after the last one joins the same undo line (s). */
+const UNDO_LINE_GAP_S = 1.5;
 
 /** WG3: the land's sky and lights by day and by night (the room's night toggle: the door shows the same hour on both sides). PROPOSAL look. */
 const REALM_SKY = {
@@ -160,10 +192,14 @@ export function setupRealm3d(h: Realm3dHooks) {
   sun.shadow.normalBias = 0.04;
   scene.add(hemi, sun, sun.target);
   const lavaLights: THREE.PointLight[] = [];
+  /** ST3-1: the outdoor season look of this visit (null = plain); api.getSeason() on entering and preloading. */
+  let season: SeasonLook | null = null;
+  const snow = createSnowfall3d(scene);
   const applyNight = (on: boolean): void => {
     const s = on ? REALM_SKY.night : REALM_SKY.day;
-    (scene.background as THREE.Color).set(s.sky);
-    (scene.fog as THREE.Fog).color.set(s.sky);
+    const sky = !on && season ? paletteColor(season.sky) : s.sky;
+    (scene.background as THREE.Color).set(sky);
+    (scene.fog as THREE.Fog).color.set(sky);
     hemi.color.set(s.hemi);
     hemi.groundColor.set(s.ground);
     hemi.intensity = s.hemiI;
@@ -175,6 +211,22 @@ export function setupRealm3d(h: Realm3dHooks) {
   const cam = createRealmCamera(new THREE.Vector3());
   h.stage.onResize((w, hh) => cam.setSize(w, hh));
   const plants = new RealmPlants3d(scene);
+  // C3 TOY BLOCKS: song keys, cushion, bell, lantern panes + lights on the toy blocks of the land.
+  const toys = new RealmToys3d(scene);
+  // G6 WILD PATCHES: the forage spots of the island (instanced markers; a punch on one picks it via api.realmForage).
+  const forage = new Forage3d(scene);
+  const loadForage = async (): Promise<void> => {
+    forage.set(await api.getRealmForage());
+  };
+  const pieces = new RealmPieces3d(scene); // GEN 2: the island's seeded decor (lantern posts, woodpile, reeds, flowers)
+  /** C3: the stand cell last frame (a song block plays when a step or a landing arrives on it). */
+  let stepKey = '';
+  /** C3: the last toy sounds (e2e: what played, newest last). */
+  const toyLog: { kind: string; v: number }[] = [];
+  const logToy = (kind: string, v: number): void => {
+    toyLog.push({ kind, v });
+    if (toyLog.length > 30) toyLog.shift();
+  };
   const drops = setupRealmDrops3d({
     api,
     parent: scene,
@@ -185,9 +237,29 @@ export function setupRealm3d(h: Realm3dHooks) {
   });
 
   let active = false;
+  // W-B7 DC16 UNDO LINE: the last placed line (a slide-line, a held Action, a tower), 6 s, one chip above the hotbar.
+  const undo = setupBlockUndo3d({
+    ui: h.ui,
+    toast,
+    take: async (line) => {
+      if (!active) return null;
+      const res = await api.realmUndoLine(line.cells, line.blockId);
+      if (!res) return null;
+      await refresh(res.changed);
+      h.bagChanged();
+      return res.returned;
+    },
+  });
   let grid: RealmGrid | null = null;
   let realm: RealmState | null = null;
   let chunks: ChunkView | null = null;
+  /** ST3-4: tufts, flowers and pebbles on the ground (one merged mesh per chunk). */
+  let decals: GroundDecals | null = null;
+  let decalHosts = '';
+  /** REALM WATER 3D: every water cell (natural + poured), water3d.ts. */
+  let water: Water3d | null = null;
+  /** WG8: stocked pond fish shadows (pondFish3d.ts). */
+  let pondFish: PondFish3d | null = null;
   /** WG3 PRELOAD: the terrain the grid and the chunk meshes were built from (null = rebuild on the next entry). */
   let gridFrom: RealmTerrain | null = null;
   let preloading: Promise<void> | null = null;
@@ -196,6 +268,10 @@ export function setupRealm3d(h: Realm3dHooks) {
   /** The API clock minus performance.now() (plants and cracks read the API's time). */
   let clockOffset = 0;
   let bonus = 0;
+  /** GP3-5: the forged pickaxe's tier (read on entering; the forge is not in the realm). */
+  let tier: SweepTier = 'hand';
+  /** GP3-5 hoe ghost: cells one seed tap plants (1 = no wide hoe or Sweep off). */
+  let hoeLen = 1;
   let home: { x: number; y: number } | null = null;
   let roomSpeed = me.c.speed;
   let lastHot = -Infinity;
@@ -217,8 +293,6 @@ export function setupRealm3d(h: Realm3dHooks) {
   /** One request at a time (a held punch skips a beat while one is out). */
   let busy = false;
   const statsOn = new URLSearchParams(location.search).has('stats');
-  /** WG4: the bucket (read on entry, then from each fill / pour answer). */
-  let bucketNow = { owned: false, water: 0 };
 
   const apiNow = (): number => performance.now() + clockOffset;
   const looks = meshLookOf(() => grid?.palette ?? []);
@@ -226,11 +300,6 @@ export function setupRealm3d(h: Realm3dHooks) {
   const hud = createRealmHud3d(h.ui, {
     action: (down) => input.action(down),
     jump: () => input.jump(),
-    // WG4: the bucket button takes the bucket in hand or puts it away (the hotbar tool acts again).
-    bucket: () => {
-      input.setBucket(!input.bucketOn);
-      syncBucket();
-    },
   });
 
   /** Re-reads the saved realm; `changed` chunks are decoded again into the client grid and meshed on the next flush. */
@@ -239,9 +308,25 @@ export function setupRealm3d(h: Realm3dHooks) {
     realm = v.realm;
     clockOffset = v.at - performance.now();
     if (gridFrom && !sameTerrain(gridFrom, v.realm)) gridFrom = null; // changed while here: the next entry builds afresh
-    if (grid && changed) for (const c of syncChunks(grid, v.realm, changed)) chunks?.dirtyChunk(c.cx, c.cz);
+    if (grid && changed)
+      for (const c of syncChunks(grid, v.realm, changed)) {
+        chunks?.dirtyChunk(c.cx, c.cz);
+        decals?.dirtyChunk(c.cx, c.cz);
+        water?.dirtyChunk(c.cx, c.cz); // a block beside water hides or opens a side face
+      }
+    if (grid && changed) {
+      toys.set(grid);
+      pieces.set(grid);
+    }
     plants.set(v.realm.plants, v.at);
+    // A plant on a cell clears its decal (a harvest brings it back): rebuilt only when the set of plant hosts changed.
+    const hostKey = Object.keys(v.realm.plants).sort().join('|');
+    if (decals && hostKey !== decalHosts) {
+      decalHosts = hostKey;
+      decals.rebuildAll(new Set(Object.keys(v.realm.plants)));
+    }
     await trees.sync(); // WG2: a block change may free or cover a wild tree's column
+    await lanterns.sync(); // EV3-1: a lantern stands on the top of its column
   }
 
   function lavaPools(g: RealmGrid): RealmCell[] {
@@ -257,13 +342,55 @@ export function setupRealm3d(h: Realm3dHooks) {
     return out;
   }
 
+  /** ST3-2: the season cover on the land, its roofs and the tavern front (they share the chunk uniforms); plain = 0 snow, tint 1. */
+  function applySeason(): void {
+    // Falling snow: only with a season look, Effects Full and motion not reduced (one Points object).
+    snow.setOn(!!season && readEffects() === 'full' && !prefersReducedMotion());
+    if (!chunks) return;
+    const c = chunks.cut;
+    c.uSnow.value = season?.snow ?? 0;
+    c.uSnowCol.value.set(season ? paletteColor(season.snowColor) : '#ffffff');
+    const t = season?.groundTint ?? [1, 1, 1];
+    c.uTint.value.set(t[0], t[1], t[2]);
+  }
+
   function show(r: RealmState): void {
     chunks?.dispose();
     if (chunks) scene.remove(chunks.group);
+    if (decals) {
+      scene.remove(decals.group);
+      decals.dispose();
+      decals = null;
+    }
     grid = gridOf(r);
     gridFrom = r;
-    chunks = createChunks(grid, looks, { reducedMotion: prefersReducedMotion });
+    chunks = createChunks(grid, looks);
+    applySeason();
     scene.add(chunks.group);
+    decals = createGroundDecals(grid, chunks.cut, REALM_CHUNK);
+    decalHosts = Object.keys(r.plants).sort().join('|');
+    decals.rebuildAll(new Set(Object.keys(r.plants)));
+    scene.add(decals.group);
+    toys.set(grid);
+    pieces.set(grid);
+    void loadForage();
+    // REALM WATER 3D: all water is drawn by water3d.ts now; the W6 pond's own surface (realmChunks) would draw the pond twice.
+    const oldPond = chunks.group.getObjectByName('pondWater');
+    if (oldPond) oldPond.visible = false;
+    if (water) {
+      scene.remove(water.group);
+      water.dispose();
+    }
+    water = createWater3d(grid, { calm: prefersReducedMotion() });
+    water.flush();
+    scene.add(water.group);
+    // WG8: shadows of the stocked pond fish.
+    if (pondFish) {
+      scene.remove(pondFish.group);
+      pondFish.dispose();
+    }
+    pondFish = createPondFish3d(api, { calm: prefersReducedMotion() });
+    scene.add(pondFish.group);
     if (!fx) fx = new RealmFx(scene, grid);
     else fx.setRealm(grid);
     for (const l of lavaLights) scene.remove(l);
@@ -288,13 +415,21 @@ export function setupRealm3d(h: Realm3dHooks) {
     }
     realm = v.realm;
     clockOffset = v.at - performance.now();
+    season = await api.getSeason();
+    applySeason();
     // WG3 PRELOAD: the land prepared while walking up to the door (or left from the last visit) is reused when its terrain is unchanged.
     if (!grid || !chunks || !gridFrom || !sameTerrain(gridFrom, v.realm)) show(v.realm);
     applyNight(h.stage.night);
     if (h.portal?.() && h.roomZoom) cam.zoomBy(h.roomZoom() / cam.camera.zoom);
     plants.set(v.realm.plants, v.at);
     await trees.sync();
-    bonus = realmReachBonus(await api.getPlayer());
+    await lanterns.sync(); // EV3-1: the Midwinter lanterns (nothing while the event is closed)
+    const player = await api.getPlayer();
+    bonus = realmReachBonus(player);
+    tier = sweepTierOf(player.gear);
+    hoeLen = hoeRowLength(player.gear);
+    await waterPlay.sync();
+    water?.setCalm(prefersReducedMotion());
     home = { ...me.c.pos };
     roomSpeed = me.c.speed;
     active = true;
@@ -318,6 +453,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         stand = { ...ds };
         body = { x: ds.x + 0.5, y: ds.y, z: ds.z + 0.5 };
         faceYaw = plan.awayYaw;
+        cam.snapNow();
       }
     }
     walker = new RealmWalker(me.c, stand);
@@ -332,8 +468,6 @@ export function setupRealm3d(h: Realm3dHooks) {
     drops.poke();
     input.reset();
     input.select(h.selected());
-    bucketNow = await api.getRealmBucket();
-    syncBucket();
     hud.show(true);
     h.entered();
     return true;
@@ -342,11 +476,13 @@ export function setupRealm3d(h: Realm3dHooks) {
   async function leave(): Promise<void> {
     if (!active) return;
     active = false;
+    undo.clear();
     h.lake?.pond.stop();
     walkingNow = false;
     clearPortal();
     input.reset();
     trees.reset();
+    lanterns.reset();
     hud.show(false);
     await api.leaveRealm();
     fx?.hideCrack();
@@ -360,6 +496,9 @@ export function setupRealm3d(h: Realm3dHooks) {
     me.c.speed = roomSpeed;
     drops.clear();
     await h.left();
+    // GP3-12: one line where the haul goes (ore: the forge, crops: the stove), only while the bag still holds it
+    const arrow = loopArrow('dungeon', ((await api.getInventory()).materials as Record<string, number>));
+    if (arrow) toast(arrow.line);
   }
 
   /**
@@ -372,9 +511,12 @@ export function setupRealm3d(h: Realm3dHooks) {
     preloading = (async () => {
       const v = await api.getRealm();
       if (active) return;
+      season = await api.getSeason();
+      applySeason();
       if (!grid || !chunks || !gridFrom || !sameTerrain(gridFrom, v.realm)) show(v.realm);
       applyNight(h.stage.night);
       chunks?.flush();
+      water?.flush();
       cam.setSize(innerWidth, innerHeight);
       if (v.body) cam.jumpTo(new THREE.Vector3(v.body.x, v.body.y + 0.8, v.body.z));
       await trees.sync(); // WG2: the tree shader compiles with the rest
@@ -399,8 +541,41 @@ export function setupRealm3d(h: Realm3dHooks) {
     if (g && g.length > 0) h.popups.show(g);
   }
 
+  /** GP3-5 TOOL SWEEPS: a dust burst on every block the swing's line also hit. */
+  function sweptFx(swept: readonly RealmCell[] | undefined, was: string): void {
+    for (const c of swept ?? []) fx?.burst(c.x, c.y, c.z, kindColors(was).side, 8);
+  }
+
   /** The block id a kind sounds like (its material voice). */
   const voiceId = (kind: string): string => realmBlockId(kind) ?? 'stone';
+
+  /** G6: what a forage pick says: a toast with the haul, a wait line, or a walk closer (then one more try on arrival). */
+  async function forageResult(fr: RealmForageResult, cell: RealmCell, quiet: boolean, retry: boolean): Promise<void> {
+    if (!active) return;
+    switch (fr.kind) {
+      case 'picked':
+        toast(`${fr.name}: +${fr.qty} ${getMaterialType(fr.item as MaterialId).name}.`);
+        h.block('broken', { id: 'thatch', progress: 1 });
+        gains(fr.gains);
+        h.bagChanged();
+        await loadForage();
+        break;
+      case 'wait':
+        if (!quiet) {
+          const m = Math.ceil(fr.leftMs / 60_000);
+          toast(m > 90 ? `Grows back in about ${Math.ceil(m / 60)} h.` : `Grows back in about ${m} min.`);
+        }
+        break;
+      case 'walk':
+        if (quiet || !retry) break;
+        input.stopSteer();
+        walker?.follow(fr.path, () => void act('punch', cell, null, false, false));
+        break;
+      case 'refused':
+        refused(fr.problem, quiet, cell);
+        break;
+    }
+  }
 
   /**
    * One action at `cell` (punch: the block; place: the face; plant: the host). `quiet` = a repeat. 'walk' answers walk the avatar
@@ -413,11 +588,22 @@ export function setupRealm3d(h: Realm3dHooks) {
     let res: RealmResult;
     const g = grid;
     const was = kindOf(g, cell.x, cell.y, cell.z);
+    const toy = kind === 'punch' ? realmToyAt(g, cell.x, cell.y, cell.z) : null;
+    const note = toy === 'song' ? realmSongNote(g, cell.x, cell.y, cell.z) : null;
     try {
-      if (kind === 'punch') res = await api.realmHit(cell, h.quickBreak());
+      if (kind === 'punch' && forage.list().some((f) => f.id === `${cell.x},${cell.z}`)) {
+        // G6: the punch landed on a forage column: a spot there is picked (a refusal 'no_plant' = no spot at this height: punch as usual).
+        const fr = await api.realmForage(cell);
+        if (fr.kind !== 'refused' || fr.problem !== 'no_plant') {
+          busy = false;
+          await forageResult(fr, cell, quiet, retry);
+          return null;
+        }
+      }
+      if (kind === 'punch') res = await api.realmHit(cell, h.quickBreak(), h.sweep());
       else if (kind === 'chop') res = await api.realmChop(cell); // WG2: a tap / hold on a tree (realmTrees3d)
       else if (kind === 'plant' && isSaplingId(input.tool ?? '')) res = await api.realmPlantTree(cell, input.tool as never);
-      else if (kind === 'plant') res = await api.realmPlant(cell, input.tool as never);
+      else if (kind === 'plant') res = await api.realmPlant(cell, input.tool as never, h.sweep());
       else {
         // W-B3: an airborne place reports the body first (its level is above the cell under the feet, so the API's 'avatar' rule passes).
         if (input.airborne) await api.realmStand(walker.body);
@@ -430,6 +616,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     const t = clock;
     switch (res.kind) {
       case 'placed': {
+        // W-B7: a repeat or slide place within UNDO_LINE_GAP_S of the last one joins its line; a tap or a new press starts a new one.
+        undo.note('realm', 0, input.tool ?? 'stone', { x: res.cell.x, y: res.cell.y, z: res.cell.z }, quiet && t - lastPlaceAt < UNDO_LINE_GAP_S);
         lastPlaceAt = t;
         placedStill = !input.steering && !input.airborne;
         h.block('placed', { id: voiceId(input.tool ?? 'stone') });
@@ -440,20 +628,29 @@ export function setupRealm3d(h: Realm3dHooks) {
         break;
       }
       case 'cracked': {
+        playToy(toy, note, cell);
         h.block('cracked', { id: voiceId(was), progress: res.hits / Math.max(1, res.hardness) });
         fx?.hit(cell.x, cell.y, cell.z, res.hits / Math.max(1, res.hardness), t);
         fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 3);
         me.c.gesture('cheer', 180);
         walker.faceTo(cell.x + 0.5, cell.z + 0.5);
-        await refresh();
+        sweptFx(res.swept, was);
+        await refresh(res.swept ? res.changed : undefined);
+        if (res.swept) {
+          gains(res.gains);
+          drops.poke();
+          h.bagChanged();
+        }
         break;
       }
       case 'broken': {
+        playToy(toy, note, cell);
         h.block('broken', { id: voiceId(was), progress: 1 });
         fx?.hideCrack();
         fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 12);
         me.c.gesture('cheer', 180);
         walker.faceTo(cell.x + 0.5, cell.z + 0.5);
+        sweptFx(res.swept, was);
         await refresh(res.changed);
         gains(res.gains);
         drops.poke();
@@ -513,48 +710,14 @@ export function setupRealm3d(h: Realm3dHooks) {
     return res;
   }
 
-  /** WG4: the bucket button's look (hidden without a forged bucket). */
-  function syncBucket(): void {
-    hud.bucket({ owned: bucketNow.owned, on: input.bucketOn, water: bucketNow.water });
-  }
-
-  /**
-   * WG4 BUCKET: one scoop (realmFill at a water cell) or pour (realmBucket through a face), then draw the answer: the changed chunks
-   * (placed water), a splash, the bucket button; 'walk' walks closer and tries once more on arrival; a refusal says why (WATER_TEXT).
-   */
-  async function waterAct(kind: 'fill' | 'pour', cell: RealmCell, face: Face, quiet: boolean, retry = true): Promise<RealmWaterResult | null> {
-    if (!grid || !walker || busy) return null;
-    busy = true;
-    let res: RealmWaterResult;
-    try {
-      res = kind === 'fill' ? await api.realmFill(cell) : await api.realmBucket(face);
-    } finally {
-      busy = false;
-    }
-    if (!active) return res;
-    switch (res.kind) {
-      case 'filled':
-      case 'poured': {
-        bucketNow = { ...bucketNow, water: res.bucket };
-        if (res.changed.length > 0) await refresh(res.changed);
-        const c = res.cell;
-        fx?.burst(c.x, c.y, c.z, res.kind === 'poured' ? WATER_COLORS.shallow : WATER_COLORS.deep, 8);
-        walker.faceTo(c.x + 0.5, c.z + 0.5);
-        audio3d.sfx('splash');
-        if (res.kind === 'poured' && res.body.tier === null && !quiet) toast(`${res.body.tierName}: ${res.body.surface.length} of ${REALM_FISH_MIN_SURFACE} to hold fish.`);
-        break;
-      }
-      case 'walk':
-        if (quiet || !retry) break;
-        input.stopSteer();
-        walker.follow(res.path, () => void waterAct(kind, cell, face, false, false));
-        break;
-      case 'refused':
-        refused(res.problem, quiet, cell);
-        break;
-    }
-    syncBucket();
-    return res;
+  /** C3: a punched toy speaks: a song block its note, a bell its ding, a cushion a small boing (and its model moves). */
+  function playToy(toy: string | null, note: number | null, cell: RealmCell): void {
+    if (toy === 'song' && note !== null) audio3d.toy('song', note);
+    else if (toy === 'bell') audio3d.toy('bell');
+    else if (toy === 'spring') audio3d.toy('spring', 0.6);
+    else return;
+    logToy(toy, note ?? 0);
+    toys.poke(cell.x, cell.y, cell.z, clock, 0.5);
   }
 
   /** The body is sent to the API at most every STAND_EVERY_MS, and once more when it stops. */
@@ -586,6 +749,10 @@ export function setupRealm3d(h: Realm3dHooks) {
     clock: () => clock,
     hopPaused: (now) => hopPauseOn((now - lastPlaceAt) * 1000, placedStill),
     act: (kind, cell, face, quiet) => act(kind, cell, face, quiet),
+    // GP3-5: the cells behind a punch target the swing's line would also hit (the dotted ghost; the API decides for real).
+    sweepCells: (hit, body) => (realm && grid ? realmSweepPreview(realm, grid, hit, body, tier, h.sweep(), bonus, apiNow()) : []),
+    // The side hosts a wide-hoe seed tap would try (the API checks soil, reach and the bag for real).
+    rowCells: (host, body) => { const n = h.sweep() ? hoeLen : 1; return n > 1 ? rowLine3(feetCell(body), host, n) : []; },
     busy: () => busy,
     moved: () => reportStand(false),
     stopped: () => reportStand(true),
@@ -594,6 +761,11 @@ export function setupRealm3d(h: Realm3dHooks) {
         if (r && walker) walker.follow(r.path);
       }),
     ...(h.lake ? { pond: h.lake.pond } : {}),
+    water: {
+      tap: (hit, tool, stickTap) => waterPlay.tap(hit, tool, stickTap),
+      action: () => waterPlay.action(),
+      label: () => waterPlay.label(),
+    },
     // W6 POND: the realm walk, resolved on arrival (a walk cut short by the stick or a new walk never resolves; the cast checks its own generation).
     walkArrive: (goal) =>
       api.realmWalk(goal).then((r) => {
@@ -601,19 +773,31 @@ export function setupRealm3d(h: Realm3dHooks) {
         if (!r || !w || !active) return false;
         return new Promise<boolean>((done) => w.follow(r.path, () => done(true)));
       }),
-    // WG5 ANY WATER: the API picks the bank by path (or casts at once); the realm walks the answered path.
-    fish: (cell) => (active ? api.realmFish(cell) : Promise.resolve(null)),
-    follow: (path) => {
-      const w = walker;
-      if (!w || !active) return Promise.resolve(false);
-      return new Promise<boolean>((done) => w.follow([...path], () => done(true)));
-    },
-    // WG4 BUCKET
-    bucket: () => (bucketNow.owned ? bucketNow : null),
-    water: (kind, cell, face, quiet) => void waterAct(kind, cell, face, quiet),
     scene,
     ui: h.ui,
     label: (text, has) => hud.label(text, has),
+    // C3 SPRING CUSHION: the boing, the squash, a puff of dust.
+    bounced: (b) => {
+      audio3d.toy('spring', b.apex);
+      logToy('bounce', b.apex);
+      toys.poke(b.x, b.y, b.z, clock, b.apex / 3);
+      if (grid) fx?.burst(b.x, b.y, b.z, kindColors(kindOf(grid, b.x, b.y, b.z)).top, 4);
+    },
+  });
+
+  // REALM WATER 3D: the bucket (scoop / pour) and fishing any water (realmWater3d.ts).
+  const waterPlay = createRealmWater3d({
+    api,
+    toast,
+    scene,
+    grid: () => grid,
+    walker: () => walker,
+    water: () => water,
+    fx: () => fx,
+    ...(h.lake ? { pond: h.lake.pond } : {}),
+    bagChanged: h.bagChanged,
+    sound: (kind) => h.sfx(kind === 'pour' ? 'pourWater' : 'scoop'),
+    active: () => active,
   });
 
   // WG2 TREES: instanced per look, chunks in view, chop / fall / sway; the trunks go onto the client grid for the walk.
@@ -637,6 +821,24 @@ export function setupRealm3d(h: Realm3dHooks) {
     reducedMotion: prefersReducedMotion,
   });
 
+  // EV3-1 MIDWINTER LIGHTS: three lanterns near the doorstep while the event runs (walk up, tap).
+  const lanterns = createMidwinterLanterns3d({
+    api,
+    scene,
+    camera: () => cam.camera,
+    grid: () => grid,
+    toast,
+    walkArrive: (goal) =>
+      api.realmWalk(goal).then((r) => {
+        const w = walker;
+        if (!r || !w || !active) return false;
+        return new Promise<boolean>((done) => w.follow(r.path, () => done(true)));
+      }),
+    faceTo: (x, z) => walker?.faceTo(x, z),
+    fancy: () => readEffects() === 'full' && !prefersReducedMotion(),
+    lightColor: () => season?.lanternLight ?? 'gold',
+  });
+
   /** The cracks of the saved realm as share of their hardness (the nearest MAX first). */
   function crackList(): { x: number; y: number; z: number; share: number }[] {
     if (!realm || !grid || !walker) return [];
@@ -647,7 +849,8 @@ export function setupRealm3d(h: Realm3dHooks) {
       if (at - c.hitAt > BLOCK_HEAL_MS) continue;
       const cell = parseRealmKey(k);
       if (!cell) continue;
-      const hard = realmHardness(kindOf(grid, cell.x, cell.y, cell.z), h.quickBreak());
+      const base = realmHardness(kindOf(grid, cell.x, cell.y, cell.z), h.quickBreak());
+      const hard = base === null ? null : toolHardness(base, tier);
       const hits = realmHitsNow(realm, cell, at);
       if (!hard || hits <= 0) continue;
       out.push({ ...cell, share: Math.min(1, hits / hard), d: Math.hypot(cell.x - f.x, cell.y - f.y, cell.z - f.z) });
@@ -683,12 +886,19 @@ export function setupRealm3d(h: Realm3dHooks) {
     get prepared(): boolean {
       return gridFrom !== null && chunks !== null;
     },
-    /** The hotbar picked a block or seed (null = the fist). */
+    /** The hotbar picked a block or seed (null = the fist; BUCKET_TOOL = the bucket in hand). */
     select(id: string | null): void {
       input.select(id);
-      if (active) syncBucket(); // WG4: a hotbar pick puts the bucket away
     },
-    press: (at: Screen) => (active && !input.bucketOn && trees.press(at, input.pick(at))) || input.press(at),
+    /** REALM WATER 3D: the hotbar's bucket slot while in the realm (null = outside or no bucket forged); full = water in it. */
+    bucketSlot(): { full: boolean } | null {
+      return active ? waterPlay.slot() : null;
+    },
+    /** The bucket is the tool in hand. */
+    get bucketInHand(): boolean {
+      return input.tool === BUCKET_TOOL;
+    },
+    press: (at: Screen) => (active && (lanterns.press(at) || trees.press(at, input.pick(at)))) || input.press(at),
     move: (at: Screen) => input.move(at),
     release: (at: Screen, tap: boolean) => {
       trees.release();
@@ -722,10 +932,15 @@ export function setupRealm3d(h: Realm3dHooks) {
       chunks.cut.uFeet.value = feet.y;
       chunks.flush();
       chunks.update(t);
+      water?.flush();
+      water?.update(t);
+      pondFish?.update(t);
       fx.update(dt, t);
       fx.cracks(crackList());
       plants.update(dt, t, apiNow());
       trees.update();
+      lanterns.update(t);
+      snow.update(dt, t, feet);
       drops.update(dt, t);
       // The sun and its shadow box follow the avatar (whole units: no shadow shimmer).
       const sx = Math.round(feet.x);
@@ -735,10 +950,28 @@ export function setupRealm3d(h: Realm3dHooks) {
       if (portal) {
         const st = portalStep(portal.armed, feet, portal.cell);
         portal.armed = st.armed;
+        portal.front.update(feet, dt);
         if (st.fire) h.portalUsed?.();
       }
-      h.shaftHouse?.sync(portal ? { scene, grid, cut: chunks.cut, feet } : null);
+      h.shaftHouse?.sync(portal ? { scene, grid, cut: chunks.cut, feet, dt } : null);
       const fc = walker.cell;
+      // C3 SONG BLOCK: a step (or a landing) onto a song block plays its note.
+      const sk = `${fc.x},${fc.y},${fc.z}`;
+      if (sk !== stepKey) {
+        stepKey = sk;
+        const note = input.airborne ? null : realmSongNote(grid, fc.x, fc.y - 1, fc.z);
+        if (note !== null) {
+          audio3d.toy('song', note);
+          logToy('step', note);
+          toys.poke(fc.x, fc.y - 1, fc.z, t);
+        } else if (walker.walking && realmToyAt(grid, fc.x, fc.y - 1, fc.z) === 'spring') {
+          // A tap-walk path crosses a cushion: it squashes and boings (the throw needs the stick or a jump: the rule's motion).
+          audio3d.toy('spring', 0.4);
+          toys.poke(fc.x, fc.y - 1, fc.z, t, 0.4);
+        }
+      }
+      toys.update(t, feet);
+      if (forage.due(performance.now())) void loadForage();
       const now = performance.now();
       if (standable(grid, fc.x, fc.y, fc.z) && nearLava(grid, fc.x, fc.y, fc.z) && now - lastHot > HOT_EVERY_MS * 4) {
         lastHot = now;
@@ -753,7 +986,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       lastFeet.z = feet.z;
       const r = h.stage.renderer;
       r.render(scene, cam.camera);
-      if (statsOn) hud.stats(`realm\ndraw calls ${r.info.render.calls}\ntriangles ${r.info.render.triangles}\nchunk meshes ${chunks.meshCount}\nrebuild last ${chunks.buildMs.last.toFixed(2)} ms\nrebuild max ${chunks.buildMs.max.toFixed(2)} ms`);
+      if (statsOn) hud.stats(`realm\ndraw calls ${r.info.render.calls}\ntriangles ${r.info.render.triangles}\nchunk meshes ${chunks.meshCount}\nwater meshes ${water?.stats().meshes ?? 0}\nrebuild last ${chunks.buildMs.last.toFixed(2)} ms\nrebuild max ${chunks.buildMs.max.toFixed(2)} ms`);
     },
     /** Draw calls of the last frame and the chunk rebuild times (perf check, e2e). */
     stats: () => ({ calls: h.stage.renderer.info.render.calls, triangles: h.stage.renderer.info.render.triangles, meshes: chunks?.meshCount ?? 0, buildMs: chunks ? { ...chunks.buildMs } : null, chunk: chunks ? { mode: chunks.mode, queued: chunks.queued, workerMs: { ...chunks.workerMs } } : null }),
@@ -778,6 +1011,8 @@ export function setupRealm3d(h: Realm3dHooks) {
       get portal(): RealmCell | null {
         return portal?.cell ?? null;
       },
+      /** WG8: stocked pond fish shadows drawn. */
+      pondFish: (): number => pondFish?.group.children.length ?? 0,
       kindAt: (x: number, y: number, z: number): string => (grid ? kindOf(grid, x, y, z) : 'air'),
       /** The screen point of a block face's middle (a hair in front of it, so the pick never lands on the edge). */
       screenOf: (x: number, y: number, z: number, n: readonly [number, number, number], up = 0.5) =>
@@ -788,10 +1023,35 @@ export function setupRealm3d(h: Realm3dHooks) {
       pick: (x: number, y: number) => input.pick({ x, y }),
       drops: () => drops.drops,
       picked: () => drops.picked,
+      /** C3: the toy blocks drawn (use, cell, note). */
+      toys: () => toys.list(),
+      /** Re-reads the saved realm into the drawn land and toys. A test that calls api.realmPlace DIRECTLY (not a tap) must call this first:
+       *  only the tap path refreshes the client grid (tester 3 Dec B 4: that was why far toys were missing from toys()). */
+      resync: async (): Promise<void> => {
+        if (!grid) return;
+        const C = REALM_CHUNK;
+        const all: { cx: number; cz: number }[] = [];
+        for (let cz = 0; cz * C < grid.d; cz++) for (let cx = 0; cx * C < grid.w; cx++) all.push({ cx, cz });
+        await refresh(all);
+      },
+      /** GEN 2: the island pieces drawn (count, instanced meshes = draw calls). */
+      pieces: () => pieces.stats(),
+      toyLog: () => toyLog.slice(),
+      /** REALM WATER 3D: water meshes / quads, the bucket, and one water use or cast at a cell (the same path a tap takes). */
+      water: () => ({ ...(water?.stats() ?? { meshes: 0, quads: 0, buildMs: { last: 0, max: 0 } }), bucket: waterPlay.bucket }),
+      waterTap: (x: number, y: number, z: number, n: [number, number, number] = [0, 1, 0]) => waterPlay.tap({ x, y, z, n }, input.tool, false),
+      /** Walks the avatar to the stand cell nearest (x, y, z) (the realm's tap-walk); resolves on arrival. */
+      walkNear: (x: number, y: number, z: number): Promise<boolean> =>
+        api.realmWalk({ x, y, z }).then((r) => {
+          const w = walker;
+          if (!r || !w) return false;
+          return new Promise<boolean>((done) => w.follow(r.path, () => done(true)));
+        }),
       /** WG2: the trees drawn (count, looks in view = draw calls, instances) and the list. */
       trees: () => ({ ...trees.stats(), list: trees.trees }),
-      /** WG4: chunk water meshes + triangles, the bucket, bucket in hand. */
-      water: () => ({ ...(chunks?.waterStats() ?? { meshes: 0, tris: 0 }), bucket: { ...bucketNow }, inHand: input.bucketOn }),
+      /** EV3-1: the Midwinter lanterns drawn and the season cover now. */
+      lanterns: () => lanterns.list,
+      season: () => ({ snow: chunks?.cut.uSnow.value ?? 0, look: season, flakes: snow.points.visible }),
       /** Times every live chunk's rebuild now (ms each). */
       /** OW1: the MAIN-THREAD ms of each (the worker only leaves the upload here; ?mesh=main = the old cost). */
       async rebuildAll(): Promise<number[]> {

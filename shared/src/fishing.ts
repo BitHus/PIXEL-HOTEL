@@ -131,9 +131,9 @@ export function catchesOfRank(rank: Rank): CatchType[] {
 }
 
 /** Rolls what bites: a rank by RANK_WEIGHTS times the rod's multiplier, then one catch of that rank by weight. */
-export function rollCatch(rng: Rng, multiplier: Partial<Record<Rank, number>> = {}): { type: CatchType; rank: Rank } {
-  const rank = rollRank(rng, multiplier, RANKS.filter((r) => catchesOfRank(r).length > 0));
-  const options = catchesOfRank(rank);
+export function rollCatch(rng: Rng, multiplier: Partial<Record<Rank, number>> = {}, pool: readonly CatchType[] = CATCH_TYPES): { type: CatchType; rank: Rank } {
+  const rank = rollRank(rng, multiplier, RANKS.filter((r) => pool.some((c) => c.rank === r)));
+  const options = pool.filter((c) => c.rank === rank);
   const total = options.reduce((a, c) => a + c.weight, 0);
   let r = rng() * total;
   let pick = options[options.length - 1]!;
@@ -155,12 +155,12 @@ export function fishPowerOf(type: Pick<CatchType, 'minCm' | 'maxCm'>, cm: number
 }
 
 /** A new session: the line is cast. The rod comes from the player's gear (`gear`). */
-export function newFishSession(rng: Rng, gear: readonly string[] = [], skill?: Bonuses): FishSession {
+export function newFishSession(rng: Rng, gear: readonly string[] = [], skill?: Bonuses, pool?: readonly CatchType[]): FishSession {
   const rod = ownedRod(gear as never);
   const odds = 1 + (skill?.rankOddsPct ?? 0) / 100; // Trophy hunter: the rarer ranks come a little more often
   const mult: Partial<Record<Rank, number>> = { ...(rod?.rankMultiplier ?? {}) };
   if (odds !== 1) for (const r of RANKS) if (r !== 'common') mult[r] = (mult[r] ?? 1) * odds;
-  const { type, rank } = rollCatch(rng, mult);
+  const { type, rank } = rollCatch(rng, mult, pool);
   const cm = type.kind === 'fish' ? rngInt(rng, type.minCm ?? 10, type.maxCm ?? 30) : null;
   const boxSize = effective(FISH_BOX_BASE + (rod?.boxBonus ?? 0), 'boxSizePct', skill); // Wide box
   return {

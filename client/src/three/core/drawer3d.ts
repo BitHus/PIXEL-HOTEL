@@ -63,6 +63,8 @@ export const isTap = (movedPx: number, ms: number): boolean => movedPx < DRAWER_
 
 /** Below this screen height (CSS px: a phone held sideways) the inventory takes all the room under the top bar. */
 export const DRAWER_SHORT_H = 500;
+/** The inventory sheet never gets taller than this (CSS px): about 8 rows of 48 px cells. */
+export const INVENTORY_SPAN_MAX = 440;
 
 /**
  * The inventory sheet's height (CSS px) on a screen `h` tall: about 60% of the screen (with the hotbar row on top of it), but never so
@@ -72,7 +74,8 @@ export function inventorySpan(h: number, barH: number, topClear: number): number
   const room = h - topClear - barH - 16;
   // A short screen (phone held sideways) gets 55%, not the whole height (FIXLIST 2 Dec, 5).
   const want = Math.round(h * (h < DRAWER_SHORT_H ? 0.55 : 0.6)) - barH;
-  return Math.max(120, Math.min(want, room));
+  // A tall phone (915): 60% is a half-empty sheet under a few items (tester 3 Dec B 6): capped at INVENTORY_SPAN_MAX.
+  return Math.max(120, Math.min(want, room, INVENTORY_SPAN_MAX));
 }
 
 /** The chat sheet's height (CSS px): about 40% of the screen, at least 120, at most 360. */

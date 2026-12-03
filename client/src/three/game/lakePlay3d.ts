@@ -5,14 +5,18 @@
 // like the pour. The session runs in shared/src/fishing.ts through the GameAPI (fishStart / fishStep / fishStop). No rules here.
 // W6 POND (the realm's pond by the tavern): place.pond is the same fishing (bobber dip, reel, fish bar) cast from a pond bank in the
 // realm scene: the realm hands it a tap on a water column and its own walk; shared/src/realm/pond.ts picks the bank cell (never water).
+import './lakeBait3d.css';
+import { baitChipWidth } from './baitRow.ts';
 import * as THREE from 'three';
 import {
   bobberState, CHOP_REACH_PX, FISH_TICK_MS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS,
-  nearestPondCast, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type Rank, type RealmCell, type RealmGrid, type Room,
+  baitOffers, FAMILY_LABEL, nearestPondCast, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type BaitOffer, type FishInput, type FishUpdate, type FishBait, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type Rank, type RealmCell, type RealmGrid, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { HoldControl } from '../../input/holdControl.ts';
 import { createFishBar, type ReelView } from '../../ui/fishBar.ts';
+import { el } from '../../ui/dom.ts';
+import { freeArea } from '../core/freeArea.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { Screen } from '../core/input.ts';
@@ -228,6 +232,7 @@ export function setupLake3d(h: Lake3dHooks) {
     if (session) queue.push({ t });
   }
   function endFishing(): void {
+    void refreshBait();
     session = null;
     target = null;
     casting = false;
@@ -267,9 +272,46 @@ export function setupLake3d(h: Lake3dHooks) {
     }, false);
   };
 
+  // ---------- Bait row (GP3-9): shown only while the bag holds a valid bait dish and no line is out ----------
+  let pick: BaitOffer | null = null;
+  let realmOn = false; // the realm is running its frames (pond.update): the row serves realm water casts too
+  const baitRow = el('div', 'lake-bait');
+  baitRow.style.cssText = 'position:fixed;display:none;gap:6px;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none;z-index:20;pointer-events:auto;font-family:var(--font)';
+  baitRow.style.setProperty('-webkit-overflow-scrolling', 'touch');
+  h.ui.appendChild(baitRow);
+  /** In the free area (core/freeArea.ts): centred in it, just above the hotbar (its bottom edge). */
+  function placeBaitRow(): void {
+    const a = freeArea(window.innerWidth, window.innerHeight);
+    baitRow.style.left = `${a.x}px`;
+    baitRow.style.width = `${a.w}px`;
+    baitRow.style.bottom = `${Math.max(0, window.innerHeight - (a.y + a.h))}px`;
+  }
+  window.addEventListener('resize', placeBaitRow);
+  async function refreshBait(): Promise<void> {
+    if (!active && !realmOn) { baitRow.style.display = 'none'; return; }
+    const offers = baitOffers((await api.getInventory()).materials);
+    if (pick && !offers.some((o) => o.family === pick!.family && o.dish === pick!.dish)) pick = null;
+    baitRow.replaceChildren();
+    const a = freeArea(window.innerWidth, window.innerHeight);
+    placeBaitRow();
+    if (offers.length === 0 || session || casting) { baitRow.style.display = 'none'; return; }
+    const chip = (label: string, on: boolean, o: BaitOffer | null): void => {
+      const b = el('button', 'lake-bait-chip', label);
+      b.type = 'button';
+      b.classList.toggle('on', on);
+      b.style.width = `${baitChipWidth(a.w)}px`;
+      b.addEventListener('click', () => { pick = o; void refreshBait(); });
+      baitRow.appendChild(b);
+    };
+    chip('No bait', pick === null, null);
+    for (const o of offers) chip(`${FAMILY_LABEL[o.family]}: ${o.name} (you have ${o.count})`, pick?.family === o.family && pick.dish === o.dish, o);
+    baitRow.style.display = 'flex';
+  }
+
   /** The line goes out toward `spot` (world, on the water): the rod in the hand, the bar waits. Returns the cast's generation. */
   function beginCast(spot: THREE.Vector3): number {
     const my = ++gen;
+    baitRow.style.display = 'none';
     target = spot;
     casting = true;
     bar.show(true);
@@ -281,7 +323,9 @@ export function setupLake3d(h: Lake3dHooks) {
 
   /** At the cast spot: the API starts the session (the lake rules; W6: the pond type when standing on a pond bank). */
   function startSession(my: number): void {
-    void api.fishStart().then((s) => {
+    // GP3-9: the picked bait goes with every cast (lake, pond, realm water; a realmFish cast already took it, fishStart then returns the running line).
+    const use = pick;
+    void api.fishStart(use ? { dish: use.dish, family: use.family } : undefined).then((s) => {
       if (my !== gen) return;
       casting = false;
       if (!s) return endFishing();
@@ -324,6 +368,22 @@ export function setupLake3d(h: Lake3dHooks) {
       me.c.face(Math.atan2(bob.x + 0.5 - p.x, bob.z + 0.5 - p.z));
       startSession(my);
     });
+  };
+
+  /** REALM WATER 3D: the API already started a cast at realm water (realmFish 'cast'; the avatar stands on the bank): the line flies to
+   * `at` (world, on the water surface) and the session runs with the lake rules (api.fishStart returns the running session). */
+  const castAtWater = (o: { scene: THREE.Object3D; at: { x: number; y: number; z: number } }): void => {
+    const my = beginCast(new THREE.Vector3(o.at.x, o.at.y, o.at.z));
+    inPond = true;
+    if (pondScene !== o.scene) {
+      pondShow?.update(1e9, 0);
+      pondShow = setupCatchShow3d({ scene: o.scene, ui: h.ui, anchor: () => me.c.root.position });
+      pondScene = o.scene;
+    }
+    o.scene.add(fishGroup);
+    const p = me.c.root.position;
+    me.c.face(Math.atan2(o.at.x - p.x, o.at.z - p.z));
+    startSession(my);
   };
 
   const reelNow = (): ReelView | undefined => {
@@ -469,6 +529,10 @@ export function setupLake3d(h: Lake3dHooks) {
       readonly fishing: boolean;
       /** A tap on a pond water column (getCell = R_WATER): walk to the bank, cast with the lake rules. */
       tap(o: PondCast): void;
+      /** REALM WATER 3D: realmFish answered 'cast' (any water body of 6+ columns): throw the line to `at` and run the session. */
+      /** GP3-9: the picked bait (null = none) for the realm's realmFish cast. */
+      bait(): FishBait | undefined;
+      castAt(o: { scene: THREE.Object3D; at: { x: number; y: number; z: number } }): void;
       /** While a pond line is out a press anywhere is the reel press; true = claimed (the realm must not punch or walk). */
       press(): boolean;
       release(): void;
@@ -483,6 +547,8 @@ export function setupLake3d(h: Lake3dHooks) {
         return inPond && (session !== null || casting);
       },
       tap: (o) => tapPond(o),
+      bait: () => (pick ? { dish: pick.dish, family: pick.family } : undefined),
+      castAt: (o) => castAtWater(o),
       press() {
         if (!inPond || !session) return false;
         push('press');
@@ -492,11 +558,13 @@ export function setupLake3d(h: Lake3dHooks) {
         if (inPond && session) push('release');
       },
       update(dt, t) {
+        if (!realmOn) { realmOn = true; void refreshBait(); }
         pondShow?.update(dt * 1000, t);
         if (inPond) updateFishing(dt * 1000, t);
       },
       stop() {
         if (inPond) stopFishing();
+        if (realmOn && !active) { realmOn = false; baitRow.style.display = 'none'; }
       },
     },
     get fishing() {
@@ -511,15 +579,19 @@ export function setupLake3d(h: Lake3dHooks) {
     async enter(room: Room) {
       if (room.kind !== 'lakeside') return;
       active = true;
+      document.body.classList.add('in-lake3d'); // the letter envelope waits out of sight here (updateLetter3d.css)
       h.scene.add(group);
       for (const t of trees) t.look = null;
       setLake(await api.getLakeside());
+      void refreshBait();
     },
     leave() {
       if (!active) return;
       stopFishing();
       hold.stop();
       active = false;
+      document.body.classList.remove('in-lake3d');
+      baitRow.style.display = 'none';
       show.update(1e9, 0);
       h.scene.remove(group);
     },

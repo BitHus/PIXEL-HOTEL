@@ -34,6 +34,11 @@ const OUTDOOR = new Map<RoomKind, (room: Room) => World>();
 export function registerWorld(kinds: readonly RoomKind[], build: (room: Room) => World): void {
   for (const k of kinds) OUTDOOR.set(k, build);
 }
+/** A DATA room with its own ground by shape id (CS1: the castle square, shape 'castle_square'); wins over the kind. */
+const BY_SHAPE = new Map<string, (room: Room) => World>();
+export function registerShapeWorld(shape: string, build: (room: Room) => World): void {
+  BY_SHAPE.set(shape, build);
+}
 
 /** Wall upper-part materials: the tavern's bare wall alternates sand / tan, a style (or the hotel and cellar interior) is one textured material. */
 function wallUppers(room: Room): THREE.Material[] {
@@ -105,7 +110,7 @@ function floorCell(c: number, r: number): THREE.BufferGeometry {
 }
 
 export function buildWorld(room: Room): World {
-  const outdoor = OUTDOOR.get(room.kind);
+  const outdoor = BY_SHAPE.get(room.shape) ?? OUTDOOR.get(room.kind);
   if (outdoor) return outdoor(room);
   const group = new THREE.Group();
   // Static parts are merged into one mesh per material at the end (mergeStatic): a few dozen draw calls instead of a thousand.

@@ -4,6 +4,9 @@
 
 import {
   REALM_MAX_DROP,
+  undoRealmLine,
+  type UndoCell,
+  type RealmChunkList,
   REALM_MOVE_SPEED,
   REALM_STAND_SLACK,
   TREE_HITS,
@@ -11,11 +14,19 @@ import {
   changedChunks,
   chopRealmTree,
   decodeRealm,
+  discoverLandmarks,
+  discoverLanterns,
+  LANTERN_HUNT_COUNT,
+  lanternLine,
+  lanternSpots,
+  lanternsFound,
   findRealmPath,
   findSpawn,
   fits,
   gainsSince,
-  hitRealmBlock,
+  sweepHitRealm,
+  sweepTierOf,
+  treeHitsNeeded,
   hitRealmPlant,
   inRealmReach,
   inside,
@@ -23,6 +34,8 @@ import {
   placeCellOf,
   placeRealmBlock,
   plantRealmSeed,
+  plantRealmRow,
+  hoeRowLength,
   plantRealmTree,
   realmKey,
   realmReachBonus,
@@ -46,6 +59,7 @@ import {
   type RealmView,
   type SeedId,
 } from '@pixel-hotel/shared';
+import { eventsApi } from './eventsApi.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 
 const sameCell = (a: RealmCell, b: RealmCell): boolean => a.x === b.x && a.y === b.y && a.z === b.z;
@@ -157,6 +171,14 @@ export const realmApi = {
     return h.roomDrops ?? ROOM_DROPS_ENABLED;
   },
 
+  async realmUndoLine(h: LocalGameAPI, cells: readonly UndoCell[], blockId: string): Promise<{ returned: number; changed: RealmChunkList } | null> {
+    if (!h.inRealm) return null;
+    const res = undoRealmLine(h.state, realmApi.grid(h), cells, blockId, h.now());
+    if (res.returned === 0) return null;
+    realmApi.commitRealm(h, res.state);
+    return { returned: res.returned, changed: res.changed };
+  },
+
   async realmPlace(h: LocalGameAPI, face: Face, blockId: string, facing?: number): Promise<RealmResult> {
     if (!h.inRealm) return { kind: 'refused', problem: 'outside' };
     const g = realmApi.grid(h);
@@ -167,7 +189,7 @@ export const realmApi = {
     return { kind: 'placed', cell: res.cell, changed: changedChunks(res.cell), gains };
   },
 
-  async realmHit(h: LocalGameAPI, cell: RealmCell, quick = false): Promise<RealmResult> {
+  async realmHit(h: LocalGameAPI, cell: RealmCell, quick = false, sweep = true): Promise<RealmResult> {
     if (!h.inRealm) return { kind: 'refused', problem: 'outside' };
     const now = h.now();
     const body = realmApi.body(h);
@@ -187,25 +209,35 @@ export const realmApi = {
     }
     const g = realmApi.grid(h);
     if (realmTreeAt(h.state.realm, g, cell, now, realmRegrowMs(h.state))) return realmApi.realmChop(h, cell); // WG1: a punch on a tree's host chops
-    const res = hitRealmBlock(h.state, g, cell, now, h.lastBlockHitAt, h.rng, body, { quick, ground: realmApi.ground(h) });
+    // GP3-5 TOOL SWEEPS: the forged pickaxe's tier (fewer hits; iron / steel also hit the line behind the cell).
+    const tier = sweepTierOf(h.state.player.gear);
+    const res = sweepHitRealm(h.state, g, cell, now, h.lastBlockHitAt, h.rng, body, { quick, ground: realmApi.ground(h), tier, sweep });
     if (!res.ok) return res.problem === 'reach' ? realmApi.walkCloser(h, cell) : { kind: 'refused', problem: res.problem };
     h.lastBlockHitAt = now;
     const gains = gainsSince(h.state, res.state);
     realmApi.commitRealm(h, res.state);
-    if (res.kind === 'cracked') return { kind: 'cracked', cell, hits: res.hits, hardness: res.hardness, changed: changedChunks(cell), gains };
-    return { kind: 'broken', cell, changed: changedChunks(cell), gains };
+    const changed = changedChunks(cell);
+    for (const c of res.swept ?? []) for (const k of changedChunks(c)) if (!changed.some((o) => o.cx === k.cx && o.cz === k.cz)) changed.push(k);
+    const swept = res.swept ? { swept: res.swept } : {};
+    if (res.kind === 'cracked') return { kind: 'cracked', cell, hits: res.hits, hardness: res.hardness, changed, gains, ...swept };
+    return { kind: 'broken', cell, changed, gains, ...swept };
   },
 
-  async realmPlant(h: LocalGameAPI, host: RealmCell, seed: SeedId): Promise<RealmResult> {
+  async realmPlant(h: LocalGameAPI, host: RealmCell, seed: SeedId, sweep = true): Promise<RealmResult> {
     if (!h.inRealm) return { kind: 'refused', problem: 'outside' };
     const body = realmApi.body(h);
     if (isSaplingId(seed)) return realmApi.realmPlantTree(h, host, seed); // WG1: saplings grow trees
     const splice = h.state.realm.plants[realmKey(host)] !== undefined;
-    const res = splice ? spliceRealmSeed(h.state, host, seed, h.now(), body) : plantRealmSeed(h.state, realmApi.grid(h), host, seed, h.now(), body);
+    // GP3-5 WIDE HOE: a row of hosts, one seed each (plantRealmRow = plantRealmSeed when there is no hoe or the setting is off).
+    const row = splice ? null : plantRealmRow(h.state, realmApi.grid(h), host, seed, h.now(), body, hoeRowLength(h.state.player.gear, sweep));
+    const res = splice ? spliceRealmSeed(h.state, host, seed, h.now(), body) : row!;
     if (!res.ok) return res.problem === 'reach' ? realmApi.walkCloser(h, host) : { kind: 'refused', problem: res.problem };
     const gains = gainsSince(h.state, res.state);
     realmApi.commitRealm(h, res.state);
-    return { kind: splice ? 'spliced' : 'planted', cell: host, changed: changedChunks(host), gains };
+    const extra = row && row.ok ? row.planted.slice(1) : [];
+    const changed = changedChunks(host);
+    for (const c of extra) for (const k of changedChunks(c)) if (!changed.some((o) => o.cx === k.cx && o.cz === k.cz)) changed.push(k);
+    return { kind: splice ? 'spliced' : 'planted', cell: host, changed, gains, ...(extra.length > 0 ? { extra } : {}) };
   },
 
   // ---------- WG1 trees (shared/src/realm/trees.ts) ----------
@@ -227,10 +259,11 @@ export const realmApi = {
     h.realmChopAt = now;
     if (res.kind === 'hit') {
       h.commit(res.state);
-      return { kind: 'chopped', cell: host, tree: res.tree, hits: res.hits, need: TREE_HITS };
+      return { kind: 'chopped', cell: host, tree: res.tree, hits: res.hits, need: treeHitsNeeded(h.state.player.gear, TREE_HITS) };
     }
-    const gains = gainsSince(h.state, res.state);
-    realmApi.commitRealm(h, res.state);
+    const felled = eventsApi.felled(h, res.state); // EV3-1: a pine bough while Midwinter Lights runs
+    const gains = gainsSince(h.state, felled);
+    realmApi.commitRealm(h, felled);
     return { kind: 'felled', cell: host, tree: res.tree, changed: changedChunks(host), gains };
   },
 
@@ -256,6 +289,24 @@ export const realmApi = {
     if (r.picked.length > 0 || r.banked.length > 0 || r.full.length > 0) h.commit(r.state);
     else h.state = r.state;
     const gains = r.picked.length > 0 || r.banked.length > 0 ? gainsSince(before, h.state) : [];
-    return { drops: [...h.state.realm.drops], picked: r.picked, gains, bagFull: r.full.length > 0, banked: r.banked };
+    // WG12: a landmark the avatar stands at is found once (xp + its decor piece); the drops tick is the realm's steady poll.
+    const lm = h.inRealm ? discoverLandmarks(h.state, realmApi.grid(h), realmApi.body(h), now) : null;
+    if (lm && lm.found.length > 0) realmApi.commitRealm(h, lm.state);
+    // DC15: the lantern hunt (cosmetic): found by walking close; the view carries the spots so the client can draw the glimmers.
+    let lanterns: RealmDropsView['lanterns'];
+    if (h.inRealm && h.state.realm.gen === 2) {
+      const lt = discoverLanterns(h.state, realmApi.body(h));
+      if (lt.newly.length > 0) realmApi.commitRealm(h, lt.state);
+      const have = lanternsFound(h.state.realm);
+      lanterns = {
+        total: LANTERN_HUNT_COUNT,
+        found: have.length,
+        newly: lt.newly,
+        line: lt.newly.length > 0 ? lanternLine(have.length) : null,
+        spots: lanternSpots(2, h.state.realm.seed).map((p) => ({ i: p.i, x: p.x, y: p.y, z: p.z, found: have.includes(p.i) })),
+      };
+    }
+    const landmarks = lm?.found.map((d) => ({ id: d.id, name: d.name, line: d.line, gift: d.gift })) ?? [];
+    return { drops: [...h.state.realm.drops], picked: r.picked, gains, bagFull: r.full.length > 0, banked: r.banked, ...(landmarks.length > 0 ? { landmarks } : {}), ...(lanterns ? { lanterns } : {}) };
   },
 };

@@ -5,24 +5,27 @@
 // low dark rims round the floor (merged per chunk), nodes = low rocks / ore / crystals (caveNodes.ts), the LADDER instead of the portal,
 // a glint on the ladder rock while the hint is on, a warm pool of light at the avatar. Draws only: the rules are in shared/.
 import * as THREE from 'three';
-import { DIG_COLS, DIG_ROWS, digHitProgress, getMineBlock, getMineCave, glintingCells, runLadderHint, type DungeonRun, type MineBlockId } from '@pixel-hotel/shared';
+import { DIG_COLS, DIG_ROWS, digHitProgress, getMineBlock, getMineCave, glintingCells, type DungeonRun, type MineBlockId } from '@pixel-hotel/shared';
 import { crackTexture, lookFaces } from '../blocks/blockTextures.ts';
 import type { BlockLook } from '../blocks/blockLooks.ts';
 import { rampShade } from '../core/ramps.ts';
 import { hex, mat, pixelTexture } from '../kit.ts';
 import { buildLadder, buildPool, buildRimChunk, nodeGeometry, nodeMaterial, type LadderLook } from './caveNodes.ts';
 import { CUT_H, caveFloorCells, cutsView, isCaveRun, kindCounts, ladderOpen, nodeCells, nodeCounts, nodeLook, rimCells, rimChunkOf, seenCells, WALL_H } from './mineLayout.ts';
+import { ladderHintAfterGuardian, lodeGlowCells } from './mineGuardian.ts';
 import { caveLightLook, mineBlockLook } from './mineLooks.ts';
 
 /** Real point lights for the caves near the avatar (always in the scene, unused at 0: no shader recompiles). */
 const CAVE_LIGHTS = 3;
 const MAX_GLINTS = 32;
+const MAX_LODE_GLOW = 20;
 const MAX_HAZARDS = 64;
 
 const blockGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
 const crackGeo = new THREE.BoxGeometry(1.012, 1.012, 1.012).translate(0, 0.5, 0);
 // The dug floor sits a little LOWER than the rock's foot (RUN 3D-3 #4: open ground reads as a pit, the rock as raised blocks).
 const tileGeo = new THREE.BoxGeometry(1, 0.06, 1).translate(0, -0.06, 0);
+const lodeGeo = new THREE.PlaneGeometry(1.05, 1.05).rotateX(-Math.PI / 2);
 const glintGeo = new THREE.OctahedronGeometry(0.12, 0);
 const tellGeo = new THREE.PlaneGeometry(0.92, 0.92).rotateX(-Math.PI / 2);
 const rubbleGeo = new THREE.DodecahedronGeometry(0.22, 0);
@@ -118,6 +121,8 @@ export class MineMap3d {
   private readonly cracks: THREE.InstancedMesh[] = [];
   private readonly glints: THREE.InstancedMesh;
   private readonly tells: THREE.InstancedMesh;
+  /** GP3-8: a soft glow over each standing node of an ore lode (same colour as the ore). */
+  private readonly lodes: THREE.InstancedMesh;
   private readonly rubble: THREE.InstancedMesh;
   private readonly lights: THREE.PointLight[] = [];
   readonly portal = new THREE.Group();
@@ -162,7 +167,8 @@ export class MineMap3d {
     this.glints = instanced(glintGeo, mat('white', 3), MAX_GLINTS);
     this.tells = instanced(tellGeo, new THREE.MeshBasicMaterial({ color: hex('orange'), transparent: true, opacity: 0.55, depthWrite: false }), MAX_HAZARDS);
     this.rubble = instanced(rubbleGeo, mat('slate'), MAX_HAZARDS * 3);
-    this.group.add(this.glints, this.tells, this.rubble);
+    this.lodes = instanced(lodeGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending }), MAX_LODE_GLOW);
+    this.group.add(this.glints, this.tells, this.rubble, this.lodes);
     for (let i = 0; i < CAVE_LIGHTS; i++) {
       const l = new THREE.PointLight(0xffffff, 0, 8, 1.4);
       this.lights.push(l);
@@ -416,7 +422,7 @@ export class MineMap3d {
     // MINE CAVES: while the ladder hint is on, the ladder rock glints too (bigger, slower), until it breaks.
     let ladderGlint = -1;
     if (this.cave && run.dig?.ladder != null) {
-      const hint = runLadderHint(run);
+      const hint = ladderHintAfterGuardian(run);
       const lc = run.dig.ladder;
       if (hint?.showArrow && run.dig.kinds[lc] && this.seen.has(lc)) {
         ladderGlint = lc;
@@ -435,6 +441,18 @@ export class MineMap3d {
     this.q.identity();
     this.glints.count = glint.length;
     this.glints.instanceMatrix.needsUpdate = true;
+    // GP3-8: the lode veins glow softly in their ore colour (a slow pulse, only nodes still standing and seen).
+    const lode = this.cave ? lodeGlowCells(run, this.seen, MAX_LODE_GLOW) : [];
+    lode.forEach((cell, i) => {
+      this.v.set((cell % cols) + 0.5, nodeLook(cell).h * 1.02 + 0.03, Math.floor(cell / cols) + 0.5);
+      this.s.setScalar(0.9 + 0.1 * Math.sin(t * 2 + cell));
+      this.m.compose(this.v, this.q, this.s);
+      this.lodes.setMatrixAt(i, this.m);
+      this.lodes.setColorAt(i, this.tint.set(hex(mineBlockLook(run.dig!.kinds[cell] as MineBlockId).top)));
+    });
+    this.lodes.count = lode.length;
+    this.lodes.instanceMatrix.needsUpdate = true;
+    if (this.lodes.instanceColor) this.lodes.instanceColor.needsUpdate = true;
     // The cave-in tell: the tile flashes while it cracks.
     const cracking = (run.dig?.hazards ?? []).filter((h) => h.state === 'cracking').slice(0, MAX_HAZARDS);
     cracking.forEach((h, i) => {

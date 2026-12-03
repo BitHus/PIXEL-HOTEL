@@ -17,10 +17,13 @@ import {
   walletBySource,
   walletGemsPerHour,
   guestShareWithReserve,
+  harvestYield,
   type Stage,
 } from './balance.ts';
 import { hoursToLevel } from './balanceXp.ts';
 import { realmStartYield } from './balanceRealm.ts';
+import { SWEEP_HIT_FACTOR, type SweepTier } from './config/sweep.ts';
+import { sweepLength } from './sweep.ts';
 import { CLAW_PRIZES } from './claw.ts';
 import { commissionDayCap } from './commissions.ts';
 import {
@@ -55,10 +58,15 @@ import { catalogPrice, catalogTypes } from './economy.ts';
 import { getFurnitureType } from './furniture.ts';
 import { LEVEL_TOTAL_XP } from './levels.ts';
 import { CROP_TYPES } from './materials.ts';
+import { getBlockType } from './blockTypes.ts';
+import { harvestPlant } from './farm.ts';
 import { PACK_TYPES } from './packs.ts';
 import { seededRng } from './rng.ts';
 import { stylePrice, STYLE_TYPES } from './styles.ts';
-import type { Rank } from './types.ts';
+import type { Rank, SeedId } from './types.ts';
+import { applyCompanions, COMPANION_PAIRS, roomNeighbourKeys } from './farmCompanions.ts';
+import type { Plant } from './room.ts';
+import { seedGrowMs } from './seeds.ts';
 
 // ---------- The gate limits (test limits, not game numbers) ----------
 
@@ -188,15 +196,99 @@ export function cryptRound2Share(stage: Stage): number {
 // ---------- Realm drops ----------
 
 /** Realm terrain gems (0 in B1) and the item value of digging the start land per hour of punching. */
-export function realmDigRate(seed = 1): { gemsPerHour: number; itemValuePerHour: number; minutes: number } {
-  const y = realmStartYield(seed);
-  return { gemsPerHour: (y.gems * 60) / y.minutes, itemValuePerHour: (y.itemValue * 60) / y.minutes, minutes: y.minutes };
+export function realmDigRate(seed = 1, tier: SweepTier = 'hand', sweepOn = true): { gemsPerHour: number; itemValuePerHour: number; itemsPerHour: number; minutes: number } {
+  const y = realmStartYield(seed, undefined, undefined, tier, sweepOn);
+  const items = Object.values(y.items).reduce((a, n) => a + n, 0);
+  return { gemsPerHour: (y.gems * 60) / y.minutes, itemValuePerHour: (y.itemValue * 60) / y.minutes, itemsPerHour: (items * 60) / y.minutes, minutes: y.minutes };
+}
+
+/**
+ * GP3-5 TOOL SWEEPS: the most a tier can speed up digging = the taps it saves (a line of sweepLength blocks per swing, toolHardness hits per
+ * block). The gate: items per hour with the tool <= the hand rate x this; items per block never change (no faucet).
+ */
+export function sweepTapSaving(tier: SweepTier): number {
+  return sweepLength(tier) / SWEEP_HIT_FACTOR[tier];
 }
 
 /** The harvest gems a FULL realm plant cap of the fastest crop could pay per hour if every plant were punched the moment it ripened (a ceiling, play-limited in fact). */
 export function realmPlantCapHarvestGems(): { harvestsPerHour: number; gemsPerHour: number; punchesPerSecond: number } {
   const harvestsPerHour = REALM_PLANT_CAP * (3_600_000 / SEED_GROW_MS.common);
   return { harvestsPerHour, gemsPerHour: harvestsPerHour * gemsPerEvent('harvest', 'common'), punchesPerSecond: harvestsPerHour / 3600 };
+}
+
+/**
+ * W-B8 BASIC TERRAIN FARM: ONE basic terrain block seed on a full plant cap, every plant punched the moment it ripens and replanted at once
+ * (seeds are never short: basic seeds multiply). Harvests per hour = the lower of the cap rate (cap / grow time) and the PUNCH limit (one
+ * harvest punch + one replant tap per plant, each BLOCK_HIT_COOLDOWN_MS apart). Gems are the WORST case of the real harvest rule (rng 0 =
+ * every chance hits). Value = blocks x baseValue (blocks never sell: a measure only). `growMs` overrides the data grow time (to compare).
+ */
+export function basicFarmRate(blockId: string, cap: number = REALM_PLANT_CAP, growMs?: number): { growMs: number; harvestsPerHour: number; punchLimited: boolean; gemsPerHour: number; itemsPerHour: number; valuePerHour: number } {
+  const type = getBlockType(blockId);
+  const seed = type.seedId as SeedId;
+  const grow = growMs ?? seedGrowMs(seed);
+  const capRate = cap * (3_600_000 / grow);
+  const punchRate = 3_600_000 / (2 * BLOCK_HIT_COOLDOWN_MS);
+  const harvestsPerHour = Math.min(capRate, punchRate);
+  const worst = harvestPlant({ seed, plantedAt: 0, readyAt: 0 }, () => 0);
+  const itemsPerHour = harvestsPerHour * harvestYield(type.rank);
+  return { growMs: grow, harvestsPerHour, punchLimited: punchRate <= capRate, gemsPerHour: harvestsPerHour * worst.gems, itemsPerHour, valuePerHour: itemsPerHour * type.baseValue };
+}
+
+/** W-B8: the punch ceiling of a basic farm (no grow time, however short, gives more): harvests per hour x mean yield x baseValue. */
+export function basicFarmCeiling(blockId: string): number {
+  const type = getBlockType(blockId);
+  return (3_600_000 / (2 * BLOCK_HIT_COOLDOWN_MS)) * harvestYield(type.rank) * type.baseValue;
+}
+
+/**
+ * GP3-7 COMPANION ROWS: harvests of `seed` per `seed` cell-hour in a row of `cells` plants on the REAL rule (farmCompanions.ts applyCompanions), every plant
+ * punched the moment it ripens and replanted at once. `pattern` 'alone' = only `seed` (no partner anywhere: the plain rate); 'alternate' =
+ * seed / partner / seed ... (the best layout: every replant lands beside a partner). Value per harvest never changes (harvestPlant does not
+ * read the boost), so the harvest-rate ratio IS the value-per-hour ratio. balanceFaucets.test.ts holds it under COMPANION_VALUE_GAIN_MAX.
+ */
+export function companionRowRate(seed: SeedId, partner: SeedId, pattern: 'alone' | 'alternate', hours = 24, cells = 6): number {
+  const seedAt = (i: number): SeedId => (pattern === 'alternate' && i % 2 === 1 ? partner : seed);
+  const keyAt = (i: number): string => `${i},0`;
+  const neighbours = (i: number): string[] => roomNeighbourKeys(i, 0);
+  let plants: Record<string, Plant> = {};
+  const end = hours * 3_600_000;
+  for (let i = 0; i < cells; i++) {
+    plants[keyAt(i)] = { seed: seedAt(i), plantedAt: 0, readyAt: seedGrowMs(seedAt(i)) };
+    plants = applyCompanions(plants, keyAt(i), neighbours(i), 0);
+  }
+  let harvests = 0;
+  for (;;) {
+    let next = -1;
+    let at = Infinity;
+    for (let i = 0; i < cells; i++) {
+      const p = plants[keyAt(i)];
+      if (p && p.readyAt < at) {
+        at = p.readyAt;
+        next = i;
+      }
+    }
+    if (next < 0 || at > end) break;
+    const s = seedAt(next);
+    if (s === seed) harvests++;
+    plants = { ...plants, [keyAt(next)]: { seed: s, plantedAt: at, readyAt: at + seedGrowMs(s) } };
+    plants = applyCompanions(plants, keyAt(next), neighbours(next), at);
+  }
+  let seedCells = 0;
+  for (let i = 0; i < cells; i++) if (seedAt(i) === seed) seedCells++;
+  return harvests / seedCells / hours;
+}
+
+/** GP3-7: per companion pair the best-layout gain (alternate / alone harvests per cell-hour) of each of its two crops; the gate holds every gain <= COMPANION_VALUE_GAIN_MAX. */
+export function companionGains(): { a: SeedId; b: SeedId; gainA: number; gainB: number }[] {
+  return COMPANION_PAIRS.map(({ a, b }) => {
+    const hours = Math.max(24, (8 * Math.max(seedGrowMs(a), seedGrowMs(b))) / 3_600_000);
+    return {
+      a,
+      b,
+      gainA: companionRowRate(a, b, 'alternate', hours) / companionRowRate(a, b, 'alone', hours),
+      gainB: companionRowRate(b, a, 'alternate', hours) / companionRowRate(b, a, 'alone', hours),
+    };
+  });
 }
 
 /** Breaks per hour at the punch cooldown (one hit blocks), the most a player can punch. */

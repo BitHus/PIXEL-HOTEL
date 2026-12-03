@@ -16,6 +16,8 @@ export interface MugTower3dHooks {
   toast: Toast;
   /** The device storage for the best. Without it the best lasts for the session. */
   storage?: SaveStorage;
+  /** A new best was set: guests nearby cheer (cosmetic only, no reward). */
+  onBest?: () => void;
 }
 
 /** Board size in field units (width FIELD). */
@@ -100,6 +102,7 @@ export function setupMugTower3d(ui: HTMLElement, h: MugTower3dHooks) {
       best = rec.best;
       if (h.storage) savePrefs(h.storage, { ...loadPrefs(h.storage), mugTowerBest: best });
       chalk.textContent = bestLine(best);
+      h.onBest?.();
       audio3d.sfx('findUltra');
       audio3d.tune([[523, 110], [659, 110], [784, 110], [1047, 260]]);
       if (!reduced()) for (let i = 0; i < 28; i++) sparkles.push({ x: FIELD / 2, y: 40, vx: (Math.random() - 0.5) * 70, vy: -20 - Math.random() * 40, age: 0 });

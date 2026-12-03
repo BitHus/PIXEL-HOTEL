@@ -7,6 +7,7 @@
 //   bar), the gear upgrade tree on the right: Sword, Armor, Pickaxe, Axe and Fishing rod (steps 9c and 9f), each tier in a row, the
 //   current tier highlighted, the next one with its bars and a Forge button. On a phone the two
 //   parts stack.
+// - Dye tub (SH1 + SH4, 3 Dec): crops (and coal) -> one of eight dyes; 4 clear glass + 1 dye -> 4 stained glass blocks. Items go into the bag.
 
 import { rankName } from './rank.ts';
 import {
@@ -29,6 +30,11 @@ import {
   type Rank,
   type Recipe,
   RANK_NAMES,
+  maxCrafts,
+  makesItem,
+  makesStyle,
+  recipeQty,
+  maxSmelts,
 } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
 import { furnitureIconUrl, gearIconUrl, materialIconUrl, potionIconUrl } from './itemIcon.ts';
@@ -37,31 +43,43 @@ import { pixelIcon, type IconName } from './pixelIcons.ts';
 import { stylePreviewUrl } from '../render/styleArt.ts';
 import { moneyWords } from './moneyWord.ts';
 
-export type WorkshopTab = 'crafting' | 'carpentry' | 'blacksmith' | 'forge';
+export type WorkshopTab = 'crafting' | 'carpentry' | 'dye' | 'blacksmith' | 'forge';
 
 export interface WorkshopHooks {
-  craft(recipe: Recipe): void;
+  /** qty (GP3-2 Max): how many copies in one tap; absent = 1. */
+  craft(recipe: Recipe, qty?: number): void;
   buy(gear: GearType): void;
-  smelt(bar: BarId): void;
+  /** qty (GP3-2 Max): how many bars in one tap; absent = 1. */
+  smelt(bar: BarId, qty?: number): void;
   forge(piece: GearPiece): void;
 }
 
 export interface WorkshopPanel {
   readonly el: HTMLElement;
   refresh(player: Player): void;
+  /** Turns to a tab (CS3: The Square Anvil opens the Forge tab). */
+  setTab(t: WorkshopTab): void;
 }
 
-const SLOT_ICON: Record<GearSlot, IconName> = { weapon: 'sword', armor: 'armor', pickaxe: 'hammer', axe: 'axe', rod: 'rod', bucket: 'glass' };
-const SLOT_NAME: Record<GearSlot, string> = { weapon: 'Sword', armor: 'Armor', pickaxe: 'Pickaxe', axe: 'Axe', rod: 'Fishing rod', bucket: 'Bucket' };
+const SLOT_ICON: Record<GearSlot, IconName> = { weapon: 'sword', armor: 'armor', pickaxe: 'hammer', axe: 'axe', hoe: 'pickaxe', rod: 'rod', bucket: 'glass' };
+const SLOT_NAME: Record<GearSlot, string> = { weapon: 'Sword', armor: 'Armor', pickaxe: 'Pickaxe', axe: 'Axe', hoe: 'Hoe', rod: 'Fishing rod', bucket: 'Bucket' };
 /** What you have before the first tier of each slot. */
 const START_PIECE: Record<GearSlot, [string, string]> = {
   weapon: ['Starting sword', 'Hits for 4 to 6.'],
   armor: ['No armor', 'Every hit counts in full.'],
   pickaxe: ['Basic pickaxe', 'Mines copper and iron.'],
   axe: ['Basic axe', 'Each swing counts 1.'],
+  hoe: ['No hoe', 'One seed per tap.'],
   rod: ['Basic rod', 'The normal catch box and the base odds for rare fish.'],
   bucket: ['No bucket', 'Water stays where it is.'],
 };
+
+/** SH1: the sub line of an item recipe (a dye, or stained glass with how many one craft makes). */
+function itemSub(r: Recipe): string {
+  const n = recipeQty(r);
+  const block = getMaterialType(r.makes as MaterialId).group === 'block';
+  return block ? `See-through block, ${n} per craft` : n > 1 ? `Dye, ${n} per craft` : 'Dye for stained glass';
+}
 
 /** The sub line of a furniture recipe: what it is good for, in a few words. */
 export function furnitureSub(typeId: string): string {
@@ -77,7 +95,8 @@ export function furnitureSub(typeId: string): string {
 
 export function recipeName(r: Recipe): string {
   if (r.makesKind === 'furniture') return getFurnitureType(r.makes).name;
-  return findStyle(r.makesKind, r.makes)?.name ?? r.makes;
+  if (makesItem(r)) return getMaterialType(r.makes as MaterialId).name;
+  return makesStyle(r) ? (findStyle(r.makesKind, r.makes)?.name ?? r.makes) : r.makes;
 }
 
 export function gearEffect(g: GearType): string {
@@ -89,6 +108,7 @@ export function pieceEffect(g: GearPiece): string {
   if (g.slot === 'weapon') return `Hits for ${g.attackMin} to ${g.attackMax}.`;
   if (g.slot === 'armor') return `Every hit you take does ${g.damageReduction} less (at least ${g.minDamage}).`;
   if (g.slot === 'axe') return `Each swing counts ${g.hitsPerSwing}: trees fall faster.`;
+  if (g.slot === 'hoe') return 'Plant a row of 3 seeds with one tap on your land and the farm (one seed each); bare farm floor in the row is tilled for free.';
   if (g.slot === 'bucket') return 'Carries water on your land: fill it at any water, pour it into a closed hole to make a pond.';
   if (g.slot === 'rod') return `The catch box is ${g.boxBonus} wider and falls ${Math.round((1 - g.gravityScale) * 100)}% slower. Better odds for rare fish: ${rodOdds(g.rankMultiplier)}.`;
   return `Each swing counts ${g.hitsPerSwing}.${g.minesMithril ? ' Mines mithril.' : ''}`;
@@ -113,6 +133,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     [
       ['crafting', 'hammer', 'Crafting'],
       ['carpentry', 'chair', 'Carpentry'],
+      ['dye', 'pot', 'Dye tub'],
       ['blacksmith', 'potion', 'Blacksmith'],
       ['forge', 'workshop', 'Forge'],
     ] as const,
@@ -137,9 +158,9 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
 
   const recipeRow = (r: Recipe, p: Player): HTMLElement => {
     const row = el('div', 'catalog-row');
-    const icon = r.makesKind === 'furniture' ? img(furnitureIconUrl(r.makes)) : img(stylePreviewUrl(r.makesKind, r.makes));
+    const icon = r.makesKind === 'furniture' ? img(furnitureIconUrl(r.makes)) : makesStyle(r) ? img(stylePreviewUrl(r.makesKind, r.makes)) : img(materialIconUrl(r.makes as MaterialId));
     const info = el('div', 'catalog-info');
-    const kind = r.makesKind === 'furniture' ? furnitureSub(r.makes) : r.makesKind === 'floor' ? 'Floor, yours forever' : 'Wall, yours forever';
+    const kind = r.makesKind === 'furniture' ? furnitureSub(r.makes) : makesItem(r) ? itemSub(r) : r.makesKind === 'floor' ? 'Floor, yours forever' : 'Wall, yours forever';
     const needs = el('div', 'recipe-needs');
     let ok = true;
     for (const [id, n] of Object.entries(r.inputs) as [MaterialId, number][]) {
@@ -148,12 +169,17 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       const part = el('span', have < n ? 'need short' : 'need', `${getMaterialType(id).name} ${have}/${n}`);
       needs.append(part);
     }
-    info.append(r.makesKind === 'furniture' ? rankName('div', 'catalog-name', recipeName(r), r.makes) : el('div', 'catalog-name', recipeName(r)), el('div', 'catalog-sub', kind), needs);
-    const owned = r.makesKind !== 'furniture' && p.unlockedStyles.includes(styleKey(r.makesKind, r.makes));
+    info.append(makesStyle(r) ? el('div', 'catalog-name', recipeName(r)) : rankName('div', 'catalog-name', recipeName(r), r.makes), el('div', 'catalog-sub', kind), needs);
+    const owned = makesStyle(r) && p.unlockedStyles.includes(styleKey(r.makesKind, r.makes));
     const b = textButton(owned ? 'Owned' : 'Craft', () => hooks.craft(r));
     b.disabled = owned || !ok;
     row.classList.toggle('missing', !owned && !ok);
-    row.append(iconSlot(icon), info, b);
+    // GP3-2: Max makes every copy the bag allows in one tap (furniture only; a style is made once).
+    const most = maxCrafts(r, p.materials, owned);
+    const btns = el('div', 'make-btns');
+    btns.append(b);
+    if (!makesStyle(r) && most > 1) btns.append(textButton(`Max (${most})`, () => hooks.craft(r, most), 'make-max'));
+    row.append(iconSlot(icon), info, btns);
     return row;
   };
 
@@ -183,7 +209,11 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     info.append(el('div', 'catalog-name', bars > 0 ? `${getMaterialType(r.bar).name} (${bars})` : getMaterialType(r.bar).name), needs);
     const b = textButton('Smelt', () => hooks.smelt(r.bar));
     b.disabled = have < FORGE.orePerBar || p.wallet.gems < r.fee;
-    row.append(iconSlot(img(materialIconUrl(r.bar))), info, b);
+    const most = maxSmelts(p.materials, p.wallet.gems, bar);
+    const btns = el('div', 'make-btns');
+    btns.append(b);
+    if (most > 1) btns.append(textButton(`Max (${most})`, () => hooks.smelt(r.bar, most), 'make-max'));
+    row.append(iconSlot(img(materialIconUrl(r.bar))), info, btns);
     return row;
   };
 
@@ -239,6 +269,9 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     } else if (tab === 'carpentry') {
       list.append(el('div', 'panel-info', `Turn blocks into furniture. No ${moneyWords()} and no fee: just the blocks and a few materials. Pieces you cannot afford yet are greyed out.`));
       for (const r of recipesAt('carpentry')) list.append(recipeRow(r, p));
+    } else if (tab === 'dye') {
+      list.append(el('div', 'panel-info', 'Boil crops into dye, then tint clear glass with it: 4 glass and 1 dye make 4 stained glass blocks you can see through.'));
+      for (const r of recipesAt('dye')) list.append(recipeRow(r, p));
     } else if (tab === 'blacksmith') {
       list.append(el('div', 'panel-info', 'Potions go with you into the dungeon and the mine. Swords and armor are made at the Forge.'));
       for (const g of GEAR_TYPES) list.append(gearRow(g, p));
@@ -249,7 +282,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       for (const r of FORGE.smelting) smelting.append(smeltRow(r.bar, p));
       const upgrades = el('div', 'forge-upgrades');
       upgrades.append(el('h3', '', 'Gear'), el('div', 'panel-info', 'Each piece replaces the one before it. Gear is yours forever.'));
-      for (const slot of ['weapon', 'armor', 'pickaxe', 'axe', 'rod', 'bucket'] as const) upgrades.append(tree(slot, p));
+      for (const slot of ['weapon', 'armor', 'pickaxe', 'axe', 'hoe', 'rod', 'bucket'] as const) upgrades.append(tree(slot, p));
       grid.append(smelting, upgrades);
       list.append(grid);
     }
@@ -260,6 +293,11 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     refresh(p) {
       player = p;
       draw();
+    },
+    setTab(t) {
+      tab = t;
+      draw();
+      shell.body.scrollTop = 0;
     },
   };
 }

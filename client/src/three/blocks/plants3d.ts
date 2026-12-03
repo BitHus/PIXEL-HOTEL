@@ -2,9 +2,10 @@
 // stages, standing on its soil tile or on the top face of its block. Ripe plants bob and glint; a punch on an unripe plant shakes it;
 // a harvest pops. Stages move on by themselves with the clock (re-read every second). Draws only: rules are in shared/.
 import * as THREE from 'three';
-import { plantList, type PaletteName, type Room } from '@pixel-hotel/shared';
-import { ball, box, cyl, mat, matLook } from '../kit.ts';
+import { companionLinks, plantList, roomKeyNeighbours, type PaletteName, type Room } from '@pixel-hotel/shared';
+import { ball, box, cyl, hex, mat, matLook } from '../kit.ts';
 import { cellTop } from './blockLayout.ts';
+import { ripeTagSprite, ripeTagText, RIPE_TAG_Y } from './ripeTag.ts';
 import { plantLook, plantState, stageScale, type PlantForm, type PlantLook } from './plantLooks.ts';
 
 const RECHECK_MS = 1000;
@@ -154,6 +155,7 @@ interface PlantView {
 }
 
 const glintGeo = new THREE.OctahedronGeometry(0.06, 0);
+const linkMat = new THREE.LineBasicMaterial({ color: hex('lime'), transparent: true, opacity: 0.7 });
 
 export class PlantLayer3d {
   readonly group = new THREE.Group();
@@ -161,6 +163,8 @@ export class PlantLayer3d {
   private room: Room | null = null;
   private checkedAt = 0;
   private readonly pops: { mesh: THREE.Group; age: number }[] = [];
+  private links: THREE.LineSegments | null = null;
+  private linkSig = '';
 
   constructor(parent: THREE.Object3D) {
     parent.add(this.group);
@@ -194,6 +198,12 @@ export class PlantLayer3d {
         glint = new THREE.Mesh(glintGeo, mat('butter', 1.6));
         glint.position.set(0.2, 0.88, 0);
         root.add(glint);
+        const tag = ripeTagText(plant, now);
+        if (tag) {
+          const sp = ripeTagSprite(tag);
+          sp.position.set(0, RIPE_TAG_Y, 0);
+          root.add(sp);
+        }
       }
       this.views.set(cell, { root, key, ripe: s.ripe, shake: 0, glint, c, r });
       this.group.add(root);
@@ -203,6 +213,32 @@ export class PlantLayer3d {
       this.group.remove(v.root);
       this.views.delete(cell);
     }
+    this.setLinks(room);
+  }
+
+  /** GP3-7 companion rows: a thin line low between two partner plants side by side (shared farmCompanions.ts companionLinks). */
+  private setLinks(room: Room): void {
+    const links = companionLinks(room.plants, roomKeyNeighbours);
+    const sig = links.map((l) => l.join('|')).join(';');
+    if (sig === this.linkSig) return;
+    this.linkSig = sig;
+    if (this.links) {
+      this.group.remove(this.links);
+      this.links.geometry.dispose();
+      this.links = null;
+    }
+    if (links.length === 0) return;
+    const pts: number[] = [];
+    for (const [a, b] of links) {
+      for (const k of [a, b]) {
+        const [c, r] = k.split(',').map(Number) as [number, number];
+        pts.push(c + 0.5, cellTop(room, c, r) + 0.04, r + 0.5);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    this.links = new THREE.LineSegments(geo, linkMat);
+    this.group.add(this.links);
   }
 
   /** A punch on an unripe plant: it shakes. */

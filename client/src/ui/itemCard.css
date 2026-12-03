@@ -14,3 +14,4 @@
 .item-card .ic-more, .item-card .ic-none { font-size: 12px; opacity: 0.6; }
 .item-card .ic-actions { display: flex; justify-content: flex-end; gap: 6px; }
 .bag-info .bag-itemcard { margin-left: 6px; min-height: 32px; }
+.ic-lineage,.ic-first{color:var(--muted,#c9b99a)}

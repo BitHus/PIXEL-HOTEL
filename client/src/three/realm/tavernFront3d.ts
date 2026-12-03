@@ -9,7 +9,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { RealmGrid } from '@pixel-hotel/shared';
 import { rampHex } from '../core/ramps.ts';
 import { withCut, type CutUniforms } from './realmChunks.ts';
-import { footingHeight, windowOffsets, type FrontPlan } from './tavernFrontPlan.ts';
+import { applyRoofFade, easeRoof } from './roofFade3d.ts';
+import { footingHeight, roofOpacity, windowOffsets, type FrontPlan } from './tavernFrontPlan.ts';
 
 const STONE = rampHex('stone');
 const WOOD = rampHex('wood');
@@ -111,6 +112,8 @@ export function signTexture(name: string): THREE.CanvasTexture {
 
 export interface TavernFront {
   group: THREE.Group;
+  /** Every frame: the roof fades away while the avatar stands near the building (it would hide the avatar), and back when it leaves. */
+  update(feet: { x: number; z: number }, dtS: number): void;
   dispose(): void;
 }
 
@@ -120,6 +123,8 @@ export function createTavernFront(g: RealmGrid, plan: FrontPlan, name: string, c
   group.name = 'realm-tavern-front';
   const solid: Parts = [];
   const glow: Parts = [];
+  /** The roof, ridge, gables and chimney: their own mesh so the roof can fade away while you stand near the tavern (TESTER 3 DEC #2). */
+  const roof: Parts = [];
   const W = plan.plot.w;
   const D = plan.plot.d;
   const hw = W / 2;
@@ -151,17 +156,17 @@ export function createTavernFront(g: RealmGrid, plan: FrontPlan, name: string, c
   const rise = RIDGE - WALL_TOP;
   const run = Math.hypot(half, rise);
   const ang = Math.atan2(rise, half);
-  for (const s of [-1, 1]) slab(solid, W + 0.8, 0.2, run, 0, y0 + WALL_TOP + rise / 2 + 0.05, s * (half / 2), s * ang, s > 0 ? BRICK[1]! : BRICK[0]!);
-  box(solid, W + 0.9, 0.18, 0.28, 0, y0 + RIDGE + 0.08, 0, WOOD[1]!);
+  for (const s of [-1, 1]) slab(roof, W + 0.8, 0.2, run, 0, y0 + WALL_TOP + rise / 2 + 0.05, s * (half / 2), s * ang, s > 0 ? BRICK[1]! : BRICK[0]!);
+  box(roof, W + 0.9, 0.18, 0.28, 0, y0 + RIDGE + 0.08, 0, WOOD[1]!);
   for (const sx of [-1, 1]) {
     const t = triangle(hd - 0.2, y0 + WALL_TOP, y0 + RIDGE - 0.1, 0, WOOD[4]!);
     t.rotateY(Math.PI / 2);
     t.translate(sx * (hw - 0.22), 0, 0);
-    solid.push(t);
+    roof.push(t);
   }
   // Chimney: stone with a dark cap, back corner.
-  box(solid, 0.8, 2.6, 0.8, hw - 1.1, y0 + WALL_TOP + 0.6, -hd + 1.2, STONE[2]!);
-  box(solid, 1.0, 0.18, 1.0, hw - 1.1, y0 + WALL_TOP + 1.95, -hd + 1.2, STONE[0]!);
+  box(roof, 0.8, 2.6, 0.8, hw - 1.1, y0 + WALL_TOP + 0.6, -hd + 1.2, STONE[2]!);
+  box(roof, 1.0, 0.18, 1.0, hw - 1.1, y0 + WALL_TOP + 1.95, -hd + 1.2, STONE[0]!);
   // Door: timber frame, plank door, step slab.
   box(solid, 0.2, DOOR_H + 0.1, 0.22, dx - DOOR_W / 2 - 0.1, y0 + (DOOR_H + 0.1) / 2, fz + 0.04, WOOD[1]!);
   box(solid, 0.2, DOOR_H + 0.1, 0.22, dx + DOOR_W / 2 + 0.1, y0 + (DOOR_H + 0.1) / 2, fz + 0.04, WOOD[1]!);
@@ -191,11 +196,13 @@ export function createTavernFront(g: RealmGrid, plan: FrontPlan, name: string, c
 
   // Turn and move the building onto its plot (north side: the front faces -z).
   const place = new THREE.Matrix4().makeRotationY(plan.side === 'north' ? Math.PI : 0).setPosition(plan.plot.x0 + hw, 0, plan.plot.z0 + hd);
-  for (const p of [...solid, ...glow]) p.applyMatrix4(place);
+  for (const p of [...solid, ...glow, ...roof]) p.applyMatrix4(place);
 
   // The plot markers are gone: W6 the pond (pondWater3d.ts) and W7 the shaft house (shaftHouse3d.ts) stand on their plots.
 
   const sMesh = merged(solid, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }));
+  const roofMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
+  const rMesh = merged(roof, roofMat);
   const gMesh = merged(glow, new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }));
   const tex = signTexture(name);
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.1, 0.78), new THREE.MeshBasicMaterial({ map: tex }));
@@ -206,8 +213,15 @@ export function createTavernFront(g: RealmGrid, plan: FrontPlan, name: string, c
     sMesh.name = 'realm-tavern-front-solid';
     group.add(sMesh);
   }
+  if (rMesh) {
+    rMesh.castShadow = true;
+    rMesh.receiveShadow = true;
+    rMesh.name = 'realm-tavern-front-roof';
+    group.add(rMesh);
+  }
   if (gMesh) group.add(gMesh);
   group.add(sign);
+  let roofNow = 1;
 
   // The cut-away tube fades the front like the land.
   const mats = new Set<THREE.Material>();
@@ -215,9 +229,14 @@ export function createTavernFront(g: RealmGrid, plan: FrontPlan, name: string, c
     const m = (o as THREE.Mesh).material as THREE.Material | undefined;
     if (m) mats.add(m);
   });
-  for (const m of mats) withCut(m, cut);
+  for (const m of mats) withCut(m, cut, m === sMesh?.material); // ST3-2: snow on the roof and wall tops only (not the glow or the sign)
   return {
     group,
+    update(feet, dtS): void {
+      const goal = roofOpacity(plan.plot, feet, plan.side);
+      roofNow = easeRoof(roofNow, goal, dtS);
+      if (rMesh) applyRoofFade(rMesh, roofMat, roofNow);
+    },
     dispose(): void {
       group.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
       for (const m of mats) {

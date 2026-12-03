@@ -2,9 +2,10 @@
 // Coordinates in blocks: x, z on the ground, y up. Terrain is defined over the REALM_MAX x REALM_MAX footprint; the playable area is a
 // centred window of `size` columns (REALM_START_SIZE at the start).
 
-/** GEN 2 SWITCH (2 Dec, docs/PLAN-WORLD-GAMEPLAY.md 1.2): new realms use the gen 2 island once this is on. OFF until the client draws its
- * water, trees and gate and the owner has seen it on a phone; old realms always keep the generator they were made with (RealmTerrain.gen). */
-export const REALM_GEN2_ENABLED = false;
+/** GEN 2 SWITCH (2 Dec, docs/PLAN-WORLD-GAMEPLAY.md 1.2): NEW games (newPlayer, the SAVE 52 migration, a realm reset) get the gen 2 island.
+ * ON since 3 Dec (water, trees, pieces, claim/wilds, worldStartYield gate, headless budget green; NOTES REALM GEN 2 ON). Old realms always keep
+ * the generator they were made with (RealmTerrain.gen): nothing in a saved realm changes. Kill switch: set false (new games get gen 1 again). */
+export const REALM_GEN2_ENABLED = true;
 /** The terrain generator version NEW realms get (a saved realm keeps the generator it was made with). */
 export const REALM_GEN = REALM_GEN2_ENABLED ? 2 : 1;
 /** Height in blocks: y 0 bedrock, y 1..8 the dig zone (grass top at REALM_GROUND_Y), build up to y REALM_H - 1. */
@@ -25,8 +26,10 @@ export const REALM_HILL_MAX = 2;
 export const REALM_FLAT_RADIUS = 5;
 /** Deep lava pockets in the stone over the whole 64 x 64 footprint. */
 export const REALM_LAVA_POCKETS = 6;
-/** The one small surface lava pool sits this far (blocks) from the middle: inside the start window, away from the spawn. */
-export const REALM_POOL_DIST = { min: 6, max: 8 } as const;
+/** L6 (3 Dec): no lava (pool or pocket, edge included) within this many blocks (horizontal) of the middle (door / spawn) in gen 1. */
+export const REALM_LAVA_FREE_RADIUS = 12;
+/** The one small surface lava pool's centre sits this far (blocks) from the middle: its near edge stays past REALM_LAVA_FREE_RADIUS (L6, was 6..8). */
+export const REALM_POOL_DIST = { min: 14, max: 17 } as const;
 /** Its radius (blocks). */
 export const REALM_POOL_R = 1.6;
 /** The biggest drop one step may take (blocks). */
@@ -100,6 +103,9 @@ export const REALM_HOME_HILL_MAX = 2;
 export const REALM_PAD_BLEND = 5;
 /** PROPOSAL: no tree within this many columns of the tavern door. */
 export const REALM_TREE_DOOR_GAP = 6;
+/** OWNER L6 (3 Dec): no lava at any height within this many columns (Chebyshev) of the realm door. Gen 2 keeps its only lava (the far
+ * vent) 30+ columns away, so this holds by construction; gen2Land.test.ts guards it over many seeds. */
+export const REALM_GEN2_LAVA_FREE_R = 12;
 /** PROPOSAL: the generator's check pass retries with the next detail seed at most this many times. */
 export const REALM_GEN2_TRIES = 8;
 

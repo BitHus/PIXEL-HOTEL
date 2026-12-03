@@ -11,6 +11,7 @@ import data from '../data/regulars.json';
 import { REGULAR_EVERY, REGULAR_FAV_GEMS, REGULAR_TASTE_GEMS } from './config.ts';
 import type { GameState } from './gameState.ts';
 import { menuFamily } from './houseBonus.ts';
+import { ERRANDS } from './errands.ts';
 import { addSeen } from './seen.ts';
 import { nightActive } from './tavernNight.ts';
 import type { TavernState } from './tavern.ts';
@@ -34,7 +35,7 @@ export const REGULARS: readonly Regular[] = (data as { regulars: Regular[] }).re
 export type RegularWish = 'fav' | 'taste';
 
 export function regularOf(id: string | undefined): Regular | undefined {
-  return id ? REGULARS.find((r) => r.id === id) : undefined;
+  return id ? (REGULARS.find((r) => r.id === id) ?? ERRANDS.find((e) => e.regular.id === id)?.regular) : undefined;
 }
 
 /** The Player.seen key of a regular (count = visits). */
@@ -59,10 +60,10 @@ export function wishOffers<T extends { id: string }>(r: Regular, offers: readonl
  * The regular a guest who comes in alone is, or null. Deterministic (no rng): only every REGULAR_EVERY-th guest id, only regulars whose
  * favourite or a taste is on the menu now (offerIds) and who are not in the tavern already (present).
  */
-export function pickRegular(guestId: number, offerIds: readonly string[], present: readonly string[]): Regular | null {
+export function pickRegular(guestId: number, offerIds: readonly string[], present: readonly string[], extra: readonly Regular[] = []): Regular | null {
   const n = Math.abs(guestId);
   if (REGULAR_EVERY <= 0 || n % REGULAR_EVERY !== 0) return null;
-  const can = REGULARS.filter((r) => !present.includes(r.id) && offerIds.some((id) => regularWish(r, id) !== null));
+  const can = [...REGULARS, ...extra].filter((r) => !present.includes(r.id) && offerIds.some((id) => regularWish(r, id) !== null));
   return can.length > 0 ? can[Math.floor(n / REGULAR_EVERY) % can.length]! : null;
 }
 

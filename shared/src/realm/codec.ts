@@ -2,7 +2,7 @@
 // ("cx,cz" -> a short run-length string); an untouched chunk has no entry. Format, one token per run, in the order
 // (y * CHUNK + lz) * CHUNK + lx: "." = same as the base, a letter A-Z a-z = palette index 0..51, "_" + 2 base-36 digits = index 52+;
 // a decimal count follows when the run is 2 or longer. Example ".120B5A" = 120 base cells, 5 x index 1, 1 x index 0.
-import { REALM_CHUNK, REALM_GEN, REALM_H, REALM_MAX, REALM_START_SIZE } from '../config/realm.ts';
+import { REALM_CHUNK, REALM_H, REALM_MAX, REALM_START_SIZE } from '../config/realm.ts';
 import { basePaletteOf, footprintOf, getCell, newGrid, R_AIR, R_WATER, setCell, type RealmGrid } from './grid.ts';
 import { pondBaseChunk } from './pond.ts';
 
@@ -32,8 +32,9 @@ export function chunksOf(gen: number): { nx: number; nz: number } {
 /** A new realm's window of a generator: gen 1 REALM_START_SIZE, gen 2 the whole island (the claim rules come later). */
 export const startSizeOf = (gen: number): number => (gen === 2 ? Math.min(footprintOf(2).w, footprintOf(2).d) : REALM_START_SIZE);
 
-/** A fresh realm terrain: the generator new realms use (REALM_GEN) unless one is given, an empty diff. */
-export function newRealmTerrain(seed: number, size?: number, gen: number = REALM_GEN): RealmTerrain {
+/** A fresh realm terrain: gen 1 (the frozen generator) unless one is given, an empty diff. NEW GAMES pass REALM_GEN (newPlayer.ts, the
+ * SAVE 52 migration, a reset in saveRepair), so the switch only reaches realms made from then on. */
+export function newRealmTerrain(seed: number, size?: number, gen = 1): RealmTerrain {
   return { gen, seed: seed >>> 0, size: size ?? startSizeOf(gen), palette: [...basePaletteOf(gen)], chunks: {} };
 }
 

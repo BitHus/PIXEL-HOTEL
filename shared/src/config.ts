@@ -19,6 +19,7 @@ export * from './config/drops.ts';
 export * from './config/guideV2.ts';
 export * from './config/tavernDeep.ts';
 export * from './config/realm.ts';
+export * from './config/realmForage.ts';
 export * from './config/realmTrees.ts';
 export * from './config/realmWater.ts';
 export * from './config/claw.ts';
@@ -27,6 +28,9 @@ export * from './config/trade.ts';
 export * from './config/away.ts';
 export * from './config/startBar.ts';
 export * from './config/riddle.ts';
+export * from './config/toys.ts';
+export * from './config/events.ts';
+export * from './config/sweep.ts';
 
 
 // ---------- The tavern (step 9t) ----------
@@ -207,4 +211,6 @@ export const DOOR_TAP_SIDE_CELLS = 1;
 /** After a door trip the avatar stands this many cells in front of the arrival spot (never inside the arch or the wall); the nearest free cell if blocked. */
 export const DOOR_ARRIVE_CELLS = 1;
 export * from './config/hotel.ts';
+export * from './config/square.ts';
 export * from './config/visitors.ts';
+export * from './config/nameplates.ts';

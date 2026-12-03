@@ -1,0 +1,238 @@
+// CS1 THE STALL PANEL (docs/PLAN-CASTLE-SQUARE.md 1.3): one Lantern Dark side panel (panelShell, one panel at a time) for whichever stall
+// you talked to: the sign as the title, the seller's portrait, name and line, the purse, the FRONT TABLE (the first goods) and EVERYTHING
+// (the full list, with a name search); CS2: the front table rotates weekly and names next week's. Every card buys through the catalog's own buy flow (confirm first, then one GameAPI call: the same
+// prices and ledger reasons). Cards are the catalog's shop-card look; 44 px targets. No rules here.
+// CS3 (RESEARCH-NEXT-BUILDS-3DEC Q4): a stall with FIXED rows shows "Always here" + ONE "This week" row (next week named) + "Also here" (the
+// rest, so everything stays for sale); every kind buys through its catalog flow (blocks, styles, hats, the potion); The Square Anvil opens the
+// Forge tab of the Workshop and names the crypt key; The Parcel Counter shows the catalog's pack cards WITH the odds before buying.
+// The soft day cap (stallCap.ts) shows a number only from SQUARE_CAP_SHOW_AT down; at 0 the card says "Back tomorrow".
+import { DUNGEON_KEY_COST, PACK_TYPES, SQUARE_CAP_SHOW_AT, type PackType, type StallId, type StallRow, type StallView, type StyleKind } from '@pixel-hotel/shared';
+import { stylePreviewUrl } from '../../render/styleArt.ts';
+import { el, textButton } from '../../ui/dom.ts';
+import { clothingIconUrl, furnitureIconUrl, materialIconUrl, potionIconUrl } from '../../ui/itemIcon.ts';
+import { moneyWords } from '../../ui/moneyWord.ts';
+import { drawPacks } from '../../ui/packsView.ts';
+import { gemImg, panelShell, priceTag } from '../../ui/panelShell.ts';
+import type { Panels } from '../../ui/panels.ts';
+import { rankName, setRank } from '../../ui/rank.ts';
+import { thumbOfLook } from '../charMaker/thumbs3d.ts';
+import { roleLook } from '../people/roles3d.ts';
+import './stallPanel3d.css';
+
+/** The buys a stall row can use (the catalog's own flows: confirm, then one GameAPI call). */
+export interface StallBuys {
+  buyItem(typeId: string): Promise<void>;
+  buySeeds(seed: string): Promise<void>;
+  /** CS3: the mason, the weaver, the smith's shelf, the parcel counter and the smith's Forge door. */
+  buyBlock(id: string): Promise<void>;
+  buyStyle(kind: StyleKind, id: string): Promise<void>;
+  buyHat(id: string): Promise<void>;
+  buyPotion(id: string): Promise<void>;
+  openPack(pack: PackType): Promise<void>;
+  openForge(): void;
+}
+
+export interface StallPanelHooks {
+  ui: HTMLElement;
+  panels: Panels;
+  buys: StallBuys;
+  /** The stall as the GameAPI sees it now (getSquare). */
+  stall(id: StallId): Promise<StallView | null>;
+  gems(): number;
+  /** CS3: hats and clothes you have (the pack cards tick owned pieces). */
+  wardrobe?(): Promise<{ unlocked: readonly string[]; spares: Readonly<Record<string, number>> }>;
+}
+
+export interface StallPanel {
+  open(id: StallId): Promise<void>;
+  readonly el: HTMLElement;
+}
+
+function iconOf(r: StallRow): string {
+  switch (r.kind) {
+    case 'furniture':
+      return furnitureIconUrl(r.id);
+    case 'hats':
+      return clothingIconUrl(r.id);
+    case 'gear':
+      return potionIconUrl(r.id as never);
+    case 'styles': {
+      const [kind, id] = r.id.split(':') as [StyleKind, string];
+      return stylePreviewUrl(kind, id);
+    }
+    default:
+      return materialIconUrl(r.id as never);
+  }
+}
+
+/** What the note under a stall says (where the thing goes). */
+const NOTE: Record<StallId, string> = {
+  seed_barrow: 'Plant seeds in soil and punch them when grown.',
+  plank_peg: 'Goes into your bag. Place it from Build mode at home.',
+  hoop_stave: 'Goes into your bag. Bar pieces, taps and the kitchen work anywhere in your tavern.',
+  chip_chisel: 'Blocks go into your bag. A floor or wall is yours forever: put it on a room from the Room panel at home.',
+  loose_thread: 'A hat is yours forever. Wear it from the Avatar panel.',
+  square_anvil: 'Potions go with you into the dungeon and the mine.',
+  odd_shelf: 'Goes into your bag.',
+  parcel_counter: 'Every parcel shows what it may hold and the odds before you buy. Paid only with coins earned in play.',
+};
+
+export function createStallPanel(h: StallPanelHooks): StallPanel {
+  const shell = panelShell(h.ui, 'stall-panel', 'Stall');
+  let current: StallId | null = null;
+  let query = '';
+
+  function card(r: StallRow, gems: number): HTMLElement {
+    const done = r.dayLeft === 0;
+    const short = !r.have && !done && gems < r.price;
+    const c = el('button', `shop-card${r.have ? ' owned' : short || done ? ' poor' : ''}`);
+    c.type = 'button';
+    setRank(c, r.id, r.rank);
+    const icon = el('img', 'shop-card-icon');
+    icon.src = iconOf(r);
+    icon.alt = '';
+    icon.draggable = false;
+    c.append(icon, rankName('span', 'shop-card-name', r.name, r.id), r.have ? el('span', 'shop-card-owned', 'Owned') : priceTag(r.price, gems));
+    if (short) c.appendChild(el('span', 'shop-card-short', `Need ${r.price - gems} more`));
+    if (r.owned > 0 && !r.have) c.appendChild(el('span', 'shop-card-own', `Own ${r.owned}`));
+    if (r.dayLeft !== null && r.dayLeft > 0 && r.dayLeft <= SQUARE_CAP_SHOW_AT) c.appendChild(el('span', 'shop-card-short stall-left', `${r.dayLeft} more today`));
+    if (!r.have) c.appendChild(el('span', 'shop-card-buy', done ? 'Back tomorrow' : short ? 'Too dear' : 'Buy'));
+    c.setAttribute('aria-label', r.have ? `${r.name}, owned` : done ? `${r.name}, back tomorrow` : `${r.name}, ${r.price} ${moneyWords()}`);
+    c.disabled = r.have || done;
+    c.addEventListener('click', () => void buy(r));
+    return c;
+  }
+
+  async function buy(r: StallRow): Promise<void> {
+    if (r.kind === 'seeds') await h.buys.buySeeds(r.id);
+    else if (r.kind === 'furniture') await h.buys.buyItem(r.id);
+    else if (r.kind === 'blocks') await h.buys.buyBlock(r.id);
+    else if (r.kind === 'hats') await h.buys.buyHat(r.id);
+    else if (r.kind === 'gear') await h.buys.buyPotion(r.id);
+    else if (r.kind === 'styles') {
+      const [kind, id] = r.id.split(':') as [StyleKind, string];
+      await h.buys.buyStyle(kind, id);
+    } else if (r.kind === 'packs') {
+      const p = PACK_TYPES.find((x) => x.id === r.id);
+      if (p) await h.buys.openPack(p);
+    }
+    // The panel may have been closed by the buy flow (first piece -> placing); else redraw the prices and counts.
+    if (current && h.panels.open === 'stall') await draw();
+  }
+
+  const grid = (rows: readonly StallRow[], gems: number, cls = ''): HTMLElement => {
+    const g = el('div', `card-grid ${cls}`.trim());
+    for (const r of rows) g.appendChild(card(r, gems));
+    return g;
+  };
+
+  /** The searchable list (Everything, or Also here at a fixed-row stall). */
+  function searchList(v: StallView, rows: readonly StallRow[], gems: number, title: string): HTMLElement[] {
+    const all = el('div', 'card-grid stall-all');
+    const empty = el('p', 'stall-empty', 'Nothing here by that name.');
+    const fill = (): void => {
+      const q = query.trim().toLowerCase();
+      const shown = rows.filter((r) => q === '' || r.name.toLowerCase().includes(q));
+      all.replaceChildren(...shown.map((r) => card(r, gems)));
+      empty.hidden = shown.length > 0;
+    };
+    const out: HTMLElement[] = [el('h3', 'stall-sub', `${title} (${rows.length})`)];
+    // A short list needs no search.
+    if (rows.length > 12) {
+      const search = el('input', 'stall-search') as HTMLInputElement;
+      search.type = 'search';
+      search.placeholder = 'Search this stall';
+      search.setAttribute('aria-label', `Search ${v.sign}`);
+      search.autocomplete = 'off';
+      search.value = query;
+      search.addEventListener('keydown', (e) => e.stopPropagation());
+      search.addEventListener('input', () => {
+        query = search.value;
+        fill();
+      });
+      out.push(search);
+    }
+    fill();
+    out.push(all, empty);
+    return out;
+  }
+
+  /** CS2: the weekly front table + Everything (the seed barrow and the carpenter). */
+  function frontTableBody(v: StallView, gems: number): HTMLElement[] {
+    // A short list (the seed barrow) is all front table: then only Everything shows (no list twice).
+    // CS2 (owner CQ3): the front table is a weekly spotlight, the same for everyone; next week's is named so nothing is a surprise.
+    const nextNames = v.next.filter((r) => !v.front.some((f) => f.id === r.id)).map((r) => r.name);
+    const nextLine = nextNames.length > 0 ? [el('p', 'stall-next', `Next week on the front table: ${nextNames.join(', ')}.`)] : [];
+    const spotlight = v.rows.length > v.front.length ? [el('h3', 'stall-sub', 'On the front table this week'), grid(v.front, gems, 'stall-front'), ...nextLine] : [];
+    return [...spotlight, ...searchList(v, v.rows, gems, 'Everything')];
+  }
+
+  /** CS3 (Q4): Always here (the fixed rows) + This week (one row, next week named) + Also here (the rest: everything stays for sale). */
+  async function fixedBody(v: StallView, gems: number): Promise<HTMLElement[]> {
+    const out: HTMLElement[] = [];
+    if (v.opens === 'forge') {
+      const forge = textButton('Open the forge', () => h.buys.openForge(), 'primary stall-forge');
+      out.push(forge, el('p', 'stall-next', 'Smelt ore into bars and make weapons, armor and tools: the same forge, the same fees.'));
+    }
+    if (v.opens === 'packs') {
+      // The catalog's own pack cards: every possible thing and the rank odds in percent, before buying (CLAUDE.md 13).
+      const box = el('div', 'stall-packs');
+      const w = (await h.wardrobe?.()) ?? { unlocked: [], spares: {} };
+      drawPacks(box, { gems, unlocked: w.unlocked, spares: w.spares }, { open: (p) => void h.buys.openPack(p).then(() => (current === v.id && h.panels.open === 'stall' ? draw() : undefined)) });
+      out.push(el('h3', 'stall-sub', 'Parcels'), box);
+      return out;
+    }
+    out.push(el('h3', 'stall-sub', v.opens === 'forge' ? 'Run supplies' : 'Always here'), grid(v.fixed, gems, 'stall-fixed'));
+    if (v.opens === 'forge') out.push(el('p', 'stall-next', `The crypt key costs ${DUNGEON_KEY_COST} ${moneyWords()}, paid at the crypt door (free when you have less).`));
+    if (v.weekly) {
+      out.push(el('h3', 'stall-sub', 'This week'), grid([v.weekly], gems, 'stall-weekly'));
+      if (v.nextWeekly && v.nextWeekly.id !== v.weekly.id) out.push(el('p', 'stall-next', `Next week: ${v.nextWeekly.name}.`));
+    }
+    const shown = new Set([...v.fixed.map((r) => r.id), v.weekly?.id]);
+    const rest = v.rows.filter((r) => !shown.has(r.id));
+    if (rest.length > 0) out.push(...searchList(v, rest, gems, 'Also here'));
+    return out;
+  }
+
+  async function draw(): Promise<void> {
+    if (!current) return;
+    const v = await h.stall(current);
+    if (!v) return;
+    const gems = h.gems();
+    shell.title.textContent = v.sign;
+    const head = el('div', 'stall-head');
+    const portrait = el('img', 'stall-portrait');
+    portrait.alt = '';
+    portrait.draggable = false;
+    try {
+      portrait.src = thumbOfLook(roleLook(v.seller.role), 'head');
+    } catch {
+      portrait.hidden = true;
+    }
+    const who = el('div', 'stall-who');
+    who.append(el('span', 'stall-seller', v.seller.name), el('q', 'stall-line', v.seller.line));
+    head.append(portrait, who);
+    const purse = el('div', 'purse-strip');
+    purse.append(el('span', 'purse-label', 'Your purse'), gemImg(), el('span', 'purse-amount', String(gems)));
+    const body = v.fixed.length > 0 || v.opens !== null ? await fixedBody(v, gems) : frontTableBody(v, gems);
+    if (current !== v.id) return;
+    const note = el('p', 'panel-info stall-note', `${NOTE[v.id]} Prices are the same for everyone.`);
+    shell.body.replaceChildren(head, purse, ...body, note);
+  }
+
+  h.panels.add('stall', shell.el, undefined, () => {
+    current = null;
+    query = '';
+  });
+
+  return {
+    el: shell.el,
+    async open(id) {
+      current = id;
+      query = '';
+      shell.body.replaceChildren();
+      h.panels.show('stall');
+      await draw();
+    },
+  };
+}

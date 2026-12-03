@@ -50,3 +50,19 @@ describe('spliceDialogText (SG5, no spoilers)', () => {
     expect(spliceGrowText(1000)).toBe('about 1 min');
   });
 });
+
+describe('splice clue ladder (GP3-4)', () => {
+  it('a new mix gives no clue until one of its seeds is in a found pair; then it says the category, never the seed', () => {
+    const ids = allSeedIds().slice(0, 30);
+    let seen = 0;
+    for (const a of ids) for (const b of ids) {
+      const fresh = splicePreview(plant(a), b, [], 0);
+      if (fresh.status !== 'new') continue;
+      expect(fresh.clue).toBeUndefined();
+      expect(spliceDialogText(fresh).clueText).toBeNull();
+      const tried = splicePreview(plant(a), b, [pairKey(a, 'zz_other')], 0);
+      if (tried.clue) { seen++; expect(spliceDialogText(tried).clueText).toMatch(/^This grows /); expect(tried.result).toBeUndefined(); }
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+});

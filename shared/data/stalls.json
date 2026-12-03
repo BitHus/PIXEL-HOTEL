@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "note": "CASTLE SQUARE stalls (docs/PLAN-CASTLE-SQUARE.md 1.2, 2.1, 5.1). cell = the stall's TOP-LEFT cell (3 x 2 cells: the seller's row, then the counter row; customers stand in the row below). sells: what the stall sells, by kind; furniture by explicit ids first, then by category (the carpenter takes every catalog piece no other stall names). Prices are NEVER here: they are the catalog's own (catalogPrice, seedPrice, blockPrice, stylePrice, hatCatalogPrice, gear). Nothing about amounts on hand, limits, timers or price cuts (plan 1.4). slice = the CS slice that opens the stall; later ones stand covered. fixed (CS3, RESEARCH-NEXT-BUILDS-3DEC Q4): the stall's fixed rows (at most 8, always there); its other goods rotate as ONE weekly row (same for everyone); a stall without fixed keeps the CS2 weekly front table. Names are working names (the owner may rename; ids never change).",
+  "stalls": [
+    {
+      "id": "seed_barrow", "sign": "The Seed Barrow", "awning": "green", "slice": 1,
+      "seller": { "name": "Wenna", "role": "greengrocer", "line": "Turnips never let a brewer down." },
+      "cell": { "c": 1, "r": 1 },
+      "sells": [{ "kind": "seeds" }]
+    },
+    {
+      "id": "plank_peg", "sign": "Plank & Peg", "awning": "crimson", "slice": 1,
+      "seller": { "name": "Odo", "role": "carpenter", "line": "Sit on it before you buy it. Go on." },
+      "cell": { "c": 5, "r": 1 },
+      "sells": [{ "kind": "furniture", "categories": ["home_furniture", "suite_furniture", "farm_furniture", "shop_furniture"] }]
+    },
+    {
+      "id": "hoop_stave", "sign": "Hoop & Stave", "awning": "orange", "slice": 3,
+      "seller": { "name": "Marthe", "role": "cooper", "line": "A tap that runs dry is a guest that walks." },
+      "cell": { "c": 14, "r": 1 },
+      "sells": [{ "kind": "furniture", "ids": ["bar", "register", "tap_stand", "brewing_barrel", "keg_rack", "stove", "prep_table", "pantry", "sink", "serving_hatch", "waiting_bench"] }],
+      "fixed": ["bar", "tap_stand", "brewing_barrel", "stove", "register", "prep_table", "keg_rack", "waiting_bench"]
+    },
+    {
+      "id": "chip_chisel", "sign": "Chip & Chisel", "awning": "slate", "slice": 3,
+      "seller": { "name": "Dunn", "role": "mason", "line": "Stone lasts. Paint only looks like it does." },
+      "cell": { "c": 18, "r": 1 },
+      "sells": [{ "kind": "blocks" }, { "kind": "styles" }],
+      "fixed": ["planks", "stone", "dirt", "glass", "plank_stairs", "oak_stairs", "floor:wood_planks", "wall:plaster"]
+    },
+    {
+      "id": "loose_thread", "sign": "The Loose Thread", "awning": "plum", "slice": 3,
+      "seller": { "name": "Sela", "role": "weaver", "line": "A hat says who you are before you do." },
+      "cell": { "c": 1, "r": 8 },
+      "sells": [{ "kind": "hats" }],
+      "fixed": ["straw_hat", "wool_cap", "cook_cap", "hood_coif", "feather_cap"]
+    },
+    {
+      "id": "square_anvil", "sign": "The Square Anvil", "awning": "navy", "slice": 3,
+      "seller": { "name": "Bram", "role": "smith", "line": "Bring me three ore and a little patience." },
+      "cell": { "c": 5, "r": 8 },
+      "sells": [{ "kind": "gear" }],
+      "fixed": ["health_potion"],
+      "opens": "forge"
+    },
+    {
+      "id": "odd_shelf", "sign": "The Odd Shelf", "awning": "teal", "slice": 5,
+      "seller": { "name": "Pim", "role": "curio", "line": "No idea what it is. Lovely, though." },
+      "cell": { "c": 14, "r": 8 },
+      "sells": [{ "kind": "furniture", "ids": ["claw_cabinet"] }]
+    },
+    {
+      "id": "parcel_counter", "sign": "The Parcel Counter", "awning": "gold", "slice": 3,
+      "seller": { "name": "Tilly", "role": "parcels", "line": "It's all written on the card. Read it first, love." },
+      "cell": { "c": 18, "r": 8 },
+      "sells": [{ "kind": "packs" }],
+      "fixed": ["basic_seeds", "random_blocks", "common_clothes", "rare_clothes"],
+      "opens": "packs"
+    }
+  ],
+  "square": {
+    "note": "The square room: 22 x 14 cells, the castle wall above row 0, the south arch (the door) at the bottom centre, the Grand Hotel front door (hotelDoor, CS2) on the back wall above cols 10-11. SH14 dressing (flower beds with low fences, lamp posts) are blocking local pieces so walkers go round them. Items: col,row = TOP-LEFT cell. Local types (no catalog, no Book, no appeal) live in types.",
+    "door": 11,
+    "hotelDoor": { "col": 10, "w": 2 },
+    "floorStyle": "stone_tiles",
+    "wallStyle": "plaster",
+    "arrival": { "col": 11, "row": 11 },
+    "items": [
+      { "typeId": "square_well", "col": 10, "row": 5, "facing": "down" },
+      { "typeId": "square_board", "col": 12, "row": 1, "facing": "down" },
+      { "typeId": "bench", "col": 6, "row": 5, "facing": "down" },
+      { "typeId": "bench", "col": 14, "row": 5, "facing": "down" },
+      { "typeId": "square_bed", "col": 1, "row": 5, "facing": "down" },
+      { "typeId": "square_bed", "col": 18, "row": 5, "facing": "down" },
+      { "typeId": "square_bed_long", "col": 2, "row": 12, "facing": "down" },
+      { "typeId": "square_bed_long", "col": 14, "row": 12, "facing": "down" },
+      { "typeId": "square_lamp", "col": 4, "row": 4, "facing": "down" },
+      { "typeId": "square_lamp", "col": 17, "row": 4, "facing": "down" },
+      { "typeId": "square_lamp", "col": 4, "row": 11, "facing": "down" },
+      { "typeId": "square_lamp", "col": 17, "row": 11, "facing": "down" }
+    ],
+    "types": [
+      { "id": "square_stall", "name": "Market stall", "icon": { "shape": "table", "colors": ["oak", "crimson"] }, "category": "square", "theme": "tavern", "placeIn": "hotel", "appeal": 0, "w": 96, "d": 64, "height": 80, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false },
+      { "id": "square_well", "name": "Well", "icon": { "shape": "orb", "colors": ["silver", "sky"] }, "category": "square", "theme": "tavern", "placeIn": "hotel", "appeal": 0, "w": 64, "d": 64, "height": 60, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false },
+      { "id": "square_board", "name": "Notice board", "icon": { "shape": "sign", "colors": ["oak", "sand"] }, "category": "square", "theme": "tavern", "placeIn": "hotel", "appeal": 0, "w": 64, "d": 32, "height": 60, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false },
+      { "id": "square_bed", "name": "Flower bed", "icon": { "shape": "plant", "colors": ["green", "red"] }, "category": "square", "theme": "tavern", "placeIn": "hotel", "appeal": 0, "w": 96, "d": 64, "height": 24, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false },
+      { "id": "square_bed_long", "name": "Flower bed", "icon": { "shape": "plant", "colors": ["green", "butter"] }, "category": "square", "theme": "tavern", "placeIn": "hotel", "appeal": 0, "w": 192, "d": 32, "height": 24, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false },
+      { "id": "square_lamp", "name": "Lamp post", "icon": { "shape": "lamp", "colors": ["night", "gold"] }, "category": "square", "theme": "tavern", "placeIn": "hotel", "appeal": 0, "w": 32, "d": 32, "height": 96, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false }
+    ]
+  }
+}

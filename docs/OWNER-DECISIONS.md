@@ -134,3 +134,26 @@ Nog open van eerder: 31-48 (deel G en H; 31, 37, 38 zijn intussen gebouwd zoals 
 
 ## L2 (2 Dec, owner): "what you said is all correct"
 Accepted the manager's opinion: no big walkable map; small hub first (tavern front W2, Travel map H1, Grand Hotel lobby offline with Townsfolk H2-H3), live lobby only after the server owns items + testers; measure phone performance before bigger steps. The detailed OV1-OV9 / O1-O7 questions keep their recommended answers (YES) unless the owner says otherwise.
+
+## L3 (3 Dec, owner): CASTLE SQUARE MARKET
+"Uiteindelijk is het beter om alleen een shop voor bepaalde dingen te hebben, en een npc die zaden verkoopt in een marktje. We moeten uiteindelijk een kasteelplein hebben waar allemaal kraampjes staan, zoals Pixel Worlds en Travellers Rest dat doen."
+Addition (same day): the shop in the menu then holds only packs (or a few other special things); everything else is sold at the stalls.
+Decision: the hub becomes a CASTLE SQUARE with market STALLS run by NPC sellers (seeds, furniture, cloth, tools ...) instead of one big catalog for everything; a shop only for some things. Patterns only (Pixel Worlds shops/NPC stalls, Travellers Rest market), original names and art. Plan: docs/PLAN-CASTLE-SQUARE.md (designer); it fits PLAN-OVERWORLD's small hub (the square is the hub, the Grand Hotel stands on it).
+Added 3 Dec (owner): "Dan is de shop minder vol. Bijvoorbeeld alleen packs of andere dingen." Decision: the in-menu Shop keeps only packs (+ a Find-it search, later the gold rows); everything else is bought at the stalls. Open questions CQ1-CQ5 (advice yes / yes / yes / later / yes): PLAN-CASTLE-SQUARE 6.
+
+## L4 (3 Dec, owner): LIMITED EVENT ITEMS, TRADEABLE
+Quote: "Er mogen wel limited events zijn die je kan ruilen. Zo is het juist leuk om te verzamelen."
+Decision: events MAY have LIMITED pieces (only during that event, not repeated) and they are TRADEABLE between players (once the server owns items, like all items, 30 Nov). This replaces the research advice "missed is never lost / Back Room / untradeable event pieces" (RESEARCH-EVENTS-3DEC.md rule 2, EV3-11): the Back Room then only offers the NON-limited part of an old event.
+Boundary that stays (CLAUDE.md 13, unchanged): limited pieces are EARNED IN PLAY (event quests, crafting, drops); never a limited pack, sale or gem/money offer, no countdown that pushes buying. Until trading is live, limited pieces simply stay in the bag. Each limited piece shows its event and year (e.g. "Midwinter Lights 2026") in the Book.
+
+## L5 (3 Dec, owner): MIDWINTER LIGHTS YES
+Quote: "Ja midwinter lights is leuk."
+Decision: EV3-1 Midwinter Lights runs 15 Dec 2026 - 5 Jan 2027 (docs/RESEARCH-EVENTS-3DEC.md), with the season look ST3-1 + ST3-2 (snow on top faces, lantern light, outside only; indoor light rig untouched). Per L4 it has a few LIMITED pieces (earned in play only, marked "Midwinter Lights 2026", tradeable once trading is live). Behind a kill switch; the square part only if CS1 has landed.
+
+## L6 (3 Dec, owner delegated: "Kies jij maar bij die vragen"), manager's picks
+- Giant tree crown: GREEN (deep green like the other crowns, a few warm highlights); gold stays free for rare/special things later.
+- Lava pit by the realm door: a SAFE ZONE of 12 cells around the realm door/spawn: no lava there in gen 1 (move/fill the pit) and gen 2 (already only at the far vent).
+- Jump / Punch buttons: stay where they are (HUD owner rules: no layout change); the roof fade already cleared the view at spawn. Revisit only if a tester finds a real blocked tap.
+- Midwinter numbers (snow 0.72, 5 serves, 1 bough per tree, cider 10 min / 5 mugs): keep as built; tune after the tester.
+
+L7 (owner 3 Dec): "No limits on buying things": the CS3 stall day cap is OFF (SQUARE_DAY_CAP_ENABLED false); the Catalog has none either. I2d (owner 3 Dec): the guide card stays open until the first pour.

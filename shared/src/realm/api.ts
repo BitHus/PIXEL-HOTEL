@@ -3,6 +3,7 @@
 import type { GainList } from '../gains.ts';
 import type { SeedId } from '../types.ts';
 import type { RoomDrop } from '../roomDrops.ts';
+import type { UndoCell } from '../blockUndo.ts';
 import type { RealmCell } from './grid.ts';
 import type { RealmProblem } from './place.ts';
 import type { RealmDrop, RealmState } from './state.ts';
@@ -10,6 +11,9 @@ import type { Face } from './target.ts';
 import type { RealmTreeView } from './trees.ts';
 import type { RealmBody } from './walk.ts';
 import type { FishSession } from '../fishing.ts';
+import type { FishBait } from '../api.ts';
+import type { ForageSpot, ForageView } from './forage.ts';
+import type { PondStockView, StockedPond } from './pondStock.ts';
 import type { WaterBodyView } from './waterFish.ts';
 
 /** The realm as the client needs it: the saved realm (decode it for the grid), the avatar's accepted body, the clock. */
@@ -28,9 +32,10 @@ export type RealmChunkList = { cx: number; cz: number }[];
  */
 export type RealmResult =
   | { kind: 'placed'; cell: RealmCell; changed: RealmChunkList; gains: GainList }
-  | { kind: 'cracked'; cell: RealmCell; hits: number; hardness: number; changed: RealmChunkList; gains: GainList }
-  | { kind: 'broken'; cell: RealmCell; changed: RealmChunkList; gains: GainList }
-  | { kind: 'planted'; cell: RealmCell; changed: RealmChunkList; gains: GainList }
+  /** `swept` (GP3-5 TOOL SWEEPS): the extra cells behind `cell` the same swing hit (iron / steel pickaxe). */
+  | { kind: 'cracked'; cell: RealmCell; hits: number; hardness: number; changed: RealmChunkList; gains: GainList; swept?: RealmCell[] }
+  | { kind: 'broken'; cell: RealmCell; changed: RealmChunkList; gains: GainList; swept?: RealmCell[] }
+  | { kind: 'planted'; cell: RealmCell; changed: RealmChunkList; gains: GainList; /** GP3-5 wide hoe: the extra hosts of the row. */ extra?: RealmCell[] }
   | { kind: 'spliced'; cell: RealmCell; changed: RealmChunkList; gains: GainList }
   | { kind: 'harvested'; cell: RealmCell; changed: RealmChunkList; gains: GainList; clothing?: string; recipe?: string }
   | { kind: 'unripe'; cell: RealmCell; leftMs: number }
@@ -54,6 +59,20 @@ export type RealmWaterResult =
   | { kind: 'refused'; problem: RealmProblem };
 
 /**
+ * G6 WILD PATCHES: the answer to picking a forage spot. 'picked' = the patch went into the bag (`gains` for the popup, `name` / `item` /
+ * `qty` for the toast); 'wait' = the spot has not regrown (leftMs); 'walk' = out of reach, walk this path then ask again; 'refused':
+ * outside (not in the realm), no_patch (no spot there), reach (no stand cell), empty (the bag refused it).
+ */
+export type RealmForageResult =
+  | { kind: 'picked'; spot: ForageSpot; name: string; item: string; qty: number; gains: GainList }
+  | { kind: 'wait'; spot: ForageSpot; leftMs: number }
+  | { kind: 'walk'; path: RealmCell[] }
+  | { kind: 'refused'; problem: RealmProblem };
+
+/** WG8: the answer to a release / take-back: `stocked` = the fish is in the pond now; `view` the pond afterwards. */
+export type RealmStockResult = { kind: 'ok'; fish: string; stocked: boolean; view: PondStockView | null } | { kind: 'refused'; problem: RealmProblem };
+
+/**
  * WG5: the answer to a cast at realm water. 'cast' = the session started (then fishStep / fishStop as at the lakeside; the bobber lands on
  * `bobber`, a surface cell of `water`); 'walk' = walk this path to a cast cell on its bank, then ask again; 'refused': no_water, too_small
  * (a puddle), cooldown (the J10 early lock), reach (no bank cell reachable).
@@ -71,6 +90,10 @@ export interface RealmDropsView {
   bagFull: boolean;
   /** Life ended (realm or any room): back in the bag. */
   banked: RoomDrop[];
+  /** WG12: landmarks found on this step (once each; landmarks.ts discoverLandmarks). Missing = none. */
+  landmarks?: { id: string; name: string; line: string; gift: string | null }[];
+  /** DC15: the lantern hunt (gen 2 islands only): every glimmer spot with its found flag, and the indexes found on this step. Cosmetic. */
+  lanterns?: { total: number; found: number; newly: number[]; line: string | null; spots: { i: number; x: number; y: number; z: number; found: boolean }[] };
 }
 
 export interface RealmGameAPI {
@@ -87,12 +110,17 @@ export interface RealmGameAPI {
   realmStand(body: RealmBody): Promise<RealmBody>;
   /** Tap-walk to a stand cell (findRealmPath; the nearest reachable when blocked). Null outside the realm or without a path. */
   realmWalk(to: RealmCell): Promise<{ path: RealmCell[]; reached: boolean } | null>;
+  /** W-B7 DC16 UNDO LINE: takes the last placed line of realm blocks back (still-placed cells only, one 'block_return' entry). Null = nothing undone or outside the realm. */
+  realmUndoLine(cells: readonly UndoCell[], blockId: string): Promise<{ returned: number; changed: RealmChunkList } | null>;
   /** Puts one bag block on a face (the cell it looks into). A stairs block keeps `facing` (0..3). */
   realmPlace(face: Face, blockId: string, facing?: number): Promise<RealmResult>;
-  /** One punch at a block (QUICK BREAK with `quick`); a block carrying a plant punches the plant (harvest, or 'unripe'). */
-  realmHit(cell: RealmCell, quick?: boolean): Promise<RealmResult>;
-  /** Plants a bag seed on a host block, or splices it into the young plant already there. */
-  realmPlant(host: RealmCell, seed: SeedId): Promise<RealmResult>;
+  /**
+   * One punch at a block (QUICK BREAK with `quick`); a block carrying a plant punches the plant (harvest, or 'unripe'). GP3-5: the forged
+   * pickaxe needs fewer hits and (iron / steel, `sweep` on = the default) also hits the line behind the cell (shared realm/sweepHit.ts).
+   */
+  realmHit(cell: RealmCell, quick?: boolean, sweep?: boolean): Promise<RealmResult>;
+  /** Plants a bag seed on a host block, or splices it into the young plant already there. GP3-5: with the wide hoe (`sweep` on = the default) a row of 3 hosts, one seed each. */
+  realmPlant(host: RealmCell, seed: SeedId, sweep?: boolean): Promise<RealmResult>;
   /**
    * WG1: one axe swing at the tree standing on `host` (the block under the trunk). A punch (realmHit) on a tree's host chops too. Hits
    * chopCooldownOf apart (its own clock, not the block punch's); 'walk' when out of reach. No gems; loot pops as realm drops.
@@ -111,7 +139,19 @@ export interface RealmGameAPI {
   /** WG4/WG5: the water body at `cell` (a water cell, or the block under water), or null: for "what bites" and the 3D water look. */
   getRealmWater(cell: RealmCell): Promise<WaterBodyView | null>;
   /** WG5: casts at the water body at `cell` (fishing.ts session: then fishStep / fishStop). */
-  realmFish(cell: RealmCell): Promise<RealmFishResult>;
+  realmFish(cell: RealmCell, bait?: FishBait): Promise<RealmFishResult>;
+  /** WG8: the pond in cast reach of the avatar (its stock, what the bag could release, adrift fish); null = no fishable water in reach. */
+  getPondStock(): Promise<PondStockView | null>;
+  /** WG8: every pond with stocked fish (its surface columns and kinds): the 3D shadows. */
+  getStockedPonds(): Promise<StockedPond[]>;
+  /** WG8: releases one bag fish into the pond in cast reach (ledger 'stock'; refused: not_fish, wrong_water, pond_full, already_stocked, empty, too_small, no_water). */
+  realmStock(fish: string): Promise<RealmStockResult>;
+  /** G6: every forage spot of this island with its patch now (empty outside the realm and on gen 1 lands). */
+  getRealmForage(): Promise<ForageView[]>;
+  /** G6: picks the forage patch at `cell` (its ground block or the cell above); out of reach walks closer. Items only, never gems or gold. */
+  realmForage(cell: RealmCell): Promise<RealmForageResult>;
+  /** WG8: takes one fish back out (of the pond in reach, or adrift fish of a drained one when `adrift`); it returns to the bag. */
+  realmUnstock(fish: string, adrift?: boolean): Promise<RealmStockResult>;
   /** Moves the realm's drops on by dtMs (pickups into the bag, life ends banked). */
   realmDropsStep(dtMs: number): Promise<RealmDropsView>;
 }

@@ -14,6 +14,8 @@ import { HUD_ICON, type HudIcon } from './hudIcons.ts';
 import { LONG_PRESS_MS } from '@pixel-hotel/shared';
 import { clockText } from '../tavern/nightText.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
+import { announceEvent, mountEventPennant } from './eventPennant3d.ts';
+import { weekIndexOf } from '@pixel-hotel/shared';
 import './hud3d.css';
 import './toastLane3d.css';
 
@@ -68,6 +70,19 @@ function pill(icon: HudIcon, label: string, on: () => void, cls: string): { b: H
   b.append(pixelIcon(HUD_ICON[icon]), text);
   b.addEventListener('click', on);
   return { b, text };
+}
+
+/** A new craving week (Monday 00:00 UTC): one notice per week, remembered on this device (the first ever run stays quiet). */
+function announceNewCravingsWeek(): void {
+  try {
+    const store = prefixedStorage(browserStorage());
+    const week = weekIndexOf(Date.now());
+    const last = store.get('evp-cravings-week');
+    store.set('evp-cravings-week', String(week));
+    if (last !== null && last !== String(week)) announceEvent({ kind: 'cravings', key: String(week), text: 'New cravings this week: see the chalkboard' });
+  } catch {
+    /* no storage: no notice */
+  }
 }
 
 export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
@@ -135,6 +150,9 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   gold.b.hidden = true;
   const menu = createGameMenu(ui, panels);
   top.append(signWrap, gems.b, gold.b, menu.button);
+  // ST3-13 EVENT PENNANT: event notices unfurl under the top bar, then fold into a flag chip inside the Menu popup (no new button).
+  mountEventPennant(ui, menu.flags, (f) => menu.onChange(() => menu.isOpen && f()));
+  announceNewCravingsWeek();
 
   // Settings page rows (RUN 3D-1 #13: Pixel look says what it does; the stage draws at a third of the resolution).
   let night = false;
@@ -167,6 +185,7 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   col.append(worlds, catalog, slot);
   ui.append(info, top, col);
 
+  let nightOn = false;
   const setOpen = (open: boolean): void => {
     signBtn.replaceChildren(pixelIcon(open ? HUD_ICON.open : HUD_ICON.shut));
     signBtn.classList.toggle('on', open);
@@ -198,6 +217,8 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
       signWrap.hidden = !on;
     },
     setNight(leftMs, last) {
+      if (leftMs !== null && !nightOn) announceEvent({ kind: 'night', key: String(Math.floor(Date.now() / 3_600_000)), text: 'Tavern night: guests come twice as often' });
+      nightOn = leftMs !== null;
       nightChip.hidden = leftMs === null;
       if (leftMs === null) return;
       const clock = clockText(leftMs);

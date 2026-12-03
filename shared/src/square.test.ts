@@ -1,0 +1,165 @@
+import { describe, expect, it } from 'vitest';
+import stallData from '../data/stalls.json';
+import { getBlockType } from './blockTypes.ts';
+import { hatCatalogPrice } from './clothing.ts';
+import { BUILD_CELL, SQUARE_DAY_CAP_ENABLED, SQUARE_FRONT_TABLE, SQUARE_H, SQUARE_ROOM_ID, SQUARE_W } from './config.ts';
+import { blockPrice, catalogPrice, catalogTypes } from './economy.ts';
+import { seedsForSale } from './farm.ts';
+import { createNewPlayer } from './newPlayer.ts';
+import { rectInsideFloor } from './room.ts';
+import {
+  everythingForSale, frontTable, getStall, goodsPrice, isSquareRoomId, onSquareArch, squareArrival, squareGrid, squarePath, squareScene,
+  squareViewItems, STALL_D, STALL_IDS, STALL_W, stallFront, stallGoods, stallOfItem, stallOpen, stallRect, stallStock, STALLS,
+} from './square.ts';
+import { squareView } from './squareLife.ts';
+import { STYLE_TYPES, stylePrice } from './styles.ts';
+import { GEAR_TYPES } from './gear.ts';
+import { PACK_TYPES } from './packs.ts';
+
+const state = () => createNewPlayer(undefined, 0);
+
+describe('castle square stalls (CS1)', () => {
+  it('has the eight stalls of the plan; CS3 opens all but The Odd Shelf (CS5)', () => {
+    expect(STALLS).toHaveLength(8);
+    expect(STALLS.filter((s) => !stallOpen(s)).map((s) => s.id)).toEqual(['odd_shelf']);
+  });
+
+  it('every thing the catalog sells belongs to exactly one stall', () => {
+    const all = everythingForSale();
+    expect(all.length).toBeGreaterThan(50);
+    for (const g of all) {
+      const owners = STALL_IDS.filter((s) => stallGoods(s).some((x) => x.kind === g.kind && x.id === g.id));
+      expect(owners, `${g.kind}:${g.id}`).toHaveLength(1);
+      expect(stallOfItem(g.kind, g.id)).toBe(owners[0]);
+    }
+    // ... and a stall sells nothing that is not for sale today.
+    const keys = new Set(all.map((g) => `${g.kind}:${g.id}`));
+    for (const s of STALL_IDS) for (const g of stallGoods(s)) expect(keys.has(`${g.kind}:${g.id}`)).toBe(true);
+  });
+
+  it('things that are never for sale map to no stall', () => {
+    expect(stallOfItem('furniture', 'bone_chair')).toBeNull();
+    expect(stallOfItem('seeds', 'glowcap_seed')).toBeNull();
+    expect(stallOfItem('furniture', 'no_such_piece')).toBeNull();
+  });
+
+  it('puts the goods where the plan says', () => {
+    expect(stallOfItem('seeds', 'turnip_seed')).toBe('seed_barrow');
+    expect(stallOfItem('furniture', 'chair')).toBe('plank_peg');
+    expect(stallOfItem('furniture', 'scarecrow')).toBe('plank_peg');
+    expect(stallOfItem('furniture', 'tap_stand')).toBe('hoop_stave');
+    expect(stallOfItem('furniture', 'claw_cabinet')).toBe('odd_shelf');
+    expect(stallOfItem('blocks', 'planks')).toBe('chip_chisel');
+    expect(stallOfItem('styles', 'floor:wood_planks')).toBe('chip_chisel');
+    expect(stallOfItem('hats', 'straw_hat')).toBe('loose_thread');
+    expect(stallOfItem('gear', 'health_potion')).toBe('square_anvil');
+    expect(stallOfItem('packs', 'basic_seeds')).toBe('parcel_counter');
+  });
+
+  it('every stall has goods', () => {
+    for (const s of STALL_IDS) expect(stallGoods(s).length, s).toBeGreaterThan(0);
+  });
+
+  it('prices are the catalog prices (no stall price table)', () => {
+    for (const g of everythingForSale()) {
+      const p = goodsPrice(g.kind, g.id);
+      if (g.kind === 'furniture') expect(p).toBe(catalogPrice(g.id));
+      if (g.kind === 'seeds') expect(p).toBe(seedsForSale().find((c) => c.seed === g.id)!.seedPrice);
+      if (g.kind === 'blocks') expect(p).toBe(blockPrice(g.id));
+      if (g.kind === 'styles') expect(p).toBe(stylePrice(STYLE_TYPES.find((s) => `${s.kind}:${s.id}` === g.id)!));
+      if (g.kind === 'hats') expect(p).toBe(hatCatalogPrice(g.id));
+      if (g.kind === 'gear') expect(p).toBe(GEAR_TYPES.find((x) => x.id === g.id)!.price);
+      if (g.kind === 'packs') expect(p).toBe(PACK_TYPES.find((x) => x.id === g.id)!.gemPrice);
+      expect(p).toBeGreaterThan(0);
+    }
+    expect(getBlockType('planks').inCatalog).toBe(true);
+  });
+
+  it('the carpenter sells every catalog piece no other stall names', () => {
+    const peg = new Set(stallGoods('plank_peg').map((g) => g.id));
+    for (const t of catalogTypes()) {
+      const s = stallOfItem('furniture', t.id);
+      expect(s === 'plank_peg' || s === 'hoop_stave' || s === 'odd_shelf', t.id).toBe(true);
+      if (s === 'plank_peg') expect(peg.has(t.id)).toBe(true);
+    }
+  });
+
+  it('stall stock: names, prices, what you have and what you can afford', () => {
+    const s = state();
+    const rows = stallStock('seed_barrow', s);
+    expect(rows.map((r) => r.id)).toEqual(seedsForSale().map((c) => c.seed));
+    const turnip = rows.find((r) => r.id === 'turnip_seed')!;
+    expect(turnip.name.length).toBeGreaterThan(0);
+    expect(turnip.canAfford).toBe(s.player.wallet.gems >= turnip.price);
+    const broke = { ...s, player: { ...s.player, wallet: { ...s.player.wallet, gems: 0 } } };
+    expect(stallStock('plank_peg', broke).every((r) => !r.canAfford)).toBe(true);
+    const hats = stallStock('loose_thread', { ...s, player: { ...s.player, unlockedClothing: [...s.player.unlockedClothing, 'straw_hat'] } });
+    const straw = hats.find((r) => r.id === 'straw_hat')!;
+    expect(straw.have).toBe(true);
+    expect(straw.canAfford).toBe(false);
+  });
+
+  it('front table: a weekly spotlight of distinct goods, the same for every player', () => {
+    for (const id of STALL_IDS) {
+      const f = frontTable(id, 2900);
+      expect(f.length).toBe(Math.min(SQUARE_FRONT_TABLE, stallGoods(id).length));
+      expect(new Set(f).size).toBe(f.length);
+      expect(frontTable(id, 2900)).toEqual(f);
+    }
+  });
+
+  it('the square view lists open stalls only, with every good and no end time', () => {
+    const v = squareView(state());
+    expect(v.stalls).toHaveLength(8);
+    for (const s of v.stalls) {
+      if (!s.open) expect(s.rows).toEqual([]);
+      else expect(s.rows.length).toBe(stallGoods(s.id).length);
+      expect(s.front.length).toBeLessThanOrEqual(SQUARE_FRONT_TABLE);
+    }
+    expect(JSON.stringify(v)).not.toMatch(/until|ends|expire|deadline/i);
+    // CS3: the only amount is the soft day cap, and only on pieces and packs (never seeds, blocks, potions, hats or styles).
+    for (const s of v.stalls) for (const r of s.rows) expect(r.dayLeft === null).toBe(!SQUARE_DAY_CAP_ENABLED || (r.kind !== 'furniture' && r.kind !== 'packs'));
+  });
+
+  it('no pressure in the data: no stock, limits, expiry, discount or countdown fields or words', () => {
+    const text = JSON.stringify(stallData).toLowerCase();
+    for (const bad of ['"stock"', '"limit"', '"expires"', '"discount"', '"countdown"', '"sale"', 'last chance', 'today only', 'hurry', 'sold out', '% off'])
+      expect(text.includes(bad), bad).toBe(false);
+  });
+});
+
+describe('castle square room (CS1)', () => {
+  it('is a public room of 22 x 14 cells, never a player room', () => {
+    const sc = squareScene();
+    expect(sc.room.id).toBe(SQUARE_ROOM_ID);
+    expect(sc.room.id).toBeLessThan(0);
+    expect(isSquareRoomId(sc.room.id)).toBe(true);
+    expect(sc.room.w).toBe(SQUARE_W * BUILD_CELL);
+    expect(sc.room.h).toBe(SQUARE_H * BUILD_CELL);
+    expect(state().rooms.some((r) => r.id === SQUARE_ROOM_ID)).toBe(false);
+  });
+
+  it('every piece stands on the floor, the view draws only registered pieces', () => {
+    const sc = squareScene();
+    for (const s of STALL_IDS) expect(rectInsideFloor(sc.room, stallRect(s)!)).toBe(true);
+    expect(squareViewItems(sc).every((i) => i.typeId === 'bench')).toBe(true);
+    expect(sc.items.filter((i) => i.typeId === 'square_stall')).toHaveLength(8);
+  });
+
+  it('every stall front is reachable from the arrival, and the arrival from the arch', () => {
+    const sc = squareScene();
+    const grid = squareGrid(sc);
+    const from = squareArrival();
+    for (const s of STALL_IDS) {
+      const to = stallFront(s)!;
+      expect(squarePath(sc, from, to, grid), s).not.toBeNull();
+      const r = stallRect(s)!;
+      expect(to.y).toBeGreaterThan(r.y + r.h - 1);
+      expect(r.w).toBe(STALL_W * BUILD_CELL);
+      expect(r.h).toBe(STALL_D * BUILD_CELL);
+    }
+    expect(onSquareArch(from)).toBe(false);
+    expect(onSquareArch({ x: SQUARE_W * 16, y: SQUARE_H * BUILD_CELL - 8 })).toBe(true);
+    expect(getStall('seed_barrow')?.seller.name).toBe('Wenna');
+  });
+});

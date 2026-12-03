@@ -46,5 +46,21 @@
   {"id": "lollipop_lamp", "makes": "lollipop_lamp", "makesKind": "furniture", "inputs": {"royal_jelly": 1, "crystal": 1, "slime_gel": 2}},
   {"id": "sweetheart_settle", "makes": "sweetheart_settle", "makesKind": "furniture", "inputs": {"royal_jelly": 1, "sticky_core": 1, "cloth": 4}},
   {"id": "table_for_two", "makes": "table_for_two", "makesKind": "furniture", "inputs": {"royal_jelly": 1, "sticky_core": 1, "slime_gel": 2, "wood": 6}},
-  {"id": "grand_jelly_throne", "makes": "grand_jelly_throne", "makesKind": "furniture", "inputs": {"slime_crown": 1, "royal_jelly": 2, "cloth": 6}}
+  {"id": "grand_jelly_throne", "makes": "grand_jelly_throne", "makesKind": "furniture", "inputs": {"slime_crown": 1, "royal_jelly": 2, "cloth": 6}},
+  {"id": "red_dye", "makes": "red_dye", "makesKind": "material", "station": "dye", "inputs": {"beet": 2}},
+  {"id": "orange_dye", "makes": "orange_dye", "makesKind": "material", "station": "dye", "inputs": {"carrot": 2}},
+  {"id": "yellow_dye", "makes": "yellow_dye", "makesKind": "material", "station": "dye", "inputs": {"onion": 2}},
+  {"id": "green_dye", "makes": "green_dye", "makesKind": "material", "station": "dye", "inputs": {"leek": 2}},
+  {"id": "blue_dye", "makes": "blue_dye", "makesKind": "material", "station": "dye", "inputs": {"berry": 2}},
+  {"id": "purple_dye", "makes": "purple_dye", "makesKind": "material", "station": "dye", "inputs": {"turnip": 2}},
+  {"id": "white_dye", "makes": "white_dye", "makesKind": "material", "station": "dye", "inputs": {"potato": 2}},
+  {"id": "black_dye", "makes": "black_dye", "makesKind": "material", "station": "dye", "inputs": {"coal": 2}},
+  {"id": "red_glass", "makes": "red_glass", "makesKind": "material", "qty": 4, "station": "dye", "inputs": {"glass": 4, "red_dye": 1}},
+  {"id": "orange_glass", "makes": "orange_glass", "makesKind": "material", "qty": 4, "station": "dye", "inputs": {"glass": 4, "orange_dye": 1}},
+  {"id": "yellow_glass", "makes": "yellow_glass", "makesKind": "material", "qty": 4, "station": "dye", "inputs": {"glass": 4, "yellow_dye": 1}},
+  {"id": "green_glass", "makes": "green_glass", "makesKind": "material", "qty": 4, "station": "dye", "inputs": {"glass": 4, "green_dye": 1}},
+  {"id": "blue_glass", "makes": "blue_glass", "makesKind": "material", "qty": 4, "station": "dye", "inputs": {"glass": 4, "blue_dye": 1}},
+  {"id": "purple_glass", "makes": "purple_glass", "makesKind": "material", "qty": 4, "station": "dye", "inputs": {"glass": 4, "purple_dye": 1}},
+  {"id": "white_glass", "makes": "white_glass", "makesKind": "material", "qty": 4, "station": "dye", "inputs": {"glass": 4, "white_dye": 1}},
+  {"id": "black_glass", "makes": "black_glass", "makesKind": "material", "qty": 4, "station": "dye", "inputs": {"glass": 4, "black_dye": 1}}
 ]

@@ -5,14 +5,16 @@ import type { Rank } from '@pixel-hotel/shared';
 import { Music } from './music.ts';
 import type { TrackId } from './musicData.ts';
 import { volumeGain } from './sequencer.ts';
+import { AmbienceBed } from './ambienceBed.ts';
+import type { BedScene } from './ambienceMix.ts';
 
-export type SoundName = 'step' | 'coin' | 'bell' | 'pop' | 'click' | 'hit' | 'hurt' | 'clink' | 'murmur' | 'pour' | 'pourTick' | 'kill' | 'chestOpen' | 'windup' | 'levelUp' | 'stairs' | 'found' | 'cast' | 'splash' | 'reelTick' | 'rustle' | 'door' | 'arrive' | 'ready' | 'collect' | 'uiOpen' | 'uiClose' | 'serve' | 'bite' | 'confirm' | 'error';
+export type SoundName = 'step' | 'coin' | 'bell' | 'pop' | 'click' | 'hit' | 'hurt' | 'clink' | 'murmur' | 'pour' | 'pourTick' | 'kill' | 'chestOpen' | 'windup' | 'levelUp' | 'stairs' | 'found' | 'cast' | 'splash' | 'reelTick' | 'rustle' | 'door' | 'arrive' | 'ready' | 'collect' | 'uiOpen' | 'uiClose' | 'serve' | 'bite' | 'confirm' | 'error' | 'scoop' | 'pourWater';
 
 /** The ping of a find, by rank: the rarer, the higher (G5, B5, E6, G6). */
 const FOUND_HZ: Record<Rank, number> = { common: 784, rare: 988, ultra_rare: 1319, legendary: 1568 };
 
 /** The same sound is never started twice within this many ms. */
-export const MIN_GAP_MS: Record<SoundName, number> = { step: 120, coin: 60, bell: 6000, pop: 60, click: 40, hit: 50, hurt: 80, clink: 120, murmur: 12000, pour: 600, pourTick: 80, kill: 70, chestOpen: 300, windup: 250, levelUp: 1000, stairs: 500, found: 90, cast: 300, splash: 150, reelTick: 90, rustle: 120, door: 400, arrive: 1500, ready: 2500, collect: 120, uiOpen: 120, uiClose: 120, serve: 200, bite: 400, confirm: 150, error: 200 };
+export const MIN_GAP_MS: Record<SoundName, number> = { step: 120, coin: 60, bell: 6000, pop: 60, click: 40, hit: 50, hurt: 80, clink: 120, murmur: 12000, pour: 600, pourTick: 80, kill: 70, chestOpen: 300, windup: 250, levelUp: 1000, stairs: 500, found: 90, cast: 300, splash: 150, reelTick: 90, rustle: 120, door: 400, arrive: 1500, ready: 2500, collect: 120, uiOpen: 120, uiClose: 120, serve: 200, bite: 400, confirm: 150, error: 200, scoop: 250, pourWater: 500 };
 
 type Wave = OscillatorType;
 
@@ -27,18 +29,19 @@ export class Sound {
   private noise: AudioBuffer | null = null;
   private readonly last = new Map<SoundName, number>();
   private stepFlip = false;
-  private ambienceWanted: 'tavern' | null = null;
+  private bedScene: BedScene | null = null;
+  private bedNight = false;
   private crowd = 0;
-  private ambienceSources: AudioBufferSourceNode[] = [];
-  private murmurGain: GainNode | null = null;
-  private ambienceTimer = 0;
+  private readonly bed = new AmbienceBed();
   private readonly music = new Music();
 
   constructor(
     private enabled: boolean,
     private volume: number,
     musicVolume = 0.4,
+    ambienceVolume = 0.6,
   ) {
+    this.bed.setVolume(ambienceVolume);
     this.music.setEnabled(enabled);
     this.music.setVolume(musicVolume);
   }
@@ -59,6 +62,7 @@ export class Sound {
         const data = this.noise.getChannelData(0);
         for (let i = 0; i < n; i++) data[i] = Math.random() * 2 - 1;
         this.music.attach(this.ctx, this.noise);
+        this.bed.attach(this.ctx, this.master);
       }
       if (this.ctx.state === 'suspended') void this.ctx.resume();
       this.syncAmbience(); // an ambience asked for before the first tap starts now
@@ -83,67 +87,25 @@ export class Sound {
   }
 
   /**
-   * A warm ambient bed for a place (AU-1): a low room rumble, a murmur that grows with `crowd` (0 to 1), and now and then a soft lute-like note.
-   * Synthesised, quiet, follows the sound setting (the master gain) and stops with `null`. Safe to call before the first tap: it starts on unlock.
+   * The ambient bed of a place (AU-1, rebuilt for I3 in ambienceBed.ts): 'tavern' = room rumble, hearth hum and a murmur that grows with `crowd` (0 to 1);
+   * 'outdoor' = soft wind (and a faint air hiss by day). Looping, synthesised, crossfades 0.8 s when the place changes, off with `null`, with sound off
+   * or at Ambience 0. Safe to call before the first tap: it starts on unlock.
    */
-  setAmbience(scene: 'tavern' | null, crowd = 0): void {
-    this.ambienceWanted = scene;
+  setAmbience(scene: BedScene | null, crowd = 0, night = false): void {
+    this.bedScene = scene;
     this.crowd = Math.max(0, Math.min(1, crowd));
-    if (this.murmurGain) this.murmurGain.gain.value = 0.015 + 0.05 * this.crowd;
+    this.bedNight = night;
     this.syncAmbience();
   }
 
-  private syncAmbience(): void {
-    const ctx = this.ctx;
-    if (this.ambienceWanted === null || !ctx || !this.master || !this.noise) {
-      this.stopAmbience();
-      return;
-    }
-    if (this.ambienceSources.length > 0) return;
-    const master = this.master;
-    const noise = this.noise;
-    const loop = (freq: number, gain: number): GainNode => {
-      const src = ctx.createBufferSource();
-      src.buffer = noise;
-      src.loop = true;
-      const f = ctx.createBiquadFilter();
-      f.type = 'lowpass';
-      f.frequency.value = freq;
-      const g = ctx.createGain();
-      g.gain.value = gain;
-      src.connect(f).connect(g).connect(master);
-      src.start();
-      this.ambienceSources.push(src);
-      return g;
-    };
-    loop(160, 0.03);
-    this.murmurGain = loop(420, 0.015 + 0.05 * this.crowd);
-    const notes = [196, 220, 261.6, 294, 392]; // a calm pentatonic
-    const next = (): void => {
-      this.ambienceTimer = window.setTimeout(() => {
-        if (this.ambienceSources.length === 0) return;
-        if (this.ctx?.state === 'running' && this.enabled && Math.random() < 0.7) {
-          const hz = notes[Math.floor(Math.random() * notes.length)]!;
-          this.tone('triangle', hz, hz, 1.6, 0.012, 0, 0.03);
-        }
-        next();
-      }, 3500 + Math.random() * 5000);
-    };
-    next();
+  /** The Ambience slider 0 to 1 (0 = off). */
+  setAmbienceVolume(v: number): void {
+    this.bed.setVolume(Math.max(0, Math.min(1, v)));
   }
 
-  private stopAmbience(): void {
-    if (this.ambienceTimer) window.clearTimeout(this.ambienceTimer);
-    this.ambienceTimer = 0;
-    for (const s of this.ambienceSources) {
-      try {
-        s.stop();
-      } catch {
-        // already stopped
-      }
-    }
-    this.ambienceSources = [];
-    this.murmurGain = null;
+  /** The beds follow the sound setting: sound off = no bed at all. */
+  private syncAmbience(): void {
+    this.bed.set(this.bedScene, this.crowd, this.bedNight, this.enabled && this.volume > 0);
   }
 
   /** A short tune (step 9g-2): notes of [Hz, ms], soft triangle tones, one after the other. Follows the sound setting. */
@@ -161,6 +123,7 @@ export class Sound {
     this.enabled = on;
     this.music.setEnabled(on);
     this.applyVolume();
+    this.syncAmbience();
   }
 
   /** Music for a place (AU-2): a TrackId from sequencer.ts trackFor(), or null for none. Crossfades; starts after the first tap. */
@@ -176,6 +139,7 @@ export class Sound {
   setVolume(v: number): void {
     this.volume = Math.max(0, Math.min(1, v));
     this.applyVolume();
+    this.syncAmbience();
   }
 
   private applyVolume(): void {
@@ -271,6 +235,18 @@ export class Sound {
       case 'splash':
         this.hiss(0.22, 0.1, 'bandpass', 1100);
         this.tone('sine', 420, 180, 0.12, 0.05);
+        break;
+      case 'scoop':
+        // R9 bucket scoop: a soft dip ("bloop"), a short wet hiss and one small drip as it lifts out.
+        this.tone('sine', 300, 560, 0.1, 0.06);
+        this.hiss(0.16, 0.035, 'lowpass', 1300);
+        this.tone('sine', 760, 430, 0.09, 0.03, 0.12);
+        break;
+      case 'pourWater':
+        // R9 bucket pour: a gentle stream (soft band hiss) with a few low gurgles, ending in one small splash.
+        this.hiss(0.45, 0.045, 'bandpass', 1900);
+        [0, 0.09, 0.18, 0.27].forEach((d, i) => this.tone('sine', 250 + i * 30, 330 + i * 20, 0.1, 0.028, d));
+        this.tone('sine', 520, 220, 0.14, 0.04, 0.36);
         break;
       case 'reelTick': {
         const hz = 440 + 760 * Math.max(0, Math.min(1, pitch));

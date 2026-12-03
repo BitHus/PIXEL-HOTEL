@@ -7,7 +7,7 @@
 import { rankName } from './rank.ts';
 import {
   FOOD_TYPES, bonusesOf, slotOfDish, slotShadowed, slotFamily, stoveBatchMaxOf, cookMs, cookReadyInMs, getFoodType, getMaterialType, maxBatchWith,
-  cookYield, type Cook, type FoodEffect, type FoodType, type MaterialId, type Player,
+  cookYield, againCookQty, type Cook, type FoodEffect, type FoodType, type MaterialId, type Player,
 } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
@@ -95,6 +95,8 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
   let cooks: readonly Cook[] = [];
   let qty = 1;
   let bonus = 0;
+  /** GP3-2: the last batch seen on each stove (food + dishes from the crops), so Again can repeat it. */
+  const lastBatch = new Map<number, { food: string; qty: number }>();
   const batchMax = (): number => stoveBatchMaxOf(bonusesOf(player ?? { skills: undefined }));
 
   const row = (f: FoodType, p: Player): HTMLElement => {
@@ -127,6 +129,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
   const render = (): void => {
     const mine = uid === null ? undefined : cooks.find((c) => c.stoveUid === uid);
     if (mine) {
+      lastBatch.set(mine.stoveUid, { food: mine.food, qty: mine.qty });
       const food = getFoodType(mine.food);
       const left = cookReadyInMs(mine, Date.now());
       const box = el('div', `panel-info cook-state${left > 0 ? '' : ' ready'}`);
@@ -147,10 +150,17 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     const plus = textButton('+', () => { qty = Math.min(batchMax(), qty + 1); render(); }, 'cook-step');
     minus.disabled = qty <= 1;
     plus.disabled = qty >= batchMax();
-    step.append(el('span', 'cook-qty-label', 'Dishes per batch'), minus, el('span', 'cook-qty', bonus > 0 ? `${qty} + ${bonus}` : String(qty)), plus);
+    const maxBtn = textButton('Max', () => { qty = batchMax(); render(); }, 'cook-max');
+    maxBtn.disabled = qty >= batchMax();
+    step.append(minus, el('span', 'cook-qty', bonus > 0 ? `${qty} + ${bonus}` : String(qty)), plus, maxBtn);
+    step.title = 'Dishes per batch';
+    // GP3-2 Again: the same dish and count as the batch just collected, when the bag has the crops (never more than before).
+    const last = uid === null ? undefined : lastBatch.get(uid);
+    const againN = player ? againCookQty(player.materials, last, batchMax()) : 0;
+    const againBtn = last && againN > 0 ? textButton(`Again: ${againN} x ${getFoodType(last.food as never).name}`, () => uid !== null && hooks.start(uid, getFoodType(last.food as never), againN), 'primary cook-again') : null;
     // The long help is folded behind a small "?" so the recipes show first (TESTER RUN 2: 5 lines before the first recipe).
     const help = helpFold(bonus > 0 ? `Prep tables next to this stove add ${bonus} dish${bonus === 1 ? '' : 'es'} to every batch, free.` : 'A prep table next to a stove in the kitchen annex adds a dish to every batch.', `A stove cooks one batch at a time, up to ${batchMax()} dishes of one recipe. Nothing is collected for you: tap the stove when it is ready. Use crops from your bag; take dishes into the dungeon in your lunch box (up to 3), or serve them to guests.`);
-    top.replaceChildren(step, help);
+    top.replaceChildren(...(againBtn ? [againBtn] : []), step, help);
     // TC 7: a free-slot variant (any root / fruit / fish) shows only when the bag can fill it, so the list stays short.
     // VS 8: a grid of cards, the ones you can cook now first (stable: the data order otherwise).
     const canNow = (f: FoodType): number => (maxBatchWith(player!.materials, f, 1) >= 1 ? 0 : 1);

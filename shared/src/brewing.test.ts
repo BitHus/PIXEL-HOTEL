@@ -1,6 +1,6 @@
 import { eventXp } from './xpTest.ts';
 import { describe, expect, it } from 'vitest';
-import { barrels, brewCards, brewOf, brewReady, brewReadyInMs, collectBrew, returnOrphanBrews, startBrew } from './brewing.ts';
+import { barrels, brewCards, brewOf, brewReady, brewReadyInMs, collectBrew, returnOrphanBrews, startBrew, tutorialBrewSupplies } from './brewing.ts';
 import { kitchenRoomIds } from './workRooms.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
@@ -8,6 +8,7 @@ import { DRINK_TYPES, getMaterialType } from './materials.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { readSave, toSaveText } from './save.ts';
 import { ledgerMaterials } from './testState.ts';
+import { START_CROPS } from './config.ts';
 
 const MIN = 60_000;
 /** A new game as it was before step T1: the barrel holds 7 root ale ready to collect, the taps are empty. The real start (7 mugs on a tap, an idle barrel) is the first test. */
@@ -119,7 +120,7 @@ describe('brewing (step 9t)', () => {
 
   it('brewCards: one card per recipe with what the player owns, grey (short) when missing', () => {
     const cards = brewCards({ turnip: 1, potato: 1 });
-    expect(cards.map((c) => c.id)).toEqual(DRINK_TYPES.map((d) => d.id));
+    expect(cards.map((c) => c.id)).toEqual(DRINK_TYPES.filter((d) => d.event === undefined).map((d) => d.id)); // EV3-1: event recipes only while their event runs
     const ale = cards.find((c) => c.id === 'root_ale')!;
     expect(ale).toMatchObject({ minutes: 8, mugs: 7, value: 9, can: false });
     expect(ale.inputs).toEqual([
@@ -128,5 +129,31 @@ describe('brewing (step 9t)', () => {
     ]);
     expect(brewCards({ turnip: 2, potato: 1 }).find((c) => c.id === 'root_ale')!.can).toBe(true);
     expect(brewCards({}).every((c) => !c.can)).toBe(true);
+  });
+});
+
+describe('tutorial brew supplies (I2 first 10 minutes)', () => {
+  /** A new game as the client starts it: the starter crops for one root ale brew (localGameAPI 'first brew'). */
+  const started = (): GameState => applyChange(createNewPlayer(undefined, 1000), { reason: 'start', materials: START_CROPS, note: 'first brew' }, 1000)!;
+  const cookedFirst = (): GameState => applyChange(started(), { reason: 'cook', materials: { turnip: -1 } }, 1001)!;
+  it('a new game can brew already: nothing given', () => {
+    expect(tutorialBrewSupplies(started(), 2000)).toBeNull();
+  });
+  it('a player who cooked a starter turnip first gets just what one root ale brew is short, once', () => {
+    const s = cookedFirst();
+    expect(brewCards(s.player.materials).some((c) => c.can)).toBe(false);
+    const g = tutorialBrewSupplies(s, 2000)!;
+    expect(g.player.materials.turnip).toBe(2);
+    expect(g.player.materials.potato).toBe(1);
+    expect(g.ledger.at(-1)).toMatchObject({ reason: 'start', note: 'tutorial brew' });
+    expect(startBrew(g, barrelUid(g), 'root_ale', 2001)).not.toBeNull();
+    // Spent again: never a second time (no faucet).
+    const spent = applyChange(g, { reason: 'cook', materials: { turnip: -2, potato: -1 } }, 2002)!;
+    expect(tutorialBrewSupplies(spent, 2003)).toBeNull();
+  });
+  it('nothing while a barrel is busy', () => {
+    const s = cookedFirst();
+    const busy = { ...s, tavern: { ...s.tavern, brews: [{ barrelUid: barrelUid(s), drink: 'root_ale' as const, readyAt: 9e9 }] } };
+    expect(tutorialBrewSupplies(busy, 2000)).toBeNull();
   });
 });

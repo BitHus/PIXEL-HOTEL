@@ -15,6 +15,7 @@ import { InstancedParts, setInstColor } from './instancedParts.ts';
 import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
 import { GemLayer } from '../fx/gems3d.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
+import { createLanternHunt3d } from './lanternHunt3d.ts';
 import { dropModel } from '../mine/mineMobs3d.ts';
 
 const GLOW: Partial<Record<Rank, number>> = { rare: 0xd8dee9, ultra_rare: 0xffc83d, legendary: 0xff4fd8 };
@@ -81,6 +82,7 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
   /** The collect pop (instanced, pooled particles; fx/gems3d.ts). */
   const fx = new GemLayer(group, 48);
   const parts = new InstancedParts(group);
+  const hunt = createLanternHunt3d(group, h.avatar); // DC15
   const views = new Map<number, View>();
   let drops: RealmDrop[] = [];
   let wait = 0;
@@ -102,7 +104,10 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
       if (g.itemId.endsWith('_seed')) guideEvent('seed_gained');
       if (g.itemId === 'stone_seed') guideEvent('stone_seed_gained');
     }
-    if (v.picked.length > 0 || v.banked.length > 0) h.bagChanged();
+    if (v.picked.length > 0 || v.banked.length > 0 || v.landmarks?.some((l) => l.gift)) h.bagChanged();
+    hunt.take(v.lanterns);
+    if (v.lanterns?.line) h.toast(`Lantern: ${v.lanterns.line}`); // DC15
+    for (const l of v.landmarks ?? []) h.toast(`Found: ${l.name}. ${l.line}`); // WG12: a landmark, once each
     if (v.bagFull && performance.now() - lastFull > BAG_FULL_GAP_MS) {
       lastFull = performance.now();
       h.toast('Bag full: make room, then walk over it again.');
@@ -129,6 +134,7 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
         wait = SHOP_TICK_MS;
         step();
       }
+      hunt.update(t);
       const here = new Set<number>();
       const me = h.avatar();
       const k = followK(dt);

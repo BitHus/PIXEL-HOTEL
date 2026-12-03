@@ -1,0 +1,45 @@
+{
+  "letters": [
+    {
+      "id": "2026-12-04",
+      "title": "Busy hands, warm evenings",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Cooking, brewing and crafting got Max and Again buttons, and a little card tells you what you could try making next.",
+        "Long feast tables with candles and benches are in the catalog for a proper tavern evening.",
+        "Better pickaxes and tools from the forge now clear a whole row at once (you can switch that off in Settings).",
+        "Names float over guests and townsfolk, soft sounds fill the tavern and the lake, and a photo mode hides the buttons for a nice picture.",
+        "New adventurers now start on a whole island of their own, with woods, a beach and the sea around it; the far wilds stay wild.",
+        "Something wintry is coming from 15 December: keep your eyes on the lanterns."
+      ]
+    },
+    {
+      "id": "2026-12-03",
+      "title": "A fresh coat of paint",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "The screen is calmer now: a little compass, fewer buttons, and the chat tucks away in a small bar you pull down.",
+        "Over a hundred pieces of furniture were rebuilt chunkier and friendlier, and the drinks and dishes have new little pictures.",
+        "Your bag got tidier: new finds wear a little ribbon, a heart keeps your favourites safe, your hotbar sits right on top and a Sort button puts things in order.",
+        "Splice a few starter seeds and you may grow toy blocks: a song block that sings when you step on it, a springy cushion, and a little bell that calls a waiting guest's eye.",
+        "From now on Quill brings you a letter like this one whenever something new arrives.",
+        "Out in your realm you can jump and build in mid-air, chop and replant trees, carry water in a forged bucket and fish in any pond big enough."
+      ],
+      "ps": "P.S. Quill ate half of the last letter. Please do not feed him ink."
+    },
+    {
+      "id": "2026-12-01",
+      "title": "Tonight the bell rings",
+      "seal": "star",
+      "doodle": "star",
+      "lines": [
+        "Ring the bell on your bar for a tavern night: twice as many guests, six lively minutes.",
+        "A commission board now hangs by your door, and the guests crave something new every week.",
+        "Your coins now pay for everyday things, and gold is saved for rare trades."
+      ],
+      "ps": "P.S. The claw machine is not rigged. It is just very, very wiggly."
+    }
+  ]
+}

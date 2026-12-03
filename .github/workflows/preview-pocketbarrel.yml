@@ -1,0 +1,70 @@
+# Branch PREVIEW: every push to cloud/** or ccr-** builds the client (Vite base './') and uploads client/dist to
+# /var/www/html/preview/<safe-branch-name>/ on the VPS, so the owner can open https://pocketbarrel.com/preview/<name>/ on the phone.
+# INERT and green without the three secrets of deploy-pocketbarrel.yml (docs/OPS.md "AUTO DEPLOY" / "PREVIEW LINKS"):
+#   POCKETBARREL_HOST, POCKETBARREL_SSH_KEY, POCKETBARREL_KNOWN_HOSTS
+# It only writes inside /var/www/html/preview/<name>/ (never the live root, never the server) and keeps the 5 newest previews.
+# The preview page uses its own localStorage prefix (client/src/api/previewStorage.ts): it never touches the live save.
+name: Preview build
+
+on:
+  push:
+    branches: ['cloud/**', 'ccr-**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One upload at a time (the retention step lists the folder); a newer push for the same branch replaces an older one.
+concurrency:
+  group: pocketbarrel-preview
+  cancel-in-progress: false
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      HAS_SECRETS: ${{ secrets.POCKETBARREL_HOST != '' && secrets.POCKETBARREL_SSH_KEY != '' && secrets.POCKETBARREL_KNOWN_HOSTS != '' }}
+    steps:
+      - name: Secrets present?
+        run: |
+          if [ "$HAS_SECRETS" != "true" ]; then echo "::notice::preview skipped: secrets not set (docs/OPS.md AUTO DEPLOY)"; fi
+      - uses: actions/checkout@v7
+        if: env.HAS_SECRETS == 'true'
+      - uses: actions/setup-node@v7
+        if: env.HAS_SECRETS == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - name: Build the client
+        if: env.HAS_SECRETS == 'true'
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run build
+      - name: SSH key
+        if: env.HAS_SECRETS == 'true'
+        env:
+          KEY: ${{ secrets.POCKETBARREL_SSH_KEY }}
+          KNOWN: ${{ secrets.POCKETBARREL_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$KEY" > ~/.ssh/pb_deploy && chmod 600 ~/.ssh/pb_deploy
+          printf '%s\n' "$KNOWN" > ~/.ssh/known_hosts && chmod 644 ~/.ssh/known_hosts
+      - name: Upload to /preview/<branch>/ and keep the 5 newest
+        if: env.HAS_SECRETS == 'true'
+        env:
+          HOST: ${{ secrets.POCKETBARREL_HOST }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          # Safe folder name: letters, digits, dot, dash only; at most 60 chars; never empty or starting with a dot.
+          NAME=$(printf '%s' "$BRANCH" | sed 's#[^A-Za-z0-9._-]#-#g; s#^[.-]*##' | cut -c1-60)
+          if [ -z "$NAME" ]; then echo "::error::no safe preview name for '$BRANCH'"; exit 1; fi
+          echo "preview name: $NAME"
+          SSH=(ssh -o BatchMode=yes -i "$HOME/.ssh/pb_deploy" "root@$HOST")
+          # The remote script is the ssh command; stdin carries the tar stream.
+          REMOTE='set -euo pipefail; NAME="$1"; ROOT=/var/www/html/preview; mkdir -p "$ROOT/$NAME.new"; tar xzf - -C "$ROOT/$NAME.new"; rm -rf "$ROOT/$NAME"; mv "$ROOT/$NAME.new" "$ROOT/$NAME"; ls -1dt "$ROOT"/*/ | tail -n +6 | xargs -r rm -rf'
+          tar czf - -C client/dist . | "${SSH[@]}" bash -c "'$REMOTE'" _ "$NAME"
+          echo "::notice::preview ready: https://pocketbarrel.com/preview/$NAME/"
+      - name: Remove key
+        if: always()
+        run: rm -f ~/.ssh/pb_deploy

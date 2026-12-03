@@ -82,3 +82,31 @@ export function windowOffsets(plotW: number, doorLocalX: number): number[] {
   }
   return out;
 }
+
+/** The roof is gone (0) while the avatar is within this many cells of the building's footprint, and fully back (1) beyond ROOF_FADE_FAR. */
+export const ROOF_FADE_NEAR = 5;
+export const ROOF_FADE_FAR = 8;
+/** Behind the back wall the roof stays gone this deep and this far to each side of the footprint (cells). */
+export const ROOF_BEHIND_DEPTH = 14;
+export const ROOF_BEHIND_SIDE = 4;
+
+/**
+ * TESTER 3 DEC #2: the big roof covered 50 to 65% of the screen at the realm spawn. Its opacity for an avatar at `feet` (cells): 0 close to
+ * the building (dollhouse cut), a smooth ramp to 1 beyond ROOF_FADE_FAR (distance to the plot rectangle, 0 inside it).
+ */
+export function roofOpacity(plot: RealmPlot, feet: { x: number; z: number }, side?: 'south' | 'north'): number {
+  const dx = Math.max(plot.x0 - feet.x, 0, feet.x - (plot.x0 + plot.w));
+  const dz = Math.max(plot.z0 - feet.z, 0, feet.z - (plot.z0 + plot.d));
+  const d = Math.hypot(dx, dz);
+  const t = Math.min(1, Math.max(0, (d - ROOF_FADE_NEAR) / (ROOF_FADE_FAR - ROOF_FADE_NEAR)));
+  const near = t * t * (3 - 2 * t);
+  if (!side) return near;
+  // BEHIND THE BUILDING (tester 3 Dec B 7): the camera looks over the front, so an avatar on the bank behind the tavern stood under the
+  // big roof (seen through a speckled dither hole). The roof stays gone while the avatar is behind the back wall within ROOF_BEHIND_DEPTH
+  // cells and ROOF_BEHIND_SIDE cells either side of the footprint, then ramps back over ROOF_FADE_FAR - ROOF_FADE_NEAR cells.
+  const behind = side === 'south' ? plot.z0 - feet.z : feet.z - (plot.z0 + plot.d);
+  if (behind <= 0) return near;
+  const out = Math.hypot(Math.max(dx - ROOF_BEHIND_SIDE, 0), Math.max(behind - ROOF_BEHIND_DEPTH, 0));
+  const u = Math.min(1, out / (ROOF_FADE_FAR - ROOF_FADE_NEAR));
+  return Math.min(near, u * u * (3 - 2 * u));
+}

@@ -96,3 +96,22 @@ FIX (OWNER ONLY, registrar login): in the Registrar.eu panel set DNS records: A 
 
 ### INCIDENT 2 Dec: RESOLVED (manager, 2 Dec ~06:55 UTC)
 Cause confirmed: the domain was blocked at the registrar (Registrar.eu via mijn.host) for a FAILED CONTACT VERIFICATION; nameservers sat on VERIFY1-3.REGISTRAR.EU (parking, 410). The owner re-verified the contact (the first links said 'invalid or already used': mail scanners had consumed them; a fresh mail opened in a private window worked) and set the nameservers to ns1-3.mijn.host. DNS A records point to 149.245.246.67. The VPS never failed. Then: DB backup (/var/backups/pocketbarrel/pb-20261202-055350-predeploy.sqlite), `DEPLOY_SERVER=1 tools/deploy.sh eee6b12` (server release 20261202-055346, SAVE 53 on both), site 200, www 301, /api/health 200 saveVersion 53. NOTE: watch the domain's contact-verification mail in future registrar changes.
+
+## AUTO DEPLOY (prepared 3 Dec, owner said yes; NOT active until the PC steps are done)
+Workflow `.github/workflows/deploy-pocketbarrel.yml`: every push to main runs `npm run check`, then `tools/deploy.sh` (client; the server too when the SAVE_VERSION differs or server/ changed; manual run: Actions > Deploy to pocketbarrel.com > Run workflow, server auto/yes/no). Without the secrets it skips and stays green. The key never enters a cloud session or the repo.
+PC steps (once, about 5 minutes):
+1. New key, only for deploys: `ssh-keygen -t ed25519 -N "" -C pb-deploy -f ~/.ssh/pb_deploy`
+2. Allow it on the VPS: `ssh-copy-id -i ~/.ssh/pb_deploy.pub root@<ip>` (or append the .pub line to /root/.ssh/authorized_keys)
+3. Pin the server key: `ssh-keyscan <ip> > pb_known_hosts`
+4. GitHub repo > Settings > Secrets and variables > Actions > New repository secret, three times:
+   `POCKETBARREL_HOST` = the IP; `POCKETBARREL_SSH_KEY` = the whole content of ~/.ssh/pb_deploy (private file, incl. BEGIN/END lines); `POCKETBARREL_KNOWN_HOSTS` = the content of pb_known_hosts.
+   (Or with gh on the PC: `gh secret set POCKETBARREL_HOST -b <ip>`, `gh secret set POCKETBARREL_SSH_KEY < ~/.ssh/pb_deploy`, `gh secret set POCKETBARREL_KNOWN_HOSTS < pb_known_hosts`.)
+5. Test: Actions > Deploy to pocketbarrel.com > Run workflow (server: auto). Green + "pocketbarrel.com 200" + health = done. Then remove the PINNED line in CLAUDE.md, STATUS.md and WORKERS-RESUME.md.
+To stop it: delete the secret POCKETBARREL_SSH_KEY (and the key line on the VPS).
+
+## PREVIEW LINKS (P2, 3 Dec)
+Workflow `.github/workflows/preview-pocketbarrel.yml`: every push to `cloud/**` or `ccr-**` (and Actions > Preview build > Run workflow) builds the client and uploads `client/dist` to `/var/www/html/preview/<branch-name>/` on the VPS (name = branch with every char outside letters, digits, `.`, `_`, `-` turned into `-`, max 60). Open `https://pocketbarrel.com/preview/<name>/` on the phone (the job log prints the link). It uses the SAME three secrets as AUTO DEPLOY and is inert and green without them. It only writes under `/preview/`, never the live root or the server, and keeps the 5 newest preview folders (older ones are deleted). Nginx needs nothing new if it serves /var/www/html as static files (it does for the live game).
+Saves: a page under `/preview/` prefixes every localStorage key with `preview:<name>:` (client/src/api/previewStorage.ts, installed first in both entries), so it never reads or writes the live save and previews do not share saves. Menu > Settings shows a `PREVIEW build: <name>` row (no HUD button). Cloud login in a preview talks to the live server only if the build has the cloud flag (off by default).
+
+## SCREENSHOT TEST (P4, 3 Dec)
+`npm run visual` (needs `npm run build` first): five screens at 412x915 (tavern first view, open bag, realm spawn, open menu, castle square ?square=1) with a seeded Math.random, a fixed clock (steps once a minute), animations off, software GL, one fresh browser per screen (re-run on a browser crash). A pixel counts at pixelmatch threshold 0.15; a screen fails above 1% differing pixels (a normal run shows under 0.5%). Baselines are committed in `e2e/visual/baselines/`; `npm run visual:update` rewrites them (after an intended look change; look at the PNGs before committing). CI job `visual` in ci.yml runs it on every push and PR and uploads `e2e/visual/diffs/` (actual + diff images) as artifact `visual-diffs` on failure. If CI differs from the baselines only by fonts or GPU, copy the `*.actual.png` from the artifact over the baselines.

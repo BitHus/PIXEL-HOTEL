@@ -3,7 +3,7 @@
 // time, mugs, value of one mug) and a Brew button. Brewing: the drink, a progress bar and the time left. Ready: Collect (the
 // mugs never reach the bag by themselves). More barrels = more brews at once.
 
-import { brewCards, brewMs, brewReadyInMs, getDrinkType, getMaterialType, type Brew, type BrewCard, type MaterialId } from '@pixel-hotel/shared';
+import { brewCards, brewMs, brewReadyInMs, getDrinkType, getMaterialType, canBrewAgain, type Brew, type BrewCard, type MaterialId } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
 import './recipeGrid.css';
@@ -17,6 +17,8 @@ export interface BrewingHooks {
   start(barrelUid: number, drink: BrewCard['id']): void;
   /** Collect the finished brew of the open barrel. */
   collect(barrelUid: number): void;
+  /** EV3-1: event recipes (drinks.json `event`) show while this says their event runs (absent = never). */
+  eventDrinks?(): boolean;
 }
 
 export interface BrewingPanel {
@@ -40,6 +42,8 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
   let uid: number | null = null;
   let materials: Partial<Record<MaterialId, number>> = {};
   let brews: readonly Brew[] = [];
+  /** GP3-2: the last drink seen brewing at each barrel, for Again. A barrel brews one fixed batch, so there is no Max. */
+  const lastDrink = new Map<number, BrewCard['id']>();
 
   const card = (c: BrewCard): HTMLElement => {
     const d = getDrinkType(c.id);
@@ -63,6 +67,7 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
   const render = (): void => {
     const mine = uid === null ? undefined : brews.find((b) => b.barrelUid === uid);
     if (mine) {
+      lastDrink.set(mine.barrelUid, mine.drink);
       const d = getDrinkType(mine.drink);
       const left = brewReadyInMs(mine, now());
       const box = el('div', `panel-info cook-state${left > 0 ? '' : ' ready'}`);
@@ -76,9 +81,13 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
       list.replaceChildren();
       return;
     }
-    top.replaceChildren(helpFold('A barrel brews one drink at a time. Nothing is collected for you: tap the barrel when it is ready. More barrels brew more at once. Put the mugs on the menu (tap the bar) so guests can order them.'));
+    const lastId = uid === null ? undefined : lastDrink.get(uid);
+    const again = lastId && canBrewAgain(materials, lastId, hooks.eventDrinks?.() ?? false)
+      ? textButton(`Again: ${getDrinkType(lastId).name}`, () => uid !== null && hooks.start(uid, lastId), 'primary brew-again')
+      : null;
+    top.replaceChildren(...(again ? [again] : []), helpFold('A barrel brews one drink at a time. Nothing is collected for you: tap the barrel when it is ready. More barrels brew more at once. Put the mugs on the menu (tap the bar) so guests can order them.'));
     // VS 8: cookable first (stable sort keeps the data order inside each group).
-    list.replaceChildren(...brewCards(materials).map((c, i) => ({ c, i })).sort((a, b) => Number(b.c.can) - Number(a.c.can) || a.i - b.i).map((x) => card(x.c)));
+    list.replaceChildren(...brewCards(materials, hooks.eventDrinks?.() ?? false).map((c, i) => ({ c, i })).sort((a, b) => Number(b.c.can) - Number(a.c.can) || a.i - b.i).map((x) => card(x.c)));
   };
 
   return {

@@ -1,0 +1,57 @@
+// GP3-10 PAIRINGS (docs/RESEARCH-GAMEPLAY-3DEC.md): a named drink + dish served at ONE table (the same group) within the visit toasts and
+// adds a small renown. Renown only (display ladder, no gems, no gold, no faucet). A fixed list; order does not matter.
+import type { GameState } from './gameState.ts';
+import { addSeen } from './seen.ts';
+import type { SeenMap } from './types.ts';
+
+export const PAIRING_RENOWN = 3;
+
+/** drink + dish; every id is checked against the data in pairings.test.ts. */
+export const PAIRINGS: readonly { drink: string; dish: string }[] = [
+  { drink: 'root_ale', dish: 'roasted_turnip' },
+  { drink: 'root_ale', dish: 'potato_stew' },
+  { drink: 'carrot_cider', dish: 'carrot_soup' },
+  { drink: 'carrot_cider', dish: 'pumpkin_pie' },
+  { drink: 'pumpkin_stout', dish: 'pumpkin_pie' },
+  { drink: 'sweetmead', dish: 'pickled_beets' },
+  { drink: 'sweetmead', dish: 'beet_stew' },
+  { drink: 'nettle_wine', dish: 'leek_broth' },
+  { drink: 'briar_beer', dish: 'onion_tart' },
+  { drink: 'frost_cider', dish: 'berry_pudding' },
+  { drink: 'ember_stout', dish: 'pepper_roast' },
+  { drink: 'glowcap_tonic', dish: 'cap_skewers' },
+  { drink: 'moonmilk_porter', dish: 'sunmelon_tart' },
+  { drink: 'root_ale', dish: 'grilled_perch' },
+];
+
+/** The pairing of two items (any order), or null. */
+export function pairingOf(a: string, b: string): { drink: string; dish: string } | null {
+  return PAIRINGS.find((p) => (p.drink === a && p.dish === b) || (p.drink === b && p.dish === a)) ?? null;
+}
+
+/** The pairing a guest's new item makes with what the rest of its group is eating now (or null). */
+export function pairingAtTable(state: Pick<GameState, 'tavern'>, guestId: number, item: string): { drink: string; dish: string } | null {
+  const me = state.tavern.guests.find((g) => g.id === guestId);
+  if (!me) return null;
+  for (const g of state.tavern.guests) {
+    if (g.id === guestId || g.groupId !== me.groupId || g.phase !== 'eat' || !g.order) continue;
+    const p = pairingOf(g.order.item, item);
+    if (p) return p;
+  }
+  return null;
+}
+
+/** The Player.seen key of a pairing (no SAVE bump: the same keys as errands). The count = times served. */
+export function pairingKey(p: { drink: string; dish: string }): string {
+  return `pairing:${p.drink}+${p.dish}`;
+}
+
+/** Records one served pairing in Player.seen (firstSeenAt = the first time). */
+export function recordPairing(seen: SeenMap, p: { drink: string; dish: string }, at: number): SeenMap {
+  return addSeen(seen, pairingKey(p), 1, at);
+}
+
+/** The pairings the player has found so far, in PAIRINGS order. Never lists an unfound one. */
+export function foundPairings(seen: SeenMap): { drink: string; dish: string }[] {
+  return PAIRINGS.filter((p) => (seen[pairingKey(p)]?.count ?? 0) > 0).map((p) => ({ drink: p.drink, dish: p.dish }));
+}

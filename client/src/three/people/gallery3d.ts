@@ -9,7 +9,7 @@ import { lookOf, ramp4 } from './look3d.ts';
 import { guestLook3d } from './guestDress3d.ts';
 import { ROLES, roleLook } from './roles3d.ts';
 import { furnitureModel } from '../models.ts';
-import { itemModel } from '../room/itemModel.ts';
+import { itemModel, trayModel } from '../room/itemModel.ts';
 import { floatAbove, headTopAt, MARKER_LIFT, sitHipLift } from './blocky/heights.ts';
 import { BLOCKY, trayAt } from './blocky/proportions.ts';
 
@@ -114,7 +114,7 @@ if (rowsWanted.includes('scene')) {
   waiter.carry(true);
   const tray = new THREE.Group();
   tray.position.set(0, trayAt().y, trayAt().z);
-  tray.add(new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.04, 0.42), new THREE.MeshStandardMaterial({ color: hex('walnut') })));
+  tray.add(trayModel());
   for (let i = 0; i < 3; i++) {
     const m = itemModel('root_ale');
     m.scale.setScalar(0.8);

@@ -19,7 +19,7 @@ import { realmTreeTrunkAt } from './trees.ts';
 import { bodyCells, type RealmBody } from './walk.ts';
 
 export type RealmProblem =
-  | 'protected' // inside the tavern, shaft house or pond plot (W1, plots.ts)
+  | 'protected' // inside the tavern, shaft house or pond plot (W1, plots.ts), or the gen 2 wilds (plots.ts inWilds)
   | 'outside' // off the land (the window) or below it
   | 'too_high' // above the build limit (y REALM_H - 1)
   | 'taken' // a block is there (lava may be filled), or a plant grows there
@@ -41,6 +41,12 @@ export type RealmProblem =
   | 'already_spliced'
   | 'ripe'
   // WG1 trees (trees.ts)
+  // WG8 pond stocking (pondStock.ts)
+  | 'not_fish' // not a stockable fish (a thing, a legendary, not a fish at all)
+  | 'wrong_water' // that rank does not bite in this pond (a rare fish needs a bigger pond)
+  | 'pond_full' // the pond holds as many kinds as its size allows
+  | 'already_stocked'
+  | 'not_stocked'
   | 'tree' // a tree stands on this block or fills this cell (chop it first)
   | 'no_tree' // no tree on this block
   | 'regrowing' // a stump: the wild tree grows back (leftMs)

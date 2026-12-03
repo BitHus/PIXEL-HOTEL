@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { GUIDE_V2_NEW, GUIDE_V2_STEPS, guideV2Current, guideV2Finished, guideV2Percent, guideV2Shown, tickGuideV2, type GuideV2State } from '@pixel-hotel/shared';
 
 const CLIENT_SENDERS = [
-  'block_placed', 'block_punched', 'brew_collected', 'cellar_built', 'clay_harvested', 'crypt_entered', 'dish_stocked', 'fish_caught', 'gems_spent',
-  'guest_served', 'mine_found', 'plant_planted', 'planks_gained', 'prices_set', 'rich_soil_spliced', 'seed_gained', 'splice_done', 'stone_seed_gained',
+  'block_placed', 'block_punched', 'brew_collected', 'brew_started', 'cellar_built', 'clay_harvested', 'crypt_entered', 'dish_stocked', 'fish_caught', 'gems_spent',
+  'guest_served', 'mine_found', 'plant_planted', 'planks_gained', 'prices_set', 'quests_opened', 'board_opened', 'craving_seen', 'rich_soil_spliced', 'seed_gained', 'splice_done', 'stone_seed_gained',
   'tavern_entered', 'traveller_served', 'tree_chopped', 'turnip_planted', 'walk', 'wall_piece_hung',
 ];
 

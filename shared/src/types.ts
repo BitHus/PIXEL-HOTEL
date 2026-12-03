@@ -180,7 +180,13 @@ export interface FurnitureItem {
 /** The blocks (shared/data/blocks.json, step BG5). They stack in the bag like materials. */
 export type BlockId = 'dirt' | 'clay' | 'thatch' | 'planks' | 'stone' | 'glass' | 'brick' | 'lantern_block' | 'mossy_stone' | 'cinder_block'
   | 'sandstone' | 'hay_bale' | 'wicker' | 'copper_plate' | 'rich_soil' | 'marble' | 'frost_brick' | 'rune_stone' | 'amber_block' | 'lava_glass' | 'quartz' | 'obsidian'
-  | 'plank_stairs' | 'oak_stairs';
+  | 'plank_stairs' | 'oak_stairs' | 'song_block' | 'spring_cushion' | 'call_bell'
+  | StainedGlassId;
+/** SH1 DYES: the eight palette colours a dye comes in (one dye item and one stained glass block each, crafted at the Workshop's Dye tub tab). */
+export type DyeColour = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple' | 'white' | 'black';
+export type DyeId = `${DyeColour}_dye`;
+/** SH4: a see-through tinted glass block (blocks.json crafted: true, no seed), made from clear glass and a dye. */
+export type StainedGlassId = `${DyeColour}_glass`;
 export type BaseMaterialId =
   | 'bone'
   | 'cloth'
@@ -196,7 +202,12 @@ export type BaseMaterialId =
   // The mine and the forge (section 10c, step 9c).
   | OreId
   | BarId
-  | 'gem';
+  | 'gem'
+  // EV3-1 MIDWINTER LIGHTS (events/midwinter.ts): the bough from a realm tree felled during the event, and the dated keepsake stamp.
+  | 'pine_bough'
+  | 'midwinter_stamp_2026'
+  // SH1: the dyes (materials.json, crafted at the Dye tub from crops and coal).
+  | DyeId;
 export type EnemyDropId =
   | 'slime_gel' | 'sticky_core' | 'royal_jelly' | 'slime_crown'
   | 'bat_wing' | 'echo_fang' | 'moon_membrane' | 'night_pearl'
@@ -244,7 +255,7 @@ export type TreeDropId = 'resin' | 'amber' | 'golden_acorn';
 /** The tavern's drinks (step 9t, shared/data/drinks.json): brewed in a barrel, served by the mug. */
 /** The drinks drinks.json brews (fresh). */
 export type BaseDrinkId = 'root_ale' | 'carrot_cider' | 'pumpkin_stout' | 'glowcap_tonic'
-  | 'sweetmead' | 'nettle_wine' | 'briar_beer' | 'frost_cider' | 'ember_stout' | 'moonmilk_porter';
+  | 'sweetmead' | 'nettle_wine' | 'briar_beer' | 'frost_cider' | 'ember_stout' | 'moonmilk_porter' | 'pinewarm_cider';
 /** How far a drink has ripened in a cask (step K2): fresh is the plain drink. */
 export type DrinkTier = 'aged' | 'vintage' | 'reserve';
 /** A drink item: the plain drink, or its aged / vintage tier (`root_ale_aged`, built from drinks.json by materials.ts). */
@@ -319,12 +330,16 @@ export type LedgerReason =
   // Casks (step K2): fresh mugs into a cask on a keg rack, and the ripened mugs out.
   | 'cask_fill'
   | 'cask_collect'
+  // F4 CELLAR RATS: a mug nibbled out of a cask on a night (a note only, no materials).
+  | 'rats'
   | 'tavern'
   | 'tavern_gift'
   // CEL-4: gold paid for a new room (the cellar).
   | 'build'
   // Taps (step T1): mugs moved from the bag onto a tap and back (nothing is found or lost).
   | 'tap'
+  // WG8: a caught fish released into a realm pond and taken back out (nothing is found, lost or paid).
+  | 'stock'
   // 3e FOOD STASH: plates moved from the bag into a stash slot (the serving hatch) and back (nothing is found or lost).
   | 'stash'
   // Packs (step BG8): a pack opened for gems; a spare piece of clothing sold for gold.
@@ -353,6 +368,8 @@ export type LedgerReason =
   | 'trade'
   // GOLD AS FURNITURE (goldFurni.ts): wallet gold minted into coin pieces or pieces melted back (both ways, no fee, nothing found).
   | 'exchange'
+  // EV3-1 MIDWINTER LIGHTS: a bough from a felled realm tree, the event's limited rewards (events/midwinter.ts).
+  | 'event'
   | 'debug';
 
 export interface LedgerEntry {
@@ -375,7 +392,7 @@ export interface LedgerEntry {
 
 /** Gear made at the forge (section 10c, shared/data/forge.json). Player.gear holds at most one
  *  piece per slot (weapon, armor, pickaxe): an upgrade replaces the piece before it. */
-export type GearId = 'copper_sword' | 'iron_sword' | 'mithril_sword' | 'leather_armor' | 'iron_armor' | 'mithril_armor' | 'steel_pickaxe' | 'steel_axe' | 'copper_reel_rod' | 'mithril_rod' | 'bucket';
+export type GearId = 'copper_sword' | 'iron_sword' | 'mithril_sword' | 'leather_armor' | 'iron_armor' | 'mithril_armor' | 'copper_pickaxe' | 'iron_pickaxe' | 'steel_pickaxe' | 'copper_axe' | 'iron_axe' | 'steel_axe' | 'wide_hoe' | 'copper_reel_rod' | 'mithril_rod' | 'bucket';
 
 /** The best catch of one fish species (Player.fishRecords). */
 export interface FishRecord {

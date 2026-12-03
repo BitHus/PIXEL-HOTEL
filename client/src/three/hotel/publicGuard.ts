@@ -5,8 +5,8 @@
 // the avatar stands (PUBLIC_REFUSED_CALLS) is refused. Leaving the public room takes the shadows off (the prototype methods come back).
 // STAND-IN: the plan's GameAPI enterPublic / leavePublic + an inPublicRoom guard inside LocalGameAPI replace this (HOOKS NEEDED in NOTES).
 import {
-  PUBLIC_REFUSED_CALLS, hotelLookup, isHotelType, planSit, publicGrid, publicPath, type BlockResult, type DropItemReply, type FurnitureItem,
-  type GameAPI, type NavGrid, type Point, type PublicScene, type RoomDropsView, type SitResult,
+  PUBLIC_REFUSED_CALLS, buildNavGrid, findPath, hotelLookup, isHotelType, planSit, roomBlockers, type BlockResult, type DropItemReply, type FurnitureItem,
+  type FurnitureLookup, type GameAPI, type NavGrid, type Point, type PublicScene, type Room, type RoomDropsView, type SitResult,
 } from '@pixel-hotel/shared';
 
 /** Refusal replies by call (the shape each caller expects; null where the API answers null). */
@@ -23,8 +23,11 @@ export const viewItemsOf = (scene: PublicScene): FurnitureItem[] => scene.items.
 
 export interface PublicGuard {
   readonly on: boolean;
-  /** Shadows the api for this scene; `from` is where the avatar stands now (px). */
-  enter(scene: PublicScene, from: () => Point): void;
+  /**
+   * Shadows the api for this scene; `from` is where the avatar stands now (px). Any data room works (the castle square, CS1): `lookup`
+   * resolves its local types (default: the hotel's), `viewItems` are the pieces the room view draws (default: the registered ones).
+   */
+  enter(scene: { room: Room; items: FurnitureItem[] }, from: () => Point, opts?: { lookup?: FurnitureLookup; viewItems?: FurnitureItem[] }): void;
   /** Takes every shadow off. */
   exit(): void;
 }
@@ -43,17 +46,19 @@ export function createPublicGuard(api: GameAPI): PublicGuard {
     get on() {
       return shadowed.length > 0;
     },
-    enter(scene, from) {
+    enter(scene, from, opts) {
       exit();
+      const lookup = opts?.lookup ?? hotelLookup;
       let grid: NavGrid | null = null;
-      const g = (): NavGrid => (grid ??= publicGrid(scene));
-      const viewItems = viewItemsOf(scene);
-      shadow('walk', async (to: Point): Promise<Point[] | null> => (Number.isFinite(to.x) && Number.isFinite(to.y) ? publicPath(scene, from(), to, g()) : null));
+      // The same grid as grandHotel.ts publicGrid (its furniture, local types included, blocks) and the same A*.
+      const g = (): NavGrid => (grid ??= buildNavGrid(scene.room, roomBlockers(scene.room, scene.items, lookup)));
+      const viewItems = opts?.viewItems ?? scene.items.filter((i) => !isHotelType(i.typeId));
+      shadow('walk', async (to: Point): Promise<Point[] | null> => (Number.isFinite(to.x) && Number.isFinite(to.y) ? findPath(g(), from(), to) : null));
       shadow('stopWalk', async (): Promise<void> => {});
       shadow('sit', async (uid: number, tap?: Point): Promise<SitResult | null> => {
         const item = scene.items.find((i) => i.uid === uid);
         if (!item) return null;
-        return planSit(g(), from(), item, hotelLookup(item.typeId), tap ?? null, []);
+        return planSit(g(), from(), item, lookup(item.typeId), tap ?? null, []);
       });
       shadow('getItems', async (): Promise<FurnitureItem[]> => viewItems.map((i) => ({ ...i })));
       shadow('stepRoomDrops', async (): Promise<RoomDropsView> => ({ roomId: scene.room.id, drops: [], picked: [], gains: [], bagFull: false, banked: [] }));

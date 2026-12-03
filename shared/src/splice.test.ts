@@ -356,6 +356,6 @@ describe('migration 17 -> 18', () => {
   });
 
   it('no block is missing its seed in a recipe', () => {
-    for (const b of BLOCK_TYPES) expect(getBlockType(b.id).seedId).toBe(`${b.id}_seed`);
+    for (const b of BLOCK_TYPES) expect(getBlockType(b.id).seedId).toBe(b.crafted ? null : `${b.id}_seed`); // SH4: crafted stained glass has no seed
   });
 });

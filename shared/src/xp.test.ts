@@ -21,6 +21,7 @@ describe('xp from every loop (xp.json)', () => {
     expect(xpFor({ t: 'floor_exit' })).toBe(5);
     expect(xpFor({ t: 'book_entry', count: 2 })).toBe(4);
     expect(xpFor({ t: 'claim' })).toBe(10);
+    expect(xpFor({ t: 'landmark' })).toBe(5); // WG12: a realm landmark found once
     expect(xpFor({ t: 'cook', dishes: -2 })).toBe(0);
     for (const v of Object.values(XP_TABLE)) if (typeof v === 'number') expect(Number.isInteger(v) && v >= 0).toBe(true);
   });

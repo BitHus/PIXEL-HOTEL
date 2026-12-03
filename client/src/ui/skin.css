@@ -3378,3 +3378,26 @@ body,
 /* #7 Room and Settings have no tab row: give them the same top offset as the tabbed panels (Book, Skills) so the title row and the X are on screen. */
 .panel.room-panel,
 .panel.settings-panel { padding-top: 39px; }
+
+/* GP3-2 make-max: Max / Again buttons (same plain look as the tap Fill button, 44 px touch). */
+.cook-max,
+.make-max,
+.cook-again,
+.brew-again {
+  min-height: var(--touch);
+}
+.cook-again,
+.brew-again {
+  width: 100%;
+  margin-bottom: 6px;
+}
+
+.make-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+.cook-batch .cook-qty-label {
+  flex: 0 0 auto;
+}

@@ -6,10 +6,10 @@ body.in-realm3d .orders-strip,
 body.in-realm3d .pour-hint,
 body.in-realm3d .first-ten,
 body.in-realm3d .guide-pointer,
-body.in-realm3d .em3d-btn,
-body.in-realm3d .g2.ui-panel {
+body.in-realm3d .em3d-btn {
   display: none !important;
 }
+/* I2 FIRST 10 MINUTES: the guide card (.g2) stays on the land: its seed and splice steps are done HERE. */
 
 #ui .rl3d {
   position: absolute;
@@ -96,27 +96,35 @@ body.in-realm3d .g2.ui-panel {
 #ui.inv3d-on .rl3d {
   visibility: hidden;
 }
-/* WG4 BUCKET: only when a bucket is forged; a 52 px disc above Jump in the same column (never the right column). On = the bucket is in
-   hand (taps scoop / pour), a blue ring; full = a water dot. */
-#ui .rl3d-bucket {
-  width: 52px;
-  height: 52px;
+
+/* REALM WATER 3D: the bucket in the hotbar's last empty slot (game/inventory3d.ts paintTool). A small water gauge on its bottom edge:
+   an empty outline, filled blue while the bucket carries water. */
+#ui .hotbar-slot.tool-slot {
+  position: relative;
 }
-#ui .rl3d-bucket[hidden] {
-  display: none;
-}
-#ui .rl3d .rl3d-bucket.on {
-  background: rgba(40, 92, 196, 0.85);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0 0 2px #2ce8f5, 0 3px 0 rgba(24, 20, 37, 0.55);
-}
-#ui .rl3d-bucket.full::after {
+#ui .hotbar-slot.tool-slot::after {
   content: '';
   position: absolute;
-  top: 5px;
-  right: 6px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #2ce8f5;
-  box-shadow: 0 0 0 2px #181425;
+  left: 22%;
+  right: 22%;
+  bottom: 4px;
+  height: 5px;
+  border-radius: 3px;
+  border: 1px solid #c0cbdc;
+  background: rgba(24, 20, 37, 0.55);
+  pointer-events: none;
+}
+#ui .hotbar-slot.tool-slot.tool-full::after {
+  background: #0099db;
+  border-color: #2ce8f5;
+}
+
+/* TESTER 3 DEC B 3: on a phone a toast ('Wait until the bobber goes under...') sat on the Punch / Jump column. In the realm a toast
+   ends left of that column (edge + 52 + 14 + 68 + 8 from the right) and wraps to more lines instead. */
+@media (max-width: 700px) {
+  body.in-realm3d #ui .toast.toast.ui-hud:not([hidden]) {
+    right: auto;
+    width: max-content;
+    max-width: calc(100vw - 8px - 152px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  }
 }

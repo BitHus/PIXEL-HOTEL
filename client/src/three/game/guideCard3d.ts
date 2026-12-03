@@ -2,7 +2,7 @@
 // current step (at most 8 words) over a percent bar. A tap opens it: the hint button, the next steps (free phase: pick one to highlight it) and Skip (forced
 // steps: a short tap skips ONE step, a 700 ms hold skips ALL forced steps). No rules here: shared/src/guideV2.ts decides everything.
 import {
-  GUIDE_V2_SKIP_HOLD_MS, guideV2Current, guideV2Forced, guideV2HasDoable, guideV2Hint, guideV2Next, guideV2Percent, guideV2Phase, openBonus,
+  GUIDE_V2_SKIP_HOLD_MS, guideV2Current, guideV2Forced, guideV2HasDoable, guideV2Hint, guideV2Next, guideV2Percent, guideV2HoldOpen, guideV2Phase, openBonus,
   type GuideV2State,
 } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
@@ -60,6 +60,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   ui.appendChild(card);
 
   let open = false;
+  let underPanel = false; // a panel is open: the hold-open (I2d) waits until it closes
   let hintOn = false;
   let last: { state: GuideV2State; picked: string | null } | null = null;
   const toggle = (): void => {
@@ -132,6 +133,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
 
   function drawCard(state: GuideV2State, picked: string | null): void {
     const phase = guideV2Phase(state);
+    if (guideV2HoldOpen(state) && !underPanel) open = true; // I2d (owner 3 Dec): the card stays open until the first pour
     const cur = (picked ? guideV2Next(state, 99).find((n) => n.step.id === picked)?.step : null) ?? guideV2Forced(state) ?? guideV2Current(state) ?? guideV2Next(state, 1)[0]?.step ?? null;
     const bonus = openBonus(state);
     const line = bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.text : (cur ? walkLine(cur.id, moveModeOf(), cur.text) : 'Nothing to do right now');
@@ -178,8 +180,15 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     el: card,
     /** UI PASS 1 Dec: a panel opened: the unfolded card (hint, next steps, Skip) folds so it never covers the panel's title and tabs. */
     fold(): void {
+      underPanel = true;
       if (!open) return;
       open = false;
+      draw();
+    },
+    /** The panel closed: the hold-open (I2d) may unfold the card again. */
+    unfold(): void {
+      if (!underPanel) return;
+      underPanel = false;
       draw();
     },
     get isOpen(): boolean {

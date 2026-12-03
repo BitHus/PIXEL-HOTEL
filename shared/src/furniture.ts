@@ -25,6 +25,8 @@ import renownFurnitureData from '../data/furniture/renown.json';
 import clawFurnitureData from '../data/furniture/claw.json';
 import goldFurnitureData from '../data/furniture/gold.json';
 import visitorsFurnitureData from '../data/furniture/visitors.json';
+import eventFurnitureData from '../data/furniture/events.json';
+import feastFurnitureData from '../data/furniture/feast.json';
 import { APPROACH_REACH_PX, BUILD_CELL, CASHIER_BEHIND_PX, CELLAR_RACK_MAX_BY_LEVEL,
   STAFF_ZONE_DEPTH_PX,
   STAFF_ZONE_SIDE_PX, SNAP, WALL_BAND } from './config.ts';
@@ -49,6 +51,9 @@ export const FURNITURE_TYPES = [
   ...(clawFurnitureData as FurnitureType[]),
   ...(goldFurnitureData as FurnitureType[]),
   ...(visitorsFurnitureData as FurnitureType[]),
+  // EV3-1: limited event pieces (inCatalog false, earned in play only; events/midwinter.ts).
+  ...(eventFurnitureData as FurnitureType[]),
+  ...(feastFurnitureData as FurnitureType[]),
 ];
 
 const TYPES_BY_ID = new Map(FURNITURE_TYPES.map((t) => [t.id, t]));

@@ -11,6 +11,7 @@ import {
   REALM_GROUND_Y,
   REALM_H,
   REALM_HILL_MAX,
+  REALM_LAVA_FREE_RADIUS,
   REALM_LAVA_POCKETS,
   REALM_MAX,
   REALM_POOL_DIST,
@@ -65,12 +66,13 @@ function featuresOf(seed: number): Features {
   const hit = featureCache.get(seed);
   if (hit) return hit;
   const rnd = rngOf(seed ^ 0x1a7a);
-  const pockets = Array.from({ length: REALM_LAVA_POCKETS }, () => ({
-    x: 3 + rnd() * (REALM_MAX - 6),
-    z: 3 + rnd() * (REALM_MAX - 6),
-    y: 1.5 + rnd() * 2,
-    r: 1.2 + rnd() * 0.8,
-  }));
+  // L6: a pocket whose edge would come within REALM_LAVA_FREE_RADIUS of the middle is drawn again (pure: the same rnd stream).
+  const pockets = Array.from({ length: REALM_LAVA_POCKETS }, () => {
+    for (;;) {
+      const p = { x: 3 + rnd() * (REALM_MAX - 6), z: 3 + rnd() * (REALM_MAX - 6), y: 1.5 + rnd() * 2, r: 1.2 + rnd() * 0.8 };
+      if (Math.hypot(p.x - MID, p.z - MID) - p.r >= REALM_LAVA_FREE_RADIUS + 0.5) return p;
+    }
+  });
   const a = rnd() * Math.PI * 2;
   const dist = REALM_POOL_DIST.min + rnd() * (REALM_POOL_DIST.max - REALM_POOL_DIST.min);
   const pool = { x: MID + Math.cos(a) * dist, z: MID + Math.sin(a) * dist, r: REALM_POOL_R };

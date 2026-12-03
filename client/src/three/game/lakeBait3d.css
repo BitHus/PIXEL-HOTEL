@@ -1,0 +1,20 @@
+/* FIXLIST 3 DEC C #3: bait chips in Lantern Dark: one scrolling row, 44 px tall, candle outline = chosen. */
+#ui .lake-bait::-webkit-scrollbar { display: none; }
+#ui .lake-bait-chip {
+  flex: none;
+  min-height: 44px;
+  padding: 4px 8px;
+  font: var(--fs-sm, 12px)/1.2 var(--font);
+  color: var(--ui-text);
+  background: rgba(24, 20, 37, 0.85);
+  border: 0;
+  border-radius: var(--r-s);
+  box-shadow: 0 0 0 1px var(--ui-line);
+  text-align: center;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+#ui .lake-bait-chip.on { box-shadow: 0 0 0 2px var(--ui-accent); color: var(--ui-accent); }

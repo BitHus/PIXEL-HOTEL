@@ -16,6 +16,7 @@ import { liftPicker } from './mineLift3d.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import { flashScreen, showExitChoice, showResume, showRunResult } from '../../ui/runScreens.ts';
 import type { Toast } from '../../ui/toast.ts';
+import { guardianFeedback, ladderHintAfterGuardian } from './mineGuardian.ts';
 import { caveMineDebug } from '../../api/caveDebug.ts';
 import { createCameraRig } from '../core/cameraRig.ts';
 import type { Screen } from '../core/input.ts';
@@ -384,6 +385,13 @@ export function setupMine3d(h: Mine3dHooks) {
         noTargetAt = clockS;
       }
       else if (e.t === 'kill') mobs.kill(e.enemyId);
+      else if (e.t === 'guardian_blocks' || e.t === 'guardian_phase' || e.t === 'guardian_down') {
+        const fb = guardianFeedback(e);
+        if (fb) {
+          toast(fb.toast);
+          shake = Math.max(shake, fb.shake);
+        }
+      }
       else if (e.t === 'level_up') toast(`Level ${e.level}!`);
       else if (e.t === 'drop_full') toast('Bag full: that one stays on the ground.');
       else if (e.t === 'rope_start') toast('Roping up: stand still for 3 seconds.');
@@ -653,7 +661,7 @@ export function setupMine3d(h: Mine3dHooks) {
       fog.update(r.map, disp, lightPx);
       const g = rig.ground();
       map.refresh(r, fog.seen, fog.seen.size, { x: ax, z: az }, g);
-      const hint = runLadderHint(r); // a cave floor: the ladder hint; an old dig run: the portal hint
+      const hint = ladderHintAfterGuardian(r); // a cave floor: the ladder hint; an old dig run: the portal hint
       map.update(dt, t, { x: ax, z: az }, hint?.near ?? 0);
       mobs.update(dt, t, r, fog.lit, { x: ax, z: az }, { pos: (id) => mobTrails.at(id, rt), frozen: t < hitStopUntil });
       // The lantern hangs a little toward the camera, so the avatar's face and the blocks in front are lit (not only the top of its head).

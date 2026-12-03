@@ -1,0 +1,57 @@
+// W-B8 RIPE TAG (3D): the small "x2-4" number over a RIPE plant (what a punch will drop, shared farmRipe.ts ripeCount / ripeCountText).
+// Pure part: which plants get a tag and its text. Draw part: ONE depth-tested sprite material per distinct text (canvas texture cache).
+// Spliced plants and plants whose item is unknown give no tag (their harvest is one new seed, nothing to promise). No rules here.
+import * as THREE from 'three';
+import { ripeCount, ripeCountText, type Plant } from '@pixel-hotel/shared';
+import { plantState } from './plantLooks.ts';
+
+/** The tag text for a plant at `now`, or null: only ripe, unspliced plants of a known item show one. */
+export function ripeTagText(plant: Plant, now: number): string | null {
+  if (plant.with !== undefined || !plantState(plant, now).ripe) return null;
+  const rc = ripeCount(plant);
+  if (rc.item === null) return null;
+  return ripeCountText(rc);
+}
+
+/** Where the tag floats above the plant's foot (world units). */
+export const RIPE_TAG_Y = 1.15;
+const TAG_H = 0.2;
+const PX = 16;
+
+const mats = new Map<string, { mat: THREE.SpriteMaterial; aspect: number }>();
+
+function tagMaterial(text: string): { mat: THREE.SpriteMaterial; aspect: number } {
+  let m = mats.get(text);
+  if (m) return m;
+  const w = Math.max(PX * 2, text.length * 7 + 8);
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = PX;
+  const g = canvas.getContext('2d');
+  if (g) {
+    g.imageSmoothingEnabled = false;
+    g.fillStyle = 'rgba(32,24,20,0.82)';
+    g.fillRect(1, 1, w - 2, PX - 2);
+    g.fillStyle = '#feae34';
+    g.font = "11px 'Pixelify Sans', monospace";
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(text, w / 2, PX / 2 + 1);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  m = { mat: new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: true, depthWrite: false, fog: false }), aspect: w / PX };
+  mats.set(text, m);
+  return m;
+}
+
+/** A tag sprite for this text (materials shared per text). */
+export function ripeTagSprite(text: string): THREE.Sprite {
+  const { mat, aspect } = tagMaterial(text);
+  const s = new THREE.Sprite(mat);
+  s.scale.set(TAG_H * aspect, TAG_H, 1);
+  s.renderOrder = 15;
+  return s;
+}

@@ -11,13 +11,19 @@ import {
   bonusesOf,
   placeBlock,
   rotateStair,
+  undoRoomLine,
+  type Room,
+  type UndoCell,
   isStairsId,
   topStair,
   stairFacingFrom,
-  hitBlock,
+  sweepHitBlock,
+  sweepTierOf,
   hitPlant,
   inReach,
   plantSeed,
+  plantSeedRow,
+  hoeRowLength,
   roomBlocksProblem,
   SPLICE_HINT,
   spliceSeed,
@@ -60,6 +66,14 @@ export const blocksFarmApi = {
     return { kind: 'placed', room: h.roomById(room.id)!, c, r, gains: [] };
   },
 
+  async undoBlockLine(h: LocalGameAPI, cells: readonly UndoCell[], blockId: string): Promise<{ room: Room; returned: number } | null> {
+    const room = h.room();
+    const res = undoRoomLine(h.state, room.id, cells, blockId, h.now());
+    if (res.returned === 0) return null;
+    h.commitBlocks(res.state);
+    return { room: h.roomById(room.id)!, returned: res.returned };
+  },
+
   async rotateBlock(h: LocalGameAPI, c: number, r: number): Promise<BlockResult> {
     const room = h.room();
     const me = h.avatarNow();
@@ -69,20 +83,24 @@ export const blocksFarmApi = {
     return { kind: 'placed', room: h.roomById(room.id)!, c, r, gains: [] };
   },
 
-  async hitBlock(h: LocalGameAPI, c: number, r: number): Promise<BlockResult> {
+  async hitBlock(h: LocalGameAPI, c: number, r: number, sweep = true): Promise<BlockResult> {
     const room = h.room();
     const me = h.avatarNow();
     const now = h.now();
-    const res = hitBlock(h.state, room.id, c, r, now, h.lastBlockHitAt, h.rng, me, undefined, h.groundDrops(room.kind));
+    // GP3-5 TOOL SWEEPS: the forged pickaxe's tier (fewer hits; iron / steel also hit the line behind the cell).
+    const tier = sweepTierOf(h.state.player.gear);
+    const res = sweepHitBlock(h.state, room.id, c, r, now, h.lastBlockHitAt, h.rng, me, { tier, sweep, ground: h.groundDrops(room.kind), standing: h.standingPoints() });
     if (!res.ok) return res.problem === 'reach' ? h.walkCloser(me, c, r) : { kind: 'refused', problem: res.problem };
     h.lastBlockHitAt = now;
-    if (res.kind === 'cracked') {
+    const swept = res.swept ? { swept: res.swept } : {};
+    if (res.kind === 'cracked' && !res.swept) {
       h.commit(res.state);
       return { kind: 'cracked', room: h.roomById(room.id)!, c, r, hits: res.hits, hardness: res.hardness, gains: [] };
     }
     const gains = gainsSince(h.state, res.state);
     h.commitBlocks(res.state);
-    return { kind: 'broken', room: h.roomById(room.id)!, c, r, gains };
+    if (res.kind === 'cracked') return { kind: 'cracked', room: h.roomById(room.id)!, c, r, hits: res.hits, hardness: res.hardness, gains, ...swept };
+    return { kind: 'broken', room: h.roomById(room.id)!, c, r, gains, ...swept };
   },
 
   async buyBlocks(h: LocalGameAPI, blockId: string, qty: number): Promise<GainList | null> {
@@ -91,17 +109,19 @@ export const blocksFarmApi = {
   },
 
   /** Plants a seed in a soil cell (step BG6): within reach, else the avatar walks closer first. */
-  async plantSeed(h: LocalGameAPI, c: number, r: number, seed: SeedId): Promise<BlockResult> {
+  async plantSeed(h: LocalGameAPI, c: number, r: number, seed: SeedId, sweep = true): Promise<BlockResult> {
     const room = h.room();
     const me = h.avatarNow();
     // W4: a block seed in a room is refused in one-world mode (other seeds unchanged).
     const notHere = roomBlocksProblem(room.kind, seed, h.roomBlocks);
     if (notHere) return { kind: 'refused', problem: notHere };
-    const res = plantSeed(h.state, room.id, c, r, seed, h.now(), { standing: h.standingPoints(), from: me, reach: blockReachOf(bonusesOf(h.state.player)) });
+    // GP3-5 WIDE HOE: with the hoe a tap plants the row (one seed per cell); without it plantSeedRow is the single plant.
+    const res = plantSeedRow(h.state, room.id, c, r, seed, h.now(), { standing: h.standingPoints(), from: me, reach: blockReachOf(bonusesOf(h.state.player)) }, hoeRowLength(h.state.player.gear, sweep));
     if (!res.ok) return res.problem === 'reach' ? h.walkCloser(me, c, r) : { kind: 'refused', problem: res.problem };
     // The farm quest: plant your first seed (any seed counts).
     h.commitBlocks(h.hintDone(res.state, FARM_HINT));
-    return { kind: 'planted', room: h.roomById(room.id)!, c, r, gains: [] };
+    const extra = res.planted.slice(1);
+    return { kind: 'planted', room: h.roomById(room.id)!, c, r, gains: [], ...(extra.length > 0 ? { extra } : {}) };
   },
 
   /** One punch at a plant (step BG6): a grown one is harvested, an unripe one is left alone. */

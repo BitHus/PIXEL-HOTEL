@@ -3,6 +3,16 @@
 // number must change (owner decision), never the limit.
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { AXE_COOLDOWN_MS, TREE_HITS } from './config/lakeside.ts';
+import { AXE_TREE_HITS, HOE_ROW } from './config/sweep.ts';
+import { FARM_START_SOIL } from './config.ts';
+import { chopSecondsPerTree, WALK_BETWEEN_TREES_S } from './balanceWorld.ts';
+import type { GameState } from './gameState.ts';
+import { plantSeedRow } from './hoeRow.ts';
+import { applyChange } from './ledger.ts';
+import { createNewPlayer } from './newPlayer.ts';
+import { seededRng } from './rng.ts';
+import { chop } from './woodcut.ts';
 import { cryptRound, guestGoldPerHour, STAGES, walletBiggestShare, walletGemsPerHour, walletBySource } from './balance.ts';
 import {
   SONG_GEMS_SHARE_MAX,
@@ -10,6 +20,7 @@ import {
   songWorstShare,
   clawPileValue,
   clawTriesPerDayMax,
+  companionGains,
   commissionDayShare,
   cryptRound2Mixed,
   cryptRound2Share,
@@ -21,6 +32,7 @@ import {
   nightGuestGems,
   oneOffSinks,
   realmDigRate,
+  sweepTapSaving,
   regularsWorstShare,
   SINK_HOURS_MIN,
   TREAT_RENOWN_GUESTS_MAX,
@@ -29,12 +41,22 @@ import {
   WORST_HOUR_MULT,
 } from './balanceFaucets.ts';
 import { CLAW_PRIZES } from './claw.ts';
+import { COMPANION_PAIRS, companionsOf } from './farmCompanions.ts';
+import { CROP_TYPES } from './materials.ts';
+import { COMPANION_GROW_MULT, COMPANION_VALUE_GAIN_MAX } from './config.ts';
 import { BALANCE_TARGETS, CLAW_TOKEN_CAP, DUNGEON_ROUND, GEM_STACK_MAX_PIECES, GOLD_PRICE_GEMS, HOUSE_BONUS_BEST, REALM_TERRAIN_GEMS, REGULAR_FAV_GEMS, RENOWN_BASE, SONG_TIP } from './config.ts';
 import { getFurnitureType } from './furniture.ts';
 import { gemStacks } from './gemStacks.ts';
 import { GOLD_PIECES, goldPieceGems } from './goldFurni.ts';
 import { houseBonus, houseBonusCap } from './houseBonus.ts';
 import { regularGems } from './regulars.ts';
+import { realmStartYield } from './balanceRealm.ts';
+import { RECIPES, recipeQty } from './crafting.ts';
+import { BLOCK_TYPES } from './blockTypes.ts';
+import { blockDrops } from './blocks.ts';
+import { getMaterialType, isMaterialId } from './materials.ts';
+import { packPool } from './packs.ts';
+import type { MaterialId } from './types.ts';
 
 describe('EC3 gems-per-hour ceiling', () => {
   for (const stage of STAGES) {
@@ -129,6 +151,77 @@ describe('EC3 realm drops and the plant cap', () => {
   });
 });
 
+describe('GP3-5 tool sweeps: no faucet, only fewer taps', () => {
+  const tiers = ['hand', 'copper', 'iron', 'steel'] as const;
+  it('items per block never change: digging out the start land gives the same items with every tool', () => {
+    const hand = realmStartYield(1);
+    for (const tier of tiers) {
+      const y = realmStartYield(1, undefined, undefined, tier);
+      expect(y.cells).toBe(hand.cells);
+      expect(y.items).toEqual(hand.items);
+      expect(y.gems).toBe(0);
+    }
+  });
+  it('items per hour exceed the hand rate by at most the tap saving (line / hit factor); Sweep off = the line of one', () => {
+    const hand = realmDigRate(1);
+    for (const tier of tiers) {
+      const r = realmDigRate(1, tier);
+      expect(r.gemsPerHour).toBe(0);
+      expect(r.itemsPerHour / hand.itemsPerHour, tier).toBeLessThanOrEqual(sweepTapSaving(tier) + 1e-9);
+      expect(r.itemValuePerHour / hand.itemValuePerHour, tier).toBeLessThanOrEqual(sweepTapSaving(tier) + 1e-9);
+      const off = realmDigRate(1, tier, false);
+      expect(off.itemsPerHour / hand.itemsPerHour, tier).toBeLessThanOrEqual(sweepTapSaving(tier) / (tier === 'iron' ? 2 : tier === 'steel' ? 3 : 1) + 1e-9);
+    }
+    expect(realmDigRate(1, 'hand').itemsPerHour).toBeCloseTo(hand.itemsPerHour, 9);
+    // the best tool still needs real time to dig out the start land (no instant land)
+    expect(realmDigRate(1, 'steel').minutes).toBeGreaterThan(5);
+  });
+});
+
+describe('GP3-5 axe tiers and the wide hoe: time saved only, no faucet', () => {
+  const tiers = ['hand', 'copper', 'iron', 'steel'] as const;
+  const hitsPerSwing = { hand: 1, copper: 1, iron: 1, steel: 2 } as const; // forge.json
+  const swings = (t: (typeof tiers)[number]): number => Math.ceil(AXE_TREE_HITS[t] / hitsPerSwing[t]);
+
+  it("every axe fells a tree in no fewer swings than the steel axe did before (3), so wood per hour never passes today's best", () => {
+    const best = Math.ceil(TREE_HITS / 2);
+    for (const t of tiers) expect(swings(t), t).toBeGreaterThanOrEqual(best);
+    expect(swings('hand')).toBeGreaterThan(swings('copper'));
+    expect(swings('copper')).toBeGreaterThan(swings('iron'));
+    // seconds per tree with the best tool = the old steel number: the lakeside wood per hour gate is unchanged
+    expect(chopSecondsPerTree(2)).toBeCloseTo(((best - 1) * AXE_COOLDOWN_MS) / 1000 + WALK_BETWEEN_TREES_S, 9);
+  });
+  it('items per tree do not depend on the axe: the same rng gives the same loot with every tier', () => {
+    const loot = (gear: string[]): unknown => {
+      const base = createNewPlayer(undefined, 0);
+      let st: GameState = { ...base, player: { ...base.player, gear: gear as never } };
+      for (let i = 0; i < 20; i++) {
+        const r = chop(st, 0, 1000 + i * AXE_COOLDOWN_MS, seededRng(11))!;
+        st = r.state;
+        if (r.result.kind === 'felled') return { loot: r.result.loot, gems: st.player.wallet.gems };
+      }
+      throw new Error('no fell');
+    };
+    const hand = loot([]);
+    for (const g of [['copper_axe'], ['iron_axe'], ['steel_axe']]) expect(loot(g)).toEqual(hand);
+  });
+  it('the wide hoe costs one seed per plant: a row of N uses exactly N seeds, plants N, pays no gems', () => {
+    const base = applyChange(createNewPlayer(undefined, 0), { reason: 'debug', materials: { turnip_seed: 9 } }, 0)!;
+    const farm = base.player.farmRoomId;
+    const c = FARM_START_SOIL.c + 2;
+    const r = FARM_START_SOIL.r;
+    const res = plantSeedRow(base, farm, c, r, 'turnip_seed', 1000, { standing: [], from: { x: FARM_START_SOIL.c * 32 + 16, y: r * 32 + 16 } }, HOE_ROW);
+    if (!res.ok) throw new Error(res.problem);
+    expect(res.planted.length).toBe(HOE_ROW);
+    expect(9 - (res.state.player.materials.turnip_seed ?? 0)).toBe(res.planted.length);
+    expect(res.state.player.wallet).toEqual(base.player.wallet);
+    expect(res.state.ledger.filter((e) => e.reason === 'plant').length - base.ledger.filter((e) => e.reason === 'plant').length).toBe(res.planted.length);
+  });
+  it('the hoe row is at most 3 cells', () => {
+    expect(HOE_ROW).toBeLessThanOrEqual(3);
+  });
+});
+
 describe('EC3 EC14 gem stacks keep totals', () => {
   it('every amount 0..5000 splits into pieces that sum exactly to it, never more than the max pieces', () => {
     for (let n = 0; n <= 5000; n++) {
@@ -177,5 +270,52 @@ describe('EC3 C6 the song tip (owner Q80: 1 gem + 3 renown per table guest)', ()
   }
   it('the tip is the owner\'s 1 gem', () => {
     expect(SONG_TIP).toBe(1);
+  });
+});
+
+describe('SH1 + SH4 dyes and stained glass: no faucet, no loop', () => {
+  const itemRecipes = RECIPES.filter((r) => r.makesKind === 'material');
+  const value = (id: string): number => getMaterialType(id as MaterialId).baseValue;
+  it('an item recipe never makes more value than it takes (dyes, stained glass)', () => {
+    expect(itemRecipes.length).toBeGreaterThan(0);
+    for (const r of itemRecipes) {
+      const cost = Object.entries(r.inputs).reduce((a, [id, n]) => a + value(id) * (n ?? 0), 0);
+      expect(value(r.makes) * recipeQty(r), r.id).toBeLessThanOrEqual(cost);
+    }
+  });
+  it('no cycle: crops/coal -> dye -> stained glass, and stained glass is no input of any recipe', () => {
+    for (const r of itemRecipes.filter((x) => x.makes.endsWith('_glass'))) {
+      for (const q of RECIPES) expect(Object.keys(q.inputs), q.id).not.toContain(r.makes);
+    }
+    for (const r of itemRecipes) for (const id of Object.keys(r.inputs)) expect(id.endsWith('_glass') && id !== 'glass', `${r.id} uses ${id}`).toBe(false);
+  });
+  it('stained glass: crafted only (no seed, no catalog, no pack), and breaking it pays no gems', () => {
+    const glass = BLOCK_TYPES.filter((b) => b.crafted);
+    expect(glass.map((b) => b.id).sort()).toEqual(['black_glass', 'blue_glass', 'green_glass', 'orange_glass', 'purple_glass', 'red_glass', 'white_glass', 'yellow_glass']);
+    const packBlocks = new Set(packPool('blocks').map((i) => i.id));
+    for (const b of glass) {
+      expect(b.seedId, b.id).toBeNull();
+      expect(isMaterialId(`${b.id}_seed`), b.id).toBe(false);
+      expect(b.inCatalog, b.id).toBe(false);
+      expect(packBlocks.has(b.id), b.id).toBe(false);
+      expect(blockDrops(b, () => 0).gems, b.id).toBe(0);
+    }
+  });
+});
+
+describe('GP3-7 companion rows: a bounded speed-up, no loop', () => {
+  it('the best layout (alternating partners, replanted at once) earns at most COMPANION_VALUE_GAIN_MAX x the value per cell-hour, and does gain', () => {
+    expect(COMPANION_VALUE_GAIN_MAX).toBeCloseTo(1 / COMPANION_GROW_MULT, 9);
+    for (const g of companionGains()) {
+      for (const gain of [g.gainA, g.gainB]) {
+        expect(gain, `${g.a}+${g.b}`).toBeLessThanOrEqual(COMPANION_VALUE_GAIN_MAX + 1e-9);
+        expect(gain, `${g.a}+${g.b}`).toBeGreaterThan(1);
+      }
+    }
+  });
+
+  it('only food crops have partners: block seeds (the basic multipliers) are never sped up', () => {
+    for (const p of COMPANION_PAIRS) for (const s of [p.a, p.b]) expect(CROP_TYPES.some((c) => c.seed === s), s).toBe(true);
+    for (const b of BLOCK_TYPES) if (b.seedId) expect(companionsOf(b.seedId), b.id).toEqual([]);
   });
 });

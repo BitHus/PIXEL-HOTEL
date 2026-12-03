@@ -44,6 +44,8 @@ export interface Runs3dHooks {
   releaseStick(): void;
   moveMode(): MoveMode;
   quickBreak(): boolean;
+  /** GP3-5 Settings 'Sweep' (the realm's iron / steel pickaxe line). */
+  sweep(): boolean;
   /** ONE WORLD trial: the realm's door back to the tavern. */
   oneWorld: boolean;
   /** W6 POND: the lakeside module (rooms3d); the realm fishes its pond with it. */
@@ -87,7 +89,9 @@ export function setupRuns3d(h: Runs3dHooks) {
     stick: h.stick,
     moveMode: h.moveMode,
     quickBreak: h.quickBreak,
+    sweep: h.sweep,
     block: (kind, info) => audio3d.block(kind, info),
+    sfx: (name) => audio3d.sfx(name),
     selected: () => h.blocks.selected,
     entered: () => {
       audio3d.setPlace('farm', doorFade());
@@ -98,7 +102,7 @@ export function setupRuns3d(h: Runs3dHooks) {
     left: async () => {
       audio3d.setPlace(view.room.kind, doorFade());
       h.showOpenSign(view.room.kind === 'shop');
-      if (view.room.kind !== 'lakeside') h.blocks.select(realm.e2e.tool);
+      if (view.room.kind !== 'lakeside') h.blocks.select(realm.bucketInHand ? null : realm.e2e.tool); // the bucket stays in the realm
       // WG3: back through the land door the room keeps the land's zoom (same framing both sides; the phone minimum still applies on arrival).
       if (h.oneWorld) h.rig.zoomBy(realm.camera.zoom / h.rig.camera.zoom);
       h.rig.jumpTo({ x: me.pos.x / U, z: me.pos.y / U });
