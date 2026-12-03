@@ -3,7 +3,7 @@
 // says "back tomorrow". Seeds, blocks and potions (the basics) and hats and styles (yours once) never cap. Counted from the ledger (the
 // buys' own entries: catalog "bought <id>", pack "<packId>"), so nothing new is stored. Pure: the time is passed in.
 
-import { SQUARE_DAY_CAP } from './config.ts';
+import { SQUARE_DAY_CAP, SQUARE_DAY_CAP_ENABLED } from './config.ts';
 import type { GameState } from './gameState.ts';
 import type { GoodsKind } from './square.ts';
 import type { LedgerEntry } from './types.ts';
@@ -38,7 +38,7 @@ export function boughtToday(state: GameState, kind: GoodsKind, id: string, atMs:
 }
 
 /** How many more of this thing the player may buy today, or null when it never caps (basics, one-time goods). */
-export function dayLeft(state: GameState, kind: GoodsKind, id: string, atMs: number, counts?: Map<string, number>): number | null {
-  if (!dayCapped(kind)) return null;
+export function dayLeft(state: GameState, kind: GoodsKind, id: string, atMs: number, counts?: Map<string, number>, on = SQUARE_DAY_CAP_ENABLED): number | null {
+  if (!on || !dayCapped(kind)) return null;
   return Math.max(0, SQUARE_DAY_CAP - boughtToday(state, kind, id, atMs, counts));
 }

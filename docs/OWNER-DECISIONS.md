@@ -155,3 +155,5 @@ Decision: EV3-1 Midwinter Lights runs 15 Dec 2026 - 5 Jan 2027 (docs/RESEARCH-EV
 - Lava pit by the realm door: a SAFE ZONE of 12 cells around the realm door/spawn: no lava there in gen 1 (move/fill the pit) and gen 2 (already only at the far vent).
 - Jump / Punch buttons: stay where they are (HUD owner rules: no layout change); the roof fade already cleared the view at spawn. Revisit only if a tester finds a real blocked tap.
 - Midwinter numbers (snow 0.72, 5 serves, 1 bough per tree, cider 10 min / 5 mugs): keep as built; tune after the tester.
+
+L7 (owner 3 Dec): "No limits on buying things": the CS3 stall day cap is OFF (SQUARE_DAY_CAP_ENABLED false); the Catalog has none either. I2d (owner 3 Dec): the guide card stays open until the first pour.

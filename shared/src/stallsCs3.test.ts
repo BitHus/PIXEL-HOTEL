@@ -101,7 +101,7 @@ describe('CS3 fixed rows + one weekly row (Q4)', () => {
   });
 });
 
-describe('CS3 soft day cap (Q4, owner open)', () => {
+describe('CS3 soft day cap (OFF: owner 3 Dec no limits; the rule stays testable with on = true)', () => {
   it('only pieces and packs cap; seeds, blocks, potions, hats and styles never do', () => {
     expect(dayCapped('furniture')).toBe(true);
     expect(dayCapped('packs')).toBe(true);
@@ -111,30 +111,27 @@ describe('CS3 soft day cap (Q4, owner open)', () => {
 
   it('counts the buys of one piece on this UTC day from the ledger; tomorrow it is full again', () => {
     let s = rich();
-    expect(dayLeft(s, 'furniture', 'chair', AT)).toBe(SQUARE_DAY_CAP);
+    expect(dayLeft(s, 'furniture', 'chair', AT, undefined, true)).toBe(SQUARE_DAY_CAP);
     for (let i = 0; i < 3; i++) s = buyCatalog(s, 'chair', AT + i)!;
     s = buyCatalog(s, 'table', AT)!;
     s = buyBlocks(s, 'planks', 10, AT)!;
     s = buyGear(s, 'health_potion', AT)!;
     expect(boughtToday(s, 'furniture', 'chair', AT)).toBe(3);
     expect(boughtToday(s, 'furniture', 'table', AT)).toBe(1);
-    expect(dayLeft(s, 'furniture', 'chair', AT)).toBe(SQUARE_DAY_CAP - 3);
-    expect(dayLeft(s, 'furniture', 'chair', AT + DAY)).toBe(SQUARE_DAY_CAP);
+    expect(dayLeft(s, 'furniture', 'chair', AT, undefined, true)).toBe(SQUARE_DAY_CAP - 3);
+    expect(dayLeft(s, 'furniture', 'chair', AT + DAY, undefined, true)).toBe(SQUARE_DAY_CAP);
     // A buy yesterday never counts today.
-    expect(dayLeft(s, 'furniture', 'chair', AT - DAY)).toBe(SQUARE_DAY_CAP);
+    expect(dayLeft(s, 'furniture', 'chair', AT - DAY, undefined, true)).toBe(SQUARE_DAY_CAP);
     expect([...dayCounts(s, AT).keys()].sort()).toEqual(['furniture:chair', 'furniture:table']);
   });
 
-  it('packs count too; at the cap the row cannot be bought (canAfford false) but stays listed at its price', () => {
+  it('owner 3 Dec: no limits: with the cap off a stall never says back tomorrow, also after many buys of one piece', () => {
     let s = rich();
-    const rng = () => 0.5;
-    for (let i = 0; i < 2; i++) s = openPack(s, 'basic_seeds', rng, AT)!.state;
-    expect(boughtToday(s, 'packs', 'basic_seeds', AT)).toBe(2);
-    for (let i = 0; i < SQUARE_DAY_CAP; i++) s = buyCatalog(s, 'stove', AT)!;
+    for (let i = 0; i < SQUARE_DAY_CAP + 2; i++) s = buyCatalog(s, 'stove', AT)!;
     const row = stallStock('hoop_stave', s, AT).find((r) => r.id === 'stove')!;
-    expect(row.dayLeft).toBe(0);
-    expect(row.canAfford).toBe(false);
-    expect(row.price).toBeGreaterThan(0);
-    expect(stallStock('hoop_stave', s, AT + DAY).find((r) => r.id === 'stove')!.canAfford).toBe(true);
+    expect(row.dayLeft).toBeNull();
+    expect(row.canAfford).toBe(true);
+    expect(dayLeft(s, 'furniture', 'stove', AT)).toBeNull();
+    expect(dayLeft(s, 'furniture', 'stove', AT, undefined, true)).toBe(0);
   });
 });

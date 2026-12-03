@@ -23,5 +23,7 @@ export const SQUARE_FIXED_MAX = 8;
 /** CS3 SOFT CAP (Q4, OWNER OPEN: it meets plan rule 1.4.2 "no amounts on hand"): one player buys at most this many of ONE piece or pack a
  * UTC day (counted from the ledger; resets 00:00 UTC). Basics (seeds, blocks, potions) and one-time goods (hats, styles) never cap. */
 export const SQUARE_DAY_CAP = 20;
+/** OWNER 3 Dec: "No limits on buying things": the day cap is OFF (the counting stays for a later switch). */
+export const SQUARE_DAY_CAP_ENABLED = false;
 /** The panel names what is left today only from this many down (no number on screen before that). */
 export const SQUARE_CAP_SHOW_AT = 5;
