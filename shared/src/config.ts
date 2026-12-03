@@ -35,6 +35,7 @@ export * from './config/toys.ts';
 export * from './config/events.ts';
 export * from './config/carnival.ts';
 export * from './config/sweep.ts';
+export * from './config/bardBeat.ts';
 
 
 // ---------- The tavern (step 9t) ----------

@@ -169,6 +169,7 @@ export * from './balanceXp.ts';
 export * from './itemUse.ts';
 export * from './pastimes.ts';
 export * from './dartsAim.ts';
+export * from './bardBeat.ts';
 export * from './pet.ts';
 export * from './roomScore.ts';
 export * from './roomThemes.ts';

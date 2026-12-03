@@ -21,7 +21,7 @@ export function setupBests3d(h: Bests3dHooks) {
       card.setAttribute('aria-label', 'Your bests');
       list.parentElement.insertBefore(card, list);
     }
-    const p = h.storage ? loadPrefs(h.storage) : { mugTowerBest: 0, barrelBowlingBest: 0 };
+    const p = h.storage ? loadPrefs(h.storage) : { mugTowerBest: 0, barrelBowlingBest: 0, bardBeatBest: 0 };
     const rows = bestsLines(p).map((l) => el('div', `bests-row${l.played ? '' : ' bests-none'}`, `${l.game}: ${l.value}`));
     card.replaceChildren(el('div', 'bests-title', 'Your bests'), ...rows);
   };
