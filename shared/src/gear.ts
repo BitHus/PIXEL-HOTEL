@@ -10,7 +10,7 @@ import forgeData from '../data/forge.json';
 import type { Icon } from './icons.ts';
 import type { BarId, GearId, Rank } from './types.ts';
 
-export type GearSlot = 'weapon' | 'armor' | 'pickaxe' | 'axe' | 'rod' | 'bucket';
+export type GearSlot = 'weapon' | 'armor' | 'pickaxe' | 'axe' | 'hoe' | 'rod' | 'bucket';
 
 interface PieceBase {
   id: GearId;
@@ -46,6 +46,10 @@ export interface AxeType extends PieceBase {
   /** Each swing counts this many hits on a tree (the steel axe: 2). */
   hitsPerSwing: number;
 }
+/** GP3-5: the wide hoe plants a row of seeds with one tap (config/sweep.ts HOE_ROW). */
+export interface HoeType extends PieceBase {
+  slot: 'hoe';
+}
 export interface RodType extends PieceBase {
   slot: 'rod';
   /** Multiplies the rank odds of a cast (RANK_WEIGHTS): a better rod shifts them toward the higher ranks. */
@@ -59,7 +63,7 @@ export interface RodType extends PieceBase {
 export interface BucketType extends PieceBase {
   slot: 'bucket';
 }
-export type GearPiece = WeaponType | ArmorType | PickaxeType | AxeType | RodType | BucketType;
+export type GearPiece = WeaponType | ArmorType | PickaxeType | AxeType | HoeType | RodType | BucketType;
 
 export interface PotionType {
   id: 'health_potion';
@@ -117,6 +121,11 @@ export function ownedPickaxe(gear: readonly GearId[]): PickaxeType | null {
 /** The axe the player owns, or null (the basic axe: 1 hit per swing). */
 export function ownedAxe(gear: readonly GearId[]): AxeType | null {
   return ownedPiece(gear, 'axe') as AxeType | null;
+}
+
+/** The hoe the player owns, or null (no hoe: one cell per tap). */
+export function ownedHoe(gear: readonly GearId[]): HoeType | null {
+  return ownedPiece(gear, 'hoe') as HoeType | null;
 }
 
 /** The rod the player owns, or null (the basic rod: the base rank odds). */

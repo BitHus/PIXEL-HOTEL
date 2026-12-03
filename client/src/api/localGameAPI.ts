@@ -324,7 +324,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   // ---------- The farm and cooking (step 9b) ----------
 
   async getFarm(): Promise<FarmView> { return blocksFarmApi.getFarm(this); }
-  async plantSeed(c: number, r: number, seed: SeedId): Promise<BlockResult> { return blocksFarmApi.plantSeed(this, c, r, seed); }
+  async plantSeed(c: number, r: number, seed: SeedId, sweep = true): Promise<BlockResult> { return blocksFarmApi.plantSeed(this, c, r, seed, sweep); }
   async hitPlant(c: number, r: number): Promise<BlockResult> { return blocksFarmApi.hitPlant(this, c, r); }
   async spliceSeed(c: number, r: number, seed: SeedId): Promise<BlockResult> { return blocksFarmApi.spliceSeed(this, c, r, seed); }
   async previewSplice(c: number, r: number, seed: SeedId): Promise<SplicePreview> { return blocksFarmApi.previewSplice(this, c, r, seed); }
@@ -648,7 +648,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async realmWalk(to: RealmCell): Promise<{ path: RealmCell[]; reached: boolean } | null> { return realmApi.realmWalk(this, to); }
   async realmPlace(face: Face, blockId: string, facing?: number): Promise<RealmResult> { return realmApi.realmPlace(this, face, blockId, facing); }
   async realmHit(cell: RealmCell, quick?: boolean, sweep?: boolean): Promise<RealmResult> { return realmApi.realmHit(this, cell, quick, sweep); }
-  async realmPlant(host: RealmCell, seed: SeedId): Promise<RealmResult> { return realmApi.realmPlant(this, host, seed); }
+  async realmPlant(host: RealmCell, seed: SeedId, sweep = true): Promise<RealmResult> { return realmApi.realmPlant(this, host, seed, sweep); }
   /** WG1: the axe clock of realm trees (session only; chopCooldownOf apart). */
   realmChopAt = -Infinity;
   async realmChop(host: RealmCell): Promise<RealmResult> { return realmApi.realmChop(this, host); }

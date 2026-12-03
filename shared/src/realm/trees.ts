@@ -30,6 +30,7 @@ import {
 } from '../config/realmTrees.ts';
 import type { GameState } from '../gameState.ts';
 import { ownedAxe } from '../gear.ts';
+import { treeHitsNeeded } from '../sweep.ts';
 import { applyChange } from '../ledger.ts';
 import { blockReachOf, bonusesOf, chopCooldownOf, growMsScaled, treeRegrowMsOf } from '../skillRules.ts';
 import { getTreeKind, isTreeKindId, saplingOf, TREE_DATA, treeKindOfSapling, type TreeKind } from '../treeData.ts';
@@ -304,7 +305,7 @@ export function chopRealmTree(state: GameState, g: RealmGrid, host: RealmCell, a
   const trees = pruneTrees(state.realm.trees ?? {}, at, regrow);
   const prev = state.realm.trees?.[key];
   const hits = tree.hits + (ownedAxe(state.player.gear)?.hitsPerSwing ?? 1);
-  if (hits < TREE_HITS) {
+  if (hits < treeHitsNeeded(state.player.gear, TREE_HITS)) {
     const rec: RealmTreeRecord = isPlanted(prev) ? { ...prev, hits } : { kind: tree.kind, hits, felledAt: null };
     return { ok: true, kind: 'hit', state: withTrees(state, { ...trees, [key]: rec }), tree: { ...tree, hits }, hits };
   }

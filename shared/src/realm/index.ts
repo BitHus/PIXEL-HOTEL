@@ -15,6 +15,7 @@ export * from './punch.ts';
 // GP3-5 = tool sweeps (the line of one swing).
 export * from './sweepHit.ts';
 export * from './plants.ts';
+export * from './hoeRow.ts';
 export * from './drops.ts';
 // W1 = the tavern plot rule.
 export * from './plots.ts';

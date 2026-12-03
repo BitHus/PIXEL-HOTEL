@@ -14,6 +14,7 @@ import {
 } from './config.ts';
 import type { GameState } from './gameState.ts';
 import { ownedAxe } from './gear.ts';
+import { treeHitsNeeded } from './sweep.ts';
 import { applyChange } from './ledger.ts';
 import { grantXp } from './xp.ts';
 import { bonusesOf, chopCooldownOf, treeRegrowMsOf } from './skillRules.ts';
@@ -99,7 +100,7 @@ export function chop(state: GameState, index: number, now: number, rng: Rng): { 
   if (now < lake.axeReadyAt) return { state: { ...state, lakeside: lake }, result: { kind: 'cooldown', hits: tree.hits } };
   const hits = tree.hits + (ownedAxe(state.player.gear)?.hitsPerSwing ?? 1);
   const ready = now + chopCooldownOf(skills); // Wanderer feet
-  if (hits < TREE_HITS) {
+  if (hits < treeHitsNeeded(state.player.gear, TREE_HITS)) {
     const trees = lake.trees.map((t, i) => (i === index ? { ...t, hits } : t));
     return { state: { ...state, lakeside: { ...lake, trees, axeReadyAt: ready } }, result: { kind: 'hit', hits } };
   }

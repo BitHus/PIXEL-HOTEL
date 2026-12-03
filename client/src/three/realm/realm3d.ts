@@ -488,7 +488,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       if (kind === 'punch') res = await api.realmHit(cell, h.quickBreak(), h.sweep());
       else if (kind === 'chop') res = await api.realmChop(cell); // WG2: a tap / hold on a tree (realmTrees3d)
       else if (kind === 'plant' && isSaplingId(input.tool ?? '')) res = await api.realmPlantTree(cell, input.tool as never);
-      else if (kind === 'plant') res = await api.realmPlant(cell, input.tool as never);
+      else if (kind === 'plant') res = await api.realmPlant(cell, input.tool as never, h.sweep());
       else {
         // W-B3: an airborne place reports the body first (its level is above the cell under the feet, so the API's 'avatar' rule passes).
         if (input.airborne) await api.realmStand(walker.body);

@@ -96,8 +96,10 @@ describe('woodcutting through the GameAPI', () => {
   it('the steel axe made at the forge counts every swing double', async () => {
     t = 1000;
     let s = fresh();
-    s = applyChange(s, { reason: 'debug', materials: { iron_bar: 5, copper_bar: 2 } }, 0)!;
+    s = applyChange(s, { reason: 'debug', materials: { iron_bar: 8, copper_bar: 5 } }, 0)!;
     const { api } = open(s);
+    expect(await api.forge('copper_axe')).not.toBeNull();
+    expect(await api.forge('iron_axe')).not.toBeNull();
     expect(await api.forge('steel_axe')).not.toBeNull();
     expect((await api.getPlayer()).gear).toContain('steel_axe');
     const p = await api.getPlayer();

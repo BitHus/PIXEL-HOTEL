@@ -31,7 +31,7 @@ export type RealmResult =
   /** `swept` (GP3-5 TOOL SWEEPS): the extra cells behind `cell` the same swing hit (iron / steel pickaxe). */
   | { kind: 'cracked'; cell: RealmCell; hits: number; hardness: number; changed: RealmChunkList; gains: GainList; swept?: RealmCell[] }
   | { kind: 'broken'; cell: RealmCell; changed: RealmChunkList; gains: GainList; swept?: RealmCell[] }
-  | { kind: 'planted'; cell: RealmCell; changed: RealmChunkList; gains: GainList }
+  | { kind: 'planted'; cell: RealmCell; changed: RealmChunkList; gains: GainList; /** GP3-5 wide hoe: the extra hosts of the row. */ extra?: RealmCell[] }
   | { kind: 'spliced'; cell: RealmCell; changed: RealmChunkList; gains: GainList }
   | { kind: 'harvested'; cell: RealmCell; changed: RealmChunkList; gains: GainList; clothing?: string; recipe?: string }
   | { kind: 'unripe'; cell: RealmCell; leftMs: number }
@@ -95,8 +95,8 @@ export interface RealmGameAPI {
    * pickaxe needs fewer hits and (iron / steel, `sweep` on = the default) also hits the line behind the cell (shared realm/sweepHit.ts).
    */
   realmHit(cell: RealmCell, quick?: boolean, sweep?: boolean): Promise<RealmResult>;
-  /** Plants a bag seed on a host block, or splices it into the young plant already there. */
-  realmPlant(host: RealmCell, seed: SeedId): Promise<RealmResult>;
+  /** Plants a bag seed on a host block, or splices it into the young plant already there. GP3-5: with the wide hoe (`sweep` on = the default) a row of 3 hosts, one seed each. */
+  realmPlant(host: RealmCell, seed: SeedId, sweep?: boolean): Promise<RealmResult>;
   /**
    * WG1: one axe swing at the tree standing on `host` (the block under the trunk). A punch (realmHit) on a tree's host chops too. Hits
    * chopCooldownOf apart (its own clock, not the block punch's); 'walk' when out of reach. No gems; loot pops as realm drops.
