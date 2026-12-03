@@ -1,3 +1,6 @@
+## NOW (3 Dec 2026 LATE NIGHT): LIVE = 2842bbbf on pocketbarrel.com. No workers running.
+Shipped: station timers (round rings), HUD centring + icon column top right, panels over top bar + purse, Grand Hotel sofa stand-up fix, pickaxe grip + strike, block/tool/ore/tab icons, update letter restyle (O24), "Climb out" wording, thumbs resolver T1 (NOT wired). Reverted: skill-node icons (ROADMAP L10). Stopped for PC load: hair/brows sheet + start-up audit (ROADMAP L9, partial patch docs/team/resume). New: L8 guest-first accounts. Next: phone controls T2-T8, L10, L9, tester run at 360/412, owner picks (hair A/B/C, stack max, coin colours, panel width). Rule: max ~5 workers, watch PC load.
+
 # STATUS: where we are in the roadmap (the manager rewrites this after EVERY batch; read it first)
 PC 18:00 (owner 3 Dec): start with docs/team/PC-HANDOVER-3DEC.md (auto deploy secrets, deploy, real-phone look, deeper research).
 PINNED (owner 3 Dec, PC TODO, keep on top until done): AUTO DEPLOY to pocketbarrel.com is PREPARED (.github/workflows/deploy-pocketbarrel.yml) but inert: the owner adds 3 GitHub secrets on the PC (docs/OPS.md AUTO DEPLOY, 5 min). Until then pocketbarrel.com lags main: deploy from the PC with tools/deploy.sh. Remove this line when the first workflow run is green.
