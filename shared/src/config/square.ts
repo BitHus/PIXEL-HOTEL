@@ -12,9 +12,9 @@ export const SQUARE_FRONT_TABLE = 6;
 export const SQUARE_FOLK_MAX = 6;
 /** Draw-call budget of the square scene on a phone (measured with ?stats, NOTES CASTLE SQUARE CS1). */
 export const SQUARE_DRAW_CALL_MAX = 120;
-/** The square in cells (a fixed data room, not buildable, never saved). */
-export const SQUARE_W = 22;
-export const SQUARE_H = 14;
+/** The square in cells (a fixed data room, not buildable, never saved). TOWN MAP slice 1 (docs/PLAN-TOWN-MAP.md): 22 x 14 grew to a walled town. */
+export const SQUARE_W = 48;
+export const SQUARE_H = 36;
 /** The square's public room id (below 0 like the Grand Hotel's; never in GameState.rooms). */
 export const SQUARE_ROOM_ID = -100;
 /** The slice whose stalls are open; later stalls stand covered ("setting up"). */

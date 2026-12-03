@@ -24,6 +24,7 @@ import { setupMidwinter3d } from './midwinter3d.ts';
 import { setupTryNext3d } from './tryNext3d.ts';
 import { setupPondPanel3d } from '../realm/pondPanel3d.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
+import { worldsPanel } from '../square/worldsRoute.ts';
 
 export interface TavernHud3dHooks {
   api: LocalGameAPI;
@@ -55,7 +56,8 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
     },
     toggleOpen: () => api.setTavernOpen(!tavern.store.view.open).then(async (open) => (await tavern.store.refresh(), open)),
     ringBell: () => tavern.ringBell(),
-    worlds: () => panels.toggle('travel'),
+    // TOWN MAP slice 1: on the castle square Worlds opens the town map (square/worldsRoute.ts); elsewhere the Travel map.
+    worlds: () => panels.toggle(worldsPanel()),
     catalog: () => panels.toggle('catalog'),
     avatar: () => panels.toggle('avatar'),
   });

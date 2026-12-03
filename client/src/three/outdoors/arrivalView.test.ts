@@ -7,14 +7,14 @@ describe('square arrival view (FIXLIST tester 3 Dec evening #7)', () => {
   const room = squareRoom();
   const at = squareArrival();
 
-  it('frames the well, two stalls and the avatar, and keeps that zoom', () => {
+  it('frames the fountain, two stalls and the avatar, and keeps that zoom', () => {
     const pts = arrivalPoints(room, at)!;
     expect(pts).not.toBeNull();
-    const well = squareScene().items.find((i) => i.typeId === 'square_well')!;
+    const well = squareScene().items.find((i) => i.typeId === 'square_fountain')!;
     const xs = pts.map((p) => p.x);
     const zs = pts.map((p) => p.z);
-    // The well is inside the box.
-    expect(Math.min(...zs)).toBeLessThanOrEqual(well.y / U - (2 * BUILD_CELL) / U);
+    // The fountain is inside the box.
+    expect(Math.min(...zs)).toBeLessThanOrEqual(well.y / U - (4 * BUILD_CELL) / U);
     // Wider than a close avatar box: at least two stall widths across.
     expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan((6 * BUILD_CELL) / U);
     // The avatar is inside the box.

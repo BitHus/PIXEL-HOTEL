@@ -310,6 +310,8 @@ export function setupPlaces3d(h: Places3dHooks) {
       show: showData,
       showTravel: () => panels.show('travel'),
       goHotel: () => void hotel?.enterLobby(),
+      // TOWN MAP slice 1: your tavern's facade door on the square opens your tavern (the Travel map's tavern pin, same entry).
+      goTavern: () => goPlace('shop'),
       buys: h.square.buys,
       ...(h.square.buysAt ? { buysAt: h.square.buysAt } : {}),
       gems: h.gold,

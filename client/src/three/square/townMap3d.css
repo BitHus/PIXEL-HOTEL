@@ -1,0 +1,76 @@
+/* TOWN MAP slice 1 (square/townMap3d.ts): the parchment town board (the Travel map's family), pins, a 'You are here' dot, exit arrows.
+   Lantern Dark panel; every target at least 44 px. */
+#ui .town-map .panel-body { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+#ui .town-map .tw-board {
+  position: relative; flex: none; width: 100%; aspect-ratio: 4 / 3; max-height: 62vh; box-sizing: border-box; overflow: hidden;
+  border-radius: var(--r-s, 6px); border: 2px solid #3e2731;
+  background: radial-gradient(ellipse at 50% 50%, #ead4aa 0%, #e4a672 150%);
+  box-shadow: inset 0 0 28px rgba(90, 50, 30, 0.45);
+}
+#ui .town-map .tw-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+#ui .town-map .tw-pin {
+  position: absolute; transform: translate(-50%, -50%); z-index: 2;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer;
+  font-family: var(--font), sans-serif; color: #181425; -webkit-tap-highlight-color: transparent;
+}
+#ui .town-map .tw-dot {
+  width: 16px; height: 16px; box-sizing: border-box; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+  background: #feae34; border: 2px solid #181425; box-shadow: 0 2px 0 rgba(24, 20, 37, 0.5);
+}
+#ui .town-map .tw-pin.kind-tavern .tw-dot, #ui .town-map .tw-pin.kind-hotel .tw-dot { width: 20px; height: 20px; background: #e43b44; }
+#ui .town-map .tw-pin.kind-fountain .tw-dot { background: #2ce8f5; }
+#ui .town-map .tw-pin.kind-board .tw-dot { background: #c28569; }
+#ui .town-map .tw-pin:not(:disabled):active .tw-dot { transform: rotate(-45deg) scale(0.9); }
+#ui .town-map .tw-pin:focus-visible, #ui .town-map .tw-exit:focus-visible { outline: 2px solid var(--ui-accent, #feae34); outline-offset: 2px; border-radius: 6px; }
+#ui .town-map .tw-label {
+  max-width: 72px; margin-top: 1px; padding: 0 4px; border-radius: 4px; background: rgba(24, 20, 37, 0.82); color: #ead4aa;
+  font-size: 10px; line-height: 13px; text-align: center; white-space: normal; pointer-events: none;
+}
+#ui .town-map .tw-pin.kind-tavern .tw-label, #ui .town-map .tw-pin.kind-hotel .tw-label { font-size: 12px; line-height: 15px; }
+/* Narrow phones: the stall pins keep their dot (the panel title and aria-label still name them); the big places keep their words. */
+@media (max-width: 420px) {
+  #ui .town-map .tw-pin.kind-stall .tw-label, #ui .town-map .tw-pin.kind-board .tw-label { display: none; }
+}
+
+/* You are here: a green ring with a soft pulse (still under reduced motion). */
+#ui .town-map .tw-here {
+  position: absolute; z-index: 3; width: 14px; height: 14px; transform: translate(-50%, -50%); pointer-events: none;
+  border-radius: 50%; background: #63c74d; border: 2px solid #181425; box-shadow: 0 0 0 3px rgba(99, 199, 77, 0.35);
+  animation: tw-here 1.6s ease-in-out infinite;
+}
+#ui .town-map .tw-here-label {
+  position: absolute; left: 50%; top: 16px; transform: translateX(-50%); white-space: nowrap; padding: 0 4px; border-radius: 4px;
+  background: #63c74d; color: #181425; font-family: var(--font), sans-serif; font-size: 10px; line-height: 13px;
+}
+@keyframes tw-here { 50% { box-shadow: 0 0 0 6px rgba(99, 199, 77, 0.15); } }
+@media (prefers-reduced-motion: reduce) { #ui .town-map .tw-here { animation: none; } }
+
+/* Exit arrows on the town edge. */
+#ui .town-map .tw-exit {
+  position: absolute; z-index: 2; transform: translate(-50%, -50%);
+  display: flex; align-items: center; justify-content: center; gap: 2px;
+  min-width: 44px; min-height: 44px; padding: 0 4px; border: 0; background: none; cursor: pointer;
+  font-family: var(--font), sans-serif; -webkit-tap-highlight-color: transparent;
+}
+#ui .town-map .tw-exit.dir-up { transform: translate(-50%, -8%); flex-direction: column; }
+#ui .town-map .tw-exit.dir-down { transform: translate(-50%, -92%); flex-direction: column-reverse; }
+#ui .town-map .tw-exit.dir-left { transform: translate(-8%, -50%); flex-direction: column; }
+#ui .town-map .tw-exit.dir-right { transform: translate(-92%, -50%); flex-direction: column; }
+#ui .town-map .tw-arrow {
+  display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%;
+  background: #181425; color: #feae34; font-size: 16px; line-height: 1; border: 2px solid #feae34;
+}
+#ui .town-map .tw-exit-label { padding: 0 4px; border-radius: 4px; background: rgba(24, 20, 37, 0.82); color: #ead4aa; font-size: 10px; line-height: 13px; white-space: nowrap; }
+#ui .town-map .tw-exit.later { cursor: default; opacity: 0.7; }
+#ui .town-map .tw-exit.later .tw-arrow { color: #8b9bb4; border-color: #8b9bb4; }
+#ui .town-map .tw-exit.dir-up .tw-exit-label { display: none; } /* the Grand Hotel pin names it */
+
+#ui .town-map .tw-note { margin: 0 4px; font-size: 13px; line-height: 17px; color: var(--ui-text-dim, #b4bcd0); text-align: center; }
+#ui .town-map .tw-travel { min-height: 44px; font-family: var(--font), sans-serif; }
+
+@media (max-height: 499px) {
+  #ui .town-map .tw-board { max-height: 230px; }
+  #ui .town-map .panel-body { padding: 4px 8px; gap: 4px; }
+}

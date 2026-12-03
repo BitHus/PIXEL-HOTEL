@@ -199,6 +199,7 @@ export * from './squareShelf.ts';
 export * from './squareStart.ts';
 export * from './guideBrewWait.ts';
 export * from './squareFestival.ts';
+export * from './townMap.ts';
 export * from './townLife.ts';
 export * from './stallCap.ts';
 export * from './aisleCheck.ts';

@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { BUILD_CELL, MIDWINTER_ENABLED, SQUARE_H, SQUARE_W } from './config.ts';
 import { isPaletteName } from './palette.ts';
 import stallData from '../data/stalls.json';
-import { getStall, STALLS } from './square.ts';
-import { festivalSwags, onSquareCells, SQUARE_FESTIVALS, squareFestivalAt } from './squareFestival.ts';
+import { buildingCols, getStall, SQUARE_HOTEL_DOOR, STALLS, TOWN } from './square.ts';
+import { festivalSwags, onSquareCells, SQUARE_FESTIVALS, squareFestivalAt, WALL_SWAG_MAX } from './squareFestival.ts';
 import { squareView } from './squareLife.ts';
 import { SEASONS } from './seasons.ts';
 import { createNewPlayer } from './newPlayer.ts';
@@ -38,7 +38,7 @@ describe('CS7 SQUARE EVENTS (festival dressing from the event calendar)', () => 
     }
   });
 
-  it('the sign hangs over the well and the dressed pine stands inside a blocking flower bed (walkers go round it)', () => {
+  it('the sign hangs over the fountain and the dressed pine stands inside a blocking flower bed (walkers go round it)', () => {
     const sq = stallData.square;
     const inside = (typeId: string, col: number, row: number): boolean =>
       sq.items.some((it) => {
@@ -48,14 +48,16 @@ describe('CS7 SQUARE EVENTS (festival dressing from the event calendar)', () => 
       });
     for (const f of SQUARE_FESTIVALS) {
       expect(onSquareCells(f.sign.col, f.sign.row)).toBe(true);
-      expect(inside('square_well', f.sign.col - 0.5, f.sign.row - 0.5), 'sign on the well').toBe(true);
+      expect(inside('square_fountain', f.sign.col - 0.5, f.sign.row - 0.5), 'sign on the fountain').toBe(true);
       if (f.tree) expect(inside('square_bed_long', f.tree.col, f.tree.row) || inside('square_bed', f.tree.col, f.tree.row), 'tree in a bed').toBe(true);
     }
   });
 
   it('garland swags: the wall plus one per stall, all on the square, never over the Grand Hotel door', () => {
     const swags = festivalSwags();
-    expect(swags).toHaveLength(4 + STALLS.length);
+    const wallN = swags.filter((s) => s.z < 0.5).length;
+    expect(wallN).toBeGreaterThan(0);
+    expect(swags).toHaveLength(wallN + STALLS.length);
     for (const s of swags) {
       expect(s.x0).toBeLessThan(s.x1);
       expect(s.x0).toBeGreaterThanOrEqual(0);
@@ -65,7 +67,13 @@ describe('CS7 SQUARE EVENTS (festival dressing from the event calendar)', () => 
       expect(s.y - s.sag).toBeGreaterThan(1.4); // above a doll's head
     }
     const wall = swags.filter((s) => s.z < 0.5);
-    for (const s of wall) expect(s.x1 <= 9.6 || s.x0 >= 12.4, `${s.x0}-${s.x1}`).toBe(true);
+    const d = SQUARE_HOTEL_DOOR;
+    for (const s of wall) {
+      expect(s.x1 <= d.col - 0.4 || s.x0 >= d.col + d.w + 0.4, `${s.x0}-${s.x1}`).toBe(true);
+      expect(s.x1 - s.x0).toBeLessThanOrEqual(WALL_SWAG_MAX + 1e-9);
+      // TOWN MAP slice 1: never across a house front on the back wall.
+      for (const b of TOWN.buildings.filter((x) => x.row === 0)) expect(s.x1 <= b.col || s.x0 >= b.col + buildingCols(b.typeId), `${b.name} ${s.x0}-${s.x1}`).toBe(true);
+    }
     expect(getStall('seed_barrow')).not.toBeNull();
   });
 

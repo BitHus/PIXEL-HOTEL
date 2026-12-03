@@ -147,7 +147,7 @@ describe('castle square stalls (CS1)', () => {
 });
 
 describe('castle square room (CS1)', () => {
-  it('is a public room of 22 x 14 cells, never a player room', () => {
+  it('is a public room of SQUARE_W x SQUARE_H cells (48 x 36 since TOWN MAP slice 1), never a player room', () => {
     const sc = squareScene();
     expect(sc.room.id).toBe(SQUARE_ROOM_ID);
     expect(sc.room.id).toBeLessThan(0);

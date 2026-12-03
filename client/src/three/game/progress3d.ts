@@ -540,7 +540,12 @@ export function setupProgress3d(h: Progress3dHooks) {
     v2Card.setSquare(there?.line ?? null);
     if (v2On()) {
       const at = squarePointerAt(there, h.menuOpen() ? 'menu' : panels.open);
-      pointer.placeOn(at === 'worlds' ? hudButtonEl('worlds') : at === 'pin' && there?.pin ? document.querySelector<HTMLElement>(`.travel-map .tm-pin.pin-${there.pin}`) : null);
+      // TOWN MAP slice 1: on the square Worlds opens the town map; the pointer then sits on its way out (the tavern door pin or the Travel map button).
+      const leave = (): HTMLElement | null =>
+        (there?.pin === 'tavern' ? document.querySelector<HTMLElement>('.town-map .tw-pin.pin-tavern') : null) ?? document.querySelector<HTMLElement>('.town-map .tw-travel');
+      pointer.placeOn(
+        at === 'worlds' ? hudButtonEl('worlds') : at === 'pin' && there?.pin ? document.querySelector<HTMLElement>(`.travel-map .tm-pin.pin-${there.pin}`) : at === 'leave' ? leave() : null,
+      );
     }
     const spot = (step || waitStep) && h.runOn() === null && panels.open === null ? findTarget(there?.target ?? step?.target ?? waitStep!.target, { room: h.room(), items: h.roomItems(), avatar: h.avatar(), lastPunched: v2Cell, itemTop: h.itemTop }) : null;
     const dom = spot?.kind === 'dom' ? spot.el : null;

@@ -5,14 +5,16 @@
 // into the lobby (stepping onto it, armed like the arch); the lobby's front door walks back out here.
 // The read-only guard (hotel/publicGuard.ts) shadows the api while you are here: walks and sits plan on the square's grid, nothing can be
 // placed or broken; buying is the catalog's own buy flow. The room switch (fade, view, camera) is places3d.ts. No rules here.
+// TOWN MAP slice 1 (docs/PLAN-TOWN-MAP.md): the square is a walled town; your tavern's facade has the one door you can walk through
+// (stepping onto it, armed like the hotel door, opens your tavern), and on the square the Worlds button opens the TOWN MAP (townMap3d.ts).
 import type * as THREE from 'three';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { readEffects } from '../core/particles3d.ts';
 import { U } from '../kit.ts';
 import { createSnowfall3d } from '../realm/snowfall3d.ts';
 import {
-  getStall, onSquareArch, onSquareHotelDoor, squareArrival, squareDayOf, squareHotelArrival, squareLookup, squareScene, squareViewItems, stallFront,
-  type FurnitureItem, type GameAPI, type Point, type Room, type SquareScene, type StallId,
+  getStall, onSquareArch, onSquareHotelDoor, onSquareTavernDoor, squareArchRect, squareArrival, squareTavernDoorRect, townExitWalk, squareDayOf, squareHotelArrival, squareLookup, squareScene, squareViewItems, stallFront,
+  type FurnitureItem, type GameAPI, type Point, type Room, type SquareScene, type StallId, type TownPin,
 } from '@pixel-hotel/shared';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -27,6 +29,8 @@ import { setSquareFestival } from './squareFestival3d.ts';
 import { boardFront, buildSquareLife, errandFront, type SquareLife3d, type TownLifeHooks } from './squareLife3d.ts';
 import { createStallPanel, type StallBuys } from './stallPanel3d.ts';
 import { buildStalls, type Stalls3d } from './stalls3d.ts';
+import { createTownMap3d } from './townMap3d.ts';
+import { setWorldsRoute } from './worldsRoute.ts';
 
 export interface Square3dHooks {
   api: GameAPI;
@@ -43,6 +47,8 @@ export interface Square3dHooks {
   showTravel(): void;
   /** CS2: into the Grand Hotel lobby by its front door (on the square's back wall). */
   goHotel(): void;
+  /** TOWN MAP slice 1: into YOUR tavern by its facade's door on the square. */
+  goTavern(): void;
   /** The catalog's buy flows (confirm first, then one GameAPI call). */
   buys: StallBuys;
   /** CS4: the buys of one stall (through GameAPI.buyAtStall). */
@@ -63,6 +69,8 @@ export function setupSquare3d(h: Square3dHooks) {
   let archArmed = false;
   /** The hotel door: armed the same way (coming out of the lobby next to it never sends you back in). */
   let hotelArmed = false;
+  /** TOWN MAP slice 1: your tavern's door, armed the same way. */
+  let tavernArmed = false;
   let life: SquareLife3d | null = null;
   /** CS7: falling snow while a festival with snow dresses the square (Effects Full, motion not reduced): one Points object. */
   let snow: ReturnType<typeof createSnowfall3d> | null = null;
@@ -91,6 +99,30 @@ export function setupSquare3d(h: Square3dHooks) {
       const p = await api.getPlayer();
       return { unlocked: p.unlockedClothing, spares: p.clothingSpares };
     },
+  });
+
+  // TOWN MAP slice 1: on the square the Worlds button opens the town map; a pin walks there.
+  setWorldsRoute(() => scene !== null);
+  const townMap = createTownMap3d({
+    ui: h.ui,
+    panels: h.panels,
+    me: () => me.pos,
+    goPin: (p: TownPin) => {
+      h.panels.close();
+      if (p.stall) return void talk(p.stall);
+      if (p.id === 'board')
+        return walkThen(p.walkTo, () => {
+          me.c.face(YAW.up);
+          void board.open();
+        });
+      walkThen(p.walkTo, null);
+    },
+    goExit: (id) => {
+      h.panels.close();
+      const to = townExitWalk(id);
+      if (to) walkThen(to, null);
+    },
+    travel: () => h.panels.show('travel'),
   });
 
   function walkThen(to: Point, then: (() => void) | null): void {
@@ -139,6 +171,13 @@ export function setupSquare3d(h: Square3dHooks) {
         });
         return true;
       }
+      if (spot === 'tavern') {
+        const d = squareTavernDoorRect();
+        const on = { x: d.x + d.w / 2, y: d.y + d.h / 2 };
+        if (onSquareTavernDoor(me.pos) && !me.c.walking) h.goTavern();
+        else walkThen(on, null);
+        return true;
+      }
       if (spot === 'hotel') {
         const d = squareHotelArrival();
         const into = { x: d.x, y: 16 };
@@ -174,6 +213,11 @@ export function setupSquare3d(h: Square3dHooks) {
         hotelArmed = false;
         h.goHotel();
       } else if (!atHotel) hotelArmed = true;
+      const atTavern = onSquareTavernDoor(me.pos);
+      if (atTavern && tavernArmed) {
+        tavernArmed = false;
+        h.goTavern();
+      } else if (!atTavern) tavernArmed = true;
     },
     leave() {
       stalls?.dispose();
@@ -184,7 +228,7 @@ export function setupSquare3d(h: Square3dHooks) {
       snow = null;
       scene = null;
       h.hudForSquare(false);
-      if (h.panels.open === 'stall' || h.panels.open === 'squareBoard' || h.panels.open === 'squareErrand') h.panels.close();
+      if (h.panels.open === 'stall' || h.panels.open === 'squareBoard' || h.panels.open === 'squareErrand' || h.panels.open === 'townMap') h.panels.close();
     },
   };
 
@@ -226,6 +270,7 @@ export function setupSquare3d(h: Square3dHooks) {
     scene = next;
     archArmed = false;
     hotelArmed = false;
+    tavernArmed = false;
     const parent = view.group.parent ?? view.group;
     stalls = buildStalls(parent, v);
     if (v.festival?.snow) {
@@ -251,6 +296,13 @@ export function setupSquare3d(h: Square3dHooks) {
     talk,
     /** CS2: the notice board's panel (e2e; a tap on the board walks there first). */
     openBoard: (): Promise<void> => board.open(),
+    /** TOWN MAP slice 1: the town map panel (e2e; the Worlds button opens it on the square). */
+    openTownMap: (): void => townMap.open(),
+    /** The arch's middle (e2e: walk out to the Travel map). */
+    archMid: (): Point => {
+      const r = squareArchRect();
+      return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+    },
     /** Out of the square (another room opens): props gone, the api is the real one again. */
     exit(): void {
       place.leave?.();
