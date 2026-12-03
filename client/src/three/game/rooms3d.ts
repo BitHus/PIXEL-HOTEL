@@ -12,6 +12,7 @@ import type { FirstView3d } from '../core/firstView3d.ts';
 import type { Screen } from '../core/input.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
+import { maybeStartRats } from '../tavern/ratsRun3d.ts';
 import type { setupTavernLife3d } from '../tavern/tavernLife3d.ts';
 import type { BlockPlay3d } from './blockPlay3d.ts';
 import { setupLake3d } from './lakePlay3d.ts';
@@ -70,6 +71,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
       build.setItems(next);
       h.hud.showOpenSign(state.room.kind === 'shop');
       audio3d.setPlace(state.room.kind);
+      if (state.room.kind === 'cellar') void maybeStartRats({ api, ui, toast });
       h.first.arrived(state.room);
       await h.refresh();
       await roomPanel.refresh();

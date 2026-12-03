@@ -20,6 +20,7 @@ import type { WeekCravings } from './cravings.ts';
 import type { SquareView } from './square.ts';
 import type { VisitorsView } from './visitors.ts';
 import type { ErrandView } from './errands.ts';
+import type { RatsRound } from './cellarRats.ts';
 import type { LanternProblem, MidwinterView } from './events/midwinter.ts';
 import type { SeasonLook } from './seasons.ts';
 import type { AwaySummary } from './awaySummary.ts';
@@ -544,6 +545,10 @@ export interface GameAPI extends RealmGameAPI {
   getErrand(): Promise<ErrandView | null>;
   /** GP3-13: hand the asked items over (once per errand): the thank-you note and the gift's name, or null when refused. */
   handInErrand(id: string): Promise<{ thanks: string; gift: string; giftName: string } | null>;
+  /** F4 CELLAR RATS: the round to play now (only on a tavern night, in time, once per night), or null. */
+  getCellarRatsRound(): Promise<RatsRound | null>;
+  /** F4 CELLAR RATS: ends the round (win = nothing but the flag, loss = ONE mug of the fullest cask); the toast line, or null when refused. */
+  finishCellarRats(round: RatsRound, elapsedMs: number): Promise<string | null>;
   /** C6 / GT9 / FH3: the chalk line of this week's notable, the Visitors page, the critic's review, the hint pages and the running song (this week's notable is refreshed and saved). */
   getVisitors(): Promise<VisitorsView>;
   /** ST3-1: the outdoor season look now (null = the plain look; ?season=midwinter forces one). Outside only: the indoor light rig never reads it. */

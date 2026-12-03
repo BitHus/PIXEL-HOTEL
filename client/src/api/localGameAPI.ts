@@ -23,6 +23,7 @@ import {
   type Avatar, type AvatarLook, type BagTab, type SlotLayout, type SlotRef, type ChatLine, type FurnitureItem,
   type GameAPI, type GameState, type Inventory, type ItemsResult, type NavGrid, type PlaceAt, type PlacingSession,
   type Player, type Point, type Rect, type Room, type RoomState, type SitResult,
+  type RatsRound,
 } from '@pixel-hotel/shared';
 import { seasonForceFrom, squareView, type LanternProblem, type MidwinterView, type SeasonLook } from '@pixel-hotel/shared';
 import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings, ClawAim, ClawOutcome, ClawRefusal, ClawView, AwaySummary, VisitorsView, SquareView } from '@pixel-hotel/shared';
@@ -48,6 +49,7 @@ import { savesApi } from './savesApi.ts';
 import { tavernApi } from './tavernApi.ts';
 import { visitorsApi } from './visitorsApi.ts';
 import { errandsApi } from './errandsApi.ts';
+import { ratsApi } from './ratsApi.ts';
 import { eventsApi } from './eventsApi.ts';
 import { realmApi } from './realmApi.ts';
 import { realmForageApi } from './realmForageApi.ts';
@@ -392,6 +394,8 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async getSquare(): Promise<SquareView> { return squareView(this.state, this.now()); }
   async getErrand() { return errandsApi.getErrand(this); }
   async handInErrand(id: string) { return errandsApi.handInErrand(this, id); }
+  async getCellarRatsRound() { return ratsApi.getCellarRatsRound(this); }
+  async finishCellarRats(round: RatsRound, elapsedMs: number) { return ratsApi.finishCellarRats(this, round, elapsedMs); }
   async getVisitors(): Promise<VisitorsView> { return visitorsApi.getVisitors(this); }
   /** ST3-1 / EV3-1: a season override for a look before the dates (?season=midwinter; session only, never saved). The kill switch still wins. */
   seasonForce: string | null = typeof location === 'undefined' ? null : seasonForceFrom(location.search);
