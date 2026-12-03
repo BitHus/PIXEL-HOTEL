@@ -14,6 +14,7 @@ import {
   nearLava,
   parseRealmKey,
   protectedPlot,
+  type ProtectedPlotName,
   R_LAVA,
   realmBlockId,
   realmHardness,
@@ -58,6 +59,7 @@ import { RealmPlants3d } from './realmPlants3d.ts';
 import { RealmToys3d } from './realmToys3d.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { createRealmTrees3d } from './realmTrees3d.ts';
+import { RealmPieces3d } from './realmPieces3d.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { portalStep, sameTerrain } from './realmPortal.ts';
 import { gridOf, syncChunks } from './realmSync.ts';
@@ -106,10 +108,11 @@ export const REALM_REFUSALS: Partial<Record<string, string>> = {
 };
 
 /** The 'protected' refusal by the plot it hits (shared protectedPlot). */
-export const PROTECTED_TEXT: Record<'tavern' | 'pond' | 'shaft', string> = {
+export const PROTECTED_TEXT: Record<ProtectedPlotName, string> = {
   tavern: 'That is your tavern - build around it',
   pond: 'The pond is yours to fish, not to build on',
   shaft: 'The shaft house stands here',
+  wilds: 'The wilds stay wild - build on your own land',
 };
 
 export interface Realm3dHooks {
@@ -185,6 +188,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   const plants = new RealmPlants3d(scene);
   // C3 TOY BLOCKS: song keys, cushion, bell, lantern panes + lights on the toy blocks of the land.
   const toys = new RealmToys3d(scene);
+  const pieces = new RealmPieces3d(scene); // GEN 2: the island's seeded decor (lantern posts, woodpile, reeds, flowers)
   /** C3: the stand cell last frame (a song block plays when a step or a landing arrives on it). */
   let stepKey = '';
   /** C3: the last toy sounds (e2e: what played, newest last). */
@@ -257,7 +261,10 @@ export function setupRealm3d(h: Realm3dHooks) {
         chunks?.dirtyChunk(c.cx, c.cz);
         water?.dirtyChunk(c.cx, c.cz); // a block beside water hides or opens a side face
       }
-    if (grid && changed) toys.set(grid);
+    if (grid && changed) {
+      toys.set(grid);
+      pieces.set(grid);
+    }
     plants.set(v.realm.plants, v.at);
     await trees.sync(); // WG2: a block change may free or cover a wild tree's column
     await lanterns.sync(); // EV3-1: a lantern stands on the top of its column
@@ -295,6 +302,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     applySeason();
     scene.add(chunks.group);
     toys.set(grid);
+    pieces.set(grid);
     // REALM WATER 3D: all water is drawn by water3d.ts now; the W6 pond's own surface (realmChunks) would draw the pond twice.
     const oldPond = chunks.group.getObjectByName('pondWater');
     if (oldPond) oldPond.visible = false;
@@ -870,6 +878,8 @@ export function setupRealm3d(h: Realm3dHooks) {
       picked: () => drops.picked,
       /** C3: the toy blocks drawn (use, cell, note). */
       toys: () => toys.list(),
+      /** GEN 2: the island pieces drawn (count, instanced meshes = draw calls). */
+      pieces: () => pieces.stats(),
       toyLog: () => toyLog.slice(),
       /** REALM WATER 3D: water meshes / quads, the bucket, and one water use or cast at a cell (the same path a tap takes). */
       water: () => ({ ...(water?.stats() ?? { meshes: 0, quads: 0, buildMs: { last: 0, max: 0 } }), bucket: waterPlay.bucket }),

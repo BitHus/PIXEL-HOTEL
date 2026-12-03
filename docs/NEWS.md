@@ -1,4 +1,5 @@
 # PROJECT NEWS (every session and every worker reads the top 30
+2026-12-03 [coder REALM GEN 2 ON] REALM_GEN2_ENABLED = true: NEW games get the 96 x 96 island (old saves keep gen 1, no SAVE bump: newRealm defaults to gen 1, newPlayer / SAVE 52 migration / realm reset pass REALM_GEN). Wild trees = world2 spots (stumps regrow x trees/30 so wood/h stays <= lakeside), island pieces drawn (realmPieces3d, 6 instanced meshes), CLAIM 48 x 48 + WILDS (no dig/build/pour/plant outside: 'protected' wilds toast), worldStartYield gate, sea outer face at the window edge, L6 12-cell lava-free door zone test. Headless e2e/_gen2on.mjs: new 56-63 calls / 62-83k tris, old gen 1 32 / 24k, 0 errors at 412x915 + 360x780.
 2026-12-03 [manager cloud] docs/team/PC-RESEARCH-QUEUE.md: the wiki/Steam/Reddit host list + which research docs to verify on the PC (by unverified-claim count) + where everything lives (nothing gets lost). Linked from the PC handover and ROADMAP top.
 2026-12-03 [manager cloud] PC handover for 18:00 ready: docs/team/PC-HANDOVER-3DEC.md (pinned in CLAUDE.md, STATUS, ROADMAP, WORKERS-RESUME).
 

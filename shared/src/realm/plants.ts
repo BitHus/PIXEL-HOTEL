@@ -22,6 +22,7 @@ import { feetCell } from './target.ts';
 import { plantRealmTree, realmTreeAt, realmTreeTrunkAt } from './trees.ts';
 import { isSaplingId } from '../treeData.ts';
 import type { RealmBody } from './walk.ts';
+import { inWilds } from './plots.ts';
 
 const above = (c: RealmCell): RealmCell => ({ x: c.x, y: c.y + 1, z: c.z });
 
@@ -31,6 +32,7 @@ const above = (c: RealmCell): RealmCell => ({ x: c.x, y: c.y + 1, z: c.z });
 export function realmPlantProblem(realm: Pick<RealmState, 'plants'>, g: RealmGrid, host: RealmCell, seed: SeedId | null, body: RealmBody | null, bonus = 0): RealmProblem | null {
   if (!inside(g, host.x, host.y, host.z)) return 'outside';
   if (host.y + 1 >= g.h) return 'too_high';
+  if (inWilds(g, host.x, host.z)) return 'protected'; // GEN 2: the wilds grow their own (plots.ts inWilds)
   const idx = getCell(g, host.x, host.y, host.z);
   if (!isSolid(g, host.x, host.y, host.z)) return 'no_block';
   if (idx === R_BEDROCK) return 'no_soil';

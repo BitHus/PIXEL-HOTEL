@@ -56,6 +56,24 @@ describe('balanceWorld (WG1 gates)', () => {
   });
 });
 
+describe('balanceWorld (gen 2 island: same tree gates)', { timeout: 180_000 }, () => {
+  const G2 = SEEDS.slice(0, 20);
+  it('wild wood per hour on a gen 2 island <= the lakeside (stumps regrow slower on a land with more trees); cap full <= 1.5x', () => {
+    const lake = lakesideWoodPerHour();
+    for (const seed of G2) {
+      expect(realmWildTreeCount(seed, 96, 2), `seed ${seed}`).toBeGreaterThanOrEqual(30);
+      expect(realmWoodPerHour(seed, 96, false, 2), `seed ${seed}`).toBeLessThanOrEqual(lake);
+      expect(realmWoodPerHour(seed, 96, true, 2)).toBeLessThanOrEqual(lake * 1.5);
+    }
+  });
+  it('saplings stay no faucet on a gen 2 island', () => {
+    for (const seed of G2) {
+      const fells = realmWoodPerHour(seed, 96, false, 2) / 2.5;
+      expect(wildSaplingValuePerHour(seed, 96, 2)).toBeLessThanOrEqual(0.15 * fells * fellValue() + 1e-9);
+    }
+  });
+});
+
 describe('balanceWorld (WG5 gates: realm water <= the lakeside)', () => {
   it('fish per hour and value per hour of every tier and region <= the lakeside; 0 gems', async () => {
     const { LAKE_TIER, waterFishPerHour, waterValuePerHour } = await import('./balanceWorld.ts');

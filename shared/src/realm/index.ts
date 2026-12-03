@@ -21,6 +21,7 @@ export * from './pond.ts';
 export * from './pondFish.ts';
 // WG1 = tree entities (wild from the seed, chop, regrow, saplings).
 export * from './trees.ts';
+export * from './gen2/land.ts';
 // WG4 + WG5 = water blocks (basin rule, bucket) and fishing any water.
 export * from './water.ts';
 export * from './waterFish.ts';
