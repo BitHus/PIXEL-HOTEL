@@ -58,6 +58,7 @@ import { mayPunchNow } from '../game/punchToggle3d.ts';
 import type { Lake3d } from '../game/lakePlay3d.ts';
 import { floatAbove } from '../people/blocky/heights.ts';
 import { createRealmCamera } from './realmCamera.ts';
+import { createGroundDecals, type GroundDecals } from './groundDecals3d.ts';
 import { createChunks, type ChunkView } from './realmChunks.ts';
 import { setupRealmDrops3d } from './realmDrops3d.ts';
 import { RealmFx } from './realmFx.ts';
@@ -226,6 +227,9 @@ export function setupRealm3d(h: Realm3dHooks) {
   let grid: RealmGrid | null = null;
   let realm: RealmState | null = null;
   let chunks: ChunkView | null = null;
+  /** ST3-4: tufts, flowers and pebbles on the ground (one merged mesh per chunk). */
+  let decals: GroundDecals | null = null;
+  let decalHosts = '';
   /** REALM WATER 3D: every water cell (natural + poured), water3d.ts. */
   let water: Water3d | null = null;
   /** WG8: stocked pond fish shadows (pondFish3d.ts). */
@@ -281,6 +285,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     if (grid && changed)
       for (const c of syncChunks(grid, v.realm, changed)) {
         chunks?.dirtyChunk(c.cx, c.cz);
+        decals?.dirtyChunk(c.cx, c.cz);
         water?.dirtyChunk(c.cx, c.cz); // a block beside water hides or opens a side face
       }
     if (grid && changed) {
@@ -288,6 +293,12 @@ export function setupRealm3d(h: Realm3dHooks) {
       pieces.set(grid);
     }
     plants.set(v.realm.plants, v.at);
+    // A plant on a cell clears its decal (a harvest brings it back): rebuilt only when the set of plant hosts changed.
+    const hostKey = Object.keys(v.realm.plants).sort().join('|');
+    if (decals && hostKey !== decalHosts) {
+      decalHosts = hostKey;
+      decals.rebuildAll(new Set(Object.keys(v.realm.plants)));
+    }
     await trees.sync(); // WG2: a block change may free or cover a wild tree's column
     await lanterns.sync(); // EV3-1: a lantern stands on the top of its column
   }
@@ -320,11 +331,20 @@ export function setupRealm3d(h: Realm3dHooks) {
   function show(r: RealmState): void {
     chunks?.dispose();
     if (chunks) scene.remove(chunks.group);
+    if (decals) {
+      scene.remove(decals.group);
+      decals.dispose();
+      decals = null;
+    }
     grid = gridOf(r);
     gridFrom = r;
     chunks = createChunks(grid, looks);
     applySeason();
     scene.add(chunks.group);
+    decals = createGroundDecals(grid, chunks.cut, REALM_CHUNK);
+    decalHosts = Object.keys(r.plants).sort().join('|');
+    decals.rebuildAll(new Set(Object.keys(r.plants)));
+    scene.add(decals.group);
     toys.set(grid);
     pieces.set(grid);
     // REALM WATER 3D: all water is drawn by water3d.ts now; the W6 pond's own surface (realmChunks) would draw the pond twice.

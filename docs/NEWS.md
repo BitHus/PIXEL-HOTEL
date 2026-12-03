@@ -1,4 +1,5 @@
 2026-12-03 [coder GP3-13 ERRAND BOX] pure shared/src/errands.ts + data/errands.json: 3 townsfolk ask 1-2 plain items (day rotation, errandOffer), handInErrand gives a note + one decor gift (ledger renown), no gems/gold; the regular-lite joins pickRegular the next UTC day (errandRegulars; regularOf knows them). State in Player.seen, no save bump. NOT wired: GameAPI method and the 3D square gate NPC/panel.
+2026-12-03 [coder ST3-4 GROUND DECALS] the realm ground gets seeded tufts, flower specks and pebbles (grass 1 in 6, dirt 1 in 10, sand/stone 1 in 12; never on paths, tilled soil, plants, plots, the doorstep or covered tops): pure realm/groundDecals.ts + tests, one merged mesh per chunk in realm/groundDecals3d.ts (shares the cut-away and snow uniforms), hooked in realm3d.ts. Per-block tone jitter already existed (heightReads toneJitter). Not seen in a browser.
 
 2026-12-03 [coder HOE GHOST] with the wide hoe and a seed selected in the realm, the dotted outlines show the side hosts a tap would try (rowLine3, same pooled ghosts as the sweep); soil, reach and bag are still judged by the API. Not seen in a browser.
 
