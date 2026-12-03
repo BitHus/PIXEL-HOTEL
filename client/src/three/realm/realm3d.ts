@@ -14,6 +14,7 @@ import {
   nearLava,
   parseRealmKey,
   protectedPlot,
+  REALM_CHUNK,
   type ProtectedPlotName,
   R_LAVA,
   realmBlockId,
@@ -84,7 +85,7 @@ const HOT_EVERY_MS = 900;
 export const REALM_REFUSALS: Partial<Record<string, string>> = {
   outside: 'That is the edge of your land.',
   too_high: 'That is as high as you can build.',
-  taken: 'Something is there already.',
+  taken: 'Something is already in that spot: pick the next one.',
   avatar: 'You are standing there.',
   empty: 'None left in the bag.',
   unknown: 'That cannot go into the realm.',
@@ -388,6 +389,10 @@ export function setupRealm3d(h: Realm3dHooks) {
         stand = { ...ds };
         body = { x: ds.x + 0.5, y: ds.y, z: ds.z + 0.5 };
         faceYaw = plan.awayYaw;
+        // Out of the tavern door the camera looks at the FRONT (the kept session yaw can sit behind the building, where the avatar at the
+        // doorstep is seen through the wall's dither hole: tester 3 Dec B 7 on gen 2).
+        cam.resetYaw();
+        cam.snapNow();
       }
     }
     walker = new RealmWalker(me.c, stand);
@@ -910,6 +915,15 @@ export function setupRealm3d(h: Realm3dHooks) {
       picked: () => drops.picked,
       /** C3: the toy blocks drawn (use, cell, note). */
       toys: () => toys.list(),
+      /** Re-reads the saved realm into the drawn land and toys. A test that calls api.realmPlace DIRECTLY (not a tap) must call this first:
+       *  only the tap path refreshes the client grid (tester 3 Dec B 4: that was why far toys were missing from toys()). */
+      resync: async (): Promise<void> => {
+        if (!grid) return;
+        const C = REALM_CHUNK;
+        const all: { cx: number; cz: number }[] = [];
+        for (let cz = 0; cz * C < grid.d; cz++) for (let cx = 0; cx * C < grid.w; cx++) all.push({ cx, cz });
+        await refresh(all);
+      },
       /** GEN 2: the island pieces drawn (count, instanced meshes = draw calls). */
       pieces: () => pieces.stats(),
       toyLog: () => toyLog.slice(),

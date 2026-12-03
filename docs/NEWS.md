@@ -1,3 +1,5 @@
+2026-12-03 [worker TESTER 3 DEC B] FIXLIST items 2-7: letter envelope hides behind panels/bag, realm toasts clear of Punch/Jump, far toys check (harness only; e2e resync()), plain 'taken' toast, bag drawer without double hotbar (cap 440 px), roof fade behind the tavern + camera reset to the front on realm entry (gen 2 spawn).
+
 # PROJECT NEWS (every session and every worker reads the top 30
 2026-12-03 [coder GP3-5 part 2] AXE TIERS (copper/iron/steel axe at the forge: 4 / 3 / 3 swings per tree, never faster than the old steel axe, same loot) + WIDE HOE (forge: plants a row of 3, one seed per cell, tills bare farm floor free; realm + farm; Sweep setting turns it off); gate in balanceFaucets; new family icons for copper/iron pickaxe + axe, wide hoe and a camera for the Photo tile. Hoe ghost not wired. NOTES GP3-5 PART 2.
 

@@ -118,3 +118,13 @@ body.in-realm3d .g2.ui-panel {
   background: #0099db;
   border-color: #2ce8f5;
 }
+
+/* TESTER 3 DEC B 3: on a phone a toast ('Wait until the bobber goes under...') sat on the Punch / Jump column. In the realm a toast
+   ends left of that column (edge + 52 + 14 + 68 + 8 from the right) and wraps to more lines instead. */
+@media (max-width: 700px) {
+  body.in-realm3d #ui .toast.toast.ui-hud:not([hidden]) {
+    right: auto;
+    width: max-content;
+    max-width: calc(100vw - 8px - 152px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  }
+}
