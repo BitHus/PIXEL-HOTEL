@@ -226,6 +226,7 @@ async function start(): Promise<void> {
             hudForSquare: (on: boolean) => {
               invRef?.setPlacing(on);
               build.build.button.hidden = on;
+              document.body.classList.toggle('in-square3d', on); // the letter envelope waits out of sight here (updateLetter3d.css)
             },
           },
         }

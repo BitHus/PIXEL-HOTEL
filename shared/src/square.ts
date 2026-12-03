@@ -424,7 +424,7 @@ export function squareHotelArrival(): Point {
   return { x: r.x + r.w / 2, y: r.y + r.h + BUILD_CELL + BUILD_CELL / 2 };
 }
 
-/** I5 WEEKLY SMALL THING: one calm line for the chalkboard, "<Stall> has <good> up front". One stall per week in a fixed rotation (the same for
+/** I5 WEEKLY SMALL THING: one calm line for the chalkboard, "At the market this week: <good> is up front at <Stall>". One stall per week in a fixed rotation (the same for
  * everyone), its first front-table / weekly good. No price, no timer, no push to buy. Null when the stall has nothing to show. */
 export function marketNote(week: number): { stall: string; good: string } | null {
   const n = STALL_IDS.length;
