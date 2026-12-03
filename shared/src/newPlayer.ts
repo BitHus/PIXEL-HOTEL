@@ -54,6 +54,7 @@ import { drawnLook } from './drawnPieces.ts';
 import { footprintCenter } from './placing.ts';
 import { STASH_PIECE, stashSpot } from './stashStart.ts';
 import { barStart, type StartVariant } from './startBar.ts';
+import { REALM_GEN } from './config/realm.ts';
 
 export interface NewPlayerConfig {
   playerId: number;
@@ -209,7 +210,7 @@ export function createNewPlayer(config: NewPlayerConfig = DEFAULT_NEW_PLAYER, at
     quests: { claimed: [] },
     run: null,
     lakeside: emptyLakeside(config.lakesideRoomId),
-    realm: newRealm(config.realmSeed ?? realmSeedFrom(config.playerId, config.name)),
+    realm: newRealm(config.realmSeed ?? realmSeedFrom(config.playerId, config.name), undefined, REALM_GEN),
     // The start barrel holds a brew that is ready to collect.
     tavern: { ...emptyTavern(config.shopRoomId, at), menu: startMenu(), taps: [{ standUid: stand.uid, slot: 0, drink: TAVERN_START_DRINK, mugs: getDrinkType(TAVERN_START_DRINK).mugs }] },
     playerCreated: false,
