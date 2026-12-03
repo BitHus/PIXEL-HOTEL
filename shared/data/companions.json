@@ -1,0 +1,10 @@
+[
+  {"a": "turnip_seed", "b": "potato_seed", "dish": "potato_stew"},
+  {"a": "carrot_seed", "b": "potato_seed", "dish": "carrot_soup"},
+  {"a": "pumpkin_seed", "b": "carrot_seed", "dish": "pumpkin_pie"},
+  {"a": "beet_seed", "b": "leek_seed", "dish": "beet_stew"},
+  {"a": "onion_seed", "b": "brown_cap_seed", "dish": "cap_skewers"},
+  {"a": "pepper_seed", "b": "turnip_seed", "dish": "pepper_roast"},
+  {"a": "sunmelon_seed", "b": "berry_seed", "dish": "sunmelon_tart"},
+  {"a": "honey_root_seed", "b": "carrot_seed", "dish": "honeyed_roots"}
+]

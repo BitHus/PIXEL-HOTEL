@@ -60,7 +60,10 @@ import { CROP_TYPES } from './materials.ts';
 import { PACK_TYPES } from './packs.ts';
 import { seededRng } from './rng.ts';
 import { stylePrice, STYLE_TYPES } from './styles.ts';
-import type { Rank } from './types.ts';
+import type { Rank, SeedId } from './types.ts';
+import { applyCompanions, COMPANION_PAIRS, roomNeighbourKeys } from './farmCompanions.ts';
+import type { Plant } from './room.ts';
+import { seedGrowMs } from './seeds.ts';
 
 // ---------- The gate limits (test limits, not game numbers) ----------
 
@@ -208,6 +211,57 @@ export function sweepTapSaving(tier: SweepTier): number {
 export function realmPlantCapHarvestGems(): { harvestsPerHour: number; gemsPerHour: number; punchesPerSecond: number } {
   const harvestsPerHour = REALM_PLANT_CAP * (3_600_000 / SEED_GROW_MS.common);
   return { harvestsPerHour, gemsPerHour: harvestsPerHour * gemsPerEvent('harvest', 'common'), punchesPerSecond: harvestsPerHour / 3600 };
+}
+
+/**
+ * GP3-7 COMPANION ROWS: harvests of `seed` per `seed` cell-hour in a row of `cells` plants on the REAL rule (farmCompanions.ts applyCompanions), every plant
+ * punched the moment it ripens and replanted at once. `pattern` 'alone' = only `seed` (no partner anywhere: the plain rate); 'alternate' =
+ * seed / partner / seed ... (the best layout: every replant lands beside a partner). Value per harvest never changes (harvestPlant does not
+ * read the boost), so the harvest-rate ratio IS the value-per-hour ratio. balanceFaucets.test.ts holds it under COMPANION_VALUE_GAIN_MAX.
+ */
+export function companionRowRate(seed: SeedId, partner: SeedId, pattern: 'alone' | 'alternate', hours = 24, cells = 6): number {
+  const seedAt = (i: number): SeedId => (pattern === 'alternate' && i % 2 === 1 ? partner : seed);
+  const keyAt = (i: number): string => `${i},0`;
+  const neighbours = (i: number): string[] => roomNeighbourKeys(i, 0);
+  let plants: Record<string, Plant> = {};
+  const end = hours * 3_600_000;
+  for (let i = 0; i < cells; i++) {
+    plants[keyAt(i)] = { seed: seedAt(i), plantedAt: 0, readyAt: seedGrowMs(seedAt(i)) };
+    plants = applyCompanions(plants, keyAt(i), neighbours(i), 0);
+  }
+  let harvests = 0;
+  for (;;) {
+    let next = -1;
+    let at = Infinity;
+    for (let i = 0; i < cells; i++) {
+      const p = plants[keyAt(i)];
+      if (p && p.readyAt < at) {
+        at = p.readyAt;
+        next = i;
+      }
+    }
+    if (next < 0 || at > end) break;
+    const s = seedAt(next);
+    if (s === seed) harvests++;
+    plants = { ...plants, [keyAt(next)]: { seed: s, plantedAt: at, readyAt: at + seedGrowMs(s) } };
+    plants = applyCompanions(plants, keyAt(next), neighbours(next), at);
+  }
+  let seedCells = 0;
+  for (let i = 0; i < cells; i++) if (seedAt(i) === seed) seedCells++;
+  return harvests / seedCells / hours;
+}
+
+/** GP3-7: per companion pair the best-layout gain (alternate / alone harvests per cell-hour) of each of its two crops; the gate holds every gain <= COMPANION_VALUE_GAIN_MAX. */
+export function companionGains(): { a: SeedId; b: SeedId; gainA: number; gainB: number }[] {
+  return COMPANION_PAIRS.map(({ a, b }) => {
+    const hours = Math.max(24, (8 * Math.max(seedGrowMs(a), seedGrowMs(b))) / 3_600_000);
+    return {
+      a,
+      b,
+      gainA: companionRowRate(a, b, 'alternate', hours) / companionRowRate(a, b, 'alone', hours),
+      gainB: companionRowRate(b, a, 'alternate', hours) / companionRowRate(b, a, 'alone', hours),
+    };
+  });
 }
 
 /** Breaks per hour at the punch cooldown (one hit blocks), the most a player can punch. */

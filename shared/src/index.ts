@@ -79,6 +79,7 @@ export * from './treeData.ts';
 export * from './splice.ts';
 export * from './spliceAsk.ts';
 export * from './farm.ts';
+export * from './farmCompanions.ts';
 export * from './cooking.ts';
 export * from './slotRecipes.ts';
 export * from './houseBonus.ts';

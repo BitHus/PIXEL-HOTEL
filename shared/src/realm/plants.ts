@@ -8,6 +8,7 @@ import type { GameState } from '../gameState.ts';
 import { applyChange } from '../ledger.ts';
 import { isSeedId } from '../materials.ts';
 import type { Plant } from '../room.ts';
+import { applyCompanions, realmNeighbourKeys } from '../farmCompanions.ts';
 import { isFoodSeed, seedGrowMs } from '../seeds.ts';
 import { blockHitCooldownOf, bonusesOf, growMsScaled } from '../skillRules.ts';
 import { recipeFor, spliceGrowMs } from '../splice.ts';
@@ -59,7 +60,8 @@ export function plantRealmSeed(state: GameState, g: RealmGrid, host: RealmCell, 
   const paid = applyChange(state, { reason: 'plant', materials: { [seed]: -1 }, note: `${seed}@realm@${key}` }, at);
   if (!paid) return { ok: false, problem: 'empty' };
   const plant: Plant = { seed, plantedAt: at, readyAt: at + growMsScaled(seedGrowMs(seed), bonusesOf(state.player)) };
-  return { ok: true, state: { ...paid, realm: { ...state.realm, plants: { ...state.realm.plants, [key]: plant } } } };
+  const plants = applyCompanions({ ...state.realm.plants, [key]: plant }, key, realmNeighbourKeys(host), at); // GP3-7 companion rows
+  return { ok: true, state: { ...paid, realm: { ...state.realm, plants } } };
 }
 
 /** A second seed on a young realm plant (farm.ts spliceSeed rules; ledger 'splice'). */

@@ -20,6 +20,7 @@ import { grantXp } from './xp.ts';
 import { CROP_TYPES, isSeedId } from './materials.ts';
 import { isFoodSeed, seedGrowMs, seedGrows, seedRank } from './seeds.ts';
 import { pairKey } from './spliceData.ts';
+import { applyCompanions, roomNeighbourKeys } from './farmCompanions.ts';
 import { isSaplingId } from './treeData.ts';
 import { recipeFor, spliceGrowMs } from './splice.ts';
 import { rngInt } from './rng.ts';
@@ -120,7 +121,8 @@ export function plantSeed(
   const paid = applyChange(state, { reason: 'plant', materials: { [seed]: -1 }, note: `${seed}@${blockKey(c, r)}` }, at);
   if (!paid) return { ok: false, problem: 'empty' };
   const plant: Plant = { seed, plantedAt: at, readyAt: at + growMsScaled(seedGrowMs(seed), bonusesOf(state.player)) }; // Green thumb
-  return { ok: true, state: withRoom(paid, { ...room, plants: { ...room.plants, [blockKey(c, r)]: plant } }) };
+  const plants = applyCompanions({ ...room.plants, [blockKey(c, r)]: plant }, blockKey(c, r), roomNeighbourKeys(c, r), at); // GP3-7
+  return { ok: true, state: withRoom(paid, { ...room, plants }) };
 }
 
 // ---------- Splicing (step BG7) ----------
