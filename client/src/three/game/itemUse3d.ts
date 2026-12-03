@@ -5,7 +5,7 @@
 // - darts: a dart sticks in the board where the score says; dice: two dice tumble out of the cup; pet basket: hearts + Rename.
 // Mapping (pure, tested): usableFx.ts. Hooks for main.ts: setupItemUse3d(...).tap(ray) before the place taps, .update(dt) every frame.
 import * as THREE from 'three';
-import { getFurnitureType, hasOnOff, hasSeats, isOn, isUsable, type FurnitureItem, type GameAPI, type UseResult } from '@pixel-hotel/shared';
+import { getFurnitureType, hasOnOff, hasSeats, isOn, isUsable, throwDartsAimed, type DartSwipe, type FurnitureItem, type GameAPI, type UseResult } from '@pixel-hotel/shared';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { Sfx3d } from '../audio/audioMap3d.ts';
@@ -284,7 +284,13 @@ export function setupItemUse3d(h: ItemUse3dHooks) {
     if (!item) return false;
     const type = getFurnitureType(item.typeId);
     if (!isUsable(type) || hasSeats(type)) return false;
-    if (busy) return true;
+    use(item);
+    return true;
+  }
+
+  /** The use of one piece through GameAPI (one at a time). */
+  function use(item: FurnitureItem): void {
+    if (busy) return;
     busy = true;
     void api
       .useItem(item.uid)
@@ -296,7 +302,12 @@ export function setupItemUse3d(h: ItemUse3dHooks) {
       .finally(() => {
         busy = false;
       });
-    return true;
+  }
+
+  /** DARTS 2.0: a swipe throw. The result is a pastime (no state), so the client rolls it with its own rng (shared throwDartsAimed). */
+  function throwAimed(item: FurnitureItem, swipe: DartSwipe): void {
+    const r = throwDartsAimed(swipe.aim, swipe.power, Math.random);
+    show(item, { kind: 'darts', score: r.score, text: r.text });
   }
 
   /** Keeps every lamp and fire of the room at its on/off state (fading), and moves the effects. Call every frame. */
@@ -371,7 +382,7 @@ export function setupItemUse3d(h: ItemUse3dHooks) {
     l.driven = false;
   }
 
-  return { tap, update };
+  return { tap, use, throwAimed, update };
 }
 
 export type ItemUse3d = ReturnType<typeof setupItemUse3d>;
