@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import {
   BLOCK_REACH, BUILD_CELL, blockInCell, blockKey, blockProblem, blockReachOf, bonusesOf, blockStack, blockTapAction, cellOf, getBlockType, getClothing, inReach, isSeedId, plantInCell, plantProblem, rankOf,
-  isStairsId, rotateFacing, roomBlocksProblem, roomSongNote, roomToyAt, splice, spliceNeedsAsk, stairFacing, stairFacingFrom, topStair, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
+  isStairsId, rotateFacing, roomBlocksProblem, roomSweepPreview, sweepTierOf, type SweepTier, roomSongNote, roomToyAt, splice, spliceNeedsAsk, stairFacing, stairFacingFrom, topStair, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { HoldControl, type HoldResult, type HoldTarget } from '../../input/holdControl.ts';
@@ -70,6 +70,8 @@ export interface BlockPlay3dHooks {
   roomBlocks?: () => boolean | undefined;
   /** W4: the 'Blocks go on your land' toast's button: travel to the realm's doorstep. Absent = a plain toast. */
   openLand?: () => void;
+  /** GP3-5 Settings 'Sweep' (an iron / steel pickaxe also hits the line behind the block); absent = on. */
+  sweep?: () => boolean;
 }
 
 export function setupBlockPlay3d(h: BlockPlay3dHooks) {
@@ -80,12 +82,16 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
   let selected: string | null = null;
   /** The player's block reach with skills (the rule uses blockReachOf too), refreshed whenever the ghost shows up. */
   let reach = BLOCK_REACH;
+  /** GP3-5: the forged pickaxe's tier (refreshed with the reach). */
+  let tier: SweepTier = 'hand';
+  const sweepOn = (): boolean => h.sweep?.() ?? true;
   let reachAsked = false;
   const refreshReach = (): void => {
     if (reachAsked) return;
     reachAsked = true;
     void api.getPlayer().then((p) => {
       reach = blockReachOf(bonusesOf(p));
+      tier = sweepTierOf(p.gear);
       reachAsked = false;
     }, () => (reachAsked = false));
   };
@@ -167,13 +173,14 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
 
   const doBlock = async (kind: 'place' | 'hit', c: number, r: number, id: string | null, o: { tries?: number; line?: boolean; hold?: boolean } = {}): Promise<HoldResult> => {
     if (!room) return 'stop';
+    const before = room;
     const was = blockStack(room, c, r);
     const wasSeed = plantInCell(room, c, r)?.seed ?? null;
     // C3: a toy on top of the stack speaks when punched (its note from the room before the hit).
     const toy = kind === 'hit' && !wasSeed ? roomToyAt(room, c, r) : null;
     const toyNote = toy === 'song' ? roomSongNote(room, c, r) : null;
     const res: BlockResult =
-      kind === 'place' && id ? (isSeedId(id) ? await api.plantSeed(c, r, id) : await api.placeBlock(c, r, id)) : wasSeed ? await hitOrSplice(c, r) : await api.hitBlock(c, r);
+      kind === 'place' && id ? (isSeedId(id) ? await api.plantSeed(c, r, id) : await api.placeBlock(c, r, id)) : wasSeed ? await hitOrSplice(c, r) : await api.hitBlock(c, r, sweepOn());
     const soundId = kind === 'place' ? id : was[was.length - 1]?.id ?? null;
     audio3d.block(res.kind, soundId && !wasSeed && !(id && isSeedId(id)) ? { id: soundId, progress: res.kind === 'cracked' ? res.hits / res.hardness : res.kind === 'broken' ? 1 : 0 } : undefined);
     if (res.kind === 'unripe') {
@@ -214,6 +221,16 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       label.hide();
       const top = was[was.length - 1];
       if (top) blocks.breakFx(c, r, top.id, was.length - 1);
+    }
+    // GP3-5 TOOL SWEEPS: the extra blocks of the swing's line crack or break with their own puff.
+    if ((res.kind === 'cracked' || res.kind === 'broken') && res.swept) {
+      for (const s of res.swept) {
+        const st = blockStack(before, s.c, s.r);
+        const t = st[st.length - 1];
+        if (!t) continue;
+        if (blockStack(res.room, s.c, s.r).length < st.length) blocks.breakFx(s.c, s.r, t.id, st.length - 1);
+        else blocks.punch(s.c, s.r, t.id, { x: me.pos.x / BUILD_CELL, z: me.pos.y / BUILD_CELL }, st.length - 1);
+      }
     }
     guideBlockEvents(res.kind, res.gains, { c, r }, id);
     if (res.kind === 'spliced') {
@@ -272,6 +289,18 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
   // hold-line runs, every cell of the line shows before it is placed. PC: on hover with something selected; touch: while the finger is down.
   const ghost = new Ghost3d(h.parent);
   const lineGhosts: Ghost3d[] = [];
+  /** GP3-5: the dotted outlines of the extra blocks a punch's sweep also hits (pooled). */
+  const sweepGhosts: Ghost3d[] = [];
+  const showSweep = (g: GhostPlan | null): void => {
+    let n = 0;
+    if (g && g.mode === 'punch' && room && !me.c.walking) {
+      for (const cell of roomSweepPreview(room, g.c, g.r, { x: me.pos.x, y: me.pos.y }, tier, sweepOn(), reach)) {
+        const sg = (sweepGhosts[n++] ??= new Ghost3d(h.parent));
+        sg.show({ ...shapeOf({ c: cell.c, r: cell.r, mode: 'punch', problem: null, turn: false }, true), near: false });
+      }
+    }
+    for (let i = n; i < sweepGhosts.length; i++) sweepGhosts[i]!.hide();
+  };
   const tag = new GhostTag(h.ui);
   const tagV = new THREE.Vector3();
   /** The cells a hold-line passed (key -> stack size when it was added; a cell that grew has been placed). */
@@ -344,6 +373,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       }
     }
     for (let i = used; i < lineGhosts.length; i++) lineGhosts[i]!.hide();
+    showSweep(g);
     if (!g || !room) {
       ghost.hide();
       tag.hide();

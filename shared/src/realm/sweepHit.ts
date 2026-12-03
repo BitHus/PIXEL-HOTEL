@@ -31,10 +31,11 @@ function sweepable(realm: RealmState, g: RealmGrid, cell: RealmCell, feet: Realm
   return inRealmReach(feet, cell, bonus);
 }
 
-/** The cells BEHIND `hit` a swing would also hit now (the ghost), nearest first; stops at the first cell that is not sweepable. */
+/** The cells BEHIND `hit` a swing would also hit now (the ghost), nearest first; stops at the first cell that is not sweepable. None when `hit` holds a plant or a tree. */
 export function realmSweepPreview(realm: RealmState, g: RealmGrid, hit: RealmCell, body: RealmBody, tier: SweepTier, on: boolean, bonus = 0, at = 0): RealmCell[] {
   const feet = feetCell(body);
   const out: RealmCell[] = [];
+  if (realm.plants[realmKey(hit)] || realmTreeAt(realm, g, hit, at)) return out; // a punch there harvests or chops: no sweep
   for (const c of sweepLine3(feet, hit, sweepLength(tier, on))) {
     if (!sweepable(realm, g, c, feet, bonus, at)) break;
     out.push(c);

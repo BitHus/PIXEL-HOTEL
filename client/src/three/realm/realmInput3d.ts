@@ -94,6 +94,8 @@ export interface RealmInputHooks {
   /** True during the auto-hop pause after a place (clock s). */
   hopPaused(now: number): boolean;
   act(kind: 'punch' | 'place' | 'plant', cell: RealmCell, face: Face | null, quiet: boolean): Promise<RealmResult | null>;
+  /** GP3-5 TOOL SWEEPS: the cells behind a punch target that the same swing also hits (shared realmSweepPreview); absent = none. */
+  sweepCells?(hit: RealmCell, body: RealmBody): RealmCell[];
   busy(): boolean;
   /** The stick moved the body (report it, throttled) / stopped (report it now). */
   moved(): void;
@@ -143,6 +145,15 @@ export function createRealmInput3d(h: RealmInputHooks) {
   let hover: Screen | null = null;
   const keys = new Set<string>();
   const ghost = new Ghost3d(h.scene);
+  /** GP3-5: one dotted punch outline per extra cell of a sweep (pooled). */
+  const sweepGhosts: Ghost3d[] = [];
+  const showSweep = (cells: readonly RealmCell[]): void => {
+    cells.forEach((c, i) => {
+      const g = (sweepGhosts[i] ??= new Ghost3d(h.scene));
+      g.show({ kind: 'box', x: c.x + 0.5, y: c.y + 0.5, z: c.z + 0.5, sx: 1.02, sy: 1.02, mode: 'punch', color: '#ffffff', near: false });
+    });
+    for (let i = cells.length; i < sweepGhosts.length; i++) sweepGhosts[i]!.hide();
+  };
   const tag = new GhostTag(h.ui);
   const ray = new THREE.Raycaster();
   let on = false;
@@ -392,6 +403,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const realm = h.realm();
     const b = body();
     const fx = h.fx();
+    showSweep([]);
     if (!g || !realm || !b || !fx) return null;
     const kind = toolKind(tool);
     if (kind === 'bucket') {
@@ -417,6 +429,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     }
     if (kind === 'fist') {
       fx.target(target);
+      if (target.kind === 'punch' && h.sweepCells) showSweep(h.sweepCells(target, b));
       return target;
     }
     // A seed on a young plant splices into it (the API's realmPlant): no refusal tag for 'taken' there.
@@ -473,6 +486,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       keys.clear();
       hover = null;
       ghost.hide();
+      showSweep([]);
       tag.hide();
       on = false;
     },

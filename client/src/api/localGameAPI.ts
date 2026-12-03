@@ -295,7 +295,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async paintFloor(roomId: number, from: { c: number; r: number }, to: { c: number; r: number }, id: string): Promise<Room | null> { return roomsApi.paintFloor(this, roomId, from, to, id); }
   async placeBlock(c: number, r: number, blockId: string, facing?: number): Promise<BlockResult> { return blocksFarmApi.placeBlock(this, c, r, blockId, facing); }
   async rotateBlock(c: number, r: number): Promise<BlockResult> { return blocksFarmApi.rotateBlock(this, c, r); }
-  async hitBlock(c: number, r: number): Promise<BlockResult> { return blocksFarmApi.hitBlock(this, c, r); }
+  async hitBlock(c: number, r: number, sweep?: boolean): Promise<BlockResult> { return blocksFarmApi.hitBlock(this, c, r, sweep); }
   async buyBlocks(blockId: string, qty: number): Promise<GainList | null> { return blocksFarmApi.buyBlocks(this, blockId, qty); }
   async upgradeRoom(roomId: number): Promise<Room | null> { return roomsApi.upgradeRoom(this, roomId); }
   async buildCellar(): Promise<Room | null> { return roomsApi.buildCellar(this); }
@@ -647,7 +647,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async realmStand(body: RealmBody): Promise<RealmBody> { return realmApi.realmStand(this, body); }
   async realmWalk(to: RealmCell): Promise<{ path: RealmCell[]; reached: boolean } | null> { return realmApi.realmWalk(this, to); }
   async realmPlace(face: Face, blockId: string, facing?: number): Promise<RealmResult> { return realmApi.realmPlace(this, face, blockId, facing); }
-  async realmHit(cell: RealmCell, quick?: boolean): Promise<RealmResult> { return realmApi.realmHit(this, cell, quick); }
+  async realmHit(cell: RealmCell, quick?: boolean, sweep?: boolean): Promise<RealmResult> { return realmApi.realmHit(this, cell, quick, sweep); }
   async realmPlant(host: RealmCell, seed: SeedId): Promise<RealmResult> { return realmApi.realmPlant(this, host, seed); }
   /** WG1: the axe clock of realm trees (session only; chopCooldownOf apart). */
   realmChopAt = -Infinity;

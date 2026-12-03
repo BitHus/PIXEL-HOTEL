@@ -37,8 +37,8 @@ export interface SettingsRows3dHooks {
   snapNow(): void;
 }
 
-/** Adds the rows; returns the live Quick break pref (the realm reads it). */
-export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boolean } {
+/** Adds the rows; returns the live Quick break and Sweep prefs (the realm and the room blocks read them). */
+export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boolean; sweep(): boolean } {
   const { menu, storage, modes } = h;
   // AF2 particle kit: Settings > Effects: Full (PC default) / Light (phone default); main.ts set the stored level when it made the pool.
   let effects: EffectsLevel = readEffects();
@@ -87,6 +87,17 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
     'Realm blocks break in half the hits (never paid; a setting for comfort)',
     'Controls',
   );
+  // GP3-5 TOOL SWEEPS: an iron pickaxe hits 2 blocks in a line, steel 3; Off = one block per swing (the fewer hits stay).
+  let sweep = loadPrefs(storage).sweep;
+  menu.addSetting(
+    () => `Sweep: ${sweep ? 'On' : 'Off'}`,
+    () => {
+      sweep = !sweep;
+      savePrefs(storage, { ...loadPrefs(storage), sweep });
+    },
+    'An iron pickaxe also breaks the block behind the one you hit, steel the two behind it (a dotted outline shows them). Off: one block per swing',
+    'Controls',
+  );
   menu.addSetting(
     () => `Controls: ${modes.controls() === 'place' ? 'By place (trial)' : 'Same everywhere'}${modes.controlsFlag === 'place' || modes.controlsFlag === 'same' ? ' (link)' : ''}`,
     () => {
@@ -122,7 +133,7 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
     'Free: turn the room to any angle (two-finger twist, right-drag, the rotate buttons, Z / C). Snap: a turn settles on the nearest quarter view',
     'Controls',
   );
-  return { quickBreak: () => quickBreak };
+  return { quickBreak: () => quickBreak, sweep: () => sweep };
 }
 
 /**

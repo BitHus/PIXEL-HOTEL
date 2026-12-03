@@ -1,4 +1,5 @@
 # PROJECT NEWS (every session and every worker reads the top 30
+2026-12-03 [coder GP3-5 TOOL SWEEPS] forge pickaxe chain copper -> iron -> steel (copper 3 bars, iron 3 bars, steel as before): copper+ needs ceil(75%) hits, iron sweeps the hit block + 1 behind it in the swing direction, steel + 2 (no 3x3); drops per block, plants / door zone / standing cells / protected plots / bedrock never; shared sweep.ts + sweepHit.ts + realm/sweepHit.ts, used by GameAPI hitBlock + realmHit (optional sweep arg); dotted ghost outlines of the extra cells (rooms + realm), Settings 'Sweep: On/Off' next to Quick break; balanceFaucets gate: items/h <= hand rate x tap saving. No SAVE bump. Numbers OWNER OPEN.
 2026-12-03 [manager cloud] docs/team/PC-RESEARCH-QUEUE.md: the wiki/Steam/Reddit host list + which research docs to verify on the PC (by unverified-claim count) + where everything lives (nothing gets lost). Linked from the PC handover and ROADMAP top.
 2026-12-03 [manager cloud] PC handover for 18:00 ready: docs/team/PC-HANDOVER-3DEC.md (pinned in CLAUDE.md, STATUS, ROADMAP, WORKERS-RESUME).
 

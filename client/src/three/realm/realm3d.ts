@@ -17,6 +17,10 @@ import {
   R_LAVA,
   realmBlockId,
   realmHardness,
+  realmSweepPreview,
+  sweepTierOf,
+  toolHardness,
+  type SweepTier,
   realmHitsNow,
   realmKey,
   realmReachBonus,
@@ -124,6 +128,8 @@ export interface Realm3dHooks {
   moveMode(): MoveMode;
   /** S4 QUICK BREAK (Settings): half the hits. */
   quickBreak(): boolean;
+  /** GP3-5 Settings 'Sweep' (an iron / steel pickaxe also hits the line behind the block). */
+  sweep(): boolean;
   /** B5 block voices (audio3d.block). */
   block(kind: BlockResult['kind'], info: { id: string; progress?: number }): void;
   /** The hotbar's block or seed now (null = the fist). */
@@ -216,6 +222,8 @@ export function setupRealm3d(h: Realm3dHooks) {
   /** The API clock minus performance.now() (plants and cracks read the API's time). */
   let clockOffset = 0;
   let bonus = 0;
+  /** GP3-5: the forged pickaxe's tier (read on entering; the forge is not in the realm). */
+  let tier: SweepTier = 'hand';
   let home: { x: number; y: number } | null = null;
   let roomSpeed = me.c.speed;
   let lastHot = -Infinity;
@@ -338,7 +346,9 @@ export function setupRealm3d(h: Realm3dHooks) {
     plants.set(v.realm.plants, v.at);
     await trees.sync();
     await lanterns.sync(); // EV3-1: the Midwinter lanterns (nothing while the event is closed)
-    bonus = realmReachBonus(await api.getPlayer());
+    const player = await api.getPlayer();
+    bonus = realmReachBonus(player);
+    tier = sweepTierOf(player.gear);
     await waterPlay.sync();
     water?.setCalm(prefersReducedMotion());
     home = { ...me.c.pos };
@@ -447,6 +457,11 @@ export function setupRealm3d(h: Realm3dHooks) {
     if (g && g.length > 0) h.popups.show(g);
   }
 
+  /** GP3-5 TOOL SWEEPS: a dust burst on every block the swing's line also hit. */
+  function sweptFx(swept: readonly RealmCell[] | undefined, was: string): void {
+    for (const c of swept ?? []) fx?.burst(c.x, c.y, c.z, kindColors(was).side, 8);
+  }
+
   /** The block id a kind sounds like (its material voice). */
   const voiceId = (kind: string): string => realmBlockId(kind) ?? 'stone';
 
@@ -464,7 +479,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     const toy = kind === 'punch' ? realmToyAt(g, cell.x, cell.y, cell.z) : null;
     const note = toy === 'song' ? realmSongNote(g, cell.x, cell.y, cell.z) : null;
     try {
-      if (kind === 'punch') res = await api.realmHit(cell, h.quickBreak());
+      if (kind === 'punch') res = await api.realmHit(cell, h.quickBreak(), h.sweep());
       else if (kind === 'chop') res = await api.realmChop(cell); // WG2: a tap / hold on a tree (realmTrees3d)
       else if (kind === 'plant' && isSaplingId(input.tool ?? '')) res = await api.realmPlantTree(cell, input.tool as never);
       else if (kind === 'plant') res = await api.realmPlant(cell, input.tool as never);
@@ -496,7 +511,13 @@ export function setupRealm3d(h: Realm3dHooks) {
         fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 3);
         me.c.gesture('cheer', 180);
         walker.faceTo(cell.x + 0.5, cell.z + 0.5);
-        await refresh();
+        sweptFx(res.swept, was);
+        await refresh(res.swept ? res.changed : undefined);
+        if (res.swept) {
+          gains(res.gains);
+          drops.poke();
+          h.bagChanged();
+        }
         break;
       }
       case 'broken': {
@@ -506,6 +527,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 12);
         me.c.gesture('cheer', 180);
         walker.faceTo(cell.x + 0.5, cell.z + 0.5);
+        sweptFx(res.swept, was);
         await refresh(res.changed);
         gains(res.gains);
         drops.poke();
@@ -604,6 +626,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     clock: () => clock,
     hopPaused: (now) => hopPauseOn((now - lastPlaceAt) * 1000, placedStill),
     act: (kind, cell, face, quiet) => act(kind, cell, face, quiet),
+    // GP3-5: the cells behind a punch target the swing's line would also hit (the dotted ghost; the API decides for real).
+    sweepCells: (hit, body) => (realm && grid ? realmSweepPreview(realm, grid, hit, body, tier, h.sweep(), bonus, apiNow()) : []),
     busy: () => busy,
     moved: () => reportStand(false),
     stopped: () => reportStand(true),
@@ -700,7 +724,8 @@ export function setupRealm3d(h: Realm3dHooks) {
       if (at - c.hitAt > BLOCK_HEAL_MS) continue;
       const cell = parseRealmKey(k);
       if (!cell) continue;
-      const hard = realmHardness(kindOf(grid, cell.x, cell.y, cell.z), h.quickBreak());
+      const base = realmHardness(kindOf(grid, cell.x, cell.y, cell.z), h.quickBreak());
+      const hard = base === null ? null : toolHardness(base, tier);
       const hits = realmHitsNow(realm, cell, at);
       if (!hard || hits <= 0) continue;
       out.push({ ...cell, share: Math.min(1, hits / hard), d: Math.hypot(cell.x - f.x, cell.y - f.y, cell.z - f.z) });

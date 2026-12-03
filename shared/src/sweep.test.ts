@@ -10,7 +10,7 @@ import { applyChange } from './ledger.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { blockInCell, type Room } from './room.ts';
 import { sweepLength, sweepLine2, sweepLine3, sweepTierOf, swingDir2, toolHardness } from './sweep.ts';
-import { sweepHitBlock } from './sweepHit.ts';
+import { roomSweepPreview, sweepHitBlock } from './sweepHit.ts';
 import type { Rng } from './types.ts';
 
 const free: BlockContext = { standing: [], from: null };
@@ -120,4 +120,16 @@ describe('room sweeps (sweepHitBlock)', () => {
     expect(swingsToBreak('copper')).toBe(toolHardness(getBlockType('stone').hardness, 'copper'));
     expect(swingsToBreak('copper')).toBeLessThan(swingsToBreak('hand'));
   });
+
+  it('the ghost preview names the cells a swing would sweep (reach and gaps stop it; a plant on the hit cell = none)', () => {
+    const s = row();
+    expect(roomSweepPreview(room(s), 3, 3, from, 'steel', true, 99)).toEqual([{ c: 4, r: 3 }, { c: 5, r: 3 }]);
+    expect(roomSweepPreview(room(s), 3, 3, from, 'iron', true, 99)).toEqual([{ c: 4, r: 3 }]);
+    expect(roomSweepPreview(room(s), 3, 3, from, 'steel', false, 99)).toEqual([]);
+    expect(roomSweepPreview(room(s), 3, 3, from, 'steel', true, 2.2)).toEqual([{ c: 4, r: 3 }]);
+    const res = sweepHitBlock(s, hotelId(s), 3, 3, 1000, 0, zero, from, { tier: 'steel', sweep: true });
+    if (!res.ok) throw new Error(res.problem);
+    expect(res.swept).toEqual(roomSweepPreview(room(s), 3, 3, from, 'steel', true, 99));
+  });
 });
+

@@ -46,6 +46,8 @@ export interface Prefs {
   barrelBowlingBest: number;
   /** REALM S4 QUICK BREAK (Settings, never paid): realm blocks break in half the hits (shared realmHardness quick). */
   quickBreak: boolean;
+  /** GP3-5 TOOL SWEEPS (Settings 'Sweep: On / Off'): an iron or steel pickaxe also hits the line behind the block; false = one block per swing. */
+  sweep: boolean;
   /** FREE ROTATION (owner 2 Dec): Settings 'Camera: Free / Snap to quarters'; false = Free (the default), true = a turn settles on a quarter view. */
   cameraSnap: boolean;
 }
@@ -53,7 +55,7 @@ export interface Prefs {
 /** The old device key of 'Find effects' (before it moved into prefs); read once as a fallback, then removed. */
 export const LEGACY_FIND_EFFECTS_KEY = 'pb_find_effects';
 
-export const DEFAULT_PREFS: Prefs = { sound: true, volume: SOUND_DEFAULT_VOLUME, musicVolume: MUSIC_DEFAULT_VOLUME, lighting: true, cellGrid: true, popups: true, nameTags: true, doorHintSeen: false, reduceEffects: false, hintsSeen: [], bigTaps: null, reduceShake: null, findEffects: true, pickup: 'all', moveWith: null, controls: null, mugTowerBest: 0, barrelBowlingBest: 0, quickBreak: false, cameraSnap: false };
+export const DEFAULT_PREFS: Prefs = { sound: true, volume: SOUND_DEFAULT_VOLUME, musicVolume: MUSIC_DEFAULT_VOLUME, lighting: true, cellGrid: true, popups: true, nameTags: true, doorHintSeen: false, reduceEffects: false, hintsSeen: [], bigTaps: null, reduceShake: null, findEffects: true, pickup: 'all', moveWith: null, controls: null, mugTowerBest: 0, barrelBowlingBest: 0, quickBreak: false, sweep: true, cameraSnap: false };
 
 /** J4: the effective Reduce shake: the player's choice, else on when the device asks for reduced motion. */
 export function reduceShakeOn(pref: boolean | null, reducedMotion: boolean = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches): boolean {
@@ -89,6 +91,7 @@ export function parsePrefs(text: string | null): Prefs {
     barrelBowlingBest: typeof o.barrelBowlingBest === 'number' && Number.isFinite(o.barrelBowlingBest) ? Math.max(0, Math.min(999, Math.floor(o.barrelBowlingBest))) : 0,
     controls: o.controls === 'same' || o.controls === 'place' ? o.controls : null,
     quickBreak: o.quickBreak === true,
+    sweep: o.sweep !== false,
     cameraSnap: o.cameraSnap === true,
     moveWith: o.moveWith === 'joystick' || o.moveWith === 'tap' || o.moveWith === 'both' ? o.moveWith : null,
   };

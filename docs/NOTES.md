@@ -14470,3 +14470,14 @@ Both HUD pills are off: tavernLife3d.ts only calls setupLanternEye3d, and three/
 - Input: Place3d.claims?(ray) (places3d.ts): the router (inputRouter3d roomTap) skips tap forgiveness when the EXACT ray hits a place-owned thing; the square claims its stalls (else Big tap targets re-aimed a counter tap at the bench in front of Plank & Peg).
 - Headless: e2e/_castlesquare.mjs <port> <outdir> (3 sizes: pin, stats, tap Seed Barrow + buy, tap Plank & Peg + buy a chair, back to the tavern, 0 console errors). The test zooms out until the stall is on screen (camera lock).
 - OPEN: CS2 (lines, townsfolk, notice board, hotel door), CS3 other stalls; the benches could get a cheaper model.
+
+## GP3-5 TOOL SWEEPS (coder 3 Dec; RESEARCH-GAMEPLAY-3DEC GP3-5 + RESEARCH-NEXT-BUILDS-3DEC Q3; no SAVE bump)
+- Forge (shared/data/forge.json): pickaxe chain copper_pickaxe (3 copper bars) -> iron_pickaxe (3 iron bars) -> steel_pickaxe (needs iron now). GearId gained copper/iron_pickaxe. Old saves with a steel pickaxe simply sweep 3.
+- Numbers (shared/src/config/sweep.ts, OWNER OPEN): SWEEP_LINE hand 1 / copper 1 / iron 2 / steel 3; SWEEP_HIT_FACTOR 0.75 for copper and up (toolHardness = max(1, ceil(hardness x f))); kill switch SWEEP_ENABLED.
+- Pure rule shared/src/sweep.ts: sweepTierOf(gear), toolHardness, sweepLength(tier, on), sweepLine2 (rooms: cells behind the hit on the dominant axis from the avatar's cell) and sweepLine3 (realm: same height, x/z; none when digging in the feet column).
+- Hits: shared/src/sweepHit.ts sweepHitBlock (rooms) and realm/sweepHit.ts sweepHitRealm: the first hit is the normal hitBlock / hitRealmBlock (cooldown, reach, owner), then ONE normal hit per cell of the line (own cracks, own drops, own 'block_break' entry). The line STOPS at the first cell that is not a plain block: empty / air, a plant (plants never swept; a plant on the hit cell = harvest, no sweep), the door zone, a cell someone stands on, a protected plot, bedrock / lava, a tree, water held in, out of reach. Previews for the ghost: roomSweepPreview, realmSweepPreview.
+- GameAPI: hitBlock(c, r, sweep?) and realmHit(cell, quick?, sweep?) (default on); results carry `swept` cells; realm `changed` includes their chunks.
+- Client: Settings 'Sweep: On/Off' (prefs.sweep, default on) right after Quick break (settingsRows3d.ts); dotted punch outlines on the extra cells (blockPlay3d.ts sweepGhosts, realmInput3d.ts sweepGhosts via the sweepCells hook); swept blocks crack / burst with their own fx.
+- Gate (balanceFaucets.test.ts 'GP3-5'): realmStartYield items per block identical for every tier; realmDigRate items/h and value/h <= hand x sweepTapSaving(tier) (= line / hit factor); Sweep off <= hit saving only; steel still needs > 5 min for the start land.
+- Not built (rest of GP3-5): axe fells small trees faster, the wide hoe.
+

@@ -3,8 +3,8 @@
 // 'block_break' entry (no multiplier). The line stops at the first cell that is not a plain block in reach: an empty cell, a plant (plants
 // are never swept), the door zone, a cell someone stands on, or anything hitBlock refuses. Pure.
 import { getBlockType, type BlockLookup } from './blockTypes.ts';
-import { blockInCell, cellOf, cellRectOf, doorZoneRect, plantInCell, rectsOverlap } from './room.ts';
-import { hitBlock, roomOf, type HitBlockResult } from './blocks.ts';
+import { blockInCell, cellOf, cellRectOf, doorZoneRect, plantInCell, rectsOverlap, type Room } from './room.ts';
+import { hitBlock, inReach, roomOf, type HitBlockResult } from './blocks.ts';
 import type { SweepTier } from './config/sweep.ts';
 import { sweepLength, sweepLine2, type GridCell } from './sweep.ts';
 import type { GameState } from './gameState.ts';
@@ -22,9 +22,8 @@ export interface RoomSweepOpts {
 
 export type RoomSweepResult = HitBlockResult & { swept?: GridCell[] };
 
-/** Why the sweep skips this cell (null = it takes a hit). */
-function skipCell(state: GameState, roomId: number, c: number, r: number, standing: readonly Point[]): boolean {
-  const room = roomOf(state, roomId);
+/** True = the sweep stops at this cell (empty, a plant, the door zone, someone standing there). */
+function skipCell(room: Room | undefined | null, c: number, r: number, standing: readonly Point[]): boolean {
   if (!room || !blockInCell(room, c, r) || plantInCell(room, c, r)) return true;
   if (rectsOverlap(cellRectOf(c, r), doorZoneRect(room))) return true;
   return standing.some((p) => {
@@ -44,11 +43,26 @@ export function sweepHitBlock(state: GameState, roomId: number, c: number, r: nu
   let st = first.state;
   const swept: GridCell[] = [];
   for (const cell of line) {
-    if (skipCell(st, roomId, cell.c, cell.r, standing)) break;
+    if (skipCell(roomOf(st, roomId), cell.c, cell.r, standing)) break;
     const res = hitBlock(st, roomId, cell.c, cell.r, at, -Infinity, rng, from, lookup, opts.ground === true, opts.tier);
     if (!res.ok) break;
     st = res.state;
     swept.push(cell);
   }
   return swept.length > 0 ? { ...first, state: st, swept } : first;
+}
+
+/**
+ * The ghost: the cells BEHIND (c, r) one swing would also hit now, nearest first (no state change). Same stops as sweepHitBlock, plus
+ * the reach (`reach` = blockReachOf). Empty when the hit cell holds a plant (a punch there harvests, never sweeps).
+ */
+export function roomSweepPreview(room: Room, c: number, r: number, from: Point, tier: SweepTier, on: boolean, reach: number, standing: readonly Point[] = []): GridCell[] {
+  if (!blockInCell(room, c, r) || plantInCell(room, c, r)) return [];
+  const out: GridCell[] = [];
+  const stand = [from, ...standing];
+  for (const cell of sweepLine2(cellOf(from), { c, r }, sweepLength(tier, on))) {
+    if (skipCell(room, cell.c, cell.r, stand) || !inReach(from, cell.c, cell.r, reach)) break;
+    out.push(cell);
+  }
+  return out;
 }
