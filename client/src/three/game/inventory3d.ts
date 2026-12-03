@@ -3,7 +3,7 @@
 // (build/build3d.ts); a block or seed slot is handed to `selectMaterial` (the blocks/farm worker's hook, three/blocks/); moving, the
 // long press and the Drop button go through the GameAPI.
 import {
-  chainLine, countInInventory, couldTryPairs, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, glowingSeeds, isBlockId, isMaterialId, isSeedId, markGlowed, rankOf,
+  chainLine, countInInventory, couldTryPairs, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, glowingSeeds, hotbarAutoFill, isBlockId, isMaterialId, isSeedId, markGlowed, rankOf,
   roomDropsHere, type GameAPI, type Inventory, type MaterialId, type Player, type Room, type SeedId,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
@@ -224,8 +224,25 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   });
   watchLayout(h.ui, h.info, [hotbar.el]);
 
+  // I2c: the first seed or block you own goes into a free hotbar slot by itself, once per device (shared/hotbarAutoFill.ts).
+  const AUTOFILL_KEY = 'hotbarAutoFilled';
+  async function autoFill(): Promise<void> {
+    if (storage.get(AUTOFILL_KEY) === '1') return;
+    const r = hotbarAutoFill(inv);
+    if (r.move) await api.moveSlot(r.move.from, { area: 'hotbar', index: r.move.slot });
+    if (r.done) {
+      try {
+        storage.set(AUTOFILL_KEY, '1');
+      } catch {
+        /* a blocked storage only means it may fill again next time */
+      }
+      if (r.move) inv = await api.getInventory();
+    }
+  }
+
   async function refresh(): Promise<void> {
     inv = await api.getInventory();
+    await autoFill();
     const p = await api.getPlayer();
     gearNow = p.gear;
     h.onPlayer(p);
