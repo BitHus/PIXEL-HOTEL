@@ -37,6 +37,14 @@ export const STOVE_BATCH_MAX = 4;
  */
 export const SEED_GROW_MS = { common: 2 * 60_000, rare: 20 * 60_000, ultra_rare: 3 * 3_600_000, legendary: 12 * 3_600_000 } as const;
 /**
+ * W-B8 BASIC TERRAIN GROWS FAST (GP3 / research Growtopia row 2: "basic terrain 30-45 s"): the ten basic terrain blocks (blocks.json
+ * `basic`) carry their own `growMs` in the data, inside these bounds (balance gate in balance.test.ts / balanceFaucets.test.ts). Rule used for
+ * the data: 30 s + 3.75 s per hardness step above 1, whole seconds (dirt / rich soil 30, clay / thatch / hay / wicker 34, planks / sandstone 38,
+ * stone 41, brick 45). Safe because a block-seed harvest pays NO gems and the seed loop stays bounded (lineage <= 1.5). OWNER OPEN numbers.
+ */
+export const BASIC_GROW_MS_MIN = 30_000;
+export const BASIC_GROW_MS_MAX = 45_000;
+/**
  * GP3-7 COMPANION ROWS (shared/src/farmCompanions.ts, data shared/data/companions.json): a crop planted beside (4 neighbours) its fixed partner
  * grows faster: its time LEFT is multiplied by this, ONCE per plant (Plant.companion). No penalty for a bad layout.
  */

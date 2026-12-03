@@ -2,6 +2,7 @@
 // later terrain gem source can never pay for placed blocks; placed blocks are "<id>" and stairs "<id>@<0-3>". Breaking terrain dirt and
 // putting it back stores "dirt". bedrock, lava and air are no blocks.
 import { getBlockType, isBlockId } from '../blockTypes.ts';
+import { TERRAIN_HARDNESS } from '../config/blocks.ts';
 import { REALM_QUICK_DIV } from '../config/realm.ts';
 import { stairFacing } from '../stairs.ts';
 
@@ -31,7 +32,7 @@ export function placedKind(blockId: string, facing?: number): string {
 export function realmHardness(kind: string, quick = false): number | null {
   const id = realmBlockId(kind);
   if (!id) return null;
-  const h = getBlockType(id).hardness;
+  const h = TERRAIN_HARDNESS[kind] ?? getBlockType(id).hardness; // W-B8: a terrain kind may be harder than the block it drops as
   return quick ? Math.max(1, Math.ceil(h / REALM_QUICK_DIV)) : h;
 }
 

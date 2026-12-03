@@ -35,6 +35,8 @@ export interface BlockType {
   spliceOnly?: boolean;
   /** K2 (owner 30 Nov): BASIC TERRAIN. Its seed multiplies (a harvest returns BASIC_SEED_GUARANTEED seed + BASIC_SEED_EXTRA_CHANCE extra). */
   basic?: boolean;
+  /** W-B8: a basic terrain block's own grow time, ms (BASIC_GROW_MS_MIN..MAX, config/farm.ts); absent = SEED_GROW_MS by rank. */
+  growMs?: number;
   /** SH4: true = only the Workshop makes it (stained glass from glass + a dye): never in a pack, no seed (seedId null), not in the catalog. */
   crafted?: boolean;
   /** True = the block's seed never takes part in a splice. */

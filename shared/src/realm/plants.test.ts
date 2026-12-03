@@ -19,7 +19,7 @@ describe('realm plants (S2)', () => {
     expect(p.state.player.materials.dirt_seed).toBe(4);
     expect(p.state.ledger.at(-1)).toMatchObject({ reason: 'plant', note: `dirt_seed@realm@${key(ground)}` });
     const ready = p.state.realm.plants[key(ground)]!.readyAt;
-    expect(ready - 1000).toBe(SEED_GROW_MS.common);
+    expect(ready - 1000).toBe(30_000); // W-B8: basic terrain grows in 30-45 s (dirt 30 s, blocks.json growMs)
     // Unripe: left alone.
     const early = hitRealmPlant(p.state, ground, 2000, 0, always(0), body, false);
     expect(early).toEqual({ ok: false, problem: 'unripe', leftMs: ready - 2000 });
