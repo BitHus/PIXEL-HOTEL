@@ -56,6 +56,8 @@ export interface Square3dHooks {
   gems(): number;
   /** The square hides the hotbar and the Build button (nothing to place or punch here). */
   hudForSquare(on: boolean): void;
+  /** TM3: the stage's sun shadow box follows this ground point (world units) on the big town; null = back to the room's middle. */
+  sunFollow?(at: { x: number; z: number } | null): void;
   /** Optional market sound hook (a seller calls out, two townsfolk chat); not wired yet. */
   townCue?(kind: 'bark' | 'chatter'): void;
 }
@@ -203,6 +205,7 @@ export function setupSquare3d(h: Square3dHooks) {
       stalls?.update(dt, t);
       life?.update(dt, t);
       snow?.update(dt, t, { x: me.pos.x / U, y: 0, z: me.pos.y / U });
+      h.sunFollow?.({ x: me.pos.x / U, z: me.pos.y / U });
       const on = onSquareArch(me.pos);
       if (on && archArmed) {
         archArmed = false;
@@ -227,6 +230,7 @@ export function setupSquare3d(h: Square3dHooks) {
       snow?.dispose();
       snow = null;
       scene = null;
+      h.sunFollow?.(null);
       h.hudForSquare(false);
       if (h.panels.open === 'stall' || h.panels.open === 'squareBoard' || h.panels.open === 'squareErrand' || h.panels.open === 'townMap') h.panels.close();
     },
@@ -268,6 +272,7 @@ export function setupSquare3d(h: Square3dHooks) {
       return;
     }
     scene = next;
+    h.sunFollow?.({ x: at.x / U, z: at.y / U });
     archArmed = false;
     hotelArmed = false;
     tavernArmed = false;

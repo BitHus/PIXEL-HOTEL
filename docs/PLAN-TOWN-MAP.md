@@ -31,13 +31,26 @@ art here is our own. The Worlds TRAVEL MAP stays for rooms, houses and the taver
 - House names in the data are working names for the map's tooltips later; nothing is sold or stored there.
 
 ## 3. TRIANGLE BUDGET (90k in ?stats; squareTris.test.ts caps 49.5k plain / 52k Midwinter = the same ratio as before)
-- Measured in the test's own count: plain 48.2k -> 48.6k, Midwinter 51.0k -> 51.0k; caps UNCHANGED.
-- How it fits: everything static is still BAKED into ONE solid + ONE glow mesh (squareBake.ts); facades are flat boxes (about 13 boxes =
-  150 tris a house, no rounded corners, no textures); the castle wall uses 3 courses of long 2.2-cell stones (was 6 courses of 1.1);
-  merlons every 1.5; round things 8-sided; tower bands 4 -> 2; flower-bed pickets and flowers half as dense; outer trees 60 -> 40 spots.
-- Stalls (29k) and townsfolk (7.8k) are unchanged and remain the big spenders: next cuts if needed = a lower seller doll for far stalls.
-- CULL (next slice, not needed yet): bake the town in 4 quadrant meshes so frustum culling drops the far half; then the test counts the
-  worst camera window instead of the whole town.
+- Measured in the test's own count (whole town): TM1 48.6k plain / 51.0k Midwinter -> TM2 + TM3 (4 Dec) 48.6k (48,640) / 50.9k (50,906); caps UNCHANGED.
+- How TM1 fit: everything static BAKED (squareBake.ts); facades are flat boxes; merlons every 1.5; round things 8-sided; tower bands
+  4 -> 2; flower-bed pickets and flowers half as dense; outer trees 60 -> 40 spots.
+- How TM2 fit (richer fronts for the same count): things that lie flat on a wall are PLATES (one quad = 2 triangles, was a 12-triangle
+  box: timbers, glass, shutters, doors, sign emblems, banner emblems, notice-board papers) and small pieces against a wall are OPEN boxes
+  (no back, no underside = 8); the castle wall is one backing box a half with its stones as plates on both faces (was 75 boxes). A house
+  is now about 200 triangles (was 150) with shutters, a window box, a gable end and a variant; smoke = 192 (8 chimneys x 3 puffs x 8).
+- CULL (TM3, DONE): the static town is baked into 4 QUADRANT meshes (NW, NE, SW, SE of the middle; a part goes whole to the quadrant
+  its middle is in; long wall pieces are built per half) + 1 OUTSKIRTS mesh (the keep, the island's rim and underside, the road out of
+  the arch: no shadow caster) + ONE glow mesh. Sellers and townsfolk (skinned dolls, never culled by the people kit) get a padded
+  bounding sphere on the square (squareQuadrants.ts cullDolls), so dolls out of view are skipped: that is the big cut (1.3k each, 17).
+- WORST CAMERA WINDOW (squareTris.test.ts: every walkable cell x 12 camera turns at zoom 1, the renderer's own frustum test):
+  phone 360 x 780: 34.8k plain / 37.0k Midwinter, 53 of 72 calls (cell 30,10 looking down the whole north stall row; caps 36.5k / 39k);
+  16:9 PC: 48.5k / 50.7k (the middle of town still sees nearly everything: the quadrant spheres are about 16 units; caps = the whole caps).
+- DRAW CALLS of the square's own objects (test count): 71 -> 72 (+4 quadrant / outskirts meshes for 1, +1 smoke, -4 rim / road meshes).
+  The sun's shadow pass culls the quadrants outside its box too.
+- Stalls (29k) and the dolls (22k with the sellers) remain the big spenders: next cut if needed = a lower seller doll for far stalls.
+- SHADOWS (TM3, DONE): the stage sun's 40 x 40 box was fixed on the start room's middle (most of the town had no shadow). On the square
+  it follows the avatar (Stage.sunFollow, core/sunFollow.ts): the centre moves only in whole shadow-map texel steps of about 1 unit
+  along the light's own axes, so shadow edges do not crawl; leaving the square puts it back.
 
 ## 4. THE TOWN MAP PANEL (client/src/three/square/townMap3d.ts + .css; pure layout shared/src/townMap.ts)
 - Opens from the Worlds button (and the Menu's Worlds tile) WHILE ON THE SQUARE (square/worldsRoute.ts); elsewhere Worlds = Travel map.
@@ -50,8 +63,12 @@ art here is our own. The Worlds TRAVEL MAP stays for rooms, houses and the taver
 
 ## 5. SLICES
 - TM1 (this slice, DONE): layout + 3D town + facades + south wall + fountain + nav + town map panel + tavern door. Flag untouched.
-- TM2: house look pass (artist: window boxes, shutters, signs, 2-3 facade variants, chimneys smoke), lamp-post banners per season.
-- TM3: CULL (4 baked quadrants + window count in the test) and shadows that follow the avatar (stage sun box is 40 x 40 units).
+- TM2 (DONE 4 Dec): house look pass: 3 facade variants (frame / braced / stone; shared townLook.ts picks, townHouses3d.ts builds), shutters,
+  window boxes, 5 hanging shop signs (buildings.sign in stalls.json), 8 smoking chimneys (townSmoke3d.ts: one instanced mesh, still under
+  reduced motion, hidden on Low), lamp-post banners per season (plain: crimson / navy / forest with a crest; Midwinter: squareFestivals.json
+  banner, a snow cross; snow bands on the roofs). Measured: whole town 48.6k / 50.9k (section 3).
+- TM3 (DONE 4 Dec): CULL (4 baked quadrants + outskirts + glow, dolls culled, the window count in the test: phone 34.8k / 37.0k,
+  PC 48.5k / 50.7k) and shadows that follow the avatar in texel steps (section 3). Calls 71 -> 72. Not seen in a browser.
 - TM4: open the west / east roads (owner: where do they lead? farm, woods, the land) + exit arrows walk there.
 - TM5: map polish: stall sign words on wide boards, a legend, house names on long press, festival marks on the map.
 - OWNER OPEN: stall rows facing the plaza on the south side too (needs 'up'-facing stalls); a name for the town.

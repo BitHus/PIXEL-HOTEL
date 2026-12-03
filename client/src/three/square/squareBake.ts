@@ -91,29 +91,51 @@ function part(mesh: THREE.Mesh, toRoot: THREE.Matrix4, group: { start: number; c
   return { geo, glow };
 }
 
-/** Bakes every visible mesh under `root` (instanced meshes are skipped) into geometries in root's local space. */
-export function bake(root: THREE.Object3D): Baked {
+/** One baked part: its geometry in root space and the middle of its bounding box on the ground (x, z). */
+export interface BakedPart {
+  geo: THREE.BufferGeometry;
+  cx: number;
+  cz: number;
+}
+
+/** Merges baked geometries into one (null when the list is empty) and frees the pieces. */
+export function joinBaked(list: readonly THREE.BufferGeometry[]): THREE.BufferGeometry | null {
+  if (list.length === 0) return null;
+  const out = mergeGeometries([...list], false);
+  for (const g of list) g.dispose();
+  return out;
+}
+
+/** TM3: like bake(), but the solid parts come back one by one with their ground middle, so the caller can sort them into several meshes
+ * (the town's quadrants, squareQuadrants.ts). The glow parts are merged as before. */
+export function bakeParts(root: THREE.Object3D): { solid: BakedPart[]; glow: THREE.BufferGeometry | null } {
   root.updateMatrixWorld(true);
   const inv = root.matrixWorld.clone().invert();
-  const solid: THREE.BufferGeometry[] = [];
+  const solid: BakedPart[] = [];
   const glow: THREE.BufferGeometry[] = [];
   const m = new THREE.Matrix4();
+  const bb = new THREE.Box3();
   root.traverseVisible((o) => {
     if (!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh) return;
     m.multiplyMatrices(inv, o.matrixWorld);
     const groups = Array.isArray(o.material) && (o.geometry as THREE.BufferGeometry).groups.length > 0 ? (o.geometry as THREE.BufferGeometry).groups : [null];
     for (const g of groups) {
       const p = part(o, m, g);
-      if (p) (p.glow ? glow : solid).push(p.geo);
+      if (!p) continue;
+      if (p.glow) glow.push(p.geo);
+      else {
+        bb.setFromBufferAttribute(p.geo.getAttribute('position') as THREE.BufferAttribute);
+        solid.push({ geo: p.geo, cx: (bb.min.x + bb.max.x) / 2, cz: (bb.min.z + bb.max.z) / 2 });
+      }
     }
   });
-  const join = (list: THREE.BufferGeometry[]): THREE.BufferGeometry | null => {
-    if (list.length === 0) return null;
-    const out = mergeGeometries(list, false);
-    for (const g of list) g.dispose();
-    return out;
-  };
-  return { solid: join(solid), glow: join(glow) };
+  return { solid, glow: joinBaked(glow) };
+}
+
+/** Bakes every visible mesh under `root` (instanced meshes are skipped) into geometries in root's local space. */
+export function bake(root: THREE.Object3D): Baked {
+  const b = bakeParts(root);
+  return { solid: joinBaked(b.solid.map((p) => p.geo)), glow: b.glow };
 }
 
 /** The one solid material of the square (vertex colours, soft) and the one glow material (unlit). */

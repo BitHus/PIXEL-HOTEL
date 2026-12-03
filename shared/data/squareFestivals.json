@@ -1,5 +1,5 @@
 {
-  "_note": "CS7 SQUARE EVENTS (docs/PLAN-CASTLE-SQUARE.md 5.6, ROADMAP CS7 / 3.11): the castle square's festival dressing, ONE entry per season of shared/data/seasons.json (the event calendar: dates and kill switches live there, never here). Looks only: no goods, no prices, no stock, no clock. Colours are Endesga 32 palette names. Cells are square cells (48 x 36 since TOWN MAP slice 1, col right, row down). garland = the pine rope colours (rope, tips); bulbs = the light colours in turn; lantern = the glass colour of the hanging lanterns; snow = falling snow + snow caps on tops; sign = the festival board's text and the cell it hangs over (on the fountain); tree = a dressed pine standing in a flower bed (a blocking piece, so walkers go round it); lanterns = extra hanging lanterns (cells, on the stall awning corners).",
+  "_note": "CS7 SQUARE EVENTS (docs/PLAN-CASTLE-SQUARE.md 5.6, ROADMAP CS7 / 3.11): the castle square's festival dressing, ONE entry per season of shared/data/seasons.json (the event calendar: dates and kill switches live there, never here). Looks only: no goods, no prices, no stock, no clock. Colours are Endesga 32 palette names. Cells are square cells (48 x 36 since TOWN MAP slice 1, col right, row down). garland = the pine rope colours (rope, tips); bulbs = the light colours in turn; lantern = the glass colour of the hanging lanterns; banner = the lamp-post banners of the ring road (TM2: cloth colours in turn, the band on top, the emblem); snow = falling snow + snow caps on tops; sign = the festival board's text and the cell it hangs over (on the fountain); tree = a dressed pine standing in a flower bed (a blocking piece, so walkers go round it); lanterns = extra hanging lanterns (cells, on the stall awning corners).",
   "festivals": [
     {
       "season": "midwinter",
@@ -8,6 +8,7 @@
       "garland": ["forest", "green"],
       "bulbs": ["gold", "crimson", "butter", "sky"],
       "lantern": "gold",
+      "banner": { "cloth": ["forest", "crimson"], "band": "gold", "emblem": "white" },
       "snow": true,
       "tree": { "col": 14, "row": 22 },
       "line": "Midwinter Lights is on: warm drinks, lanterns and the event card in the Menu."

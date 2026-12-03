@@ -234,6 +234,8 @@ async function start(): Promise<void> {
               const b = catalog.stallBuys(stall);
               return { ...b, buySeeds: (seed: string) => b.buySeeds(seed as Parameters<typeof b.buySeeds>[0]), openForge: () => progress?.openForge() };
             },
+            // TM3: on the big town the sun's shadow box follows the avatar (core/sunFollow.ts); null = back to the room's middle.
+            sunFollow: (at: { x: number; z: number } | null) => stage.sunFollow(at),
             hudForSquare: (on: boolean) => {
               invRef?.setPlacing(on);
               build.build.button.hidden = on;

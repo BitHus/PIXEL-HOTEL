@@ -1,54 +1,183 @@
 // F7b: the castle square's triangle budget (docs/PLAN-CASTLE-SQUARE.md: 120 draw calls / 90k triangles). Counts the geometry the square
-// builds (the baked solid + glow meshes, stalls, trees), plain and with the Midwinter dressing. Headless: no WebGL needed.
+// builds (the baked town meshes, stalls, townsfolk, trees, the chimney smoke), plain and with the Midwinter dressing. Headless: no WebGL.
+// TM3 (docs/PLAN-TOWN-MAP.md 3): the town is baked in quadrants, so the test also counts the WORST CAMERA WINDOW: for every walkable
+// cell, at play zoom, over a turn of the free camera, the triangles and draw calls of the meshes the renderer's frustum culling keeps
+// (the same THREE.Frustum.intersectsObject test, the camera of core/cameraRig.ts). The WHOLE-town caps stay as they were.
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { applyChange, createNewPlayer, squareFestivalAt, squareScene, toSaveText, saveKey } from '@pixel-hotel/shared';
+import { applyChange, createNewPlayer, squareFestivalAt, squareGrid, squareScene, toSaveText, saveKey } from '@pixel-hotel/shared';
 import { LocalGameAPI } from '../../api/localGameAPI.ts';
 import { memoryStorage } from '../../api/saveStorage.ts';
 import { buildStalls } from './stalls3d.ts';
 import { buildSquareLife } from './squareLife3d.ts';
 import { buildSquareWorld } from './squareWorld3d.ts';
 import { setSquareFestival } from './squareFestival3d.ts';
+import { frustumOf, OUTSKIRTS_MARGIN, windowCamera } from './squareQuadrants.ts';
 import { squareRoom } from '@pixel-hotel/shared';
 
+const drawn = (o: THREE.Object3D): o is THREE.Mesh => (o as THREE.Mesh).isMesh && ((o as THREE.Mesh).material as THREE.Material).visible !== false;
+
+function trisOf(m: THREE.Mesh): number {
+  const g = m.geometry as THREE.BufferGeometry;
+  const per = g.index ? g.index.count : (g.getAttribute('position')?.count ?? 0);
+  return (per / 3) * ((m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh).count : 1);
+}
 
 function triangles(root: THREE.Object3D): number {
   let n = 0;
   root.traverse((o) => {
-    const m = o as THREE.Mesh;
-    if (!m.isMesh && !(o as THREE.Points).isPoints) return;
-    if (!m.isMesh) return;
-    const g = m.geometry as THREE.BufferGeometry;
-    const per = g.index ? g.index.count : (g.getAttribute('position')?.count ?? 0);
-    n += (per / 3) * ((m as THREE.InstancedMesh).isInstancedMesh ? (m as THREE.InstancedMesh).count : 1);
+    if ((o as THREE.Mesh).isMesh) n += trisOf(o as THREE.Mesh);
   });
   return Math.round(n);
 }
+
+/** Draw calls of the square's own objects: every mesh that draws (the invisible tap boxes do not) and every Points object. */
+function calls(root: THREE.Object3D): number {
+  let n = 0;
+  root.traverse((o) => {
+    if (drawn(o) || (o as THREE.Points).isPoints) n++;
+  });
+  return n;
+}
+
+/** What one camera window draws: the meshes the renderer's own frustum test keeps. */
+function windowCount(meshes: readonly THREE.Mesh[], f: THREE.Frustum): { tris: number; calls: number } {
+  let tris = 0;
+  let n = 0;
+  for (const m of meshes) {
+    if (m.frustumCulled && !f.intersectsObject(m)) continue;
+    tris += trisOf(m);
+    n++;
+  }
+  return { tris: Math.round(tris), calls: n };
+}
+
+// The play zoom of the windows: zoom 1 = 14 units top to bottom (core/isoCamera.ts ISO_VIEW_H); a phone never sits below 1.05
+// (core/firstView3d.ts PHONE_ROOM_ZOOM). Two screens: a phone held upright (360 x 780) and a 16:9 PC window.
+const PLAY_ZOOM = 1;
+const SCREENS = { phone: 360 / 780, pc: 16 / 9 } as const;
+const YAWS = Array.from({ length: 12 }, (_v, i) => Math.PI / 4 + (i * Math.PI) / 6);
 
 // A no-op canvas: textures are drawn at build time, only their existence matters here.
 const ctx = new Proxy({}, { get: (_t, k) => (k === 'measureText' ? () => ({ width: 10 }) : k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {}), set: () => true });
 (globalThis as { document?: unknown }).document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx, style: {} }) };
 
+interface Built {
+  parent: THREE.Group;
+  world: THREE.Group;
+  tris: number;
+  calls: number;
+  worldCalls: number;
+}
+
 describe('castle square triangle budget', () => {
-  it('plain and midwinter stay under the budget', async () => {
+  const build = async (force: string | null): Promise<Built> => {
     const base = applyChange({ ...createNewPlayer(undefined, 0), playerCreated: true }, { reason: 'debug', gems: 500 }, 0)!;
     const api = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(base, 0) }), () => 1000, () => 0.5).api;
-    const count = async (force: string | null): Promise<number> => {
-      const festival = squareFestivalAt(Date.UTC(2026, 6, 15), force);
-      setSquareFestival(festival);
-      const parent = new THREE.Group();
-      const world = buildSquareWorld(squareRoom());
-      parent.add(world.group);
-      buildStalls(parent, { ...(await api.getSquare()), festival });
-      buildSquareLife(parent, squareScene(), 1, null, {});
-      setSquareFestival(null);
-      return triangles(parent);
-    };
-    const plain = await count(null);
-    const winter = await count('midwinter');
+    const festival = squareFestivalAt(Date.UTC(2026, 6, 15), force);
+    setSquareFestival(festival);
+    const parent = new THREE.Group();
+    const world = buildSquareWorld(squareRoom());
+    parent.add(world.group);
+    buildStalls(parent, { ...(await api.getSquare()), festival });
+    buildSquareLife(parent, squareScene(), 1, null, {});
+    setSquareFestival(null);
+    parent.updateMatrixWorld(true);
+    return { parent, world: world.group, tris: triangles(parent), calls: calls(parent), worldCalls: calls(world.group) };
+  };
+
+  /** The worst window over every walkable cell and a full turn of the camera. */
+  const worst = (b: Built, aspect: number): { tris: number; calls: number; at: string } => {
+    const meshes: THREE.Mesh[] = [];
+    b.parent.traverse((o) => {
+      if (drawn(o)) meshes.push(o);
+    });
+    const grid = squareGrid(squareScene());
+    let top = { tris: 0, calls: 0, at: '' };
+    for (let r = 0; r < grid.rows; r++)
+      for (let c = 0; c < grid.cols; c++) {
+        if (grid.blocked[r * grid.cols + c]) continue;
+        for (const yaw of YAWS) {
+          const w = windowCount(meshes, frustumOf(windowCamera({ x: c + 0.5, z: r + 0.5 }, yaw, PLAY_ZOOM, aspect)));
+          if (w.tris > top.tris) top = { ...w, at: `cell ${c},${r} yaw ${Math.round((yaw * 180) / Math.PI)}` };
+        }
+      }
+    return top;
+  };
+
+  it('plain and midwinter stay under the budget (whole town, worst camera window, draw calls)', async () => {
+    const plain = await build(null);
+    const winter = await build('midwinter');
     // The in-game ?stats count (docs/PLAN-CASTLE-SQUARE.md budget 90k) also holds the player, benches and shadow passes: about 35k above this
     // geometry count (tester 4 Dec night: 89.7k plain = 54.6k here, 95.8k Midwinter = 58.3k here). So 49.5k / 52k here = about 85k / 90k there.
-    expect(plain).toBeLessThan(49_500);
-    expect(winter).toBeLessThan(52_000);
+    expect(plain.tris).toBeLessThan(49_500);
+    expect(winter.tris).toBeLessThan(52_000);
+
+    // TM3: the worst camera window at play zoom. Measured 4 Dec (docs/PLAN-TOWN-MAP.md 3): phone 34.8k plain / 37.0k
+    // Midwinter (looking down the north stall row), PC 48.5k / 50.7k (the middle of town: nearly everything).
+    const w = {
+      plainPhone: worst(plain, SCREENS.phone),
+      plainPc: worst(plain, SCREENS.pc),
+      winterPhone: worst(winter, SCREENS.phone),
+      winterPc: worst(winter, SCREENS.pc),
+    };
+    console.info('square tris', { plain: plain.tris, winter: winter.tris, calls: plain.calls, winterCalls: winter.calls, worldCalls: plain.worldCalls, ...w });
+    for (const x of Object.values(w)) expect(x.tris).toBeGreaterThan(0);
+    expect(w.plainPhone.tris).toBeLessThan(WINDOW_CAPS.plainPhone);
+    expect(w.plainPc.tris).toBeLessThan(WINDOW_CAPS.plainPc);
+    expect(w.winterPhone.tris).toBeLessThan(WINDOW_CAPS.winterPhone);
+    expect(w.winterPc.tris).toBeLessThan(WINDOW_CAPS.winterPc);
+    // The culled window is a real cut on a phone (under three quarters of the whole town in the very worst spot: looking down a
+    // whole row of stalls); a 16:9 PC window in the middle of town still sees nearly everything.
+    expect(w.plainPhone.tris).toBeLessThan(plain.tris * 0.75);
+    expect(w.plainPhone.calls).toBeLessThan(plain.calls - 10);
+
+    // DRAW CALLS of the square's own objects (TM1 measured 71 the same way: world 12 + stalls 47 + townsfolk 12): TM2 + TM3 may add 3.
+    expect(plain.calls).toBeLessThanOrEqual(CALLS_TM1 + 3);
+    expect(winter.calls).toBeLessThanOrEqual(CALLS_TM1 + 3);
+  }, 120_000);
+
+  it('TM3: the town is four quadrant meshes that stay inside their quarter, one outskirts mesh and one glow mesh', async () => {
+    const b = await build('midwinter');
+    const room = squareRoom();
+    const w = room.w / 32;
+    const h = room.h / 32;
+    const named = (n: string): THREE.Mesh | undefined => b.world.children.find((o) => o.name === n) as THREE.Mesh | undefined;
+    const quads = [0, 1, 2, 3].map((q) => named(`town-q${q}`));
+    let sum = 0;
+    quads.forEach((m, q) => {
+      expect(m, `quadrant ${q}`).toBeDefined();
+      expect(m!.castShadow).toBe(true);
+      expect(m!.frustumCulled).toBe(true);
+      const g = m!.geometry;
+      g.computeBoundingBox();
+      const bb = g.boundingBox!;
+      // A part goes whole to the quadrant its middle is in: nothing reaches more than a few cells over the middle lines or the town's edge.
+      const over = 3.5;
+      const x0 = q % 2 === 0 ? -OUTSKIRTS_MARGIN - over : w / 2 - over;
+      const x1 = q % 2 === 0 ? w / 2 + over : w + OUTSKIRTS_MARGIN + over;
+      const z0 = q < 2 ? -OUTSKIRTS_MARGIN - over : h / 2 - over;
+      const z1 = q < 2 ? h / 2 + over : h + OUTSKIRTS_MARGIN + over;
+      expect(bb.min.x, `q${q} min x`).toBeGreaterThanOrEqual(x0);
+      expect(bb.max.x, `q${q} max x`).toBeLessThanOrEqual(x1);
+      expect(bb.min.z, `q${q} min z`).toBeGreaterThanOrEqual(z0);
+      expect(bb.max.z, `q${q} max z`).toBeLessThanOrEqual(z1);
+      sum += trisOf(m!);
+    });
+    // No quadrant carries most of the town.
+    for (const m of quads) expect(trisOf(m!)).toBeLessThan(sum * 0.45);
+    expect(named('town-outskirts')?.castShadow).toBe(false);
+    expect(named('town-glow')).toBeDefined();
+    expect(b.world.children.filter((o) => o.name === 'town-glow').length).toBe(1);
+    // The chimney smoke: one instanced mesh, no shadows.
+    const smoke = named('town-smoke') as THREE.InstancedMesh;
+    expect(smoke.isInstancedMesh).toBe(true);
+    expect(smoke.castShadow).toBe(false);
+    expect(trisOf(smoke)).toBeLessThanOrEqual(240);
   });
 });
+
+/** Draw calls of the square's own objects before TM2 / TM3 (counted with calls() on the TM1 tree, plain and Midwinter alike). */
+const CALLS_TM1 = 71;
+/** TM3 caps for the worst camera window (this test's own count). */
+const WINDOW_CAPS = { plainPhone: 36_500, plainPc: 49_500, winterPhone: 39_000, winterPc: 52_000 };

@@ -5,6 +5,7 @@ import { LightPool3d } from './lightPool3d.ts';
 import { type QualitySettings, SHADOW_ON_CHANGE_ENABLED, shadowRedrawNow } from './quality3d.ts';
 import { createQualityControl, type QualityControl } from './qualityStage3d.ts';
 import { ShadowDirty3d } from './shadowDirty3d.ts';
+import { followStep, shadowTexel, snapShadowCentre, SUN_FOLLOW_COARSE } from './sunFollow.ts';
 
 export interface Stage {
   renderer: THREE.WebGLRenderer;
@@ -22,6 +23,9 @@ export interface Stage {
   onNight(f: (night: boolean) => void): void;
   /** PHONE QUALITY TIER (2.9, core/quality3d.ts): the tier in use, the Settings row's control. */
   readonly quality: QualityControl;
+  /** TM3 (the big town): the sun and its shadow box follow this ground point (world units), snapped to whole shadow-map texels
+   * (core/sunFollow.ts: no shimmer); null = back to the room's middle (every other room). */
+  sunFollow(at: { x: number; z: number } | null): void;
   /** 4.7: room frames drawn and how many of them redrew the sun's shadow map (debug / e2e/_perf3d.mjs). */
   readonly shadowStats: { frames: number; redraws: number };
 }
@@ -48,6 +52,17 @@ export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.03;
   scene.add(hemi, sun, sun.target);
+  // TM3: where the sun stands from its target, the box's size, and the centre it is on now.
+  const SUN_OFFSET = { x: -14, y: 24 - centre.y, z: 10 };
+  const SHADOW_BOX = 40;
+  const sunHome = { x: centre.x, y: centre.y, z: centre.z };
+  const sunTo = (c: { x: number; y: number; z: number }): void => {
+    if (sun.target.position.x === c.x && sun.target.position.y === c.y && sun.target.position.z === c.z) return;
+    sun.target.position.set(c.x, c.y, c.z);
+    sun.position.set(c.x + SUN_OFFSET.x, c.y + SUN_OFFSET.y, c.z + SUN_OFFSET.z);
+    sun.target.updateMatrixWorld();
+    sun.updateMatrixWorld();
+  };
 
   const resizeHooks: ((w: number, h: number) => void)[] = [];
   const nightHooks: ((n: boolean) => void)[] = [];
@@ -120,6 +135,11 @@ export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
     canvas,
     quality,
     shadowStats,
+    sunFollow(at) {
+      if (!at) return sunTo(sunHome);
+      const step = followStep(shadowTexel(SHADOW_BOX, sun.shadow.mapSize.x), SUN_FOLLOW_COARSE);
+      sunTo(snapShadowCentre({ x: at.x, y: sunHome.y, z: at.z }, sunHome, SUN_OFFSET, step));
+    },
     get night() {
       return night;
     },

@@ -129,6 +129,8 @@ export interface TownBuilding {
   row: number;
   roof: string;
   name: string;
+  /** TM2: a hanging shop sign (townLook.ts ShopSign); looks only. */
+  sign?: string;
 }
 export interface TownExit {
   id: 'north' | 'south' | 'west' | 'east';
