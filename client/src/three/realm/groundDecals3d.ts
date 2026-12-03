@@ -81,6 +81,12 @@ export function createGroundDecals(grid: RealmGrid, cut: CutUniforms, chunk: num
   group.name = 'groundDecals';
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, side: THREE.DoubleSide });
   withCut(mat, cut);
+  // The quads are seen from either side and their normals all point up: a back face must NOT flip the normal down (that lit them from below, near black).
+  const cutCompile = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    cutCompile.call(mat, sh, r);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0'));
+  };
   const meshes = new Map<number, THREE.Mesh>();
   const nx = Math.ceil(grid.w / chunk);
   let hosts: ReadonlySet<string> = new Set();
