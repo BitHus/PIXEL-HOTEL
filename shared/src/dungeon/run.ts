@@ -133,6 +133,10 @@ export interface DigState {
   rocksXp?: number;
   /** Enemies the floor started with (killing them all starts the ladder hint; 0 = never by kills). */
   mobs?: number;
+  /** GP3-8: the connected ore veins of this floor (cell lists, 5 to 8 nodes of one kind each; the client may glow them). */
+  lodes?: number[][];
+  /** GP3-8: the cave guardian (every 5th depth): its enemy id and phase 1..3 (guardianStep advances it); `done` once it fell. */
+  guardian?: { id: number; phase: 1 | 2 | 3; done?: boolean };
 }
 
 export interface Enemy {
@@ -307,6 +311,12 @@ export type RunEvent =
   | { t: 'dig_too_hard'; cell: number }
   /** MINE CAVES: the rock over the ladder broke (by a swing or a Blaster burst); the exit is open now. */
   | { t: 'ladder_found'; cell: number }
+  /** GP3-8: the ladder rock cannot be dug while the cave guardian lives. */
+  | { t: 'guardian_blocks'; cell: number }
+  /** GP3-8: the guardian entered phase 2 or 3 (adds were called). */
+  | { t: 'guardian_phase'; phase: 2 | 3 }
+  /** GP3-8: the guardian fell; its fixed reward went to the ground. */
+  | { t: 'guardian_down' }
   | { t: 'cave_crack'; cell: number }
   | { t: 'cave_in'; cell: number; damage: number }
   | { t: 'lantern_out' }

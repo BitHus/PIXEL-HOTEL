@@ -158,3 +158,16 @@ export const CAVE_CAVEIN_FROM_DEPTH = 2;
 export const LADDER_HINT_NODES = 10;
 export const LADDER_HINT_NODES_FIRST = 4;
 export const LADDER_PITY_MS = 180_000;
+/** GP3-8 LODE VEINS: from CAVE_LODE_FROM_DEPTH one connected vein of CAVE_LODE_MIN..CAVE_LODE_MAX ore nodes of ONE kind per floor (two from depth CAVE_LODE_TWO_FROM). They come OUT OF the floor's ore budget (same ore per hour, only laid out as a vein you can follow). */
+export const CAVE_LODE_FROM_DEPTH = 2;
+export const CAVE_LODE_TWO_FROM = 6;
+export const CAVE_LODE_MIN = 5;
+export const CAVE_LODE_MAX = 8;
+/** A vein is cheaper to mine than the same ore spread out (no detours), so it uses this much more of the floor ore budget per node (keeps the caveSim ore/h gate where it was). */
+export const CAVE_LODE_BUDGET_MULT = 1.2;
+/** GP3-8 CAVE GUARDIAN: every CAVE_GUARDIAN_EVERY-th depth (5, 10) a skeleton with CAVE_GUARDIAN_HP_MULT x hp stands by the ladder rock; the rock cannot be dug while it lives. 3 fixed phases by hp left (CAVE_GUARDIAN_PHASE_AT); entering phase 2 and 3 calls CAVE_GUARDIAN_ADDS slimes. The reward is ONE roll of the existing skeleton loot table (no gems, no gold). */
+export const CAVE_GUARDIAN_EVERY = 5;
+export const CAVE_GUARDIAN_KIND: EnemyKind = 'skeleton';
+export const CAVE_GUARDIAN_HP_MULT = 3;
+export const CAVE_GUARDIAN_PHASE_AT: readonly [number, number] = [2 / 3, 1 / 3];
+export const CAVE_GUARDIAN_ADDS = 2;

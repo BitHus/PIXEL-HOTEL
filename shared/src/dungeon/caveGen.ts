@@ -19,6 +19,14 @@ import {
   CAVE_NODE_FILL_MAX,
   CAVE_NODE_FILL_PER_DEPTH,
   CAVE_NODE_SPAWN_CLEAR,
+  CAVE_GUARDIAN_EVERY,
+  CAVE_GUARDIAN_HP_MULT,
+  CAVE_GUARDIAN_KIND,
+  CAVE_LODE_BUDGET_MULT,
+  CAVE_LODE_FROM_DEPTH,
+  CAVE_LODE_MAX,
+  CAVE_LODE_MIN,
+  CAVE_LODE_TWO_FROM,
   CAVE_ORE_SHARE,
   CAVE_ORE_SHARE_MAX,
   CAVE_ORE_SHARE_PER_DEPTH,
@@ -38,7 +46,7 @@ import { floorRng, makeEnemy } from './layoutCommon.ts';
 import { blockWeight, getMineBlock, nodeWeights, rareWeights, veinWeights, type MineBlockId } from './mineBlocks.ts';
 import { getMineCave } from './mineCaves.ts';
 import { blockSteps, cheapestRoute, inBand, NEIGH, pickWeighted, rollCaves, wigglePath, type DigCave, type DigPlan, type GenGeom } from './mineGen.ts';
-import type { DigHazard, DungeonBlock, DungeonMap, Enemy } from './run.ts';
+import type { DigHazard, DigState, DungeonBlock, DungeonMap, Enemy } from './run.ts';
 
 /** The cave floor's geometry: a 2-block bedrock rim all round (caves open inside it). */
 export const CAVE_GEOM: GenGeom = {
@@ -62,6 +70,8 @@ export interface CavePlan extends DigPlan {
   nodes: number[];
   /** The ladder rock's cell (= map.exit). */
   ladder: number;
+  /** GP3-8: the lode veins (connected ore nodes of one kind, 5 to 8 each), ascending cells. */
+  lodes: number[][];
 }
 
 /** Nodes per floor cell at a depth. */
@@ -307,8 +317,32 @@ export function generateCaveFloor(seed: number, depth: number): CavePlan {
     return null;
   };
 
-  // (c3) ore by the vein weights of the depth (hard mithril too: it only needs the steel pickaxe; it never hides the ladder).
+  // (c3a) GP3-8 lode veins: connected ore nodes of one kind (5 to 8), counted in the ore budget so the ore per floor stays the same.
   const veins = veinWeights(depth);
+  const lodes: number[][] = [];
+  const lodeCount = depth < CAVE_LODE_FROM_DEPTH ? 0 : depth >= CAVE_LODE_TWO_FROM ? 2 : 1;
+  for (let k = 0; k < lodeCount && veins.length > 0 && ore < oreWanted; k++) {
+    const kind = pickWeighted(rng, veins).id;
+    const want = Math.min(rngInt(rng, CAVE_LODE_MIN, CAVE_LODE_MAX), oreWanted - ore);
+    const start = nextCell();
+    if (start === null || !layer.put(start, kind)) continue;
+    const vein = [start];
+    for (let head = 0; head < vein.length && vein.length < want; head++) {
+      const c = vein[head]! % g.cols;
+      const r0 = Math.floor(vein[head]! / g.cols);
+      for (const [dc, dr] of shuffled(rng, NEIGH)) {
+        if (vein.length >= want) break;
+        if (!inBand(g, c + dc, r0 + dr)) continue;
+        const j = (r0 + dr) * g.cols + c + dc;
+        if (layer.put(j, kind)) vein.push(j);
+      }
+    }
+    if (vein.length >= CAVE_LODE_MIN) lodes.push(vein.sort((a, b) => a - b));
+    ore += Math.round(vein.length * CAVE_LODE_BUDGET_MULT);
+    placed += vein.length;
+  }
+
+  // (c3) ore by the vein weights of the depth (hard mithril too: it only needs the steel pickaxe; it never hides the ladder).
   while (ore < oreWanted && veins.length > 0) {
     const cell = nextCell();
     if (cell === null) break;
@@ -406,6 +440,23 @@ export function generateCaveFloor(seed: number, depth: number): CavePlan {
     }
   }
 
+  // (f) GP3-8 CAVE GUARDIAN: every CAVE_GUARDIAN_EVERY-th depth one existing enemy kind (hp x CAVE_GUARDIAN_HP_MULT) stands on the free cell
+  // next to the ladder rock (the rock stays shut while it lives, mineStep); a seeded pick, so the same floor has the same guardian.
+  let guardian: DigState['guardian'];
+  if (depth % CAVE_GUARDIAN_EVERY === 0) {
+    const c = ladder % g.cols;
+    const r0 = Math.floor(ladder / g.cols);
+    const sides = NEIGH.map(([dc, dr]) => (r0 + dr) * g.cols + c + dc).filter((j) => inBand(g, j % g.cols, Math.floor(j / g.cols)) && layer.free(j) && !taken.has(j));
+    if (sides.length > 0) {
+      const cell = rngPick(rng, sides);
+      const base = makeEnemy(enemies.length + 1, CAVE_GUARDIAN_KIND, depth, 0, 0);
+      const hp = base.hp * CAVE_GUARDIAN_HP_MULT;
+      const at = blockCenter(cell % g.cols, Math.floor(cell / g.cols));
+      enemies.push({ ...base, hp, maxHp: hp, x: at.x, y: at.y });
+      guardian = { id: base.id, phase: 1 };
+    }
+  }
+
   const blocks: DungeonBlock[] = kinds.map((k) => (k === '' ? 'floor' : 'wall'));
   const pockets = caves.map((cv) => cv.rect);
   const map: DungeonMap = {
@@ -430,7 +481,7 @@ export function generateCaveFloor(seed: number, depth: number): CavePlan {
     enemies,
     chests: [],
     rocks: [],
-    dig: { depth, kinds, hits: {}, hazards, rare, rev: 0, cave: true, ladder, broken: 0, mobs: enemies.length },
+    dig: { depth, kinds, hits: {}, hazards, rare, rev: 0, cave: true, ladder, broken: 0, mobs: enemies.length, lodes, ...(guardian ? { guardian } : {}) },
     route,
     pockets,
     caves,
@@ -438,5 +489,6 @@ export function generateCaveFloor(seed: number, depth: number): CavePlan {
     tunnels,
     nodes,
     ladder,
+    lodes,
   };
 }
