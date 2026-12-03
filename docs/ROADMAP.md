@@ -117,7 +117,7 @@ Done from the previous NEXT 10 (2 Dec, NEWS): 2.27 round on the house (shared/sr
 ## WAVE 2: FIRST MINUTES AND TAVERN FUN (the 1st "deep" thing)
 - [x] 2.1 STEP TIMINGS (DP17): debug list of when each guide step ticked. S. three. Q no.
 - [x] 2.2 FIRST POUR IN ABOUT 3 MINUTES (DP3, Q31): guide v2 pours right after the walk; the start=bar trial pours in ~16 s. (NEWS 1 Dec guide; 2.15 measures it)
-- [ ] 2.3 THE GUIDE ENDS AT TOMORROW'S DOOR (FA6): last steps open Quests, the board and the craving (guideV2.json has none). S. shared. Q no.
+- [x] 2.3 THE GUIDE ENDS AT TOMORROW'S DOOR (FA6): last steps open Quests, the board and the craving (guideV2.json has none). S. shared. Q no.
 - [x] 2.4 WELCOME BACK CARD (DP4 = EE1 = VG-9): ready things, tap to go, no gift. (three/game/welcomeBack3d.ts, shared awaySummary)
 - [x] 2.5 PUNCH TOGGLE IN 3D (FA1, OB-4): pickaxe button; matters on the land after W4. S. three. Q no.
 - [x] 2.6 + 2.17 BLOCK FEEL (FA4, FB7, B2-lite, B5): exact ghost incl. stairs, material voices, pitch, crack stages. (NEWS 1 Dec)
@@ -133,7 +133,7 @@ Done from the previous NEXT 10 (2 Dec, NEWS): 2.27 round on the house (shared/sr
 - [x] 2.16a F1 TAVERN CLAW (SAVE 51) + F2 MUG TOWER + BARREL BOWLING. (shared/src/claw.ts, three/tavern/claw3d.ts, mugTower.ts, barrelBowling.ts)
 - [ ] 2.16b F3 MINIGAME BOARD: chalkboard of your bests; guests play for show (Q62 decided). S. three. Q no.
 - [ ] 2.16c F4 CELLAR RATS = FPW7 NIGHT INTRUDER: one skill round in the cellar on tavern night, worst loss one mug. S-M. shared+three. Q no.
-- [ ] 2.16d F4 BARD'S BEAT (+PT-1 pastimes) and DARTS 2.0 (aim + power swipe). S-M each. three. Q no.
+- [~] 2.16d F4 BARD'S BEAT (+PT-1 pastimes) and DARTS 2.0 (aim + power swipe). S-M each. three. Q no. DARTS 2.0 pure rule done (pastimes.ts throwDartsAimed); swipe UI + F4 bard left.
 - [x] 2.18 BLOCK REALM S1-S4 (B1): realm on the save (SAVE 52), 3D realm, drops, cracks, Quick break. (shared/src/realm, three/realm, NEWS 2 Dec). Next slices: wave W.
 - [x] 2.19 COMPACT HUD (EUI1 bag drawer slides up, EUI2 chat drawer slides down). (NEWS 2 Dec, core/chatDrawer3d.ts)
 - [~] 2.20 TRADE WINDOW (EUI4): pure rules + debug panel (shared/src/trade.ts, three/game/trade3d.ts), TRADE_ENABLED false; real trades = EC7 (ECONOMY block). L. Q no.
