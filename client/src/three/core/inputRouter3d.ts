@@ -6,6 +6,7 @@
 // Order (NOTES 3D MODULE LAYOUT): press = run > paint > pour > build > lake > blocks; tap = panel close > build > cat > usable > place >
 // blocks > door > walk; hold = water stop > line place > hold-walk. No rules here.
 import type * as THREE from 'three';
+import { Box3 } from 'three';
 import { BUILD_CELL, type GameAPI } from '@pixel-hotel/shared';
 import { loadPrefs } from '../../api/prefs.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
@@ -55,6 +56,9 @@ export function createMoveModes3d(storage: SaveStorage, inRun: () => boolean): M
   };
   return m;
 }
+
+/** O18: half the width (world units) of the own figure's tap box while seated or lying. */
+const SELF_HALF = 0.35;
 
 /** A run that owns the screen and the input (the mine, the crypt or the realm). */
 interface RunInput {
@@ -113,11 +117,26 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
   /** Q8: in a run the stick always works (no panel or menu open); By place feeds it to the run's stick(), Same to its Q8 steerer. */
   const stickMayTake = (): boolean => (h.mineOrCrypt() ? panels.open === null && !menu.isOpen : freeToMove());
   let holdCell = '';
+  // O18 NEVER STUCK ON A SEAT: seated or lying, a tap on your own figure stands up (GameAPI.walk to where you are: the rule picks the
+  // nearest cell the door reaches, never a shut pocket), and in Joystick mode a floor tap stands up too instead of only the ring.
+  const seatedNow = (): boolean => me.c.seated || me.c.lying;
+  const standUp = (): void => {
+    h.walked();
+    void api.walk({ ...me.pos }).then((path) => path && me.follow(path, null, false));
+  };
+  const selfBox = new Box3();
+  const tapsSelf = (r: THREE.Raycaster): boolean => {
+    const p = me.c.root.position;
+    selfBox.min.set(p.x - SELF_HALF, p.y, p.z - SELF_HALF);
+    selfBox.max.set(p.x + SELF_HALF, me.c.headTopY() + 0.1, p.z + SELF_HALF);
+    return r.ray.intersectsBox(selfBox);
+  };
   const walkTo = (s: Screen, ring: boolean): void => {
     const p = view.floorPoint(rayAt(s));
     if (!p) return;
     // Joystick only: a tap on empty floor never walks (a ring shows where it landed); taps on things still walk there and use them.
     if (!tapWalkOn(moveMode())) {
+      if (seatedNow()) return standUp();
       if (ring) me.mark(p);
       return;
     }
@@ -226,6 +245,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       const exact = blocks.selected !== null || view.room.kind === 'lakeside' || (places.current.claims?.(rayAt(at)) ?? false);
       const r = rayAt(exact ? at : forgive.aim(at));
       const ground = view.groundPoint(r);
+      if (seatedNow() && tapsSelf(r)) return standUp();
       if (usables.tap(r)) return;
       if (places.current.tap(r, ground)) return;
       if (blocks.tap(at)) return;

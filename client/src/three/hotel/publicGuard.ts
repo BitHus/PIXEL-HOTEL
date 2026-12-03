@@ -5,7 +5,7 @@
 // the avatar stands (PUBLIC_REFUSED_CALLS) is refused. Leaving the public room takes the shadows off (the prototype methods come back).
 // STAND-IN: the plan's GameAPI enterPublic / leavePublic + an inPublicRoom guard inside LocalGameAPI replace this (HOOKS NEEDED in NOTES).
 import {
-  PUBLIC_REFUSED_CALLS, buildNavGrid, findPath, hotelLookup, isHotelType, planSit, roomBlockers, type BlockResult, type DropItemReply, type FurnitureItem,
+  PUBLIC_REFUSED_CALLS, buildNavGrid, doorZoneRect, hotelLookup, safeStandSpot, walkPathSafe, isHotelType, planSit, roomBlockers, type BlockResult, type DropItemReply, type FurnitureItem,
   type FurnitureLookup, type GameAPI, type NavGrid, type Point, type PublicScene, type Room, type RoomDropsView, type SitResult,
 } from '@pixel-hotel/shared';
 
@@ -21,13 +21,23 @@ const REFUSAL: Record<(typeof PUBLIC_REFUSED_CALLS)[number], unknown> = {
 /** The scene's pieces the room view may draw (registered furniture types only; hotel-only types are drawn by hotel/lobby3d.ts). */
 export const viewItemsOf = (scene: PublicScene): FurnitureItem[] => scene.items.filter((i) => !isHotelType(i.typeId));
 
+/** The middle of a room's door zone (O18 anchor); a room without a known shape falls back to its middle. */
+function doorAnchor(room: Room): Point {
+  try {
+    const z = doorZoneRect(room);
+    return { x: z.x + z.w / 2, y: z.y + z.h / 2 };
+  } catch {
+    return { x: room.w / 2, y: room.h / 2 };
+  }
+}
+
 export interface PublicGuard {
   readonly on: boolean;
   /**
    * Shadows the api for this scene; `from` is where the avatar stands now (px). Any data room works (the castle square, CS1): `lookup`
    * resolves its local types (default: the hotel's), `viewItems` are the pieces the room view draws (default: the registered ones).
    */
-  enter(scene: { room: Room; items: FurnitureItem[] }, from: () => Point, opts?: { lookup?: FurnitureLookup; viewItems?: FurnitureItem[] }): void;
+  enter(scene: { room: Room; items: FurnitureItem[] }, from: () => Point, opts?: { lookup?: FurnitureLookup; viewItems?: FurnitureItem[]; anchor?: Point }): void;
   /** Takes every shadow off. */
   exit(): void;
 }
@@ -53,12 +63,19 @@ export function createPublicGuard(api: GameAPI): PublicGuard {
       // The same grid as grandHotel.ts publicGrid (its furniture, local types included, blocks) and the same A*.
       const g = (): NavGrid => (grid ??= buildNavGrid(scene.room, roomBlockers(scene.room, scene.items, lookup)));
       const viewItems = opts?.viewItems ?? scene.items.filter((i) => !isHotelType(i.typeId));
-      shadow('walk', async (to: Point): Promise<Point[] | null> => (Number.isFinite(to.x) && Number.isFinite(to.y) ? findPath(g(), from(), to) : null));
+      // O18: the anchor is the arrival spot (always reachable from the door) or the door zone: a seat, bed or shut pocket is left by a cell
+      // the anchor reaches. Never from() here: enter runs before the avatar is moved into the scene.
+      const anchor = opts?.anchor ? { ...opts.anchor } : doorAnchor(scene.room);
+      shadow('walk', async (to: Point): Promise<Point[] | null> => (Number.isFinite(to.x) && Number.isFinite(to.y) ? walkPathSafe(g(), from(), to, anchor) : null));
       shadow('stopWalk', async (): Promise<void> => {});
       shadow('sit', async (uid: number, tap?: Point): Promise<SitResult | null> => {
         const item = scene.items.find((i) => i.uid === uid);
         if (!item) return null;
-        return planSit(g(), from(), item, lookup(item.typeId), tap ?? null, []);
+        const at = from();
+        const stand = safeStandSpot(g(), at, anchor);
+        const plan = planSit(g(), stand, item, lookup(item.typeId), tap ?? null, []);
+        if (!plan || (stand.x === at.x && stand.y === at.y)) return plan;
+        return { ...plan, path: [{ ...at }, ...plan.path] };
       });
       shadow('getItems', async (): Promise<FurnitureItem[]> => viewItems.map((i) => ({ ...i })));
       shadow('stepRoomDrops', async (): Promise<RoomDropsView> => ({ roomId: scene.room.id, drops: [], picked: [], gains: [], bagFull: false, banked: [] }));

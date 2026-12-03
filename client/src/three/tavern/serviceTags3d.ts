@@ -147,7 +147,8 @@ export class ServiceTags3d {
       const x = s.x;
       const y = s.y - (tag.level === 'ready' ? 56 : 16) + bob;
       const on = x > 24 && x < w - 24 && y > 40 && y < h - 20;
-      el.style.display = on ? '' : 'none';
+      // STATION TIMER (owner 3 Dec): on screen a stove shows only its round ring (tavernFx3d), no chip and no digits; off screen it keeps the edge arrow.
+      el.style.display = on && tag.kind !== 'stove' ? '' : 'none';
       if (on) el.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px) translate(-50%,-100%)`;
       else {
         away.push({ key, level: tag.level, x, y: s.y });

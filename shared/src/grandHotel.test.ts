@@ -8,10 +8,11 @@ import {
   hotelLookup, isHotelType, isPublicRoomId, landingOf, landingRoomId, landingScene, liftButtons, liftSpotRect, lobbyScene, lobbySeats, lobbyZone,
   neighbourRows, onMainDoor, plateLines, publicArrival, publicGrid, publicPath, publicScene, publicSpotAt, suiteArrival, type HotelFloor, type PublicScene,
 } from './grandHotel.ts';
-import { cellAt, isCellFree } from './nav.ts';
+import { cellAt, isCellFree, nearestFreeCell } from './nav.ts';
+import { anchorReach } from './standUp.ts';
 import { isPaletteName } from './palette.ts';
 import { createRoom, doorZoneRect, rectsOverlap, shapesFor } from './room.ts';
-import { planSit } from './seats.ts';
+import { planSit, seatSpots } from './seats.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { toSaveText } from './save.ts';
 import type { Point, Rect } from './types.ts';
@@ -106,6 +107,20 @@ describe('lobby room (GH1)', () => {
     const grid = publicGrid(lobby);
     for (const r of LOBBY_LANES.rows) for (let c = 0; c < LOBBY_W; c++) expect(isCellFree(grid, c, r), `lane row ${r} col ${c}`).toBe(true);
     for (const c of LOBBY_LANES.cols) for (let r = 0; r < LOBBY_H; r++) expect(isCellFree(grid, c, r), `lane col ${c} row ${r}`).toBe(true);
+  });
+
+  it('O18: no seat is shut in: the free cell nearest every seat (lobby and landings) is reachable from the door', () => {
+    for (const s of [lobby, landingScene(1), landingScene(2)]) {
+      const grid = publicGrid(s);
+      const reach = anchorReach(grid, doorIn(s))!;
+      for (const it of s.items) {
+        for (const seat of seatSpots(it, hotelLookup(it.typeId))) {
+          const i = nearestFreeCell(grid, seat);
+          expect(i !== null && reach[i], `${it.typeId} seat at ${seat.x},${seat.y}: its nearest free cell is shut in`).toBe(true);
+          expect(publicPath(s, seat, doorIn(s), grid), `${it.typeId} seat at ${seat.x},${seat.y} to the door`).not.toBeNull();
+        }
+      }
+    }
   });
 
   it('walks on its own grid: from the door to the far corner and back', () => {

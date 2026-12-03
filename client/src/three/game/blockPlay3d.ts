@@ -4,7 +4,7 @@
 // PlantLayer3d: instanced). Every change is a GameAPI call; nothing here decides what is allowed (the problems only pick the toast).
 import * as THREE from 'three';
 import {
-  BLOCK_REACH, BUILD_CELL, blockInCell, blockKey, blockProblem, blockReachOf, bonusesOf, blockStack, blockTapAction, cellOf, getBlockType, getClothing, inReach, isSeedId, plantInCell, plantProblem, rankOf,
+  BLOCK_HIT_COOLDOWN_MS, BLOCK_REACH, BUILD_CELL, blockInCell, blockKey, blockProblem, blockReachOf, bonusesOf, blockStack, blockTapAction, cellOf, getBlockType, getClothing, inReach, isSeedId, plantInCell, plantProblem, rankOf,
   isStairsId, rotateFacing, roomBlocksProblem, roomSweepPreview, sweepTierOf, type SweepTier, HAND_KIT, toolKitOf, type ToolKit, roomSongNote, roomToyAt, splice, spliceNeedsAsk, stairFacing, stairFacingFrom, topStair, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
@@ -14,7 +14,9 @@ import type { Toast } from '../../ui/toast.ts';
 import { askSplice } from '../../game/spliceDialog.ts';
 import { guideBlockEvents, guideEvent } from './guideEvents3d.ts';
 import { mayPunchNow } from './punchToggle3d.ts';
-import { createToolFlash } from './toolInHand.ts';
+import { createToolFlash, toolInHand } from './toolInHand.ts';
+import { waitImpact } from '../people/strike.ts';
+import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { BlockLayer3d } from '../blocks/blocks3d.ts';
 import { BLOCK_H, BLOCK_W, blockY, cellTop } from '../blocks/blockLayout.ts';
 import { blockLook } from '../blocks/blockLooks.ts';
@@ -202,7 +204,10 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     const res: BlockResult =
       kind === 'place' && id ? (isSeedId(id) ? await api.plantSeed(c, r, id, sweepOn()) : await api.placeBlock(c, r, id)) : wasSeed ? await hitOrSplice(c, r) : await api.hitBlock(c, r, sweepOn());
     const soundId = kind === 'place' ? id : was[was.length - 1]?.id ?? null;
-    audio3d.block(res.kind, soundId && !wasSeed && !(id && isSeedId(id)) ? { id: soundId, progress: res.kind === 'cracked' ? res.hits / res.hardness : res.kind === 'broken' ? 1 : 0 } : undefined);
+    const sound = (): void => audio3d.block(res.kind, soundId && !wasSeed && !(id && isSeedId(id)) ? { id: soundId, progress: res.kind === 'cracked' ? res.hits / res.hardness : res.kind === 'broken' ? 1 : 0 } : undefined);
+    // O20: a block hit plays the strike (tool or fist); its sound, crack and puff land on the impact.
+    const struck = (res.kind === 'cracked' || res.kind === 'broken') && was.length > 0;
+    if (!struck) sound();
     if (res.kind === 'unripe') {
       plants.shake(c, r);
       toast(res.leftMs < 60_000 ? 'Not grown yet: ready in under a minute.' : `Not grown yet: ready in ${Math.max(1, Math.ceil(res.leftMs / 60_000))} min.`);
@@ -230,7 +235,14 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       if (res.recipe) toast('New splice recipe found! See the Book, Splice tab.');
     } else if (res.kind === 'spliced') toast('Two seeds in one cell. Wait for it to grow, then punch it.');
     if ((res.kind === 'cracked' || res.kind === 'broken') && toy) playToy(toy, toyNote);
-    if ((res.kind === 'cracked' || res.kind === 'broken') && was.length > 0) flashTool(was[was.length - 1]!.id, kit); // WG10
+    if (struck) {
+      const topId = was[was.length - 1]!.id;
+      const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(topId, kit), reduced: prefersReducedMotion() });
+      flashTool(topId, kit); // WG10
+      await waitImpact(hitMs);
+      if (!room || room.id !== before.id) return 'stop'; // left the room meanwhile
+      sound();
+    }
     if (res.kind === 'cracked') {
       const top = was[was.length - 1];
       blocks.punch(c, r, top?.id, { x: me.pos.x / BUILD_CELL, z: me.pos.y / BUILD_CELL }, was.length - 1);

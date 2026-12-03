@@ -160,3 +160,52 @@
 #ui .book-panel .book-card.unseen .book-note { color: var(--ui-muted); }
 #ui .book-panel .book-stamp { max-width: 100%; box-sizing: border-box; padding: 1px 6px; font-size: 13px; font-weight: 400; line-height: 18px; letter-spacing: 0; text-transform: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #ui .book-panel .book-new { font-size: 13px; }
+
+/* ---------- FIXLIST O19 (owner 3 Dec): PHONE PANELS REACH THE TOP ----------
+   Phone (<= 680 px): a side panel (one open at a time; not the bag drawer, which slides up, and not the chat sheet) starts 8 px under the
+   top safe edge and covers the top HUD row, so a long list (Catalog, Book, Skills, Workshop, Quests, Avatar, Room, Packs) shows more while
+   scrolling. The HUD row hides itself meanwhile (the one marked O19 block in core/hud3d.css). The hotbar below stays. Desktop (>= 681)
+   keeps the centred panel under the top bar. Specificity beats the #ui.g2-on guide floor in hud3d.css. */
+@media (max-width: 680px) {
+  :root body #ui .panel:not(.bag):not(.ch3d-body) {
+    top: calc(8px + env(safe-area-inset-top));
+    max-height: calc(100dvh - 8px - env(safe-area-inset-top) - var(--bottom-clear) - var(--toast-lane, 0px));
+  }
+}
+/* The header purse (panelShell.ts panelPurse, panels.ts PURSE_PANELS): a small gem pill left of the close disc where money matters,
+   because the HUD gem pill is covered. gem-small + cream pixel digits; it only shows; the close disc keeps its 44 px hit box. */
+#ui .panel-frame > .panel-purse {
+  position: absolute;
+  z-index: 2;
+  top: 2px; /* centred on the close disc */
+  right: 48px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 10px 0 6px;
+  border-radius: var(--r-full);
+  background: var(--ui-well, #181425);
+  box-shadow: inset 0 0 0 1px var(--ui-line, #3a4466);
+  pointer-events: none;
+}
+#ui .panel-frame > .panel-purse[hidden] { display: none; }
+#ui .panel-frame > .panel-purse .gem-img { width: 20px; height: 20px; flex: none; }
+#ui .panel-frame > .panel-purse .panel-purse-n {
+  font-family: var(--font), sans-serif;
+  font-size: 16px;
+  line-height: 1;
+  color: #ead4aa;
+  white-space: nowrap;
+}
+/* The title never runs under the purse (phone only; on desktop the purse is not shown). */
+@media (max-width: 680px) { #ui .panel-frame:has(> .panel-purse:not([hidden])) > .panel-title { padding-right: 132px; } }
+/* The Catalog's own "Your purse" box next to Search says the same: on a phone the header purse takes over, Search gets the width. */
+@media (max-width: 680px) {
+  #ui .catalog-panel .panel-frame:has(> .panel-purse:not([hidden])) .purse-strip { display: none; }
+}
+/* Desktop: the HUD gem pill stays visible next to the centred panel, so no second purse. */
+@media (min-width: 681px) {
+  #ui .panel-frame > .panel-purse { display: none; }
+}

@@ -351,8 +351,8 @@ export function createShaftHouseSlot(h: ShaftHouseHooks): ShaftHouseSlot {
     if (lock) return h.toast(lock);
     // The same words as mine3d askEnter.
     const detail = MINE_CAVES_ENABLED || caveMineDebug()
-      ? 'Free. Break rocks for ore. The ladder down hides under one of them: look for the glint, and follow the arrow if you are lost. Mind the cracking floor, and Rope up any time to climb out with everything.'
-      : 'Free. Dig through the rock with your pickaxe: tap a block, or hold to keep digging. Find the glowing portal to go deeper, mind the cracking floor, and Rope up any time to climb out with everything.';
+      ? 'Free. Break rocks for ore. The ladder down hides under one of them: look for the glint, and follow the arrow if you are lost. Mind the cracking floor, and tap Climb out any time to leave with everything.'
+      : 'Free. Dig through the rock with your pickaxe: tap a block, or hold to keep digging. Find the glowing portal to go deeper, mind the cracking floor, and tap Climb out any time to leave with everything.';
     const lift = liftPicker(liftDepths(p), p.mineDeepest ?? 1);
     const aim = tripEntryLine(p, 'mine');
     if (!(await confirmBuy(h.ui, { name: 'The mine', detail: aim ? `${detail} ${aim}` : detail, price: null, yes: 'Enter', extra: lift.el }))) return;

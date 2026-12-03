@@ -16,6 +16,7 @@ export * from './furniture.ts';
 export * from './tableSpots.ts';
 export * from './placing.ts';
 export * from './seats.ts';
+export * from './standUp.ts';
 export * from './materials.ts';
 export * from './gameState.ts';
 export * from './ledger.ts';

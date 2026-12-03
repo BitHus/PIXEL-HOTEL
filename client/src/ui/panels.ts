@@ -2,6 +2,8 @@
 // right-edge button column and always end above the hotbar (ui.css). Panels are built with
 // panelShell.ts; the ✗ goes on the corner of the panel's frame.
 
+import { panelPurse, syncPurses } from './panelShell.ts';
+
 export type PanelName = 'bag' | 'catalog' | 'room' | 'avatar' | 'chat' | 'settings' | 'workshop' | 'travel' | 'cooking' | 'brewing' | 'menu' | 'taps' | 'stash' | 'casks' | 'book' | 'quests' | 'skills' | 'account' | 'night' | 'renown' | 'commissions' | 'mugtower' | 'claw' | 'barrelbowling' | 'trade' | 'goldExchange' | 'firstNight' | 'landNote' | 'riddle' | 'midwinter' | 'stall' | 'trynext' | 'squareBoard' | 'squareErrand' | 'pond';
 
 export interface Panels {
@@ -17,6 +19,8 @@ export interface Panels {
 
 /** How long the slide-out lasts (matches skin.css .panel-leaving). */
 const LEAVE_MS = 130;
+/** FIXLIST O19: panels where money matters get the small gem purse in their header (phone: the panel covers the HUD gem pill). */
+export const PURSE_PANELS: ReadonlySet<PanelName> = new Set<PanelName>(['catalog', 'stall', 'workshop', 'skills', 'goldExchange']);
 const reducedMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export function createPanels(): Panels {
@@ -45,6 +49,7 @@ export function createPanels(): Panels {
       now.el.classList.remove('panel-leaving');
       now.el.hidden = false;
       now.onOpen?.();
+      if (now.el.querySelector('.panel-purse')) syncPurses();
     }
     for (const l of listeners) l();
   };
@@ -62,6 +67,10 @@ export function createPanels(): Panels {
       x.setAttribute('aria-label', 'Close');
       x.addEventListener('click', () => set(null));
       closeHost.appendChild(x);
+      if (PURSE_PANELS.has(name)) {
+        const frame = el.querySelector<HTMLElement>('.panel-frame');
+        if (frame?.querySelector('.panel-body')) panelPurse(frame);
+      }
       panels.set(name, { el, onOpen, onClose });
     },
     toggle: (name) => set(open === name ? null : name),

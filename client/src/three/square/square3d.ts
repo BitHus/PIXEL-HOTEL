@@ -203,7 +203,7 @@ export function setupSquare3d(h: Square3dHooks) {
     const next = squareScene();
     const at = from === 'hotel' ? squareHotelArrival() : squareArrival();
     const viewItems = squareViewItems(next);
-    guard.enter(next, () => me.pos, { lookup: squareLookup, viewItems });
+    guard.enter(next, () => me.pos, { lookup: squareLookup, viewItems, anchor: at });
     if (!(await h.show(next.room, viewItems, at))) {
       if (!scene) guard.exit();
       return;

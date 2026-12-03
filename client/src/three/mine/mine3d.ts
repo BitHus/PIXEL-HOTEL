@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import {
   ATTACK_AUTO_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_CAVES_ENABLED, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, liftDepths, runLadderHint, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type RunResult, type RunUpdate,
+  PICKAXE_COOLDOWN_MS,
 } from '@pixel-hotel/shared';
 import { FogMemory } from '../../dungeon/fog.ts';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
@@ -30,6 +31,8 @@ import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { cellAtPx, diggableCell } from './mineLayout.ts';
 import { aheadDig } from './mineReach.ts';
 import { HIT_STOP_S, playSwing, rollSquash, ROLL_ANIM_S } from '../crypt/runFeel3d.ts';
+import { waitImpact } from '../people/strike.ts';
+import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { createFightButtons3d } from '../crypt/fightButtons3d.ts';
 import { RenderClock, TickTrail, TickTrails } from '../crypt/tickTrail.ts';
 import { HitLabel } from '../blocks/hitLabel.ts';
@@ -345,16 +348,22 @@ export function setupMine3d(h: Mine3dHooks) {
   function effects(r: DungeonRun): void {
     for (const e of r.events) {
       if (e.t === 'dig') {
-        playSwing(me.c, 'chop');
-        map.punch(e.cell);
+        // O20: the pickaxe strike (fits the dig cooldown); the knock, sound and chips land on its impact.
+        const hitMs = me.c.strike(PICKAXE_COOLDOWN_MS, { tool: 'pickaxe', reduced: prefersReducedMotion() });
+        const kind = r.dig?.kinds[e.cell] || 'stone';
+        const cave = !!r.dig?.cave;
+        const progress = blockProgress(r, e.cell);
         showLabel(r, e.cell);
-        if (r.dig?.cave && h.block) h.block('hit', r.dig.kinds[e.cell] || 'stone', blockProgress(r, e.cell));
-        else h.sfx?.('punch');
-        spawnChips(e.cell, r.dig?.kinds[e.cell] || 'stone', 4);
         faceCell(e.cell);
+        void waitImpact(hitMs).then(() => {
+          map.punch(e.cell);
+          if (cave && h.block) h.block('hit', kind, progress);
+          else h.sfx?.('punch');
+          spawnChips(e.cell, kind, 4);
+        });
       } else if (e.t === 'dig_broken') {
         if (label.key === String(e.cell)) label.hide();
-        playSwing(me.c, 'chop');
+        me.c.strike(PICKAXE_COOLDOWN_MS, { tool: 'pickaxe', reduced: prefersReducedMotion() }); // O20 (the break puff is not delayed yet)
         spawnChips(e.cell, e.kind, 10);
         if (r.dig?.cave && h.block) h.block('break', e.kind, 1);
         else h.sfx?.('break');
@@ -394,7 +403,7 @@ export function setupMine3d(h: Mine3dHooks) {
       }
       else if (e.t === 'level_up') toast(`Level ${e.level}!`);
       else if (e.t === 'drop_full') toast('Bag full: that one stays on the ground.');
-      else if (e.t === 'rope_start') toast('Roping up: stand still for 3 seconds.');
+      else if (e.t === 'rope_start') toast('Climbing out: stand still for 3 seconds.');
       else if (e.t === 'rope_broken') toast(e.why === 'hurt' ? 'The rope slipped: you were hurt.' : 'You let go of the rope.');
       else if (e.t === 'potion') toast(`+${e.healed} hp`);
       else if (e.t === 'gem_pickup') {
@@ -535,8 +544,8 @@ export function setupMine3d(h: Mine3dHooks) {
       const p = await api.getPlayer();
       if (p.level < MINE_UNLOCK_LEVEL) return toast(`The mine opens at level ${MINE_UNLOCK_LEVEL}.`);
       const detail = MINE_CAVES_ENABLED || caveMineDebug() // MINE CAVES slice 3: caves are the mine now
-        ? 'Free. Break rocks for ore. The ladder down hides under one of them: look for the glint, and follow the arrow if you are lost. Mind the cracking floor, and Rope up any time to climb out with everything.'
-        : 'Free. Dig through the rock with your pickaxe: tap a block, or hold to keep digging. Find the glowing portal to go deeper, mind the cracking floor, and Rope up any time to climb out with everything.';
+        ? 'Free. Break rocks for ore. The ladder down hides under one of them: look for the glint, and follow the arrow if you are lost. Mind the cracking floor, and tap Climb out any time to leave with everything.'
+        : 'Free. Dig through the rock with your pickaxe: tap a block, or hold to keep digging. Find the glowing portal to go deeper, mind the cracking floor, and tap Climb out any time to leave with everything.';
       // MINE LIFT (slice 4): a free start at depth 4 or 7 once reached; "Deepest: N" always.
       const deepest = p.mineDeepest ?? 1;
       const lift = liftPicker(liftDepths(p), deepest);

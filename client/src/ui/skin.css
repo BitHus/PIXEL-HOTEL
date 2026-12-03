@@ -3450,3 +3450,14 @@ img[src*="/gem."], img[src*="/gem-"], img[src*="/gems."], img[src*="/gems-"],
 .pixel-icon image[href*="/gem."], .pixel-icon image[href*="/gem-"], .pixel-icon image[href*="/gems."], .pixel-icon image[href*="/gems-"] {
   image-rendering: auto !important;
 }
+
+/* ICON CHARMS R1 (3 Dec, ART-ONE-WORLD-LOOK D2/D11): baked 3D charms are smooth renders, never pixelated: the tool family
+   (pixelIcon px-render), the panel tab rows (ui/tabs via tabIcons.ts), the Skills emblems and node icons (ui/skills), and the forged
+   tools, ores and ingots in item slots (sprites/icons, matched by file name in dev and build). Sizes and offsets are untouched. */
+.pixel-icon.px-render image,
+.skill-emblem,
+.skills-panel .slot-icon,
+img[src*="_pickaxe"], img[src*="_axe"], img[src*="_shovel"], img[src*="_sword"], img[src*="_rod"], img[src*="/bucket"],
+img[src*="_ore"], img[src*="copper_bar"], img[src*="iron_bar"], img[src*="mithril_bar"], img[src*="gold_ingot"], img[src*="gold_nugget"], img[src*="/coal"] {
+  image-rendering: auto !important;
+}

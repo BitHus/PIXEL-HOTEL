@@ -9,7 +9,7 @@ import './lakeBait3d.css';
 import { baitChipWidth } from './baitRow.ts';
 import * as THREE from 'three';
 import {
-  bobberState, CHOP_REACH_PX, FISH_TICK_MS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS,
+  AXE_COOLDOWN_MS, bobberState, CHOP_REACH_PX, FISH_TICK_MS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS,
   baitOffers, FAMILY_LABEL, nearestPondCast, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type BaitOffer, type FishInput, type FishUpdate, type FishBait, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type Rank, type RealmCell, type RealmGrid, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
@@ -27,6 +27,8 @@ import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { setupCatchShow3d } from './catchShow3d.ts';
 import type { Place3d } from './places3d.ts';
 import { guideEvent } from './guideEvents3d.ts';
+import { waitImpact } from '../people/strike.ts';
+import { prefersReducedMotion } from '../core/drawer3d.ts';
 
 const SHAKE_MS = 220;
 const FALL_MS = 520;
@@ -149,6 +151,8 @@ export function setupLake3d(h: Lake3dHooks) {
     }
     me.c.face(yawTo(me.pos, treeAnchor(i)));
     me.c.hold('axe');
+    // O20: the axe strike; the chop sound and the shake land on its impact.
+    await waitImpact(me.c.strike(AXE_COOLDOWN_MS, { tool: 'axe', reduced: prefersReducedMotion() }));
     audio3d.sfx(r.kind === 'felled' ? 'treeFall' : 'chop');
     axeUntil = performance.now() + AXE_MS;
     const t = trees[i]!;

@@ -49,6 +49,8 @@ import {
   type RealmState,
   type RealmTerrain,
   loopArrow,
+  AXE_COOLDOWN_MS,
+  BLOCK_HIT_COOLDOWN_MS,
 } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -60,7 +62,8 @@ import { RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { guideBlockEvents } from '../game/guideEvents3d.ts';
 import { mayPunchNow } from '../game/punchToggle3d.ts';
-import { createToolFlash } from '../game/toolInHand.ts';
+import { createToolFlash, toolInHand } from '../game/toolInHand.ts';
+import { waitImpact } from '../people/strike.ts';
 import type { Lake3d } from '../game/lakePlay3d.ts';
 import { floatAbove } from '../people/blocky/heights.ts';
 import { createRealmCamera } from './realmCamera.ts';
@@ -642,12 +645,15 @@ export function setupRealm3d(h: Realm3dHooks) {
       }
       case 'cracked': {
         playToy(toy, note, cell);
-        h.block('cracked', { id: voiceId(was), progress: res.hits / Math.max(1, res.hardness) });
-        fx?.hit(cell.x, cell.y, cell.z, res.hits / Math.max(1, res.hardness), t);
-        fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 3);
-        me.c.gesture('cheer', 180);
+        // O20: the strike (tool or fist) starts now; the sound, crack and chips land on its impact.
+        const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kit), reduced: prefersReducedMotion() });
         flashTool(was, kit); // WG10: the picked tool in the hand
         walker.faceTo(cell.x + 0.5, cell.z + 0.5);
+        await waitImpact(hitMs);
+        if (!active) return res;
+        h.block('cracked', { id: voiceId(was), progress: res.hits / Math.max(1, res.hardness) });
+        fx?.hit(cell.x, cell.y, cell.z, res.hits / Math.max(1, res.hardness), clock);
+        fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 3);
         sweptFx(res.swept, was);
         await refresh(res.swept ? res.changed : undefined);
         if (res.swept) {
@@ -659,12 +665,14 @@ export function setupRealm3d(h: Realm3dHooks) {
       }
       case 'broken': {
         playToy(toy, note, cell);
+        const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kit), reduced: prefersReducedMotion() });
+        flashTool(was, kit);
+        walker.faceTo(cell.x + 0.5, cell.z + 0.5);
+        await waitImpact(hitMs); // O20: the block breaks on the impact
+        if (!active) return res;
         h.block('broken', { id: voiceId(was), progress: 1 });
         fx?.hideCrack();
         fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 12);
-        me.c.gesture('cheer', 180);
-        flashTool(was, kit);
-        walker.faceTo(cell.x + 0.5, cell.z + 0.5);
         sweptFx(res.swept, was);
         await refresh(res.changed);
         gains(res.gains);
@@ -830,7 +838,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     block: h.block,
     swing: (x, z) => {
       walker?.faceTo(x, z);
-      me.c.gesture('cheer', 180);
+      me.c.strike(AXE_COOLDOWN_MS, { tool: 'axe', reduced: prefersReducedMotion() }); // O20 (the tree shake does not wait for the impact yet)
     },
     holdAxe: (on) => me.c.hold(on ? 'axe' : null),
     reducedMotion: prefersReducedMotion,

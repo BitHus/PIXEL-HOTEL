@@ -297,12 +297,23 @@
   }
 }
 
-/* ---------- CORNER STACK (slice 4): Worlds, Catalog, Build bottom-right, in thumb reach; 52 px discs, no words under them. ---------- */
+/* ---------- CORNER STACK (slice 4): Worlds, Catalog, Build; 52 / 56 px discs, no words under them.
+   HUD CENTRE R1 (owner 3 Dec): the stack hangs at the TOP RIGHT, right under the Menu disc (top bar 52 px + 4), on every screen; the
+   compass sits under it (rotateControl3d.css). The bottom-right stays free for Punch / Jump (realm) and Attack / Dodge (runs).
+   A run's own corner (.run3d-corner: Potion, Food, Leave) keeps its bottom-right place in thumb reach. ---------- */
 #ui .hud3d-col {
   --side-btn: 52px;
+  gap: 6px;
+}
+
+#ui .hud3d-col:not(.run3d-corner) {
+  top: calc(var(--hud3d-top-h) + 4px + env(safe-area-inset-top));
+  bottom: auto;
+}
+
+#ui .hud3d-col.run3d-corner {
   top: auto;
   bottom: calc(var(--bottom-clear) + 4px);
-  gap: 6px;
 }
 
 #ui .hud3d-col .icon-btn {
@@ -320,10 +331,18 @@
   content: none !important;
 }
 
-/* A wider screen: the hotbar sits in the middle, so the stack goes down to the corner. */
+/* A wider screen: the hotbar sits in the middle, so a run's corner goes down to the corner. */
 @media (min-width: 681px) {
-  #ui .hud3d-col {
+  #ui .hud3d-col.run3d-corner {
     bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+}
+
+/* The chat sheet slides down under the top bar on the left; on a phone it is as wide as the screen, so the stack steps aside while it is open
+   (as the compass does). */
+@media (max-width: 680px) {
+  #ui.ch3d-on .hud3d-col:not(.run3d-corner) {
+    visibility: hidden;
   }
 }
 
@@ -347,7 +366,7 @@
 @media (max-width: 680px) {
   #ui .toast.toast.ui-hud {
     left: 8px;
-    right: 68px;
+    right: 8px; /* HUD CENTRE R1: the corner stack left the bottom right (was 68 px) */
     width: auto;
     max-width: none;
     transform: none;
@@ -1023,6 +1042,29 @@ body:is(.in-realm3d, .in-mine3d, .in-crypt3d) #ui .regular-tags {
   width: var(--hud-corner);
   height: var(--hud-corner);
 }
+/* HUD CENTRE R1 (owner 3 Dec, shot 6): every round HUD disc centres its glyph on the disc. The corner discs were display block with the
+   .btn padding 2 / 8 px (glyph 4 px left at 56) and their disc drawn 2 px low; the bag cell kept the same padding; an order chip's mug
+   stood on the text baseline (1.5 px high). Now: grid, centred, no padding, the disc at the box centre. Measured by
+   e2e/tools/hudcentre.mjs (glyph vs disc by pixels), the PNGs by hudIconCentre.test.ts. */
+#ui .hud3d-col .icon-btn:not(.open-sign):not(.em3d-btn):not([hidden]),
+#ui .hotbar .hotbar-bag:not([hidden]) {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background-position: center;
+}
+#ui .orders-strip .orders-chip {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+#ui .orders-strip .orders-chip > img {
+  display: block;
+  grid-area: 1 / 1;
+}
+#ui .orders-strip .orders-chip > .orders-patience {
+  grid-area: 1 / 1;
+}
 /* Hotbar: cells up to 44 / 48 (8 cells must still fit the width; never under 44 tall), radius 8. */
 @media (min-width: 389px) and (max-width: 420px) {
   #ui .hotbar.ui-hud {
@@ -1069,3 +1111,15 @@ body:is(.in-realm3d, .in-mine3d, .in-crypt3d) #ui .regular-tags {
   line-clamp: 2;
   overflow: hidden;
 }
+
+/* ===== FIXLIST O19 (ui, owner 3 Dec): PHONE PANEL OVER THE TOP ROW (visibility only; the panel placement is in game/progress3d.css) =====
+   Phone (<= 680 px): while a side panel is open (not the bag drawer, not the chat sheet) it reaches the top safe edge, so the top HUD row
+   (player chip, OPEN sign, gem pill, Menu disc), the guide chip / compact guide line and the compass hide under it (they stay in the DOM;
+   money panels mirror the gem number in their header). Desktop and the bag drawer keep the HUD. No z-index change. */
+@media (max-width: 680px) {
+  #ui:has(.panel:not(.bag):not(.ch3d-body):not([hidden]):not(.panel-leaving)) :is(.hud3d-info, .hud3d-top, .g2.ui-panel, .first-ten.compact, .rot3d) {
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+/* ===== end O19 ===== */

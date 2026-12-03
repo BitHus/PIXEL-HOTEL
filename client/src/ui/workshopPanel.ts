@@ -65,7 +65,7 @@ export interface WorkshopPanel {
   setTab(t: WorkshopTab): void;
 }
 
-const SLOT_ICON: Record<GearSlot, IconName> = { weapon: 'sword', armor: 'armor', pickaxe: 'hammer', axe: 'axe', shovel: 'pickaxe', hoe: 'pickaxe', rod: 'rod', bucket: 'glass' };
+const SLOT_ICON: Record<GearSlot, IconName> = { weapon: 'sword', armor: 'armor', pickaxe: 'pickaxe', axe: 'axe', shovel: 'shovel', hoe: 'shovel', rod: 'rod', bucket: 'glass' };
 const SLOT_NAME: Record<GearSlot, string> = { weapon: 'Sword', armor: 'Armor', pickaxe: 'Pickaxe', axe: 'Axe', shovel: 'Shovel', hoe: 'Hoe', rod: 'Fishing rod', bucket: 'Bucket' };
 /** What you have before the first tier of each slot. */
 const START_PIECE: Record<GearSlot, [string, string]> = {

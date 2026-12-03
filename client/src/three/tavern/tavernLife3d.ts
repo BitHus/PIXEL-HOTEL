@@ -213,7 +213,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     guests.sync(store.view.guests);
     tables.sync(store.view.guests, store.view.mess);
     me.setTray(store.view.tray.map((m) => m.item));
-    fx.setMachines(store.view, Date.now());
+    fx.setMachines(store.view, Date.now(), store.skills);
     looks();
     void api.getMenu().then((rows) => {
       menuRows = rows;
@@ -230,7 +230,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     panels.tick();
     casks.tick();
     night.tick();
-    fx.setMachines(store.view, Date.now());
+    fx.setMachines(store.view, Date.now(), store.skills);
     looks();
   }, 1000);
 
@@ -412,7 +412,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     /** The tavern's items moved: the machine marks follow. */
     itemsMoved(): void {
       fx.clear();
-      fx.setMachines(store.view, Date.now());
+      fx.setMachines(store.view, Date.now(), store.skills);
       looks();
     },
     /** A tap in the tavern: guests first, then the tavern's pieces, then seats. False = not the tavern's (the caller walks). */

@@ -77,7 +77,21 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
 };
 
 /** Turn (rx, radians) of a held item about the hand's x axis: built along +y, held pointing forward-down. */
-const GRIP: Partial<Record<HeldId, number>> = { sword: Math.PI - 0.8, pickaxe: Math.PI - 0.8, shovel: Math.PI - 0.8 };
+const GRIP: Partial<Record<HeldId, number>> = { sword: Math.PI - 0.8 };
+
+/** O20 TOOL GRIP (grip only, the models are unchanged): the handle leaves the fist TOOL_GRIP_ANGLE from the forearm line toward the
+ * front (pi - angle about x), so the shoulder rest points the head up behind the shoulder and the strike lands it forward; the
+ * pickaxe is turned a quarter about its handle so both prongs lie in the swing plane (they stuck out sideways = 'scheef'); the
+ * axe blade (+z) leads the strike. The fist centre sits a little under the hand bone (the mitten's middle). */
+export const TOOL_GRIP_ANGLE = 1.25;
+const TOOL_GRIP: Partial<Record<HeldId, { rx: number; ry: number }>> = {
+  pickaxe: { rx: Math.PI - TOOL_GRIP_ANGLE, ry: Math.PI / 2 },
+  axe: { rx: Math.PI - TOOL_GRIP_ANGLE, ry: 0 },
+  shovel: { rx: Math.PI - TOOL_GRIP_ANGLE, ry: 0 },
+};
+const FIST_Y = -0.03;
+/** The tools that rest on the shoulder and strike (people/pose3d.ts TOOL_HOLD, 'chop'). */
+export const STRIKE_TOOLS: readonly HeldId[] = ['pickaxe', 'axe', 'shovel'];
 
 const templates = new Map<HeldId, THREE.Group>();
 
@@ -99,7 +113,11 @@ export function heldModel(id: HeldId): THREE.Group {
       mesh.castShadow = true;
       t.add(mesh);
     }
-    t.rotation.x = GRIP[id] ?? 0;
+    const tg = TOOL_GRIP[id];
+    if (tg) {
+      t.rotation.set(tg.rx, tg.ry, 0);
+      t.position.y = FIST_Y;
+    } else t.rotation.x = GRIP[id] ?? 0;
     templates.set(id, t);
   }
   return t.clone();

@@ -1,0 +1,45 @@
+// ICON CHARMS R1 bake: renders the charm list (client/three-icons.html, fx/iconCharms3d.ts + iconBakeList.ts + iconBake.ts).
+// Usage: node e2e/tools/icon-bake.mjs [--live] [--only=<substring>] [port]   (needs `npx vite --port <port>` in client/; default 5394)
+//   always: art-src/ui-icons/charms-r1/<out path with / -> __>-<size>.png (the shipped size + 128)
+//   --live: also the game files client/src/assets/<out> (old ones copied once to art-src/ui-icons/old/charms-r1/ first)
+import fs from 'fs';
+import path from 'path';
+import { chromium } from 'playwright';
+
+const args = process.argv.slice(2);
+const live = args.includes('--live');
+const only = (args.find((a) => a.startsWith('--only=')) ?? '').slice(7);
+const [port = '5394'] = args.filter((a) => !a.startsWith('--'));
+const DIR = 'art-src/ui-icons/charms-r1';
+const OLD = 'art-src/ui-icons/old/charms-r1';
+const ASSETS = 'client/src/assets';
+fs.mkdirSync(DIR, { recursive: true });
+const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
+const errors = [];
+page.on('pageerror', (e) => errors.push(String(e)));
+page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+await page.goto(`http://localhost:${port}/three-icons.html${only ? `?only=${encodeURIComponent(only)}` : ''}`);
+await page.waitForFunction(() => globalThis.__icons, null, { timeout: 180000 });
+const icons = await page.evaluate(() => globalThis.__icons);
+await browser.close();
+if (errors.length) console.log('page errors', errors.slice(0, 3).join(' | '));
+const save = (f, url) => fs.writeFileSync(f, Buffer.from(url.split(',')[1], 'base64'));
+let n = 0;
+for (const [out, bySize] of Object.entries(icons)) {
+  const flat = out.replace(/\//g, '__').replace(/\.png$/, '');
+  for (const [s, url] of Object.entries(bySize)) save(`${DIR}/${flat}-${s}.png`, url);
+  if (live) {
+    const dest = path.join(ASSETS, out);
+    const keep = path.join(OLD, out);
+    if (fs.existsSync(dest) && !fs.existsSync(keep)) {
+      fs.mkdirSync(path.dirname(keep), { recursive: true });
+      fs.copyFileSync(dest, keep);
+    }
+    fs.mkdirSync(path.dirname(dest), { recursive: true });
+    const shipped = Object.keys(bySize).map(Number).filter((s) => s !== 128)[0] ?? 128;
+    save(dest, bySize[shipped]);
+  }
+  n++;
+}
+console.log(`${n} icons baked${live ? ' and shipped' : ''} -> ${DIR}`);

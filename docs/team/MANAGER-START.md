@@ -73,3 +73,5 @@ The owner can also work from the phone in claude.ai/code (cloud, PC off). Those 
 
 ## STANDING ORDERS (owner 3 Dec, never ask again)
 Every day add to ROADMAP and docs; start research yourself when a question is open (one researcher at a time); as many workers as useful (only ONE tester); pick the best model per task; push green batches, never red. Memory: standing-orders-team.
+
+MODEL (owner 3 Dec): this account may run the MANAGER on Fable (owner picks it with /model). On Fable: delegate building to opus/sonnet workers, keep usage lean, watch PC load (max ~5 workers, one browser-heavy besides the tester). On Sonnet: delegate big design to Fable workers. Memory: fable-manager-ok, pc-load-watch.

@@ -29,7 +29,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   hpBar.append(hpFill, hpText);
   const ropeBar = el('div', 'mine3d-rope');
   const ropeFill = el('div', 'mine3d-rope-fill');
-  ropeBar.append(ropeFill, el('span', 'mine3d-rope-text', 'Roping up... stand still'));
+  ropeBar.append(ropeFill, el('span', 'mine3d-rope-text', 'Climbing out... stand still'));
   ropeBar.hidden = true;
   const tripLine = el('div', 'mine3d-depth run3d-trip');
   tripLine.hidden = true;
@@ -40,7 +40,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   const bar = createRunBar(ui, h.potion, () => {}, h.ropeUp);
   const leave = bar.el.querySelector<HTMLButtonElement>('.run-leave:not(.run-abandon)');
   if (leave) {
-    leave.textContent = 'Rope up';
+    leave.textContent = 'Climb out';
     leave.title = 'Climb out from here with everything (3 s, damage breaks it)';
   }
   // PLAN-3D-UI slice 6: Potion and Rope up as corner discs bottom-right (core/runCorner3d.ts).

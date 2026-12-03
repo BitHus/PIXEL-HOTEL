@@ -22,6 +22,39 @@ export interface UpdateLetter3dHooks {
 
 const reduced = (): boolean => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** '2026-12-03' -> '3 Dec 2026' for the date stamp (anything else is shown as it is). */
+export function letterStamp(id: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(id);
+  const month = m ? MONTHS[Number(m[2]) - 1] : undefined;
+  return m && month ? `${Number(m[3])} ${month} ${m[1]}` : id;
+}
+
+/** R1 (O24): a small feather beside the kicker line (flat SVG mark, ink + clay). */
+const FEATHER =
+  '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M13.5 1.5C8.5 1.8 4.6 5.6 4 10.6l-1.6 3 .9.6 1.7-2.6c5.2-.2 8.6-4.2 8.5-10.1z" fill="#b86f50" stroke="#733e39" stroke-width="1"/><path d="M3.6 13.4 10.5 5" stroke="#733e39" stroke-width="1.2" stroke-linecap="round" fill="none"/></svg>';
+
+/** The head of the card: badge over the top edge, kicker 'Barrel Post' + date stamp, the title. */
+function letterHead(badge: HTMLElement, stamp: string, title: string): HTMLElement {
+  const head = el('div', 'letter-head');
+  const from = el('span', 'letter-from');
+  from.innerHTML = FEATHER;
+  from.append('Barrel Post');
+  const kicker = el('div', 'letter-kicker');
+  kicker.append(from, el('span', 'letter-date', stamp));
+  const text = el('div', 'letter-headtext');
+  text.append(kicker, el('h2', 'letter-title', title));
+  head.append(badge, text);
+  return head;
+}
+
+function badgeOf(art: HTMLElement, bundle = false): HTMLElement {
+  const b = el('span', bundle ? 'letter-badge letter-badge-bundle' : 'letter-badge');
+  b.setAttribute('aria-hidden', 'true');
+  b.append(art);
+  return b;
+}
+
 export function setupUpdateLetter3d(h: UpdateLetter3dHooks) {
   // TESTER 3 DEC 6: a letter waits for its date on the reader's own calendar (local day), so one written ahead never shows early.
   const now = new Date();
@@ -50,11 +83,7 @@ export function setupUpdateLetter3d(h: UpdateLetter3dHooks) {
 
   /** One letter on the card. `past` adds a Back button instead of the bundle link. */
   function showLetter(l: UpdateLetter, past: boolean): void {
-    const title = el('h2', 'letter-title', l.title);
-    const date = el('div', 'letter-date', l.id);
-    const head = el('div', 'letter-head');
-    head.append(el('div', 'letter-headtext'), sealArt(l.seal));
-    head.firstElementChild?.append(date, title);
+    const head = letterHead(badgeOf(sealArt(l.seal, 3)), letterStamp(l.id), l.title);
     const body = el('div', 'letter-body');
     body.append(...l.lines.map((t) => el('p', 'letter-line', t)));
     if (l.ps) body.append(el('p', 'letter-ps', l.ps));
@@ -63,7 +92,7 @@ export function setupUpdateLetter3d(h: UpdateLetter3dHooks) {
     body.append(sign);
 
     const foot = el('div', 'letter-foot');
-    const close = el('button', 'btn letter-close', 'Close');
+    const close = el('button', 'btn letter-close', past ? 'Close' : 'Got it');
     close.type = 'button';
     close.addEventListener('click', () => {
       audio3d.sfx('uiClose');
@@ -85,15 +114,12 @@ export function setupUpdateLetter3d(h: UpdateLetter3dHooks) {
   }
 
   function showBundle(): void {
-    const head = el('div', 'letter-head');
-    const t = el('div', 'letter-headtext');
-    t.append(el('div', 'letter-date', 'Tied with string'), el('h2', 'letter-title', 'Past letters'));
-    head.append(t, bundleArt());
+    const head = letterHead(badgeOf(bundleArt(2), true), `${letters.length} letters`, 'Past letters');
     const body = el('div', 'letter-body');
     for (const l of letters) {
       const b = el('button', 'letter-old');
       b.type = 'button';
-      b.append(sealArt(l.seal, 2), el('span', 'letter-old-text', `${l.title}`), el('span', 'letter-old-date', l.id));
+      b.append(sealArt(l.seal, 2), el('span', 'letter-old-text', `${l.title}`), el('span', 'letter-old-date', letterStamp(l.id)));
       b.addEventListener('click', () => {
         audio3d.sfx('click');
         showLetter(l, true);
@@ -111,7 +137,9 @@ export function setupUpdateLetter3d(h: UpdateLetter3dHooks) {
   function unfold(l: UpdateLetter): void {
     markRead(l.id);
     showLetter(l, false);
-    card.classList.toggle('letter-unfold', !reduced());
+    const still = reduced();
+    card.classList.toggle('letter-unfold', !still);
+    card.classList.toggle('letter-fade', still);
     card.hidden = false;
     audio3d.sfx('click');
     audio3d.tune([[880, 30], [520, 40], [700, 50]]);
@@ -128,8 +156,18 @@ export function setupUpdateLetter3d(h: UpdateLetter3dHooks) {
     paper.append(sealArt(l.seal, 3));
     env.append(paper, el('span', 'letter-env-tag', 'A letter!'));
     env.addEventListener('click', () => {
-      env.remove();
-      unfold(l);
+      if (env.classList.contains('letter-env-opening')) return;
+      // R1: the flap folds up (~120 ms), then the card slides in; reduced motion opens at once.
+      if (reduced()) {
+        env.remove();
+        unfold(l);
+        return;
+      }
+      env.classList.add('letter-env-opening');
+      window.setTimeout(() => {
+        env.remove();
+        unfold(l);
+      }, 120);
     });
     const still = reduced();
     if (still) {

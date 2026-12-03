@@ -11,8 +11,10 @@ import {
   findPath,
   getFurnitureType,
   planSit,
+  safeStandSpot,
   standUpSpot,
   walkAvatar,
+  walkPathSafe,
   type ServeResult,
   type Avatar,
   type Point,
@@ -28,7 +30,8 @@ export const walkApi = {
   async walk(h: LocalGameAPI, to: Point): Promise<Point[] | null> {
     if (!finitePoint(to)) return null;
     const avatar = h.standingAvatar(to);
-    const path = findPath(h.grid, avatar, to);
+    // O18: from a seat (or a shut pocket) the walk stands up on a cell the door reaches, never stuck.
+    const path = walkPathSafe(h.grid, avatar, to, walkApi.doorAnchor(h));
     if (!path) return null;
     h.walkState = { avatar: { ...avatar, state: path.length > 1 ? 'walk' : 'idle' }, path: path.slice(1), at: h.now(), sitOn: null, seated: null };
     return path;
@@ -48,9 +51,13 @@ export const walkApi = {
     const avatar = h.standingAvatar(item);
     // Seats taken by others: the tavern's guests (other players come in step 10).
     const taken = h.state.currentRoomId === h.state.tavern.roomId ? h.state.tavern.guests.flatMap((c) => (c.seat?.uid === uid ? [c.seat.index] : [])) : [];
-    const plan = planSit(h.grid, avatar, item, type, tap ?? null, taken);
+    // O18: from another seat (a blocked cell) or a shut pocket, plan from the cell the avatar stands up on.
+    const stand = safeStandSpot(h.grid, avatar, walkApi.doorAnchor(h));
+    const moved = stand.x !== avatar.x || stand.y !== avatar.y;
+    const plan = planSit(h.grid, stand, item, type, tap ?? null, taken);
     if (!plan) return null;
-    const { path, seat } = plan;
+    const seat = plan.seat;
+    const path = moved ? [{ x: avatar.x, y: avatar.y }, ...plan.path] : plan.path;
     h.walkState = { avatar: { ...avatar, state: 'walk' }, path: path.slice(1), at: h.now(), sitOn: { uid, seat }, seated: null };
     return { path, seat };
   },
@@ -105,6 +112,12 @@ export const walkApi = {
     }
     h.walkState = next;
     return next.avatar;
+  },
+
+  /** O18: the anchor of the current room (where doorWalk puts the avatar): every cell it reaches is a safe place to stand up on. */
+  doorAnchor(h: LocalGameAPI): Point {
+    const room = h.room();
+    return { x: doorX(room), y: doorY(room) - AVATAR_START_FROM_BOTTOM };
   },
 
   /** The own avatar standing in the door zone of the current room. */

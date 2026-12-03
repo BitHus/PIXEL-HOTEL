@@ -12,6 +12,7 @@ import { furnitureModel } from '../models.ts';
 import { itemModel, trayModel } from '../room/itemModel.ts';
 import { floatAbove, headTopAt, MARKER_LIFT, sitHipLift } from './blocky/heights.ts';
 import { BLOCKY, trayAt } from './blocky/proportions.ts';
+import { strikeTiming } from './strike.ts';
 
 const params = new URLSearchParams(location.search);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -210,6 +211,56 @@ if (rowsWanted.includes('pose')) {
     { name: 'sad', look: base, act: (c) => c.setMood('sad') },
   ]);
 }
+// O20 TOOLS: ?rows=tools = every held tool idle (shoulder rest) and walking; ?rows=strike&tool=pickaxe&ms=400&face=deg = the hold
+// plus 6 frozen frames of one strike (wind-up 60%, top, strike 60%, impact, recoil, return 50%), per row one facing.
+const frozen: { c: Character; ms: number; dur: number; before?: boolean }[] = [];
+if (rowsWanted.includes('tools')) {
+  for (const id of ['pickaxe', 'axe', 'shovel', 'sword', 'rod'] as const) {
+    addRow([
+      { name: `${id} idle`, look: { ...base, held: id } },
+      { name: `${id} walk`, look: { ...base, held: id }, act: (c) => c.walk([c.pos, { x: c.pos.x, y: c.pos.y + 100000 }]) },
+    ]);
+  }
+}
+if (rowsWanted.includes('strike')) {
+  const tool = (params.get('tool') ?? 'pickaxe') as Look['held'];
+  const dur = Number(params.get('ms') ?? 400);
+  const T = strikeTiming(dur);
+  const at = [-1, T.windup * 0.6, T.windup, T.windup + T.strike * 0.6, T.hitMs, T.hitMs + T.impact, T.hitMs + T.impact + T.back * 0.5];
+  const names = ['hold', 'wind-up', 'top', 'strike', 'IMPACT', 'recoil', 'return'];
+  // &before=1: the look before O20 (the old grip: pi - 0.8 about x, prongs sideways; the realm punch played 'cheer' 180 ms).
+  const before = params.get('before') === '1';
+  for (const deg of (params.get('face') ?? '0').split(',').map(Number)) {
+    if (before) {
+      addRow(
+        [-1, 0, 30, 60, 90, 120, 150].map((ms, i) => ({
+          name: ms < 0 ? 'old hold' : `old cheer ${ms}ms`,
+          look: { ...base, held: tool },
+          act: (c: Character) => {
+            c.face((deg * Math.PI) / 180);
+            c.root.rotation.y = (deg * Math.PI) / 180;
+            const h = c.root.getObjectByName('handR')?.children[0];
+            h?.rotation.set(Math.PI - 0.8, 0, 0);
+            h?.position.set(0, 0, 0);
+            if (i > 0) frozen.push({ c, ms, dur: 180, before: true });
+          },
+        })),
+      );
+      continue;
+    }
+    addRow(
+      at.map((ms, i) => ({
+        name: `${names[i]} ${ms < 0 ? '' : Math.round(ms) + 'ms'}`,
+        look: { ...base, held: tool },
+        act: (c: Character) => {
+          c.face((deg * Math.PI) / 180);
+          c.root.rotation.y = (deg * Math.PI) / 180;
+          if (ms >= 0) frozen.push({ c, ms, dur });
+        },
+      })),
+    );
+  }
+}
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: hex('walnut'), roughness: 1 }));
 floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
@@ -237,6 +288,15 @@ function frame(): void {
   Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 120 });
   sun.shadow.camera.updateProjectionMatrix();
   for (const c of people) {
+    const fz = frozen.find((f) => f.c === c);
+    if (fz) {
+      // A frozen strike frame: restart the strike at a fixed clock and step straight to its time (the blend snaps at dt 0.05).
+      c.update(0, 1000);
+      if (fz.before) c.gesture('cheer', fz.dur);
+      else c.strike(fz.dur);
+      c.update(0.05, 1000 + fz.ms / 1000);
+      continue;
+    }
     c.update(dt, t);
     if (c.walking) c.pos = { ...c.pos, y: Math.round(c.pos.y / 80) * 80 }; // walks on the spot (treadmill)
   }

@@ -11,9 +11,10 @@ body.in-realm3d .em3d-btn {
 /* I2 FIRST 10 MINUTES: the guide card (.g2) stays on the land: its seed and splice steps are done HERE.
    TESTER 3 DEC 3: the player chip (.hud3d-info, head + level) stays too: it is part of the top bar everywhere. */
 
+/* HUD CENTRE R1 (owner 3 Dec): the corner stack hangs at the top right now, so Punch / Jump own the bottom-right corner (thumb reach). */
 #ui .rl3d {
   position: absolute;
-  right: calc(var(--edge, 10px) + 52px + 14px + env(safe-area-inset-right));
+  right: calc(var(--edge, 10px) + env(safe-area-inset-right));
   bottom: calc(var(--bottom-clear, 64px) + 4px);
   display: flex;
   align-items: flex-end;
@@ -120,7 +121,8 @@ body.in-realm3d .em3d-btn {
 }
 
 /* TESTER 3 DEC B 3: on a phone a toast ('Wait until the bobber goes under...') sat on the Punch / Jump column. In the realm a toast
-   ends left of that column (edge + 52 + 14 + 68 + 8 from the right) and wraps to more lines instead. */
+   ends left of that column and wraps to more lines instead (HUD CENTRE R1: the column is at the edge now, edge + 68 + 8 from the right;
+   the 160 px reserve is kept, a little extra room). */
 @media (max-width: 700px) {
   /* TESTER 3 DEC 1: the slim-toast rule in hud3d.css (#ui:not(:has(.panel...)) ..., max 280 px) out-ranked this one, so the toast still
      reached x 340 at 412 px. Same :not(:has()) part + html body = higher specificity; border-box so the padding stays inside the width. */
