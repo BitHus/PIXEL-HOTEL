@@ -18,6 +18,31 @@ export function throwDarts(rng: Rng): { score: number; text: string } {
   return { score, text: `${rngPick(rng, row.lines)} (${score})` };
 }
 
+/** DARTS 2.0 (2.16d): the sweet power of a swipe (0..1); too soft drops short, too hard flies high. */
+export const DART_SWEET_POWER = 0.7;
+/** Spread of the landing spot in board radii: a steady hand and a perfect swipe stay near the aim. */
+export const DART_BASE_SPREAD = 0.12;
+export const DART_POWER_SPREAD = 0.9;
+
+/**
+ * An aimed throw. aim = where on the board you aimed, in board radii from the centre (x right, y down; the board edge is length 1);
+ * power = how far you swiped (0..1). The dart lands at the aim plus a random miss that grows with the power error. The score follows
+ * the landing distance from the centre (50 = bullseye at under 0.08, 0 = off the board at over 1). Pure: rng passed in.
+ */
+export function throwDartsAimed(aim: { x: number; y: number }, power: number, rng: Rng): { score: number; spot: { x: number; y: number }; text: string } {
+  const p = Math.min(1, Math.max(0, Number.isFinite(power) ? power : 0));
+  const spread = DART_BASE_SPREAD + Math.abs(p - DART_SWEET_POWER) * DART_POWER_SPREAD;
+  const ang = rng() * Math.PI * 2;
+  const miss = rng() * spread;
+  // too soft drops low (y grows), too hard flies high
+  const droop = (DART_SWEET_POWER - p) * 0.3;
+  const spot = { x: aim.x + Math.cos(ang) * miss, y: aim.y + Math.sin(ang) * miss + droop };
+  const d = Math.hypot(spot.x, spot.y);
+  const score = d >= 1 ? 0 : d < 0.08 ? 50 : Math.max(1, Math.round(50 * (1 - d) ** 1.5));
+  const row = DART_LINES.find((r) => score >= r.min)!;
+  return { score, spot, text: `${rngPick(rng, row.lines)} (${score})` };
+}
+
 /** Two six-sided dice and a line. */
 export function rollDice(rng: Rng): { dice: [number, number]; text: string } {
   const dice: [number, number] = [rngInt(rng, 1, 6), rngInt(rng, 1, 6)];
