@@ -76,6 +76,7 @@ import { createRealmInput3d } from './realmInput3d.ts';
 import { kindColors, meshLookOf } from './realmLooks.ts';
 import { RealmPlants3d } from './realmPlants3d.ts';
 import { Forage3d } from './forage3d.ts';
+import { createRealmFinds3d } from './realmFinds3d.ts';
 import { RealmToys3d } from './realmToys3d.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { createRealmTrees3d } from './realmTrees3d.ts';
@@ -243,6 +244,26 @@ export function setupRealm3d(h: Realm3dHooks) {
     popups: h.popups,
     avatar: () => walker?.feet ?? { x: 0, y: 0, z: 0 },
     bagChanged: h.bagChanged,
+  });
+  // LW3 DAILY WILD FINDS: today's glint / crate / nest on the land (DAILY_FINDS_ENABLED / ?life=1); a tap digs one up (realmFinds3d.ts).
+  const finds = createRealmFinds3d({
+    api,
+    parent: scene,
+    toast,
+    toScreen: (p) => cam.toScreen(p),
+    now: () => apiNow(),
+    follow: (path, arrived) => {
+      input.stopSteer();
+      walker?.follow(path, arrived);
+    },
+    faceTo: (x, z) => walker?.faceTo(x, z),
+    dug: (g) => {
+      h.block('broken', { id: 'dirt', progress: 1 });
+      gains(g);
+      drops.poke();
+      h.bagChanged();
+    },
+    active: () => active,
   });
   // G2-1 CHUNK CULLING: one view test a frame (frustum + fog distance + sun shadow sweep) for terrain, water, pieces, trees, plants, drops.
   const view = new RealmView();
@@ -503,6 +524,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     input.reset();
     trees.reset();
     lanterns.reset();
+    finds.clear();
     hud.show(false);
     await api.leaveRealm();
     fx?.hideCrack();
@@ -604,6 +626,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   async function act(kind: Kind, cell: RealmCell, face: Face | null, quiet: boolean, retry = true): Promise<RealmResult | null> {
     if (!grid || !walker || busy) return null;
     if (kind === 'punch' && !mayPunchNow()) return null; // 2.5 chill mode: never breaks or harvests
+    if (kind === 'punch' && finds.punch(cell, quiet)) return null; // LW3: the Action button / E on a find digs it up (a tap, no repeat)
     busy = true;
     let res: RealmResult;
     const g = grid;
@@ -931,7 +954,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     get bucketInHand(): boolean {
       return input.tool === BUCKET_TOOL;
     },
-    press: (at: Screen) => (active && (lanterns.press(at) || trees.press(at, input.pick(at)))) || input.press(at),
+    press: (at: Screen) => (active && (lanterns.press(at) || finds.press(at) || trees.press(at, input.pick(at)))) || input.press(at),
     move: (at: Screen) => input.move(at),
     release: (at: Screen, tap: boolean) => {
       trees.release();
@@ -971,6 +994,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       water?.cull(view.needs);
       pieces.cull(view.needs);
       life.update(t, feet, h.stage.night, view.needs, prefersReducedMotion());
+      finds.update(t, view.needs, prefersReducedMotion());
       water?.update(t);
       pondFish?.update(t);
       fx.update(dt, t);
@@ -1076,6 +1100,9 @@ export function setupRealm3d(h: Realm3dHooks) {
       pieces: () => pieces.stats(),
       /** LW1 MEADOW LIFE: flag, butterflies / dragonflies / fireflies picked near the avatar, instances drawn now, draw calls. */
       life: () => life.stats(),
+      /** LW3 DAILY WILD FINDS: flag, today's open finds, drawn, instances, draw calls, the spots; findTap = the press path on a find. */
+      finds: () => finds.stats(),
+      findTap: (x: number, y: number) => finds.press({ x, y }),
       toyLog: () => toyLog.slice(),
       /** REALM WATER 3D: water meshes / quads, the bucket, and one water use or cast at a cell (the same path a tap takes). */
       water: () => ({ ...(water?.stats() ?? { meshes: 0, quads: 0, buildMs: { last: 0, max: 0 } }), bucket: waterPlay.bucket }),
