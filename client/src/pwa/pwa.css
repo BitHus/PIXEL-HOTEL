@@ -1,0 +1,38 @@
+/* A1 PWA "New version" chip (pwa/pwaClient.ts): one Lantern Dark chip under the top bar, centred. Reload and Later are 44 px touch targets.
+   It only shows when a new build waits; the game keeps running its own version until Reload is tapped. Hidden during a crypt / mine run. */
+#ui .pwa-update {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--hud3d-top-h, 48px) + 8px + env(safe-area-inset-top));
+  transform: translateX(-50%);
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 2 * var(--edge));
+  padding: 4px 6px 4px 14px;
+  border-radius: 26px;
+  pointer-events: auto;
+  font-family: var(--font);
+  font-size: 15px;
+  white-space: nowrap;
+  color: var(--ui-text);
+}
+#ui .pwa-update[hidden] {
+  display: none;
+}
+#ui .pwa-update .btn {
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 14px;
+  font-family: var(--font);
+  font-size: 15px;
+}
+#ui .pwa-update .pwa-update-go {
+  color: var(--ui-accent);
+}
+body.in-crypt3d #ui .pwa-update,
+body.in-mine3d #ui .pwa-update {
+  display: none;
+}
