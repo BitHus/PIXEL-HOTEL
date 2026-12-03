@@ -43,6 +43,8 @@ export interface RealmState extends RealmTerrain {
   bucket?: number;
   /** WG12 (optional, no SAVE bump): landmarks found, id -> the time found (landmarks.ts; each once). Missing = none found. */
   landmarks?: Record<string, number>;
+  /** G6 WILD PATCHES (optional, no SAVE bump): forage spot id "x,z" -> the time it was last picked (forage.ts). Missing = every spot ripe. */
+  forage?: Record<string, number>;
 }
 
 /** WG1: a touched WILD tree (hits so far; felledAt = a stump until it regrows). */

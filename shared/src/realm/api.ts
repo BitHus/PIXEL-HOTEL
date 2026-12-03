@@ -11,6 +11,7 @@ import type { RealmTreeView } from './trees.ts';
 import type { RealmBody } from './walk.ts';
 import type { FishSession } from '../fishing.ts';
 import type { FishBait } from '../api.ts';
+import type { ForageSpot, ForageView } from './forage.ts';
 import type { PondStockView, StockedPond } from './pondStock.ts';
 import type { WaterBodyView } from './waterFish.ts';
 
@@ -53,6 +54,17 @@ export type RealmResult =
 export type RealmWaterResult =
   | { kind: 'filled'; cell: RealmCell; natural: boolean; bucket: number; changed: RealmChunkList }
   | { kind: 'poured'; cell: RealmCell; bucket: number; changed: RealmChunkList; body: WaterBodyView }
+  | { kind: 'walk'; path: RealmCell[] }
+  | { kind: 'refused'; problem: RealmProblem };
+
+/**
+ * G6 WILD PATCHES: the answer to picking a forage spot. 'picked' = the patch went into the bag (`gains` for the popup, `name` / `item` /
+ * `qty` for the toast); 'wait' = the spot has not regrown (leftMs); 'walk' = out of reach, walk this path then ask again; 'refused':
+ * outside (not in the realm), no_patch (no spot there), reach (no stand cell), empty (the bag refused it).
+ */
+export type RealmForageResult =
+  | { kind: 'picked'; spot: ForageSpot; name: string; item: string; qty: number; gains: GainList }
+  | { kind: 'wait'; spot: ForageSpot; leftMs: number }
   | { kind: 'walk'; path: RealmCell[] }
   | { kind: 'refused'; problem: RealmProblem };
 
@@ -129,6 +141,10 @@ export interface RealmGameAPI {
   getStockedPonds(): Promise<StockedPond[]>;
   /** WG8: releases one bag fish into the pond in cast reach (ledger 'stock'; refused: not_fish, wrong_water, pond_full, already_stocked, empty, too_small, no_water). */
   realmStock(fish: string): Promise<RealmStockResult>;
+  /** G6: every forage spot of this island with its patch now (empty outside the realm and on gen 1 lands). */
+  getRealmForage(): Promise<ForageView[]>;
+  /** G6: picks the forage patch at `cell` (its ground block or the cell above); out of reach walks closer. Items only, never gems or gold. */
+  realmForage(cell: RealmCell): Promise<RealmForageResult>;
   /** WG8: takes one fish back out (of the pond in reach, or adrift fish of a drained one when `adrift`); it returns to the bag. */
   realmUnstock(fish: string, adrift?: boolean): Promise<RealmStockResult>;
   /** Moves the realm's drops on by dtMs (pickups into the bag, life ends banked). */

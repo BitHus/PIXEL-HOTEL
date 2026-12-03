@@ -1,0 +1,14 @@
+{
+  "note": "G6 WILD PATCHES: three patch kinds (existing crops only: dish and brew inputs). Each spot has a slot 0..2; the season shifts which kind a slot grows: kind = kinds[(slot + seasonShift) % 3].",
+  "kinds": [
+    { "id": "herb", "name": "Wild herbs", "item": "leek", "qty": 2 },
+    { "id": "berry", "name": "Wild berries", "item": "berry", "qty": 1 },
+    { "id": "mushroom", "name": "Wild mushrooms", "item": "brown_cap", "qty": 1 }
+  ],
+  "seasons": [
+    { "id": "winter", "months": [12, 1, 2], "shift": 2 },
+    { "id": "spring", "months": [3, 4, 5], "shift": 0 },
+    { "id": "summer", "months": [6, 7, 8], "shift": 1 },
+    { "id": "autumn", "months": [9, 10, 11], "shift": 2 }
+  ]
+}

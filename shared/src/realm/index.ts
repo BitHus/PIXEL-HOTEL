@@ -33,4 +33,6 @@ export * from './pondStock.ts';
 export * from './toys.ts';
 // WG12 = first landmarks (fixed list, found once each, xp + one decor piece).
 export * from './landmarks.ts';
+// G6 = wild forage patches (seeded spots, real-time regrow, existing crops only).
+export * from './forage.ts';
 export * from './api.ts';

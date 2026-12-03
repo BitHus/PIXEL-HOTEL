@@ -1,7 +1,8 @@
 // The realm's balance gate (B1 S2): the whole start land dug out pays at most about one hour of mixed play in gems.
 import { describe, expect, it } from 'vitest';
 import { mixedGemsPerHour, seedRatio } from './balance.ts';
-import { landmarkOneOffs, realmStartYield, worldStartYield } from './balanceRealm.ts';
+import { FORAGE_REGROW_MS, FORAGE_SPOTS_MAX } from './config/realmForage.ts';
+import { forageValuePerHour, landmarkOneOffs, realmStartYield, worldStartYield } from './balanceRealm.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { decodeRealm } from './realm/codec.ts';
 import { world2 } from './realm/gen2/world.ts';
@@ -68,5 +69,14 @@ describe('WG12 landmarks are one-offs, never a faucet', () => {
       expect(Object.keys(cur.realm.landmarks ?? {}).length).toBe(realmLandmarks(2, seed).length);
       for (const l of realmLandmarks(2, seed)) expect(discoverLandmarks(cur, g, { x: l.plot.x0, z: l.plot.z0 }, 2).found).toEqual([]);
     }
+  });
+});
+
+describe('G6 wild patches stay a calm side loop', () => {
+  it('picking every spot as it regrows is worth under half of a mixed hour, and pays no gems or gold', () => {
+    const v = forageValuePerHour(FORAGE_SPOTS_MAX, FORAGE_REGROW_MS);
+    expect(v.gems).toBe(0);
+    expect(v.gold).toBe(0);
+    expect(v.itemValue).toBeLessThanOrEqual(mixedGemsPerHour('new') / 2);
   });
 });
