@@ -43,6 +43,8 @@ export interface RealmState extends RealmTerrain {
   bucket?: number;
   /** WG12 (optional, no SAVE bump): landmarks found, id -> the time found (landmarks.ts; each once). Missing = none found. */
   landmarks?: Record<string, number>;
+  /** DC15 (optional, no SAVE bump): the LANTERN HUNT glimmers found, by index 0..4 (lanternHunt.ts; cosmetic). Missing = none. */
+  lanternHunt?: number[];
 }
 
 /** WG1: a touched WILD tree (hits so far; felledAt = a stump until it regrows). */

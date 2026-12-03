@@ -79,6 +79,8 @@ export interface RealmDropsView {
   banked: RoomDrop[];
   /** WG12: landmarks found on this step (once each; landmarks.ts discoverLandmarks). Missing = none. */
   landmarks?: { id: string; name: string; line: string; gift: string | null }[];
+  /** DC15: the lantern hunt (gen 2 islands only): every glimmer spot with its found flag, and the indexes found on this step. Cosmetic. */
+  lanterns?: { total: number; found: number; newly: number[]; line: string | null; spots: { i: number; x: number; y: number; z: number; found: boolean }[] };
 }
 
 export interface RealmGameAPI {
