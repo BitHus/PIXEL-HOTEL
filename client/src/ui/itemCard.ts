@@ -1,6 +1,6 @@
 // ITEM CARD (IT 7, docs/RESEARCH-ITEMS.md): a compact card for any item: icon, name in rarity style, rank, a one-line description and
 // the three sections Made from / Used in / Found in (ui/itemLinks.ts, at most CARD_MAX_LINES each then "+N more"). Read only.
-import { GEAR_PIECES, RANK_NAMES, getFurnitureType, goldPieceValue, isMaterialId, type GearId, type MaterialId } from '@pixel-hotel/shared';
+import { GEAR_PIECES, firstFoundText, lineageText, spliceLineage, RANK_NAMES, getFurnitureType, goldPieceValue, isMaterialId, type GearId, type MaterialId } from '@pixel-hotel/shared';
 import './itemCard.css';
 import { el, textButton } from './dom.ts';
 import { furnitureIconUrl, gearIconUrl, materialIconUrl } from './itemIcon.ts';
@@ -56,6 +56,12 @@ export function setItemCardExtra(f: typeof extra): void {
   extra = f;
 }
 
+/** SPLICE LINEAGE (GP3-11): the player's splice data for the card ({ found: Player.splicesFound, seen: Player.seen }), set by the game; null = none. */
+let lineageData: (() => { found: readonly string[]; seen: Record<string, { count: number; firstSeenAt: number }> } | null) | null = null;
+export function setItemCardLineage(f: typeof lineageData): void {
+  lineageData = f;
+}
+
 /** The card element for an item (no shade). */
 export function buildItemCard(id: string, close: () => void): HTMLElement {
   const f = itemFacts(id);
@@ -80,8 +86,14 @@ export function buildItemCard(id: string, close: () => void): HTMLElement {
   head.append(who);
 
   const body = el('div', 'ic-body');
+  const pd = lineageData?.();
+  const lin = spliceLineage(id, pd?.found ?? [], pd?.seen ?? {});
+  const linText = lin ? lineageText(lin, (x) => itemFacts(x).name) : null;
+  const firstText = lin ? firstFoundText(lin) : null;
   body.append(
     el('p', 'ic-line', f.line),
+    ...(linText ? [el('p', 'ic-line ic-lineage', linText)] : []),
+    ...(firstText ? [el('p', 'ic-line ic-first', firstText)] : []),
     ...(tradeNote(id) ? [el('p', 'ic-line ic-bound', tradeNote(id)!)] : []),
     section('Made from', links.madeFrom, 'Not made: you find it.'),
     section('Used in', links.usedIn, 'Not used in anything yet.'),

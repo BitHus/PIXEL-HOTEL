@@ -77,6 +77,7 @@ export * from './farmLayout.ts';
 export * from './seeds.ts';
 export * from './treeData.ts';
 export * from './splice.ts';
+export * from './spliceLineage.ts';
 export * from './spliceAsk.ts';
 export * from './farm.ts';
 export * from './cooking.ts';

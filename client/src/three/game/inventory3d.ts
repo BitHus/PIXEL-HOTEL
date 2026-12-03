@@ -9,7 +9,7 @@ import {
 import { browserStorage } from '../../api/saveStorage.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
 import { askDrop } from '../../ui/dropDialog.ts';
-import { openItemCard } from '../../ui/itemCard.ts';
+import { openItemCard, setItemCardLineage } from '../../ui/itemCard.ts';
 import { attachItemTip, TIP_ATTR, tipItem } from '../../ui/itemTip.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { createHotbar } from '../../ui/hotbar.ts';
@@ -182,7 +182,12 @@ export async function setupInventory3d(h: Inventory3dHooks) {
         return refresh();
       });
     },
-    card: (id) => openItemCard(h.ui, id),
+    card: (id) =>
+      void api.getPlayer().then((p) => {
+        // GP3-11: the splice lineage + "First found" lines read the player's finds.
+        setItemCardLineage(() => ({ found: p.splicesFound, seen: p.seen }));
+        openItemCard(h.ui, id);
+      }),
     drop: (id) => void dropFromBag(id),
     canDrop: (id) => isMaterialId(id) && getMaterialType(id).noDrop !== true && roomDropsHere(h.room().kind),
     usable: (typeId) => countInInventory(inv.furniture, typeId) > 0 && fitsRoomKind(getFurnitureType(typeId), h.room()),
