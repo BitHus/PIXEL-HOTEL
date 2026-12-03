@@ -36,6 +36,13 @@ export const STOVE_BATCH_MAX = 4;
  * while the game is closed. The first harvest of a starter seed (common) is within about 2 minutes.
  */
 export const SEED_GROW_MS = { common: 2 * 60_000, rare: 20 * 60_000, ultra_rare: 3 * 3_600_000, legendary: 12 * 3_600_000 } as const;
+/**
+ * GP3-7 COMPANION ROWS (shared/src/farmCompanions.ts, data shared/data/companions.json): a crop planted beside (4 neighbours) its fixed partner
+ * grows faster: its time LEFT is multiplied by this, ONCE per plant (Plant.companion). No penalty for a bad layout.
+ */
+export const COMPANION_GROW_MULT = 0.8;
+/** The gate (balanceFaucets companionGain): a companion field earns at most this x the value per cell-hour of a plain field (1 / COMPANION_GROW_MULT). */
+export const COMPANION_VALUE_GAIN_MAX = 1.25;
 /** A harvest gives this many blocks or crops (min to max, both included), by rank. */
 export const SEED_YIELD = {
   common: { min: 2, max: 4 },

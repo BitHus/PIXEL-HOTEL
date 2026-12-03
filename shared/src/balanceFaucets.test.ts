@@ -20,6 +20,7 @@ import {
   songWorstShare,
   clawPileValue,
   clawTriesPerDayMax,
+  companionGains,
   commissionDayShare,
   cryptRound2Mixed,
   cryptRound2Share,
@@ -40,6 +41,9 @@ import {
   WORST_HOUR_MULT,
 } from './balanceFaucets.ts';
 import { CLAW_PRIZES } from './claw.ts';
+import { COMPANION_PAIRS, companionsOf } from './farmCompanions.ts';
+import { CROP_TYPES } from './materials.ts';
+import { COMPANION_GROW_MULT, COMPANION_VALUE_GAIN_MAX } from './config.ts';
 import { BALANCE_TARGETS, CLAW_TOKEN_CAP, DUNGEON_ROUND, GEM_STACK_MAX_PIECES, GOLD_PRICE_GEMS, HOUSE_BONUS_BEST, REALM_TERRAIN_GEMS, REGULAR_FAV_GEMS, RENOWN_BASE, SONG_TIP } from './config.ts';
 import { getFurnitureType } from './furniture.ts';
 import { gemStacks } from './gemStacks.ts';
@@ -296,5 +300,22 @@ describe('SH1 + SH4 dyes and stained glass: no faucet, no loop', () => {
       expect(packBlocks.has(b.id), b.id).toBe(false);
       expect(blockDrops(b, () => 0).gems, b.id).toBe(0);
     }
+  });
+});
+
+describe('GP3-7 companion rows: a bounded speed-up, no loop', () => {
+  it('the best layout (alternating partners, replanted at once) earns at most COMPANION_VALUE_GAIN_MAX x the value per cell-hour, and does gain', () => {
+    expect(COMPANION_VALUE_GAIN_MAX).toBeCloseTo(1 / COMPANION_GROW_MULT, 9);
+    for (const g of companionGains()) {
+      for (const gain of [g.gainA, g.gainB]) {
+        expect(gain, `${g.a}+${g.b}`).toBeLessThanOrEqual(COMPANION_VALUE_GAIN_MAX + 1e-9);
+        expect(gain, `${g.a}+${g.b}`).toBeGreaterThan(1);
+      }
+    }
+  });
+
+  it('only food crops have partners: block seeds (the basic multipliers) are never sped up', () => {
+    for (const p of COMPANION_PAIRS) for (const s of [p.a, p.b]) expect(CROP_TYPES.some((c) => c.seed === s), s).toBe(true);
+    for (const b of BLOCK_TYPES) if (b.seedId) expect(companionsOf(b.seedId), b.id).toEqual([]);
   });
 });

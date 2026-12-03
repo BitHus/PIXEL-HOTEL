@@ -38,6 +38,8 @@ export interface Plant {
   readyAt: number;
   /** Step BG7: the second seed spliced into this cell. The cell then grows the new seed of the pair (splice.ts). */
   with?: SeedId;
+  /** GP3-7: the companion boost was applied (once per plant; farmCompanions.ts). Optional: old saves read as not boosted, no save bump. */
+  companion?: true;
 }
 
 export interface Room {
