@@ -55,7 +55,7 @@ const free = (): GuideV2State => upTo(1);
 
 describe('guide v2 data', () => {
   it('shows only what the 3D game can do today; the rest keeps its data', () => {
-    expect(SHOWN).toEqual(['walk', 'plant_dirt', 'stone_seed', 'splice_first', 'pour', 'brew', 'cook', 'prices', 'fishing', 'spend_gems', 'decorate', 'cellar', 'mine_shaft', 'crypt']);
+    expect(SHOWN).toEqual(['walk', 'plant_dirt', 'stone_seed', 'splice_first', 'pour', 'brew', 'cook', 'prices', 'fishing', 'spend_gems', 'decorate', 'cellar', 'mine_shaft', 'crypt', 'quests', 'board', 'craving']);
     expect(GUIDE_V2_STEPS.find((s) => s.id === 'build_tavern')).toMatchObject({ available: false, event: 'tavern_built' });
   });
   it('the realm seed steps (plant, stone seed, splice) are live and wait for the first pour and the first dish; punch, pickup, first seed stay hidden', () => {
@@ -77,8 +77,8 @@ describe('guide v2 data', () => {
     ok[1].needs = ['nope'];
     expect(validateGuideV2(ok).length).toBeGreaterThan(0);
   });
-  it('is the 26-step path, valid', () => {
-    expect(GUIDE_V2_STEPS).toHaveLength(26);
+  it('is the 29-step path, valid', () => {
+    expect(GUIDE_V2_STEPS).toHaveLength(29);
     expect(validateGuideV2(GUIDE_V2_STEPS)).toEqual([]);
   });
   it('forces steps 1 to 4 only, all skippable; text is short; percent rises to 100', () => {
@@ -87,9 +87,34 @@ describe('guide v2 data', () => {
     expect(GUIDE_V2_STEPS.at(-1)?.percent).toBe(100);
     expect(GUIDE_V2_STEPS[0]?.percent).toBe(2);
   });
+  it('FA6: the guide ends at the daily loops: quests, board, craving come last, in order', () => {
+    const tail = GUIDE_V2_IDS.slice(-4);
+    expect(tail).toEqual(['quests', 'board', 'craving', 'land']);
+    expect(SHOWN.slice(-3)).toEqual(['quests', 'board', 'craving']);
+    const base = upTo(SHOWN.length - 3);
+    expect(guideV2Percent(base)).toBeLessThan(100);
+    // order: the board waits for quests, the craving for the board (and the price step)
+    expect(tick(base, 'board_opened')).toEqual(base);
+    expect(tick(base, 'craving_seen')).toEqual(base);
+    const q = tick(base, 'quests_opened');
+    expect(q.done).toContain('quests');
+    expect(tick(q, 'craving_seen')).toEqual(q);
+    const b = tick(q, 'board_opened');
+    expect(guideV2Percent(b)).toBeLessThan(100);
+    const end = tick(b, 'craving_seen');
+    expect(guideV2Percent(end)).toBe(100);
+    expect(end.active).toBe(false);
+  });
+  it('FA6: a skipped start and a skipped need still cap at 100 through the new tail', () => {
+    let s = skipForced(GUIDE_V2_NEW);
+    s = evAll(SHOWN.filter((id) => !GUIDE_V2_STEPS.find((x) => x.id === id)!.force), s);
+    expect(guideV2Percent(s)).toBe(100);
+    expect(s.active).toBe(false);
+    expect(s.done).toEqual(expect.arrayContaining(['quests', 'board', 'craving']));
+  });
   it('the first 7 steps pay no gift (the traveller and step 8 do) and events are unique per step', () => {
     expect(GUIDE_V2_STEPS.slice(0, 7).every((s) => s.gift === null)).toBe(true);
-    expect(new Set(GUIDE_V2_STEPS.map((s) => s.event)).size).toBe(26);
+    expect(new Set(GUIDE_V2_STEPS.map((s) => s.event)).size).toBe(29);
   });
   it('the validator catches broken data', () => {
     const ok = JSON.parse(JSON.stringify(GUIDE_V2_STEPS));
@@ -103,7 +128,7 @@ describe('guide v2 data', () => {
     expect(bad((a) => (a[0].skippable = false)).length).toBeGreaterThan(0);
     expect(bad((a) => (a[2].id = a[1].id)).length).toBeGreaterThan(0);
     expect(bad((a) => (a[3].percent = 1)).length).toBeGreaterThan(0);
-    expect(bad((a) => (a[25].percent = 99)).length).toBeGreaterThan(0);
+    expect(bad((a) => (a[28].percent = 99)).length).toBeGreaterThan(0);
     expect(bad((a) => (a[6].needs = ['nope'])).length).toBeGreaterThan(0);
     expect(bad((a) => (a[6].target = { kind: 'moon' })).length).toBeGreaterThan(0);
     expect(bad((a) => (a[6].target = { kind: 'block' })).length).toBeGreaterThan(0);

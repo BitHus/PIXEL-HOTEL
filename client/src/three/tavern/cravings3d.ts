@@ -1,6 +1,7 @@
 // K1 slice 6 WEEKLY CRAVINGS (3D): the chalkboard card on the bar's Menu tab (this week and the next two: one drink and one dish each;
 // three rows on a phone, three columns on PC; no countdown) and a star on craved menu rows and order chips. Display only: the weeks come
 // from GameAPI.getCravings, the craved ids of now from TavernView.craved, the pay from GuestOrder.craved (shared/src/cravings.ts).
+import { guideEvent } from '../game/guideEvents3d.ts';
 import { foundPairings, isCraved, marketNote, PAIRINGS, type GameAPI, type WeekCravings } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { cravingHow, cravingLine, pairingsLine, weekLabel } from './commissionText.ts';
@@ -70,6 +71,7 @@ export function setupCravings3d(h: { api: GameAPI; store: TavernStore }) {
         el('div', 'catalog-sub craving-pairs'));
     }
     refreshPairs(card);
+    guideEvent('craving_seen');
     const craved = h.store.view.craved ?? [];
     for (const row of panel.querySelectorAll<HTMLElement>('.menu-row[data-item]')) {
       const want = isCraved(row.dataset.item!, craved);
