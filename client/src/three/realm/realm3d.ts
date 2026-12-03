@@ -788,6 +788,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         break;
       }
       case 'cracked': {
+        arrival.punched(); // I2a: the first punch ends the punch glow
         playToy(toy, note, cell);
         // O20: the strike (tool or fist) starts now; the sound, crack and chips land on its impact.
         const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kit), reduced: prefersReducedMotion() });

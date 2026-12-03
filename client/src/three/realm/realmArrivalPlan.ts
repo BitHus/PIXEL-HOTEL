@@ -256,3 +256,35 @@ export function readArrival(text: string | null): ArrivalMemory {
 export function writeArrival(m: ArrivalMemory): string {
   return JSON.stringify({ seen: m.seen, day: m.day });
 }
+
+/** I2a: the punchable edge search reaches this many columns round the doorstep (Chebyshev). */
+export const PUNCH_EDGE_R = 12;
+/** The block kinds the first-visit glow may mark (dirt first: it gives the dirt seed; stone gives the stone seed). */
+export const PUNCH_EDGE_KINDS: readonly string[] = ['dirt', 'stone'];
+
+/**
+ * I2a FIRST LAND VISIT: the cell of a punchable DIRT (else stone) block whose SIDE shows, the nearest to the doorstep within PUNCH_EDGE_R columns:
+ * a block in a column's top three levels, of a PUNCH_EDGE_KINDS kind, with air beside it at its own level (a step, a bank, a pit wall), because the grass top
+ * hides plain dirt. Dirt wins over stone whatever the distance. `kindAt(x, y, z)` = the block kind ('' = air / none). Ties go by x then z (pure, no rng).
+ */
+export function punchEdge(door: Pt3, kindAt: (x: number, y: number, z: number) => string, groundAt: (x: number, z: number) => number): Pt3 | null {
+  let best: { at: Pt3; rank: number; d: number } | null = null;
+  for (let dz = -PUNCH_EDGE_R; dz <= PUNCH_EDGE_R; dz++)
+    for (let dx = -PUNCH_EDGE_R; dx <= PUNCH_EDGE_R; dx++) {
+      if (Math.max(Math.abs(dx), Math.abs(dz)) < 2) continue; // not the doorstep itself
+      const x = door.x + dx;
+      const z = door.z + dz;
+      const top = groundAt(x, z) - 1;
+      if (top < 1) continue;
+      for (let y = top; y >= top - 2 && y >= 1; y--) {
+        const rank = PUNCH_EDGE_KINDS.indexOf(kindAt(x, y, z));
+        if (rank < 0) continue;
+        const open = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([ox, oz]) => kindAt(x + ox!, y, z + oz!) === '' && groundAt(x + ox!, z + oz!) - 1 < y + 1);
+        if (!open) continue;
+        const d = dx * dx + dz * dz;
+        if (!best || rank < best.rank || (rank === best.rank && d < best.d)) best = { at: { x, y, z }, rank, d };
+        break;
+      }
+    }
+  return best ? best.at : null;
+}

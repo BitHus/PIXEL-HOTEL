@@ -1,7 +1,7 @@
 // LW5 ARRIVAL plan: the glide, the still shot, the signpost arms and spot, the first-day guide glint, the birds, the device memory.
 import { describe, expect, it } from 'vitest';
 import { dailyFinds, decodeRealm, getCell, newRealm, R_AIR, realmLandmarks } from '@pixel-hotel/shared';
-import { ARRIVAL, ARRIVAL_RIDGE_Y, arrivalSpot, birdPerches, birdPose, glideFrom, glidePose, guideGlint, readArrival, signArms, signSpot, writeArrival } from './realmArrivalPlan.ts';
+import { ARRIVAL, ARRIVAL_RIDGE_Y, arrivalSpot, birdPerches, birdPose, glideFrom, glidePose, guideGlint, punchEdge, readArrival, signArms, signSpot, writeArrival } from './realmArrivalPlan.ts';
 import { frontPlan, groundY } from './tavernFrontPlan.ts';
 
 const SEEDS = [1, 7, 42, 4242, 90001];
@@ -172,5 +172,28 @@ describe('F7a arrival spot', () => {
   it('plays at the arrival cell without a front (Worlds mode, ?life=1 alone): no roof, no birds', () => {
     expect(arrivalSpot(null, { x: 5, y: 7, z: 9 })).toEqual({ doorstep: { x: 5, y: 7, z: 9 }, side: 'south', roof: null });
     expect(arrivalSpot(null, null)).toBeNull();
+  });
+});
+
+describe('I2a punchEdge', () => {
+  // Flat grass, ground 5 (top block y 4); one dirt block at (14, 4, 10) beside a lower column (13, 10).
+  const flat = (x: number, y: number, z: number): string => (y > 4 ? '' : y === 4 ? (x === 14 && z === 10 ? 'dirt' : 'grass') : 'stone');
+  const door = { x: 10, y: 5, z: 10 };
+  const ground = (x: number, z: number): number => (x === 13 && z === 10 ? 4 : 5);
+  it('finds the dirt block whose side shows', () => {
+    const k = (x: number, y: number, z: number): string => (x === 13 && z === 10 && y === 4 ? '' : flat(x, y, z));
+    expect(punchEdge(door, k, ground)).toEqual({ x: 14, y: 4, z: 10 });
+  });
+  it('is null when nothing dirt or stone shows', () => {
+    expect(punchEdge(door, (_x, y) => (y > 4 ? '' : 'grass'), () => 5)).toBeNull();
+  });
+  it('prefers dirt over a nearer stone', () => {
+    const k = (x: number, y: number, z: number): string => {
+      if (y === 4 && z === 10 && (x === 13 || x === 11)) return '';
+      if (y === 4 && z === 10 && x === 12) return 'stone';
+      return flat(x, y, z);
+    };
+    const g = (x: number, z: number): number => (z === 10 && (x === 13 || x === 11) ? 4 : 5);
+    expect(punchEdge(door, k, g)).toEqual({ x: 14, y: 4, z: 10 });
   });
 });

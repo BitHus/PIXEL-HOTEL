@@ -7,16 +7,18 @@
 // glint are ONE InstancedMesh of unit boxes (1 draw call, no shadow pass, <= 25 instances = 300 tris). Pure part: realmArrivalPlan.ts.
 // Behind lifeFlags().life (REALM_LIFE_ENABLED / ?life=1). Draw + camera only; no rule, no save (device memory in localStorage).
 import * as THREE from 'three';
-import { getCell, type PaletteName, R_AIR, type RealmGrid, realmLandmarks, utcDay } from '@pixel-hotel/shared';
+import { getCell, kindOf, type PaletteName, R_AIR, type RealmGrid, realmLandmarks, utcDay } from '@pixel-hotel/shared';
 import { lifeFlags } from '../../api/lifeFlags.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { Screen } from '../core/input.ts';
 import { hex } from '../kit.ts';
-import { ARRIVAL, ARRIVAL_SEEN_KEY, type ArrivalMemory, type ArrivalSpot, type BirdPose, birdPerches, birdPose, type GlidePose, glideFrom, glidePose, guideGlint, type Pt3, readArrival, type SignArm, signArms, signSpot, writeArrival } from './realmArrivalPlan.ts';
+import { ARRIVAL, ARRIVAL_SEEN_KEY, type ArrivalMemory, type ArrivalSpot, type BirdPose, birdPerches, birdPose, type GlidePose, glideFrom, glidePose, guideGlint, type Pt3, punchEdge, readArrival, type SignArm, signArms, signSpot, writeArrival } from './realmArrivalPlan.ts';
 import { groundY } from './tavernFrontPlan.ts';
 
 /** Instances: signpost (post, cap, 3 arms, 3 tips) + birds x 3 parts + the glint's 2 bars. */
 const CAP = 8 + ARRIVAL.birds * 3 + 2;
+/** I2a: device memory: the first punch happened, the punch glow is over for good. */
+const PUNCH_GLOW_KEY = 'pb_realm_punchglow';
 const DONE_LINE = 'Your land! The signpost by the door points the way.';
 
 export interface RealmArrivalHooks {
@@ -79,6 +81,16 @@ export function createRealmArrival3d(h: RealmArrivalHooks) {
   let birds: { lift: number | null; still: boolean } | null = null;
   let glint: { at: Pt3; findId: string } | null = null;
   let glintShown = false;
+  // I2a: the punch target glow on a punchable dirt edge (one translucent box + edges, pulsing), until the first punch on this device.
+  const edgeGeo = new THREE.BoxGeometry(1.06, 1.06, 1.06);
+  const edgeFill = new THREE.MeshBasicMaterial({ color: 0xfeae34, transparent: true, opacity: 0.28, depthWrite: false, depthTest: false });
+  const edgeMark = new THREE.Group();
+  edgeMark.add(new THREE.Mesh(edgeGeo, edgeFill), new THREE.LineSegments(new THREE.EdgesGeometry(edgeGeo), new THREE.LineBasicMaterial({ color: 0xfff6e0, transparent: true, opacity: 0.95, depthTest: false })));
+  edgeMark.traverse((o) => (o.renderOrder = 20));
+  edgeMark.visible = false;
+  group.add(edgeMark);
+  let punchDone = mem?.getItem(PUNCH_GLOW_KEY) === '1';
+  let edge: Pt3 | null = null;
   const box = new THREE.Box3();
   const m4 = new THREE.Matrix4();
   const wingM = new THREE.Matrix4();
@@ -187,10 +199,13 @@ export function createRealmArrival3d(h: RealmArrivalHooks) {
       shot = null;
       birds = null;
       glint = null;
+      edge = null;
+      edgeMark.visible = false;
       perches = [];
       card.hidden = true;
       if (!on || !spot) return;
       door = { ...spot.doorstep };
+      if (!punchDone) edge = punchEdge(door, (x, y, z) => { const k = kindOf(g, x, y, z); return k === 'air' ? '' : k; }, (x, z) => groundY(g, x, z));
       awayZ = spot.side === 'south' ? 1 : -1;
       const marks = realmLandmarks(g.gen, g.seed);
       const at = signSpot(door, awayZ, (x, z) => groundY(g, x, z), (x, y, z) => getCell(g, x, y, z) === R_AIR);
@@ -257,6 +272,12 @@ export function createRealmArrival3d(h: RealmArrivalHooks) {
         });
         if (!any) birds = null; // all flown: they do not come back this visit
       }
+      // I2a: the punch target glow (not while the arrival shot runs; reduced motion = steady).
+      edgeMark.visible = !!edge && !shot && !punchDone && (!needs || needs(box.set(v.set(edge.x, edge.y, edge.z), v.clone().addScalar(1)), false));
+      if (edge && edgeMark.visible) {
+        edgeMark.position.set(edge.x + 0.5, edge.y + 0.5, edge.z + 0.5);
+        edgeFill.opacity = still ? 0.3 : 0.2 + 0.14 * (0.5 + 0.5 * Math.sin(t * 5));
+      }
       mesh.count = n;
       mesh.visible = n > 0;
       mesh.instanceMatrix.needsUpdate = true;
@@ -281,8 +302,22 @@ export function createRealmArrival3d(h: RealmArrivalHooks) {
         }
       } else card.hidden = true;
     },
+    /** I2a: the player punched a block: the punch glow is over on this device. */
+    punched(): void {
+      if (punchDone) return;
+      punchDone = true;
+      edge = null;
+      edgeMark.visible = false;
+      try {
+        mem?.setItem(PUNCH_GLOW_KEY, '1');
+      } catch {
+        /* private mode: it may glow once more next time, no harm */
+      }
+    },
     /** Leaving the land. */
     clear(): void {
+      edge = null;
+      edgeMark.visible = false;
       shot = null;
       birds = null;
       sign = null;
@@ -294,11 +329,17 @@ export function createRealmArrival3d(h: RealmArrivalHooks) {
       mesh.visible = false;
     },
     /** e2e / perf: flag, shot running, birds left, the sign's arms, the glint, instances, draw calls. */
-    stats(): { on: boolean; seen: boolean; gliding: boolean; birds: boolean; arms: string[]; sign: Pt3 | null; glint: { at: Pt3; findId: string } | null; parts: number; calls: number } {
-      return { on, seen: memory.seen, gliding: shot !== null, birds: birds !== null, arms: sign?.arms.map((a) => a.text) ?? [], sign: sign?.at ?? null, glint, parts: mesh.count, calls: mesh.visible ? 1 : 0 };
+    stats(): { on: boolean; seen: boolean; gliding: boolean; birds: boolean; arms: string[]; sign: Pt3 | null; glint: { at: Pt3; findId: string } | null; edge: Pt3 | null; parts: number; calls: number } {
+      return { on, seen: memory.seen, gliding: shot !== null, birds: birds !== null, arms: sign?.arms.map((a) => a.text) ?? [], sign: sign?.at ?? null, glint, edge, parts: mesh.count, calls: mesh.visible ? 1 : 0 };
     },
     /** e2e: forget this device's arrival (the next enter glides again). */
     forget(): void {
+      punchDone = false;
+      try {
+        mem?.setItem(PUNCH_GLOW_KEY, '0');
+      } catch {
+        /* ignore */
+      }
       memory = { seen: false, day: -1 };
       try {
         mem?.setItem(ARRIVAL_SEEN_KEY, writeArrival(memory));
