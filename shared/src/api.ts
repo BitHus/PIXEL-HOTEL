@@ -330,7 +330,7 @@ export type BlockResult =
   | { kind: 'cracked'; room: Room; c: number; r: number; hits: number; hardness: number; gains: GainList; swept?: { c: number; r: number }[] }
   | { kind: 'broken'; room: Room; c: number; r: number; gains: GainList; swept?: { c: number; r: number }[] }
   /** A seed went into a soil cell (step BG6). */
-  | { kind: 'planted'; room: Room; c: number; r: number; gains: GainList }
+  | { kind: 'planted'; room: Room; c: number; r: number; gains: GainList; /** GP3-5 wide hoe: the extra cells of the row. */ extra?: { c: number; r: number }[] }
   /** A grown plant was punched and harvested: `gains` has what grew, the seed back and gems. */
   | { kind: 'harvested'; room: Room; c: number; r: number; gains: GainList; /** Step BG7: a clothing piece this harvest unlocked (id). */ clothing?: string; /** Step BG7: a splice recipe found by this harvest (pair key). */ recipe?: string }
   /** A second seed went into a planted cell (step BG7): it now grows the pair's new seed. */
@@ -560,8 +560,8 @@ export interface GameAPI extends RealmGameAPI {
   // ---------- Step 9b: the farm and cooking ----------
   /** Counts for the Map card (ripe, growing, free soil). */
   getFarm(): Promise<FarmView>;
-  /** Plants one seed from the bag in a soil cell within BLOCK_REACH ('walk' when farther; 'refused' says why: no_soil, taken...). */
-  plantSeed(c: number, r: number, seed: SeedId): Promise<BlockResult>;
+  /** (GP3-5: with the wide hoe and `sweep` on = the default it plants a row of 3, one seed each; a bare farm cell of the row is tilled free.) Plants one seed from the bag in a soil cell within BLOCK_REACH ('walk' when farther; 'refused' says why: no_soil, taken...). */
+  plantSeed(c: number, r: number, seed: SeedId, sweep?: boolean): Promise<BlockResult>;
   /** One punch at the plant in a cell (cooldown BLOCK_HIT_COOLDOWN_MS): a grown plant is harvested, an unripe one answers 'unripe' and is left alone. */
   hitPlant(c: number, r: number): Promise<BlockResult>;
   /**

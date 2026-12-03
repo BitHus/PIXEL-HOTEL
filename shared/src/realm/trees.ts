@@ -30,6 +30,7 @@ import {
 } from '../config/realmTrees.ts';
 import type { GameState } from '../gameState.ts';
 import { ownedAxe } from '../gear.ts';
+import { treeHitsNeeded } from '../sweep.ts';
 import { applyChange } from '../ledger.ts';
 import { blockReachOf, bonusesOf, chopCooldownOf, growMsScaled, treeRegrowMsOf } from '../skillRules.ts';
 import { getTreeKind, isTreeKindId, saplingOf, TREE_DATA, treeKindOfSapling, type TreeKind } from '../treeData.ts';
@@ -44,7 +45,8 @@ import { protectedPlot, tavernPlot } from './plots.ts';
 import { inRealmReach } from './reach.ts';
 import { parseRealmKey, realmKey, type PlantedTreeRecord, type RealmState, type RealmTreeRecord, type WildTreeRecord } from './state.ts';
 import { feetCell } from './target.ts';
-import { groundAt, hash2, surfacePoolOf } from './terrain.ts';
+import { baseCell, groundAt, hash2, surfacePoolOf } from './terrain.ts';
+import { world2 } from './gen2/world.ts';
 import type { RealmBody } from './walk.ts';
 
 /** A wild tree as the seed places it: its host block (the grass top) and its kind. */
@@ -153,6 +155,9 @@ export function wildTreesOf(land: TreeLand): WildTree[] {
     const lone0 = out.length;
     for (let i = 0; i < REALM_LONE_TREES * 4 && out.length - lone0 < REALM_LONE_TREES; i++)
       add(Math.floor(h(99, i, 9) * REALM_MAX), Math.floor(h(99, i, 10) * REALM_MAX), pickKind(h(99, i, 11)));
+  } else if (land.gen === 2) {
+    // GEN 2 brings its own list: the island's tree SPOTS (groves by region, homestead framing trees, lone trees; gen2/world.ts).
+    for (const t of world2(land.seed).trees) out.push({ x: t.x, y: t.y, z: t.z, kind: t.kind });
   }
   if (wildCache.size > 64) {
     wildCache.clear();
@@ -182,15 +187,26 @@ export function wildTreesInChunk(land: TreeLand, cx: number, cz: number, chunk: 
 const isPlanted = (r: RealmTreeRecord | undefined): r is PlantedTreeRecord => !!r && 'plantedAt' in r;
 const isGone = (r: RealmTreeRecord | undefined): boolean => !!r && 'gone' in r;
 
-/** The wild stump time with the player's skills (Wanderer scales it like the lakeside's TREE_REGROW_MS). */
-export function realmRegrowMs(state: Pick<GameState, 'player'> | null): number {
-  if (!state) return REALM_TREE_REGROW_MS;
-  return Math.round((REALM_TREE_REGROW_MS * treeRegrowMsOf(bonusesOf(state.player))) / TREE_REGROW_MS);
+/**
+ * GEN 2 GATE (balanceWorld): a land with more wild trees than REALM_WILD_TREE_MAX regrows its stumps that much slower, so the land's
+ * regrow ceiling (trees per stump time) stays the gen 1 maximum. Gen 1 lands hold at most REALM_WILD_TREE_MAX: always 1 there.
+ */
+export function wildRegrowFactor(land: TreeLand | null | undefined): number {
+  if (!land) return 1;
+  return Math.max(1, wildTreesOf(land).length / REALM_WILD_TREE_MAX);
 }
 
-/** True while the wild tree's host column is as the seed made it: a grass host with air in the trunk's cells. */
+/** The wild stump time with the player's skills (Wanderer scales it like the lakeside's TREE_REGROW_MS) and the land's tree count (gen 2). */
+export function realmRegrowMs(state: (Pick<GameState, 'player'> & { realm?: TreeLand }) | null): number {
+  if (!state) return REALM_TREE_REGROW_MS;
+  return Math.round((REALM_TREE_REGROW_MS * wildRegrowFactor(state.realm) * treeRegrowMsOf(bonusesOf(state.player))) / TREE_REGROW_MS);
+}
+
+/** True while the wild tree's host column is as the seed made it: the seeded host (gen 1 grass) with air in the trunk's cells. */
 function wildColumnIntact(g: RealmGrid, t: RealmCell): boolean {
-  if (!inside(g, t.x, t.y, t.z) || getCell(g, t.x, t.y, t.z) !== R_GRASS) return false;
+  if (!inside(g, t.x, t.y, t.z)) return false;
+  const host = getCell(g, t.x, t.y, t.z);
+  if (g.gen === 2 ? host === R_AIR || host !== baseCell(2, g.seed, t.x, t.y, t.z) : host !== R_GRASS) return false;
   for (let k = 1; k <= REALM_TREE_HEIGHT; k++) if (getCell(g, t.x, t.y + k, t.z) !== R_AIR) return false;
   return true;
 }
@@ -304,7 +320,7 @@ export function chopRealmTree(state: GameState, g: RealmGrid, host: RealmCell, a
   const trees = pruneTrees(state.realm.trees ?? {}, at, regrow);
   const prev = state.realm.trees?.[key];
   const hits = tree.hits + (ownedAxe(state.player.gear)?.hitsPerSwing ?? 1);
-  if (hits < TREE_HITS) {
+  if (hits < treeHitsNeeded(state.player.gear, TREE_HITS)) {
     const rec: RealmTreeRecord = isPlanted(prev) ? { ...prev, hits } : { kind: tree.kind, hits, felledAt: null };
     return { ok: true, kind: 'hit', state: withTrees(state, { ...trees, [key]: rec }), tree: { ...tree, hits }, hits };
   }

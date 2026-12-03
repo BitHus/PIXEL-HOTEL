@@ -47,6 +47,10 @@
   font-family: var(--font);
 }
 #ui .letter-env.letter-env-shown { display: flex; }
+/* Behind open panels it would cover their text (tester 3 Dec B 2): hidden while any panel or the menu popup is open, back when they close. */
+#ui:has(.panel:not([hidden]):not(.panel-leaving)) .letter-env,
+#ui.inv3d-on .letter-env,
+#ui:has(.gm3d-back:not([hidden])) .letter-env { visibility: hidden; pointer-events: none; }
 #ui .letter-env-paper {
   width: 96px;
   height: 64px;

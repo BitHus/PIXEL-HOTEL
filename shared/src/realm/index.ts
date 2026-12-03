@@ -15,6 +15,7 @@ export * from './punch.ts';
 // GP3-5 = tool sweeps (the line of one swing).
 export * from './sweepHit.ts';
 export * from './plants.ts';
+export * from './hoeRow.ts';
 export * from './drops.ts';
 // W1 = the tavern plot rule.
 export * from './plots.ts';
@@ -23,9 +24,11 @@ export * from './pond.ts';
 export * from './pondFish.ts';
 // WG1 = tree entities (wild from the seed, chop, regrow, saplings).
 export * from './trees.ts';
+export * from './gen2/land.ts';
 // WG4 + WG5 = water blocks (basin rule, bucket) and fishing any water.
 export * from './water.ts';
 export * from './waterFish.ts';
+export * from './pondStock.ts';
 // C3 = toy blocks on the realm grid (song notes, the spring under the feet).
 export * from './toys.ts';
 export * from './api.ts';

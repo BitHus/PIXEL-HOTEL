@@ -16,7 +16,7 @@ import {
 } from './config/realmTrees.ts';
 import { TREE_COUNT } from './lakeLayout.ts';
 import { getMaterialType } from './materials.ts';
-import { wildTreesOf } from './realm/trees.ts';
+import { wildRegrowFactor, wildTreesOf } from './realm/trees.ts';
 import { TREE_DATA } from './treeData.ts';
 import { catchValue, regionWaitMult, tierCycleMs, waterCatchTable, type WaterTier } from './realm/waterFish.ts';
 import type { MaterialId, Rank } from './types.ts';
@@ -59,7 +59,7 @@ export function plantedCycleMs(): number {
 
 /** Fells per hour on a land: its wild trees, plus a full cap of planted trees when `capFull`. */
 export function realmFellsPerHour(seed: number, size: number = REALM_START_SIZE, capFull = false, gen = 1): number {
-  const stands: [number, number][] = [[realmWildTreeCount(seed, size, gen), REALM_TREE_REGROW_MS]];
+  const stands: [number, number][] = [[realmWildTreeCount(seed, size, gen), REALM_TREE_REGROW_MS * wildRegrowFactor({ gen, seed, size })]];
   if (capFull) stands.push([REALM_TREE_CAP, plantedCycleMs()]);
   return steadyFellsPerHour(stands);
 }
@@ -87,8 +87,8 @@ export function fellValue(): number {
 const maxSaplingValue = (): number => Math.max(...TREE_DATA.map((t) => t.saplingValue));
 
 /** Sapling value per hour from WILD fells (the only new saplings: a planted one gives about its own back). */
-export function wildSaplingValuePerHour(seed: number, size: number = REALM_START_SIZE): number {
-  return steadyFellsPerHour([[realmWildTreeCount(seed, size), REALM_TREE_REGROW_MS]]) * REALM_SAPLING_WILD_CHANCE * maxSaplingValue();
+export function wildSaplingValuePerHour(seed: number, size: number = REALM_START_SIZE, gen = 1): number {
+  return steadyFellsPerHour([[realmWildTreeCount(seed, size, gen), REALM_TREE_REGROW_MS * wildRegrowFactor({ gen, seed, size })]]) * REALM_SAPLING_WILD_CHANCE * maxSaplingValue();
 }
 
 /** Gems per hour from realm trees (REALM_TREE_GEMS per fell: 0). */

@@ -233,7 +233,7 @@ export function createTavernFront(g: RealmGrid, plan: FrontPlan, name: string, c
   return {
     group,
     update(feet, dtS): void {
-      const goal = roofOpacity(plan.plot, feet);
+      const goal = roofOpacity(plan.plot, feet, plan.side);
       roofNow = easeRoof(roofNow, goal, dtS);
       if (rMesh) applyRoofFade(rMesh, roofMat, roofNow);
     },

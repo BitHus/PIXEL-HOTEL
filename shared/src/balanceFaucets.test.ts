@@ -3,6 +3,16 @@
 // number must change (owner decision), never the limit.
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { AXE_COOLDOWN_MS, TREE_HITS } from './config/lakeside.ts';
+import { AXE_TREE_HITS, HOE_ROW } from './config/sweep.ts';
+import { FARM_START_SOIL } from './config.ts';
+import { chopSecondsPerTree, WALK_BETWEEN_TREES_S } from './balanceWorld.ts';
+import type { GameState } from './gameState.ts';
+import { plantSeedRow } from './hoeRow.ts';
+import { applyChange } from './ledger.ts';
+import { createNewPlayer } from './newPlayer.ts';
+import { seededRng } from './rng.ts';
+import { chop } from './woodcut.ts';
 import { cryptRound, guestGoldPerHour, STAGES, walletBiggestShare, walletGemsPerHour, walletBySource } from './balance.ts';
 import {
   SONG_GEMS_SHARE_MAX,
@@ -155,6 +165,50 @@ describe('GP3-5 tool sweeps: no faucet, only fewer taps', () => {
     expect(realmDigRate(1, 'hand').itemsPerHour).toBeCloseTo(hand.itemsPerHour, 9);
     // the best tool still needs real time to dig out the start land (no instant land)
     expect(realmDigRate(1, 'steel').minutes).toBeGreaterThan(5);
+  });
+});
+
+describe('GP3-5 axe tiers and the wide hoe: time saved only, no faucet', () => {
+  const tiers = ['hand', 'copper', 'iron', 'steel'] as const;
+  const hitsPerSwing = { hand: 1, copper: 1, iron: 1, steel: 2 } as const; // forge.json
+  const swings = (t: (typeof tiers)[number]): number => Math.ceil(AXE_TREE_HITS[t] / hitsPerSwing[t]);
+
+  it("every axe fells a tree in no fewer swings than the steel axe did before (3), so wood per hour never passes today's best", () => {
+    const best = Math.ceil(TREE_HITS / 2);
+    for (const t of tiers) expect(swings(t), t).toBeGreaterThanOrEqual(best);
+    expect(swings('hand')).toBeGreaterThan(swings('copper'));
+    expect(swings('copper')).toBeGreaterThan(swings('iron'));
+    // seconds per tree with the best tool = the old steel number: the lakeside wood per hour gate is unchanged
+    expect(chopSecondsPerTree(2)).toBeCloseTo(((best - 1) * AXE_COOLDOWN_MS) / 1000 + WALK_BETWEEN_TREES_S, 9);
+  });
+  it('items per tree do not depend on the axe: the same rng gives the same loot with every tier', () => {
+    const loot = (gear: string[]): unknown => {
+      const base = createNewPlayer(undefined, 0);
+      let st: GameState = { ...base, player: { ...base.player, gear: gear as never } };
+      for (let i = 0; i < 20; i++) {
+        const r = chop(st, 0, 1000 + i * AXE_COOLDOWN_MS, seededRng(11))!;
+        st = r.state;
+        if (r.result.kind === 'felled') return { loot: r.result.loot, gems: st.player.wallet.gems };
+      }
+      throw new Error('no fell');
+    };
+    const hand = loot([]);
+    for (const g of [['copper_axe'], ['iron_axe'], ['steel_axe']]) expect(loot(g)).toEqual(hand);
+  });
+  it('the wide hoe costs one seed per plant: a row of N uses exactly N seeds, plants N, pays no gems', () => {
+    const base = applyChange(createNewPlayer(undefined, 0), { reason: 'debug', materials: { turnip_seed: 9 } }, 0)!;
+    const farm = base.player.farmRoomId;
+    const c = FARM_START_SOIL.c + 2;
+    const r = FARM_START_SOIL.r;
+    const res = plantSeedRow(base, farm, c, r, 'turnip_seed', 1000, { standing: [], from: { x: FARM_START_SOIL.c * 32 + 16, y: r * 32 + 16 } }, HOE_ROW);
+    if (!res.ok) throw new Error(res.problem);
+    expect(res.planted.length).toBe(HOE_ROW);
+    expect(9 - (res.state.player.materials.turnip_seed ?? 0)).toBe(res.planted.length);
+    expect(res.state.player.wallet).toEqual(base.player.wallet);
+    expect(res.state.ledger.filter((e) => e.reason === 'plant').length - base.ledger.filter((e) => e.reason === 'plant').length).toBe(res.planted.length);
+  });
+  it('the hoe row is at most 3 cells', () => {
+    expect(HOE_ROW).toBeLessThanOrEqual(3);
   });
 });
 

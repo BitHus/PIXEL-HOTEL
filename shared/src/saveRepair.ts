@@ -7,7 +7,7 @@ import { isBlockId } from './blockTypes.ts';
 import { FURNITURE_TYPES } from './furniture.ts';
 import { isSeedId } from './materials.ts';
 import { isTreeKindId } from './treeData.ts';
-import { REALM_CHUNK, REALM_H } from './config/realm.ts';
+import { REALM_CHUNK, REALM_GEN, REALM_H } from './config/realm.ts';
 import { chunksOf, decodeChunk } from './realm/codec.ts';
 import { basePaletteOf } from './realm/grid.ts';
 import { newRealm, realmSeedFrom } from './realm/state.ts';
@@ -99,7 +99,7 @@ function repairLayers(room: Obj, count: (n: number) => void): Obj {
  */
 function repairRealm(realm: unknown, player: unknown): { realm: unknown; dropped: number } {
   const p = isObj(player) ? player : {};
-  const fresh = (seed: number): unknown => newRealm(seed);
+  const fresh = (seed: number): unknown => newRealm(seed, undefined, REALM_GEN);
   if (!isObj(realm)) return { realm: fresh(realmSeedFrom(typeof p.id === 'number' ? p.id : 0, typeof p.name === 'string' ? p.name : '')), dropped: 1 };
   const seed = typeof realm.seed === 'number' && Number.isInteger(realm.seed) ? realm.seed >>> 0 : realmSeedFrom(typeof p.id === 'number' ? p.id : 0, typeof p.name === 'string' ? p.name : '');
   try {

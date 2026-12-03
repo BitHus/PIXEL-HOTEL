@@ -26,3 +26,9 @@ export const REALM_FISH_MIN_SURFACE = 6;
 export const REALM_WATER_CAST_REACH = 1.3;
 /** WG5: a cast cell stands at most this many blocks above the water's surface cell (a bank on a low hill still fishes). */
 export const REALM_WATER_BANK_UP = 2;
+
+// ---------- WG8: stocking a pond (shared/src/realm/pondStock.ts) ----------
+/** A body holds one stocked KIND per this many surface columns ... */
+export const REALM_STOCK_PER_SURFACE = 6;
+/** ... at most this many kinds (RESEARCH-NEXT-BUILDS-3DEC Q2). Legendary fish and things never go in. Stock only leans the bite table. */
+export const REALM_STOCK_KINDS_MAX = 6;

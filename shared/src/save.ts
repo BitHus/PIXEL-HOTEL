@@ -26,6 +26,7 @@ import { hasHomeRooms, repairState } from './saveRepair.ts';
 import { newRealm, realmSeedFrom } from './realm/state.ts';
 import type { LedgerReason, LootRef, Player } from './types.ts';
 import type { GameState } from './gameState.ts';
+import { REALM_GEN } from './config/realm.ts';
 
 export interface SaveFile {
   version: number;
@@ -421,7 +422,7 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
     if (!isObject(state) || !isObject(state.player)) return state;
     const id = typeof state.player.id === 'number' ? state.player.id : 0;
     const name = typeof state.player.name === 'string' ? state.player.name : '';
-    return { ...state, realm: newRealm(realmSeedFrom(id, name)) };
+    return { ...state, realm: newRealm(realmSeedFrom(id, name), undefined, REALM_GEN) };
   },
   // 52 -> 53 (MINE LIFT, docs/PLAN-MINE-CAVES.md slice 4): Player.mineDeepest = the deepest mine depth reached. Old saves never recorded it:
   // veterans (10 or more mine visits) get depth 4 on the lift, everyone else 1 (manager decision 1 Dec).

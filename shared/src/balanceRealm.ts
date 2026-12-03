@@ -12,6 +12,9 @@ import { isTerrainKind, realmBlockId } from './realm/kinds.ts';
 import { baseCell } from './realm/terrain.ts';
 import type { SweepTier } from './config/sweep.ts';
 import { sweepLength, toolHardness } from './sweep.ts';
+import { world2 } from './realm/gen2/world.ts';
+import { REALM_TREE_GEMS } from './config/realmTrees.ts';
+import { AVG_TREE_WOOD, chopSecondsPerTree } from './balanceWorld.ts';
 
 export interface RealmYield {
   /** Breakable terrain cells in the start window (y 1 up; bedrock and lava never break). */
@@ -31,8 +34,11 @@ export interface RealmYield {
  * setting change only the SWINGS (toolHardness hits per block, a line of sweepLength blocks per swing); the items per block never change.
  */
 export function realmStartYield(seed: number, size?: number, gen: number = REALM_GEN, tier: SweepTier = 'hand', sweepOn = true): RealmYield {
+  return yieldOf(gen, seed, realmWindow(size ?? startSizeOf(gen), footprintOf(gen)), tier, sweepOn);
+}
+
+function yieldOf(gen: number, seed: number, win: { x0: number; z0: number; x1: number; z1: number }, tier: SweepTier = 'hand', sweepOn = true): RealmYield {
   const line = sweepLength(tier, sweepOn);
-  const win = realmWindow(size ?? startSizeOf(gen), footprintOf(gen));
   const palette = basePaletteOf(gen);
   const items: Record<string, number> = {};
   let cells = 0;
@@ -55,4 +61,30 @@ export function realmStartYield(seed: number, size?: number, gen: number = REALM
       }
   const itemValue = Object.entries(items).reduce((v, [id, n]) => v + n * getMaterialType(id as never).baseValue, 0);
   return { cells, minutes: (hits * BLOCK_HIT_COOLDOWN_MS) / 60_000, gems, items, itemValue };
+}
+
+export interface WorldYield extends RealmYield {
+  /** The dig part alone: the whole claim dug out (the wilds are never dug, plots.ts inWilds). */
+  dig: RealmYield;
+  /** Wild trees on the island, each felled once (wood at AVG_TREE_WOOD, steady chop time). */
+  trees: number;
+  /** Item value per minute of the whole job (dig + fells). */
+  valuePerMinute: number;
+}
+
+/**
+ * GEN 2 START GATE (docs/PLAN-WORLD-GAMEPLAY.md 9 gate 1): everything a NEW gen 2 island gives once: the whole CLAIM dug out (the wilds are
+ * never dug) plus every wild tree felled once. balanceRealm.test.ts holds: 0 gems, a long job (hours of punching), and an item value per
+ * minute no richer than the gen 1 start land the game ships today (the island is bigger, never richer per minute of play).
+ */
+export function worldStartYield(seed: number): WorldYield {
+  const w = world2(seed);
+  const c = w.claim;
+  const dig = yieldOf(2, seed, { x0: c.x0, z0: c.z0, x1: c.x0 + c.w, z1: c.z0 + c.d });
+  const trees = w.trees.length;
+  const items = { ...dig.items, wood: (dig.items.wood ?? 0) + trees * AVG_TREE_WOOD };
+  const minutes = dig.minutes + (trees * chopSecondsPerTree(1)) / 60;
+  const itemValue = dig.itemValue + trees * AVG_TREE_WOOD * getMaterialType('wood').baseValue;
+  const gems = dig.gems + trees * REALM_TREE_GEMS;
+  return { cells: dig.cells, minutes, gems, items, itemValue, dig, trees, valuePerMinute: itemValue / minutes };
 }
