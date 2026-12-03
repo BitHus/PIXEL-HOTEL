@@ -2,8 +2,8 @@
 // hits a block needs (toolHardness) and how long the line of one swing is (sweepLength). The line starts at the hit cell and runs AWAY from
 // the avatar along the dominant axis of the swing (rooms: columns / rows; realm: x / z at the hit cell's height). Which of those cells really
 // take a hit is the job of the hit rules (sweepHit.ts, realm/sweepHit.ts): a line stops at the first cell that is not a plain block.
-import { SWEEP_ENABLED, SWEEP_HIT_FACTOR, SWEEP_LINE, SWEEP_TIER_OF_PICKAXE, type SweepTier } from './config/sweep.ts';
-import { ownedPickaxe } from './gear.ts';
+import { AXE_TIER_OF_AXE, AXE_TREE_HITS, HOE_ENABLED, HOE_ROW, SWEEP_ENABLED, SWEEP_HIT_FACTOR, SWEEP_LINE, SWEEP_TIER_OF_PICKAXE, type SweepTier } from './config/sweep.ts';
+import { ownedAxe, ownedHoe, ownedPickaxe } from './gear.ts';
 import type { RealmCell } from './realm/grid.ts';
 import type { GearId } from './types.ts';
 
@@ -58,4 +58,40 @@ export function sweepLine3(feet: RealmCell, hit: RealmCell, length: number): Rea
   const out: RealmCell[] = [];
   for (let i = 1; i < length; i++) out.push({ x: hit.x + d.x * i, y: hit.y, z: hit.z + d.z * i });
   return out;
+}
+
+// ---------- GP3-5 part 2: axe tiers and the wide hoe ----------
+
+/** The tier of the player's forged axe ('hand' = none). */
+export function axeTierOf(gear: readonly GearId[]): SweepTier {
+  const a = ownedAxe(gear);
+  return (a && AXE_TIER_OF_AXE[a.id]) || 'hand';
+}
+
+/** Hits a tree needs with this player's axe (the swing's hitsPerSwing counts on top). Never below 1. */
+export function treeHitsNeeded(gear: readonly GearId[], base: number): number {
+  const f = AXE_TREE_HITS[axeTierOf(gear)] / AXE_TREE_HITS.hand;
+  return Math.max(1, Math.round(base * f));
+}
+
+/** Cells one hoe tap plants (1 without the wide hoe or when `on` is off). */
+export function hoeRowLength(gear: readonly GearId[], on = true): number {
+  return on && HOE_ENABLED && ownedHoe(gear) ? HOE_ROW : 1;
+}
+
+/** The row cells BESIDE the hit cell, across the swing direction (rooms), nearest first: +1, -1, +2, -2 ... (length 3 = one each side). */
+export function rowLine2(from: GridCell, hit: GridCell, length: number): GridCell[] {
+  const d = swingDir2(from, hit);
+  if (!d) return [];
+  const out: GridCell[] = [];
+  for (let i = 1; out.length < length - 1; i++) {
+    out.push({ c: hit.c + d.r * i, r: hit.r + d.c * i });
+    if (out.length < length - 1) out.push({ c: hit.c - d.r * i, r: hit.r - d.c * i });
+  }
+  return out;
+}
+
+/** The realm row cells beside the hit cell (same height), across the swing. None when the hit is in the feet column. */
+export function rowLine3(feet: RealmCell, hit: RealmCell, length: number): RealmCell[] {
+  return rowLine2({ c: feet.x, r: feet.z }, { c: hit.x, r: hit.z }, length).map((p) => ({ x: p.c, y: hit.y, z: p.r }));
 }

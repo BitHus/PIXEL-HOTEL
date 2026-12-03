@@ -38,8 +38,8 @@ export const HUD_ICON = {
   midwinter: 'lantern',
   // GP3-1 TRY NEXT: the card's Menu tile.
   tryNext: 'firststeps',
-  // I4 PHOTO MODE: the Menu tile (the magnifier stands in until the artist draws a camera).
-  photo: 'glass',
+  // I4 PHOTO MODE: the Menu tile (a camera, art-src/ui-icons/r10-tools.mjs).
+  photo: 'camera',
 } as const satisfies Record<string, IconName>;
 
 export type HudIcon = keyof typeof HUD_ICON;

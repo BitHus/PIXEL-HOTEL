@@ -180,7 +180,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     const toy = kind === 'hit' && !wasSeed ? roomToyAt(room, c, r) : null;
     const toyNote = toy === 'song' ? roomSongNote(room, c, r) : null;
     const res: BlockResult =
-      kind === 'place' && id ? (isSeedId(id) ? await api.plantSeed(c, r, id) : await api.placeBlock(c, r, id)) : wasSeed ? await hitOrSplice(c, r) : await api.hitBlock(c, r, sweepOn());
+      kind === 'place' && id ? (isSeedId(id) ? await api.plantSeed(c, r, id, sweepOn()) : await api.placeBlock(c, r, id)) : wasSeed ? await hitOrSplice(c, r) : await api.hitBlock(c, r, sweepOn());
     const soundId = kind === 'place' ? id : was[was.length - 1]?.id ?? null;
     audio3d.block(res.kind, soundId && !wasSeed && !(id && isSeedId(id)) ? { id: soundId, progress: res.kind === 'cracked' ? res.hits / res.hardness : res.kind === 'broken' ? 1 : 0 } : undefined);
     if (res.kind === 'unripe') {

@@ -14552,7 +14552,15 @@ client/src/three/models/chunky5.ts (CHUNKY5_MODELS + CHUNKY5_SURFACES, spread in
 - GameAPI: hitBlock(c, r, sweep?) and realmHit(cell, quick?, sweep?) (default on); results carry `swept` cells; realm `changed` includes their chunks.
 - Client: Settings 'Sweep: On/Off' (prefs.sweep, default on) right after Quick break (settingsRows3d.ts); dotted punch outlines on the extra cells (blockPlay3d.ts sweepGhosts, realmInput3d.ts sweepGhosts via the sweepCells hook); swept blocks crack / burst with their own fx.
 - Gate (balanceFaucets.test.ts 'GP3-5'): realmStartYield items per block identical for every tier; realmDigRate items/h and value/h <= hand x sweepTapSaving(tier) (= line / hit factor); Sweep off <= hit saving only; steel still needs > 5 min for the start land.
-- Not built (rest of GP3-5): axe fells small trees faster, the wide hoe.
+- Rest of GP3-5: see GP3-5 PART 2 below.
+
+
+## GP3-5 PART 2 AXE TIERS + WIDE HOE (coder 3 Dec; no SAVE bump, gear ids only)
+- Axe chain (forge.json): copper_axe (3 copper bars) -> iron_axe (3 iron bars) -> steel_axe (needs iron_axe now; old saves with a steel axe keep it). hitsPerSwing 1 / 1 / 2 (steel unchanged). Hits a tree needs (config/sweep.ts AXE_TREE_HITS, OWNER OPEN): hand 5, copper 4, iron 3, steel 5 (x 2 per swing) = swings 5 / 4 / 3 / 3, so NOTHING chops faster than the steel axe did before (wood per hour gates unchanged). shared/src/sweep.ts axeTierOf, treeHitsNeeded; used by woodcut.ts (lakeside) and realm/trees.ts chopRealmTree; the realm result `need` follows it. Loot per fell is the same rng draw with every tier.
+- WIDE HOE (gear slot 'hoe', piece wide_hoe: 2 copper + 2 iron bars, needs nothing; HOE_ROW 3, HOE_ENABLED kill switch, OWNER OPEN): shared/src/hoeRow.ts plantSeedRow (rooms) and realm/hoeRow.ts plantRealmRow: the tap plants the target (normal rules) and then the cells BESIDE it across the swing (sweep.ts rowLine2 / rowLine3; realm side hosts may be 1 block up or down), ONE SEED PER CELL (ledger 'plant' each), a cell that cannot take it is skipped, the bag running out ends the row. On a farm a bare floor cell of the row is TILLED to soil for free (the free Paint soil). Saplings and splices stay single. The Sweep setting also turns the row off (hoeRowLength). Previews: roomRowPreview / realmRowPreview (ghost NOT wired yet).
+- GameAPI: plantSeed(c, r, seed, sweep?) and realmPlant(host, seed, sweep?); the planted result carries `extra` cells. Workshop (forge) panel has a Hoe row.
+- Gate (balanceFaucets.test.ts 'GP3-5 axe tiers and the wide hoe'): every tier needs >= 3 swings (the old best), same loot per tree with every tier, a row of N uses exactly N seeds, plants N, no gems. Tests: shared/src/hoe.test.ts.
+- Icons (art-src/ui-icons/r10-tools.mjs, family art): copper_pickaxe, iron_pickaxe, copper_axe, iron_axe, wide_hoe (sprites/icons, listed in familyIcons.ts) and ui/icons/camera.png (Photo Menu tile, HUD_ICON.photo 'camera').
 
 
 ## PREVIEW LINK + SCREENSHOT TEST (worker 3 Dec; P2 + P4; docs/OPS.md PREVIEW LINKS / SCREENSHOT TEST)

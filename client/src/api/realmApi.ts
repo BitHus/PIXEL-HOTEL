@@ -17,6 +17,7 @@ import {
   gainsSince,
   sweepHitRealm,
   sweepTierOf,
+  treeHitsNeeded,
   hitRealmPlant,
   inRealmReach,
   inside,
@@ -24,6 +25,8 @@ import {
   placeCellOf,
   placeRealmBlock,
   plantRealmSeed,
+  plantRealmRow,
+  hoeRowLength,
   plantRealmTree,
   realmKey,
   realmReachBonus,
@@ -203,16 +206,21 @@ export const realmApi = {
     return { kind: 'broken', cell, changed, gains, ...swept };
   },
 
-  async realmPlant(h: LocalGameAPI, host: RealmCell, seed: SeedId): Promise<RealmResult> {
+  async realmPlant(h: LocalGameAPI, host: RealmCell, seed: SeedId, sweep = true): Promise<RealmResult> {
     if (!h.inRealm) return { kind: 'refused', problem: 'outside' };
     const body = realmApi.body(h);
     if (isSaplingId(seed)) return realmApi.realmPlantTree(h, host, seed); // WG1: saplings grow trees
     const splice = h.state.realm.plants[realmKey(host)] !== undefined;
-    const res = splice ? spliceRealmSeed(h.state, host, seed, h.now(), body) : plantRealmSeed(h.state, realmApi.grid(h), host, seed, h.now(), body);
+    // GP3-5 WIDE HOE: a row of hosts, one seed each (plantRealmRow = plantRealmSeed when there is no hoe or the setting is off).
+    const row = splice ? null : plantRealmRow(h.state, realmApi.grid(h), host, seed, h.now(), body, hoeRowLength(h.state.player.gear, sweep));
+    const res = splice ? spliceRealmSeed(h.state, host, seed, h.now(), body) : row!;
     if (!res.ok) return res.problem === 'reach' ? realmApi.walkCloser(h, host) : { kind: 'refused', problem: res.problem };
     const gains = gainsSince(h.state, res.state);
     realmApi.commitRealm(h, res.state);
-    return { kind: splice ? 'spliced' : 'planted', cell: host, changed: changedChunks(host), gains };
+    const extra = row && row.ok ? row.planted.slice(1) : [];
+    const changed = changedChunks(host);
+    for (const c of extra) for (const k of changedChunks(c)) if (!changed.some((o) => o.cx === k.cx && o.cz === k.cz)) changed.push(k);
+    return { kind: splice ? 'spliced' : 'planted', cell: host, changed, gains, ...(extra.length > 0 ? { extra } : {}) };
   },
 
   // ---------- WG1 trees (shared/src/realm/trees.ts) ----------
@@ -234,7 +242,7 @@ export const realmApi = {
     h.realmChopAt = now;
     if (res.kind === 'hit') {
       h.commit(res.state);
-      return { kind: 'chopped', cell: host, tree: res.tree, hits: res.hits, need: TREE_HITS };
+      return { kind: 'chopped', cell: host, tree: res.tree, hits: res.hits, need: treeHitsNeeded(h.state.player.gear, TREE_HITS) };
     }
     const felled = eventsApi.felled(h, res.state); // EV3-1: a pine bough while Midwinter Lights runs
     const gains = gainsSince(h.state, felled);

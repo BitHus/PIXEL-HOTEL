@@ -19,6 +19,8 @@ import {
   hitPlant,
   inReach,
   plantSeed,
+  plantSeedRow,
+  hoeRowLength,
   roomBlocksProblem,
   SPLICE_HINT,
   spliceSeed,
@@ -96,17 +98,19 @@ export const blocksFarmApi = {
   },
 
   /** Plants a seed in a soil cell (step BG6): within reach, else the avatar walks closer first. */
-  async plantSeed(h: LocalGameAPI, c: number, r: number, seed: SeedId): Promise<BlockResult> {
+  async plantSeed(h: LocalGameAPI, c: number, r: number, seed: SeedId, sweep = true): Promise<BlockResult> {
     const room = h.room();
     const me = h.avatarNow();
     // W4: a block seed in a room is refused in one-world mode (other seeds unchanged).
     const notHere = roomBlocksProblem(room.kind, seed, h.roomBlocks);
     if (notHere) return { kind: 'refused', problem: notHere };
-    const res = plantSeed(h.state, room.id, c, r, seed, h.now(), { standing: h.standingPoints(), from: me, reach: blockReachOf(bonusesOf(h.state.player)) });
+    // GP3-5 WIDE HOE: with the hoe a tap plants the row (one seed per cell); without it plantSeedRow is the single plant.
+    const res = plantSeedRow(h.state, room.id, c, r, seed, h.now(), { standing: h.standingPoints(), from: me, reach: blockReachOf(bonusesOf(h.state.player)) }, hoeRowLength(h.state.player.gear, sweep));
     if (!res.ok) return res.problem === 'reach' ? h.walkCloser(me, c, r) : { kind: 'refused', problem: res.problem };
     // The farm quest: plant your first seed (any seed counts).
     h.commitBlocks(h.hintDone(res.state, FARM_HINT));
-    return { kind: 'planted', room: h.roomById(room.id)!, c, r, gains: [] };
+    const extra = res.planted.slice(1);
+    return { kind: 'planted', room: h.roomById(room.id)!, c, r, gains: [], ...(extra.length > 0 ? { extra } : {}) };
   },
 
   /** One punch at a plant (step BG6): a grown one is harvested, an unripe one is left alone. */

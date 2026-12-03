@@ -20,3 +20,21 @@ export const SWEEP_LINE: Readonly<Record<SweepTier, number>> = { hand: 1, copper
 
 /** Hits a block needs = ceil(hardness x this) (at least 1). Copper and up: -25%. OWNER OPEN. */
 export const SWEEP_HIT_FACTOR: Readonly<Record<SweepTier, number>> = { hand: 1, copper: 0.75, iron: 0.75, steel: 0.75 };
+
+// GP3-5 part 2: the AXE tiers and the WIDE HOE. Time saved only: items per tree and per seed never change. OWNER OPEN numbers.
+
+/** The forged axe -> its tier (gear ids, shared/data/forge.json). The steel axe also counts 2 hits per swing (its piece data). */
+export const AXE_TIER_OF_AXE: Readonly<Record<string, SweepTier>> = {
+  copper_axe: 'copper',
+  iron_axe: 'iron',
+  steel_axe: 'steel',
+};
+
+/** Hits a tree needs per axe tier (hand = TREE_HITS 5). The steel axe keeps 5 but counts 2 per swing: 3 swings, the same as the iron axe's 3 x 1 (nothing chops faster than the steel axe did before). OWNER OPEN. */
+export const AXE_TREE_HITS: Readonly<Record<SweepTier, number>> = { hand: 5, copper: 4, iron: 3, steel: 5 };
+
+/** The wide hoe plants a ROW of this many cells (the target cell plus one each side, across the swing) with one tap; every cell takes its own seed. OWNER OPEN. */
+export const HOE_ROW = 3;
+
+/** Kill switch for the wide hoe row (false = one cell). */
+export const HOE_ENABLED = true;
