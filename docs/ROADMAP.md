@@ -12,6 +12,7 @@ New research: file it HERE (merge into an existing line when it is the same idea
 - [ ] L2 START IN A TOWN: the castle square (CS1-CS5, flag CASTLE_SQUARE_ENABLED false, ?square=1) becomes the start hub with NPC life, more stalls, first steps there; tavern/plot and build worlds from it. Coders running 3 Dec. M, shared+three. Q flag switch after phone check.
 - [ ] L3 ONE VISUAL LANGUAGE: one panel family (Catalog/Book/Avatar wood frame vs flat Menu tiles vs flat bag drawer must match), matching sizes and corner radii, icons rendered from our own 3D models. Spec in progress. L, ui+art.
 - [ ] L4 GEM ICON REDO (done when sheet gem-r1 passes), THUMBS_3D pipeline (flag ?thumbs3d=1), AVATAR EAR symmetry fix + test. Workers running 3 Dec. S.
+- [~] L6 STATION TIMERS (owner 3 Dec, Travellers Rest style): a small round ring timer, no numbers, only above the brewing barrel / stove / oven; fills while working, green + pop when ready, tap to collect. Worker running 3 Dec. S, three+shared.
 - [ ] L5 REALM REWORK: the random block-terrain world is replaced by a baseplate you build on (G2-2 island looks PARKED: docs/ART-ISLAND-LOOKS.md, reuse trees/landmarks/found-marker/tap card later). Needs the owner's pick of what the baseplate world does. M.
 
 ## IDEAS 3 DEC: GAME + PROCESS (manager proposal, owner "zet alles in de roadmap en doe maar")
