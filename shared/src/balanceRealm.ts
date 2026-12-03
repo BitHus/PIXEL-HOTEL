@@ -17,6 +17,7 @@ import { REALM_TREE_GEMS } from './config/realmTrees.ts';
 import { AVG_TREE_WOOD, chopSecondsPerTree } from './balanceWorld.ts';
 import { getFurnitureType } from './furniture.ts';
 import { FORAGE_KINDS } from './realm/forage.ts';
+import { FIND_DECOR, FIND_KINDS } from './realm/dailyFinds.ts';
 import { LANDMARKS } from './realm/landmarks.ts';
 import type { MaterialId } from './types.ts';
 import { xpFor } from './xp.ts';
@@ -109,6 +110,18 @@ export function landmarkOneOffs(): { gems: number; gold: number; xp: number; gif
  * Items are bag crops at baseValue; gems and gold are 0 by construction (pickForage pays only the crop). balanceRealm.test.ts holds it
  * under half of a mixed hour (the same bar as the other realm one-offs).
  */
+/**
+ * LW3 DAILY WILD FINDS (value per UTC day, never a faucet of gems): the most one day's finds can give, at the dearest bundle on every find
+ * plus the dearest decor piece (a day can hold the every-Nth decor find). Gems and gold are 0 by construction (claimDailyFind writes only
+ * items and a decor piece). balanceRealm.test.ts holds it at or under 10 minutes of mixed play (plan 4, OWNER OPEN).
+ */
+export function dailyFindsValuePerDay(perDay: number): { itemValue: number; gems: number; gold: number } {
+  const bundleValue = (b: Record<string, number>): number => Object.entries(b).reduce((v, [id, n]) => v + n * getMaterialType(id as MaterialId).baseValue, 0);
+  const best = Math.max(...FIND_KINDS.flatMap((k) => k.bundles.map(bundleValue)));
+  const decor = Math.max(0, ...FIND_DECOR.map((id) => getFurnitureType(id).baseValue));
+  return { itemValue: perDay * best + decor, gems: 0, gold: 0 };
+}
+
 export function forageValuePerHour(spots: number, regrowMs: number): { itemValue: number; gems: number; gold: number } {
   const best = Math.max(...FORAGE_KINDS.map((k) => k.qty * getMaterialType(k.item as MaterialId).baseValue));
   return { itemValue: (spots * best * 3_600_000) / regrowMs, gems: 0, gold: 0 };

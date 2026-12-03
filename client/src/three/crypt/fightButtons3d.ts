@@ -6,6 +6,7 @@
 import './fightButtons3d.css';
 import { dodgeReadyProgress, type DungeonRun } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
+import type { ActionLabel } from './actionAim.ts';
 import { pixelIcon } from '../../ui/pixelIcons.ts';
 
 export interface FightButtonsHooks {
@@ -21,6 +22,9 @@ export interface FightButtons3d {
   show(on: boolean): void;
   /** After every run update: the dodge ring (ready share) and the run's place. */
   refresh(run: DungeonRun): void;
+  /** TWO THUMBS: what ACTION does now (crypt/actionAim.ts actionLabel): data-act on the attack disc + a small word ('Use', 'Down', 'Dig');
+   *  'none' dims it; null = the plain Attack disc (no word). */
+  meaning(m: ActionLabel | null): void;
   readonly el: HTMLElement;
 }
 
@@ -43,7 +47,9 @@ export function createFightButtons3d(ui: HTMLElement, place: 'crypt' | 'mine', h
   attack.type = 'button';
   attack.title = 'Attack the nearest enemy (hold to keep swinging) [F]';
   attack.setAttribute('aria-label', 'Attack');
-  attack.append(pixelIcon('sword'), el('span', 'key-hint', 'F'));
+  const actWord = el('span', 'fb3d-act-label', '');
+  actWord.hidden = true;
+  attack.append(pixelIcon('sword'), el('span', 'key-hint', 'F'), actWord);
   const dodge = el('button', 'fb3d-btn fb3d-dodge');
   dodge.type = 'button';
   dodge.title = 'Dodge roll: a moment of safety [Space]';
@@ -117,8 +123,22 @@ export function createFightButtons3d(ui: HTMLElement, place: 'crypt' | 'mine', h
     }
   });
 
+  let shown: ActionLabel | null = null;
   return {
     el: wrap,
+    meaning(m) {
+      if (m === shown) return;
+      shown = m;
+      const word = m === 'use' ? 'Use' : m === 'down' ? 'Down' : m === 'dig' ? 'Dig' : '';
+      if (m === null) attack.removeAttribute('data-act');
+      else attack.dataset.act = m;
+      attack.classList.toggle('dim', m === 'none');
+      actWord.textContent = word;
+      actWord.hidden = word === '';
+      attack.setAttribute('aria-label', word || 'Attack');
+      attack.title =
+        m === 'use' ? 'Open the chest [F]' : m === 'down' ? 'Climb down the ladder [F]' : m === 'dig' ? 'Dig the block ahead (hold to keep digging) [F]' : 'Attack the nearest enemy (hold to keep swinging) [F]';
+    },
     show(on) {
       wrap.hidden = !on;
       if (!on) {

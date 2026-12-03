@@ -79,6 +79,7 @@ import { Forage3d } from './forage3d.ts';
 import { RealmToys3d } from './realmToys3d.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { createRealmTrees3d } from './realmTrees3d.ts';
+import { RealmLife3d } from './realmLife3d.ts';
 import { RealmPieces3d } from './realmPieces3d.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { portalStep, sameTerrain } from './realmPortal.ts';
@@ -226,6 +227,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     forage.set(await api.getRealmForage());
   };
   const pieces = new RealmPieces3d(scene); // GEN 2: the island's seeded decor (lantern posts, woodpile, reeds, flowers)
+  const life = new RealmLife3d(scene); // LW1 MEADOW LIFE: butterflies, dragonflies, fireflies near the avatar (REALM_LIFE_ENABLED / ?life=1)
   /** C3: the stand cell last frame (a song block plays when a step or a landing arrives on it). */
   let stepKey = '';
   /** C3: the last toy sounds (e2e: what played, newest last). */
@@ -332,6 +334,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     if (grid && changed) {
       toys.set(grid);
       pieces.set(grid);
+      life.set(grid);
     }
     plants.set(v.realm.plants, v.at);
     // A plant on a cell clears its decal (a harvest brings it back): rebuilt only when the set of plant hosts changed.
@@ -388,6 +391,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     scene.add(decals.group);
     toys.set(grid);
     pieces.set(grid);
+    life.set(grid);
     void loadForage();
     // REALM WATER 3D: all water is drawn by water3d.ts now; the W6 pond's own surface (realmChunks) would draw the pond twice.
     const oldPond = chunks.group.getObjectByName('pondWater');
@@ -889,6 +893,12 @@ export function setupRealm3d(h: Realm3dHooks) {
     get walking(): boolean {
       return active && walkingNow;
     },
+    /** LW4 AREA SOUND: the land's generator, seed and the avatar's column while in the realm, else null (soundWire3d areaProbe). */
+    areaProbe(): { gen: number; seed: number; x: number; z: number } | null {
+      if (!active || !grid || !walker) return null;
+      const c = walker.cell;
+      return { gen: grid.gen, seed: grid.seed, x: c.x, z: c.z };
+    },
     /** The block id under the avatar's feet (footsteps by surface), or null. */
     blockUnderFeet(): string | null {
       if (!active || !grid || !walker) return null;
@@ -960,6 +970,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       water?.flush();
       water?.cull(view.needs);
       pieces.cull(view.needs);
+      life.update(t, feet, h.stage.night, view.needs, prefersReducedMotion());
       water?.update(t);
       pondFish?.update(t);
       fx.update(dt, t);
@@ -1063,6 +1074,8 @@ export function setupRealm3d(h: Realm3dHooks) {
       },
       /** GEN 2: the island pieces drawn (count, instanced meshes = draw calls). */
       pieces: () => pieces.stats(),
+      /** LW1 MEADOW LIFE: flag, butterflies / dragonflies / fireflies picked near the avatar, instances drawn now, draw calls. */
+      life: () => life.stats(),
       toyLog: () => toyLog.slice(),
       /** REALM WATER 3D: water meshes / quads, the bucket, and one water use or cast at a cell (the same path a tap takes). */
       water: () => ({ ...(water?.stats() ?? { meshes: 0, quads: 0, buildMs: { last: 0, max: 0 } }), bucket: waterPlay.bucket }),

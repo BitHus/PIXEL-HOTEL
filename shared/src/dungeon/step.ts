@@ -69,7 +69,7 @@ import { blockAt, dungeonNavGrid, onFloor } from './grid.ts';
 import { getLootTable, rollLoot, type EnemyTableId, type Loot } from './loot.ts';
 import { emptyRunBag, type DungeonInput, type DungeonRun, type Enemy, type ExitChoice, type FoodBuff, type GemPickup, type Rock, type RunBag, type RunPlayer } from './run.ts';
 import { addToBag, bagLoot } from './runBag.ts';
-import { attackTarget, isDodgeSafe, isRolling as rollingAt, rollTick, startDodge } from './combat.ts';
+import { attackTarget, isDodgeSafe, isRolling as rollingAt, rollTick, startDodge, useTarget } from './combat.ts';
 import { damageTakenOf, enemyWindupOf, foodHealOf, heavyHitOf, maxHpScaled, oreQtyOf, pickCooldownOf, potionHealOf, rockGemChanceOf, runSpeedOf } from '../skillRules.ts';
 
 const TICK = DUNGEON_TICK_MS;
@@ -165,7 +165,17 @@ function applyInput(r: DungeonRun, input: DungeonInput, rng: Rng): void {
     }
     return;
   }
+  if (input.t === 'exit_mode') {
+    // TWO THUMBS: only the dig mine's ladder waits for ACTION; false drops the field (the old automatic exit choice).
+    if (input.manual) r.manualExit = true;
+    else delete r.manualExit;
+    return;
+  }
   if (r.status !== 'active') return;
+  if (input.t === 'use') {
+    useInput(r, rng);
+    return;
+  }
   const grid = dungeonNavGrid(r.map);
   // J6: walking, digging or hitting breaks a rope-up channel.
   if (input.t === 'click_point' || input.t === 'click_dig' || input.t === 'click_enemy' || input.t === 'click_rock' || input.t === 'dodge' || input.t === 'attack') ropeUpBreak(r, 'moved');
@@ -249,6 +259,55 @@ function applyInput(r: DungeonRun, input: DungeonInput, rng: Rng): void {
   } else if (input.t === 'eat') {
     eat(r, now);
   }
+}
+
+/**
+ * TWO THUMBS ACTION 'Use': the nearest unopened chest within ACTION_USE_REACH opens (or wakes as a mimic) as if walked onto; else at the
+ * open exit within reach the dig mine goes one depth deeper at once (exit xp, like choose_exit 'deeper'), the last depth and the crypt
+ * stairs ask the exit choice. Nothing in reach = a 'no_use' event.
+ */
+function useInput(r: DungeonRun, rng: Rng): void {
+  const u = useTarget(r);
+  if (u === null) {
+    r.events.push({ t: 'no_use' });
+    return;
+  }
+  const p = r.player;
+  if (u.kind === 'chest') {
+    openChest(r, u.chest, rng);
+    return;
+  }
+  p.path = [];
+  p.targetEnemyId = null;
+  p.pendingHit = false;
+  p.attackHold = false;
+  if (r.dig && r.floor < r.maxFloors) {
+    gainRunXp(r, xpFor({ t: 'mine_exit' }));
+    deeper(r);
+    return;
+  }
+  p.roll = null;
+  r.status = 'exit_choice';
+  r.events.push({ t: 'exit' });
+}
+
+/** A chest the player reached (walked onto, or ACTION 'Use'): it opens with its loot, or a mimic wakes. */
+function openChest(r: DungeonRun, c: DungeonRun['chests'][number], rng: Rng): void {
+  if (c.mimic) {
+    r.chests = r.chests.filter((x) => x.id !== c.id);
+    // It opens like a chest, then waits MIMIC_WAKE_MS before its first wind-up (fair to dodge).
+    // (+ one tick: it already counts down in this tick.)
+    const e = { ...makeEnemy(MIMIC_ID_BASE + c.id, 'skeleton', r.floor, c.x, c.y, true), cooldownMs: MIMIC_WAKE_MS + TICK };
+    r.enemies = [...r.enemies, e];
+    r.events.push({ t: 'mimic', enemyId: e.id, chestId: c.id });
+    return;
+  }
+  c.opened = true;
+  r.events.push({ t: 'chest', chestId: c.id });
+  addLoot(r, rollLoot(getLootTable(c.kind === 'golden' ? 'golden_chest' : 'wooden_chest'), rng));
+  // Step 9b: sometimes a glowcap spore for the farm.
+  if (chestHasSpore(r.seed, c.id)) addLoot(r, [{ item: 'glowcap_spore', qty: 1 }]);
+  dropGems(r, 'chest', c.kind === 'golden' ? 'rare' : 'common', c, rng);
 }
 
 /** What eating this food now would do: heal (when hurt and the potion cooldown is ready), or a buff
@@ -706,29 +765,15 @@ function tick(r: DungeonRun, rng: Rng): void {
   tickDrops(r);
 
   // Chests open (or wake as a mimic) when walked onto.
-  for (const c of r.chests) {
+  for (const c of [...r.chests]) {
     if (c.opened || distance(p, c) > CHEST_OPEN_REACH) continue;
-    if (c.mimic) {
-      r.chests = r.chests.filter((x) => x.id !== c.id);
-      // It opens like a chest, then waits MIMIC_WAKE_MS before its first wind-up (fair to dodge).
-      // (+ one tick: it already counts down in this tick.)
-      const e = { ...makeEnemy(MIMIC_ID_BASE + c.id, 'skeleton', r.floor, c.x, c.y, true), cooldownMs: MIMIC_WAKE_MS + TICK };
-      r.enemies = [...r.enemies, e];
-      r.events.push({ t: 'mimic', enemyId: e.id, chestId: c.id });
-    } else {
-      c.opened = true;
-      r.events.push({ t: 'chest', chestId: c.id });
-      addLoot(r, rollLoot(getLootTable(c.kind === 'golden' ? 'golden_chest' : 'wooden_chest'), rng));
-      // Step 9b: sometimes a glowcap spore for the farm.
-      if (chestHasSpore(r.seed, c.id)) addLoot(r, [{ item: 'glowcap_spore', qty: 1 }]);
-      dropGems(r, 'chest', c.kind === 'golden' ? 'rare' : 'common', c, rng);
-    }
+    openChest(r, c, rng);
   }
 
-  // The exit pauses the run until the player chooses.
+  // The exit pauses the run until the player chooses (TWO THUMBS manualExit: the dig mine's ladder waits for ACTION 'use').
   const b = blockAt(p);
   const onExit = b.c === r.map.exit.c && b.r === r.map.exit.r;
-  if (onExit && p.exitArmed) {
+  if (onExit && p.exitArmed && !(r.dig && r.manualExit)) {
     p.path = [];
     p.targetEnemyId = null;
     p.pendingHit = false;

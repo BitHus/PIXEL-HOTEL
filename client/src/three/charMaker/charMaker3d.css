@@ -584,3 +584,96 @@
 @media (prefers-reduced-motion: reduce) {
   .cm3d-tab:active { transform: none; }
 }
+
+/* ---------- START-UP PASS (ui 3 Dec, docs/ART-ONE-WORLD-LOOK.md D5-D7): the maker on the one panel family ----------
+   Radii from the tokens (sheet r12, input r8), picture tiles and room cards are plum-wood .ui-card surfaces (1 px lit top, ink ring,
+   2 px hard drop) instead of flat ink boxes with radial glows; selected = the candle ring only; a ranked piece = its rank lip, no glow.
+   The stage discs (turn, Surprise me) wear the HUD disc look. Nothing renamed, no sizes under 44 px. */
+.cm3d-panel.ui-panel {
+  border-radius: var(--r-m) var(--r-m) 0 0;
+  box-shadow: var(--ui-edge), 0 0 0 1px var(--ui-ink), 0 -8px 24px rgba(24, 20, 37, 0.5);
+}
+.cm3d-round,
+.cm3d-dice {
+  border-radius: var(--r-full);
+  background: var(--ui-hud);
+  box-shadow: var(--ui-surface);
+}
+.cm3d-round:active,
+.cm3d-dice:active {
+  transform: scale(0.96);
+}
+.cm3d-name-input {
+  border-radius: var(--r-s);
+  background: var(--ui-well);
+  box-shadow: inset 0 0 0 1px var(--ui-ink), inset 0 2px 0 rgba(24, 20, 37, 0.6);
+}
+.cm3d-name-input:focus {
+  box-shadow: inset 0 0 0 2px var(--ui-accent);
+}
+.cm3d-tile,
+.cm3d-shape {
+  border-radius: var(--r-m);
+  background: var(--ui-card);
+  box-shadow: var(--ui-surface);
+  color: var(--ui-cream);
+}
+.cm3d-tile:active {
+  transform: translateY(1px);
+}
+.cm3d-tile.selected,
+.cm3d-shape.selected {
+  background: var(--ui-card-hi);
+  box-shadow: inset 0 0 0 2px var(--ui-accent), var(--ui-ring), var(--ui-drop);
+}
+.cm3d-shape.selected {
+  color: var(--ui-accent);
+}
+.cm3d-tile.ranked {
+  background: var(--ui-card);
+  box-shadow: inset 0 -3px 0 var(--rank), var(--ui-surface);
+}
+.cm3d-tile.ranked.selected {
+  background: var(--ui-card-hi);
+  box-shadow: inset 0 0 0 2px var(--ui-accent), inset 0 -4px 0 var(--rank), var(--ui-ring), var(--ui-drop);
+}
+.cm3d-tile.ranked::after {
+  display: none;
+}
+.cm3d-plan {
+  border-radius: 4px;
+}
+.cm3d .cm3d-foot .btn {
+  border-radius: var(--r-full);
+  box-shadow: var(--ui-surface);
+  background: var(--ui-well);
+}
+.cm3d .cm3d-foot .btn.primary {
+  background: var(--ui-accent);
+  box-shadow: inset 0 1px 0 #fee761, var(--ui-ring), var(--ui-drop);
+  color: var(--ui-ink);
+}
+.cm3d .cm3d-foot .btn:active {
+  transform: translateY(1px);
+}
+.cm3d-avatar-panel .cm3d-mini {
+  border-radius: var(--r-m);
+}
+@media (min-width: 760px) and (min-height: 480px) {
+  .cm3d-panel.ui-panel {
+    border-radius: var(--r-m);
+    box-shadow: var(--ui-edge), 0 0 0 1px var(--ui-ink), 0 12px 32px rgba(24, 20, 37, 0.55);
+  }
+}
+@media (max-height: 479px) and (orientation: landscape) {
+  .cm3d-panel.ui-panel {
+    border-radius: var(--r-m) 0 0 var(--r-m);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cm3d-round:active,
+  .cm3d-dice:active,
+  .cm3d-tile:active {
+    transform: none;
+  }
+}

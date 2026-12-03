@@ -81,8 +81,10 @@
   width: 16px;
   height: 16px;
   margin: -8px 0 0 -8px;
-  border: 2px solid rgba(255, 246, 224, 0.8);
+  border: 2px solid rgba(255, 246, 224, 0.85);
   border-radius: 50%;
+  box-shadow: 0 0 0 1px rgba(24, 20, 37, 0.45), inset 0 0 0 1px rgba(24, 20, 37, 0.35); /* LOOK PASS: reads on light and dark floors */
+  background: radial-gradient(circle, rgba(255, 246, 224, 0.35) 0 2px, transparent 3px); /* a dot where the finger landed */
   pointer-events: none;
   z-index: 2;
   opacity: 0;
@@ -92,7 +94,8 @@
   animation: tp3d-ping 0.25s ease-out forwards;
 }
 #ui .tp3d-ping.far {
-  border-color: rgba(228, 59, 68, 0.9);
+  border-color: rgba(228, 59, 68, 0.95);
+  background: radial-gradient(circle, rgba(228, 59, 68, 0.5) 0 2px, transparent 3px);
   animation: tp3d-far 0.25s ease-out forwards;
 }
 @keyframes tp3d-ping {

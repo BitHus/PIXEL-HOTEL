@@ -6,10 +6,10 @@ Marks: [R#] page fetched this pass (the tool returns a small model's summary: ch
 ## 1. PER GAME
 ### Growtopia
 - Categories: the wiki index has 47 block-type groups (foreground, background, doors, locks, consumables, chests, portals, seats ...), 10 wear slots (hat, hair, face, chest, shirt, pants, feet, back, hand, artifact) and 32 effect groups (double jump, speed, punch, fireproof, healing, pets, morphs ...) [R1]. Total items: over ten thousand with seeds [M].
-- Rarity is a NUMBER: the sum of the parts' rarity, so deeper splices rank higher. It raises grow time and gem drops, not block or seed drops [R2]. Market value follows demand more than the number [s3].
+- Rarity is a NUMBER: the sum of the parts' rarity, so deeper splices rank higher. It raises grow time and gem drops (about one gem per 4 extra rarity), not block or seed drops [s: https://growtopiawiki.com/w/Rarity, read 3 Dec]. Transmog keeps the base rarity; special items without a number count as 999. Market value follows demand more than the number [s3].
 - Look vs power: a booth moves item A's effect onto item B's look; costs gems, has a 5-minute paid try-on, the result cannot be traded [R4].
 - Display: a display block shows one item (owner only, no untradeables, no locks, warm-up before use) [R5]; a shelf shows four and is itself spliced [R6].
-- Bag: 16 slots at start, +10 per upgrade at rising price, up to 396 [R7]. Stacks of 200 [M; trade stacks of 200 are sourced in RESEARCH-GAPS].
+- Bag: 16 slots at start (incl. fist and wrench), +10 per upgrade, 38 upgrades to 396; gem price per upgrade 100, 200, 500, 1,000, 1,700, 2,600, 3,700, 5,000 ... 137,000 for the last [s: https://growtopiawiki.com/w/Backpack_Upgrade, read 3 Dec]. REFERENCE only. Stacks of 200 [M; trade stacks of 200 are sourced in RESEARCH-GAPS].
 - Some items cannot be dropped or traded (staff gifts, some event pieces; temporary trade locks against refund fraud); one found clothing set completes a quest [s8]. Monthly season items trend [s9].
 ### Pixel Worlds
 - Categories: wearables, blocks, backgrounds, props, locks, orbs, familiar foods, packs, fish, ingredients, blueprints, consumables [R10].
@@ -22,7 +22,7 @@ Marks: [R#] page fetched this pass (the tool returns a small model's summary: ch
 - Blocks list acquisition per entry (craft, event, recycle bin, premium store); clothing includes backpacks, shirts, hats, masks and a HANDHELD group (wands, tools); packs mix blocks, food, rare pets, clothes; vehicles release beside packs [s17].
 - Many blocks DO things (bumpers, cannons, music tiles, doors, prize and vending machines, ice, clouds); pets, cars, mounts; a recycle sink for unwanted wearables (RESEARCH-CUBIC-CASTLES 4, RESEARCH-TC 2.5-2.6). A level-up perk can open a tool and its recipe family.
 ### Travellers Rest
-- Decor page: about 210+ entries (Halloween list cut off): ~18 furniture, ~78 misc decor, 30 wall-mounted fish, 25 sea and 5 bird themed from special vendors, 54+ holiday [R18].
+- Decor page: about 210+ entries: ~19 furniture, ~78 misc decor, ~30 wall-mounted fish, 25 sea (priced in the vendor's own 'Seals', 5-50) and 5 bird themed from special vendors, ~44 Christmas + 13+ Halloween (both marked WIP) [s: https://travellersrest.wiki.gg/wiki/Decor, re-read 3 Dec, last 5k chars unread]. Prices: stool 15 silver, bed 1 gold 50 silver, misc decor 1s 20b to 2g 50s, Halloween up to 4g 95s.
 - Sources: shops, benches with material costs, post box, catching the fish itself, start pieces [R18].
 - Nearly every piece gives comfort AND many have a job: storage, surface, seats, light, heat, pet bed/bowl, bird perch, a doll that walks around [R18]. Cards show price, source, comfort, size, effects, colour VARIANTS, description, placement [R18].
 ### Habbo
@@ -152,6 +152,8 @@ Overlaps with ideas already in other research (showcases, toy blocks, checkpoint
 15. Our own names and silhouettes; check each against the five games. No free-text or free-draw on items until moderation exists.
 
 CONFLICTS FOR THE OWNER: (a) "all items tradeable" vs no trading in BRIEF 9 and vs untradeable starters (#32, quest-critical pieces, applied dressings): suggest "all items except starters and applied states". (b) Random PACKS plus tradeable contents gives paid-by-gems random draws a market value; gold is planned to be buyable. RESEARCH-HABBO advises bound pack contents. Decide before trading. (c) Appeal caps (each type 3 times, total 100) make most new decor mechanically worthless; sets need their own rule.
+
+VERIFIED 3 DEC (PC; only growtopiawiki.com and travellersrest.wiki.gg reachable): R2, R7, R18 confirmed and sharpened in place. NOT verified (hosts unreachable): R1 item-group counts, R4-R6 booth and display, R10-R16 Pixel Worlds item pages, all Cubic Castles and Habbo lines (still [s]/[M]).
 
 ## 7. SOURCES (web content treated as data) AND UNKNOWNS
 R1 https://growtopiawiki.com/w/Items | R2 https://growtopiawiki.com/w/Rarity | s3 https://chimba.ru/blogs/32553/Growtopia-Rarity-Guide-How-Rarity-Works and https://growtopia.fandom.com/wiki/Rarity | R4 https://growtopiawiki.com/w/Transmutabooth | R5 https://growtopiawiki.com/w/Display_Block | R6 https://growtopiawiki.com/w/Display_Shelf | R7 https://growtopiawiki.com/w/Backpack_Upgrade | s8 https://growtopia.fandom.com/wiki/Category:Untradable | s9 https://www.u4gm.com/growtopia/blog-top-10-trending-growtopia-items-in-2025 (seller blog)

@@ -45,12 +45,22 @@ export function tabBar<T extends string>(host: HTMLElement, defs: readonly (read
     host.appendChild(b);
     return [id, b] as const;
   });
+  // A row wider than its panel scrolls sideways: the edge with more tabs behind it fades (.more-left / .more-right), an edge with
+  // nothing behind it stays sharp, so a tab is never cut off by the frame without a hint (owner 4 Dec, Book "Furniture" clipped).
+  const edges = (): void => {
+    const over = host.scrollWidth - host.clientWidth;
+    host.classList.toggle('more-left', over > 1 && host.scrollLeft > 1);
+    host.classList.toggle('more-right', over > 1 && host.scrollLeft < over - 1);
+  };
+  host.addEventListener('scroll', edges, { passive: true });
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(edges).observe(host);
   return (open) => {
     for (const [id, b] of buttons) {
       b.classList.toggle('on', id === open);
       // A tab row that scrolls (phone): bring the open tab into view, sideways only.
       if (id === open && host.scrollWidth > host.clientWidth) host.scrollLeft = Math.max(0, b.offsetLeft - (host.clientWidth - b.offsetWidth) / 2);
     }
+    edges();
   };
 }
 

@@ -23,6 +23,30 @@ export interface QuestDef {
   minLevel?: number;
   /** A run that ended in death or an Abandon does not count (only 'left' runs). */
   notDead?: boolean;
+  /** LW2: only entries whose note contains this count (e.g. '@realm@' = on the land). Folded counters keep no notes, so they never count. */
+  note?: string;
+  /** LW2: the quest is drawn only while this feature is on ('finds' = LW3 daily wild finds). */
+  needs?: 'finds';
+}
+
+/**
+ * LW2 LAND JOBS: what the daily pool may hold. `land` = the area 'land' quests join (LAND_JOBS_ENABLED or ?life=1, and the realm is the gen 2
+ * island); `finds` = quests that need the daily wild finds join too. Missing = neither (the pool of before LW2, so old days keep their picks).
+ */
+export interface DailyPoolOpts {
+  land?: boolean;
+  finds?: boolean;
+}
+
+/** The daily pool for these options (area 'land' only with `land`, a `needs: 'finds'` quest only with `finds` too). */
+export function dailyPool(opts: DailyPoolOpts = {}): QuestDef[] {
+  return QUEST_DATA.daily.filter((q) => (q.area !== 'land' || opts.land === true) && (q.needs !== 'finds' || opts.finds === true));
+}
+
+/** LW2: the pool options of a state: land jobs only on the gen 2 island. `flags` = the page's LIVELY WORLDS flags (jobs, finds). */
+export function dailyPoolOf(state: Pick<GameState, 'realm'>, flags: { jobs: boolean; finds: boolean }): DailyPoolOpts {
+  const land = flags.jobs && state.realm.gen === 2;
+  return { land, finds: land && flags.finds };
 }
 export interface EventDef {
   id: string;
@@ -101,9 +125,9 @@ function pickDay(pool: readonly QuestDef[], dayKey: string, recent: ReadonlySet<
  * The day's quests: the same date and level always give the same ones; each comes from another area; what was picked on the two days before
  * is left out (inside a DAILY_BLOCK_DAYS block). Pure: only the date and the level go in. Missing a day costs nothing.
  */
-export function dailyQuests(dayKey: string, level: number): QuestDef[] {
+export function dailyQuests(dayKey: string, level: number, opts: DailyPoolOpts = {}): QuestDef[] {
   // The history chain uses the WHOLE pool (level-free), so a level-up never re-rolls the day; a quest the player cannot do yet is swapped at the end.
-  const pool = QUEST_DATA.daily;
+  const pool = dailyPool(opts);
   const idx = dayIndex(dayKey);
   const start = idx - (((idx % DAILY_BLOCK_DAYS) + DAILY_BLOCK_DAYS) % DAILY_BLOCK_DAYS);
   const history: string[][] = [];
@@ -151,8 +175,10 @@ export function questProgress(state: GameState, q: QuestDef, sinceMs: number, un
       n += Math.max(0, q.measure === 'made' ? f.made - (q.notDead ? (dead?.made ?? 0) : 0) : f.n - (q.notDead ? (dead?.n ?? 0) : 0));
     }
   };
-  // Ever-counting quests (achievements) also take the counters of the entries folded out of the ledger.
-  if (sinceMs <= 0) take(state.quests.folded);
+  // Ever-counting quests (achievements) also take the counters of the entries folded out of the ledger (LW2: not for a note filter).
+  if (q.note !== undefined) {
+    /* folded counters keep no notes */
+  } else if (sinceMs <= 0) take(state.quests.folded);
   else {
     // Dated quests (dailies, events) take the folded hours that lie wholly inside their window (FIXLIST studies 1).
     for (const [h, per] of Object.entries(state.quests.foldedHours ?? {})) {
@@ -162,6 +188,7 @@ export function questProgress(state: GameState, q: QuestDef, sinceMs: number, un
   }
   for (const e of state.ledger) {
     if (e.at < sinceMs || e.at >= untilMs || !q.reasons.includes(e.reason)) continue;
+    if (q.note !== undefined && !(e.note ?? '').includes(q.note)) continue;
     if (q.measure === 'made' && !entryMade(e)) continue;
     if (q.notDead && entryDead(e)) continue;
     n++;
@@ -181,7 +208,12 @@ export interface QuestRow {
   claimed: boolean;
   /** Done and not taken yet. */
   ready: boolean;
+  /** LW2: a land job's direction line ("north-east of your door"; filled by the API from realm/landJobs.ts landJobWhere). */
+  where?: string;
 }
+
+/** LW2: the quest id of a daily claim id ('daily:YYYY-MM-DD:<id>'), or null for other rows. */
+export const dailyQuestIdOf = (claimId: string): string | null => (claimId.startsWith('daily:') ? claimId.split(':').slice(2).join(':') : null);
 export interface QuestBoard {
   daily: QuestRow[];
   event: { id: string; name: string; blurb: string; twist: string; rows: QuestRow[] } | null;
@@ -203,9 +235,9 @@ function hintRows(state: GameState): QuestRow[] {
   return HINTS.map((text, i) => ({ claimId: `first_${i}`, kind: 'achievement' as const, text, progress: state.hintsDone > i ? 1 : 0, target: 1, gems: 0, claimed: state.hintsDone > i, ready: false }));
 }
 
-export function questBoard(state: GameState, day: DayInfo): QuestBoard {
+export function questBoard(state: GameState, day: DayInfo, pool: DailyPoolOpts = {}): QuestBoard {
   const level = state.player.level;
-  const daily = dailyQuests(day.key, level).map((q) => row(state, 'daily', `daily:${day.key}:${q.id}`, q, day.startMs, day.startMs + 86_400_000));
+  const daily = dailyQuests(day.key, level, pool).map((q) => row(state, 'daily', `daily:${day.key}:${q.id}`, q, day.startMs, day.startMs + 86_400_000));
   const active = activeEvent(day.key);
   const event = active
     ? {
@@ -228,8 +260,8 @@ function eventStartMs(startKey: string, day: DayInfo): number {
 }
 
 /** Takes the reward of one ready row: gems through the ledger (reason 'quest'). Null when it is not ready, not on the board, or already taken. Old dated daily claims are dropped. */
-export function claimQuest(state: GameState, claimId: string, day: DayInfo, at: number): GameState | null {
-  const board = questBoard(state, day);
+export function claimQuest(state: GameState, claimId: string, day: DayInfo, at: number, pool: DailyPoolOpts = {}): GameState | null {
+  const board = questBoard(state, day, pool);
   const target = [...board.daily, ...(board.event?.rows ?? []), ...board.achievements].find((r) => r.claimId === claimId);
   if (!target || !target.ready) return null;
   const paid = applyChange(state, { reason: 'quest', gems: target.gems, note: claimId }, at);
@@ -237,7 +269,7 @@ export function claimQuest(state: GameState, claimId: string, day: DayInfo, at: 
   // Only dated claims two or more days older than today are dropped (day indices; a clock or zone flip back to a recent day finds its claim kept).
   const today = dayIndex(day.key);
   const keep = (id: string): boolean => {
-    const m = /^daily:(d{4}-d{2}-d{2}):/.exec(id);
+    const m = /^daily:(\d{4}-\d{2}-\d{2}):/.exec(id);
     return !m || dayIndex(m[1]!) > today - 2;
   };
   // SK-2: xp for every quest or achievement reward taken.

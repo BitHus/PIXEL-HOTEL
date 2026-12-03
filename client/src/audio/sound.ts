@@ -6,7 +6,7 @@ import { Music } from './music.ts';
 import type { TrackId } from './musicData.ts';
 import { volumeGain } from './sequencer.ts';
 import { AmbienceBed } from './ambienceBed.ts';
-import type { BedScene } from './ambienceMix.ts';
+import type { BedScene, SoundZone } from './ambienceMix.ts';
 
 export type SoundName = 'step' | 'coin' | 'bell' | 'pop' | 'click' | 'hit' | 'hurt' | 'clink' | 'murmur' | 'pour' | 'pourTick' | 'kill' | 'chestOpen' | 'windup' | 'levelUp' | 'stairs' | 'found' | 'cast' | 'splash' | 'reelTick' | 'rustle' | 'door' | 'arrive' | 'ready' | 'collect' | 'uiOpen' | 'uiClose' | 'serve' | 'bite' | 'confirm' | 'error' | 'scoop' | 'pourWater';
 
@@ -31,6 +31,7 @@ export class Sound {
   private stepFlip = false;
   private bedScene: BedScene | null = null;
   private bedNight = false;
+  private bedZone: SoundZone | null = null;
   private crowd = 0;
   private readonly bed = new AmbienceBed();
   private readonly music = new Music();
@@ -91,8 +92,9 @@ export class Sound {
    * 'outdoor' = soft wind (and a faint air hiss by day). Looping, synthesised, crossfades 0.8 s when the place changes, off with `null`, with sound off
    * or at Ambience 0. Safe to call before the first tap: it starts on unlock.
    */
-  setAmbience(scene: BedScene | null, crowd = 0, night = false): void {
+  setAmbience(scene: BedScene | null, crowd = 0, night = false, zone: SoundZone | null = null): void {
     this.bedScene = scene;
+    this.bedZone = zone;
     this.crowd = Math.max(0, Math.min(1, crowd));
     this.bedNight = night;
     this.syncAmbience();
@@ -105,7 +107,7 @@ export class Sound {
 
   /** The beds follow the sound setting: sound off = no bed at all. */
   private syncAmbience(): void {
-    this.bed.set(this.bedScene, this.crowd, this.bedNight, this.enabled && this.volume > 0);
+    this.bed.set(this.bedScene, this.crowd, this.bedNight, this.enabled && this.volume > 0, this.bedZone);
   }
 
   /** A short tune (step 9g-2): notes of [Hz, ms], soft triangle tones, one after the other. Follows the sound setting. */

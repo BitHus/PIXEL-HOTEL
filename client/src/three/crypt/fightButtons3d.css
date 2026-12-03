@@ -104,3 +104,25 @@ body:not(.in-mine3d) #ui .fb3d-mine {
 :root[data-size='phone'] #ui .fb3d .key-hint {
   display: none;
 }
+
+/* TWO THUMBS ACTION meaning (fightButtons3d.ts meaning(): data-act + .fb3d-act-label 'Use' / 'Down' / 'Dig'; .dim = nothing to do).
+   Coder placeholder look: the word under the icon, the disc dimmed when idle; the artist may restyle (e.g. an icon per data-act). */
+#ui .fb3d .fb3d-act-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  font-family: var(--font), sans-serif;
+  font-size: 11px;
+  line-height: 12px;
+  text-align: center;
+  color: #ead4aa;
+  text-shadow: 1px 1px 0 #181425, -1px 1px 0 #181425, 1px -1px 0 #181425, -1px -1px 0 #181425;
+  pointer-events: none;
+}
+#ui .fb3d .fb3d-act-label[hidden] {
+  display: none;
+}
+#ui .fb3d-attack.dim > .pixel-icon {
+  opacity: 0.55;
+}

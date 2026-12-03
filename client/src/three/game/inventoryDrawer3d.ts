@@ -38,6 +38,10 @@ export interface InventoryDrawerHooks {
   storage: SaveStorage;
   /** SH2: is this stack held or worn right now (a check on its cell)? */
   equipped(id: string): boolean;
+  /** GP3-4 COULD TRY: does this seed glow (an untried splice pair with another bag seed)? Class `could-try` on its cell. */
+  couldTry?(id: string): boolean;
+  /** GP3-4: the player tapped a glowing seed (it glows once; the caller remembers its pairs). */
+  couldTryLooked?(id: string): void;
   /** The hotbar element: the peek row (the handle goes on it, it rides up with the sheet). */
   hotbar: HTMLElement;
   /** The Bag button at the hotbar's right end (toggles the drawer). */
@@ -315,9 +319,14 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       }
       c.classList.toggle('dim', e.count === 0 || (e.kind === 'furniture' && !h.usable(e.id)));
       c.classList.toggle('picked', e.id === picked);
+      c.classList.toggle('could-try', h.couldTry?.(e.id) === true);
       c.addEventListener('click', () => {
         picked = picked === e.id ? null : e.id;
         looked(e);
+        if (c.classList.contains('could-try')) {
+          c.classList.remove('could-try');
+          h.couldTryLooked?.(e.id);
+        }
         c.querySelector('.inv3d-new')?.remove();
         c.classList.remove('is-new');
         if (assign && assign.id !== picked) setAssign(null);

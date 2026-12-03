@@ -9,8 +9,10 @@ import * as THREE from 'three';
 import {
   ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_CAVES_ENABLED, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, liftDepths, runLadderHint, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type RunResult, type RunUpdate,
-  PICKAXE_COOLDOWN_MS,
+  PICKAXE_COOLDOWN_MS, useTarget,
 } from '@pixel-hotel/shared';
+import { ActionAim, actionLabel } from '../crypt/actionAim.ts';
+import { ActionRing3d } from '../crypt/actionRing3d.ts';
 import { FogMemory } from '../../dungeon/fog.ts';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { liftPicker } from './mineLift3d.ts';
@@ -114,14 +116,28 @@ export function setupMine3d(h: Mine3dHooks) {
   const ray = new THREE.Raycaster();
   const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const fog = new FogMemory();
+  /** TWO THUMBS: the ACTION aim (facing, kept target) and the ring under the enemy it would hit. */
+  const aim = new ActionAim();
+  const ring = new ActionRing3d(scene);
+  /** TWO THUMBS: the manualExit mode last sent to the run (null = not sent on this visit). */
+  let exitModeSent: boolean | null = null;
+  let downSaid = false;
   const hud = createMineHud3d(h.ui, { potion: () => input({ t: 'drink_potion' }), ropeUp: () => input({ t: 'rope_up' }), say: (text) => toast(text) });
   // Q9 + Q10: the Attack (hold repeats) and Dodge buttons, F / Space on a PC (the same rule as the crypt).
   const fight = createFightButtons3d(h.ui, 'mine', {
     attack: () => {
-      // CONTROLS BY PLACE: with no enemy in reach the action button DIGS the block ahead (hold repeats on the pickaxe beat).
       const r = run;
-      if (r && h.placeControls?.() && !r.enemies.some((e) => e.hp > 0 && Math.hypot(e.x - r.player.x, e.y - r.player.y) <= ATTACK_AUTO_REACH)) {
-        const cell = aheadDig(r, fog.seen, r.player, aimDir);
+      // TWO THUMBS ACTION (crypt/actionAim.ts): the facing cone + 600 ms keep picks the enemy, else 'Use' (chest, or Down on the open
+      // ladder within ACTION_USE_REACH: the rule goes one depth deeper), else dig ahead below.
+      const thumbs = h.thumbs?.() ?? false;
+      if (r && thumbs) {
+        const e = aim.pick(r, r.timeMs + r.carryMs);
+        if (e) return input({ t: 'attack', id: e.id, hold: true });
+        if (useTarget(r)) return input({ t: 'use' });
+      }
+      // CONTROLS BY PLACE: with no enemy in reach the action button DIGS the block ahead (hold repeats on the pickaxe beat).
+      if (r && (h.placeControls?.() || thumbs) && !r.enemies.some((e) => e.hp > 0 && Math.hypot(e.x - r.player.x, e.y - r.player.y) <= ATTACK_AUTO_REACH)) {
+        const cell = aheadDig(r, fog.seen, r.player, thumbs ? aim.facing : aimDir);
         if (cell === null) {
           if (clockS - noTargetAt > 1.5) toast('Nothing to dig ahead.');
           noTargetAt = clockS;
@@ -258,6 +274,9 @@ export function setupMine3d(h: Mine3dHooks) {
     sample(r);
     digWant = null;
     disp = { x: r.player.x, y: r.player.y };
+    aim.reset(disp);
+    ring.show(null, 0, true);
+    downSaid = false;
     me.c.pos = { ...disp };
     me.c.stop();
     rig.setBounds(r.map.cols, r.map.rows);
@@ -267,6 +286,7 @@ export function setupMine3d(h: Mine3dHooks) {
   async function enter(r: DungeonRun, paused: boolean): Promise<void> {
     active = true;
     run = r;
+    exitModeSent = null;
     home = { ...me.c.pos };
     roomSpeed = me.c.speed;
     pendingMs = 0;
@@ -403,6 +423,7 @@ export function setupMine3d(h: Mine3dHooks) {
         flashScreen(h.ui, 120, 'hurt');
         shake = Math.max(shake, 0.12);
       } else if (e.t === 'hit') {
+        aim.hit(e.enemyId, r.timeMs);
         mobs.hit(e.enemyId, { x: disp.x / U, z: disp.y / U });
         playSwing(me.c, 'swing');
         hitStopUntil = clockS + HIT_STOP_S;
@@ -410,8 +431,8 @@ export function setupMine3d(h: Mine3dHooks) {
       else if (e.t === 'dodge') {
         rollAt = clockS;
         me.c.face(Math.atan2(e.dx, e.dy));
-      } else if (e.t === 'no_target') {
-        if (clockS - noTargetAt > 1.5) toast('No enemy in reach.');
+      } else if (e.t === 'no_target' || e.t === 'no_use') {
+        if (clockS - noTargetAt > 1.5) toast(e.t === 'no_use' ? 'Nothing to use here.' : 'No enemy in reach.');
         noTargetAt = clockS;
       }
       else if (e.t === 'kill') mobs.kill(e.enemyId);
@@ -506,6 +527,8 @@ export function setupMine3d(h: Mine3dHooks) {
     run = null;
     hud.show(false);
     fight.show(false);
+    fight.meaning(null);
+    ring.show(null, 0, true);
     steerer.reset();
     rollAt = -1;
     me.c.root.scale.set(1, 1, 1);
@@ -716,6 +739,21 @@ export function setupMine3d(h: Mine3dHooks) {
       const hint = ladderHintAfterGuardian(r); // a cave floor: the ladder hint; an old dig run: the portal hint
       map.update(dt, t, { x: ax, z: az }, hint?.near ?? 0);
       mobs.update(dt, t, r, fog.lit, { x: ax, z: az }, { pos: (id) => mobTrails.at(id, rt), frozen: t < hitStopUntil });
+      // TWO THUMBS: the ladder waits for ACTION 'Down' (the rule's manualExit follows the scheme), the facing, the ACTION word, the ring.
+      const thumbsOn = h.thumbs?.() ?? false;
+      if (!halted && r.status === 'active' && r.dig && exitModeSent !== thumbsOn) {
+        exitModeSent = thumbsOn;
+        input({ t: 'exit_mode', manual: thumbsOn });
+      }
+      aim.track(disp, steerer.dir ?? (stickAim ? aimDir : null));
+      const live = thumbsOn && r.status === 'active';
+      const meaning = live ? actionLabel(r, aheadDig(r, fog.seen, r.player, aim.facing) !== null) : null;
+      fight.meaning(meaning);
+      if (meaning === 'down' && !downSaid) toast('The ladder: tap Down to climb deeper.');
+      downSaid = meaning === 'down';
+      const tgt = live ? aim.ringTarget(r, r.timeMs + r.carryMs) : null;
+      const tp = tgt ? (mobTrails.at(tgt.id, rt) ?? tgt) : null;
+      ring.show(tp ? { x: tp.x / U, z: tp.y / U } : null, t, prefersReducedMotion());
       // The lantern hangs a little toward the camera, so the avatar's face and the blocks in front are lit (not only the top of its head).
       lantern.position.set(ax + g.x * 0.7, 2.3, az + g.z * 0.7);
       lantern.distance = (lightPx / U) * 1.35;

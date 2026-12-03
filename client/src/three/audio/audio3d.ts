@@ -14,7 +14,9 @@ import { blockMaterial, blockVoice, HOLD_GAP_MS, variation, type BlockMaterial, 
 import { blockSfx,fishSfx, musicFor3d, SFX3D, STEP_EVERY_S, tavernSfx, type Sfx3d } from './audioMap3d.ts';
 import { ambienceGain, scaleParts } from '../../audio/ambienceMix.ts';
 import { AmbienceClock, ambienceScene, type AmbientCue } from './ambience3d.ts';
-import { birdChirp, callBellDing, songChime, springBoing, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
+import { areaSoundOn } from './areaSoundFlag.ts';
+import { soundZoneAt, ZoneHold, areaLandOf, type SoundZone } from './soundZone3d.ts';
+import { frogCroak, gullCry, millCreak, stoneHum, birdChirp, callBellDing, songChime, springBoing, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
 import { footstep, placeSurface, type Surface } from './surfaces3d.ts';
 import { toastCue, watchToasts } from './uiCues3d.ts';
 import { cueMs, VoiceLimiter, type StartOpts } from './voiceLimiter.ts';
@@ -43,6 +45,11 @@ class Audio3d {
   private readonly voices = new VoiceLimiter();
   private readonly clock = new AmbienceClock();
   private ambience = true;
+  /** LW4: where the avatar stands on the island (soundWire3d), null outside the realm. */
+  private areaAt: () => { gen: number; seed: number; x: number; z: number } | null = () => null;
+  private readonly zoneHold = new ZoneHold();
+  private zone: SoundZone | null = null;
+  private zoneT = 0;
   /** Day or night outdoors (soundWire3d sets it from the stage; default day). */
   private isNight: () => boolean = () => false;
   /** The surface under the feet when a place knows it (the realm's block), else null = the place's own (surfaces3d placeSurface). */
@@ -81,6 +88,28 @@ class Audio3d {
     this.surfaceAt = f;
   }
 
+  /** soundWire3d (LW4): the avatar's gen, seed and column in the realm, or null elsewhere. Only read while AREA_SOUND_ENABLED / ?life=1. */
+  setAreaSource(f: () => { gen: number; seed: number; x: number; z: number } | null): void {
+    this.areaAt = f;
+  }
+
+  /** LW4: the area zone now (re-read 4 times a second, held 700 ms before a change), null when off / outside the realm. */
+  private updateZone(dtS: number): void {
+    this.zoneT -= dtS;
+    if (this.zoneT > 0) return;
+    this.zoneT = 0.25;
+    let raw: SoundZone | null = null;
+    const p = areaSoundOn() ? this.areaAt() : null;
+    const land = p ? areaLandOf(p.gen, p.seed) : null;
+    if (p && land) raw = soundZoneAt(land, p.x, p.z);
+    else this.zoneHold.reset();
+    const next = land ? this.zoneHold.update(raw, performance.now()) : null;
+    if (next !== this.zone) {
+      this.zone = next;
+      this.applyAmbience();
+    }
+  }
+
   /** Settings > Sound 'Ambience': the beds (murmur, hearth, wind, birds) on or off; saved on the device. */
   ambienceOn(): boolean {
     return this.ambience;
@@ -98,7 +127,7 @@ class Audio3d {
   /** The looping bed of the place (tavern: rumble, hearth, murmur; outdoors incl. the realm: wind), while Ambience is on and above 0. */
   private applyAmbience(): void {
     this.bedNight = this.isNight();
-    this.sound?.setAmbience(this.ambience ? ambienceScene(this.place) : null, this.crowd(), this.bedNight);
+    this.sound?.setAmbience(this.ambience ? ambienceScene(this.place) : null, this.crowd(), this.bedNight, this.zone);
   }
   private bedNight = false;
 
@@ -175,6 +204,10 @@ class Audio3d {
       : c === 'laugh' ? laugh(Math.random)
       : c === 'wind' ? windGust(this.isNight() ? 0.6 : 0.4, Math.random)
       : c === 'bird' ? birdChirp(Math.random)
+      : c === 'frog' ? frogCroak(Math.random)
+      : c === 'gull' ? gullCry(Math.random)
+      : c === 'creak' ? millCreak(Math.random)
+      : c === 'hum' ? stoneHum(Math.random)
       : cricket(Math.random);
     const factor = ambienceGain(this.prefs?.ambienceVolume ?? AMBIENCE_DEFAULT_VOLUME);
     if (factor <= 0) return;
@@ -315,8 +348,9 @@ class Audio3d {
     this.panelWas = panelOpen;
     // The ambient one-shots (hearth, chatter, wind, birds or crickets); nothing while Ambience is off or the tab sleeps.
     if (this.ambience && this.sound && !document.hidden) {
+      this.updateZone(dt);
       if (this.isNight() !== this.bedNight) this.applyAmbience(); // dusk and dawn change the wind
-      const due = this.clock.tick({ scene: ambienceScene(this.place), crowd: this.crowd(), night: this.isNight() }, Math.min(dt, 0.25) * 1000, Math.random);
+      const due = this.clock.tick({ scene: ambienceScene(this.place), crowd: this.crowd(), night: this.isNight(), zone: this.zone }, Math.min(dt, 0.25) * 1000, Math.random);
       for (const c of due) this.ambient(c);
     }
   }

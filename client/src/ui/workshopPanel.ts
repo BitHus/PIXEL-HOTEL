@@ -140,7 +140,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       ['crafting', 'hammer', 'Crafting'],
       ['carpentry', 'chair', 'Carpentry'],
       ['dye', 'pot', 'Dye tub'],
-      ['blacksmith', 'sword', 'Blacksmith'],
+      ['blacksmith', 'potion', 'Potions'],
       ['forge', 'workshop', 'Forge'],
     ] as const,
     (t) => {
@@ -279,7 +279,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       list.append(el('div', 'panel-info', 'Boil crops into dye, then tint clear glass with it: 4 glass and 1 dye make 4 stained glass blocks you can see through.'));
       for (const r of recipesAt('dye')) list.append(recipeRow(r, p));
     } else if (tab === 'blacksmith') {
-      list.append(el('div', 'panel-info', 'Potions go with you into the dungeon and the mine. Swords and armor are made at the Forge.'));
+      list.append(el('div', 'panel-info', 'Health potions go with you into the dungeon and the mine. Swords and armor are made at the Forge tab.'));
       for (const g of GEAR_TYPES) list.append(gearRow(g, p));
     } else {
       const grid = el('div', 'forge-grid');

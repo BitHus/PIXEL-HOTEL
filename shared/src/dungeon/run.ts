@@ -285,6 +285,8 @@ export type RunEvent =
   | { t: 'dodged'; enemyId: number }
   /** Q10: the attack button found no enemy within ATTACK_AUTO_REACH. */
   | { t: 'no_target' }
+  /** TWO THUMBS: the 'use' input found no chest or open exit within ACTION_USE_REACH. */
+  | { t: 'no_use' }
   | { t: 'kill'; enemyId: number; kind: EnemyKind; xp: number; mimic: boolean }
   | { t: 'level_up'; level: number }
   /** rank: only for drops that rolled a rank above common (step 9e: the coloured, sparkling drop text). */
@@ -342,6 +344,8 @@ export interface DungeonRun {
   rocks: Rock[];
   /** MG-3: the dig mine's blocks and hazards (set only in a dig mine run; place is then 'mine', floor is the depth). */
   dig?: DigState;
+  /** TWO THUMBS: true = the dig mine's ladder never pauses the run by itself; the ACTION 'use' input goes down (missing = the old automatic exit choice). */
+  manualExit?: boolean;
   /** Gems on the floor of this floor (step BG4); gone when the floor is left. */
   pickups: GemPickup[];
   /**
@@ -384,6 +388,11 @@ export type DungeonInput =
   /** Q10 ATTACK BUTTON: hit enemy `id` (or the nearest within ATTACK_AUTO_REACH); hold = repeat at the weapon cooldown until attack_release or its death. */
   | { t: 'attack'; id?: number; hold?: boolean }
   | { t: 'attack_release' }
+  /** TWO THUMBS ACTION 'Use' (actionUse in combat.ts): open the unopened chest within ACTION_USE_REACH, else at the open exit within reach
+   *  go down (dig mine, a deeper depth there) or ask the exit choice; nothing in reach = 'no_use'. */
+  | { t: 'use' }
+  /** TWO THUMBS: manual = the dig mine's ladder waits for 'use' instead of pausing the run when walked onto. */
+  | { t: 'exit_mode'; manual: boolean }
   | { t: 'click_rock'; id: number }
   /** MG-3: dig the block at this cell (walks next to it first). */
   | { t: 'click_dig'; c: number; r: number }

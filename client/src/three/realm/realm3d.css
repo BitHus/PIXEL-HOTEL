@@ -76,6 +76,37 @@ body.in-realm3d .em3d-btn {
   transform: translateY(2px) scale(0.95);
   background: rgba(190, 74, 47, 0.85);
 }
+/* TWO THUMBS (body.thumbs-on, docs/PLAN-PHONE-CONTROLS-RUNS.md): the realm uses the run cluster places instead of the column above:
+   ACTION 68 px at 50 / 114 and JUMP 52 px at 126 / 96 (centres from right / bottom at 360x780, bottom-clear 64), measured from the
+   hotbar top (--bottom-clear) so a taller hotbar lifts both; left-handed mirrors. Placement only (the look stays above). */
+body.thumbs-on #ui .rl3d {
+  inset: 0;
+  display: block;
+}
+body.thumbs-on #ui .rl3d[hidden] {
+  display: none;
+}
+body.thumbs-on #ui .rl3d .fb3d-btn {
+  position: absolute;
+  margin: 0;
+  pointer-events: auto;
+}
+body.thumbs-on #ui .rl3d .rl3d-act {
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(var(--bottom-clear, 64px) + 16px);
+}
+body.thumbs-on #ui .rl3d .rl3d-jump {
+  right: calc(100px + env(safe-area-inset-right));
+  bottom: calc(var(--bottom-clear, 64px) + 6px);
+}
+body.thumbs-on.hand-left #ui .rl3d .rl3d-act {
+  right: auto;
+  left: calc(16px + env(safe-area-inset-left));
+}
+body.thumbs-on.hand-left #ui .rl3d .rl3d-jump {
+  right: auto;
+  left: calc(100px + env(safe-area-inset-left));
+}
 .rl3d-stats {
   position: fixed;
   left: 8px;

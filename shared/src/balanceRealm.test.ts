@@ -2,7 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { mixedGemsPerHour, seedRatio } from './balance.ts';
 import { FORAGE_REGROW_MS, FORAGE_SPOTS_MAX } from './config/realmForage.ts';
-import { forageValuePerHour, landmarkOneOffs, realmStartYield, worldStartYield } from './balanceRealm.ts';
+import { DAILY_FINDS_PER_DAY } from './config/realmLife.ts';
+import { dailyFindsValuePerDay, forageValuePerHour, landmarkOneOffs, realmStartYield, worldStartYield } from './balanceRealm.ts';
+import { claimDailyFind, dailyFinds } from './realm/dailyFinds.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { decodeRealm } from './realm/codec.ts';
 import { world2 } from './realm/gen2/world.ts';
@@ -78,5 +80,28 @@ describe('G6 wild patches stay a calm side loop', () => {
     expect(v.gems).toBe(0);
     expect(v.gold).toBe(0);
     expect(v.itemValue).toBeLessThanOrEqual(mixedGemsPerHour('new') / 2);
+  });
+});
+
+describe('LW3 daily wild finds stay small (plan 4: one day at or under 10 minutes of mixed play, 0 gems)', () => {
+  it('the dearest possible day (dearest bundle on every find + the dearest decor piece) is worth at most 10 mixed minutes', () => {
+    const v = dailyFindsValuePerDay(DAILY_FINDS_PER_DAY);
+    expect(v.gems).toBe(0);
+    expect(v.gold).toBe(0);
+    expect(v.itemValue).toBeGreaterThan(0);
+    expect(v.itemValue).toBeLessThanOrEqual(mixedGemsPerHour('new') / 6);
+  });
+  it('on real islands (6 seeds, 8 days each) every claim leaves the wallet as it was', () => {
+    for (let k = 0; k < 6; k++) {
+      const p = createNewPlayer(undefined, 0);
+      let s = { ...p, realm: newRealm(realmSeedFrom(k + 11, `land${k}`), undefined, 2) };
+      for (let d = 20_000; d < 20_008; d++)
+        for (const f of dailyFinds(2, s.realm.seed, d)) {
+          const r = claimDailyFind(s, f.id, d * 86_400_000 + 1000);
+          if (!r.ok) throw new Error(r.problem);
+          expect(r.state.player.wallet).toEqual(s.player.wallet);
+          s = r.state;
+        }
+    }
   });
 });

@@ -95,6 +95,14 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
     'Realm blocks break in half the hits (never paid; a setting for comfort)',
     'Controls',
   );
+  // SERVING LOOP 4 DEC ONE-TAP CARRY (owner YES, trial, default off; ?autocarry=1 forces it on): the poured mug goes straight to the
+  // guest it was poured for (tavern/serveLoop.ts autoCarryTarget, then the existing GameAPI.carryHeld). Read at every pour, no reload.
+  menu.addSetting(
+    () => `One-tap carry: ${loadPrefs(storage).autoCarry ? 'on' : 'off'}`,
+    () => savePrefs(storage, { ...loadPrefs(storage), autoCarry: !loadPrefs(storage).autoCarry }),
+    'Trial: the mug you pour goes straight to the guest you tapped, no second tap (same as ?autocarry=1)',
+    'Controls',
+  );
   // GP3-5 TOOL SWEEPS: the row shows only while a multi-block kill switch is on (owner 3 Dec: both off, one block per swing, no row).
   let sweep = loadPrefs(storage).sweep;
   if (SWEEP_ENABLED || HOE_ENABLED) menu.addSetting(

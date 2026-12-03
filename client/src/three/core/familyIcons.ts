@@ -19,6 +19,8 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'bucket', 'bucket_full',
   // MIDWINTER LIGHTS (art-src/ui-icons/midwinter.mjs)
   'midwinter_lantern_string', 'midwinter_stamp_2026', 'pine_bough', 'pinewarm_cider',
+  // DRINK ICONS R9 (fx/drinkCharms3d.ts bake): the pinewarm cider cask tiers (the other 40 drink ids are listed above)
+  'pinewarm_cider_aged', 'pinewarm_cider_vintage', 'pinewarm_cider_reserve',
   // stall ticket + 5 stall pieces (art-src/ui-icons/midwinter-pieces.mjs; the ticket id is also in the R11b list below)
   'midwinter_candle_stand', 'midwinter_pine_sprigs', 'midwinter_snowberry_pot', 'midwinter_banner', 'midwinter_lantern_post',
   // R11 (art-src/ui-icons/r11-blocks.mjs): the 35 blocks as family cubes

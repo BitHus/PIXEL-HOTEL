@@ -2735,14 +2735,17 @@
   font-weight: 700;
   font-size: var(--fs-md);
   line-height: 1.1;
-  overflow-wrap: anywhere;
+  /* owner 4 Dec: break between words; a single word breaks only when it is wider than the card (never "Woodcutti-ng"). */
+  overflow-wrap: break-word;
+  hyphens: manual;
 }
 
 .book-sub,
 .book-count {
   font-size: var(--fs-xs);
   line-height: 1.15;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  hyphens: manual;
 }
 
 .book-count {
@@ -2789,7 +2792,7 @@
 .book-drop-name {
   font-size: var(--fs-xs);
   line-height: 1.1;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .book-drop.unseen .book-drop-name {

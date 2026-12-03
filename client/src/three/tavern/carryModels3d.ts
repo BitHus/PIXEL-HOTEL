@@ -1,26 +1,42 @@
 // 3D CARRY MODELS (artist, 3 Dec; ROADMAP NEXT 6): the mugs, plates and the waiter's tray in the chunky style (docs/ART-FURNITURE-3D.md CH1-CH8).
-// A drink gets a vessel by its family (tankard for ale / beer / stout / porter, a clay stein for cider, a brass goblet for wine and mead,
-// a round flask for the bottled tonics), the drink's colour on top and a foam cap that leaves the colour showing; aged / vintage / reserve
-// add a brass band (vintage and reserve a brass lip too). A dish gets a bowl (soup colour, chunks, a steam wisp) or a plate with its shape
-// (pie, skewers, fish, roast lumps, else a heap). Everything that is the drink or the food (and its steam) is marked `contents`, so an empty
-// leftover hides just that (setCarryEmpty). Sizes: a tankard ~0.25 high and 0.24 wide (CH6 1.3x), a plate 0.4 wide, the tray 0.8 x 0.56.
+// SAME-MODEL RULE (owner 4 Dec): a drink is built from the SAME charm parts as its bag icon (fx/drinkCharms3d.ts + DRINK_CHARMS in
+// fx/iconBakeList.ts: glass mug for ale / beer / stout / porter, pint glass for cider, goblet for wine and mead, flask for the tonic, the
+// drink's mark, the cask-tier bands and seal), at a lower segment count (withCharmDetail) so it stays a 500-triangle surface prop.
+// A dish gets a bowl (soup colour, chunks, a steam wisp) or a plate with its shape (pie, skewers, fish, roast lumps, else a heap).
+// Everything that is the drink or the food (and its steam) is marked `contents`, so an empty leftover hides just that (setCarryEmpty);
+// a glass whose body IS the drink shows a see-through glass shell instead. Sizes: a mug ~0.26 high (CH6 1.3x), a plate 0.4 wide, the tray 0.8 x 0.56.
 import * as THREE from 'three';
 import { getDrinkType, getMaterialType, isDrinkId, isMaterialId, isPaletteName, paletteColor, type MaterialId, type PaletteName } from '@pixel-hotel/shared';
 import { itemColor } from '../core/itemColor.ts';
-import { mat, matLook } from '../kit.ts';
+import { C as CHARM, type Part, type Ramp, withCharmDetail } from '../fx/charmGeo.ts';
+import { DRINK_HANDLE_ANGLE, drinkCharmLayers, type DrinkTier } from '../fx/drinkCharms3d.ts';
+import { DRINK_CHARMS } from '../fx/iconBakeList.ts';
+import { mat } from '../kit.ts';
 
-export type DrinkVessel = 'tankard' | 'stein' | 'goblet' | 'flask';
+export type DrinkVessel = 'glass' | 'pint' | 'goblet' | 'flask';
 export type DishShape = 'bowl' | 'pie' | 'skewer' | 'fish' | 'roast' | 'heap';
 
-/** The vessel of a drink: the bottle icon = a flask; else by its name (cider = stein, wine / mead = goblet, the rest = tankard). */
+/** The plain drink an aged / vintage / reserve tier ripens from (the id itself for a plain drink). */
+function drinkBase(id: MaterialId): string {
+  if (!isDrinkId(id)) return id;
+  try {
+    return getDrinkType(id).baseId ?? id;
+  } catch {
+    return id;
+  }
+}
+
+/** The bag icon's charm of a drink: vessel, mark and ramp (DRINK_CHARMS); a drink without one gets a plain glass mug in its colour. */
+export function drinkCharmOf(id: MaterialId): { vessel: DrinkVessel; mark: string; ramp: Ramp } {
+  const c = DRINK_CHARMS[drinkBase(id)];
+  if (c) return { vessel: c[0] as DrinkVessel, mark: c[1], ramp: c[2] };
+  const col = isMaterialId(id) ? itemColor(id) : CHARM.amber;
+  return { vessel: 'glass', mark: 'none', ramp: { d: col, m: col, l: CHARM.butter, a: CHARM.white } };
+}
+
+/** The vessel of a drink: the SAME as its bag icon (glass mug, pint glass, goblet or flask). */
 export function drinkVessel(id: MaterialId): DrinkVessel {
-  if (!isMaterialId(id)) return 'tankard';
-  const m = getMaterialType(id);
-  if (m.icon.shape === 'bottle') return 'flask';
-  const name = m.name.toLowerCase();
-  if (name.includes('cider')) return 'stein';
-  if (name.includes('wine') || name.includes('mead')) return 'goblet';
-  return 'tankard';
+  return drinkCharmOf(id).vessel;
 }
 
 /** The dish shape: the bowl icon = a bowl; on a plate by its name (pie / tart, skewer, perch / fish / eel is a pie, roast / roots / turnip). */
@@ -82,8 +98,6 @@ function steam(): THREE.Material {
   steamMat ??= new THREE.MeshBasicMaterial({ color: paletteColor('white'), transparent: true, opacity: 0.5, depthWrite: false });
   return steamMat;
 }
-const brass = (): THREE.Material => matLook('gold', { rough: 0.4, metal: 0.45 });
-const pewter = (): THREE.Material => matLook('steel', { rough: 0.5, metal: 0.4 });
 type C = PaletteName | THREE.Material;
 const mm = (c: C): THREE.Material => (typeof c === 'string' ? mat(c) : c);
 
@@ -98,26 +112,13 @@ function put(p: THREE.Object3D, geo: THREE.BufferGeometry, c: C, x: number, y: n
 /** A cylinder, y = its bottom. */
 const cy = (p: THREE.Object3D, rt: number, rb: number, h: number, c: C, y: number, sides = 10, x = 0, z = 0, contents = false): THREE.Mesh =>
   put(p, new THREE.CylinderGeometry(rt, rb, h, sides), c, x, y + h / 2, z, contents);
-/** A hoop band around a body (open ended: its caps would hide inside anyway). */
-const hoop = (p: THREE.Object3D, r: number, h: number, c: C, y: number): THREE.Mesh => put(p, new THREE.CylinderGeometry(r, r, h, 10, 1, true), c, 0, y + h / 2, 0);
 /** A smooth low ball centred at (x, y, z). */
 const sp = (p: THREE.Object3D, r: number, c: C, x: number, y: number, z: number, contents = false, w = 8, h = 5): THREE.Mesh =>
   put(p, new THREE.SphereGeometry(r, w, h), c, x, y, z, contents);
-/** A fat ring handle on the +x side, standing up (a mug handle). */
-function handle(p: THREE.Object3D, x: number, y: number, r: number, t: number, c: C): void {
-  const m = put(p, new THREE.TorusGeometry(r, t, 5, 8, Math.PI), c, x, y, 0);
-  m.rotation.z = -Math.PI / 2;
-}
 /** A flat ring lying down (rims, bands). */
 function ring(p: THREE.Object3D, r: number, t: number, c: C, y: number): void {
   const m = put(p, new THREE.TorusGeometry(r, t, 4, 12), c, 0, y, 0);
   m.rotation.x = Math.PI / 2;
-}
-/** A foam cap that leaves a crescent of the drink showing: two puffs toward the back-left (light from top-left), one small one. */
-function foam(p: THREE.Object3D, r: number, y: number, c: PaletteName): void {
-  sp(p, r * 0.62, c, -r * 0.28, y, -r * 0.22, true).scale.y = 0.55;
-  sp(p, r * 0.48, c, r * 0.3, y + 0.004, -r * 0.3, true).scale.y = 0.55;
-  sp(p, r * 0.3, c, -r * 0.05, y + 0.012, r * 0.32, true).scale.y = 0.6;
 }
 /** A soft wisp of steam above a hot dish (two puffs, see-through). */
 function wisp(p: THREE.Object3D, y: number): void {
@@ -132,62 +133,56 @@ function accentOf(item: MaterialId, fallback: string): string {
 }
 
 // ---- drinks ----
+/** SAME-MODEL RULE: the carried drink uses this share of the bake's segment counts (the 500-triangle surface prop budget, CH8). */
+const CARRY_DETAIL = 0.2;
+/** Fit (world units): a carried drink stands CARRY_H high, wider if it would be narrower than CARRY_MIN_W, never over CARRY_MAX_H. */
+const CARRY_H = 0.26;
+const CARRY_MIN_W = 0.22;
+const CARRY_MAX_H = 0.31;
+let shellMat: THREE.Material | null = null;
+/** The see-through glass an EMPTY glass shows where the drink was (the drink IS the glass body in the charm). */
+function glassShell(): THREE.Material {
+  shellMat ??= new THREE.MeshStandardMaterial({ color: CHARM.silver, roughness: 0.2, transparent: true, opacity: 0.38, depthWrite: false });
+  return shellMat;
+}
+/** One charm part as a mesh (geometry, place, turn and scale as the bake draws it). */
+function charmMesh(p: THREE.Object3D, part: Part, m: THREE.Material, contents: boolean): THREE.Mesh {
+  const mesh = new THREE.Mesh(part.geo, m);
+  if (part.p) mesh.position.set(...part.p);
+  if (part.r) mesh.rotation.set(...part.r);
+  if (part.s) mesh.scale.set(...part.s);
+  mesh.castShadow = true;
+  if (contents) mesh.userData.contents = true;
+  p.add(mesh);
+  return mesh;
+}
+
 function drink(g: THREE.Group, item: MaterialId): void {
-  // A flask shows its body colour: take the icon's first colour (glowcap cyan, moonmilk plum), the data colour of those is a pale grey.
-  const vessel = drinkVessel(item);
-  const icon0 = isMaterialId(item) ? getMaterialType(item).icon.colors[0] : undefined;
-  const col = vessel === 'flask' && icon0 && isPaletteName(icon0) ? paletteColor(icon0) : itemColor(item);
-  const fill = solid(col, 0.35, item.startsWith('glowcap') ? 0.2 : 0);
-  const tier = drinkTier(item);
-  const band = tier ? brass() : null;
-  const dark = col === paletteColor('walnut') || col === paletteColor('night') || item.includes('stout') || item.includes('porter');
-  const foamCol: PaletteName = dark ? 'cream' : 'white';
-  switch (vessel) {
-    case 'tankard': {
-      // Oak staves, a walnut foot, two iron hoops, a tan lip; the drink fills to the lip under a foam cap.
-      cy(g, 0.112, 0.118, 0.035, 'walnut', 0);
-      cy(g, 0.108, 0.112, 0.19, 'oak', 0.03);
-      for (const hy of [0.07, 0.17]) hoop(g, 0.116, 0.026, band ?? pewter(), hy);
-      cy(g, 0.114, 0.11, 0.024, tier === 'vintage' || tier === 'reserve' ? brass() : 'tan', 0.214);
-      cy(g, 0.098, 0.098, 0.012, fill, 0.226, 10, 0, 0, true);
-      foam(g, 0.1, 0.242, foamCol);
-      handle(g, 0.12, 0.13, 0.06, 0.024, 'oak');
-      break;
-    }
-    case 'stein': {
-      // A bellied clay stein: sand belly, clay foot and lip, a thin foam ring.
-      cy(g, 0.09, 0.1, 0.03, 'clay', 0);
-      cy(g, 0.12, 0.1, 0.09, 'sand', 0.03);
-      cy(g, 0.1, 0.12, 0.08, 'sand', 0.12);
-      if (band) hoop(g, 0.122, 0.022, band, 0.11);
-      cy(g, 0.104, 0.1, 0.03, tier === 'vintage' || tier === 'reserve' ? brass() : 'clay', 0.2);
-      cy(g, 0.09, 0.09, 0.01, fill, 0.222, 10, 0, 0, true);
-      foam(g, 0.075, 0.235, foamCol);
-      handle(g, 0.115, 0.13, 0.055, 0.022, 'clay');
-      break;
-    }
-    case 'goblet': {
-      // A brass goblet: round foot, fat stem with a knop, a wide cup, the wine to the brim (no foam).
-      cy(g, 0.085, 0.095, 0.03, brass(), 0);
-      cy(g, 0.035, 0.045, 0.07, brass(), 0.03);
-      sp(g, 0.05, brass(), 0, 0.1, 0).scale.y = 0.6;
-      cy(g, 0.115, 0.06, 0.12, brass(), 0.11);
-      if (band) ring(g, 0.1, 0.014, mat('crimson'), 0.17);
-      cy(g, 0.104, 0.104, 0.01, fill, 0.224, 10, 0, 0, true);
-      if (tier === 'vintage' || tier === 'reserve') ring(g, 0.114, 0.012, brass(), 0.232);
-      break;
-    }
-    case 'flask': {
-      // A round flask full of the drink (its colour IS the body), a white glint, a cream neck and a walnut cork.
-      cy(g, 0.075, 0.085, 0.025, 'walnut', 0);
-      sp(g, 0.115, fill, 0, 0.125, 0, true, 10, 8);
-      sp(g, 0.03, 'white', -0.05, 0.17, 0.06, true, 6, 4);
-      if (band) ring(g, 0.112, 0.014, band, 0.11);
-      cy(g, 0.04, 0.05, 0.06, 'cream', 0.215);
-      cy(g, 0.034, 0.03, 0.04, 'walnut', 0.27);
-      break;
-    }
+  const { vessel, mark, ramp } = drinkCharmOf(item);
+  const tier = (drinkTier(item) || 'fresh') as DrinkTier;
+  const layers = withCharmDetail(CARRY_DETAIL, () => drinkCharmLayers(vessel, mark, tier, ramp));
+  const glow = item.startsWith('glowcap') ? 0.2 : 0;
+  const inner = new THREE.Group();
+  // The drink IS the glass body (ramp m, and d except on the flask where d is the cork and foot); the foam is ramp a.
+  const isDrink = (c: string): boolean => c === ramp.m || (vessel !== 'flask' && c === ramp.d);
+  for (const part of layers.vessel) {
+    const body = isDrink(part.c);
+    const foamy = !body && ramp.a !== undefined && part.c === ramp.a;
+    const mesh = charmMesh(inner, part, solid(part.c, body ? 0.35 : 0.5, body ? glow : 0), foamy);
+    // An empty glass keeps its shape: the body swaps to see-through glass (setCarryEmpty), no extra triangles.
+    if (body) mesh.userData.glass = { full: mesh.material, empty: glassShell() };
   }
+  for (const part of layers.mark) charmMesh(inner, part, solid(part.c, 0.6), true);
+  for (const part of layers.tier) charmMesh(inner, part, solid(part.c, 0.4), false);
+  // The handle to +x (the carry contract), then fit and stand on y = 0.
+  inner.rotation.y = -DRINK_HANDLE_ANGLE;
+  g.add(inner);
+  g.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(inner);
+  const size = box.getSize(new THREE.Vector3());
+  const s = Math.min(CARRY_MAX_H / size.y, Math.max(CARRY_H / size.y, CARRY_MIN_W / size.x));
+  inner.scale.setScalar(s);
+  inner.position.y = -box.min.y * s;
 }
 
 // ---- dishes ----
@@ -278,6 +273,7 @@ export function carryModel(item: MaterialId): THREE.Group {
 export function setCarryEmpty(g: THREE.Object3D, empty: boolean): void {
   g.traverse((o) => {
     if (o.userData.contents) o.visible = !empty;
+    else if (o.userData.glass) (o as THREE.Mesh).material = empty ? o.userData.glass.empty : o.userData.glass.full;
   });
 }
 

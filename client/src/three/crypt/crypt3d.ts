@@ -9,8 +9,11 @@
 import * as THREE from 'three';
 import {
   ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_KEY_COST, DUNGEON_LIGHT_PX, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, bonusesOf, lunchBoxMaxOf, steerCellChange,
-  dungeonNavGrid, type DungeonInput, type DungeonRun, type FoodId, type GameAPI, type RunResult, type RunUpdate,
+  dungeonNavGrid, useTarget, type DungeonInput, type DungeonRun, type FoodId, type GameAPI, type RunResult, type RunUpdate,
 } from '@pixel-hotel/shared';
+import { prefersReducedMotion } from '../core/drawer3d.ts';
+import { ActionAim, actionLabel } from './actionAim.ts';
+import { ActionRing3d } from './actionRing3d.ts';
 import { FogMemory } from '../../dungeon/fog.ts';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
@@ -121,8 +124,21 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   });
   hud.empty((text) => toast(text));
   // Q9 + Q10: the Attack (hold repeats) and Dodge buttons, F / Space on a PC.
+  // TWO THUMBS ACTION (crypt/actionAim.ts): the facing cone + 600 ms keep picks the enemy, else 'Use' on a chest / the stairs within
+  // ACTION_USE_REACH; a ring marks the enemy ACTION would hit within ACTION_RING_PX. Only for a finger with the thumbs scheme (h.thumbs).
+  const aim = new ActionAim();
+  const ring = new ActionRing3d(scene);
+  const actionDown = (): void => {
+    const r = run;
+    if (r && h.thumbs?.()) {
+      const e = aim.pick(r, r.timeMs + r.carryMs);
+      if (e) return input({ t: 'attack', id: e.id, hold: true });
+      if (useTarget(r)) return input({ t: 'use' });
+    }
+    input({ t: 'attack', hold: true });
+  };
   const fight = createFightButtons3d(h.ui, 'crypt', {
-    attack: () => input({ t: 'attack', hold: true }),
+    attack: actionDown,
     release: () => input({ t: 'attack_release' }),
     dodge: () => input({ t: 'dodge', ...dodgeAim() }),
     live: () => active && !halted && run?.status === 'active',
@@ -211,6 +227,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     mobTrails.clear();
     sample(r);
     disp = { x: r.player.x, y: r.player.y };
+    aim.reset(disp);
+    ring.show(null, 0, true);
     me.c.pos = { ...disp };
     me.c.stop();
     rig.setBounds(r.map.cols, r.map.rows);
@@ -295,6 +313,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           mobs.hit(e.enemyId, { x: disp.x / U, z: disp.y / U });
           playSwing(me.c, 'swing');
           hitStopUntil = clockS + HIT_STOP_S;
+          aim.hit(e.enemyId, r.timeMs);
           hud.float(String(e.damage), 'dmg', enemyPoint(e.enemyId));
           h.sfx?.('punch');
           const en = r.enemies.find((x) => x.id === e.enemyId);
@@ -319,6 +338,10 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           break;
         case 'no_target':
           if (clockS - noTargetAt > 1.5) toast('No enemy in reach.');
+          noTargetAt = clockS;
+          break;
+        case 'no_use':
+          if (clockS - noTargetAt > 1.5) toast('Nothing to use here.');
           noTargetAt = clockS;
           break;
         case 'kill': {
@@ -423,6 +446,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     run = null;
     hud.show(false);
     fight.show(false);
+    fight.meaning(null);
+    ring.show(null, 0, true);
     steerer.reset();
     rollAt = -1;
     me.c.root.scale.set(1, 1, 1);
@@ -612,6 +637,14 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       map.refresh(r, fog.seen, { x: ax, z: az }, g);
       map.update(dt, t, fog.seen, { x: ax, z: az });
       mobs.update(dt, t, r, fog.lit, { x: ax, z: az }, { pos: (id) => mobTrails.at(id, rt), frozen: t < hitStopUntil });
+      // TWO THUMBS: the facing (stick, else the drawn movement), the ACTION word and the target ring.
+      const sp = stickAim ? floorPx(stickAim) : null;
+      aim.track(disp, steerer.dir ?? (sp ? { x: sp.x - disp.x, y: sp.y - disp.y } : null));
+      const thumbsOn = (h.thumbs?.() ?? false) && r.status === 'active';
+      fight.meaning(thumbsOn ? actionLabel(r, false) : null);
+      const tgt = thumbsOn ? aim.ringTarget(r, r.timeMs + r.carryMs) : null;
+      const tp = tgt ? (mobTrails.at(tgt.id, rt) ?? tgt) : null;
+      ring.show(tp ? { x: tp.x / U, z: tp.y / U } : null, t, prefersReducedMotion());
       const exitAt = r.map.exit.c >= 0 && fog.seen.has(r.map.exit.r * r.map.cols + r.map.exit.c);
       hud.arrow(exitAt, rig.toScreen(new THREE.Vector3(ax, 0.8, az)), rig.toScreen(new THREE.Vector3(r.map.exit.c + 0.5, 0.3, r.map.exit.r + 0.5)), t);
       torch.position.set(ax + 0.3, 2.7, az + 0.2);

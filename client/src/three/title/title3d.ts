@@ -220,6 +220,10 @@ export function runTitle3d(parent: HTMLElement = document.body): Promise<void> {
     const one = new THREE.Vector3(1, 1, 1);
     const ease = (k: number): number => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
     const target = new THREE.Vector3(0, 1.35, 0.9);
+    // Reused every frame of the play-out (no per-frame allocation: 30 coins + camera maths used to make ~35 objects a frame).
+    const hidden = new THREE.Vector3(0.001, 0.001, 0.001);
+    const camTo = target.clone().add(new THREE.Vector3(0, 0.25, 1.2));
+    const lookAt = new THREE.Vector3();
 
     const frame = (): void => {
       raf = requestAnimationFrame(frame);
@@ -258,14 +262,14 @@ export function runTitle3d(parent: HTMLElement = document.body): Promise<void> {
             c.r.z += c.w.z * dt;
           }
           q.setFromEuler(c.r);
-          m.compose(c.p, q, ct > 0 ? one : new THREE.Vector3(0.001, 0.001, 0.001));
+          m.compose(c.p, q, ct > 0 ? one : hidden);
           coins.setMatrixAt(i, m);
         });
         coins.instanceMatrix.needsUpdate = true;
         // Camera eases into the barrel; the warm cover fades in.
         const k = ease(Math.min(1, o / PLAYOUT_S));
-        camera.position.lerpVectors(home, target.clone().add(new THREE.Vector3(0, 0.25, 1.2)), k);
-        camera.lookAt(look.clone().lerp(target, k));
+        camera.position.lerpVectors(home, camTo, k);
+        camera.lookAt(lookAt.copy(look).lerp(target, k));
         cover.style.opacity = String(Math.min(1, Math.max(0, (o - FADE_FROM_S) / (PLAYOUT_S - FADE_FROM_S))));
         if (o >= PLAYOUT_S) {
           renderer.render(scene, camera);

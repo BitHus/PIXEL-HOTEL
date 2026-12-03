@@ -53,8 +53,9 @@ import { squareApi } from './squareApi.ts';
 import { eventsApi } from './eventsApi.ts';
 import { realmApi } from './realmApi.ts';
 import { realmForageApi } from './realmForageApi.ts';
+import { realmFindsApi } from './realmFindsApi.ts';
 import { realmWaterApi } from './realmWaterApi.ts';
-import type { ForageView, RealmForageResult } from '@pixel-hotel/shared';
+import type { DailyFindView, ForageView, RealmFindResult, RealmForageResult } from '@pixel-hotel/shared';
 import type { PondStockView, StockedPond, RealmFishResult, RealmStockResult, RealmWaterResult, WaterBodyView } from '@pixel-hotel/shared';
 import type { Face, RealmBody, RealmCell, RealmDropsView, RealmGrid, RealmResult, RealmTreeView, RealmView } from '@pixel-hotel/shared';
 
@@ -673,6 +674,9 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   // G6 WILD PATCHES (client/src/api/realmForageApi.ts).
   async getRealmForage(): Promise<ForageView[]> { return realmForageApi.getRealmForage(this); }
   async realmForage(cell: RealmCell): Promise<RealmForageResult> { return realmForageApi.realmForage(this, cell); }
+  // LW3 DAILY WILD FINDS (client/src/api/realmFindsApi.ts; off unless the flag or ?life=1).
+  async getRealmFinds(): Promise<DailyFindView[]> { return realmFindsApi.getRealmFinds(this); }
+  async realmDailyFind(cell: RealmCell): Promise<RealmFindResult> { return realmFindsApi.realmDailyFind(this, cell); }
   // WG4 + WG5: water in the realm (client/src/api/realmWaterApi.ts).
   async realmFill(cell: RealmCell): Promise<RealmWaterResult> { return realmWaterApi.realmFill(this, cell); }
   async realmBucket(face: Face): Promise<RealmWaterResult> { return realmWaterApi.realmBucket(this, face); }

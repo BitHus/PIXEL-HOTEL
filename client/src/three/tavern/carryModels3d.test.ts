@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { DRINK_TYPES, FOOD_TYPES, TIER_DRINK_TYPES, type MaterialId } from '@pixel-hotel/shared';
+import { DRINK_CHARMS } from '../fx/iconBakeList.ts';
 import { carryModel, dishShape, drinkVessel, fillTray, setCarryEmpty, trayLayout, trayScale, triangles, waiterTray } from './carryModels3d.ts';
 
 const ids = [...DRINK_TYPES, ...TIER_DRINK_TYPES, ...FOOD_TYPES].map((t) => t.id as MaterialId);
@@ -22,15 +23,17 @@ describe('carryModels3d', () => {
       expect(s.y, id).toBeLessThanOrEqual(0.32);
       let contents = 0;
       g.traverse((o) => {
-        if (o.userData.contents) contents++;
+        if (o.userData.contents || o.userData.glass) contents++; // a glass whose body IS the drink swaps to clear glass instead
       });
       expect(contents, id).toBeGreaterThan(0);
     }
   });
 
   it('picks the vessel by family and the dish shape by kind', () => {
-    expect(drinkVessel('root_ale' as MaterialId)).toBe('tankard');
-    expect(drinkVessel('carrot_cider' as MaterialId)).toBe('stein');
+    expect(drinkVessel('root_ale' as MaterialId)).toBe('glass');
+    expect(drinkVessel('root_ale_reserve' as MaterialId)).toBe('glass');
+    expect(drinkVessel('moonmilk_porter' as MaterialId)).toBe('glass');
+    expect(drinkVessel('carrot_cider' as MaterialId)).toBe('pint');
     expect(drinkVessel('nettle_wine' as MaterialId)).toBe('goblet');
     expect(drinkVessel('sweetmead_aged' as MaterialId)).toBe('goblet');
     expect(drinkVessel('glowcap_tonic' as MaterialId)).toBe('flask');
@@ -49,6 +52,29 @@ describe('carryModels3d', () => {
     expect(shown.every((c) => !c.userData.contents)).toBe(true);
     setCarryEmpty(g, false);
     expect(g.children.every((c) => c.visible)).toBe(true);
+  });
+
+  it('SAME-MODEL RULE: every drink uses its bag icon charm, and the data icon agrees (bottle = flask, else mug)', () => {
+    for (const d of DRINK_TYPES) {
+      const charm = DRINK_CHARMS[d.id];
+      expect(charm, d.id).toBeDefined();
+      expect(drinkVessel(d.id as MaterialId), d.id).toBe(charm![0]);
+      expect(d.icon.shape, d.id).toBe(charm![0] === 'flask' ? 'bottle' : 'mug');
+    }
+  });
+
+  it('an empty glass keeps its shape: the drink body turns see-through glass', () => {
+    const g = carryModel('root_ale' as MaterialId);
+    const bodies: THREE.Mesh[] = [];
+    g.traverse((o) => {
+      if (o.userData.glass) bodies.push(o as THREE.Mesh);
+    });
+    expect(bodies.length).toBeGreaterThan(0);
+    const full = bodies.map((m) => m.material);
+    setCarryEmpty(g, true);
+    expect(bodies.every((m, i) => m.visible && m.material !== full[i] && (m.material as THREE.Material).transparent)).toBe(true);
+    setCarryEmpty(g, false);
+    expect(bodies.every((m, i) => m.material === full[i])).toBe(true);
   });
 
   it('three dishes on the tray stay apart and on the tray', () => {

@@ -10,7 +10,7 @@ Builds on docs/RESEARCH-GROWTOPIA-PIXELWORLDS.md (30 Nov, sources S1-S21 there; 
 ## 1. FINDINGS
 ### 1.1 Splicing depth
 - Rarity of a splice result = the SUM of the rarities of its components (Dirt 1 + Cave Background 1 -> Door, rarity 2); more steps = higher rarity; special items sit outside the scale [W1]. So rarity doubles as a visible "how deep is this lineage" number.
-- Grow time is driven by rarity, as are gem drops [W1]. One extreme example: a rarity-59 item lists 2 d 9 h 32 m 29 s [W1, Unearthly Chemical]. The formula page was not fetched; [prior S6] has dirt = 31 s, and my memory formula rarity^3 + 30 x rarity fits 31 s ([M], unverified at rarity 59).
+- Grow time is driven by rarity, as are gem drops [W1]. One extreme example: a rarity-59 item lists 2 d 9 h 32 m 29 s [W1, Unearthly Chemical]. The formula page was not fetched; [prior S6] has dirt = 31 s, and my memory formula [now verified 3 Dec, see R7] rarity^3 + 30 x rarity fits 31 s ([M], unverified at rarity 59).
 - Recipe tree shape [prior S8, W10]: any two eligible seeds; a failure only says "cannot be spliced"; the wiki groups recipes in tier bands 1-5, 6-10, 11-17. Discovery happens OUT OF GAME: the official article tells players to keep their own record of attempts and to look recipes up online [W10]. Lesson: the experiment loop is loved; note-keeping is a chore the game never does for you.
 - "Massing" = growing huge numbers of cheap trees to climb the tiers [prior 1.2, W14]. For veterans the grind is the point, and also the complaint (tedium).
 ### 1.2 Consumables and boosters
@@ -161,3 +161,13 @@ Sizes: S under a day, M a few days, L a week. L-S = shared coder, L-3D = three/ 
 1. Realm keys: may a key holder break blocks of the owner? Default no, only their own.
 2. Showcase of the day: yes later, after moderation is live? Default yes.
 3. Helper rank: no for now? Default no.
+
+## R7 REFERENCE NUMBERS read 3 Dec (PC; growtopiawiki.com; REFERENCE only, never copy 1:1)
+- GROW TIME FORMULA verified: seconds = rarity^3 + 30 x rarity [s: https://growtopiawiki.com/w/Grow_Time_Formula]. r1 = 31 s, r5 = 275 s, r10 = 1,300 s, r20 = 8,600 s, r50 = 126,500 s (1.46 d), r71 = 360,041 s (4.17 d). The rarity-59 line above (2 d 9 h 32 m 29 s) fits exactly (207,149 s): the [M] formula is now [s].
+- Rarity = sum of component rarities; about 1 gem per 4 extra rarity; no effect on block or seed drops [s: https://growtopiawiki.com/w/Rarity]. Example: Pickaxe rarity 17, tree 1 h 30 m 23 s, 0-4 gems, up to 4 per tree, 'Enhanced Digging' [s: https://growtopiawiki.com/w/Pickaxe]; a Rare Clothes Pack costs 500 gems in their store.
+- WORLD SIZE: standard 100 x 60 blocks, 6 bedrock rows so 54 usable; TINY 50 x 30; WIDE 200 x 60 [s: https://growtopiawiki.com/w/World].
+- LOCKS: 100 world locks = 1 diamond lock; world lock 2,000 gems in store (was 10,000), recycles for 200 gems; the lock block takes 42 hits [s: https://growtopiawiki.com/w/World_Lock].
+- BAG: 16 start, +10 per upgrade, 38 upgrades, max 396; price 100, 200, 500, 1,000, 1,700, 2,600 ... 137,000 [s: https://growtopiawiki.com/w/Backpack_Upgrade].
+- WINTERFEST: late Dec, two weeks [s: https://growtopiawiki.com/w/WinterFest].
+- Our comparison (ideas only): their dirt seed is 31 s, our common crop 2 min; a cubic curve gives top items many days, our SEED_GROW_MS 2 min / 20 min / 3 h / 12 h is a gentler 4-step ladder.
+- Still unverified: real-money gem pack prices (Gem page 404), seed yield numbers, guilds.

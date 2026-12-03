@@ -80,6 +80,7 @@ export * from './treeData.ts';
 export * from './splice.ts';
 export * from './spliceLineage.ts';
 export * from './spliceAsk.ts';
+export * from './spliceClue.ts';
 export * from './farm.ts';
 export * from './farmCompanions.ts';
 export * from './farmRipe.ts';

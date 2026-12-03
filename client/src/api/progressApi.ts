@@ -30,8 +30,15 @@ import {
   type GainList,
   type BookTab,
   type GameState,
+  dailyPoolOf,
+  dailyQuestIdOf,
+  landJobWhere,
 } from '@pixel-hotel/shared';
+import { lifeFlags } from './lifeFlags.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
+
+/** LW2: the daily pool of this page (land jobs only with the flag or ?life=1, and only on the gen 2 island). */
+const poolOf = (h: LocalGameAPI) => dailyPoolOf(h.state, lifeFlags());
 
 export const progressApi = {
   async bookOpened(h: LocalGameAPI): Promise<void> {
@@ -85,11 +92,18 @@ export const progressApi = {
   },
 
   async getQuestBoard(h: LocalGameAPI, tzOffsetMin: number): Promise<QuestBoard> {
-    return questBoard(h.state, dayInfo(h.now(), tzOffsetMin));
+    const board = questBoard(h.state, dayInfo(h.now(), tzOffsetMin), poolOf(h));
+    // LW2: a land job's card names the direction of the nearest place to do it.
+    const daily = board.daily.map((r) => {
+      const id = dailyQuestIdOf(r.claimId);
+      const where = id?.startsWith('d_land_') ? landJobWhere(h.state, id, h.now()) : null;
+      return where ? { ...r, where } : r;
+    });
+    return { ...board, daily };
   },
 
   async claimQuest(h: LocalGameAPI, claimId: string, tzOffsetMin: number): Promise<{ gems: number } | null> {
-    const next = claimQuest(h.state, claimId, dayInfo(h.now(), tzOffsetMin), h.now());
+    const next = claimQuest(h.state, claimId, dayInfo(h.now(), tzOffsetMin), h.now(), poolOf(h));
     if (!next) return null;
     const gems = next.player.wallet.gems - h.state.player.wallet.gems;
     h.commit(next);

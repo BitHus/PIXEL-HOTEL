@@ -1,0 +1,34 @@
+{
+  "note": "LW3 DAILY WILD FINDS (shared/src/realm/dailyFinds.ts, docs/PLAN-LIVELY-WORLDS-4DEC.md LW3). Three find kinds by where the spot lies (beach = crate, grove = nest, else glint). The seed + UTC day + spot pick ONE fixed bundle of its kind; existing common basics only. Every DAILY_FINDS_DECOR_EVERY-th find also gives the next decor piece of a seeded shuffle of `decor` (no repeats until the list ends). Items only: 0 gems, 0 gold. Gate (balanceRealm.test.ts): the dearest possible day <= 10 minutes of mixed play (OWNER OPEN).",
+  "kinds": [
+    {
+      "id": "glint",
+      "name": "Something glints",
+      "bundles": [
+        { "clay": 2 },
+        { "copper_ore": 1, "clay": 1 },
+        { "coal": 2 },
+        { "stone": 1, "clay": 1 }
+      ]
+    },
+    {
+      "id": "crate",
+      "name": "Washed-up crate",
+      "bundles": [
+        { "driftwood": 3 },
+        { "wood": 1, "cloth": 1 },
+        { "driftwood": 1, "turnip_seed": 1 }
+      ]
+    },
+    {
+      "id": "nest",
+      "name": "Grove nest",
+      "bundles": [
+        { "pine_bough": 2, "turnip_seed": 1 },
+        { "turnip_seed": 2 },
+        { "wood": 3 }
+      ]
+    }
+  ],
+  "decor": ["plant", "crate", "barrel", "lamp", "chair"]
+}

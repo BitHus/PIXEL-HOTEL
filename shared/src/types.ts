@@ -376,6 +376,8 @@ export type LedgerReason =
   | 'exchange'
   // EV3-1 MIDWINTER LIGHTS: a bough from a felled realm tree, the event's limited rewards (events/midwinter.ts).
   | 'event'
+  // LW3 DAILY WILD FINDS (realm/dailyFinds.ts): a find dug up (a note, plus the decor piece when it gives one; its items pop as drops).
+  | 'wild_find'
   | 'debug';
 
 export interface LedgerEntry {

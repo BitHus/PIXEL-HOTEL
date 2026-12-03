@@ -3322,6 +3322,21 @@ body,
   border: 1px solid var(--warm);
   border-radius: var(--r-s);
 }
+/* R10 seat badges (serving loop plan 4): a stool for the bar, a table for a table, baked from the world models (icon-bake --set=furniture).
+   The letter stays in the DOM for screen readers and as the fallback; it is hidden when the picture shows. */
+.orders-strip .orders-chip[data-where] .orders-where {
+  min-width: 18px;
+  width: 18px;
+  height: 18px;
+  right: -2px;
+  bottom: -2px;
+  font-size: 0;
+  color: transparent;
+  border-radius: var(--r-full);
+  background: var(--outline) center / 16px 16px no-repeat;
+}
+.orders-strip .orders-chip[data-where='bar'] .orders-where { background-image: url('../assets/ui/icons/where_bar.png'); }
+.orders-strip .orders-chip[data-where='table'] .orders-where { background-image: url('../assets/ui/icons/where_table.png'); }
 .orders-strip .orders-chip.urgent { --ring: var(--no); animation: orders-shake 0.5s steps(2) infinite; }
 .orders-strip .orders-chip[data-state='queued'] { --ring: var(--candle); opacity: 1; }
 .orders-strip .orders-chip[data-state='queued']::before { border-color: transparent; }
@@ -3458,6 +3473,9 @@ img[src*="/gem."], img[src*="/gem-"], img[src*="/gems."], img[src*="/gems-"],
 .skill-emblem,
 .skills-panel .slot-icon,
 img[src*="_pickaxe"], img[src*="_axe"], img[src*="_shovel"], img[src*="_sword"], img[src*="_rod"], img[src*="/bucket"],
+img[src*="_ale"], img[src*="_beer"], img[src*="_cider"], img[src*="_stout"], img[src*="_porter"], img[src*="_wine"], img[src*="_tonic"],
+.pixel-icon image[href*="_ale"], .pixel-icon image[href*="_beer"], .pixel-icon image[href*="_cider"], .pixel-icon image[href*="_stout"],
+.pixel-icon image[href*="_porter"], .pixel-icon image[href*="_wine"], .pixel-icon image[href*="_tonic"],
 img[src*="_ore"], img[src*="copper_bar"], img[src*="iron_bar"], img[src*="mithril_bar"], img[src*="gold_ingot"], img[src*="gold_nugget"], img[src*="/coal"] {
   image-rendering: auto !important;
 }

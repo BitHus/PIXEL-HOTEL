@@ -176,6 +176,47 @@ export function birdChirp(rng: Rng): CuePart[] {
   return parts;
 }
 
+/** LW4 lake at night: a frog, two low throaty croaks (a short sine slide with a buzzy square under it). */
+export function frogCroak(rng: Rng): CuePart[] {
+  const hz = 150 + rng() * 60;
+  const n = rng() < 0.5 ? 2 : 3;
+  const parts: CuePart[] = [];
+  for (let i = 0; i < n; i++) {
+    parts.push({ t: 'tone', wave: 'sine', f0: hz, f1: hz * 1.5, s: 0.09, g: 0.03, delay: i * 0.14 });
+    parts.push({ t: 'tone', wave: 'square', f0: hz * 0.5, f1: hz * 0.7, s: 0.07, g: 0.008, delay: i * 0.14 });
+  }
+  return parts;
+}
+
+/** LW4 coast by day: one gull, a thin falling cry with a second shorter one. */
+export function gullCry(rng: Rng): CuePart[] {
+  const hz = 1500 + rng() * 400;
+  return [
+    { t: 'tone', wave: 'triangle', f0: hz * 0.8, f1: hz * 1.2, s: 0.12, g: 0.02 },
+    { t: 'tone', wave: 'triangle', f0: hz * 1.25, f1: hz * 0.7, s: 0.3, g: 0.02, delay: 0.12 },
+    { t: 'tone', wave: 'triangle', f0: hz * 1.1, f1: hz * 0.65, s: 0.2, g: 0.012, delay: 0.5 },
+  ];
+}
+
+/** LW4 mill: a slow wooden creak (a rough saw sliding down) and a soft thump of the sail beam. */
+export function millCreak(rng: Rng): CuePart[] {
+  const hz = 95 + rng() * 30;
+  return [
+    { t: 'tone', wave: 'sawtooth', f0: hz * 1.6, f1: hz, s: 0.5, g: 0.012 },
+    { t: 'hiss', s: 0.45, g: 0.012, filter: 'bandpass', freq: 700 + rng() * 300 },
+    { t: 'tone', wave: 'sine', f0: 70, f1: 55, s: 0.14, g: 0.03, delay: 0.55 },
+  ];
+}
+
+/** LW4 standing stones: a low humming chord that swells and fades (fifth apart, slow). */
+export function stoneHum(rng: Rng): CuePart[] {
+  const hz = 110 * (rng() < 0.5 ? 1 : 1.125);
+  return [
+    { t: 'tone', wave: 'sine', f0: hz, f1: hz, s: 2.4, g: 0.02 },
+    { t: 'tone', wave: 'sine', f0: hz * 1.5, f1: hz * 1.5, s: 2.2, g: 0.012, delay: 0.2 },
+  ];
+}
+
 /** Outdoors by night: a cricket, a burst of three very short high pulses. */
 export function cricket(rng: Rng): CuePart[] {
   const hz = 4200 + rng() * 600;

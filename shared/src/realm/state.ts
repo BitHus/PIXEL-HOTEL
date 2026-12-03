@@ -47,6 +47,11 @@ export interface RealmState extends RealmTerrain {
   lanternHunt?: number[];
   /** G6 WILD PATCHES (optional, no SAVE bump): forage spot id "x,z" -> the time it was last picked (forage.ts). Missing = every spot ripe. */
   forage?: Record<string, number>;
+  /**
+   * LW3 DAILY WILD FINDS (optional, no SAVE bump; dailyFinds.ts): `day` = the UTC day of `taken` (spot ids "x,z" dug up that day; an older
+   * day means none taken today), `count` = finds dug up ever (drives the every-Nth decor piece). Missing = nothing taken yet.
+   */
+  dailyFinds?: { day: number; taken: string[]; count: number };
 }
 
 /** WG1: a touched WILD tree (hits so far; felledAt = a stump until it regrows). */

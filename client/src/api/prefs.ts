@@ -60,12 +60,14 @@ export interface Prefs {
   cameraSnap: boolean;
   /** ST3-3 NAMEPLATES: Settings > Controls 'Names: Near / All / Off' (default Near). */
   nameplates: NameplateMode;
+  /** SERVING LOOP 4 DEC ONE-TAP CARRY (trial, Settings 'One-tap carry', same as ?autocarry=1): the poured mug goes straight to the guest it was for. Default off. */
+  autoCarry: boolean;
 }
 
 /** The old device key of 'Find effects' (before it moved into prefs); read once as a fallback, then removed. */
 export const LEGACY_FIND_EFFECTS_KEY = 'pb_find_effects';
 
-export const DEFAULT_PREFS: Prefs = { sound: true, volume: SOUND_DEFAULT_VOLUME, musicVolume: MUSIC_DEFAULT_VOLUME, ambienceVolume: AMBIENCE_DEFAULT_VOLUME, lighting: true, cellGrid: true, popups: true, nameTags: true, doorHintSeen: false, reduceEffects: false, hintsSeen: [], bigTaps: null, reduceShake: null, findEffects: true, pickup: 'all', moveWith: null, controls: null, leftHand: false, stickHintDone: false, stickHintRuns: 0, mugTowerBest: 0, barrelBowlingBest: 0, quickBreak: false, sweep: true, cameraSnap: false, nameplates: NAMEPLATE_DEFAULT_MODE };
+export const DEFAULT_PREFS: Prefs = { sound: true, volume: SOUND_DEFAULT_VOLUME, musicVolume: MUSIC_DEFAULT_VOLUME, ambienceVolume: AMBIENCE_DEFAULT_VOLUME, lighting: true, cellGrid: true, popups: true, nameTags: true, doorHintSeen: false, reduceEffects: false, hintsSeen: [], bigTaps: null, reduceShake: null, findEffects: true, pickup: 'all', moveWith: null, controls: null, leftHand: false, stickHintDone: false, stickHintRuns: 0, mugTowerBest: 0, barrelBowlingBest: 0, quickBreak: false, sweep: true, cameraSnap: false, nameplates: NAMEPLATE_DEFAULT_MODE, autoCarry: false };
 
 /** J4: the effective Reduce shake: the player's choice, else on when the device asks for reduced motion. */
 export function reduceShakeOn(pref: boolean | null, reducedMotion: boolean = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches): boolean {
@@ -109,6 +111,7 @@ export function parsePrefs(text: string | null): Prefs {
     cameraSnap: o.cameraSnap === true,
     nameplates: o.nameplates === 'all' || o.nameplates === 'off' || o.nameplates === 'near' ? o.nameplates : DEFAULT_PREFS.nameplates,
     moveWith: o.moveWith === 'joystick' || o.moveWith === 'tap' || o.moveWith === 'both' ? o.moveWith : null,
+    autoCarry: o.autoCarry === true,
   };
 }
 

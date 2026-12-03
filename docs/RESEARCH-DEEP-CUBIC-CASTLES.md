@@ -157,3 +157,5 @@ DC18 REALM SOUND BED (G7) S: ambient layers and per-material footsteps. L-3D aud
 
 ### R5. Not copied
 Prize machines, pay-first trades, buying portals with money, any real-money cubit pattern, and claims about likes/ratings (no source).
+
+## REFERENCE NUMBERS 3 Dec (PC): none added. wiki.cubiccastles.com refuses the PC, fandom 402. Prices, drop rates, grow times, realm sizes stay unverified.

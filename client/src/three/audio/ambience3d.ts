@@ -1,9 +1,13 @@
 // PURE (ambience3d.test.ts): the AMBIENT ONE-SHOTS over the beds: when the hearth crackles, the tables chatter or laugh (tavern),
 // and when the wind gusts, a bird sings (day) or a cricket chirps (night) outdoors. Time (dt) and rng come in; tick() says what to play.
+// LW4 AREA SOUND: outdoors a `zone` (soundZone3d.ts) swaps the cue set: lake = frogs at night / birds by day, coast = a gull by day + wind,
+// pine = gusts, stones = a slow hum, mill = a creak + wind.
 // The looping murmur bed itself stays in audio/sound.ts setAmbience (scaled by the guests).
 
+import type { SoundZone } from '../../audio/ambienceMix.ts';
+
 export type AmbienceScene = 'tavern' | 'outdoor';
-export type AmbientCue = 'crackle' | 'chatter' | 'laugh' | 'wind' | 'bird' | 'cricket';
+export type AmbientCue = 'crackle' | 'chatter' | 'laugh' | 'wind' | 'bird' | 'cricket' | 'frog' | 'gull' | 'creak' | 'hum';
 
 /** The ambience of a place: the tavern (kind 'shop', and a kitchen room) or outdoors (farm, lakeside; the realm plays as 'farm'). */
 export function ambienceScene(place: string | null): AmbienceScene | null {
@@ -17,6 +21,8 @@ export interface AmbienceState {
   /** Seated guests 0..1 (audio3d crowd()). */
   crowd: number;
   night: boolean;
+  /** LW4: the area zone while the flag is on and the island has one; undefined / null = the plain outdoor cues. */
+  zone?: SoundZone | null;
 }
 
 /** Gap between two of a cue in ms [min, max] (the random gap is drawn in between). Chatter gaps shrink with the crowd. */
@@ -27,6 +33,10 @@ export const AMBIENT_GAP_MS: Record<AmbientCue, readonly [number, number]> = {
   wind: [4000, 9000],
   bird: [1800, 7000],
   cricket: [700, 2600],
+  frog: [1500, 5000],
+  gull: [5000, 14000],
+  creak: [6000, 15000],
+  hum: [9000, 20000],
 };
 
 /** The cues that may play now. Chatter needs a guest; a laugh needs a few (crowd >= 0.3); birds by day, crickets by night. */
@@ -37,8 +47,20 @@ export function cuesFor(s: AmbienceState): AmbientCue[] {
     if (s.crowd >= 0.3) out.push('laugh');
     return out;
   }
+  if (s.scene === 'outdoor' && s.zone) return zoneCues(s.zone, s.night);
   if (s.scene === 'outdoor') return ['wind', s.night ? 'cricket' : 'bird'];
   return [];
+}
+
+/** LW4: the cues of an area zone. Quiet places have few: the bed does most of the work. */
+export function zoneCues(zone: SoundZone, night: boolean): AmbientCue[] {
+  switch (zone) {
+    case 'lake': return night ? ['frog'] : ['bird'];
+    case 'coast': return night ? ['wind'] : ['gull', 'wind'];
+    case 'pine': return night ? ['wind', 'cricket'] : ['wind', 'bird'];
+    case 'stones': return ['hum'];
+    case 'mill': return ['creak', 'wind'];
+  }
 }
 
 /** The next gap of a cue (ms); chatter comes faster in a full room (down to 2/3 less at crowd 1). */

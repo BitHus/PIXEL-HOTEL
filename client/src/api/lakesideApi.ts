@@ -107,7 +107,7 @@ export const lakesideApi = {
       h.fish = null;
       if (next.outcome === 'early') h.fishEarlyAt = h.now();
       if (next.outcome === 'caught') {
-        const res = bankCatchResult(h.state, next, h.now(), h.rng, { noGems: h.inRealm }); // WG5: realm water pays no gems
+        const res = bankCatchResult(h.state, next, h.now(), h.rng, { noGems: h.inRealm, realm: h.inRealm }); // WG5: realm water pays no gems; LW2: the note marks a land catch
         if (res) {
           gains = gainsSince(h.state, res.state);
           h.commit(res.state);

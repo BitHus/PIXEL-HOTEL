@@ -121,7 +121,7 @@ export function runCharMaker3d(parent: HTMLElement, start: AvatarLook = START_LO
     pickers.setLook(look);
     const next = textButton('Next: your room', () => {
       if (!cleanDisplayName(name.value)) {
-        problem.textContent = `Pick a name: up to ${DISPLAY_NAME_MAX} letters, digits and spaces.`;
+        problem.textContent = 'Pick a name first.'; // the line above already says the rule (start-up pass: one short line)
         name.focus();
         return;
       }
@@ -149,7 +149,7 @@ export function runCharMaker3d(parent: HTMLElement, start: AvatarLook = START_LO
       return [shape.id, card] as const;
     });
     for (const [id, c] of cards) c.classList.toggle('selected', id === hotelShape);
-    step2.append(el('h2', 'cm3d-h2', 'Pick your hotel room'), el('div', 'cm3d-sub', 'Your own room to build in. It grows later with room upgrades; the tavern comes with it.'), grid);
+    step2.append(el('h2', 'cm3d-h2', 'Pick your hotel room'), el('div', 'cm3d-sub', 'Your own room to build in. It grows with upgrades.'), grid);
     const back = textButton('Back', () => show(1), 'cm3d-back');
     const go = textButton('Open my tavern', () => {
       const clean = cleanDisplayName(name.value);

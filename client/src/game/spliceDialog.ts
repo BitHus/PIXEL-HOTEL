@@ -25,7 +25,18 @@ export async function askSplice(parent: HTMLElement, p: SplicePreview): Promise<
     s.title = nameOf(id);
     return s;
   };
-  const result = t.resultId ? seedSlot(t.resultId) : iconBox(el('span', 'splice-unknown', '?'), 'splice-slot');
+  // GP3-4 rung 2: the result as a dark silhouette (the Book's .book-icon.unseen look), never its name; else "?".
+  const shadow = (id: string): HTMLElement => {
+    const box = el('div', 'book-icon unseen splice-silhouette');
+    const img = el('img', '');
+    img.src = isMaterialId(id) ? materialIconUrl(id) : '';
+    img.alt = '';
+    img.draggable = false;
+    box.title = '?';
+    box.appendChild(img);
+    return box;
+  };
+  const result = t.resultId ? seedSlot(t.resultId) : iconBox(t.silhouetteId ? shadow(t.silhouetteId) : el('span', 'splice-unknown', '?'), 'splice-slot');
   if (!t.resultId && t.rank) setRank(result, null, t.rank);
   row.append(seedSlot(planted), el('span', 'splice-sign', '+'), seedSlot(hand), el('span', 'splice-sign', '='), result);
   const extra = el('div', 'splice-extra');

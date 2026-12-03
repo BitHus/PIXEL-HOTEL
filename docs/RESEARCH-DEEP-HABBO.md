@@ -140,3 +140,5 @@ Our plan has: visit by name, door states closed/open/listed, report + block, mut
 
 ### R4. Do not copy
 Visitor rights to move furni (theft/grief vector), doorbell with free-text knock, loosened chat filter (Origins), like counts as ranking, quiz as the only chat gate (excludes kids who just want to play).
+
+## REFERENCE NUMBERS 3 Dec (PC): none added. help.habbo.com 403, fandom 402. Prices, badge costs, room sizes stay unverified.

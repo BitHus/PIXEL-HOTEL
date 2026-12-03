@@ -1,7 +1,8 @@
 // REALM API (B1 S2, docs/PLAN-REALM-B1.md 3): the GameAPI part for the block realm (shared/src/api.ts GameAPI extends RealmGameAPI).
 // Types only. The client decodes the realm itself (decodeRealm) for the mesher and steps the stick with moveStep; the API checks.
 import type { GainList } from '../gains.ts';
-import type { SeedId } from '../types.ts';
+import type { MaterialId, SeedId } from '../types.ts';
+import type { DailyFindView, FindSpot } from './dailyFinds.ts';
 import type { RoomDrop } from '../roomDrops.ts';
 import type { UndoCell } from '../blockUndo.ts';
 import type { RealmCell } from './grid.ts';
@@ -66,6 +67,16 @@ export type RealmWaterResult =
 export type RealmForageResult =
   | { kind: 'picked'; spot: ForageSpot; name: string; item: string; qty: number; gains: GainList }
   | { kind: 'wait'; spot: ForageSpot; leftMs: number }
+  | { kind: 'walk'; path: RealmCell[] }
+  | { kind: 'refused'; problem: RealmProblem };
+
+/**
+ * LW3 DAILY WILD FINDS: the answer to digging up a find. 'found' = the bundle popped as drops on the spot (`items`; `decor` = the piece that
+ * went to the bag on every Nth find, else null; `gains` for the popup); 'walk' = out of reach, walk this path then ask again; 'refused':
+ * outside (not in the realm or the feature is off), no_plant (no open find there today), reach (no stand cell).
+ */
+export type RealmFindResult =
+  | { kind: 'found'; spot: FindSpot; name: string; items: Partial<Record<MaterialId, number>>; decor: string | null; gains: GainList }
   | { kind: 'walk'; path: RealmCell[] }
   | { kind: 'refused'; problem: RealmProblem };
 
@@ -150,6 +161,10 @@ export interface RealmGameAPI {
   getRealmForage(): Promise<ForageView[]>;
   /** G6: picks the forage patch at `cell` (its ground block or the cell above); out of reach walks closer. Items only, never gems or gold. */
   realmForage(cell: RealmCell): Promise<RealmForageResult>;
+  /** LW3: today's open wild finds of this island (empty outside the realm, on gen 1 lands, or while the feature is off). */
+  getRealmFinds(): Promise<DailyFindView[]>;
+  /** LW3: digs up today's find at `cell` (its ground block or the cell above); out of reach walks closer. Items (+ every Nth a decor piece), never gems or gold. */
+  realmDailyFind(cell: RealmCell): Promise<RealmFindResult>;
   /** WG8: takes one fish back out (of the pond in reach, or adrift fish of a drained one when `adrift`); it returns to the bag. */
   realmUnstock(fish: string, adrift?: boolean): Promise<RealmStockResult>;
   /** Moves the realm's drops on by dtMs (pickups into the bag, life ends banked). */

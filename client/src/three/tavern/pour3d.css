@@ -1,0 +1,236 @@
+/* SERVING LOOP 4 DEC (docs/PLAN-SERVING-LOOP-4DEC.md): the pour gauge over the tap stand (pour3d.ts) and the grade word.
+   ONE look (UI tokens of ui/skin.css): an ink pill for the cue, a rounded glass in an ink well with the green perfect band and
+   the drink rising in its own colour under a foam cap. The whole gauge never takes a touch (a press anywhere pours). */
+#ui .pour3d {
+  position: absolute;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  user-select: none;
+  font-family: var(--font);
+}
+#ui .pour3d[hidden],
+#ui .pour3d-grade[hidden] {
+  display: none;
+}
+#ui .pour3d-cue {
+  min-height: 30px;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  padding: 4px 14px;
+  border-radius: var(--r-full);
+  background: var(--ui-hud);
+  box-shadow: var(--ui-surface);
+  color: var(--butter);
+  font-size: 15px;
+  line-height: 1.1;
+  white-space: nowrap;
+  text-shadow: 0 1px 0 #181425;
+}
+/* A soft "press here" breath on the waiting cue (the player knows the gauge wants a hold). */
+#ui .pour3d[data-phase='idle'] .pour3d-cue {
+  animation: pour3d-breathe 1.2s ease-in-out infinite alternate;
+}
+#ui .pour3d[data-phase='filling'] .pour3d-cue {
+  color: var(--ui-text, #ead4aa);
+}
+#ui .pour3d[data-phase='window'] .pour3d-cue {
+  background: #265c42;
+  color: #fff6e0;
+  box-shadow: var(--ui-edge), 0 0 0 2px #63c74d, var(--ui-drop);
+}
+#ui .pour3d[data-phase='over'] .pour3d-cue {
+  background: #a22633;
+  color: #fff6e0;
+}
+#ui .pour3d-glass {
+  position: relative;
+  width: 30px;
+  height: 96px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: 6px 6px 10px 10px;
+  background: var(--ui-well);
+  box-shadow: inset 0 0 0 2px #ead4aa, var(--ui-ring), var(--ui-drop);
+  transition: transform 120ms ease-out, box-shadow 120ms ease-out;
+}
+/* The perfect band: a green stripe with a lit edge above and below (the target). */
+#ui .pour3d-band {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  background: rgba(99, 199, 77, 0.38);
+  box-shadow: inset 0 2px 0 #63c74d, inset 0 -2px 0 #63c74d;
+}
+/* The drink: its own colour (--drink from the item), a cream foam cap and a lighter left side (light from the top-left). */
+#ui .pour3d-level {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  height: 0;
+  max-height: calc(100% - 4px);
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.22) 0 30%, transparent 30%), var(--drink, #feae34);
+  box-shadow: inset 0 4px 0 #f6e8c8;
+  border-radius: 0 0 8px 8px;
+}
+#ui .pour3d[data-phase='window'] .pour3d-glass {
+  transform: scale(1.08);
+  box-shadow: inset 0 0 0 2px #63c74d, 0 0 0 2px #63c74d, 0 0 12px 2px rgba(99, 199, 77, 0.7), var(--ui-drop);
+}
+#ui .pour3d[data-phase='over'] .pour3d-glass {
+  box-shadow: inset 0 0 0 2px #f6757a, var(--ui-ring), var(--ui-drop);
+}
+#ui .pour3d[data-phase='over'] .pour3d-level {
+  box-shadow: inset 0 4px 0 #f6e8c8, 0 -3px 0 #f6e8c8;
+}
+
+/* The grade word: pops up over the tap and rises away (1.1 s, the same as GRADE_SHOW_MS). */
+#ui .pour3d-grade {
+  position: absolute;
+  z-index: 31;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  user-select: none;
+  font-family: var(--font);
+  color: #fff6e0;
+  text-shadow: var(--ui-hud-text-shadow);
+  white-space: nowrap;
+  animation: pour3d-pop 1.1s ease-out both;
+}
+#ui .pour3d-grade b {
+  font-size: 20px;
+  line-height: 1;
+}
+#ui .pour3d-grade span {
+  font-size: 13px;
+  line-height: 1;
+  color: var(--ui-muted, #8b9bb4);
+}
+#ui .pour3d-grade[data-tone='perfect'] b {
+  font-size: 26px;
+  color: var(--butter);
+}
+#ui .pour3d-grade[data-tone='perfect'] span {
+  color: #63c74d;
+}
+#ui .pour3d-grade[data-tone='perfect']::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 40%;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(254, 231, 97, 0.55) 0 30%, rgba(254, 174, 52, 0.22) 50%, transparent 70%);
+}
+
+@keyframes pour3d-breathe {
+  to {
+    transform: scale(1.06);
+  }
+}
+@keyframes pour3d-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -100%) scale(0.6);
+  }
+  14% {
+    opacity: 1;
+    transform: translate(-50%, -100%) scale(1.15);
+  }
+  26% {
+    transform: translate(-50%, -100%) scale(1);
+  }
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, calc(-100% - 22px)) scale(1);
+  }
+}
+@keyframes pour3d-fade {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ui .pour3d[data-phase='idle'] .pour3d-cue {
+    animation: none;
+  }
+  #ui .pour3d-glass {
+    transition: none;
+  }
+  #ui .pour3d[data-phase='window'] .pour3d-glass {
+    transform: none;
+  }
+  #ui .pour3d-grade {
+    animation: pour3d-fade 1.1s linear both;
+  }
+}
+
+/* THE ORDERS ROW (3D): the tray mugs are buttons (a tap hands the mug to the best open order), so each gets a 44 px touch box
+   around its 28 px picture (padding + a negative margin keep the row as tall as before). A ready chip and a mug on the tray
+   wear the same green, so the eye pairs them. */
+#ui .orders-strip .orders-tray-icons img {
+  box-sizing: content-box;
+  padding: 8px;
+  margin: -8px 0;
+  border-radius: var(--r-s);
+}
+#ui .orders-strip .orders-tray-icons img:active {
+  transform: scale(0.92);
+}
+#ui .orders-strip .orders-tray-icons {
+  min-height: 44px;
+  padding: 0 2px;
+  border-radius: var(--r-full);
+  box-shadow: inset 0 0 0 1px rgba(99, 199, 77, 0.55);
+}
+
+/* PERFECT STREAK (owner YES 4 Dec, look only): a small 'x3' badge beside the glass while perfect pours follow in a row (pour3d.ts). */
+#ui .pour3d-streak {
+  position: absolute;
+  left: calc(50% + 21px);
+  bottom: 64px;
+  padding: 2px 7px;
+  border-radius: var(--r-full);
+  background: #265c42;
+  box-shadow: 0 0 0 2px #63c74d, var(--ui-drop);
+  color: #fee761;
+  font-size: 13px;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-shadow: 0 1px 0 #181425;
+}
+#ui .pour3d-streak[hidden] {
+  display: none;
+}
+
+/* SERVING LOOP 4 DEC: the mug icon flying from the orders chip to the guest when a carry starts (serveLoop.ts arcPoints; none under reduced motion). */
+#ui .carry-arc {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 31;
+  width: 28px;
+  height: 28px;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 0 rgba(24, 20, 37, 0.6));
+}

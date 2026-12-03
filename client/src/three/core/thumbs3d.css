@@ -24,8 +24,59 @@ body.thumbs-on #ui .fb3d-attack {
   bottom: calc(80px + env(safe-area-inset-bottom));
 }
 body.thumbs-on #ui .fb3d-dodge {
+  width: 52px;
+  height: 52px;
   right: calc(100px + env(safe-area-inset-right));
   bottom: calc(70px + env(safe-area-inset-bottom));
+}
+
+/* LOOK PASS (ui 3 Dec): ACTION is the main button = a candle rim and a bigger sword; a press squashes fast and springs back, a hold
+   glows; each press sends one ring out (::after, restarts on every .down). Dodge, Potion, Food keep the plain dark disc. */
+body.thumbs-on #ui .fb3d-btn {
+  transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.12s ease-out;
+}
+body.thumbs-on #ui .fb3d-attack {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 0 0 2px rgba(254, 174, 52, 0.55), 0 0 0 4px rgba(24, 20, 37, 0.55),
+    0 3px 0 4px rgba(24, 20, 37, 0.45);
+}
+body.thumbs-on #ui .fb3d-attack > .pixel-icon {
+  width: 44px;
+  height: 44px;
+}
+body.thumbs-on #ui .fb3d-dodge .fb3d-roll-icon {
+  width: 32px;
+  height: 32px;
+}
+body.thumbs-on #ui .fb3d-btn.down,
+body.thumbs-on #ui .fb3d-btn:active {
+  transform: translateY(2px) scale(0.92);
+  transition-duration: 0.05s;
+}
+body.thumbs-on #ui .fb3d-attack.down {
+  background: rgba(190, 74, 47, 0.9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 0 2px #feae34, 0 0 0 4px rgba(24, 20, 37, 0.55), 0 0 14px 4px rgba(254, 174, 52, 0.45);
+}
+body.thumbs-on #ui .fb3d-attack::after {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  border: 2px solid #fee761;
+  border-radius: 50%;
+  opacity: 0;
+  pointer-events: none;
+}
+body.thumbs-on #ui .fb3d-attack.down::after {
+  animation: th3d-burst 0.28s ease-out;
+}
+@keyframes th3d-burst {
+  from {
+    opacity: 0.9;
+    scale: 1;
+  }
+  to {
+    opacity: 0;
+    scale: 1.35;
+  }
 }
 body.thumbs-on #ui .hud3d-col.run3d-corner {
   inset: 0;
@@ -42,6 +93,15 @@ body.thumbs-on #ui .run3d-corner .icon-btn {
   position: absolute;
   width: 48px;
   height: 48px;
+  transition: transform 0.12s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+body.thumbs-on #ui .run3d-corner .icon-btn > .pixel-icon {
+  width: 30px;
+  height: 30px;
+}
+body.thumbs-on #ui .run3d-corner .icon-btn:active:not(:disabled) {
+  transform: translateY(2px) scale(0.92);
+  transition-duration: 0.05s;
 }
 body.thumbs-on #ui .run3d-corner .potion-btn {
   right: calc(16px + env(safe-area-inset-right));
@@ -53,6 +113,7 @@ body.thumbs-on #ui .run3d-corner .food-btn {
 body.thumbs-on #ui .run3d-corner .run-leave {
   width: 44px;
   height: 44px;
+  left: auto;
   right: calc(10px + env(safe-area-inset-right));
   top: calc(var(--hud3d-top-h, 52px) + 4px + env(safe-area-inset-top));
   bottom: auto;
@@ -82,6 +143,7 @@ body.thumbs-on.hand-left #ui .run3d-corner .potion-btn {
   pointer-events: none;
   z-index: 2;
   opacity: 0.38;
+  filter: drop-shadow(0 1px 0 rgba(24, 20, 37, 0.8)); /* reads on the light mine floor too */
   transition: opacity 0.4s ease-out;
 }
 body.hand-left #ui .th3d-hint {
@@ -167,7 +229,12 @@ body:not(.thumbs-on) #ui .th3d-line {
   #ui .th3d-hint {
     transition: none;
   }
-  #ui .th3d-hint.pulse {
+  #ui .th3d-hint.pulse,
+  body.thumbs-on #ui .fb3d-attack.down::after {
     animation: none;
+  }
+  body.thumbs-on #ui .fb3d-btn,
+  body.thumbs-on #ui .run3d-corner .icon-btn {
+    transition: none;
   }
 }

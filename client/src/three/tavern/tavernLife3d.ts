@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import {
   BARREL_REACH_PX, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
-  stashPieces, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, type FurnitureItem, type GameAPI, type MenuRowView, type Point, type Room,
+  stashPieces, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, type FurnitureItem, type GameAPI, type MenuRowView, type Point, type Room,
 } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -48,11 +48,17 @@ import { setupRegulars3d } from './regulars3d.ts';
 import { setupVisitors3d } from './visitors3d.ts';
 import { dishCollectedText } from './kitchenText.ts';
 import { moneyFly } from '../fx/moneyFly3d.ts';
+import { loadPrefs } from '../../api/prefs.ts';
+import { flyCarryArc } from './carryArc3d.ts';
+import { autoCarryOn, autoCarryTarget } from './serveLoop.ts';
 import { U } from '../kit.ts';
 
 /** 2.26 EUI9: the pay chip starts at this height over the table spot (world units) once the rising gems are up (ms). */
 const PAY_CHIP_Y = 1.4;
 const PAY_CHIP_DELAY_MS = 420;
+/** SERVING LOOP 4 DEC: the gold flecks of a perfect pour (butter, candle, cream) and the height of the served foam puff (world units). */
+const PERFECT_FLECKS: [number, number, number][] = [[0.99, 0.91, 0.38], [0.98, 0.68, 0.2], [0.96, 0.92, 0.8]];
+const SERVED_FOAM_Y = 0.95;
 
 export interface TavernLifeHooks {
   api: GameAPI;
@@ -124,6 +130,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     // A mug for this guest is on the tray: the avatar carries exactly that ONE mug over (a bar guest gets a hand-over).
     if (guestsTrayCanServe(store.view).includes(guestId)) {
       if (!(await api.carryHeld(guestId))) toast('There is no way to that table.');
+      else arcTo(guestId);
     } else if (store.view.serveQueue.length >= SERVE_QUEUE_MAX) toast(`${SERVE_QUEUE_MAX} orders are waiting to be carried already.`);
     else if (!(await api.serveGuest(guestId))) toast('There is no way to the bar.');
     await store.refresh();
@@ -184,6 +191,27 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       return top ? h.toScreen(top) : null;
     },
   });
+
+  // SERVING LOOP 4 DEC (owner YES): ONE-TAP CARRY (trial: ?autocarry=1 or Settings 'One-tap carry', default off, read at every pour):
+  // the mug just poured for the guest you tapped is carried at once by the existing carry action (api.carryHeld, no rule change);
+  // only while no further pour is queued (serveLoop.ts autoCarryTarget). The carry ARC: the mug hops from its chip to the guest.
+  const autoCarry = (): boolean => autoCarryOn(location.search, h.storage ? loadPrefs(h.storage).autoCarry : false);
+  const arcTo = (guestId: number): void => {
+    const head = guests.headOf(guestId);
+    flyCarryArc(h.ui, guestId, head ? h.toScreen(head) : null);
+  };
+  const pouredText = (perfect: boolean, carried: boolean): string =>
+    `${perfect ? 'Perfect pour!' : 'Poured.'} ${carried ? 'On its way to the guest.' : 'Now tap the guest who wants it.'}`;
+  /** The pour waiting for its 'tray' event to be carried at once (one-tap carry on). */
+  let pouredFor: { guestId: number; perfect: boolean } | null = null;
+  async function autoCarryNow(p: { guestId: number; perfect: boolean }): Promise<void> {
+    await store.refresh();
+    const target = autoCarryTarget(p.guestId, store.view);
+    const carried = target !== null && (await api.carryHeld(target));
+    if (carried) arcTo(target);
+    toast(pouredText(p.perfect, carried));
+    await store.refresh();
+  }
 
   // The keg racks (tavern and cellar): walk over, then the Cask panel (casks3d.ts).
   const casks = setupCasks3d({ api, ui: h.ui, panels: h.panels, store, toast, popups: h.popups, room, me, bagChanged: () => h.bagChanged?.() });
@@ -298,7 +326,11 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       case 'tray':
         if (e.mugs.length > store.view.tray.length) pour.stop();
         me.setTray(e.mugs.map((m) => m.item));
-        void store.refresh();
+        if (pouredFor) {
+          const p = pouredFor;
+          pouredFor = null;
+          void autoCarryNow(p);
+        } else void store.refresh();
         break;
       case 'pour_ready':
         pour.wait(e.standUid, e.item, e.guestId);
@@ -309,20 +341,35 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         if (pour.waiting) toast('The pour was cancelled. The order stays open.');
         pour.stop();
         break;
-      case 'poured':
-        toast(e.grade === 'perfect' ? 'Perfect pour! Tap a guest who wants it.' : 'Poured. Tap a guest who wants it.');
+      case 'poured': {
+        // SERVING LOOP 4 DEC: the grade word pops over the tap (pour3d.css); a perfect pour also throws a few gold flecks there.
+        pour.graded(e.grade);
+        const top = e.grade === 'perfect' && pour.lastStand !== null ? room.topOf(pour.lastStand) : null;
+        if (top) h.particles?.confetti(top.x, top.y + 0.25, top.z, 10, PERFECT_FLECKS);
+        const gid = pour.guestId;
+        if (gid !== null && autoCarry()) pouredFor = { guestId: gid, perfect: e.grade === 'perfect' };
+        else toast(pouredText(e.grade === 'perfect', false));
+        break;
+      }
+      case 'served':
+        // SERVING LOOP 4 DEC: a puff of foam where a mug lands, a curl of steam over a plate (the clink sound is audioMap3d 'serve').
+        h.particles?.burst(isDrinkId(e.item) ? 'foam' : 'steam', e.spot.x / U, SERVED_FOAM_Y, e.spot.y / U, 8);
+        void store.refresh();
         break;
       case 'tap_empty':
         pour.stop();
-        toast(`Tap is empty: ${getMaterialType(e.item).name} is not on a tap. The order waits.`);
+        toast(`Tap is empty: ${getMaterialType(e.item).name} is not on a tap. The order waits.`, { label: 'Taps', run: () => panels.openTaps() });
         void store.refresh();
         break;
       case 'stash_empty':
-        toast(`The food stash has no ${getMaterialType(e.item).name}. Put some in at the serving hatch; the order waits.`);
+        toast(`The food stash has no ${getMaterialType(e.item).name}. Put some in at the serving hatch; the order waits.`, { label: 'Stash', run: () => panels.openStash() });
         void store.refresh();
         break;
       case 'ran_dry':
-        toast(e.kind === 'tap' ? `Tap ${e.n} is empty: refill it with ${getMaterialType(e.item).name}.` : `Food stash slot ${e.n} is empty: refill it at the serving hatch.`);
+        toast(
+          e.kind === 'tap' ? `Tap ${e.n} is empty: refill it with ${getMaterialType(e.item).name}.` : `Food stash slot ${e.n} is empty: refill it at the serving hatch.`,
+          e.kind === 'tap' ? { label: 'Taps', run: () => panels.openTaps() } : { label: 'Stash', run: () => panels.openStash() },
+        );
         void store.refresh();
         break;
       case 'collected': {

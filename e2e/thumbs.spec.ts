@@ -51,7 +51,9 @@ for (const size of [
 
     test('crypt: a floor tap pings and never walks; the stick and an act-zone tap work at once', async ({ page }) => {
       await newGame(page);
-      await page.evaluate(() => (window as unknown as { __ph3d: { crypt: { askEnter(): Promise<void> } } }).__ph3d.crypt.askEnter());
+      await page.evaluate(() => {
+        void (window as unknown as { __ph3d: { crypt: { askEnter(): Promise<void> } } }).__ph3d.crypt.askEnter();
+      });
       await page.getByRole('button', { name: 'Enter' }).click();
       await page.waitForTimeout(3000);
       const cdp = await page.context().newCDPSession(page);

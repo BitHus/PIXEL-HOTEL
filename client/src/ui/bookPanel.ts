@@ -1,7 +1,7 @@
 // The Book (step 9e): everything the player ever found. Tabs Materials, Furniture, Food and crops,
 // Enemies; one card per entry in a grid. Never seen: a grey silhouette and "???". Seen: the icon
-// in colour, the name in its rank colour, how many found, where it comes from. Enemies show kills
-// and their drops (not found yet: grey "???"). The header shows "n / N found" for the tab, the
+// in colour, the name in its rank colour and ONE status line ("Found 4", "Killed 12"); a tap opens the
+// detail sheet (rank, counts, dates, stamps, drops, where to find it; bookCardText.ts). The header shows "n / N found" for the tab, the
 // whole book in percent, and the rewards for filling the tab (25 / 50 / 75 / 100%: gold, a hat
 // later). "New!" marks what was first seen since the Book was last opened.
 
@@ -15,44 +15,33 @@ import {
   RANK_NAMES,
   SPLICE_BOOK_HINT,
   bestOfLines,
-  bookCounts,
   bookEntries,
   bookFoundFirst,
   bookProgress,
   bookStamp,
-  fieldNotes,
   STAMP_NAMES,
   stampsLine,
   tabStamps,
   bookRewards,
   bookTotal,
-  fishWeightG,
-  formatWeight,
   getFurnitureType,
   getMaterialType,
   isMaterialId,
   newEntries,
   recipeHint,
+  bookRecipeSilhouette,
   type BookEntry,
   type BookTab,
   type MaterialId,
   type Player,
 } from '@pixel-hotel/shared';
+import { type BookFact, bookCardFacts, bookCardStatus } from './bookCardText.ts';
 import { el, textButton } from './dom.ts';
 import { furnitureIconUrl, materialIconUrl } from './itemIcon.ts';
 import { panelShell, tabBar } from './panelShell.ts';
 import { pixelIcon, type IconName } from './pixelIcons.ts';
 import { rankName, setRank } from './rank.ts';
 import { moneyWords } from './moneyWord.ts';
-
-/** "Best: 45 cm, 1.5 kg" from the fish record (an older save falls back to its biggest size). Display only. */
-function fishBest(p: Player, id: string): string {
-  const rec = p.fishRecords?.[id];
-  const cm = rec?.cm ?? p.biggest[id];
-  if (!cm) return 'Best: ?';
-  const g = rec?.g ?? fishWeightG(id, cm);
-  return `Best: ${cm} cm${g ? `, ${formatWeight(g)}` : ''}`;
-}
 
 export interface BookPanel {
   readonly el: HTMLElement;
@@ -127,46 +116,111 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     return box;
   };
 
+  // ---------- BOOK CARD + DETAIL SHEET (owner 4 Dec, shot hoi.png) ----------
+  // A card = icon, name in its rank colour, ONE short status line (bookCardText.ts). A tap on a found card opens ONE detail sheet at the
+  // foot of the frame (between the list and the strip) with the rest: rank, counts, first found, stamp, next stamp, drops, where.
+  // Tap the same card or the close disc to fold it; a new tab folds it; a refresh redraws it in place.
+  const sheet = el('div', 'book-sheet');
+  sheet.hidden = true;
+  shell.frame.insertBefore(sheet, shell.strip);
+  /** key -> builds the sheet's content; rebuilt on every draw so an open sheet shows fresh numbers. */
+  let details = new Map<string, () => HTMLElement[]>();
+  let openKey: string | null = null;
+  const cards = new Map<string, HTMLElement>();
+
+  const closeSheet = (): void => {
+    if (openKey) cards.get(openKey)?.setAttribute('aria-expanded', 'false');
+    cards.get(openKey ?? '')?.classList.remove('picked');
+    openKey = null;
+    sheet.hidden = true;
+    sheet.replaceChildren();
+  };
+  const showSheet = (key: string): void => {
+    const build = details.get(key);
+    if (!build) return closeSheet();
+    for (const [k, c] of cards) {
+      c.classList.toggle('picked', k === key);
+      c.setAttribute('aria-expanded', String(k === key));
+    }
+    openKey = key;
+    const close = el('button', 'btn book-sheet-close', '×');
+    close.type = 'button';
+    close.title = 'Close';
+    close.setAttribute('aria-label', 'Close details');
+    close.addEventListener('click', closeSheet);
+    sheet.replaceChildren(close, ...build());
+    sheet.hidden = false;
+  };
+  /** Makes a card a tap target for its detail sheet (keyboard too). */
+  const tappable = (c: HTMLElement, key: string, build: () => HTMLElement[]): void => {
+    details.set(key, build);
+    cards.set(key, c);
+    c.classList.add('tappable');
+    c.tabIndex = 0;
+    c.setAttribute('role', 'button');
+    c.setAttribute('aria-expanded', 'false');
+    const toggle = (): void => (openKey === key ? closeSheet() : showSheet(key));
+    c.addEventListener('click', toggle);
+    c.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Enter' && ev.key !== ' ') return;
+      ev.preventDefault();
+      toggle();
+    });
+  };
+  /** The sheet's head: the icon, the name in its rank colour. */
+  const sheetHead = (url: string, name: string, id: string, rank: BookEntry['rank'] | null): HTMLElement => {
+    const h = el('div', 'book-sheet-head');
+    const n = rank ? rankName('div', 'book-name', name, id) : el('div', 'book-name', name);
+    if (rank) setRank(n, id, rank);
+    h.append(icon(url, true), n);
+    return h;
+  };
+  const factList = (facts: readonly BookFact[]): HTMLElement => {
+    const dl = el('dl', 'book-facts');
+    for (const f of facts) dl.append(el('dt', '', f.label), el('dd', '', f.value));
+    return dl;
+  };
+  const dropsList = (ids: readonly string[], p: Player): HTMLElement => {
+    const drops = el('div', 'book-drops');
+    for (const id of ids) {
+      const found = p.seen[id] !== undefined;
+      const d = el('div', `book-drop${found ? '' : ' unseen'}`);
+      d.title = found ? nameOfItem(id) : '???';
+      d.appendChild(icon(materialIconUrl(id as MaterialId), found));
+      d.appendChild(found ? rankName('span', 'book-drop-name', nameOfItem(id), id) : el('span', 'book-drop-name', '???'));
+      drops.appendChild(d);
+    }
+    return drops;
+  };
+
   const card = (e: BookEntry, p: Player): HTMLElement => {
     const seen = p.seen[e.kind === 'spliceSeed' ? e.id : e.key]; // SG6: a pool seed card is found when the seed was ever owned
     const c = el('div', `book-card${seen ? '' : ' unseen'}`);
     c.appendChild(icon(iconUrl(e), seen !== undefined));
     if (!seen) {
-      c.append(el('div', 'book-name', '???'), el('div', 'book-sub', 'Not found yet'));
+      c.append(el('div', 'book-name', '???'), el('div', 'book-sub book-status', 'Not found yet'));
       return c;
     }
     setRank(c, e.id, e.rank);
     const name = rankName('div', 'book-name', e.name, e.id);
     setRank(name, e.id, e.rank);
-    c.append(name, el('div', 'book-sub', RANK_NAMES[e.rank]));
-    // D-TR11 + PW10: Killed / Caught / Found (+ Served for drinks and dishes), a cosmetic stamp and the field notes (bookCounts.ts).
-    const counts = bookCounts(p.seen, e);
-    for (const k of counts) c.append(el('div', 'book-count', k.label));
+    c.append(name, el('div', 'book-count book-status', bookCardStatus(p.seen, e)));
+    if (e.kind === 'spliceSeed') c.classList.add('book-recipe');
+    // D-TR11: the cosmetic stamp stays on the card as a small seal in the corner (no text); its name is in the sheet.
     const tier = bookStamp(p.seen, e);
     if (tier > 0) {
-      const st = el('span', `book-stamp tier-${tier}`, STAMP_NAMES[tier]);
+      const st = el('span', `book-seal tier-${tier}`);
       st.dataset.tier = String(tier);
+      st.title = STAMP_NAMES[tier];
+      st.setAttribute('aria-label', STAMP_NAMES[tier]);
       c.append(st);
     }
-    for (const line of fieldNotes(p.seen, e).slice(counts.length)) c.append(el('div', 'book-sub book-note', line));
-    if (e.kind === 'spliceSeed') c.classList.add('book-recipe');
-    // A fish: the biggest one caught so far, and the size range it comes in.
-    if (e.cm) c.append(el('div', 'book-count', fishBest(p, e.id)), el('div', 'book-sub', `${e.cm.min} to ${e.cm.max} cm`));
-    c.append(el('div', 'book-sub', e.source));
-    if (e.drops) {
-      const drops = el('div', 'book-drops');
-      for (const id of e.drops) {
-        const found = p.seen[id] !== undefined;
-        const d = el('div', `book-drop${found ? '' : ' unseen'}`);
-        d.title = found ? nameOfItem(id) : '???';
-        d.appendChild(icon(materialIconUrl(id as MaterialId), found));
-        const label = found ? rankName('span', 'book-drop-name', nameOfItem(id), id) : el('span', 'book-drop-name', '???');
-        d.appendChild(label);
-        drops.appendChild(d);
-      }
-      c.appendChild(drops);
-    }
     if (fresh.has(e.key)) c.appendChild(el('span', 'book-new plate', 'New!'));
+    tappable(c, e.key, () => {
+      const out = [sheetHead(iconUrl(e), e.name, e.id, e.rank), factList(bookCardFacts(p, e))];
+      if (e.drops && e.drops.length > 0) out.push(dropsList(e.drops, p));
+      return out;
+    });
     return c;
   };
 
@@ -185,8 +239,15 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       q.title = '???';
       return q;
     };
+    // GP3-4 rung 2: an ingredient spliced in enough found pairs shows the RESULT's own silhouette (still grey, still no name).
+    const shadow = !found && bookRecipeSilhouette(e.recipe!, p.splicesFound);
+    const result = shadow ? icon(materialIconUrl(e.id as MaterialId), false) : slot(e.id, found);
+    if (shadow) {
+      result.classList.add('book-silhouette');
+      result.title = '???';
+    }
     const row = el('div', 'book-recipe-row');
-    row.append(slot(e.recipe!.a, found || hint === e.recipe!.a), el('span', 'book-recipe-sign', '+'), slot(e.recipe!.b, found || hint === e.recipe!.b), el('span', 'book-recipe-sign', '='), slot(e.id, found));
+    row.append(slot(e.recipe!.a, found || hint === e.recipe!.a), el('span', 'book-recipe-sign', '+'), slot(e.recipe!.b, found || hint === e.recipe!.b), el('span', 'book-recipe-sign', '='), result);
     c.appendChild(row);
     if (!found) {
       c.append(el('div', 'book-name', '???'), el('div', 'book-sub', hint ? `Hint: ${nameOfItem(hint)}` : 'Not found yet'));
@@ -194,22 +255,28 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     }
     const name = rankName('div', 'book-name', e.name, e.id);
     setRank(name, e.id, e.rank);
-    c.append(name, el('div', 'book-sub', RANK_NAMES[e.rank]));
+    c.append(name, el('div', 'book-count book-status', 'Found'));
+    tappable(c, e.key, () => [sheetHead(materialIconUrl(e.id as MaterialId), e.name, e.id, e.rank), factList([{ label: 'Rank', value: RANK_NAMES[e.rank] }, { label: 'Mix', value: `${nameOfItem(e.recipe!.a)} + ${nameOfItem(e.recipe!.b)}` }])]);
     return c;
   };
 
-  /** G4: a regular's card: their favourite's icon, name, role, visits and what they love (unmet: only their favourite, as a hint). */
+  /** G4: a regular's card: their favourite's icon, name and ONE line (visits; unmet: "Not met yet"); role and tastes in the sheet. */
   const regularCard = (r: (typeof REGULARS)[number], p: Player): HTMLElement => {
     const visits = regularVisits(p.seen, r.id);
     const c = el('div', `book-card book-regular${visits > 0 ? '' : ' unseen'}`);
-    c.appendChild(icon(materialIconUrl(r.favourite as MaterialId), visits > 0));
-    const loves = `Loves: ${nameOfItem(r.favourite)}`;
+    const url = materialIconUrl(r.favourite as MaterialId);
+    c.appendChild(icon(url, visits > 0));
+    const loves = { label: 'Loves', value: nameOfItem(r.favourite) };
     if (visits === 0) {
-      c.append(el('div', 'book-name', '???'), el('div', 'book-sub', 'Not met yet'), el('div', 'book-sub', loves));
+      c.append(el('div', 'book-name', '???'), el('div', 'book-sub book-status', 'Not met yet'));
+      tappable(c, `regular:${r.id}`, () => [sheetHead(url, '???', r.id, null), factList([{ label: 'Met', value: 'Not yet' }, loves])]);
       return c;
     }
-    c.append(el('div', 'book-name', r.name), el('div', 'book-sub', r.role), el('div', 'book-count', `Visits: ${visits}`), el('div', 'book-sub', loves));
-    c.append(el('div', 'book-sub', `Also likes: ${r.tastes.map(nameOfItem).join(', ')}`));
+    c.append(el('div', 'book-name', r.name), el('div', 'book-count book-status', `Visits ${visits}`));
+    tappable(c, `regular:${r.id}`, () => [
+      sheetHead(url, r.name, r.id, null),
+      factList([{ label: 'Who', value: r.role }, { label: 'Visits', value: String(visits) }, loves, { label: 'Also likes', value: r.tastes.map(nameOfItem).join(', ') }]),
+    ]);
     return c;
   };
 
@@ -221,10 +288,21 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     mark(tab);
   };
 
+  /** After a redraw: the open sheet shows the fresh numbers (or folds when its card is gone). */
+  const keepSheet = (): void => {
+    if (openKey && details.has(openKey)) showSheet(openKey);
+    else if (openKey) closeSheet();
+  };
+
   const draw = (): void => {
     const p = player;
     if (!p) return;
-    if (tab === 'regulars') return drawRegulars(p);
+    details = new Map();
+    cards.clear();
+    if (tab === 'regulars') {
+      drawRegulars(p);
+      return keepSheet();
+    }
     const shown: BookTab = tab;
     const prog = bookProgress(p.seen, tab, p.splicesFound);
     const total = bookTotal(p.seen, p.splicesFound);
@@ -259,6 +337,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     if (tab === 'splice' && prog.found === 0) head.appendChild(el('div', 'panel-info book-splice-hint', SPLICE_BOOK_HINT));
     grid.replaceChildren(...bookFoundFirst(bookEntries(tab), p.seen, p.splicesFound).map((e) => (e.kind === 'recipe' ? recipeCard(e, p) : card(e, p))));
     mark(tab);
+    keepSheet();
   };
 
   const mark = tabBar(
@@ -266,6 +345,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     [...BOOK_TABS.map((t) => [t, TAB_ICONS[t], BOOK_TAB_NAMES[t]] as const), ['regulars', 'heart', 'Regulars'] as const],
     (t) => {
       tab = t;
+      closeSheet();
       shell.body.scrollTop = 0;
       draw();
     },

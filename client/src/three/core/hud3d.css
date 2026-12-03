@@ -406,6 +406,34 @@
   font-size: 18px;
 }
 
+/* TESTER 4 DEC 3/4: the run title sits on its own line under the hp bar (never under the top-centre chip or the OPEN sign), the guide
+   card / chip and the OPEN sign stay out of runs, and a phone toast in a run goes to the top under the title, clear of Dodge, Potion and the stick. */
+#ui .crypt3d-floor,
+#ui .mine3d-depth:not(.run3d-trip) {
+  flex-basis: 100%;
+  font-size: 15px;
+  max-width: 200px;
+}
+body.in-crypt3d .g2,
+body.in-mine3d .g2,
+body.in-crypt3d .top-left,
+body.in-mine3d .top-left,
+body.in-crypt3d .btn.open-sign,
+body.in-mine3d .btn.open-sign {
+  display: none !important;
+}
+@media (max-width: 680px) {
+  html body.in-crypt3d #ui .toast.toast.ui-hud:not([hidden]),
+  html body.in-mine3d #ui .toast.toast.ui-hud:not([hidden]) {
+    top: calc(84px + env(safe-area-inset-top));
+    bottom: auto;
+    left: 8px;
+    right: auto;
+    width: max-content;
+    max-width: calc(100vw - 16px - 60px);
+  }
+}
+
 #ui .mine3d-rope {
   flex-basis: 100%;
   width: 220px;

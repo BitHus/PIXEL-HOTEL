@@ -8,6 +8,6 @@
   {"id": "briar_beer", "name": "Briar beer", "inputs": {"leek": 1, "onion": 1, "turnip": 1}, "minutes": 12, "mugs": 7, "baseValue": 11, "tip": 0, "color": 5, "rank": "common", "icon": {"shape": "mug", "colors": ["walnut", "butter"]}},
   {"id": "frost_cider", "name": "Frost cider", "inputs": {"berry": 2, "carrot": 1}, "minutes": 35, "mugs": 5, "baseValue": 20, "tip": 0.1, "color": 17, "rank": "rare", "icon": {"shape": "mug", "colors": ["sky", "white"]}},
   {"id": "ember_stout", "name": "Ember stout", "inputs": {"pepper": 1, "pumpkin": 1, "potato": 1}, "minutes": 50, "mugs": 6, "baseValue": 26, "tip": 0.2, "color": 8, "rank": "ultra_rare", "icon": {"shape": "mug", "colors": ["night", "orange"]}},
-  {"id": "moonmilk_porter", "name": "Moonmilk porter", "inputs": {"sunmelon": 1, "honey_root": 1}, "minutes": 60, "mugs": 4, "baseValue": 32, "tip": 0.25, "color": 19, "rank": "ultra_rare", "icon": {"shape": "bottle", "colors": ["plum", "white"]}},
+  {"id": "moonmilk_porter", "name": "Moonmilk porter", "inputs": {"sunmelon": 1, "honey_root": 1}, "minutes": 60, "mugs": 4, "baseValue": 32, "tip": 0.25, "color": 19, "rank": "ultra_rare", "icon": {"shape": "mug", "colors": ["plum", "white"]}},
   {"id": "pinewarm_cider", "name": "Pinewarm cider", "event": "midwinter", "inputs": {"carrot": 2, "pine_bough": 1}, "minutes": 10, "mugs": 5, "baseValue": 13, "tip": 0, "color": 9, "rank": "common", "icon": {"shape": "mug", "colors": ["orange", "forest"]}}
 ]

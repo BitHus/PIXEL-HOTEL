@@ -1,8 +1,8 @@
 // 3D tavern guests: one Character per game Guest (from the GameAPI's guest list), the small marker above a guest who wants
-// something (a dot in the drink's colour or a tiny plate; it pulses while a matching mug is on the tray) and the mug or plate
+// something (a dot in the drink's colour or a tiny plate; it pulses and wears a GREEN RING while a matching mug is on the tray) and the mug or plate
 // in front of a guest who was served. The view animates the paths it was given; it decides nothing.
 import * as THREE from 'three';
-import type { Guest, MaterialId } from '@pixel-hotel/shared';
+import { paletteColor, type Guest, type MaterialId } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { ball, U } from '../kit.ts';
 import { itemModel } from '../room/itemModel.ts';
@@ -15,6 +15,17 @@ import { gestureOf, guestPose, moodOf, wantedItem } from './guestPose.ts';
 export const GUEST_PICK_PX = 26;
 /** RUN 3D-5 #12: draw-only, a standing or walking guest's body keeps at least this far (world px) from the own avatar (avatars never block each other: only the drawing steps aside). */
 export const GUEST_BODY_GAP_PX = 18;
+/** SERVING LOOP 4 DEC: the green ring around an order marker the tray can serve (the green of a ready chip): radius, tube (world units). */
+const READY_RING_R = 0.27;
+const READY_RING_TUBE = 0.035;
+let readyRingMat: THREE.Material | null = null;
+function readyRing(): THREE.Mesh {
+  readyRingMat ??= new THREE.MeshBasicMaterial({ color: paletteColor('lime'), toneMapped: false });
+  const m = new THREE.Mesh(new THREE.TorusGeometry(READY_RING_R, READY_RING_TUBE, 4, 20), readyRingMat);
+  m.name = 'ready-ring';
+  m.visible = false;
+  return m;
+}
 /** How fast that side step eases in and out (per second). */
 const GAP_RATE = 10;
 
@@ -37,6 +48,8 @@ interface GuestView {
   c: Character;
   pathKey: string;
   marker: THREE.Group | null;
+  /** The green ring of the marker (shown while the tray can serve this guest). */
+  ring: THREE.Mesh | null;
   markerFor: MaterialId | null;
   doing: 'drink' | 'eat' | null;
 }
@@ -84,7 +97,7 @@ export class GuestViews3d {
       if (!v) {
         const c = new Character(guestLook3d(g.look, this.winter), { x: g.x, y: g.y }, g.speed);
         this.root.add(c.root);
-        v = { off: { x: 0, y: 0 }, c, pathKey: '', marker: null, markerFor: null, doing: null };
+        v = { off: { x: 0, y: 0 }, c, pathKey: '', marker: null, ring: null, markerFor: null, doing: null };
         this.views.set(g.id, v);
       }
       this.pose(v, g);
@@ -135,6 +148,7 @@ export class GuestViews3d {
     if (want !== v.markerFor) {
       if (v.marker) this.root.remove(v.marker);
       v.marker = null;
+      v.ring = null;
       if (want) {
         const m = new THREE.Group();
         ball(m, 0.2, 'cream', 0, 0, 0, 2);
@@ -142,6 +156,8 @@ export class GuestViews3d {
         icon.scale.setScalar(0.9);
         icon.position.set(0, -0.08, 0.17);
         m.add(icon);
+        v.ring = readyRing();
+        m.add(v.ring);
         v.marker = m;
         this.root.add(m);
       }
@@ -164,7 +180,9 @@ export class GuestViews3d {
         r.position.z += v.off.y / U;
       }
       if (v.marker) {
-        const s = pulse.has(id) ? 1 + Math.sin(t * 9) * 0.18 : 1;
+        const ready = pulse.has(id);
+        const s = ready ? 1 + Math.sin(t * 9) * 0.18 : 1;
+        if (v.ring) v.ring.visible = ready;
         v.marker.scale.setScalar(s);
         // DOLL HEIGHTS: over the head it has now (standing or seated), clear of the hat zone.
         v.marker.position.set(r.position.x, floatAbove(v.c.headTopY()) + MARKER_LIFT + Math.sin(t * 3 + id) * 0.06, r.position.z);
