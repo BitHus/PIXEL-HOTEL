@@ -149,6 +149,7 @@ export * from './goldFurni.ts';
 export * from './quests.ts';
 export * from './questBoard.ts';
 export * from './packs.ts';
+export * from './packPrice.ts';
 export * from './hold.ts';
 export * from './balance.ts';
 export * from './balanceXp.ts';

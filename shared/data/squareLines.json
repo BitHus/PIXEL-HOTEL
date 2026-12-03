@@ -8,6 +8,7 @@
       { "text": "Potatoes for the stove, turnips for the tap. That's my advice." },
       { "text": "Rained all night. My carrots are very pleased about it." },
       { "text": "Seeds keep. Put a few by for a slow week." },
+      { "text": "The seeds pack costs the same for everyone. The price is on its card." },
       { "text": "Folk are asking for {drink} this week. You'll want {crop} for it.", "when": "craving" },
       { "text": "This week it's {dish} everyone wants. Next week, who knows.", "when": "craving" },
       { "text": "A {rank}, now? Your guests will be hungry, then.", "when": "renown" }
