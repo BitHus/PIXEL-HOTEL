@@ -1,7 +1,7 @@
 // K1 slice 6 WEEKLY CRAVINGS (3D): the chalkboard card on the bar's Menu tab (this week and the next two: one drink and one dish each;
 // three rows on a phone, three columns on PC; no countdown) and a star on craved menu rows and order chips. Display only: the weeks come
 // from GameAPI.getCravings, the craved ids of now from TavernView.craved, the pay from GuestOrder.craved (shared/src/cravings.ts).
-import { isCraved, type GameAPI, type WeekCravings } from '@pixel-hotel/shared';
+import { isCraved, marketNote, type GameAPI, type WeekCravings } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { cravingHow, cravingLine, weekLabel } from './commissionText.ts';
 import type { TavernStore } from './tavernStore.ts';
@@ -47,7 +47,9 @@ export function setupCravings3d(h: { api: GameAPI; store: TavernStore }) {
         c.append(el('div', 'catalog-name', weekLabel(i)), el('div', 'renown-unlock', cravingLine(w)));
         cols.append(c);
       });
-      card.replaceChildren(el('div', 'catalog-name', 'Cravings'), el('div', 'catalog-sub', cravingHow(board.open, board.fromRank)), cols);
+      const note = marketNote(week); // I5: one calm weekly line, no price, no timer
+      card.replaceChildren(el('div', 'catalog-name', 'Cravings'), el('div', 'catalog-sub', cravingHow(board.open, board.fromRank)), cols,
+        ...(note ? [el('div', 'catalog-sub craving-market', `At the market this week: ${note.stall} has ${note.good} up front.`)] : []));
     }
     const craved = h.store.view.craved ?? [];
     for (const row of panel.querySelectorAll<HTMLElement>('.menu-row[data-item]')) {

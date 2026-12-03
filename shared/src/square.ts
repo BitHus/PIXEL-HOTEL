@@ -423,3 +423,15 @@ export function squareHotelArrival(): Point {
   const r = squareHotelDoorRect();
   return { x: r.x + r.w / 2, y: r.y + r.h + BUILD_CELL + BUILD_CELL / 2 };
 }
+
+/** I5 WEEKLY SMALL THING: one calm line for the chalkboard, "<Stall> has <good> up front". One stall per week in a fixed rotation (the same for
+ * everyone), its first front-table / weekly good. No price, no timer, no push to buy. Null when the stall has nothing to show. */
+export function marketNote(week: number): { stall: string; good: string } | null {
+  const n = STALL_IDS.length;
+  const id = STALL_IDS[((Math.floor(week) % n) + n) % n]!;
+  const stall = getStall(id);
+  if (!stall) return null;
+  const pick = weeklyPick(id, week) ?? frontTable(id, week)[0];
+  const g = pick ? stallGoods(id).find((x) => x.id === pick) : undefined;
+  return g ? { stall: stall.sign, good: goodsName(g.kind, g.id).name } : null;
+}

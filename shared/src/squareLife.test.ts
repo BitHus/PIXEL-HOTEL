@@ -215,3 +215,18 @@ describe('the Grand Hotel door on the square (CS2, CQ2)', () => {
     expect(onSquareHotelDoor(squareArrival())).toBe(false);
   });
 });
+
+import { marketNote as _marketNote, STALL_IDS as _STALLS } from './square.ts';
+describe('I5 marketNote', () => {
+  it('is calm, deterministic and rotates through every stall', () => {
+    const seen = new Set<string>();
+    for (let w = 0; w < _STALLS.length; w++) {
+      const n = _marketNote(w);
+      expect(n).not.toBeNull();
+      expect(_marketNote(w)).toEqual(n);
+      seen.add(n!.stall);
+    }
+    expect(seen.size).toBe(_STALLS.length);
+    expect(_marketNote(-3)).not.toBeNull();
+  });
+});

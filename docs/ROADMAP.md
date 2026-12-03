@@ -20,7 +20,7 @@ GAME
 
 - [x] I3 AMBIENT SOUND: tavern murmur, rain/wind outside, fire crackle, coin tick, soft room tones by place; volume in Settings; off with sound off. DONE 3 Dec (rain waits for a weather state; see NOTES I3 AMBIENT SOUND).
 - [ ] I4 PHOTO MODE "MY PLACE": Menu tile Photo: hides the HUD, a few framing presets, saves a PNG (download/share sheet), optional caption card with tavern name; a "Snapshots" page in the Book keeps the last 12 locally. No upload until online. sonnet. RUNNING.
-- [ ] I5 WEEKLY SMALL THING: one calm weekly change players can expect (cravings week + market front table + one commission theme), shown on the chalkboard; no countdown pushing buying. Mostly exists (cravings, CS2 front table): tie together after CS2.
+- [x] (DONE 3 Dec: chalkboard line marketNote) I5 WEEKLY SMALL THING: one calm weekly change players can expect (cravings week + market front table + one commission theme), shown on the chalkboard; no countdown pushing buying. Mostly exists (cravings, CS2 front table): tie together after CS2.
 - [~] I6 ONLINE EARLIER: plan to test trading/visiting with 2 accounts step by step on server.pocketbarrel.com. PLAN DONE 3 Dec: docs/PLAN-ONLINE-TEST-2ACC.md (S0 harness + tester gate, S1 presence in one shared space, S2 suite visit read-only (=O5), S3 live chat + safety, S4 SERVER POUCH for a few server-minted kinds, S5 real 2-person trade (pouch only, both confirm, one transaction + ledger), S6 audit / reverse / kill switches; owner D1-D5). Build next: S0.
 PROCESS
 - [ ] P1 AUTO DEPLOY: workflow ready; owner adds secrets on the PC (PC-HANDOVER-3DEC step 1).
