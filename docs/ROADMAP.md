@@ -132,7 +132,7 @@ Done from the previous NEXT 10 (2 Dec, NEWS): 2.27 round on the house (shared/sr
 - [ ] W-B4 NOTHING HIDES YOU for BLOCK STACKS (4.1 part 2, B4, Q57); the furniture fade is built (three/core/occlusion.ts). M. three. Q no.
 - [ ] W-B5 DC12 INSTANT FEEL (CC G2/G5): predict crack/thock, roll back on refusal, queue 2 hits. S-M. three+shared. Q no.
 - [ ] W-B6 BLOCK SHAPES (B6, IT1, IT3): slabs, posts, rails, roofs, doors, hatches, windows (stairs built: shared/src/stairs.ts). M each. shared+three+art. Q no.
-- [x] (DONE 3 Dec, worker; quest farming by place+undo still to check) W-B7 DC16 UNDO LINE (last hold-line, 6 s; CC G6). S. three. Q no.
+- [x] (DONE 3 Dec; no quest counts block_place, checked) W-B7 DC16 UNDO LINE (last hold-line, 6 s; CC G6). S. three. Q no.
 - [ ] W-B8 BASIC TERRAIN GROWS IN 30-45 s + ripe count + hardness per block (GP3, GP6). S. shared. Q (numbers).
 - [ ] OW1-OW15 ONE BIG SEEDED ISLAND, GEN 2 (owner 2 Dec "too random", "square block"; docs/RESEARCH-ONE-WORLD-DESIGN.md R1-R15): 96 x 96 island with a sea ring, own the centre 3 x 3 chunks, buy any touching 16 x 16 chunk (feeds W10); anchors first (flat homestead pad + 5-block blend, lake 60-120 cols 10-14 from the door, stream, 2-wide paths, 4-6 prefab landmarks, lava only at a far vent), noise second (wavelength 40 + 16, not 9 + 4), tree groves (5-7, 6-14 trees each), soft biome borders, validator retry; seamless door (250 ms wipe, same yaw/zoom, face away); 3 seed previews at the start; gen 1 saves keep terrain + a "move to a new island" card. M-L. shared+three. Q (owner: sizes, chunk prices, move card).
 - [ ] W-P PROMOTE ONE WORLD TO DEFAULT: tester pass + the owner's 10 minutes; SAVE 54 room blocks out, SAVE 55 farm to land, CLAUDE.md 5 rewrite. M. shared+three. Q109.
