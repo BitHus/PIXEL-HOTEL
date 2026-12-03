@@ -1,0 +1,4 @@
+off guest avg 1537 role avg 1561 role max 1684 mats 2
+A guest avg 1524 role avg 1535 role max 1660 mats 2
+B guest avg 1428 role avg 1449 role max 1559 mats 2
+C guest avg 1532 role avg 1537 role max 1684 mats 2

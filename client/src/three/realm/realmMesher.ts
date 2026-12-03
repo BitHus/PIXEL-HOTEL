@@ -8,6 +8,7 @@
 import { stairSteps } from '../blocks/stairGeo.ts';
 import { getCell, inside, KIND_SOLID, R_AIR as AIR, R_WATER as WATER, REALM_CHUNK, type RealmGrid } from '@pixel-hotel/shared';
 import { AO, type ChunkSlab, LAVA_TOP, type LookTable, type MeshArrays, meshSlab, SLAB_W } from './realmMeshCore.ts';
+import { WATER_COLORS } from './realmWater3d.ts';
 
 export { AO, LAVA_TOP, type MeshArrays };
 export const CHUNK = REALM_CHUNK;
@@ -41,6 +42,8 @@ export function lookTable(r: RealmGrid, look: MeshLook): LookTable {
     t.col.set([c.top[0], c.top[1], c.top[2], c.side[0], c.side[1], c.side[2]], i * 6);
     t.sideTile[i] = c.sideTile ? 1 : 0;
   }
+  // WG4: the water's colours sit at its own index (top = shallow, side = deep; realmMeshCore.ts waterQuads).
+  t.col.set([...WATER_COLORS.shallow, ...WATER_COLORS.deep], WATER * 6);
   return t;
 }
 
@@ -63,7 +66,7 @@ export function chunkSlab(r: RealmGrid, cx: number, cz: number): ChunkSlab {
 }
 
 /** The faces of column chunk (cx, cz) over the full height: `solid` = every block (stairs too), `lava` = the lava (world coordinates). */
-export function meshChunk(r: RealmGrid, cx: number, cz: number, look: MeshLook): { solid: MeshArrays; lava: MeshArrays } {
+export function meshChunk(r: RealmGrid, cx: number, cz: number, look: MeshLook): { solid: MeshArrays; lava: MeshArrays; water: MeshArrays } {
   return meshSlab(chunkSlab(r, cx, cz), lookTable(r, look));
 }
 

@@ -1,0 +1,18 @@
+zoom 0.5
+hatch screen {"x":167.5,"y":243.5}
+stash panel never visible
+stash panel ["Food stashGuests can only order a dish that is in the food stash. Tap a dish in your bag to put it out; tap a slot to take it back. Refill when a slot runs low."]
+STEP stash THREW locator.click: Timeout 6000ms exceeded.
+placeBlock tap-placed present false
+initial punch state true/hotbar-punch room-only on
+now false/hotbar-punch room-only
+CHILL after 4 taps present false
+now true/hotbar-punch room-only on
+PUNCH after taps present false
+guest with order true
+guest screen {"x":264.85526315789474,"y":490.10526315789474} order {"item":"root_ale","price":9,"coins":9}
+Serve-ish buttons ["Serve all","Serve"] ctx 0 htmlpour 0
+toast after quick tap ["Break mode: taps break blocks."]
+tray after pour []
+level 1 xp 13
+errors 0 []

@@ -11,6 +11,7 @@ import { pixelIconUrl } from './pixelIcons.ts';
 import { rankClassOf, rankName } from './rank.ts';
 import type { MaterialId } from '@pixel-hotel/shared';
 import { moneyText } from './moneyWord.ts';
+import { packCoverUrl } from './shopArt.ts';
 
 /** What the cards need to know about the player. */
 export interface PacksData {
@@ -55,7 +56,10 @@ function packCard(pack: PackType, d: PacksData, hooks: PacksHooks): HTMLElement 
     el('div', 'catalog-sub', `${pack.rolls} things per pack`),
     priceTag(pack.gemPrice, d.gems, 'gems'),
   );
-  head.append(iconBox(pixelIconUrl('packs'), 'pack-icon'), info);
+  // SHOP ART: the illustrated cover on its own backdrop (pack-cover-<id>), else the old sack icon.
+  const cover = packCoverUrl(pack.id);
+  if (cover) card.classList.add('has-cover', `pack-cover-${pack.id}`);
+  head.append(iconBox(cover ?? pixelIconUrl('packs'), cover ? 'pack-icon pack-cover' : 'pack-icon'), info);
   card.appendChild(head);
 
   const short = pack.gemPrice - d.gems;

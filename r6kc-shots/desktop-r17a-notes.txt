@@ -1,0 +1,25 @@
+toast ["Welcome to your tavern! Guests sit and order: tap them to serve. Tap the register for the menu and the tap stand to load drinks; tap the barrel to brew."] rect [[8,64,300,60]]
+guide card [] rect []
+toast later ["Welcome to your tavern! Guests sit and order: tap them to serve. Tap the register for the menu and the tap stand to load drinks; tap the barrel to brew."] rect [[8,64,300,60]]
+stove screen {"x":535.2702702702702,"y":159.75675675675677}
+serving_hatch screen {"x":430.18918918918916,"y":159.75675675675677}
+brewing_barrel screen {"x":342.6216216216216,"y":159.75675675675677}
+DEFAULT ZOOM hatch screen {"x":308,"y":-690} onscreen false zoom 3
+after continue toast ["Nice, that is one more done."] rect [[391,576,218,32]] guide []
+cell 11,14 after place [{"id":"dirt","hits":0,"hitAt":1795232165645}] toast ["Dirt block: tap a free cell to place it. Tap a block to punch it."]
+punch aria-pressed initial true
+now false
+CHILL after 4 taps [{"id":"dirt","hits":0,"hitAt":1795232165645}]
+now true
+broke after tap 1
+PUNCH ON after taps null
+STEP hat THREW page.evaluate: SyntaxError: Failed to execute 'querySelectorAll' on 'Document': '.ui-panel:visible .tab-btn' is not a valid selector.
+hatch screen {"x":356,"y":-8} vp {"width":1000,"height":700}
+STASH PANEL NOT OPEN by hatch tap
+slots rects [[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]] panel [[0,0,0,0]]
+reg tap at {"x":276,"y":88}
+STEP stash THREW page.evaluate: SyntaxError: Failed to execute 'querySelectorAll' on 'Document': '.ui-panel:visible' is not a valid selector.
+guest with order true
+tray []
+toast ["Nice, that is one more done."] rect [[391,510,218,32]]
+errors 0 []

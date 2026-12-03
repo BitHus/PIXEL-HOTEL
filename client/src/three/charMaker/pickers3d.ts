@@ -5,6 +5,7 @@ import { PALETTE, RANK_COLORS, SLOT_FIELD, type AvatarLook } from '@pixel-hotel/
 import { el } from '../../ui/dom.ts';
 import { optionsFor, tabsFor, withPiece, type TabDef } from './lookOptions.ts';
 import { thumbOf, type Crop } from './thumbs3d.ts';
+import { pieceView, thumbLook } from './thumbCrops.ts';
 
 export interface Pickers3d {
   readonly tabs: HTMLElement;
@@ -80,7 +81,7 @@ export function createPickers3d(onChange: (look: AvatarLook) => void): Pickers3d
       if (t.optional) grid.appendChild(tile('None', now === '', null, () => set(withPiece(l, slot, ''))));
       for (const o of optionsFor(slot, unlocked)) {
         const rankColor = o.rank === 'common' ? '' : (PALETTE[RANK_COLORS[o.rank]] ?? '');
-        grid.appendChild(tile(o.name, now === o.id, thumbOf(withPiece(l, slot, o.id), CROP[t.id]), () => set(withPiece(l, slot, o.id)), rankColor));
+        grid.appendChild(tile(o.name, now === o.id, thumbOf(thumbLook(withPiece(l, slot, o.id), slot), slot === 'top' || slot === 'outer' ? pieceView(slot, o.id).crop : CROP[t.id]), () => set(withPiece(l, slot, o.id)), rankColor));
       }
       body.appendChild(grid);
     }

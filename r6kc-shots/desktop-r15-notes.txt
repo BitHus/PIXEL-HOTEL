@@ -1,0 +1,15 @@
+taps panel {"panel":[[591,8,340,517]],"hotbar":[[331,648,338,44]],"btns":[[622,262,75,44],[703,262,87,44],[866,28,45,45]],"side":[[939,8,53,280]],"txt":"Taps Tap 1: Root ale 7/12 7 of 12 mugs left. No more of this drink in your bag. Unload 1 Unload all Tap 2: empty 0/12 Tap is empty. A guest who wants this drink waits until you load it. No brewed drink in your bag. Brew one at a barrel and collect it. ✗"}
+skills {"panel":[],"side":[[939,8,53,280]],"tabs":[]}
+skill tabs 0
+guest with order true
+orders {"strip":[[415,542,169,52]],"chips":[[423,546,88,44],[0,0,0,0],[515,554,61,28],[0,0,0,0],[0,0,0,0]],"ctx":[[0,0,0,0]],"toast":[[0,0,0,0]],"avatarScreen":{"x":500.2432432432432,"y":573.5135135135134}}
+tray [{"item":"root_ale","perfect":true}]
+says [[22,"My granny brews cheaper. Angrily."],[25,"That was not worth the trip."],[71,"One more story, then we go."],[73,"A little extra for the foam."],[73,"Clean mugs! Make way!"],[81,"I knew you'd pick that seat."],[85,"It tickles my nose. Lovely."],[89,"Remember when the roof leaked?"],[89,"Hello! I've heard rumours."],[97,"Honest price, honest thirst."],[97,"The moon's grumpy tonight."],[104,"I dreamt of soup. Good dream."],[107,"Any news from the mine?"],[114,"Slimes are just wet hugs."],[118,"Tap tap tap. Is this thing on?"],[118,"Is it just me, or is it breezy?"],[127,"Smells like rain and onions."],[132,"Heard the baker fights bears."],[139,"Have you heard about the crypt?"]]
+register screen {"x":68.00000000000001,"y":55.99999999999997} vp {"width":1000,"height":700} guide undefined
+cast at 0.85,0.28
+cast true
+t=262 phase: Waiting for a bite...
+t=5197 phase: Bite! Tap now!
+t=5456 phase: Keep the box on the fish!
+bar gone after 12264ms
+errors []

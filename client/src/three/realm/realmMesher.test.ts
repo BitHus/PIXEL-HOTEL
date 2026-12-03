@@ -10,6 +10,8 @@ import {
   newRealmTerrain,
   R_LAVA,
   R_STONE,
+  R_WATER,
+  R_AIR,
   REALM_MAX,
   type RealmGrid,
   setCell,
@@ -18,6 +20,7 @@ import {
 import { AO, meshChunk, type MeshArrays, type MeshLook, rayBlock, touchedChunks } from './realmMesher.ts';
 import { kindColors, meshLookOf } from './realmLooks.ts';
 import { gridOf, syncChunks } from './realmSync.ts';
+import { WATER_TOP } from './realmMeshCore.ts';
 
 const STAIR = 9;
 /** Plain colours; palette index STAIR is a stairs block facing `facing`. */
@@ -87,6 +90,47 @@ describe('realm mesher', () => {
     expect(Math.max(...m.lava.pos.filter((_, i) => i % 3 === 1))).toBeCloseTo(0.82);
   });
 
+  it('WG4: water gets its own list: a surface quad WATER_TOP up, no side faces against banks, foam at bank corners only', () => {
+    const g = empty();
+    // A 3 x 3 stone basin floor at y 1, rim at y 2, water filling the 1 x 1 middle at y 2 ... then a 3 x 1 trough.
+    for (let x = 1; x <= 5; x++) for (let z = 1; z <= 3; z++) setCell(g, x, 1, z, R_STONE);
+    for (let x = 1; x <= 5; x++) for (const z of [1, 3]) setCell(g, x, 2, z, R_STONE);
+    setCell(g, 1, 2, 2, R_STONE);
+    setCell(g, 5, 2, 2, R_STONE);
+    for (let x = 2; x <= 4; x++) setCell(g, x, 2, 2, R_WATER);
+    const m = meshChunk(g, 0, 0, look());
+    // Three surface quads, nothing else (every side touches stone or water).
+    expect(faces(m.water)).toBe(3);
+    const ys = m.water.pos.filter((_, i) => i % 3 === 1);
+    expect(new Set(ys)).toEqual(new Set([2 + WATER_TOP]));
+    // Every corner of a 1-wide trough touches the bank: all foam.
+    expect(m.water.uv.filter((_, i) => i % 2 === 0).every((f) => f === 1)).toBe(true);
+    // The solid faces round the water are made as faces to air (the bed under the water shows).
+    expect(verts(m.solid).some((v) => v.ny === 1 && v.y === 2 && v.x >= 2 && v.x <= 5 && v.z === 2)).toBe(true);
+  });
+
+  it('WG4: a wide pool has foam-free middle corners, a deeper column is darker, an open edge gets a side face', () => {
+    const g = empty();
+    for (let x = 0; x <= 6; x++) for (let z = 0; z <= 6; z++) setCell(g, x, 1, z, R_STONE);
+    for (let x = 0; x <= 6; x++) for (let z = 0; z <= 6; z++) if (x === 0 || z === 0 || x === 6 || z === 6) setCell(g, x, 2, z, R_STONE);
+    for (let x = 1; x <= 5; x++) for (let z = 1; z <= 5; z++) setCell(g, x, 2, z, R_WATER);
+    // One column two deep: the floor under (3, 3) is water too, with stone below.
+    setCell(g, 3, 1, 3, R_WATER);
+    setCell(g, 3, 0, 3, R_STONE);
+    const m = meshChunk(g, 0, 0, look());
+    const v = (i: number) => ({ x: m.water.pos[i * 3]!, y: m.water.pos[i * 3 + 1]!, z: m.water.pos[i * 3 + 2]!, foam: m.water.uv[i * 2]!, r: m.water.col[i * 3]! });
+    const all = Array.from({ length: m.water.pos.length / 3 }, (_, i) => v(i));
+    expect(all.filter((p) => p.x === 3 && p.z === 3 && p.y === 2 + WATER_TOP).every((p) => p.foam === 0)).toBe(true);
+    expect(all.filter((p) => p.x === 1 && p.z === 1).every((p) => p.foam === 1)).toBe(true);
+    expect(faces(m.water)).toBe(25);
+    // Open the east rim at (6, 2, 3): the water at (5, 2, 3) shows a side face toward it.
+    setCell(g, 6, 2, 3, R_AIR);
+    expect(faces(meshChunk(g, 0, 0, look()).water)).toBe(26);
+    // A block on top hides the surface.
+    setCell(g, 2, 3, 2, R_STONE);
+    expect(faces(meshChunk(g, 0, 0, look()).water)).toBe(25);
+  });
+
   it('the ray finds the first block and the face it entered; skipped blocks are looked through', () => {
     const g = empty();
     for (let y = 0; y < 4; y++) setCell(g, 2, y, 2, R_STONE);
@@ -127,5 +171,17 @@ describe('realm chunk rebuilds', () => {
     expect(syncChunks(client, next, [{ cx, cz }, { cx, cz }])).toEqual([{ cx, cz }]);
     expect(kindOf(client, x, 12, z)).toBe('brick');
     expect(saved.palette).not.toContain('brick');
+  });
+
+  it('WG4: a pour or scoop of PLACED water reaches the client grid (saved as air in the diff, laid back from realm.water)', () => {
+    const saved = newRealmTerrain(7);
+    const client = gridOf(saved);
+    const x = client.x0 + 3;
+    const z = client.z0 + 3;
+    const { cx, cz } = chunkOf(x, z);
+    syncChunks(client, { ...saved, water: [`${x},20,${z}`] }, [{ cx, cz }]);
+    expect(kindOf(client, x, 20, z)).toBe('water');
+    syncChunks(client, { ...saved, water: [] }, [{ cx, cz }]);
+    expect(kindOf(client, x, 20, z)).toBe('air');
   });
 });

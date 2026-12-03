@@ -5,16 +5,16 @@ import { bl, brass, bx, cy, fire, glass, glow, ring, rod, type Build } from './c
 
 /** A blue striped runner: navy base, sky centre band, ink edge stripes, a cream tread line every step, small tassels at the ends. */
 function stairRunner(g: THREE.Group, w: number, d: number): void {
-  bx(g, w * 0.84, 0.028, d * 0.96, 'navy', 0, 0, 0, 0.01);
+  bx(g, w * 0.84, 0.028, d * 0.95, 'navy', 0, 0, 0, 0.01);
   for (const s of [-1, 1]) {
     bx(g, 0.05, 0.034, d * 0.96, 'ink', s * w * 0.4, 0, 0, 0);
     bx(g, 0.03, 0.036, d * 0.96, 'sky', s * w * 0.3, 0, 0, 0);
   }
   bx(g, w * 0.34, 0.034, d * 0.96, 'sky', 0, 0, 0, 0);
-  bx(g, w * 0.2, 0.038, d * 0.96, 'navy', 0, 0, 0, 0);
+  bx(g, w * 0.2, 0.038, d * 0.95, 'navy', 0, 0, 0, 0);
   // one fine tread line per half cell, as if the runner lay over steps
   const n = Math.round(d * 2);
-  for (let i = 0; i < n; i++) bx(g, w * 0.84, 0.04, 0.018, 'cream', 0, 0, -d * 0.48 + (d * 0.96 * (i + 0.5)) / n, 0);
+  for (let i = 0; i < n; i++) bx(g, w * 0.83, 0.04, 0.018, 'cream', 0, 0, -d * 0.48 + (d * 0.96 * (i + 0.5)) / n, 0);
   for (const z of [-d * 0.48, d * 0.48]) for (let k = -3; k <= 3; k++) bx(g, 0.03, 0.02, 0.05, 'sand', k * w * 0.11, 0, z + Math.sign(z) * 0.03, 0);
 }
 
@@ -38,7 +38,7 @@ function brassWallLantern(g: THREE.Group): void {
   rod(g, [0, 0.82, W + 0.04], [0, 0.82, 0.12], 0.02, brass());
   bx(g, 0.2, 0.03, 0.2, brass(), 0, 0.64, 0.14, 0.01);
   bx(g, 0.17, 0.2, 0.17, glass('butter', 0.45), 0, 0.67, 0.14, 0.01);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(g, 0.02, 0.2, 0.02, brass(), sx * 0.085, 0.67, 0.14 + sz * 0.085, 0);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(g, 0.02, 0.21, 0.02, brass(), sx * 0.085, 0.67, 0.14 + sz * 0.085, 0);
   cy(g, 0.03, 0.03, 0.09, 'cream', 0, 0.68, 0.14, 6);
   bl(g, 0.055, glow('butter', 1.5), 0, 0.8, 0.14, 0);
   fire(g, 0, 0.77, 0.14, 0.07, 1.8, 3.2);

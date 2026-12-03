@@ -32,6 +32,8 @@ export interface BuyQuestion {
   currency?: 'gold' | 'gems';
   /** A second way to buy (the seed pack): its own button; the answer is then 'more'. */
   more?: { label: string; price: number };
+  /** An extra class on the panel (the 3D shop skin: 'buy-sheet', three/game/shop3d.css). */
+  cls?: string;
 }
 
 let open: ((ok: boolean | 'more') => void) | null = null;
@@ -41,7 +43,7 @@ export function confirmBuy(parent: HTMLElement, q: BuyQuestion): Promise<boolean
   open?.(false);
   return new Promise((resolve) => {
     const shade = el('div', 'confirm-shade');
-    const box = el('div', 'ui-panel confirm-panel');
+    const box = el('div', `ui-panel confirm-panel${q.cls ? ` ${q.cls}` : ''}`);
     box.setAttribute('role', 'dialog');
     box.setAttribute('aria-modal', 'true');
 

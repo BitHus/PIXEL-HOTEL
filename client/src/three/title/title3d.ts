@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { audio3d } from '../audio/audio3d.ts';
 import { hex } from '../kit.ts';
+import { flameMesh } from '../fx/flame3d.ts';
 import { barrel } from '../models/barrel.ts';
 import { createLogo3d } from './logo3d.ts';
 import './title3d.css';
@@ -85,15 +86,13 @@ export function runTitle3d(parent: HTMLElement = document.body): Promise<void> {
     // Two candles on the stage edge: wax, a flame, a warm point light each (flicker below).
     const flames: { mesh: THREE.Mesh; light: THREE.PointLight; phase: number }[] = [];
     const wax = ownMat(new THREE.MeshStandardMaterial({ color: hex('cream'), roughness: 0.7 }));
-    const flameMat = ownMat(new THREE.MeshStandardMaterial({ color: hex('gold'), emissive: new THREE.Color(hex('orange')), emissiveIntensity: 2.4 }));
     const waxGeo = ownGeo(new THREE.CylinderGeometry(0.08, 0.09, 0.42, 8));
-    const flameGeo = ownGeo(new THREE.ConeGeometry(0.06, 0.2, 6));
     for (const [x, z, s] of [[-1.25, 0.75, 1], [1.3, 0.55, 0.75]] as const) {
       const w = new THREE.Mesh(waxGeo, wax);
       w.scale.y = s;
       w.position.set(x, 0.06 + 0.21 * s, z);
-      const f = new THREE.Mesh(flameGeo, flameMat);
-      f.position.set(x, 0.06 + 0.42 * s + 0.1, z);
+      const f = flameMesh(0.11); // the chunky layered flame (fx/flame3d.ts), base on the wick
+      f.position.set(x, 0.06 + 0.42 * s, z);
       const l = new THREE.PointLight(hex('gold'), 4.5, 7, 1.4);
       l.position.set(x, 0.06 + 0.42 * s + 0.35, z + 0.2);
       scene.add(w, f, l);

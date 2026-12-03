@@ -134,13 +134,27 @@ export function decodeRealm(realm: RealmTerrain & { water?: readonly string[] })
       const diff = realm.chunks[chunkKey(cx, cz)];
       putChunk(g, cx, cz, diff === undefined ? base : decodeChunk(diff, base, realm.palette.length));
     }
-  // WG4: the placed water goes back in (only into air: a key that is no cell, or a cell an older build filled, is skipped).
-  for (const k of realm.water ?? []) {
+  layWater(g, realm.water ?? []);
+  return g;
+}
+
+/**
+ * WG4: lays PLACED water keys back into the grid (only into air: a key that is no cell, or a cell an older build filled, is skipped).
+ * `only` = just the keys inside these chunks (the client's per-chunk sync after a pour or scoop). Returns how many cells it laid.
+ */
+export function layWater(g: RealmGrid, water: readonly string[], only?: readonly { cx: number; cz: number }[]): number {
+  const keep = only ? new Set(only.map((c) => chunkKey(c.cx, c.cz))) : null;
+  let n = 0;
+  for (const k of water) {
     const p = typeof k === 'string' ? k.split(',').map(Number) : [];
     if (p.length !== 3 || !p.every(Number.isInteger)) continue;
-    if (getCell(g, p[0]!, p[1]!, p[2]!) === R_AIR && p[1]! > 0) setCell(g, p[0]!, p[1]!, p[2]!, R_WATER);
+    if (keep && !keep.has(chunkKey(Math.floor(p[0]! / REALM_CHUNK), Math.floor(p[2]! / REALM_CHUNK)))) continue;
+    if (getCell(g, p[0]!, p[1]!, p[2]!) === R_AIR && p[1]! > 0) {
+      setCell(g, p[0]!, p[1]!, p[2]!, R_WATER);
+      n++;
+    }
   }
-  return g;
+  return n;
 }
 
 /** Re-encodes one chunk of the grid into the realm (an unchanged chunk loses its entry). */

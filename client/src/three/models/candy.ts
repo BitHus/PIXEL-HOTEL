@@ -141,7 +141,7 @@ function glazedTable(g: THREE.Group, w: number, d: number): void {
   let s = 7;
   for (let i = 0; i < 16; i++) {
     s = (s * 16807) % 2147483647;
-    const sp = bx(g, 0.07, 0.008, 0.022, gloss(cols[i % cols.length]!), ((s % 1000) / 1000 - 0.5) * W * 0.86, 0.778, (((s >> 10) % 1000) / 1000 - 0.5) * D * 0.8, 0);
+    const sp = bx(g, 0.07, 0.008, 0.022, gloss(cols[i % cols.length]!), ((s % 1000) / 1000 - 0.5) * W * 0.86, 0.778 + (i % cols.length) * 0.002, (((s >> 10) % 1000) / 1000 - 0.5) * D * 0.8, 0);
     sp.rotation.y = (s % 628) / 100;
   }
   shine(g, -W * 0.36, 0.785, -D * 0.2, 0.05);

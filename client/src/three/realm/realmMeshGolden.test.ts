@@ -18,10 +18,11 @@ import {
   R_WATER,
   REALM_CHUNK,
   REALM_MAX,
+  REALM_POND_WATER_TOP,
   type RealmGrid,
   setCell,
 } from '@pixel-hotel/shared';
-import { AIR, BEDROCK, buildPacked, CHUNK_W, COL_MAX, GRASS, handleMeshMessage, LAVA, meshWorkerState, POS_Q, type PackedMesh, WATER } from './realmMeshCore.ts';
+import { AIR, BEDROCK, buildPacked, CHUNK_W, COL_MAX, GRASS, handleMeshMessage, LAVA, meshWorkerState, POS_Q, type PackedMesh, WATER, WATER_TOP } from './realmMeshCore.ts';
 import { chunkSlab, lookTable, meshChunk, type MeshArrays, type MeshLook } from './realmMesher.ts';
 import { meshLookOf } from './realmLooks.ts';
 import { legacyMeshChunk } from './realmMeshLegacy.testref.ts';
@@ -73,7 +74,7 @@ function decode(p: PackedMesh, ox: number, oz: number) {
 
 describe('OW1 realm mesh core = the old mesher', () => {
   it('uses the shared grid indices', () => {
-    expect([AIR, BEDROCK, GRASS, LAVA, WATER, CHUNK_W]).toEqual([R_AIR, R_BEDROCK, R_GRASS, R_LAVA, R_WATER, REALM_CHUNK]);
+    expect([AIR, BEDROCK, GRASS, LAVA, WATER, CHUNK_W, WATER_TOP]).toEqual([R_AIR, R_BEDROCK, R_GRASS, R_LAVA, R_WATER, REALM_CHUNK, REALM_POND_WATER_TOP]);
   });
 
   it('every chunk of a busy land: identical vertex data (order, positions, normals, uvs, colours)', () => {
@@ -183,7 +184,7 @@ describe('OW1 packed vertices', () => {
       expect(out.reply).toMatchObject({ t: 'done', view: 1, k: cz * 4 + cx, seq: 9 });
       const here = buildPacked(chunkSlab(g, cx, cz), t);
       expect(out.reply.chunk).toEqual(here);
-      expect(out.transfer.length).toBe((here.solid ? 5 : 0) + (here.lava ? 4 : 0));
+      expect(out.transfer.length).toBe((here.solid ? 5 : 0) + (here.lava ? 4 : 0) + (here.water ? 5 : 0));
     }
     handleMeshMessage(tables, { t: 'drop', view: 1 }, clock);
     expect(tables.size).toBe(0);

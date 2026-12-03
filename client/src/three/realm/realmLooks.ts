@@ -18,11 +18,27 @@ export function mix(a: Rgb, b: Rgb, t: number): Rgb {
 
 /** The base kinds: Endesga 32 colours only (shared/palette.ts), softened by mixing two neighbours of a ramp. */
 export const BASE_COLORS: Readonly<Record<number, BlockColors>> = {
-  [R_GRASS]: { top: mix(rgb('lime'), rgb('cream'), 0.12 + REALM_TOY.topLift), side: mix(rgb('oak'), rgb('clay'), 0.35), sideTile: true },
+  // R4 (2 Dec): the grass top leans to green + butter (was lime + cream) so the oak / birch crowns (forest, green, lime: models/trees.ts LEAF) stand off it.
+  [R_GRASS]: { top: mix(mix(mix(rgb('lime'), rgb('green'), 0.22), rgb('butter'), 0.14), rgb('cream'), REALM_TOY.topLift * 0.5), side: mix(rgb('oak'), rgb('clay'), 0.35), sideTile: true },
   [R_DIRT]: { top: mix(rgb('oak'), rgb('sand'), 0.35 + REALM_TOY.topLift), side: mix(rgb('oak'), rgb('clay'), 0.35) },
   [R_STONE]: { top: mix(rgb('steel'), rgb('silver'), 0.25 + REALM_TOY.topLift), side: mix(rgb('steel'), rgb('slate'), 0.4) },
   [R_LAVA]: { top: rgb('orange'), side: rgb('red') },
   [R_BEDROCK]: { top: mix(rgb('slate'), rgb('night'), 0.4), side: mix(rgb('slate'), rgb('night'), 0.55) },
+};
+
+const DIRT_SIDE = mix(rgb('oak'), rgb('clay'), 0.35);
+const lift = (c: Rgb, t = 0): Rgb => mix(c, rgb('cream'), t + REALM_TOY.topLift);
+
+/** GEN 2 terrain kinds (shared grid.ts REALM_GEN2_KINDS): their own look, checked BEFORE the break alias (kinds.ts TERRAIN_ALIAS turns sand, path, tilled,
+ * moss and heath into dirt, cobble into stone, fence into planks: without this they all drew as dirt). Endesga mixes only. Draws only. */
+export const GEN2_COLORS: Readonly<Record<string, BlockColors>> = {
+  't:sand': { top: lift(mix(rgb('sand'), rgb('butter'), 0.4), 0.22), side: mix(rgb('sand'), rgb('tan'), 0.45) },
+  't:path': { top: lift(mix(rgb('tan'), rgb('sand'), 0.3), 0.08), side: DIRT_SIDE },
+  't:tilled': { top: mix(rgb('walnut'), rgb('oak'), 0.42), side: mix(rgb('walnut'), rgb('oak'), 0.6) },
+  't:moss': { top: lift(mix(mix(rgb('green'), rgb('forest'), 0.3), rgb('oak'), 0.12)), side: DIRT_SIDE },
+  't:heath': { top: lift(mix(mix(rgb('plum'), rgb('green'), 0.4), rgb('orchid'), 0.2)), side: DIRT_SIDE },
+  't:cobble': { top: lift(mix(mix(rgb('silver'), rgb('steel'), 0.55), rgb('tan'), 0.12)), side: mix(rgb('steel'), rgb('slate'), 0.5) },
+  't:fence': { top: lift(mix(rgb('walnut'), rgb('oak'), 0.55)), side: mix(rgb('walnut'), rgb('oak'), 0.3) },
 };
 
 const FALLBACK: BlockColors = BASE_COLORS[R_STONE]!;
@@ -38,6 +54,7 @@ export function kindColors(kind: string): BlockColors {
   else if (kind === 'grass') c = BASE_COLORS[R_GRASS]!;
   else if (kind === 'lava') c = BASE_COLORS[R_LAVA]!;
   else if (kind === 'bedrock') c = BASE_COLORS[R_BEDROCK]!;
+  else if (GEN2_COLORS[kind]) c = GEN2_COLORS[kind];
   else if (id === 'dirt') c = BASE_COLORS[R_DIRT]!;
   else if (id === 'stone') c = BASE_COLORS[R_STONE]!;
   else if (id) {

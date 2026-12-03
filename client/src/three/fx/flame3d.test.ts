@@ -1,0 +1,20 @@
+import { describe, expect, it } from 'vitest';
+import { flameGeometry, flameMesh } from './flame3d.ts';
+
+describe('chunky flame', () => {
+  it('one cached geometry per size, cheap, with the shader attributes', () => {
+    const g = flameGeometry(0.1);
+    expect(flameGeometry(0.1)).toBe(g);
+    const tris = g.attributes.position!.count / 3;
+    expect(tris).toBeLessThanOrEqual(300);
+    for (const a of ['color', 'aSway', 'aPh', 'aEmber', 'aHalo']) expect(g.attributes[a], a).toBeDefined();
+    expect(g.attributes.color!.itemSize).toBe(4);
+  });
+  it('a flame mesh is never merged and shares one material', () => {
+    const a = flameMesh(0.1);
+    const b = flameMesh(0.2);
+    expect(a.userData.dynamic).toBe(true);
+    expect(a.material).toBe(b.material);
+    expect(a.castShadow).toBe(false);
+  });
+});

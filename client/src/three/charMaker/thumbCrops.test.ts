@@ -34,3 +34,36 @@ describe('thumbnail crops follow the figure (owner bug 2 Dec: half a doll face o
     }
   });
 });
+
+describe('clothing r1: one picture per piece', () => {
+  it('long tops and cloaks get the outfit crop (feet to shoulders), the cloak from behind', async () => {
+    const { pieceView, THUMB_YAW } = await import('./thumbCrops.ts');
+    expect(pieceView('top', 'kirtle').crop).toBe('outfit');
+    expect(pieceView('top', 't_shirt')).toEqual({ crop: 'body', yaw: THUMB_YAW });
+    expect(pieceView('outer', 'cloak').crop).toBe('outfit');
+    expect(Math.abs(pieceView('outer', 'cloak').yaw)).toBeGreaterThan(Math.PI / 2);
+    expect(pieceView('hat', 'straw_hat').crop).toBe('head');
+    expect(pieceView('bottoms', 'kilt').crop).toBe('legs');
+    expect(Math.abs(pieceView('hair', 'ponytail').yaw)).toBeGreaterThan(Math.abs(THUMB_YAW));
+  });
+
+  it('the outfit crop shows the feet and the shoulders of every figure', () => {
+    for (const P of FIGURES) {
+      const { y, h } = cropFor('outfit', P);
+      expect(y - h / 2, P.id).toBeLessThan(0);
+      expect(y + h / 2, P.id).toBeGreaterThan(P.hipY + P.torsoH);
+    }
+  });
+});
+
+describe('clothing r1: nothing covers the piece on its tile', () => {
+  it('hair without the hat, bottoms without a long top or cloak, tops without the outer piece', async () => {
+    const { thumbLook } = await import('./thumbCrops.ts');
+    const L = { top: 'kirtle', hat: 'straw_hat', outer: 'cloak', bottoms: 'kilt' };
+    expect(thumbLook(L, 'hair').hat).toBeUndefined();
+    expect(thumbLook(L, 'bottoms')).toMatchObject({ top: 't_shirt', outer: undefined, bottoms: 'kilt' });
+    expect(thumbLook({ ...L, top: 'vest' }, 'bottoms').top).toBe('vest');
+    expect(thumbLook(L, 'top').outer).toBeUndefined();
+    expect(thumbLook(L, 'hat')).toBe(L);
+  });
+});

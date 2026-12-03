@@ -15,6 +15,7 @@ import {
   parseRealmKey,
   protectedPlot,
   R_LAVA,
+  REALM_FISH_MIN_SURFACE,
   realmBlockId,
   realmHardness,
   realmHitsNow,
@@ -28,6 +29,7 @@ import {
   type RealmCell,
   type RealmGrid,
   type RealmResult,
+  type RealmWaterResult,
   type RealmState,
   type RealmTerrain,
 } from '@pixel-hotel/shared';
@@ -56,6 +58,9 @@ import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { portalStep, sameTerrain } from './realmPortal.ts';
 import { gridOf, syncChunks } from './realmSync.ts';
 import { RealmWalker } from './realmWalker.ts';
+import { WATER_COLORS } from './realmWater3d.ts';
+import { WATER_TEXT } from './realmWaterText.ts';
+import { audio3d } from '../audio/audio3d.ts';
 import { createTavernFront, type TavernFront } from './tavernFront3d.ts';
 import { frontPlan, type FrontPlan } from './tavernFrontPlan.ts';
 
@@ -65,6 +70,8 @@ const HOT_EVERY_MS = 900;
 
 /** The long sentence for a refusal on a press (the ghost shows the short tag). '' = say nothing. */
 export const REALM_REFUSALS: Partial<Record<string, string>> = {
+  // WG4/WG5 water (leaks, holds_water, bucket_empty, ...): the lines below win where both name a problem (reach, outside).
+  ...WATER_TEXT,
   outside: 'That is the edge of your land.',
   too_high: 'That is as high as you can build.',
   taken: 'Something is there already.',
@@ -210,6 +217,8 @@ export function setupRealm3d(h: Realm3dHooks) {
   /** One request at a time (a held punch skips a beat while one is out). */
   let busy = false;
   const statsOn = new URLSearchParams(location.search).has('stats');
+  /** WG4: the bucket (read on entry, then from each fill / pour answer). */
+  let bucketNow = { owned: false, water: 0 };
 
   const apiNow = (): number => performance.now() + clockOffset;
   const looks = meshLookOf(() => grid?.palette ?? []);
@@ -217,6 +226,11 @@ export function setupRealm3d(h: Realm3dHooks) {
   const hud = createRealmHud3d(h.ui, {
     action: (down) => input.action(down),
     jump: () => input.jump(),
+    // WG4: the bucket button takes the bucket in hand or puts it away (the hotbar tool acts again).
+    bucket: () => {
+      input.setBucket(!input.bucketOn);
+      syncBucket();
+    },
   });
 
   /** Re-reads the saved realm; `changed` chunks are decoded again into the client grid and meshed on the next flush. */
@@ -248,7 +262,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     if (chunks) scene.remove(chunks.group);
     grid = gridOf(r);
     gridFrom = r;
-    chunks = createChunks(grid, looks);
+    chunks = createChunks(grid, looks, { reducedMotion: prefersReducedMotion });
     scene.add(chunks.group);
     if (!fx) fx = new RealmFx(scene, grid);
     else fx.setRealm(grid);
@@ -318,6 +332,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     drops.poke();
     input.reset();
     input.select(h.selected());
+    bucketNow = await api.getRealmBucket();
+    syncBucket();
     hud.show(true);
     h.entered();
     return true;
@@ -497,6 +513,50 @@ export function setupRealm3d(h: Realm3dHooks) {
     return res;
   }
 
+  /** WG4: the bucket button's look (hidden without a forged bucket). */
+  function syncBucket(): void {
+    hud.bucket({ owned: bucketNow.owned, on: input.bucketOn, water: bucketNow.water });
+  }
+
+  /**
+   * WG4 BUCKET: one scoop (realmFill at a water cell) or pour (realmBucket through a face), then draw the answer: the changed chunks
+   * (placed water), a splash, the bucket button; 'walk' walks closer and tries once more on arrival; a refusal says why (WATER_TEXT).
+   */
+  async function waterAct(kind: 'fill' | 'pour', cell: RealmCell, face: Face, quiet: boolean, retry = true): Promise<RealmWaterResult | null> {
+    if (!grid || !walker || busy) return null;
+    busy = true;
+    let res: RealmWaterResult;
+    try {
+      res = kind === 'fill' ? await api.realmFill(cell) : await api.realmBucket(face);
+    } finally {
+      busy = false;
+    }
+    if (!active) return res;
+    switch (res.kind) {
+      case 'filled':
+      case 'poured': {
+        bucketNow = { ...bucketNow, water: res.bucket };
+        if (res.changed.length > 0) await refresh(res.changed);
+        const c = res.cell;
+        fx?.burst(c.x, c.y, c.z, res.kind === 'poured' ? WATER_COLORS.shallow : WATER_COLORS.deep, 8);
+        walker.faceTo(c.x + 0.5, c.z + 0.5);
+        audio3d.sfx('splash');
+        if (res.kind === 'poured' && res.body.tier === null && !quiet) toast(`${res.body.tierName}: ${res.body.surface.length} of ${REALM_FISH_MIN_SURFACE} to hold fish.`);
+        break;
+      }
+      case 'walk':
+        if (quiet || !retry) break;
+        input.stopSteer();
+        walker.follow(res.path, () => void waterAct(kind, cell, face, false, false));
+        break;
+      case 'refused':
+        refused(res.problem, quiet, cell);
+        break;
+    }
+    syncBucket();
+    return res;
+  }
+
   /** The body is sent to the API at most every STAND_EVERY_MS, and once more when it stops. */
   let standSent = -Infinity;
   let standDirty = false;
@@ -541,6 +601,16 @@ export function setupRealm3d(h: Realm3dHooks) {
         if (!r || !w || !active) return false;
         return new Promise<boolean>((done) => w.follow(r.path, () => done(true)));
       }),
+    // WG5 ANY WATER: the API picks the bank by path (or casts at once); the realm walks the answered path.
+    fish: (cell) => (active ? api.realmFish(cell) : Promise.resolve(null)),
+    follow: (path) => {
+      const w = walker;
+      if (!w || !active) return Promise.resolve(false);
+      return new Promise<boolean>((done) => w.follow([...path], () => done(true)));
+    },
+    // WG4 BUCKET
+    bucket: () => (bucketNow.owned ? bucketNow : null),
+    water: (kind, cell, face, quiet) => void waterAct(kind, cell, face, quiet),
     scene,
     ui: h.ui,
     label: (text, has) => hud.label(text, has),
@@ -616,8 +686,9 @@ export function setupRealm3d(h: Realm3dHooks) {
     /** The hotbar picked a block or seed (null = the fist). */
     select(id: string | null): void {
       input.select(id);
+      if (active) syncBucket(); // WG4: a hotbar pick puts the bucket away
     },
-    press: (at: Screen) => (active && trees.press(at, input.pick(at))) || input.press(at),
+    press: (at: Screen) => (active && !input.bucketOn && trees.press(at, input.pick(at))) || input.press(at),
     move: (at: Screen) => input.move(at),
     release: (at: Screen, tap: boolean) => {
       trees.release();
@@ -719,6 +790,8 @@ export function setupRealm3d(h: Realm3dHooks) {
       picked: () => drops.picked,
       /** WG2: the trees drawn (count, looks in view = draw calls, instances) and the list. */
       trees: () => ({ ...trees.stats(), list: trees.trees }),
+      /** WG4: chunk water meshes + triangles, the bucket, bucket in hand. */
+      water: () => ({ ...(chunks?.waterStats() ?? { meshes: 0, tris: 0 }), bucket: { ...bucketNow }, inHand: input.bucketOn }),
       /** Times every live chunk's rebuild now (ms each). */
       /** OW1: the MAIN-THREAD ms of each (the worker only leaves the upload here; ?mesh=main = the old cost). */
       async rebuildAll(): Promise<number[]> {

@@ -1,0 +1,10 @@
+taps panel {"panel":[[8,48,348,521]],"hotbar":[[41,708,338,44]],"btns":[[39,303,75,44],[120,303,87,44],[291,68,45,45]],"side":[[364,8,48,255]],"txt":"Taps Tap 1: Root ale 6/12 6 of 12 mugs left. No more of this drink in your bag. Unload 1 Unload all Tap 2: empty 0/12 Tap is empty. A guest who wants this drink waits until you load it. No brewed drink in your bag. Brew one at a barrel and collect it. ✗"}
+skills {"panel":[],"side":[[364,8,48,255]],"tabs":[]}
+skill tabs 0
+guest with order true
+orders {"strip":[[8,626,60,52]],"chips":[[16,630,44,44],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0]],"ctx":[[0,0,0,0]],"toast":[[0,0,0,0]],"avatarScreen":{"x":178.1315789473684,"y":487.34210526315786}}
+tray [{"item":"root_ale","perfect":false}]
+says [[23,"Fair price. I'll take it."],[44,"This pie is a hug in a crust."],[48,"I could eat this stew forever."],[72,"The mine echoed my name. Rude."],[85,"Any news from the mine?"],[98,"I'm told I snore like a dragon."],[102,"Just what I needed."]]
+register screen {"x":55.99999999999999,"y":252} vp {"width":420,"height":760} guide undefined
+cast false
+errors []

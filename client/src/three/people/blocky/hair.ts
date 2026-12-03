@@ -32,7 +32,8 @@ function shell(f: F, H: Ramp4, capped: boolean, low: number, front = 0.25, grow 
   const z0 = -hd - grow;
   const z1 = hd * front;
   const top = capped ? (band !== null ? Math.min(t - 0.03, band + 0.03) : y(0.78)) : t - 0.03;
-  f.span('head', hw * 2 + grow * 2, y(low), top, z1 - z0, H[tone]!, 0, (z0 + z1) / 2, { r: Math.min(r + grow * 0.5, (z1 - z0) / 2 - 0.005), top: 0.04, bot: 0.05, s: seg, taperBot: flare });
+  // Clothing r1: under a hat the shell is mostly hidden: one corner segment (48 triangles less, room for clothing detail).
+  f.span('head', hw * 2 + grow * 2, y(low), top, z1 - z0, H[tone]!, 0, (z0 + z1) / 2, { r: Math.min(r + grow * 0.5, (z1 - z0) / 2 - 0.005), top: 0.04, bot: 0.05, s: capped ? 1 : seg, taperBot: flare });
 }
 /** One chunky fringe block across the forehead, tipped to a side (`side` 1 = swept to the viewer's left). */
 function fringe(f: F, H: Ramp4, drop = 0.22, side = 1, w = 1.5): void {
@@ -68,12 +69,11 @@ export function hairUnderCrown(f: F, H: Ramp4, style: string): void {
 
 export const HAIR: Record<string, HairPart> = {
   short: (f, H, capped) => {
-    const { hw, t } = dims(f);
+    // Clothing r1: the light knob on top is gone (it read as a beret button on the default doll).
     shell(f, H, capped, 0.42);
     if (capped) return;
     cap(f, H);
     fringe(f, H);
-    f.box('head', 0.13, 0.08, 0.14, H[0], hw * 0.2, t + 0.05, -0.03, { r: 0.04, s: 1, rz: -0.3 });
   },
   buzz: (f, H, capped) => {
     const dark: Ramp4 = [H[2], H[2], H[3], H[3]];
@@ -84,7 +84,8 @@ export const HAIR: Record<string, HairPart> = {
     const { hw, hd, y } = dims(f);
     // One shell round the head down to the jaw that reaches forward to the cheeks, and a long chunky fall down the back.
     shell(f, H, capped, 0.02, 0.5, 0.04);
-    f.span('head', hw * 2 + 0.06, y(0) - 0.24, y(0.5), 0.16, H[1], 0, -hd - 0.03, { r: 0.07, top: 0.05, bot: 0.07, s: 1, taperBot: 0.9 });
+    // CLOTHING r1: the fall is two thick locks with round tapering tips (one flat board read as a sign on the back).
+    for (const sx of [-1, 1]) f.span('head', hw + 0.02, y(0) - 0.24 + (sx > 0 ? 0.03 : 0), y(0.5), 0.15, H[sx > 0 ? 1 : 2], sx * (hw / 2 + 0.008), -hd - 0.03, { r: 0.07, top: 0.05, bot: 0.09, s: 1, taperBot: 0.72 });
     if (capped) return;
     cap(f, H, 0.2, 0.04);
     fringe(f, H);
@@ -110,7 +111,7 @@ export const HAIR: Record<string, HairPart> = {
     if (capped) return;
     cap(f, H);
     // A middle parting: two chunky halves.
-    for (const sx of [-1, 1]) f.box('head', hw * 0.95, 0.1, 0.08, H[1], sx * hw * 0.47, t - 0.2 * f.P.headH, hd + 0.01, { r: 0.04, s: 1, rz: -sx * 0.22 });
+    for (const sx of [-1, 1]) f.box('head', hw * 0.95, 0.1, 0.08, H[1], sx * hw * 0.47, t - 0.2 * f.P.headH, hd + 0.01, { r: 0.04, flat: true, rz: -sx * 0.22 });
   },
   bob: (f, H, capped) => {
     const { hw, hd, y } = dims(f);
@@ -164,22 +165,33 @@ export const HAIR: Record<string, HairPart> = {
     // A big round bun on a red band.
     f.box('head', 0.15, 0.04, 0.15, 'crimson', 0, t + 0.05, -0.04, { r: 0.018, s: 1 });
     f.ball('head', 0.13 * f.P.headW / 0.66, H[1], 0, t + 0.15, -0.04, 1, 0.88, 1, 2);
+    // CLOTHING r1 (ultra rare): two gold pins crossed through the bun, each with a glowing bead.
+    for (const sx of [-1, 1]) {
+      f.box('head', 0.36, 0.022, 0.022, 'gold', 0, t + 0.16, -0.04, { s: 0, rz: sx * 0.42, kind: 'metal' });
+      f.ball('head', 0.028, 'cyan', sx * 0.165, t + 0.16 + sx * 0.074, -0.04, 1, 1, 1, 1, { kind: 'glow' });
+    }
   },
   crown_braid: (f, H, capped) => {
     const { hw, hd, t } = dims(f);
     shell(f, H, capped, 0.36, 0.2, 0.034);
     if (capped) return;
     cap(f, H, 0.19, 0.034, 0.04);
-    for (const sx of [-1, 1]) f.box('head', hw * 0.9, 0.08, 0.07, H[1], sx * hw * 0.46, t - 0.19 * f.P.headH, hd + 0.008, { r: 0.03, flat: true, rz: -sx * 0.25 });
-    // The braid: six fat plaited beads round the crown, and a little white flower.
-    const n = 6;
-    const sq = (v: number): number => Math.sign(v) * Math.abs(v) ** 0.6;
-    for (let i = 0; i < n; i++) {
-      const a = (i / n) * Math.PI * 2 + Math.PI / n;
-      f.box('head', 0.22, 0.1, 0.1, H[i % 2 ? 0 : 1], sq(Math.sin(a)) * (hw - 0.01), t - 0.01, sq(Math.cos(a)) * (hd - 0.01), { r: 0.045, flat: true, ry: a });
-    }
-    f.ball('head', 0.065, 'white', hw * 0.7, t + 0.04, hd * 0.82, 1, 1, 0.8, 1);
-    f.ball('head', 0.028, 'gold', hw * 0.72, t + 0.045, hd * 0.82 + 0.05, 1, 1, 1, 1);
+    fringe(f, H, 0.2, 1, 1.7);
+    // CLOTHING r1 (legendary): a plaited crown: one thick round band of hair laid round the top of the head with darker
+    // diagonal plait strokes on it (separate lumps read as confetti), three glowing gold pins and a white flower.
+    const k = f.P.headW / 0.66;
+    const { r } = dims(f);
+    const y0 = t - 0.075;
+    f.span('head', hw * 2 + 0.07, y0 - 0.05, y0 + 0.05, hd * 2 + 0.07, H[0], 0, 0, { r: r + 0.035, top: 0.03, bot: 0.03, s: 2 });
+    // Plait strokes: [x, z, face yaw] on the band's front, sides and back.
+    const sides: [number, number, number][] = [];
+    for (const u of [-0.6, 0, 0.6]) sides.push([u * hw, hd + 0.036, 0], [-u * hw, -hd - 0.036, Math.PI]);
+    for (const u of [-0.35, 0.35]) sides.push([hw + 0.036, u * hd, Math.PI / 2], [-hw - 0.036, -u * hd, -Math.PI / 2]);
+    for (const [x, z, ry] of sides) f.box('head', 0.12 * k, 0.045, 0.012, H[2], x, y0, z, { s: 0, ry, rz: 0.75 });
+    for (const x of [0.3, -0.3]) f.ball('head', 0.03 * k, 'butter', x * hw, y0, hd + 0.045, 1, 1, 0.7, 1, { kind: 'glow' });
+    f.ball('head', 0.03 * k, 'butter', 0, y0, -hd - 0.045, 1, 1, 0.7, 1, { kind: 'glow' });
+    f.ball('head', 0.06 * k, 'white', -hw * 0.75, t + 0.02, hd * 0.85, 1, 1, 0.8, 1);
+    f.ball('head', 0.026 * k, 'gold', -hw * 0.75, t + 0.03, hd * 0.85 + 0.045, 1, 1, 1, 1, { kind: 'metal' });
   },
   // ---- r3 new styles (free in clothing.json) ----
   pigtails: (f, H, capped) => {

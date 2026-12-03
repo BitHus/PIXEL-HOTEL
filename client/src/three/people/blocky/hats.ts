@@ -63,8 +63,8 @@ export const HATS: Record<string, HatDef> = {
   wool_cap: { hides: 'front', fallback: ['crimson', 'clay'], build: (f, a, b) => {
     const y = seat(f) + 0.012;
     slab(f, a, 0.026, y + 0.04, y + 0.23, { r: dims(f).r + 0.03, top: 0.16, bot: 0.02, s: 2 }, -0.012);
-    slab(f, b, 0.05, y, y + 0.085, { top: 0.036, bot: 0.03 }, -0.008);
-    f.ball('head', 0.1, b, 0, y + 0.285, -0.03, 1, 0.92, 1, 3);
+    slab(f, b, 0.05, y, y + 0.085, { top: 0.036, bot: 0.03, s: 1 }, -0.008);
+    f.ball('head', 0.1, b, 0, y + 0.285, -0.03, 1, 0.92, 1, 2);
   } },
   cook_cap: { hides: 'front', fallback: ['white', 'cream'], build: (f, a, b) => {
     const y = seat(f) + 0.02;
@@ -131,7 +131,7 @@ export const HATS: Record<string, HatDef> = {
       const x = sq(Math.sin(g)) * (hw + 0.025);
       const z = sq(Math.cos(g)) * (hd + 0.025);
       const y = t - 0.012 + (i % 2) * 0.016;
-      f.box('head', 0.135, 0.09, 0.135, cols[i % 4]!, x, y, z, { r: 0.055, flat: true, ry: g });
+      f.ball('head', 0.072, cols[i % 4]!, x, y, z, 1, 0.66, 1, 1, { ry: g + Math.PI / 4 }); // r1: a soft blossom (8 tris, was a 28-tri block)
     }
   } },
   knight_helm: { hides: 'all', fallback: ['steel', 'silver'], build: (f, a, b) => {
@@ -180,7 +180,7 @@ export const HATS: Record<string, HatDef> = {
     slab(f, a, 0.03, y, y + 0.215, { r: dims(f).r + 0.03, top: 0.16, bot: 0.016, s: 2 }, -0.012);
     slab(f, a, 0.07, y - 0.004, y + 0.036, {}, -0.002);
     slab(f, 'walnut', 0.04, y + 0.045, y + 0.085, {}, -0.012);
-    f.box('head', 0.16, 0.13, 0.085, 'slate', 0, y + 0.095, hd + 0.045, { r: 0.035, s: 1, kind: 'metal' });
+    f.box('head', 0.16, 0.13, 0.085, 'slate', 0, y + 0.095, hd + 0.045, { r: 0.035, flat: true, kind: 'metal' });
     f.add('head', oval(0.11, 0.1, 10), b, 0, y + 0.095, hd + 0.09, { kind: 'glow' });
     f.add('head', oval(0.045, 0.042, 6), 'white', -0.012, y + 0.105, hd + 0.093, { kind: 'glow' });
   } },

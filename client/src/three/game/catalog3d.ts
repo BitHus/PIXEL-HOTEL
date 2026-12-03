@@ -14,6 +14,7 @@ import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { stylePreviewUrl } from '../../render/styleArt.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
+import './shop3d.css';
 
 export interface Catalog3dHooks {
   api: GameAPI;
@@ -45,7 +46,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
   const catalog = createCatalogPanel(ui, {
     buyItem: async (typeId) => {
       const t = getFurnitureType(typeId);
-      const sure = await confirmBuy(ui, { name: t.name, detail: `Goes into your bag. For ${WHERE[t.placeIn]}.`, price: catalogPrice(typeId), image: furnitureIconUrl(typeId), gold: h.gold() });
+      const sure = await confirmBuy(ui, { name: t.name, detail: `Goes into your bag. For ${WHERE[t.placeIn]}.`, price: catalogPrice(typeId), image: furnitureIconUrl(typeId), gold: h.gold(), cls: 'buy-sheet' });
       if (!sure) return;
       const r = await api.buyCatalog(typeId);
       if (!r) return toast(`Not enough ${moneyWords()}.`);
@@ -62,7 +63,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       const crop = CROP_TYPES.find((c) => c.seed === seed);
       const price = crop?.seedPrice ?? 0;
       const detail = crop ? `Plant it in the soil of your farm: fully grown in ${growText(crop)}, then punch it. The crop is worth ${crop.baseValue}.` : 'Plant it in the soil of your farm.';
-      const sure = await confirmBuy(ui, { name: m.name, detail, price, image: materialIconUrl(seed), gold: h.gold(), title: 'Buy this?', yes: 'Buy 1', more: { label: `Buy ${SEED_PACK}`, price: price * SEED_PACK } });
+      const sure = await confirmBuy(ui, { name: m.name, detail, price, image: materialIconUrl(seed), gold: h.gold(), cls: 'buy-sheet', title: 'Buy this?', yes: 'Buy 1', more: { label: `Buy ${SEED_PACK}`, price: price * SEED_PACK } });
       if (!sure) return;
       const qty = sure === 'more' ? SEED_PACK : 1;
       const ok = await api.buySeeds(seed, qty);
@@ -79,6 +80,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
         price,
         image: materialIconUrl(b.id),
         gold: h.gold(),
+        cls: 'buy-sheet',
         title: 'Buy this?',
         yes: 'Buy 1',
         more: { label: `Buy ${BLOCK_PACK}`, price: price * BLOCK_PACK },
@@ -94,7 +96,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       const c = getClothing(id);
       const price = hatCatalogPrice(id);
       if (!c || price === null) return;
-      if (!(await confirmBuy(ui, { name: c.name, detail: 'A hat: yours forever.', price, image: clothingIconUrl(id), gold: h.gold() }))) return;
+      if (!(await confirmBuy(ui, { name: c.name, detail: 'A hat: yours forever.', price, image: clothingIconUrl(id), gold: h.gold(), cls: 'buy-sheet' }))) return;
       const ok = await api.buyHat(id);
       toast(ok ? `${c.name} is yours.` : `Not enough ${moneyWords()}.`);
       await h.refresh();
@@ -102,7 +104,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
     openPack: (pack) => void packFlow.open(pack),
     buyStyle: async (kind, id) => {
       const s = getStyle(kind, id);
-      const sure = await confirmBuy(ui, { name: s.name, detail: `${kind === 'floor' ? 'Floor' : 'Wall'}: yours forever, put on this room now.`, price: stylePrice(s), image: stylePreviewUrl(kind, id), gold: h.gold() });
+      const sure = await confirmBuy(ui, { name: s.name, detail: `${kind === 'floor' ? 'Floor' : 'Wall'}: yours forever, put on this room now.`, price: stylePrice(s), image: stylePreviewUrl(kind, id), gold: h.gold(), cls: 'buy-sheet' });
       if (!sure) return;
       if (!(await api.buyStyle(kind, id))) return toast(`Not enough ${moneyWords()}.`);
       const next = await api.applyStyle(h.room().id, kind, id);
@@ -111,6 +113,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       await h.refresh();
     },
   });
+  catalog.el.classList.add('shop3d'); // SHOP ART (2 Dec): the 3D shop skin, three/game/shop3d.css
   // Opening the catalog reads the live wallet (RUN 3D-2 #1), so the purse and the prices never show an old number.
   panels.add('catalog', catalog.el, () => void h.refresh());
 

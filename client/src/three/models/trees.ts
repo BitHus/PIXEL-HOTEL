@@ -38,6 +38,8 @@ const LEAF: Record<TreeArtKind, Ramp> = {
   fruit: R('forest', 'green', 'lime'),
   giant: R('forest', 'green', 'gold'), // the old giant's crown catches the light in gold: the landmark reads from far away
 };
+// DEV ONLY (R4 owner question, three-models.html?giantLeaf=green): the giant with the oak's green ramp, for a side-by-side. Never in the game.
+if (typeof location !== 'undefined' && location.pathname.endsWith('three-models.html') && new URLSearchParams(location.search).get('giantLeaf') === 'green') LEAF.giant = R('forest', 'green', 'lime');
 const FRUIT: Record<Exclude<TreeFruit, 'none'>, Ramp> = {
   apple: R('crimson', 'red', 'rose'),
   pear: R('lime', 'butter', 'cream'),

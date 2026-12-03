@@ -38,6 +38,7 @@ import {
   settle,
   standCell,
   standOn,
+  waterTopAt,
   stairFacingFrom,
   stillValid,
   BUILD_CELL,
@@ -46,6 +47,7 @@ import {
   type RealmCell,
   type RealmGrid,
   type RealmMotion,
+  type RealmFishResult,
   type RealmResult,
   type RealmState,
   type RealmTarget,
@@ -63,6 +65,7 @@ import { CUT_ABOVE, CUT_RADIUS, CUT_START } from './realmChunks.ts';
 import type { RealmFx } from './realmFx.ts';
 import { rayBlock } from './realmMesher.ts';
 import type { RealmWalker } from './realmWalker.ts';
+import { WATER_TEXT } from './realmWaterText.ts';
 
 /** A held punch (finger or Action) repeats at this beat; the rule's cooldown (BLOCK_HIT_COOLDOWN_MS + skills) refuses anything faster. */
 export const REPEAT_MS = BLOCK_HIT_COOLDOWN_MS + 10;
@@ -102,6 +105,14 @@ export interface RealmInputHooks {
   pond?: Lake3d['pond'];
   /** W6 POND: walk to a stand cell; resolves true on arrival (false: no way there). */
   walkArrive?(goal: RealmCell): Promise<boolean>;
+  /** WG5 ANY WATER: the API's cast at the water body at `cell` (realmFish): walk to a bank, cast, or a refusal. Absent = the W6 pond pick. */
+  fish?(cell: RealmCell): Promise<RealmFishResult | null>;
+  /** WG5: follows a walk path the API already answered; resolves true on arrival. */
+  follow?(path: readonly RealmCell[]): Promise<boolean>;
+  /** WG4 BUCKET: the bucket now (null = no bucket forged). */
+  bucket?(): { water: number } | null;
+  /** WG4 BUCKET: scoop at a water cell (fill) or pour through a face (pour); the realm answers walks, refusals and the redraw. */
+  water?(kind: 'fill' | 'pour', cell: RealmCell, face: Face, quiet: boolean): void;
   scene: THREE.Scene;
   ui: HTMLElement;
   /** The Action button's label and whether it has a target. */
@@ -136,6 +147,8 @@ export function createRealmInput3d(h: RealmInputHooks) {
   /** An Action press in the air waits for the feet to clear the cell under them (one place per jump). */
   let armed = false;
   let hover: Screen | null = null;
+  /** WG4: the bucket is in hand (the realm HUD toggle; the hotbar tool waits). */
+  let bucketOn = false;
   const keys = new Set<string>();
   const ghost = new Ghost3d(h.scene);
   const tag = new GhostTag(h.ui);
@@ -257,12 +270,57 @@ export function createRealmInput3d(h: RealmInputHooks) {
     } else void h.act(kind, { x: hit.x, y: hit.y, z: hit.z }, null, quiet);
   }
 
-  /** W6 POND: a hit on a pond water column walks to the bank and casts (lakePlay3d place.pond); true = handled. */
+  /**
+   * A hit on ANY water (WG5; was the W6 pond only) walks to a bank and casts with the lake's reel (lakePlay3d place.pond): the API's
+   * realmFish picks the bank by path (or casts at once when already on a bank) or refuses (a puddle: "Too small to hold fish"). With the
+   * bucket in hand water is scooped instead (bucketAt). True = handled.
+   */
   function castAt(hit: Face): boolean {
     const g = h.grid();
     const w = h.walker();
-    if (!g || !w || !h.pond || !h.walkArrive || getCell(g, hit.x, hit.y, hit.z) !== R_WATER) return false;
-    h.pond.tap({ scene: h.scene, grid: g, from: w.cell, water: { x: hit.x, z: hit.z }, walk: h.walkArrive });
+    if (bucketOn || !g || !w || !h.pond || !h.walkArrive || getCell(g, hit.x, hit.y, hit.z) !== R_WATER) return false;
+    const pond = h.pond;
+    if (!h.fish || !h.follow) {
+      pond.tap({ scene: h.scene, grid: g, from: w.cell, water: { x: hit.x, z: hit.z }, walk: h.walkArrive });
+      return true;
+    }
+    const follow = h.follow;
+    const cell = { x: hit.x, y: hit.y, z: hit.z };
+    void h.fish(cell).then((res) => {
+      if (!res || bucketOn) return;
+      if (res.kind === 'refused') {
+        const text = WATER_TEXT[res.problem];
+        if (text) h.toast(text);
+        return;
+      }
+      const bobber = res.kind === 'cast' ? res.bobber : (waterTopAt(g, cell) ?? cell);
+      const path = res.kind === 'walk' ? res.path : null;
+      const spot = path ? path[path.length - 1]! : w.cell;
+      pond.tap({ scene: h.scene, grid: g, from: w.cell, water: { x: bobber.x, z: bobber.z }, plan: { spot, bobber }, walk: () => (path ? follow(path) : Promise.resolve(true)) });
+    });
+    return true;
+  }
+
+  /**
+   * WG4 BUCKET in hand: a full bucket pours through the tapped face (on water: on top of that column, the API's pourCell); an empty one
+   * scoops at tapped water. The API answers (walk closer, the refusal reasons, the redraw). True = handled.
+   */
+  function bucketAt(hit: Face, quiet: boolean): boolean {
+    if (!bucketOn || !h.water) return false;
+    const g = h.grid();
+    if (!g) return true;
+    const b = h.bucket?.() ?? null;
+    if (!b) {
+      if (!quiet) h.toast(WATER_TEXT.no_bucket!);
+      return true;
+    }
+    const cell = { x: hit.x, y: hit.y, z: hit.z };
+    const wet = getCell(g, hit.x, hit.y, hit.z) === R_WATER;
+    if (b.water >= 1) h.water('pour', cell, hit, quiet);
+    else if (wet) h.water('fill', cell, hit, quiet);
+    else if (!quiet) h.toast(WATER_TEXT.bucket_empty!);
+    const w = body();
+    if (w) kept = { t: { ...cell, kind: 'punch', n: hit.n }, x: w.x, z: w.z };
     return true;
   }
 
@@ -337,6 +395,14 @@ export function createRealmInput3d(h: RealmInputHooks) {
 
   function actOnTarget(repeated: boolean): void {
     lastAction = h.clock();
+    if (bucketOn) {
+      // WG4: the Action button scoops or pours at the last tapped water or face (once per press: a held bucket never empties itself).
+      if (repeated) return;
+      const k = kept?.t;
+      if (k) bucketAt({ x: k.x, y: k.y, z: k.z, n: k.n }, false);
+      else h.toast('Tap the water or a hole with the bucket.');
+      return;
+    }
     const kind = toolKind(tool);
     if (kind === 'block' && motion && !motion.grounded && !steering) {
       // W-B3: in the air the press arms the under-feet place; airPlace fires it once the feet clear the cell (this frame or later).
@@ -441,6 +507,17 @@ export function createRealmInput3d(h: RealmInputHooks) {
       tool = id;
       kept = null;
       held = null;
+      bucketOn = false;
+    },
+    /** WG4: the bucket in hand (true) or put away (false; the hotbar tool acts again). */
+    setBucket(v: boolean): void {
+      bucketOn = v;
+      kept = null;
+      held = null;
+      if (v && h.pond?.fishing) h.pond.stop();
+    },
+    get bucketOn(): boolean {
+      return bucketOn;
     },
     reset(): void {
       held = null;
@@ -469,6 +546,13 @@ export function createRealmInput3d(h: RealmInputHooks) {
       // W6 POND: while a pond line is out a press is the reel press; a press on the water walks to the bank and casts.
       if (h.pond?.fishing && h.pond.press()) {
         press.acted = true;
+        return true;
+      }
+      if (hit && bucketOn) {
+        // WG4: with the bucket in hand a press scoops or pours (out of reach the API walks closer first).
+        press.acted = true;
+        h.walker()?.stop();
+        bucketAt(hit, false);
         return true;
       }
       if (hit && castAt(hit)) {
@@ -559,6 +643,16 @@ export function createRealmInput3d(h: RealmInputHooks) {
       steer(dt);
       airPlace();
       repeat();
+      if (bucketOn) {
+        // WG4: no ghost; the kept (last tapped) cell is the target while you stand near it.
+        ghost.hide();
+        tag.hide();
+        const b = body();
+        if (kept && b && Math.hypot(b.x - kept.x, b.z - kept.z) >= KEEP_MOVE * 4) kept = null;
+        h.fx()?.target(kept?.t ?? null);
+        h.label((h.bucket?.()?.water ?? 0) >= 1 ? 'Pour' : 'Scoop', kept !== null);
+        return;
+      }
       const t = showGhost();
       const kind = toolKind(tool);
       h.label(kind === 'fist' ? 'Punch' : kind === 'seed' ? 'Plant' : 'Place', t !== null);

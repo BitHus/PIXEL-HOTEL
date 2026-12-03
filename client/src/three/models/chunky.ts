@@ -57,7 +57,8 @@ export function fatBarrel(g: THREE.Object3D, x = 0, y = 0, z = 0, s = 1, wood: P
   cy(b, 0.34, 0.42, 0.3, wood, 0, 0.6, 0, 14);
   for (const [hy, r] of [[0.07, 0.385], [0.74, 0.385]] as const) cy(b, r, r, 0.09, hoop, 0, hy, 0, 14);
   cy(b, 0.435, 0.435, 0.06, hoop, 0, 0.42, 0, 14);
-  cy(b, 0.27, 0.27, 0.03, lid, 0, 0.87, 0, 14);
+  // The head: a raised disc ON the body's top cap (top 0.925, never level with the cap at 0.9: equal heights z-fight = the 'glitching barrel tops', 2 Dec).
+  cy(b, 0.29, 0.31, 0.025, lid, 0, 0.9, 0, 14);
   if (spigot) {
     const sp = cy(b, 0.05, 0.05, 0.16, brass(), 0, 0, 0, 8);
     sp.rotation.x = Math.PI / 2;
@@ -75,7 +76,7 @@ export function fatBarrel(g: THREE.Object3D, x = 0, y = 0, z = 0, s = 1, wood: P
 /** A bar run of w cells (tiles along x, so nothing is rounded on its x ends): walnut plinth, oak body, raised clay panels, a bullnose top, a fat brass rail. */
 function barRun(g: THREE.Group, w: number, lamp = false): void {
   bx(g, w, 0.12, 0.84, 'walnut', 0, 0, 0, 0);
-  bx(g, w, 0.86, 0.78, 'oak', 0, 0.1, 0, 0);
+  bx(g, w, 0.84, 0.78, 'oak', 0, 0.12, 0, 0);
   const n = Math.max(1, Math.round(w * 2));
   const pw = w / n;
   for (let i = 0; i < n; i++) {
@@ -111,7 +112,7 @@ function table(g: THREE.Group, w: number, d: number): void {
   rb(g, w * 0.84, 0.12, d * 0.74, 'oak', 0, 0.56, 0, 0.03);
   legs(g, w * 0.94, d * 0.9, 0.62, 0.18, 'walnut', 0.04);
   bx(g, w * 0.5, 0.014, d * 0.94, 'crimson', 0, 0.82, 0, 0);
-  for (const s of [-1, 1]) bx(g, w * 0.5, 0.016, 0.05, 'gold', 0, 0.82, s * d * 0.4, 0);
+  for (const s of [-1, 1]) bx(g, w * 0.52, 0.016, 0.05, 'gold', 0, 0.82, s * d * 0.4, 0);
   fatCandle(g, 0, 0.83, 0, 0.2);
 }
 
@@ -466,7 +467,7 @@ function desk(g: THREE.Group, w: number, d: number, wood: PaletteName, top: Pale
   cy(g, 0.075, 0.09, 0.1, 'night', 0.28, ty, -0.1, 8);
   rod(g, [0.28, ty + 0.06, -0.1], [0.37, ty + 0.3, -0.18], 0.022, 'white', 5);
   rb(g, 0.3, 0.1, 0.22, 'crimson', -w / 2 + 0.36, ty, -0.1, 0.03);
-  bx(g, 0.26, 0.07, 0.2, 'cream', -w / 2 + 0.38, ty + 0.015, -0.1, 0);
+  bx(g, 0.24, 0.07, 0.2, 'cream', -w / 2 + 0.37, ty + 0.015, -0.1, 0);
 }
 
 function grandChair(g: THREE.Group, frame: PaletteName, cushion: PaletteName, backH: number, trim: PaletteName = 'gold'): void {
@@ -607,12 +608,12 @@ export const CHUNKY_MODELS: Record<string, Build> = {
   prep_table: prepTable,
   sink,
   brewing_barrel: brewing,
-  barrel: (g) => { fatBarrel(g, 0, 0, 0, 1, 'oak', iron('steel')); tankard(g, 0.1, 0.9, 0.05, 'walnut', false); },
+  barrel: (g) => { fatBarrel(g, 0, 0, 0, 1, 'oak', iron('steel')); tankard(g, 0.1, 0.925, 0.05, 'walnut', false); },
   farm_barrel: (g) => {
     fatBarrel(g, 0, 0, 0, 1, 'oak', iron('steel'), 'navy');
-    cy(g, 0.27, 0.27, 0.012, glass('sky', 0.7), 0, 0.9, 0, 14);
-    rod(g, [0.1, 0.9, 0.05], [0.32, 1.24, -0.16], 0.03, 'tan', 8);
-    cy(g, 0.09, 0.07, 0.08, 'tan', 0.1, 0.87, 0.05, 8);
+    cy(g, 0.27, 0.27, 0.012, glass('sky', 0.7), 0, 0.925, 0, 14);
+    rod(g, [0.1, 0.93, 0.05], [0.32, 1.26, -0.16], 0.03, 'tan', 8);
+    cy(g, 0.09, 0.07, 0.08, 'tan', 0.1, 0.9, 0.05, 8);
   },
   crate,
   bed,

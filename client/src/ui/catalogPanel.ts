@@ -39,6 +39,7 @@ import { setRank } from './rank.ts';
 import { drawPacks, type PacksData } from './packsView.ts';
 import { stylePreviewUrl } from '../render/styleArt.ts';
 import { moneyWords } from './moneyWord.ts';
+import { BANNER_LINES, catalogBannerUrl } from './shopArt.ts';
 
 export type CatalogTab = 'home' | 'shop' | 'decor' | 'blocks' | 'seeds' | 'clothes' | 'packs';
 
@@ -112,7 +113,15 @@ export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks): Ca
   const note = el('div', 'panel-info');
   const list = el('div', 'card-grid');
   attachItemTip(list, parent);
-  shell.body.append(searchRow, sortBar, note, list, empty);
+  // SHOP ART (2 Dec): an illustrated banner over each tab, only in the 3D shop skin (panel class shop3d); 2D keeps none.
+  const banner = el('div', 'catalog-banner');
+  const bannerImg = el('img', 'catalog-banner-img') as HTMLImageElement;
+  bannerImg.alt = '';
+  bannerImg.draggable = false;
+  const bannerLine = el('span', 'catalog-banner-line');
+  banner.append(bannerImg, bannerLine);
+  banner.hidden = true;
+  shell.body.append(banner, searchRow, sortBar, note, list, empty);
   let sort: 'shelf' | 'cheap' | 'afford' = 'shelf';
   const SORTS = [
     ['shelf', 'Shelf'],
@@ -180,27 +189,40 @@ export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks): Ca
     return c;
   };
 
+  /** Tags a card with what it sells (the 3D skin frames furniture, styles, blocks, seeds and hats differently). */
+  const kind = (k: string, c: HTMLElement): HTMLElement => {
+    c.dataset.kind = k;
+    return c;
+  };
+
   const furnitureCard = (t: FurnitureType): HTMLElement => {
     const fits = room === null || fitsRoomKind(t, room);
-    return card(furnitureIconUrl(t.id), t.name, catalogPrice(t.id), fits ? null : t.placeIn === 'shop' ? 'Tavern only' : t.placeIn === 'farm' ? 'Farm only' : 'Not here', false, () => hooks.buyItem(t.id), t.id, ownedCounts[t.id] ?? 0);
+    return kind('furniture', card(furnitureIconUrl(t.id), t.name, catalogPrice(t.id), fits ? null : t.placeIn === 'shop' ? 'Tavern only' : t.placeIn === 'farm' ? 'Farm only' : 'Not here', false, () => hooks.buyItem(t.id), t.id, ownedCounts[t.id] ?? 0));
   };
 
   const styleCard = (s: StyleType): HTMLElement =>
-    card(stylePreviewUrl(s.kind, s.id), s.name, stylePrice(s), room?.kind === 'farm' || room?.kind === 'lakeside' ? 'Not here' : s.kind === 'floor' ? 'Floor' : 'Wall', unlocked.includes(styleKey(s.kind, s.id)), () =>
+    kind('style', card(stylePreviewUrl(s.kind, s.id), s.name, stylePrice(s), room?.kind === 'farm' || room?.kind === 'lakeside' ? 'Not here' : s.kind === 'floor' ? 'Floor' : 'Wall', unlocked.includes(styleKey(s.kind, s.id)), () =>
       hooks.buyStyle(s.kind, s.id),
-    );
+    ));
 
-  const seedCard = (c: CropType): HTMLElement => card(materialIconUrl(c.seed), c.seedName, c.seedPrice ?? 0, null, false, () => hooks.buySeeds(c.seed), c.seed, ownedCounts[c.seed] ?? 0);
+  const seedCard = (c: CropType): HTMLElement => kind('seed', card(materialIconUrl(c.seed), c.seedName, c.seedPrice ?? 0, null, false, () => hooks.buySeeds(c.seed), c.seed, ownedCounts[c.seed] ?? 0));
 
-  const blockCard = (b: BlockType): HTMLElement => card(materialIconUrl(b.id), b.name, blockPrice(b.id), `${b.hardness} hit${b.hardness === 1 ? '' : 's'}`, false, () => hooks.buyBlock(b.id), b.id, ownedCounts[b.id] ?? 0);
+  const blockCard = (b: BlockType): HTMLElement => kind('block', card(materialIconUrl(b.id), b.name, blockPrice(b.id), `${b.hardness} hit${b.hardness === 1 ? '' : 's'}`, false, () => hooks.buyBlock(b.id), b.id, ownedCounts[b.id] ?? 0));
 
   const hatCard = (id: string): HTMLElement => {
     const h = HATS.find((x) => x.id === id)!;
-    return card(clothingIconUrl(id), h.name, hatCatalogPrice(id) ?? 0, 'Hat', packsData.unlocked.includes(id), () => hooks.buyHat(id), id);
+    return kind('hat', card(clothingIconUrl(id), h.name, hatCatalogPrice(id) ?? 0, 'Hat', packsData.unlocked.includes(id), () => hooks.buyHat(id), id));
   };
 
   const draw = (): void => {
     markTab(tab);
+    const bannerUrl = shell.el.classList.contains('shop3d') ? catalogBannerUrl(tab) : null;
+    banner.hidden = bannerUrl === null || (tab !== 'packs' && search.value.trim() !== '');
+    if (bannerUrl) {
+      bannerImg.src = bannerUrl;
+      bannerLine.textContent = BANNER_LINES[tab] ?? '';
+      banner.dataset.tab = tab;
+    }
     list.replaceChildren();
     made = [];
     // The purse: what you can spend here (ECON-1: gems everywhere), so a price is easy to judge.

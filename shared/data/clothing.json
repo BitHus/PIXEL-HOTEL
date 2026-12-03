@@ -17,6 +17,8 @@
   { "id": "striped_shirt", "slot": "top", "name": "Striped shirt", "free": true, "rank": "common", "baseValue": 10, "icon": {"shape": "shirt", "colors": ["navy", "cream"]}},
   { "id": "kirtle", "slot": "top", "name": "Kirtle", "free": true, "rank": "common", "baseValue": 10, "icon": {"shape": "shirt", "colors": ["forest", "cream"]}},
   { "id": "patched", "slot": "bottoms", "name": "Patched trousers", "free": true, "rank": "common", "baseValue": 10, "icon": {"shape": "trousers", "colors": ["oak", "sand"]}},
+  { "id": "doublet", "slot": "top", "name": "Quilted doublet", "free": true, "rank": "common", "baseValue": 10, "icon": {"shape": "shirt", "colors": ["plum", "gold"]}},
+  { "id": "striped_hose", "slot": "bottoms", "name": "Striped hose", "free": true, "rank": "common", "baseValue": 10, "icon": {"shape": "trousers", "colors": ["red", "cream"]}},
 
   { "id": "braids", "slot": "hair", "name": "Braids", "free": false, "rank": "common", "baseValue": 20, "icon": {"shape": "hair", "colors": ["clay", "rust"]}},
   { "id": "bob", "slot": "hair", "name": "Bob cut", "free": false, "rank": "common", "baseValue": 20, "icon": {"shape": "hair", "colors": ["tan", "oak"]}},

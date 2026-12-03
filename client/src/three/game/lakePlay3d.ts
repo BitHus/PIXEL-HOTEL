@@ -66,6 +66,8 @@ export interface PondCast {
   water: { x: number; z: number };
   /** Walks the avatar to the bank cell; resolves true on arrival (false: no way there, or the walk was cut). */
   walk(to: RealmCell): Promise<boolean>;
+  /** WG5 ANY WATER: the bank cell and the TOP water cell the realm's API picked (realmFish); absent = the W6 pond's own pick. */
+  plan?: { spot: RealmCell; bobber: RealmCell };
 }
 
 export function setupLake3d(h: Lake3dHooks) {
@@ -299,11 +301,11 @@ export function setupLake3d(h: Lake3dHooks) {
   /** W6: a tap on a pond water column in the realm: walk to the nearest bank cell (never the water), face the water, cast. */
   const tapPond = (o: PondCast): void => {
     if (!fishRecastReady(earlyAt, performance.now())) return;
-    const spot = nearestPondCast(o.grid, o.from, o.water);
-    const bob = spot ? pondBobberCell(o.grid, spot, o.water) : null;
+    const spot = o.plan?.spot ?? nearestPondCast(o.grid, o.from, o.water);
+    const bob = o.plan?.bobber ?? (spot ? pondBobberCell(o.grid, spot, o.water) : null);
     if (!spot || !bob) return toast('There is no way to the water there.');
     if (session || casting) stopFishing();
-    const y = pondOf(o.grid).level + REALM_POND_WATER_TOP;
+    const y = (o.plan ? o.plan.bobber.y : pondOf(o.grid).level) + REALM_POND_WATER_TOP;
     const my = beginCast(new THREE.Vector3(bob.x + 0.5, y, bob.z + 0.5));
     inPond = true;
     if (pondScene !== o.scene) {

@@ -96,3 +96,27 @@ body.in-realm3d .g2.ui-panel {
 #ui.inv3d-on .rl3d {
   visibility: hidden;
 }
+/* WG4 BUCKET: only when a bucket is forged; a 52 px disc above Jump in the same column (never the right column). On = the bucket is in
+   hand (taps scoop / pour), a blue ring; full = a water dot. */
+#ui .rl3d-bucket {
+  width: 52px;
+  height: 52px;
+}
+#ui .rl3d-bucket[hidden] {
+  display: none;
+}
+#ui .rl3d .rl3d-bucket.on {
+  background: rgba(40, 92, 196, 0.85);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0 0 2px #2ce8f5, 0 3px 0 rgba(24, 20, 37, 0.55);
+}
+#ui .rl3d-bucket.full::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 6px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #2ce8f5;
+  box-shadow: 0 0 0 2px #181425;
+}

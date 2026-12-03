@@ -36,7 +36,16 @@ const res = await page.evaluate(async () => {
     const uid = st.nextUid++;
     st.items.push({ uid, typeId, ownerId: st.player.id, roomId: null, x: 0, y: 0, facing: 'down', onItemUid: null });
     let ok = null;
-    for (const yy of y < 0 ? [-32, -16, -8, -4, 0, -48, 4, 16] : [y]) { try { ok = (await a.placeItem(uid, { center: { x, y: yy }, facing: 'down', snap: true })) !== null; } catch (e) { ok = 'ERR ' + e; } if (ok === true) break; }
+    // WALL ITEMS (R4 fix): snapToWallSpot keeps x and only clamps y into the NEAREST back-wall band, so an x outside that band piece
+    // (the tavern's back wall is split: the kitchen annex's top edge + the main floor's top edges beside it; the cellar doorway is on it)
+    // is refused. Try spots nearest the wish over the whole room until one fits.
+    const room = st.rooms.find((r) => r.kind === 'shop');
+    const spots = [[x, y]];
+    if (y < 0) {
+      for (let yy = -8; yy <= room.h; yy += 16) for (let xx = 16; xx < room.w; xx += 16) spots.push([xx, yy]);
+      spots.sort((p, q) => Math.hypot(p[0] - x, p[1] - y) - Math.hypot(q[0] - x, q[1] - y));
+    }
+    for (const [xx, yy] of spots) { try { ok = (await a.placeItem(uid, { center: { x: xx, y: yy }, facing: 'down', snap: true })) !== null; } catch (e) { ok = 'ERR ' + e; } if (ok === true) break; }
     st = a.state;
     const it = st.items.find((i) => i.uid === uid);
     log.push(`${typeId}:${it && it.roomId !== null ? 'placed@' + it.x + ',' + it.y : 'NO(' + JSON.stringify(ok) + ')'}`);

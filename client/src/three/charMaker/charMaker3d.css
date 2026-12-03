@@ -289,14 +289,17 @@
   color: var(--ui-muted, #8b9bb4);
 }
 
+/* Clothing r1: names wrap onto two lines ("Long slee...", "Striped s..." were cut on a 360 px phone). */
 .cm3d-tile-name {
+  display: -webkit-box;
   max-width: 100%;
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1.1;
   text-align: center;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 
 .cm3d-hint {
@@ -521,4 +524,14 @@
   border-radius: 2px;
   background: var(--rank);
   box-shadow: 0 0 0 1px var(--ui-lit, #3a4466);
+}
+
+/* Clothing r1: a Rare or better piece is visibly special on its tile: a frame and a soft glow in the rank colour. */
+.cm3d-tile.ranked {
+  background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--rank) 22%, transparent), var(--ui-cell, #181425) 72%);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rank) 70%, transparent);
+}
+
+.cm3d-tile.ranked.selected {
+  box-shadow: inset 0 0 0 2px var(--ui-accent, #feae34), 0 0 0 1px var(--rank);
 }

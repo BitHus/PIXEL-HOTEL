@@ -3,7 +3,7 @@
 // (models/chunky.ts): fat rounded parts, 3 tones, no black surfaces, props at 1.3x. Ids, footprints, surface heights unchanged.
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
-import { mat } from '../kit.ts';
+import { mat, matLook } from '../kit.ts';
 import { brass, bx, cy, fire, glass, glow, iron, ring, rod, type Build, type C } from './common.ts';
 import { fatBarrel, fatCandle, legs, rb, sph, tankard } from './chunky.ts';
 
@@ -81,7 +81,7 @@ function jar(p: THREE.Object3D, x: number, y: number, z: number, fill: PaletteNa
 
 /** A chunky open shelf unit: fat sides, a dark back, a light cap. fill(y, i) dresses shelf i (bottom first). Front edge at z = 0.2. */
 function unit(g: THREE.Group, w: number, h: number, shelves: number, wood: PaletteName, cap: PaletteName, fill: (y: number, i: number) => void): void {
-  rb(g, w, 0.12, 0.64, 'walnut', 0, 0, -0.1, 0.03);
+  rb(g, w - 0.02, 0.12, 0.64, 'walnut', 0, 0, -0.1, 0.03);
   rb(g, w * 0.92, h - 0.1, 0.06, 'walnut', 0, 0.06, -0.37, 0.02);
   for (const s of [-1, 1]) rb(g, 0.14, h, 0.62, wood, s * (w / 2 - 0.07), 0, -0.1, 0.05);
   rb(g, w + 0.08, 0.13, 0.7, cap, 0, h - 0.02, -0.1, 0.055, 2);
@@ -145,8 +145,8 @@ function wineRack(g: THREE.Group, w: number): void {
     const y = 0.4 + j * 0.42;
     disc(g, 0.16, 0.03, 'walnut', x, y, 0.215, 12);
     if ((i + j * 2) % 7 === 3) continue;
-    disc(g, 0.115, 0.1, (i + j) % 3 ? 'crimson' : 'forest', x, y, 0.25, 10);
-    disc(g, 0.055, 0.06, 'cream', x, y, 0.32, 8);
+    disc(g, 0.115, 0.1, (i + j) % 3 ? 'crimson' : 'forest', x, y, 0.262, 10);
+    disc(g, 0.055, 0.06, 'cream', x, y, 0.332, 8);
   }
 }
 
@@ -191,7 +191,7 @@ function huntersTable(g: THREE.Group, w: number, d: number): void {
   // A green cloth over the middle, a loaf and a tankard.
   bx(g, 0.56, 0.014, d * 0.95, 'forest', 0, 0.86, 0, 0);
   rb(g, 0.56, 0.22, 0.04, 'forest', 0, 0.65, d * 0.47 + 0.01, 0.015);
-  bx(g, 0.56, 0.04, 0.045, 'gold', 0, 0.68, d * 0.47 + 0.012, 0);
+  bx(g, 0.6, 0.04, 0.05, 'gold', 0, 0.68, d * 0.47 + 0.012, 0);
   sph(g, 0.15, 'clay', -w / 2 + 0.5, 0.95, 0).scale.set(1.2, 0.75, 0.95);
   tankard(g, w / 2 - 0.45, 0.86, 0.05);
 }
@@ -200,7 +200,7 @@ function feastTable(g: THREE.Group, w: number, d: number): void {
   rb(g, w * 0.98, 0.15, d * 0.94, 'oak', 0, 0.71, 0, 0.06, 2);
   legs(g, w * 0.94, d * 0.9, 0.72, 0.2, 'walnut', 0.02);
   for (const s of [-1, 1]) rb(g, 0.18, 0.72, 0.18, 'walnut', 0, 0, s * (d / 2 - 0.13), 0.05);
-  bx(g, w * 0.98, 0.014, d * 0.62, 'crimson', 0, 0.86, 0, 0);
+  bx(g, w * 0.96, 0.014, d * 0.62, 'crimson', 0, 0.86, 0, 0);
   for (const s of [-1, 1]) bx(g, w * 0.98, 0.018, 0.05, 'gold', 0, 0.86, s * d * 0.29, 0);
   // Fewer, bigger: six plates, a roast on a silver dish, two candle sticks, two goblets.
   for (const x of [-1.3, 0, 1.3]) for (const s of [-1, 1]) cy(g, 0.17, 0.13, 0.035, 'cream', x === 0 ? s * 0.62 : x, 0.87, s * 0.5, 12);
@@ -346,7 +346,7 @@ function emberLamp(g: THREE.Group): void {
 }
 
 /** A fat skull: round dome, jaw block, glowing or dark sockets. y = its bottom. */
-function skull(g: THREE.Group, x: number, y: number, z: number, r: number, eye: C = 'night'): void {
+export function skull(g: THREE.Group, x: number, y: number, z: number, r: number, eye: C = 'night'): void {
   sph(g, r, 'cream', x, y + r * 1.05, z).scale.set(1, 0.95, 1);
   rb(g, r * 1.15, r * 0.6, r * 1.0, 'cream', x, y, z + r * 0.18, r * 0.2);
   for (const s of [-1, 1]) dot(g, r * 0.27, eye, x + s * r * 0.4, y + r * 1.0, z + r * 0.8);
@@ -550,7 +550,7 @@ function swingSign(g: THREE.Group): void {
   for (const s of [-1, 1]) {
     // A lying barrel in relief on both faces: an oak belly, two gold hoops, a cream head.
     rb(g, 0.05, 0.3, 0.46, 'oak', s * 0.095, 0.7, 0.35, 0.02);
-    for (const z of [-0.12, 0.12]) bx(g, 0.06, 0.32, 0.05, 'gold', s * 0.1, 0.69, 0.35 + z, 0);
+    for (const z of [-0.12, 0.12]) bx(g, 0.056, 0.32, 0.05, 'gold', s * 0.102, 0.69, 0.35 + z, 0);
     bx(g, 0.07, 0.12, 0.12, 'cream', s * 0.1, 0.79, 0.35, 0);
   }
 }
@@ -580,11 +580,12 @@ function gildedCask(g: THREE.Group, w: number): void {
     rb(g, 0.24, 0.1, 0.92, 'oak', x, 0, 0, 0.04);
   }
   rb(g, w * 0.62, 0.1, 0.12, 'walnut', 0, 0.1, 0, 0.03);
-  const gold = brass();
+  // R4: lighter at night: a clay body (was oak) and softly glowing gold hoops (brass metal read black away from a light).
+  const gold = matLook('gold', { rough: 0.45, metal: 0.15, glow: 0.35 });
   const L = w * 0.86;
-  cyX(g, 0.5, L * 0.44, 'oak', 0, 0.72, 0, 16);
+  cyX(g, 0.5, L * 0.44, 'clay', 0, 0.72, 0, 16);
   for (const s of [-1, 1]) {
-    const end = cy(g, 0.5, 0.4, L * 0.28, 'oak', 0, 0, 0, 16);
+    const end = cy(g, 0.5, 0.4, L * 0.28, 'clay', 0, 0, 0, 16);
     end.rotation.z = s * (Math.PI / 2);
     end.position.set(s * L * 0.36, 0.72, 0);
     cyX(g, 0.47, 0.07, gold, s * L * 0.3, 0.72, 0, 16);
@@ -592,7 +593,7 @@ function gildedCask(g: THREE.Group, w: number): void {
   }
   cyX(g, 0.515, 0.08, gold, 0, 0.72, 0, 16);
   // The crest (a star on a cream plate) and the tap on the front belly.
-  rb(g, 0.4, 0.3, 0.05, 'cream', 0, 0.62, 0.5, 0.03);
+  rb(g, 0.4, 0.3, 0.05, matLook('cream', { glow: 0.25 }), 0, 0.62, 0.5, 0.03);
   ex(g, starPts(0.12, 0.055), 0.03, gold, 0, 0.77, 0.52, 0.01);
   const tap = cy(g, 0.055, 0.055, 0.2, gold, 0, 0, 0, 8);
   tap.rotation.x = Math.PI / 2;
@@ -617,7 +618,7 @@ function plush(g: THREE.Group, p: Plush): void {
     dot(g, 0.038, 'night', s * 0.1, 0.63, 0.225);
     dot(g, 0.012, 'white', s * 0.1 + 0.012, 0.645, 0.258);
     dot(g, 0.04, 'rose', s * 0.17, 0.55, 0.19).scale.set(1, 0.6, 0.5);
-    if (p.ear === 'round') { sph(g, 0.1, p.body, s * 0.2, 0.8, 0); sph(g, 0.06, p.belly, s * 0.2, 0.8, 0.05); }
+    if (p.ear === 'round') { sph(g, 0.1, p.body, s * 0.2, 0.8, 0); sph(g, 0.06, p.belly, s * 0.2, 0.8, 0.056); }
     else if (p.ear === 'point') { cy(g, 0, 0.09, 0.16, p.body, s * 0.16, 0.76, 0, 4).rotation.y = Math.PI / 4; }
     else if (p.ear === 'tuft') { cy(g, 0, 0.06, 0.14, p.body, s * 0.16, 0.76, 0, 5).rotation.z = -s * 0.5; }
   }
@@ -857,7 +858,7 @@ function petBasket(g: THREE.Group): void {
   cy(g, 0.44, 0.36, 0.26, 'sand', 0, 0, 0, 16);
   for (const y of [0.07, 0.17]) ring(g, y < 0.1 ? 0.39 : 0.425, 0.03, 'tan', 0, y, 0, 16);
   ring(g, 0.43, 0.065, 'oak', 0, 0.28, 0, 16);
-  cy(g, 0.36, 0.36, 0.08, 'crimson', 0, 0.18, 0, 16);
+  cy(g, 0.36, 0.36, 0.11, 'crimson', 0, 0.18, 0, 16);
   sph(g, 0.15, 'cream', -0.1, 0.28, 0.06).scale.set(1.4, 0.5, 1);
   sph(g, 0.06, 'rose', 0.2, 0.3, -0.12);
 }

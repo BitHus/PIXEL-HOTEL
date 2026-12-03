@@ -170,8 +170,8 @@ function petBasket(g: THREE.Group): void {
 function curtains(g: THREE.Group, w: number): void {
   bx(g, w * 0.7, 1.2, 0.06, 'walnut', 0, 0.3, -0.03, 0.02);
   bx(g, w * 0.6, 1.08, 0.02, glow('navy', 0.5), 0, 0.36, 0.0, 0);
-  bx(g, 0.04, 1.08, 0.03, 'walnut', 0, 0.36, 0.01, 0);
-  bx(g, w * 0.6, 0.04, 0.03, 'walnut', 0, 0.86, 0.01, 0);
+  bx(g, 0.04, 1.07, 0.03, 'walnut', 0, 0.36, 0.01, 0);
+  bx(g, w * 0.58, 0.04, 0.03, 'walnut', 0, 0.86, 0.01, 0);
   rod(g, [-w / 2, 1.7, 0.1], [w / 2, 1.7, 0.1], 0.03, brass());
   for (const s of [-1, 1]) {
     const c = bx(g, w * 0.22, 1.5, 0.08, 'green', s * w * 0.38, 0.15, 0.1, 0.03);

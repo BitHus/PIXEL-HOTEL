@@ -6,12 +6,15 @@ import { flames, hex, U } from '../kit.ts';
 import { furnitureModel, HAND_MADE, SURFACE_Y } from '../models.ts';
 import { bx, modelStats } from './common.ts';
 import { treeGallery, TREE_GALLERY_COLS, TREE_GALLERY_ROWS, tickTreeGallery } from './treeGallery.ts';
+import { homesteadGallery } from './homesteadGallery.ts';
 
 const params = new URLSearchParams(location.search);
 const only = params.get('only')?.split(',').filter(Boolean);
 // ?trees=1: the WG2 tree rows instead of the furniture (models/treeGallery.ts).
 const treeMode = params.get('trees') === '1';
-const types = treeMode ? [] : FURNITURE_TYPES.filter((t) => !only || only.includes(t.id));
+// ?homestead=1: the R4 composite of realm ground + trees + outdoor pieces (models/homesteadGallery.ts).
+const homeMode = params.get('homestead') === '1';
+const types = treeMode || homeMode ? [] : FURNITURE_TYPES.filter((t) => !only || only.includes(t.id));
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));
@@ -93,6 +96,7 @@ if (treeMode) {
   tris += s.tris;
   calls += s.calls;
 }
+if (homeMode) homesteadGallery(scene, 0, 0);
 const hand = types.filter((t) => HAND_MADE[t.id]).length;
 document.getElementById('count')!.textContent = `${types.length} types: ${hand} hand-made, ${types.length - hand} fallback; ${tris} triangles, ${calls} draw calls, ${flames.filter((f) => f.light).length} point lights`;
 
@@ -106,6 +110,7 @@ let zoom = Number(params.get('zoom') ?? (only ? 60 : 20));
 // ?fit=1 with one type: zoom so its footprint fills the view (sheets: e2e/_furn-tiles.mjs).
 if (params.get('fit') === '1' && types.length === 1) zoom = Math.min(112, (innerWidth * 0.86) / ((types[0]!.w + types[0]!.d) / U * 0.7071 + 0.5));
 target.set((cols * SLOT) / 2, 0.8, (rows * SLOT) / 2);
+if (homeMode) target.set(6, 0.4, 5);
 
 function placeCamera(): void {
   const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(yaw) * Math.cos(PITCH));
@@ -166,7 +171,7 @@ const v = new THREE.Vector3();
 const clock = new THREE.Clock();
 function frame(): void {
   const t = clock.getElapsedTime();
-  if (treeMode) tickTreeGallery(t);
+  if (treeMode || homeMode) tickTreeGallery(t);
   const goal = Math.PI / 4 + (turn * Math.PI) / 2;
   yaw += (goal - yaw) * 0.18;
   renderer.setSize(innerWidth, innerHeight, false);

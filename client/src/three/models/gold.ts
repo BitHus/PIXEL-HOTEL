@@ -136,7 +136,7 @@ const vaultChest: Build = (m, w, d) => {
   lid.position.set(0, H, -D / 2);
   lid.rotation.x = -1.95;
   bx(lid, W, 0.07, D, 'oak', 0, 0, D / 2, 0.025);
-  for (const x of [-W * 0.32, W * 0.32]) bx(lid, 0.06, 0.08, D + 0.02, iron('slate'), x, 0, D / 2, 0.01);
+  for (const x of [-W * 0.32, W * 0.32]) bx(lid, 0.06, 0.09, D + 0.02, iron('slate'), x, -0.01, D / 2, 0.01);
   m.add(lid);
 };
 

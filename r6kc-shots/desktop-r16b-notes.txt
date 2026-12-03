@@ -1,0 +1,23 @@
+zoom 1
+hatch screen {"x":436,"y":21}
+stash panel ["Food stash Empty 0/6 Empty 0/6 Empty 0/6 Empty 0/6 In your bag Roasted turnipx12 Potato stewx6 ✗"]
+after 1 click ["Roasted turnip 6/6","Empty 0/6","Empty 0/6","Empty 0/6"]
+after unload ["Empty 0/6","Empty 0/6","Empty 0/6","Empty 0/6"]
+refill visible 0
+refill not clickable
+stash now ["Roasted turnip 6/6","Roasted turnip 6/6","Empty 0/6","Empty 0/6"]
+bar panel not open
+menu []
+placeBlock tap-placed present true
+initial punch state true/hotbar-punch room-only on
+now false/hotbar-punch room-only
+CHILL after 4 taps present true
+now true/hotbar-punch room-only on
+PUNCH after taps present true
+guest with order true
+guest screen {"x":342,"y":634} order {"item":"roasted_turnip","price":14,"coins":14}
+Serve-ish buttons ["Serve all","Serve"] ctx 0 htmlpour 0
+toast after quick tap ["Level 2! 1 skill point"]
+tray after pour []
+level 2 xp 15
+errors 0 []

@@ -18,6 +18,10 @@ export const WATER = 255;
 export const CHUNK_W = 16;
 /** The lava surface sits this high in its cell (a liquid, below the rim). */
 export const LAVA_TOP = 0.82;
+/** WG4: the water surface sits this high in its top water cell (= shared REALM_POND_WATER_TOP, asserted in realmMeshGolden.test.ts). */
+export const WATER_TOP = 0.8;
+/** WG4: how many water cells deep a column must be to take the full deep colour. */
+export const WATER_DEEP_AT = 3;
 /** Corner brightness by occlusion count (0 = fully open). */
 export const AO = [1, 0.84, 0.7, 0.56];
 /** Packed position steps per block (positions are multiples of 0.01: halves, quarters of the stair steps, the lava top 0.82). */
@@ -64,6 +68,8 @@ export interface PackedMesh {
 export interface PackedChunk {
   solid: PackedMesh | null;
   lava: PackedMesh | null;
+  /** WG4: ALL water (natural and placed): uv.x = the bank FOAM of the corner (0..1), colours shallow -> deep by the column's depth. */
+  water: PackedMesh | null;
 }
 
 export const SLAB_W = CHUNK_W + 2;
@@ -120,9 +126,50 @@ function stairQuads(m: MeshArrays, x: number, y: number, z: number, facing: numb
   }
 }
 
-/** The faces of the slab's chunk in world coordinates: `solid` = every block (stairs too), `lava` = the lava. */
-export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava: MeshArrays } {
-  const out = { solid: empty(), lava: empty() };
+/**
+ * WG4: the faces of one WATER cell. The surface (the top water cell of a column, nothing opaque on it) is a flat quad WATER_TOP up in the
+ * cell; a side is made only toward a cell that is neither water nor opaque (an open edge: the sea at the window's rim, a stair). Colour =
+ * the look table's shallow (WATER top) to deep (WATER side) colour by how many water cells the column holds from here down; uv.x = the
+ * corner's FOAM: 1 when any of the cells round that corner in this layer is not water (a bank), so the foam line hugs any shape.
+ */
+function waterQuads(m: MeshArrays, get: (x: number, y: number, z: number) => number, opaque: (i: number) => boolean, x: number, y: number, z: number, t: LookTable): void {
+  const above = get(x, y + 1, z);
+  const surface = above !== WATER;
+  const top = surface ? WATER_TOP : 1;
+  let depth = 1;
+  while (depth < WATER_DEEP_AT && get(x, y - depth, z) === WATER) depth++;
+  const k = WATER_DEEP_AT > 1 ? (depth - 1) / (WATER_DEEP_AT - 1) : 1;
+  const o = WATER * 6;
+  const col = [0, 1, 2].map((i) => t.col[o + i]! + (t.col[o + 3 + i]! - t.col[o + i]!) * k);
+  for (const f of FACES) {
+    if (f.n[1] === -1) continue;
+    if (f.n[1] === 1) {
+      if (!surface || opaque(above)) continue;
+    } else {
+      const nb = get(x + f.n[0], y, z + f.n[2]);
+      if (nb === WATER || opaque(nb)) continue;
+    }
+    const base = m.pos.length / 3;
+    for (const c of f.c) {
+      m.pos.push(x + c[0], y + (c[1] === 1 ? top : 0), z + c[2]);
+      m.nrm.push(f.n[0], f.n[1], f.n[2]);
+      let foam = 0;
+      if (f.n[1] === 1) {
+        const ax = x + c[0] - 1;
+        const az = z + c[2] - 1;
+        foam = get(ax, y, az) !== WATER || get(ax + 1, y, az) !== WATER || get(ax, y, az + 1) !== WATER || get(ax + 1, y, az + 1) !== WATER ? 1 : 0;
+      }
+      m.uv.push(foam, 0);
+      const shade = f.n[1] === 1 ? 1 : 0.8;
+      m.col.push(col[0]! * shade, col[1]! * shade, col[2]! * shade);
+    }
+    m.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+}
+
+/** The faces of the slab's chunk in world coordinates: `solid` = every block (stairs too), `lava` = the lava, `water` = all water (WG4). */
+export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava: MeshArrays; water: MeshArrays } {
+  const out = { solid: empty(), lava: empty(), water: empty() };
   const x0 = s.cx * CHUNK_W;
   const z0 = s.cz * CHUNK_W;
   const cells = s.cells;
@@ -135,8 +182,12 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
     for (let z = z0; z < z0 + CHUNK_W; z++)
       for (let x = x0; x < x0 + CHUNK_W; x++) {
         const id = get(x, y, z);
-        // W6: pond water is drawn by pondWater3d.ts (one surface); the faces round it are made like faces to air.
-        if (id === AIR || id === WATER) continue;
+        if (id === AIR) continue;
+        // WG4: water is its own see-through list (realmWater3d.ts material); the solid faces round it are made like faces to air.
+        if (id === WATER) {
+          waterQuads(out.water, get, opaque, x, y, z, t);
+          continue;
+        }
         const isLava = id === LAVA;
         const m = isLava ? out.lava : out.solid;
         const ci = id * 6;
@@ -226,13 +277,13 @@ export function buildPacked(s: ChunkSlab, t: LookTable): PackedChunk {
   const m = meshSlab(s, t);
   const ox = s.cx * CHUNK_W;
   const oz = s.cz * CHUNK_W;
-  return { solid: packMesh(m.solid, ox, oz, 1, true), lava: packMesh(m.lava, ox, oz, 0.5, false) };
+  return { solid: packMesh(m.solid, ox, oz, 1, true), lava: packMesh(m.lava, ox, oz, 0.5, false), water: packMesh(m.water, ox, oz, 1, true) };
 }
 
 /** The buffers of a packed chunk (to transfer them out of the worker). */
 export function packedBuffers(p: PackedChunk): ArrayBuffer[] {
   const out: ArrayBuffer[] = [];
-  for (const m of [p.solid, p.lava]) if (m) for (const a of [m.pos, m.nrm, m.col, m.uv, m.idx]) if (a) out.push(a.buffer as ArrayBuffer);
+  for (const m of [p.solid, p.lava, p.water]) if (m) for (const a of [m.pos, m.nrm, m.col, m.uv, m.idx]) if (a) out.push(a.buffer as ArrayBuffer);
   return out;
 }
 

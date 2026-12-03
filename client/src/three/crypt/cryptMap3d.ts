@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import type { DungeonRun } from '@pixel-hotel/shared';
 import { hex, pixelTexture } from '../kit.ts';
+import { flameInstanced } from '../fx/flame3d.ts';
 import { mergeStatic } from '../room/mergeStatic.ts';
 import { CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, cellHash, frontWall, floorCells, gateAcrossX, lowWall, propBurns, propFloorCells, propLook, torchCells, wallCells, wallCut, type Cell } from './cryptLayout.ts';
 import { buildChest, buildProp, buildStairs, type Fire } from './cryptModels.ts';
@@ -16,7 +17,14 @@ const CHUNK = 8;
 const tileGeo = new THREE.BoxGeometry(1, 0.06, 1).translate(0, -0.03, 0);
 const wallGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
 const bracketGeo = new THREE.BoxGeometry(0.1, 0.34, 0.12).translate(0, 0.17, 0);
-const flameGeo = new THREE.ConeGeometry(0.09, 0.26, 6).translate(0, 0.13, 0);
+/** The wall torch flames: the chunky layered flame (fx/flame3d.ts), instanced; matrices flicker them, the shader sways them. */
+function cryptFlames(): THREE.InstancedMesh {
+  const m = flameInstanced(0.15, 64);
+  m.count = 0;
+  m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  m.frustumCulled = false;
+  return m;
+}
 
 function stoneTexture(base: string, line: string, spot: string, bricks: boolean): THREE.CanvasTexture {
   return pixelTexture(32, (g, rnd) => {
@@ -133,7 +141,7 @@ export class CryptMap3d {
   private readonly lowWallMats: THREE.MeshStandardMaterial[];
   private lowWalls = instanced(wallGeo, new THREE.MeshBasicMaterial(), 1);
   private readonly brackets = instanced(bracketGeo, new THREE.MeshStandardMaterial({ color: hex('dusk'), roughness: 0.6, metalness: 0.4 }), 64);
-  private readonly flames = instanced(flameGeo, new THREE.MeshBasicMaterial({ color: hex('gold') }), 64);
+  private readonly flames = cryptFlames();
   private readonly poolMat = new THREE.MeshBasicMaterial({ map: poolTexture(), color: '#8a5a2c', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
   private pools = instanced(poolGeo, this.poolMat, 1);
   private readonly lights: THREE.PointLight[] = [];

@@ -2,10 +2,10 @@
 // Every hair, top, bottoms, hat, outer and role, plus the poses, seen with the game camera (orthographic 2:1 iso, yaw 45, 30 down).
 // ?turn=0..3 ?zoom=N ?night=1 ?rows=hair,top,bottoms,hat,outer,role,pose,dolls,scene ?guest=N (base look) ?yaw=deg ?pitch=deg
 import * as THREE from 'three';
-import { CLOTHING, getFurnitureType, guestLook, PALETTE_NAMES } from '@pixel-hotel/shared';
+import { CLOTHING, getFurnitureType, guestLook, PALETTE_NAMES, type PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import { Character, type Gesture, type Look } from '../character.ts';
-import { lookOf } from './look3d.ts';
+import { lookOf, ramp4 } from './look3d.ts';
 import { guestLook3d } from './guestDress3d.ts';
 import { ROLES, roleLook } from './roles3d.ts';
 import { furnitureModel } from '../models.ts';
@@ -153,6 +153,40 @@ if (rowsWanted.includes('faces')) {
 for (const [key, dress] of [['guests', (n: number) => lookOf(guestLook(n))], ['guests3d', (n: number) => guestLook3d(guestLook(n))]] as const) {
   if (!rowsWanted.includes(key)) continue;
   for (const half of [0, 10]) addRow(Array.from({ length: 10 }, (_, i) => ({ name: `guest ${half + i + 1}`, look: dress(half + i + 1) })));
+}
+// CLOTHING AUDIT r1: ?rows=audit&slot=top|bottoms|hair|hat|outer&per=4 = every piece of a slot as front / side / back
+// (three figures per piece, the label under the front one), `per` pieces per row. &from=N&n=M = a slice of the slot.
+if (rowsWanted.includes('audit')) {
+  const slot = params.get('slot') ?? 'top';
+  const per = Number(params.get('per') ?? 4);
+  const from = Number(params.get('from') ?? 0);
+  const all = ids(slot).slice(from, from + Number(params.get('n') ?? 99));
+  const camYaw = (Number(params.get('yaw') ?? 45) * Math.PI) / 180;
+  // A neutral doll; the piece wears its own icon colour (as a shop card shows it).
+  const pi = (n: string): number => PALETTE_NAMES.indexOf(n as PaletteName);
+  const ab: Look = lookOf({ ...guestLook(3), skin: pi('skin'), hair: pi('walnut'), shirt: pi(slot === 'bottoms' ? 'crimson' : slot === 'outer' ? 'sky' : 'forest'), legs: pi('dusk'), hairStyle: 'short', top: 'long_sleeve', bottoms: 'trousers', hat: undefined, outer: undefined });
+  const ic = (id: string) => ramp4((CLOTHING.find((k) => k.id === id)?.icon?.colors?.[0] ?? 'forest') as PaletteName);
+  const auditLook = (id: string): Look =>
+    slot === 'hair' ? { ...ab, hairStyle: id, hair: ic(id) } : slot === 'hat' ? { ...ab, hat: id } : slot === 'outer' ? { ...ab, outer: id } : slot === 'top' ? { ...ab, top: id, topColor: ic(id) } : { ...ab, bottoms: id, legsColor: ic(id) };
+  for (let r0 = 0; r0 < all.length; r0 += per) {
+    all.slice(r0, r0 + per).forEach((id, p) => {
+      for (let v = 0; v < 3; v++) {
+        const x = p * 130 + v * 36;
+        const c = new Character(auditLook(id), { x, y: row * 150 }, 40, p + v);
+        c.face(camYaw + (v * Math.PI) / 2);
+        c.root.rotation.y = camYaw + (v * Math.PI) / 2;
+        scene.add(c.root);
+        people.push(c);
+        if (v) continue;
+        const el = document.createElement('div');
+        el.className = 'lbl';
+        el.textContent = `${id} (${CLOTHING.find((k) => k.id === id)?.rank ?? ''})`;
+        lblRoot.appendChild(el);
+        labels.push({ el, at: new THREE.Vector3(x / 32, 0, (row * 150) / 32 + 0.7) });
+      }
+    });
+    row++;
+  }
 }
 if (rowsWanted.includes('hair'))addRow(ids('hair').map((id) => ({ name: id, look: { ...base, hairStyle: id } })));
 if (rowsWanted.includes('top')) addRow(ids('top').map((id) => ({ name: id, look: { ...base, top: id } })));
