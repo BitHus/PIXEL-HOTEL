@@ -5,7 +5,7 @@
 /** The preview branch folder when the page path is /preview/<name>/..., else null. */
 export function previewName(pathname: string): string | null {
   const m = /^\/preview\/([A-Za-z0-9._-]+)(?:\/|$)/.exec(pathname);
-  return m ? m[1] : null;
+  return m?.[1] ?? null;
 }
 
 /** The key prefix for a preview page, null on the live game. */
