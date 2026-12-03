@@ -50,7 +50,7 @@ describe('bait from the kitchen (GP3-9)', () => {
       const rng = seededRng(7);
       for (let i = 0; i < 60; i++) {
         const s = newBodySession({ surface: 40, depth: 3, natural: true, region: 'meadow' }, rng, [], undefined, [], baitPool(fam));
-        expect(s && pool.includes(s.catchId as string)).toBe(true);
+        expect(s && (pool as string[]).includes(s.catchId as string)).toBe(true);
       }
     }
   });
