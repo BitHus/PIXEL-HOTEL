@@ -20,6 +20,8 @@ export interface GameMenu {
   button: HTMLButtonElement;
   /** Adds a labelled tile; `title` is its tooltip and aria-label (the guide pointer finds it by its start). A click closes the menu first. */
   addTile(icon: HudIcon, label: string, title: string, on: () => void): HTMLButtonElement;
+  /** A row under the Menu title for the folded event flags (eventPennant3d.ts); shown on the tiles page only. */
+  flags: HTMLElement;
   /** The Settings page body (the groups live inside it). */
   settings: HTMLElement;
   /** One settings group body (UI PASS 1 Dec: Controls / Effects / Sound / Account, a small heading each; empty groups stay hidden). */
@@ -48,9 +50,10 @@ export function createGameMenu(ui: HTMLElement, panels: Panels): GameMenu {
   x.type = 'button';
   x.setAttribute('aria-label', 'Close the menu');
   head.append(backBtn, title, x);
+  const flags = el('div', 'gm3d-flags');
   const grid = el('div', 'gm3d-grid');
   const settings = el('div', 'gm3d-settings');
-  box.append(head, grid, settings);
+  box.append(head, flags, grid, settings);
   // The settings groups (each a heading + a body; a group with no rows is hidden).
   const groups = new Map<SettingsGroup, HTMLElement>();
   for (const g of GROUPS) {
@@ -74,6 +77,7 @@ export function createGameMenu(ui: HTMLElement, panels: Panels): GameMenu {
   const show = (page: 'tiles' | 'settings'): void => {
     const set = page === 'settings';
     grid.hidden = set;
+    flags.hidden = set;
     settings.hidden = !set;
     backBtn.hidden = !set;
     title.textContent = set ? 'Settings' : 'Menu';
@@ -164,6 +168,7 @@ export function createGameMenu(ui: HTMLElement, panels: Panels): GameMenu {
     button,
     addTile,
     settings,
+    flags,
     group,
     addSetting,
     get isOpen() {
