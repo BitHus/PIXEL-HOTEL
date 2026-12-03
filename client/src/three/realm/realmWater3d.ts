@@ -133,7 +133,7 @@ export function createRealmWater3d(h: RealmWater3dHooks) {
     busy = true;
     let res;
     try {
-      res = await h.api.realmFish(cell);
+      res = await h.api.realmFish(cell, pond.bait());
     } finally {
       busy = false;
     }

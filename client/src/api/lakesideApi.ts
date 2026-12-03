@@ -83,7 +83,7 @@ export const lakesideApi = {
     if (h.fish && !fishDone(h.fish)) return structuredClone(h.fish);
     if (!fishRecastReady(h.fishEarlyAt, h.now())) return null; // J10: an early pull-up locks the next cast for a moment
     if (h.inRealm) {
-      const s = realmWaterApi.sessionHere(h);
+      const s = realmWaterApi.sessionHere(h, bait);
       if (!s) return null;
       h.fish = s;
     } else if (bait) {
