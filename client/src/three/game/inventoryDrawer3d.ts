@@ -10,7 +10,7 @@ import { el, typing } from '../../ui/dom.ts';
 import { clothingIconUrl, furnitureIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
 import { attachItemTip, tipItem } from '../../ui/itemTip.ts';
 import { pixelIcon, type IconName } from '../../ui/pixelIcons.ts';
-import { setRank } from '../../ui/rank.ts';
+import { buildSlot } from '../../ui/slot.ts';
 import { rarityNameEl } from '../../ui/rarityName.ts';
 import { createDrawer, inventorySpan, type Drawer } from '../core/drawer3d.ts';
 import { filterEntries, INV_TAB_LABEL, INV_TABS, tabCounts, type InvEntry, type InvTab } from './inventoryModel3d.ts';
@@ -288,29 +288,22 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     const shown = sortEntries(filterEntries(entries, tab, query), meta.sort, meta);
     if (picked !== null && !entries.some((e) => e.id === picked)) picked = null;
     const cells = shown.map((e) => {
-      const c = el('button', 'inv3d-cell');
-      c.type = 'button';
+      // SH2: a ribbon for new things, a heart for favourites, a check for what is held or worn.
+      const marks: HTMLElement[] = [];
+      if (isFavourite(meta, e.id)) marks.push(badgeIcon('heart', 'Favourite'));
+      if (h.equipped(e.id)) marks.push(badgeIcon('check', 'In use'));
+      // ST3-5: the shared slot grammar (ui/slot.ts); the aria-label keeps the plain 'name, count' form.
+      const c = buildSlot({
+        cls: 'inv3d-cell', icon: iconOf(e), rank: e.rank, count: e.count, alwaysCount: e.kind === 'material',
+        label: `${e.name}, ${e.count}`, marks, key: e.hotbar !== null ? String(e.hotbar + 1) : undefined,
+      });
       c.dataset.id = e.id;
       if (e.kind !== 'clothes') tipItem(c, e.id); // 3.15b: hold a cell = item card
       c.title = `${e.name} (${e.count})`;
-      c.setAttribute('aria-label', `${e.name}, ${e.count}`);
-      setRank(c, e.id, e.rank);
-      const img = el('img', 'inv3d-icon');
-      img.src = iconOf(e);
-      img.alt = '';
-      img.draggable = false;
-      c.append(img);
-      if (e.count > 1 || (e.kind === 'material' && e.count > 0)) c.append(el('span', 'inv3d-n', String(e.count)));
-      if (e.hotbar !== null) c.append(el('span', 'inv3d-key', String(e.hotbar + 1)));
-      // SH2: a ribbon for new things, a heart for favourites, a check for what is held or worn.
       if (isNew(meta, e)) {
         c.append(el('span', 'inv3d-new', 'new'));
         c.classList.add('is-new');
       }
-      const marks = el('span', 'inv3d-marks');
-      if (isFavourite(meta, e.id)) marks.append(badgeIcon('heart', 'Favourite'));
-      if (h.equipped(e.id)) marks.append(badgeIcon('check', 'In use'));
-      if (marks.childElementCount > 0) c.append(marks);
       if (hotbarable(e) && e.bagSlot) {
         c.draggable = true; // a mouse drags it onto a hotbar slot in the row above
         c.addEventListener('dragstart', (ev) => {
@@ -346,22 +339,13 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     const slots: HTMLElement[] = [];
     for (let i = 0; i < HOTBAR_SLOTS; i++) {
       const e = entries.find((x) => x.hotbar === i);
-      const s = el('button', 'inv3d-slot');
-      s.type = 'button';
+      const label = e ? `Hotbar ${i + 1}: ${e.name}` : `Hotbar ${i + 1}: empty`;
+      const s = buildSlot({
+        cls: 'inv3d-slot', icon: e ? iconOf(e) : null, rank: e?.rank ?? null, count: e?.count ?? 0, alwaysCount: e?.kind === 'material',
+        label, key: String(i + 1),
+      });
       s.dataset.slot = String(i);
-      s.setAttribute('aria-label', e ? `Hotbar ${i + 1}: ${e.name}` : `Hotbar ${i + 1}: empty`);
-      s.title = s.getAttribute('aria-label') ?? '';
-      if (e) {
-        setRank(s, e.id, e.rank);
-        const img = el('img', 'inv3d-icon');
-        img.src = iconOf(e);
-        img.alt = '';
-        img.draggable = false;
-        s.append(img);
-        if (e.count > 1 || e.kind === 'material') s.append(el('span', 'inv3d-n', String(e.count)));
-        s.classList.toggle('picked', e.id === picked);
-      } else s.classList.add('empty');
-      s.append(el('span', 'inv3d-key', String(i + 1)));
+      if (e) s.classList.toggle('picked', e.id === picked);
       const target = picked ? entries.find((x) => x.id === picked) : undefined;
       s.classList.toggle('ready', (assign !== null || (target !== undefined && hotbarable(target) && target.bagSlot !== null)) );
       s.addEventListener('click', () => {

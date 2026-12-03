@@ -162,58 +162,6 @@
   padding: 2px;
   touch-action: pan-y;
 }
-#ui .inv3d-cell {
-  position: relative;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  cursor: pointer;
-  background: rgba(24, 20, 37, 0.72);
-  box-shadow: inset 0 1px 0 var(--ui-lit, #3a4466), 0 0 0 1px var(--ui-line, #181425);
-}
-#ui .inv3d-cell.rank-rare,
-#ui .inv3d-cell.rank-ultra_rare,
-#ui .inv3d-cell.rank-legendary {
-  box-shadow: inset 0 0 0 2px var(--rank), inset 0 0 8px 0 var(--rank), 0 0 0 1px var(--ui-line, #181425);
-}
-#ui .inv3d-cell.picked {
-  background: rgba(58, 68, 102, 0.85);
-  box-shadow: inset 0 0 0 2px var(--ui-accent, #feae34), 0 0 0 1px var(--ui-line, #181425);
-}
-#ui .inv3d-cell:active {
-  transform: scale(0.94);
-}
-#ui .inv3d-cell.dim .inv3d-icon {
-  opacity: 0.4;
-}
-#ui .inv3d-icon {
-  position: absolute;
-  inset: 6px;
-  width: calc(100% - 12px);
-  height: calc(100% - 12px);
-  object-fit: contain;
-  image-rendering: pixelated;
-  pointer-events: none;
-}
-#ui .inv3d-n,
-#ui .inv3d-key {
-  position: absolute;
-  font-family: var(--font), sans-serif;
-  font-size: 12px;
-  line-height: 1;
-  text-shadow: var(--ui-hud-text-shadow, 0 1px 0 #181425, 1px 0 0 #181425, 0 -1px 0 #181425, -1px 0 0 #181425);
-  pointer-events: none;
-}
-#ui .inv3d-n {
-  right: 3px;
-  bottom: 3px;
-  color: var(--ui-text, #ead4aa);
-}
-#ui .inv3d-key {
-  left: 3px;
-  top: 3px;
-  color: var(--ui-accent, #feae34);
-}
 #ui .inv3d-empty {
   grid-column: 1 / -1;
   padding: 16px 4px;
@@ -319,30 +267,10 @@
   min-width: 0;
 }
 #ui .inv3d-slot {
-  position: relative;
   flex: 1 1 44px;
   min-width: 44px;
   max-width: 56px;
   height: 44px;
-  padding: 0;
-  border: 0;
-  border-radius: 4px;
-  cursor: pointer;
-  background: rgba(24, 20, 37, 0.72);
-  box-shadow: inset 0 1px 0 var(--ui-lit, #3a4466), 0 0 0 1px var(--ui-line, #181425);
-  font-family: var(--font), sans-serif;
-}
-#ui .inv3d-slot.rank-rare,
-#ui .inv3d-slot.rank-ultra_rare,
-#ui .inv3d-slot.rank-legendary {
-  box-shadow: inset 0 0 0 2px var(--rank), 0 0 0 1px var(--ui-line, #181425);
-}
-#ui .inv3d-slot.picked {
-  box-shadow: inset 0 0 0 2px var(--ui-accent, #feae34), 0 0 0 1px var(--ui-line, #181425);
-}
-#ui .inv3d-slot.empty {
-  background: rgba(24, 20, 37, 0.4);
-  box-shadow: inset 0 0 0 1px var(--ui-lit, #3a4466);
 }
 /* A slot that would take the picked item blinks softly. */
 #ui .inv3d-slot.ready {
@@ -359,7 +287,7 @@
     box-shadow: inset 0 0 0 2px var(--ui-accent, #feae34), 0 0 0 1px var(--ui-line, #181425);
   }
 }
-#ui .inv3d-slot .inv3d-key {
+#ui .inv3d-slot .slot-key {
   opacity: 0.9;
 }
 #ui .inv3d-sort {
@@ -402,14 +330,6 @@
   text-align: center;
   text-transform: uppercase;
   box-shadow: 0 1px 0 #181425;
-  pointer-events: none;
-}
-#ui .inv3d-marks {
-  position: absolute;
-  left: 3px;
-  bottom: 3px;
-  display: flex;
-  gap: 2px;
   pointer-events: none;
 }
 #ui .inv3d-badge {
