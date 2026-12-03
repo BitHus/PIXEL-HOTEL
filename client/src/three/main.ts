@@ -307,7 +307,8 @@ async function start(): Promise<void> {
     buildOn: () => build.build.on,
     runOn: () => (mine.active ? 'mine' : crypt.active ? 'crypt' : null),
     // START IN THE TOWN: on the square the guide points at Worlds and pulses the pin its step needs (shared squareStart.ts).
-    onSquare: () => (places.square()?.inSquare ?? false) && places.away() === null,
+    // F7a: places.away() is a boolean (the old `=== null` was never true, so the square guide never ran).
+    onSquare: () => (places.square()?.inSquare ?? false) && !places.away(),
     oneWorld: worldMode === 'one',
   });
   const startBar = setupStartBar3d({

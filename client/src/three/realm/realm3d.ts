@@ -82,6 +82,7 @@ import { kindColors, meshLookOf } from './realmLooks.ts';
 import { RealmPlants3d } from './realmPlants3d.ts';
 import { Forage3d } from './forage3d.ts';
 import { createRealmArrival3d } from './realmArrival3d.ts';
+import { arrivalSpot } from './realmArrivalPlan.ts';
 import { createRealmFinds3d } from './realmFinds3d.ts';
 import { RealmToys3d } from './realmToys3d.ts';
 import { audio3d } from '../audio/audio3d.ts';
@@ -611,7 +612,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     }
     cam.setSize(innerWidth, innerHeight);
     cam.jumpTo(new THREE.Vector3(body.x, body.y + 0.8, body.z));
-    if (grid) arrival.enter(grid, portal?.plan ?? null, prefersReducedMotion()); // LW5: first visit = the arrival shot
+    // LW5: first visit = the arrival shot. F7a: without a tavern front (Worlds mode, ?life=1 alone) it plays at the arrival cell.
+    if (grid) arrival.enter(grid, arrivalSpot(portal?.plan ?? null, stand), prefersReducedMotion());
     arrivalZoom = arrival.gliding ? cam.camera.zoom : null;
     drops.clear();
     drops.poke();

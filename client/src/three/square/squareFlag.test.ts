@@ -3,9 +3,9 @@ import { CASTLE_SQUARE_ENABLED, SHOP_PACKS_ONLY } from '@pixel-hotel/shared';
 import { packsOnlyOn, squareOn } from './squareFlag.ts';
 
 describe('castle square flag (CS1)', () => {
-  it('is OFF by default again (4 Dec night: the new-player guide had no way from the square to the tavern; back on after the guide fix)', () => {
-    expect(CASTLE_SQUARE_ENABLED).toBe(false);
-    expect(squareOn(CASTLE_SQUARE_ENABLED, null, null)).toBe(false);
+  it('is ON by default (F7 fixed: guide leads from the square to the tavern; ?square=0 turns it off)', () => {
+    expect(CASTLE_SQUARE_ENABLED).toBe(true);
+    expect(squareOn(CASTLE_SQUARE_ENABLED, null, null)).toBe(true);
     expect(squareOn(false, null, null)).toBe(false);
   });
   it('?square=1 or the Debug row turns it on; ?square=0 turns it off', () => {

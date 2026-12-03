@@ -3,7 +3,7 @@
 
 /** The square is on the Travel map (CS1) and a NEW game starts on it (squareStart.ts). LIVE since owner 4 Dec ("just put the square live");
  * ?square=0 turns it off for one page (dev scripts that expect the tavern first). */
-export const CASTLE_SQUARE_ENABLED = false;
+export const CASTLE_SQUARE_ENABLED = true;
 /** CS4: the menu Shop shows packs only (the stalls sell the rest). Off. */
 export const SHOP_PACKS_ONLY = false;
 /** Goods on a stall's front table (CS1: the first ones of its list; CS2: a weekly rotation). */

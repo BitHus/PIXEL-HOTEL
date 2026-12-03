@@ -26,7 +26,14 @@ const OBJECT_TYPE: Record<string, string> = { brewing_barrel: 'brewing_barrel', 
 /** hudButton `button` -> a selector in the HUD. */
 const BUTTON_SELECTOR: Record<string, string> = { hotbar: '#ui [data-area="hotbar"]', gems: '#ui .hud3d-gems', menu: '#ui .gm3d-btn', catalog: '#ui button[aria-label^="Catalog"]', worlds: '#ui button[title^="Worlds: travel"]' };
 
-const dist2 = (c: number, r: number, a: { x: number; z: number }): number => (c + 0.5 - a.x) ** 2 + (r + 0.5 - a.z) ** 2;
+/** The HUD element of a hudButton target (null = not there or hidden). */
+export function hudButtonEl(button: string): HTMLElement | null {
+  const sel = BUTTON_SELECTOR[button];
+  const el = sel ? document.querySelector<HTMLElement>(sel) : null;
+  return el && el.offsetParent !== null ? el : null;
+}
+
+const dist2 =(c: number, r: number, a: { x: number; z: number }): number => (c + 0.5 - a.x) ** 2 + (r + 0.5 - a.z) ** 2;
 
 /** The nearest block of this id (top of its stack) to the avatar, or null. */
 function nearestBlock(ctx: HighlightCtx, id: string): { c: number; r: number } | null {
@@ -101,9 +108,8 @@ export function findTarget(t: GuideV2Target, ctx: HighlightCtx): HighlightSpot |
       return top ? { kind: 'world', x: top.x, y: top.y, z: top.z, box: false } : null;
     }
     case 'hudButton': {
-      const sel = BUTTON_SELECTOR[t.button];
-      const el = sel ? document.querySelector<HTMLElement>(sel) : null;
-      return el && el.offsetParent !== null ? { kind: 'dom', el } : null;
+      const el = hudButtonEl(t.button);
+      return el ? { kind: 'dom', el } : null;
     }
     default:
       return null; // 'plot' targets (tavern front, home, cellar spot) have no place in the 3D world yet

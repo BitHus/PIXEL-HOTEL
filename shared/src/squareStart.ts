@@ -3,7 +3,9 @@
 // from "this game was just made" + the flag. The first-steps guide (guideV2.json) stays the same list; while the player stands on the square a
 // step whose target lives elsewhere (the tavern's taps, the land's dirt, the lake's water) points at the Worlds (Travel) button, and the
 // Travel map pulses the pin of the place that step needs. Pure: the client passes the flag and the step.
-import type { GuideV2Target } from './guideV2.ts';
+import guideV2Data from '../data/guideV2.json';
+import { GUIDE_V2_TEXT_MAX_WORDS } from './config.ts';
+import type { GuideV2Step, GuideV2Target } from './guideV2.ts';
 import type { StartVariant } from './startBar.ts';
 
 /** A Travel map pin a guide step needs (client three/game/travelMap3d.ts PinId names). */
@@ -39,4 +41,63 @@ export function squareGuideTarget(t: GuideV2Target, oneWorld: boolean): { target
     case 'plot':
       return { target: WORLDS_TARGET, pin: land }; // plots (the tavern front, a home, the land edge) are on the land
   }
+}
+
+// ---------- F7a: the square-start card line, hint and pointer ----------
+
+/** The card line + hint shown on the square for a step that needs a trip (guideV2.json squareTravel, by pin). */
+export interface SquareTravelLine {
+  text: string;
+  hint: string;
+}
+
+export const SQUARE_TRAVEL_PINS: readonly GuideTravelPin[] = ['tavern', 'realm', 'lakeside'];
+
+/** The problems of the squareTravel data (empty = valid): one line per pin, text at most GUIDE_V2_TEXT_MAX_WORDS words, a hint. */
+export function validateSquareTravel(raw: unknown): string[] {
+  if (typeof raw !== 'object' || raw === null) return ['squareTravel is not an object'];
+  const err: string[] = [];
+  for (const pin of SQUARE_TRAVEL_PINS) {
+    const l = (raw as Record<string, Record<string, unknown> | undefined>)[pin];
+    if (!l || typeof l.text !== 'string' || l.text.trim() === '') err.push(`${pin}: text missing`);
+    else if (l.text.trim().split(/\s+/).length > GUIDE_V2_TEXT_MAX_WORDS) err.push(`${pin}: text over ${GUIDE_V2_TEXT_MAX_WORDS} words`);
+    if (!l || typeof l.hint !== 'string' || l.hint.trim() === '') err.push(`${pin}: hint missing`);
+  }
+  return err;
+}
+
+function loadSquareTravel(raw: unknown): Readonly<Record<GuideTravelPin, SquareTravelLine>> {
+  const errors = validateSquareTravel(raw);
+  if (errors.length > 0) throw new Error(`guideV2.json squareTravel: ${errors.join('; ')}`);
+  return raw as Record<GuideTravelPin, SquareTravelLine>;
+}
+
+export const SQUARE_TRAVEL: Readonly<Record<GuideTravelPin, SquareTravelLine>> = loadSquareTravel((guideV2Data as { squareTravel?: unknown }).squareTravel);
+
+/** What the guide shows on the square for one step: where the mark / pointer goes, the pin to pulse, and the card line (null = the step's own). */
+export interface SquareGuide {
+  target: GuideV2Target;
+  pin: GuideTravelPin | null;
+  line: SquareTravelLine | null;
+}
+
+/**
+ * F7a (tester 4 Dec night #1): the guide's step as the player on the square sees it. Not on the square, or no step = null (the step as
+ * it is). A step that can be done on the square keeps its target and line; one that lives elsewhere points at Worlds, pulses its pin and
+ * says "Open Worlds and travel to ..." (never "Hold to pour" while no tap is in reach).
+ */
+export function squareGuide(step: GuideV2Step | null, onSquare: boolean, oneWorld: boolean): SquareGuide | null {
+  if (!step || !onSquare) return null;
+  const { target, pin } = squareGuideTarget(step.target, oneWorld);
+  return { target, pin, line: pin ? SQUARE_TRAVEL[pin] : null };
+}
+
+/**
+ * Where the guide POINTER goes on the square: the Worlds button until the Travel map is open, then the pin the step needs on it.
+ * null = no trip needed (the step's own mark shows) or another panel is open.
+ */
+export function squarePointerAt(g: SquareGuide | null, openPanel: string | null): 'worlds' | 'pin' | null {
+  if (!g || g.pin === null) return null;
+  if (openPanel === 'travel') return 'pin';
+  return openPanel === null ? 'worlds' : null;
 }
