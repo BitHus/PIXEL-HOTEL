@@ -123,3 +123,22 @@ export function brewCards(materials: Partial<Record<MaterialId, number>>, eventO
     return { id: d.id, inputs, minutes: d.minutes, mugs: d.mugs, value: d.baseValue, can: inputs.every((i) => !i.short) };
   });
 }
+
+/**
+ * I2 FIRST 10 MINUTES: the guide's brew step never dead-ends. The starter crops (START_CROPS) are exactly one root ale brew, but the stove
+ * offers roasted turnip and roast potato from the same bag, so a player who cooks first could not brew at all. When the brew step is up,
+ * nothing can be brewed and no barrel is busy, this tops the bag up to one root ale brew ONCE per save (ledger reason 'start', note
+ * 'tutorial brew'). Null = nothing to give.
+ */
+export const TUTORIAL_BREW_NOTE = 'tutorial brew';
+export function tutorialBrewSupplies(state: GameState, at: number): GameState | null {
+  if (state.tavern.brews.length > 0) return null;
+  if (brewCards(state.player.materials).some((c) => c.can)) return null;
+  if (state.ledger.some((e) => e.note === TUTORIAL_BREW_NOTE)) return null;
+  const need: Partial<Record<MaterialId, number>> = {};
+  for (const [id, n] of Object.entries(getDrinkType('root_ale').inputs) as [MaterialId, number][]) {
+    const short = n - (state.player.materials[id] ?? 0);
+    if (short > 0) need[id] = short;
+  }
+  return applyChange(state, { reason: 'start', materials: need, note: TUTORIAL_BREW_NOTE }, at);
+}

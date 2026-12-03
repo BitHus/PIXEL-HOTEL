@@ -20,6 +20,7 @@ import {
   type SkillsView,
   dayInfo,
   questBoard,
+  tutorialBrewSupplies,
   tutorialCookSupplies,
   applyChange,
   isMaterialId,
@@ -98,6 +99,14 @@ export const progressApi = {
   /** The tutorial's stove step: when the bag has nothing to cook, gives 2 turnips (reason 'start'). True = given. */
   async ensureTutorialCookSupplies(h: LocalGameAPI): Promise<boolean> {
     const next = tutorialCookSupplies(h.state, h.now());
+    if (!next) return false;
+    h.commit(next);
+    return true;
+  },
+
+  /** I2: the guide's brew step: one root ale brew's crops when nothing can be brewed, once per save (reason 'start'). True = given. */
+  async ensureTutorialBrewSupplies(h: LocalGameAPI): Promise<boolean> {
+    const next = tutorialBrewSupplies(h.state, h.now());
     if (!next) return false;
     h.commit(next);
     return true;

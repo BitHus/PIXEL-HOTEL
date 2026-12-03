@@ -45,6 +45,9 @@ function buildBoardProp(): THREE.Group {
   return g;
 }
 
+/** Cells between the doorway's right edge and the board (was 0.7: the board stood in front of the arriving avatar). */
+const BOARD_DOOR_GAP = 1.8;
+
 export function setupCommissions3d(ui: HTMLElement, h: Commissions3dHooks) {
   const { api, store, panels, toast } = h;
   const shell = panelShell(ui, 'commission-panel', 'Commission board');
@@ -131,8 +134,9 @@ export function setupCommissions3d(ui: HTMLElement, h: Commissions3dHooks) {
       if (!room) return;
       const dz = doorZoneRect(room);
       prop = buildBoardProp();
-      // Just outside the floor's bottom edge, right of the doorway, facing the room's front (the camera side).
-      prop.position.set((dz.x + dz.w) / U + 0.7, 0, (dz.y + dz.h) / U + 0.3);
+      // Just outside the floor's bottom edge, right of the doorway, facing the room's front (the camera side). I2: BOARD_DOOR_GAP cells clear of
+      // the doorway, so the avatar arriving in the door zone (a new game's first view) is never hidden behind the board.
+      prop.position.set((dz.x + dz.w) / U + BOARD_DOOR_GAP, 0, (dz.y + dz.h) / U + 0.3);
       h.scene.add(prop);
     },
     /** True (and the panel opens) when the ray hits the board prop. */

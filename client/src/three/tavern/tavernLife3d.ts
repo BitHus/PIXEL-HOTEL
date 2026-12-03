@@ -41,6 +41,7 @@ import { setupOnTheHouse3d } from './onTheHouse3d.ts';
 import { setupRiddle3d } from './riddle3d.ts';
 import { setupRegulars3d } from './regulars3d.ts';
 import { setupVisitors3d } from './visitors3d.ts';
+import { dishCollectedText } from './kitchenText.ts';
 import { moneyFly } from '../fx/moneyFly3d.ts';
 import { U } from '../kit.ts';
 
@@ -227,7 +228,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       const r = await api.collectCook(uid);
       if (r) {
         audio3d.sfx('collect');
-        toast(`${r.qty} x ${getMaterialType(r.food).name} are in your bag. Put them in the food stash.`);
+        toast(dishCollectedText(r.qty, getMaterialType(r.food).name));
         return store.refresh();
       }
     }
