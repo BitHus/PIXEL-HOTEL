@@ -16,7 +16,7 @@ import { DRINK_TYPES, FIXED_FOOD_TYPES, getMaterialType } from './materials.ts';
 import { lowStockMarks } from './refill.ts';
 import { rankInfo, renownRankOf } from './renown.ts';
 import {
-  frontTable, STALL_W, STALLS, stallFront, stallOpen, stallStock, type SquareView, type StallId, type StallView,
+  fixedGoods, frontTable, STALL_W, STALLS, stallFront, stallOpen, stallStock, weeklyPick, type SquareView, type StallId, type StallRow, type StallView,
 } from './square.ts';
 import type { Point } from './types.ts';
 
@@ -171,11 +171,17 @@ export function squareView(state: GameState, atMs = 0): SquareView {
   const ctx = sellerCtx(state, atMs);
   const stalls = STALLS.map((s): StallView => {
     const open = stallOpen(s);
-    const rows = open ? stallStock(s.id, state) : [];
+    const rows = open ? stallStock(s.id, state, atMs) : [];
     const pick = (ids: string[]) => ids.map((id) => rows.find((r) => r.id === id)).filter((r) => r !== undefined);
-    const front = open ? pick(frontTable(s.id, week)) : [];
-    const next = open ? pick(frontTable(s.id, week + 1)) : [];
-    return { id: s.id, sign: s.sign, awning: s.awning, seller: { ...s.seller, line: sellerLine(s.id, ctx, day) }, open, opens: s.opens ?? null, front, next, rows };
+    const one = (id: string | null): StallRow | null => (id === null ? null : (rows.find((r) => r.id === id) ?? null));
+    // CS3 (Q4): a stall with fixed rows shows them + ONE weekly row; the others keep the CS2 front table.
+    const fixedIds = fixedGoods(s.id);
+    const fixed = open ? pick(fixedIds) : [];
+    const front = open && fixedIds.length === 0 ? pick(frontTable(s.id, week)) : [];
+    const next = open && fixedIds.length === 0 ? pick(frontTable(s.id, week + 1)) : [];
+    const weekly = open ? one(weeklyPick(s.id, week)) : null;
+    const nextWeekly = open ? one(weeklyPick(s.id, week + 1)) : null;
+    return { id: s.id, sign: s.sign, awning: s.awning, seller: { ...s.seller, line: sellerLine(s.id, ctx, day) }, open, opens: s.opens ?? null, front, next, rows, fixed, weekly, nextWeekly };
   });
   return { stalls, gems: state.player.wallet.gems, board: squareBoard(state, atMs) };
 }

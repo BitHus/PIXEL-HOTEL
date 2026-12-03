@@ -53,6 +53,8 @@ export interface WorkshopHooks {
 export interface WorkshopPanel {
   readonly el: HTMLElement;
   refresh(player: Player): void;
+  /** Turns to a tab (CS3: The Square Anvil opens the Forge tab). */
+  setTab(t: WorkshopTab): void;
 }
 
 const SLOT_ICON: Record<GearSlot, IconName> = { weapon: 'sword', armor: 'armor', pickaxe: 'hammer', axe: 'axe', rod: 'rod', bucket: 'glass' };
@@ -273,6 +275,11 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     refresh(p) {
       player = p;
       draw();
+    },
+    setTab(t) {
+      tab = t;
+      draw();
+      shell.body.scrollTop = 0;
     },
   };
 }

@@ -217,7 +217,12 @@ async function start(): Promise<void> {
     ...(squareEnabled()
       ? {
           square: {
-            buys: { buyItem: (id: string) => catalog.buys.buyItem(id), buySeeds: (seed: string) => catalog.buys.buySeeds(seed as Parameters<typeof catalog.buys.buySeeds>[0]) },
+            // CS3: every stall kind (blocks, styles, hats, the potion shelf, the pack card) and the smith's Forge door.
+            buys: {
+              ...catalog.buys,
+              buySeeds: (seed: string) => catalog.buys.buySeeds(seed as Parameters<typeof catalog.buys.buySeeds>[0]),
+              openForge: () => progress?.openForge(),
+            },
             hudForSquare: (on: boolean) => {
               invRef?.setPlacing(on);
               build.build.button.hidden = on;

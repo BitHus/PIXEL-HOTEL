@@ -19,9 +19,9 @@ import { PACK_TYPES } from './packs.ts';
 const state = () => createNewPlayer(undefined, 0);
 
 describe('castle square stalls (CS1)', () => {
-  it('has the eight stalls of the plan, two of them open in slice 1', () => {
+  it('has the eight stalls of the plan; CS3 opens all but The Odd Shelf (CS5)', () => {
     expect(STALLS).toHaveLength(8);
-    expect(STALLS.filter(stallOpen).map((s) => s.id)).toEqual(['seed_barrow', 'plank_peg']);
+    expect(STALLS.filter((s) => !stallOpen(s)).map((s) => s.id)).toEqual(['odd_shelf']);
   });
 
   it('every thing the catalog sells belongs to exactly one stall', () => {
@@ -116,7 +116,9 @@ describe('castle square stalls (CS1)', () => {
       else expect(s.rows.length).toBe(stallGoods(s.id).length);
       expect(s.front.length).toBeLessThanOrEqual(SQUARE_FRONT_TABLE);
     }
-    expect(JSON.stringify(v)).not.toMatch(/until|ends|expire|deadline|left":/i);
+    expect(JSON.stringify(v)).not.toMatch(/until|ends|expire|deadline/i);
+    // CS3: the only amount is the soft day cap, and only on pieces and packs (never seeds, blocks, potions, hats or styles).
+    for (const s of v.stalls) for (const r of s.rows) expect(r.dayLeft === null).toBe(r.kind !== 'furniture' && r.kind !== 'packs');
   });
 
   it('no pressure in the data: no stock, limits, expiry, discount or countdown fields or words', () => {

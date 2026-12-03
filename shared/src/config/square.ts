@@ -17,4 +17,11 @@ export const SQUARE_H = 14;
 /** The square's public room id (below 0 like the Grand Hotel's; never in GameState.rooms). */
 export const SQUARE_ROOM_ID = -100;
 /** The slice whose stalls are open; later stalls stand covered ("setting up"). */
-export const SQUARE_OPEN_SLICE = 1;
+export const SQUARE_OPEN_SLICE = 3;
+/** CS3 (RESEARCH-NEXT-BUILDS-3DEC Q4): at most this many FIXED rows ("Always here") at a stall that lists them; plus ONE weekly row. */
+export const SQUARE_FIXED_MAX = 8;
+/** CS3 SOFT CAP (Q4, OWNER OPEN: it meets plan rule 1.4.2 "no amounts on hand"): one player buys at most this many of ONE piece or pack a
+ * UTC day (counted from the ledger; resets 00:00 UTC). Basics (seeds, blocks, potions) and one-time goods (hats, styles) never cap. */
+export const SQUARE_DAY_CAP = 20;
+/** The panel names what is left today only from this many down (no number on screen before that). */
+export const SQUARE_CAP_SHOW_AT = 5;
