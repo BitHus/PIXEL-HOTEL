@@ -110,6 +110,9 @@ export function storable(res: { status: number; type: string }): boolean {
   return res.status === 200 && res.type === 'basic';
 }
 
+/** TRIAL SWITCH (cloud manager 4 Dec): the offline worker has not been seen in a real browser yet, so it registers only with ?sw=1 until the PC has checked it (docs/NOTES.md PWA); then set this to true. The manifest and the Install row work without it. */
+export const PWA_WORKER_ON = false;
+
 /**
  * The worker is registered only in a production build, on a secure page (https, or localhost for `vite preview`), in a browser that has
  * workers. Not in a browser driven by a test tool (navigator.webdriver: Playwright smoke, visual and shot runs stay as they were, without

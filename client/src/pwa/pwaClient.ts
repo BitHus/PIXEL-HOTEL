@@ -6,7 +6,7 @@ import './pwa.css';
 import { el } from '../ui/dom.ts';
 import type { Toast } from '../ui/toast.ts';
 import type { GameMenu } from '../three/core/gameMenu3d.ts';
-import { SKIP_WAITING_MESSAGE, canRegister, installOffer, type DeviceFacts } from './pwaRules.ts';
+import { PWA_WORKER_ON, SKIP_WAITING_MESSAGE, canRegister, installOffer, type DeviceFacts } from './pwaRules.ts';
 
 /** Chrome / Edge / Android: the browser's own install offer (not in the DOM lib). */
 interface InstallPromptEvent extends Event {
@@ -50,7 +50,7 @@ export interface PwaDeps {
 
 export function setupPwa(d: PwaDeps): void {
   setupInstallRow(d);
-  if (!canRegister({ prod: d.prod, protocol: location.protocol, hostname: location.hostname, hasServiceWorker: 'serviceWorker' in navigator, automated: navigator.webdriver === true, search: location.search })) return;
+  if (!canRegister({ prod: d.prod, protocol: location.protocol, hostname: location.hostname, hasServiceWorker: 'serviceWorker' in navigator, automated: navigator.webdriver === true || !PWA_WORKER_ON, search: location.search })) return;
   void setupUpdates(d).catch(() => undefined); // a failed registration only means no offline copy: the game runs as before
 }
 
