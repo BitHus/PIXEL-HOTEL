@@ -4,8 +4,10 @@
 // State lives in Player.seen under 'errand:<id>' (count 1 = done, firstSeenAt = the hand-in time): no SAVE bump.
 
 import data from '../data/errands.json';
+import { getFurnitureType } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
+import { getMaterialType } from './materials.ts';
 import type { Regular } from './regulars.ts';
 import { addSeen } from './seen.ts';
 import type { MaterialId, SeenMap } from './types.ts';
@@ -77,4 +79,34 @@ export function errandRegulars(seen: SeenMap, at: number): Regular[] {
     const s = seen[errandKey(e.id)];
     return !!s && s.count > 0 && dayOf(at) > dayOf(s.firstSeenAt);
   }).map((e) => e.regular);
+}
+
+/** What the square's errand panel shows: today's asker, the items with how many the bag holds, and whether Hand in works. */
+export interface ErrandView {
+  id: string;
+  name: string;
+  role: string;
+  askLine: string;
+  ask: { id: string; name: string; qty: number; have: number }[];
+  giftName: string;
+  canHandIn: boolean;
+}
+
+export function errandView(state: GameState, at: number): ErrandView | null {
+  const e = errandOffer(state.player.seen, at);
+  if (!e) return null;
+  return {
+    id: e.id,
+    name: e.name,
+    role: e.role,
+    askLine: e.askLine,
+    ask: Object.entries(e.ask).map(([id, n]) => ({
+      id,
+      name: getMaterialType(id as MaterialId).name,
+      qty: n ?? 0,
+      have: state.player.materials[id as MaterialId] ?? 0,
+    })),
+    giftName: getFurnitureType(e.gift).name,
+    canHandIn: errandCanHandIn(state, e),
+  };
 }

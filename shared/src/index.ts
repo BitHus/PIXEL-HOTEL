@@ -118,6 +118,7 @@ export * from './tryNext.ts';
 export * from './claw.ts';
 export * from './cravings.ts';
 export * from './loopArrows.ts';
+export * from './errands.ts';
 export * from './pairings.ts';
 export * from './regulars.ts';
 export * from './song.ts';

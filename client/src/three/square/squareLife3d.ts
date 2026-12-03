@@ -8,7 +8,7 @@ import { YAW } from '../core/facing.ts';
 import { U } from '../kit.ts';
 import { guestLook3d } from '../people/guestDress3d.ts';
 
-export type SquareSpot = 'board' | 'hotel';
+export type SquareSpot = 'board' | 'hotel' | 'errand';
 
 export interface SquareLife3d {
   /** The notice board or the hotel door under a ray, or null. */
@@ -29,7 +29,11 @@ interface Folk {
 /** Board footprint (cells 12-13, row 1) and its height, world units. */
 const BOARD = { x: 12, z: 1, w: 2, d: 1, h: 2.2 };
 
-export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day: number): SquareLife3d {
+/** GP3-13: where the errand townsfolk stands (cell 8, 10: by the south gate, left of the arrival) and the cell to walk to (just below). */
+const ERRAND_AT: Point = { x: 8 * BUILD_CELL + BUILD_CELL / 2, y: 10 * BUILD_CELL + BUILD_CELL / 2 };
+export const errandFront = (): Point => ({ x: ERRAND_AT.x, y: ERRAND_AT.y + BUILD_CELL });
+
+export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day: number, errandSeed: number | null = null): SquareLife3d {
   const group = new THREE.Group();
   const hits = new THREE.Group();
   group.add(hits);
@@ -46,6 +50,17 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
   hitBox('board', BOARD.x, BOARD.z, BOARD.w, BOARD.d, BOARD.h);
   const door = squareHotelDoorRect();
   hitBox('hotel', door.x / U - 0.35, -0.2, door.w / U + 0.7, 0.6, 2.6);
+
+  // The errand asker: one doll standing still by the gate (only while an errand is on offer), tap box on it.
+  let asker: Character | null = null;
+  if (errandSeed !== null) {
+    asker = new Character(guestLook3d(guestLook(errandSeed)), { ...ERRAND_AT }, 0, 900);
+    asker.face(YAW.down);
+    asker.root.rotation.y = YAW.down;
+    asker.root.traverse((o) => void (o.castShadow = false));
+    group.add(asker.root);
+    hitBox('errand', ERRAND_AT.x / U - 0.5, ERRAND_AT.y / U - 0.5, 1, 1, 2);
+  }
 
   const grid = squareGrid(scene);
   const stops = folkStops();
@@ -84,6 +99,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
       return (hit?.object.userData.spot as SquareSpot | undefined) ?? null;
     },
     update(dt, t) {
+      asker?.update(dt, t);
       for (const f of folk) {
         if (!f.c.walking) {
           f.wait -= dt * 1000;
@@ -94,6 +110,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
     },
     dispose() {
       group.removeFromParent();
+      asker?.dispose();
       for (const f of folk) f.c.dispose();
       for (const o of owned) o.dispose();
     },

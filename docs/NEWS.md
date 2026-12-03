@@ -1,3 +1,5 @@
+2026-12-03 [coder GP3-13 WIRED] GameAPI getErrand / handInErrand (client/src/api/errandsApi.ts, errandView in shared/src/errands.ts); on the square a townsfolk stands by the south gate (cell 8,10; tap = walk, then the Errand panel: ask line, items with bag counts, Hand in, thanks + gift as a toast). Not seen in a browser. Worktree needed node_modules/@pixel-hotel symlinks to typecheck.
+
 2026-12-03 [coder GP3-13 ERRAND BOX] pure shared/src/errands.ts + data/errands.json: 3 townsfolk ask 1-2 plain items (day rotation, errandOffer), handInErrand gives a note + one decor gift (ledger renown), no gems/gold; the regular-lite joins pickRegular the next UTC day (errandRegulars; regularOf knows them). State in Player.seen, no save bump. NOT wired: GameAPI method and the 3D square gate NPC/panel.
 
 2026-12-03 [coder HOE GHOST] with the wide hoe and a seed selected in the realm, the dotted outlines show the side hosts a tap would try (rowLine3, same pooled ghosts as the sweep); soil, reach and bag are still judged by the API. Not seen in a browser.
