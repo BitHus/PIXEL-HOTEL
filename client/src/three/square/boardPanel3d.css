@@ -20,3 +20,4 @@
 #ui .square-board-panel .sb-req-have { color: var(--ui-muted, #8b9bb4); font-size: var(--fs-sm, 13px); }
 #ui .square-board-panel .sb-note { margin: 0; color: var(--ui-muted, #8b9bb4); font-size: var(--fs-sm, 13px); }
 #ui .square-board-panel .sb-rules { margin: 0; padding-left: 18px; color: var(--ui-text, #ead4aa); font-size: var(--fs-sm, 13px); }
+#ui .square-errand-panel .sb-handin { align-self: stretch; }

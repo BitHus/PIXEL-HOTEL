@@ -18,7 +18,8 @@ import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { YAW } from '../core/facing.ts';
 import { createBoardPanel } from './boardPanel3d.ts';
-import { boardFront, buildSquareLife, type SquareLife3d } from './squareLife3d.ts';
+import { createErrandPanel } from './errandPanel3d.ts';
+import { boardFront, buildSquareLife, errandFront, type SquareLife3d } from './squareLife3d.ts';
 import { createStallPanel, type StallBuys } from './stallPanel3d.ts';
 import { buildStalls, type Stalls3d } from './stalls3d.ts';
 
@@ -55,6 +56,17 @@ export function setupSquare3d(h: Square3dHooks) {
   let hotelArmed = false;
   let life: SquareLife3d | null = null;
   const board = createBoardPanel({ ui: h.ui, panels: h.panels, board: async () => (await api.getSquare()).board });
+  const errand = createErrandPanel({
+    ui: h.ui,
+    panels: h.panels,
+    toast,
+    errand: () => api.getErrand(),
+    handIn: async (id) => {
+      const r = await api.handInErrand(id);
+      if (r) void refreshErrand();
+      return r;
+    },
+  });
   const panel = createStallPanel({
     ui: h.ui,
     panels: h.panels,
@@ -106,6 +118,13 @@ export function setupSquare3d(h: Square3dHooks) {
         });
         return true;
       }
+      if (spot === 'errand') {
+        walkThen(errandFront(), () => {
+          me.c.face(YAW.up);
+          void errand.open();
+        });
+        return true;
+      }
       if (spot === 'hotel') {
         const d = squareHotelArrival();
         const into = { x: d.x, y: 16 };
@@ -148,9 +167,23 @@ export function setupSquare3d(h: Square3dHooks) {
       life = null;
       scene = null;
       h.hudForSquare(false);
-      if (h.panels.open === 'stall' || h.panels.open === 'squareBoard') h.panels.close();
+      if (h.panels.open === 'stall' || h.panels.open === 'squareBoard' || h.panels.open === 'squareErrand') h.panels.close();
     },
   };
+
+  /** GP3-13: the asker stands on the square only while an errand is on offer; rebuild the life group after a hand-in. */
+  async function refreshErrand(): Promise<void> {
+    if (!scene) return;
+    life?.dispose();
+    life = buildSquareLife(view.group.parent ?? view.group, scene, squareDayOf(Date.now()), await errandSeed());
+  }
+  async function errandSeed(): Promise<number | null> {
+    const e = await api.getErrand();
+    if (!e) return null;
+    let n = 0;
+    for (const c of e.id) n = (n * 31 + c.charCodeAt(0)) | 0;
+    return Math.abs(n);
+  }
 
   /** Onto the square: by the south arch (the Travel pin) or out of the Grand Hotel's front door. */
   async function enter(from: 'arch' | 'hotel' = 'arch'): Promise<void> {
@@ -167,7 +200,7 @@ export function setupSquare3d(h: Square3dHooks) {
     hotelArmed = false;
     const v = await api.getSquare();
     stalls = buildStalls(view.group.parent ?? view.group, v);
-    life = buildSquareLife(view.group.parent ?? view.group, next, squareDayOf(Date.now()));
+    life = buildSquareLife(view.group.parent ?? view.group, next, squareDayOf(Date.now()), await errandSeed());
     me.c.face(from === 'hotel' ? YAW.down : YAW.up);
     h.hudForSquare(true);
   }

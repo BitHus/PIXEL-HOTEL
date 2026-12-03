@@ -47,6 +47,7 @@ import { progressApi } from './progressApi.ts';
 import { savesApi } from './savesApi.ts';
 import { tavernApi } from './tavernApi.ts';
 import { visitorsApi } from './visitorsApi.ts';
+import { errandsApi } from './errandsApi.ts';
 import { eventsApi } from './eventsApi.ts';
 import { realmApi } from './realmApi.ts';
 import { realmWaterApi } from './realmWaterApi.ts';
@@ -386,6 +387,8 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async handInAllCommissions(tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[] }> { return tavernApi.handInAllCommissions(this, tzOffsetMin); }
   async getCravings(): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }> { return tavernApi.getCravings(this); }
   async getSquare(): Promise<SquareView> { return squareView(this.state, this.now()); }
+  async getErrand() { return errandsApi.getErrand(this); }
+  async handInErrand(id: string) { return errandsApi.handInErrand(this, id); }
   async getVisitors(): Promise<VisitorsView> { return visitorsApi.getVisitors(this); }
   /** ST3-1 / EV3-1: a season override for a look before the dates (?season=midwinter; session only, never saved). The kill switch still wins. */
   seasonForce: string | null = typeof location === 'undefined' ? null : seasonForceFrom(location.search);
