@@ -34,6 +34,11 @@ export interface RealmState extends RealmTerrain {
    * terrain diff stores air where placed water stands, so an older build just sees an empty hole. Missing = none.
    */
   water?: string[];
+  /**
+   * WG8 (optional, no SAVE bump): stocked pond fish, by the surface cell "x,y,z" they were released at (a body's stock = the entries whose
+   * cell is in it; an entry whose cell is no longer water is ADRIFT and can be taken back). Missing = none.
+   */
+  pondStock?: Record<string, string[]>;
   /** WG4 (optional): water in the bucket now (0..REALM_BUCKET_CAP). Missing = empty. */
   bucket?: number;
 }

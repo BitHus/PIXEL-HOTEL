@@ -1,0 +1,43 @@
+/* WG8 POND card (realm/pondPanel3d.ts): Lantern Dark panel, the stocked fish and the bag fish as rows with one button each. */
+#ui .pond-panel .pp-head {
+  margin: 4px 0 8px;
+}
+#ui .pond-panel .pp-sub {
+  margin: 8px 0 4px;
+  color: #fee761;
+  font-family: var(--font);
+}
+#ui .pond-panel .pp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#ui .pond-panel .pp-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  font-family: var(--font);
+}
+#ui .pond-panel .pp-icon {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+#ui .pond-panel .pp-text {
+  flex: 1;
+  min-width: 0;
+}
+#ui .pond-panel .pp-note,
+#ui .pond-panel .pp-empty {
+  font-size: 0.85em;
+  opacity: 0.8;
+  font-family: var(--font);
+}
+#ui .pond-panel .pp-btn {
+  min-width: 76px;
+  min-height: 44px;
+}

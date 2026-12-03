@@ -73,6 +73,7 @@ import { createMidwinterLanterns3d } from './midwinterLanterns3d.ts';
 import { createSnowfall3d } from './snowfall3d.ts';
 import { readEffects } from '../core/particles3d.ts';
 import { createWater3d, type Water3d } from './water3d.ts';
+import { createPondFish3d, type PondFish3d } from './pondFish3d.ts';
 import { BUCKET_TOOL, createRealmWater3d, WATER_REFUSALS } from './realmWater3d.ts';
 import { frontPlan, type FrontPlan } from './tavernFrontPlan.ts';
 
@@ -222,6 +223,8 @@ export function setupRealm3d(h: Realm3dHooks) {
   let chunks: ChunkView | null = null;
   /** REALM WATER 3D: every water cell (natural + poured), water3d.ts. */
   let water: Water3d | null = null;
+  /** WG8: stocked pond fish shadows (pondFish3d.ts). */
+  let pondFish: PondFish3d | null = null;
   /** WG3 PRELOAD: the terrain the grid and the chunk meshes were built from (null = rebuild on the next entry). */
   let gridFrom: RealmTerrain | null = null;
   let preloading: Promise<void> | null = null;
@@ -327,6 +330,13 @@ export function setupRealm3d(h: Realm3dHooks) {
     water = createWater3d(grid, { calm: prefersReducedMotion() });
     water.flush();
     scene.add(water.group);
+    // WG8: shadows of the stocked pond fish.
+    if (pondFish) {
+      scene.remove(pondFish.group);
+      pondFish.dispose();
+    }
+    pondFish = createPondFish3d(api, { calm: prefersReducedMotion() });
+    scene.add(pondFish.group);
     if (!fx) fx = new RealmFx(scene, grid);
     else fx.setRealm(grid);
     for (const l of lavaLights) scene.remove(l);
@@ -823,6 +833,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       chunks.update(t);
       water?.flush();
       water?.update(t);
+      pondFish?.update(t);
       fx.update(dt, t);
       fx.cracks(crackList());
       plants.update(dt, t, apiNow());
@@ -898,6 +909,8 @@ export function setupRealm3d(h: Realm3dHooks) {
       get portal(): RealmCell | null {
         return portal?.cell ?? null;
       },
+      /** WG8: stocked pond fish shadows drawn. */
+      pondFish: (): number => pondFish?.group.children.length ?? 0,
       kindAt: (x: number, y: number, z: number): string => (grid ? kindOf(grid, x, y, z) : 'air'),
       /** The screen point of a block face's middle (a hair in front of it, so the pick never lands on the edge). */
       screenOf: (x: number, y: number, z: number, n: readonly [number, number, number], up = 0.5) =>

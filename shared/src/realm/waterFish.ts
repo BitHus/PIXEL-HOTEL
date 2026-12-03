@@ -165,11 +165,13 @@ export interface WaterBodyView {
   tierName: string;
   /** A MADE body (no natural water in it): a catch there is "caught at home". */
   home: boolean;
+  /** WG8: the stocked fish kinds swimming in it (sorted ids; the 3D shadows and the bite table's front). */
+  stocked: string[];
 }
 
-export function waterBodyView(b: WaterBody): WaterBodyView {
+export function waterBodyView(b: WaterBody, stocked: readonly string[] = []): WaterBodyView {
   const tier = waterTierOf(factsOf(b));
-  return { surface: b.surface.map((c) => ({ ...c })), depth: b.depth, natural: b.natural, region: b.region, tier: tier?.id ?? null, tierName: tier?.name ?? 'Puddle', home: !b.natural };
+  return { surface: b.surface.map((c) => ({ ...c })), depth: b.depth, natural: b.natural, region: b.region, tier: tier?.id ?? null, tierName: tier?.name ?? 'Puddle', home: !b.natural, stocked: [...stocked] };
 }
 
 /** The rank multiplier a cast uses: the rod's, and Trophy hunter on the ranks above common (as fishing.ts newFishSession). */

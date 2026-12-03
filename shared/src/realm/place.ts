@@ -41,6 +41,12 @@ export type RealmProblem =
   | 'already_spliced'
   | 'ripe'
   // WG1 trees (trees.ts)
+  // WG8 pond stocking (pondStock.ts)
+  | 'not_fish' // not a stockable fish (a thing, a legendary, not a fish at all)
+  | 'wrong_water' // that rank does not bite in this pond (a rare fish needs a bigger pond)
+  | 'pond_full' // the pond holds as many kinds as its size allows
+  | 'already_stocked'
+  | 'not_stocked'
   | 'tree' // a tree stands on this block or fills this cell (chop it first)
   | 'no_tree' // no tree on this block
   | 'regrowing' // a stump: the wild tree grows back (leftMs)

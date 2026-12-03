@@ -10,6 +10,7 @@ import type { Face } from './target.ts';
 import type { RealmTreeView } from './trees.ts';
 import type { RealmBody } from './walk.ts';
 import type { FishSession } from '../fishing.ts';
+import type { PondStockView, StockedPond } from './pondStock.ts';
 import type { WaterBodyView } from './waterFish.ts';
 
 /** The realm as the client needs it: the saved realm (decode it for the grid), the avatar's accepted body, the clock. */
@@ -53,6 +54,9 @@ export type RealmWaterResult =
   | { kind: 'poured'; cell: RealmCell; bucket: number; changed: RealmChunkList; body: WaterBodyView }
   | { kind: 'walk'; path: RealmCell[] }
   | { kind: 'refused'; problem: RealmProblem };
+
+/** WG8: the answer to a release / take-back: `stocked` = the fish is in the pond now; `view` the pond afterwards. */
+export type RealmStockResult = { kind: 'ok'; fish: string; stocked: boolean; view: PondStockView | null } | { kind: 'refused'; problem: RealmProblem };
 
 /**
  * WG5: the answer to a cast at realm water. 'cast' = the session started (then fishStep / fishStop as at the lakeside; the bobber lands on
@@ -116,6 +120,14 @@ export interface RealmGameAPI {
   getRealmWater(cell: RealmCell): Promise<WaterBodyView | null>;
   /** WG5: casts at the water body at `cell` (fishing.ts session: then fishStep / fishStop). */
   realmFish(cell: RealmCell): Promise<RealmFishResult>;
+  /** WG8: the pond in cast reach of the avatar (its stock, what the bag could release, adrift fish); null = no fishable water in reach. */
+  getPondStock(): Promise<PondStockView | null>;
+  /** WG8: every pond with stocked fish (its surface columns and kinds): the 3D shadows. */
+  getStockedPonds(): Promise<StockedPond[]>;
+  /** WG8: releases one bag fish into the pond in cast reach (ledger 'stock'; refused: not_fish, wrong_water, pond_full, already_stocked, empty, too_small, no_water). */
+  realmStock(fish: string): Promise<RealmStockResult>;
+  /** WG8: takes one fish back out (of the pond in reach, or adrift fish of a drained one when `adrift`); it returns to the bag. */
+  realmUnstock(fish: string, adrift?: boolean): Promise<RealmStockResult>;
   /** Moves the realm's drops on by dtMs (pickups into the bag, life ends banked). */
   realmDropsStep(dtMs: number): Promise<RealmDropsView>;
 }
