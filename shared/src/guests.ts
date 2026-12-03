@@ -93,6 +93,7 @@ import { orderHouseBonus } from './houseBonus.ts';
 import { endNight, lastRound, nightInterval, noteNightServed, noteNightUnhappy, stepNight } from './tavernNight.ts';
 import { seatGems } from './seatComfort.ts';
 import { addRenown, orderRenownBonus, rankSeats, renownFor } from './renown.ts';
+import { errandRegulars } from './errands.ts';
 import { meetRegular, pickRegular, regularGems, regularLine, regularOf, regularVisits, regularWish, wishOffers } from './regulars.ts';
 import type { FurnitureItem, MaterialId, Point, Reaction, Rng } from './types.ts';
 import { isRiddleGuest, makeRiddle } from './riddle.ts';
@@ -393,7 +394,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
       s = arriveSpecials(s, w, group, picks, comfortOf, at);
       // G4 REGULARS: a lone table guest may be a regular (deterministic by the guest id, no rng; regulars.ts pickRegular).
       if (n === 1 && picks && group[0] && !group[0].visitor && (w.regulars ?? REGULARS_ENABLED)) {
-        const reg = pickRegular(group[0].id, menuOffers(s, here).map((o) => o.id), here.flatMap((o) => (o.regular ? [o.regular] : [])));
+        const reg = pickRegular(group[0].id, menuOffers(s, here).map((o) => o.id), here.flatMap((o) => (o.regular ? [o.regular] : [])), errandRegulars(s.player.seen, at));
         if (reg) {
           group[0] = { ...group[0], regular: reg.id, look: guestLook(reg.lookSeed) };
           s = meetRegular(s, reg.id, at).state;
