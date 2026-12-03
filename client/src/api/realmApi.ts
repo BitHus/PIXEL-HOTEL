@@ -15,7 +15,8 @@ import {
   findSpawn,
   fits,
   gainsSince,
-  hitRealmBlock,
+  sweepHitRealm,
+  sweepTierOf,
   hitRealmPlant,
   inRealmReach,
   inside,
@@ -168,7 +169,7 @@ export const realmApi = {
     return { kind: 'placed', cell: res.cell, changed: changedChunks(res.cell), gains };
   },
 
-  async realmHit(h: LocalGameAPI, cell: RealmCell, quick = false): Promise<RealmResult> {
+  async realmHit(h: LocalGameAPI, cell: RealmCell, quick = false, sweep = true): Promise<RealmResult> {
     if (!h.inRealm) return { kind: 'refused', problem: 'outside' };
     const now = h.now();
     const body = realmApi.body(h);
@@ -188,13 +189,18 @@ export const realmApi = {
     }
     const g = realmApi.grid(h);
     if (realmTreeAt(h.state.realm, g, cell, now, realmRegrowMs(h.state))) return realmApi.realmChop(h, cell); // WG1: a punch on a tree's host chops
-    const res = hitRealmBlock(h.state, g, cell, now, h.lastBlockHitAt, h.rng, body, { quick, ground: realmApi.ground(h) });
+    // GP3-5 TOOL SWEEPS: the forged pickaxe's tier (fewer hits; iron / steel also hit the line behind the cell).
+    const tier = sweepTierOf(h.state.player.gear);
+    const res = sweepHitRealm(h.state, g, cell, now, h.lastBlockHitAt, h.rng, body, { quick, ground: realmApi.ground(h), tier, sweep });
     if (!res.ok) return res.problem === 'reach' ? realmApi.walkCloser(h, cell) : { kind: 'refused', problem: res.problem };
     h.lastBlockHitAt = now;
     const gains = gainsSince(h.state, res.state);
     realmApi.commitRealm(h, res.state);
-    if (res.kind === 'cracked') return { kind: 'cracked', cell, hits: res.hits, hardness: res.hardness, changed: changedChunks(cell), gains };
-    return { kind: 'broken', cell, changed: changedChunks(cell), gains };
+    const changed = changedChunks(cell);
+    for (const c of res.swept ?? []) for (const k of changedChunks(c)) if (!changed.some((o) => o.cx === k.cx && o.cz === k.cz)) changed.push(k);
+    const swept = res.swept ? { swept: res.swept } : {};
+    if (res.kind === 'cracked') return { kind: 'cracked', cell, hits: res.hits, hardness: res.hardness, changed, gains, ...swept };
+    return { kind: 'broken', cell, changed, gains, ...swept };
   },
 
   async realmPlant(h: LocalGameAPI, host: RealmCell, seed: SeedId): Promise<RealmResult> {

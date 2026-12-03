@@ -28,8 +28,9 @@ export type RealmChunkList = { cx: number; cz: number }[];
  */
 export type RealmResult =
   | { kind: 'placed'; cell: RealmCell; changed: RealmChunkList; gains: GainList }
-  | { kind: 'cracked'; cell: RealmCell; hits: number; hardness: number; changed: RealmChunkList; gains: GainList }
-  | { kind: 'broken'; cell: RealmCell; changed: RealmChunkList; gains: GainList }
+  /** `swept` (GP3-5 TOOL SWEEPS): the extra cells behind `cell` the same swing hit (iron / steel pickaxe). */
+  | { kind: 'cracked'; cell: RealmCell; hits: number; hardness: number; changed: RealmChunkList; gains: GainList; swept?: RealmCell[] }
+  | { kind: 'broken'; cell: RealmCell; changed: RealmChunkList; gains: GainList; swept?: RealmCell[] }
   | { kind: 'planted'; cell: RealmCell; changed: RealmChunkList; gains: GainList }
   | { kind: 'spliced'; cell: RealmCell; changed: RealmChunkList; gains: GainList }
   | { kind: 'harvested'; cell: RealmCell; changed: RealmChunkList; gains: GainList; clothing?: string; recipe?: string }
@@ -89,8 +90,11 @@ export interface RealmGameAPI {
   realmWalk(to: RealmCell): Promise<{ path: RealmCell[]; reached: boolean } | null>;
   /** Puts one bag block on a face (the cell it looks into). A stairs block keeps `facing` (0..3). */
   realmPlace(face: Face, blockId: string, facing?: number): Promise<RealmResult>;
-  /** One punch at a block (QUICK BREAK with `quick`); a block carrying a plant punches the plant (harvest, or 'unripe'). */
-  realmHit(cell: RealmCell, quick?: boolean): Promise<RealmResult>;
+  /**
+   * One punch at a block (QUICK BREAK with `quick`); a block carrying a plant punches the plant (harvest, or 'unripe'). GP3-5: the forged
+   * pickaxe needs fewer hits and (iron / steel, `sweep` on = the default) also hits the line behind the cell (shared realm/sweepHit.ts).
+   */
+  realmHit(cell: RealmCell, quick?: boolean, sweep?: boolean): Promise<RealmResult>;
   /** Plants a bag seed on a host block, or splices it into the young plant already there. */
   realmPlant(host: RealmCell, seed: SeedId): Promise<RealmResult>;
   /**

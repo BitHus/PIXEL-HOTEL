@@ -21,6 +21,8 @@ import {
 } from './balance.ts';
 import { hoursToLevel } from './balanceXp.ts';
 import { realmStartYield } from './balanceRealm.ts';
+import { SWEEP_HIT_FACTOR, type SweepTier } from './config/sweep.ts';
+import { sweepLength } from './sweep.ts';
 import { CLAW_PRIZES } from './claw.ts';
 import { commissionDayCap } from './commissions.ts';
 import {
@@ -188,9 +190,18 @@ export function cryptRound2Share(stage: Stage): number {
 // ---------- Realm drops ----------
 
 /** Realm terrain gems (0 in B1) and the item value of digging the start land per hour of punching. */
-export function realmDigRate(seed = 1): { gemsPerHour: number; itemValuePerHour: number; minutes: number } {
-  const y = realmStartYield(seed);
-  return { gemsPerHour: (y.gems * 60) / y.minutes, itemValuePerHour: (y.itemValue * 60) / y.minutes, minutes: y.minutes };
+export function realmDigRate(seed = 1, tier: SweepTier = 'hand', sweepOn = true): { gemsPerHour: number; itemValuePerHour: number; itemsPerHour: number; minutes: number } {
+  const y = realmStartYield(seed, undefined, undefined, tier, sweepOn);
+  const items = Object.values(y.items).reduce((a, n) => a + n, 0);
+  return { gemsPerHour: (y.gems * 60) / y.minutes, itemValuePerHour: (y.itemValue * 60) / y.minutes, itemsPerHour: (items * 60) / y.minutes, minutes: y.minutes };
+}
+
+/**
+ * GP3-5 TOOL SWEEPS: the most a tier can speed up digging = the taps it saves (a line of sweepLength blocks per swing, toolHardness hits per
+ * block). The gate: items per hour with the tool <= the hand rate x this; items per block never change (no faucet).
+ */
+export function sweepTapSaving(tier: SweepTier): number {
+  return sweepLength(tier) / SWEEP_HIT_FACTOR[tier];
 }
 
 /** The harvest gems a FULL realm plant cap of the fastest crop could pay per hour if every plant were punched the moment it ripened (a ceiling, play-limited in fact). */

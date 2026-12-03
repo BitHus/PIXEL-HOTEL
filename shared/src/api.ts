@@ -326,8 +326,9 @@ export interface FishUpdate {
  */
 export type BlockResult =
   | { kind: 'placed'; room: Room; c: number; r: number; gains: GainList }
-  | { kind: 'cracked'; room: Room; c: number; r: number; hits: number; hardness: number; gains: GainList }
-  | { kind: 'broken'; room: Room; c: number; r: number; gains: GainList }
+  /** `swept` (GP3-5 TOOL SWEEPS): the extra cells behind (c, r) the same swing hit (iron / steel pickaxe). */
+  | { kind: 'cracked'; room: Room; c: number; r: number; hits: number; hardness: number; gains: GainList; swept?: { c: number; r: number }[] }
+  | { kind: 'broken'; room: Room; c: number; r: number; gains: GainList; swept?: { c: number; r: number }[] }
   /** A seed went into a soil cell (step BG6). */
   | { kind: 'planted'; room: Room; c: number; r: number; gains: GainList }
   /** A grown plant was punched and harvested: `gains` has what grew, the seed back and gems. */
@@ -407,8 +408,11 @@ export interface GameAPI extends RealmGameAPI {
   placeBlock(c: number, r: number, blockId: string, facing?: number): Promise<BlockResult>;
   /** STYLE 7: turns the stair on top of a cell one step clockwise (free). 'placed' with the room, or refused ('no_block', 'reach' = walk). */
   rotateBlock(c: number, r: number): Promise<BlockResult>;
-  /** One punch at the block in a cell (cooldown BLOCK_HIT_COOLDOWN_MS; the last hit breaks it). */
-  hitBlock(c: number, r: number): Promise<BlockResult>;
+  /**
+   * One punch at the block in a cell (cooldown BLOCK_HIT_COOLDOWN_MS; the last hit breaks it). GP3-5: the forged pickaxe needs fewer hits
+   * and (iron / steel, `sweep` on = the default) also hits the line of blocks behind the cell (shared sweepHit.ts).
+   */
+  hitBlock(c: number, r: number, sweep?: boolean): Promise<BlockResult>;
   /** Buys blocks from the Catalog into the bag. Null = not sold or not enough gold. */
   buyBlocks(blockId: string, qty: number): Promise<GainList | null>;
   /** Upgrades a room one level (the items keep their places). Null = max level or not enough gold. */

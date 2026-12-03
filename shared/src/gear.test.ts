@@ -71,8 +71,11 @@ describe('the forge (section 10c)', () => {
     s = forgePiece(s, 'leather_armor', 3)!;
     expect(s.player.gear).toEqual(['iron_sword', 'leather_armor']);
     expect(s.player.materials).toMatchObject({ copper_bar: 2, iron_bar: 5 });
+    expect(forgePiece(s, 'steel_pickaxe', 4)).toBeNull(); // GP3-5: steel needs the iron pickaxe first
+    s = { ...s, player: { ...s.player, gear: [...s.player.gear, 'iron_pickaxe'] } };
     s = forgePiece(s, 'steel_pickaxe', 4)!;
     expect(ownedPickaxe(s.player.gear)?.id).toBe('steel_pickaxe');
+    expect(s.player.gear).not.toContain('iron_pickaxe');
     expect(s.ledger.at(-1)).toMatchObject({ reason: 'forge', materials: { iron_bar: -5, copper_bar: -2 } });
     addsUp(s);
   });

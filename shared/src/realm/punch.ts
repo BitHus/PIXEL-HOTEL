@@ -21,6 +21,8 @@ import { realmKey, type RealmCrack, type RealmState } from './state.ts';
 import { feetCell } from './target.ts';
 import { realmTreeAt } from './trees.ts';
 import { holdsWater } from './water.ts';
+import type { SweepTier } from '../config/sweep.ts';
+import { toolHardness } from '../sweep.ts';
 import type { RealmBody } from './walk.ts';
 
 export interface RealmHitOpts {
@@ -28,6 +30,8 @@ export interface RealmHitOpts {
   quick?: boolean;
   /** REALM DROPS: the materials pop out on the ground (default true); false = straight into the bag. */
   ground?: boolean;
+  /** GP3-5: the forged pickaxe's tier (fewer hits: toolHardness); the line of a sweep is realm/sweepHit.ts. */
+  tier?: SweepTier;
 }
 
 export type RealmHitResult =
@@ -54,8 +58,9 @@ export function hitRealmBlock(state: GameState, g: RealmGrid, cell: RealmCell, a
   if (!breakable(g, cell.x, cell.y, cell.z)) return { ok: false, problem: 'no_block' };
   const kind = kindOf(g, cell.x, cell.y, cell.z);
   const blockId = realmBlockId(kind);
-  const hardness = realmHardness(kind, opts.quick === true);
-  if (!blockId || hardness === null) return { ok: false, problem: 'no_block' };
+  const base = realmHardness(kind, opts.quick === true);
+  if (!blockId || base === null) return { ok: false, problem: 'no_block' };
+  const hardness = toolHardness(base, opts.tier ?? 'hand');
   const key = realmKey(cell);
   if (state.realm.plants[key]) return { ok: false, problem: 'planted' };
   if (realmTreeAt(state.realm, g, cell, at)) return { ok: false, problem: 'tree' }; // WG1: a tree's host waits (chop it: chopRealmTree)

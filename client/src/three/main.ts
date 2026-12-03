@@ -168,6 +168,7 @@ async function start(): Promise<void> {
     // W4 NO BLOCKS IN ROOMS: one-world mode sets api.roomBlocks = false (below); the refusal toast's button walks out onto your land.
     roomBlocks: () => api.roomBlocks,
     openLand: () => void realmRef?.enter(),
+    sweep: () => rows.sweep(),
   });
   blocks.setRoom(room);
   // ROOM DROPS: ground items of the room (breaks, harvests, the Drop button), stepped through the GameAPI and drawn here.
@@ -237,6 +238,7 @@ async function start(): Promise<void> {
     releaseStick: () => input.stick.release(),
     moveMode: modes.moveMode,
     quickBreak: () => rows.quickBreak(),
+    sweep: () => rows.sweep(),
     oneWorld: worldMode === 'one',
     lake,
   });

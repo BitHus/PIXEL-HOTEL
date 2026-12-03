@@ -29,6 +29,7 @@ export * from './config/startBar.ts';
 export * from './config/riddle.ts';
 export * from './config/toys.ts';
 export * from './config/events.ts';
+export * from './config/sweep.ts';
 
 
 // ---------- The tavern (step 9t) ----------

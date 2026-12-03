@@ -14,7 +14,8 @@ import {
   isStairsId,
   topStair,
   stairFacingFrom,
-  hitBlock,
+  sweepHitBlock,
+  sweepTierOf,
   hitPlant,
   inReach,
   plantSeed,
@@ -69,20 +70,24 @@ export const blocksFarmApi = {
     return { kind: 'placed', room: h.roomById(room.id)!, c, r, gains: [] };
   },
 
-  async hitBlock(h: LocalGameAPI, c: number, r: number): Promise<BlockResult> {
+  async hitBlock(h: LocalGameAPI, c: number, r: number, sweep = true): Promise<BlockResult> {
     const room = h.room();
     const me = h.avatarNow();
     const now = h.now();
-    const res = hitBlock(h.state, room.id, c, r, now, h.lastBlockHitAt, h.rng, me, undefined, h.groundDrops(room.kind));
+    // GP3-5 TOOL SWEEPS: the forged pickaxe's tier (fewer hits; iron / steel also hit the line behind the cell).
+    const tier = sweepTierOf(h.state.player.gear);
+    const res = sweepHitBlock(h.state, room.id, c, r, now, h.lastBlockHitAt, h.rng, me, { tier, sweep, ground: h.groundDrops(room.kind), standing: h.standingPoints() });
     if (!res.ok) return res.problem === 'reach' ? h.walkCloser(me, c, r) : { kind: 'refused', problem: res.problem };
     h.lastBlockHitAt = now;
-    if (res.kind === 'cracked') {
+    const swept = res.swept ? { swept: res.swept } : {};
+    if (res.kind === 'cracked' && !res.swept) {
       h.commit(res.state);
       return { kind: 'cracked', room: h.roomById(room.id)!, c, r, hits: res.hits, hardness: res.hardness, gains: [] };
     }
     const gains = gainsSince(h.state, res.state);
     h.commitBlocks(res.state);
-    return { kind: 'broken', room: h.roomById(room.id)!, c, r, gains };
+    if (res.kind === 'cracked') return { kind: 'cracked', room: h.roomById(room.id)!, c, r, hits: res.hits, hardness: res.hardness, gains, ...swept };
+    return { kind: 'broken', room: h.roomById(room.id)!, c, r, gains, ...swept };
   },
 
   async buyBlocks(h: LocalGameAPI, blockId: string, qty: number): Promise<GainList | null> {

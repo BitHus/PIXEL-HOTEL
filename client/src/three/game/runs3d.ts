@@ -44,6 +44,8 @@ export interface Runs3dHooks {
   releaseStick(): void;
   moveMode(): MoveMode;
   quickBreak(): boolean;
+  /** GP3-5 Settings 'Sweep' (the realm's iron / steel pickaxe line). */
+  sweep(): boolean;
   /** ONE WORLD trial: the realm's door back to the tavern. */
   oneWorld: boolean;
   /** W6 POND: the lakeside module (rooms3d); the realm fishes its pond with it. */
@@ -87,6 +89,7 @@ export function setupRuns3d(h: Runs3dHooks) {
     stick: h.stick,
     moveMode: h.moveMode,
     quickBreak: h.quickBreak,
+    sweep: h.sweep,
     block: (kind, info) => audio3d.block(kind, info),
     sfx: (name) => audio3d.sfx(name),
     selected: () => h.blocks.selected,

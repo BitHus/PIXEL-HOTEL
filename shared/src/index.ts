@@ -151,6 +151,8 @@ export * from './roomScore.ts';
 export * from './roomThemes.ts';
 export * from './petWorld.ts';
 export * from './blockTap.ts';
+export * from './sweep.ts';
+export * from './sweepHit.ts';
 export * from './workRooms.ts';
 export * from './cellarRooms.ts';
 export * from './hudIdle.ts';

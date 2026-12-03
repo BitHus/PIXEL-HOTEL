@@ -21,6 +21,7 @@ import {
   nightGuestGems,
   oneOffSinks,
   realmDigRate,
+  sweepTapSaving,
   regularsWorstShare,
   SINK_HOURS_MIN,
   TREAT_RENOWN_GUESTS_MAX,
@@ -35,6 +36,7 @@ import { gemStacks } from './gemStacks.ts';
 import { GOLD_PIECES, goldPieceGems } from './goldFurni.ts';
 import { houseBonus, houseBonusCap } from './houseBonus.ts';
 import { regularGems } from './regulars.ts';
+import { realmStartYield } from './balanceRealm.ts';
 
 describe('EC3 gems-per-hour ceiling', () => {
   for (const stage of STAGES) {
@@ -126,6 +128,33 @@ describe('EC3 realm drops and the plant cap', () => {
   });
   it('no food crop is a gem loop: a harvest pays fewer gems than its net seed cost, so a bigger plant cap (realm 120) adds no free gems', () => {
     for (const r of harvestGemsPerSeedCost()) expect(r.ratio, r.crop).toBeLessThan(1);
+  });
+});
+
+describe('GP3-5 tool sweeps: no faucet, only fewer taps', () => {
+  const tiers = ['hand', 'copper', 'iron', 'steel'] as const;
+  it('items per block never change: digging out the start land gives the same items with every tool', () => {
+    const hand = realmStartYield(1);
+    for (const tier of tiers) {
+      const y = realmStartYield(1, undefined, undefined, tier);
+      expect(y.cells).toBe(hand.cells);
+      expect(y.items).toEqual(hand.items);
+      expect(y.gems).toBe(0);
+    }
+  });
+  it('items per hour exceed the hand rate by at most the tap saving (line / hit factor); Sweep off = the line of one', () => {
+    const hand = realmDigRate(1);
+    for (const tier of tiers) {
+      const r = realmDigRate(1, tier);
+      expect(r.gemsPerHour).toBe(0);
+      expect(r.itemsPerHour / hand.itemsPerHour, tier).toBeLessThanOrEqual(sweepTapSaving(tier) + 1e-9);
+      expect(r.itemValuePerHour / hand.itemValuePerHour, tier).toBeLessThanOrEqual(sweepTapSaving(tier) + 1e-9);
+      const off = realmDigRate(1, tier, false);
+      expect(off.itemsPerHour / hand.itemsPerHour, tier).toBeLessThanOrEqual(sweepTapSaving(tier) / (tier === 'iron' ? 2 : tier === 'steel' ? 3 : 1) + 1e-9);
+    }
+    expect(realmDigRate(1, 'hand').itemsPerHour).toBeCloseTo(hand.itemsPerHour, 9);
+    // the best tool still needs real time to dig out the start land (no instant land)
+    expect(realmDigRate(1, 'steel').minutes).toBeGreaterThan(5);
   });
 });
 
