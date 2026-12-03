@@ -9,6 +9,7 @@ import { browserStorage } from '../../api/saveStorage.ts';
 import { reelTickPitch, reelTickStep } from '../../lakeside/lakeFeel.ts';
 import { Sound } from '../../audio/sound.ts';
 import { findEffectsOn, setFindEffects, setFindSound } from '../../ui/findMoment.ts';
+import { chainHit, chainPitch, newChain } from './chainPitch.ts';
 import { blockMaterial, blockVoice, HOLD_GAP_MS, variation, type BlockMaterial, type BlockSound } from './blockVoice.ts';
 import { blockSfx,fishSfx, musicFor3d, SFX3D, STEP_EVERY_S, tavernSfx, type Sfx3d } from './audioMap3d.ts';
 import { ambienceGain, scaleParts } from '../../audio/ambienceMix.ts';
@@ -253,13 +254,16 @@ class Audio3d {
   }
 
   private blockAt = -1e9;
+  private chain = newChain();
   /** B5: one block sound in the voice of its material: pitch rises with progress, +-5% variation, quiet when repeating fast (holding). */
   private blockVoice(m: BlockMaterial, kind: BlockSound, progress: number): void {
     const now = performance.now();
     const gap = now - this.blockAt;
     if (gap < 70) return; // never a machine-gun
     this.blockAt = now;
-    this.sound?.playParts(blockVoice(m, kind, progress, variation(Math.random), gap < HOLD_GAP_MS && kind !== 'break'));
+    const v = variation(Math.random);
+    if (kind === 'break') { this.chain = chainHit(this.chain, now); v.pitch *= chainPitch(this.chain.step); } // GP3-6
+    this.sound?.playParts(blockVoice(m, kind, progress, v, gap < HOLD_GAP_MS && kind !== 'break'));
   }
 
   /** FIND MOMENT chime (ui/findMoment.ts): rare = a soft ping, ultra rare = a brighter two-note ping, legendary = a rising run. */

@@ -1,3 +1,5 @@
+2026-12-03 [coder GP3-6 CHAIN PITCH] block breaks within 2.5 s of each other raise the break sound a whole tone per step (max 5), a pause resets; pure three/audio/chainPitch.ts + tests, hooked in audio3d blockVoice. Sound only, no reward, no counter. The small ring on the pop and pours/harvests not wired yet.
+
 2026-12-03 [coder GP3-4 SPLICE CLUE] a new splice mix now says its category ("This grows a drink.") once one of its two seeds is already in a found pair and the pair is no special recipe; never the seed, costs nothing, no save bump (shared/src/splice.ts clue, spliceAsk.ts clueText, dialog class splice-clue). 'Could try' glow in the bag not built.
 
 2026-12-03 [worker CS3] CASTLE SQUARE CS3 THE OTHER STOCK STALLS (flag still off, ?square=1): cooper, mason, weaver, smith (Open the forge + potion shelf) and Parcel Counter (pack cards with odds) open; fixed 'Always here' rows + ONE weekly row + 'Also here'; soft day cap 20 per piece/pack (OWNER OPEN); every catalog thing in exactly one stall (test). NOTES CASTLE SQUARE CS3.
