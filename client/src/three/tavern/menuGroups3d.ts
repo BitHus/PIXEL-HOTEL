@@ -3,7 +3,7 @@
 // chalkboard into a fold "Cravings"; the order is variety line, renown row, Tavern fun, Cravings, the list. Folds start closed, so on a phone
 // the menu list is on screen at once. Idempotent: the decorators call it after every redraw; nothing moves when it already stands right.
 /** Feature rows that belong to the "Tavern fun" fold. A new row class (barrel bowling, claw) joins by adding it here. */
-const FUN_ROWS = ['.night-bell', '.mug-row', '.bowl-row', '.bowling-row', '.claw-row', '.fun-row'];
+const FUN_ROWS = ['.bests-card', '.night-bell', '.mug-row', '.bowl-row', '.bowling-row', '.claw-row', '.fun-row'];
 
 function fold(panel: HTMLElement, cls: string, title: string): HTMLDetailsElement {
   let d = panel.querySelector<HTMLDetailsElement>(`details.${cls}`);
