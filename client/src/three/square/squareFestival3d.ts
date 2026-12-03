@@ -3,7 +3,7 @@
 // COST: the garlands, bulbs, the dressed pine, the snow caps and the festival board are kit meshes added to the square's static TEMPLATE
 // (squareWorld3d.ts), so they bake into its one solid + one glow mesh: 0 extra draw calls. The festival board's words are one more row of
 // the stalls' sign atlas (stalls3d.ts): 0 extra calls. Falling snow is the realm's Points object (realm/snowfall3d.ts): +1 call, only
-// with Effects Full and motion not reduced. About 2.5k triangles while a festival is on.
+// with Effects Full and motion not reduced. About 2k baked triangles while a festival is on (squareTris.test.ts keeps the whole square under budget).
 // The square world is built by world.ts from the room alone, so square3d.ts sets the festival here BEFORE the room is shown.
 import * as THREE from 'three';
 import { festivalSwags, STALLS, STALL_W, type PaletteName, type SquareFestival } from '@pixel-hotel/shared';
@@ -23,13 +23,13 @@ export function squareFestival(): SquareFestival | null {
 
 /** One pine swag with bulbs: pine pieces along a sagging curve, a bulb under every second piece (glow, baked into the glow mesh). */
 function swag(t: THREE.Object3D, f: SquareFestival, x0: number, x1: number, z: number, y: number, sag: number, seed: number): void {
-  const step = 0.34;
+  const step = 0.5;
   const n = Math.max(2, Math.ceil((x1 - x0) / step));
   for (let i = 0; i <= n; i++) {
     const u = i / n;
     const x = x0 + (x1 - x0) * u;
     const yy = y - Math.sin(u * Math.PI) * sag;
-    box(t, step + 0.04, 0.13, 0.13, i % 2 ? f.garland[0] : f.garland[1], x, yy - 0.065, z, 0);
+    box(t, step + 0.04, 0.14, 0.14, i % 2 ? f.garland[0] : f.garland[1], x, yy - 0.065, z, 0);
     if (i % 2 === 0) {
       const bulb = f.bulbs[(i / 2 + seed) % f.bulbs.length] as PaletteName;
       box(t, 0.08, 0.1, 0.08, mat(bulb, 1.6), x, yy - 0.18, z + 0.03, 0);

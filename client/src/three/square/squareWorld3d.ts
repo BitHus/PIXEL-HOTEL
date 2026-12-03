@@ -376,8 +376,8 @@ export function buildSquareWorld(room: Room): World {
   const radius = islandAround(group, w, h, -0.01, 6);
   // Trees only beside and behind (never south: the camera looks from there and a crown would hide the arch).
   const outside = ringSpots(w, h, radius, 60, 77, (x, z) => z > 2 && !(Math.abs(x - midX) < 2 && z > h));
-  group.add(forest(outside.filter((s) => s.k > 0.62 && s.z < h - 1).map((s) => ({ x: s.x, z: s.z, s: 0.75 + s.k * 0.5 })), 9));
-  group.add(tuftMesh(outside.filter((s) => s.k <= 0.62)));
+  group.add(forest(outside.filter((s) => s.k > 0.7 && s.z < h - 1).map((s) => ({ x: s.x, z: s.z, s: 0.75 + s.k * 0.5 })), 9));
+  group.add(tuftMesh(outside.filter((s) => s.k <= 0.7)));
   // A dirt road out of the arch.
   const road = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.02, radius - h / 2), mat('tan'));
   road.position.set(midX, 0.0, h + (radius - h / 2) / 2);

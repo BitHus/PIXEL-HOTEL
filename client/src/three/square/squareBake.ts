@@ -19,9 +19,52 @@ function colourOf(m: THREE.Material | undefined): { c: THREE.Color; glow: boolea
   return { c: tmp.copy(col ?? new THREE.Color(1, 1, 1)), glow: false };
 }
 
+/** F7b triangle budget: a soft-edged RoundedBoxGeometry (108 to 300 triangles) bakes as a plain box (12): the bevel is under 0.05 cell and
+ *  the baked square has no texture to show it. */
+function lowPoly(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  if (g.type === 'RoundedBoxGeometry') {
+    if (!g.boundingBox) g.computeBoundingBox();
+    const b = g.boundingBox!;
+    const size = b.getSize(new THREE.Vector3());
+    const c = b.getCenter(new THREE.Vector3());
+    return new THREE.BoxGeometry(size.x, size.y, size.z).translate(c.x, c.y, c.z);
+  }
+  // Small round props (pigeons, fruit, berries, pebbles, small barrels) read the same with fewer facets: an 8-face gem for a 20-face ball, 6 sides for a thin cylinder.
+  if (g.type === 'IcosahedronGeometry') {
+    const p = (g as unknown as { parameters: unknown }).parameters as { radius: number; detail: number };
+    if (p.detail === 0 && p.radius < 0.12) return new THREE.OctahedronGeometry(p.radius, 0);
+  }
+  if (g.type === 'CylinderGeometry') {
+    const p = (g as unknown as { parameters: unknown }).parameters as { radiusTop: number; radiusBottom: number; height: number; radialSegments: number };
+    if (Math.max(p.radiusTop, p.radiusBottom) < 0.3 && p.radialSegments > 6) return new THREE.CylinderGeometry(p.radiusTop, p.radiusBottom, p.height, 6);
+  }
+  return g;
+}
+
+/** F7b: triangles that face down and lie on the ground (y 0) are never seen (the floor is above them): dropped from the baked geometry. */
+function dropGroundFaces(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const pos = g.getAttribute('position');
+  const nor = g.getAttribute('normal');
+  const keep: number[] = [];
+  for (let i = 0; i + 2 < pos.count; i += 3) {
+    const onGround = pos.getY(i) < 0.01 && pos.getY(i + 1) < 0.01 && pos.getY(i + 2) < 0.01;
+    if (!(onGround && nor.getY(i) < -0.9)) keep.push(i, i + 1, i + 2);
+  }
+  if (keep.length === pos.count) return g;
+  const out = new THREE.BufferGeometry();
+  for (const name of Object.keys(g.attributes)) {
+    const a = g.getAttribute(name);
+    const arr = new Float32Array(keep.length * a.itemSize);
+    keep.forEach((v, k) => { for (let c = 0; c < a.itemSize; c++) arr[k * a.itemSize + c] = a.array[v * a.itemSize + c]!; });
+    out.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize));
+  }
+  g.dispose();
+  return out;
+}
+
 /** One part: the mesh geometry in `root` space, non-indexed, with position, normal and colour only. */
 function part(mesh: THREE.Mesh, toRoot: THREE.Matrix4, group: { start: number; count: number; materialIndex?: number } | null): { geo: THREE.BufferGeometry; glow: boolean } | null {
-  const src = mesh.geometry as THREE.BufferGeometry;
+  const src = lowPoly(mesh.geometry as THREE.BufferGeometry);
   let geo = src.index ? src.toNonIndexed() : src.clone();
   if (group) {
     const pos = geo.getAttribute('position');
@@ -37,6 +80,7 @@ function part(mesh: THREE.Mesh, toRoot: THREE.Matrix4, group: { start: number; c
   for (const name of Object.keys(geo.attributes)) if (name !== 'position' && name !== 'normal') geo.deleteAttribute(name);
   if (!geo.getAttribute('normal')) geo.computeVertexNormals();
   geo.applyMatrix4(toRoot);
+  geo = dropGroundFaces(geo);
   const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
   const { c, glow } = colourOf(mats[group?.materialIndex ?? 0]);
   const n = geo.getAttribute('position').count;
