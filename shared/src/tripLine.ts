@@ -102,7 +102,7 @@ export function tripCandidates(p: TripPlayer, place: TripPlace): TripGoal[] {
   }
   return RECIPES.filter((r) => (r.station ?? 'crafting') === 'crafting')
     .filter((r) => Object.keys(r.inputs).every((id) => CRYPT_LOOT.has(id)))
-    .filter((r) => r.makesKind === 'furniture' || !p.unlockedStyles.includes(styleKey(r.makesKind, r.makes)))
+    .filter((r) => r.makesKind === 'furniture' || r.makesKind === 'material' || !p.unlockedStyles.includes(styleKey(r.makesKind, r.makes)))
     .map((r): TripGoal => {
       const name = r.makesKind === 'furniture' ? getFurnitureType(r.makes).name : r.makes.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
       return { kind: 'craft', id: r.id, name, needs: r.inputs, unit: unitOf(r.inputs, false) };

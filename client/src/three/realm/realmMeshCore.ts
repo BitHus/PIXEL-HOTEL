@@ -40,6 +40,9 @@ export interface LookTable {
   stair: Int8Array;
   col: Float64Array;
   sideTile: Uint8Array;
+  /** SH4: 1 = a see-through glass kind (clear and stained glass): meshed into its own list, never hides or shades what is behind it.
+   *  Optional so an older table (golden tests) still meshes as before. */
+  glass?: Uint8Array;
   /** The stair step boxes in cell space (stairGeo.ts stairSteps(1, 1)): cx, cy, cz, sx, sy, sz per box. */
   steps: Float64Array;
 }
@@ -64,6 +67,8 @@ export interface PackedMesh {
 export interface PackedChunk {
   solid: PackedMesh | null;
   lava: PackedMesh | null;
+  /** SH4: the see-through glass blocks (one transparent material in realmChunks.ts). */
+  glass: PackedMesh | null;
 }
 
 export const SLAB_W = CHUNK_W + 2;
@@ -120,16 +125,19 @@ function stairQuads(m: MeshArrays, x: number, y: number, z: number, facing: numb
   }
 }
 
-/** The faces of the slab's chunk in world coordinates: `solid` = every block (stairs too), `lava` = the lava. */
-export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava: MeshArrays } {
-  const out = { solid: empty(), lava: empty() };
+/** The faces of the slab's chunk in world coordinates: `solid` = every block (stairs too), `lava` = the lava, `glass` = the see-through
+ * glass blocks (SH4: a glass face is skipped against an opaque block or the SAME glass kind, so a wall of one colour is one clear pane;
+ * glass never hides nor shades (AO) the faces behind it). */
+export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava: MeshArrays; glass: MeshArrays } {
+  const out = { solid: empty(), lava: empty(), glass: empty() };
+  const see = t.glass;
   const x0 = s.cx * CHUNK_W;
   const z0 = s.cz * CHUNK_W;
   const cells = s.cells;
   const h = s.h;
   /** The grid's getCell over the slab: bedrock below y 0, air above (the border holds the window's air already). */
   const get = (x: number, y: number, z: number): number => (y < 0 ? BEDROCK : y >= h ? AIR : cells[(y * SLAB_W + (z - z0 + 1)) * SLAB_W + (x - x0 + 1)]!);
-  const opaque = (idx: number): boolean => t.solid[idx] === 1 && t.stair[idx]! < 0;
+  const opaque = (idx: number): boolean => t.solid[idx] === 1 && t.stair[idx]! < 0 && (see === undefined || see[idx] !== 1);
   const occ = (x: number, y: number, z: number): number => (opaque(get(x, y, z)) ? 1 : 0);
   for (let y = 0; y < h; y++)
     for (let z = z0; z < z0 + CHUNK_W; z++)
@@ -138,7 +146,8 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
         // W6: pond water is drawn by pondWater3d.ts (one surface); the faces round it are made like faces to air.
         if (id === AIR || id === WATER) continue;
         const isLava = id === LAVA;
-        const m = isLava ? out.lava : out.solid;
+        const isGlass = see !== undefined && see[id] === 1;
+        const m = isLava ? out.lava : isGlass ? out.glass : out.solid;
         const ci = id * 6;
         // Height reads (heightReads.ts): each level a little lighter, a small tone jitter per block.
         const j = toneJitter(x, y, z) * levelTone(y);
@@ -151,7 +160,7 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
         const lavaTop = isLava && get(x, y + 1, z) !== LAVA ? LAVA_TOP : 1;
         for (const f of FACES) {
           const nb = get(x + f.n[0], y + f.n[1], z + f.n[2]);
-          if (isLava ? nb !== AIR : opaque(nb)) continue;
+          if (isLava ? nb !== AIR : opaque(nb) || (isGlass && nb === id)) continue;
           const ax = f.n[0] !== 0 ? 0 : f.n[1] !== 0 ? 1 : 2;
           const t1 = ax === 0 ? 2 : 0;
           const t2 = ax === 1 ? 2 : 1;
@@ -173,7 +182,8 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
             k[t2] = k[t2]! + (c[t2]! * 2 - 1);
             const a1 = occ(s1[0]!, s1[1]!, s1[2]!);
             const a2 = occ(s2[0]!, s2[1]!, s2[2]!);
-            const n = isLava ? 0 : a1 && a2 ? 3 : a1 + a2 + occ(k[0]!, k[1]!, k[2]!);
+            // SH4: glass takes no occlusion and no lip (a clear, even tint).
+            const n = isLava || isGlass ? 0 : a1 && a2 ? 3 : a1 + a2 + occ(k[0]!, k[1]!, k[2]!);
             ao.push(n);
             const co = f.n[1] === 1 ? ci : ci + 3;
             const r0 = tile ? 1 : t.col[co]!;
@@ -181,7 +191,7 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
             const r2 = tile ? 1 : t.col[co + 2]!;
             // Dark lip on every drop edge: the top of an exposed side face, and the rim of a top face that has air beside it.
             let lip = 1;
-            if (!isLava) {
+            if (!isLava && !isGlass) {
               if (f.n[1] === 0 && c[1] === 1 && !capped) lip = DROP_LIP.side;
               else if (f.n[1] === 1 && (t.solid[get(x + (c[0] * 2 - 1), y, z)] !== 1 || t.solid[get(x, y, z + (c[2] * 2 - 1))] !== 1)) lip = DROP_LIP.top;
             }
@@ -226,13 +236,13 @@ export function buildPacked(s: ChunkSlab, t: LookTable): PackedChunk {
   const m = meshSlab(s, t);
   const ox = s.cx * CHUNK_W;
   const oz = s.cz * CHUNK_W;
-  return { solid: packMesh(m.solid, ox, oz, 1, true), lava: packMesh(m.lava, ox, oz, 0.5, false) };
+  return { solid: packMesh(m.solid, ox, oz, 1, true), lava: packMesh(m.lava, ox, oz, 0.5, false), glass: packMesh(m.glass, ox, oz, 1, true) };
 }
 
 /** The buffers of a packed chunk (to transfer them out of the worker). */
 export function packedBuffers(p: PackedChunk): ArrayBuffer[] {
   const out: ArrayBuffer[] = [];
-  for (const m of [p.solid, p.lava]) if (m) for (const a of [m.pos, m.nrm, m.col, m.uv, m.idx]) if (a) out.push(a.buffer as ArrayBuffer);
+  for (const m of [p.solid, p.lava, p.glass]) if (m) for (const a of [m.pos, m.nrm, m.col, m.uv, m.idx]) if (a) out.push(a.buffer as ArrayBuffer);
   return out;
 }
 

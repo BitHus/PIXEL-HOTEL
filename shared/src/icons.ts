@@ -21,6 +21,8 @@ export const ICON_SHAPES = [
   'register', 'taps', 'sink', 'hatch', 'pantry',
   // C3 toy blocks (a block with its emblem)
   'song_block', 'spring_block', 'bell_block', 'lantern_block',
+  // SH1 + SH4: the dye bottle (ONE shape, recoloured per dye) and a stained glass block (leaded panes)
+  'dye', 'glass_pane',
 ] as const;
 
 export type IconShape = (typeof ICON_SHAPES)[number];

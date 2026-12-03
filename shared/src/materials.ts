@@ -116,8 +116,8 @@ export const MATERIAL_TYPES: MaterialType[] = [
   ...base,
   // The blocks (step BG5): placed in a cell, punched out again.
   ...BLOCK_TYPES.map((b): MaterialType => ({ id: b.id, name: b.name, baseValue: b.baseValue, color: 0, icon: b.icon, rank: b.rank, group: 'block' })),
-  // Every block has a seed (step BG6): the same two colours on the seed shape, a little cheaper than the block.
-  ...BLOCK_TYPES.map((b): MaterialType => ({
+  // Every block has a seed (step BG6): the same two colours on the seed shape, a little cheaper than the block. SH4: a crafted block (seedId null) has none.
+  ...BLOCK_TYPES.filter((b) => b.seedId !== null).map((b): MaterialType => ({
     id: `${b.id}_seed` as SeedId,
     name: `${b.name.replace(/ block$/, '')} seed`,
     baseValue: Math.max(1, Math.round(b.baseValue / 2)),

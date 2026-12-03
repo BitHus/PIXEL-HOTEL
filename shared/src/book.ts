@@ -86,12 +86,14 @@ export function sourceOf(id: string): string {
   if (material?.group === 'food') parts.push('Cooked');
   if (material?.group === 'drink') parts.push(/_(aged|vintage|reserve)$/.test(id) ? 'Ripened in a cask' : 'Brewed');
   if (material?.group === 'block') {
-    if (BLOCK_TYPES.find((b) => b.id === id)?.inCatalog) parts.push('Catalog');
-    parts.push('Punching blocks');
+    const bt = BLOCK_TYPES.find((b) => b.id === id);
+    if (bt?.inCatalog) parts.push('Catalog');
+    if (!bt?.crafted) parts.push('Punching blocks');
   }
   const furniture = FURNITURE_TYPES.find((f) => f.id === id);
   if (furniture?.inCatalog) parts.push('Catalog');
   if (RECIPES.some((r) => r.makesKind === 'furniture' && r.makes === id)) parts.push('Crafted');
+  if (RECIPES.some((r) => r.station === 'dye' && r.makes === id)) parts.push('Workshop dye tub'); // SH1 + SH4
   if (START_FURNITURE.includes(id)) parts.push('Your tavern');
   if (RENOWN_RANKS.some((k) => k.gift === id)) parts.push('Tavern renown');
   if (isClawPrize(id)) parts.push('Tavern claw');

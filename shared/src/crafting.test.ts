@@ -1,6 +1,7 @@
 import { getMaterialType } from './materials.ts';
 import { describe, expect, it } from 'vitest';
-import { canCraft, craft, getRecipe, RECIPES, recipesAt } from './crafting.ts';
+import { canCraft, craft, getRecipe, RECIPES, recipeQty, recipesAt } from './crafting.ts';
+import { maxCrafts } from './makeMax.ts';
 import { BLOCK_TYPES } from './blockTypes.ts';
 import { FURNITURE_TYPES } from './furniture.ts';
 import { isMaterialId } from './materials.ts';
@@ -27,7 +28,7 @@ describe('recipes (section 10)', () => {
     expect(getRecipe('bone_wall')).toMatchObject({ makesKind: 'wall', inputs: { bone: 10, cloth: 4 } });
     for (const r of recipesAt('crafting')) {
       if (r.makesKind === 'furniture') expect(getFurnitureType(r.makes).inCatalog).toBe(false);
-      else expect(findStyle(r.makesKind, r.makes)?.inCatalog).toBe(false);
+      else if (r.makesKind !== 'material') expect(findStyle(r.makesKind, r.makes)?.inCatalog).toBe(false);
     }
   });
 
@@ -129,5 +130,50 @@ describe('carpentry (step M-A, MA-1)', () => {
       expect(next, r.id).not.toBeNull();
       expect(next!.player.materials, r.id).toEqual({});
     }
+  });
+});
+
+describe('SH1 + SH4: the Dye tub (dyes and stained glass)', () => {
+  const COLOURS = ['red', 'orange', 'yellow', 'green', 'blue', 'purple', 'white', 'black'];
+  it('eight dyes from crops (coal for black) and eight stained glass recipes of 4 clear glass + 1 dye -> 4', () => {
+    const dye = recipesAt('dye');
+    expect(dye.filter((r) => r.makes.endsWith('_dye')).map((r) => r.makes)).toEqual(COLOURS.map((c) => `${c}_dye`));
+    expect(dye.filter((r) => r.makes.endsWith('_glass')).map((r) => r.makes)).toEqual(COLOURS.map((c) => `${c}_glass`));
+    for (const r of dye) {
+      expect(r.makesKind).toBe('material');
+      expect(isMaterialId(r.makes), r.id).toBe(true);
+      for (const id of Object.keys(r.inputs)) expect(isMaterialId(id), id).toBe(true);
+      if (r.makes.endsWith('_dye')) {
+        expect(getMaterialType(r.makes as MaterialId).icon.shape).toBe('dye');
+        for (const id of Object.keys(r.inputs)) expect(['crop', 'material']).toContain(getMaterialType(id as MaterialId).group);
+      } else {
+        expect(r.inputs).toEqual({ glass: 4, [r.makes.replace('_glass', '_dye')]: 1 });
+        expect(recipeQty(r)).toBe(4);
+        expect(getMaterialType(r.makes as MaterialId).group).toBe('block');
+      }
+    }
+    // One dye shape, recoloured: every dye a different main colour.
+    expect(new Set(COLOURS.map((c) => getMaterialType(`${c}_dye` as MaterialId).icon.colors[0])).size).toBe(8);
+  });
+
+  it('a dye is made through the ledger: 2 beets in, 1 red dye out, in ONE craft entry', () => {
+    const next = craft(getRecipe('red_dye'), withMaterials({ beet: 3 }), 10)!;
+    expect(next.player.materials.beet).toBe(1);
+    expect(next.player.materials.red_dye).toBe(1);
+    expect(next.ledger.at(-1)).toMatchObject({ reason: 'craft', materials: { beet: -2, red_dye: 1 } });
+  });
+
+  it('stained glass: 4 glass + 1 dye -> 4 blocks; refused without the dye', () => {
+    expect(craft(getRecipe('blue_glass'), withMaterials({ glass: 4 }), 1)).toBeNull();
+    const next = craft(getRecipe('blue_glass'), withMaterials({ glass: 5, blue_dye: 1 }), 1)!;
+    expect(next.player.materials.glass).toBe(1);
+    expect(next.player.materials.blue_dye ?? 0).toBe(0);
+    expect(next.player.materials.blue_glass).toBe(4);
+    expect(next.ledger.at(-1)).toMatchObject({ reason: 'craft', materials: { glass: -4, blue_dye: -1, blue_glass: 4 } });
+  });
+
+  it('item recipes are made again and again (Max is not capped at 1 like a style)', () => {
+    expect(maxCrafts(getRecipe('green_dye'), { leek: 9 })).toBe(4);
+    expect(canCraft(getRecipe('green_dye'), withMaterials({ leek: 2 }))).toBe(true);
   });
 });

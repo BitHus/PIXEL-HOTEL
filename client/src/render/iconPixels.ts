@@ -468,10 +468,23 @@ const DRAW: Record<IconShape, Draw> = {
     p.rect(15, 9, 2, 15, a); p.rect(8, 16, 16, 2, a);
     p.rect(4, 4, 24, 3, dk(a)); p.rect(4, 26, 24, 2, dk(a)); p.rect(14, 2, 4, 2, dk(a)); p.rect(15, 2, 2, 1, c);
   },
+  dye: (p, a, b) => {
+    // SH1: one round dye flask, recoloured per dye: a cork, a short glass neck, a belly full of colour a with a lighter surface b and a shine.
+    p.rect(14, 2, 4, 4, WOOD); p.rect(14, 2, 4, 1, lt(WOOD));
+    p.rect(12, 6, 8, 2, CREAM); p.rect(13, 8, 6, 5, CREAM);
+    p.oval(16, 20, 10, 9, a); p.oval(16, 14.5, 7, 2.2, b); p.oval(16, 25, 7, 2.5, dk(a));
+    p.rect(9, 16, 2, 6, WHITE); p.rect(11, 14, 2, 2, WHITE); p.rect(22, 24, 2, 2, lt(a));
+  },
+  glass_pane: (p, a, b, c) => {
+    // SH4: a stained glass block: a lead frame (c) with a cross, four panes in two tints (a, b), a shine on the top-left pane.
+    p.rect(4, 4, 24, 24, c);
+    p.rect(6, 6, 9, 9, a); p.rect(17, 6, 9, 9, b); p.rect(6, 17, 9, 9, b); p.rect(17, 17, 9, 9, a);
+    p.rect(7, 7, 2, 5, WHITE); p.rect(9, 7, 3, 2, WHITE); p.rect(18, 18, 2, 3, lt(a)); p.rect(23, 7, 2, 2, lt(b));
+  },
 };
 
 /** Shapes with a shiny surface: they get a small glint near the top-left. */
-const GLOSSY = new Set<IconShape>(['gem', 'potion', 'orb', 'ring', 'jar', 'bottle', 'mug', 'bar', 'ore', 'helmet', 'armor', 'sword', 'crown', 'heart', 'key', 'tank', 'lamp', 'pumpkin', 'plate', 'bowl', 'register', 'bell_block']);
+const GLOSSY = new Set<IconShape>(['gem', 'dye', 'glass_pane', 'potion', 'orb', 'ring', 'jar', 'bottle', 'mug', 'bar', 'ore', 'helmet', 'armor', 'sword', 'crown', 'heart', 'key', 'tank', 'lamp', 'pumpkin', 'plate', 'bowl', 'register', 'bell_block']);
 
 /** The outline on the light side: a very dark version of the colour it borders (a warm, coloured outline). */
 function mixDark(c: string): string {

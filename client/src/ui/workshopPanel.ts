@@ -7,6 +7,7 @@
 //   bar), the gear upgrade tree on the right: Sword, Armor, Pickaxe, Axe and Fishing rod (steps 9c and 9f), each tier in a row, the
 //   current tier highlighted, the next one with its bars and a Forge button. On a phone the two
 //   parts stack.
+// - Dye tub (SH1 + SH4, 3 Dec): crops (and coal) -> one of eight dyes; 4 clear glass + 1 dye -> 4 stained glass blocks. Items go into the bag.
 
 import { rankName } from './rank.ts';
 import {
@@ -30,6 +31,9 @@ import {
   type Recipe,
   RANK_NAMES,
   maxCrafts,
+  makesItem,
+  makesStyle,
+  recipeQty,
   maxSmelts,
 } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
@@ -39,7 +43,7 @@ import { pixelIcon, type IconName } from './pixelIcons.ts';
 import { stylePreviewUrl } from '../render/styleArt.ts';
 import { moneyWords } from './moneyWord.ts';
 
-export type WorkshopTab = 'crafting' | 'carpentry' | 'blacksmith' | 'forge';
+export type WorkshopTab = 'crafting' | 'carpentry' | 'dye' | 'blacksmith' | 'forge';
 
 export interface WorkshopHooks {
   /** qty (GP3-2 Max): how many copies in one tap; absent = 1. */
@@ -67,6 +71,13 @@ const START_PIECE: Record<GearSlot, [string, string]> = {
   bucket: ['No bucket', 'Water stays where it is.'],
 };
 
+/** SH1: the sub line of an item recipe (a dye, or stained glass with how many one craft makes). */
+function itemSub(r: Recipe): string {
+  const n = recipeQty(r);
+  const block = getMaterialType(r.makes as MaterialId).group === 'block';
+  return block ? `See-through block, ${n} per craft` : n > 1 ? `Dye, ${n} per craft` : 'Dye for stained glass';
+}
+
 /** The sub line of a furniture recipe: what it is good for, in a few words. */
 export function furnitureSub(typeId: string): string {
   const t = getFurnitureType(typeId);
@@ -81,7 +92,8 @@ export function furnitureSub(typeId: string): string {
 
 export function recipeName(r: Recipe): string {
   if (r.makesKind === 'furniture') return getFurnitureType(r.makes).name;
-  return findStyle(r.makesKind, r.makes)?.name ?? r.makes;
+  if (makesItem(r)) return getMaterialType(r.makes as MaterialId).name;
+  return makesStyle(r) ? (findStyle(r.makesKind, r.makes)?.name ?? r.makes) : r.makes;
 }
 
 export function gearEffect(g: GearType): string {
@@ -117,6 +129,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     [
       ['crafting', 'hammer', 'Crafting'],
       ['carpentry', 'chair', 'Carpentry'],
+      ['dye', 'pot', 'Dye tub'],
       ['blacksmith', 'potion', 'Blacksmith'],
       ['forge', 'workshop', 'Forge'],
     ] as const,
@@ -141,9 +154,9 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
 
   const recipeRow = (r: Recipe, p: Player): HTMLElement => {
     const row = el('div', 'catalog-row');
-    const icon = r.makesKind === 'furniture' ? img(furnitureIconUrl(r.makes)) : img(stylePreviewUrl(r.makesKind, r.makes));
+    const icon = r.makesKind === 'furniture' ? img(furnitureIconUrl(r.makes)) : makesStyle(r) ? img(stylePreviewUrl(r.makesKind, r.makes)) : img(materialIconUrl(r.makes as MaterialId));
     const info = el('div', 'catalog-info');
-    const kind = r.makesKind === 'furniture' ? furnitureSub(r.makes) : r.makesKind === 'floor' ? 'Floor, yours forever' : 'Wall, yours forever';
+    const kind = r.makesKind === 'furniture' ? furnitureSub(r.makes) : makesItem(r) ? itemSub(r) : r.makesKind === 'floor' ? 'Floor, yours forever' : 'Wall, yours forever';
     const needs = el('div', 'recipe-needs');
     let ok = true;
     for (const [id, n] of Object.entries(r.inputs) as [MaterialId, number][]) {
@@ -152,8 +165,8 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       const part = el('span', have < n ? 'need short' : 'need', `${getMaterialType(id).name} ${have}/${n}`);
       needs.append(part);
     }
-    info.append(r.makesKind === 'furniture' ? rankName('div', 'catalog-name', recipeName(r), r.makes) : el('div', 'catalog-name', recipeName(r)), el('div', 'catalog-sub', kind), needs);
-    const owned = r.makesKind !== 'furniture' && p.unlockedStyles.includes(styleKey(r.makesKind, r.makes));
+    info.append(makesStyle(r) ? el('div', 'catalog-name', recipeName(r)) : rankName('div', 'catalog-name', recipeName(r), r.makes), el('div', 'catalog-sub', kind), needs);
+    const owned = makesStyle(r) && p.unlockedStyles.includes(styleKey(r.makesKind, r.makes));
     const b = textButton(owned ? 'Owned' : 'Craft', () => hooks.craft(r));
     b.disabled = owned || !ok;
     row.classList.toggle('missing', !owned && !ok);
@@ -161,7 +174,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     const most = maxCrafts(r, p.materials, owned);
     const btns = el('div', 'make-btns');
     btns.append(b);
-    if (r.makesKind === 'furniture' && most > 1) btns.append(textButton(`Max (${most})`, () => hooks.craft(r, most), 'make-max'));
+    if (!makesStyle(r) && most > 1) btns.append(textButton(`Max (${most})`, () => hooks.craft(r, most), 'make-max'));
     row.append(iconSlot(icon), info, btns);
     return row;
   };
@@ -252,6 +265,9 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     } else if (tab === 'carpentry') {
       list.append(el('div', 'panel-info', `Turn blocks into furniture. No ${moneyWords()} and no fee: just the blocks and a few materials. Pieces you cannot afford yet are greyed out.`));
       for (const r of recipesAt('carpentry')) list.append(recipeRow(r, p));
+    } else if (tab === 'dye') {
+      list.append(el('div', 'panel-info', 'Boil crops into dye, then tint clear glass with it: 4 glass and 1 dye make 4 stained glass blocks you can see through.'));
+      for (const r of recipesAt('dye')) list.append(recipeRow(r, p));
     } else if (tab === 'blacksmith') {
       list.append(el('div', 'panel-info', 'Potions go with you into the dungeon and the mine. Swords and armor are made at the Forge.'));
       for (const g of GEAR_TYPES) list.append(gearRow(g, p));

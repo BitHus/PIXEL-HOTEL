@@ -101,6 +101,32 @@ describe('realm mesher', () => {
     expect(l.stair(1)).toBe(2);
     expect(l.stair(2)).toBeNull();
   });
+
+  it('SH4: glass is see-through: its own list, the stone behind keeps its face, one colour joins into one pane, two colours both show', () => {
+    const GLASS = 10;
+    const GLASS2 = 11;
+    const g = empty();
+    g.flags[GLASS] = KIND_SOLID;
+    g.flags[GLASS2] = KIND_SOLID;
+    const see: MeshLook = { ...look(), glass: (i) => i === GLASS || i === GLASS2 };
+    setCell(g, 3, 3, 3, R_STONE);
+    setCell(g, 4, 3, 3, GLASS);
+    let m = meshChunk(g, 0, 0, see);
+    expect(faces(m.solid)).toBe(6); // the stone's +x face behind the glass is still drawn
+    expect(faces(m.glass)).toBe(5); // the glass face against the stone is not
+    setCell(g, 5, 3, 3, GLASS);
+    m = meshChunk(g, 0, 0, see);
+    expect(faces(m.glass)).toBe(9); // two panes of one colour: no face between them (5 + 4)
+    setCell(g, 5, 3, 3, GLASS2);
+    expect(faces(meshChunk(g, 0, 0, see).glass)).toBe(11); // two colours: both inner faces show (5 + 6)
+    // Without the glass look (old tables) glass meshes as a plain block.
+    expect(faces(meshChunk(g, 0, 0, look()).glass)).toBe(0);
+  });
+
+  it('SH4: clear and stained glass are see-through realm kinds; lava glass and quartz are not', () => {
+    const l = meshLookOf(() => ['air', 'glass', 'red_glass', 'blue_glass', 'lava_glass', 'quartz', 'brick']);
+    expect([1, 2, 3, 4, 5, 6].map((i) => l.glass!(i))).toEqual([true, true, true, false, false, false]);
+  });
 });
 
 describe('realm chunk rebuilds', () => {

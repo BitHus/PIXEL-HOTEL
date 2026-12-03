@@ -25,7 +25,7 @@ export async function setupCraftPanels(g: G7) {
     craft: (recipe) => {
       void api.craft(recipe.id).then(async (ok) => {
         if (ok) popups.show(ok);
-        toast(ok ? `Made: ${recipeName(recipe)}.${recipe.makesKind === 'furniture' ? ' It is in your bag.' : ' Pick it in the Room panel.'}` : 'You need more materials.');
+        toast(ok ? `Made: ${recipeName(recipe)}.${recipe.makesKind === 'furniture' || recipe.makesKind === 'material' ? ' It is in your bag.' : ' Pick it in the Room panel.'}` : 'You need more materials.');
         st.items = await api.getItems();
         await late.refreshInventory();
       });

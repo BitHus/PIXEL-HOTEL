@@ -52,7 +52,11 @@ export function kindColors(kind: string): BlockColors {
   else if (kind === 'bedrock') c = BASE_COLORS[R_BEDROCK]!;
   else if (id === 'dirt') c = BASE_COLORS[R_DIRT]!;
   else if (id === 'stone') c = BASE_COLORS[R_STONE]!;
-  else if (id) {
+  else if (id && isSeeThrough(id)) {
+    // SH4: glass reads by its tint, so the sides lean toward the light top colour (a dark side over the ground behind looks muddy).
+    const look = blockLook(id);
+    c = { top: rgb(look.top), side: mix(rgb(look.base), rgb(look.top), 0.4) };
+  } else if (id) {
     const look = blockLook(id);
     c = { top: mix(rgb(look.top), rgb('cream'), REALM_TOY.topLift), side: rgb(look.base) };
   } else c = FALLBACK;
@@ -60,10 +64,21 @@ export function kindColors(kind: string): BlockColors {
   return c;
 }
 
+/** SH4: a block id drawn see-through (its look is the glass pattern with opacity under 1: clear glass and the stained glass). */
+export function isSeeThrough(id: string): boolean {
+  const l = blockLook(id);
+  return l.pattern === 'glass' && l.opacity < 1;
+}
+
 /** The mesher's look of a grid's palette (read live: the palette grows when a new kind is placed). */
 export function meshLookOf(palette: () => readonly string[]): MeshLook {
   return {
     color: (idx) => kindColors(palette()[idx] ?? 'air'),
+    // SH4: clear and stained glass (the room look's glass pattern, see-through) mesh into the realm's transparent glass list.
+    glass: (idx) => {
+      const id = realmBlockId(palette()[idx] ?? 'air');
+      return id !== null && isSeeThrough(id);
+    },
     stair: (idx) => {
       const k = palette()[idx];
       return k !== undefined && isStairKind(k) ? stairFacing(Number(k.split('@')[1])) : null;

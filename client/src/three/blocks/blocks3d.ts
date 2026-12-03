@@ -42,6 +42,9 @@ function materialsOf(look: BlockLook): THREE.MeshStandardMaterial[] {
     if (look.opacity < 1) {
       m.transparent = true;
       m.opacity = look.opacity;
+      // SH4: see-through glass writes no depth, so a pane behind a pane (and anything behind the glass) always shows through. One look is
+      // one colour at one opacity, so the blend of its panes does not depend on their draw order.
+      if (look.pattern === 'glass') m.depthWrite = false;
     }
     if (look.glow > 0) {
       m.emissive = new THREE.Color('#ffffff');

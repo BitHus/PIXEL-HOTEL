@@ -38,5 +38,13 @@
   {"id": "gold_nugget", "name": "Gold nugget", "baseValue": 24, "color": 11, "rank": "rare", "icon": {"shape": "ore", "colors": ["gold", "butter"]}},
   {"id": "diamond", "name": "Diamond", "baseValue": 60, "color": 18, "rank": "ultra_rare", "icon": {"shape": "gem", "colors": ["white", "cyan"]}},
   {"id": "pine_bough", "name": "Pine bough", "baseValue": 2, "color": 14, "rank": "common", "icon": {"shape": "leaf", "colors": ["forest", "pine"]}},
-  {"id": "midwinter_stamp_2026", "name": "Midwinter stamp 2026", "baseValue": 30, "color": 10, "rank": "rare", "icon": {"shape": "coin", "colors": ["gold", "crimson", "white"]}}
+  {"id": "midwinter_stamp_2026", "name": "Midwinter stamp 2026", "baseValue": 30, "color": 10, "rank": "rare", "icon": {"shape": "coin", "colors": ["gold", "crimson", "white"]}},
+  {"id": "red_dye", "name": "Red dye", "baseValue": 24, "color": 8, "rank": "common", "icon": {"shape": "dye", "colors": ["red", "crimson"]}},
+  {"id": "orange_dye", "name": "Orange dye", "baseValue": 44, "color": 9, "rank": "common", "icon": {"shape": "dye", "colors": ["orange", "rust"]}},
+  {"id": "yellow_dye", "name": "Yellow dye", "baseValue": 20, "color": 10, "rank": "common", "icon": {"shape": "dye", "colors": ["gold", "butter"]}},
+  {"id": "green_dye", "name": "Green dye", "baseValue": 30, "color": 13, "rank": "common", "icon": {"shape": "dye", "colors": ["green", "forest"]}},
+  {"id": "blue_dye", "name": "Blue dye", "baseValue": 68, "color": 16, "rank": "rare", "icon": {"shape": "dye", "colors": ["navy", "sky"]}},
+  {"id": "purple_dye", "name": "Purple dye", "baseValue": 20, "color": 27, "rank": "common", "icon": {"shape": "dye", "colors": ["plum", "orchid"]}},
+  {"id": "white_dye", "name": "White dye", "baseValue": 32, "color": 19, "rank": "common", "icon": {"shape": "dye", "colors": ["white", "silver"]}},
+  {"id": "black_dye", "name": "Black dye", "baseValue": 8, "color": 25, "rank": "common", "icon": {"shape": "dye", "colors": ["ink", "slate"]}}
 ]

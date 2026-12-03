@@ -87,6 +87,14 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       break;
     case 'glass':
     case 'crystal':
+      if (look.pattern === 'glass' && look.mortar) {
+        // SH4 stained glass: lead came (the mortar colour) round the face and a cross, four panes; the shine stays in the top-left pane.
+        g.fillStyle = mortar;
+        g.fillRect(0, 0, S, 2); g.fillRect(0, S - 2, S, 2); g.fillRect(0, 0, 2, S); g.fillRect(S - 2, 0, 2, S);
+        g.fillRect(S / 2 - 1, 0, 2, S); g.fillRect(0, S / 2 - 1, S, 2);
+        g.fillStyle = shade(detail, 0.1);
+        g.fillRect(S / 2 + 3, 4, 9, 9); g.fillRect(4, S / 2 + 3, 9, 9);
+      }
       g.fillStyle = shade(base, 0.35);
       g.fillRect(4, 4, 3, 12);
       g.fillRect(4, 4, 10, 3);
