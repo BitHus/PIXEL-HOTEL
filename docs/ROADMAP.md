@@ -138,7 +138,7 @@ Done from the previous NEXT 10 (2 Dec, NEWS): 2.27 round on the house (shared/sr
 - [x] 2.16a F1 TAVERN CLAW (SAVE 51) + F2 MUG TOWER + BARREL BOWLING. (shared/src/claw.ts, three/tavern/claw3d.ts, mugTower.ts, barrelBowling.ts)
 - [ ] 2.16b F3 MINIGAME BOARD: chalkboard of your bests; guests play for show (Q62 decided). S. three. Q no.
 - [ ] 2.16c F4 CELLAR RATS = FPW7 NIGHT INTRUDER: one skill round in the cellar on tavern night, worst loss one mug. S-M. shared+three. Q no.
-- [~] 2.16d F4 BARD'S BEAT (+PT-1 pastimes) and DARTS 2.0 (aim + power swipe). S-M each. three. Q no. DARTS 2.0 pure rule done (pastimes.ts throwDartsAimed); swipe UI + F4 bard left.
+- [ ] 2.16d F4 BARD'S BEAT (+PT-1 pastimes) and DARTS 2.0 (aim + power swipe; DARTS 2.0 client DONE 3 Dec: drag from the dartboard, aim line + power bar, one-tap fallback; BARD'S BEAT still open). S-M each. three. Q no.
 - [x] 2.18 BLOCK REALM S1-S4 (B1): realm on the save (SAVE 52), 3D realm, drops, cracks, Quick break. (shared/src/realm, three/realm, NEWS 2 Dec). Next slices: wave W.
 - [x] 2.19 COMPACT HUD (EUI1 bag drawer slides up, EUI2 chat drawer slides down). (NEWS 2 Dec, core/chatDrawer3d.ts)
 - [~] 2.20 TRADE WINDOW (EUI4): pure rules + debug panel (shared/src/trade.ts, three/game/trade3d.ts), TRADE_ENABLED false; real trades = EC7 (ECONOMY block). L. Q no.

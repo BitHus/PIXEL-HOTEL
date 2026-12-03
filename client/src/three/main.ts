@@ -41,6 +41,7 @@ import { startStepTimings } from './game/stepTimings3d.ts';
 import { setupBag3d } from './game/bag3d.ts';
 import { setGuideHand, setGuideMoveMode } from './game/guideCard3d.ts';
 import type { Inventory3d } from './game/inventory3d.ts';
+import { setupDartsSwipe3d } from './game/dartsSwipe3d.ts';
 import { setupItemUse3d } from './game/itemUse3d.ts';
 import { WORLD_MODE_KEY, worldModeOf } from './game/oneWorld.ts';
 import { setupProgress3d, type Progress3d } from './game/progress3d.ts';
@@ -288,6 +289,12 @@ async function start(): Promise<void> {
   const usables = setupItemUse3d({ api, scene: stage.scene, view, panels, toast, sfx: (n) => audio3d.sfx(n), tune: (n) => audio3d.tune(n), itemsChanged, night: () => stage.night, petAdopted: (n) => cat.setPet(n), renamePet: () => void cat.rename() });
   // TAP FORGIVENESS (game/tapForgive3d.ts): a near miss aims at the nearest usable thing (NOTES 3D TAP FORGIVENESS).
   const forgive = setupTapForgive3d({ view, rayAt, toScreen, tavern: () => (view.room.kind === 'shop' ? tavern.store.view : null), pourWaiting: () => tavern.pour.waiting });
+  // DARTS 2.0 (game/dartsSwipe3d.ts): drag from a dartboard = aimed throw; a plain press keeps the one-tap throw.
+  setupDartsSwipe3d({
+    ui, rayAt, pick: (r) => view.pick(r), isBoard: (i) => i.typeId === 'dartboard',
+    free: () => !runOn() && panels.open === null && !hud.menu.isOpen && !build.busy && !paint.active,
+    throwAimed: (i, s) => usables.throwAimed(i, s), tapFallback: (i) => usables.use(i),
+  });
   // Progress screens (game/progress3d.ts): Workshop, Book, Quests + card, Skills, Packs, first-steps guide, level / xp / gems.
   progress = setupProgress3d({
     api, ui, panels, toast, popups, info: hud.info, canvas: stage.canvas, scene: stage.scene, toScreen,

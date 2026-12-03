@@ -14,8 +14,31 @@ const DART_LINES: { min: number; lines: string[] }[] = [
 export function throwDarts(rng: Rng): { score: number; text: string } {
   const roll = rng();
   const score = roll < 0.05 ? 50 : roll < 0.3 ? rngInt(rng, 30, 40) : roll < 0.75 ? rngInt(rng, 10, 25) : rngInt(rng, 0, 5);
+  return { score, text: dartText(score, rng) };
+}
+
+function dartText(score: number, rng: Rng): string {
   const row = DART_LINES.find((r) => score >= r.min)!;
-  return { score, text: `${rngPick(rng, row.lines)} (${score})` };
+  return `${rngPick(rng, row.lines)} (${score})`;
+}
+
+/** Sweet spot of the swipe power (0..1): the best throws are neither limp nor wild. */
+export const DART_SWEET_POWER = 0.7;
+
+/**
+ * DARTS 2.0: one dart thrown by a swipe. `aim` = the finger direction (x right, y UP, any length > 0; straight up hits the board's heart),
+ * `power` 0..1 (sweet spot DART_SWEET_POWER). Quality = aim (off the vertical, 60 degrees = nothing) and power (0.5 off the sweet spot = nothing)
+ * plus a little luck. Score 0 to 50 as throwDarts. Pure: rng passed in.
+ */
+export function throwDartsAimed(aim: { x: number; y: number }, power: number, rng: Rng): { score: number; text: string } {
+  const len = Math.hypot(aim.x, aim.y);
+  const off = len > 0 ? Math.abs(Math.atan2(aim.x, aim.y)) : Math.PI;
+  const accuracy = Math.max(0, 1 - off / (Math.PI / 3));
+  const p = Math.min(1, Math.max(0, power));
+  const strength = Math.max(0, 1 - Math.abs(p - DART_SWEET_POWER) / 0.5);
+  const q = Math.min(1, Math.max(0, accuracy * 0.55 + strength * 0.45 + (rng() - 0.5) * 0.16));
+  const score = q >= 0.93 ? 50 : q >= 0.7 ? rngInt(rng, 30, 40) : q >= 0.4 ? rngInt(rng, 10, 25) : rngInt(rng, 0, 5);
+  return { score, text: dartText(score, rng) };
 }
 
 /** DARTS 2.0 (2.16d): the sweet power of a swipe (0..1); too soft drops short, too hard flies high. */
