@@ -132,7 +132,7 @@ export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPane
 
   const draw = (): void => {
     mark(tab);
-    // I2 FIRST 10 MINUTES: the Serve tab shows the orders first; the tavern folds (renown, regulars, fun, cravings) live on the Menu tab (menuPanel.css).
+    // I2 FIRST 10 MINUTES: the Serve tab shows the orders first; the tavern folds (renown, regulars, fun, cravings) live on the Menu tab (hud3d.css .menu-tab-serve).
     shell.el.classList.toggle('menu-tab-serve', tab === 'serve');
     if (tab === 'serve') {
       const open = orders.filter((g) => g.phase === 'order' && g.order);

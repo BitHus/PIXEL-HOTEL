@@ -10,7 +10,11 @@ New research: file it HERE (merge into an existing line when it is the same idea
 ## IDEAS 3 DEC: GAME + PROCESS (manager proposal, owner "zet alles in de roadmap en doe maar")
 GAME
 - [ ] I1 REAL PLAYTEST EVENING: 2-3 friends play 20 min while the owner watches; watch list docs/team/PLAYTEST-WATCHLIST.md (manager wrote it). Owner.
-- [ ] I2 FIRST 10 MINUTES POLISH: one worker only on letter -> first guest -> first block -> first seed, after tester 3 Dec B. sonnet.
+- [x] I2 FIRST 10 MINUTES POLISH: one worker only on letter -> first guest -> first block -> first seed, after tester 3 Dec B. DONE 3 Dec (8 small fixes, NOTES I2 FIRST 10 MINUTES). Follow-ups below (I2a-I2d).
+- [ ] I2a FIRST LAND VISIT: Your land opens on grass with an empty hotbar and no hint where dirt is (the grass top hides it): a one-time arrival line + highlight of a punchable dirt edge, and the punch target glow from the forced steps for plant_dirt / stone_seed. S. shared+three. Q no.
+- [ ] I2b BREW WAIT: the first brew is 8 minutes with nothing pointed at in between; show the barrel's countdown in the guide card and point at cook meanwhile (now automatic by order). S. three. Q no.
+- [ ] I2c HOTBAR EMPTY AT START: the first minutes show 6 empty hotbar slots (only the punch toggle); starter seeds land in the bag, not the hotbar. Auto-put the first seed/block gained into a free slot. S. three. Q no.
+- [ ] I2d GUIDE ROUND BUTTON: after the forced steps the guide folds to a small icon (top-left under the player chip) with a red dot that new players did not open; the "Next:" toast now covers it, owner to decide whether the card stays open until the first pour. Q (owner taste).
 - [ ] I3 AMBIENT SOUND: tavern murmur, rain/wind outside, fire crackle, coin tick, soft room tones by place; volume in Settings; off with sound off. sonnet. RUNNING.
 - [x] I4 PHOTO MODE "MY PLACE": Menu tile Photo: hides the HUD, a few framing presets, saves a PNG (download/share sheet), optional caption card with tavern name; a "Snapshots" page in the Book keeps the last 12 locally. No upload until online. DONE 3 Dec (NOTES I4 PHOTO MODE).
 
