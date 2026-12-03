@@ -11,6 +11,9 @@ import {
   bonusesOf,
   placeBlock,
   rotateStair,
+  undoRoomLine,
+  type Room,
+  type UndoCell,
   isStairsId,
   topStair,
   stairFacingFrom,
@@ -61,6 +64,14 @@ export const blocksFarmApi = {
     if (!res.ok) return res.problem === 'reach' ? h.walkCloser(me, c, r) : { kind: 'refused', problem: res.problem };
     h.commitBlocks(res.state);
     return { kind: 'placed', room: h.roomById(room.id)!, c, r, gains: [] };
+  },
+
+  async undoBlockLine(h: LocalGameAPI, cells: readonly UndoCell[], blockId: string): Promise<{ room: Room; returned: number } | null> {
+    const room = h.room();
+    const res = undoRoomLine(h.state, room.id, cells, blockId, h.now());
+    if (res.returned === 0) return null;
+    h.commitBlocks(res.state);
+    return { room: h.roomById(room.id)!, returned: res.returned };
   },
 
   async rotateBlock(h: LocalGameAPI, c: number, r: number): Promise<BlockResult> {

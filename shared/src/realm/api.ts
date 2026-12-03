@@ -3,6 +3,7 @@
 import type { GainList } from '../gains.ts';
 import type { SeedId } from '../types.ts';
 import type { RoomDrop } from '../roomDrops.ts';
+import type { UndoCell } from '../blockUndo.ts';
 import type { RealmCell } from './grid.ts';
 import type { RealmProblem } from './place.ts';
 import type { RealmDrop, RealmState } from './state.ts';
@@ -95,6 +96,8 @@ export interface RealmGameAPI {
   realmStand(body: RealmBody): Promise<RealmBody>;
   /** Tap-walk to a stand cell (findRealmPath; the nearest reachable when blocked). Null outside the realm or without a path. */
   realmWalk(to: RealmCell): Promise<{ path: RealmCell[]; reached: boolean } | null>;
+  /** W-B7 DC16 UNDO LINE: takes the last placed line of realm blocks back (still-placed cells only, one 'block_return' entry). Null = nothing undone or outside the realm. */
+  realmUndoLine(cells: readonly UndoCell[], blockId: string): Promise<{ returned: number; changed: RealmChunkList } | null>;
   /** Puts one bag block on a face (the cell it looks into). A stairs block keeps `facing` (0..3). */
   realmPlace(face: Face, blockId: string, facing?: number): Promise<RealmResult>;
   /**

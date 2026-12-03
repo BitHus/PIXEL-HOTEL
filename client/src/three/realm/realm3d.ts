@@ -82,6 +82,7 @@ import { createWater3d, type Water3d } from './water3d.ts';
 import { createPondFish3d, type PondFish3d } from './pondFish3d.ts';
 import { BUCKET_TOOL, createRealmWater3d, WATER_REFUSALS } from './realmWater3d.ts';
 import { frontPlan, type FrontPlan } from './tavernFrontPlan.ts';
+import { setupBlockUndo3d } from '../game/blockUndo3d.ts';
 
 /** The stick body is reported to the API at most this often (ms) while it moves, and once when it stops. */
 export const STAND_EVERY_MS = 150;
@@ -164,6 +165,9 @@ export interface Realm3dHooks {
   roomZoom?(): number;
 }
 
+/** W-B7: a quiet (repeat / slide) place this soon after the last one joins the same undo line (s). */
+const UNDO_LINE_GAP_S = 1.5;
+
 /** WG3: the land's sky and lights by day and by night (the room's night toggle: the door shows the same hour on both sides). PROPOSAL look. */
 const REALM_SKY = {
   day: { sky: '#8fc9ee', hemi: '#fff4e0', ground: '#c8a888', hemiI: 2.3, sun: '#ffe9c2', sunI: 2.3 },
@@ -224,6 +228,19 @@ export function setupRealm3d(h: Realm3dHooks) {
   });
 
   let active = false;
+  // W-B7 DC16 UNDO LINE: the last placed line (a slide-line, a held Action, a tower), 6 s, one chip above the hotbar.
+  const undo = setupBlockUndo3d({
+    ui: h.ui,
+    toast,
+    take: async (line) => {
+      if (!active) return null;
+      const res = await api.realmUndoLine(line.cells, line.blockId);
+      if (!res) return null;
+      await refresh(res.changed);
+      h.bagChanged();
+      return res.returned;
+    },
+  });
   let grid: RealmGrid | null = null;
   let realm: RealmState | null = null;
   let chunks: ChunkView | null = null;
@@ -449,6 +466,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   async function leave(): Promise<void> {
     if (!active) return;
     active = false;
+    undo.clear();
     h.lake?.pond.stop();
     walkingNow = false;
     clearPortal();
@@ -551,6 +569,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     const t = clock;
     switch (res.kind) {
       case 'placed': {
+        // W-B7: a repeat or slide place within UNDO_LINE_GAP_S of the last one joins its line; a tap or a new press starts a new one.
+        undo.note('realm', 0, input.tool ?? 'stone', { x: res.cell.x, y: res.cell.y, z: res.cell.z }, quiet && t - lastPlaceAt < UNDO_LINE_GAP_S);
         lastPlaceAt = t;
         placedStill = !input.steering && !input.airborne;
         h.block('placed', { id: voiceId(input.tool ?? 'stone') });

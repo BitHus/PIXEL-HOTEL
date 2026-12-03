@@ -106,4 +106,21 @@ describe('the realm through the GameAPI', () => {
     t += 100;
     expect(await api.realmStand({ x: step.x + 10, y: step.y, z: step.z })).toEqual(step);
   });
+
+  // W-B7 DC16 UNDO LINE: a placed block goes back to the bag; a second undo finds nothing.
+  it('realmUndoLine takes a placed block back and a second undo does nothing', async () => {
+    t = 1000;
+    const { api } = open();
+    const v = (await api.enterRealm())!;
+    const sp = v.realm.spawn!;
+    const ground = { x: sp.x + 1, y: sp.y - 1, z: sp.z };
+    const bag = api.snapshot().player.materials.dirt ?? 0;
+    const put = await api.realmPlace({ ...ground, n: [0, 1, 0] }, 'dirt');
+    if (put.kind !== 'placed') throw new Error(put.kind);
+    expect(api.snapshot().player.materials.dirt).toBe(bag - 1);
+    const undone = await api.realmUndoLine([put.cell], 'dirt');
+    expect(undone?.returned).toBe(1);
+    expect(api.snapshot().player.materials.dirt).toBe(bag);
+    expect(await api.realmUndoLine([put.cell], 'dirt')).toBeNull();
+  });
 });

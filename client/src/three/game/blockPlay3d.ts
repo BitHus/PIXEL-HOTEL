@@ -23,6 +23,7 @@ import { PlantLayer3d } from '../blocks/plants3d.ts';
 import { HitLabel } from '../blocks/hitLabel.ts';
 import type { Screen } from '../core/input.ts';
 import type { Particles3d } from '../core/particles3d.ts';
+import { setupBlockUndo3d } from './blockUndo3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 
 const REFUSALS: Partial<Record<string, string>> = {
@@ -79,6 +80,20 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
   const blocks = new BlockLayer3d(h.parent);
   const plants = new PlantLayer3d(h.parent);
   let room: Room | null = null;
+  // W-B7 DC16 UNDO LINE: the last placed line (a hold-line or one place), 6 s, one chip above the hotbar.
+  const undo = setupBlockUndo3d({
+    ui: h.ui,
+    toast,
+    take: async (line) => {
+      if (!room || room.id !== line.roomId) return null;
+      const res = await api.undoBlockLine(line.cells, line.blockId);
+      if (!res) return null;
+      setRoom(res.room);
+      h.roomChanged(res.room);
+      h.bagChanged();
+      return res.returned;
+    },
+  });
   let selected: string | null = null;
   /** The player's block reach with skills (the rule uses blockReachOf too), refreshed whenever the ghost shows up. */
   let reach = BLOCK_REACH;
@@ -243,6 +258,9 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       // AF5: the block settles and a small dust puff rises at its foot (no camera move).
       blocks.settle(c, r);
       h.particles?.burst('dust', c + 0.5, blockY(blockStack(res.room, c, r).length - 1) + 0.05, r + 0.5);
+      // W-B7: a real new block (a stair turn answers 'placed' too, but the stack did not grow) joins or starts the undo line.
+      const grew = blockStack(res.room, c, r).length;
+      if (id && grew > was.length) undo.note('room', res.room.id, id, { x: c, y: grew - 1, z: r }, !!o.line);
     }
     h.roomChanged(res.room);
     h.popups.show(res.gains);
@@ -408,7 +426,10 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
   h.canvas.addEventListener('pointerleave', () => (aim = null));
 
   function setRoom(next: Room): void {
-    if (!room || room.id !== next.id) label.hide();
+    if (!room || room.id !== next.id) {
+      label.hide();
+      undo.clear();
+    }
     room = next;
     const now = Date.now();
     blocks.set(next, now);
@@ -493,6 +514,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     },
     /** A press ended (any): the next hold starts a new line. */
     pressEnded(): void {
+      undo.close();
       lineCell = '';
       lineCells.clear();
     },

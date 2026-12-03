@@ -11,6 +11,8 @@ export * from './jump.ts';
 export * from './state.ts';
 export * from './kinds.ts';
 export * from './place.ts';
+// W-B7 DC16 = take the last placed line back.
+export * from './undo.ts';
 export * from './punch.ts';
 // GP3-5 = tool sweeps (the line of one swing).
 export * from './sweepHit.ts';
