@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import {
   CATCH_TYPES, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2ForPlayer, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced,
   starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, guideV2NextAfterDone, openBonus, brewCards, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, guestsTrayCanServe, guidePointerKind,
-  guideAutoEvents, guideStock, guideWaiting, newEntries, pointsFree, squareGuide, squarePointerAt, xpForNextLevel,
+  guideAutoEvents, guideBrewWait, brewWaitPoints, type BrewWait, guideStock, guideWaiting, newEntries, pointsFree, squareGuide, squarePointerAt, xpForNextLevel,
   type FirstTenStep, type FurnitureItem, type GameAPI, type GuideStock, type Player, type Room, type RoomKind, type TavernView,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
@@ -481,6 +481,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   const v2Last = { brews: -1, walls: -1, fish: -1, gems: -1, kind: '' as string, run: null as string | null };
   let v2CookAsked = false;
   let v2BrewAsked = false;
+  let v2Brews: readonly { readyAt: number }[] = [];
   async function pollV2(): Promise<void> {
     if (!v2On()) return;
     if (h.walking()) v2Event('walk');
@@ -498,6 +499,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (v2Last.brews >= 0 && t.brews.length < v2Last.brews) v2Event('brew_collected');
     if (v2Last.brews >= 0 && t.brews.length > v2Last.brews) v2Event('brew_started');
     v2Last.brews = t.brews.length;
+    v2Brews = t.brews;
     const walls = h.roomItems().filter((i) => getFurnitureType(i.typeId).wall).length;
     if (v2Last.walls >= 0 && walls > v2Last.walls) v2Event('wall_piece_hung');
     v2Last.walls = walls;
@@ -529,14 +531,18 @@ export function setupProgress3d(h: Progress3dHooks) {
     const step = v2On() ? ((v2Picked ? guideV2Step(v2Picked) : null) ?? guideV2Forced(v2) ?? guideV2Current(v2)) : null;
     // START IN THE TOWN: on the square a step that lives elsewhere points at Worlds, and the Travel map pulses the pin it needs.
     // F7a: the guide pointer sits on the Worlds button, then on that pin once the Travel map is open; the card says where to travel.
-    const there = squareGuide(step, h.onSquare?.() ?? false, h.oneWorld ?? false);
+    // I2b BREW WAIT: the barrel's countdown on the card; once ready and nothing else can be done, the barrel is the mark.
+    const wait: BrewWait | null = v2On() ? guideBrewWait(v2, v2Brews, Date.now()) : null;
+    v2Card.setWait(wait);
+    const waitStep = !step && brewWaitPoints(wait, null) && wait?.target ? { target: wait.target } : null;
+    const there = squareGuide(step ?? waitStep, h.onSquare?.() ?? false, h.oneWorld ?? false);
     setGuidePin(there?.pin ?? null);
     v2Card.setSquare(there?.line ?? null);
     if (v2On()) {
       const at = squarePointerAt(there, h.menuOpen() ? 'menu' : panels.open);
       pointer.placeOn(at === 'worlds' ? hudButtonEl('worlds') : at === 'pin' && there?.pin ? document.querySelector<HTMLElement>(`.travel-map .tm-pin.pin-${there.pin}`) : null);
     }
-    const spot = step && h.runOn() === null && panels.open === null ? findTarget(there?.target ?? step.target, { room: h.room(), items: h.roomItems(), avatar: h.avatar(), lastPunched: v2Cell, itemTop: h.itemTop }) : null;
+    const spot = (step || waitStep) && h.runOn() === null && panels.open === null ? findTarget(there?.target ?? step?.target ?? waitStep!.target, { room: h.room(), items: h.roomItems(), avatar: h.avatar(), lastPunched: v2Cell, itemTop: h.itemTop }) : null;
     const dom = spot?.kind === 'dom' ? spot.el : null;
     if (dom !== hlDom) {
       hlDom?.classList.remove('g2-hl');
