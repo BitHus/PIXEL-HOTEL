@@ -5,7 +5,8 @@
 import { spliceBonusMsOf } from './skillRules.ts';
 import type { Bonuses } from './stats.ts';
 import { seedGrowMs, seedRank } from './seeds.ts';
-import { spliceResult } from './spliceRule.ts';
+import { isSpecialPair, spliceResult } from './spliceRule.ts';
+import { seedCategory, type SeedCategory } from './seedCategory.ts';
 import type { Plant } from './room.ts';
 import type { Rank } from './types.ts';
 import { SPLICE_RECIPES, pairKey, type SpliceRecipe } from './spliceData.ts';
@@ -69,6 +70,8 @@ export interface SplicePreview {
   rank?: Rank;
   /** For 'known' and 'new': how long the cell would grow, ms. */
   growMs?: number;
+  /** GP3-4 clue ladder, 'new' only: the result's category, shown once one of the two seeds is already in a found pair (and the pair is no special recipe). */
+  clue?: SeedCategory;
 }
 
 /** What tapping this plant with this seed would do, without changing anything. `found` = Player.splicesFound (pair keys). */
@@ -81,5 +84,7 @@ export function splicePreview(plant: Plant | null, seed: SeedId, found: readonly
   if (!result) return { status: 'nothing', uses };
   const growMs = spliceGrowMs(plant.seed, seed);
   if (found.includes(pairKey(plant.seed, seed))) return { status: 'known', uses, result, rank: seedRank(result), growMs };
-  return { status: 'new', uses, rank: seedRank(result), growMs };
+  const tried = found.some((k) => k.split('+').some((x) => x === plant.seed || x === seed));
+  const clue = tried && !isSpecialPair(plant.seed, seed) ? seedCategory(result) : undefined;
+  return { status: 'new', uses, rank: seedRank(result), growMs, ...(clue ? { clue } : {}) };
 }

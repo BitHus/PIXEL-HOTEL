@@ -1,3 +1,5 @@
+2026-12-03 [coder GP3-4 SPLICE CLUE] a new splice mix now says its category ("This grows a drink.") once one of its two seeds is already in a found pair and the pair is no special recipe; never the seed, costs nothing, no save bump (shared/src/splice.ts clue, spliceAsk.ts clueText, dialog class splice-clue). 'Could try' glow in the bag not built.
+
 2026-12-03 [worker CS3] CASTLE SQUARE CS3 THE OTHER STOCK STALLS (flag still off, ?square=1): cooper, mason, weaver, smith (Open the forge + potion shelf) and Parcel Counter (pack cards with odds) open; fixed 'Always here' rows + ONE weekly row + 'Also here'; soft day cap 20 per piece/pack (OWNER OPEN); every catalog thing in exactly one stall (test). NOTES CASTLE SQUARE CS3.
 
 2026-12-03 [coder SH1 + SH4 DYES + STAINED GLASS] Workshop tab Dye tub: 8 dyes (2 crops -> 1 dye; black from 2 coal) in one recoloured flask icon, 4 clear glass + 1 dye -> 4 see-through stained glass blocks (crafted only: no seed, pack or catalog; breaking pays no gems); realm glass in its own transparent chunk mesh, rooms see-through too; no SAVE bump. NOTES SH1 SH4.
