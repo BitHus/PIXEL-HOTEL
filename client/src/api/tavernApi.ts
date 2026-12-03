@@ -681,6 +681,7 @@ export const tavernApi = {
         h.commit(eventsApi.served(h, d.state, d.item)); // EV3-1: a warm serve counts for Midwinter Lights
         h.emitTavern({ t: 'served', guestId: d.guestId, item: d.item, spot });
         if (d.round) h.emitTavern({ t: 'whole_round', guestIds: d.round.guestIds, tip: d.round.tip }); // GP2
+        if (d.pairing) h.emitTavern({ t: 'pairing', drink: d.pairing.drink, dish: d.pairing.dish }); // GP3-10
         tavernApi.deliverySays(h, d);
       }
       h.emitTavern({ t: 'tray', mugs: h.state.tavern.tray.map((m) => ({ ...m })) });

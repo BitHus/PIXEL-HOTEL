@@ -1,3 +1,5 @@
+2026-12-03 [coder GP3-10 PAIRINGS] serving a drink + dish pair to guests of ONE table group (14 fixed pairs, shared/src/pairings.ts) adds +3 renown (renown only, no gems/gold) and a toast "A fine pairing" (event 'pairing'); hooked in deliverOrder. Chalkboard list of found pairs not built. No save bump.
+
 2026-12-03 [coder GP3-12 LOOP ARROWS] leaving the realm toasts one line where the haul goes ("6 ore: the forge", crops/fish: the stove) only while the bag holds it; pure shared/src/loopArrows.ts loopArrow(ended, bag) + tests (also mine/farm/lake/tavern ends, taps for mugs). Only the realm exit is wired; the glow on compass/minimap is not.
 
 2026-12-03 [coder I5 WEEKLY NOTE] the chalkboard (bar Menu, Cravings card) gets one calm line "At the market this week: <stall sign> has <good> up front.": pure marketNote(week) in shared/src/square.ts (one stall per week, fixed rotation, front table / weekly pick), test in squareLife.test.ts. No price, timer or save change.

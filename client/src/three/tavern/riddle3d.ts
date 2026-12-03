@@ -6,7 +6,7 @@
 //   a pick = api.guessRiddle (the order becomes that item and is queued like a tap on any guest) + a toast (right / not quite);
 // - the 'whole_round' event: the table cheers, a foam burst over each head, one toast.
 import * as THREE from 'three';
-import { getMaterialType, riddleOpen, type GameAPI, type MaterialId, type TavernClientEvent } from '@pixel-hotel/shared';
+import { DRINK_TYPES, FOOD_TYPES, getMaterialType, riddleOpen, type GameAPI, type MaterialId, type TavernClientEvent } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { iconBox, panelShell } from '../../ui/panelShell.ts';
@@ -137,6 +137,11 @@ export function setupRiddle3d(ui: HTMLElement, h: Riddle3dHooks) {
     },
     /** 'whole_round': the table cheers. */
     onEvent(e: TavernClientEvent): void {
+      if (e.t === 'pairing') {
+        const n = (id: string): string => FOOD_TYPES.find((f) => f.id === id)?.name ?? DRINK_TYPES.find((d) => d.id === id)?.name ?? id;
+        toast(`A fine pairing: ${n(e.drink)} with ${n(e.dish)}. The house is talked about.`);
+        return;
+      }
       if (e.t !== 'whole_round') return;
       for (const id of e.guestIds) {
         const head = h.guests.headOf(id);

@@ -183,6 +183,8 @@ export type TavernClientEvent =
   | { t: 'served'; guestId: number; item: MaterialId; spot: Point }
   /** GP2 THE WHOLE ROUND: a table group got all its orders on one tray trip and raises a toast (`tip` = the group tip in total). */
   | { t: 'whole_round'; guestIds: number[]; tip: number }
+  /** GP3-10 PAIRINGS: a drink + dish pairing at one table (renown only). */
+  | { t: 'pairing'; drink: string; dish: string }
   /** 2.13: a riddle was guessed (`hit` = it fit every clue, `tip` the riddle tip). */
   | { t: 'riddle'; guestId: number; item: MaterialId; hit: boolean; tip: number }
   /** The player took the coins (and a tipped gem) of a table spot (`gains` = the gold and the gems, for the popup). */
