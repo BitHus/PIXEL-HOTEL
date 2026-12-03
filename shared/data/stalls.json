@@ -78,7 +78,7 @@
     }
   ],
   "square": {
-    "note": "TOWN MAP slice 1 (docs/PLAN-TOWN-MAP.md): the square is a walled town of 48 x 36 cells. The castle wall runs above row 0 with the Grand Hotel front door (hotelDoor) at cols 23-24; the south wall with battlements runs below row 35 with the arch (door, back to the Travel map) at cols 23-24. A ring road (town.ring) circles the market; two cross streets run through the central fountain plaza (town.plaza) to the four exits (town.exits: north = the Grand Hotel, south = the arch, west and east = roads for later). The 11 stalls stand in two rows north and south of the plaza. House facades are blocking local pieces (town_house*, never entered); only the tavern's door (town.tavernDoor) is a way in. Items and buildings: col,row = TOP-LEFT cell. Local types (no catalog, no Book, no appeal) live in types.",
+    "note": "TOWN MAP slice 1 (docs/PLAN-TOWN-MAP.md): the square is a walled town of 48 x 36 cells. The castle wall runs above row 0 with the Grand Hotel front door (hotelDoor) at cols 23-24; the south wall with battlements runs below row 35 with the arch (door, back to the Travel map) at cols 23-24. A ring road (town.ring) circles the market; two cross streets run through the central fountain plaza (town.plaza) to the four exits (town.exits: north = the Grand Hotel, south = the arch, west and east = roads for later). The 11 stalls stand in two rows north and south of the plaza. House facades are blocking local pieces (town_house*, never entered); only the tavern's door (town.tavernDoor) is a way in. TM2: a building's optional sign = a hanging shop sign (barrel, loaf, candle, cloth, ink; looks only, nothing is sold there). Items and buildings: col,row = TOP-LEFT cell. Local types (no catalog, no Book, no appeal) live in types.",
     "door": 24,
     "hotelDoor": { "col": 23, "w": 2 },
     "floorStyle": "stone_tiles",
@@ -101,20 +101,20 @@
         { "id": "east", "label": "East road", "col": 48, "row": 19, "dir": "right", "open": false }
       ],
       "buildings": [
-        { "typeId": "town_house", "col": 2, "row": 0, "roof": "crimson", "name": "Cooper's row" },
-        { "typeId": "town_house", "col": 9, "row": 0, "roof": "red", "name": "Baker's house" },
+        { "typeId": "town_house", "col": 2, "row": 0, "roof": "crimson", "name": "Cooper's row", "sign": "barrel" },
+        { "typeId": "town_house", "col": 9, "row": 0, "roof": "red", "name": "Baker's house", "sign": "loaf" },
         { "typeId": "town_house", "col": 16, "row": 0, "roof": "crimson", "name": "Guard house" },
         { "typeId": "town_house", "col": 27, "row": 0, "roof": "red", "name": "Weigh house" },
         { "typeId": "town_tavern", "col": 33, "row": 0, "roof": "crimson", "name": "Your tavern" },
         { "typeId": "town_house_small", "col": 41, "row": 0, "roof": "red", "name": "Corner house" },
         { "typeId": "town_house_small", "col": 2, "row": 11, "roof": "red", "name": "Rope house" },
-        { "typeId": "town_house_small", "col": 2, "row": 23, "roof": "crimson", "name": "Candle house" },
-        { "typeId": "town_house_small", "col": 42, "row": 11, "roof": "crimson", "name": "Dye house" },
+        { "typeId": "town_house_small", "col": 2, "row": 23, "roof": "crimson", "name": "Candle house", "sign": "candle" },
+        { "typeId": "town_house_small", "col": 42, "row": 11, "roof": "crimson", "name": "Dye house", "sign": "cloth" },
         { "typeId": "town_house_small", "col": 42, "row": 23, "roof": "red", "name": "Tanner's house" },
         { "typeId": "town_house_small", "col": 2, "row": 31, "roof": "crimson", "name": "Gate house" },
         { "typeId": "town_house_small", "col": 12, "row": 31, "roof": "red", "name": "Mill house" },
         { "typeId": "town_house_small", "col": 16, "row": 31, "roof": "crimson", "name": "Net house" },
-        { "typeId": "town_house_small", "col": 28, "row": 31, "roof": "red", "name": "Inkwell house" },
+        { "typeId": "town_house_small", "col": 28, "row": 31, "roof": "red", "name": "Inkwell house", "sign": "ink" },
         { "typeId": "town_house_small", "col": 33, "row": 31, "roof": "crimson", "name": "Lantern house" },
         { "typeId": "town_house_small", "col": 42, "row": 31, "roof": "red", "name": "Toll house" }
       ]

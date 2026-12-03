@@ -26,6 +26,8 @@ export interface SquareFestival {
   bulbs: readonly PaletteName[];
   /** The glass of the hanging lanterns. */
   lantern: PaletteName;
+  /** TM2: the ring-road lamp-post banners while this festival is on (cloths in turn, the band on top, the emblem); absent = the plain banners. */
+  banner?: { cloth: readonly PaletteName[]; band: PaletteName; emblem: PaletteName };
   /** Falling snow + snow caps. */
   snow: boolean;
   /** A dressed pine in a flower bed (null = none). */

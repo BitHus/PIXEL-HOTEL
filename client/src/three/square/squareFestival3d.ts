@@ -64,7 +64,8 @@ function board(t: THREE.Object3D, f: SquareFestival, x: number, z: number): void
 
 /** Snow caps on the tops the camera sees: the wall walk, the stall canopies, the lamp heads, the notice board roof, the fountain's rim. */
 function snowCaps(t: THREE.Object3D, w: number, wallH: number, lamps: readonly { x: number; z: number }[]): void {
-  box(t, w + 6.2, 0.05, 1.0, 'white', w / 2, wallH + 0.16, -0.52, 0);
+  // TM3: one cap per half of the wall, so each lies inside one quadrant mesh (squareQuadrants.ts).
+  for (const s of [-1, 1]) box(t, w / 2 + 3.1, 0.05, 1.0, 'white', w / 2 + s * (w / 4 + 1.55), wallH + 0.16, -0.52, 0);
   // Stall canopies: the same lean-to the stripes follow (stalls3d.ts AWNING_BACK 2.75 / AWNING_FRONT 2.3 / AWNING_EDGE 0.86).
   const depth = 0.86 + 0.15;
   const len = Math.hypot(depth, 2.75 - 2.3);

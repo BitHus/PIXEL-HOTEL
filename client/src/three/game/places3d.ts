@@ -64,7 +64,7 @@ export interface Places3dHooks {
   /** ONE WORLD (world=one): the Travel map drops the land and farm pins (W3). */
   oneWorld?: boolean;
   /** CS1 THE CASTLE SQUARE (flag on: square/squareFlag.ts): the catalog's buy flows for its stalls; absent = no square pin. */
-  square?: { buys: StallBuys; buysAt?(stall: StallId): StallBuys; hudForSquare(on: boolean): void };
+  square?: { buys: StallBuys; buysAt?(stall: StallId): StallBuys; hudForSquare(on: boolean): void; sunFollow?(at: { x: number; z: number } | null): void };
 }
 
 /** The kind each Worlds card opens. Mine and dungeon are runs, not rooms. */
@@ -316,6 +316,7 @@ export function setupPlaces3d(h: Places3dHooks) {
       ...(h.square.buysAt ? { buysAt: h.square.buysAt } : {}),
       gems: h.gold,
       hudForSquare: h.square.hudForSquare,
+      ...(h.square.sunFollow ? { sunFollow: h.square.sunFollow } : {}),
     });
   }
   const cards = (): PlaceCard[] =>

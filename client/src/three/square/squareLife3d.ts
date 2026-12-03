@@ -10,6 +10,7 @@ import { Character } from '../character.ts';
 import { YAW } from '../core/facing.ts';
 import { U } from '../kit.ts';
 import { guestLook3d } from '../people/guestDress3d.ts';
+import { cullDolls } from './squareQuadrants.ts';
 import { createTownBubbles } from './townBubbles3d.ts';
 
 export type SquareSpot = 'board' | 'hotel' | 'errand' | 'tavern';
@@ -91,6 +92,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
     asker.root.rotation.y = YAW.down;
     asker.root.traverse((o) => void (o.castShadow = false));
     group.add(asker.root);
+    cullDolls(asker.root);
     hitBox('errand', ERRAND_AT.x / U - 0.5, ERRAND_AT.y / U - 0.5, 1, 1, 2);
   }
 
@@ -105,6 +107,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
     // Contact shadows only (the dolls' own shadow-map pass would cost about 1.4k triangles each: the square's budget, NOTES CS2).
     c.root.traverse((o) => void (o.castShadow = false));
     group.add(c.root);
+    cullDolls(c.root); // TM3: townsfolk out of view are not drawn
     return { c, i, step: 0, stop: start, wait: 1500 + i * 900, arrived: 0 };
   });
 

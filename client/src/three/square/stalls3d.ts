@@ -12,6 +12,7 @@ import { furnitureModel } from '../models.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import { roleLook } from '../people/roles3d.ts';
 import { bake, bakedGlow, bakedSolid, freeTemplate } from './squareBake.ts';
+import { cullDolls } from './squareQuadrants.ts';
 import { festivalSignPose } from './squareFestival3d.ts';
 import { cooperGoods, curioGoods, masonGoods, parcelGoods, smithGoods, weaverGoods } from './stallGoods3d.ts';
 
@@ -271,6 +272,7 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
       // CS2 budget: sellers stand under their canopy; contact shadow only (no shadow-map pass for the doll).
       c.root.traverse((o) => void (o.castShadow = false));
       group.add(c.root);
+      cullDolls(c.root); // TM3: a seller out of view is not drawn
       sellers.set(s.id, c);
     } catch (e) {
       console.warn('stall seller look', s.seller.role, e);
