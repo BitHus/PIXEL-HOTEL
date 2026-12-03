@@ -16,10 +16,10 @@ export const WORLDS_TARGET: GuideV2Target = { kind: 'hudButton', button: 'worlds
 
 /**
  * Does a game that was just opened start on the square? Only a NEW game (fresh = its start variant) with the square on. The 'bar' trial
- * (?start=bar, START BEHIND YOUR BAR) is an explicit opt-in to start behind the bar, so it keeps the bar; an older save never moves.
+ * (?start=bar, START BEHIND YOUR BAR) is an explicit opt-in to start behind the bar, so it keeps the bar; an older save opens on the square too (owner 3 Dec late).
  */
 export function startsOnSquare(fresh: StartVariant | null, squareOn: boolean): boolean {
-  return squareOn && fresh === 'classic';
+  return squareOn && fresh !== 'bar';
 }
 
 /**

@@ -4,10 +4,10 @@ import { currentStep as guideV2Current, GUIDE_V2_NEW, GUIDE_V2_STEPS, guideV2Ste
 import { SQUARE_TRAVEL, squareGuide, squareGuideTarget, squarePointerAt, startsOnSquare, validateSquareTravel, WORLDS_TARGET } from './squareStart.ts';
 
 describe('START IN THE TOWN (square start)', () => {
-  it('only a new classic game starts on the square, and only while the square is on', () => {
+  it('every game except the bar trial starts on the square, and only while the square is on', () => {
     expect(startsOnSquare('classic', true)).toBe(true);
     expect(startsOnSquare('classic', false)).toBe(false);
-    expect(startsOnSquare(null, true)).toBe(false); // an older save opens where it was
+    expect(startsOnSquare(null, true)).toBe(true); // an older save opens on the square too (owner 3 Dec late)
     expect(startsOnSquare('bar', true)).toBe(false); // the bar trial keeps the bar
   });
 
@@ -82,9 +82,10 @@ describe('START IN THE TOWN (square start)', () => {
     }
   });
 
-  it('flag ON (F7 fixed); with the flag on a NEW game starts on the square, older saves never move', () => {
+  it('flag ON (F7 fixed); with the flag on a NEW game starts on the square, OWNER 3 Dec late: older saves open on the square too', () => {
     expect(CASTLE_SQUARE_ENABLED).toBe(true);
     expect(startsOnSquare('classic', true)).toBe(true);
-    expect(startsOnSquare(null, CASTLE_SQUARE_ENABLED)).toBe(false);
+    expect(startsOnSquare(null, CASTLE_SQUARE_ENABLED)).toBe(true);
+    expect(startsOnSquare('bar', true)).toBe(false);
   });
 });
