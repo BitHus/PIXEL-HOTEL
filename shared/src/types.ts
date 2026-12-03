@@ -212,6 +212,8 @@ export type BaseMaterialId =
   | 'midwinter_stamp_2026'
   // EV3 event tickets (events/midwinterTickets.ts): earned by serving while Midwinter Lights runs, spent at its event stall on limited decor.
   | 'midwinter_ticket'
+  // L14b CARNIVAL TICKET (carnival.ts, flag CARNIVAL_ENABLED): a plain bag item earned by quests, one per game; tradeable later.
+  | 'carnival_ticket'
   // SH1: the dyes (materials.json, crafted at the Dye tub from crops and coal).
   | DyeId;
 export type EnemyDropId =

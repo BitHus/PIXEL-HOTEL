@@ -40,6 +40,7 @@
   {"id": "pine_bough", "name": "Pine bough", "baseValue": 2, "color": 14, "rank": "common", "icon": {"shape": "leaf", "colors": ["forest", "pine"]}},
   {"id": "midwinter_stamp_2026", "name": "Midwinter stamp 2026", "baseValue": 30, "color": 10, "rank": "rare", "icon": {"shape": "coin", "colors": ["gold", "crimson", "white"]}},
   {"id": "midwinter_ticket", "name": "Midwinter ticket", "baseValue": 1, "color": 8, "rank": "common", "noDrop": true, "icon": {"shape": "coin", "colors": ["crimson", "cream", "gold"]}},
+  {"id": "carnival_ticket", "name": "Carnival ticket", "baseValue": 1, "color": 8, "rank": "common", "icon": {"shape": "coin", "colors": ["rust", "cream", "gold"]}},
   {"id": "red_dye", "name": "Red dye", "baseValue": 24, "color": 8, "rank": "common", "icon": {"shape": "dye", "colors": ["red", "crimson"]}},
   {"id": "orange_dye", "name": "Orange dye", "baseValue": 44, "color": 9, "rank": "common", "icon": {"shape": "dye", "colors": ["orange", "rust"]}},
   {"id": "yellow_dye", "name": "Yellow dye", "baseValue": 20, "color": 10, "rank": "common", "icon": {"shape": "dye", "colors": ["gold", "butter"]}},
