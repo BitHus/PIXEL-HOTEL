@@ -176,3 +176,7 @@ Built (NOTES sections HOUSE CHEER + PACKED HOUSE, AISLE CHECK, BOOK COUNTS + FIE
 ## L13 (3 Dec late, owner): THE SQUARE IS ON, FOR EVERY SAVE, AND BECOMES A BIG TOWN
 - The castle square is the default start (CASTLE_SQUARE_ENABLED true); existing saves open on it too (once per page load; ?square=0 turns it off; ?start=bar keeps the bar).
 - It grows into a BIG TOWN MAP like the Travellers Rest town hub (fountain plaza, streets, houses, south wall, a parchment town map with building pins). The Worlds Travel map (circles/pins) stays for when you are inside a room, house or the tavern. Patterns only, original art. Plan: docs/PLAN-TOWN-MAP.md (worker writing it).
+
+## L14 (3 Dec late, owner): A CARNIVAL GROUNDS NEXT TO THE TOWN, OPEN AT SET TIMES (later)
+- The minigames (darts, claw, bests board, cellar rats style rounds, pastimes) eventually live at a carnival / fair place just outside the town, reached from a town exit, open only at certain times (for example evenings and weekends, by the shared day clock, same for everyone).
+- Guardrails (CLAUDE.md 13, 9): opening hours are a place feature, never a timed or limited SALE or offer; no real money; no new gem or gold faucet (tickets/tokens only as the claw already does); closed = the gate shows when it opens. Plan after the big town map: docs/PLAN-TOWN-MAP.md gets a CARNIVAL exit.
