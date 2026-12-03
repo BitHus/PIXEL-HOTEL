@@ -12,6 +12,11 @@ import {
   chopRealmTree,
   decodeRealm,
   discoverLandmarks,
+  discoverLanterns,
+  LANTERN_HUNT_COUNT,
+  lanternLine,
+  lanternSpots,
+  lanternsFound,
   findRealmPath,
   findSpawn,
   fits,
@@ -276,7 +281,21 @@ export const realmApi = {
     // WG12: a landmark the avatar stands at is found once (xp + its decor piece); the drops tick is the realm's steady poll.
     const lm = h.inRealm ? discoverLandmarks(h.state, realmApi.grid(h), realmApi.body(h), now) : null;
     if (lm && lm.found.length > 0) realmApi.commitRealm(h, lm.state);
+    // DC15: the lantern hunt (cosmetic): found by walking close; the view carries the spots so the client can draw the glimmers.
+    let lanterns: RealmDropsView['lanterns'];
+    if (h.inRealm && h.state.realm.gen === 2) {
+      const lt = discoverLanterns(h.state, realmApi.body(h));
+      if (lt.newly.length > 0) realmApi.commitRealm(h, lt.state);
+      const have = lanternsFound(h.state.realm);
+      lanterns = {
+        total: LANTERN_HUNT_COUNT,
+        found: have.length,
+        newly: lt.newly,
+        line: lt.newly.length > 0 ? lanternLine(have.length) : null,
+        spots: lanternSpots(2, h.state.realm.seed).map((p) => ({ i: p.i, x: p.x, y: p.y, z: p.z, found: have.includes(p.i) })),
+      };
+    }
     const landmarks = lm?.found.map((d) => ({ id: d.id, name: d.name, line: d.line, gift: d.gift })) ?? [];
-    return { drops: [...h.state.realm.drops], picked: r.picked, gains, bagFull: r.full.length > 0, banked: r.banked, ...(landmarks.length > 0 ? { landmarks } : {}) };
+    return { drops: [...h.state.realm.drops], picked: r.picked, gains, bagFull: r.full.length > 0, banked: r.banked, ...(landmarks.length > 0 ? { landmarks } : {}), ...(lanterns ? { lanterns } : {}) };
   },
 };

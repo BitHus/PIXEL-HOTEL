@@ -33,4 +33,6 @@ export * from './pondStock.ts';
 export * from './toys.ts';
 // WG12 = first landmarks (fixed list, found once each, xp + one decor piece).
 export * from './landmarks.ts';
+// DC15 = lantern hunt (5 hidden glimmers, cosmetic).
+export * from './lanternHunt.ts';
 export * from './api.ts';
