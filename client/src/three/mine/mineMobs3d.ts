@@ -13,6 +13,7 @@ import { pushOut } from '../crypt/tickTrail.ts';
 import type { MobDraw } from '../crypt/cryptMobs3d.ts';
 import { ball, box, hex, mat } from '../kit.ts';
 import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
+import { GUARDIAN_SCALE, GUARDIAN_TINTS, guardianId } from './mineGuardian.ts';
 import { GemField, type GemSpot } from '../fx/gems3d.ts';
 
 const U = DUNGEON_BLOCK;
@@ -180,6 +181,7 @@ export class MineMobs3d {
     const cols = run.map.cols;
     const k = Math.min(1, dtS * 12);
     const alive = new Set<number>();
+    const gid = guardianId(run);
     for (const e of run.enemies) {
       if (e.hp <= 0) continue;
       alive.add(e.id);
@@ -212,6 +214,7 @@ export class MineMobs3d {
       v.root.position.set(sep.x + kb.x, 0, sep.z + kb.z);
       v.root.visible = lit.has(Math.floor(e.y / U) * cols + Math.floor(e.x / U));
       v.tell.update(v.root.visible ? e.windupMs : 0, t);
+      if (e.id === gid) this.drawGuardian(v, run.dig!.guardian!.phase, t);
       if (v.mob) {
         v.mob.update(livePose(t, windupProgressOf(run, e), t - v.hitAt, speed));
         continue;
@@ -231,6 +234,29 @@ export class MineMobs3d {
       }
     }
     for (const [id] of this.mobs) if (!alive.has(id)) this.kill(id);
+  }
+
+  /** GP3-8: the cave guardian = the skeleton model larger, tinted by phase (a slow pulse from phase 2). */
+  private drawGuardian(v: MobView, phase: 1 | 2 | 3, t: number): void {
+    v.root.scale.setScalar(GUARDIAN_SCALE);
+    const tint = GUARDIAN_TINTS[phase];
+    if (tint === null) return;
+    if (!v.root.userData.gCloned) {
+      // The kit's materials are shared by every mob: clone them once so only the guardian is tinted.
+      v.root.userData.gCloned = true;
+      v.root.traverse((o) => {
+        const mesh = o as THREE.Mesh;
+        if (mesh.material && !Array.isArray(mesh.material)) mesh.material = mesh.material.clone();
+      });
+    }
+    const pulse = 0.12 + (phase === 3 ? 0.14 : 0.06) * Math.sin(t * (phase === 3 ? 9 : 4));
+    v.root.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
+      if (m && 'emissive' in m && !Array.isArray(m)) {
+        m.emissive.setHex(tint);
+        m.emissiveIntensity = pulse * 3;
+      }
+    });
   }
 
   private updateRest(dtS: number, t: number, run: DungeonRun, avatar: { x: number; z: number }): void {
