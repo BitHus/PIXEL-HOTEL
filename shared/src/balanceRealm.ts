@@ -8,7 +8,7 @@ import { getBlockType } from './blockTypes.ts';
 import { getMaterialType } from './materials.ts';
 import { startSizeOf } from './realm/codec.ts';
 import { basePaletteOf, footprintOf, realmWindow } from './realm/grid.ts';
-import { isTerrainKind, realmBlockId } from './realm/kinds.ts';
+import { isTerrainKind, realmBlockId, realmHardness } from './realm/kinds.ts';
 import { baseCell } from './realm/terrain.ts';
 import type { SweepTier } from './config/sweep.ts';
 import { sweepLength, toolHardness } from './sweep.ts';
@@ -56,7 +56,7 @@ function yieldOf(gen: number, seed: number, win: { x0: number; z0: number; x1: n
         const type = getBlockType(id);
         const t = BLOCK_DROPS[type.rank];
         cells++;
-        hits += toolHardness(type.hardness, tier) / line;
+        hits += toolHardness(realmHardness(kind) ?? type.hardness, tier) / line; // W-B8: per-kind hardness
         gems += REALM_TERRAIN_GEMS;
         items[id] = (items[id] ?? 0) + t.block;
         if (type.seedId) items[type.seedId] = (items[type.seedId] ?? 0) + t.seed;

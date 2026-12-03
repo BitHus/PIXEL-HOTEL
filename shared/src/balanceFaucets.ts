@@ -17,6 +17,7 @@ import {
   walletBySource,
   walletGemsPerHour,
   guestShareWithReserve,
+  harvestYield,
   type Stage,
 } from './balance.ts';
 import { hoursToLevel } from './balanceXp.ts';
@@ -57,6 +58,8 @@ import { catalogPrice, catalogTypes } from './economy.ts';
 import { getFurnitureType } from './furniture.ts';
 import { LEVEL_TOTAL_XP } from './levels.ts';
 import { CROP_TYPES } from './materials.ts';
+import { getBlockType } from './blockTypes.ts';
+import { harvestPlant } from './farm.ts';
 import { PACK_TYPES } from './packs.ts';
 import { seededRng } from './rng.ts';
 import { stylePrice, STYLE_TYPES } from './styles.ts';
@@ -211,6 +214,30 @@ export function sweepTapSaving(tier: SweepTier): number {
 export function realmPlantCapHarvestGems(): { harvestsPerHour: number; gemsPerHour: number; punchesPerSecond: number } {
   const harvestsPerHour = REALM_PLANT_CAP * (3_600_000 / SEED_GROW_MS.common);
   return { harvestsPerHour, gemsPerHour: harvestsPerHour * gemsPerEvent('harvest', 'common'), punchesPerSecond: harvestsPerHour / 3600 };
+}
+
+/**
+ * W-B8 BASIC TERRAIN FARM: ONE basic terrain block seed on a full plant cap, every plant punched the moment it ripens and replanted at once
+ * (seeds are never short: basic seeds multiply). Harvests per hour = the lower of the cap rate (cap / grow time) and the PUNCH limit (one
+ * harvest punch + one replant tap per plant, each BLOCK_HIT_COOLDOWN_MS apart). Gems are the WORST case of the real harvest rule (rng 0 =
+ * every chance hits). Value = blocks x baseValue (blocks never sell: a measure only). `growMs` overrides the data grow time (to compare).
+ */
+export function basicFarmRate(blockId: string, cap: number = REALM_PLANT_CAP, growMs?: number): { growMs: number; harvestsPerHour: number; punchLimited: boolean; gemsPerHour: number; itemsPerHour: number; valuePerHour: number } {
+  const type = getBlockType(blockId);
+  const seed = type.seedId as SeedId;
+  const grow = growMs ?? seedGrowMs(seed);
+  const capRate = cap * (3_600_000 / grow);
+  const punchRate = 3_600_000 / (2 * BLOCK_HIT_COOLDOWN_MS);
+  const harvestsPerHour = Math.min(capRate, punchRate);
+  const worst = harvestPlant({ seed, plantedAt: 0, readyAt: 0 }, () => 0);
+  const itemsPerHour = harvestsPerHour * harvestYield(type.rank);
+  return { growMs: grow, harvestsPerHour, punchLimited: punchRate <= capRate, gemsPerHour: harvestsPerHour * worst.gems, itemsPerHour, valuePerHour: itemsPerHour * type.baseValue };
+}
+
+/** W-B8: the punch ceiling of a basic farm (no grow time, however short, gives more): harvests per hour x mean yield x baseValue. */
+export function basicFarmCeiling(blockId: string): number {
+  const type = getBlockType(blockId);
+  return (3_600_000 / (2 * BLOCK_HIT_COOLDOWN_MS)) * harvestYield(type.rank) * type.baseValue;
 }
 
 /**

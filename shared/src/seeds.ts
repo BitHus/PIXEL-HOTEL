@@ -40,7 +40,13 @@ export function seedRank(seed: SeedId): Rank {
 
 /** How long a fresh plant of this seed takes to be fully grown, ms (config SEED_GROW_MS by rank). */
 export function seedGrowMs(seed: SeedId): number {
-  return treeKindOfSapling(seed)?.growMs ?? SEED_GROW_MS[seedRank(seed)]; // WG1: a sapling grows in its tree kind's time
+  const tree = treeKindOfSapling(seed);
+  if (tree) return tree.growMs; // WG1: a sapling grows in its tree kind's time
+  if (!SPLICE_BY_ID.has(seed)) {
+    const block = BLOCK_TYPES.find((b) => b.seedId === seed);
+    if (block?.basic && block.growMs) return block.growMs; // W-B8: basic terrain grows in 30-45 s (blocks.json growMs)
+  }
+  return SEED_GROW_MS[seedRank(seed)];
 }
 
 /** True for a seed that grows a food crop (a crop seed, or a splice seed that grows a crop): it needs soil or a soilHost block (step SG4). */
