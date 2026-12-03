@@ -29,3 +29,16 @@ Optional: allow the hosts for cloud research in the environment network settings
 - L6 picks were made by the manager (crown green, lava-free door zone, Jump/Punch stay, Midwinter numbers as built). Veto if you disagree.
 - Castle square: when 4+ stalls are open the manager proposes turning the flag on and shrinking the menu shop to packs (CQ5: after the tester + your 10 minutes).
 - 14 Dec: Midwinter letter (the manager adds it; on the PC just deploy).
+
+## PC CHECKS FROM THE CLOUD BATCH (3 Dec night, branch ccr-c8d3634d-c3gm0p; nothing below was seen in a browser)
+Do first: merge the branch, `npm run check`, push main, deploy (server first, docs/OPS.md). Then ONE tester pass at 412x915 + 360x780 and one real phone:
+1. GROUND DECALS (ST3-4, realm): look, z-fight (0.012 above the top face), cut-away fade, winter snow, draw calls per chunk on a phone, hitch when planting/harvesting (all decal chunks rebuild on a plant change).
+2. EVENT PENNANT (ST3-13): unfurl / fold, clear of the compass, chips in the Menu popup, night start / cravings week / Midwinter fire; Midwinter re-announces on every page load (persist the key if wanted).
+3. ERRAND BOX (GP3-13): the asker doll at square cell (8,10) may overlap a stall or prop; tap box; panel look; thank-you toast; the regular-lite appears the day after.
+4. BAIT (GP3-9): chip row above the hotbar at the lake AND in the realm (freeArea placement), count drops after a cast, refused bait is silent in the realm, rank floor rare+ is the worker's choice (owner to confirm).
+5. CAVE GUARDIAN + LODES (GP3-8): glow strength, 1.6x guardian, phase tint, tap pick on the bigger mob (enemyAt uses a fixed height), 3x hp / phases / reward are untuned proposals (owner question: first mine boss OK?), reward repeats each visit (no once-only save field).
+6. COMPANION ROWS (GP3-7): lime partner line in rooms and realm, seed card line 'Grows 20% faster beside X', all 8 pairs gain exactly 1.25x (gate).
+7. SLOT GRAMMAR (ST3-5): bag + hotbar row only; rank pip top-right may clash with the NEW ribbon; state hearts moved top-left; catalog, trade, board, chips still the old slots.
+8. WG12 LANDMARKS: toast "Found: ..." in the realm; no art, no marker; gen 2 sites differ from PLAN-WORLD-GAMEPLAY (mill in orchard, stones in birchwood/heath): owner or lead to confirm; gift value limit 80 gems is the worker's number.
+9. PAIRINGS (GP3-10) toast + chalkboard line; LOOP ARROWS (GP3-12) toast after leaving the realm; CHAIN PITCH (GP3-6) listen at 5 fast breaks; SPLICE CLUE (GP3-4) and LINEAGE (GP3-11) lines in the splice dialog / item card; hoe ghost outlines; weekly market line on the cravings chalkboard (I5).
+10. NOT BUILT yet: GP3-3 bench hints (needs the SH7 workbench first), chain pitch ring + pour/harvest chain, bag glow for untried splice pairs, GP3-12 compass glow, errand regular-lite check in a real tavern day.
