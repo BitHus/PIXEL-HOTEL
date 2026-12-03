@@ -1,3 +1,5 @@
+2026-12-03 [worker TESTER 3 DEC B] FIXLIST items 2-7: letter envelope hides behind panels/bag, realm toasts clear of Punch/Jump, far toys check (harness only; e2e resync()), plain 'taken' toast, bag drawer without double hotbar (cap 440 px), roof fade behind the tavern + camera reset to the front on realm entry (gen 2 spawn).
+
 # PROJECT NEWS (every session and every worker reads the top 30
 2026-12-03 [designer ONLINE TEST 2ACC] docs/PLAN-ONLINE-TEST-2ACC.md (ROADMAP I6): shortest safe path to a 2-account test on server.pocketbarrel.com: S0 tester gate + flags, S1 presence (ws, server paths), S2 suite visit (O5), S3 chat + filter/report/mute/rates, S4 server POUCH (server-minted test kinds, own ledger, local saves untouched), S5 real trade (pouch only, one transaction), S6 audit/reverse/kill switch; owner D1-D5. Docs only.
 

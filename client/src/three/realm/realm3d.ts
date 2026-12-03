@@ -389,6 +389,10 @@ export function setupRealm3d(h: Realm3dHooks) {
         stand = { ...ds };
         body = { x: ds.x + 0.5, y: ds.y, z: ds.z + 0.5 };
         faceYaw = plan.awayYaw;
+        // Out of the tavern door the camera looks at the FRONT (the kept session yaw can sit behind the building, where the avatar at the
+        // doorstep is seen through the wall's dither hole: tester 3 Dec B 7 on gen 2).
+        cam.resetYaw();
+        cam.snapNow();
       }
     }
     walker = new RealmWalker(me.c, stand);
