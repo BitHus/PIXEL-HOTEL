@@ -38,6 +38,12 @@ export interface InventoryDrawerHooks {
   storage: SaveStorage;
   /** SH2: is this stack held or worn right now (a check on its cell)? */
   equipped(id: string): boolean;
+  /** GP3-4 COULD TRY: does this seed glow (an untried splice pair with another bag seed)? Class `could-try` on its cell. */
+  couldTry?(id: string): boolean;
+  /** GP3-4: the player tapped a glowing seed (it glows once; the caller remembers its pairs). */
+  couldTryLooked?(id: string): void;
+  /** GP3-6 / GP3-12: the loop line for a material ("Next: Root ale at the barrel -> the taps"), or null. */
+  next?(id: string): string | null;
   /** The hotbar element: the peek row (the handle goes on it, it rides up with the sheet). */
   hotbar: HTMLElement;
   /** The Bag button at the hotbar's right end (toggles the drawer). */
@@ -242,6 +248,9 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     const words = el('span', 'inv3d-info-words');
     const sub = e.kind === 'clothes' ? `spare x${e.count}` : `x${e.count}${e.kind === 'material' ? `, worth ${getMaterialType(e.id as MaterialId).baseValue} gems each` : ''}`;
     words.append(rarityNameEl(e.name, e.rank), el('span', 'inv3d-info-sub', sub));
+    // GP3-6 / GP3-12: one calm line with where this goes next in the loop (shared chainLine), only when the data has one.
+    const next = e.kind === 'material' ? (h.next?.(e.id) ?? null) : null;
+    if (next) words.append(el('span', 'inv3d-info-next', next));
     const acts = el('span', 'inv3d-acts');
     if (e.kind === 'furniture') {
       const b = button('Place', 'Place it in this room', () => {
@@ -315,9 +324,14 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       }
       c.classList.toggle('dim', e.count === 0 || (e.kind === 'furniture' && !h.usable(e.id)));
       c.classList.toggle('picked', e.id === picked);
+      c.classList.toggle('could-try', h.couldTry?.(e.id) === true);
       c.addEventListener('click', () => {
         picked = picked === e.id ? null : e.id;
         looked(e);
+        if (c.classList.contains('could-try')) {
+          c.classList.remove('could-try');
+          h.couldTryLooked?.(e.id);
+        }
         c.querySelector('.inv3d-new')?.remove();
         c.classList.remove('is-new');
         if (assign && assign.id !== picked) setAssign(null);

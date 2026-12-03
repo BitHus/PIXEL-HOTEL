@@ -57,12 +57,18 @@ export interface InputHooks {
   disown?(id: number): void;
   /** REVIEW M5: true = the claimed press goes on when a second finger lands (a build drag, a held pour); the second finger is ignored. */
   keepsClaim?(): boolean;
+  /** TWO THUMBS: true = this pointer is ignored for its whole life (a palm wider than PALM_PX). */
+  ignore?(e: PointerEvent): boolean;
+  /** TWO THUMBS: false = the two points lie in different zones (move / act): such fingers never join a pinch / twist. */
+  sameSide?(a: Screen, b: Screen): boolean;
 }
 
 export function attachInput(canvas: HTMLElement, h: InputHooks): void {
   const pointers = new Map<number, Screen>();
   /** Pointers owned by another module (hooks.own): ignored until they lift. */
   const owned = new Map<number, { x: number; y: number; t: number; last: Screen }>();
+  /** TWO THUMBS: pointers ignored until they lift (a palm). */
+  const ignored = new Set<number>();
   let down: { id: number; x: number; y: number; t: number; claimed: boolean; holding: boolean; panning: boolean; last: Screen } | null = null;
   /** The right mouse button is turning the room: its pointer id and last x (CSS px). */
   let turning: { id: number; x: number } | null = null;
@@ -99,10 +105,20 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
 
   canvas.addEventListener('pointerdown', (e) => {
     e.preventDefault();
+    if (h.ignore?.(e)) {
+      ignored.add(e.pointerId);
+      return;
+    }
     canvas.setPointerCapture?.(e.pointerId);
     const now = performance.now();
+    const here = { x: e.clientX, y: e.clientY };
     // REVIEW M4: a plain press that just went down and has not moved + this finger = a two-finger twist, so the stick must not take this one.
-    const joinPress = e.button === 0 && down !== null && !down.claimed && pointers.size === 1 && joinsTwist(now - down.t, Math.hypot(down.last.x - down.x, down.last.y - down.y));
+    const joinPress =
+      e.button === 0 &&
+      down !== null &&
+      !down.claimed &&
+      pointers.size === 1 &&
+      joinsTwist(now - down.t, Math.hypot(down.last.x - down.x, down.last.y - down.y), h.sameSide?.(down, here) ?? true);
     if (e.button === 0 && !joinPress && h.own?.(e)) {
       owned.set(e.pointerId, { x: e.clientX, y: e.clientY, t: now, last: { x: e.clientX, y: e.clientY } });
       return;
@@ -110,7 +126,7 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     // REVIEW M4: a stick finger that just went down and has not moved + this finger = a twist: the stick lets go, nobody walks.
     if (e.button === 0 && pointers.size === 0 && h.disown) {
       for (const [id, o] of owned) {
-        if (!joinsTwist(now - o.t, Math.hypot(o.last.x - o.x, o.last.y - o.y))) continue;
+        if (!joinsTwist(now - o.t, Math.hypot(o.last.x - o.x, o.last.y - o.y), h.sameSide?.(o, here) ?? true)) continue;
         h.disown(id);
         owned.delete(id);
         pointers.set(id, o.last);
@@ -224,6 +240,7 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     h.panEnd?.();
   };
   const end = (e: PointerEvent, cancelled: boolean): void => {
+    if (ignored.delete(e.pointerId)) return;
     if (owned.delete(e.pointerId)) return;
     if (turning && turning.id === e.pointerId && (cancelled || (e.buttons & 2) === 0)) return endTurn();
     if (midPan && midPan.id === e.pointerId && (cancelled || (e.buttons & 4) === 0)) return endMid();
@@ -276,6 +293,7 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     down = null;
     pointers.clear();
     owned.clear();
+    ignored.clear();
     pinch = 0;
     endTwist();
     stopSpin();

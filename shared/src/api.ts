@@ -15,13 +15,18 @@ import type { Avatar, AvatarLook } from './avatar.ts';
 import type { Room } from './room.ts';
 import type { NightCard, NightRefusal } from './tavernNight.ts';
 import type { RenownView } from './renown.ts';
+import type { HouseView } from './houseView.ts';
+import type { Crumb } from './tableTidy.ts';
+import type { SignatureView } from './signature.ts';
 import type { CommissionBoard, CommissionRefusal } from './commissions.ts';
 import type { WeekCravings } from './cravings.ts';
-import type { SquareView } from './square.ts';
+import type { CalendarWeek, WeeklyRoundUp } from './tavernCalendar.ts';
+import type { GoodsKind, SquareView, StallId } from './square.ts';
 import type { VisitorsView } from './visitors.ts';
 import type { ErrandView } from './errands.ts';
 import type { RatsRound } from './cellarRats.ts';
 import type { LanternProblem, MidwinterView } from './events/midwinter.ts';
+import type { MidwinterStallView, MidwinterStallProblem } from './events/midwinterTickets.ts';
 import type { SeasonLook } from './seasons.ts';
 import type { AwaySummary } from './awaySummary.ts';
 import type { ClawAim, ClawOutcome, ClawRefusal, ClawView } from './claw.ts';
@@ -152,6 +157,12 @@ export interface TavernView {
   renown: RenownView;
   /** K1 slice 6: the drink and dish guests crave this week (empty before renown rank 2): a star on menu rows and order chips. */
   craved: string[];
+  /** D-TR2 + D-TR15: the house cheer gauge and the packed house marks (houseView.ts). Optional (a view without it shows nothing). */
+  house?: HouseView;
+  /** D-TR4 WIPE-DOWN: the live crumb marks (seat key + world px; tableTidy.ts). Optional (missing = none). */
+  crumbs?: Crumb[];
+  /** D-TR6 HOUSE SIGNATURE: the current signature dish, or null while none (signature.ts). Optional (missing = none). */
+  signature?: SignatureView | null;
 }
 
 /** One row of the Menu panel: a drink or dish the player owns or has set, with its menu choice and the last prices paid. */
@@ -228,6 +239,12 @@ export interface PackOpenResult {
   packId: string;
   finds: PackFind[];
   gains: GainList;
+}
+
+/** CS4: what a stall buy gave (gains may be empty for a hat or a style); first = the first catalog piece of the game. */
+export interface StallBuyResult {
+  gains: GainList;
+  first: boolean;
 }
 
 export interface BuyResult {
@@ -539,8 +556,18 @@ export interface GameAPI extends RealmGameAPI {
   handInAllCommissions(tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[] }>;
   /** K1 slice 6: the cravings chalkboard: this week and the next two (shown from renown rank 2; open = the pay counts). */
   getCravings(): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }>;
+  /** D-TR7 + EE6: the tavern calendar wall (CALENDAR_WEEKS weeks of cravings + festivals) and last week's round-up line; read only. */
+  getTavernCalendar(): Promise<{ weeks: CalendarWeek[]; roundUp: WeeklyRoundUp }>;
+  /** D-TR4 WIPE-DOWN: wipes the crumbs at seat `key` (the seat is fresh: +renown for its next guest). False = no crumbs there or not in the tavern. */
+  wipeCrumbs(key: string): Promise<boolean>;
+  /** D-TR6 HOUSE SIGNATURE: the next word pair for the signature's name; the new view, or null while there is no signature. */
+  renameSignature(): Promise<SignatureView | null>;
   /** CS1 THE CASTLE SQUARE (read only): every stall, its seller and, for an open stall, its goods at the catalog's own prices. Buying stays buyCatalog / buySeeds / ... */
   getSquare(): Promise<SquareView>;
+  /** CS4 THE STALL BUY (the seam for P5): refuses a thing the stall does not sell now (square.ts stallOfItem; the Odd Shelf also this week's
+   * shelf) or a stall that is not open, then runs the SAME rule as the catalog buy (buyCatalog / buySeeds / buyBlocks / buyStyle / buyHat /
+   * buyGear: same price, same ledger reason). qty is for seeds and blocks (else 1). Packs are not bought here: they open with openPack. */
+  buyAtStall(stall: StallId, kind: GoodsKind, id: string, qty?: number): Promise<StallBuyResult | null>;
   /** GP3-13: today's errand at the square gate (null when all are done); read only. */
   getErrand(): Promise<ErrandView | null>;
   /** GP3-13: hand the asked items over (once per errand): the thank-you note and the gift's name, or null when refused. */
@@ -559,6 +586,10 @@ export interface GameAPI extends RealmGameAPI {
   lightMidwinterLantern(index: number): Promise<{ ok: true; lit: number } | { ok: false; problem: LanternProblem | 'outside' }>;
   /** EV3-1: takes the fixed reward once every task is done (the limited pieces into the bag), or null. */
   claimMidwinter(): Promise<{ furniture: string[]; materials: Record<string, number> } | null>;
+  /** EV3: the Midwinter event stall (tickets in the bag, limited decor rows with price and stock left). Read only. */
+  getMidwinterStall(): Promise<MidwinterStallView>;
+  /** EV3: buys one limited piece at the event stall for tickets (never gems or gold), or why not. */
+  buyMidwinterStall(id: string): Promise<{ ok: true } | { ok: false; problem: MidwinterStallProblem }>;
   /** C6: JOIN the singing guest (renown for the table, a 1 gem tip on the singer's order at most once per SONG_TIP_GAP_MS), or null when no song runs. */
   joinSong(guestId: number): Promise<{ renown: number; tip: number; mates: number[] } | null>;
   /** C6: HUSH the singing guest (the waiting guests get more patience), or null when no song runs. */

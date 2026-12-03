@@ -2,7 +2,7 @@
 // (rumble, murmur, hearth, wind, air); a place only decides each layer's target gain (ambienceMix.bedTargets), and a change of place
 // crossfades them over AMBIENCE_FADE_S. Slow LFOs breathe the murmur, hearth and wind. Cheap: 5 looping sources, 3 oscillators, no per-frame work.
 import { AMBIENCE_FADE_S } from '@pixel-hotel/shared';
-import { ambienceGain, bedTargets, BED_LAYERS, seamlessNoise, type BedLayer, type BedScene } from './ambienceMix.ts';
+import { ambienceGain, bedTargets, BED_LAYERS, seamlessNoise, type BedLayer, type BedScene, type SoundZone, type BedWeather } from './ambienceMix.ts';
 
 const LOOP_S = 6;
 const SEAM_S = 1;
@@ -32,6 +32,8 @@ export class AmbienceBed {
   private scene: BedScene | null = null;
   private crowd = 0;
   private night = false;
+  private zone: SoundZone | null = null;
+  private weather: BedWeather | null = null;
   private volume = 0.6;
   private active = false;
   private stopTimer = 0;
@@ -55,8 +57,10 @@ export class AmbienceBed {
   }
 
   /** Place, crowd 0..1 and day or night; call whenever they change (cheap). `allowed` false (sound off) stops everything. */
-  set(scene: BedScene | null, crowd: number, night: boolean, allowed: boolean): void {
+  set(scene: BedScene | null, crowd: number, night: boolean, allowed: boolean, zone: SoundZone | null = null, weather: BedWeather | null = null): void {
     this.scene = allowed ? scene : null;
+    this.weather = weather;
+    this.zone = zone;
     this.crowd = crowd;
     this.night = night;
     this.sync();
@@ -74,7 +78,7 @@ export class AmbienceBed {
         this.stopTimer = 0;
       }
       if (!this.active) this.start();
-      const t = bedTargets(this.scene, this.crowd, this.night);
+      const t = bedTargets(this.scene, this.crowd, this.night, this.zone, this.weather);
       this.out.gain.setTargetAtTime(gain, ctx.currentTime, 0.05);
       for (const l of BED_LAYERS) this.level.get(l)?.gain.setTargetAtTime(t[l], ctx.currentTime, tc);
     } else if (this.active && !this.stopTimer) {

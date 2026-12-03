@@ -1,10 +1,10 @@
 // GP3-5 part 2: axe tiers (fewer hits per tree, same wood) and the WIDE HOE (a row of seeds per tap, one seed per plant, farm tills for free).
 import { describe, expect, it } from 'vitest';
-import { AXE_TREE_HITS, HOE_ROW } from './config/sweep.ts';
+import { AXE_TREE_HITS, HOE_ENABLED, HOE_ROW } from './config/sweep.ts';
 import { AXE_COOLDOWN_MS, TREE_HITS } from './config/lakeside.ts';
 import { FARM_START_SOIL, SOIL_STYLE } from './config.ts';
 import { isSoil } from './farm.ts';
-import { forgePiece, nextPiece } from './forge.ts';
+import { canForge, forgePiece, forgeSlotOpen, nextPiece } from './forge.ts';
 import { ownedHoe } from './gear.ts';
 import type { GameState } from './gameState.ts';
 import { plantSeedRow, roomRowPreview } from './hoeRow.ts';
@@ -60,15 +60,19 @@ describe('axe tiers', () => {
   });
 });
 
-describe('wide hoe rows', () => {
-  it('forged from bars in the hoe slot; the row is 3 with it, 1 without or with the setting off', () => {
+describe('wide hoe rows (the row rule, kept behind HOE_ENABLED)', () => {
+  it('owner 3 Dec: the wide hoe is off: not forged, no slot in the forge, and an owned hoe (old save) plants ONE cell', () => {
+    expect(HOE_ENABLED).toBe(false);
     expect(ownedHoe([])).toBeNull();
-    expect(nextPiece([], 'hoe')?.id).toBe('wide_hoe');
-    const s = forgePiece(rich(), 'wide_hoe', 1)!;
-    expect(ownedHoe(s.player.gear)?.id).toBe('wide_hoe');
-    expect(hoeRowLength(s.player.gear)).toBe(HOE_ROW);
-    expect(hoeRowLength(s.player.gear, false)).toBe(1);
+    expect(nextPiece([], 'hoe')?.id).toBe('wide_hoe'); // the data stays for old saves
+    expect(canForge(rich(), 'wide_hoe')).toBe(false);
+    expect(forgePiece(rich(), 'wide_hoe', 1)).toBeNull();
+    expect(forgeSlotOpen('hoe')).toBe(false);
+    expect(forgeSlotOpen('pickaxe')).toBe(true);
+    expect(hoeRowLength(['wide_hoe'])).toBe(1);
+    expect(hoeRowLength(['wide_hoe'], false)).toBe(1);
     expect(hoeRowLength([])).toBe(1);
+    expect(HOE_ROW).toBeLessThanOrEqual(3);
   });
   it('rows run ACROSS the swing: a swing along x gives cells above and below, nearest first', () => {
     expect(rowLine2({ c: 2, r: 5 }, { c: 4, r: 5 }, 3)).toEqual([{ c: 4, r: 6 }, { c: 4, r: 4 }]);

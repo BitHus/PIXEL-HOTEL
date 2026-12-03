@@ -1,0 +1,192 @@
+diff --git a/client/src/three/charMaker/charMaker3d.css b/client/src/three/charMaker/charMaker3d.css
+index cf332347..b2bb4b4e 100644
+--- a/client/src/three/charMaker/charMaker3d.css
++++ b/client/src/three/charMaker/charMaker3d.css
+@@ -584,3 +584,96 @@
+ @media (prefers-reduced-motion: reduce) {
+   .cm3d-tab:active { transform: none; }
+ }
++
++/* ---------- START-UP PASS (ui 3 Dec, docs/ART-ONE-WORLD-LOOK.md D5-D7): the maker on the one panel family ----------
++   Radii from the tokens (sheet r12, input r8), picture tiles and room cards are plum-wood .ui-card surfaces (1 px lit top, ink ring,
++   2 px hard drop) instead of flat ink boxes with radial glows; selected = the candle ring only; a ranked piece = its rank lip, no glow.
++   The stage discs (turn, Surprise me) wear the HUD disc look. Nothing renamed, no sizes under 44 px. */
++.cm3d-panel.ui-panel {
++  border-radius: var(--r-m) var(--r-m) 0 0;
++  box-shadow: var(--ui-edge), 0 0 0 1px var(--ui-ink), 0 -8px 24px rgba(24, 20, 37, 0.5);
++}
++.cm3d-round,
++.cm3d-dice {
++  border-radius: var(--r-full);
++  background: var(--ui-hud);
++  box-shadow: var(--ui-surface);
++}
++.cm3d-round:active,
++.cm3d-dice:active {
++  transform: scale(0.96);
++}
++.cm3d-name-input {
++  border-radius: var(--r-s);
++  background: var(--ui-well);
++  box-shadow: inset 0 0 0 1px var(--ui-ink), inset 0 2px 0 rgba(24, 20, 37, 0.6);
++}
++.cm3d-name-input:focus {
++  box-shadow: inset 0 0 0 2px var(--ui-accent);
++}
++.cm3d-tile,
++.cm3d-shape {
++  border-radius: var(--r-m);
++  background: var(--ui-card);
++  box-shadow: var(--ui-surface);
++  color: var(--ui-cream);
++}
++.cm3d-tile:active {
++  transform: translateY(1px);
++}
++.cm3d-tile.selected,
++.cm3d-shape.selected {
++  background: var(--ui-card-hi);
++  box-shadow: inset 0 0 0 2px var(--ui-accent), var(--ui-ring), var(--ui-drop);
++}
++.cm3d-shape.selected {
++  color: var(--ui-accent);
++}
++.cm3d-tile.ranked {
++  background: var(--ui-card);
++  box-shadow: inset 0 -3px 0 var(--rank), var(--ui-surface);
++}
++.cm3d-tile.ranked.selected {
++  background: var(--ui-card-hi);
++  box-shadow: inset 0 0 0 2px var(--ui-accent), inset 0 -4px 0 var(--rank), var(--ui-ring), var(--ui-drop);
++}
++.cm3d-tile.ranked::after {
++  display: none;
++}
++.cm3d-plan {
++  border-radius: 4px;
++}
++.cm3d .cm3d-foot .btn {
++  border-radius: var(--r-full);
++  box-shadow: var(--ui-surface);
++  background: var(--ui-well);
++}
++.cm3d .cm3d-foot .btn.primary {
++  background: var(--ui-accent);
++  box-shadow: inset 0 1px 0 #fee761, var(--ui-ring), var(--ui-drop);
++  color: var(--ui-ink);
++}
++.cm3d .cm3d-foot .btn:active {
++  transform: translateY(1px);
++}
++.cm3d-avatar-panel .cm3d-mini {
++  border-radius: var(--r-m);
++}
++@media (min-width: 760px) and (min-height: 480px) {
++  .cm3d-panel.ui-panel {
++    border-radius: var(--r-m);
++    box-shadow: var(--ui-edge), 0 0 0 1px var(--ui-ink), 0 12px 32px rgba(24, 20, 37, 0.55);
++  }
++}
++@media (max-height: 479px) and (orientation: landscape) {
++  .cm3d-panel.ui-panel {
++    border-radius: var(--r-m) 0 0 var(--r-m);
++  }
++}
++@media (prefers-reduced-motion: reduce) {
++  .cm3d-round:active,
++  .cm3d-dice:active,
++  .cm3d-tile:active {
++    transform: none;
++  }
++}
+diff --git a/client/src/three/charMaker/charMaker3d.ts b/client/src/three/charMaker/charMaker3d.ts
+index 34b1417a..59297abf 100644
+--- a/client/src/three/charMaker/charMaker3d.ts
++++ b/client/src/three/charMaker/charMaker3d.ts
+@@ -121,7 +121,7 @@ export function runCharMaker3d(parent: HTMLElement, start: AvatarLook = START_LO
+     pickers.setLook(look);
+     const next = textButton('Next: your room', () => {
+       if (!cleanDisplayName(name.value)) {
+-        problem.textContent = `Pick a name: up to ${DISPLAY_NAME_MAX} letters, digits and spaces.`;
++        problem.textContent = 'Pick a name first.'; // the line above already says the rule (start-up pass: one short line)
+         name.focus();
+         return;
+       }
+@@ -149,7 +149,7 @@ export function runCharMaker3d(parent: HTMLElement, start: AvatarLook = START_LO
+       return [shape.id, card] as const;
+     });
+     for (const [id, c] of cards) c.classList.toggle('selected', id === hotelShape);
+-    step2.append(el('h2', 'cm3d-h2', 'Pick your hotel room'), el('div', 'cm3d-sub', 'Your own room to build in. It grows later with room upgrades; the tavern comes with it.'), grid);
++    step2.append(el('h2', 'cm3d-h2', 'Pick your hotel room'), el('div', 'cm3d-sub', 'Your own room to build in. It grows with upgrades.'), grid);
+     const back = textButton('Back', () => show(1), 'cm3d-back');
+     const go = textButton('Open my tavern', () => {
+       const clean = cleanDisplayName(name.value);
+diff --git a/client/src/three/game/guideCard3d.css b/client/src/three/game/guideCard3d.css
+index 5e1dfa93..f3d8816f 100644
+--- a/client/src/three/game/guideCard3d.css
++++ b/client/src/three/game/guideCard3d.css
+@@ -96,3 +96,20 @@
+ @keyframes g2-glow { 50% { outline-color: #fff6e0; } }
+ @media (prefers-reduced-motion: reduce) { #ui .g2-dot, .g2-hl { animation: none; } }
+ body.in-crypt3d #ui .g2.ui-panel, body.in-mine3d #ui .g2.ui-panel { display: none !important; }
++/* START-UP PASS (ui 3 Dec, docs/ART-ONE-WORLD-LOOK.md D5/D6): the guide card was a square box with square ghost buttons (hard frames).
++   Now r12 with the D6 surface; the round button is a HUD disc; Hint / Skip are .ui-chip-style pills (40 px, 44 px hit); the step rows r8.
++   The pinned (folded) state keeps no frame (OWNER PHONE 2 DEC #5). Selectors unchanged. */
++#ui .g2.ui-panel:not(.pinned) { border-radius: var(--r-m); box-shadow: var(--ui-surface); padding: 2px 10px 2px 2px; }
++#ui .g2-btn { border-radius: var(--r-full); background: var(--ui-hud); box-shadow: var(--ui-surface); }
++#ui .g2-bar { border-radius: var(--r-full); background: var(--ui-well); }
++#ui .g2-bar > i { border-radius: var(--r-full); }
++#ui .g2-more { padding: 2px 0 6px 4px; }
++#ui .g2-row { gap: 8px; }
++#ui .g2.ui-panel .g2-row .btn { position: relative; height: 40px; min-height: 40px; min-width: 72px; margin: 2px 0; padding: 0 16px; border-radius: var(--r-full); background: var(--ui-well); box-shadow: var(--ui-surface); color: var(--ui-cream); font-size: 14px; }
++#ui .g2.ui-panel .g2-row .btn::after { content: ""; position: absolute; inset: -2px 0; }
++#ui .g2.ui-panel .g2-row .btn:active { transform: scale(0.96); }
++#ui .g2.ui-panel .g2-row .btn.primary { background: var(--ui-accent); box-shadow: inset 0 1px 0 #fee761, var(--ui-ring), var(--ui-drop); color: var(--ui-ink); }
++#ui .g2.ui-panel .g2-row .g2-skip.holding { box-shadow: inset 0 0 0 2px var(--ui-accent), var(--ui-ring), var(--ui-drop); }
++#ui .g2-step { border-radius: var(--r-s); background: var(--ui-well); }
++#ui .g2-step.now { box-shadow: inset 0 0 0 2px var(--ui-accent); }
++@media (prefers-reduced-motion: reduce) { #ui .g2.ui-panel .g2-row .btn:active { transform: none; } }
+diff --git a/client/src/three/game/updateLetter3d.css b/client/src/three/game/updateLetter3d.css
+index 66a596a3..be523fa5 100644
+--- a/client/src/three/game/updateLetter3d.css
++++ b/client/src/three/game/updateLetter3d.css
+@@ -165,3 +165,13 @@ body.in-square3d #ui .letter-env, body.in-lake3d #ui .letter-env, body.in-realm3
+   #ui .letter-title { font-size: 15px; line-height: 18px; }
+   #ui .letter-line { line-height: 18px; }
+ }
++
++/* START-UP PASS (ui 3 Dec, docs/ART-ONE-WORLD-LOOK.md D5/D6): the letter stays parchment (a page, like the Book: D7 allows it) but
++   loses the hard square box: card r12 with the 3 px wood rim of the panel family, envelope r8, Close a full pill (44 px), past-letter
++   rows r8. Colours unchanged. */
++#ui .letter-card { border-radius: var(--r-m); }
++#ui .letter-env-paper { border-radius: var(--r-s); }
++#ui .letter-close { padding: 0 20px; border-radius: var(--r-full); box-shadow: inset 0 1px 0 rgba(234, 212, 170, 0.18), 0 0 0 1px #3a2a1c, 0 2px 0 #3a2a1c; font-size: 15px; }
++#ui .letter-close:active { transform: translateY(1px); box-shadow: 0 0 0 1px #3a2a1c, 0 1px 0 #3a2a1c; }
++#ui .letter-old { border-radius: var(--r-s); }
++@media (prefers-reduced-motion: reduce) { #ui .letter-close:active { transform: none; } }
+diff --git a/client/src/three/title/title3d.css b/client/src/three/title/title3d.css
+index d27a7c4e..d96d16c6 100644
+--- a/client/src/three/title/title3d.css
++++ b/client/src/three/title/title3d.css
+@@ -12,6 +12,21 @@
+ }
+ .title3d-play:focus-visible { outline: 3px solid #fee761; outline-offset: 4px; }
+ .title3d-play.pressed { transform: translateX(-50%) translateY(4px) scale(0.96); box-shadow: inset 0 3px 0 #f77622aa, 0 2px 0 #3e2731; animation: none; opacity: 0; transition: opacity 0.4s; }
++/* START-UP PASS (ui 3 Dec, ONE WORLD LOOK D5-D7): Play is the ONE candle primary of the game (same family as the maker's
++   'Next' and 'Open my tavern'), a full pill with the D6 ink ring + hard drop; no red gradient, no hard yellow frame (the
++   programmatic focus showed a 3 px butter box round it on every phone). Keyboard focus = a soft cream ring. */
++.title3d-play {
++  min-width: 200px;
++  border: 0;
++  border-radius: var(--r-full, 999px);
++  background: var(--ui-accent, #feae34);
++  color: var(--ui-ink, #181425);
++  text-shadow: none;
++  box-shadow: inset 0 3px 0 #fee761, inset 0 -4px 0 rgba(247, 118, 34, 0.55), 0 0 0 2px #181425, 0 5px 0 #181425, 0 0 32px rgba(254, 174, 52, 0.35);
++}
++.title3d-play:focus { outline: none; }
++.title3d-play:focus-visible { outline: 2px solid var(--ui-cream, #ead4aa); outline-offset: 4px; }
++.title3d-play.pressed { box-shadow: inset 0 3px 0 #fee761, 0 0 0 2px #181425, 0 1px 0 #181425; }
+ .title3d-cover { position: absolute; inset: 0; background: radial-gradient(circle at 50% 45%, #feae34, #b86f50 55%, #3e2731); opacity: 0; pointer-events: none; }
+ .title3d-cover.on { opacity: 1; animation: title3d-fadeout 0.55s ease-in 0.05s forwards; }
+ @keyframes title3d-breathe { 50% { transform: translateX(-50%) scale(1.05); } }

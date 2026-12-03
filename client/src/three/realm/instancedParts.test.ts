@@ -107,4 +107,34 @@ describe('OW4 instanced parts', () => {
     ims[0]!.getMatrixAt(69, m);
     expect(new THREE.Vector3().setFromMatrixPosition(m).x).toBeCloseTo(69);
   });
+
+  it('G2-1: a cull test leaves the proxies it does not need out of every bucket (same meshes, fewer instances)', () => {
+    const parent = new THREE.Group();
+    const parts = new InstancedParts(parent);
+    const t = template();
+    for (let i = 0; i < 40; i++) {
+      const r = t.clone();
+      r.position.set(i, 0, 0);
+      parts.add(r);
+    }
+    parts.sync();
+    const meshes = instanced(parent).length;
+    expect(instanced(parent).every((im) => im.count === 40)).toBe(true);
+    const asked: boolean[] = [];
+    parts.cull = (box, casts) => {
+      asked.push(casts);
+      // The box is round the proxy's origin (x = its index): keep the first 10.
+      return box.getCenter(new THREE.Vector3()).x < 9.5;
+    };
+    parts.sync();
+    expect(instanced(parent).length).toBe(meshes);
+    expect(instanced(parent).every((im) => im.count === 10)).toBe(true);
+    expect(asked.every((c) => c)).toBe(true);
+    parts.cull = () => false;
+    parts.sync();
+    expect(instanced(parent).every((im) => im.count === 0 && !im.visible)).toBe(true);
+    parts.cull = null;
+    parts.sync();
+    expect(instanced(parent).every((im) => im.count === 40)).toBe(true);
+  });
 });

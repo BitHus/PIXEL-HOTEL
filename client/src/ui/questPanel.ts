@@ -37,7 +37,7 @@ function meterBar(done: number, total: number): HTMLElement {
 
 function reward(gems: number): HTMLElement {
   const c = el('span', 'quest-reward');
-  c.append(pixelIcon('gem'), el('span', '', String(gems)));
+  c.append(pixelIcon('gem-small'), el('span', '', String(gems)));
   return c;
 }
 
@@ -103,6 +103,8 @@ export function createQuestPanel(parent: HTMLElement, take: (claimId: string) =>
         text.classList.toggle('open', opened.has(r.claimId));
       });
     }
+    // LW2 LAND JOBS: where the job is, from the API ("north-east of your door"), under the text while it is open.
+    if (r.where && !r.claimed) main.append(el('div', 'quest-row-where', r.where));
     // A one-step quest needs no bar: its state says it all.
     if (r.target > 1) {
       const meter = el('div', 'quest-meter');

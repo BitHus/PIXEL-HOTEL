@@ -113,6 +113,10 @@ export interface FurnitureType {
   claw?: boolean;
   /** F1: bound to the player (claw prizes, owner Q60 open): never dropped or traded. */
   noDrop?: boolean;
+  /** EV3 event decor: the 3D model of this OTHER type id is drawn for this piece (a reused model, e.g. a Midwinter copy of the candle stand), until it gets its own. */
+  modelOf?: string;
+  /** EV3 event decor: palette name of a soft tint laid over the reused model (render hook; missing = the model's own colours). */
+  tint?: string;
   /** True for the brewing barrel (step 9t): crops go in, mugs come out (brewing.ts). */
   brews?: boolean;
   /** True for the keg rack (step K2): it holds CASK_SLOTS casks, each ripening mugs of one drink (casks.ts). */
@@ -206,6 +210,8 @@ export type BaseMaterialId =
   // EV3-1 MIDWINTER LIGHTS (events/midwinter.ts): the bough from a realm tree felled during the event, and the dated keepsake stamp.
   | 'pine_bough'
   | 'midwinter_stamp_2026'
+  // EV3 event tickets (events/midwinterTickets.ts): earned by serving while Midwinter Lights runs, spent at its event stall on limited decor.
+  | 'midwinter_ticket'
   // SH1: the dyes (materials.json, crafted at the Dye tub from crops and coal).
   | DyeId;
 export type EnemyDropId =
@@ -370,6 +376,8 @@ export type LedgerReason =
   | 'exchange'
   // EV3-1 MIDWINTER LIGHTS: a bough from a felled realm tree, the event's limited rewards (events/midwinter.ts).
   | 'event'
+  // LW3 DAILY WILD FINDS (realm/dailyFinds.ts): a find dug up (a note, plus the decor piece when it gives one; its items pop as drops).
+  | 'wild_find'
   | 'debug';
 
 export interface LedgerEntry {
@@ -392,7 +400,7 @@ export interface LedgerEntry {
 
 /** Gear made at the forge (section 10c, shared/data/forge.json). Player.gear holds at most one
  *  piece per slot (weapon, armor, pickaxe): an upgrade replaces the piece before it. */
-export type GearId = 'copper_sword' | 'iron_sword' | 'mithril_sword' | 'leather_armor' | 'iron_armor' | 'mithril_armor' | 'copper_pickaxe' | 'iron_pickaxe' | 'steel_pickaxe' | 'copper_axe' | 'iron_axe' | 'steel_axe' | 'wide_hoe' | 'copper_reel_rod' | 'mithril_rod' | 'bucket';
+export type GearId = 'copper_sword' | 'iron_sword' | 'mithril_sword' | 'leather_armor' | 'iron_armor' | 'mithril_armor' | 'copper_pickaxe' | 'iron_pickaxe' | 'steel_pickaxe' | 'copper_axe' | 'iron_axe' | 'steel_axe' | 'copper_shovel' | 'iron_shovel' | 'steel_shovel' | 'wide_hoe' | 'copper_reel_rod' | 'mithril_rod' | 'bucket';
 
 /** The best catch of one fish species (Player.fishRecords). */
 export interface FishRecord {

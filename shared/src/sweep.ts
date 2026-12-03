@@ -1,9 +1,10 @@
 // GP3-5 TOOL SWEEPS (config/sweep.ts; NOTES TOOL SWEEPS): the PURE target-list rule. The forged pickaxe sets a tier; the tier sets how many
-// hits a block needs (toolHardness) and how long the line of one swing is (sweepLength). The line starts at the hit cell and runs AWAY from
+// hits a block needs (toolHardness). OWNER 3 Dec: one block per swing for every tier (SWEEP_ENABLED false, sweepLength always 1); the line
+// helpers below stay for the kill switch. How long the line of one swing would be (sweepLength): the line starts at the hit cell and runs AWAY from
 // the avatar along the dominant axis of the swing (rooms: columns / rows; realm: x / z at the hit cell's height). Which of those cells really
 // take a hit is the job of the hit rules (sweepHit.ts, realm/sweepHit.ts): a line stops at the first cell that is not a plain block.
 import { AXE_TIER_OF_AXE, AXE_TREE_HITS, HOE_ENABLED, HOE_ROW, SWEEP_ENABLED, SWEEP_HIT_FACTOR, SWEEP_LINE, SWEEP_TIER_OF_PICKAXE, type SweepTier } from './config/sweep.ts';
-import { ownedAxe, ownedHoe, ownedPickaxe } from './gear.ts';
+import { ownedAxe, ownedHoe, ownedPickaxe, type AxeType, type PickaxeType } from './gear.ts';
 import type { RealmCell } from './realm/grid.ts';
 import type { GearId } from './types.ts';
 
@@ -58,6 +59,21 @@ export function sweepLine3(feet: RealmCell, hit: RealmCell, length: number): Rea
   const out: RealmCell[] = [];
   for (let i = 1; i < length; i++) out.push({ x: hit.x + d.x * i, y: hit.y, z: hit.z + d.z * i });
   return out;
+}
+
+/** Workshop text of a pickaxe (owner 3 Dec: one block per swing, a better pickaxe is faster). */
+export function pickaxeEffect(p: PickaxeType): string {
+  const tier = SWEEP_TIER_OF_PICKAXE[p.id] ?? 'hand';
+  const less = Math.round((1 - SWEEP_HIT_FACTOR[tier]) * 100);
+  const blocks = less > 0 ? `Stone and metal blocks break in ${less}% fewer hits. ` : ''; // WG10: the pickaxe is the stone + metal tool
+  return `${blocks}Each swing counts ${p.hitsPerSwing} in the mine.${p.minesMithril ? ' Mines mithril.' : ''}`;
+}
+
+/** Workshop text of an axe: the swings a tree takes (hand = AXE_TREE_HITS.hand). */
+export function axeEffect(a: AxeType): string {
+  const swings = Math.ceil(AXE_TREE_HITS[AXE_TIER_OF_AXE[a.id] ?? 'hand'] / Math.max(1, a.hitsPerSwing));
+  const less = Math.round((1 - SWEEP_HIT_FACTOR[AXE_TIER_OF_AXE[a.id] ?? 'hand']) * 100);
+  return `Trees fall in ${swings} swings (${AXE_TREE_HITS.hand} by hand). Wood blocks break in ${less}% fewer hits.`; // WG10: the axe is the wood tool
 }
 
 // ---------- GP3-5 part 2: axe tiers and the wide hoe ----------

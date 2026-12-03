@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ambienceGain, bedTargets, BED_LAYERS, scaleParts, seamlessNoise } from './ambienceMix.ts';
+import { ambienceGain, bedTargets, BED_LAYERS, BED_SUM_MAX, scaleParts, seamlessNoise, type SoundZone } from './ambienceMix.ts';
 
 function lcg(seed: number): () => number {
   let s = seed;
@@ -65,5 +65,38 @@ describe('seamlessNoise', () => {
     const seam = rms(a, 0, 8000);
     expect(seam / body).toBeGreaterThan(0.9);
     expect(seam / body).toBeLessThan(1.1);
+  });
+});
+
+describe('LW4 rain bed (weather as a modifier on the zone bed)', () => {
+  const sum = (t: Record<string, number>): number => Object.values(t).reduce((a, b) => a + b, 0);
+  const zones: (SoundZone | null)[] = [null, 'lake', 'coast', 'pine', 'stones', 'mill'];
+  it('clear, amount 0 or null changes nothing; indoors ignores weather', () => {
+    const base = bedTargets('outdoor', 0, false, 'lake');
+    expect(bedTargets('outdoor', 0, false, 'lake', { kind: 'clear', amount: 1 })).toEqual(base);
+    expect(bedTargets('outdoor', 0, false, 'lake', { kind: 'rain', amount: 0 })).toEqual(base);
+    expect(bedTargets('tavern', 0, false, null, { kind: 'rain', amount: 1 })).toEqual(bedTargets('tavern', 0, false));
+  });
+  it('rain is louder than drizzle, both grow with amount, drizzle is mostly the high air hiss', () => {
+    const at = (kind: 'rain' | 'drizzle', amount: number) => bedTargets('outdoor', 0, false, null, { kind, amount });
+    expect(at('rain', 1).air).toBeGreaterThan(at('drizzle', 1).air);
+    expect(at('rain', 1).air).toBeGreaterThan(at('rain', 0.5).air);
+    expect(at('rain', 0.5).air).toBeGreaterThan(at('rain', 0.2).air);
+    const d = at('drizzle', 1);
+    const b = bedTargets('outdoor', 0, false);
+    expect(d.air - b.air).toBeGreaterThan(d.wind - b.wind);
+  });
+  it('snow ducks every layer, never adds', () => {
+    const base = bedTargets('outdoor', 0, true, 'pine');
+    const snow = bedTargets('outdoor', 0, true, 'pine', { kind: 'snow', amount: 1 });
+    for (const l of BED_LAYERS) expect(snow[l]).toBeLessThanOrEqual(base[l]);
+    expect(snow.wind).toBeCloseTo(base.wind * 0.6, 6);
+  });
+  it('every zone + weather + night stays quiet (sum under 0.07) and finite', () => {
+    for (const z of zones) for (const night of [false, true]) for (const kind of ['rain', 'drizzle', 'snow'] as const) for (const amount of [0.3, 1, 5]) {
+      const t = bedTargets('outdoor', 0, night, z, { kind, amount });
+      expect(sum(t)).toBeLessThanOrEqual(BED_SUM_MAX + 1e-9);
+      for (const l of BED_LAYERS) expect(t[l]).toBeGreaterThanOrEqual(0);
+    }
   });
 });

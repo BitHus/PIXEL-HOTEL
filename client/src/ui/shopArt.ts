@@ -1,0 +1,28 @@
+// SHOP ART (artist, 2 Dec): the illustrated pack covers (64 x 80) and the catalog tab banners (144 x 48), PixelLab + Endesga 32,
+// sources in art-src/shop/raw. Rendering only: a missing picture returns null and the old icon stays (fallback).
+const URLS = import.meta.glob('../assets/ui/shop/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+
+function art(name: string): string | null {
+  return URLS[`../assets/ui/shop/${name}.png`] ?? null;
+}
+
+/** The cover of a pack (shared/data/packs.json id), or null. */
+export function packCoverUrl(packId: string): string | null {
+  return art(`pack_${packId}`);
+}
+
+/** The banner over a catalog tab (CatalogTab id), or null. */
+export function catalogBannerUrl(tab: string): string | null {
+  return art(`banner_${tab}`);
+}
+
+/** What the banner of a tab says (a short line on the picture). */
+export const BANNER_LINES: Readonly<Record<string, string>> = {
+  home: 'Make your room a home',
+  shop: 'Fit out your tavern',
+  decor: 'Floors and walls, yours forever',
+  blocks: 'Build anything, block by block',
+  seeds: 'Sow it, grow it, punch it',
+  clothes: 'Hats for every head',
+  packs: 'Surprise bundles: odds on every card',
+};

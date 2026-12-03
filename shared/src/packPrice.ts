@@ -6,8 +6,12 @@ import type { PackType } from './packs.ts';
 /** The pack the price line is shown on (the Basic Seeds Pack, the seed seller's pack). */
 export const PRICE_LINE_PACK = 'basic_seeds';
 
-/** "Same price for everyone today: 240 gems" on the Basic Seeds Pack card; null for every other pack. */
-export function samePriceLine(pack: Pick<PackType, 'id' | 'gemPrice'>): string | null {
+/** "Same price for everyone today: 240 gems" on the Basic Seeds Pack card; null for every other pack.
+ *  The client passes its money-word formatter (client/src/ui/moneyWord.ts moneyText) so the card says "coins" like the rest. */
+export function samePriceLine(
+  pack: Pick<PackType, 'id' | 'gemPrice'>,
+  priceText: (n: number) => string = (n) => `${n} gems`,
+): string | null {
   if (pack.id !== PRICE_LINE_PACK) return null;
-  return `Same price for everyone today: ${pack.gemPrice} gems`;
+  return `Same price for everyone today: ${priceText(pack.gemPrice)}`;
 }

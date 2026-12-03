@@ -155,8 +155,12 @@ describe('blocks through the GameAPI', () => {
     let dirt = 0;
     for (let i = 0; i < 60; i++) {
       await api.placeBlock(9, 9, 'dirt');
-      const r = await api.hitBlock(9, 9);
+      let r = await api.hitBlock(9, 9);
       t += BLOCK_HIT_COOLDOWN_MS;
+      if (r.kind === 'cracked') {
+        r = await api.hitBlock(9, 9); // dirt: 2 hits by hand (WG10 follow-up)
+        t += BLOCK_HIT_COOLDOWN_MS;
+      }
       expect(r.kind).toBe('broken');
       if (r.kind === 'broken') {
         dirt += r.gains.find((g) => g.itemId === 'dirt')?.count ?? 0;

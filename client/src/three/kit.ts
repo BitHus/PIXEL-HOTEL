@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { PALETTE, PALETTE_NAMES, type PaletteName } from '@pixel-hotel/shared';
+import { flameMesh } from './fx/flame3d.ts';
 
 export const U = 32;
 
@@ -90,8 +91,9 @@ export function flameFactor(phase: number, t: number, reduced = false): number {
 }
 
 export function flame(p: THREE.Object3D, x: number, y: number, z: number, size: number, light = 0, range = 4): void {
-  const mesh = new THREE.Mesh(new THREE.ConeGeometry(size * 0.55, size * 1.8, 6), mat('gold', 2.2));
-  mesh.position.set(x, y + size * 0.9, z);
+  // A chunky layered flame (fx/flame3d.ts: tongues, core, embers, glow; it animates itself), base at (x, y, z).
+  const mesh = flameMesh(size);
+  mesh.position.set(x, y, z);
   p.add(mesh);
   let l: THREE.PointLight | null = null;
   if (light > 0) {
@@ -118,7 +120,7 @@ export function dropFlames(root: THREE.Object3D, dispose = true): Flame[] {
     const f = flames[i]!;
     if (!inside(f.mesh, root)) continue;
     flames.splice(i, 1);
-    if (dispose) f.mesh.geometry.dispose();
+    if (dispose && !f.mesh.geometry.userData.shared) f.mesh.geometry.dispose();
     out.push(f);
   }
   return out;

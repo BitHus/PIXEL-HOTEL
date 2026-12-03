@@ -5,7 +5,8 @@ import type { AvatarLook, MaterialId, Point } from '@pixel-hotel/shared';
 import { HOTEL_WALK_SPEED, LEVEL_LIFT_TAU_MS } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { U } from '../kit.ts';
-import { itemModel, trayModel } from '../room/itemModel.ts';
+import { trayModel } from '../room/itemModel.ts';
+import { fillTray } from '../tavern/carryModels3d.ts';
 import { lookOf } from './look3d.ts';
 import { trayAt } from './blocky/proportions.ts';
 
@@ -91,13 +92,7 @@ export class OwnAvatar3d {
     const key = items.join(',');
     if (key !== this.trayKey) {
       this.trayKey = key;
-      for (const child of [...this.tray.children].slice(1)) this.tray.remove(child);
-      items.forEach((item, i) => {
-        const m = itemModel(item);
-        m.scale.setScalar(0.8);
-        m.position.set((i - (items.length - 1) / 2) * 0.2, 0.03, 0);
-        this.tray.add(m);
-      });
+      fillTray(this.tray, items);
     }
     this.applyTray();
   }

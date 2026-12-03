@@ -8,6 +8,9 @@ export const GUIDE_V2_TEXT_MAX_WORDS = 8;
 export const GUIDE_V2_NEXT_MAX = 3;
 /** A press this long on the Skip button skips the whole forced phase (the client reads it; a short tap skips one step). */
 export const GUIDE_V2_SKIP_HOLD_MS = 700;
+/** FIXLIST tester 3 Dec evening #4: the hold-open (I2d) shows the card unfolded this long per new step, then it folds itself
+ *  (also at once when the player acts in the world); the next step unfolds it again until the first pour (client reads it). */
+export const GUIDE_V2_AUTO_FOLD_MS = 5000;
 /** The bar's top value. */
 export const GUIDE_V2_PERCENT_MAX = 100;
 /** RUN 3D-5 #18: a player at this level or above whose guide has not moved at all (no step done or skipped: the device had no guide

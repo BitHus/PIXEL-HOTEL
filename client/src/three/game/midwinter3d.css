@@ -37,3 +37,68 @@
   min-height: 44px;
   width: 100%;
 }
+
+/* EV3 stall block (artist 3 Dec): a frost-and-lantern card inside the Midwinter panel. 44 px rows, wraps at 360 px, no hard outlines (a soft lit top edge only). */
+#ui .midwinter-panel .mw-stall {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 12px 0 4px;
+  padding: 10px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(58, 68, 102, 0.55), rgba(38, 43, 68, 0.55));
+  box-shadow: inset 0 1px 0 rgba(192, 203, 220, 0.28);
+  font-family: var(--font);
+}
+#ui .midwinter-panel .mw-stall-line {
+  color: #c0cbdc;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+#ui .midwinter-panel .mw-stall-tickets {
+  align-self: flex-start;
+  min-height: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px 2px 30px;
+  border-radius: 14px;
+  color: #fee761;
+  background: rgba(24, 20, 37, 0.45) url('../../assets/sprites/icons/midwinter_ticket.png') no-repeat 4px 50% / 22px 22px;
+  image-rendering: pixelated;
+}
+#ui .midwinter-panel .mw-stall-row {
+  flex-wrap: wrap;
+  row-gap: 4px;
+  min-height: 44px;
+  background: rgba(192, 203, 220, 0.07);
+}
+#ui .midwinter-panel .mw-stall-row .mw-text {
+  flex: 1 1 120px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#ui .midwinter-panel .mw-stall-row.done {
+  opacity: 0.6;
+}
+#ui .midwinter-panel .mw-stall-buy {
+  min-height: 44px;
+  min-width: 96px;
+  padding: 0 12px;
+  white-space: nowrap;
+  color: #181425;
+  background: #feae34;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: inset 0 1px 0 rgba(254, 231, 97, 0.7), 0 2px 0 rgba(24, 20, 37, 0.5);
+  font-family: var(--font);
+}
+#ui .midwinter-panel .mw-stall-buy:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 0 rgba(254, 231, 97, 0.5);
+}
+#ui .midwinter-panel .mw-stall-buy:disabled {
+  color: #8b9bb4;
+  background: rgba(24, 20, 37, 0.5);
+  box-shadow: none;
+}

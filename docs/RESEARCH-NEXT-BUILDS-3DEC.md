@@ -2,12 +2,18 @@
 Patterns only; every name and number below is ORIGINAL or a PROPOSAL. Rules kept: no gambling (packs only), no real money, no FOMO, limited event items only if earned, no new permanent HUD buttons (CLAUDE.md 9, 13).
 Read first, not repeated: RESEARCH-GAMEPLAY / STYLE / EVENTS / SHOTS-3DEC, PLAN-CASTLE-SQUARE.
 
+## CORRECTIONS (PC pass 3 Dec, WebFetch; reached: travellersrest.wiki.gg, growtopiawiki.com; blocked: all *.fandom.com = HTTP 402, reddit, habbo help = 403, wiki.cubiccastles.com refused, steam pages empty)
+- Tool tiers GP3-5: Travellers Rest has NO area tools; its tiers (copper 25 silver, iron, cobalt) are upgrades that need the previous tool + bars + planks (iron pickaxe 30 bars + 60 planks; cobalt 45 bars + 40 noble planks) [s: travellersrest.wiki.gg/wiki/Tools]. Growtopia pickaxe = "Enhanced Digging", qualitative only, tiers none [s: growtopiawiki.com/w/Pickaxe]. So the 2-line / 3-line sweep stays OUR design, not a copied pattern; the "previous tool is consumed + material cost" upgrade pattern is the real one to copy. Affects GP3-5.
+- Dyes SH1: Growtopia paint = 8 colours (red, yellow, green, blue, aqua, purple, charcoal, varnish) made by SPLICING block seeds (red = dark purple + dark yellow) and applied with a Paintbrush; a 20-bucket random pack costs 30,000 gems [s: growtopiawiki.com/w/Paint_Bucket_-_Red]. Confirms crop/seed-made dyes and the 8 colour count; their random-colour pack is the thing we avoid. Affects SH1, SH4.
+- Market CS3+: Travellers Rest town = 10 fixed-trade shops with opening hours, closed Sundays; only produce + seed shops restock weekly, fish is random [s: travellersrest.wiki.gg/wiki/Rilia]. Our "basics never sell out + weekly seeded special" fits; opening hours/closed days are FOMO-ish, do not copy. Affects CS3+.
+- Pond WG8: Travellers Rest has NO home aquarium (fish are mounted on walls as decor) [s: travellersrest.wiki.gg/wiki/Fishing]; Growtopia has Fish Tank blocks + fish training/resurrection achievements [s: growtopiawiki.com/w/Fishing]. Stocking stays our own idea. Affects WG8.
+
 HONEST SOURCE NOTE: web search 3 Dec returned almost nothing for the five games (wikis blocked; results were Minecraft, Terraria, FFXIV, Stardew). Tags: [s: ...] = a snippet that really said it; [known] = general knowledge of the game, not re-verified today; [inferred] = my reasoning. Nothing marked [s] is invented. Treat [known] as a hypothesis for the owner's own play knowledge.
 
 ## Q1 DYES + COLOURED GLASS (SH1, SH4)
 Findings
 1. Habbo sold colour variants as SEPARATE catalogue items; players could not recolour furni (a stickie-recolour exploit was patched ~2004) [s: habborator.org Scripted Furni]. Clothing could be recoloured once bound to the avatar [s: help.habbo.com Habbo Couture]. Lesson: variants as items = catalogue clutter; recolour = one item, many looks.
-2. Other games' dye loops: dye + item in a crafting grid (Minecraft: dye in the middle of glass/terracotta) [s: minecraft.net / beebom]; dyed items locked, with a reset dye to go back [s: Dyeable-style mod page]; Terraria paints one bucket per tile with a brush [s: terraria.wiki.gg]. Growtopia has paint buckets / tinted blocks; Pixel Worlds and Cubic Castles have colour block families [known].
+2. Other games' dye loops: dye + item in a crafting grid (Minecraft: dye in the middle of glass/terracotta) [s: minecraft.net / beebom]; dyed items locked, with a reset dye to go back [s: Dyeable-style mod page]; Terraria paints one bucket per tile with a brush [s: terraria.wiki.gg]. Growtopia has 8 paint buckets (splice-made, applied with a Paintbrush; glass pane has 8 painted variants: aqua, blue, charcoal, green, purple, red, varnish, yellow; glass pane = 2 hits, lava + rock splice) [s: growtopiawiki.com/w/Glass_Pane, /Paint_Bucket_-_Red]; Pixel Worlds and Cubic Castles colour block families [unreachable: fandom 402, searched, nothing found].
 3. Fun: a base colour you grew yourself becoming a new colour; mixing two dyes into a third (discovery). Grind: 16 dyes each needing a rare source; per-tile painting of big builds; dye used up on every item [inferred].
 4. Our fit: PocketBarrel has seeds, splicing, crops and a Book. Dyes should be a crop-made material that also fills Book entries, not a new currency.
 LOVE: mix to discover, free reset, one item = many looks, glass that lets light through. HATE: dye lost per use, painting 200 tiles one by one, rare dye gating basic colours.
@@ -19,7 +25,7 @@ RECOMMENDATION (SH1 + SH4)
 
 ## Q2 POND STOCKING / home fishing (WG8)
 Findings
-1. Evidence from the five games is thin [s: none found]. Whether Travellers Rest has a home aquarium I could not confirm: do not claim it [inferred]. Rooms with moving things get visited in Habbo-style games [known].
+1. Travellers Rest has no home aquarium: fish are only mounted on walls as decor and used in recipes [s: travellersrest.wiki.gg/wiki/Fishing]. Growtopia: Fish Tank decor blocks, fish training (10 fish to max level = achievement), catch-size boosts 0.5-3% from a book, rods 10-25% larger fish [s: growtopiawiki.com/w/Fishing]. Pixel Worlds: [unreachable]. Rooms with moving things get visited in Habbo-style games [known].
 2. A stocked pond is a DISPLAY loop: you catch, choose to release, the fish swims. A collection loop (Book "best size" exists via fishRecords), not an income loop.
 3. Faucet risk: if stocked fish raise the bite rate of the same fish, catch -> release -> catch is an infinite loop. Stocking may only change WHICH fish bite, never how many items you get [inferred].
 4. Fun: seeing a record fish swim; visitors seeing it; a plaque with its length. Grind: needing 10 of a kind, fish that die, daily feeding (breaks "no timers / no FOMO") [inferred].
@@ -32,7 +38,7 @@ RECOMMENDATION (WG8)
 
 ## Q3 TOOL TIERS (GP3-5)
 Findings
-1. Growtopia: a pickaxe mainly lowers punches needed on some blocks (e.g. 9 -> 7) [s: steamah.com]; punch counts per block are the pacing lever [known].
+1. Growtopia: a pickaxe mainly lowers punches needed on some blocks (e.g. 9 -> 7) [s: steamah.com]; the wiki only says "break blocks faster", no tiers [s: growtopiawiki.com/w/Pickaxe]. Travellers Rest: copper -> iron -> cobalt, each upgrade consumes the previous tool + bars + planks; "Haggling" skill cuts tool prices [s: travellersrest.wiki.gg/wiki/Hallmund].
 2. Sandbox pattern: higher tiers add speed and often AREA (3x3 / 5x5 pickaxes [s: mcreator.net tutorials]); tier-gated blocks (our mithril needs the steel pickaxe) [known pattern].
 3. Fairness issues: area tools make flat farming trivial and destroy builds by accident; one swing yielding N drops bypasses the seed-multiply balance [inferred].
 4. Fun: the first swing that takes a line of blocks; a visible tool upgrade. Grind: slow base tools forever; repair costs [inferred].
@@ -45,6 +51,7 @@ RECOMMENDATION (GP3-5 tool sweeps)
 
 ## Q4 MARKET STALLS / NPC shops (CS3+)
 Findings
+0. Town (Rilia) has 10 shops, each one trade (tools, smithy, pets, butcher, decor, fishmonger, sawmill, city tavern, produce, seeds), open ~8:00-22:00, closed Sundays; produce + seed stock refresh weekly, fish random; example decor prices stool 15 silver, bed 1 gold 50 silver, wide window 3 gold [s: travellersrest.wiki.gg/wiki/Rilia, /Decor].
 1. Travellers Rest: after the City and Story update you shop in town (seeds, meat, fish, blueprints, machines, furniture) instead of the mailbox [s: stackup.org early-access review]; new NPCs "wear thin after a few interactions" [s: same]; some items are sold out until restocked, which brings daily visits [s: fabbytec substack review].
 2. Other-game pattern: a travelling merchant whose stock changes each visit day [s: Stardew wiki]; shop travellers that trade harvestables for decor, tools, seeds [s: thegardenpath wiki].
 3. Clutter control [inferred]: one stall per TRADE with a short fixed list (<= 8 rows) and one hero item; the prop says what it sells (cooper = barrel, mason = block stack, weaver = cloth); prices only once you stand next to it.

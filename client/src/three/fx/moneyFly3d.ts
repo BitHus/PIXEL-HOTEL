@@ -6,6 +6,12 @@
 import { audio3d } from '../audio/audio3d.ts';
 import { addMoney, chipAt, chipLookOf, chipText, flyMs, type ChipFlight, type ChipLook, type ScreenPoint } from './moneyChips.ts';
 
+// GEM R3: the chip wears the SMALL baked gem of its denomination (ui/icons/gem-small.png = 1, gem-small-<5|25|100|500>.png; a 6-sided kite
+// that keeps its diamond outline at 12-24 px; fx/gemIconBake.ts). The PNG has some air round the gem, so the box is a quarter bigger.
+const SMALL_GEMS = import.meta.glob('../../assets/ui/icons/gem-small*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const smallGemUrl = (denom: number): string | undefined =>
+  Object.entries(SMALL_GEMS).find(([p]) => p.endsWith(denom === 1 ? '/gem-small.png' : `/gem-small-${denom}.png`))?.[1];
+
 export interface MoneyFly {
   /** Money `amount` came from screen point `from` (CSS px, page coordinates); after `delayMs` a chip flies into the gem pill. */
   fly(from: ScreenPoint, amount: number, delayMs?: number): void;
@@ -33,14 +39,22 @@ interface Flying {
 
 const reducedMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+/** GEM R1 fallback silhouette (no baked PNG): flat table, round shoulders, blunt tip. */
+const CHIP_CLIP = 'polygon(25% 0, 75% 0, 92% 12%, 100% 28%, 100% 34%, 62% 100%, 38% 100%, 0 34%, 0 28%, 8% 12%)';
+
 /** Paints a chip's gem and text in a look (the chip can grow while it flies when more money joins it). */
 function paint(f: Pick<Flying, 'node' | 'gem' | 'text'>, look: ChipLook, amount: number): void {
   const g = f.gem.style;
-  g.width = g.height = `${look.gemPx}px`;
-  g.background = `linear-gradient(135deg, ${look.light} 0 32%, ${look.mid} 33% 66%, ${look.dark} 67%)`;
+  const url = smallGemUrl(look.denom);
+  g.width = g.height = `${Math.round(look.gemPx * (url ? 1.25 : 1))}px`;
+  // the baked gem; without the PNG (tests) the R1 fallback: lit table on top, then the pavilion lit left / shaded right
+  g.background = url
+    ? `url(${url}) center / contain no-repeat`
+    : `linear-gradient(to bottom, ${look.light} 0 30%, transparent 30%), linear-gradient(90deg, ${look.mid} 0 55%, ${look.dark} 55%)`;
+  g.clipPath = url ? 'none' : CHIP_CLIP;
   f.text.textContent = chipText(amount);
   f.text.style.fontSize = `${look.fontPx}px`;
-  f.text.style.color = look.light;
+  f.text.style.color = look.text;
 }
 
 let shared: MoneyFly | null = null;
@@ -129,7 +143,8 @@ export function createMoneyFly(target: () => HTMLElement | null = findPill): Mon
     node.className = 'money-chip';
     Object.assign(node.style, { position: 'absolute', left: '0', top: '0', display: 'flex', alignItems: 'center', gap: '3px', willChange: 'transform, opacity', whiteSpace: 'nowrap' });
     const gem = document.createElement('i');
-    Object.assign(gem.style, { display: 'block', clipPath: 'polygon(50% 0, 100% 38%, 50% 100%, 0 38%)', imageRendering: 'pixelated', filter: 'drop-shadow(0 1px 0 #181425)' });
+    // the baked gem is smooth (GEM R2 rule); the fallback keeps the R1 cushion clip (set in paint)
+    Object.assign(gem.style, { display: 'block', filter: 'drop-shadow(0 1px 0 #181425)' });
     const text = document.createElement('b');
     Object.assign(text.style, {
       fontFamily: 'var(--font)',

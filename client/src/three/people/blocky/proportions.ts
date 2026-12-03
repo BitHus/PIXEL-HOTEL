@@ -39,7 +39,8 @@ export const VARIANTS: Record<'A' | 'B' | 'C', Proportions> = {
 export const DOLLS: Record<'A' | 'B' | 'C', Proportions> = {
   // A: a big rounded cube head on a tiny stubby body, no neck, short block limbs.
   // r2 (2 Dec): a little more body (torso 0.34, head 48%) so the clothes read as big colour blocks under the head.
-  A: { id: 'dA', name: 'Doll A: cube head', doll: true, hipY: 0.27, legX: 0.105, legW: 0.17, torsoW: 0.47, torsoH: 0.34, torsoD: 0.33, taper: 0.9, headW: 0.74, headH: 0.58, headD: 0.6, headR: 0.19, armX: 0.27, armW: 0.14, upper: 0.14, fore: 0.11, hand: 0.15 },
+  // Clothing r1 (2 Dec): legs 0.27 -> 0.3 and torso 0.35 (head 46%): trousers, skirts and boots were a 10 px sliver on a phone.
+  A: { id: 'dA', name: 'Doll A: cube head', doll: true, hipY: 0.3, legX: 0.105, legW: 0.17, torsoW: 0.47, torsoH: 0.35, torsoD: 0.33, taper: 0.9, headW: 0.74, headH: 0.58, headD: 0.6, headR: 0.19, armX: 0.27, armW: 0.14, upper: 0.14, fore: 0.11, hand: 0.15 },
   // B: a bean body (wide at the belly, soft shoulders), a round-box head, thin noodle arms and legs.
   B: { id: 'dB', name: 'Doll B: bean', doll: true, hipY: 0.31, legX: 0.085, legW: 0.11, torsoW: 0.5, torsoH: 0.36, torsoD: 0.38, taper: 0.78, headW: 0.68, headH: 0.56, headD: 0.58, headR: 0.27, armX: 0.285, armW: 0.085, upper: 0.17, fore: 0.15, hand: 0.12 },
   // C: a chunky toy figure: boxy head, thick block arms and legs, big mitten hands.
@@ -80,9 +81,10 @@ const r3 = (n: number): number => Math.round(n * 1000) / 1000;
 
 /** DOLL BROWS (r3): 'mood' = two tiny dark dashes tight over the eyes, shown ONLY for a mood that needs them (sad, angry,
  *  surprised, a swing); neutral and happy faces have none. 'none' = no brow geometry at all (the mood reads from eyes and
- *  mouth). In a dev build ?brows=none|mood overrides it (sheets). */
+ *  mouth). In a dev build ?brows=none|mood overrides it (sheets). OWNER 3 Dec late (ROADMAP L11, FIXLIST O22 C): 'none',
+ *  no brows on any face (the brow bones stay in the rig so poses and saves are unchanged; they carry no geometry). */
 export type DollBrows = 'none' | 'mood';
-export const DOLL_BROWS_CHOICE: DollBrows = 'mood';
+export const DOLL_BROWS_CHOICE: DollBrows = 'none';
 function chosenBrows(): DollBrows {
   try {
     if (import.meta.env?.DEV && typeof location !== 'undefined') {

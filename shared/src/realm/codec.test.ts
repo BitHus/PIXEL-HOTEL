@@ -1,8 +1,8 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { REALM_CHUNK, REALM_H, REALM_MAX, REALM_START_SIZE } from '../config/realm.ts';
-import { chunkKey, chunkOf, decodeChunk, decodeRealm, encodeChunk, newRealmTerrain, paletteIndex, REALM_CHUNKS_PER_SIDE, storeChunk } from './codec.ts';
-import { getCell, isSolid, kindIndex, kindOf, R_AIR, R_DIRT, R_STONE, setCell } from './grid.ts';
+import { chunkKey, chunkOf, decodeChunk, decodeRealm, encodeChunk, layWater, newRealmTerrain, paletteIndex, REALM_CHUNKS_PER_SIDE, storeChunk } from './codec.ts';
+import { getCell, isSolid, kindIndex, kindOf, R_AIR, R_DIRT, R_STONE, R_WATER, setCell } from './grid.ts';
 import { makeBaseChunk, rngOf } from './terrain.ts';
 
 describe('realm codec', () => {
@@ -76,6 +76,24 @@ describe('realm codec', () => {
     expect(() => decodeChunk('!', base)).toThrow();
     expect(() => decodeChunk(`Z${base.length}`, base, 6)).toThrow();
     expect(decodeChunk(`.${base.length}`, base)).toEqual(base);
+  });
+  it('layWater lays placed water back only into air, only in the named chunks (WG4 client sync)', () => {
+    const realm = newRealmTerrain(7, REALM_START_SIZE, 1);
+    const g = decodeRealm(realm);
+    const x = g.x0 + 2;
+    const z = g.z0 + 2;
+    let y = REALM_H - 1;
+    while (y > 0 && getCell(g, x, y, z) === R_AIR) y--;
+    const air = `${x},${y + 1},${z}`;
+    const solid = `${x},${y},${z}`;
+    const far = `${x + REALM_CHUNK},${y + 1},${z}`;
+    const n = layWater(g, [air, solid, far, 'junk', `${x},0,${z}`], [chunkOf(x, z)]);
+    expect(n).toBe(1);
+    expect(getCell(g, x, y + 1, z)).toBe(R_WATER);
+    expect(getCell(g, x, y, z)).not.toBe(R_WATER);
+    expect(getCell(g, x + REALM_CHUNK, y + 1, z)).not.toBe(R_WATER);
+    // No chunk filter = every key (decodeRealm's own lay-back).
+    expect(layWater(g, [far])).toBe(getCell(g, x + REALM_CHUNK, y + 1, z) === R_WATER ? 1 : 0);
   });
   it('a fully churned 64 x 64 realm encodes under 300 KB', () => {
     const realm = newRealmTerrain(14, REALM_MAX);

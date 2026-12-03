@@ -8,6 +8,7 @@ import { YAW } from '../core/facing.ts';
 import { U } from '../kit.ts';
 import { SURFACE_Y } from '../models.ts';
 import { itemModel } from '../room/itemModel.ts';
+import { setCarryEmpty } from './carryModels3d.ts';
 import { servedItem } from './guestPose.ts';
 
 /** How far in front of a seated guest the item lies (world units), at a table and on the bar. */
@@ -46,16 +47,13 @@ export class LivingTables3d {
     this.root.visible = on;
   }
 
-  /** The empty look: the mug's drink disc or the plate's food is hidden (child 1 of itemModel). */
+  /** The empty look: the drink, the food and the steam are hidden (setCarryEmpty). */
   private template(item: MaterialId, empty: boolean): THREE.Group {
     const key = poolKey(item, empty);
     let t = this.templates.get(key);
     if (!t) {
       t = itemModel(item);
-      if (empty) {
-        const part = t.children[1];
-        if (part) part.visible = false;
-      }
+      if (empty) setCarryEmpty(t, true);
       t.traverse((o) => {
         o.raycast = noRaycast;
       });

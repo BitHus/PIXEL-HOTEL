@@ -6,6 +6,10 @@ import type { Icon } from './icons.ts';
 import type { RoomKind } from './room.ts';
 import type { BlockId, MaterialId, Rank } from './types.ts';
 
+/** WG10 BLOCK FAMILIES (docs/PLAN-WORLD-GAMEPLAY.md 2): soil (shovel), wood (axe), stone and metal (pickaxe), glass (any tool). */
+export const BLOCK_FAMILIES = ['soil', 'wood', 'stone', 'glass', 'metal'] as const;
+export type BlockFamily = (typeof BLOCK_FAMILIES)[number];
+
 /** An extra item a broken block may drop, besides itself. */
 export interface BlockDrop {
   item: MaterialId;
@@ -19,6 +23,8 @@ export interface BlockType {
   /** Hits to break it (1 to 8). */
   hardness: number;
   rank: Rank;
+  /** WG10: the block FAMILY (sound / break feel, and the tool that breaks it faster: shared/src/toolClass.ts). */
+  family: BlockFamily;
   baseValue: number;
   /** True = sold in the Catalog (price = baseValue * 3). The rest comes from drops, later splicing. */
   inCatalog: boolean;

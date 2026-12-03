@@ -54,6 +54,11 @@ export class RealmPlants3d {
     parent.add(this.group);
   }
 
+  /** G2-1: the realm's view test for the plant proxies (realmCull.ts; null = draw them all). */
+  setCull(needs: ((box: THREE.Box3, casts: boolean) => boolean) | null): void {
+    this.parts.cull = needs;
+  }
+
   /** OW4: plant proxies shown and instanced meshes drawn (perf, e2e). */
   get counts(): { plants: number; drawn: number } {
     return { plants: this.views.size, drawn: this.parts.drawn };

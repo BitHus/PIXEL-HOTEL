@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import {
   BARREL_REACH_PX, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
-  stashPieces, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, type FurnitureItem, type GameAPI, type MenuRowView, type Point, type Room,
+  stashPieces, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, type FurnitureItem, type GameAPI, type MenuRowView, type Point, type Room,
 } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -16,6 +16,7 @@ import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { BarLooks3d } from './barLooks3d.ts';
 import { TableCandles3d } from './tableCandles3d.ts';
+import { WinterGarland3d } from './winterGarland3d.ts';
 import { seatHeight } from './guestPose.ts';
 import { GuestViews3d } from './guests3d.ts';
 import { LivingTables3d } from './livingTables3d.ts';
@@ -29,6 +30,9 @@ import { createTavernPanels } from './tavernPanels.ts';
 import { createTavernStore } from './tavernStore.ts';
 import { setupNight3d } from './night3d.ts';
 import { setupRenown3d } from './renown3d.ts';
+import { setupHouseCheer3d } from './houseCheer3d.ts';
+import { setupTidy3d } from './tidy3d.ts';
+import { setupSignature3d } from './signature3d.ts';
 import { setupCommissions3d } from './commissions3d.ts';
 import { groupMenu } from './menuGroups3d.ts';
 import { setupCravings3d } from './cravings3d.ts';
@@ -44,11 +48,17 @@ import { setupRegulars3d } from './regulars3d.ts';
 import { setupVisitors3d } from './visitors3d.ts';
 import { dishCollectedText } from './kitchenText.ts';
 import { moneyFly } from '../fx/moneyFly3d.ts';
+import { loadPrefs } from '../../api/prefs.ts';
+import { flyCarryArc } from './carryArc3d.ts';
+import { autoCarryOn, autoCarryTarget } from './serveLoop.ts';
 import { U } from '../kit.ts';
 
 /** 2.26 EUI9: the pay chip starts at this height over the table spot (world units) once the rising gems are up (ms). */
 const PAY_CHIP_Y = 1.4;
 const PAY_CHIP_DELAY_MS = 420;
+/** SERVING LOOP 4 DEC: the gold flecks of a perfect pour (butter, candle, cream) and the height of the served foam puff (world units). */
+const PERFECT_FLECKS: [number, number, number][] = [[0.99, 0.91, 0.38], [0.98, 0.68, 0.2], [0.96, 0.92, 0.8]];
+const SERVED_FOAM_Y = 0.95;
 
 export interface TavernLifeHooks {
   api: GameAPI;
@@ -99,12 +109,16 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const season = await api.getSeason();
   guests.winter = season !== null;
   candles.setSeason(season !== null);
+  // TESTER 3 DEC EVENING #5: the candles alone were too small to read the season; a pine garland with bulbs swags along the back wall.
+  const garland = new WinterGarland3d(h.scene, roomNow);
+  garland.setSeason(season !== null);
   let menuRows: MenuRowView[] = [];
   const looks = (): void => {
     const hatches = stashPieces(room.items, store.view.roomId).map((i) => i.uid);
     tags.setTags(serviceTags(store.view, Date.now(), bagDishes(store.player.materials).length > 0, hatches));
     barLooks.sync(store.view, menuRows);
     candles.sync();
+    garland.sync();
   };
 
   async function serveTap(guestId: number): Promise<void> {
@@ -116,6 +130,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     // A mug for this guest is on the tray: the avatar carries exactly that ONE mug over (a bar guest gets a hand-over).
     if (guestsTrayCanServe(store.view).includes(guestId)) {
       if (!(await api.carryHeld(guestId))) toast('There is no way to that table.');
+      else arcTo(guestId);
     } else if (store.view.serveQueue.length >= SERVE_QUEUE_MAX) toast(`${SERVE_QUEUE_MAX} orders are waiting to be carried already.`);
     else if (!(await api.serveGuest(guestId))) toast('There is no way to the bar.');
     await store.refresh();
@@ -133,6 +148,11 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   // C6 / GT9 / FH3: star name tags over named visitors, the Join / Hush song chip, leave toasts, the Visitors fold in the Menu panel.
   const visitors = setupVisitors3d(h.ui, { api, store, toast, toScreen: h.toScreen, headOf: (id) => guests.headOf(id) });
   const house = setupOnTheHouse3d({ api, store, toast, guests, particles: h.particles });
+  // D-TR2 + D-TR15: the house cheer gauge (Menu panel row, roaring glow class), mark toasts and the full-house party confetti.
+  const cheer = setupHouseCheer3d({ store, toast, guests, particles: h.particles });
+  // D-TR4 WIPE-DOWN: crumbs at a seat a guest left; a tap or a tray pass wipes them (never required). D-TR6: the house signature row.
+  const tidy = setupTidy3d({ api, store, scene: h.scene, toast, me });
+  const signature = setupSignature3d({ api, store, toast });
   // 2.13 RIDDLE ORDERS + GP2 THE WHOLE ROUND: the '?' marks, the guess sheet, the strip chips and the table's toast.
   const riddle = setupRiddle3d(h.ui, { api, store, panels: h.panels, toast, guests, scene: h.scene, particles: h.particles });
   // MUG TOWER: a small score-only game from a row in the bar's Menu panel (no rules, no save: the best is a device pref).
@@ -153,6 +173,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     bowling.decorateMenu(p);
     bests.decorateMenu(p);
     renown.decorateMenu(p);
+    cheer.decorateMenu(p);
+    signature.decorateMenu(p);
     cravings.decorateMenu(p);
     regulars.decorateMenu(p);
     visitors.decorateMenu(p);
@@ -169,6 +191,27 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       return top ? h.toScreen(top) : null;
     },
   });
+
+  // SERVING LOOP 4 DEC (owner YES): ONE-TAP CARRY (trial: ?autocarry=1 or Settings 'One-tap carry', default off, read at every pour):
+  // the mug just poured for the guest you tapped is carried at once by the existing carry action (api.carryHeld, no rule change);
+  // only while no further pour is queued (serveLoop.ts autoCarryTarget). The carry ARC: the mug hops from its chip to the guest.
+  const autoCarry = (): boolean => autoCarryOn(location.search, h.storage ? loadPrefs(h.storage).autoCarry : false);
+  const arcTo = (guestId: number): void => {
+    const head = guests.headOf(guestId);
+    flyCarryArc(h.ui, guestId, head ? h.toScreen(head) : null);
+  };
+  const pouredText = (perfect: boolean, carried: boolean): string =>
+    `${perfect ? 'Perfect pour!' : 'Poured.'} ${carried ? 'On its way to the guest.' : 'Now tap the guest who wants it.'}`;
+  /** The pour waiting for its 'tray' event to be carried at once (one-tap carry on). */
+  let pouredFor: { guestId: number; perfect: boolean } | null = null;
+  async function autoCarryNow(p: { guestId: number; perfect: boolean }): Promise<void> {
+    await store.refresh();
+    const target = autoCarryTarget(p.guestId, store.view);
+    const carried = target !== null && (await api.carryHeld(target));
+    if (carried) arcTo(target);
+    toast(pouredText(p.perfect, carried));
+    await store.refresh();
+  }
 
   // The keg racks (tavern and cellar): walk over, then the Cask panel (casks3d.ts).
   const casks = setupCasks3d({ api, ui: h.ui, panels: h.panels, store, toast, popups: h.popups, room, me, bagChanged: () => h.bagChanged?.() });
@@ -198,7 +241,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     guests.sync(store.view.guests);
     tables.sync(store.view.guests, store.view.mess);
     me.setTray(store.view.tray.map((m) => m.item));
-    fx.setMachines(store.view, Date.now());
+    fx.setMachines(store.view, Date.now(), store.skills);
     looks();
     void api.getMenu().then((rows) => {
       menuRows = rows;
@@ -215,7 +258,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     panels.tick();
     casks.tick();
     night.tick();
-    fx.setMachines(store.view, Date.now());
+    fx.setMachines(store.view, Date.now(), store.skills);
     looks();
   }, 1000);
 
@@ -266,6 +309,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   api.onTavern((e) => {
     audio3d.tavern(e);
     house.onEvent(e);
+    cheer.onEvent(e);
     riddle.onEvent(e);
     visitors.onEvent(e);
     switch (e.t) {
@@ -282,7 +326,11 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       case 'tray':
         if (e.mugs.length > store.view.tray.length) pour.stop();
         me.setTray(e.mugs.map((m) => m.item));
-        void store.refresh();
+        if (pouredFor) {
+          const p = pouredFor;
+          pouredFor = null;
+          void autoCarryNow(p);
+        } else void store.refresh();
         break;
       case 'pour_ready':
         pour.wait(e.standUid, e.item, e.guestId);
@@ -293,20 +341,35 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         if (pour.waiting) toast('The pour was cancelled. The order stays open.');
         pour.stop();
         break;
-      case 'poured':
-        toast(e.grade === 'perfect' ? 'Perfect pour! Tap a guest who wants it.' : 'Poured. Tap a guest who wants it.');
+      case 'poured': {
+        // SERVING LOOP 4 DEC: the grade word pops over the tap (pour3d.css); a perfect pour also throws a few gold flecks there.
+        pour.graded(e.grade);
+        const top = e.grade === 'perfect' && pour.lastStand !== null ? room.topOf(pour.lastStand) : null;
+        if (top) h.particles?.confetti(top.x, top.y + 0.25, top.z, 10, PERFECT_FLECKS);
+        const gid = pour.guestId;
+        if (gid !== null && autoCarry()) pouredFor = { guestId: gid, perfect: e.grade === 'perfect' };
+        else toast(pouredText(e.grade === 'perfect', false));
+        break;
+      }
+      case 'served':
+        // SERVING LOOP 4 DEC: a puff of foam where a mug lands, a curl of steam over a plate (the clink sound is audioMap3d 'serve').
+        h.particles?.burst(isDrinkId(e.item) ? 'foam' : 'steam', e.spot.x / U, SERVED_FOAM_Y, e.spot.y / U, 8);
+        void store.refresh();
         break;
       case 'tap_empty':
         pour.stop();
-        toast(`Tap is empty: ${getMaterialType(e.item).name} is not on a tap. The order waits.`);
+        toast(`Tap is empty: ${getMaterialType(e.item).name} is not on a tap. The order waits.`, { label: 'Taps', run: () => panels.openTaps() });
         void store.refresh();
         break;
       case 'stash_empty':
-        toast(`The food stash has no ${getMaterialType(e.item).name}. Put some in at the serving hatch; the order waits.`);
+        toast(`The food stash has no ${getMaterialType(e.item).name}. Put some in at the serving hatch; the order waits.`, { label: 'Stash', run: () => panels.openStash() });
         void store.refresh();
         break;
       case 'ran_dry':
-        toast(e.kind === 'tap' ? `Tap ${e.n} is empty: refill it with ${getMaterialType(e.item).name}.` : `Food stash slot ${e.n} is empty: refill it at the serving hatch.`);
+        toast(
+          e.kind === 'tap' ? `Tap ${e.n} is empty: refill it with ${getMaterialType(e.item).name}.` : `Food stash slot ${e.n} is empty: refill it at the serving hatch.`,
+          e.kind === 'tap' ? { label: 'Taps', run: () => panels.openTaps() } : { label: 'Stash', run: () => panels.openStash() },
+        );
         void store.refresh();
         break;
       case 'collected': {
@@ -366,12 +429,14 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       h.ui.classList.remove('away-from-tavern');
       guests.setVisible(true);
       tables.setVisible(true);
+      tidy.setVisible(true);
       guests.snapToState(store.view.guests);
       fx.setVisible(true);
       tags.setVisible(true);
       lantern?.setActive(true);
       barLooks.setVisible(true);
       candles.setVisible(true);
+      garland.setVisible(true);
       commissions.place(room.room.kind === 'shop' ? room.room : null);
       night.enter();
       void store.refresh();
@@ -381,18 +446,20 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       pour.stop();
       guests.setVisible(false);
       tables.setVisible(false);
+      tidy.setVisible(false);
       fx.setVisible(false);
       tags.setVisible(false);
       lantern?.setActive(false);
       barLooks.setVisible(false);
       candles.setVisible(false);
+      garland.setVisible(false);
       commissions.place(null);
       night.leave();
     },
     /** The tavern's items moved: the machine marks follow. */
     itemsMoved(): void {
       fx.clear();
-      fx.setMachines(store.view, Date.now());
+      fx.setMachines(store.view, Date.now(), store.skills);
       looks();
     },
     /** A tap in the tavern: guests first, then the tavern's pieces, then seats. False = not the tavern's (the caller walks). */
@@ -421,6 +488,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         void serveTap(guest.id);
         return true;
       }
+      if (tidy.tap(ground)) return true; // D-TR4: crumbs on the table (after guests: serving always wins)
       if (!item || !type) return false;
       if (type.taps) panels.openTaps();
       else if (type.stash) panels.openStash();
@@ -433,6 +501,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       guests.update(dt, t, cameraYaw, new Set(guestsTrayCanServe(store.view)), me.pos);
       riddle.update(t, !h.ui.classList.contains('away-from-tavern'));
       fx.update(dt, t);
+      garland.update(cameraYaw);
       tags.update(t, innerWidth, innerHeight);
       lantern?.update(t, innerWidth, innerHeight);
       pour.update();
@@ -440,6 +509,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       const top = ps?.pressing ? room.topOf(ps.standUid) : null;
       fx.pourAt(ps && top ? { top, drink: ps.item, fill: ps.fill, pressing: true } : null);
       night.update(dt);
+      if (!h.ui.classList.contains('away-from-tavern')) tidy.update();
       regulars.update();
       visitors.update();
     },

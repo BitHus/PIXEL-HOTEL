@@ -7,7 +7,8 @@ import { blinkClosed, type Point } from '@pixel-hotel/shared';
 import { U } from './kit.ts';
 import { figureOf } from './people/figure3d.ts';
 import { bodyMesh, loadBody, onBody } from './people/body3d.ts';
-import { heldModel } from './people/held3d.ts';
+import { heldModel, STRIKE_TOOLS } from './people/held3d.ts';
+import { STRIKE_NUDGE_AMP, STRIKE_NUDGE_MS, strikeTiming } from './people/strike.ts';
 import type { HeldId, Look } from './people/look3d.ts';
 import { faceFor, gestureBlend, JOINTS, poseFor, STRIDE_PX, type BodyState, type Gesture, type JointName, type Mood, type Pose } from './people/pose3d.ts';
 import { BONE_INDEX, HIP_Y, skinnedFigure, type BoneName } from './people/rig3d.ts';
@@ -47,6 +48,8 @@ export class Character {
   private gestUntil = Infinity;
   /** When the gesture started (the frame clock), for the one-shot actions. */
   private gestAt = 0;
+  /** O20: how big the current strike plays (reduced motion = a nudge). */
+  private gestAmp = 1;
   private carrying = false;
   private mood: Mood = 'neutral';
   private heldId: HeldId | null = null;
@@ -184,10 +187,29 @@ export class Character {
     this.gest = g;
     this.gestAt = this.now;
     this.gestUntil = g && ms !== undefined ? this.now + ms / 1000 : Infinity;
+    this.gestAmp = 1;
+  }
+
+  /**
+   * O20: one strike: a tool in the hand (pickaxe, axe, shovel; `tool` = the one about to be shown, else what is held) = the overhead
+   * tool strike, else the fist jab; fitted into `ms` (the tool's cooldown: blocks 250, rock and tree 400). Returns the ms until the
+   * impact: show the crack / chip / shake then. Reduced motion = a short small nudge.
+   */
+  strike(ms: number, o: { tool?: HeldId | null; reduced?: boolean } = {}): number {
+    const tool = o.tool !== undefined ? o.tool : this.heldId;
+    const dur = o.reduced ? Math.min(ms, STRIKE_NUDGE_MS) : ms;
+    this.gesture(tool && STRIKE_TOOLS.includes(tool) ? 'chop' : 'punch', dur);
+    if (o.reduced) this.gestAmp = STRIKE_NUDGE_AMP;
+    return strikeTiming(dur).hitMs;
   }
 
   setMood(m: Mood): void {
     this.mood = m;
+  }
+
+  /** What the right hand holds now (null = empty). */
+  get held(): HeldId | null {
+    return this.heldId;
   }
 
   /** Something in the right hand (null = empty). */
@@ -239,7 +261,7 @@ export class Character {
     this.root.rotation.y += turn * Math.min(1, dt * 14);
     if (t >= this.gestUntil) this.gesture(null);
 
-    const target = poseFor({ state: this.state, gesture: this.gest, carry: this.carrying, phase: this.phase, t, gt: t - this.gestAt, seed: this.seed, walkMix: this.walkMix });
+    const target = poseFor({ state: this.state, gesture: this.gest, carry: this.carrying, phase: this.phase, t, gt: t - this.gestAt, seed: this.seed, walkMix: this.walkMix, tool: this.heldId !== null && STRIKE_TOOLS.includes(this.heldId), gdur: Number.isFinite(this.gestUntil) ? this.gestUntil - this.gestAt : undefined, amp: this.gestAmp });
     for (const n of JOINTS) {
       const a = this.cur.rot[n];
       const b = target.rot[n];

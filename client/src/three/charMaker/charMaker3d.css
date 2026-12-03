@@ -289,14 +289,17 @@
   color: var(--ui-muted, #8b9bb4);
 }
 
+/* Clothing r1: names wrap onto two lines ("Long slee...", "Striped s..." were cut on a 360 px phone). */
 .cm3d-tile-name {
+  display: -webkit-box;
   max-width: 100%;
-  font-size: 13px;
+  font-size: 12px;
   line-height: 1.1;
   text-align: center;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 
 .cm3d-hint {
@@ -521,4 +524,156 @@
   border-radius: 2px;
   background: var(--rank);
   box-shadow: 0 0 0 1px var(--ui-lit, #3a4466);
+}
+
+/* Clothing r1: a Rare or better piece is visibly special on its tile: a frame and a soft glow in the rank colour. */
+.cm3d-tile.ranked {
+  background: radial-gradient(circle at 50% 38%, color-mix(in srgb, var(--rank) 22%, transparent), var(--ui-cell, #181425) 72%);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--rank) 70%, transparent);
+}
+
+.cm3d-tile.ranked.selected {
+  box-shadow: inset 0 0 0 2px var(--ui-accent, #feae34), 0 0 0 1px var(--rank);
+}
+
+/* ---------- ONE WORLD LOOK U5 (docs/ART-ONE-WORLD-LOOK.md): Body / Hair / Top / Legs / Shoes / Hat are .ui-chip pills (lantern.css
+   tokens): 40 px on an ink well, 44 px hit box, the open one = candle ring + candle text (no candle fill). In the Avatar panel they
+   are ONE row that scrolls sideways with a fade at the edges (was a wrapping grid of two rows); flex: none keeps the row its height. */
+.cm3d-tab {
+  position: relative;
+  box-sizing: border-box;
+  height: 40px;
+  min-height: 40px;
+  margin: 2px 0;
+  padding: 0 14px;
+  border-radius: var(--r-full);
+  background: var(--ui-well);
+  box-shadow: var(--ui-surface);
+  color: var(--ui-cream);
+  font-size: 14px;
+  -webkit-tap-highlight-color: transparent;
+}
+.cm3d-tab::after {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
+}
+.cm3d-tab.on {
+  background: var(--ui-well);
+  box-shadow: inset 0 0 0 2px var(--ui-accent), var(--ui-ring), var(--ui-drop);
+  color: var(--ui-accent);
+}
+.cm3d-tab:active { transform: scale(0.96); }
+.cm3d-tab:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
+.cm3d-avatar-panel .cm3d-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding: 0 24px 2px 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 8px, #000 calc(100% - 24px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 8px, #000 calc(100% - 24px), transparent 100%);
+}
+.cm3d-avatar-panel .cm3d-tab {
+  flex: 0 0 auto;
+  min-width: 44px;
+  padding: 0 14px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cm3d-tab:active { transform: none; }
+}
+
+/* ---------- START-UP PASS (ui 3 Dec, docs/ART-ONE-WORLD-LOOK.md D5-D7): the maker on the one panel family ----------
+   Radii from the tokens (sheet r12, input r8), picture tiles and room cards are plum-wood .ui-card surfaces (1 px lit top, ink ring,
+   2 px hard drop) instead of flat ink boxes with radial glows; selected = the candle ring only; a ranked piece = its rank lip, no glow.
+   The stage discs (turn, Surprise me) wear the HUD disc look. Nothing renamed, no sizes under 44 px. */
+.cm3d-panel.ui-panel {
+  border-radius: var(--r-m) var(--r-m) 0 0;
+  box-shadow: var(--ui-edge), 0 0 0 1px var(--ui-ink), 0 -8px 24px rgba(24, 20, 37, 0.5);
+}
+.cm3d-round,
+.cm3d-dice {
+  border-radius: var(--r-full);
+  background: var(--ui-hud);
+  box-shadow: var(--ui-surface);
+}
+.cm3d-round:active,
+.cm3d-dice:active {
+  transform: scale(0.96);
+}
+.cm3d-name-input {
+  border-radius: var(--r-s);
+  background: var(--ui-well);
+  box-shadow: inset 0 0 0 1px var(--ui-ink), inset 0 2px 0 rgba(24, 20, 37, 0.6);
+}
+.cm3d-name-input:focus {
+  box-shadow: inset 0 0 0 2px var(--ui-accent);
+}
+.cm3d-tile,
+.cm3d-shape {
+  border-radius: var(--r-m);
+  background: var(--ui-card);
+  box-shadow: var(--ui-surface);
+  color: var(--ui-cream);
+}
+.cm3d-tile:active {
+  transform: translateY(1px);
+}
+.cm3d-tile.selected,
+.cm3d-shape.selected {
+  background: var(--ui-card-hi);
+  box-shadow: inset 0 0 0 2px var(--ui-accent), var(--ui-ring), var(--ui-drop);
+}
+.cm3d-shape.selected {
+  color: var(--ui-accent);
+}
+.cm3d-tile.ranked {
+  background: var(--ui-card);
+  box-shadow: inset 0 -3px 0 var(--rank), var(--ui-surface);
+}
+.cm3d-tile.ranked.selected {
+  background: var(--ui-card-hi);
+  box-shadow: inset 0 0 0 2px var(--ui-accent), inset 0 -4px 0 var(--rank), var(--ui-ring), var(--ui-drop);
+}
+.cm3d-tile.ranked::after {
+  display: none;
+}
+.cm3d-plan {
+  border-radius: 4px;
+}
+.cm3d .cm3d-foot .btn {
+  border-radius: var(--r-full);
+  box-shadow: var(--ui-surface);
+  background: var(--ui-well);
+}
+.cm3d .cm3d-foot .btn.primary {
+  background: var(--ui-accent);
+  box-shadow: inset 0 1px 0 #fee761, var(--ui-ring), var(--ui-drop);
+  color: var(--ui-ink);
+}
+.cm3d .cm3d-foot .btn:active {
+  transform: translateY(1px);
+}
+.cm3d-avatar-panel .cm3d-mini {
+  border-radius: var(--r-m);
+}
+@media (min-width: 760px) and (min-height: 480px) {
+  .cm3d-panel.ui-panel {
+    border-radius: var(--r-m);
+    box-shadow: var(--ui-edge), 0 0 0 1px var(--ui-ink), 0 12px 32px rgba(24, 20, 37, 0.55);
+  }
+}
+@media (max-height: 479px) and (orientation: landscape) {
+  .cm3d-panel.ui-panel {
+    border-radius: var(--r-m) 0 0 var(--r-m);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cm3d-round:active,
+  .cm3d-dice:active,
+  .cm3d-tile:active {
+    transform: none;
+  }
 }

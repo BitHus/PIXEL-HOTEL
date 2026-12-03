@@ -25,7 +25,7 @@ import {
   fits,
   gainsSince,
   sweepHitRealm,
-  sweepTierOf,
+  toolKitOf,
   treeHitsNeeded,
   hitRealmPlant,
   inRealmReach,
@@ -209,8 +209,8 @@ export const realmApi = {
     }
     const g = realmApi.grid(h);
     if (realmTreeAt(h.state.realm, g, cell, now, realmRegrowMs(h.state))) return realmApi.realmChop(h, cell); // WG1: a punch on a tree's host chops
-    // GP3-5 TOOL SWEEPS: the forged pickaxe's tier (fewer hits; iron / steel also hit the line behind the cell).
-    const tier = sweepTierOf(h.state.player.gear);
+    // GP3-5 + WG10: the owned tool kit; the rule picks the best tool for the kind's family (fewer hits, one block).
+    const tier = toolKitOf(h.state.player.gear);
     const res = sweepHitRealm(h.state, g, cell, now, h.lastBlockHitAt, h.rng, body, { quick, ground: realmApi.ground(h), tier, sweep });
     if (!res.ok) return res.problem === 'reach' ? realmApi.walkCloser(h, cell) : { kind: 'refused', problem: res.problem };
     h.lastBlockHitAt = now;

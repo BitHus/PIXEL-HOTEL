@@ -10,13 +10,14 @@ import { startSizeOf } from './realm/codec.ts';
 import { basePaletteOf, footprintOf, realmWindow } from './realm/grid.ts';
 import { isTerrainKind, realmBlockId, realmHardness } from './realm/kinds.ts';
 import { baseCell } from './realm/terrain.ts';
-import type { SweepTier } from './config/sweep.ts';
-import { sweepLength, toolHardness } from './sweep.ts';
+import { sweepLength } from './sweep.ts';
+import { hitsForKind, lineTierOf, type ToolTiers } from './toolClass.ts';
 import { world2 } from './realm/gen2/world.ts';
 import { REALM_TREE_GEMS } from './config/realmTrees.ts';
 import { AVG_TREE_WOOD, chopSecondsPerTree } from './balanceWorld.ts';
 import { getFurnitureType } from './furniture.ts';
 import { FORAGE_KINDS } from './realm/forage.ts';
+import { FIND_DECOR, FIND_KINDS } from './realm/dailyFinds.ts';
 import { LANDMARKS } from './realm/landmarks.ts';
 import type { MaterialId } from './types.ts';
 import { xpFor } from './xp.ts';
@@ -36,14 +37,14 @@ export interface RealmYield {
 
 /**
  * The expected yield of digging out the whole start land of a realm with this seed. GP3-5: `tier` (the forged pickaxe) and the Sweep
- * setting change only the SWINGS (toolHardness hits per block, a line of sweepLength blocks per swing); the items per block never change.
+ * setting change only the SWINGS (WG10: or a ToolKit, the best tool per block family) (toolHardness hits per block, a line of sweepLength blocks per swing); the items per block never change.
  */
-export function realmStartYield(seed: number, size?: number, gen: number = REALM_GEN, tier: SweepTier = 'hand', sweepOn = true): RealmYield {
+export function realmStartYield(seed: number, size?: number, gen: number = REALM_GEN, tier: ToolTiers = 'hand', sweepOn = true): RealmYield {
   return yieldOf(gen, seed, realmWindow(size ?? startSizeOf(gen), footprintOf(gen)), tier, sweepOn);
 }
 
-function yieldOf(gen: number, seed: number, win: { x0: number; z0: number; x1: number; z1: number }, tier: SweepTier = 'hand', sweepOn = true): RealmYield {
-  const line = sweepLength(tier, sweepOn);
+function yieldOf(gen: number, seed: number, win: { x0: number; z0: number; x1: number; z1: number }, tier: ToolTiers = 'hand', sweepOn = true): RealmYield {
+  const line = sweepLength(lineTierOf(tier), sweepOn);
   const palette = basePaletteOf(gen);
   const items: Record<string, number> = {};
   let cells = 0;
@@ -58,7 +59,7 @@ function yieldOf(gen: number, seed: number, win: { x0: number; z0: number; x1: n
         const type = getBlockType(id);
         const t = BLOCK_DROPS[type.rank];
         cells++;
-        hits += toolHardness(realmHardness(kind) ?? type.hardness, tier) / line; // W-B8: per-kind hardness
+        hits += hitsForKind(realmHardness(kind) ?? type.hardness, kind, tier) / line; // W-B8: per-kind hardness; WG10: a ToolKit by family
         gems += REALM_TERRAIN_GEMS;
         items[id] = (items[id] ?? 0) + t.block;
         if (type.seedId) items[type.seedId] = (items[type.seedId] ?? 0) + t.seed;
@@ -109,6 +110,18 @@ export function landmarkOneOffs(): { gems: number; gold: number; xp: number; gif
  * Items are bag crops at baseValue; gems and gold are 0 by construction (pickForage pays only the crop). balanceRealm.test.ts holds it
  * under half of a mixed hour (the same bar as the other realm one-offs).
  */
+/**
+ * LW3 DAILY WILD FINDS (value per UTC day, never a faucet of gems): the most one day's finds can give, at the dearest bundle on every find
+ * plus the dearest decor piece (a day can hold the every-Nth decor find). Gems and gold are 0 by construction (claimDailyFind writes only
+ * items and a decor piece). balanceRealm.test.ts holds it at or under 10 minutes of mixed play (plan 4, OWNER OPEN).
+ */
+export function dailyFindsValuePerDay(perDay: number): { itemValue: number; gems: number; gold: number } {
+  const bundleValue = (b: Record<string, number>): number => Object.entries(b).reduce((v, [id, n]) => v + n * getMaterialType(id as MaterialId).baseValue, 0);
+  const best = Math.max(...FIND_KINDS.flatMap((k) => k.bundles.map(bundleValue)));
+  const decor = Math.max(0, ...FIND_DECOR.map((id) => getFurnitureType(id).baseValue));
+  return { itemValue: perDay * best + decor, gems: 0, gold: 0 };
+}
+
 export function forageValuePerHour(spots: number, regrowMs: number): { itemValue: number; gems: number; gold: number } {
   const best = Math.max(...FORAGE_KINDS.map((k) => k.qty * getMaterialType(k.item as MaterialId).baseValue));
   return { itemValue: (spots * best * 3_600_000) / regrowMs, gems: 0, gold: 0 };

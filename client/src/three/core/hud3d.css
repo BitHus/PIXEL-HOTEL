@@ -126,7 +126,8 @@
 }
 
 #ui .hud3d-gems .hud3d-pill-n {
-  color: #2ce8f5;
+  /* GEM R2 (3 Dec, ART-ONE-WORLD-LOOK D8): cream like every HUD number (was neon cyan #2ce8f5) */
+  color: #ead4aa;
 }
 
 #ui .hud3d-goldpill .hud3d-pill-n {
@@ -296,12 +297,23 @@
   }
 }
 
-/* ---------- CORNER STACK (slice 4): Worlds, Catalog, Build bottom-right, in thumb reach; 52 px discs, no words under them. ---------- */
+/* ---------- CORNER STACK (slice 4): Worlds, Catalog, Build; 52 / 56 px discs, no words under them.
+   HUD CENTRE R1 (owner 3 Dec): the stack hangs at the TOP RIGHT, right under the Menu disc (top bar 52 px + 4), on every screen; the
+   compass sits under it (rotateControl3d.css). The bottom-right stays free for Punch / Jump (realm) and Attack / Dodge (runs).
+   A run's own corner (.run3d-corner: Potion, Food, Leave) keeps its bottom-right place in thumb reach. ---------- */
 #ui .hud3d-col {
   --side-btn: 52px;
+  gap: 6px;
+}
+
+#ui .hud3d-col:not(.run3d-corner) {
+  top: calc(var(--hud3d-top-h) + 4px + env(safe-area-inset-top));
+  bottom: auto;
+}
+
+#ui .hud3d-col.run3d-corner {
   top: auto;
   bottom: calc(var(--bottom-clear) + 4px);
-  gap: 6px;
 }
 
 #ui .hud3d-col .icon-btn {
@@ -319,10 +331,18 @@
   content: none !important;
 }
 
-/* A wider screen: the hotbar sits in the middle, so the stack goes down to the corner. */
+/* A wider screen: the hotbar sits in the middle, so a run's corner goes down to the corner. */
 @media (min-width: 681px) {
-  #ui .hud3d-col {
+  #ui .hud3d-col.run3d-corner {
     bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+}
+
+/* The chat sheet slides down under the top bar on the left; on a phone it is as wide as the screen, so the stack steps aside while it is open
+   (as the compass does). */
+@media (max-width: 680px) {
+  #ui.ch3d-on .hud3d-col:not(.run3d-corner) {
+    visibility: hidden;
   }
 }
 
@@ -346,7 +366,7 @@
 @media (max-width: 680px) {
   #ui .toast.toast.ui-hud {
     left: 8px;
-    right: 68px;
+    right: 8px; /* HUD CENTRE R1: the corner stack left the bottom right (was 68 px) */
     width: auto;
     max-width: none;
     transform: none;
@@ -384,6 +404,34 @@
 #ui .crypt3d-floor,
 #ui .mine3d-depth {
   font-size: 18px;
+}
+
+/* TESTER 4 DEC 3/4: the run title sits on its own line under the hp bar (never under the top-centre chip or the OPEN sign), the guide
+   card / chip and the OPEN sign stay out of runs, and a phone toast in a run goes to the top under the title, clear of Dodge, Potion and the stick. */
+#ui .crypt3d-floor,
+#ui .mine3d-depth:not(.run3d-trip) {
+  flex-basis: 100%;
+  font-size: 15px;
+  max-width: 200px;
+}
+body.in-crypt3d .g2,
+body.in-mine3d .g2,
+body.in-crypt3d .top-left,
+body.in-mine3d .top-left,
+body.in-crypt3d .btn.open-sign,
+body.in-mine3d .btn.open-sign {
+  display: none !important;
+}
+@media (max-width: 680px) {
+  html body.in-crypt3d #ui .toast.toast.ui-hud:not([hidden]),
+  html body.in-mine3d #ui .toast.toast.ui-hud:not([hidden]) {
+    top: calc(84px + env(safe-area-inset-top));
+    bottom: auto;
+    left: 8px;
+    right: auto;
+    width: max-content;
+    max-width: calc(100vw - 16px - 60px);
+  }
 }
 
 #ui .mine3d-rope {
@@ -563,6 +611,39 @@ body.in-mine3d #ui .first-ten.compact.ui-panel {
 #ui .renown-fill {
   height: 100%;
   background: #feae34;
+}
+
+/* HOUSE CHEER gauge fill (bar Menu panel): calm = cool blue, warm = amber, roaring = bright lantern. Width is inline (0..100%). */
+#ui .house-cheer-fill {
+  min-width: 4px;
+  transition: width 0.4s ease, background-color 0.4s ease;
+}
+#ui .house-cheer-fill.house-cheer-calm { background: #5b8bd6; }
+#ui .house-cheer-fill.house-cheer-warm { background: #feae34; }
+#ui .house-cheer-fill.house-cheer-roaring {
+  background: linear-gradient(90deg, #feae34, #fee761);
+  box-shadow: 0 0 6px 1px rgba(254, 231, 97, 0.7);
+}
+#ui .house-cheer-row .renown-row-name,
+#ui .house-cheer-row .catalog-sub {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 380px) {
+  #ui .house-cheer-row .catalog-sub { font-size: 11px; line-height: 1.25; }
+}
+
+/* HOUSE ROARING: a calm warm glow on the OPEN sign while the house is roaring (body class from houseCheer3d.ts). */
+body.house-roaring #ui .hud3d-sign.on > .pixel-icon {
+  filter: drop-shadow(0 0 4px rgba(254, 174, 52, 0.75)) brightness(1.06);
+  animation: house-glow 3.2s ease-in-out infinite;
+}
+@keyframes house-glow {
+  0%, 100% { filter: drop-shadow(0 0 3px rgba(254, 174, 52, 0.55)) brightness(1.03); }
+  50% { filter: drop-shadow(0 0 7px rgba(254, 214, 97, 0.85)) brightness(1.1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.house-roaring #ui .hud3d-sign.on > .pixel-icon { animation: none; }
 }
 
 #ui .renown-head {
@@ -864,4 +945,214 @@ body:is(.in-realm3d, .in-mine3d, .in-crypt3d) #ui .regular-tags {
    the top bar). The round emote button stays in the DOM for T and the code, but the wheel opens from the Menu tile "Emotes". */
 #ui .hud3d-col .em3d-btn {
   display: none;
+}
+
+/* BOOK COUNTS + CALENDAR WALL: stamps, field notes, best-of line, round-up and festival tags. Display only (nothing here is tappable). */
+.book-stamp {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--stamp-ink, #2a1a14);
+  background: var(--stamp-bg, #c0cbdc);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35), 0 1px 0 rgba(24, 20, 37, 0.55);
+}
+.book-stamp.tier-1 { --stamp-bg: #b4753f; --stamp-ink: #2a1708; }
+.book-stamp.tier-2 { --stamp-bg: #c0cbdc; --stamp-ink: #1d2236; }
+.book-stamp.tier-3 { --stamp-bg: #feae34; --stamp-ink: #3a1f05; }
+.book-note {
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.25;
+  font-style: italic;
+  opacity: 0.72;
+}
+.book-best {
+  margin: 2px 0 0;
+  font-size: 12px;
+  line-height: 1.3;
+  color: #fee761;
+  overflow-wrap: anywhere;
+}
+#ui .craving-roundup {
+  font-style: italic;
+  opacity: 0.85;
+}
+#ui .craving-roundup:empty { display: none; }
+#ui .craving-fest {
+  display: inline-block;
+  align-self: flex-start;
+  margin-top: 3px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 16px;
+  color: #3a1f05;
+  background: #fee761;
+  box-shadow: 0 1px 0 rgba(24, 20, 37, 0.55);
+}
+@media (prefers-reduced-motion: reduce) {
+  .book-stamp, .craving-fest { transition: none; animation: none; }
+}
+
+/* HOUSE SIGNATURE (D-TR6): the signature row in the bar Menu panel and the night card line; renown look + a small lantern-gold accent. */
+#ui .signature-row { flex-direction: row; align-items: center; gap: 8px; padding: 4px 8px; border-left: 3px solid #feae34; border-radius: var(--r-s); background: rgba(254, 174, 52, 0.08); }
+#ui .signature-row .signature-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-sm, 13px); line-height: 1.3; }
+#ui .signature-rename { flex: none; min-width: 44px; min-height: 44px; }
+#ui .night-why-signature { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0 0 6px; padding: 4px 8px; border-left: 3px solid #feae34; border-radius: var(--r-s); background: rgba(254, 174, 52, 0.08); font-family: var(--font), sans-serif; font-size: var(--fs-sm, 13px); line-height: 1.3; }
+#ui .night-why-signature .night-why-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 380px) { #ui .signature-row .signature-name, #ui .night-why-signature { font-size: var(--fs-xs, 11px); } }
+
+/* ---------- ONE WORLD LOOK U4 (docs/ART-ONE-WORLD-LOOK.md rule table, 360 / 412): HUD sizes from the --hud-* tokens (ui/skin.css).
+   Shape unchanged (D10): round discs, pills, minimal right column; no turn buttons, light button, magnifier or stick ring. ---------- */
+/* Player chip 48 / 52 with the head 8 px inside; the level badge stays on its lower right edge. */
+#ui .hud3d-info {
+  height: var(--hud-chip);
+}
+#ui .hud3d-chip {
+  width: var(--hud-chip);
+  height: var(--hud-chip);
+}
+#ui .hud3d-head {
+  width: calc(var(--hud-chip) - 8px);
+  height: calc(var(--hud-chip) - 8px);
+}
+@media (max-width: 420px) {
+  #ui .hud3d-lv {
+    left: calc(var(--hud-chip) - 18px);
+    top: calc(var(--hud-chip) - 18px);
+  }
+}
+/* Gem / gold pill: 44 tall, the gem 28 / 32, the number 18 / 20; the D6 ring and drop like every UI surface. */
+#ui .hud3d-pill {
+  height: var(--hud-pill-h);
+  padding: 0 12px 0 6px;
+  gap: 6px;
+  background: var(--ui-hud);
+  box-shadow: var(--ui-edge), var(--ui-ring), var(--ui-drop);
+  font-size: var(--hud-num);
+}
+#ui .hud3d-pill:not(.hud3d-sign) > :is(.pixel-icon, img) {
+  width: var(--hud-gem);
+  height: var(--hud-gem);
+}
+#ui .hud3d-pill.hud3d-sign {
+  box-shadow: none;
+  background: transparent;
+}
+#ui .hud3d-pill:active {
+  transform: scale(0.96);
+}
+/* Menu disc 44 / 48 (its hit box never under 44). */
+#ui .hud3d-top .gm3d-btn {
+  --disc: var(--hud-menu);
+  width: var(--hud-menu);
+  height: var(--hud-menu);
+  min-width: var(--hud-menu);
+}
+#ui .hud3d-top .gm3d-btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+/* The compass: a small disc 36 / 40 inside its 44 px touch box. */
+#ui .rot3d-btn {
+  background-image: radial-gradient(circle closest-side, var(--ui-disc, #181425) 0 calc(var(--hud-small) / 2 - 1.5px), var(--ui-line, #5a6988) calc(var(--hud-small) / 2 - 1.5px) calc(var(--hud-small) / 2 - 0.5px), transparent calc(var(--hud-small) / 2));
+}
+/* Corner stack discs 52 / 56. */
+#ui .hud3d-col {
+  --side-btn: var(--hud-corner);
+}
+#ui .hud3d-col .icon-btn {
+  width: var(--hud-corner);
+  height: var(--hud-corner);
+}
+/* HUD CENTRE R1 (owner 3 Dec, shot 6): every round HUD disc centres its glyph on the disc. The corner discs were display block with the
+   .btn padding 2 / 8 px (glyph 4 px left at 56) and their disc drawn 2 px low; the bag cell kept the same padding; an order chip's mug
+   stood on the text baseline (1.5 px high). Now: grid, centred, no padding, the disc at the box centre. Measured by
+   e2e/tools/hudcentre.mjs (glyph vs disc by pixels), the PNGs by hudIconCentre.test.ts. */
+#ui .hud3d-col .icon-btn:not(.open-sign):not(.em3d-btn):not([hidden]),
+#ui .hotbar .hotbar-bag:not([hidden]) {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background-position: center;
+}
+#ui .orders-strip .orders-chip {
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+#ui .orders-strip .orders-chip > img {
+  display: block;
+  grid-area: 1 / 1;
+}
+#ui .orders-strip .orders-chip > .orders-patience {
+  grid-area: 1 / 1;
+}
+/* Hotbar: cells up to 44 / 48 (8 cells must still fit the width; never under 44 tall), radius 8. */
+@media (min-width: 389px) and (max-width: 420px) {
+  #ui .hotbar.ui-hud {
+    --slot: max(44px, min(var(--hud-slot), calc((100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right) - 21px) / 8)));
+  }
+  #ui .hotbar .hotbar-slot,
+  #ui .hotbar .hotbar-bag {
+    height: var(--slot);
+  }
+}
+#ui .hotbar .slot,
+#ui .hotbar .hotbar-bag {
+  border-radius: var(--r-s);
+}
+/* The name plate: a pill 24 / 26 tall over the chosen slot. NEVER over a panel, the Menu, the bag sheet or a toast (owner shots 88 3 + 45363):
+   while one of them shows, the plate steps aside. */
+#ui .hotbar .hotbar-name {
+  height: var(--hud-plate-h);
+  box-sizing: border-box;
+  padding: 0 12px;
+  border-radius: var(--r-full);
+  background: var(--ui-hud);
+  color: var(--ui-accent);
+  font-size: 14px;
+  line-height: var(--hud-plate-h);
+  box-shadow: var(--ui-edge), var(--ui-ring), var(--ui-drop);
+}
+#ui.toast-lane .hotbar .hotbar-name,
+#ui.inv3d-on .hotbar .hotbar-name,
+#ui:has(.panel:not([hidden]):not(.panel-leaving)) .hotbar .hotbar-name,
+#ui:has(.gm3d-back:not([hidden])) .hotbar .hotbar-name {
+  visibility: hidden;
+}
+/* Toast: radius 8, at least 40 / 44 tall, two lines at most, the D6 ring and drop. */
+#ui .toast.toast.ui-hud {
+  box-sizing: border-box;
+  min-height: var(--hud-toast-h);
+  border-radius: var(--r-s);
+}
+#ui .toast.toast.ui-hud:not(.toast-chip) .toast-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+/* ===== FIXLIST O19 (ui, owner 3 Dec): PHONE PANEL OVER THE TOP ROW (visibility only; the panel placement is in game/progress3d.css) =====
+   Phone (<= 680 px): while a side panel is open (not the bag drawer, not the chat sheet) it reaches the top safe edge, so the top HUD row
+   (player chip, OPEN sign, gem pill, Menu disc), the guide chip / compact guide line and the compass hide under it (they stay in the DOM;
+   money panels mirror the gem number in their header). Desktop and the bag drawer keep the HUD. No z-index change. */
+@media (max-width: 680px) {
+  #ui:has(.panel:not(.bag):not(.ch3d-body):not([hidden]):not(.panel-leaving)) :is(.hud3d-info, .hud3d-top, .g2.ui-panel, .first-ten.compact, .rot3d) {
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+/* ===== end O19 ===== */
+
+/* TESTER 4 DEC EVENING 3: in the realm the 'Quest 1 of 8' chip was half behind the gem pill at 360 and 412: it sits under the top bar. */
+body.in-realm3d #ui .quest-card.quest-card {
+  top: calc(var(--hud3d-top-h, 52px) + 4px + env(safe-area-inset-top));
 }

@@ -1,7 +1,6 @@
 /* THE BLOCK REALM in 3D (realm/realm3d.ts, realmHud3d.ts). The room-only HUD hides; the top bar (Worlds = the way out), the hotbar (the
    tool: empty hand = punch, a block = place, a seed = plant) and the menu stay. Frameless round dark buttons (fightButtons3d.css look). */
 body.in-realm3d .hud3d-slot,
-body.in-realm3d .hud3d-info,
 body.in-realm3d .orders-strip,
 body.in-realm3d .pour-hint,
 body.in-realm3d .first-ten,
@@ -9,11 +8,13 @@ body.in-realm3d .guide-pointer,
 body.in-realm3d .em3d-btn {
   display: none !important;
 }
-/* I2 FIRST 10 MINUTES: the guide card (.g2) stays on the land: its seed and splice steps are done HERE. */
+/* I2 FIRST 10 MINUTES: the guide card (.g2) stays on the land: its seed and splice steps are done HERE.
+   TESTER 3 DEC 3: the player chip (.hud3d-info, head + level) stays too: it is part of the top bar everywhere. */
 
+/* HUD CENTRE R1 (owner 3 Dec): the corner stack hangs at the top right now, so Punch / Jump own the bottom-right corner (thumb reach). */
 #ui .rl3d {
   position: absolute;
-  right: calc(var(--edge, 10px) + 52px + 14px + env(safe-area-inset-right));
+  right: calc(var(--edge, 10px) + env(safe-area-inset-right));
   bottom: calc(var(--bottom-clear, 64px) + 4px);
   display: flex;
   align-items: flex-end;
@@ -75,6 +76,37 @@ body.in-realm3d .em3d-btn {
   transform: translateY(2px) scale(0.95);
   background: rgba(190, 74, 47, 0.85);
 }
+/* TWO THUMBS (body.thumbs-on, docs/PLAN-PHONE-CONTROLS-RUNS.md): the realm uses the run cluster places instead of the column above:
+   ACTION 68 px at 50 / 114 and JUMP 52 px at 126 / 96 (centres from right / bottom at 360x780, bottom-clear 64), measured from the
+   hotbar top (--bottom-clear) so a taller hotbar lifts both; left-handed mirrors. Placement only (the look stays above). */
+body.thumbs-on #ui .rl3d {
+  inset: 0;
+  display: block;
+}
+body.thumbs-on #ui .rl3d[hidden] {
+  display: none;
+}
+body.thumbs-on #ui .rl3d .fb3d-btn {
+  position: absolute;
+  margin: 0;
+  pointer-events: auto;
+}
+body.thumbs-on #ui .rl3d .rl3d-act {
+  right: calc(16px + env(safe-area-inset-right));
+  bottom: calc(var(--bottom-clear, 64px) + 16px);
+}
+body.thumbs-on #ui .rl3d .rl3d-jump {
+  right: calc(100px + env(safe-area-inset-right));
+  bottom: calc(var(--bottom-clear, 64px) + 6px);
+}
+body.thumbs-on.hand-left #ui .rl3d .rl3d-act {
+  right: auto;
+  left: calc(16px + env(safe-area-inset-left));
+}
+body.thumbs-on.hand-left #ui .rl3d .rl3d-jump {
+  right: auto;
+  left: calc(100px + env(safe-area-inset-left));
+}
 .rl3d-stats {
   position: fixed;
   left: 8px;
@@ -120,11 +152,49 @@ body.in-realm3d .em3d-btn {
 }
 
 /* TESTER 3 DEC B 3: on a phone a toast ('Wait until the bobber goes under...') sat on the Punch / Jump column. In the realm a toast
-   ends left of that column (edge + 52 + 14 + 68 + 8 from the right) and wraps to more lines instead. */
+   ends left of that column and wraps to more lines instead (HUD CENTRE R1: the column is at the edge now, edge + 68 + 8 from the right;
+   the 160 px reserve is kept, a little extra room). */
 @media (max-width: 700px) {
-  body.in-realm3d #ui .toast.toast.ui-hud:not([hidden]) {
+  /* TESTER 3 DEC 1: the slim-toast rule in hud3d.css (#ui:not(:has(.panel...)) ..., max 280 px) out-ranked this one, so the toast still
+     reached x 340 at 412 px. Same :not(:has()) part + html body = higher specificity; border-box so the padding stays inside the width. */
+  html body.in-realm3d #ui:not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast.toast.ui-hud:not([hidden]),
+  html body.in-realm3d #ui .toast.toast.ui-hud:not([hidden]) {
     right: auto;
     width: max-content;
-    max-width: calc(100vw - 8px - 152px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    box-sizing: border-box;
+    max-width: calc(100vw - 8px - 160px - env(safe-area-inset-left) - env(safe-area-inset-right));
   }
+}
+
+/* LW5 SIGNPOST CARD (realmArrival3d.ts; placeholder look for the artist): the landmark names over the signpost while you stand near it. */
+.rl3d-sign {
+  position: fixed;
+  z-index: 8;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 18px;
+  color: #ead4aa;
+  background: #181425e6;
+  border: 2px solid #733e39;
+  border-radius: 6px;
+  padding: 4px 8px;
+  max-width: min(260px, 80vw);
+  white-space: nowrap;
+}
+.rl3d-sign[hidden] {
+  display: none;
+}
+.rl3d-sign-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rl3d-sign-arrow {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: #feae34;
+  clip-path: polygon(0 35%, 55% 35%, 55% 0, 100% 50%, 55% 100%, 55% 65%, 0 65%);
 }

@@ -157,3 +157,18 @@ Decision: EV3-1 Midwinter Lights runs 15 Dec 2026 - 5 Jan 2027 (docs/RESEARCH-EV
 - Midwinter numbers (snow 0.72, 5 serves, 1 bough per tree, cider 10 min / 5 mugs): keep as built; tune after the tester.
 
 L7 (owner 3 Dec): "No limits on buying things": the CS3 stall day cap is OFF (SQUARE_DAY_CAP_ENABLED false); the Catalog has none either. I2d (owner 3 Dec): the guide card stays open until the first pour.
+
+## L8 (3 Dec, owner): NO MULTI-BLOCK TOOLS
+Decision: tools hit ONE block. Better tools need fewer hits, never a wider area. SWEEP_ENABLED and HOE_ENABLED are false (shared/src/config/sweep.ts); the wide hoe is retired.
+
+## L9 (3 Dec, owner): EVENT TICKETS ARE A BAG ITEM
+Decision: an event ticket is a plain item in the bag: no wallet, no visible earn cap. The limit is the event shop's stock + price, a hidden kill switch and a gate test.
+
+## L10 (3 Dec, owner): BUYING MOVES TO A CASTLE SQUARE
+Decision: NPC stalls on a castle square (docs/PLAN-CASTLE-SQUARE.md), behind a flag that is off (?square=1 to try). Builds on L3.
+
+## L11 (3 Dec, owner): QUILL LETTERS NEVER EARLY
+Decision: Quill update letters never arrive before their date.
+
+## L12 (3 Dec, owner): TAVERN DEPTH BATCH EXISTS
+Built (NOTES sections HOUSE CHEER + PACKED HOUSE, AISLE CHECK, BOOK COUNTS + FIELD NOTES, TAVERN CALENDAR WALL): house cheer, packed house, aisle check, Book counts, tavern calendar. Display/advice only, no new money faucet, no SAVE bump.

@@ -1,0 +1,29 @@
+room {"kind":"shop","shape":"square_shop","w":576,"h":512,"av":{"x":288,"y":488}}
+items bar@144,192 bar@176,192 bar@208,192 bar@240,192 bar@272,192 bar@304,192 table@192,320 chair@144,320 chair@240,320 chair@176,288 chair@208,352 bar_stool@272,224 bar_stool@304,224 brewing_barrel@144,96 stove@320,96 register@144,192 tap_stand@208,192 serving_hatch@224,96
+screen pts {"bar":[[94,330],[113,330],[131,330],[150,330],[169,330],[188,330]],"brewing_barrel":[[94,274]],"stove":[[197,274]],"register":[[94,330]],"tap_stand":[[131,330]],"serving_hatch":[[141,274]]} vp 420x760
+hatch {"x":224,"y":96}
+stash panel never visible
+stash panel ["Food stashGuests can only order a dish that is in the food stash. Tap a dish in your bag to put it out; tap a slot to take it back. Refill when a slot runs low."]
+bag dishes 2
+STEP stash THREW locator.click: Timeout 6000ms exceeded.
+placeBlock {"kind":"placed","room":{"annexAbove":true,"id":2,"kind":"shop","level":1,"shape
+block present false
+punch btn [[14,708,44,44]] hotbar [[14,708,392,44]] cls hotbar-punch room-only on pressed true
+chill after 4 taps present false
+punch cls hotbar-punch room-only pressed false
+punch on after taps present false
+guest with order after 2027ms true
+pourwait false
+serve/pour buttons ["Serve all","Serve"] ctx 0 htmlpour 0
+toast after quick tap ["Break mode: taps break blocks."]
+tray after pour []
+player level 1 xp 14
+toast bg rgb(38, 43, 68)
+hat tab not found by text
+hat-ish elements 0 wear btn 0
+guide card [][] info [[8,8,109,34]] infotext ["100 0"]
+skills tab-btn 0 any [class*=tab] 0 panel [] side [[364,8,48,255]] classes []
+STEP skills THREW page.evaluate: TypeError: Cannot read properties of null (reading 'getBoundingClientRect')
+lake {"kind":"lakeside","av":{"x":233,"y":252}}
+cast false tried 36 fish-ish elements ["ui-panel fish-bar","fish-head","fish-text","btn panel-close fish-stop","fish-track","fish-box","fish-fish","fx-fish","fish-meter","fish-fill","btn fish-tap","fish-tap-text"]
+errors 0 []

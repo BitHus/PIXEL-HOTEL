@@ -135,8 +135,24 @@ export function scaledCount(n: number, level: EffectsLevel): number {
   return n <= 0 ? 0 : Math.max(1, Math.round(n * LEVEL_SCALE[level].count));
 }
 
+/** CONFETTI (house party): Endesga-like paper colours, picked per piece. */
+export const CONFETTI_COLORS: [number, number, number][] = [
+  [0.99, 0.91, 0.38], [0.89, 0.23, 0.27], [0.39, 0.78, 0.3], [0.16, 0.6, 0.9], [0.98, 0.68, 0.2], [0.9, 0.5, 0.8], [0.96, 0.96, 0.9],
+];
+export const CONFETTI_CAP = 120;
+/** Paper squares: a short life, slow fall (low gravity), a little sideways drift; the flutter is drawn from the age. */
+export const CONFETTI_LIFE: [number, number] = [1.1, 1.8];
+
+/** True when the device asks for reduced motion (confetti then spawns nothing). */
+export function reducedMotion(): boolean {
+  return typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 export class Particles3d {
   readonly pool = new ParticlePool();
+  /** Confetti: its own small pool + ONE instanced mesh of flat squares (opaque, so the colours stay paper-bright). */
+  readonly confettiPool = new ParticlePool(CONFETTI_CAP);
+  readonly confettiMesh: THREE.InstancedMesh;
   readonly mesh: THREE.InstancedMesh;
   private level: EffectsLevel = 'full';
   private readonly m = new THREE.Matrix4();
@@ -144,6 +160,7 @@ export class Particles3d {
   private readonly v = new THREE.Vector3();
   private readonly s = new THREE.Vector3();
   private readonly c = new THREE.Color();
+  private readonly eul = new THREE.Euler();
 
   constructor(parent: THREE.Object3D, private readonly rng: () => number = Math.random) {
     const mat = new THREE.MeshBasicMaterial({ blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false, toneMapped: false });
@@ -156,6 +173,63 @@ export class Particles3d {
     this.mesh.visible = false;
     this.mesh.count = 0;
     parent.add(this.mesh);
+    const cmat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: false, toneMapped: false });
+    this.confettiMesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), cmat, CONFETTI_CAP);
+    this.confettiMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.confettiMesh.setColorAt(0, this.c.setRGB(1, 1, 1));
+    this.confettiMesh.frustumCulled = false;
+    this.confettiMesh.renderOrder = 9;
+    this.confettiMesh.name = 'confetti3d';
+    this.confettiMesh.visible = false;
+    this.confettiMesh.count = 0;
+    parent.add(this.confettiMesh);
+  }
+
+  /** A burst of `n` paper squares at a world point (0 under reduced motion; fewer on the Light level). Mixed colours unless `colors` is given. */
+  confetti(x: number, y: number, z: number, n = 14, colors: [number, number, number][] = CONFETTI_COLORS): number {
+    if (reducedMotion()) return 0;
+    this.confettiPool.limit = Math.min(CONFETTI_CAP, LEVEL_SCALE[this.level].live);
+    const count = scaledCount(n, this.level);
+    const r = this.rng;
+    let made = 0;
+    for (let i = 0; i < count; i++) {
+      const a = r() * Math.PI * 2;
+      const sp = 0.2 + r() * 0.6;
+      const col = colors[Math.floor(r() * colors.length) % colors.length]!;
+      const s = 0.07 + r() * 0.05;
+      const ok = this.confettiPool.spawn({
+        x: x + (r() - 0.5) * 0.3, y, z: z + (r() - 0.5) * 0.3,
+        vx: Math.cos(a) * sp, vy: 0.5 + r() * 0.8, vz: Math.sin(a) * sp,
+        life: between(CONFETTI_LIFE, r()), gravity: 1.4, size0: s, size1: s,
+        r: col[0], g: col[1], b: col[2],
+      });
+      if (ok) made++;
+    }
+    return made;
+  }
+
+  private updateConfetti(dt: number): void {
+    const pool = this.confettiPool;
+    pool.step(Math.min(dt, 0.1));
+    this.confettiMesh.visible = pool.n > 0;
+    this.confettiMesh.count = pool.n;
+    if (pool.n === 0) return;
+    const e = this.eul;
+    for (let i = 0; i < pool.n; i++) {
+      const age = pool.age[i]!;
+      const k = age / pool.life[i]!;
+      // Flutter: a tumble plus a sway; the square shrinks over the last 25% of its life.
+      e.set(age * (7 + i % 5), age * 3 + i, age * (5 + i % 3));
+      this.q.setFromEuler(e);
+      this.v.set(pool.pos[i * 3]! + Math.sin(age * 6 + i) * 0.04, pool.pos[i * 3 + 1]!, pool.pos[i * 3 + 2]! + Math.cos(age * 5 + i) * 0.04);
+      this.s.setScalar(pool.size[i * 2]! * (k > 0.75 ? (1 - k) / 0.25 : 1));
+      this.m.compose(this.v, this.q, this.s);
+      this.confettiMesh.setMatrixAt(i, this.m);
+      this.confettiMesh.setColorAt(i, this.c.setRGB(pool.col[i * 3]!, pool.col[i * 3 + 1]!, pool.col[i * 3 + 2]!));
+    }
+    this.q.identity();
+    this.confettiMesh.instanceMatrix.needsUpdate = true;
+    if (this.confettiMesh.instanceColor) this.confettiMesh.instanceColor.needsUpdate = true;
   }
 
   /** CP3 (dispose the rest): frees the instanced mesh's geometry, material and instance buffers and takes it out of the scene. */
@@ -164,6 +238,10 @@ export class Particles3d {
     this.mesh.geometry.dispose();
     (this.mesh.material as THREE.Material).dispose();
     this.mesh.dispose();
+    this.confettiMesh.removeFromParent();
+    this.confettiMesh.geometry.dispose();
+    (this.confettiMesh.material as THREE.Material).dispose();
+    this.confettiMesh.dispose();
   }
 
   setLevel(level: EffectsLevel): void {
@@ -200,6 +278,7 @@ export class Particles3d {
 
   /** Every frame: steps the pool and writes the live particles (one draw; hidden when none live). */
   update(dt: number): void {
+    this.updateConfetti(dt);
     const pool = this.pool;
     pool.step(Math.min(dt, 0.1));
     this.mesh.visible = pool.n > 0;

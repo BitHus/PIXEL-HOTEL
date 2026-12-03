@@ -64,7 +64,14 @@ const START_FURNITURE = ['bar', 'counter', 'stall_table'];
 const FURNITURE_GROWN = new Set(SPLICE_SEEDS.flatMap((s) => (s.grows.kind === 'furniture' ? [s.grows.id] : [])));
 const CLOTHING_GROWN = new Set(SPLICE_SEEDS.flatMap((s) => (s.grows.kind === 'clothing' ? [s.grows.id] : [])));
 
-const MIDWINTER_IDS: readonly string[] = [...midwinterData.rewards.furniture, ...Object.keys(midwinterData.rewards.materials), midwinterData.bough, ...midwinterData.recipes];
+const MIDWINTER_IDS: readonly string[] = [
+  ...midwinterData.rewards.furniture,
+  ...Object.keys(midwinterData.rewards.materials),
+  midwinterData.bough,
+  ...midwinterData.recipes,
+  midwinterData.ticket,
+  ...midwinterData.shop.rows.map((r) => r.id),
+];
 
 /** Where a material or furniture type comes from, as one short line. */
 export function sourceOf(id: string): string {
@@ -131,6 +138,19 @@ export function bookEntries(tab: BookTab): BookEntry[] {
     return CATCH_TYPES.map((c) => ({ key: c.id, id: c.id, kind: 'material' as const, name: c.name, rank: c.rank, source: sourceOf(c.id), ...(c.kind === 'fish' ? { cm: { min: c.minCm ?? 0, max: c.maxCm ?? 0 } } : {}) }));
   }
   return MATERIAL_TYPES.filter((m) => (tab === 'materials' ? m.group === 'material' : tab === 'blocks' ? m.group === 'block' : tab === 'food' && ['seed', 'crop', 'food', 'drink'].includes(m.group))).map((m) => ({ key: m.id, id: m.id, kind: 'material' as const, name: m.name, rank: m.rank, source: sourceOf(m.id) }));
+}
+
+/** Is this entry found (the Splice tab: a pool seed when ever owned, a recipe when its pair was spliced)? */
+export function bookEntryFound(e: BookEntry, seen: SeenMap, splices: readonly string[] = []): boolean {
+  if (e.kind === 'spliceSeed') return seen[e.id] !== undefined;
+  if (e.kind === 'recipe') return splices.includes(e.key);
+  return seen[e.key] !== undefined;
+}
+
+/** FIXLIST tester 3 Dec evening #9: the found entries first (in data order), then the '???' ones (in data order). Stable, pure. */
+export function bookFoundFirst<T extends BookEntry>(entries: readonly T[], seen: SeenMap, splices: readonly string[] = []): T[] {
+  const found = entries.filter((e) => bookEntryFound(e, seen, splices));
+  return [...found, ...entries.filter((e) => !bookEntryFound(e, seen, splices))];
 }
 
 export interface BookProgress {

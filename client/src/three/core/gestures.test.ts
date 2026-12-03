@@ -26,6 +26,18 @@ describe('REVIEW M4: two thumbs that land together twist', () => {
   it('up to TWIST_JOIN_MS', () => expect(joinsTwist(TWIST_JOIN_MS, 0)).toBe(true));
   it('later, the stick keeps its finger and the second finger acts alone (serve while walking)', () => expect(joinsTwist(TWIST_JOIN_MS + 1, 0)).toBe(false));
   it('a stick finger that already walks never joins a pinch', () => expect(joinsTwist(50, TAP_MOVE_PX)).toBe(false));
+  it('TWO THUMBS: fingers from different zones never join (move + act at once)', () => {
+    expect(joinsTwist(50, 0, false)).toBe(false);
+    expect(joinsTwist(50, 0, true)).toBe(true);
+  });
+});
+
+describe('TWO THUMBS: the stick thumb tap route', () => {
+  it('in a run and the realm it acts on a thing only (the run pings the floor)', () => {
+    expect(stickTapRoute('run', false, true)).toBe('thing');
+    expect(stickTapRoute('realm', false, true)).toBe('thing');
+  });
+  it('rooms keep the normal room tap', () => expect(stickTapRoute('room', true, true)).toBe('act'));
 });
 
 describe('REVIEW M5: a second finger on a claimed press', () => {

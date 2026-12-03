@@ -6,10 +6,11 @@
 //   in to PLAYER_ATTACK_REACH, one hit if the cooldown is ready). HOLD repeats at the weapon cooldown, exact (not rounded to ticks),
 //   until attack_release, a walk, or the target's death.
 
-import { ATTACK_AUTO_REACH, DODGE_COOLDOWN_MS, DODGE_DIST_PX, DODGE_ROLL_MS, DODGE_SAFE_MS, DUNGEON_TICK_MS } from '../config.ts';
+import { ACTION_CONE_DEG, ACTION_USE_REACH, ATTACK_AUTO_REACH, DODGE_COOLDOWN_MS, DODGE_DIST_PX, DODGE_ROLL_MS, DODGE_SAFE_MS, DUNGEON_TICK_MS } from '../config.ts';
 import { cellAt, isCellFree, type NavGrid } from '../nav.ts';
 import type { Point } from '../types.ts';
-import type { DungeonRun, Enemy, RunPlayer } from './run.ts';
+import { blockCenter, isFloorBlock } from './grid.ts';
+import type { Chest, DungeonRun, Enemy, RunPlayer } from './run.ts';
 
 const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -105,6 +106,62 @@ export function rollTick(r: DungeonRun, now: number, grid: NavGrid): boolean {
   // The roll's state stays until its safe window is over too (enemy hits later in this tick check it).
   if (now >= roll.at + Math.max(DODGE_ROLL_MS, DODGE_SAFE_MS)) p.roll = null;
   return to > from;
+}
+
+/** TWO THUMBS ACTION: the target the button keeps (enemy id) until run time `until` (ms). */
+export interface ActionKeep {
+  id: number;
+  until: number;
+}
+
+/**
+ * TWO THUMBS ACTION target (PLAN-PHONE-CONTROLS-RUNS): among the enemies within `reach` px, the kept one while run time `now` < keep.until,
+ * else the nearest inside the ACTION_CONE_DEG cone around `facing` (any length; zero = no cone), else the nearest. null = none in reach.
+ * Ties go to the lower id (deterministic). The client sends the id with the 'attack' input; the ring uses ACTION_RING_PX as reach.
+ */
+export function actionTarget(r: Pick<DungeonRun, 'player' | 'enemies'>, facing: Point, now: number, keep: ActionKeep | null = null, reach = ATTACK_AUTO_REACH): Enemy | null {
+  const p = r.player;
+  const near = r.enemies.filter((e) => e.hp > 0 && dist(e, p) <= reach);
+  if (near.length === 0) return null;
+  if (keep && now < keep.until) {
+    const kept = near.find((e) => e.id === keep.id);
+    if (kept) return kept;
+  }
+  const fl = Math.hypot(facing.x, facing.y);
+  const cosHalf = Math.cos(((ACTION_CONE_DEG / 2) * Math.PI) / 180);
+  const inCone = (e: Enemy): boolean => {
+    const d = dist(e, p);
+    if (fl < 1e-6 || d < 1e-6) return true;
+    return ((e.x - p.x) * facing.x + (e.y - p.y) * facing.y) / (d * fl) >= cosHalf - 1e-9;
+  };
+  const best = (list: Enemy[]): Enemy | null =>
+    list.reduce<Enemy | null>((b, e) => (!b || dist(e, p) < dist(b, p) || (dist(e, p) === dist(b, p) && e.id < b.id) ? e : b), null);
+  return best(near.filter(inCone)) ?? best(near);
+}
+
+/** What ACTION 'Use' reaches: an unopened chest within ACTION_USE_REACH (the nearest), else the open exit (ladder / stairs) within it. */
+export type UseTarget = { kind: 'chest'; chest: Chest } | { kind: 'exit' } | null;
+
+export function useTarget(r: Pick<DungeonRun, 'player' | 'chests' | 'map'>): UseTarget {
+  const p = r.player;
+  let chest: Chest | null = null;
+  for (const c of r.chests) {
+    if (c.opened || dist(c, p) > ACTION_USE_REACH) continue;
+    if (!chest || dist(c, p) < dist(chest, p)) chest = c;
+  }
+  if (chest) return { kind: 'chest', chest };
+  const ex = r.map.exit;
+  if (isFloorBlock(r.map, ex.c, ex.r) && dist(blockCenter(ex.c, ex.r), p) <= ACTION_USE_REACH) return { kind: 'exit' };
+  return null;
+}
+
+/** What the ACTION button means now (its label): an enemy within ATTACK_AUTO_REACH first, then Use (chest), then Down (the exit). */
+export type ActionMeaning = 'attack' | 'use' | 'down' | 'none';
+
+export function actionMeaning(r: Pick<DungeonRun, 'player' | 'enemies' | 'chests' | 'map'>): ActionMeaning {
+  if (r.enemies.some((e) => e.hp > 0 && dist(e, r.player) <= ATTACK_AUTO_REACH)) return 'attack';
+  const u = useTarget(r);
+  return u === null ? 'none' : u.kind === 'chest' ? 'use' : 'down';
 }
 
 /** The attack button's target: enemy `id` when it is there, else the nearest within ATTACK_AUTO_REACH (null = none). */

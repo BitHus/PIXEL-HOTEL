@@ -19,6 +19,10 @@ import type { Bonuses } from './stats.ts';
 import { COMFORT_PREFER_CHANCE, CUSTOMER_FIRST_ID, GUEST_TABLE_NEAR_PX, FIRST_GUEST_DELAY_MS, GUEST_BASE_INTERVAL_MS, CUSTOMER_APPEAL_BASE, MENU_HISTORY_LENGTH, SERVE_QUEUE_MAX, TASTE_AGED_CHANCE, WAITING_BENCH_ID } from './config.ts';
 import type { AvatarLook } from './avatar.ts';
 import type { Brew } from './brewing.ts';
+import type { CheerMark } from './houseCheer.ts';
+import type { PackedState } from './packedHouse.ts';
+import type { TidyState } from './tableTidy.ts';
+import type { SignatureState } from './signature.ts';
 import type { Cask } from './casks.ts';
 import type { Cook } from './cooking.ts';
 import type { GuestBarSpot } from './barSpots.ts';
@@ -218,6 +222,14 @@ export interface TavernState {
   criticAt?: number;
   /** FH3: the house critic's last review (visitors.ts). Missing = none yet (optional, no SAVE bump). */
   critic?: CriticReview;
+  /** D-TR2 HOUSE CHEER (houseCheer.ts): how the last CHEER_RING guests left (0 unhappy, 1 paid, 2 delighted). Missing = empty (optional, no SAVE bump). */
+  cheer?: CheerMark[];
+  /** D-TR15 PACKED HOUSE (packedHouse.ts): marks earned, the best seated count, the full-house clock. Missing = nothing yet (optional, no SAVE bump). */
+  packed?: PackedState;
+  /** D-TR4 WIPE-DOWN (tableTidy.ts): crumbs per seat, fresh (wiped) seats, last bonus per seat. Missing = none (optional, no SAVE bump). */
+  tidy?: TidyState;
+  /** D-TR6 HOUSE SIGNATURE (signature.ts): the rename step of the current signature dish. Missing = step 0 (optional, no SAVE bump). */
+  signature?: SignatureState;
 }
 
 /** OA-14: the tavern is open for new guests (default). */

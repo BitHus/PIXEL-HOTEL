@@ -1,0 +1,257 @@
+/* SHOP ART (artist, 2 Dec 2026): the 3D catalog skin. Scoped to .catalog-panel.shop3d (three/game/catalog3d.ts adds the class) and
+   .confirm-panel.buy-sheet, so the frozen 2D catalog keeps its look. Art: client/src/assets/ui/shop (pack covers 64 x 80, tab banners
+   144 x 48, both shown at exactly 2x, nearest-neighbour). Fairness rules stay: the odds and contents of every pack are on its card. */
+
+.catalog-panel.shop3d {
+  --shop-wood: #3e2731;
+  --shop-wood-hi: #733e39;
+  --shop-wood-lo: #261c28;
+  --shop-cream: #ead4aa;
+  --shop-glow: rgba(254, 174, 52, 0.28);
+}
+
+/* ---- Tabs: ONE WORLD LOOK U5: one scrolling row of labelled section tabs, shared with the Book (three/game/progress3d.css) ---- */
+/* The Packs tab icon already holds a gem: no second gem badge in the corner. */
+.catalog-panel.shop3d .tab-btn.tab-gems::after { display: none; }
+
+/* ---- The banner: an illustrated scene per tab (2x), a short line on a dark plate at its foot; scrolls away with the list ---- */
+.catalog-panel.shop3d .catalog-banner {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  height: 96px;
+  margin: 0 0 8px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--shop-wood);
+  box-shadow: 0 0 0 2px var(--shop-wood-lo), inset 0 0 0 1px var(--shop-wood-hi);
+}
+.catalog-panel.shop3d .catalog-banner[hidden] { display: none; }
+.catalog-panel.shop3d .catalog-banner-img {
+  flex: 0 0 auto;
+  width: 288px;
+  height: 96px;
+  image-rendering: pixelated;
+}
+.catalog-panel.shop3d .catalog-banner-line {
+  position: absolute;
+  left: 6px;
+  bottom: 6px;
+  max-width: calc(100% - 12px);
+  padding: 3px 8px 4px;
+  border-radius: 999px;
+  background: rgba(24, 20, 37, 0.82);
+  color: var(--shop-cream);
+  font-family: var(--font);
+  font-size: var(--fs-sm, 12px);
+  line-height: 1.2;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+/* ---- Search and sort: one compact header (was 3 rows at 360 px) ---- */
+.catalog-panel.shop3d .catalog-search { gap: 6px; margin-bottom: 6px; }
+.catalog-panel.shop3d .sort-bar {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 8px;
+  padding: 2px 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+/* U5: the sort buttons are .ui-chip pills (lantern.css): 40 px on an ink well, 44 px hit box, the picked one = candle ring + text. */
+#ui .catalog-panel.shop3d .panel-frame.ui-panel .sort-bar .sort-btn {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  height: 40px;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-image: none;
+  border-radius: var(--r-full);
+  background: var(--ui-well);
+  box-shadow: var(--ui-surface);
+  color: var(--ui-cream);
+  font-family: var(--font), sans-serif;
+  text-shadow: none;
+  white-space: nowrap;
+  clip-path: none;
+  transform: none;
+}
+#ui .catalog-panel.shop3d .panel-frame.ui-panel .sort-bar .sort-btn.on {
+  background: var(--ui-well);
+  box-shadow: inset 0 0 0 2px var(--ui-accent), var(--ui-ring), var(--ui-drop);
+  color: var(--ui-accent);
+}
+#ui .catalog-panel.shop3d .panel-frame.ui-panel .sort-bar .sort-btn:active:not(:disabled) { transform: scale(0.96); }
+.catalog-panel.shop3d .sort-bar .catalog-count {
+  flex: 1 0 auto;
+  text-align: right;
+  white-space: nowrap;
+  color: var(--ui-muted, #8b9bb4);
+  font-size: var(--fs-xs, 11px);
+}
+
+/* ---- Item cards (ONE WORLD LOOK U6): the plum-wood .ui-card look (skin.css tokens), a 3 px rank lip on top, one plain ink picture
+   well for every kind (no shadow oval, no glow, no backdrop per kind), the price as a gem pill ---- */
+.catalog-panel.shop3d .panel-frame.ui-panel .card-grid { gap: 8px; }
+.catalog-panel.shop3d .panel-frame.ui-panel .shop-card {
+  --rank-lip: rgba(234, 212, 170, 0.14);
+  position: relative;
+  gap: 4px;
+  padding: 8px 6px 8px;
+  border: 0;
+  border-radius: var(--r-m);
+  background: var(--ui-card);
+  box-shadow: var(--ui-ring), var(--ui-edge), inset 0 3px 0 var(--rank-lip), var(--ui-drop);
+}
+.catalog-panel.shop3d .panel-frame.ui-panel .shop-card.rank-rare { --rank-lip: var(--rank-rare); }
+.catalog-panel.shop3d .panel-frame.ui-panel .shop-card.rank-ultra_rare { --rank-lip: var(--rank-ultra_rare); }
+.catalog-panel.shop3d .panel-frame.ui-panel .shop-card.rank-legendary { --rank-lip: var(--rank-legendary); }
+.catalog-panel.shop3d .panel-frame.ui-panel .shop-card.rank-rare,
+.catalog-panel.shop3d .panel-frame.ui-panel .shop-card.rank-ultra_rare,
+.catalog-panel.shop3d .panel-frame.ui-panel .shop-card.rank-legendary {
+  border: 0;
+  box-shadow: 0 0 0 1px var(--rank-lip), var(--ui-edge), inset 0 3px 0 var(--rank-lip), var(--ui-drop);
+}
+@media (hover: hover) {
+  .catalog-panel.shop3d .panel-frame.ui-panel .shop-card:hover:not(:disabled) {
+    background: var(--ui-card-hi);
+    box-shadow: 0 0 0 1px var(--ui-accent), inset 0 3px 0 var(--rank-lip), var(--ui-drop);
+  }
+}
+.catalog-panel.shop3d .panel-frame.ui-panel .shop-card:active:not(:disabled) { transform: translateY(1px); }
+
+/* The picture well: every thumbnail sits in the same frame, centred; one flat ink well for every kind (D2/D6: the picture carries
+   no podium, no shadow oval and no glow; it separates from the well by value). */
+.catalog-panel.shop3d .panel-frame.ui-panel .shop-card-icon {
+  width: 100%;
+  max-width: 120px;
+  height: 76px;
+  padding: 6px 0;
+  box-sizing: border-box;
+  object-fit: contain;
+  object-position: 50% 50%;
+  image-rendering: pixelated;
+  border-radius: var(--r-s);
+  background: linear-gradient(180deg, #5a3a3c 0%, #3e2731 100%);
+  box-shadow: inset 0 0 0 1px var(--ui-ink), var(--ui-edge);
+}
+/* Floors and walls: the swatch fills the well (a real crop). */
+.catalog-panel.shop3d .panel-frame.ui-panel .shop-card[data-kind='style'] .shop-card-icon {
+  padding: 0;
+  object-fit: cover;
+  background: var(--ui-ink);
+  box-shadow: inset 0 0 0 2px var(--ui-ink);
+}
+
+.catalog-panel.shop3d .panel-frame.ui-panel .shop-card-name {
+  min-height: 2.4em;
+  display: flex;
+  align-items: center;
+  text-align: center;
+  line-height: 1.2;
+}
+/* Price = a small dark pill with the gem; short of money = the red price and the "Need N more" line. */
+.catalog-panel.shop3d .panel-frame.ui-panel .shop-card .catalog-price {
+  padding: 2px 10px 3px;
+  border-radius: 999px;
+  background: rgba(24, 20, 37, 0.7);
+}
+.catalog-panel.shop3d .panel-frame.ui-panel .shop-card .catalog-price * { background: none; }
+.catalog-panel.shop3d .panel-frame.ui-panel .shop-card.poor .shop-card-icon { filter: saturate(0.55) brightness(0.8); }
+.catalog-panel.shop3d .panel-frame.ui-panel .shop-card.owned .shop-card-icon { filter: saturate(0.7); }
+.catalog-panel.shop3d .panel-frame.ui-panel .shop-card-own {
+  top: 10px;
+  right: 10px;
+  border-radius: 999px;
+}
+.catalog-panel.shop3d .panel-frame.ui-panel .shop-card-tag.plate {
+  border-radius: 999px;
+  padding: 1px 8px 2px;
+}
+
+/* ---- Pack cards: the cover (2x) on a themed backdrop next to the name, price and Buy; odds and contents below, unchanged ---- */
+.catalog-panel.shop3d .pack-card.has-cover {
+  border-radius: var(--r-m);
+  background: var(--ui-card);
+  box-shadow: var(--ui-surface);
+}
+.catalog-panel.shop3d .pack-card.has-cover .pack-head { align-items: stretch; gap: 12px; }
+.catalog-panel.shop3d .pack-card .pack-icon.pack-cover {
+  flex: 0 0 auto;
+  width: 128px;
+  height: 160px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--cover-bg, linear-gradient(180deg, #5a3a3c, #3e2731));
+  box-shadow: inset 0 0 0 1px rgba(24, 20, 37, 0.8), inset 0 2px 0 rgba(234, 212, 170, 0.18), 0 0 0 1px #181425;
+}
+.catalog-panel.shop3d .pack-card .pack-icon.pack-cover img {
+  width: 128px;
+  height: 160px;
+  image-rendering: pixelated;
+}
+.catalog-panel.shop3d .pack-card.has-cover .pack-info { justify-content: center; gap: 6px; }
+.catalog-panel.shop3d .pack-card.has-cover .pack-info .catalog-name { font-size: var(--fs-md, 14px); line-height: 1.25; }
+/* Pack covers keep one plain colour wash per pack (the cover art is the picture; no glow, no shadow oval). */
+.catalog-panel.shop3d .pack-cover-random_blocks { --cover-bg: linear-gradient(180deg, #733e39 0%, #3e2731 100%); }
+.catalog-panel.shop3d .pack-cover-basic_seeds { --cover-bg: linear-gradient(180deg, #265c42 0%, #193c3e 100%); }
+.catalog-panel.shop3d .pack-cover-common_clothes { --cover-bg: linear-gradient(180deg, #124e89 0%, #262b44 100%); }
+.catalog-panel.shop3d .pack-cover-rare_clothes { --cover-bg: linear-gradient(180deg, #68386c 0%, #262b44 100%); }
+/* Narrow phones: the cover steps down to 1.5 rows of text but never to a broken pixel scale (still 2x, the info column wraps). */
+@media (max-width: 380px) {
+  .catalog-panel.shop3d .pack-card.has-cover .pack-head { gap: 8px; }
+}
+
+/* ---- The confirm sheet (catalog + packs, 3D): a lit picture well like the cards; a pack shows its cover at 2x ---- */
+.confirm-panel.buy-sheet .confirm-icon {
+  width: 80px;
+  height: 80px;
+  border-radius: var(--r-s);
+  background: linear-gradient(180deg, #5a3a3c 0%, #3e2731 100%);
+  box-shadow: inset 0 0 0 1px var(--ui-ink), var(--ui-edge);
+}
+.confirm-panel.buy-sheet .confirm-icon img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.confirm-panel.buy-sheet.buy-sheet-pack .confirm-icon { height: 96px; }
+.confirm-panel.buy-sheet.buy-sheet-pack .confirm-icon img { width: 64px; height: 80px; }
+
+/* The pack pop (opening) in 3D: the cover at exactly 2x. */
+.pack-pop .pack-pop-img { width: 128px; height: 160px; object-fit: contain; }
+
+/* Layout fixes found in the probe (360 x 780): the panel body is a flex column, so the banner and the sort row must not shrink to 0;
+   the phone tab row was a 4-column grid (two rows over the guide card): one flex row that scrolls sideways, a fade shows there is more. */
+.catalog-panel.shop3d .catalog-banner,
+.catalog-panel.shop3d .sort-bar,
+.catalog-panel.shop3d .catalog-search { flex-shrink: 0; }
+/* (The 7-column 44 px icon grid that stuck out past the panel is gone: U5 labelled scrolling row, progress3d.css.) */
+/* Narrow panel (238 px body at 360): the three sort pills fit without scrolling; the count hides. */
+@media (max-width: 440px) {
+  .catalog-panel.shop3d .sort-bar .sort-btn { padding: 0 7px; font-size: var(--fs-xs, 11px); letter-spacing: 0; }
+  .catalog-panel.shop3d .sort-bar .catalog-count { display: none; }
+}
+
+/* Find it rows (catalog search: where a thing is sold at the square). */
+#ui .find-row { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0 0 6px; padding: 4px 6px; border-radius: var(--r-s); background: rgba(0, 0, 0, 0.25); }
+#ui .find-row > .find-icon { width: 32px; height: 32px; flex: none; image-rendering: pixelated; }
+#ui .find-row .find-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+#ui .find-row .find-name { font-family: var(--font), sans-serif; font-size: var(--fs-sm, 13px); color: var(--ui-text, #f4f0e6); overflow-wrap: break-word; }
+#ui .find-row .find-where { font-family: var(--font), sans-serif; font-size: var(--fs-xs, 11px); line-height: 1.3; color: var(--ui-muted, #8b9bb4); overflow-wrap: break-word; }
+#ui .find-row .find-go { flex: none; min-width: 44px; min-height: 44px; max-width: 40%; white-space: normal; line-height: 1.15; }
+#ui .find-none { margin: 6px 0; font-family: var(--font), sans-serif; font-size: var(--fs-sm, 13px); color: var(--ui-muted, #8b9bb4); }
+@media (max-width: 440px) { #ui .find-row { gap: 6px; } #ui .find-row .find-go { font-size: var(--fs-xs, 11px); padding-left: 6px; padding-right: 6px; } }

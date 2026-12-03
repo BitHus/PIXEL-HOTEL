@@ -2,6 +2,7 @@
 // noteNightUnhappy, regulars.ts noteNightRegular) become a few ONE-sentence lines: the best seller, what ran out, who left unhappy and why,
 // the regulars. A line may carry a FIX the card offers as one tap (refill taps or stash, the catalog for seats, the menu for prices).
 import { getMaterialType } from './materials.ts';
+import { nightCheerLine } from './houseCheer.ts';
 import { nightRegularsLine } from './regulars.ts';
 import type { NightRanOut, UnhappyWhy } from './tavernNight.ts';
 import type { MaterialId } from './types.ts';
@@ -10,7 +11,7 @@ import type { MaterialId } from './types.ts';
 export type NightFix = 'refill_taps' | 'refill_stash' | 'add_seats' | 'menu';
 
 export interface NightWhyLine {
-  kind: 'best' | 'ran_out' | 'unhappy' | 'regulars';
+  kind: 'best' | 'ran_out' | 'unhappy' | 'cheer' | 'regulars';
   text: string;
   fix?: NightFix;
 }
@@ -21,6 +22,8 @@ export interface NightWhyInput {
   ranOut?: readonly NightRanOut[];
   leftUnhappy?: Partial<Record<UnhappyWhy, number>>;
   regulars?: readonly string[];
+  /** D-TR2: the house cheer when the night ended (houseCheer.ts). Absent = no line. */
+  cheer?: number;
 }
 
 const nameOf = (id: string): string => {
@@ -67,6 +70,8 @@ export function nightWhyLines(n: NightWhyInput): NightWhyLine[] {
     const text = only ? `${who} left unhappy: ${t.one}.` : `${who} left unhappy, most because ${t.most}.`;
     out.push(t.fix ? { kind: 'unhappy', text, fix: t.fix } : { kind: 'unhappy', text });
   }
+  // D-TR2: how the house cheer stood at the end (positive words only).
+  if (n.cheer !== undefined) out.push({ kind: 'cheer', text: nightCheerLine(n.cheer) });
   const regs = nightRegularsLine(n.regulars);
   if (regs) out.push({ kind: 'regulars', text: regs });
   return out;

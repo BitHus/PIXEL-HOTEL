@@ -213,12 +213,46 @@
 #ui .gm3d {
   max-height: calc(100dvh - var(--hud3d-top-h, 52px) - 8px - 12px - env(safe-area-inset-top));
 }
+/* ONE WORLD LOOK U2 (docs/ART-ONE-WORLD-LOOK.md rule table): the popup is 344 / 396 wide (360 / 412 phones), the tiles are plum-wood
+   cards (.ui-card, lantern.css) of about 102 x 92 / 118 x 100, cream labels, no tan fill. */
+#ui .gm3d-back {
+  padding-left: 8px;
+  padding-right: 8px;
+}
+#ui .gm3d {
+  width: min(344px, calc(100vw - 16px));
+  padding: 10px 10px 12px;
+  border-radius: var(--r-m);
+}
+#ui .gm3d-grid {
+  gap: 6px;
+}
+#ui .gm3d-tile.ui-card {
+  height: 92px;
+  gap: 8px;
+  padding: 10px 2px 8px;
+  color: var(--ui-cream);
+}
+#ui .gm3d-tile.ui-card > .new-dot {
+  right: 8px;
+  top: 8px;
+}
+@media (min-width: 400px) {
+  #ui .gm3d {
+    width: min(396px, calc(100vw - 16px));
+  }
+  #ui .gm3d-tile.ui-card {
+    height: 100px;
+  }
+}
+
 /* FIXLIST TESTER 2 DEC EVENING #6: the Back / title / X header stays in view while the popup (or Settings) scrolls. */
 #ui .gm3d-head {
   position: sticky;
   top: -10px;
   z-index: 2;
-  margin: -10px -12px 8px;
-  padding: 10px 12px 4px;
+  margin: -10px -10px 8px;
+  padding: 10px 10px 4px;
+  border-radius: var(--r-m) var(--r-m) 0 0;
   background: var(--ui-bg-solid, #262b44);
 }

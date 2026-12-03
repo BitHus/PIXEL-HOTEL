@@ -74,6 +74,34 @@ export function trunkCellsOf(trees: readonly RealmTreeView[]): Set<string> {
   return out;
 }
 
+/** G2-1: blocks added round every tree's own box (the crown's sway and lean, a jiggle). */
+export const VIEW_CULL_PAD = 0.75;
+
+/**
+ * G2-1: per column chunk ("cx,cz") the world box of its trees: the union of each tree's box (its crown radius and height from the look's
+ * geometry x the variation's scale, from the host's top) grown by `pad`. Pure.
+ */
+export function treeChunkBoxes(trees: readonly RealmTreeView[], pad: number): Map<string, THREE.Box3> {
+  const out = new Map<string, THREE.Box3>();
+  for (const t of trees) {
+    const c = treeChunkOf(t);
+    const k = chunkKey(c.cx, c.cz);
+    let b = out.get(k);
+    if (!b) {
+      b = new THREE.Box3();
+      out.set(k, b);
+    }
+    const look = treeLook(t);
+    const geo = treeGeometry(look.kind, look.stage, look.fruit);
+    const s = treeVariation(t.x, t.z).scale;
+    const r = (geo.userData.radius as number) * s + pad;
+    const hgt = (geo.userData.height as number) * s + pad;
+    b.expandByPoint(tmpV.set(t.x + 0.5 - r, t.y + 1 - pad, t.z + 0.5 - r));
+    b.expandByPoint(tmpV.set(t.x + 0.5 + r, t.y + 1 + hgt, t.z + 0.5 + r));
+  }
+  return out;
+}
+
 /** What the view must redraw when it changes: each tree's host, kind and stage. Pure. */
 export const treeSignature = (trees: readonly RealmTreeView[]): string => trees.map((t) => `${t.key}:${t.kind}:${t.stage}`).join('|');
 
@@ -166,6 +194,8 @@ export interface RealmTrees3dHooks {
   holdAxe(on: boolean): void;
   /** prefers-reduced-motion: no sway, no jiggle, no fall (the stump at once). */
   reducedMotion(): boolean;
+  /** G2-1: the realm's shared view test (realmCull.ts RealmView.needs); absent = the old frustum-only chunk test. */
+  view?(): ((box: THREE.Box3, casts: boolean) => boolean) | null;
 }
 
 interface Placed {
@@ -236,11 +266,17 @@ export function createRealmTrees3d(h: RealmTrees3dHooks) {
 
   /** The chunks inside the camera's view (padded boxes), as a sorted key string; `visible` answers per chunk. */
   function chunksInView(): { key: string; visible: (cx: number, cz: number) => boolean } {
+    const seen = new Set<string>();
+    const needs = h.view?.();
+    if (needs) {
+      // G2-1: the realm's shared view test (frustum + fog distance + the sun shadow sweep) on each chunk's TREE box (real heights).
+      for (const [k, b] of treeChunkBoxes(trees, VIEW_CULL_PAD)) if (needs(b, true)) seen.add(k);
+      return { key: [...seen].sort().join(';'), visible: (cx, cz) => seen.has(chunkKey(cx, cz)) };
+    }
     const g = h.grid();
     const cam = h.camera();
     cam.updateMatrixWorld();
     frustum.setFromProjectionMatrix(mat4.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
-    const seen = new Set<string>();
     const top = (g?.h ?? 32) + 6;
     for (const t of trees) {
       const c = treeChunkOf(t);

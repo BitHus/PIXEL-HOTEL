@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import type { Room } from '@pixel-hotel/shared';
 import { U } from '../kit.ts';
-import { ARRIVAL_MAX_ZOOM, arrivalPoints } from '../outdoors/arrivalView.ts';
+import { ARRIVAL_MAX_ZOOM, arrivalKeepsZoom, arrivalPoints } from '../outdoors/arrivalView.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import type { CameraRig } from './cameraRig.ts';
@@ -117,8 +117,9 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
       if (arrive) followHoldUntil = performance.now() + ARRIVAL_FOLLOW_HOLD_MS;
       if (arrive) rig.frame(arrive, freeArea(innerWidth, innerHeight), ARRIVAL_MAX_ZOOM);
       else rig.jumpTo({ x: me.pos.x / U, z: me.pos.y / U });
-      // A phone zoom-in after a room switch stays on the avatar (never the tavern's work centre).
-      phoneZoom(true);
+      // A phone zoom-in after a room switch stays on the avatar (never the tavern's work centre). TESTER 3 DEC EVENING #7: not on the
+      // castle square, whose arrival frame (well + two stalls) IS the first view; the zoom stays free after it.
+      if (!(arrive && arrivalKeepsZoom(room))) phoneZoom(true);
     },
   };
   h.stage.onResize((w, hh) => {

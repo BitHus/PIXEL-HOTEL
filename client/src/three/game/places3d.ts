@@ -6,7 +6,7 @@ import { seatHeight } from '../tavern/guestPose.ts';
 import * as THREE from 'three';
 import {
   CELLAR_BUILD_COST, CELLAR_RACK_MAX_BY_LEVEL, CELLAR_UNLOCK_LEVEL, doorTapAt, doorWalkPoint, getFurnitureType, innDoorHint, innDoorSpots, isPublicRoomId,
-  suiteArrival, type AvatarLook, type FurnitureItem, type GameAPI, type Point, type PublicScene, type Room, type RoomKind, type RoomState,
+  suiteArrival, type AvatarLook, type FurnitureItem, type GameAPI, type Point, type PublicScene, type Room, type RoomKind, type RoomState, type StallId,
 } from '@pixel-hotel/shared';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -22,6 +22,7 @@ import type { DoorPush } from '../core/doorPush3d.ts';
 import { viewItemsOf } from '../hotel/publicGuard.ts';
 import { setupSquare3d, type Square3d } from '../square/square3d.ts';
 import type { StallBuys } from '../square/stallPanel3d.ts';
+import { SQUARE_GO_EVENT } from '../square/squareFlag.ts';
 
 /** What a room kind adds: its taps (true = used) and its per-frame update. */
 export interface Place3d {
@@ -63,7 +64,7 @@ export interface Places3dHooks {
   /** ONE WORLD (world=one): the Travel map drops the land and farm pins (W3). */
   oneWorld?: boolean;
   /** CS1 THE CASTLE SQUARE (flag on: square/squareFlag.ts): the catalog's buy flows for its stalls; absent = no square pin. */
-  square?: { buys: StallBuys; hudForSquare(on: boolean): void };
+  square?: { buys: StallBuys; buysAt?(stall: StallId): StallBuys; hudForSquare(on: boolean): void };
 }
 
 /** The kind each Worlds card opens. Mine and dungeon are runs, not rooms. */
@@ -250,6 +251,8 @@ export function setupPlaces3d(h: Places3dHooks) {
     if (there) return void there.leave?.().then(() => square?.enter());
     void square?.enter();
   };
+  // CS4: Find it in the Shop and the Build pieces list ask for the square (squareFlag askGoSquare).
+  if (h.square) globalThis.addEventListener?.(SQUARE_GO_EVENT, () => goSquare());
   const travel = createTravelMap(h.ui, {
     oneWorld: h.oneWorld ?? false,
     go: goPlace,
@@ -308,6 +311,7 @@ export function setupPlaces3d(h: Places3dHooks) {
       showTravel: () => panels.show('travel'),
       goHotel: () => void hotel?.enterLobby(),
       buys: h.square.buys,
+      ...(h.square.buysAt ? { buysAt: h.square.buysAt } : {}),
       gems: h.gold,
       hudForSquare: h.square.hudForSquare,
     });

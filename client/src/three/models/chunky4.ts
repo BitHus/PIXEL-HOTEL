@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { mat, matLook } from '../kit.ts';
-import { brass, cy, fire, glass, glow, iron, ring, rod, type Build } from './common.ts';
+import { brass, bx, cy, fire, glass, glow, iron, ring, rod, type Build } from './common.ts';
 import { rb, sph } from './chunky.ts';
 import { cyX, disc, dot, ex } from './chunky2.ts';
 
@@ -14,16 +14,30 @@ const jelly = (c: PaletteName, opacity = 0.7, glowAmt = 0.4): THREE.Material => 
 const shine = (p: THREE.Object3D, x: number, y: number, z: number, s = 0.05): void => { dot(p, s, mat('white', 0.9), x, y, z).scale.set(1.3, 0.55, 1); };
 
 /** A hanging cloth banner: fat dark pole with brass knobs, a chunky tapered cloth with a pointed tail, a gold border and an emblem. */
-function banner(g: THREE.Group, w: number, cloth: PaletteName, trim: PaletteName, crown: boolean): void {
+function banner(g: THREE.Group, w: number, cloth: PaletteName, trim: PaletteName, emblem: 'ring' | 'crown' | 'flake'): void {
   const hw = Math.min(0.4, w * 0.4);
   cyX(g, 0.04, hw * 2 + 0.1, 'walnut', 0, 1.62, WALL + 0.08, 6);
   for (const s of [-1, 1]) sph(g, 0.06, brass(), s * (hw + 0.05), 1.62, WALL + 0.08);
   ex(g, [[-hw, 1.56], [hw, 1.56], [hw, 0.34], [0, 0.12], [-hw, 0.34]], 0.05, cloth, 0, 0, WALL + 0.03, 0.02);
   rb(g, hw * 2 + 0.04, 0.09, 0.05, trim, 0, 1.44, WALL + 0.1, 0.03);
   rb(g, hw * 2 + 0.04, 0.07, 0.05, trim, 0, 0.5, WALL + 0.1, 0.025);
-  if (crown) {
-    rb(g, 0.34, 0.14, 0.05, trim, 0, 0.9, WALL + 0.12, 0.04);
-    for (const x of [-0.12, 0, 0.12]) rb(g, 0.09, 0.14, 0.05, trim, x, 1.04, WALL + 0.12, 0.03);
+  if (emblem === 'crown') {
+    // ICONS R12: the crown 1.45x with pointed tips and three red jewels (it was a small gold comb at 32 px).
+    rb(g, 0.5, 0.18, 0.06, trim, 0, 0.82, WALL + 0.12, 0.05);
+    for (const x of [-0.19, 0, 0.19]) {
+      rb(g, 0.12, 0.2, 0.06, trim, x, 0.98, WALL + 0.12, 0.035);
+      cy(g, 0, 0.07, 0.12, trim, x, 1.16, WALL + 0.15, 4);
+    }
+    for (const x of [-0.15, 0, 0.15]) dot(g, 0.045, 'crimson', x, 0.91, WALL + 0.17);
+  } else if (emblem === 'flake') {
+    // MIDWINTER BANNER (ICONS R12, own model; was the plain banner tinted navy): a big white six-armed snowflake.
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI;
+      const dx = Math.cos(a) * 0.24, dy = Math.sin(a) * 0.24;
+      rod(g, [-dx, 0.98 - dy, WALL + 0.13], [dx, 0.98 + dy, WALL + 0.13], 0.035, trim, 6);
+      for (const s of [-1, 1]) dot(g, 0.05, trim, s * dx, 0.98 + s * dy, WALL + 0.13);
+    }
+    dot(g, 0.07, 'sky', 0, 0.98, WALL + 0.15);
   } else {
     disc(g, 0.17, 0.05, trim, 0, 0.98, WALL + 0.12, 14);
     disc(g, 0.09, 0.05, cloth, 0, 0.98, WALL + 0.15, 12);
@@ -38,8 +52,11 @@ function brassWallLantern(g: THREE.Group): void {
   rb(g, 0.26, 0.3, 0.26, glass('butter', 0.5), 0, 0.64, 0.16, 0.05);
   sph(g, 0.09, glow('butter', 1.5), 0, 0.78, 0.16);
   fire(g, 0, 0.77, 0.16, 0.08, 1.8, 3.2);
-  rb(g, 0.32, 0.09, 0.32, brass(), 0, 0.94, 0.16, 0.04);
-  sph(g, 0.06, brass(), 0, 1.04, 0.16);
+  // ICONS R12: walnut corner bars, a pointed brass roof and a ring on top, so the box reads as a LANTERN (it was a yellow cube at 32 px).
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(g, 0.05, 0.32, 0.05, 'walnut', sx * 0.13, 0.63, 0.16 + sz * 0.13, 0.012);
+  rb(g, 0.34, 0.06, 0.34, brass(), 0, 0.93, 0.16, 0.025);
+  cy(g, 0.04, 0.27, 0.2, brass(), 0, 0.98, 0.16, 4).rotation.y = Math.PI / 4;
+  ring(g, 0.06, 0.022, brass(), 0, 1.22, 0.16, 8).rotation.x = 0;
 }
 
 /** Mounted fish: an oak plaque on the wall, a fat silver fish with a tail fin and an eye, a brass tag. */
@@ -149,8 +166,9 @@ function gumballChair(g: THREE.Group): void {
   }
   for (const sx of [-1, 1]) cy(g, 0.06, 0.06, 0.4, gloss('sky'), sx * 0.17, 0.5, -0.26, 8);
   disc(g, 0.34, 0.14, gloss('cyan'), 0, 1.06, -0.26, 20);
+  // ICONS R12: gumballs 1.25x so the dotted back reads as a gumball machine at 32 px.
   const dots: [number, number, PaletteName][] = [[-0.15, 0.1, 'magenta'], [0.1, 0.15, 'butter'], [0.16, -0.08, 'lime'], [-0.1, -0.13, 'orange'], [0, 0, 'rose']];
-  for (const [x, y, c] of dots) sph(g, 0.08, gloss(c), x, 1.06 + y, -0.17).scale.z = 0.6;
+  for (const [x, y, c] of dots) sph(g, 0.1, gloss(c), x, 1.06 + y, -0.17).scale.z = 0.6;
   shine(g, -0.17, 1.28, -0.16, 0.05);
 }
 
@@ -160,10 +178,14 @@ function skullTrophy(g: THREE.Group): void {
   rb(g, 0.64, 0.08, 0.64, 'steel', 0, 0.32, 0, 0.04);
   sph(g, 0.24, 'cream', 0, 0.66, 0).scale.set(1, 0.95, 1);
   rb(g, 0.28, 0.16, 0.24, 'cream', 0, 0.42, 0.1, 0.05);
+  // ICONS R12: deep sockets set into the face, a nose, and BULL horns that sweep OUT then up in three tapering tan segments (the two
+  // straight rods up read as rabbit ears).
   for (const s of [-1, 1]) {
-    dot(g, 0.07, 'night', s * 0.1, 0.68, 0.2);
-    rod(g, [s * 0.17, 0.78, 0], [s * 0.34, 1.02, -0.04], 0.055, 'cream', 6);
+    dot(g, 0.085, 'night', s * 0.1, 0.68, 0.225).scale.set(1, 1.1, 0.55);
+    const hp: [number, number, number][] = [[s * 0.18, 0.74, 0], [s * 0.33, 0.77, 0.02], [s * 0.43, 0.88, 0.02], [s * 0.45, 1.05, -0.02]];
+    hp.slice(1).forEach((p, i) => { rod(g, hp[i]!, p, 0.075 - i * 0.017, i === 2 ? 'sand' : 'tan', 6); sph(g, 0.075 - i * 0.017, i === 2 ? 'sand' : 'tan', ...p); });
   }
+  dot(g, 0.04, 'night', 0, 0.57, 0.24).scale.set(1, 1, 0.5);
 }
 
 /** Stone planter: a fat slate tub with a steel rim, soil and a round bush with butter flowers. */
@@ -203,8 +225,9 @@ function mimicChest(g: THREE.Group): void {
 
 /** Round 4 (2 Dec): the rebuilt pieces by furniture type id. */
 export const CHUNKY4_MODELS: Record<string, Build> = {
-  banner: (g, w) => banner(g, w, 'crimson', 'gold', false),
-  kings_banner: (g, w) => banner(g, w, 'plum', 'gold', true),
+  banner: (g, w) => banner(g, w, 'crimson', 'gold', 'ring'),
+  kings_banner: (g, w) => banner(g, w, 'plum', 'gold', 'crown'),
+  midwinter_banner: (g, w) => banner(g, w, 'navy', 'white', 'flake'),
   brass_wall_lantern: brassWallLantern,
   mounted_fish: (g, w) => mountedFish(g, w),
   bat_wing_fan: (g, w) => batWingFan(g, w),

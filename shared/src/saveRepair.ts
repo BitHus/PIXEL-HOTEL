@@ -155,6 +155,16 @@ function repairRealm(realm: unknown, player: unknown): { realm: unknown; dropped
     if (!isObj(realm.trees)) dropped++;
     out.trees = trees;
   }
+  // LW3: optional realm.dailyFinds: a record that is not { day, taken: string[], count } is dropped (nothing counts as taken today then).
+  if (realm.dailyFinds !== undefined) {
+    const f = realm.dailyFinds;
+    const good =
+      isObj(f) && Number.isInteger(f.day) && Array.isArray(f.taken) && f.taken.every((t) => typeof t === 'string') && Number.isInteger(f.count) && (f.count as number) >= 0;
+    if (!good) {
+      delete out.dailyFinds;
+      dropped++;
+    }
+  }
   return dropped > 0 ? { realm: out, dropped } : { realm, dropped: 0 };
 }
 

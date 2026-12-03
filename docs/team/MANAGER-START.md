@@ -16,7 +16,7 @@ Read docs/PLAN-3D.md first: what is decided, the OPEN owner questions, and the 3
 
 ## OWNER DECISIONS 30 Nov (newest; they win over older plans and the brief)
 - THE GAME IS A COMBINATION of Travellers Rest, Growtopia, Pixel Worlds, Cubic Castles and Habbo (patterns only, names and art original). Plan: docs/ROADMAP.md COMBO ROADMAP; studies: docs/RESEARCH-*.md.
-- Every new feature gives something to the tavern (menu, seats, looks or renown) (manager rule).
+- OWNER 3 Dec (replaces the old manager rule 'every feature gives something to the tavern', which was too narrow): NOT everything has to feed the tavern. The goal is simply a good game inspired by the five games (Growtopia, Pixel Worlds, Cubic Castles, Travellers Rest, Habbo), nothing more. Judge features by fun and fit with the five, not by tavern use. The tavern stays ONE good part, not the gate for everything.
 - RESEARCH FILING (owner, 2 Dec: every time, no duplicates, also old research, roadmap kept as ONE clean list; owner plays again after ~1 day, keep a deployable build + a what-to-try list): every finished study comes to the manager, who files the useful parts into the right stage of ROADMAP COMBO ROADMAP (RESEARCH INBOX table) and problems into FIXLIST. Studies cover gameplay, events, items, economy.
 - THE LOOP (owner): LEARN (researchers) -> UNDERSTAND (manager files into ROADMAP, checks claims against our code, picks the next items) -> IMPLEMENT (coders, artists) -> CHECK (npm run check + the one tester, then commit, push, deploy) -> REPEAT. Small and medium things without asking; ask first for ranked numbers, fixed brief rules, style locks, spending. Keep the loop going while usage allows.
 - CHARACTERS: simple, blocky, rounded edges (replaces the smooth Blender avatars of 29 Nov).
@@ -62,7 +62,7 @@ The owner can also work from the phone in claude.ai/code (cloud, PC off). Those 
 - IMPLEMENT where it can and is needed: research ideas, studies and owner wishes are not left as notes; build them in slices
   (tests first for rules), unless a ranked number, a fixed brief rule, a style lock or money needs the owner.
 - BE CREATIVE for the game: the manager and workers may add their own original ideas that fit the five-game combination
-  and the tavern focus (every feature gives something to the tavern); write them in docs/ROADMAP.md with a short why.
+  (no tavern-gate: fun and fit with the five games decide); write them in docs/ROADMAP.md with a short why.
 - EVERYTHING GOES IN THE DOCS by default: every owner wish -> docs/team/memory/ note + MEMORY.md line + ROADMAP item;
   every batch -> docs/NEWS.md line, docs/team/WORKERS-RESUME.md (RUNNING / STATE / NEXT), FIXLIST ticks, NOTES for new
   files and conventions, CLAUDE.md/BRIEF when a rule changed.
@@ -70,3 +70,8 @@ The owner can also work from the phone in claude.ai/code (cloud, PC off). Those 
 ## MAX ACCOUNT (owner 1 Dec night; memory max-account-plan)
 - 5-8 workers at once; Haiku mechanical, Sonnet default, Opus shared/ rules + migrations + risky refactors, Fable big design / creative specs / hard planning.
 - Up to two shared/ coders when their files do not overlap; SAVE bumps one at a time.
+
+## STANDING ORDERS (owner 3 Dec, never ask again)
+Every day add to ROADMAP and docs; start research yourself when a question is open (one researcher at a time); as many workers as useful (only ONE tester); pick the best model per task; push green batches, never red. Memory: standing-orders-team.
+
+MODEL (owner 3 Dec): this account may run the MANAGER on Fable (owner picks it with /model). On Fable: delegate building to opus/sonnet workers, keep usage lean, watch PC load (max ~5 workers, one browser-heavy besides the tester). On Sonnet: delegate big design to Fable workers. Memory: fable-manager-ok, pc-load-watch.

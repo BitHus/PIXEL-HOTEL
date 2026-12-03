@@ -53,6 +53,10 @@ export function createSnowfall3d(scene: THREE.Scene) {
     setOn(on: boolean): void {
       points.visible = on;
     },
+    /** LW7: draws only the first n flakes (the weather's amount); SNOW_COUNT = all. */
+    setCount(n: number): void {
+      geo.setDrawRange(0, Math.max(0, Math.min(SNOW_COUNT, Math.round(n))));
+    },
     /** Moves the flakes and centres the box on `at` (the avatar's feet). */
     update(dt: number, t: number, at: { x: number; y: number; z: number }): void {
       if (!points.visible) return;

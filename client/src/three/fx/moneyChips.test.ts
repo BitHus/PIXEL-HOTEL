@@ -17,6 +17,7 @@ describe('2.26 coin chips by size (GX7)', () => {
       expect(PALETTE).toContain(l.mid);
       expect(l.mid).toBe(PALETTE[(PALETTE as readonly string[]).indexOf(l.mid)]);
       expect(GEM_LOOKS[d].ramp.length).toBe(3);
+      expect(l.text).toBe(d === 1 ? '#ead4aa' : l.light); // GEM R3: the 1-coin "+N" is cream, not cyan
     }
   });
 

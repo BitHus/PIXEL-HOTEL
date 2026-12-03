@@ -1,7 +1,8 @@
 // THE CASTLE SQUARE (docs/PLAN-CASTLE-SQUARE.md, owner L3 3 Dec): market stalls with NPC sellers. CS1 = the square + 2 open stalls,
 // behind a flag (default OFF; ?square=1 or Settings > Debug turns it on for this device). Numbers are PROPOSALS from the plan.
 
-/** The square is on the Travel map (CS1). Off until the owner has seen it. */
+/** The square is on the Travel map (CS1) and a NEW game starts on it (squareStart.ts). LIVE since owner 4 Dec ("just put the square live");
+ * ?square=0 turns it off for one page (dev scripts that expect the tavern first). */
 export const CASTLE_SQUARE_ENABLED = false;
 /** CS4: the menu Shop shows packs only (the stalls sell the rest). Off. */
 export const SHOP_PACKS_ONLY = false;
@@ -17,7 +18,9 @@ export const SQUARE_H = 14;
 /** The square's public room id (below 0 like the Grand Hotel's; never in GameState.rooms). */
 export const SQUARE_ROOM_ID = -100;
 /** The slice whose stalls are open; later stalls stand covered ("setting up"). */
-export const SQUARE_OPEN_SLICE = 3;
+export const SQUARE_OPEN_SLICE = 5;
+/** CS5 THE ODD SHELF: goods on Pim's weekly shelf (picked from the other stalls' lists; a spotlight only, normal prices). */
+export const ODD_SHELF_SIZE = 6;
 /** CS3 (RESEARCH-NEXT-BUILDS-3DEC Q4): at most this many FIXED rows ("Always here") at a stall that lists them; plus ONE weekly row. */
 export const SQUARE_FIXED_MAX = 8;
 /** CS3 SOFT CAP (Q4, OWNER OPEN: it meets plan rule 1.4.2 "no amounts on hand"): one player buys at most this many of ONE piece or pack a
@@ -27,3 +30,15 @@ export const SQUARE_DAY_CAP = 20;
 export const SQUARE_DAY_CAP_ENABLED = false;
 /** The panel names what is left today only from this many down (no number on screen before that). */
 export const SQUARE_CAP_SHOW_AT = 5;
+/** THE STARTING TOWN life (townLife.ts, townLines.json; looks only, no pay): a townsfolk says an idle line at this % of its stops. */
+export const TOWN_IDLE_TALK_PCT = 35;
+/** Two townsfolk standing this close (px) may chat (one line each). */
+export const TOWN_PAIR_RANGE_PX = 80;
+/** A seller barks / a townsfolk waves when you come this close (px) after being farther away. */
+export const TOWN_NOTICE_RANGE_PX = 96;
+/** The same seller or townsfolk notices you again only after this long (ms). */
+export const TOWN_NOTICE_COOLDOWN_MS = 40_000;
+/** At most one notice on the whole square per this long (ms), so passing a row of stalls is not a choir. */
+export const TOWN_NOTICE_GAP_MS = 5_000;
+/** Speech bubbles on screen at once (each is one sprite = one draw call; SQUARE_DRAW_CALL_MAX). */
+export const TOWN_BUBBLES_MAX = 3;

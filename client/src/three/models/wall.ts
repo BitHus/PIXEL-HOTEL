@@ -153,7 +153,7 @@ function batWingFan(g: THREE.Group, w: number): void {
     const vane = bx(g, len, 0.2 - i * 0.02, 0.025, i % 2 ? 'plum' : 'dusk', 0, 0, 0, 0.01);
     vane.rotation.z = s * a;
     vane.position.set(cx + s * Math.cos(a) * len * 0.5, cyy + Math.sin(a) * len * 0.5, W + 0.05 + i * 0.006);
-    rod(g, [cx, cyy, W + 0.08], [cx + s * Math.cos(a) * len, cyy + Math.sin(a) * len, W + 0.08], 0.012, 'ink');
+    rod(g, [cx, cyy, W + 0.1], [cx + s * Math.cos(a) * len, cyy + Math.sin(a) * len, W + 0.1], 0.02, 'night');
   }
   bl(g, 0.1, 'dusk', cx, cyy, W + 0.08, 0);
   bl(g, 0.045, brass(), cx, cyy, W + 0.16, 0);

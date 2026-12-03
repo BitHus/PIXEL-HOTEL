@@ -612,5 +612,5 @@ export const outerColors = (id: string): [PaletteName, PaletteName] => fixedColo
 
 // r3 doll pieces (free in clothing.json): the old Blender body (BLOCKY_CHARACTERS off) draws its nearest piece.
 Object.assign(HAIR, { pigtails: HAIR.braids!, bowl: HAIR.bob!, fluffy: HAIR.curly!, side_swept: HAIR.short! });
-Object.assign(TOPS, { smock: TOPS.tunic!, striped_shirt: TOPS.long_sleeve!, kirtle: TOPS.tunic! });
-Object.assign(BOTTOMS, { patched: BOTTOMS.trousers! });
+Object.assign(TOPS, { smock: TOPS.tunic!, striped_shirt: TOPS.long_sleeve!, kirtle: TOPS.tunic!, doublet: TOPS.long_sleeve! });
+Object.assign(BOTTOMS, { patched: BOTTOMS.trousers!, striped_hose: BOTTOMS.trousers! });

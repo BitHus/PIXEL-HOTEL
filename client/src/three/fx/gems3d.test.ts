@@ -19,7 +19,7 @@ describe('gem looks (owner 2 Dec)', () => {
   it('the faceted gem uses only its Endesga ramp colours and faces outward', () => {
     const g = gemGeometry(GEM_LOOKS[25].ramp);
     const pos = g.getAttribute('position');
-    expect(pos.count).toBe(6 * 4 * 3);
+    expect(pos.count).toBe(8 * 4 * 3); // 8 sides like the currency icon (GEM R3)
     const col = g.getAttribute('color');
     const hexes = new Set<string>();
     for (let i = 0; i < col.count; i++) hexes.add(`#${new THREE.Color(col.getX(i), col.getY(i), col.getZ(i)).getHexString()}`);

@@ -2,7 +2,7 @@
 // stacks and cracks map to instances, and plants map to the right growth stage and ripe state.
 import { describe, expect, it } from 'vitest';
 import { allSeedIds, BLOCK_CRACK_STAGES, BLOCK_STACK_MAX, BLOCK_TYPES, createRoom, isPaletteName, type Plant, type Room } from '@pixel-hotel/shared';
-import { BLOCK_H, blockInstances, cellTop, groupBy, groupByCrack, isTopOfStack, nextHealAt, SOIL_TOP } from './blockLayout.ts';
+import { BLOCK_H, BLOCK_W, blockInstances, blockY, cellTop, groupBy, groupByCrack, isTopOfStack, nextHealAt, SOIL_TOP } from './blockLayout.ts';
 import { BLOCK_LOOK_DATA, BLOCK_OVERLAY_LIST, BLOCK_PATTERN_LIST, blockLook, makeLook, patternFromName } from './blockLooks.ts';
 import { PLANT_FORMS, plantLook, plantState, stageScale } from './plantLooks.ts';
 
@@ -59,6 +59,14 @@ describe('3D block looks (data-driven)', () => {
 
 describe('3D block layout', () => {
   const cell = (id: string, hits = 0, hitAt = 0) => ({ id: id as never, hits, hitAt });
+
+  it('a room block is a full cube (owner 3 Dec "half blocks"): the square side texture is never squashed, stacks sit flush', () => {
+    // The side faces carry one square 32x32 texture (BoxGeometry uv 0..1): face width / height must be 1 or the courses squash.
+    expect(BLOCK_W / BLOCK_H).toBeCloseTo(1);
+    expect(BLOCK_H).toBeGreaterThan(0.9);
+    // No gap and no overlap between stacked blocks (a seam would read as a cut).
+    for (let level = 0; level < BLOCK_STACK_MAX; level++) expect(blockY(level + 1) - blockY(level)).toBeCloseTo(BLOCK_H);
+  });
 
   it('stacks of up to 3 map to one instance per block with its level', () => {
     const stack = Array.from({ length: BLOCK_STACK_MAX }, (_, i) => cell(i % 2 ? 'stone' : 'dirt'));

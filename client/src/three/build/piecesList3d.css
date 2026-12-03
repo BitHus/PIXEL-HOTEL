@@ -139,3 +139,23 @@
   font-family: var(--font), sans-serif;
   font-size: 13px;
 }
+
+/* More at the square: a quiet link row under the pieces list. */
+#ui .pieces-more {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  margin: 4px 0 0;
+  padding: 0 8px;
+  background: none;
+  border: 0;
+  font-family: var(--font), sans-serif;
+  font-size: var(--fs-sm, 13px);
+  color: var(--ui-muted, #8b9bb4);
+  text-align: center;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+#ui .pieces-more:hover, #ui .pieces-more:active { color: var(--ui-accent, #fee761); }
+#ui .pieces-more:focus-visible { outline: 2px solid var(--ui-accent, #fee761); outline-offset: 1px; }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { REALM_CHUNK, type RealmTreeView } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import { treeVariation } from '../models/trees.ts';
-import { CHOP_REPEAT_MS, choppingTool, fallEase, fallMatrix, jiggleLean, lookKeyOf, treeRayHit, treeSignature, treesByLook, trunkCellsOf } from './realmTrees3d.ts';
+import { CHOP_REPEAT_MS, choppingTool, fallEase, fallMatrix, jiggleLean, lookKeyOf, treeChunkBoxes, treeRayHit, treeSignature, treesByLook, trunkCellsOf, VIEW_CULL_PAD } from './realmTrees3d.ts';
 
 const tree = (x: number, z: number, kind = 'oak', stage: RealmTreeView['stage'] = 'grown', y = 4): RealmTreeView => ({
   key: `${x},${y},${z}`,
@@ -77,5 +77,23 @@ describe('realm trees 3D (WG2)', () => {
     expect(choppingTool('stone')).toBe(false);
     expect(choppingTool('oak_sapling')).toBe(false);
     expect(choppingTool('pickaxe')).toBe(false);
+  });
+
+  it('G2-1: treeChunkBoxes = per chunk the union of its trees (crown radius + height), holding every drawn tree', () => {
+    const list = [tree(1, 1), tree(3, 1, 'pine', 'grown', 6), tree(1, 3, 'oak', 'stump'), tree(REALM_CHUNK + 2, 1)];
+    const boxes = treeChunkBoxes(list, VIEW_CULL_PAD);
+    expect([...boxes.keys()].sort()).toEqual(['0,0', '1,0']);
+    const a = boxes.get('0,0')!;
+    // The pine stands 2 higher: its crown top sets the box top; the stump's host top sets the bottom.
+    expect(a.max.y).toBeGreaterThan(7 + 2);
+    expect(a.min.y).toBeLessThanOrEqual(5);
+    // Every tree's foot and crown middle lie inside its chunk box; a crown hangs over the chunk's lower border.
+    for (const t of list) {
+      const b = boxes.get(`${Math.floor(t.x / REALM_CHUNK)},${Math.floor(t.z / REALM_CHUNK)}`)!;
+      expect(b.containsPoint(new THREE.Vector3(t.x + 0.5, t.y + 1, t.z + 0.5))).toBe(true);
+    }
+    expect(a.min.x).toBeLessThan(0);
+    // Smaller than the old whole-height padded chunk box (0..grid height + 6, 4 blocks round).
+    expect(a.max.y - a.min.y).toBeLessThan(20);
   });
 });

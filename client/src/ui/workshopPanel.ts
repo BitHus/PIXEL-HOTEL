@@ -15,6 +15,10 @@ import {
   GEAR_PIECES,
   GEAR_TYPES,
     nextPiece,
+  forgeSlotOpen,
+  pickaxeEffect,
+  axeEffect,
+  shovelEffect,
   ownedPiece,
   type BarId,
   type GearPiece,
@@ -61,14 +65,15 @@ export interface WorkshopPanel {
   setTab(t: WorkshopTab): void;
 }
 
-const SLOT_ICON: Record<GearSlot, IconName> = { weapon: 'sword', armor: 'armor', pickaxe: 'hammer', axe: 'axe', hoe: 'pickaxe', rod: 'rod', bucket: 'glass' };
-const SLOT_NAME: Record<GearSlot, string> = { weapon: 'Sword', armor: 'Armor', pickaxe: 'Pickaxe', axe: 'Axe', hoe: 'Hoe', rod: 'Fishing rod', bucket: 'Bucket' };
+const SLOT_ICON: Record<GearSlot, IconName> = { weapon: 'sword', armor: 'armor', pickaxe: 'pickaxe', axe: 'axe', shovel: 'shovel', hoe: 'shovel', rod: 'rod', bucket: 'glass' };
+const SLOT_NAME: Record<GearSlot, string> = { weapon: 'Sword', armor: 'Armor', pickaxe: 'Pickaxe', axe: 'Axe', shovel: 'Shovel', hoe: 'Hoe', rod: 'Fishing rod', bucket: 'Bucket' };
 /** What you have before the first tier of each slot. */
 const START_PIECE: Record<GearSlot, [string, string]> = {
   weapon: ['Starting sword', 'Hits for 4 to 6.'],
   armor: ['No armor', 'Every hit counts in full.'],
   pickaxe: ['Basic pickaxe', 'Mines copper and iron.'],
   axe: ['Basic axe', 'Each swing counts 1.'],
+  shovel: ['No shovel', 'Soil breaks by hand.'],
   hoe: ['No hoe', 'One seed per tap.'],
   rod: ['Basic rod', 'The normal catch box and the base odds for rare fish.'],
   bucket: ['No bucket', 'Water stays where it is.'],
@@ -107,11 +112,12 @@ export function gearEffect(g: GearType): string {
 export function pieceEffect(g: GearPiece): string {
   if (g.slot === 'weapon') return `Hits for ${g.attackMin} to ${g.attackMax}.`;
   if (g.slot === 'armor') return `Every hit you take does ${g.damageReduction} less (at least ${g.minDamage}).`;
-  if (g.slot === 'axe') return `Each swing counts ${g.hitsPerSwing}: trees fall faster.`;
-  if (g.slot === 'hoe') return 'Plant a row of 3 seeds with one tap on your land and the farm (one seed each); bare farm floor in the row is tilled for free.';
+  if (g.slot === 'axe') return axeEffect(g);
+  if (g.slot === 'shovel') return shovelEffect(g); // WG10
+  if (g.slot === 'hoe') return 'Retired: one seed per tap.';
   if (g.slot === 'bucket') return 'Carries water on your land: fill it at any water, pour it into a closed hole to make a pond.';
   if (g.slot === 'rod') return `The catch box is ${g.boxBonus} wider and falls ${Math.round((1 - g.gravityScale) * 100)}% slower. Better odds for rare fish: ${rodOdds(g.rankMultiplier)}.`;
-  return `Each swing counts ${g.hitsPerSwing}.${g.minesMithril ? ' Mines mithril.' : ''}`;
+  return pickaxeEffect(g);
 }
 
 /** The rod's shifted odds in words: how much more often each rank above common comes (x1.5 ...). */
@@ -134,7 +140,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       ['crafting', 'hammer', 'Crafting'],
       ['carpentry', 'chair', 'Carpentry'],
       ['dye', 'pot', 'Dye tub'],
-      ['blacksmith', 'potion', 'Blacksmith'],
+      ['blacksmith', 'potion', 'Potions'],
       ['forge', 'workshop', 'Forge'],
     ] as const,
     (t) => {
@@ -202,7 +208,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     const needs = el('div', 'recipe-needs');
     needs.append(el('span', have < FORGE.orePerBar ? 'need short' : 'need', `${getMaterialType(r.ore).name} ${have}/${FORGE.orePerBar}`));
     const fee = el('span', p.wallet.gems < r.fee ? 'need short catalog-price' : 'need catalog-price');
-    fee.append(pixelIcon('gem'), el('span', '', String(r.fee)));
+    fee.append(pixelIcon('gem-small'), el('span', '', String(r.fee)));
     needs.append(fee);
     const info = el('div', 'catalog-info');
     const bars = p.materials[r.bar] ?? 0;
@@ -273,7 +279,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       list.append(el('div', 'panel-info', 'Boil crops into dye, then tint clear glass with it: 4 glass and 1 dye make 4 stained glass blocks you can see through.'));
       for (const r of recipesAt('dye')) list.append(recipeRow(r, p));
     } else if (tab === 'blacksmith') {
-      list.append(el('div', 'panel-info', 'Potions go with you into the dungeon and the mine. Swords and armor are made at the Forge.'));
+      list.append(el('div', 'panel-info', 'Health potions go with you into the dungeon and the mine. Swords and armor are made at the Forge tab.'));
       for (const g of GEAR_TYPES) list.append(gearRow(g, p));
     } else {
       const grid = el('div', 'forge-grid');
@@ -282,7 +288,8 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       for (const r of FORGE.smelting) smelting.append(smeltRow(r.bar, p));
       const upgrades = el('div', 'forge-upgrades');
       upgrades.append(el('h3', '', 'Gear'), el('div', 'panel-info', 'Each piece replaces the one before it. Gear is yours forever.'));
-      for (const slot of ['weapon', 'armor', 'pickaxe', 'axe', 'hoe', 'rod', 'bucket'] as const) upgrades.append(tree(slot, p));
+      // GP3-5 (owner 3 Dec): the wide hoe slot shows only while HOE_ENABLED (no multi-cell tools).
+      for (const slot of ['weapon', 'armor', 'pickaxe', 'axe', 'shovel', 'hoe', 'rod', 'bucket'] as const) if (forgeSlotOpen(slot)) upgrades.append(tree(slot, p));
       grid.append(smelting, upgrades);
       list.append(grid);
     }

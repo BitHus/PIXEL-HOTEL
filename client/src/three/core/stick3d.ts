@@ -4,10 +4,14 @@
 // use, punch, place, pour, cast); with 'Move with: Both' a short tap by that thumb still walks to the floor there. In the crypt and the
 // mine a short tap that never moved ACTS like any tap (REVIEW 2 DEC M1: hit, open, dig; gestures.ts stickTapRoute). It is half of a pinch
 // only when a second finger lands within TWIST_JOIN_MS while it has not moved (REVIEW M4, input.ts). A mouse is never the stick. No rules here.
+// TWO THUMBS (?controls=thumbs, docs/PLAN-PHONE-CONTROLS-RUNS.md T2): the zone is core/thumbs.ts zoneOf (16 px edge guard, safe area, top bar,
+// mirrored for the left hand); in runs and the realm the stick shows after STICK_SHOW_MS_RUN of rest, and its quick tap acts on a THING only.
 import type { Screen } from './input.ts';
 import { TAP_MOVE_PX, TAP_MS } from './input.ts';
 import { dragBase, inStickZone, type MoveMode, NO_STICK, STICK_R, stickOn, type StickVec, stickVec, tapWalkOn } from './moveMode.ts';
 import { stickTapRoute } from './gestures.ts';
+import { type ThumbCtx, zoneOf } from './thumbs.ts';
+import { STICK_SHOW_MS_RUN } from './thumbsConfig.ts';
 import './stick3d.css';
 
 export interface Stick3dHooks {
@@ -22,6 +26,11 @@ export interface Stick3dHooks {
   inRealm?(): boolean;
   /** The act for such a tap (a run's press + release; in a room the normal room tap: serve, use, sit, walk). */
   act?(at: Screen): void;
+  /** TWO THUMBS: the screen context while the scheme is on for this pointer, else null (the old zone and timings). */
+  thumbs?(): ThumbCtx | null;
+  /** TWO THUMBS hint (core/stickHint3d.ts): the stick showed (engaged) and was pushed for ms (the first-time hint counts drag time). */
+  engaged?(): void;
+  pushed?(ms: number): void;
 }
 
 export interface Stick3d {
@@ -49,7 +58,7 @@ export function createStick3d(canvas: HTMLElement, ui: HTMLElement, h: Stick3dHo
   ui.append(rest, baseEl, thumbEl);
 
   let sawTouch = matchMedia('(pointer: coarse)').matches;
-  let held: { id: number; start: Screen; t: number; base: Screen; moved: boolean; shown: boolean } | null = null;
+  let held: { id: number; start: Screen; t: number; base: Screen; moved: boolean; shown: boolean; thumbs: ThumbCtx | null; lastPush: number } | null = null;
   let showTimer = 0;
   let vec: StickVec = NO_STICK;
   const put = (el: HTMLElement, p: Screen): void => {
@@ -71,6 +80,9 @@ export function createStick3d(canvas: HTMLElement, ui: HTMLElement, h: Stick3dHo
     held.base = dragBase(held.base, at, STICK_R);
     vec = stickVec(at.x - held.base.x, at.y - held.base.y, STICK_R);
     show(held.base, at);
+    const now = performance.now();
+    if (vec.m > 0 && h.pushed) h.pushed(Math.min(100, now - held.lastPush));
+    held.lastPush = now;
   };
 
   canvas.addEventListener('pointermove', (e) => {
@@ -79,17 +91,21 @@ export function createStick3d(canvas: HTMLElement, ui: HTMLElement, h: Stick3dHo
     if (Math.hypot(at.x - held.start.x, at.y - held.start.y) >= TAP_MOVE_PX) held.moved = true;
     // AUDIT 2 DEC: the stick only shows (and steers) once the thumb drags or holds; a quick tap never flashes a ring.
     if (!held.moved && !held.shown) return;
+    if (!held.shown) h.engaged?.();
     held.shown = true;
     push(at);
   });
   const end = (e: PointerEvent, cancelled: boolean): void => {
     if (!held || e.pointerId !== held.id) return;
-    const short = !cancelled && !held.moved && performance.now() - held.t < TAP_MS;
+    const thumbs = held.thumbs;
+    // TWO THUMBS: a stick that showed (a rest of STICK_SHOW_MS_RUN) never acts at release.
+    const short = !cancelled && !held.moved && performance.now() - held.t < TAP_MS && !(thumbs && held.shown);
     release();
     if (!short) return;
     const at = { x: e.clientX, y: e.clientY };
-    const route = stickTapRoute(h.tapActs?.() ? 'run' : h.inRealm?.() ? 'realm' : 'room', tapWalkOn(h.mode()));
-    if (route === 'act') h.act?.(at);
+    const route = stickTapRoute(h.tapActs?.() ? 'run' : h.inRealm?.() ? 'realm' : 'room', tapWalkOn(h.mode()), thumbs !== null);
+    // 'thing': the run's / realm's own press decides (a thing acts, empty floor only pings).
+    if (route === 'act' || route === 'thing') h.act?.(at);
     else if (route === 'walk') h.tapWalk(at);
   };
   canvas.addEventListener('pointerup', (e) => end(e, false));
@@ -109,16 +125,20 @@ export function createStick3d(canvas: HTMLElement, ui: HTMLElement, h: Stick3dHo
     own(e) {
       if (e.pointerType === 'mouse') return false;
       sawTouch = true;
-      if (held || !stickOn(h.mode()) || !h.allowed() || !inStickZone(e.clientX, e.clientY, innerWidth, innerHeight)) return false;
+      if (held || !stickOn(h.mode()) || !h.allowed()) return false;
+      const thumbs = h.thumbs?.() ?? null;
+      if (thumbs ? zoneOf(e.clientX, e.clientY, thumbs) !== 'move' : !inStickZone(e.clientX, e.clientY, innerWidth, innerHeight)) return false;
       const at = { x: e.clientX, y: e.clientY };
-      held = { id: e.pointerId, start: at, t: performance.now(), base: at, moved: false, shown: false };
+      const now = performance.now();
+      held = { id: e.pointerId, start: at, t: now, base: at, moved: false, shown: false, thumbs, lastPush: now };
       const id = e.pointerId;
       // A still hold past the tap time shows the stick where the thumb rests (ready to drag).
       showTimer = window.setTimeout(() => {
         if (!held || held.id !== id || held.shown) return;
         held.shown = true;
+        h.engaged?.();
         show(held.base, held.base);
-      }, TAP_MS);
+      }, thumbs && thumbs.place !== 'room' ? STICK_SHOW_MS_RUN : TAP_MS);
       return true;
     },
     get vec() {

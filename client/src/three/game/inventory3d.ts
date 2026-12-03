@@ -3,8 +3,8 @@
 // (build/build3d.ts); a block or seed slot is handed to `selectMaterial` (the blocks/farm worker's hook, three/blocks/); moving, the
 // long press and the Drop button go through the GameAPI.
 import {
-  countInInventory, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, isBlockId, isMaterialId, isSeedId, rankOf,
-  roomDropsHere, type GameAPI, type Inventory, type MaterialId, type Player, type Room,
+  chainLine, countInInventory, couldTryPairs, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, glowingSeeds, isBlockId, isMaterialId, isSeedId, markGlowed, rankOf,
+  roomDropsHere, type GameAPI, type Inventory, type MaterialId, type Player, type Room, type SeedId,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
@@ -134,11 +134,36 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   const bagButton = iconButton('bag', 'Bag (I)', () => drawer.toggle(), 'hotbar-bag');
   hotbar.el.appendChild(bagButton);
   attachItemTip(hotbar.el, h.ui);
+  // GP3-4 COULD TRY: seeds with an untried splice partner in the bag glow once (pair keys that already glowed: device storage).
+  const storage = prefixedStorage(browserStorage());
+  const GLOW_KEY = 'spliceGlowed';
+  let glowed: string[] = [];
+  try {
+    const raw: unknown = JSON.parse(storage.get(GLOW_KEY) ?? '[]');
+    if (Array.isArray(raw)) glowed = raw.filter((k): k is string => typeof k === 'string');
+  } catch {
+    glowed = [];
+  }
+  let tryPairs = new Map<SeedId, string[]>();
+  let glowing = new Set<string>();
+  // GP3-6 / GP3-12: the gear owned, read on every refresh, so a bar's loop line names the next forge piece.
+  let gearNow: readonly string[] = [];
   const drawer = createInventoryDrawer({
+    next: (id) => chainLine({ materials: inv.materials as Record<string, number | undefined>, gear: gearNow }, id),
     ui: h.ui,
     hotbar: hotbar.el,
     bagButton,
-    storage: prefixedStorage(browserStorage()),
+    storage,
+    couldTry: (id) => glowing.has(id),
+    couldTryLooked: (id) => {
+      glowed = markGlowed(glowed, tryPairs.get(id as SeedId) ?? []);
+      glowing = new Set(glowingSeeds(tryPairs, glowed));
+      try {
+        storage.set(GLOW_KEY, JSON.stringify(glowed));
+      } catch {
+        /* a blocked storage only means it glows again next time */
+      }
+    },
     // SH2: the check = the block or seed in your hand, or the furniture slot you picked (spare clothes are never worn).
     equipped: (id) => material === id || (material === null && selected !== null && inv.hotbar[selected] === id),
     canOpen: () => !hotbar.el.hidden && (h.canOpenDrawer?.() ?? true),
@@ -202,6 +227,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   async function refresh(): Promise<void> {
     inv = await api.getInventory();
     const p = await api.getPlayer();
+    gearNow = p.gear;
     h.onPlayer(p);
     const room = h.room();
     const m = inv.materials;
@@ -209,6 +235,9 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       putAway();
       select(null);
     }
+    const bagSeeds = (Object.keys(m) as MaterialId[]).filter((id): id is SeedId => isSeedId(id) && (m[id] ?? 0) > 0);
+    tryPairs = couldTryPairs(bagSeeds, p.splicesFound ?? []);
+    glowing = new Set(glowingSeeds(tryPairs, glowed));
     drawer.refresh(inventoryEntries(inv, p.clothingSpares ?? {}));
     hotbar.refresh(
       inv.hotbar.map((id) => {

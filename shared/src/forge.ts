@@ -5,6 +5,7 @@
 // Pure: the time is passed in.
 
 import forgeData from '../data/forge.json';
+import { HOE_ENABLED } from './config/sweep.ts';
 import type { GameState } from './gameState.ts';
 import { GEAR_PIECES, ownedPiece, type GearPiece } from './gear.ts';
 import { applyChange } from './ledger.ts';
@@ -41,7 +42,13 @@ export function nextPiece(gear: readonly GearId[], slot: GearPiece['slot']): Gea
 export function canForge(state: GameState, id: GearId): boolean {
   const piece = nextPiece(state.player.gear, GEAR_PIECES.find((g) => g.id === id)?.slot ?? 'weapon');
   if (!piece || piece.id !== id) return false;
+  if (!forgeSlotOpen(piece.slot)) return false; // owner 3 Dec: no multi-cell tools; the wide hoe is not made while off
   return Object.entries(piece.bars).every(([b, n]) => (state.player.materials[b as MaterialId] ?? 0) >= (n ?? 0));
+}
+
+/** GP3-5: a forge slot is offered (the wide hoe slot only while HOE_ENABLED). */
+export function forgeSlotOpen(slot: GearPiece['slot']): boolean {
+  return slot !== 'hoe' || HOE_ENABLED;
 }
 
 /** Makes a piece at the forge: the bars go, the piece replaces the one before it. Null if it cannot. */

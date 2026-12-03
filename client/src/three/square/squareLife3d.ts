@@ -2,13 +2,32 @@
 // sides, the well and the notice board, plus the invisible tap boxes of the notice board and the Grand Hotel front door. Who browses and where
 // they go next is pure (shared squareLife.ts squareFolk / folkNext); this only walks them on the square's grid. No rules here.
 import * as THREE from 'three';
-import { BUILD_CELL, folkNext, folkStops, guestLook, squareFolk, squareGrid, squareHotelDoorRect, squarePath, type Point, type SquareScene } from '@pixel-hotel/shared';
+import {
+  barkLine, BUILD_CELL, canChat, folkChat, folkIdleLine, folkNext, folkStops, guestLook, noticeStart, noticeStep, readingMs, squareFolk, squareGrid,
+  squareHotelDoorRect, squarePath, type NoticeState, type Point, type SquareScene, type StallId,
+} from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { YAW } from '../core/facing.ts';
 import { U } from '../kit.ts';
 import { guestLook3d } from '../people/guestDress3d.ts';
+import { createTownBubbles } from './townBubbles3d.ts';
 
 export type SquareSpot = 'board' | 'hotel' | 'errand';
+
+/** THE STARTING TOWN life hooks (all optional): where you are, the sellers (stalls3d sellers()), the seller wave and a sound cue. */
+export interface TownLifeHooks {
+  me?(): Point;
+  sellers?(): { id: StallId; at: Point; root: THREE.Object3D }[];
+  /** A seller turns to you and waves (stalls3d greet). */
+  greet?(id: StallId): void;
+  /** Market sound hook: a seller calls out, or two townsfolk chat. Not wired to audio yet. */
+  cue?(kind: 'bark' | 'chatter'): void;
+}
+
+/** How often the square looks for who notices you (ms). */
+const NOTICE_EVERY_MS = 250;
+/** Yaw toward a point (models face +z = 'down', y down). */
+const yawTo = (from: Point, to: Point): number => Math.atan2(to.x - from.x, to.y - from.y);
 
 export interface SquareLife3d {
   /** The notice board or the hotel door under a ray, or null. */
@@ -24,6 +43,8 @@ interface Folk {
   stop: number;
   /** ms left to linger at the stop (counts down only while standing). */
   wait: number;
+  /** Arrivals so far (idle line picks). */
+  arrived: number;
 }
 
 /** Board footprint (cells 12-13, row 1) and its height, world units. */
@@ -33,8 +54,16 @@ const BOARD = { x: 12, z: 1, w: 2, d: 1, h: 2.2 };
 const ERRAND_AT: Point = { x: 8 * BUILD_CELL + BUILD_CELL / 2, y: 10 * BUILD_CELL + BUILD_CELL / 2 };
 export const errandFront = (): Point => ({ x: ERRAND_AT.x, y: ERRAND_AT.y + BUILD_CELL });
 
-export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day: number, errandSeed: number | null = null): SquareLife3d {
+export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day: number, errandSeed: number | null = null, town: TownLifeHooks = {}): SquareLife3d {
   const group = new THREE.Group();
+  const bubbles = createTownBubbles(group);
+  /** ms since the square opened (bubbles, chats, notices). */
+  let now = 0;
+  let chats = 0;
+  let barks = 0;
+  let notice: NoticeState = noticeStart();
+  let noticeT = 0;
+  const pending: { at: number; who: THREE.Object3D; text: string }[] = [];
   const hits = new THREE.Group();
   group.add(hits);
   const hitMat = new THREE.MeshBasicMaterial({ visible: false });
@@ -73,8 +102,55 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
     // Contact shadows only (the dolls' own shadow-map pass would cost about 1.4k triangles each: the square's budget, NOTES CS2).
     c.root.traverse((o) => void (o.castShadow = false));
     group.add(c.root);
-    return { c, i, step: 0, stop: start, wait: 1500 + i * 900 };
+    return { c, i, step: 0, stop: start, wait: 1500 + i * 900, arrived: 0 };
   });
+
+  /** On arriving at a stop: chat with a townsfolk standing close (both quiet), else now and then an idle line. */
+  function arrive(f: Folk): void {
+    const n = f.arrived++;
+    if (bubbles.talking(f.c.root)) return;
+    const mate = folk.find((o) => o !== f && !o.c.walking && !bubbles.talking(o.c.root) && canChat(o.c.pos, f.c.pos));
+    if (mate) {
+      const [a, b] = folkChat(day, f.i, mate.i, chats++);
+      f.c.face(yawTo(f.c.pos, mate.c.pos));
+      mate.c.face(yawTo(mate.c.pos, f.c.pos));
+      bubbles.say(f.c.root, a, now);
+      // Both linger until the answer has been read.
+      mate.wait = Math.max(mate.wait, readingMs(a) + readingMs(b));
+      f.wait = Math.max(f.wait, readingMs(a) + readingMs(b));
+      pending.push({ at: now + readingMs(a), who: mate.c.root, text: b });
+      town.cue?.('chatter');
+      return;
+    }
+    const line = folkIdleLine(day, f.i, n);
+    if (line) bubbles.say(f.c.root, line, now);
+  }
+
+  /** Who notices you: a seller you come close to calls out and waves; a standing townsfolk you pass turns and waves. */
+  function lookAround(): void {
+    const me = town.me?.();
+    if (!me) return;
+    const sellers = town.sellers?.() ?? [];
+    const who = [
+      ...sellers.map((s) => ({ key: s.id as string, at: s.at })),
+      ...folk.filter((f) => !f.c.walking).map((f) => ({ key: `folk:${f.i}`, at: f.c.pos })),
+    ];
+    const r = noticeStep(notice, who, me, now);
+    notice = r.state;
+    if (r.noticed === null) return;
+    const seller = sellers.find((s) => s.id === r.noticed);
+    if (seller) {
+      town.greet?.(seller.id);
+      bubbles.say(seller.root, barkLine(seller.id, day, barks++), now);
+      town.cue?.('bark');
+      return;
+    }
+    const f = folk.find((x) => `folk:${x.i}` === r.noticed);
+    if (!f || f.c.walking) return;
+    f.c.face(yawTo(f.c.pos, me));
+    f.c.gesture('wave', 1200);
+    f.wait = Math.max(f.wait, 1400);
+  }
 
   function next(f: Folk): void {
     const n = folkNext(day, f.i, f.step++, f.stop);
@@ -89,6 +165,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
     f.c.walk([{ ...f.c.pos }, ...path.slice(1)], () => {
       const s = stops[f.stop]!;
       f.c.face(YAW[s.face]);
+      arrive(f);
     });
   }
 
@@ -99,6 +176,17 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
       return (hit?.object.userData.spot as SquareSpot | undefined) ?? null;
     },
     update(dt, t) {
+      now += dt * 1000;
+      while (pending.length > 0 && pending[0]!.at <= now) {
+        const p = pending.shift()!;
+        bubbles.say(p.who, p.text, now);
+      }
+      noticeT += dt * 1000;
+      if (noticeT >= NOTICE_EVERY_MS) {
+        noticeT = 0;
+        lookAround();
+      }
+      bubbles.update(now);
       asker?.update(dt, t);
       for (const f of folk) {
         if (!f.c.walking) {
@@ -110,6 +198,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
     },
     dispose() {
       group.removeFromParent();
+      bubbles.dispose();
       asker?.dispose();
       for (const f of folk) f.c.dispose();
       for (const o of owned) o.dispose();

@@ -54,7 +54,8 @@
     "odd_shelf": [
       { "text": "No idea what it is. Lovely, though." },
       { "text": "Found it in a cart. Kept it for you." },
-      { "text": "Everything here has a story. Most of them are true." }
+      { "text": "Everything here has a story. Most of them are true." },
+      { "text": "Each Monday I borrow a few things from the other stalls. Same price as theirs." }
     ],
     "parcel_counter": [
       { "text": "It's all written on the card. Read it first, love." },
@@ -62,6 +63,28 @@
       { "text": "No ribbon, no bows. Just the card and the parcel." },
       { "text": "A second of the same coat? It goes in your bag as a spare." },
       { "text": "Parcels are paid in coins you earned. Nothing else, ever." }
+    ],
+    "hook_kettle": [
+      { "text": "A good table makes a plain fish taste like a feast." },
+      { "text": "Long tables seat a whole family. Families stay for pudding." },
+      { "text": "Caught three perch at dawn. Ate two, told stories about the third." },
+      { "text": "Put the menu board where folk can read it from the door." },
+      { "text": "Guests want {dish} this week. They'll want a seat to eat it on.", "when": "craving" },
+      { "text": "A {rank}! Your benches must be filling up nicely.", "when": "renown" }
+    ],
+    "tinker_rack": [
+      { "text": "Hooks, posts and lanterns. If it hangs or holds, I have it." },
+      { "text": "A lantern by the door and folk find you in the dark." },
+      { "text": "That clock keeps better time than the bell tower. Don't tell them." },
+      { "text": "Brass wants a rub now and then. Then it shines for years." },
+      { "text": "A {rank} needs light enough to count the coins by.", "when": "renown" }
+    ],
+    "bolt_bobbin": [
+      { "text": "Cloth by the bolt: rugs, runners, banners, curtains." },
+      { "text": "A rug by the hearth and nobody wants to go home." },
+      { "text": "Curtains keep the draught out and the gossip in." },
+      { "text": "Woven it myself, every thread. My cat helped with the knots." },
+      { "text": "A {rank} ought to hang a banner. Let the street know.", "when": "renown" }
     ]
   }
 }

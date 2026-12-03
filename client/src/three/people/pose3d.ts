@@ -2,17 +2,21 @@
 // (wave, cheer, eat, drink), the one-shot ACTIONS (swing, chop, punch: they play once over ACTION_MS, or loop while held without
 // a time) and the death slump, plus the face (blink, mood). Angles in radians; +rx tilts an up bone forward and swings a down
 // bone (leg, arm) back. The figure faces +z. Character blends toward these every frame (fast for actions), so changes never jump.
+// O20: 'chop' is the ONE tool strike (pickaxe, axe, shovel) and 'punch' the fist, both timed by people/strike.ts (wind-up, strike,
+// impact, return fitted into the tool's cooldown); a held tool (PoseIn.tool) is carried upright at the side between strikes.
+import { strikeEase, strikePhase, strikeTiming } from './strike.ts';
 
 export type BodyState = 'idle' | 'walk' | 'sit' | 'lie';
 export type Gesture = 'wave' | 'cheer' | 'eat' | 'drink' | 'swing' | 'chop' | 'punch' | 'death';
 export type ActionGesture = 'swing' | 'chop' | 'punch';
 
 /** How long one action plays (ms): call character.gesture(g, ACTION_MS[g]) on every hit, dig or punch. */
-export const ACTION_MS: Readonly<Record<ActionGesture, number>> = { swing: 260, chop: 300, punch: 200 };
+export const ACTION_MS: Readonly<Record<ActionGesture, number>> = { swing: 260, chop: 400, punch: 250 };
 
 /** Joint blend rate (1/s) toward the pose: actions snap (the arc must read in 1/4 s), the death slump falls, the rest eases. */
 export function gestureBlend(g: Gesture | null): number {
-  if (g === 'swing' || g === 'chop' || g === 'punch') return 45;
+  if (g === 'chop' || g === 'punch') return 60; // the strike is timed to the ms: follow it (one frame at 60 fps = the pose itself)
+  if (g === 'swing') return 45;
   if (g === 'death') return 9;
   return 12;
 }
@@ -31,6 +35,12 @@ export interface PoseIn {
   seed: number;
   /** 0..1: how much the walk is blended in (eases in and out). */
   walkMix: number;
+  /** O20: a tool (pickaxe, axe, shovel) is in the right hand: carried upright at the side (TOOL_HOLD), the right arm hardly swings. */
+  tool?: boolean;
+  /** Seconds the gesture lasts (a strike fits the tool's cooldown); unknown = ACTION_MS. */
+  gdur?: number;
+  /** 0..1 how big a strike plays (reduced motion = a small nudge); default 1. */
+  amp?: number;
 }
 
 export interface Joint {
@@ -116,6 +126,50 @@ const PUNCH: Keys = [
 ];
 const ACTIONS: Readonly<Record<ActionGesture, Keys>> = { swing: SWING, chop: CHOP, punch: PUNCH };
 
+/** O20 TOOL HOLD: ready carry: the fist low at the right side (arm a little out), the handle UP and 25 deg forward, upright seen from
+ * the front (tool direction about (0, 0.91, 0.41): no sideways tilt; over the shoulder hid it behind the big doll head). Also the start
+ * and end of every tool strike, so a held press loops without a pop. */
+export const TOOL_HOLD = { armR: [-0.1, 0, 0.42], foreR: [-0.9, 0, 0], handR: [-0.45, 0.35, 0.05] } as const satisfies Key;
+interface StrikeKeys {
+  rest: Key;
+  wind: Key;
+  hit: Key;
+  recoil: Key;
+}
+/** One-hand overhead strike: raise the tool over the shoulder (body leans back and turns, free arm forward for balance), bring it
+ * down hard (body leans into it, knees dip, free arm swings back), a small recoil, back to the shoulder. */
+const TOOL_STRIKE: StrikeKeys = {
+  rest: { ...REST2, ...TOOL_HOLD },
+  wind: { armR: [-2.65, 0.1, 0.3], foreR: [-0.35, 0, 0], handR: [0.5, 0, 0], chest: [-0.13, -0.22, 0], head: [-0.06, 0.12, 0], armL: [-0.55, 0, -0.22], foreL: [-0.55, 0, 0], thighL: [0, 0, 0], thighR: [0, 0, 0], shinL: [0, 0, 0], shinR: [0, 0, 0], hipY: 0.012 },
+  hit: { armR: [-0.85, -0.05, 0.02], foreR: [-0.1, 0, 0], handR: [0.4, 0, 0], chest: [0.3, 0.16, 0], head: [0.14, -0.06, 0], armL: [0.5, 0, -0.32], foreL: [-0.35, 0, 0], thighL: [-0.28, 0, 0], thighR: [-0.28, 0, 0], shinL: [0.42, 0, 0], shinR: [0.42, 0, 0], hipY: -0.05 },
+  recoil: { armR: [-1.05, -0.04, 0.03], foreR: [-0.25, 0, 0], handR: [0.2, 0, 0], chest: [0.22, 0.12, 0], head: [0.1, -0.04, 0], armL: [0.38, 0, -0.28], foreL: [-0.35, 0, 0], thighL: [-0.2, 0, 0], thighR: [-0.2, 0, 0], shinL: [0.3, 0, 0], shinR: [0.3, 0, 0], hipY: -0.035 },
+};
+/** Fist jab with the same timing: cock back, punch out with a body twist, a small recoil, back. */
+const FIST_STRIKE: StrikeKeys = { rest: REST2, wind: PUNCH[1]![1], hit: PUNCH[2]![1], recoil: PUNCH[3]![1] };
+
+/** Writes a strike `ms` into its play (timing from people/strike.ts) onto o, scaled by amp (0 = the rest pose). */
+function playStrike(o: Pose, ms: number, durMs: number, S: StrikeKeys, amp: number): void {
+  const T = strikeTiming(durMs);
+  const { phase, k } = strikePhase(ms % T.total, T);
+  const [a, b] = phase === 'windup' ? [S.rest, S.wind] : phase === 'strike' ? [S.wind, S.hit] : phase === 'impact' ? [S.hit, S.recoil] : [S.recoil, S.rest];
+  const f = strikeEase(phase, k);
+  const base = { ...o.rot };
+  const at = (key: Key, n: JointName): Joint => {
+    const v = key[n];
+    return v ? j(v[0], v[1], v[2]) : base[n];
+  };
+  for (const n of JOINTS) {
+    if (!(n in a) && !(n in b)) continue;
+    const A = at(a, n);
+    const B = at(b, n);
+    // amp < 1 (reduced motion): only part of the way out from the rest pose.
+    const R = at(S.rest, n);
+    o.rot[n] = j(R.x + (A.x + (B.x - A.x) * f - R.x) * amp, R.y + (A.y + (B.y - A.y) * f - R.y) * amp, R.z + (A.z + (B.z - A.z) * f - R.z) * amp);
+  }
+  const ha = a.hipY ?? 0;
+  o.hip.y += (ha + ((b.hipY ?? 0) - ha) * f) * amp;
+}
+
 /** A walk stride: one full cycle (2 pi) per this many world px. */
 export const STRIDE_PX = 34;
 
@@ -185,6 +239,13 @@ export function poseFor(p: PoseIn): Pose {
       add(r.cape, 0.22 + Math.abs(c) * 0.06);
       o.hip.y += (Math.abs(c) - 1) * 0.045 * w + 0.02 * w;
     }
+    // O20: a tool rests on the shoulder; the right arm only bobs a little with the stride.
+    if (p.tool && !p.carry) {
+      const s = w > 0 ? Math.sin(p.phase) * w : 0;
+      r.armR = j(TOOL_HOLD.armR[0] - s * 0.1, TOOL_HOLD.armR[1], TOOL_HOLD.armR[2]);
+      r.foreR = j(...TOOL_HOLD.foreR);
+      r.handR = j(...TOOL_HOLD.handR);
+    }
   }
   // ---- arms busy: carrying the tray or a gesture ----
   if (p.carry && p.state !== 'lie') {
@@ -229,12 +290,17 @@ export function poseFor(p: PoseIn): Pose {
       r.head.x = p.gesture === 'drink' ? -up * 0.25 : up * 0.06;
       break;
     }
-    case 'swing':
+    case 'swing': {
+      // One play over its time (it loops while the gesture is held without a time).
+      const dur = p.gdur ?? ACTION_MS.swing / 1000;
+      playKeys(o, ((p.gt ?? 0) % dur) / dur, ACTIONS.swing);
+      break;
+    }
     case 'chop':
     case 'punch': {
-      // One play over ACTION_MS (it loops while the gesture is held without a time).
-      const dur = ACTION_MS[p.gesture] / 1000;
-      playKeys(o, ((p.gt ?? 0) % dur) / dur, ACTIONS[p.gesture]);
+      // O20: one strike fitted into the gesture's time (the tool's cooldown); loops while held without a time.
+      const durMs = (p.gdur ?? ACTION_MS[p.gesture] / 1000) * 1000;
+      playStrike(o, (p.gt ?? 0) * 1000, durMs, p.gesture === 'chop' ? TOOL_STRIKE : FIST_STRIKE, Math.min(1, Math.max(0, p.amp ?? 1)));
       break;
     }
     case 'death': {

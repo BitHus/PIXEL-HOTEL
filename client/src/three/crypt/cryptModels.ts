@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { PALETTE, RANK_COLORS, type EnemyKind, type Rank } from '@pixel-hotel/shared';
 import { mat } from '../kit.ts';
 import { mergeStatic } from '../room/mergeStatic.ts';
+import { flameMesh } from '../fx/flame3d.ts';
 import { bl, bx, cy, iron, glow, rod } from '../models/common.ts';
 import { CRYPT_LINTEL_Y, type PropLook } from './cryptLayout.ts';
 
@@ -100,7 +101,7 @@ export function buildProp(g: THREE.Group, look: PropLook, seed: number, acrossX 
         rod(g, [Math.cos(t) * 0.1, 0.75, Math.sin(t) * 0.1], [Math.cos(t) * 0.26, 0, Math.sin(t) * 0.26], 0.03, iron('dusk'));
       }
       cy(g, 0.28, 0.16, 0.18, iron('dusk'), 0, 0.72, 0, 10);
-      cy(g, 0.22, 0.22, 0.04, glow('orange', 1.4), 0, 0.86, 0, 10);
+      cy(g, 0.22, 0.22, 0.04, glow('orange', 1.4), 0, 0.88, 0, 10); // coals ON the bowl's top cap (0.9), never level with it
       fires.push({ x: 0, y: 0.9, z: 0, size: 0.16 });
       break;
     case 'campfire':
@@ -175,6 +176,12 @@ export function buildProp(g: THREE.Group, look: PropLook, seed: number, acrossX 
     default:
       bx(g, 0.5, 0.35 + v * 0.3, 0.5, 'slate', 0, 0, 0, 0.06);
   }
+  // A real flame on every burning spot (brazier, campfire, candles): fx/flame3d.ts animates itself and is never merged.
+  for (const f of fires) {
+    const fl = flameMesh(f.size);
+    fl.position.set(f.x, f.y, f.z);
+    g.add(fl);
+  }
   return fires;
 }
 
@@ -230,7 +237,7 @@ export function buildChest(kind: 'wooden' | 'golden'): THREE.Group {
   bx(g, 0.62, 0.36, 0.42, body, 0, 0, 0, 0.03);
   for (const s of [-1, 1]) bx(g, 0.06, 0.37, 0.44, iron(band), s * 0.22, 0, 0, 0.01);
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) bx(g, 0.05, 0.37, 0.05, trim, x * 0.3, 0, z * 0.2, 0.01);
-  bx(g, 0.64, 0.035, 0.44, trim, 0, 0.33, 0, 0.01);
+  bx(g, 0.64, 0.035, 0.45, trim, 0, 0.33, 0, 0.01); // 0.45: never level with the bands' fronts (z-fight)
   const lid = new THREE.Group();
   lid.name = 'lid';
   lid.userData.dynamic = true;

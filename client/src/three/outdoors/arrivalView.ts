@@ -3,7 +3,7 @@
 // pond (it was mostly off the right edge). Always with a box round the own avatar. Other rooms: null (the camera just jumps to the
 // avatar, as before). Pure picking of points; main.ts hands them to cameraRig.frame. No rules here.
 import * as THREE from 'three';
-import { BUILD_CELL, cellCorners, isSoil, LAKE_CELL, LAKE_COLS, LAKE_ROWS, type Room } from '@pixel-hotel/shared';
+import { BUILD_CELL, cellCorners, isSoil, isSquareRoomId, LAKE_CELL, LAKE_COLS, LAKE_ROWS, squareScene, STALLS, stallOpen, stallRect, type Room } from '@pixel-hotel/shared';
 import { U } from '../kit.ts';
 
 /** Half the width (units) of the box kept round the own avatar, and its height. */
@@ -20,6 +20,31 @@ function corners(pts: THREE.Vector3[], x: number, z: number, k: number, top: num
     pts.push(new THREE.Vector3(x + a, 0, z + b));
     if (top > 0) pts.push(new THREE.Vector3(x + a, top, z + b));
   }
+}
+
+/** A stall with its awning and sign stands about this tall (units); the well about one unit. */
+const STALL_TOP = 2.2;
+const WELL_TOP = 1.2;
+
+/** The castle square: the well and the two open stalls nearest the avatar (by their centres). */
+function squarePoints(pts: THREE.Vector3[], at: { x: number; y: number }): void {
+  const k = BUILD_CELL / U;
+  const rects = STALLS.filter(stallOpen)
+    .map((s) => stallRect(s.id)!)
+    .sort((a, b) => Math.hypot(a.x + a.w / 2 - at.x, a.y + a.h / 2 - at.y) - Math.hypot(b.x + b.w / 2 - at.x, b.y + b.h / 2 - at.y))
+    .slice(0, 2);
+  for (const r of rects) {
+    for (const [x, z] of [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]] as const) {
+      pts.push(new THREE.Vector3(x / U, 0, z / U), new THREE.Vector3(x / U, STALL_TOP, z / U));
+    }
+  }
+  const well = squareScene().items.find((i) => i.typeId === 'square_well');
+  if (well) corners(pts, well.x / U - k, well.y / U - 2 * k, 2 * k, WELL_TOP);
+}
+
+/** True when the arrival frame of `room` is the whole picture: no phone zoom-in to the avatar after it (the square shows its stalls). */
+export function arrivalKeepsZoom(room: Room): boolean {
+  return isSquareRoomId(room.id);
 }
 
 /** World points (units) to frame on arrival in `room`, or null to keep the plain jump to the avatar. `at` = the avatar (world px). */
@@ -44,6 +69,9 @@ export function arrivalPoints(room: Room, at: { x: number; y: number }): THREE.V
         if (Math.max(...cellCorners(c, r)) >= POND_LEVEL) corners(pts, c * k, r * k, k, 0);
       }
     }
+  } else if (isSquareRoomId(room.id)) {
+    // TESTER 3 DEC EVENING #7 (ART-ONE-WORLD-LOOK Town): the square's first view shows the well and the two open stalls nearest you.
+    squarePoints(pts, at);
   } else return null;
   if (pts.length === 0) return null;
   const x = at.x / U;

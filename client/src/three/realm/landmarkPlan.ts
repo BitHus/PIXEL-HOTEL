@@ -1,0 +1,261 @@
+// LW8 LANDMARK DRESSING + FOUND MARKER + TAP CARD, the PURE part (docs/PLAN-LIVELY-WORLDS-4DEC.md LW8, art doc docs/ART-ISLAND-LOOKS.md
+// items 3-5, 9, 10; owner YES LW-Q4). The landmarks are BLOCK STAMPS of the shipped gen 2 generator (never edited); this file adds small
+// code-built DRESSING over each stamp (never a replacement): the old well gets a windlass, rope and banded bucket, the gate (path pride) a
+// hanging sign + two pennants, the standing stones rounded caps, mossy skirts, cyan rune plates and an altar candle, the ruined mill a
+// timber post with two whole sails and two stubs that turn slowly + millstones. Each landmark also gets a FOUND MARKER beside it (stone,
+// pole, pennant: up and gold once found, furled grey before) and a tap card (name, lore line, found or how to find it). A stamp that was
+// changed (its anchor blocks are gone) loses its dressing; the marker stays. Watch ruin and cairn have no rule entry yet (shared
+// landmarks.json), so they are not located here. Boxes only, world coordinates, Endesga names. No three.js. The 3D side is
+// realmLandmarks3d.ts.
+import { getCell, type LandmarkDef, type LandmarkSpot, R2_COBBLE, R2_PLANKS, R2_THATCH, R_AIR, R_STONE, R_WATER, type RealmGrid, type RealmPlot, topSolid } from '@pixel-hotel/shared';
+import { BOX_TRIS, type BoxPart } from './boxBatch.ts';
+
+/** A dressing part: a box in world coordinates; `lift` brightens it (a candle flame, a faint rune glow). */
+export interface LandmarkPart extends BoxPart {
+  lift?: number;
+}
+
+/** The art doc's triangle budget per model (ART-ISLAND-LOOKS items 3-5, 9); the gate's is ours (small). */
+export const LANDMARK_TRIS: Readonly<Record<string, number>> = { well: 500, path: 300, standing_stones: 500, ruined_mill: 900, hollow_oak: 0, marker: 120 };
+/** Ring distance of the found marker from the plot (the hollow oak's crown is wide). */
+export const MARKER_RING: Readonly<Record<string, number>> = { hollow_oak: 2 };
+/** A tap within this many CSS px of a landmark's (or its marker's) screen point opens the card. */
+export const LANDMARK_TAP_PX = 36;
+/** The mill's sails turn this fast (rad / s). */
+export const MILL_SPIN = 0.25;
+/** The tap pop: 1 -> 1 + LANDMARK_POP -> 1 over LANDMARK_POP_MS (art doc item 10). */
+export const LANDMARK_POP = 0.08;
+export const LANDMARK_POP_MS = 150;
+
+export interface Pt3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** One landmark's still dressing: parts, the point a tap aims at, the mill hub (sails), the base point a pop scales around, a cull box. */
+export interface LandmarkDressing {
+  parts: LandmarkPart[];
+  tap: Pt3;
+  hub: Pt3 | null;
+  base: Pt3;
+  top: number;
+}
+
+const P = (x: number, y: number, z: number, sx: number, sy: number, sz: number, pal: LandmarkPart['pal'], more: Partial<LandmarkPart> = {}): LandmarkPart => ({ x, y, z, sx, sy, sz, pal, ...more });
+
+/** The old well (3 x 3 stamp: brick ring, two plank posts at the middle row, a thatch beam on top): windlass, crank, rope, bucket. */
+function well(g: RealmGrid, r: RealmPlot): LandmarkDressing | null {
+  const x0 = r.x0;
+  const cz = r.z0 + 1;
+  const y0 = topSolid(g, x0, cz) - 3;
+  if (getCell(g, x0, y0 + 3, cz) !== R2_THATCH || getCell(g, x0, y0 + 1, cz) !== R2_PLANKS || getCell(g, x0 + 2, y0 + 1, cz) !== R2_PLANKS) return null;
+  const z = cz + 0.5;
+  return {
+    parts: [
+      P(x0 + 1.5, y0 + 2.6, z, 1.04, 0.16, 0.16, 'oak'),
+      P(x0 + 3.07, y0 + 2.6, z, 0.16, 0.06, 0.06, 'steel'),
+      P(x0 + 3.13, y0 + 2.47, z, 0.05, 0.22, 0.05, 'walnut'),
+      P(x0 + 1.5, y0 + 2.05, z, 0.04, 0.95, 0.04, 'sand'),
+      P(x0 + 1.5, y0 + 1.4, z, 0.3, 0.3, 0.3, 'oak'),
+      P(x0 + 1.5, y0 + 1.46, z, 0.32, 0.06, 0.32, 'gold'),
+    ],
+    tap: { x: x0 + 1.5, y: y0 + 2.2, z },
+    hub: null,
+    base: { x: x0 + 1.5, y: y0, z },
+    top: y0 + 4,
+  };
+}
+
+/** The gate (5 x 3 stamp: stone posts at the ends of the middle row, a plank beam on top): a hanging sign + a pennant on each end. */
+function gate(g: RealmGrid, r: RealmPlot): LandmarkDressing | null {
+  const x0 = r.x0;
+  const zr = r.z0 + 1;
+  const y0 = topSolid(g, x0 + 2, zr) - 3;
+  if (getCell(g, x0 + 2, y0 + 3, zr) !== R2_PLANKS || getCell(g, x0, y0, zr) !== R_STONE) return null;
+  const z = zr + 0.5;
+  const mid = x0 + r.w / 2;
+  const parts: LandmarkPart[] = [
+    P(mid - 0.35, y0 + 2.88, z, 0.03, 0.26, 0.03, 'steel'),
+    P(mid + 0.35, y0 + 2.88, z, 0.03, 0.26, 0.03, 'steel'),
+    P(mid, y0 + 2.6, z, 1.0, 0.32, 0.08, 'oak'),
+    P(mid, y0 + 2.6, z, 0.8, 0.12, 0.1, 'crimson'),
+  ];
+  for (const [px, side] of [
+    [x0 + 0.5, 1],
+    [x0 + r.w - 0.5, -1],
+  ] as const) {
+    parts.push(P(px, y0 + 4.25, z, 0.06, 0.5, 0.06, 'walnut'));
+    parts.push(P(px + side * 0.21, y0 + 4.38, z, 0.36, 0.2, 0.03, 'crimson'));
+  }
+  return { parts, tap: { x: mid, y: y0 + 2.6, z }, hub: null, base: { x: mid, y: y0, z }, top: y0 + 4.6 };
+}
+
+/** The standing stones (5 x 5 stamp: four stone columns 2-3 high, a cobble altar in the middle): caps, moss skirts, rune plates, a candle. */
+function stones(g: RealmGrid, r: RealmPlot): LandmarkDressing | null {
+  const cx = r.x0 + (r.w >> 1);
+  const cz = r.z0 + (r.d >> 1);
+  const y0 = topSolid(g, cx, cz);
+  if (getCell(g, cx, y0, cz) !== R2_COBBLE) return null;
+  const parts: LandmarkPart[] = [];
+  let top = y0 + 1;
+  for (const [dx, dz] of [
+    [0, 1],
+    [1, 4],
+    [4, 3],
+    [3, 0],
+  ] as const) {
+    const x = r.x0 + dx;
+    const z = r.z0 + dz;
+    let h = 0;
+    while (h < 4 && getCell(g, x, y0 + h, z) === R_STONE) h++;
+    if (h === 0) continue; // a broken stone: no dressing on it
+    top = Math.max(top, y0 + h);
+    parts.push(P(x + 0.5, y0 + h + 0.04, z + 0.5, 1.08, 0.2, 1.08, 'silver'));
+    parts.push(P(x + 0.5, y0 + 0.05, z + 0.5, 1.1, 0.18, 1.1, 'forest'));
+    // The rune faces the altar (the main axis toward the middle).
+    const ox = cx - x;
+    const oz = cz - z;
+    const alongX = Math.abs(ox) >= Math.abs(oz);
+    const fx = alongX ? Math.sign(ox) : 0;
+    const fz = alongX ? 0 : Math.sign(oz);
+    parts.push(P(x + 0.5 + fx * 0.52, y0 + h * 0.55, z + 0.5 + fz * 0.52, alongX ? 0.04 : 0.36, 0.5, alongX ? 0.36 : 0.04, 'cyan', { lift: 1.25 }));
+  }
+  parts.push(P(cx + 0.5, y0 + 1.12, cz + 0.5, 0.12, 0.24, 0.12, 'cream'));
+  parts.push(P(cx + 0.5, y0 + 1.3, cz + 0.5, 0.07, 0.1, 0.07, 'gold', { lift: 1.6 }));
+  return { parts, tap: { x: cx + 0.5, y: y0 + 1.5, z: cz + 0.5 }, hub: null, base: { x: cx + 0.5, y: y0, z: cz + 0.5 }, top: top + 0.3 };
+}
+
+/** The ruined mill (5 x 5 stamp: cobble floor, broken walls with stone corners): a timber post, a hub (the sails turn), millstones. */
+function mill(g: RealmGrid, r: RealmPlot): LandmarkDressing | null {
+  const cx = r.x0 + (r.w >> 1);
+  const cz = r.z0 + (r.d >> 1);
+  const y0 = topSolid(g, cx, cz) + 1;
+  if (getCell(g, cx, y0 - 1, cz) !== R2_COBBLE || getCell(g, r.x0, y0, r.z0) !== R_STONE || getCell(g, cx, y0, cz) !== R_AIR) return null;
+  const hub = { x: cx + 0.5, y: y0 + 4.1, z: cz + 0.5 + 0.3 };
+  return {
+    parts: [
+      P(cx + 0.5, y0 + 2.2, cz + 0.5, 0.36, 4.4, 0.36, 'walnut'),
+      P(hub.x, hub.y, hub.z, 0.34, 0.34, 0.34, 'oak'),
+      P(cx + 1.5, y0 + 0.12, cz + 0.5, 0.8, 0.24, 0.8, 'silver'),
+      P(cx + 0.5, y0 + 0.1, cz + 1.5, 0.7, 0.2, 0.7, 'steel', { ry: 0.4 }),
+    ],
+    tap: { x: cx + 0.5, y: y0 + 3, z: cz + 0.5 },
+    hub,
+    base: { x: cx + 0.5, y: y0, z: cz + 0.5 },
+    top: y0 + 6.6,
+  };
+}
+
+/** The mill's sails at `angle` (rad): two whole sails with cloth and two broken stubs, in the plane in front of the hub. */
+export function millSails(hub: Pt3, angle: number): LandmarkPart[] {
+  const out: LandmarkPart[] = [];
+  const z = hub.z + 0.2;
+  for (let i = 0; i < 4; i++) {
+    const t = angle + (i * Math.PI) / 2;
+    const whole = i % 2 === 0;
+    const L = whole ? 2.2 : 0.8;
+    const dx = Math.sin(t);
+    const dy = Math.cos(t);
+    out.push(P(hub.x + dx * (L / 2 + 0.1), hub.y + dy * (L / 2 + 0.1), z, 0.1, L, 0.06, 'oak', { rz: -t }));
+    if (whole) {
+      const c = 0.3 + L * 0.55;
+      out.push(P(hub.x + dx * c + dy * 0.2, hub.y + dy * c - dx * 0.2, z - 0.02, 0.4, L * 0.75, 0.03, 'cream', { rz: -t }));
+    }
+  }
+  return out;
+}
+
+/** The dressing of a landmark as this grid holds it (null = none: the hollow oak is the tree itself, or the stamp was changed). */
+export function landmarkDressing(g: RealmGrid, s: LandmarkSpot): LandmarkDressing | null {
+  switch (s.def.spot) {
+    case 'well':
+      return well(g, s.plot);
+    case 'path':
+      return gate(g, s.plot);
+    case 'standing_stones':
+      return stones(g, s.plot);
+    case 'ruined_mill':
+      return mill(g, s.plot);
+    default:
+      return null;
+  }
+}
+
+/** A column a marker can stand on: its stand height (top solid + 1), or -1 (water, no room, nothing). */
+function standAt(g: RealmGrid, x: number, z: number): number {
+  const t = topSolid(g, x, z);
+  if (t < 0) return -1;
+  if (getCell(g, x, t + 1, z) !== R_AIR || getCell(g, x, t + 2, z) !== R_AIR || getCell(g, x, t, z) === R_WATER) return -1;
+  return t + 1;
+}
+
+/**
+ * Where the found marker stands: the first free column on the ring `ring` columns outside the plot, starting at the middle of the south
+ * side and going round. Null = no free column on the ring.
+ */
+export function markerSpot(g: RealmGrid, plot: RealmPlot, ring = 1): Pt3 | null {
+  const x0 = plot.x0 - ring;
+  const z0 = plot.z0 - ring;
+  const x1 = plot.x0 + plot.w - 1 + ring;
+  const z1 = plot.z0 + plot.d - 1 + ring;
+  const cells: [number, number][] = [];
+  const mx = plot.x0 + (plot.w >> 1);
+  for (let x = mx; x <= x1; x++) cells.push([x, z1]);
+  for (let z = z1 - 1; z >= z0; z--) cells.push([x1, z]);
+  for (let x = x1 - 1; x >= x0; x--) cells.push([x, z0]);
+  for (let z = z0 + 1; z <= z1; z++) cells.push([x0, z]);
+  for (let x = x0 + 1; x < mx; x++) cells.push([x, z1]);
+  for (const [x, z] of cells) {
+    const y = standAt(g, x, z);
+    if (y >= 0) return { x, y, z };
+  }
+  return null;
+}
+
+/** The found marker's parts at its column: stone, pole, and the pennant up in gold (found) or furled grey low on the pole (not yet). */
+export function markerParts(at: Pt3, found: boolean): LandmarkPart[] {
+  const x = at.x + 0.5;
+  const z = at.z + 0.5;
+  return [
+    P(x, at.y + 0.1, z, 0.34, 0.2, 0.34, 'silver'),
+    P(x, at.y + 0.75, z, 0.07, 1.3, 0.07, 'walnut'),
+    found ? P(x + 0.2, at.y + 1.22, z, 0.34, 0.24, 0.03, 'gold', { lift: 1.15 }) : P(x + 0.05, at.y + 0.55, z, 0.07, 0.4, 0.08, 'slate'),
+  ];
+}
+
+/** The tap card of a landmark: its name, its lore line, and found or how to find it. */
+export function landmarkCard(def: LandmarkDef, found: boolean): { title: string; line: string; status: string } {
+  const how = def.spot === 'path' ? 'Pave the road from your door to the gate, then stand here.' : 'Walk up to it to find it.';
+  return { title: def.name, line: def.line, status: found ? 'Found' : how };
+}
+
+/** Nearest landmark point on screen within LANDMARK_TAP_PX of `p` (only shown points count); -1 = none. */
+export function pickLandmarkOnScreen(points: readonly { x: number; y: number; shown: boolean }[], p: { x: number; y: number }, radius = LANDMARK_TAP_PX): number {
+  let best = -1;
+  let bd = radius * radius;
+  points.forEach((q, i) => {
+    if (!q.shown) return;
+    const d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2;
+    if (d <= bd) {
+      bd = d;
+      best = i;
+    }
+  });
+  return best;
+}
+
+/** The pop scale `ms` after a tap (1 outside the pop; reduced motion = no pop). */
+export function popScale(ms: number, still: boolean): number {
+  if (still || ms < 0 || ms >= LANDMARK_POP_MS) return 1;
+  return 1 + LANDMARK_POP * Math.sin((ms / LANDMARK_POP_MS) * Math.PI);
+}
+
+/** Triangles a landmark's dressing costs (the mill counts its sails). */
+export function dressingTris(d: LandmarkDressing | null): number {
+  if (!d) return 0;
+  return (d.parts.length + (d.hub ? millSails(d.hub, 0).length : 0)) * BOX_TRIS;
+}
+
+/** The most box parts the whole landmark layer can draw (five landmarks + markers, generous). */
+export const LANDMARK_PARTS_MAX = 96;

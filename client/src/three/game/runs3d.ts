@@ -2,6 +2,7 @@
 // their Worlds cards and the resume of a saved run. One backTo for both runs (the place the run's Leave goes back to). No rules here.
 import { DOOR_SOUND_FADE_MS, MINE_UNLOCK_LEVEL, type GameAPI } from '@pixel-hotel/shared';
 import { createDoorPush } from '../core/doorPush3d.ts';
+import { createTapPing } from '../core/tapPing3d.ts';
 import { nearRealmDoor } from './oneWorld.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -38,6 +39,10 @@ export interface Runs3dHooks {
   level(): number;
   /** CONTROLS BY PLACE: the runs take the stick. */
   runStick(): boolean;
+  /** TWO THUMBS (?controls=thumbs): the scheme is on for the pointer now (core/inputRouter3d.ts MoveModes3d.thumbs). */
+  thumbs?(): boolean;
+  /** TWO THUMBS: a floor ping happened (the first-time hint's nudge counts them). */
+  floorPing?(at: { x: number; y: number }): void;
   /** Q8: the stick and keys may steer a run now (no panel or menu open). */
   steerOk(): boolean;
   stick(): StickVec;
@@ -54,6 +59,13 @@ export interface Runs3dHooks {
 
 export function setupRuns3d(h: Runs3dHooks) {
   const { api, ui, stage, me, toast, popups, view, places } = h;
+  // TWO THUMBS: the crypt and the mine ping empty floor (and far things in red) instead of walking (core/tapPing3d.ts).
+  const tapPing = createTapPing(ui);
+  const ping = (at: { x: number; y: number }, far: boolean): void => {
+    tapPing(at, far);
+    if (!far) h.floorPing?.(at);
+  };
+  const thumbs = (): boolean => h.thumbs?.() ?? false;
   /** WG3: through the land door the music crossfades in DOOR_SOUND_FADE_MS (the Worlds card keeps the long fade). */
   const doorFade = (): number | undefined => (h.oneWorld ? DOOR_SOUND_FADE_MS / 1000 : undefined);
   /** Where a run's Leave goes back to (the Worlds name of the room under it). */
@@ -70,6 +82,8 @@ export function setupRuns3d(h: Runs3dHooks) {
     sfx: (n) => audio3d.sfx(n),
     block: (kind, id, progress) => audio3d.block(kind === 'hit' ? 'cracked' : 'broken', { id, progress }),
     placeControls: () => h.runStick(),
+    thumbs,
+    ping,
     entered: () => audio3d.setPlace('mine'),
   });
   places.registerRun('mine', { status: 'Explore the caves, find the ladder', locked: () => (h.level() < MINE_UNLOCK_LEVEL ? `Opens at level ${MINE_UNLOCK_LEVEL}` : null), go: () => void mine.askEnter() });
@@ -80,6 +94,8 @@ export function setupRuns3d(h: Runs3dHooks) {
     steerOk: h.steerOk,
     sfx: (n) => audio3d.sfx(n),
     busy: () => mine.active,
+    thumbs,
+    ping,
     entered: () => audio3d.setPlace('crypt'),
   });
   places.registerRun('dungeon', { status: 'Fight, open chests, bring loot home', locked: () => null, go: () => void crypt.askEnter() });

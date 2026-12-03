@@ -1,0 +1,104 @@
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { SPLICE_CLUE_TRIES, SPLICE_SILHOUETTE_TRIES } from './config.ts';
+import type { Plant } from './room.ts';
+import { allSeedIds } from './seeds.ts';
+import { pairKey, splicePreview, SPLICE_RECIPES } from './splice.ts';
+import { spliceDialogText } from './spliceAsk.ts';
+import { bookRecipeSilhouette, clueRung, couldTryPairs, glowingSeeds, markGlowed, seedTries } from './spliceClue.ts';
+import { isSpecialPair, spliceResult } from './spliceRule.ts';
+import type { SeedId } from './types.ts';
+
+const plant = (seed: string): Plant => ({ seed, plantedAt: 0, readyAt: 1e9 }) as Plant;
+const tries = (seed: string, n: number): string[] => Array.from({ length: n }, (_, i) => pairKey(seed, `zz_other_${i}`));
+
+describe('GP3-4 clue ladder rungs', () => {
+  it('the ladder numbers climb: clue first, silhouette later', () => {
+    expect(SPLICE_CLUE_TRIES).toBeGreaterThanOrEqual(1);
+    expect(SPLICE_SILHOUETTE_TRIES).toBeGreaterThan(SPLICE_CLUE_TRIES);
+  });
+  it('seedTries counts found pairs holding the seed, either side', () => {
+    expect(seedTries('a_seed', [])).toBe(0);
+    expect(seedTries('a_seed', ['a_seed+b_seed', 'b_seed+c_seed', 'a_seed+z_seed'])).toBe(2);
+    expect(seedTries('a', ['ab+b'])).toBe(0); // whole ids only
+  });
+  it('the rung goes by the more tried seed', () => {
+    expect(clueRung('x', 'y', [])).toBe(0);
+    expect(clueRung('x', 'y', tries('y', SPLICE_CLUE_TRIES))).toBe(1);
+    expect(clueRung('x', 'y', tries('x', SPLICE_SILHOUETTE_TRIES))).toBe(2);
+  });
+  it('rung 2 in the preview gives the silhouette but never the result or its name; a known pair still shows the result', () => {
+    const ids = allSeedIds().slice(0, 30);
+    let checked = 0;
+    for (const a of ids) for (const b of ids) {
+      const fresh = splicePreview(plant(a), b, tries(a, SPLICE_SILHOUETTE_TRIES), 0);
+      if (fresh.status !== 'new') continue;
+      expect(fresh.result).toBeUndefined();
+      const t = spliceDialogText(fresh);
+      expect(t.resultId).toBeNull();
+      if (isSpecialPair(a, b)) {
+        expect(fresh.silhouette).toBeUndefined();
+        expect(fresh.clue).toBeUndefined();
+        continue;
+      }
+      expect(fresh.silhouette).toBe(spliceResult(a, b));
+      expect(t.silhouetteId).toBe(fresh.silhouette);
+      expect(t.clueText).toMatch(/^This grows /);
+      const one = splicePreview(plant(a), b, tries(a, SPLICE_CLUE_TRIES), 0);
+      if (SPLICE_CLUE_TRIES < SPLICE_SILHOUETTE_TRIES) expect(one.silhouette).toBeUndefined();
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(0);
+    const [a, b] = [ids[0]!, ids[1]!];
+    const known = splicePreview(plant(a), b, [pairKey(a, b), ...tries(a, 3)], 0);
+    if (known.status === 'known') expect(spliceDialogText(known).silhouetteId).toBeNull();
+  });
+  it('the Book recipe card shows a silhouette only at rung 2 and while not found', () => {
+    const r = SPLICE_RECIPES[0]!;
+    expect(bookRecipeSilhouette(r, [])).toBe(false);
+    expect(bookRecipeSilhouette(r, tries(r.a, SPLICE_SILHOUETTE_TRIES - 1))).toBe(false);
+    expect(bookRecipeSilhouette(r, tries(r.b, SPLICE_SILHOUETTE_TRIES))).toBe(true);
+    expect(bookRecipeSilhouette(r, [pairKey(r.a, r.b), ...tries(r.a, SPLICE_SILHOUETTE_TRIES)])).toBe(false);
+  });
+});
+
+describe('GP3-4 could-try glow', () => {
+  const seeds = allSeedIds();
+  it('pairs are untried pairs that make something, listed on both seeds', () => {
+    const bag = seeds.slice(0, 12);
+    const pairs = couldTryPairs(bag, []);
+    for (const [s, keys] of pairs) {
+      for (const k of keys) {
+        const [a, b] = k.split('+') as [SeedId, SeedId];
+        expect([a, b]).toContain(s);
+        expect(spliceResult(a, b)).not.toBeNull();
+        expect(pairs.get(a === s ? b : a)).toContain(k);
+      }
+    }
+    const firstKey = [...pairs.values()][0]?.[0];
+    if (firstKey) {
+      const after = couldTryPairs(bag, [firstKey]);
+      for (const keys of after.values()) expect(keys).not.toContain(firstKey);
+    }
+  });
+  it('one seed (or the same seed twice) never glows', () => {
+    expect(couldTryPairs([seeds[0]!], []).size).toBe(0);
+    expect(couldTryPairs([seeds[0]!, seeds[0]!], []).size).toBe(0);
+  });
+  it('glows once: a looked-at seed stops glowing until a new partner arrives (property)', () => {
+    fc.assert(
+      fc.property(fc.subarray(seeds.slice(0, 20), { minLength: 2, maxLength: 8 }), fc.constantFrom(...seeds.slice(20, 40)), (bag, extra) => {
+        const pairs = couldTryPairs(bag, []);
+        let glowed: string[] = [];
+        for (const s of glowingSeeds(pairs, glowed)) glowed = markGlowed(glowed, pairs.get(s)!);
+        expect(glowingSeeds(pairs, glowed)).toEqual([]);
+        expect(new Set(glowed).size).toBe(glowed.length);
+        const more = couldTryPairs([...bag, extra], []);
+        const now = glowingSeeds(more, glowed);
+        if ((more.get(extra) ?? []).length > 0) expect(now).toContain(extra);
+        for (const s of now) expect(more.get(s)!.some((k) => !glowed.includes(k))).toBe(true);
+      }),
+      { numRuns: 60 },
+    );
+  });
+});

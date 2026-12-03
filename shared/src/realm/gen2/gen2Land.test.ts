@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { REALM_TREE_REGROW_MS, REALM_WILD_TREE_MAX } from '../../config/realmTrees.ts';
 import { createNewPlayer } from '../../newPlayer.ts';
 import { decodeRealm } from '../codec.ts';
-import { getCell, R_AIR, R_LAVA, R_STONE, setCell, topSolid } from '../grid.ts';
+import fc from 'fast-check';
+import { getCell, R_AIR, R_LAVA, R_STONE, R_WATER, setCell, topSolid } from '../grid.ts';
+import { pondOf, pondWaterCells } from '../pond.ts';
 import { realmPlaceProblem } from '../place.ts';
 import { realmPlantProblem } from '../plants.ts';
 import { inPlot, inWilds, protectedPlot, tavernPlot } from '../plots.ts';
@@ -102,5 +104,24 @@ describe('gen 2 land hooks', { timeout: 180_000 }, () => {
     setCell(g, p.x, p.y, p.z, R_STONE);
     expect(realmPiecesStanding(g).length).toBe(standing.length - 1);
     expect(realmPiecesStanding(decodeRealm({ ...newRealm(realm.seed, undefined, 1) }))).toEqual([]);
+  });
+
+  it('LW1 FINDING 4 DEC (property): on a fresh island with a pond every seeded reed stands, in the pond water; a filled reed cell hides it', () => {
+    fc.assert(
+      fc.property(fc.oneof(fc.constantFrom(1, 7, 42, 4242, 90001, 123456), fc.integer({ min: 1, max: 2 ** 31 - 1 })), (seed) => {
+        const realm = newRealm(seed, undefined, 2);
+        const g = decodeRealm(realm);
+        const pond = pondOf(g);
+        expect(pondWaterCells(g, pond).length).toBeGreaterThan(0);
+        const seeded = world2(seed).pieces.filter((p) => p.kind === 'reeds');
+        const reeds = realmPiecesStanding(g).filter((p) => p.kind === 'reeds');
+        expect(seeded.length).toBeGreaterThan(0);
+        expect(reeds).toEqual(seeded);
+        for (const r of reeds) expect(getCell(g, r.x, r.y, r.z)).toBe(R_WATER);
+        setCell(g, reeds[0]!.x, reeds[0]!.y, reeds[0]!.z, R_STONE);
+        expect(realmPiecesStanding(g).filter((p) => p.kind === 'reeds').length).toBe(reeds.length - 1);
+      }),
+      { numRuns: 8 },
+    );
   });
 });

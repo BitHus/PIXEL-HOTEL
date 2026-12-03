@@ -20,8 +20,10 @@ import { Placer3d } from './placer3d.ts';
 import { AlignGuides3d, alignGuides, wallCentreAt } from './alignGuides3d.ts';
 import { createPiecesList } from './piecesList3d.ts';
 import { seatLineFor } from './seatLine.ts';
+import { AisleTint3d, aislePlan } from './aisleTint3d.ts';
 import { SeatGlow3d } from '../tavern/seatGlow3d.ts';
 import { glowSeats } from '../tavern/seatGlowPlan.ts';
+import { askGoSquare, squareEnabled } from '../square/squareFlag.ts';
 import { SelectMark3d } from './selectMark3d.ts';
 import './build3d.css';
 
@@ -62,6 +64,8 @@ export function setupBuild3d(h: Build3dHooks) {
   const mark = new SelectMark3d(h.scene);
   const glow = new SeatGlow3d(h.scene);
   const guides = new AlignGuides3d(h.scene);
+  const aisle = new AisleTint3d(h.scene); // D-TR14: faint red cells where guest routes pinch (advice only)
+  let aisleSaid: string | null = null;
   grid.setRoom(view.room);
 
   const apply = (next: ItemsResult): boolean => {
@@ -69,6 +73,7 @@ export function setupBuild3d(h: Build3dHooks) {
     all = next;
     h.itemsChanged(next);
     pieces.refresh();
+    syncAids();
     if (menu.uid !== null) showActions(menu.uid);
     return true;
   };
@@ -76,6 +81,15 @@ export function setupBuild3d(h: Build3dHooks) {
   // H3 Pieces list: a tap on a row eases the camera to the piece and selects it.
   let focus: { uid: number; until: number } | null = null;
   const pieces = createPiecesList(h.ui, {
+    // CS4: with the castle square on, a quiet "More at the square" link (build mode ends first).
+    ...(squareEnabled()
+      ? {
+          toSquare: () => {
+            build.set(false);
+            askGoSquare();
+          },
+        }
+      : {}),
     room: () => view.room,
     items: () => all,
     select: (uid) => {
@@ -112,6 +126,11 @@ export function setupBuild3d(h: Build3dHooks) {
     const plan = placer.planned;
     guides.set(placer.active && plan && placer.typeId ? alignGuides(view.room, all, { typeId: placer.typeId, uid: placer.uid, plan }) : []);
     grid.visible = build.on || placer.active;
+    // D-TR14 aisle check: faint red cells + ONE toast line when the problem is new; never refuses a placement.
+    const ap = build.on || placer.active ? aislePlan(view.room, all, placer.ghostItem(), placer.moving ? placer.uid : null) : { cells: [], line: null };
+    aisle.set(ap.cells);
+    if (ap.line && ap.line !== aisleSaid) toast(ap.line);
+    aisleSaid = ap.line;
     h.setPlacing(placer.active);
   };
 

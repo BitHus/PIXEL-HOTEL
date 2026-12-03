@@ -1,0 +1,86 @@
+// WG10 TOOLS + BLOCK FAMILIES (docs/PLAN-WORLD-GAMEPLAY.md 2; NOTES WG10 TOOLS + FAMILIES). Every block has a FAMILY (blocks.json
+// `family`): soil, wood, stone, glass, metal. The RIGHT tool class breaks a block of its family in fewer hits (the tier's SWEEP_HIT_FACTOR,
+// toolHardness); the wrong one changes nothing; the fist always works. The game picks the best owned tool BY ITSELF for the block hit
+// (no hotbar swap). One block per swing (owner 3 Dec), no drop multiplier: items per block never change. Pure.
+import { getBlockType, isBlockId, type BlockFamily } from './blockTypes.ts';
+import { AXE_TIER_OF_AXE, SHOVEL_HIT_FACTOR, SHOVEL_TIER_OF_SHOVEL, SWEEP_HIT_FACTOR, SWEEP_TIER_OF_PICKAXE, type SweepTier } from './config/sweep.ts';
+import { ownedAxe, ownedPickaxe, ownedShovel, type ShovelType } from './gear.ts';
+import { realmBlockId } from './realm/kinds.ts';
+import { toolHardness } from './sweep.ts';
+import type { GearId } from './types.ts';
+
+/** The tool classes a block punch can swing (the fist is 'hand' in every class). */
+export type ToolClass = 'pickaxe' | 'axe' | 'shovel';
+
+/** The tier the player owns in every tool class. */
+export type ToolKit = Readonly<Record<ToolClass, SweepTier>>;
+
+/** What a hit rule takes: one tier for every block (the old GP3-5 pickaxe tier, balance tables) or the owned kit (picked per family). */
+export type ToolTiers = SweepTier | ToolKit;
+
+/** The tool class that breaks a family faster; null = glass: ANY tool helps (the best owned one). */
+export const FAMILY_TOOL: Readonly<Record<BlockFamily, ToolClass | null>> = { soil: 'shovel', wood: 'axe', stone: 'pickaxe', metal: 'pickaxe', glass: null };
+
+/** No tools at all (a new player). */
+export const HAND_KIT: ToolKit = { pickaxe: 'hand', axe: 'hand', shovel: 'hand' };
+
+/** The tiers of the player's forged pickaxe, axe and shovel ('hand' = none). */
+export function toolKitOf(gear: readonly GearId[]): ToolKit {
+  const p = ownedPickaxe(gear);
+  const a = ownedAxe(gear);
+  const s = ownedShovel(gear);
+  return {
+    pickaxe: (p && SWEEP_TIER_OF_PICKAXE[p.id]) || 'hand',
+    axe: (a && AXE_TIER_OF_AXE[a.id]) || 'hand',
+    shovel: (s && SHOVEL_TIER_OF_SHOVEL[s.id]) || 'hand',
+  };
+}
+
+/** The family of a block id or a realm kind ("t:stone", "grass", "oak_stairs@2"); null = no block (air, bedrock, lava, unknown). */
+export function kindFamily(kind: string): BlockFamily | null {
+  const id = isBlockId(kind) ? kind : realmBlockId(kind);
+  return id ? getBlockType(id).family : null;
+}
+
+/** The hit factor of a tool class at a tier (WG10: the shovel has its own table, the pickaxe and axe use SWEEP_HIT_FACTOR). */
+export function toolFactor(tool: ToolClass | null, tier: SweepTier): number {
+  return tool === 'shovel' ? SHOVEL_HIT_FACTOR[tier] : SWEEP_HIT_FACTOR[tier];
+}
+
+/** The best owned tool for a family: its class (null = the fist), tier and hit factor. Glass takes the owned tool with the lowest factor. */
+export function bestToolFor(family: BlockFamily, kit: ToolKit): { tool: ToolClass | null; tier: SweepTier; factor: number } {
+  const cls = FAMILY_TOOL[family];
+  const classes: readonly ToolClass[] = cls ? [cls] : ['pickaxe', 'axe', 'shovel'];
+  let best: { tool: ToolClass | null; tier: SweepTier; factor: number } = { tool: null, tier: 'hand', factor: 1 };
+  for (const c of classes) {
+    if (kit[c] === 'hand') continue;
+    const f = toolFactor(c, kit[c]);
+    if (f < best.factor) best = { tool: c, tier: kit[c], factor: f };
+  }
+  return best;
+}
+
+/** Hits a block of this hardness and family needs: one tier = SWEEP_HIT_FACTOR on every block (old callers, balance tables); a kit = the family's best tool. At least 1. */
+export function hitsWith(hardness: number, family: BlockFamily | null | undefined, tools: ToolTiers | undefined): number {
+  if (tools === undefined) return toolHardness(hardness, 'hand');
+  if (typeof tools === 'string') return toolHardness(hardness, tools);
+  const f = family ? bestToolFor(family, tools).factor : 1;
+  return Math.max(1, Math.ceil(hardness * f - 1e-9));
+}
+
+/** Hits for a block id or realm kind of this (already quick-break adjusted) hardness (see hitsWith). */
+export function hitsForKind(hardness: number, kind: string, tools: ToolTiers | undefined): number {
+  return hitsWith(hardness, typeof tools === 'object' ? kindFamily(kind) : null, tools);
+}
+
+/** The tier that sets a sweep LINE (the old pickaxe rule; SWEEP_ENABLED is off, so every line is 1). */
+export function lineTierOf(tools: ToolTiers | undefined): SweepTier {
+  if (tools === undefined) return 'hand';
+  return typeof tools === 'string' ? tools : tools.pickaxe;
+}
+
+/** Workshop text of a shovel (the tool is picked by itself when you punch soil). */
+export function shovelEffect(s: ShovelType): string {
+  const less = Math.round((1 - SHOVEL_HIT_FACTOR[SHOVEL_TIER_OF_SHOVEL[s.id] ?? 'hand']) * 100);
+  return `Soil (dirt, grass, sand, clay) breaks in ${less}% fewer hits. Used by itself when you punch soil.`;
+}

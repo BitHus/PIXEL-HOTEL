@@ -66,6 +66,23 @@ export function flowerMesh(spots: readonly { x: number; z: number; k: number }[]
   return m;
 }
 
+/** A flyer's pose at time t around its home (Flyers; the realm's instanced meadow life, realm/realmLife3d.ts, uses the same motion). */
+export function flyerPose(t: number, phase: number, home: { x: number; y: number; z: number }, range: number): { x: number; y: number; z: number; yaw: number; flap: number } {
+  const a = t * 0.5 + phase;
+  return {
+    x: home.x + Math.sin(a) * range,
+    y: home.y + Math.sin(t * 2.3 + phase) * 0.15,
+    z: home.z + Math.sin(a * 1.3 + 1) * range * 0.7,
+    yaw: Math.atan2(Math.cos(a), Math.cos(a * 1.3 + 1) * 1.3),
+    flap: Math.sin(t * 18 + phase) * 0.9,
+  };
+}
+
+/** A firefly's offset from its spot and its glow scale at time t (Fireflies and realm/realmLife3d.ts). */
+export function fireflyPose(t: number, ph: number): { dx: number; dy: number; dz: number; glow: number } {
+  return { dx: Math.sin(t * 0.4 + ph) * 0.6, dy: 0.5 + Math.sin(t * 0.9 + ph) * 0.3, dz: Math.cos(t * 0.33 + ph) * 0.6, glow: Math.max(0.05, Math.sin(t * 1.7 + ph)) };
+}
+
 interface Flyer {
   root: THREE.Group;
   wings: THREE.Mesh[];
@@ -99,12 +116,11 @@ export class Flyers {
 
   update(t: number): void {
     for (const f of this.list) {
-      const a = t * 0.5 + f.phase;
-      f.root.position.set(f.home.x + Math.sin(a) * f.range, f.home.y + Math.sin(t * 2.3 + f.phase) * 0.15, f.home.z + Math.sin(a * 1.3 + 1) * f.range * 0.7);
-      f.root.rotation.y = Math.atan2(Math.cos(a), Math.cos(a * 1.3 + 1) * 1.3);
-      const flap = Math.sin(t * 18 + f.phase) * 0.9;
-      f.wings[0]!.rotation.z = flap;
-      f.wings[1]!.rotation.z = -flap;
+      const p = flyerPose(t, f.phase, f.home, f.range);
+      f.root.position.set(p.x, p.y, p.z);
+      f.root.rotation.y = p.yaw;
+      f.wings[0]!.rotation.z = p.flap;
+      f.wings[1]!.rotation.z = -p.flap;
     }
   }
 }
@@ -127,8 +143,9 @@ export class Fireflies {
 
   update(t: number): void {
     for (const d of this.dots) {
-      d.m.position.set(d.x + Math.sin(t * 0.4 + d.ph) * 0.6, 0.5 + Math.sin(t * 0.9 + d.ph) * 0.3, d.z + Math.cos(t * 0.33 + d.ph) * 0.6);
-      d.m.scale.setScalar(Math.max(0.05, Math.sin(t * 1.7 + d.ph)));
+      const p = fireflyPose(t, d.ph);
+      d.m.position.set(d.x + p.dx, p.dy, d.z + p.dz);
+      d.m.scale.setScalar(p.glow);
     }
   }
 }

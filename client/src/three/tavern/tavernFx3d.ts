@@ -1,15 +1,17 @@
-// 3D tavern effects (no rules): a bobbing "ready" gem over a stove or barrel whose batch waits (shared machineStates), a soft glow
-// over one that is busy, and gems that pop up where a guest paid (ECON-1: guests pay gems). 2.26 GX7: the paid gems are the EC14
+// 3D tavern effects (no rules): the STATION TIMER ring over a stove or barrel (owner 3 Dec: fills while it works, green when ready, no
+// digits; stationTimer.ts + stationTimer3d.ts, one draw call), and gems that pop up where a guest paid (ECON-1: guests pay gems). 2.26 GX7: the paid gems are the EC14
 // denomination gems (fx/gems3d.ts GemLayer: 1 blue, 5 green, 25 violet, 100 amber, 500 crimson), split from the amount by gemStacks.
 import * as THREE from 'three';
 import { audio3d } from '../audio/audio3d.ts';
-import { gemStacks, machineStates, PALETTE, PALETTE_NAMES, stashPieces, type MachineState, type PaletteName, type Point, type TavernView } from '@pixel-hotel/shared';
+import { gemStacks, machineStates, PALETTE, PALETTE_NAMES, stashPieces, type Bonuses, type MachineState, type PaletteName, type Point, type TavernView } from '@pixel-hotel/shared';
 import { gemLookOf } from '../fx/gemLook.ts';
 import { GemLayer } from '../fx/gems3d.ts';
 import { itemColor } from '../core/itemColor.ts';
 import { PRESETS, type Particles3d } from '../core/particles3d.ts';
-import { mat, U } from '../kit.ts';
+import { U } from '../kit.ts';
 import type { RoomView3d } from '../room/roomView.ts';
+import { brewTotalMs, cookTotalMs, stationFill, stationRings } from './stationTimer.ts';
+import { StationRings3d } from './stationTimer3d.ts';
 
 const hexOf = (n: PaletteName): string => PALETTE[PALETTE_NAMES.indexOf(n)]!;
 /** 2.26: at most this many gems rise for one payment, and how long each rises before it pops (s). */
@@ -17,12 +19,14 @@ const COIN_PIECES_MAX = 6;
 const COIN_RISE_S = 0.8;
 
 export class TavernFx3d {
-  private readonly marks = new Map<number, { mesh: THREE.Mesh; state: MachineState }>();
+  /** The station timer rings (one draw call) and each running batch (uid -> ready time, full length) for the per-frame fill. */
+  private readonly rings: StationRings3d;
+  private batches = new Map<number, { readyAt: number; totalMs: number }>();
+  private clock = 0;
   /** 2.26: the paid gems rising over a table (world units; age < 0 = not out yet). */
   private readonly coins: { value: number; x: number; z: number; age: number; seed: number }[] = [];
   private coinLayer: GemLayer | null = null;
   private coinSeq = 0;
-  private readonly gem = new THREE.OctahedronGeometry(0.16, 0);
 
   /** AF3: where steam rises (a cooking stove, a ready dish, a hatch with plates) and how often (puffs per second, before the Effects level). */
   private steam = new Map<number, { x: number; y: number; z: number; rate: number; acc: number }>();
@@ -33,14 +37,16 @@ export class TavernFx3d {
     private readonly scene: THREE.Scene,
     private readonly room: RoomView3d,
     private readonly particles?: Particles3d,
-  ) {}
+  ) {
+    this.rings = new StationRings3d(scene);
+  }
 
   private shown = true;
 
   /** Drops every machine mark (the items moved, or the room changed); setMachines puts them back where the machines stand now. */
   clear(): void {
-    for (const m of this.marks.values()) this.scene.remove(m.mesh);
-    this.marks.clear();
+    this.rings.clear();
+    this.batches.clear();
     this.steam.clear();
     this.pouring = null;
   }
@@ -54,27 +60,16 @@ export class TavernFx3d {
     }
   }
 
-  /** The look of every machine now (call after a refresh and about once a second). */
-  setMachines(view: TavernView, now: number): void {
+  /** The look of every machine now (call after a refresh and about once a second); `skills` = the player's bonuses (batch length). */
+  setMachines(view: TavernView, now: number, skills?: Bonuses): void {
     if (!this.shown) return;
     const states = machineStates(view, now);
     audio3d.readyMachines(states);
-    for (const [uid, m] of this.marks) {
-      if (states.get(uid) === m.state) continue;
-      this.scene.remove(m.mesh);
-      this.marks.delete(uid);
-    }
-    for (const [uid, state] of states) {
-      if (this.marks.has(uid)) continue;
-      const top = this.room.topOf(uid);
-      if (!top) continue;
-      const mesh = new THREE.Mesh(this.gem, state === 'ready' ? mat('butter', 1.6) : mat('orange', 0.6));
-      mesh.position.copy(top).setY(top.y + 0.45);
-      mesh.userData.baseY = mesh.position.y;
-      if (state !== 'ready') mesh.scale.setScalar(0.5);
-      this.scene.add(mesh);
-      this.marks.set(uid, { mesh, state });
-    }
+    const batches: typeof this.batches = new Map();
+    for (const b of view.brews) batches.set(b.barrelUid, { readyAt: b.readyAt, totalMs: brewTotalMs(b, skills) });
+    for (const c of view.cooks) batches.set(c.stoveUid, { readyAt: c.readyAt, totalMs: cookTotalMs(c, skills) });
+    this.batches = batches;
+    this.rings.set(stationRings(view, now, skills), (uid) => this.room.topOf(uid), this.clock);
     this.findSteam(view, states);
   }
 
@@ -144,10 +139,12 @@ export class TavernFx3d {
 
   update(dt: number, t: number): void {
     this.emit(dt);
-    for (const { mesh, state } of this.marks.values()) {
-      mesh.rotation.y = t * 2;
-      mesh.position.y = (mesh.userData.baseY as number) + (state === 'ready' ? Math.sin(t * 4) * 0.1 : 0);
-    }
+    this.clock = t;
+    const now = Date.now();
+    this.rings.update(t, (uid) => {
+      const b = this.batches.get(uid);
+      return b ? stationFill(b.readyAt, b.totalMs, now) : null;
+    });
     this.drawCoins(dt, t);
   }
 

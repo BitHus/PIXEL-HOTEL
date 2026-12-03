@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { audio3d } from '../audio/audio3d.ts';
 import { hex } from '../kit.ts';
+import { flameMesh } from '../fx/flame3d.ts';
 import { barrel } from '../models/barrel.ts';
 import { createLogo3d } from './logo3d.ts';
 import './title3d.css';
@@ -85,15 +86,13 @@ export function runTitle3d(parent: HTMLElement = document.body): Promise<void> {
     // Two candles on the stage edge: wax, a flame, a warm point light each (flicker below).
     const flames: { mesh: THREE.Mesh; light: THREE.PointLight; phase: number }[] = [];
     const wax = ownMat(new THREE.MeshStandardMaterial({ color: hex('cream'), roughness: 0.7 }));
-    const flameMat = ownMat(new THREE.MeshStandardMaterial({ color: hex('gold'), emissive: new THREE.Color(hex('orange')), emissiveIntensity: 2.4 }));
     const waxGeo = ownGeo(new THREE.CylinderGeometry(0.08, 0.09, 0.42, 8));
-    const flameGeo = ownGeo(new THREE.ConeGeometry(0.06, 0.2, 6));
     for (const [x, z, s] of [[-1.25, 0.75, 1], [1.3, 0.55, 0.75]] as const) {
       const w = new THREE.Mesh(waxGeo, wax);
       w.scale.y = s;
       w.position.set(x, 0.06 + 0.21 * s, z);
-      const f = new THREE.Mesh(flameGeo, flameMat);
-      f.position.set(x, 0.06 + 0.42 * s + 0.1, z);
+      const f = flameMesh(0.11); // the chunky layered flame (fx/flame3d.ts), base on the wick
+      f.position.set(x, 0.06 + 0.42 * s, z);
       const l = new THREE.PointLight(hex('gold'), 4.5, 7, 1.4);
       l.position.set(x, 0.06 + 0.42 * s + 0.35, z + 0.2);
       scene.add(w, f, l);
@@ -221,6 +220,10 @@ export function runTitle3d(parent: HTMLElement = document.body): Promise<void> {
     const one = new THREE.Vector3(1, 1, 1);
     const ease = (k: number): number => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
     const target = new THREE.Vector3(0, 1.35, 0.9);
+    // Reused every frame of the play-out (no per-frame allocation: 30 coins + camera maths used to make ~35 objects a frame).
+    const hidden = new THREE.Vector3(0.001, 0.001, 0.001);
+    const camTo = target.clone().add(new THREE.Vector3(0, 0.25, 1.2));
+    const lookAt = new THREE.Vector3();
 
     const frame = (): void => {
       raf = requestAnimationFrame(frame);
@@ -259,14 +262,14 @@ export function runTitle3d(parent: HTMLElement = document.body): Promise<void> {
             c.r.z += c.w.z * dt;
           }
           q.setFromEuler(c.r);
-          m.compose(c.p, q, ct > 0 ? one : new THREE.Vector3(0.001, 0.001, 0.001));
+          m.compose(c.p, q, ct > 0 ? one : hidden);
           coins.setMatrixAt(i, m);
         });
         coins.instanceMatrix.needsUpdate = true;
         // Camera eases into the barrel; the warm cover fades in.
         const k = ease(Math.min(1, o / PLAYOUT_S));
-        camera.position.lerpVectors(home, target.clone().add(new THREE.Vector3(0, 0.25, 1.2)), k);
-        camera.lookAt(look.clone().lerp(target, k));
+        camera.position.lerpVectors(home, camTo, k);
+        camera.lookAt(lookAt.copy(look).lerp(target, k));
         cover.style.opacity = String(Math.min(1, Math.max(0, (o - FADE_FROM_S) / (PLAYOUT_S - FADE_FROM_S))));
         if (o >= PLAYOUT_S) {
           renderer.render(scene, camera);

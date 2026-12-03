@@ -16,8 +16,11 @@ import { DRINK_TYPES, FIXED_FOOD_TYPES, getMaterialType } from './materials.ts';
 import { lowStockMarks } from './refill.ts';
 import { rankInfo, renownRankOf } from './renown.ts';
 import {
-  fixedGoods, frontTable, STALL_W, STALLS, stallFront, stallOpen, stallStock, weeklyPick, type SquareView, type StallId, type StallRow, type StallView,
+  fixedGoods, frontTable, getStall, goodsRows, STALL_W, STALLS, stallFront, stallOpen, stallStock, weeklyPick, type OddRow, type SquareView, type StallId, type StallRow,
+  type StallView,
 } from './square.ts';
+import { squareFestivalAt } from './squareFestival.ts';
+import { oddShelf } from './squareShelf.ts';
 import type { Point } from './types.ts';
 
 const DAY_MS = 86_400_000;
@@ -165,7 +168,7 @@ export function squareBoard(state: GameState, atMs: number): SquareBoard {
 // ---------- the square view ----------
 
 /** Everything the client draws and the stall panel lists (closed stalls carry no rows). Read only. */
-export function squareView(state: GameState, atMs = 0): SquareView {
+export function squareView(state: GameState, atMs = 0, seasonForce: string | null = null): SquareView {
   const week = weekIndexOf(atMs);
   const day = squareDayOf(atMs);
   const ctx = sellerCtx(state, atMs);
@@ -181,9 +184,16 @@ export function squareView(state: GameState, atMs = 0): SquareView {
     const next = open && fixedIds.length === 0 ? pick(frontTable(s.id, week + 1)) : [];
     const weekly = open ? one(weeklyPick(s.id, week)) : null;
     const nextWeekly = open ? one(weeklyPick(s.id, week + 1)) : null;
-    return { id: s.id, sign: s.sign, awning: s.awning, seller: { ...s.seller, line: sellerLine(s.id, ctx, day) }, open, opens: s.opens ?? null, front, next, rows, fixed, weekly, nextWeekly };
+    const base: StallView = { id: s.id, sign: s.sign, awning: s.awning, seller: { ...s.seller, line: sellerLine(s.id, ctx, day) }, open, opens: s.opens ?? null, front, next, rows, fixed, weekly, nextWeekly };
+    if (!open || s.id !== 'odd_shelf') return base;
+    // CS5 THE ODD SHELF: this week's shelf of other stalls' goods (each row names its home stall) + next week's names.
+    const shelf = oddShelf(week);
+    const odd = goodsRows(shelf, state, atMs).map((r, i): OddRow => ({ ...r, from: shelf[i]!.from, fromSign: getStall(shelf[i]!.from)?.sign ?? '' }));
+    const nextOdd = goodsRows(oddShelf(week + 1), state, atMs).map((r) => r.name);
+    return { ...base, odd, nextOdd };
   });
-  return { stalls, gems: state.player.wallet.gems, board: squareBoard(state, atMs) };
+  // CS7: the festival dressing of the day (the event calendar, seasons.ts; looks only).
+  return { stalls, gems: state.player.wallet.gems, board: squareBoard(state, atMs), festival: squareFestivalAt(atMs, seasonForce) };
 }
 
 // ---------- townsfolk ----------

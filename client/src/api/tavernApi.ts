@@ -63,6 +63,10 @@ import {
   type AwaySummary,
   cravingBoard,
   cravingsOpen,
+  calendarWall,
+  weeklyRoundUp,
+  type CalendarWeek,
+  type WeeklyRoundUp,
   CRAVING_FROM_RANK,
   dayInfo,
   handIn,
@@ -111,6 +115,12 @@ import {
   tapOf,
   tapNumber,
   STASH_SLOTS,
+  houseView,
+  liveCrumbs,
+  wipeCrumbs,
+  renameSignature,
+  signatureView,
+  type SignatureView,
 } from '@pixel-hotel/shared';
 import type { TavernTask } from './apiShared.ts';
 import { eventsApi } from './eventsApi.ts';
@@ -150,7 +160,7 @@ export const tavernApi = {
   async getTavern(h: LocalGameAPI): Promise<TavernView> {
     const t = h.state.tavern;
     const room = h.roomById(t.roomId);
-    return structuredClone({ roomId: t.roomId, workRooms: tavernWorkRoomIds(h.state), ...(h.state.player.cellarRoomId !== undefined ? { cellarRoomId: h.state.player.cellarRoomId } : {}), guests: t.guests, mess: t.mess, serveQueue: t.serveQueue, tray: t.tray, brews: t.brews, cooks: t.cooks, taps: t.taps, stash: t.stash, lastLoaded: t.lastLoaded ?? {}, lowStock: lowStockMarks(h.state), casks: t.casks, caskCaps: Object.fromEntries(h.state.items.filter((i) => getFurnitureType(i.typeId).casks === true).map((i) => [i.uid, rackTierCap(h.state, i.uid)])), appeal: room ? tavernAppeal(room, h.state.items, attachedRooms(h.state)) : 0, at: h.now(), introSeen: t.introSeen, open: tavernOpen(t), night: nightActive(t) ? { leftMs: t.night!.leftMs, lastRound: lastRound(t) } : null, nightCard: nightCard(t), nightRestMs: nightRestLeft(t, h.now()), renown: renownView(t, guestMaxOf(bonusesOf(h.state.player))), craved: activeCravings(t.renown, h.now()) });
+    return structuredClone({ roomId: t.roomId, workRooms: tavernWorkRoomIds(h.state), ...(h.state.player.cellarRoomId !== undefined ? { cellarRoomId: h.state.player.cellarRoomId } : {}), guests: t.guests, mess: t.mess, serveQueue: t.serveQueue, tray: t.tray, brews: t.brews, cooks: t.cooks, taps: t.taps, stash: t.stash, lastLoaded: t.lastLoaded ?? {}, lowStock: lowStockMarks(h.state), casks: t.casks, caskCaps: Object.fromEntries(h.state.items.filter((i) => getFurnitureType(i.typeId).casks === true).map((i) => [i.uid, rackTierCap(h.state, i.uid)])), appeal: room ? tavernAppeal(room, h.state.items, attachedRooms(h.state)) : 0, at: h.now(), introSeen: t.introSeen, open: tavernOpen(t), night: nightActive(t) ? { leftMs: t.night!.leftMs, lastRound: lastRound(t) } : null, nightCard: nightCard(t), nightRestMs: nightRestLeft(t, h.now()), renown: renownView(t, guestMaxOf(bonusesOf(h.state.player))), craved: activeCravings(t.renown, h.now()), house: houseView(t), crumbs: liveCrumbs(t.tidy, h.now()), signature: signatureView(h.state) });
   },
 
   /** What a guest step needs: the room, its items, the nav grid (rebuilt when the furniture changes) and the seats the player holds. */
@@ -324,6 +334,11 @@ export const tavernApi = {
     return { open: cravingsOpen(h.state.tavern.renown), fromRank: CRAVING_FROM_RANK, weeks: cravingBoard(h.now()) };
   },
 
+  /** D-TR7 + EE6: the calendar wall and last week's round-up (tavernCalendar.ts, read only). */
+  async getTavernCalendar(h: LocalGameAPI): Promise<{ weeks: CalendarWeek[]; roundUp: WeeklyRoundUp }> {
+    return structuredClone({ weeks: calendarWall(h.now()), roundUp: weeklyRoundUp(h.state, h.now()) });
+  },
+
   /** WELCOME BACK CARD: what happened since lastSeenMs (awaySummary.ts, read only). */
   async getAwaySummary(h: LocalGameAPI, lastSeenMs: number, tzOffsetMin: number): Promise<AwaySummary> {
     return awaySummary(h.state, lastSeenMs, h.now(), tzOffsetMin);
@@ -344,6 +359,23 @@ export const tavernApi = {
     const gains = gainsSince(h.state, r.state);
     h.commit(r.state);
     return structuredClone({ outcome: r.outcome, prize: r.prize, paidWith: r.paidWith, gains, view: clawView(h.state, day) });
+  },
+
+  /** D-TR4: wipes one seat's crumbs (tableTidy.ts); only in the tavern. */
+  async wipeCrumbs(h: LocalGameAPI, key: string): Promise<boolean> {
+    if (!h.inTavern()) return false;
+    const tidy = wipeCrumbs(h.state.tavern.tidy, key, h.now());
+    if (!tidy) return false;
+    h.commit({ ...h.state, tavern: { ...h.state.tavern, tidy } });
+    return true;
+  },
+
+  /** D-TR6: the next word pair for the house signature's name (signature.ts). */
+  async renameSignature(h: LocalGameAPI): Promise<SignatureView | null> {
+    const next = renameSignature(h.state);
+    if (!next) return null;
+    h.commit(next);
+    return structuredClone(signatureView(h.state));
   },
 
   async closeNightCard(h: LocalGameAPI): Promise<void> {

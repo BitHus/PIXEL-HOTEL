@@ -4,7 +4,7 @@
 import '../api/previewStorageInstall.ts';
 import './styles3d.ts';
 import * as THREE from 'three';
-import { LANTERN_GLASS_ENABLED, type FurnitureItem } from '@pixel-hotel/shared';
+import { LANTERN_GLASS_ENABLED, startsOnSquare, type FurnitureItem, type StallId } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from '../api/localGameAPI.ts';
 import { loadPrefs } from '../api/prefs.ts';
 import { browserStorage } from '../api/saveStorage.ts';
@@ -24,11 +24,14 @@ import { createCameraRig } from './core/cameraRig.ts';
 import { createChatBus } from './core/chatBus.ts';
 import { setupChatEmotes3d } from './core/chatWire3d.ts';
 import { installFamilyIcons } from './core/familyIcons.ts';
+import { installThumbs3d } from './thumbs/installThumbs3d.ts';
 import { setupFirstView3d } from './core/firstView3d.ts';
 import { startFrameLoop3d } from './core/frameLoop3d.ts';
 import { freeArea } from './core/freeArea.ts';
 import type { Screen } from './core/input.ts';
 import { createMoveModes3d, setupInputRouter3d } from './core/inputRouter3d.ts';
+import { createStickHint3d } from './core/stickHint3d.ts';
+import { zoneOf } from './core/thumbs.ts';
 import { runStickOn } from './core/moveMode.ts';
 import { Particles3d, readEffects } from './core/particles3d.ts';
 import { addLamps, createStage } from './core/stage.ts';
@@ -36,7 +39,7 @@ import { prefixedStorage } from './core/storage3d.ts';
 import { setupBlockPlay3d } from './game/blockPlay3d.ts';
 import { startStepTimings } from './game/stepTimings3d.ts';
 import { setupBag3d } from './game/bag3d.ts';
-import { setGuideMoveMode } from './game/guideCard3d.ts';
+import { setGuideHand, setGuideMoveMode } from './game/guideCard3d.ts';
 import type { Inventory3d } from './game/inventory3d.ts';
 import { setupItemUse3d } from './game/itemUse3d.ts';
 import { WORLD_MODE_KEY, worldModeOf } from './game/oneWorld.ts';
@@ -59,7 +62,7 @@ import type { Realm3d } from './realm/realm3d.ts';
 import { RoomView3d } from './room/roomView.ts';
 import { runTitle3d } from './title/title3d.ts';
 import { registerShapeWorld, registerWorld } from './world.ts';
-import { squareEnabled } from './square/squareFlag.ts';
+import { askGoSquare, squareEnabled } from './square/squareFlag.ts';
 import { setupNameplates3d } from './people/nameplateWire3d.ts';
 import { buildSquareWorld } from './square/squareWorld3d.ts';
 
@@ -72,6 +75,7 @@ async function start(): Promise<void> {
   if (!host || !ui) throw new Error('#game or #ui element missing');
   if (!webglAvailable()) return showNoWebgl();
   installFamilyIcons(); // item pictures: only the approved family PNGs (the 2D sprite set is never loaded here)
+  installThumbs3d(); // THUMBS 3D (flag off; ?thumbs3d=1): furniture pictures rendered from the real 3D models
   audio3d.start(); // sound wakes on the first tap (audio/audio3d.ts)
   audio3d.setPlace('title');
   await runTitle3d(); // the 3D title screen (title/): Play, coins, ease in; ?notitle skips
@@ -223,6 +227,11 @@ async function start(): Promise<void> {
               buySeeds: (seed: string) => catalog.buys.buySeeds(seed as Parameters<typeof catalog.buys.buySeeds>[0]),
               openForge: () => progress?.openForge(),
             },
+            // CS4: each stall's buys go through GameAPI.buyAtStall (it refuses what that stall does not sell now; same rule, price, ledger).
+            buysAt: (stall: StallId) => {
+              const b = catalog.stallBuys(stall);
+              return { ...b, buySeeds: (seed: string) => b.buySeeds(seed as Parameters<typeof b.buySeeds>[0]), openForge: () => progress?.openForge() };
+            },
             hudForSquare: (on: boolean) => {
               invRef?.setPlacing(on);
               build.build.button.hidden = on;
@@ -233,13 +242,22 @@ async function start(): Promise<void> {
       : {}),
   });
   // THE RUNS (game/runs3d.ts): the dig mine, the crypt and the block realm, their Worlds cards; a saved run resumes.
-  const modes = createMoveModes3d(storage3d, () => mine.active || crypt.active);
+  const modes = createMoveModes3d(storage3d, () => mine.active || crypt.active, () => realmRef?.active ?? false);
+  // TWO THUMBS (?controls=thumbs): body classes for the run cluster + the first-time stick hint (core/stickHint3d.ts).
+  const stickHint = createStickHint3d(ui, {
+    storage: storage3d,
+    styleOn: () => modes.controls() === 'thumbs' && modes.chosen !== 'tap',
+    leftHand: () => modes.leftHand,
+    inActZone: (at) => zoneOf(at.x, at.y, modes.thumbCtx('run')) === 'act',
+  });
   const runs = setupRuns3d({
     api, ui, stage, me, toast, popups, view, rig, places, blocks,
     refresh: () => inventory.refresh(),
     showOpenSign: (on) => hud.showOpenSign(on),
     level: () => level,
     runStick: () => runStickOn(modes.controls()),
+    thumbs: () => modes.thumbs(),
+    floorPing: (at) => stickHint.floorPing(at),
     steerOk: () => panels.open === null && !hud.menu.isOpen,
     stick: () => input.stick.vec,
     releaseStick: () => input.stick.release(),
@@ -252,7 +270,7 @@ async function start(): Promise<void> {
   const { mine, crypt, realm } = runs;
   realmRef = realm;
   // THE LIVING TAVERN SOUND (game/soundWire3d.ts): night for birds / crickets, the realm block under the feet for footsteps.
-  setupSoundWire3d({ night: () => stage.night, blockUnderFeet: () => realm.blockUnderFeet() });
+  setupSoundWire3d({ night: () => stage.night, blockUnderFeet: () => realm.blockUnderFeet(), areaProbe: () => realm.areaProbe() });
   // ST3-3 NAMEPLATES: depth-tested plates over named people (people/nameplateWire3d.ts); the own avatar never has one.
   const names = setupNameplates3d({
     scene: stage.scene, camera: rig.camera, api, storage: storage3d, roomId: () => view.room.id,
@@ -261,7 +279,7 @@ async function start(): Promise<void> {
     viewH: () => stage.canvas.clientHeight || innerHeight,
   });
   chatBus.on((l) => { if (l.who) names.plates.noteSaid(l.who, performance.now()); });
-  const rows = addSettingsRows3d({ names, menu: hud.menu, storage: storage3d, toast, particles, welcome, letter, worldMode, modes, releaseStick: () => input.stick.release(), snapNow: () => rig.snapNow() });
+  const rows = addSettingsRows3d({ names, menu: hud.menu, storage: storage3d, toast, particles, welcome, letter, worldMode, modes, releaseStick: () => input.stick.release(), thumbsChanged: () => stickHint.sync(), snapNow: () => rig.snapNow() });
   resumeRun3d(api, runs);
   /** The run that owns the screen and the input (the mine, the crypt or the realm), or null in a room. */
   const runOn = () => (mine.active ? mine : crypt.active ? crypt : realm.active ? realm : null);
@@ -288,6 +306,9 @@ async function start(): Promise<void> {
     walking: () => me.c.walking,
     buildOn: () => build.build.on,
     runOn: () => (mine.active ? 'mine' : crypt.active ? 'crypt' : null),
+    // START IN THE TOWN: on the square the guide points at Worlds and pulses the pin its step needs (shared squareStart.ts).
+    onSquare: () => (places.square()?.inSquare ?? false) && places.away() === null,
+    oneWorld: worldMode === 'one',
   });
   const startBar = setupStartBar3d({
     api, ui, panels, toast, storage: storage3d, menu: hud.menu,
@@ -324,6 +345,7 @@ async function start(): Promise<void> {
   // INPUT (core/inputRouter3d.ts): press, tap, hold, drag, pinch and the stick go to the run, the paint, the pour, building, the lake,
   // the blocks, the place or a walk. The guide's walking step names the active control.
   setGuideMoveMode(modes.moveMode);
+  setGuideHand(() => (modes.controls() === 'thumbs' && modes.leftHand ? 'right' : 'left'));
   // C1 LANTERN GLASS (tavern/lanternGlass3d.ts): a tap shows an info card instead of using the thing.
   const glass = LANTERN_GLASS_ENABLED ? setupLanternGlass3d({
     ui, canvas: stage.canvas, rayAt, view,
@@ -338,6 +360,7 @@ async function start(): Promise<void> {
     mineOrCrypt: () => mine.active || crypt.active,
     pour: tavern.pour.control,
     ...(glass ? { glass } : {}),
+    hint: stickHint,
   });
   const { stick, stickWalk } = input;
   // FREE ROTATION: the on-screen rotate control (turn left, compass, turn right) drives whichever camera is on (room, run or realm).
@@ -352,6 +375,8 @@ async function start(): Promise<void> {
     controls: modes.controls,
     ticks: [(now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick],
   });
+  // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
+  if (startsOnSquare(game.fresh, squareEnabled())) askGoSquare();
 }
 
 start().catch((e: unknown) => {

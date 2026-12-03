@@ -2,10 +2,18 @@
 /* Panel tabs: 44 px targets; on a phone a long row (Book, Skills) wraps to a second row. */
 #ui .panel-tabs .tab-btn { min-height: 44px !important; min-width: 44px !important; }
 @media (max-width: 680px) {
-  #ui .panel-tabs { flex-wrap: wrap; row-gap: 2px; }
-  /* RUN 3D-1 #7: stable rows: every tab the same width and the open one shows no name (the title ribbon names it), so a tap never lands on a tab that moved. */
-  #ui .panel:not(.tabs-named) > .panel-tabs { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); align-items: end; overflow: visible; -webkit-mask-image: none; mask-image: none; }
-  #ui .panel:not(.tabs-named) > .panel-tabs .tab-btn { min-width: 0 !important; padding-left: 0; padding-right: 0; }
+  /* ONE WORLD LOOK U5 (rule table: tabs one row, scroll sideways, never two rows; was a wrapping 52 px grid, owner shot ...55 Book).
+     One flex row that scrolls; the edges fade (the padding keeps the first and last tab clear of the fade at the scroll ends).
+     RUN 3D-1 #7 kept: a tab never moves when another opens (every tab keeps its own fixed size, see the labelled rows below). */
+  :root #ui .panel:not(.tabs-named) > .panel-tabs {
+    display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 3px;
+    box-sizing: border-box; max-width: 100%; padding: 0 28px 0 12px;
+    overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 28px), transparent 100%);
+  }
+  #ui .panel:not(.tabs-named) > .panel-tabs::-webkit-scrollbar { display: none; }
+  #ui .panel:not(.tabs-named) > .panel-tabs .tab-btn { flex: 0 0 auto !important; padding-left: 0; padding-right: 0; }
   #ui .panel:not(.tabs-named) > .panel-tabs .tab-btn .tab-name { display: none; }
   /* RUN 3D-1 #8: Worlds cards: a smaller picture so the words get the width; tags sit on the picture, not over the title. */
   #ui .world-card .world-pic { width: 72px; }
@@ -74,4 +82,178 @@
    it no longer spans the whole top band. Tap = expand: the expanded card keeps the full width. Still 44 px tall to touch. */
 @media (max-width: 680px) {
   #ui .first-ten.compact:not(.expanded).ui-panel { width: max-content !important; max-width: min(300px, calc(100vw - 60px)) !important; right: auto !important; padding: 4px 8px 4px 8px; gap: 6px; }
+}
+
+/* ---------- ONE WORLD LOOK U5 (docs/ART-ONE-WORLD-LOOK.md; FIXLIST O9/O10): section tabs of the Catalog and the Book ----------
+   ONE row that scrolls sideways (fade at the edges), EVERY tab shows its icon AND its name (owner: "two rows of unlabelled tabs"),
+   so no tab changes size when another opens (RUN 3D-1 #7) and panelShell.tabBar scrolls the open one into view. Plum-wood tabs
+   (U1 tokens), the open one is the night body with a 3 px candle cap. aria-label / title stay (tooltips). */
+:root #ui .panel:is(.book-panel, .catalog-panel.shop3d) > .panel-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 3px;
+  box-sizing: border-box;
+  width: auto;
+  max-width: 100%;
+  padding: 0 28px 0 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  /* owner 4 Dec (Book "Furniture" cut at the frame): snap to whole tabs; fade ONLY the edge that has more tabs behind it (tabBar sets
+     .more-left / .more-right from the scroll position), a 36 px fade so a half tab reads as "more this way", never as a clipped label. */
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: 12px 28px;
+}
+:root #ui .panel:is(.book-panel, .catalog-panel.shop3d) > .panel-tabs .tab-btn { scroll-snap-align: start; }
+:root #ui .panel:is(.book-panel, .catalog-panel.shop3d) > .panel-tabs.more-right {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent 100%);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent 100%);
+}
+:root #ui .panel:is(.book-panel, .catalog-panel.shop3d) > .panel-tabs.more-left {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 36px);
+  mask-image: linear-gradient(90deg, transparent 0, #000 36px);
+}
+:root #ui .panel:is(.book-panel, .catalog-panel.shop3d) > .panel-tabs.more-left.more-right {
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 36px, #000 calc(100% - 36px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 36px, #000 calc(100% - 36px), transparent 100%);
+}
+:root #ui .panel:is(.book-panel, .catalog-panel.shop3d) > .panel-tabs::-webkit-scrollbar { display: none; }
+:root #ui .panel:is(.book-panel, .catalog-panel.shop3d) > .panel-tabs .tab-btn {
+  flex: 0 0 auto !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 12px 0 8px;
+  border: 0;
+  border-image: none;
+  border-radius: var(--r-s) var(--r-s) 0 0;
+  clip-path: none;
+  background: var(--ui-card);
+  box-shadow: var(--ui-edge), var(--ui-ring);
+  color: var(--ui-muted);
+  transform: none;
+}
+:root #ui .panel:is(.book-panel, .catalog-panel.shop3d) > .panel-tabs .tab-btn.on {
+  height: 44px;
+  padding: 0 12px 0 8px;
+  background: var(--ui-bg-solid);
+  box-shadow: inset 0 3px 0 var(--ui-accent), var(--ui-ring);
+  color: var(--ui-accent);
+}
+:root #ui .panel:is(.book-panel, .catalog-panel.shop3d) > .panel-tabs .tab-btn .pixel-icon { width: 24px; height: 24px; flex: none; }
+:root #ui .panel:is(.book-panel, .catalog-panel.shop3d) > .panel-tabs .tab-btn .tab-name {
+  display: inline;
+  font-family: var(--font), sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+
+/* ---------- U6: the Catalog and Book lists fade at the top and bottom instead of a hard cut under the header / at the frame ----------
+   The fade sits on the scrolling body (it does not scroll); the extra padding lets the first and last row scroll clear of it. */
+#ui .panel:is(.book-panel, .catalog-panel.shop3d) .panel-frame > .panel-body {
+  padding-top: 8px;
+  padding-bottom: 22px;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 10px, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 10px, #000 calc(100% - 22px), transparent 100%);
+}
+
+/* ---------- O10 Book entries: a card grows to its text and a row takes the tallest card (equal heights, never cut), no synthesised italic
+   (the pixel font has no italic: a muted colour marks the field notes instead), no text under 13 px. ---------- */
+#ui .book-panel .book-grid { align-items: stretch; } /* one row = one height (the tallest card), every card fits its text */
+#ui .book-panel .book-card { height: auto; min-height: 0; overflow: visible; padding: 8px 6px 10px; border-radius: var(--r-s); }
+#ui .book-panel .book-card .book-sub,
+#ui .book-panel .book-card .book-count,
+#ui .book-panel .book-card .book-note,
+#ui .book-panel .book-best,
+#ui .book-panel .book-drop-name { font-size: 13px; font-style: normal; line-height: 1.3; }
+#ui .book-panel .book-card .book-note { opacity: 1; color: #5d4a52; }
+#ui .book-panel .book-card.unseen .book-note { color: var(--ui-muted); }
+#ui .book-panel .book-stamp { max-width: 100%; box-sizing: border-box; padding: 1px 6px; font-size: 13px; font-weight: 400; line-height: 18px; letter-spacing: 0; text-transform: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ui .book-panel .book-new { font-size: 13px; }
+
+/* ---------- BOOK CARD + DETAIL SHEET (owner 4 Dec, shot hoi.png): a card = icon well, name, ONE status line; the rest is in the sheet ----------
+   Every card icon sits in the same flat 64 px well and is drawn at 2x its 32 px art (whole pixels, centred, bottom aligned like the bag).
+   The status line never wraps (ellipsis); names break only between words. A found card is a 44+ px tap target with a press squash. */
+#ui .book-panel .book-card > .book-icon { width: 64px; height: 64px; margin-bottom: 2px; border-radius: var(--r-s, 8px); background: rgba(24, 20, 37, 0.12); }
+#ui .book-panel .book-card.unseen > .book-icon { background: rgba(24, 20, 37, 0.35); }
+#ui .book-panel .book-card > .book-icon img { width: 64px; height: 64px; max-width: none; max-height: none; object-fit: contain; object-position: center; }
+#ui .book-panel .book-card .book-name { max-width: 100%; font-size: 14px; line-height: 1.2; overflow-wrap: break-word; word-break: normal; hyphens: manual; }
+#ui .book-panel .book-card .book-status { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ui .book-panel .book-card.tappable { cursor: pointer; min-height: 44px; transition: transform 90ms ease-out; -webkit-tap-highlight-color: transparent; }
+#ui .book-panel .book-card.tappable:active { transform: scale(0.96); }
+#ui .book-panel .book-card.tappable:focus-visible { outline: 2px solid var(--ui-accent, #feae34); outline-offset: 1px; }
+#ui .book-panel .book-card.picked { box-shadow: 0 0 0 2px var(--ui-accent, #feae34); }
+#ui .book-panel .book-seal { position: absolute; top: 5px; right: 5px; width: 12px; height: 12px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(24, 20, 37, 0.55); pointer-events: none; }
+#ui .book-panel .book-seal.tier-1 { background: #b86f50; }
+#ui .book-panel .book-seal.tier-2 { background: #c0cbdc; }
+#ui .book-panel .book-seal.tier-3 { background: #feae34; }
+#ui .book-panel .book-sheet { position: relative; flex: none; max-height: 45%; overflow-y: auto; margin: 0 2px; padding: 8px 52px 10px 10px; border-radius: var(--r-m, 12px); background: var(--ui-bg-solid, #262b44); box-shadow: var(--ui-ring, 0 0 0 1px #3a4466), var(--ui-drop, 0 2px 0 rgba(0, 0, 0, 0.35)); color: var(--ui-text, #ead4aa); font-family: var(--font), sans-serif; animation: book-sheet-in 160ms ease-out; }
+#ui .book-panel .book-sheet[hidden] { display: none; }
+#ui .book-panel .book-sheet-close { position: absolute; top: 4px; right: 4px; width: 44px; height: 44px; min-width: 44px; padding: 0; border-radius: 50%; font-size: 20px; line-height: 1; }
+#ui .book-panel .book-sheet-head { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 4px; }
+#ui .book-panel .book-sheet-head .book-icon { flex: none; width: 32px; height: 32px; }
+#ui .book-panel .book-sheet-head .book-icon img { width: 32px; height: 32px; }
+#ui .book-panel .book-sheet-head .book-name { min-width: 0; font-size: 16px; line-height: 1.2; text-align: left; overflow-wrap: break-word; }
+#ui .book-panel .book-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 3px 10px; margin: 0; font-size: 13px; line-height: 1.35; }
+#ui .book-panel .book-facts dt { color: var(--ui-muted, #8b9bb4); white-space: nowrap; }
+#ui .book-panel .book-facts dd { margin: 0; min-width: 0; overflow-wrap: break-word; word-break: normal; hyphens: manual; }
+#ui .book-panel .book-sheet .book-drops { border-top-color: var(--ui-lit, #3a4466); }
+@keyframes book-sheet-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  #ui .book-panel .book-sheet { animation: none; }
+  #ui .book-panel .book-card.tappable { transition: none; }
+}
+
+/* ---------- FIXLIST O19 (owner 3 Dec): PHONE PANELS REACH THE TOP ----------
+   Phone (<= 680 px): a side panel (one open at a time; not the bag drawer, which slides up, and not the chat sheet) starts 8 px under the
+   top safe edge and covers the top HUD row, so a long list (Catalog, Book, Skills, Workshop, Quests, Avatar, Room, Packs) shows more while
+   scrolling. The HUD row hides itself meanwhile (the one marked O19 block in core/hud3d.css). The hotbar below stays. Desktop (>= 681)
+   keeps the centred panel under the top bar. Specificity beats the #ui.g2-on guide floor in hud3d.css. */
+@media (max-width: 680px) {
+  :root body #ui .panel:not(.bag):not(.ch3d-body) {
+    top: calc(8px + env(safe-area-inset-top));
+    max-height: calc(100dvh - 8px - env(safe-area-inset-top) - var(--bottom-clear) - var(--toast-lane, 0px));
+  }
+}
+/* The header purse (panelShell.ts panelPurse, panels.ts PURSE_PANELS): a small gem pill left of the close disc where money matters,
+   because the HUD gem pill is covered. gem-small + cream pixel digits; it only shows; the close disc keeps its 44 px hit box. */
+#ui .panel-frame > .panel-purse {
+  position: absolute;
+  z-index: 2;
+  top: 2px; /* centred on the close disc */
+  right: 48px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  height: 32px;
+  padding: 0 10px 0 6px;
+  border-radius: var(--r-full);
+  background: var(--ui-well, #181425);
+  box-shadow: inset 0 0 0 1px var(--ui-line, #3a4466);
+  pointer-events: none;
+}
+#ui .panel-frame > .panel-purse[hidden] { display: none; }
+#ui .panel-frame > .panel-purse .gem-img { width: 20px; height: 20px; flex: none; }
+#ui .panel-frame > .panel-purse .panel-purse-n {
+  font-family: var(--font), sans-serif;
+  font-size: 16px;
+  line-height: 1;
+  color: #ead4aa;
+  white-space: nowrap;
+}
+/* The title never runs under the purse (phone only; on desktop the purse is not shown). */
+@media (max-width: 680px) { #ui .panel-frame:has(> .panel-purse:not([hidden])) > .panel-title { padding-right: 132px; } }
+/* The Catalog's own "Your purse" box next to Search says the same: on a phone the header purse takes over, Search gets the width. */
+@media (max-width: 680px) {
+  #ui .catalog-panel .panel-frame:has(> .panel-purse:not([hidden])) .purse-strip { display: none; }
+}
+/* Desktop: the HUD gem pill stays visible next to the centred panel, so no second purse. */
+@media (min-width: 681px) {
+  #ui .panel-frame > .panel-purse { display: none; }
 }

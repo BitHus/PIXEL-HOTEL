@@ -1,0 +1,5 @@
+guide card [] info ["100 0"]
+water data nowater
+fishing taps 1 cast true
+  0.45,0.30 moved -13,-83 cast true toast Welcome to your tavern! Guests sit and order: tap them to serve. Tap the register for the menu and the tap stand to load drinks; tap the barrel to brew.
+errors 0 []

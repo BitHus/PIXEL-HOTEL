@@ -7,6 +7,7 @@ import { confirmBuy } from './confirmBuy.ts';
 import type { GainPopups } from './gainPopups.ts';
 import { pixelIconUrl } from './pixelIcons.ts';
 import { playPackPop } from './packPop.ts';
+import { packCoverUrl } from './shopArt.ts';
 import type { Toast } from './toast.ts';
 import { moneyWords } from './moneyWord.ts';
 
@@ -50,7 +51,8 @@ export function createPackFlow(d: PackFlowDeps): { open(pack: PackType): Promise
         name: pack.name,
         detail: `Gives ${pack.rolls} things. The odds are on the card. Duplicates are possible: extra clothes are kept as spares.`,
         price: pack.gemPrice,
-        image: pixelIconUrl('packs'),
+        image: packCoverUrl(pack.id) ?? pixelIconUrl('packs'),
+        cls: 'buy-sheet buy-sheet-pack',
         gold: gems,
         currency: 'gems',
         title: 'Open this pack?',
@@ -64,7 +66,7 @@ export function createPackFlow(d: PackFlowDeps): { open(pack: PackType): Promise
           d.toast(`Not enough ${moneyWords()}.`);
           return;
         }
-        await playPackPop(d.ui, pixelIconUrl('packs'), bestRank(res.finds));
+        await playPackPop(d.ui, packCoverUrl(pack.id) ?? pixelIconUrl('packs'), bestRank(res.finds));
         d.popups.show(res.gains);
         const t = packToast(pack, res.finds);
         const wear = t.wear;

@@ -55,7 +55,7 @@ export function createInfoPanel(parent: HTMLElement): InfoPanel {
   goldPlate.title = 'Gold: rare trade money';
   const gemText = el('span', 'cur-num', '0');
   const gems = el('span', 'cur cur-gems');
-  gems.append(pixelIcon('gem'), gemText);
+  gems.append(pixelIcon('gem-small'), gemText);
   gems.title = `${moneyWords(true)}: your everyday money, earned by playing`;
   gold.append(gems, goldPlate); // ECON-1: gems first (the everyday money); the rare gold shows only once there is some
   goldPlate.hidden = true;

@@ -2,16 +2,17 @@
 // Every hair, top, bottoms, hat, outer and role, plus the poses, seen with the game camera (orthographic 2:1 iso, yaw 45, 30 down).
 // ?turn=0..3 ?zoom=N ?night=1 ?rows=hair,top,bottoms,hat,outer,role,pose,dolls,scene ?guest=N (base look) ?yaw=deg ?pitch=deg
 import * as THREE from 'three';
-import { CLOTHING, getFurnitureType, guestLook, PALETTE_NAMES } from '@pixel-hotel/shared';
+import { CLOTHING, getFurnitureType, guestLook, PALETTE_NAMES, type PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import { Character, type Gesture, type Look } from '../character.ts';
-import { lookOf } from './look3d.ts';
+import { lookOf, ramp4 } from './look3d.ts';
 import { guestLook3d } from './guestDress3d.ts';
 import { ROLES, roleLook } from './roles3d.ts';
 import { furnitureModel } from '../models.ts';
 import { itemModel, trayModel } from '../room/itemModel.ts';
 import { floatAbove, headTopAt, MARKER_LIFT, sitHipLift } from './blocky/heights.ts';
 import { BLOCKY, trayAt } from './blocky/proportions.ts';
+import { strikeTiming } from './strike.ts';
 
 const params = new URLSearchParams(location.search);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -154,6 +155,40 @@ for (const [key, dress] of [['guests', (n: number) => lookOf(guestLook(n))], ['g
   if (!rowsWanted.includes(key)) continue;
   for (const half of [0, 10]) addRow(Array.from({ length: 10 }, (_, i) => ({ name: `guest ${half + i + 1}`, look: dress(half + i + 1) })));
 }
+// CLOTHING AUDIT r1: ?rows=audit&slot=top|bottoms|hair|hat|outer&per=4 = every piece of a slot as front / side / back
+// (three figures per piece, the label under the front one), `per` pieces per row. &from=N&n=M = a slice of the slot.
+if (rowsWanted.includes('audit')) {
+  const slot = params.get('slot') ?? 'top';
+  const per = Number(params.get('per') ?? 4);
+  const from = Number(params.get('from') ?? 0);
+  const all = ids(slot).slice(from, from + Number(params.get('n') ?? 99));
+  const camYaw = (Number(params.get('yaw') ?? 45) * Math.PI) / 180;
+  // A neutral doll; the piece wears its own icon colour (as a shop card shows it).
+  const pi = (n: string): number => PALETTE_NAMES.indexOf(n as PaletteName);
+  const ab: Look = lookOf({ ...guestLook(3), skin: pi('skin'), hair: pi('walnut'), shirt: pi(slot === 'bottoms' ? 'crimson' : slot === 'outer' ? 'sky' : 'forest'), legs: pi('dusk'), hairStyle: 'short', top: 'long_sleeve', bottoms: 'trousers', hat: undefined, outer: undefined });
+  const ic = (id: string) => ramp4((CLOTHING.find((k) => k.id === id)?.icon?.colors?.[0] ?? 'forest') as PaletteName);
+  const auditLook = (id: string): Look =>
+    slot === 'hair' ? { ...ab, hairStyle: id, hair: ic(id) } : slot === 'hat' ? { ...ab, hat: id } : slot === 'outer' ? { ...ab, outer: id } : slot === 'top' ? { ...ab, top: id, topColor: ic(id) } : { ...ab, bottoms: id, legsColor: ic(id) };
+  for (let r0 = 0; r0 < all.length; r0 += per) {
+    all.slice(r0, r0 + per).forEach((id, p) => {
+      for (let v = 0; v < 3; v++) {
+        const x = p * 130 + v * 36;
+        const c = new Character(auditLook(id), { x, y: row * 150 }, 40, p + v);
+        c.face(camYaw + (v * Math.PI) / 2);
+        c.root.rotation.y = camYaw + (v * Math.PI) / 2;
+        scene.add(c.root);
+        people.push(c);
+        if (v) continue;
+        const el = document.createElement('div');
+        el.className = 'lbl';
+        el.textContent = `${id} (${CLOTHING.find((k) => k.id === id)?.rank ?? ''})`;
+        lblRoot.appendChild(el);
+        labels.push({ el, at: new THREE.Vector3(x / 32, 0, (row * 150) / 32 + 0.7) });
+      }
+    });
+    row++;
+  }
+}
 if (rowsWanted.includes('hair'))addRow(ids('hair').map((id) => ({ name: id, look: { ...base, hairStyle: id } })));
 if (rowsWanted.includes('top')) addRow(ids('top').map((id) => ({ name: id, look: { ...base, top: id } })));
 if (rowsWanted.includes('bottoms')) addRow(ids('bottoms').map((id) => ({ name: id, look: { ...base, bottoms: id } })));
@@ -175,6 +210,56 @@ if (rowsWanted.includes('pose')) {
     { name: 'happy', look: base, act: (c) => c.setMood('happy') },
     { name: 'sad', look: base, act: (c) => c.setMood('sad') },
   ]);
+}
+// O20 TOOLS: ?rows=tools = every held tool idle (shoulder rest) and walking; ?rows=strike&tool=pickaxe&ms=400&face=deg = the hold
+// plus 6 frozen frames of one strike (wind-up 60%, top, strike 60%, impact, recoil, return 50%), per row one facing.
+const frozen: { c: Character; ms: number; dur: number; before?: boolean }[] = [];
+if (rowsWanted.includes('tools')) {
+  for (const id of ['pickaxe', 'axe', 'shovel', 'sword', 'rod'] as const) {
+    addRow([
+      { name: `${id} idle`, look: { ...base, held: id } },
+      { name: `${id} walk`, look: { ...base, held: id }, act: (c) => c.walk([c.pos, { x: c.pos.x, y: c.pos.y + 100000 }]) },
+    ]);
+  }
+}
+if (rowsWanted.includes('strike')) {
+  const tool = (params.get('tool') ?? 'pickaxe') as Look['held'];
+  const dur = Number(params.get('ms') ?? 400);
+  const T = strikeTiming(dur);
+  const at = [-1, T.windup * 0.6, T.windup, T.windup + T.strike * 0.6, T.hitMs, T.hitMs + T.impact, T.hitMs + T.impact + T.back * 0.5];
+  const names = ['hold', 'wind-up', 'top', 'strike', 'IMPACT', 'recoil', 'return'];
+  // &before=1: the look before O20 (the old grip: pi - 0.8 about x, prongs sideways; the realm punch played 'cheer' 180 ms).
+  const before = params.get('before') === '1';
+  for (const deg of (params.get('face') ?? '0').split(',').map(Number)) {
+    if (before) {
+      addRow(
+        [-1, 0, 30, 60, 90, 120, 150].map((ms, i) => ({
+          name: ms < 0 ? 'old hold' : `old cheer ${ms}ms`,
+          look: { ...base, held: tool },
+          act: (c: Character) => {
+            c.face((deg * Math.PI) / 180);
+            c.root.rotation.y = (deg * Math.PI) / 180;
+            const h = c.root.getObjectByName('handR')?.children[0];
+            h?.rotation.set(Math.PI - 0.8, 0, 0);
+            h?.position.set(0, 0, 0);
+            if (i > 0) frozen.push({ c, ms, dur: 180, before: true });
+          },
+        })),
+      );
+      continue;
+    }
+    addRow(
+      at.map((ms, i) => ({
+        name: `${names[i]} ${ms < 0 ? '' : Math.round(ms) + 'ms'}`,
+        look: { ...base, held: tool },
+        act: (c: Character) => {
+          c.face((deg * Math.PI) / 180);
+          c.root.rotation.y = (deg * Math.PI) / 180;
+          if (ms >= 0) frozen.push({ c, ms, dur });
+        },
+      })),
+    );
+  }
 }
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: hex('walnut'), roughness: 1 }));
 floor.rotation.x = -Math.PI / 2;
@@ -203,6 +288,15 @@ function frame(): void {
   Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 120 });
   sun.shadow.camera.updateProjectionMatrix();
   for (const c of people) {
+    const fz = frozen.find((f) => f.c === c);
+    if (fz) {
+      // A frozen strike frame: restart the strike at a fixed clock and step straight to its time (the blend snaps at dt 0.05).
+      c.update(0, 1000);
+      if (fz.before) c.gesture('cheer', fz.dur);
+      else c.strike(fz.dur);
+      c.update(0.05, 1000 + fz.ms / 1000);
+      continue;
+    }
     c.update(dt, t);
     if (c.walking) c.pos = { ...c.pos, y: Math.round(c.pos.y / 80) * 80 }; // walks on the spot (treadmill)
   }

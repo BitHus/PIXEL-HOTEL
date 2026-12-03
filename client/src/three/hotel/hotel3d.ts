@@ -65,7 +65,7 @@ export function setupHotel3d(h: Hotel3dHooks) {
     lift.close();
     const own = next.place === 'lobby' ? null : ownDoor();
     const nextDoors = next.place === 'lobby' ? [] : landingOf(next.place.landing, source.neighbours(), own);
-    guard.enter(next, () => me.pos);
+    guard.enter(next, () => me.pos, { anchor: at });
     if (!(await h.show(next, at))) {
       // Busy (another switch runs): the room on screen keeps its own guard state.
       if (scene) guard.enter(scene, () => me.pos);

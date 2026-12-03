@@ -5,7 +5,13 @@ import type { PaletteName } from '@pixel-hotel/shared';
 import { mat, matLook } from '../kit.ts';
 import { brass, bx, cy, fire, glass, glow, ring, rod, type Build } from './common.ts';
 import { rb, sph } from './chunky.ts';
-import { cyX, disc, dot } from './chunky2.ts';
+import { cyX, disc, dot, ex } from './chunky2.ts';
+
+/** A heart outline of half-width about s (the classic parametric heart, 16 points). */
+const HEART = (s: number): [number, number][] => Array.from({ length: 16 }, (_, i) => {
+  const t = (i / 16) * Math.PI * 2;
+  return [((16 * Math.sin(t) ** 3) * s) / 17, ((13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * s) / 17] as [number, number];
+});
 
 /** Hard candy (glossy) and jelly (see-through with a soft glow): the same looks as models/candy.ts. */
 const gloss = (c: PaletteName): THREE.Material => matLook(c, { rough: 0.16, metal: 0.04 });
@@ -30,7 +36,8 @@ function gumdropLamp(g: THREE.Group): void {
   cy(g, 0.24, 0.26, 0.06, gloss('plum'), 0, 0, 0, 14);
   cy(g, 0.15, 0.22, 0.26, jelly('orchid', 0.75, 0.6), 0, 0.06, 0, 14);
   sph(g, 0.15, jelly('orchid', 0.75, 0.6), 0, 0.32, 0).scale.y = 0.7;
-  for (const [x, y, z] of [[0.14, 0.14, 0.13], [-0.1, 0.24, 0.13], [0.03, 0.1, -0.2], [-0.18, 0.13, -0.03], [0.1, 0.3, -0.1]] as const) dot(g, 0.028, mat('white', 0.9), x, y, z);
+  // ICONS R12: sugar crystals 1.5x (the gumdrop's sugar coat reads at 32 px).
+  for (const [x, y, z] of [[0.14, 0.14, 0.13], [-0.1, 0.24, 0.13], [0.03, 0.1, -0.2], [-0.18, 0.13, -0.03], [0.1, 0.3, -0.1], [0.02, 0.4, 0.06]] as const) dot(g, 0.042, mat('white', 0.9), x, y, z);
   shine(g, -0.08, 0.34, 0.1, 0.04);
   fire(g, 0, 0.08, 0, 0.045, 1.3, 3);
 }
@@ -59,10 +66,11 @@ function twinLanterns(g: THREE.Group): void {
     const x = s * 0.3;
     dot(g, 0.07, gloss('cream'), s * 0.4, 1.38, 0);
     cy(g, 0.03, 0.03, 0.12, gloss('cream'), x, 1.26, 0, 6);
-    cy(g, 0.08, 0.15, 0.08, gloss('cream'), x, 1.18, 0, 12);
-    cy(g, 0.15, 0.13, 0.3, jelly('rose', 0.68, 0.6), x, 0.88, 0, 12);
-    cy(g, 0.11, 0.14, 0.06, gloss('cream'), x, 0.82, 0, 12);
-    dot(g, 0.05, gloss('crimson'), x, 1.03, 0.14);
+    cy(g, 0.08, 0.17, 0.08, gloss('magenta'), x, 1.18, 0, 12);
+    // ICONS R12: the two lanterns glow warm butter in magenta caps (rose on a rose post was one pink blur at 32 px).
+    cy(g, 0.16, 0.14, 0.32, jelly('butter', 0.8, 0.7), x, 0.86, 0, 12);
+    cy(g, 0.12, 0.15, 0.06, gloss('magenta'), x, 0.8, 0, 12);
+    dot(g, 0.05, gloss('crimson'), x, 1.03, 0.15);
     fire(g, x, 0.96, 0, 0.04, s < 0 ? 1.4 : 0, 3.2);
   }
   shine(g, -0.36, 1.12, 0.1, 0.035);
@@ -72,7 +80,7 @@ function twinLanterns(g: THREE.Group): void {
 function bonbonShelf(g: THREE.Group, w: number): void {
   const W = w * 0.94;
   const H = 1.9;
-  rb(g, W, 0.14, 0.66, gloss('rose'), 0, 0, -0.1, 0.05);
+  rb(g, W - 0.04, 0.14, 0.66, gloss('rose'), 0, 0, -0.1, 0.05); // inside the side posts (a shared outer plane z-fights)
   bx(g, W * 0.9, H - 0.1, 0.06, gloss('rose'), 0, 0.08, -0.37, 0);
   for (const s of [-1, 1]) rb(g, 0.16, H, 0.62, gloss('cream'), s * (W / 2 - 0.08), 0, -0.1, 0.07);
   rb(g, W + 0.06, 0.15, 0.7, gloss('cream'), 0, H - 0.04, -0.1, 0.07);
@@ -108,8 +116,9 @@ function grandJellyThrone(g: THREE.Group, w: number, d: number): void {
   rb(g, W * 0.8, 0.12, D * 0.34, gloss('magenta'), 0, 0.16, D * 0.27, 0.05);
   rb(g, W * 0.48, 0.3, D * 0.38, gloss('plum'), 0, 0.18, -0.04, 0.08);
   rb(g, W * 0.62, 0.44, D * 0.52, jelly('rose', 0.62, 0.25), 0, 0.16, -0.04, 0.12, 2);
-  rb(g, W * 0.52, 1.1, 0.14, gloss('plum'), 0, 0.5, -D * 0.32, 0.06);
-  rb(g, W * 0.74, 1.44, 0.32, jelly('magenta', 0.64, 0.28), 0, 0.16, -D * 0.32, 0.14, 2);
+  rb(g, W * 0.52, 1.04, 0.14, gloss('plum'), 0, 0.5, -D * 0.32, 0.06); // top under the jelly top (no shared plane)
+  // ICONS R12: the jelly back more solid (0.64 -> 0.84) so the throne silhouette holds at 32 px.
+  rb(g, W * 0.74, 1.44, 0.32, jelly('magenta', 0.84, 0.28), 0, 0.16, -D * 0.32, 0.14, 2);
   // A fat heart on the back: two balls and a point.
   for (const s of [-1, 1]) sph(g, 0.13, gloss('rose'), s * 0.1, 1.24, -D * 0.32 + 0.17).scale.z = 0.5;
   const tip = cy(g, 0.17, 0, 0.2, gloss('rose'), 0, 0.98, -D * 0.32 + 0.17, 4);
@@ -120,15 +129,15 @@ function grandJellyThrone(g: THREE.Group, w: number, d: number): void {
     sph(g, 0.08, gloss('butter'), s * W * 0.36, 0.88, D * 0.16).scale.y = 0.7;
     shine(g, s * W * 0.36 - 0.05, 0.86, D * 0.2, 0.03);
   }
-  // The candy crown.
+  // The candy crown (ICONS R12: 1.3x, taller points).
   const top = 1.6;
-  cy(g, 0.36, 0.34, 0.13, gloss('gold'), 0, top, -D * 0.32, 14);
+  cy(g, 0.46, 0.44, 0.16, gloss('gold'), 0, top, -D * 0.32, 14);
   for (let i = 0; i < 5; i++) {
-    const x = -0.28 + i * 0.14;
-    cy(g, 0, 0.07, 0.2, gloss('butter'), x, top + 0.13, -D * 0.32 + 0.1, 6);
-    dot(g, 0.055, gloss(i % 2 ? 'lime' : 'cyan'), x, top + 0.36, -D * 0.32 + 0.1);
+    const x = -0.36 + i * 0.18;
+    cy(g, 0, 0.09, 0.3, gloss('butter'), x, top + 0.16, -D * 0.32 + 0.12, 6);
+    dot(g, 0.07, gloss(i % 2 ? 'lime' : 'cyan'), x, top + 0.49, -D * 0.32 + 0.12);
   }
-  dot(g, 0.08, gloss('magenta'), 0, top + 0.07, -D * 0.32 + 0.33);
+  dot(g, 0.09, gloss('magenta'), 0, top + 0.08, -D * 0.32 + 0.45);
   shine(g, -W * 0.22, 1.36, -D * 0.32 + 0.18, 0.06);
 }
 
@@ -172,11 +181,13 @@ function heartwoodThrone(g: THREE.Group, w: number, d: number): void {
     cy(g, 0.07, 0.09, 0.24, 'gold', s * w * 0.28, 1.8, -d * 0.3, 8);
     sph(g, 0.1, 'gold', s * w * 0.28, 2.1, -d * 0.3);
   }
-  // The crest: a gold disc with a red heart.
+  // The crest: a gold disc with a red heart. ICONS R12: + a BIG gold-rimmed heart on the red back panel (the 'heart' of heartwood at 32 px).
   disc(g, 0.2, 0.08, 'gold', 0, 1.9, -d * 0.3 + 0.03, 14);
   for (const s of [-1, 1]) dot(g, 0.07, 'crimson', s * 0.05, 1.93, -d * 0.3 + 0.08).scale.z = 0.5;
   const tip = cy(g, 0.1, 0, 0.12, 'crimson', 0, 1.78, -d * 0.3 + 0.08, 4);
   tip.scale.z = 0.3;
+  ex(g, HEART(0.34), 0.04, 'gold', 0, 1.14, -d * 0.3 + 0.15, 0.015);
+  ex(g, HEART(0.26), 0.04, 'red', 0, 1.15, -d * 0.3 + 0.18, 0.015);
 }
 
 /** Brass banister post: a fat oak plinth, a thick brass shaft with two collars and a big navy glass ball with a glint. */
@@ -190,6 +201,17 @@ function brassPost(g: THREE.Group): void {
   sph(g, 0.16, glass('navy', 0.88), 0, 1.02, 0);
   dot(g, 0.04, glow('white', 1.3), -0.06, 1.1, 0.08);
   dot(g, 0.028, glow('cyan', 1.2), 0.06, 0.96, 0.1);
+  // ICONS R12: a fat crimson rope swag hooked under the ball and sagging out to a brass clip (a post alone read as a lamp).
+  const pts: [number, number, number][] = [];
+  for (let i = 0; i <= 5; i++) {
+    const t = i / 5;
+    pts.push([0.1 + t * 0.26, 0.8 - Math.sin(t * Math.PI * 0.8) * 0.36, -0.02 - t * 0.3]);
+  }
+  for (let i = 0; i < 5; i++) rod(g, pts[i]!, pts[i + 1]!, 0.06, 'crimson', 6);
+  for (let i = 1; i < 5; i++) sph(g, 0.06, 'crimson', ...pts[i]!);
+  ring(g, 0.07, 0.028, brass(), 0.1, 0.82, -0.02, 8);
+  const end = pts[5]!;
+  sph(g, 0.065, brass(), end[0], end[1], end[2]);
 }
 
 /** Step block: two oak steps (0.3 and 0.6 high, as before) with rounded noses, a sand tread strip and a clay riser panel. */

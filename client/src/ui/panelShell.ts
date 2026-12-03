@@ -7,6 +7,7 @@
 
 import { el } from './dom.ts';
 import { pixelIcon, pixelIconUrl, type IconName } from './pixelIcons.ts';
+import { tabIcon } from './tabIcons.ts';
 
 export interface PanelShell {
   /** The whole panel (give this to Panels.add). */
@@ -39,17 +40,27 @@ export function tabBar<T extends string>(host: HTMLElement, defs: readonly (read
     b.type = 'button';
     b.title = label;
     b.setAttribute('aria-label', label);
-    b.append(pixelIcon(icon), el('span', 'tab-name', label));
+    b.append(tabIcon(icon), el('span', 'tab-name', label));
     b.addEventListener('click', () => onPick(id));
     host.appendChild(b);
     return [id, b] as const;
   });
+  // A row wider than its panel scrolls sideways: the edge with more tabs behind it fades (.more-left / .more-right), an edge with
+  // nothing behind it stays sharp, so a tab is never cut off by the frame without a hint (owner 4 Dec, Book "Furniture" clipped).
+  const edges = (): void => {
+    const over = host.scrollWidth - host.clientWidth;
+    host.classList.toggle('more-left', over > 1 && host.scrollLeft > 1);
+    host.classList.toggle('more-right', over > 1 && host.scrollLeft < over - 1);
+  };
+  host.addEventListener('scroll', edges, { passive: true });
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(edges).observe(host);
   return (open) => {
     for (const [id, b] of buttons) {
       b.classList.toggle('on', id === open);
       // A tab row that scrolls (phone): bring the open tab into view, sideways only.
       if (id === open && host.scrollWidth > host.clientWidth) host.scrollLeft = Math.max(0, b.offsetLeft - (host.clientWidth - b.offsetWidth) / 2);
     }
+    edges();
   };
 }
 
@@ -90,10 +101,55 @@ export function priceTag(price: number, gold?: number, currency: 'gold' | 'gems'
   return p;
 }
 
+// ---------- FIXLIST O19 (owner 3 Dec): THE HEADER PURSE ----------
+// On a phone a side panel covers the top HUD row (chip, OPEN sign, gem pill, Menu): money panels (Catalog, stalls, Workshop, Skills,
+// Gold exchange) keep the gems in sight with a small gem pill in their header, left of the close disc. It mirrors the HUD gem pill's
+// number (that pill stays in the DOM, only hidden), so no panel needs a new hook; no HUD pill (the 2D game) = the purse stays hidden.
+// CSS: three/game/progress3d.css (O19 block); shown on phones only (the desktop HUD stays visible next to the centred panel).
+
+/** Where the purse reads its number: the HUD gem pill (three/core/hud.ts). */
+export const PURSE_SOURCE = '#ui .hud3d-gems .hud3d-pill-n';
+
+/** A small gem pill (gem-small + number) for a panel header; `frame` = the .panel-frame that also holds the close disc. */
+export function panelPurse(frame: HTMLElement): HTMLElement {
+  const purse = el('div', 'panel-purse');
+  purse.setAttribute('aria-label', 'Your coins');
+  purse.hidden = true;
+  purse.append(gemImg(), el('span', 'panel-purse-n'));
+  frame.insertBefore(purse, frame.querySelector('.panel-body'));
+  return purse;
+}
+
+/** The text a purse shows for the HUD pill's text: digits only (a pill shows e.g. "1,250"); null = nothing to show. */
+export function purseText(source: string | null | undefined): string | null {
+  const t = (source ?? '').trim();
+  return /\d/.test(t) ? t : null;
+}
+
+let purseWatch: MutationObserver | null = null;
+let purseWatched: HTMLElement | null = null;
+
+/** Copies the HUD gem number into every header purse and keeps doing so while it changes (one observer for all). */
+export function syncPurses(root: ParentNode = document): void {
+  const src = root.querySelector<HTMLElement>(PURSE_SOURCE);
+  const text = purseText(src?.textContent);
+  for (const p of root.querySelectorAll<HTMLElement>('.panel-purse')) {
+    p.hidden = text === null;
+    const n = p.querySelector('.panel-purse-n');
+    if (n && text !== null && n.textContent !== text) n.textContent = text;
+  }
+  if (src && src !== purseWatched && typeof MutationObserver === 'function') {
+    purseWatch?.disconnect();
+    purseWatch = new MutationObserver(() => syncPurses(root));
+    purseWatch.observe(src, { characterData: true, childList: true, subtree: true });
+    purseWatched = src;
+  }
+}
+
 /** The small gem picture (the second currency) next to a gem price. */
 export function gemImg(): HTMLElement {
   const img = el('img', 'gem-img');
-  img.src = pixelIconUrl('gem');
+  img.src = pixelIconUrl('gem-small');
   img.alt = 'coins';
   img.draggable = false;
   return img;

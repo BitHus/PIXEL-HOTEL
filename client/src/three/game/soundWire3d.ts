@@ -10,10 +10,13 @@ export interface SoundWire3dHooks {
   night(): boolean;
   /** The block id under the avatar's feet while in the block realm, else null (optional: without it the realm walks on grass). */
   blockUnderFeet?(): string | null;
+  /** LW4 AREA SOUND (optional): the avatar's realm generator, seed and column while in the realm, else null. Needs realm3d to expose it. */
+  areaProbe?(): { gen: number; seed: number; x: number; z: number } | null;
 }
 
 export function setupSoundWire3d(h: SoundWire3dHooks): void {
   audio3d.setNightSource(h.night);
   const under = h.blockUnderFeet;
+  if (h.areaProbe) audio3d.setAreaSource(h.areaProbe);
   if (under) audio3d.setSurfaceSource(() => blockSurface(under()));
 }

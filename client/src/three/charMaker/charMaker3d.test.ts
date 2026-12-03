@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import { lookAllowed, START_LOOK, SLOT_FIELD } from '@pixel-hotel/shared';
+import { LOOK_COLORS, lookAllowed, START_LOOK, SLOT_FIELD } from '@pixel-hotel/shared';
 import { optionsFor, randomLook, TABS, tabsFor, withPiece } from './lookOptions.ts';
 
 describe('3D character maker options', () => {
-  it('a new player sees Body, Hair, Top, Legs and Shoes (no hat or cloak owned)', () => {
-    expect(tabsFor([]).map((t) => t.id)).toEqual(['body', 'hair', 'top', 'bottoms', 'shoes']);
+  it('a new player sees Body, Top, Legs and Shoes (no Hair tab since NO HAIR; no hat or cloak owned)', () => {
+    expect(tabsFor([]).map((t) => t.id)).toEqual(['body', 'top', 'bottoms', 'shoes']);
+    expect(TABS.some((t) => t.slot === 'hair' || (t.color?.field as string) === 'hair')).toBe(false);
+  });
+
+  it('a random look keeps the (undrawn) hair style and colour, so old saves stay as they were', () => {
+    const base = { ...START_LOOK, hairStyle: 'mohawk', hair: LOOK_COLORS.hair[2]! };
+    const r = randomLook(base, () => 0.5);
+    expect(r.hairStyle).toBe('mohawk');
+    expect(r.hair).toBe(base.hair);
   });
 
   it('every free piece and every colour on offer gives an allowed look', () => {

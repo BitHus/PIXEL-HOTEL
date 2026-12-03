@@ -9,7 +9,7 @@ import './lakeBait3d.css';
 import { baitChipWidth } from './baitRow.ts';
 import * as THREE from 'three';
 import {
-  bobberState, CHOP_REACH_PX, FISH_TICK_MS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS,
+  AXE_COOLDOWN_MS, bobberState, CHOP_REACH_PX, FISH_TICK_MS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS,
   baitOffers, FAMILY_LABEL, nearestPondCast, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type BaitOffer, type FishInput, type FishUpdate, type FishBait, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type Rank, type RealmCell, type RealmGrid, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
@@ -27,6 +27,8 @@ import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { setupCatchShow3d } from './catchShow3d.ts';
 import type { Place3d } from './places3d.ts';
 import { guideEvent } from './guideEvents3d.ts';
+import { waitImpact } from '../people/strike.ts';
+import { prefersReducedMotion } from '../core/drawer3d.ts';
 
 const SHAKE_MS = 220;
 const FALL_MS = 520;
@@ -70,6 +72,8 @@ export interface PondCast {
   water: { x: number; z: number };
   /** Walks the avatar to the bank cell; resolves true on arrival (false: no way there, or the walk was cut). */
   walk(to: RealmCell): Promise<boolean>;
+  /** WG5 ANY WATER: the bank cell and the TOP water cell the realm's API picked (realmFish); absent = the W6 pond's own pick. */
+  plan?: { spot: RealmCell; bobber: RealmCell };
 }
 
 export function setupLake3d(h: Lake3dHooks) {
@@ -147,6 +151,8 @@ export function setupLake3d(h: Lake3dHooks) {
     }
     me.c.face(yawTo(me.pos, treeAnchor(i)));
     me.c.hold('axe');
+    // O20: the axe strike; the chop sound and the shake land on its impact.
+    await waitImpact(me.c.strike(AXE_COOLDOWN_MS, { tool: 'axe', reduced: prefersReducedMotion() }));
     audio3d.sfx(r.kind === 'felled' ? 'treeFall' : 'chop');
     axeUntil = performance.now() + AXE_MS;
     const t = trees[i]!;
@@ -343,11 +349,11 @@ export function setupLake3d(h: Lake3dHooks) {
   /** W6: a tap on a pond water column in the realm: walk to the nearest bank cell (never the water), face the water, cast. */
   const tapPond = (o: PondCast): void => {
     if (!fishRecastReady(earlyAt, performance.now())) return;
-    const spot = nearestPondCast(o.grid, o.from, o.water);
-    const bob = spot ? pondBobberCell(o.grid, spot, o.water) : null;
+    const spot = o.plan?.spot ?? nearestPondCast(o.grid, o.from, o.water);
+    const bob = o.plan?.bobber ?? (spot ? pondBobberCell(o.grid, spot, o.water) : null);
     if (!spot || !bob) return toast('There is no way to the water there.');
     if (session || casting) stopFishing();
-    const y = pondOf(o.grid).level + REALM_POND_WATER_TOP;
+    const y = (o.plan ? o.plan.bobber.y : pondOf(o.grid).level) + REALM_POND_WATER_TOP;
     const my = beginCast(new THREE.Vector3(bob.x + 0.5, y, bob.z + 0.5));
     inPond = true;
     if (pondScene !== o.scene) {

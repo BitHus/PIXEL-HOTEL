@@ -2,10 +2,11 @@
 // instanced layer rewrite only the block ids whose instances changed. Pure (no three.js): tested in Node.
 import { BLOCK_HEAL_MS, blockList, crackStage, getBlockType, groundLevelAt, stairFacing, type Point, type Room } from '@pixel-hotel/shared';
 
-/** Height of one block in world units (1 unit = one 32 px cell). A full stack of 3 is 1.8 units: shoulder high on the avatar. */
-export const BLOCK_H = 0.6;
 /** Width of a block (a hair under the cell, so neighbours read as separate blocks). */
 export const BLOCK_W = 0.96;
+/** Height of one block in world units (1 unit = one 32 px cell). A FULL CUBE (owner 3 Dec: the old 0.6 read as "half blocks" and squashed
+ * the square face texture to 62%, so the stone courses looked scrambled). Stacks sit flush (level * BLOCK_H); a stack of 3 is 2.88 units. */
+export const BLOCK_H = BLOCK_W;
 /** The soil tile's top (plants on soil stand on it). */
 export const SOIL_TOP = 0.06;
 

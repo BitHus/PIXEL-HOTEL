@@ -14,8 +14,7 @@ import { fixedColors, lookKey, type Look } from '../look3d.ts';
 import { BlockyBuilder } from './builder.ts';
 import { buildHands, buildHead } from './body.ts';
 import { BOTTOMS, buildShoes, buildWaistApron, OUTER, TOPS } from './clothes.ts';
-import { HAIR, hairUnderCrown, underHat } from './hair.ts';
-import { hatLow, HATS } from './hats.ts';
+import { HATS } from './hats.ts';
 import { BLOCKY, faceLines, type Proportions } from './proportions.ts';
 import { RefLru } from './refLru.ts';
 
@@ -29,10 +28,9 @@ export const BLOCKY_BROW_Y = faceLines(BLOCKY).browY;
 /** The triangle budget of one figure (face included, held item not). */
 export const BLOCKY_MAX_TRIS = 2000;
 
-/** The ids of this look that have no blocky part (empty = complete). */
+/** The ids of this look that have no blocky part (empty = complete). Hair ids are never missing: hair draws nothing. */
 export function blockyPartsMissing(L: Look): string[] {
   const out: string[] = [];
-  if (!HAIR[L.hairStyle]) out.push(`hair:${L.hairStyle}`);
   if (!TOPS[L.top]) out.push(`top:${L.top}`);
   if (!BOTTOMS[L.bottoms]) out.push(`bottoms:${L.bottoms}`);
   if (L.hat && !HATS[L.hat]) out.push(`hat:${L.hat}`);
@@ -47,17 +45,9 @@ export function buildBlocky(f: BlockyBuilder, L: Look): void {
   // Bottoms before tops (a waist apron clears the widest hem of both); the top draws torso and sleeves.
   BOTTOMS[L.bottoms]?.(f, L);
   TOPS[L.top]?.(f, L);
+  // NO HAIR, NO BROWS (owner 3 Dec late, ROADMAP L11, FIXLIST O22 option C): a look's hair style and hair colour stay
+  // (saves, roles, guests) but draw nothing; a hat sits on the bare head.
   const hat = L.hat ? HATS[L.hat] : undefined;
-  if (hat?.hides !== 'all') {
-    // r3: a hat over the hair sets its lower edge, the hair tucks under it and a fringe peeks out (never bald).
-    // A crown of flowers or a circlet rests on the plain hair (cap + fringe, no crown extras).
-    const over = !!hat && !hat.onHair;
-    f.hatBand = over ? hatLow(f, hat!) : null;
-    HAIR[L.hairStyle]?.(f, L.hair, !!hat);
-    if (over) underHat(f, L.hair, L.hairStyle);
-    else if (hat) hairUnderCrown(f, L.hair, L.hairStyle);
-    f.hatBand = null;
-  }
   if (hat && L.hat) {
     const [a, b] = fixedColors(L.hat, hat.fallback);
     hat.build(f, a, b);
@@ -66,6 +56,12 @@ export function buildBlocky(f: BlockyBuilder, L: Look): void {
     const [a, b] = fixedColors(L.outer, ['walnut', 'gold']);
     OUTER[L.outer]!(f, a, b);
   } else if (L.apron) buildWaistApron(f);
+}
+
+const NO_HAIR: Look['hair'] = ['ink', 'ink', 'ink', 'ink'];
+/** The cache key of a baked look: hair style and hair colour draw nothing, so looks that differ only there share one bake. */
+export function bakeKey(L: Look, P: Proportions = BLOCKY): string {
+  return `${P.id}|${lookKey({ ...L, hair: NO_HAIR, hairStyle: '' })}`;
 }
 
 const warned = new Set<string>();
@@ -87,7 +83,7 @@ function bakeLook(L: Look, P: Proportions): Baked {
 
 /** The baked geometry and materials of a look, with one reference taken: call `release()` when the figure goes away. */
 export function acquireBlockyFigure(L: Look, P: Proportions = BLOCKY): Baked & { release: () => void } {
-  const key = `${P.id}|${lookKey(L)}`;
+  const key = bakeKey(L, P);
   const hit = cache.acquire(key, () => bakeLook(L, P));
   let done = false;
   return {
@@ -108,7 +104,7 @@ export function blockyCacheSize(): number {
 
 /** The baked geometry of a look without keeping a reference (it may be evicted later; tests and tools). */
 export function blockyFigureOf(L: Look, P: Proportions = BLOCKY): Baked {
-  const key = `${P.id}|${lookKey(L)}`;
+  const key = bakeKey(L, P);
   const hit = cache.acquire(key, () => bakeLook(L, P));
   cache.release(key);
   return hit;

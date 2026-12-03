@@ -29,6 +29,14 @@
   font-family: var(--font);
   color: var(--text);
 }
+/* TESTER 4 DEC 5: the icon tile is 48 px, the column was 36: the tile now has its own 48 px column, sits at the top of every card
+   (ring 1 and 2 alike) and the name has room beside it. */
+.skill-card { grid-template-columns: 48px minmax(0, 1fr) auto; align-items: start; column-gap: 10px; }
+.skill-card > .slot { width: 48px; height: 48px; margin: 0; align-self: start; justify-self: start; }
+.skill-card .skill-info { min-width: 0; padding-top: 2px; }
+.skill-card .skill-title { margin-bottom: 2px; }
+.skill-card .skill-action { align-self: center; }
+:root[data-size='phone'] .skill-card { grid-template-columns: 48px minmax(0, 1fr); }
 .skill-card.locked { opacity: 0.78; }
 .skill-card.maxed { background: rgba(254, 174, 52, 0.14); border-color: rgba(254, 174, 52, 0.5); }
 /* UI PASS 1 Dec: on a phone the Learn button drops under the text (the name was one word a line beside it). */

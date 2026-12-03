@@ -7,16 +7,15 @@ import { lookOf, type Look } from '../look3d.ts';
 import { ROLES, ROLE_ONLY, roleLook } from '../roles3d.ts';
 import { BONE_INDEX, BONES } from '../rig3d.ts';
 import { faceFor, JOINTS, poseFor } from '../pose3d.ts';
-import { BLOCKY, BLOCKY_BROW_Y, BLOCKY_MAX_TRIS, blockyFigureOf, blockyPartsMissing, blockySkinnedFigure, faceLines, VARIANTS } from './figure.ts';
+import { BLOCKY, BLOCKY_BROW_Y, BLOCKY_MAX_TRIS, blockyFigureOf, blockyPartsMissing, blockySkinnedFigure, buildBlocky, faceLines, VARIANTS } from './figure.ts';
 import { BLOCKY_DOLL_VARIANT, dollFace, DOLLS, HEAD_BOTTOM, headFrontZ } from './proportions.ts';
-import { restPositions } from './builder.ts';
+import { BlockyBuilder, restPositions } from './builder.ts';
 import { BOTTOMS, OUTER, TOPS } from './clothes.ts';
-import { HAIR } from './hair.ts';
 import { HATS } from './hats.ts';
 
-const TABLE = { hair: HAIR, top: TOPS, bottoms: BOTTOMS, hat: HATS, outer: OUTER } as const;
+const TABLE = { top: TOPS, bottoms: BOTTOMS, hat: HATS, outer: OUTER } as const;
 type Slot = keyof typeof TABLE;
-const FIELD = { hair: 'hairStyle', top: 'top', bottoms: 'bottoms', hat: 'hat', outer: 'outer' } as const;
+const FIELD = { top: 'top', bottoms: 'bottoms', hat: 'hat', outer: 'outer' } as const;
 const SLOTS = Object.keys(TABLE) as Slot[];
 
 const tris = (L: Look): number => blockyFigureOf(L).geo.getAttribute('position').count / 3;
@@ -28,6 +27,58 @@ describe('blocky avatar', () => {
     for (const slot of SLOTS) expect(idsOf(slot).filter((id) => !(id in TABLE[slot])), slot).toEqual([]);
     for (const id of Object.keys(ROLES)) expect(blockyPartsMissing(roleLook(id)), id).toEqual([]);
     for (let i = 0; i < 40; i++) expect(blockyPartsMissing(lookOf(guestLook(i)))).toEqual([]);
+  });
+
+  // NO HAIR, NO BROWS (owner 3 Dec late, ROADMAP L11, FIXLIST O22 option C): old hair ids and hair colours stay valid in a
+  // look but draw nothing, with or without a hat; no face has brow geometry (the brow bones stay in the rig).
+  it('draws no hair and no brows: every hair id and colour gives the same figure, nothing on the brow bones', () => {
+    const hairIds = [...CLOTHING.filter((c) => c.slot === 'hair').map((c) => c.id), ...ROLE_ONLY.hair, 'no_such_hair', ''];
+    for (const hat of [undefined, 'straw_hat', 'wool_cap', 'flower_crown', 'circlet', 'gold_crown', 'hood_coif']) {
+      const ref = blockyFigureOf({ ...base(), hat });
+      for (const hairStyle of hairIds) {
+        const L: Look = { ...base(), hat, hairStyle, hair: ['lime', 'lime', 'lime', 'lime'] };
+        expect(blockyPartsMissing(L), hairStyle).toEqual([]);
+        expect(blockyFigureOf(L), `${hairStyle} + ${hat ?? 'no hat'}`).toBe(ref);
+        for (const P of [BLOCKY, VARIANTS.B, DOLLS.A, DOLLS.B, DOLLS.C]) {
+          const f = new BlockyBuilder(P);
+          buildBlocky(f, L);
+          expect(f.pieces.filter((p) => p.color === 'lime').length, `${P.id} ${hairStyle} + ${hat ?? 'no hat'}`).toBe(0);
+          expect(f.pieces.filter((p) => p.bone === 'browL' || p.bone === 'browR').length, P.id).toBe(0);
+        }
+      }
+    }
+  });
+
+  it('hats sit on the bare head: rings hug it, brims and caps reach over its top', () => {
+    // Without an apron (and no outer piece) the hat's pieces are the last ones built.
+    const hatPieces = (P: (typeof VARIANTS)['B'], hat: string): BlockyBuilder['pieces'] => {
+      const plain = { ...base(), apron: false };
+      const bare = new BlockyBuilder(P);
+      buildBlocky(bare, plain);
+      const f = new BlockyBuilder(P);
+      buildBlocky(f, { ...plain, hat });
+      return f.pieces.slice(bare.pieces.length);
+    };
+    const v = new THREE.Vector3();
+    for (const P of [BLOCKY, DOLLS.A, DOLLS.B, DOLLS.C, VARIANTS.B]) {
+      const t = HEAD_BOTTOM + P.headH;
+      for (const hat of Object.keys(HATS)) {
+        let maxY = -Infinity;
+        for (const p of hatPieces(P, hat)) {
+          if (p.bone !== 'head') continue;
+          const pos = p.geo.getAttribute('position');
+          for (let i = 0; i < pos.count; i++) maxY = Math.max(maxY, v.fromBufferAttribute(pos, i).applyMatrix4(p.m).y);
+        }
+        // Every hat adds head pieces that reach up to the top of the bare head (nothing floats low round the face).
+        expect(maxY, `${P.id} ${hat}`).toBeGreaterThan(t - 0.09);
+      }
+      // A ring resting on the head stands at most a little off it (it stood 0.05 out round the old hair cap).
+      for (const hat of ['flower_crown', 'circlet']) {
+        const band = hatPieces(P, hat)[0]!;
+        const box = new THREE.Box3().setFromBufferAttribute(band.geo.getAttribute('position') as THREE.BufferAttribute).applyMatrix4(band.m);
+        expect(box.max.x, `${P.id} ${hat}`).toBeLessThan(P.headW / 2 + 0.02);
+      }
+    }
   });
 
   it('builds every id on its own under the cap, with finite geometry and skin weights', () => {
@@ -49,20 +100,17 @@ describe('blocky avatar', () => {
     const worst = (slot: Slot, extra: Partial<Look> = {}): string[] => [...idsOf(slot)].sort((a, b) => cost(slot, b, extra) - cost(slot, a, extra)).slice(0, 3);
     let max = 0;
     let at = '';
-    // The three heaviest of every slot in every combination (hats also trim hair, so hair is also ranked under a hat).
-    const hairs = [...new Set([...worst('hair'), ...worst('hair', { hat: 'straw_hat' })])];
+    // The three heaviest of every slot in every combination (no hair since 3 Dec late: it draws nothing).
     const hats = [undefined, ...worst('hat')];
     const outers = [undefined, ...worst('outer')];
     for (const top of worst('top')) {
       for (const bottoms of worst('bottoms')) {
-        for (const hairStyle of hairs) {
-          for (const hat of hats) {
-            for (const outer of outers) {
-              const n = tris({ ...base(), top, bottoms, hairStyle, hat, outer, apron: true });
-              if (n > max) {
-                max = n;
-                at = [top, bottoms, hairStyle, hat, outer].join('+');
-              }
+        for (const hat of hats) {
+          for (const outer of outers) {
+            const n = tris({ ...base(), top, bottoms, hat, outer, apron: true });
+            if (n > max) {
+              max = n;
+              at = [top, bottoms, hat, outer].join('+');
             }
           }
         }

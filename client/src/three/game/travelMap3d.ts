@@ -6,6 +6,7 @@ import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Place, PlaceCard } from '../../ui/travelPanel.ts';
 import './travelMap3d.css';
+import { guidePin } from './guidePin.ts';
 
 /** The map pins: the six places of the plan; 'grand' is the Grand Hotel (H2), 'farm' only outside one-world mode. */
 /** 'square' = the castle square market (CS1), only while its flag is on. */
@@ -187,6 +188,8 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     dot.setAttribute('aria-hidden', 'true');
     b.append(dot, el('span', 'tm-label', p.name));
     if (p.badge) b.append(el('span', 'btn-badge tm-badge', p.badge));
+    // START IN THE TOWN: the pin the guide's current step needs pulses like a guided HUD button (game/guidePin.ts).
+    if (guidePin() === p.id && !p.here) b.classList.add('g2-hl');
     const open = p.place !== null || (p.id === 'grand' && opts.grand !== undefined) || (p.id === 'square' && opts.square !== undefined);
     b.disabled = p.locked !== null || p.here || !open;
     b.title = p.locked ?? (p.here ? `You are at ${p.name}` : `Go to ${p.name}`);

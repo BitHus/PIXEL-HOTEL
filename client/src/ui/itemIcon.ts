@@ -63,9 +63,21 @@ function furnitureSpriteThumb(typeId: string): string | null {
   return url;
 }
 
-/** Furniture thumbnail: the sprite's front picture when it has one, else its icons/ PNG, else the code icon. */
-export function furnitureIconUrl(typeId: string, rank?: Rank): string {
+/** THUMBS 3D (three/thumbs/installThumbs3d.ts, flag off by default): a source that renders the real 3D model, given the old picture as fallback. */
+type FurnitureThumbSource = (typeId: string, fallback: () => string) => string;
+let thumbSource: FurnitureThumbSource | null = null;
+export function useFurnitureThumbs(src: FurnitureThumbSource | null): void {
+  thumbSource = src;
+}
+
+function oldFurnitureIcon(typeId: string, rank?: Rank): string {
   return furnitureSpriteThumb(typeId) ?? spriteIcon(typeId, 'icons') ?? iconDataUrl(getFurnitureType(typeId).icon, rank);
+}
+
+/** Furniture thumbnail: the 3D model picture when THUMBS 3D is on and the type has a model; else the sprite's front picture, its icons/ PNG, or the code icon. */
+export function furnitureIconUrl(typeId: string, rank?: Rank): string {
+  if (thumbSource) return thumbSource(typeId, () => oldFurnitureIcon(typeId, rank));
+  return oldFurnitureIcon(typeId, rank);
 }
 
 export function materialIconUrl(id: MaterialId, rank?: Rank): string {

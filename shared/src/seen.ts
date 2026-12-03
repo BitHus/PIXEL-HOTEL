@@ -31,6 +31,16 @@ export function seenCount(seen: SeenMap, id: string): number {
   return seen[id]?.count ?? 0;
 }
 
+/** D-TR11: the Player.seen key that counts the orders of one item handed over to guests (bookCounts.ts reads it; no Book entry of its own). */
+export function servedKey(item: string): string {
+  return `served:${item}`;
+}
+
+/** D-TR11: one order of `item` handed over (guests.ts deliverOrder). */
+export function recordServed(seen: SeenMap, item: string, at: number): SeenMap {
+  return addSeen(seen, servedKey(item), 1, at);
+}
+
 /**
  * Everything the player owns now, as finds: the materials, every furniture item (placed, in the
  * bag). For old saves (migration) and for a

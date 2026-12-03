@@ -23,6 +23,7 @@ import {
   fitsRoomKind,
   stylePrice,
   styleKey,
+  type FoundGood,
   type FurnitureType,
   type PackType,
   type Room,
@@ -39,8 +40,18 @@ import { setRank } from './rank.ts';
 import { drawPacks, type PacksData } from './packsView.ts';
 import { stylePreviewUrl } from '../render/styleArt.ts';
 import { moneyWords } from './moneyWord.ts';
+import { BANNER_LINES, catalogBannerUrl } from './shopArt.ts';
 
-export type CatalogTab = 'home' | 'shop' | 'decor' | 'blocks' | 'seeds' | 'clothes' | 'packs';
+export type CatalogTab = 'home' | 'shop' | 'decor' | 'blocks' | 'seeds' | 'clothes' | 'packs' | 'find';
+
+/** CS4 SHOP SHRINK (docs/PLAN-CASTLE-SQUARE.md 2.3, flag SHOP_PACKS_ONLY): the Shop shows Packs + Find it only (the stalls sell the rest). */
+export interface CatalogOptions {
+  packsOnly?: boolean;
+  /** Find it: which stall sells a name (shared findAtSquare). */
+  find?(query: string): FoundGood[];
+  /** "Go to the square" on a Find it row (absent = no button). */
+  goSquare?(found: FoundGood): void;
+}
 
 export interface CatalogHooks {
   buyItem(typeId: string): void;
@@ -68,8 +79,14 @@ const TABS = [
   ['decor', 'house', 'Decor'],
   ['blocks', 'bricks', 'Blocks'],
   ['seeds', 'sprout', 'Seeds'],
-  ['clothes', 'shirt', 'Clothes'],
+  ['clothes', 'hat', 'Hats'], // TESTER 3 DEC 7: only hats are sold here (tops, legs, shoes come from the clothes packs)
   ['packs', 'packs', 'Packs'],
+] as const;
+
+/** CS4: the shrunken Shop's tabs. */
+const PACKS_ONLY_TABS = [
+  ['packs', 'packs', 'Packs'],
+  ['find', 'glass', 'Find it'],
 ] as const;
 
 /** Where a furniture type goes, in words (for the confirm panel). */
@@ -81,7 +98,8 @@ export function growText(c: CropType): string {
   return min >= 60 ? `${min / 60} h` : `${min} min`;
 }
 
-export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks): CatalogPanel {
+export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks, opts: CatalogOptions = {}): CatalogPanel {
+  const tabs: readonly (readonly [CatalogTab, (typeof TABS)[number][1] | 'glass', string])[] = opts.packsOnly ? PACKS_ONLY_TABS : TABS;
   const shell = panelShell(parent, 'catalog-panel', 'Catalog');
   const purse = el('div', 'purse-strip');
   const sortBar = el('div', 'sort-bar');
@@ -112,7 +130,15 @@ export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks): Ca
   const note = el('div', 'panel-info');
   const list = el('div', 'card-grid');
   attachItemTip(list, parent);
-  shell.body.append(searchRow, sortBar, note, list, empty);
+  // SHOP ART (2 Dec): an illustrated banner over each tab, only in the 3D shop skin (panel class shop3d); 2D keeps none.
+  const banner = el('div', 'catalog-banner');
+  const bannerImg = el('img', 'catalog-banner-img') as HTMLImageElement;
+  bannerImg.alt = '';
+  bannerImg.draggable = false;
+  const bannerLine = el('span', 'catalog-banner-line');
+  banner.append(bannerImg, bannerLine);
+  banner.hidden = true;
+  shell.body.append(banner, searchRow, sortBar, note, list, empty);
   let sort: 'shelf' | 'cheap' | 'afford' = 'shelf';
   const SORTS = [
     ['shelf', 'Shelf'],
@@ -134,11 +160,11 @@ export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks): Ca
   /** Cards of the tab in the order they were made, with what sorting needs. */
   let made: { node: HTMLElement; price: number; owned: boolean; name: string }[] = [];
 
-  let tab: CatalogTab = 'home';
+  let tab: CatalogTab = opts.packsOnly ? 'packs' : 'home';
   // The More grid's Packs button (game/uiShell.ts) opens this panel and asks for the Packs tab with this window event.
   window.addEventListener('catalog-tab', (e) => {
     const t = (e as CustomEvent<CatalogTab>).detail;
-    if (!TABS.some(([id]) => id === t)) return;
+    if (!tabs.some(([id]) => id === t)) return;
     tab = t;
     draw();
     applySort();
@@ -149,7 +175,7 @@ export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks): Ca
   let room: Room | null = null;
   let packsData: PacksData = { gems: 0, unlocked: [], spares: {} };
   let ownedCounts: Readonly<Record<string, number>> = {};
-  const markTab = tabBar(shell.tabs, TABS, (t) => {
+  const markTab = tabBar(shell.tabs, tabs, (t) => {
     tab = t;
     draw();
     applySort();
@@ -180,27 +206,40 @@ export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks): Ca
     return c;
   };
 
+  /** Tags a card with what it sells (the 3D skin frames furniture, styles, blocks, seeds and hats differently). */
+  const kind = (k: string, c: HTMLElement): HTMLElement => {
+    c.dataset.kind = k;
+    return c;
+  };
+
   const furnitureCard = (t: FurnitureType): HTMLElement => {
     const fits = room === null || fitsRoomKind(t, room);
-    return card(furnitureIconUrl(t.id), t.name, catalogPrice(t.id), fits ? null : t.placeIn === 'shop' ? 'Tavern only' : t.placeIn === 'farm' ? 'Farm only' : 'Not here', false, () => hooks.buyItem(t.id), t.id, ownedCounts[t.id] ?? 0);
+    return kind('furniture', card(furnitureIconUrl(t.id), t.name, catalogPrice(t.id), fits ? null : t.placeIn === 'shop' ? 'Tavern only' : t.placeIn === 'farm' ? 'Farm only' : 'Not here', false, () => hooks.buyItem(t.id), t.id, ownedCounts[t.id] ?? 0));
   };
 
   const styleCard = (s: StyleType): HTMLElement =>
-    card(stylePreviewUrl(s.kind, s.id), s.name, stylePrice(s), room?.kind === 'farm' || room?.kind === 'lakeside' ? 'Not here' : s.kind === 'floor' ? 'Floor' : 'Wall', unlocked.includes(styleKey(s.kind, s.id)), () =>
+    kind('style', card(stylePreviewUrl(s.kind, s.id), s.name, stylePrice(s), room?.kind === 'farm' || room?.kind === 'lakeside' ? 'Not here' : s.kind === 'floor' ? 'Floor' : 'Wall', unlocked.includes(styleKey(s.kind, s.id)), () =>
       hooks.buyStyle(s.kind, s.id),
-    );
+    ));
 
-  const seedCard = (c: CropType): HTMLElement => card(materialIconUrl(c.seed), c.seedName, c.seedPrice ?? 0, null, false, () => hooks.buySeeds(c.seed), c.seed, ownedCounts[c.seed] ?? 0);
+  const seedCard = (c: CropType): HTMLElement => kind('seed', card(materialIconUrl(c.seed), c.seedName, c.seedPrice ?? 0, null, false, () => hooks.buySeeds(c.seed), c.seed, ownedCounts[c.seed] ?? 0));
 
-  const blockCard = (b: BlockType): HTMLElement => card(materialIconUrl(b.id), b.name, blockPrice(b.id), `${b.hardness} hit${b.hardness === 1 ? '' : 's'}`, false, () => hooks.buyBlock(b.id), b.id, ownedCounts[b.id] ?? 0);
+  const blockCard = (b: BlockType): HTMLElement => kind('block', card(materialIconUrl(b.id), b.name, blockPrice(b.id), `${b.hardness} hit${b.hardness === 1 ? '' : 's'}`, false, () => hooks.buyBlock(b.id), b.id, ownedCounts[b.id] ?? 0));
 
   const hatCard = (id: string): HTMLElement => {
     const h = HATS.find((x) => x.id === id)!;
-    return card(clothingIconUrl(id), h.name, hatCatalogPrice(id) ?? 0, 'Hat', packsData.unlocked.includes(id), () => hooks.buyHat(id), id);
+    return kind('hat', card(clothingIconUrl(id), h.name, hatCatalogPrice(id) ?? 0, 'Hat', packsData.unlocked.includes(id), () => hooks.buyHat(id), id));
   };
 
   const draw = (): void => {
     markTab(tab);
+    const bannerUrl = shell.el.classList.contains('shop3d') ? catalogBannerUrl(tab) : null;
+    banner.hidden = bannerUrl === null || (tab !== 'packs' && search.value.trim() !== '');
+    if (bannerUrl) {
+      bannerImg.src = bannerUrl;
+      bannerLine.textContent = BANNER_LINES[tab] ?? '';
+      banner.dataset.tab = tab;
+    }
     list.replaceChildren();
     made = [];
     // The purse: what you can spend here (ECON-1: gems everywhere), so a price is easy to judge.
@@ -210,6 +249,7 @@ export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks): Ca
     for (const b of sortBar.children) b.classList.toggle('on', (b as HTMLElement).dataset.sort === sort);
     note.hidden = tab !== 'seeds' && tab !== 'blocks' && tab !== 'packs' && tab !== 'clothes';
     list.classList.toggle('pack-list', tab === 'packs');
+    if (tab === 'find') return drawFind();
     // RUN 5: a search looks through every tab but Packs, so a name is found wherever it is sold.
     if (tab !== 'packs' && search.value.trim() !== '') {
       note.hidden = true;
@@ -219,8 +259,38 @@ export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks): Ca
     if (tab === 'blocks') note.textContent = 'Select a block in the hotbar, tap a free cell to place it, tap a block to punch it. More kinds drop from punching.';
     if (tab === 'packs') note.textContent = `Packs cost ${moneyWords()}, which you only earn by playing. The odds and everything a pack can give are on its card. Duplicates are possible.`;
     if (tab === 'seeds') note.textContent = `Plant seeds in the soil of your farm and punch them when grown. The glowcap spore (${getCropType('glowcap').name}) only drops in the dungeon.`;
-    if (tab === 'clothes') note.textContent = 'Hats for your avatar: wear them in the Avatar panel. Rarer hats cannot be bought: find them while you play.';
+    if (tab === 'clothes') note.textContent = 'Hats for your avatar: wear them in the Avatar panel. Rarer hats cannot be bought: find them while you play. Tops, legs and shoes come from the clothes packs.';
     addCards(tab);
+  };
+
+  /** CS4 FIND IT: the stall that sells each match; it sells nothing itself. */
+  const drawFind = (): void => {
+    banner.hidden = true;
+    sortBar.hidden = true;
+    note.hidden = false;
+    note.textContent = 'Everything else is sold at the stalls on the castle square. Type a name to see which stall has it.';
+    search.placeholder = 'Find a thing by name';
+    const q = search.value.trim();
+    const found = opts.find?.(q) ?? [];
+    for (const f of found) {
+      const row = el('div', 'find-row');
+      row.dataset.kind = f.kind;
+      const icon = el('img', 'find-icon');
+      icon.src = f.kind === 'styles' ? stylePreviewUrl(...(f.id.split(':') as [StyleKind, string])) : (anyItemIconUrl(f.id) ?? '');
+      icon.alt = '';
+      icon.draggable = false;
+      const text = el('div', 'find-text');
+      text.append(el('span', 'find-name', f.name), el('span', 'find-where', `At ${f.sign} (${f.seller})`));
+      row.append(icon, text);
+      if (opts.goSquare) {
+        const go = el('button', 'btn small find-go', 'Go to the square');
+        go.type = 'button';
+        go.addEventListener('click', () => opts.goSquare?.(f));
+        row.appendChild(go);
+      }
+      list.appendChild(row);
+    }
+    if (q !== '' && found.length === 0) list.appendChild(el('p', 'find-none', `No stall sells "${q}". Rarer things drop while you play.`));
   };
 
   /** The cards of one tab, appended to the list. */
@@ -238,6 +308,11 @@ export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks): Ca
 
   /** Applies the chosen sort to the cards just made (Shelf keeps the data order). */
   const applySort = (): void => {
+    if (tab === 'find') {
+      empty.hidden = true;
+      count.textContent = '';
+      return;
+    }
     const q = tab === 'packs' ? '' : search.value.trim().toLowerCase();
     let shown = 0;
     for (const m of made) {

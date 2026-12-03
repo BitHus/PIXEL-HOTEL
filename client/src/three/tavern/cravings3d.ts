@@ -2,7 +2,7 @@
 // three rows on a phone, three columns on PC; no countdown) and a star on craved menu rows and order chips. Display only: the weeks come
 // from GameAPI.getCravings, the craved ids of now from TavernView.craved, the pay from GuestOrder.craved (shared/src/cravings.ts).
 import { guideEvent } from '../game/guideEvents3d.ts';
-import { foundPairings, isCraved, marketNote, PAIRINGS, type GameAPI, type WeekCravings } from '@pixel-hotel/shared';
+import { festivalLine, foundPairings, isCraved, marketNote, PAIRINGS, type CalendarWeek, type GameAPI, type WeekCravings, type WeeklyRoundUp } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { cravingHow, cravingLine, pairingsLine, weekLabel } from './commissionText.ts';
 import type { TavernStore } from './tavernStore.ts';
@@ -26,6 +26,31 @@ export function setupCravings3d(h: { api: GameAPI; store: TavernStore }) {
     week = board.weeks[0]?.week ?? -1;
   };
   void load();
+
+  // D-TR7 + EE6: the calendar wall (festivals per week) and last week's round-up line, read once per week.
+  let cal: { weeks: CalendarWeek[]; roundUp: WeeklyRoundUp } | null = null;
+  let calWeek = -2;
+  const refreshCalendar = (card: HTMLElement): void => {
+    const paint = (): void => {
+      if (!cal) return;
+      const up = card.querySelector<HTMLElement>('.craving-roundup');
+      if (up) up.textContent = cal.roundUp.line;
+      for (const w of cal.weeks) {
+        const c = card.querySelector<HTMLElement>(`.craving-week[data-week="${w.week}"]`);
+        if (!c || c.querySelector('.craving-fest')) continue;
+        for (const f of w.festivals) c.append(el('div', 'catalog-sub craving-fest', festivalLine(f)));
+      }
+    };
+    if (calWeek === week) return paint();
+    calWeek = week;
+    void h.api
+      .getTavernCalendar()
+      .then((r) => {
+        cal = r;
+        paint();
+      })
+      .catch(() => undefined);
+  };
 
   // GP3-10: the found pairings line, read from Player.seen (one read at a time; never names an unfound pair).
   let pairsBusy = false;
@@ -62,15 +87,17 @@ export function setupCravings3d(h: { api: GameAPI; store: TavernStore }) {
       const cols = el('div', 'renown-cards craving-weeks');
       board.weeks.forEach((w, i) => {
         const c = el('div', `renown-card craving-week${i === 0 && board!.open ? ' now' : ''}`);
+        c.dataset.week = String(w.week);
         c.append(el('div', 'catalog-name', weekLabel(i)), el('div', 'renown-unlock', cravingLine(w)));
         cols.append(c);
       });
       const note = marketNote(week); // I5: one calm weekly line, no price, no timer
-      card.replaceChildren(el('div', 'catalog-name', 'Cravings'), el('div', 'catalog-sub', cravingHow(board.open, board.fromRank)), cols,
+      card.replaceChildren(el('div', 'catalog-name', 'Cravings'), el('div', 'catalog-sub craving-roundup'), el('div', 'catalog-sub', cravingHow(board.open, board.fromRank)), cols,
         ...(note ? [el('div', 'catalog-sub craving-market', `At the market this week: ${note.good} is up front at ${note.stall}.`)] : []),
         el('div', 'catalog-sub craving-pairs'));
     }
     refreshPairs(card);
+    refreshCalendar(card);
     guideEvent('craving_seen');
     const craved = h.store.view.craved ?? [];
     for (const row of panel.querySelectorAll<HTMLElement>('.menu-row[data-item]')) {

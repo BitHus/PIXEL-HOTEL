@@ -7,6 +7,7 @@ import type { Bonuses } from './stats.ts';
 import { seedGrowMs, seedRank } from './seeds.ts';
 import { isSpecialPair, spliceResult } from './spliceRule.ts';
 import { seedCategory, type SeedCategory } from './seedCategory.ts';
+import { clueRung } from './spliceClue.ts';
 import type { Plant } from './room.ts';
 import type { Rank } from './types.ts';
 import { SPLICE_RECIPES, pairKey, type SpliceRecipe } from './spliceData.ts';
@@ -72,6 +73,8 @@ export interface SplicePreview {
   growMs?: number;
   /** GP3-4 clue ladder, 'new' only: the result's category, shown once one of the two seeds is already in a found pair (and the pair is no special recipe). */
   clue?: SeedCategory;
+  /** GP3-4 rung 2, 'new' only: the result seed, to be drawn ONLY as a dark silhouette (never its name). */
+  silhouette?: SeedId;
 }
 
 /** What tapping this plant with this seed would do, without changing anything. `found` = Player.splicesFound (pair keys). */
@@ -84,7 +87,8 @@ export function splicePreview(plant: Plant | null, seed: SeedId, found: readonly
   if (!result) return { status: 'nothing', uses };
   const growMs = spliceGrowMs(plant.seed, seed);
   if (found.includes(pairKey(plant.seed, seed))) return { status: 'known', uses, result, rank: seedRank(result), growMs };
-  const tried = found.some((k) => k.split('+').some((x) => x === plant.seed || x === seed));
-  const clue = tried && !isSpecialPair(plant.seed, seed) ? seedCategory(result) : undefined;
-  return { status: 'new', uses, rank: seedRank(result), growMs, ...(clue ? { clue } : {}) };
+  // GP3-4 ladder (spliceClue.ts): rung 1 = the category, rung 2 = also the silhouette; never for a special (hand-authored) pair.
+  const rung = isSpecialPair(plant.seed, seed) ? 0 : clueRung(plant.seed, seed, found);
+  const clue = rung >= 1 ? seedCategory(result) : undefined;
+  return { status: 'new', uses, rank: seedRank(result), growMs, ...(clue ? { clue } : {}), ...(rung >= 2 ? { silhouette: result } : {}) };
 }

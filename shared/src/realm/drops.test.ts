@@ -9,7 +9,7 @@ import { always, realmKit } from './testKit.ts';
 describe('realm drops (S2)', () => {
   it('a break drop flies into the bag of a body near it after the pickup delay (one pickup entry)', () => {
     const { s, g, ground, body } = realmKit();
-    const r = hitRealmBlock(s, g, ground, 1000, 0, always(0), body);
+    const r = hitRealmBlock(s, g, ground, 1000, 0, always(0), body, { quick: true }); // grass: 1 hit with Quick break
     if (!r.ok) throw new Error(r.problem);
     expect(dropLying(r.state, 'dirt_seed')).toBe(true);
     let st = r.state;

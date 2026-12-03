@@ -22,9 +22,20 @@ export const UPDATE_LETTERS: readonly UpdateLetter[] = (data as { letters: Updat
 export const LETTER_WRITER = 'Mabel, keeper of the Barrel Post';
 export const LETTER_BIRD = 'Quill';
 
-/** The letter to show: the newest one when its id differs from the last-read id, else null. */
-export function letterToShow(letters: readonly UpdateLetter[], lastReadId: string | null | undefined): UpdateLetter | null {
-  const newest = letters[0];
+/** The letters that are due on `today` ('YYYY-MM-DD', the reader's calendar day, passed in): a letter never arrives before its date
+ *  (TESTER 3 DEC 6: a letter written ahead for 4 Dec showed on 3 Dec). No `today` = all letters. Order kept (newest first). */
+export function lettersDue(letters: readonly UpdateLetter[], today?: string): readonly UpdateLetter[] {
+  return today ? letters.filter((l) => l.id <= today) : letters;
+}
+
+/** A 'YYYY-MM-DD' day from a year, month (1-12) and day. */
+export function letterDay(y: number, m: number, d: number): string {
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+}
+
+/** The letter to show: the newest one (due on `today` when given) when its id differs from the last-read id, else null. */
+export function letterToShow(letters: readonly UpdateLetter[], lastReadId: string | null | undefined, today?: string): UpdateLetter | null {
+  const newest = lettersDue(letters, today)[0];
   if (!newest) return null;
   return newest.id === lastReadId ? null : newest;
 }

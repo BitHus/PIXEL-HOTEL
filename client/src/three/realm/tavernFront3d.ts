@@ -114,6 +114,8 @@ export interface TavernFront {
   group: THREE.Group;
   /** Every frame: the roof fades away while the avatar stands near the building (it would hide the avatar), and back when it leaves. */
   update(feet: { x: number; z: number }, dtS: number): void;
+  /** LW7: the lit door and windows' brightness 0..1 (1 = the full glow, the look without the sky clock). */
+  setGlow(k: number): void;
   dispose(): void;
 }
 
@@ -236,6 +238,9 @@ export function createTavernFront(g: RealmGrid, plan: FrontPlan, name: string, c
       const goal = roofOpacity(plan.plot, feet, plan.side);
       roofNow = easeRoof(roofNow, goal, dtS);
       if (rMesh) applyRoofFade(rMesh, roofMat, roofNow);
+    },
+    setGlow(k): void {
+      if (gMesh) (gMesh.material as THREE.MeshBasicMaterial).color.setScalar(Math.max(0, Math.min(1, k)));
     },
     dispose(): void {
       group.traverse((o) => (o as THREE.Mesh).geometry?.dispose());

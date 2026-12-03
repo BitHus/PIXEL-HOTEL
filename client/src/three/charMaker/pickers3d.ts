@@ -1,10 +1,11 @@
 // 3D character maker: the look pickers, shared by the new-game screen and the Avatar panel. A row of word tabs (Body,
-// Hair, Top, Legs, Shoes, plus Hat and Cloak when one is owned); each tab shows big picture tiles of its pieces (the 3D
+// Top, Legs, Shoes, plus Hat (no Hair tab since NO HAIR, owner 3 Dec late) and Cloak when one is owned); each tab shows big picture tiles of its pieces (the 3D
 // avatar wearing it, thumbs3d.ts) and one row of colour swatches. Every tap calls onChange at once.
 import { PALETTE, RANK_COLORS, SLOT_FIELD, type AvatarLook } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { optionsFor, tabsFor, withPiece, type TabDef } from './lookOptions.ts';
 import { thumbOf, type Crop } from './thumbs3d.ts';
+import { pieceView, thumbLook } from './thumbCrops.ts';
 
 export interface Pickers3d {
   readonly tabs: HTMLElement;
@@ -12,7 +13,7 @@ export interface Pickers3d {
   setLook(look: AvatarLook, unlocked?: readonly string[]): void;
 }
 
-const CROP: Record<TabDef['id'], Crop> = { body: 'head', hair: 'head', top: 'body', bottoms: 'legs', shoes: 'legs', hat: 'head', outer: 'body' };
+const CROP: Record<TabDef['id'], Crop> = { body: 'head', top: 'body', bottoms: 'legs', shoes: 'legs', hat: 'head', outer: 'body' };
 
 export function createPickers3d(onChange: (look: AvatarLook) => void): Pickers3d {
   const tabs = el('div', 'cm3d-tabs');
@@ -80,7 +81,7 @@ export function createPickers3d(onChange: (look: AvatarLook) => void): Pickers3d
       if (t.optional) grid.appendChild(tile('None', now === '', null, () => set(withPiece(l, slot, ''))));
       for (const o of optionsFor(slot, unlocked)) {
         const rankColor = o.rank === 'common' ? '' : (PALETTE[RANK_COLORS[o.rank]] ?? '');
-        grid.appendChild(tile(o.name, now === o.id, thumbOf(withPiece(l, slot, o.id), CROP[t.id]), () => set(withPiece(l, slot, o.id)), rankColor));
+        grid.appendChild(tile(o.name, now === o.id, thumbOf(thumbLook(withPiece(l, slot, o.id), slot), slot === 'top' || slot === 'outer' ? pieceView(slot, o.id).crop : CROP[t.id]), () => set(withPiece(l, slot, o.id)), rankColor));
       }
       body.appendChild(grid);
     }

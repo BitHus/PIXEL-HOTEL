@@ -8,9 +8,12 @@
 // rolls (toward the steering finger, else the rule's choice) with a squash; 'dodged!' floats when the roll's safe window saved you. The exit choice, Resume and the result (death) use the 2D run screens. No rule here.
 import * as THREE from 'three';
 import {
-  CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_KEY_COST, DUNGEON_LIGHT_PX, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, bonusesOf, lunchBoxMaxOf, steerCellChange,
-  dungeonNavGrid, type DungeonInput, type DungeonRun, type FoodId, type GameAPI, type RunResult, type RunUpdate,
+  ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_KEY_COST, DUNGEON_LIGHT_PX, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, bonusesOf, lunchBoxMaxOf, steerCellChange,
+  dungeonNavGrid, useTarget, type DungeonInput, type DungeonRun, type FoodId, type GameAPI, type RunResult, type RunUpdate,
 } from '@pixel-hotel/shared';
+import { prefersReducedMotion } from '../core/drawer3d.ts';
+import { ActionAim, actionLabel } from './actionAim.ts';
+import { ActionRing3d } from './actionRing3d.ts';
 import { FogMemory } from '../../dungeon/fog.ts';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
@@ -20,6 +23,7 @@ import type { Toast } from '../../ui/toast.ts';
 import { createCameraRig } from '../core/cameraRig.ts';
 import type { Screen } from '../core/input.ts';
 import { NO_STICK, STICK_STEER_REACH, stickScreenPoint, type StickVec } from '../core/moveMode.ts';
+import { runTapRoute } from '../core/thumbs.ts';
 import { createRunSteer } from '../core/runSteer.ts';
 import type { Stage } from '../core/stage.ts';
 import { hex } from '../kit.ts';
@@ -69,6 +73,10 @@ export interface Crypt3dHooks {
   stick?(): StickVec;
   /** Q8: the stick and keys may steer now (no panel or menu open). */
   steerOk?(): boolean;
+  /** TWO THUMBS (?controls=thumbs): the scheme is on for this press (a finger): floor = ping, far enemy = red ping, never a walk. */
+  thumbs?(): boolean;
+  /** TWO THUMBS: the cell ping (core/tapPing3d.ts); far = red with a shake. */
+  ping?(at: Screen, far: boolean): void;
   /** The result screen's button text ("Back to the tavern"). */
   backTo(): string;
   sfx?(name: CryptSfx): void;
@@ -116,8 +124,21 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   });
   hud.empty((text) => toast(text));
   // Q9 + Q10: the Attack (hold repeats) and Dodge buttons, F / Space on a PC.
+  // TWO THUMBS ACTION (crypt/actionAim.ts): the facing cone + 600 ms keep picks the enemy, else 'Use' on a chest / the stairs within
+  // ACTION_USE_REACH; a ring marks the enemy ACTION would hit within ACTION_RING_PX. Only for a finger with the thumbs scheme (h.thumbs).
+  const aim = new ActionAim();
+  const ring = new ActionRing3d(scene);
+  const actionDown = (): void => {
+    const r = run;
+    if (r && h.thumbs?.()) {
+      const e = aim.pick(r, r.timeMs + r.carryMs);
+      if (e) return input({ t: 'attack', id: e.id, hold: true });
+      if (useTarget(r)) return input({ t: 'use' });
+    }
+    input({ t: 'attack', hold: true });
+  };
   const fight = createFightButtons3d(h.ui, 'crypt', {
-    attack: () => input({ t: 'attack', hold: true }),
+    attack: actionDown,
     release: () => input({ t: 'attack_release' }),
     dodge: () => input({ t: 'dodge', ...dodgeAim() }),
     live: () => active && !halted && run?.status === 'active',
@@ -183,6 +204,15 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   };
   const avatarAt = (y: number) => () => screenOf(new THREE.Vector3(disp.x / U, y, disp.y / U));
 
+  /** TWO THUMBS: an enemy within ATTACK_AUTO_REACH is hit AT THE PRESS (the rule steps in); farther = a red ping, never a walk. */
+  function thumbEnemy(r: DungeonRun, enemy: { id: number; x: number; y: number }, at: Screen): true {
+    press = null;
+    const route = runTapRoute('enemy', Math.hypot(enemy.x - r.player.x, enemy.y - r.player.y) <= ATTACK_AUTO_REACH, stickAim !== null);
+    if (route === 'act') input({ t: 'click_enemy', id: enemy.id });
+    else h.ping?.(at, true);
+    return true;
+  }
+
   function input(i: DungeonInput): void {
     if (!run || halted) return;
     void api.dungeonInput(i).then((u) => u && handle(u));
@@ -197,6 +227,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     mobTrails.clear();
     sample(r);
     disp = { x: r.player.x, y: r.player.y };
+    aim.reset(disp);
+    ring.show(null, 0, true);
     me.c.pos = { ...disp };
     me.c.stop();
     rig.setBounds(r.map.cols, r.map.rows);
@@ -281,6 +313,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           mobs.hit(e.enemyId, { x: disp.x / U, z: disp.y / U });
           playSwing(me.c, 'swing');
           hitStopUntil = clockS + HIT_STOP_S;
+          aim.hit(e.enemyId, r.timeMs);
           hud.float(String(e.damage), 'dmg', enemyPoint(e.enemyId));
           h.sfx?.('punch');
           const en = r.enemies.find((x) => x.id === e.enemyId);
@@ -305,6 +338,10 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           break;
         case 'no_target':
           if (clockS - noTargetAt > 1.5) toast('No enemy in reach.');
+          noTargetAt = clockS;
+          break;
+        case 'no_use':
+          if (clockS - noTargetAt > 1.5) toast('Nothing to use here.');
           noTargetAt = clockS;
           break;
         case 'kill': {
@@ -409,6 +446,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     run = null;
     hud.show(false);
     fight.show(false);
+    fight.meaning(null);
+    ring.show(null, 0, true);
     steerer.reset();
     rollAt = -1;
     me.c.root.scale.set(1, 1, 1);
@@ -479,14 +518,28 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       const r = run;
       if (!r || halted || r.status !== 'active') return true;
       steerKey = null;
+      const thumbs = h.thumbs?.() ?? false;
       const enemy = mobs.enemyAt(r, screenOf, at, ENEMY_TAP_PX);
       if (enemy) {
+        if (thumbs) return thumbEnemy(r, enemy, at);
         press = { kind: 'enemy', id: enemy.id, at };
         return true;
       }
       const chest = chestUnder(r, at);
       if (chest !== null) {
+        // TWO THUMBS: a chest walks there and opens (walk-and-use) only while the stick is idle; a stick push cancels it (stick()).
+        if (thumbs && stickAim !== null) {
+          press = null;
+          h.ping?.(at, true);
+          return true;
+        }
         press = { kind: 'chest', id: chest, at };
+        return true;
+      }
+      // TWO THUMBS: empty floor never walks on a finger: a small ping only.
+      if (thumbs) {
+        press = null;
+        h.ping?.(at, false);
         return true;
       }
       press = { kind: 'walk', id: null, at };
@@ -584,6 +637,14 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       map.refresh(r, fog.seen, { x: ax, z: az }, g);
       map.update(dt, t, fog.seen, { x: ax, z: az });
       mobs.update(dt, t, r, fog.lit, { x: ax, z: az }, { pos: (id) => mobTrails.at(id, rt), frozen: t < hitStopUntil });
+      // TWO THUMBS: the facing (stick, else the drawn movement), the ACTION word and the target ring.
+      const sp = stickAim ? floorPx(stickAim) : null;
+      aim.track(disp, steerer.dir ?? (sp ? { x: sp.x - disp.x, y: sp.y - disp.y } : null));
+      const thumbsOn = (h.thumbs?.() ?? false) && r.status === 'active';
+      fight.meaning(thumbsOn ? actionLabel(r, false) : null);
+      const tgt = thumbsOn ? aim.ringTarget(r, r.timeMs + r.carryMs) : null;
+      const tp = tgt ? (mobTrails.at(tgt.id, rt) ?? tgt) : null;
+      ring.show(tp ? { x: tp.x / U, z: tp.y / U } : null, t, prefersReducedMotion());
       const exitAt = r.map.exit.c >= 0 && fog.seen.has(r.map.exit.r * r.map.cols + r.map.exit.c);
       hud.arrow(exitAt, rig.toScreen(new THREE.Vector3(ax, 0.8, az)), rig.toScreen(new THREE.Vector3(r.map.exit.c + 0.5, 0.3, r.map.exit.r + 0.5)), t);
       torch.position.set(ax + 0.3, 2.7, az + 0.2);

@@ -23,6 +23,8 @@ export interface SpliceDialogText {
   growText: string;
   /** GP3-4: "a drink" style clue for a new mix, or null. */
   clueText: string | null;
+  /** GP3-4 rung 2: the result seed to draw as a dark silhouette only (never named), or null. */
+  silhouetteId: string | null;
 }
 
 const CLUE_NAMES: Record<string, string> = { block: 'a block', crop: 'a crop', drink: 'a drink', ore: 'an ore', furniture: 'a piece of furniture', clothing: 'a piece of clothing', style: 'a style', material: 'a material' };
@@ -40,5 +42,6 @@ export function spliceDialogText(p: SplicePreview): SpliceDialogText {
     rank: p.rank ?? null,
     growText: p.growMs !== undefined ? spliceGrowText(p.growMs) : '',
     clueText: p.status === 'new' && p.clue ? `This grows ${CLUE_NAMES[p.clue] ?? p.clue}.` : null,
+    silhouetteId: p.status === 'new' && p.silhouette ? p.silhouette : null,
   };
 }

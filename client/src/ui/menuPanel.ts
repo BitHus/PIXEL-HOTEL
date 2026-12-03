@@ -97,7 +97,7 @@ export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPane
     minus.disabled = r.price <= 1;
     plus.disabled = r.price >= priceCeiling(r.baseValue);
     const num = el('span', 'menu-price-num');
-    num.append(pixelIcon('gem'), el('b', '', String(r.price)));
+    num.append(pixelIcon('gem-small'), el('b', '', String(r.price)));
     num.title = `${r.price} ${moneyWords()}`;
     price.append(minus, num, plus);
     // DECLUTTER: a row is icon, name (+ the stock as a number), price stepper, switch. The explanation, mood face, stock gauge and

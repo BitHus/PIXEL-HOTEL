@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { BUILD_CELL } from './config.ts';
-import { SWEEP_LINE } from './config/sweep.ts';
+import { BLOCK_HIT_COOLDOWN_MS, BUILD_CELL } from './config.ts';
+import { HOE_ENABLED, SWEEP_ENABLED, SWEEP_LINE } from './config/sweep.ts';
+import { getPiece, type AxeType, type PickaxeType } from './gear.ts';
 import { forgePiece, nextPiece } from './forge.ts';
 import { getBlockType } from './blockTypes.ts';
 import { placeBlock, type BlockContext } from './blocks.ts';
@@ -9,7 +10,7 @@ import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { blockInCell, type Room } from './room.ts';
-import { sweepLength, sweepLine2, sweepLine3, sweepTierOf, swingDir2, toolHardness } from './sweep.ts';
+import { axeEffect, pickaxeEffect, sweepLength, sweepLine2, sweepLine3, sweepTierOf, swingDir2, toolHardness } from './sweep.ts';
 import { roomSweepPreview, sweepHitBlock } from './sweepHit.ts';
 import type { Rng } from './types.ts';
 
@@ -31,12 +32,26 @@ describe('tool sweep tiers (GP3-5)', () => {
     expect(s.player.gear.filter((g) => g.endsWith('pickaxe'))).toEqual(['iron_pickaxe']);
   });
 
-  it('copper and up need fewer hits (ceil 75%), a 1-hit block stays 1; the line is 1 / 1 / 2 / 3, no square', () => {
-    expect([1, 2, 3, 4, 5, 8].map((h) => toolHardness(h, 'hand'))).toEqual([1, 2, 3, 4, 5, 8]);
-    expect([1, 2, 3, 4, 5, 8].map((h) => toolHardness(h, 'copper'))).toEqual([1, 2, 3, 3, 4, 6]);
-    expect([sweepLength('hand'), sweepLength('copper'), sweepLength('iron'), sweepLength('steel')]).toEqual([1, 1, 2, 3]);
-    expect(sweepLength('steel', false)).toBe(1);
-    expect(Math.max(...Object.values(SWEEP_LINE))).toBe(3);
+  it('owner 3 Dec: every tier hits ONE block; better pickaxes need fewer hits (copper 75%, iron 60%, steel 50%, ceil), a 1-hit block stays 1', () => {
+    const hs = [1, 2, 3, 4, 5, 8];
+    expect(hs.map((h) => toolHardness(h, 'hand'))).toEqual([1, 2, 3, 4, 5, 8]);
+    expect(hs.map((h) => toolHardness(h, 'copper'))).toEqual([1, 2, 3, 3, 4, 6]);
+    expect(hs.map((h) => toolHardness(h, 'iron'))).toEqual([1, 2, 2, 3, 3, 5]);
+    expect(hs.map((h) => toolHardness(h, 'steel'))).toEqual([1, 1, 2, 2, 3, 4]);
+    // each tier is never slower than the one before, on every hardness
+    const order = ['hand', 'copper', 'iron', 'steel'] as const;
+    for (const h of hs) for (let i = 1; i < order.length; i++) expect(toolHardness(h, order[i]!)).toBeLessThanOrEqual(toolHardness(h, order[i - 1]!));
+    expect(order.map((t) => sweepLength(t))).toEqual([1, 1, 1, 1]);
+    expect(SWEEP_ENABLED).toBe(false);
+    expect(HOE_ENABLED).toBe(false);
+    expect(Math.max(...Object.values(SWEEP_LINE))).toBe(1);
+  });
+
+  it('workshop texts name the speed, never a line or a row', () => {
+    expect(pickaxeEffect(getPiece('steel_pickaxe') as PickaxeType)).toBe('Stone and metal blocks break in 50% fewer hits. Each swing counts 2 in the mine. Mines mithril.');
+    expect(pickaxeEffect(getPiece('iron_pickaxe') as PickaxeType)).toContain('40% fewer hits');
+    expect(axeEffect(getPiece('iron_axe') as AxeType)).toBe('Trees fall in 3 swings (5 by hand). Wood blocks break in 40% fewer hits.');
+    for (const id of ['copper_pickaxe', 'iron_pickaxe', 'steel_pickaxe'] as const) expect(pickaxeEffect(getPiece(id) as PickaxeType)).not.toMatch(/line|row|behind/);
   });
 
   it('the line runs away from the avatar on the dominant axis; the same cell has no direction', () => {
@@ -63,47 +78,35 @@ describe('room sweeps (sweepHitBlock)', () => {
   const from = { x: 2.5 * BUILD_CELL, y: 3.5 * BUILD_CELL }; // the avatar in cell (2, 3)
   const row = (): GameState => put(put(put(rich(), 3, 3), 4, 3), 5, 3);
 
-  it('steel breaks the line of 3 dirt in one swing: each block its own drops and block_break entry', () => {
+  it('owner 3 Dec: every tier (also steel with Sweep on) breaks ONLY the hit block: one block_break, one set of drops', () => {
     const s = row();
-    const res = sweepHitBlock(s, hotelId(s), 3, 3, 1000, 0, zero, from, { tier: 'steel', sweep: true });
-    if (!res.ok || res.kind !== 'broken') throw new Error('not broken');
-    expect(res.swept).toEqual([{ c: 4, r: 3 }, { c: 5, r: 3 }]);
-    for (const c of [3, 4, 5]) expect(blockInCell(room(res.state), c, 3)).toBeNull();
-    const breaks = res.state.ledger.filter((e) => e.reason === 'block_break');
-    expect(breaks).toHaveLength(3);
-    // drops per block, no multiplier: rng 0 = block + seed per dirt
-    expect(res.state.player.materials.dirt).toBe(s.player.materials.dirt! + 3);
-    expect(res.state.player.materials.dirt_seed).toBe(s.player.materials.dirt_seed! + 3);
-  });
-
-  it('iron = 2, hand and copper = 1, Sweep off = 1', () => {
-    const s = row();
-    const iron = sweepHitBlock(s, hotelId(s), 3, 3, 1000, 0, zero, from, { tier: 'iron', sweep: true });
-    expect(iron.ok && iron.swept).toEqual([{ c: 4, r: 3 }]);
-    for (const tier of ['hand', 'copper'] as const) {
-      const one = sweepHitBlock(s, hotelId(s), 3, 3, 1000, 0, zero, from, { tier, sweep: true });
-      expect(one.ok && one.swept).toBeFalsy();
+    for (const tier of ['hand', 'copper', 'iron', 'steel'] as const) {
+      // dirt is 2 hits by hand (WG10 follow-up): a first hit may only crack it
+      const first = sweepHitBlock(s, hotelId(s), 3, 3, 1000, 0, zero, from, { tier, sweep: true });
+      const res = first.ok && first.kind === 'cracked' ? sweepHitBlock(first.state, hotelId(s), 3, 3, 1000 + BLOCK_HIT_COOLDOWN_MS, 1000, zero, from, { tier, sweep: true }) : first;
+      if (!res.ok || res.kind !== 'broken') throw new Error(`not broken: ${tier}`);
+      expect(res.swept, tier).toBeFalsy();
+      expect(blockInCell(room(res.state), 3, 3)).toBeNull();
+      for (const c of [4, 5]) expect(blockInCell(room(res.state), c, 3), `${tier} ${c}`).not.toBeNull();
+      expect(res.state.ledger.filter((e) => e.reason === 'block_break').length - s.ledger.filter((e) => e.reason === 'block_break').length).toBe(1);
+      // drops per block, no multiplier: rng 0 = block + seed for the one dirt
+      expect(res.state.player.materials.dirt).toBe(s.player.materials.dirt! + 1);
+      expect(res.state.player.materials.dirt_seed).toBe(s.player.materials.dirt_seed! + 1);
     }
-    const off = sweepHitBlock(s, hotelId(s), 3, 3, 1000, 0, zero, from, { tier: 'steel', sweep: false });
-    expect(off.ok && off.swept).toBeFalsy();
   });
 
-  it('a gap or a plant stops the line (plants are never swept); a refused first hit sweeps nothing', () => {
-    let s = put(put(rich(), 3, 3), 5, 3); // gap at 4
-    let res = sweepHitBlock(s, hotelId(s), 3, 3, 1000, 0, zero, from, { tier: 'steel', sweep: true });
-    expect(res.ok && res.swept).toBeFalsy();
-    expect(blockInCell(room(res.ok ? res.state : s), 5, 3)).not.toBeNull();
-    s = row();
+  it('a plant beside the hit block is untouched; a refused hit changes nothing', () => {
+    const s = row();
     const planted = plantSeed(s, hotelId(s), 4, 3, 'dirt_seed', 20, free);
     if (!planted.ok) throw new Error(planted.problem);
-    res = sweepHitBlock(planted.state, hotelId(s), 3, 3, 1000, 0, zero, from, { tier: 'steel', sweep: true });
+    const res = sweepHitBlock(planted.state, hotelId(s), 3, 3, 1000, 0, zero, from, { tier: 'steel', sweep: true });
     expect(res.ok && res.swept).toBeFalsy();
     expect(blockInCell(room(res.ok ? res.state : s), 4, 3)).not.toBeNull();
     expect(sweepHitBlock(s, hotelId(s), 3, 3, 1000, 990, zero, from, { tier: 'steel', sweep: true })).toEqual({ ok: false, problem: 'cooldown' });
   });
 
-  it('a hard block takes one hit per swing in the line (cracks), copper needs fewer swings than the hand', () => {
-    const swingsToBreak = (tier: 'hand' | 'copper'): number => {
+  it('a hard block cracks per swing; each tier needs fewer swings than the one before (stone)', () => {
+    const swingsToBreak = (tier: 'hand' | 'copper' | 'iron' | 'steel'): number => {
       let s = applyChange(createNewPlayer(undefined, 0), { reason: 'debug', materials: { stone: 2 } }, 0)!;
       const p = placeBlock(s, hotelId(s), 3, 3, 'stone', 10, free);
       if (!p.ok) throw new Error(p.problem);
@@ -119,17 +122,15 @@ describe('room sweeps (sweepHitBlock)', () => {
     expect(swingsToBreak('hand')).toBe(getBlockType('stone').hardness);
     expect(swingsToBreak('copper')).toBe(toolHardness(getBlockType('stone').hardness, 'copper'));
     expect(swingsToBreak('copper')).toBeLessThan(swingsToBreak('hand'));
+    expect(swingsToBreak('iron')).toBe(toolHardness(getBlockType('stone').hardness, 'iron'));
+    expect(swingsToBreak('steel')).toBe(toolHardness(getBlockType('stone').hardness, 'steel'));
+    expect(swingsToBreak('steel')).toBeLessThanOrEqual(swingsToBreak('iron'));
+    expect(swingsToBreak('iron')).toBeLessThanOrEqual(swingsToBreak('copper'));
   });
 
-  it('the ghost preview names the cells a swing would sweep (reach and gaps stop it; a plant on the hit cell = none)', () => {
+  it('the ghost preview shows no extra outlines for any tier (one block per swing)', () => {
     const s = row();
-    expect(roomSweepPreview(room(s), 3, 3, from, 'steel', true, 99)).toEqual([{ c: 4, r: 3 }, { c: 5, r: 3 }]);
-    expect(roomSweepPreview(room(s), 3, 3, from, 'iron', true, 99)).toEqual([{ c: 4, r: 3 }]);
-    expect(roomSweepPreview(room(s), 3, 3, from, 'steel', false, 99)).toEqual([]);
-    expect(roomSweepPreview(room(s), 3, 3, from, 'steel', true, 2.2)).toEqual([{ c: 4, r: 3 }]);
-    const res = sweepHitBlock(s, hotelId(s), 3, 3, 1000, 0, zero, from, { tier: 'steel', sweep: true });
-    if (!res.ok) throw new Error(res.problem);
-    expect(res.swept).toEqual(roomSweepPreview(room(s), 3, 3, from, 'steel', true, 99));
+    for (const tier of ['hand', 'copper', 'iron', 'steel'] as const) for (const on of [true, false]) expect(roomSweepPreview(room(s), 3, 3, from, tier, on, 99)).toEqual([]);
   });
 });
 

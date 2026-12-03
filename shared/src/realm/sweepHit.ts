@@ -6,6 +6,7 @@
 import type { GameState } from '../gameState.ts';
 import type { SweepTier } from '../config/sweep.ts';
 import { sweepLength, sweepLine3 } from '../sweep.ts';
+import { lineTierOf } from '../toolClass.ts';
 import type { Rng } from '../types.ts';
 import { breakable, type RealmCell, type RealmGrid } from './grid.ts';
 import { protectedPlot } from './plots.ts';
@@ -47,8 +48,7 @@ export function realmSweepPreview(realm: RealmState, g: RealmGrid, hit: RealmCel
 export function sweepHitRealm(state: GameState, g: RealmGrid, cell: RealmCell, at: number, lastHitAt: number, rng: Rng, body: RealmBody | null, opts: RealmSweepOpts = {}): RealmSweepResult {
   const first = hitRealmBlock(state, g, cell, at, lastHitAt, rng, body, opts);
   if (!first.ok || !body) return first;
-  const tier = opts.tier ?? 'hand';
-  const line = sweepLine3(feetCell(body), cell, sweepLength(tier, opts.sweep !== false));
+  const line = sweepLine3(feetCell(body), cell, sweepLength(lineTierOf(opts.tier), opts.sweep !== false));
   let st = first.state;
   const swept: RealmCell[] = [];
   for (const c of line) {

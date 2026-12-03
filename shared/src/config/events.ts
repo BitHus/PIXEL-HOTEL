@@ -18,3 +18,18 @@ export const MIDWINTER_LANTERN_REACH = 2;
 export const MIDWINTER_BOUGH_GOAL = 1;
 /** Boughs a felled realm tree gives while the event runs. */
 export const MIDWINTER_BOUGHS_PER_TREE = 1;
+
+// EV3 EVENT TICKETS (owner 3 Dec: a plain bag item, no wallet field, NO visible earn cap; the limit is the event stall's small stock + prices,
+// shared/data/midwinter.json shop). Earned by serving while Midwinter Lights runs (events/midwinterTickets.ts). PROPOSALS.
+/** Hidden kill switch: false = no tickets are earned and the event stall is shut (tickets already in a bag stay there). */
+export const MIDWINTER_TICKETS_ENABLED = true;
+/** Tickets for every order handed to a guest while the event runs. */
+export const MIDWINTER_TICKETS_PER_SERVE = 1;
+/** Extra tickets when that order is something WARM (riddle tag 'warm', the event's theme). */
+export const MIDWINTER_TICKETS_WARM_BONUS = 1;
+/** A serving STREAK: serves at most this far apart (ms) keep it going. */
+export const MIDWINTER_STREAK_GAP_MS = 90_000;
+/** Every this many serves in one streak pays the streak bonus. */
+export const MIDWINTER_STREAK_EVERY = 5;
+/** Tickets of the streak bonus. */
+export const MIDWINTER_STREAK_BONUS = 2;

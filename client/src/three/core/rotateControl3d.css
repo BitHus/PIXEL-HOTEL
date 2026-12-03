@@ -1,10 +1,12 @@
 /* THE COMPASS (core/rotateControl3d.ts, owner 2 Dec: no turn buttons, people twist / right-drag / Z C): ONE small Lantern Dark disc at the
    right edge right under the top bar. The drawn disc is 36 px; the touch box stays 44 px. It never meets the corner stack (that starts
    far lower on every screen). The right edge follows the safe area like the top bar. */
+/* HUD CENTRE R1 (owner 3 Dec): the corner stack (3 discs of --hud-corner, 6 px gaps) now hangs at the top right under the Menu disc, so
+   the compass sits right UNDER the stack, on the stack's centre line (its 44 px box centred on the corner disc). */
 #ui .rot3d {
   position: absolute;
-  right: calc(8px + env(safe-area-inset-right));
-  top: calc(56px + env(safe-area-inset-top));
+  right: calc(8px + (var(--hud-corner, 52px) - 44px) / 2 + env(safe-area-inset-right));
+  top: calc(var(--hud3d-top-h, 52px) + 4px + 3 * var(--hud-corner, 52px) + 2 * 6px + 6px + env(safe-area-inset-top));
   z-index: 2;
   display: flex;
   pointer-events: none;
@@ -65,6 +67,11 @@
 #ui .rot3d-needle::after {
   bottom: 1px;
   border-top: 9px solid #c0cbdc;
+}
+
+/* The realm hides Build (realm3d.css .hud3d-slot): two discs, so the compass comes one disc higher. */
+body.in-realm3d #ui .rot3d {
+  top: calc(var(--hud3d-top-h, 52px) + 4px + 2 * var(--hud-corner, 52px) + 6px + 6px + env(safe-area-inset-top));
 }
 
 /* Out of the way: a crypt or mine run (their own corner discs; the twist and keys still turn), or a side panel on a phone / short screen. */

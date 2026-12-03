@@ -1,0 +1,211 @@
+// DEV-ONLY (client/three-icons.html; never built): bakes the ICON CHARMS R1 list (fx/iconBakeList.ts) to PNG data URLs.
+// Same rig for every icon: the game's ortho camera (yaw 45, pitch 30), a warm key light from the screen's top-left, a soft sky
+// hemisphere, no outline, no shadow. Each icon is fitted to its own visible box (centred, FILL of the square) and rendered at 4x,
+// then halved twice with smoothing. window.__icons = { [out]: { [size]: url } } (the shipped size plus 128 for the sheet).
+// Query: ?only=<substring of out> bakes a subset.
+import * as THREE from 'three';
+import skillsData from '../../../../shared/data/skills.json';
+import { cameraOffset, ISO_PITCH, ISO_YAW0 } from '../core/isoCamera.ts';
+import { fitSquare } from '../thumbs/thumbCache.ts';
+import { FURNITURE_TYPES, getFurnitureType } from '@pixel-hotel/shared';
+import { furnitureModel } from '../models.ts';
+import { fatBarrel } from '../models/chunky.ts';
+import { iron } from '../models/common.ts';
+import { dropFlames } from '../kit.ts';
+import { shapeOf, type Ramp } from './iconCharms3d.ts';
+import { ICON_TURN, bakeList, beerVariants, furnitureReview, type BakeItem } from './iconBakeList.ts';
+
+const q = new URLSearchParams(location.search);
+const ONLY = q.get('only');
+/** Share of the square the visible box fills (tools, tabs, skills alike: one size class). */
+export const FILL = 0.86;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(1);
+renderer.setClearColor(0x000000, 0);
+renderer.toneMapping = THREE.NoToneMapping;
+const scene = new THREE.Scene();
+scene.add(new THREE.HemisphereLight('#fff4e0', '#5a6988', 1.6));
+const yaw = ISO_YAW0;
+const leftDir = new THREE.Vector3(-Math.cos(yaw), 0, Math.sin(yaw));
+const toCam = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+const key = new THREE.DirectionalLight('#fff0d8', 2.6);
+key.position.copy(leftDir.clone().multiplyScalar(2).add(toCam.clone().multiplyScalar(1.2)).setY(3));
+scene.add(key, key.target);
+const fill = new THREE.DirectionalLight('#d8e4ff', 0.5);
+fill.position.set(Math.cos(yaw) * 2, 0.5, -Math.sin(yaw) * 2 + 1);
+scene.add(fill, fill.target);
+const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+const off = cameraOffset(ISO_YAW0, 20, ISO_PITCH);
+camera.position.set(off.x, off.y, off.z);
+camera.lookAt(0, 0, 0);
+camera.updateMatrixWorld(true);
+
+const mats = new Map<string, THREE.Material>();
+const matOf = (c: string, flat: boolean): THREE.Material => {
+  const k = `${c}|${flat}`;
+  let m = mats.get(k);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, metalness: 0, flatShading: flat });
+    mats.set(k, m);
+  }
+  return m;
+};
+
+/** The model of one bake item, posed: 'face' things turned to the camera (tools -45 degrees), 'stand' things upright. */
+function build(item: BakeItem): THREE.Group {
+  if (item.model) {
+    // R10: furniture pictures, seat badges and the favicon are the REAL world model (models.ts), same rig and the same small turn as 'stand'.
+    // 'barrel_mark' (FAVICON F6) = the world barrel's own body (chunky.ts fatBarrel) without the tankard on its lid: one bold shape at 16 px.
+    let m: THREE.Object3D;
+    let turn = -0.12;
+    let flat = false;
+    if (item.model === 'barrel_mark') {
+      m = new THREE.Group();
+      fatBarrel(m, 0, 0, 0, 1, 'oak', iron('dusk'));
+    } else {
+      const t = getFurnitureType(item.model);
+      m = furnitureModel(item.model, t.w, t.d);
+      // ICONS R11: a WALL piece (banner, clock, mirror, sign) is turned most of the way to the camera, so its painted face reads at 32 px
+      // instead of a thin 45-degree sliver (a small side stays, like the stand pieces).
+      if (t.wall) turn = ISO_YAW0 - 0.3;
+      // critic R11: a LONG piece (2:1 or more, benches, long tables) ran across the screen as a thin sliver: its long side is turned
+      // into depth, so the fit makes it taller; a FLAT piece (rugs) is tipped toward the camera so its pattern shows.
+      else if (t.w >= 2 * t.d && t.height < 40) turn = -0.3; // only LOW long pieces: a tall shelf keeps its front to the camera
+      if (!t.wall && (t.height ?? 99) <= 6) flat = true;
+      // ICONS R12: a piece whose identifying side is not its +z front (swing sign board, anchor, coins, scarecrow) names its own turn.
+      const own = ICON_TURN[item.model];
+      if (own !== undefined) turn = own;
+    }
+    const g = new THREE.Group();
+    m.rotation.y = turn;
+    g.add(m);
+    if (flat) g.rotateOnWorldAxis(new THREE.Vector3(Math.cos(ISO_YAW0), 0, -Math.sin(ISO_YAW0)), 0.55);
+    return g;
+  }
+  const shape = shapeOf(item.shape);
+  const k = item.ramp;
+  const mono = item.group === 'skill';
+  const inner = new THREE.Group();
+  for (const p of shape.parts(k)) {
+    const c = mono && p.c !== k.d && p.c !== k.m && p.c !== k.l && p.c !== k.a ? k.d : p.c;
+    const mesh = new THREE.Mesh(p.geo, matOf(c, p.flat ?? false));
+    if (p.p) mesh.position.set(...p.p);
+    if (p.r) mesh.rotation.set(...p.r);
+    if (p.s) mesh.scale.set(...p.s);
+    inner.add(mesh);
+  }
+  const g = new THREE.Group();
+  if (shape.pose === 'face') {
+    const isTool = ['pickaxe', 'axe', 'shovel', 'sword', 'hammer', 'rod', 'rodcharm'].includes(item.shape);
+    if (isTool) inner.rotation.z = -Math.PI / 4;
+    const tilt = new THREE.Group();
+    tilt.add(inner);
+    tilt.rotation.set(-0.28, 0.42, 0);
+    g.quaternion.copy(camera.quaternion);
+    g.add(tilt);
+  } else {
+    inner.rotation.y = (shape.turn ?? 0) - 0.12; // a hair past the game angle: the front face a little wider than the side
+    g.add(inner);
+  }
+  return g;
+}
+
+function finish(src: HTMLCanvasElement, size: number): string {
+  const half = document.createElement('canvas');
+  half.width = half.height = size * 2;
+  const hctx = half.getContext('2d')!;
+  hctx.imageSmoothingQuality = 'high';
+  hctx.drawImage(src, 0, 0, size * 2, size * 2);
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const ctx = c.getContext('2d')!;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(half, 0, 0, size, size);
+  return c.toDataURL('image/png');
+}
+
+/** The visible (alpha > 20) box of a 256 px render with the current camera, as two corners in camera view units. */
+function alphaBox(): { x: number; y: number }[] | null {
+  const W = 256;
+  renderer.setSize(W, W, false);
+  renderer.render(scene, camera);
+  const c = document.createElement('canvas');
+  c.width = c.height = W;
+  const ctx = c.getContext('2d')!;
+  ctx.drawImage(renderer.domElement, 0, 0, W, W);
+  const d = ctx.getImageData(0, 0, W, W).data;
+  let x0 = W, x1 = -1, y0 = W, y1 = -1;
+  for (let y = 0; y < W; y++) {
+    for (let x = 0; x < W; x++) {
+      if (d[(y * W + x) * 4 + 3]! <= 20) continue;
+      x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
+    }
+  }
+  if (x1 < 0) return null;
+  const u = (px: number): number => camera.left + (px / W) * (camera.right - camera.left);
+  const v = (py: number): number => camera.top - (py / W) * (camera.top - camera.bottom);
+  return [{ x: u(x0), y: v(y0) }, { x: u(x1 + 1), y: v(y1 + 1) }];
+}
+
+function bake(item: BakeItem): Record<number, string> {
+  const g = build(item);
+  scene.add(g);
+  g.updateMatrixWorld(true);
+  const pts: { x: number; y: number }[] = [];
+  const v = new THREE.Vector3();
+  g.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const p = o.geometry.getAttribute('position') as THREE.BufferAttribute;
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).applyMatrix4(camera.matrixWorldInverse);
+      pts.push({ x: v.x, y: v.y });
+    }
+  });
+  const f = fitSquare(pts, 1 / FILL - 1);
+  Object.assign(camera, { left: f.cx - f.half, right: f.cx + f.half, top: f.cy + f.half, bottom: f.cy - f.half });
+  camera.updateProjectionMatrix();
+  // ICONS R11: a world model can draw past its vertices (flame cards, glows: lamp, torch, candles, brazier), so model items are fitted
+  // a second time to the PIXELS of a first render: centred, same FILL, never touching the 2 px margin.
+  if (item.model) {
+    const box = alphaBox();
+    if (box) {
+      const g2 = fitSquare(box, 1 / FILL - 1);
+      Object.assign(camera, { left: g2.cx - g2.half, right: g2.cx + g2.half, top: g2.cy + g2.half, bottom: g2.cy - g2.half });
+      camera.updateProjectionMatrix();
+    }
+  }
+  const out: Record<number, string> = {};
+  for (const size of [item.size, 128]) {
+    renderer.setSize(size * 4, size * 4, false);
+    renderer.render(scene, camera);
+    out[size] = finish(renderer.domElement, size);
+  }
+  scene.remove(g);
+  if (item.model) {
+    dropFlames(g); // world model geometry stays shared with the model cache
+    return out;
+  }
+  g.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.geometry.dispose();
+  });
+  return out;
+}
+
+const nodeBranch: Record<string, string> = {};
+for (const n of (skillsData as { nodes: { icon: string; branch: string }[] }).nodes) nodeBranch[n.icon] = n.branch;
+const SET = q.get('set');
+/** ICONS R12 dev: ?set=furnall&ids=a,b bakes only those furniture types. */
+const IDS = q.get('ids')?.split(',');
+const list = (SET === 'beer' ? beerVariants() : SET === 'furnall' ? furnitureReview(FURNITURE_TYPES.map((t) => t.id).filter((id) => !IDS || IDS.includes(id))) : bakeList(nodeBranch).filter((it) => !SET || it.group === SET)).filter((it) => !ONLY || it.out.includes(ONLY));
+const result: Record<string, Record<number, string>> = {};
+for (const it of list) result[it.out] = bake(it);
+const show = document.getElementById('show')!;
+for (const r of Object.values(result)) {
+  const img = document.createElement('img');
+  img.src = r[128]!;
+  img.width = 64;
+  show.append(img);
+}
+(globalThis as unknown as { __icons: typeof result }).__icons = result;
+export type { Ramp };

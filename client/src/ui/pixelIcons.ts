@@ -10,6 +10,8 @@ import { UI_ICONS } from './pixelIconsUi.ts';
 const ART_URLS = import.meta.glob('../assets/ui/icons/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const ART: Record<string, string> = {};
 for (const [path, url] of Object.entries(ART_URLS)) ART[path.slice(path.lastIndexOf('/') + 1, -4)] = url;
+/** ICON CHARMS R1 (3 Dec): these ui/icons PNGs are smooth 3D renders (fx/iconBakeList.ts TOOL_UI), drawn without pixelation. */
+const RENDERED: ReadonlySet<string> = new Set(['pickaxe', 'axe', 'sword', 'hammer', 'rod', 'shovel']);
 
 type PixelMap = { rows: string[]; colors: Record<string, string> };
 
@@ -714,7 +716,11 @@ export type IconName =
   // PLAN-3D-UI icons (PNG only, client/src/assets/ui/icons): the 3D HUD, menu tiles and run buttons.
   | 'gold' | 'sign_open' | 'sign_shut' | 'firststeps' | 'settings' | 'run_potion' | 'run_food' | 'run_leave'
   // Action buttons (icon artist 2 Dec): realm Punch / Jump, run Dodge.
-  | 'punch' | 'jump' | 'dodge';
+  | 'punch' | 'jump' | 'dodge'
+  // GEM R3 (3 Dec): the small gem bake for prices and chips at 24 px or less (gem.png / gems.png from 28 px).
+  | 'gem-small'
+  // ICON CHARMS R1 (3 Dec): the rendered shovel (art only, ui/icons/shovel.png).
+  | 'shovel';
 
 /** An inline SVG element for the icon (crisp edges, scaled by CSS). */
 export function pixelIcon(name: IconName): SVGSVGElement {
@@ -726,11 +732,13 @@ export function pixelIcon(name: IconName): SVGSVGElement {
     svg.setAttribute('shape-rendering', 'crispEdges');
     svg.setAttribute('aria-hidden', 'true');
     svg.classList.add('pixel-icon', 'px16', 'px-art');
+    const smooth = RENDERED.has(name);
+    if (smooth) svg.classList.add('px-render');
     const img = document.createElementNS(ns, 'image');
     img.setAttribute('href', art);
     img.setAttribute('width', '32');
     img.setAttribute('height', '32');
-    img.setAttribute('style', 'image-rendering:pixelated');
+    img.setAttribute('style', smooth ? 'image-rendering:auto' : 'image-rendering:pixelated');
     svg.appendChild(img);
     return svg;
   }

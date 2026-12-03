@@ -131,7 +131,8 @@ export function createGameMenu(ui: HTMLElement, panels: Panels): GameMenu {
   }, true);
 
   const addTile: GameMenu['addTile'] = (icon, label, tip, on) => {
-    const b = el('button', 'btn gm3d-tile');
+    // ONE WORLD LOOK U2: a plum-wood card (lantern.css .ui-card), not a tan .btn; focus / disabled / pressed come with .ui-card.
+    const b = el('button', 'ui-card gm3d-tile');
     b.type = 'button';
     b.title = tip;
     b.setAttribute('aria-label', tip);

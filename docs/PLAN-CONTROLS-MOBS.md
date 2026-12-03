@@ -50,6 +50,7 @@ ON A PHONE, MOVING NEVER SHARES A FINGER WITH ACTING.
 - No JUMP for now: one-block steps are walked up by themselves (PLAN-ONE-WORLD rule 5). A jump button only if parkour comes later.
 
 ### A5. Tap-to-walk stays as an option
+- FOR RUNS REPLACED (3 Dec) by TWO THUMBS (docs/PLAN-PHONE-CONTROLS-RUNS.md, trial ?controls=thumbs): in runs a floor tap never walks on touch; rooms keep this section.
 - Settings > Controls: "Move with": Joystick / Tap to walk / Both. Defaults: phone landscape = Joystick; phone portrait = Both (stick + tap floor); PC = keys + click floor.
 - With Joystick only, a tap on EMPTY floor does nothing (a small cell ring, no walk). Taps on things still walk-and-use.
 - Hold-to-walk on the floor (OA-1) only exists with Tap to walk on.

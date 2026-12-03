@@ -23,8 +23,7 @@ import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { popBreakDrops } from './roomDrops.ts';
 import { rotateFacing, stairFacing, topStair } from './stairs.ts';
-import type { SweepTier } from './config/sweep.ts';
-import { toolHardness } from './sweep.ts';
+import { hitsWith, type ToolTiers } from './toolClass.ts';
 import { blockInCell, blockKey, blockStack, cellOf, cellOnFloor, cellRectOf, doorZoneRect, plantInCell, rectsOverlap, type Room, type RoomKind } from './room.ts';
 import type { FurnitureItem, MaterialId, Point, Rect, Rng } from './types.ts';
 
@@ -296,7 +295,7 @@ export type HitBlockResult =
  * 'cooldown' (nothing changes) when the last punch (lastHitAt) was under BLOCK_HIT_COOLDOWN_MS ago.
  * The last block hit counts hardness hits; the block breaks and its drops go through the ledger
  * (reason 'block_break'). `ground` (ROOM DROPS): the materials pop out as ground drops instead of going in the bag.
- * `tier` (GP3-5): the forged pickaxe's tier sets the hits (toolHardness); the line of a sweep is sweepHit.ts.
+ * `tier` (GP3-5, WG10): one tier for every block, or the owned ToolKit (toolClass.ts: the best tool for the block's family) sets the hits (toolHardness); the line of a sweep is sweepHit.ts.
  */
 export function hitBlock(
   state: GameState,
@@ -309,7 +308,7 @@ export function hitBlock(
   from: Point | null,
   lookup: BlockLookup = getBlockType,
   ground = false,
-  tier: SweepTier = 'hand',
+  tier: ToolTiers = 'hand',
 ): HitBlockResult {
   const room = roomOf(state, roomId);
   if (!room || room.ownerId !== state.player.id) return { ok: false, problem: 'not_owner' };
@@ -319,7 +318,7 @@ export function hitBlock(
   if (from && !inReach(from, c, r, blockReachOf(bonusesOf(state.player)))) return { ok: false, problem: 'reach' };
   if (at - lastHitAt < blockHitCooldownOf(bonusesOf(state.player))) return { ok: false, problem: 'cooldown' };
   const type = lookup(cell.id);
-  const hardness = toolHardness(type.hardness, tier); // GP3-5: a forged pickaxe needs fewer hits
+  const hardness = hitsWith(type.hardness, type.family, tier); // GP3-5 + WG10: the right forged tool for the block's family needs fewer hits
   const hits = hitsNow(cell, at) + 1;
   const key = blockKey(c, r);
   if (hits < hardness) {

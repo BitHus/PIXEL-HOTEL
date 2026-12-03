@@ -15,6 +15,7 @@ import { U } from '../kit.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { HEIGHTS } from '../people/blocky/heights.ts';
 import { guestPose } from '../tavern/guestPose.ts';
+import { STATION_RING_LIFT, STATION_RING_SIZE } from '../tavern/stationTimer.ts';
 import { aimSamples, boxScreenRect, chooseTap3d, forgivePick, itemTapState, type ForgivePick, type TapCandidate, type Vec3 } from './tapForgivePick.ts';
 
 /** What a forgiving tap can pick: a placed piece or a guest. */
@@ -80,6 +81,8 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
       if (!m || !m.visible) continue;
       box.setFromObject(m);
       if (box.isEmpty()) continue;
+      // STATION TIMER: a stove or barrel with a batch has its ring floating above it; a tap on the ring counts as a tap on the station.
+      if (ready?.has(item.uid)) box.max.y += STATION_RING_LIFT + STATION_RING_SIZE / 2;
       const bounds = boxScreenRect(box.min, box.max, project);
       if (bounds) out.push({ ref: { kind: 'item', item }, bounds, depth: item.y, state });
     }

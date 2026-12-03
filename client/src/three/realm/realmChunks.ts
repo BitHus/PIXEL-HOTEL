@@ -156,6 +156,14 @@ export interface ChunkView {
   /** Sends what changed to the mesher and puts at most ONE finished edit batch on screen (call once per frame); returns how many chunk
    * meshes it replaced. On the main-thread fallback it rebuilds every changed chunk at once (the old way). */
   flush(): number;
+  /**
+   * G2-1: hides every chunk mesh the view test does not need this frame (out of the frustum, past the fog, and for a shadow caster no
+   * shadow into the view either); hidden meshes skip the shadow pass too. Call once a frame after the camera moved; returns the meshes
+   * shown. Chunks put on screen later are tested with the same test at once.
+   */
+  cull(needs: (box: THREE.Box3, casts: boolean) => boolean): number;
+  /** Chunk meshes shown after the last cull() (?stats). */
+  readonly shown: number;
   /** Lava shimmer. */
   update(t: number): void;
   /** Frees the meshes, geometries and materials (leaving the realm). */
@@ -224,6 +232,8 @@ export function createChunks(realm: Realm, look: MeshLook): ChunkView {
     return table;
   };
 
+  /** G2-1: the last view test given to cull() (a chunk put on screen later is tested at once). */
+  let cullTest: ((box: THREE.Box3, casts: boolean) => boolean) | null = null;
   const toGeo = (p: PackedMesh): THREE.BufferGeometry => {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(p.pos, 3));
@@ -248,6 +258,10 @@ export function createChunks(realm: Realm, look: MeshLook): ChunkView {
     mesh.scale.setScalar(1 / POS_Q);
     mesh.matrixAutoUpdate = false;
     mesh.updateMatrix();
+    // G2-1: the world box for the view test (cull()).
+    mesh.geometry.computeBoundingBox();
+    mesh.userData.cullBox = mesh.geometry.boundingBox!.clone().applyMatrix4(mesh.matrix);
+    mesh.visible = !cullTest || cullTest(mesh.userData.cullBox as THREE.Box3, mesh.castShadow);
     group.add(mesh);
     return mesh;
   };
@@ -373,6 +387,7 @@ export function createChunks(realm: Realm, look: MeshLook): ChunkView {
     return n;
   };
 
+  let shown = 0;
   allLive();
   flush();
   // W6: the pond's water material (pondWater3d.ts): one see-through surface with a shimmer and bank foam, +1 draw call.
@@ -389,6 +404,21 @@ export function createChunks(realm: Realm, look: MeshLook): ChunkView {
       if (live(cx, cz)) dirty.add(key(cx, cz));
     },
     flush,
+    cull(needs) {
+      cullTest = needs;
+      let n = 0;
+      for (const m of meshes.values())
+        for (const o of [m.solid, m.lava, m.glass])
+          if (o) {
+            o.visible = needs(o.userData.cullBox as THREE.Box3, o.castShadow);
+            if (o.visible) n++;
+          }
+      shown = n;
+      return n;
+    },
+    get shown() {
+      return shown;
+    },
     update(t) {
       lavaTex.offset.set(Math.sin(t * 0.3) * 0.08, t * 0.03);
       lavaMat.emissiveIntensity = 1.1 + Math.sin(t * 2.1) * 0.15;

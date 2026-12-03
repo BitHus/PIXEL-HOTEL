@@ -1,0 +1,681 @@
+[
+ {
+  "id": "dirt_seed",
+  "cat": "block",
+  "rank": "common",
+  "colors": [
+   "walnut",
+   "oak"
+  ]
+ },
+ {
+  "id": "clay_seed",
+  "cat": "block",
+  "rank": "common",
+  "colors": [
+   "clay",
+   "rust"
+  ]
+ },
+ {
+  "id": "thatch_seed",
+  "cat": "block",
+  "rank": "common",
+  "colors": [
+   "butter",
+   "sand"
+  ]
+ },
+ {
+  "id": "glass_seed",
+  "cat": "block",
+  "rank": "rare",
+  "colors": [
+   "cyan",
+   "white"
+  ]
+ },
+ {
+  "id": "planks_seed",
+  "cat": "block",
+  "rank": "common",
+  "colors": [
+   "oak",
+   "sand"
+  ]
+ },
+ {
+  "id": "lantern_block_seed",
+  "cat": "block",
+  "rank": "rare",
+  "colors": [
+   "walnut",
+   "orange",
+   "butter"
+  ]
+ },
+ {
+  "id": "stone_seed",
+  "cat": "block",
+  "rank": "common",
+  "colors": [
+   "slate",
+   "steel"
+  ]
+ },
+ {
+  "id": "brick_seed",
+  "cat": "block",
+  "rank": "common",
+  "colors": [
+   "red",
+   "crimson"
+  ]
+ },
+ {
+  "id": "mossy_stone_seed",
+  "cat": "block",
+  "rank": "rare",
+  "colors": [
+   "forest",
+   "slate"
+  ]
+ },
+ {
+  "id": "cinder_block_seed",
+  "cat": "block",
+  "rank": "ultra_rare",
+  "colors": [
+   "ink",
+   "crimson"
+  ]
+ },
+ {
+  "id": "sandstone_seed",
+  "cat": "block",
+  "rank": "common",
+  "colors": [
+   "sand",
+   "tan"
+  ]
+ },
+ {
+  "id": "hay_bale_seed",
+  "cat": "block",
+  "rank": "common",
+  "colors": [
+   "butter",
+   "gold"
+  ]
+ },
+ {
+  "id": "wicker_seed",
+  "cat": "block",
+  "rank": "common",
+  "colors": [
+   "tan",
+   "oak"
+  ]
+ },
+ {
+  "id": "copper_plate_seed",
+  "cat": "block",
+  "rank": "rare",
+  "colors": [
+   "orange",
+   "rust"
+  ]
+ },
+ {
+  "id": "rich_soil_seed",
+  "cat": "block",
+  "rank": "common",
+  "colors": [
+   "pine",
+   "walnut"
+  ]
+ },
+ {
+  "id": "marble_seed",
+  "cat": "block",
+  "rank": "rare",
+  "colors": [
+   "white",
+   "silver"
+  ]
+ },
+ {
+  "id": "frost_brick_seed",
+  "cat": "block",
+  "rank": "rare",
+  "colors": [
+   "sky",
+   "white"
+  ]
+ },
+ {
+  "id": "rune_stone_seed",
+  "cat": "block",
+  "rank": "rare",
+  "colors": [
+   "dusk",
+   "plum"
+  ]
+ },
+ {
+  "id": "amber_block_seed",
+  "cat": "block",
+  "rank": "rare",
+  "colors": [
+   "butter",
+   "orange"
+  ]
+ },
+ {
+  "id": "lava_glass_seed",
+  "cat": "block",
+  "rank": "ultra_rare",
+  "colors": [
+   "red",
+   "orange"
+  ]
+ },
+ {
+  "id": "quartz_seed",
+  "cat": "block",
+  "rank": "ultra_rare",
+  "colors": [
+   "orchid",
+   "sky"
+  ]
+ },
+ {
+  "id": "obsidian_seed",
+  "cat": "block",
+  "rank": "ultra_rare",
+  "colors": [
+   "ink",
+   "night"
+  ]
+ },
+ {
+  "id": "plank_stairs_seed",
+  "cat": "block",
+  "rank": "common",
+  "colors": [
+   "oak",
+   "butter"
+  ]
+ },
+ {
+  "id": "oak_stairs_seed",
+  "cat": "block",
+  "rank": "common",
+  "colors": [
+   "walnut",
+   "butter"
+  ]
+ },
+ {
+  "id": "song_block_seed",
+  "cat": "block",
+  "rank": "rare",
+  "colors": [
+   "oak",
+   "sky",
+   "gold"
+  ]
+ },
+ {
+  "id": "spring_cushion_seed",
+  "cat": "block",
+  "rank": "rare",
+  "colors": [
+   "crimson",
+   "rose",
+   "gold"
+  ]
+ },
+ {
+  "id": "call_bell_seed",
+  "cat": "block",
+  "rank": "common",
+  "colors": [
+   "gold",
+   "walnut",
+   "butter"
+  ]
+ },
+ {
+  "id": "flaxbloom_seed",
+  "cat": "material",
+  "rank": "common",
+  "colors": [
+   "lime",
+   "green"
+  ]
+ },
+ {
+  "id": "hopvine_seed",
+  "cat": "drink",
+  "rank": "rare",
+  "colors": [
+   "green",
+   "butter"
+  ]
+ },
+ {
+  "id": "honeybloom_seed",
+  "cat": "drink",
+  "rank": "rare",
+  "colors": [
+   "gold",
+   "orange"
+  ]
+ },
+ {
+  "id": "vine_bench_seed",
+  "cat": "furniture",
+  "rank": "rare",
+  "colors": [
+   "forest",
+   "oak"
+  ]
+ },
+ {
+  "id": "mohawk_seed",
+  "cat": "clothing",
+  "rank": "rare",
+  "colors": [
+   "crimson",
+   "plum"
+  ]
+ },
+ {
+  "id": "baggy_seed",
+  "cat": "clothing",
+  "rank": "rare",
+  "colors": [
+   "tan",
+   "rust"
+  ]
+ },
+ {
+  "id": "tunic_seed",
+  "cat": "clothing",
+  "rank": "rare",
+  "colors": [
+   "rose",
+   "navy"
+  ]
+ },
+ {
+  "id": "gilded_chair_seed",
+  "cat": "furniture",
+  "rank": "ultra_rare",
+  "colors": [
+   "gold",
+   "crimson"
+  ]
+ },
+ {
+  "id": "honey_table_seed",
+  "cat": "furniture",
+  "rank": "ultra_rare",
+  "colors": [
+   "butter",
+   "walnut"
+  ]
+ },
+ {
+  "id": "ember_lamp_seed",
+  "cat": "furniture",
+  "rank": "ultra_rare",
+  "colors": [
+   "orange",
+   "red"
+  ]
+ },
+ {
+  "id": "amberbud_seed",
+  "cat": "material",
+  "rank": "ultra_rare",
+  "colors": [
+   "orange",
+   "gold"
+  ]
+ },
+ {
+  "id": "spiritbrew_seed",
+  "cat": "crop",
+  "rank": "ultra_rare",
+  "colors": [
+   "cyan",
+   "lime"
+  ]
+ },
+ {
+  "id": "heartwood_throne_seed",
+  "cat": "furniture",
+  "rank": "legendary",
+  "colors": [
+   "gold",
+   "white"
+  ]
+ },
+ {
+  "id": "flower_crown_seed",
+  "cat": "clothing",
+  "rank": "ultra_rare",
+  "colors": [
+   "orchid",
+   "pine"
+  ]
+ },
+ {
+  "id": "sweetmead_seed",
+  "cat": "drink",
+  "rank": "common",
+  "colors": [
+   "butter",
+   "rust"
+  ]
+ },
+ {
+  "id": "nettle_wine_seed",
+  "cat": "drink",
+  "rank": "common",
+  "colors": [
+   "green",
+   "lime"
+  ]
+ },
+ {
+  "id": "briar_beer_seed",
+  "cat": "drink",
+  "rank": "common",
+  "colors": [
+   "walnut",
+   "cream"
+  ]
+ },
+ {
+  "id": "frost_cider_seed",
+  "cat": "drink",
+  "rank": "rare",
+  "colors": [
+   "sky",
+   "rust"
+  ]
+ },
+ {
+  "id": "ember_stout_seed",
+  "cat": "drink",
+  "rank": "ultra_rare",
+  "colors": [
+   "orange",
+   "night"
+  ]
+ },
+ {
+  "id": "moonmilk_porter_seed",
+  "cat": "drink",
+  "rank": "ultra_rare",
+  "colors": [
+   "plum",
+   "white"
+  ]
+ },
+ {
+  "id": "belt_seed",
+  "cat": "clothing",
+  "rank": "common",
+  "colors": [
+   "walnut",
+   "gold"
+  ]
+ },
+ {
+  "id": "apron_seed",
+  "cat": "clothing",
+  "rank": "common",
+  "colors": [
+   "cream",
+   "sand"
+  ]
+ },
+ {
+  "id": "braids_seed",
+  "cat": "clothing",
+  "rank": "common",
+  "colors": [
+   "clay",
+   "clay"
+  ]
+ },
+ {
+  "id": "tabard_seed",
+  "cat": "clothing",
+  "rank": "rare",
+  "colors": [
+   "crimson",
+   "gold"
+  ]
+ },
+ {
+  "id": "cloak_seed",
+  "cat": "clothing",
+  "rank": "rare",
+  "colors": [
+   "forest",
+   "pine"
+  ]
+ },
+ {
+  "id": "kilt_seed",
+  "cat": "clothing",
+  "rank": "rare",
+  "colors": [
+   "pine",
+   "crimson"
+  ]
+ },
+ {
+  "id": "wayfarer_cloak_seed",
+  "cat": "clothing",
+  "rank": "ultra_rare",
+  "colors": [
+   "dusk",
+   "navy"
+  ]
+ },
+ {
+  "id": "moonweave_seed",
+  "cat": "clothing",
+  "rank": "ultra_rare",
+  "colors": [
+   "silver",
+   "sky"
+  ]
+ },
+ {
+  "id": "top_knot_seed",
+  "cat": "clothing",
+  "rank": "ultra_rare",
+  "colors": [
+   "night",
+   "plum"
+  ]
+ },
+ {
+  "id": "hearth_stool_seed",
+  "cat": "furniture",
+  "rank": "common",
+  "colors": [
+   "clay",
+   "oak"
+  ]
+ },
+ {
+  "id": "cask_table_seed",
+  "cat": "furniture",
+  "rank": "common",
+  "colors": [
+   "oak",
+   "rust"
+  ]
+ },
+ {
+  "id": "trestle_bench_seed",
+  "cat": "furniture",
+  "rank": "common",
+  "colors": [
+   "oak",
+   "tan"
+  ]
+ },
+ {
+  "id": "rug_runner_seed",
+  "cat": "furniture",
+  "rank": "common",
+  "colors": [
+   "crimson",
+   "rust"
+  ]
+ },
+ {
+  "id": "candle_stand_seed",
+  "cat": "furniture",
+  "rank": "common",
+  "colors": [
+   "butter",
+   "clay"
+  ]
+ },
+ {
+  "id": "banner_stand_seed",
+  "cat": "furniture",
+  "rank": "rare",
+  "colors": [
+   "crimson",
+   "clay"
+  ]
+ },
+ {
+  "id": "candelabra_seed",
+  "cat": "furniture",
+  "rank": "rare",
+  "colors": [
+   "gold",
+   "rust"
+  ]
+ },
+ {
+  "id": "wine_rack_seed",
+  "cat": "furniture",
+  "rank": "rare",
+  "colors": [
+   "walnut",
+   "crimson"
+  ]
+ },
+ {
+  "id": "hunters_table_seed",
+  "cat": "furniture",
+  "rank": "rare",
+  "colors": [
+   "walnut",
+   "forest"
+  ]
+ },
+ {
+  "id": "cushion_bench_seed",
+  "cat": "furniture",
+  "rank": "rare",
+  "colors": [
+   "crimson",
+   "oak"
+  ]
+ },
+ {
+  "id": "coat_rack_seed",
+  "cat": "furniture",
+  "rank": "rare",
+  "colors": [
+   "walnut",
+   "rust"
+  ]
+ },
+ {
+  "id": "lord_chair_seed",
+  "cat": "furniture",
+  "rank": "ultra_rare",
+  "colors": [
+   "crimson",
+   "cream"
+  ]
+ },
+ {
+  "id": "feast_table_seed",
+  "cat": "furniture",
+  "rank": "ultra_rare",
+  "colors": [
+   "crimson",
+   "sand"
+  ]
+ },
+ {
+  "id": "iron_brazier_seed",
+  "cat": "furniture",
+  "rank": "ultra_rare",
+  "colors": [
+   "orange",
+   "slate"
+  ]
+ },
+ {
+  "id": "oak_sapling",
+  "cat": "sapling",
+  "rank": "common",
+  "colors": [
+   "green",
+   "walnut"
+  ]
+ },
+ {
+  "id": "birch_sapling",
+  "cat": "sapling",
+  "rank": "common",
+  "colors": [
+   "lime",
+   "white"
+  ]
+ },
+ {
+  "id": "pine_sapling",
+  "cat": "sapling",
+  "rank": "common",
+  "colors": [
+   "forest",
+   "oak"
+  ]
+ },
+ {
+  "id": "willow_sapling",
+  "cat": "sapling",
+  "rank": "common",
+  "colors": [
+   "lime",
+   "pine"
+  ]
+ },
+ {
+  "id": "rowan_sapling",
+  "cat": "sapling",
+  "rank": "rare",
+  "colors": [
+   "green",
+   "red"
+  ]
+ }
+]

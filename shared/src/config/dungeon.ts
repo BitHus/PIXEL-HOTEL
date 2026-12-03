@@ -107,6 +107,15 @@ export const DODGE_DIST_PX = 48;
 export const DODGE_COOLDOWN_MS = 800;
 /** Q10 ATTACK BUTTON (OWNER OPEN): it targets the nearest enemy within this many px (steps in to PLAYER_ATTACK_REACH to hit). */
 export const ATTACK_AUTO_REACH = 56;
+/**
+ * TWO THUMBS ACTION (docs/PLAN-PHONE-CONTROLS-RUNS.md, owner OK 3 Dec): the ACTION button prefers an enemy inside the ACTION_CONE_DEG cone
+ * the avatar faces, keeps its target ACTION_KEEP_MS after a hit, shows a ring on the enemy it would hit within ACTION_RING_PX, and is
+ * 'Use' on an unopened chest or the open ladder / stairs within ACTION_USE_REACH (px, to the chest / to the exit cell's middle).
+ */
+export const ACTION_CONE_DEG = 120;
+export const ACTION_KEEP_MS = 600;
+export const ACTION_RING_PX = 84;
+export const ACTION_USE_REACH = 40;
 
 export const ENEMY_CHASE_RANGE = 192;
 export const ATTACK_REACH = 40;

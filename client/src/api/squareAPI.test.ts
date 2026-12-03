@@ -1,6 +1,6 @@
 // CS1 THE CASTLE SQUARE through the GameAPI: getSquare is read only; a stall buy is the catalog's own buy (same price, same ledger reason).
 import { describe, expect, it } from 'vitest';
-import { START_GEMS, applyChange, catalogPrice, createNewPlayer, saveKey, toSaveText, type GameState } from '@pixel-hotel/shared';
+import { START_GEMS, applyChange, catalogPrice, createNewPlayer, everythingForSale, goodsPrice, oddPool, oddShelf, saveKey, stallOfItem, toSaveText, weekIndexOf, type GameState } from '@pixel-hotel/shared';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
 
@@ -46,5 +46,57 @@ describe('GameAPI getSquare', () => {
     const led = api.snapshot().ledger;
     expect(led.find((e) => e.reason === 'seeds')?.gemsDelta).toBe(-seed.price);
     expect(led.find((e) => e.reason === 'catalog')?.gemsDelta).toBe(-catalogPrice('chair'));
+  });
+});
+
+/** The catalog's own buy reasons (a stall buy writes exactly these). */
+const BUY_REASONS: readonly string[] = ['catalog', 'seeds', 'style', 'potion'];
+
+describe('GameAPI buyAtStall (CS4: the stall seam for P5)', () => {
+  it('buys a thing at its own stall with the catalog rule, price and ledger reason; refuses it at another stall', async () => {
+    const api = open(fresh(500));
+    expect(await api.buyAtStall('seed_barrow', 'furniture', 'chair')).toBeNull();
+    expect(api.snapshot().player.wallet.gems).toBe(500);
+    const r = await api.buyAtStall('plank_peg', 'furniture', 'chair');
+    expect(r).not.toBeNull();
+    // A first-buy quest may pay right after (an existing faucet, the same at the catalog): look for the buy's own entry.
+    const led = api.snapshot().ledger;
+    expect(led.filter((e) => e.reason === 'catalog').at(-1)?.gemsDelta).toBe(-catalogPrice('chair'));
+    expect(await api.buyAtStall('seed_barrow', 'seeds', 'turnip_seed', 5)).not.toBeNull();
+    expect(api.snapshot().ledger.some((e) => e.reason === 'seeds')).toBe(true);
+  });
+
+  it('packs never go through it (they open with openPack and their card); an unknown thing is refused', async () => {
+    const api = open(fresh(5000));
+    expect(await api.buyAtStall('parcel_counter', 'packs', 'basic_seeds')).toBeNull();
+    expect(await api.buyAtStall('plank_peg', 'furniture', 'no_such_piece')).toBeNull();
+    expect(api.snapshot().player.wallet.gems).toBe(5000);
+  });
+
+  it('the Odd Shelf sells this week\'s shelf at the normal price, not other weeks\' goods', async () => {
+    const api = open(fresh(1_000_000));
+    const week = weekIndexOf(clock());
+    const on = oddShelf(week)[0]!;
+    const off = oddPool().find((g) => !oddShelf(week).some((x) => x.kind === g.kind && x.id === g.id) && g.kind === 'furniture')!;
+    const n = api.snapshot().ledger.length;
+    expect(await api.buyAtStall('odd_shelf', on.kind, on.id)).not.toBeNull();
+    const buy = api.snapshot().ledger.slice(n).find((e) => BUY_REASONS.includes(e.reason));
+    expect(buy?.gemsDelta).toBe(-goodsPrice(on.kind, on.id));
+    expect(await api.buyAtStall('odd_shelf', off.kind, off.id)).toBeNull();
+  });
+
+  it('SINK GATE: buying every good at the stall that sells it: every buy entry costs, none pays gems or gold', async () => {
+    const api = open(fresh(10_000_000));
+    for (const g of everythingForSale()) {
+      if (g.kind === 'packs') continue;
+      const n = api.snapshot().ledger.length;
+      expect(await api.buyAtStall(stallOfItem(g.kind, g.id)!, g.kind, g.id), `${g.kind}:${g.id}`).not.toBeNull();
+      const buys = api.snapshot().ledger.slice(n).filter((e) => BUY_REASONS.includes(e.reason));
+      expect(buys.length, `${g.kind}:${g.id}`).toBeGreaterThan(0);
+      for (const e of buys) {
+        expect(e.gemsDelta ?? 0).toBeLessThanOrEqual(0);
+        expect(e.goldDelta ?? 0).toBeLessThanOrEqual(0);
+      }
+    }
   });
 });

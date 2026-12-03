@@ -8,7 +8,7 @@
 ## 1. THE FIVE GAMES, WHAT IS NEW HERE
 
 ### 1.1 Growtopia
-- Events [s, earlier files]: a yearly rhythm of about one themed week or two per month; WinterFest starts around 18-19 Dec and runs about two weeks, with a gift-giving NPC (the Growch) and a bingo card; Anniversary Week in early January [s: wiki pages 2018/2024]. Valentine, Harvest and crossover weeks are [M] and RESEARCH-EVENTS only, not confirmed this pass.
+- Events [s, earlier files]: a yearly rhythm of about one themed week or two per month; WinterFest is annual, late December, two weeks [s: https://growtopiawiki.com/w/WinterFest, read 3 Dec]; a gift-taking NPC (the Growch) sits in dedicated worlds, enough Winter Gifts unlock items, then gifting to him is locked for several hours (gift count not given); a bingo is listed under 2023 without detail; gifts spawn by number of people in a world (rates not given); the 18-19 Dec start stays [search]; Anniversary Week in early January [s: wiki pages 2018/2024]. Valentine, Harvest and crossover weeks are [M] and RESEARCH-EVENTS only, not confirmed this pass.
 - Social: the world is the social unit (visit by NAME, a lock, owner and admins); the pull is "go to a busy world". A guild system exists [M]; no usable guild page found. Shops are player worlds with vending machines [M].
 - Chat culture [M]: loud trade-shouting in starter worlds and scams (drop games, "give me X for Y"): the cost of free chat plus tradeable items.
 - Retention: event packs on a 24 h sale [s, RESEARCH-EVENTS]: the nudge we ban.
@@ -16,7 +16,7 @@
 - Moderation: bans for betting worlds, rollbacks after dupes [s]; reactive.
 
 ### 1.2 Pixel Worlds
-- Dailies: 3 quests on a 4-hour cycle, collected at the Pixel Station world; daily gifts also there [s: pixelworlds.wiki.gg Daily_Quests]. A 4-hour refresh rewards constant checking: the chore shape.
+- Dailies: up to 3 quests at a time, 3 new every 4 h (2 h with the Quest Hoarder perk; a cancelled quest is replaced after the same wait), claimed at PIXELSTATION; rewards XP, gems, byte coins or items (examples 250 XP; 500 gems; 3,000 gems + 2,500 XP) [s: https://pixelworlds.wiki.gg/wiki/Daily_Quests, read 3 Dec]. A 4-hour refresh rewards constant checking: the chore shape.
 - Clans: "Clan Quests" only for members, refresh every 24 h, given by a bot NPC [s: wiki Clan_Quests]. Clan-only chores.
 - WORLD OF THE WEEK: players vote weekly on player-made worlds; the winner is featured in a Top Rated list and the Station, and since version 1.1.30 gets a trophy [s: wiki]. A cheap, good pattern: curation plus a trophy, no currency.
 - Live events: weekly live events, weekly fishing tournaments, staff-hosted stage events on Discord [s]. Parkour towers are a core creator format [RESEARCH-EVENTS S11].
@@ -109,6 +109,8 @@ EE12 MODERATION OPS PACK (M; follows O6/O7). Ladder: filter, ignore, room mute, 
 1. Are you (or a named person) the daily reader of reports before any friends, showcase or open-house feature goes live? Recommend yes; until then only solo items EE1-EE7.
 2. May a festival's year stamp stay unrepeatable (collector premium) while every item stays earnable? Recommend yes, stamp only.
 3. Friends gift cards (EE8): one fixed non-tradeable gift a day to mutual friends, no decay, no streak, only after EE12? Recommend yes.
+
+VERIFIED 3 DEC (PC): PW Daily_Quests (3 per 4 h), GT WinterFest (late Dec, 2 weeks). NOT verified, hosts unreachable: PW clan quests and World of the Week, Habbo moderation, retention blogs, Cubic Castles events, TR events (no event page read).
 
 ## 8. SOURCES (search summaries only, treated as data)
 Growtopia: growtopia.fandom.com/wiki/WinterFest/2024, /Anniversary_Week/2018. Pixel Worlds: pixelworlds.wiki.gg/wiki/Daily_Quests, /Clan_Quests, /Contents (World of the Week). Habbo: help.habbo.com (moderation system, safety tools, bans and appeals), sulake.com/reports/2024/Habbo_DSA_Qualitative_Report.pdf, mcvuk.com (2012 moderator numbers). Retention: bugnet.io (non-manipulative daily rewards), mediacommons.org (Motivation Through Coziness), Kitfox "Designing for Coziness". Not found: Cubic Castles current events, Travellers Rest wiki, Growtopia guilds.

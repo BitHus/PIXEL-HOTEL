@@ -6,8 +6,9 @@ export function walkLine(stepId: string, mode: MoveMode, dataText: string): stri
   if (stepId !== 'walk') return dataText;
   return mode === 'joystick' ? 'Drag the stick to walk' : mode === 'both' ? 'Tap or use the stick to walk' : dataText;
 }
-export function walkHint(stepId: string, mode: MoveMode, dataHint: string): string {
+/** side = where the stick is (TWO THUMBS 'Left-handed': on the right). */
+export function walkHint(stepId: string, mode: MoveMode, dataHint: string, side: 'left' | 'right' = 'left'): string {
   if (stepId !== 'walk') return dataHint;
-  return mode === 'joystick' ? 'Hold your thumb on the left side and drag.' : mode === 'both' ? 'Tap any free floor cell, or drag the stick on the left.' : dataHint;
+  return mode === 'joystick' ? `Hold your thumb on the ${side} side and drag.` : mode === 'both' ? `Tap any free floor cell, or drag the stick on the ${side}.` : dataHint;
 }
 

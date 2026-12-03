@@ -1,8 +1,8 @@
 // 3D furniture: original models made in code. Each is built facing +z ('down'), centred on its footprint, floor at y = 0.
 // The parts live in ./models/ by theme; a type without a hand-made model is built from its 2D art.boxes (never a plain crate).
 // One build per type (baked to one mesh per material), then cheap clones that share geometry and materials.
-import type * as THREE from 'three';
-import { getFurnitureType } from '@pixel-hotel/shared';
+import * as THREE from 'three';
+import { getFurnitureType, isPaletteName, paletteColor } from '@pixel-hotel/shared';
 import { U } from './kit.ts';
 import { fromBoxes, instance, type Build } from './models/common.ts';
 import { TAVERN_MODELS, TAVERN_SURFACES } from './models/tavern.ts';
@@ -35,14 +35,58 @@ const SHOW_OLD = typeof location !== 'undefined' && location.pathname.endsWith('
 /** Every hand-made model by furniture type id; the round 1 + 2 chunky rebuilds (models/chunky.ts, chunky2.ts; docs/ART-FURNITURE-3D.md) win over the older builds. */
 export const HAND_MADE: Record<string, Build> = SHOW_OLD ? HAND_MADE_OLD : { ...HAND_MADE_OLD, ...CHUNKY_MODELS, ...CHUNKY2_MODELS, ...CHUNKY3_MODELS, ...CHUNKY4_MODELS, ...CHUNKY5_MODELS, ...MIDWINTER_MODELS };
 
+/** EV3 soft tint: the opaque, non-glowing materials of a reused model lean TINT_AMOUNT toward the tint colour. One clone per material, so the draw calls stay as flat as the plain model. */
+const TINT_AMOUNT = 0.32;
+function tintModel(raw: THREE.Group, tint: string): void {
+  if (!isPaletteName(tint)) return;
+  const to = new THREE.Color(paletteColor(tint));
+  const seen = new Map<THREE.Material, THREE.Material>();
+  raw.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const src = o.material as THREE.MeshStandardMaterial;
+    if (src.transparent || !src.color) return;
+    if (src.emissive && src.emissive.getHex() !== 0) return; // flames and glass glow keep their own colour
+    let t = seen.get(src);
+    if (!t) {
+      const c = src.clone();
+      c.color.lerp(to, TINT_AMOUNT);
+      t = c;
+      seen.set(src, t);
+    }
+    o.material = t;
+  });
+}
+
+/** The soft tint (palette name) a piece asks for, or undefined. */
+function tintOfType(typeId: string): string | undefined {
+  try {
+    return getFurnitureType(typeId).tint;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The type id whose model a piece reuses (FurnitureType.modelOf), or undefined. */
+function modelOfType(typeId: string): string | undefined {
+  try {
+    return getFurnitureType(typeId).modelOf;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Builds the model for a furniture type (footprint in world px, as in the data). */
 export function furnitureModel(typeId: string, wPx: number, dPx: number): THREE.Group {
   const w = wPx / U;
   const d = dPx / U;
-  const hand = HAND_MADE[typeId];
+  // EV3 event decor: a piece with modelOf draws that type's hand-made model (a reused model until it gets its own).
+  const hand = HAND_MADE[typeId] ?? HAND_MADE[modelOfType(typeId) ?? ''];
+  const tint = !HAND_MADE[typeId] && hand ? tintOfType(typeId) : undefined; // only reused models (modelOf) are tinted
   const g = instance(`${typeId}:${wPx}x${dPx}`, (raw) => {
-    if (hand) hand(raw, w, d);
-    else {
+    if (hand) {
+      hand(raw, w, d);
+      if (tint) tintModel(raw, tint);
+    } else {
       let type;
       try { type = getFurnitureType(typeId); } catch { type = undefined; }
       if (type) fromBoxes(raw, type);

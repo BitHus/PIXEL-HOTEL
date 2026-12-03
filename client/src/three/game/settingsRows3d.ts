@@ -2,7 +2,7 @@
 // the wiring where they used to be added, so every group keeps its row order (Effects: Effects; Controls: Welcome back card, Quick break,
 // Controls, Move with; Debug: World mode, before the start-bar rows). Device prefs only (api/prefs.ts, storage), no game rules.
 import type * as THREE from 'three';
-import { MINE_CAVES_ENABLED } from '@pixel-hotel/shared';
+import { HOE_ENABLED, MINE_CAVES_ENABLED, SWEEP_ENABLED } from '@pixel-hotel/shared';
 import { caveMineDebug, setCaveMineDebug } from '../../api/caveDebug.ts';
 import { previewName } from '../../api/previewStorage.ts';
 import { setSquareDebug, squareDebug } from '../square/squareFlag.ts';
@@ -10,12 +10,13 @@ import { loadPrefs, savePrefs } from '../../api/prefs.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
+import { autoCarryOn } from '../tavern/serveLoop.ts';
 import { cameraSnap, setCameraSnap } from '../core/cameraPrefs.ts';
 import { watchContextLoss3d } from '../core/contextLoss3d.ts';
 import { type DebugStats3d, setupDebugStats3d } from '../core/debugStats3d.ts';
 import type { GameMenu } from '../core/gameMenu3d.ts';
 import type { MoveModes3d } from '../core/inputRouter3d.ts';
-import { MOVE_MODE_LABEL } from '../core/moveMode.ts';
+import { MOVE_MODE_LABEL, thumbsChoice } from '../core/moveMode.ts';
 import { type EffectsLevel, type Particles3d, readEffects, writeEffects } from '../core/particles3d.ts';
 import { nextQualityPref, qualityRowLabel } from '../core/quality3d.ts';
 import { activeQuality } from '../core/qualityStage3d.ts';
@@ -34,6 +35,8 @@ export interface SettingsRows3dHooks {
   modes: MoveModes3d;
   /** Lets go of the stick (a changed control drops a held stick). */
   releaseStick(): void;
+  /** TWO THUMBS: Tap only or the hand changed (the HUD body classes follow). */
+  thumbsChanged?(): void;
   /** The camera turn setting flipped to Snap: the room rig settles on a quarter view. */
   snapNow(): void;
   /** ST3-3: the 'Names: Near / All / Off' row (people/nameplateWire3d.ts). */
@@ -93,9 +96,17 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
     'Realm blocks break in half the hits (never paid; a setting for comfort)',
     'Controls',
   );
-  // GP3-5 TOOL SWEEPS: an iron pickaxe hits 2 blocks in a line, steel 3; Off = one block per swing (the fewer hits stay).
-  let sweep = loadPrefs(storage).sweep;
+  // SERVING LOOP 4 DEC ONE-TAP CARRY (owner YES, trial, default off; ?autocarry=1 forces it on): the poured mug goes straight to the
+  // guest it was poured for (tavern/serveLoop.ts autoCarryTarget, then the existing GameAPI.carryHeld). Read at every pour, no reload.
   menu.addSetting(
+    () => `One-tap carry: ${autoCarryOn(window.location.search, loadPrefs(storage).autoCarry) ? 'on' : 'off'}`,
+    () => savePrefs(storage, { ...loadPrefs(storage), autoCarry: !loadPrefs(storage).autoCarry }),
+    'Trial: the mug you pour goes straight to the guest you tapped, no second tap (same as ?autocarry=1)',
+    'Controls',
+  );
+  // GP3-5 TOOL SWEEPS: the row shows only while a multi-block kill switch is on (owner 3 Dec: both off, one block per swing, no row).
+  let sweep = loadPrefs(storage).sweep;
+  if (SWEEP_ENABLED || HOE_ENABLED) menu.addSetting(
     () => `Sweep: ${sweep ? 'On' : 'Off'}`,
     () => {
       sweep = !sweep;
@@ -104,6 +115,62 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
     'An iron pickaxe also breaks the block behind the one you hit, steel the two behind it (a dotted outline shows them). Off: one block per swing',
     'Controls',
   );
+  // TWO THUMBS (?controls=thumbs or stored, docs/PLAN-PHONE-CONTROLS-RUNS.md T6): ONE row 'Move with: Thumbs / Tap only' + 'Left-handed';
+  // the 'Controls' row goes. The old choice carries over (moveMode.ts thumbsChoice: 'tap' = Tap only, everything else = Thumbs).
+  if (modes.controls() === 'thumbs') addThumbsRows(h);
+  else addOldMoveRows(h);
+  // FREE ROTATION (owner 2 Dec): Camera: Free (default) / Snap to quarters. Main.ts read the stored value before the rigs were made.
+  menu.addSetting(
+    () => `Camera: ${cameraSnap() ? 'Snap to quarters' : 'Free'}`,
+    () => {
+      setCameraSnap(!cameraSnap());
+      savePrefs(storage, { ...loadPrefs(storage), cameraSnap: cameraSnap() });
+      if (cameraSnap()) h.snapNow();
+    },
+    'Free: turn the room to any angle (two-finger twist, right-drag, the rotate buttons, Z / C). Snap: a turn settles on the nearest quarter view',
+    'Controls',
+  );
+  // ST3-3 NAMEPLATES: Names: Near / All / Off (default Near).
+  menu.addSetting(
+    () => h.names.label(),
+    () => h.names.cycle(),
+    'Near: names of people close to you (guests and sellers only when you walk up or tap them). All: everyone in sight. Off: no name plates',
+    'Controls',
+  );
+  return { quickBreak: () => quickBreak, sweep: () => sweep };
+}
+
+/** TWO THUMBS rows: Move with: Thumbs / Tap only, Left-handed. */
+function addThumbsRows(h: SettingsRows3dHooks): void {
+  const { menu, storage, modes } = h;
+  menu.addSetting(
+    () => `Move with: ${thumbsChoice(modes.chosen) === 'tap' ? 'Tap only' : 'Thumbs'}`,
+    () => {
+      modes.chosen = thumbsChoice(modes.chosen) === 'tap' ? null : 'tap';
+      savePrefs(storage, { ...loadPrefs(storage), moveWith: modes.chosen });
+      h.releaseStick();
+      h.thumbsChanged?.();
+      window.dispatchEvent(new Event('resize')); // the guide card re-reads the mode
+    },
+    'Thumbs: on a phone the left thumb moves (a stick where it lands), the right thumb taps or holds things; in runs a floor tap never walks. Tap only: tap the floor to walk, no stick',
+    'Controls',
+  );
+  menu.addSetting(
+    () => `Left-handed: ${modes.leftHand ? 'On' : 'Off'}`,
+    () => {
+      modes.leftHand = !modes.leftHand;
+      savePrefs(storage, { ...loadPrefs(storage), leftHand: modes.leftHand });
+      h.releaseStick();
+      h.thumbsChanged?.();
+    },
+    'On: the stick is on the right and the run buttons on the left (two thumbs)',
+    'Controls',
+  );
+}
+
+/** The trial rows before two thumbs: Controls: By place / Same everywhere, Move with: Auto / Joystick / Tap / Both. */
+function addOldMoveRows(h: SettingsRows3dHooks): void {
+  const { menu, storage, modes } = h;
   menu.addSetting(
     () => `Controls: ${modes.controls() === 'place' ? 'By place (trial)' : 'Same everywhere'}${modes.controlsFlag === 'place' || modes.controlsFlag === 'same' ? ' (link)' : ''}`,
     () => {
@@ -128,25 +195,6 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
     'Joystick: left thumb (or WASD) moves, taps only act. Tap: tap the floor to walk. Both: either',
     'Controls',
   );
-  // FREE ROTATION (owner 2 Dec): Camera: Free (default) / Snap to quarters. Main.ts read the stored value before the rigs were made.
-  menu.addSetting(
-    () => `Camera: ${cameraSnap() ? 'Snap to quarters' : 'Free'}`,
-    () => {
-      setCameraSnap(!cameraSnap());
-      savePrefs(storage, { ...loadPrefs(storage), cameraSnap: cameraSnap() });
-      if (cameraSnap()) h.snapNow();
-    },
-    'Free: turn the room to any angle (two-finger twist, right-drag, the rotate buttons, Z / C). Snap: a turn settles on the nearest quarter view',
-    'Controls',
-  );
-  // ST3-3 NAMEPLATES: Names: Near / All / Off (default Near).
-  menu.addSetting(
-    () => h.names.label(),
-    () => h.names.cycle(),
-    'Near: names of people close to you (guests and sellers only when you walk up or tap them). All: everyone in sight. Off: no name plates',
-    'Controls',
-  );
-  return { quickBreak: () => quickBreak, sweep: () => sweep };
 }
 
 /**

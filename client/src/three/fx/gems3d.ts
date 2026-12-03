@@ -13,9 +13,9 @@ const hexOf = (n: PaletteName): string => PALETTE[PALETTE_NAMES.indexOf(n)]!;
 /** Light from the top-left, a little toward the camera. */
 const LIGHT = new THREE.Vector3(-0.6, 0.75, 0.35).normalize();
 
-/** A chunky brilliant cut (6 sides: table, crown, girdle, pavilion), unit girdle radius, flat faces coloured by the ramp. */
+/** A chunky brilliant cut (8 sides like the currency icon, fx/gemIcon3d.ts: table, crown, girdle, pavilion), unit girdle radius, flat faces coloured by the ramp. */
 export function gemGeometry(ramp: readonly [PaletteName, PaletteName, PaletteName]): THREE.BufferGeometry {
-  const N = 6;
+  const N = 8;
   const ring = (r: number, y: number, turn = 0): THREE.Vector3[] =>
     Array.from({ length: N }, (_, i) => new THREE.Vector3(Math.cos(((i + turn) / N) * Math.PI * 2) * r, y, Math.sin(((i + turn) / N) * Math.PI * 2) * r));
   const table = ring(0.55, 0.62, 0.5);

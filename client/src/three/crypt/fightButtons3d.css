@@ -104,3 +104,74 @@ body:not(.in-mine3d) #ui .fb3d-mine {
 :root[data-size='phone'] #ui .fb3d .key-hint {
   display: none;
 }
+
+/* TWO THUMBS ACTION meaning (fightButtons3d.ts meaning(): data-act attack | use | down | dig | none + .fb3d-act-label; .dim = nothing to do).
+   ICONS R11 (artist): ONE picture per meaning from the baked icon family (fx/iconBakeList.ts ACTION_ICONS + TOOL_UI): attack = the sword
+   (the button's own pixel-icon), use = an open treasure chest, down = a ladder in a hole, dig = the pickaxe. The swapped picture is the
+   disc's ::before (the sword stays in the DOM, hidden), so no markup changes; a short pop when the meaning changes (reduced motion: none).
+   The word is a small ink pill UNDER the disc (it no longer covers the picture). */
+#ui .fb3d-attack:is([data-act='use'], [data-act='down'], [data-act='dig']) > .pixel-icon {
+  visibility: hidden;
+}
+#ui .fb3d-attack:is([data-act='use'], [data-act='down'], [data-act='dig'])::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 40px;
+  height: 40px;
+  background: center / contain no-repeat;
+  pointer-events: none;
+}
+#ui .fb3d-attack[data-act='use']::before {
+  background-image: url('../../assets/ui/icons/act_use.png');
+  animation: fb3d-act-use 0.18s ease-out;
+}
+#ui .fb3d-attack[data-act='down']::before {
+  background-image: url('../../assets/ui/icons/act_down.png');
+  animation: fb3d-act-down 0.18s ease-out;
+}
+#ui .fb3d-attack[data-act='dig']::before {
+  background-image: url('../../assets/ui/icons/pickaxe.png');
+  animation: fb3d-act-dig 0.18s ease-out;
+}
+/* three names, so the pop replays on every change between them */
+@keyframes fb3d-act-use { from { transform: scale(0.7); opacity: 0.4; } }
+@keyframes fb3d-act-down { from { transform: scale(0.7); opacity: 0.4; } }
+@keyframes fb3d-act-dig { from { transform: scale(0.7); opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) {
+  #ui .fb3d-attack[data-act]::before {
+    animation: none;
+  }
+}
+#ui .fb3d .fb3d-act-label {
+  position: absolute;
+  left: 50%;
+  bottom: -17px;
+  transform: translateX(-50%);
+  padding: 1px 6px 2px;
+  border-radius: var(--r-full, 999px);
+  background: rgba(24, 20, 37, 0.82);
+  box-shadow: 0 0 0 1px rgba(254, 174, 52, 0.45);
+  font-family: var(--font), sans-serif;
+  font-size: 11px;
+  line-height: 12px;
+  white-space: nowrap;
+  text-align: center;
+  color: #fee761;
+  pointer-events: none;
+}
+#ui .fb3d-attack.dim::before {
+  opacity: 0.55;
+}
+#ui .fb3d .fb3d-act-label[hidden] {
+  display: none;
+}
+#ui .fb3d-attack.dim > .pixel-icon {
+  opacity: 0.55;
+}
+/* the two-thumbs ACTION disc is 68 px with a 44 px picture (core/thumbs3d.css): the swapped pictures match it */
+body.thumbs-on #ui .fb3d-attack[data-act]::before {
+  width: 44px;
+  height: 44px;
+}
