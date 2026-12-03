@@ -27,7 +27,9 @@ export type XpEvent =
   /** New Book entries (first time an id is seen). */
   | { t: 'book_entry'; count: number }
   /** A quest or achievement reward taken. */
-  | { t: 'claim' };
+  | { t: 'claim' }
+  /** WG12: a realm landmark found the first time (realm/landmarks.ts). */
+  | { t: 'landmark' };
 
 export const XP_TABLE = xpData;
 
@@ -63,6 +65,8 @@ export function xpFor(e: XpEvent): number {
       return x.bookEntry * Math.max(0, Math.floor(e.count));
     case 'claim':
       return x.claim;
+    case 'landmark':
+      return x.landmark;
   }
 }
 

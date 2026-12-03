@@ -15,6 +15,9 @@ import { sweepLength, toolHardness } from './sweep.ts';
 import { world2 } from './realm/gen2/world.ts';
 import { REALM_TREE_GEMS } from './config/realmTrees.ts';
 import { AVG_TREE_WOOD, chopSecondsPerTree } from './balanceWorld.ts';
+import { getFurnitureType } from './furniture.ts';
+import { LANDMARKS } from './realm/landmarks.ts';
+import { xpFor } from './xp.ts';
 
 export interface RealmYield {
   /** Breakable terrain cells in the start window (y 1 up; bedrock and lava never break). */
@@ -87,4 +90,13 @@ export function worldStartYield(seed: number): WorldYield {
   const itemValue = dig.itemValue + trees * AVG_TREE_WOOD * getMaterialType('wood').baseValue;
   const gems = dig.gems + trees * REALM_TREE_GEMS;
   return { cells: dig.cells, minutes, gems, items, itemValue, dig, trees, valuePerMinute: itemValue / minutes };
+}
+
+/**
+ * WG12 LANDMARKS (one-offs, never a faucet): what finding EVERY landmark on the list pays, at most, in one realm. Gems and gold are 0 by
+ * construction (discoverLandmarks only grants xp and the listed existing decor pieces); balanceRealm.test.ts also checks it on real worlds.
+ */
+export function landmarkOneOffs(): { gems: number; gold: number; xp: number; giftValue: number; gifts: string[] } {
+  const gifts = LANDMARKS.map((d) => d.gift).filter((g): g is string => g !== null);
+  return { gems: 0, gold: 0, xp: LANDMARKS.length * xpFor({ t: 'landmark' }), giftValue: gifts.reduce((n, g) => n + getFurnitureType(g).baseValue, 0), gifts };
 }

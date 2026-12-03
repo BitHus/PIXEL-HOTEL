@@ -31,4 +31,6 @@ export * from './waterFish.ts';
 export * from './pondStock.ts';
 // C3 = toy blocks on the realm grid (song notes, the spring under the feet).
 export * from './toys.ts';
+// WG12 = first landmarks (fixed list, found once each, xp + one decor piece).
+export * from './landmarks.ts';
 export * from './api.ts';
