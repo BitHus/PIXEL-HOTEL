@@ -109,4 +109,24 @@ describe('realm punch (S2)', () => {
     expect(hitRealmBlock(planted, g, ground, 1000, 0, always(0), null)).toEqual({ ok: false, problem: 'planted' });
     expect(hitRealmBlock(s, g, { x: ground.x + 4, y: ground.y, z: ground.z }, 1000, 0, always(0), body)).toEqual({ ok: false, problem: 'reach' });
   });
+
+  it('SH4: stained glass goes in the realm like any bag block and breaking it pays no gems (rng 0: the block comes back)', () => {
+    const { s, g, ground, body } = realmKit({ red_glass: 2 });
+    const p = placeRealmBlock(s, g, { ...ground, n: up }, 'red_glass', 100, body);
+    if (!p.ok) throw new Error(p.problem);
+    expect(p.kind).toBe('red_glass');
+    let state = p.state;
+    let last = 0;
+    let r = hitRealmBlock(state, g, p.cell, 1000, last, always(0), body, { ground: false });
+    for (let t = 1000; r.ok && r.kind === 'cracked'; ) {
+      state = r.state;
+      last = t;
+      t += CD;
+      r = hitRealmBlock(state, g, p.cell, t, last, always(0), body, { ground: false });
+    }
+    if (!r.ok || r.kind !== 'broken') throw new Error('not broken');
+    expect(r.drops).toEqual({ materials: { red_glass: 1 }, gems: 0 });
+    expect(r.state.player.wallet.gems).toBe(s.player.wallet.gems);
+    expect(r.state.player.materials.red_glass).toBe(2);
+  });
 });
