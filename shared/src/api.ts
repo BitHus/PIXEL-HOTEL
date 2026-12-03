@@ -7,6 +7,7 @@ import type { SkillsView } from './skills.ts';
 import type { BookTab } from './book.ts';
 import type { BarId, CropId, DrinkId, DrinkTier, FoodId, FurnitureItem, GearId, MaterialId, Player, Point, Facing, Rank, SeedId, StyleKind } from './types.ts';
 import type { FishInput, FishSession } from './fishing.ts';
+import type { FishFamily } from './fish.ts';
 import type { ChopKind } from './woodcut.ts';
 import type { RoomLevel } from './config.ts';
 import type { NewPlayerChoice } from './newPlayer.ts';
@@ -307,6 +308,12 @@ export interface ChopUpdate {
 }
 
 /** Walking to a cast spot (step 9f): the path (starting at the avatar), the spot and where the bobber lands. */
+/** GP3-9: the dish (food id) used as bait and the family it aims at. */
+export interface FishBait {
+  dish: string;
+  family: FishFamily;
+}
+
 export interface CastPlan {
   path: Point[];
   spot: Point;
@@ -629,7 +636,8 @@ export interface GameAPI extends RealmGameAPI {
   /** Walks to the shore or pier spot nearest to a tapped water point and returns the plan (null = no way). */
   castAt(target: Point): Promise<CastPlan | null>;
   /** Casts the line (rolls the catch with the player's rod). Null if not on the lakeside; a running session is kept. */
-  fishStart(): Promise<FishSession | null>;
+  /** GP3-9: with `bait` a cooked dish from the bag is used up and the cast rolls only fish of that family (rare or better); refused (null) if the dish is not in the bag or not valid bait for the family. */
+  fishStart(bait?: FishBait): Promise<FishSession | null>;
   /** Moves the session on: the inputs first, then dtMs (100 ms ticks). A catch is banked at once. Null without a session. */
   fishStep(inputs: readonly FishInput[], dtMs: number): Promise<FishUpdate | null>;
   /** Stops fishing without a result (the player walked away). */

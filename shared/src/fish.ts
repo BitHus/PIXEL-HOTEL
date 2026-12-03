@@ -7,6 +7,9 @@ import type { Icon } from './icons.ts';
 import fishData from '../data/fish.json';
 import type { FishId, Rank, ThingId } from './types.ts';
 
+export type FishFamily = 'river' | 'pond' | 'deep';
+export const FISH_FAMILIES: readonly FishFamily[] = ['river', 'pond', 'deep'];
+
 export interface CatchType {
   id: FishId | ThingId;
   name: string;
@@ -19,6 +22,8 @@ export interface CatchType {
   /** Fish only: the size range of a catch in cm. */
   minCm?: number;
   maxCm?: number;
+  /** Fish only (GP3-9): the species families bait can aim at. */
+  family?: FishFamily[];
   /** The weight among the catches of the same rank (fish 3, things 1). */
   weight: number;
 }
