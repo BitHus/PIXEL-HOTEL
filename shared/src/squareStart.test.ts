@@ -82,9 +82,9 @@ describe('START IN THE TOWN (square start)', () => {
     }
   });
 
-  it('flag OFF again (4 Dec night: guide dead end from the square); with the flag on a NEW game starts on the square, older saves never move', () => {
+  it('flag ON (F7 fixed); with the flag on a NEW game starts on the square, older saves never move', () => {
     expect(CASTLE_SQUARE_ENABLED).toBe(true);
     expect(startsOnSquare('classic', true)).toBe(true);
-    expect(startsOnSquare(null, CASTLE_SQUARE_ENABLED)).toBe(true);
+    expect(startsOnSquare(null, CASTLE_SQUARE_ENABLED)).toBe(false);
   });
 });
