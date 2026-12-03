@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import stallData from '../data/stalls.json';
 import { getBlockType } from './blockTypes.ts';
 import { hatCatalogPrice } from './clothing.ts';
-import { BUILD_CELL, SQUARE_FRONT_TABLE, SQUARE_H, SQUARE_ROOM_ID, SQUARE_W } from './config.ts';
+import { BUILD_CELL, SQUARE_DAY_CAP_ENABLED, SQUARE_FRONT_TABLE, SQUARE_H, SQUARE_ROOM_ID, SQUARE_W } from './config.ts';
 import { blockPrice, catalogPrice, catalogTypes } from './economy.ts';
 import { seedsForSale } from './farm.ts';
 import { createNewPlayer } from './newPlayer.ts';
@@ -118,7 +118,7 @@ describe('castle square stalls (CS1)', () => {
     }
     expect(JSON.stringify(v)).not.toMatch(/until|ends|expire|deadline/i);
     // CS3: the only amount is the soft day cap, and only on pieces and packs (never seeds, blocks, potions, hats or styles).
-    for (const s of v.stalls) for (const r of s.rows) expect(r.dayLeft === null).toBe(r.kind !== 'furniture' && r.kind !== 'packs');
+    for (const s of v.stalls) for (const r of s.rows) expect(r.dayLeft === null).toBe(!SQUARE_DAY_CAP_ENABLED || (r.kind !== 'furniture' && r.kind !== 'packs'));
   });
 
   it('no pressure in the data: no stock, limits, expiry, discount or countdown fields or words', () => {
