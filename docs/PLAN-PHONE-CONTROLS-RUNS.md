@@ -1,4 +1,4 @@
-# PLAN PHONE CONTROLS IN RUNS (Fable draft 3 Dec 2026; condensed by the manager). Status: PROPOSAL, build T1.. behind ?controls=thumbs
+# PLAN PHONE CONTROLS IN RUNS (Fable draft 3 Dec 2026; condensed by the manager). Status: OWNER OK 3 Dec late (all 5 questions: yes). Build T2-T8, build T1.. behind ?controls=thumbs
 Owner 3 Dec: "het spelen op telefoon werkt vreemd in de mine: touchscreen EN een random verborgen joystick links". Scope: crypt, mine caves, realm mining, fishing. Rooms keep today's behaviour.
 
 ## Diagnosis (from the code, not a phone)
