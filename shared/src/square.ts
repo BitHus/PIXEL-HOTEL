@@ -8,13 +8,14 @@
 import stallData from '../data/stalls.json';
 import { getBlockType } from './blockTypes.ts';
 import { getClothing, hatCatalogPrice, HATS } from './clothing.ts';
-import { BUILD_CELL, SQUARE_FRONT_TABLE, SQUARE_H, SQUARE_OPEN_SLICE, SQUARE_ROOM_ID, SQUARE_W } from './config.ts';
+import { BUILD_CELL, SQUARE_FIXED_MAX, SQUARE_FRONT_TABLE, SQUARE_H, SQUARE_OPEN_SLICE, SQUARE_ROOM_ID, SQUARE_W } from './config.ts';
 import { blockPrice, catalogBlocks, catalogPrice, catalogTypes } from './economy.ts';
 import { seedsForSale } from './farm.ts';
 import { getFurnitureType, poseAtCell, roomBlockers, type FurnitureLookup } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { GEAR_TYPES } from './gear.ts';
 import { getMaterialType } from './materials.ts';
+import { dayCounts, dayLeft } from './stallCap.ts';
 import { buildNavGrid, findPath, type NavGrid } from './nav.ts';
 import { PACK_TYPES } from './packs.ts';
 import { ROOM_SHAPES, type Room, type RoomKind, type RoomShape } from './room.ts';
@@ -45,6 +46,9 @@ export interface StallDef {
   cell: { c: number; r: number };
   sells: SellSpec[];
   opens?: 'forge' | 'packs';
+  /** CS3 (Q4): the stall's FIXED rows ("Always here", at most SQUARE_FIXED_MAX ids of its own goods); the rest rotates as ONE weekly row.
+   * A stall without it keeps the CS2 front table (a weekly spotlight of SQUARE_FRONT_TABLE). */
+  fixed?: string[];
 }
 
 /** One good at a stall: everything the panel shows, priced by the catalog's own rule. */
@@ -60,6 +64,8 @@ export interface StallRow {
   canAfford: boolean;
   /** Hats and styles: already yours (cannot be bought twice). */
   have: boolean;
+  /** CS3 soft day cap (stallCap.ts): how many more you may buy today, or null (never capped: basics and one-time goods). */
+  dayLeft: number | null;
 }
 
 export interface StallView {
@@ -75,6 +81,11 @@ export interface StallView {
   next: StallRow[];
   /** Everything the stall sells (always complete). Empty when closed. */
   rows: StallRow[];
+  /** CS3 (Q4) stalls with fixed rows: the fixed rows ("Always here"); empty for a front-table stall or when closed. */
+  fixed: StallRow[];
+  /** CS3: this week's ONE rotating row and next week's (null when every good is fixed). */
+  weekly: StallRow | null;
+  nextWeekly: StallRow | null;
 }
 
 export interface SquareView {
@@ -253,13 +264,15 @@ function ownedOf(state: GameState, kind: GoodsKind, id: string): { owned: number
   }
 }
 
-/** A stall's full list for this state: names, the catalog's prices, what you have, what you can afford. */
-export function stallStock(id: StallId, state: GameState): StallRow[] {
+/** A stall's full list for this state at a time: names, the catalog's prices, what you have, what you can afford, the soft day cap (CS3). */
+export function stallStock(id: StallId, state: GameState, atMs = 0): StallRow[] {
   const gems = state.player.wallet.gems;
+  const counts = dayCounts(state, atMs);
   return stallGoods(id).map((g) => {
     const price = goodsPrice(g.kind, g.id);
     const o = ownedOf(state, g.kind, g.id);
-    return { kind: g.kind, id: g.id, ...goodsName(g.kind, g.id), price, owned: o.owned, have: o.have, canAfford: !o.have && gems >= price };
+    const left = dayLeft(state, g.kind, g.id, atMs, counts);
+    return { kind: g.kind, id: g.id, ...goodsName(g.kind, g.id), price, owned: o.owned, have: o.have, canAfford: !o.have && gems >= price && left !== 0, dayLeft: left };
   });
 }
 
@@ -298,6 +311,23 @@ export function frontTable(id: StallId, week = 0): string[] {
     if (!out.includes(x)) out.push(x);
   }
   return out;
+}
+
+/** CS3 (Q4): a stall's FIXED rows, in its data order (only goods it really sells; at most SQUARE_FIXED_MAX). Empty = a front-table stall. */
+export function fixedGoods(id: StallId): string[] {
+  const own = new Set(stallGoods(id).map((g) => g.id));
+  return (getStall(id)?.fixed ?? []).filter((x) => own.has(x)).slice(0, SQUARE_FIXED_MAX);
+}
+
+/** CS3 (Q4): the ONE weekly row of a fixed-row stall: a seeded rotation over its other goods (the same for everyone, Monday UTC weeks as
+ * cravings.ts; every one of them comes once per cycle). Null for a front-table stall or when every good is fixed. */
+export function weeklyPick(id: StallId, week = 0): string | null {
+  const fixed = fixedGoods(id);
+  if (fixed.length === 0) return null;
+  const rest = stallGoods(id).map((g) => g.id).filter((x) => !fixed.includes(x));
+  if (rest.length === 0) return null;
+  const cycle = Math.floor(week / rest.length);
+  return frontCycle(id, rest, cycle)[week - cycle * rest.length]!;
 }
 
 // ---------- the room ----------

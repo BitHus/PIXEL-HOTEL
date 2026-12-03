@@ -1,3 +1,4 @@
+2026-12-03 [worker CS3] CASTLE SQUARE CS3 THE OTHER STOCK STALLS (flag still off, ?square=1): cooper, mason, weaver, smith (Open the forge + potion shelf) and Parcel Counter (pack cards with odds) open; fixed 'Always here' rows + ONE weekly row + 'Also here'; soft day cap 20 per piece/pack (OWNER OPEN); every catalog thing in exactly one stall (test). NOTES CASTLE SQUARE CS3.
 2026-12-03 [worker TESTER 3 DEC B] FIXLIST items 2-7: letter envelope hides behind panels/bag, realm toasts clear of Punch/Jump, far toys check (harness only; e2e resync()), plain 'taken' toast, bag drawer without double hotbar (cap 440 px), roof fade behind the tavern + camera reset to the front on realm entry (gen 2 spawn).
 
 # PROJECT NEWS (every session and every worker reads the top 30

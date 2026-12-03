@@ -31,7 +31,7 @@ const GRAND_SOON = 'Coming soon';
 const LAYOUT: Record<PinId, { place: Place | null; name: string; x: number; y: number; status: string }> = {
   farm: { place: 'farm', name: 'Your farm', x: 22, y: 12, status: 'Crops, soil and seeds' },
   grand: { place: null, name: 'Grand Hotel', x: 78, y: 12, status: 'Meet people, find rooms' },
-  square: { place: null, name: 'Castle Square', x: 50, y: 18, status: 'Market stalls: seeds and furniture' },
+  square: { place: null, name: 'Castle Square', x: 50, y: 18, status: 'Market stalls: seeds, furniture, blocks, hats, parcels' },
   realm: { place: 'realm', name: 'Your land', x: 22, y: 36, status: 'Build and dig your own land' },
   tavern: { place: 'shop', name: 'Your tavern', x: 50, y: 42, status: 'Guests, drinks and dishes' },
   mine: { place: 'mine', name: 'Mine tunnel', x: 78, y: 62, status: 'Explore the caves' },

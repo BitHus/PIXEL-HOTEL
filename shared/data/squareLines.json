@@ -25,22 +25,30 @@
       { "text": "A tap that runs dry is a guest that walks." },
       { "text": "Oak hoops, oak staves, nothing leaks." },
       { "text": "One of your taps is running low. Brew a little more tonight.", "when": "tap_low" },
-      { "text": "{drink} is the talk of the town this week.", "when": "craving" }
+      { "text": "{drink} is the talk of the town this week.", "when": "craving" },
+      { "text": "Put the stove near a prep table. The kitchen likes company." },
+      { "text": "Every stave bent by hand. You can smell the oak." }
     ],
     "chip_chisel": [
       { "text": "Stone lasts. Paint only looks like it does." },
       { "text": "Lay the floor first. The rest follows." },
-      { "text": "Ten blocks a bundle, cut square." }
+      { "text": "Ten blocks a bundle, cut square." },
+      { "text": "A stair is just a block that learned to be polite." },
+      { "text": "Planks for warmth, stone for the cellar. That's the old way." }
     ],
     "loose_thread": [
       { "text": "A hat says who you are before you do." },
       { "text": "Red for a brewer, green for a gardener. Or the other way round." },
-      { "text": "Mind the hems on those stairs." }
+      { "text": "Mind the hems on those stairs." },
+      { "text": "Every hat here is stitched twice. Once for luck." },
+      { "text": "A cook's cap keeps the hair out of the stew." }
     ],
     "square_anvil": [
       { "text": "Bring me three ore and a little patience." },
       { "text": "Copper for a start, iron for a habit." },
-      { "text": "A good pick makes a short trip." }
+      { "text": "A good pick makes a short trip." },
+      { "text": "Take a potion down the crypt. The dark is rude." },
+      { "text": "The forge is hot all day. Bring the ore when you have it." }
     ],
     "odd_shelf": [
       { "text": "No idea what it is. Lovely, though." },
@@ -50,7 +58,9 @@
     "parcel_counter": [
       { "text": "It's all written on the card. Read it first, love." },
       { "text": "Every parcel says what it may hold, and how often." },
-      { "text": "No ribbon, no bows. Just the card and the parcel." }
+      { "text": "No ribbon, no bows. Just the card and the parcel." },
+      { "text": "A second of the same coat? It goes in your bag as a spare." },
+      { "text": "Parcels are paid in coins you earned. Nothing else, ever." }
     ]
   }
 }

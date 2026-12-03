@@ -12,6 +12,16 @@ import { furnitureModel } from '../models.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import { roleLook } from '../people/roles3d.ts';
 import { bake, bakedGlow, bakedSolid, freeTemplate } from './squareBake.ts';
+import { cooperGoods, masonGoods, parcelGoods, smithGoods, weaverGoods } from './stallGoods3d.ts';
+
+/** CS3: the goods of the other stock stalls (stallGoods3d.ts). */
+const GOODS: Partial<Record<StallId, (t: THREE.Object3D) => void>> = {
+  hoop_stave: cooperGoods,
+  chip_chisel: masonGoods,
+  loose_thread: weaverGoods,
+  square_anvil: smithGoods,
+  parcel_counter: parcelGoods,
+};
 
 /** The canopy: a lean-to over the BACK row only (from the back posts to just behind the seller), so the top-down camera always sees the
  * seller over the counter (a roof over the whole stall hid them). */
@@ -227,6 +237,7 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
     frame(tpl, s.awning as PaletteName, false);
     if (s.id === 'seed_barrow') seedGoods(tpl);
     else if (s.id === 'plank_peg') carpenterGoods(tpl);
+    else GOODS[s.id]?.(tpl);
     const b = bake(tpl);
     freeTemplate(tpl);
     const p = at(s);

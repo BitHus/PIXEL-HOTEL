@@ -61,6 +61,10 @@ export function setupSquare3d(h: Square3dHooks) {
     buys: h.buys,
     gems: h.gems,
     stall: async (id) => (await api.getSquare()).stalls.find((s) => s.id === id) ?? null,
+    wardrobe: async () => {
+      const p = await api.getPlayer();
+      return { unlocked: p.unlockedClothing, spares: p.clothingSpares };
+    },
   });
 
   function walkThen(to: Point, then: (() => void) | null): void {
@@ -183,7 +187,7 @@ export function setupSquare3d(h: Square3dHooks) {
       place.leave?.();
       guard.exit();
     },
-    status: (): string => (scene ? 'You are at the market' : 'Market stalls: seeds and furniture'),
+    status: (): string => (scene ? 'You are at the market' : 'Market stalls: seeds, furniture, blocks, hats, parcels'),
   };
 }
 

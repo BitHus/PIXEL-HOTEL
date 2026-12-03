@@ -556,7 +556,12 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (pollV2Due(now)) void pollV2();
     if (questsDue(now)) void refreshQuests();
   };
-  return { onPlayer, guide, refreshHint, tick, steps: FIRST_TEN_STEPS.length };
+  /** CS3: The Square Anvil on the castle square opens the same Workshop panel on its Forge tab (same rules and fees). */
+  const openForge = (): void => {
+    workshop.setTab('forge');
+    panels.show('workshop');
+  };
+  return { onPlayer, guide, refreshHint, tick, openForge, steps: FIRST_TEN_STEPS.length };
 }
 
 export type Progress3d = ReturnType<typeof setupProgress3d>;
