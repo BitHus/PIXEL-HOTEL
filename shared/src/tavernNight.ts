@@ -47,6 +47,8 @@ export interface TavernNight {
   leftUnhappy?: Partial<Record<UnhappyWhy, number>>;
   /** C6 THE SINGER: songs the player joined during the night (song.ts joinSong). Absent = none. */
   songs?: number;
+  /** F4 CELLAR RATS (cellarRats.ts): 'done' once this night's one rat round was played. Optional, no SAVE bump. */
+  rats?: 'done';
   /** Set once the night is over: the card shows until the player closes it (dismissNightCard). */
   ended?: NightEnd;
 }

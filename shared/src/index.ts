@@ -111,6 +111,7 @@ export * from './barSpots.ts';
 export * from './guestsBar.ts';
 export * from './cameraFollow.ts';
 export * from './casks.ts';
+export * from './cellarRats.ts';
 export * from './forge.ts';
 export * from './tavern.ts';
 export * from './tavernNight.ts';

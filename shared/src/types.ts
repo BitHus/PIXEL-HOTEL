@@ -330,6 +330,8 @@ export type LedgerReason =
   // Casks (step K2): fresh mugs into a cask on a keg rack, and the ripened mugs out.
   | 'cask_fill'
   | 'cask_collect'
+  // F4 CELLAR RATS: a mug nibbled out of a cask on a night (a note only, no materials).
+  | 'rats'
   | 'tavern'
   | 'tavern_gift'
   // CEL-4: gold paid for a new room (the cellar).
