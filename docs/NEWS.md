@@ -6,6 +6,8 @@
 2026-12-03 [coder I4 PHOTO MODE] Menu tile Photo (no HUD button): hides the HUD, 4 framing presets (This view / Wide / Cosy close / Top-down), shutter + close X, 2x PNG with optional "<tavern> · PocketBarrel" card, Save / Share (file share, else download), last 12 on this device (IndexedDB, memory fallback) on a Snapshots page; shared/src/photoMode.ts + client/src/three/photo/. No upload, no SAVE bump.
 
 2026-12-03 [coder I3 AMBIENT SOUND] looping WebAudio beds per place (audio/ambienceBed.ts + pure ambienceMix.ts, seamless noise loop, 0.8 s crossfade): tavern rumble + hearth hum + murmur that grows with guests, outdoors/realm soft wind (stronger at night), birds by day / crickets by night as before; Settings > Sound 'Ambience' slider 0-100 (default 60, pref ambienceVolume, scales beds + one-shots); off with sound off, slider 0 or hidden tab. No weather state, so no rain.
+
+2026-12-03 [worker P2 P4] branch PREVIEW workflow (/preview/<branch>/, 5 kept, own localStorage prefix, PREVIEW row in Settings) and a 5-screen screenshot test at 412x915 in ci.yml (npm run visual / visual:update, baselines e2e/visual/baselines); docs/OPS.md.
 2026-12-03 [manager cloud] ROADMAP section IDEAS 3 DEC (owner yes): game I1-I6 (playtest evening, first 10 min, ambient sound, photo mode, weekly small thing, online test plan), process P1-P5 (auto deploy, preview link, weekly picks, screenshot test in CI, e2e cleanup); docs/team/PLAYTEST-WATCHLIST.md + OWNER-WEEKLY-PICKS.md.
 
 2026-12-03 [artist R9] Real bucket icon (empty + water-filled, hotbar gauge) replaces the jar; soft scoop/pour water sounds; rounded 3D mug, plate and waiter tray. Skill icons already real art (99). Sheet docs/art-sheets/icons-r9.png.

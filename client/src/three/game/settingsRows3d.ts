@@ -4,6 +4,7 @@
 import type * as THREE from 'three';
 import { MINE_CAVES_ENABLED } from '@pixel-hotel/shared';
 import { caveMineDebug, setCaveMineDebug } from '../../api/caveDebug.ts';
+import { previewName } from '../../api/previewStorage.ts';
 import { setSquareDebug, squareDebug } from '../square/squareFlag.ts';
 import { loadPrefs, savePrefs } from '../../api/prefs.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
@@ -57,6 +58,9 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
       if (quality.settings.antialias !== quality.contextAntialias) h.toast('Smooth edges change after a reload.');
     }, 'Auto picks for this device. High: sharpest, every candle lights the room. Medium: a bit softer, 6 candle lights near you. Low: no shadows, for slow phones');
   }
+  // P2 PREVIEW LINK: a branch build under /preview/<branch>/ says so here (a Settings row, never a HUD button); its saves are separate.
+  const preview = previewName(location.pathname);
+  if (preview) menu.addSetting(() => `PREVIEW build: ${preview}`, () => h.toast('A test copy of the game. Its saves are separate from the live game.'), 'A test build of a work branch. Your live save is not touched');
   menu.addSetting(() => `Show update letters: ${h.letter.off() ? 'off' : 'on'}`, () => h.letter.setOff(!h.letter.off()), 'Quill the post-pigeon brings a short letter when the game has news', 'Controls');
   menu.addSetting(() => `Welcome back card: ${h.welcome.off() ? 'off' : 'on'}`, () => h.welcome.setOff(!h.welcome.off()), 'A short note of what happened while you were away (2 hours or more)', 'Controls');
   menu.addSetting(

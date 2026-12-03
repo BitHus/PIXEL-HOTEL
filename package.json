@@ -22,6 +22,8 @@
     "server": "npm run start -w server",
     "verify:snapshot": "node tools/verify-snapshot.mjs",
     "shots": "node tools/shots/run.mjs",
+    "visual": "node e2e/visual/run.mjs",
+    "visual:update": "node e2e/visual/run.mjs --update",
     "icon-sheet": "node tools/icon-sheet.mjs"
   },
   "devDependencies": {
