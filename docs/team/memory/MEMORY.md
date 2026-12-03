@@ -45,3 +45,4 @@
 - [event tickets are items](event-tickets-are-items.md) — Owner 3 Dec: event tickets = a plain bag item, not a wallet
 - [docs are suggestions](docs-are-suggestions.md) — Owner 3 Dec: docs rules/opinions (e.g. 250 lines) are suggestions; only core stays fixed
 - [researcher when useful](researcher-when-useful.md) — Owner 3 Dec: manager may start a researcher when it sees a reason (one at a time)
+- [just a game inspired by five](just-a-game-inspired-by-five.md) — Owner 3 Dec: no tavern-gate for features; random block world feels wrong; just a good game from the five

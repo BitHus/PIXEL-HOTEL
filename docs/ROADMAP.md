@@ -44,7 +44,7 @@ B. ICONS: R7 drinks/dishes DONE, R8 soft outline DONE (uncommitted until deploy)
 C. HUD CUT live: no rotate buttons, no stick ring, minimal right column (compass + Worlds + Shop + Build), no light/magnifier button (memory hud-owner-rules-hard). Deploy + check at 412x915 and 360x780.
 D. Unfiled studies to file: RESEARCH-CONTROLS-CAMERA, RESEARCH-INVENTORY-HUD, RESEARCH-CHAT-UI. Midwinter Lights decide by 8 Dec (Q41).
 
-## NEXT 10 (rebuilt 3 Dec late by the planner; fun per effort, no owner blocker, not built; every line gives something to the tavern; no new HUD buttons)
+## NEXT 10 (rebuilt 3 Dec late by the planner; fun per effort, no owner blocker, not built; the old 'must give something to the tavern' rule is RETIRED (owner 3 Dec); no new HUD buttons)
 Previous NEXT 10: all 10 DONE (2.7, D-TR1, EC3+EC4, 2.26, 2.13, C6, W-B3, C3, 3.1, 3.15b). Three LANES run in parallel (no shared files between lanes at the same time).
 LANE A GEN 2 FINISH (three/realm + art): 1. [x] G2-1 CHUNK CULLING (island under 90k tris / 120 calls on phone; realmChunks, water3d, instancedParts, realmTrees3d; DONE 3 Dec: phone worst 94k -> 70k, PERF-2DEC G2-1) M opus -> 4. G2-2 ISLAND LOOKS (giant crown green, willow art, landmark models + found markers, tappable pieces) M opus artist -> 7. I2a+I2c FIRST LAND VISIT + HOTBAR FILL S sonnet.
 LANE B TOOLS + CRAFT (shared rules): 3. WG10 TOOLS + BLOCK FAMILIES + SHOVEL (single-block, faster; family field; tap saving <= 2) S-M opus -> 6. SH7 WORKBENCH DISCOVERY + GP3-3 BENCH HINTS M sonnet -> 9. WG11 TREE FAMILY (logs per kind, tinted planks) M opus.
