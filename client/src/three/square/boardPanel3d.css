@@ -21,3 +21,6 @@
 #ui .square-board-panel .sb-note { margin: 0; color: var(--ui-muted, #8b9bb4); font-size: var(--fs-sm, 13px); }
 #ui .square-board-panel .sb-rules { margin: 0; padding-left: 18px; color: var(--ui-text, #ead4aa); font-size: var(--fs-sm, 13px); }
 #ui .square-errand-panel .sb-handin { align-self: stretch; }
+
+/* FIXLIST 3 DEC C #4: the errand thank-you toast may wrap to 5 lines (the phone rule clamps at 2 and cut the gift line). */
+:root[data-size] #ui .toast.toast.ui-hud.toast-long .toast-text { -webkit-line-clamp: 5; line-clamp: 5; }

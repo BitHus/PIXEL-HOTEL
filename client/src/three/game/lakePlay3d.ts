@@ -5,6 +5,8 @@
 // like the pour. The session runs in shared/src/fishing.ts through the GameAPI (fishStart / fishStep / fishStop). No rules here.
 // W6 POND (the realm's pond by the tavern): place.pond is the same fishing (bobber dip, reel, fish bar) cast from a pond bank in the
 // realm scene: the realm hands it a tap on a water column and its own walk; shared/src/realm/pond.ts picks the bank cell (never water).
+import './lakeBait3d.css';
+import { baitChipWidth } from './baitRow.ts';
 import * as THREE from 'three';
 import {
   bobberState, CHOP_REACH_PX, FISH_TICK_MS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS,
@@ -272,7 +274,8 @@ export function setupLake3d(h: Lake3dHooks) {
   let pick: BaitOffer | null = null;
   let realmOn = false; // the realm is running its frames (pond.update): the row serves realm water casts too
   const baitRow = el('div', 'lake-bait');
-  baitRow.style.cssText = 'position:fixed;display:none;gap:6px;flex-wrap:wrap;justify-content:center;z-index:20;pointer-events:auto;font-family:var(--font)';
+  baitRow.style.cssText = 'position:fixed;display:none;gap:6px;flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;overscroll-behavior:contain;scrollbar-width:none;z-index:20;pointer-events:auto;font-family:var(--font)';
+  baitRow.style.setProperty('-webkit-overflow-scrolling', 'touch');
   h.ui.appendChild(baitRow);
   /** In the free area (core/freeArea.ts): centred in it, just above the hotbar (its bottom edge). */
   function placeBaitRow(): void {
@@ -287,12 +290,14 @@ export function setupLake3d(h: Lake3dHooks) {
     const offers = baitOffers((await api.getInventory()).materials);
     if (pick && !offers.some((o) => o.family === pick!.family && o.dish === pick!.dish)) pick = null;
     baitRow.replaceChildren();
+    const a = freeArea(window.innerWidth, window.innerHeight);
     placeBaitRow();
     if (offers.length === 0 || session || casting) { baitRow.style.display = 'none'; return; }
     const chip = (label: string, on: boolean, o: BaitOffer | null): void => {
-      const b = el('button', 'btn', label);
+      const b = el('button', 'lake-bait-chip', label);
       b.type = 'button';
-      b.style.cssText = `min-height:44px;min-width:44px;font-family:var(--font);${on ? 'outline:2px solid #f4c04a' : ''}`;
+      b.classList.toggle('on', on);
+      b.style.width = `${baitChipWidth(a.w)}px`;
       b.addEventListener('click', () => { pick = o; void refreshBait(); });
       baitRow.appendChild(b);
     };

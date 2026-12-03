@@ -6,6 +6,7 @@ import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import './boardPanel3d.css';
+import { errandThanksText } from './errandText.ts';
 
 export interface ErrandPanel {
   open(): Promise<void>;
@@ -45,7 +46,9 @@ export function createErrandPanel(h: {
         return;
       }
       h.panels.close();
-      h.toast(`${r.thanks} A gift: ${r.giftName}.`);
+      h.toast(errandThanksText(r.thanks, r.giftName));
+      // The multi-line form: the phone clamp (2 lines) would cut the gift line; this toast shows up to 5 (boardPanel3d.css .toast-long).
+      document.querySelector('#ui .toast')?.classList.add('toast-long');
     };
     shell.body.replaceChildren(
       el('h3', 'sb-sub', `${v.name}, ${v.role}`),
