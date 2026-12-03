@@ -21,7 +21,7 @@ import { isSaplingId } from './treeData.ts';
 import { enemyKey } from './seen.ts';
 import { SPLICE_RECIPES, SPLICE_SEEDS, isSpliceResult, pairKey } from './splice.ts';
 import { poolResultSeeds } from './spliceRule.ts';
-import { BOOK_GEM_RANK, VISITORS_BOOK_ID } from './config.ts';
+import { BOOK_GEM_RANK, CARNIVAL_PET_IDS, VISITORS_BOOK_ID } from './config.ts';
 import { gemDrop } from './gems.ts';
 import type { Rank, Rng, SeenMap } from './types.ts';
 
@@ -105,6 +105,8 @@ export function sourceOf(id: string): string {
   if (RENOWN_RANKS.some((k) => k.gift === id)) parts.push('Tavern renown');
   if (isClawPrize(id)) parts.push('Tavern claw');
   if (isGoldPiece(id)) parts.push('Gold exchange');
+  if (id === 'carnival_ticket') parts.push('Quests (carnival)'); // L14b
+  if (CARNIVAL_PET_IDS.includes(id)) parts.push('Carnival prize');
   if (id === VISITORS_BOOK_ID) parts.push('Notable guests');
   // EV3-1 (owner L4): limited event pieces name their event and year ("Midwinter Lights 2026").
   if (MIDWINTER_IDS.includes(id)) parts.unshift(midwinterData.label);

@@ -1,0 +1,31 @@
+// CARNIVAL (owner 3 Dec late, docs/OWNER-DECISIONS.md L14 / L14b / L14c / L14d; ROADMAP L2c). Pure rules only, all behind ONE flag. All numbers PROPOSALS.
+// Time is always passed in (UTC ms); nothing here reads a clock.
+
+/** Kill switch: false = the carnival is never open, tickets are not earned from quests, no prize rolls. Pure rules only, no client yet. */
+export const CARNIVAL_ENABLED = false;
+/** Open every evening from this UTC hour (inclusive) ... */
+export const CARNIVAL_EVENING_START_HOUR = 18;
+/** ... to this UTC hour (exclusive): 18:00 to 23:00. */
+export const CARNIVAL_EVENING_END_HOUR = 23;
+/** Weekend (Saturday and Sunday, UTC) the grounds are open all day. UTC getUTCDay numbers. */
+export const CARNIVAL_WEEKEND_DAYS: readonly number[] = [6, 0];
+
+/** L14b: carnival tickets a finished quest / board request / errand adds (a plain bag item 'carnival_ticket'; never gems or gold). */
+export const CARNIVAL_TICKET_PER_QUEST = 1;
+/** L14b: tickets one game costs. */
+export const CARNIVAL_TICKETS_PER_GAME = 1;
+
+// L14c PRIZES (shared/src/carnivalPrizes.ts): rank first (RANK_WEIGHTS, as packs), then a kind by these weights, then an item.
+/** Gems a gem prize pays by rank (tiny). */
+export const CARNIVAL_GEMS_BY_RANK = { common: 2, rare: 4, ultra_rare: 8, legendary: 0 } as const;
+/** Hard cap on the gems of any one prize, whatever the table says. */
+export const CARNIVAL_GEM_CAP = 10;
+/** Kind weights per rank (a kind with no item of that rank is skipped). The legendary rank is the tiny follower pet only. */
+export const CARNIVAL_KIND_WEIGHTS = {
+  common: { gems: 50, furniture: 30, clothing: 20 },
+  rare: { gems: 30, furniture: 40, clothing: 30 },
+  ultra_rare: { gems: 20, furniture: 40, clothing: 40 },
+  legendary: { pet: 100 },
+} as const;
+/** The legendary tiny follower pets (original, cosmetic: follows you, no stats; tradeable like every item, L14d). Ids only; art comes later. */
+export const CARNIVAL_PET_IDS: readonly string[] = ['pet_ember_mouse', 'pet_lantern_moth', 'pet_pocket_dragon'];
