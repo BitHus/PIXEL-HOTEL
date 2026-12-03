@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COMPANION_GROW_MULT, FARM_START_SOIL } from './config.ts';
 import { plantSeed } from './farm.ts';
-import { applyCompanions, arePartners, boostPlant, COMPANION_PAIRS, companionLinks, companionsOf, realmKeyNeighbours, roomKeyNeighbours, roomNeighbourKeys } from './farmCompanions.ts';
+import { applyCompanions, arePartners, boostPlant, COMPANION_PAIRS, companionLine, companionLinks, companionsOf, realmKeyNeighbours, roomKeyNeighbours, roomNeighbourKeys } from './farmCompanions.ts';
 import type { BlockContext } from './blocks.ts';
 import { applyChange } from './ledger.ts';
 import { CROP_TYPES, isSeedId } from './materials.ts';
@@ -133,5 +133,13 @@ describe('GP3-7 in plantSeed (the farm)', () => {
     const farm = b.state.rooms.find((x) => x.id === s.player.farmRoomId)!;
     expect(farm.plants[`${c},${r}`]!.readyAt).toBe(1000 + Math.round(seedGrowMs('turnip_seed') * COMPANION_GROW_MULT));
     expect(farm.plants[`${c + 1},${r}`]!.readyAt).toBe(1000 + Math.round(seedGrowMs('potato_seed') * COMPANION_GROW_MULT));
+  });
+});
+
+describe('GP3-7 companionLine (item card)', () => {
+  it('names the partners, null for a seed without one', () => {
+    expect(companionLine('beet_seed', (id) => id.replace('_seed', ''))).toBe('Grows 20% faster beside leek');
+    expect(companionLine('potato_seed', (id) => id.replace('_seed', ''))).toBe('Grows 20% faster beside turnip or carrot');
+    expect(companionLine('dirt_seed')).toBeNull();
   });
 });

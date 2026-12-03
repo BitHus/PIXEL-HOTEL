@@ -115,3 +115,11 @@ export function realmKeyNeighbours(key: string): string[] {
   const [x, y, z] = key.split(',').map(Number) as [number, number, number];
   return realmNeighbourKeys({ x, y, z });
 }
+
+/** The item-card line of a seed: "Grows 20% faster beside <partner>" (partners joined by "or"), or null for a seed without a partner. `nameOf` gives the display name. */
+export function companionLine(seedId: string, nameOf: (id: string) => string = (id) => id): string | null {
+  const partners = companionsOf(seedId);
+  if (partners.length === 0) return null;
+  const pct = Math.round((1 - COMPANION_GROW_MULT) * 100);
+  return `Grows ${pct}% faster beside ${partners.map(nameOf).join(' or ')}`;
+}

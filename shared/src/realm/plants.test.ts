@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCK_HIT_COOLDOWN_MS } from '../config/blocks.ts';
-import { SEED_GROW_MS } from '../config/farm.ts';
+import { COMPANION_GROW_MULT, SEED_GROW_MS } from '../config/farm.ts';
 import { REALM_PLANT_CAP } from '../config/realm.ts';
 import { ledgerMaterials } from '../testState.ts';
 import { R_LAVA, setCell } from './grid.ts';
@@ -96,5 +96,22 @@ describe('realm plants (S2)', () => {
     if (!p.ok) throw new Error(p.problem);
     const at = 1000 + SEED_GROW_MS.common;
     expect(hitRealmPlant(p.state, ground, at, at - BLOCK_HIT_COOLDOWN_MS + 1, always(0), body)).toEqual({ ok: false, problem: 'cooldown' });
+  });
+
+  it('GP3-7: a crop planted beside its partner (same y) grows its time left x0.8, both plants, once', () => {
+    const { s, g, ground, body } = realmKit();
+    const beside = { ...ground, x: ground.x + 1 };
+    const withSeeds = { ...s, player: { ...s.player, materials: { ...s.player.materials, turnip_seed: 3, potato_seed: 3 } } };
+    const a = plantRealmSeed(withSeeds, g, ground, 'turnip_seed', 1000, body);
+    if (!a.ok) throw new Error(a.problem);
+    const solo = a.state.realm.plants[key(ground)]!;
+    expect(solo.companion).toBeUndefined();
+    const b = plantRealmSeed(a.state, g, beside, 'potato_seed', 2000, body);
+    if (!b.ok) throw new Error(b.problem);
+    const p1 = b.state.realm.plants[key(ground)]!;
+    const p2 = b.state.realm.plants[key(beside)]!;
+    expect(p1.companion && p2.companion).toBe(true);
+    expect(p1.readyAt).toBeLessThan(solo.readyAt);
+    expect(p1.readyAt).toBe(2000 + Math.ceil((solo.readyAt - 2000) * COMPANION_GROW_MULT - 1e-6));
   });
 });

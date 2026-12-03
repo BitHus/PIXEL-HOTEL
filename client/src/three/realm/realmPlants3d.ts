@@ -5,8 +5,8 @@
 // and stage, so 100 turnips cost the draw calls of one. plantModel clones share their template's geometry; the splice marker and the
 // glint are shared too.
 import * as THREE from 'three';
-import { parseRealmKey, type Plant } from '@pixel-hotel/shared';
-import { ball, cyl, mat } from '../kit.ts';
+import { companionLinks, parseRealmKey, realmKeyNeighbours, type Plant } from '@pixel-hotel/shared';
+import { ball, cyl, hex, mat } from '../kit.ts';
 import { plantModel } from '../blocks/plants3d.ts';
 import { plantState } from '../blocks/plantLooks.ts';
 import { InstancedParts } from './instancedParts.ts';
@@ -14,6 +14,7 @@ import { InstancedParts } from './instancedParts.ts';
 const RECHECK_MS = 1000;
 const SHAKE_MS = 360;
 const POP_MS = 420;
+const linkMat = new THREE.LineBasicMaterial({ color: hex('lime'), transparent: true, opacity: 0.7 });
 const glintGeo = new THREE.OctahedronGeometry(0.06, 0);
 let spliceTemplate: THREE.Group | null = null;
 /** The splice marker (a stake with a ball), one template, cloned (shared geometry: instanced). */
@@ -42,6 +43,8 @@ export class RealmPlants3d {
   private checkedAt = 0;
   private readonly pops: { mesh: THREE.Group; age: number }[] = [];
   private readonly parts = new InstancedParts(this.group);
+  private links: THREE.LineSegments | null = null;
+  private linkSig = '';
 
   constructor(parent: THREE.Object3D) {
     this.group.name = 'realmPlants';
@@ -84,6 +87,32 @@ export class RealmPlants3d {
       this.parts.remove(v.root);
       this.views.delete(host);
     }
+    this.setLinks(plants);
+  }
+
+  /** GP3-7 companion rows: a thin line low between two partner plants side by side (realm: same y, shared companionLinks). */
+  private setLinks(plants: Readonly<Record<string, Plant>>): void {
+    const links = companionLinks(plants, realmKeyNeighbours);
+    const sig = links.map((l) => l.join('|')).join(';');
+    if (sig === this.linkSig) return;
+    this.linkSig = sig;
+    if (this.links) {
+      this.group.remove(this.links);
+      this.links.geometry.dispose();
+      this.links = null;
+    }
+    if (links.length === 0) return;
+    const pts: number[] = [];
+    for (const [a, b] of links) {
+      for (const k of [a, b]) {
+        const c = parseRealmKey(k);
+        if (c) pts.push(c.x + 0.5, c.y + 1.04, c.z + 0.5);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    this.links = new THREE.LineSegments(geo, linkMat);
+    this.group.add(this.links);
   }
 
   /** A punch on an unripe plant: it shakes. */
@@ -137,5 +166,6 @@ export class RealmPlants3d {
     this.pops.length = 0;
     this.views.clear();
     this.plants = {};
+    this.setLinks({});
   }
 }
