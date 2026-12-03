@@ -165,3 +165,36 @@ body.thumbs-on.hand-left #ui .rl3d .rl3d-jump {
     max-width: calc(100vw - 8px - 160px - env(safe-area-inset-left) - env(safe-area-inset-right));
   }
 }
+
+/* LW5 SIGNPOST CARD (realmArrival3d.ts; placeholder look for the artist): the landmark names over the signpost while you stand near it. */
+.rl3d-sign {
+  position: fixed;
+  z-index: 8;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 18px;
+  color: #ead4aa;
+  background: #181425e6;
+  border: 2px solid #733e39;
+  border-radius: 6px;
+  padding: 4px 8px;
+  max-width: min(260px, 80vw);
+  white-space: nowrap;
+}
+.rl3d-sign[hidden] {
+  display: none;
+}
+.rl3d-sign-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.rl3d-sign-arrow {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  background: #feae34;
+  clip-path: polygon(0 35%, 55% 35%, 55% 0, 100% 50%, 55% 100%, 55% 65%, 0 65%);
+}

@@ -82,9 +82,14 @@ function iconHint(g: CanvasRenderingContext2D, look: BlockLook, top: boolean, S:
     g.fillRect(0, 21, S, 4);
   }
   if (look.pattern === 'planks') {
-    // board seams 2 texels dark, so planks read as boards (not dirt) at 32 px
-    g.fillStyle = shade(base, -0.45);
+    // board seams 2 texels, so planks read as boards (not dirt) at 32 px; R11: softer seams on a calmer face (3 boards, not 4)
+    g.fillStyle = shade(base, -0.3);
+    for (let y = 10; y < S; y += 11) g.fillRect(0, y, S, 2);
+  } else if (look.pattern === 'brick' && !top && look.glow === 0) {
+    // R11: brick = 4 clean courses with staggered joints in a light tone of the brick on the calmed face (the game's mottled bricks were noise at 14 px)
+    g.fillStyle = shade(base, 0.22); // a lighter tone of the brick itself, not a cream grid
     for (let y = 7; y < S; y += 8) g.fillRect(0, y, S, 2);
+    for (let row = 0; row < 4; row++) for (let x = row % 2 ? 7 : 15; x < S; x += 16) g.fillRect(x, row * 8, 2, 7);
   } else if (look.pattern === 'metal') {
     // a bright sheen band across the upper-left: metal, not clay
     g.fillStyle = shade(base, 0.45);
@@ -119,6 +124,15 @@ function iconHint(g: CanvasRenderingContext2D, look: BlockLook, top: boolean, S:
   }
 }
 
+/** ICONS R11 (critic R10: brick, plank and frost-brick cubes were busier than the family): those patterns are calmed harder, then
+ *  iconHint redraws their structure as a few clean, regular lines (brick courses, board seams). Other looks keep SOFT. */
+function calmOf(look: BlockLook): number {
+  if (SOFT === 0) return 0;
+  if (look.pattern === 'brick' || look.overlay === 'frost') return Math.max(SOFT, 0.72);
+  if (look.pattern === 'planks') return Math.max(SOFT, 0.62);
+  return SOFT;
+}
+
 /** The look's face texture for the icon: the game pattern, calmed toward its base colour, smooth with mipmaps. */
 function iconTexture(look: BlockLook, top: boolean): THREE.CanvasTexture {
   const S = 32;
@@ -133,7 +147,7 @@ function iconTexture(look: BlockLook, top: boolean): THREE.CanvasTexture {
   if (SOFT > 0 || dark) {
     // a dark look (ink: obsidian, cinder, black glass) is lifted a little toward steel and gets a lit 2-texel edge on the top and left of
     // every face: it stays a DARK block but its cube edges read on the dark bag wells (D6 value test)
-    g.globalAlpha = dark ? (top ? 0.6 : 0.42) : look.pattern === 'glass' && look.mortar ? 0.6 : SOFT; // stained glass: the lead grid calmed (it read as tiles)
+    g.globalAlpha = dark ? (top ? 0.6 : 0.42) : look.pattern === 'glass' && look.mortar ? 0.6 : calmOf(look); // stained glass: the lead grid calmed (it read as tiles)
     g.fillStyle = dark ? hex(look.pattern === 'stone' ? 'dusk' : 'steel') : face; // obsidian: a violet lift (glassy black stone)
     g.fillRect(0, 0, S, S);
     g.globalAlpha = 1;

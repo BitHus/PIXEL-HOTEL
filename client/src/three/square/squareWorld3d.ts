@@ -12,6 +12,7 @@ import { ball, box, cyl, hex, mat, U } from '../kit.ts';
 import { forest, hash2, islandAround, ringSpots, tuftMesh } from '../outdoors/outdoorKit.ts';
 import type { World } from '../world.ts';
 import { bake, bakedGlow, bakedSolid, freeTemplate } from './squareBake.ts';
+import { dressSquare, squareFestival } from './squareFestival3d.ts';
 
 /** The wall's height and the merlons on top (world units). */
 const WALL_H = 3.0;
@@ -351,11 +352,17 @@ export function buildSquareWorld(room: Room): World {
   well(t, 11, 6);
   noticeBoard(t, 13, 1.7);
   // SH14 dressing: flower beds with low fences and lamp posts where the square data puts them.
+  const lamps: { x: number; z: number }[] = [];
   for (const it of squareScene().items) {
+    if (it.typeId === 'square_lamp') lamps.push({ x: it.x / U, z: (it.y - BUILD_CELL / 2) / U });
     if (it.typeId === 'square_lamp') lampPost(t, it.x / U, (it.y - BUILD_CELL / 2) / U);
     else if (it.typeId === 'square_bed') flowerBed(t, it.x / U, (it.y - BUILD_CELL) / U, 3, 2, Math.round(it.x));
     else if (it.typeId === 'square_bed_long') flowerBed(t, it.x / U, (it.y - BUILD_CELL / 2) / U, 6, 1, Math.round(it.x));
   }
+
+  // CS7 SQUARE EVENTS: the festival dressing of this visit (squareFestival3d.ts) bakes with the rest: no extra draw call.
+  const fest = squareFestival();
+  if (fest) dressSquare(t, fest, w, WALL_H, lamps);
 
   const baked = bake(t);
   freeTemplate(t);

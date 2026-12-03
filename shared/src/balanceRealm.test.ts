@@ -4,7 +4,7 @@ import { mixedGemsPerHour, seedRatio } from './balance.ts';
 import { FORAGE_REGROW_MS, FORAGE_SPOTS_MAX } from './config/realmForage.ts';
 import { DAILY_FINDS_PER_DAY } from './config/realmLife.ts';
 import { dailyFindsValuePerDay, forageValuePerHour, landmarkOneOffs, realmStartYield, worldStartYield } from './balanceRealm.ts';
-import { claimDailyFind, dailyFinds } from './realm/dailyFinds.ts';
+import { claimDailyFind, realmDayFinds } from './realm/dailyFinds.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { decodeRealm } from './realm/codec.ts';
 import { world2 } from './realm/gen2/world.ts';
@@ -96,7 +96,7 @@ describe('LW3 daily wild finds stay small (plan 4: one day at or under 10 minute
       const p = createNewPlayer(undefined, 0);
       let s = { ...p, realm: newRealm(realmSeedFrom(k + 11, `land${k}`), undefined, 2) };
       for (let d = 20_000; d < 20_008; d++)
-        for (const f of dailyFinds(2, s.realm.seed, d)) {
+        for (const f of realmDayFinds(s.realm, d)) {
           const r = claimDailyFind(s, f.id, d * 86_400_000 + 1000);
           if (!r.ok) throw new Error(r.problem);
           expect(r.state.player.wallet).toEqual(s.player.wallet);

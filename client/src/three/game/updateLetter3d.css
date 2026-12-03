@@ -66,6 +66,8 @@
 #ui:has(.gm3d-back:not([hidden])) .letter-env { visibility: hidden; pointer-events: none; }
 /* The square and the lake / realm water views: the envelope floats over the scene there (tester 3 Dec C 6), so it waits out of sight. */
 body.in-square3d #ui .letter-env, body.in-lake3d #ui .letter-env, body.in-realm3d #ui .letter-env { visibility: hidden; pointer-events: none; }
+/* TESTER 4 DEC EVENING 1: in crypt and mine runs it sat over the Potion / Food buttons and could steal a thumb: it waits until the run ends. */
+body.in-crypt3d #ui .letter-env, body.in-mine3d #ui .letter-env { visibility: hidden; pointer-events: none; }
 
 /* Paper: rounded, matte, a darker flap (::before, a V) and the wax seal on its tip; the new dot top right (::after). */
 #ui .letter-env-paper {

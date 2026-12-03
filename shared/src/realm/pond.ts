@@ -8,7 +8,7 @@
 import { REALM_CHUNK, REALM_H, REALM_POND_CAST_REACH } from '../config/realm.ts';
 import { getCell, R_AIR, R_WATER, type RealmCell, type RealmGrid, topSolid } from './grid.ts';
 import { type RealmPlot, tavernPlot } from './plots.ts';
-import { groundAt, makeBaseChunk } from './terrain.ts';
+import { baseCell, groundAt, makeBaseChunk } from './terrain.ts';
 import { standable } from './walk.ts';
 
 /** The pond: its plot and the water cell's y (the surface is REALM_POND_WATER_TOP above it). */
@@ -53,6 +53,13 @@ export function pondBaseChunk(gen: number, seed: number, size: number, cx: numbe
     for (let x = x0; x < x1; x++)
       for (let y = Math.max(1, p.level); y < REALM_H; y++) out[(y * C + (z - cz * C)) * C + (x - cx * C)] = y === p.level ? R_WATER : R_AIR;
   return out;
+}
+
+/** ONE cell of the codec's base (pondBaseChunk's rule for a single cell): the generator's cell with the pond laid in. A seeded thing
+ * that stands in the pond (gen 2 reeds) compares against THIS, not terrain.ts baseCell (which knows no pond: LW1 FINDING 4 DEC). */
+export function pondBaseCell(gen: number, seed: number, size: number, x: number, y: number, z: number, pond: RealmPond = pondOf({ gen, seed, size })): number {
+  if (y >= Math.max(1, pond.level) && y < REALM_H && x >= pond.x0 && x < pond.x0 + pond.w && z >= pond.z0 && z < pond.z0 + pond.d) return y === pond.level ? R_WATER : R_AIR;
+  return baseCell(gen, seed, x, y, z);
 }
 
 /** The pond's water columns now (a cell a trial player changed before W1 stays what it is, so it is no water). */

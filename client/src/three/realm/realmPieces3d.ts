@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paletteColor, REALM_CHUNK, realmPiecesStanding, type PaletteName, type RealmGrid } from '@pixel-hotel/shared';
-import { box, cyl, mat } from '../kit.ts';
+import { box, cyl } from '../kit.ts';
 
 /** The bloom colour of a flower patch kind. */
 export const FLOWER_COLORS: Readonly<Record<string, PaletteName>> = {
@@ -28,6 +28,18 @@ export function cellHash(x: number, z: number, salt = 0): number {
 
 type Part = { geo: THREE.BufferGeometry; mat: THREE.Material; tint: boolean };
 
+/** The lantern glass glow without the sky clock (the old kit mat('gold', 0.9) look), by full day and at full night (LW7). */
+export const LANTERN_GLOW_BASE = 0.9;
+export const LANTERN_GLOW_DAY = 0.2;
+export const LANTERN_GLOW_NIGHT = 1.5;
+/** LW7: the lantern posts' glass, its own material so the sky clock can dim it by day (setLanternGlow). */
+const LANTERN_GLASS = new THREE.MeshStandardMaterial({ color: paletteColor('gold'), roughness: 0.85, metalness: 0, emissive: paletteColor('gold'), emissiveIntensity: LANTERN_GLOW_BASE });
+
+/** LW7: the lantern glass glow; k 0..1 = day..night (null = the plain look without the sky clock). */
+export function setLanternGlow(k: number | null): void {
+  LANTERN_GLASS.emissiveIntensity = k === null ? LANTERN_GLOW_BASE : LANTERN_GLOW_DAY + (LANTERN_GLOW_NIGHT - LANTERN_GLOW_DAY) * Math.max(0, Math.min(1, k));
+}
+
 /** One template: its meshes merged per material (positions in block units, the foot at y 0, centred on the cell). */
 function buildTemplate(t: NonNullable<ReturnType<typeof pieceTemplate>>): Part[] {
   const g = new THREE.Group();
@@ -35,7 +47,7 @@ function buildTemplate(t: NonNullable<ReturnType<typeof pieceTemplate>>): Part[]
   if (t === 'lantern_post') {
     box(g, 0.16, 1.15, 0.16, 'walnut', 0, 0, 0, 0);
     box(g, 0.34, 0.08, 0.34, 'slate', 0, 1.15, 0, 0);
-    box(g, 0.24, 0.26, 0.24, mat('gold', 0.9), 0, 1.23, 0, 0);
+    box(g, 0.24, 0.26, 0.24, LANTERN_GLASS, 0, 1.23, 0, 0);
     box(g, 0.3, 0.06, 0.3, 'slate', 0, 1.49, 0, 0);
   } else if (t === 'woodpile') {
     for (const [x, y, z] of [

@@ -6,6 +6,10 @@
 // The read-only guard (hotel/publicGuard.ts) shadows the api while you are here: walks and sits plan on the square's grid, nothing can be
 // placed or broken; buying is the catalog's own buy flow. The room switch (fade, view, camera) is places3d.ts. No rules here.
 import type * as THREE from 'three';
+import { prefersReducedMotion } from '../core/drawer3d.ts';
+import { readEffects } from '../core/particles3d.ts';
+import { U } from '../kit.ts';
+import { createSnowfall3d } from '../realm/snowfall3d.ts';
 import {
   getStall, onSquareArch, onSquareHotelDoor, squareArrival, squareDayOf, squareHotelArrival, squareLookup, squareScene, squareViewItems, stallFront,
   type FurnitureItem, type GameAPI, type Point, type Room, type SquareScene, type StallId,
@@ -19,6 +23,7 @@ import type { RoomView3d } from '../room/roomView.ts';
 import { YAW } from '../core/facing.ts';
 import { createBoardPanel } from './boardPanel3d.ts';
 import { createErrandPanel } from './errandPanel3d.ts';
+import { setSquareFestival } from './squareFestival3d.ts';
 import { boardFront, buildSquareLife, errandFront, type SquareLife3d, type TownLifeHooks } from './squareLife3d.ts';
 import { createStallPanel, type StallBuys } from './stallPanel3d.ts';
 import { buildStalls, type Stalls3d } from './stalls3d.ts';
@@ -59,6 +64,10 @@ export function setupSquare3d(h: Square3dHooks) {
   /** The hotel door: armed the same way (coming out of the lobby next to it never sends you back in). */
   let hotelArmed = false;
   let life: SquareLife3d | null = null;
+  /** CS7: falling snow while a festival with snow dresses the square (Effects Full, motion not reduced): one Points object. */
+  let snow: ReturnType<typeof createSnowfall3d> | null = null;
+  /** CS7: the festival line shows once per page (not on every visit). */
+  let festivalSaid = '';
   const board = createBoardPanel({ ui: h.ui, panels: h.panels, board: async () => (await api.getSquare()).board });
   const errand = createErrandPanel({
     ui: h.ui,
@@ -154,6 +163,7 @@ export function setupSquare3d(h: Square3dHooks) {
       if (!scene) return;
       stalls?.update(dt, t);
       life?.update(dt, t);
+      snow?.update(dt, t, { x: me.pos.x / U, y: 0, z: me.pos.y / U });
       const on = onSquareArch(me.pos);
       if (on && archArmed) {
         archArmed = false;
@@ -170,6 +180,8 @@ export function setupSquare3d(h: Square3dHooks) {
       stalls = null;
       life?.dispose();
       life = null;
+      snow?.dispose();
+      snow = null;
       scene = null;
       h.hudForSquare(false);
       if (h.panels.open === 'stall' || h.panels.open === 'squareBoard' || h.panels.open === 'squareErrand') h.panels.close();
@@ -203,6 +215,9 @@ export function setupSquare3d(h: Square3dHooks) {
     const next = squareScene();
     const at = from === 'hotel' ? squareHotelArrival() : squareArrival();
     const viewItems = squareViewItems(next);
+    // CS7: the festival of the day must be known before the world is built (it bakes into the square's static mesh).
+    const v = await api.getSquare();
+    setSquareFestival(v.festival);
     guard.enter(next, () => me.pos, { lookup: squareLookup, viewItems, anchor: at });
     if (!(await h.show(next.room, viewItems, at))) {
       if (!scene) guard.exit();
@@ -211,9 +226,17 @@ export function setupSquare3d(h: Square3dHooks) {
     scene = next;
     archArmed = false;
     hotelArmed = false;
-    const v = await api.getSquare();
-    stalls = buildStalls(view.group.parent ?? view.group, v);
-    life = buildSquareLife(view.group.parent ?? view.group, next, squareDayOf(Date.now()), await errandSeed(), townHooks);
+    const parent = view.group.parent ?? view.group;
+    stalls = buildStalls(parent, v);
+    if (v.festival?.snow) {
+      snow = createSnowfall3d(parent as THREE.Scene);
+      snow.setOn(readEffects() === 'full' && !prefersReducedMotion());
+    }
+    if (v.festival && festivalSaid !== v.festival.season) {
+      festivalSaid = v.festival.season;
+      toast(v.festival.line);
+    }
+    life = buildSquareLife(parent, next, squareDayOf(Date.now()), await errandSeed(), townHooks);
     me.c.face(from === 'hotel' ? YAW.down : YAW.up);
     h.hudForSquare(true);
   }

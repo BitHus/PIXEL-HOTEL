@@ -374,3 +374,13 @@
     padding: 2px 5px;
   }
 }
+
+/* ICONS R11: an open-land job's "where" (QuestRow.where, e.g. "north-east of your door"): one small muted line under the task text,
+   in the row's own text colour at reduced strength so it reads on the parchment and the Lantern Dark rows alike. */
+.quest-row-where {
+  font-size: 0.85em;
+  line-height: 1.2;
+  opacity: 0.72;
+  font-style: italic;
+  overflow-wrap: anywhere;
+}

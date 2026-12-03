@@ -115,6 +115,9 @@ function coalHeap(k: Ramp): Part[] {
     { geo: ic(0.5), c: k.d, p: [0.42, -0.25, -0.1], r: [0.8, 0.1, 0.4], flat: true },
     { geo: ic(0.48), c: k.m, p: [0.05, 0.3, -0.05], r: [0.5, 1.2, 0.2], flat: true },
     { geo: ic(0.22), c: k.l, p: [-0.1, 0.66, 0.15], r: [1, 0.5, 0], flat: true },
+    // ICONS R11 (coal caught no light): two more lit chips on the upper-left faces, so the heap reads as glossy coal, not a dark blob
+    { geo: ic(0.18), c: k.l, p: [-0.62, 0.12, 0.3], r: [0.3, 1.1, 0], flat: true },
+    { geo: ic(0.15), c: k.l, p: [0.3, 0.42, 0.32], r: [0.9, 0.2, 0.5], flat: true },
     { geo: ic(0.16), c: k.a ?? C.orange, p: [0.1, -0.18, 0.55], r: [0.4, 0.9, 0], flat: true },
   ];
 }

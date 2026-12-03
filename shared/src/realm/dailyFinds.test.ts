@@ -1,14 +1,28 @@
 // LW3 DAILY WILD FINDS: fixed seeded spots, 3 a UTC day apart from each other, fixed bundles as drops, decor shuffle-bag, 0 gems, no SAVE bump.
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { DAILY_FINDS_DAY_SPACING, DAILY_FINDS_DECOR_EVERY, DAILY_FINDS_PER_DAY, DAILY_FINDS_SPOTS, DAILY_FINDS_SPOTS_MIN } from '../config/realmLife.ts';
+import { DAILY_FINDS_DAY_SPACING, DAILY_FINDS_DECOR_EVERY, DAILY_FINDS_CLEARANCE, DAILY_FINDS_FIRST_R, DAILY_FINDS_FIRST_SLACK, DAILY_FINDS_PER_DAY, DAILY_FINDS_SPOTS, DAILY_FINDS_SPOTS_MIN } from '../config/realmLife.ts';
 import { getFurnitureType } from '../furniture.ts';
 import { applyChange } from '../ledger.ts';
 import { isMaterialId } from '../materials.ts';
 import { readSave, toSaveText } from '../save.ts';
 import { repairState } from '../saveRepair.ts';
 import type { GameState } from '../gameState.ts';
-import { claimDailyFind, dailyFindAt, dailyFinds, dailyFindsView, FIND_DECOR, FIND_KINDS, findBundle, findDecor, findSpots, utcDay } from './dailyFinds.ts';
+import {
+  claimDailyFind,
+  dailyFindAt,
+  dailyFinds,
+  dailyFindsView,
+  FIND_DECOR,
+  FIND_KINDS,
+  findBundle,
+  findDecor,
+  findSpots,
+  firstFindSpot,
+  isFirstFindDay,
+  realmDayFinds,
+  utcDay,
+} from './dailyFinds.ts';
 import { forageSpots } from './forage.ts';
 import { world2 } from './gen2/world.ts';
 import { newRealm } from './state.ts';
@@ -116,11 +130,77 @@ describe('bundles and decor', () => {
   });
 });
 
+describe('LW5 first find near the door (first find day only)', () => {
+  const chebD = (a: { x: number; z: number }, b: { x: number; z: number }): number => Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z));
+  it(`over 200 seeds: the first-day spot lies within ${DAILY_FINDS_FIRST_R} of the door, or (the claim fills that ring) within the nearest free ring + ${DAILY_FINDS_FIRST_SLACK}, on free path-side land; the day keeps ${DAILY_FINDS_PER_DAY} finds ${DAILY_FINDS_DAY_SPACING} apart`, () => {
+    let maxD = 0;
+    let notSide = 0;
+    for (const seed of seeds) {
+      const w = world2(seed);
+      const f = firstFindSpot(2, seed);
+      expect(f, `seed ${seed}`).not.toBeNull();
+      expect(firstFindSpot(2, seed)).toEqual(f);
+      const i = f!.z * w.w + f!.x;
+      expect(w.surface[i]).toBe(1);
+      expect(w.water[i]).toBe(0);
+      expect(w.path[i]).toBe(0);
+      expect(f!.y).toBe(w.top[i]);
+      expect(w.trees.some((t) => t.x === f!.x && t.z === f!.z)).toBe(false);
+      for (const r of [w.claim, w.tavern, w.pond, w.shaft, w.field, ...w.sites.map((s) => s.plot)]) expect(inRect(r, f!.x, f!.z), `${seed} ${f!.id}`).toBe(false);
+      expect(forageSpots(2, seed).some((p) => chebD(p, f!) <= 1)).toBe(false);
+      let side = false;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (w.path[(f!.z + dz) * w.w + f!.x + dx]) side = true;
+      if (!side) notSide++;
+      // The claim (plus the clearance) round the door is never a spot: the nearest free ring lies just outside it.
+      const c = w.claim;
+      const out = Math.min(w.door.x - (c.x0 - DAILY_FINDS_CLEARANCE) + 1, c.x0 + c.w + DAILY_FINDS_CLEARANCE - w.door.x, w.door.z - (c.z0 - DAILY_FINDS_CLEARANCE) + 1, c.z0 + c.d + DAILY_FINDS_CLEARANCE - w.door.z);
+      expect(chebD(f!, w.door), `seed ${seed}`).toBeLessThanOrEqual(Math.max(DAILY_FINDS_FIRST_R, out + DAILY_FINDS_FIRST_SLACK));
+      maxD = Math.max(maxD, chebD(f!, w.door));
+      for (const d of [DAY, DAY + 1, DAY + 7]) {
+        const a = dailyFinds(2, seed, d, true);
+        expect(a.length, `seed ${seed} day ${d}`).toBe(DAILY_FINDS_PER_DAY);
+        expect(a[0]).toEqual(f);
+        expect(dailyFinds(2, seed, d, true)).toEqual(a);
+        for (let x = 0; x < a.length; x++) for (let y = x + 1; y < a.length; y++) expect(chebD(a[x]!, a[y]!)).toBeGreaterThanOrEqual(DAILY_FINDS_DAY_SPACING);
+      }
+    }
+    // Measured 4 Dec over these 200 seeds: 27 to 29 (the 48-column claim is centred on the door, so no seed has a free column within 10).
+    expect(maxD).toBeLessThanOrEqual(29);
+    expect(notSide).toBe(0);
+  });
+  it('first find day = no record, count 0, or every find ever dug today; a later day is a normal day', () => {
+    expect(isFirstFindDay({}, DAY)).toBe(true);
+    expect(isFirstFindDay({ dailyFinds: { day: DAY - 3, taken: [], count: 0 } }, DAY)).toBe(true);
+    expect(isFirstFindDay({ dailyFinds: { day: DAY, taken: ['1,1', '2,2'], count: 2 } }, DAY)).toBe(true);
+    expect(isFirstFindDay({ dailyFinds: { day: DAY, taken: ['1,1'], count: 3 } }, DAY)).toBe(false);
+    expect(isFirstFindDay({ dailyFinds: { day: DAY - 1, taken: ['1,1'], count: 1 } }, DAY)).toBe(false);
+  });
+  it('a fresh island: the view and claim use the near-door find, the set holds after each dig, the next day is the normal set (property)', () => {
+    fc.assert(
+      fc.property(fc.constantFrom(...seeds.slice(0, 30)), fc.integer({ min: 0, max: 60_000 }), (seed, d) => {
+        let s = island(seed);
+        const near = firstFindSpot(2, seed)!;
+        const today = realmDayFinds(s.realm, d);
+        if (today[0]!.id !== near.id) return false;
+        if (dailyFindAt(s, atDay(d), { x: near.x, y: near.y + 1, z: near.z })?.id !== near.id) return false;
+        for (const p of today) {
+          if (realmDayFinds(s.realm, d).map((q) => q.id).join('|') !== today.map((q) => q.id).join('|')) return false;
+          const r = claimDailyFind(s, p.id, atDay(d));
+          if (!r.ok) return false;
+          s = r.state;
+        }
+        return realmDayFinds(s.realm, d + 1).map((q) => q.id).join('|') === dailyFinds(2, seed, d + 1).map((q) => q.id).join('|');
+      }),
+      { numRuns: 120 },
+    );
+  });
+});
+
 describe('digging up a find', () => {
   it('one ledger entry, 0 gems / gold, the bundle pops as drops on the spot, taken once a day, open again as new spots tomorrow', () => {
     const s0 = island(seeds[2]!);
     const at = atDay(DAY);
-    const [p] = dailyFinds(2, s0.realm.seed, DAY);
+    const [p] = realmDayFinds(s0.realm, DAY);
     expect(dailyFindAt(s0, at, { x: p!.x, y: p!.y + 1, z: p!.z })?.id).toBe(p!.id);
     const r = claimDailyFind(s0, p!.id, at);
     if (!r.ok) throw new Error(r.problem);
@@ -143,7 +223,7 @@ describe('digging up a find', () => {
     // tomorrow: the saved day is old, so all of tomorrow's finds are open
     expect(dailyFindsView(r.state, atDay(DAY + 1))).toHaveLength(DAILY_FINDS_PER_DAY);
     // not one of today's spots
-    const other = findSpots(2, s0.realm.seed).find((q) => !dailyFinds(2, s0.realm.seed, DAY).some((t) => t.id === q.id))!;
+    const other = findSpots(2, s0.realm.seed).find((q) => !realmDayFinds(s0.realm, DAY).some((t) => t.id === q.id))!;
     expect(claimDailyFind(s0, other.id, at)).toEqual({ ok: false, problem: 'no_find' });
   });
   it(`the ${DAILY_FINDS_DECOR_EVERY}th find ever adds one decor piece through the same entry`, () => {
@@ -151,7 +231,7 @@ describe('digging up a find', () => {
     let decor: string | null = null;
     let d = DAY;
     for (let n = 1; n <= DAILY_FINDS_DECOR_EVERY; d++) {
-      for (const p of dailyFinds(2, s.realm.seed, d)) {
+      for (const p of realmDayFinds(s.realm, d)) {
         if (n > DAILY_FINDS_DECOR_EVERY) break;
         const before = s.items.length;
         const r = claimDailyFind(s, p.id, atDay(d));
@@ -176,7 +256,7 @@ describe('digging up a find', () => {
 describe('the save (optional realm.dailyFinds, no SAVE bump)', () => {
   it('round-trips; an old save without it loads; repair keeps a good record', () => {
     const s0 = island(seeds[5]!);
-    const p = dailyFinds(2, s0.realm.seed, DAY)[0]!;
+    const p = realmDayFinds(s0.realm, DAY)[0]!;
     const r = claimDailyFind(s0, p.id, atDay(DAY));
     if (!r.ok) throw new Error(r.problem);
     const back = readSave(toSaveText(r.state, 5));

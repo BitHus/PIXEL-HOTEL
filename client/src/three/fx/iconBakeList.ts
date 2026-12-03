@@ -15,7 +15,7 @@ export interface BakeItem {
   readonly shape: string;
   readonly ramp: Ramp;
   readonly size: number;
-  readonly group: 'tool' | 'ore' | 'tab' | 'skill' | 'drink' | 'material' | 'furniture' | 'site';
+  readonly group: 'tool' | 'ore' | 'tab' | 'skill' | 'drink' | 'material' | 'furniture' | 'site' | 'action';
   /** furniture / site: the furniture TYPE id whose world model is baked (shape is then 'model'). */
   readonly model?: string;
 }
@@ -41,7 +41,7 @@ const TOOL_ITEMS: readonly [string, string, Ramp][] = [
 const ORES: readonly [string, string, Ramp][] = [
   ['copper_ore', 'mt_ore', { d: C.slate, m: C.clay, l: C.sand, a: C.lime }], ['iron_ore', 'mt_ore', { d: C.slate, m: C.silver, l: C.white, a: C.rust }],
   ['mithril_ore', 'mt_ore', { d: C.dusk, m: C.sky, l: C.cyan }],
-  ['coal', 'mt_coal', { d: C.dusk, m: C.slate, l: C.silver, a: C.orange }], ['gold_nugget', 'mt_nugget', { ...METALS.gold!, a: C.white }],
+  ['coal', 'mt_coal', { d: C.dusk, m: C.slate, l: C.white, a: C.orange }], ['gold_nugget', 'mt_nugget', { ...METALS.gold!, a: C.white }],
   ['copper_bar', 'ingot', METALS.copper!], ['iron_bar', 'ingot', METALS.iron!], ['mithril_bar', 'ingot', METALS.mithril!], ['gold_ingot', 'ingot', METALS.gold!],
 ];
 /** MATERIAL ICON FAMILY R10: the loose materials (fx/materialCharms3d.ts): 3 tones of one ramp + ONE accent each. */
@@ -53,15 +53,48 @@ export const MATERIAL_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> 
 };
 /** MATERIAL ICON FAMILY R10 + Book clash list: furniture bag / Book pictures baked from the REAL world model (models.ts furnitureModel),
  *  same rig, so a chair in the bag is the chair in the room (playbook rule 2). Type ids; out = sprites/icons/<id>.png, 32 px. */
+// ICONS R11 (4 Dec): every furniture type whose world model reads at 32 px (sheet docs/art-sheets/icons-r11-furniture-*.png). NOT baked
+// (FURNITURE_KEEP_OLD): the world model is a stand-in or loses the piece at icon size, so the old picture stays until the model gets its own look.
 export const FURNITURE_ICONS: readonly string[] = [
-  'chair', 'sofa', 'table', 'bench', 'desk', 'bed', 'crate', 'plank_stool', 'plank_bench', 'plank_table', 'bar', 'lamp',
+  'chair', 'sofa', 'table', 'lamp', 'rug', 'plant', 'bookshelf', 'barrel', 'crate', 'bench', 'desk', 'bed', 'counter', 'counter_ext',
+  'bar', 'stall_table', 'shelf', 'display_case', 'sign', 'banner', 'shop_rug', 'wall_torch', 'slime_jar', 'bat_wing_fan', 'mimic_chest',
+  'fish_tank', 'mounted_fish', 'fishing_net', 'driftwood_bench', 'pearl_chandelier', 'bar_stool', 'round_table', 'long_table', 'mug_shelf',
+  'menu_board', 'keg_rack', 'brewing_barrel', 'gilded_chair', 'honey_table', 'ember_lamp', 'register', 'prep_table', 'pantry', 'sink',
+  'serving_hatch', 'straw_bale', 'farm_barrel', 'jelly_settle', 'glazed_table', 'swirl_rug', 'sugarglass_vase', 'bonbon_shelf',
+  'sweetheart_settle', 'plank_stool', 'plank_bench', 'plank_table', 'stone_fireplace', 'brick_oven', 'thatch_rug', 'clay_jug',
+  'stone_planter', 'glass_cabinet', 'brick_pillar', 'claw_cabinet', 'claw_plush_mouse', 'claw_plush_frog', 'claw_mini_mug',
+  'claw_toy_blocks', 'claw_pennant', 'claw_sticker_star', 'claw_plush_cat', 'claw_mini_keg', 'claw_toy_knight', 'claw_barrel_banner',
+  'claw_sticker_moon', 'claw_plush_dragon', 'claw_toy_castle', 'claw_plush_owl', 'claw_rainbow_pennant', 'midwinter_lantern_string',
+  'midwinter_candle_stand', 'midwinter_pine_sprigs', 'midwinter_snowberry_pot', 'feast_long_table', 'feast_long_bench', 'vault_chest',
+  'trestle_table', 'keg_stack', 'iron_chandelier', 'weapon_rack', 'anvil', 'renown_tally_board', 'renown_copper_still',
+  'renown_gilded_cask', 'hearth_stool', 'cask_table', 'trestle_bench', 'rug_runner', 'candle_stand', 'candelabra', 'wine_rack',
+  'cushion_bench', 'lord_chair', 'feast_table', 'iron_brazier', 'wall_clock', 'wall_mirror', 'music_box', 'bard_stool', 'step_block',
+  'waiting_bench', 'barrel_table', 'hanging_lantern', 'dartboard', 'antler_mount', 'window_curtains', 'potted_flowers', 'visitors_book',
+];
+/** ICONS R11: furniture kept on its old picture (world model a stand-in, too thin, or the same as another piece at 32 px; critic R11 moved
+ *  stair_runner .. lollipop_lamp here: the bake lost the cat / pips / quill / antlers or went dark). gold_ingot = ORES. */
+export const FURNITURE_KEEP_OLD: readonly string[] = [
+  'anchor', 'bone_chair', 'bone_throne', 'coin_bronze', 'coin_silver', 'coin_gold', 'coin_bag', 'claw_gold_tankard', 'coat_rack',
+  'coffin_table', 'gold_ingot', 'gold_stack', 'grand_jelly_throne', 'gumball_chair', 'lantern_post', 'midwinter_lantern_post',
+  'skull_trophy', 'skull_lamp', 'sunken_throne', 'tap_stand', 'twin_lanterns', 'table_for_two', 'renown_swing_sign', 'scarecrow',
+  'brass_post', 'kings_banner', 'midwinter_banner', 'brass_wall_lantern', 'glass_lamp', 'heartwood_throne', 'stair_runner', 'pet_basket',
+  'dice_cup', 'spice_bundle', 'writing_desk', 'hunters_table', 'shell_lamp', 'gumdrop_lamp', 'vine_bench', 'tankard_rack', 'stove',
+  'banner_stand', 'lollipop_lamp',
 ];
 /** The orders-strip seat badges (bar = a stool, table = a table; skin.css .orders-where), baked from the world models. */
-export const WHERE_BADGES: Readonly<Record<string, string>> = { bar: 'bar_stool', table: 'table' };
+// ICONS R11: the table badge = the chunky square plank piece (thick top, 4 legs): at 16-18 px the long 'table' model was a thin sliver.
+export const WHERE_BADGES: Readonly<Record<string, string>> = { bar: 'bar_stool', table: 'plank_stool' };
 /** FAVICON F6: the site mark = the world barrel's body (models/chunky.ts fatBarrel, dusk hoops, brass spigot; iconBake 'barrel_mark');
  *  sizes for the tab (16 / 32 / 48) and the apple touch icon (180). */
 export const FAVICON_MODEL = 'barrel_mark';
 export const FAVICON_SIZES = [16, 32, 48, 180] as const;
+
+/** ICONS R11: the two-thumbs ACTION disc picture per meaning (crypt/fightButtons3d.css [data-act]): attack = ui/icons/sword.png, dig =
+ *  ui/icons/pickaxe.png (both TOOL_UI), use = an open treasure chest, down = a ladder in a hole; ui/icons/<name>.png, 64 px, natural colours. */
+export const ACTION_ICONS: Readonly<Record<string, readonly [string, Ramp]>> = {
+  act_use: ['sk_chest', { d: C.walnut, m: C.oak, l: C.sand, a: C.butter }],
+  act_down: ['sk_ladderhole', { d: C.ink, m: C.slate, l: C.silver, a: C.sand }],
+};
 
 /** Tab row pictures by pixelIcon name: one dominant hue each, so neighbours differ (catalog, Book, workshop, quests, bag, bar menu). */
 export const TAB_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> = {
@@ -151,6 +184,11 @@ export function beerVariants(): BakeItem[] {
   return ['dr_glass', 'dr_glass_aged', 'dr_glass_reserve'].map((shape) => ({ out: `variants/beer_${shape}.png`, shape, ramp, size: 32, group: 'drink' as const }));
 }
 
+/** ICONS R11 review (dev only: three-icons.html?set=furnall, art-src only): every furniture type baked from its world model, for the old/new sheet. */
+export function furnitureReview(ids: readonly string[]): BakeItem[] {
+  return ids.map((id) => ({ out: `review/${id}.png`, shape: 'model', model: id, ramp: NO_RAMP, size: 32, group: 'furniture' as const }));
+}
+
 /** Tools are drawn with a ramp of their own; as a skill charm the WHOLE tool takes the branch ramp (no oak handle). */
 export function bakeList(nodeBranch: Readonly<Record<string, string>>): BakeItem[] {
   const out: BakeItem[] = [];
@@ -171,6 +209,7 @@ export function bakeList(nodeBranch: Readonly<Record<string, string>>): BakeItem
   for (const [id, [shape, ramp]] of Object.entries(MATERIAL_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'material' });
   for (const id of FURNITURE_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'model', model: id, ramp: NO_RAMP, size: 32, group: 'furniture' });
   for (const [where, id] of Object.entries(WHERE_BADGES)) out.push({ out: `ui/icons/where_${where}.png`, shape: 'model', model: id, ramp: NO_RAMP, size: 32, group: 'furniture' });
+  for (const [name, [shape, ramp]] of Object.entries(ACTION_ICONS)) out.push({ out: `ui/icons/${name}.png`, shape, ramp, size: 64, group: 'action' });
   for (const s of FAVICON_SIZES) {
     out.push({ out: s === 180 ? 'favicon/apple-touch-icon.png' : `favicon/favicon-${s}.png`, shape: 'model', model: FAVICON_MODEL, ramp: NO_RAMP, size: s, group: 'site' });
   }

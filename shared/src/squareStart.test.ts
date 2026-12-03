@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CASTLE_SQUARE_ENABLED } from './config.ts';
 import { GUIDE_V2_STEPS } from './guideV2.ts';
 import { squareGuideTarget, startsOnSquare, WORLDS_TARGET } from './squareStart.ts';
 
@@ -23,11 +24,22 @@ describe('START IN THE TOWN (square start)', () => {
     expect(squareGuideTarget({ kind: 'plot', plot: 'tavern_front' }, false).pin).toBe('realm');
   });
 
-  it('every guide step has a target the square can show (a HUD button or the walk cell): no dead end', () => {
-    for (const st of GUIDE_V2_STEPS) {
-      const t = squareGuideTarget(st.target, false).target;
-      const ok = t.kind === 'hudButton' || (t.kind === 'cell' && t.where === 'near_avatar');
-      expect(ok, st.id).toBe(true);
+  it('every guide step has a target the square can show (a HUD button or the walk cell): no dead end, also in one-world mode', () => {
+    for (const oneWorld of [false, true]) {
+      for (const st of GUIDE_V2_STEPS) {
+        const { target: t, pin } = squareGuideTarget(st.target, oneWorld);
+        const ok = t.kind === 'hudButton' || (t.kind === 'cell' && t.where === 'near_avatar');
+        expect(ok, st.id).toBe(true);
+        // a step sent to the Worlds button always names the pin to tap there; one-world mode never needs the realm pin
+        if (t === WORLDS_TARGET) expect(pin, st.id).not.toBeNull();
+        if (oneWorld) expect(pin, st.id).not.toBe('realm');
+      }
     }
+  });
+
+  it('LIVE (owner 4 Dec "put the square live"): the square is the default start of a NEW game; older saves never move', () => {
+    expect(CASTLE_SQUARE_ENABLED).toBe(true);
+    expect(startsOnSquare('classic', CASTLE_SQUARE_ENABLED)).toBe(true);
+    expect(startsOnSquare(null, CASTLE_SQUARE_ENABLED)).toBe(false);
   });
 });

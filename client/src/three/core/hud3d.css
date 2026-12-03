@@ -1151,3 +1151,8 @@ body:is(.in-realm3d, .in-mine3d, .in-crypt3d) #ui .regular-tags {
   }
 }
 /* ===== end O19 ===== */
+
+/* TESTER 4 DEC EVENING 3: in the realm the 'Quest 1 of 8' chip was half behind the gem pill at 360 and 412: it sits under the top bar. */
+body.in-realm3d #ui .quest-card.quest-card {
+  top: calc(var(--hud3d-top-h, 52px) + 4px + env(safe-area-inset-top));
+}

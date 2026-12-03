@@ -12,9 +12,11 @@ import { findEffectsOn, setFindEffects, setFindSound } from '../../ui/findMoment
 import { chainHit, chainPitch, newChain } from './chainPitch.ts';
 import { blockMaterial, blockVoice, HOLD_GAP_MS, variation, type BlockMaterial, type BlockSound } from './blockVoice.ts';
 import { blockSfx,fishSfx, musicFor3d, SFX3D, STEP_EVERY_S, tavernSfx, type Sfx3d } from './audioMap3d.ts';
-import { ambienceGain, scaleParts } from '../../audio/ambienceMix.ts';
+import { ambienceGain, scaleParts, type BedWeather } from '../../audio/ambienceMix.ts';
 import { AmbienceClock, ambienceScene, type AmbientCue } from './ambience3d.ts';
 import { areaSoundOn } from './areaSoundFlag.ts';
+import { lifeFlags } from '../../api/lifeFlags.ts';
+import { realmSkyNow } from '../realm/realmSkyNow.ts';
 import { soundZoneAt, ZoneHold, areaLandOf, type SoundZone } from './soundZone3d.ts';
 import { frogCroak, gullCry, millCreak, stoneHum, birdChirp, callBellDing, songChime, springBoing, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
 import { footstep, placeSurface, type Surface } from './surfaces3d.ts';
@@ -104,8 +106,13 @@ class Audio3d {
     if (p && land) raw = soundZoneAt(land, p.x, p.z);
     else this.zoneHold.reset();
     const next = land ? this.zoneHold.update(raw, performance.now()) : null;
-    if (next !== this.zone) {
+    // LW4 RAIN BED: the realm weather (lifeFlags sound AND sky), amount in 0.05 steps so a slow fade does not rebuild the bed 4x a second.
+    const sky = areaSoundOn() && lifeFlags().sky && land ? realmSkyNow() : null;
+    const w: BedWeather | null = sky && sky.weather !== 'clear' ? { kind: sky.weather, amount: Math.round(sky.weatherAmount * 20) / 20 } : null;
+    const wChanged = (w?.kind ?? null) !== (this.weather?.kind ?? null) || (w?.amount ?? 0) !== (this.weather?.amount ?? 0);
+    if (next !== this.zone || wChanged) {
       this.zone = next;
+      this.weather = w;
       this.applyAmbience();
     }
   }
@@ -127,9 +134,10 @@ class Audio3d {
   /** The looping bed of the place (tavern: rumble, hearth, murmur; outdoors incl. the realm: wind), while Ambience is on and above 0. */
   private applyAmbience(): void {
     this.bedNight = this.isNight();
-    this.sound?.setAmbience(this.ambience ? ambienceScene(this.place) : null, this.crowd(), this.bedNight, this.zone);
+    this.sound?.setAmbience(this.ambience ? ambienceScene(this.place) : null, this.crowd(), this.bedNight, this.zone, this.weather);
   }
   private bedNight = false;
+  private weather: BedWeather | null = null;
 
   /** The place now: 'title', a room kind, 'mine', 'crypt' (or 'dungeon'). Music crossfades; the tavern adds its murmur. A change of room knocks the door. */
   /** `fadeS` (WG3 seamless door): a shorter music crossfade for this change only. */

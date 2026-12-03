@@ -1,7 +1,7 @@
 // LIVELY WORLDS flags for this page (docs/PLAN-LIVELY-WORLDS-4DEC.md 3): the config kill switches (shared config/realmLife.ts, all off)
-// or the owner's one URL switch ?life=1 (all four on) / ?life=0 (all off). Read ONCE from the address; no Settings row, no save field.
+// or the owner's one URL switch ?life=1 (all five on) / ?life=0 (all off). Read ONCE from the address; no Settings row, no save field.
 // The rule is shared/src/realm/lifeFlags.ts lifeFlagsOf (tested there). Readers: the API (land jobs, daily finds), three/ (meadow life,
-// area sound).
+// area sound, LW7 sky clock + weather: lifeFlags().sky).
 import { lifeFlagsOf, type LifeFlags } from '@pixel-hotel/shared';
 
 let cached: LifeFlags | null = null;

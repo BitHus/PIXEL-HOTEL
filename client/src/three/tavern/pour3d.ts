@@ -19,6 +19,15 @@ import './pour3d.css';
 
 /** The gauge stays under the top HUD band (top bar + guide chip, CSS px). */
 const POUR_TOP_CLEAR = 104;
+/** TESTER 4 DEC EVENING 2: the lowest edge of the (expanded) guide card on screen + room for the cue pill, 0 when no card shows. */
+function guideBottom(): number {
+  let b = 0;
+  for (const c of document.querySelectorAll<HTMLElement>('.g2.ui-panel, .first-ten.ui-panel')) {
+    if (c.hidden || c.offsetParent === null) continue;
+    b = Math.max(b, c.getBoundingClientRect().bottom + 34);
+  }
+  return b;
+}
 /** How long the grade word shows (ms; its CSS animation has the same length). */
 const GRADE_SHOW_MS = 1100;
 
@@ -182,7 +191,7 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
       setPhase(pourPhase(fill, control.pressing, pourRangeOf(h.store.skills)));
       level.style.height = `${Math.min(1, fill / POUR_MAX_FILL) * 100}%`;
       if (size.half === 0) size = { half: box.offsetWidth / 2, height: box.offsetHeight };
-      const a = clampAnchor(s.x, s.y - 12, innerWidth, innerHeight, size.half, size.height, POUR_TOP_CLEAR);
+      const a = clampAnchor(s.x, s.y - 12, innerWidth, innerHeight, size.half, size.height, Math.max(POUR_TOP_CLEAR, guideBottom()));
       lastAnchor = { x: a.x, y: a.y - size.height };
       box.style.left = `${a.x}px`;
       box.style.top = `${a.y}px`;

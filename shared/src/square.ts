@@ -19,6 +19,7 @@ import { dayCounts, dayLeft } from './stallCap.ts';
 import { buildNavGrid, findPath, type NavGrid } from './nav.ts';
 import { PACK_TYPES } from './packs.ts';
 import { ROOM_SHAPES, type Room, type RoomKind, type RoomShape } from './room.ts';
+import type { SquareFestival } from './squareFestival.ts';
 import type { SquareBoard } from './squareLife.ts';
 import { STYLE_TYPES, stylePrice } from './styles.ts';
 import type { Facing, FurnitureItem, FurnitureType, Point, Rank, Rect } from './types.ts';
@@ -103,6 +104,8 @@ export interface SquareView {
   gems: number;
   /** The notice board (CS2, squareLife.ts squareBoard). */
   board: SquareBoard;
+  /** CS7 SQUARE EVENTS: the festival dressing of the day (squareFestival.ts), null = the plain square. Looks only. */
+  festival: SquareFestival | null;
 }
 
 export interface SquareScene {

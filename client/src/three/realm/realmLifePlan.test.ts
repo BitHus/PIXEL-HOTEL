@@ -13,7 +13,7 @@ describe('LW1 meadow life plan', () => {
       expect(a).toEqual(b);
       expect(a.patches.length).toBeGreaterThan(0);
       expect(a.patches.length).toBeLessThanOrEqual(6); // gen 2 places at most 6 flower patches
-      // NOTE 4 Dec: realmPiecesStanding gives no reeds on any seed tried (a shared gen2/land.ts matter); the water scan covers the pond.
+      // NOTE 4 Dec (fixed): reeds now stand on every seed (shared pond.ts pondBaseCell, LW7 reeds fix; fast-check test in shared); the water scan still covers the pond.
     }
     expect(lifeHomes([])).toEqual({ patches: [], reeds: [] });
     expect(lifeHomes(realmPiecesStanding(decodeRealm(newRealm(42, undefined, 1))))).toEqual({ patches: [], reeds: [] });

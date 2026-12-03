@@ -139,6 +139,28 @@ The same as every 3D room: stick / WASD moves, tap-walk per the Move setting, ta
 - MIDWINTER LIGHTS (decide by 8 Dec, Q41): lantern strings between the stalls, snow on the awnings, a brazier at the well, a Midwinter table at The Odd Shelf with pieces that are EARNED by festival tasks (not bought), the same for everyone, back every year (Q98).
 - Small recurring colour, no reward: market day (more townsfolk on the first weekend of a month), a busker by the well, the peddler's cart (3.33) parked at The Odd Shelf twice a month with its 3 fixed oddities (local, gems, Q117).
 - Online later (H-S1): the square can be a second shared copy like the lobby (25 per copy), same chat rules; not before moderation (O6, Q97).
+- CS7 BUILT (4 Dec, coder D): festival dressing is DATA (shared/data/squareFestivals.json, one entry per season of seasons.json = the event calendar; dates, ?season= override and kill switch come from seasons.ts). Midwinter Lights: pine garlands with bulbs along the castle wall (broken at the hotel door) and every stall's canopy edge, a dressed pine in the long flower bed, a festival board over the well (its words = one more row of the stall sign atlas), snow caps on the wall walk, canopies, lamp heads, board roof and well ridge, falling snow (the realm's Points), one calm arrival toast per page. Cost: all baked into the square's static mesh = +0 calls; snow +1 (Effects Full, motion not reduced); about 2.5k tris (NOT measured). Not built from 4.2: stage cart, holiday visitor, stamp lectern, brazier, the Midwinter table at the Odd Shelf (earned pieces), a tap on the board opening the Midwinter card (needs a main.ts hook).
+
+### 4.3 LIVE (owner 4 Dec "just put the square live") and PACKS-ONLY READINESS
+LIVE AUDIT (coder D, 4 Dec; CASTLE_SQUARE_ENABLED true, SHOP_PACKS_ONLY false, no SAVE bump):
+- New game: boot.ts makes the player (character maker) -> enters the tavern -> main.ts startsOnSquare('classic', on) -> askGoSquare -> places3d goSquare -> the square at the south arch. The 'bar' trial start keeps the bar. Tested: squareStart.test.ts (live flag, every guide step has a square target in both world modes, Worlds steps always name a pin, one-world never needs the realm pin).
+- Guide: progress3d squareGuideTarget points tavern / land / lake steps at the Worlds button and pulses the needed pin (guidePin.ts). The tavern pin -> goPlace('shop'); the south arch opens the Travel map by itself.
+- Existing saves: never moved (startsOnSquare(null) = false), the square is a data room (id -100, never in GameState.rooms), the GameState current room stays the real one while you are on it, so a reload opens where the save was. The Travel map lists the square for everyone (pin 'square').
+- Nothing becomes unbuyable: square.test.ts proves every catalog thing (catalogTypes, seedsForSale, catalogBlocks, styles inCatalog, priced hats, gear, packs = the SAME lists the catalog panel draws) is sold by exactly one stall at the catalog price; with SHOP_PACKS_ONLY false the menu Shop still lists everything too.
+- Stall soft cap: SQUARE_DAY_CAP 20 counted from the ledger, but SQUARE_DAY_CAP_ENABLED false (owner 3 Dec "no limits on buying"): nothing is capped today. Fixed lists 1..8 (SQUARE_FIXED_MAX) hold (stallsCs3.test.ts).
+- Dev scripts (e2e/tools/*.mjs) that open a FRESH 3D save and expect the tavern first must add &square=0 (or walk back through the arch).
+PACKS-ONLY READINESS: what each menu Shop tab moves to when the owner flips SHOP_PACKS_ONLY:
+| Shop tab (catalogPanel.ts) | Sold at (stall, seller) |
+|---|---|
+| Home (home_furniture, suite_furniture, farm_furniture) | Plank & Peg (Odo), except pieces named by Hook & Kettle (Morwen, 8), The Tinker's Rack (Ned, 8), Bolt & Bobbin (Hessa, 6), The Odd Shelf (Pim: claw cabinet) |
+| Tavern (shop_furniture) | Hoop & Stave (Marthe: the 11 working pieces: bar, taps, barrel, keg rack, stove, prep table ...) + Plank & Peg (tables, seats, decor) + the named pieces above |
+| Decor (floor and wall styles) | Chip & Chisel (Dunn) |
+| Blocks | Chip & Chisel (Dunn) |
+| Seeds | The Seed Barrow (Wenna) |
+| Hats | The Loose Thread (Sela) |
+| Packs | The Parcel Counter (Tilly) AND the shrunken Shop (stays) |
+| (not a Shop tab) health potion | The Square Anvil (Bram), plus Open the forge |
+The Odd Shelf also shows 6 goods of the other stalls a week (a spotlight; they stay at their home stall). Still open before the flip: CQ1 re-order from Build mode (owner), CQ5 tester pass + the owner's own 10 minutes, the Find it / .stall-from / .pieces-more CSS (artist). The guide's spend_gems step needs no change (the coin pill opens Packs).
 
 ## 5. RULES, DATA, SAVE, API, TESTS, SLICES
 ### 5.1 Data (shared/data)
@@ -184,7 +206,7 @@ Buying uses the EXISTING rules and ledger reasons (catalog, seeds, hat, style, p
 - CS4 SHOP SHRINK: SHOP_PACKS_ONLY: Shop = Packs + Find it; guide first-buy step goes through the square; Build list link (+ re-order if CQ1 = yes); buyAtStall. Turned on by default only after a tester pass and the owner's own 10 minutes. S-M. shared+three. Q CQ1, CQ5.
 - CS5 THE ODD SHELF: weekly shelf of 6, hosts the peddler (3.33) and the claw cabinet. S. shared+three. Q117 (peddler prices only).
 - CS6 PRICE LINE: the Basic Seeds Pack price line on its card and Wenna's line (display now, live numbers with EC8). S. shared+three. After EC8 for the moving price.
-- CS7 SQUARE EVENTS: festival dressing hooks + Midwinter Lights look (3.11). M. three+art. Q41.
+- CS7 SQUARE EVENTS: festival dressing hooks + Midwinter Lights look (3.11). M. three+art. Q41. DONE 4 Dec (4.2 last bullet; data squareFestivals.json).
 - CS8 LATER: TRADERS' ROW = player stalls (EC9, after EC1 + EC7). L. server+shared+three.
 Order: CS1 -> CS2 -> CS3 -> CS4 -> CS5; CS6 with EC8; CS7 with 3.11; CS8 in wave 5.
 Scope rule (Q86): the square is ONE new system and it REPLACES the catalog list rather than adding a verb; it serves the tavern (supplies, cravings) and showing off (the hub). CS1-CS4 are one month's slot.

@@ -42,6 +42,8 @@ export * from './forage.ts';
 // LW3 = daily wild finds (3 seeded spots a UTC day, items only); LIVELY WORLDS flags (?life=1).
 export * from './dailyFinds.ts';
 export * from './lifeFlags.ts';
+// LW7 = sky clock + weather (real local hour, seeded weather per 3 h block; looks only).
+export * from './sky.ts';
 // LW2 = land jobs: the job card's direction line (the quests are data in quests.json).
 export * from './landJobs.ts';
 export * from './api.ts';

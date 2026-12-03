@@ -51,6 +51,11 @@ import {
   loopArrow,
   AXE_COOLDOWN_MS,
   BLOCK_HIT_COOLDOWN_MS,
+  localDayKey,
+  localHourOf,
+  skyAt,
+  type SkyState,
+  type Weather,
 } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -76,12 +81,13 @@ import { createRealmInput3d } from './realmInput3d.ts';
 import { kindColors, meshLookOf } from './realmLooks.ts';
 import { RealmPlants3d } from './realmPlants3d.ts';
 import { Forage3d } from './forage3d.ts';
+import { createRealmArrival3d } from './realmArrival3d.ts';
 import { createRealmFinds3d } from './realmFinds3d.ts';
 import { RealmToys3d } from './realmToys3d.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { createRealmTrees3d } from './realmTrees3d.ts';
 import { RealmLife3d } from './realmLife3d.ts';
-import { RealmPieces3d } from './realmPieces3d.ts';
+import { RealmPieces3d, setLanternGlow } from './realmPieces3d.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { portalStep, sameTerrain } from './realmPortal.ts';
 import { gridOf, syncChunks } from './realmSync.ts';
@@ -96,6 +102,13 @@ import { createPondFish3d, type PondFish3d } from './pondFish3d.ts';
 import { BUCKET_TOOL, createRealmWater3d, WATER_REFUSALS } from './realmWater3d.ts';
 import { frontPlan, type FrontPlan } from './tavernFrontPlan.ts';
 import { setupBlockUndo3d } from '../game/blockUndo3d.ts';
+import { lifeFlags } from '../../api/lifeFlags.ts';
+import { createRainfall3d } from './rainfall3d.ts';
+import { setRealmSkyNow } from './realmSkyNow.ts';
+import { hexRgb, hourOverrideFrom, precipOf, type SkyLook, skyLook, sunOffset, WET_DARKEN, weatherOverrideFrom } from './skyLook.ts';
+
+/** LW7: the sun's distance from the avatar (the WG3 offset's length; the sky clock only turns it). */
+const SUN_LEN = Math.hypot(REALM_SUN_OFFSET.x, REALM_SUN_OFFSET.y, REALM_SUN_OFFSET.z);
 
 /** The stick body is reported to the API at most this often (ms) while it moves, and once when it stops. */
 export const STAND_EVERY_MS = 150;
@@ -204,7 +217,34 @@ export function setupRealm3d(h: Realm3dHooks) {
   /** ST3-1: the outdoor season look of this visit (null = plain); api.getSeason() on entering and preloading. */
   let season: SeasonLook | null = null;
   const snow = createSnowfall3d(scene);
+  // LW7 SKY CLOCK + WEATHER (lifeFlags().sky, ?life=1): the land's sky follows the real local hour and the seeded weather (skyLook.ts);
+  // the two presets below stay the look with the flag off. The night toggle forces night only once the player (or the start flow)
+  // switched it after the page started (the stage starts at night, which is not a choice). ?hour=18.5 = a debug hour.
+  const skyClock = lifeFlags().sky;
+  const rain = createRainfall3d(scene);
+  let nightForced = false;
+  let nightSeen = false;
+  let skyLive = false;
+  let skyHour: number | null = typeof location === 'undefined' ? null : hourOverrideFrom(location.search);
+  /** Debug weather (?weather=rain, e2e skyWeather): replaces the clock's weather; null = the seeded weather. */
+  let skyWeather: { weather: Weather; amount: number } | null = typeof location === 'undefined' ? null : weatherOverrideFrom(location.search);
+  /** Minutes east of UTC (= -getTimezoneOffset), read again on every enter (a daylight-saving change). */
+  let skyTz = -new Date().getTimezoneOffset();
+  let skyPrefsAt = -Infinity;
+  let skyPrefs = { low: false, reduced: false, light: false };
+  let skyNow: { state: SkyState; look: SkyLook } | null = null;
+  /** The season's ground tint (applySeason) before the wet darkening. */
+  const baseTint: [number, number, number] = [1, 1, 1];
+  const sunOff: { x: number; y: number; z: number } = { ...REALM_SUN_OFFSET };
+  h.stage.onNight((on) => {
+    if (nightSeen) nightForced = on;
+    nightSeen = true;
+  });
   const applyNight = (on: boolean): void => {
+    if (skyClock) {
+      if (skyLive) updateSky();
+      return;
+    }
     const s = on ? REALM_SKY.night : REALM_SKY.day;
     const sky = !on && season ? paletteColor(season.sky) : s.sky;
     (scene.background as THREE.Color).set(sky);
@@ -265,6 +305,15 @@ export function setupRealm3d(h: Realm3dHooks) {
     },
     active: () => active,
   });
+  // LW5 ARRIVAL: once-only glide to the doorstep, birds off the roof, the signpost, the first-day guide glint (?life=1; realmArrival3d.ts).
+  const arrival = createRealmArrival3d({ parent: scene, ui: h.ui, toast, toScreen: (p) => cam.toScreen(p), now: () => apiNow() });
+  /** LW5: the normal zoom while the arrival shot runs (null = no shot). */
+  let arrivalZoom: number | null = null;
+  /** LW5: a press on the first-day guide glint walks to the nearest open find and digs it (as a tap on the find). */
+  const glintPress = (at: Screen): boolean => {
+    const id = arrival.pressGlint(at);
+    return id !== null && finds.goTo(id);
+  };
   // G2-1 CHUNK CULLING: one view test a frame (frustum + fog distance + sun shadow sweep) for terrain, water, pieces, trees, plants, drops.
   const view = new RealmView();
   view.enabled = !/[?&]cull=off/.test(location.search);
@@ -333,6 +382,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   const statsOn = new URLSearchParams(location.search).has('stats');
 
   const apiNow = (): number => performance.now() + clockOffset;
+  skyLive = skyClock; // LW7: everything updateSky reads exists from here on
   const looks = meshLookOf(() => grid?.palette ?? []);
 
   const hud = createRealmHud3d(h.ui, {
@@ -390,7 +440,54 @@ export function setupRealm3d(h: Realm3dHooks) {
     c.uSnow.value = season?.snow ?? 0;
     c.uSnowCol.value.set(season ? paletteColor(season.snowColor) : '#ffffff');
     const t = season?.groundTint ?? [1, 1, 1];
+    baseTint[0] = t[0];
+    baseTint[1] = t[1];
+    baseTint[2] = t[2];
     c.uTint.value.set(t[0], t[1], t[2]);
+    if (skyLive) updateSky();
+  }
+
+  /**
+   * LW7: the sky clock's look now (colours, lights, the sun / moon direction and the shadow sweep, wet ground, window and lantern glow,
+   * rain / snow particles). Cheap: a few hashes and colour writes; the device prefs (quality, Effects, reduced motion) are re-read once a second.
+   */
+  function updateSky(): void {
+    if (!skyClock || !grid) return;
+    const nowMs = apiNow();
+    const hour = skyHour ?? localHourOf(nowMs, skyTz);
+    const clockState = skyAt(hour, localDayKey(nowMs, skyTz), grid.seed, { season: season ? 'midwinter' : null, override: nightForced ? 'night' : null });
+    const state: SkyState = skyWeather ? { ...clockState, weather: skyWeather.weather, weatherAmount: skyWeather.amount } : clockState;
+    const look = skyLook(state, season ? hexRgb(paletteColor(season.sky)) : null);
+    skyNow = { state, look };
+    const srgb = THREE.SRGBColorSpace;
+    (scene.background as THREE.Color).setRGB(look.sky[0], look.sky[1], look.sky[2], srgb);
+    (scene.fog as THREE.Fog).color.setRGB(look.sky[0], look.sky[1], look.sky[2], srgb);
+    hemi.color.setRGB(look.hemi[0], look.hemi[1], look.hemi[2], srgb);
+    hemi.groundColor.setRGB(look.ground[0], look.ground[1], look.ground[2], srgb);
+    hemi.intensity = look.hemiI;
+    sun.color.setRGB(look.sun[0], look.sun[1], look.sun[2], srgb);
+    sun.intensity = look.sunI;
+    const so = sunOffset(state.sunElevationDeg, state.sunAzimuthDeg, SUN_LEN);
+    sunOff.x = so.x;
+    sunOff.y = so.y;
+    sunOff.z = so.z;
+    view.light.set(-so.x, -so.y, -so.z).normalize();
+    if (chunks) {
+      const k = 1 - WET_DARKEN * look.wet;
+      chunks.cut.uTint.value.set(baseTint[0] * k, baseTint[1] * k, baseTint[2] * k);
+    }
+    portal?.front.setGlow(look.glow);
+    setLanternGlow(look.dark);
+    const now = performance.now();
+    if (now - skyPrefsAt > 1000) {
+      skyPrefsAt = now;
+      skyPrefs = { low: h.stage.quality.tier === 'low', reduced: prefersReducedMotion(), light: readEffects() === 'light' };
+    }
+    const p = precipOf(state.weather, state.weatherAmount, skyPrefs);
+    snow.setOn(p.kind === 'snow');
+    if (p.kind === 'snow') snow.setCount(p.count);
+    rain.setCount(p.kind === 'rain' ? p.count : 0);
+    setRealmSkyNow(active ? { phase: state.phase, light: state.light, weather: state.weather, weatherAmount: state.weatherAmount } : null);
   }
 
   function show(r: RealmState): void {
@@ -455,6 +552,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     }
     realm = v.realm;
     clockOffset = v.at - performance.now();
+    skyTz = -new Date(v.at).getTimezoneOffset();
     season = await api.getSeason();
     applySeason();
     // WG3 PRELOAD: the land prepared while walking up to the door (or left from the last visit) is reused when its terrain is unchanged.
@@ -505,6 +603,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     }
     cam.setSize(innerWidth, innerHeight);
     cam.jumpTo(new THREE.Vector3(body.x, body.y + 0.8, body.z));
+    if (grid) arrival.enter(grid, portal?.plan ?? null, prefersReducedMotion()); // LW5: first visit = the arrival shot
+    arrivalZoom = arrival.gliding ? cam.camera.zoom : null;
     drops.clear();
     drops.poke();
     input.reset();
@@ -517,6 +617,8 @@ export function setupRealm3d(h: Realm3dHooks) {
   async function leave(): Promise<void> {
     if (!active) return;
     active = false;
+    setRealmSkyNow(null); // LW7: the rain bed stops indoors
+    rain.setCount(0);
     undo.clear();
     h.lake?.pond.stop();
     walkingNow = false;
@@ -525,6 +627,9 @@ export function setupRealm3d(h: Realm3dHooks) {
     trees.reset();
     lanterns.reset();
     finds.clear();
+    arrival.clear();
+    if (arrivalZoom !== null) cam.zoomBy(arrivalZoom / cam.camera.zoom);
+    arrivalZoom = null;
     hud.show(false);
     await api.leaveRealm();
     fx?.hideCrack();
@@ -954,7 +1059,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     get bucketInHand(): boolean {
       return input.tool === BUCKET_TOOL;
     },
-    press: (at: Screen) => (active && (lanterns.press(at) || finds.press(at) || trees.press(at, input.pick(at)))) || input.press(at),
+    press: (at: Screen) => (active && (arrival.skip() || glintPress(at) || lanterns.press(at) || finds.press(at) || trees.press(at, input.pick(at)))) || input.press(at),
     move: (at: Screen) => input.move(at),
     release: (at: Screen, tap: boolean) => {
       trees.release();
@@ -982,7 +1087,17 @@ export function setupRealm3d(h: Realm3dHooks) {
       walker.update(t);
       me.c.update(dt, t);
       const feet = walker.feet;
-      cam.update(dt, new THREE.Vector3(feet.x, feet.y + 0.8, feet.z));
+      // LW5 ARRIVAL: the once-only shot holds the camera (a step skips it, like a tap); then the normal follow eases back to the avatar.
+      if (arrival.gliding && walkingNow) arrival.skip();
+      const shot = arrival.camera(performance.now());
+      if (shot && arrival.gliding && arrivalZoom !== null) {
+        cam.jumpTo(new THREE.Vector3(shot.at.x, shot.at.y, shot.at.z));
+        cam.zoomBy((arrivalZoom * shot.zoom) / cam.camera.zoom);
+      } else {
+        if (arrivalZoom !== null) cam.zoomBy(arrivalZoom / cam.camera.zoom);
+        arrivalZoom = null;
+        cam.update(dt, new THREE.Vector3(feet.x, feet.y + 0.8, feet.z));
+      }
       view.update(cam.camera, HAZE.far);
       chunks.cut.uCut.value.set(feet.x, feet.y + 0.9, feet.z);
       chunks.cut.uCam.value.copy(cam.toCamera());
@@ -993,8 +1108,10 @@ export function setupRealm3d(h: Realm3dHooks) {
       water?.flush();
       water?.cull(view.needs);
       pieces.cull(view.needs);
-      life.update(t, feet, h.stage.night, view.needs, prefersReducedMotion());
+      if (skyClock) updateSky(); // LW7 (the shadow sweep uses the new sun direction from the next frame on: the sun moves 0.25 deg a minute)
+      life.update(t, feet, skyNow ? skyNow.look.night : h.stage.night, view.needs, prefersReducedMotion());
       finds.update(t, view.needs, prefersReducedMotion());
+      arrival.update(t, feet, () => finds.stats().spots, view.needs, prefersReducedMotion());
       water?.update(t);
       pondFish?.update(t);
       fx.update(dt, t);
@@ -1003,11 +1120,12 @@ export function setupRealm3d(h: Realm3dHooks) {
       trees.update();
       lanterns.update(t);
       snow.update(dt, t, feet);
+      rain.update(dt, feet);
       drops.update(dt, t);
-      // The sun and its shadow box follow the avatar (whole units: no shadow shimmer).
+      // The sun and its shadow box follow the avatar (whole units: no shadow shimmer). LW7: sunOff follows the sky clock's sun / moon.
       const sx = Math.round(feet.x);
       const sz = Math.round(feet.z);
-      sun.position.set(sx + REALM_SUN_OFFSET.x, feet.y + REALM_SUN_OFFSET.y, sz + REALM_SUN_OFFSET.z);
+      sun.position.set(sx + sunOff.x, feet.y + sunOff.y, sz + sunOff.z);
       sun.target.position.set(sx, Math.round(feet.y), sz);
       if (portal) {
         const st = portalStep(portal.armed, feet, portal.cell);
@@ -1100,6 +1218,10 @@ export function setupRealm3d(h: Realm3dHooks) {
       pieces: () => pieces.stats(),
       /** LW1 MEADOW LIFE: flag, butterflies / dragonflies / fireflies picked near the avatar, instances drawn now, draw calls. */
       life: () => life.stats(),
+      /** LW5 ARRIVAL: flag, seen, shot running, birds, sign arms + spot, guide glint, instances, draw calls; forget = glide again next enter. */
+      arrival: () => arrival.stats(),
+      arrivalForget: () => arrival.forget(),
+      arrivalSkip: () => arrival.skip(),
       /** LW3 DAILY WILD FINDS: flag, today's open finds, drawn, instances, draw calls, the spots; findTap = the press path on a find. */
       finds: () => finds.stats(),
       findTap: (x: number, y: number) => finds.press({ x, y }),
@@ -1119,6 +1241,27 @@ export function setupRealm3d(h: Realm3dHooks) {
       /** EV3-1: the Midwinter lanterns drawn and the season cover now. */
       lanterns: () => lanterns.list,
       season: () => ({ snow: chunks?.cut.uSnow.value ?? 0, look: season, flakes: snow.points.visible }),
+      /** LW7 SKY CLOCK: flag, forced night, debug hour, the sky state and look now, the particles (rain streaks, flakes drawn). */
+      sky: () => ({
+        flag: skyClock,
+        nightForced,
+        hour: skyHour,
+        state: skyNow?.state ?? null,
+        look: skyNow?.look ?? null,
+        rain: rain.count,
+        flakes: snow.points.visible ? snow.points.geometry.drawRange.count : 0,
+        sun: { ...sunOff },
+      }),
+      /** LW7: a debug hour 0..24 (null = the real local hour); the tester's colour-per-hour check. */
+      skyHour: (hr: number | null): void => {
+        skyHour = hr === null || !Number.isFinite(hr) ? null : ((hr % 24) + 24) % 24;
+        if (skyLive) updateSky();
+      },
+      /** LW7: a debug weather (null = the seeded weather of the hour block). */
+      skyWeather: (w: Weather | null, amount = 1): void => {
+        skyWeather = w ? { weather: w, amount: Math.max(0, Math.min(1, amount)) } : null;
+        if (skyLive) updateSky();
+      },
       /** Times every live chunk's rebuild now (ms each). */
       /** OW1: the MAIN-THREAD ms of each (the worker only leaves the upload here; ?mesh=main = the old cost). */
       async rebuildAll(): Promise<number[]> {

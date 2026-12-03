@@ -1,8 +1,9 @@
 // THE CASTLE SQUARE (docs/PLAN-CASTLE-SQUARE.md, owner L3 3 Dec): market stalls with NPC sellers. CS1 = the square + 2 open stalls,
 // behind a flag (default OFF; ?square=1 or Settings > Debug turns it on for this device). Numbers are PROPOSALS from the plan.
 
-/** The square is on the Travel map (CS1). Off until the owner has seen it. */
-export const CASTLE_SQUARE_ENABLED = false;
+/** The square is on the Travel map (CS1) and a NEW game starts on it (squareStart.ts). LIVE since owner 4 Dec ("just put the square live");
+ * ?square=0 turns it off for one page (dev scripts that expect the tavern first). */
+export const CASTLE_SQUARE_ENABLED = true;
 /** CS4: the menu Shop shows packs only (the stalls sell the rest). Off. */
 export const SHOP_PACKS_ONLY = false;
 /** Goods on a stall's front table (CS1: the first ones of its list; CS2: a weekly rotation). */

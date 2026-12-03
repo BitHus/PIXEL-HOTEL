@@ -2731,6 +2731,28 @@
   filter: brightness(0) opacity(0.3);
 }
 
+/* ICONS R11 (GP3-4 rung 2): a splice RESULT silhouette (Book recipe card .book-silhouette, splice dialog .splice-silhouette) is a known
+   SHAPE, not an unseen smudge: a dark fill with a thin cream rim light round the outline, and a small butter '?' in the corner. */
+.book-icon:is(.book-silhouette, .splice-silhouette) {
+  position: relative;
+}
+.book-icon:is(.book-silhouette, .splice-silhouette) img {
+  filter: brightness(0) drop-shadow(1px 0 0 rgba(234, 212, 170, 0.6)) drop-shadow(-1px 0 0 rgba(234, 212, 170, 0.6))
+    drop-shadow(0 -1px 0 rgba(234, 212, 170, 0.6)) opacity(0.62);
+}
+.book-icon:is(.book-silhouette, .splice-silhouette)::after {
+  content: '?';
+  position: absolute;
+  right: 1px;
+  bottom: 0;
+  font-family: var(--font), sans-serif;
+  font-size: 11px;
+  line-height: 1;
+  color: #fee761;
+  text-shadow: 1px 1px 0 #181425, -1px 1px 0 #181425, 1px -1px 0 #181425, -1px -1px 0 #181425;
+  pointer-events: none;
+}
+
 .book-name {
   font-weight: 700;
   font-size: var(--fs-md);

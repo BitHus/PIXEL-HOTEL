@@ -19,6 +19,7 @@ import {
   fixedGoods, frontTable, getStall, goodsRows, STALL_W, STALLS, stallFront, stallOpen, stallStock, weeklyPick, type OddRow, type SquareView, type StallId, type StallRow,
   type StallView,
 } from './square.ts';
+import { squareFestivalAt } from './squareFestival.ts';
 import { oddShelf } from './squareShelf.ts';
 import type { Point } from './types.ts';
 
@@ -167,7 +168,7 @@ export function squareBoard(state: GameState, atMs: number): SquareBoard {
 // ---------- the square view ----------
 
 /** Everything the client draws and the stall panel lists (closed stalls carry no rows). Read only. */
-export function squareView(state: GameState, atMs = 0): SquareView {
+export function squareView(state: GameState, atMs = 0, seasonForce: string | null = null): SquareView {
   const week = weekIndexOf(atMs);
   const day = squareDayOf(atMs);
   const ctx = sellerCtx(state, atMs);
@@ -191,7 +192,8 @@ export function squareView(state: GameState, atMs = 0): SquareView {
     const nextOdd = goodsRows(oddShelf(week + 1), state, atMs).map((r) => r.name);
     return { ...base, odd, nextOdd };
   });
-  return { stalls, gems: state.player.wallet.gems, board: squareBoard(state, atMs) };
+  // CS7: the festival dressing of the day (the event calendar, seasons.ts; looks only).
+  return { stalls, gems: state.player.wallet.gems, board: squareBoard(state, atMs), festival: squareFestivalAt(atMs, seasonForce) };
 }
 
 // ---------- townsfolk ----------

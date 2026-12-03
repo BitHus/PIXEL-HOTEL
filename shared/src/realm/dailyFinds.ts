@@ -5,12 +5,15 @@
 // on every DAILY_FINDS_DECOR_EVERY-th find from a seeded shuffle without repeats) and pops its fixed bundle as realm drops (the pickup
 // entries follow, roomDrops.ts). 0 gems, 0 gold (balanceRealm.test.ts). A day not visited costs nothing; there is no streak and no counter on
 // screen. RealmState.dailyFinds (optional, no SAVE bump) keeps the day's taken spots and the count ever. Pure: time passed in, the seed is
-// the rng. Gen 1 lands have none.
+// the rng. Gen 1 lands have none. LW5 FIRST FIND: on the realm's first find day (isFirstFindDay) one find is firstFindSpot, the free
+// path-side column nearest the door (the claim is never a spot, so it lies just outside the claim: 27 to 29 columns out over 200 seeds).
 import data from '../../data/dailyFinds.json';
 import {
   DAILY_FINDS_CLEARANCE,
   DAILY_FINDS_DAY_SPACING,
   DAILY_FINDS_DECOR_EVERY,
+  DAILY_FINDS_FIRST_R,
+  DAILY_FINDS_FIRST_SLACK,
   DAILY_FINDS_GROVE_RADIUS,
   DAILY_FINDS_PER_DAY,
   DAILY_FINDS_SPOT_SPACING,
@@ -95,12 +98,8 @@ function kindAt(w: World2, x: number, z: number): FindKind {
 
 const cache = new Map<number, FindSpot[]>();
 
-/** The island's fixed find spots (seed + generator), sorted by id; gen 1 lands have none. */
-export function findSpots(gen: number, seed: number): FindSpot[] {
-  if (gen !== 2) return [];
-  const s = seed >>> 0;
-  const hit = cache.get(s);
-  if (hit) return hit;
+/** Every column of a gen 2 island that may hold a find (columnFree with the island's plots, trees and forage patches). */
+function freeColumns(s: number): { w: World2; cands: [number, number][] } {
   const w = world2(s);
   const avoid = [w.tavern, w.pond, w.shaft, w.field, w.claim, ...w.sites.map((x) => x.plot)].map((r) => grown(r, DAILY_FINDS_CLEARANCE));
   const blocked = new Set<number>();
@@ -109,6 +108,62 @@ export function findSpots(gen: number, seed: number): FindSpot[] {
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) blocked.add((f.z + dz) * w.w + (f.x + dx));
   const cands: [number, number][] = [];
   for (let z = 0; z < w.d; z++) for (let x = 0; x < w.w; x++) if (columnFree(w, avoid, blocked, x, z)) cands.push([x, z]);
+  return { w, cands };
+}
+
+/** True when a path or porch column touches (x, z) (the column itself is never a path: columnFree). */
+function pathSide(w: World2, x: number, z: number): boolean {
+  for (let dz = -1; dz <= 1; dz++)
+    for (let dx = -1; dx <= 1; dx++) {
+      const nx = x + dx;
+      const nz = z + dz;
+      if (nx >= 0 && nz >= 0 && nx < w.w && nz < w.d && w.path[nz * w.w + nx] !== 0) return true;
+    }
+  return false;
+}
+
+const firstCache = new Map<number, FindSpot | null>();
+
+/**
+ * LW5 FIRST FIND: the spot that stands in for one of the day's finds on a realm's first find day (isFirstFindDay). A seeded pick of the
+ * free PATH-SIDE columns within DAILY_FINDS_FIRST_R (Chebyshev) of world2(seed).door (none path-side = any free column in that radius).
+ * When no free column lies that near, the radius widens to the nearest free column + DAILY_FINDS_FIRST_SLACK. Same rules as every spot (columnFree: never on a path, water, a
+ * tree, the claim, a plot, a site or a forage patch). Gen 1 / no free column: null.
+ */
+export function firstFindSpot(gen: number, seed: number): FindSpot | null {
+  if (gen !== 2) return null;
+  const s = seed >>> 0;
+  if (firstCache.has(s)) return firstCache.get(s)!;
+  const { w, cands } = freeColumns(s);
+  const door = w.door;
+  let nearest = Number.POSITIVE_INFINITY;
+  for (const [x, z] of cands) nearest = Math.min(nearest, cheb({ x, z }, door));
+  const r = Math.max(DAILY_FINDS_FIRST_R, nearest + DAILY_FINDS_FIRST_SLACK);
+  const near = cands.filter(([x, z]) => cheb({ x, z }, door) <= r);
+  const side = near.filter(([x, z]) => pathSide(w, x, z));
+  const pick: [number, number] | undefined = shuffle(side.length > 0 ? side : near, mix(s, 0, 0xf125f))[0];
+  const out = pick ? { id: `${pick[0]},${pick[1]}`, x: pick[0], y: w.top[pick[1] * w.w + pick[0]]!, z: pick[1], kind: kindAt(w, pick[0], pick[1]) } : null;
+  if (firstCache.size > 8) firstCache.clear();
+  firstCache.set(s, out);
+  return out;
+}
+
+/**
+ * True on a realm's FIRST find day: nothing dug up ever, or every find ever was dug up today (so the day's set stays the same after the
+ * first dig). Read from the optional RealmState.dailyFinds record; no SAVE bump.
+ */
+export function isFirstFindDay(realm: { dailyFinds?: { day: number; taken: string[]; count: number } }, day: number): boolean {
+  const f = realm.dailyFinds;
+  return !f || f.count === 0 || (f.day === day && f.count === f.taken.length);
+}
+
+/** The island's fixed find spots (seed + generator), sorted by id; gen 1 lands have none. */
+export function findSpots(gen: number, seed: number): FindSpot[] {
+  if (gen !== 2) return [];
+  const s = seed >>> 0;
+  const hit = cache.get(s);
+  if (hit) return hit;
+  const { w, cands } = freeColumns(s);
   const order = shuffle(cands, mix(s, 0, 0x1f1d5));
   let picked: [number, number][] = [];
   for (let gap = DAILY_FINDS_SPOT_SPACING; gap >= 2 && picked.length < DAILY_FINDS_SPOTS_MIN; gap -= 2) {
@@ -127,8 +182,8 @@ export function findSpots(gen: number, seed: number): FindSpot[] {
 }
 
 /** One walk over a seeded order from `start`: takes spots at least DAILY_FINDS_DAY_SPACING apart until the day has enough. */
-function walkPick(order: readonly FindSpot[], start: number): FindSpot[] {
-  const out: FindSpot[] = [];
+function walkPick(order: readonly FindSpot[], start: number, lead?: FindSpot): FindSpot[] {
+  const out: FindSpot[] = lead ? [lead] : [];
   for (let k = 0; k < order.length && out.length < DAILY_FINDS_PER_DAY; k++) {
     const c = order[(start + k) % order.length]!;
     if (out.every((p) => cheb(p, c) >= DAILY_FINDS_DAY_SPACING)) out.push(c);
@@ -137,23 +192,26 @@ function walkPick(order: readonly FindSpot[], start: number): FindSpot[] {
 }
 
 /** The day's picks before the boundary check: the spot list in a seeded order per cycle, each day of the cycle starting further on. */
-function rawPick(spots: readonly FindSpot[], seed: number, day: number, shift = 0): FindSpot[] {
+function rawPick(spots: readonly FindSpot[], seed: number, day: number, shift = 0, lead?: FindSpot): FindSpot[] {
   const cycleDays = Math.max(1, Math.floor(spots.length / DAILY_FINDS_PER_DAY));
   const cycle = Math.floor(day / cycleDays);
   const k = day - cycle * cycleDays;
-  return walkPick(shuffle(spots, mix(seed, cycle, 0x5eed1)), k * DAILY_FINDS_PER_DAY + shift);
+  return walkPick(shuffle(spots, mix(seed, cycle, 0x5eed1)), k * DAILY_FINDS_PER_DAY + shift, lead);
 }
 
 const sameSet = (a: readonly FindSpot[], b: readonly FindSpot[]): boolean => a.length === b.length && a.every((p) => b.some((q) => q.id === p.id));
 
 /**
  * The finds of one UTC day (DAILY_FINDS_PER_DAY spots, at least DAILY_FINDS_DAY_SPACING apart), in pick order. The same seed and day always
- * give the same finds; the next day never gives the same set. Gen 1: none.
+ * give the same finds; the next day never gives the same set. Gen 1: none. `first` (LW5, the realm's first find day: isFirstFindDay) =
+ * the first pick is firstFindSpot (near the door), the rest come from the day's walk, still DAILY_FINDS_DAY_SPACING apart.
  */
-export function dailyFinds(gen: number, seed: number, day: number): FindSpot[] {
+export function dailyFinds(gen: number, seed: number, day: number, first = false): FindSpot[] {
   const spots = findSpots(gen, seed);
   if (spots.length === 0) return [];
   const s = seed >>> 0;
+  const lead = first ? firstFindSpot(gen, s) : null;
+  if (lead) return rawPick(spots, s, day, 0, lead);
   const raw = rawPick(spots, s, day);
   if (!sameSet(raw, rawPick(spots, s, day - 1))) return raw;
   for (let shift = 1; shift < spots.length; shift++) {
@@ -190,10 +248,15 @@ export interface DailyFindView {
   spot: FindSpot;
   name: string;
 }
+/** The day's finds of this realm (dailyFinds with `first` from the realm's record: the LW5 near-door find on its first find day). */
+export function realmDayFinds(realm: GameState['realm'], day: number): FindSpot[] {
+  return dailyFinds(realm.gen, realm.seed, day, isFirstFindDay(realm, day));
+}
+
 export function dailyFindsView(state: Pick<GameState, 'realm'>, at: number): DailyFindView[] {
   const day = utcDay(at);
   const taken = findsTaken(state.realm, day);
-  return dailyFinds(state.realm.gen, state.realm.seed, day)
+  return realmDayFinds(state.realm, day)
     .filter((p) => !taken.includes(p.id))
     .map((spot) => ({ spot, name: kindDef(spot.kind).name }));
 }
@@ -213,7 +276,7 @@ export type DailyFindResult =
  */
 export function claimDailyFind(state: GameState, spotId: string, at: number): DailyFindResult {
   const day = utcDay(at);
-  const spot = dailyFinds(state.realm.gen, state.realm.seed, day).find((p) => p.id === spotId);
+  const spot = realmDayFinds(state.realm, day).find((p) => p.id === spotId);
   if (!spot) return { ok: false, problem: 'no_find' };
   const taken = findsTaken(state.realm, day);
   if (taken.includes(spot.id)) return { ok: false, problem: 'taken' };

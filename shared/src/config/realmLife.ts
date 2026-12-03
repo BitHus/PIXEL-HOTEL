@@ -10,6 +10,36 @@ export const DAILY_FINDS_ENABLED = false;
 export const LAND_JOBS_ENABLED = false;
 /** LW4 AREA SOUND (sound beds by where you stand). Sound only. */
 export const AREA_SOUND_ENABLED = false;
+/** LW7 SKY CLOCK + WEATHER (realm/sky.ts skyAt): the land sky follows the real local hour (owner YES 4 Dec; the night toggle overrides). Looks only. */
+export const SKY_CLOCK_ENABLED = false;
+
+// ---------- LW7 SKY CLOCK + WEATHER (realm/sky.ts; outdoors only, the indoor light rig never reads it; weather never hurts) ----------
+
+/** The sky key points over the local day (hour 0..24, ascending): the colour key blends linearly from one point to the next and wraps
+ * from the last point to the first one + 24 h. `light` = the daylight amount 0..1 at that key (night 0, noon 1). */
+export const SKY_KEYS: readonly { h: number; key: 'night' | 'dawn' | 'day' | 'golden' | 'dusk'; light: number }[] = [
+  { h: 4.5, key: 'night', light: 0 },
+  { h: 6, key: 'dawn', light: 0.45 },
+  { h: 8, key: 'day', light: 1 },
+  { h: 16.5, key: 'day', light: 1 },
+  { h: 18, key: 'golden', light: 0.75 },
+  { h: 19.75, key: 'dusk', light: 0.3 },
+  { h: 21.25, key: 'night', light: 0 },
+];
+/** The sun crosses the horizon at these local hours (elevation 0); it peaks halfway at SKY_SUN_MAX_DEG. */
+export const SKY_SUNRISE_H = 6;
+export const SKY_SUNSET_H = 20;
+export const SKY_SUN_MAX_DEG = 60;
+/** Weather changes per block of this many hours (24 must divide by it: blocks never straddle a day). */
+export const WEATHER_BLOCK_H = 3;
+/** OWNER OPEN (range 0.10 to 0.15): the seeded share of hour blocks that are wet (drizzle or rain) outside Midwinter. */
+export const WEATHER_WET_SHARE = 0.12;
+/** Of the wet blocks, this share is full rain (the rest drizzle). */
+export const WEATHER_RAIN_OF_WET = 0.35;
+/** OWNER OPEN: in the Midwinter season the share of hour blocks with snowfall (no rain then). */
+export const WEATHER_SNOW_SHARE = 0.4;
+/** Weather fades in / out over this many hours at a block edge where the next (or last) block differs. */
+export const WEATHER_FADE_H = 0.25;
 
 // ---------- LW3 DAILY WILD FINDS (all OWNER OPEN, plan section 4) ----------
 
@@ -28,3 +58,7 @@ export const DAILY_FINDS_CLEARANCE = 3;
 export const DAILY_FINDS_DECOR_EVERY = 4;
 /** A column within this many (Chebyshev) of a wild tree is a grove spot (a nest); next to sea or lake water, a beach spot (a crate). */
 export const DAILY_FINDS_GROVE_RADIUS = 3;
+/** LW5 FIRST FIND: on a realm's first find day one find lies within this many columns (Chebyshev) of the home door, path-side if it can. */
+export const DAILY_FINDS_FIRST_R = 10;
+/** When no free column lies within DAILY_FINDS_FIRST_R, the first find may lie this many columns beyond the nearest free one (path-side room). */
+export const DAILY_FINDS_FIRST_SLACK = 2;

@@ -150,6 +150,13 @@ export function createRealmFinds3d(h: RealmFindsHooks) {
       void run(shown[i]!, true);
       return true;
     },
+    /** LW5 guide glint: walk to today's open find with this id and dig it (as a tap on it). False = not open now. */
+    goTo(id: string): boolean {
+      const s = shown.find((x) => x.view.spot.id === id);
+      if (!on || !s || busy) return false;
+      void run(s, true);
+      return true;
+    },
     /**
      * A punch on a cell (the Action button / E): true = it was a find's column and is taken. A repeat (`quiet`) on the column just dug
      * is swallowed for 2 s (a held Action must not break the ground the find lay on); other repeats pass.

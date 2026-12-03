@@ -12,6 +12,7 @@ import { furnitureModel } from '../models.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import { roleLook } from '../people/roles3d.ts';
 import { bake, bakedGlow, bakedSolid, freeTemplate } from './squareBake.ts';
+import { festivalSignPose } from './squareFestival3d.ts';
 import { cooperGoods, curioGoods, masonGoods, parcelGoods, smithGoods, weaverGoods } from './stallGoods3d.ts';
 
 /** CS3: the goods of the other stock stalls (stallGoods3d.ts). */
@@ -151,8 +152,15 @@ function carpenterGoods(t: THREE.Object3D): void {
   for (let i = 0; i < 5; i++) ball(t, 0.05, 'sand', 0.3 + hash2(i, 1, 4) * 0.8, 0.03, 0.7 + hash2(i, 2, 4) * 0.4, 0);
 }
 
-/** The sign atlas: one 256 x 64 board per stall (row i), the page font, warm wood and gold letters. */
-function signAtlas(stalls: readonly StallDef[], open: (s: StallDef) => boolean): THREE.CanvasTexture {
+/** One board of the sign atlas: its words, the colour band under them, and a small second line (a covered stall's 'Setting up'). */
+interface SignBoard {
+  sign: string;
+  band: PaletteName;
+  sub: string | null;
+}
+
+/** The sign atlas: one 256 x 64 board per row (the stalls, then CS7's festival board), the page font, warm wood and gold letters. */
+function signAtlas(stalls: readonly SignBoard[]): THREE.CanvasTexture {
   const W = 256;
   const H = 64;
   const c = document.createElement('canvas');
@@ -168,7 +176,7 @@ function signAtlas(stalls: readonly StallDef[], open: (s: StallDef) => boolean):
     g.fillRect(4, y0 + 4, W - 8, H - 8);
     g.fillStyle = 'rgba(255,240,200,0.18)';
     g.fillRect(4, y0 + 4, W - 8, 3);
-    g.fillStyle = hex(s.awning as PaletteName);
+    g.fillStyle = hex(s.band);
     g.fillRect(4, y0 + H - 10, W - 8, 6);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
@@ -180,15 +188,15 @@ function signAtlas(stalls: readonly StallDef[], open: (s: StallDef) => boolean):
       size = Math.max(12, Math.floor((size * fit) / tw));
       g.font = `bold ${size}px ${font}`;
     }
-    const cy = y0 + (open(s) ? H / 2 - 2 : H / 2 - 9);
+    const cy = y0 + (s.sub === null ? H / 2 - 2 : H / 2 - 9);
     g.fillStyle = hex('outline');
     g.fillText(s.sign, W / 2 + 1, cy + 2);
     g.fillStyle = hex('butter');
     g.fillText(s.sign, W / 2, cy);
-    if (!open(s)) {
+    if (s.sub !== null) {
       g.font = `${14}px ${font}`;
       g.fillStyle = hex('cream');
-      g.fillText('Setting up', W / 2, y0 + H / 2 + 13);
+      g.fillText(s.sub, W / 2, y0 + H / 2 + 13);
     }
   });
   const t = new THREE.CanvasTexture(c);
@@ -275,20 +283,32 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   }
 
   // Signs: one atlas, one plane per stall standing on the awning's front edge, merged into one mesh.
-  const atlas = signAtlas(STALLS, isOpen);
+  // CS7: a festival adds its board as one more atlas row (no extra draw call).
+  const fest = view.festival;
+  const boards: SignBoard[] = STALLS.map((s) => ({ sign: s.sign, band: s.awning as PaletteName, sub: isOpen(s) ? null : 'Setting up' }));
+  if (fest) boards.push({ sign: fest.sign.text, band: fest.bulbs[1] ?? fest.bulbs[0] ?? 'crimson', sub: null });
+  const atlas = signAtlas(boards);
   const signMat = new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.7 });
   owned.push(atlas, signMat);
   const planes: THREE.BufferGeometry[] = [];
   STALLS.forEach((s, i) => {
     const g = new THREE.PlaneGeometry(1.9, 0.475);
     const uv = g.getAttribute('uv') as THREE.BufferAttribute;
-    const n = STALLS.length;
+    const n = boards.length;
     for (let k = 0; k < uv.count; k++) uv.setY(k, (n - 1 - i + uv.getY(k)) / n);
     const p = at(s);
     g.rotateX(-0.25);
     g.translate(p.x + STALL_W / 2, AWNING_FRONT + 0.36, p.z + AWNING_EDGE + 0.06);
     planes.push(g);
   });
+  if (fest) {
+    const pose = festivalSignPose(fest);
+    const g = new THREE.PlaneGeometry(pose.w, pose.h);
+    const uv = g.getAttribute('uv') as THREE.BufferAttribute;
+    for (let k = 0; k < uv.count; k++) uv.setY(k, uv.getY(k) / boards.length); // the last row = the bottom of the atlas
+    g.translate(pose.x, pose.y, pose.z);
+    planes.push(g);
+  }
   const signs = new THREE.Mesh(mergeAll(planes), signMat);
   group.add(signs);
   owned.push(signs.geometry);

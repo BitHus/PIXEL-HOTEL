@@ -129,9 +129,10 @@ export const nugget = (m: Ramp): Part[] => [
   { geo: ic(0.4), c: m.l, p: [0.6, -0.1, 0.35], r: [1, 2, 0], flat: true },
 ];
 export const ingot = (m: Ramp): Part[] => [
-  // a square frustum (4-sided cylinder turned 45 degrees), stretched to a bar: narrower top than foot
-  { geo: cy(0.62, 0.8, 0.85, 4), c: m.m, s: [1.55, 1, 0.75], r: [0, Math.PI / 4, 0], flat: true },
-  { geo: rb(0.9, 0.04, 0.3, 0.02), c: m.l, p: [-0.05, 0.43, -0.05] },
+  // a square frustum (4-sided cylinder turned 45 degrees), stretched to a bar: narrower top than foot. ICONS R11: chunkier (taller, less
+  // stretched) so the bar fills ~80% of the box like the ore rocks instead of a flat sliver; a wider top sheen.
+  { geo: cy(0.56, 0.8, 1.02, 4), c: m.m, s: [1.28, 1, 0.92], r: [0, Math.PI / 4, 0], flat: true },
+  { geo: rb(0.8, 0.05, 0.36, 0.02), c: m.l, p: [-0.05, 0.52, -0.05] },
 ];
 
 const HEART: readonly [number, number][] = [...arc(-0.36, 0.28, 0.4, -0.75, Math.PI, 12), [0, -0.85], ...arc(0.36, 0.28, 0.4, 0, Math.PI + 0.75, 12).reverse().reverse()];
@@ -150,7 +151,9 @@ const SHAPES: Record<string, Shape> = {
   ore: { pose: 'stand', parts: (k) => ore(k) },
   coal: { pose: 'stand', parts: (k) => ore(k, true) },
   nugget: { pose: 'stand', parts: (k) => nugget(k) },
-  ingot: { pose: 'stand', parts: (k) => ingot(k) },
+  // ICONS R11: turned ~25 degrees further so the bar's long side runs a little into depth: on screen it is less wide, so the fit makes it
+  // taller (~28 x 22 px like the ore rocks) instead of a 28 x 16 sliver.
+  ingot: { pose: 'stand', turn: 0.45, parts: (k) => ingot(k) },
 
   // ---- mono-hue charms (k = branch ramp) ----
   mug: { pose: 'stand', parts: (k) => [

@@ -65,6 +65,8 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'braids_seed', 'tabard_seed', 'cloak_seed', 'kilt_seed', 'wayfarer_cloak_seed', 'moonweave_seed', 'top_knot_seed', 'hearth_stool_seed', 'cask_table_seed', 'trestle_bench_seed', 'rug_runner_seed', 'candle_stand_seed',
   'banner_stand_seed', 'candelabra_seed', 'wine_rack_seed', 'hunters_table_seed', 'cushion_bench_seed', 'coat_rack_seed', 'lord_chair_seed', 'feast_table_seed', 'iron_brazier_seed', 'oak_sapling', 'birch_sapling', 'pine_sapling',
   'willow_sapling', 'rowan_sapling',
+  // ICONS R11 (fx/iconBakeList.ts FURNITURE_ICONS): the two counter pieces, now baked from their world models like the other furniture
+  'counter', 'counter_ext',
 ];
 
 // Vite needs a literal pattern: every icon PNG gets a URL (assets only, nothing is fetched at boot); familyIconUrls keeps only the listed ids.

@@ -10,6 +10,7 @@ import { loadPrefs, savePrefs } from '../../api/prefs.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
+import { autoCarryOn } from '../tavern/serveLoop.ts';
 import { cameraSnap, setCameraSnap } from '../core/cameraPrefs.ts';
 import { watchContextLoss3d } from '../core/contextLoss3d.ts';
 import { type DebugStats3d, setupDebugStats3d } from '../core/debugStats3d.ts';
@@ -98,7 +99,7 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
   // SERVING LOOP 4 DEC ONE-TAP CARRY (owner YES, trial, default off; ?autocarry=1 forces it on): the poured mug goes straight to the
   // guest it was poured for (tavern/serveLoop.ts autoCarryTarget, then the existing GameAPI.carryHeld). Read at every pour, no reload.
   menu.addSetting(
-    () => `One-tap carry: ${loadPrefs(storage).autoCarry ? 'on' : 'off'}`,
+    () => `One-tap carry: ${autoCarryOn(window.location.search, loadPrefs(storage).autoCarry) ? 'on' : 'off'}`,
     () => savePrefs(storage, { ...loadPrefs(storage), autoCarry: !loadPrefs(storage).autoCarry }),
     'Trial: the mug you pour goes straight to the guest you tapped, no second tap (same as ?autocarry=1)',
     'Controls',

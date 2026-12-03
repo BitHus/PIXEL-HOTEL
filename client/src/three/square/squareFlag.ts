@@ -1,4 +1,4 @@
-// CS1: is the castle square on for this device? The live flag CASTLE_SQUARE_ENABLED (default off), or ?square=1 in the address, or the
+// CS1: is the castle square on for this device? The live flag CASTLE_SQUARE_ENABLED (ON since owner 4 Dec; ?square=0 turns it off for one page), or ?square=1 in the address, or the
 // Settings > Debug row (stored on this device only, never in the save). Every storage access is guarded.
 import { CASTLE_SQUARE_ENABLED, SHOP_PACKS_ONLY } from '@pixel-hotel/shared';
 

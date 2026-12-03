@@ -395,7 +395,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async getTavernCalendar(): Promise<{ weeks: CalendarWeek[]; roundUp: WeeklyRoundUp }> { return tavernApi.getTavernCalendar(this); }
   async wipeCrumbs(key: string): Promise<boolean> { return tavernApi.wipeCrumbs(this, key); }
   async renameSignature(): Promise<SignatureView | null> { return tavernApi.renameSignature(this); }
-  async getSquare(): Promise<SquareView> { return squareView(this.state, this.now()); }
+  async getSquare(): Promise<SquareView> { return squareView(this.state, this.now(), this.seasonForce); }
   async buyAtStall(stall: StallId, kind: GoodsKind, id: string, qty?: number): Promise<StallBuyResult | null> { return squareApi.buyAtStall(this, stall, kind, id, qty); }
   async getErrand() { return errandsApi.getErrand(this); }
   async handInErrand(id: string) { return errandsApi.handInErrand(this, id); }
