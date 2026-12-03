@@ -163,6 +163,7 @@ export * from './questBoard.ts';
 export * from './packs.ts';
 export * from './packPrice.ts';
 export * from './hold.ts';
+export * from './hitFeel.ts';
 export * from './balance.ts';
 export * from './balanceXp.ts';
 export * from './itemUse.ts';

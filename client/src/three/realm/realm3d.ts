@@ -29,6 +29,12 @@ import {
   sweepTierOf,
   type SweepTier,
   realmHitsNow,
+  predictHit,
+  queueHit,
+  hitDueIn,
+  inRealmReach,
+  breakable,
+  HIT_QUEUE_MAX,
   realmKey,
   realmReachBonus,
   realmSongNote,
@@ -740,7 +746,36 @@ export function setupRealm3d(h: Realm3dHooks) {
    * One action at `cell` (punch: the block; place: the face; plant: the host). `quiet` = a repeat. 'walk' answers walk the avatar
    * closer, then the action is tried once more on arrival (not for a repeat: the hold tries again by itself).
    */
+  // W-B5 DC12 INSTANT FEEL: a tap during the swing or cooldown waits (at most HIT_QUEUE_MAX) and fires when the cooldown is over.
+  const waiting: RealmCell[] = [];
+  let lastPunchAt: number | null = null;
+  let drainTimer: ReturnType<typeof setTimeout> | null = null;
+  function drainSoon(): void {
+    if (drainTimer !== null || waiting.length === 0) return;
+    const wait = busy ? 30 : hitDueIn(lastPunchAt, performance.now(), BLOCK_HIT_COOLDOWN_MS);
+    drainTimer = setTimeout(() => {
+      drainTimer = null;
+      if (!active) {
+        waiting.length = 0;
+        return;
+      }
+      if (busy || hitDueIn(lastPunchAt, performance.now(), BLOCK_HIT_COOLDOWN_MS) > 0) return drainSoon();
+      const next = waiting.shift();
+      if (next) void act('punch', next, null, true, false);
+    }, wait);
+  }
   async function act(kind: Kind, cell: RealmCell, face: Face | null, quiet: boolean, retry = true): Promise<RealmResult | null> {
+    if (kind === 'punch' && !quiet && grid && walker && mayPunchNow() && (busy || hitDueIn(lastPunchAt, performance.now(), BLOCK_HIT_COOLDOWN_MS) > 0)) {
+      const q = queueHit(waiting.length, HIT_QUEUE_MAX);
+      if (q.queued) waiting.push(cell);
+      drainSoon();
+      return null;
+    }
+    const res = await actNow(kind, cell, face, quiet, retry);
+    drainSoon();
+    return res;
+  }
+  async function actNow(kind: Kind, cell: RealmCell, face: Face | null, quiet: boolean, retry: boolean): Promise<RealmResult | null> {
     if (!grid || !walker || busy) return null;
     if (kind === 'punch' && !mayPunchNow()) return null; // 2.5 chill mode: never breaks or harvests
     if (kind === 'punch' && finds.punch(cell, quiet)) return null; // LW3: the Action button / E on a find digs it up (a tap, no repeat)
@@ -750,6 +785,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     const was = kindOf(g, cell.x, cell.y, cell.z);
     const toy = kind === 'punch' ? realmToyAt(g, cell.x, cell.y, cell.z) : null;
     const note = toy === 'song' ? realmSongNote(g, cell.x, cell.y, cell.z) : null;
+    let predicted = false;
     try {
       if (kind === 'punch' && forage.list().some((f) => f.id === `${cell.x},${cell.z}`)) {
         // G6: the punch landed on a forage column: a spot there is picked (a refusal 'no_plant' = no spot at this height: punch as usual).
@@ -760,7 +796,22 @@ export function setupRealm3d(h: Realm3dHooks) {
           return null;
         }
       }
-      if (kind === 'punch') res = await api.realmHit(cell, h.quickBreak(), h.sweep());
+      if (kind === 'punch') {
+        // W-B5: show the thock, chips and crack at once from what is known; the answer below confirms or rolls it back.
+        const hardNow =
+          realm && breakable(g, cell.x, cell.y, cell.z) && !realm.plants[realmKey(cell)] && inRealmReach(walker.feet, cell, bonus)
+            ? hitsToBreak(was, { tier: kit, quick: h.quickBreak() })
+            : null;
+        const pr = realm ? predictHit(realmHitsNow(realm, cell, apiNow()), hardNow) : null;
+        if (pr) {
+          predicted = true;
+          h.block(pr.kind, { id: voiceId(was), progress: pr.share });
+          fx?.hit(cell.x, cell.y, cell.z, pr.share, clock);
+          fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 3);
+        }
+        lastPunchAt = performance.now();
+        res = await api.realmHit(cell, h.quickBreak(), h.sweep());
+      }
       else if (kind === 'chop') res = await api.realmChop(cell); // WG2: a tap / hold on a tree (realmTrees3d)
       else if (kind === 'plant' && isSaplingId(input.tool ?? '')) res = await api.realmPlantTree(cell, input.tool as never);
       else if (kind === 'plant') res = await api.realmPlant(cell, input.tool as never, h.sweep());
@@ -773,6 +824,12 @@ export function setupRealm3d(h: Realm3dHooks) {
       busy = false;
     }
     if (!active) return res;
+    if (predicted && res.kind !== 'cracked' && res.kind !== 'broken') {
+      // W-B5 rollback: the API refused (cooldown, reach, a plant, water ...): the predicted crack goes, the saved ones stay.
+      lastPunchAt = null;
+      fx?.hideCrack();
+      fx?.cracks(crackList());
+    }
     const t = clock;
     switch (res.kind) {
       case 'placed': {
@@ -796,9 +853,9 @@ export function setupRealm3d(h: Realm3dHooks) {
         walker.faceTo(cell.x + 0.5, cell.z + 0.5);
         await waitImpact(hitMs);
         if (!active) return res;
-        h.block('cracked', { id: voiceId(was), progress: res.hits / Math.max(1, res.hardness) });
+        if (!predicted) h.block('cracked', { id: voiceId(was), progress: res.hits / Math.max(1, res.hardness) }); // W-B5: already played on the press
         fx?.hit(cell.x, cell.y, cell.z, res.hits / Math.max(1, res.hardness), clock);
-        fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 3);
+        if (!predicted) fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 3);
         sweptFx(res.swept, was);
         await refresh(res.swept ? res.changed : undefined);
         if (res.swept) {
@@ -815,7 +872,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         walker.faceTo(cell.x + 0.5, cell.z + 0.5);
         await waitImpact(hitMs); // O20: the block breaks on the impact
         if (!active) return res;
-        h.block('broken', { id: voiceId(was), progress: 1 });
+        if (!predicted) h.block('broken', { id: voiceId(was), progress: 1 });
         fx?.hideCrack();
         fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 12);
         sweptFx(res.swept, was);
