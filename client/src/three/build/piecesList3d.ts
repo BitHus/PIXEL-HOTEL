@@ -1,6 +1,7 @@
 // BUILD HELPERS (H3, wave D-HB): the "Pieces" list of 3D build mode. A button (build mode only) opens a small list of every piece placed in
 // this room: icon, name and count, grouped by type (piecesGroup.ts). A tap on a row eases the camera to the piece and selects it (build3d.ts
 // does both: `select`); a type with several pieces cycles through them on every tap ("2/3"). Find the lost lantern.
+// CS4 (castle square on): one quiet link at the bottom, "More at the square" (Travel to the stalls; re-order from here is owner CQ1).
 import type { FurnitureItem, Room } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { furnitureIconUrl } from '../../ui/itemIcon.ts';
@@ -12,6 +13,8 @@ export interface PiecesListHooks {
   items(): readonly FurnitureItem[];
   /** Eases the camera to the piece and selects it. */
   select(uid: number): void;
+  /** CS4: leave build mode and go to the castle square (absent = no link: the square is off). */
+  toSquare?(): void;
 }
 
 export interface PiecesList {
@@ -69,6 +72,15 @@ export function createPiecesList(parent: HTMLElement, hooks: PiecesListHooks): P
         setOpen(false);
       });
       body.append(row);
+    }
+    if (hooks.toSquare) {
+      const more = el('button', 'pieces-more', 'More at the square');
+      more.type = 'button';
+      more.addEventListener('click', () => {
+        setOpen(false);
+        hooks.toSquare?.();
+      });
+      body.append(more);
     }
   };
   const setOpen = (on: boolean): void => {

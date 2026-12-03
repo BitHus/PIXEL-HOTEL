@@ -6,7 +6,9 @@
 // rest, so everything stays for sale); every kind buys through its catalog flow (blocks, styles, hats, the potion); The Square Anvil opens the
 // Forge tab of the Workshop and names the crypt key; The Parcel Counter shows the catalog's pack cards WITH the odds before buying.
 // The soft day cap (stallCap.ts) shows a number only from SQUARE_CAP_SHOW_AT down; at 0 the card says "Back tomorrow".
-import { DUNGEON_KEY_COST, PACK_TYPES, SQUARE_CAP_SHOW_AT, type PackType, type StallId, type StallRow, type StallView, type StyleKind } from '@pixel-hotel/shared';
+// CS4: a stall's buys may go through GameAPI.buyAtStall (hooks.buysAt). CS5 THE ODD SHELF: Pim's fixed claw cabinet + this week's shelf of
+// other stalls' goods (each card names its home stall; normal prices) + next week's names.
+import { DUNGEON_KEY_COST, PACK_TYPES, SQUARE_CAP_SHOW_AT, type OddRow, type PackType, type StallId, type StallRow, type StallView, type StyleKind } from '@pixel-hotel/shared';
 import { stylePreviewUrl } from '../../render/styleArt.ts';
 import { el, textButton } from '../../ui/dom.ts';
 import { clothingIconUrl, furnitureIconUrl, materialIconUrl, potionIconUrl } from '../../ui/itemIcon.ts';
@@ -36,6 +38,8 @@ export interface StallPanelHooks {
   ui: HTMLElement;
   panels: Panels;
   buys: StallBuys;
+  /** CS4: the buys of ONE stall (through GameAPI.buyAtStall); without it every stall uses `buys`. */
+  buysAt?(stall: StallId): StallBuys;
   /** The stall as the GameAPI sees it now (getSquare). */
   stall(id: StallId): Promise<StallView | null>;
   gems(): number;
@@ -73,7 +77,7 @@ const NOTE: Record<StallId, string> = {
   chip_chisel: 'Blocks go into your bag. A floor or wall is yours forever: put it on a room from the Room panel at home.',
   loose_thread: 'A hat is yours forever. Wear it from the Avatar panel.',
   square_anvil: 'Potions go with you into the dungeon and the mine.',
-  odd_shelf: 'Goes into your bag.',
+  odd_shelf: 'Goes into your bag. The claw cabinet stands in your tavern.',
   parcel_counter: 'Every parcel shows what it may hold and the odds before you buy. Paid only with coins earned in play.',
 };
 
@@ -104,14 +108,15 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
   }
 
   async function buy(r: StallRow): Promise<void> {
-    if (r.kind === 'seeds') await h.buys.buySeeds(r.id);
-    else if (r.kind === 'furniture') await h.buys.buyItem(r.id);
-    else if (r.kind === 'blocks') await h.buys.buyBlock(r.id);
-    else if (r.kind === 'hats') await h.buys.buyHat(r.id);
-    else if (r.kind === 'gear') await h.buys.buyPotion(r.id);
+    const b = current && h.buysAt ? h.buysAt(current) : h.buys;
+    if (r.kind === 'seeds') await b.buySeeds(r.id);
+    else if (r.kind === 'furniture') await b.buyItem(r.id);
+    else if (r.kind === 'blocks') await b.buyBlock(r.id);
+    else if (r.kind === 'hats') await b.buyHat(r.id);
+    else if (r.kind === 'gear') await b.buyPotion(r.id);
     else if (r.kind === 'styles') {
       const [kind, id] = r.id.split(':') as [StyleKind, string];
-      await h.buys.buyStyle(kind, id);
+      await b.buyStyle(kind, id);
     } else if (r.kind === 'packs') {
       const p = PACK_TYPES.find((x) => x.id === r.id);
       if (p) await h.buys.openPack(p);
@@ -183,6 +188,7 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
       return out;
     }
     out.push(el('h3', 'stall-sub', v.opens === 'forge' ? 'Run supplies' : 'Always here'), grid(v.fixed, gems, 'stall-fixed'));
+    if (v.odd && v.odd.length > 0) out.push(...oddBody(v.odd, v.nextOdd ?? [], gems));
     if (v.opens === 'forge') out.push(el('p', 'stall-next', `The crypt key costs ${DUNGEON_KEY_COST} ${moneyWords()}, paid at the crypt door (free when you have less).`));
     if (v.weekly) {
       out.push(el('h3', 'stall-sub', 'This week'), grid([v.weekly], gems, 'stall-weekly'));
@@ -191,6 +197,19 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
     const shown = new Set([...v.fixed.map((r) => r.id), v.weekly?.id]);
     const rest = v.rows.filter((r) => !shown.has(r.id));
     if (rest.length > 0) out.push(...searchList(v, rest, gems, 'Also here'));
+    return out;
+  }
+
+  /** CS5 THE ODD SHELF: this week's picks from the other stalls (a spotlight: the same price, and always sold at their own stall too). */
+  function oddBody(odd: readonly OddRow[], next: readonly string[], gems: number): HTMLElement[] {
+    const g = el('div', 'card-grid stall-odd');
+    for (const r of odd) {
+      const c = card(r, gems);
+      c.appendChild(el('span', 'stall-from', `From ${r.fromSign}`));
+      g.appendChild(c);
+    }
+    const out: HTMLElement[] = [el('h3', 'stall-sub', 'On the odd shelf this week'), g, el('p', 'stall-next', 'Borrowed from the other stalls: the same price, and they always sell it too.')];
+    if (next.length > 0) out.push(el('p', 'stall-next', `Next week: ${next.join(', ')}.`));
     return out;
   }
 

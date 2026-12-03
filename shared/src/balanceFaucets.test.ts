@@ -1,8 +1,24 @@
 // EC3 ANTI-INFLATION GATES (docs/ROADMAP.md ECONOMY EC3): one gate per faucet added since ECON-1, a faucet / sink check per stage and a
 // gems-per-hour ceiling. The maths is balanceFaucets.ts; the printed table is `npm run simulate` (section EC3). A failing gate = a game
 // number must change (owner decision), never the limit.
+import { kitTapSaving } from './balanceFaucets.ts'; // WG10
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import blocksData from '../data/blocks.json';
+import clawPrizesData from '../data/clawPrizes.json';
+import cropsData from '../data/crops.json';
+import drinksData from '../data/drinks.json';
+import errandsData from '../data/errands.json';
+import foodData from '../data/food.json';
+import forgeData from '../data/forge.json';
+import lootData from '../data/loot.json';
+import packsData from '../data/packs.json';
+import questsData from '../data/quests.json';
+import recipesData from '../data/recipes.json';
+import slotRecipesData from '../data/slotRecipes.json';
+import spliceData from '../data/splice.json';
+import stallsData from '../data/stalls.json';
+import { midwinterTicketGate, MIDWINTER_GATE_SERVES } from './balanceFaucets.ts';
 import { AXE_COOLDOWN_MS, TREE_HITS } from './config/lakeside.ts';
 import { AXE_TREE_HITS, HOE_ROW } from './config/sweep.ts';
 import { FARM_START_SOIL } from './config.ts';
@@ -17,6 +33,7 @@ import { chop } from './woodcut.ts';
 import { cryptRound, guestGoldPerHour, STAGES, walletBiggestShare, walletGemsPerHour, walletBySource } from './balance.ts';
 import {
   cheerAndPartyGems,
+  tidyAndSignatureGems,
   SONG_GEMS_SHARE_MAX,
   songGemsPerHourMax,
   songWorstShare,
@@ -106,6 +123,15 @@ describe('D-TR2 + D-TR15 house cheer and packed house: no money', () => {
   });
 });
 
+describe('D-TR4 wipe-down + D-TR6 house signature: renown only, no money', () => {
+  it('wiping every crumb with a signature set adds 0 gems, 0 gold and no items to a 20-minute tavern; only renown', () => {
+    const r = tidyAndSignatureGems();
+    expect(r.wiped).toBeGreaterThan(0);
+    expect(r.renown).toBeGreaterThan(0);
+    expect({ gems: r.gems, gold: r.gold, materials: r.materials, items: r.items }).toEqual({ gems: 0, gold: 0, materials: 0, items: 0 });
+  });
+});
+
 describe('EC3 K1 tavern night: no extra money while the supply is the limit', () => {
   for (const stage of STAGES) {
     it(`${stage}: back-to-back nights add at most 10% to a focused tavern hour`, () => {
@@ -159,6 +185,31 @@ describe('EC3 realm drops and the plant cap', () => {
   });
   it('no food crop is a gem loop: a harvest pays fewer gems than its net seed cost, so a bigger plant cap (realm 120) adds no free gems', () => {
     for (const r of harvestGemsPerSeedCost()) expect(r.ratio, r.crop).toBeLessThan(1);
+  });
+});
+
+describe('WG10 tools + block families: the right tool per family, never over 2x the hand', () => {
+  const tiers = ['hand', 'copper', 'iron', 'steel'] as const;
+  it('every kit digs out the start land at most twice as fast as the hand (tap saving <= 2), items unchanged', () => {
+    // A better tier never needs more hits (sweep.test.ts), so the corners (each tool hand or steel) and the same-tier kits bound every mix.
+    const hand = realmStartYield(1);
+    const kits = [
+      ...tiers.map((t) => ({ pickaxe: t, axe: t, shovel: t })),
+      ...(['hand', 'steel'] as const).flatMap((p) => (['hand', 'steel'] as const).flatMap((a) => (['hand', 'steel'] as const).map((s) => ({ pickaxe: p, axe: a, shovel: s })))),
+    ];
+    for (const kit of kits) {
+      const y = realmStartYield(1, undefined, undefined, kit);
+      const saving = hand.minutes / y.minutes;
+      expect(saving, JSON.stringify(kit)).toBeLessThanOrEqual(2 + 1e-9);
+      expect(saving, JSON.stringify(kit)).toBeGreaterThanOrEqual(1);
+      expect(y.items).toEqual(hand.items);
+    }
+  }, 120_000);
+  it('a tool only helps its own family: a full steel kit equals one steel tier on every block (the old GP3-5 ceiling), one tool alone saves less', () => {
+    const all = kitTapSaving({ pickaxe: 'steel', axe: 'steel', shovel: 'steel' });
+    expect(all).toBeCloseTo(realmStartYield(1).minutes / realmStartYield(1, undefined, undefined, 'steel').minutes, 9);
+    for (const kit of [{ pickaxe: 'steel', axe: 'hand', shovel: 'hand' }, { pickaxe: 'hand', axe: 'steel', shovel: 'hand' }, { pickaxe: 'hand', axe: 'hand', shovel: 'steel' }] as const)
+      expect(kitTapSaving(kit), JSON.stringify(kit)).toBeLessThan(all);
   });
 });
 
@@ -329,5 +380,24 @@ describe('GP3-7 companion rows: a bounded speed-up, no loop', () => {
   it('only food crops have partners: block seeds (the basic multipliers) are never sped up', () => {
     for (const p of COMPANION_PAIRS) for (const s of [p.a, p.b]) expect(CROP_TYPES.some((c) => c.seed === s), s).toBe(true);
     for (const b of BLOCK_TYPES) if (b.seedId) expect(companionsOf(b.seedId), b.id).toEqual([]);
+  });
+});
+
+describe('EV3 Midwinter tickets: never gems or gold, the stall stock is the limit', () => {
+  it('thousands of warm serves in one streak and a sold-out stall move 0 gems and 0 gold; spending stops at the stall total', () => {
+    const r = midwinterTicketGate();
+    expect({ gems: r.gems, gold: r.gold }).toEqual({ gems: 0, gold: 0 });
+    expect(r.earned).toBeGreaterThanOrEqual(MIDWINTER_GATE_SERVES);
+    expect(r.pieces).toBe(r.stallPieces);
+    expect(r.spent).toBe(r.stallTickets);
+  });
+
+  it('no recipe, pack, loot table, commission or other data takes or gives the ticket (only its material row and the event data)', () => {
+    const data: Record<string, unknown> = {
+      blocks: blocksData, clawPrizes: clawPrizesData, crops: cropsData, drinks: drinksData, errands: errandsData, food: foodData, forge: forgeData,
+      loot: lootData, packs: packsData, quests: questsData, recipes: recipesData, slotRecipes: slotRecipesData, splice: spliceData, stalls: stallsData,
+    };
+    const hits = Object.entries(data).filter(([, d]) => JSON.stringify(d).includes('midwinter_ticket')).map(([k]) => k);
+    expect(hits).toEqual([]);
   });
 });

@@ -18,6 +18,8 @@
 import { walkAvatar, type Avatar } from './avatar.ts';
 import { grantXp } from './xp.ts';
 import { noteCheer, paidMark, pushCheer } from './houseCheer.ts';
+import { leaveCrumbs, takeFresh } from './tableTidy.ts';
+import { signatureRenown } from './signature.ts';
 import { stepPacked, type PackedEvent } from './packedHouse.ts';
 import { PACKED_HOUSE_ENABLED } from './config/houseCheer.ts';
 import {
@@ -274,10 +276,14 @@ export function deliverOrder(state: GameState, rng: Rng, guestId: number, at = 0
   // 2.7: a running night counts what was handed over (the best seller line).
   // GP3-10: a drink + dish pairing at one table adds a little renown (renown only).
   const pairing = pairingAtTable(state, guest.id, hold.item);
+  // D-TR4: a freshly wiped seat adds a little renown; D-TR6: the house signature dish adds a little renown (both renown only).
+  const fresh = guest.seat ? takeFresh(served0.tavern.tidy, seatKey(guest.seat), at) : { tidy: served0.tavern.tidy, renown: 0 };
+  const extraRenown = fresh.renown + signatureRenown(state, hold.item);
+  const tidied = fresh.tidy ? { ...served0.tavern, tidy: fresh.tidy } : served0.tavern;
   // GP3-10 (found): a served pairing is kept in Player.seen ('pairing:<drink>+<dish>') for the chalkboard list.
   const served1 = {
     ...served0,
-    tavern: noteNightServed(addRenown(served0.tavern, renownFor(guest.order, perfect) + (pairing ? PAIRING_RENOWN : 0)), hold.item),
+    tavern: noteNightServed(addRenown(tidied, renownFor(guest.order, perfect) + (pairing ? PAIRING_RENOWN : 0) + extraRenown), hold.item),
     // D-TR11: every hand-over counts in Player.seen ('served:<item>') for the Book's "Served N" (bookCounts.ts).
     player: { ...served0.player, seen: recordServed(pairing ? recordPairing(served0.player.seen, pairing, at) : served0.player.seen, hold.item, at) },
   };
@@ -594,6 +600,8 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
         const m = leaveMess(s, c, seat, rng);
         s = m.state;
         if (m.mess) events.push({ t: 'coins', guestId: c.id, mess: m.mess });
+        // D-TR4: a table guest leaves a few crumbs at the seat spot (one mark per seat; wiping is never required).
+        if (m.mess && seat && c.seat) s = withTavern(s, { tidy: leaveCrumbs(s.tavern.tidy, seatKey(c.seat), m.mess.x, m.mess.y, at) });
         changed = true;
         // K1 slice 3: in a night's last round a seated guest may order once more (the rng is only used then): back to settle, a normal order.
         // C6: a notable who wishes for a dish AND a drink always orders a second time (visitors.ts visitorOrdersAgain).

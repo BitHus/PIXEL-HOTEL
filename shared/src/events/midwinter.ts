@@ -37,6 +37,20 @@ export interface MidwinterProgress {
   boughs: number;
   /** The reward was taken (once). */
   claimed: boolean;
+  /** EV3 tickets + event stall (events/midwinterTickets.ts; optional, no SAVE bump). */
+  shop?: MidwinterShopProgress;
+}
+
+/** EV3: the serving streak and what this player bought at the event stall (the tickets themselves are a bag item). */
+export interface MidwinterShopProgress {
+  /** Serves in the current streak (each within MIDWINTER_STREAK_GAP_MS of the one before). */
+  streak: number;
+  /** When the last counted serve happened (UTC ms). */
+  lastAt: number;
+  /** Tickets earned this event (shown on the card; never a cap). */
+  earned: number;
+  /** Pieces bought per stall row id (the stock limit). */
+  bought: Record<string, number>;
 }
 
 /** GameState.events (optional, no SAVE bump): one progress record per event. */
@@ -52,6 +66,8 @@ export const MIDWINTER = data as unknown as {
   bough: string;
   recipes: string[];
   lanternOffsets: [number, number][];
+  ticket: string;
+  shop: { seller: { name: string; role: string; line: string }; rows: { id: string; price: number; stock: number }[] };
 };
 
 export type MidwinterTaskId = 'serve' | 'lanterns' | 'bough';
@@ -232,4 +248,11 @@ export function claimMidwinter(state: GameState, at: number): GameState | null {
 }
 
 /** The ids of everything the event hands out or makes (the Book shows MIDWINTER.label as their source). */
-export const MIDWINTER_ITEM_IDS: readonly string[] = [...MIDWINTER.rewards.furniture, ...Object.keys(MIDWINTER.rewards.materials), MIDWINTER.bough, ...MIDWINTER.recipes];
+export const MIDWINTER_ITEM_IDS: readonly string[] = [
+  ...MIDWINTER.rewards.furniture,
+  ...Object.keys(MIDWINTER.rewards.materials),
+  MIDWINTER.bough,
+  ...MIDWINTER.recipes,
+  MIDWINTER.ticket,
+  ...MIDWINTER.shop.rows.map((r) => r.id),
+];

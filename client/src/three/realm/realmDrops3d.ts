@@ -184,6 +184,10 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
       fx.end(dt);
       parts.sync();
     },
+    /** G2-1: the realm's view test for the drop proxies (realmCull.ts; null = draw them all). */
+    setCull(needs: ((box: THREE.Box3, casts: boolean) => boolean) | null): void {
+      parts.cull = needs;
+    },
     /** OW4: drops shown and instanced meshes drawn (perf, e2e). */
     get counts(): { drops: number; drawn: number } {
       return { drops: views.size, drawn: parts.drawn };

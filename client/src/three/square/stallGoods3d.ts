@@ -203,3 +203,40 @@ export function parcelGoods(t: THREE.Object3D): void {
   parcel(t, 0.42, 0.26, 0.32, 'tan', 'cream', 0.45, 0, 0.84);
   parcel(t, 0.32, 0.2, 0.26, 'sand', 'rust', 0.45, 0.26, 0.84);
 }
+
+/** CS5 The Odd Shelf (curiosities): a little claw cabinet with a glass box and a prize, a brass globe, an hourglass, jars of oddments on
+ * the shelf, a stuffed owl, and a small chest at the foot. Low poly like the others. */
+export function curioGoods(t: THREE.Object3D): void {
+  // A tiny claw cabinet on the counter's left end: a walnut base, a pale glass box, a gold claw, a plum plush inside.
+  box(t, 0.34, 0.18, 0.28, 'walnut', 0.38, TOP, FRONT, 0);
+  box(t, 0.3, 0.3, 0.24, mat('sky'), 0.38, TOP + 0.18, FRONT, 0);
+  box(t, 0.34, 0.04, 0.28, 'gold', 0.38, TOP + 0.48, FRONT, 0);
+  box(t, 0.02, 0.1, 0.02, 'steel', 0.38, TOP + 0.38, FRONT, 0);
+  ball(t, 0.06, 'plum', 0.42, TOP + 0.24, FRONT, 0);
+  // A brass globe on a stand (right end).
+  cyl(t, 0.06, 0.08, 0.06, 'walnut', 2.5, TOP, FRONT, 8);
+  box(t, 0.03, 0.12, 0.03, 'gold', 2.5, TOP + 0.06, FRONT, 0);
+  ball(t, 0.13, 'cyan', 2.5, TOP + 0.3, FRONT, 0);
+  // An hourglass beside it.
+  cyl(t, 0.07, 0.07, 0.02, 'oak', 2.15, TOP, FRONT + 0.1, 8);
+  cyl(t, 0.015, 0.06, 0.1, mat('butter'), 2.15, TOP + 0.02, FRONT + 0.1, 8);
+  cyl(t, 0.06, 0.015, 0.1, mat('butter'), 2.15, TOP + 0.12, FRONT + 0.1, 8);
+  cyl(t, 0.07, 0.07, 0.02, 'oak', 2.15, TOP + 0.22, FRONT + 0.1, 8);
+  // Shelf: jars of oddments in four colours, then a stuffed owl.
+  const jars: PaletteName[] = ['green', 'orchid', 'orange', 'sky'];
+  jars.forEach((c, i) => {
+    cyl(t, 0.08, 0.08, 0.18, c, 0.4 + i * 0.3, SHELF[0], 0.26, 8);
+    cyl(t, 0.06, 0.06, 0.03, 'walnut', 0.4 + i * 0.3, SHELF[0] + 0.18, 0.26, 8);
+  });
+  ball(t, 0.12, 'tan', 2.3, SHELF[0] + 0.12, 0.26, 0);
+  ball(t, 0.08, 'sand', 2.3, SHELF[0] + 0.28, 0.26, 0);
+  for (const x of [2.26, 2.34]) ball(t, 0.025, 'gold', x, SHELF[0] + 0.3, 0.33, 0);
+  // Top shelf: a candle and a stack of old books.
+  for (let i = 0; i < 3; i++) box(t, 0.3, 0.06, 0.2, (['crimson', 'navy', 'green'] as const)[i]!, 0.7, SHELF[1] + i * 0.06, 0.26, 0);
+  cyl(t, 0.04, 0.04, 0.16, 'cream', 1.6, SHELF[1], 0.26, 8);
+  ball(t, 0.03, mat('gold', 1.6), 1.6, SHELF[1] + 0.2, 0.26, 0);
+  // A small chest at the left foot.
+  box(t, 0.4, 0.22, 0.28, 'oak', 2.6, 0, 0.84, 0);
+  box(t, 0.42, 0.06, 0.3, 'walnut', 2.6, 0.22, 0.84, 0);
+  box(t, 0.06, 0.08, 0.02, 'gold', 2.6, 0.14, 0.99, 0);
+}

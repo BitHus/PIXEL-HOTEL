@@ -54,7 +54,8 @@
     "odd_shelf": [
       { "text": "No idea what it is. Lovely, though." },
       { "text": "Found it in a cart. Kept it for you." },
-      { "text": "Everything here has a story. Most of them are true." }
+      { "text": "Everything here has a story. Most of them are true." },
+      { "text": "Each Monday I borrow a few things from the other stalls. Same price as theirs." }
     ],
     "parcel_counter": [
       { "text": "It's all written on the card. Read it first, love." },

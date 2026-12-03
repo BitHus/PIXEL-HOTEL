@@ -23,6 +23,7 @@ import { seatLineFor } from './seatLine.ts';
 import { AisleTint3d, aislePlan } from './aisleTint3d.ts';
 import { SeatGlow3d } from '../tavern/seatGlow3d.ts';
 import { glowSeats } from '../tavern/seatGlowPlan.ts';
+import { askGoSquare, squareEnabled } from '../square/squareFlag.ts';
 import { SelectMark3d } from './selectMark3d.ts';
 import './build3d.css';
 
@@ -80,6 +81,15 @@ export function setupBuild3d(h: Build3dHooks) {
   // H3 Pieces list: a tap on a row eases the camera to the piece and selects it.
   let focus: { uid: number; until: number } | null = null;
   const pieces = createPiecesList(h.ui, {
+    // CS4: with the castle square on, a quiet "More at the square" link (build mode ends first).
+    ...(squareEnabled()
+      ? {
+          toSquare: () => {
+            build.set(false);
+            askGoSquare();
+          },
+        }
+      : {}),
     room: () => view.room,
     items: () => all,
     select: (uid) => {

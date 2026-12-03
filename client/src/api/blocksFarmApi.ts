@@ -18,7 +18,7 @@ import {
   topStair,
   stairFacingFrom,
   sweepHitBlock,
-  sweepTierOf,
+  toolKitOf,
   hitPlant,
   inReach,
   plantSeed,
@@ -87,8 +87,8 @@ export const blocksFarmApi = {
     const room = h.room();
     const me = h.avatarNow();
     const now = h.now();
-    // GP3-5 TOOL SWEEPS: the forged pickaxe's tier (fewer hits; iron / steel also hit the line behind the cell).
-    const tier = sweepTierOf(h.state.player.gear);
+    // GP3-5 + WG10: the owned tool kit; the rule picks the best tool for the block's family (fewer hits, one block).
+    const tier = toolKitOf(h.state.player.gear);
     const res = sweepHitBlock(h.state, room.id, c, r, now, h.lastBlockHitAt, h.rng, me, { tier, sweep, ground: h.groundDrops(room.kind), standing: h.standingPoints() });
     if (!res.ok) return res.problem === 'reach' ? h.walkCloser(me, c, r) : { kind: 'refused', problem: res.problem };
     h.lastBlockHitAt = now;

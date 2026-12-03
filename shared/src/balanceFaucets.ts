@@ -24,10 +24,21 @@ import { hoursToLevel } from './balanceXp.ts';
 import { realmStartYield } from './balanceRealm.ts';
 import { SWEEP_HIT_FACTOR, type SweepTier } from './config/sweep.ts';
 import { sweepLength } from './sweep.ts';
+import type { ToolKit } from './toolClass.ts'; // WG10
 import { CLAW_PRIZES } from './claw.ts';
 import { CHEER_RING, PARTY_REST_MS, SHOP_TICK_MS } from './config.ts';
 import { noteCheer } from './houseCheer.ts';
+import { liveCrumbs, wipeCrumbs } from './tableTidy.ts';
+import { renameSignature } from './signature.ts';
+import { recordServed } from './seen.ts';
+import { refillTaps, runTavern, serveAll, tidy as clearTables, withAle } from './tavernTest.ts';
+import { FOOD_TYPES } from './materials.ts';
+import { applyChange } from './ledger.ts';
+import type { GameState } from './gameState.ts';
 import { createNewPlayer } from './newPlayer.ts';
+import { buyMidwinterStall, earnMidwinterTickets, MIDWINTER_TICKET, midwinterStallTotal } from './events/midwinterTickets.ts';
+import { MIDWINTER as MIDWINTER_EVENT } from './events/midwinter.ts';
+import { MIDWINTER_START_MS } from './config/events.ts';
 import { stepPacked } from './packedHouse.ts';
 import type { Guest } from './tavern.ts';
 import { commissionDayCap } from './commissions.ts';
@@ -213,6 +224,13 @@ export function realmDigRate(seed = 1, tier: SweepTier = 'hand', sweepOn = true)
  */
 export function sweepTapSaving(tier: SweepTier): number {
   return sweepLength(tier) / SWEEP_HIT_FACTOR[tier];
+}
+
+// ---------- WG10 tools + block families (own block) ----------
+
+/** WG10: how much faster a whole tool KIT (the best tool per block family) digs out the start land than the hand: hand minutes / kit minutes. Items per block never change. */
+export function kitTapSaving(kit: ToolKit, seed = 1): number {
+  return realmStartYield(seed).minutes / realmStartYield(seed, undefined, undefined, kit).minutes;
 }
 
 /** The harvest gems a FULL realm plant cap of the fastest crop could pay per hour if every plant were punched the moment it ripened (a ceiling, play-limited in fact). */
@@ -401,5 +419,87 @@ export function cheerAndPartyGems(): { gems: number; gold: number; materials: nu
     items: s.items.length - start.items.length,
     marks: s.tavern.packed?.marks.length ?? 0,
     parties,
+  };
+}
+
+/**
+ * D-TR4 + D-TR6 gate: the wipe-down and the house signature add NO money. Runs the same seeded 20-minute tavern twice (the player serves and keeps
+ * the taps full): A plain, B with every crumb wiped as soon as it shows, a house signature set up and renamed. Returns B minus A for the wallet and
+ * the bag (must be all 0) and B's extra renown (the only reward).
+ */
+export function tidyAndSignatureGems(): { gems: number; gold: number; materials: number; items: number; renown: number; wiped: number } {
+  const dish = FOOD_TYPES[0]!.id;
+  const run = (tidyUp: boolean): { s: GameState; wiped: number } => {
+    // Enough ale in the bag for the whole run (refillTaps keeps the taps full), the same in both runs.
+    let s = applyChange(withAle(), { reason: 'debug', materials: { root_ale: 120 } }, 0) ?? withAle();
+    if (tidyUp) {
+      let seen = s.player.seen;
+      for (let k = 0; k < 10; k++) seen = recordServed(seen, dish, 0);
+      s = renameSignature({ ...s, player: { ...s.player, seen } }) ?? s;
+    }
+    let wiped = 0;
+    const end = runTavern(s, 0, 20 * 60_000, seededRng(31), true, (x, _e, t) => {
+      let y = refillTaps(clearTables(serveAll(x, seededRng(t)), t), t);
+      if (tidyUp) {
+        for (const c of liveCrumbs(y.tavern.tidy, t)) {
+          const tidy = wipeCrumbs(y.tavern.tidy, c.key, t);
+          if (tidy) {
+            y = { ...y, tavern: { ...y.tavern, tidy } };
+            wiped++;
+          }
+        }
+      }
+      return y;
+    });
+    return { s: end, wiped };
+  };
+  const a = run(false).s;
+  const b = run(true);
+  const count = (m: Record<string, number | undefined>): number => Object.values(m).reduce<number>((x, y) => x + (y ?? 0), 0);
+  return {
+    gems: b.s.player.wallet.gems - a.player.wallet.gems,
+    gold: b.s.player.wallet.gold - a.player.wallet.gold,
+    materials: count(b.s.player.materials) - count(a.player.materials),
+    items: b.s.items.length - a.items.length,
+    renown: (b.s.tavern.renown ?? 0) - (a.tavern.renown ?? 0),
+    wiped: b.wiped,
+  };
+}
+
+/**
+ * EV3 gate: Midwinter tickets never become gems or gold and the stall is the only limit. Serves MIDWINTER_GATE_SERVES warm orders 1 s apart
+ * inside the event window (every serve in one long streak: the worst case, far beyond a real night), then buys every stall row until refused.
+ * Returns the wallet change (must be 0 gems, 0 gold), the tickets earned and spent and the pieces bought (at most the stall's total stock).
+ */
+export const MIDWINTER_GATE_SERVES = 5000;
+export function midwinterTicketGate(): { gems: number; gold: number; earned: number; spent: number; pieces: number; stallTickets: number; stallPieces: number } {
+  const start = createNewPlayer(undefined, 0);
+  let s = start;
+  let at = MIDWINTER_START_MS;
+  let earned = 0;
+  for (let k = 0; k < MIDWINTER_GATE_SERVES; k++, at += 1000) {
+    const r = earnMidwinterTickets(s, 'roasted_turnip', at);
+    s = r.state;
+    earned += r.tickets;
+  }
+  const before = s.player.materials[MIDWINTER_TICKET] ?? 0;
+  let pieces = 0;
+  for (const row of MIDWINTER_EVENT.shop.rows) {
+    for (;;) {
+      const r = buyMidwinterStall(s, row.id, at);
+      if (!r.ok) break;
+      s = r.state;
+      pieces++;
+    }
+  }
+  const total = midwinterStallTotal();
+  return {
+    gems: s.player.wallet.gems - start.player.wallet.gems,
+    gold: s.player.wallet.gold - start.player.wallet.gold,
+    earned,
+    spent: before - (s.player.materials[MIDWINTER_TICKET] ?? 0),
+    pieces,
+    stallTickets: total.tickets,
+    stallPieces: total.pieces,
   };
 }

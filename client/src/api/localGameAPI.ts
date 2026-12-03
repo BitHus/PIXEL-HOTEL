@@ -24,7 +24,7 @@ import {
   type GameAPI, type GameState, type Inventory, type ItemsResult, type NavGrid, type PlaceAt, type PlacingSession,
   type Player, type Point, type Rect, type Room, type RoomState, type SitResult,
 } from '@pixel-hotel/shared';
-import { seasonForceFrom, squareView, type LanternProblem, type MidwinterView, type SeasonLook } from '@pixel-hotel/shared';
+import { seasonForceFrom, squareView, type GoodsKind, type StallBuyResult, type StallId, type LanternProblem, type MidwinterView, type MidwinterStallView, type MidwinterStallProblem, type SeasonLook } from '@pixel-hotel/shared';
 import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings, CalendarWeek, WeeklyRoundUp, ClawAim, ClawOutcome, ClawRefusal, ClawView, AwaySummary, VisitorsView, SquareView } from '@pixel-hotel/shared';
 import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom, retireDigRun, DIG_RUN_RETIRED_NOTICE, SAVE_COALESCE_MS } from '@pixel-hotel/shared';
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
@@ -43,11 +43,13 @@ import { lakesideApi } from './lakesideApi.ts';
 import { packsApi } from './packsApi.ts';
 import { goldApi } from './goldApi.ts';
 import type { GoldExchangeView, UndoCell } from '@pixel-hotel/shared';
+import type { SignatureView } from '@pixel-hotel/shared';
 import { progressApi } from './progressApi.ts';
 import { savesApi } from './savesApi.ts';
 import { tavernApi } from './tavernApi.ts';
 import { visitorsApi } from './visitorsApi.ts';
 import { errandsApi } from './errandsApi.ts';
+import { squareApi } from './squareApi.ts';
 import { eventsApi } from './eventsApi.ts';
 import { realmApi } from './realmApi.ts';
 import { realmForageApi } from './realmForageApi.ts';
@@ -390,7 +392,10 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async handInAllCommissions(tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[] }> { return tavernApi.handInAllCommissions(this, tzOffsetMin); }
   async getCravings(): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }> { return tavernApi.getCravings(this); }
   async getTavernCalendar(): Promise<{ weeks: CalendarWeek[]; roundUp: WeeklyRoundUp }> { return tavernApi.getTavernCalendar(this); }
+  async wipeCrumbs(key: string): Promise<boolean> { return tavernApi.wipeCrumbs(this, key); }
+  async renameSignature(): Promise<SignatureView | null> { return tavernApi.renameSignature(this); }
   async getSquare(): Promise<SquareView> { return squareView(this.state, this.now()); }
+  async buyAtStall(stall: StallId, kind: GoodsKind, id: string, qty?: number): Promise<StallBuyResult | null> { return squareApi.buyAtStall(this, stall, kind, id, qty); }
   async getErrand() { return errandsApi.getErrand(this); }
   async handInErrand(id: string) { return errandsApi.handInErrand(this, id); }
   async getVisitors(): Promise<VisitorsView> { return visitorsApi.getVisitors(this); }
@@ -400,6 +405,8 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async getMidwinter(): Promise<MidwinterView> { return eventsApi.getMidwinter(this); }
   async lightMidwinterLantern(index: number): Promise<{ ok: true; lit: number } | { ok: false; problem: LanternProblem | 'outside' }> { return eventsApi.lightMidwinterLantern(this, index); }
   async claimMidwinter(): Promise<{ furniture: string[]; materials: Record<string, number> } | null> { return eventsApi.claimMidwinter(this); }
+  async getMidwinterStall(): Promise<MidwinterStallView> { return eventsApi.getMidwinterStall(this); }
+  async buyMidwinterStall(id: string): Promise<{ ok: true } | { ok: false; problem: MidwinterStallProblem }> { return eventsApi.buyMidwinterStall(this, id); }
   async joinSong(guestId: number): Promise<{ renown: number; tip: number; mates: number[] } | null> { return visitorsApi.joinSong(this, guestId); }
   async hushSong(guestId: number): Promise<{ calmed: number[] } | null> { return visitorsApi.hushSong(this, guestId); }
   async getAwaySummary(lastSeenMs: number, tzOffsetMin: number): Promise<AwaySummary> { return tavernApi.getAwaySummary(this, lastSeenMs, tzOffsetMin); }

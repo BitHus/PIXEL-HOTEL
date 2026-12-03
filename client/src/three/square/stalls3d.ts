@@ -12,7 +12,7 @@ import { furnitureModel } from '../models.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import { roleLook } from '../people/roles3d.ts';
 import { bake, bakedGlow, bakedSolid, freeTemplate } from './squareBake.ts';
-import { cooperGoods, masonGoods, parcelGoods, smithGoods, weaverGoods } from './stallGoods3d.ts';
+import { cooperGoods, curioGoods, masonGoods, parcelGoods, smithGoods, weaverGoods } from './stallGoods3d.ts';
 
 /** CS3: the goods of the other stock stalls (stallGoods3d.ts). */
 const GOODS: Partial<Record<StallId, (t: THREE.Object3D) => void>> = {
@@ -21,6 +21,7 @@ const GOODS: Partial<Record<StallId, (t: THREE.Object3D) => void>> = {
   loose_thread: weaverGoods,
   square_anvil: smithGoods,
   parcel_counter: parcelGoods,
+  odd_shelf: curioGoods,
 };
 
 /** The canopy: a lean-to over the BACK row only (from the back posts to just behind the seller), so the top-down camera always sees the

@@ -19,9 +19,9 @@ import { PACK_TYPES } from './packs.ts';
 const state = () => createNewPlayer(undefined, 0);
 
 describe('castle square stalls (CS1)', () => {
-  it('has the eight stalls of the plan; CS3 opens all but The Odd Shelf (CS5)', () => {
+  it('has the eight stalls of the plan; CS5 opens The Odd Shelf, so all eight are open', () => {
     expect(STALLS).toHaveLength(8);
-    expect(STALLS.filter((s) => !stallOpen(s)).map((s) => s.id)).toEqual(['odd_shelf']);
+    expect(STALLS.filter((s) => !stallOpen(s)).map((s) => s.id)).toEqual([]);
   });
 
   it('every thing the catalog sells belongs to exactly one stall', () => {

@@ -3,7 +3,17 @@
 // lists the three tasks, the festive recipe and the FIXED reward (limited pieces, earned in play only, never sold; no countdown, CLAUDE.md
 // 13). Every number comes from api.getMidwinter(); the rules are shared/src/events/midwinter.ts.
 import { announceEvent } from '../core/eventPennant3d.ts';
-import { getDrinkType, getFurnitureType, getMaterialType, type GameAPI, type MidwinterTask, type MidwinterView } from '@pixel-hotel/shared';
+import {
+  getDrinkType,
+  getFurnitureType,
+  getMaterialType,
+  type GameAPI,
+  type MidwinterStallProblem,
+  type MidwinterStallView,
+  type MidwinterTask,
+  type MidwinterView,
+} from '@pixel-hotel/shared';
+import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -39,7 +49,9 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
   const reward = el('div', 'renown-card mw-reward');
   const take = el('button', 'btn primary mw-take', 'Take the reward');
   take.type = 'button';
-  shell.body.append(intro, tasks, recipe, reward, take);
+  // EV3: the event stall (tickets from serving, limited decor; no earn cap on screen, the stall's stock is the limit).
+  const stall = el('div', 'renown-card mw-stall');
+  shell.body.append(intro, tasks, recipe, reward, take, stall);
   panels.add('midwinter', shell.el);
   const tile = h.addToMenu('midwinter', 'Midwinter', 'Midwinter Lights: the winter festival card', () => open());
   tile.style.display = 'none';
@@ -49,7 +61,7 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
     tile.style.display = shown ? '' : 'none';
     if (v.enabled && v.open) announceEvent({ kind: 'season', key: v.label, text: `${v.label} has begun` });
     // The end day is the last day IN the window (endMs is the first ms after it).
-    intro.textContent = `A calm winter festival, ${dateText(v.startMs)} to ${dateText(v.endMs - 1)}. No rush and nothing to buy: do it at your own pace.`;
+    intro.textContent = `A calm winter festival, ${dateText(v.startMs)} to ${dateText(v.endMs - 1)}. No rush and nothing sold for coins or money: do it at your own pace.`;
     tasks.replaceChildren(
       ...v.tasks.map((t) => {
         const row = el('div', `mw-task${t.done ? ' done' : ''}`);
@@ -72,9 +84,46 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
     take.textContent = v.claimed ? 'Reward taken' : v.done ? 'Take the reward' : 'Finish the three tasks first';
   };
 
+  const drawStall = (s: MidwinterStallView): void => {
+    stall.style.display = s.open ? '' : 'none';
+    if (!s.open) return;
+    const head = el('div', 'catalog-name', `${s.seller.name}'s ${s.seller.role.toLowerCase()}`);
+    const line = el('div', 'catalog-sub mw-stall-line', `"${s.seller.line}" Every order you serve now pays a ticket, warm ones more, and a quick run of serves a bonus.`);
+    const have = el('div', 'catalog-sub mw-stall-tickets', `Midwinter tickets: ${s.tickets}`);
+    const rows = s.rows.map((r) => {
+      const row = el('div', `mw-task mw-stall-row${r.left === 0 ? ' done' : ''}`);
+      const buy = el('button', 'btn mw-stall-buy', r.left === 0 ? 'Taken' : `${r.price} tickets`);
+      buy.type = 'button';
+      buy.disabled = !r.canBuy;
+      buy.addEventListener('click', () => void buyRow(r.id, r.name, r.price));
+      row.append(el('span', 'mw-text', r.name), el('span', 'mw-count', `${r.left} left`), buy);
+      return row;
+    });
+    stall.replaceChildren(head, line, have, ...rows, el('div', 'renown-unlock', `${s.label}: limited pieces for tickets only, never for coins or money.`));
+  };
+
+  const STALL_SAYS: Record<MidwinterStallProblem, string> = {
+    closed: 'The Midwinter stall is closed.',
+    unknown: 'That is not at the Midwinter stall.',
+    sold_out: 'You already have every one the stall had for you.',
+    tickets: 'Not enough Midwinter tickets yet: serve a few more guests.',
+  };
+
+  async function buyRow(id: string, name: string, price: number): Promise<void> {
+    const ok = await confirmBuy(h.ui, { name, detail: `Costs ${price} Midwinter tickets. A limited Midwinter Lights piece for your bag.`, price: null, noPrice: true, yes: 'Trade' });
+    if (ok !== true) return;
+    const r = await api.buyMidwinterStall(id);
+    if (r.ok) {
+      toast(`${name} is in your bag.`);
+      h.bagChanged?.();
+    } else toast(STALL_SAYS[r.problem]);
+    await refresh();
+  }
+
   async function refresh(): Promise<MidwinterView> {
-    const v = await api.getMidwinter();
+    const [v, s] = await Promise.all([api.getMidwinter(), api.getMidwinterStall()]);
     draw(v);
+    drawStall(s);
     return v;
   }
 

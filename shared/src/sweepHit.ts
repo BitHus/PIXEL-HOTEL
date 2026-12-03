@@ -6,12 +6,14 @@ import { getBlockType, type BlockLookup } from './blockTypes.ts';
 import { blockInCell, cellOf, cellRectOf, doorZoneRect, plantInCell, rectsOverlap, type Room } from './room.ts';
 import { hitBlock, inReach, roomOf, type HitBlockResult } from './blocks.ts';
 import type { SweepTier } from './config/sweep.ts';
+import { lineTierOf, type ToolTiers } from './toolClass.ts';
 import { sweepLength, sweepLine2, type GridCell } from './sweep.ts';
 import type { GameState } from './gameState.ts';
 import type { Point, Rng } from './types.ts';
 
 export interface RoomSweepOpts {
-  tier: SweepTier;
+  /** WG10: one tier, or the owned ToolKit (per block family). */
+  tier: ToolTiers;
   /** The Sweep setting (off = the hit cell only; the tier still sets the hits). */
   sweep: boolean;
   ground?: boolean;
@@ -37,7 +39,7 @@ export function sweepHitBlock(state: GameState, roomId: number, c: number, r: nu
   const lookup = opts.lookup ?? getBlockType;
   const first = hitBlock(state, roomId, c, r, at, lastHitAt, rng, from, lookup, opts.ground === true, opts.tier);
   if (!first.ok || !from) return first;
-  const line = sweepLine2(cellOf(from), { c, r }, sweepLength(opts.tier, opts.sweep));
+  const line = sweepLine2(cellOf(from), { c, r }, sweepLength(lineTierOf(opts.tier), opts.sweep));
   if (line.length === 0) return first;
   const standing = [from, ...(opts.standing ?? [])];
   let st = first.state;

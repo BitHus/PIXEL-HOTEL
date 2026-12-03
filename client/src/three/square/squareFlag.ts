@@ -1,6 +1,6 @@
 // CS1: is the castle square on for this device? The live flag CASTLE_SQUARE_ENABLED (default off), or ?square=1 in the address, or the
 // Settings > Debug row (stored on this device only, never in the save). Every storage access is guarded.
-import { CASTLE_SQUARE_ENABLED } from '@pixel-hotel/shared';
+import { CASTLE_SQUARE_ENABLED, SHOP_PACKS_ONLY } from '@pixel-hotel/shared';
 
 const KEY = 'pb_debug_square';
 
@@ -23,6 +23,24 @@ function stored(): string | null {
 export function squareEnabled(): boolean {
   const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('square');
   return squareOn(CASTLE_SQUARE_ENABLED, q, stored());
+}
+
+/** CS4 SHOP SHRINK, pure: packs-only needs the square (else nothing would sell the rest); the flag or ?packsonly=1 / =0. */
+export function packsOnlyOn(squareIsOn: boolean, flag: boolean, query: string | null): boolean {
+  if (!squareIsOn || query === '0') return false;
+  return flag || query === '1';
+}
+
+/** True when the menu Shop shows Packs + Find it only (read once at start). */
+export function shopPacksOnly(): boolean {
+  const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('packsonly');
+  return packsOnlyOn(squareEnabled(), SHOP_PACKS_ONLY, q);
+}
+
+/** CS4: "Go to the square" from Find it or the Build pieces list: places3d listens (only while the square is on). */
+export const SQUARE_GO_EVENT = 'pb-square-go';
+export function askGoSquare(): void {
+  globalThis.dispatchEvent?.(new Event(SQUARE_GO_EVENT));
 }
 
 /** The Debug row: the stored device choice. */

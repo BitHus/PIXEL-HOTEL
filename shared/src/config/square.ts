@@ -17,7 +17,9 @@ export const SQUARE_H = 14;
 /** The square's public room id (below 0 like the Grand Hotel's; never in GameState.rooms). */
 export const SQUARE_ROOM_ID = -100;
 /** The slice whose stalls are open; later stalls stand covered ("setting up"). */
-export const SQUARE_OPEN_SLICE = 3;
+export const SQUARE_OPEN_SLICE = 5;
+/** CS5 THE ODD SHELF: goods on Pim's weekly shelf (picked from the other stalls' lists; a spotlight only, normal prices). */
+export const ODD_SHELF_SIZE = 6;
 /** CS3 (RESEARCH-NEXT-BUILDS-3DEC Q4): at most this many FIXED rows ("Always here") at a stall that lists them; plus ONE weekly row. */
 export const SQUARE_FIXED_MAX = 8;
 /** CS3 SOFT CAP (Q4, OWNER OPEN: it meets plan rule 1.4.2 "no amounts on hand"): one player buys at most this many of ONE piece or pack a

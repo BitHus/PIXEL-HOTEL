@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { decodeRealm, newRealm, realmPiecesStanding } from '@pixel-hotel/shared';
-import { pieceTemplate, RealmPieces3d } from './realmPieces3d.ts';
+import { pieceChunks, pieceTemplate, RealmPieces3d } from './realmPieces3d.ts';
 
 describe('realm pieces 3D', () => {
   it('draws every standing piece of a gen 2 island in at most 8 instanced meshes, and nothing on gen 1', () => {
@@ -19,6 +19,32 @@ describe('realm pieces 3D', () => {
     v.set(g); // unchanged: kept
     expect(v.stats().meshes).toBe(st.meshes);
     v.set(decodeRealm(newRealm(4242, undefined, 1)));
-    expect(v.stats()).toEqual({ pieces: 0, meshes: 0 });
+    expect(v.stats()).toEqual({ pieces: 0, meshes: 0, drawn: 0 });
+  });
+
+  it('G2-1: cull() keeps only the pieces of chunks the view needs, in the same meshes', () => {
+    const g = decodeRealm(newRealm(4242, undefined, 2));
+    const list = realmPiecesStanding(g);
+    const v = new RealmPieces3d(new THREE.Scene());
+    v.set(g);
+    expect(v.stats().drawn).toBe(list.length);
+    const meshes = v.stats().meshes;
+    const chunks = pieceChunks(list);
+    expect([...chunks.values()].reduce((a, c) => a + c.pieces.length, 0)).toBe(list.length);
+    // Only the chunk of the first piece is needed.
+    const first = list[0]!;
+    const k = `${Math.floor(first.x / 16)},${Math.floor(first.z / 16)}`;
+    const own = chunks.get(k)!;
+    expect(own.box.containsPoint(new THREE.Vector3(first.x + 0.5, first.y + 0.5, first.z + 0.5))).toBe(true);
+    v.cull((box) => box.equals(own.box));
+    expect(v.stats().drawn).toBe(own.pieces.length);
+    expect(v.stats().meshes).toBe(meshes);
+    const counted = v.group.children.reduce((a, c) => a + ((c as THREE.InstancedMesh).count > 0 ? 1 : 0), 0);
+    expect(counted).toBeGreaterThan(0);
+    v.cull(() => false);
+    expect(v.stats().drawn).toBe(0);
+    expect(v.group.children.every((c) => !c.visible)).toBe(true);
+    v.cull(() => true);
+    expect(v.stats().drawn).toBe(list.length);
   });
 });

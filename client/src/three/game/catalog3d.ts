@@ -2,8 +2,9 @@
 // then one GameAPI call. Furniture goes into the bag (the first purchase of a game goes straight into placing); a bought floor or wall
 // is put on the room you are in. Packs open with the 2D pack flow.
 import {
-  blockPrice, catalogPrice, CROP_TYPES, BLOCK_PACK, fitsRoomKind, getBlockType, getClothing, getFurnitureType, getMaterialType, getStyle,
-  GEAR_TYPES, hatCatalogPrice, isPublicRoomId, SEED_PACK, stylePrice, type GameAPI, type PackType, type Player, type Room, type StyleKind,
+  blockPrice, catalogPrice, findAtSquare, CROP_TYPES, BLOCK_PACK, fitsRoomKind, getBlockType, getClothing, getFurnitureType, getMaterialType, getStyle,
+  GEAR_TYPES, hatCatalogPrice, isPublicRoomId, SEED_PACK, stylePrice, type GainList, type GameAPI, type PackType, type Player, type Room, type ShopGearId,
+  type StallId, type StyleKind,
 } from '@pixel-hotel/shared';
 import { createCatalogPanel, growText, WHERE } from '../../ui/catalogPanel.ts';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
@@ -15,6 +16,7 @@ import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { stylePreviewUrl } from '../../render/styleArt.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
+import { askGoSquare, shopPacksOnly } from '../square/squareFlag.ts';
 import './shop3d.css';
 
 export interface Catalog3dHooks {
@@ -44,13 +46,40 @@ export function setupCatalog3d(h: Catalog3dHooks) {
     refresh: () => h.refresh(),
   });
 
-  // The buy flows (CS1: the castle square's stalls use the same ones: same confirm, same GameAPI call, same prices and ledger reasons).
-  const buys = {
+  /** The GameAPI calls the buy flows end in. Direct = the catalog's own; at a stall (CS4) = buyAtStall, which refuses what the stall does
+   * not sell now and then runs the same rule (same price, same ledger reason). */
+  interface BuyCalls {
+    catalog(typeId: string): Promise<{ first: boolean; gains: GainList } | null>;
+    seeds(seed: Parameters<GameAPI['buySeeds']>[0], qty: number): Promise<GainList | null>;
+    blocks(id: string, qty: number): Promise<GainList | null>;
+    hat(id: string): Promise<boolean>;
+    style(kind: StyleKind, id: string): Promise<boolean>;
+    gear(id: ShopGearId): Promise<GainList | null>;
+  }
+  const direct: BuyCalls = {
+    catalog: (id) => api.buyCatalog(id),
+    seeds: (seed, qty) => api.buySeeds(seed, qty),
+    blocks: (id, qty) => api.buyBlocks(id, qty),
+    hat: (id) => api.buyHat(id),
+    style: (kind, id) => api.buyStyle(kind, id),
+    gear: (id) => api.buyGear(id),
+  };
+  const atStall = (stall: StallId): BuyCalls => ({
+    catalog: (id) => api.buyAtStall(stall, 'furniture', id),
+    seeds: async (seed, qty) => (await api.buyAtStall(stall, 'seeds', seed, qty))?.gains ?? null,
+    blocks: async (id, qty) => (await api.buyAtStall(stall, 'blocks', id, qty))?.gains ?? null,
+    hat: async (id) => (await api.buyAtStall(stall, 'hats', id)) !== null,
+    style: async (kind, id) => (await api.buyAtStall(stall, 'styles', `${kind}:${id}`)) !== null,
+    gear: async (id) => (await api.buyAtStall(stall, 'gear', id))?.gains ?? null,
+  });
+
+  // The buy flows (CS1: the castle square's stalls use the same ones: same confirm, same prices and ledger reasons; CS4: through buyAtStall).
+  const makeBuys = (call: BuyCalls) => ({
     buyItem: async (typeId: string): Promise<void> => {
       const t = getFurnitureType(typeId);
       const sure = await confirmBuy(ui, { name: t.name, detail: `Goes into your bag. For ${WHERE[t.placeIn]}.`, price: catalogPrice(typeId), image: furnitureIconUrl(typeId), gold: h.gold(), cls: 'buy-sheet' });
       if (!sure) return;
-      const r = await api.buyCatalog(typeId);
+      const r = await call.catalog(typeId);
       if (!r) return toast(`Not enough ${moneyWords()}.`);
       popups.show(r.gains);
       await h.refresh();
@@ -69,7 +98,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       const sure = await confirmBuy(ui, { name: m.name, detail, price, image: materialIconUrl(seed), gold: h.gold(), cls: 'buy-sheet', title: 'Buy this?', yes: 'Buy 1', more: { label: `Buy ${SEED_PACK}`, price: price * SEED_PACK } });
       if (!sure) return;
       const qty = sure === 'more' ? SEED_PACK : 1;
-      const ok = await api.buySeeds(seed, qty);
+      const ok = await call.seeds(seed, qty);
       if (ok) popups.show(ok);
       toast(ok ? `${m.name}: ${qty} in your bag.` : `Not enough ${moneyWords()}.`);
       await h.refresh();
@@ -90,7 +119,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       });
       if (!sure) return;
       const qty = sure === 'more' ? BLOCK_PACK : 1;
-      const got = await api.buyBlocks(id, qty);
+      const got = await call.blocks(id, qty);
       if (got) popups.show(got);
       toast(got ? `${b.name}: ${qty} in your bag.` : `Not enough ${moneyWords()}.`);
       await h.refresh();
@@ -100,7 +129,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       const price = hatCatalogPrice(id);
       if (!c || price === null) return;
       if (!(await confirmBuy(ui, { name: c.name, detail: 'A hat: yours forever.', price, image: clothingIconUrl(id), gold: h.gold(), cls: 'buy-sheet' }))) return;
-      const ok = await api.buyHat(id);
+      const ok = await call.hat(id);
       toast(ok ? `${c.name} is yours.` : `Not enough ${moneyWords()}.`);
       await h.refresh();
     },
@@ -108,7 +137,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       const s = getStyle(kind, id);
       const sure = await confirmBuy(ui, { name: s.name, detail: `${kind === 'floor' ? 'Floor' : 'Wall'}: yours forever, put on this room now.`, price: stylePrice(s), image: stylePreviewUrl(kind, id), gold: h.gold(), cls: 'buy-sheet' });
       if (!sure) return;
-      if (!(await api.buyStyle(kind, id))) return toast(`Not enough ${moneyWords()}.`);
+      if (!(await call.style(kind, id))) return toast(`Not enough ${moneyWords()}.`);
       // CS3: bought at a stall on the castle square (a public room): it is yours; it goes on a room of yours from the Room panel.
       if (isPublicRoomId(h.room().id)) {
         toast(`${s.name} is yours. Put it on a room from the Room panel at home.`);
@@ -124,15 +153,30 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       const g = GEAR_TYPES.find((x) => x.id === id);
       if (!g) return;
       if (!(await confirmBuy(ui, { name: g.name, detail: gearEffect(g), price: g.price, image: potionIconUrl(g.id), gold: h.gold() }))) return;
-      const ok = await api.buyGear(g.id);
+      const ok = await call.gear(g.id);
       if (ok) popups.show(ok);
       toast(ok ? `${g.name}: yours.` : `Not enough ${moneyWords()}, or your potion belt is full.`);
       await h.refresh();
     },
     /** Packs open with the pack card (contents and rank odds before buying, CLAUDE.md 13). */
     openPack: (pack: PackType): Promise<void> => packFlow.open(pack),
-  };
-  const catalog = createCatalogPanel(ui, buys);
+  });
+  const buys = makeBuys(direct);
+  // CS4 SHOP SHRINK (flag SHOP_PACKS_ONLY or ?packsonly=1, only with the square on): the Shop = Packs + Find it (which stall sells X).
+  const packsOnly = shopPacksOnly();
+  const catalog = createCatalogPanel(ui, buys, packsOnly ? {
+    packsOnly: true,
+    find: (q) => findAtSquare(q),
+    goSquare: (f) => {
+      panels.close();
+      askGoSquare();
+      toast(`${f.name}: ask ${f.seller} at ${f.sign}.`);
+    },
+  } : {});
+  if (packsOnly) {
+    const title = catalog.el.querySelector('.panel-title');
+    if (title) title.textContent = 'Packs';
+  }
   catalog.el.classList.add('shop3d'); // SHOP ART (2 Dec): the 3D shop skin, three/game/shop3d.css
   // Opening the catalog reads the live wallet (RUN 3D-2 #1), so the purse and the prices never show an old number.
   panels.add('catalog', catalog.el, () => void h.refresh());
@@ -140,6 +184,8 @@ export function setupCatalog3d(h: Catalog3dHooks) {
   return {
     catalog,
     buys,
+    /** CS4: the same flows for one stall on the castle square (every call goes through GameAPI.buyAtStall). */
+    stallBuys: (stall: StallId) => makeBuys(atStall(stall)),
     /** Redraws prices, tags and the purse (call after any wallet or room change). */
     refresh(p: Player, owned: Record<string, number>) {
       catalog.refresh(p.wallet.gems, p.unlockedStyles, h.room(), { gems: p.wallet.gems, unlocked: p.unlockedClothing, spares: p.clothingSpares, owned });

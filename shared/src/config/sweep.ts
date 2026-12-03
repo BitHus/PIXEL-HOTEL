@@ -22,6 +22,13 @@ export const SWEEP_LINE: Readonly<Record<SweepTier, number>> = { hand: 1, copper
 /** Hits a block needs = ceil(hardness x this) (at least 1): copper -25%, iron -40%, steel -50%. OWNER OPEN. */
 export const SWEEP_HIT_FACTOR: Readonly<Record<SweepTier, number>> = { hand: 1, copper: 0.75, iron: 0.6, steel: 0.5 };
 
+/** WG10: the forged SHOVEL -> its tier (gear ids, shared/data/forge.json). The shovel speeds the SOIL family (shared/src/toolClass.ts). */
+export const SHOVEL_TIER_OF_SHOVEL: Readonly<Record<string, SweepTier>> = {
+  copper_shovel: 'copper',
+  iron_shovel: 'iron',
+  steel_shovel: 'steel',
+};
+
 // GP3-5 part 2: the AXE tiers and the WIDE HOE. Time saved only: items per tree and per seed never change. OWNER OPEN numbers.
 
 /** The forged axe -> its tier (gear ids, shared/data/forge.json). The steel axe also counts 2 hits per swing (its piece data). */

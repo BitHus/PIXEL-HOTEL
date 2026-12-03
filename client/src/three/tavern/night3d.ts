@@ -12,6 +12,7 @@ import { hex, U } from '../kit.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { bellLine, bellRefusedText, bestSeatName, nightCardRows, nightEndText, nightWhyRows, whyFixLabel, whyRefillText } from './nightText.ts';
 import type { TavernStore } from './tavernStore.ts';
+import { signatureNightRows } from './signature3d.ts';
 
 export interface Night3dHooks {
   api: GameAPI;
@@ -78,6 +79,8 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
         }
         return row;
       }),
+      // D-TR6: the house signature dish (signature3d.ts; none = no line).
+      ...signatureNightRows(store.view.signature),
     );
     panels.show('night');
   };

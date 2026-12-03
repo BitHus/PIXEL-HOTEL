@@ -40,6 +40,8 @@ export interface Square3dHooks {
   goHotel(): void;
   /** The catalog's buy flows (confirm first, then one GameAPI call). */
   buys: StallBuys;
+  /** CS4: the buys of one stall (through GameAPI.buyAtStall). */
+  buysAt?(stall: StallId): StallBuys;
   gems(): number;
   /** The square hides the hotbar and the Build button (nothing to place or punch here). */
   hudForSquare(on: boolean): void;
@@ -71,6 +73,7 @@ export function setupSquare3d(h: Square3dHooks) {
     ui: h.ui,
     panels: h.panels,
     buys: h.buys,
+    ...(h.buysAt ? { buysAt: h.buysAt } : {}),
     gems: h.gems,
     stall: async (id) => (await api.getSquare()).stalls.find((s) => s.id === id) ?? null,
     wardrobe: async () => {

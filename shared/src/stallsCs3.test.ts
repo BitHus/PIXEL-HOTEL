@@ -96,8 +96,9 @@ describe('CS3 fixed rows + one weekly row (Q4)', () => {
     expect(peg.weekly).toBeNull();
     expect(peg.front.length).toBeGreaterThan(0);
     const odd = v.stalls.find((x) => x.id === 'odd_shelf')!;
-    expect(odd.open).toBe(false);
-    expect(odd.rows).toEqual([]);
+    // CS5 opened it: the claw cabinet is its one fixed row (squareShelf.test.ts covers the weekly shelf).
+    expect(odd.open).toBe(true);
+    expect(odd.fixed.map((r) => r.id)).toEqual(['claw_cabinet']);
   });
 });
 

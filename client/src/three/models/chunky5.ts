@@ -55,8 +55,8 @@ function curtains(g: THREE.Group, w: number): void {
   const fw = w * 0.62;
   rb(g, fw, 1.28, 0.1, 'walnut', 0, 0.28, WALL + 0.05, 0.05);
   rb(g, fw - 0.24, 1.04, 0.05, glow('navy', 0.5), 0, 0.4, WALL + 0.1, 0.02);
-  rb(g, 0.08, 1.04, 0.07, 'walnut', 0, 0.4, WALL + 0.11, 0.03);
-  rb(g, fw - 0.2, 0.08, 0.07, 'walnut', 0, 0.9, WALL + 0.11, 0.03);
+  rb(g, 0.08, 1.02, 0.08, 'walnut', 0, 0.41, WALL + 0.11, 0.03); // 0.08 deep: its back sits behind the glass back (no shared plane)
+  rb(g, fw - 0.2, 0.08, 0.08, 'walnut', 0, 0.9, WALL + 0.11, 0.03);
   rb(g, fw + 0.14, 0.1, 0.22, 'oak', 0, 0.2, WALL + 0.11, 0.04);
   cyX(g, 0.045, w * 0.98, brass(), 0, 1.68, WALL + 0.16, 8);
   for (const s of [-1, 1]) {
@@ -117,7 +117,7 @@ function tableForTwo(g: THREE.Group, w: number, d: number): void {
     cy(g, 0.12, 0.16, 0.5, gloss('plum'), s * W * 0.28, 0.1, 0, 10);
   }
   rb(g, W, 0.15, D, gloss('crimson'), 0, 0.6, 0, 0.07, 2);
-  rb(g, 0.4, 0.03, D, gloss('cream'), 0, 0.72, 0, 0.012);
+  rb(g, 0.4, 0.04, D, gloss('cream'), 0, 0.72, 0, 0.012); // 0.01 proud of the top (a shared plane z-fights)
   for (const s of [-1, 1]) ex(g, heartPts(0.08), 0.03, gloss('rose'), s * W * 0.27, 0.62, D / 2 - 0.005, 0.01);
   cy(g, 0.11, 0.09, 0.08, jelly('rose', 0.75, 0.4), 0, 0.75, 0, 10);
   fatCandle(g, 0, 0.8, 0, 0.12, 1.4, 0.04);
@@ -149,10 +149,10 @@ function swirlRug(g: THREE.Group, w: number, d: number): void {
 function stairRunner(g: THREE.Group, w: number, d: number): void {
   rb(g, w * 0.86, 0.05, d * 0.96, 'navy', 0, 0, 0, 0.022);
   for (const s of [-1, 1]) {
-    rb(g, 0.08, 0.065, d * 0.96, 'ink', s * w * 0.4, 0, 0, 0.025);
-    rb(g, 0.06, 0.07, d * 0.96, 'sky', s * w * 0.28, 0, 0, 0.025);
+    rb(g, 0.08, 0.065, d * 0.95, 'ink', s * w * 0.4, 0, 0, 0.025); // staggered lengths: no shared end planes
+    rb(g, 0.06, 0.07, d * 0.94, 'sky', s * w * 0.28, 0, 0, 0.025);
   }
-  rb(g, w * 0.26, 0.07, d * 0.96, 'sky', 0, 0, 0, 0.025);
+  rb(g, w * 0.26, 0.07, d * 0.94, 'sky', 0, 0, 0, 0.025);
   const n = Math.round(d * 2);
   for (let i = 0; i < n; i++) rb(g, w * 0.84, 0.085, 0.04, 'cream', 0, 0, -d * 0.46 + (d * 0.92 * (i + 0.5)) / n, 0.015);
   for (const z of [-d * 0.5, d * 0.5]) rb(g, w * 0.7, 0.035, 0.1, 'sand', 0, 0, z, 0.02);

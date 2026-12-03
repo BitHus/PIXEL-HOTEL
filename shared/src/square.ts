@@ -86,6 +86,16 @@ export interface StallView {
   /** CS3: this week's ONE rotating row and next week's (null when every good is fixed). */
   weekly: StallRow | null;
   nextWeekly: StallRow | null;
+  /** CS5 THE ODD SHELF (squareShelf.ts): this week's shelf of other stalls' goods (normal prices, a spotlight only) and next week's names.
+   * Empty at every other stall. */
+  odd?: OddRow[];
+  nextOdd?: string[];
+}
+
+/** CS5: a good on the Odd Shelf, with the stall it always sells at. */
+export interface OddRow extends StallRow {
+  from: StallId;
+  fromSign: string;
 }
 
 export interface SquareView {
@@ -211,7 +221,8 @@ export function goodsPrice(kind: GoodsKind, id: string): number {
   }
 }
 
-function goodsName(kind: GoodsKind, id: string): { name: string; rank: Rank } {
+/** A good's display name and rank (the catalog's own data). */
+export function goodsName(kind: GoodsKind, id: string): { name: string; rank: Rank } {
   switch (kind) {
     case 'seeds': {
       const m = getMaterialType(id as never);
@@ -266,9 +277,14 @@ function ownedOf(state: GameState, kind: GoodsKind, id: string): { owned: number
 
 /** A stall's full list for this state at a time: names, the catalog's prices, what you have, what you can afford, the soft day cap (CS3). */
 export function stallStock(id: StallId, state: GameState, atMs = 0): StallRow[] {
+  return goodsRows(stallGoods(id), state, atMs);
+}
+
+/** Rows for any goods (CS5 the Odd Shelf shows other stalls' goods): the same names, prices, owned counts and day cap as stallStock. */
+export function goodsRows(goods: readonly { kind: GoodsKind; id: string }[], state: GameState, atMs = 0): StallRow[] {
   const gems = state.player.wallet.gems;
   const counts = dayCounts(state, atMs);
-  return stallGoods(id).map((g) => {
+  return goods.map((g) => {
     const price = goodsPrice(g.kind, g.id);
     const o = ownedOf(state, g.kind, g.id);
     const left = dayLeft(state, g.kind, g.id, atMs, counts);

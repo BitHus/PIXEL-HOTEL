@@ -565,6 +565,39 @@ body.in-mine3d #ui .first-ten.compact.ui-panel {
   background: #feae34;
 }
 
+/* HOUSE CHEER gauge fill (bar Menu panel): calm = cool blue, warm = amber, roaring = bright lantern. Width is inline (0..100%). */
+#ui .house-cheer-fill {
+  min-width: 4px;
+  transition: width 0.4s ease, background-color 0.4s ease;
+}
+#ui .house-cheer-fill.house-cheer-calm { background: #5b8bd6; }
+#ui .house-cheer-fill.house-cheer-warm { background: #feae34; }
+#ui .house-cheer-fill.house-cheer-roaring {
+  background: linear-gradient(90deg, #feae34, #fee761);
+  box-shadow: 0 0 6px 1px rgba(254, 231, 97, 0.7);
+}
+#ui .house-cheer-row .renown-row-name,
+#ui .house-cheer-row .catalog-sub {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 380px) {
+  #ui .house-cheer-row .catalog-sub { font-size: 11px; line-height: 1.25; }
+}
+
+/* HOUSE ROARING: a calm warm glow on the OPEN sign while the house is roaring (body class from houseCheer3d.ts). */
+body.house-roaring #ui .hud3d-sign.on > .pixel-icon {
+  filter: drop-shadow(0 0 4px rgba(254, 174, 52, 0.75)) brightness(1.06);
+  animation: house-glow 3.2s ease-in-out infinite;
+}
+@keyframes house-glow {
+  0%, 100% { filter: drop-shadow(0 0 3px rgba(254, 174, 52, 0.55)) brightness(1.03); }
+  50% { filter: drop-shadow(0 0 7px rgba(254, 214, 97, 0.85)) brightness(1.1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  body.house-roaring #ui .hud3d-sign.on > .pixel-icon { animation: none; }
+}
+
 #ui .renown-head {
   display: flex;
   flex-direction: column;
@@ -918,3 +951,11 @@ body:is(.in-realm3d, .in-mine3d, .in-crypt3d) #ui .regular-tags {
 @media (prefers-reduced-motion: reduce) {
   .book-stamp, .craving-fest { transition: none; animation: none; }
 }
+
+/* HOUSE SIGNATURE (D-TR6): the signature row in the bar Menu panel and the night card line; renown look + a small lantern-gold accent. */
+#ui .signature-row { flex-direction: row; align-items: center; gap: 8px; padding: 4px 8px; border-left: 3px solid #feae34; border-radius: var(--r-s); background: rgba(254, 174, 52, 0.08); }
+#ui .signature-row .signature-name { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: var(--fs-sm, 13px); line-height: 1.3; }
+#ui .signature-rename { flex: none; min-width: 44px; min-height: 44px; }
+#ui .night-why-signature { display: flex; align-items: center; gap: 8px; min-height: 44px; margin: 0 0 6px; padding: 4px 8px; border-left: 3px solid #feae34; border-radius: var(--r-s); background: rgba(254, 174, 52, 0.08); font-family: var(--font), sans-serif; font-size: var(--fs-sm, 13px); line-height: 1.3; }
+#ui .night-why-signature .night-why-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 380px) { #ui .signature-row .signature-name, #ui .night-why-signature { font-size: var(--fs-xs, 11px); } }

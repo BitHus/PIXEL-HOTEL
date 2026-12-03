@@ -72,6 +72,19 @@ export function cheer(size: number, rng: Rng): CuePart[] {
   return parts;
 }
 
+/** The full-house party: a quiet rising three-note flourish (C-E-G-C) with a soft crowd "hooray" under it and a little sparkle on top. */
+export function partyCheer(rng: Rng): CuePart[] {
+  const notes = [659, 784, 988, 1319];
+  const parts: CuePart[] = notes.map((hz, i) => ({ t: 'tone' as const, wave: 'triangle' as const, f0: hz, f1: hz, s: i === 3 ? 0.4 : 0.11, g: 0.03, delay: i * 0.08 }));
+  parts.push({ t: 'hiss', s: 0.55, g: 0.035, filter: 'bandpass', freq: 1000 });
+  for (let i = 0; i < 3; i++) {
+    const hz = 220 + rng() * 120;
+    parts.push({ t: 'tone', wave: 'sawtooth', f0: hz, f1: hz * 1.4, s: 0.35, g: 0.014, delay: 0.05 + i * 0.06 });
+  }
+  parts.push({ t: 'tone', wave: 'sine', f0: 2637, f1: 2637, s: 0.3, g: 0.018, delay: 0.3 });
+  return parts;
+}
+
 /** A soft guest laugh: three falling "ha" pulses. */
 export function laugh(rng: Rng): CuePart[] {
   const hz = 240 + rng() * 120;

@@ -6,5 +6,17 @@
   "rewards": { "furniture": ["midwinter_lantern_string"], "materials": { "midwinter_stamp_2026": 1 } },
   "bough": "pine_bough",
   "recipes": ["pinewarm_cider"],
+  "_stallNote": "EV3 event tickets + stall (events/midwinterTickets.ts). ticket = the bag item earned by serving while the event runs. The stall rows = the event stall's LIMITED decor (furniture/events.json, inCatalog false, modelOf a base piece): price in tickets, stock = how many ONE player may buy this event (the hidden limit; no earn cap). Never gems, gold or money.",
+  "ticket": "midwinter_ticket",
+  "shop": {
+    "seller": { "name": "Wren Hollybright", "role": "Midwinter stall", "line": "Tickets from a good night's serving? I'll trade you something to brighten the tavern." },
+    "rows": [
+      { "id": "midwinter_candle_stand", "price": 20, "stock": 2 },
+      { "id": "midwinter_pine_sprigs", "price": 30, "stock": 2 },
+      { "id": "midwinter_snowberry_pot", "price": 40, "stock": 2 },
+      { "id": "midwinter_banner", "price": 60, "stock": 1 },
+      { "id": "midwinter_lantern_post", "price": 100, "stock": 1 }
+    ]
+  },
   "lanternOffsets": [[-3, 3], [3, 3], [0, 5], [-4, -1], [4, -1], [-5, 5], [5, 5], [0, 7], [-6, 1], [6, 1]]
 }

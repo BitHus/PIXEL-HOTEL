@@ -17,6 +17,7 @@ Optional for the owner: add these to the cloud environment's allowed hosts (clau
 5. docs/RESEARCH-DEEP-*.md (GT, PW, CC, TR, HB) — "page fetches were blocked": add hard numbers (prices, drop rates, grow times, world sizes) as REFERENCE only.
 6. docs/RESEARCH-ICON-STYLE.md, RESEARCH-GROWTOPIA-PIXELWORLDS.md, RESEARCH-GAPS.md (4-5 each).
 7. Screenshots: docs/research-shots/README.md — the owner may add more pictures (same folder per game); a researcher files new lessons into RESEARCH-SHOTS-3DEC.md (SH15+).
+8. [DONE 3 Dec, partial] docs/RESEARCH-THREE-GAMES-3DEC2.md (PW, TR, CC, Habbo; CC and Habbo mostly [snippet]/[unverified]) - retry cubiccastles.com, gameshub, help.habbo.com when reachable.
 Add new rows here whenever a cloud study ends with [inferred] claims.
 
 ## NOTHING GETS LOST (where things live)

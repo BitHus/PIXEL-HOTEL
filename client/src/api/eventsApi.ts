@@ -2,11 +2,14 @@
 // The season / event override (?season=midwinter, LocalGameAPI.seasonForce) opens the event before its dates for a look; the kill switch
 // MIDWINTER_ENABLED always wins (shared).
 import {
+  buyMidwinterStall,
   claimMidwinter,
+  earnMidwinterTickets,
   feetCell,
   lightMidwinterLantern,
   midwinterBoughs,
   midwinterOpen,
+  midwinterStallView,
   midwinterView,
   MIDWINTER,
   noteMidwinterServe,
@@ -15,8 +18,10 @@ import {
   type GameState,
   type LanternProblem,
   type MaterialId,
+  type MidwinterStallView,
   type MidwinterView,
   type SeasonLook,
+  type MidwinterStallProblem,
 } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from './localGameAPI.ts';
 import { realmApi } from './realmApi.ts';
@@ -34,9 +39,10 @@ export const eventsApi = {
     return recipeOpen(drink, h.now(), forced(h));
   },
 
-  /** A guest was handed `item`: the serve task counts it (pure, no-op outside the event). */
+  /** A guest was handed `item`: the serve task counts it and the order pays its event tickets (EV3; pure, no-op outside the event). */
   served(h: LocalGameAPI, s: GameState, item: MaterialId): GameState {
-    return noteMidwinterServe(s, item, h.now(), forced(h));
+    const counted = noteMidwinterServe(s, item, h.now(), forced(h));
+    return earnMidwinterTickets(counted, item, h.now(), forced(h)).state;
   },
 
   /** A realm tree was felled: the pine boughs of the event (pure, no-op outside it). */
@@ -59,6 +65,17 @@ export const eventsApi = {
     if (!r.ok) return r;
     h.commit(r.state);
     return { ok: true, lit: r.lit };
+  },
+
+  async getMidwinterStall(h: LocalGameAPI): Promise<MidwinterStallView> {
+    return structuredClone(midwinterStallView(h.state, h.now(), forced(h)));
+  },
+
+  async buyMidwinterStall(h: LocalGameAPI, id: string): Promise<{ ok: true } | { ok: false; problem: MidwinterStallProblem }> {
+    const r = buyMidwinterStall(h.state, id, h.now(), forced(h));
+    if (!r.ok) return r;
+    h.commit(r.state);
+    return { ok: true };
   },
 
   async claimMidwinter(h: LocalGameAPI): Promise<{ furniture: string[]; materials: Record<string, number> } | null> {

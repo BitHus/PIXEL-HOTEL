@@ -83,6 +83,7 @@ import { createMidwinterLanterns3d } from './midwinterLanterns3d.ts';
 import { createSnowfall3d } from './snowfall3d.ts';
 import { readEffects } from '../core/particles3d.ts';
 import { createWater3d, type Water3d } from './water3d.ts';
+import { REALM_SUN_OFFSET, RealmView } from './realmCull.ts';
 import { createPondFish3d, type PondFish3d } from './pondFish3d.ts';
 import { BUCKET_TOOL, createRealmWater3d, WATER_REFUSALS } from './realmWater3d.ts';
 import { frontPlan, type FrontPlan } from './tavernFrontPlan.ts';
@@ -235,6 +236,11 @@ export function setupRealm3d(h: Realm3dHooks) {
     avatar: () => walker?.feet ?? { x: 0, y: 0, z: 0 },
     bagChanged: h.bagChanged,
   });
+  // G2-1 CHUNK CULLING: one view test a frame (frustum + fog distance + sun shadow sweep) for terrain, water, pieces, trees, plants, drops.
+  const view = new RealmView();
+  view.enabled = !/[?&]cull=off/.test(location.search);
+  plants.setCull(view.needs);
+  drops.setCull(view.needs);
 
   let active = false;
   // W-B7 DC16 UNDO LINE: the last placed line (a slide-line, a held Action, a tower), 6 s, one chip above the hotbar.
@@ -819,6 +825,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     },
     holdAxe: (on) => me.c.hold(on ? 'axe' : null),
     reducedMotion: prefersReducedMotion,
+    view: () => view.needs,
   });
 
   // EV3-1 MIDWINTER LIGHTS: three lanterns near the doorstep while the event runs (walk up, tap).
@@ -927,12 +934,16 @@ export function setupRealm3d(h: Realm3dHooks) {
       me.c.update(dt, t);
       const feet = walker.feet;
       cam.update(dt, new THREE.Vector3(feet.x, feet.y + 0.8, feet.z));
+      view.update(cam.camera, HAZE.far);
       chunks.cut.uCut.value.set(feet.x, feet.y + 0.9, feet.z);
       chunks.cut.uCam.value.copy(cam.toCamera());
       chunks.cut.uFeet.value = feet.y;
       chunks.flush();
+      chunks.cull(view.needs);
       chunks.update(t);
       water?.flush();
+      water?.cull(view.needs);
+      pieces.cull(view.needs);
       water?.update(t);
       pondFish?.update(t);
       fx.update(dt, t);
@@ -945,7 +956,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       // The sun and its shadow box follow the avatar (whole units: no shadow shimmer).
       const sx = Math.round(feet.x);
       const sz = Math.round(feet.z);
-      sun.position.set(sx - 2, feet.y + 22, sz + 14);
+      sun.position.set(sx + REALM_SUN_OFFSET.x, feet.y + REALM_SUN_OFFSET.y, sz + REALM_SUN_OFFSET.z);
       sun.target.position.set(sx, Math.round(feet.y), sz);
       if (portal) {
         const st = portalStep(portal.armed, feet, portal.cell);
@@ -986,10 +997,10 @@ export function setupRealm3d(h: Realm3dHooks) {
       lastFeet.z = feet.z;
       const r = h.stage.renderer;
       r.render(scene, cam.camera);
-      if (statsOn) hud.stats(`realm\ndraw calls ${r.info.render.calls}\ntriangles ${r.info.render.triangles}\nchunk meshes ${chunks.meshCount}\nwater meshes ${water?.stats().meshes ?? 0}\nrebuild last ${chunks.buildMs.last.toFixed(2)} ms\nrebuild max ${chunks.buildMs.max.toFixed(2)} ms`);
+      if (statsOn) hud.stats(`realm\ndraw calls ${r.info.render.calls}\ntriangles ${r.info.render.triangles}\nchunk meshes ${chunks.shown} / ${chunks.meshCount}\nwater meshes ${water?.stats().shown ?? 0} / ${water?.stats().meshes ?? 0}\nculled ${view.asked - view.kept} of ${view.asked}\nrebuild last ${chunks.buildMs.last.toFixed(2)} ms\nrebuild max ${chunks.buildMs.max.toFixed(2)} ms`);
     },
     /** Draw calls of the last frame and the chunk rebuild times (perf check, e2e). */
-    stats: () => ({ calls: h.stage.renderer.info.render.calls, triangles: h.stage.renderer.info.render.triangles, meshes: chunks?.meshCount ?? 0, buildMs: chunks ? { ...chunks.buildMs } : null, chunk: chunks ? { mode: chunks.mode, queued: chunks.queued, workerMs: { ...chunks.workerMs } } : null }),
+    stats: () => ({ calls: h.stage.renderer.info.render.calls, triangles: h.stage.renderer.info.render.triangles, meshes: chunks?.meshCount ?? 0, shown: chunks?.shown ?? 0, buildMs: chunks ? { ...chunks.buildMs } : null, chunk: chunks ? { mode: chunks.mode, queued: chunks.queued, workerMs: { ...chunks.workerMs } } : null }),
     /** For the end-to-end hook. */
     e2e: {
       get grid(): RealmGrid | null {

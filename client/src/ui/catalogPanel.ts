@@ -23,6 +23,7 @@ import {
   fitsRoomKind,
   stylePrice,
   styleKey,
+  type FoundGood,
   type FurnitureType,
   type PackType,
   type Room,
@@ -41,7 +42,16 @@ import { stylePreviewUrl } from '../render/styleArt.ts';
 import { moneyWords } from './moneyWord.ts';
 import { BANNER_LINES, catalogBannerUrl } from './shopArt.ts';
 
-export type CatalogTab = 'home' | 'shop' | 'decor' | 'blocks' | 'seeds' | 'clothes' | 'packs';
+export type CatalogTab = 'home' | 'shop' | 'decor' | 'blocks' | 'seeds' | 'clothes' | 'packs' | 'find';
+
+/** CS4 SHOP SHRINK (docs/PLAN-CASTLE-SQUARE.md 2.3, flag SHOP_PACKS_ONLY): the Shop shows Packs + Find it only (the stalls sell the rest). */
+export interface CatalogOptions {
+  packsOnly?: boolean;
+  /** Find it: which stall sells a name (shared findAtSquare). */
+  find?(query: string): FoundGood[];
+  /** "Go to the square" on a Find it row (absent = no button). */
+  goSquare?(found: FoundGood): void;
+}
 
 export interface CatalogHooks {
   buyItem(typeId: string): void;
@@ -73,6 +83,12 @@ const TABS = [
   ['packs', 'packs', 'Packs'],
 ] as const;
 
+/** CS4: the shrunken Shop's tabs. */
+const PACKS_ONLY_TABS = [
+  ['packs', 'packs', 'Packs'],
+  ['find', 'glass', 'Find it'],
+] as const;
+
 /** Where a furniture type goes, in words (for the confirm panel). */
 export const WHERE: Record<FurnitureType['placeIn'], string> = { hotel: 'the hotel room', shop: 'the tavern', both: 'the hotel room or the tavern', farm: 'the farm' };
 
@@ -82,7 +98,8 @@ export function growText(c: CropType): string {
   return min >= 60 ? `${min / 60} h` : `${min} min`;
 }
 
-export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks): CatalogPanel {
+export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks, opts: CatalogOptions = {}): CatalogPanel {
+  const tabs: readonly (readonly [CatalogTab, (typeof TABS)[number][1] | 'glass', string])[] = opts.packsOnly ? PACKS_ONLY_TABS : TABS;
   const shell = panelShell(parent, 'catalog-panel', 'Catalog');
   const purse = el('div', 'purse-strip');
   const sortBar = el('div', 'sort-bar');
@@ -143,11 +160,11 @@ export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks): Ca
   /** Cards of the tab in the order they were made, with what sorting needs. */
   let made: { node: HTMLElement; price: number; owned: boolean; name: string }[] = [];
 
-  let tab: CatalogTab = 'home';
+  let tab: CatalogTab = opts.packsOnly ? 'packs' : 'home';
   // The More grid's Packs button (game/uiShell.ts) opens this panel and asks for the Packs tab with this window event.
   window.addEventListener('catalog-tab', (e) => {
     const t = (e as CustomEvent<CatalogTab>).detail;
-    if (!TABS.some(([id]) => id === t)) return;
+    if (!tabs.some(([id]) => id === t)) return;
     tab = t;
     draw();
     applySort();
@@ -158,7 +175,7 @@ export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks): Ca
   let room: Room | null = null;
   let packsData: PacksData = { gems: 0, unlocked: [], spares: {} };
   let ownedCounts: Readonly<Record<string, number>> = {};
-  const markTab = tabBar(shell.tabs, TABS, (t) => {
+  const markTab = tabBar(shell.tabs, tabs, (t) => {
     tab = t;
     draw();
     applySort();
@@ -232,6 +249,7 @@ export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks): Ca
     for (const b of sortBar.children) b.classList.toggle('on', (b as HTMLElement).dataset.sort === sort);
     note.hidden = tab !== 'seeds' && tab !== 'blocks' && tab !== 'packs' && tab !== 'clothes';
     list.classList.toggle('pack-list', tab === 'packs');
+    if (tab === 'find') return drawFind();
     // RUN 5: a search looks through every tab but Packs, so a name is found wherever it is sold.
     if (tab !== 'packs' && search.value.trim() !== '') {
       note.hidden = true;
@@ -243,6 +261,36 @@ export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks): Ca
     if (tab === 'seeds') note.textContent = `Plant seeds in the soil of your farm and punch them when grown. The glowcap spore (${getCropType('glowcap').name}) only drops in the dungeon.`;
     if (tab === 'clothes') note.textContent = 'Hats for your avatar: wear them in the Avatar panel. Rarer hats cannot be bought: find them while you play. Tops, legs and shoes come from the clothes packs.';
     addCards(tab);
+  };
+
+  /** CS4 FIND IT: the stall that sells each match; it sells nothing itself. */
+  const drawFind = (): void => {
+    banner.hidden = true;
+    sortBar.hidden = true;
+    note.hidden = false;
+    note.textContent = 'Everything else is sold at the stalls on the castle square. Type a name to see which stall has it.';
+    search.placeholder = 'Find a thing by name';
+    const q = search.value.trim();
+    const found = opts.find?.(q) ?? [];
+    for (const f of found) {
+      const row = el('div', 'find-row');
+      row.dataset.kind = f.kind;
+      const icon = el('img', 'find-icon');
+      icon.src = f.kind === 'styles' ? stylePreviewUrl(...(f.id.split(':') as [StyleKind, string])) : (anyItemIconUrl(f.id) ?? '');
+      icon.alt = '';
+      icon.draggable = false;
+      const text = el('div', 'find-text');
+      text.append(el('span', 'find-name', f.name), el('span', 'find-where', `At ${f.sign} (${f.seller})`));
+      row.append(icon, text);
+      if (opts.goSquare) {
+        const go = el('button', 'btn small find-go', 'Go to the square');
+        go.type = 'button';
+        go.addEventListener('click', () => opts.goSquare?.(f));
+        row.appendChild(go);
+      }
+      list.appendChild(row);
+    }
+    if (q !== '' && found.length === 0) list.appendChild(el('p', 'find-none', `No stall sells "${q}". Rarer things drop while you play.`));
   };
 
   /** The cards of one tab, appended to the list. */
@@ -260,6 +308,11 @@ export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks): Ca
 
   /** Applies the chosen sort to the cards just made (Shelf keeps the data order). */
   const applySort = (): void => {
+    if (tab === 'find') {
+      empty.hidden = true;
+      count.textContent = '';
+      return;
+    }
     const q = tab === 'packs' ? '' : search.value.trim().toLowerCase();
     let shown = 0;
     for (const m of made) {

@@ -4,7 +4,7 @@
 import '../api/previewStorageInstall.ts';
 import './styles3d.ts';
 import * as THREE from 'three';
-import { LANTERN_GLASS_ENABLED, type FurnitureItem } from '@pixel-hotel/shared';
+import { LANTERN_GLASS_ENABLED, type FurnitureItem, type StallId } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from '../api/localGameAPI.ts';
 import { loadPrefs } from '../api/prefs.ts';
 import { browserStorage } from '../api/saveStorage.ts';
@@ -222,6 +222,11 @@ async function start(): Promise<void> {
               ...catalog.buys,
               buySeeds: (seed: string) => catalog.buys.buySeeds(seed as Parameters<typeof catalog.buys.buySeeds>[0]),
               openForge: () => progress?.openForge(),
+            },
+            // CS4: each stall's buys go through GameAPI.buyAtStall (it refuses what that stall does not sell now; same rule, price, ledger).
+            buysAt: (stall: StallId) => {
+              const b = catalog.stallBuys(stall);
+              return { ...b, buySeeds: (seed: string) => b.buySeeds(seed as Parameters<typeof b.buySeeds>[0]), openForge: () => progress?.openForge() };
             },
             hudForSquare: (on: boolean) => {
               invRef?.setPlacing(on);

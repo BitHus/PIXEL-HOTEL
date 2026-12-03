@@ -30,6 +30,8 @@ import { createTavernStore } from './tavernStore.ts';
 import { setupNight3d } from './night3d.ts';
 import { setupRenown3d } from './renown3d.ts';
 import { setupHouseCheer3d } from './houseCheer3d.ts';
+import { setupTidy3d } from './tidy3d.ts';
+import { setupSignature3d } from './signature3d.ts';
 import { setupCommissions3d } from './commissions3d.ts';
 import { groupMenu } from './menuGroups3d.ts';
 import { setupCravings3d } from './cravings3d.ts';
@@ -136,6 +138,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const house = setupOnTheHouse3d({ api, store, toast, guests, particles: h.particles });
   // D-TR2 + D-TR15: the house cheer gauge (Menu panel row, roaring glow class), mark toasts and the full-house party confetti.
   const cheer = setupHouseCheer3d({ store, toast, guests, particles: h.particles });
+  // D-TR4 WIPE-DOWN: crumbs at a seat a guest left; a tap or a tray pass wipes them (never required). D-TR6: the house signature row.
+  const tidy = setupTidy3d({ api, store, scene: h.scene, toast, me });
+  const signature = setupSignature3d({ api, store, toast });
   // 2.13 RIDDLE ORDERS + GP2 THE WHOLE ROUND: the '?' marks, the guess sheet, the strip chips and the table's toast.
   const riddle = setupRiddle3d(h.ui, { api, store, panels: h.panels, toast, guests, scene: h.scene, particles: h.particles });
   // MUG TOWER: a small score-only game from a row in the bar's Menu panel (no rules, no save: the best is a device pref).
@@ -157,6 +162,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     bests.decorateMenu(p);
     renown.decorateMenu(p);
     cheer.decorateMenu(p);
+    signature.decorateMenu(p);
     cravings.decorateMenu(p);
     regulars.decorateMenu(p);
     visitors.decorateMenu(p);
@@ -371,6 +377,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       h.ui.classList.remove('away-from-tavern');
       guests.setVisible(true);
       tables.setVisible(true);
+      tidy.setVisible(true);
       guests.snapToState(store.view.guests);
       fx.setVisible(true);
       tags.setVisible(true);
@@ -386,6 +393,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       pour.stop();
       guests.setVisible(false);
       tables.setVisible(false);
+      tidy.setVisible(false);
       fx.setVisible(false);
       tags.setVisible(false);
       lantern?.setActive(false);
@@ -426,6 +434,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         void serveTap(guest.id);
         return true;
       }
+      if (tidy.tap(ground)) return true; // D-TR4: crumbs on the table (after guests: serving always wins)
       if (!item || !type) return false;
       if (type.taps) panels.openTaps();
       else if (type.stash) panels.openStash();
@@ -445,6 +454,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       const top = ps?.pressing ? room.topOf(ps.standUid) : null;
       fx.pourAt(ps && top ? { top, drink: ps.item, fill: ps.fill, pressing: true } : null);
       night.update(dt);
+      if (!h.ui.classList.contains('away-from-tavern')) tidy.update();
       regulars.update();
       visitors.update();
     },

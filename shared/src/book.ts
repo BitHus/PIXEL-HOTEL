@@ -64,7 +64,14 @@ const START_FURNITURE = ['bar', 'counter', 'stall_table'];
 const FURNITURE_GROWN = new Set(SPLICE_SEEDS.flatMap((s) => (s.grows.kind === 'furniture' ? [s.grows.id] : [])));
 const CLOTHING_GROWN = new Set(SPLICE_SEEDS.flatMap((s) => (s.grows.kind === 'clothing' ? [s.grows.id] : [])));
 
-const MIDWINTER_IDS: readonly string[] = [...midwinterData.rewards.furniture, ...Object.keys(midwinterData.rewards.materials), midwinterData.bough, ...midwinterData.recipes];
+const MIDWINTER_IDS: readonly string[] = [
+  ...midwinterData.rewards.furniture,
+  ...Object.keys(midwinterData.rewards.materials),
+  midwinterData.bough,
+  ...midwinterData.recipes,
+  midwinterData.ticket,
+  ...midwinterData.shop.rows.map((r) => r.id),
+];
 
 /** Where a material or furniture type comes from, as one short line. */
 export function sourceOf(id: string): string {

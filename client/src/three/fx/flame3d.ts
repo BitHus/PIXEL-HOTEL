@@ -80,7 +80,7 @@ function tongue(b: Buf, r: number, h: number, x: number, z: number, tiltZ: numbe
 
 /** A small ember (an octahedron) that rises `rise` and shrinks away; centre (x, y, z), life offset w. */
 function ember(b: Buf, s: number, x: number, y: number, z: number, w: number, rise: number): void {
-  const geo = new THREE.OctahedronGeometry(s, 0).toNonIndexed();
+  const geo = new THREE.OctahedronGeometry(s, 0); // a polyhedron is already non-indexed (toNonIndexed() would only warn)
   const p = geo.attributes.position as THREE.BufferAttribute;
   const c = lin(EMBER);
   for (let i = 0; i < p.count; i++) push(b, new THREE.Vector3(p.getX(i) + x, p.getY(i) + y, p.getZ(i) + z), c, 1, rise, w * 6.28, [x, y, z, w], NO_HALO);

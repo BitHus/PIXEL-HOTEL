@@ -17,15 +17,6 @@ export interface HouseCheer3dHooks {
   particles?: Particles3d;
 }
 
-/** Confetti colours (bright, festive; tints of the 'dust' preset, which falls like paper). */
-const CONFETTI: [number, number, number][] = [
-  [0.99, 0.91, 0.38],
-  [0.89, 0.23, 0.27],
-  [0.39, 0.78, 0.3],
-  [0.16, 0.6, 0.9],
-  [0.98, 0.68, 0.2],
-];
-
 export function setupHouseCheer3d(h: HouseCheer3dHooks) {
   const house = (): HouseView | undefined => h.store.view.house;
 
@@ -39,7 +30,7 @@ export function setupHouseCheer3d(h: HouseCheer3dHooks) {
       if (!g.seated) continue;
       const head = h.guests.headOf(g.id);
       if (!head) continue;
-      for (let k = 0; k < CONFETTI.length; k++) h.particles?.burst('dust', head.x, head.y + 0.6, head.z, 4, CONFETTI[k]);
+      h.particles?.confetti(head.x, head.y + 0.6, head.z, 14);
     }
     const first = h.store.view.guests.find((g) => g.seated);
     if (first) h.guests.react({ x: first.x, y: first.y }, 12, 'cheer', 2000);

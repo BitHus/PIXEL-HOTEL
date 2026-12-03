@@ -220,9 +220,9 @@ D-TR9 [x] (three/tavern/lanternEye.ts, lanternEye3d.ts) LANTERN EYE: one-tap nee
 D-TR1 [ ] WAITING BENCH + DOOR LINE: arrivals with no seat wait in a short line; benches lengthen it. S-M. L-S then L-3D, 1 model L-ART.
 D-TR2 [ ] HOUSE CHEER: rolling mood gauge, floor 30, small capped upside; joins 2.7. S-M. L-S then L-3D.
 D-TR7 [ ] TAVERN CALENDAR WALL: 2 weeks of cravings + festivals, read-only. S-M. L-S then L-3D.
-D-TR4 [ ] WIPE-DOWN: crumbs wiped by a hold or a tray pass, bonus only. S. L-S then L-3D.
+D-TR4 [x] WIPE-DOWN: crumbs wiped by a hold or a tray pass, bonus only. S. L-S then L-3D.
 D-TR3 [ ] DUSK LIGHT + WICKS: lit table +1 comfort inside the cap; candles burn down while open. M. L-S then L-3D.
-D-TR6 [ ] HOUSE SIGNATURE: name one dish from a word list, small capped bonus. S-M. L-S then L-3D.
+D-TR6 [x] HOUSE SIGNATURE: name one dish from a word list, small capped bonus. S-M. L-S then L-3D.
 D-TR5 [ ] RECIPE PAGES: fragments unlock dish templates; SAVE bump; decide with C8. M. L-S. Owner Q3.
 D-TR8 [ ] SEASONS LITE: 4 seasons by month, tint + one season craving, nothing expires. M. L-S then L-3D. Owner Q1.
 D-TR10 [ ] HAND TRAITS (spec for C10): 3 weekly candidates with a quirk, fetch-only. M. L-S then L-3D. Owner Q2.

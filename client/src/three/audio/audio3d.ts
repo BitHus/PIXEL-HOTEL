@@ -14,7 +14,7 @@ import { blockMaterial, blockVoice, HOLD_GAP_MS, variation, type BlockMaterial, 
 import { blockSfx,fishSfx, musicFor3d, SFX3D, STEP_EVERY_S, tavernSfx, type Sfx3d } from './audioMap3d.ts';
 import { ambienceGain, scaleParts } from '../../audio/ambienceMix.ts';
 import { AmbienceClock, ambienceScene, type AmbientCue } from './ambience3d.ts';
-import { birdChirp, callBellDing, songChime, springBoing, cheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
+import { birdChirp, callBellDing, songChime, springBoing, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
 import { footstep, placeSurface, type Surface } from './surfaces3d.ts';
 import { toastCue, watchToasts } from './uiCues3d.ts';
 import { cueMs, VoiceLimiter, type StartOpts } from './voiceLimiter.ts';
@@ -25,7 +25,7 @@ const AMBIENCE_KEY = 'pixelhotel.ambience3d';
 const PLAIN_SFX_MS = 250;
 
 /** THE LIVING TAVERN cue names (cues3d.ts) with their throttle gap in ms. */
-const CUE_GAP_MS = { gurgle: 70, clink: 120, kaching: 180, cheer: 900, laugh: 1500, bell: 1500, tick: 40, whoosh: 120, toast: 350, fanfare: 1200, error: 250, step: 110, pill: 90 } as const;
+const CUE_GAP_MS = { gurgle: 70, clink: 120, kaching: 180, cheer: 900, party: 3000, laugh: 1500, bell: 1500, tick: 40, whoosh: 120, toast: 350, fanfare: 1200, error: 250, step: 110, pill: 90 } as const;
 
 class Audio3d {
   private sound: Sound | null = null;
@@ -223,6 +223,8 @@ class Audio3d {
     }
     // The room cheers a free mug (2.27 On the house) and a perfect pour.
     if (e.t === 'treat' || (e.t === 'poured' && e.grade === 'perfect')) this.cheer();
+    // The full-house party (D-TR15): a short quiet flourish.
+    if (e.t === 'party') this.cue(partyCheer(Math.random), { key: 'party', gapMs: CUE_GAP_MS.party });
   }
 
   /** The murmur level: the SEATED guests (6 = full), standing ones count half, plus a swell while a tavern night runs. */

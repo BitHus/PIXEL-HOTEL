@@ -72,7 +72,7 @@ function twinLanterns(g: THREE.Group): void {
 function bonbonShelf(g: THREE.Group, w: number): void {
   const W = w * 0.94;
   const H = 1.9;
-  rb(g, W, 0.14, 0.66, gloss('rose'), 0, 0, -0.1, 0.05);
+  rb(g, W - 0.04, 0.14, 0.66, gloss('rose'), 0, 0, -0.1, 0.05); // inside the side posts (a shared outer plane z-fights)
   bx(g, W * 0.9, H - 0.1, 0.06, gloss('rose'), 0, 0.08, -0.37, 0);
   for (const s of [-1, 1]) rb(g, 0.16, H, 0.62, gloss('cream'), s * (W / 2 - 0.08), 0, -0.1, 0.07);
   rb(g, W + 0.06, 0.15, 0.7, gloss('cream'), 0, H - 0.04, -0.1, 0.07);
@@ -108,7 +108,7 @@ function grandJellyThrone(g: THREE.Group, w: number, d: number): void {
   rb(g, W * 0.8, 0.12, D * 0.34, gloss('magenta'), 0, 0.16, D * 0.27, 0.05);
   rb(g, W * 0.48, 0.3, D * 0.38, gloss('plum'), 0, 0.18, -0.04, 0.08);
   rb(g, W * 0.62, 0.44, D * 0.52, jelly('rose', 0.62, 0.25), 0, 0.16, -0.04, 0.12, 2);
-  rb(g, W * 0.52, 1.1, 0.14, gloss('plum'), 0, 0.5, -D * 0.32, 0.06);
+  rb(g, W * 0.52, 1.04, 0.14, gloss('plum'), 0, 0.5, -D * 0.32, 0.06); // top under the jelly top (no shared plane)
   rb(g, W * 0.74, 1.44, 0.32, jelly('magenta', 0.64, 0.28), 0, 0.16, -D * 0.32, 0.14, 2);
   // A fat heart on the back: two balls and a point.
   for (const s of [-1, 1]) sph(g, 0.13, gloss('rose'), s * 0.1, 1.24, -D * 0.32 + 0.17).scale.z = 0.5;

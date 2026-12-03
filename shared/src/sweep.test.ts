@@ -48,9 +48,9 @@ describe('tool sweep tiers (GP3-5)', () => {
   });
 
   it('workshop texts name the speed, never a line or a row', () => {
-    expect(pickaxeEffect(getPiece('steel_pickaxe') as PickaxeType)).toBe('Blocks break in 50% fewer hits. Each swing counts 2 in the mine. Mines mithril.');
+    expect(pickaxeEffect(getPiece('steel_pickaxe') as PickaxeType)).toBe('Stone and metal blocks break in 50% fewer hits. Each swing counts 2 in the mine. Mines mithril.');
     expect(pickaxeEffect(getPiece('iron_pickaxe') as PickaxeType)).toContain('40% fewer hits');
-    expect(axeEffect(getPiece('iron_axe') as AxeType)).toBe('Trees fall in 3 swings (5 by hand).');
+    expect(axeEffect(getPiece('iron_axe') as AxeType)).toBe('Trees fall in 3 swings (5 by hand). Wood blocks break in 40% fewer hits.');
     for (const id of ['copper_pickaxe', 'iron_pickaxe', 'steel_pickaxe'] as const) expect(pickaxeEffect(getPiece(id) as PickaxeType)).not.toMatch(/line|row|behind/);
   });
 

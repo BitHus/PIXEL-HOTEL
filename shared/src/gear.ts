@@ -10,7 +10,7 @@ import forgeData from '../data/forge.json';
 import type { Icon } from './icons.ts';
 import type { BarId, GearId, Rank } from './types.ts';
 
-export type GearSlot = 'weapon' | 'armor' | 'pickaxe' | 'axe' | 'hoe' | 'rod' | 'bucket';
+export type GearSlot = 'weapon' | 'armor' | 'pickaxe' | 'axe' | 'shovel' | 'hoe' | 'rod' | 'bucket';
 
 interface PieceBase {
   id: GearId;
@@ -46,6 +46,10 @@ export interface AxeType extends PieceBase {
   /** Each swing counts this many hits on a tree (the steel axe: 2). */
   hitsPerSwing: number;
 }
+/** WG10: the shovel breaks SOIL blocks in fewer hits (its tier: config/sweep.ts SHOVEL_TIER_OF_SHOVEL; shared/src/toolClass.ts). */
+export interface ShovelType extends PieceBase {
+  slot: 'shovel';
+}
 /** GP3-5: the wide hoe plants a row of seeds with one tap (config/sweep.ts HOE_ROW). */
 export interface HoeType extends PieceBase {
   slot: 'hoe';
@@ -63,7 +67,7 @@ export interface RodType extends PieceBase {
 export interface BucketType extends PieceBase {
   slot: 'bucket';
 }
-export type GearPiece = WeaponType | ArmorType | PickaxeType | AxeType | HoeType | RodType | BucketType;
+export type GearPiece = WeaponType | ArmorType | PickaxeType | AxeType | ShovelType | HoeType | RodType | BucketType;
 
 export interface PotionType {
   id: 'health_potion';
@@ -121,6 +125,11 @@ export function ownedPickaxe(gear: readonly GearId[]): PickaxeType | null {
 /** The axe the player owns, or null (the basic axe: 1 hit per swing). */
 export function ownedAxe(gear: readonly GearId[]): AxeType | null {
   return ownedPiece(gear, 'axe') as AxeType | null;
+}
+
+/** The shovel the player owns, or null (no shovel: soil breaks by hand). */
+export function ownedShovel(gear: readonly GearId[]): ShovelType | null {
+  return ownedPiece(gear, 'shovel') as ShovelType | null;
 }
 
 /** The hoe the player owns, or null (no hoe: one cell per tap). */

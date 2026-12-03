@@ -65,14 +65,15 @@ export function sweepLine3(feet: RealmCell, hit: RealmCell, length: number): Rea
 export function pickaxeEffect(p: PickaxeType): string {
   const tier = SWEEP_TIER_OF_PICKAXE[p.id] ?? 'hand';
   const less = Math.round((1 - SWEEP_HIT_FACTOR[tier]) * 100);
-  const blocks = less > 0 ? `Blocks break in ${less}% fewer hits. ` : '';
+  const blocks = less > 0 ? `Stone and metal blocks break in ${less}% fewer hits. ` : ''; // WG10: the pickaxe is the stone + metal tool
   return `${blocks}Each swing counts ${p.hitsPerSwing} in the mine.${p.minesMithril ? ' Mines mithril.' : ''}`;
 }
 
 /** Workshop text of an axe: the swings a tree takes (hand = AXE_TREE_HITS.hand). */
 export function axeEffect(a: AxeType): string {
   const swings = Math.ceil(AXE_TREE_HITS[AXE_TIER_OF_AXE[a.id] ?? 'hand'] / Math.max(1, a.hitsPerSwing));
-  return `Trees fall in ${swings} swings (${AXE_TREE_HITS.hand} by hand).`;
+  const less = Math.round((1 - SWEEP_HIT_FACTOR[AXE_TIER_OF_AXE[a.id] ?? 'hand']) * 100);
+  return `Trees fall in ${swings} swings (${AXE_TREE_HITS.hand} by hand). Wood blocks break in ${less}% fewer hits.`; // WG10: the axe is the wood tool
 }
 
 // ---------- GP3-5 part 2: axe tiers and the wide hoe ----------

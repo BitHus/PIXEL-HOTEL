@@ -44,10 +44,11 @@
       "opens": "forge"
     },
     {
-      "id": "odd_shelf", "sign": "The Odd Shelf", "awning": "teal", "slice": 5,
+      "id": "odd_shelf", "sign": "The Odd Shelf", "awning": "cyan", "slice": 5,
       "seller": { "name": "Pim", "role": "curio", "line": "No idea what it is. Lovely, though." },
       "cell": { "c": 14, "r": 8 },
-      "sells": [{ "kind": "furniture", "ids": ["claw_cabinet"] }]
+      "sells": [{ "kind": "furniture", "ids": ["claw_cabinet"] }],
+      "fixed": ["claw_cabinet"]
     },
     {
       "id": "parcel_counter", "sign": "The Parcel Counter", "awning": "gold", "slice": 3,

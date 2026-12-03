@@ -7,7 +7,7 @@ import { useFamilyIcons } from '../../ui/itemIcon.ts';
 export const FAMILY_ITEM_ICONS: readonly string[] = [
   'copper_sword', 'iron_sword', 'mithril_sword',
   'leather_armor', 'iron_armor', 'mithril_armor',
-  'copper_pickaxe', 'iron_pickaxe', 'steel_pickaxe', 'copper_axe', 'iron_axe', 'steel_axe', 'wide_hoe',
+  'copper_pickaxe', 'iron_pickaxe', 'steel_pickaxe', 'copper_axe', 'iron_axe', 'steel_axe', 'wide_hoe', 'copper_shovel', 'iron_shovel', 'steel_shovel',
   'copper_reel_rod', 'mithril_rod',
   'potato', 'turnip', 'onion', 'cloth', 'turnip_seed', 'potato_seed', 'carrot_seed', 'pumpkin_seed', 'beet_seed', 'leek_seed', 'onion_seed', 'pepper_seed', 'berry_seed', 'brown_cap_seed', 'sunmelon_seed', 'honey_root_seed', 'glowcap_spore',
   'root_ale', 'roasted_turnip', 'potato_stew', 'carrot_soup',
@@ -19,11 +19,55 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'bucket', 'bucket_full',
   // MIDWINTER LIGHTS (art-src/ui-icons/midwinter.mjs)
   'midwinter_lantern_string', 'midwinter_stamp_2026', 'pine_bough', 'pinewarm_cider',
+  // stall ticket + 5 stall pieces (art-src/ui-icons/midwinter-pieces.mjs; the ticket id is also in the R11b list below)
+  'midwinter_candle_stand', 'midwinter_pine_sprigs', 'midwinter_snowberry_pot', 'midwinter_banner', 'midwinter_lantern_post',
+  // R11 (art-src/ui-icons/r11-blocks.mjs): the 35 blocks as family cubes
+  'dirt', 'clay', 'thatch', 'glass', 'planks', 'lantern_block', 'stone', 'brick', 'mossy_stone', 'cinder_block', 'sandstone', 'hay_bale', 'wicker',
+  'copper_plate', 'rich_soil', 'marble', 'frost_brick', 'rune_stone', 'amber_block', 'lava_glass', 'quartz', 'obsidian', 'plank_stairs',
+  'oak_stairs', 'song_block', 'spring_cushion', 'call_bell', 'red_glass', 'orange_glass', 'yellow_glass', 'green_glass', 'blue_glass',
+  'purple_glass', 'white_glass', 'black_glass',
+  // R11 (art-src/ui-icons/r11-ship.mjs): new PixelLab icons (clothes, claw prizes, furniture, ingots) + older item PNGs lifted into the family, + the R4 gems/gold
+  't_shirt', 'long_sleeve', 'hoodie', 'smock', 'striped_shirt', 'kirtle', 'doublet', 'overalls', 'baggy', 'patched', 'striped_hose', 'pigtails',
+  'bowl', 'fluffy', 'side_swept', 'claw_plush_mouse', 'claw_plush_frog', 'claw_mini_mug', 'claw_toy_blocks', 'claw_pennant', 'claw_sticker_star',
+  'claw_plush_cat', 'claw_mini_keg', 'claw_toy_knight', 'claw_barrel_banner', 'claw_sticker_moon', 'claw_plush_dragon', 'claw_gold_tankard',
+  'claw_toy_castle', 'claw_plush_owl', 'bar', 'keg_rack', 'scarecrow', 'straw_bale', 'farm_barrel', 'waiting_bench', 'barrel_table', 'tankard_rack',
+  'writing_desk', 'bard_stool', 'stair_runner', 'brass_post', 'brass_wall_lantern', 'step_block', 'plank_stool', 'plank_bench', 'plank_table',
+  'stone_fireplace', 'glass_lamp', 'brick_oven', 'thatch_rug', 'clay_jug', 'stone_planter', 'lantern_post', 'glass_cabinet', 'brick_pillar',
+  'hearth_stool', 'trestle_bench', 'candle_stand', 'banner_stand', 'candelabra', 'hunters_table', 'cushion_bench', 'renown_tally_board',
+  'renown_copper_still', 'renown_gilded_cask', 'coin_bronze', 'coin_silver', 'coin_gold', 'gold_ingot', 'gold_stack', 'vault_chest', 'visitors_book',
+  'wall_torch', 'kings_banner', 'anchor', 'fishing_net', 'mounted_fish', 'skull_lamp', 'slime_jar', 'skull_trophy', 'fish_tank', 'shell_lamp',
+  'vine_bench', 'honey_table', 'glazed_table', 'sugarglass_vase', 'twin_lanterns', 'bonbon_shelf', 'bone_chair', 'mimic_chest', 'gilded_chair',
+  'gumdrop_lamp', 'lollipop_lamp', 'cask_table', 'coin_bag', 'wine_rack', 'table_for_two', 'swirl_rug', 'jelly_settle', 'driftwood_bench',
+  'tap_stand', 'lord_chair', 'feast_table', 'claw_rainbow_pennant', 'coffin_table', 'gumball_chair', 'feast_long_table', 'feast_long_bench',
+  'renown_swing_sign', 'sweetheart_settle', 'grand_jelly_throne', 'copper_bar', 'iron_bar', 'mithril_bar', 'claw_cabinet', 'bone_throne',
+  'sunken_throne', 'ember_lamp', 'heartwood_throne', 'rug_runner', 'amber', 'ancient_skull', 'antler_mount', 'anvil', 'apron', 'banner', 'bar_stool',
+  'barrel', 'bat_wing', 'bat_wing_fan', 'bed', 'beet', 'belt', 'bench', 'berry', 'bob', 'bone', 'bone_dust', 'bookshelf', 'braids', 'breeches',
+  'brewing_barrel', 'brown_cap', 'buzz', 'carrot', 'chair', 'chest_hinge', 'cloak', 'coal', 'coat_rack', 'cook_cap', 'copper_ore', 'copper_trout',
+  'crate', 'crown_braid', 'crown_shard', 'crystal', 'curly', 'dartboard', 'desk', 'diamond', 'dice_cup', 'display_case', 'driftwood', 'echo_fang',
+  'ember_robe', 'feather_cap', 'fisher_hat', 'flower_crown', 'gilded_lock', 'glass_bottle', 'glass_sturgeon', 'glowcap', 'gold_crown', 'gold_nugget',
+  'golden_acorn', 'grave_ring', 'greedy_heart', 'hanging_lantern', 'health_potion', 'honey_root', 'hood_coif', 'iron_brazier', 'iron_chandelier',
+  'iron_ore', 'jerkin', 'keg_stack', 'key', 'kilt', 'king_seal', 'kings_heart', 'knight_helm', 'lamp', 'lantern_carp', 'leek', 'long', 'long_table',
+  'menu_board', 'mimic_tongue', 'miner_lamp_cap', 'mithril_ore', 'mohawk', 'moon_membrane', 'moonscale_eel', 'moonweave', 'moss_catfish', 'mudfin',
+  'mug_shelf', 'music_box', 'night_pearl', 'old_boot', 'old_king_barbel', 'pantry', 'pearl', 'pearl_chandelier', 'pebble_perch', 'pepper',
+  'pet_basket', 'plant', 'pond_loach', 'ponytail', 'potted_flowers', 'prep_table', 'pumpkin', 'reed_minnow', 'register', 'resin', 'round_table',
+  'royal_bone', 'royal_jelly', 'rug', 'rusty_buckle', 'serving_hatch', 'shelf', 'shell', 'shop_rug', 'short', 'shorts', 'sign', 'silver_dace',
+  'sink', 'skirt', 'skull_cap', 'slime_crown', 'slime_gel', 'sofa', 'spice_bundle', 'spiky', 'stall_table', 'sticky_core', 'stove', 'straw_hat',
+  'stripe_pike', 'sunken_crown', 'sunken_crown_hat', 'sunmelon', 'tabard', 'table', 'tavern_keeper_hat', 'throne_piece', 'top_knot', 'trestle_table',
+  'trousers', 'tunic', 'vest', 'wall_clock', 'wall_mirror', 'wayfarer_cloak', 'weapon_rack', 'window_curtains', 'wood', 'wool_cap', 'gems', 'gold',
+  // R11b (art-src/ui-icons/r11b-ship.mjs + r11-seeds.mjs): gem, ticket, the 8 dye vials and the seed family (silhouette = category, pip = rank)
+  'gem', 'midwinter_ticket', 'red_dye', 'orange_dye', 'yellow_dye', 'green_dye', 'blue_dye', 'purple_dye', 'white_dye', 'black_dye', 'dirt_seed',
+  'clay_seed', 'thatch_seed', 'glass_seed', 'planks_seed', 'lantern_block_seed', 'stone_seed', 'brick_seed', 'mossy_stone_seed', 'cinder_block_seed', 'sandstone_seed', 'hay_bale_seed', 'wicker_seed',
+  'copper_plate_seed', 'rich_soil_seed', 'marble_seed', 'frost_brick_seed', 'rune_stone_seed', 'amber_block_seed', 'lava_glass_seed', 'quartz_seed', 'obsidian_seed', 'plank_stairs_seed', 'oak_stairs_seed', 'song_block_seed',
+  'spring_cushion_seed', 'call_bell_seed', 'flaxbloom_seed', 'hopvine_seed', 'honeybloom_seed', 'vine_bench_seed', 'mohawk_seed', 'baggy_seed', 'tunic_seed', 'gilded_chair_seed', 'honey_table_seed', 'ember_lamp_seed',
+  'amberbud_seed', 'spiritbrew_seed', 'heartwood_throne_seed', 'flower_crown_seed', 'sweetmead_seed', 'nettle_wine_seed', 'briar_beer_seed', 'frost_cider_seed', 'ember_stout_seed', 'moonmilk_porter_seed', 'belt_seed', 'apron_seed',
+  'braids_seed', 'tabard_seed', 'cloak_seed', 'kilt_seed', 'wayfarer_cloak_seed', 'moonweave_seed', 'top_knot_seed', 'hearth_stool_seed', 'cask_table_seed', 'trestle_bench_seed', 'rug_runner_seed', 'candle_stand_seed',
+  'banner_stand_seed', 'candelabra_seed', 'wine_rack_seed', 'hunters_table_seed', 'cushion_bench_seed', 'coat_rack_seed', 'lord_chair_seed', 'feast_table_seed', 'iron_brazier_seed', 'oak_sapling', 'birch_sapling', 'pine_sapling',
+  'willow_sapling', 'rowan_sapling',
 ];
 
-// Vite needs a literal pattern here (the test fails when it and the list above differ).
+// Vite needs a literal pattern: every icon PNG gets a URL (assets only, nothing is fetched at boot); familyIconUrls keeps only the listed ids.
 const URLS = import.meta.glob(
-  '../../assets/sprites/icons/{copper_sword,iron_sword,mithril_sword,leather_armor,iron_armor,mithril_armor,copper_pickaxe,iron_pickaxe,steel_pickaxe,copper_axe,iron_axe,steel_axe,wide_hoe,copper_reel_rod,mithril_rod,potato,turnip,onion,cloth,turnip_seed,potato_seed,carrot_seed,pumpkin_seed,beet_seed,leek_seed,onion_seed,pepper_seed,berry_seed,brown_cap_seed,sunmelon_seed,honey_root_seed,glowcap_spore,root_ale,roasted_turnip,potato_stew,carrot_soup,briar_beer,pumpkin_stout,ember_stout,carrot_cider,frost_cider,sweetmead,nettle_wine,glowcap_tonic,moonmilk_porter,root_ale_aged,root_ale_vintage,root_ale_reserve,briar_beer_aged,briar_beer_vintage,briar_beer_reserve,pumpkin_stout_aged,pumpkin_stout_vintage,pumpkin_stout_reserve,ember_stout_aged,ember_stout_vintage,ember_stout_reserve,carrot_cider_aged,carrot_cider_vintage,carrot_cider_reserve,frost_cider_aged,frost_cider_vintage,frost_cider_reserve,sweetmead_aged,sweetmead_vintage,sweetmead_reserve,nettle_wine_aged,nettle_wine_vintage,nettle_wine_reserve,glowcap_tonic_aged,glowcap_tonic_vintage,glowcap_tonic_reserve,moonmilk_porter_aged,moonmilk_porter_vintage,moonmilk_porter_reserve,pumpkin_pie,glowcap_broth,grilled_perch,carp_stew,eel_pie,pickled_beets,beet_stew,leek_broth,onion_tart,pepper_roast,berry_pudding,cap_skewers,hearty_hotpot,sunmelon_tart,honeyed_roots,bucket,bucket_full,midwinter_lantern_string,midwinter_stamp_2026,pine_bough,pinewarm_cider}.png',
+  '../../assets/sprites/icons/*.png',
   { eager: true, query: '?url', import: 'default' },
 ) as Record<string, string>;
 
