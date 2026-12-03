@@ -61,6 +61,8 @@ describe('drawer snap maths', () => {
     const land = inventorySpan(360, 52, 60);
     expect(land).toBe(Math.round(360 * 0.55) - 52);
     expect(land + 52 + 60).toBeLessThanOrEqual(360);
+    // A tall phone (915) stops at the cap instead of a half-empty sheet.
+    expect(inventorySpan(915, 52, 60)).toBe(440);
     // Never under 120.
     expect(inventorySpan(200, 52, 60)).toBe(120);
   });
