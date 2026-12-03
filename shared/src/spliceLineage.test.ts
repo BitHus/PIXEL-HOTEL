@@ -15,8 +15,8 @@ describe('spliceLineage', () => {
   });
   it('is null for a seed no pair makes', () => {
     const made = new Set(allRecipes().map((x) => x.result));
-    expect(spliceLineage('no_such_seed', [], {})).toBeNull();
-    expect(made.has('no_such_seed')).toBe(false);
+    expect(spliceLineage('no_such_seed' as never, [], {})).toBeNull();
+    expect(made.has('no_such_seed' as never)).toBe(false);
   });
   it('puts found pairs first and reads the date from the Book', () => {
     const rec = allRecipes().find((x) => allRecipes().filter((y) => y.result === x.result).length > 1)!;
