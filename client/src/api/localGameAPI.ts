@@ -667,6 +667,6 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async realmStock(fish: string): Promise<RealmStockResult> { return realmWaterApi.realmStock(this, fish); }
   async realmUnstock(fish: string, adrift?: boolean): Promise<RealmStockResult> { return realmWaterApi.realmUnstock(this, fish, adrift); }
   async getRealmWater(cell: RealmCell): Promise<WaterBodyView | null> { return realmWaterApi.getRealmWater(this, cell); }
-  async realmFish(cell: RealmCell): Promise<RealmFishResult> { return realmWaterApi.realmFish(this, cell); }
+  async realmFish(cell: RealmCell, bait?: FishBait): Promise<RealmFishResult> { return realmWaterApi.realmFish(this, cell, bait); }
   async realmDropsStep(dtMs: number): Promise<RealmDropsView> { return realmApi.realmDropsStep(this, dtMs); }
 }

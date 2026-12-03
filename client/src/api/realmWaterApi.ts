@@ -3,7 +3,11 @@
 // FishSession (h.fish), so fishStep / fishStop / bankCatchResult (lakesideApi.ts) run it; realm water pays NO gems (REALM_WATER_GEMS 0).
 
 import {
+  applyChange,
+  baitOk,
+  baitPool,
   bonusesOf,
+  FISH_FAMILIES,
   bucketOf,
   castBodyNear,
   changedChunks,
@@ -28,7 +32,9 @@ import {
   getCell,
   R_WATER,
   type Face,
+  type FishBait,
   type FishSession,
+  type MaterialId,
   type RealmCell,
   type RealmGrid,
   type PondStockView,
@@ -106,12 +112,24 @@ export const realmWaterApi = {
   },
 
   /** A session for a cast from where the avatar stands (null when no fishable body is in cast reach). Sets the "caught at home" flag. */
-  sessionHere(h: LocalGameAPI): FishSession | null {
+  sessionHere(h: LocalGameAPI, bait?: FishBait): FishSession | null {
     const g = realmApi.grid(h);
     const body = castBodyNear(h.state.realm, g, realmApi.body(h));
     if (!body || !fishable(body)) return null;
-    const s = newBodySession({ ...factsOf(body), region: body.region }, h.rng, h.state.player.gear, bonusesOf(h.state.player), stockedIn(h.state.realm, body));
-    if (s) homeCast.set(h, !body.natural);
+    return realmWaterApi.bodySession(h, body, bait);
+  },
+
+  /** A cast session into `body`; with GP3-9 bait only that family at rare or better, and the dish is used up (ledger) only when the session exists. */
+  bodySession(h: LocalGameAPI, body: WaterBody, bait?: FishBait): FishSession | null {
+    if (bait && (!FISH_FAMILIES.includes(bait.family) || !baitOk(bait.dish, bait.family))) return null;
+    const s = newBodySession({ ...factsOf(body), region: body.region }, h.rng, h.state.player.gear, bonusesOf(h.state.player), stockedIn(h.state.realm, body), bait ? baitPool(bait.family) : undefined);
+    if (!s) return null;
+    if (bait) {
+      const paid = applyChange(h.state, { reason: 'fish', materials: { [bait.dish]: -1 } as Partial<Record<MaterialId, number>>, note: `bait ${bait.dish}` }, h.now());
+      if (!paid) return null;
+      h.commit(paid);
+    }
+    homeCast.set(h, !body.natural);
     return s;
   },
 
@@ -120,7 +138,7 @@ export const realmWaterApi = {
     return homeCast.get(h) === true;
   },
 
-  async realmFish(h: LocalGameAPI, cell: RealmCell): Promise<RealmFishResult> {
+  async realmFish(h: LocalGameAPI, cell: RealmCell, bait?: FishBait): Promise<RealmFishResult> {
     if (!h.inRealm) return { kind: 'refused', problem: 'outside' };
     const g = realmApi.grid(h);
     const top = waterTopAt(g, cell);
@@ -131,10 +149,9 @@ export const realmWaterApi = {
     if (here && here.cells.has(`${top.x},${top.y},${top.z}`)) {
       if (h.fish && h.fish.phase !== 'done') return { kind: 'cast', session: structuredClone(h.fish), water: viewOf(h, body), bobber: top };
       if (!fishRecastReady(h.fishEarlyAt, h.now())) return { kind: 'refused', problem: 'cooldown' };
-      const s = newBodySession({ ...factsOf(body), region: body.region }, h.rng, h.state.player.gear, bonusesOf(h.state.player), stockedIn(h.state.realm, body));
-      if (!s) return { kind: 'refused', problem: 'too_small' };
+      const s = realmWaterApi.bodySession(h, body, bait);
+      if (!s) return { kind: 'refused', problem: bait ? 'cooldown' : 'too_small' };
       h.fish = s;
-      homeCast.set(h, !body.natural);
       return { kind: 'cast', session: structuredClone(s), water: viewOf(h, body), bobber: top };
     }
     // Walk to the bank cell nearest the tapped water (by path), then the client asks again on arrival.

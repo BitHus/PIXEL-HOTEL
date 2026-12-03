@@ -129,16 +129,19 @@ export function regionWaitMult(tier: WaterTier, front: ReadonlySet<string>): num
 }
 
 /** Rolls what bites in a water: a rank by the table's odds, then a catch of that rank by its weight. */
-export function rollWaterCatch(rng: Rng, tier: WaterTier, front: ReadonlySet<string> = new Set(), mult: Partial<Record<Rank, number>> = {}): { type: CatchType; rank: Rank } {
-  const odds = rankOdds(tier, mult);
-  let r = rng();
+export function rollWaterCatch(rng: Rng, tier: WaterTier, front: ReadonlySet<string> = new Set(), mult: Partial<Record<Rank, number>> = {}, pool?: readonly CatchType[]): { type: CatchType; rank: Rank } {
+  const all = rankOdds(tier, mult);
+  // GP3-9 bait: only the ranks the pool holds, odds renormalised (no pool = unchanged, same rng use).
+  const odds = pool ? new Map([...all].filter(([k]) => pool.some((c) => c.rank === k))) : all;
+  const sum = pool ? [...odds.values()].reduce((a, b) => a + b, 0) || 1 : 1;
+  let r = rng() * sum;
   let rank: Rank = [...odds.keys()][0] ?? 'common';
   for (const [k, p] of odds) {
     rank = k;
     if (r < p) break;
     r -= p;
   }
-  const options = CATCH_TYPES.filter((c) => c.rank === rank);
+  const options = (pool ?? CATCH_TYPES).filter((c) => c.rank === rank);
   const total = options.reduce((a, c) => a + weightIn(c, front), 0);
   let x = rng() * total;
   let pick = options[options.length - 1]!;
@@ -187,12 +190,12 @@ function castMult(gear: readonly string[], skill?: Bonuses): Partial<Record<Rank
  * A new session for a cast into a realm water body: the lake's session (newFishSession: the rod, the skills, the reel), with the catch rolled
  * from the body's table and the bite wait x tier.waitMult x regionWaitMult. Null for a puddle (too small to hold fish).
  */
-export function newBodySession(body: BodyFacts & { region: RegionName }, rng: Rng, gear: readonly string[] = [], skill?: Bonuses, stocked: readonly string[] = []): FishSession | null {
+export function newBodySession(body: BodyFacts & { region: RegionName }, rng: Rng, gear: readonly string[] = [], skill?: Bonuses, stocked: readonly string[] = [], pool?: readonly CatchType[]): FishSession | null {
   const tier = waterTierOf(body);
   if (!tier) return null;
   const s = newFishSession(rng, gear, skill);
   const front = frontOf(body.region, stocked);
-  const { type, rank } = rollWaterCatch(rng, tier, front, castMult(gear, skill));
+  const { type, rank } = rollWaterCatch(rng, tier, front, castMult(gear, skill), pool);
   const cm = type.kind === 'fish' ? rngInt(rng, type.minCm ?? 10, type.maxCm ?? 30) : null;
   const wait = Math.max(1, tier.waitMult) * regionWaitMult(tier, front);
   return { ...s, catchId: type.id, rank, cm, fishPower: fishPowerOf(type, cm), waitMs: Math.round(s.waitMs * wait) };

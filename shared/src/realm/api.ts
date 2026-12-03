@@ -10,6 +10,7 @@ import type { Face } from './target.ts';
 import type { RealmTreeView } from './trees.ts';
 import type { RealmBody } from './walk.ts';
 import type { FishSession } from '../fishing.ts';
+import type { FishBait } from '../api.ts';
 import type { PondStockView, StockedPond } from './pondStock.ts';
 import type { WaterBodyView } from './waterFish.ts';
 
@@ -119,7 +120,7 @@ export interface RealmGameAPI {
   /** WG4/WG5: the water body at `cell` (a water cell, or the block under water), or null: for "what bites" and the 3D water look. */
   getRealmWater(cell: RealmCell): Promise<WaterBodyView | null>;
   /** WG5: casts at the water body at `cell` (fishing.ts session: then fishStep / fishStop). */
-  realmFish(cell: RealmCell): Promise<RealmFishResult>;
+  realmFish(cell: RealmCell, bait?: FishBait): Promise<RealmFishResult>;
   /** WG8: the pond in cast reach of the avatar (its stock, what the bag could release, adrift fish); null = no fishable water in reach. */
   getPondStock(): Promise<PondStockView | null>;
   /** WG8: every pond with stocked fish (its surface columns and kinds): the 3D shadows. */
