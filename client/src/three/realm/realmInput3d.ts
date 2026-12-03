@@ -96,6 +96,8 @@ export interface RealmInputHooks {
   act(kind: 'punch' | 'place' | 'plant', cell: RealmCell, face: Face | null, quiet: boolean): Promise<RealmResult | null>;
   /** GP3-5 TOOL SWEEPS: the cells behind a punch target that the same swing also hits (shared realmSweepPreview); absent = none. */
   sweepCells?(hit: RealmCell, body: RealmBody): RealmCell[];
+  /** GP3-5: the side hosts a wide-hoe seed tap would try (the dotted ghost). */
+  rowCells?(host: RealmCell, body: RealmBody): RealmCell[];
   busy(): boolean;
   /** The stick moved the body (report it, throttled) / stopped (report it now). */
   moved(): void;
@@ -437,6 +439,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const problem = splice ? null : kind === 'seed' ? realmPlantProblem(realm, g, target, tool as SeedId, b, h.bonus()) : realmPlaceProblem(realm, g, target, b, h.bonus());
     if (kind === 'seed') {
       fx.target(problem === null || problem === 'reach' ? target : null);
+      if (!splice && h.rowCells && (problem === null || problem === 'reach')) showSweep(h.rowCells(target, b));
     } else {
       fx.target(null);
       const stairs = getBlockType(tool as string).shape === 'stairs';

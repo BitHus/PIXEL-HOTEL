@@ -1,3 +1,5 @@
+2026-12-03 [coder HOE GHOST] with the wide hoe and a seed selected in the realm, the dotted outlines show the side hosts a tap would try (rowLine3, same pooled ghosts as the sweep); soil, reach and bag are still judged by the API. Not seen in a browser.
+
 2026-12-03 [coder GP3-10 PAIRINGS] serving a drink + dish pair to guests of ONE table group (14 fixed pairs, shared/src/pairings.ts) adds +3 renown (renown only, no gems/gold) and a toast "A fine pairing" (event 'pairing'); hooked in deliverOrder. Chalkboard list of found pairs not built. No save bump.
 
 2026-12-03 [coder GP3-12 LOOP ARROWS] leaving the realm toasts one line where the haul goes ("6 ore: the forge", crops/fish: the stove) only while the bag holds it; pure shared/src/loopArrows.ts loopArrow(ended, bag) + tests (also mine/farm/lake/tavern ends, taps for mugs). Only the realm exit is wired; the glow on compass/minimap is not.

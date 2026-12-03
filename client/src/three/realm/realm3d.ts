@@ -20,6 +20,9 @@ import {
   realmBlockId,
   realmHardness,
   realmSweepPreview,
+  hoeRowLength,
+  rowLine3,
+  feetCell,
   sweepTierOf,
   toolHardness,
   type SweepTier,
@@ -237,6 +240,8 @@ export function setupRealm3d(h: Realm3dHooks) {
   let bonus = 0;
   /** GP3-5: the forged pickaxe's tier (read on entering; the forge is not in the realm). */
   let tier: SweepTier = 'hand';
+  /** GP3-5 hoe ghost: cells one seed tap plants (1 = no wide hoe or Sweep off). */
+  let hoeLen = 1;
   let home: { x: number; y: number } | null = null;
   let roomSpeed = me.c.speed;
   let lastHot = -Infinity;
@@ -375,6 +380,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     const player = await api.getPlayer();
     bonus = realmReachBonus(player);
     tier = sweepTierOf(player.gear);
+    hoeLen = hoeRowLength(player.gear);
     await waterPlay.sync();
     water?.setCalm(prefersReducedMotion());
     home = { ...me.c.pos };
@@ -658,6 +664,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     act: (kind, cell, face, quiet) => act(kind, cell, face, quiet),
     // GP3-5: the cells behind a punch target the swing's line would also hit (the dotted ghost; the API decides for real).
     sweepCells: (hit, body) => (realm && grid ? realmSweepPreview(realm, grid, hit, body, tier, h.sweep(), bonus, apiNow()) : []),
+    // The side hosts a wide-hoe seed tap would try (the API checks soil, reach and the bag for real).
+    rowCells: (host, body) => { const n = h.sweep() ? hoeLen : 1; return n > 1 ? rowLine3(feetCell(body), host, n) : []; },
     busy: () => busy,
     moved: () => reportStand(false),
     stopped: () => reportStand(true),
