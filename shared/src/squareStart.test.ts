@@ -37,9 +37,9 @@ describe('START IN THE TOWN (square start)', () => {
     }
   });
 
-  it('LIVE (owner 4 Dec "put the square live"): the square is the default start of a NEW game; older saves never move', () => {
-    expect(CASTLE_SQUARE_ENABLED).toBe(true);
-    expect(startsOnSquare('classic', CASTLE_SQUARE_ENABLED)).toBe(true);
+  it('flag OFF again (4 Dec night: guide dead end from the square); with the flag on a NEW game starts on the square, older saves never move', () => {
+    expect(CASTLE_SQUARE_ENABLED).toBe(false);
+    expect(startsOnSquare('classic', true)).toBe(true);
     expect(startsOnSquare(null, CASTLE_SQUARE_ENABLED)).toBe(false);
   });
 });
