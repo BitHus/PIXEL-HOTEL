@@ -66,7 +66,7 @@ export function setupCravings3d(h: { api: GameAPI; store: TavernStore }) {
       });
       const note = marketNote(week); // I5: one calm weekly line, no price, no timer
       card.replaceChildren(el('div', 'catalog-name', 'Cravings'), el('div', 'catalog-sub', cravingHow(board.open, board.fromRank)), cols,
-        ...(note ? [el('div', 'catalog-sub craving-market', `At the market this week: ${note.stall} has ${note.good} up front.`)] : []),
+        ...(note ? [el('div', 'catalog-sub craving-market', `At the market this week: ${note.good} is up front at ${note.stall}.`)] : []),
         el('div', 'catalog-sub craving-pairs'));
     }
     refreshPairs(card);

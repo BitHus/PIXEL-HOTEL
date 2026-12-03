@@ -572,6 +572,7 @@ export function setupLake3d(h: Lake3dHooks) {
     async enter(room: Room) {
       if (room.kind !== 'lakeside') return;
       active = true;
+      document.body.classList.add('in-lake3d'); // the letter envelope waits out of sight here (updateLetter3d.css)
       h.scene.add(group);
       for (const t of trees) t.look = null;
       setLake(await api.getLakeside());
@@ -582,6 +583,7 @@ export function setupLake3d(h: Lake3dHooks) {
       stopFishing();
       hold.stop();
       active = false;
+      document.body.classList.remove('in-lake3d');
       baitRow.style.display = 'none';
       show.update(1e9, 0);
       h.scene.remove(group);
