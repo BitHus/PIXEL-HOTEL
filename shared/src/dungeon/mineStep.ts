@@ -2,6 +2,7 @@
 // broken block drops, cave-in tiles (a crack for DIG_CAVEIN_TELL_MS, then damage if the player still stands there), and the
 // glints the skills show. Called from step.ts (which keeps the loot bag and gem helpers); pure, rng and time passed in.
 
+import { guardianBlocksLadder } from './caveGuardian.ts';
 import {
   DIG_CAVEIN_DAMAGE,
   DIG_CAVEIN_TELL_MS,
@@ -138,6 +139,7 @@ function blast(r: DungeonRun, cell: number): void {
       const i = rr * cols + c;
       const k = kinds[i];
       if (k !== 'stone' && k !== 'dirt') continue;
+      if (d.cave && i === d.ladder && guardianBlocksLadder(r)) continue; // GP3-8: shut while the guardian lives
       kinds[i] = '';
       blocks[i] = 'floor';
       delete d.hits[i];
@@ -159,6 +161,12 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
   const b = getMineBlock(kind);
   p.pickReadyAt = now + pickCooldownOf(p.skill);
   p.pendingDig = false;
+  if (d.cave && cell === d.ladder && guardianBlocksLadder(r)) {
+    // GP3-8: the cave guardian keeps the ladder rock shut until it falls.
+    r.events.push({ t: 'guardian_blocks', cell });
+    p.targetDig = null;
+    return;
+  }
   if (b.hard && !p.minesMithril) {
     r.events.push({ t: 'dig_too_hard', cell });
     p.targetDig = null;
