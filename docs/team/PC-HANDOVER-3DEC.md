@@ -42,3 +42,12 @@ Do first: merge the branch, `npm run check`, push main, deploy (server first, do
 8. WG12 LANDMARKS: toast "Found: ..." in the realm; no art, no marker; gen 2 sites differ from PLAN-WORLD-GAMEPLAY (mill in orchard, stones in birchwood/heath): owner or lead to confirm; gift value limit 80 gems is the worker's number.
 9. PAIRINGS (GP3-10) toast + chalkboard line; LOOP ARROWS (GP3-12) toast after leaving the realm; CHAIN PITCH (GP3-6) listen at 5 fast breaks; SPLICE CLUE (GP3-4) and LINEAGE (GP3-11) lines in the splice dialog / item card; hoe ghost outlines; weekly market line on the cravings chalkboard (I5).
 10. NOT BUILT yet: GP3-3 bench hints (needs the SH7 workbench first), chain pitch ring + pour/harvest chain, bag glow for untried splice pairs, GP3-12 compass glow, errand regular-lite check in a real tavern day.
+
+### PC CHECKS, second cloud round (3 Dec ~03:00, same branch; also unseen in a browser)
+11. UNDO LINE (W-B7): 'Undo N' chip above the hotbar in rooms + realm; the 6 s window is client-only (server must check lastAt later); a room chip stays up after walking into the realm; place + undo cannot farm quests (checked: nothing counts block_place).
+12. BASIC TERRAIN GROW (W-B8): dirt/soil 30 s ... brick 45 s (OWNER OPEN numbers); value per hour of block material at a full farm is up to 3x (farm) / 2x (realm) the old 2 min grow, still 0 gems and capped by punching; ripe-count helper exists but no tag is drawn yet (worker running); new terrain hardness (path/heath 2, cobble 5).
+13. WILD PATCHES (G6): placeholder blob markers, punch to pick, regrow 3 h (a proposal: gate says <= half of mixed gems/h), season kinds by UTC month, no art/sound/minimap.
+14. LANTERN HUNT (DC15): glimmer height (world2.top + 1), bobbing diamond within 9 blocks, found lamp has no light.
+15. GUIDE TAIL (2.3): 3 new steps quests / board / craving at 94-98%; hint text 'It opens at renown rank 1' is the worker's wording.
+16. YOUR BESTS card (2.16b): Mug Tower + Barrel Bowling only (darts keeps no best); cheer on a new best.
+17. TESTER 3 DEC C low findings 2-6 were fixed by workers but not re-looked at: pennant clear of guide chip, bait chip row (3 visible + scroll), errand toast 5 lines (check ob3.css clamp), market line wording, letter envelope hidden in square/lake.

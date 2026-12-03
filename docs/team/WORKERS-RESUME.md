@@ -8,6 +8,7 @@ MODELS (owner 2 Dec, Max): all models, as many workers as needed, ONE tester; ha
 UPDATE RULE: when you start or finish a worker, edit this file in the same turn.
 
 ## RUNNING
+CLOUD 3 Dec 03:00: second round MERGED + green: W-B7 undo line, W-B8 basic terrain grow, G6 wild patches, DC15 lantern hunt, 2.16b bests card, 2.3 guide tail, tester fixes. PC list items 11-17 in PC-HANDOVER-3DEC.md. Third round running (see below if listed).
 CLOUD 3 Dec 02:10: merged + green: GP3-7/8/9/10/11/12/13, ST3-4/5/13, WG12 slice, hoe ghost. PC checklist for all of it: docs/team/PC-HANDOVER-3DEC.md 'PC CHECKS FROM THE CLOUD BATCH'. Still running: ONE tester worker (headless look, writes TESTER 3 DEC C in docs/FIXLIST.md).
 CLOUD 3 Dec 01:40: MERGED + green (4525 tests): GP3-13 errand box (rules + API + square doll/panel), GP3-9 bait rules (fishStart(bait)), ST3-4 ground decals. NOT wired: bait picker in three/game/lakePlay3d.ts + realm water bait (worker running), errand regular-lite check in the tavern. Not seen in any browser: tester pass needed on the PC (decals look/cost, errand doll cell (8,10), bait).
 HANDOVER TO PC (owner 3 Dec ~01:25, back in 6 h on Claude Max PC): branch ccr-c8d3634d-c3gm0p is pushed and green (npm run check exit 0 at 3a0045ab + merge). PC: `git fetch`, merge it, npm run check, push main, deploy (docs/team/PC-HANDOVER-3DEC.md). Worker branches (GP3-13, GP3-9, ST3-4) are merged into this branch only when they report; if they are not in `git log`, they were lost with the container: relaunch them.
