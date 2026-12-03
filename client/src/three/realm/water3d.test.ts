@@ -50,6 +50,20 @@ describe('realm water mesh', () => {
     expect(quads(meshWater(g, 0, 0))).toBe(2 + 5); // two tops; the pair shows 5 open sides (n, s of each + the far x side)
   });
 
+  it('water at the window edge (the gen 2 sea running off the land) draws its outer side and no foam along the edge', () => {
+    const g = empty();
+    floor(g, 4);
+    setCell(g, 0, 4, 4, R_WATER); // x 0 = the window's west edge
+    setCell(g, 1, 4, 4, R_STONE);
+    setCell(g, 0, 4, 3, R_STONE);
+    setCell(g, 0, 4, 5, R_STONE);
+    const m = meshWater(g, 0, 0);
+    expect(tops(m)).toBe(1);
+    expect(quads(m)).toBe(2); // the top + the outer (-x) side
+    expect(m.nrm.slice(12, 15)).toEqual([-1, 0, 0]);
+    expect(m.edges.slice(0, 4)).toEqual([1, 0, 1, 1]); // +x shore (stone), -x the edge (no foam), +z / -z stone
+  });
+
   it('a column of 3 water cells: one top, no faces between them; sides of the lower cells do not wave', () => {
     const g = empty();
     floor(g, 2);

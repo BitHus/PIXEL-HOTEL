@@ -1,11 +1,10 @@
 // REALM S2: the save. SAVE 52 adds GameState.realm (MIGRATIONS[51]); saveRepair resets a damaged realm with the same seed.
 import { describe, expect, it } from 'vitest';
-import { REALM_START_SIZE, SAVE_VERSION } from '../config.ts';
+import { REALM_GEN, SAVE_VERSION } from '../config.ts';
 import { applyChange } from '../ledger.ts';
 import { createNewPlayer, DEFAULT_NEW_PLAYER } from '../newPlayer.ts';
 import { MIGRATIONS, readSave, toSaveText } from '../save.ts';
-import { REALM_BASE_PALETTE } from './grid.ts';
-import { realmSeedFrom } from './state.ts';
+import { newRealm, realmSeedFrom } from './state.ts';
 import { placeRealmBlock } from './place.ts';
 import { realmKit } from './testKit.ts';
 
@@ -24,7 +23,9 @@ describe('SAVE 52 (51 -> 52, the block realm)', () => {
 
   it('fresh: a new game has a realm with the seed from the player (or the given one), nothing changed, no spawn yet', () => {
     const s = createNewPlayer(undefined, 0);
-    expect(s.realm).toEqual({ gen: 1, seed: realmSeedFrom(s.player.id, s.player.name), size: REALM_START_SIZE, palette: [...REALM_BASE_PALETTE], chunks: {}, plants: {}, cracks: {}, drops: [], spawn: null });
+    // A new game gets the generator new realms use (REALM_GEN: the gen 2 island once REALM_GEN2_ENABLED is on).
+    expect(s.realm).toEqual(newRealm(realmSeedFrom(s.player.id, s.player.name), undefined, REALM_GEN));
+    expect(s.realm).toMatchObject({ gen: REALM_GEN, chunks: {}, plants: {}, cracks: {}, drops: [], spawn: null });
     expect(createNewPlayer({ ...DEFAULT_NEW_PLAYER, realmSeed: 77 }, 0).realm.seed).toBe(77);
   });
 

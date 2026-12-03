@@ -59,13 +59,13 @@ describe('wild trees (computed from the seed)', () => {
     }
   });
 
-  it('a fresh realm shows every wild tree grown; another generator has none yet', () => {
+  it('a fresh realm shows every wild tree grown; an unknown generator has none', () => {
     const { s, g } = realmKit();
     const trees = realmTrees(s.realm, g, 0);
     expect(trees.length).toBe(wildTreesOf(s.realm).length);
     expect(trees.every((t) => t.wild && t.stage === 'grown' && t.hits === 0 && t.blocksUp === 2)).toBe(true);
     expect(s.realm.trees).toBeUndefined();
-    expect(wildTreesOf({ gen: 2, seed: 1, size: 24 })).toEqual([]);
+    expect(wildTreesOf({ gen: 3, seed: 1, size: 24 })).toEqual([]); // gen 2 brings its own spots (gen2Land.test.ts)
   });
 
   it('no tree on a changed column (a block in the trunk cells, or the grass host gone)', () => {
