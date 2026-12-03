@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { companionLinks, plantList, roomKeyNeighbours, type PaletteName, type Room } from '@pixel-hotel/shared';
 import { ball, box, cyl, hex, mat, matLook } from '../kit.ts';
 import { cellTop } from './blockLayout.ts';
+import { ripeTagSprite, ripeTagText, RIPE_TAG_Y } from './ripeTag.ts';
 import { plantLook, plantState, stageScale, type PlantForm, type PlantLook } from './plantLooks.ts';
 
 const RECHECK_MS = 1000;
@@ -197,6 +198,12 @@ export class PlantLayer3d {
         glint = new THREE.Mesh(glintGeo, mat('butter', 1.6));
         glint.position.set(0.2, 0.88, 0);
         root.add(glint);
+        const tag = ripeTagText(plant, now);
+        if (tag) {
+          const sp = ripeTagSprite(tag);
+          sp.position.set(0, RIPE_TAG_Y, 0);
+          root.add(sp);
+        }
       }
       this.views.set(cell, { root, key, ripe: s.ripe, shake: 0, glint, c, r });
       this.group.add(root);

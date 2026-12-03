@@ -9,6 +9,7 @@ import { companionLinks, parseRealmKey, realmKeyNeighbours, type Plant } from '@
 import { ball, cyl, hex, mat } from '../kit.ts';
 import { plantModel } from '../blocks/plants3d.ts';
 import { plantState } from '../blocks/plantLooks.ts';
+import { ripeTagSprite, ripeTagText, RIPE_TAG_Y } from '../blocks/ripeTag.ts';
 import { InstancedParts } from './instancedParts.ts';
 
 const RECHECK_MS = 1000;
@@ -34,6 +35,8 @@ interface View {
   shake: number;
   glint: THREE.Mesh | null;
   seed: number;
+  /** W-B8: the ripe count tag (a real sprite in this group; the plant proxies are instanced, so it is not a child of root). */
+  tag: THREE.Sprite | null;
 }
 
 export class RealmPlants3d {
@@ -67,7 +70,10 @@ export class RealmPlants3d {
       const key = `${plant.seed}:${s.stage}:${s.spliced}`;
       const had = this.views.get(host);
       if (had?.key === key) continue;
-      if (had) this.parts.remove(had.root);
+      if (had) {
+        this.parts.remove(had.root);
+        if (had.tag) this.group.remove(had.tag);
+      }
       const root = new THREE.Group();
       root.position.set(c.x + 0.5, c.y + 1, c.z + 0.5);
       root.rotation.y = ((c.x * 7 + c.z * 13) % 8) * 0.4; // a little variety
@@ -79,12 +85,20 @@ export class RealmPlants3d {
         glint.position.set(0.2, 0.88, 0);
         root.add(glint);
       }
-      this.views.set(host, { root, key, ripe: s.ripe, shake: 0, glint, seed: c.x * 3 + c.z });
+      const text = ripeTagText(plant, now);
+      let tag: THREE.Sprite | null = null;
+      if (text) {
+        tag = ripeTagSprite(text);
+        tag.position.set(c.x + 0.5, c.y + 1 + RIPE_TAG_Y, c.z + 0.5);
+        this.group.add(tag);
+      }
+      this.views.set(host, { root, key, ripe: s.ripe, shake: 0, glint, seed: c.x * 3 + c.z, tag });
       this.parts.add(root);
     }
     for (const [host, v] of this.views) {
       if (plants[host]) continue;
       this.parts.remove(v.root);
+      if (v.tag) this.group.remove(v.tag);
       this.views.delete(host);
     }
     this.setLinks(plants);
@@ -163,6 +177,7 @@ export class RealmPlants3d {
 
   clear(): void {
     this.parts.clear();
+    for (const v of this.views.values()) if (v.tag) this.group.remove(v.tag);
     this.pops.length = 0;
     this.views.clear();
     this.plants = {};
