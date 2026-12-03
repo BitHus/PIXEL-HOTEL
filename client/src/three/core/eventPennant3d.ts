@@ -1,0 +1,56 @@
+// EVENT PENNANT DOM (ST3-13): draws the queue's view as a slim cloth flag under the top bar (pointer-events none, never blocks a tap) and
+// keeps the folded flag chips in the Menu popup. The ONE bus function announceEvent() is how events reach it; callers only pass words.
+import { el } from '../../ui/dom.ts';
+import { createPennantQueue, type PennantEvent, type PennantQueue } from './eventPennant.ts';
+import './eventPennant3d.css';
+
+const queue: PennantQueue = createPennantQueue();
+let wake: (() => void) | null = null;
+
+/** The bus: any existing event source calls this once per event (deduped by kind + key). Safe before the pennant is mounted. */
+export function announceEvent(e: PennantEvent): void {
+  if (queue.push(e)) wake?.();
+}
+
+/** Mounts the pennant in `ui`; `flags` is the chip row inside the Menu popup; `onMenuOpen` registers a callback for the menu opening. */
+export function mountEventPennant(ui: HTMLElement, flags: HTMLElement, onMenuOpen: (f: () => void) => void): () => void {
+  const flag = el('div', 'evp3d');
+  flag.hidden = true;
+  flag.setAttribute('role', 'status');
+  ui.append(flag);
+  const mq = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let raf = 0;
+  const drawChips = (): void => {
+    flags.replaceChildren(...queue.chips().map((c) => el('span', 'evp3d-chip', c.text)));
+  };
+  const frame = (): void => {
+    raf = 0;
+    const reduced = mq?.matches ?? false;
+    const v = queue.view(performance.now(), reduced);
+    if (!v) {
+      flag.hidden = true;
+      drawChips();
+      return;
+    }
+    if (flag.textContent !== v.event.text) flag.textContent = v.event.text;
+    flag.hidden = false;
+    const open = v.phase === 'unfurl' ? v.t : v.phase === 'fold' ? 1 - v.t : 1;
+    flag.style.transform = reduced ? '' : `scaleY(${open.toFixed(3)})`;
+    flag.style.opacity = reduced ? '1' : String(Math.min(1, open * 1.5));
+    raf = requestAnimationFrame(frame);
+  };
+  wake = (): void => {
+    if (!raf) raf = requestAnimationFrame(frame);
+  };
+  // Looking at the Menu reads the flags.
+  onMenuOpen(() => {
+    queue.clearChips();
+    drawChips();
+  });
+  wake();
+  return () => {
+    cancelAnimationFrame(raf);
+    wake = null;
+    flag.remove();
+  };
+}

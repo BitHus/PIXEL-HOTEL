@@ -2,6 +2,7 @@
 // The tile shows only while the event runs (15 Dec - 5 Jan, or ?season=midwinter) or while a finished card waits to be taken. The card
 // lists the three tasks, the festive recipe and the FIXED reward (limited pieces, earned in play only, never sold; no countdown, CLAUDE.md
 // 13). Every number comes from api.getMidwinter(); the rules are shared/src/events/midwinter.ts.
+import { announceEvent } from '../core/eventPennant3d.ts';
 import { getDrinkType, getFurnitureType, getMaterialType, type GameAPI, type MidwinterTask, type MidwinterView } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
@@ -46,6 +47,7 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
   const draw = (v: MidwinterView): void => {
     const shown = v.enabled && (v.open || v.canClaim);
     tile.style.display = shown ? '' : 'none';
+    if (v.enabled && v.open) announceEvent({ kind: 'season', key: v.label, text: `${v.label} has begun` });
     // The end day is the last day IN the window (endMs is the first ms after it).
     intro.textContent = `A calm winter festival, ${dateText(v.startMs)} to ${dateText(v.endMs - 1)}. No rush and nothing to buy: do it at your own pace.`;
     tasks.replaceChildren(
