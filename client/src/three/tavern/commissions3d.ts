@@ -2,6 +2,7 @@
 // tap it), the Commission board panel (three cards, stacked on a phone, three across on PC, Hand in / Hand in all) and the Menu tile
 // (main.ts adds it with open()). Every number comes from the GameAPI (getCommissionBoard, handInCommission, handInAllCommissions);
 // the rules are shared/src/commissions.ts.
+import { guideEvent } from '../game/guideEvents3d.ts';
 import * as THREE from 'three';
 import { doorZoneRect, type CommissionBoard, type GameAPI, type Room } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
@@ -122,7 +123,10 @@ export function setupCommissions3d(ui: HTMLElement, h: Commissions3dHooks) {
 
   return {
     open(): void {
-      void refresh().then(() => panels.show('commissions'));
+      void refresh().then(() => {
+        panels.show('commissions');
+        guideEvent('board_opened');
+      });
     },
     /** Places the board prop beside the guest door of the tavern (call on entering the tavern; null hides it). */
     place(room: Room | null): void {

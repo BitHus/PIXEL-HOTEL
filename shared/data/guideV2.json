@@ -27,6 +27,9 @@
     {"id":"cellar","text":"Dig the cellar under the tavern","target":{"kind":"hudButton","button":"menu"},"force":false,"skippable":false,"percent":80,"gift":5,"hint":"At level 2: Menu, Room, build the cellar (300 coins).","needs":["enter_tavern"],"event":"cellar_built"},
     {"id":"mine_shaft","text":"Enter the mine from Worlds","target":{"kind":"hudButton","button":"worlds"},"force":false,"skippable":false,"percent":85,"gift":5,"hint":"Reach level 3, then open Worlds and pick the mine.","needs":["enter_tavern"],"event":"mine_found"},
     {"id":"crypt","text":"Enter the crypt from Worlds","target":{"kind":"hudButton","button":"worlds"},"force":false,"skippable":false,"percent":92,"gift":10,"hint":"Open Worlds, pick the crypt and take a key.","needs":[],"event":"crypt_entered"},
+    {"id":"quests","text":"Open Quests: tomorrow starts here","target":{"kind":"hudButton","button":"menu"},"force":false,"skippable":false,"percent":94,"gift":null,"hint":"Menu, Quests: new daily quests wait there every day.","needs":["pour"],"event":"quests_opened"},
+    {"id":"board","text":"Read the board by the tavern door","target":{"kind":"hudButton","button":"menu"},"force":false,"skippable":false,"percent":96,"gift":null,"hint":"Menu, Board: it asks for drinks and dishes. It opens at renown rank 1.","needs":["quests"],"event":"board_opened"},
+    {"id":"craving","text":"See this week's craving at the bar","target":{"kind":"building","building":"tavern","object":"register"},"force":false,"skippable":false,"percent":98,"gift":null,"hint":"Tap the register, open Menu: the chalkboard shows what guests crave.","needs":["board","prices"],"event":"craving_seen"},
     {"id":"land","available":false,"text":"Buy one more strip of land","target":{"kind":"plot","plot":"realm_edge"},"force":false,"skippable":false,"percent":100,"gift":5,"hint":"Walk to the realm edge and buy a strip of land.","needs":["crypt"],"event":"land_bought"}
   ]
 }

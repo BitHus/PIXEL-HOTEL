@@ -168,7 +168,10 @@ export function setupProgress3d(h: Progress3dHooks) {
       await refreshQuests();
     });
   });
-  const questBtn = h.addToMenu('quests', 'Quests', 'Quests: daily, events, achievements', () => panels.toggle('quests'));
+  const questBtn = h.addToMenu('quests', 'Quests', 'Quests: daily, events, achievements', () => {
+    panels.toggle('quests');
+    if (panels.open === 'quests') v2Event('quests_opened');
+  });
   async function refreshQuests(): Promise<void> {
     const board = await api.getQuestBoard(tz());
     // One guide at a time (RUN 3D-1 #9): while the first steps run, the old quest hint stays out of the Quests panel too.
