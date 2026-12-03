@@ -7,6 +7,8 @@
 // A skill charm is the shape in its BRANCH ramp (dark / mid / light), one hue per branch; tab and item charms use natural colours.
 import { C, arc, ca, co, cy, ext, ic, line, rb, sp, to, type Part, type Ramp, type Shape, type V3 } from './charmGeo.ts';
 import { SKILL_SHAPES } from './skillCharms3d.ts';
+import { DRINK_SHAPES } from './drinkCharms3d.ts';
+import { MATERIAL_SHAPES } from './materialCharms3d.ts';
 
 export { C, type Part, type Pose, type Ramp, type Shape, type V3 } from './charmGeo.ts';
 
@@ -273,6 +275,10 @@ const SHAPES: Record<string, Shape> = {
   ] },
   // ---- the skill node charms (SKILL ICONS R2) ----
   ...SKILL_SHAPES,
+  // ---- the drink bag icons (DRINK ICONS R9, fx/drinkCharms3d.ts) ----
+  ...DRINK_SHAPES,
+  // ---- the material family (MATERIAL ICON FAMILY R10, fx/materialCharms3d.ts) ----
+  ...MATERIAL_SHAPES,
 };
 
 /** Every shape id the library has. */

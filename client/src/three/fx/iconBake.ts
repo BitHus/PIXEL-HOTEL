@@ -7,8 +7,13 @@ import * as THREE from 'three';
 import skillsData from '../../../../shared/data/skills.json';
 import { cameraOffset, ISO_PITCH, ISO_YAW0 } from '../core/isoCamera.ts';
 import { fitSquare } from '../thumbs/thumbCache.ts';
+import { getFurnitureType } from '@pixel-hotel/shared';
+import { furnitureModel } from '../models.ts';
+import { fatBarrel } from '../models/chunky.ts';
+import { iron } from '../models/common.ts';
+import { dropFlames } from '../kit.ts';
 import { shapeOf, type Ramp } from './iconCharms3d.ts';
-import { bakeList, type BakeItem } from './iconBakeList.ts';
+import { bakeList, beerVariants, type BakeItem } from './iconBakeList.ts';
 
 const q = new URLSearchParams(location.search);
 const ONLY = q.get('only');
@@ -49,6 +54,22 @@ const matOf = (c: string, flat: boolean): THREE.Material => {
 
 /** The model of one bake item, posed: 'face' things turned to the camera (tools -45 degrees), 'stand' things upright. */
 function build(item: BakeItem): THREE.Group {
+  if (item.model) {
+    // R10: furniture pictures, seat badges and the favicon are the REAL world model (models.ts), same rig and the same small turn as 'stand'.
+    // 'barrel_mark' (FAVICON F6) = the world barrel's own body (chunky.ts fatBarrel) without the tankard on its lid: one bold shape at 16 px.
+    let m: THREE.Object3D;
+    if (item.model === 'barrel_mark') {
+      m = new THREE.Group();
+      fatBarrel(m, 0, 0, 0, 1, 'oak', iron('dusk'));
+    } else {
+      const t = getFurnitureType(item.model);
+      m = furnitureModel(item.model, t.w, t.d);
+    }
+    const g = new THREE.Group();
+    m.rotation.y = -0.12;
+    g.add(m);
+    return g;
+  }
   const shape = shapeOf(item.shape);
   const k = item.ramp;
   const mono = item.group === 'skill';
@@ -115,6 +136,10 @@ function bake(item: BakeItem): Record<number, string> {
     out[size] = finish(renderer.domElement, size);
   }
   scene.remove(g);
+  if (item.model) {
+    dropFlames(g); // world model geometry stays shared with the model cache
+    return out;
+  }
   g.traverse((o) => {
     if (o instanceof THREE.Mesh) o.geometry.dispose();
   });
@@ -123,7 +148,8 @@ function bake(item: BakeItem): Record<number, string> {
 
 const nodeBranch: Record<string, string> = {};
 for (const n of (skillsData as { nodes: { icon: string; branch: string }[] }).nodes) nodeBranch[n.icon] = n.branch;
-const list = bakeList(nodeBranch).filter((it) => !ONLY || it.out.includes(ONLY));
+const SET = q.get('set');
+const list = (SET === 'beer' ? beerVariants() : bakeList(nodeBranch).filter((it) => !SET || it.group === SET)).filter((it) => !ONLY || it.out.includes(ONLY));
 const result: Record<string, Record<number, string>> = {};
 for (const it of list) result[it.out] = bake(it);
 const show = document.getElementById('show')!;

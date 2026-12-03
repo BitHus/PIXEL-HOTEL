@@ -9,6 +9,7 @@ import { chromium } from 'playwright';
 const args = process.argv.slice(2);
 const live = args.includes('--live');
 const only = (args.find((a) => a.startsWith('--only=')) ?? '').slice(7);
+const set = (args.find((a) => a.startsWith('--set=')) ?? '').slice(6); // --set=beer: the beer variants (art-src only); --set=drink: only the drink icons
 const [port = '5394'] = args.filter((a) => !a.startsWith('--'));
 const DIR = 'art-src/ui-icons/charms-r1';
 const OLD = 'art-src/ui-icons/old/charms-r1';
@@ -19,7 +20,7 @@ const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-await page.goto(`http://localhost:${port}/three-icons.html${only ? `?only=${encodeURIComponent(only)}` : ''}`);
+await page.goto(`http://localhost:${port}/three-icons.html?${only ? `only=${encodeURIComponent(only)}&` : ''}${set ? `set=${set}` : ''}`);
 await page.waitForFunction(() => globalThis.__icons, null, { timeout: 180000 });
 const icons = await page.evaluate(() => globalThis.__icons);
 await browser.close();

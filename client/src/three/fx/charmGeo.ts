@@ -38,13 +38,28 @@ export const C = {
 } as const;
 
 // ---- geometry helpers (fresh geometry per call; the bake page disposes them) ----
-export const rb = (w: number, h: number, d: number, r = Math.min(w, h, d) * 0.3): THREE.BufferGeometry => new RoundedBoxGeometry(w, h, d, 3, r);
-export const cy = (rt: number, rbot: number, h: number, seg = 24): THREE.BufferGeometry => new THREE.CylinderGeometry(rt, rbot, h, seg);
-export const sp = (r: number): THREE.BufferGeometry => new THREE.SphereGeometry(r, 24, 16);
-export const to = (R: number, t: number, arcLen = Math.PI * 2): THREE.BufferGeometry => new THREE.TorusGeometry(R, t, 12, 32, arcLen);
-export const co = (r: number, h: number, seg = 20): THREE.BufferGeometry => new THREE.ConeGeometry(r, h, seg);
+/** SAME-MODEL RULE (4 Dec): 1 = the bake's full detail; lower (withCharmDetail) = fewer segments, for in-world copies of a charm
+ *  (tavern/carryModels3d.ts builds the carried mug from the SAME parts as the bag icon, under the 500-triangle prop budget). */
+let detail = 1;
+const segs = (n: number, min: number): number => (detail === 1 ? n : Math.max(min, Math.round(n * detail)));
+/** Runs `make` with the helpers at `k` of their segment counts (each at least a small minimum); the bake never calls it. */
+export function withCharmDetail<T>(k: number, make: () => T): T {
+  const was = detail;
+  detail = k;
+  try {
+    return make();
+  } finally {
+    detail = was;
+  }
+}
+export const rb = (w: number, h: number, d: number, r = Math.min(w, h, d) * 0.3): THREE.BufferGeometry =>
+  detail === 1 ? new RoundedBoxGeometry(w, h, d, 3, r) : new THREE.BoxGeometry(w, h, d);
+export const cy = (rt: number, rbot: number, h: number, seg = 24): THREE.BufferGeometry => new THREE.CylinderGeometry(rt, rbot, h, segs(seg, 8));
+export const sp = (r: number): THREE.BufferGeometry => new THREE.SphereGeometry(r, segs(24, 5), segs(16, 3));
+export const to = (R: number, t: number, arcLen = Math.PI * 2): THREE.BufferGeometry => new THREE.TorusGeometry(R, t, segs(12, 3), segs(32, 5), arcLen);
+export const co = (r: number, h: number, seg = 20): THREE.BufferGeometry => new THREE.ConeGeometry(r, h, segs(seg, 5));
 export const ic = (r: number): THREE.BufferGeometry => new THREE.IcosahedronGeometry(r, 0);
-export const ca = (r: number, len: number): THREE.BufferGeometry => new THREE.CapsuleGeometry(r, len, 6, 16);
+export const ca = (r: number, len: number): THREE.BufferGeometry => new THREE.CapsuleGeometry(r, len, segs(6, 2), segs(16, 4));
 /** A flat outline (x, y points, counter-clockwise) extruded to `t` thick with a soft round bevel; centred on z. */
 export function ext(pts: readonly (readonly [number, number])[], t: number, bevel = 0.05): THREE.BufferGeometry {
   const sh = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));

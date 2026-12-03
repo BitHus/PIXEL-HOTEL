@@ -7,15 +7,19 @@
 //   skill = ui/skills/<icon id>.png, 64 px: the 7 branch emblems (skill tabs), the hearth and the 92 node icons, one hue per branch
 //           + ONE accent per node (SKILL ICONS R2: every node its own shape, fx/skillCharms3d.ts).
 import { BRANCH_RAMPS, C, METALS, type Ramp } from './iconCharms3d.ts';
+import { drinkShapeId } from './drinkCharms3d.ts';
 
 export interface BakeItem {
   /** Path under client/src/assets, e.g. 'ui/icons/pickaxe.png'. */
   readonly out: string;
   readonly shape: string;
   readonly ramp: Ramp;
-  readonly size: 32 | 64;
-  readonly group: 'tool' | 'ore' | 'tab' | 'skill';
+  readonly size: number;
+  readonly group: 'tool' | 'ore' | 'tab' | 'skill' | 'drink' | 'material' | 'furniture' | 'site';
+  /** furniture / site: the furniture TYPE id whose world model is baked (shape is then 'model'). */
+  readonly model?: string;
 }
+const NO_RAMP: Ramp = { d: C.walnut, m: C.oak, l: C.sand };
 
 const R = (d: string, m: string, l: string): Ramp => ({ d, m, l });
 
@@ -32,11 +36,32 @@ const TOOL_ITEMS: readonly [string, string, Ramp][] = [
   ['copper_reel_rod', 'rod', METALS.copper!], ['mithril_rod', 'rod', METALS.mithril!],
   ['bucket', 'bucket', METALS.iron!], ['bucket_full', 'bucket_full', METALS.iron!],
 ];
+// MATERIAL ICON FAMILY R10: ores are ONE rock (d = the rock, m / l = the metal, a = ONE accent lump), so copper (orange + a verdigris
+// lump), iron (silver on a dusk rock) and mithril (sky on a night rock) differ by more than a hue; coal = a dark heap with one ember.
 const ORES: readonly [string, string, Ramp][] = [
-  ['copper_ore', 'ore', METALS.copper!], ['iron_ore', 'ore', R(C.walnut, C.tan, C.peach)], ['mithril_ore', 'ore', METALS.mithril!],
-  ['coal', 'coal', R(C.black, C.night, C.slate)], ['gold_nugget', 'nugget', METALS.gold!],
+  ['copper_ore', 'mt_ore', { d: C.slate, m: C.clay, l: C.sand, a: C.lime }], ['iron_ore', 'mt_ore', { d: C.slate, m: C.silver, l: C.white, a: C.rust }],
+  ['mithril_ore', 'mt_ore', { d: C.dusk, m: C.sky, l: C.cyan }],
+  ['coal', 'mt_coal', { d: C.dusk, m: C.slate, l: C.silver, a: C.orange }], ['gold_nugget', 'mt_nugget', { ...METALS.gold!, a: C.white }],
   ['copper_bar', 'ingot', METALS.copper!], ['iron_bar', 'ingot', METALS.iron!], ['mithril_bar', 'ingot', METALS.mithril!], ['gold_ingot', 'ingot', METALS.gold!],
 ];
+/** MATERIAL ICON FAMILY R10: the loose materials (fx/materialCharms3d.ts): 3 tones of one ramp + ONE accent each. */
+export const MATERIAL_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> = {
+  wood: ['mt_wood', { d: C.walnut, m: C.oak, l: C.sand, a: C.green }],
+  cloth: ['mt_cloth', { d: C.plum, m: C.orchid, l: C.rose, a: C.sand }],
+  throne_piece: ['mt_throne_piece', { d: C.plum, m: C.orchid, l: C.rose, a: C.amber }],
+  slime_crown: ['mt_slime_crown', { d: C.forest, m: C.green, l: C.lime, a: C.amber }],
+};
+/** MATERIAL ICON FAMILY R10 + Book clash list: furniture bag / Book pictures baked from the REAL world model (models.ts furnitureModel),
+ *  same rig, so a chair in the bag is the chair in the room (playbook rule 2). Type ids; out = sprites/icons/<id>.png, 32 px. */
+export const FURNITURE_ICONS: readonly string[] = [
+  'chair', 'sofa', 'table', 'bench', 'desk', 'bed', 'crate', 'plank_stool', 'plank_bench', 'plank_table', 'bar', 'lamp',
+];
+/** The orders-strip seat badges (bar = a stool, table = a table; skin.css .orders-where), baked from the world models. */
+export const WHERE_BADGES: Readonly<Record<string, string>> = { bar: 'bar_stool', table: 'table' };
+/** FAVICON F6: the site mark = the world barrel's body (models/chunky.ts fatBarrel, dusk hoops, brass spigot; iconBake 'barrel_mark');
+ *  sizes for the tab (16 / 32 / 48) and the apple touch icon (180). */
+export const FAVICON_MODEL = 'barrel_mark';
+export const FAVICON_SIZES = [16, 32, 48, 180] as const;
 
 /** Tab row pictures by pixelIcon name: one dominant hue each, so neighbours differ (catalog, Book, workshop, quests, bag, bar menu). */
 export const TAB_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> = {
@@ -102,6 +127,30 @@ export const NODE_CHARM: Readonly<Record<string, readonly [string, string]>> = {
   delver: ['sk_torch', C.orange], war_stories: ['sk_banner', C.red], hearth_home: ['sk_fireplace', C.orange],
 };
 
+/** DRINK ICONS R9: drink id -> [vessel, mark (fx/drinkCharms3d.ts), ramp: d the drink's deeper bottom tone (goblet: its surface; flask: cork
+ *  and foot), m THE DRINK (the body), l the glass rim band, a the foam]. Vessel by family: ale / beer / stout / porter = glass mug (porter moved
+ *  from the flask, critic round 2), cider = pint glass (no handle), wine / mead = goblet, the bottled tonic = flask. ONE mark per drink. */
+export const DRINK_CHARMS: Readonly<Record<string, readonly [string, string, Ramp]>> = {
+  root_ale: ['glass', 'none', { d: C.orange, m: C.amber, l: C.butter, a: C.white }],
+  briar_beer: ['glass', 'berry', { d: C.wine, m: C.rust, l: C.clay, a: C.white }],
+  pumpkin_stout: ['glass', 'pumpkin', { d: C.walnut, m: C.walnut, l: C.oak, a: C.cream }],
+  ember_stout: ['glass', 'ember', { d: C.wine, m: C.wine, l: C.orange, a: C.cream }],
+  moonmilk_porter: ['glass', 'moon', { d: C.plum, m: C.plum, l: C.orchid, a: C.cream }],
+  carrot_cider: ['pint', 'carrot', { d: C.rust, m: C.orange, l: C.amber, a: C.white }],
+  frost_cider: ['pint', 'frost', { d: C.navy, m: C.sky, l: C.cyan, a: C.white }],
+  pinewarm_cider: ['pint', 'pine', { d: C.rust, m: C.clay, l: C.sand, a: C.cream }],
+  sweetmead: ['goblet', 'none', { d: C.orange, m: C.amber, l: C.butter }],
+  nettle_wine: ['goblet', 'leaf', { d: C.forest, m: C.green, l: C.lime }],
+  glowcap_tonic: ['flask', 'none', { d: C.walnut, m: C.cyan, l: C.white }],
+};
+/** Every drink has the plain icon and the three cask tiers (<id>_aged | _vintage | _reserve). */
+export const DRINK_ICON_TIERS = ['fresh', 'aged', 'vintage', 'reserve'] as const;
+/** The sheet-first variants of the beer (dev only: three-icons.html?set=beer; written to art-src, never shipped). */
+export function beerVariants(): BakeItem[] {
+  const ramp = DRINK_CHARMS.root_ale![2];
+  return ['dr_glass', 'dr_glass_aged', 'dr_glass_reserve'].map((shape) => ({ out: `variants/beer_${shape}.png`, shape, ramp, size: 32, group: 'drink' as const }));
+}
+
 /** Tools are drawn with a ramp of their own; as a skill charm the WHOLE tool takes the branch ramp (no oak handle). */
 export function bakeList(nodeBranch: Readonly<Record<string, string>>): BakeItem[] {
   const out: BakeItem[] = [];
@@ -113,6 +162,17 @@ export function bakeList(nodeBranch: Readonly<Record<string, string>>): BakeItem
   for (const [id, [shape, a]] of Object.entries(NODE_CHARM)) {
     const branch = nodeBranch[id] ?? 'bridge';
     out.push({ out: `ui/skills/${id}.png`, shape, ramp: { ...(BRANCH_RAMPS[branch] ?? BRANCH_RAMPS.bridge!), a }, size: 64, group: 'skill' });
+  }
+  for (const [id, [vessel, mark, ramp]] of Object.entries(DRINK_CHARMS)) {
+    for (const tier of DRINK_ICON_TIERS) {
+      out.push({ out: `sprites/icons/${id}${tier === 'fresh' ? '' : `_${tier}`}.png`, shape: drinkShapeId(vessel, mark, tier), ramp, size: 32, group: 'drink' });
+    }
+  }
+  for (const [id, [shape, ramp]] of Object.entries(MATERIAL_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'material' });
+  for (const id of FURNITURE_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'model', model: id, ramp: NO_RAMP, size: 32, group: 'furniture' });
+  for (const [where, id] of Object.entries(WHERE_BADGES)) out.push({ out: `ui/icons/where_${where}.png`, shape: 'model', model: id, ramp: NO_RAMP, size: 32, group: 'furniture' });
+  for (const s of FAVICON_SIZES) {
+    out.push({ out: s === 180 ? 'favicon/apple-touch-icon.png' : `favicon/favicon-${s}.png`, shape: 'model', model: FAVICON_MODEL, ramp: NO_RAMP, size: s, group: 'site' });
   }
   return out;
 }
