@@ -37,6 +37,40 @@ describe('realm water mesh', () => {
     expect(sums).toEqual([0, 1, 1, 1, 1, 2, 2, 2, 2]);
   });
 
+  it('depth tint: a lone puddle is all shallow; a wide pool is shallow at its banks and deeper in the middle; sides are mid', () => {
+    const g = empty();
+    floor(g, 5);
+    setCell(g, 13, 4, 13, R_WATER);
+    const lone = meshWater(g, 0, 0);
+    expect(lone.deep.length).toBe(16);
+    expect(lone.deep.every((v) => v === 0)).toBe(true);
+    for (let x = 2; x < 10; x++) for (let z = 2; z < 10; z++) setCell(g, x, 4, z, R_WATER);
+    const m = meshWater(g, 0, 0);
+    // Corner values of the top quad of a column: the first vertex's 4 values (x0z0, x0z1, x1z1, x1z0).
+    const corners = (x: number, z: number): number[] => {
+      for (let v = 0; v < m.pos.length / 3; v += 4) if (m.pos[v * 3] === x && m.pos[v * 3 + 2] === z && m.nrm[v * 3 + 1] === 1) return m.deep.slice(v * 4, v * 4 + 4);
+      return [];
+    };
+    const edge = corners(2, 2);
+    const middle = corners(5, 5);
+    expect(edge[0]).toBe(0); // the bank corner
+    expect(Math.min(...middle)).toBeGreaterThan(Math.max(...edge));
+    expect(m.deep.every((v) => v >= 0 && v <= 1)).toBe(true);
+    // A column 3 deep reads deeper than a 1-deep one at the same bank distance.
+    const g2 = empty();
+    floor(g2, 2);
+    for (let y = 2; y < 5; y++) setCell(g2, 4, y, 4, R_WATER);
+    setCell(g2, 4, 4, 5, R_WATER);
+    const m2 = meshWater(g2, 0, 0);
+    const top = (x: number, z: number): number[] => {
+      for (let v = 0; v < m2.pos.length / 3; v += 4) if (m2.pos[v * 3] === x && m2.pos[v * 3 + 2] === z && m2.nrm[v * 3 + 1] === 1) return m2.deep.slice(v * 4, v * 4 + 4);
+      return [];
+    };
+    expect(top(4, 4).reduce((p, c) => p + c, 0)).toBeGreaterThan(top(4, 5).reduce((p, c) => p + c, 0));
+    const side = m2.shade.findIndex((s) => s === WATER_SIDE_SHADE);
+    expect(m2.deep.slice(side * 4, side * 4 + 4)).toEqual([0.6, 0.6, 0.6, 0.6]);
+  });
+
   it('water on a ledge (air beside it) draws side faces; blocks and water beside it draw none', () => {
     const g = empty();
     floor(g, 4);

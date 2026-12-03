@@ -14,6 +14,11 @@ interface Bucket {
 }
 
 const WHITE = new THREE.Color(1, 1, 1);
+/** G2-1 cull box round a proxy's origin: sideways / down half-size and the height above it (a grown plant, a bobbing drop). */
+export const CULL_HALF = 1.5;
+export const CULL_UP = 3;
+const cullPos = new THREE.Vector3();
+const cullBox = new THREE.Box3();
 
 /** The colour sync() gives a proxy mesh's instance (set userData.instColor on the mesh; the bucket then carries instance colours). */
 export function setInstColor(mesh: THREE.Object3D, c: THREE.Color): void {
@@ -94,12 +99,25 @@ export class InstancedParts {
     return im;
   }
 
+  /**
+   * G2-1: the realm's view test (realmCull.ts RealmView.needs). A proxy whose box (its world origin +- CULL_HALF sideways, CULL_UP high,
+   * as a shadow caster) is not needed this frame is left out of every bucket, so the buckets hold only the props in view (and those whose
+   * shadow can reach it): no extra draw calls, fewer instances. Null = draw every visible proxy (the old way).
+   */
+  cull: ((box: THREE.Box3, casts: boolean) => boolean) | null = null;
+
   /** Writes every visible proxy mesh into its bucket (call once per frame, after the proxies were animated). */
   sync(): void {
     for (const b of this.buckets.values()) b.n = 0;
     for (const root of this.roots) {
       if (!root.visible) continue;
       root.updateMatrixWorld(true);
+      if (this.cull) {
+        cullPos.setFromMatrixPosition(root.matrixWorld);
+        cullBox.min.set(cullPos.x - CULL_HALF, cullPos.y - CULL_HALF, cullPos.z - CULL_HALF);
+        cullBox.max.set(cullPos.x + CULL_HALF, cullPos.y + CULL_UP, cullPos.z + CULL_HALF);
+        if (!this.cull(cullBox, true)) continue;
+      }
       root.traverseVisible((o) => {
         const m = o as THREE.Mesh;
         if (!m.isMesh) return;
