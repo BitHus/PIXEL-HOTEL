@@ -81,6 +81,7 @@ export * from './spliceLineage.ts';
 export * from './spliceAsk.ts';
 export * from './farm.ts';
 export * from './farmCompanions.ts';
+export * from './farmRipe.ts';
 export * from './cooking.ts';
 export * from './slotRecipes.ts';
 export * from './houseBonus.ts';
