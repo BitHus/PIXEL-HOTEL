@@ -16,26 +16,24 @@ function lineKit() {
   return { ...k, line };
 }
 
-describe('realm sweeps (GP3-5)', () => {
-  it('steel breaks the line of 3 away from the feet; each block pays its own drops, no gems', () => {
+describe('realm sweeps (GP3-5; owner 3 Dec: one block per swing)', () => {
+  it('steel breaks ONLY the hit block; the blocks behind it stay; no gems', () => {
     const { s, g, body, line } = lineKit();
     const res = sweepHitRealm(s, g, line[0]!, 1000, 0, always(0), body, { tier: 'steel', ground: false });
     if (!res.ok || res.kind !== 'broken') throw new Error('not broken');
-    expect(res.swept).toEqual([line[1], line[2]]);
-    for (const c of line) expect(kindOf(g, c.x, c.y, c.z)).toBe('air');
-    expect(res.state.ledger.filter((e) => e.reason === 'block_break')).toHaveLength(3);
+    expect(res.swept).toBeFalsy();
+    expect(kindOf(g, line[0]!.x, line[0]!.y, line[0]!.z)).toBe('air');
+    for (const c of [line[1]!, line[2]!]) expect(kindOf(g, c.x, c.y, c.z)).not.toBe('air');
+    expect(res.state.ledger.filter((e) => e.reason === 'block_break')).toHaveLength(1);
     expect(res.state.player.wallet.gems).toBe(s.player.wallet.gems);
   });
 
-  it('the ghost preview names the same cells; iron 1 behind, hand none, Sweep off none', () => {
+  it('the ghost preview shows no extra cells for any tier', () => {
     const { s, g, body, line } = lineKit();
-    expect(realmSweepPreview(s.realm, g, line[0]!, body, 'steel', true)).toEqual([line[1], line[2]]);
-    expect(realmSweepPreview(s.realm, g, line[0]!, body, 'iron', true)).toEqual([line[1]]);
-    expect(realmSweepPreview(s.realm, g, line[0]!, body, 'hand', true)).toEqual([]);
-    expect(realmSweepPreview(s.realm, g, line[0]!, body, 'steel', false)).toEqual([]);
+    for (const tier of ['hand', 'copper', 'iron', 'steel'] as const) expect(realmSweepPreview(s.realm, g, line[0]!, body, tier, true)).toEqual([]);
   });
 
-  it('a plant stops the line (plants are never swept) and its host stays', () => {
+  it('a plant beside the hit stays, and so does its host', () => {
     const { s, g, body, line } = lineKit();
     const p = plantRealmSeed(s, g, line[1]!, 'dirt_seed', 10, body);
     if (!p.ok) throw new Error(p.problem);
@@ -46,7 +44,7 @@ describe('realm sweeps (GP3-5)', () => {
     expect(kindOf(g, line[2]!.x, line[2]!.y, line[2]!.z)).not.toBe('air');
   });
 
-  it('air stops the line; a refused first hit sweeps nothing', () => {
+  it('a refused first hit changes nothing', () => {
     const { s, g, body, line } = lineKit();
     setCell(g, line[1]!.x, line[1]!.y, line[1]!.z, R_AIR);
     expect(realmSweepPreview(s.realm, g, line[0]!, body, 'steel', true)).toEqual([]);

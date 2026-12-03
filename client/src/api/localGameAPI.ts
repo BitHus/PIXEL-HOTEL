@@ -25,7 +25,7 @@ import {
   type Player, type Point, type Rect, type Room, type RoomState, type SitResult,
 } from '@pixel-hotel/shared';
 import { seasonForceFrom, squareView, type LanternProblem, type MidwinterView, type SeasonLook } from '@pixel-hotel/shared';
-import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings, ClawAim, ClawOutcome, ClawRefusal, ClawView, AwaySummary, VisitorsView, SquareView } from '@pixel-hotel/shared';
+import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings, CalendarWeek, WeeklyRoundUp, ClawAim, ClawOutcome, ClawRefusal, ClawView, AwaySummary, VisitorsView, SquareView } from '@pixel-hotel/shared';
 import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom, retireDigRun, DIG_RUN_RETIRED_NOTICE, SAVE_COALESCE_MS } from '@pixel-hotel/shared';
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
 import {
@@ -389,6 +389,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async handInCommission(slot: number, tzOffsetMin: number): Promise<{ gems: number; renown: number } | { refused: CommissionRefusal }> { return tavernApi.handInCommission(this, slot, tzOffsetMin); }
   async handInAllCommissions(tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[] }> { return tavernApi.handInAllCommissions(this, tzOffsetMin); }
   async getCravings(): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }> { return tavernApi.getCravings(this); }
+  async getTavernCalendar(): Promise<{ weeks: CalendarWeek[]; roundUp: WeeklyRoundUp }> { return tavernApi.getTavernCalendar(this); }
   async getSquare(): Promise<SquareView> { return squareView(this.state, this.now()); }
   async getErrand() { return errandsApi.getErrand(this); }
   async handInErrand(id: string) { return errandsApi.handInErrand(this, id); }

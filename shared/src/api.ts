@@ -15,8 +15,10 @@ import type { Avatar, AvatarLook } from './avatar.ts';
 import type { Room } from './room.ts';
 import type { NightCard, NightRefusal } from './tavernNight.ts';
 import type { RenownView } from './renown.ts';
+import type { HouseView } from './houseView.ts';
 import type { CommissionBoard, CommissionRefusal } from './commissions.ts';
 import type { WeekCravings } from './cravings.ts';
+import type { CalendarWeek, WeeklyRoundUp } from './tavernCalendar.ts';
 import type { SquareView } from './square.ts';
 import type { VisitorsView } from './visitors.ts';
 import type { ErrandView } from './errands.ts';
@@ -151,6 +153,8 @@ export interface TavernView {
   renown: RenownView;
   /** K1 slice 6: the drink and dish guests crave this week (empty before renown rank 2): a star on menu rows and order chips. */
   craved: string[];
+  /** D-TR2 + D-TR15: the house cheer gauge and the packed house marks (houseView.ts). Optional (a view without it shows nothing). */
+  house?: HouseView;
 }
 
 /** One row of the Menu panel: a drink or dish the player owns or has set, with its menu choice and the last prices paid. */
@@ -538,6 +542,8 @@ export interface GameAPI extends RealmGameAPI {
   handInAllCommissions(tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[] }>;
   /** K1 slice 6: the cravings chalkboard: this week and the next two (shown from renown rank 2; open = the pay counts). */
   getCravings(): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }>;
+  /** D-TR7 + EE6: the tavern calendar wall (CALENDAR_WEEKS weeks of cravings + festivals) and last week's round-up line; read only. */
+  getTavernCalendar(): Promise<{ weeks: CalendarWeek[]; roundUp: WeeklyRoundUp }>;
   /** CS1 THE CASTLE SQUARE (read only): every stall, its seller and, for an open stall, its goods at the catalog's own prices. Buying stays buyCatalog / buySeeds / ... */
   getSquare(): Promise<SquareView>;
   /** GP3-13: today's errand at the square gate (null when all are done); read only. */

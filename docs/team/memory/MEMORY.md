@@ -41,3 +41,5 @@
 - [art and icons quality first](art-and-icons-quality-first.md) — Owner 2 Dec: art/icons are very important: opus/fable + critic + sheet
 - [castle square market](castle-square-market.md) — Owner 3 Dec: NPC market stalls on a castle square replace most of the catalog
 - [manager owns roadmap](manager-owns-roadmap.md) — Owner 3 Dec: manager runs the roadmap, picks work, starts workers with fitting models, merges; only real decisions to the owner
+- [tools single block faster](tools-single-block-faster.md) — Owner 3 Dec: no multi-block tools; tools faster/better instead
+- [event tickets are items](event-tickets-are-items.md) — Owner 3 Dec: event tickets = a plain bag item, not a wallet

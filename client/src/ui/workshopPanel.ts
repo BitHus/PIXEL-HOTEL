@@ -15,6 +15,9 @@ import {
   GEAR_PIECES,
   GEAR_TYPES,
     nextPiece,
+  forgeSlotOpen,
+  pickaxeEffect,
+  axeEffect,
   ownedPiece,
   type BarId,
   type GearPiece,
@@ -107,11 +110,11 @@ export function gearEffect(g: GearType): string {
 export function pieceEffect(g: GearPiece): string {
   if (g.slot === 'weapon') return `Hits for ${g.attackMin} to ${g.attackMax}.`;
   if (g.slot === 'armor') return `Every hit you take does ${g.damageReduction} less (at least ${g.minDamage}).`;
-  if (g.slot === 'axe') return `Each swing counts ${g.hitsPerSwing}: trees fall faster.`;
-  if (g.slot === 'hoe') return 'Plant a row of 3 seeds with one tap on your land and the farm (one seed each); bare farm floor in the row is tilled for free.';
+  if (g.slot === 'axe') return axeEffect(g);
+  if (g.slot === 'hoe') return 'Retired: one seed per tap.';
   if (g.slot === 'bucket') return 'Carries water on your land: fill it at any water, pour it into a closed hole to make a pond.';
   if (g.slot === 'rod') return `The catch box is ${g.boxBonus} wider and falls ${Math.round((1 - g.gravityScale) * 100)}% slower. Better odds for rare fish: ${rodOdds(g.rankMultiplier)}.`;
-  return `Each swing counts ${g.hitsPerSwing}.${g.minesMithril ? ' Mines mithril.' : ''}`;
+  return pickaxeEffect(g);
 }
 
 /** The rod's shifted odds in words: how much more often each rank above common comes (x1.5 ...). */
@@ -282,7 +285,8 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       for (const r of FORGE.smelting) smelting.append(smeltRow(r.bar, p));
       const upgrades = el('div', 'forge-upgrades');
       upgrades.append(el('h3', '', 'Gear'), el('div', 'panel-info', 'Each piece replaces the one before it. Gear is yours forever.'));
-      for (const slot of ['weapon', 'armor', 'pickaxe', 'axe', 'hoe', 'rod', 'bucket'] as const) upgrades.append(tree(slot, p));
+      // GP3-5 (owner 3 Dec): the wide hoe slot shows only while HOE_ENABLED (no multi-cell tools).
+      for (const slot of ['weapon', 'armor', 'pickaxe', 'axe', 'hoe', 'rod', 'bucket'] as const) if (forgeSlotOpen(slot)) upgrades.append(tree(slot, p));
       grid.append(smelting, upgrades);
       list.append(grid);
     }

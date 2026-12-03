@@ -29,6 +29,7 @@ import { createTavernPanels } from './tavernPanels.ts';
 import { createTavernStore } from './tavernStore.ts';
 import { setupNight3d } from './night3d.ts';
 import { setupRenown3d } from './renown3d.ts';
+import { setupHouseCheer3d } from './houseCheer3d.ts';
 import { setupCommissions3d } from './commissions3d.ts';
 import { groupMenu } from './menuGroups3d.ts';
 import { setupCravings3d } from './cravings3d.ts';
@@ -133,6 +134,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   // C6 / GT9 / FH3: star name tags over named visitors, the Join / Hush song chip, leave toasts, the Visitors fold in the Menu panel.
   const visitors = setupVisitors3d(h.ui, { api, store, toast, toScreen: h.toScreen, headOf: (id) => guests.headOf(id) });
   const house = setupOnTheHouse3d({ api, store, toast, guests, particles: h.particles });
+  // D-TR2 + D-TR15: the house cheer gauge (Menu panel row, roaring glow class), mark toasts and the full-house party confetti.
+  const cheer = setupHouseCheer3d({ store, toast, guests, particles: h.particles });
   // 2.13 RIDDLE ORDERS + GP2 THE WHOLE ROUND: the '?' marks, the guess sheet, the strip chips and the table's toast.
   const riddle = setupRiddle3d(h.ui, { api, store, panels: h.panels, toast, guests, scene: h.scene, particles: h.particles });
   // MUG TOWER: a small score-only game from a row in the bar's Menu panel (no rules, no save: the best is a device pref).
@@ -153,6 +156,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     bowling.decorateMenu(p);
     bests.decorateMenu(p);
     renown.decorateMenu(p);
+    cheer.decorateMenu(p);
     cravings.decorateMenu(p);
     regulars.decorateMenu(p);
     visitors.decorateMenu(p);
@@ -266,6 +270,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   api.onTavern((e) => {
     audio3d.tavern(e);
     house.onEvent(e);
+    cheer.onEvent(e);
     riddle.onEvent(e);
     visitors.onEvent(e);
     switch (e.t) {

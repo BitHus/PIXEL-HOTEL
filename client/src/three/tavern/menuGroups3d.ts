@@ -34,6 +34,7 @@ export function groupMenu(panel: HTMLElement): void {
   const wanted: (Element | null)[] = [
     panel.querySelector('.menu-variety'),
     panel.querySelector('.renown-row'),
+    panel.querySelector('.house-cheer-row'), // D-TR2: the house cheer gauge right under the renown row
     panel.querySelector('details.regulars-fold'),
     hasFun ? fun : null,
     board ? craves : null,

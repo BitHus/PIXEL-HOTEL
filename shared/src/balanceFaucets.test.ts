@@ -11,10 +11,12 @@ import type { GameState } from './gameState.ts';
 import { plantSeedRow } from './hoeRow.ts';
 import { applyChange } from './ledger.ts';
 import { createNewPlayer } from './newPlayer.ts';
+import { PACKED_MARKS } from './packedHouse.ts';
 import { seededRng } from './rng.ts';
 import { chop } from './woodcut.ts';
 import { cryptRound, guestGoldPerHour, STAGES, walletBiggestShare, walletGemsPerHour, walletBySource } from './balance.ts';
 import {
+  cheerAndPartyGems,
   SONG_GEMS_SHARE_MAX,
   songGemsPerHourMax,
   songWorstShare,
@@ -95,6 +97,15 @@ describe('EC3 2.27 On the house: renown only', () => {
   });
 });
 
+describe('D-TR2 + D-TR15 house cheer and packed house: no money', () => {
+  it('a full gauge, every mark and several full-house parties add 0 gems, 0 gold and no items', () => {
+    const r = cheerAndPartyGems();
+    expect(r.marks).toBe(PACKED_MARKS.length);
+    expect(r.parties).toBeGreaterThanOrEqual(3);
+    expect({ gems: r.gems, gold: r.gold, materials: r.materials, items: r.items }).toEqual({ gems: 0, gold: 0, materials: 0, items: 0 });
+  });
+});
+
 describe('EC3 K1 tavern night: no extra money while the supply is the limit', () => {
   for (const stage of STAGES) {
     it(`${stage}: back-to-back nights add at most 10% to a focused tavern hour`, () => {
@@ -170,7 +181,8 @@ describe('GP3-5 tool sweeps: no faucet, only fewer taps', () => {
       expect(r.itemsPerHour / hand.itemsPerHour, tier).toBeLessThanOrEqual(sweepTapSaving(tier) + 1e-9);
       expect(r.itemValuePerHour / hand.itemValuePerHour, tier).toBeLessThanOrEqual(sweepTapSaving(tier) + 1e-9);
       const off = realmDigRate(1, tier, false);
-      expect(off.itemsPerHour / hand.itemsPerHour, tier).toBeLessThanOrEqual(sweepTapSaving(tier) / (tier === 'iron' ? 2 : tier === 'steel' ? 3 : 1) + 1e-9);
+      expect(off.itemsPerHour / hand.itemsPerHour, tier).toBeLessThanOrEqual(sweepTapSaving(tier) + 1e-9);
+      expect(sweepTapSaving(tier), tier).toBeLessThanOrEqual(2); // owner 3 Dec: one block per swing; the best tool at most twice the hand
     }
     expect(realmDigRate(1, 'hand').itemsPerHour).toBeCloseTo(hand.itemsPerHour, 9);
     // the best tool still needs real time to dig out the start land (no instant land)

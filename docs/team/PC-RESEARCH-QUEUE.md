@@ -1,4 +1,4 @@
-# PC RESEARCH QUEUE (kept by the manager; the PC crew works it top to bottom)
+﻿# PC RESEARCH QUEUE (kept by the manager; the PC crew works it top to bottom)
 Why: cloud sessions cannot open wikis, Steam, Reddit or YouTube (network allowlist). Cloud research rests on search snippets and is tagged [inferred] / [known] / [M] (memory). The PC can read the real pages: verify, add hard numbers, correct the doc IN PLACE (change the tag to [s: url]), and add one NEWS line per doc. Patterns only, never copy names/art/numbers 1:1.
 
 ## HOSTS (the list the manager proposed for the cloud network, 3 Dec; not granted in the cloud)
@@ -9,9 +9,9 @@ Video: www.youtube.com, i.ytimg.com
 Own sites (deploy checks): pocketbarrel.com, www.pocketbarrel.com, server.pocketbarrel.com, bithus.github.io
 Optional for the owner: add these to the cloud environment's allowed hosts (claude.ai environment settings, network) so cloud researchers can read pages too. Only the owner can do this; the cloud request was not approved.
 
-## QUEUE (most useful first; count = unverified claims)
-1. docs/RESEARCH-NEXT-BUILDS-3DEC.md (17) — dyes/glass, pond stocking, tool tiers, market stalls, nameplates. Builds RUNNING or next (ST3-3, GP3-5, CS3+, WG8, SH1/SH4): verify first. Wikis: GT dyes/glass + pickaxes, PW fishing/aquarium, CC dyes + tools, TR market/town shop, Habbo furni dye.
-2. docs/RESEARCH-EVENTS-3DEC.md (12) — event calendar EV3-1..17 (Midwinter Lights runs 15 Dec - 5 Jan). Verify GT WinterFest / Valentine / Anniversary, PW events, CC events (search found none), TR seasonal events, Habbo campaigns; what players hated (FOMO) on Reddit/Steam.
+## PC HOST REACHABILITY (3 Dec test): WORKS travellersrest.wiki.gg, growtopiawiki.com (use instead of fandom). BLOCKED: *.fandom.com (402), reddit, help.habbo.com (403), steam store/community (no content), wiki.cubiccastles.com (refused), wiki.mixelpixel.net (404).`n`n## QUEUE (most useful first; count = unverified claims)
+1. [DONE 3 Dec, partial: TR + GT wikis read, rest unreachable; see CORRECTIONS] docs/RESEARCH-NEXT-BUILDS-3DEC.md (17) — dyes/glass, pond stocking, tool tiers, market stalls, nameplates. Builds RUNNING or next (ST3-3, GP3-5, CS3+, WG8, SH1/SH4): verify first. Wikis: GT dyes/glass + pickaxes, PW fishing/aquarium, CC dyes + tools, TR market/town shop, Habbo furni dye.
+2. [DONE 3 Dec, partial] docs/RESEARCH-EVENTS-3DEC.md (12) — event calendar EV3-1..17 (Midwinter Lights runs 15 Dec - 5 Jan). Verify GT WinterFest / Valentine / Anniversary, PW events, CC events (search found none), TR seasonal events, Habbo campaigns; what players hated (FOMO) on Reddit/Steam.
 3. docs/RESEARCH-ITEMS.md (9) and docs/RESEARCH-DEEP-EVENTS-SOCIAL.md (8) — items/rarity and social events.
 4. docs/RESEARCH-ONE-WORLD-DESIGN.md (7) and docs/RESEARCH-CONTROLS-CAMERA.md (7) — one big world, controls.
 5. docs/RESEARCH-DEEP-*.md (GT, PW, CC, TR, HB) — "page fetches were blocked": add hard numbers (prices, drop rates, grow times, world sizes) as REFERENCE only.

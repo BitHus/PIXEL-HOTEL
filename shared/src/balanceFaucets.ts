@@ -25,6 +25,11 @@ import { realmStartYield } from './balanceRealm.ts';
 import { SWEEP_HIT_FACTOR, type SweepTier } from './config/sweep.ts';
 import { sweepLength } from './sweep.ts';
 import { CLAW_PRIZES } from './claw.ts';
+import { CHEER_RING, PARTY_REST_MS, SHOP_TICK_MS } from './config.ts';
+import { noteCheer } from './houseCheer.ts';
+import { createNewPlayer } from './newPlayer.ts';
+import { stepPacked } from './packedHouse.ts';
+import type { Guest } from './tavern.ts';
 import { commissionDayCap } from './commissions.ts';
 import {
   BLOCK_HIT_COOLDOWN_MS,
@@ -368,4 +373,33 @@ export function songWorstShare(stage: Stage): number {
   const by = walletBySource(stage);
   const total = [...by.values()].reduce((a, b) => a + b, 0) + songGemsPerHourMax();
   return ((by.get('guests') ?? 0) + songGemsPerHourMax()) / total;
+}
+
+/**
+ * D-TR2 + D-TR15 gate: the house cheer and the packed house add NO money. Drives the real rules through their best case (a full cheer gauge, 8 then
+ * 10 guests seated at once on every seat for 3 party windows, a clean night) and returns what changed in the wallet and the bag. Marks give xp only.
+ */
+export function cheerAndPartyGems(): { gems: number; gold: number; materials: number; items: number; marks: number; parties: number } {
+  const start = createNewPlayer();
+  let s = start;
+  for (let k = 0; k < CHEER_RING; k++) s = { ...s, tavern: noteCheer(s.tavern, 2) };
+  const seats = Array.from({ length: 10 }, (_, k) => ({ uid: 9000 + Math.floor(k / 4), index: k % 4 }));
+  s = { ...s, tavern: { ...s.tavern, guests: seats.map((seat, k) => ({ id: -1 - k, seat, seated: true }) as unknown as Guest) } };
+  let parties = 0;
+  let at = 0;
+  const end = 3 * PARTY_REST_MS;
+  for (; at <= end; at += SHOP_TICK_MS) {
+    const r = stepPacked(s, { seats, dtMs: SHOP_TICK_MS, at, playerHere: true, ...(at === end ? { nightDone: { served: 20, unhappy: 0 } } : {}) });
+    s = r.state;
+    parties += r.events.filter((e) => e.t === 'party').length;
+  }
+  const count = (m: Record<string, number | undefined>): number => Object.values(m).reduce<number>((a, b) => a + (b ?? 0), 0);
+  return {
+    gems: s.player.wallet.gems - start.player.wallet.gems,
+    gold: s.player.wallet.gold - start.player.wallet.gold,
+    materials: count(s.player.materials) - count(start.player.materials),
+    items: s.items.length - start.items.length,
+    marks: s.tavern.packed?.marks.length ?? 0,
+    parties,
+  };
 }

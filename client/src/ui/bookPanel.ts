@@ -14,8 +14,15 @@ import {
   regularVisits,
   RANK_NAMES,
   SPLICE_BOOK_HINT,
+  bestOfLines,
+  bookCounts,
   bookEntries,
   bookProgress,
+  bookStamp,
+  fieldNotes,
+  STAMP_NAMES,
+  stampsLine,
+  tabStamps,
   bookRewards,
   bookTotal,
   fishWeightG,
@@ -131,7 +138,16 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     const name = rankName('div', 'book-name', e.name, e.id);
     setRank(name, e.id, e.rank);
     c.append(name, el('div', 'book-sub', RANK_NAMES[e.rank]));
-    c.append(el('div', 'book-count', e.kind === 'enemy' ? `Kills: ${seen.count}` : `Found: ${seen.count}`));
+    // D-TR11 + PW10: Killed / Caught / Found (+ Served for drinks and dishes), a cosmetic stamp and the field notes (bookCounts.ts).
+    const counts = bookCounts(p.seen, e);
+    for (const k of counts) c.append(el('div', 'book-count', k.label));
+    const tier = bookStamp(p.seen, e);
+    if (tier > 0) {
+      const st = el('span', `book-stamp tier-${tier}`, STAMP_NAMES[tier]);
+      st.dataset.tier = String(tier);
+      c.append(st);
+    }
+    for (const line of fieldNotes(p.seen, e).slice(counts.length)) c.append(el('div', 'book-sub book-note', line));
     if (e.kind === 'spliceSeed') c.classList.add('book-recipe');
     // A fish: the biggest one caught so far, and the size range it comes in.
     if (e.cm) c.append(el('div', 'book-count', fishBest(p, e.id)), el('div', 'book-sub', `${e.cm.min} to ${e.cm.max} cm`));
@@ -236,6 +252,9 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       rewards.appendChild(box);
     }
     head.replaceChildren(el('div', 'catalog-name', BOOK_TAB_NAMES[tab]), line, ribbon, rewards);
+    // D-TR11: the best-of line(s) and the tab's stamps.
+    const stamps = stampsLine(tabStamps(p.seen, tab));
+    for (const t of [...bestOfLines(p, tab), ...(stamps ? [stamps] : [])]) head.appendChild(el('div', 'panel-info book-best', t));
     if (tab === 'splice' && prog.found === 0) head.appendChild(el('div', 'panel-info book-splice-hint', SPLICE_BOOK_HINT));
     grid.replaceChildren(...bookEntries(tab).map((e) => (e.kind === 'recipe' ? recipeCard(e, p) : card(e, p))));
     mark(tab);

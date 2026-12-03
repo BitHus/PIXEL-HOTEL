@@ -2,7 +2,7 @@
 // the wiring where they used to be added, so every group keeps its row order (Effects: Effects; Controls: Welcome back card, Quick break,
 // Controls, Move with; Debug: World mode, before the start-bar rows). Device prefs only (api/prefs.ts, storage), no game rules.
 import type * as THREE from 'three';
-import { MINE_CAVES_ENABLED } from '@pixel-hotel/shared';
+import { HOE_ENABLED, MINE_CAVES_ENABLED, SWEEP_ENABLED } from '@pixel-hotel/shared';
 import { caveMineDebug, setCaveMineDebug } from '../../api/caveDebug.ts';
 import { previewName } from '../../api/previewStorage.ts';
 import { setSquareDebug, squareDebug } from '../square/squareFlag.ts';
@@ -93,9 +93,9 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
     'Realm blocks break in half the hits (never paid; a setting for comfort)',
     'Controls',
   );
-  // GP3-5 TOOL SWEEPS: an iron pickaxe hits 2 blocks in a line, steel 3; Off = one block per swing (the fewer hits stay).
+  // GP3-5 TOOL SWEEPS: the row shows only while a multi-block kill switch is on (owner 3 Dec: both off, one block per swing, no row).
   let sweep = loadPrefs(storage).sweep;
-  menu.addSetting(
+  if (SWEEP_ENABLED || HOE_ENABLED) menu.addSetting(
     () => `Sweep: ${sweep ? 'On' : 'Off'}`,
     () => {
       sweep = !sweep;
