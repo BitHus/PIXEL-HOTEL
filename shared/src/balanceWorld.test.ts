@@ -89,3 +89,28 @@ describe('balanceWorld (WG5 gates: realm water <= the lakeside)', () => {
     expect(REALM_WATER_GEMS).toBe(0);
   });
 });
+
+describe('balanceWorld (WG8 gates: stocking never raises fish value per hour)', () => {
+  it('any stocked set (up to the cap) in any tier and region: fish and value per hour <= the lakeside AND <= the same tier with no front list', async () => {
+    const { LAKE_TIER, waterFishPerHour, waterValuePerHour } = await import('./balanceWorld.ts');
+    const { WATER_TIERS, frontOf } = await import('./realm/waterFish.ts');
+    const { STOCKABLE_FISH } = await import('./realm/pondStock.ts');
+    const { REALM_STOCK_KINDS_MAX } = await import('./config/realmWater.ts');
+    const lakeValue = waterValuePerHour(LAKE_TIER);
+    const lakeFish = waterFishPerHour(LAKE_TIER);
+    const sets: string[][] = [];
+    for (let i = 0; i < 1 << STOCKABLE_FISH.length; i++) {
+      const set = STOCKABLE_FISH.filter((_, b) => i & (1 << b));
+      if (set.length <= REALM_STOCK_KINDS_MAX) sets.push(set);
+    }
+    for (const t of WATER_TIERS)
+      for (const r of ['meadow', 'marsh', 'pine', 'birchwood', 'heath', 'orchard'] as const) {
+        const base = waterValuePerHour(t); // the tier with no front list at all (the cycle model keeps value per hour at this when a front only lifts the catch)
+        for (const set of sets) {
+          const front = frontOf(r, set);
+          expect(waterValuePerHour(t, front), `${t.id} ${r} ${set.join()}`).toBeLessThanOrEqual(Math.min(lakeValue, base) * (1 + 1e-9));
+          expect(waterFishPerHour(t, front)).toBeLessThanOrEqual(lakeFish + 1e-9);
+        }
+      }
+  });
+});

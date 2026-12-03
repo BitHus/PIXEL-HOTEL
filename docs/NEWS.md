@@ -3,6 +3,8 @@
 # PROJECT NEWS (every session and every worker reads the top 30
 2026-12-03 [coder GP3-5 part 2] AXE TIERS (copper/iron/steel axe at the forge: 4 / 3 / 3 swings per tree, never faster than the old steel axe, same loot) + WIDE HOE (forge: plants a row of 3, one seed per cell, tills bare farm floor free; realm + farm; Sweep setting turns it off); gate in balanceFaucets; new family icons for copper/iron pickaxe + axe, wide hoe and a camera for the Photo tile. Hoe ghost not wired. NOTES GP3-5 PART 2.
 
+2026-12-03 [coder WG8 POND STOCKING] release caught fish into a realm pond: Menu tile Pond (shows once a bucket is forged; Release / Take back), stocked kinds bite more inside their rank (cap 1 kind per 6 squares, max 6, no legendary, rank must bite in that tier), ledger 'stock' lossless, fish shadows swim in the pond; wait stretches so value per hour never rises (balanceWorld test over every stocked set); optional RealmState.pondStock, NO SAVE bump.
+
 2026-12-03 [designer ONLINE TEST 2ACC] docs/PLAN-ONLINE-TEST-2ACC.md (ROADMAP I6): shortest safe path to a 2-account test on server.pocketbarrel.com: S0 tester gate + flags, S1 presence (ws, server paths), S2 suite visit (O5), S3 chat + filter/report/mute/rates, S4 server POUCH (server-minted test kinds, own ledger, local saves untouched), S5 real trade (pouch only, one transaction), S6 audit/reverse/kill switch; owner D1-D5. Docs only.
 
 2026-12-03 [cleanup worker P5] E2E CLEANUP: 116 throwaway e2e/_*.mjs scripts -> 52 kept in e2e/tools/ (named without the underscore, libs lib-r3d4/lib-r3d6, furn-ids.json; referenced by NOTES or used by a kept script), 64 deleted (git history). Old -> new list in docs/NOTES.md E2E CLEANUP 3 DEC. Not run in a browser here.

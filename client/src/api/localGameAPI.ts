@@ -50,7 +50,7 @@ import { visitorsApi } from './visitorsApi.ts';
 import { eventsApi } from './eventsApi.ts';
 import { realmApi } from './realmApi.ts';
 import { realmWaterApi } from './realmWaterApi.ts';
-import type { RealmFishResult, RealmWaterResult, WaterBodyView } from '@pixel-hotel/shared';
+import type { PondStockView, StockedPond, RealmFishResult, RealmStockResult, RealmWaterResult, WaterBodyView } from '@pixel-hotel/shared';
 import type { Face, RealmBody, RealmCell, RealmDropsView, RealmGrid, RealmResult, RealmTreeView, RealmView } from '@pixel-hotel/shared';
 
 export type { SaveResult, TavernTask } from './apiShared.ts';
@@ -658,6 +658,10 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async realmFill(cell: RealmCell): Promise<RealmWaterResult> { return realmWaterApi.realmFill(this, cell); }
   async realmBucket(face: Face): Promise<RealmWaterResult> { return realmWaterApi.realmBucket(this, face); }
   async getRealmBucket(): Promise<{ owned: boolean; water: number }> { return realmWaterApi.getRealmBucket(this); }
+  async getStockedPonds(): Promise<StockedPond[]> { return realmWaterApi.getStockedPonds(this); }
+  async getPondStock(): Promise<PondStockView | null> { return realmWaterApi.getPondStock(this); }
+  async realmStock(fish: string): Promise<RealmStockResult> { return realmWaterApi.realmStock(this, fish); }
+  async realmUnstock(fish: string, adrift?: boolean): Promise<RealmStockResult> { return realmWaterApi.realmUnstock(this, fish, adrift); }
   async getRealmWater(cell: RealmCell): Promise<WaterBodyView | null> { return realmWaterApi.getRealmWater(this, cell); }
   async realmFish(cell: RealmCell): Promise<RealmFishResult> { return realmWaterApi.realmFish(this, cell); }
   async realmDropsStep(dtMs: number): Promise<RealmDropsView> { return realmApi.realmDropsStep(this, dtMs); }

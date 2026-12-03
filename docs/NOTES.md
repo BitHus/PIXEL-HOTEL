@@ -14569,3 +14569,11 @@ client/src/three/models/chunky5.ts (CHUNKY5_MODELS + CHUNKY5_SURFACES, spread in
 
 ## TESTER 3 DEC B FIXES
 See docs/FIXLIST.md TESTER 3 DEC B. New: ROOF_BEHIND_DEPTH/SIDE in tavernFrontPlan.ts, INVENTORY_SPAN_MAX in drawer3d.ts, realm e2e resync(), realm toast width rule in realm3d.css.
+
+## WG8 POND STOCKING (coder 3 Dec; docs/PLAN-WORLD-GAMEPLAY.md 3.4; no SAVE bump)
+- Rules shared/src/realm/pondStock.ts (+ test): stockFish / unstockFish (ledger reason 'stock', -1 / +1 with notFound, so no Book entry, no xp, no gems), stockProblem (not_fish, too_small, wrong_water = the tier cannot bite that rank, already_stocked, pond_full, empty), stockCap = min(REALM_STOCK_KINDS_MAX 6, floor(surface / REALM_STOCK_PER_SURFACE 6)), pondStockView, adriftStock. Legendary fish and things never go in; one fish per kind (a release does not count heads).
+- State: optional RealmState.pondStock { "x,y,z" of the release cell (first surface cell in key order): fish[] }. A body's stock = the entries whose cell is in its cells (a bigger joined pond keeps it); an entry whose cell is no longer water is ADRIFT and shows in the Pond card as 'From a pond you drained' with Take back. Optional field like water/bucket, so NO SAVE bump and no migration.
+- Bite table: newBodySession already took `stocked`; both casts in client/src/api/realmWaterApi.ts now pass stockedIn(realm, body). regionWaitMult stretches the wait by exactly the value the front list adds, so value per hour never rises. Gate: balanceWorld.test.ts 'WG8 gates' (every tier x region x every stocked subset up to 6 kinds <= the lakeside and <= the tier with no front list).
+- GameAPI: getPondStock / realmStock(fish) / realmUnstock(fish, adrift?) / getStockedPonds (RealmGameAPI, LocalGameAPI via realmWaterApi). They act on the body in cast reach (castBodyNear), so the avatar must stand at the bank.
+- UI: Menu tile 'Pond' (realm/pondPanel3d.ts, panel 'pond', hidden until a bucket is forged; icon 'fish'), no HUD button. 3D cue realm/pondFish3d.ts: one dark oval per stocked kind (size by rank) swimming a seeded walk over the pond's columns, polled every 2.5 s; reduced motion = still. e2e/tools/pondstock.mjs drives it (412x915 and 360x780, 0 console errors).
+- NOT built (rest of WG8): garden view appeal (max +6), renown one-offs, the Angler guest, a jump animation, stock on the visit.

@@ -328,6 +328,8 @@ export type LedgerReason =
   | 'build'
   // Taps (step T1): mugs moved from the bag onto a tap and back (nothing is found or lost).
   | 'tap'
+  // WG8: a caught fish released into a realm pond and taken back out (nothing is found, lost or paid).
+  | 'stock'
   // 3e FOOD STASH: plates moved from the bag into a stash slot (the serving hatch) and back (nothing is found or lost).
   | 'stash'
   // Packs (step BG8): a pack opened for gems; a spare piece of clothing sold for gold.
