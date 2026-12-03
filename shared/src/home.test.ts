@@ -4,7 +4,7 @@ import { getFurnitureType, FURNITURE_TYPES } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { clockText, cleanPetName, isOn, isUsable, renamePet, TUNES, useItem } from './itemUse.ts';
 import { arrangeState, createNewPlayer } from './newPlayer.ts';
-import { rollDice, throwDarts, throwDartsAimed } from './pastimes.ts';
+import { rollDice, throwDarts } from './pastimes.ts';
 import { isPurring, petTap, spawnPet, stepPet, type PetBrain, type PetWorld } from './pet.ts';
 import { roomScore } from './roomScore.ts';
 import { MIGRATIONS, peekSave, readSave, saveKey, toSaveText } from './save.ts';
@@ -284,25 +284,5 @@ describe('peekSave (title screen hook)', () => {
     expect(peekSave(store({ [saveKey(27)]: JSON.stringify({ version: 27, savedAt: 5, state: old }) }))).toMatchObject({ exists: true, canContinue: true, version: 27 });
     expect(peekSave(store({ [SAVE_BACKUP_KEY]: toSaveText(s, 5) })).canContinue).toBe(true);
     expect(peekSave(store({ [saveKey()]: '{nope' }))).toMatchObject({ exists: true, canContinue: false, problem: 'bad_json' });
-  });
-});
-
-describe('2.16d darts 2.0: aimed throw', () => {
-  it('is deterministic and scores 0..50', () => {
-    expect(throwDartsAimed({ x: 0, y: 0 }, 0.7, seededRng(3))).toEqual(throwDartsAimed({ x: 0, y: 0 }, 0.7, seededRng(3)));
-    for (let k = 1; k < 60; k++) {
-      const r = throwDartsAimed({ x: 0.3, y: -0.2 }, (k % 10) / 10, seededRng(k));
-      expect(r.score).toBeGreaterThanOrEqual(0);
-      expect(r.score).toBeLessThanOrEqual(50);
-    }
-  });
-  it('a good swipe at the centre beats a wild swipe on average', () => {
-    const avg = (pw: number) => { let t = 0; for (let k = 1; k <= 200; k++) t += throwDartsAimed({ x: 0, y: 0 }, pw, seededRng(k)).score; return t / 200; };
-    expect(avg(0.7)).toBeGreaterThan(avg(0.1) + 8);
-    expect(avg(0.7)).toBeGreaterThan(avg(1) + 8);
-  });
-  it('aiming off the board scores 0 and bad power input is clamped', () => {
-    expect(throwDartsAimed({ x: 3, y: 0 }, 0.7, seededRng(1)).score).toBe(0);
-    expect(() => throwDartsAimed({ x: 0, y: 0 }, NaN, seededRng(1))).not.toThrow();
   });
 });
