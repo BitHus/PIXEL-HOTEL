@@ -42,7 +42,7 @@ import { dungeonApi } from './dungeonApi.ts';
 import { lakesideApi } from './lakesideApi.ts';
 import { packsApi } from './packsApi.ts';
 import { goldApi } from './goldApi.ts';
-import type { GoldExchangeView } from '@pixel-hotel/shared';
+import type { GoldExchangeView, UndoCell } from '@pixel-hotel/shared';
 import { progressApi } from './progressApi.ts';
 import { savesApi } from './savesApi.ts';
 import { tavernApi } from './tavernApi.ts';
@@ -295,6 +295,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async applyStyle(roomId: number, kind: StyleKind, id: string): Promise<Room | null> { return roomsApi.applyStyle(this, roomId, kind, id); }
   async paintFloor(roomId: number, from: { c: number; r: number }, to: { c: number; r: number }, id: string): Promise<Room | null> { return roomsApi.paintFloor(this, roomId, from, to, id); }
   async placeBlock(c: number, r: number, blockId: string, facing?: number): Promise<BlockResult> { return blocksFarmApi.placeBlock(this, c, r, blockId, facing); }
+  async undoBlockLine(cells: readonly UndoCell[], blockId: string): Promise<{ room: Room; returned: number } | null> { return blocksFarmApi.undoBlockLine(this, cells, blockId); }
   async rotateBlock(c: number, r: number): Promise<BlockResult> { return blocksFarmApi.rotateBlock(this, c, r); }
   async hitBlock(c: number, r: number, sweep?: boolean): Promise<BlockResult> { return blocksFarmApi.hitBlock(this, c, r, sweep); }
   async buyBlocks(blockId: string, qty: number): Promise<GainList | null> { return blocksFarmApi.buyBlocks(this, blockId, qty); }
@@ -650,6 +651,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async leaveRealm(): Promise<boolean> { return realmApi.leaveRealm(this); }
   async realmStand(body: RealmBody): Promise<RealmBody> { return realmApi.realmStand(this, body); }
   async realmWalk(to: RealmCell): Promise<{ path: RealmCell[]; reached: boolean } | null> { return realmApi.realmWalk(this, to); }
+  async realmUndoLine(cells: readonly UndoCell[], blockId: string) { return realmApi.realmUndoLine(this, cells, blockId); }
   async realmPlace(face: Face, blockId: string, facing?: number): Promise<RealmResult> { return realmApi.realmPlace(this, face, blockId, facing); }
   async realmHit(cell: RealmCell, quick?: boolean, sweep?: boolean): Promise<RealmResult> { return realmApi.realmHit(this, cell, quick, sweep); }
   async realmPlant(host: RealmCell, seed: SeedId, sweep = true): Promise<RealmResult> { return realmApi.realmPlant(this, host, seed, sweep); }

@@ -17,6 +17,10 @@ export const BLOCK_STACK_RISE_PX = 14;
 export const NAV_STEP_MAX = 1;
 /** ST3: the drawn lift of an avatar eases to the level it stands on with this time constant (ms; rendering only). */
 export const LEVEL_LIFT_TAU_MS = 70;
+/** W-B7 DC16 UNDO LINE: the last hold-line (or single place) of blocks can be taken back until this long after its LAST block (ms). */
+export const BLOCK_UNDO_MS = 6000;
+/** W-B7: the most cells one undo line remembers (the same as the hold-line ghost cap). */
+export const BLOCK_UNDO_MAX_CELLS = 40;
 /** One punch per tap, at most every this many ms. */
 export const BLOCK_HIT_COOLDOWN_MS = 250;
 /** A half-broken block heals (its hits reset) when it was not hit for this long. */

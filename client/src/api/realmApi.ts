@@ -4,6 +4,9 @@
 
 import {
   REALM_MAX_DROP,
+  undoRealmLine,
+  type UndoCell,
+  type RealmChunkList,
   REALM_MOVE_SPEED,
   REALM_STAND_SLACK,
   TREE_HITS,
@@ -166,6 +169,14 @@ export const realmApi = {
 
   ground(h: LocalGameAPI): boolean {
     return h.roomDrops ?? ROOM_DROPS_ENABLED;
+  },
+
+  async realmUndoLine(h: LocalGameAPI, cells: readonly UndoCell[], blockId: string): Promise<{ returned: number; changed: RealmChunkList } | null> {
+    if (!h.inRealm) return null;
+    const res = undoRealmLine(h.state, realmApi.grid(h), cells, blockId, h.now());
+    if (res.returned === 0) return null;
+    realmApi.commitRealm(h, res.state);
+    return { returned: res.returned, changed: res.changed };
   },
 
   async realmPlace(h: LocalGameAPI, face: Face, blockId: string, facing?: number): Promise<RealmResult> {

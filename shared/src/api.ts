@@ -36,6 +36,7 @@ import type { ShopGearId } from './gear.ts';
 import type { GainList } from './gains.ts';
 import type { PackFind } from './packs.ts';
 import type { BlockProblem } from './blocks.ts';
+import type { UndoCell } from './blockUndo.ts';
 import type { Guest, Mess } from './tavern.ts';
 import type { Brew } from './brewing.ts';
 import type { Cook } from './cooking.ts';
@@ -416,6 +417,11 @@ export interface GameAPI extends RealmGameAPI {
    * stair instead (rotateBlock; nothing is used).
    */
   placeBlock(c: number, r: number, blockId: string, facing?: number): Promise<BlockResult>;
+  /**
+   * W-B7 DC16 UNDO LINE: takes the last placed line of ROOM blocks back (cells as the client noted them, `blockId` the block). Every cell
+   * still holding that block on top (no plant on it) goes back to the bag in one 'block_return' entry; others stay. Null = nothing was undone.
+   */
+  undoBlockLine(cells: readonly UndoCell[], blockId: string): Promise<{ room: Room; returned: number } | null>;
   /** STYLE 7: turns the stair on top of a cell one step clockwise (free). 'placed' with the room, or refused ('no_block', 'reach' = walk). */
   rotateBlock(c: number, r: number): Promise<BlockResult>;
   /**
