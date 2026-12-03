@@ -8,11 +8,12 @@
 import * as THREE from 'three';
 import {
   bobberState, CHOP_REACH_PX, FISH_TICK_MS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS,
-  nearestPondCast, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type Rank, type RealmCell, type RealmGrid, type Room,
+  baitOffers, FAMILY_LABEL, nearestPondCast, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type BaitOffer, type FishInput, type FishUpdate, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type Rank, type RealmCell, type RealmGrid, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { HoldControl } from '../../input/holdControl.ts';
 import { createFishBar, type ReelView } from '../../ui/fishBar.ts';
+import { el } from '../../ui/dom.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { Screen } from '../core/input.ts';
@@ -226,6 +227,7 @@ export function setupLake3d(h: Lake3dHooks) {
     if (session) queue.push({ t });
   }
   function endFishing(): void {
+    void refreshBait();
     session = null;
     target = null;
     casting = false;
@@ -261,13 +263,37 @@ export function setupLake3d(h: Lake3dHooks) {
     me.follow(plan.path, () => {
       if (my !== gen) return;
       me.c.face(yawTo(plan.spot, plan.bobber));
-      startSession(my);
+      startSession(my, true);
     }, false);
   };
+
+  // ---------- Bait row (GP3-9): shown only while the bag holds a valid bait dish and no line is out ----------
+  let pick: BaitOffer | null = null;
+  const baitRow = el('div', 'lake-bait');
+  baitRow.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom,0px));display:none;gap:6px;flex-wrap:wrap;justify-content:center;max-width:92vw;z-index:20;pointer-events:auto;font-family:var(--font)';
+  h.ui.appendChild(baitRow);
+  async function refreshBait(): Promise<void> {
+    if (!active) { baitRow.style.display = 'none'; return; }
+    const offers = baitOffers((await api.getInventory()).materials);
+    if (pick && !offers.some((o) => o.family === pick!.family && o.dish === pick!.dish)) pick = null;
+    baitRow.replaceChildren();
+    if (offers.length === 0 || session || casting) { baitRow.style.display = 'none'; return; }
+    const chip = (label: string, on: boolean, o: BaitOffer | null): void => {
+      const b = el('button', 'btn', label);
+      b.type = 'button';
+      b.style.cssText = `min-height:44px;min-width:44px;font-family:var(--font);${on ? 'outline:2px solid #f4c04a' : ''}`;
+      b.addEventListener('click', () => { pick = o; void refreshBait(); });
+      baitRow.appendChild(b);
+    };
+    chip('No bait', pick === null, null);
+    for (const o of offers) chip(`${FAMILY_LABEL[o.family]}: ${o.name} (you have ${o.count})`, pick?.family === o.family && pick.dish === o.dish, o);
+    baitRow.style.display = 'flex';
+  }
 
   /** The line goes out toward `spot` (world, on the water): the rod in the hand, the bar waits. Returns the cast's generation. */
   function beginCast(spot: THREE.Vector3): number {
     const my = ++gen;
+    baitRow.style.display = 'none';
     target = spot;
     casting = true;
     bar.show(true);
@@ -278,8 +304,10 @@ export function setupLake3d(h: Lake3dHooks) {
   }
 
   /** At the cast spot: the API starts the session (the lake rules; W6: the pond type when standing on a pond bank). */
-  function startSession(my: number): void {
-    void api.fishStart().then((s) => {
+  function startSession(my: number, lakeBait = false): void {
+    // GP3-9: bait only on the lake cast (realm water and the pond take none yet, see NEWS GP3-9 CLIENT).
+    const use = lakeBait ? pick : null;
+    void api.fishStart(use ? { dish: use.dish, family: use.family } : undefined).then((s) => {
       if (my !== gen) return;
       casting = false;
       if (!s) return endFishing();
@@ -531,12 +559,14 @@ export function setupLake3d(h: Lake3dHooks) {
       h.scene.add(group);
       for (const t of trees) t.look = null;
       setLake(await api.getLakeside());
+      void refreshBait();
     },
     leave() {
       if (!active) return;
       stopFishing();
       hold.stop();
       active = false;
+      baitRow.style.display = 'none';
       show.update(1e9, 0);
       h.scene.remove(group);
     },

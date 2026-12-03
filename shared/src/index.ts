@@ -61,6 +61,7 @@ export {
 } from './guideV2.ts';
 export * from './guideStock.ts';
 export { BAIT_RANK_FLOOR, baitDishes, baitMinValue, baitOk, baitPool } from './fishBait.ts';
+export { baitOffers, FAMILY_LABEL, stillOffered, type BaitOffer } from './fishBaitOffer.ts';
 export * from './hats.ts';
 export * from './text.ts';
 export * from './hints.ts';
