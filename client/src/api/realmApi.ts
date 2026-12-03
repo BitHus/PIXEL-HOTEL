@@ -11,6 +11,7 @@ import {
   changedChunks,
   chopRealmTree,
   decodeRealm,
+  discoverLandmarks,
   findRealmPath,
   findSpawn,
   fits,
@@ -272,6 +273,10 @@ export const realmApi = {
     if (r.picked.length > 0 || r.banked.length > 0 || r.full.length > 0) h.commit(r.state);
     else h.state = r.state;
     const gains = r.picked.length > 0 || r.banked.length > 0 ? gainsSince(before, h.state) : [];
-    return { drops: [...h.state.realm.drops], picked: r.picked, gains, bagFull: r.full.length > 0, banked: r.banked };
+    // WG12: a landmark the avatar stands at is found once (xp + its decor piece); the drops tick is the realm's steady poll.
+    const lm = h.inRealm ? discoverLandmarks(h.state, realmApi.grid(h), realmApi.body(h), now) : null;
+    if (lm && lm.found.length > 0) realmApi.commitRealm(h, lm.state);
+    const landmarks = lm?.found.map((d) => ({ id: d.id, name: d.name, line: d.line, gift: d.gift })) ?? [];
+    return { drops: [...h.state.realm.drops], picked: r.picked, gains, bagFull: r.full.length > 0, banked: r.banked, ...(landmarks.length > 0 ? { landmarks } : {}) };
   },
 };

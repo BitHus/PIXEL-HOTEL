@@ -14,5 +14,6 @@
   "mineExit": 5,
   "floorExit": 5,
   "bookEntry": 2,
-  "claim": 10
+  "claim": 10,
+  "landmark": 5
 }

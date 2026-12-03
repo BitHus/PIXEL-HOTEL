@@ -77,6 +77,8 @@ export interface RealmDropsView {
   bagFull: boolean;
   /** Life ended (realm or any room): back in the bag. */
   banked: RoomDrop[];
+  /** WG12: landmarks found on this step (once each; landmarks.ts discoverLandmarks). Missing = none. */
+  landmarks?: { id: string; name: string; line: string; gift: string | null }[];
 }
 
 export interface RealmGameAPI {

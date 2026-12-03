@@ -102,7 +102,8 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
       if (g.itemId.endsWith('_seed')) guideEvent('seed_gained');
       if (g.itemId === 'stone_seed') guideEvent('stone_seed_gained');
     }
-    if (v.picked.length > 0 || v.banked.length > 0) h.bagChanged();
+    if (v.picked.length > 0 || v.banked.length > 0 || v.landmarks?.some((l) => l.gift)) h.bagChanged();
+    for (const l of v.landmarks ?? []) h.toast(`Found: ${l.name}. ${l.line}`); // WG12: a landmark, once each
     if (v.bagFull && performance.now() - lastFull > BAG_FULL_GAP_MS) {
       lastFull = performance.now();
       h.toast('Bag full: make room, then walk over it again.');
