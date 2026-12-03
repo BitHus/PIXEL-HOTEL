@@ -381,3 +381,17 @@ describe('RUN 3D-5 #18: a returning player on a device without the guide key', (
     expect(guideV2ForPlayer(GUIDE_V2_OFF, 9)).toBe(GUIDE_V2_OFF);
   });
 });
+
+describe('I2d guide card hold-open', () => {
+  it('holds the card open in the free phase until the first pour, never in the forced phase', async () => {
+    const g = await import('./guideV2.ts');
+    const fresh = g.GUIDE_V2_NEW;
+    expect(g.guideV2HoldOpen(fresh)).toBe(g.guideV2Phase(fresh) === 'free');
+    const free = g.skipForced(fresh);
+    expect(g.guideV2Phase(free)).toBe('free');
+    expect(g.guideV2HoldOpen(free)).toBe(true);
+    const poured = { ...free, done: [...free.done, 'pour'] };
+    expect(g.guideV2HoldOpen(poured)).toBe(false);
+  });
+});
+

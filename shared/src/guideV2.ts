@@ -218,6 +218,14 @@ export function guideV2Phase(s: GuideV2State): GuideV2Phase {
   return forcedCurrent(s) ? 'forced' : 'free';
 }
 
+/** I2d (owner 3 Dec): in the free phase the guide CARD stays open (never folds to the round button) until the first pour is done. */
+export function guideV2HoldOpen(s: GuideV2State): boolean {
+  return guideV2Phase(s) === 'free' && !isResolved(s, GUIDE_V2_HOLD_OPEN_UNTIL);
+}
+
+/** The step that ends the hold-open of the guide card. */
+export const GUIDE_V2_HOLD_OPEN_UNTIL = 'pour';
+
 /** Can this step be done right now? Not resolved, every `needs` resolved, and in the forced phase only the forced step in turn. */
 export function canDoNow(s: GuideV2State, id: string): boolean {
   if (!s.active) return false;
