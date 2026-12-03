@@ -23,6 +23,7 @@ import {
   isShown,
   replayGuideV2,
   loadGuideV2,
+  nextAfterDone,
   nextSteps,
   parseGuideV2,
   serializeGuideV2,
@@ -57,12 +58,14 @@ describe('guide v2 data', () => {
     expect(SHOWN).toEqual(['walk', 'plant_dirt', 'stone_seed', 'splice_first', 'pour', 'brew', 'cook', 'prices', 'fishing', 'spend_gems', 'decorate', 'cellar', 'mine_shaft', 'crypt']);
     expect(GUIDE_V2_STEPS.find((s) => s.id === 'build_tavern')).toMatchObject({ available: false, event: 'tavern_built' });
   });
-  it('the realm seed steps (plant, stone seed, splice) are live and wait for the first pour; punch, pickup, first seed stay hidden', () => {
+  it('the realm seed steps (plant, stone seed, splice) are live and wait for the first pour and the first dish; punch, pickup, first seed stay hidden', () => {
     for (const id of ['plant_dirt', 'stone_seed', 'splice_first']) expect(GUIDE_V2_STEPS.find((s) => s.id === id)?.available).not.toBe(false);
-    for (const id of ['plant_dirt', 'stone_seed']) expect(GUIDE_V2_STEPS.find((s) => s.id === id)?.needs).toContain('pour');
+    for (const id of ['plant_dirt', 'stone_seed']) expect(GUIDE_V2_STEPS.find((s) => s.id === id)?.needs).toEqual(expect.arrayContaining(['pour', 'cook']));
     let s = tick(GUIDE_V2_NEW, 'walk');
     expect(tick(s, 'plant_planted')).toBe(s); // not before the pour
     s = tick(s, 'guest_served');
+    expect(tick(s, 'plant_planted')).toBe(s); // I2: nor before the first dish (the tavern loop comes first)
+    s = tick(s, 'dish_stocked');
     for (const e of ['plant_planted', 'stone_seed_gained', 'splice_done']) s = tick(s, e);
     expect(s.done).toEqual(expect.arrayContaining(['plant_dirt', 'stone_seed', 'splice_first']));
   });
@@ -244,8 +247,33 @@ describe('gifts', () => {
     const paid = tickGuideV2(again, 'guest_served');
     expect(paid).toMatchObject({ ticked: ['pour'], gems: 0 });
     again = paid.state;
-    expect(tickGuideV2(again, 'brew_collected').gems).toBe(5); // not done before: still pays
+    expect(tickGuideV2(again, 'brew_started').gems).toBe(5); // not done before: still pays
     expect(parseGuideV2(serializeGuideV2(replayGuideV2(replayGuideV2(s))), null).paid).toEqual(['walk', 'pour']);
+  });
+});
+
+describe('I2 first 10 minutes: the order after the first guest and the "Next" line', () => {
+  it('after the first pour the guide leads through the tavern (brew, then cook) before the land', () => {
+    let s = tick(GUIDE_V2_NEW, 'walk');
+    expect(currentStep(s)?.id).toBe('pour');
+    s = tick(s, 'guest_served');
+    expect(currentStep(s)?.id).toBe('brew');
+    s = tick(s, 'brew_started'); // the brew step ticks when the brew STARTS (8 minutes of waiting are not a step)
+    expect(currentStep(s)?.id).toBe('cook');
+    s = tick(s, 'dish_stocked');
+    expect(currentStep(s)?.id).toBe('plant_dirt');
+  });
+  it('nextAfterDone names the next step only when a step was newly done', () => {
+    const walked = tick(GUIDE_V2_NEW, 'walk');
+    expect(nextAfterDone(GUIDE_V2_NEW, walked)?.id).toBe('pour');
+    expect(nextAfterDone(walked, walked)).toBeNull();
+    expect(nextAfterDone(GUIDE_V2_NEW, skipForced(GUIDE_V2_NEW))).toBeNull(); // a skip is not a done step
+    const poured = tick(walked, 'guest_served');
+    expect(nextAfterDone(walked, poured)?.id).toBe('brew');
+    expect(nextAfterDone(walked, { ...poured, active: false })).toBeNull();
+  });
+  it('every shown step line stays short enough for one toast with its gift', () => {
+    for (const st of GUIDE_V2_STEPS.filter(isShown)) expect(`Guide: +10 coins. Next: ${st.text}.`.length, st.id).toBeLessThanOrEqual(80);
   });
 });
 

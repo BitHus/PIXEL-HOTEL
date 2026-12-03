@@ -424,6 +424,8 @@ export interface GameAPI extends RealmGameAPI {
   currentHint(): Promise<string | null>;
   /** Tutorial stove step: gives 2 turnips when nothing can be cooked (ledger 'start'). True = given. */
   ensureTutorialCookSupplies(): Promise<boolean>;
+  /** I2: the guide's brew step: tops the bag up to one root ale brew when nothing can be brewed, once per save (ledger 'start'). True = given. */
+  ensureTutorialBrewSupplies(): Promise<boolean>;
   /** GUIDE V2: pays a tutorial gem gift and/or starter seeds (ledger 'guide'); the gains to show, or null when nothing was given. */
   grantGuide(gems: number, materials?: Record<string, number>): Promise<GainList | null>;
   /**

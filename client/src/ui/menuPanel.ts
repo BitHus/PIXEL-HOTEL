@@ -79,7 +79,7 @@ export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPane
     const item = g.order!.item;
     const taken = queued.includes(g.id);
     const info = el('div', 'catalog-info');
-    info.append(rankName('div', 'catalog-name', getMaterialType(item).name, item), el('div', 'catalog-sub', g.warned ? 'Waiting a long time!' : 'Waiting at a table.'));
+    info.append(rankName('div', 'catalog-name', getMaterialType(item).name, item), el('div', 'catalog-sub', g.warned ? 'Waiting a long time!' : 'Waiting to be served.'));
     const b = textButton(taken ? 'On the way' : 'Serve', () => hooks.serve(g.id));
     b.disabled = taken;
     tipItem(row, item);
@@ -132,6 +132,8 @@ export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPane
 
   const draw = (): void => {
     mark(tab);
+    // I2 FIRST 10 MINUTES: the Serve tab shows the orders first; the tavern folds (renown, regulars, fun, cravings) live on the Menu tab (menuPanel.css).
+    shell.el.classList.toggle('menu-tab-serve', tab === 'serve');
     if (tab === 'serve') {
       const open = orders.filter((g) => g.phase === 'order' && g.order);
       list.replaceChildren(

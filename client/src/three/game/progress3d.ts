@@ -13,7 +13,7 @@ import './progress3d.css';
 import * as THREE from 'three';
 import {
   CATCH_TYPES, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2ForPlayer, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced,
-  starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, guestsTrayCanServe, guidePointerKind,
+  starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, guideV2NextAfterDone, openBonus, brewCards, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, guestsTrayCanServe, guidePointerKind,
   guideAutoEvents, guideStock, guideWaiting, newEntries, pointsFree, xpForNextLevel,
   type FirstTenStep, type FurnitureItem, type GameAPI, type GuideStock, type Player, type Room, type RoomKind, type TavernView,
 } from '@pixel-hotel/shared';
@@ -423,15 +423,24 @@ export function setupProgress3d(h: Progress3dHooks) {
     v2Save();
     v2Card.update(v2, v2Picked);
     const seeds = starterSeedsFor(before, next);
+    // I2: the folded guide shows only its round button, so a finished step names the next one in the same toast as its gift.
+    const nextLine = v2NextLine(before, next);
     if (gems > 0 || seeds) {
       void api.grantGuide(gems, seeds ?? undefined).then(async (gains) => {
         if (gains) popups.show(gains);
-        if (gems > 0) toast(`Guide: +${gems} ${moneyWords()}.`);
+        if (gems > 0) toast(`Guide: +${gems} ${moneyWords()}.${nextLine ? ` ${nextLine}` : ''}`);
         if (seeds) toast('Starter seeds: dirt and stone. Plant them!');
         await h.refresh();
       });
-    }
+    } else if (nextLine) toast(nextLine);
     if (before.active && guideV2Finished(next)) toast('Guide complete: you know the whole path!');
+  }
+  /** "Next: <step line>" after a step was done (the bonus line while the thirsty traveller waits), or null. */
+  function v2NextLine(before: GuideV2State, next: GuideV2State): string | null {
+    const step = guideV2NextAfterDone(before, next);
+    if (!step) return null;
+    const bonus = openBonus(next);
+    return `Next: ${bonus && bonus.stepId === step.id ? bonus.bonus.text : step.text}.`;
   }
   /** A game event by its name in guideV2.json: ticks the step, then the bonus event inside the current step (the thirsty traveller). */
   function v2Event(name: string, cell?: { c: number; r: number }): void {
@@ -462,6 +471,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   // Light poll of what the API shows (as the old guide does): the events no game hook sends.
   const v2Last = { brews: -1, walls: -1, fish: -1, gems: -1, kind: '' as string, run: null as string | null };
   let v2CookAsked = false;
+  let v2BrewAsked = false;
   async function pollV2(): Promise<void> {
     if (!v2On()) return;
     if (h.walking()) v2Event('walk');
@@ -477,6 +487,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     v2Last.run = run;
     const [p, inv, t] = await Promise.all([api.getPlayer(), api.getInventory(), api.getTavern()]);
     if (v2Last.brews >= 0 && t.brews.length < v2Last.brews) v2Event('brew_collected');
+    if (v2Last.brews >= 0 && t.brews.length > v2Last.brews) v2Event('brew_started');
     v2Last.brews = t.brews.length;
     const walls = h.roomItems().filter((i) => getFurnitureType(i.typeId).wall).length;
     if (v2Last.walls >= 0 && walls > v2Last.walls) v2Event('wall_piece_hung');
@@ -492,6 +503,11 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (!v2CookAsked && (v2Picked ?? guideV2Current(v2)?.id) === 'cook') {
       v2CookAsked = true;
       void api.ensureTutorialCookSupplies().then(() => h.refresh());
+    }
+    // I2: the same for the brew step (a player who cooked the starter turnips first could not brew at all); once per save in the rule.
+    if (!v2BrewAsked && (v2Picked ?? guideV2Current(v2)?.id) === 'brew' && t.brews.length === 0 && !brewCards(inv.materials).some((c) => c.can)) {
+      v2BrewAsked = true;
+      void api.ensureTutorialBrewSupplies().then((given) => (given ? h.refresh() : undefined));
     }
   }
 

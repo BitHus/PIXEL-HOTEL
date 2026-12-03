@@ -353,6 +353,17 @@ export function guideV2Hint(id: string): string {
   return guideV2Step(id)?.hint ?? '';
 }
 
+/**
+ * I2 FIRST 10 MINUTES: after the forced steps the guide folds to its round button, so a finished step said nothing about what comes next.
+ * The step to name in a short "Next: ..." line when `after` has a step done (by the player, not skipped) that `before` had not; null when
+ * nothing new was done, the guide ended or nothing can be done now.
+ */
+export function nextAfterDone(before: GuideV2State, after: GuideV2State): GuideV2Step | null {
+  if (!after.active) return null;
+  if (!after.done.some((id) => !before.done.includes(id))) return null;
+  return currentStep(after);
+}
+
 function finish(s: GuideV2State, ticked: string[] = [], gems = 0): GuideV2TickResult {
   const state = guideV2Finished(s) ? { ...s, active: false } : s;
   return { state, ticked, gems };

@@ -6,10 +6,10 @@ body.in-realm3d .orders-strip,
 body.in-realm3d .pour-hint,
 body.in-realm3d .first-ten,
 body.in-realm3d .guide-pointer,
-body.in-realm3d .em3d-btn,
-body.in-realm3d .g2.ui-panel {
+body.in-realm3d .em3d-btn {
   display: none !important;
 }
+/* I2 FIRST 10 MINUTES: the guide card (.g2) stays on the land: its seed and splice steps are done HERE. */
 
 #ui .rl3d {
   position: absolute;
