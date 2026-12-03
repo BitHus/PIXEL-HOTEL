@@ -1,0 +1,158 @@
+// A1 INSTALLABLE APP (PWA): the pure rules shared by the service worker (pwa/sw.ts), the page (pwa/pwaClient.ts) and the build
+// (vite.config.ts). No DOM, no network, no clock: every fact is passed in. NOTES "PWA".
+// Saves are NOT part of this: they stay in localStorage (and the cloud); the worker only ever caches GET files of its own folder.
+
+/** Every cache of the game starts with this (other sites on the same origin, e.g. another GitHub Pages repo, never match). */
+export const CACHE_PREFIX = 'pocketbarrel';
+/** The page tells the waiting worker to take over with this message type (only after the player tapped Reload). */
+export const SKIP_WAITING_MESSAGE = 'pb-skip-waiting';
+/** Network-first HTML falls back to the cached copy when the network has not answered in this time (only when a copy exists). */
+export const HTML_TIMEOUT_MS = 4000;
+
+/** The folder of a worker scope URL, always with a leading and a trailing slash ('/', '/PIXEL-HOTEL/', '/preview/x/'). */
+export function scopePath(scope: string): string {
+  const p = new URL(scope).pathname;
+  return p.endsWith('/') ? p : `${p}/`;
+}
+
+/** The start of every cache name of ONE install folder (the live game and a preview build on the same origin never share or delete each other's caches). */
+export function cachePrefix(scope: string): string {
+  return `${CACHE_PREFIX}|${scopePath(scope)}|`;
+}
+
+/** The cache of one build: a new build id = a new cache, so two versions never mix. */
+export function cacheName(scope: string, buildId: string): string {
+  return `${cachePrefix(scope)}${buildId}`;
+}
+
+/** The caches to delete when a worker activates: this folder's caches of every other build. Other folders and other sites stay. */
+export function staleCaches(names: readonly string[], scope: string, buildId: string): string[] {
+  const prefix = cachePrefix(scope);
+  const keep = cacheName(scope, buildId);
+  return names.filter((n) => n.startsWith(prefix) && n !== keep);
+}
+
+/** A build id from the names of the built files and the start page (Vite file names carry a content hash): the same build gives the same id. FNV-1a, 2 x 32 bit, hex. */
+export function buildIdOf(parts: readonly string[]): string {
+  let a = 0x811c9dc5;
+  let b = 0x01000193;
+  for (const part of parts) {
+    for (let i = 0; i <= part.length; i++) {
+      const c = i < part.length ? part.charCodeAt(i) : 0x1f; // a separator after every part
+      a = Math.imul(a ^ c, 0x01000193) >>> 0;
+      b = Math.imul(b ^ ((c << 8) | (c >>> 8)), 0x85ebca6b) >>> 0;
+      b = (b ^ (b >>> 13)) >>> 0;
+    }
+  }
+  return a.toString(16).padStart(8, '0') + b.toString(16).padStart(8, '0');
+}
+
+/** A Vite build file: assets/<name>-<hash>.<ext>. Its content never changes under that name, so it is safe to keep for ever. */
+const HASHED = /^assets\/[^/]+-[A-Za-z0-9_-]{8,}\.[A-Za-z0-9]+$/;
+
+/**
+ * What the worker does with one request:
+ * - 'network': hands off, the browser fetches as if there were no worker, nothing is stored (everything that is not a GET of our own folder: the
+ *   server, /api, websockets, other origins, the worker file and the manifest, preview builds under the live game, media range requests).
+ * - 'html': network first, the cached page only when offline (a deploy shows on the next load).
+ * - 'asset': cache first (hashed build files).
+ * - 'fresh': network first with the cached copy as the offline fallback (unhashed files of the folder, e.g. the app icons).
+ */
+export type FetchPlan = 'network' | 'html' | 'asset' | 'fresh';
+
+export interface FetchFacts {
+  method: string;
+  url: string;
+  /** The worker's scope URL (registration.scope). */
+  scope: string;
+  /** request.mode === 'navigate'. */
+  navigate?: boolean;
+  /** The request has a Range header (audio / video seek): never answered from the cache. */
+  range?: boolean;
+}
+
+export function fetchPlan(f: FetchFacts): FetchPlan {
+  if (f.method !== 'GET' || f.range) return 'network';
+  let url: URL;
+  let scope: URL;
+  try {
+    url = new URL(f.url);
+    scope = new URL(f.scope);
+  } catch {
+    return 'network';
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return 'network'; // ws:, wss:, data:, blob:, chrome-extension:
+  if (url.origin !== scope.origin) return 'network'; // server.pocketbarrel.com and every other host
+  const base = scopePath(f.scope);
+  if (!url.pathname.startsWith(base)) return 'network';
+  const rel = url.pathname.slice(base.length);
+  const first = rel.split('/')[0]!.toLowerCase();
+  // Server calls never touch a cache, wherever the API is mounted (same origin behind a proxy too).
+  if (first === 'api' || url.pathname.toLowerCase().startsWith('/api/') || url.pathname.toLowerCase() === '/api') return 'network';
+  if (first === 'preview') return 'network'; // a branch preview under the live game has its own worker and its own caches
+  if (rel === 'sw.js' || rel === 'manifest.webmanifest') return 'network'; // always from the server (deploy: Cache-Control no-cache)
+  if (f.navigate || rel === '' || rel.endsWith('/') || rel.endsWith('.html')) return 'html';
+  if (HASHED.test(rel)) return 'asset';
+  return 'fresh';
+}
+
+/** The cache key of a page: no query, no hash, and 'index.html' = its folder (so ?square=0 or /index.html find the cached start page). */
+export function htmlCacheKey(url: string): string {
+  const u = new URL(url);
+  u.search = '';
+  u.hash = '';
+  if (u.pathname.endsWith('/index.html')) u.pathname = u.pathname.slice(0, -'index.html'.length);
+  return u.href;
+}
+
+/** Only a complete, own-origin 200 answer goes into a cache (no errors, no redirects, no partial or opaque answers). */
+export function storable(res: { status: number; type: string }): boolean {
+  return res.status === 200 && res.type === 'basic';
+}
+
+/**
+ * The worker is registered only in a production build, on a secure page (https, or localhost for `vite preview`), in a browser that has
+ * workers. Not in a browser driven by a test tool (navigator.webdriver: Playwright smoke, visual and shot runs stay as they were, without
+ * a background download of the whole game per test), unless the address says ?sw=1.
+ */
+export function canRegister(f: { prod: boolean; protocol: string; hostname: string; hasServiceWorker: boolean; automated?: boolean; search?: string }): boolean {
+  if (!f.prod || !f.hasServiceWorker) return false;
+  if (f.automated && new URLSearchParams(f.search ?? '').get('sw') !== '1') return false;
+  if (f.protocol === 'https:') return true;
+  return f.protocol === 'http:' && (f.hostname === 'localhost' || f.hostname === '127.0.0.1' || f.hostname === '[::1]');
+}
+
+export interface DeviceFacts {
+  userAgent: string;
+  /** navigator.maxTouchPoints (an iPad says 'Macintosh' and has touch points). */
+  maxTouchPoints?: number;
+  /** matchMedia('(display-mode: standalone)').matches (also true for fullscreen / minimal-ui installs if the caller checks them). */
+  displayStandalone?: boolean;
+  /** iOS: navigator.standalone. */
+  navigatorStandalone?: boolean;
+}
+
+/** An iPhone, iPod or iPad (an iPad with the desktop user agent too). */
+export function isIos(d: DeviceFacts): boolean {
+  if (/iPhone|iPad|iPod/.test(d.userAgent)) return true;
+  return /Macintosh/.test(d.userAgent) && (d.maxTouchPoints ?? 0) > 1;
+}
+
+/** Safari itself on iOS: other iOS browsers and in-app web views name themselves (CriOS, FxiOS, EdgiOS, OPiOS, GSA, FBAN ...). */
+export function isIosSafari(d: DeviceFacts): boolean {
+  if (!isIos(d)) return false;
+  if (!/Safari\//.test(d.userAgent)) return false; // in-app web views have no Safari token
+  return !/CriOS|FxiOS|EdgiOS|OPiOS|OPT\/|GSA\/|DuckDuckGo|YaBrowser|FBAN|FBAV|Instagram|Line\//.test(d.userAgent);
+}
+
+/** The game already runs as an installed app (home screen icon), so no install row. */
+export function isStandalone(d: DeviceFacts): boolean {
+  return d.displayStandalone === true || d.navigatorStandalone === true;
+}
+
+/** Which install help Settings shows: the browser's own prompt (when it offered one), the iOS Safari hint, or nothing. */
+export function installOffer(d: DeviceFacts, promptReady: boolean): 'prompt' | 'ios-hint' | 'none' {
+  if (isStandalone(d)) return 'none';
+  if (promptReady) return 'prompt';
+  return isIosSafari(d) ? 'ios-hint' : 'none';
+}

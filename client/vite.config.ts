@@ -1,6 +1,7 @@
-import { defineConfig, type Plugin } from 'vite';
+import { build, defineConfig, type Plugin } from 'vite';
 import { resolve } from 'node:path';
-import { existsSync, renameSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync } from 'node:fs';
+import { buildIdOf } from './src/pwa/pwaRules.ts';
 
 // Owner 29 Nov: the 3D game replaces the 2D one. The build serves three.html as the start page
 // (index.html) and the frozen 2D game under an unlisted name, for the team only.
@@ -22,11 +23,65 @@ function threeIsHome(): Plugin {
   };
 }
 
+// A1 INSTALLABLE APP (PWA, NOTES "PWA"): after the pages are written, builds src/pwa/sw.ts to dist/sw.js (one classic script) with
+// the build id and the precache list filled in. The list = the start page + everything the 3D page can load (its chunks, also the
+// lazy ones, their styles, fonts and pictures), so an installed game runs offline and a running game never misses a file of its own
+// version after a deploy. The id is a hash of those hashed names + the start page: the same build gives a byte-identical sw.js.
+// The 2D team page and voxel.html are not precached. The manifest and icons are plain files in public/.
+function pwaWorker(): Plugin {
+  let files: string[] = [];
+  return {
+    name: 'pwa-worker',
+    apply: 'build',
+    enforce: 'post',
+    writeBundle(_options, bundle) {
+      const entry = Object.values(bundle).find((c) => c.type === 'chunk' && c.isEntry && (c.facadeModuleId ?? '').replace(/\\/g, '/').endsWith('/three.html'));
+      if (!entry) return;
+      const seen = new Set<string>();
+      const walk = (name: string): void => {
+        if (seen.has(name)) return;
+        seen.add(name);
+        const c = bundle[name];
+        if (!c || c.type !== 'chunk') return;
+        for (const n of [...c.imports, ...c.dynamicImports]) walk(n);
+        const meta = (c as { viteMetadata?: { importedAssets?: Set<string>; importedCss?: Set<string> } }).viteMetadata;
+        for (const n of [...(meta?.importedAssets ?? []), ...(meta?.importedCss ?? [])]) seen.add(n);
+      };
+      walk(entry.fileName);
+      files = [...seen].filter((n) => bundle[n] !== undefined).sort();
+    },
+    async closeBundle() {
+      const dir = resolve(__dirname, 'dist');
+      const home = resolve(dir, 'index.html'); // three.html, renamed by three-is-home (listed before this plugin)
+      if (files.length === 0 || !existsSync(home)) return;
+      const html = readFileSync(home, 'utf8');
+      // The files the start page itself names (favicons, preloads, styles) join the list.
+      const named = [...html.matchAll(/(?:href|src)="\.\/(assets\/[^"]+)"/g)].map((m) => m[1]!);
+      const precache = ['', ...new Set([...files, ...named])].sort();
+      const id = buildIdOf([...precache, html]);
+      await build({
+        configFile: false,
+        root: __dirname,
+        publicDir: false,
+        logLevel: 'warn',
+        define: { __PWA_BUILD_ID__: JSON.stringify(id), __PWA_PRECACHE__: JSON.stringify(precache) },
+        build: {
+          outDir: dir,
+          emptyOutDir: false,
+          copyPublicDir: false,
+          lib: { entry: resolve(__dirname, 'src/pwa/sw.ts'), formats: ['iife'], name: 'pocketbarrelSw', fileName: () => 'sw.js' },
+        },
+      });
+      console.log(`pwa: sw.js build ${id}, ${precache.length} files to precache`);
+    },
+  };
+}
+
 export default defineConfig({
   // Relative asset paths so the build runs on any web address.
   base: './',
   server: { host: true },
-  plugins: [threeIsHome()],
+  plugins: [threeIsHome(), pwaWorker()],
   // Sprite PNGs stay real files in dist (no data: URLs): docs/PLAN-SPRITES.md.
   build: {
     assetsInlineLimit: 0,

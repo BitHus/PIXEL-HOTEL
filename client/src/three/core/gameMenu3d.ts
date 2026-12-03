@@ -12,8 +12,8 @@ import './gameMenu3d.css';
 /** The tile order in the grid (a tile added later still lands in its place). */
 const ORDER: readonly HudIcon[] = ['quests', 'skills', 'book', 'packs', 'workshop', 'emotes', 'photo', 'avatar', 'room', 'commissions', 'midwinter', 'tryNext', 'pond', 'worlds', 'firstSteps', 'account', 'settings'];
 
-export type SettingsGroup = 'Controls' | 'Effects' | 'Sound' | 'Account' | 'Debug';
-const GROUPS: readonly SettingsGroup[] = ['Controls', 'Effects', 'Sound', 'Account', 'Debug'];
+export type SettingsGroup = 'Controls' | 'Effects' | 'Sound' | 'Account' | 'App' | 'Debug';
+const GROUPS: readonly SettingsGroup[] = ['Controls', 'Effects', 'Sound', 'Account', 'App', 'Debug'];
 
 export interface GameMenu {
   /** The round Menu button (the HUD places it). */
