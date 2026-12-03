@@ -1,0 +1,112 @@
+// GROUND DECALS (ST3-4, docs/RESEARCH-STYLE-3DEC.md): the PURE part. A few tiny flat things on the top faces of the land (tufts and flower
+// specks on grass, pebbles on dirt, sand and stone) so a big green or grey field is not one flat colour. Placement is a hash of (seed, x, z)
+// only: it never moves, never reads a clock or Math.random, and the same land always gets the same decals. No decal on paths, tilled soil,
+// placed blocks, stairs, under a plant, on or next to a plot (tavern, shaft house, pond, the doorstep) or where something lies above the
+// surface. groundDecals3d.ts turns the list into one merged mesh per chunk. The terrain's own per-block tone jitter is
+// blocks/heightReads.ts toneJitter (already in the chunk vertex colours); decals add a per-decal tone on top of that.
+import { getCell, R_AIR, REALM_CHUNK, tavernPlot, topSolid, type RealmGrid } from '@pixel-hotel/shared';
+
+export type DecalKind = 'tuft' | 'flower' | 'pebble';
+export type DecalGround = 'grass' | 'dirt' | 'sand' | 'stone';
+
+export interface Decal {
+  kind: DecalKind;
+  /** World position of the decal's centre ON the top face (y = the block's top). */
+  x: number;
+  y: number;
+  z: number;
+  /** Turn around the vertical axis, radians. */
+  rot: number;
+  /** Size multiplier 0.8..1.2. */
+  scale: number;
+  /** Tone multiplier 0.9..1.1 (a half-step of the ramp). */
+  tone: number;
+  /** Which of the kind's 3 colours (flower: 0 white, 1 yellow, 2 pink; others: a variant of green or grey). */
+  variant: number;
+}
+
+/** How often a ground gets a decal (per top face) and the mix of kinds (weights add to 1). Grass about 1 in 6, dirt 1 in 10, stone and sand 1 in 12. */
+export const DECAL_RATES: Readonly<Record<DecalGround, { rate: number; mix: readonly (readonly [DecalKind, number])[] }>> = {
+  grass: { rate: 1 / 6, mix: [['tuft', 0.55], ['flower', 0.3], ['pebble', 0.15]] },
+  dirt: { rate: 1 / 10, mix: [['pebble', 0.6], ['tuft', 0.4]] },
+  sand: { rate: 1 / 12, mix: [['pebble', 1]] },
+  stone: { rate: 1 / 12, mix: [['pebble', 1]] },
+};
+
+/** The decal ground of a realm kind, or null (path, tilled soil, lava, placed blocks, stairs...). */
+export function decalGround(kind: string): DecalGround | null {
+  switch (kind) {
+    case 'grass':
+    case 'moss':
+    case 'heath':
+      return 'grass';
+    case 't:dirt':
+      return 'dirt';
+    case 'sand':
+      return 'sand';
+    case 't:stone':
+    case 'cobble':
+      return 'stone';
+    default:
+      return null;
+  }
+}
+
+/** A stable 0..1 hash of a cell and a salt (never changes: a decal never moves). */
+export function decalHash(seed: number, x: number, z: number, salt: number): number {
+  let h = Math.imul(x | 0, 73856093) ^ Math.imul(z | 0, 83492791) ^ Math.imul(((seed | 0) + Math.imul(salt, 40503)) | 0, 19349663);
+  h = Math.imul(h ^ (h >>> 15), 2246822519);
+  h = Math.imul(h ^ (h >>> 13), 3266489917);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/** The decals of ONE top face (0 or 1: at most one per cell keeps it calm). `y` = the block's top height. */
+export function decalsForCell(seed: number, x: number, z: number, y: number, ground: DecalGround): Decal[] {
+  const spec = DECAL_RATES[ground];
+  if (decalHash(seed, x, z, 1) >= spec.rate) return [];
+  let r = decalHash(seed, x, z, 2);
+  let kind: DecalKind = spec.mix[spec.mix.length - 1]![0];
+  for (const [k, w] of spec.mix) {
+    if (r < w) {
+      kind = k;
+      break;
+    }
+    r -= w;
+  }
+  return [
+    {
+      kind,
+      x: x + 0.2 + decalHash(seed, x, z, 3) * 0.6,
+      y,
+      z: z + 0.2 + decalHash(seed, x, z, 4) * 0.6,
+      rot: decalHash(seed, x, z, 5) * Math.PI * 2,
+      scale: 0.8 + decalHash(seed, x, z, 6) * 0.4,
+      tone: 0.9 + decalHash(seed, x, z, 7) * 0.2,
+      variant: Math.min(2, Math.floor(decalHash(seed, x, z, 8) * 3)),
+    },
+  ];
+}
+
+/**
+ * Every decal of one column chunk. `plantHosts` = the realm's plant keys ("x,y,z" of the host block): a planted cell stays bare.
+ * Pure on the grid; the same grid always gives the same list, in x then z order.
+ */
+export function decalsForChunk(g: RealmGrid, cx: number, cz: number, plantHosts: ReadonlySet<string>): Decal[] {
+  const out: Decal[] = [];
+  const plots = tavernPlot({ gen: g.gen, seed: g.seed, size: g.size });
+  const blocked = (x: number, z: number): boolean => {
+    for (const r of [plots.tavern, plots.shaft, plots.pond]) if (x >= r.x0 - 1 && x < r.x0 + r.w + 1 && z >= r.z0 - 1 && z < r.z0 + r.d + 1) return true;
+    return Math.abs(x - plots.door.x) <= 2 && Math.abs(z - plots.door.z) <= 2;
+  };
+  for (let x = cx * REALM_CHUNK; x < (cx + 1) * REALM_CHUNK; x++) {
+    for (let z = cz * REALM_CHUNK; z < (cz + 1) * REALM_CHUNK; z++) {
+      if (x < g.x0 || z < g.z0 || x >= g.x0 + g.size || z >= g.z0 + g.size) continue;
+      const y = topSolid(g, x, z);
+      if (y < 0 || getCell(g, x, y + 1, z) !== R_AIR) continue;
+      const ground = decalGround(g.palette[getCell(g, x, y, z)] ?? '');
+      if (!ground || plantHosts.has(`${x},${y},${z}`) || blocked(x, z)) continue;
+      out.push(...decalsForCell(g.seed, x, z, y + 1, ground));
+    }
+  }
+  return out;
+}

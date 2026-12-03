@@ -1,3 +1,5 @@
+2026-12-03 [coder ST3-4 GROUND DECALS] the realm ground gets seeded tufts, flower specks and pebbles (grass 1 in 6, dirt 1 in 10, sand/stone 1 in 12; never on paths, tilled soil, plants, plots, the doorstep or covered tops): pure realm/groundDecals.ts + tests, one merged mesh per chunk in realm/groundDecals3d.ts (shares the cut-away and snow uniforms), hooked in realm3d.ts. Per-block tone jitter already existed (heightReads toneJitter). Not seen in a browser.
+
 2026-12-03 [coder HOE GHOST] with the wide hoe and a seed selected in the realm, the dotted outlines show the side hosts a tap would try (rowLine3, same pooled ghosts as the sweep); soil, reach and bag are still judged by the API. Not seen in a browser.
 
 2026-12-03 [coder GP3-10 PAIRINGS] serving a drink + dish pair to guests of ONE table group (14 fixed pairs, shared/src/pairings.ts) adds +3 renown (renown only, no gems/gold) and a toast "A fine pairing" (event 'pairing'); hooked in deliverOrder. Chalkboard list of found pairs not built. No save bump.
