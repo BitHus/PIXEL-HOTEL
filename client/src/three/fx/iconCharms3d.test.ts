@@ -6,7 +6,7 @@ import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { PALETTE } from '@pixel-hotel/shared';
 import skills from '../../../../shared/data/skills.json';
-import { BRANCH_RAMPS, METALS, SHAPE_IDS, shapeOf } from './iconCharms3d.ts';
+import { BRANCH_RAMPS, C, METALS, SHAPE_IDS, shapeOf } from './iconCharms3d.ts';
 import { BRANCH_EMBLEM, NODE_CHARM, TAB_CHARMS, bakeList } from './iconBakeList.ts';
 
 const PAL = new Set(PALETTE.map((c) => c.toLowerCase()));
@@ -30,7 +30,7 @@ function visibleBox(file: string): { cx: number; cy: number; w: number; h: numbe
 describe('icon charm shapes', () => {
   for (const id of SHAPE_IDS) {
     it(`${id}: builds with palette colours only`, () => {
-      for (const ramp of [BRANCH_RAMPS.tavern!, METALS.copper!]) {
+      for (const ramp of [BRANCH_RAMPS.tavern!, METALS.copper!, { ...BRANCH_RAMPS.mining!, a: C.cyan }]) {
         const parts = shapeOf(id).parts(ramp);
         expect(parts.length).toBeGreaterThan(0);
         for (const p of parts) {
@@ -51,12 +51,26 @@ describe('icon charm shapes', () => {
 describe('icon charm bake list', () => {
   it('covers every skill node icon and every branch emblem with a known shape', () => {
     for (const n of nodes) expect(NODE_CHARM[n.icon], n.icon).toBeDefined();
+    expect(Object.keys(NODE_CHARM).length).toBe(nodes.length);
     for (const b of (skills as { branches: { id: string }[] }).branches) expect(BRANCH_EMBLEM[b.id], b.id).toBeDefined();
     for (const it2 of list) expect(SHAPE_IDS).toContain(it2.shape);
   });
   it('gives each branch its own hue (no two branches share a mid colour)', () => {
     const mids = Object.values(BRANCH_RAMPS).map((r) => r.m);
     expect(new Set(mids).size).toBe(mids.length);
+  });
+  it('SKILL ICONS R2: every skill icon (92 nodes + 7 branch emblems) has its OWN shape', () => {
+    const shapes = list.filter((i) => i.group === 'skill').map((i) => i.shape);
+    expect(shapes.length).toBe(nodes.length + 7);
+    const dupes = shapes.filter((s, i) => shapes.indexOf(s) !== i);
+    expect(dupes, `shared shapes: ${dupes.join(', ')}`).toEqual([]);
+  });
+  it('SKILL ICONS R2: every node has ONE accent, an Endesga colour that is not its branch hue', () => {
+    for (const [id, [, a]] of Object.entries(NODE_CHARM)) {
+      expect(PAL.has(a.toLowerCase()), `${id} accent ${a}`).toBe(true);
+      const ramp = BRANCH_RAMPS[nodeBranch[id] ?? 'bridge']!;
+      expect(a, `${id} accent equals its branch hue`).not.toBe(ramp.m);
+    }
   });
   it('writes every file once', () => {
     const outs = list.map((i) => i.out);
@@ -65,8 +79,7 @@ describe('icon charm bake list', () => {
 });
 
 describe('shipped charm PNGs', () => {
-  // skills/ icons were reverted 3 Dec (critic 5/10): rebake before re-enabling
-  for (const item of list.filter((i) => !i.out.startsWith('ui/skills/'))) {
+  for (const item of list) {
     const file = path.join(ASSETS, item.out);
     it(`${item.out}: ${item.size} px, centred, one size class`, () => {
       expect(fs.existsSync(file), 'run node e2e/tools/icon-bake.mjs --live').toBe(true);

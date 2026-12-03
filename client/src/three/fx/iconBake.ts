@@ -54,7 +54,7 @@ function build(item: BakeItem): THREE.Group {
   const mono = item.group === 'skill';
   const inner = new THREE.Group();
   for (const p of shape.parts(k)) {
-    const c = mono && p.c !== k.d && p.c !== k.m && p.c !== k.l ? k.d : p.c;
+    const c = mono && p.c !== k.d && p.c !== k.m && p.c !== k.l && p.c !== k.a ? k.d : p.c;
     const mesh = new THREE.Mesh(p.geo, matOf(c, p.flat ?? false));
     if (p.p) mesh.position.set(...p.p);
     if (p.r) mesh.rotation.set(...p.r);

@@ -140,7 +140,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       ['crafting', 'hammer', 'Crafting'],
       ['carpentry', 'chair', 'Carpentry'],
       ['dye', 'pot', 'Dye tub'],
-      ['blacksmith', 'potion', 'Blacksmith'],
+      ['blacksmith', 'sword', 'Blacksmith'],
       ['forge', 'workshop', 'Forge'],
     ] as const,
     (t) => {

@@ -4,7 +4,8 @@
 //           tier items sprites/icons/<id>.png, 32 px (bag, workshop rows, tooltips, Book);
 //   ore   = sprites/icons/<id>.png, 32 px: ONE rock / ingot shape, one hue per metal, same size class;
 //   tab   = ui/tabs/<icon name>.png, 64 px: the panel TAB rows only (panelShell tabBar), so Menu tiles and HUD discs keep their art;
-//   skill = ui/skills/<icon id>.png, 64 px: the 7 branch emblems (skill tabs), the hearth and the 92 node icons, one hue per branch.
+//   skill = ui/skills/<icon id>.png, 64 px: the 7 branch emblems (skill tabs), the hearth and the 92 node icons, one hue per branch
+//           + ONE accent per node (SKILL ICONS R2: every node its own shape, fx/skillCharms3d.ts).
 import { BRANCH_RAMPS, C, METALS, type Ramp } from './iconCharms3d.ts';
 
 export interface BakeItem {
@@ -65,31 +66,40 @@ export const TAB_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> = {
 export const BRANCH_EMBLEM: Readonly<Record<string, string>> = {
   tavern: 'mug', kitchen: 'cauldron', farm: 'sprout', fishing: 'fish', mining: 'pickaxe', dungeon: 'sword', home: 'house',
 };
-export const NODE_CHARM: Readonly<Record<string, string>> = {
-  hearth: 'flame',
-  // tavern
-  quick_feet: 'boot', steady_hands: 'mug', keen_eye: 'eye', roomy_tavern: 'house', patient_guests: 'hourglass', wide_kegs: 'barrel',
-  smooth_pour: 'tap', warm_welcome: 'heart', regulars_gem: 'gem', bustling_hall: 'crowd', quiet_corner: 'chair', tavern_legend: 'crown',
-  // kitchen
-  quick_simmer: 'cauldron', brew_sense: 'barrel', big_batch: 'bowl', hearty_food: 'drumstick', extra_mug: 'mug', thrifty_cook: 'coin',
-  taste_sense: 'spoon', cellar_racks: 'crate', patient_cellar: 'hourglass', twin_barrel: 'twinbarrel', hot_stove: 'flame', master_kitchen: 'chefhat',
-  // farm
-  green_thumb: 'leaf', seed_keeper: 'seed', strong_fist: 'fist', bountiful: 'wheat', quick_splice: 'seeds2', long_arms: 'arrow',
-  lucky_sprout: 'clover', seed_lore: 'book', big_garden: 'fence', orchard_keeper: 'tree', wild_splicer: 'flower', harvest_moon: 'moon',
-  // fishing
-  patient: 'hourglass', wide_box: 'crate', reel_master: 'reel', long_line: 'rodcharm', bait_saver: 'worm', calm_hands: 'drop',
-  sharp_eye: 'eye', trophy_hunter: 'trophy', deep_cast: 'anchor', calm_waters: 'wave', big_game: 'fish', double_hook: 'hook',
-  // mining
-  strong_arm: 'pickaxe', lantern: 'lantern', ore_sense: 'ore', careful_step: 'boot', sure_footing: 'helm', double_strike: 'hammer',
-  prospector: 'coin', pack_mule: 'bag', gem_eye: 'eye', blaster: 'bomb', gem_cutter: 'gem', deep_delver: 'ladder',
-  // dungeon
-  thick_skin: 'shield', satchel: 'bag', sharp_edge: 'sword', quick_strike: 'bolt', light_feet: 'boot', second_wind: 'heart',
-  last_stand: 'skull', parry: 'swords2', treasure_sense: 'chest', brawler: 'fist', guardian: 'helm', bone_breaker: 'bone',
-  // home
-  house_pride: 'house', pack_lunch: 'basket', cat_friend: 'cat', decorator: 'brush', deep_pockets: 'bag', wanderer_feet: 'boot',
-  quest_hand: 'scroll', long_nap: 'pillow', book_worm: 'book', homebody: 'chair', wanderer: 'globe', renowned_host: 'crown',
+/** SKILL ICONS R2: node icon id -> [its OWN shape (fx/skillCharms3d.ts; no two skill icons share one), its ONE accent colour]. */
+export const NODE_CHARM: Readonly<Record<string, readonly [string, string]>> = {
+  hearth: ['sk_hearth', C.butter],
+  // tavern (amber): speed, tray, pour timing, seats, patience, kegs, pour, welcome, tips, crowd, calm, legend
+  quick_feet: ['sk_wingshoe', C.white], steady_hands: ['sk_tray', C.silver], keen_eye: ['sk_stopwatch', C.lime], roomy_tavern: ['sk_settle', C.red],
+  patient_guests: ['sk_hourglass', C.orange], wide_kegs: ['sk_keg', C.steel], smooth_pour: ['sk_pitcher', C.sky], warm_welcome: ['sk_door', C.butter],
+  regulars_gem: ['sk_tipjar', C.cyan], bustling_hall: ['sk_crowd', C.red], quiet_corner: ['sk_candle', C.orange], tavern_legend: ['sk_crown', C.red],
+  // kitchen (red)
+  quick_simmer: ['sk_saucepan', C.orange], brew_sense: ['sk_hopcone', C.green], big_batch: ['sk_heapbowl', C.orange], hearty_food: ['sk_ham', C.oak],
+  extra_mug: ['sk_mugs2', C.amber], thrifty_cook: ['sk_jar', C.green], taste_sense: ['sk_ladle', C.amber], cellar_racks: ['sk_winerack', C.green],
+  patient_cellar: ['sk_cheese', C.butter], twin_barrel: ['sk_twinbarrel', C.steel], hot_stove: ['sk_stove', C.orange], master_kitchen: ['sk_chefhat', C.amber],
+  // farm (green)
+  green_thumb: ['sk_wateringcan', C.sky], seed_keeper: ['sk_seedpacket', C.orange], strong_fist: ['sk_fist', C.sand], bountiful: ['sk_sheaf', C.butter],
+  quick_splice: ['sk_splice', C.amber], long_arms: ['sk_rake', C.steel], lucky_sprout: ['sk_clover', C.butter], seed_lore: ['sk_leafbook', C.amber],
+  big_garden: ['sk_picketfence', C.red], orchard_keeper: ['sk_appletree', C.red], wild_splicer: ['sk_flower', C.orchid], harvest_moon: ['sk_moonfield', C.butter],
+  // fishing (sky)
+  patient: ['sk_bobber', C.red], wide_box: ['sk_tacklebox', C.amber], reel_master: ['sk_reel', C.amber], long_line: ['sk_longline', C.red],
+  bait_saver: ['sk_baitcan', C.rose], calm_hands: ['sk_hand', C.peach], sharp_eye: ['sk_eye', C.butter], trophy_hunter: ['sk_trophy', C.amber],
+  deep_cast: ['sk_reeds', C.green], calm_waters: ['sk_waves', C.white], big_game: ['sk_whaletail', C.white], double_hook: ['sk_twinhooks', C.red],
+  // mining (steel)
+  strong_arm: ['sk_arm', C.tan], lantern: ['sk_lantern', C.butter], ore_sense: ['sk_oresense', C.clay], careful_step: ['sk_hobboot', C.oak],
+  sure_footing: ['sk_bell', C.amber], double_strike: ['sk_sledge', C.butter], prospector: ['sk_goldpan', C.butter], pack_mule: ['sk_minecart', C.clay],
+  gem_eye: ['sk_loupe', C.cyan], blaster: ['sk_bomb', C.orange], gem_cutter: ['sk_gemcut', C.cyan], deep_delver: ['sk_ladderhole', C.oak],
+  // dungeon (orchid)
+  thick_skin: ['sk_breastplate', C.amber], satchel: ['sk_satchel', C.amber], sharp_edge: ['sk_dagger', C.silver], quick_strike: ['sk_bolt', C.butter],
+  light_feet: ['sk_feather', C.white], second_wind: ['sk_flask', C.red], last_stand: ['sk_skull', C.red], parry: ['sk_swords2', C.amber],
+  treasure_sense: ['sk_chest', C.butter], brawler: ['sk_mace', C.steel], guardian: ['sk_helm', C.red], bone_breaker: ['sk_brokenbone', C.amber],
+  // home (oak)
+  house_pride: ['sk_rosette', C.red], pack_lunch: ['sk_basket', C.red], cat_friend: ['sk_cat', C.rose], decorator: ['sk_frame', C.sky],
+  deep_pockets: ['sk_backpack', C.green], wanderer_feet: ['sk_bindle', C.sand], quest_hand: ['sk_scroll', C.red], long_nap: ['sk_nightcap', C.sky],
+  book_worm: ['sk_glasses', C.sky], homebody: ['sk_armchair', C.red], wanderer: ['sk_compassrose', C.red], renowned_host: ['sk_parcel', C.red],
   // bridges (cream)
-  fresh_tap: 'tap', kitchen_garden: 'sprout', worm_digger: 'worm', steady_grip: 'fist', delver: 'ladder', war_stories: 'scroll', hearth_home: 'flame',
+  fresh_tap: ['sk_tap', C.amber], kitchen_garden: ['sk_herbpot', C.green], worm_digger: ['sk_trowel', C.rose], steady_grip: ['sk_ropecoil', C.clay],
+  delver: ['sk_torch', C.orange], war_stories: ['sk_banner', C.red], hearth_home: ['sk_fireplace', C.orange],
 };
 
 /** Tools are drawn with a ramp of their own; as a skill charm the WHOLE tool takes the branch ramp (no oak handle). */
@@ -100,9 +110,9 @@ export function bakeList(nodeBranch: Readonly<Record<string, string>>): BakeItem
   for (const [id, shape, ramp] of ORES) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'ore' });
   for (const [name, [shape, ramp]] of Object.entries(TAB_CHARMS)) out.push({ out: `ui/tabs/${name}.png`, shape, ramp, size: 64, group: 'tab' });
   for (const [b, shape] of Object.entries(BRANCH_EMBLEM)) out.push({ out: `ui/skills/branch_${b}.png`, shape, ramp: BRANCH_RAMPS[b]!, size: 64, group: 'skill' });
-  for (const [id, shape] of Object.entries(NODE_CHARM)) {
+  for (const [id, [shape, a]] of Object.entries(NODE_CHARM)) {
     const branch = nodeBranch[id] ?? 'bridge';
-    out.push({ out: `ui/skills/${id}.png`, shape, ramp: BRANCH_RAMPS[branch] ?? BRANCH_RAMPS.bridge!, size: 64, group: 'skill' });
+    out.push({ out: `ui/skills/${id}.png`, shape, ramp: { ...(BRANCH_RAMPS[branch] ?? BRANCH_RAMPS.bridge!), a }, size: 64, group: 'skill' });
   }
   return out;
 }
