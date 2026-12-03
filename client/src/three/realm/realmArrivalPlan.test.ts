@@ -1,7 +1,7 @@
 // LW5 ARRIVAL plan: the glide, the still shot, the signpost arms and spot, the first-day guide glint, the birds, the device memory.
 import { describe, expect, it } from 'vitest';
 import { dailyFinds, decodeRealm, getCell, newRealm, R_AIR, realmLandmarks } from '@pixel-hotel/shared';
-import { ARRIVAL, birdPerches, birdPose, glideFrom, glidePose, guideGlint, readArrival, signArms, signSpot, writeArrival } from './realmArrivalPlan.ts';
+import { ARRIVAL, ARRIVAL_RIDGE_Y, arrivalSpot, birdPerches, birdPose, glideFrom, glidePose, guideGlint, readArrival, signArms, signSpot, writeArrival } from './realmArrivalPlan.ts';
 import { frontPlan, groundY } from './tavernFrontPlan.ts';
 
 const SEEDS = [1, 7, 42, 4242, 90001];
@@ -158,5 +158,19 @@ describe('LW5 device memory', () => {
     expect(readArrival(writeArrival({ seen: true, day: 20_123 }))).toEqual({ seen: true, day: 20_123 });
     expect(readArrival('{oops')).toEqual({ seen: true, day: -1 });
     expect(readArrival('{"seen":false,"day":"x"}')).toEqual({ seen: false, day: -1 });
+  });
+});
+
+describe('F7a arrival spot', () => {
+  it('uses the tavern front (one world): its doorstep, side and roof ridge', () => {
+    const plan = frontPlan(decodeRealm(newRealm(42, undefined, 2)));
+    const s = arrivalSpot(plan, { x: 1, y: 2, z: 3 });
+    expect(s?.doorstep).toEqual(plan.doorstep);
+    expect(s?.side).toBe(plan.side);
+    expect(s?.roof).toEqual({ y: plan.baseY + ARRIVAL_RIDGE_Y, z: plan.plot.z0 + plan.plot.d / 2 });
+  });
+  it('plays at the arrival cell without a front (Worlds mode, ?life=1 alone): no roof, no birds', () => {
+    expect(arrivalSpot(null, { x: 5, y: 7, z: 9 })).toEqual({ doorstep: { x: 5, y: 7, z: 9 }, side: 'south', roof: null });
+    expect(arrivalSpot(null, null)).toBeNull();
   });
 });

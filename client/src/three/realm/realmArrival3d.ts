@@ -12,11 +12,9 @@ import { lifeFlags } from '../../api/lifeFlags.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { Screen } from '../core/input.ts';
 import { hex } from '../kit.ts';
-import { ARRIVAL, ARRIVAL_SEEN_KEY, type ArrivalMemory, type BirdPose, birdPerches, birdPose, type GlidePose, glideFrom, glidePose, guideGlint, type Pt3, readArrival, type SignArm, signArms, signSpot, writeArrival } from './realmArrivalPlan.ts';
-import { type FrontPlan, groundY } from './tavernFrontPlan.ts';
+import { ARRIVAL, ARRIVAL_SEEN_KEY, type ArrivalMemory, type ArrivalSpot, type BirdPose, birdPerches, birdPose, type GlidePose, glideFrom, glidePose, guideGlint, type Pt3, readArrival, type SignArm, signArms, signSpot, writeArrival } from './realmArrivalPlan.ts';
+import { groundY } from './tavernFrontPlan.ts';
 
-/** The tavern front's roof ridge over its base (tavernFront3d.ts RIDGE 5.1 + the ridge board). */
-const RIDGE_Y = 5.3;
 /** Instances: signpost (post, cap, 3 arms, 3 tips) + birds x 3 parts + the glint's 2 bars. */
 const CAP = 8 + ARRIVAL.birds * 3 + 2;
 const DONE_LINE = 'Your land! The signpost by the door points the way.';
@@ -180,19 +178,20 @@ export function createRealmArrival3d(h: RealmArrivalHooks) {
     group,
     /**
      * Entering the land: the signpost (gen 2 with a tavern front), and on this device's first visit the arrival shot + birds.
-     * `plan` = the tavern front (null = no doorstep: nothing here). `still` = reduced motion.
+     * `spot` = the doorstep (realmArrivalPlan.ts arrivalSpot: the tavern front's, or the arrival cell in Worlds mode; null = nothing here). `still` = reduced motion.
      */
-    enter(g: RealmGrid, plan: FrontPlan | null, still: boolean): void {
+    enter(g: RealmGrid, spot: ArrivalSpot | null, still: boolean): void {
       grid = g;
       sign = null;
       door = null;
       shot = null;
       birds = null;
       glint = null;
+      perches = [];
       card.hidden = true;
-      if (!on || !plan) return;
-      door = { ...plan.doorstep };
-      awayZ = plan.side === 'south' ? 1 : -1;
+      if (!on || !spot) return;
+      door = { ...spot.doorstep };
+      awayZ = spot.side === 'south' ? 1 : -1;
       const marks = realmLandmarks(g.gen, g.seed);
       const at = signSpot(door, awayZ, (x, z) => groundY(g, x, z), (x, y, z) => getCell(g, x, y, z) === R_AIR);
       const arms = at ? signArms(marks, at) : [];
@@ -200,12 +199,12 @@ export function createRealmArrival3d(h: RealmArrivalHooks) {
         sign = { at, arms };
         setCard(arms);
       }
-      perches = birdPerches(door, plan.baseY + RIDGE_Y, plan.plot.z0 + plan.plot.d / 2);
+      perches = spot.roof ? birdPerches(door, spot.roof.y, spot.roof.z) : [];
       if (!memory.seen) {
         seen(utcDay(h.now()));
         const to = { x: door.x + 0.5, y: door.y + 0.8, z: door.z + 0.5 };
         shot = { t0: performance.now(), from: glideFrom(marks, to, awayZ), to, still };
-        birds = { lift: null, still };
+        birds = perches.length > 0 ? { lift: null, still } : null;
       }
     },
     /** The arrival shot is running (a tap skips it). */

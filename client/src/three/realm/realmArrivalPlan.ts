@@ -176,6 +176,28 @@ export function guideGlint(door: Pt3, finds: readonly { id: string; x: number; z
   return y < 1 ? null : { at: { x, y, z }, findId: near.id };
 }
 
+/**
+ * F7a: WHERE the arrival plays. With a tavern front (ONE WORLD, ?world=one) = its doorstep, its side and its roof ridge (the birds' perch).
+ * Without one (the default Worlds mode, ?life=1 alone) = the cell the avatar arrives on, facing south, no roof (so no birds). null = nothing.
+ */
+export interface ArrivalSpot {
+  doorstep: Pt3;
+  side: 'south' | 'north';
+  /** The roof ridge (height, z) the birds sit on; null = no roof here, no birds. */
+  roof: { y: number; z: number } | null;
+}
+
+/** The ridge sits this high over the front's base (tavernFront3d.ts RIDGE 5.1 + the ridge board). */
+export const ARRIVAL_RIDGE_Y = 5.3;
+
+export function arrivalSpot(
+  plan: { doorstep: Pt3; side: 'south' | 'north'; baseY: number; plot: { z0: number; d: number } } | null,
+  stand: Pt3 | null,
+): ArrivalSpot | null {
+  if (plan) return { doorstep: { ...plan.doorstep }, side: plan.side, roof: { y: plan.baseY + ARRIVAL_RIDGE_Y, z: plan.plot.z0 + plan.plot.d / 2 } };
+  return stand ? { doorstep: { ...stand }, side: 'south', roof: null } : null;
+}
+
 /** The birds' perches along the roof ridge (x spread over the front's width, centred on the door column). */
 export function birdPerches(door: Pt3, ridgeY: number, ridgeZ: number, n: number = ARRIVAL.birds): Pt3[] {
   const out: Pt3[] = [];
