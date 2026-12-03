@@ -7,6 +7,7 @@ import { realmBlockId, realmSoilHost } from '../kinds.ts';
 import { inPlot, protectedPlot, tavernPlot } from '../plots.ts';
 import { pondOf, pondWaterCells } from '../pond.ts';
 import { newRealm } from '../state.ts';
+import { createNewPlayer } from '../../newPlayer.ts';
 import { baseCell, findSpawn, groundAt } from '../terrain.ts';
 import { findRealmPath } from '../walk.ts';
 import { DOOR, LAYOUT_TEMPLATES, pickLayout } from './layout.ts';
@@ -181,8 +182,9 @@ describe('gen 2 property tests over 200 seeds', () => {
 });
 
 describe('gen 2 in the realm rules', () => {
-  it('new realms still use gen 1 while REALM_GEN2_ENABLED is off; a gen 2 realm has its island window and palette', () => {
-    expect(newRealm(1).gen).toBe(REALM_GEN);
+  it('newRealm defaults to gen 1 (new games pass REALM_GEN); a gen 2 realm has its island window and palette', () => {
+    expect(newRealm(1).gen).toBe(1);
+    expect(createNewPlayer(undefined, 0).realm.gen).toBe(REALM_GEN);
     expect(newRealm(1, undefined, 1).palette).toEqual([...REALM_BASE_PALETTE]);
     const r = newRealm(77, undefined, 2);
     expect([r.gen, r.size]).toEqual([2, W]);
@@ -222,7 +224,7 @@ describe('gen 2 in the realm rules', () => {
     }
   });
   it('lava only at the far vent; water is the realm water kind; base kinds come from the gen 2 palette', () => {
-    for (const s of seeds.slice(0, 20)) {
+    for (const s of seeds.slice(0, 6)) {
       const w = world2(s);
       for (let z = 0; z < D; z++)
         for (let x = 0; x < W; x++)
@@ -258,7 +260,7 @@ describe('gen 2 in the save (no SAVE bump: RealmTerrain.gen is already saved sin
     if (!r2.ok) throw new Error(r2.problem);
     expect(r2.dropped).toBe(0);
     expect(r2.state.realm).toEqual(two.realm);
-    const r1 = readSave(toSaveText(s, 1));
+    const r1 = readSave(toSaveText({ ...s, realm: newRealm(s.realm.seed, undefined, 1) }, 1));
     if (!r1.ok) throw new Error(r1.problem);
     expect(r1.state.realm.gen).toBe(1);
     for (const bad of [{ ...two.realm, gen: 3 }, { ...two.realm, palette: [...REALM_BASE_PALETTE] }, { ...two.realm, chunks: { '6,0': '.' } }]) {

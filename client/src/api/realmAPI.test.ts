@@ -1,6 +1,6 @@
 // THE BLOCK REALM through the GameAPI (B1 S2): enter, punch (a drop pops), pick it up, place, plant, harvest, reload keeps it.
 import { describe, expect, it } from 'vitest';
-import { BLOCK_HIT_COOLDOWN_MS, SEED_GROW_MS, applyChange, createNewPlayer, decodeRealm, kindOf, saveKey, seededRng, toSaveText, type GameState, type RealmCell } from '@pixel-hotel/shared';
+import { BLOCK_HIT_COOLDOWN_MS, SEED_GROW_MS, applyChange, createNewPlayer, decodeRealm, kindOf, newRealm, saveKey, seededRng, toSaveText, type GameState, type RealmCell } from '@pixel-hotel/shared';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
 
@@ -9,7 +9,9 @@ const clock = (): number => t;
 const key = (c: RealmCell): string => `${c.x},${c.y},${c.z}`;
 
 function open() {
-  const s0 = createNewPlayer(undefined, 0);
+  // Written on the gen 1 start land (a grass ground beside the spawn): the realm of a save made before the gen 2 switch.
+  const n0 = createNewPlayer(undefined, 0);
+  const s0: GameState = { ...n0, realm: newRealm(n0.realm.seed, undefined, 1) };
   const s: GameState = { ...applyChange(s0, { reason: 'debug', materials: { dirt: 10, dirt_seed: 3 } }, 0)!, playerCreated: true };
   const storage = memoryStorage({ [saveKey()]: toSaveText(s, 0) });
   return { storage, api: LocalGameAPI.open(storage, clock, seededRng(7)).api };

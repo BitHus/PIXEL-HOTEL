@@ -71,7 +71,8 @@ export function meshWater(g: RealmGrid, cx: number, cz: number): WaterMesh {
     m.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
   };
   /** 1 when column (x, z) holds no water at level y (that edge is a shore). */
-  const shoreAt = (x: number, y: number, z: number): number => (isWater(g, x, y, z) ? 0 : 1);
+  // Past the window's edge (the gen 2 sea runs off it) is open sea: no foam line along the edge of the land.
+  const shoreAt = (x: number, y: number, z: number): number => (!inside(g, x, 0, z) || isWater(g, x, y, z) ? 0 : 1);
   for (let z = z0; z < z0 + REALM_CHUNK; z++)
     for (let x = x0; x < x0 + REALM_CHUNK; x++) {
       if (!inside(g, x, 0, z)) continue;
@@ -98,8 +99,9 @@ export function meshWater(g: RealmGrid, cx: number, cz: number): WaterMesh {
         for (const s of SIDES) {
           const nx = x + s.dx;
           const nz = z + s.dz;
-          // Only open air beside it (inside the land); the land's edge and blocks hide the side.
-          if (!inside(g, nx, y, nz) || getCell(g, nx, y, nz) !== R_AIR) continue;
+          // Open air beside it draws a side; so does the window's edge (the gen 2 sea's outer face, so the sea is not open at the rim).
+          // Blocks and water hide it.
+          if (inside(g, nx, 0, nz) && getCell(g, nx, y, nz) !== R_AIR) continue;
           const ax = x + s.a[0];
           const az = z + s.a[1];
           const bx = x + s.b[0];

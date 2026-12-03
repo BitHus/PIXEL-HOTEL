@@ -425,7 +425,9 @@
 #ui .inv3d-sort-head {
   display: none;
 }
-@media (max-height: 499px) {
+/* Phone width too (tester 3 Dec B 6): the real hotbar rides right above the sheet and takes the slot taps while a stack waits (assignTo),
+   so the in-sheet slot row would be a second hotbar. A mouse screen keeps it (drag a stack onto a slot). */
+@media (max-height: 499px), (max-width: 680px) {
   #ui .inv3d-hotrow {
     display: none;
   }

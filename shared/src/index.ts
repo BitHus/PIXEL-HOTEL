@@ -153,6 +153,7 @@ export * from './petWorld.ts';
 export * from './blockTap.ts';
 export * from './sweep.ts';
 export * from './sweepHit.ts';
+export * from './hoeRow.ts';
 export * from './workRooms.ts';
 export * from './cellarRooms.ts';
 export * from './hudIdle.ts';

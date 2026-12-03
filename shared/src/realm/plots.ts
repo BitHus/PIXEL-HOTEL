@@ -71,13 +71,26 @@ export function tavernPlot(land: PlotLand): TavernPlots {
   return { tavern, door: { x: cx, z: cz }, shaft, pond };
 }
 
+/** What a protected column belongs to (the 'protected' toast picks its words by it). */
+export type ProtectedPlotName = 'tavern' | 'shaft' | 'pond' | 'wilds';
+
+/**
+ * GEN 2 CLAIM (docs/PLAN-WORLD-GAMEPLAY.md 1.1, WG-Q1 assumed yes): the island's centre square (world2 claim, REALM_ISLAND_CLAIM) is yours to
+ * dig, build, pour and plant; outside it are THE WILDS: walk, chop, fish and scoop there, but never dig or build (the gate, the landmarks and
+ * the far vent stay as the seed made them, and the save only grows on the claim). Gen 1 lands have no wilds.
+ */
+export function inWilds(land: PlotLand, x: number, z: number): boolean {
+  return land.gen === 2 && !inPlot(world2(land.seed).claim, x, z);
+}
+
 /** The protected plot holding the column (x, z), or null: its name is for the 'protected' toast. */
-export function protectedPlot(land: PlotLand, x: number, z: number): 'tavern' | 'shaft' | 'pond' | null {
+export function protectedPlot(land: PlotLand, x: number, z: number): ProtectedPlotName | null {
   const p = tavernPlot(land);
   if (inPlot(p.tavern, x, z)) return 'tavern';
   if (inPlot(p.shaft, x, z)) return 'shaft';
   // W6: the pond's RIM (REALM_POND_RIM columns round it) is protected too, so its cast cells stay put.
   const R = REALM_POND_RIM;
   if (inPlot({ x0: p.pond.x0 - R, z0: p.pond.z0 - R, w: p.pond.w + 2 * R, d: p.pond.d + 2 * R }, x, z)) return 'pond';
+  if (inWilds(land, x, z)) return 'wilds';
   return null;
 }
