@@ -1,3 +1,5 @@
+2026-12-03 [coder GP3-9 BAIT] a cooked dish used up at the cast aims a fish family (river/pond/deep tags in fish.json): api.fishStart({dish,family}) rolls only that family at rare or better (shared/src/fishBait.ts, baitOk gate: dish value < cheapest bait catch). Lake only; realm water and the client picker on the cast are NOT wired. No save bump.
+
 2026-12-03 [coder HOE GHOST] with the wide hoe and a seed selected in the realm, the dotted outlines show the side hosts a tap would try (rowLine3, same pooled ghosts as the sweep); soil, reach and bag are still judged by the API. Not seen in a browser.
 
 2026-12-03 [coder GP3-10 PAIRINGS] serving a drink + dish pair to guests of ONE table group (14 fixed pairs, shared/src/pairings.ts) adds +3 renown (renown only, no gems/gold) and a toast "A fine pairing" (event 'pairing'); hooked in deliverOrder. Chalkboard list of found pairs not built. No save bump.

@@ -60,6 +60,7 @@ export {
   type GuideV2Bonus, type GuideV2State, type GuideV2Step, type GuideV2Target,
 } from './guideV2.ts';
 export * from './guideStock.ts';
+export { BAIT_RANK_FLOOR, baitDishes, baitMinValue, baitOk, baitPool } from './fishBait.ts';
 export * from './hats.ts';
 export * from './text.ts';
 export * from './hints.ts';
