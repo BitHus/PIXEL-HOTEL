@@ -1,0 +1,43 @@
+{
+  "errands": [
+    {
+      "id": "errand_pell",
+      "name": "Pell Dunmore",
+      "role": "Carter",
+      "ask": { "wood": 4, "cloth": 1 },
+      "askLine": "Axle snapped on the hill. Could you spare a little wood and cloth?",
+      "thanks": "Pell's note: 'You saved my cart. Look for me at the bar tomorrow.'",
+      "gift": "plant",
+      "regular": {
+        "id": "pell_dunmore", "name": "Pell Dunmore", "role": "Carter", "favourite": "root_ale", "tastes": ["roasted_turnip"], "lookSeed": 5101,
+        "lines": { "arrive": ["My cart rolls again. Thanks to you.", "Wheels turn, throat dry."], "fav": ["Root ale, a friend's drink.", "Good ale, good friend."], "plain": ["Kind of you.", "Fine, fine."] }
+      }
+    },
+    {
+      "id": "errand_wren",
+      "name": "Wren Ashby",
+      "role": "Cook's helper",
+      "ask": { "turnip": 2, "potato": 1 },
+      "askLine": "The stew pot is bare. Two turnips and a potato would save supper.",
+      "thanks": "Wren's note: 'Supper was saved. I will come and taste your menu.'",
+      "gift": "lamp",
+      "regular": {
+        "id": "wren_ashby", "name": "Wren Ashby", "role": "Cook's helper", "favourite": "potato_stew", "tastes": ["roasted_turnip", "root_ale"], "lookSeed": 5202,
+        "lines": { "arrive": ["I smell stew. Is it yours?", "Off the kitchen clock, for once."], "fav": ["Stew! Now that is cooking.", "Warm to the bones."], "plain": ["Nice. A touch more salt?", "Lovely all the same."] }
+      }
+    },
+    {
+      "id": "errand_osk",
+      "name": "Osk Marlow",
+      "role": "Shepherd",
+      "ask": { "carrot": 2 },
+      "askLine": "My old ram wants a carrot. Two would make his day.",
+      "thanks": "Osk's note: 'The ram is happy. So am I. See you at the tavern.'",
+      "gift": "sign",
+      "regular": {
+        "id": "osk_marlow", "name": "Osk Marlow", "role": "Shepherd", "favourite": "roasted_turnip", "tastes": ["root_ale", "potato_stew"], "lookSeed": 5303,
+        "lines": { "arrive": ["Sheep are folded. I am free.", "The ram sends his thanks."], "fav": ["Turnip, hot. Just so.", "Better than mutton."], "plain": ["Aye, that will do.", "Kind enough."] }
+      }
+    }
+  ]
+}

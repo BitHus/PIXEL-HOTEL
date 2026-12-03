@@ -1,3 +1,5 @@
+2026-12-03 [coder GP3-13 ERRAND BOX] pure shared/src/errands.ts + data/errands.json: 3 townsfolk ask 1-2 plain items (day rotation, errandOffer), handInErrand gives a note + one decor gift (ledger renown), no gems/gold; the regular-lite joins pickRegular the next UTC day (errandRegulars; regularOf knows them). State in Player.seen, no save bump. NOT wired: GameAPI method and the 3D square gate NPC/panel.
+
 2026-12-03 [coder HOE GHOST] with the wide hoe and a seed selected in the realm, the dotted outlines show the side hosts a tap would try (rowLine3, same pooled ghosts as the sweep); soil, reach and bag are still judged by the API. Not seen in a browser.
 
 2026-12-03 [coder GP3-10 PAIRINGS] serving a drink + dish pair to guests of ONE table group (14 fixed pairs, shared/src/pairings.ts) adds +3 renown (renown only, no gems/gold) and a toast "A fine pairing" (event 'pairing'); hooked in deliverOrder. Chalkboard list of found pairs not built. No save bump.
