@@ -23,6 +23,8 @@ export const BLOCK_UNDO_MS = 6000;
 export const BLOCK_UNDO_MAX_CELLS = 40;
 /** One punch per tap, at most every this many ms. */
 export const BLOCK_HIT_COOLDOWN_MS = 250;
+/** W-B5 DC12 INSTANT FEEL: hits that wait (client only) while the swing or the cooldown runs; the API still refuses what the rule refuses. */
+export const HIT_QUEUE_MAX = 2;
 /**
  * W-B8 HARDNESS PER KIND (shared/src/blockHardness.ts): realm terrain kinds that break AS another block (realm/kinds.ts TERRAIN_ALIAS) may be
  * harder than that block, never softer (gate: blockHardness.test.ts), so a look of its own can never dig faster than the block it drops.

@@ -161,7 +161,7 @@ Done from the previous NEXT 10 (2 Dec, NEWS): 2.27 round on the house (shared/sr
 - [~] W9 LAND FEEL: realm sound bed + footsteps (DC18 = CC gap G7), outside-only day light (AF9, Q95). S each. three. Q no. (2 Dec: wind + birds by day / crickets by night outdoors and footsteps by surface built; game/soundWire3d.ts still to be called from main.ts; day light open)
 - [x] W-B3 = DC11 REAL JUMP + AIRBORNE BUILD (B3, CC G1/G3/G4; Q52 decided, replaces Q11 "no jump yet"). S-M. shared+three. Q no. (2 Dec: jump.ts stepMotion apex 1.3 / gravity / coyote 100 / buffer 120, tower move under the feet, hop pause 120 ms only after a still place; NOTES REALM JUMP W-B3; browser feel check open)
 - [ ] W-B4 NOTHING HIDES YOU for BLOCK STACKS (4.1 part 2, B4, Q57); the furniture fade is built (three/core/occlusion.ts). M. three. Q no.
-- [ ] W-B5 DC12 INSTANT FEEL (CC G2/G5): predict crack/thock, roll back on refusal, queue 2 hits. S-M. three+shared. Q no.
+- [x] W-B5 DC12 INSTANT FEEL (CC G2/G5): predict crack/thock, roll back on refusal, queue 2 hits. S-M. three+shared. Q no.
 - [ ] W-B6 BLOCK SHAPES (B6, IT1, IT3): slabs, posts, rails, roofs, doors, hatches, windows (stairs built: shared/src/stairs.ts). M each. shared+three+art. Q no.
 - [x] (DONE 3 Dec; no quest counts block_place, checked) W-B7 DC16 UNDO LINE (last hold-line, 6 s; CC G6). S. three. Q no.
 - [ ] W-B8 BASIC TERRAIN GROWS IN 30-45 s + ripe count + hardness per block (GP3, GP6). S. shared. Q (numbers).

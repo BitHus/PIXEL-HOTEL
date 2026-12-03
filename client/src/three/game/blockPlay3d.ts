@@ -4,7 +4,7 @@
 // PlantLayer3d: instanced). Every change is a GameAPI call; nothing here decides what is allowed (the problems only pick the toast).
 import * as THREE from 'three';
 import {
-  BLOCK_HIT_COOLDOWN_MS, BLOCK_REACH, BUILD_CELL, blockInCell, blockKey, blockProblem, blockReachOf, bonusesOf, blockStack, blockTapAction, cellOf, getBlockType, getClothing, inReach, isSeedId, plantInCell, plantProblem, rankOf,
+  BLOCK_HIT_COOLDOWN_MS, HIT_QUEUE_MAX, hitDueIn, queueHit, BLOCK_REACH, BUILD_CELL, blockInCell, blockKey, blockProblem, blockReachOf, bonusesOf, blockStack, blockTapAction, cellOf, getBlockType, getClothing, inReach, isSeedId, plantInCell, plantProblem, rankOf,
   isStairsId, rotateFacing, roomBlocksProblem, roomSweepPreview, sweepTierOf, type SweepTier, HAND_KIT, toolKitOf, type ToolKit, roomSongNote, roomToyAt, splice, spliceNeedsAsk, stairFacing, stairFacingFrom, topStair, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
@@ -193,7 +193,37 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     return api.hitPlant(c, r);
   };
 
+  // W-B5 DC12 INSTANT FEEL: a tap on a block during the swing or the cooldown waits (at most HIT_QUEUE_MAX) and fires when it is due.
+  const waiting: { c: number; r: number }[] = [];
+  let lastHitAt: number | null = null;
+  let inFlight = false;
+  let drainTimer: ReturnType<typeof setTimeout> | null = null;
+  const drainSoon = (): void => {
+    if (drainTimer !== null || waiting.length === 0) return;
+    drainTimer = setTimeout(() => {
+      drainTimer = null;
+      if (inFlight || hitDueIn(lastHitAt, performance.now(), BLOCK_HIT_COOLDOWN_MS) > 0) return drainSoon();
+      const next = waiting.shift();
+      if (next && room) void doBlock('hit', next.c, next.r, null, { hold: true });
+    }, inFlight ? 30 : hitDueIn(lastHitAt, performance.now(), BLOCK_HIT_COOLDOWN_MS));
+  };
   const doBlock = async (kind: 'place' | 'hit', c: number, r: number, id: string | null, o: { tries?: number; line?: boolean; hold?: boolean } = {}): Promise<HoldResult> => {
+    if (!room) return 'stop';
+    const plain = kind === 'hit' && !o.hold && !o.line && !o.tries && !plantInCell(room, c, r);
+    if (plain && mayPunchNow() && (inFlight || hitDueIn(lastHitAt, performance.now(), BLOCK_HIT_COOLDOWN_MS) > 0)) {
+      if (queueHit(waiting.length, HIT_QUEUE_MAX).queued) waiting.push({ c, r });
+      drainSoon();
+      return 'stop';
+    }
+    inFlight = kind === 'hit';
+    try {
+      return await doBlockNow(kind, c, r, id, o);
+    } finally {
+      inFlight = false;
+      drainSoon();
+    }
+  };
+  const doBlockNow = async (kind: 'place' | 'hit', c: number, r: number, id: string | null, o: { tries?: number; line?: boolean; hold?: boolean }): Promise<HoldResult> => {
     if (!room) return 'stop';
     const before = room;
     const was = blockStack(room, c, r);
@@ -201,12 +231,25 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     // C3: a toy on top of the stack speaks when punched (its note from the room before the hit).
     const toy = kind === 'hit' && !wasSeed ? roomToyAt(room, c, r) : null;
     const toyNote = toy === 'song' ? roomSongNote(room, c, r) : null;
+    // W-B5: a hit on a plain block thocks and puffs on the press; the answer confirms it or takes it back.
+    let predicted = false;
+    if (kind === 'hit' && !wasSeed && was.length > 0 && mayPunchNow()) {
+      const top = was[was.length - 1]!;
+      predicted = true;
+      lastHitAt = performance.now();
+      audio3d.block('cracked', { id: top.id, progress: 0.5 });
+      blocks.punch(c, r, top.id, { x: me.pos.x / BUILD_CELL, z: me.pos.y / BUILD_CELL }, was.length - 1);
+    }
     const res: BlockResult =
       kind === 'place' && id ? (isSeedId(id) ? await api.plantSeed(c, r, id, sweepOn()) : await api.placeBlock(c, r, id)) : wasSeed ? await hitOrSplice(c, r) : await api.hitBlock(c, r, sweepOn());
     const soundId = kind === 'place' ? id : was[was.length - 1]?.id ?? null;
     const sound = (): void => audio3d.block(res.kind, soundId && !wasSeed && !(id && isSeedId(id)) ? { id: soundId, progress: res.kind === 'cracked' ? res.hits / res.hardness : res.kind === 'broken' ? 1 : 0 } : undefined);
     // O20: a block hit plays the strike (tool or fist); its sound, crack and puff land on the impact.
     const struck = (res.kind === 'cracked' || res.kind === 'broken') && was.length > 0;
+    if (predicted && !struck) {
+      blocks.unpunch(c, r); // W-B5 rollback: refused (cooldown, reach, walk ...)
+      if (res.kind === 'refused' || res.kind === 'walk') lastHitAt = null;
+    }
     if (!struck) sound();
     if (res.kind === 'unripe') {
       plants.shake(c, r);
@@ -241,11 +284,12 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       flashTool(topId, kit); // WG10
       await waitImpact(hitMs);
       if (!room || room.id !== before.id) return 'stop'; // left the room meanwhile
-      sound();
+      if (!predicted) sound();
     }
     if (res.kind === 'cracked') {
       const top = was[was.length - 1];
-      blocks.punch(c, r, top?.id, { x: me.pos.x / BUILD_CELL, z: me.pos.y / BUILD_CELL }, was.length - 1);
+      if (predicted) blocks.punch(c, r); // W-B5: the chips flew on the press; only the squash lands on the impact
+      else blocks.punch(c, r, top?.id, { x: me.pos.x / BUILD_CELL, z: me.pos.y / BUILD_CELL }, was.length - 1);
       if (top) {
         label.show(`${c},${r}`, getBlockType(top.id).name, res.hits, res.hardness, performance.now());
         labelAt = { c, r };

@@ -227,6 +227,11 @@ export class BlockLayer3d {
     }
   }
 
+  /** W-B5 rollback: the predicted squash of a punch the API refused is dropped (its chips are a few harmless puffs). */
+  unpunch(c: number, r: number): void {
+    this.punches.delete(`${c},${r}`);
+  }
+
   /** A block broke here: chips in its colours fly out (from the top of the stack that was). */
   breakFx(c: number, r: number, id: string, level = 0): void {
     const look = blockLook(id);
