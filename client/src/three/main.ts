@@ -50,6 +50,7 @@ import { setupRooms3d } from './game/rooms3d.ts';
 import { resumeRun3d, setupRuns3d } from './game/runs3d.ts';
 import { setupSoundWire3d } from './game/soundWire3d.ts';
 import { addMenuExtras3d, addSettingsRows3d } from './game/settingsRows3d.ts';
+import { setupPwa } from '../pwa/pwaClient.ts';
 import { beginBarStart, clearBarStart, setupStartBar3d, startChoice } from './game/startBar3d.ts';
 import { setupTapForgive3d } from './game/tapForgive3d.ts';
 import { setupLanternGlass3d } from './tavern/lanternGlass3d.ts';
@@ -281,6 +282,8 @@ async function start(): Promise<void> {
   });
   chatBus.on((l) => { if (l.who) names.plates.noteSaid(l.who, performance.now()); });
   const rows = addSettingsRows3d({ names, menu: hud.menu, storage: storage3d, toast, particles, welcome, letter, worldMode, modes, releaseStick: () => input.stick.release(), thumbsChanged: () => stickHint.sync(), snapNow: () => rig.snapNow() });
+  // A1 INSTALLABLE APP (pwa/pwaClient.ts): the service worker (production only), the 'New version' chip, Settings > App rows.
+  setupPwa({ ui, menu: hud.menu, toast, prod: import.meta.env.PROD });
   resumeRun3d(api, runs);
   /** The run that owns the screen and the input (the mine, the crypt or the realm), or null in a room. */
   const runOn = () => (mine.active ? mine : crypt.active ? crypt : realm.active ? realm : null);

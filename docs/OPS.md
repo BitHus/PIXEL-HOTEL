@@ -115,3 +115,19 @@ Saves: a page under `/preview/` prefixes every localStorage key with `preview:<n
 
 ## SCREENSHOT TEST (P4, 3 Dec)
 `npm run visual` (needs `npm run build` first): five screens at 412x915 (tavern first view, open bag, realm spawn, open menu, castle square ?square=1) with a seeded Math.random, a fixed clock (steps once a minute), animations off, software GL, one fresh browser per screen (re-run on a browser crash). A pixel counts at pixelmatch threshold 0.15; a screen fails above 1% differing pixels (a normal run shows under 0.5%). Baselines are committed in `e2e/visual/baselines/`; `npm run visual:update` rewrites them (after an intended look change; look at the PNGs before committing). CI job `visual` in ci.yml runs it on every push and PR and uploads `e2e/visual/diffs/` (actual + diff images) as artifact `visual-diffs` on failure. If CI differs from the baselines only by fonts or GPU, copy the `*.actual.png` from the artifact over the baselines.
+
+## PWA (A1, 4 Dec): what a deploy needs
+The client build now has three kinds of files at the dist root besides index.html: `sw.js` (the service worker), `manifest.webmanifest` and `icons/` (docs/NOTES.md PWA). tools/deploy.sh and the workflows already upload the whole `client/dist`, so nothing changes in the upload. What the web server must do:
+- `sw.js`, `manifest.webmanifest` and `index.html`: `Cache-Control: no-cache` (the browser asks the server every time; a cached old sw.js would hide updates for up to a day). `assets/` may stay cached long (hashed names).
+- `sw.js` must be served from the game's own folder (it is: dist root) with a JavaScript content type; `manifest.webmanifest` as `application/manifest+json` (nginx: add it to mime.types or a `types` block if it shows as octet-stream).
+- nginx on the VPS (site for pocketbarrel.com, inside `server {}`; OWNER / PC, once), then `nginx -t && systemctl reload nginx`:
+```
+location = /sw.js { add_header Cache-Control "no-cache"; }
+location = /manifest.webmanifest { add_header Cache-Control "no-cache"; default_type application/manifest+json; }
+location = /index.html { add_header Cache-Control "no-cache"; }
+location ~ ^/preview/[^/]+/(sw\.js|manifest\.webmanifest|index\.html)$ { add_header Cache-Control "no-cache"; }
+```
+- GitHub Pages (https://bithus.github.io/PIXEL-HOTEL/) sends `Cache-Control: max-age=600` for everything and cannot be configured: fine, browsers still re-check a service worker script at least once a day and the page registers with updateViaCache 'none'; an update can show up to 10 minutes late there.
+- Keep old `assets/` files for a while after a deploy (deploy.sh deletes only files older than 7 days): a game still running the old version loads them from its cache, but a first-time visitor mid-deploy may not have them yet.
+- Check after a deploy: `curl -sI https://pocketbarrel.com/sw.js | grep -i -E "cache-control|content-type"` (no-cache, javascript) and the same for `/manifest.webmanifest`; then on a device that had the game open: the 'New version' chip shows after the next visit or within 30 minutes of coming back to the tab.
+- Roll back: deploy the older ref; its sw.js has its own build id, so devices get the 'New version' chip for it. To switch the app shell off completely, deploy a build whose sw.js unregisters itself (not prepared; ask a coder).
