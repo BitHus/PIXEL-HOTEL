@@ -47,6 +47,12 @@ import { GOLD_PIECES, goldPieceGems } from './goldFurni.ts';
 import { houseBonus, houseBonusCap } from './houseBonus.ts';
 import { regularGems } from './regulars.ts';
 import { realmStartYield } from './balanceRealm.ts';
+import { RECIPES, recipeQty } from './crafting.ts';
+import { BLOCK_TYPES } from './blockTypes.ts';
+import { blockDrops } from './blocks.ts';
+import { getMaterialType, isMaterialId } from './materials.ts';
+import { packPool } from './packs.ts';
+import type { MaterialId } from './types.ts';
 
 describe('EC3 gems-per-hour ceiling', () => {
   for (const stage of STAGES) {
@@ -260,5 +266,35 @@ describe('EC3 C6 the song tip (owner Q80: 1 gem + 3 renown per table guest)', ()
   }
   it('the tip is the owner\'s 1 gem', () => {
     expect(SONG_TIP).toBe(1);
+  });
+});
+
+describe('SH1 + SH4 dyes and stained glass: no faucet, no loop', () => {
+  const itemRecipes = RECIPES.filter((r) => r.makesKind === 'material');
+  const value = (id: string): number => getMaterialType(id as MaterialId).baseValue;
+  it('an item recipe never makes more value than it takes (dyes, stained glass)', () => {
+    expect(itemRecipes.length).toBeGreaterThan(0);
+    for (const r of itemRecipes) {
+      const cost = Object.entries(r.inputs).reduce((a, [id, n]) => a + value(id) * (n ?? 0), 0);
+      expect(value(r.makes) * recipeQty(r), r.id).toBeLessThanOrEqual(cost);
+    }
+  });
+  it('no cycle: crops/coal -> dye -> stained glass, and stained glass is no input of any recipe', () => {
+    for (const r of itemRecipes.filter((x) => x.makes.endsWith('_glass'))) {
+      for (const q of RECIPES) expect(Object.keys(q.inputs), q.id).not.toContain(r.makes);
+    }
+    for (const r of itemRecipes) for (const id of Object.keys(r.inputs)) expect(id.endsWith('_glass') && id !== 'glass', `${r.id} uses ${id}`).toBe(false);
+  });
+  it('stained glass: crafted only (no seed, no catalog, no pack), and breaking it pays no gems', () => {
+    const glass = BLOCK_TYPES.filter((b) => b.crafted);
+    expect(glass.map((b) => b.id).sort()).toEqual(['black_glass', 'blue_glass', 'green_glass', 'orange_glass', 'purple_glass', 'red_glass', 'white_glass', 'yellow_glass']);
+    const packBlocks = new Set(packPool('blocks').map((i) => i.id));
+    for (const b of glass) {
+      expect(b.seedId, b.id).toBeNull();
+      expect(isMaterialId(`${b.id}_seed`), b.id).toBe(false);
+      expect(b.inCatalog, b.id).toBe(false);
+      expect(packBlocks.has(b.id), b.id).toBe(false);
+      expect(blockDrops(b, () => 0).gems, b.id).toBe(0);
+    }
   });
 });

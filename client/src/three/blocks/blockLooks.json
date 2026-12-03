@@ -26,5 +26,13 @@
   "amber_block": { "pattern": "crystal", "glow": 0.45, "opacity": 0.85 },
   "lava_glass": { "pattern": "glow", "base": "red", "detail": "orange", "glow": 1.1, "light": true },
   "quartz": { "pattern": "crystal", "top": "white", "opacity": 0.8, "glow": 0.2 },
-  "obsidian": { "pattern": "stone", "overlay": "speckle", "shine": 0.8 }
+  "obsidian": { "pattern": "stone", "overlay": "speckle", "shine": 0.8 },
+  "red_glass": { "pattern": "glass", "base": "red", "detail": "rose", "top": "rose", "mortar": "ink", "opacity": 0.55 },
+  "orange_glass": { "pattern": "glass", "base": "orange", "detail": "butter", "top": "butter", "mortar": "ink", "opacity": 0.55 },
+  "yellow_glass": { "pattern": "glass", "base": "gold", "detail": "butter", "top": "butter", "mortar": "ink", "opacity": 0.55 },
+  "green_glass": { "pattern": "glass", "base": "green", "detail": "lime", "top": "lime", "mortar": "ink", "opacity": 0.55 },
+  "blue_glass": { "pattern": "glass", "base": "navy", "detail": "sky", "top": "sky", "mortar": "ink", "opacity": 0.55 },
+  "purple_glass": { "pattern": "glass", "base": "plum", "detail": "orchid", "top": "orchid", "mortar": "ink", "opacity": 0.55 },
+  "white_glass": { "pattern": "glass", "base": "white", "detail": "silver", "top": "silver", "mortar": "ink", "opacity": 0.55 },
+  "black_glass": { "pattern": "glass", "base": "ink", "detail": "slate", "top": "slate", "mortar": "ink", "opacity": 0.55 }
 }

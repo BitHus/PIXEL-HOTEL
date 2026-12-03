@@ -24,6 +24,8 @@ export interface BlockColors {
 export interface MeshLook {
   color(idx: number): BlockColors;
   stair(idx: number): number | null;
+  /** SH4: true for a see-through glass kind (absent = none). */
+  glass?(idx: number): boolean;
 }
 
 const STEPS = Float64Array.from(stairSteps(1, 1).flatMap((s) => [s.cx, s.cy, s.cz, s.sx, s.sy, s.sz]));
@@ -32,6 +34,7 @@ const STEPS = Float64Array.from(stairSteps(1, 1).flatMap((s) => [s.cx, s.cy, s.c
  * hold a block are asked (non-air, non-water, in the palette or flagged), as the old mesher only asked for cells it drew. */
 export function lookTable(r: RealmGrid, look: MeshLook): LookTable {
   const t: LookTable = { solid: new Uint8Array(256), stair: new Int8Array(256).fill(-1), col: new Float64Array(256 * 6), sideTile: new Uint8Array(256), steps: STEPS };
+  if (look.glass) t.glass = new Uint8Array(256);
   for (let i = 0; i < 256; i++) {
     t.solid[i] = (r.flags[i]! & KIND_SOLID) !== 0 ? 1 : 0;
     if (i === AIR || i === WATER || (i >= r.palette.length && r.flags[i] === 0)) continue;
@@ -40,6 +43,7 @@ export function lookTable(r: RealmGrid, look: MeshLook): LookTable {
     const c = look.color(i);
     t.col.set([c.top[0], c.top[1], c.top[2], c.side[0], c.side[1], c.side[2]], i * 6);
     t.sideTile[i] = c.sideTile ? 1 : 0;
+    if (t.glass && t.stair[i]! < 0 && look.glass!(i)) t.glass[i] = 1;
   }
   return t;
 }
@@ -63,7 +67,7 @@ export function chunkSlab(r: RealmGrid, cx: number, cz: number): ChunkSlab {
 }
 
 /** The faces of column chunk (cx, cz) over the full height: `solid` = every block (stairs too), `lava` = the lava (world coordinates). */
-export function meshChunk(r: RealmGrid, cx: number, cz: number, look: MeshLook): { solid: MeshArrays; lava: MeshArrays } {
+export function meshChunk(r: RealmGrid, cx: number, cz: number, look: MeshLook): { solid: MeshArrays; lava: MeshArrays; glass: MeshArrays } {
   return meshSlab(chunkSlab(r, cx, cz), lookTable(r, look));
 }
 

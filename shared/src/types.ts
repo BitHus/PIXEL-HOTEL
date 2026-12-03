@@ -180,7 +180,13 @@ export interface FurnitureItem {
 /** The blocks (shared/data/blocks.json, step BG5). They stack in the bag like materials. */
 export type BlockId = 'dirt' | 'clay' | 'thatch' | 'planks' | 'stone' | 'glass' | 'brick' | 'lantern_block' | 'mossy_stone' | 'cinder_block'
   | 'sandstone' | 'hay_bale' | 'wicker' | 'copper_plate' | 'rich_soil' | 'marble' | 'frost_brick' | 'rune_stone' | 'amber_block' | 'lava_glass' | 'quartz' | 'obsidian'
-  | 'plank_stairs' | 'oak_stairs' | 'song_block' | 'spring_cushion' | 'call_bell';
+  | 'plank_stairs' | 'oak_stairs' | 'song_block' | 'spring_cushion' | 'call_bell'
+  | StainedGlassId;
+/** SH1 DYES: the eight palette colours a dye comes in (one dye item and one stained glass block each, crafted at the Workshop's Dye tub tab). */
+export type DyeColour = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple' | 'white' | 'black';
+export type DyeId = `${DyeColour}_dye`;
+/** SH4: a see-through tinted glass block (blocks.json crafted: true, no seed), made from clear glass and a dye. */
+export type StainedGlassId = `${DyeColour}_glass`;
 export type BaseMaterialId =
   | 'bone'
   | 'cloth'
@@ -199,7 +205,9 @@ export type BaseMaterialId =
   | 'gem'
   // EV3-1 MIDWINTER LIGHTS (events/midwinter.ts): the bough from a realm tree felled during the event, and the dated keepsake stamp.
   | 'pine_bough'
-  | 'midwinter_stamp_2026';
+  | 'midwinter_stamp_2026'
+  // SH1: the dyes (materials.json, crafted at the Dye tub from crops and coal).
+  | DyeId;
 export type EnemyDropId =
   | 'slime_gel' | 'sticky_core' | 'royal_jelly' | 'slime_crown'
   | 'bat_wing' | 'echo_fang' | 'moon_membrane' | 'night_pearl'

@@ -1,6 +1,8 @@
 // Crafting crypt furniture and styles from materials (brief section 10), recipes in
 // shared/data/recipes.json. A recipe that makes a style unlocks it forever. Goes through the
 // ledger (reason 'craft'); fails (null) without all ingredients.
+// SH1 + SH4 (3 Dec): a recipe can also make a stackable ITEM (makesKind 'material': the dyes and the stained glass blocks of the
+// Workshop's Dye tub tab, station 'dye'), `qty` of them per craft, in the SAME ledger entry that takes the inputs.
 
 import recipeData from '../data/recipes.json';
 import type { GameState } from './gameState.ts';
@@ -8,21 +10,40 @@ import { applyChange } from './ledger.ts';
 import { styleKey } from './newPlayer.ts';
 import type { MaterialId } from './types.ts';
 
+export type RecipeStation = 'carpentry' | 'crafting' | 'dye';
+
 export interface Recipe {
   id: string;
-  /** A furniture type id, or a style id. */
+  /** A furniture type id, a style id, or (makesKind 'material') a material or block id. */
   makes: string;
-  makesKind: 'furniture' | 'floor' | 'wall';
-  /** Which Workshop tab lists it: 'carpentry' (MA-1: furniture made from blocks); without it, the Crafting tab. */
-  station?: 'carpentry';
+  makesKind: 'furniture' | 'floor' | 'wall' | 'material';
+  /** SH1: items made per craft (makesKind 'material' only; default 1). */
+  qty?: number;
+  /** Which Workshop tab lists it: 'carpentry' (MA-1: furniture made from blocks), 'dye' (SH1: the Dye tub); without it, the Crafting tab. */
+  station?: 'carpentry' | 'dye';
   /** Materials and BLOCK ids alike: blocks are stackable items in Player.materials (group 'block'), so canCraft and craft treat them like any material. */
   inputs: Partial<Record<MaterialId, number>>;
 }
 
 export const RECIPES = recipeData as Recipe[];
 
+/** True for a recipe whose result is a stackable item (dyes, stained glass), made again and again like furniture. */
+export function makesItem(recipe: Recipe): boolean {
+  return recipe.makesKind === 'material';
+}
+
+/** True for a recipe that unlocks a style (made once). */
+export function makesStyle(recipe: Recipe): recipe is Recipe & { makesKind: 'floor' | 'wall' } {
+  return recipe.makesKind === 'floor' || recipe.makesKind === 'wall';
+}
+
+/** Items one craft of an item recipe makes (1 for furniture). */
+export function recipeQty(recipe: Recipe): number {
+  return makesItem(recipe) ? Math.max(1, recipe.qty ?? 1) : 1;
+}
+
 /** The recipes of one Workshop tab. */
-export function recipesAt(station: 'carpentry' | 'crafting'): Recipe[] {
+export function recipesAt(station: RecipeStation): Recipe[] {
   return RECIPES.filter((r) => (r.station ?? 'crafting') === station);
 }
 
@@ -34,14 +55,18 @@ export function getRecipe(id: string): Recipe {
 
 /** True if the player has every ingredient (and does not already own the style it makes). */
 export function canCraft(recipe: Recipe, state: GameState): boolean {
-  if (recipe.makesKind !== 'furniture' && state.player.unlockedStyles.includes(styleKey(recipe.makesKind, recipe.makes))) return false;
+  if (makesStyle(recipe) && state.player.unlockedStyles.includes(styleKey(recipe.makesKind, recipe.makes))) return false;
   return Object.entries(recipe.inputs).every(([id, n]) => (state.player.materials[id as MaterialId] ?? 0) >= (n ?? 0));
 }
 
-/** Crafts one recipe: uses the materials, adds the furniture (or unlocks the style). Null if it cannot. */
+/** Crafts one recipe: uses the materials, adds the furniture or the items (or unlocks the style). Null if it cannot. */
 export function craft(recipe: Recipe, state: GameState, at: number): GameState | null {
   if (!canCraft(recipe, state)) return null;
-  const used = Object.fromEntries(Object.entries(recipe.inputs).map(([id, n]) => [id, -(n ?? 0)]));
+  const used: Partial<Record<MaterialId, number>> = Object.fromEntries(Object.entries(recipe.inputs).map(([id, n]) => [id, -(n ?? 0)]));
+  if (makesItem(recipe)) {
+    const id = recipe.makes as MaterialId;
+    return applyChange(state, { reason: 'craft', materials: { ...used, [id]: (used[id] ?? 0) + recipeQty(recipe) }, note: `crafted ${recipe.id}` }, at);
+  }
   const furniture = recipe.makesKind === 'furniture';
   const next = applyChange(
     state,

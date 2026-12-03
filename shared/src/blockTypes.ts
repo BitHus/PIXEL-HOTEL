@@ -35,6 +35,8 @@ export interface BlockType {
   spliceOnly?: boolean;
   /** K2 (owner 30 Nov): BASIC TERRAIN. Its seed multiplies (a harvest returns BASIC_SEED_GUARANTEED seed + BASIC_SEED_EXTRA_CHANCE extra). */
   basic?: boolean;
+  /** SH4: true = only the Workshop makes it (stained glass from glass + a dye): never in a pack, no seed (seedId null), not in the catalog. */
+  crafted?: boolean;
   /** True = the block's seed never takes part in a splice. */
   noSplice?: boolean;
   /** STYLE 7: the block's SHAPE ('full' when absent). 'stairs' = a two-step half block, walked as a half step (shared/src/stairs.ts). */

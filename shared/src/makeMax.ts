@@ -38,9 +38,10 @@ export function maxSmelts(materials: Bag, gems: number, bar: BarId): number {
 
 /** The most copies of a workshop recipe the bag allows. A style is made once (0 or 1; 0 when owned). */
 export function maxCrafts(recipe: Recipe, materials: Bag, ownsStyle = false): number {
-  if (recipe.makesKind !== 'furniture' && ownsStyle) return 0;
+  const style = recipe.makesKind === 'floor' || recipe.makesKind === 'wall';
+  if (style && ownsStyle) return 0;
   const parts = Object.entries(recipe.inputs).filter(([, n]) => (n ?? 0) > 0);
   if (parts.length === 0) return 0;
   const n = Math.min(...parts.map(([id, k]) => Math.floor((materials[id as MaterialId] ?? 0) / (k ?? 1))));
-  return recipe.makesKind === 'furniture' ? n : Math.min(1, n);
+  return style ? Math.min(1, n) : n; // SH1: furniture and items (dyes, stained glass) any number of times
 }

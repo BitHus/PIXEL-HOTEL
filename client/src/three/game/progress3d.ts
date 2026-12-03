@@ -102,7 +102,7 @@ export function setupProgress3d(h: Progress3dHooks) {
           popups.show(ok);
           made++;
         }
-        toast(made > 0 ? `Made${made > 1 ? ` ${made} x` : ':'} ${recipeName(recipe)}.${recipe.makesKind === 'furniture' ? ' It is in your bag.' : ' It is yours now.'}` : 'You need more materials.');
+        toast(made > 0 ? `Made${made > 1 ? ` ${made} x` : ':'} ${recipeName(recipe)}.${recipe.makesKind === 'furniture' || recipe.makesKind === 'material' ? ' It is in your bag.' : ' It is yours now.'}` : 'You need more materials.');
         await after();
       })();
     },
