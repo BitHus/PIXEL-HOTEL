@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "note": "THE STARTING TOWN life lines (castle square; docs/PLAN-CASTLE-SQUARE.md 1.4). names = the browsing townsfolk of a day (looks only, never buy or pay). idle = a line a townsfolk says now and then at a stop. pairs = two townsfolk standing close: the first says a, the other answers b. barks = what a seller calls when you walk past their stall (any = every seller, plus a few per stall id). Plain, friendly English, at most 70 characters, no pressure: never a hurry, a price, an amount left or an end time (townLife.test.ts bans the words). Working text: the owner may change any line.",
+  "names": ["Odo", "Mira", "Tamsin", "Hobb", "Elsie", "Corwin", "Nell", "Bertil", "Ysolde", "Gus", "Liesel", "Fenn", "Ada", "Rook", "Willa", "Pim the Younger"],
+  "idle": [
+    "Lovely morning for it.",
+    "Now where did I put my list?",
+    "I only came for turnips. Again.",
+    "The well water tastes of pennies today.",
+    "Those pigeons are getting bolder.",
+    "I could sit by this well all day.",
+    "Smells like fresh bread somewhere.",
+    "My cart wheel squeaks. Every single turn.",
+    "Have you tried the new tavern up the road?",
+    "Good stones, these. Old as the castle.",
+    "My boots need a cobbler more than I need a hat.",
+    "Hm. Blue or green? Blue. No, green.",
+    "That awning is a lovely colour.",
+    "I heard the cellar rats got loose again.",
+    "One more lap of the stalls, then home.",
+    "The board says folk want something new this week."
+  ],
+  "pairs": [
+    ["Morning! Busy at the barrow today.", "Always is, when the turnips are in."],
+    ["Did you see the smith's new anvil?", "Heard it from three streets away."],
+    ["Off to the tavern later?", "If my feet hold out, yes."],
+    ["Nice hat. New?", "Old. I just washed it."],
+    ["The weaver had blue cloth out.", "Blue suits you. Go and look."],
+    ["How is your garden doing?", "The carrots are winning. I am not."],
+    ["Fine day for the market.", "Fine day for sitting, too."],
+    ["Have you met the new tavern keeper?", "Waved at me once. Friendly sort."],
+    ["My cousin found a ring in a crypt.", "My cousin found a slime. In his boot."],
+    ["Did it rain at yours last night?", "Rained in my kitchen, if that counts."]
+  ],
+  "barks": {
+    "any": [
+      "Morning, friend!",
+      "Have a look, no harm in looking.",
+      "Good to see a new face.",
+      "Mind the pigeons, they bite.",
+      "Hello there!",
+      "Lovely day for the market."
+    ],
+    "seed_barrow": ["Fresh seeds, straight from the field!", "Turnips, potatoes, all sorts!"],
+    "plank_peg": ["Good oak here! Come feel the grain.", "Chairs that do not wobble!"],
+    "hoop_stave": ["Barrels and taps! Every tavern needs one.", "Hear that? A well-made cask."],
+    "chip_chisel": ["Stone and brick, solid as the walls!", "Blocks for your building!"],
+    "loose_thread": ["Cloth in every colour!", "Hats for every head!"],
+    "square_anvil": ["Hot from the forge!", "Potions and tools, step up!"],
+    "odd_shelf": ["Odd things for odd folk!", "Something new on the shelf this week."],
+    "parcel_counter": ["Parcels in, parcels out!", "Anything to send today?"]
+  }
+}

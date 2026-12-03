@@ -56,7 +56,7 @@ function packCard(pack: PackType, d: PacksData, hooks: PacksHooks): HTMLElement 
     el('div', 'catalog-sub', `${pack.rolls} things per pack`),
     priceTag(pack.gemPrice, d.gems, 'gems'),
   );
-  const priceLine = samePriceLine(pack);
+  const priceLine = samePriceLine(pack, moneyText);
   if (priceLine) info.append(el('div', 'catalog-sub pack-price-line', priceLine));
   // SHOP ART: the illustrated cover on its own backdrop (pack-cover-<id>), else the old sack icon.
   const cover = packCoverUrl(pack.id);

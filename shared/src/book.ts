@@ -140,6 +140,19 @@ export function bookEntries(tab: BookTab): BookEntry[] {
   return MATERIAL_TYPES.filter((m) => (tab === 'materials' ? m.group === 'material' : tab === 'blocks' ? m.group === 'block' : tab === 'food' && ['seed', 'crop', 'food', 'drink'].includes(m.group))).map((m) => ({ key: m.id, id: m.id, kind: 'material' as const, name: m.name, rank: m.rank, source: sourceOf(m.id) }));
 }
 
+/** Is this entry found (the Splice tab: a pool seed when ever owned, a recipe when its pair was spliced)? */
+export function bookEntryFound(e: BookEntry, seen: SeenMap, splices: readonly string[] = []): boolean {
+  if (e.kind === 'spliceSeed') return seen[e.id] !== undefined;
+  if (e.kind === 'recipe') return splices.includes(e.key);
+  return seen[e.key] !== undefined;
+}
+
+/** FIXLIST tester 3 Dec evening #9: the found entries first (in data order), then the '???' ones (in data order). Stable, pure. */
+export function bookFoundFirst<T extends BookEntry>(entries: readonly T[], seen: SeenMap, splices: readonly string[] = []): T[] {
+  const found = entries.filter((e) => bookEntryFound(e, seen, splices));
+  return [...found, ...entries.filter((e) => !bookEntryFound(e, seen, splices))];
+}
+
 export interface BookProgress {
   found: number;
   total: number;

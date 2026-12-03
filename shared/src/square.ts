@@ -23,7 +23,7 @@ import type { SquareBoard } from './squareLife.ts';
 import { STYLE_TYPES, stylePrice } from './styles.ts';
 import type { Facing, FurnitureItem, FurnitureType, Point, Rank, Rect } from './types.ts';
 
-export type StallId = 'seed_barrow' | 'plank_peg' | 'hoop_stave' | 'chip_chisel' | 'loose_thread' | 'square_anvil' | 'odd_shelf' | 'parcel_counter';
+export type StallId = 'seed_barrow' | 'plank_peg' | 'hoop_stave' | 'chip_chisel' | 'loose_thread' | 'square_anvil' | 'odd_shelf' | 'parcel_counter' | 'hook_kettle' | 'tinker_rack' | 'bolt_bobbin';
 /** What a stall row is: the GameAPI buy it goes through follows from it (seeds = buySeeds, furniture = buyCatalog, ...). */
 export type GoodsKind = 'seeds' | 'furniture' | 'blocks' | 'styles' | 'hats' | 'gear' | 'packs';
 

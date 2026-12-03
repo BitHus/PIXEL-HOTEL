@@ -4,7 +4,7 @@
 import '../api/previewStorageInstall.ts';
 import './styles3d.ts';
 import * as THREE from 'three';
-import { LANTERN_GLASS_ENABLED, type FurnitureItem, type StallId } from '@pixel-hotel/shared';
+import { LANTERN_GLASS_ENABLED, startsOnSquare, type FurnitureItem, type StallId } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from '../api/localGameAPI.ts';
 import { loadPrefs } from '../api/prefs.ts';
 import { browserStorage } from '../api/saveStorage.ts';
@@ -24,6 +24,7 @@ import { createCameraRig } from './core/cameraRig.ts';
 import { createChatBus } from './core/chatBus.ts';
 import { setupChatEmotes3d } from './core/chatWire3d.ts';
 import { installFamilyIcons } from './core/familyIcons.ts';
+import { installThumbs3d } from './thumbs/installThumbs3d.ts';
 import { setupFirstView3d } from './core/firstView3d.ts';
 import { startFrameLoop3d } from './core/frameLoop3d.ts';
 import { freeArea } from './core/freeArea.ts';
@@ -59,7 +60,7 @@ import type { Realm3d } from './realm/realm3d.ts';
 import { RoomView3d } from './room/roomView.ts';
 import { runTitle3d } from './title/title3d.ts';
 import { registerShapeWorld, registerWorld } from './world.ts';
-import { squareEnabled } from './square/squareFlag.ts';
+import { askGoSquare, squareEnabled } from './square/squareFlag.ts';
 import { setupNameplates3d } from './people/nameplateWire3d.ts';
 import { buildSquareWorld } from './square/squareWorld3d.ts';
 
@@ -72,6 +73,7 @@ async function start(): Promise<void> {
   if (!host || !ui) throw new Error('#game or #ui element missing');
   if (!webglAvailable()) return showNoWebgl();
   installFamilyIcons(); // item pictures: only the approved family PNGs (the 2D sprite set is never loaded here)
+  installThumbs3d(); // THUMBS 3D (flag off; ?thumbs3d=1): furniture pictures rendered from the real 3D models
   audio3d.start(); // sound wakes on the first tap (audio/audio3d.ts)
   audio3d.setPlace('title');
   await runTitle3d(); // the 3D title screen (title/): Play, coins, ease in; ?notitle skips
@@ -293,6 +295,9 @@ async function start(): Promise<void> {
     walking: () => me.c.walking,
     buildOn: () => build.build.on,
     runOn: () => (mine.active ? 'mine' : crypt.active ? 'crypt' : null),
+    // START IN THE TOWN: on the square the guide points at Worlds and pulses the pin its step needs (shared squareStart.ts).
+    onSquare: () => (places.square()?.inSquare ?? false) && places.away() === null,
+    oneWorld: worldMode === 'one',
   });
   const startBar = setupStartBar3d({
     api, ui, panels, toast, storage: storage3d, menu: hud.menu,
@@ -357,6 +362,8 @@ async function start(): Promise<void> {
     controls: modes.controls,
     ticks: [(now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick],
   });
+  // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
+  if (startsOnSquare(game.fresh, squareEnabled())) askGoSquare();
 }
 
 start().catch((e: unknown) => {

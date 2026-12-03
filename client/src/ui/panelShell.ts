@@ -93,7 +93,7 @@ export function priceTag(price: number, gold?: number, currency: 'gold' | 'gems'
 /** The small gem picture (the second currency) next to a gem price. */
 export function gemImg(): HTMLElement {
   const img = el('img', 'gem-img');
-  img.src = pixelIconUrl('gem');
+  img.src = pixelIconUrl('gem-small');
   img.alt = 'coins';
   img.draggable = false;
   return img;

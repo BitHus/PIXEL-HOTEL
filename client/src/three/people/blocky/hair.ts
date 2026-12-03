@@ -21,6 +21,8 @@ function cap(f: F, H: Ramp4, down = 0.2, grow = 0.034, lift = 0.045, tone = 1): 
   const { hw, hd, t, r, y } = dims(f);
   f.span('head', hw * 2 + grow * 2, y(1 - down), t + lift, hd * 2 + grow * 2, H[tone]!, 0, 0, { r: r + grow * 0.6, top: r * 0.85 + grow * 0.4, bot: 0.03, s: 2 });
 }
+/** How far the hair shell may stand out of the head's sides under a hat (just clear of the skin, no flap). */
+export const HAT_SHELL_SIDE = 0.008;
 /** The shell: ONE rounded block round the back and both sides, from y(low) up to the cap (or under a hat's band).
  *  `front` = where its front face stands, as a share of hd (0 = the head's middle; the face stays clear). */
 function shell(f: F, H: Ramp4, capped: boolean, low: number, front = 0.25, grow = 0.032, tone = 1, flare = 1, seg = 2): void {
@@ -32,8 +34,13 @@ function shell(f: F, H: Ramp4, capped: boolean, low: number, front = 0.25, grow 
   const z0 = -hd - grow;
   const z1 = hd * front;
   const top = capped ? (band !== null ? Math.min(t - 0.03, band + 0.03) : y(0.78)) : t - 0.03;
+  // EAR FIX (owner 3 Dec): under a hat the shell's SIDES lie flush on the head (no side grow, no flare). A shell wider than
+  // the head stuck out under the hat band as a flap beside the cheek; turned even a little (turntable, game camera, idle
+  // head turn) the near flap showed big and rim-lit and the far one hid behind the head: one big "ear". The back keeps grow.
+  const tucked = capped && band !== null;
+  const side = tucked ? Math.min(grow, HAT_SHELL_SIDE) : grow;
   // Clothing r1: under a hat the shell is mostly hidden: one corner segment (48 triangles less, room for clothing detail).
-  f.span('head', hw * 2 + grow * 2, y(low), top, z1 - z0, H[tone]!, 0, (z0 + z1) / 2, { r: Math.min(r + grow * 0.5, (z1 - z0) / 2 - 0.005), top: 0.04, bot: 0.05, s: capped ? 1 : seg, taperBot: flare });
+  f.span('head', hw * 2 + side * 2, y(low), top, z1 - z0, H[tone]!, 0, (z0 + z1) / 2, { r: Math.min(r + side * 0.5, (z1 - z0) / 2 - 0.005), top: 0.04, bot: 0.05, s: capped ? 1 : seg, taperBot: tucked ? 1 : flare });
 }
 /** One chunky fringe block across the forehead, tipped to a side (`side` 1 = swept to the viewer's left). */
 function fringe(f: F, H: Ramp4, drop = 0.22, side = 1, w = 1.5): void {

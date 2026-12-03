@@ -4,7 +4,7 @@
 // atlas (one draw call); every lantern glass is one glow mesh. Invisible boxes are the tap targets. No rules here.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BUILD_CELL, STALLS, STALL_D, STALL_W, type PaletteName, type StallDef, type StallId, type SquareView } from '@pixel-hotel/shared';
+import { BUILD_CELL, STALLS, STALL_D, STALL_W, type PaletteName, type Point, type StallDef, type StallId, type SquareView } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { YAW } from '../core/facing.ts';
 import { ball, box, cyl, hex, mat, U } from '../kit.ts';
@@ -40,6 +40,8 @@ export interface Stalls3d {
   pick(ray: THREE.Raycaster): StallId | null;
   /** The seller of a stall turns to the player and nods. */
   greet(id: StallId): void;
+  /** The sellers standing behind open counters (town life: who calls out as you pass). */
+  sellers(): { id: StallId; at: Point; root: THREE.Object3D }[];
   update(dt: number, t: number): void;
   dispose(): void;
 }
@@ -315,6 +317,7 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
       c.gesture('wave', 1200);
       greetAt.set(id, performance.now());
     },
+    sellers: () => [...sellers].map(([id, c]) => ({ id, at: c.pos, root: c.root })),
     update(dt, t) {
       for (const c of sellers.values()) c.update(dt, t);
     },

@@ -6,10 +6,38 @@
    Reduced motion: nothing here animates except .flame-pulse, which is switched off for it. */
 
 :root {
-  /* SHAPE TOKENS (STYLE-GUIDE-FIVE R12): the only three radii. 4 = slots and small chips, 8 = panels, tiles, cards, full = discs and pills. */
-  --r-s: 4px;
-  --r-m: 8px;
+  /* SHAPE TOKENS (ONE WORLD LOOK D5, docs/ART-ONE-WORLD-LOOK.md; was 4 / 8): the only three radii. 8 = slots, wells, toasts, small
+     chips; 12 = panels, tiles, cards; full = discs and pills. A radius inside a padded box = outer minus padding, never under 4. */
+  --r-s: 8px;
+  --r-m: 12px;
   --r-full: 999px;
+  /* SURFACE TOKENS (U1, D6/D7): plum-wood cards on a night body, ink wells, cream text, one candle accent. */
+  --ui-ink: #181425;
+  --ui-cream: #ead4aa;
+  --ui-card-top: #3b2a33;
+  --ui-card-bot: #2a1f2b;
+  --ui-card: linear-gradient(180deg, var(--ui-card-top) 0%, var(--ui-card-bot) 100%);
+  --ui-card-hi: linear-gradient(180deg, #4a3238 0%, #2e2230 100%);
+  --ui-well: rgba(24, 20, 37, 0.72); /* ink wells: slots, price pills, chip fill */
+  --ui-hud: rgba(24, 20, 37, 0.72); /* HUD discs and pills on the world */
+  --ui-rim: #733e39; /* the 3 px wood rim of the panel family (U3, not live yet) */
+  --ui-rim-w: 3px;
+  /* D6 outline rule for every UI surface: 1 px lit top edge, 1 px ink ring, 2 px hard ink drop. */
+  --ui-edge: inset 0 1px 0 rgba(234, 212, 170, 0.14);
+  --ui-ring: 0 0 0 1px #181425;
+  --ui-drop: 0 2px 0 #181425;
+  --ui-surface: var(--ui-edge), var(--ui-ring), var(--ui-drop);
+  /* HUD SIZES (U4 rule table, 360 wide; the 412 set is below). Visible sizes; every hit box stays 44 px or more. */
+  --hud-chip: 48px;
+  --hud-pill-h: 44px;
+  --hud-gem: 28px;
+  --hud-num: 18px;
+  --hud-menu: 44px;
+  --hud-small: 36px;
+  --hud-corner: 52px;
+  --hud-slot: 44px;
+  --hud-plate-h: 24px;
+  --hud-toast-h: 40px;
   --iron: #5a6988;
   --iron-hi: #c0cbdc;
   --iron-dk: #3a4466;
@@ -19,6 +47,20 @@
   --wood-dk: #5a2f2b; /* only for tints of --wood on plates; the palette wood is --wood */
   --parch-dk: #e4a672;
   --bar-bg: #3e2731;
+}
+/* U4: the 412-wide set (and every wider screen). */
+@media (min-width: 400px) {
+  :root {
+    --hud-chip: 52px;
+    --hud-gem: 32px;
+    --hud-num: 20px;
+    --hud-menu: 48px;
+    --hud-small: 40px;
+    --hud-corner: 56px;
+    --hud-slot: 48px;
+    --hud-plate-h: 26px;
+    --hud-toast-h: 44px;
+  }
 }
 
 /* ---------- Titles: a ribbon of wood with a candle underline ---------- */
@@ -3400,4 +3442,11 @@ body,
 }
 .cook-batch .cook-qty-label {
   flex: 0 0 auto;
+}
+
+/* GEM R2 (3 Dec, ART-ONE-WORLD-LOOK D8): the currency gem is a smooth 3D render (64 px PNG, e2e/tools/gem-bake.mjs), never pixelated.
+   Matches the dev path (/gem.png) and the hashed build name (/gem-XXXX.png); gem_cutter and other skill icons do not match. */
+img[src*="/gem."], img[src*="/gem-"], img[src*="/gems."], img[src*="/gems-"],
+.pixel-icon image[href*="/gem."], .pixel-icon image[href*="/gem-"], .pixel-icon image[href*="/gems."], .pixel-icon image[href*="/gems-"] {
+  image-rendering: auto !important;
 }

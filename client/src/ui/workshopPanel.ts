@@ -208,7 +208,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     const needs = el('div', 'recipe-needs');
     needs.append(el('span', have < FORGE.orePerBar ? 'need short' : 'need', `${getMaterialType(r.ore).name} ${have}/${FORGE.orePerBar}`));
     const fee = el('span', p.wallet.gems < r.fee ? 'need short catalog-price' : 'need catalog-price');
-    fee.append(pixelIcon('gem'), el('span', '', String(r.fee)));
+    fee.append(pixelIcon('gem-small'), el('span', '', String(r.fee)));
     needs.append(fee);
     const info = el('div', 'catalog-info');
     const bars = p.materials[r.bar] ?? 0;

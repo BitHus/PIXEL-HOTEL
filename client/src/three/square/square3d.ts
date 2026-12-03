@@ -19,7 +19,7 @@ import type { RoomView3d } from '../room/roomView.ts';
 import { YAW } from '../core/facing.ts';
 import { createBoardPanel } from './boardPanel3d.ts';
 import { createErrandPanel } from './errandPanel3d.ts';
-import { boardFront, buildSquareLife, errandFront, type SquareLife3d } from './squareLife3d.ts';
+import { boardFront, buildSquareLife, errandFront, type SquareLife3d, type TownLifeHooks } from './squareLife3d.ts';
 import { createStallPanel, type StallBuys } from './stallPanel3d.ts';
 import { buildStalls, type Stalls3d } from './stalls3d.ts';
 
@@ -45,6 +45,8 @@ export interface Square3dHooks {
   gems(): number;
   /** The square hides the hotbar and the Build button (nothing to place or punch here). */
   hudForSquare(on: boolean): void;
+  /** Optional market sound hook (a seller calls out, two townsfolk chat); not wired yet. */
+  townCue?(kind: 'bark' | 'chatter'): void;
 }
 
 export function setupSquare3d(h: Square3dHooks) {
@@ -174,11 +176,19 @@ export function setupSquare3d(h: Square3dHooks) {
     },
   };
 
+  /** THE STARTING TOWN life: sellers call out and townsfolk wave as you pass (squareLife3d.ts); cue = the optional market sound hook. */
+  const townHooks: TownLifeHooks = {
+    me: () => me.pos,
+    sellers: () => stalls?.sellers() ?? [],
+    greet: (id) => stalls?.greet(id),
+    ...(h.townCue ? { cue: h.townCue } : {}),
+  };
+
   /** GP3-13: the asker stands on the square only while an errand is on offer; rebuild the life group after a hand-in. */
   async function refreshErrand(): Promise<void> {
     if (!scene) return;
     life?.dispose();
-    life = buildSquareLife(view.group.parent ?? view.group, scene, squareDayOf(Date.now()), await errandSeed());
+    life = buildSquareLife(view.group.parent ?? view.group, scene, squareDayOf(Date.now()), await errandSeed(), townHooks);
   }
   async function errandSeed(): Promise<number | null> {
     const e = await api.getErrand();
@@ -203,7 +213,7 @@ export function setupSquare3d(h: Square3dHooks) {
     hotelArmed = false;
     const v = await api.getSquare();
     stalls = buildStalls(view.group.parent ?? view.group, v);
-    life = buildSquareLife(view.group.parent ?? view.group, next, squareDayOf(Date.now()), await errandSeed());
+    life = buildSquareLife(view.group.parent ?? view.group, next, squareDayOf(Date.now()), await errandSeed(), townHooks);
     me.c.face(from === 'hotel' ? YAW.down : YAW.up);
     h.hudForSquare(true);
   }

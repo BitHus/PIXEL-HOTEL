@@ -11,6 +11,8 @@ export interface ChipLook {
   dark: string;
   mid: string;
   light: string;
+  /** The "+N" text colour: cream for the 1 coin (GEM R3: like the gem pill number, cyan read as a second gem), else the ramp light. */
+  text: string;
   /** Size of the gem on the chip and the chip's text, CSS px. */
   gemPx: number;
   fontPx: number;
@@ -38,7 +40,8 @@ export function chipLookOf(amount: number): ChipLook {
   const denom = gemDenomOf(amount);
   const ramp = GEM_LOOKS[denom].ramp;
   const [gemPx, fontPx, clinks, pitch, pulseScale, pulseMs] = TIERS[denom];
-  return { denom, dark: hexOf(ramp[0]), mid: hexOf(ramp[1]), light: hexOf(ramp[2]), gemPx, fontPx, clinks, pitch, pulseScale, pulseMs };
+  const text = denom === 1 ? hexOf('cream') : hexOf(ramp[2]);
+  return { denom, dark: hexOf(ramp[0]), mid: hexOf(ramp[1]), light: hexOf(ramp[2]), text, gemPx, fontPx, clinks, pitch, pulseScale, pulseMs };
 }
 
 /** The chip's label. */

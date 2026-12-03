@@ -19,8 +19,8 @@ import { PACK_TYPES } from './packs.ts';
 const state = () => createNewPlayer(undefined, 0);
 
 describe('castle square stalls (CS1)', () => {
-  it('has the eight stalls of the plan; CS5 opens The Odd Shelf, so all eight are open', () => {
-    expect(STALLS).toHaveLength(8);
+  it('has the eleven stalls (the eight of the plan + owner 3 Dec: Hook & Kettle, Tinker Rack, Bolt & Bobbin); all are open', () => {
+    expect(STALLS).toHaveLength(11);
     expect(STALLS.filter((s) => !stallOpen(s)).map((s) => s.id)).toEqual([]);
   });
 
@@ -54,6 +54,11 @@ describe('castle square stalls (CS1)', () => {
     expect(stallOfItem('hats', 'straw_hat')).toBe('loose_thread');
     expect(stallOfItem('gear', 'health_potion')).toBe('square_anvil');
     expect(stallOfItem('packs', 'basic_seeds')).toBe('parcel_counter');
+    // Owner 3 Dec: more stalls, the same catalog goods split by theme (dining, hardware, cloth); the carpenter keeps the rest.
+    expect(stallOfItem('furniture', 'feast_long_table')).toBe('hook_kettle');
+    expect(stallOfItem('furniture', 'hanging_lantern')).toBe('tinker_rack');
+    expect(stallOfItem('furniture', 'rug')).toBe('bolt_bobbin');
+    expect(stallOfItem('furniture', 'bed')).toBe('plank_peg');
   });
 
   it('every stall has goods', () => {
@@ -79,8 +84,21 @@ describe('castle square stalls (CS1)', () => {
     const peg = new Set(stallGoods('plank_peg').map((g) => g.id));
     for (const t of catalogTypes()) {
       const s = stallOfItem('furniture', t.id);
-      expect(s === 'plank_peg' || s === 'hoop_stave' || s === 'odd_shelf', t.id).toBe(true);
+      expect(['plank_peg', 'hoop_stave', 'odd_shelf', 'hook_kettle', 'tinker_rack', 'bolt_bobbin'].includes(s ?? ''), t.id).toBe(true);
       if (s === 'plank_peg') expect(peg.has(t.id)).toBe(true);
+    }
+  });
+
+  it('the new stalls (owner 3 Dec) list catalog pieces at catalog prices, in their data order', () => {
+    const s = state();
+    for (const id of ['hook_kettle', 'tinker_rack', 'bolt_bobbin'] as const) {
+      const rows = stallStock(id, s);
+      expect(rows.map((r) => r.id), id).toEqual(getStall(id)!.sells[0]!.ids);
+      for (const r of rows) {
+        expect(r.kind).toBe('furniture');
+        expect(r.price).toBe(catalogPrice(r.id));
+        expect(r.canAfford).toBe(s.player.wallet.gems >= r.price);
+      }
     }
   });
 
@@ -110,7 +128,7 @@ describe('castle square stalls (CS1)', () => {
 
   it('the square view lists open stalls only, with every good and no end time', () => {
     const v = squareView(state());
-    expect(v.stalls).toHaveLength(8);
+    expect(v.stalls).toHaveLength(STALLS.length);
     for (const s of v.stalls) {
       if (!s.open) expect(s.rows).toEqual([]);
       else expect(s.rows.length).toBe(stallGoods(s.id).length);
@@ -143,7 +161,24 @@ describe('castle square room (CS1)', () => {
     const sc = squareScene();
     for (const s of STALL_IDS) expect(rectInsideFloor(sc.room, stallRect(s)!)).toBe(true);
     expect(squareViewItems(sc).every((i) => i.typeId === 'bench')).toBe(true);
-    expect(sc.items.filter((i) => i.typeId === 'square_stall')).toHaveLength(8);
+    expect(sc.items.filter((i) => i.typeId === 'square_stall')).toHaveLength(STALLS.length);
+  });
+
+  it('no two stalls or pieces share a cell, and every customer cell is free', () => {
+    const sc = squareScene();
+    const grid = squareGrid(sc);
+    const taken = new Set<string>();
+    for (const s of STALLS)
+      for (let dc = 0; dc < STALL_W; dc++)
+        for (let dr = 0; dr < STALL_D; dr++) {
+          const k = `${s.cell.c + dc},${s.cell.r + dr}`;
+          expect(taken.has(k), `${s.id} ${k}`).toBe(false);
+          taken.add(k);
+        }
+    for (const s of STALLS) {
+      const f = stallFront(s.id)!;
+      expect(squarePath(sc, squareArrival(), f, grid), s.id).not.toBeNull();
+    }
   });
 
   it('every stall front is reachable from the arrival, and the arrival from the arch', () => {

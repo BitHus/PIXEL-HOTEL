@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <title>PocketBarrel furniture thumbnails 3D (dev only)</title>
+  <style>
+    html, body { margin: 0; background: #262b44; color: #f4e9d4; font: 13px monospace; }
+    #grid { display: grid; grid-template-columns: repeat(4, 262px); gap: 8px; padding: 10px; }
+    .cell { background: #3a4466; border-radius: 6px; padding: 6px; }
+    .row { display: flex; gap: 6px; align-items: flex-end; }
+    .slot { width: 64px; height: 64px; background: #5a3a30; border-radius: 6px; display: flex; align-items: center; justify-content: center; }
+    .slot img { width: 56px; height: 56px; image-rendering: auto; }
+    .slot.old img { image-rendering: pixelated; }
+    .big { width: 96px; height: 96px; }
+    .big img { width: 96px; height: 96px; }
+    #stats { padding: 0 10px 10px; }
+  </style>
+</head>
+<body>
+  <div id="grid"></div>
+  <div id="stats"></div>
+  <script type="module" src="./src/three/thumbs/thumbGallery.ts"></script>
+</body>
+</html>

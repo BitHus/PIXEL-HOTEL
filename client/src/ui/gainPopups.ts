@@ -45,9 +45,9 @@ function gainName(id: string): string | null {
 export function gainChip(g: Gain): HTMLElement {
   const chip = el('div', `gain-chip ${rankClassOf(g.rank)}`);
   const img = el('img');
-  // Currency (UI currency pass): the same pixel family as the HUD, a bigger heap for a bigger amount, and "+N".
+  // Currency (UI currency pass): the same family as the HUD and "+N"; the money chip shows its icon at 16 px, so the gem is the small bake.
   const money = g.itemId === GEMS_GAIN_ID || g.itemId === GOLD_GAIN_ID;
-  img.src = g.itemId === GOLD_GAIN_ID ? pixelIconUrl(goldIconName(g.count)) : g.itemId === GEMS_GAIN_ID ? pixelIconUrl(gemIconName(g.count)) : gainIconUrl(g.itemId, g.rank);
+  img.src = g.itemId === GOLD_GAIN_ID ? pixelIconUrl(goldIconName(g.count)) : g.itemId === GEMS_GAIN_ID ? pixelIconUrl(gemIconName(g.count, 16)) : gainIconUrl(g.itemId, g.rank);
   img.alt = '';
   img.draggable = false;
   if (money) chip.classList.add('gain-money', g.itemId === GOLD_GAIN_ID ? 'gain-gold' : 'gain-gems');

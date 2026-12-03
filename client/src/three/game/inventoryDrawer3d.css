@@ -355,3 +355,82 @@
     display: flex;
   }
 }
+
+/* ---------- ONE WORLD LOOK U5 + U6 (docs/ART-ONE-WORLD-LOOK.md, owner shot ...5622 Bag) ----------
+   U5: the category tabs, the find field and the Sort button are ONE chip family (.ui-chip tokens, lantern.css): 40 px pills on an
+   ink well with a 44 px hit box, the open one = candle ring + candle text; the Sort button is a pill, no longer a square.
+   U6: the bag is 6 columns at 360 and 7 at 412 (slot 48); a slot is an ink well r8 with the U1 edge/ring/drop, a ranked slot gets a
+   3 px rank lip on top (no inner glow). The hotbar keeps its own look (U4). */
+#ui .inv3d.ui-panel .btn:is(.inv3d-tab, .inv3d-sort) {
+  height: 40px;
+  min-height: 40px;
+  margin: 2px 0;
+  border-radius: var(--r-full);
+  background: var(--ui-well);
+  box-shadow: var(--ui-surface);
+  color: var(--ui-cream);
+  font-family: var(--font), sans-serif;
+}
+#ui .inv3d.ui-panel .btn:is(.inv3d-tab, .inv3d-sort)::after {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
+}
+#ui .inv3d.ui-panel .btn.inv3d-tab.on {
+  background: var(--ui-well);
+  box-shadow: inset 0 0 0 2px var(--ui-accent), var(--ui-ring), var(--ui-drop);
+  color: var(--ui-accent);
+}
+#ui .inv3d.ui-panel .btn:is(.inv3d-tab, .inv3d-sort):active:not(:disabled) { transform: scale(0.96); }
+#ui .inv3d.ui-panel .btn.inv3d-tab { padding: 0 10px 0 8px; font-size: 13px; }
+#ui .inv3d.ui-panel .btn.inv3d-tab .inv3d-tab-n { font-size: 13px; }
+#ui .inv3d-tabs { padding: 2px 2px 4px; align-items: center; }
+#ui .inv3d.ui-panel .btn.inv3d-sort {
+  position: relative;
+  flex-direction: row;
+  gap: 4px;
+  width: auto;
+  padding: 0 12px;
+  white-space: nowrap;
+}
+#ui .inv3d.ui-panel .btn.inv3d-sort .inv3d-sort-k,
+#ui .inv3d.ui-panel .btn.inv3d-sort .inv3d-sort-v { font-size: 13px; }
+#ui .inv3d-find {
+  height: 40px;
+  background: var(--ui-well);
+  box-shadow: var(--ui-surface);
+}
+#ui .inv3d-find:focus { box-shadow: inset 0 0 0 2px var(--ui-accent), var(--ui-ring), var(--ui-drop); }
+
+/* The bag grid: 6 columns of 48 px at a 360 phone, 7 at 412 (rule table); wider screens keep filling the row. */
+@media (max-width: 400px) {
+  #ui .inv3d-grid { grid-template-columns: repeat(6, 48px); justify-content: space-between; gap: 6px 0; }
+}
+@media (min-width: 401px) and (max-width: 480px) {
+  #ui .inv3d-grid { grid-template-columns: repeat(7, 48px); justify-content: space-between; gap: 6px 0; }
+}
+#ui .inv3d-grid .slot.inv3d-cell {
+  --rank-lip: transparent;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r-s);
+  background: var(--ui-well);
+  box-shadow: var(--ui-edge), var(--ui-ring), inset 0 3px 0 var(--rank-lip), var(--ui-drop);
+}
+#ui .inv3d-grid .slot.inv3d-cell:is(.rank-rare, .rank-ultra_rare, .rank-legendary) {
+  --rank-lip: var(--rank);
+  box-shadow: 0 0 0 1px var(--rank), inset 0 3px 0 var(--rank-lip), var(--ui-drop);
+}
+#ui .inv3d-grid .slot.inv3d-cell.picked {
+  background: rgba(58, 68, 102, 0.85);
+  box-shadow: inset 0 0 0 2px var(--ui-accent), inset 0 3px 0 var(--rank-lip), var(--ui-ring), var(--ui-drop);
+}
+/* The category chips scroll under a soft right fade (not a hard cut at the find field); the find field gives them room at 360. */
+#ui .inv3d-tabs {
+  padding-right: 20px;
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent 100%);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 20px), transparent 100%);
+}
+@media (max-width: 400px) {
+  #ui .inv3d-find { flex: 0 1 88px; min-width: 64px; }
+}

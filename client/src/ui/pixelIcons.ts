@@ -714,7 +714,9 @@ export type IconName =
   // PLAN-3D-UI icons (PNG only, client/src/assets/ui/icons): the 3D HUD, menu tiles and run buttons.
   | 'gold' | 'sign_open' | 'sign_shut' | 'firststeps' | 'settings' | 'run_potion' | 'run_food' | 'run_leave'
   // Action buttons (icon artist 2 Dec): realm Punch / Jump, run Dodge.
-  | 'punch' | 'jump' | 'dodge';
+  | 'punch' | 'jump' | 'dodge'
+  // GEM R3 (3 Dec): the small gem bake for prices and chips at 24 px or less (gem.png / gems.png from 28 px).
+  | 'gem-small';
 
 /** An inline SVG element for the icon (crisp edges, scaled by CSS). */
 export function pixelIcon(name: IconName): SVGSVGElement {

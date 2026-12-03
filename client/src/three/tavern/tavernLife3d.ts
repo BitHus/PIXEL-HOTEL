@@ -16,6 +16,7 @@ import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { BarLooks3d } from './barLooks3d.ts';
 import { TableCandles3d } from './tableCandles3d.ts';
+import { WinterGarland3d } from './winterGarland3d.ts';
 import { seatHeight } from './guestPose.ts';
 import { GuestViews3d } from './guests3d.ts';
 import { LivingTables3d } from './livingTables3d.ts';
@@ -102,12 +103,16 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const season = await api.getSeason();
   guests.winter = season !== null;
   candles.setSeason(season !== null);
+  // TESTER 3 DEC EVENING #5: the candles alone were too small to read the season; a pine garland with bulbs swags along the back wall.
+  const garland = new WinterGarland3d(h.scene, roomNow);
+  garland.setSeason(season !== null);
   let menuRows: MenuRowView[] = [];
   const looks = (): void => {
     const hatches = stashPieces(room.items, store.view.roomId).map((i) => i.uid);
     tags.setTags(serviceTags(store.view, Date.now(), bagDishes(store.player.materials).length > 0, hatches));
     barLooks.sync(store.view, menuRows);
     candles.sync();
+    garland.sync();
   };
 
   async function serveTap(guestId: number): Promise<void> {
@@ -384,6 +389,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       lantern?.setActive(true);
       barLooks.setVisible(true);
       candles.setVisible(true);
+      garland.setVisible(true);
       commissions.place(room.room.kind === 'shop' ? room.room : null);
       night.enter();
       void store.refresh();
@@ -399,6 +405,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       lantern?.setActive(false);
       barLooks.setVisible(false);
       candles.setVisible(false);
+      garland.setVisible(false);
       commissions.place(null);
       night.leave();
     },
@@ -447,6 +454,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       guests.update(dt, t, cameraYaw, new Set(guestsTrayCanServe(store.view)), me.pos);
       riddle.update(t, !h.ui.classList.contains('away-from-tavern'));
       fx.update(dt, t);
+      garland.update(cameraYaw);
       tags.update(t, innerWidth, innerHeight);
       lantern?.update(t, innerWidth, innerHeight);
       pour.update();

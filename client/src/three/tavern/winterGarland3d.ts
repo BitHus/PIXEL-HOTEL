@@ -1,0 +1,116 @@
+// MIDWINTER GARLAND (FIXLIST tester 3 Dec evening #5): a pine garland with warm bulbs swagged along the tavern's BACK wall, only while the
+// season look is on (api.getSeason, ?season=midwinter). Looks only: no rules, no save, no point lights (the bulbs are emissive), two
+// instanced meshes = two draw calls for the whole room (phone budget). When the camera turns so the back wall lowers (world.ts cutaway),
+// the garland hides with it instead of floating in the air.
+import * as THREE from 'three';
+import { BUILD_CELL, rectInsideFloor, type Room } from '@pixel-hotel/shared';
+import { hex, mat } from '../kit.ts';
+import { innDoorCells } from '../room/doorCells.ts';
+
+/** Pine beads per wall cell and the swag shape (world units; the wall top is 2.3, its trim starts at 2.18). */
+const BEADS = 8;
+const TOP_Y = 2.1;
+const SAG = 0.22;
+/** In front of the wall's inner face (z = row) and its trim (to +0.06). */
+const OFF_Z = 0.12;
+/** world.ts cutaway lowers a wall when (normal . camera dir) > 0.18; the back wall's normal is (0, -1). */
+const LOWER_DOT = 0.18;
+
+/** The back-wall cells that carry a swag: floor cells with no floor above them, minus the Inn door cells. Pure. */
+export function garlandCells(room: Room): { c: number; r: number }[] {
+  const on = (c: number, r: number): boolean => rectInsideFloor(room, { x: c * BUILD_CELL, y: r * BUILD_CELL, w: BUILD_CELL, h: BUILD_CELL });
+  const doors = innDoorCells(room);
+  const out: { c: number; r: number }[] = [];
+  const cols = Math.ceil(room.w / BUILD_CELL);
+  const rows = Math.ceil(room.h / BUILD_CELL);
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    if (on(c, r) && !on(c, r - 1) && !doors.has(`${c},${r}`)) out.push({ c, r });
+  }
+  return out;
+}
+
+/** True while the back wall stands (the garland may show) for a camera at yaw `yaw` (offset = sin yaw, cos yaw). */
+export function backWallUp(yaw: number): boolean {
+  return -Math.cos(yaw) <= LOWER_DOT;
+}
+
+const BULB_COLORS = [hex('gold'), hex('crimson'), hex('butter')];
+
+export class WinterGarland3d {
+  private readonly group = new THREE.Group();
+  private key = '';
+  private on = false;
+  private shown = true;
+
+  constructor(scene: THREE.Scene, private readonly room: () => Room) {
+    this.group.name = 'midwinter-garland';
+    scene.add(this.group);
+  }
+
+  /** The season is on (the garland may show). */
+  setSeason(on: boolean): void {
+    this.on = on;
+    if (!on) this.clear();
+  }
+
+  setVisible(on: boolean): void {
+    this.shown = on;
+    this.group.visible = on;
+  }
+
+  /** Each frame: hide with the lowered back wall. */
+  update(cameraYaw: number): void {
+    this.group.visible = this.shown && backWallUp(cameraYaw);
+  }
+
+  private clear(): void {
+    for (const o of this.group.children) (o as THREE.InstancedMesh).geometry?.dispose();
+    this.group.clear();
+    this.key = '';
+  }
+
+  /** Rebuilds when the tavern's shape or level changed. */
+  sync(): void {
+    if (!this.on) return;
+    const room = this.room();
+    if (room.kind !== 'shop') return this.clear();
+    const key = `${room.id}:${room.shape}:${room.level}:${room.w}x${room.h}`;
+    if (key === this.key) return;
+    this.clear();
+    this.key = key;
+    const cells = garlandCells(room);
+    if (!cells.length) return;
+    const beads = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.075, 0), mat('pine'), cells.length * BEADS);
+    const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffffff }); // unlit: each bulb glows in its own instance colour
+    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 6, 4), bulbMat, cells.length * 2);
+    const m4 = new THREE.Matrix4();
+    const q = new THREE.Quaternion();
+    const e = new THREE.Euler();
+    const v = new THREE.Vector3();
+    const s = new THREE.Vector3();
+    const col = new THREE.Color();
+    let b = 0;
+    let k = 0;
+    for (const { c, r } of cells) {
+      for (let i = 0; i < BEADS; i++) {
+        const t = (i + 0.5) / BEADS;
+        q.setFromEuler(e.set(i * 1.3, i * 0.7, 0));
+        m4.compose(v.set(c + t, TOP_Y - Math.sin(Math.PI * t) * SAG, r + OFF_Z), q, s.set(1.25, 0.9, 1));
+        beads.setMatrixAt(b++, m4);
+      }
+      for (const t of [0.3, 0.7]) {
+        m4.compose(v.set(c + t, TOP_Y - Math.sin(Math.PI * t) * SAG - 0.07, r + OFF_Z + 0.05), q.identity(), s.setScalar(1));
+        bulbs.setMatrixAt(k, m4);
+        bulbs.setColorAt(k, col.set(BULB_COLORS[k % BULB_COLORS.length]!));
+        k++;
+      }
+    }
+    for (const im of [beads, bulbs]) {
+      im.castShadow = false;
+      im.raycast = () => {};
+      im.instanceMatrix.needsUpdate = true;
+      this.group.add(im);
+    }
+    if (bulbs.instanceColor) bulbs.instanceColor.needsUpdate = true;
+  }
+}

@@ -191,5 +191,7 @@ export * from './events/midwinterTickets.ts';
 export * from './square.ts';
 export * from './squareLife.ts';
 export * from './squareShelf.ts';
+export * from './squareStart.ts';
+export * from './townLife.ts';
 export * from './stallCap.ts';
 export * from './aisleCheck.ts';

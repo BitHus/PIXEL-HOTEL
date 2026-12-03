@@ -19,6 +19,9 @@ import { gemIconName, goldIconName } from './pixelIconsCurrency.ts';
 describe('amount icons', () => {
   it('grow with the amount', () => {
     expect([1, 9, 10, 49, 50, 199, 200].map(goldIconName)).toEqual(['coin', 'coin', 'coins', 'coins', 'purse', 'purse', 'purseBig']);
-    expect([1, 4, 5].map(gemIconName)).toEqual(['gem', 'gem', 'gems']);
+    expect([1, 4, 5].map((n) => gemIconName(n))).toEqual(['gem', 'gem', 'gems']);
+    // GEM R3: under 28 px the small gem bake, whatever the amount; the pile only from 28 px.
+    expect([1, 5, 500].map((n) => gemIconName(n, 16))).toEqual(['gem-small', 'gem-small', 'gem-small']);
+    expect([gemIconName(5, 24), gemIconName(5, 28)]).toEqual(['gem-small', 'gems']);
   });
 });

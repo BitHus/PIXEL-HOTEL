@@ -131,7 +131,9 @@ export function goldIconName(amount: number): 'coin' | 'coins' | 'purse' | 'purs
   return amount < 10 ? 'coin' : amount < 50 ? 'coins' : amount < 200 ? 'purse' : 'purseBig';
 }
 
-/** One gem, or the cluster from five. */
-export function gemIconName(amount: number): 'gem' | 'gems' {
+/** The gem picture for an amount shown `px` wide: under 28 px the small gem bake (GEM R3, reads at 16 to 24 px); from 28 px one gem,
+ *  or the pile from five. */
+export function gemIconName(amount: number, px = 32): 'gem' | 'gems' | 'gem-small' {
+  if (px < 28) return 'gem-small';
   return amount < 5 ? 'gem' : 'gems';
 }

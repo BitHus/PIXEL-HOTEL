@@ -70,3 +70,6 @@ The owner can also work from the phone in claude.ai/code (cloud, PC off). Those 
 ## MAX ACCOUNT (owner 1 Dec night; memory max-account-plan)
 - 5-8 workers at once; Haiku mechanical, Sonnet default, Opus shared/ rules + migrations + risky refactors, Fable big design / creative specs / hard planning.
 - Up to two shared/ coders when their files do not overlap; SAVE bumps one at a time.
+
+## STANDING ORDERS (owner 3 Dec, never ask again)
+Every day add to ROADMAP and docs; start research yourself when a question is open (one researcher at a time); as many workers as useful (only ONE tester); pick the best model per task; push green batches, never red. Memory: standing-orders-team.

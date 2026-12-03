@@ -17,6 +17,7 @@ import {
   bestOfLines,
   bookCounts,
   bookEntries,
+  bookFoundFirst,
   bookProgress,
   bookStamp,
   fieldNotes,
@@ -242,11 +243,11 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
         const b = textButton(String(r.gems), () => claim(shown, r.percent));
         b.title = `Take ${r.gems} ${moneyWords()}`;
         b.setAttribute('aria-label', b.title);
-        b.prepend(pixelIcon('gem'));
+        b.prepend(pixelIcon('gem-small'));
         box.appendChild(b);
       } else {
         const g = el('span', 'book-reward-gold');
-        g.append(pixelIcon('gem'), el('span', '', r.state === 'taken' ? 'Taken' : String(r.gems)));
+        g.append(pixelIcon('gem-small'), el('span', '', r.state === 'taken' ? 'Taken' : String(r.gems)));
         box.appendChild(g);
       }
       rewards.appendChild(box);
@@ -256,7 +257,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     const stamps = stampsLine(tabStamps(p.seen, tab));
     for (const t of [...bestOfLines(p, tab), ...(stamps ? [stamps] : [])]) head.appendChild(el('div', 'panel-info book-best', t));
     if (tab === 'splice' && prog.found === 0) head.appendChild(el('div', 'panel-info book-splice-hint', SPLICE_BOOK_HINT));
-    grid.replaceChildren(...bookEntries(tab).map((e) => (e.kind === 'recipe' ? recipeCard(e, p) : card(e, p))));
+    grid.replaceChildren(...bookFoundFirst(bookEntries(tab), p.seen, p.splicesFound).map((e) => (e.kind === 'recipe' ? recipeCard(e, p) : card(e, p))));
     mark(tab);
   };
 

@@ -37,7 +37,7 @@ function meterBar(done: number, total: number): HTMLElement {
 
 function reward(gems: number): HTMLElement {
   const c = el('span', 'quest-reward');
-  c.append(pixelIcon('gem'), el('span', '', String(gems)));
+  c.append(pixelIcon('gem-small'), el('span', '', String(gems)));
   return c;
 }
 

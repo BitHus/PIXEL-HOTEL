@@ -3,7 +3,7 @@ import type { SeedId } from './types.ts';
 import { SPLICE_RECIPES } from './splice.ts';
 import { poolResultSeeds } from './spliceRule.ts';
 import { BOOK_REWARD_STEPS, GEM_DROP_MULT, RARE_DROP_CHANCE } from './config.ts';
-import { BOOK_REWARDS, BOOK_TABS, bookEntries, bookProgress, bookRewards, bookTotal, claimBookReward, newEntries, openBook, sourceOf } from './book.ts';
+import { BOOK_REWARDS, BOOK_TABS, bookEntries, bookFoundFirst, bookProgress, bookRewards, bookTotal, claimBookReward, newEntries, openBook, sourceOf } from './book.ts';
 import { getClothing } from './clothing.ts';
 import { craft,getRecipe } from './crafting.ts';
 import { buyCatalog } from './economy.ts';
@@ -261,5 +261,24 @@ describe('the Splice tab (SG6)', () => {
     const later = { ...paid.player, seen: {}, splicesFound: [] };
     expect(bookRewards(later, 'splice')[0]!.state).toBe('taken');
     expect(claimBookReward({ ...paid, player: later }, 'splice', 25, 6000, () => 0.9999)).toBeNull();
+  });
+});
+
+describe('found entries first (FIXLIST tester 3 Dec evening #9)', () => {
+  it('lists the found entries of a tab first, both groups in data order', () => {
+    const food = bookEntries('food');
+    const a = food[food.length - 1]!;
+    const b = food[Math.floor(food.length / 2)]!;
+    const seen = { [a.key]: { count: 1, firstSeenAt: 1 }, [b.key]: { count: 2, firstSeenAt: 2 } } as unknown as import('./types.ts').SeenMap;
+    const out = bookFoundFirst(food, seen);
+    expect(out.length).toBe(food.length);
+    expect(out.slice(0, 2).map((e) => e.key)).toEqual([b.key, a.key]);
+    expect(out.slice(2).map((e) => e.key)).toEqual(food.filter((e) => e !== a && e !== b).map((e) => e.key));
+  });
+
+  it('the Splice tab: a spliced recipe counts as found', () => {
+    const sp = bookEntries('splice');
+    const r = sp.find((e) => e.kind === 'recipe')!;
+    expect(bookFoundFirst(sp, {}, [r.key])[0]!.key).toBe(r.key);
   });
 });

@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import {
   CATCH_TYPES, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2ForPlayer, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced,
   starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, guideV2NextAfterDone, openBonus, brewCards, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, guestsTrayCanServe, guidePointerKind,
-  guideAutoEvents, guideStock, guideWaiting, newEntries, pointsFree, xpForNextLevel,
+  guideAutoEvents, guideStock, guideWaiting, newEntries, pointsFree, squareGuideTarget, xpForNextLevel,
   type FirstTenStep, type FurnitureItem, type GameAPI, type GuideStock, type Player, type Room, type RoomKind, type TavernView,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
@@ -22,6 +22,7 @@ import { everyMs } from './frameClock.ts';
 import { GUIDE_EVENT, type GuideEventDetail } from './guideEvents3d.ts';
 import { createGuideCard3d } from './guideCard3d.ts';
 import { createHighlight3d, findTarget } from './highlight3d.ts';
+import { setGuidePin } from './guidePin.ts';
 import { freeArea } from '../core/freeArea.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
@@ -74,6 +75,9 @@ export interface Progress3dHooks {
   buildOn(): boolean;
   /** The run on screen: the crypt or the dig mine (null = in a room). */
   runOn(): 'crypt' | 'mine' | null;
+  /** START IN THE TOWN: true while the player stands on the castle square (absent = never); oneWorld = the land has no pin of its own. */
+  onSquare?(): boolean;
+  oneWorld?: boolean;
 }
 
 const FISH_IDS = CATCH_TYPES.map((c) => c.id);
@@ -522,7 +526,10 @@ export function setupProgress3d(h: Progress3dHooks) {
   const v2Frame = (now: number): void => {
     hl.tick(now);
     const step = v2On() ? ((v2Picked ? guideV2Step(v2Picked) : null) ?? guideV2Forced(v2) ?? guideV2Current(v2)) : null;
-    const spot = step && h.runOn() === null && panels.open === null ? findTarget(step.target, { room: h.room(), items: h.roomItems(), avatar: h.avatar(), lastPunched: v2Cell, itemTop: h.itemTop }) : null;
+    // START IN THE TOWN: on the square a step that lives elsewhere points at Worlds, and the Travel map pulses the pin it needs.
+    const there = step && h.onSquare?.() ? squareGuideTarget(step.target, h.oneWorld ?? false) : null;
+    setGuidePin(there?.pin ?? null);
+    const spot = step && h.runOn() === null && panels.open === null ? findTarget(there?.target ?? step.target, { room: h.room(), items: h.roomItems(), avatar: h.avatar(), lastPunched: v2Cell, itemTop: h.itemTop }) : null;
     const dom = spot?.kind === 'dom' ? spot.el : null;
     if (dom !== hlDom) {
       hlDom?.classList.remove('g2-hl');

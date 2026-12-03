@@ -9,7 +9,7 @@
   right: 2px;
   width: 16px;
   height: 16px;
-  background: url('../assets/ui/icons/gem.png') center / 16px 16px no-repeat;
+  background: url('../assets/ui/icons/gem-small.png') center / 16px 16px no-repeat;
   image-rendering: pixelated;
   pointer-events: none;
 }

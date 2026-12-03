@@ -2,10 +2,18 @@
 /* Panel tabs: 44 px targets; on a phone a long row (Book, Skills) wraps to a second row. */
 #ui .panel-tabs .tab-btn { min-height: 44px !important; min-width: 44px !important; }
 @media (max-width: 680px) {
-  #ui .panel-tabs { flex-wrap: wrap; row-gap: 2px; }
-  /* RUN 3D-1 #7: stable rows: every tab the same width and the open one shows no name (the title ribbon names it), so a tap never lands on a tab that moved. */
-  #ui .panel:not(.tabs-named) > .panel-tabs { display: grid; grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); align-items: end; overflow: visible; -webkit-mask-image: none; mask-image: none; }
-  #ui .panel:not(.tabs-named) > .panel-tabs .tab-btn { min-width: 0 !important; padding-left: 0; padding-right: 0; }
+  /* ONE WORLD LOOK U5 (rule table: tabs one row, scroll sideways, never two rows; was a wrapping 52 px grid, owner shot ...55 Book).
+     One flex row that scrolls; the edges fade (the padding keeps the first and last tab clear of the fade at the scroll ends).
+     RUN 3D-1 #7 kept: a tab never moves when another opens (every tab keeps its own fixed size, see the labelled rows below). */
+  :root #ui .panel:not(.tabs-named) > .panel-tabs {
+    display: flex; flex-wrap: nowrap; align-items: flex-end; gap: 3px;
+    box-sizing: border-box; max-width: 100%; padding: 0 28px 0 12px;
+    overflow-x: auto; overflow-y: hidden; scrollbar-width: none; overscroll-behavior-x: contain;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 28px), transparent 100%);
+  }
+  #ui .panel:not(.tabs-named) > .panel-tabs::-webkit-scrollbar { display: none; }
+  #ui .panel:not(.tabs-named) > .panel-tabs .tab-btn { flex: 0 0 auto !important; padding-left: 0; padding-right: 0; }
   #ui .panel:not(.tabs-named) > .panel-tabs .tab-btn .tab-name { display: none; }
   /* RUN 3D-1 #8: Worlds cards: a smaller picture so the words get the width; tags sit on the picture, not over the title. */
   #ui .world-card .world-pic { width: 72px; }
@@ -75,3 +83,80 @@
 @media (max-width: 680px) {
   #ui .first-ten.compact:not(.expanded).ui-panel { width: max-content !important; max-width: min(300px, calc(100vw - 60px)) !important; right: auto !important; padding: 4px 8px 4px 8px; gap: 6px; }
 }
+
+/* ---------- ONE WORLD LOOK U5 (docs/ART-ONE-WORLD-LOOK.md; FIXLIST O9/O10): section tabs of the Catalog and the Book ----------
+   ONE row that scrolls sideways (fade at the edges), EVERY tab shows its icon AND its name (owner: "two rows of unlabelled tabs"),
+   so no tab changes size when another opens (RUN 3D-1 #7) and panelShell.tabBar scrolls the open one into view. Plum-wood tabs
+   (U1 tokens), the open one is the night body with a 3 px candle cap. aria-label / title stay (tooltips). */
+:root #ui .panel:is(.book-panel, .catalog-panel.shop3d) > .panel-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: flex-end;
+  gap: 3px;
+  box-sizing: border-box;
+  width: auto;
+  max-width: 100%;
+  padding: 0 28px 0 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 28px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 12px, #000 calc(100% - 28px), transparent 100%);
+}
+:root #ui .panel:is(.book-panel, .catalog-panel.shop3d) > .panel-tabs::-webkit-scrollbar { display: none; }
+:root #ui .panel:is(.book-panel, .catalog-panel.shop3d) > .panel-tabs .tab-btn {
+  flex: 0 0 auto !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  padding: 0 12px 0 8px;
+  border: 0;
+  border-image: none;
+  border-radius: var(--r-s) var(--r-s) 0 0;
+  clip-path: none;
+  background: var(--ui-card);
+  box-shadow: var(--ui-edge), var(--ui-ring);
+  color: var(--ui-muted);
+  transform: none;
+}
+:root #ui .panel:is(.book-panel, .catalog-panel.shop3d) > .panel-tabs .tab-btn.on {
+  height: 44px;
+  padding: 0 12px 0 8px;
+  background: var(--ui-bg-solid);
+  box-shadow: inset 0 3px 0 var(--ui-accent), var(--ui-ring);
+  color: var(--ui-accent);
+}
+:root #ui .panel:is(.book-panel, .catalog-panel.shop3d) > .panel-tabs .tab-btn .pixel-icon { width: 24px; height: 24px; flex: none; }
+:root #ui .panel:is(.book-panel, .catalog-panel.shop3d) > .panel-tabs .tab-btn .tab-name {
+  display: inline;
+  font-family: var(--font), sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+
+/* ---------- U6: the Catalog and Book lists fade at the top and bottom instead of a hard cut under the header / at the frame ----------
+   The fade sits on the scrolling body (it does not scroll); the extra padding lets the first and last row scroll clear of it. */
+#ui .panel:is(.book-panel, .catalog-panel.shop3d) .panel-frame > .panel-body {
+  padding-top: 8px;
+  padding-bottom: 22px;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 10px, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(180deg, transparent 0, #000 10px, #000 calc(100% - 22px), transparent 100%);
+}
+
+/* ---------- O10 Book entries: a card grows to its text and a row takes the tallest card (equal heights, never cut), no synthesised italic
+   (the pixel font has no italic: a muted colour marks the field notes instead), no text under 13 px. ---------- */
+#ui .book-panel .book-grid { align-items: stretch; } /* one row = one height (the tallest card), every card fits its text */
+#ui .book-panel .book-card { height: auto; min-height: 0; overflow: visible; padding: 8px 6px 10px; border-radius: var(--r-s); }
+#ui .book-panel .book-card .book-sub,
+#ui .book-panel .book-card .book-count,
+#ui .book-panel .book-card .book-note,
+#ui .book-panel .book-best,
+#ui .book-panel .book-drop-name { font-size: 13px; font-style: normal; line-height: 1.3; }
+#ui .book-panel .book-card .book-note { opacity: 1; color: #5d4a52; }
+#ui .book-panel .book-card.unseen .book-note { color: var(--ui-muted); }
+#ui .book-panel .book-stamp { max-width: 100%; box-sizing: border-box; padding: 1px 6px; font-size: 13px; font-weight: 400; line-height: 18px; letter-spacing: 0; text-transform: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ui .book-panel .book-new { font-size: 13px; }

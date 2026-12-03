@@ -29,3 +29,15 @@ export const SQUARE_DAY_CAP = 20;
 export const SQUARE_DAY_CAP_ENABLED = false;
 /** The panel names what is left today only from this many down (no number on screen before that). */
 export const SQUARE_CAP_SHOW_AT = 5;
+/** THE STARTING TOWN life (townLife.ts, townLines.json; looks only, no pay): a townsfolk says an idle line at this % of its stops. */
+export const TOWN_IDLE_TALK_PCT = 35;
+/** Two townsfolk standing this close (px) may chat (one line each). */
+export const TOWN_PAIR_RANGE_PX = 80;
+/** A seller barks / a townsfolk waves when you come this close (px) after being farther away. */
+export const TOWN_NOTICE_RANGE_PX = 96;
+/** The same seller or townsfolk notices you again only after this long (ms). */
+export const TOWN_NOTICE_COOLDOWN_MS = 40_000;
+/** At most one notice on the whole square per this long (ms), so passing a row of stalls is not a choir. */
+export const TOWN_NOTICE_GAP_MS = 5_000;
+/** Speech bubbles on screen at once (each is one sprite = one draw call; SQUARE_DRAW_CALL_MAX). */
+export const TOWN_BUBBLES_MAX = 3;

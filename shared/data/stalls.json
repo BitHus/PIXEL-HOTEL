@@ -57,6 +57,24 @@
       "sells": [{ "kind": "packs" }],
       "fixed": ["basic_seeds", "random_blocks", "common_clothes", "rare_clothes"],
       "opens": "packs"
+    },
+    {
+      "id": "hook_kettle", "sign": "Hook & Kettle", "awning": "sky", "slice": 5,
+      "seller": { "name": "Morwen", "role": "fisher", "line": "A good table makes a plain fish taste like a feast." },
+      "cell": { "c": 1, "r": 5 },
+      "sells": [{ "kind": "furniture", "ids": ["long_table", "trestle_table", "barrel_table", "feast_long_table", "feast_long_bench", "mug_shelf", "tankard_rack", "menu_board"] }]
+    },
+    {
+      "id": "tinker_rack", "sign": "The Tinker's Rack", "awning": "rust", "slice": 5,
+      "seller": { "name": "Ned", "role": "miner", "line": "Hooks, posts and lanterns. If it hangs or holds, I have it." },
+      "cell": { "c": 18, "r": 5 },
+      "sells": [{ "kind": "furniture", "ids": ["anvil", "weapon_rack", "step_block", "brass_post", "brass_wall_lantern", "hanging_lantern", "iron_chandelier", "wall_clock"] }]
+    },
+    {
+      "id": "bolt_bobbin", "sign": "Bolt & Bobbin", "awning": "rose", "slice": 5,
+      "seller": { "name": "Hessa", "role": "merchant", "line": "Cloth by the bolt: rugs, runners, banners, curtains." },
+      "cell": { "c": 1, "r": 11 },
+      "sells": [{ "kind": "furniture", "ids": ["rug", "shop_rug", "banner", "window_curtains", "stair_runner", "pet_basket"] }]
     }
   ],
   "square": {
@@ -71,9 +89,6 @@
       { "typeId": "square_board", "col": 12, "row": 1, "facing": "down" },
       { "typeId": "bench", "col": 6, "row": 5, "facing": "down" },
       { "typeId": "bench", "col": 14, "row": 5, "facing": "down" },
-      { "typeId": "square_bed", "col": 1, "row": 5, "facing": "down" },
-      { "typeId": "square_bed", "col": 18, "row": 5, "facing": "down" },
-      { "typeId": "square_bed_long", "col": 2, "row": 12, "facing": "down" },
       { "typeId": "square_bed_long", "col": 14, "row": 12, "facing": "down" },
       { "typeId": "square_lamp", "col": 4, "row": 4, "facing": "down" },
       { "typeId": "square_lamp", "col": 17, "row": 4, "facing": "down" },

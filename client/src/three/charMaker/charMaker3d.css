@@ -535,3 +535,52 @@
 .cm3d-tile.ranked.selected {
   box-shadow: inset 0 0 0 2px var(--ui-accent, #feae34), 0 0 0 1px var(--rank);
 }
+
+/* ---------- ONE WORLD LOOK U5 (docs/ART-ONE-WORLD-LOOK.md): Body / Hair / Top / Legs / Shoes / Hat are .ui-chip pills (lantern.css
+   tokens): 40 px on an ink well, 44 px hit box, the open one = candle ring + candle text (no candle fill). In the Avatar panel they
+   are ONE row that scrolls sideways with a fade at the edges (was a wrapping grid of two rows); flex: none keeps the row its height. */
+.cm3d-tab {
+  position: relative;
+  box-sizing: border-box;
+  height: 40px;
+  min-height: 40px;
+  margin: 2px 0;
+  padding: 0 14px;
+  border-radius: var(--r-full);
+  background: var(--ui-well);
+  box-shadow: var(--ui-surface);
+  color: var(--ui-cream);
+  font-size: 14px;
+  -webkit-tap-highlight-color: transparent;
+}
+.cm3d-tab::after {
+  content: '';
+  position: absolute;
+  inset: -2px 0;
+}
+.cm3d-tab.on {
+  background: var(--ui-well);
+  box-shadow: inset 0 0 0 2px var(--ui-accent), var(--ui-ring), var(--ui-drop);
+  color: var(--ui-accent);
+}
+.cm3d-tab:active { transform: scale(0.96); }
+.cm3d-tab:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
+.cm3d-avatar-panel .cm3d-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  padding: 0 24px 2px 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 8px, #000 calc(100% - 24px), transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 8px, #000 calc(100% - 24px), transparent 100%);
+}
+.cm3d-avatar-panel .cm3d-tab {
+  flex: 0 0 auto;
+  min-width: 44px;
+  padding: 0 14px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cm3d-tab:active { transform: none; }
+}
