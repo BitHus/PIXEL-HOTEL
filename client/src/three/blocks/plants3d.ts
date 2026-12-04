@@ -5,12 +5,14 @@ import * as THREE from 'three';
 import { companionLinks, plantList, roomKeyNeighbours, type PaletteName, type Room } from '@pixel-hotel/shared';
 import { ball, box, cyl, hex, mat, matLook } from '../kit.ts';
 import { cellTop } from './blockLayout.ts';
+import type { GrowSpot } from './growRing.ts';
+import { HARVEST_POP_MS, harvestPop } from './harvestPop.ts';
 import { ripeTagSprite, ripeTagText, RIPE_TAG_Y } from './ripeTag.ts';
 import { plantLook, plantState, stageScale, type PlantForm, type PlantLook } from './plantLooks.ts';
+import { cropModelForSeed } from './cropModels3d.ts';
 
 const RECHECK_MS = 1000;
 const SHAKE_MS = 360;
-const POP_MS = 420;
 /** RUN 3D-1 #11: plants drawn bigger than the cell math alone gives, so a ripe crop reads at the outdoor zoom and peeks out from behind the avatar. */
 const PLANT_SCALE = 1.35;
 
@@ -135,6 +137,12 @@ const templates = new Map<string, THREE.Group>();
 export function plantModel(seed: string, stage: 'sprout' | 'small' | 'full'): THREE.Group {
   const key = `${seed}:${stage}`;
   let t = templates.get(key);
+  // FV2: the 13 crops have their own model per stage, at their true size (cropModels3d.ts); other seeds keep the forms below.
+  const crop = t ? null : cropModelForSeed(seed, stage);
+  if (crop) {
+    crop.scale.setScalar(PLANT_SCALE);
+    templates.set(key, (t = crop));
+  }
   if (!t) {
     const look = plantLook(seed as never);
     t = stage === 'sprout' ? sproutModel(look.form, look) : fullModel(look.form, look);
@@ -162,7 +170,7 @@ export class PlantLayer3d {
   private readonly views = new Map<string, PlantView>();
   private room: Room | null = null;
   private checkedAt = 0;
-  private readonly pops: { mesh: THREE.Group; age: number }[] = [];
+  private readonly pops: { mesh: THREE.Group; age: number; baseY: number }[] = [];
   private links: THREE.LineSegments | null = null;
   private linkSig = '';
 
@@ -253,7 +261,7 @@ export class PlantLayer3d {
     if (!v) return;
     const ghost = v.root.clone();
     this.group.add(ghost);
-    this.pops.push({ mesh: ghost, age: 0 });
+    this.pops.push({ mesh: ghost, age: 0, baseY: ghost.position.y });
   }
 
   /** The cell of the plant under a ray, or null. */
@@ -286,10 +294,10 @@ export class PlantLayer3d {
     for (let i = this.pops.length - 1; i >= 0; i--) {
       const p = this.pops[i]!;
       p.age += dtS * 1000;
-      const k = p.age / POP_MS;
-      p.mesh.position.y += dtS * 1.6;
-      p.mesh.scale.setScalar(Math.max(0.01, 1 + k * 0.3 - k * k * 1.3));
-      if (p.age >= POP_MS) {
+      const pose = harvestPop(p.age / HARVEST_POP_MS);
+      p.mesh.position.y = p.baseY + pose.lift;
+      p.mesh.scale.set(pose.sx, pose.sy, pose.sx);
+      if (p.age >= HARVEST_POP_MS) {
         this.group.remove(p.mesh);
         this.pops.splice(i, 1);
       }
@@ -298,5 +306,12 @@ export class PlantLayer3d {
 
   count(): number {
     return this.views.size;
+  }
+
+  /** FV1: every plant as a ring candidate (the base of its model in world units; growRing.growMarks picks the near ones). */
+  growSpots(): GrowSpot[] {
+    const room = this.room;
+    if (!room) return [];
+    return plantList(room).map(({ c, r, plant }) => ({ key: `${c},${r}`, x: c + 0.5, y: cellTop(room, c, r), z: r + 0.5, plant }));
   }
 }

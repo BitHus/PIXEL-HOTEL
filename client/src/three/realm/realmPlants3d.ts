@@ -7,6 +7,8 @@
 import * as THREE from 'three';
 import { companionLinks, parseRealmKey, realmKeyNeighbours, type Plant } from '@pixel-hotel/shared';
 import { ball, cyl, hex, mat } from '../kit.ts';
+import type { GrowSpot } from '../blocks/growRing.ts';
+import { HARVEST_POP_MS, harvestPop } from '../blocks/harvestPop.ts';
 import { plantModel } from '../blocks/plants3d.ts';
 import { plantState } from '../blocks/plantLooks.ts';
 import { ripeTagSprite, ripeTagText, RIPE_TAG_Y } from '../blocks/ripeTag.ts';
@@ -14,7 +16,6 @@ import { InstancedParts } from './instancedParts.ts';
 
 const RECHECK_MS = 1000;
 const SHAKE_MS = 360;
-const POP_MS = 420;
 const linkMat = new THREE.LineBasicMaterial({ color: hex('lime'), transparent: true, opacity: 0.7 });
 const glintGeo = new THREE.OctahedronGeometry(0.06, 0);
 let spliceTemplate: THREE.Group | null = null;
@@ -44,7 +45,7 @@ export class RealmPlants3d {
   private readonly views = new Map<string, View>();
   private plants: Readonly<Record<string, Plant>> = {};
   private checkedAt = 0;
-  private readonly pops: { mesh: THREE.Group; age: number }[] = [];
+  private readonly pops: { mesh: THREE.Group; age: number; baseY: number }[] = [];
   private readonly parts = new InstancedParts(this.group);
   private links: THREE.LineSegments | null = null;
   private linkSig = '';
@@ -62,6 +63,16 @@ export class RealmPlants3d {
   /** OW4: plant proxies shown and instanced meshes drawn (perf, e2e). */
   get counts(): { plants: number; drawn: number } {
     return { plants: this.views.size, drawn: this.parts.drawn };
+  }
+
+  /** FV1: every plant as a ring candidate (the base of its model in world units; growRing.growMarks picks the near ones). */
+  growSpots(): GrowSpot[] {
+    const out: GrowSpot[] = [];
+    for (const [host, plant] of Object.entries(this.plants)) {
+      const c = parseRealmKey(host);
+      if (c) out.push({ key: host, x: c.x + 0.5, y: c.y + 1, z: c.z + 0.5, plant });
+    }
+    return out;
   }
 
   /** Shows these plants at `now` (the API clock); only changed plants are rebuilt. */
@@ -146,7 +157,7 @@ export class RealmPlants3d {
     if (!v) return;
     const ghost = v.root.clone();
     this.parts.add(ghost);
-    this.pops.push({ mesh: ghost, age: 0 });
+    this.pops.push({ mesh: ghost, age: 0, baseY: ghost.position.y });
   }
 
   update(dtS: number, t: number, now: number): void {
@@ -169,10 +180,10 @@ export class RealmPlants3d {
     for (let i = this.pops.length - 1; i >= 0; i--) {
       const p = this.pops[i]!;
       p.age += dtS * 1000;
-      const k = p.age / POP_MS;
-      p.mesh.position.y += dtS * 1.6;
-      p.mesh.scale.setScalar(Math.max(0.01, 1 + k * 0.3 - k * k * 1.3));
-      if (p.age >= POP_MS) {
+      const pose = harvestPop(p.age / HARVEST_POP_MS);
+      p.mesh.position.y = p.baseY + pose.lift;
+      p.mesh.scale.set(pose.sx, pose.sy, pose.sx);
+      if (p.age >= HARVEST_POP_MS) {
         this.parts.remove(p.mesh);
         this.pops.splice(i, 1);
       }

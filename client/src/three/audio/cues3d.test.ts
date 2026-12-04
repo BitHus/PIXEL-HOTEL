@@ -70,6 +70,7 @@ describe('cues are soft, finite and short', () => {
     ['wind', C.windGust(1, r)],
     ['bird', C.birdChirp(r)],
     ['cricket', C.cricket(r)],
+    ['ripeChime', C.ripeChime()],
   ];
   for (const [name, parts] of all) {
     it(name, () => {

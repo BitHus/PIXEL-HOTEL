@@ -95,6 +95,7 @@ import { createRealmHud3d } from './realmHud3d.ts';
 import { createRealmInput3d } from './realmInput3d.ts';
 import { kindColors, meshLookOf } from './realmLooks.ts';
 import { RealmPlants3d } from './realmPlants3d.ts';
+import { createPlantMarks3d } from '../blocks/plantMarks3d.ts';
 import { Forage3d } from './forage3d.ts';
 import { createRealmArrival3d } from './realmArrival3d.ts';
 import { arrivalSpot } from './realmArrivalPlan.ts';
@@ -285,6 +286,8 @@ export function setupRealm3d(h: Realm3dHooks) {
   const cam = createRealmCamera(new THREE.Vector3());
   h.stage.onResize((w, hh) => cam.setSize(w, hh));
   const plants = new RealmPlants3d(scene);
+  // FV1 GROW RING on the land: the same station-timer ring over plants near the avatar (blocks/growRing.ts).
+  const plantMarks = createPlantMarks3d(h.ui, (p) => cam.toScreen(p), () => ({ w: innerWidth, h: innerHeight }));
   // C3 TOY BLOCKS: song keys, cushion, bell, lantern panes + lights on the toy blocks of the land.
   const toys = new RealmToys3d(scene);
   // G6 WILD PATCHES: the forage spots of the island (instanced markers; a punch on one picks it via api.realmForage).
@@ -975,6 +978,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         break;
       case 'harvested':
         plants.harvestFx(realmKey(cell));
+        fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 6); // FV3 dirt puff at the root (the host block's colour)
         h.block('broken', { id: 'thatch', progress: 1 });
         await refresh(res.changed);
         gains(res.gains);
@@ -1293,6 +1297,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       fx.update(dt, t);
       fx.cracks(crackList());
       plants.update(dt, t, apiNow());
+      plantMarks.frame(plants.growSpots(), feet, apiNow());
       trees.update();
       lanterns.update(t);
       snow.update(dt, t, feet);

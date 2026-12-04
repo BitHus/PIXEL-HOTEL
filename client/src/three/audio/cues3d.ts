@@ -256,6 +256,15 @@ export function springBoing(apex: number): CuePart[] {
   ];
 }
 
+/** FV18 RIPE CHIME: a plant you can see just ripened. Two soft rising bell notes, quieter than the call bell. */
+export function ripeChime(): CuePart[] {
+  return [
+    { t: 'tone', wave: 'sine', f0: 1175, f1: 1175, s: 0.32, g: 0.035 },
+    { t: 'tone', wave: 'sine', f0: 1568, f1: 1568, s: 0.4, g: 0.03, delay: 0.09 },
+    { t: 'tone', wave: 'triangle', f0: 3136, f1: 3136, s: 0.1, g: 0.008, delay: 0.09 },
+  ];
+}
+
 /** CALL BELL: one bright "ding" of a counter bell (higher and shorter than the night bell). */
 export function callBellDing(): CuePart[] {
   return [

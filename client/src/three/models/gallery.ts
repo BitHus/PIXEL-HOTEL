@@ -8,6 +8,7 @@ import { bx, modelStats } from './common.ts';
 import { treeGallery, TREE_GALLERY_COLS, TREE_GALLERY_ROWS, tickTreeGallery } from './treeGallery.ts';
 import { homesteadGallery } from './homesteadGallery.ts';
 import { EXTRA_MODELS } from './extraGallery.ts';
+import { cropGallery } from './cropGallery.ts';
 
 const params = new URLSearchParams(location.search);
 const only = params.get('only')?.split(',').filter(Boolean);
@@ -15,9 +16,11 @@ const only = params.get('only')?.split(',').filter(Boolean);
 const treeMode = params.get('trees') === '1';
 // ?homestead=1: the R4 composite of realm ground + trees + outdoor pieces (models/homesteadGallery.ts).
 const homeMode = params.get('homestead') === '1';
+// ?crops=1[&crop=<id>]: the FV2 crop stages (models/cropGallery.ts).
+const cropMode = params.get('crops') === '1';
 // Non-furniture models (the cat, statues: models/extraGallery.ts) are shown as fake 1 x 1 types when ?only names them.
 const extraTypes = (only ?? []).filter((id) => EXTRA_MODELS[id]).map((id) => ({ id, name: id, w: U, d: U, wall: false, onSurface: false }));
-const types = treeMode || homeMode ? [] : [...FURNITURE_TYPES.filter((t) => !only || only.includes(t.id)), ...extraTypes];
+const types = treeMode || homeMode || cropMode ? [] : [...FURNITURE_TYPES.filter((t) => !only || only.includes(t.id)), ...extraTypes];
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));
@@ -37,8 +40,8 @@ scene.add(hemi, sun, sun.target);
 
 const SLOT = 5;
 const treePick = params.get('tree') ?? undefined; // one tree: kind:stage, kind:inst, before:0
-const cols = treeMode ? (treePick ? 1 : TREE_GALLERY_COLS) : Math.min(types.length, Math.max(1, Math.ceil(Math.sqrt(types.length * 1.6))));
-const rows = treeMode ? (treePick ? 1 : TREE_GALLERY_ROWS) : Math.ceil(types.length / cols);
+const cols = cropMode ? 1 : treeMode ? (treePick ? 1 : TREE_GALLERY_COLS) : Math.min(types.length, Math.max(1, Math.ceil(Math.sqrt(types.length * 1.6))));
+const rows = cropMode ? 1 : treeMode ? (treePick ? 1 : TREE_GALLERY_ROWS) : Math.ceil(types.length / cols);
 const labels = document.getElementById('labels')!;
 const tags: { el: HTMLElement; at: THREE.Vector3 }[] = [];
 let tris = 0;
@@ -102,6 +105,17 @@ if (treeMode) {
   calls += s.calls;
 }
 if (homeMode) homesteadGallery(scene, 0, 0);
+if (cropMode) {
+  const s = cropGallery(scene, SLOT / 2, SLOT / 2, params.get('crop') ?? undefined, (text, at) => {
+    const el = document.createElement('div');
+    el.className = 'lbl';
+    el.innerHTML = text;
+    labels.appendChild(el);
+    tags.push({ el, at });
+  });
+  tris += s.tris;
+  calls += s.calls;
+}
 const hand = types.filter((t) => HAND_MADE[t.id]).length;
 document.getElementById('count')!.textContent = `${types.length} types: ${hand} hand-made, ${types.length - hand} fallback; ${tris} triangles, ${calls} draw calls, ${flames.filter((f) => f.light).length} point lights`;
 
@@ -116,6 +130,7 @@ let zoom = Number(params.get('zoom') ?? (only ? 60 : 20));
 if (params.get('fit') === '1' && types.length === 1) zoom = Math.min(112, (innerWidth * 0.86) / ((types[0]!.w + types[0]!.d) / U * 0.7071 + 0.5));
 target.set((cols * SLOT) / 2, 0.8, (rows * SLOT) / 2);
 if (homeMode) target.set(6, 0.4, 5);
+if (cropMode) target.y = 0.25;
 
 function placeCamera(): void {
   const dir = new THREE.Vector3(Math.sin(yaw) * Math.cos(PITCH), Math.sin(PITCH), Math.cos(yaw) * Math.cos(PITCH));

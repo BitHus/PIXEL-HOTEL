@@ -18,7 +18,7 @@ import { areaSoundOn } from './areaSoundFlag.ts';
 import { lifeFlags } from '../../api/lifeFlags.ts';
 import { realmSkyNow } from '../realm/realmSkyNow.ts';
 import { soundZoneAt, ZoneHold, areaLandOf, type SoundZone } from './soundZone3d.ts';
-import { frogCroak, gullCry, millCreak, stoneHum, birdChirp, callBellDing, songChime, springBoing, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, coinShower, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
+import { frogCroak, gullCry, millCreak, stoneHum, birdChirp, callBellDing, ripeChime, songChime, springBoing, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, coinShower, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
 import { footstep, placeSurface, type Surface } from './surfaces3d.ts';
 import { toastCue, watchToasts } from './uiCues3d.ts';
 import { cueMs, VoiceLimiter, type StartOpts } from './voiceLimiter.ts';
@@ -29,7 +29,7 @@ const AMBIENCE_KEY = 'pixelhotel.ambience3d';
 const PLAIN_SFX_MS = 250;
 
 /** THE LIVING TAVERN cue names (cues3d.ts) with their throttle gap in ms. */
-const CUE_GAP_MS = { gurgle: 70, clink: 120, kaching: 180, cheer: 900, party: 3000, laugh: 1500, bell: 1500, tick: 40, whoosh: 120, toast: 350, fanfare: 1200, error: 250, step: 110, pill: 90 } as const;
+const CUE_GAP_MS = { gurgle: 70, clink: 120, kaching: 180, cheer: 900, party: 3000, laugh: 1500, bell: 1500, tick: 40, whoosh: 120, toast: 350, fanfare: 1200, error: 250, step: 110, pill: 90, ripe: 700 } as const;
 
 class Audio3d {
   private sound: Sound | null = null;
@@ -227,6 +227,11 @@ class Audio3d {
     if (kind === 'song') this.cue(songChime(noteHz(v)), { key: `song${v}`, gapMs: 60 });
     else if (kind === 'spring') this.cue(springBoing(v), { key: 'spring', gapMs: 120 });
     else this.cue(callBellDing(), { key: 'callbell', gapMs: 150 });
+  }
+
+  /** FV18: a plant you can see just ripened (quiet; one chime at most every 0.7 s, so a ripe row is not a siren). */
+  ripe(): void {
+    this.cue(ripeChime(), { key: 'ripe', gapMs: CUE_GAP_MS.ripe });
   }
 
   /** A short tune of [Hz, ms] notes (a music box, the bard's stool; 2D Sound.playTune). */

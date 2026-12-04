@@ -74,6 +74,8 @@ export class WorldMarks3d {
   constructor(
     ui: HTMLElement,
     private readonly toScreen: (p: THREE.Vector3) => { x: number; y: number },
+    /** False for a second, decorative layer (FV1 plant rings): it must not replace the tavern's tap-forgiveness list. */
+    private readonly publish = true,
   ) {
     this.layer = document.createElement('div');
     this.layer.className = 'world-marks';
@@ -99,7 +101,7 @@ export class WorldMarks3d {
     this.layer.style.display = on ? '' : 'none';
     if (!on) {
       this.placed = [];
-      setPlacedMarks(this.placed);
+      if (this.publish) setPlacedMarks(this.placed);
     }
   }
 
@@ -215,7 +217,7 @@ export class WorldMarks3d {
       this.recs.delete(thing);
     }
     this.placed = placed;
-    setPlacedMarks(placed);
+    if (this.publish) setPlacedMarks(placed);
   }
 
   /** True when this thing's mark is drawn now (not hidden under the HUD or off the screen). */
@@ -227,6 +229,6 @@ export class WorldMarks3d {
     for (const r of this.recs.values()) r.el.remove();
     this.recs.clear();
     this.placed = [];
-    setPlacedMarks(this.placed);
+    if (this.publish) setPlacedMarks(this.placed);
   }
 }

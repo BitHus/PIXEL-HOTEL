@@ -23,6 +23,7 @@ import { blockLook } from '../blocks/blockLooks.ts';
 import { Ghost3d, GhostTag, REFUSAL_TAGS, type GhostMode, type GhostShape } from '../blocks/ghost3d.ts';
 import { hex } from '../kit.ts';
 import { PlantLayer3d } from '../blocks/plants3d.ts';
+import { createPlantMarks3d } from '../blocks/plantMarks3d.ts';
 import { HitLabel } from '../blocks/hitLabel.ts';
 import type { Screen } from '../core/input.ts';
 import type { Particles3d } from '../core/particles3d.ts';
@@ -82,6 +83,17 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
   const { api, me, toast } = h;
   const blocks = new BlockLayer3d(h.parent);
   const plants = new PlantLayer3d(h.parent);
+  // FV1 GROW RING: the station timer ring over every growing plant near the avatar (blocks/growRing.ts, drawn by the world mark family).
+  const ringV = new THREE.Vector3();
+  const plantMarks = createPlantMarks3d(
+    h.ui,
+    (p) => {
+      const rc = h.canvas.getBoundingClientRect();
+      ringV.copy(p).project(h.rayAt({ x: 0, y: 0 }).camera);
+      return { x: rc.left + ((ringV.x + 1) / 2) * rc.width, y: rc.top + ((1 - ringV.y) / 2) * rc.height };
+    },
+    () => ({ w: innerWidth, h: innerHeight }),
+  );
   let room: Room | null = null;
   // W-B7 DC16 UNDO LINE: the last placed line (a hold-line or one place), 6 s, one chip above the hotbar.
   const undo = setupBlockUndo3d({
@@ -271,6 +283,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     }
     if (res.kind === 'harvested') {
       plants.harvestFx(c, r);
+      h.particles?.burst('dust', c + 0.5, cellTop(before, c, r) + 0.05, r + 0.5, 6); // FV3 dirt puff at the root
       if (res.clothing) {
         const c = getClothing(res.clothing);
         toast(['New clothes unlocked: ', c ? { name: c.name, rank: rankOf(res.clothing) } : res.clothing, '.']);
@@ -612,6 +625,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       const now = Date.now();
       blocks.update(dt, now);
       plants.update(dt, t, now);
+      plantMarks.frame(plants.growSpots(), { x: me.c.root.position.x, z: me.c.root.position.z }, now);
     },
     /** For the e2e hook and the stats line. */
     stats: () => ({ ...blocks.stats(), plants: plants.count(), selected }),
