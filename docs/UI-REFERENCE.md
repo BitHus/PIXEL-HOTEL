@@ -353,3 +353,14 @@ First-steps card, hint chip and guide pointer are styled in client/src/ui/guideC
 - Hotbar + Bag bottom centre (unchanged). Orders strip bottom-left on a phone (ends left of the stack), bottom centre on a wide screen. Toasts: under the top bar on a wide screen, above the hotbar left of the stack on a phone.
 - Runs (crypt, mine): hp bar where the player chip is, floor / depth next to it; Potion, Food, Leave / Rope up / Abandon as corner discs bottom-right; the run bag pill and the run money stay bottom centre.
 - Icons: one place, three/core/hudIcons.ts (role -> icon name); a PNG of that name in client/src/assets/ui/icons/ wins. 32 px on the disc, whole pixels.
+
+## World marker family (4 Dec, owner: "rommelig, te groot of lelijk"; three.html; rules core/worldMarks.ts, look core/worldMarks.css)
+Everything that floats over a thing in the 3D world is ONE family. Picture: docs/art-sheets/markers-4dec-family-sheet.png.
+- ONE mark per thing, the highest tier wins: guide > ready > busy > info. The guide mark REPLACES a station's mark; nothing is ever stacked.
+- Looks (CSS px, fixed at every zoom): BUSY = 20 px thin ring (3 px stroke) that fills clockwise from the top, an ink rim and a dim track, the middle stays open, 50% faded when the avatar is over 5 cells away. READY = 20 px gold disc with an ink tick. LOW = 10 px filled amber dot; EMPTY = 10 px HOLLOW amber dot + '0'. ORDER = 22 px cream disc with the 16 px item icon; the tray holds it = gold rim inside + a small corner tick. GUIDE = 20 x 24 px gold pin.
+- Show only what is useful: an idle station and a fine tap show NOTHING. A count shows only when it is <= 2, empty, or the avatar stands at the piece (within 2 cells, or pours there).
+- Colours (Endesga): ink #181425 outline 1.5 px on every mark, busy and plain cream #ead4aa, ready and guide gold #feae34, low and empty amber #f77622. No dark filled plate, no glow, no card. Colour is never the only cue: fill amount, tick, hollow or filled, a digit, the pin shape.
+- Motion: ready = ONE pulse of 520 ms, then still; guide = a slow 3 px bob; everything else is still. Reduced motion = nothing moves.
+- Touch: the visible mark is small, its touch box is an invisible 44 px square (tap forgiveness: a tap in it counts as a tap on the thing). The layer itself takes no pointer events.
+- Never under the HUD: a mark that would overlap the top bar, the corner stack or the compass moves at most 22 px out of the way, else it is not drawn. Hidden under an open panel, the bag and chat drawers, and outside the tavern rooms.
+- A new floating mark anywhere (realm, lake, town) uses these tokens (MARK in core/worldMarks.ts) and looks; do not add a new shape or a card.

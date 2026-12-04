@@ -19731,3 +19731,26 @@ START-UP AUDIT (L9, 3 Dec, code reading): first load = main.ts start(): webgl ch
   9 tabs with ?life=1: it scrolls sideways with the edge fade (panelShell.tabBar), not one row at 360 px.
 - TESTS: shared/src/bookLand.test.ts (24), realm/dailyFinds.test.ts (+ seen key, no xp), client ui/bookLandText.test.ts (also: critter ids =
   critterPlan CRITTER_KINDS), api/landSightings.test.ts. simulate + balance tests unchanged and green. Not seen in a browser.
+
+## WORLD MARK FAMILY (ui + coder 4 Dec; owner phone shot docs/owner-shots/4dec-tavern-markers.jpg; UI-REFERENCE 'World marker family'; no rules, no SAVE bump)
+- WHY: three unrelated, large, dark-filled marker styles floated in one small room (3D timer ring 34 px with a black middle, the HTML tap card, the guide's ring + arrow + halo on the same stove, under the compass).
+- FILES: client/src/three/core/worldMarks.ts (PURE: tiers, looks, tokens MARK, stationMark / stockMark / orderMark / guideMark, oneMarkPerThing, markOpacity, markMotion, markSize,
+  placeMark (HUD avoid), markTouchBox / markHit / withTouchBox; worldMarks.test.ts 24 tests), core/worldMarks3d.ts (the drawing: one HTML layer .world-marks, z 12, pointer-events none, one
+  element per thing, writes only changes; reads the HUD boxes .hud3d-top (as a full-width band) / .hud3d-col / .rot3d-compass twice a second), core/worldMarks.css, core/worldMarkStore.ts (plain
+  module state: the guide's station uid + the marks as placed this frame), tavern/tavernMarks.ts (PURE: the tavern's marks from stationRings + serviceTags + taps + open guest wishes + the guide uid;
+  tavernMarks.test.ts 9 tests), wired in tavern/tavernLife3d.ts drawMarks (every frame).
+- GONE: tavern/stationTimer3d.ts (the instanced 3D rings), the service tag CARD of serviceTags3d.ts (only its off-screen edge disc is left, 28 px, family colours), the 3D ball order marker + green
+  ring of guests3d.ts (GuestViews3d.markSpot gives the head spot now), readyPopScale / readyBob / STATION_RING_* of stationTimer.ts.
+- GUIDE: progress3d sets worldMarkStore.setGuideStation(uid) when the target is a placed piece AND a mark layer claimed it (claimGuideStation: the tavern does while it is on screen); then
+  highlight3d draws NO ring + arrow there and the family's pin replaces the station's ring / tick. Unclaimed (hotel, other rooms) = the old 3D mark, itself 60% of its old size.
+- TOUCH: game/tapForgive3d.ts widens a piece's / guest's screen box by its mark's 44 px box (withTouchBox + placedMarkOf). Seen: a tap 14 px above the tick's centre walks to the stove and collects.
+- REGULARS: a regular's name tag (regulars3d.ts) sits 3 px above the guest's order mark when there is one (it used to cover it).
+- NEAR / FAR: MARK_NEAR_PX 64 (count at the taps), MARK_FAR_PX 160 (busy ring 50%), MARK_LOW_COUNT 2, MARK_NUDGE_MAX 22, MARK_HUD_PAD 4. They are look constants (client), not game rules.
+- SEEN: headless Chromium + swiftshader WebGL, the real tavern, 412x915 dpr 2, three.html?e2e&square=0: e2e/tools/markers-4dec.mjs <tag> (needs vite dev on :5199; GUIDE=cook|none, QUICK=1,
+  STAND=dx,dy) -> docs/art-sheets/markers-4dec-<tag>-*.png; all looks by the real layer on a plain page: e2e/tools/markers-4dec-sheet.mjs -> markers-4dec-family-sheet.png.
+  TOOL NOTES: the avatar walks only through `g.api.walk(p).then((path) => g.me.follow(path, null, false))` (api.walk alone moves nothing on screen); the software renderer runs the walk slowly, wait
+  until me.pos stands still; a state change made straight through the API shows in the marks only after the tavern's next refresh (up to some seconds headless); unloadTap 'all' gives NO empty mark
+  (only a tap that RAN dry is 'empty'), so the hollow dot is on the sheet only.
+- NOT SEEN: a real phone; the empty tap and the served order in the real room; the ready pulse in motion (stills only); two tap stands side by side (their dots + digits could touch).
+- HOOK (not adopted yet): the realm / land marks (realm/guideMark3d.ts amber glow, realmLandmarks3d found markers), the block / cell guide ring of highlight3d.ts, the lantern hunt and the lake can
+  adopt the family: build WorldMark data, call oneMarkPerThing, draw with a WorldMarks3d layer (or a 3D twin that reads MARK), and claim the guide station with claimGuideStation(true).
