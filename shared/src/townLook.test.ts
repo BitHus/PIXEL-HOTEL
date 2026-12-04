@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isPaletteName } from './palette.ts';
 import { TOWN } from './square.ts';
 import { SQUARE_FESTIVALS } from './squareFestival.ts';
-import { FACADE_VARIANTS, facadeLook, hasChimney, lampBanner, ROOF_TILES, SHOP_SIGNS, townFacades } from './townLook.ts';
+import { CHIMNEY_KINDS, chimneyKind, FACADE_VARIANTS, facadeLook, hasChimney, lampBanner, ROOF_TILES, SHOP_SIGNS, TOWN_LANDMARKS, townFacades } from './townLook.ts';
 
 describe('TM2 TOWN LOOK: facade variants', () => {
   const looks = townFacades();
@@ -78,6 +78,47 @@ describe('TM7 TOWN LOOK: roofs and extras', () => {
     expect(looks.filter((l) => l.balcony).length).toBeGreaterThanOrEqual(4);
     expect(new Set(TOWN.buildings.map((b) => b.floors))).toEqual(new Set([1, 2, 3]));
     expect(TOWN.buildings.filter((b) => b.gable).length).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe('HOUSE LOOK v2 (owner 4 Dec): colour variety, chimneys, awnings, landmarks', () => {
+  const looks = townFacades();
+
+  it('washes, timbers and awnings are palette colours; the town mixes plain and washed plaster, three timbers, brick and stone', () => {
+    for (const l of looks) for (const c of [l.timber, ...(l.wash ? [l.wash] : []), ...(l.awning ?? [])]) expect(isPaletteName(c), c).toBe(true);
+    expect(looks.filter((l) => l.wash).length).toBeGreaterThanOrEqual(8);
+    expect(looks.filter((l) => !l.wash).length).toBeGreaterThanOrEqual(8);
+    expect(new Set(looks.map((l) => l.timber)).size).toBeGreaterThanOrEqual(3);
+    expect(looks.filter((l) => l.base === 'brick').length).toBeGreaterThanOrEqual(3);
+    expect(looks.filter((l) => l.base === 'stone').length).toBeGreaterThanOrEqual(4);
+    TOWN.buildings.forEach((b, i) => {
+      if (looks[i]!.variant === 'stone') expect(looks[i]!.base, b.name).toBe('stone');
+    });
+  });
+
+  it('every shop with a sign has an awning, a few other houses too; the tavern has neither awning nor hood', () => {
+    TOWN.buildings.forEach((b, i) => {
+      if (looks[i]!.sign) expect(looks[i]!.awning, b.name).not.toBeNull();
+    });
+    expect(looks.filter((l) => l.awning && !l.sign).length).toBeGreaterThanOrEqual(1);
+    const t = looks[TOWN.buildings.findIndex((b) => b.typeId === 'town_tavern')]!;
+    expect(t).toMatchObject({ awning: null, hood: false, landmark: null, chimneyKind: 'brick' });
+  });
+
+  it('chimneys come in all three builds, stable per house', () => {
+    const kinds = new Set(TOWN.buildings.filter(hasChimney).map(chimneyKind));
+    for (const k of CHIMNEY_KINDS) expect(kinds.has(k), k).toBe(true);
+    TOWN.buildings.forEach((b, i) => expect(looks[i]!.chimneyKind).toBe(chimneyKind(b)));
+  });
+
+  it('the three landmarks stand in the town, each once, on three-floor houses, in stone', () => {
+    const found = TOWN.buildings.map((b, i) => [b, looks[i]!] as const).filter(([, l]) => l.landmark);
+    expect(found.map(([, l]) => l.landmark).sort()).toEqual(['guild', 'hall', 'tower']);
+    for (const [b, l] of found) {
+      expect(TOWN_LANDMARKS[b.name]).toBe(l.landmark);
+      expect(b.floors, b.name).toBe(3);
+      expect(l.base).toBe('stone');
+    }
   });
 });
 

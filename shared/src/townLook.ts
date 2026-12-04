@@ -39,9 +39,37 @@ export interface FacadeLook {
   balcony: boolean;
   /** TM7: a lean-to shed against one side. */
   shed: boolean;
+  /** HOUSE LOOK v2 (owner 4 Dec: 'more colour variety, warm harmony'): a wash mixed into the plaster (a pale pink, yellow, ochre, sky or
+   * sage limewash), or null for the plain plaster. */
+  wash: PaletteName | null;
+  /** HOUSE LOOK v2: the colour of the beams and posts (dark walnut, near-black Tudor timber or light oak). */
+  timber: PaletteName;
+  /** HOUSE LOOK v2: what the ground floor is built of: plaster between timbers, red BRICK, or STONE (the stone variant, the landmarks). */
+  base: 'plaster' | 'brick' | 'stone';
+  /** HOUSE LOOK v2: the chimney's build (only drawn when chimney is true); townLook chimneyKind. */
+  chimneyKind: ChimneyKind;
+  /** HOUSE LOOK v2: a striped cloth awning over the ground-floor window ([stripe, stripe]), or null. Shops always have one. */
+  awning: [PaletteName, PaletteName] | null;
+  /** HOUSE LOOK v2: a little pent roof over the door. */
+  hood: boolean;
+  /** HOUSE LOOK v2: a TOWN LANDMARK (taller, with its own crown), or null. */
+  landmark: Landmark | null;
 }
 
-const PLASTERS: readonly PaletteName[] = ['cream', 'skin', 'cream', 'white'];
+/** The chimney builds: brick with two pots, a squat stone stack with a slab cap, a tall narrow clay flue. */
+export type ChimneyKind = 'brick' | 'stone' | 'tall';
+export const CHIMNEY_KINDS: readonly ChimneyKind[] = ['brick', 'stone', 'tall'];
+
+/** The town's LANDMARKS (owner 4 Dec): the town hall (a clock gable and a bell turret on the ridge), the bell tower (a belfry rising over
+ * the roof) and the guild house (a cross gable with a crest and banners). Picked by the house's name in the town data. */
+export type Landmark = 'hall' | 'tower' | 'guild';
+export const TOWN_LANDMARKS: Readonly<Record<string, Landmark>> = { 'Weigh house': 'hall', 'Watch house': 'tower', "Dyers' hall": 'guild' };
+
+const PLASTERS: readonly PaletteName[] = ['cream', 'skin', 'cream', 'white', 'sand', 'cream'];
+/** Limewashes mixed into the plaster (a third of the way): warm pastels, now and then a cool one; null = plain. */
+const WASHES: readonly (PaletteName | null)[] = [null, 'rose', 'butter', null, 'sand', 'sky', null, 'lime', 'orange'];
+const TIMBERS: readonly PaletteName[] = ['walnut', 'walnut', 'outline', 'oak'];
+const AWNINGS: readonly [PaletteName, PaletteName][] = [['crimson', 'cream'], ['forest', 'cream'], ['navy', 'cream'], ['plum', 'butter'], ['orange', 'cream'], ['pine', 'sand']];
 const SHUTTERS: readonly PaletteName[] = ['forest', 'navy', 'crimson', 'pine', 'plum'];
 const BLOOMS: readonly PaletteName[] = ['red', 'butter', 'orchid', 'white', 'orange', 'rose'];
 /** The roof tile kinds of the town: a tile colour, its second course tone and the ridge. Unknown names tile in their own colour. */
@@ -73,6 +101,11 @@ const isSign = (s: unknown): s is ShopSign => typeof s === 'string' && (SHOP_SIG
 /** True when building `index` carries a chimney: every other house of the data order, and always the tavern (TM1 had 4; the smoke
  * of TM2 wants a town that looks lived in). Shared with the smoke (townHouses3d.ts townChimneys). */
 export const hasChimney = (b: TownBuilding, index: number): boolean => b.typeId === 'town_tavern' || index % 2 === 0;
+
+/** The chimney build of a house (stable, from its place): the tavern's is brick. Shared with the smoke (the tall flue stands higher). */
+export function chimneyKind(b: TownBuilding): ChimneyKind {
+  return b.typeId === 'town_tavern' ? 'brick' : CHIMNEY_KINDS[mix(b.col + 3, b.row + b.floors) % CHIMNEY_KINDS.length]!;
+}
 
 /** A house's place in its block (data order): neighbours of a block never share a facade variant. */
 function blockRank(b: TownBuilding, index: number): number {
@@ -109,6 +142,27 @@ export function facadeLook(b: TownBuilding, index: number): FacadeLook {
     dormers: tavern ? 2 : extras.includes('dormer') && !b.gable ? (b.w >= 5 || (b.front !== 'down' && b.front !== 'up' && b.d >= 5) ? 2 : 1) : 0,
     balcony: !tavern && upper && extras.includes('balcony'),
     shed: extras.includes('shed'),
+    ...lookV2(b, index, k, variant, tavern),
+  };
+}
+
+/** HOUSE LOOK v2 (owner 4 Dec): wash, timber, ground-floor build, chimney build, awning, door hood, landmark. */
+function lookV2(b: TownBuilding, index: number, k: number, variant: FacadeVariant, tavern: boolean): Pick<FacadeLook, 'wash' | 'timber' | 'base' | 'chimneyKind' | 'awning' | 'hood' | 'landmark'> {
+  const landmark = TOWN_LANDMARKS[b.name] ?? null;
+  const h = mix(b.col + 11, b.row + 5);
+  const plaster = PLASTERS[k % PLASTERS.length]!;
+  // A white house wears near-black Tudor timbers half the time; the tavern keeps its walnut.
+  const timber: PaletteName = tavern ? 'walnut' : plaster === 'white' && h % 2 === 0 ? 'outline' : TIMBERS[h % TIMBERS.length]!;
+  const base = variant === 'stone' || landmark ? 'stone' : !tavern && h % 5 === 1 ? 'brick' : 'plaster';
+  const shop = !tavern && isSign(b.sign);
+  return {
+    wash: tavern || landmark ? null : WASHES[(h >> 2) % WASHES.length]!,
+    timber,
+    base,
+    chimneyKind: chimneyKind(b),
+    awning: tavern ? null : shop || h % 7 === 3 ? AWNINGS[(index + h) % AWNINGS.length]! : null,
+    hood: !tavern && !landmark && h % 3 !== 0,
+    landmark,
   };
 }
 
