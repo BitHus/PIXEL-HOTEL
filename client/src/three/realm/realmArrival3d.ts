@@ -81,6 +81,7 @@ export function createRealmArrival3d(h: RealmArrivalHooks) {
   let birds: { lift: number | null; still: boolean } | null = null;
   let glint: { at: Pt3; findId: string } | null = null;
   let glintShown = false;
+  let hushed = false;
   // I2a: the punch target glow on a punchable dirt edge (one translucent box + edges, pulsing), until the first punch on this device.
   const edgeGeo = new THREE.BoxGeometry(1.06, 1.06, 1.06);
   const edgeFill = new THREE.MeshBasicMaterial({ color: 0xfeae34, transparent: true, opacity: 0.28, depthWrite: false, depthTest: false });
@@ -205,7 +206,8 @@ export function createRealmArrival3d(h: RealmArrivalHooks) {
       card.hidden = true;
       if (!on || !spot) return;
       door = { ...spot.doorstep };
-      if (!punchDone) edge = punchEdge(door, (x, y, z) => { const k = kindOf(g, x, y, z); return k === 'air' ? '' : k; }, (x, z) => groundY(g, x, z));
+      // Terrain kinds carry a 't:' prefix ('t:dirt', 't:stone'): PUNCH_EDGE_KINDS are the plain names.
+      if (!punchDone) edge = punchEdge(door, (x, y, z) => { const k = kindOf(g, x, y, z); return k === 'air' ? '' : k.startsWith('t:') ? k.slice(2) : k; }, (x, z) => groundY(g, x, z));
       awayZ = spot.side === 'south' ? 1 : -1;
       const marks = realmLandmarks(g.gen, g.seed);
       const at = signSpot(door, awayZ, (x, z) => groundY(g, x, z), (x, y, z) => getCell(g, x, y, z) === R_AIR);
@@ -273,7 +275,7 @@ export function createRealmArrival3d(h: RealmArrivalHooks) {
         if (!any) birds = null; // all flown: they do not come back this visit
       }
       // I2a: the punch target glow (not while the arrival shot runs; reduced motion = steady).
-      edgeMark.visible = !!edge && !shot && !punchDone && (!needs || needs(box.set(v.set(edge.x, edge.y, edge.z), v.clone().addScalar(1)), false));
+      edgeMark.visible = !!edge && !shot && !punchDone && !hushed && (!needs || needs(box.set(v.set(edge.x, edge.y, edge.z), v.clone().addScalar(1)), false));
       if (edge && edgeMark.visible) {
         edgeMark.position.set(edge.x + 0.5, edge.y + 0.5, edge.z + 0.5);
         edgeFill.opacity = still ? 0.3 : 0.2 + 0.14 * (0.5 + 0.5 * Math.sin(t * 5));
@@ -301,6 +303,10 @@ export function createRealmArrival3d(h: RealmArrivalHooks) {
           });
         }
       } else card.hidden = true;
+    },
+    /** LAND MARKS: the guide shows its own mark on the land (guideMark3d.ts): the first-visit punch glow keeps quiet meanwhile (one glow at a time). */
+    hush(on: boolean): void {
+      hushed = on;
     },
     /** I2a: the player punched a block: the punch glow is over on this device. */
     punched(): void {
