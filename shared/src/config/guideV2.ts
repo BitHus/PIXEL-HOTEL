@@ -24,3 +24,12 @@ export const GUIDE_V2_SEED_STEP = 'first_seed';
 export const LAND_DEED_KEY = 'pixel-hotel.land-deed';
 /** Device storage key of the guide v2 state (client; not in the save). */
 export const GUIDE_V2_KEY = 'pixel-hotel.guide-v2';
+/** FIRST SEED PITY (shared/src/guideFirstSeed.ts): during the guide's first_seed step the seed is certain by this many broken dirt
+ *  blocks on the land (each break still rolls its normal 5%). OWNER OPEN number. One seed, once per device; never outside that step. */
+export const GUIDE_FIRST_SEED_PITY = 8;
+/** The seed the pity gives (the seed a dirt block drops). */
+export const GUIDE_FIRST_SEED_PITY_SEED = 'dirt_seed';
+/** The block id (blocks.json) whose breaks count for the pity: terrain dirt, grass and the dirt-like gen 2 kinds all break as it. */
+export const GUIDE_FIRST_SEED_PITY_BLOCK = 'dirt';
+/** Device storage key of the first-seed pity counter (client; not in the save, like the guide state). */
+export const GUIDE_FIRST_SEED_KEY = 'pixel-hotel.guide-first-seed';

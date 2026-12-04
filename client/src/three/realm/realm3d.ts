@@ -18,6 +18,11 @@ import {
   type ProtectedPlotName,
   R_LAVA,
   realmBlockId,
+  realmPlantProblem,
+  realmTreeAt,
+  holdsWater,
+  REALM_REACH,
+  BUILD_CELL,
   hitsToBreak,
   HAND_KIT,
   toolKitOf,
@@ -89,6 +94,10 @@ import { RealmPlants3d } from './realmPlants3d.ts';
 import { Forage3d } from './forage3d.ts';
 import { createRealmArrival3d } from './realmArrival3d.ts';
 import { arrivalSpot } from './realmArrivalPlan.ts';
+import { guideLandStep } from '../game/guideLand.ts';
+import { createLandMark3d } from './guideMark3d.ts';
+import { groundY } from './tavernFrontPlan.ts';
+import { LAND_MARK, type LandMark, landMarkStep, pickLandMark } from './guideMarkPlan.ts';
 import { createRealmFinds3d } from './realmFinds3d.ts';
 import { RealmToys3d } from './realmToys3d.ts';
 import { audio3d } from '../audio/audio3d.ts';
@@ -321,6 +330,34 @@ export function setupRealm3d(h: Realm3dHooks) {
   const arrival = createRealmArrival3d({ parent: scene, ui: h.ui, toast, toScreen: (p) => cam.toScreen(p), now: () => apiNow() });
   // LW8 LANDMARKS: dressing over the stamps, found markers, the tap card (?life=1; realmLandmarks3d.ts follows the land by itself).
   const landmarks = createRealmLandmarks3d({ api, parent: scene, ui: h.ui, toScreen: (p) => cam.toScreen(p), grid: () => (active ? grid : null) });
+  // LAND MARKS: the guide's mark on the land while a "Your land" step is open (game/guideLand.ts says which; guideMarkPlan.ts picks the
+  // block, drop or plant; guideMark3d.ts draws the I2a glow on it). Searched every LAND_MARK.everyMs, not every frame.
+  const landMark = createLandMark3d(scene);
+  let landMarkAt = -Infinity;
+  const pickGuideMark = (prev: LandMark | null): LandMark | null => {
+    const want = guideLandStep();
+    const step = landMarkStep(want.step);
+    const g = grid;
+    const r = realm;
+    if (!step || !g || !r || !walker || arrival.gliding) return null;
+    const now = apiNow();
+    return pickLandMark(
+      step,
+      {
+        feet: walker.feet,
+        kindAt: (x, y, z) => { const k = kindOf(g, x, y, z); return k === 'air' ? '' : k; },
+        groundAt: (x, z) => groundY(g, x, z),
+        blocked: (x, y, z) => protectedPlot(g, x, z) !== null || !breakable(g, x, y, z) || r.plants[realmKey({ x, y, z })] !== undefined || holdsWater(g, { x, y, z }) || realmTreeAt(r, g, { x, y, z }, now) !== null,
+        plantable: (x, y, z) => protectedPlot(g, x, z) === null && realmPlantProblem(r, g, { x, y, z }, null, null) === null && realmTreeAt(r, g, { x, y, z }, now) === null,
+        reach: { side: REALM_REACH.side + bonus, up: REALM_REACH.up, down: REALM_REACH.down },
+        drops: drops.drops.map((d) => ({ x: d.x / BUILD_CELL, z: d.y / BUILD_CELL, lvl: d.lvl })),
+        plants: Object.entries(r.plants).flatMap(([k, p]) => { const c = parseRealmKey(k); return c ? [{ ...c, plantedAt: p.plantedAt, readyAt: p.readyAt }] : []; }),
+        now,
+        hasSeed: want.hasSeed,
+      },
+      prev,
+    );
+  };
   /** LW5: the normal zoom while the arrival shot runs (null = no shot). */
   let arrivalZoom: number | null = null;
   /** LW5: a press on the first-day guide glint walks to the nearest open find and digs it (as a tap on the find). */
@@ -649,6 +686,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     critters.clear();
     jumps.clear();
     arrival.clear();
+    landMark.set(null);
+    landMarkAt = -Infinity;
     landmarks.clear();
     if (arrivalZoom !== null) cam.zoomBy(arrivalZoom / cam.camera.zoom);
     arrivalZoom = null;
@@ -935,7 +974,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         break;
     }
     // GUIDE V2: the realm punches, places, plants, splices and harvests tick the same steps as the rooms (cell = x, z).
-    guideBlockEvents(res.kind, 'gains' in res ? res.gains : undefined, { c: cell.x, r: cell.z }, kind === 'punch' ? null : (input.tool ?? null));
+    guideBlockEvents(res.kind, 'gains' in res ? res.gains : undefined, { c: cell.x, r: cell.z }, kind === 'punch' ? null : (input.tool ?? null), res.kind === 'broken' ? realmBlockId(was) : null);
     return res;
   }
 
@@ -1188,6 +1227,14 @@ export function setupRealm3d(h: Realm3dHooks) {
       jumps.update(performance.now(), feet, skyNow ? skyNow.look.night : h.stage.night, view.needs, prefersReducedMotion());
       finds.update(t, view.needs, prefersReducedMotion());
       landmarks.update(feet, view.needs, prefersReducedMotion());
+      // LAND MARKS: the guide's mark (the first-visit punch glow keeps quiet while the guide marks a block itself).
+      const markNow = performance.now();
+      if (markNow - landMarkAt >= LAND_MARK.everyMs) {
+        landMarkAt = markNow;
+        landMark.set(pickGuideMark(landMark.mark));
+        arrival.hush(landMark.mark?.shape === 'block');
+      }
+      landMark.update(t, prefersReducedMotion());
       arrival.update(t, feet, () => finds.stats().spots, view.needs, prefersReducedMotion());
       water?.update(t);
       pondFish?.update(t);
@@ -1301,6 +1348,8 @@ export function setupRealm3d(h: Realm3dHooks) {
       fishJump: () => jumps.force(walker?.feet ?? { x: 0, z: 0 }, performance.now()),
       /** LW5 ARRIVAL: flag, seen, shot running, birds, sign arms + spot, guide glint, instances, draw calls; forget = glide again next enter. */
       arrival: () => arrival.stats(),
+      /** LAND MARKS: what the guide marks on the land now (null = nothing). */
+      landMark: () => landMark.mark,
       arrivalForget: () => arrival.forget(),
       arrivalSkip: () => arrival.skip(),
       /** LW3 DAILY WILD FINDS: flag, today's open finds, drawn, instances, draw calls, the spots; findTap = the press path on a find. */

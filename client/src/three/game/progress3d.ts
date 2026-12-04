@@ -16,6 +16,7 @@ import {
   starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, guideV2NextAfterDone, openBonus, brewCards, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, guestsTrayCanServe, guidePointerKind,
   guideAutoEvents, guideBrewWait, brewWaitPoints, type BrewWait, guideStock, guideWaiting, newEntries, pointsFree, travelGuide, squarePointerAt, xpForNextLevel,
   LAND_DEED_KEY, guideV2CanDoNow, landDeedDue, onOwnLand,
+  GUIDE_FIRST_SEED_KEY, GUIDE_V2_SEED_STEP, firstSeedPityStep, firstSeedPityUndo, isSeedId, parseFirstSeedPity, serializeFirstSeedPity,
   type FirstTenStep, type FurnitureItem, type GameAPI, type GuideStock, type Player, type Room, type RoomKind, type TavernView,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
@@ -25,6 +26,7 @@ import { createGuideCard3d } from './guideCard3d.ts';
 import { createDeedCard3d } from './deedCard3d.ts';
 import { createHighlight3d, findTarget, hudButtonEl } from './highlight3d.ts';
 import { setGuidePin } from './guidePin.ts';
+import { setGuideLandStep } from './guideLand.ts';
 import { freeArea } from '../core/freeArea.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
@@ -472,7 +474,40 @@ export function setupProgress3d(h: Progress3dHooks) {
   window.addEventListener(GUIDE_EVENT, (e) => {
     const d = (e as CustomEvent<GuideEventDetail>).detail;
     v2Event(d.name, d.cell);
+    if (d.name === 'block_punched' && d.block) void firstSeedPity(d.block);
   });
+  // FIRST SEED PITY (shared/src/guideFirstSeed.ts): while first_seed is the open step, the seed is certain by the Nth broken dirt block on
+  // the land. The counter is device guide storage (no SAVE bump); ONE seed, once per device, paid through the ledger (grantGuide).
+  const hasSeed = (mats: object): boolean => Object.entries(mats as Record<string, number | undefined>).some(([id, n]) => (n ?? 0) > 0 && isSeedId(id));
+  let seedPity = parseFirstSeedPity(v2Store.get(GUIDE_FIRST_SEED_KEY));
+  let seedPityBusy = false;
+  const seedPitySave = (): void => void v2Store.set(GUIDE_FIRST_SEED_KEY, serializeFirstSeedPity(seedPity));
+  async function firstSeedPity(block: string): Promise<void> {
+    const open = (): boolean => v2On() && guideV2CanDoNow(v2, GUIDE_V2_SEED_STEP) && (h.inRealm?.() ?? false);
+    if (seedPity.given || seedPityBusy || !open()) return;
+    seedPityBusy = true;
+    try {
+      const [inv, view] = await Promise.all([api.getInventory(), api.getRealm()]);
+      // A seed in the bag or on the ground (this break's own drop included): the normal drop worked, nothing counts.
+      const seedAbout = hasSeed(inv.materials) || view.realm.drops.some((d) => isSeedId(d.item));
+      const r = firstSeedPityStep(seedPity, { stepOpen: open(), block, seedAbout });
+      if (r.state === seedPity) return;
+      seedPity = r.state;
+      seedPitySave(); // before the gift: a reload in between can never give it twice
+      if (!r.give) return;
+      const gains = await api.grantGuide(0, r.give);
+      if (!gains) {
+        seedPity = firstSeedPityUndo(seedPity);
+        return seedPitySave();
+      }
+      popups.show(gains);
+      toast('A seed was hiding in the dirt!');
+      v2Event('seed_gained');
+      await h.refresh();
+    } finally {
+      seedPityBusy = false;
+    }
+  }
   api.onTavern((e) => {
     // The first served drink is the thirsty traveller until a traveller walks the realm (bonus inside step 5); every served guest is 'guest_served'.
     if (e.t === 'poured') recordFirstPour(); // 2.1
@@ -486,6 +521,8 @@ export function setupProgress3d(h: Progress3dHooks) {
   let v2CookAsked = false;
   let v2BrewAsked = false;
   let v2Brews: readonly { readyAt: number }[] = [];
+  /** LAND MARKS: a seed is in the bag (the plant step's mark needs one; polled). */
+  let v2HasSeed = false;
   // W8 "YOUR LAND" + FCC2 DEED MOMENT: is the avatar on the player's OWN land (the claim, not the wilds)? Rule: shared/src/landDeed.ts.
   // Standing there ticks the land_walk step (a state, like the cellar: sent on every poll) and shows the deed card once per device.
   const deed = createDeedCard3d(ui);
@@ -527,6 +564,9 @@ export function setupProgress3d(h: Progress3dHooks) {
     const fish = FISH_IDS.reduce((n, id) => n + ((inv.materials as Record<string, number | undefined>)[id] ?? 0), 0);
     if (v2Last.fish >= 0 && fish > v2Last.fish) v2Event('fish_caught');
     v2Last.fish = fish;
+    // A state, not a moment: a seed that dropped BEFORE the first_seed step opened (during the punch / pick-up steps) counts.
+    v2HasSeed = hasSeed(inv.materials);
+    if (v2HasSeed && guideV2CanDoNow(v2, GUIDE_V2_SEED_STEP)) v2Event('seed_gained');
     if (v2Last.gems >= 0 && p.wallet.gems < v2Last.gems) v2Event('gems_spent');
     v2Last.gems = p.wallet.gems;
     // A state, not a moment: a cellar built before the step could tick still counts (otherwise nothing happens).
@@ -560,6 +600,8 @@ export function setupProgress3d(h: Progress3dHooks) {
     const inRealm = h.inRealm?.() ?? false;
     const there = h.runOn() !== null ? null : travelGuide(step ?? waitStep, { onSquare: h.onSquare?.() ?? false, inRealm }, h.oneWorld ?? false);
     setGuidePin(there?.pin ?? null);
+    // LAND MARKS: on the land the realm marks the step's block, drop or plant itself (realm/guideMarkPlan.ts), only for a step that can be done now.
+    setGuideLandStep(step && inRealm && h.runOn() === null && panels.open === null && guideV2CanDoNow(v2, step.id) ? step.id : null, v2HasSeed);
     v2Card.setSquare(there?.line ?? null);
     if (v2On()) {
       const at = squarePointerAt(there, h.menuOpen() ? 'menu' : panels.open);
@@ -570,7 +612,7 @@ export function setupProgress3d(h: Progress3dHooks) {
         at === 'worlds' ? hudButtonEl('worlds') : at === 'pin' && there?.pin ? document.querySelector<HTMLElement>(`.travel-map .tm-pin.pin-${there.pin}`) : at === 'leave' ? leave() : null,
       );
     }
-    // In the realm the room behind it is not on screen: only a HUD button can be marked there (the land's own blocks have no mark yet).
+    // In the realm the room behind it is not on screen: only a HUD button is marked here (the land's blocks: realm3d.ts through guideLand.ts).
     const target = there?.target ?? step?.target ?? waitStep?.target ?? null;
     const spot = target && (!inRealm || target.kind === 'hudButton') && h.runOn() === null && panels.open === null ? findTarget(target, { room: h.room(), items: h.roomItems(), avatar: h.avatar(), lastPunched: v2Cell, itemTop: h.itemTop }) : null;
     const dom = spot?.kind === 'dom' ? spot.el : null;
