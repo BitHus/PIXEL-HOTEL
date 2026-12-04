@@ -10,7 +10,8 @@ export async function setPassword(db: Db, username: unknown, password: unknown, 
   if (typeof username !== 'string' || username.length === 0 || username.length > 64) return { ok: false, error: 'username_type' };
   const pp = passwordProblem(password);
   if (pp) return { ok: false, error: pp };
-  const row = db.prepare('SELECT id FROM accounts WHERE username = ?').get(username) as { id: number } | undefined;
+  // A guest has no password until it upgrades (a password on a 'guest:' id could never be typed at login anyway).
+  const row = db.prepare('SELECT id FROM accounts WHERE username = ? AND is_guest = 0').get(username) as { id: number } | undefined;
   if (!row) return { ok: false, error: 'no_such_user' };
   const hash = await bcrypt.hash(password as string, cost);
   db.transaction(() => {

@@ -127,6 +127,7 @@ CASE A, cloud save OFF in the live build (today):
 
 CASE B, cloud save ON (redo the form BEFORE that build goes live):
 - Collects data: YES. Shares data with third parties: NO. Encrypted in transit: YES (https only; the server refuses non-https origins in production). Users can request deletion: YES, link https://pocketbarrel.com/privacy.html#delete . Account creation: YES, username + password (own account system, no Google login); deletion link as above (and OPEN 2).
+- L8 GUESTS (4 Dec, built behind flags, OFF): when guests go on, a guest save (random id, hash of a device key, the save, the 13+ tick, hashed IP) is collected BEFORE any username exists, after the 13+ line. The answers below stay the same (User IDs then also covers the guest id; still OPTIONAL: 'Not now' sends nothing); deletion in the app = Menu > Account > 'Stop saving online'; privacy.html#guest. If the owner picks the SILENT mode (no 13+ line first), privacy.html and this form must say that data is collected without a prior choice.
 - Data types, all "collected", "not shared", processing not ephemeral, OPTIONAL (the game works without an account):
 
 | data type (form name) | what it is here | purpose |

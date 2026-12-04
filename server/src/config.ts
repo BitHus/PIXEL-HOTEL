@@ -1,5 +1,6 @@
 // Server configuration from the environment only (no secret is ever in the repo). Defaults are safe for local development.
 
+import { GUEST_INACTIVE_DAYS } from '@pixel-hotel/shared';
 import { randomBytes } from 'node:crypto';
 
 export interface ServerConfig {
@@ -20,6 +21,16 @@ export interface ServerConfig {
   backupsKept: number;
   /** The public Rooms board (listed rooms). OFF until the owner says so (PB_PUBLIC_BOARD=1). */
   publicBoard: boolean;
+  /** L8 guest-first accounts (docs/PLAN-GUEST-ACCOUNTS.md). OFF until the owner says so (PB_GUEST_ACCOUNTS=1): the guest endpoints answer 404. */
+  guestAccounts: boolean;
+  /** A guest is made only with the 13+ tick (the 'one line at first start' mode, default); PB_GUEST_AGE_AT_START=0 = the tick only at the upgrade. */
+  guestAgeAtStart: boolean;
+  /** Guests without a request for this many days are removed with their save. */
+  guestInactiveDays: number;
+  /** Replaced cloud saves kept per GUEST (accounts: backupsKept). */
+  guestBackupsKept: number;
+  /** Most guest rows at once; past it no new guest is made until the cleanup frees room. */
+  guestMax: number;
 }
 
 /**
@@ -37,6 +48,9 @@ export function configProblems(env: Record<string, string | undefined>, config: 
   if (config.saveMaxBytes < 10_000 || config.saveMaxBytes > 10_000_000) out.push('PB_SAVE_MAX_BYTES must be between 10000 and 10000000');
   if (config.sessionDays < 1 || config.sessionDays > 365) out.push('PB_SESSION_DAYS must be between 1 and 365');
   if (config.backupsKept < 1 || config.backupsKept > 100) out.push('PB_BACKUPS_KEPT must be between 1 and 100');
+  if (config.guestInactiveDays < 1 || config.guestInactiveDays > 3650) out.push('PB_GUEST_INACTIVE_DAYS must be between 1 and 3650');
+  if (config.guestBackupsKept < 1 || config.guestBackupsKept > 100) out.push('PB_GUEST_BACKUPS_KEPT must be between 1 and 100');
+  if (config.guestMax < 0 || config.guestMax > 10_000_000) out.push('PB_GUEST_MAX must be between 0 and 10000000');
   return out;
 }
 
@@ -57,5 +71,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     sessionDays: num(env.PB_SESSION_DAYS, 30),
     backupsKept: num(env.PB_BACKUPS_KEPT, 10),
     publicBoard: env.PB_PUBLIC_BOARD === '1',
+    guestAccounts: env.PB_GUEST_ACCOUNTS === '1',
+    guestAgeAtStart: env.PB_GUEST_AGE_AT_START !== '0',
+    guestInactiveDays: num(env.PB_GUEST_INACTIVE_DAYS, GUEST_INACTIVE_DAYS),
+    guestBackupsKept: num(env.PB_GUEST_BACKUPS_KEPT, 2),
+    guestMax: num(env.PB_GUEST_MAX, 20_000),
   };
 }

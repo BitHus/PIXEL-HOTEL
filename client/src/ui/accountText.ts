@@ -32,6 +32,13 @@ const MESSAGES: Record<string, string> = {
   bad_title: 'Use letters, digits and spaces, at most 24.',
   no_room: 'No room found for that code.',
   not_visitable: 'Only your hotel room can be shared.',
+  bad_recovery: 'The name or the recovery code is not right.',
+  bad_device: 'This device could not be matched to its guest save. Nothing was changed.',
+  not_guest: 'This game already has an account.',
+  guest_not_allowed: 'Save your game with a name first to use this.',
+  guests_full: 'Online saving is full right now. Your game is safe on this device.',
+  guest_off: 'Online saving is switched off on this device.',
+  no_storage: 'This browser does not let the game keep data, so it cannot save online.',
 };
 
 export function accountMessage(error: string): string {

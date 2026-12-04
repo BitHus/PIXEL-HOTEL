@@ -31,6 +31,21 @@ export const DELETE_TEXT = {
   close: 'Close',
 } as const;
 
+/** L8: a GUEST has no password; the sheet sends this in its place (cloud.deleteAccount uses the device secret and ignores it). */
+export const GUEST_NO_PASSWORD = '(guest)';
+/** L8: the same sheet for a guest ('Stop saving online'): other words, no password field, the same two confirms. */
+export const GUEST_DELETE_TEXT = {
+  title: 'Stop saving online',
+  intro: 'You are playing as a guest.',
+  goesList: ['Your guest save and its backups', 'The link between this device and that save'],
+  staysList: ['The game saved on this device. You can keep playing here.', 'Nothing else was stored: a guest has no name and no shared rooms.'],
+  cancel: 'Keep saving online',
+  question: 'Delete your guest save from our server for good?',
+  yes: 'Yes, delete it',
+  doneTitle: 'Online saving stopped',
+  done: 'Your guest save is gone from our server. The game on this device is still here. Menu > Account can switch online saving on again.',
+} as const;
+
 /** "Signed in as Ann." */
 export const deleteIntro = (username: string): string => `You are signed in as ${username}.`;
 /** The second question. */
