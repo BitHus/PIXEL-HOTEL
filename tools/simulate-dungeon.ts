@@ -6,10 +6,16 @@
 // Step 9c: also the survival per gear tier (starting, copper, iron, mithril; sword and armor of the
 // tier) at the three bot speeds, without food and with a lunch box (carrot soup + 2 potato stews: the
 // bot eats the buff at once and the stews below 40% hp).
+// L7 DODGE ENEMIES: every table above runs WITHOUT the flag unless config DODGE_ENEMIES_ENABLED is on (so the output is unchanged while
+// it is off). A third argument `dodge` adds one section at the end: death rates per player level with the flag OFF, ON with the plain
+// bot (it never dodges) and ON with a bot that rolls out of arrows and beams:  npm run simulate:dungeon -- 300 2 dodge
+// (`dodge-only` instead of `dodge` prints just that section).
 
 import {
+  DODGE_ENEMIES_ENABLED,
   DUNGEON_ROUND,
   ENEMY_TABLES,
+  distToSegment,
   RANKS,
   RARE_DROP_CHANCE,
   getLootTable,
@@ -34,6 +40,8 @@ import {
 
 const RUNS = Number(process.argv[2] ?? 1000);
 const ROUNDS: DungeonRoundId[] = process.argv[3] ? [Number(process.argv[3]) as DungeonRoundId] : [1, 2];
+/** L7: `dodge-only` as the third argument prints just the L7 table. */
+const ONLY_DODGE = process.argv[4] === 'dodge-only';
 const CHAIN = 10;
 const MAX_RUN_MS = 20 * 60 * 1000;
 
@@ -74,12 +82,35 @@ function botInputs(run: DungeonRun, bot: BotState): DungeonInput[] {
   return [{ t: 'click_point', x: goal.x, y: goal.y }];
 }
 
-function playRun(seed: number, round: DungeonRoundId, clickMs: number, xp: number, gear: GearId[], food: FoodId[] = []): DungeonRun {
+/** L7: the dodging bot's reaction: a roll sideways out of an arrow about to hit or a beam about to burn (null = nothing to dodge now). */
+function dodgeInput(run: DungeonRun, clickMs: number): DungeonInput | null {
+  const p = run.player;
+  const dg = run.dodge;
+  const now = run.timeMs + run.carryMs;
+  if (!dg || run.status !== 'active' || now < (p.dodgeReadyAt ?? 0)) return null;
+  for (const s of dg.shots) {
+    if (s.spent) continue;
+    const along = (p.x - s.x) * s.dx + (p.y - s.y) * s.dy;
+    const side = Math.abs((p.x - s.x) * s.dy - (p.y - s.y) * s.dx);
+    // It will reach the player before the bot's next click.
+    if (along > 0 && along <= (s.speed * (clickMs + 100)) / 1000 + 10 && side <= 14) return { t: 'dodge', dx: -s.dy, dy: s.dx };
+  }
+  for (const b of dg.beams) {
+    if (b.hit || now + clickMs < b.fireAt || distToSegment(p, b.x1, b.y1, b.x2, b.y2) > 14) continue;
+    const len = Math.hypot(b.x2 - b.x1, b.y2 - b.y1) || 1;
+    return { t: 'dodge', dx: -(b.y2 - b.y1) / len, dy: (b.x2 - b.x1) / len };
+  }
+  return null;
+}
+
+function playRun(seed: number, round: DungeonRoundId, clickMs: number, xp: number, gear: GearId[], food: FoodId[] = [], dodge: boolean = DODGE_ENEMIES_ENABLED, dodgeBot = false): DungeonRun {
   const rng = seededRng(seed * 7 + clickMs);
-  let run = newRun({ seed, round, xp, gear, potions: 0, food });
+  let run = newRun({ seed, round, xp, gear, potions: 0, food, ...(dodge ? { dodge: true } : {}) });
   const bot: BotState = { goal: null };
   while ((run.status === 'active' || run.status === 'exit_choice') && run.timeMs < MAX_RUN_MS) {
-    run = step(run, botInputs(run, bot), clickMs, rng);
+    const roll = dodgeBot ? dodgeInput(run, clickMs) : null;
+    if (roll) bot.goal = null; // the roll clears the walk: the bot clicks its goal again on the next turn
+    run = step(run, roll ? [roll] : botInputs(run, bot), clickMs, rng);
   }
   return run;
 }
@@ -91,7 +122,7 @@ function bagValue(bag: RunBag): number {
 const pct = (n: number) => `${(n * 100).toFixed(0)}%`.padStart(5);
 const num = (n: number) => n.toFixed(0).padStart(5);
 
-for (const round of ROUNDS) {
+for (const round of ONLY_DODGE ? [] : ROUNDS) {
   console.log(`\n=== Round ${round}${round === DUNGEON_ROUND ? ' (current DUNGEON_ROUND)' : ''}: ${RUNS} runs per row, level 1, no potions ===`);
   console.log('bot            survive  value/run  value/banked  gold/banked  floors  minutes  timeouts  avg level after 10 runs');
   const configs: [string, number, GearId[]][] = [
@@ -156,7 +187,7 @@ const TIERS: [string, GearId[]][] = [
 ];
 const SPEEDS = [350, 500, 700];
 const LUNCH: FoodId[] = ['carrot_soup', 'potato_stew', 'potato_stew'];
-for (const round of ROUNDS) {
+for (const round of ONLY_DODGE ? [] : ROUNDS) {
   console.log(`\n=== Round ${round}: survival per gear tier (sword + armor of the tier), level 1, no potions, ${RUNS} runs per cell ===`);
   console.log('tier       ' + SPEEDS.map((ms) => `${ms} ms`.padStart(9)).join('') + '   |  with food:' + SPEEDS.map((ms) => `${ms} ms`.padStart(9)).join(''));
   for (const [name, gear] of TIERS) {
@@ -171,7 +202,7 @@ for (const round of ROUNDS) {
 }
 
 // ---------- SK-2: round 2 at a high level (cap 30; after 12 only +1 hp per level, no attack). Target: bare gear clears at most 90% at level 30. ----------
-{
+if (!ONLY_DODGE) {
   console.log(`\n=== SK-2: round 2 by player level, bare gear, no potions, ${RUNS} runs per cell (survive = left alive) ===`);
   console.log('level      ' + SPEEDS.map((ms) => `${ms} ms`.padStart(9)).join(''));
   for (const [level, xp] of [[8, 450], [12, 1400], [20, 5460], [30, 18750]] as const) {
@@ -214,4 +245,37 @@ function ranksTable(): void {
   }
 }
 
-ranksTable();
+if (!ONLY_DODGE) ranksTable();
+
+// ---------- L7 DODGE ENEMIES (argument `dodge`): death rates per player level, flag off / on / on with a dodging bot ----------
+if (process.argv[4] === 'dodge' || ONLY_DODGE) {
+  const xpOfLevel = (level: number): number => {
+    let xp = 0;
+    while (levelForXp(xp) < level) xp += 5;
+    return xp;
+  };
+  const LEVELS = [1, 3, 5, 8, 12, 20];
+  for (const round of ROUNDS) {
+    console.log(`\n=== L7 DODGE ENEMIES, round ${round}: DEATH rate by player level, bare gear, no potions, 500 ms bot, ${RUNS} runs per cell ===`);
+    console.log('level   flag off   flag on (bot never dodges)   flag on (bot rolls)   last hit by, flag on + plain bot (share of deaths)');
+    for (const level of LEVELS) {
+      const xp = xpOfLevel(level);
+      const cell = (dodge: boolean, dodgeBot: boolean): { dead: number; by: Map<string, number> } => {
+        let dead = 0;
+        const by = new Map<string, number>();
+        for (let i = 0; i < RUNS; i++) {
+          const run = playRun(i + 1, round, 500, xp, [], [], dodge, dodgeBot);
+          if (run.status !== 'dead') continue;
+          dead++;
+          by.set(run.lastHitBy ?? '?', (by.get(run.lastHitBy ?? '?') ?? 0) + 1);
+        }
+        return { dead, by };
+      };
+      const off = cell(false, false);
+      const on = cell(true, false);
+      const smart = cell(true, true);
+      const causes = [...on.by].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${pct(n / (on.dead || 1)).trim()}`).join(', ');
+      console.log(`${String(level).padEnd(8)}${pct(off.dead / RUNS).padStart(8)}   ${pct(on.dead / RUNS).padStart(12)}                 ${pct(smart.dead / RUNS).padStart(8)}             ${causes}`);
+    }
+  }
+}

@@ -19,6 +19,9 @@ describe('blocky wiring switches', () => {
     expect(mobKindOf({ kind: 'skeleton', mimic: false }, false)).toBe('rattlebones');
     expect(mobKindOf({ kind: 'skeleton', mimic: true }, false)).toBe('mimic');
     expect(mobKindOf({ kind: 'bone_king', mimic: false }, false)).toBe('bone_king');
+    // L7: the Ash Bowman and the Laser Sentinel draw as their own mobs.
+    expect(mobKindOf({ kind: 'ash_bowman', mimic: false }, false)).toBe('ash_bowman');
+    expect(mobKindOf({ kind: 'laser_sentinel', mimic: false }, false)).toBe('laser_sentinel');
   });
 
   it('poses: hurt falls off, move and wind-up are clamped', () => {

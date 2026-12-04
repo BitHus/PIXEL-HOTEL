@@ -316,7 +316,7 @@ export function drawExit(clockMs = 0): Graphics {
 }
 
 /** Height of an enemy's art above its feet (for the hp bar and hit testing). */
-export const ENEMY_HEIGHT: Record<EnemyKind | 'mimic', number> = { slime: 18, skeleton: 46, bat: 34, bone_king: 64, mimic: 26, twin_ooze: 24, ooze_bit: 12 };
+export const ENEMY_HEIGHT: Record<EnemyKind | 'mimic', number> = { slime: 18, skeleton: 46, bat: 34, bone_king: 64, mimic: 26, twin_ooze: 24, ooze_bit: 12, ash_bowman: 46, laser_sentinel: 30 };
 
 function shadow(g: Graphics, w: number): void {
   g.ellipse(0, 0, w / 2, 3).fill({ color: CRYPT_OUTLINE, alpha: 0.5 });

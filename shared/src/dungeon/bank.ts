@@ -43,6 +43,8 @@ export function startRun(
   at: number,
   round?: DungeonRoundId,
   lunch: readonly string[] = [],
+  /** L7 DODGE ENEMIES: the page's flag (and the 'slower telegraphs' option); missing or false = a run as always. */
+  dodge?: boolean | { slow?: boolean },
 ): { state: GameState; run: DungeonRun } {
   let s = state;
   if (!runIsFree(s)) s = applyChange(s, { reason: 'dungeon_key', gems: -DUNGEON_KEY_COST, note: 'dungeon key' }, at) ?? s;
@@ -53,7 +55,7 @@ export function startRun(
     s = applyChange(s, { reason: 'lunch_box', materials: used, note: 'lunch box' }, at) ?? s;
   }
   const p = s.player;
-  const run = newRun({ seed, ...(round ? { round } : {}), xp: p.xp, gear: p.gear, potions: p.potions, food, skills: bonusesOf(p) });
+  const run = newRun({ seed, ...(round ? { round } : {}), xp: p.xp, gear: p.gear, potions: p.potions, food, skills: bonusesOf(p), ...(dodge ? { dodge } : {}) });
   return { state: { ...s, player: { ...p, potions: 0 } }, run };
 }
 

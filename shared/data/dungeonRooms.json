@@ -11,5 +11,9 @@
     { "id": "split", "mask": "split", "weight": 2, "w": [6, 8], "h": [5, 7] },
     { "id": "hall", "mask": "hall", "weight": 2, "w": [8, 8], "h": [4, 4] },
     { "id": "arena", "mask": "arena", "weight": 0, "w": [8, 8], "h": [8, 8] }
+  ],
+  "laserNote": "L7 LASER ROOMS (behind DODGE_ENEMIES_ENABLED / ?dodge=1; shared/src/dungeon/dodgeSpawn.ts). Not a layout template: it DRESSES one placed room whose template is in fits (all-floor masks) with wall eyes. Beams lie along rows first, first + every, ... (at most maxBeams); the last safeLane columns are never reached = the safe lane. Each beam: every periodMs, the next one staggerMs later, warnMs warning line then fireMs beam. Numbers OWNER OPEN.",
+  "laserRooms": [
+    { "id": "laser_gallery", "fits": ["rect", "hall"], "minW": 5, "minH": 4, "first": 1, "every": 2, "maxBeams": 3, "safeLane": 1, "periodMs": 2400, "staggerMs": 800, "warnMs": 800, "fireMs": 400, "damage": 4 }
   ]
 }

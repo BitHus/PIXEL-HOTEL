@@ -37,7 +37,7 @@ export const PLAYER_BASE_DEFENSE = 0;
 export const PLAYER_DUNGEON_SPEED = 80;
 export const PLAYER_ATTACK_COOLDOWN_MS = 350;
 
-export type EnemyKind = 'slime' | 'skeleton' | 'bat' | 'bone_king' | 'twin_ooze' | 'ooze_bit';
+export type EnemyKind = 'slime' | 'skeleton' | 'bat' | 'bone_king' | 'twin_ooze' | 'ooze_bit' | 'ash_bowman' | 'laser_sentinel';
 
 export interface EnemyStats {
   hp: number;
@@ -59,6 +59,10 @@ export const ENEMIES: Record<EnemyKind, EnemyStats> = {
   /** 3.2 NEW MONSTERS (PROPOSAL numbers, PLAN-CONTROLS-MOBS B5; OWNER OPEN): the Twin Ooze splits into TWIN_OOZE_SPLIT_COUNT small ones (ooze_bit, never spawned by a layout). */
   twin_ooze: { hp: 12, hitMin: 3, hitMax: 3, attackEveryMs: 1600, speed: 36, randomMoveChance: 0, xp: 5, windupMs: 900 },
   ooze_bit: { hp: 5, hitMin: 3, hitMax: 3, attackEveryMs: 1400, speed: 50, randomMoveChance: 0, xp: 1, windupMs: 900 },
+  /** L7 DODGE ENEMIES (config/dodge.ts; PROPOSAL numbers, OWNER OPEN; only in runs started with the flag). hit = the arrow / the beam;
+   *  attackEveryMs = the rest after a shot; windupMs = the aim line / the warning line. The sentinel never moves. */
+  ash_bowman: { hp: 8, hitMin: 3, hitMax: 4, attackEveryMs: 2200, speed: 56, randomMoveChance: 0, xp: 6, windupMs: 700 },
+  laser_sentinel: { hp: 14, hitMin: 4, hitMax: 5, attackEveryMs: 2400, speed: 0, randomMoveChance: 0, xp: 7, windupMs: 800 },
   bone_king: { hp: 60, hitMin: 5, hitMax: 8, attackEveryMs: 1500, speed: 54, randomMoveChance: 0, xp: 40, windupMs: 900 },
 };
 export const TWIN_OOZE_SPLIT_COUNT = 2;

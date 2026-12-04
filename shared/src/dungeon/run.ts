@@ -23,6 +23,7 @@ import { effective, type Bonuses } from '../stats.ts';
 import type { Rank, FoodId, GearId, MaterialId, Point } from '../types.ts';
 import { generateFloor, generateMine, type FloorPlan } from './generate.ts';
 import { generateCaveFloor } from './caveGen.ts';
+import { applyDodge } from './dodgeSpawn.ts';
 import { generateDigMine, type DigPlan } from './mineGen.ts';
 import type { MineBlockId } from './mineBlocks.ts';
 
@@ -156,6 +157,74 @@ export interface Enemy {
   path: Point[];
   /** ms until that path is found again. */
   repathMs: number;
+  /** L7 (ranged.ts): the unit direction of the aim line (Ash Bowman) or of the charging beam (Laser Sentinel) while windupMs runs. */
+  aim?: { dx: number; dy: number };
+  /** L7: the bowman's aim line stopped following the player (the last BOWMAN_LOCK_MS of its wind-up). */
+  aimLocked?: boolean;
+}
+
+/** L7: an arrow in flight (ranged.ts). Plain data; it flies straight, a wall or solid prop ends it. */
+export interface Shot {
+  id: number;
+  /** The enemy that shot it (it may be dead by now) and its kind (for the death screen). */
+  ownerId: number;
+  by: string;
+  x: number;
+  y: number;
+  /** Unit direction and speed (px/s). */
+  dx: number;
+  dy: number;
+  speed: number;
+  /** The damage before armor (rolled when it was shot). */
+  damage: number;
+  /** px it may still fly. */
+  leftPx: number;
+  /** True once a roll's safe window let it pass through the player (it cannot hit any more). */
+  spent?: boolean;
+}
+
+/** L7: a beam along a straight line (ranged.ts): a warning line from warnAt, burning from fireAt until endAt (run time ms). It hurts at most once. */
+export interface Beam {
+  id: number;
+  /** The Laser Sentinel's enemy id (the beam ends when it dies), or minus the laser room emitter's id. */
+  ownerId: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  warnAt: number;
+  fireAt: number;
+  endAt: number;
+  /** The damage before armor. */
+  damage: number;
+  /** True once it hit (or was rolled through) in this firing. */
+  hit?: boolean;
+}
+
+/** L7: a wall eye of a laser room: it fires along its line every periodMs (first at offsetMs), warnMs of warning line, then fireMs of beam. */
+export interface BeamEmitter {
+  id: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  periodMs: number;
+  offsetMs: number;
+  warnMs: number;
+  fireMs: number;
+  damage: number;
+}
+
+/** L7 DODGE ENEMIES: the changing state of a run started with the flag (missing = a run without them; every saved run before L7). */
+export interface DodgeState {
+  shots: Shot[];
+  beams: Beam[];
+  /** The laser room's wall eyes of this floor. */
+  emitters: BeamEmitter[];
+  /** The next shot / beam id. */
+  nextId: number;
+  /** Accessibility: aim and warning lines last TELEGRAPH_SLOW_MULT times longer. */
+  slow?: boolean;
 }
 
 export type ChestKind = 'wooden' | 'golden';
@@ -283,6 +352,14 @@ export type RunEvent =
   /** Q9: a roll started (unit direction); 'dodged' = a hit that would have landed fell inside the roll's safe window. */
   | { t: 'dodge'; dx: number; dy: number }
   | { t: 'dodged'; enemyId: number }
+  /** L7: the bowman's aim line stopped following (sound cue: the string creaks); an arrow left / ended (why 'hit' = it hit the player). */
+  | { t: 'aim_lock'; enemyId: number }
+  | { t: 'shot'; id: number; enemyId: number }
+  | { t: 'shot_end'; id: number; why: 'hit' | 'wall' | 'range' }
+  /** L7: a beam's warning line started (ms until it burns; ownerId as Beam.ownerId), it burns now, it is over (cut = its sentinel died). */
+  | { t: 'beam_warn'; id: number; ownerId: number; ms: number }
+  | { t: 'beam_fire'; id: number }
+  | { t: 'beam_end'; id: number; cut: boolean }
   /** Q10: the attack button found no enemy within ATTACK_AUTO_REACH. */
   | { t: 'no_target' }
   /** TWO THUMBS: the 'use' input found no chest or open exit within ACTION_USE_REACH. */
@@ -346,6 +423,8 @@ export interface DungeonRun {
   dig?: DigState;
   /** TWO THUMBS: true = the dig mine's ladder never pauses the run by itself; the ACTION 'use' input goes down (missing = the old automatic exit choice). */
   manualExit?: boolean;
+  /** L7 DODGE ENEMIES (ranged.ts): arrows, beams and laser room eyes. Set only when the run was started with the flag; missing = none. */
+  dodge?: DodgeState;
   /** Gems on the floor of this floor (step BG4); gone when the floor is left. */
   pickups: GemPickup[];
   /**
@@ -430,6 +509,8 @@ export interface NewRunOptions {
   food?: readonly FoodId[];
   /** MG-7: the bonuses of the bought skills (skillStats), a snapshot for the whole run. */
   skills?: Bonuses;
+  /** L7 DODGE ENEMIES (crypt only): true or an object = the run gets bowmen, sentinels and a laser room; slow = the 'slower telegraphs' option. */
+  dodge?: boolean | { slow?: boolean };
 }
 
 /** A food buff (step 9b): +attack, +max hp, or a shorter attack cooldown, once per run each. */
@@ -442,7 +523,11 @@ export function emptyRunBag(): RunBag {
 /** A new run on floor 1 at full hp. (bank.ts startRun also pays the key.) */
 export function newRun(o: NewRunOptions): DungeonRun {
   const round = o.round ?? DUNGEON_ROUND;
-  return runFrom(o, generateFloor(o.seed, 1, round), round, 'crypt');
+  if (!o.dodge) return runFrom(o, generateFloor(o.seed, 1, round), round, 'crypt');
+  // L7: the same floor, then some enemies become bowmen / sentinels and one room gets wall eyes (its own rng: the layout's rolls stay as they are).
+  const d = applyDodge(generateFloor(o.seed, 1, round), o.seed, 1);
+  const slow = typeof o.dodge === 'object' && o.dodge.slow === true;
+  return { ...runFrom(o, d.plan, round, 'crypt'), dodge: { shots: [], beams: [], emitters: d.emitters, nextId: 1, ...(slow ? { slow: true } : {}) } };
 }
 
 /** MG-3: a new dig mine visit at depth 1 (no lantern; the exit leads deeper up to DIG_DEPTH_MAX). The old rock mine (newMineRun) stays for its tests. */
