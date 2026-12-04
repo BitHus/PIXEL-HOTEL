@@ -62,3 +62,12 @@ export const DAILY_FINDS_GROVE_RADIUS = 3;
 export const DAILY_FINDS_FIRST_R = 10;
 /** When no free column lies within DAILY_FINDS_FIRST_R, the first find may lie this many columns beyond the nearest free one (path-side room). */
 export const DAILY_FINDS_FIRST_SLACK = 2;
+
+// ---------- WA2 TODAY ON THE LAND + WA3 RARE CRITTER (docs/RESEARCH-WORLD-ACTIVITIES-4DEC.md F1 / A3; WA1 today's corner dropped by the owner 4 Dec) ----------
+
+/** WA2: the 'Today on the land' card stays at least this long (ms; longer texts get readingMs); a tap keeps it, a swipe or a second tap closes it. */
+export const LAND_TODAY_CARD_MS = 4000;
+/** WA3: a rare critter lets the avatar stand near it this long (ms) before it leaves (time to look, or take a photo). */
+export const RARE_CRITTER_STAY_MS = 2000;
+/** OWNER OPEN: the share of 3 h weather blocks (per land) in which the rare critter of the sky is out at all; it shows near the avatar then. */
+export const RARE_CRITTER_BLOCK_CHANCE = 0.5;

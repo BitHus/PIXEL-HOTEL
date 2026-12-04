@@ -30,6 +30,10 @@
 .book-card.book-sighting {
   border-style: dashed;
 }
+/* WA3: a rare critter of the weather gets the rare frame (placeholder by the coder; the artist may restyle). */
+.book-card.book-land-rare:not(.unseen) {
+  border-color: var(--rank-rare, #0099db);
+}
 
 /* The pixel icon of a land card fills the icon well like the item art does. */
 .book-card.book-land .book-icon img {

@@ -320,7 +320,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
   const landCard = (e: LandEntry, f: LandFacts): HTMLElement => {
     const found = landEntryFound(e, f).found;
     const url = pixelIconUrl(LAND_ICONS[e.group]);
-    const c = el('div', `book-card book-land${found ? '' : ' unseen'}${e.counted ? '' : ' book-sighting'}`);
+    const c = el('div', `book-card book-land${found ? '' : ' unseen'}${e.counted ? '' : ' book-sighting'}${e.rare ? ' book-land-rare' : ''}`);
     c.appendChild(icon(url, found));
     c.append(el('div', 'book-name', found ? e.name : '???'), el('div', `${found ? 'book-count' : 'book-sub'} book-status`, landCardStatus(e, f)));
     tappable(c, e.key, () => [sheetHead(url, found ? e.name : '???', e.id, null), factList(landCardFacts(e, f))]);

@@ -5,12 +5,18 @@
 // realm's view test; Low quality hides them; reduced motion = they sit still (no hop, no flight). Draw only: nothing caught, nothing saved.
 // Behind REALM_LIFE_ENABLED or `?life=1` (client/src/api/lifeFlags.ts).
 import * as THREE from 'three';
-import { REALM_CHUNK, type RealmGrid } from '@pixel-hotel/shared';
+import { REALM_CHUNK, type RareCritterKind, type RealmGrid } from '@pixel-hotel/shared';
 import { lifeFlags } from '../../api/lifeFlags.ts';
 import { activeQuality } from '../core/qualityStage3d.ts';
 import { BoxBatch } from './boxBatch.ts';
 import { noteCritterShown } from './critterSeenNow.ts';
-import { CRITTER_MODELS, CRITTER_PARTS_MAX, CRITTER_REPICK_STEP, type Critter, type CritterLand, critterLandOf, critterPose, crittersOf, newCritter, stepCritter } from './critterPlan.ts';
+import { CRITTER_MODELS, CRITTER_NEAR_R, CRITTER_PARTS_MAX, CRITTER_REPICK_STEP, type Critter, type CritterLand, type CritterMood, critterLandOf, critterPose, crittersOf, newCritter, rareCritterSpot, stepCritter } from './critterPlan.ts';
+
+/** WA3: what the sky allows now (realm3d.ts sets it; missing = a plain day, no rare critter). */
+export interface CritterSky extends CritterMood {
+  /** The rare critter out now (shared rareCritterNow), or null. */
+  rare: RareCritterKind | null;
+}
 
 const tmp = { model: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), p: new THREE.Vector3(), s: new THREE.Vector3(1, 1, 1) };
 
@@ -31,6 +37,8 @@ export class RealmCritters3d {
   private shown = 0;
   private fled = 0;
   private readonly on: boolean;
+  private sky: CritterSky = { rare: null };
+  private moodKey = '';
 
   /**
    * LW9: more box models drawn in the SAME instanced mesh (the road folk: no draw call of their own). Called once a frame between the
@@ -45,6 +53,16 @@ export class RealmCritters3d {
     this.batch = new BoxBatch(this.group, CRITTER_PARTS_MAX + extraParts, 'critters');
     this.group.visible = on;
     parent.add(this.group);
+  }
+
+  /** WA3: the weather / hour mood and the rare critter out now (a change picks again on the next update). */
+  setSky(sky: CritterSky): void {
+    this.sky = sky;
+    const key = `${sky.wet ? 1 : 0}${sky.night ? 1 : 0}:${sky.rare ?? ''}`;
+    if (key !== this.moodKey) {
+      this.moodKey = key;
+      this.at = null;
+    }
   }
 
   /** The land (null = leaving the realm). Picks again on the next update. */
@@ -84,10 +102,11 @@ export class RealmCritters3d {
       e.set(0, pose.yaw, 0);
       model.compose(p.set(pose.x, pose.y, pose.z), q.setFromEuler(e), s);
       for (const pt of CRITTER_MODELS[L.c.spot.kind]) {
-        if (!pt.role) this.batch.part(model, pt);
-        else if (pt.role === 'head') this.batch.part(model, { ...pt, y: pt.y - pose.head, z: pt.z + Math.abs(pose.head) * 0.6 });
-        else if (pt.role === 'claw') this.batch.part(model, { ...pt, rx: -pose.claw });
-        else this.batch.part(model, { ...pt, rz: (pt.role === 'wingL' ? 1 : -1) * (0.2 + pose.flap) });
+        const lift = pt.glow ?? 1;
+        if (!pt.role) this.batch.part(model, pt, lift);
+        else if (pt.role === 'head') this.batch.part(model, { ...pt, y: pt.y - pose.head, z: pt.z + Math.abs(pose.head) * 0.6 }, lift);
+        else if (pt.role === 'claw') this.batch.part(model, { ...pt, rx: -pose.claw }, lift);
+        else this.batch.part(model, { ...pt, rz: (pt.role === 'wingL' ? 1 : -1) * (0.2 + pose.flap) }, lift);
       }
     }
     this.extra?.(this.batch);
@@ -97,7 +116,13 @@ export class RealmCritters3d {
 
   private repick(feet: { x: number; z: number }, day: number): void {
     this.at = { x: feet.x, z: feet.z, day };
-    const spots = crittersOf(this.land!, this.grid!.seed, day, feet.x, feet.z);
+    const sky = this.sky;
+    const spots = crittersOf(this.land!, this.grid!.seed, day, feet.x, feet.z, sky);
+    // WA3: the one rare critter of the weather near the avatar. One that is still out and near stays where it is.
+    const old = this.live.find((L) => L.c.spot.kind === sky.rare);
+    const near = old && Math.hypot(old.c.spot.x - feet.x, old.c.spot.z - feet.z) <= CRITTER_NEAR_R + 2;
+    const rare = near ? old.c.spot : rareCritterSpot(this.land!, this.grid!.seed, day, feet.x, feet.z, sky.rare);
+    if (rare) spots.push(rare);
     const keep = new Map(this.live.map((L) => [L.c.spot.id, L]));
     this.live = spots.map((sp) => keep.get(sp.id) ?? { c: newCritter(sp), box: chunkBox(sp.x, sp.y, sp.z) });
   }
@@ -111,11 +136,12 @@ export class RealmCritters3d {
   }
 
   /** e2e / perf: flag, critters picked per kind, drawn now, flights so far, instances, draw calls, where they sit. */
-  stats(): { on: boolean; critters: number; kinds: Record<string, number>; shown: number; fled: number; parts: number; calls: number; spots: { kind: string; x: number; z: number; away: boolean; fleeing: boolean }[] } {
+  stats(): { on: boolean; rare: string | null; critters: number; kinds: Record<string, number>; shown: number; fled: number; parts: number; calls: number; spots: { kind: string; x: number; z: number; away: boolean; fleeing: boolean }[] } {
     const kinds: Record<string, number> = {};
     for (const L of this.live) kinds[L.c.spot.kind] = (kinds[L.c.spot.kind] ?? 0) + 1;
     return {
       on: this.on && this.group.visible,
+      rare: this.live.find((L) => L.c.spot.kind === this.sky.rare)?.c.spot.kind ?? null,
       critters: this.live.length,
       kinds,
       shown: this.shown,

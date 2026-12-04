@@ -1,4 +1,4 @@
-import { LAND_GROUPS, landEntries, type LandFacts } from '@pixel-hotel/shared';
+import { LAND_GROUPS, landEntries, type LandFacts, RARE_CRITTER_KINDS } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import { CRITTER_KINDS } from '../three/realm/critterPlan.ts';
 import { landCardFacts, landCardStatus, landFoundLine, landSightingsLine } from './bookLandText.ts';
@@ -50,8 +50,9 @@ describe('landCardFacts (the detail sheet)', () => {
 });
 
 describe('the Land tab knows every critter the land draws', () => {
-  it('critter ids in bookLand.json = critterPlan CRITTER_KINDS', () => {
-    expect(landEntries().filter((e) => e.group === 'critter').map((e) => e.id).sort()).toEqual([...CRITTER_KINDS].sort());
+  it('critter ids in bookLand.json = critterPlan CRITTER_KINDS + the WA3 rare kinds (rare rows flagged)', () => {
+    expect(landEntries().filter((e) => e.group === 'critter').map((e) => e.id).sort()).toEqual([...CRITTER_KINDS, ...RARE_CRITTER_KINDS].sort());
+    expect(landEntries().filter((e) => e.rare).map((e) => e.id).sort()).toEqual([...RARE_CRITTER_KINDS].sort());
     expect(LAND_GROUPS).toContain('critter');
   });
 });

@@ -67,7 +67,11 @@ import {
   skyAt,
   type SkyState,
   type Weather,
+  dailyQuestIdOf,
+  rareCritterNow,
+  type RareCritterKind,
 } from '@pixel-hotel/shared';
+import { createLandTodayCard3d, readLastVisit, writeLastVisit } from './landTodayCard3d.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { Screen } from '../core/input.ts';
@@ -295,6 +299,10 @@ export function setupRealm3d(h: Realm3dHooks) {
   critters.extra = (b) => roadFolk.fill(b);
   let roadTavernAt = -Infinity;
   const jumps = new RealmFishJumps3d(scene); // LW10 FISH JUMPS (?life=1)
+  /** WA3: the rare critter of the weather out now (null = none or no sky clock): set by updateSky, read by the critters and the WA2 card. */
+  let rareNow: RareCritterKind | null = null;
+  // WA2 TODAY ON THE LAND card (?life=1): on entering the land after the first visit (never during the arrival shot).
+  const todayCard = lifeFlags().life ? createLandTodayCard3d(h.ui) : null;
   const life = new RealmLife3d(scene); // LW1 MEADOW LIFE: butterflies, dragonflies, fireflies near the avatar (REALM_LIFE_ENABLED / ?life=1)
   /** C3: the stand cell last frame (a song block plays when a step or a landing arrives on it). */
   let stepKey = '';
@@ -517,6 +525,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     const hour = skyHour ?? localHourOf(nowMs, skyTz);
     const clockState = skyAt(hour, localDayKey(nowMs, skyTz), grid.seed, { season: season ? 'midwinter' : null, override: nightForced ? 'night' : null });
     const state: SkyState = skyWeather ? { ...clockState, weather: skyWeather.weather, weatherAmount: skyWeather.amount } : clockState;
+    rareNow = rareCritterNow(grid.seed, localDayKey(nowMs, skyTz), hour, state, season ? 'midwinter' : null); // WA3
     const look = skyLook(state, season ? hexRgb(paletteColor(season.sky)) : null);
     skyNow = { state, look };
     const srgb = THREE.SRGBColorSpace;
@@ -670,6 +679,25 @@ export function setupRealm3d(h: Realm3dHooks) {
     // LW5: first visit = the arrival shot. F7a: without a tavern front (Worlds mode, ?life=1 alone) it plays at the arrival cell.
     if (grid) arrival.enter(grid, arrivalSpot(portal?.plan ?? null, stand), prefersReducedMotion());
     arrivalZoom = arrival.gliding ? cam.camera.zoom : null;
+    if (grid && lifeFlags().life) {
+      // WA2: the 'Today on the land' card (not during the first visit's arrival shot).
+      const g = grid;
+      if (skyClock) updateSky(); // WA3: the rare critter of the sky now, for the card's line
+      const since = readLastVisit(g.seed);
+      writeLastVisit(g.seed, v.at);
+      if (todayCard && !arrival.gliding) {
+        void api.getQuestBoard(new Date(v.at).getTimezoneOffset()).then(
+          (board) => {
+            if (!active) return;
+            const jobs = board.daily
+              .filter((r) => r.where && dailyQuestIdOf(r.claimId)?.startsWith('d_land_'))
+              .map((r) => ({ title: r.text, where: r.where ?? null, done: r.ready || r.claimed }));
+            todayCard.show({ realm: v.realm, at: v.at, since, flags: { finds: lifeFlags().finds }, jobs, rare: rareNow });
+          },
+          () => {},
+        );
+      }
+    }
     drops.clear();
     drops.poke();
     input.reset();
@@ -683,6 +711,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     if (!active) return;
     active = false;
     setRealmSkyNow(null); // LW7: the rain bed stops indoors
+    todayCard?.hide();
+    if (grid && lifeFlags().life) writeLastVisit(grid.seed, apiNow()); // WA2: 'while you were away' counts from leaving
     rain.setCount(0);
     undo.clear();
     h.lake?.pond.stop();
@@ -1238,6 +1268,13 @@ export function setupRealm3d(h: Realm3dHooks) {
         void api.getTavern().then((tv) => roadFolk.setTavern(tv), () => roadFolk.setTavern(null));
       }
       roadFolk.update(dt, t, apiNow(), feet, view.needs, prefersReducedMotion()); // before the critters: their mesh draws its boxes
+      // WA3: the rare critter of the weather and who is out in rain / at night.
+      const skyState = skyNow?.state ?? null;
+      critters.setSky({
+        rare: rareNow,
+        wet: !!skyState && (skyState.weather === 'rain' || skyState.weather === 'drizzle') && skyState.weatherAmount >= 0.5,
+        night: !!skyNow && skyNow.look.night,
+      });
       critters.update(apiNow(), feet, view.needs, prefersReducedMotion());
       jumps.update(performance.now(), feet, skyNow ? skyNow.look.night : h.stage.night, view.needs, prefersReducedMotion());
       finds.update(t, view.needs, prefersReducedMotion());
@@ -1363,6 +1400,8 @@ export function setupRealm3d(h: Realm3dHooks) {
       roadFolk: () => roadFolk.stats(),
       roadFolkTap: (x: number, y: number) => roadFolk.press({ x, y }, walker?.feet ?? { x: 0, z: 0 }),
       fishJumps: () => jumps.stats(),
+      /** WA2: the 'Today on the land' card (null = flag off). */
+      todayCard: () => todayCard?.stats() ?? null,
       fishJump: () => jumps.force(walker?.feet ?? { x: 0, z: 0 }, performance.now()),
       /** LW5 ARRIVAL: flag, seen, shot running, birds, sign arms + spot, guide glint, instances, draw calls; forget = glide again next enter. */
       arrival: () => arrival.stats(),

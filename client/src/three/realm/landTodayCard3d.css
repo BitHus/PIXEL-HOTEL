@@ -1,0 +1,37 @@
+/* WA2 TODAY ON THE LAND card (landTodayCard3d.ts). PLACEHOLDER look by the coder for the artist: under the top bar, centred, small,
+   the signpost card's colours. A tap keeps it (rl3d-today-kept), a second tap or a swipe closes it. */
+.rl3d-today {
+  position: fixed;
+  z-index: 9;
+  top: calc(56px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(320px, calc(100vw - 24px));
+  font-family: var(--font);
+  font-size: 13px;
+  line-height: 18px;
+  color: #ead4aa;
+  background: #181425e6;
+  border: 2px solid #733e39;
+  border-radius: 8px;
+  padding: 6px 10px 8px;
+  touch-action: none;
+  user-select: none;
+}
+.rl3d-today[hidden] {
+  display: none;
+}
+.rl3d-today-kept {
+  border-color: #feae34;
+}
+.rl3d-today-head {
+  color: #feae34;
+  margin-bottom: 2px;
+}
+.rl3d-today-away {
+  margin-top: 6px;
+}
+.rl3d-sign-today {
+  color: #feae34;
+}

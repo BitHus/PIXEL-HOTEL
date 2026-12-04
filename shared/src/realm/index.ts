@@ -51,4 +51,7 @@ export * from './lifeFlags.ts';
 export * from './sky.ts';
 // LW2 = land jobs: the job card's direction line (the quests are data in quests.json).
 export * from './landJobs.ts';
+// WA3 rare critter of the weather; WA2 the 'Today on the land' card lines.
+export * from './rareCritter.ts';
+export * from './landToday.ts';
 export * from './api.ts';

@@ -32,6 +32,8 @@ interface NamedRow {
   id: string;
   name: string;
   line: string;
+  /** WA3: a rare critter of the weather (the rare frame on its card). */
+  rare?: boolean;
 }
 const D = data as unknown as {
   critters: NamedRow[];
@@ -58,15 +60,17 @@ export interface LandEntry {
   hint: string;
   /** True = save-backed, counts for the percent; false = a sighting (this device only). */
   counted: boolean;
+  /** WA3: a rare critter of the weather (shared realm/todayCorner.ts RARE_CRITTER_KINDS): its card gets the rare frame. */
+  rare: boolean;
 }
 
-const entry = (group: LandGroup, id: string, name: string, line: string): LandEntry => ({ key: `${group}:${id}`, id, group, name, line, hint: D.hints[group], counted: COUNTED.includes(group) });
+const entry = (group: LandGroup, id: string, name: string, line: string, rare = false): LandEntry => ({ key: `${group}:${id}`, id, group, name, line, hint: D.hints[group], counted: COUNTED.includes(group), rare });
 
 const ENTRIES: readonly LandEntry[] = [
   ...LANDMARKS.map((l) => entry('landmark', l.id, l.name, l.line)),
   ...Array.from({ length: LANTERN_HUNT_COUNT }, (_, i) => entry('lantern', String(i), `Lantern glimmer ${i + 1}`, D.lanternLine)),
   ...FIND_KINDS.map((k) => entry('find', k.id, k.name, D.findLines[k.id] ?? '')),
-  ...LAND_CRITTERS.map((c) => entry('critter', c.id, c.name, c.line)),
+  ...LAND_CRITTERS.map((c) => entry('critter', c.id, c.name, c.line, c.rare === true)),
   ...LAND_WEATHER.map((w) => entry('weather', w.id, w.name, w.line)),
 ];
 

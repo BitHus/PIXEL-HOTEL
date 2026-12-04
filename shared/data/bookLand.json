@@ -4,7 +4,11 @@
     { "id": "rabbit", "name": "Meadow rabbit", "line": "Nibbles in the open meadow. Hops off when you come close." },
     { "id": "frog", "name": "Bank frog", "line": "Sits on the water's edge. Dives when you come close." },
     { "id": "bird", "name": "Ground bird", "line": "Pecks on grass and paths. Flies off and comes back later." },
-    { "id": "crab", "name": "Shore crab", "line": "Walks sideways on the sand by the water." }
+    { "id": "crab", "name": "Shore crab", "line": "Walks sideways on the sand by the water." },
+    { "id": "mist_heron", "name": "Mist heron", "line": "A pale heron by the water at dawn. Not every dawn.", "rare": true },
+    { "id": "glow_frog", "name": "Glow frog", "line": "Shines at the water's edge in the rain and at night.", "rare": true },
+    { "id": "silver_hare", "name": "Silver hare", "line": "Sits in the grass in the golden hour before dusk.", "rare": true },
+    { "id": "snow_fox", "name": "Snow fox", "line": "Walks the land when snow falls.", "rare": true }
   ],
   "weather": [
     { "id": "clear", "name": "Clear sky", "line": "A dry sky over the land." },
