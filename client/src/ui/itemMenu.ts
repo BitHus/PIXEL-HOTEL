@@ -28,6 +28,8 @@ export interface ItemMenu {
   setActions(a: { duplicate: 'on' | 'dim' | null; align: boolean }): void;
   /** Keeps the menu above the item (screen rect); call every frame. */
   follow(item: Rect | null): void;
+  /** The Rotate button (FP1: 3D build mode adds hold = spin to it). */
+  readonly rotateButton: HTMLButtonElement;
 }
 
 function button(icon: string, title: string, onClick: () => void, word = title): HTMLButtonElement {
@@ -72,7 +74,8 @@ export function createItemMenu(parent: HTMLElement, hooks: ItemMenuHooks): ItemM
   const align = button('↔', 'Align to centre of the wall', act((u) => hooks.onAlign?.(u)), 'Centre');
   dupe.hidden = true;
   align.hidden = true;
-  buttons.append(button('↻', 'Rotate', act(hooks.onRotate)), dupe, align, done, pickUp);
+  const rotate = button('↻', 'Rotate', act(hooks.onRotate));
+  buttons.append(rotate, dupe, align, done, pickUp);
   menu.append(buttons, card);
   menu.hidden = true;
   parent.appendChild(menu);
@@ -82,6 +85,7 @@ export function createItemMenu(parent: HTMLElement, hooks: ItemMenuHooks): ItemM
   });
 
   const self: ItemMenu = {
+    rotateButton: rotate,
     get uid() {
       return uid;
     },

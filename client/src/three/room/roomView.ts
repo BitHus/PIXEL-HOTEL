@@ -2,7 +2,7 @@
 // Any room kind uses it (tavern, hotel, cellar; farm and lake later): setRoom swaps the whole room in place. Picking: which item, floor
 // point, surface top or back-wall point is under a ray. Wall items hide with their wall when it is cut away. No rules here.
 import * as THREE from 'three';
-import { getFurnitureType, hasOnOff, inStaffZone, kitchenZone, staffZones, wallBands, type FurnitureItem, type Point, type Rect, type Room } from '@pixel-hotel/shared';
+import { getFurnitureType, hasOnOff, inStaffZone, kitchenZone, staffZones, topRect, wallRuns, WALL_SIDES, type FurnitureItem, type Point, type Rect, type Room, type WallRun, type WallSide } from '@pixel-hotel/shared';
 import { dropFlames, U } from '../kit.ts';
 import { furnitureModel, SURFACE_Y } from '../models.ts';
 import { YAW } from '../core/facing.ts';
@@ -11,12 +11,21 @@ import { buildDoors } from './doors3d.ts';
 import { mergeInto, staticMeshes } from './mergeStatic.ts';
 import { disposeGlowParts, markGlowParts } from './glowParts.ts';
 import { FADE_REBUILD_MS, fadeKept, fadeScanDue, fadeWanted, OCCLUDE_MIN_HEIGHT, type Box3u } from '../core/occlusion.ts';
-import { backWallsShow, itemPose3d, WALL_FACE } from './itemPose.ts';
+import { backWallsShow, freeYaw, itemPose3d, WALL_FACE, WALL_YAW, wallShows, wallSideOf } from './itemPose.ts';
 
 /** Surface height when the models do not name one (world units). */
 export const SURFACE_FALLBACK = 0.8;
 
-export const surfaceY = (typeId: string): number => SURFACE_Y[typeId] ?? SURFACE_FALLBACK;
+/** The height of a piece's top (units): the models' own number, else the data's `top.h` (FP1: shelves, cases, the mantel), else the fallback. */
+export const surfaceY = (typeId: string): number => SURFACE_Y[typeId] ?? (getFurnitureType(typeId).top ? getFurnitureType(typeId).top!.h / U : SURFACE_FALLBACK);
+
+/** A hit on a wall face (FP1: any side): the run, the place along it (world px), and the height on the wall (units). */
+export interface WallHit {
+  side: WallSide;
+  run: WallRun;
+  along: number;
+  h: number;
+}
 
 /** Frees the geometry a world built (materials are shared through kit.ts and stay), plus the few materials that own a texture (userData.ownTexture: the farm's grass canvas, CP3). */
 function disposeGeometry(o: THREE.Object3D): void {
@@ -60,7 +69,7 @@ export class RoomView3d {
   world: World;
   doors: THREE.Group;
   /** `tall` = a fade candidate (a floor piece at least OCCLUDE_MIN_HEIGHT high); its box is measured once when the model is built. */
-  private readonly models = new Map<number, { model: THREE.Group; key: string; wall: boolean; typeId: string; tall: boolean; box: Box3u }>();
+  private readonly models = new Map<number, { model: THREE.Group; key: string; wall: boolean; side: WallSide; typeId: string; tall: boolean; box: Box3u }>();
   /** NOTHING HIDES YOU: items between the camera and the avatar, drawn see-through (own meshes, shared faded material copies) instead of in the batch. */
   private fading = new Set<number>();
   private fadeAt = -Infinity;
@@ -72,6 +81,8 @@ export class RoomView3d {
   private readonly avatarPx = { x: 0, y: 0 };
   private hidden = new Set<number>();
   private wallsShow = true;
+  /** FP1: which wall sides show now (not cut away); wall pieces hide with their own wall. */
+  private readonly sideShows: Record<WallSide, boolean> = { back: true, front: false, left: true, right: true };
   /**
    * PERFORMANCE: every shown item drawn as one merged mesh per material; the per-item models stay for picking, bounds and hiding, their
    * merged meshes are not drawn themselves. Low floor pieces, TALL floor pieces (the fade candidates) and wall pieces are three batches,
@@ -79,7 +90,7 @@ export class RoomView3d {
    */
   private readonly batchFloor = new THREE.Group();
   private readonly batchTall = new THREE.Group();
-  private readonly batchWall = new THREE.Group();
+  private readonly batchWall: Record<WallSide, THREE.Group> = { back: new THREE.Group(), front: new THREE.Group(), left: new THREE.Group(), right: new THREE.Group() };
   items: FurnitureItem[] = [];
 
   constructor(
@@ -89,7 +100,7 @@ export class RoomView3d {
   ) {
     this.world = buildWorld(room);
     this.doors = buildDoors(room);
-    this.group.add(this.world.group, this.doors, this.batchFloor, this.batchTall, this.batchWall);
+    this.group.add(this.world.group, this.doors, this.batchFloor, this.batchTall, ...Object.values(this.batchWall));
     scene.add(this.group);
     this.setItems(items);
   }
@@ -120,7 +131,7 @@ export class RoomView3d {
     for (const item of this.items) {
       keep.add(item.uid);
       const under = item.onItemUid === null ? undefined : this.items.find((i) => i.uid === item.onItemUid);
-      const key = `${item.typeId}:${item.x}:${item.y}:${item.facing}:${item.onItemUid ?? ''}:${under ? `${under.x}:${under.y}` : ''}`;
+      const key = `${item.typeId}:${item.x}:${item.y}:${item.facing}:${item.onItemUid ?? ''}:${under ? `${under.x}:${under.y}` : ''}:${item.rot ?? 0}:${item.wallSide ?? ''}:${item.z ?? 0}`;
       const had = this.models.get(item.uid);
       if (had?.key === key) continue;
       if (had) this.dropModel(had.model);
@@ -128,13 +139,14 @@ export class RoomView3d {
       const model = furnitureModel(item.typeId, type.w, type.d);
       const p = itemPose3d(this.room, item, type, under ? surfaceY(under.typeId) : null);
       model.position.set(p.x, p.y, p.z);
-      model.rotation.y = type.wall ? 0 : YAW[item.facing];
+      const side = type.wall ? wallSideOf(item) : 'back';
+      model.rotation.y = type.wall ? WALL_YAW[side] : freeYaw(YAW[item.facing], item.rot);
       model.userData.uid = item.uid;
       // Lamps and fires: their lit glass and embers stay out of the batch so itemUse3d can dim them when off.
       if (hasOnOff(type)) markGlowParts(model);
       this.group.add(model);
       const box = boxOf(model);
-      this.models.set(item.uid, { model, key, wall: type.wall === true, typeId: item.typeId, tall: type.wall !== true && box.maxY - box.minY >= OCCLUDE_MIN_HEIGHT, box });
+      this.models.set(item.uid, { model, key, wall: type.wall === true, side, typeId: item.typeId, tall: type.wall !== true && box.maxY - box.minY >= OCCLUDE_MIN_HEIGHT, box });
     }
     for (const [uid, m] of this.models) {
       if (keep.has(uid)) continue;
@@ -166,19 +178,29 @@ export class RoomView3d {
   /** Call every frame with the camera's ground direction: wall items and doors hide while their back wall is cut away. */
   cutaway(g: { x: number; z: number }): void {
     const show = backWallsShow(g.z, Math.hypot(g.x, g.z));
-    if (show === this.wallsShow) return;
+    let changed = show !== this.wallsShow;
     this.wallsShow = show;
-    this.applyVisibility();
+    for (const s of WALL_SIDES) {
+      const on = s === 'back' ? show : wallShows(s, g.x, g.z);
+      if (on !== this.sideShows[s]) changed = true;
+      this.sideShows[s] = on;
+    }
+    if (changed) this.applyVisibility();
   }
 
   get backWallsShow(): boolean {
     return this.wallsShow;
   }
 
+  /** FP1: true while the wall of this side shows (not cut away). */
+  wallSideShows(side: WallSide): boolean {
+    return this.sideShows[side];
+  }
+
   private applyVisibility(): void {
-    for (const [uid, m] of this.models) m.model.visible = !this.hidden.has(uid) && (!m.wall || this.wallsShow);
+    for (const [uid, m] of this.models) m.model.visible = !this.hidden.has(uid) && (!m.wall || this.sideShows[m.side]);
     this.doors.visible = this.wallsShow;
-    this.batchWall.visible = this.wallsShow;
+    for (const s of WALL_SIDES) this.batchWall[s].visible = this.sideShows[s];
   }
 
   private static clear(b: THREE.Group): void {
@@ -191,7 +213,7 @@ export class RoomView3d {
   private clearBatch(): void {
     RoomView3d.clear(this.batchFloor);
     RoomView3d.clear(this.batchTall);
-    RoomView3d.clear(this.batchWall);
+    for (const s of WALL_SIDES) RoomView3d.clear(this.batchWall[s]);
   }
 
   /** Rebuilds all merged item meshes (after items or the hidden set change; never per frame). */
@@ -199,15 +221,15 @@ export class RoomView3d {
     this.clearBatch();
     this.group.updateMatrixWorld(true);
     const floor: THREE.Mesh[] = [];
-    const wall: THREE.Mesh[] = [];
+    const wall: Record<WallSide, THREE.Mesh[]> = { back: [], front: [], left: [], right: [] };
     for (const [uid, m] of this.models) {
       if (m.tall) continue;
       const meshes = staticMeshes(m.model);
       for (const mesh of meshes) mesh.visible = false;
-      if (!this.hidden.has(uid)) (m.wall ? wall : floor).push(...meshes);
+      if (!this.hidden.has(uid)) (m.wall ? wall[m.side] : floor).push(...meshes);
     }
     mergeInto(floor, this.batchFloor);
-    mergeInto(wall, this.batchWall);
+    for (const s of WALL_SIDES) mergeInto(wall[s], this.batchWall[s]);
     this.rebuildTall();
   }
 
@@ -341,20 +363,46 @@ export class RoomView3d {
     return null;
   }
 
-  /** The back wall point under the ray: the band it is on, x in units and the height on the wall (units), or null. */
-  wallPoint(ray: THREE.Raycaster): { band: Rect; x: number; h: number } | null {
-    let best: { band: Rect; x: number; h: number; d: number } | null = null;
-    const p = new THREE.Vector3();
-    for (const band of wallBands(this.room)) {
-      const z = (band.y + band.h) / U + WALL_FACE;
-      if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 0, 1), -z), p)) continue;
-      const x0 = band.x / U;
-      const x1 = (band.x + band.w) / U;
-      if (p.x < x0 - 0.5 || p.x > x1 + 0.5 || p.y < -0.3 || p.y > 2.6) continue;
-      const d = p.distanceTo(ray.ray.origin);
-      if (!best || d < best.d) best = { band, x: Math.min(x1, Math.max(x0, p.x)), h: Math.min(2.2, Math.max(0, p.y)), d };
+  /**
+   * FP1: where the ray meets the TOP of the first piece it hits that has one (tables, bar pieces, shelves, the mantel), world px, pulled onto the top's
+   * rectangle so a hit on the piece's front still lands on it. Null when the first solid thing under the ray has no top. Small decor in the way is looked through.
+   */
+  topPoint(ray: THREE.Raycaster, except?: ReadonlySet<number>): Point | null {
+    for (const hit of ray.intersectObjects(this.shownModels(except), true)) {
+      const uid = RoomView3d.uidOf(hit.object);
+      const item = uid === null ? undefined : this.item(uid);
+      if (!item) continue;
+      const type = getFurnitureType(item.typeId);
+      if (type.placeFree) continue;
+      const rect = topRect(item, type);
+      if (!rect) return null;
+      const top = new THREE.Vector3();
+      if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -surfaceY(item.typeId)), top)) return null;
+      return { x: Math.min(rect.x + rect.w, Math.max(rect.x, top.x * U)), y: Math.min(rect.y + rect.h, Math.max(rect.y, top.z * U)) };
     }
-    return best ? { band: best.band, x: best.x, h: best.h } : null;
+    return null;
+  }
+
+  /**
+   * FP1: the wall face under the ray, on ANY side whose wall shows now (back, left, right, front): the nearest hit inside a run (half a cell of slack
+   * along it, up to the wall's height). Null when the ray meets no shown wall.
+   */
+  wallHit(ray: THREE.Raycaster): WallHit | null {
+    let best: (WallHit & { d: number }) | null = null;
+    const p = new THREE.Vector3();
+    for (const run of wallRuns(this.room)) {
+      if (!this.sideShows[run.side]) continue;
+      const upright = run.side === 'back' || run.side === 'front';
+      const sign = run.side === 'back' || run.side === 'left' ? 1 : -1;
+      const at = run.line / U + sign * WALL_FACE;
+      const plane = upright ? new THREE.Plane(new THREE.Vector3(0, 0, 1), -at) : new THREE.Plane(new THREE.Vector3(1, 0, 0), -at);
+      if (!ray.ray.intersectPlane(plane, p)) continue;
+      const a = (upright ? p.x : p.z) * U;
+      if (a < run.from - 16 || a > run.to + 16 || p.y < -0.3 || p.y > 2.6) continue;
+      const d = p.distanceTo(ray.ray.origin);
+      if (!best || d < best.d) best = { side: run.side, run, along: Math.min(run.to, Math.max(run.from, a)), h: Math.min(2.2, Math.max(0, p.y)), d };
+    }
+    return best ? { side: best.side, run: best.run, along: best.along, h: best.h } : null;
   }
 
   /** The top centre of an item (for markers and gauges), world units. */

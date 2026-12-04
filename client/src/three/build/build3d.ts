@@ -4,9 +4,12 @@
 // Pointer: while placing, a press on the ghost drags it (it follows the finger), a tap moves it there. In build mode a press on an item
 // drags it (moving it), a tap selects it (item menu), a tap on the floor moves the selected item there. Taps never walk in build mode.
 // Wall items aim at the back walls; when those are cut away the room turns to a view where they show (docs/PLAN-3D-BUILD.md risk 2).
+// FP1 (owner 4 Dec): small decor (placeFree) follows the pointer freely (4 px), rises onto any top under it, wall pieces aim at ANY wall face that shows;
+// Rotate = one 15 degree step, hold = spin (holdSpin3d.ts); the Snap button (build mode) puts small decor on cell middles and quarter turns; on touch the
+// dragged piece shows above the thumb (freeAim.ts liftedPoint). Furniture on the grid behaves as before.
 import { U } from '../kit.ts';
 import * as THREE from 'three';
-import { canPickUp, fitsRoomKind, getFurnitureType, nextInventoryUid, type FurnitureItem, type ItemsResult, type Point, type Room } from '@pixel-hotel/shared';
+import { canPickUp, fitsRoomKind, getFurnitureType, nextInventoryUid, sidePoint, WALL_BAND, type FurnitureItem, type ItemsResult, type Point, type Room, type SideWall } from '@pixel-hotel/shared';
 import { createBuildMode } from '../../ui/buildMode.ts';
 import { createItemMenu } from '../../ui/itemMenu.ts';
 import { createPlaceBar } from '../../ui/placeBar.ts';
@@ -25,6 +28,9 @@ import { SeatGlow3d } from '../tavern/seatGlow3d.ts';
 import { glowSeats } from '../tavern/seatGlowPlan.ts';
 import { askGoSquare, squareEnabled } from '../square/squareFlag.ts';
 import { SelectMark3d } from './selectMark3d.ts';
+import { liftedPoint, loadSnapGrid, saveSnapGrid } from './freeAim.ts';
+import { holdSpin } from './holdSpin3d.ts';
+import { el } from '../../ui/dom.ts';
 import './build3d.css';
 
 /** A press this far (CSS px) from the ghost's screen box still grabs it. */
@@ -57,9 +63,38 @@ export interface Build3dHooks {
   placed?(foot: { x: number; z: number }): void;
 }
 
+/** Where the pointer aims a ghost: the 2D point the placing rules want, and (FP1, wall pieces on a side or front wall) the wall side with the height of the piece's middle (px). */
+interface Aim {
+  p: Point;
+  wall?: { side: SideWall; mid: number };
+}
+
 export function setupBuild3d(h: Build3dHooks) {
   const { api, view, toast } = h;
   let all: FurnitureItem[] = [];
+  // FP1: the last pointer was a finger (the dragged piece then shows above the thumb).
+  let touch = false;
+  window.addEventListener('pointerdown', (e) => (touch = e.pointerType === 'touch'), { capture: true });
+  // FP1 'Snap to grid' (device setting, default off): small decor goes to cell middles and turns by quarters, for people who want order.
+  let snapGrid = loadSnapGrid();
+  const snapBtn = el('button', 'snapgrid-btn');
+  snapBtn.type = 'button';
+  snapBtn.hidden = true;
+  snapBtn.append(el('span', 'snapgrid-glyph', '▦'), el('span', 'snapgrid-word', 'Snap to grid'));
+  const showSnap = (): void => {
+    snapBtn.classList.toggle('on', snapGrid);
+    snapBtn.setAttribute('aria-pressed', String(snapGrid));
+    snapBtn.title = snapGrid ? 'Snap to grid: on. Small things go to the middle of a square.' : 'Snap to grid: off. Small things go anywhere.';
+  };
+  showSnap();
+  snapBtn.addEventListener('click', () => {
+    snapGrid = !snapGrid;
+    saveSnapGrid(snapGrid);
+    showSnap();
+    placer.replan();
+    toast(snapGrid ? 'Snap to grid: small things go to the middle of a square.' : 'Free placing: small things go anywhere.');
+  });
+  h.ui.append(snapBtn);
   const grid = new Grid3d(h.scene);
   const mark = new SelectMark3d(h.scene);
   const glow = new SeatGlow3d(h.scene);
@@ -103,9 +138,10 @@ export function setupBuild3d(h: Build3dHooks) {
   const placer = new Placer3d(h.scene, {
     room: () => view.room,
     items: () => all,
+    gridSnap: () => snapGrid,
     commit: async (s, snap) => {
       if (s.uid === null) return false;
-      const at = { center: s.center, facing: s.facing, snap };
+      const at = { center: s.center, facing: s.facing, snap, ...(s.rot ? { rot: s.rot } : {}), ...(s.side ? { side: s.side, mid: s.mid ?? 0 } : {}) };
       const ok = apply(s.origin ? await api.moveItem(s.uid, at) : await api.placeItem(s.uid, at));
       if (ok && !s.origin) {
         const c = view.centreOf(s.uid);
@@ -142,6 +178,7 @@ export function setupBuild3d(h: Build3dHooks) {
         focus = null;
       }
       pieces.setBuild(on);
+      snapBtn.hidden = !on;
       syncAids();
     },
     escapeTaken: () => h.panelOpen() || placer.active || menu.uid !== null || pieces.open,
@@ -157,7 +194,7 @@ export function setupBuild3d(h: Build3dHooks) {
     docked: true, // RUN 3D-1 #12: at the bottom edge with words, not over the room
   });
   const menu = createItemMenu(h.ui, {
-    onRotate: (uid) => void api.rotateItem(uid).then((next) => apply(next) || toast('It cannot turn there.')),
+    onRotate: (uid) => rotatePlaced(uid),
     onPickUp: (uid) => {
       menu.close();
       void api.pickUpItem(uid).then((next) => (apply(next) ? toast('Back in your bag.') : toast('That cannot be picked up now.')));
@@ -177,12 +214,27 @@ export function setupBuild3d(h: Build3dHooks) {
     },
     docked: true,
   });
+  /** Turns a placed piece: furniture to its next facing, small decor one 15 degree step (a quarter with Snap to grid). */
+  function rotatePlaced(uid: number): void {
+    void api.rotateItem(uid, snapGrid).then((next) => apply(next) || toast('It cannot turn there.'));
+  }
+  // FP1 two-step Rotate: a tap is one step, holding the button spins small decor (the ghost, or the selected piece).
+  holdSpin(placeBar.rotateButton, () => placer.free && placer.side === null && !snapGrid, () => placer.rotate());
+  holdSpin(
+    menu.rotateButton,
+    () => {
+      const it = menu.uid === null ? undefined : view.item(menu.uid);
+      const t = it ? getFurnitureType(it.typeId) : null;
+      return !!t && t.placeFree === true && !t.wall && !snapGrid;
+    },
+    () => menu.uid !== null && rotatePlaced(menu.uid),
+  );
 
   /** The helper buttons of the item menu for this piece (Copy: greyed when the bag has none of the type; Centre: wall items). */
   function showActions(uid: number): void {
     const it = view.item(uid);
     if (!it) return;
-    menu.setActions({ duplicate: nextInventoryUid(all, it.typeId) === null ? 'dim' : 'on', align: getFurnitureType(it.typeId).wall === true });
+    menu.setActions({ duplicate: nextInventoryUid(all, it.typeId) === null ? 'dim' : 'on', align: getFurnitureType(it.typeId).wall === true && !it.wallSide });
   }
 
   /** Selects a placed piece: the item menu opens for it (and the seat line of a tavern seat). */
@@ -196,18 +248,26 @@ export function setupBuild3d(h: Build3dHooks) {
   }
 
   /** Where the pointer aims a ghost of this type: the back wall (wall items), a surface top (items that sit on one), else the ground. */
-  const aim = (s: Screen, typeId: string, except: ReadonlySet<number>): Point | null => {
+  const aim = (s: Screen, typeId: string, except: ReadonlySet<number>): Aim | null => {
     const ray = h.rayAt(s);
     const type = getFurnitureType(typeId);
     if (type.wall) {
-      const w = view.wallPoint(ray);
-      return w ? wallCentreFromHit(w.band, w.x, w.h) : null;
+      // FP1: any wall face that shows (back, left, right, front).
+      const w = view.wallHit(ray);
+      if (!w) return null;
+      if (w.side === 'back') return { p: wallCentreFromHit({ x: w.run.from, y: w.run.line - WALL_BAND, w: w.run.to - w.run.from, h: WALL_BAND }, w.along / U, w.h) };
+      return { p: sidePoint(w.side, w.run.line, w.along), wall: { side: w.side, mid: w.h * U } };
     }
-    if (type.onSurface || type.freeOnSurface) {
+    if (type.placeFree) {
+      // FP1 small decor: the top of whatever is under the pointer (the piece rises onto it), else the floor.
+      const top = view.topPoint(ray, except);
+      if (top) return { p: top };
+    } else if (type.onSurface || type.freeOnSurface) {
       const top = view.surfacePoint(ray, except);
-      if (top) return top;
+      if (top) return { p: top };
     }
-    return view.groundPoint(ray);
+    const g = view.groundPoint(ray);
+    return g ? { p: g } : null;
   };
 
   /** Starts placing a bag item of this type (from the hotbar, the bag or a first purchase). */
@@ -238,8 +298,10 @@ export function setupBuild3d(h: Build3dHooks) {
   const startMoveAim = (s: Screen): Point => {
     const c = placer.center;
     const typeId = placer.typeId;
-    const p = typeId ? aim(s, typeId, placer.hiddenUids()) : null;
-    return c && p ? { x: c.x - p.x, y: c.y - p.y } : { x: 0, y: 0 };
+    const a = typeId ? aim(s, typeId, placer.hiddenUids()) : null;
+    // FP1: the grab offset only means something on the wall the piece hangs on (a 2D point on another wall is another axis).
+    if (!c || !a || (a.wall?.side ?? null) !== placer.side) return { x: 0, y: 0 };
+    return { x: c.x - a.p.x, y: c.y - a.p.y };
   };
 
   const ghostHit = (s: Screen): boolean => {
@@ -250,8 +312,14 @@ export function setupBuild3d(h: Build3dHooks) {
 
   const followTo = (s: Screen): void => {
     if (!drag) return;
-    const p = aim(s, drag.typeId, placer.hiddenUids());
-    if (p) placer.moveTo({ x: p.x + drag.offset.x, y: p.y + drag.offset.y });
+    // FP1: on touch a small piece shows above the thumb.
+    const a = aim(liftedPoint(s, touch, getFurnitureType(drag.typeId)), drag.typeId, placer.hiddenUids());
+    if (!a) return;
+    if (a.wall) {
+      // Along a side or front wall: the offset counts only along the wall it was grabbed on.
+      const same = a.wall.side === placer.side;
+      placer.moveTo(same ? { x: a.p.x + drag.offset.x, y: a.p.y + drag.offset.y } : a.p, a.wall);
+    } else placer.moveTo({ x: a.p.x + drag.offset.x, y: a.p.y + drag.offset.y });
   };
 
   return {
@@ -326,8 +394,8 @@ export function setupBuild3d(h: Build3dHooks) {
     /** A tap that nothing claimed; true = building used it (never walks while building). */
     tap(s: Screen): boolean {
       if (placer.active) {
-        const p = aim(s, placer.typeId!, placer.hiddenUids());
-        if (p) placer.moveTo(p);
+        const a = aim(s, placer.typeId!, placer.hiddenUids());
+        if (a) placer.moveTo(a.p, a.wall);
         return true;
       }
       if (!build.on) return false;
@@ -339,7 +407,7 @@ export function setupBuild3d(h: Build3dHooks) {
         // A tap on a free spot moves the selected item there (it lands only when it fits).
         if (item && p) {
           placer.startMove(sel);
-          placer.moveTo(p);
+          placer.moveTo(p.p, p.wall);
           void placer.place().then((ok) => {
             if (!ok) {
               placer.cancel();
@@ -372,7 +440,7 @@ export function setupBuild3d(h: Build3dHooks) {
       menu.follow(sel ? screenRectOf(sel, h.toScreen) : null);
       // The selected item shows a calm ring (none while it is being moved: then the ghost shows).
       const selItem = menu.uid === null ? undefined : view.item(menu.uid);
-      mark.update(build.on && !placer.active && sel ? sel : null, selItem ? getFurnitureType(selItem.typeId).wall === true : false, performance.now() / 1000);
+      mark.update(build.on && !placer.active && sel ? sel : null, selItem ? getFurnitureType(selItem.typeId).wall === true && !selItem.wallSide : false, performance.now() / 1000);
     },
   };
 }

@@ -186,7 +186,7 @@ export interface FurnitureItem {
   onItemUid: number | null;
   /** On/off state of a usable piece (use 'toggle' or 'fire', step 9g-2, save 28). Absent = on (isOn in itemUse.ts). */
   on?: boolean;
-  /** FP1 (SAVE 54): extra turn of a placeFree floor or surface piece, whole degrees clockwise seen from above, a multiple of PLACE_FREE_ROT_STEP. Absent = 0. */
+  /** FP1 (SAVE 54): extra turn of a placeFree floor or surface piece, whole degrees the way the facings turn (90 = from 'down' to 'right'), a multiple of PLACE_FREE_ROT_STEP. Absent = 0. */
   rot?: number;
   /**
    * FP1 (SAVE 54): the wall face a wall piece hangs on when it is NOT a back wall: 'left' / 'right' / 'front' (wallFaces.ts). Then (x, y) is the point on the floor edge under

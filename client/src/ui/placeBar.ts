@@ -16,6 +16,8 @@ export interface PlaceBarHooks {
 export interface PlaceBar {
   /** Shows the bar above `ghost` (screen rect), or hides it when null. */
   update(ghost: Rect | null, valid: boolean): void;
+  /** The Rotate button (FP1: 3D build mode adds hold = spin to it). */
+  readonly rotateButton: HTMLButtonElement;
 }
 
 function button(text: string, title: string, cls: string, onClick: () => void, word = ''): HTMLButtonElement {
@@ -56,6 +58,7 @@ export function createPlaceBar(parent: HTMLElement, hooks: PlaceBarHooks): Place
   });
 
   return {
+    rotateButton: rotate,
     update(ghost, valid) {
       bar.hidden = ghost === null;
       if (!ghost) return;

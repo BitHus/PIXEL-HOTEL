@@ -29,7 +29,7 @@ import goldFurnitureData from '../data/furniture/gold.json';
 import visitorsFurnitureData from '../data/furniture/visitors.json';
 import eventFurnitureData from '../data/furniture/events.json';
 import feastFurnitureData from '../data/furniture/feast.json';
-import { APPROACH_REACH_PX, BUILD_CELL, CASHIER_BEHIND_PX, CELLAR_RACK_MAX_BY_LEVEL, PLACE_FREE_GAP,
+import { APPROACH_REACH_PX, BUILD_CELL, CASHIER_BEHIND_PX, CELLAR_RACK_MAX_BY_LEVEL, PLACE_FREE_GAP, WALL_WINDOWS_FREE_BACK,
   STAFF_ZONE_DEPTH_PX,
   STAFF_ZONE_SIDE_PX, SNAP, WALL_BAND } from './config.ts';
 import { barExtensionsConnected, canRemoveBarPiece, isBarPiece } from './barExtension.ts';
@@ -275,8 +275,8 @@ export function canPlace(
     if (!wallBands(room).some((b) => wr.x >= b.x && wr.x + wr.w <= b.x + b.w && wr.y >= b.y && wr.y + wr.h <= b.y + b.h)) return false;
     // An Inn door (step MB-2): no wall item over the doorway.
     if (innDoorwayRects(room, true).some((d) => rectsOverlap(wr, d))) return false;
-    // FP1: never over a window (curtains may), and only pieces on a back wall count here (side and front walls: freePlace.ts).
-    if (!type.overWindow) {
+    // FP1: only pieces on a back wall count here (side and front walls: freePlace.ts). The window rule on back walls is behind WALL_WINDOWS_FREE_BACK.
+    if (WALL_WINDOWS_FREE_BACK && !type.overWindow) {
       const runs = wallRuns(room);
       const span = wallSpanOf(room, { x, y }, type, runs);
       const run = span ? runOf(runs, span) : null;

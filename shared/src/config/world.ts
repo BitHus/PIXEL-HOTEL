@@ -92,3 +92,9 @@ export const PLACE_FREE_GAP = 8;
 export const PLACE_FREE_ROT_STEP = 15;
 /** A window in a wall piece, px: along the wall from the cell's start, and its height range above the floor. Wall decor keeps it free. */
 export const WALL_WINDOW = { from: 3, to: 29, z0: 32, z1: 59 } as const;
+/**
+ * The window rule on the BACK walls. false (now): a back wall takes wall decor exactly where it always did, over a window too (old saves, the Grand Hotel
+ * lobby's notice board and a quarter of every back wall hang there today). The side and front walls (new with FP1) always keep their windows free.
+ * MANAGER / OWNER OPEN: true makes every wall the same; then the lobby data and 5 tests need new spots.
+ */
+export const WALL_WINDOWS_FREE_BACK = false;

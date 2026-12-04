@@ -1,6 +1,6 @@
 // FP1 (owner 4 Dec): small decor and wall pieces are placed FREE; furniture stays on the 32 px grid.
 import { describe, expect, it } from 'vitest';
-import { BUILD_CELL, PLACE_FREE_GAP, PLACE_FREE_ROT_STEP, SAVE_VERSION, WALL_BAND } from './config.ts';
+import { BUILD_CELL, PLACE_FREE_GAP, PLACE_FREE_ROT_STEP, SAVE_VERSION, WALL_BAND, WALL_WINDOWS_FREE_BACK } from './config.ts';
 import {
   FURNITURE_TYPES, behindPoint, canPlace, canStandFree, clampToTop, footprintRect, getFurnitureType, itemBlockers, moveItem, pickUpItem, poseAtCell,
   ridersOf, roomBlockers, snapToSurface, staffSpotRects, topRect,
@@ -331,7 +331,7 @@ describe('FP1 wall pieces: along ANY wall face', () => {
     expect(canHangOnSide(room, [], T('claw_pennant'), 'left', 300, 100, 0)).toBe(false); // no wall on that line
   });
 
-  it('never over a window (curtains may), on every wall, the back wall too', () => {
+  it('never over a window on the side and front walls (curtains may); the back walls keep their old spots (WALL_WINDOWS_FREE_BACK)', () => {
     const left = runs.find((r) => r.side === 'left')!;
     const w = left.windows[0]!;
     const mid = (w.from + w.to) / 2;
@@ -341,9 +341,11 @@ describe('FP1 wall pieces: along ANY wall face', () => {
     expect(canHangOnSide(room, [], T('claw_pennant'), 'left', 0, mid, 20)).toBe(false);
     const back = runs.find((r) => r.side === 'back')!;
     const bw = back.windows[1]!;
-    expect(canPlace(room, [], T('kings_banner'), (bw.from + bw.to) / 2, 0, 'down')).toBe(false);
+    expect(canPlace(room, [], T('kings_banner'), (bw.from + bw.to) / 2, 0, 'down')).toBe(!WALL_WINDOWS_FREE_BACK);
     expect(canPlace(room, [], T('window_curtains'), (bw.from + bw.to) / 2, 0, 'down')).toBe(true);
     expect(canPlace(room, [], T('kings_banner'), bw.to + 20, 0, 'down')).toBe(true);
+    const front = runs.find((r) => r.side === 'front')!;
+    expect(canHangOnSide(room, [], T('kings_banner'), 'front', 384, (front.windows[0]!.from + front.windows[0]!.to) / 2, 0)).toBe(false);
   });
 
   it('two wall pieces never overlap on one wall; the same spot on another wall is free', () => {
