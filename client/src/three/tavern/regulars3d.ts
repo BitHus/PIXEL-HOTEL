@@ -1,6 +1,8 @@
 // G4 REGULARS (3D): a name tag with a small crown over every regular in the tavern (HTML over the world, placed each frame, taps go through),
 // a toast when a regular walks in (first meeting or a return), and the "Regulars" fold in the bar's Menu panel (who you met, what they love,
 // whether it is on the menu now). No rules here: guests carry Guest.regular, visits are Player.seen (shared/src/regulars.ts).
+import { placedMarkOf } from '../core/worldMarkStore.ts';
+import { MARK, markThing } from '../core/worldMarks.ts';
 import type * as THREE from 'three';
 import { regularOf, regularRows, regularVisits } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
@@ -35,6 +37,8 @@ function crown(): SVGSVGElement {
   return svg;
 }
 
+/** The gap between an order mark and the name above it (CSS px). */
+const NAME_OVER_MARK_PX = 3;
 const TAG_CSS = 'position:absolute;transform:translate(-50%,-100%);white-space:nowrap;font:inherit;font-size:11px;line-height:1;padding:2px 5px;border-radius:6px;background:rgba(24,20,37,0.78);color:#feae34;pointer-events:none';
 
 export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
@@ -104,9 +108,12 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
         }
         head.y += 0.35;
         const p = h.toScreen(head);
+        // WORLD MARKS (4 Dec): a guest's order mark hangs over the same head: the name sits just above it, never on it.
+        const mark = placedMarkOf(markThing('guest', id));
+        const y = mark ? Math.min(p.y, mark.y - MARK.order / 2 - NAME_OVER_MARK_PX) : p.y;
         tag.style.display = '';
-        tag.style.left = `${Math.round(p.x)}px`;
-        tag.style.top = `${Math.round(p.y)}px`;
+        tag.style.left = `${Math.round(mark ? mark.x : p.x)}px`;
+        tag.style.top = `${Math.round(y)}px`;
       }
     },
   };

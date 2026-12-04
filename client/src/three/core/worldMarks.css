@@ -111,14 +111,13 @@
 }
 .wm-order .wm-badge {
   position: absolute;
-  right: -5px;
-  bottom: -5px;
+  right: -6px;
+  bottom: -6px;
   display: none;
 }
+/* served: the gold rim sits INSIDE the disc (the mark keeps its size). */
 .wm-order.wm-served .wm-in {
-  box-shadow:
-    0 0 0 2.5px var(--wm-ready),
-    0 0 0 calc(2.5px + var(--wm-outline)) var(--wm-ink);
+  border: 2px solid var(--wm-ready);
 }
 .wm-order.wm-served .wm-badge {
   display: block;
