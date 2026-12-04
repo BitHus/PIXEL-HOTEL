@@ -61,7 +61,7 @@ function banner(p: THREE.Object3D, x: number, cloth: PaletteName): void {
  * two round steps, an eight-sided basin with open WATER inside a stone rim, a column carrying an upper bowl that spills four falls, and
  * on top an original BRONZE statue (a brewer in a long flared coat and a wide pointed hat, raising a foaming mug, one hand on a barrel);
  * it faces the first view (south-east). A few pigeons sit on the rim and the steps. Low poly on purpose. */
-function fountain(p: THREE.Object3D, x: number, z: number): void {
+function fountain(p: THREE.Object3D, x: number, z: number, snow = false): void {
   cyl(p, 1.98, 1.98, 0.12, 'silver', x, 0, z, 12);
   cyl(p, 1.8, 1.8, 0.12, 'steel', x, 0.12, z, 12);
   cyl(p, 1.5, 1.6, 0.42, 'steel', x, 0.24, z, 8);
@@ -72,17 +72,18 @@ function fountain(p: THREE.Object3D, x: number, z: number): void {
     m.position.set(x, y, z);
     p.add(m);
   };
-  disc(1.36, 'sky', 0.725);
-  disc(0.98, 'cyan', 0.73);
-  disc(0.7, 'sky', 0.735);
+  // Midwinter: the water is pale ice.
+  disc(1.36, snow ? 'silver' : 'sky', 0.725);
+  disc(0.98, snow ? 'white' : 'cyan', 0.73);
+  disc(0.7, snow ? 'silver' : 'sky', 0.735);
   // The column and the upper bowl with its own water.
   cyl(p, 0.3, 0.44, 0.72, 'steel', x, 0.72, z, 6);
   cyl(p, 0.92, 0.4, 0.24, 'silver', x, 1.44, z, 8);
-  disc(0.78, 'sky', 1.69);
+  disc(0.78, snow ? 'white' : 'sky', 1.69);
   // Four falls from the bowl's lip into the basin (thin plates, seen from both sides).
   for (let k = 0; k < 4; k++) {
     const a = Math.PI / 4 + (k * Math.PI) / 2;
-    const fall = box(p, 0.16, 0.95, 0.03, 'cyan', x + Math.sin(a) * 0.9, 0.72, z + Math.cos(a) * 0.9, 0);
+    const fall = box(p, 0.16, 0.95, 0.03, snow ? 'white' : 'cyan', x + Math.sin(a) * 0.9, 0.72, z + Math.cos(a) * 0.9, 0);
     fall.rotation.y = a;
   }
   // THE STATUE (bronze: oak and tan, a gold mug), turned to the first view.
@@ -364,7 +365,7 @@ export function buildSquareWorld(room: Room): World {
   wheelMount(t);
   townProps(t, snowy);
   const f = fountainRect();
-  if (f) fountain(t, f.c + f.w / 2, f.r + f.h / 2);
+  if (f) fountain(t, f.c + f.w / 2, f.r + f.h / 2, snowy);
   noticeBoard(t, SQUARE_BOARD_CELL.col + 1, SQUARE_BOARD_CELL.row + 0.7);
   // SH14 dressing: flower beds with low fences and lamp posts (with a banner on the ring-road ones) where the square data puts them.
   const lamps: { x: number; z: number }[] = [];
