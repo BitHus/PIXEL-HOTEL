@@ -46,8 +46,6 @@
 }
 @media (max-width: 680px) {
   :root body #ui .panel.town-map { left: calc(8px + env(safe-area-inset-left)); right: calc(8px + env(safe-area-inset-right)); width: auto; }
-  #ui .town-map .tw-label { font-size: 11px; }
-  #ui .town-map .tw-label.big { font-size: 13px; }
 }
 
 #ui .town-map .tw-pin {
@@ -57,22 +55,24 @@
   font-family: var(--font), sans-serif; color: #181425; -webkit-tap-highlight-color: transparent;
 }
 #ui .town-map .tw-dot {
-  width: 16px; height: 16px; box-sizing: border-box; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
+  width: calc(16px * var(--tw-pin, 1)); height: calc(16px * var(--tw-pin, 1)); box-sizing: border-box; border-radius: 50% 50% 50% 0; transform: rotate(-45deg);
   background: #feae34; border: 2px solid #181425; box-shadow: 0 2px 0 rgba(24, 20, 37, 0.5);
 }
-#ui .town-map .tw-pin.kind-tavern .tw-dot, #ui .town-map .tw-pin.kind-hotel .tw-dot { width: 20px; height: 20px; background: #e43b44; }
+#ui .town-map .tw-pin.kind-tavern .tw-dot, #ui .town-map .tw-pin.kind-hotel .tw-dot { width: calc(20px * var(--tw-pin, 1)); height: calc(20px * var(--tw-pin, 1)); background: #e43b44; }
 #ui .town-map .tw-pin.kind-fountain .tw-dot { background: #2ce8f5; }
 #ui .town-map .tw-pin.kind-board .tw-dot { background: #c28569; }
 #ui .town-map .tw-pin:not(:disabled):active .tw-dot { transform: rotate(-45deg) scale(0.9); }
 #ui .town-map .tw-pin:focus-visible, #ui .town-map .tw-exit:focus-visible { outline: 2px solid var(--ui-accent, #feae34); outline-offset: 2px; border-radius: 6px; }
 /* TM5: sign words are placed by the pure label rule (shared townBoardLayout): px boxes that never overlap and never leave the board.
-   The sizes here match MAP_PX in shared/src/townMap.ts (line heights 13 / 15, dots 16 / 20, arrow 24). */
+   The sizes here match MAP_PX in shared/src/townMap.ts (dots 16 / 20, arrow 24). TOWN MAP ZOOM: the words and pins follow the zoom
+   through stage variables set by townMap3d.ts (townMapView.ts townZoomLook: font 11 -> 18 px, big 13 -> 20 px, pins x1 -> x1.35); the
+   font itself changes (crisp), the shared label rule gets the same line heights. */
 #ui .town-map .tw-labels { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 #ui .town-map .tw-label {
-  position: absolute; box-sizing: border-box; height: 13px; padding: 0 4px; border-radius: 4px; background: rgba(24, 20, 37, 0.82); color: #ead4aa;
-  font-family: var(--font), sans-serif; font-size: 10px; line-height: 13px; white-space: nowrap; pointer-events: none;
+  position: absolute; box-sizing: border-box; height: var(--tw-lh, 13px); padding: 0 4px; border-radius: 4px; background: rgba(24, 20, 37, 0.82); color: #ead4aa;
+  font-family: var(--font), sans-serif; font-size: var(--tw-font, 11px); line-height: var(--tw-lh, 13px); white-space: nowrap; pointer-events: none;
 }
-#ui .town-map .tw-label.big { height: 15px; font-size: 12px; line-height: 15px; }
+#ui .town-map .tw-label.big { height: var(--tw-bigh, 16px); font-size: var(--tw-bigfont, 13px); line-height: var(--tw-bigh, 16px); }
 #ui .town-map .tw-label.exit { color: #feae34; }
 #ui .town-map .tw-label.here { background: #63c74d; color: #181425; }
 #ui .town-map .tw-label.exit.later { color: #c0cbdc; }
@@ -113,8 +113,8 @@
   font-family: var(--font), sans-serif; -webkit-tap-highlight-color: transparent;
 }
 #ui .town-map .tw-arrow {
-  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 24px; height: 24px; border-radius: 50%;
-  background: #181425; color: #feae34; font-size: 16px; line-height: 1; border: 2px solid #feae34;
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: calc(24px * var(--tw-pin, 1)); height: calc(24px * var(--tw-pin, 1)); border-radius: 50%;
+  background: #181425; color: #feae34; font-size: calc(16px * var(--tw-pin, 1)); line-height: 1; border: 2px solid #feae34;
 }
 #ui .town-map .tw-exit.later { cursor: default; opacity: 0.75; }
 #ui .town-map .tw-exit.later .tw-arrow { color: #8b9bb4; border-color: #8b9bb4; border-style: dashed; }

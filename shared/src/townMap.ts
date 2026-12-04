@@ -335,6 +335,26 @@ export const MAP_PX = {
   here: 9,
 } as const;
 
+/** TOWN MAP ZOOM (owner 4 Dec: the words did not zoom with the map): the board's sizes for one zoom. `labelH` / `bigLabelH` = the
+ * label line heights in px (the CSS draws the same, townMap3d.css), `pin` = how much the pins, exit arrows and their edge margins grow
+ * (1 = MAP_PX), `maxStalls` = at most this many stall words (data order; level of detail: the overview shows only the key places). */
+export interface TownBoardSizes {
+  labelH: number;
+  bigLabelH: number;
+  pin: number;
+  maxStalls: number;
+}
+
+/** MAP_PX with the pin sizes grown by `pin` (rounded to whole px). */
+export function mapPx(s: Partial<TownBoardSizes> = {}): { pin: number; big: number; exit: number; pinEdge: number; exitEdge: number; labelH: number; bigLabelH: number; here: number } {
+  const k = s.pin !== undefined && s.pin > 0 ? s.pin : 1;
+  const g = (n: number): number => Math.round(n * k);
+  return {
+    pin: g(MAP_PX.pin), big: g(MAP_PX.big), exit: g(MAP_PX.exit), pinEdge: g(MAP_PX.pinEdge), exitEdge: g(MAP_PX.exitEdge),
+    labelH: s.labelH ?? MAP_PX.labelH, bigLabelH: s.bigLabelH ?? MAP_PX.bigLabelH, here: MAP_PX.here,
+  };
+}
+
 export interface MapSpot {
   id: string;
   x: number;
@@ -346,15 +366,16 @@ const KIND_PRIORITY: Record<TownPinKind, number> = { tavern: 0, hotel: 1, founta
 
 /** Where every pin and exit arrow stands on a board of this size (px, middles). Exits sit just inside their edge; a pin that would
  * cover an exit's arrow steps inward (away from that edge) until both show. */
-export function townSpots(board: { w: number; h: number }, exits: readonly TownExitView[] = townExits()): { pins: MapSpot[]; exits: MapSpot[] } {
+export function townSpots(board: { w: number; h: number }, exits: readonly TownExitView[] = townExits(), sizes: Partial<TownBoardSizes> = {}): { pins: MapSpot[]; exits: MapSpot[] } {
+  const px = mapPx(sizes);
   const at = (col: number, row: number, edge: number): { x: number; y: number } => ({
     x: Math.round(clamp((col / SQUARE_W) * board.w, edge, Math.max(edge, board.w - edge))),
     y: Math.round(clamp((row / SQUARE_H) * board.h, edge, Math.max(edge, board.h - edge))),
   });
-  const ex = exits.map((e) => ({ id: e.id, dir: e.dir, ...at(e.col, e.row, MAP_PX.exitEdge) }));
+  const ex = exits.map((e) => ({ id: e.id, dir: e.dir, ...at(e.col, e.row, px.exitEdge) }));
   const pins = townPins().map((p) => {
-    const s = at(p.col, p.row, MAP_PX.pinEdge);
-    const r = (BIG_KINDS.includes(p.kind) ? MAP_PX.big : MAP_PX.pin) + MAP_PX.exit + LABEL_GAP;
+    const s = at(p.col, p.row, px.pinEdge);
+    const r = (BIG_KINDS.includes(p.kind) ? px.big : px.pin) + px.exit + LABEL_GAP;
     for (const e of ex) {
       if (Math.abs(s.x - e.x) >= r || Math.abs(s.y - e.y) >= r) continue;
       if (e.dir === 'up') s.y = e.y + r;
@@ -399,33 +420,38 @@ export const HERE_TEXT = 'You are here';
 export function townBoardLayout(
   board: { w: number; h: number }, measure: (text: string, big: boolean) => number, here: { x: number; y: number } | null = null,
   exits: readonly TownExitView[] = townExits(),
+  sizes: Partial<TownBoardSizes> = {},
 ): TownBoardLayout {
-  const spots = townSpots(board, exits);
+  const px = mapPx(sizes);
+  const spots = townSpots(board, exits, sizes);
   const pins = townPins();
   const asks: LabelAsk[] = [];
   const obstacles: PxBox[] = [];
   const disc = (s: MapSpot, r: number): PxBox => ({ x: s.x - r, y: s.y - r, w: 2 * r, h: 2 * r });
+  // Level of detail: only the first `maxStalls` stalls (data order) ask for a word; every pin stays an obstacle.
+  let stallWords = sizes.maxStalls ?? Number.POSITIVE_INFINITY;
   pins.forEach((p, i) => {
     const s = spots.pins[i]!;
     const big = BIG_KINDS.includes(p.kind);
-    const r = big ? MAP_PX.big : MAP_PX.pin;
+    const r = big ? px.big : px.pin;
     obstacles.push(disc(s, r));
+    if (p.kind === 'stall' && stallWords-- <= 0) return;
     const text = p.kind === 'stall' ? stallShortLabel(p.name) : p.name;
     // TM6: in the denser town your tavern's word falls back to the short 'Tavern' where the long one finds no room (a narrow phone).
     const texts = p.kind === 'tavern' ? [text, TAVERN_SHORT] : [text];
-    asks.push({ id: p.id, x: s.x, y: s.y, r, priority: KIND_PRIORITY[p.kind] + (p.kind === 'stall' ? i : 0), options: texts.map((tx) => ({ text: tx, w: Math.ceil(measure(tx, big)), h: big ? MAP_PX.bigLabelH : MAP_PX.labelH })) });
+    asks.push({ id: p.id, x: s.x, y: s.y, r, priority: KIND_PRIORITY[p.kind] + (p.kind === 'stall' ? i : 0), options: texts.map((tx) => ({ text: tx, w: Math.ceil(measure(tx, big)), h: big ? px.bigLabelH : px.labelH })) });
   });
   const names = new Set(pins.map((p) => p.name));
   exits.forEach((e, i) => {
     const s = spots.exits[i]!;
-    obstacles.push(disc(s, MAP_PX.exit));
+    obstacles.push(disc(s, px.exit));
     if (names.has(e.label)) return;
     const text = exitText(e);
-    asks.push({ id: `exit:${e.id}`, x: s.x, y: s.y, r: MAP_PX.exit, priority: 10 + i, options: [{ text, w: Math.ceil(measure(text, false)), h: MAP_PX.labelH }] });
+    asks.push({ id: `exit:${e.id}`, x: s.x, y: s.y, r: px.exit, priority: 10 + i, options: [{ text, w: Math.ceil(measure(text, false)), h: px.labelH }] });
   });
   if (here) {
-    obstacles.push({ x: here.x - MAP_PX.here, y: here.y - MAP_PX.here, w: 2 * MAP_PX.here, h: 2 * MAP_PX.here });
-    asks.push({ id: 'here', x: here.x, y: here.y, r: MAP_PX.here, priority: 5, options: [{ text: HERE_TEXT, w: Math.ceil(measure(HERE_TEXT, false)), h: MAP_PX.labelH }] });
+    obstacles.push({ x: here.x - px.here, y: here.y - px.here, w: 2 * px.here, h: 2 * px.here });
+    asks.push({ id: 'here', x: here.x, y: here.y, r: px.here, priority: 5, options: [{ text: HERE_TEXT, w: Math.ceil(measure(HERE_TEXT, false)), h: px.labelH }] });
   }
   return { pins: spots.pins, exits: spots.exits, labels: layoutLabels(board, asks, obstacles) };
 }

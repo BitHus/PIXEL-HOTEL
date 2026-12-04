@@ -11,6 +11,8 @@
 // TM-PHONE (owner 4 Dec 'far too small on a phone'): the board is a window onto a STAGE that can be larger than it. On a phone the panel
 // fills the screen height and the stage opens zoomed to fill the board (pan with a finger, pinch, or the + / - buttons; 'Me' centres the
 // dot); the label rule runs on the stage's size, so a bigger stage shows more stall words. Desktop opens at the whole town (zoom 1).
+// TOWN MAP ZOOM (owner 4 Dec): the words and pins follow the zoom (townMapView.ts townZoomLook: a clamped font, stage CSS variables, the
+// label rule re-run with the zoomed sizes) and the level of detail caps the stall words (the opening overview: only the key places).
 import {
   exitLegend, exitText, houseTipBox, isCarnivalExit, readingMs, townBoardLayout, townExits, townFestivalMarks, townHere, townMap, townPct, type Point, type ShopSign, type TownBuildingView,
   type TownExitView, type TownFestivalMarks, type TownPin,
@@ -20,7 +22,7 @@ import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { guidePin } from '../game/guidePin.ts';
 import { squareFestival } from './squareFestival3d.ts';
-import { type ViewBox, townFillZoom, townOpenScroll } from './townMapView.ts';
+import { type TownZoomLook, type ViewBox, townFillZoom, townOpenScroll, townZoomLook } from './townMapView.ts';
 import './townMap3d.css';
 
 export interface TownMapHooks {
@@ -224,25 +226,48 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   let exits: TownExitView[] = [];
   /** The last placed layout (stage px): the opening view keeps your tavern's pin and word in sight. */
   let lastLay: ReturnType<typeof townBoardLayout> | null = null;
+  /** TOWN MAP ZOOM: how many stalls the town has (the level of detail caps their words) and the look of the last layout. */
+  let stallCount = 0;
+  let look: TownZoomLook | null = null;
 
-  // ---- Text widths: measured in the page with the label's own type, so a placed word is never wider than its box. ----
+  // ---- Text widths: measured in the page with the label's own type (at the zoom's font), so a placed word is never wider than its box. ----
   const widths = new Map<string, number>();
   const ruler = el('span', 'tw-label tw-ruler');
   const measure = (text: string, big: boolean): number => {
-    const key = `${big ? 'B' : 's'}${text}`;
+    const font = big ? (look?.bigFont ?? 13) : (look?.font ?? 11);
+    const key = `${font}${big ? 'B' : 's'}${text}`;
     const known = widths.get(key);
     if (known !== undefined) return known;
     ruler.classList.toggle('big', big);
     ruler.textContent = text;
-    const w = ruler.isConnected ? Math.ceil(ruler.getBoundingClientRect().width) : 0;
-    if (w <= 0) return text.length * (big ? 8 : 7) + 8; // not laid out yet: a wide guess, not cached
+    // offsetWidth, not getBoundingClientRect: the panel's opening scale animation shrank the measured box (a word 3 px wider than its place).
+    const w = ruler.isConnected ? ruler.offsetWidth : 0;
+    if (w <= 0) return Math.ceil(text.length * font * 0.75) + 8; // not laid out yet: a wide guess, not cached
     widths.set(key, w + 1);
     return w + 1;
   };
-  void document.fonts?.ready.then(() => {
+  /** TOWN MAP ZOOM: the words and pins follow the zoom by a clamped font / size (CSS variables on the stage: crisp, no scaled bitmap). */
+  function applyLook(): TownZoomLook {
+    const f = fitSize();
+    const next = townZoomLook(zoom > 0 ? zoom : 1, f.w > 0 ? zoomMin(f) : 1, f.w > 0 ? zoomMax(f) : ZOOM_MAX, stallCount);
+    if (!look || look.font !== next.font || look.bigFont !== next.bigFont || look.pin !== next.pin) {
+      stage.style.setProperty('--tw-font', `${next.font}px`);
+      stage.style.setProperty('--tw-lh', `${next.labelH}px`);
+      stage.style.setProperty('--tw-bigfont', `${next.bigFont}px`);
+      stage.style.setProperty('--tw-bigh', `${next.bigLabelH}px`);
+      stage.style.setProperty('--tw-pin', `${next.pin}`);
+    }
+    stage.dataset.zoomT = next.t.toFixed(2);
+    look = next;
+    return next;
+  }
+  const remeasure = (): void => {
     widths.clear();
     layout();
-  });
+  };
+  void document.fonts?.ready.then(remeasure);
+  // A pixel font that loads only once a word first uses it (after `ready` resolved) made a cached width 3 px too narrow: measure again.
+  document.fonts?.addEventListener?.('loadingdone', remeasure);
 
   /** Places the dots, the arrows and the words that fit at the board's size now (shared townBoardLayout). */
   function layout(): void {
@@ -250,7 +275,8 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     const hgt = stage.clientHeight;
     if (w <= 0 || hgt <= 0 || pinEls.length === 0) return;
     const me = townHere(h.me());
-    const lay = townBoardLayout({ w, h: hgt }, measure, { x: (me.x / 100) * w, y: (me.y / 100) * hgt }, exits);
+    const lk = applyLook();
+    const lay = townBoardLayout({ w, h: hgt }, measure, { x: (me.x / 100) * w, y: (me.y / 100) * hgt }, exits, lk);
     lastLay = lay;
     lay.pins.forEach((s, i) => {
       const b = pinEls[i];
@@ -562,6 +588,7 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     const v = townMap(fair);
     aspect = v.w > 0 && v.h > 0 ? v.w / v.h : 4 / 3;
     cols = v.w > 0 ? v.w : cols;
+    stallCount = v.pins.filter((p) => p.kind === 'stall').length;
     zoom = 0;
     centreMe = true;
     const fest = townFestivalMarks(squareFestival());

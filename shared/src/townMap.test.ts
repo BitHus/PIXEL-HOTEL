@@ -8,7 +8,7 @@ import { SQUARE_FESTIVALS } from './squareFestival.ts';
 import { carnivalTownArrival, carnivalTownExit, carnivalTownExitRect, onCarnivalTownExit } from './carnivalGrounds.ts';
 import { CARNIVAL_ENABLED } from './config.ts';
 import {
-  boxesOverlap, CARNIVAL_EXIT_LABEL, exitLegend, exitText, exitWalk, isCarnivalExit, fountainRect, houseTipBox, LABEL_GAP, layoutLabels, MAP_PX, onPlaza, stallShortLabel, townBoardLayout, townExits, townExitWalk,
+  boxesOverlap, CARNIVAL_EXIT_LABEL, exitLegend, exitText, exitWalk, isCarnivalExit, fountainRect, houseTipBox, LABEL_GAP, layoutLabels, MAP_PX, mapPx, onPlaza, stallShortLabel, townBoardLayout, townExits, townExitWalk,
   townFestivalMarks, townGround, townHere, townMap, townPaved, townPct, townPin, townPinStall, townPins, townSpots, districtAt, onStreet, streetCells, type LabelAsk, type PxBox,
 } from './townMap.ts';
 
@@ -303,6 +303,39 @@ describe('TM5: the label rule', () => {
         expect(new Set(lay.labels.map((l) => l.id)).size).toBe(lay.labels.length);
       }
     }
+  });
+
+  it('TOWN MAP ZOOM: at a zoomed size (bigger words and pins) labels still never overlap a dot, each other or the edge', () => {
+    const big = (t: string, b: boolean): number => Math.ceil(measure(t, b) * 1.6);
+    const sizes = { labelH: 22, bigLabelH: 24, pin: 1.35 };
+    const px = mapPx(sizes);
+    expect(px.pin).toBe(Math.round(MAP_PX.pin * 1.35));
+    for (const board of [{ w: 656, h: 492 }, { w: 1312, h: 984 }, { w: 1000, h: 560 }]) {
+      const lay = townBoardLayout(board, big, { x: board.w / 2, y: board.h * 0.9 }, townExits(), sizes);
+      const dots: PxBox[] = [
+        ...lay.pins.map((s) => ({ x: s.x - px.pin, y: s.y - px.pin, w: 2 * px.pin, h: 2 * px.pin })),
+        ...lay.exits.map((s) => ({ x: s.x - px.exit, y: s.y - px.exit, w: 2 * px.exit, h: 2 * px.exit })),
+      ];
+      expect(lay.labels.length).toBeGreaterThan(3);
+      lay.labels.forEach((a, i) => {
+        expect(inside(a, board), `${a.id} on ${board.w}`).toBe(true);
+        expect(a.h).toBe(a.id === 'tavern' || a.id === 'hotel' ? 24 : 22);
+        for (const d of dots) expect(boxesOverlap(a, d), `${a.id} over a dot`).toBe(false);
+        lay.labels.slice(i + 1).forEach((b) => expect(boxesOverlap(a, b), `${a.id} x ${b.id}`).toBe(false));
+      });
+      for (const s of lay.pins) expect(s.x >= px.pinEdge && s.x <= board.w - px.pinEdge).toBe(true);
+    }
+  });
+
+  it('TOWN MAP ZOOM: maxStalls caps the stall words (data order), never the key places; no option = the old layout', () => {
+    expect(townBoardLayout(WIDE, measure, null, townExits(), {})).toEqual(townBoardLayout(WIDE, measure));
+    const none = townBoardLayout(WIDE, measure, null, townExits(), { maxStalls: 0 });
+    const ids = new Set(none.labels.map((l) => l.id));
+    for (const s of STALLS) expect(ids.has(s.id), s.id).toBe(false);
+    for (const id of ['tavern', 'hotel', 'fountain']) expect(ids.has(id), id).toBe(true);
+    const three = townBoardLayout(WIDE, measure, null, townExits(), { maxStalls: 3 });
+    const shown = STALLS.filter((s) => three.labels.some((l) => l.id === s.id)).map((s) => s.id);
+    expect(shown).toEqual(STALLS.slice(0, 3).map((s) => s.id));
   });
 
   it('is deterministic', () => {
