@@ -1,5 +1,7 @@
 /* F4 BARD'S BEAT (bardBeat3d.ts): the row in the bar Menu's Tavern fun fold and the song panel. Phone first, one thumb:
-   the lane on top, ONE big tap pad under it (the whole lane is a tap area too). Lantern Dark, fits 360 px. */
+   the lane on top, ONE big tap pad under it (the whole lane is a tap area too). Lantern Dark, fits 360 px.
+   UI PASS 4 Dec (docs/ART-ONE-WORLD-LOOK.md D5 / D6): tokens only (skin.css), the lane is an ink well with the D6 ring, the pad a
+   well with the D6 surface, the tune picker an even two-column grid, candle focus rings on every control. */
 #ui .bard-row {
   display: flex;
   flex-direction: column;
@@ -11,29 +13,37 @@
 #ui .bard-row .btn {
   align-self: flex-start;
   min-height: 44px;
+  font-family: var(--font), sans-serif;
+}
+
+#ui .bard-row .bard-row-line {
+  font-family: var(--font), sans-serif;
+  color: var(--ui-muted);
 }
 
 #ui .bard-panel .panel-body > * {
   flex: none;
 }
 
+/* Two even columns: a third tune sits under the first at the same width (it used to stretch over the whole row). */
 #ui .bard-tunes {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
   margin: 0 0 8px;
 }
 
 #ui .bard-tune {
-  flex: 1 1 96px;
+  min-width: 0;
   min-height: 44px;
   font-family: var(--font), sans-serif;
+  overflow-wrap: anywhere;
 }
 
 #ui .bard-tune[aria-pressed='true'] {
-  outline: 2px solid #feae34;
+  outline: 2px solid var(--ui-accent);
   outline-offset: -2px;
-  color: #fee761;
+  color: var(--butter);
 }
 
 #ui .bard-lane {
@@ -43,8 +53,10 @@
   margin: 0 auto;
   image-rendering: pixelated;
   touch-action: none;
-  border: 2px solid #3e2731;
-  border-radius: var(--r-s, 4px);
+  border: 0;
+  border-radius: var(--r-s);
+  background: var(--ui-cell);
+  box-shadow: var(--ui-ring), var(--ui-drop);
   font-family: var(--font), sans-serif;
   cursor: pointer;
 }
@@ -53,13 +65,15 @@
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  margin: 6px 0 0;
+  margin: 8px 2px 0;
   font-family: var(--font), sans-serif;
-  color: #ead4aa;
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--ui-text);
 }
 
 #ui .bard-streak.hot {
-  color: #fee761;
+  color: var(--butter);
 }
 
 /* The tap pad: far bigger than 44 px so a thumb finds it without looking. */
@@ -68,16 +82,18 @@
   align-items: center;
   justify-content: center;
   width: 100%;
+  box-sizing: border-box;
   min-height: 76px;
   margin: 8px 0 0;
   padding: 8px 12px;
   font-family: var(--font), sans-serif;
   font-size: 16px;
   text-align: center;
-  color: #ead4aa;
-  background: rgba(0, 0, 0, 0.3);
-  border: 2px solid #8b9bb4;
-  border-radius: var(--r-md, 8px);
+  color: var(--ui-text);
+  background: var(--ui-well);
+  border: 2px solid var(--ui-muted);
+  border-radius: var(--r-m);
+  box-shadow: var(--ui-surface);
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -87,21 +103,34 @@
 }
 
 #ui .bard-pad.j-perfect {
-  border-color: #fee761;
-  background: rgba(254, 231, 97, 0.16);
+  border-color: var(--butter);
+  background: color-mix(in srgb, var(--butter) 16%, var(--ui-cell));
 }
 
 #ui .bard-pad.j-good {
-  border-color: #63c74d;
-  background: rgba(99, 199, 77, 0.14);
+  border-color: var(--ui-ok);
+  background: color-mix(in srgb, var(--ui-ok) 14%, var(--ui-cell));
 }
 
 #ui .bard-pad.j-stray {
-  border-color: #5a6988;
+  border-color: var(--iron);
 }
 
 #ui .bard-pad.down {
   transform: scale(0.97);
+}
+
+/* Keyboard play (Space / Enter): a candle ring outside the pad's own judge border, so the two never read as one. */
+#ui .bard-pad:focus-visible,
+#ui .bard-lane:focus-visible,
+#ui .bard-row .btn:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 2px;
+}
+
+#ui .bard-tune:focus-visible {
+  outline: 2px solid var(--ui-cream);
+  outline-offset: 2px;
 }
 
 #ui .bard-note {
@@ -110,6 +139,8 @@
   align-items: center;
   justify-content: center;
   text-align: center;
+  font-family: var(--font), sans-serif;
+  color: var(--ui-text);
 }
 
 /* Reduced motion (the OS setting or Settings 'Reduce shake'): no bounce, colour only. */

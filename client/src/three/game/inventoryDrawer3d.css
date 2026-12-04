@@ -200,6 +200,46 @@
   color: var(--ui-muted, #8b9bb4);
   font-size: 13px;
 }
+/* THE CHAIN LINE (GP3-12, chainEl in inventoryDrawer3d.ts): "Next: A > B > C" on its own full-width row under the name and the actions.
+   A muted label, cream steps, a small drawn chevron BEFORE every later step: a wrapped line starts with its arrow and a step that fits
+   is never cut in two. Two lines at most at 360 px with the longest data line. No animation. */
+#ui .inv3d-info-next {
+  flex: 1 1 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 0;
+  min-width: 0;
+  padding: 4px 2px 2px;
+  border-top: 1px solid var(--ui-lit);
+  font-family: var(--font), sans-serif;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ui-text);
+}
+#ui .inv3d-next-label {
+  flex: none;
+  margin-right: 6px;
+  color: var(--ui-muted);
+}
+#ui .inv3d-next-step {
+  display: inline-flex;
+  align-items: baseline;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+#ui .inv3d-next-step + .inv3d-next-step::before {
+  content: '';
+  flex: none;
+  align-self: center;
+  width: 5px;
+  height: 5px;
+  margin: 0 9px 0 5px;
+  border: solid var(--ui-muted);
+  border-width: 2px 2px 0 0;
+  transform: rotate(45deg);
+}
 #ui .inv3d-acts {
   display: flex;
   flex-wrap: wrap;
