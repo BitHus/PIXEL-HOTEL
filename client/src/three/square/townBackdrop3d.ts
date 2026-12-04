@@ -9,6 +9,7 @@ import type { PaletteName, TownExit } from '@pixel-hotel/shared';
 import { box, cyl, hex } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import { bakeParts, bakedSolid, freeTemplate, joinBaked } from './squareBake.ts';
+import { buildLandscape, landBlocked, roadSeed, roadSway } from './townLandscape3d.ts';
 
 /** How far the ground runs past the town's edge (cells): past the widest zoom's view from any spot the camera may look at. */
 export const LAND_REACH = 62;
@@ -123,9 +124,11 @@ function house(p: THREE.Object3D, x: number, z: number, w: number, d: number, wa
 
 /** A far tree: a six-sided cone on a thin trunk (10 triangles) or, near the walls, a round low-poly crown. */
 function tree(p: THREE.Object3D, x: number, z: number, s: number, leaf: THREE.Material, trunk: THREE.Material, round: boolean): void {
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.09 * s, 0.13 * s, 0.9 * s, 4, 1, true), trunk);
-  stem.position.set(x, 0.45 * s, z);
-  p.add(stem);
+  if (round) {
+    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.09 * s, 0.13 * s, 0.9 * s, 4, 1, true), trunk);
+    stem.position.set(x, 0.45 * s, z);
+    p.add(stem);
+  }
   if (round) {
     for (const [dx, dy, dz, r] of [[0, 1.3, 0, 0.66]] as const) {
       const blob = new THREE.Mesh(new THREE.IcosahedronGeometry(r * s, 0), leaf);
@@ -146,7 +149,7 @@ const SNOW_CROPS: readonly PaletteName[] = ['white', 'silver', 'white', 'cream']
 const LEAVES: readonly PaletteName[] = ['forest', 'pine', 'green'];
 
 /** One side's backdrop as a template group (world units = cells). `u` runs along the wall, `v` away from it. */
-function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly TownExit[], snow: boolean): THREE.Group {
+function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly TownExit[], snow: boolean, extra: THREE.Group): THREE.Group {
   const t = new THREE.Group();
   const salt = BACKDROP_SIDES.indexOf(side) * 17 + 3;
   const along = side === 'north' || side === 'south';
@@ -156,12 +159,23 @@ function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly 
   const at = (u: number, v: number): { x: number; z: number } =>
     side === 'south' ? { x: u, z: h + 0.9 + v } : side === 'north' ? { x: u, z: -1.3 - v } : side === 'west' ? { x: -0.9 - v, z: u } : { x: w + 0.9 + v, z: u };
   const dir = side === 'south' ? 'down' : side === 'north' ? 'up' : side === 'west' ? 'left' : 'right';
-  const roads = exits.filter((e) => e.dir === dir && side !== 'north').map((e) => (along ? e.col : e.row));
-  const nearRoad = (u: number): number => roads.reduce((a, r) => Math.min(a, Math.abs(u - r)), 99);
+  const roadExits = exits.filter((e) => e.dir === dir && side !== 'north');
+  const roads = roadExits.map((e) => (along ? e.col : e.row));
+  // The roads sway past the roofs (townLandscape3d.ts roadSway), so a road's line depends on how far out (v) the thing stands.
+  const nearRoad = (u: number, v = 0): number => roadExits.reduce((a, e) => Math.min(a, Math.abs(u - ((along ? e.col : e.row) + roadSway(v, roadSeed(e))))), 99);
+  const blocked = (u: number, v: number, m = 0): boolean => {
+    const p = at(u, v);
+    return landBlocked(p.x, p.z, w, h, exits, m);
+  };
   const quad = (ua: number, va: number, ub: number, vb: number, m: THREE.Material, y = 0): void => {
     const a = at(ua, va);
     const b = at(ub, vb);
     patch(t, Math.min(a.x, b.x), Math.min(a.z, b.z), Math.max(a.x, b.x), Math.max(a.z, b.z), m, y);
+  };
+  const quad2 = (g: THREE.Group, ua: number, va: number, ub: number, vb: number, m: THREE.Material, y: number): void => {
+    const a = at(ua, va);
+    const b = at(ub, vb);
+    patch(g, Math.min(a.x, b.x), Math.min(a.z, b.z), Math.max(a.x, b.x), Math.max(a.z, b.z), m, y);
   };
   // THE CASTLE (north, behind the town's wall): a stone yard, a second curtain wall with towers, long slate-roofed halls.
   const castle = side === 'north' ? { x0: -4, x1: w + 4, deep: 15 } : null;
@@ -179,22 +193,16 @@ function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly 
     halls.forEach(([x, v, hw, hd], i) => house(t, x, -1.3 - v, hw, hd, 1.9, tint(i % 2 ? 'silver' : 'steel', 0.1, snow), tint(snow ? 'white' : 'slate', 0.1, snow), false));
   }
   const inCastle = (u: number, v: number): boolean => !!castle && u > castle.x0 - 1.5 && u < castle.x1 + 1.5 && v < castle.deep + 1.6;
-  // The roads run on out of the gates: packed earth with a paler crown, fading into the haze.
-  for (const r of roads) {
-    for (const [va, vb] of [[-0.6, BACKDROP_NEAR], [BACKDROP_NEAR, BACKDROP_FAR], [BACKDROP_FAR, LAND_REACH - 4]] as const) {
-      quad(r - 1.15, va, r + 1.15, vb, tint(snow ? 'silver' : 'tan', hazeAt((va + vb) / 2), snow), 0.006);
-      quad(r - 0.5, va, r + 0.5, vb, tint(snow ? 'white' : 'sand', hazeAt((va + vb) / 2), snow), 0.008);
-    }
-  }
+  // The roads run on out of the gates as swaying ribbons with cart tracks (townLandscape3d.ts).
   // Suburb roofs: three loose rows along the wall, thicker by a road; houses face the road beside one.
-  const rows: [number, number][] = [[2.6, 0.72], [6.4, 0.5], [10.2, 0.3]];
+  const rows: [number, number][] = [[2.6, 0.72], [6.4, 0.5], [10.2, 0.2]];
   rows.forEach(([v, chance], k) => {
     for (let u = u0 + 1.5; u < u1 - 1; u += 3.3) {
-      const road = nearRoad(u);
+      const road = nearRoad(u, v);
       if (road < 2.3) continue;
       const jx = (hash2(Math.round(u * 3), k, salt) - 0.5) * 1.3;
       const jv = (hash2(k, Math.round(u * 3), salt + 1) - 0.5) * 1.4;
-      if (inCastle(u + jx, v + jv)) continue;
+      if (inCastle(u + jx, v + jv) || blocked(u + jx, v + jv, 2)) continue;
       const near = road < 9 ? 0.3 : 0;
       const edge = !along ? 0 : u < -8 || u > w + 8 ? -0.3 : 0;
       if (hash2(Math.round(u * 5), k + 4, salt) > chance + near + edge) continue;
@@ -210,7 +218,7 @@ function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly 
       if (k < 2 && !snow && hash2(Math.round(u * 11), k, salt + 20) > 0.45) {
         const gu = u + jx + (turn === along ? 0 : hw / 2 + 0.9);
         const gv = v + jv + (turn === along ? hd / 2 + 0.9 : 0);
-        if (!inCastle(gu, gv) && nearRoad(gu) > 2) {
+        if (!inCastle(gu, gv) && nearRoad(gu, gv) > 2 && !blocked(gu, gv, 1)) {
           quad(gu - 0.8, gv - 0.55, gu + 0.8, gv + 0.55, tint('oak', f, snow), 0.005);
           quad(gu - 0.65, gv - 0.3, gu + 0.65, gv + 0.3, tint(k ? 'lime' : 'forest', f, snow), 0.007);
         }
@@ -221,7 +229,7 @@ function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly 
   for (let i = 0; i < (along ? 20 : 12); i++) {
     const u = u0 + hash2(i, 7, salt + 21) * (u1 - u0);
     const v = 0.6 + hash2(i, 8, salt + 22) * 26;
-    if (nearRoad(u) < 3 || inCastle(u, v) || inCastle(u + 4, v + 3)) continue;
+    if (nearRoad(u, v) < 3 || inCastle(u, v) || inCastle(u + 4, v + 3) || blocked(u + 1, v + 1, 2)) continue;
     const pw = 2.4 + hash2(i, 9, salt + 23) * 3.2;
     const pd = 1.6 + hash2(i, 10, salt + 24) * 2.2;
     quad(u, v, u + pw, v + pd, tint(snow ? (i % 2 ? 'silver' : 'white') : i % 3 === 0 ? 'lime' : i % 3 === 1 ? 'green' : 'forest', hazeAt(v) * 0.9 + (snow ? 0.3 : i % 3 === 0 ? 0.2 : i % 3 === 1 ? 0.04 : 0.42), snow), 0.002);
@@ -234,22 +242,42 @@ function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly 
       if (inCastle(u + 4, v) || hash2(i, k, salt + 7) < 0.22) continue;
       const fw = 6.2 + hash2(i, k, salt + 8) * 2.6;
       const fd = 4.6 + hash2(k, i, salt + 9) * 2.2;
-      if (nearRoad(u + fw / 2) < fw / 2 + 1.4) continue;
+      if (nearRoad(u + fw / 2, v + fd / 2) < fw / 2 + 1.4 || blocked(u, v, 1) || blocked(u + fw, v + fd, 1) || blocked(u + fw / 2, v + fd / 2, 1) || blocked(u, v + fd, 1) || blocked(u + fw, v, 1)) continue;
       const f = hazeAt(v + fd / 2);
       const crops = snow ? SNOW_CROPS : CROPS;
       quad(u, v, u + fw, v + fd, tint(crops[Math.floor(hash2(i, k, salt + 10) * crops.length)]!, f * 0.9 + 0.12, snow), 0.004);
       if (v < BACKDROP_FAR && hash2(k, i, salt + 11) > 0.45) {
         const a = at(u + fw / 2, v - 0.35);
         box(t, along ? fw : 0.5, 0.5, along ? 0.5 : fw, tint(snow ? 'silver' : 'forest', f + 0.08, snow), a.x, 0, a.z, 0);
+      } else if (v < 24 && !snow) {
+        // A rail fence along the far edge of the plot: a thin rail on two posts (extra: baked with the landscape, not counted in the side).
+        const a = at(u + fw / 2, v + fd + 0.2);
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(along ? fw : 0.07, 0.07, along ? 0.07 : fw), tint('oak', f, snow));
+        rail.position.set(a.x, 0.36, a.z);
+        extra.add(rail);
+        for (const e of [u, u + fw]) {
+          const q = at(e, v + fd + 0.2);
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.5, 0.09), tint('walnut', f, snow));
+          post.position.set(q.x, 0.25, q.z);
+          extra.add(post);
+        }
+      }
+      // FURROWS: dark ploughed lines along the plot (flat strips; extra).
+      if (v < 22 && !snow) {
+        const dark = tint(i % 2 ? 'oak' : 'walnut', f * 0.7 + 0.1, snow);
+        for (let n = 1; n <= 2; n++) {
+          const o = (fd * n) / 3;
+          quad2(extra, u + 0.3, v + o, u + fw - 0.3, v + o + 0.16, dark, 0.006);
+        }
       }
     }
   }
   // Trees: round ones between the near roofs, tall pines in clumps and lines farther out.
-  for (let i = 0; i < (along ? 46 : 26); i++) {
+  for (let i = 0; i < (along ? 22 : 12); i++) {
     const u = u0 + hash2(i, 1, salt + 12) * (u1 - u0);
     const far = hash2(i, 2, salt + 13);
     const v = far < 0.45 ? 1.2 + hash2(i, 3, salt + 14) * 10 : 12 + hash2(i, 4, salt + 15) * 24;
-    if (nearRoad(u) < 1.9 || inCastle(u, v)) continue;
+    if (nearRoad(u, v) < 1.9 || inCastle(u, v) || blocked(u, v, 0.8)) continue;
     const p = at(u, v);
     const f = hazeAt(v) + 0.05;
     const s = 0.85 + hash2(i, 5, salt + 16) * 0.6;
@@ -266,8 +294,11 @@ export const BACKDROP_PARTS = 3;
 /** The four side backdrops, each baked into BACKDROP_PARTS meshes along its length (no shadows cast; each culled on its own). */
 export function buildTownBackdrop(w: number, h: number, exits: readonly TownExit[], snow: boolean): THREE.Mesh[] {
   const out: THREE.Mesh[] = [];
+  const scape = new THREE.Group();
   for (const side of BACKDROP_SIDES) {
-    const t = sideTemplate(side, w, h, exits, snow);
+    const extra = new THREE.Group();
+    const t = sideTemplate(side, w, h, exits, snow, extra);
+    scape.add(extra);
     const baked = bakeParts(t);
     freeTemplate(t);
     baked.glow?.dispose();
@@ -289,5 +320,28 @@ export function buildTownBackdrop(w: number, h: number, exits: readonly TownExit
       out.push(m);
     });
   }
+  // THE LANDSCAPE (townLandscape3d.ts) and the plots' furrows and fences: ONE template, baked into SCAPE_BINS meshes by where the part lies
+  // (north / south / the two sides), each culled on its own, no shadows. They are not part of the sides above (the side caps stay as they were).
+  buildLandscape(scape, w, h, exits, { tint, hazeAt, snow });
+  const baked = bakeParts(scape);
+  freeTemplate(scape);
+  baked.glow?.dispose();
+  const bins: THREE.BufferGeometry[][] = [[], [], [], []];
+  for (const p of baked.solid) {
+    const dx = (p.cx - w / 2) / w;
+    const dz = (p.cz - h / 2) / h;
+    bins[Math.abs(dz) > Math.abs(dx) ? (dz < 0 ? 0 : 1) : dx < 0 ? 2 : 3]!.push(p.geo);
+  }
+  const names = ['north', 'south', 'west', 'east'];
+  bins.forEach((list, i) => {
+    const geo = joinBaked(list);
+    if (!geo) return;
+    geo.computeBoundingSphere();
+    const m = new THREE.Mesh(geo, bakedSolid);
+    m.name = `town-scape-${names[i]}`;
+    m.castShadow = false;
+    m.receiveShadow = true;
+    out.push(m);
+  });
   return out;
 }
