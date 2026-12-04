@@ -35,7 +35,9 @@
   position: absolute;
   inset: 4px;
   border-radius: var(--r-full);
-  background: var(--ui-disc, #262b44);
+  /* TESTER 4 DEC DAY 3 #8: --ui-disc is see-through (0.62), so the xp ring's conic wedge showed through the middle as a green "leaf"
+     above the head after an xp gain. The disc sits on solid ink now: the xp shows only in the ring. */
+  background: linear-gradient(var(--ui-disc, #262b44), var(--ui-disc, #262b44)), #181425;
   box-shadow: inset 0 0 0 1px var(--ui-line, #3a4466);
 }
 
@@ -468,6 +470,13 @@ body:not(.in-crypt3d):not(.in-mine3d) #ui .run3d-corner {
 
 #ui .run3d-corner .icon-btn:disabled {
   opacity: 0.45;
+}
+
+/* TESTER 4 DEC DAY 3 #6: a disc over an unopened chest (runCorner3d.ts lootClear) shows the chest through it and lets the tap through. */
+#ui .run3d-corner .over-loot {
+  opacity: 0.25 !important;
+  pointer-events: none;
+  transition: opacity 120ms linear;
 }
 
 #ui .run3d-corner .key-hint {

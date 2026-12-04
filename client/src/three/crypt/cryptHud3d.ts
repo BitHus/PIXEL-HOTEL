@@ -4,7 +4,7 @@ import './crypt3d.css';
 import type { DungeonRun } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { createRunBar } from '../../ui/runBar.ts';
-import { dockRunButtons, edgeArrow, emptyRunButtons, oneRunMoney } from '../core/runCorner3d.ts';
+import { dockRunButtons, edgeArrow, emptyRunButtons, lootClear, oneRunMoney } from '../core/runCorner3d.ts';
 
 export type FloatKind = 'dmg' | 'hurt' | 'heal' | 'miss' | 'xp';
 
@@ -26,6 +26,8 @@ export interface CryptHud3d {
   empty(say: (text: string) => void): void;
   /** 3.1 TRIP LINE: "This trip: Skull lamp: 3 of 6 parts" under the floor (null = hidden). */
   trip(text: string | null): void;
+  /** TESTER 4 DEC DAY 3 #6: the screen points of the unopened chests in view; a corner disc over one goes see-through. */
+  loot(pts: readonly { x: number; y: number }[]): void;
 }
 
 const FLOAT_S = 0.9;
@@ -47,6 +49,7 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
   // PLAN-3D-UI slice 6: Potion, Food and Abandon as corner discs bottom-right (core/runCorner3d.ts).
   const corner = dockRunButtons(ui, bar.el, 'crypt');
   const money = oneRunMoney(bar.el);
+  const clearLoot = lootClear(corner);
   let emptyHints: ((run: DungeonRun) => void) | null = null;
   const arrowEl = el('div', 'mine3d-arrow crypt3d-arrow');
   arrowEl.hidden = true;
@@ -81,6 +84,9 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
     },
     empty(say) {
       emptyHints = emptyRunButtons(corner, say);
+    },
+    loot(pts) {
+      clearLoot(pts);
     },
     trip(text) {
       tripLine.hidden = !text;

@@ -72,11 +72,12 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
   meter.hidden = true;
   const action = el('button', 'btn claw-drop', 'START');
   action.type = 'button';
+  const earn = el('div', 'catalog-sub claw-earn', 'Extra tries come from night cards, commissions and renown.');
   const result = el('div', 'claw-result');
   const prizeList = el('div', 'claw-prizes');
   const special = el('div', 'catalog-sub claw-special');
   const how = el('div', 'catalog-sub claw-how');
-  shell.body.append(tries, view, meter, action, result, prizeList, special, how);
+  shell.body.append(tries, view, meter, action, earn, result, prizeList, special, how);
   attachItemTip(prizeList, ui);
 
   let v: ClawView | null = null;
@@ -280,9 +281,9 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
   function drawUi(): void {
     if (!v) return;
     tries.textContent = triesLine(v);
-    // S-24: how to get extra tries is said right where the 0 / 20 shows.
+    // S-24: how to get extra tries is said UNDER the button (TESTER 4 DEC DAY 3 #4: in the header it wrapped to 3 lines and moved the button).
     tries.title = 'Extra tries come from night cards, commissions and renown ranks.';
-    if (v.tokens <= 0) tries.textContent += ' (earn them from night cards, commissions, renown)';
+    earn.hidden = v.tokens > 0;
     action.textContent = actionLabel(stage, v);
     action.disabled = stage === 'busy' || (stage === 'idle' && ((v.free <= 0 && v.tokens <= 0) || v.prizes.length === 0));
     action.classList.toggle('live', stage === 'x' || stage === 'z' || stage === 'swing');

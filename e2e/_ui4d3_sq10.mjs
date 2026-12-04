@@ -1,0 +1,23 @@
+import {chromium,ARGS,maker} from './_t4d3_lib.mjs';
+const W=+process.argv[2]||412,H=+process.argv[3]||915;
+const S='C:/Users/ajren/AppData/Local/Temp/claude/s/340000477420/scratchpad/';
+const b=await chromium.launch(ARGS);
+const ctx=await b.newContext({viewport:{width:W,height:H},deviceScaleFactor:2,hasTouch:true,isMobile:true,serviceWorkers:'block'});
+const page=await ctx.newPage(); const log=[];
+page.on('console',m=>m.type()==='error'&&log.push(m.text().slice(0,200)));
+page.on('pageerror',e=>log.push('pageerror '+String(e).slice(0,200)));
+const shot=(n)=>page.screenshot({path:`${S}${W}-${n}.png`,scale:'css'});
+const scr=()=>page.evaluate(()=>{const P=window.__ph3d;const o={x:0,y:0};P.rig.toScreen(P.me.c.root.position.clone(),o);return [Math.round(o.x),Math.round(o.y),P.me.pos.x,P.me.pos.y];});
+await page.goto('http://localhost:4789/?e2e'); await page.waitForTimeout(4000);
+await maker(page); await page.waitForTimeout(6000);
+console.log('first view avatar screen',JSON.stringify(await scr()));
+await shot('a-first');
+await page.keyboard.down('w'); await page.waitForTimeout(900); await page.keyboard.up('w');
+await page.waitForTimeout(8000);
+console.log('after walk',JSON.stringify(await scr()), (await page.evaluate(()=>document.body.innerText)).replace(/\n/g,' | ').slice(0,100));
+console.log('pointer',await page.evaluate(()=>{const g=document.querySelector('.guide-pointer');if(!g)return null;const h=g.querySelector('.guide-hand').getBoundingClientRect();return g.className+' '+Math.round(h.x)+','+Math.round(h.y)+' '+Math.round(h.width)+'x'+Math.round(h.height);}));
+await shot('b-stand');
+const btn=await page.evaluate(()=>{const e=[...document.querySelectorAll('button')].find(x=>/^Menu/i.test(x.getAttribute('aria-label')||x.title||'')&&x.getBoundingClientRect().width>0);if(!e)return null;const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]});
+if(btn){await page.touchscreen.tap(...btn); await page.waitForTimeout(800);
+await page.evaluate(()=>{const e=[...document.querySelectorAll('button,[role=button]')].find(b=>/^\s*Skills/i.test(b.innerText)&&b.getBoundingClientRect().width>0);e&&e.click()}); await page.waitForTimeout(1500); await shot('e-skills');}
+console.log(log.join('\n')); await b.close();

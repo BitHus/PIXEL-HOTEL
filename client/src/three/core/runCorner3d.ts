@@ -66,6 +66,28 @@ export function emptyRunButtons(stack: HTMLElement, say: (text: string) => void)
   };
 }
 
+/** How far (CSS px) round a corner disc a chest still counts as under it. */
+export const LOOT_CLEAR_PAD = 10;
+
+/** True when screen point p lies inside rect r grown by pad (pure, tested). */
+export function underRect(p: { x: number; y: number }, r: { left: number; top: number; right: number; bottom: number }, pad = LOOT_CLEAR_PAD): boolean {
+  return p.x >= r.left - pad && p.x <= r.right + pad && p.y >= r.top - pad && p.y <= r.bottom + pad;
+}
+
+/**
+ * TESTER 4 DEC DAY 3 #6: a chest drawn under the Potion / Food disc (bottom-right corner). A corner disc with an unopened chest under it
+ * goes see-through and lets taps through (class .over-loot), so the chest is seen and tapped; it comes back when the chest is clear.
+ * Call every frame with the screen points of the chests in view.
+ */
+export function lootClear(stack: HTMLElement): (pts: readonly { x: number; y: number }[]) => void {
+  return (pts) => {
+    for (const b of stack.children as HTMLCollectionOf<HTMLElement>) {
+      const over = pts.length > 0 && !b.hidden && pts.some((p) => underRect(p, b.getBoundingClientRect()));
+      if (b.classList.contains('over-loot') !== over) b.classList.toggle('over-loot', over);
+    }
+  };
+}
+
 /** A screen-edge arrow toward a world point that is off screen (the mine's portal arrow, the crypt's stairs): `near` 0..1 = stronger. */
 export function edgeArrow(arrow: HTMLElement, show: boolean, from: { x: number; y: number }, to: { x: number; y: number }, near: number, t: number): void {
   const onScreen = to.x > 24 && to.y > 60 && to.x < innerWidth - 24 && to.y < innerHeight - 90;

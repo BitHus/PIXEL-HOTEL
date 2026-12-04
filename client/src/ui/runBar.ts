@@ -77,7 +77,7 @@ export function createRunBar(parent: HTMLElement, onPotion: () => void, onEat: (
     void confirmBuy(parent, {
       name: 'Leave without the stairs',
       title: 'Abandon run?',
-      detail: 'You leave the crypt now. Like a defeat, you lose half the ${moneyWords()} you found on this run (and the bag). Your wallet and xp are safe. To keep everything, walk to the stairs and choose Leave.',
+      detail: `You leave the crypt now. Like a defeat, you lose half the ${moneyWords()} you found on this run (and the bag). Your wallet and xp are safe. To keep everything, walk to the stairs and choose Leave.`,
       price: null,
       noPrice: true,
       yes: 'Abandon',

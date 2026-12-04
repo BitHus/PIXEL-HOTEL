@@ -42,7 +42,27 @@
   overflow: hidden;
 }
 
+/* TESTER 4 DEC DAY 3 #4: the meter keeps its room while hidden, so the START / STOP / DROP button below never jumps between stages. */
 #ui .claw-meter[hidden] {
+  display: block;
+  visibility: hidden;
+}
+
+/* TESTER 4 DEC DAY 3 #4: the tries header is ONE line of fixed height (short copy, never wraps). */
+#ui .claw-tries {
+  height: 1.4em;
+  line-height: 1.4em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#ui .claw-earn {
+  margin-top: 4px;
+  text-align: center;
+}
+
+#ui .claw-earn[hidden] {
   display: none;
 }
 

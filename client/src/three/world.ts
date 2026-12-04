@@ -109,6 +109,37 @@ function floorCell(c: number, r: number): THREE.BufferGeometry {
   return g;
 }
 
+/**
+ * TESTER 4 DEC DAY 3 #9: a flat ring of three radii (inner, rim, outer) whose vertex alpha is 0 / 1 / 0, white (the material colour tints
+ * it). Lies in the xz plane, faces up.
+ */
+export function hazeRing(inner: number, rim: number, outer: number, segments: number): THREE.BufferGeometry {
+  const radii = [inner, rim, outer];
+  const alpha = [0, 0.92, 0];
+  const pos: number[] = [];
+  const col: number[] = [];
+  const idx: number[] = [];
+  for (let s = 0; s <= segments; s++) {
+    const a = (s / segments) * Math.PI * 2;
+    for (let k = 0; k < 3; k++) {
+      pos.push(Math.cos(a) * radii[k]!, 0, Math.sin(a) * radii[k]!);
+      col.push(1, 1, 1, alpha[k]!);
+    }
+  }
+  for (let s = 0; s < segments; s++) {
+    for (let k = 0; k < 2; k++) {
+      const a = s * 3 + k;
+      const b = a + 3;
+      idx.push(a, b, a + 1, b, b + 1, a + 1); // counter-clockwise seen from above: the face looks up
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  g.setIndex(idx);
+  return g;
+}
+
 export function buildWorld(room: Room): World {
   const outdoor = BY_SHAPE.get(room.shape) ?? OUTDOOR.get(room.kind);
   if (outdoor) return outdoor(room);
@@ -234,6 +265,18 @@ export function buildWorld(room: Room): World {
   cyl(stat, radius, radius - 0.4, 0.5, 'forest', cx, -1.15, cz, 40).castShadow = false;
   cyl(stat, radius - 0.4, radius * 0.45, 3.2, 'walnut', cx, -4.35, cz, 11);
   cyl(stat, radius * 0.45, 0.2, 2.2, 'outline', cx, -6.55, cz, 9);
+  // TESTER 4 DEC DAY 3 #9: the island's rim read as a hard black line against the flat void. A soft HAZE RING lies just over the rim in
+  // the sky colour (stage.ts setNight: the scene background; night() below follows it): clear over the grass, full at the rim, clear
+  // again over the void, so the edge melts into the fog instead of a black cut. Not tone mapped, so it matches the background exactly.
+  const haze = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, toneMapped: false, fog: false });
+  const hazeMesh = new THREE.Mesh(hazeRing(radius - 1.1, radius + 0.25, radius + 2.6, 56), haze);
+  hazeMesh.position.set(cx, -0.62, cz);
+  hazeMesh.renderOrder = 2;
+  hazeMesh.raycast = () => {};
+  hazeMesh.onBeforeRender = (_r, scene) => {
+    if (scene.background instanceof THREE.Color) haze.color.copy(scene.background);
+  };
+  group.add(hazeMesh);
   const outside = new THREE.Group();
   outside.position.y = -0.65;
   stat.add(outside);
@@ -253,7 +296,8 @@ export function buildWorld(room: Room): World {
     if (i % 7 === 0 && d > radius - 2.6) treeSpots.push({ x, z, s: 0.7 + rnd() * 0.6 });
     else if (i % 11 === 0) {
       const r = 0.2 + rnd() * 0.2;
-      const rock = ball(outside, r, 'dusk', x, r * 0.12, z, 1);
+      // TESTER 4 DEC DAY 3 #9: 'dusk' (a blue) lit by the blue moon read as a blue ball: a warm dark stone now.
+      const rock = ball(outside, r, 'walnut', x, r * 0.12, z, 1);
       rock.scale.set(1, 0.5, 0.8);
       rock.rotation.y = rnd() * Math.PI;
     } else if (i % 5 === 0) {

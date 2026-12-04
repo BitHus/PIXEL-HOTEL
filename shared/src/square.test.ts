@@ -181,6 +181,16 @@ describe('castle square room (CS1)', () => {
     }
   });
 
+  it('TESTER 4 DEC DAY 3 #2: the arrival stands on open cobbles, clear of the south wall and the house rows by the arch', () => {
+    const grid = squareGrid(squareScene());
+    const a = squareArrival();
+    const c = Math.floor(a.x / BUILD_CELL);
+    const r = Math.floor(a.y / BUILD_CELL);
+    // At least 3 rows inside the south wall: the battlements hid the doll's legs at row 33 and the eaves of the lane's houses its side.
+    expect(r).toBeLessThanOrEqual(SQUARE_H - 4);
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -2; dc <= 1; dc++) expect(grid.blocked[(r + dr) * grid.cols + (c + dc)], `${c + dc},${r + dr}`).toBeFalsy();
+  });
+
   it('every stall front is reachable from the arrival, and the arrival from the arch', () => {
     const sc = squareScene();
     const grid = squareGrid(sc);

@@ -75,8 +75,11 @@ function cellNearAvatar(ctx: HighlightCtx): { c: number; r: number } | null {
   const ar = Math.floor(ctx.avatar.z);
   const sx = Math.sign(ctx.room.w / BUILD_CELL / 2 - ac) || 1;
   const sz = Math.sign(ctx.room.h / BUILD_CELL / 2 - ar) || 1;
-  const offsets: [number, number][] = [];
-  for (const [dc, dr] of [[2 * sx, 0], [0, 2 * sz], [2 * sx, 2 * sz], [-2 * sx, 0], [0, -2 * sz], [3 * sx, 0], [0, 3 * sz], [3 * sx, 3 * sz], [-3 * sx, 0], [0, -3 * sz]] as const) offsets.push([dc, dr]);
+  // TESTER 4 DEC DAY 3 #2: the axis with the farther middle goes first (on the castle square: north toward the fountain, not east under
+  // the eaves of the lane's houses, where the ring + arrow read as the avatar's own spot while the doll stood beside them).
+  const zFirst = Math.abs(ctx.room.h / BUILD_CELL / 2 - ar) > Math.abs(ctx.room.w / BUILD_CELL / 2 - ac);
+  const base: [number, number][] = [[2 * sx, 0], [0, 2 * sz], [2 * sx, 2 * sz], [-2 * sx, 0], [0, -2 * sz], [3 * sx, 0], [0, 3 * sz], [3 * sx, 3 * sz], [-3 * sx, 0], [0, -3 * sz]];
+  const offsets: [number, number][] = zFirst ? base.map(([dc, dr]) => [dr * (sx / sz), dc * (sz / sx)]) : base;
   for (const strict of [true, false]) {
     for (const [dc, dr] of offsets) {
       const c = ac + dc;

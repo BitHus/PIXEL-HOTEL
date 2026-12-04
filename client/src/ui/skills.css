@@ -37,7 +37,15 @@
 .skill-card .skill-title { margin-bottom: 2px; }
 .skill-card .skill-action { align-self: center; }
 :root[data-size='phone'] .skill-card { grid-template-columns: 48px minmax(0, 1fr); }
-.skill-card.locked { opacity: 0.78; }
+.skill-card.locked { opacity: 0.9; }
+/* TESTER 4 DEC DAY 3 #7: 'Locked' was dark grey on dark grey (card 0.78 x button 0.5). Now a readable muted tag: light slate text, a slate
+   edge, a faint fill; still clearly not the orange Learn button. */
+.panel-frame.ui-panel .skill-card.locked .btn:disabled {
+  opacity: 1;
+  color: #c0cbdc;
+  background: rgba(58, 68, 102, 0.45);
+  box-shadow: 0 0 0 1px #5a6988;
+}
 .skill-card.maxed { background: rgba(254, 174, 52, 0.14); border-color: rgba(254, 174, 52, 0.5); }
 /* UI PASS 1 Dec: on a phone the Learn button drops under the text (the name was one word a line beside it). */
 /* SKILL ICONS R3 (4 Dec, owner: icons overlapped the skill text): this rule said 36px and came AFTER the 48 px fix above, so on a phone

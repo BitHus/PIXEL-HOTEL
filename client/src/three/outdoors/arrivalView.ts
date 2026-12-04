@@ -9,6 +9,8 @@ import { U } from '../kit.ts';
 /** Half the width (units) of the box kept round the own avatar, and its height. */
 const AV_PAD = 0.8;
 const AV_H = 2;
+/** The castle square's first view keeps more room round you (TESTER 4 DEC DAY 3 #2). */
+const SQUARE_AV_PAD = 2.4;
 /** The farm view never zooms out further than needed for the beds; its zoom cap is a bit closer than the tavern's. */
 export const ARRIVAL_MAX_ZOOM = 1.3;
 /** Terrain level from which a lake cell counts as part of the pond picture (1 = the sandy shore; lakeScene terrainColour). */
@@ -76,7 +78,9 @@ export function arrivalPoints(room: Room, at: { x: number; y: number }): THREE.V
   if (pts.length === 0) return null;
   const x = at.x / U;
   const z = at.y / U;
-  for (const [ox, oz] of [[-AV_PAD, -AV_PAD], [AV_PAD, AV_PAD], [-AV_PAD, AV_PAD], [AV_PAD, -AV_PAD]] as const) {
+  // TESTER 4 DEC DAY 3 #2: on the square the doll stood at the frame's very edge among the townsfolk (read as "not there"): a wider box keeps it in.
+  const pad = isSquareRoomId(room.id) ? SQUARE_AV_PAD : AV_PAD;
+  for (const [ox, oz] of [[-pad, -pad], [pad, pad], [-pad, pad], [pad, -pad]] as const) {
     pts.push(new THREE.Vector3(x + ox, 0, z + oz), new THREE.Vector3(x + ox, AV_H, z + oz));
   }
   return pts;
