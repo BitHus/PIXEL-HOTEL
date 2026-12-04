@@ -80,7 +80,9 @@ export type LiveClientMessage =
 
 export type LiveErrorCode =
   | 'bad_message' | 'unauthorized' | 'guest_not_allowed' | 'not_tester' | 'no_public_name' | 'too_old'
-  | 'space_closed' | 'no_space' | 'space_full' | 'not_in_space' | 'bad_path' | 'seat_taken' | 'no_seat' | 'replaced' | 'server_full';
+  | 'space_closed' | 'no_space' | 'space_full' | 'not_in_space' | 'bad_path' | 'seat_taken' | 'no_seat' | 'replaced' | 'server_full'
+  /** S2: the host closed the door (or blocked you) while you were inside a visited room; you are out of the space, the socket stays. */
+  | 'door_closed';
 
 export type LiveServerMessage =
   | { t: 'hello'; you: number; v: number }

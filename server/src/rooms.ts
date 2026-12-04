@@ -60,7 +60,7 @@ interface DbShare {
   title: string | null;
 }
 
-function loadState(db: Db, accountId: number): { state: GameState; savedAt: number } | null {
+export function loadState(db: Db, accountId: number): { state: GameState; savedAt: number } | null {
   const s = getSave(db, accountId);
   if (!s) return null;
   const r = readSave(s.text);

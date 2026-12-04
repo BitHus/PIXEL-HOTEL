@@ -1,0 +1,140 @@
+// ONLINE S2 CLIENT: VISIT A SUITE BY PUBLIC NAME (docs/PLAN-ONLINE-TEST-2ACC.md S2 = O5; behind the online test flags). The server's
+// read-only RoomView (GET /api/visit/name/<name>: unknown, closed door and blocked all answer 'no room') becomes a data room (shared
+// roomFromView) shown in the one RoomView3d, with the read-only guard on the api (hotel/publicGuard.ts: walk and sit on the room's own
+// grid, every build / punch / plant / drop / door call refused). Walking out through the door zone (or Leave) opens the own suite.
+// While a visit is shown, onlineTile3d.ts joins its live space room:<key>, so the host and other visitors walk in it live. No rules here.
+import type * as THREE from 'three';
+import { getFurnitureType, liveRoomKey, onMainDoor, roomArrival, roomFromView, type FurnitureItem, type GameAPI, type Point, type Room } from '@pixel-hotel/shared';
+import type { CloudApi } from '../../api/cloudApi.ts';
+import type { Place3d, VisitPlace3d } from '../game/places3d.ts';
+import { createPublicGuard } from '../hotel/publicGuard.ts';
+import type { OwnAvatar3d } from '../people/ownAvatar.ts';
+import { visitErrorText } from './onlineSpace.ts';
+
+export interface Visit3dDeps {
+  api: GameAPI;
+  cloud: Pick<CloudApi, 'visitByName'>;
+  me: OwnAvatar3d;
+  /** The room shown now (the door zone check). */
+  shownRoom(): Room;
+  /** The default seats place (sit / lie through the guarded api). */
+  seats: Place3d;
+  /** places3d.showData: fade, the view, the avatar at `at`. False = busy. */
+  show(room: Room, items: FurnitureItem[], at: Point): Promise<boolean>;
+  /** Back to the own suite (places3d.openSuite). */
+  openSuite(): Promise<void>;
+  /** places3d.attachVisit. */
+  attach(v: VisitPlace3d): void;
+  toast(text: string): void;
+}
+
+export interface Visit3d {
+  /** The visited host's public name key while a visit is shown, else null. */
+  readonly key: string | null;
+  /** The host's display name while visiting. */
+  readonly owner: string;
+  /** Opens the suite of the player with this public name. False = not opened (a toast said why). */
+  visit(name: string): Promise<boolean>;
+  /** Walks out: the own suite opens. */
+  leave(): Promise<void>;
+}
+
+export function createVisit3d(d: Visit3dDeps): Visit3d {
+  const guard = createPublicGuard(d.api);
+  let key: string | null = null;
+  let owner = '';
+  /** The door zone: armed once the avatar stood off it (it arrives on it). */
+  let onDoor = true;
+  let going = false;
+
+  function walkTo(to: Point): void {
+    void d.api.walk(to).then((path) => {
+      if (!path) return d.toast('There is no way there.');
+      if (path.length > 1) d.me.follow(path, null, true);
+    });
+  }
+
+  const place: Place3d = {
+    tap(ray: THREE.Raycaster, ground: Point | null): boolean {
+      if (d.seats.tap(ray, ground)) return true;
+      if (ground) walkTo(ground);
+      return true;
+    },
+    update() {
+      if (!key) return;
+      const on = onMainDoor(d.shownRoom(), d.me.pos);
+      if (on && !onDoor) void leave();
+      onDoor = on;
+    },
+    leave() {
+      // Another data room took the screen (its own guard is on now): only the visit state goes.
+      key = null;
+    },
+  };
+
+  const exit = (): void => {
+    guard.exit();
+    key = null;
+  };
+
+  async function visit(name: string): Promise<boolean> {
+    if (going) return false;
+    const typed = name.trim();
+    if (!typed) return false;
+    going = true;
+    try {
+      const r = await d.cloud.visitByName(typed);
+      if (!r.ok) {
+        d.toast(visitErrorText(r.error));
+        return false;
+      }
+      const made = roomFromView(r.value.view);
+      if (!made) {
+        d.toast('That room cannot be shown in this version');
+        return false;
+      }
+      const at = roomArrival(made.room);
+      guard.enter(made, () => d.me.pos, { lookup: getFurnitureType, viewItems: made.items, anchor: at });
+      if (!(await d.show(made.room, made.items, at))) {
+        guard.exit();
+        return false;
+      }
+      key = liveRoomKey(typed);
+      owner = r.value.view.owner.name;
+      onDoor = true;
+      d.toast(`${owner}'s room. Walk out the door to leave.`);
+      return true;
+    } finally {
+      going = false;
+    }
+  }
+
+  async function leave(): Promise<void> {
+    if (!key || going) return;
+    going = true;
+    try {
+      await d.openSuite();
+    } finally {
+      going = false;
+    }
+  }
+
+  d.attach({
+    get inside() {
+      return key !== null;
+    },
+    place,
+    exit,
+  });
+
+  return {
+    get key() {
+      return key;
+    },
+    get owner() {
+      return owner;
+    },
+    visit,
+    leave,
+  };
+}

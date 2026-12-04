@@ -38,6 +38,14 @@ export interface Place3d {
   claims?(ray: THREE.Raycaster): boolean;
 }
 
+/** ONLINE S2: a visited room shown as a data room (online/visit3d.ts). */
+export interface VisitPlace3d {
+  readonly inside: boolean;
+  place: Place3d;
+  /** Out of the visit (the guard off, the space left); a room switch calls it before anything else. */
+  exit(): void;
+}
+
 /** A Worlds card that starts a run: its status line, why it is locked (null = open), and how to go in. */
 export interface RunPlace3d {
   status: string;
@@ -108,7 +116,10 @@ export function setupPlaces3d(h: Places3dHooks) {
   let square: Square3d | null = null;
   /** L2c THE CARNIVAL GROUNDS (carnival/carnival3d.ts): set up below when its flag and the square are on. */
   let carnival: Carnival3d | null = null;
-  const current = (): Place3d => (carnival?.inGrounds ? carnival.place : square?.inSquare ? square.place : hotel && isPublicRoomId(view.room.id) ? hotel.place : placeOf(view.room.kind));
+  /** ONLINE S2: a visited room (online/visit3d.ts) while one is shown; set by attachVisit. */
+  let visit: VisitPlace3d | null = null;
+  const current = (): Place3d =>
+    visit?.inside ? visit.place : carnival?.inGrounds ? carnival.place : square?.inSquare ? square.place : hotel && isPublicRoomId(view.room.id) ? hotel.place : placeOf(view.room.kind);
 
   const fade = document.createElement('div');
   fade.className = 'room-fade';
@@ -118,6 +129,7 @@ export function setupPlaces3d(h: Places3dHooks) {
   /** Opens a room: the view, the avatar where the API put it, the place's enter. */
   async function open(roomId: number, arrived?: RoomState, at?: Point): Promise<void> {
     // Out of a Grand Hotel public room first: its props go and the api is the real one again (before the api is asked anything).
+    visit?.exit();
     hotel?.exit();
     square?.exit();
     carnival?.exit();
@@ -295,15 +307,17 @@ export function setupPlaces3d(h: Places3dHooks) {
       busy = false;
     }
   }
+  /** Opens the player's own suite with the avatar at its main door. */
+  async function openSuite(): Promise<void> {
+    const p = await api.getPlayer();
+    const room = await api.getRoom(p.hotelRoomId);
+    if (room) await openKind('hotel', true, suiteArrival(room));
+  }
   hotel = setupHotel3d({
     api, ui: h.ui, toast, view, me, seats,
     show: showPublic,
     look: () => look,
-    openSuite: async () => {
-      const p = await api.getPlayer();
-      const room = await api.getRoom(p.hotelRoomId);
-      if (room) await openKind('hotel', true, suiteArrival(room));
-    },
+    openSuite,
     showTravel: (rooms) => {
       if (rooms) travel.showRooms();
       panels.show('travel');
@@ -373,6 +387,13 @@ export function setupPlaces3d(h: Places3dHooks) {
     },
     open,
     openKind,
+    openSuite,
+    /** Shows a data room (no api room switch); ONLINE S2 visits use it. False = busy. */
+    showData,
+    /** ONLINE S2: the visited-room place (online/visit3d.ts); while `inside`, taps go to it and every room switch calls its exit() first. */
+    attachVisit(v: VisitPlace3d): void {
+      visit = v;
+    },
     backToTavern,
     /** WG3 SEAMLESS DOOR: the land door uses this push-through instead of the black fade. */
     setPush(p: DoorPush): void {

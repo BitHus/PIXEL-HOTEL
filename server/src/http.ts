@@ -15,6 +15,7 @@ import { isTester } from './testers.ts';
 import { cleanupGuests, createGuest, deleteGuestOwn, guestByDevice, recoverAccount, upgradeGuest } from './guests.ts';
 import { RateLimiter } from './rateLimit.ts';
 import { attachLiveHub, type LiveHub } from './ws/hub.ts';
+import { roomOpenFor, roomSpaceFor } from './ws/roomSpace.ts';
 import { addReport, claimPublicName, getPublicName, listMyRooms, listPublic, normalizeCode, PUBLIC_PAGE_MAX, refreshShares, setBlock, setShare, visitByCode, visitByName } from './rooms.ts';
 import { getSave, getSaveMeta, putSave } from './saves.ts';
 
@@ -398,7 +399,8 @@ export function createApiServer(deps: AppDeps): Server {
   const app = createApp(deps);
   const server = createServer({ requestTimeout: HTTP_TIMEOUTS.requestMs, headersTimeout: HTTP_TIMEOUTS.headersMs, keepAliveTimeout: HTTP_TIMEOUTS.keepAliveMs }, app.handle);
   server.maxConnections = HTTP_MAX_CONNECTIONS;
-  const hub = attachLiveHub(server, deps);
+  // S2: a visited suite is a live space room:<public name key> (ws/roomSpace.ts); a test may pass its own hooks.
+  const hub = attachLiveHub(server, { roomSpace: roomSpaceFor(deps.db), roomOpen: roomOpenFor(deps.db), ...deps });
   hubs.set(server, hub);
   // Upgraded sockets are not the http server's any more: end them first, or close() would wait for them.
   const close = server.close.bind(server);

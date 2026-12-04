@@ -1,0 +1,52 @@
+// ONLINE S2: A VISITED ROOM IS A LIVE SPACE `room:<public name key>` (docs/PLAN-ONLINE-TEST-2ACC.md S2 = O5). Who may be in it:
+// the HOST (the account with that public name) always, a VISITOR only while the host's suite door is open or listed (O4 door states:
+// a room_shares row of kind 'hotel') and the host has not blocked them. Unknown name, closed door and blocked all answer null, like
+// /api/visit/name (no name guessing). The room itself is the read-only RoomView built from the host's STORED cloud save (the shared
+// view row, refreshed after every accepted save; for the host with a closed door the same builder on the stored save). Never the tavern.
+import { liveRoomKeyOf, roomViewSpace, type LiveSpaceDef, type LiveSpaceId, type RoomView } from '@pixel-hotel/shared';
+import { gunzipSync } from 'node:zlib';
+import type { Db } from '../db.ts';
+import { isBlocked, isVisitableKind, loadState } from '../rooms.ts';
+import { buildRoomView } from '../roomView.ts';
+
+type Access = { host: number; role: 'host' | 'visitor' } | null;
+
+const OPEN_SHARE = "SELECT view FROM room_shares WHERE account_id = ? AND kind = 'hotel' AND visibility IN ('open', 'listed') ORDER BY room_id LIMIT 1";
+
+/** Who this account is in that room space (cheap: no view is built). Null = may not be there. */
+export function roomAccess(db: Db, id: LiveSpaceId, accountId: number): Access {
+  const key = liveRoomKeyOf(id);
+  if (!key) return null;
+  const acc = db.prepare('SELECT id FROM accounts WHERE public_name_key = ?').get(key) as { id: number } | undefined;
+  if (!acc) return null;
+  if (acc.id === accountId) return { host: acc.id, role: 'host' };
+  if (isBlocked(db, acc.id, accountId)) return null;
+  return db.prepare(OPEN_SHARE).get(acc.id) ? { host: acc.id, role: 'visitor' } : null;
+}
+
+/** The read-only view of the host's suite for this account, or null (see roomAccess; a host without a stored save has no room). */
+export function roomSpaceView(db: Db, id: LiveSpaceId, accountId: number): RoomView | null {
+  const a = roomAccess(db, id, accountId);
+  if (!a) return null;
+  const row = db.prepare(OPEN_SHARE).get(a.host) as { view: Buffer } | undefined;
+  let view: RoomView | null = null;
+  if (row) view = JSON.parse(gunzipSync(row.view).toString('utf8')) as RoomView;
+  else if (a.role === 'host') {
+    const l = loadState(db, a.host);
+    view = l ? (buildRoomView(l.state, l.state.player.hotelRoomId, l.savedAt) as RoomView | null) : null;
+  }
+  return view && isVisitableKind(view.room?.kind) ? view : null;
+}
+
+/** LiveHubDeps.roomSpace: the live space of a visited room for this account, or null. */
+export function roomSpaceFor(db: Db): (id: LiveSpaceId, accountId: number) => LiveSpaceDef | null {
+  return (id, accountId) => {
+    const view = roomSpaceView(db, id, accountId);
+    return view ? roomViewSpace(id, view) : null;
+  };
+}
+
+/** LiveHubDeps.roomOpen: may this account still be in that room (the sweep ejects when not: door closed, blocked, name gone). */
+export function roomOpenFor(db: Db): (id: LiveSpaceId, accountId: number) => boolean {
+  return (id, accountId) => roomAccess(db, id, accountId) !== null;
+}

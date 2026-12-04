@@ -360,7 +360,11 @@ async function start(): Promise<void> {
   // HUD CUT (owner 2 Dec): the emote wheel opens from a Menu tile (and T, and the chat drawer's wheel button); its round button is hidden (hud3d.css).
   hud.addToMenu('emotes', 'Emotes', 'Emotes and phrases (T)', () => emotes.open());
   // ONLINE S1 (online/onlineTile3d.ts): only with VITE_ONLINE_TEST=1 + the cloud flags; else null and nothing is added.
-  const online = setupOnline3d({ env: import.meta.env as Record<string, string>, storage: storage3d, scene: stage.scene, me, look: self.look, roomId: () => view.room.id, away: () => mine.active || crypt.active || realm.active, addToMenu: hud.addToMenu, toast, chat: chatBus, plates: names.plates });
+  const online = setupOnline3d({ env: import.meta.env as Record<string, string>, storage: storage3d, scene: stage.scene, me, look: self.look, roomId: () => view.room.id, away: () => mine.active || crypt.active || realm.active, addToMenu: hud.addToMenu, toast, chat: chatBus, plates: names.plates,
+    // S2: visit a suite by public name (online/visit3d.ts) + the own suite as a live room.
+    shown: () => ({ room: view.room, items: view.items }),
+    visits: { api, ui, seats: places.seats, show: places.showData, openSuite: places.openSuite, attach: places.attachVisit },
+  });
   await inventory.refresh();
   hud.showOpenSign(view.room.kind === 'shop');
   audio3d.setPlace(view.room.kind);

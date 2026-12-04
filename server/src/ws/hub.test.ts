@@ -1,5 +1,5 @@
 // S1 PRESENCE integration: two (or more) real ws clients against the live hub on a random port.
-import { START_LOOK, liveSpaceDef, type LiveServerMessage } from '@pixel-hotel/shared';
+import { createNewPlayer, LIVE_ROOM_MAX, START_LOOK, liveSpaceDef, toSaveText, type LiveServerMessage } from '@pixel-hotel/shared';
 import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import WebSocket from 'ws';
@@ -8,7 +8,8 @@ import { loadConfig } from '../config.ts';
 import { openDb, type Db } from '../db.ts';
 import { setFlag } from '../flags.ts';
 import { createApiServer, liveHubOf } from '../http.ts';
-import { claimPublicName } from '../rooms.ts';
+import { claimPublicName, setBlock, setShare } from '../rooms.ts';
+import { putSave } from '../saves.ts';
 import { setTester } from '../testers.ts';
 import type { LiveHub } from './hub.ts';
 
@@ -202,7 +203,7 @@ describe('presence in one shared space', () => {
     expect(hub.spaceSize('hotel')).toBe(0);
   });
 
-  it('room spaces are refused until S2 wires them (no_space)', async () => {
+  it('a room space of an unknown public name is refused (no_space)', async () => {
     await start();
     const token = await account('Ann');
     const c = await connect();
@@ -283,5 +284,137 @@ describe('rate limits and kill switches', () => {
     const s = new LiveSpace(liveSpaceDef('hotel')!, 1);
     expect(s.join({ sid: 1, accountId: 1, name: 'A', look }, 0).ok).toBe(true);
     expect(s.join({ sid: 2, accountId: 2, name: 'B', look }, 0)).toEqual({ ok: false, code: 'space_full' });
+  });
+});
+
+describe('S2 visited rooms are live spaces room:<public name key>', () => {
+  const hotelRoom = (): number => createNewPlayer(undefined, 0).rooms.find((r) => r.kind === 'hotel')!.id;
+  /** A tester with a public name '<name> Pub' and a stored cloud save; answers the session and the account id. */
+  async function player(name: string): Promise<{ token: string; id: number }> {
+    const r = await registerAccount(db, { username: name, password: 'correct horse', age13: true }, 4, now);
+    if (!r.ok) throw new Error(r.error);
+    setTester(db, name, true);
+    claimPublicName(db, r.accountId, `${name} Pub`);
+    const s = createNewPlayer(undefined, 0);
+    const put = putSave(db, r.accountId, toSaveText({ ...s, playerCreated: true }, now), now, 3);
+    if (!put.ok) throw new Error(put.error);
+    return { token: createSession(db, r.accountId, 'ip', 30, now), id: r.accountId };
+  }
+  const door = (id: number, visibility: 'open' | 'closed' | 'listed'): void => {
+    const r = setShare(db, id, { roomId: hotelRoom(), visibility }, now);
+    if (!r.ok) throw new Error(r.error);
+  };
+  async function signedIn(token: string): Promise<{ c: Client; sid: number }> {
+    const c = await connect();
+    c.send({ t: 'auth', token, v: 1 });
+    const hello = (await c.next('hello')) as Extract<LiveServerMessage, { t: 'hello' }>;
+    return { c, sid: hello.you };
+  }
+  const join = (c: Client, space: string): void => c.send({ t: 'join', space, look });
+
+  it('the host joins the own room even with the door closed; a visitor only while it is open, then both see each other walk', async () => {
+    await start();
+    const ann = await player('Ann');
+    const bob = await player('Bob');
+    const a = await signedIn(ann.token);
+    join(a.c, 'room:ann pub');
+    const st = (await a.c.next('space_state')) as Extract<LiveServerMessage, { t: 'space_state' }>;
+    expect(st.space).toBe('room:ann pub');
+    const b = await signedIn(bob.token);
+    join(b.c, 'room:ann pub');
+    expect(await errorOf(b.c)).toBe('no_space'); // closed looks like unknown
+    door(ann.id, 'open');
+    join(b.c, 'room:ann pub');
+    const bs = (await b.c.next('space_state')) as Extract<LiveServerMessage, { t: 'space_state' }>;
+    expect(bs.members.map((m) => m.name).sort()).toEqual(['Ann Pub', 'Bob Pub']);
+    expect(((await a.c.next('joined')) as Extract<LiveServerMessage, { t: 'joined' }>).member.name).toBe('Bob Pub');
+    expect(hub.spaceSize('room:ann pub')).toBe(2);
+    // The arrival is the door zone; a walk into the room goes to the host.
+    const from = bs.members[0]!.path[0]!;
+    b.c.send({ t: 'walk', x: from.x, y: from.y - 64 });
+    const p = (await a.c.next('avatar_path', (m) => m.t === 'avatar_path' && m.sid === b.sid)) as Extract<LiveServerMessage, { t: 'avatar_path' }>;
+    expect(p.path[p.path.length - 1]).toEqual({ x: from.x, y: from.y - 64 });
+    // Members never carry an account id or the login name.
+    expect(JSON.stringify(b.c.msgs)).not.toMatch(/accountId|"Ann"|"Bob"/);
+  });
+
+  it('the host closes the door: the visitor is out at the next sweep (door_closed), the socket stays, the host stays', async () => {
+    await start();
+    const ann = await player('Ann');
+    const bob = await player('Bob');
+    door(ann.id, 'listed');
+    const a = await signedIn(ann.token);
+    join(a.c, 'room:ann pub');
+    await a.c.next('space_state');
+    const b = await signedIn(bob.token);
+    join(b.c, 'room:ann pub');
+    await b.c.next('space_state');
+    door(ann.id, 'closed');
+    hub.sweep();
+    expect(await errorOf(b.c)).toBe('door_closed');
+    expect((await a.c.next('left')).t).toBe('left');
+    expect(hub.spaceSize('room:ann pub')).toBe(1);
+    expect(b.c.ws.readyState).toBe(WebSocket.OPEN);
+    join(b.c, 'room:ann pub');
+    expect(await errorOf(b.c)).toBe('no_space');
+    join(b.c, 'square');
+    expect((await b.c.next('space_state')).t).toBe('space_state');
+  });
+
+  it('a blocked visitor never gets in, also while the room is live; a block while inside ejects', async () => {
+    await start();
+    const ann = await player('Ann');
+    const bob = await player('Bob');
+    const cat = await player('Cat');
+    door(ann.id, 'open');
+    const a = await signedIn(ann.token);
+    join(a.c, 'room:ann pub');
+    await a.c.next('space_state');
+    setBlock(db, ann.id, 'Bob', true, now);
+    const b = await signedIn(bob.token);
+    join(b.c, 'room:ann pub');
+    expect(await errorOf(b.c)).toBe('no_space');
+    const c = await signedIn(cat.token);
+    join(c.c, 'room:ann pub');
+    await c.c.next('space_state');
+    setBlock(db, ann.id, 'Cat', true, now);
+    hub.sweep();
+    expect(await errorOf(c.c)).toBe('door_closed');
+    expect(hub.spaceSize('room:ann pub')).toBe(1);
+  });
+
+  it('a room holds 12 (LIVE_ROOM_MAX); the 13th gets space_full; an empty room space is dropped', async () => {
+    await start();
+    const ann = await player('Ann');
+    door(ann.id, 'open');
+    const a = await signedIn(ann.token);
+    join(a.c, 'room:ann pub');
+    await a.c.next('space_state');
+    const others: Client[] = [];
+    for (let i = 0; i < LIVE_ROOM_MAX; i++) {
+      const v = await player(`V${String.fromCharCode(97 + i)}x`);
+      const s = await signedIn(v.token);
+      others.push(s.c);
+      join(s.c, 'room:ann pub');
+      if (i < LIVE_ROOM_MAX - 1) await s.c.next('space_state');
+      else expect(await errorOf(s.c)).toBe('space_full');
+    }
+    expect(hub.spaceSize('room:ann pub')).toBe(LIVE_ROOM_MAX);
+    for (const o of others) o.ws.close();
+    a.c.ws.close();
+    await a.c.closed;
+    await new Promise((r) => setTimeout(r, 50));
+    expect(hub.spaceSize('room:ann pub')).toBe(0);
+  });
+
+  it('a host without a stored save has no room; the visitor cannot tell it apart', async () => {
+    await start();
+    const r = await registerAccount(db, { username: 'Dan', password: 'correct horse', age13: true }, 4, now);
+    if (!r.ok) throw new Error(r.error);
+    setTester(db, 'Dan', true);
+    claimPublicName(db, r.accountId, 'Dan Pub');
+    const d = await signedIn(createSession(db, r.accountId, 'ip', 30, now));
+    join(d.c, 'room:dan pub');
+    expect(await errorOf(d.c)).toBe('no_space');
   });
 });

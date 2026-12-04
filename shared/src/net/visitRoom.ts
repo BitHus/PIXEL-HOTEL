@@ -1,0 +1,90 @@
+// ONLINE S2 VISITED ROOM AS A LIVE SPACE (docs/PLAN-ONLINE-TEST-2ACC.md S2 = O5): the read-only RoomView a visitor gets (built by the
+// server from the host's stored cloud save, a whitelist) becomes a plain Room + items, and that becomes the live space `room:<key>`.
+// The server walks members on it, the visitor's client draws and walks on the SAME room, so both grids agree. Pure; unknown room
+// shapes give null, unknown furniture types, blocks and seeds are skipped (an old or newer save still shows what this build knows).
+import { isBlockId, type BlockCell } from '../blockTypes.ts';
+import { getFurnitureType, type FurnitureLookup } from '../furniture.ts';
+import { isSeedId } from '../materials.ts';
+import type { RoomLevel } from '../config/world.ts';
+import { doorZoneRect, getRoomShape, type Plant, type Room } from '../room.ts';
+import type { FurnitureItem, Point } from '../types.ts';
+import { parseSpaceId, type LiveSpaceId } from './live.ts';
+import { liveRoomSpace, type LiveSpaceDef } from './liveSpace.ts';
+import type { RoomView } from './protocol.ts';
+
+/** The room id a visited room gets on the visitor's screen (a data room: negative, never saved; the square is -100, the carnival -101). */
+export const VISIT_ROOM_ID = -200;
+/** People in one visited room at most (host + visitors; owner 4 Dec S2). The square and the hotel keep LIVE_SPACE_MAX. */
+export const LIVE_ROOM_MAX = 12;
+/** The room kinds that can be a live room (the same rule as the server's VISITABLE_KINDS: owner 19 Nov, the suite only). */
+export const LIVE_ROOM_KINDS: readonly string[] = ['hotel'];
+
+/** The key of a public name as the server stores it (public_name_key): trimmed, spaces collapsed, lower case. */
+export const liveRoomKey = (publicName: string): string => publicName.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** The live space id of a player's room by their public name, or null when the name cannot be a room key. */
+export const liveRoomId = (publicName: string): LiveSpaceId | null => parseSpaceId(`room:${liveRoomKey(publicName)}`);
+
+/** The public name key inside a `room:<key>` id (null for the square and the hotel). */
+export const liveRoomKeyOf = (id: LiveSpaceId): string | null => (id.startsWith('room:') ? id.slice(5) : null);
+
+const knownType = (lookup: FurnitureLookup) => (typeId: string): boolean => {
+  try {
+    return lookup(typeId) !== undefined;
+  } catch {
+    return false;
+  }
+};
+
+/** The Room and placed items of a view, ready for the room view and the nav grid; null = a kind or shape this build cannot show. */
+export function roomFromView(view: RoomView, id = VISIT_ROOM_ID, lookup: FurnitureLookup = getFurnitureType): { room: Room; items: FurnitureItem[] } | null {
+  const v = view.room;
+  if (!LIVE_ROOM_KINDS.includes(v.kind)) return null;
+  try {
+    getRoomShape(v.shape);
+  } catch {
+    return null;
+  }
+  const level = Math.min(3, Math.max(1, Math.round(v.level))) as RoomLevel;
+  const blocks: Record<string, BlockCell[]> = {};
+  for (const [k, ids] of Object.entries(v.blocks ?? {})) {
+    const stack = ids.filter((b) => isBlockId(b)).map((b): BlockCell => ({ id: b as BlockCell['id'], hits: 0, hitAt: 0 }));
+    if (stack.length) blocks[k] = stack;
+  }
+  const plants: Record<string, Plant> = {};
+  for (const [k, p] of Object.entries(v.plants ?? {})) {
+    if (!isSeedId(p.seed)) continue;
+    const plant: Plant = { seed: p.seed, plantedAt: p.plantedAt, readyAt: p.readyAt };
+    if (p.with && isSeedId(p.with)) plant.with = p.with;
+    plants[k] = plant;
+  }
+  const room: Room = {
+    id, kind: v.kind, level, shape: v.shape, w: v.w, h: v.h, floorStyle: v.floorStyle, floorCells: { ...v.floorCells }, wallStyle: v.wallStyle,
+    blocks, plants, ownerId: 0, private: false,
+  };
+  const known = knownType(lookup);
+  const items: FurnitureItem[] = [];
+  const uids = new Set<number>();
+  for (const i of view.items) {
+    if (!known(i.typeId) || uids.has(i.uid)) continue;
+    uids.add(i.uid);
+    const item: FurnitureItem = { uid: i.uid, typeId: i.typeId, ownerId: 0, roomId: id, x: i.x, y: i.y, facing: i.facing, onItemUid: i.onItemUid };
+    if (i.on === false) item.on = false;
+    items.push(item);
+  }
+  // A piece on a surface that did not come along goes too (it would float).
+  return { room, items: items.filter((i) => i.onItemUid === null || uids.has(i.onItemUid)) };
+}
+
+/** Where a visitor (and the host) appears in a visited room: the middle of its door zone (always free, CLAUDE.md 5). */
+export function roomArrival(room: Room): Point {
+  const z = doorZoneRect(room);
+  return { x: z.x + z.w / 2, y: z.y + z.h / 2 };
+}
+
+/** The live space of a visited room, or null (a kind or shape this build cannot show). */
+export function roomViewSpace(id: LiveSpaceId, view: RoomView, lookup: FurnitureLookup = getFurnitureType): LiveSpaceDef | null {
+  const made = roomFromView(view, VISIT_ROOM_ID, lookup);
+  if (!made) return null;
+  return liveRoomSpace(id, made.room, made.items, roomArrival(made.room), lookup);
+}

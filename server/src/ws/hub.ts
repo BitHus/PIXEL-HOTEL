@@ -6,7 +6,8 @@
 // once when PB_PRESENCE goes off (kill switch, no restart). Members are known by a socket-scoped `sid`, never by account id or IP.
 
 import {
-  LIVE_AUTH_MS, LIVE_BREACHES_CLOSE, LIVE_MSG_MAX_BYTES, LIVE_MSG_PER_S, LIVE_PROTOCOL_VERSION, LIVE_SILENCE_MS, LIVE_SOCKETS_MAX, LIVE_WS_PATH, liveSpaceDef, parseClientMessage,
+  LIVE_AUTH_MS, LIVE_BREACHES_CLOSE, LIVE_MSG_MAX_BYTES, LIVE_MSG_PER_S, LIVE_PROTOCOL_VERSION, LIVE_ROOM_MAX, LIVE_SILENCE_MS, LIVE_SOCKETS_MAX, LIVE_SPACE_MAX, LIVE_WS_PATH,
+  liveSpaceDef, parseClientMessage,
   takeToken, type LiveBucket, type LiveClientMessage, type LiveErrorCode, type LiveServerMessage, type LiveSpaceDef, type LiveSpaceId,
 } from '@pixel-hotel/shared';
 import type { IncomingMessage, Server } from 'node:http';
@@ -30,6 +31,8 @@ export interface LiveHubDeps {
   now: () => number;
   /** S2 hook: the live space of a visited room (`room:<key>`) for this visitor, or null (unknown, closed door, blocked). Not set = no rooms. */
   roomSpace?: (id: LiveSpaceId, accountId: number) => LiveSpaceDef | null;
+  /** S2: may this account (still) be in that room space? Checked on every join of a room that is already live and by the sweep (a closed door or a block ejects). Not set = roomSpace decides. */
+  roomOpen?: (id: LiveSpaceId, accountId: number) => boolean;
 }
 
 interface Conn {
@@ -81,12 +84,18 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     if (s.size === 0 && s.def.id.startsWith('room:')) spaces.delete(s.def.id); // the data spaces (square, hotel) stay
   };
 
+  const isRoom = (id: LiveSpaceId): boolean => id.startsWith('room:');
+  /** S2: may this account be in that room space now (door open or the host, not blocked)? */
+  const roomOk = (id: LiveSpaceId, accountId: number): boolean =>
+    deps.roomOpen ? deps.roomOpen(id, accountId) : (deps.roomSpace?.(id, accountId) ?? null) !== null;
+
   const spaceFor = (id: LiveSpaceId, accountId: number): LiveSpace | null => {
     const hit = spaces.get(id);
-    if (hit) return hit;
-    const def = id.startsWith('room:') ? (deps.roomSpace?.(id, accountId) ?? null) : liveSpaceDef(id);
+    // A room that is live already is still checked for THIS account (a blocked visitor or a closed door never gets in).
+    if (hit) return !isRoom(id) || roomOk(id, accountId) ? hit : null;
+    const def = isRoom(id) ? (deps.roomSpace?.(id, accountId) ?? null) : liveSpaceDef(id);
     if (!def) return null;
-    const s = new LiveSpace(def);
+    const s = new LiveSpace(def, isRoom(id) ? LIVE_ROOM_MAX : LIVE_SPACE_MAX);
     spaces.set(id, s);
     return s;
   };
@@ -193,6 +202,10 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
       else if (t - c.heard > LIVE_SILENCE_MS) refuse(c, 'bad_message', LIVE_CLOSE.silent);
       else if (!presenceOn && c.space) {
         send(c, { t: 'error', code: 'space_closed' });
+        leaveSpace(c);
+      } else if (c.space && c.accountId !== null && isRoom(c.space.def.id) && !roomOk(c.space.def.id, c.accountId)) {
+        // S2: the host closed the door (or blocked this visitor): out of the room, the socket stays.
+        send(c, { t: 'error', code: 'door_closed' });
         leaveSpace(c);
       }
     }

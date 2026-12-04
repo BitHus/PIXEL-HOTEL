@@ -200,6 +200,7 @@ export * from './net/guest.ts';
 export * from './net/savePrompt.ts';
 export * from './net/live.ts';
 export * from './net/liveSpace.ts';
+export * from './net/visitRoom.ts';
 export * from './saveConflict.ts';
 export * from './stickWalk.ts';
 export * from './fuzz.ts';

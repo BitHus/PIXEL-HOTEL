@@ -3,15 +3,41 @@
 // follows its server position, which seat a sit spot belongs to, and the tile texts. The renderer (remoteAvatars3d.ts) and the
 // wiring (onlineTile3d.ts) only call these.
 import {
-  EMOTE_ID_LABELS, HOTEL_LOBBY_ID, LIVE_SPACE_MAX, SQUARE_ROOM_ID, seatSpots, type EmoteId, type LiveErrorCode, type LiveSpaceDef, type LiveSpaceId, type Point,
+  EMOTE_ID_LABELS, HOTEL_LOBBY_ID, LIVE_SPACE_MAX, parseSpaceId, SQUARE_ROOM_ID, seatSpots, VISIT_ROOM_ID, type EmoteId, type LiveErrorCode, type LiveSpaceDef, type LiveSpaceId, type Point,
 } from '@pixel-hotel/shared';
 
-/** The live space of the room shown now: the castle square or the Grand Hotel lobby; null anywhere else (own rooms, landings, the realm, runs). */
-export function liveSpaceForRoom(roomId: number, away: boolean): LiveSpaceId | null {
+/** S2: the visited room shown now (its public name key, or null) and the player's own public name key + whether the own suite is shown. */
+export interface RoomPresence {
+  visitKey: string | null;
+  ownKey: string | null;
+  ownSuite: boolean;
+}
+
+/**
+ * The live space of the room shown now: the castle square, the Grand Hotel lobby, a visited suite (`room:<host key>`, S2) or the own
+ * suite (`room:<own key>`: the host is in the own room space, so visitors and host see each other); null anywhere else (the tavern,
+ * farm, landings, the realm, runs).
+ */
+export function liveSpaceForRoom(roomId: number, away: boolean, rooms: RoomPresence | null = null): LiveSpaceId | null {
   if (away) return null;
   if (roomId === SQUARE_ROOM_ID) return 'square';
   if (roomId === HOTEL_LOBBY_ID) return 'hotel';
+  if (roomId === VISIT_ROOM_ID) return rooms?.visitKey ? parseSpaceId(`room:${rooms.visitKey}`) : null;
+  if (rooms?.ownSuite && rooms.ownKey && roomId >= 0) return parseSpaceId(`room:${rooms.ownKey}`);
   return null;
+}
+
+/** The toast of a visit by name that did not open (unknown, closed door, blocked all read the same: no name guessing). */
+export function visitErrorText(error: string): string {
+  if (error === 'network') return 'No connection to the server';
+  if (error === 'unauthorized') return 'Sign in first (Menu, Account)';
+  if (error === 'rate_limited') return 'Too many tries. Wait a minute';
+  return 'No room by that name';
+}
+
+/** S2: errors that are quiet inside a room space (the host's own walks are planned on the live room, the server knows the saved one; no_space = the own suite has no cloud save yet). */
+export function quietInRoom(code: LiveErrorCode): boolean {
+  return code === 'bad_path' || code === 'no_seat' || code === 'seat_taken' || code === 'no_space';
 }
 
 /** The emote id of an own 'emote' chat line (the wheel logs EMOTE_ID_LABELS[k]); null for any other text. */
@@ -126,6 +152,8 @@ export function onlineErrorText(code: LiveErrorCode): string {
       return 'This place is full right now';
     case 'server_full':
       return 'The server is full. Try again soon';
+    case 'door_closed':
+      return 'The door of this room was closed';
     default:
       return `Online: ${code.replace(/_/g, ' ')}`;
   }
