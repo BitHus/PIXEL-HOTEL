@@ -202,6 +202,7 @@ export * from './events/midwinterTickets.ts';
 export * from './square.ts';
 export * from './squareLife.ts';
 export * from './squareShelf.ts';
+export * from './shopHub.ts';
 export * from './squareStart.ts';
 export * from './guideBrewWait.ts';
 export * from './guideFirstSeed.ts';
