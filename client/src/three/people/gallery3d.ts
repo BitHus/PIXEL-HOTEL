@@ -13,6 +13,7 @@ import { itemModel, trayModel } from '../room/itemModel.ts';
 import { floatAbove, headTopAt, MARKER_LIFT, sitHipLift } from './blocky/heights.ts';
 import { BLOCKY, trayAt } from './blocky/proportions.ts';
 import { strikeTiming } from './strike.ts';
+import { EMOTE_PERIOD_S } from './emotePoses.ts';
 
 const params = new URLSearchParams(location.search);
 const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -261,6 +262,32 @@ if (rowsWanted.includes('strike')) {
     );
   }
 }
+// EMOTES 3D (4 Dec): ?rows=emotes = per emote one row of 6 frozen frames over one play (laugh, the 4 dances, kiss, jump, wave,
+// cheer); &before=1 = what laugh and dance played before (both borrowed 'cheer'); &face=deg turns the figures; &em=laugh,dance1 = only those rows.
+const frozenEmote: { c: Character; g: Gesture; at: number }[] = [];
+if (rowsWanted.includes('emotes')) {
+  const before = params.get('before') === '1';
+  const deg = Number(params.get('face') ?? 0);
+  const list: [string, Gesture, number][] = before
+    ? [['laugh (old)', 'cheer', 0.9], ['dance (old)', 'cheer', 0.9], ['cheer', 'cheer', 0.9], ['wave', 'wave', 0.6]]
+    : [['laugh', 'laugh', EMOTE_PERIOD_S.laugh], ['dance 1 hip sway', 'dance1', 1], ['dance 2 hands up', 'dance2', 1], ['dance 3 twirl', 'dance3', 4], ['dance 4 disco', 'dance4', 2], ['blow kiss', 'kiss', EMOTE_PERIOD_S.kiss], ['jump', 'jump', 1], ['cheer', 'cheer', 0.9], ['wave', 'wave', 0.6]];
+  const only = params.get('em')?.split(',');
+  for (const [name, g, P] of list) {
+    if (only && !only.includes(g)) continue;
+    addRow(
+      [0, 1, 2, 3, 4, 5].map((i) => ({
+        name: i === 0 ? name : `${Math.round(((i + 0.5) / 6) * P * 1000)} ms`,
+        look: base,
+        act: (c: Character) => {
+          c.face((deg * Math.PI) / 180);
+          c.root.rotation.y = (deg * Math.PI) / 180;
+          // Loops are shown one play after the ease-in; the kiss over its one play.
+          frozenEmote.push({ c, g, at: (g === 'kiss' ? 0 : P) + ((i + 0.5) / 6) * P });
+        },
+      })),
+    );
+  }
+}
 const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: hex('walnut'), roughness: 1 }));
 floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
@@ -288,6 +315,14 @@ function frame(): void {
   Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 120 });
   sun.shadow.camera.updateProjectionMatrix();
   for (const c of people) {
+    const fe = frozenEmote.find((f) => f.c === c);
+    if (fe) {
+      // A frozen emote frame: start it at a fixed clock and settle on its time (emote blends snap at dt 0.05; cheer/wave need a few).
+      c.update(0, 1000);
+      c.gesture(fe.g);
+      for (let k = 0; k < 12; k++) c.update(0.05, 1000 + fe.at);
+      continue;
+    }
     const fz = frozen.find((f) => f.c === c);
     if (fz) {
       // A frozen strike frame: restart the strike at a fixed clock and step straight to its time (the blend snaps at dt 0.05).

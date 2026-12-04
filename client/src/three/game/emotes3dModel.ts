@@ -1,6 +1,6 @@
 // EMOTES IN 3D, the pure part (no DOM, no three.js): the wheel layout, which avatar gesture and face an emote plays, the phrase data, the
 // bubble time and which guests answer. The rules for the emotes themselves (kinds, durations) are shared/src/emotes.ts.
-import { EMOTE_KINDS, EMOTE_LABELS, readingMs, type EmoteKind } from '@pixel-hotel/shared';
+import { EMOTE_ID_LABELS, readingMs, type EmoteId } from '@pixel-hotel/shared';
 import type { Gesture, Mood } from '../people/pose3d.ts';
 import PHRASE_DATA from './phrases3d.json';
 
@@ -12,27 +12,53 @@ export interface Phrase {
 /** Short original friendly lines (client data, game/phrases3d.json). */
 export const PHRASES: readonly Phrase[] = PHRASE_DATA as Phrase[];
 
-/** The emotes the wheel offers: all of them are free (no unlock in the rules). */
-export function wheelEmotes(): readonly EmoteKind[] {
-  return EMOTE_KINDS;
+/** The emotes the wheel offers (all free): ONE Dance disc stands for the four dances (each tap while dancing plays the next one). */
+export const WHEEL_EMOTES: readonly EmoteId[] = ['wave', 'dance', 'laugh', 'cheer', 'kiss', 'jump', 'sleep'];
+export function wheelEmotes(): readonly EmoteId[] {
+  return WHEEL_EMOTES;
 }
 
-export function emoteLabel(k: EmoteKind): string {
-  return EMOTE_LABELS[k];
+export function emoteLabel(k: EmoteId): string {
+  return EMOTE_ID_LABELS[k];
 }
 
-/** What the 3D figure plays for an emote: it has the wave and cheer gestures; the others borrow one and set the face. */
-export function emoteLook(k: EmoteKind): { gesture: Gesture | null; mood: Mood } {
+/** The wheel caption: the Dance disc names the dance its next tap plays ("Dance 2"), the rest their label. */
+export function wheelCaption(k: EmoteId, nextDance: number): string {
+  return k === 'dance' ? `Dance ${nextDance}` : emoteLabel(k);
+}
+
+/**
+ * What the 3D figure plays for an emote. Before 4 Dec dance AND laugh borrowed the 'cheer' gesture (arms up and hop), so they looked
+ * the same; now every emote has its own motion (people/emotePoses.ts) and only cheer is the cheer.
+ */
+export function emoteLook(k: EmoteId): { gesture: Gesture | null; mood: Mood } {
   switch (k) {
     case 'wave':
       return { gesture: 'wave', mood: 'happy' };
     case 'cheer':
-    case 'dance':
-    case 'laugh':
       return { gesture: 'cheer', mood: 'happy' };
+    case 'laugh':
+      return { gesture: 'laugh', mood: 'happy' };
+    case 'dance':
+      return { gesture: 'dance1', mood: 'happy' };
+    case 'dance2':
+      return { gesture: 'dance2', mood: 'happy' };
+    case 'dance3':
+      return { gesture: 'dance3', mood: 'happy' };
+    case 'dance4':
+      return { gesture: 'dance4', mood: 'happy' };
+    case 'kiss':
+      return { gesture: 'kiss', mood: 'happy' };
+    case 'jump':
+      return { gesture: 'jump', mood: 'happy' };
     case 'sleep':
       return { gesture: null, mood: 'sleep' };
   }
+}
+
+/** A short puff over the head for an emote (laugh "Ha ha!", kiss "Mwah!"), or null. */
+export function emotePuff(k: EmoteId): string | null {
+  return k === 'laugh' ? 'Ha ha!' : k === 'kiss' ? 'Mwah!' : null;
 }
 
 /** `n` points on a ring (offsets from the centre, px), the first at the top, then clockwise. */

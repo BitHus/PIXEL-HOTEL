@@ -2,19 +2,23 @@
 // of the emotes (shared/src/emotes.ts) and the friendly phrases (game/phrases3d.json) under it. An emote plays the avatar gesture (wave,
 // cheer; the rest borrow one and set the face); a phrase also shows a speech bubble over the avatar for the reading pace of its text.
 // Nearby guests sometimes answer with a small cheer or wave (more in a tavern night). No money, nothing saved, no rules here.
-import { EMOTE_MS, emoteAllowed, startEmote, type EmoteKind } from '@pixel-hotel/shared';
+import { DANCE_IDS, DANCE_LOOP_MS, EMOTE_MS, danceAfter, emoteAllowed, isDance, type DanceId, type EmoteId } from '@pixel-hotel/shared';
 import type { Point } from '@pixel-hotel/shared';
 import { el, typing } from '../../ui/dom.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { pixelIcon, type IconName } from '../../ui/pixelIcons.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { Gesture } from '../people/pose3d.ts';
-import { bubbleMs, emoteLabel, emoteLook, PHRASES, reactors, ringLayout, wheelEmotes } from './emotes3dModel.ts';
+import { bubbleMs, emoteLabel, emoteLook, emotePuff, PHRASES, reactors, ringLayout, wheelCaption, wheelEmotes } from './emotes3dModel.ts';
 import './emotes3d.css';
 
-const ICON: Record<EmoteKind, IconName> = { wave: 'smile', dance: 'big_smile', laugh: 'big_smile', cheer: 'heart', sleep: 'sleep' };
-/** The ring of emotes: radius (px) from the wheel centre. 5 discs of 48 px fit well inside. */
+// EMOTES 3D (4 Dec): laugh and the dances have their own motion; one Dance disc cycles the four dances (OPEN: own charms for dance
+// and kiss; they borrow the shoe and the heart for now).
+const ICON: Partial<Record<EmoteId, IconName>> = { wave: 'smile', dance: 'shoe', laugh: 'big_smile', cheer: 'heart', kiss: 'heart', jump: 'jump', sleep: 'sleep' };
+/** The ring of emotes: radius (px) from the wheel centre. 7 discs of 56 px fit round it. */
 const RING_R = 84;
+/** Guests dancing along at night pick one of these (seated guests move the upper body only). */
+const GUEST_DANCES: readonly Gesture[] = ['dance1', 'dance2', 'dance4'];
 
 export interface Emotes3dDeps {
   ui: HTMLElement;
@@ -57,6 +61,21 @@ export function setupEmotes3d(d: Emotes3dDeps): Emotes3d {
   const mid = el('span', 'em3d-mid', 'Emote');
   ring.append(mid);
   const emotes = wheelEmotes();
+  /** The emote playing now (null = none) and the dance the Dance disc played last. */
+  let playing: EmoteId | null = null;
+  let playingGesture: Gesture | null = null;
+  let lastDance: DanceId = 'dance';
+  let danceCap: HTMLElement | null = null;
+  let danceBtn: HTMLButtonElement | null = null;
+  const nextDance = (): DanceId => danceAfter(playing, lastDance);
+  const refreshDance = (): void => {
+    const n = DANCE_IDS.indexOf(nextDance()) + 1;
+    if (danceCap) danceCap.textContent = wheelCaption('dance', n);
+    if (danceBtn) {
+      danceBtn.title = `${wheelCaption('dance', n)}: ${emoteLabel(nextDance())}`;
+      danceBtn.setAttribute('aria-label', danceBtn.title);
+    }
+  };
   ringLayout(emotes.length, RING_R).forEach((p, i) => {
     const k = emotes[i]!;
     const b = el('button', 'btn em3d-disc');
@@ -65,10 +84,16 @@ export function setupEmotes3d(d: Emotes3dDeps): Emotes3d {
     b.setAttribute('aria-label', emoteLabel(k));
     b.style.setProperty('--dx', `${p.x}px`);
     b.style.setProperty('--dy', `${p.y}px`);
-    b.append(pixelIcon(ICON[k]), el('span', 'em3d-cap', emoteLabel(k)));
-    b.addEventListener('click', () => playEmote(k));
+    const cap = el('span', 'em3d-cap', wheelCaption(k, 1));
+    b.append(pixelIcon(ICON[k] ?? 'smile'), cap);
+    if (k === 'dance') {
+      danceCap = cap;
+      danceBtn = b;
+    }
+    b.addEventListener('click', () => playEmote(k === 'dance' ? nextDance() : k));
     ring.append(b);
   });
+  refreshDance();
   const says = el('div', 'em3d-says');
   for (const ph of PHRASES) {
     const b = el('button', 'btn em3d-say', ph.text);
@@ -106,6 +131,7 @@ export function setupEmotes3d(d: Emotes3dDeps): Emotes3d {
     if (d.blocked()) return;
     if (d.panels.open !== null) d.panels.close();
     isOpen = true;
+    refreshDance();
     back.hidden = false;
     button.classList.add('on');
   };
@@ -116,21 +142,30 @@ export function setupEmotes3d(d: Emotes3dDeps): Emotes3d {
     if (cheerful && (g === 'cheer' || g === 'wave')) {
       const n = reactors(3, d.night(), Math.random);
       if (n > 0) d.react({ x: d.me.pos.x, y: d.me.pos.y }, n, g);
+    } else if (cheerful && d.night() && g && g.startsWith('dance')) {
+      // A tavern night: a few nearby guests dance along for a moment (the react hook times it).
+      const n = reactors(3, true, Math.random);
+      if (n > 0) d.react({ x: d.me.pos.x, y: d.me.pos.y }, n, GUEST_DANCES[Math.floor(Math.random() * GUEST_DANCES.length)]!);
     }
   };
 
-  function playEmote(k: EmoteKind): void {
+  function playEmote(k: EmoteId): void {
     close();
-    const a = startEmote(k, performance.now());
-    if (!a) return;
     if (!emoteAllowed(d.me.c.walking ? 'walk' : d.me.c.seated ? 'sit' : 'idle')) {
       d.toast('Stand still to emote');
       return;
     }
+    // Dances loop until the avatar walks, sits or does something else (DANCE_LOOP_MS at most); the rest play their time.
+    const ms = isDance(k) ? DANCE_LOOP_MS : EMOTE_MS[k];
     const look = emoteLook(k);
     d.me.c.setMood(look.mood);
-    emoteUntil = a.untilMs;
-    perform(look.gesture, EMOTE_MS[k], k !== 'sleep');
+    emoteUntil = performance.now() + ms;
+    playing = k;
+    playingGesture = look.gesture;
+    if (isDance(k)) lastDance = k;
+    perform(look.gesture, ms, k !== 'sleep');
+    const puff = emotePuff(k);
+    if (puff) showBubble(puff);
     d.said?.('emote', emoteLabel(k));
   }
 
@@ -181,10 +216,14 @@ export function setupEmotes3d(d: Emotes3dDeps): Emotes3d {
     bubble: showBubble,
     update(head) {
       const now = performance.now();
-      if (emoteUntil > 0 && (now >= emoteUntil || d.me.c.walking)) {
+      // Ends at its time, on walking or sitting, or when another action (a pour, a punch) replaced the emote's gesture.
+      const replaced = playingGesture !== null && d.me.c.gestureNow !== playingGesture;
+      if (emoteUntil > 0 && (now >= emoteUntil || d.me.c.walking || d.me.c.seated || replaced)) {
         emoteUntil = 0;
         d.me.c.setMood('neutral');
-        if (d.me.c.walking) d.me.c.gesture(null);
+        if ((d.me.c.walking || d.me.c.seated) && !replaced) d.me.c.gesture(null);
+        playing = null;
+        playingGesture = null;
       }
       if (!bubble.hidden && (now >= bubbleUntil || !head)) bubble.hidden = true;
       if (!bubble.hidden && head) {

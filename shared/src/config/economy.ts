@@ -128,4 +128,6 @@ export const BOOK_REWARD_STEPS = [25, 50, 75, 100] as const;
 
 // ---------- Emotes (step 9g-1) ----------
 /** How long each emote plays before the avatar returns to normal, ms. Walking cancels it at once. */
-export const EMOTE_MS = { wave: 2000, dance: 4000, laugh: 2500, cheer: 2000, sleep: 6000 } as const;
+export const EMOTE_MS = { wave: 2000, dance: 4000, laugh: 2500, cheer: 2000, sleep: 6000, dance2: 4000, dance3: 4000, dance4: 4000, kiss: 1600, jump: 2000 } as const;
+/** EMOTES 3D (4 Dec): a 3D dance loops this long at most (walking, sitting or another action ends it sooner). */
+export const DANCE_LOOP_MS = 120_000;

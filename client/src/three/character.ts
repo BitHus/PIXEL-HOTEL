@@ -118,6 +118,11 @@ export class Character {
     else if (this.state === 'sit' || this.state === 'lie') this.state = 'idle';
   }
 
+  /** The gesture playing now (null = none): the emote wheel checks its emote was not replaced by another action. */
+  get gestureNow(): Gesture | null {
+    return this.gest;
+  }
+
   /** Lying in a bed (lie). */
   get lying(): boolean {
     return this.state === 'lie';

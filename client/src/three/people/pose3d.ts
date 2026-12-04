@@ -5,9 +5,10 @@
 // O20: 'chop' is the ONE tool strike (pickaxe, axe, shovel) and 'punch' the fist, both timed by people/strike.ts (wind-up, strike,
 // impact, return fitted into the tool's cooldown); a held tool (PoseIn.tool) is carried upright at the side between strikes.
 import { strikeEase, strikePhase, strikeTiming } from './strike.ts';
+import { applyEmote, isEmoteGesture, type EmoteGesture } from './emotePoses.ts';
 
 export type BodyState = 'idle' | 'walk' | 'sit' | 'lie';
-export type Gesture = 'wave' | 'cheer' | 'eat' | 'drink' | 'swing' | 'chop' | 'punch' | 'death';
+export type Gesture = 'wave' | 'cheer' | 'eat' | 'drink' | 'swing' | 'chop' | 'punch' | 'death' | EmoteGesture;
 export type ActionGesture = 'swing' | 'chop' | 'punch';
 
 /** How long one action plays (ms): call character.gesture(g, ACTION_MS[g]) on every hit, dig or punch. */
@@ -18,6 +19,7 @@ export function gestureBlend(g: Gesture | null): number {
   if (g === 'chop' || g === 'punch') return 60; // the strike is timed to the ms: follow it (one frame at 60 fps = the pose itself)
   if (g === 'swing') return 45;
   if (g === 'death') return 9;
+  if (isEmoteGesture(g)) return 28; // EMOTES 3D: the chuckle shake and the beats must not be smoothed away; loops ease in themselves
   return 12;
 }
 export type Mood = 'neutral' | 'happy' | 'sad' | 'surprised' | 'sleep' | 'angry';
@@ -326,6 +328,8 @@ export function poseFor(p: PoseIn): Pose {
       break;
     }
     default:
+      // EMOTES 3D (4 Dec): laugh, the four dances, blow kiss and star jump (people/emotePoses.ts); lying never emotes.
+      if (isEmoteGesture(p.gesture) && p.state !== 'lie') applyEmote(o, p.gesture, p.gt ?? 0, p.state === 'sit');
       break;
   }
   return o;
@@ -382,6 +386,17 @@ export function faceFor(mood: Mood, gesture: Gesture | null, blink: boolean, t: 
   } else if (gesture === 'swing' || gesture === 'chop' || gesture === 'punch') {
     f.mouth = 'o';
     f.brow = -0.25;
+  } else if (gesture === 'laugh') {
+    // A chuckle: happy shut eyes, the mouth pops open with every "ha".
+    f.joy = true;
+    f.mouth = Math.sin(t * 20) > -0.2 ? 'o' : 'smile';
+  } else if (gesture === 'jump') {
+    f.joy = true;
+    f.mouth = 'o';
+  } else if (gesture === 'kiss') {
+    f.mouth = 'o';
+  } else if (gesture === 'dance1' || gesture === 'dance2' || gesture === 'dance3' || gesture === 'dance4') {
+    f.mouth = 'smile';
   } else if (gesture === 'death') {
     f.eyes = 0.1;
     f.mouth = 'sad';

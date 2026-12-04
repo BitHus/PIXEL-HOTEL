@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { EMOTE_KINDS } from '@pixel-hotel/shared';
-import { bubbleMs, emoteLook, PHRASES, reactors, ringLayout, wheelEmotes } from './emotes3dModel.ts';
+import { EMOTE_IDS, isEmoteId } from '@pixel-hotel/shared';
+import { bubbleMs, emoteLook, emotePuff, PHRASES, reactors, ringLayout, wheelCaption, wheelEmotes } from './emotes3dModel.ts';
 
 describe('emote wheel model', () => {
   it('lays n points on a ring, first at the top, spaced evenly', () => {
@@ -11,9 +11,20 @@ describe('emote wheel model', () => {
     expect(p[3]).toEqual({ x: -100, y: 0 });
     expect(ringLayout(0, 50)).toEqual([]);
   });
-  it('offers every emote and each plays something', () => {
-    expect(wheelEmotes()).toEqual(EMOTE_KINDS);
-    for (const k of EMOTE_KINDS) expect(emoteLook(k).gesture !== null || emoteLook(k).mood === 'sleep').toBe(true);
+  it('offers the emotes (one Dance disc for the four dances) and each plays something', () => {
+    expect(wheelEmotes()).toEqual(['wave', 'dance', 'laugh', 'cheer', 'kiss', 'jump', 'sleep']);
+    for (const k of wheelEmotes()) expect(isEmoteId(k)).toBe(true);
+    for (const k of EMOTE_IDS) expect(emoteLook(k).gesture !== null || emoteLook(k).mood === 'sleep').toBe(true);
+    expect(wheelCaption('dance', 3)).toBe('Dance 3');
+    expect(wheelCaption('laugh', 3)).toBe('Laugh');
+  });
+  it('OWNER 4 DEC: laugh no longer borrows the dance / cheer motion, and every emote motion is its own', () => {
+    const gestures = EMOTE_IDS.filter((k) => k !== 'sleep').map((k) => emoteLook(k).gesture);
+    expect(new Set(gestures).size).toBe(gestures.length);
+    expect(emoteLook('laugh').gesture).toBe('laugh');
+    expect(emoteLook('dance').gesture).not.toBe(emoteLook('laugh').gesture);
+    expect(emotePuff('laugh')).toBe('Ha ha!');
+    expect(emotePuff('dance')).toBeNull();
   });
   it('phrases are short, unique and read at reading pace', () => {
     expect(PHRASES.length).toBeGreaterThanOrEqual(6);
