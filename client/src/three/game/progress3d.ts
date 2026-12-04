@@ -14,13 +14,15 @@ import * as THREE from 'three';
 import {
   CATCH_TYPES, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2ForPlayer, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced,
   starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, guideV2NextAfterDone, openBonus, brewCards, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, guestsTrayCanServe, guidePointerKind,
-  guideAutoEvents, guideBrewWait, brewWaitPoints, type BrewWait, guideStock, guideWaiting, newEntries, pointsFree, squareGuide, squarePointerAt, xpForNextLevel,
+  guideAutoEvents, guideBrewWait, brewWaitPoints, type BrewWait, guideStock, guideWaiting, newEntries, pointsFree, travelGuide, squarePointerAt, xpForNextLevel,
+  LAND_DEED_KEY, guideV2CanDoNow, landDeedDue, onOwnLand,
   type FirstTenStep, type FurnitureItem, type GameAPI, type GuideStock, type Player, type Room, type RoomKind, type TavernView,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { everyMs } from './frameClock.ts';
 import { GUIDE_EVENT, type GuideEventDetail } from './guideEvents3d.ts';
 import { createGuideCard3d } from './guideCard3d.ts';
+import { createDeedCard3d } from './deedCard3d.ts';
 import { createHighlight3d, findTarget, hudButtonEl } from './highlight3d.ts';
 import { setGuidePin } from './guidePin.ts';
 import { freeArea } from '../core/freeArea.ts';
@@ -78,6 +80,8 @@ export interface Progress3dHooks {
   /** START IN THE TOWN: true while the player stands on the castle square (absent = never); oneWorld = the land has no pin of its own. */
   onSquare?(): boolean;
   oneWorld?: boolean;
+  /** W8 "YOUR LAND": true while the player is in the realm (the land and its wilds; absent = never). */
+  inRealm?(): boolean;
 }
 
 const FISH_IDS = CATCH_TYPES.map((c) => c.id);
@@ -482,7 +486,24 @@ export function setupProgress3d(h: Progress3dHooks) {
   let v2CookAsked = false;
   let v2BrewAsked = false;
   let v2Brews: readonly { readyAt: number }[] = [];
+  // W8 "YOUR LAND" + FCC2 DEED MOMENT: is the avatar on the player's OWN land (the claim, not the wilds)? Rule: shared/src/landDeed.ts.
+  // Standing there ticks the land_walk step (a state, like the cellar: sent on every poll) and shows the deed card once per device.
+  const deed = createDeedCard3d(ui);
+  let deedSeen = v2Store.get(LAND_DEED_KEY) !== null;
+  async function pollLand(): Promise<void> {
+    if (!(h.inRealm?.() ?? false)) return deed.hide();
+    if (deedSeen && !guideV2CanDoNow(v2, 'land_walk')) return; // nothing left to learn from where the avatar stands
+    const view = await api.getRealm();
+    if (!(h.inRealm?.() ?? false) || !onOwnLand(view.realm, view.body.x, view.body.z)) return;
+    if (landDeedDue(deedSeen ? '1' : null, true) && panels.open === null) {
+      deedSeen = true;
+      v2Store.set(LAND_DEED_KEY, '1');
+      deed.show();
+    }
+    v2Event('land_entered');
+  }
   async function pollV2(): Promise<void> {
+    void pollLand();
     if (!v2On()) return;
     if (h.walking()) v2Event('walk');
     const kind = h.roomKind();
@@ -535,7 +556,9 @@ export function setupProgress3d(h: Progress3dHooks) {
     const wait: BrewWait | null = v2On() ? guideBrewWait(v2, v2Brews, Date.now()) : null;
     v2Card.setWait(wait);
     const waitStep = !step && brewWaitPoints(wait, null) && wait?.target ? { target: wait.target } : null;
-    const there = squareGuide(step ?? waitStep, h.onSquare?.() ?? false, h.oneWorld ?? false);
+    // W8 "YOUR LAND": the same travel hint off the square: indoors a land step points at Worlds and the Your land pin (never in a run).
+    const inRealm = h.inRealm?.() ?? false;
+    const there = h.runOn() !== null ? null : travelGuide(step ?? waitStep, { onSquare: h.onSquare?.() ?? false, inRealm }, h.oneWorld ?? false);
     setGuidePin(there?.pin ?? null);
     v2Card.setSquare(there?.line ?? null);
     if (v2On()) {
@@ -547,7 +570,9 @@ export function setupProgress3d(h: Progress3dHooks) {
         at === 'worlds' ? hudButtonEl('worlds') : at === 'pin' && there?.pin ? document.querySelector<HTMLElement>(`.travel-map .tm-pin.pin-${there.pin}`) : at === 'leave' ? leave() : null,
       );
     }
-    const spot = (step || waitStep) && h.runOn() === null && panels.open === null ? findTarget(there?.target ?? step?.target ?? waitStep!.target, { room: h.room(), items: h.roomItems(), avatar: h.avatar(), lastPunched: v2Cell, itemTop: h.itemTop }) : null;
+    // In the realm the room behind it is not on screen: only a HUD button can be marked there (the land's own blocks have no mark yet).
+    const target = there?.target ?? step?.target ?? waitStep?.target ?? null;
+    const spot = target && (!inRealm || target.kind === 'hudButton') && h.runOn() === null && panels.open === null ? findTarget(target, { room: h.room(), items: h.roomItems(), avatar: h.avatar(), lastPunched: v2Cell, itemTop: h.itemTop }) : null;
     const dom = spot?.kind === 'dom' ? spot.el : null;
     if (dom !== hlDom) {
       hlDom?.classList.remove('g2-hl');

@@ -103,3 +103,41 @@ export function squarePointerAt(g: SquareGuide | null, openPanel: string | null)
   if (openPanel === 'townMap') return 'leave';
   return openPanel === null ? 'worlds' : null;
 }
+
+// ---------- W8 "YOUR LAND": the same travel hint anywhere off the land ----------
+
+/** Where the player stands, as the guide needs it: on the castle square, or in the realm (the land and its wilds). Neither = indoors or at the lake. */
+export interface GuideHere {
+  onSquare: boolean;
+  inRealm: boolean;
+}
+
+function loadLandDoor(raw: unknown): SquareTravelLine {
+  const l = raw as Record<string, unknown> | null | undefined;
+  const text = typeof l?.text === 'string' ? l.text.trim() : '';
+  if (text === '' || text.split(/\s+/).length > GUIDE_V2_TEXT_MAX_WORDS || typeof l?.hint !== 'string' || l.hint.trim() === '') throw new Error('guideV2.json landDoor: text (short) and hint needed');
+  return { text, hint: l.hint };
+}
+
+/** One-world mode: the card line of a land step while the player is indoors (the land has no Worlds pin there; guideV2.json landDoor). */
+export const LAND_DOOR_LINE: SquareTravelLine = loadLandDoor((guideV2Data as { landDoor?: unknown }).landDoor);
+
+/** True for a step whose target lives on the land (the realm): its blocks, cells, plants and plots. */
+export function isLandStep(step: Pick<GuideV2Step, 'target'>): boolean {
+  return squareGuideTarget(step.target, false).pin === 'realm';
+}
+
+/**
+ * W8: the guide's step as the player sees it WHERE THEY STAND (the squareGuide pattern, now for the land too).
+ * - On the square: squareGuide (every step that lives elsewhere names Worlds and its pin).
+ * - In the realm: null (land steps are done right here; the step as it is).
+ * - Anywhere else (the tavern, a room, the lake): a LAND step points at the Worlds button, pulses the Your land pin and says "Open Worlds
+ *   and travel to your land"; one-world mode has no land pin, so the card names the door and nothing is pointed at. Other steps: null.
+ */
+export function travelGuide(step: Pick<GuideV2Step, 'target'> | null, here: GuideHere, oneWorld: boolean): SquareGuide | null {
+  if (!step) return null;
+  if (here.onSquare) return squareGuide(step, true, oneWorld);
+  if (here.inRealm || !isLandStep(step)) return null;
+  if (oneWorld) return { target: step.target, pin: null, line: LAND_DOOR_LINE };
+  return { target: WORLDS_TARGET, pin: 'realm', line: SQUARE_TRAVEL.realm };
+}

@@ -100,6 +100,7 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
     }
     picked += v.picked.length;
     if (v.gains.length > 0) h.popups.show(v.gains);
+    if (v.picked.length > 0) guideEvent('drop_picked'); // W8 "Your land": before the seed events (a drop may BE the first seed)
     for (const g of v.gains) {
       if (g.itemId.endsWith('_seed')) guideEvent('seed_gained');
       if (g.itemId === 'stone_seed') guideEvent('stone_seed_gained');

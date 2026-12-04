@@ -1,13 +1,16 @@
 // GUIDE V2 (C1): the 26-step 0-100 tutorial of PLAN-ONE-WORLD 3, data in shared/data/guideV2.json. Pure: the client keeps the state (device storage next to the
 // old first-ten state; NOT in the save, so no SAVE_VERSION bump) and feeds game events. The old guide.json / firstTen.ts keep working untouched.
-// Flow: steps 1 to 4 are FORCED (one at a time, in order, each skippable); then the path is FREE ORDER: a step can be done now when every step it `needs` is
+// Flow: the first GUIDE_V2_FORCED_STEPS steps are FORCED (one at a time, in order, each skippable; W8: only the walk); then the path is FREE ORDER: a step can be done now when every step it `needs` is
 // done or skipped. A step ticks when its game `event` happens, never on a button. A step with
 // `available: false` cannot be done in the game yet: hidden, never blocking.
+// W8 "YOUR LAND" (4 Dec): land_walk, punch, pickup_place, first_seed, plant_dirt, harvest_land are one free chapter on the real land (the realm),
+// after the first pour and the first dish. build_tavern is DELETED: a stored state that names it (or any id the data no longer has) just loses that id.
 import guideV2Data from '../data/guideV2.json';
 import {
   GUIDE_V2_FORCED_STEPS,
   GUIDE_V2_NEXT_MAX,
   GUIDE_V2_PERCENT_MAX,
+  GUIDE_V2_SEED_STEP,
   GUIDE_V2_TEXT_MAX_WORDS,
   GUIDE_V2_VETERAN_LEVEL,
 } from './config.ts';
@@ -169,7 +172,10 @@ export function guideV2ForPlayer(s: GuideV2State, level: number): GuideV2State {
   return { ...GUIDE_V2_LEGACY_DONE, done: [], skipped: [], bonus: [] };
 }
 
-/** The stored text (JSON of a GuideV2State) back to a state; nothing stored or unreadable = map from the old state. Unknown step ids are dropped. */
+/**
+ * The stored text (JSON of a GuideV2State) back to a state; nothing stored or unreadable = map from the old state. Unknown step ids are
+ * dropped: an id the data no longer has (W8: build_tavern) or anything that is not a string never breaks the load, the rest of the run stays.
+ */
 export function parseGuideV2(text: string | null, old: FirstTenState | null): GuideV2State {
   if (text === null) return guideV2FromOld(old);
   try {
@@ -321,13 +327,13 @@ export function openBonus(s: GuideV2State): { stepId: string; bonus: GuideV2Bonu
 }
 
 /**
- * Seeds for a player who skipped the forced phase (owner 30 Nov): when this change ends the forced phase and the seed step (the last forced step) was skipped,
- * the seeds of `starterSeeds` in the data go into the bag (ledger reason 'guide', by the client). null = nothing to give.
+ * Seeds for a player who skipped the seed step (owner 30 Nov): when this change SKIPS the seed step (GUIDE_V2_SEED_STEP; before: not
+ * resolved), the seeds of `starterSeeds` in the data go into the bag (ledger reason 'guide', by the client). null = nothing to give.
+ * W8: the seed step is a free step now and free steps cannot be skipped, so this stays dormant (skipping the walk never gives seeds).
  */
 export function starterSeedsFor(before: GuideV2State, after: GuideV2State): Record<string, number> | null {
-  if (!before.active || before.legacyDone || forcedCurrent(before) === null || forcedCurrent(after) !== null) return null;
-  const lastForced = GUIDE_V2_STEPS.filter((st) => st.force).at(-1);
-  if (!lastForced || !after.skipped.includes(lastForced.id)) return null;
+  if (!before.active || before.legacyDone) return null;
+  if (isResolved(before, GUIDE_V2_SEED_STEP) || !after.skipped.includes(GUIDE_V2_SEED_STEP)) return null;
   return { ...GUIDE_V2_STARTER_SEEDS };
 }
 

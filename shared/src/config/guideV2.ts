@@ -1,7 +1,9 @@
 // GUIDE V2 (C1, PLAN-HUD-TUTORIAL-REDO part C, PLAN-ONE-WORLD 3): the pinned 0-100 tutorial. Numbers for shared/src/guideV2.ts.
 
-/** The first this many steps are forced (one at a time, in order) but skippable; after them the path is free order. */
-export const GUIDE_V2_FORCED_STEPS = 4;
+/** The first this many steps are forced (one at a time, in order) but skippable; after them the path is free order.
+ *  W8 (4 Dec): 1 = only the walk. The old forced block steps (punch, pick up, first seed) are now the free "Your land" chapter:
+ *  forcing a trip to the land would hold the first pour hostage. */
+export const GUIDE_V2_FORCED_STEPS = 1;
 /** The card line of a step has at most this many words (phone card). */
 export const GUIDE_V2_TEXT_MAX_WORDS = 8;
 /** nextSteps() returns at most this many steps (doable ones first). */
@@ -16,5 +18,9 @@ export const GUIDE_V2_PERCENT_MAX = 100;
 /** RUN 3D-5 #18: a player at this level or above whose guide has not moved at all (no step done or skipped: the device had no guide
  *  key, e.g. a save loaded on a new device) has played before: the guide counts as done instead of forcing the tutorial from 0%. */
 export const GUIDE_V2_VETERAN_LEVEL = 2;
+/** W8 "YOUR LAND": the step whose skip gives the starter seeds (guideV2.json starterSeeds; dormant while it cannot be skipped). */
+export const GUIDE_V2_SEED_STEP = 'first_seed';
+/** FCC2 DEED MOMENT: device storage key of "the deed card was shown" (client; not in the save, like the guide state). */
+export const LAND_DEED_KEY = 'pixel-hotel.land-deed';
 /** Device storage key of the guide v2 state (client; not in the save). */
 export const GUIDE_V2_KEY = 'pixel-hotel.guide-v2';
