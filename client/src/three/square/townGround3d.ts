@@ -203,6 +203,56 @@ function plaza(g: G): void {
   g.stroke();
 }
 
+/** Owner 4 Dec (bare ground): life in the paving itself, drawn into the one ground texture (no triangles): grass and moss at the foot
+ * of every house and of the town wall, a few puddles of wet stone, pebbles and straw flecks, worn dark patches. Streets and the plaza
+ * stay clean (they are the walk lanes). */
+function groundLife(g: G, cols: number, rows: number, kinds: readonly (readonly TownGroundAt[])[], snow: boolean): void {
+  const house = new Set<string>();
+  for (const b of TOWN.buildings) for (let r = b.row; r < b.row + b.d; r++) for (let c = b.col; c < b.col + b.w; c++) house.add(`${c},${r}`);
+  const wall = (c: number, r: number): boolean => c < 0 || r < 0 || c >= cols || r >= rows || house.has(`${c},${r}`);
+  const greens: PaletteName[] = snow ? ['white', 'silver', 'white'] : ['forest', 'green', 'lime', 'forest'];
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const k = kinds[r]![c]!;
+      if (k === 'water' || k === 'street' || k === 'plaza' || k === 'bridge' || house.has(`${c},${r}`)) continue;
+      const x0 = c * PX;
+      const y0 = r * PX;
+      // Tufts along an edge that touches a house or the town wall.
+      const edges: [number, number][] = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+      edges.forEach(([dc, dr], e) => {
+        if (!wall(c + dc, r + dr)) return;
+        for (let i = 0; i < 7; i++) {
+          const u = Math.floor(hash2(c * 7 + i, r * 5 + e, 61) * PX);
+          const deep = 1 + Math.floor(hash2(r * 3 + i, c + e, 62) * 3);
+          g.fillStyle = hex(greens[(c + r + i) % greens.length]!);
+          if (dr !== 0) g.fillRect(x0 + u, dr < 0 ? y0 : y0 + PX - deep, 1 + (i % 2), deep);
+          else g.fillRect(dc < 0 ? x0 : x0 + PX - deep, y0 + u, deep, 1 + (i % 2));
+        }
+      });
+      const h = hash2(c, r, 63);
+      if (h < 0.07) {
+        // A puddle: wet dark stone with a pale glint (ice in the snow).
+        const px = x0 + 3 + Math.floor(hash2(r, c, 64) * 5);
+        const py = y0 + 4 + Math.floor(hash2(c, r, 65) * 5);
+        g.fillStyle = hex(snow ? 'silver' : 'dusk');
+        g.fillRect(px, py + 1, 8, 3);
+        g.fillRect(px + 1, py, 6, 5);
+        g.fillStyle = hex(snow ? 'white' : 'steel');
+        g.fillRect(px + 2, py + 1, 3, 1);
+      } else if (h < 0.2) {
+        // A worn patch: a few darker setts.
+        g.fillStyle = 'rgba(38,43,68,0.22)';
+        g.fillRect(x0 + 2 + Math.floor(h * 40), y0 + 3, 7, 6);
+      } else if (h < 0.5) {
+        // Pebbles and flecks of straw.
+        for (let i = 0; i < 3; i++) {
+          g.fillStyle = hex(i === 0 ? 'silver' : k === 'straw' ? 'butter' : i === 1 ? 'tan' : 'slate');
+          g.fillRect(x0 + Math.floor(hash2(c + i, r, 66) * (PX - 2)), y0 + Math.floor(hash2(r + i, c, 67) * (PX - 2)), 2, 1);
+        }
+      }
+    }
+}
+
 /** A scatter of small marks over the land cells (autumn leaves; docs/PLAN-TOWN-CITY.md 8). */
 function scatter(g: G, cols: number, rows: number, colours: readonly PaletteName[]): void {
   for (let i = 0; i < cols * rows * 2; i++) {
@@ -266,6 +316,7 @@ export function townGroundTexture(cols: number, rows: number, dress: GroundDress
       }
     }
   plaza(g);
+  groundLife(g, cols, rows, kinds, dress.snow === true);
   if (dress.leaves && dress.leaves.length > 0) scatter(g, cols, rows, dress.leaves);
   if (dress.snow) {
     g.fillStyle = 'rgba(255,255,255,0.16)';

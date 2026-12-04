@@ -1438,6 +1438,117 @@
           "col": 36,
           "row": 21,
           "d": 2
+        },
+        {
+          "kind": "bench",
+          "col": 6,
+          "row": 3,
+          "w": 2
+        },
+        {
+          "kind": "bench",
+          "col": 31,
+          "row": 6,
+          "w": 2
+        },
+        {
+          "kind": "bench",
+          "col": 40,
+          "row": 16,
+          "w": 2
+        },
+        {
+          "kind": "bench",
+          "col": 12,
+          "row": 26,
+          "w": 2
+        },
+        {
+          "kind": "bench",
+          "col": 10,
+          "row": 13,
+          "w": 2
+        },
+        {
+          "kind": "bench",
+          "col": 1,
+          "row": 24,
+          "w": 2
+        },
+        {
+          "kind": "pots",
+          "col": 4,
+          "row": 4
+        },
+        {
+          "kind": "pots",
+          "col": 42,
+          "row": 4
+        },
+        {
+          "kind": "pots",
+          "col": 30,
+          "row": 26
+        },
+        {
+          "kind": "woodpile",
+          "col": 20,
+          "row": 8
+        },
+        {
+          "kind": "woodpile",
+          "col": 46,
+          "row": 27
+        },
+        {
+          "kind": "woodpile",
+          "col": 1,
+          "row": 14
+        },
+        {
+          "kind": "woodpile",
+          "col": 10,
+          "row": 34
+        },
+        {
+          "kind": "table",
+          "col": 33,
+          "row": 3
+        },
+        {
+          "kind": "table",
+          "col": 39,
+          "row": 3
+        },
+        {
+          "kind": "signpost",
+          "col": 22,
+          "row": 9
+        },
+        {
+          "kind": "signpost",
+          "col": 22,
+          "row": 26
+        },
+        {
+          "kind": "shrub",
+          "col": 4,
+          "row": 9
+        },
+        {
+          "kind": "shrub",
+          "col": 0,
+          "row": 20
+        },
+        {
+          "kind": "shrub",
+          "col": 0,
+          "row": 23
+        },
+        {
+          "kind": "shrub",
+          "col": 14,
+          "row": 35
         }
       ],
       "lines": [

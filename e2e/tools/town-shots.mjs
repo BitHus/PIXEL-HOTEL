@@ -31,12 +31,9 @@ const SHOTS = [
   ['spot-edge-west-pc', [1280, 720], [1, 22], 315, 0.35, null, null],
   ['spot-gate-phone', [412, 915], [24, 32], 45, 1.05, null, null],
   ['spot-dyers-pc', [1280, 720], [42, 21], 45, 1.0, null, null],
-  ['stall-ne', [1280, 720], [30, 10], 45, 1.7, null, null],
-  ['stall-nw', [1280, 720], [15, 9], 45, 1.7, null, null],
-  ['stall-sw', [1280, 720], [14, 26], 45, 1.7, null, null],
-  ['stall-se', [1280, 720], [29, 26], 45, 1.7, null, null],
   ['roofs', [1280, 720], [40, 24], 45, 1.3, null, null],
-  ['fish', [1280, 720], [9.5, 22.5], 45, 1.8, null, null],
+  ['stalls-north', [1280, 720], [23, 9], 45, 1.25, null, null],
+  ['stalls-south', [1280, 720], [22, 27], 45, 1.25, null, null],
   ['spot-winter-phone', [412, 915], [24, 20], 45, 1.05, 'midwinter', null],
 ];
 const only = process.argv[3]?.split(',');

@@ -73,6 +73,47 @@ const BUILD: Record<string, (p: P, x: number, z: number, w: number, d: number, s
       ball(p, 0.085, snow && i % 2 ? 'white' : BLOOMS[(seed + i) % BLOOMS.length]!, x + Math.cos(a) * 0.3, 0.78 + (i % 2) * 0.16, z + Math.sin(a) * 0.3, 0);
     }
   },
+  /** Owner 4 Dec (less bare ground): a plank bench along its footprint (w cells), a back rail on the north side. */
+  bench(p, x, z, w, _d, _seed, snow) {
+    const len = Math.max(1, w) - 0.24;
+    box(p, len, 0.07, 0.4, snow ? 'white' : 'oak', x, 0.4, z, 0);
+    for (const s of [-1, 1]) box(p, 0.09, 0.4, 0.36, 'walnut', x + s * (len / 2 - 0.12), 0, z, 0);
+    box(p, len, 0.46, 0.06, 'oak', x, 0.4, z - 0.2, 0);
+  },
+  /** Two clay flower pots, one tall and one low. */
+  pots(p, x, z, _w, _d, seed, snow) {
+    for (const [dx, dz, s] of [[-0.2, 0.08, 1], [0.2, -0.1, 0.72]] as const) {
+      cyl(p, 0.2 * s, 0.14 * s, 0.34 * s, s === 1 ? 'rust' : 'clay', x + dx, 0, z + dz, 6);
+      ball(p, 0.2 * s, snow ? 'white' : 'green', x + dx, 0.42 * s, z + dz, 0);
+      box(p, 0.1, 0.1, 0.1, BLOOMS[(seed + (s === 1 ? 0 : 3)) % BLOOMS.length]!, x + dx + 0.06, 0.56 * s, z + dz + 0.06, 0);
+    }
+  },
+  /** A stack of split firewood between two stakes. */
+  woodpile(p, x, z, _w, _d, seed, snow) {
+    for (const s of [-1, 1]) box(p, 0.06, 0.7, 0.06, 'walnut', x + s * 0.4, 0, z, 0);
+    for (let k = 0; k < 3; k++) box(p, 0.72, 0.17, 0.42 - k * 0.03, k % 2 ? 'tan' : 'oak', x, k * 0.18, z, 0);
+    box(p, 0.72, 0.04, 0.44, snow ? 'white' : (seed % 2 ? 'sand' : 'tan'), x, 0.54, z, 0);
+  },
+  /** A small round tavern table with two mugs and a stool. */
+  table(p, x, z) {
+    cyl(p, 0.36, 0.36, 0.06, 'oak', x - 0.08, 0.6, z, 8);
+    cyl(p, 0.07, 0.1, 0.6, 'walnut', x - 0.08, 0, z, 5);
+    for (const [dx, dz] of [[-0.2, 0.08], [0.06, -0.12]] as const) box(p, 0.1, 0.14, 0.1, 'gold', x + dx, 0.66, z + dz, 0);
+    cyl(p, 0.14, 0.14, 0.36, 'walnut', x + 0.36, 0, z + 0.28, 5);
+  },
+  /** A signpost at a street corner: two arrow boards. */
+  signpost(p, x, z, _w, _d, seed) {
+    box(p, 0.1, 2.0, 0.1, 'walnut', x, 0, z, 0);
+    const a = box(p, 0.7, 0.18, 0.05, 'sand', x + 0.3, 1.66, z, 0);
+    const b = box(p, 0.6, 0.18, 0.05, 'tan', x - 0.24, 1.38, z, 0);
+    a.rotation.y = seed % 2 ? 0.3 : -0.3;
+    b.rotation.y = Math.PI / 2;
+    b.position.set(x, 1.47, z + 0.28);
+  },
+  /** A low bush at a wall's foot. */
+  shrub(p, x, z, _w, _d, seed, snow) {
+    ball(p, 0.38, snow ? 'white' : seed % 2 ? 'green' : 'forest', x, 0.26, z, 0);
+  },
   /** A stack of hay bales with a pitchfork. */
   hay(p, x, z, w, d, _seed, snow) {
     const cols = Math.max(1, Math.round(w));
