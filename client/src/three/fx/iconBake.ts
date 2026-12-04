@@ -14,7 +14,7 @@ import { iron } from '../models/common.ts';
 import { dropFlames } from '../kit.ts';
 import { shapeOf, type Ramp } from './iconCharms3d.ts';
 import { HUD_BAKE, HUD_CANDIDATES, HUD_SHAPES } from './hudCharms3d.ts';
-import { ICON_TURN, bakeList, beerVariants, furnitureReview, type BakeItem } from './iconBakeList.ts';
+import { ICON_CROP_BOTTOM, ICON_TURN, bakeList, beerVariants, furnitureReview, type BakeItem } from './iconBakeList.ts';
 
 const q = new URLSearchParams(location.search);
 const ONLY = q.get('only');
@@ -171,7 +171,16 @@ function bake(item: BakeItem): Record<number, string> {
   // a second time to the PIXELS of a first render: centred, same FILL, never touching the 2 px margin.
   // HUD ICONS R15: the HUD charms too (their discs are held to 0.5 px centring by hudIconCentre.test.ts: pixels, not vertices).
   if (item.model || HUD_BAKE.includes(item)) {
-    const box = alphaBox();
+    let box = alphaBox();
+    // TP5: CLIP the bottom share of the picture away (trophy plinths: a screen-level cut through the plinth), then fit the rest, so the
+    // topper reads bigger and the icon keeps the family frame (centred, 2 px margin)
+    const cut = item.model ? ICON_CROP_BOTTOM(item.model) : 0;
+    if (box && cut > 0) {
+      const yc = box[1]!.y + cut * (box[0]!.y - box[1]!.y);
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+      renderer.clippingPlanes = [new THREE.Plane(up, -(yc + up.dot(camera.position)))];
+      box = alphaBox();
+    }
     if (box) {
       const g2 = fitSquare(box, 1 / FILL - 1);
       Object.assign(camera, { left: g2.cx - g2.half, right: g2.cx + g2.half, top: g2.cy + g2.half, bottom: g2.cy - g2.half });
@@ -184,6 +193,7 @@ function bake(item: BakeItem): Record<number, string> {
     renderer.render(scene, camera);
     out[size] = finish(renderer.domElement, size);
   }
+  renderer.clippingPlanes = [];
   scene.remove(g);
   if (item.model) {
     dropFlames(g); // world model geometry stays shared with the model cache

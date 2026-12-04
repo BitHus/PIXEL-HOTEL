@@ -83,12 +83,18 @@ export const FURNITURE_ICONS: readonly string[] = [
   'brass_post', 'kings_banner', 'midwinter_banner', 'brass_wall_lantern', 'glass_lamp', 'heartwood_throne', 'stair_runner', 'pet_basket',
   'dice_cup', 'spice_bundle', 'writing_desk', 'hunters_table', 'shell_lamp', 'gumdrop_lamp', 'vine_bench', 'tankard_rack', 'stove',
   'banner_stand', 'lollipop_lamp',
-  // TP3 trophies round 1 (models/trophies.ts): bag / Book picture = the world piece (bake: --set=furniture --only=trophy_)
+  // TP3 + TP5 trophies (models/trophies.ts): bag / Book picture = the world piece (bake: --set=furniture --only=trophy_)
   'trophy_fish', 'trophy_flotsam', 'trophy_crops', 'trophy_ores', 'trophy_brews', 'trophy_cellar', 'trophy_dishes', 'trophy_blocks',
+  'trophy_land_fish', 'trophy_forester', 'trophy_dyes', 'trophy_enemies', 'trophy_spoils', 'trophy_carpenter', 'trophy_market', 'trophy_claw',
+  'trophy_splice_recipes', 'trophy_splice_seeds', 'trophy_hats', 'trophy_wardrobe', 'trophy_landmarks', 'trophy_lanterns',
+  'trophy_barrel_bronze', 'trophy_barrel_silver', 'trophy_barrel_gold',
 ];
 /** ICONS R11 kept 43 pieces on their old picture; ICONS R12 moved all of them to FURNITURE_ICONS (gold_ingot is an ORES charm, not a
  *  furniture bake). A piece whose world model loses its identity at 32 px goes back here, with the reason in a comment. */
 export const FURNITURE_KEEP_OLD: readonly string[] = [];
+/** TP5: share of a model's visible height cut off the BOTTOM of its icon (the fit then frames the rest): a trophy's wide plinth
+ *  took half the picture, so the topper is the read; the plinth's top and name plate still show. */
+export const ICON_CROP_BOTTOM = (id: string): number => (id.startsWith('trophy_') ? 0.3 : 0);
 /** ICONS R12: own bake turn (rotation y, radians) for a model whose identifying face is not its +z front at the stand turn (-0.12):
  *  0.45 = the +z face nearly square to the camera (yaw 45 deg - 0.33: anchor, coins, scarecrow arms); -0.45 = the +x face (swing sign board). */
 export const ICON_TURN: Readonly<Record<string, number>> = {

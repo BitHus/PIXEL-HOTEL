@@ -69,8 +69,11 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'counter', 'counter_ext',
   // WA4 (fx/fishCharms3d.ts bake, --set=fish): the 10 place / weather / night fish
   'dune_goby', 'sandglass_carp', 'bark_chub', 'fernback_trout', 'grotto_blindfish', 'flint_bass', 'icebell_minnow', 'frostfin_char', 'drizzle_darter', 'glowgill',
-  // TP3 trophies round 1 (fx/iconBakeList.ts FURNITURE_ICONS, baked from models/trophies.ts)
+  // TP3 + TP5 trophies (fx/iconBakeList.ts FURNITURE_ICONS, baked from models/trophies.ts)
   'trophy_fish', 'trophy_flotsam', 'trophy_crops', 'trophy_ores', 'trophy_brews', 'trophy_cellar', 'trophy_dishes', 'trophy_blocks',
+  'trophy_land_fish', 'trophy_forester', 'trophy_dyes', 'trophy_enemies', 'trophy_spoils', 'trophy_carpenter', 'trophy_market', 'trophy_claw',
+  'trophy_splice_recipes', 'trophy_splice_seeds', 'trophy_hats', 'trophy_wardrobe', 'trophy_landmarks', 'trophy_lanterns',
+  'trophy_barrel_bronze', 'trophy_barrel_silver', 'trophy_barrel_gold',
 ];
 
 // Vite needs a literal pattern: every icon PNG gets a URL (assets only, nothing is fetched at boot); familyIconUrls keeps only the listed ids.
