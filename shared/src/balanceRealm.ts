@@ -101,7 +101,7 @@ export function worldStartYield(seed: number): WorldYield {
  */
 export function landmarkOneOffs(): { gems: number; gold: number; xp: number; giftValue: number; gifts: string[] } {
   const gifts = LANDMARKS.map((d) => d.gift).filter((g): g is string => g !== null);
-  return { gems: 0, gold: 0, xp: LANDMARKS.length * xpFor({ t: 'landmark' }), giftValue: gifts.reduce((n, g) => n + getFurnitureType(g).baseValue, 0), gifts };
+  return { gems: 0, gold: 0, xp: LANDMARKS.filter((d) => d.xp !== false).length * xpFor({ t: 'landmark' }), giftValue: gifts.reduce((n, g) => n + getFurnitureType(g).baseValue, 0), gifts };
 }
 
 /**

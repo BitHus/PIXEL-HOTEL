@@ -96,6 +96,7 @@ import { createRealmTrees3d } from './realmTrees3d.ts';
 import { RealmLife3d } from './realmLife3d.ts';
 import { RealmCritters3d } from './realmCritters3d.ts';
 import { RealmFishJumps3d } from './realmFishJumps3d.ts';
+import { createRealmLandmarks3d } from './realmLandmarks3d.ts';
 import { RealmPieces3d, setLanternGlow } from './realmPieces3d.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { portalStep, sameTerrain } from './realmPortal.ts';
@@ -318,6 +319,8 @@ export function setupRealm3d(h: Realm3dHooks) {
   });
   // LW5 ARRIVAL: once-only glide to the doorstep, birds off the roof, the signpost, the first-day guide glint (?life=1; realmArrival3d.ts).
   const arrival = createRealmArrival3d({ parent: scene, ui: h.ui, toast, toScreen: (p) => cam.toScreen(p), now: () => apiNow() });
+  // LW8 LANDMARKS: dressing over the stamps, found markers, the tap card (?life=1; realmLandmarks3d.ts follows the land by itself).
+  const landmarks = createRealmLandmarks3d({ api, parent: scene, ui: h.ui, toScreen: (p) => cam.toScreen(p), grid: () => (active ? grid : null) });
   /** LW5: the normal zoom while the arrival shot runs (null = no shot). */
   let arrivalZoom: number | null = null;
   /** LW5: a press on the first-day guide glint walks to the nearest open find and digs it (as a tap on the find). */
@@ -646,6 +649,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     critters.clear();
     jumps.clear();
     arrival.clear();
+    landmarks.clear();
     if (arrivalZoom !== null) cam.zoomBy(arrivalZoom / cam.camera.zoom);
     arrivalZoom = null;
     hud.show(false);
@@ -1129,7 +1133,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     get bucketInHand(): boolean {
       return input.tool === BUCKET_TOOL;
     },
-    press: (at: Screen) => (active && (arrival.skip() || glintPress(at) || lanterns.press(at) || finds.press(at) || trees.press(at, input.pick(at)))) || input.press(at),
+    press: (at: Screen) => (active && (arrival.skip() || glintPress(at) || lanterns.press(at) || finds.press(at) || landmarks.press(at, walker?.feet ?? { x: 0, z: 0 }) || trees.press(at, input.pick(at)))) || input.press(at),
     move: (at: Screen) => input.move(at),
     release: (at: Screen, tap: boolean) => {
       trees.release();
@@ -1183,6 +1187,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       critters.update(apiNow(), feet, view.needs, prefersReducedMotion());
       jumps.update(performance.now(), feet, skyNow ? skyNow.look.night : h.stage.night, view.needs, prefersReducedMotion());
       finds.update(t, view.needs, prefersReducedMotion());
+      landmarks.update(feet, view.needs, prefersReducedMotion());
       arrival.update(t, feet, () => finds.stats().spots, view.needs, prefersReducedMotion());
       water?.update(t);
       pondFish?.update(t);
@@ -1300,6 +1305,9 @@ export function setupRealm3d(h: Realm3dHooks) {
       arrivalSkip: () => arrival.skip(),
       /** LW3 DAILY WILD FINDS: flag, today's open finds, drawn, instances, draw calls, the spots; findTap = the press path on a find. */
       finds: () => finds.stats(),
+      /** LW8 LANDMARKS: flag, landmarks, in view, instances, triangles, draw calls, the open card, each one's state; landmarkTap = the press path. */
+      landmarks: () => landmarks.stats(),
+      landmarkTap: (x: number, y: number) => landmarks.press({ x, y }, walker?.feet ?? { x: 0, z: 0 }),
       findTap: (x: number, y: number) => finds.press({ x, y }),
       toyLog: () => toyLog.slice(),
       /** REALM WATER 3D: water meshes / quads, the bucket, and one water use or cast at a cell (the same path a tap takes). */
