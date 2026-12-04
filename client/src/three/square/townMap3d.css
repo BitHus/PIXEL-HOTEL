@@ -9,6 +9,46 @@
   box-shadow: inset 0 0 28px rgba(90, 50, 30, 0.45);
 }
 #ui .town-map .tw-art { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+/* TM-PHONE: the board is a window; the stage (the town at the current zoom, sized by townMap3d.ts) scrolls inside it. One finger pans,
+   two fingers pinch (the script); the - / + / Me buttons sit in a row under the board, so they never cover a pin. */
+#ui .town-map .panel-body { touch-action: pan-x pan-y; }
+#ui .town-map .tw-scroll {
+  position: absolute; inset: 0; display: flex; overflow: auto; overscroll-behavior: contain; touch-action: pan-x pan-y;
+  scrollbar-width: none; cursor: grab;
+}
+#ui .town-map .tw-scroll::-webkit-scrollbar { display: none; }
+#ui .town-map .tw-scroll.dragging { cursor: grabbing; }
+#ui .town-map .tw-stage { position: relative; flex: none; margin: auto; }
+#ui .town-map .tw-stage.far .tw-sign { display: none; }
+#ui .town-map .tw-tools { flex: none; display: flex; align-items: center; gap: 6px; }
+#ui .town-map .tw-zbtn {
+  flex: none; width: 44px; min-width: 44px; height: 44px; min-height: 44px; padding: 0; display: flex; align-items: center; justify-content: center;
+  font-family: var(--font), sans-serif; font-size: 20px; line-height: 1;
+}
+#ui .town-map .tw-zbtn.tw-zme { width: 52px; font-size: 13px; color: #63c74d; }
+#ui .town-map .tw-zbtn:disabled { opacity: 0.4; }
+#ui .town-map .tw-tools .tw-note { flex: 1 1 auto; min-width: 0; text-align: left; }
+/* Desktop: a wide card (the whole town at zoom 1 is readable). Phone: the panel fills the height above the hotbar and the board takes
+   every px the note, legend and Travel button leave. */
+/* Every screen: the panel takes all the height its place allows (height 100dvh, capped by the shared max-height) and the board takes
+   every px the tool row, legend and Travel button leave. */
+:root body #ui .panel.town-map { height: 100dvh; }
+#ui .town-map .panel-frame { flex: 1 1 auto; }
+#ui .town-map .panel-body { flex: 1 1 auto; }
+#ui .town-map .tw-board { flex: 1 1 auto; aspect-ratio: auto; min-height: 200px; max-height: none; }
+@media (min-width: 681px) {
+  #ui .panel.town-map { width: min(680px, calc(100vw - var(--side-col, 64px) - 2 * var(--edge, 8px))); }
+  /* One row under the board: tools + hint | Legend | Travel map, so the board keeps the height of a short window. */
+  #ui .town-map .panel-body { display: grid; grid-template-columns: 1fr auto auto; grid-template-rows: minmax(200px, 1fr) auto; align-items: start; }
+  #ui .town-map .tw-board { grid-column: 1 / -1; align-self: stretch; height: auto; min-height: 200px; }
+  #ui .town-map .tw-legend { min-width: 150px; }
+  #ui .town-map .tw-travel { padding: 0 16px; }
+}
+@media (max-width: 680px) {
+  :root body #ui .panel.town-map { left: calc(8px + env(safe-area-inset-left)); right: calc(8px + env(safe-area-inset-right)); width: auto; }
+  #ui .town-map .tw-label { font-size: 11px; }
+  #ui .town-map .tw-label.big { font-size: 13px; }
+}
 
 #ui .town-map .tw-pin {
   position: absolute; transform: translate(-50%, -50%); z-index: 2;
@@ -105,7 +145,19 @@
 #ui .town-map .tw-travel { min-height: 44px; font-family: var(--font), sans-serif; }
 
 @media (max-height: 499px) {
-  #ui .town-map .tw-board { max-height: 230px; }
+  #ui .town-map .tw-board { min-height: 120px; }
   #ui .town-map .panel-body { padding: 4px 8px; gap: 4px; }
+  /* A short landscape phone: the map starts right under the top bar (over the guide line, z 12 in guideCard3d.css; it shows again as the map closes) and the tools
+     stand in a column right of the board, so the board keeps the height. */
+  :root body #ui .panel.town-map {
+    z-index: 13; top: calc(var(--hud3d-top-h, 56px) + 4px + env(safe-area-inset-top));
+    max-height: calc(100dvh - var(--hud3d-top-h, 56px) - 4px - env(safe-area-inset-top) - var(--bottom-clear) - var(--toast-lane, 0px));
+  }
+  #ui .town-map .panel-title { font-size: 14px; line-height: 18px; }
+  #ui .town-map .panel-body { grid-template-columns: 1fr 160px; grid-template-rows: auto auto 1fr; }
+  #ui .town-map .tw-board { grid-column: 1; grid-row: 1 / -1; }
+  #ui .town-map .tw-tools { grid-column: 2; flex-wrap: wrap; }
+  #ui .town-map .tw-tools .tw-note { display: none; }
+  #ui .town-map .tw-legend, #ui .town-map .tw-travel { grid-column: 2; min-width: 0; }
   #ui .town-map .tw-legend-list { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
 }

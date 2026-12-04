@@ -8,6 +8,9 @@
 // (trade-sign houses carry a little mark), festival marks from squareFestivals.json (snow tint, snowy roofs, the dressed pine), and the
 // exits read generically from the data (any number, open or closed, the label from the data).
 // L2c: while the carnival is on for this page (hook `carnival`), the exit with `to: 'carnival'` shows open as 'Carnival' (shared townExits).
+// TM-PHONE (owner 4 Dec 'far too small on a phone'): the board is a window onto a STAGE that can be larger than it. On a phone the panel
+// fills the screen height and the stage opens zoomed to fill the board (pan with a finger, pinch, or the + / - buttons; 'Me' centres the
+// dot); the label rule runs on the stage's size, so a bigger stage shows more stall words. Desktop opens at the whole town (zoom 1).
 import {
   exitLegend, exitText, houseTipBox, isCarnivalExit, readingMs, townBoardLayout, townExits, townFestivalMarks, townHere, townMap, townPct, type Point, type ShopSign, type TownBuildingView,
   type TownExitView, type TownFestivalMarks, type TownPin,
@@ -46,8 +49,16 @@ const GROUND_TINT: Record<string, string> = { cobble: 'none', setts: '#5a6988', 
 const INK = '#181425';
 /** A long press on a house shows its name after this (a tap or a hover shows it at once). */
 const HOUSE_PRESS_MS = 350;
-/** The legend starts folded on boards this narrow (phones). */
-const LEGEND_FOLD = '(max-width: 520px)';
+/** Stage zoom, relative to the whole town fitted in the board. */
+const ZOOM_MIN = 1;
+const ZOOM_MAX = 4;
+const ZOOM_STEP = 1.5;
+/** A mouse drag that moved less than this is still a click. */
+const DRAG_PX = 8;
+/** Below this many px per town cell the houses' trade-sign marks hide (they read as clutter when small). */
+const SIGN_CELL_PX = 16;
+/** A board this narrow (a phone) opens zoomed to fill it; a wider one opens on the whole town. */
+const PHONE_BOARD_PX = 520;
 
 /** The little trade marks of the signed houses (townLook.ts ShopSign), drawn round (0, 0) within about 0.6 cells. Original shapes. */
 const SIGN_ART: Record<ShopSign, string> = {
@@ -61,7 +72,7 @@ const SIGN_WORD: Record<ShopSign, string> = { barrel: 'barrel sign', loaf: 'loaf
 
 /** A trade mark on a small dark disc at (x, y) in cells. */
 const signMark = (sign: ShopSign, x: number, y: number): string =>
-  `<g transform="translate(${x} ${y})"><circle r=".95" fill="${INK}" stroke="#ead4aa" stroke-width=".14"/>${SIGN_ART[sign]}</g>`;
+  `<g class="tw-sign" transform="translate(${x} ${y})"><circle r=".95" fill="${INK}" stroke="#ead4aa" stroke-width=".14"/>${SIGN_ART[sign]}</g>`;
 
 /** The dressed pine of a festival, its foot at (x, y) in cells: three tiers, a star, the festival's bulbs. */
 function pineArt(f: TownFestivalMarks, x: number, y: number): string {
@@ -116,7 +127,7 @@ function townArt(v: ReturnType<typeof townMap>, fest: TownFestivalMarks | null):
     parts.push(`<path d="${path(v.canal.pts)}" fill="none" stroke="#0099db" stroke-width="${v.canal.w}" stroke-linejoin="round" opacity=".8"/>`);
     for (const br of v.canal.bridges) parts.push(rect(br.c - 0.3, br.r, br.w + 0.6, br.h, br.kind === 'stone' ? '#c0cbdc' : '#b86f50', 'stroke="#3e2731" stroke-width=".18"'));
   }
-  for (const pr of v.props) if (pr.kind === 'planter') parts.push(`<circle cx="${pr.rect.c + 0.5}" cy="${pr.rect.r + 0.5}" r=".42" fill="#3e8948" stroke="#3e2731" stroke-width=".1"/>`);
+  for (const pr of v.props) if (pr.kind === 'planter') parts.push(`<circle cx="${pr.rect.c + 0.5}" cy="${pr.rect.r + 0.5}" r=".32" fill="#3e8948" opacity=".45"/>`);
   // Festival snow: a pale tint over the ground (under the houses, so roofs and pins keep their colours).
   if (snow) parts.push(rect(0, 0, v.w, v.h, '#ffffff', 'opacity=".3"'));
   if (v.fountain) {
@@ -134,9 +145,9 @@ function townArt(v: ReturnType<typeof townMap>, fest: TownFestivalMarks | null):
     parts.push(`<path d="M${x.c + 0.2},${x.r + x.h / 2} H${x.c + x.w - 0.2}" stroke="#3e2731" stroke-width=".14" opacity=".7"/>`);
     if (snow) parts.push(rect(x.c + 0.25, x.r + 0.25, x.w - 0.5, x.h - 0.5, '#ffffff', 'opacity=".8"'));
   }
-  // Stalls: small striped awnings.
+  // Stalls: a faint awning patch only (TM-PHONE declutter: the pin on top is the stall's one clear mark).
   for (const s of v.stalls) {
-    parts.push(rect(s.rect.c + 0.15, s.rect.r + 0.15, s.rect.w - 0.3, s.rect.h - 0.3, '#feae34', 'stroke="#3e2731" stroke-width=".2" opacity=".9"'));
+    parts.push(rect(s.rect.c + 0.15, s.rect.r + 0.15, s.rect.w - 0.3, s.rect.h - 0.3, '#feae34', 'opacity=".3"'));
     if (snow) parts.push(rect(s.rect.c + 0.25, s.rect.r + 0.25, s.rect.w - 0.5, 0.4, '#ffffff', 'opacity=".9"'));
   }
   // Walls: the castle wall on top, the battlement wall at the bottom, the low side walls; every exit of the data cuts its own gap.
@@ -166,6 +177,20 @@ const ARROW: Record<TownExitView['dir'], string> = { up: '↑', down: '↓', lef
 export function createTownMap3d(h: TownMapHooks): TownMap3d {
   const shell = panelShell(h.ui, 'town-map', 'Town map');
   const board = el('div', 'tw-board');
+  const scroller = el('div', 'tw-scroll');
+  const stage = el('div', 'tw-stage');
+  scroller.append(stage);
+  const zoomBtn = (cls: string, text: string, label: string): HTMLButtonElement => {
+    const b = el('button', `btn tw-zbtn ${cls}`, text);
+    b.type = 'button';
+    b.title = label;
+    b.setAttribute('aria-label', label);
+    return b;
+  };
+  const zIn = zoomBtn('tw-zin', '+', 'Zoom in');
+  const zOut = zoomBtn('tw-zout', '-', 'Zoom out');
+  const zMe = zoomBtn('tw-zme', 'Me', 'Show where you are');
+  board.append(scroller);
   const here = el('span', 'tw-here');
   here.setAttribute('aria-label', 'You are here');
   const tip = el('span', 'tw-tip');
@@ -182,9 +207,18 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   const legendList = el('ul', 'tw-legend-list');
   legend.append(legendHead, legendList);
   let legendSet = false;
-  shell.body.append(board, note, legend, travel);
+  // The tool row under the board (never over the map): zoom out, zoom in, find me, then the hint.
+  const tools = el('div', 'tw-tools');
+  tools.append(zOut, zIn, zMe, note);
+  shell.body.append(board, tools, legend, travel);
 
   let pinEls: HTMLButtonElement[] = [];
+  /** The town's width / height in cells (the stage keeps it). */
+  let aspect = 4 / 3;
+  let cols = 48;
+  /** 0 = not set yet: the next sizing picks the opening zoom. */
+  let zoom = 0;
+  let centreMe = false;
   let exitEls: HTMLButtonElement[] = [];
   let exits: TownExitView[] = [];
 
@@ -209,8 +243,8 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
 
   /** Places the dots, the arrows and the words that fit at the board's size now (shared townBoardLayout). */
   function layout(): void {
-    const w = board.clientWidth;
-    const hgt = board.clientHeight;
+    const w = stage.clientWidth;
+    const hgt = stage.clientHeight;
     if (w <= 0 || hgt <= 0 || pinEls.length === 0) return;
     const me = townHere(h.me());
     const lay = townBoardLayout({ w, h: hgt }, measure, { x: (me.x / 100) * w, y: (me.y / 100) * hgt }, exits);
@@ -236,7 +270,131 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
       }),
     );
   }
-  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => layout()).observe(board);
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(() => sizeStage()).observe(scroller);
+    new ResizeObserver(() => layout()).observe(stage);
+  }
+
+  // ---- Zoom and pan: the stage = the whole town fitted in the board (zoom 1) times the zoom; the board scrolls over it. ----
+  /** The whole town fitted in the board, in px, and the board's own size (all 0 while the panel is not laid out). */
+  function fitSize(): { w: number; h: number; vw: number; vh: number } {
+    const vw = scroller.clientWidth;
+    const vh = scroller.clientHeight;
+    const w = Math.min(vw, vh * aspect);
+    return { w, h: w / aspect, vw, vh };
+  }
+  /** Sets the stage size for zoom `z`, keeping the town point under `anchor` (board px; default the middle) where it was. */
+  function setZoom(z: number, anchor?: { x: number; y: number }): void {
+    const f = fitSize();
+    if (f.w <= 0 || f.h <= 0) return;
+    const next = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
+    const a = anchor ?? { x: f.vw / 2, y: f.vh / 2 };
+    const oldW = stage.offsetWidth || f.w;
+    const oldH = stage.offsetHeight || f.h;
+    const fx = (scroller.scrollLeft + a.x - stage.offsetLeft) / oldW;
+    const fy = (scroller.scrollTop + a.y - stage.offsetTop) / oldH;
+    zoom = next;
+    const w = Math.round(f.w * next);
+    const hh = Math.round(f.h * next);
+    stage.style.width = `${w}px`;
+    stage.style.height = `${hh}px`;
+    // Declutter: the houses' trade-sign marks only show once a cell is big enough to read them.
+    stage.classList.toggle('far', w / cols < SIGN_CELL_PX);
+    scroller.scrollLeft = fx * w + stage.offsetLeft - a.x;
+    scroller.scrollTop = fy * hh + stage.offsetTop - a.y;
+    zIn.disabled = next >= ZOOM_MAX - 0.01;
+    zOut.disabled = next <= ZOOM_MIN + 0.01;
+    layout();
+  }
+  /** Scrolls so the avatar's dot is in the middle of the board. */
+  function showMe(): void {
+    const me = townHere(h.me());
+    scroller.scrollLeft = (me.x / 100) * stage.offsetWidth + stage.offsetLeft - scroller.clientWidth / 2;
+    scroller.scrollTop = (me.y / 100) * stage.offsetHeight + stage.offsetTop - scroller.clientHeight / 2;
+  }
+  /** The board got a (new) size. The opening zoom fills the board (on a tall phone board the town is wider than it), later the same zoom. */
+  function sizeStage(): void {
+    const f = fitSize();
+    if (f.w <= 0 || f.h <= 0) return;
+    const first = zoom === 0;
+    setZoom(first ? (f.vw <= PHONE_BOARD_PX ? Math.max(f.vw / f.w, f.vh / f.h) : 1) : zoom);
+    if (first || centreMe) {
+      centreMe = false;
+      showMe();
+    }
+  }
+  zIn.addEventListener('click', () => setZoom(zoom * ZOOM_STEP));
+  zOut.addEventListener('click', () => setZoom(zoom / ZOOM_STEP));
+  zMe.addEventListener('click', () => showMe());
+  // Pinch (two fingers): zoom round the fingers' middle. One finger pans natively (the board scrolls).
+  let pinch: { d: number; z: number } | null = null;
+  const touchDist = (t: TouchList): number => Math.hypot((t[0]?.clientX ?? 0) - (t[1]?.clientX ?? 0), (t[0]?.clientY ?? 0) - (t[1]?.clientY ?? 0));
+  scroller.addEventListener(
+    'touchstart',
+    (e) => {
+      if (e.touches.length === 2) pinch = { d: touchDist(e.touches) || 1, z: zoom };
+    },
+    { passive: true },
+  );
+  scroller.addEventListener(
+    'touchmove',
+    (e) => {
+      const a = e.touches[0];
+      const b = e.touches[1];
+      if (!pinch || e.touches.length !== 2 || !a || !b) return;
+      if (e.cancelable) e.preventDefault();
+      const r = scroller.getBoundingClientRect();
+      setZoom(pinch.z * (touchDist(e.touches) / pinch.d), { x: (a.clientX + b.clientX) / 2 - r.left, y: (a.clientY + b.clientY) / 2 - r.top });
+    },
+    { passive: false },
+  );
+  const endPinch = (e: TouchEvent): void => {
+    if (e.touches.length < 2) pinch = null;
+  };
+  scroller.addEventListener('touchend', endPinch, { passive: true });
+  scroller.addEventListener('touchcancel', endPinch, { passive: true });
+  // Desktop: drag with the mouse to pan, Ctrl + wheel to zoom (a plain wheel scrolls). A drag never clicks a pin.
+  let drag: { x: number; y: number; sl: number; st: number; moved: boolean } | null = null;
+  let swallowUntil = 0;
+  scroller.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    drag = { x: e.clientX, y: e.clientY, sl: scroller.scrollLeft, st: scroller.scrollTop, moved: false };
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = e.clientX - drag.x;
+    const dy = e.clientY - drag.y;
+    if (!drag.moved && Math.hypot(dx, dy) < DRAG_PX) return;
+    drag.moved = true;
+    scroller.classList.add('dragging');
+    scroller.scrollLeft = drag.sl - dx;
+    scroller.scrollTop = drag.st - dy;
+  });
+  window.addEventListener('pointerup', () => {
+    if (!drag) return;
+    const moved = drag.moved;
+    drag = null;
+    scroller.classList.remove('dragging');
+    // The click that follows a drag lands on whatever is under the mouse: swallow it.
+    if (moved) swallowUntil = performance.now() + 250;
+  });
+  scroller.addEventListener(
+    'click',
+    (e) => {
+      if (performance.now() < swallowUntil) e.stopPropagation();
+    },
+    { capture: true },
+  );
+  scroller.addEventListener(
+    'wheel',
+    (e) => {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      const r = scroller.getBoundingClientRect();
+      setZoom(zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15), { x: e.clientX - r.left, y: e.clientY - r.top });
+    },
+    { passive: false },
+  );
 
   // ---- House names: hover, keyboard focus, a long press or a tap shows the name near the house; it leaves at reading pace. ----
   let tipTimer = 0;
@@ -258,8 +416,8 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     tip.style.left = '0px';
     tip.style.top = '0px';
     const r = tip.getBoundingClientRect();
-    const w = board.clientWidth;
-    const hgt = board.clientHeight;
+    const w = stage.clientWidth;
+    const hgt = stage.clientHeight;
     const at = townPct(b.rect.c + b.rect.w / 2, b.rect.r + b.rect.h / 2);
     const box = houseTipBox({ w, h: hgt }, (at.x / 100) * w, (at.y / 100) * hgt, Math.ceil(r.width) || b.name.length * 8 + 12, Math.ceil(r.height) || 22);
     if (box) {
@@ -364,16 +522,20 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     if (fest?.tree) rows.push(legendRow(sampleSvg(pineArt(fest, 0, 0), '-1.5 -3.2 3 3.4'), `${fest.name}: the dressed pine`));
     else if (fest) rows.push(legendRow(sampleSvg('<circle r=".5" fill="#ffffff" stroke="#8b9bb4" stroke-width=".15"/>'), fest.name));
     legendList.replaceChildren(...rows);
-    // Folded on phones, open on wide screens; after that the player's own choice stays.
+    // TM-PHONE declutter: folded at first on every screen (the board gets the room); after that the player's own choice stays.
     if (!legendSet) {
       legendSet = true;
-      legend.open = !(typeof matchMedia === 'function' && matchMedia(LEGEND_FOLD).matches);
+      legend.open = false;
     }
   }
 
   function draw(): void {
     const fair = h.carnival?.() === true;
     const v = townMap(fair);
+    aspect = v.w > 0 && v.h > 0 ? v.w / v.h : 4 / 3;
+    cols = v.w > 0 ? v.w : cols;
+    zoom = 0;
+    centreMe = true;
     const fest = townFestivalMarks(squareFestival());
     exits = townExits(v.exits, fair);
     const me = townHere(h.me());
@@ -385,13 +547,13 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     board.classList.toggle('festival', fest !== null);
     board.classList.toggle('snow', fest?.snow === true);
     // Order = who wins a shared spot: houses under everything, then the arrows, the pins, the words, the avatar's dot, the tooltip.
-    board.replaceChildren(townArt(v, fest), ...v.buildings.filter((b) => !b.tavern).map(houseButton), ...exitEls, ...pinEls, labels, here, tip, ruler);
+    stage.replaceChildren(townArt(v, fest), ...v.buildings.filter((b) => !b.tavern).map(houseButton), ...exitEls, ...pinEls, labels, here, tip, ruler);
     note.textContent = fest ? `${fest.name} is on. Tap a stall or a door to walk there.` : 'Tap a stall or a door to walk there.';
     drawLegend(v, fest);
     travel.classList.toggle('g2-hl', guidePin() !== null && guidePin() !== 'tavern');
-    layout();
-    // The panel may only get its size after this call: place again on the next frame.
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => layout());
+    sizeStage();
+    // The panel may only get its size after this call: size and place again on the next frame.
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => sizeStage());
   }
 
   h.panels.add('townMap', shell.el, draw);
