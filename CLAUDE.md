@@ -164,6 +164,7 @@ Original names, art and assets only. Never copy Habbo, Travellers Rest or any ot
 - Chat: public in the room only, word filter, report button, per-player mute, rate limits; no private messages, no friend requests in v1, rooms can be private. No real-money purchases; the ONE random paid thing is a PACK under the FAIRNESS RULES (gems earned in play only, contents and odds shown before buying, duplicates are spares, no timers or limited offers). The first release is a small private test. (full: docs/BRIEF.md MOVED-SAFETY)
 
 14. WORKING RULES FOR YOU (the AI)
+- TUTORIAL (owner 4 Dec): a batch that changes the first minutes (buttons, first guest, camera, map, tavern or farm start) updates its guide step in the same batch (shared/data/guide.json); never leave the guide pointing at something that moved (ROADMAP F9).
 - NEWS: at the start read the top of docs/NEWS.md; at the end of every batch add a 1 to 3 line entry on top (format in the file).
 - Do one step at a time. Do not build things from later steps. Keep files small and named by
   purpose. Constants go in shared/config.ts, not in code.
