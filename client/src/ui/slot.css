@@ -30,8 +30,10 @@
 #ui .slot:active {
   transform: scale(0.94);
 }
+/* S-22: a dim slot (a block at the lake) kept 40% opacity and two different blocks turned the same dark brown; now it is a muted grey-out that keeps the colours apart. */
 #ui .slot.dim .slot-icon {
-  opacity: 0.4;
+  opacity: 0.7;
+  filter: saturate(0.35) brightness(0.95);
 }
 #ui .slot-icon {
   position: absolute;

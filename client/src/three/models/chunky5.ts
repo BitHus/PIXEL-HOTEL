@@ -2,8 +2,9 @@
 // the candy settles and tables, all the rugs and runners, the claw cabinet) + SH13 the feast table and its bench.
 // Rules CH1-CH8: fat parts, rounded, 3 tones, no black; ids, footprints, seats and fire() spots unchanged.
 import * as THREE from 'three';
-import type { PaletteName } from '@pixel-hotel/shared';
-import { matLook } from '../kit.ts';
+import { getFurnitureType, type PaletteName } from '@pixel-hotel/shared';
+import { matLook, U } from '../kit.ts';
+import { furnitureModel } from '../models.ts'; // lazy use only (inside claw()); the import cycle is fine at load time
 import { brass, cy, fire, glass, glow, iron, rod, type Build } from './common.ts';
 import { fatCandle, rb, sph, tankard } from './chunky.ts';
 import { cyX, disc, dot, ex } from './chunky2.ts';
@@ -178,6 +179,35 @@ function stairRunner(g: THREE.Group, w: number, d: number): void {
 }
 
 // ---- the claw cabinet ----
+/** S-15: the marquee says CLAW (a small canvas, lit like the glowing bar it replaces). */
+let clawSign: THREE.Material | null = null;
+function clawSignMat(): THREE.Material {
+  if (clawSign) return clawSign;
+  if (typeof document === 'undefined') return matLook('butter', {}); // node tests have no canvas
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 32;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#fee761';
+  g.fillRect(0, 0, 128, 32);
+  g.fillStyle = '#181425';
+  g.font = 'bold 30px monospace';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText('CLAW', 64, 17);
+  const t = new THREE.CanvasTexture(c);
+  t.magFilter = THREE.NearestFilter;
+  t.colorSpace = THREE.SRGBColorSpace;
+  clawSign = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.3, roughness: 0.6 });
+  return clawSign;
+}
+/** S-15: the real prize models (shrunk) lie in the case, the same pieces the close-up panel shows. */
+const CLAW_SHOWN: readonly { id: string; x: number; z: number; rot: number }[] = [
+  { id: 'claw_plush_mouse', x: -0.42, z: 0.08, rot: 0.5 },
+  { id: 'claw_plush_frog', x: -0.02, z: -0.1, rot: -0.4 },
+  { id: 'claw_mini_mug', x: 0.36, z: 0.12, rot: 0.2 },
+  { id: 'claw_plush_cat', x: 0.62, z: -0.08, rot: -0.6 },
+];
 function claw(m: THREE.Group, w: number, d: number): void {
   const W = w * 0.94, D = d * 0.9;
   rb(m, W, 1.05, D, 'crimson', 0, 0, 0, 0.08);
@@ -191,18 +221,26 @@ function claw(m: THREE.Group, w: number, d: number): void {
   rb(m, W * 0.96, 1.1, D * 0.92, glass('sky', 0.22), 0, 1.13, 0, 0.03);
   for (const x of [-1, 1]) for (const z of [-1, 1]) rb(m, 0.12, 1.12, 0.12, 'oak', (x * W * 0.96) / 2, 1.13, (z * D * 0.92) / 2, 0.04);
   rb(m, W * 0.9, 0.07, D * 0.85, 'crimson', 0, 1.13, 0, 0.03);
-  dot(m, 0.2, 'rose', -0.42, 1.38, 0.05);
-  dot(m, 0.18, 'lime', 0.02, 1.35, -0.1);
-  rb(m, 0.26, 0.26, 0.26, 'sky', 0.38, 1.2, 0.08, 0.06);
-  dot(m, 0.15, 'orange', 0.6, 1.32, -0.1);
-  cy(m, 0.1, 0.1, 0.22, 'gold', -0.1, 1.2, 0.18, 10);
+  for (const pz of CLAW_SHOWN) {
+    let t;
+    try { t = getFurnitureType(pz.id); } catch { t = undefined; }
+    if (!t) continue;
+    const prize = furnitureModel(pz.id, t.w, t.d);
+    prize.scale.setScalar(0.33 / Math.max(0.33, t.w / U, t.d / U, t.height / U));
+    prize.position.set(pz.x * (W / 1.9), 1.205, pz.z);
+    prize.rotation.y = pz.rot;
+    m.add(prize);
+  }
   rb(m, W * 0.9, 0.1, 0.1, brass(), 0, 2.1, 0, 0.04);
   rod(m, [0.1, 2.1, 0], [0.1, 1.74, 0], 0.035, iron('silver'), 6);
   cy(m, 0.1, 0.12, 0.12, brass(), 0.1, 1.64, 0, 12);
   for (const a of [0, 2.1, 4.2]) rod(m, [0.1 + Math.cos(a) * 0.08, 1.64, Math.sin(a) * 0.08], [0.1 + Math.cos(a) * 0.17, 1.46, Math.sin(a) * 0.17], 0.03, iron('silver'), 5);
   rb(m, W, 0.16, D, 'oak', 0, 2.22, 0, 0.06);
   rb(m, W * 0.72, 0.3, 0.1, 'walnut', 0, 2.38, D * 0.25, 0.05);
-  rb(m, W * 0.62, 0.18, 0.05, glow('butter', 1.4), 0, 2.44, D * 0.25 + 0.06, 0.03);
+  rb(m, W * 0.62, 0.18, 0.05, glow('butter', 0.6), 0, 2.44, D * 0.25 + 0.06, 0.03);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.58, 0.15), clawSignMat());
+  face.position.set(0, 2.44 + 0.09, D * 0.25 + 0.092);
+  m.add(face);
 }
 
 // ---- SH13 feast table + bench ----

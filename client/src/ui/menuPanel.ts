@@ -59,7 +59,7 @@ export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPane
   let taps: readonly Tap[] = [];
   const mark = tabBar(
     shell.tabs,
-    [['serve', 'food', 'Serve'], ['menu', 'coin', 'Menu']] as const,
+    [['serve', 'food', 'Serve'], ['menu', 'journal', 'Menu']] as const,
     (t) => {
       tab = t;
       draw();

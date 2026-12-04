@@ -257,3 +257,25 @@
 @media (min-width: 681px) {
   #ui .panel-frame > .panel-purse { display: none; }
 }
+
+/* S-10 (4 Dec eve): Book cards. Renders scale smooth, pixel art stays crisp; a rare name on a cream card is the rank colour on a dark plate (no glow or gradient text). */
+#ui .book-panel .book-icon img.smooth { image-rendering: auto; }
+#ui .book-panel .book-card .rank-name.rk-name:is(.rk-rare, .rk-ultra_rare, .rk-legendary) {
+  -webkit-text-fill-color: currentColor;
+  background: #262b44;
+  background-image: none;
+  filter: none;
+  animation: none;
+  padding: 1px 8px;
+  border-radius: 6px;
+  font-weight: normal;
+}
+#ui .book-panel .book-card .rank-name.rk-name:is(.rk-rare) { color: var(--rank-rare, #b4becb); }
+#ui .book-panel .book-card .rank-name.rk-name:is(.rk-ultra_rare) { color: var(--rank-ultra_rare, #feae34); }
+#ui .book-panel .book-card .rank-name.rk-name:is(.rk-legendary) { color: var(--rank-legendary, #f6757a); }
+#ui .book-panel .book-card .rank-name.rk-name.rk-ultra_rare::after { content: none; }
+#ui .book-panel .book-seal { width: 16px; height: 16px; display: grid; place-items: center; font-size: 10px; line-height: 1; color: #3e2731; }
+#ui .book-panel .book-seal::after { content: '\2605'; }
+
+/* S-23 (4 Dec eve): the tab row stood detached above the frame's top bar; it now overlaps the bar so the tabs sit ON the frame. */
+:root #ui .panel > .panel-tabs { position: relative; z-index: 2; margin-bottom: -9px; pointer-events: auto; }

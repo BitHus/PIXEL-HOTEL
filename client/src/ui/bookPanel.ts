@@ -163,6 +163,8 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     img.src = url;
     img.alt = '';
     img.draggable = false;
+    // S-10: one icon source look: a picture bigger than the 32 px pixel icons is a baked render and is scaled smooth; 32 px art stays crisp (2x).
+    img.addEventListener('load', () => img.classList.toggle('smooth', img.naturalWidth > 40));
     box.appendChild(img);
     return box;
   };
@@ -543,6 +545,8 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     for (const t of [...bestOfLines(p, tab), ...(stamps ? [stamps] : [])]) head.appendChild(el('div', 'panel-info book-best', t));
     if (tab === 'splice' && prog.found === 0) head.appendChild(el('div', 'panel-info book-splice-hint', SPLICE_BOOK_HINT));
     grid.replaceChildren(...bookFoundFirst(bookEntries(tab), p.seen, p.splicesFound).map((e) => (e.kind === 'recipe' ? recipeCard(e, p) : card(e, p))));
+    // S-10: the round medal on a card was unexplained; a legend line says what it is (only when a card has one).
+    if (grid.querySelector('.book-seal')) head.appendChild(el('div', 'panel-info book-legend', 'Medal on a card: you found a lot of it (bronze, silver, gold).'));
     mark(tab);
     keepSheet();
   };

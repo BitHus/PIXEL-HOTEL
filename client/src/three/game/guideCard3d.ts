@@ -222,7 +222,9 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     const d = guideDots(state, cur?.id ?? null);
     dotsRow.replaceChildren(...d.dots.map((k) => el('i', `g2-d g2-d-${k}`)));
     dotsRow.setAttribute('aria-label', `Step ${d.step} of ${d.of}`);
-    short.textContent = guideShort(square ? null : (cur?.id ?? null), line);
+    // S-9: a tavern step (Cook a dish) says where to go while you are away from the tavern rooms (land, lake, crypt, mine), not the station name.
+    const tavernStep = cur?.target?.kind === 'building' && (cur.target as { building?: string }).building === 'tavern';
+    short.textContent = !square && tavernStep && awayFromTavern() ? 'To the tavern' : guideShort(square ? null : (cur?.id ?? null), line);
     // HI4 BADGE RULE: the guide's mark is the GOLD glow round the button (a red dot means 'something to collect').
     dot.hidden = !guideV2HasDoable(state);
     card.classList.toggle('g2-ready', !dot.hidden);
@@ -241,9 +243,11 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     list.replaceChildren();
     if (open && phase === 'free') {
       for (const n of guideV2Next(state)) {
-        const b = el('button', `g2-step${n.canDoNow ? ' now' : ''}${n.step.id === cur?.id ? ' sel' : ''}`);
+        const isCur = n.step.id === cur?.id;
+        // S-9: only the step on the card is 'now' (gold); another doable step is 'ready', the rest 'later'.
+        const b = el('button', `g2-step${isCur && n.canDoNow ? ' now' : ''}${n.canDoNow && !isCur ? ' ready' : ''}${isCur ? ' sel' : ''}`);
         b.type = 'button';
-        b.append(el('span', 'g2-step-t', walkLine(n.step.id, moveModeOf(), n.step.text)), el('span', 'g2-step-s', n.canDoNow ? 'now' : 'later'));
+        b.append(el('span', 'g2-step-t', walkLine(n.step.id, moveModeOf(), n.step.text)), el('span', 'g2-step-s', isCur && n.canDoNow ? 'now' : n.canDoNow ? 'ready' : 'later'));
         b.addEventListener('click', () => {
           h.pick(n.canDoNow ? n.step.id : null);
           if (n.canDoNow) {

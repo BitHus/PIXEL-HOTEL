@@ -55,7 +55,7 @@ describe('stockMark', () => {
     expect(stock('low', MARK_LOW_COUNT + 1, true)).toMatchObject({ warn: true, count: MARK_LOW_COUNT + 1 });
   });
   it('empty = a HOLLOW amber dot with 0 (shape, not colour only)', () => {
-    expect(stock('empty', 0, false)).toMatchObject({ warn: true, hollow: true, count: 0 });
+    expect(stock('empty', 0, false)).toMatchObject({ warn: true, hollow: true, count: null });
   });
   it('every stock mark is the info tier', () => {
     for (const m of [stock('ok', 7, true), stock('low', 2, false), stock('empty', 0, false)]) expect(m!.tier).toBe('info');

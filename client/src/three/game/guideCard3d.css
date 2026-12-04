@@ -91,7 +91,7 @@
 }
 #ui .g2-step.now { box-shadow: inset 0 0 0 1px #feae34; }
 #ui .g2-step.sel { background: rgba(254, 174, 52, 0.25); }
-#ui .g2-step:not(.now) { opacity: 0.6; }
+#ui .g2-step:not(.now):not(.ready):not(.sel) { opacity: 0.6; }
 #ui .g2-step-s { flex: none; font-size: 11px; opacity: 0.8; }
 /* The mark on a HUD button target (hotbar, gem pill, menu). */
 #ui .g2-hl, .g2-hl, #ui .g2-glow, .g2-glow { outline: 0; animation: g2-btn-glow 1.1s ease-in-out infinite; }
@@ -164,3 +164,21 @@ body.in-crypt3d #ui .g2.ui-panel, body.in-mine3d #ui .g2.ui-panel { display: non
 @media (prefers-reduced-motion: reduce) { #ui .g2-dot { animation: none; box-shadow: 0 0 0 2px var(--ui-accent, #feae34), 0 0 12px 3px rgba(254, 174, 52, 0.7); } }
 /* TESTER 4 DEC DAY #5: Hint / Try next / Skip are 44 px tall (were 40); no mark of any kind sits on their words. */
 #ui .g2.ui-panel .g2-row .btn::before { content: none; }
+/* S-8 (4 Dec eve): the corner discs are drawn by a round background on a rectangular button, so a box-shadow glow was a see-through square.
+   On a disc the glow is a drop-shadow (follows the round shape) plus a ring made by a pseudo element. */
+#ui .hud3d-col .icon-btn.g2-glow, #ui .side-buttons .icon-btn.g2-glow { animation: g2-disc-glow 1.1s ease-in-out infinite; box-shadow: none; transform: none; position: relative; }
+#ui .hud3d-col .icon-btn.g2-glow::before, #ui .side-buttons .icon-btn.g2-glow::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: var(--disc, 44px);
+  height: var(--disc, 44px);
+  margin-left: calc(var(--disc, 44px) / -2);
+  box-sizing: border-box;
+  border: 3px solid #fee761;
+  border-radius: 50%;
+  pointer-events: none;
+}
+@keyframes g2-disc-glow { 0%, 100% { filter: drop-shadow(0 0 4px rgba(254, 174, 52, 0.7)); } 50% { filter: drop-shadow(0 0 10px rgba(255, 224, 140, 1)); } }
+@media (prefers-reduced-motion: reduce) { #ui .hud3d-col .icon-btn.g2-glow, #ui .side-buttons .icon-btn.g2-glow { animation: none; filter: drop-shadow(0 0 8px rgba(255, 224, 140, 0.9)); } }

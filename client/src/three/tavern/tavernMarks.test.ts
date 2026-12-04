@@ -42,11 +42,11 @@ describe('tavernMarks', () => {
     expect(tavernMarks(input(base))).toEqual([]);
     expect(tavernMarks(input({ ...base, near: (uid) => uid === 5 }))[0]).toMatchObject({ look: 'dot', warn: false, count: 7 });
   });
-  it('an empty tap = the hollow dot with 0, an empty hatch too', () => {
+  it('an empty tap = the hollow dot (no number), an empty hatch too', () => {
     const out = tavernMarks(input({ tags: [tag(5, 'tap', 'empty', 0), tag(8, 'hatch', 'empty', 0)], tapStands: [5] }));
     expect(out.map((m) => [m.hollow, m.count, m.label])).toEqual([
-      [true, 0, 'Tap is empty'],
-      [true, 0, 'Hatch is empty'],
+      [true, null, 'Tap is empty'],
+      [true, null, 'Hatch is empty'],
     ]);
   });
   it('guests: a wish = an order disc, served when the tray holds it', () => {

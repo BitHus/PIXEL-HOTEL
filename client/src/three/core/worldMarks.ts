@@ -88,7 +88,7 @@ export const MARK_FAR_OPACITY = 0.5;
 /** A mark that would sit under the HUD moves at most this far (CSS px) to clear it; farther = hidden. */
 export const MARK_NUDGE_MAX = 22;
 /** Keep this much air between a mark and a HUD rectangle. */
-export const MARK_HUD_PAD = 4;
+export const MARK_HUD_PAD = 10;
 
 export const markThing = (kind: 'item' | 'guest', id: number): string => `${kind}:${id}`;
 
@@ -116,7 +116,7 @@ export interface StockLook {
  */
 export function stockMark(s: StockLook): WorldMark | null {
   const thing = markThing('item', s.uid);
-  if (s.level === 'empty') return { thing, tier: 'info', look: 'dot', hollow: true, warn: true, count: 0, tappable: true, label: `${s.name} is empty` };
+  if (s.level === 'empty') return { thing, tier: 'info', look: 'dot', hollow: true, warn: true, count: null, tappable: true, label: `${s.name} is empty` };
   const showCount = s.near || s.count <= MARK_LOW_COUNT;
   if (s.level === 'low') return { thing, tier: 'info', look: 'dot', hollow: false, warn: true, count: showCount ? s.count : null, tappable: true, label: `${s.name} is low: ${s.count} left` };
   if (!s.near || s.count <= 0) return null;

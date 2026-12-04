@@ -60,3 +60,17 @@
 
 /* SHOP ART (2 Dec): the pack pop shows the pack's cover (64 x 80): keep its shape, never squeeze it into the square. */
 .pack-pop-img { object-fit: contain; image-rendering: auto; }
+
+/* S-18 (4 Dec eve): the contents chips were bright pale square boxes (one more button family). Now soft dark pills with a thin line;
+   the rank shows as a coloured dot-edge on the left, not as a frame. */
+#ui .pack-chip {
+  gap: 6px;
+  padding: 3px 10px 3px 6px;
+  border: 1px solid rgba(139, 155, 180, 0.28);
+  border-radius: var(--r-full, 999px);
+  background: rgba(24, 20, 37, 0.55);
+  box-shadow: inset 3px 0 0 var(--rank-common);
+}
+#ui .pack-chip.rank-rare { border-color: rgba(139, 155, 180, 0.28); box-shadow: inset 3px 0 0 var(--rank-rare); }
+#ui .pack-chip.rank-ultra_rare { border-color: rgba(139, 155, 180, 0.28); box-shadow: inset 3px 0 0 var(--rank-ultra_rare); }
+#ui .pack-chip.rank-legendary { border-color: rgba(139, 155, 180, 0.28); box-shadow: inset 3px 0 0 var(--rank-legendary); }

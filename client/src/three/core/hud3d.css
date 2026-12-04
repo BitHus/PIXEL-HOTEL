@@ -1211,3 +1211,11 @@ body.in-realm3d #ui .quest-card.quest-card {
 #ui .pixel-icon.px-render image {
   image-rendering: auto;
 }
+
+/* S-12 (4 Dec eve): bar Menu panel rows. The marks line sits inside the cheer row with air below it (it was glued onto the next card),
+   the signature hint wraps inside its box (it spilled right), the variety line is a calm note with the same air. */
+#ui .house-cheer-row { margin-bottom: 12px; }
+#ui .house-cheer-row .catalog-sub { font-size: var(--fs-xs, 12px); line-height: 1.3; opacity: 0.85; }
+#ui .signature-row { box-sizing: border-box; max-width: 100%; margin-bottom: 10px; }
+#ui .signature-row > .catalog-sub { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+#ui .menu-variety { margin: 4px 0 10px; line-height: 1.35; overflow-wrap: anywhere; }

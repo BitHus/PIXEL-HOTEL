@@ -3,7 +3,7 @@ import { chromium } from 'playwright';
 
 const port = process.argv[2] ?? '5200';
 const out = process.argv[3] ?? '.';
-const url = `http://localhost:${port}/three.html?notitle&e2e`;
+const url = `http://localhost:${port}/three.html?notitle&e2e&square=0`;
 const browser = await chromium.launch({ executablePath: process.env.PW_CHROMIUM, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 for (const [name, w, h] of [['phone', 360, 780], ['desk', 1280, 800]]) {
   const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 1 });
@@ -48,24 +48,21 @@ for (const [name, w, h] of [['phone', 360, 780], ['desk', 1280, 800]]) {
   // A miss in an empty corner, then a grab on the first prize's centre.
   const view = await page.evaluate(() => window.__ph3d.api.getClaw(new Date().getTimezoneOffset()));
   console.log(name, 'pile', JSON.stringify(view.prizes.map((p) => [p.id, p.rank, p.x, p.z, p.grip])), 'free', view.free, 'tokens', view.tokens);
-  await page.keyboard.press('ArrowRight');
-  for (let i = 0; i < 15; i++) await page.keyboard.press('ArrowUp');
-  await page.waitForTimeout(300);
-  await page.locator('.claw-drop').first().dispatchEvent('click');
-  await page.waitForTimeout(1100);
+  // One try = 4 presses on the big button: START, STOP (x), STOP (z), DROP (timed; the panel decides hit or miss).
+  const press4 = async (gaps) => {
+    for (const g of gaps) {
+      await page.locator('.claw-drop').first().dispatchEvent('pointerdown');
+      await page.waitForTimeout(g);
+    }
+  };
+  await press4([150, 150, 150, 1100]);
+
   await page.screenshot({ path: `${out}/claw-${name}-2-down.png` });
   await page.waitForTimeout(2500);
   console.log(name, 'result 1', await page.locator('.claw-result').first().textContent());
-  const t = view.prizes[0];
-  // Aim on the prize with the arrow keys (0.1 cell steps) from the current aim.
-  const aim = await page.evaluate(() => ({ x: 2.6, z: 0 }));
-  const dx = Math.round((t.x - aim.x) / 0.1);
-  const dz = Math.round((t.z - aim.z) / 0.1);
-  for (let i = 0; i < Math.abs(dx); i++) await page.keyboard.press(dx > 0 ? 'ArrowRight' : 'ArrowLeft');
-  for (let i = 0; i < Math.abs(dz); i++) await page.keyboard.press(dz > 0 ? 'ArrowDown' : 'ArrowUp');
-  await page.waitForTimeout(400);
+  await press4([700, 500]);
   await page.screenshot({ path: `${out}/claw-${name}-3-aim.png` });
-  await page.locator('.claw-drop').first().dispatchEvent('click');
+  await press4([500, 1]);
   await page.waitForTimeout(2300);
   await page.screenshot({ path: `${out}/claw-${name}-4-carry.png` });
   await page.waitForTimeout(2000);

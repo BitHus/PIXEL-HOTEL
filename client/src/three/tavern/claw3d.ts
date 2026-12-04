@@ -280,6 +280,9 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
   function drawUi(): void {
     if (!v) return;
     tries.textContent = triesLine(v);
+    // S-24: how to get extra tries is said right where the 0 / 20 shows.
+    tries.title = 'Extra tries come from night cards, commissions and renown ranks.';
+    if (v.tokens <= 0) tries.textContent += ' (earn them from night cards, commissions, renown)';
     action.textContent = actionLabel(stage, v);
     action.disabled = stage === 'busy' || (stage === 'idle' && ((v.free <= 0 && v.tokens <= 0) || v.prizes.length === 0));
     action.classList.toggle('live', stage === 'x' || stage === 'z' || stage === 'swing');
