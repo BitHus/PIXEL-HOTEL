@@ -74,6 +74,8 @@ export const TAVERN_START_DRINK = 'root_ale' as const;
 export const TAVERN_START_DISH = 'roasted_turnip' as const;
 /** A group of guests comes every this many ms * 100 / (100 + appeal), like customers. */
 export const GUEST_BASE_INTERVAL_MS = 45_000;
+/** Owner 4 Dec: guests only arrive while something can be served now or soon (serveReady.ts); else the guest clock waits. TavernWorld.waitForMenu overrides it (tests). */
+export const GUESTS_WAIT_FOR_MENU = true;
 /** The first guests of a new game come after this delay. */
 export const FIRST_GUEST_DELAY_MS = 8_000;
 /** At most this many guests are in the tavern (and never more than it has seats at tables). */

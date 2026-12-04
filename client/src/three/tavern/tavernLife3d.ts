@@ -439,6 +439,10 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         toast(`The food stash has no ${getMaterialType(e.item).name}. Put some in at the serving hatch; the order waits.`, { label: 'Stash', run: () => panels.openStash() });
         void store.refresh();
         break;
+      case 'quiet':
+        // Owner 4 Dec: nothing to serve = nobody comes (shared serveReady.ts); once per quiet spell.
+        toast('Nothing to serve: load a tap or cook.', { label: 'Taps', run: () => panels.openTaps() });
+        break;
       case 'ran_dry':
         toast(
           e.kind === 'tap' ? `Tap ${e.n} is empty: refill it with ${getMaterialType(e.item).name}.` : `Food stash slot ${e.n} is empty: refill it at the serving hatch.`,

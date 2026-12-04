@@ -3,6 +3,7 @@ import { NPC_LINE_MAX, TALK_CHANCE } from './config.ts';
 import { refillTaps, runTavern, serveAll, tidy, legacyStart, withAle } from './tavernTest.ts';
 import { GAG_MOMENTS, NPC_LINES, NPC_MOMENTS, maybeSay, pickLine, reactionMoment, sayFrom, talkChance, type NpcMoment } from './npcTalk.ts';
 import { seededRng } from './rng.ts';
+import { applyChange } from './ledger.ts';
 
 describe('npc lines', () => {
   it('has every moment with at least 6 short lines', () => {
@@ -73,7 +74,8 @@ describe('3g npc talk hooks', () => {
 
   it('a simulated tavern evening says lines from the new moments, all short and from the data', () => {
     const heard = new Map<string, number>();
-    let s = refillTaps(withAle(), 0);
+    // Owner 4 Dec: guests only come while something can be served, so the evening keeps ale in the bag to refill the taps with.
+    let s = refillTaps(applyChange(withAle(), { reason: 'debug', materials: { root_ale: 300 } }, 0)!, 0);
     const rng = seededRng(11);
     s = runTavern(s, 0, 6 * 60 * 60_000, rng, true, (st, events, t) => {
       for (const e of events) if (e.t === 'say') heard.set(e.text, (heard.get(e.text) ?? 0) + 1);

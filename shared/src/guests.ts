@@ -56,7 +56,9 @@ import {
   REGULARS_ENABLED,
   RIDDLES_ENABLED,
   DOOR_LINE_ENABLED,
+  GUESTS_WAIT_FOR_MENU,
 } from './config.ts';
+import { canServeSoon } from './serveReady.ts';
 import { lineCap, lineGivesUp, lineSpots, lineWaitStep, type LineSpot } from './queue.ts';
 import { barSpotFor, barSpotIndex, barSpots, barTopPoint, chooseSpot, freeBarSpots, type BarSpot } from './barSpots.ts';
 import { pourTip } from './pour.ts';
@@ -126,6 +128,8 @@ export interface TavernWorld {
   regulars?: boolean;
   /** D-TR1: the door line on or off for this step (default config DOOR_LINE_ENABLED). */
   doorLine?: boolean;
+  /** Owner 4 Dec: guests wait for something to serve, on or off for this step (default config GUESTS_WAIT_FOR_MENU; serveReady.ts). */
+  waitForMenu?: boolean;
   /** C6 / GT9 / FH3: named visitors on or off for this step (default config VISITORS_ENABLED). */
   visitors?: boolean;
   /** NC-1: odd guests on or off for this step (default config ODD_GUESTS_ENABLED). */
@@ -153,7 +157,9 @@ export type TavernEvent =
   /** D-TR15: a packed house mark was earned (xp only), or a full-house party starts (confetti). */
   | PackedEvent
   /** C6 / GT9 / FH3: a named visitor left (signed the Visitors' Book, gave a notebook page, wrote a review; visitorsLive.ts). */
-  | VisitorEvent;
+  | VisitorEvent
+  /** Owner 4 Dec: the guest clock is due but nothing can be served (serveReady.ts): nobody comes. Once per quiet spell, only while the player is here and the sign is open. */
+  | { t: 'quiet' };
 
 /** A guest as an avatar (for drawing and walking). */
 export function guestAvatar(g: Guest, roomId: number): Avatar {
@@ -371,7 +377,13 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
 
   // The guest timer.
   let left = s.tavern.nextGuestInMs - dtMs;
-  if (left <= 0) {
+  // Owner 4 Dec: nothing to serve now or soon = nobody comes; the clock waits at 0, so a restock brings ONE group (serveReady.ts).
+  // The closed sign keeps its own rule (the timer runs, nobody comes). No rng is used here.
+  const waitsForMenu = left <= 0 && s.tavern.closed !== true && (w.waitForMenu ?? GUESTS_WAIT_FOR_MENU) && !canServeSoon(s);
+  if (waitsForMenu) {
+    if (s.tavern.nextGuestInMs > 0 && w.playerHere) events.push({ t: 'quiet' });
+    left = 0;
+  } else if (left <= 0) {
     left += nightInterval(s.tavern, guestIntervalScaled(guestIntervalMs(tavernAppeal(w.room, w.items, w.attached, bonusesOf(s.player))), bonusesOf(s.player)));
     const here = s.tavern.guests;
     // OA-14: the CLOSED sign: the timer runs, nobody comes.
@@ -746,7 +758,14 @@ export function catchUpTavern(state: GameState, w: TavernWorld, at: number, rng:
   let t = 0;
   let arrived = 0;
   let id = s.tavern.nextGuestId;
+  const waitsForMenu = w.waitForMenu ?? GUESTS_WAIT_FOR_MENU;
   while (t + wait <= span) {
+    // Owner 4 Dec: nothing can be ordered (nothing restocks while away): nobody more comes, the clock waits at 0 (serveReady.ts).
+    if (waitsForMenu && menuOffers(s).length === 0) {
+      t = span;
+      wait = 0;
+      break;
+    }
     t += wait;
     wait = interval;
     const room = Math.min(cap - s.tavern.guests.length, awayOrdersMaxOf(bonusesOf(state.player)) - openOrders(s.tavern).length);
