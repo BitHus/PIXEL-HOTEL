@@ -3,6 +3,7 @@
 // stackable goods from it. Fish are shop goods of the category 'food'; fished-up things are
 // materials. Both stack in Player.materials and are in the Book's Fish tab.
 
+import type { FishWhen } from './fishWhen.ts';
 import type { Icon } from './icons.ts';
 import fishData from '../data/fish.json';
 import type { FishId, Rank, ThingId } from './types.ts';
@@ -26,11 +27,19 @@ export interface CatchType {
   family?: FishFamily[];
   /** The weight among the catches of the same rank (fish 3, things 1). */
   weight: number;
+  /** WA4 (fishWhen.ts): the place / weather / hour this catch likes (front of the table while it holds). */
+  when?: FishWhen;
+  /** WA4: true = it bites ONLY while `when` holds (never at the lakeside or the tavern pond). */
+  only?: boolean;
+  /** WA4: the short cast hint while `when` holds ('Rain brings the copper trout.'). */
+  hint?: string;
 }
 
 export const CATCH_TYPES = fishData as CatchType[];
 export const FISH_TYPES = CATCH_TYPES.filter((c) => c.kind === 'fish');
 export const THING_TYPES = CATCH_TYPES.filter((c) => c.kind === 'thing');
+/** WA4: the catches that bite with no conditions (every row without `only`): the lakeside, the tavern pond and every base table. */
+export const BASE_CATCH_TYPES = CATCH_TYPES.filter((c) => !c.only);
 
 export function getCatchType(id: string): CatchType {
   const c = CATCH_TYPES.find((x) => x.id === id);

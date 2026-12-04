@@ -14,8 +14,8 @@ import { realmKey, type RealmState } from './state.ts';
 import { fishable, type WaterBody } from './water.ts';
 import { factsOf, waterTierOf } from './waterFish.ts';
 
-/** The kinds that may be stocked at all: caught fish below legendary. */
-export const STOCKABLE_FISH: readonly string[] = CATCH_TYPES.filter((c) => c.kind === 'fish' && c.rank !== 'legendary').map((c) => c.id);
+/** The kinds that may be stocked at all: caught fish below legendary; never a WA4 place / weather / night fish (`only`: it lives only in its own water). */
+export const STOCKABLE_FISH: readonly string[] = CATCH_TYPES.filter((c) => c.kind === 'fish' && c.rank !== 'legendary' && !c.only).map((c) => c.id);
 export const isStockable = (id: string): boolean => STOCKABLE_FISH.includes(id);
 
 /** How many kinds a body holds: one per REALM_STOCK_PER_SURFACE surface columns, at most REALM_STOCK_KINDS_MAX. */

@@ -40,13 +40,14 @@ function reel(over: Partial<FishSession> = {}, rank: Rank = 'common', gear: stri
 
 
 describe('the catches (shared/data/fish.json)', () => {
-  it('has 12 fish over the four ranks (5, 4, 2, 1) and 6 fished-up things, each with a rank and a value', () => {
+  it('has 12 base fish over the four ranks (5, 4, 2, 1), 10 WA4 place / weather / night fish (5, 5) and 6 fished-up things', () => {
     const count = (list: { rank: Rank }[]) => RANKS.map((r) => list.filter((c) => c.rank === r).length);
-    expect(count(FISH_TYPES)).toEqual([5, 4, 2, 1]);
+    expect(count(FISH_TYPES.filter((f) => !f.only))).toEqual([5, 4, 2, 1]);
+    expect(count(FISH_TYPES.filter((f) => f.only))).toEqual([5, 5, 0, 0]);
     expect(THING_TYPES.map((t) => t.id)).toEqual(['old_boot', 'driftwood', 'shell', 'glass_bottle', 'pearl', 'sunken_crown']);
     expect(count(THING_TYPES)).toEqual([2, 2, 1, 1]);
-    expect(CATCH_TYPES).toHaveLength(18);
-    expect(new Set(CATCH_TYPES.map((c) => c.id)).size).toBe(18);
+    expect(CATCH_TYPES).toHaveLength(28);
+    expect(new Set(CATCH_TYPES.map((c) => c.id)).size).toBe(28);
     for (const f of FISH_TYPES) {
       expect(f.minCm).toBeGreaterThan(0);
       expect(f.maxCm!).toBeGreaterThan(f.minCm!);

@@ -279,7 +279,10 @@ export type SlotFoodId = `${'root_pot' | 'root_roast'}_${CropId}` | `fruit_glaze
 export type FishId =
   | 'mudfin' | 'reed_minnow' | 'pebble_perch' | 'silver_dace' | 'pond_loach'
   | 'lantern_carp' | 'stripe_pike' | 'moss_catfish' | 'copper_trout'
-  | 'moonscale_eel' | 'glass_sturgeon' | 'old_king_barbel';
+  | 'moonscale_eel' | 'glass_sturgeon' | 'old_king_barbel'
+  // WA4: the place / weather / night fish (fish.json `only`)
+  | 'dune_goby' | 'sandglass_carp' | 'bark_chub' | 'fernback_trout' | 'grotto_blindfish' | 'flint_bass'
+  | 'icebell_minnow' | 'frostfin_char' | 'drizzle_darter' | 'glowgill';
 export type ThingId = 'old_boot' | 'driftwood' | 'shell' | 'glass_bottle' | 'pearl' | 'sunken_crown';
 export type TreeDropId = 'resin' | 'amber' | 'golden_acorn';
 /**

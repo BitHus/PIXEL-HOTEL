@@ -4,9 +4,13 @@
 // its REGION (2 fish to the front, weight x regionBoost within their own rank). Stocked kinds (WG8, later) use the same "front" list.
 // By construction no front list raises the value per hour: when it lifts the expected value of a catch, the bite waits that much longer
 // (regionWaitMult). Gates: shared/src/balanceWorld.ts (every tier <= the lakeside's fish per hour and value per catch).
+// WA4 (fishWhen.ts): a cast may carry CONDITIONS (the water's biome, the weather, the local hour): the `only` fish whose conditions hold join
+// the table (castPoolOf; stocked kinds too, wherever they came from) and every fish whose `when` holds goes to the front. The same
+// regionWaitMult, now against the BASE table, keeps value per hour flat: a richer table only bites slower.
 import waterFishData from '../../data/waterFish.json';
 import { FISH_BITE_MS, FISH_REEL, FISH_REEL_FULL, FISH_REEL_START, FISH_WAIT_MAX_MS, FISH_WAIT_MIN_MS, RANK_WEIGHTS } from '../config.ts';
-import { CATCH_TYPES, type CatchType } from '../fish.ts';
+import { BASE_CATCH_TYPES, CATCH_TYPES, type CatchType } from '../fish.ts';
+import { castHintOf, catchAllowed, catchFavoured, type FishConditions, type WaterBiome } from '../fishWhen.ts';
 import { fishPowerOf, newFishSession, type FishSession } from '../fishing.ts';
 import { ownedRod } from '../gear.ts';
 import { RANKS } from '../ranks.ts';
@@ -65,11 +69,11 @@ export interface WaterCatchChance {
 }
 
 /** The rank odds of a cast: RANK_WEIGHTS times `mult`, only the tier's ranks that have catches, normalised. */
-function rankOdds(tier: WaterTier, mult: Partial<Record<Rank, number>>): Map<Rank, number> {
+function rankOdds(tier: WaterTier, mult: Partial<Record<Rank, number>>, pool: readonly CatchType[] = BASE_CATCH_TYPES): Map<Rank, number> {
   const out = new Map<Rank, number>();
   let total = 0;
   for (const r of RANKS) {
-    if (!tier.ranks.includes(r) || !CATCH_TYPES.some((c) => c.rank === r)) continue;
+    if (!tier.ranks.includes(r) || !pool.some((c) => c.rank === r)) continue;
     const w = RANK_WEIGHTS[r] * (mult[r] ?? 1);
     out.set(r, w);
     total += w;
@@ -81,16 +85,24 @@ function rankOdds(tier: WaterTier, mult: Partial<Record<Rank, number>>): Map<Ran
 /** The weight of a catch in its rank: fish.json weight, x WATER_REGION_BOOST when it is in the front list. */
 const weightIn = (c: CatchType, front: ReadonlySet<string>): number => c.weight * (front.has(c.id) ? WATER_REGION_BOOST : 1);
 
-/** The front list of a water: its region's fish plus stocked kinds (never a legendary). */
-export function frontOf(region: RegionName, stocked: readonly string[] = []): Set<string> {
-  return new Set([...(WATER_REGION_FISH[region] ?? []), ...stocked]);
+/** The front list of a water: its region's fish plus stocked kinds (never a legendary), plus (WA4) every catch whose `when` holds now. */
+export function frontOf(region: RegionName, stocked: readonly string[] = [], cond?: FishConditions | null): Set<string> {
+  const out = new Set([...(WATER_REGION_FISH[region] ?? []), ...stocked]);
+  if (cond) for (const c of CATCH_TYPES) if (catchFavoured(c, cond)) out.add(c.id);
+  return out;
+}
+
+/** WA4: what can bite a cast: the base catches, the `only` catches whose conditions hold, and every stocked kind (it swims there). */
+export function castPoolOf(cond?: FishConditions | null, stocked: readonly string[] = []): CatchType[] {
+  if (!cond && stocked.every((id) => BASE_CATCH_TYPES.some((c) => c.id === id))) return BASE_CATCH_TYPES;
+  return CATCH_TYPES.filter((c) => catchAllowed(c, cond) || stocked.includes(c.id));
 }
 
 /** The whole catch table of a water (chances add up to 1). */
-export function waterCatchTable(tier: WaterTier, front: ReadonlySet<string> = new Set(), mult: Partial<Record<Rank, number>> = {}): WaterCatchChance[] {
+export function waterCatchTable(tier: WaterTier, front: ReadonlySet<string> = new Set(), mult: Partial<Record<Rank, number>> = {}, pool: readonly CatchType[] = BASE_CATCH_TYPES): WaterCatchChance[] {
   const out: WaterCatchChance[] = [];
-  for (const [rank, p] of rankOdds(tier, mult)) {
-    const options = CATCH_TYPES.filter((c) => c.rank === rank);
+  for (const [rank, p] of rankOdds(tier, mult, pool)) {
+    const options = pool.filter((c) => c.rank === rank);
     const total = options.reduce((a, c) => a + weightIn(c, front), 0);
     for (const c of options) out.push({ type: c, rank, chance: (p * weightIn(c, front)) / total });
   }
@@ -119,9 +131,9 @@ export function tierCycleMs(tier: WaterTier, waitMult = Math.max(1, tier.waitMul
  * How much longer a bite waits because the front list lifts the value of a catch (>= 1; 1 without a front list): the whole cycle grows by
  * the value ratio, so value per hour never rises (only the wait carries it).
  */
-export function regionWaitMult(tier: WaterTier, front: ReadonlySet<string>): number {
-  if (front.size === 0) return 1;
-  const ratio = catchValue(waterCatchTable(tier, front)) / catchValue(waterCatchTable(tier));
+export function regionWaitMult(tier: WaterTier, front: ReadonlySet<string>, pool: readonly CatchType[] = BASE_CATCH_TYPES): number {
+  if (front.size === 0 && pool === BASE_CATCH_TYPES) return 1;
+  const ratio = catchValue(waterCatchTable(tier, front, {}, pool)) / catchValue(waterCatchTable(tier));
   if (ratio <= 1) return 1;
   const tm = Math.max(1, tier.waitMult);
   const wait = ((FISH_WAIT_MIN_MS + FISH_WAIT_MAX_MS) / 2) * tm;
@@ -129,8 +141,8 @@ export function regionWaitMult(tier: WaterTier, front: ReadonlySet<string>): num
 }
 
 /** Rolls what bites in a water: a rank by the table's odds, then a catch of that rank by its weight. */
-export function rollWaterCatch(rng: Rng, tier: WaterTier, front: ReadonlySet<string> = new Set(), mult: Partial<Record<Rank, number>> = {}, pool?: readonly CatchType[]): { type: CatchType; rank: Rank } {
-  const all = rankOdds(tier, mult);
+export function rollWaterCatch(rng: Rng, tier: WaterTier, front: ReadonlySet<string> = new Set(), mult: Partial<Record<Rank, number>> = {}, pool?: readonly CatchType[], base: readonly CatchType[] = BASE_CATCH_TYPES): { type: CatchType; rank: Rank } {
+  const all = rankOdds(tier, mult, base);
   // GP3-9 bait: only the ranks the pool holds, odds renormalised (no pool = unchanged, same rng use).
   const odds = pool ? new Map([...all].filter(([k]) => pool.some((c) => c.rank === k))) : all;
   const sum = pool ? [...odds.values()].reduce((a, b) => a + b, 0) || 1 : 1;
@@ -141,7 +153,7 @@ export function rollWaterCatch(rng: Rng, tier: WaterTier, front: ReadonlySet<str
     if (r < p) break;
     r -= p;
   }
-  const options = (pool ?? CATCH_TYPES).filter((c) => c.rank === rank);
+  const options = (pool ?? base).filter((c) => c.rank === rank);
   const total = options.reduce((a, c) => a + weightIn(c, front), 0);
   let x = rng() * total;
   let pick = options[options.length - 1]!;
@@ -170,11 +182,19 @@ export interface WaterBodyView {
   home: boolean;
   /** WG8: the stocked fish kinds swimming in it (sorted ids; the 3D shadows and the bite table's front). */
   stocked: string[];
+  /** WA4: the water's surroundings (waterBiome.ts) and the cast hint now ('Rain brings the copper trout.'; null = nothing special). */
+  biome?: WaterBiome;
+  hint?: string | null;
 }
 
-export function waterBodyView(b: WaterBody, stocked: readonly string[] = []): WaterBodyView {
+export function waterBodyView(b: WaterBody, stocked: readonly string[] = [], cond?: FishConditions | null): WaterBodyView {
   const tier = waterTierOf(factsOf(b));
-  return { surface: b.surface.map((c) => ({ ...c })), depth: b.depth, natural: b.natural, region: b.region, tier: tier?.id ?? null, tierName: tier?.name ?? 'Puddle', home: !b.natural, stocked: [...stocked] };
+  const view: WaterBodyView = { surface: b.surface.map((c) => ({ ...c })), depth: b.depth, natural: b.natural, region: b.region, tier: tier?.id ?? null, tierName: tier?.name ?? 'Puddle', home: !b.natural, stocked: [...stocked] };
+  if (cond) {
+    view.biome = cond.biome;
+    view.hint = tier ? castHintOf(CATCH_TYPES, cond, tier.ranks) : null;
+  }
+  return view;
 }
 
 /** The rank multiplier a cast uses: the rod's, and Trophy hunter on the ranks above common (as fishing.ts newFishSession). */
@@ -190,13 +210,14 @@ function castMult(gear: readonly string[], skill?: Bonuses): Partial<Record<Rank
  * A new session for a cast into a realm water body: the lake's session (newFishSession: the rod, the skills, the reel), with the catch rolled
  * from the body's table and the bite wait x tier.waitMult x regionWaitMult. Null for a puddle (too small to hold fish).
  */
-export function newBodySession(body: BodyFacts & { region: RegionName }, rng: Rng, gear: readonly string[] = [], skill?: Bonuses, stocked: readonly string[] = [], pool?: readonly CatchType[]): FishSession | null {
+export function newBodySession(body: BodyFacts & { region: RegionName }, rng: Rng, gear: readonly string[] = [], skill?: Bonuses, stocked: readonly string[] = [], pool?: readonly CatchType[], cond?: FishConditions | null): FishSession | null {
   const tier = waterTierOf(body);
   if (!tier) return null;
   const s = newFishSession(rng, gear, skill);
-  const front = frontOf(body.region, stocked);
-  const { type, rank } = rollWaterCatch(rng, tier, front, castMult(gear, skill), pool);
+  const front = frontOf(body.region, stocked, cond);
+  const base = castPoolOf(cond, stocked);
+  const { type, rank } = rollWaterCatch(rng, tier, front, castMult(gear, skill), pool, base);
   const cm = type.kind === 'fish' ? rngInt(rng, type.minCm ?? 10, type.maxCm ?? 30) : null;
-  const wait = Math.max(1, tier.waitMult) * regionWaitMult(tier, front);
+  const wait = Math.max(1, tier.waitMult) * regionWaitMult(tier, front, base);
   return { ...s, catchId: type.id, rank, cm, fishPower: fishPowerOf(type, cm), waitMs: Math.round(s.waitMs * wait) };
 }

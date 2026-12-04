@@ -11,7 +11,8 @@ import rewardData from '../data/bookRewards.json';
 import midwinterData from '../data/midwinter.json';
 import { applyChange } from './ledger.ts';
 import { RECIPES } from './crafting.ts';
-import { isCatchId, CATCH_TYPES } from './fish.ts';
+import { getCatchType, isCatchId, CATCH_TYPES } from './fish.ts';
+import { whenLabel } from './fishWhen.ts';
 import { ENEMY_TABLES, LOOT_TABLES, getLootTable, type EnemyTableId } from './dungeon/loot.ts';
 import { BLOCK_TYPES } from './blockTypes.ts';
 import { FURNITURE_TYPES } from './furniture.ts';
@@ -74,6 +75,13 @@ const MIDWINTER_IDS: readonly string[] = [
 ];
 
 /** Where a material or furniture type comes from, as one short line. */
+/** WA4: a place / weather / night fish says where and when ("Fishing: sandy water only"); every other catch just "Fishing". */
+function fishingSource(id: string): string {
+  const c = getCatchType(id);
+  const label = c.only ? whenLabel(c.when) : null;
+  return label ? `Fishing: ${label} only` : 'Fishing';
+}
+
 export function sourceOf(id: string): string {
   const parts: string[] = [];
   const enemies = droppedBy(id);
@@ -82,7 +90,7 @@ export function sourceOf(id: string): string {
   if (id === 'glowcap_spore' || LOOT_TABLES.some((t) => (t.id === 'wooden_chest' || t.id === 'golden_chest') && t.drops.some((d) => d.item === id))) parts.push('Dungeon chests');
   if (ORES.includes(id)) parts.push('Mine');
   if (TREE_DROPS.includes(id)) parts.push('Woodcutting');
-  if (isCatchId(id)) parts.push('Fishing');
+  if (isCatchId(id)) parts.push(fishingSource(id));
   if (BARS.includes(id)) parts.push('Forge');
   const material = MATERIAL_TYPES.find((m) => m.id === id);
   if (material?.group === 'seed' && id !== 'glowcap_spore' && !isSpliceResult(id) && CROP_TYPES.some((c) => c.seed === id && c.seedPrice !== null)) parts.push('Catalog');

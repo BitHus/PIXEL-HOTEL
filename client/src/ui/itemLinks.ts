@@ -110,7 +110,8 @@ export function buildItemLinks(): Index {
   // Found in: dungeon tables, packs, the lake, the mine, the trees.
   for (const t of LOOT_TABLES) for (const d of t.drops) if (d.item !== 'gold') push(ix.foundIn, d.item, { text: prettyTable(t.id), note: 'Crypt' });
   for (const pack of PACK_TYPES) for (const p of packPool(pack.pool)) push(ix.foundIn, p.id, { text: pack.name, note: 'Pack' });
-  for (const c of CATCH_TYPES) push(ix.foundIn, c.id, { text: 'Fishing at the lake', note: c.kind === 'fish' ? 'fish' : 'junk' });
+  // WA4: a place / weather / night fish lives only in the land water (fish.json `only`), never at the lake.
+  for (const c of CATCH_TYPES) push(ix.foundIn, c.id, { text: c.only ? 'Fishing in the land water' : 'Fishing at the lake', note: c.kind === 'fish' ? 'fish' : 'junk' });
   for (const m of MINE_BLOCKS) if (m.drop) push(ix.foundIn, m.drop.item, { text: `${m.name} in the mine`, note: 'dig' });
   push(ix.foundIn, 'wood', { text: 'Trees at the lakeside', note: 'chop' });
   return ix;

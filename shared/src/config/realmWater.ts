@@ -32,3 +32,12 @@ export const REALM_WATER_BANK_UP = 2;
 export const REALM_STOCK_PER_SURFACE = 6;
 /** ... at most this many kinds (RESEARCH-NEXT-BUILDS-3DEC Q2). Legendary fish and things never go in. Stock only leans the bite table. */
 export const REALM_STOCK_KINDS_MAX = 6;
+
+// ---------- WA4: the surroundings of a water body (shared/src/realm/waterBiome.ts) ----------
+/** PROPOSAL: a bank class must hold at least this share of the bank and bed samples to name the water (else 'mixed'). */
+export const WATER_BIOME_MIN_SHARE = 0.5;
+/** PROPOSAL: this many standing trees within WATER_BIOME_TREE_R columns of the water's surface make it forest water. */
+export const WATER_BIOME_FOREST_TREES = 3;
+export const WATER_BIOME_TREE_R = 3;
+/** PROPOSAL: a surface column with a solid block within this many cells above it is roofed; half the surface roofed = a cave pool (rock). */
+export const WATER_BIOME_ROOF_UP = 4;

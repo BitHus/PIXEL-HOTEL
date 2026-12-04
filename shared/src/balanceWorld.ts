@@ -14,6 +14,7 @@ import {
   REALM_TREE_GEMS,
   REALM_TREE_REGROW_MS,
 } from './config/realmTrees.ts';
+import type { CatchType } from './fish.ts';
 import { TREE_COUNT } from './lakeLayout.ts';
 import { getMaterialType } from './materials.ts';
 import { wildRegrowFactor, wildTreesOf } from './realm/trees.ts';
@@ -98,14 +99,15 @@ export function realmTreeGemsPerHour(seed: number, size: number = REALM_START_SI
 
 // ---------- WG5 GATES (docs/PLAN-WORLD-GAMEPLAY.md 3.3): realm water never outfishes the lakeside ----------
 
-/** Catches per hour of steady fishing in a water tier with a front list (region / stocked): the cycle model of waterFish.ts. */
-export function waterFishPerHour(tier: WaterTier, front: ReadonlySet<string> = new Set()): number {
-  return 3_600_000 / tierCycleMs(tier, Math.max(1, tier.waitMult) * regionWaitMult(tier, front));
+/** Catches per hour of steady fishing in a water tier with a front list (region / stocked / WA4 conditions) and a cast pool (WA4
+ * castPoolOf; default the base catches): the cycle model of waterFish.ts. */
+export function waterFishPerHour(tier: WaterTier, front: ReadonlySet<string> = new Set(), pool?: readonly CatchType[]): number {
+  return 3_600_000 / tierCycleMs(tier, Math.max(1, tier.waitMult) * regionWaitMult(tier, front, pool));
 }
 
 /** Item value per hour of a water tier (fish per hour x the value of a catch). */
-export function waterValuePerHour(tier: WaterTier, front: ReadonlySet<string> = new Set()): number {
-  return waterFishPerHour(tier, front) * catchValue(waterCatchTable(tier, front));
+export function waterValuePerHour(tier: WaterTier, front: ReadonlySet<string> = new Set(), pool?: readonly CatchType[]): number {
+  return waterFishPerHour(tier, front, pool) * catchValue(waterCatchTable(tier, front, {}, pool));
 }
 
 /** The lakeside today in the same model: every rank, no front, wait x1. */

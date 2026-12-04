@@ -14,7 +14,7 @@ export const BAIT_RANK_FLOOR: Rank = 'rare';
 /** The catches a bait cast can roll: fish of the family at or above the floor. */
 export function baitPool(family: FishFamily): CatchType[] {
   const floor = RANKS.indexOf(BAIT_RANK_FLOOR);
-  return FISH_TYPES.filter((f) => f.family?.includes(family) && RANKS.indexOf(f.rank) >= floor);
+  return FISH_TYPES.filter((f) => !f.only && f.family?.includes(family) && RANKS.indexOf(f.rank) >= floor);
 }
 
 /** The cheapest catch a bait cast of this family can bring. */

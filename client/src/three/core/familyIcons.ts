@@ -67,6 +67,8 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'willow_sapling', 'rowan_sapling',
   // ICONS R11 (fx/iconBakeList.ts FURNITURE_ICONS): the two counter pieces, now baked from their world models like the other furniture
   'counter', 'counter_ext',
+  // WA4 (fx/fishCharms3d.ts bake, --set=fish): the 10 place / weather / night fish
+  'dune_goby', 'sandglass_carp', 'bark_chub', 'fernback_trout', 'grotto_blindfish', 'flint_bass', 'icebell_minnow', 'frostfin_char', 'drizzle_darter', 'glowgill',
 ];
 
 // Vite needs a literal pattern: every icon PNG gets a URL (assets only, nothing is fetched at boot); familyIconUrls keeps only the listed ids.

@@ -1,6 +1,8 @@
 // LocalGameAPI helpers: WATER IN THE REALM (WG4 bucket + WG5 fishing any water; shared/src/realm/water.ts + waterFish.ts). Kept apart from
 // realmApi.ts (the block realm) the WG1 way: the grid cache, the body and walkCloser come from realmApi. A cast here starts the lake's
 // FishSession (h.fish), so fishStep / fishStop / bankCatchResult (lakesideApi.ts) run it; realm water pays NO gems (REALM_WATER_GEMS 0).
+// WA4: every cast carries the water's CONDITIONS (conditionsOf: the biome of its banks, the sky's weather, the local hour), so the place,
+// weather and night fish bite there and then; the cast's water view carries the hint line.
 
 import {
   applyChange,
@@ -30,7 +32,14 @@ import {
   waterCastSpots,
   waterTopAt,
   getCell,
+  localDayKey,
+  localHourOf,
   R_WATER,
+  realmTrees,
+  seasonLookAt,
+  skyAt,
+  waterBiomeOf,
+  type FishConditions,
   type Face,
   type FishBait,
   type FishSession,
@@ -46,6 +55,7 @@ import {
   type WaterBodyView,
 } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from './localGameAPI.ts';
+import { lifeFlags } from './lifeFlags.ts';
 import { realmApi } from './realmApi.ts';
 
 /** Whether the running cast went into a MADE body ("caught at home"); session only, never saved. */
@@ -57,7 +67,21 @@ const cellIsWater = (g: RealmGrid, key: string): boolean => {
   return c !== null && getCell(g, c.x, c.y, c.z) === R_WATER;
 };
 
-const viewOf = (h: LocalGameAPI, body: WaterBody): WaterBodyView => waterBodyView(body, stockedIn(h.state.realm, body));
+const viewOf = (h: LocalGameAPI, body: WaterBody, cond?: FishConditions): WaterBodyView => waterBodyView(body, stockedIn(h.state.realm, body), cond);
+
+/**
+ * WA4: the conditions of a cast into `body` now: the biome of its banks (standing trees count; Midwinter makes soil banks snowy), the
+ * weather of the LW7 sky clock (clear while the sky clock is off: no rain is shown then) and the local hour of this device.
+ */
+function conditionsOf(h: LocalGameAPI, g: RealmGrid, body: WaterBody): FishConditions {
+  const now = h.now();
+  const tz = -new Date(now).getTimezoneOffset();
+  const hour = localHourOf(now, tz);
+  const winter = seasonLookAt(now, h.seasonForce) !== null;
+  const trees = realmTrees(h.state.realm, g, now).filter((t) => t.stage === 'grown' || t.stage === 'young');
+  const weather = lifeFlags().sky ? skyAt(hour, localDayKey(now, tz), g.seed, { season: winter ? 'midwinter' : null }).weather : 'clear';
+  return { biome: waterBiomeOf(g, body.surface, trees, winter), weather, hour };
+}
 
 export const realmWaterApi = {
   /** The pour cell of a face: the cell it looks into; on water, the air cell over that column's top water. */
@@ -122,7 +146,8 @@ export const realmWaterApi = {
   /** A cast session into `body`; with GP3-9 bait only that family at rare or better, and the dish is used up (ledger) only when the session exists. */
   bodySession(h: LocalGameAPI, body: WaterBody, bait?: FishBait): FishSession | null {
     if (bait && (!FISH_FAMILIES.includes(bait.family) || !baitOk(bait.dish, bait.family))) return null;
-    const s = newBodySession({ ...factsOf(body), region: body.region }, h.rng, h.state.player.gear, bonusesOf(h.state.player), stockedIn(h.state.realm, body), bait ? baitPool(bait.family) : undefined);
+    const cond = conditionsOf(h, realmApi.grid(h), body);
+    const s = newBodySession({ ...factsOf(body), region: body.region }, h.rng, h.state.player.gear, bonusesOf(h.state.player), stockedIn(h.state.realm, body), bait ? baitPool(bait.family) : undefined, cond);
     if (!s) return null;
     if (bait) {
       const paid = applyChange(h.state, { reason: 'fish', materials: { [bait.dish]: -1 } as Partial<Record<MaterialId, number>>, note: `bait ${bait.dish}` }, h.now());
@@ -147,12 +172,12 @@ export const realmWaterApi = {
     if (!fishable(body)) return { kind: 'refused', problem: 'too_small' };
     const here = castBodyNear(h.state.realm, g, realmApi.body(h));
     if (here && here.cells.has(`${top.x},${top.y},${top.z}`)) {
-      if (h.fish && h.fish.phase !== 'done') return { kind: 'cast', session: structuredClone(h.fish), water: viewOf(h, body), bobber: top };
+      if (h.fish && h.fish.phase !== 'done') return { kind: 'cast', session: structuredClone(h.fish), water: viewOf(h, body, conditionsOf(h, g, body)), bobber: top };
       if (!fishRecastReady(h.fishEarlyAt, h.now())) return { kind: 'refused', problem: 'cooldown' };
       const s = realmWaterApi.bodySession(h, body, bait);
       if (!s) return { kind: 'refused', problem: bait ? 'cooldown' : 'too_small' };
       h.fish = s;
-      return { kind: 'cast', session: structuredClone(s), water: viewOf(h, body), bobber: top };
+      return { kind: 'cast', session: structuredClone(s), water: viewOf(h, body, conditionsOf(h, g, body)), bobber: top };
     }
     // Walk to the bank cell nearest the tapped water (by path), then the client asks again on arrival.
     const spots = new Set(waterCastSpots(g, body).map((c) => `${c.x},${c.y},${c.z}`));

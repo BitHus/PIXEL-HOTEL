@@ -114,3 +114,38 @@ describe('balanceWorld (WG8 gates: stocking never raises fish value per hour)', 
       }
   });
 });
+
+describe('balanceWorld (WA4 gates: place, weather and hour are taste, not rate)', () => {
+  it('every tier x region x biome x weather x hour (with and without stock): fish and value per hour <= the lakeside AND <= the same tier with no front', async () => {
+    const { LAKE_TIER, waterFishPerHour, waterValuePerHour } = await import('./balanceWorld.ts');
+    const { WATER_TIERS, castPoolOf, frontOf } = await import('./realm/waterFish.ts');
+    const { STOCKABLE_FISH } = await import('./realm/pondStock.ts');
+    const { WATER_BIOMES } = await import('./fishWhen.ts');
+    const lakeValue = waterValuePerHour(LAKE_TIER);
+    const lakeFish = waterFishPerHour(LAKE_TIER);
+    const richest = [...STOCKABLE_FISH].slice(-6);
+    for (const t of WATER_TIERS) {
+      const base = waterValuePerHour(t);
+      for (const r of ['meadow', 'marsh', 'pine', 'birchwood', 'heath', 'orchard'] as const)
+        for (const biome of WATER_BIOMES)
+          for (const weather of ['clear', 'drizzle', 'rain', 'snow'] as const)
+            for (let hour = 0; hour < 24; hour += 1)
+              for (const stocked of [[], richest]) {
+                const cond = { biome, weather, hour };
+                const front = frontOf(r, stocked, cond);
+                const pool = castPoolOf(cond, stocked);
+                const at = `${t.id} ${r} ${biome} ${weather} ${hour} ${stocked.length}`;
+                expect(waterValuePerHour(t, front, pool), at).toBeLessThanOrEqual(Math.min(lakeValue, base) * (1 + 1e-9));
+                expect(waterFishPerHour(t, front, pool), at).toBeLessThanOrEqual(lakeFish + 1e-9);
+              }
+    }
+  });
+
+  it('the lakeside and a cast with no conditions keep the base table (no place / weather / night fish)', async () => {
+    const { BASE_CATCH_TYPES, CATCH_TYPES } = await import('./fish.ts');
+    const { castPoolOf } = await import('./realm/waterFish.ts');
+    expect(castPoolOf()).toBe(BASE_CATCH_TYPES);
+    expect(BASE_CATCH_TYPES.some((c) => c.only)).toBe(false);
+    expect(CATCH_TYPES.filter((c) => c.only).length).toBeGreaterThanOrEqual(6);
+  });
+});

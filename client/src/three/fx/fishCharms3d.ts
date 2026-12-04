@@ -1,4 +1,4 @@
-// FISH ICONS R1 (owner 4 Dec: "the fish are still in a different style"): the 12 catch fish as BAKED charms in the icon family
+// FISH ICONS R1 (owner 4 Dec: "the fish are still in a different style"): the 12 catch fish (+ the 10 WA4 place / weather / night fish) as BAKED charms in the icon family
 // (fx/iconBake.ts, e2e/tools/icon-bake.mjs --set=fish), the same parts as the 3D catch show (game/catchShow3d.ts, SAME-MODEL RULE).
 // Family rules (docs/RESEARCH-PIXELLAB-PLAYBOOK.md): one object, 3 tones of ONE ramp (d back + fins, m body, l belly) + ONE accent,
 // light top-left, no outline, chunky rounded parts (nothing under 2 px at 32 px). Pose 'face': the fish lies in the picture plane,
@@ -163,6 +163,17 @@ const LOOKS: Readonly<Record<string, Look>> = {
   copper_trout: { len: 1.4, h: 0.74, dorsal: 'low', tail: 'fork', marks: 'spots' },
   glass_sturgeon: { len: 1.6, h: 0.58, dorsal: 'plates', tail: 'shark', snout: 'pointed', whiskers: 1 },
   old_king_barbel: { len: 1.55, h: 0.74, dorsal: 'round', tail: 'fork', whiskers: 2, crown: true },
+  // WA4 place / weather / night fish (fish.json `only`): own silhouettes in the same family
+  dune_goby: { len: 1.2, h: 0.72, dorsal: 'round', tail: 'round', snout: 'flat', marks: 'spots' },
+  sandglass_carp: { len: 1.2, h: 1.0, dorsal: 'round', tail: 'fan', marks: 'band' },
+  bark_chub: { len: 1.2, h: 0.82, dorsal: 'low', tail: 'fork', marks: 'stripes' },
+  fernback_trout: { len: 1.45, h: 0.7, dorsal: 'spiky', tail: 'fork', marks: 'moss' },
+  grotto_blindfish: { len: 1.35, h: 0.6, dorsal: 'tiny', tail: 'round', snout: 'flat' },
+  flint_bass: { len: 1.3, h: 0.9, dorsal: 'spiky', tail: 'fan', marks: 'line' },
+  icebell_minnow: { len: 1.2, h: 0.6, dorsal: 'tiny', tail: 'fork', marks: 'line' },
+  frostfin_char: { len: 1.45, h: 0.72, dorsal: 'low', tail: 'fork', marks: 'spots' },
+  drizzle_darter: { len: 1.4, h: 0.56, dorsal: 'back', tail: 'fork', snout: 'pointed', marks: 'band' },
+  glowgill: { len: 1.2, h: 0.88, dorsal: 'round', tail: 'fan', marks: 'spots' },
 };
 
 /** Fish id -> its ramp (d back and fins, m body, l belly, a ONE accent). Colours follow fish.json icon.colors. */
@@ -179,6 +190,16 @@ export const FISH_CHARMS: Readonly<Record<string, Ramp>> = {
   moonscale_eel: { d: C.navy, m: C.sky, l: C.cyan, a: C.white },
   glass_sturgeon: { d: C.sky, m: C.cyan, l: C.white, a: C.silver },
   old_king_barbel: { d: C.rust, m: C.amber, l: C.butter, a: C.red },
+  dune_goby: { d: C.oak, m: C.sand, l: C.cream, a: C.tan },
+  sandglass_carp: { d: C.oak, m: C.amber, l: C.sand, a: C.butter },
+  bark_chub: { d: C.walnut, m: C.oak, l: C.tan, a: C.green },
+  fernback_trout: { d: C.forest, m: C.green, l: C.lime, a: C.butter },
+  grotto_blindfish: { d: C.steel, m: C.silver, l: C.white, a: C.rose },
+  flint_bass: { d: C.dusk, m: C.slate, l: C.steel, a: C.silver },
+  icebell_minnow: { d: C.sky, m: C.cyan, l: C.white, a: C.navy },
+  frostfin_char: { d: C.navy, m: C.sky, l: C.silver, a: C.white },
+  drizzle_darter: { d: C.slate, m: C.steel, l: C.silver, a: C.sky },
+  glowgill: { d: C.night, m: C.dusk, l: C.slate, a: C.butter },
 };
 
 /** Roll of the picture (radians, negative = nose up-left), so a long fish fills the square like the other icons. */

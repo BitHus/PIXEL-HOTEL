@@ -79,6 +79,8 @@ const SPLASH: [number, number, number] = [0.45, 0.72, 0.95];
 export function createRealmWater3d(h: RealmWater3dHooks) {
   let bucket = { owned: false, water: 0 };
   let busy = false;
+  /** WA4: the last cast hint shown (a hint toasts once until the water, the weather or the hour changes it). */
+  let lastHint: string | null = null;
 
   async function sync(): Promise<void> {
     bucket = await h.api.getRealmBucket();
@@ -144,6 +146,9 @@ export function createRealmWater3d(h: RealmWater3dHooks) {
     }
     if (res.kind === 'refused') return say(res.problem);
     const b = res.bobber;
+    const hint = res.water.hint ?? null;
+    if (hint && hint !== lastHint) h.toast(hint);
+    lastHint = hint;
     h.walker()?.faceTo(b.x + 0.5, b.z + 0.5);
     pond.castAt({ scene: h.scene, at: { x: b.x + 0.5, y: b.y + WATER_TOP, z: b.z + 0.5 } });
   }

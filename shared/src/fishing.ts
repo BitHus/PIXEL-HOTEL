@@ -44,7 +44,7 @@ import {
   FISH_WAIT_MIN_MS,
 } from './config.ts';
 import { fishWeightG } from './fishWeight.ts';
-import { CATCH_TYPES, getCatchType, type CatchType } from './fish.ts';
+import { BASE_CATCH_TYPES, getCatchType, type CatchType } from './fish.ts';
 import type { GameState } from './gameState.ts';
 import { ownedRod } from './gear.ts';
 import { applyChange } from './ledger.ts';
@@ -127,11 +127,11 @@ export type FishInput = { t: 'tap' } | { t: 'press' } | { t: 'release' } | { t: 
 
 /** The catches of a rank, for rolling (fish weigh 3, things 1; see fish.json). */
 export function catchesOfRank(rank: Rank): CatchType[] {
-  return CATCH_TYPES.filter((c) => c.rank === rank);
+  return BASE_CATCH_TYPES.filter((c) => c.rank === rank);
 }
 
 /** Rolls what bites: a rank by RANK_WEIGHTS times the rod's multiplier, then one catch of that rank by weight. */
-export function rollCatch(rng: Rng, multiplier: Partial<Record<Rank, number>> = {}, pool: readonly CatchType[] = CATCH_TYPES): { type: CatchType; rank: Rank } {
+export function rollCatch(rng: Rng, multiplier: Partial<Record<Rank, number>> = {}, pool: readonly CatchType[] = BASE_CATCH_TYPES): { type: CatchType; rank: Rank } {
   const rank = rollRank(rng, multiplier, RANKS.filter((r) => pool.some((c) => c.rank === r)));
   const options = pool.filter((c) => c.rank === rank);
   const total = options.reduce((a, c) => a + c.weight, 0);
