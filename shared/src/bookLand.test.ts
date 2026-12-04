@@ -8,6 +8,7 @@ import {
   LAND_REWARDS_PROPOSED,
   LAND_REWARD_STEPS_OK,
   LAND_TAB_INFO,
+  LAND_TAB_OLD_LAND,
   LAND_WEATHER,
   addSightings,
   bookLandOn,
@@ -101,6 +102,8 @@ describe('an entry flips on its first fact', () => {
     expect(landProgress(landFacts(s)).found).toBe(0);
     const t = { ...s, realm: { ...s.realm, landmarks: { old_well: 5, hollow_oak: 6 }, lanternHunt: [2, 2, 9, -1] } };
     const f = landFacts(t, { 'weather:clear': 1 });
+    expect(f.island).toBe(t.realm.gen === 2);
+    expect(landFacts({ ...t, realm: { ...t.realm, gen: 1 } }).island).toBe(false);
     expect(f.lanterns).toEqual([2]);
     expect(landGroupProgress(f, 'landmark')).toEqual({ found: 2, total: LANDMARKS.length });
     expect(landGroupProgress(f, 'lantern')).toEqual({ found: 1, total: LANTERN_HUNT_COUNT });
@@ -174,7 +177,7 @@ describe('the flag and the words', () => {
     expect(bookLandOn({ life: false })).toBe(false);
   });
   it('lines are calm: no exclamation mark, no pressure words, tavern never inn', () => {
-    const texts = [LAND_TAB_INFO, ...landEntries().flatMap((e) => [e.name, e.line, e.hint])];
+    const texts = [LAND_TAB_INFO, LAND_TAB_OLD_LAND, ...landEntries().flatMap((e) => [e.name, e.line, e.hint])];
     for (const t of texts) {
       expect(t, t).not.toMatch(/!|hurry|only today|limited|\binn\b/i);
       expect(t.length, t).toBeLessThanOrEqual(90);

@@ -17,6 +17,7 @@ import {
   guideAutoEvents, guideBrewWait, brewWaitPoints, type BrewWait, guideStock, guideWaiting, newEntries, pointsFree, travelGuide, squarePointerAt, xpForNextLevel,
   LAND_DEED_KEY, guideV2CanDoNow, landDeedDue, onOwnLand,
   GUIDE_FIRST_SEED_KEY, GUIDE_V2_SEED_STEP, firstSeedPityStep, firstSeedPityUndo, isSeedId, parseFirstSeedPity, serializeFirstSeedPity,
+  bookLandOn, landFacts,
   type FirstTenStep, type FurnitureItem, type GameAPI, type GuideStock, type Player, type Room, type RoomKind, type TavernView,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
@@ -31,6 +32,10 @@ import { freeArea } from '../core/freeArea.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
 import { createBookPanel } from '../../ui/bookPanel.ts';
+import '../../ui/bookLand.css';
+import { lifeFlags } from '../../api/lifeFlags.ts';
+import { loadSightings } from '../../api/landSightings.ts';
+import { startLandSightings } from './landSightings3d.ts';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { el } from '../../ui/dom.ts';
 import { createFirstTenGuide } from '../../ui/firstTenGuide.ts';
@@ -158,9 +163,12 @@ export function setupProgress3d(h: Progress3dHooks) {
       }
       await after();
     });
-  });
+  }, { land: bookLandOn(lifeFlags()) });
+  startLandSightings(() => Date.now()); // LW13: critters and weather seen on the land (this device only; behind ?life=1)
   panels.add('book', book.el, () => {
     void api.getPlayer().then(async (p) => {
+      // LW13 BOOK OF THE LAND: the land facts of the save + this device's sightings (read when the Book opens).
+      if (bookLandOn(lifeFlags())) book.setLand(landFacts({ realm: (await api.getRealm()).realm, player: p }, loadSightings()));
       book.refresh(p, true);
       await api.bookOpened();
       bookBtn.querySelector<HTMLElement>('.new-dot')!.hidden = true;

@@ -24,6 +24,8 @@ export const LAND_GROUP_NAMES: Record<LandGroup, string> = { landmark: 'Landmark
 const COUNTED: readonly LandGroup[] = ['landmark', 'lantern', 'find'];
 
 export const LAND_TAB_NAME = 'Land';
+/** Shown on an old (generator 1) land. */
+export const LAND_TAB_OLD_LAND = 'This old land has no landmarks, lanterns or daily finds.';
 export const LAND_TAB_INFO = 'What you found on your land. Sightings are kept on this device and do not count.';
 
 interface NamedRow {
@@ -126,10 +128,12 @@ export interface LandFacts {
   lanterns: readonly number[];
   seen: SeenMap;
   sightings: LandSightings;
+  /** False = an old (generator 1) land: it has no landmarks, lanterns or daily finds, so the counted entries stay grey there. Missing = true. */
+  island?: boolean;
 }
 
-export function landFacts(state: { realm: Pick<GameState['realm'], 'landmarks' | 'lanternHunt'>; player: { seen: SeenMap } }, sightings: LandSightings = {}): LandFacts {
-  return { landmarks: state.realm.landmarks ?? {}, lanterns: lanternsFound(state.realm), seen: state.player.seen, sightings };
+export function landFacts(state: { realm: Pick<GameState['realm'], 'landmarks' | 'lanternHunt'> & { gen?: number }; player: { seen: SeenMap } }, sightings: LandSightings = {}): LandFacts {
+  return { landmarks: state.realm.landmarks ?? {}, lanterns: lanternsFound(state.realm), seen: state.player.seen, sightings, island: state.realm.gen === 2 };
 }
 
 export interface LandFound {

@@ -9,6 +9,7 @@ import { REALM_CHUNK, type RealmGrid } from '@pixel-hotel/shared';
 import { lifeFlags } from '../../api/lifeFlags.ts';
 import { activeQuality } from '../core/qualityStage3d.ts';
 import { BoxBatch } from './boxBatch.ts';
+import { noteCritterShown } from './critterSeenNow.ts';
 import { CRITTER_MODELS, CRITTER_PARTS_MAX, CRITTER_REPICK_STEP, type Critter, type CritterLand, critterLandOf, critterPose, crittersOf, newCritter, stepCritter } from './critterPlan.ts';
 
 const tmp = { model: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), p: new THREE.Vector3(), s: new THREE.Vector3(1, 1, 1) };
@@ -72,6 +73,7 @@ export class RealmCritters3d {
       const pose = critterPose(L.c, t, still);
       if (!pose.visible) continue;
       shown++;
+      noteCritterShown(L.c.spot.kind); // LW13: the Book of the Land's sightings
       e.set(0, pose.yaw, 0);
       model.compose(p.set(pose.x, pose.y, pose.z), q.setFromEuler(e), s);
       for (const pt of CRITTER_MODELS[L.c.spot.kind]) {

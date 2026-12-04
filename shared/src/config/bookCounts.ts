@@ -10,3 +10,5 @@ export const CALENDAR_WEEKS = 2;
 export const LAND_WEATHER_SEEN_MIN = 0.25;
 /** The device's sightings list never holds more entries than this (the list is the fixed critter + weather kinds; a guard against junk). */
 export const LAND_SIGHTINGS_MAX = 32;
+/** The client looks for new sightings (critters in view, the weather) this often. */
+export const LAND_SIGHTINGS_CHECK_MS = 2000;
