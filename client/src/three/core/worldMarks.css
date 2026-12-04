@@ -216,3 +216,12 @@
   border-left: 6px solid var(--wm-plain);
   filter: drop-shadow(0 0 0.5px var(--wm-ink)) drop-shadow(0 0 0.5px var(--wm-ink));
 }
+
+/* The marks hide where the old service tags hid (OWNER PHONE 2 DEC #1): under an open panel or drawer, the start card, and outside the tavern rooms. */
+#ui:has(.panel:not([hidden]):not(.panel-leaving)) .world-marks,
+#ui.ch3d-on .world-marks,
+#ui.inv3d-on .world-marks,
+#ui:has(.sb3-card:not([hidden]), .sb3-land:not([hidden])) .world-marks,
+body:is(.in-realm3d, .in-mine3d, .in-crypt3d) #ui .world-marks {
+  visibility: hidden;
+}
