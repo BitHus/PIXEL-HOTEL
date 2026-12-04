@@ -16,16 +16,49 @@ describe('gem looks (owner 2 Dec)', () => {
     expect(gemLookOf(3).denom).toBe(1);
   });
 
-  it('the faceted gem uses only its Endesga ramp colours and faces outward', () => {
-    const g = gemGeometry(GEM_LOOKS[25].ramp);
-    const pos = g.getAttribute('position');
-    expect(pos.count).toBe(8 * 4 * 3); // 8 sides like the currency icon (GEM R3)
-    const col = g.getAttribute('color');
-    const hexes = new Set<string>();
-    for (let i = 0; i < col.count; i++) hexes.add(`#${new THREE.Color(col.getX(i), col.getY(i), col.getZ(i)).getHexString()}`);
-    for (const h of hexes) expect(inPalette(h)).toBe(true);
-    expect(hexes.size).toBeGreaterThanOrEqual(2);
-    g.dispose();
+  it('GS2: each cut uses only its Endesga ramp, all three steps, faces outward and stays cheap (<= 112 triangles)', () => {
+    for (const d of GEM_DENOMS) {
+      const g = gemGeometry(d);
+      const pos = g.getAttribute('position');
+      expect(pos.count / 3).toBeLessThanOrEqual(112);
+      const col = g.getAttribute('color');
+      const hexes = new Set<string>();
+      for (let i = 0; i < col.count; i++) hexes.add(`#${new THREE.Color(col.getX(i), col.getY(i), col.getZ(i)).getHexString()}`);
+      for (const h of hexes) expect(inPalette(h)).toBe(true);
+      expect(hexes.size).toBe(3);
+      // outward: every triangle's normal points away from the bounding-box centre
+      const c = new THREE.Vector3();
+      g.boundingBox!.getCenter(c);
+      const a = new THREE.Vector3(), b = new THREE.Vector3(), e = new THREE.Vector3();
+      let inward = 0;
+      for (let i = 0; i < pos.count; i += 3) {
+        a.fromBufferAttribute(pos, i);
+        b.fromBufferAttribute(pos, i + 1).sub(a);
+        e.fromBufferAttribute(pos, i + 2).sub(a);
+        const n = b.clone().cross(e);
+        const m = a.clone().add(b.clone().multiplyScalar(1 / 3)).add(e.clone().multiplyScalar(1 / 3)).sub(c);
+        if (n.dot(m) < -1e-9) inward++;
+      }
+      expect(inward).toBe(0);
+      g.dispose();
+    }
+  });
+
+  it('GS2: five silhouettes by proportion: round chip ~1:1, baguette long, kite tall, brilliant wide, heart upright', () => {
+    const size = (d: (typeof GEM_DENOMS)[number]): THREE.Vector3 => {
+      const g = gemGeometry(d);
+      const s = new THREE.Vector3();
+      g.boundingBox!.getSize(s);
+      g.dispose();
+      return s;
+    };
+    const one = size(1), five = size(5), kite = size(25), wide = size(100), heart = size(500);
+    expect(one.x / one.y).toBeGreaterThan(1.1);
+    expect(one.x / one.y).toBeLessThan(1.45);
+    expect(five.x / five.z).toBeGreaterThan(2.2); // the long gem
+    expect(kite.y / kite.x).toBeGreaterThan(1.8); // tall
+    expect(wide.x / wide.y).toBeGreaterThan(1.6); // wide
+    expect(heart.z / heart.x).toBeLessThan(0.5); // a standing heart: flat front, thin side
   });
 });
 

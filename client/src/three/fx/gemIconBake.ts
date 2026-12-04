@@ -1,15 +1,21 @@
-// DEV-ONLY (client/three-gem.html; never built): bakes the GEM R3 currency icons (fx/gemIcon3d.ts) to PNG data URLs:
-//   one  = the big brilliant (HUD pill, 28 px and up), pile = three of them, at 32 / 48 / 64 / 128 px;
-//   small = the 6-sided kite for 18-24 px (price tags, chips, the +N chip), one per denomination ramp (1 blue .. 500 crimson), 24 / 48 / 128 px;
-//   pink = the gem MATERIAL (plum / orchid / rose big brilliant), 32 / 128 px.
+// DEV-ONLY (client/three-gem.html; never built): bakes the currency gem icons to PNG data URLs. GS2 (4 Dec): every currency gem is
+// its denomination's OWN CUT from fx/gemShapes.ts (the same drawing as the 3D drops):
+//   one  = the 1-gem ROUND CHIP (HUD pill; owner rule: pill, prices, shop, quests and rewards only ever show the 1-gem), pile = three
+//          round chips, at 32 / 48 / 64 / 128 px;
+//   small = one per denomination (1 round chip, 5 baguette, 25 tall kite, 100 wide brilliant, 500 heart), 24 / 48 / 128 px; the 5..500
+//          appear only in drops / payouts / pickups (fx/moneyFly3d.ts);
+//   pink = the gem MATERIAL (plum / orchid / rose, the old R3 brilliant of fx/gemIcon3d.ts), 32 / 128 px;
+//   drops = the five 3D drop gems (GemLayer) in a row, for the GS2 sheet.
 // Each is rendered at 4x, halved with smoothing, then gets a 1 px dark warm outline so the silhouette holds on cream.
 // window.__gem = { one: { 32: url, ... }, pile, small: { 1: { 24: url, ... }, 5: ... }, pink }. e2e/tools/gem-bake.mjs saves them.
 import * as THREE from 'three';
-import { GEM_DENOMS, PALETTE, PALETTE_NAMES } from '@pixel-hotel/shared';
+import { GEM_DENOMS, PALETTE, PALETTE_NAMES, type GemDenom } from '@pixel-hotel/shared';
 import { cameraOffset, ISO_PITCH, ISO_YAW0 } from '../core/isoCamera.ts';
 import { fitSquare } from '../thumbs/thumbCache.ts';
-import { GEM_BLUE, GEM_ICON_SMALL, GEM_PINK, gemIconModel, type GemIconOpts } from './gemIcon3d.ts';
+import { GEM_BLUE, GEM_PINK, gemIconModel, type GemIconOpts } from './gemIcon3d.ts';
 import { GEM_LOOKS } from './gemLook.ts';
+import { GemLayer } from './gems3d.ts';
+import { gemShapeGeometry, gemShapeGlint } from './gemShapes.ts';
 
 const q = new URLSearchParams(location.search);
 const TURN = ((Number(q.get('turn') ?? 20) || 0) * Math.PI) / 180;
@@ -39,11 +45,32 @@ const viewAxis = new THREE.Vector3(off.x, off.y, off.z).normalize(); // turning 
 
 type Kind = 'one' | 'pile' | 'small' | 'pink';
 
-/** One gem (turned), the pile of three, the small kite or the pink material gem; positions use the camera's right / toward-camera axes. */
-function build(kind: Kind, opts: GemIconOpts): THREE.Group {
+/** GS2: icon turn per cut (degrees about Y, on top of facing the camera): enough to show a side facet, the silhouette stays clear. */
+const CUT_TURN: Record<GemDenom, number> = { 1: 11, 5: 14, 25: 15, 100: 9, 500: -16 };
+/** Tip the top AWAY from the camera (degrees) so the pavilion shows (a brilliant seen only from above reads as a coin), and a roll in
+ *  the picture plane (the baguette lies on a rising diagonal: bigger in the square, never a thin stick). */
+const CUT_TILT: Record<GemDenom, number> = { 1: 4, 5: -8, 25: 4, 100: 8, 500: 0 };
+const CUT_ROLL: Record<GemDenom, number> = { 1: 0, 5: 22, 25: -8, 100: 0, 500: 0 };
+
+/** GS2: one currency gem of its own cut (fx/gemShapes.ts), the front facing the camera, lit from the top-left; matte like GEM R3. */
+function cutModel(denom: GemDenom, turn: number, glint: boolean): THREE.Group {
+  const grp = new THREE.Group();
+  const rad = Math.PI / 180;
+  const orient = new THREE.Matrix4()
+    .makeRotationAxis(viewAxis, CUT_ROLL[denom] * rad)
+    .multiply(new THREE.Matrix4().makeRotationAxis(right, -CUT_TILT[denom] * rad))
+    .multiply(new THREE.Matrix4().makeRotationY(yaw + CUT_TURN[denom] * rad + turn));
+  const mat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.4, metalness: 0, specularIntensity: 0.2, flatShading: true });
+  grp.add(new THREE.Mesh(gemShapeGeometry(denom, GEM_LOOKS[denom].ramp, keyPos, { orient, lightCut: 0.55, midCut: 0.02 }), mat));
+  if (glint) grp.add(gemShapeGlint(denom, orient, denom === 500 ? 1.1 : 1.45));
+  return grp;
+}
+
+/** One gem, the pile of three round chips, a denomination's small gem, or the pink material gem (old R3 brilliant). */
+function build(kind: Kind, opts: GemIconOpts, denom: GemDenom = 1): THREE.Group {
   const g = new THREE.Group();
   const put = (s: number, r: number, t: number, y: number, turn: number, glint = true, tiltDeg = 0): void => {
-    const m = gemIconModel(TURN + turn, keyPos, glint, kind === 'pile' ? { ...opts, shape: GEM_ICON_SMALL } : opts);
+    const m = kind === 'pink' ? gemIconModel(TURN + turn, keyPos, glint, opts) : cutModel(denom, turn, glint);
     m.scale.setScalar(s);
     if (tiltDeg) m.rotateOnWorldAxis(viewAxis, (tiltDeg * Math.PI) / 180);
     m.position.copy(right.clone().multiplyScalar(r).add(toCam.clone().multiplyScalar(t))).setY(y);
@@ -51,11 +78,10 @@ function build(kind: Kind, opts: GemIconOpts): THREE.Group {
   };
   if (kind !== 'pile') put(1, 0, 0, 0, 0);
   else {
-    // R3 (critic: the even 2-over-1 read as a clover): an uneven heap. Back-left biggest of the back two and highest, back-right smaller,
-    // dropped lower and tipped over to the right; the front gem a little left of centre; ONE glint (the front gem)
-    put(0.95, -0.66, -0.6, 0.48, 0.3, false);
-    put(0.78, 0.86, -0.35, 0.12, -0.25, false, -24);
-    put(1, -0.08, 0.75, -0.32, 0);
+    // an uneven heap of three round chips: back-left biggest and highest, back-right smaller and tipped, front a little left; ONE glint
+    put(0.95, -0.66, -0.6, 0.55, 0.3, false);
+    put(0.8, 0.9, -0.35, 0.18, -0.25, false, -24);
+    put(1, -0.08, 0.75, -0.3, 0);
   }
   return g;
 }
@@ -97,8 +123,8 @@ function finish(src: HTMLCanvasElement, size: number, outlinePx: number): string
   return c.toDataURL('image/png');
 }
 
-function bake(kind: Kind, sizes: readonly number[], opts: GemIconOpts, fillShare: number, outlineOf: (size: number) => number): Record<number, string> {
-  const g = build(kind, opts);
+function bake(kind: Kind, sizes: readonly number[], opts: GemIconOpts, fillShare: number, outlineOf: (size: number) => number, denom: GemDenom = 1): Record<number, string> {
+  const g = build(kind, opts, denom);
   scene.add(g);
   g.updateMatrixWorld(true);
   camera.position.set(off.x, off.y, off.z);
@@ -130,13 +156,38 @@ function bake(kind: Kind, sizes: readonly number[], opts: GemIconOpts, fillShare
 const bigOutline = (): number => 1; // 1 px at every size: 2 px left a warm halo at 96 px on NIGHT / INK (critic r3)
 const smallOutline = (): number => 1;
 const small: Record<number, Record<number, string>> = {};
-for (const d of GEM_DENOMS) small[d] = bake('small', [24, 48, 128], { shape: GEM_ICON_SMALL, ramp: GEM_LOOKS[d].ramp }, 0.84, smallOutline);
+for (const d of GEM_DENOMS) small[d] = bake('small', [24, 48, 128], {}, 0.86, smallOutline, d);
 const result = {
   one: bake('one', [32, 48, 64, 128], { ramp: GEM_BLUE }, 0.8, bigOutline),
   pile: bake('pile', [32, 48, 64, 128], { ramp: GEM_BLUE }, 0.82, bigOutline),
   small,
   pink: bake('pink', [32, 128], { ramp: GEM_PINK }, 0.8, bigOutline),
 };
+/** GS2: the five 3D DROP gems (fx/gems3d.ts GemLayer, the in-game instanced models) in a row on the iso camera, 640 x 200, plus a 4x zoom. */
+function bakeDrops(w: number, h: number, zoom: number): string {
+  const holder = new THREE.Group();
+  const layer = new GemLayer(holder, 8);
+  layer.begin();
+  GEM_DENOMS.slice().reverse().forEach((d, i) => {
+    const p = right.clone().multiplyScalar((i - 2) * 0.62);
+    layer.gem(d, p.x, 0, p.z, 0.35, 1, 0);
+  });
+  layer.end(0);
+  scene.add(holder);
+  const aspect = w / h;
+  const halfH = 0.26 / zoom;
+  camera.position.set(off.x, off.y + 0.1, off.z);
+  camera.lookAt(0, 0.1, 0);
+  Object.assign(camera, { left: -halfH * aspect * 1.9, right: halfH * aspect * 1.9, top: halfH * 1.9, bottom: -halfH * 1.9 });
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h, false);
+  renderer.render(scene, camera);
+  const url = renderer.domElement.toDataURL('image/png');
+  scene.remove(holder);
+  layer.dispose();
+  return url;
+}
+(result as Record<string, unknown>).drops = bakeDrops(640, 200, 1);
 const show = document.getElementById('show')!;
 for (const url of [...Object.values(result.one), ...Object.values(result.pile), ...Object.values(result.small[1]!), ...Object.values(result.pink)]) {
   const img = document.createElement('img');

@@ -1,5 +1,6 @@
 // GEM LOOKS + PICKUP CURVES (owner 2 Dec): pure numbers for the 3D gems (fx/gems3d.ts) and every ground-drop fly-in. No three.js here.
-// A gem's look follows its DENOMINATION (shared/src/gemStacks.ts): 1 blue, 5 green, 25 violet, 100 amber, 500 crimson, each a bit bigger.
+// A gem's look follows its DENOMINATION (shared/src/gemStacks.ts): 1 blue round chip, 5 green baguette, 25 violet tall kite, 100 amber wide
+// brilliant, 500 crimson heart (GS2 cuts in fx/gemShapes.ts), each a bit bigger.
 // The curves are functions of time only (never of frames), so 30 and 144 fps look the same.
 import { DROP_MAGNET_PX, gemDenomOf, type GemDenom, type PaletteName } from '@pixel-hotel/shared';
 

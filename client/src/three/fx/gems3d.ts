@@ -1,4 +1,4 @@
-// 3D GEMS + PICKUP POPS (owner 2 Dec): five code-built faceted gems, one per denomination (fx/gemLook.ts: 1 blue, 5 green, 25 violet,
+// 3D GEMS + PICKUP POPS (owner 2 Dec): five code-built faceted gems, one CUT per denomination (GS2, fx/gemShapes.ts) (fx/gemLook.ts: 1 blue, 5 green, 25 violet,
 // 100 amber, 500 crimson, growing with value), drawn INSTANCED: one InstancedMesh per denomination (5 draw calls for any number of gems),
 // shared geometry and materials made once per layer, nothing allocated per gem or per frame. A twinkle (instanced glints) and the
 // COLLECT POP (instanced particles, pooled) live here too.
@@ -7,61 +7,16 @@
 // on flyCurve and pops. Draws only: positions come from the rules (dungeon run pickups / drops).
 import * as THREE from 'three';
 import { GEM_DENOMS, PALETTE, PALETTE_NAMES, type GemDenom, type PaletteName } from '@pixel-hotel/shared';
+import { gemShapeGeometry } from './gemShapes.ts';
 import { FLY_IN_S, flyCurve, followK, GEM_BASE_RADIUS, GEM_LOOKS, gemBob, gemLookOf, sparkleOf } from './gemLook.ts';
 
 const hexOf = (n: PaletteName): string => PALETTE[PALETTE_NAMES.indexOf(n)]!;
 /** Light from the top-left, a little toward the camera. */
 const LIGHT = new THREE.Vector3(-0.6, 0.75, 0.35).normalize();
 
-/** A chunky brilliant cut (8 sides like the currency icon, fx/gemIcon3d.ts: table, crown, girdle, pavilion), unit girdle radius, flat faces coloured by the ramp. */
-export function gemGeometry(ramp: readonly [PaletteName, PaletteName, PaletteName]): THREE.BufferGeometry {
-  const N = 8;
-  const ring = (r: number, y: number, turn = 0): THREE.Vector3[] =>
-    Array.from({ length: N }, (_, i) => new THREE.Vector3(Math.cos(((i + turn) / N) * Math.PI * 2) * r, y, Math.sin(((i + turn) / N) * Math.PI * 2) * r));
-  const table = ring(0.55, 0.62, 0.5);
-  const girdle = ring(1, 0.22);
-  const top = new THREE.Vector3(0, 0.62, 0);
-  const culet = new THREE.Vector3(0, -0.8, 0);
-  const tris: [THREE.Vector3, THREE.Vector3, THREE.Vector3][] = [];
-  for (let i = 0; i < N; i++) {
-    const j = (i + 1) % N;
-    tris.push([top, table[i]!, table[j]!]);
-    tris.push([table[i]!, girdle[i]!, girdle[j]!], [table[i]!, girdle[j]!, table[j]!]);
-    tris.push([girdle[i]!, culet, girdle[j]!]);
-  }
-  const dark = new THREE.Color(hexOf(ramp[0]));
-  const mid = new THREE.Color(hexOf(ramp[1]));
-  const light = new THREE.Color(hexOf(ramp[2]));
-  const pos: number[] = [];
-  const col: number[] = [];
-  const centre = new THREE.Vector3(0, 0, 0);
-  const e1 = new THREE.Vector3();
-  const e2 = new THREE.Vector3();
-  const n = new THREE.Vector3();
-  const mid3 = new THREE.Vector3();
-  for (const t of tris) {
-    let [a, b, c] = t;
-    e1.subVectors(b, a);
-    e2.subVectors(c, a);
-    n.crossVectors(e1, e2).normalize();
-    mid3.copy(a).add(b).add(c).multiplyScalar(1 / 3).sub(centre);
-    // Outward faces only (three.js front face = counter-clockwise from outside).
-    if (n.dot(mid3) < 0) {
-      [b, c] = [c, b];
-      n.negate();
-    }
-    const lit = n.dot(LIGHT);
-    const face = n.y > 0.95 ? light : lit > 0.45 ? light : lit > -0.1 ? mid : dark;
-    for (const v of [a, b, c]) {
-      pos.push(v.x, v.y, v.z);
-      col.push(face.r, face.g, face.b);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  g.computeVertexNormals();
-  return g;
+/** GS2: the in-world gem of a denomination (fx/gemShapes.ts: 1 round chip, 5 baguette, 25 tall kite, 100 wide brilliant, 500 heart), flat facets in its ramp. */
+export function gemGeometry(denom: GemDenom): THREE.BufferGeometry {
+  return gemShapeGeometry(denom, GEM_LOOKS[denom].ramp, LIGHT);
 }
 
 interface Particle {
@@ -83,6 +38,8 @@ const PARTICLES_PER_POP = 7;
 export class GemLayer {
   readonly group = new THREE.Group();
   private readonly meshes = new Map<GemDenom, THREE.InstancedMesh>();
+  /** GS2: per cut, the lowest point (the gem rests on it) and the height (the glint sits above the top), in unit-gem space. */
+  private readonly rest = new Map<GemDenom, { low: number; high: number }>();
   private readonly counts = new Map<GemDenom, number>();
   private readonly glints: THREE.InstancedMesh;
   private glintCount = 0;
@@ -106,7 +63,10 @@ export class GemLayer {
         emissive: new THREE.Color(hexOf(look.ramp[1])),
         emissiveIntensity: 0.32,
       });
-      const m = new THREE.InstancedMesh(gemGeometry(look.ramp), material, capacity);
+      const geo = gemGeometry(d);
+      const box = geo.boundingBox!;
+      this.rest.set(d, { low: box.min.y, high: box.max.y });
+      const m = new THREE.InstancedMesh(geo, material, capacity);
       m.count = 0;
       m.frustumCulled = false;
       m.name = `gem${d}`;
@@ -140,7 +100,8 @@ export class GemLayer {
     const i = this.counts.get(look.denom)!;
     if (i >= this.capacity) return;
     const r = GEM_BASE_RADIUS * look.scale * scale;
-    this.o.position.set(x, y + r * 0.8, z);
+    const rest = this.rest.get(look.denom)!;
+    this.o.position.set(x, y - rest.low * r * 1.05, z);
     this.o.rotation.set(0, spin, 0);
     this.o.scale.set(r, r * 1.05, r);
     this.o.updateMatrix();
@@ -149,7 +110,7 @@ export class GemLayer {
     if (sparkle > 0.02 && this.glintCount + 2 <= this.capacity * 2) {
       const s = r * 0.9 * sparkle;
       const gx = x - r * 0.35;
-      const gy = y + r * 1.45;
+      const gy = y + (rest.high - rest.low) * r * 1.05 + r * 0.1;
       for (const rz of [0, Math.PI / 2]) {
         this.o.position.set(gx, gy, z + r * 0.3);
         this.o.rotation.set(0, 0, rz);

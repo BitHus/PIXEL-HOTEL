@@ -12,7 +12,7 @@ import { chromium } from 'playwright';
 const args = process.argv.slice(2);
 const live = args.includes('--live');
 const [port = '5393', turn = '20'] = args.filter((a) => !a.startsWith('--'));
-const DIR = 'art-src/ui-icons/gem-r3';
+const DIR = 'art-src/ui-icons/gem-gs2'; // GS2 (was gem-r3)
 fs.mkdirSync(DIR, { recursive: true });
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 900, height: 300 } });
@@ -37,40 +37,44 @@ if (live) {
   console.log('live: ui/icons gem, gems, gem-small*, sprites/icons gems + gem (pink material)');
 }
 
-// SHEET: rows R2 gem (before) / R3 gem / R3 small / R3 pile / small denominations 5..500 / pink material; per background NIGHT, INK,
-// wood, cream: 18, 24, 28, 32, 96 px. Small sizes come from the file the game ships (64 / 48 / 32 px) shrunk like a browser at 1x.
+// GS2 SHEET docs/art-sheets/gem-gs2-before-after.png: per background (NIGHT, INK, wood, cream) a column of rows: the five denominations
+// 1 / 5 / 25 / 100 / 500 BEFORE (gem-gs2/before) and AFTER at 24 px (the shipped 48 px file shrunk like a browser), AFTER at 24 px in
+// GRAYSCALE (shape only), then the pill gem before / after + pile before / after at 28 px; every column x3 nearest so the eye sees the
+// 24 px pixels. Bottom: the 3D drops (fx/gems3d.ts) before / after.
+if (gem.drops) save(`${DIR}/drops.png`, gem.drops);
 const BGS = ['#262b44', '#181425', '#733e39', '#ead4aa'];
-const SIZES = [18, 24, 28, 32, 96];
 const tmp = fs.mkdtempSync(`${DIR}/sheet-`);
-const R2 = 'art-src/ui-icons/gem-r2';
-const rows = [
-  (s) => (s > 64 ? `${R2}/gem-128.png` : `${R2}/gem-64.png`),
-  (s) => (s > 64 ? `${DIR}/gem-128.png` : `${DIR}/gem-64.png`),
-  (s) => (s > 48 ? `${DIR}/gem-small-1-128.png` : `${DIR}/gem-small-1-48.png`),
-  (s) => (s > 64 ? `${DIR}/gems-128.png` : `${DIR}/gems-64.png`),
-  'denoms',
-  (s) => (s > 32 ? `${DIR}/gem-pink-128.png` : `${DIR}/gem-pink-32.png`),
-];
-const tile = (bg, src, s, f) =>
-  execFileSync('magick', ['-size', '112x112', `xc:${bg}`, '(', src, '-filter', 'Triangle', '-resize', `${s}x${s}`, ')', '-gravity', 'center', '-composite', f]);
-const rowFiles = rows.map((pick, r) => {
-  const tiles = [];
-  for (const bg of BGS) {
-    for (const s of SIZES) {
-      const f = `${tmp}/t${r}-${tiles.length}.png`;
-      if (pick === 'denoms') {
-        // the four bigger chip gems side by side at 22 px (96 column: 48 px)
-        const n = s === 96 ? 40 : 22;
-        const parts = [5, 25, 100, 500].map((d) => ['(', `${DIR}/gem-small-${d}-48.png`, '-filter', 'Triangle', '-resize', `${n}x${n}`, ')']).flat();
-        execFileSync('magick', ['-size', '112x112', `xc:${bg}`, '(', ...parts, '-background', 'none', s === 96 ? '-append' : '+append', '-resize', '108x108>', ')', '-gravity', 'center', '-composite', f]);
-      } else tile(bg, pick(s), s, f);
-      tiles.push(f);
-    }
-  }
-  const f = `${tmp}/row${r}.png`;
-  execFileSync('magick', [...tiles, '+append', f]);
+const B = `${DIR}/before`;
+const smallOf = (dir, d) => (dir === B ? (d === 1 ? `${B}/gem-small.png` : `${B}/gem-small-${d}.png`) : `${DIR}/gem-small-${d}-48.png`);
+const m = (...a) => execFileSync('magick', a);
+let n = 0;
+const strip = (bg, files, px, gray = false) => {
+  const f = `${tmp}/s${n++}.png`;
+  const parts = files.flatMap((src) => [
+    '(', '-size', `${px + 12}x${px + 12}`, `xc:${bg}`,
+    '(', src, '-filter', 'Triangle', '-resize', `${px}x${px}`, ...(gray ? ['-colorspace', 'Gray', '-colorspace', 'sRGB'] : []), ')',
+    '-gravity', 'center', '-composite', ')',
+  ]);
+  m(...parts, '+append', f);
   return f;
-});
-execFileSync('magick', [...rowFiles, '-append', '+repage', 'docs/art-sheets/gem-r3.png']);
+};
+const D = [1, 5, 25, 100, 500];
+const cols = [];
+for (const bg of BGS) {
+  const before = strip(bg, D.map((d) => smallOf(B, d)), 24);
+  const after = strip(bg, D.map((d) => smallOf(DIR, d)), 24);
+  const gray = strip(bg, D.map((d) => smallOf(DIR, d)), 24, true);
+  const pill = strip(bg, [`${B}/gem.png`, `${DIR}/gem-64.png`, `${B}/gems.png`, `${DIR}/gems-64.png`], 28);
+  const col = `${tmp}/c${n++}.png`;
+  m(before, after, gray, pill, '-background', bg, '-gravity', 'west', '-append', col);
+  const big = `${tmp}/b${n++}.png`;
+  m(col, '-filter', 'Point', '-resize', '300%', big);
+  cols.push(big);
+}
+const top = `${tmp}/top.png`;
+m(...cols, '-background', '#000000', '+append', top);
+const drops = `${tmp}/drops.png`;
+m('(', `${B}/drops.png`, '-background', '#3a4466', '-flatten', ')', '(', `${DIR}/drops.png`, '-background', '#3a4466', '-flatten', ')', '+append', drops);
+m(top, drops, '-background', '#000000', '-gravity', 'west', '-append', '+repage', 'docs/art-sheets/gem-gs2-before-after.png');
 fs.rmSync(tmp, { recursive: true, force: true });
-console.log('sheet -> docs/art-sheets/gem-r3.png');
+console.log('sheet -> docs/art-sheets/gem-gs2-before-after.png');
