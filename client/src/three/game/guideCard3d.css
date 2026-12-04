@@ -37,7 +37,8 @@
   justify-content: center;
   cursor: pointer;
 }
-#ui .g2-btn > .pixel-icon { width: 28px; height: 28px; }
+/* HUD ICONS R15: the baked signpost charm (128 px, smooth) fills more of its 44 px disc (was 28 px). */
+#ui .g2-btn > .pixel-icon { width: 34px; height: 34px; }
 #ui .g2-dot {
   position: absolute;
   top: 3px;

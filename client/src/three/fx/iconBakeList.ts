@@ -206,7 +206,8 @@ export function furnitureReview(ids: readonly string[]): BakeItem[] {
 /** Tools are drawn with a ramp of their own; as a skill charm the WHOLE tool takes the branch ramp (no oak handle). */
 export function bakeList(nodeBranch: Readonly<Record<string, string>>): BakeItem[] {
   const out: BakeItem[] = [];
-  for (const [name, shape, ramp] of TOOL_UI) out.push({ out: `ui/icons/${name}.png`, shape, ramp, size: 64, group: 'tool' });
+  // HUD ICONS R15: the pickaxe is also the hotbar punch disc, baked at 128 px with the HUD set (fx/hudCharms3d.ts HUD_SIZE)
+  for (const [name, shape, ramp] of TOOL_UI) out.push({ out: `ui/icons/${name}.png`, shape, ramp, size: name === 'pickaxe' ? 128 : 64, group: 'tool' });
   for (const [id, shape, ramp] of TOOL_ITEMS) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'tool' });
   for (const [id, shape, ramp] of ORES) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'ore' });
   for (const [name, [shape, ramp]] of Object.entries(TAB_CHARMS)) out.push({ out: `ui/tabs/${name}.png`, shape, ramp, size: 64, group: 'tab' });

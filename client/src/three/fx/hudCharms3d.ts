@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { C, arc, cy, ext, rb, sp, to, xf, type Part, type Shape, type V3 } from './charmGeo.ts';
 import { TAB_CHARMS, type BakeItem } from './iconBakeList.ts';
+import { HUD_SHAPES_R15 } from './hudCharmsMenu3d.ts';
 
 const R = (d: string, m: string, l: string): { d: string; m: string; l: string } => ({ d, m, l });
 
@@ -194,23 +195,39 @@ export const HUD_SHAPES: Readonly<Record<string, Shape>> = {
   hud_steps: { pose: 'face', parts: () => footsteps() },
   hud_cog: { pose: 'face', roll: 0.1, parts: () => cog() },
   hud_account: { pose: 'face', parts: () => account() },
+  ...HUD_SHAPES_R15,
 };
 
 const IRON = R(C.slate, C.steel, C.silver);
 const NONE = R(C.walnut, C.oak, C.sand);
-/** The bake list of ?set=hud: the corner stack and the punch disc, 64 px each (the HUD shows them at 28 to 34 CSS px). */
+/** HUD ICONS R15 (HI1): every HUD charm ships at 128 px (drawn at 24 to 36 CSS px with image-rendering auto: crisp on DPR 3 phones). */
+export const HUD_SIZE = 128;
+/** One HUD bake item: a 128 px action charm. */
+const hud = (name: string, shape: string, ramp = NONE): BakeItem => ({ out: `ui/icons/${name}.png`, shape, ramp, size: HUD_SIZE, group: 'action' });
+/** The bake list of ?set=hud: the corner stack, the punch disc, the hotbar bag, the guide disc, the Menu tiles and the action buttons. */
 export const HUD_BAKE: readonly BakeItem[] = [
-  { out: 'ui/icons/worlds.png', shape: 'hud_globe', ramp: NONE, size: 64, group: 'action' },
-  { out: 'ui/icons/catalog.png', shape: 'hud_catalog', ramp: NONE, size: 64, group: 'action' },
-  { out: 'ui/icons/build.png', shape: 'hud_build', ramp: NONE, size: 64, group: 'action' },
-  { out: 'ui/icons/pickaxe.png', shape: 'pickaxe', ramp: IRON, size: 64, group: 'tool' },
+  { out: 'ui/icons/worlds.png', shape: 'hud_globe', ramp: NONE, size: HUD_SIZE, group: 'action' },
+  { out: 'ui/icons/catalog.png', shape: 'hud_catalog', ramp: NONE, size: HUD_SIZE, group: 'action' },
+  { out: 'ui/icons/build.png', shape: 'hud_build', ramp: NONE, size: HUD_SIZE, group: 'action' },
+  { out: 'ui/icons/pickaxe.png', shape: 'pickaxe', ramp: IRON, size: HUD_SIZE, group: 'tool' },
   // R14: the hotbar bag, the guide disc (+ the Try next tile), the Settings and Account tiles
-  { out: 'ui/icons/bag.png', shape: 'hud_bag', ramp: NONE, size: 64, group: 'action' },
-  { out: 'ui/icons/firststeps.png', shape: 'hud_signpost', ramp: NONE, size: 64, group: 'action' },
-  { out: 'ui/icons/settings.png', shape: 'hud_cog', ramp: NONE, size: 64, group: 'action' },
-  { out: 'ui/icons/account.png', shape: 'hud_account', ramp: NONE, size: 64, group: 'action' },
+  { out: 'ui/icons/bag.png', shape: 'hud_backpack', ramp: NONE, size: HUD_SIZE, group: 'action' },
+  { out: 'ui/icons/firststeps.png', shape: 'hud_signpost', ramp: NONE, size: HUD_SIZE, group: 'action' },
+  { out: 'ui/icons/settings.png', shape: 'hud_cog', ramp: NONE, size: HUD_SIZE, group: 'action' },
+  { out: 'ui/icons/account.png', shape: 'hud_account', ramp: NONE, size: HUD_SIZE, group: 'action' },
   // R14: Menu tiles that reuse the panel TAB charm of the same name (one drawing for the tab row and the Menu)
-  ...(['quest', 'journal', 'workshop', 'house'] as const).map((n): BakeItem => ({ out: `ui/icons/${n}.png`, shape: TAB_CHARMS[n]![0], ramp: TAB_CHARMS[n]![1], size: 64, group: 'action' })),
+  ...(['quest', 'journal'] as const).map((n): BakeItem => hud(n, TAB_CHARMS[n]![0], TAB_CHARMS[n]![1])),
+  // R15: the rest of the HUD and Menu glyphs. Menu tiles with a panel tab of the same meaning reuse its charm (packs, glass, pond fish,
+  // run potion / food); the workshop anvil and the room house got their own lighter / taller HUD drawings (R14 critique).
+  hud('workshop', 'hud_anvil'), hud('house', 'hud_house'),
+  hud('packs', TAB_CHARMS.packs![0], TAB_CHARMS.packs![1]), hud('glass', TAB_CHARMS.glass![0], TAB_CHARMS.glass![1]),
+  hud('fish', TAB_CHARMS.fish![0], TAB_CHARMS.fish![1]), hud('run_potion', TAB_CHARMS.potion![0], TAB_CHARMS.potion![1]),
+  hud('run_food', TAB_CHARMS.food![0], TAB_CHARMS.food![1]),
+  hud('avatar', 'hud_tunic'), hud('camera', 'hud_camera'), hud('smile', 'hud_smile'), hud('board', 'hud_board'), hud('lantern', 'hud_lantern'),
+  hud('sign_open', 'hud_sign_open'), hud('sign_shut', 'hud_sign_shut'), hud('skills', 'hud_skills'), hud('run_leave', 'hud_leave'),
+  hud('punch', 'hud_fist'), hud('jump', 'hud_jump'), hud('dodge', 'hud_dodge'), hud('more', 'hud_more'),
+  // R15: the rest of the emote wheel, so its five discs match the smile
+  hud('big_smile', 'hud_big_smile'), hud('sleep', 'hud_moon'), hud('heart', TAB_CHARMS.heart![0], TAB_CHARMS.heart![1]),
 ];
 /** R14 dev only (art-src, never shipped): the guide candidate that lost the 24 px silhouette test. */
 export const HUD_CANDIDATES: readonly BakeItem[] = [{ out: 'ui/icons/firststeps_steps.png', shape: 'hud_steps', ramp: NONE, size: 64, group: 'action' }];

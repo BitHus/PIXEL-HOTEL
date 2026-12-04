@@ -28,6 +28,8 @@
   height: 48px;
   image-rendering: pixelated;
 }
+/* HUD ICONS R15: the packs fallback (no cover art) is a smooth 128 px baked charm: no nearest-neighbour down-scale. */
+.pack-card .pack-icon:not(.pack-cover) img { image-rendering: auto; }
 .pack-card .pack-open {
   display: flex;
   align-items: center;

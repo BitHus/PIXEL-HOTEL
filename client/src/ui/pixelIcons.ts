@@ -13,7 +13,10 @@ for (const [path, url] of Object.entries(ART_URLS)) ART[path.slice(path.lastInde
 /** ICON CHARMS R1 (3 Dec): these ui/icons PNGs are smooth 3D renders (fx/iconBakeList.ts TOOL_UI; HUD ICONS R13: the corner stack, fx/hudCharms3d.ts), drawn without pixelation. */
 const RENDERED: ReadonlySet<string> = new Set(['pickaxe', 'axe', 'sword', 'hammer', 'rod', 'shovel', 'worlds', 'catalog', 'build',
   // HUD ICONS R14: the hotbar bag, the guide disc, Settings, Account and four Menu tiles (fx/hudCharms3d.ts)
-  'bag', 'firststeps', 'settings', 'account', 'quest', 'journal', 'workshop', 'house']);
+  'bag', 'firststeps', 'settings', 'account', 'quest', 'journal', 'workshop', 'house',
+  // HUD ICONS R15: the rest of the HUD, Menu, run and action glyphs and the emote wheel (fx/hudCharmsMenu3d.ts; 128 px bakes)
+  'packs', 'glass', 'fish', 'run_potion', 'run_food', 'run_leave', 'avatar', 'camera', 'smile', 'big_smile', 'sleep', 'heart', 'board',
+  'lantern', 'sign_open', 'sign_shut', 'skills', 'punch', 'jump', 'dodge', 'more']);
 
 type PixelMap = { rows: string[]; colors: Record<string, string> };
 

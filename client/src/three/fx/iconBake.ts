@@ -169,7 +169,8 @@ function bake(item: BakeItem): Record<number, string> {
   camera.updateProjectionMatrix();
   // ICONS R11: a world model can draw past its vertices (flame cards, glows: lamp, torch, candles, brazier), so model items are fitted
   // a second time to the PIXELS of a first render: centred, same FILL, never touching the 2 px margin.
-  if (item.model) {
+  // HUD ICONS R15: the HUD charms too (their discs are held to 0.5 px centring by hudIconCentre.test.ts: pixels, not vertices).
+  if (item.model || HUD_BAKE.includes(item)) {
     const box = alphaBox();
     if (box) {
       const g2 = fitSquare(box, 1 / FILL - 1);
