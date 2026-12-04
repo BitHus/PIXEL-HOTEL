@@ -5,6 +5,9 @@ fountain plaza with a statue, a ring road, market stalls, timber-framed houses w
 banners on lamp posts, and a parchment TOWN MAP with little pins and an arrow at each exit. Patterns only: every name, layout and piece of
 art here is our own. The Worlds TRAVEL MAP stays for rooms, houses and the tavern; ON THE SQUARE the Worlds button opens the town map.
 
+NEWER (4 Dec): docs/PLAN-TOWN-CITY.md (TM6a .. TM10: no plate, round plaza, bent streets, districts, canal, real houses) replaces the layout,
+facade and budget sections below where they differ.
+
 ## 1. LAYOUT (48 x 36 cells of 32 px; data: shared/data/stalls.json square + square.town; pure: shared/src/townMap.ts)
 ```
  row 0   castle wall . [house][house][house] forecourt+GRAND HOTEL door (23-24) [house][TAVERN door 35-36][house] . tower
