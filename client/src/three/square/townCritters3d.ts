@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { BUILD_CELL, paletteColor, type PaletteName, type Point } from '@pixel-hotel/shared';
 
 const CAP = 48;
-export const PIGEONS = 4;
+export const PIGEONS = 1;
 /** A pigeon flutters off when you come this close (cells) and lands this far from where it was. */
 export const SCARE_CELLS = 2.4;
 export const FLIGHT_S = 1.1;

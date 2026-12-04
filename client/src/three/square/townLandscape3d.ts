@@ -342,7 +342,7 @@ export function buildLandscape(t: THREE.Group, w: number, h: number, exits: read
       landTree(t, kind < 0.55 ? 'pine' : kind < 0.8 ? 'birch' : 'round', x, z, 0.95 + hash2(i, seed, 74) * 0.6, k, f, i + seed);
     }
   };
-  [[-14, -26, 9, 4, 6], [26, -30, 11, 4, 7], [w + 8, -24, 8, 5, 6], [w + 26, 4, 5, 9, 6], [-34, 14, 5, 8, 5], [-30, h + 30, 8, 5, 5], [18, h + 34, 9, 5, 6], [w + 24, h + 34, 7, 5, 5]].forEach(([cx, cz, rx, rz, n], i) =>
+  [[-14, -26, 9, 4, 5], [26, -30, 11, 4, 5], [w + 8, -24, 8, 5, 4], [w + 26, 4, 5, 9, 4], [-34, 14, 5, 8, 3], [-30, h + 30, 8, 5, 2], [18, h + 34, 9, 5, 2], [w + 24, h + 34, 7, 5, 2]].forEach(([cx, cz, rx, rz, n], i) =>
     clump(cx!, cz!, rx!, rz!, n!, i + 1));
 
   // ---- HEDGEROWS: long low green boxes that cut the land into plots.

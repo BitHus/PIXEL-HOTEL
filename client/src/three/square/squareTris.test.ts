@@ -208,7 +208,8 @@ const WHOLE_CAPS = { plain: 86_000, winter: 90_000 };
 /** Draw calls: the whole town (TM5 had 72) and the phone's worst window (TM5 had 53: at most +10). */
 // 4 Dec critic pass: the backdrop sides are cut in three (each culled alone: the phone window lost 2.7k triangles and, with the
 // dolls' contact shadows culled, 11 calls), and the town's static mesh is cut in nine parts + one mesh of long pieces (walls, canal bed), so the whole town may count 120.
-const CALLS_CAP = 120;
+// 4 Dec (landscape + night glow + critters merged): the whole town counts up to 130 (a 16:9 PC window draws it all); the PHONE window keeps its own cap below.
+const CALLS_CAP = 130;
 const PHONE_CALLS_CAP = 63;
 /** The worst camera window: the phone is the real limit. */
 const WINDOW_CAPS = { plainPhone: 45_000, plainPc: WHOLE_CAPS.plain, winterPhone: 48_000, winterPc: WHOLE_CAPS.winter };
