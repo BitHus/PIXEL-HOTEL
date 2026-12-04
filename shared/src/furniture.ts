@@ -29,6 +29,7 @@ import goldFurnitureData from '../data/furniture/gold.json';
 import visitorsFurnitureData from '../data/furniture/visitors.json';
 import eventFurnitureData from '../data/furniture/events.json';
 import feastFurnitureData from '../data/furniture/feast.json';
+import trophyFurnitureData from '../data/furniture/trophies.json';
 import { APPROACH_REACH_PX, BUILD_CELL, CASHIER_BEHIND_PX, CELLAR_RACK_MAX_BY_LEVEL, PLACE_FREE_GAP, WALL_WINDOWS_FREE_BACK,
   STAFF_ZONE_DEPTH_PX,
   STAFF_ZONE_SIDE_PX, SNAP, WALL_BAND } from './config.ts';
@@ -58,6 +59,8 @@ export const FURNITURE_TYPES = [
   // EV3-1: limited event pieces (inCatalog false, earned in play only; events/midwinter.ts).
   ...(eventFurnitureData as FurnitureType[]),
   ...(feastFurnitureData as FurnitureType[]),
+  // TP1 TROPHIES: one bound decor piece per collection set + 3 Pocket Barrels (inCatalog false, noDrop, appeal 0, baseValue 0; trophies.ts).
+  ...(trophyFurnitureData as FurnitureType[]),
 ];
 
 const TYPES_BY_ID = new Map(FURNITURE_TYPES.map((t) => [t.id, t]));

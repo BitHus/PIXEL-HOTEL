@@ -1,0 +1,1952 @@
+[
+  {
+    "id": "trophy_fish",
+    "name": "The Old King's Catch",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 43,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "legendary",
+    "inCatalog": false,
+    "noDrop": true,
+    "art": {
+      "boxes": [
+        {
+          "dx": -8,
+          "dy": -4,
+          "w": 16,
+          "d": 12,
+          "z": 0,
+          "h": 8,
+          "color": 5
+        },
+        {
+          "dx": -3,
+          "dy": -4,
+          "w": 6,
+          "d": 1,
+          "z": 2,
+          "h": 4,
+          "color": 10
+        },
+        {
+          "dx": -5,
+          "dy": -7,
+          "w": 10,
+          "d": 8,
+          "z": 8,
+          "h": 20,
+          "color": 10
+        },
+        {
+          "dx": -3,
+          "dy": -5,
+          "w": 6,
+          "d": 1,
+          "z": 18,
+          "h": 5,
+          "color": 7
+        }
+      ]
+    },
+    "icon": {
+      "shape": "fish",
+      "colors": [
+        "gold",
+        "crimson",
+        "walnut"
+      ]
+    }
+  },
+  {
+    "id": "trophy_flotsam",
+    "name": "The Bronzed Boot",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 43,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "ultra_rare",
+    "inCatalog": false,
+    "noDrop": true,
+    "art": {
+      "boxes": [
+        {
+          "dx": -8,
+          "dy": -4,
+          "w": 16,
+          "d": 12,
+          "z": 0,
+          "h": 8,
+          "color": 5
+        },
+        {
+          "dx": -3,
+          "dy": -4,
+          "w": 6,
+          "d": 1,
+          "z": 2,
+          "h": 4,
+          "color": 20
+        },
+        {
+          "dx": -5,
+          "dy": -7,
+          "w": 10,
+          "d": 8,
+          "z": 8,
+          "h": 20,
+          "color": 20
+        },
+        {
+          "dx": -3,
+          "dy": -5,
+          "w": 6,
+          "d": 1,
+          "z": 18,
+          "h": 5,
+          "color": 4
+        }
+      ]
+    },
+    "icon": {
+      "shape": "boot",
+      "colors": [
+        "silver",
+        "oak",
+        "walnut"
+      ]
+    }
+  },
+  {
+    "id": "trophy_land_fish",
+    "name": "Far Waters Creel",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 43,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "ultra_rare",
+    "inCatalog": false,
+    "noDrop": true,
+    "art": {
+      "boxes": [
+        {
+          "dx": -8,
+          "dy": -4,
+          "w": 16,
+          "d": 12,
+          "z": 0,
+          "h": 8,
+          "color": 5
+        },
+        {
+          "dx": -3,
+          "dy": -4,
+          "w": 6,
+          "d": 1,
+          "z": 2,
+          "h": 4,
+          "color": 20
+        },
+        {
+          "dx": -5,
+          "dy": -7,
+          "w": 10,
+          "d": 8,
+          "z": 8,
+          "h": 20,
+          "color": 20
+        },
+        {
+          "dx": -3,
+          "dy": -5,
+          "w": 6,
+          "d": 1,
+          "z": 18,
+          "h": 5,
+          "color": 17
+        }
+      ]
+    },
+    "icon": {
+      "shape": "fish",
+      "colors": [
+        "silver",
+        "sky",
+        "walnut"
+      ]
+    }
+  },
+  {
+    "id": "trophy_crops",
+    "name": "Harvest Sheaf",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 43,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "ultra_rare",
+    "inCatalog": false,
+    "noDrop": true,
+    "art": {
+      "boxes": [
+        {
+          "dx": -8,
+          "dy": -4,
+          "w": 16,
+          "d": 12,
+          "z": 0,
+          "h": 8,
+          "color": 5
+        },
+        {
+          "dx": -3,
+          "dy": -4,
+          "w": 6,
+          "d": 1,
+          "z": 2,
+          "h": 4,
+          "color": 20
+        },
+        {
+          "dx": -5,
+          "dy": -7,
+          "w": 10,
+          "d": 8,
+          "z": 8,
+          "h": 20,
+          "color": 20
+        },
+        {
+          "dx": -3,
+          "dy": -5,
+          "w": 6,
+          "d": 1,
+          "z": 18,
+          "h": 5,
+          "color": 11
+        }
+      ]
+    },
+    "icon": {
+      "shape": "pumpkin",
+      "colors": [
+        "silver",
+        "butter",
+        "walnut"
+      ]
+    }
+  },
+  {
+    "id": "trophy_ores",
+    "name": "The Mother Lode",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 43,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "ultra_rare",
+    "inCatalog": false,
+    "noDrop": true,
+    "art": {
+      "boxes": [
+        {
+          "dx": -8,
+          "dy": -4,
+          "w": 16,
+          "d": 12,
+          "z": 0,
+          "h": 8,
+          "color": 5
+        },
+        {
+          "dx": -3,
+          "dy": -4,
+          "w": 6,
+          "d": 1,
+          "z": 2,
+          "h": 4,
+          "color": 20
+        },
+        {
+          "dx": -5,
+          "dy": -7,
+          "w": 10,
+          "d": 8,
+          "z": 8,
+          "h": 20,
+          "color": 20
+        },
+        {
+          "dx": -3,
+          "dy": -5,
+          "w": 6,
+          "d": 1,
+          "z": 18,
+          "h": 5,
+          "color": 18
+        }
+      ]
+    },
+    "icon": {
+      "shape": "ore",
+      "colors": [
+        "silver",
+        "cyan",
+        "walnut"
+      ]
+    }
+  },
+  {
+    "id": "trophy_brews",
+    "name": "First Round",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 43,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "rare",
+    "inCatalog": false,
+    "noDrop": true,
+    "art": {
+      "boxes": [
+        {
+          "dx": -8,
+          "dy": -4,
+          "w": 16,
+          "d": 12,
+          "z": 0,
+          "h": 8,
+          "color": 5
+        },
+        {
+          "dx": -3,
+          "dy": -4,
+          "w": 6,
+          "d": 1,
+          "z": 2,
+          "h": 4,
+          "color": 1
+        },
+        {
+          "dx": -5,
+          "dy": -7,
+          "w": 10,
+          "d": 8,
+          "z": 8,
+          "h": 20,
+          "color": 1
+        },
+        {
+          "dx": -3,
+          "dy": -5,
+          "w": 6,
+          "d": 1,
+          "z": 18,
+          "h": 5,
+          "color": 2
+        }
+      ]
+    },
+    "icon": {
+      "shape": "mug",
+      "colors": [
+        "clay",
+        "cream",
+        "walnut"
+      ]
+    }
+  },
+  {
+    "id": "trophy_cellar",
+    "name": "Cellar Master's Cask",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 43,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "legendary",
+    "inCatalog": false,
+    "noDrop": true,
+    "art": {
+      "boxes": [
+        {
+          "dx": -8,
+          "dy": -4,
+          "w": 16,
+          "d": 12,
+          "z": 0,
+          "h": 8,
+          "color": 5
+        },
+        {
+          "dx": -3,
+          "dy": -4,
+          "w": 6,
+          "d": 1,
+          "z": 2,
+          "h": 4,
+          "color": 10
+        },
+        {
+          "dx": -5,
+          "dy": -7,
+          "w": 10,
+          "d": 8,
+          "z": 8,
+          "h": 20,
+          "color": 10
+        },
+        {
+          "dx": -3,
+          "dy": -5,
+          "w": 6,
+          "d": 1,
+          "z": 18,
+          "h": 5,
+          "color": 9
+        }
+      ]
+    },
+    "icon": {
+      "shape": "barrel",
+      "colors": [
+        "gold",
+        "orange",
+        "walnut"
+      ]
+    }
+  },
+  {
+    "id": "trophy_dishes",
+    "name": "The Golden Ladle",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 43,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "legendary",
+    "inCatalog": false,
+    "noDrop": true,
+    "art": {
+      "boxes": [
+        {
+          "dx": -8,
+          "dy": -4,
+          "w": 16,
+          "d": 12,
+          "z": 0,
+          "h": 8,
+          "color": 5
+        },
+        {
+          "dx": -3,
+          "dy": -4,
+          "w": 6,
+          "d": 1,
+          "z": 2,
+          "h": 4,
+          "color": 10
+        },
+        {
+          "dx": -5,
+          "dy": -7,
+          "w": 10,
+          "d": 8,
+          "z": 8,
+          "h": 20,
+          "color": 10
+        },
+        {
+          "dx": -3,
+          "dy": -5,
+          "w": 6,
+          "d": 1,
+          "z": 18,
+          "h": 5,
+          "color": 19
+        }
+      ]
+    },
+    "icon": {
+      "shape": "bowl",
+      "colors": [
+        "gold",
+        "white",
+        "walnut"
+      ]
+    }
+  },
+  {
+    "id": "trophy_blocks",
+    "name": "Builder's Cornerstone",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 43,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "ultra_rare",
+    "inCatalog": false,
+    "noDrop": true,
+    "art": {
+      "boxes": [
+        {
+          "dx": -8,
+          "dy": -4,
+          "w": 16,
+          "d": 12,
+          "z": 0,
+          "h": 8,
+          "color": 5
+        },
+        {
+          "dx": -3,
+          "dy": -4,
+          "w": 6,
+          "d": 1,
+          "z": 2,
+          "h": 4,
+          "color": 20
+        },
+        {
+          "dx": -5,
+          "dy": -7,
+          "w": 10,
+          "d": 8,
+          "z": 8,
+          "h": 20,
+          "color": 20
+        },
+        {
+          "dx": -3,
+          "dy": -5,
+          "w": 6,
+          "d": 1,
+          "z": 18,
+          "h": 5,
+          "color": 13
+        }
+      ]
+    },
+    "icon": {
+      "shape": "block",
+      "colors": [
+        "silver",
+        "green",
+        "walnut"
+      ]
+    }
+  },
+  {
+    "id": "trophy_forester",
+    "name": "The Last Acorn",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 43,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "rare",
+    "inCatalog": false,
+    "noDrop": true,
+    "art": {
+      "boxes": [
+        {
+          "dx": -8,
+          "dy": -4,
+          "w": 16,
+          "d": 12,
+          "z": 0,
+          "h": 8,
+          "color": 5
+        },
+        {
+          "dx": -3,
+          "dy": -4,
+          "w": 6,
+          "d": 1,
+          "z": 2,
+          "h": 4,
+          "color": 1
+        },
+        {
+          "dx": -5,
+          "dy": -7,
+          "w": 10,
+          "d": 8,
+          "z": 8,
+          "h": 20,
+          "color": 1
+        },
+        {
+          "dx": -3,
+          "dy": -5,
+          "w": 6,
+          "d": 1,
+          "z": 18,
+          "h": 5,
+          "color": 13
+        }
+      ]
+    },
+    "icon": {
+      "shape": "acorn",
+      "colors": [
+        "clay",
+        "green",
+        "walnut"
+      ]
+    }
+  },
+  {
+    "id": "trophy_dyes",
+    "name": "Dyer's Drop",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 43,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "rare",
+    "inCatalog": false,
+    "noDrop": true,
+    "art": {
+      "boxes": [
+        {
+          "dx": -8,
+          "dy": -4,
+          "w": 16,
+          "d": 12,
+          "z": 0,
+          "h": 8,
+          "color": 5
+        },
+        {
+          "dx": -3,
+          "dy": -4,
+          "w": 6,
+          "d": 1,
+          "z": 2,
+          "h": 4,
+          "color": 1
+        },
+        {
+          "dx": -5,
+          "dy": -7,
+          "w": 10,
+          "d": 8,
+          "z": 8,
+          "h": 20,
+          "color": 1
+        },
+        {
+          "dx": -3,
+          "dy": -5,
+          "w": 6,
+          "d": 1,
+          "z": 18,
+          "h": 5,
+          "color": 26
+        }
+      ]
+    },
+    "icon": {
+      "shape": "dye",
+      "colors": [
+        "clay",
+        "magenta",
+        "walnut"
+      ]
+    }
+  },
+  {
+    "id": "trophy_enemies",
+    "name": "Bone King's Bane",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 43,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "legendary",
+    "inCatalog": false,
+    "noDrop": true,
+    "art": {
+      "boxes": [
+        {
+          "dx": -8,
+          "dy": -4,
+          "w": 16,
+          "d": 12,
+          "z": 0,
+          "h": 8,
+          "color": 5
+        },
+        {
+          "dx": -3,
+          "dy": -4,
+          "w": 6,
+          "d": 1,
+          "z": 2,
+          "h": 4,
+          "color": 10
+        },
+        {
+          "dx": -5,
+          "dy": -7,
+          "w": 10,
+          "d": 8,
+          "z": 8,
+          "h": 20,
+          "color": 10
+        },
+        {
+          "dx": -3,
+          "dy": -5,
+          "w": 6,
+          "d": 1,
+          "z": 18,
+          "h": 5,
+          "color": 12
+        }
+      ]
+    },
+    "icon": {
+      "shape": "crown",
+      "colors": [
+        "gold",
+        "lime",
+        "walnut"
+      ]
+    }
+  },
+  {
+    "id": "trophy_spoils",
+    "name": "Hoard of the Crypt",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 43,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "legendary",
+    "inCatalog": false,
+    "noDrop": true,
+    "art": {
+      "boxes": [
+        {
+          "dx": -8,
+          "dy": -4,
+          "w": 16,
+          "d": 12,
+          "z": 0,
+          "h": 8,
+          "color": 5
+        },
+        {
+          "dx": -3,
+          "dy": -4,
+          "w": 6,
+          "d": 1,
+          "z": 2,
+          "h": 4,
+          "color": 10
+        },
+        {
+          "dx": -5,
+          "dy": -7,
+          "w": 10,
+          "d": 8,
+          "z": 8,
+          "h": 20,
+          "color": 10
+        },
+        {
+          "dx": -3,
+          "dy": -5,
+          "w": 6,
+          "d": 1,
+          "z": 18,
+          "h": 5,
+          "color": 4
+        }
+      ]
+    },
+    "icon": {
+      "shape": "skull",
+      "colors": [
+        "gold",
+        "oak",
+        "walnut"
+      ]
+    }
+  },
+  {
+    "id": "trophy_carpenter",
+    "name": "Master's Mallet",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 43,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "legendary",
+    "inCatalog": false,
+    "noDrop": true,
+    "art": {
+      "boxes": [
+        {
+          "dx": -8,
+          "dy": -4,
+          "w": 16,
+          "d": 12,
+          "z": 0,
+          "h": 8,
+          "color": 5
+        },
+        {
+          "dx": -3,
+          "dy": -4,
+          "w": 6,
+          "d": 1,
+          "z": 2,
+          "h": 4,
+          "color": 10
+        },
+        {
+          "dx": -5,
+          "dy": -7,
+          "w": 10,
+          "d": 8,
+          "z": 8,
+          "h": 20,
+          "color": 10
+        },
+        {
+          "dx": -3,
+          "dy": -5,
+          "w": 6,
+          "d": 1,
+          "z": 18,
+          "h": 5,
+          "color": 4
+        }
+      ]
+    },
+    "icon": {
+      "shape": "stool",
+      "colors": [
+        "gold",
+        "oak",
+        "walnut"
+      ]
+    }
+  },
+  {
+    "id": "trophy_market",
+    "name": "Patron of the Square",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 43,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "ultra_rare",
+    "inCatalog": false,
+    "noDrop": true,
+    "art": {
+      "boxes": [
+        {
+          "dx": -8,
+          "dy": -4,
+          "w": 16,
+          "d": 12,
+          "z": 0,
+          "h": 8,
+          "color": 5
+        },
+        {
+          "dx": -3,
+          "dy": -4,
+          "w": 6,
+          "d": 1,
+          "z": 2,
+          "h": 4,
+          "color": 20
+        },
+        {
+          "dx": -5,
+          "dy": -7,
+          "w": 10,
+          "d": 8,
+          "z": 8,
+          "h": 20,
+          "color": 20
+        },
+        {
+          "dx": -3,
+          "dy": -5,
+          "w": 6,
+          "d": 1,
+          "z": 18,
+          "h": 5,
+          "color": 7
+        }
+      ]
+    },
+    "icon": {
+      "shape": "sign",
+      "colors": [
+        "silver",
+        "crimson",
+        "walnut"
+      ]
+    }
+  },
+  {
+    "id": "trophy_claw",
+    "name": "The Lucky Claw",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 43,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "ultra_rare",
+    "inCatalog": false,
+    "noDrop": true,
+    "art": {
+      "boxes": [
+        {
+          "dx": -8,
+          "dy": -4,
+          "w": 16,
+          "d": 12,
+          "z": 0,
+          "h": 8,
+          "color": 5
+        },
+        {
+          "dx": -3,
+          "dy": -4,
+          "w": 6,
+          "d": 1,
+          "z": 2,
+          "h": 4,
+          "color": 20
+        },
+        {
+          "dx": -5,
+          "dy": -7,
+          "w": 10,
+          "d": 8,
+          "z": 8,
+          "h": 20,
+          "color": 20
+        },
+        {
+          "dx": -3,
+          "dy": -5,
+          "w": 6,
+          "d": 1,
+          "z": 18,
+          "h": 5,
+          "color": 29
+        }
+      ]
+    },
+    "icon": {
+      "shape": "heart",
+      "colors": [
+        "silver",
+        "rose",
+        "walnut"
+      ]
+    }
+  },
+  {
+    "id": "trophy_splice_recipes",
+    "name": "The Great Graft",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 43,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "legendary",
+    "inCatalog": false,
+    "noDrop": true,
+    "art": {
+      "boxes": [
+        {
+          "dx": -8,
+          "dy": -4,
+          "w": 16,
+          "d": 12,
+          "z": 0,
+          "h": 8,
+          "color": 5
+        },
+        {
+          "dx": -3,
+          "dy": -4,
+          "w": 6,
+          "d": 1,
+          "z": 2,
+          "h": 4,
+          "color": 10
+        },
+        {
+          "dx": -5,
+          "dy": -7,
+          "w": 10,
+          "d": 8,
+          "z": 8,
+          "h": 20,
+          "color": 10
+        },
+        {
+          "dx": -3,
+          "dy": -5,
+          "w": 6,
+          "d": 1,
+          "z": 18,
+          "h": 5,
+          "color": 11
+        }
+      ]
+    },
+    "icon": {
+      "shape": "leaf",
+      "colors": [
+        "gold",
+        "butter",
+        "walnut"
+      ]
+    }
+  },
+  {
+    "id": "trophy_splice_seeds",
+    "name": "Seed Keeper's Pod",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 43,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "ultra_rare",
+    "inCatalog": false,
+    "noDrop": true,
+    "art": {
+      "boxes": [
+        {
+          "dx": -8,
+          "dy": -4,
+          "w": 16,
+          "d": 12,
+          "z": 0,
+          "h": 8,
+          "color": 5
+        },
+        {
+          "dx": -3,
+          "dy": -4,
+          "w": 6,
+          "d": 1,
+          "z": 2,
+          "h": 4,
+          "color": 20
+        },
+        {
+          "dx": -5,
+          "dy": -7,
+          "w": 10,
+          "d": 8,
+          "z": 8,
+          "h": 20,
+          "color": 20
+        },
+        {
+          "dx": -3,
+          "dy": -5,
+          "w": 6,
+          "d": 1,
+          "z": 18,
+          "h": 5,
+          "color": 12
+        }
+      ]
+    },
+    "icon": {
+      "shape": "seed",
+      "colors": [
+        "silver",
+        "lime",
+        "walnut"
+      ]
+    }
+  },
+  {
+    "id": "trophy_hats",
+    "name": "Hatter's Stand",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 43,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "ultra_rare",
+    "inCatalog": false,
+    "noDrop": true,
+    "art": {
+      "boxes": [
+        {
+          "dx": -8,
+          "dy": -4,
+          "w": 16,
+          "d": 12,
+          "z": 0,
+          "h": 8,
+          "color": 5
+        },
+        {
+          "dx": -3,
+          "dy": -4,
+          "w": 6,
+          "d": 1,
+          "z": 2,
+          "h": 4,
+          "color": 20
+        },
+        {
+          "dx": -5,
+          "dy": -7,
+          "w": 10,
+          "d": 8,
+          "z": 8,
+          "h": 20,
+          "color": 20
+        },
+        {
+          "dx": -3,
+          "dy": -5,
+          "w": 6,
+          "d": 1,
+          "z": 18,
+          "h": 5,
+          "color": 27
+        }
+      ]
+    },
+    "icon": {
+      "shape": "hat",
+      "colors": [
+        "silver",
+        "plum",
+        "walnut"
+      ]
+    }
+  },
+  {
+    "id": "trophy_wardrobe",
+    "name": "The Golden Shears",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 43,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "legendary",
+    "inCatalog": false,
+    "noDrop": true,
+    "art": {
+      "boxes": [
+        {
+          "dx": -8,
+          "dy": -4,
+          "w": 16,
+          "d": 12,
+          "z": 0,
+          "h": 8,
+          "color": 5
+        },
+        {
+          "dx": -3,
+          "dy": -4,
+          "w": 6,
+          "d": 1,
+          "z": 2,
+          "h": 4,
+          "color": 10
+        },
+        {
+          "dx": -5,
+          "dy": -7,
+          "w": 10,
+          "d": 8,
+          "z": 8,
+          "h": 20,
+          "color": 10
+        },
+        {
+          "dx": -3,
+          "dy": -5,
+          "w": 6,
+          "d": 1,
+          "z": 18,
+          "h": 5,
+          "color": 17
+        }
+      ]
+    },
+    "icon": {
+      "shape": "shirt",
+      "colors": [
+        "gold",
+        "sky",
+        "walnut"
+      ]
+    }
+  },
+  {
+    "id": "trophy_landmarks",
+    "name": "Wayfarer's Cairn",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 43,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "rare",
+    "inCatalog": false,
+    "noDrop": true,
+    "art": {
+      "boxes": [
+        {
+          "dx": -8,
+          "dy": -4,
+          "w": 16,
+          "d": 12,
+          "z": 0,
+          "h": 8,
+          "color": 5
+        },
+        {
+          "dx": -3,
+          "dy": -4,
+          "w": 6,
+          "d": 1,
+          "z": 2,
+          "h": 4,
+          "color": 1
+        },
+        {
+          "dx": -5,
+          "dy": -7,
+          "w": 10,
+          "d": 8,
+          "z": 8,
+          "h": 20,
+          "color": 1
+        },
+        {
+          "dx": -3,
+          "dy": -5,
+          "w": 6,
+          "d": 1,
+          "z": 18,
+          "h": 5,
+          "color": 22
+        }
+      ]
+    },
+    "icon": {
+      "shape": "post",
+      "colors": [
+        "clay",
+        "slate",
+        "walnut"
+      ]
+    }
+  },
+  {
+    "id": "trophy_lanterns",
+    "name": "Glimmer Keeper",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 43,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "rare",
+    "inCatalog": false,
+    "noDrop": true,
+    "art": {
+      "boxes": [
+        {
+          "dx": -8,
+          "dy": -4,
+          "w": 16,
+          "d": 12,
+          "z": 0,
+          "h": 8,
+          "color": 5
+        },
+        {
+          "dx": -3,
+          "dy": -4,
+          "w": 6,
+          "d": 1,
+          "z": 2,
+          "h": 4,
+          "color": 1
+        },
+        {
+          "dx": -5,
+          "dy": -7,
+          "w": 10,
+          "d": 8,
+          "z": 8,
+          "h": 20,
+          "color": 1
+        },
+        {
+          "dx": -3,
+          "dy": -5,
+          "w": 6,
+          "d": 1,
+          "z": 18,
+          "h": 5,
+          "color": 11
+        }
+      ]
+    },
+    "icon": {
+      "shape": "lamp",
+      "colors": [
+        "clay",
+        "butter",
+        "walnut"
+      ]
+    }
+  },
+  {
+    "id": "trophy_barrel_bronze",
+    "name": "Bronze Pocket Barrel",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 43,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "rare",
+    "inCatalog": false,
+    "noDrop": true,
+    "art": {
+      "boxes": [
+        {
+          "dx": -8,
+          "dy": -4,
+          "w": 16,
+          "d": 12,
+          "z": 0,
+          "h": 8,
+          "color": 5
+        },
+        {
+          "dx": -3,
+          "dy": -4,
+          "w": 6,
+          "d": 1,
+          "z": 2,
+          "h": 4,
+          "color": 1
+        },
+        {
+          "dx": -5,
+          "dy": -7,
+          "w": 10,
+          "d": 8,
+          "z": 8,
+          "h": 20,
+          "color": 1
+        },
+        {
+          "dx": -3,
+          "dy": -5,
+          "w": 6,
+          "d": 1,
+          "z": 18,
+          "h": 5,
+          "color": 4
+        }
+      ]
+    },
+    "icon": {
+      "shape": "barrel",
+      "colors": [
+        "clay",
+        "oak",
+        "walnut"
+      ]
+    }
+  },
+  {
+    "id": "trophy_barrel_silver",
+    "name": "Silver Pocket Barrel",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 43,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "ultra_rare",
+    "inCatalog": false,
+    "noDrop": true,
+    "art": {
+      "boxes": [
+        {
+          "dx": -8,
+          "dy": -4,
+          "w": 16,
+          "d": 12,
+          "z": 0,
+          "h": 8,
+          "color": 5
+        },
+        {
+          "dx": -3,
+          "dy": -4,
+          "w": 6,
+          "d": 1,
+          "z": 2,
+          "h": 4,
+          "color": 20
+        },
+        {
+          "dx": -5,
+          "dy": -7,
+          "w": 10,
+          "d": 8,
+          "z": 8,
+          "h": 20,
+          "color": 20
+        },
+        {
+          "dx": -3,
+          "dy": -5,
+          "w": 6,
+          "d": 1,
+          "z": 18,
+          "h": 5,
+          "color": 21
+        }
+      ]
+    },
+    "icon": {
+      "shape": "barrel",
+      "colors": [
+        "silver",
+        "steel",
+        "walnut"
+      ]
+    }
+  },
+  {
+    "id": "trophy_barrel_gold",
+    "name": "Golden Pocket Barrel",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 43,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "legendary",
+    "inCatalog": false,
+    "noDrop": true,
+    "art": {
+      "boxes": [
+        {
+          "dx": -8,
+          "dy": -4,
+          "w": 16,
+          "d": 12,
+          "z": 0,
+          "h": 8,
+          "color": 5
+        },
+        {
+          "dx": -3,
+          "dy": -4,
+          "w": 6,
+          "d": 1,
+          "z": 2,
+          "h": 4,
+          "color": 10
+        },
+        {
+          "dx": -5,
+          "dy": -7,
+          "w": 10,
+          "d": 8,
+          "z": 8,
+          "h": 20,
+          "color": 10
+        },
+        {
+          "dx": -3,
+          "dy": -5,
+          "w": 6,
+          "d": 1,
+          "z": 18,
+          "h": 5,
+          "color": 11
+        }
+      ]
+    },
+    "icon": {
+      "shape": "barrel",
+      "colors": [
+        "gold",
+        "butter",
+        "walnut"
+      ]
+    }
+  }
+]

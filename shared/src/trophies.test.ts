@@ -1,0 +1,330 @@
+// TP1 TROPHIES (docs/PLAN-TROPHIES-4DEC.md 10): the 12 tests of the spec plus the money / pool guards.
+import { describe, expect, it } from 'vitest';
+import trophyData from '../data/trophies.json';
+import { bookEntries, bookTotal, newEntries, sourceOf } from './book.ts';
+import { carnivalPool } from './carnivalPrizes.ts';
+import { CLAW_PRIZES } from './claw.ts';
+import { CLOTHING } from './clothing.ts';
+import { commissionPool } from './commissions.ts';
+import { CLAW_ENABLED, DUNGEON_ROUND, REALM_GEN, TROPHIES_ENABLED, TROPHY_BARREL_STEPS } from './config.ts';
+import { RECIPES } from './crafting.ts';
+import { LOOT_TABLES } from './dungeon/loot.ts';
+import { FISH_TYPES } from './fish.ts';
+import { FURNITURE_TYPES, getFurnitureType } from './furniture.ts';
+import type { GameState } from './gameState.ts';
+import { isGoldPiece } from './goldFurni.ts';
+import { applyChange } from './ledger.ts';
+import { DRINK_TYPES, FOOD_TYPES } from './materials.ts';
+import { createNewPlayer } from './newPlayer.ts';
+import { packPool } from './packs.ts';
+import { RANKS } from './ranks.ts';
+import { enemyKey } from './seen.ts';
+import { lineBlocked } from './trade.ts';
+import { tavernAppeal } from './appeal.ts';
+import {
+  TROPHY_BARRELS,
+  barrelState,
+  claimTrophy,
+  getTrophySet,
+  isTrophy,
+  trophiesEnabledOf,
+  trophyExcluded,
+  trophyList,
+  trophyMembers,
+  trophyProgress,
+  trophyReadyCount,
+  trophySets,
+  trophyState,
+  type TrophyFlags,
+  type TrophySet,
+} from './trophies.ts';
+import type { MaterialId } from './types.ts';
+
+const ON: TrophyFlags = { claw: true, life: true, sky: true };
+const set = (id: string): TrophySet => getTrophySet(id)!;
+const fresh = (): GameState => createNewPlayer(undefined, 0);
+
+/** A state where every member of a set is found (the same facts the rules read; no items). */
+function fill(state: GameState, s: TrophySet, skip = 0): GameState {
+  const members = trophyMembers(s).slice(skip);
+  const p = state.player;
+  const seen = { ...p.seen };
+  let splicesFound = [...(p.splicesFound ?? [])];
+  let unlockedClothing = [...p.unlockedClothing];
+  const realm = { ...state.realm, landmarks: { ...(state.realm.landmarks ?? {}) }, lanternHunt: [...(state.realm.lanternHunt ?? [])] };
+  for (const id of members) {
+    if (s.rule.kind === 'enemy') seen[enemyKey(id)] = { count: 1, firstSeenAt: 1 };
+    else if (s.rule.kind === 'splice' && s.rule.part === 'recipes') splicesFound = [...splicesFound, id];
+    else if (s.rule.kind === 'clothing') unlockedClothing = [...unlockedClothing, id];
+    else if (s.rule.kind === 'landmark') realm.landmarks[id] = 1;
+    else if (s.rule.kind === 'lantern') realm.lanternHunt.push(Number(id.split(':')[1]));
+    else seen[id] = { count: 1, firstSeenAt: 1 };
+  }
+  return { ...state, realm, player: { ...p, seen, splicesFound, unlockedClothing } };
+}
+/** Marks n set trophies as taken (their seen mark), in data order. */
+function takeN(state: GameState, n: number, sets: readonly TrophySet[] = trophySets()): GameState {
+  const seen = { ...state.player.seen };
+  for (const s of sets.slice(0, n)) seen[s.trophy] = { count: 1, firstSeenAt: 5 };
+  return { ...state, player: { ...state.player, seen } };
+}
+
+describe('TP1 trophies: data', () => {
+  it('1. counts per set from the real data (a content change must touch this on purpose)', () => {
+    const counts = Object.fromEntries(trophySets().map((s) => [s.id, trophyMembers(s).length]));
+    expect(counts).toEqual({
+      fish: 12,
+      flotsam: 6,
+      land_fish: 10, // WA4: the fish that bite only in their place / weather / hour
+      crops: 13,
+      ores: 8,
+      // Spec table said 11 / 33: pinewarm_cider (+ its 3 tiers) is a Midwinter-only drink, so rule S1 leaves it out.
+      brews: 10,
+      cellar: 30,
+      dishes: 45,
+      blocks: 35,
+      forester: 4,
+      dyes: 8,
+      enemies: 5,
+      spoils: 21,
+      carpenter: 44,
+      market: 60,
+      claw: 16,
+      splice_recipes: 45,
+      splice_seeds: 49,
+      hats: 13,
+      wardrobe: 26,
+      landmarks: 7,
+      lanterns: 5,
+    });
+    expect(trophyMembers(set('fish')).length + trophyMembers(set('land_fish')).length).toBe(FISH_TYPES.length);
+    expect(trophySets()).toHaveLength(22);
+  });
+
+  it('2. rule S1: no event, carnival, retired, gold or trophy member; no id in two sets; no hair', () => {
+    const owner = new Map<string, string>();
+    for (const s of trophySets()) {
+      for (const id of trophyMembers(s)) {
+        if (s.rule.kind !== 'enemy' && s.rule.kind !== 'lantern' && !(s.rule.kind === 'splice' && s.rule.part === 'recipes')) {
+          expect(trophyExcluded(id), `${s.id}/${id}`).toBe(false);
+          expect(isGoldPiece(id) || isTrophy(id), `${s.id}/${id}`).toBe(false);
+          expect(sourceOf(id), `${s.id}/${id}`).not.toMatch(/Midwinter|arnival|Retired/);
+        }
+        expect(owner.get(id), `${id} in ${owner.get(id)} and ${s.id}`).toBeUndefined();
+        owner.set(id, s.id);
+      }
+    }
+    const hair = CLOTHING.filter((c) => c.slot === 'hair').map((c) => c.id);
+    for (const h of hair) expect(owner.has(h), h).toBe(false);
+  });
+
+  it('3. every trophy is a bound, free, appeal-0 piece for both rooms; each belongs to exactly one set or barrel', () => {
+    const ids = [...trophySets().map((s) => s.trophy), ...TROPHY_BARRELS.map((b) => b.trophy)];
+    expect(ids).toHaveLength(25);
+    expect(new Set(ids).size).toBe(25);
+    const rows = FURNITURE_TYPES.filter((f) => isTrophy(f.id)).map((f) => f.id);
+    expect(rows.sort()).toEqual([...ids].sort());
+    for (const id of ids) {
+      const t = getFurnitureType(id);
+      expect({ inCatalog: t.inCatalog, noDrop: t.noDrop, appeal: t.appeal, baseValue: t.baseValue, placeIn: t.placeIn }, id).toEqual({ inCatalog: false, noDrop: true, appeal: 0, baseValue: 0, placeIn: 'both' });
+    }
+    const rankOf = { bronze: 'rare', silver: 'ultra_rare', gold: 'legendary' } as const;
+    for (const s of trophySets()) expect(getFurnitureType(s.trophy).rank, s.id).toBe(rankOf[s.metal]);
+    expect(TROPHY_BARRELS.map((b) => b.need)).toEqual([...TROPHY_BARREL_STEPS, 'all']);
+  });
+});
+
+describe('TP1 trophies: state and claim', () => {
+  it('4. empty = locked, all but one = locked, full = ready, claimed = taken, the set growing after = still taken', () => {
+    const s = set('fish');
+    expect(trophyState(fresh(), s)).toBe('locked');
+    expect(trophyState(fill(fresh(), s, 1), s)).toBe('locked');
+    const full = fill(fresh(), s);
+    expect(trophyState(full, s)).toBe('ready');
+    const taken = claimTrophy(full, 'fish', 100)!;
+    expect(trophyState(taken, s)).toBe('taken');
+    // The set grows by one member (same as one member no longer found): still taken, the count shows the gap again.
+    const { [trophyMembers(s)[0]!]: _gone, ...rest } = taken.player.seen;
+    const grown = { ...taken, player: { ...taken.player, seen: rest } };
+    expect(trophyState(grown, s)).toBe('taken');
+    expect(trophyProgress(grown, s).found).toBe(trophyProgress(grown, s).total - 1);
+    for (const s2 of trophySets()) expect(['locked', 'later'], s2.id).toContain(trophyState(fresh(), s2, ON));
+  });
+
+  it('5. claimTrophy: null when locked / taken / later / unknown; one ledger entry, no money, twice = one item', () => {
+    expect(claimTrophy(fresh(), 'fish', 1)).toBeNull();
+    expect(claimTrophy(fresh(), 'nope', 1)).toBeNull();
+    const lantern = fill(fresh(), set('lanterns'));
+    expect(trophyState(lantern, set('lanterns'), { claw: true, life: false, sky: false })).toBe('later');
+    expect(claimTrophy(lantern, 'lanterns', 1, { claw: true, life: false, sky: false })).toBeNull();
+    expect(claimTrophy(lantern, 'lanterns', 1, ON)).not.toBeNull();
+    const full = fill(fresh(), set('fish'));
+    const once = claimTrophy(full, 'fish', 50)!;
+    const entry = once.ledger[once.ledger.length - 1]!;
+    expect(entry.reason).toBe('trophy');
+    expect(entry.goldDelta).toBe(0);
+    expect(entry.gemsDelta ?? 0).toBe(0);
+    expect(entry.furnitureUids).toHaveLength(1);
+    expect(entry.materials).toBeUndefined();
+    expect(once.player.wallet).toEqual(full.player.wallet);
+    expect(once.player.xp).toBe(full.player.xp); // NO_XP_REASONS: no Book-entry xp
+    expect(once.player.level).toBe(full.player.level);
+    expect(once.player.seen.trophy_fish?.firstSeenAt).toBe(50);
+    expect(claimTrophy(once, 'fish', 60)).toBeNull();
+    expect(claimTrophy(once, 'trophy_fish', 60)).toBeNull();
+    expect(once.items.filter((i) => i.typeId === 'trophy_fish')).toHaveLength(1);
+    // A trophy is bound: trade refuses it.
+    expect(lineBlocked({ kind: 'furniture', uid: entry.furnitureUids![0]!, typeId: 'trophy_fish' })).toBe('untradeable');
+  });
+
+  it('6. borrowed items (trade, drop, shelf) never advance a set', () => {
+    const s = set('fish');
+    const mats = Object.fromEntries(trophyMembers(s).map((id) => [id, 1])) as Partial<Record<MaterialId, number>>;
+    for (const reason of ['trade', 'drop', 'shelf'] as const) {
+      const next = applyChange(fresh(), { reason, materials: mats }, 1)!;
+      expect(trophyProgress(next, s).found, reason).toBe(0);
+      expect(trophyState(next, s), reason).toBe('locked');
+    }
+    const caught = applyChange(fresh(), { reason: 'fish', materials: mats }, 1)!;
+    expect(trophyState(caught, s)).toBe('ready');
+  });
+
+  it('7. the enemies set needs a defeat (count >= 1); met-only (count 0) is not enough', () => {
+    const s = set('enemies');
+    const full = fill(fresh(), s);
+    expect(trophyState(full, s)).toBe(s.open ? 'ready' : 'later');
+    const met = { ...full, player: { ...full.player, seen: { ...full.player.seen, [enemyKey('slime')]: { count: 0, firstSeenAt: 1 } } } };
+    expect(trophyProgress(met, s).found).toBe(4);
+    expect(trophyState(met, s)).not.toBe('ready');
+  });
+
+  it('8. wardrobe and hats: free pieces count from a new save', () => {
+    const w = set('wardrobe');
+    const free = CLOTHING.filter((c) => ['top', 'bottoms', 'outer'].includes(c.slot) && (c.free || c.starter)).length;
+    expect(free).toBeGreaterThan(0);
+    expect(trophyProgress(fresh(), w).found).toBe(free);
+    expect(trophyState(fill(fresh(), w), w)).toBe('ready');
+    expect(trophyProgress(fresh(), set('hats')).found).toBe(0);
+  });
+
+  it('9. barrels: 4 = locked, 5 = bronze, 10 = silver, all OPEN sets = golden; closed sets never block it; barrels never count themselves', () => {
+    const [bronze, silver, gold] = TROPHY_BARRELS as [typeof TROPHY_BARRELS[0], typeof TROPHY_BARRELS[0], typeof TROPHY_BARRELS[0]];
+    expect(barrelState(takeN(fresh(), 4), bronze)).toBe('locked');
+    expect(barrelState(takeN(fresh(), 5), bronze)).toBe('ready');
+    expect(barrelState(takeN(fresh(), 9), silver)).toBe('locked');
+    expect(barrelState(takeN(fresh(), 10), silver)).toBe('ready');
+    // Close two sets by their flag: the golden one needs only the open ones.
+    const flags: TrophyFlags = { claw: true, life: false, sky: false };
+    const openSets = trophySets().filter((s) => s.open && (s.flag === undefined || flags[s.flag]));
+    expect(openSets.length).toBeLessThan(22);
+    const allOpen = takeN(fresh(), openSets.length, openSets);
+    expect(barrelState(allOpen, gold, flags)).toBe('ready');
+    expect(barrelState(takeN(fresh(), openSets.length - 1, openSets), gold, flags)).toBe('locked');
+    // Barrels taken do not count as set trophies.
+    const fiveBarrelState = takeN(fresh(), 4);
+    const withBarrels = { ...fiveBarrelState, player: { ...fiveBarrelState.player, seen: { ...fiveBarrelState.player.seen, [silver.trophy]: { count: 1, firstSeenAt: 1 }, [gold.trophy]: { count: 1, firstSeenAt: 1 } } } };
+    expect(barrelState(withBarrels, bronze)).toBe('locked');
+    // Claiming a barrel works like a set.
+    const five = takeN(fresh(), 5);
+    const next = claimTrophy(five, bronze.trophy, 9)!;
+    expect(next.items.some((i) => i.typeId === bronze.trophy)).toBe(true);
+    expect(claimTrophy(next, bronze.trophy, 9)).toBeNull();
+  });
+
+  it('10. Book hygiene: the Furniture tab, the Book total and New! never include a trophy', () => {
+    expect(bookEntries('furniture')).toHaveLength(151);
+    expect(bookEntries('furniture').some((e) => isTrophy(e.id))).toBe(false);
+    const full = fill(fresh(), set('fish'));
+    const before = bookTotal(full.player.seen, full.player.splicesFound);
+    const after = claimTrophy(full, 'fish', 77)!;
+    expect(bookTotal(after.player.seen, after.player.splicesFound)).toEqual(before);
+    expect(newEntries(after.player.seen, 76).some((k) => isTrophy(k))).toBe(false);
+    expect(sourceOf('trophy_fish')).toBe('Trophies');
+  });
+
+  it('11. an old save with every fish seen shows fish READY on load; nothing is granted or written', () => {
+    const old = fill(fresh(), set('fish'));
+    const ledger = old.ledger.length;
+    const items = old.items.length;
+    const rows = trophyList(old);
+    expect(rows.find((r) => r.id === 'fish')?.state).toBe('ready');
+    expect(rows[0]!.id).toBe('fish'); // ready first
+    expect(trophyReadyCount(old)).toBe(1);
+    expect(old.ledger).toHaveLength(ledger);
+    expect(old.items).toHaveLength(items);
+    expect(old.player.seen.trophy_fish).toBeUndefined();
+  });
+});
+
+// 12. S3 reachability: every member of an open set has a real source in the shipped game; a set that fails must be `open: false`.
+const LIVE = ['Mine', 'Woodcutting', 'Fishing', 'Forge', 'Catalog', 'Punching blocks', 'Felling trees', 'Splicing', 'Farm', 'Dungeon chests', 'Your tavern', 'Tavern renown', 'Notable guests'];
+function obtainable(id: string, path: readonly string[] = []): boolean {
+  if (path.includes(id) || path.length > 6) return false;
+  const next = [...path, id];
+  const src = sourceOf(id);
+  if (src === 'Unknown' || trophyExcluded(id)) return false;
+  if (LIVE.some((s) => src.includes(s))) return true;
+  if (CLAW_ENABLED && src.includes('Tavern claw')) return true;
+  if (src.includes('Drops from:') && (DUNGEON_ROUND === 2 || src.includes('Slime'))) return true;
+  const all = (inputs: Readonly<Record<string, number | undefined>>) => Object.keys(inputs).every((k) => obtainable(k, next));
+  if (src.includes('Cooked')) return FOOD_TYPES.some((f) => f.id === id && all(f.inputs));
+  if (src.includes('Brewed')) return DRINK_TYPES.some((d) => d.id === id && all(d.inputs));
+  if (src.includes('Ripened in a cask')) return obtainable(id.replace(/_(aged|vintage|reserve)$/, ''), next);
+  if (src.includes('Crafted') || src.includes('Workshop dye tub')) return RECIPES.some((r) => r.makes === id && all(r.inputs));
+  return false;
+}
+function clothingObtainable(id: string): boolean {
+  const c = CLOTHING.find((x) => x.id === id)!;
+  if (c.free || c.starter || (c.pack !== false && c.slot !== 'hat')) return true;
+  if (sourceOf(id).includes('Splicing')) return true;
+  const round2 = DUNGEON_ROUND === 2;
+  return c.source === 'catalog' || c.source === 'book' || c.source === 'fish' || c.source === 'sunken' || c.source === 'mine' || c.source === 'splice' || ((c.source === 'loot' || c.source === 'boss') && round2);
+}
+function unreachable(s: TrophySet): string[] {
+  const r = s.rule;
+  return trophyMembers(s).filter((id) => {
+    if (r.kind === 'enemy') return !(DUNGEON_ROUND === 2 || id === 'slime');
+    if (r.kind === 'landmark' || r.kind === 'lantern') return REALM_GEN !== 2;
+    if (r.kind === 'clothing') return !clothingObtainable(id);
+    if (r.kind === 'splice' && r.part === 'recipes') {
+      const e = bookEntries('splice').find((x) => x.key === id)!;
+      return !(obtainable(e.recipe!.a) && obtainable(e.recipe!.b));
+    }
+    if (r.kind === 'claw') return !CLAW_ENABLED;
+    return !obtainable(id);
+  });
+}
+
+describe('TP1 trophies: 12. S3 reachability writes each set\'s open flag', () => {
+  for (const s of trophyData.sets) {
+    it(`${s.id}: open ${s.open}`, () => {
+      const missing = unreachable(s as TrophySet);
+      expect(s.open, `${s.id} unreachable: ${missing.join(', ')}`).toBe(missing.length === 0);
+    });
+  }
+});
+
+describe('TP1 trophies: guards', () => {
+  it('no money and no pool ever offers a trophy (catalog, packs, commissions, carnival, claw, loot)', () => {
+    expect(FURNITURE_TYPES.filter((f) => isTrophy(f.id) && f.inCatalog)).toEqual([]);
+    for (const pool of ['blocks', 'seeds', 'clothing'] as const) expect(packPool(pool).some((p) => isTrophy(p.id)), pool).toBe(false);
+    for (let lvl = 1; lvl <= 30; lvl++) expect(commissionPool(lvl).some((c) => isTrophy(c.id)), `level ${lvl}`).toBe(false);
+    for (const r of RANKS) expect(carnivalPool('furniture', r).some(isTrophy), r).toBe(false);
+    expect(CLAW_PRIZES.some((p) => isTrophy(p.id))).toBe(false);
+    expect(LOOT_TABLES.some((t) => t.drops.some((d) => isTrophy(d.item)))).toBe(false);
+  });
+
+  it('tavern appeal is the same with every trophy placed in the tavern (appeal 0)', () => {
+    const s = fresh();
+    const tavern = s.rooms.find((r) => r.kind === 'shop')!;
+    const placed = [...s.items, ...FURNITURE_TYPES.filter((f) => isTrophy(f.id)).map((f, i) => ({ uid: 90000 + i, typeId: f.id, ownerId: s.player.id, roomId: tavern.id, x: 0, y: 0, facing: 'down' as const, onItemUid: null }))];
+    expect(tavernAppeal(tavern, placed)).toBe(tavernAppeal(tavern, s.items));
+  });
+
+  it('the kill switch: off by default, ?trophies=1 turns it on for the page', () => {
+    expect(TROPHIES_ENABLED).toBe(false);
+    expect(trophiesEnabledOf(null)).toBe(false);
+    expect(trophiesEnabledOf('1')).toBe(true);
+    expect(trophiesEnabledOf('0', true)).toBe(false);
+  });
+});

@@ -11,6 +11,9 @@ import {
   MINE_HINT,
   MINE_UNLOCK_LEVEL,
   claimBookReward,
+  claimTrophy,
+  trophyList,
+  type TrophyRow,
   claimQuest,
   carnivalTickets,
   achievementsClaimed,
@@ -38,6 +41,7 @@ import {
   landJobWhere,
 } from '@pixel-hotel/shared';
 import { lifeFlags } from './lifeFlags.ts';
+import { trophiesOn, trophyFlags } from './trophyFlag.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 
 /** LW2: the daily pool of this page (land jobs only with the flag or ?life=1, and only on the gen 2 island). LF8: a save's first days use the starter pool. */
@@ -54,6 +58,20 @@ export const progressApi = {
     const gems = next.player.wallet.gems - h.state.player.wallet.gems;
     h.commit(next);
     return { gems, gains: gems > 0 ? [{ itemId: GEMS_GAIN_ID, count: gems, rank: 'common' }] : [] };
+  },
+
+  // TP1 TROPHIES: read-only rows; nothing is granted on read (a full set shows READY, the player takes it).
+  async getTrophies(h: LocalGameAPI): Promise<TrophyRow[]> {
+    return trophiesOn() ? trophyList(h.state, trophyFlags()) : [];
+  },
+
+  async claimTrophy(h: LocalGameAPI, id: string): Promise<{ ok: true; typeId: string } | null> {
+    if (!trophiesOn()) return null;
+    const next = claimTrophy(h.state, id, h.now(), trophyFlags());
+    if (!next) return null;
+    const added = next.items.find((i) => !h.state.items.some((o) => o.uid === i.uid));
+    h.commit(next);
+    return added ? { ok: true, typeId: added.typeId } : null;
   },
 
   // SK-1: opening the panel (getSkills) starts a new undo list: ranks bought since then come back for free (h.skillUndo, one entry per rank).

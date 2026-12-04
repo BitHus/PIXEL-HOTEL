@@ -40,7 +40,7 @@ export interface Change {
  *  (no Book entry, no xp: trading back and forth must not farm Book rewards or xp). */
 const NO_FIND_REASONS: readonly LedgerReason[] = ['shelf', 'shop_closed', 'tavern_order', 'tap', 'stock', 'stash', 'cask_fill', 'rats', 'drop', 'trade', 'exchange'];
 /** SK-2: finds of these reasons give no Book-entry xp (the start kit, debug grants). */
-const NO_XP_REASONS: readonly LedgerReason[] = ['start', 'debug', 'guide'];
+const NO_XP_REASONS: readonly LedgerReason[] = ['start', 'debug', 'guide', 'trophy']; // TP1: a trophy is not a find (no Book xp loop)
 
 /**
  * Applies a change and writes it to the ledger. Null if gold or a material would go below 0, or a

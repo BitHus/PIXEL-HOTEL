@@ -1,0 +1,294 @@
+{
+  "sets": [
+    {
+      "id": "fish",
+      "name": "Fish",
+      "hint": "Catch every fish of the lake.",
+      "metal": "gold",
+      "trophy": "trophy_fish",
+      "open": true,
+      "rule": {
+        "kind": "catch",
+        "catch": "fish",
+        "only": false
+      }
+    },
+    {
+      "id": "flotsam",
+      "name": "Flotsam",
+      "hint": "Fish up every odd thing from the water.",
+      "metal": "silver",
+      "trophy": "trophy_flotsam",
+      "open": true,
+      "rule": {
+        "kind": "catch",
+        "catch": "thing"
+      }
+    },
+    {
+      "id": "land_fish",
+      "name": "Land water fish",
+      "hint": "Fish the waters of your land in every place, weather and hour.",
+      "metal": "silver",
+      "trophy": "trophy_land_fish",
+      "open": true,
+      "flag": "sky",
+      "rule": {
+        "kind": "catch",
+        "catch": "fish",
+        "only": true
+      }
+    },
+    {
+      "id": "crops",
+      "name": "Crops",
+      "hint": "Grow every crop.",
+      "metal": "silver",
+      "trophy": "trophy_crops",
+      "open": true,
+      "rule": {
+        "kind": "group",
+        "group": "crop"
+      }
+    },
+    {
+      "id": "ores",
+      "name": "Ores",
+      "hint": "Dig up every ore and stone of the mine.",
+      "metal": "silver",
+      "trophy": "trophy_ores",
+      "open": true,
+      "rule": {
+        "kind": "source",
+        "source": "Mine"
+      }
+    },
+    {
+      "id": "brews",
+      "name": "Brews",
+      "hint": "Brew every drink.",
+      "metal": "bronze",
+      "trophy": "trophy_brews",
+      "open": true,
+      "rule": {
+        "kind": "group",
+        "group": "drink",
+        "tier": "fresh"
+      }
+    },
+    {
+      "id": "cellar",
+      "name": "Cellar",
+      "hint": "Ripen every drink in a cask, up to the reserve.",
+      "metal": "gold",
+      "trophy": "trophy_cellar",
+      "open": true,
+      "rule": {
+        "kind": "group",
+        "group": "drink",
+        "tier": "ripened"
+      }
+    },
+    {
+      "id": "dishes",
+      "name": "Dishes",
+      "hint": "Cook every dish.",
+      "metal": "gold",
+      "trophy": "trophy_dishes",
+      "open": true,
+      "rule": {
+        "kind": "group",
+        "group": "food"
+      }
+    },
+    {
+      "id": "blocks",
+      "name": "Blocks",
+      "hint": "Find every block.",
+      "metal": "silver",
+      "trophy": "trophy_blocks",
+      "open": true,
+      "rule": {
+        "kind": "group",
+        "group": "block"
+      }
+    },
+    {
+      "id": "forester",
+      "name": "Forester",
+      "hint": "Gather everything trees can give.",
+      "metal": "bronze",
+      "trophy": "trophy_forester",
+      "open": true,
+      "rule": {
+        "kind": "source",
+        "source": "Woodcutting"
+      }
+    },
+    {
+      "id": "dyes",
+      "name": "Dyes",
+      "hint": "Mix every dye.",
+      "metal": "bronze",
+      "trophy": "trophy_dyes",
+      "open": true,
+      "rule": {
+        "kind": "source",
+        "source": "Workshop dye tub",
+        "group": "material"
+      }
+    },
+    {
+      "id": "enemies",
+      "name": "Enemies",
+      "hint": "Defeat every kind of enemy at least once.",
+      "metal": "gold",
+      "trophy": "trophy_enemies",
+      "open": true,
+      "rule": {
+        "kind": "enemy"
+      }
+    },
+    {
+      "id": "spoils",
+      "name": "Spoils",
+      "hint": "Collect everything the crypt's enemies drop.",
+      "metal": "gold",
+      "trophy": "trophy_spoils",
+      "open": true,
+      "rule": {
+        "kind": "source",
+        "source": "Drops from:"
+      }
+    },
+    {
+      "id": "carpenter",
+      "name": "Carpenter",
+      "hint": "Craft every piece of furniture.",
+      "metal": "gold",
+      "trophy": "trophy_carpenter",
+      "open": true,
+      "rule": {
+        "kind": "craft"
+      }
+    },
+    {
+      "id": "market",
+      "name": "Market",
+      "hint": "Own every piece from the catalog once.",
+      "metal": "silver",
+      "trophy": "trophy_market",
+      "open": true,
+      "rule": {
+        "kind": "catalog"
+      }
+    },
+    {
+      "id": "claw",
+      "name": "Claw prizes",
+      "hint": "Win every prize of the tavern claw.",
+      "metal": "silver",
+      "trophy": "trophy_claw",
+      "open": true,
+      "flag": "claw",
+      "rule": {
+        "kind": "claw"
+      }
+    },
+    {
+      "id": "splice_recipes",
+      "name": "Splice recipes",
+      "hint": "Find every special splice.",
+      "metal": "gold",
+      "trophy": "trophy_splice_recipes",
+      "open": true,
+      "rule": {
+        "kind": "splice",
+        "part": "recipes"
+      }
+    },
+    {
+      "id": "splice_seeds",
+      "name": "Splice seeds",
+      "hint": "Own every seed splicing can make.",
+      "metal": "silver",
+      "trophy": "trophy_splice_seeds",
+      "open": true,
+      "rule": {
+        "kind": "splice",
+        "part": "seeds"
+      }
+    },
+    {
+      "id": "hats",
+      "name": "Hats",
+      "hint": "Own every hat.",
+      "metal": "silver",
+      "trophy": "trophy_hats",
+      "open": true,
+      "rule": {
+        "kind": "clothing",
+        "slots": [
+          "hat"
+        ]
+      }
+    },
+    {
+      "id": "wardrobe",
+      "name": "Wardrobe",
+      "hint": "Own every top, pair of bottoms and outer piece.",
+      "metal": "gold",
+      "trophy": "trophy_wardrobe",
+      "open": true,
+      "rule": {
+        "kind": "clothing",
+        "slots": [
+          "top",
+          "bottoms",
+          "outer"
+        ]
+      }
+    },
+    {
+      "id": "landmarks",
+      "name": "Landmarks",
+      "hint": "Find every landmark of your land.",
+      "metal": "bronze",
+      "trophy": "trophy_landmarks",
+      "open": true,
+      "flag": "life",
+      "rule": {
+        "kind": "landmark"
+      }
+    },
+    {
+      "id": "lanterns",
+      "name": "Lanterns",
+      "hint": "Find every lantern glimmer of your land.",
+      "metal": "bronze",
+      "trophy": "trophy_lanterns",
+      "open": true,
+      "flag": "life",
+      "rule": {
+        "kind": "lantern"
+      }
+    }
+  ],
+  "barrels": [
+    {
+      "trophy": "trophy_barrel_bronze",
+      "metal": "bronze",
+      "need": 5
+    },
+    {
+      "trophy": "trophy_barrel_silver",
+      "metal": "silver",
+      "need": 10
+    },
+    {
+      "trophy": "trophy_barrel_gold",
+      "metal": "gold",
+      "need": "all"
+    }
+  ]
+}

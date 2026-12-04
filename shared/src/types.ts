@@ -411,6 +411,8 @@ export type LedgerReason =
   | 'wild_find'
   // L2c CARNIVAL (carnivalGames.ts): a ticket spent at a game booth, a win token earned, a token turned into a prize.
   | 'carnival'
+  // TP1 TROPHIES (trophies.ts claimTrophy): a full set's trophy piece taken in the Book (one furniture item, no gems or gold, no xp).
+  | 'trophy'
   | 'debug';
 
 export interface LedgerEntry {

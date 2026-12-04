@@ -14,7 +14,7 @@ import {
   hitPlant, plantSeed, spliceSeed, buyGear, SHOP_CATCH_UP_GAP_MS, SHOP_TICK_MS, applyStyle, paintFloor, buyCatalog,
   catchUpTavern, stepTavern, collectBrew, upgradeRoom,
   configForChoice, SAVE_BACKUP_KEY, START_CROPS, applyChange, cleanChatText, createNewPlayer, pickUpItem, readSave,
-  saveKey, arrangeState, hotbarToBag, moveSlot, toSaveText, type BookClaim, type QuestBoard, type SurveyBoard, type SkillsView, type GainList, type BarId, type GearId,
+  saveKey, arrangeState, hotbarToBag, moveSlot, toSaveText, type BookClaim, type TrophyRow, type QuestBoard, type SurveyBoard, type SkillsView, type GainList, type BarId, type GearId,
   type PackOpenResult, type BlockResult, type CastPlan, type FishBait, type ChopUpdate, type FishInput, type FishSession,
   type FishUpdate, type LakesideView, type BookTab, type FarmView, type FoodId, type SeedId, type DungeonInput,
   type DungeonRun, type RunUpdate, type RunView, type ShopGearId, type MaterialId, type TavernClientEvent,
@@ -456,6 +456,8 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async fishStop(): Promise<void> { return lakesideApi.fishStop(this); }
   async bookOpened(): Promise<void> { return progressApi.bookOpened(this); }
   async claimBookReward(tab: BookTab, percent: number): Promise<BookClaim | null> { return progressApi.claimBookReward(this, tab, percent); }
+  async getTrophies(): Promise<TrophyRow[]> { return progressApi.getTrophies(this); }
+  async claimTrophy(id: string): Promise<{ ok: true; typeId: string } | null> { return progressApi.claimTrophy(this, id); }
   async getSkills(): Promise<SkillsView> { return progressApi.getSkills(this); }
   async buySkill(id: string): Promise<SkillsView | null> { return progressApi.buySkill(this, id); }
   async unlearnSkill(id: string): Promise<SkillsView | null> { return progressApi.unlearnSkill(this, id); }

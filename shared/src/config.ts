@@ -221,3 +221,4 @@ export * from './config/square.ts';
 export * from './config/visitors.ts';
 export * from './config/nameplates.ts';
 export * from './config/bookCounts.ts';
+export * from './config/trophies.ts';

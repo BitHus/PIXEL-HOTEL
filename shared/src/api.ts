@@ -32,6 +32,7 @@ import type { MidwinterStallView, MidwinterStallProblem } from './events/midwint
 import type { SeasonLook } from './seasons.ts';
 import type { AwaySummary } from './awaySummary.ts';
 import type { ClawAim, ClawOutcome, ClawRefusal, ClawView } from './claw.ts';
+import type { TrophyRow } from './trophies.ts';
 import type { CarnivalProblem, CarnivalView } from './carnivalGames.ts';
 import type { CarnivalGameId } from './carnivalGrounds.ts';
 import type { CarnivalPrize } from './carnivalPrizes.ts';
@@ -706,6 +707,10 @@ export interface GameAPI extends RealmGameAPI {
   bookOpened(): Promise<void>;
   /** Takes a Book reward that is ready: its gems (ECON-1), or null if it is not ready. */
   claimBookReward(tab: BookTab, percent: number): Promise<BookClaim | null>;
+  /** TP1 TROPHIES (trophies.ts): the Book's Trophies rows (sets, then the 3 Pocket Barrels). Empty while the kill switch is off (TROPHIES_ENABLED / ?trophies=1). */
+  getTrophies(): Promise<TrophyRow[]>;
+  /** TP1: takes a READY trophy (a set id or a trophy furniture id): its bound piece into the bag (ledger 'trophy', no gems, no gold). Null = not ready, taken, unknown or the switch is off. */
+  claimTrophy(id: string): Promise<{ ok: true; typeId: string } | null>;
   // ---------- SK-1: the skill tree v2 (shared/src/skills.ts; one linked graph, a separate point pool) ----------
   /** The tree with the player's ranks, the points (earned, spent, free) and why a node is locked. */
   getSkills(): Promise<SkillsView>;
