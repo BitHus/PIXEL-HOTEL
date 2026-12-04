@@ -1,0 +1,32 @@
+/* FCC2 DEED MOMENT (W8, game/deedCard3d.ts): one calm card, centred under the top bar and the guide line; fades in and out and never takes a tap.
+   Lantern Dark comes from .ui-panel; only the place and the text sizes are set here. Plain look by the coder: the artist may restyle. */
+#ui .deed3d.ui-panel {
+  position: absolute;
+  left: 50%;
+  top: calc(max(calc(var(--hud3d-top-h, 48px) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px)) + 12px);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(320px, calc(100vw - 24px));
+  min-height: 44px;
+  padding: 10px 14px;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--fade-ms, 900ms) ease;
+  z-index: 6;
+}
+#ui .deed3d.ui-panel.deed3d-on {
+  opacity: 1;
+}
+#ui .deed3d-title {
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 20px;
+}
+#ui .deed3d-line {
+  font-family: var(--font);
+  font-size: 12px;
+  line-height: 16px;
+  margin-top: 4px;
+  opacity: 0.85;
+}

@@ -199,6 +199,7 @@ export * from './squareLife.ts';
 export * from './squareShelf.ts';
 export * from './squareStart.ts';
 export * from './guideBrewWait.ts';
+export * from './landDeed.ts';
 export * from './squareFestival.ts';
 export * from './townMap.ts';
 export * from './townLook.ts';

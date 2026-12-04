@@ -6,8 +6,8 @@ import { describe, expect, it } from 'vitest';
 import { GUIDE_V2_NEW, GUIDE_V2_STEPS, guideV2Current, guideV2Finished, guideV2Percent, guideV2Shown, tickGuideV2, type GuideV2State } from '@pixel-hotel/shared';
 
 const CLIENT_SENDERS = [
-  'block_placed', 'block_punched', 'brew_collected', 'brew_started', 'cellar_built', 'clay_harvested', 'crypt_entered', 'dish_stocked', 'fish_caught', 'gems_spent',
-  'guest_served', 'mine_found', 'plant_planted', 'planks_gained', 'prices_set', 'quests_opened', 'board_opened', 'craving_seen', 'rich_soil_spliced', 'seed_gained', 'splice_done', 'stone_seed_gained',
+  'block_placed', 'block_punched', 'brew_collected', 'brew_started', 'cellar_built', 'clay_harvested', 'crypt_entered', 'dish_stocked', 'drop_picked', 'fish_caught', 'gems_spent',
+  'guest_served', 'land_entered', 'mine_found', 'plant_harvested', 'plant_planted', 'planks_gained', 'prices_set', 'quests_opened', 'board_opened', 'craving_seen', 'rich_soil_spliced', 'seed_gained', 'splice_done', 'stone_seed_gained',
   'tavern_entered', 'traveller_served', 'tree_chopped', 'turnip_planted', 'walk', 'wall_piece_hung',
 ];
 
@@ -49,5 +49,14 @@ describe('tutorial reachability in the 3D client', () => {
   it('the first guest comes right after the forced steps (the realm seed steps wait for it)', () => {
     const s = tickGuideV2(GUIDE_V2_NEW, 'walk').state;
     expect(guideV2Current(s)?.id).toBe('pour');
+  });
+  it('W8: the "Your land" chapter is shown and every one of its events has a sender', () => {
+    const chapter = ['land_walk', 'punch', 'pickup_place', 'first_seed', 'plant_dirt', 'harvest_land'];
+    const steps = chapter.map((id) => GUIDE_V2_STEPS.find((s) => s.id === id));
+    for (const st of steps) {
+      expect(st && guideV2Shown(st), st?.id).toBe(true);
+      expect(sentInSource(), st?.id).toContain(st?.event);
+    }
+    expect(GUIDE_V2_STEPS.some((s) => s.id === 'build_tavern')).toBe(false);
   });
 });

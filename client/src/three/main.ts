@@ -322,6 +322,8 @@ async function start(): Promise<void> {
     // F7a: places.away() is a boolean (the old `=== null` was never true, so the square guide never ran).
     onSquare: () => (places.square()?.inSquare ?? false) && !places.away(),
     oneWorld: worldMode === 'one',
+    // W8 "YOUR LAND": off the land a land step points at Worlds; on the own land the land_walk step ticks and the deed card shows once.
+    inRealm: () => realm.active,
   });
   const startBar = setupStartBar3d({
     api, ui, panels, toast, storage: storage3d, menu: hud.menu,

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CASTLE_SQUARE_ENABLED } from './config.ts';
 import { currentStep as guideV2Current, GUIDE_V2_NEW, GUIDE_V2_STEPS, guideV2Step, tickGuideV2 } from './guideV2.ts';
-import { SQUARE_TRAVEL, squareGuide, squareGuideTarget, squarePointerAt, startsOnSquare, validateSquareTravel, WORLDS_TARGET } from './squareStart.ts';
+import { isShown } from './guideV2.ts';
+import { isLandStep, LAND_DOOR_LINE, SQUARE_TRAVEL, squareGuide, squareGuideTarget, squarePointerAt, startsOnSquare, travelGuide, validateSquareTravel, WORLDS_TARGET } from './squareStart.ts';
 
 describe('START IN THE TOWN (square start)', () => {
   it('every game except the bar trial starts on the square, and only while the square is on', () => {
@@ -81,6 +82,59 @@ describe('START IN THE TOWN (square start)', () => {
         expect(squarePointerAt(g, null), st.id).toBe('worlds');
       }
     }
+  });
+
+  it('W8: the land chapter steps are land steps; on the square each names the land pin (one world: the tavern pin)', () => {
+    const chapter = ['land_walk', 'punch', 'pickup_place', 'first_seed', 'plant_dirt', 'harvest_land'];
+    for (const id of chapter) {
+      const st = guideV2Step(id)!;
+      expect(isLandStep(st), id).toBe(true);
+      expect(squareGuide(st, true, false), id).toEqual({ target: WORLDS_TARGET, pin: 'realm', line: SQUARE_TRAVEL.realm });
+      expect(squareGuide(st, true, true)?.pin, id).toBe('tavern');
+    }
+    expect(GUIDE_V2_STEPS.filter((s) => isShown(s) && isLandStep(s)).map((s) => s.id)).toEqual([...chapter, 'stone_seed', 'splice_first']);
+    for (const id of ['walk', 'pour', 'brew', 'cook', 'prices', 'fishing', 'crypt', 'quests']) expect(isLandStep(guideV2Step(id)!), id).toBe(false);
+  });
+
+  it('W8 travelGuide: on the square it is squareGuide, for every step', () => {
+    for (const oneWorld of [false, true]) for (const st of GUIDE_V2_STEPS) expect(travelGuide(st, { onSquare: true, inRealm: false }, oneWorld), st.id).toEqual(squareGuide(st, true, oneWorld));
+    expect(travelGuide(null, { onSquare: true, inRealm: false }, false)).toBeNull();
+  });
+
+  it('W8 travelGuide: indoors a land step points at Worlds and the Your land pin, with the travel line and the pointer', () => {
+    const indoors = { onSquare: false, inRealm: false };
+    for (const st of GUIDE_V2_STEPS.filter(isLandStep)) {
+      const g = travelGuide(st, indoors, false);
+      expect(g, st.id).toEqual({ target: WORLDS_TARGET, pin: 'realm', line: SQUARE_TRAVEL.realm });
+      expect(squarePointerAt(g, null), st.id).toBe('worlds');
+      expect(squarePointerAt(g, 'travel'), st.id).toBe('pin');
+      expect(squarePointerAt(g, 'bag'), st.id).toBeNull();
+    }
+    expect(SQUARE_TRAVEL.realm.text).toMatch(/your land/);
+  });
+
+  it('W8 travelGuide: on the land a land step is as it is; a step that is not a land step is never re-pointed off the square', () => {
+    for (const st of GUIDE_V2_STEPS) {
+      expect(travelGuide(st, { onSquare: false, inRealm: true }, false), st.id).toBeNull();
+      expect(travelGuide(st, { onSquare: false, inRealm: true }, true), st.id).toBeNull();
+      if (!isLandStep(st)) expect(travelGuide(st, { onSquare: false, inRealm: false }, false), st.id).toBeNull();
+    }
+  });
+
+  it('W8 travelGuide: one world has no land pin, so indoors the card names the door and nothing is pointed at', () => {
+    const g = travelGuide(guideV2Step('punch')!, { onSquare: false, inRealm: false }, true);
+    expect(g).toEqual({ target: guideV2Step('punch')!.target, pin: null, line: LAND_DOOR_LINE });
+    expect(squarePointerAt(g, null)).toBeNull();
+    expect(LAND_DOOR_LINE.text.split(/\s+/).length).toBeLessThanOrEqual(8);
+    expect(LAND_DOOR_LINE.hint.length).toBeGreaterThan(0);
+  });
+
+  it('W8: after the tavern loop a player in the tavern is led to the land, and on the land the chapter step shows its own line', () => {
+    const s = ['walk', 'guest_served', 'brew_started', 'dish_stocked'].reduce((st, e) => tickGuideV2(st, e).state, GUIDE_V2_NEW);
+    const step = guideV2Current(s);
+    expect(step?.id).toBe('land_walk');
+    expect(travelGuide(step, { onSquare: false, inRealm: false }, false)?.line?.text).toBe('Open Worlds and travel to your land');
+    expect(travelGuide(step, { onSquare: false, inRealm: true }, false)).toBeNull();
   });
 
   it('flag ON (F7 fixed); with the flag on a NEW game starts on the square, OWNER 3 Dec late: older saves open on the square too', () => {

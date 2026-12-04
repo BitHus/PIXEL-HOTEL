@@ -21,6 +21,7 @@ export function guideBlockEvents(kind: string, gains: readonly { itemId: string 
     guideEvent('plant_planted', cell);
     if (placedId === 'turnip_seed') guideEvent('turnip_planted', cell);
   } else if (kind === 'spliced') guideEvent('splice_done', cell);
+  else if (kind === 'harvested') guideEvent('plant_harvested', cell); // W8 "Your land": the chapter's last step
   for (const g of gains ?? []) {
     if (g.itemId.endsWith('_seed')) guideEvent('seed_gained', cell);
     if (g.itemId === 'stone_seed') guideEvent('stone_seed_gained', cell);
