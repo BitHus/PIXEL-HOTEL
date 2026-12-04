@@ -110,8 +110,10 @@ describe('castle square triangle budget', () => {
     const winter = await build('midwinter');
     // The in-game ?stats count (docs/PLAN-CASTLE-SQUARE.md budget 90k) also holds the player, benches and shadow passes: about 35k above this
     // geometry count (tester 4 Dec night: 89.7k plain = 54.6k here, 95.8k Midwinter = 58.3k here). So 49.5k / 52k here = about 85k / 90k there.
-    expect(plain.tris).toBeLessThan(49_500);
-    expect(winter.tris).toBeLessThan(52_000);
+    // TM6a+ TOWN CITY (docs/PLAN-TOWN-CITY.md 9): the WHOLE-town caps grew to 74k / 78k. The whole count is only ever drawn by a 16:9 PC
+    // window in the middle of town; the phone's limit is the WORST WINDOW below (45k / 48k = about 80k / 83k in ?stats, under the 90k).
+    expect(plain.tris).toBeLessThan(WHOLE_CAPS.plain);
+    expect(winter.tris).toBeLessThan(WHOLE_CAPS.winter);
 
     // TM3: the worst camera window at play zoom. Measured 4 Dec (docs/PLAN-TOWN-MAP.md 3): phone 34.8k plain / 37.0k
     // Midwinter (looking down the north stall row), PC 48.5k / 50.7k (the middle of town: nearly everything).
@@ -133,8 +135,12 @@ describe('castle square triangle budget', () => {
     expect(w.plainPhone.calls).toBeLessThan(plain.calls - 10);
 
     // DRAW CALLS of the square's own objects (TM1 measured 71 the same way: world 12 + stalls 47 + townsfolk 12): TM2 + TM3 may add 3.
-    expect(plain.calls).toBeLessThanOrEqual(CALLS_TM1 + 3);
-    expect(winter.calls).toBeLessThanOrEqual(CALLS_TM1 + 3);
+    // TOWN CITY: the house blocks and backdrop sides are meshes of their own (each culled alone), so the whole town may grow to CALLS_CAP;
+    // the number that matters is the phone's worst window: at most 10 over the 53 of TM5.
+    expect(plain.calls).toBeLessThanOrEqual(CALLS_CAP);
+    expect(winter.calls).toBeLessThanOrEqual(CALLS_CAP);
+    expect(w.plainPhone.calls).toBeLessThanOrEqual(PHONE_CALLS_CAP);
+    expect(w.winterPhone.calls).toBeLessThanOrEqual(PHONE_CALLS_CAP);
   }, 120_000);
 
   it('TM3: the town is four quadrant meshes that stay inside their quarter, one outskirts mesh and one glow mesh', async () => {
@@ -167,6 +173,18 @@ describe('castle square triangle budget', () => {
     // No quadrant carries most of the town.
     for (const m of quads) expect(trisOf(m!)).toBeLessThan(sum * 0.45);
     expect(named('town-outskirts')?.castShadow).toBe(false);
+    // TM6a NO PLATE: the land runs on past the walls (one mesh) and four backdrop sides stand round the town; none casts a shadow.
+    expect(named('town-land')).toBeDefined();
+    for (const side of ['north', 'south', 'west', 'east']) {
+      const m = named(`town-back-${side}`);
+      expect(m, side).toBeDefined();
+      expect(m!.castShadow).toBe(false);
+      expect(trisOf(m!), side).toBeLessThan(1_900);
+    }
+    // No island: nothing of the town lies under the ground (the old plate's rim and underside went down to -6).
+    b.world.updateMatrixWorld(true);
+    const all = new THREE.Box3().setFromObject(b.world);
+    expect(all.min.y).toBeGreaterThan(-0.5);
     expect(named('town-glow')).toBeDefined();
     expect(b.world.children.filter((o) => o.name === 'town-glow').length).toBe(1);
     // The chimney smoke: one instanced mesh, no shadows.
@@ -177,7 +195,10 @@ describe('castle square triangle budget', () => {
   });
 });
 
-/** Draw calls of the square's own objects before TM2 / TM3 (counted with calls() on the TM1 tree, plain and Midwinter alike). */
-const CALLS_TM1 = 71;
-/** TM3 caps for the worst camera window (this test's own count). */
-const WINDOW_CAPS = { plainPhone: 36_500, plainPc: 49_500, winterPhone: 39_000, winterPc: 52_000 };
+/** TOWN CITY caps (docs/PLAN-TOWN-CITY.md 9), this test's own count. Whole town (= the PC window's cap): */
+const WHOLE_CAPS = { plain: 74_000, winter: 78_000 };
+/** Draw calls: the whole town (TM5 had 72) and the phone's worst window (TM5 had 53: at most +10). */
+const CALLS_CAP = 106;
+const PHONE_CALLS_CAP = 63;
+/** The worst camera window: the phone is the real limit. */
+const WINDOW_CAPS = { plainPhone: 45_000, plainPc: WHOLE_CAPS.plain, winterPhone: 48_000, winterPc: WHOLE_CAPS.winter };

@@ -18,12 +18,13 @@ import {
   BUILD_CELL, fountainRect, lampBanner, onPlaza, SQUARE_ARCH_COL, SQUARE_BOARD_CELL, squareScene, TOWN, townFacades, townPaved, type LampBanner, type PaletteName, type Room,
 } from '@pixel-hotel/shared';
 import { box, cyl, hex, mat, U } from '../kit.ts';
-import { forest, hash2, islandAround, ringSpots, tuftMesh } from '../outdoors/outdoorKit.ts';
+import { hash2 } from '../outdoors/outdoorKit.ts';
 import type { World } from '../world.ts';
 import { bakeParts, bakedGlow, bakedSolid, freeTemplate } from './squareBake.ts';
 import { dressSquare, squareFestival } from './squareFestival3d.ts';
 import { houseFacade, plate, townChimneys } from './townHouses3d.ts';
 import { OUTSKIRTS, splitTown } from './squareQuadrants.ts';
+import { buildTownBackdrop, townLand } from './townBackdrop3d.ts';
 import { createTownSmoke } from './townSmoke3d.ts';
 
 /** The wall's height and the merlons on top (world units). */
@@ -402,18 +403,16 @@ export function buildSquareWorld(room: Room): World {
 
   // TM3 TOWN CULL: the static town bakes into FOUR quadrant meshes (north-west, north-east, south-west, south-east of the town's middle),
   // each with its own bounding sphere, so the renderer's frustum culling (and the sun's shadow pass) drops the quadrants out of view.
-  // A fifth small mesh holds the OUTSKIRTS (the keep behind the wall, the island's rim and underside, the dirt road out of the arch: they
-  // were four meshes of their own). The glowing parts (lantern glass, lit windows, bulbs: a few hundred triangles) stay ONE unlit mesh.
-  const isle = new THREE.Group();
-  const radius = islandAround(isle, w, h, -0.01, 6);
-  const ring = isle.children[0]!; // the grass ring keeps its own mesh (it receives the town's shadows)
-  group.add(ring);
-  box(isle, 2.2, 0.02, radius - h / 2, 'tan', midX, -0.01, h + (radius - h / 2) / 2, 0);
+  // A fifth small mesh holds the OUTSKIRTS (the keep behind the wall). The glowing parts (lantern glass, lit windows, bulbs: a few
+  // hundred triangles) stay ONE unlit mesh.
+  // TM6a NO PLATE (docs/PLAN-TOWN-CITY.md 2): the floating island is gone. The land runs on past the walls into haze (one mesh) and four
+  // baked backdrop meshes (roads running on, roofs, fields, trees; north = the castle's inner yard) stand round the town.
+  const snowy = fest?.snow ?? false;
+  group.add(townLand(w, h, snowy));
+  for (const m of buildTownBackdrop(w, h, TOWN.exits, snowy)) group.add(m);
   const baked = bakeParts(t);
-  const rim = bakeParts(isle);
   freeTemplate(t);
-  freeTemplate(isle);
-  const town = splitTown([...baked.solid, ...rim.solid.map((p) => ({ ...p, cx: -99 }))], w, h);
+  const town = splitTown(baked.solid, w, h);
   town.forEach((geo, q) => {
     if (!geo) return;
     const solid = new THREE.Mesh(geo, bakedSolid);
@@ -428,10 +427,6 @@ export function buildSquareWorld(room: Room): World {
   const smoke = createTownSmoke(townChimneys());
   group.add(smoke.mesh);
 
-  // The grass ring round the town, a few trees beside and behind (never south: the camera looks from there), tufts.
-  const outside = ringSpots(w, h, radius, 40, 77, (x, z) => z > 2 && !(Math.abs(x - midX) < 2 && z > h));
-  group.add(forest(outside.filter((s) => s.k > 0.75 && s.z < h - 1).map((s) => ({ x: s.x, z: s.z, s: 0.75 + s.k * 0.5 })), 9));
-  group.add(tuftMesh(outside.filter((s) => s.k <= 0.75)));
   // The hotel's sign over the door: one small texture, one plane.
   const sign = hotelSign();
   sign.position.set(midX, 2.95, 0.12);
