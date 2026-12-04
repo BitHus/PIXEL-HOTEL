@@ -432,6 +432,10 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
     const visits = typeof state.player.mineVisits === 'number' ? state.player.mineVisits : 0;
     return { ...state, player: { ...state.player, mineDeepest: visits >= 10 ? 4 : 1 } };
   },
+  // 53 -> 54 (FP1 FREE PLACEMENT, owner 4 Dec): a placed item may carry `rot` (the turn of small decor, degrees), `wallSide` + `z` (a wall piece on a side or
+  // front wall). All three are optional and no old item has them: nothing changes, every piece stands exactly where it stood. The version goes up so an
+  // older build never opens a save with side-wall pieces (it would draw them on the back wall).
+  53: (state) => state,
   // 45 -> 46 (ROOM DROPS, owner 30 Nov): rooms keep ground items (Room.drops, roomDrops.ts). Every room starts with none.
   45: (state) => {
     if (!isObject(state) || !Array.isArray(state.rooms)) return state;

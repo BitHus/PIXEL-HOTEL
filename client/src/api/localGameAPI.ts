@@ -21,7 +21,7 @@ import {
   type TavernEvent, type TavernView, type DrinkTier, type TavernWorld, type CaskView, type DrinkId, type MenuRowView, type BuyResult,
   type StyleKind, type Rng, type NewPlayerChoice, type ServeResult, type SplicePreview,
   type Avatar, type AvatarLook, type BagTab, type SlotLayout, type SlotRef, type ChatLine, type FurnitureItem,
-  type GameAPI, type GameState, type Inventory, type ItemsResult, type NavGrid, type PlaceAt, type PlacingSession,
+  type GameAPI, type GameState, type Inventory, type ItemsResult, type NavGrid, type PlaceAt, type PlacingSession, type SnapMode,
   type Player, type Point, type Rect, type Room, type RoomState, type SitResult,
   type RatsRound,
 } from '@pixel-hotel/shared';
@@ -277,7 +277,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async getItems(): Promise<FurnitureItem[]> { return roomsApi.getItems(this); }
   async placeItem(uid: number, at: PlaceAt): Promise<ItemsResult> { return roomsApi.placeItem(this, uid, at); }
   async moveItem(uid: number, at: PlaceAt): Promise<ItemsResult> { return roomsApi.moveItem(this, uid, at); }
-  async rotateItem(uid: number): Promise<ItemsResult> { return roomsApi.rotateItem(this, uid); }
+  async rotateItem(uid: number, quarter?: boolean): Promise<ItemsResult> { return roomsApi.rotateItem(this, uid, quarter); }
   async pickUpItem(uid: number): Promise<ItemsResult> { return roomsApi.pickUpItem(this, uid); }
   async getInventory(): Promise<Inventory> { return roomsApi.getInventory(this); }
   async moveSlot(from: SlotRef, to: SlotRef): Promise<SlotLayout | null> { return roomsApi.moveSlot(this, from, to); }
@@ -644,7 +644,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
 
   validAt(typeId: string, at: PlaceAt): boolean { return roomsApi.validAt(this, typeId, at); }
 
-  place(s: PlacingSession, snap: boolean): ItemsResult { return roomsApi.place(this, s, snap); }
+  place(s: PlacingSession, snap: SnapMode): ItemsResult { return roomsApi.place(this, s, snap); }
 
   setItems(items: FurnitureItem[]): FurnitureItem[] { return roomsApi.setItems(this, items); }
 

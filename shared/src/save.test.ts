@@ -290,9 +290,9 @@ describe('migrates a version 13 save to the cell grid (step BG1)', () => {
     const lamp = here.find((i) => i.typeId === 'lamp')!;
     expect(lamp.onItemUid).toBe(t.uid);
     const top = footprintRect(t, getFurnitureType('table'));
-    const fp = footprintRect(lamp, getFurnitureType('lamp'));
-    expect(fp.x >= top.x && fp.y >= top.y && fp.x + fp.w <= top.x + top.w && fp.y + fp.h <= top.y + top.h).toBe(true);
-    expect(isOnGrid(lamp, getFurnitureType('lamp'))).toBe(true);
+    // FP1 (4 Dec): a lamp is small decor: it keeps its own spot on the top (its middle on the table), not a cell.
+    const mid = { x: lamp.x, y: lamp.y - footprintRect(lamp, getFurnitureType('lamp')).h / 2 };
+    expect(mid.x > top.x && mid.y > top.y && mid.x < top.x + top.w && mid.y < top.y + top.h).toBe(true);
     // The wall item did not move.
     expect(here.find((i) => i.typeId === 'wall_torch')).toMatchObject({ x: 133, y: 0 });
     // The shop's counter is still exactly one, in the shop.

@@ -14,6 +14,7 @@
     "surface": false,
     "onSurface": false,
     "wall": true,
+    "placeFree": true,
     "facings": [
       "down"
     ],
@@ -106,6 +107,7 @@
     "surface": false,
     "onSurface": false,
     "wall": true,
+    "placeFree": true,
     "facings": [
       "down"
     ],

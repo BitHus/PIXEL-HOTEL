@@ -15,6 +15,7 @@
     "onSurface": true,
     "freeOnSurface": true,
     "wall": false,
+    "placeFree": true,
     "facings": ["down"],
     "standPoint": { "dx": 0, "dy": 24 },
     "seats": [],

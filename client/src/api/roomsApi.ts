@@ -47,12 +47,19 @@ import {
   type ItemsResult,
   type NavGrid,
   type PlaceAt,
+  type SnapMode,
+  PLACE_FREE_ROT_STEP,
   type PlacingSession,
   type Room,
   type RoomState,
 } from '@pixel-hotel/shared';
 import { finitePoint } from './apiShared.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
+
+/** FP1: the free placement parts of a PlaceAt (the turn of small decor, the side wall of a wall piece), as the placing session wants them. */
+function freeAt(at: PlaceAt): Pick<PlacingSession, 'rot' | 'side' | 'mid'> {
+  return { ...(at.rot ? { rot: at.rot } : {}), ...(at.side ? { side: at.side, ...(at.mid !== undefined ? { mid: at.mid } : {}) } : {}) };
+}
 
 export const roomsApi = {
   async enterRoom(h: LocalGameAPI, roomId: number): Promise<RoomState> {
@@ -99,19 +106,21 @@ export const roomsApi = {
   async placeItem(h: LocalGameAPI, uid: number, at: PlaceAt): Promise<ItemsResult> {
     const item = h.state.items.find((i) => i.uid === uid && i.roomId === null);
     if (!item || !h.validAt(item.typeId, at)) return null;
-    const s: PlacingSession = { ...startNewPlacing(item.typeId, at.center, uid), facing: at.facing };
+    const s: PlacingSession = { ...startNewPlacing(item.typeId, at.center, uid), facing: at.facing, ...freeAt(at) };
     return h.place(s, at.snap);
   },
 
   async moveItem(h: LocalGameAPI, uid: number, at: PlaceAt): Promise<ItemsResult> {
     const item = h.roomItem(uid);
     if (!item || !h.validAt(item.typeId, at)) return null;
-    const s: PlacingSession = { ...startMovePlacing(item), center: at.center, facing: at.facing };
+    // FP1: the turn and the wall side come from `at` only (a piece dragged off a side wall lands on the back wall).
+    const { rot: _rot, side: _side, mid: _mid, ...from } = startMovePlacing(item);
+    const s: PlacingSession = { ...from, center: at.center, facing: at.facing, ...freeAt(at) };
     return h.place(s, at.snap);
   },
 
-  async rotateItem(h: LocalGameAPI, uid: number): Promise<ItemsResult> {
-    const next = rotateInPlace(h.room(), h.state.items, uid);
+  async rotateItem(h: LocalGameAPI, uid: number, quarter = false): Promise<ItemsResult> {
+    const next = rotateInPlace(h.room(), h.state.items, uid, undefined, quarter);
     return next ? h.setItems(next) : null;
   },
 
@@ -228,10 +237,13 @@ export const roomsApi = {
   },
 
   validAt(h: LocalGameAPI, typeId: string, at: PlaceAt): boolean {
+    if (at.rot !== undefined && !(Number.isInteger(at.rot) && at.rot >= 0 && at.rot < 360 && at.rot % PLACE_FREE_ROT_STEP === 0)) return false;
+    if (at.side !== undefined && at.side !== 'left' && at.side !== 'right' && at.side !== 'front') return false;
+    if (at.mid !== undefined && !Number.isFinite(at.mid)) return false;
     return finitePoint(at.center) && getFurnitureType(typeId).facings.includes(at.facing);
   },
 
-  place(h: LocalGameAPI, s: PlacingSession, snap: boolean): ItemsResult {
+  place(h: LocalGameAPI, s: PlacingSession, snap: SnapMode): ItemsResult {
     const p = h.state.player;
     // Only inventory items are placed, so no new uid is ever needed.
     const next = confirmPlacing(h.room(), h.state.items, s, { ownerId: p.id, newUid: () => h.state.nextUid }, snap);

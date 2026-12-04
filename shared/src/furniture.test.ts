@@ -211,15 +211,15 @@ describe('canPlace on cells', () => {
   });
 
   it('refuses an item that would cut the door off from the middle of the room', () => {
-    // A row of plants across the room above the door zone, with a one-cell gap at column 3.
-    const row = Array.from({ length: 18 }, (_, c) => c).filter((c) => c !== 3).map((c) => atCell('plant', c, 9));
+    // A row of barrels across the room above the door zone, with a one-cell gap at column 3 (FP1: a plant is small decor now and blocks nothing).
+    const row = Array.from({ length: 18 }, (_, c) => c).filter((c) => c !== 3).map((c) => atCell('barrel', c, 9));
     expect(can(row, 'chair', 5, 4)).toBe(true);
     // The gap is one cell wide: a path through it is still a way, but closing it is refused.
     expect(can(row, 'chair', 3, 9)).toBe(false);
     // A rug in the gap does not block walking.
     expect(can(row, 'rug', 2, 9)).toBe(true);
     // The way through the gap exists on the nav grid (one free cell).
-    const grid = buildNavGrid(room, row.map((i) => footprintRect(i, T('plant'))));
+    const grid = buildNavGrid(room, row.map((i) => footprintRect(i, T('barrel'))));
     const path = findPath(grid, { x: 288, y: 352 }, { x: 288, y: 100 });
     expect(path).not.toBeNull();
     // Walk the polyline in 2 px steps: it crosses row 9 only inside the gap (column 3).
@@ -272,7 +272,7 @@ describe('wall items stay free (BG1: only floor items go per cell)', () => {
 
 describe('surfaces', () => {
   // The cell rules (register, tap stand) are tested with a lamp that is NOT free decor.
-  const CL: FurnitureType = { ...T('lamp'), freeOnSurface: false };
+  const CL: FurnitureType = { ...T('lamp'), freeOnSurface: false, placeFree: false };
   it('snaps a structural onSurface item to the nearest free cell on top', () => {
     const table = atCell('table', 6, 5); // top: columns 6..7, row 5: x 192..256, y 160..192
     expect(snapToSurface(room, [table], CL, 200, 190, 'down')).toEqual({ x: 208, y: 192, onItemUid: table.uid });
@@ -407,7 +407,7 @@ describe('non-rectangular rooms (step 7b)', () => {
     // KITCHEN-ABOVE: the tavern L has the kitchen annex on top (cols 0-7, rows 0-5), the main floor from row 6, the inner band at y 384 (row 12).
     const l = createRoom(7, 'shop', 1, 1, 'l_shape'); // banners are shop items
     expect(canPlace(l, [], T('banner'), 352, 384, 'down')).toBe(true); // the inner band
-    expect(canPlace(l, [], T('banner'), 64, 0, 'down')).toBe(true); // the kitchen's back wall band
+    expect(canPlace(l, [], T('banner'), 96, 0, 'down')).toBe(true); // the kitchen's back wall band
     expect(canPlace(l, [], T('banner'), 320, 384, 'down')).toBe(false); // half off the inner band
     expect(canPlace(l, [], T('banner'), 480, 0, 'down')).toBe(false); // no wall up there
     const p = planPlacement(l, [], T('banner'), 360, 420, 'down'); // clear of the suite door's 16 px sprite clearance

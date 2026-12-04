@@ -81,6 +81,18 @@ export interface FurnitureType {
   onSurface: boolean;
   /** True for small decor on a surface (candle, lamp, plant, jug): it stands at ANY point on the top of the surface item (4 px snap), not on a cell. Register and tap stand leave it off. */
   freeOnSurface?: boolean;
+  /**
+   * FP1 (owner 4 Dec): small decor and every wall piece is placed FREE, not on the grid (freePlace.ts): any 4 px point of the floor or of ANY top, turned in 15 degree
+   * steps; wall pieces along any wall face. A placeFree piece never blocks walking and is never a seat or a station. The flag is checked against the rule of thumb in placeFreeRule.ts.
+   */
+  placeFree?: boolean;
+  /**
+   * FP1: this piece has a flat TOP that free decor may stand on: h = its height above the floor (px, 32 px = one cell). dx, dy, w, d = the usable rectangle from the
+   * anchor for the 'down' facing (missing = the whole footprint). Every `surface` type has one; shelves, cases and the mantel have one without being a `surface` (nothing structural stands there).
+   */
+  top?: { h: number; dx?: number; dy?: number; w?: number; d?: number };
+  /** FP1: a wall piece that may hang over a window (curtains). Every other wall piece keeps the window free. */
+  overWindow?: boolean;
   wall: boolean;
   facings: Facing[];
   /** Where a customer stands, relative to the anchor. Default { dx: 0, dy: 24 }. */
@@ -174,6 +186,14 @@ export interface FurnitureItem {
   onItemUid: number | null;
   /** On/off state of a usable piece (use 'toggle' or 'fire', step 9g-2, save 28). Absent = on (isOn in itemUse.ts). */
   on?: boolean;
+  /** FP1 (SAVE 54): extra turn of a placeFree floor or surface piece, whole degrees clockwise seen from above, a multiple of PLACE_FREE_ROT_STEP. Absent = 0. */
+  rot?: number;
+  /**
+   * FP1 (SAVE 54): the wall face a wall piece hangs on when it is NOT a back wall: 'left' / 'right' / 'front' (wallFaces.ts). Then (x, y) is the point on the floor edge under
+   * the piece's middle and `z` is the height of its bottom above the floor (px). Absent = a back wall band as before (y holds the height inside the band).
+   */
+  wallSide?: 'left' | 'right' | 'front';
+  z?: number;
 }
 
 // ---------- Avatars (section 8) ----------

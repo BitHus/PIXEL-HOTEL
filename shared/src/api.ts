@@ -14,6 +14,7 @@ import type { RoomLevel } from './config.ts';
 import type { NewPlayerChoice } from './newPlayer.ts';
 import type { Avatar, AvatarLook } from './avatar.ts';
 import type { Room } from './room.ts';
+import type { SideWall, SnapMode } from './freePlace.ts';
 import type { NightCard, NightRefusal } from './tavernNight.ts';
 import type { RenownView } from './renown.ts';
 import type { HouseView } from './houseView.ts';
@@ -96,8 +97,13 @@ export interface PlaceAt {
   /** Footprint center the ghost aims at, world px (unsnapped). */
   center: Point;
   facing: Facing;
-  /** False while Shift is held (no 4 px snap). */
-  snap: boolean;
+  /** False while Shift is held (no 4 px snap). FP1: 'grid' = Snap to grid is on (small decor goes to cell middles). */
+  snap: SnapMode;
+  /** FP1: the turn of a placeFree piece (degrees, a multiple of PLACE_FREE_ROT_STEP). Absent = 0. */
+  rot?: number;
+  /** FP1: a wall piece aimed at a side or front wall: then `center` is the point at that wall's floor edge and `mid` the height of the piece's middle (px). Absent = a back wall. */
+  side?: SideWall;
+  mid?: number;
 }
 
 export interface SitResult {
@@ -400,8 +406,8 @@ export interface GameAPI extends RealmGameAPI {
   placeItem(uid: number, at: PlaceAt): Promise<ItemsResult>;
   /** Move a placed item (items standing on it come along). */
   moveItem(uid: number, at: PlaceAt): Promise<ItemsResult>;
-  /** Turn a placed item to its next facing where it stands. */
-  rotateItem(uid: number): Promise<ItemsResult>;
+  /** Turn a placed item to its next facing where it stands. FP1: small decor turns one 15 degree step (`quarter`: to the next quarter turn). */
+  rotateItem(uid: number, quarter?: boolean): Promise<ItemsResult>;
   /** Put a placed item (and what stands on it) back in the inventory. */
   pickUpItem(uid: number): Promise<ItemsResult>;
   getInventory(): Promise<Inventory>;
