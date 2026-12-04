@@ -448,10 +448,15 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         break;
       case 'collected': {
         // 2.26 GX7 + EUI9: the paid gems rise at the table as denomination gems, then a "+N" chip flies into the gem pill.
-        const paid = e.gains.find((g) => g.itemId === GEMS_GAIN_ID)?.count ?? 0;
+        // GB1 (tester 4 Dec day #3): the beat's ONE "+N" pop at the table says the money (with the pay note); the head popups show only
+        // items now, so no boxed "+N" chips stack over the avatar.
+        const paid = e.gains.reduce((n, g) => n + (g.itemId === GEMS_GAIN_ID ? g.count : 0), 0);
+        const note = payNotes.take(e.spot);
         fx.coinsAt(e.spot, paid > 0 ? paid : 5);
-        if (paid > 0) moneyFly().fly(h.toScreen(new THREE.Vector3(e.spot.x / U, PAY_CHIP_Y, e.spot.y / U)), paid, PAY_CHIP_DELAY_MS);
-        h.popups.show(e.gains, payNotes.take(e.spot));
+        const payer = new THREE.Vector3(e.spot.x / U, PAY_CHIP_Y, e.spot.y / U);
+        if (paid > 0) moneyFly().fly(h.toScreen(payer), paid, PAY_CHIP_DELAY_MS, { track: () => h.toScreen(payer), ...(note ? { note } : {}) });
+        const items = paid > 0 ? e.gains.filter((g) => g.itemId !== GEMS_GAIN_ID) : e.gains;
+        if (items.length > 0) h.popups.show(items, paid > 0 ? undefined : note);
         void store.refresh();
         break;
       }

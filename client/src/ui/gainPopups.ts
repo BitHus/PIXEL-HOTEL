@@ -67,7 +67,14 @@ export function gainChip(g: Gain): HTMLElement {
   return chip;
 }
 
-export function createGainPopups(parent: HTMLElement, enabled: boolean): GainPopups {
+/**
+ * GB1 (tester 4 Dec day #3): `onMoney` takes the GEMS of a gains list instead of a boxed "+N" chip: on the next update() it gets the
+ * sum and the head point now (a function: the avatar walks, the camera follows) and returns true when it showed them (the 3D gem beat
+ * flies them from your head into the pill, one "+N" pop); false = the boxed money chip as before (in a run, no pill).
+ */
+export type MoneyRoute = (amount: number, head: () => Point | null) => boolean;
+
+export function createGainPopups(parent: HTMLElement, enabled: boolean, onMoney?: MoneyRoute): GainPopups {
   const layer = el('div', 'popup-layer');
   parent.appendChild(layer);
   let on = enabled;
@@ -77,6 +84,10 @@ export function createGainPopups(parent: HTMLElement, enabled: boolean): GainPop
   let shown: Shown[] = [];
   /** A find burst waits for the next update(), which knows where the head is. */
   let pendingBurst: Rank | null = null;
+  /** GB1: gems waiting for onMoney (the next update knows the head). */
+  let moneyWait = 0;
+  let lastHead: Point | null = null;
+  const headNow = (): Point | null => lastHead;
 
   const fill = (now: number): void => {
     while (shown.length < POPUP_MAX && queue.length > 0) {
@@ -100,7 +111,11 @@ export function createGainPopups(parent: HTMLElement, enabled: boolean): GainPop
       const burst = findMoment(top);
       if (burst) pendingBurst = burst;
       if (!on) return;
-      const added = gains.filter((g) => g.count > 0);
+      let added = gains.filter((g) => g.count > 0);
+      if (onMoney) {
+        moneyWait += added.reduce((n, g) => n + (g.itemId === GEMS_GAIN_ID ? g.count : 0), 0);
+        added = added.filter((g) => g.itemId !== GEMS_GAIN_ID);
+      }
       const money = note ? added.find((g) => g.itemId === GEMS_GAIN_ID) : undefined;
       if (money && note) notes.set(money, note);
       queue.push(...added);
@@ -120,11 +135,18 @@ export function createGainPopups(parent: HTMLElement, enabled: boolean): GainPop
       for (const s of shown) s.node.remove();
       shown = [];
       queue = [];
+      moneyWait = 0;
     },
     update(head) {
       const now = performance.now();
       for (const s of shown.filter((x) => now - x.born >= POPUP_MS)) s.node.remove();
       shown = shown.filter((s) => now - s.born < POPUP_MS);
+      lastHead = head ? { x: head.x, y: head.y } : null;
+      if (moneyWait > 0 && head && onMoney) {
+        const n = moneyWait;
+        moneyWait = 0;
+        if (!onMoney(n, headNow) && on) queue.unshift({ itemId: GEMS_GAIN_ID, count: n, rank: 'common' });
+      }
       fill(now);
       layer.hidden = head === null;
       if (!head) {

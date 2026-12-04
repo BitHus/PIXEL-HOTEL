@@ -140,3 +140,90 @@ export function scatterOf(i: number, n: number): { x: number; y: number } {
 
 /** The sideways bend of sprite i's flight curve (-0.2 .. 0.2 of the distance, alternating). */
 export const bendOf = (i: number): number => (i === 0 ? 0 : (i % 2 ? 1 : -1) * (0.08 + ((i * 5) % 7) * 0.02));
+
+// GB1 GEM BEAT READS (tester 4 Dec day #3: "tiny white specks, two boxed +10 chips stacked, both still there at 1 s"): every flying gem
+// is drawn at its OWN size's px (22-28, never the old 11-15 px), the beat has exactly ONE "+N" pop above the payer (money that joins a
+// beat in flight updates that pop's number, it never adds a second one), no "+N" rides on a sprite, and everything is gone by
+// BEAT_CLEAN_MS after the burst starts.
+
+/** CSS px of a flying gem per denomination (bigger gem = bigger sprite; the baked PNG fills its box). */
+export const FLY_GEM_PX: Readonly<Record<GemStackPiece['denom'], number>> = { 1: 22, 5: 23, 25: 25, 100: 27, 500: 28 };
+/** The "+N" pop's whole life (ms): in over POP_IN_MS, hold, then fades out over POP_FADE_MS. */
+export const POP_MS = 1000;
+export const POP_IN_MS = 120;
+export const POP_FADE_MS = 600;
+/** The pop sits this far above the payer's screen point (px) and rises POP_RISE_PX while it lives. */
+export const POP_LIFT_PX = 30;
+export const POP_RISE_PX = 18;
+/** Every sprite and the pop of a beat are gone this long after the burst starts (ms). */
+export const BEAT_CLEAN_MS = 1200;
+/** Longest flight a beat sprite may take (ms): keeps the last landing inside BEAT_CLEAN_MS with 8 sprites. */
+export const BEAT_FLY_MAX_MS = BEAT_CLEAN_MS - BURST_MS - (BEAT_SPRITES_MAX - 1) * SPRITE_STAGGER_MS;
+
+/** The "+N" pop at `ms` of its life: rises, pops 0.8 -> 1.1 -> 1 while it fades in, fades out over the last POP_FADE_MS. */
+export function beatPopAt(ms: number): { dy: number; scale: number; opacity: number } {
+  const t = Math.min(POP_MS, Math.max(0, ms));
+  const k = t / POP_MS;
+  const fadeIn = Math.min(1, t / POP_IN_MS);
+  const fadeOut = Math.min(1, Math.max(0, (POP_MS - t) / POP_FADE_MS));
+  const scale = t < POP_IN_MS ? 0.8 + 0.3 * (t / POP_IN_MS) : t < 2 * POP_IN_MS ? 1.1 - 0.1 * ((t - POP_IN_MS) / POP_IN_MS) : 1;
+  return { dy: -POP_RISE_PX * (1 - (1 - k) ** 2), scale, opacity: Math.min(fadeIn, fadeOut) };
+}
+
+export interface PlannedSprite {
+  value: number;
+  denom: GemStackPiece['denom'];
+  /** CSS px of the gem box. */
+  px: number;
+  /** Burst offset from the source (px). */
+  sx: number;
+  sy: number;
+  /** Launch, ms after the beat starts. */
+  launchMs: number;
+  bend: number;
+}
+
+export interface BeatPlan {
+  sprites: PlannedSprite[];
+  /** The ONE "+N" of this beat: where (screen px) and what it says. */
+  pop: { x: number; y: number; text: string };
+}
+
+/**
+ * The whole beat for a payment of `amount` from screen point `from` (pure): the sized sprites (beatPieces), their burst offsets, launch
+ * times and bends, and the ONE pop above the payer. A small beat has no burst (one sprite, launched at once). Null = nothing to fly.
+ */
+export function planBeat(kind: BeatKind, amount: number, inAir: number, from: { x: number; y: number }): BeatPlan | null {
+  const pieces = beatPieces(kind, amount, inAir);
+  const n = pieces.length;
+  if (n === 0) return null;
+  const burst = kind !== 'small';
+  const sprites = pieces.map((p, i): PlannedSprite => {
+    const sc = burst ? scatterOf(i, n) : { x: 0, y: 0 };
+    return { value: p.value, denom: p.denom, px: FLY_GEM_PX[p.denom], sx: sc.x, sy: sc.y, launchMs: (burst ? BURST_MS : 0) + i * SPRITE_STAGGER_MS, bend: burst ? bendOf(i) : 0 };
+  });
+  return { sprites, pop: { x: Math.round(from.x), y: Math.round(from.y - POP_LIFT_PX), text: `+${Math.floor(amount)}` } };
+}
+
+/** When a beat is fully clean (ms after its start): the last landing or the end of the pop, whichever is later. */
+export function beatEndMs(plan: BeatPlan, flightMs: (i: number) => number): number {
+  const land = plan.sprites.reduce((m, s, i) => Math.max(m, s.launchMs + Math.min(BEAT_FLY_MAX_MS, flightMs(i))), 0);
+  return Math.max(land, POP_MS);
+}
+
+/** A payer this far outside the screen (px) still gets its beat, pulled in to the edge; farther = no flight (pulse only). */
+export const SOURCE_NEAR_PX = 160;
+/** How far inside the screen edge a pulled-in source sits (px): the burst and the pop stay readable. */
+export const SOURCE_INSET_PX = 28;
+
+/**
+ * GB1: where the beat starts for a payer at screen point `p` on a `w` x `h` screen: on screen = itself (kept SOURCE_INSET_PX from the
+ * edge); just outside (a table at the edge of a narrow phone, live 412 px: the payer sat at x -19 and the beat was skipped) = pulled in;
+ * farther than SOURCE_NEAR_PX outside = null (no flight).
+ */
+export function beatSource(p: { x: number; y: number }, w: number, h: number): { x: number; y: number } | null {
+  const out = Math.max(-p.x, p.x - w, -p.y, p.y - h, 0);
+  if (out > SOURCE_NEAR_PX || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return null;
+  const i = SOURCE_INSET_PX;
+  return { x: Math.min(w - i, Math.max(i, p.x)), y: Math.min(h - i, Math.max(i + POP_LIFT_PX, p.y)) };
+}

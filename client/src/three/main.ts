@@ -9,6 +9,7 @@ import type { LocalGameAPI } from '../api/localGameAPI.ts';
 import { loadPrefs } from '../api/prefs.ts';
 import { browserStorage } from '../api/saveStorage.ts';
 import { createGainPopups } from '../ui/gainPopups.ts';
+import { moneyFly } from './fx/moneyFly3d.ts';
 import { createPanels } from '../ui/panels.ts';
 import { audio3d } from './audio/audio3d.ts';
 import { setupBuild3d } from './build/build3d.ts';
@@ -116,7 +117,14 @@ async function start(): Promise<void> {
   const first = setupFirstView3d({ stage, rig, view, me, focus: startTable ? { x: (self.x + startTable.x) / 2 / U, z: (self.y + startTable.y) / 2 / U } : null });
 
   const panels = createPanels();
-  const popups = createGainPopups(ui, true);
+  // GB1: gems from quests, the guide and finds fly as the gem beat from your head into the pill (one "+N"), not as boxed chips; in a run
+  // (its own pill) they stay chips.
+  const popups = createGainPopups(ui, true, (n, head) => {
+    const at = head();
+    if (!at || mine.active || crypt.active || !moneyFly().canFly()) return false;
+    moneyFly().fly(at, n, 0, { track: head });
+    return true;
+  });
   // 2.19 THE CHAT BUS (core/chatBus.ts): the chat drawer's lines (your phrases and typed lines, guests near you, important system lines).
   const chatBus = createChatBus(() => performance.now());
   let gold = 0;
