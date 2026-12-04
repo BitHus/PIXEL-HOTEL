@@ -1,0 +1,222 @@
+// WORLD MARK FAMILY, the drawing (owner 4 Dec): every floating mark of the 3D world as ONE small HTML layer over the canvas (crisp at
+// any zoom, a fixed CSS px size, pointer-events none: a tap goes through to the world; the 44 px touch box is tap forgiveness, see
+// worldMarkStore.placedMarks). Rules, looks and tokens: worldMarks.ts (pure). Look: worldMarks.css. No game rules here.
+import type * as THREE from 'three';
+import type { MaterialId } from '@pixel-hotel/shared';
+import { materialIconUrl } from '../../ui/itemIcon.ts';
+import { reducedMotion } from './particles3d.ts';
+import { setPlacedMarks } from './worldMarkStore.ts';
+import { MARK, markMotion, markOpacity, markSize, placeMark, type MarkLook, type PlacedMark, type Rect, type WorldMark } from './worldMarks.ts';
+import './worldMarks.css';
+
+/** One mark to draw this frame: where the top of its thing is (world units) and how far the avatar stands (world px, null = unknown). */
+export interface MarkSpot {
+  mark: WorldMark;
+  top: THREE.Vector3;
+  distPx: number | null;
+}
+
+/** The HUD pieces nothing floats under: the top bar (taken as a full-width band), the corner stack, the compass. */
+const HUD_BAND = '.hud3d-top';
+const HUD_BOXES = ['.hud3d-col', '.rot3d-compass'];
+const HUD_READ_MS = 500;
+
+const S = MARK.size;
+const R = (S - MARK.stroke) / 2 - MARK.outline;
+const C = 2 * Math.PI * R;
+const TICK = (size: number, w: number): string => {
+  const k = size / 20;
+  return `<path class="wm-check" stroke-width="${w}" d="M${5.6 * k} ${10.4 * k} L${8.8 * k} ${13.6 * k} L${14.6 * k} ${6.8 * k}"/>`;
+};
+const INNER: Record<MarkLook, string> = {
+  ring:
+    `<svg width="${S}" height="${S}" viewBox="0 0 ${S} ${S}"><circle class="wm-rim" cx="${S / 2}" cy="${S / 2}" r="${R}" stroke-width="${MARK.stroke + 2 * MARK.outline}"/>` +
+    `<circle class="wm-track" cx="${S / 2}" cy="${S / 2}" r="${R}" stroke-width="${MARK.stroke}"/>` +
+    `<circle class="wm-arc" cx="${S / 2}" cy="${S / 2}" r="${R}" stroke-width="${MARK.stroke}" stroke-dasharray="0 ${C}" transform="rotate(-90 ${S / 2} ${S / 2})"/></svg>`,
+  tick: `<svg width="${S}" height="${S}" viewBox="0 0 ${S} ${S}"><circle class="wm-disc" cx="${S / 2}" cy="${S / 2}" r="${S / 2 - MARK.outline / 2}" stroke-width="${MARK.outline}"/>${TICK(S, 2.4)}</svg>`,
+  dot: `<span class="wm-pip"></span><span class="wm-num"></span>`,
+  order: `<img alt=""><svg class="wm-badge" width="11" height="11" viewBox="0 0 11 11"><circle class="wm-disc" cx="5.5" cy="5.5" r="4.9" stroke-width="1.2"/>${TICK(11, 1.6)}</svg>`,
+  pointer:
+    `<svg width="${S}" height="${S + 4}" viewBox="0 0 20 24"><path class="wm-drop" stroke-width="${MARK.outline}" d="M10 23 L3.4 13.4 A8 8 0 1 1 16.6 13.4 Z"/>` +
+    `<circle class="wm-eye" cx="10" cy="9" r="2.6"/></svg>`,
+};
+
+interface Rec {
+  el: HTMLElement;
+  inner: HTMLElement;
+  look: MarkLook;
+  /** What is written in the DOM now (so a frame only writes changes). */
+  key: string;
+  label: string;
+  motion: string;
+  motionUntil: number;
+  ready: boolean;
+  opacity: number;
+  shown: boolean;
+  seen: boolean;
+}
+
+export class WorldMarks3d {
+  readonly layer: HTMLElement;
+  private readonly recs = new Map<string, Rec>();
+  private shown = true;
+  private hud: Rect[] = [];
+  private hudAt = -Infinity;
+  private placed: PlacedMark[] = [];
+
+  constructor(
+    ui: HTMLElement,
+    private readonly toScreen: (p: THREE.Vector3) => { x: number; y: number },
+  ) {
+    this.layer = document.createElement('div');
+    this.layer.className = 'world-marks';
+    const st = this.layer.style;
+    st.setProperty('--wm-ink', MARK.color.ink);
+    st.setProperty('--wm-busy', MARK.color.busy);
+    st.setProperty('--wm-ready', MARK.color.ready);
+    st.setProperty('--wm-warn', MARK.color.warn);
+    st.setProperty('--wm-plain', MARK.color.plain);
+    st.setProperty('--wm-track-alpha', String(MARK.color.trackAlpha));
+    st.setProperty('--wm-rim-alpha', String(MARK.color.rimAlpha));
+    st.setProperty('--wm-dot', `${MARK.dot}px`);
+    st.setProperty('--wm-order', `${MARK.order}px`);
+    st.setProperty('--wm-outline', `${MARK.outline}px`);
+    st.setProperty('--wm-pulse-ms', `${MARK.pulseMs}ms`);
+    st.setProperty('--wm-bob-ms', `${MARK.bobMs}ms`);
+    ui.appendChild(this.layer);
+  }
+
+  setVisible(on: boolean): void {
+    this.shown = on;
+    this.layer.style.display = on ? '' : 'none';
+    if (!on) {
+      this.placed = [];
+      setPlacedMarks(this.placed);
+    }
+  }
+
+  /** The HUD rectangles now (read from the DOM twice a second: the HUD moves only on a resize or a panel). */
+  private readHud(now: number, w: number): void {
+    if (now - this.hudAt < HUD_READ_MS) return;
+    this.hudAt = now;
+    const out: Rect[] = [];
+    const band = document.querySelector<HTMLElement>(HUD_BAND);
+    if (band && band.offsetParent !== null) out.push({ x: 0, y: 0, w, h: band.getBoundingClientRect().bottom });
+    for (const sel of HUD_BOXES) {
+      for (const el of document.querySelectorAll<HTMLElement>(sel)) {
+        if (el.offsetParent === null) continue;
+        const b = el.getBoundingClientRect();
+        if (b.width > 0 && b.height > 0) out.push({ x: b.left, y: b.top, w: b.width, h: b.height });
+      }
+    }
+    this.hud = out;
+  }
+
+  private make(look: MarkLook): Rec {
+    const el = document.createElement('div');
+    const inner = document.createElement('div');
+    inner.className = 'wm-in';
+    inner.innerHTML = INNER[look];
+    el.appendChild(inner);
+    el.setAttribute('role', 'img');
+    this.layer.appendChild(el);
+    return { el, inner, look, key: '', label: '', motion: 'none', motionUntil: 0, ready: false, opacity: 1, shown: false, seen: true };
+  }
+
+  /** Writes the mark's look into its element (only what changed). */
+  private write(r: Rec, m: WorldMark, now: number): void {
+    const key = `${m.look}|${m.fill === undefined ? '' : Math.round(m.fill * 200)}|${m.hollow ? 1 : 0}|${m.warn ? 1 : 0}|${m.count ?? ''}|${m.icon ?? ''}|${m.served ? 1 : 0}`;
+    if (key !== r.key) {
+      r.key = key;
+      r.el.className = `wm wm-${m.look}${m.hollow ? ' wm-hollow' : ''}${m.warn ? ' wm-warn' : ''}${m.served ? ' wm-served' : ''}${r.motion !== 'none' ? ` wm-${r.motion}` : ''}`;
+      if (m.look === 'ring') r.inner.querySelector('.wm-arc')!.setAttribute('stroke-dasharray', `${((m.fill ?? 0) * C).toFixed(2)} ${C.toFixed(2)}`);
+      else if (m.look === 'dot') r.inner.querySelector('.wm-num')!.textContent = m.count === null || m.count === undefined ? '' : String(m.count);
+      else if (m.look === 'order') {
+        const img = r.inner.querySelector('img')!;
+        const src = m.icon ? materialIconUrl(m.icon as MaterialId) : '';
+        if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+      }
+    }
+    if (m.label !== r.label) {
+      r.label = m.label;
+      r.el.title = m.label;
+      r.el.setAttribute('aria-label', m.label);
+    }
+    // Motion: the ONE pulse starts when the mark turns ready and its class goes again after it; the guide bobs; reduced motion = none.
+    const motion = markMotion(m, reducedMotion());
+    const ready = m.tier === 'ready';
+    let want: string = motion === 'bob' ? 'bob' : 'none';
+    if (motion === 'pulse-once') {
+      if (ready && !r.ready) r.motionUntil = now + MARK.pulseMs + 80;
+      if (now < r.motionUntil) want = 'pulse-once';
+    }
+    r.ready = ready;
+    if (want !== r.motion) {
+      if (r.motion !== 'none') r.el.classList.remove(`wm-${r.motion}`);
+      if (want !== 'none') r.el.classList.add(`wm-${want}`);
+      r.motion = want;
+    }
+  }
+
+  /** Every frame: the marks to draw now (already one per thing: worldMarks.oneMarkPerThing), in a screen of w x h CSS px. */
+  frame(spots: readonly MarkSpot[], w: number, h: number): void {
+    if (!this.shown) return;
+    const now = performance.now();
+    this.readHud(now, w);
+    for (const r of this.recs.values()) r.seen = false;
+    const placed: PlacedMark[] = [];
+    const screen = { w, h };
+    for (const { mark, top, distPx } of spots) {
+      let r = this.recs.get(mark.thing);
+      if (r && r.look !== mark.look) {
+        r.el.remove();
+        this.recs.delete(mark.thing);
+        r = undefined;
+      }
+      if (!r) {
+        r = this.make(mark.look);
+        this.recs.set(mark.thing, r);
+      }
+      r.seen = true;
+      this.write(r, mark, now);
+      const at = placeMark(this.toScreen(top), markSize(mark), screen, this.hud);
+      if (!at) {
+        if (r.shown) {
+          r.el.style.display = 'none';
+          r.shown = false;
+        }
+        continue;
+      }
+      if (!r.shown) {
+        r.el.style.display = 'block';
+        r.shown = true;
+      }
+      r.el.style.transform = `translate(${Math.round(at.x)}px,${Math.round(at.y)}px) translate(-50%,-50%)`;
+      const op = markOpacity(mark, distPx);
+      if (op !== r.opacity) {
+        r.opacity = op;
+        r.el.style.opacity = op === 1 ? '' : String(op);
+      }
+      placed.push({ thing: mark.thing, x: at.x, y: at.y, tappable: mark.tappable });
+    }
+    for (const [thing, r] of this.recs) {
+      if (r.seen) continue;
+      r.el.remove();
+      this.recs.delete(thing);
+    }
+    this.placed = placed;
+    setPlacedMarks(placed);
+  }
+
+  /** True when this thing's mark is drawn now (not hidden under the HUD or off the screen). */
+  isShown(thing: string): boolean {
+    return this.recs.get(thing)?.shown ?? false;
+  }
+
+  clear(): void {
+    for (const r of this.recs.values()) r.el.remove();
+    this.recs.clear();
+    this.placed = [];
+    setPlacedMarks(this.placed);
+  }
+}

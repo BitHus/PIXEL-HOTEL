@@ -1,31 +1,18 @@
-// 3D tavern guests: one Character per game Guest (from the GameAPI's guest list), the small marker above a guest who wants
-// something (a dot in the drink's colour or a tiny plate; it pulses and wears a GREEN RING while a matching mug is on the tray) and the mug or plate
-// in front of a guest who was served. The view animates the paths it was given; it decides nothing.
+// 3D tavern guests: one Character per game Guest (from the GameAPI's guest list), and the mug or plate in front of a guest who
+// was served. The small order mark above a guest who wants something is the WORLD MARK FAMILY's (tavernMarks.ts + core/worldMarks3d.ts; markSpot here). The view animates the paths it was given; it decides nothing.
 import * as THREE from 'three';
-import { paletteColor, type Guest, type MaterialId } from '@pixel-hotel/shared';
+import type { Guest } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
-import { ball, U } from '../kit.ts';
-import { itemModel } from '../room/itemModel.ts';
+import { U } from '../kit.ts';
 import { guestLook3d } from '../people/guestDress3d.ts';
-import { floatAbove, MARKER_LIFT } from '../people/blocky/heights.ts';
+import { floatAbove } from '../people/blocky/heights.ts';
 import { BLOCKY } from '../people/blocky/proportions.ts';
-import { gestureOf, guestPose, moodOf, wantedItem } from './guestPose.ts';
+import { gestureOf, guestPose, moodOf } from './guestPose.ts';
 
 /** A tap this close to a guest (world px, on the ground) picks them (tap forgiveness). */
 export const GUEST_PICK_PX = 26;
 /** RUN 3D-5 #12: draw-only, a standing or walking guest's body keeps at least this far (world px) from the own avatar (avatars never block each other: only the drawing steps aside). */
 export const GUEST_BODY_GAP_PX = 18;
-/** SERVING LOOP 4 DEC: the green ring around an order marker the tray can serve (the green of a ready chip): radius, tube (world units). */
-const READY_RING_R = 0.27;
-const READY_RING_TUBE = 0.035;
-let readyRingMat: THREE.Material | null = null;
-function readyRing(): THREE.Mesh {
-  readyRingMat ??= new THREE.MeshBasicMaterial({ color: paletteColor('lime'), toneMapped: false });
-  const m = new THREE.Mesh(new THREE.TorusGeometry(READY_RING_R, READY_RING_TUBE, 4, 20), readyRingMat);
-  m.name = 'ready-ring';
-  m.visible = false;
-  return m;
-}
 /** How fast that side step eases in and out (per second). */
 const GAP_RATE = 10;
 
@@ -47,10 +34,6 @@ interface GuestView {
   off: { x: number; y: number };
   c: Character;
   pathKey: string;
-  marker: THREE.Group | null;
-  /** The green ring of the marker (shown while the tray can serve this guest). */
-  ring: THREE.Mesh | null;
-  markerFor: MaterialId | null;
   doing: 'drink' | 'eat' | null;
 }
 
@@ -97,20 +80,18 @@ export class GuestViews3d {
       if (!v) {
         const c = new Character(guestLook3d(g.look, this.winter), { x: g.x, y: g.y }, g.speed);
         this.root.add(c.root);
-        v = { off: { x: 0, y: 0 }, c, pathKey: '', marker: null, ring: null, markerFor: null, doing: null };
+        v = { off: { x: 0, y: 0 }, c, pathKey: '', doing: null };
         this.views.set(g.id, v);
       }
       this.pose(v, g);
       v.c.setMood(moodOf(g));
       const doing = gestureOf(g);
       if (doing !== v.doing) v.c.gesture((v.doing = doing));
-      this.markers(v, g);
     }
     for (const [id, v] of this.views) {
       if (seen.has(id)) continue;
       this.root.remove(v.c.root);
       v.c.dispose();
-      if (v.marker) this.root.remove(v.marker);
       this.views.delete(id);
     }
   }
@@ -143,32 +124,10 @@ export class GuestViews3d {
     }
   }
 
-  private markers(v: GuestView, g: Guest): void {
-    const want = wantedItem(g);
-    if (want !== v.markerFor) {
-      if (v.marker) this.root.remove(v.marker);
-      v.marker = null;
-      v.ring = null;
-      if (want) {
-        const m = new THREE.Group();
-        ball(m, 0.2, 'cream', 0, 0, 0, 2);
-        const icon = itemModel(want);
-        icon.scale.setScalar(0.9);
-        icon.position.set(0, -0.08, 0.17);
-        m.add(icon);
-        v.ring = readyRing();
-        m.add(v.ring);
-        v.marker = m;
-        this.root.add(m);
-      }
-      v.markerFor = want;
-    }
-  }
-
-  /** Animates walking and the markers; `pulse` = the guests a mug on the tray can serve; `avatar` = the own avatar's feet (world px). */
-  update(dt: number, t: number, cameraYaw: number, pulse: ReadonlySet<number>, avatar: { x: number; y: number } | null = null): void {
+  /** Animates walking; `avatar` = the own avatar's feet (world px). The order marks are the world mark family's (tavernMarks.ts, drawn by core/worldMarks3d.ts). */
+  update(dt: number, t: number, avatar: { x: number; y: number } | null = null): void {
     const ease = Math.min(1, dt * GAP_RATE);
-    for (const [id, v] of this.views) {
+    for (const v of this.views.values()) {
       v.c.update(dt, t);
       const r = v.c.root;
       // RUN 3D-5 #12: never drawn inside the avatar (the guest's game position is unchanged).
@@ -179,15 +138,6 @@ export class GuestViews3d {
         r.position.x += v.off.x / U;
         r.position.z += v.off.y / U;
       }
-      if (v.marker) {
-        const ready = pulse.has(id);
-        const s = ready ? 1 + Math.sin(t * 9) * 0.18 : 1;
-        if (v.ring) v.ring.visible = ready;
-        v.marker.scale.setScalar(s);
-        // DOLL HEIGHTS: over the head it has now (standing or seated), clear of the hat zone.
-        v.marker.position.set(r.position.x, floatAbove(v.c.headTopY()) + MARKER_LIFT + Math.sin(t * 3 + id) * 0.06, r.position.z);
-        v.marker.rotation.y = cameraYaw;
-      }
     }
   }
 
@@ -195,7 +145,7 @@ export class GuestViews3d {
   pick(ray: THREE.Raycaster, ground: { x: number; y: number } | null): number | null {
     let best: { id: number; d: number } | null = null;
     for (const [id, v] of this.views) {
-      const hit = ray.intersectObject(v.c.root, true)[0] ?? (v.marker ? ray.intersectObject(v.marker, true)[0] : undefined);
+      const hit = ray.intersectObject(v.c.root, true)[0];
       if (hit && (!best || hit.distance < best.d)) best = { id, d: hit.distance };
     }
     if (best) return best.id;
@@ -209,6 +159,14 @@ export class GuestViews3d {
   }
 
   /** Where a guest stands (world units, head height), for effects. */
+  /** Where a guest's order mark hangs from (world units): over the head it has now (standing or seated), clear of the hat zone, at the drawn spot. */
+  markSpot(id: number, out: THREE.Vector3): THREE.Vector3 | null {
+    const v = this.views.get(id);
+    if (!v) return null;
+    const r = v.c.root.position;
+    return out.set(r.x, floatAbove(v.c.headTopY()), r.z);
+  }
+
   headOf(id: number): THREE.Vector3 | null {
     const v = this.views.get(id);
     return v ? new THREE.Vector3(v.c.pos.x / U, v.c.headTopY() + BLOCKY.headH * 0.4, v.c.pos.y / U) : null;

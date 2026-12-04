@@ -17,7 +17,12 @@ import type { RoomView3d } from '../room/roomView.ts';
 import { BarLooks3d } from './barLooks3d.ts';
 import { TableCandles3d } from './tableCandles3d.ts';
 import { WinterGarland3d } from './winterGarland3d.ts';
-import { seatHeight } from './guestPose.ts';
+import { seatHeight, wantedItem } from './guestPose.ts';
+import { stationRings } from './stationTimer.ts';
+import { tavernMarks } from './tavernMarks.ts';
+import { claimGuideStation, guideStation } from '../core/worldMarkStore.ts';
+import { MARK_NEAR_PX } from '../core/worldMarks.ts';
+import { WorldMarks3d, type MarkSpot } from '../core/worldMarks3d.ts';
 import { GuestViews3d } from './guests3d.ts';
 import { LivingTables3d } from './livingTables3d.ts';
 import { setupCasks3d } from './casks3d.ts';
@@ -103,8 +108,56 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   guests.seatY = (uid) => seatHeight(room.items.find((i) => i.uid === uid)?.typeId);
   const fx = new TavernFx3d(h.scene, room, h.particles);
   const roomNow = (): Room => room.room;
-  // K1 looks: service tags over the stations that need you, tap levels and the bottle row on the bar (tavernLooks.ts decides, no rules).
-  const tags = new ServiceTags3d(h.ui, h.toScreen, (uid) => room.topOf(uid));
+  // WORLD MARK FAMILY (owner 4 Dec): ONE small mark per thing (station timers, tap dots, guest orders, the guide's station mark).
+  const marks = new WorldMarks3d(h.ui, h.toScreen);
+  claimGuideStation(room.room.kind === 'shop');
+  // K1 looks: an arrow disc at the screen edge for a station that needs you and is off screen, tap levels and the bottle row on the bar (tavernLooks.ts decides, no rules).
+  const tags = new ServiceTags3d(marks.layer, h.toScreen, (uid) => room.topOf(uid));
+  /** Where each marked piece's top is (world units) and where it stands (world px); cleared when the items move. */
+  const markTops = new Map<number, { top: THREE.Vector3; x: number; y: number } | null>();
+  const markTop = (uid: number) => {
+    let at = markTops.get(uid);
+    if (at === undefined) {
+      const item = room.items.find((i) => i.uid === uid);
+      const top = item ? room.topOf(uid) : null;
+      at = item && top ? { top, x: item.x, y: item.y } : null;
+      markTops.set(uid, at);
+    }
+    return at;
+  };
+  let lastTags: ReturnType<typeof serviceTags> = [];
+  let tapStands: number[] = [];
+  const guestSpot = new THREE.Vector3();
+  const spots: MarkSpot[] = [];
+  /** Every frame: the tavern's marks as data (tavernMarks.ts, one per thing) at their things. */
+  const drawMarks = (): void => {
+    const view = store.view;
+    const pouringAt = pour.state?.standUid ?? null;
+    const near = (uid: number): boolean => {
+      if (uid === pouringAt) return true;
+      const at = markTop(uid);
+      return !!at && Math.hypot(at.x - me.pos.x, at.y - me.pos.y) <= MARK_NEAR_PX;
+    };
+    const can = guestsTrayCanServe(view);
+    const orders = [];
+    for (const g of view.guests) {
+      const item = wantedItem(g);
+      if (item) orders.push({ guestId: g.id, item, served: can.includes(g.id) });
+    }
+    const list = tavernMarks({ rings: stationRings(view, Date.now(), store.skills), tags: lastTags, taps: view.taps, tapStands, near, orders, guideUid: guideStation() });
+    spots.length = 0;
+    for (const mark of list) {
+      const id = Number(mark.thing.slice(mark.thing.indexOf(':') + 1));
+      if (mark.thing.startsWith('guest:')) {
+        const top = guests.markSpot(id, guestSpot);
+        if (top) spots.push({ mark, top: top.clone(), distPx: null });
+        continue;
+      }
+      const at = markTop(id);
+      if (at) spots.push({ mark, top: at.top, distPx: Math.hypot(at.x - me.pos.x, at.y - me.pos.y) });
+    }
+    marks.frame(spots, innerWidth, innerHeight);
+  };
   const barLooks = new BarLooks3d(h.scene, room);
   // MIDWINTER LIGHTS: a candle on each table and a few guests in winter clothes, only while the season look is on (no light rig change).
   const candles = new TableCandles3d(h.scene, room);
@@ -117,7 +170,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   let menuRows: MenuRowView[] = [];
   const looks = (): void => {
     const hatches = stashPieces(room.items, store.view.roomId).map((i) => i.uid);
-    tags.setTags(serviceTags(store.view, Date.now(), bagDishes(store.player.materials).length > 0, hatches));
+    lastTags = serviceTags(store.view, Date.now(), bagDishes(store.player.materials).length > 0, hatches);
+    tapStands = room.items.filter((i) => getFurnitureType(i.typeId)?.taps).map((i) => i.uid);
+    tags.setTags(lastTags);
     barLooks.sync(store.view, menuRows);
     candles.sync();
     garland.sync();
@@ -260,7 +315,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     guests.sync(store.view.guests);
     tables.sync(store.view.guests, store.view.mess);
     me.setTray(store.view.tray.map((m) => m.item));
-    fx.setMachines(store.view, Date.now(), store.skills);
+    fx.setMachines(store.view, Date.now());
     looks();
     void api.getMenu().then((rows) => {
       menuRows = rows;
@@ -277,7 +332,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     panels.tick();
     casks.tick();
     night.tick();
-    fx.setMachines(store.view, Date.now(), store.skills);
+    fx.setMachines(store.view, Date.now());
     looks();
   }, 1000);
 
@@ -452,6 +507,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       guests.snapToState(store.view.guests);
       fx.setVisible(true);
       tags.setVisible(true);
+      marks.setVisible(true);
+      markTops.clear();
+      claimGuideStation(true);
       lantern?.setActive(true);
       barLooks.setVisible(true);
       candles.setVisible(true);
@@ -468,6 +526,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       tidy.setVisible(false);
       fx.setVisible(false);
       tags.setVisible(false);
+      marks.setVisible(false);
+      claimGuideStation(false);
       lantern?.setActive(false);
       barLooks.setVisible(false);
       candles.setVisible(false);
@@ -477,8 +537,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     },
     /** The tavern's items moved: the machine marks follow. */
     itemsMoved(): void {
+      markTops.clear();
       fx.clear();
-      fx.setMachines(store.view, Date.now(), store.skills);
+      fx.setMachines(store.view, Date.now());
       looks();
     },
     /** A tap in the tavern: guests first, then the tavern's pieces, then seats. False = not the tavern's (the caller walks). */
@@ -517,13 +578,14 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       return true;
     },
     update(dt: number, t: number, cameraYaw: number): void {
-      guests.update(dt, t, cameraYaw, new Set(guestsTrayCanServe(store.view)), me.pos);
+      guests.update(dt, t, me.pos);
       riddle.update(t, !h.ui.classList.contains('away-from-tavern'));
       fx.update(dt, t);
       garland.update(cameraYaw);
       tags.update(t, innerWidth, innerHeight);
       lantern?.update(t, innerWidth, innerHeight);
       pour.update();
+      drawMarks();
       const ps = pour.state;
       const top = ps?.pressing ? room.topOf(ps.standUid) : null;
       fx.pourAt(ps && top ? { top, drink: ps.item, fill: ps.fill, pressing: true } : null);

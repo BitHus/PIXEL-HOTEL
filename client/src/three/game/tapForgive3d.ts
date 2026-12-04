@@ -15,7 +15,8 @@ import { U } from '../kit.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { HEIGHTS } from '../people/blocky/heights.ts';
 import { guestPose } from '../tavern/guestPose.ts';
-import { STATION_RING_LIFT, STATION_RING_SIZE } from '../tavern/stationTimer.ts';
+import { placedMarkOf } from '../core/worldMarkStore.ts';
+import { markThing, withTouchBox } from '../core/worldMarks.ts';
 import { aimSamples, boxScreenRect, chooseTap3d, forgivePick, itemTapState, type ForgivePick, type TapCandidate, type Vec3 } from './tapForgivePick.ts';
 
 /** What a forgiving tap can pick: a placed piece or a guest. */
@@ -81,10 +82,9 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
       if (!m || !m.visible) continue;
       box.setFromObject(m);
       if (box.isEmpty()) continue;
-      // STATION TIMER: a stove or barrel with a batch has its ring floating above it; a tap on the ring counts as a tap on the station.
-      if (ready?.has(item.uid)) box.max.y += STATION_RING_LIFT + STATION_RING_SIZE / 2;
+      // WORLD MARKS: a piece's floating mark (timer ring, tick, tap dot, guide pointer) has a 44 px touch box; a tap in it counts as a tap on the piece.
       const bounds = boxScreenRect(box.min, box.max, project);
-      if (bounds) out.push({ ref: { kind: 'item', item }, bounds, depth: item.y, state });
+      if (bounds) out.push({ ref: { kind: 'item', item }, bounds: withTouchBox(bounds, placedMarkOf(markThing('item', item.uid))), depth: item.y, state });
     }
     if (tv) {
       const can = new Set(guestsTrayCanServe(tv));
@@ -96,7 +96,7 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
         const x = pose.at.x / U;
         const z = pose.at.y / U;
         const bounds = boxScreenRect({ x: x - GUEST_HALF_W, y: 0, z: z - GUEST_HALF_W }, { x: x + GUEST_HALF_W, y: GUEST_TOP, z: z + GUEST_HALF_W }, project);
-        if (bounds) out.push({ ref: { kind: 'guest', id: g.id, at: pose.at }, bounds, depth: pose.at.y, state: { kind: 'guest', ready: true } });
+        if (bounds) out.push({ ref: { kind: 'guest', id: g.id, at: pose.at }, bounds: withTouchBox(bounds, placedMarkOf(markThing('guest', g.id))), depth: pose.at.y, state: { kind: 'guest', ready: true } });
       }
     }
     return out;
