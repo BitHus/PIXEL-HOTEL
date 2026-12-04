@@ -4,8 +4,10 @@ import {
   buildingCols, buildingRows, onSquareArch, onSquareHotelDoor, onSquareTavernDoor, squareArrival, squareGrid, squarePath, squareScene, STALLS, TOWN,
 } from './square.ts';
 import { SQUARE_FESTIVALS } from './squareFestival.ts';
+import { carnivalTownExit, carnivalTownExitRect, onCarnivalTownExit } from './carnivalGrounds.ts';
+import { CARNIVAL_ENABLED } from './config.ts';
 import {
-  boxesOverlap, exitText, exitWalk, fountainRect, houseTipBox, LABEL_GAP, layoutLabels, MAP_PX, onPlaza, stallShortLabel, townBoardLayout, townExits, townExitWalk,
+  boxesOverlap, CARNIVAL_EXIT_LABEL, exitLegend, exitText, exitWalk, isCarnivalExit, fountainRect, houseTipBox, LABEL_GAP, layoutLabels, MAP_PX, onPlaza, stallShortLabel, townBoardLayout, townExits, townExitWalk,
   townFestivalMarks, townHere, townMap, townPaved, townPct, townPin, townPinStall, townPins, townRoads, townSpots, type LabelAsk, type PxBox,
 } from './townMap.ts';
 
@@ -273,5 +275,70 @@ describe('TM5: houses and festival marks', () => {
     expect(mid.sign?.text).toBe('Midwinter Lights');
     // A mark off the town is dropped, not drawn outside the board.
     expect(townFestivalMarks({ ...SQUARE_FESTIVALS[0]!, tree: { col: 99, row: 2 } })!.tree).toBeNull();
+  });
+});
+
+describe('L2c: the road to the carnival on the town map (the exit with to: carnival)', () => {
+  const WIDE_BOARD = { w: 640, h: 480 };
+  const measure = (t: string): number => t.length * 7 + 8;
+  const id = carnivalTownExit()!.id;
+
+  it('carnival off: the exit is exactly the data (a grey road for later that walks nowhere)', () => {
+    const raw = TOWN.exits.find((e) => e.id === id)!;
+    const off = townExits(TOWN.exits, false).find((e) => e.id === id)!;
+    expect(off).toMatchObject({ label: raw.label, open: false, to: 'carnival' });
+    expect(exitText(off)).toBe(`${raw.label} (later)`);
+    expect(exitWalk(off)).toBeNull();
+    expect(townExitWalk(id, false)).toBeNull();
+    expect(townMap(false).exits.find((e) => e.id === id)!.open).toBe(false);
+    expect(exitLegend(townExits(TOWN.exits, false)).map((r) => r.kind)).toEqual(['open', 'later']);
+  });
+
+  it('the shipped default follows the kill switch (off: nothing changes for anyone)', () => {
+    expect(CARNIVAL_ENABLED).toBe(false);
+    expect(townExits()).toEqual(townExits(TOWN.exits, false));
+    expect(townMap().exits).toEqual(townMap(false).exits);
+    expect(townExitWalk(id)).toBeNull();
+  });
+
+  it('carnival on: it is open, reads Carnival, and a tap walks to the middle of the road cells that enter the grounds', () => {
+    const on = townExits(TOWN.exits, true).find((e) => e.id === id)!;
+    expect(isCarnivalExit(on)).toBe(true);
+    expect(on).toMatchObject({ label: CARNIVAL_EXIT_LABEL, open: true });
+    expect(exitText(on)).toBe('Carnival');
+    const r = carnivalTownExitRect()!;
+    const mid = { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+    expect(exitWalk(on)).toEqual(mid);
+    expect(townExitWalk(id, true)).toEqual(mid);
+    expect(onCarnivalTownExit(townExitWalk(id, true)!)).toBe(true);
+    // The walk has a path from the town's arrival point.
+    const scene = squareScene();
+    expect(squarePath(scene, squareArrival(), mid, squareGrid(scene))).not.toBeNull();
+    // Only that exit changes: every other exit is the same with the carnival on or off.
+    const others = (c: boolean) => townExits(TOWN.exits, c).filter((e) => e.id !== id);
+    expect(others(true)).toEqual(others(false));
+    // Passing the views through again (the panel does) keeps them.
+    expect(townExits(townMap(true).exits, true)).toEqual(townMap(true).exits);
+  });
+
+  it('carnival on: the board shows the word Carnival at the arrow and the legend names the road', () => {
+    const ex = townExits(TOWN.exits, true);
+    const lay = townBoardLayout(WIDE_BOARD, measure, null, ex);
+    expect(lay.labels.find((l) => l.id === `exit:${id}`)?.text).toBe('Carnival');
+    expect(exitLegend(ex)).toEqual([
+      { kind: 'open', word: 'Way out: open' },
+      { kind: 'carnival', word: 'Road to the carnival' },
+      { kind: 'later', word: 'Way out: later' },
+    ]);
+    expect(exitLegend([{ open: true, to: 'carnival' }]).map((r) => r.kind)).toEqual(['carnival']);
+  });
+
+  it('the road is data: moved to another edge it still walks to its own cells; a walk cell in the data wins', () => {
+    const moved = townExits([{ id: 'w', label: 'West road', col: 0, row: 19, dir: 'left', open: false, to: 'carnival' }], true)[0]!;
+    expect(moved.open).toBe(true);
+    expect(exitWalk(moved)).toEqual({ x: BUILD_CELL / 2, y: 19 * BUILD_CELL });
+    expect(exitWalk({ ...moved, walk: { col: 3, row: 19 } })).toEqual({ x: 3 * BUILD_CELL + BUILD_CELL / 2, y: 19 * BUILD_CELL + BUILD_CELL / 2 });
+    // An exit that leads elsewhere is never opened by the carnival.
+    expect(townExits([{ id: 'x', label: 'Docks', col: 0, row: 5, dir: 'left', open: false, to: 'docks' }], true)[0]!.open).toBe(false);
   });
 });
