@@ -8,11 +8,17 @@ import type { DungeonRun } from '@pixel-hotel/shared';
 import { hex, pixelTexture } from '../kit.ts';
 import { flameInstanced } from '../fx/flame3d.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mergeStatic } from '../room/mergeStatic.ts';
+import { mergeInto, staticMeshes } from '../room/mergeStatic.ts';
 import { CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, SIDES, capLips, cellHash, frontWall, floorCells, gateAcrossX, lowWall, propBurns, propFloorCells, propLook, torchCells, wallCells, wallCut, wallNorth, type Cell } from './cryptLayout.ts';
-import { buildChest, buildProp, buildStairs, type Fire } from './cryptModels.ts';
+import { buildChest, buildProp, buildStairs, gateMesh, type Fire } from './cryptModels.ts';
 
 const FIRE_LIGHTS = 4;
+
+/** True when o is p or inside p. */
+function isUnder(o: THREE.Object3D, p: THREE.Object3D): boolean {
+  for (let x: THREE.Object3D | null = o; x; x = x.parent) if (x === p) return true;
+  return false;
+}
 const CHUNK = 8;
 
 const tileGeo = new THREE.BoxGeometry(1, 0.06, 1).translate(0, -0.03, 0);
@@ -160,9 +166,29 @@ function instanced(geo: THREE.BufferGeometry, m: THREE.Material | THREE.Material
   return mesh;
 }
 
+/** One prop, built once per floor (never in the scene itself): its static meshes are merged into its chunk while it is seen. */
+interface PropRec {
+  cell: number;
+  stat: THREE.Mesh[];
+  /** Never-merged parts (flames, soft-baked statues): moved into the chunk group while seen. */
+  dyn: THREE.Object3D[];
+}
+
+/** FIXLIST S-20: a chunk merges ONLY its seen props (props in unseen blocks floated over the black void: glowcaps, pillars). */
 interface Chunk {
-  group: THREE.Group;
-  cells: number[];
+  group: THREE.Group | null;
+  props: PropRec[];
+  shown: number;
+}
+
+/** FIXLIST S-20: a gate arch, drawn full while its walls stand, as two pillar feet when a wall beside it (or it) is cut low. */
+interface GateRec {
+  cell: number;
+  sides: [number, number];
+  x: number;
+  z: number;
+  full: THREE.Mesh;
+  low: THREE.Mesh;
 }
 
 interface FireSpot {
@@ -200,6 +226,8 @@ export class CryptMap3d {
   private torches: Cell[] = [];
   private fires: FireSpot[] = [];
   private chunks: Chunk[] = [];
+  private gates: GateRec[] = [];
+  private readonly gateGroup = new THREE.Group();
   private readonly stairs = new THREE.Group();
   private readonly chests = new Map<number, { root: THREE.Group; lid: THREE.Object3D; open: number; cell: number }>();
   private cols = 1;
@@ -239,7 +267,7 @@ export class CryptMap3d {
     this.stairLight.position.set(0, 0.9, 0);
     this.stairs.add(this.stairLight);
     this.pools.renderOrder = 1;
-    this.group.add(this.brackets, this.flames, this.stairs, this.fill);
+    this.group.add(this.brackets, this.flames, this.stairs, this.fill, this.gateGroup);
     for (let i = 0; i < FIRE_LIGHTS; i++) {
       const l = new THREE.PointLight(hex('orange'), 0, 6, 1.6);
       this.lights.push(l);
@@ -268,8 +296,10 @@ export class CryptMap3d {
     this.wallBanners = [];
     this.torches = torchCells(m);
     this.fires = this.torches.map((t) => ({ x: t.c + 0.5, y: 1.25, z: t.r + 1.02, cell: (t.r + 1) * m.cols + t.c }));
-    for (const ch of this.chunks) this.group.remove(ch.group);
+    for (const ch of this.chunks) this.dropChunk(ch);
     this.chunks = [];
+    this.gateGroup.clear();
+    this.gates = [];
     const byChunk = new Map<string, Chunk>();
     for (const d of m.decor ?? []) {
       const look = propLook(d.kind);
@@ -278,33 +308,48 @@ export class CryptMap3d {
         this.wallBanners.push({ c: d.c, r: d.r, navy: cellHash(d.c, d.r, 1) % 2 === 0 });
         continue;
       }
+      if (look === 'gate') {
+        // FIXLIST S-20: gates are drawn apart (full or low with their walls, see refresh); one soft mesh each, shared geometry.
+        const across = gateAcrossX(m, d);
+        const full = gateMesh(false);
+        const low = gateMesh(true);
+        for (const mesh of [full, low]) {
+          mesh.position.set(d.c + 0.5, 0, d.r + 0.5);
+          if (!across) mesh.rotation.y = Math.PI / 2;
+          mesh.visible = false;
+          mesh.castShadow = mesh.receiveShadow = false;
+          this.gateGroup.add(mesh);
+        }
+        const sides: [number, number] = across ? [d.r * m.cols + d.c - 1, d.r * m.cols + d.c + 1] : [(d.r - 1) * m.cols + d.c, (d.r + 1) * m.cols + d.c];
+        this.gates.push({ cell: d.r * m.cols + d.c, sides, x: d.c + 0.5, z: d.r + 0.5, full, low });
+        continue;
+      }
       const k =`${Math.floor(d.c / CHUNK)},${Math.floor(d.r / CHUNK)}`;
       let ch = byChunk.get(k);
-      if (!ch) byChunk.set(k, (ch = { group: new THREE.Group(), cells: [] }));
+      if (!ch) byChunk.set(k, (ch = { group: null, props: [], shown: 0 }));
       const g = new THREE.Group();
       g.position.set(d.c + 0.5, 0, d.r + 0.5);
-      // Small turns for loose decor; gates and wall pieces keep their line.
-      if (look !== 'gate' && look !== 'door' && look !== 'shelf' && look !== 'web') g.rotation.y = ((cellHash(d.c, d.r, 3) % 8) / 8) * Math.PI * 2;
-      const fires: Fire[] = buildProp(g, look, cellHash(d.c, d.r, 1), look === 'gate' ? gateAcrossX(m, d) : true);
-      ch.group.add(g);
-      ch.cells.push(d.r * m.cols + d.c);
+      // Small turns for loose decor; wall pieces keep their line (gates are drawn apart, above).
+      if (look !== 'door' && look !== 'shelf' && look !== 'web') g.rotation.y = ((cellHash(d.c, d.r, 3) % 8) / 8) * Math.PI * 2;
+      const fires: Fire[] = buildProp(g, look, cellHash(d.c, d.r, 1));
+      g.updateMatrixWorld(true);
+      const stat = staticMeshes(g);
+      for (const o of stat) o.castShadow = o.receiveShadow = false;
+      const keep = new Set<THREE.Object3D>(stat);
+      const dyn: THREE.Object3D[] = [];
+      g.traverse((o) => {
+        if (o !== g && o.userData.dynamic && !dyn.some((p) => isUnder(o, p))) dyn.push(o);
+      });
+      for (const o of dyn) o.traverse((x) => keep.delete(x));
+      ch.props.push({ cell: d.r * m.cols + d.c, stat: [...keep] as THREE.Mesh[], dyn });
       if (propBurns(look)) {
-        g.updateMatrixWorld(true);
         for (const f of fires) {
           const p = g.localToWorld(new THREE.Vector3(f.x, f.y, f.z));
           this.fires.push({ x: p.x, y: p.y + 0.15, z: p.z, cell: d.r * m.cols + d.c });
         }
       }
     }
-    for (const ch of byChunk.values()) {
-      ch.group.traverse((o) => {
-        if (o instanceof THREE.Mesh) o.castShadow = o.receiveShadow = false;
-      });
-      mergeStatic(ch.group);
-      ch.group.visible = false;
-      this.group.add(ch.group);
-      this.chunks.push(ch);
-    }
+    this.chunks.push(...byChunk.values());
     this.group.remove(this.pools);
     this.pools.dispose();
     this.pools = instanced(poolGeo, this.poolMat, this.fires.length + 1);
@@ -376,7 +421,7 @@ export class CryptMap3d {
       this.pools.count = pn;
       this.pools.instanceMatrix.needsUpdate = true;
       if (this.pools.instanceColor) this.pools.instanceColor.needsUpdate = true;
-      for (const ch of this.chunks) ch.group.visible = ch.cells.some((c) => seen.has(c));
+      for (const ch of this.chunks) this.showChunk(ch, seen);
       this.stairs.visible = seen.has(run.map.exit.r * this.cols + run.map.exit.c);
       for (const c of this.chests.values()) c.root.visible = seen.has(c.cell);
     }
@@ -458,7 +503,39 @@ export class CryptMap3d {
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }
+      // FIXLIST S-20: a gate stands full only while both walls beside it do; with a wall cut or low (or the gate itself in the
+      // cut-away) it drops to its pillar feet, so it never towers alone as a doorframe to nowhere or hides the avatar.
+      for (const gt of this.gates) {
+        const on = seen.has(gt.cell);
+        const low = gt.sides.some((k) => this.lowCells.has(k)) || wallCut(gt.x, gt.z, avatar.x, avatar.z, g);
+        gt.full.visible = on && !low;
+        gt.low.visible = on && low;
+      }
     }
+  }
+
+  /** FIXLIST S-20: (re)merges a chunk from its SEEN props only, when that number changed (the seen set only grows on a floor). */
+  private showChunk(ch: Chunk, seen: ReadonlySet<number>): void {
+    const on = ch.props.filter((p) => seen.has(p.cell));
+    if (on.length === ch.shown) return;
+    ch.shown = on.length;
+    const into = new THREE.Group();
+    this.group.add(into);
+    into.updateMatrixWorld(true);
+    mergeInto(on.flatMap((p) => p.stat), into);
+    for (const p of on) for (const o of p.dyn) into.attach(o);
+    this.dropChunk(ch);
+    ch.group = into;
+  }
+
+  /** Removes a chunk's merged group (its merged geometries are its own; flames and statues are kept for the next merge). */
+  private dropChunk(ch: Chunk): void {
+    const old = ch.group;
+    if (!old) return;
+    const dyn = new Set(ch.props.flatMap((p) => p.dyn));
+    for (const o of old.children) if (o instanceof THREE.Mesh && !dyn.has(o)) o.geometry.dispose();
+    old.removeFromParent();
+    ch.group = null;
   }
 
   /** Per frame: flames flicker, the warm light pool follows the nearest seen fires, chest lids swing. */

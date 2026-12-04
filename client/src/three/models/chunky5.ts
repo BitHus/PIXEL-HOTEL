@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { getFurnitureType, type PaletteName } from '@pixel-hotel/shared';
 import { matLook, U } from '../kit.ts';
 import { furnitureModel } from '../models.ts'; // lazy use only (inside claw()); the import cycle is fine at load time
-import { brass, cy, fire, glass, glow, iron, rod, type Build } from './common.ts';
+import { brass, bx, cy, fire, glass, glow, iron, rod, type Build } from './common.ts';
 import { fatCandle, rb, sph, tankard } from './chunky.ts';
 import { cyX, disc, dot, ex } from './chunky2.ts';
 
@@ -161,21 +161,33 @@ function swirlRug(g: THREE.Group, w: number, d: number): void {
   cy(g, R * 0.14, R * 0.14, 0.09, gloss('butter'), 0, 0, 0, 12);
   for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; dot(g, 0.07, gloss(i % 2 ? 'butter' : 'rose'), Math.cos(a) * R, 0.035, Math.sin(a) * R).scale.y = 0.55; }
 }
+/**
+ * FIXLIST S-17 (owner: "brass rails lie ACROSS the blue blanket like a cage"; two runners side by side read as a bed): a flat WOVEN
+ * RUNNER. A gold binding round a navy field, a sky line inside each long edge, a chain of sky-and-butter lozenges down the middle,
+ * cream fringe on both short ends, and ONE brass rod with knobs at the head and ONE at the foot only (the rods that hold a runner).
+ * Everything stays low (rods 0.11 high): it reads as a rug on the floor, never as a mattress or a ladder.
+ */
 function stairRunner(g: THREE.Group, w: number, d: number): void {
-  rb(g, w * 0.86, 0.05, d * 0.96, 'navy', 0, 0, 0, 0.022);
-  for (const s of [-1, 1]) {
-    rb(g, 0.08, 0.065, d * 0.95, 'ink', s * w * 0.4, 0, 0, 0.025); // staggered lengths: no shared end planes
-    rb(g, 0.06, 0.07, d * 0.94, 'sky', s * w * 0.28, 0, 0, 0.025);
-  }
-  rb(g, w * 0.26, 0.07, d * 0.94, 'sky', 0, 0, 0, 0.025);
-  // ICONS R12: fat brass STAIR RODS with round end knobs every half cell (cream lines read as a striped mat, not a stair runner).
-  const n = Math.round(d * 2);
+  const L = d * 0.86;
+  rb(g, w * 0.84, 0.035, L, 'gold', 0, 0, 0, 0.015);
+  rb(g, w * 0.74, 0.045, L - 0.06, 'navy', 0, 0, 0, 0.015);
+  for (const s of [-1, 1]) bx(g, 0.035, 0.05, L - 0.14, 'sky', s * w * 0.29, 0, 0, 0.012);
+  // The lozenge chain: one per half cell, joined by a thin sky stem.
+  const n = Math.max(2, Math.round(d * 2));
+  bx(g, 0.03, 0.05, L - 0.24, 'sky', 0, 0, 0, 0.01);
   for (let i = 0; i < n; i++) {
-    const z = -d * 0.46 + (d * 0.92 * (i + 0.5)) / n;
-    cyX(g, 0.045, w * 0.92, brass(), 0, 0.08, z, 8);
-    for (const s of [-1, 1]) sph(g, 0.065, brass(), s * w * 0.46, 0.08, z);
+    const z = -(L - 0.24) / 2 + ((L - 0.24) * (i + 0.5)) / n;
+    const s = Math.min(w * 0.3, 0.3);
+    bx(g, s, 0.055, s, 'sky', 0, 0, z, 0.012).rotation.y = Math.PI / 4;
+    bx(g, s * 0.45, 0.062, s * 0.45, 'butter', 0, 0, z, 0.01).rotation.y = Math.PI / 4;
   }
-  for (const z of [-d * 0.5, d * 0.5]) rb(g, w * 0.7, 0.035, 0.1, 'sand', 0, 0, z, 0.02);
+  for (const e of [-1, 1]) {
+    const z = e * (L / 2 - 0.04);
+    cyX(g, 0.032, w * 0.88, brass(), 0, 0.075, z, 8);
+    for (const s of [-1, 1]) dot(g, 0.048, brass(), s * w * 0.45, 0.075, z);
+    // Fringe: short cream tassels past the rod.
+    for (let k = -3; k <= 3; k++) bx(g, 0.045, 0.025, 0.09, 'cream', k * w * 0.1, 0, e * (L / 2 + 0.035), 0.01);
+  }
 }
 
 // ---- the claw cabinet ----

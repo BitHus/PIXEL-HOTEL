@@ -47,6 +47,15 @@ export const EXTRA_MODELS: Record<string, (g: THREE.Group) => void> = {
     fountainStatue(g, 0, 0.24, 0);
   },
   crypt_statue: (g) => void buildProp(g, 'statue', 1),
+  // FIXLIST S-20: crypt props (crate variants by seed: 0 sack, 3 stacked, 6 straw; the gate between two wall blocks, as in a passage).
+  crypt_crate: (g) => void buildProp(g, 'crate', 0),
+  crypt_crate_stack: (g) => void buildProp(g, 'crate', 3),
+  crypt_crate_straw: (g) => void buildProp(g, 'crate', 6),
+  crypt_fungus: (g) => void buildProp(g, 'fungus', 2),
+  crypt_gate: (g) => {
+    for (const s of [-1, 1]) cyl(g, 0.7071, 0.7071, 1.6, 'dusk', s, 0, 0, 4).rotation.y = Math.PI / 4;
+    void buildProp(g, 'gate', 1);
+  },
   enemy_slime: (g) => void g.add(buildEnemy('slime', false)),
   enemy_bat: (g) => void g.add(buildEnemy('bat', false)),
   enemy_skeleton: (g) => void g.add(buildEnemy('skeleton', false)),

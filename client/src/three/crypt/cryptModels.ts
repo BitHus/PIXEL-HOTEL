@@ -8,7 +8,7 @@ import { mat } from '../kit.ts';
 import { mergeStatic } from '../room/mergeStatic.ts';
 import { flameMesh } from '../fx/flame3d.ts';
 import { bl, bx, cy, iron, glow, rod } from '../models/common.ts';
-import { CRYPT_LINTEL_Y, type PropLook } from './cryptLayout.ts';
+import type { PropLook } from './cryptLayout.ts';
 
 export type Fire = { x: number; y: number; z: number; size: number };
 
@@ -80,7 +80,73 @@ function cryptGuardian(y0: number): THREE.Mesh {
   }
   const m = s.mesh(softMat(0.9), heightShade(0, 1.2, 0.72, 1.05));
   m.position.y = y0;
+  // S-20: never merged into the prop chunk (mergeStatic keeps only position / normal / uv: the vertex colours would be dropped).
+  m.userData.dynamic = true;
   return m;
+}
+
+/** Stone tones of the crypt gate by face: lit tops pale, fronts mid, sides dark, undersides night. */
+const gateTone = (_c: THREE.Vector3, n: THREE.Vector3): PaletteName =>
+  n.y > 0.7 ? 'steel' : n.y < -0.5 ? 'night' : Math.abs(n.z) > 0.6 ? 'slate' : 'dusk';
+
+const gateGeos = new Map<string, THREE.BufferGeometry>();
+
+/**
+ * FIXLIST S-20 (owner: "gate arches standing alone read as doorframes to nowhere"): the crypt gate, original. A ROUND stone arch
+ * SET INTO its wall line: two pillars with a plinth and an impost, seven wedge stones and a keystone on a semicircle, square
+ * shoulders up to a coping that stands only a little proud of the wall top (1.6), and a raised iron portcullis whose teeth show
+ * under the crown (above every hat). Spans x; the caller turns it. `low` = the cut-away version (the walls beside it dropped):
+ * only the two pillar feet and their caps, as low as a front wall. ONE soft-baked mesh, one shared vertex-colour material.
+ */
+export function gateMesh(low: boolean): THREE.Mesh {
+  const key = low ? 'low' : 'full';
+  let geo = gateGeos.get(key);
+  if (!geo) {
+    const s = new SoftPart();
+    const D = 0.46;
+    for (const sx of [-1, 1]) {
+      const x = sx * 0.43;
+      s.add(new THREE.BoxGeometry(0.34, 0.14, D + 0.06), gateTone, [x, 0.07, 0]);
+      if (low) {
+        s.add(new THREE.BoxGeometry(0.27, 0.22, D), gateTone, [x, 0.25, 0]);
+        s.add(new THREE.BoxGeometry(0.33, 0.06, D + 0.05), gateTone, [x, 0.39, 0]);
+        continue;
+      }
+      // The shaft in three courses (a little jog between them reads as cut stone), then the impost the arch springs from.
+      for (let k = 0; k < 3; k++) s.add(new THREE.BoxGeometry(k === 1 ? 0.25 : 0.27, 0.38, D - (k === 1 ? 0.02 : 0)), gateTone, [x, 0.14 + 0.19 + k * 0.385, 0]);
+      s.add(new THREE.BoxGeometry(0.34, 0.09, D + 0.06), gateTone, [x, 1.33, 0]);
+      // The shoulder above the impost, up to the coping (the arch's square frame: it continues the wall line).
+      s.add(new THREE.BoxGeometry(0.24, 0.5, D - 0.04), gateTone, [sx * 0.44, 1.62, 0]);
+    }
+    if (!low) {
+      // Seven wedge stones on a semicircle (centre y 1.375, inner r 0.3, outer r 0.5); the middle one is the proud keystone.
+      const cy0 = 1.375;
+      for (let i = 0; i < 7; i++) {
+        const a = Math.PI - ((i + 0.5) / 7) * Math.PI;
+        const isKey = i === 3;
+        const r = isKey ? 0.42 : 0.4;
+        const box = new THREE.BoxGeometry(isKey ? 0.17 : 0.155, isKey ? 0.26 : 0.2, isKey ? D + 0.08 : D);
+        s.add(box, isKey ? (_c, n) => (n.y > 0.7 ? 'silver' : 'steel') : gateTone, [Math.cos(a) * r, cy0 + Math.sin(a) * r, 0], [0, 0, a - Math.PI / 2]);
+      }
+      // The spandrel band between the arch's back and the coping (no see-through gaps over the shoulders).
+      s.add(new THREE.BoxGeometry(1.08, 0.14, D - 0.06), gateTone, [0, 1.8, 0]);
+      // The coping: a slab over the whole gate, just proud of the wall top, with a dark drip line under its front edge.
+      s.add(new THREE.BoxGeometry(1.2, 0.12, D + 0.1), gateTone, [0, 1.93, 0]);
+      s.add(new THREE.BoxGeometry(1.14, 0.04, D + 0.12), 'night', [0, 1.855, 0]);
+      // The raised portcullis: three iron teeth peeking out of the crown (tips at about 1.6, over the tallest hat at 1.56).
+      for (let i = -1; i <= 1; i++) {
+        const x = i * 0.1;
+        s.add(new THREE.BoxGeometry(0.04, 0.1, 0.04), 'ink', [x, 1.69, 0]);
+        s.add(new THREE.ConeGeometry(0.032, 0.07, 4), 'ink', [x, 1.605, 0], [Math.PI, Math.PI / 4, 0]);
+      }
+    }
+    const m = s.mesh(softMat(0.92), heightShade(0, low ? 0.45 : 1.9, 0.7, 1.06));
+    geo = m.geometry;
+    gateGeos.set(key, geo);
+  }
+  const mesh = new THREE.Mesh(geo, softMat(0.92));
+  mesh.userData.dynamic = true;
+  return mesh;
 }
 
 /** Builds one prop; returns the fire spots (local). `seed` varies small things. */
@@ -89,14 +155,9 @@ export function buildProp(g: THREE.Group, look: PropLook, seed: number, acrossX 
   const v = (seed % 7) / 7;
   switch (look) {
     case 'gate': {
-      // Two pillars at the block edges and a lintel above the avatar's head; turned when the walls are north and south.
-      const a = new THREE.Group();
-      for (const s of [-1, 1]) {
-        bx(a, 0.26, CRYPT_LINTEL_Y + 0.1, 0.34, 'slate', s * 0.42, 0, 0, 0.03);
-        bx(a, 0.32, 0.12, 0.4, 'dusk', s * 0.42, 0, 0, 0.02);
-      }
-      bx(a, 1.16, 0.3, 0.38, 'slate', 0, CRYPT_LINTEL_Y, 0, 0.04);
-      bx(a, 0.22, 0.22, 0.42, 'steel', 0, CRYPT_LINTEL_Y + 0.04, 0, 0.03);
+      // S-20: the round arch set into its wall line (gateMesh); turned when the walls are north and south. The crypt map draws its
+      // gates itself (full / low with the walls beside them); this path is for galleries and anything else that builds a prop.
+      const a = gateMesh(false);
       if (!acrossX) a.rotation.y = Math.PI / 2;
       g.add(a);
       break;
@@ -111,11 +172,68 @@ export function buildProp(g: THREE.Group, look: PropLook, seed: number, acrossX 
       for (const y of [0.12, 0.56]) cy(g, 0.315, 0.315, 0.05, iron('dusk'), 0, y, 0, 12);
       cy(g, 0.26, 0.26, 0.03, 'walnut', 0, 0.72, 0, 12);
       break;
-    case 'crate':
-      bx(g, 0.62, 0.56, 0.62, 'oak', 0, 0, 0, 0.03);
-      bx(g, 0.66, 0.08, 0.66, 'walnut', 0, 0.5, 0, 0.02);
-      if (v > 0.4) bx(g, 0.44, 0.4, 0.44, 'clay', 0.06, 0.58, -0.04, 0.03);
+    case 'crate': {
+      // S-20 (owner: "plain flat boxes"): a slatted supply crate, original: corner posts, three planks a side with dark gaps, a
+      // diagonal brace on every face, iron corner caps and a plank lid. Variants by seed: a smaller crate stacked on top (turned),
+      // a burlap sack slumped against it, or straw spilling out of a lid left ajar.
+      const crate = (p: THREE.Object3D, s: number, x: number, y: number, z: number, lid: boolean): void => {
+        const h = 0.54 * s;
+        const w = 0.6 * s;
+        bx(p, w - 0.04 * s, h - 0.02, w - 0.04 * s, 'walnut', x, y, z, 0.01); // the dark core shows in the plank gaps
+        for (let k = 0; k < 3; k++) {
+          const py = y + 0.02 * s + k * (h / 3);
+          for (const [dx, dz, ww, dd] of [[0, w / 2 - 0.035 * s, w - 0.1 * s, 0.05 * s], [0, -w / 2 + 0.035 * s, w - 0.1 * s, 0.05 * s], [w / 2 - 0.035 * s, 0, 0.05 * s, w - 0.1 * s], [-w / 2 + 0.035 * s, 0, 0.05 * s, w - 0.1 * s]] as const) {
+            bx(p, ww, h / 3 - 0.035 * s, dd, k === 1 ? 'tan' : 'oak', x + dx, py, z + dz, 0.008);
+          }
+        }
+        for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+          bx(p, 0.09 * s, h, 0.09 * s, 'walnut', x + sx * (w / 2 - 0.045 * s), y, z + sz * (w / 2 - 0.045 * s), 0.01);
+          bx(p, 0.1 * s, 0.06 * s, 0.1 * s, iron('dusk'), x + sx * (w / 2 - 0.045 * s), y + h - 0.05 * s, z + sz * (w / 2 - 0.045 * s), 0.008);
+        }
+        // A diagonal brace across each face (low corner to high corner).
+        const len = Math.hypot(w - 0.16 * s, h - 0.1 * s);
+        const ang = Math.atan2(h - 0.1 * s, w - 0.16 * s);
+        for (let f = 0; f < 4; f++) {
+          const t = (f * Math.PI) / 2;
+          const br = bx(p, len, 0.06 * s, 0.03 * s, 'walnut', 0, 0, 0, 0.008);
+          const out = w / 2 + 0.006;
+          br.position.set(x + Math.sin(t) * out, y + h / 2, z + Math.cos(t) * out);
+          br.rotation.set(0, t, f % 2 ? ang : -ang, 'YXZ');
+        }
+        if (lid) {
+          for (let k = 0; k < 3; k++) bx(p, w + 0.02 * s, 0.05 * s, (w + 0.02 * s) / 3 - 0.02 * s, k === 1 ? 'tan' : 'oak', x, y + h, z - w / 3 + (k * w) / 3, 0.012);
+          bx(p, w + 0.04 * s, 0.03 * s, 0.07 * s, 'walnut', x, y + h + 0.05 * s, z, 0.01);
+        }
+      };
+      crate(g, 1, 0, 0, 0, v <= 0.7);
+      if (v > 0.4 && v <= 0.7) {
+        const top = new THREE.Group();
+        top.position.set(0.04, 0.6, -0.02);
+        top.rotation.y = 0.5;
+        crate(top, 0.62, 0, 0, 0, true);
+        g.add(top);
+      } else if (v > 0.7) {
+        // Lid knocked askew and straw spilling over the rim.
+        const lidG = new THREE.Group();
+        lidG.position.set(0.12, 0.56, 0.05);
+        lidG.rotation.set(0.08, 0.35, -0.12);
+        for (let k = 0; k < 3; k++) bx(lidG, 0.62, 0.05, 0.19, k === 1 ? 'tan' : 'oak', 0, 0, -0.2 + k * 0.2, 0.012);
+        g.add(lidG);
+        for (let i = 0; i < 6; i++) {
+          const a = i * 1.1 + seed;
+          rod(g, [Math.cos(a) * 0.1, 0.5, Math.sin(a) * 0.1], [Math.cos(a) * 0.3, 0.62 + (i % 2) * 0.05, Math.sin(a) * 0.3], 0.014, mat('butter'), 4);
+        }
+      } else {
+        // A burlap sack slumped against the crate, tied at the neck.
+        const sack = new THREE.Mesh(bean(0.2, 0.17, 0.17, 8, 5), mat('tan'));
+        sack.position.set(0.43, 0.16, 0.12);
+        sack.rotation.z = -0.3;
+        g.add(sack);
+        cy(g, 0.06, 0.05, 0.06, 'clay', 0.36, 0.35, 0.12, 6).rotation.z = -0.25;
+        cy(g, 0.02, 0.07, 0.08, 'tan', 0.33, 0.4, 0.12, 6).rotation.z = -0.3; // the gathered neck flaring out
+      }
       break;
+    }
     case 'shelf':
       bx(g, 0.9, 1.4, 0.34, 'walnut', 0, 0, -0.26, 0.03);
       for (const y of [0.35, 0.75, 1.1]) {
@@ -210,15 +328,36 @@ export function buildProp(g: THREE.Group, look: PropLook, seed: number, acrossX 
       bl(g, 0.035, 'gold', -0.36, 0.04, -0.5, 0);
       break;
     }
-    case 'fungus':
+    case 'fungus': {
+      // S-20: a glowcap patch ROOTED in a dark moss mound (it read as caps floating in the void): round domed caps with pale gills
+      // under them, one big cap and three small, stems that lean out, two loose spores glowing on the moss.
+      const moss = new THREE.Mesh(bean(0.3, 0.05, 0.26, 8, 3), mat('pine'));
+      moss.position.set(0, 0.01, 0);
+      g.add(moss);
+      bl(g, 0.07, 'forest', 0.16, 0.03, -0.12, 0).scale.set(1.3, 0.5, 1);
+      const capGeo = (r: number): THREE.BufferGeometry => new THREE.SphereGeometry(r, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2);
       for (let i = 0; i < 4; i++) {
-        const x = Math.cos(i * 1.7 + seed) * 0.2;
-        const z = Math.sin(i * 1.7 + seed) * 0.2;
-        const h = 0.08 + (i % 3) * 0.05;
-        cy(g, 0.025, 0.03, h, 'cream', x, 0, z, 6);
-        cy(g, 0.02, 0.09, 0.06, glow('cyan', 0.9), x, h, z, 8);
+        const big = i === 0;
+        const a = i * 2.1 + seed * 0.7;
+        const d = big ? 0.04 : 0.17;
+        const x = Math.cos(a) * d;
+        const z = Math.sin(a) * d;
+        const h = big ? 0.24 : 0.1 + (i % 2) * 0.05;
+        const r = big ? 0.13 : 0.065 + (i % 2) * 0.02;
+        const lean = big ? 0 : 0.25;
+        const tx = x + Math.cos(a) * lean * h;
+        const tz = z + Math.sin(a) * lean * h;
+        rod(g, [x, 0.02, z], [tx, h, tz], big ? 0.035 : 0.02, mat('cream'), 6);
+        cy(g, r * 0.8, r * 0.55, 0.02, mat('sky'), tx, h - 0.015, tz, 9); // the gills: a pale ring under the cap
+        const cap = new THREE.Mesh(capGeo(r), glow('cyan', big ? 1.0 : 0.8));
+        cap.position.set(tx, h, tz);
+        cap.scale.y = 0.75;
+        g.add(cap);
+        if (big) for (const [ox, oz] of [[0.05, 0.03], [-0.04, 0.06], [0.01, -0.06]] as const) bl(g, 0.018, 'white', tx + ox, h + 0.08, tz + oz, 0);
       }
+      for (const [x, z] of [[-0.2, 0.08], [0.1, 0.2]] as const) bl(g, 0.022, glow('cyan', 1.2), x, 0.06, z, 0);
       break;
+    }
     default:
       bx(g, 0.5, 0.35 + v * 0.3, 0.5, 'slate', 0, 0, 0, 0.06);
   }
