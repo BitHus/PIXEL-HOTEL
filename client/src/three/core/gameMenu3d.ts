@@ -26,8 +26,12 @@ export interface GameMenu {
   settings: HTMLElement;
   /** One settings group body (UI PASS 1 Dec: Controls / Effects / Sound / Account, a small heading each; empty groups stay hidden). */
   group(name: SettingsGroup): HTMLElement;
-  /** Adds a settings row button (Day / Night, Pixel look); an optional hint line under its name; the group defaults to Effects. */
-  addSetting(name: () => string, on: () => void, hint?: string, group?: SettingsGroup): HTMLButtonElement;
+  /**
+   * Adds a settings row button (Day / Night, Pixel look); an optional hint line under its name; the group defaults to Effects.
+   * `visible` (optional) is asked every time the Settings page shows: false hides the row (e.g. 'Delete account' while signed out);
+   * a group whose rows are all hidden shows no heading.
+   */
+  addSetting(name: () => string, on: () => void, hint?: string, group?: SettingsGroup, visible?: () => boolean): HTMLButtonElement;
   readonly isOpen: boolean;
   open(page?: 'tiles' | 'settings'): void;
   close(): void;
@@ -74,8 +78,19 @@ export function createGameMenu(ui: HTMLElement, panels: Panels): GameMenu {
 
   const listeners: (() => void)[] = [];
   let isOpen = false;
+  /** Rows with a `visible` rule (asked when the Settings page shows). */
+  const conditional: { row: HTMLButtonElement; visible: () => boolean }[] = [];
+  const syncRows = (): void => {
+    if (conditional.length === 0) return;
+    for (const c of conditional) c.row.hidden = !c.visible();
+    // Only a group that holds such a row is re-judged (the others keep the hidden state their owners set).
+    for (const body of new Set(conditional.map((c) => c.row.parentElement))) {
+      if (body?.parentElement) body.parentElement.hidden = !Array.from(body.children).some((r) => !(r as HTMLElement).hidden);
+    }
+  };
   const show = (page: 'tiles' | 'settings'): void => {
     const set = page === 'settings';
+    if (set) syncRows();
     grid.hidden = set;
     flags.hidden = set;
     settings.hidden = !set;
@@ -150,7 +165,7 @@ export function createGameMenu(ui: HTMLElement, panels: Panels): GameMenu {
   // The Settings tile: the tile click closes the menu, open('settings') shows it again on its page.
   addTile('settings', 'Settings', 'Settings: sound, music, day and night, pixel look', () => open('settings'));
 
-  const addSetting: GameMenu['addSetting'] = (name, on, hint, g = 'Effects') => {
+  const addSetting: GameMenu['addSetting'] = (name, on, hint, g = 'Effects', visible) => {
     const b = el('button', 'btn small gm3d-opt');
     b.type = 'button';
     const n = el('span', 'gm3d-opt-name', name());
@@ -161,6 +176,10 @@ export function createGameMenu(ui: HTMLElement, panels: Panels): GameMenu {
       n.textContent = name();
     });
     group(g).append(b);
+    if (visible) {
+      conditional.push({ row: b, visible });
+      syncRows();
+    }
     return b;
   };
   show('tiles');

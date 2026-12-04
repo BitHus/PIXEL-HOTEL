@@ -1,11 +1,12 @@
 // A1 INSTALLABLE APP (PWA), the page side (3D page only): registers the service worker (production, https or localhost), shows the
-// "New version" chip when a new build waits, and adds the Settings > App rows (Install app / the iOS hint / Update ready).
+// "New version" chip when a new build waits, and adds the Settings > App rows (Privacy / Install app / the iOS hint / Update ready).
 // SAFE UPDATE: the waiting worker takes over ONLY after the player taps Reload here; then the page reloads once. A running game never
 // gets new code under it. Saves are in localStorage and are not touched. Rules: pwaRules.ts. NOTES "PWA".
 import './pwa.css';
 import { el } from '../ui/dom.ts';
 import type { Toast } from '../ui/toast.ts';
 import type { GameMenu } from '../three/core/gameMenu3d.ts';
+import { PRIVACY_URL } from '../ui/deleteAccountFlow.ts';
 import { PWA_WORKER_ON, SKIP_WAITING_MESSAGE, canRegister, installOffer, type DeviceFacts } from './pwaRules.ts';
 
 /** Chrome / Edge / Android: the browser's own install offer (not in the DOM lib). */
@@ -49,6 +50,9 @@ export interface PwaDeps {
 }
 
 export function setupPwa(d: PwaDeps): void {
+  // Settings > App 'Privacy' (Play: the policy must be reachable inside the app): the static page in a new tab, by a RELATIVE URL
+  // (works under /PIXEL-HOTEL/, /preview/<branch>/ and /). Always there, account or not; the game keeps running behind it.
+  d.menu.addSetting(() => 'Privacy', () => void window.open(PRIVACY_URL, '_blank', 'noopener'), 'What the game keeps on this device and on our server. Opens in a new tab', 'App');
   setupInstallRow(d);
   if (!canRegister({ prod: d.prod, protocol: location.protocol, hostname: location.hostname, hasServiceWorker: 'serviceWorker' in navigator, automated: navigator.webdriver === true || !PWA_WORKER_ON, search: location.search })) return;
   void setupUpdates(d).catch(() => undefined); // a failed registration only means no offline copy: the game runs as before

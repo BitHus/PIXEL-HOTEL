@@ -3,7 +3,10 @@
 // Holds no rule: sync decisions are shared/src/saveConflict.ts + api/cloudSave.ts.
 
 import type { CloudResult, CloudSave, SyncResult } from '../api/cloudSave.ts';
+import './accountSheets.css';
 import { accountMessage, saveTime } from './accountText.ts';
+import { DELETE_TEXT } from './deleteAccountFlow.ts';
+import { newTabLink } from './deleteAccountSheet.ts';
 import { el, textButton } from './dom.ts';
 import { panelShell } from './panelShell.ts';
 import { askSaveConflict } from './saveConflictDialog.ts';
@@ -16,6 +19,10 @@ export interface AccountHooks {
   importCloudSave(text: string): void;
   /** The clock (passed in). */
   now(): number;
+  /** Opens the Delete account sheet (3D page); the button shows only when signed in. Omitted = no button. */
+  deleteAccount?(): Promise<{ deleted: boolean; message: string }>;
+  /** The privacy page (a relative URL); omitted = no link. */
+  privacyUrl?: string;
 }
 
 export interface AccountPanel {
@@ -54,7 +61,9 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
   const syncBtn = textButton('Sync now', () => {});
   registerBtn.classList.add('primary');
   loginBtn.classList.add('primary');
-  const busyBtns = [registerBtn, loginBtn, logoutBtn, syncBtn];
+  const deleteBtn = textButton('Delete account', () => {}, 'quiet account-delete');
+  deleteBtn.title = DELETE_TEXT.rowHint;
+  const busyBtns = [registerBtn, loginBtn, logoutBtn, syncBtn, deleteBtn];
 
   const say = (text: string): void => {
     message.textContent = text;
@@ -64,6 +73,7 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
     note.textContent = user ? `Signed in as ${user}. Last synced: ${saveTime(cloud.lastSyncedAt())}.` : 'Not signed in. Your game is only on this device.';
     for (const x of [name, pass, ageRow, privacy, registerBtn, loginBtn]) x.hidden = user !== null;
     for (const x of [logoutBtn, syncBtn]) x.hidden = user === null;
+    deleteBtn.hidden = user === null || !hooks.deleteAccount;
   };
   const guard = (run: () => Promise<void>): (() => void) => () => {
     if (busyBtns.some((b) => b.disabled)) return;
@@ -112,7 +122,14 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
   });
   syncBtn.onclick = guard(async () => handleSync(await cloud.syncNow(hooks.localSaveText())));
 
+  deleteBtn.onclick = guard(async () => {
+    const r = await hooks.deleteAccount?.();
+    if (r) say(r.deleted ? DELETE_TEXT.done : r.message || 'Nothing was deleted.');
+  });
+
   shell.body.append(note, name, pass, ageRow, privacy, registerBtn, loginBtn, syncBtn, logoutBtn, message);
+  if (hooks.privacyUrl) shell.body.append(newTabLink('Privacy', hooks.privacyUrl));
+  shell.body.append(deleteBtn);
   show();
   return { el: shell.el, refresh: show };
 }

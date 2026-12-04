@@ -208,3 +208,4 @@ export * from './townLife.ts';
 export * from './stallCap.ts';
 export * from './aisleCheck.ts';
 export * from './hotbarAutoFill.ts';
+export * from './houseRules.ts';

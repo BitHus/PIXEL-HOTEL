@@ -1,9 +1,10 @@
 // The HTTP API (node:http, no framework): /api/health, /api/register, /api/login, /api/logout, /api/save (GET, PUT), /api/save/meta,
-// and the visits of PLAN-ONLINE P2: /api/rooms/mine, /api/rooms/share, /api/rooms/public, /api/rooms/block, /api/visit/<code>, /api/visit/name/<name>, /api/visit/report, /api/account/public-name (O4).
+// and the visits of PLAN-ONLINE P2: /api/rooms/mine, /api/rooms/share, /api/rooms/public, /api/rooms/block, /api/visit/<code>, /api/visit/name/<name>, /api/visit/report, /api/account/public-name (O4), /api/account/delete (the player deletes the own account; the password again).
 // Every input is validated, bodies are size-limited, rate limits follow docs/PLAN-ONLINE.md section 4, CORS allows only the configured origins.
 
 import { SAVE_VERSION, type ApiErrorCode } from '@pixel-hotel/shared';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { deleteOwnAccount } from './accountDelete.ts';
 import { authenticate, checkLogin, createSession, endSession, hashIp, registerAccount } from './accounts.ts';
 import type { ServerConfig } from './config.ts';
 import type { Db } from './db.ts';
@@ -79,6 +80,9 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
   const sharePerAccount = new RateLimiter(10, 60_000);
   const nameClaimPerAccount = new RateLimiter(5, 3_600_000);
   const nameClaimPerIp = new RateLimiter(20, 3_600_000);
+  // Delete my account asks the password again: throttled like login (5 per minute per IP, 10 per hour per account), right or wrong.
+  const deletePerIp = new RateLimiter(5, 60_000);
+  const deletePerAccount = new RateLimiter(10, 3_600_000);
 
   const clientIp = (req: IncomingMessage): string => {
     if (config.trustProxy) {
@@ -187,6 +191,15 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
       return send(res, 200, { name: r.name }, origin);
     }
 
+    if (path === '/api/account/delete' && method === 'POST') {
+      // Every attempt counts (a throttle on guessing the password with a stolen session).
+      if (!deletePerIp.take(hashIp(ip, config.ipKey), t) || !deletePerAccount.take(me, t)) throw new HttpError(429, 'rate_limited');
+      const r = await deleteOwnAccount(db, who.accountId, parseJson(await readBody(req, SMALL_BODY_MAX)).password);
+      // 403, not 401: the session is still good, the client must not sign out on a typo.
+      if (!r.ok) throw r.error === 'bad_password' ? new HttpError(403, 'bad_password') : new HttpError(401, 'unauthorized');
+      return send(res, 200, { ok: true }, origin);
+    }
+
     if (path === '/api/rooms/mine' && method === 'GET') return send(res, 200, { rooms: listMyRooms(db, who.accountId) }, origin);
 
     if (path === '/api/rooms/share' && method === 'PUT') {
@@ -271,7 +284,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
 
   const sweep = (): void => {
     const t = now();
-    for (const l of [registerPerIp, loginPerIp, loginPerName, savePerAccount, generalPerIp, visitMissPerAccount, visitMissPerIp, visitPerAccount, reportPerAccount, sharePerAccount, nameClaimPerAccount, nameClaimPerIp]) l.sweep(t);
+    for (const l of [registerPerIp, loginPerIp, loginPerName, savePerAccount, generalPerIp, visitMissPerAccount, visitMissPerIp, visitPerAccount, reportPerAccount, sharePerAccount, nameClaimPerAccount, nameClaimPerIp, deletePerIp, deletePerAccount]) l.sweep(t);
     db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(t);
   };
 

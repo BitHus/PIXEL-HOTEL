@@ -33,7 +33,7 @@ D. REALM AS A VISITABLE PLACE (after B1 S3): buildRealmView whitelist (gen, seed
 - O3 shared chat filter + sanitize (pure, corpus test), also for display names and room titles. M. server/shared.
 - [x] O4 (DONE 2 Dec, NOTES ONLINE O4) visit by name + door states (public name claim, /api/visit/name, closed/open/listed, migration 4); codes kept in the DB, no UI. M. server. After O3 + owner Q2.
 - O5 3D read-only visit: adapter, scene, Visit tile, board, Leave/Report/Block, Share setting; e2e two contexts. L. 3D client. After O2 + O4.
-- O6 moderation: adminCli reports / resolve / mute, retention 90 days; player "Delete my account" (POST /api/account/delete with password); a short privacy page. M. server. Owner Q1.
+- O6 moderation: adminCli reports / resolve / mute, retention 90 days; player "Delete my account" (POST /api/account/delete with password); a short privacy page. (4 Dec: the player delete = DONE, server + 3D client, NOTES ACCOUNT DELETE; privacy page + in-game Privacy row DONE; house rules card + gate built, NOT wired: O5 and O8 call `rules.ensure()` first. Still open here: reports CLI, mute, retention.) M. server. Owner Q1.
 - O7 ws hub + lobby: server/src/ws/{hub,lobby,presence,chat}.ts, shared/src/net/lobby.ts, mutes, chat_log, reports with context; integration test with two ws clients. L. server. After O3 + O6.
 - O8 3D lobby: Worlds card "Square", lobbySocket, remote avatars, bubbles + log, Report/Mute, phrase wheel (C2). L. 3D client. After O7.
 - O9 realm visits. M. both. After B1 S3 + owner.

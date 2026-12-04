@@ -7,6 +7,9 @@ import { createCloudAutoSync, type CloudAutoSync } from '../../api/cloudAutoSync
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { saveKey } from '@pixel-hotel/shared';
 import { createAccountPanel } from '../../ui/accountPanel.ts';
+import { DELETE_TEXT, PRIVACY_URL } from '../../ui/deleteAccountFlow.ts';
+import { askDeleteAccount } from '../../ui/deleteAccountSheet.ts';
+import type { GameMenu } from './gameMenu3d.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { HudIcon } from './hudIcons.ts';
 
@@ -50,6 +53,8 @@ export interface Cloud3dUi {
   panels: Panels;
   addToMenu(icon: HudIcon, label: string, tip: string, on: () => void): unknown;
   importSave(text: string): { ok: boolean };
+  /** The one Menu: Settings > Account gets 'Delete account' (only while signed in). */
+  menu: Pick<GameMenu, 'addSetting' | 'close'>;
 }
 
 /** Wires the cloud, the Account panel and the menu tile; returns null (and adds nothing) when the flag is off. */
@@ -60,7 +65,18 @@ export function setupCloud3d(env: { VITE_CLOUD_SAVE?: string; VITE_SERVER_URL?: 
     if (document.visibilityState === 'hidden') void c.auto.flush();
   });
   window.addEventListener('pagehide', () => void c.auto.flush());
+  // DELETE ACCOUNT (Play rule): one sheet, opened from Settings > Account and from the Account panel. cloud.deleteAccount signs this
+  // device out on success; the save on this device is never touched, so the game simply goes on offline.
+  const askDelete = async (): Promise<{ deleted: boolean; message: string }> => {
+    const username = c.cloud.username();
+    if (username === null) return { deleted: false, message: '' };
+    const r = await askDeleteAccount(h.ui, { username, deleteAccount: (password) => c.cloud.deleteAccount(password) });
+    if (r.deleted) d.toast('Account deleted. Your game stays on this device.');
+    return r;
+  };
   const account = createAccountPanel(h.ui, {
+    deleteAccount: askDelete,
+    privacyUrl: PRIVACY_URL,
     cloud: c.cloud,
     localSaveText: () => d.storage.get(saveKey()),
     importCloudSave: (text) => {
@@ -70,5 +86,18 @@ export function setupCloud3d(env: { VITE_CLOUD_SAVE?: string; VITE_SERVER_URL?: 
   });
   h.panels.add('account', account.el, () => account.refresh());
   h.addToMenu('account', 'Account', 'Account: keep your game in the cloud', () => h.panels.toggle('account'));
+  h.menu.addSetting(
+    () => DELETE_TEXT.row,
+    () => {
+      h.menu.close(); // one thing at a time: the sheet replaces the menu
+      void askDelete().then((r) => {
+        account.refresh();
+        if (!r.deleted && r.message) d.toast(r.message);
+      });
+    },
+    DELETE_TEXT.rowHint,
+    'Account',
+    () => c.cloud.username() !== null,
+  );
   return c;
 }
