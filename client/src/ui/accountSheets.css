@@ -89,3 +89,75 @@
   font-family: var(--font);
   color: var(--butter, #f6c453);
 }
+/* L8 GUEST: the upgrade sheet's 13+ row and the recovery code, plus the two small non-blocking cards (ui/accountGuestPrompt.ts). */
+.account-sheet .sheet-check,
+.guest-card .sheet-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-family: var(--font);
+}
+.account-sheet .sheet-check input,
+.guest-card .sheet-check input {
+  width: 22px;
+  height: 22px;
+  flex: none;
+}
+.account-sheet .sheet-code {
+  margin: 8px 0;
+  padding: 12px 8px;
+  border: 2px dashed var(--butter, #f6c453);
+  border-radius: 8px;
+  font-family: var(--font);
+  font-size: 1.25em;
+  letter-spacing: 0.06em;
+  text-align: center;
+  color: var(--butter, #f6c453);
+  overflow-wrap: anywhere;
+  user-select: all;
+  -webkit-user-select: all;
+}
+.guest-card {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 76px); /* above the hotbar */
+  transform: translateX(-50%);
+  z-index: 25; /* under the one Menu popup (30) and every sheet (40) */
+  width: min(360px, calc(100vw - 24px));
+  box-sizing: border-box;
+  padding: 8px 10px 10px;
+  font-family: var(--font);
+  line-height: 1.35;
+}
+.guest-card .guest-card-line {
+  font-family: var(--font);
+  color: var(--butter, #f6c453);
+}
+.guest-card .guest-card-note {
+  display: block;
+  min-height: 1.35em;
+  font-family: var(--font);
+  opacity: 0.85;
+}
+.guest-card .sheet-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
+}
+.guest-card .sheet-buttons .btn {
+  flex: 1 1 0;
+  min-height: 44px;
+  font-family: var(--font);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .guest-card {
+    animation: guest-card-in 180ms ease-out;
+  }
+}
+@keyframes guest-card-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+}

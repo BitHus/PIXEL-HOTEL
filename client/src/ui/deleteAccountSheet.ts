@@ -4,13 +4,15 @@
 // Escape / a tap outside = Keep my account (never while the server is asked). Resolves true when the account was deleted.
 import './accountSheets.css';
 import type { CloudResult } from '../api/cloudSave.ts';
-import { DELETE_PASSWORD_MAX, DELETE_TEXT, PRIVACY_DELETE_URL, deleteIntro, deleteNext, deleteQuestion, deleteSends, deleteStart, type DeleteEvent, type DeleteState } from './deleteAccountFlow.ts';
+import { DELETE_PASSWORD_MAX, DELETE_TEXT, GUEST_DELETE_TEXT, GUEST_NO_PASSWORD, PRIVACY_DELETE_URL, deleteIntro, deleteNext, deleteQuestion, deleteSends, deleteStart, type DeleteEvent, type DeleteState } from './deleteAccountFlow.ts';
 import { el, textButton } from './dom.ts';
 
 export interface DeleteSheetDeps {
   username: string;
   /** cloud.deleteAccount: on success the device is already signed out. */
   deleteAccount(password: string): Promise<CloudResult>;
+  /** L8: a guest ('Stop saving online'): no password field (the device secret is the proof), guest words; `username` is not shown. */
+  guest?: boolean;
 }
 
 let open: (() => void) | null = null;
@@ -35,12 +37,14 @@ export function askDeleteAccount(parent: HTMLElement, d: DeleteSheetDeps): Promi
   open?.();
   return new Promise((resolve) => {
     let s: DeleteState = deleteStart();
+    const g = d.guest === true;
+    const T = g ? { ...DELETE_TEXT, ...GUEST_DELETE_TEXT } : DELETE_TEXT;
     const shade = el('div', 'confirm-shade account-shade');
     const box = el('div', 'ui-panel confirm-panel account-sheet');
     box.setAttribute('role', 'alertdialog');
     box.setAttribute('aria-modal', 'true');
-    box.setAttribute('aria-label', DELETE_TEXT.title);
-    const title = el('h2', 'panel-title plate', DELETE_TEXT.title);
+    box.setAttribute('aria-label', T.title);
+    const title = el('h2', 'panel-title plate', T.title);
     const body = el('div', 'sheet-body');
     const message = el('p', 'panel-note sheet-message');
     message.setAttribute('role', 'status');
@@ -90,35 +94,35 @@ export function askDeleteAccount(parent: HTMLElement, d: DeleteSheetDeps): Promi
       body.replaceChildren();
       buttons.replaceChildren();
       message.textContent = s.message;
-      title.textContent = s.step === 'done' ? DELETE_TEXT.doneTitle : DELETE_TEXT.title;
+      title.textContent = s.step === 'done' ? T.doneTitle : T.title;
       if (s.step === 'explain') {
         pass.value = '';
         body.append(
-          el('p', 'panel-note', deleteIntro(d.username)),
+          el('p', 'panel-note', g ? GUEST_DELETE_TEXT.intro : deleteIntro(d.username)),
           el('div', 'sheet-head', DELETE_TEXT.goes),
-          list(DELETE_TEXT.goesList),
+          list(T.goesList),
           el('div', 'sheet-head', DELETE_TEXT.stays),
-          list(DELETE_TEXT.staysList),
+          list(T.staysList),
           newTabLink(DELETE_TEXT.more, PRIVACY_DELETE_URL),
-          field,
         );
-        const keep = textButton(DELETE_TEXT.cancel, cancel, 'primary');
-        const next = textButton(DELETE_TEXT.next, () => send({ t: 'next', password: pass.value }));
+        if (!g) body.append(field);
+        const keep = textButton(T.cancel, cancel, 'primary');
+        const next = textButton(DELETE_TEXT.next, () => send({ t: 'next', password: g ? GUEST_NO_PASSWORD : pass.value }));
         buttons.append(keep, next);
         // Focus the SAFE button: Enter or Space right after opening keeps the account. (No keyboard pops up over the text on a phone.)
         keep.focus();
       } else if (s.step === 'confirm' || s.step === 'busy') {
         const busy = s.step === 'busy';
-        body.append(el('p', 'panel-note', deleteQuestion(d.username)), el('p', 'panel-note', DELETE_TEXT.confirmNote));
+        body.append(el('p', 'panel-note', g ? GUEST_DELETE_TEXT.question : deleteQuestion(d.username)), el('p', 'panel-note', DELETE_TEXT.confirmNote));
         if (busy) message.textContent = DELETE_TEXT.busy;
         const back = textButton(DELETE_TEXT.back, () => send({ t: 'back' }), 'primary');
-        const yes = textButton(DELETE_TEXT.yes, () => send({ t: 'yes' }), 'danger');
+        const yes = textButton(T.yes, () => send({ t: 'yes' }), 'danger');
         back.disabled = busy;
         yes.disabled = busy;
         buttons.append(back, yes);
         if (!busy) back.focus();
       } else if (s.step === 'done') {
-        body.append(el('p', 'panel-note', DELETE_TEXT.done));
+        body.append(el('p', 'panel-note', T.done));
         const close = textButton(DELETE_TEXT.close, cancel, 'primary');
         buttons.append(close);
         close.focus();

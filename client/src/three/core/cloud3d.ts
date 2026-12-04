@@ -5,9 +5,12 @@
 import { cloudConfig, createCloudSave, type CloudSave } from '../../api/cloudSave.ts';
 import { createCloudAutoSync, type CloudAutoSync } from '../../api/cloudAutoSync.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
-import { saveKey } from '@pixel-hotel/shared';
+import { SAVE_PROMPT_LINES, SAVE_PROMPT_RECORD_KEY, guestFlags, parseSavePromptRecord, saveKey, savePromptDue, savePromptFacts, savePromptShown, type SavePromptReason } from '@pixel-hotel/shared';
+import { guestCardOpen, showAgeLine, showSavePrompt } from '../../ui/accountGuestPrompt.ts';
 import { createAccountPanel } from '../../ui/accountPanel.ts';
-import { DELETE_TEXT, PRIVACY_URL } from '../../ui/deleteAccountFlow.ts';
+import { accountMessage } from '../../ui/accountText.ts';
+import { askUpgrade } from '../../ui/accountUpgradeSheet.ts';
+import { DELETE_TEXT, GUEST_DELETE_TEXT, PRIVACY_URL } from '../../ui/deleteAccountFlow.ts';
 import { askDeleteAccount } from '../../ui/deleteAccountSheet.ts';
 import type { GameMenu } from './gameMenu3d.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -21,18 +24,54 @@ export interface Cloud3dDeps {
   clearTimer?(h: unknown): void;
 }
 
+/** The build flags this file reads. L8 guests need BOTH the cloud flag and VITE_GUEST_ACCOUNTS=1 (default off). */
+export interface CloudEnv {
+  VITE_CLOUD_SAVE?: string;
+  VITE_SERVER_URL?: string;
+  VITE_GUEST_ACCOUNTS?: string;
+  VITE_GUEST_AGE_AT_START?: string;
+}
+
 export interface Cloud3d {
   cloud: CloudSave;
   auto: CloudAutoSync;
+  /** L8: guests on for this build, and whether the 13+ line comes before the guest is made. */
+  guest: { on: boolean; ageAtStart: boolean };
+  /** L8: called after every successful write of the game save (the save prompt and the quiet guest sign-in hang here). */
+  onSaved: ((text: string) => void) | null;
+}
+
+/** How often the save prompt rule looks at the save (it parses the save text, so not on every write). */
+export const SAVE_PROMPT_CHECK_MS = 60_000;
+/** A quiet new try to get the guest session back after it ended (expired, server away). */
+export const GUEST_RETRY_MS = 5 * 60_000;
+/** The prompt waits this long after its moment, so it never lands on top of the night card or a pack opening. */
+export const SAVE_PROMPT_DELAY_MS = 6_000;
+
+/**
+ * L8 SAVE PROMPT for this device: the reason to show it now, or null. Reads the device record first (cheap) and parses the save text
+ * only when the pace rule would allow a prompt at all. Does NOT write the record: the caller does when the card is really shown.
+ */
+export function savePromptNow(isGuest: boolean, storage: SaveStorage, saveText: string | null, now: number): SavePromptReason | null {
+  const rec = parseSavePromptRecord(storage.get(SAVE_PROMPT_RECORD_KEY));
+  if (saveText === null || savePromptDue(isGuest, { nightDone: true, packsOpened: 1, level: 99, busy: false }, rec, now) === null) return null;
+  let state: unknown;
+  try {
+    state = (JSON.parse(saveText) as { state?: unknown }).state;
+  } catch {
+    return null;
+  }
+  return savePromptDue(isGuest, savePromptFacts(state), rec, now);
 }
 
 /** The cloud + autosync on `storage` (the prefixed 3D one): every successful write of the save key calls auto.changed(). Null when the flag is off. */
-export function wireCloud3d(env: { VITE_CLOUD_SAVE?: string; VITE_SERVER_URL?: string }, d: Cloud3dDeps): Cloud3d | null {
+export function wireCloud3d(env: CloudEnv, d: Cloud3dDeps): Cloud3d | null {
   const cfg = cloudConfig(env);
   if (!cfg) return null;
   const cloud = createCloudSave(cfg, d.storage, d.fetchFn);
   const auto = createCloudAutoSync({
-    cloud,
+    // The automatic save pushes for ANY session: a guest has no name, so 'signed in' stands in for it here.
+    cloud: { username: () => (cloud.signedIn() ? (cloud.username() ?? 'guest') : null), pushIfAhead: (text) => cloud.pushIfAhead(text) },
     localText: () => d.storage.get(saveKey()),
     setTimer: d.setTimer ?? ((fn, ms) => window.setTimeout(fn, ms)),
     clearTimer: d.clearTimer ?? ((h) => window.clearTimeout(h as number)),
@@ -42,10 +81,27 @@ export function wireCloud3d(env: { VITE_CLOUD_SAVE?: string; VITE_SERVER_URL?: s
   const rawSet = d.storage.set.bind(d.storage);
   d.storage.set = (key, value) => {
     const ok = rawSet(key, value);
-    if (ok && key === saveKey()) auto.changed();
+    if (ok && key === saveKey()) {
+      auto.changed();
+      c.onSaved?.(value);
+    }
     return ok;
   };
-  return { cloud, auto };
+  const c: Cloud3d = { cloud, auto, guest: guestFlags(env), onSaved: null };
+  return c;
+}
+
+/**
+ * L8: this device quietly becomes (or stays) a guest, when guests are on, nobody is signed in, the device did not switch it off, and
+ * the 13+ line is done (or not asked at start). Never an error to the player; a new guest's first save goes up at once.
+ * Returns what happened, for tests: 'no' = not tried.
+ */
+export async function quietGuest(c: Cloud3d): Promise<'no' | 'ok' | 'failed'> {
+  if (!c.guest.on || c.cloud.signedIn() || c.cloud.guestOff() || (c.guest.ageAtStart && !c.cloud.ageOk())) return 'no';
+  const r = await c.cloud.ensureGuest();
+  if (!r.ok) return 'failed';
+  c.auto.changed();
+  return 'ok';
 }
 
 export interface Cloud3dUi {
@@ -58,9 +114,10 @@ export interface Cloud3dUi {
 }
 
 /** Wires the cloud, the Account panel and the menu tile; returns null (and adds nothing) when the flag is off. */
-export function setupCloud3d(env: { VITE_CLOUD_SAVE?: string; VITE_SERVER_URL?: string }, d: Cloud3dDeps, h: Cloud3dUi): Cloud3d | null {
-  const c = wireCloud3d(env, d);
-  if (!c) return null;
+export function setupCloud3d(env: CloudEnv, d: Cloud3dDeps, h: Cloud3dUi): Cloud3d | null {
+  const wired = wireCloud3d(env, d);
+  if (!wired) return null;
+  const c: Cloud3d = wired;
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') void c.auto.flush();
   });
@@ -69,14 +126,43 @@ export function setupCloud3d(env: { VITE_CLOUD_SAVE?: string; VITE_SERVER_URL?: 
   // device out on success; the save on this device is never touched, so the game simply goes on offline.
   const askDelete = async (): Promise<{ deleted: boolean; message: string }> => {
     const username = c.cloud.username();
-    if (username === null) return { deleted: false, message: '' };
-    const r = await askDeleteAccount(h.ui, { username, deleteAccount: (password) => c.cloud.deleteAccount(password) });
-    if (r.deleted) d.toast('Account deleted. Your game stays on this device.');
+    const guest = c.cloud.isGuest();
+    if (username === null && !guest) return { deleted: false, message: '' };
+    const r = await askDeleteAccount(h.ui, { username: username ?? '', guest, deleteAccount: (password) => c.cloud.deleteAccount(password) });
+    if (r.deleted) d.toast(guest ? 'Online saving stopped. Your game stays on this device.' : 'Account deleted. Your game stays on this device.');
     return r;
   };
+  // L8 GUESTS (all of it only with VITE_GUEST_ACCOUNTS=1): the upgrade and recover sheets, the quiet guest, the 13+ line, the save prompt.
+  const guestsOn = c.guest.on;
+  const upgrade = async (): Promise<boolean> => {
+    if (!c.cloud.isGuest()) return false;
+    const r = await askUpgrade(h.ui, { mode: 'upgrade', send: (f) => c.cloud.upgrade(f.username, f.password, f.age13) });
+    if (r.done) d.toast('Game saved under your name.');
+    account.refresh();
+    return r.done;
+  };
+  const recover = async (): Promise<boolean> => (await askUpgrade(h.ui, { mode: 'recover', send: (f) => c.cloud.recover(f.username, f.code, f.password) })).done;
   const account = createAccountPanel(h.ui, {
     deleteAccount: askDelete,
     privacyUrl: PRIVACY_URL,
+    guest: guestsOn
+      ? {
+          upgrade,
+          recover,
+          stop: askDelete,
+          start: async () => {
+            c.cloud.setGuestOff(false);
+            if (c.guest.ageAtStart && !c.cloud.ageOk()) {
+              h.panels.toggle('account'); // the one line needs the screen; the panel comes back from the Menu
+              askAge();
+              return '';
+            }
+            const r = await c.cloud.ensureGuest();
+            if (r.ok) c.auto.changed();
+            return r.ok ? 'Saving online on this device.' : accountMessage(r.error);
+          },
+        }
+      : undefined,
     cloud: c.cloud,
     localSaveText: () => d.storage.get(saveKey()),
     importCloudSave: (text) => {
@@ -99,5 +185,60 @@ export function setupCloud3d(env: { VITE_CLOUD_SAVE?: string; VITE_SERVER_URL?: 
     'Account',
     () => c.cloud.username() !== null,
   );
+  if (!guestsOn) return c;
+
+  h.menu.addSetting(
+    () => GUEST_DELETE_TEXT.title,
+    () => {
+      h.menu.close();
+      void askDelete().then((r) => {
+        account.refresh();
+        if (!r.deleted && r.message) d.toast(r.message);
+      });
+    },
+    'Removes your guest save from our server. The game on this device stays',
+    'Account',
+    () => c.cloud.isGuest(),
+  );
+  const setTimer = d.setTimer ?? ((fn: () => void, ms: number) => window.setTimeout(fn, ms));
+  function askAge(): void {
+    showAgeLine(h.ui, {
+      yes: () => {
+        c.cloud.setAgeOk();
+        void quietGuest(c).then(() => account.refresh());
+      },
+      // 'Not now' = never by itself again on this device; Menu > Account > 'Save online on this device' asks again.
+      no: () => c.cloud.setGuestOff(true),
+    });
+  }
+  // FIRST START: the 13+ line (default mode) a little after the game is on screen, or the silent guest at once.
+  if (!c.cloud.signedIn() && !c.cloud.guestOff()) {
+    if (c.guest.ageAtStart && !c.cloud.ageOk()) setTimer(askAge, SAVE_PROMPT_DELAY_MS);
+    else void quietGuest(c);
+  }
+  let lastCheck = 0;
+  let lastGuestTry = Date.now();
+  let waiting = false;
+  c.onSaved = () => {
+    const now = Date.now();
+    // The guest session ended meanwhile (30 days, a server restart of the table): get it back quietly, at most every few minutes.
+    if (!c.cloud.signedIn() && now - lastGuestTry >= GUEST_RETRY_MS) {
+      lastGuestTry = now;
+      void quietGuest(c);
+    }
+    if (waiting || now - lastCheck < SAVE_PROMPT_CHECK_MS || !c.cloud.isGuest()) return;
+    lastCheck = now;
+    if (savePromptNow(true, d.storage, d.storage.get(saveKey()), now) === null) return;
+    // Wait a breath, then look again: the moment must still hold (not in a run by then) and nothing of ours may be on screen.
+    waiting = true;
+    setTimer(() => {
+      waiting = false;
+      const at = Date.now();
+      const reason = savePromptNow(c.cloud.isGuest(), d.storage, d.storage.get(saveKey()), at);
+      if (reason === null || guestCardOpen() || document.querySelector('.account-shade') !== null) return;
+      d.storage.set(SAVE_PROMPT_RECORD_KEY, JSON.stringify(savePromptShown(parseSavePromptRecord(d.storage.get(SAVE_PROMPT_RECORD_KEY)), at)));
+      showSavePrompt(h.ui, SAVE_PROMPT_LINES[reason], { save: () => void upgrade() });
+    }, SAVE_PROMPT_DELAY_MS);
+  };
   return c;
 }

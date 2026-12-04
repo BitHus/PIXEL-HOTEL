@@ -23,6 +23,17 @@ export interface AccountHooks {
   deleteAccount?(): Promise<{ deleted: boolean; message: string }>;
   /** The privacy page (a relative URL); omitted = no link. */
   privacyUrl?: string;
+  /** L8 guests (omitted = the panel knows no guests). */
+  guest?: {
+    /** Opens the 'Save your game' sheet (guest -> name + password); true = upgraded. */
+    upgrade(): Promise<boolean>;
+    /** Opens the 'Use your recovery code' sheet; true = signed in with a new password. */
+    recover(): Promise<boolean>;
+    /** 'Save online' while switched off on this device: makes (or finds) the guest again. Answers a line to show. */
+    start(): Promise<string>;
+    /** 'Stop saving online': the guest delete (asks first). */
+    stop(): Promise<{ deleted: boolean; message: string }>;
+  };
 }
 
 export interface AccountPanel {
@@ -63,17 +74,32 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
   loginBtn.classList.add('primary');
   const deleteBtn = textButton('Delete account', () => {}, 'quiet account-delete');
   deleteBtn.title = DELETE_TEXT.rowHint;
-  const busyBtns = [registerBtn, loginBtn, logoutBtn, syncBtn, deleteBtn];
+  // L8 guest rows (hidden unless hooks.guest): upgrade, stop, start again, recover by code.
+  const upgradeBtn = textButton('Save your game', () => {}, 'primary');
+  const stopBtn = textButton('Stop saving online', () => {}, 'quiet account-delete');
+  const startBtn = textButton('Save online on this device', () => {});
+  const recoverBtn = textButton('Forgot password? Use your recovery code', () => {}, 'quiet');
+  const haveOne = el('p', 'panel-note', 'Already have an account? Log in:');
+  const busyBtns = [registerBtn, loginBtn, logoutBtn, syncBtn, deleteBtn, upgradeBtn, stopBtn, startBtn, recoverBtn];
 
   const say = (text: string): void => {
     message.textContent = text;
   };
   const show = (): void => {
     const user = cloud.username();
-    note.textContent = user ? `Signed in as ${user}. Last synced: ${saveTime(cloud.lastSyncedAt())}.` : 'Not signed in. Your game is only on this device.';
-    for (const x of [name, pass, ageRow, privacy, registerBtn, loginBtn]) x.hidden = user !== null;
+    const guest = hooks.guest !== undefined && cloud.isGuest();
+    note.textContent = user
+      ? `Signed in as ${user}. Last synced: ${saveTime(cloud.lastSyncedAt())}.`
+      : guest
+        ? `Playing as a guest. Your game is saved online for THIS DEVICE only (last: ${saveTime(cloud.lastSyncedAt())}). Save it with a name to keep it for good.`
+        : 'Not signed in. Your game is only on this device.';
+    for (const x of [name, pass, loginBtn]) x.hidden = user !== null;
+    for (const x of [ageRow, privacy, registerBtn]) x.hidden = user !== null || guest; // a guest upgrades instead of registering a second account
     for (const x of [logoutBtn, syncBtn]) x.hidden = user === null;
     deleteBtn.hidden = user === null || !hooks.deleteAccount;
+    for (const x of [upgradeBtn, stopBtn, haveOne]) x.hidden = !guest;
+    startBtn.hidden = !hooks.guest || guest || user !== null || !cloud.guestOff();
+    recoverBtn.hidden = !hooks.guest || user !== null;
   };
   const guard = (run: () => Promise<void>): (() => void) => () => {
     if (busyBtns.some((b) => b.disabled)) return;
@@ -127,9 +153,24 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
     if (r) say(r.deleted ? DELETE_TEXT.done : r.message || 'Nothing was deleted.');
   });
 
-  shell.body.append(note, name, pass, ageRow, privacy, registerBtn, loginBtn, syncBtn, logoutBtn, message);
+  upgradeBtn.onclick = guard(async () => {
+    if (await hooks.guest?.upgrade()) say('Saved. You are signed in.');
+  });
+  recoverBtn.onclick = guard(async () => {
+    if (!(await hooks.guest?.recover())) return;
+    say('New password set. You are signed in.');
+    show();
+    await handleSync(await cloud.syncNow(hooks.localSaveText()));
+  });
+  startBtn.onclick = guard(async () => say((await hooks.guest?.start()) ?? ''));
+  stopBtn.onclick = guard(async () => {
+    const r = await hooks.guest?.stop();
+    if (r) say(r.deleted ? 'Online saving stopped. Your game stays on this device.' : r.message || 'Nothing was changed.');
+  });
+
+  shell.body.append(note, upgradeBtn, startBtn, haveOne, name, pass, ageRow, privacy, registerBtn, loginBtn, recoverBtn, syncBtn, logoutBtn, message);
   if (hooks.privacyUrl) shell.body.append(newTabLink('Privacy', hooks.privacyUrl));
-  shell.body.append(deleteBtn);
+  shell.body.append(deleteBtn, stopBtn);
   show();
   return { el: shell.el, refresh: show };
 }

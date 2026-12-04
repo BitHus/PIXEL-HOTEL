@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SESSION_KEY, cloudConfig, createCloudSave, decideSync } from './cloudSave.ts';
+import { CLOUD_DEVICE_KEY, CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SESSION_KEY, cloudConfig, createCloudSave, decideSync } from './cloudSave.ts';
 import { memoryStorage } from './saveStorage.ts';
 
 type Call = { url: string; method: string; auth: string | null; body: string | null };
@@ -229,5 +229,176 @@ describe('sync conflicts', () => {
     const f = fakeFetch({});
     expect(await createCloudSave(cfg, memoryStorage(), f.fn).deleteAccount('pw123456')).toEqual({ ok: false, error: 'unauthorized' });
     expect(f.calls).toHaveLength(0);
+  });
+});
+
+describe('L8 guest (docs/PLAN-GUEST-ACCOUNTS.md)', () => {
+  const bytes = (n: number): Uint8Array => new Uint8Array(n).fill(7);
+  const SECRET = 'BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc';
+  const guestOk = { status: 201, body: { token: 'G1', guest: true } };
+
+  it('a new device makes its secret, keeps it, and becomes a guest without a name', async () => {
+    const storage = memoryStorage();
+    const { fn, calls } = fakeFetch({ 'POST /api/guest': guestOk });
+    const c = createCloudSave(cfg, storage, fn, bytes);
+    expect(c.signedIn()).toBe(false);
+    expect(await c.ensureGuest()).toEqual({ ok: true, created: true });
+    expect(storage.get(CLOUD_DEVICE_KEY)).toBe(SECRET);
+    expect(JSON.parse(calls[0]!.body!)).toEqual({ device: SECRET });
+    expect([c.signedIn(), c.isGuest(), c.username()]).toEqual([true, true, null]);
+    // A second call does nothing: one guest per device.
+    expect(await c.ensureGuest()).toEqual({ ok: true, created: false });
+    expect(calls).toHaveLength(1);
+  });
+
+  it('the 13+ tick of this device goes along when the guest is made', async () => {
+    const storage = memoryStorage();
+    const { fn, calls } = fakeFetch({ 'POST /api/guest': guestOk });
+    const c = createCloudSave(cfg, storage, fn, bytes);
+    expect(c.ageOk()).toBe(false);
+    c.setAgeOk();
+    expect(c.ageOk()).toBe(true);
+    await c.ensureGuest();
+    expect(JSON.parse(calls[0]!.body!)).toEqual({ device: SECRET, age13: true });
+  });
+
+  it('a known secret signs in again; a secret the server forgot starts a fresh guest with the same secret', async () => {
+    const storage = memoryStorage({ [CLOUD_DEVICE_KEY]: SECRET });
+    const a = fakeFetch({ 'POST /api/guest/session': { status: 200, body: { token: 'G2', guest: true } } });
+    const c = createCloudSave(cfg, storage, a.fn, bytes);
+    expect(await c.ensureGuest()).toEqual({ ok: true, created: false });
+    expect(a.calls.map((x) => new URL(x.url).pathname)).toEqual(['/api/guest/session']);
+
+    const storage2 = memoryStorage({ [CLOUD_DEVICE_KEY]: SECRET });
+    const b = fakeFetch({ 'POST /api/guest/session': { status: 401, body: { error: 'bad_device' } }, 'POST /api/guest': guestOk });
+    expect(await createCloudSave(cfg, storage2, b.fn, bytes).ensureGuest()).toEqual({ ok: true, created: true });
+    expect(b.calls.map((x) => new URL(x.url).pathname)).toEqual(['/api/guest/session', '/api/guest']);
+    expect(JSON.parse(b.calls[1]!.body!).device).toBe(SECRET);
+  });
+
+  it('failures are plain results and leave the device as it was (the caller stays quiet)', async () => {
+    const storage = memoryStorage({ [CLOUD_DEVICE_KEY]: SECRET });
+    const c = createCloudSave(cfg, storage, fakeFetch({}).fn, bytes);
+    expect(await c.ensureGuest()).toEqual({ ok: false, error: 'network' });
+    const limited = createCloudSave(cfg, memoryStorage(), fakeFetch({ 'POST /api/guest': { status: 429, body: { error: 'rate_limited' } } }).fn, bytes);
+    expect(await limited.ensureGuest()).toEqual({ ok: false, error: 'rate_limited' });
+    expect(limited.signedIn()).toBe(false);
+    expect(storage.get(CLOUD_DEVICE_KEY)).toBe(SECRET);
+    // Storage that cannot keep the secret: no guest at all (it could never be opened again).
+    const blocked = { get: () => null, set: () => false, remove: () => {} };
+    const f = fakeFetch({ 'POST /api/guest': guestOk });
+    expect(await createCloudSave(cfg, blocked, f.fn, bytes).ensureGuest()).toEqual({ ok: false, error: 'no_storage' });
+    expect(f.calls).toHaveLength(0);
+  });
+
+  it('switched off on this device = no guest', async () => {
+    const storage = memoryStorage();
+    const f = fakeFetch({ 'POST /api/guest': guestOk });
+    const c = createCloudSave(cfg, storage, f.fn, bytes);
+    c.setGuestOff(true);
+    expect(c.guestOff()).toBe(true);
+    expect(await c.ensureGuest()).toEqual({ ok: false, error: 'guest_off' });
+    expect(f.calls).toHaveLength(0);
+    c.setGuestOff(false);
+    expect((await c.ensureGuest()).ok).toBe(true);
+  });
+
+  it('a guest uploads and syncs like an account', async () => {
+    const storage = memoryStorage();
+    const { fn, calls } = fakeFetch({ 'POST /api/guest': guestOk, 'GET /api/save/meta': { status: 404, body: { error: 'no_save' } }, 'PUT /api/save': { status: 200, body: { revision: 1, version: 32, savedAt: 50 } } });
+    const c = createCloudSave(cfg, storage, fn, bytes);
+    await c.ensureGuest();
+    expect(await c.pushIfAhead(local(50))).toEqual({ ok: true, action: 'uploaded' });
+    expect(calls.at(-1)!.auth).toBe('Bearer G1');
+    expect(c.lastSyncedAt()).toBe(50);
+  });
+
+  it('upgrade: same session, the name appears, the secret is dropped, the sync time carries over; the code comes back once', async () => {
+    const storage = memoryStorage();
+    const { fn, calls } = fakeFetch({
+      'POST /api/guest': guestOk,
+      'GET /api/save/meta': { status: 404 },
+      'PUT /api/save': { status: 200 },
+      'POST /api/guest/upgrade': { status: 200, body: { username: 'Mira', recoveryCode: 'ABCDEFGHJKMNPQRSTUVW' } },
+    });
+    const c = createCloudSave(cfg, storage, fn, bytes);
+    await c.ensureGuest();
+    await c.pushIfAhead(local(50));
+    expect(await c.upgrade('Mira', 'correct horse', true)).toEqual({ ok: true, recoveryCode: 'ABCDEFGHJKMNPQRSTUVW' });
+    expect(calls.at(-1)).toMatchObject({ auth: 'Bearer G1', body: JSON.stringify({ username: 'Mira', password: 'correct horse', age13: true }) });
+    expect([c.username(), c.isGuest(), c.signedIn()]).toEqual(['Mira', false, true]);
+    expect(JSON.parse(storage.get(CLOUD_SESSION_KEY)!)).toEqual({ token: 'G1', username: 'Mira' });
+    expect(storage.get(CLOUD_DEVICE_KEY)).toBeNull();
+    expect(storage.get(CLOUD_LASTSYNC_USER_KEY)).toBe('mira');
+    expect(c.lastSyncedAt()).toBe(50);
+    expect(JSON.stringify([...storage.data])).not.toContain('ABCDEFGHJKMNPQRSTUVW'); // the code is never stored on the device
+    expect(await c.upgrade('Again', 'correct horse', true)).toEqual({ ok: false, error: 'not_guest' });
+  });
+
+  it('a refused upgrade changes nothing', async () => {
+    const storage = memoryStorage();
+    const { fn } = fakeFetch({ 'POST /api/guest': guestOk, 'POST /api/guest/upgrade': { status: 409, body: { error: 'username_taken' } } });
+    const c = createCloudSave(cfg, storage, fn, bytes);
+    await c.ensureGuest();
+    expect(await c.upgrade('Mira', 'correct horse', true)).toEqual({ ok: false, error: 'username_taken' });
+    expect(c.isGuest()).toBe(true);
+    expect(storage.get(CLOUD_DEVICE_KEY)).toBe(SECRET);
+  });
+
+  it('a guest who types a wrong password at Log in stays a guest', async () => {
+    const storage = memoryStorage();
+    const { fn } = fakeFetch({ 'POST /api/guest': guestOk, 'POST /api/login': { status: 401, body: { error: 'bad_login' } } });
+    const c = createCloudSave(cfg, storage, fn, bytes);
+    await c.ensureGuest();
+    expect(await c.login('Mira', 'wrong horse')).toEqual({ ok: false, error: 'bad_login' });
+    expect(c.isGuest()).toBe(true);
+  });
+
+  it('logging in to an account removes the unused guest from the server and makes no guest here again', async () => {
+    const storage = memoryStorage();
+    const { fn, calls } = fakeFetch({ 'POST /api/guest': guestOk, 'POST /api/login': { status: 200, body: { token: 'T9', username: 'Mira' } }, 'POST /api/account/delete': { status: 200, body: { ok: true } } });
+    const c = createCloudSave(cfg, storage, fn, bytes);
+    await c.ensureGuest();
+    expect(await c.login('Mira', 'correct horse')).toEqual({ ok: true });
+    const del = calls.find((x) => x.url.endsWith('/api/account/delete'))!;
+    expect(del).toMatchObject({ auth: 'Bearer G1', body: JSON.stringify({ device: SECRET }) });
+    expect([c.username(), c.isGuest(), c.guestOff()]).toEqual(['Mira', false, true]);
+    expect(storage.get(CLOUD_DEVICE_KEY)).toBeNull();
+    expect(c.lastSyncedAt()).toBeNull(); // the first sync as Mira asks instead of overwriting
+  });
+
+  it('delete as a guest sends the device secret, forgets it and switches guests off; a refusal keeps everything', async () => {
+    const storage = memoryStorage();
+    const a = fakeFetch({ 'POST /api/guest': guestOk, 'POST /api/account/delete': { status: 403, body: { error: 'bad_device' } } });
+    const c = createCloudSave(cfg, storage, a.fn, bytes);
+    await c.ensureGuest();
+    expect(await c.deleteAccount('(guest)')).toEqual({ ok: false, error: 'bad_device' });
+    expect(c.isGuest()).toBe(true);
+    const b = fakeFetch({ 'POST /api/account/delete': { status: 200, body: { ok: true } } });
+    const c2 = createCloudSave(cfg, storage, b.fn, bytes);
+    expect(await c2.deleteAccount('(guest)')).toEqual({ ok: true });
+    expect(JSON.parse(b.calls[0]!.body!)).toEqual({ device: SECRET });
+    expect([c2.signedIn(), c2.guestOff(), storage.get(CLOUD_DEVICE_KEY)]).toEqual([false, true, null]);
+    expect((await c2.ensureGuest()).ok).toBe(false);
+  });
+
+  it('log out of a named account does not turn the device into a guest', async () => {
+    const storage = memoryStorage();
+    const { fn } = fakeFetch({ 'POST /api/login': { status: 200, body: { token: 'T', username: 'Mira' } }, 'POST /api/logout': { status: 200 }, 'POST /api/guest': guestOk });
+    const c = createCloudSave(cfg, storage, fn, bytes);
+    await c.login('Mira', 'correct horse');
+    await c.logout();
+    expect(await c.ensureGuest()).toEqual({ ok: false, error: 'guest_off' });
+  });
+
+  it('recover signs in under the name and hands the NEW code on', async () => {
+    const storage = memoryStorage();
+    const { fn, calls } = fakeFetch({ 'POST /api/recover': { status: 200, body: { token: 'R1', username: 'Mira', recoveryCode: 'WVUTSRQPNMKJHGFEDCBA' } } });
+    const c = createCloudSave(cfg, storage, fn, bytes);
+    expect(await c.recover('mira', 'ABCDEFGHJKMNPQRSTUVW', 'new horse pw')).toEqual({ ok: true, recoveryCode: 'WVUTSRQPNMKJHGFEDCBA' });
+    expect(JSON.parse(calls[0]!.body!)).toEqual({ username: 'mira', code: 'ABCDEFGHJKMNPQRSTUVW', password: 'new horse pw' });
+    expect(c.username()).toBe('Mira');
+    const bad = createCloudSave(cfg, memoryStorage(), fakeFetch({ 'POST /api/recover': { status: 401, body: { error: 'bad_recovery' } } }).fn, bytes);
+    expect(await bad.recover('mira', 'x', 'new horse pw')).toEqual({ ok: false, error: 'bad_recovery' });
   });
 });

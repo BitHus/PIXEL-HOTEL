@@ -2,7 +2,7 @@
 // Behind a build flag that defaults to OFF: VITE_CLOUD_SAVE=1 plus VITE_SERVER_URL (the live game does not change without them).
 // The local save stays the offline copy; the newest savedAt wins (the server decides on upload, decideSync decides here).
 
-import { API_PATHS, planSync, restampSave } from '@pixel-hotel/shared';
+import { API_PATHS, DEVICE_SECRET_BYTES, GUEST_PATHS, deviceSecretFromBytes, isDeviceSecret, planSync, restampSave } from '@pixel-hotel/shared';
 import type { SaveStorage } from './saveStorage.ts';
 
 export const CLOUD_SESSION_KEY = 'pixel-hotel-cloud-session';
@@ -10,6 +10,15 @@ export const CLOUD_SESSION_KEY = 'pixel-hotel-cloud-session';
 export const CLOUD_LASTSYNC_KEY = 'pixel-hotel-cloud-lastsync';
 /** The account (lower case) that CLOUD_LASTSYNC_KEY belongs to: a login as another account forgets the sync time, so A's game is never pushed into B's cloud save silently. */
 export const CLOUD_LASTSYNC_USER_KEY = 'pixel-hotel-cloud-lastsync-user';
+
+/** L8 GUEST (docs/PLAN-GUEST-ACCOUNTS.md): this device's random secret, the key to its guest save on the server. Never shown, never in the game save. */
+export const CLOUD_DEVICE_KEY = 'pixel-hotel-cloud-device';
+/** '1' = this device makes no guest by itself (after 'Stop saving online', a log out, or 'Not now'); Menu > Account turns it back on. */
+export const CLOUD_GUEST_OFF_KEY = 'pixel-hotel-cloud-guest-off';
+/** '1' = the 13+ box was ticked on this device (sent when the guest is made). */
+export const CLOUD_AGE_OK_KEY = 'pixel-hotel-cloud-age13';
+/** The last-sync owner mark of a guest (a real name can never contain brackets). */
+const GUEST_SYNC_USER = '(guest)';
 
 export interface CloudConfig {
   baseUrl: string;
@@ -46,14 +55,34 @@ export type SyncResult = CloudResult<
 >;
 
 export interface CloudSave {
-  /** The signed-in name, or null. */
+  /** The signed-in name, or null (a GUEST has no name: null). */
   username(): string | null;
+  /** True with any session: a named account or a guest. */
+  signedIn(): boolean;
+  /** True while this device plays as a guest (a session without a name). */
+  isGuest(): boolean;
+  /** True when this device must not make a guest by itself (CLOUD_GUEST_OFF_KEY). */
+  guestOff(): boolean;
+  setGuestOff(off: boolean): void;
+  /** The 13+ tick of this device (kept so the one line is asked once). */
+  ageOk(): boolean;
+  setAgeOk(): void;
+  /**
+   * L8: makes sure this device has a session. With one already: nothing. Else signs in to this device's guest, or makes it (a new
+   * device secret when there is none). 'guest_off' = switched off on this device. Quiet by design: the caller shows no error.
+   */
+  ensureGuest(): Promise<CloudResult<{ created: boolean }>>;
+  /** L8: the guest becomes a named account (same save, same session). Answers the recovery code, shown ONCE. */
+  upgrade(username: string, password: string, age13: boolean): Promise<CloudResult<{ recoveryCode: string }>>;
+  /** L8: the recovery code + a new password signs this device in; answers the NEW recovery code. */
+  recover(username: string, code: string, password: string): Promise<CloudResult<{ recoveryCode: string }>>;
   register(username: string, password: string, age13: boolean): Promise<CloudResult>;
   login(username: string, password: string): Promise<CloudResult>;
   logout(): Promise<void>;
   /**
    * Deletes the signed-in account on the server for good (cloud save, backups, shared rooms, public name); the password is asked again.
    * On success this device is signed out; the save on this device is NOT touched. 'bad_password' = nothing was deleted, still signed in.
+   * A GUEST is deleted with the device secret (the password is ignored); the device then makes no new guest by itself.
    */
   deleteAccount(password: string): Promise<CloudResult>;
   /** Compares this device's save with the cloud one and uploads or fetches the newer. `localText` is the stored save file text (or null). */
@@ -70,15 +99,20 @@ export interface CloudSave {
 
 interface Session {
   token: string;
+  /** '' for a guest. */
   username: string;
+  guest?: true;
 }
 
-export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn: typeof fetch = (...a) => fetch(...a)): CloudSave {
+const cryptoBytes = (n: number): Uint8Array => globalThis.crypto.getRandomValues(new Uint8Array(n));
+
+export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn: typeof fetch = (...a) => fetch(...a), randomBytes: (n: number) => ArrayLike<number> = cryptoBytes): CloudSave {
   const readSession = (): Session | null => {
     try {
       const raw = storage.get(CLOUD_SESSION_KEY);
       const o = raw === null ? null : (JSON.parse(raw) as Partial<Session>);
-      return o && typeof o.token === 'string' && typeof o.username === 'string' ? { token: o.token, username: o.username } : null;
+      if (!o || typeof o.token !== 'string' || typeof o.username !== 'string') return null;
+      return o.guest === true ? { token: o.token, username: '', guest: true } : { token: o.token, username: o.username };
     } catch {
       return null;
     }
@@ -109,9 +143,10 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     }
   }
 
-  const errorOf = (r: { status: number; body: Record<string, unknown> } | null): CloudError => {
+  /** `sessionCall` false = a call without the session (login, register, recover): its 401 is a wrong password, not an ended session (a guest typing a wrong password stays a guest). */
+  const errorOf = (r: { status: number; body: Record<string, unknown> } | null, sessionCall = true): CloudError => {
     if (!r) return 'network';
-    if (r.status === 401 && readSession()) writeSession(null); // the session ended: sign in again
+    if (sessionCall && r.status === 401 && readSession()) writeSession(null); // the session ended: sign in again
     return typeof r.body.error === 'string' ? r.body.error : `http_${r.status}`;
   };
 
@@ -122,8 +157,9 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
   };
   const writeLast = (at: number): void => {
     storage.set(CLOUD_LASTSYNC_KEY, String(at));
-    const user = readSession()?.username;
-    if (user) storage.set(CLOUD_LASTSYNC_USER_KEY, user.toLowerCase());
+    const s = readSession();
+    if (s?.guest) storage.set(CLOUD_LASTSYNC_USER_KEY, GUEST_SYNC_USER);
+    else if (s?.username) storage.set(CLOUD_LASTSYNC_USER_KEY, s.username.toLowerCase());
   };
   const savedAtOf = (text: string | null): number | null => {
     if (text === null) return null;
@@ -142,33 +178,111 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
     return { ok: true, text: JSON.stringify(got.body.save), savedAt: at };
   }
 
-  async function enter(path: string, username: string, body: object, okStatus: number): Promise<CloudResult> {
+  const json = (body: object): RequestInit => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const readDevice = (): string | null => {
+    const d = storage.get(CLOUD_DEVICE_KEY);
+    return isDeviceSecret(d) ? d : null;
+  };
+  /** A named account takes over this device: its unused guest is removed from the server (best effort) and no guest is made here again by itself. */
+  async function dropGuest(): Promise<void> {
+    const s = readSession();
+    const device = readDevice();
+    if (s?.guest && device) await call(API_PATHS.accountDelete, { ...json({ device }), auth: true });
+    storage.remove(CLOUD_DEVICE_KEY);
+    storage.set(CLOUD_GUEST_OFF_KEY, '1');
+  }
+
+  async function enter(path: string, username: string, body: object, okStatus: number): Promise<CloudResult<{ body: Record<string, unknown> }>> {
     const r = await call(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-    if (!r || r.status !== okStatus || typeof r.body.token !== 'string') return { ok: false, error: errorOf(r) };
+    if (!r || r.status !== okStatus || typeof r.body.token !== 'string') return { ok: false, error: errorOf(r, false) };
     const name = typeof r.body.username === 'string' ? r.body.username : username;
+    await dropGuest();
     // Another (or an unknown) account than the last sync on this device: forget that sync time, so the first sync asks instead of overwriting.
     if (storage.get(CLOUD_LASTSYNC_USER_KEY) !== name.toLowerCase()) {
       storage.remove(CLOUD_LASTSYNC_KEY);
       storage.remove(CLOUD_LASTSYNC_USER_KEY);
     }
     writeSession({ token: r.body.token, username: name });
-    return { ok: true };
+    return { ok: true, body: r.body };
+  }
+  const plain = (r: CloudResult<{ body: Record<string, unknown> }>): CloudResult => (r.ok ? { ok: true } : r);
+
+  async function guestEnter(path: string, body: object): Promise<{ ok: true; status: number } | { ok: false; error: CloudError }> {
+    const r = await call(path, json(body));
+    if (!r || (r.status !== 200 && r.status !== 201) || typeof r.body.token !== 'string' || r.body.guest !== true) return { ok: false, error: errorOf(r, false) };
+    // The sync time of another owner (a named account that was here before) is not this guest's.
+    if (storage.get(CLOUD_LASTSYNC_USER_KEY) !== GUEST_SYNC_USER) {
+      storage.remove(CLOUD_LASTSYNC_KEY);
+      storage.remove(CLOUD_LASTSYNC_USER_KEY);
+    }
+    writeSession({ token: r.body.token, username: '', guest: true });
+    return { ok: true, status: r.status };
   }
 
   return {
-    username: () => readSession()?.username ?? null,
-    register: (username, password, age13) => enter('/api/register', username, { username, password, age13 }, 201),
-    login: (username, password) => enter('/api/login', username, { username, password }, 200),
+    username: () => {
+      const s = readSession();
+      return s && !s.guest ? s.username : null;
+    },
+    signedIn: () => readSession() !== null,
+    isGuest: () => readSession()?.guest === true,
+    guestOff: () => storage.get(CLOUD_GUEST_OFF_KEY) === '1',
+    setGuestOff: (off) => (off ? void storage.set(CLOUD_GUEST_OFF_KEY, '1') : storage.remove(CLOUD_GUEST_OFF_KEY)),
+    ageOk: () => storage.get(CLOUD_AGE_OK_KEY) === '1',
+    setAgeOk: () => void storage.set(CLOUD_AGE_OK_KEY, '1'),
+    async ensureGuest() {
+      if (readSession()) return { ok: true, created: false };
+      if (storage.get(CLOUD_GUEST_OFF_KEY) === '1') return { ok: false, error: 'guest_off' };
+      const age13 = storage.get(CLOUD_AGE_OK_KEY) === '1' ? { age13: true } : {};
+      let device = readDevice();
+      if (device) {
+        const again = await guestEnter(GUEST_PATHS.guestSession, { device });
+        if (again.ok) return { ok: true, created: false };
+        // bad_device = the server no longer knows this guest (cleaned up after long inactivity): start a fresh one below. Anything else: try later.
+        if (again.error !== 'bad_device') return again;
+      } else {
+        device = deviceSecretFromBytes(randomBytes(DEVICE_SECRET_BYTES));
+        // Without a stored secret a guest could never be opened again: no storage = no guest.
+        if (!device || !storage.set(CLOUD_DEVICE_KEY, device)) return { ok: false, error: 'no_storage' };
+      }
+      const made = await guestEnter(GUEST_PATHS.guest, { device, ...age13 });
+      return made.ok ? { ok: true, created: made.status === 201 } : made;
+    },
+    async upgrade(username, password, age13) {
+      const s = readSession();
+      if (!s?.guest) return { ok: false, error: 'not_guest' };
+      const r = await call(GUEST_PATHS.guestUpgrade, { ...json({ username, password, age13 }), auth: true });
+      if (!r || r.status !== 200 || typeof r.body.recoveryCode !== 'string') return { ok: false, error: errorOf(r) };
+      const name = typeof r.body.username === 'string' ? r.body.username : username;
+      // The same account and the same save: the session and the sync time carry over under the new name; the device secret is dead.
+      writeSession({ token: s.token, username: name });
+      if (storage.get(CLOUD_LASTSYNC_USER_KEY) === GUEST_SYNC_USER) storage.set(CLOUD_LASTSYNC_USER_KEY, name.toLowerCase());
+      storage.remove(CLOUD_DEVICE_KEY);
+      if (age13) storage.set(CLOUD_AGE_OK_KEY, '1');
+      return { ok: true, recoveryCode: r.body.recoveryCode };
+    },
+    async recover(username, code, password) {
+      const r = await enter(GUEST_PATHS.recover, username, { username, code, password }, 200);
+      if (!r.ok) return r;
+      return typeof r.body.recoveryCode === 'string' ? { ok: true, recoveryCode: r.body.recoveryCode } : { ok: false, error: 'bad_answer' };
+    },
+    register: async (username, password, age13) => plain(await enter('/api/register', username, { username, password, age13 }, 201)),
+    login: async (username, password) => plain(await enter('/api/login', username, { username, password }, 200)),
     lastSyncedAt: readLast,
     async logout() {
       await call('/api/logout', { method: 'POST', auth: true });
       writeSession(null);
+      // Logged out means out: this device does not quietly become a guest (and upload the game again) afterwards.
+      storage.set(CLOUD_GUEST_OFF_KEY, '1');
       storage.remove(CLOUD_LASTSYNC_KEY);
       storage.remove(CLOUD_LASTSYNC_USER_KEY);
     },
     async deleteAccount(password) {
-      const r = await call(API_PATHS.accountDelete, { method: 'POST', auth: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password }) });
+      const guest = readSession()?.guest === true;
+      const r = await call(API_PATHS.accountDelete, { ...json(guest ? { device: readDevice() ?? '' } : { password }), auth: true });
       if (!r || r.status !== 200) return { ok: false, error: errorOf(r) };
+      if (guest) storage.remove(CLOUD_DEVICE_KEY);
+      storage.set(CLOUD_GUEST_OFF_KEY, '1');
       writeSession(null);
       storage.remove(CLOUD_LASTSYNC_KEY);
       storage.remove(CLOUD_LASTSYNC_USER_KEY);
