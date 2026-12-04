@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { CASTLE_SQUARE_ENABLED } from './config.ts';
 import { currentStep as guideV2Current, GUIDE_V2_NEW, GUIDE_V2_STEPS, guideV2Step, tickGuideV2 } from './guideV2.ts';
 import { isShown } from './guideV2.ts';
-import { isLandStep, LAND_DOOR_LINE, SQUARE_TRAVEL, squareGuide, squareGuideTarget, squarePointerAt, startsOnSquare, travelGuide, validateSquareTravel, WORLDS_TARGET } from './squareStart.ts';
+import { BUILD_CELL } from './config.ts';
+import { onSquareTavernDoor } from './square.ts';
+import {
+  isLandStep, LAND_DOOR_LINE, SQUARE_TAVERN_DOOR_TARGET, SQUARE_TRAVEL, squareGuide, squareGuideTarget, squarePointerAt, squareTavernDoorSpot, startsOnSquare, travelGuide, validateSquareTravel, WORLDS_TARGET,
+} from './squareStart.ts';
 
 describe('START IN THE TOWN (square start)', () => {
   it('every game except the bar trial starts on the square, and only while the square is on', () => {
@@ -17,19 +21,20 @@ describe('START IN THE TOWN (square start)', () => {
     expect(squareGuideTarget({ kind: 'hudButton', button: 'menu' }, false).target).toEqual({ kind: 'hudButton', button: 'menu' });
   });
 
-  it('tavern steps point at Worlds and the tavern pin; land steps at the land pin; the water at the lake', () => {
-    expect(squareGuideTarget({ kind: 'building', building: 'tavern', object: 'tap_stand' }, false)).toEqual({ target: WORLDS_TARGET, pin: 'tavern' });
+  it('F7: tavern steps point at the tavern DOOR in the town (and its pin); land steps at Worlds + the land pin; the water at the lake', () => {
+    expect(squareGuideTarget({ kind: 'building', building: 'tavern', object: 'tap_stand' }, false)).toEqual({ target: SQUARE_TAVERN_DOOR_TARGET, pin: 'tavern' });
     expect(squareGuideTarget({ kind: 'block', block: 'dirt' }, false)).toEqual({ target: WORLDS_TARGET, pin: 'realm' });
-    expect(squareGuideTarget({ kind: 'block', block: 'dirt' }, true)).toEqual({ target: WORLDS_TARGET, pin: 'tavern' });
+    expect(squareGuideTarget({ kind: 'block', block: 'dirt' }, true)).toEqual({ target: SQUARE_TAVERN_DOOR_TARGET, pin: 'tavern' }); // one world: the land is behind the tavern
     expect(squareGuideTarget({ kind: 'cell', where: 'water_edge' }, false).pin).toBe('lakeside');
     expect(squareGuideTarget({ kind: 'plot', plot: 'tavern_front' }, false).pin).toBe('realm');
   });
 
-  it('every guide step has a target the square can show (a HUD button or the walk cell): no dead end, also in one-world mode', () => {
+  it('every guide step has a target the square can show (a HUD button, the walk cell or the tavern door): no dead end, also in one-world mode', () => {
     for (const oneWorld of [false, true]) {
       for (const st of GUIDE_V2_STEPS) {
         const { target: t, pin } = squareGuideTarget(st.target, oneWorld);
-        const ok = t.kind === 'hudButton' || (t.kind === 'cell' && t.where === 'near_avatar');
+        const ok = t.kind === 'hudButton' || (t.kind === 'cell' && (t.where === 'near_avatar' || t === SQUARE_TAVERN_DOOR_TARGET));
+        if (t === SQUARE_TAVERN_DOOR_TARGET) expect(pin, st.id).toBe('tavern');
         expect(ok, st.id).toBe(true);
         // a step sent to the Worlds button always names the pin to tap there; one-world mode never needs the realm pin
         if (t === WORLDS_TARGET) expect(pin, st.id).not.toBeNull();
@@ -44,16 +49,17 @@ describe('START IN THE TOWN (square start)', () => {
     expect(validateSquareTravel({ tavern: { text: 'one two three four five six seven eight nine', hint: 'x' } }).length).toBeGreaterThan(0);
   });
 
-  it('F7a: a fresh save after the first walk, standing on the square, is led to Worlds and the tavern pin (no "Hold to pour")', () => {
+  it('F7: a fresh save after the first walk, standing on the square, is led to the tavern door (no "Hold to pour")', () => {
     const afterWalk = tickGuideV2(GUIDE_V2_NEW, 'walk').state;
     const step = guideV2Current(afterWalk);
     expect(step?.id).toBe('pour'); // the thirsty traveller step: its own line says "Hold to pour", useless on the square
     const g = squareGuide(step, true, false);
-    expect(g).toEqual({ target: WORLDS_TARGET, pin: 'tavern', line: SQUARE_TRAVEL.tavern });
-    expect(g?.line?.text).toMatch(/Worlds/);
-    expect(g?.line?.hint).toMatch(/Your tavern/);
-    // the pointer: the Worlds button first, the pin once the Travel map is open, nothing over another panel
-    expect(squarePointerAt(g, null)).toBe('worlds');
+    expect(g).toEqual({ target: SQUARE_TAVERN_DOOR_TARGET, pin: 'tavern', line: SQUARE_TRAVEL.tavern });
+    expect(g?.line?.text).toMatch(/door/);
+    expect(g?.line?.text).not.toMatch(/pour/i);
+    expect(g?.line?.hint).toMatch(/Your tavern/); // the town map's way there is named too
+    // the pointer: the door's own world mark (no HUD glow), the pin once the town map or Travel map is open, nothing over another panel
+    expect(squarePointerAt(g, null)).toBe('door');
     expect(squarePointerAt(g, 'travel')).toBe('pin');
     expect(squarePointerAt(g, 'townMap')).toBe('leave');
     expect(squarePointerAt(g, 'bag')).toBeNull();
@@ -79,9 +85,18 @@ describe('START IN THE TOWN (square start)', () => {
       if (g.pin === null) expect(g.line, st.id).toBeNull();
       else {
         expect(g.line, st.id).not.toBeNull();
-        expect(squarePointerAt(g, null), st.id).toBe('worlds');
+        expect(squarePointerAt(g, null), st.id).toBe(g.pin === 'tavern' ? 'door' : 'worlds');
       }
     }
+  });
+
+  it('F7: the door mark stands ON the tavern door: walking where it points opens the tavern, and inside the step is its own again', () => {
+    const spot = squareTavernDoorSpot();
+    expect(onSquareTavernDoor({ x: spot.x * BUILD_CELL, y: spot.z * BUILD_CELL })).toBe(true);
+    // entering = no longer on the square: the travel line and the door mark are gone, the pour step shows its own line and target
+    const pour = guideV2Step('pour')!;
+    expect(travelGuide(pour, { onSquare: true, inRealm: false }, false)?.target).toBe(SQUARE_TAVERN_DOOR_TARGET);
+    expect(travelGuide(pour, { onSquare: false, inRealm: false }, false)).toBeNull();
   });
 
   it('W8: the land chapter steps are land steps; on the square each names the land pin (one world: the tavern pin)', () => {
@@ -90,7 +105,7 @@ describe('START IN THE TOWN (square start)', () => {
       const st = guideV2Step(id)!;
       expect(isLandStep(st), id).toBe(true);
       expect(squareGuide(st, true, false), id).toEqual({ target: WORLDS_TARGET, pin: 'realm', line: SQUARE_TRAVEL.realm });
-      expect(squareGuide(st, true, true)?.pin, id).toBe('tavern');
+      expect(squareGuide(st, true, true), id).toEqual({ target: SQUARE_TAVERN_DOOR_TARGET, pin: 'tavern', line: SQUARE_TRAVEL.tavern });
     }
     expect(GUIDE_V2_STEPS.filter((s) => isShown(s) && isLandStep(s)).map((s) => s.id)).toEqual([...chapter, 'stone_seed', 'splice_first']);
     for (const id of ['walk', 'pour', 'brew', 'cook', 'prices', 'fishing', 'crypt', 'quests']) expect(isLandStep(guideV2Step(id)!), id).toBe(false);

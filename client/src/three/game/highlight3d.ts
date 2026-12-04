@@ -3,7 +3,9 @@
 // .g2-hl instead (a pulsing outline). WORLD MARKS (owner 4 Dec): a STATION target (a placed piece) is not drawn here while a mark layer has
 // claimed it: the family's small pointer replaces the station's own mark (core/worldMarkStore.ts); the cell / block mark here is 60% of the old size. No rules: shared/src/guideV2.ts says WHICH step; this file only finds it on screen and draws it.
 import * as THREE from 'three';
-import { BUILD_CELL, blockList, blockStack, buildNavGrid, doorZoneRect, getFurnitureType, isCellFree, rectsOverlap, roomBlockers, type FurnitureItem, type GuideV2Target, type Room } from '@pixel-hotel/shared';
+import {
+  BUILD_CELL, blockList, blockStack, buildNavGrid, doorZoneRect, getFurnitureType, isCellFree, rectsOverlap, roomBlockers, SQUARE_TAVERN_DOOR_TARGET, squareTavernDoorSpot, type FurnitureItem, type GuideV2Target, type Room,
+} from '@pixel-hotel/shared';
 import { disposeOwn } from '../core/disposeTree.ts';
 import { BLOCK_H, cellTop } from '../blocks/blockLayout.ts';
 
@@ -33,6 +35,8 @@ export function hudButtonEl(button: string): HTMLElement | null {
   const el = sel ? document.querySelector<HTMLElement>(sel) : null;
   return el && el.offsetParent !== null ? el : null;
 }
+
+const SQUARE_TAVERN_DOOR_WHERE = SQUARE_TAVERN_DOOR_TARGET.kind === 'cell' ? SQUARE_TAVERN_DOOR_TARGET.where : '';
 
 const dist2 =(c: number, r: number, a: { x: number; z: number }): number => (c + 0.5 - a.x) ** 2 + (r + 0.5 - a.z) ** 2;
 
@@ -99,6 +103,11 @@ export function findTarget(t: GuideV2Target, ctx: HighlightCtx): HighlightSpot |
       if (t.where === 'near_avatar') {
         const at = cellNearAvatar(ctx);
         return at ? { kind: 'world', x: at.c + 0.5, y: cellTop(ctx.room, at.c, at.r), z: at.r + 0.5, box: false } : null;
+      }
+      if (t.where === SQUARE_TAVERN_DOOR_WHERE) {
+        // F7: on the castle square, your tavern's door (shared squareStart.ts): a ring + arrow on the doorstep; stepping on it enters.
+        const d = squareTavernDoorSpot();
+        return { kind: 'world', x: d.x, y: cellTop(ctx.room, Math.floor(d.x), Math.floor(d.z)), z: d.z, box: false };
       }
       return null;
     }

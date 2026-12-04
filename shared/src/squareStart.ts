@@ -2,10 +2,12 @@
 // game opens on the square (arrival at the south arch), not in the tavern. Nothing about it is stored (no SAVE bump): the start place follows
 // from "this game was just made" + the flag. The first-steps guide (guideV2.json) stays the same list; while the player stands on the square a
 // step whose target lives elsewhere (the tavern's taps, the land's dirt, the lake's water) points at the Worlds (Travel) button, and the
-// Travel map pulses the pin of the place that step needs. Pure: the client passes the flag and the step.
+// Travel map pulses the pin of the place that step needs. F7 (4 Dec): the tavern is no trip, its door stands in the town, so a tavern step
+// marks that door (SQUARE_TAVERN_DOOR_TARGET). Pure: the client passes the flag and the step.
 import guideV2Data from '../data/guideV2.json';
-import { GUIDE_V2_TEXT_MAX_WORDS } from './config.ts';
+import { BUILD_CELL, GUIDE_V2_TEXT_MAX_WORDS } from './config.ts';
 import type { GuideV2Step, GuideV2Target } from './guideV2.ts';
+import { squareTavernDoorRect } from './square.ts';
 import type { StartVariant } from './startBar.ts';
 
 /** A Travel map pin a guide step needs (client three/game/travelMap3d.ts PinId names). */
@@ -13,6 +15,18 @@ export type GuideTravelPin = 'tavern' | 'realm' | 'lakeside';
 
 /** The Worlds (Travel) button target: the travel pin is the way there. */
 export const WORLDS_TARGET: GuideV2Target = { kind: 'hudButton', button: 'worlds' };
+
+/**
+ * F7 (tester 4 Dec night #1): YOUR TAVERN'S DOOR in the town (stalls.json town.tavernDoor). On the square every step that needs the tavern
+ * points HERE (a world mark on the door, client three/game/highlight3d.ts): stepping onto it opens the tavern, and inside the step is its own again.
+ */
+export const SQUARE_TAVERN_DOOR_TARGET: GuideV2Target = { kind: 'cell', where: 'square_tavern_door' };
+
+/** Where the door mark stands, in cells (world units): the middle of the tavern door strip (squareTavernDoorRect). */
+export function squareTavernDoorSpot(): { x: number; z: number } {
+  const r = squareTavernDoorRect();
+  return { x: (r.x + r.w / 2) / BUILD_CELL, z: (r.y + r.h / 2) / BUILD_CELL };
+}
 
 /**
  * Does a game that was just opened start on the square? Only a NEW game (fresh = its start variant) with the square on. The 'bar' trial
@@ -29,17 +43,19 @@ export function startsOnSquare(fresh: StartVariant | null, squareOn: boolean): b
  */
 export function squareGuideTarget(t: GuideV2Target, oneWorld: boolean): { target: GuideV2Target; pin: GuideTravelPin | null } {
   const land: GuideTravelPin = oneWorld ? 'tavern' : 'realm';
+  // F7: the tavern is not a trip from the town: its door stands in the town, so the mark goes on that door (the pin stays for the town map).
+  const via = (pin: GuideTravelPin): { target: GuideV2Target; pin: GuideTravelPin } => ({ target: pin === 'tavern' ? SQUARE_TAVERN_DOOR_TARGET : WORLDS_TARGET, pin });
   switch (t.kind) {
     case 'hudButton':
       return { target: t, pin: null };
     case 'cell':
       if (t.where === 'near_avatar') return { target: t, pin: null };
-      return { target: WORLDS_TARGET, pin: t.where === 'water_edge' ? 'lakeside' : land };
+      return via(t.where === 'water_edge' ? 'lakeside' : land);
     case 'building':
-      return { target: WORLDS_TARGET, pin: t.building === 'tavern' ? 'tavern' : land };
+      return via(t.building === 'tavern' ? 'tavern' : land);
     case 'block':
     case 'plot':
-      return { target: WORLDS_TARGET, pin: land }; // plots (the tavern front, a home, the land edge) are on the land
+      return via(land); // plots (the tavern front, a home, the land edge) are on the land
   }
 }
 
@@ -94,14 +110,16 @@ export function squareGuide(step: Pick<GuideV2Step, 'target'> | null, onSquare: 
 
 /**
  * Where the guide POINTER goes on the square: the Worlds button until the Travel map is open, then the pin the step needs on it.
+ * F7: a tavern step needs no trip: with nothing open it is 'door' (the world mark on the tavern door shows the way; no HUD button glows).
  * null = no trip needed (the step's own mark shows) or another panel is open.
  */
-export function squarePointerAt(g: SquareGuide | null, openPanel: string | null): 'worlds' | 'pin' | 'leave' | null {
+export function squarePointerAt(g: SquareGuide | null, openPanel: string | null): 'worlds' | 'pin' | 'leave' | 'door' | null {
   if (!g || g.pin === null) return null;
   if (openPanel === 'travel') return 'pin';
   // TOWN MAP slice 1: on the square Worlds opens the TOWN MAP; the pointer goes to its way out (the tavern door pin or the Travel map button).
   if (openPanel === 'townMap') return 'leave';
-  return openPanel === null ? 'worlds' : null;
+  if (openPanel !== null) return null;
+  return g.target === SQUARE_TAVERN_DOOR_TARGET ? 'door' : 'worlds';
 }
 
 // ---------- W8 "YOUR LAND": the same travel hint anywhere off the land ----------

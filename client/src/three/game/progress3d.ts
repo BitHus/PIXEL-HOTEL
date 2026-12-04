@@ -623,6 +623,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     const step = v2On() ? ((v2Picked ? guideV2Step(v2Picked) : null) ?? guideV2Forced(v2) ?? guideV2Current(v2)) : null;
     // START IN THE TOWN: on the square a step that lives elsewhere points at Worlds, and the Travel map pulses the pin it needs.
     // F7a: the guide pointer sits on the Worlds button, then on that pin once the Travel map is open; the card says where to travel.
+    // F7 (4 Dec): a TAVERN step needs no trip: its target is the tavern door in the town (at = 'door': no HUD glow, the 3D mark below stands on it).
     // I2b BREW WAIT: the barrel's countdown on the card; once ready and nothing else can be done, the barrel is the mark.
     const wait: BrewWait | null = v2On() ? guideBrewWait(v2, v2Brews, Date.now()) : null;
     v2Card.setWait(wait);
