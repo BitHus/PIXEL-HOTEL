@@ -14,6 +14,7 @@ import { iron } from '../models/common.ts';
 import { dropFlames } from '../kit.ts';
 import { shapeOf, type Ramp } from './iconCharms3d.ts';
 import { HUD_BAKE, HUD_CANDIDATES, HUD_SHAPES } from './hudCharms3d.ts';
+import { PACK_BAKE, PACK_SHAPES } from './packCharms3d.ts';
 import { ICON_CROP_BOTTOM, ICON_TURN, bakeList, beerVariants, furnitureReview, type BakeItem } from './iconBakeList.ts';
 
 const q = new URLSearchParams(location.search);
@@ -84,7 +85,7 @@ function build(item: BakeItem): THREE.Group {
     if (flat) g.rotateOnWorldAxis(new THREE.Vector3(Math.cos(ISO_YAW0), 0, -Math.sin(ISO_YAW0)), 0.55);
     return g;
   }
-  const shape = HUD_SHAPES[item.shape] ?? shapeOf(item.shape);
+  const shape = HUD_SHAPES[item.shape] ?? PACK_SHAPES[item.shape] ?? shapeOf(item.shape);
   const k = item.ramp;
   const mono = item.group === 'skill';
   const inner = new THREE.Group();
@@ -210,7 +211,7 @@ for (const n of (skillsData as { nodes: { icon: string; branch: string }[] }).no
 const SET = q.get('set');
 /** ICONS R12 dev: ?set=furnall&ids=a,b bakes only those furniture types. */
 const IDS = q.get('ids')?.split(',');
-const list = (SET === 'beer' ? beerVariants() : SET === 'hud' ? [...HUD_BAKE] : SET === 'hudcand' ? [...HUD_CANDIDATES] : SET === 'furnall' ? furnitureReview(FURNITURE_TYPES.map((t) => t.id).filter((id) => !IDS || IDS.includes(id))) : bakeList(nodeBranch).filter((it) => !SET || it.group === SET)).filter((it) => !ONLY || it.out.includes(ONLY));
+const list = (SET === 'beer' ? beerVariants() : SET === 'hud' ? [...HUD_BAKE] : SET === 'hudcand' ? [...HUD_CANDIDATES] : SET === 'packs' ? [...PACK_BAKE] : SET === 'furnall' ? furnitureReview(FURNITURE_TYPES.map((t) => t.id).filter((id) => !IDS || IDS.includes(id))) : bakeList(nodeBranch).filter((it) => !SET || it.group === SET)).filter((it) => !ONLY || it.out.includes(ONLY));
 const result: Record<string, Record<number, string>> = {};
 for (const it of list) result[it.out] = bake(it);
 const show = document.getElementById('show')!;

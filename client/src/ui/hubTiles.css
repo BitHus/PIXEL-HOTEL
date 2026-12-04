@@ -85,10 +85,10 @@
 #ui .hub-art-hero { width: 64px; height: 64px; object-fit: contain; }
 #ui .hub-art-side { display: flex; flex-direction: column; justify-content: flex-end; gap: 0; }
 #ui .hub-art-small { width: 32px; height: 32px; object-fit: contain; }
-/* A pack cover is 64 x 80 art: shown whole at 1x beside two small ones, alone it fills the well. */
-#ui .hub-art-hero.hub-pic-cover { width: 51px; height: 64px; image-rendering: auto; }
-#ui .hub-art[data-n='1'] .hub-art-hero.hub-pic-cover { width: 64px; height: 80px; margin: -8px 0; image-rendering: pixelated; }
-#ui .hub-art-small.hub-pic-cover { width: 26px; height: 32px; image-rendering: auto; }
+/* A pack cover is a smooth 4:5 baked charm (PACK COVERS R2: 256 x 320, drawn smaller, never pixelated): always 4:5, never squeezed. */
+#ui .hub-art-hero.hub-pic-cover { width: 51.2px; height: 64px; image-rendering: auto; }
+#ui .hub-art[data-n='1'] .hub-art-hero.hub-pic-cover { width: 64px; height: 80px; margin: -8px 0; image-rendering: auto; }
+#ui .hub-art-small.hub-pic-cover { width: 26px; height: 32.5px; image-rendering: auto; }
 /* A floor or wall texture: a rounded swatch. */
 #ui .hub-art .hub-pic-swatch { object-fit: cover; border-radius: 6px; box-shadow: 0 0 0 1px var(--ui-ink); }
 #ui .hub-art-hero.hub-pic-swatch { width: 56px; height: 56px; margin-bottom: 4px; }
@@ -276,7 +276,7 @@
   #ui .hub-info-img.hub-pic-swatch { width: 40px; height: 40px; }
 }
 #ui .hub-info-img { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; }
-#ui .hub-info-img.hub-pic-cover { width: 38px; height: 48px; image-rendering: auto; }
+#ui .hub-info-img.hub-pic-cover { width: 38.4px; height: 48px; image-rendering: auto; }
 #ui .hub-info-img.hub-pic-swatch { width: 48px; height: 48px; object-fit: cover; }
 #ui .hub-info-words { flex: 1 1 150px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 #ui .hub-info-name { font-size: var(--fs-md, 14px); line-height: 1.2; overflow-wrap: break-word; }

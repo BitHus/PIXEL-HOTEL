@@ -28,8 +28,8 @@
   height: 48px;
   image-rendering: pixelated;
 }
-/* HUD ICONS R15: the packs fallback (no cover art) is a smooth 128 px baked charm: no nearest-neighbour down-scale. */
-.pack-card .pack-icon:not(.pack-cover) img { image-rendering: auto; }
+/* HUD ICONS R15 + PACK COVERS R2: the packs fallback and the covers are smooth baked charms (128 px / 256 x 320): no nearest-neighbour scale. */
+.pack-card .pack-icon img { image-rendering: auto; object-fit: contain; }
 .pack-card .pack-open {
   display: flex;
   align-items: center;
@@ -59,4 +59,4 @@
 .catalog-panel .panel-tabs .tab-btn.on { padding-left: 8px; padding-right: 8px; }
 
 /* SHOP ART (2 Dec): the pack pop shows the pack's cover (64 x 80): keep its shape, never squeeze it into the square. */
-.pack-pop-img { object-fit: contain; }
+.pack-pop-img { object-fit: contain; image-rendering: auto; }

@@ -200,11 +200,11 @@
 .catalog-panel.shop3d .pack-card .pack-icon.pack-cover img {
   width: 128px;
   height: 160px;
-  image-rendering: pixelated;
+  image-rendering: auto; /* PACK COVERS R2: a smooth 256 x 320 baked charm shown at 1/2 */
 }
 .catalog-panel.shop3d .pack-card.has-cover .pack-info { justify-content: center; gap: 6px; }
 .catalog-panel.shop3d .pack-card.has-cover .pack-info .catalog-name { font-size: var(--fs-md, 14px); line-height: 1.25; }
-/* Pack covers keep one plain colour wash per pack (the cover art is the picture; no glow, no shadow oval). */
+/* Pack covers keep one plain colour wash per pack; the soft glow and ground shadow are baked into the cover (PACK COVERS R2). */
 .catalog-panel.shop3d .pack-cover-random_blocks { --cover-bg: linear-gradient(180deg, #733e39 0%, #3e2731 100%); }
 .catalog-panel.shop3d .pack-cover-basic_seeds { --cover-bg: linear-gradient(180deg, #265c42 0%, #193c3e 100%); }
 .catalog-panel.shop3d .pack-cover-common_clothes { --cover-bg: linear-gradient(180deg, #124e89 0%, #262b44 100%); }
@@ -229,10 +229,10 @@
   image-rendering: pixelated;
 }
 .confirm-panel.buy-sheet.buy-sheet-pack .confirm-icon { height: 96px; }
-.confirm-panel.buy-sheet.buy-sheet-pack .confirm-icon img { width: 64px; height: 80px; }
+.confirm-panel.buy-sheet.buy-sheet-pack .confirm-icon img { width: 64px; height: 80px; image-rendering: auto; }
 
 /* The pack pop (opening) in 3D: the cover at exactly 2x. */
-.pack-pop .pack-pop-img { width: 128px; height: 160px; object-fit: contain; }
+.pack-pop .pack-pop-img { width: 128px; height: 160px; object-fit: contain; image-rendering: auto; }
 
 /* Layout fixes found in the probe (360 x 780): the panel body is a flex column, so the banner and the sort row must not shrink to 0;
    the phone tab row was a 4-column grid (two rows over the guide card): one flex row that scrolls sideways, a fade shows there is more. */
