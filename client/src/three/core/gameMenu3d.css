@@ -105,6 +105,12 @@
   flex: none;
   image-rendering: pixelated;
 }
+/* HUD ICONS R14: a baked charm tile (settings, account, quest, journal, workshop, house, guide) keeps a margin inside its PNG, so it
+   draws at 36 px to match the visible size of the full-bleed pixel tiles next to it; the tile itself keeps its size. */
+#ui .gm3d-tile > .pixel-icon.px-render {
+  width: 36px;
+  height: 36px;
+}
 
 #ui .gm3d-label {
   font-family: var(--font), sans-serif;

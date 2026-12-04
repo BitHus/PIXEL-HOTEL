@@ -337,6 +337,11 @@
   width: 36px;
   height: 36px;
 }
+/* HUD ICONS R14: the baked bag charm in the hotbar's bag cell, same rule (the cell keeps its size). */
+#ui .hotbar .hotbar-bag > .pixel-icon.px-render {
+  width: 34px;
+  height: 34px;
+}
 
 /* A wider screen: the hotbar sits in the middle, so a run's corner goes down to the corner. */
 @media (min-width: 681px) {

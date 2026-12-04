@@ -4,8 +4,8 @@
 // (node e2e/tools/icon-bake.mjs --set=hud --live) to client/src/assets/ui/icons/<name>.png, 64 px smooth (ui/pixelIcons.ts RENDERED).
 // The pickaxe is the SHARED T-head of iconCharms3d.ts toolPickaxe (SKILL ICONS R3): one drawing for the skills panel and the HUD disc.
 import * as THREE from 'three';
-import { C, cy, ext, rb, sp, to, xf, type Part, type Shape, type V3 } from './charmGeo.ts';
-import type { BakeItem } from './iconBakeList.ts';
+import { C, arc, cy, ext, rb, sp, to, xf, type Part, type Shape, type V3 } from './charmGeo.ts';
+import { TAB_CHARMS, type BakeItem } from './iconBakeList.ts';
 
 const R = (d: string, m: string, l: string): { d: string; m: string; l: string } => ({ d, m, l });
 
@@ -101,11 +101,99 @@ function build(): Part[] {
   return out;
 }
 
+// HUD ICONS R14 (4 Dec): the hotbar BAG and the GUIDE disc, then the worst pixel Menu tiles (settings, account), same family.
+// BAG: a leather satchel seen from the front, a dark flap folded over its top with a brass buckle, a carry loop on top.
+const FLAP: readonly [number, number][] = [[0.7, 0.42], [-0.7, 0.42], ...arc(-0.4, 0.06, 0.3, Math.PI, Math.PI * 1.5, 6), ...arc(0.4, 0.06, 0.3, Math.PI * 1.5, Math.PI * 2, 6)];
+function satchel(): Part[] {
+  return [
+    { geo: rb(1.36, 1.24, 0.76, 0.4), c: C.clay, p: [0, -0.22, 0] },
+    { geo: rb(1.4, 0.16, 0.8, 0.07), c: C.walnut, p: [0, 0.36, 0] },
+    { geo: ext(FLAP, 0.1, 0.05), c: C.walnut, p: [0, 0.0, 0.42] },
+    // the strap below the flap and the buckle on it (frame, dark hole, prong)
+    { geo: rb(0.2, 0.42, 0.06, 0.02), c: C.walnut, p: [0, -0.52, 0.38] },
+    { geo: rb(0.36, 0.3, 0.1, 0.05), c: C.amber, p: [0, -0.26, 0.5] },
+    { geo: rb(0.18, 0.13, 0.06, 0.02), c: C.walnut, p: [0, -0.26, 0.54] },
+    { geo: rb(0.05, 0.17, 0.05, 0.02), c: C.butter, p: [0, -0.26, 0.57] },
+    // the carry loop on top
+    { geo: to(0.3, 0.08, Math.PI), c: C.walnut, p: [0, 0.44, 0] },
+  ];
+}
+
+// GUIDE A: a signpost, one fat golden arrow pointing right, on a little stone with grass.
+const ARROW: readonly [number, number][] = [[-0.62, -0.2], [0.32, -0.2], [0.32, -0.4], [0.84, 0], [0.32, 0.4], [0.32, 0.2], [-0.62, 0.2]];
+function signpost(): Part[] {
+  return [
+    { geo: sp(0.5), c: C.steel, p: [0, -0.92, 0], s: [1.35, 0.42, 1.05] },
+    { geo: sp(0.17), c: C.green, p: [-0.5, -0.86, 0.3] },
+    { geo: sp(0.14), c: C.lime, p: [0.48, -0.88, 0.32] },
+    { geo: rb(0.22, 1.6, 0.22, 0.07), c: C.walnut, p: [0, -0.12, 0] },
+    { geo: rb(0.3, 0.12, 0.3, 0.05), c: C.oak, p: [0, 0.72, 0] },
+    { geo: ext(ARROW, 0.14, 0.06), c: C.amber, p: [0.08, 0.32, 0.16] },
+    { geo: sp(0.06), c: C.walnut, p: [0, 0.32, 0.3] },
+  ];
+}
+
+// GUIDE B: two boot prints on a round path stone.
+function footsteps(): Part[] {
+  const foot = (x: number, y: number, r: number): Part[] => [
+    { geo: sp(0.24), c: C.cream, p: [x, y + 0.1, 0.13], s: [0.78, 1.25, 0.3], r: [0, 0, r] },
+    { geo: sp(0.15), c: C.cream, p: [x + Math.sin(r) * 0.36, y - 0.3, 0.13], s: [0.95, 0.85, 0.3] },
+  ];
+  return [
+    { geo: cy(0.92, 0.92, 0.18, 32), c: C.slate, p: [0, 0, -0.06], r: [Math.PI / 2, 0, 0] },
+    { geo: cy(0.82, 0.82, 0.16, 32), c: C.steel, p: [0, 0.03, 0.02], r: [Math.PI / 2, 0, 0] },
+    ...foot(-0.28, -0.18, 0.12),
+    ...foot(0.28, 0.2, -0.12),
+  ];
+}
+
+// SETTINGS: one chunky iron cog with a round hole (the hole shows the disc behind it).
+function cogGeo(): THREE.BufferGeometry {
+  const n = 8, ro = 0.86, ri = 0.64, sh = new THREE.Shape();
+  for (let i = 0; i < n * 4; i++) {
+    const a = (i / (n * 4)) * Math.PI * 2 + Math.PI / n / 4;
+    const r = i % 4 === 1 || i % 4 === 2 ? ro : ri;
+    if (i === 0) sh.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+    else sh.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  const hole = new THREE.Path();
+  hole.absarc(0, 0, 0.26, 0, Math.PI * 2, true);
+  sh.holes.push(hole);
+  const g = new THREE.ExtrudeGeometry(sh, { depth: 0.18, bevelEnabled: true, bevelThickness: 0.06, bevelSize: 0.06, bevelSegments: 4, curveSegments: 20 });
+  g.translate(0, 0, -0.09);
+  return g;
+}
+function cog(): Part[] {
+  return [
+    { geo: cogGeo(), c: C.steel },
+    { geo: to(0.42, 0.07), c: C.silver, p: [0, 0, 0.16] },
+    { geo: to(0.27, 0.05), c: C.slate, p: [0, 0, 0.14] },
+    // a small glint on the upper-left of the face (the key light's side)
+    { geo: sp(0.07), c: C.white, p: [-0.48, 0.3, 0.17], s: [1.4, 1, 0.4] },
+  ];
+}
+
+// ACCOUNT: a blue shield with a plain doll bust (round head, no hair) on it.
+const SHIELD: readonly [number, number][] = [[0.72, 0.8], [-0.72, 0.8], [-0.72, 0.1], [-0.6, -0.38], [-0.32, -0.72], [0, -0.92], [0.32, -0.72], [0.6, -0.38], [0.72, 0.1]];
+function account(): Part[] {
+  return [
+    { geo: ext(SHIELD, 0.14, 0.06), c: C.navy, p: [0, 0, -0.04] },
+    { geo: ext(xf(SHIELD, 0.84), 0.1, 0.04), c: C.sky, p: [0, 0.03, 0.06] },
+    { geo: sp(0.25), c: C.peach, p: [0, 0.3, 0.2], s: [1, 1, 0.6] },
+    { geo: sp(0.4), c: C.cream, p: [0, -0.34, 0.16], s: [1.05, 0.6, 0.45] },
+  ];
+}
+
 /** The HUD charm shapes (ids prefixed hud_ so they never clash with the shared library). */
 export const HUD_SHAPES: Readonly<Record<string, Shape>> = {
   hud_globe: { pose: 'stand', turn: 0.12, parts: () => globe() },
   hud_catalog: { pose: 'face', roll: 0.08, parts: () => catalog() },
   hud_build: { pose: 'face', parts: () => build() },
+  hud_bag: { pose: 'stand', turn: 0.55, parts: () => satchel() },
+  hud_signpost: { pose: 'stand', turn: 0.55, parts: () => signpost() },
+  hud_steps: { pose: 'face', parts: () => footsteps() },
+  hud_cog: { pose: 'face', roll: 0.1, parts: () => cog() },
+  hud_account: { pose: 'face', parts: () => account() },
 };
 
 const IRON = R(C.slate, C.steel, C.silver);
@@ -116,4 +204,13 @@ export const HUD_BAKE: readonly BakeItem[] = [
   { out: 'ui/icons/catalog.png', shape: 'hud_catalog', ramp: NONE, size: 64, group: 'action' },
   { out: 'ui/icons/build.png', shape: 'hud_build', ramp: NONE, size: 64, group: 'action' },
   { out: 'ui/icons/pickaxe.png', shape: 'pickaxe', ramp: IRON, size: 64, group: 'tool' },
+  // R14: the hotbar bag, the guide disc (+ the Try next tile), the Settings and Account tiles
+  { out: 'ui/icons/bag.png', shape: 'hud_bag', ramp: NONE, size: 64, group: 'action' },
+  { out: 'ui/icons/firststeps.png', shape: 'hud_signpost', ramp: NONE, size: 64, group: 'action' },
+  { out: 'ui/icons/settings.png', shape: 'hud_cog', ramp: NONE, size: 64, group: 'action' },
+  { out: 'ui/icons/account.png', shape: 'hud_account', ramp: NONE, size: 64, group: 'action' },
+  // R14: Menu tiles that reuse the panel TAB charm of the same name (one drawing for the tab row and the Menu)
+  ...(['quest', 'journal', 'workshop', 'house'] as const).map((n): BakeItem => ({ out: `ui/icons/${n}.png`, shape: TAB_CHARMS[n]![0], ramp: TAB_CHARMS[n]![1], size: 64, group: 'action' })),
 ];
+/** R14 dev only (art-src, never shipped): the guide candidate that lost the 24 px silhouette test. */
+export const HUD_CANDIDATES: readonly BakeItem[] = [{ out: 'ui/icons/firststeps_steps.png', shape: 'hud_steps', ramp: NONE, size: 64, group: 'action' }];

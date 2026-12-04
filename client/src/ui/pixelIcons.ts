@@ -11,7 +11,9 @@ const ART_URLS = import.meta.glob('../assets/ui/icons/*.png', { eager: true, que
 const ART: Record<string, string> = {};
 for (const [path, url] of Object.entries(ART_URLS)) ART[path.slice(path.lastIndexOf('/') + 1, -4)] = url;
 /** ICON CHARMS R1 (3 Dec): these ui/icons PNGs are smooth 3D renders (fx/iconBakeList.ts TOOL_UI; HUD ICONS R13: the corner stack, fx/hudCharms3d.ts), drawn without pixelation. */
-const RENDERED: ReadonlySet<string> = new Set(['pickaxe', 'axe', 'sword', 'hammer', 'rod', 'shovel', 'worlds', 'catalog', 'build']);
+const RENDERED: ReadonlySet<string> = new Set(['pickaxe', 'axe', 'sword', 'hammer', 'rod', 'shovel', 'worlds', 'catalog', 'build',
+  // HUD ICONS R14: the hotbar bag, the guide disc, Settings, Account and four Menu tiles (fx/hudCharms3d.ts)
+  'bag', 'firststeps', 'settings', 'account', 'quest', 'journal', 'workshop', 'house']);
 
 type PixelMap = { rows: string[]; colors: Record<string, string> };
 
