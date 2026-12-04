@@ -51,7 +51,10 @@ describe('3D cat pose', () => {
 describe('3D cat model', () => {
   it('is low-poly and has every posed part', () => {
     const p = buildCat();
-    expect(catTris(p)).toBeLessThan(1500);
+    expect(catTris(p)).toBeLessThanOrEqual(1200); // CAT R1 brief (RESEARCH-MODELLING-4DEC P1)
+    let meshes = 0;
+    p.root.traverse((o) => { if ((o as { isMesh?: boolean }).isMesh && o !== p.hit) meshes++; });
+    expect(meshes).toBeLessThanOrEqual(9); // one per moving joint (was ~35)
     for (const g of [p.torso, p.head, p.eyes, p.frontL, p.frontR, p.hindL, p.hindR, p.tail, p.tailTip]) expect(g.parent).not.toBeNull();
     expect((p.hit.material as { visible: boolean }).visible).toBe(false);
   });

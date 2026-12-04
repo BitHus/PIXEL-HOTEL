@@ -77,7 +77,9 @@ function part(mesh: THREE.Mesh, toRoot: THREE.Matrix4, group: { start: number; c
     geo.dispose();
     geo = g;
   }
-  for (const name of Object.keys(geo.attributes)) if (name !== 'position' && name !== 'normal') geo.deleteAttribute(name);
+  // A soft-baked model (models/softBake.ts) brings its own vertex colours: they are kept (times the material colour, white there).
+  const own = !group && geo.getAttribute('color')?.itemSize === 3;
+  for (const name of Object.keys(geo.attributes)) if (name !== 'position' && name !== 'normal' && !(own && name === 'color')) geo.deleteAttribute(name);
   if (!geo.getAttribute('normal')) geo.computeVertexNormals();
   geo.applyMatrix4(toRoot);
   geo = dropGroundFaces(geo);
@@ -86,7 +88,8 @@ function part(mesh: THREE.Mesh, toRoot: THREE.Matrix4, group: { start: number; c
   const n = geo.getAttribute('position').count;
   if (n === 0) return null;
   const a = new Float32Array(n * 3);
-  for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3);
+  const src0 = own ? geo.getAttribute('color') : null;
+  for (let i = 0; i < n; i++) a.set(src0 ? [c.r * src0.getX(i), c.g * src0.getY(i), c.b * src0.getZ(i)] : [c.r, c.g, c.b], i * 3);
   geo.setAttribute('color', new THREE.BufferAttribute(a, 3));
   return { geo, glow };
 }

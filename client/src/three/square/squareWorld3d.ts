@@ -31,6 +31,7 @@ import { LONG, OUTSKIRTS, splitTown } from './squareQuadrants.ts';
 import { buildTownBackdrop, townLandGeometry } from './townBackdrop3d.ts';
 import { createTownSmoke } from './townSmoke3d.ts';
 import { createTownWater, FOUNTAIN_WATER } from './townWater3d.ts';
+import { fountainStatue } from './fountainStatue3d.ts';
 
 /** The wall's height and the merlons on top (world units). */
 const WALL_H = 3.0;
@@ -60,8 +61,8 @@ function banner(p: THREE.Object3D, x: number, cloth: PaletteName): void {
 
 /** TOWN MAP slice 1: the FOUNTAIN in the plaza middle (4 x 4 cells centred on x, z). TM10 critic pass: it has a real SILHOUETTE now:
  * two round steps, an eight-sided basin with open WATER inside a stone rim, a column carrying an upper bowl that spills four falls, and
- * on top an original BRONZE statue (a brewer in a long flared coat and a wide pointed hat, raising a foaming mug, one hand on a barrel);
- * it faces the first view (south-east). A few pigeons sit on the rim and the steps. Low poly on purpose. */
+ * on top an original BRONZE statue (fountainStatue3d.ts: a brewer in a long flared coat and a soft cap, raising a foaming mug, one hand
+ * on a barrel); it faces the first view (south-east). Two pigeons sit on the rim. Low poly on purpose. */
 function fountain(p: THREE.Object3D, x: number, z: number, snow = false): void {
   cyl(p, 1.98, 1.98, 0.12, 'silver', x, 0, z, 12);
   cyl(p, 1.8, 1.8, 0.12, 'steel', x, 0.12, z, 12);
@@ -88,36 +89,16 @@ function fountain(p: THREE.Object3D, x: number, z: number, snow = false): void {
       cyl(p, 0.05, 0.005, 0.5, 'white', x + Math.sin(a) * F.fallR, F.bowlY - 0.5, z + Math.cos(a) * F.fallR, 4);
     }
   }
-  // THE STATUE (bronze: oak and tan, a gold mug), turned to the first view.
-  const s = new THREE.Group();
-  s.position.set(x, 1.68, z);
-  s.rotation.y = Math.PI / 4;
-  p.add(s);
-  cyl(s, 0.17, 0.36, 0.86, 'oak', 0, 0, 0, 6); // the long flared coat (it stands in the bowl)
-  cyl(s, 0.26, 0.19, 0.26, 'oak', 0, 0.86, 0, 6); // chest and shoulders
-  cyl(s, 0.15, 0.15, 0.24, 'tan', 0, 1.12, 0, 6); // head
-  cyl(s, 0.36, 0.36, 0.04, 'forest', 0, 1.34, 0, 8); // the hat's wide brim (verdigris: the green of old bronze)
-  cyl(s, 0.04, 0.19, 0.3, 'forest', 0, 1.38, 0, 6); // its pointed crown
-  // The cloak: a wider green cone behind the coat, falling from the shoulders.
-  const cloak = cyl(s, 0.2, 0.44, 0.96, 'forest', 0, 0.02, -0.17, 6);
-  cloak.scale.z = 0.45;
-  box(s, 0.5, 0.08, 0.16, 'pine', 0, 1.04, -0.1, 0.02);
-  // The raised arm with the mug (foam on top), the other hand on a small barrel.
-  const arm = box(s, 0.11, 0.5, 0.11, 'oak', 0.36, 0.98, 0, 0);
-  arm.rotation.z = -0.55;
-  cyl(s, 0.11, 0.1, 0.2, 'gold', 0.5, 1.42, 0, 6);
-  cyl(s, 0.12, 0.12, 0.06, 'white', 0.5, 1.62, 0, 6);
-  const rest = box(s, 0.1, 0.4, 0.1, 'oak', -0.32, 0.6, 0.02, 0);
-  rest.rotation.z = 0.5;
-  cyl(s, 0.15, 0.15, 0.5, 'walnut', -0.44, 0, 0.02, 6);
+  // THE STATUE (soft-baked bronze, one mesh with vertex colours), turned to the first view.
+  fountainStatue(p, x, 1.68, z);
   // Four stone planters in the corners of its footprint (the round steps leave them free): clipped green and blooms.
   for (const [dx, dz, bloom] of [[1.66, 1.66, 'rose'], [-1.66, 1.66, 'butter'], [1.66, -1.66, 'orchid'], [-1.66, -1.66, 'white']] as const) {
     cyl(p, 0.3, 0.24, 0.34, 'silver', x + dx, 0, z + dz, 6);
     cyl(p, 0.26, 0.3, 0.26, snow ? 'white' : 'green', x + dx, 0.34, z + dz, 6);
     box(p, 0.14, 0.12, 0.14, bloom, x + dx, 0.6, z + dz, 0);
   }
-  // Pigeons on the rim and the steps (a body, a head; baked with the town: no calls).
-  const birds: readonly [number, number, number, number][] = [[1.52, 0.72, 0.6, 0.4], [-1.1, 0.72, 1.05, 2.2], [1.85, 0.24, -0.35, 1.2], [-1.74, 0.24, -0.4, 5.2]];
+  // Pigeons on the rim (a body, a head; baked with the town: no calls). STATUE R1: the two on the steps went to pay for the soft statue.
+  const birds: readonly [number, number, number, number][] = [[1.52, 0.72, 0.6, 0.4], [-1.1, 0.72, 1.05, 2.2]];
   birds.forEach(([bx, by, bz, yaw], i) => {
     const g = new THREE.Group();
     g.position.set(x + bx, by, z + bz);

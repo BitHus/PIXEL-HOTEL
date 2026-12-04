@@ -7,6 +7,7 @@ import { furnitureModel, HAND_MADE, SURFACE_Y } from '../models.ts';
 import { bx, modelStats } from './common.ts';
 import { treeGallery, TREE_GALLERY_COLS, TREE_GALLERY_ROWS, tickTreeGallery } from './treeGallery.ts';
 import { homesteadGallery } from './homesteadGallery.ts';
+import { EXTRA_MODELS } from './extraGallery.ts';
 
 const params = new URLSearchParams(location.search);
 const only = params.get('only')?.split(',').filter(Boolean);
@@ -14,7 +15,9 @@ const only = params.get('only')?.split(',').filter(Boolean);
 const treeMode = params.get('trees') === '1';
 // ?homestead=1: the R4 composite of realm ground + trees + outdoor pieces (models/homesteadGallery.ts).
 const homeMode = params.get('homestead') === '1';
-const types = treeMode || homeMode ? [] : FURNITURE_TYPES.filter((t) => !only || only.includes(t.id));
+// Non-furniture models (the cat, statues: models/extraGallery.ts) are shown as fake 1 x 1 types when ?only names them.
+const extraTypes = (only ?? []).filter((id) => EXTRA_MODELS[id]).map((id) => ({ id, name: id, w: U, d: U, wall: false, onSurface: false }));
+const types = treeMode || homeMode ? [] : [...FURNITURE_TYPES.filter((t) => !only || only.includes(t.id)), ...extraTypes];
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio));
@@ -73,7 +76,9 @@ types.forEach((t, i) => {
   pad.position.set(cx, 0, cz);
   pad.traverse((o) => { if (o instanceof THREE.Mesh) { o.receiveShadow = true; o.castShadow = true; } });
   scene.add(pad);
-  const m = furnitureModel(t.id, t.w, t.d);
+  const extra = EXTRA_MODELS[t.id];
+  const m = extra ? new THREE.Group() : furnitureModel(t.id, t.w, t.d);
+  if (extra) extra(m as THREE.Group);
   m.position.set(cx, y, z);
   scene.add(m);
   const s = modelStats(m);

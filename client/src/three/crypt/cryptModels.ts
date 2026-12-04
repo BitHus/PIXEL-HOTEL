@@ -2,7 +2,8 @@
 // Cool and dark stone, bone and iron; warm only where fire burns. Frame: centred on the block, floor y = 0, 1 unit = 32 px.
 // Fire spots are returned (fires), never built as meshes here: the world adds its own flickering flames and the light pool.
 import * as THREE from 'three';
-import { PALETTE, RANK_COLORS, type EnemyKind, type Rank } from '@pixel-hotel/shared';
+import { PALETTE, RANK_COLORS, type EnemyKind, type PaletteName, type Rank } from '@pixel-hotel/shared';
+import { bean, capsule, heightShade, SoftPart, softMat } from '../models/softBake.ts';
 import { mat } from '../kit.ts';
 import { mergeStatic } from '../room/mergeStatic.ts';
 import { flameMesh } from '../fx/flame3d.ts';
@@ -48,6 +49,40 @@ export function rimAll(g: THREE.Object3D, color: string, strength = 0.9, power =
   });
 }
 
+/** STATUE R1 (docs/RESEARCH-MODELLING-4DEC.md): the crypt's guardian statue, original: a hooded figure in a long robe with both hands on
+ * a sword planted point-down before it. Smooth soft-baked skin (models/softBake.ts), ONE mesh, stone tones by the face: pale on top,
+ * dark in the folds and undersides, a little moss at the foot. About 600 triangles. Standing on y0 (the plinth top). */
+function cryptGuardian(y0: number): THREE.Mesh {
+  const stoneTone = (c: THREE.Vector3, n: THREE.Vector3): PaletteName => (c.y < 0.08 ? 'green' : n.y < -0.4 ? 'steel' : n.y > 0.75 ? 'white' : 'silver');
+  const lathe = (pts: [number, number][], seg: number): THREE.BufferGeometry => {
+    const l = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
+    l.computeVertexNormals();
+    return l;
+  };
+  const s = new SoftPart()
+    .add(lathe([[0.27, 0], [0.21, 0.5], [0.2, 0.7], [0.26, 0.8], [0.12, 0.9], [0, 0.92]], 10), stoneTone)
+    // The hood over a round head (the face a dark hollow: the hood's front is open, the head sits back in it).
+    .add(bean(0.17, 0.17, 0.17, 8, 6), stoneTone, [0, 1.03, -0.03])
+    .add(bean(0.12, 0.12, 0.06, 6, 4), (_c, n) => (n.z > 0.3 ? 'dusk' : 'steel'), [0, 1.0, 0.1])
+    // The sword: blade, a wide guard, grip and pommel; the hands meet on the grip.
+    .add(new THREE.BoxGeometry(0.07, 0.56, 0.03), 'steel', [0, 0.3, 0.27])
+    .add(new THREE.BoxGeometry(0.28, 0.05, 0.06), 'silver', [0, 0.6, 0.27])
+    .add(new THREE.CylinderGeometry(0.025, 0.025, 0.14, 6), 'steel', [0, 0.69, 0.27])
+    .add(bean(0.11, 0.07, 0.07, 6, 4), stoneTone, [0, 0.72, 0.25])
+    .add(bean(0.045, 0.045, 0.045, 5, 4), 'silver', [0, 0.8, 0.27]);
+  // The arms: from the shoulders down to the hands on the grip.
+  for (const sx of [-1, 1]) {
+    const a = new THREE.Vector3(sx * 0.22, 0.82, 0.02);
+    const b = new THREE.Vector3(sx * 0.06, 0.72, 0.22);
+    const cap = capsule(0.06, a.distanceTo(b), 6, 1);
+    cap.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize()));
+    s.add(cap, stoneTone, [(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2]);
+  }
+  const m = s.mesh(softMat(0.9), heightShade(0, 1.2, 0.72, 1.05));
+  m.position.y = y0;
+  return m;
+}
+
 /** Builds one prop; returns the fire spots (local). `seed` varies small things. */
 export function buildProp(g: THREE.Group, look: PropLook, seed: number, acrossX = true): Fire[] {
   const fires: Fire[] = [];
@@ -89,11 +124,10 @@ export function buildProp(g: THREE.Group, look: PropLook, seed: number, acrossX 
       }
       break;
     case 'statue':
-      bx(g, 0.6, 0.3, 0.6, 'slate', 0, 0, 0, 0.04);
-      bx(g, 0.34, 0.8, 0.26, 'silver', 0, 0.3, 0, 0.06);
-      bl(g, 0.16, 'silver', 0, 1.24, 0, 1);
-      bx(g, 0.5, 0.12, 0.2, 'silver', 0, 0.9, 0, 0.04);
-      rod(g, [0.26, 0.3, 0.1], [0.26, 1.4, 0.1], 0.03, iron('steel'));
+      // STATUE R1: a hooded stone guardian on a plinth, both hands on a sword planted point-down (cryptGuardian, one soft mesh).
+      bx(g, 0.62, 0.28, 0.62, 'slate', 0, 0, 0, 0.04);
+      bx(g, 0.52, 0.06, 0.52, 'steel', 0, 0.28, 0, 0.02);
+      g.add(cryptGuardian(0.34));
       break;
     case 'brazier':
       for (let i = 0; i < 3; i++) {

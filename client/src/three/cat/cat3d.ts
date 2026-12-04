@@ -14,8 +14,8 @@ import { U } from '../kit.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { fadeStep } from '../game/usableFx.ts';
-import { buildCat, heartMesh, type CatParts } from './catModel.ts';
-import { blendTarget, CAT_BLEND_S, catPose, turnToward, type CatBlend } from './catPose.ts';
+import { applyCatPose, buildCat, heartMesh, type CatParts } from './catModel.ts';
+import { blendTarget, CAT_BLEND_S, turnToward, type CatBlend } from './catPose.ts';
 
 /** Cap on one brain step so a stalled frame never teleports the cat (as in 2D). */
 const MAX_DT_MS = 100;
@@ -144,27 +144,9 @@ export function setupCat3d(h: Cat3dHooks) {
         cat.heartT = HEART_EVERY_S;
       }
     } else cat.heartT = 0;
-    pose(cat.parts, cat.blend, t, purring);
+    applyCatPose(cat.parts, cat.blend, t, purring);
     cat.parts.root.position.set(px / U, BASKET_LIFT * cat.inBasket, py / U);
     cat.parts.root.rotation.y = cat.yaw;
-  }
-
-  /** Child parts of the tilted torso (front legs, head) undo its tilt, so they stay upright in a sit. */
-  function pose(p: CatParts, b: CatBlend, t: number, purring: boolean): void {
-    const q = catPose(b, t, purring);
-    p.torso.rotation.x = q.torsoPitch;
-    p.torso.position.y = 0.14 + q.torsoY;
-    p.torso.scale.y = q.torsoScaleY;
-    p.frontL.rotation.x = -q.torsoPitch + q.frontSwing;
-    p.frontR.rotation.x = -q.torsoPitch - q.frontSwing;
-    p.frontL.scale.y = p.frontR.scale.y = q.frontScale;
-    p.hindL.rotation.x = q.hindFold + q.hindSwing;
-    p.hindR.rotation.x = q.hindFold - q.hindSwing;
-    p.hindL.scale.y = p.hindR.scale.y = q.hindScale;
-    p.head.rotation.set(-q.torsoPitch + q.headPitch, q.headYaw, 0);
-    p.tail.rotation.set(q.tailPitch, q.tailYaw, 0);
-    p.tailTip.rotation.set(q.tailTip, q.tailYaw * 0.4, 0);
-    p.eyes.scale.y = 0.15 + 0.85 * q.eyes;
   }
 
   /** A tap ray: true when it hit the cat (it wakes, sits and purrs). */
