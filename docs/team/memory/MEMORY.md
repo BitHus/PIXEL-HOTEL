@@ -48,3 +48,4 @@
 - [just a game inspired by five](just-a-game-inspired-by-five.md) — Owner 3 Dec: no tavern-gate for features; random block world feels wrong; just a good game from the five
 - [only fable workers](only-fable-workers.md) — Owner 4 Dec: only Fable for the manager and every worker on this account
 - [town like a real city](town-like-a-real-city.md) — Owner 4 Dec: square is bare and a boring rectangle; wants a dense living city (round plaza, canal, real houses, clutter, people)
+- [shop category tiles](shop-category-tiles.md) — Owner 4 Dec: shop/catalog as a hub of big picture tiles with sub-categories + bottom info bar + Buy/Back
