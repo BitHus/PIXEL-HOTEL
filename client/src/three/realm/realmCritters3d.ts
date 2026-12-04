@@ -31,10 +31,17 @@ export class RealmCritters3d {
   private fled = 0;
   private readonly on: boolean;
 
-  constructor(parent: THREE.Object3D, on: boolean = lifeFlags().life) {
+  /**
+   * LW9: more box models drawn in the SAME instanced mesh (the road folk: no draw call of their own). Called once a frame between the
+   * critters and the upload, only while the layer shows (flag on, on a land, not Low quality).
+   */
+  extra: ((batch: BoxBatch) => void) | null = null;
+
+  /** `extraParts` = room in the mesh for the `extra` models (LW9). */
+  constructor(parent: THREE.Object3D, on: boolean = lifeFlags().life, extraParts = 0) {
     this.on = on;
     this.group.name = 'realmCritters';
-    this.batch = new BoxBatch(this.group, CRITTER_PARTS_MAX, 'critters');
+    this.batch = new BoxBatch(this.group, CRITTER_PARTS_MAX + extraParts, 'critters');
     this.group.visible = on;
     parent.add(this.group);
   }
@@ -81,6 +88,7 @@ export class RealmCritters3d {
         else this.batch.part(model, { ...pt, rz: (pt.role === 'wingL' ? 1 : -1) * (0.2 + pose.flap) });
       }
     }
+    this.extra?.(this.batch);
     this.batch.end();
     this.shown = shown;
   }
