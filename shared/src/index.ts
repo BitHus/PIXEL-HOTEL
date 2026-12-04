@@ -48,6 +48,7 @@ export * from './woodcut.ts';
 export { bankCatch, bankCatchResult, type CatchRecord, bobberState, catchesOfRank, fishDone, fishInBox, fishPowerOf, fishRecastReady, fishStep, fishTopSpeed, newFishSession, rollCatch, type FishMood } from './fishing.ts';
 export type { FishEvent, FishInput, FishOutcome, FishPhase, FishSession } from './fishing.ts';
 export * from './book.ts';
+export * from './bookLand.ts';
 export * from './npcNav.ts';
 export * from './npcTalk.ts';
 export * from './economy.ts';

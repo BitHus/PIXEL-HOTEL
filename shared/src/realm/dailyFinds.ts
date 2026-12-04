@@ -23,6 +23,7 @@ import {
 import type { GameState } from '../gameState.ts';
 import { applyChange } from '../ledger.ts';
 import { seededRng } from '../rng.ts';
+import { addSeen } from '../seen.ts';
 import type { MaterialId } from '../types.ts';
 import { popRealmBreakDrops } from './drops.ts';
 import { forageSpots } from './forage.ts';
@@ -51,6 +52,9 @@ export interface FindSpot {
   z: number;
   kind: FindKind;
 }
+
+/** LW13 BOOK OF THE LAND: the Player.seen key of a find kind ('find:glint'; count = how many dug up). Written by claimDailyFind; no SAVE bump. */
+export const findSeenKey = (kind: string): string => `find:${kind}`;
 
 /** The UTC day number of a time (days since 1970-01-01 UTC). */
 export const utcDay = (at: number): number => Math.floor(at / 86_400_000);
@@ -285,7 +289,8 @@ export function claimDailyFind(state: GameState, spotId: string, at: number): Da
   const items = findBundle(state.realm.seed, day, spot);
   const logged = applyChange(state, { reason: 'wild_find', ...(decor ? { addFurniture: [decor] } : {}), note: `wild find ${spot.kind} @realm@${spot.id}` }, at);
   if (!logged) return { ok: false, problem: 'no_find' };
-  const marked: GameState = { ...logged, realm: { ...logged.realm, dailyFinds: { day, taken: [...taken, spot.id], count } } };
+  const seen = addSeen(logged.player.seen, findSeenKey(spot.kind), 1, at); // LW13: the Book's Land tab knows which kinds were dug up
+  const marked: GameState = { ...logged, player: { ...logged.player, seen }, realm: { ...logged.realm, dailyFinds: { day, taken: [...taken, spot.id], count } } };
   const popped = popRealmBreakDrops(marked, { x: spot.x, y: spot.y + 1, z: spot.z }, items, 'wild_find', at);
   return { ok: true, state: popped, spot, name: kindDef(spot.kind).name, items, decor };
 }

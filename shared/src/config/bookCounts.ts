@@ -4,3 +4,9 @@
 export const BOOK_STAMP_STEPS: readonly [number, number, number] = [10, 50, 200];
 /** The tavern calendar wall shows this many weeks (this week first). */
 export const CALENDAR_WEEKS = 2;
+
+// LW13 BOOK OF THE LAND (shared/src/bookLand.ts).
+/** A weather counts as SEEN on the land only when it is at least this strong (0..1; the fade at a block edge is not a sighting). Clear sky is seen at once. */
+export const LAND_WEATHER_SEEN_MIN = 0.25;
+/** The device's sightings list never holds more entries than this (the list is the fixed critter + weather kinds; a guard against junk). */
+export const LAND_SIGHTINGS_MAX = 32;
