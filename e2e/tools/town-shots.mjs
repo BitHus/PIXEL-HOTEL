@@ -35,6 +35,7 @@ const SHOTS = [
   ['stall-nw', [1280, 720], [15, 9], 45, 1.7, null, null],
   ['stall-sw', [1280, 720], [14, 26], 45, 1.7, null, null],
   ['stall-se', [1280, 720], [29, 26], 45, 1.7, null, null],
+  ['roofs', [1280, 720], [40, 24], 45, 1.3, null, null],
   ['spot-winter-phone', [412, 915], [24, 20], 45, 1.05, 'midwinter', null],
 ];
 const only = process.argv[3]?.split(',');

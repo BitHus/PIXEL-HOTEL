@@ -96,6 +96,8 @@ export interface BakedPart {
   geo: THREE.BufferGeometry;
   cx: number;
   cz: number;
+  /** Its longest side on the ground (cells): a long piece (a wall, the canal bed) would blow up the bounds of the town part it lands in. */
+  span?: number;
 }
 
 /** Merges baked geometries into one (null when the list is empty) and frees the pieces. */
@@ -125,7 +127,7 @@ export function bakeParts(root: THREE.Object3D): { solid: BakedPart[]; glow: THR
       if (p.glow) glow.push(p.geo);
       else {
         bb.setFromBufferAttribute(p.geo.getAttribute('position') as THREE.BufferAttribute);
-        solid.push({ geo: p.geo, cx: (bb.min.x + bb.max.x) / 2, cz: (bb.min.z + bb.max.z) / 2 });
+        solid.push({ geo: p.geo, cx: (bb.min.x + bb.max.x) / 2, cz: (bb.min.z + bb.max.z) / 2, span: Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) });
       }
     }
   });

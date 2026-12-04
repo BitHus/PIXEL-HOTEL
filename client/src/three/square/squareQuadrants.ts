@@ -6,22 +6,35 @@ import * as THREE from 'three';
 import { cameraOffset, ISO_DISTANCE, ISO_VIEW_H } from '../core/isoCamera.ts';
 import { joinBaked, type BakedPart } from './squareBake.ts';
 
-/** Bins 0..3 = the quadrants (0 NW, 1 NE, 2 SW, 3 SE); 4 = the outskirts (never culled as a quadrant, no shadow caster). */
-export const TOWN_BINS = 5;
-export const OUTSKIRTS = 4;
+/** The town is cut in TOWN_COLS x TOWN_ROWS parts (4 Dec critic pass: 3 x 3, it was 2 x 2 quadrants: a phone window is a narrow strip,
+ * so with nine parts it draws about two thirds of the town's static geometry instead of all of it). Bins 0..8 run west to east, north
+ * to south; the last bin = the outskirts (never culled as a part, no shadow caster). */
+export const TOWN_COLS = 3;
+export const TOWN_ROWS = 3;
+export const OUTSKIRTS = TOWN_COLS * TOWN_ROWS;
+/** LONG pieces (walls, the canal bed, quay edges: longer than LONG_SPAN cells) get a bin of their own that is always drawn, so the nine
+ * parts keep tight bounds and a window really skips the parts it does not see. */
+export const LONG = OUTSKIRTS + 1;
+export const LONG_SPAN = 8;
+export const TOWN_BINS = LONG + 1;
 /** A part whose middle lies farther than this (cells) outside the town's rectangle is outskirts. */
 export const OUTSKIRTS_MARGIN = 2.2;
 
 /** The bin of a part with ground middle (cx, cz) in a town of w x h cells. */
 export function townBin(cx: number, cz: number, w: number, h: number, margin = OUTSKIRTS_MARGIN): number {
   if (cx < -margin || cz < -margin || cx > w + margin || cz > h + margin) return OUTSKIRTS;
-  return (cx < w / 2 ? 0 : 1) + (cz < h / 2 ? 0 : 2);
+  const col = Math.max(0, Math.min(TOWN_COLS - 1, Math.floor((cx / w) * TOWN_COLS)));
+  const row = Math.max(0, Math.min(TOWN_ROWS - 1, Math.floor((cz / h) * TOWN_ROWS)));
+  return col + row * TOWN_COLS;
 }
 
-/** Sorts baked parts into the five town geometries (null = an empty bin). The parts' geometries are merged and freed. */
+/** Sorts baked parts into the town geometries (TOWN_BINS) (null = an empty bin). The parts' geometries are merged and freed. */
 export function splitTown(parts: readonly BakedPart[], w: number, h: number): (THREE.BufferGeometry | null)[] {
   const bins: THREE.BufferGeometry[][] = Array.from({ length: TOWN_BINS }, () => []);
-  for (const p of parts) bins[townBin(p.cx, p.cz, w, h)]!.push(p.geo);
+  for (const p of parts) {
+    const bin = townBin(p.cx, p.cz, w, h);
+    bins[bin !== OUTSKIRTS && (p.span ?? 0) > LONG_SPAN ? LONG : bin]!.push(p.geo);
+  }
   return bins.map((list) => {
     const g = joinBaked(list);
     g?.computeBoundingSphere();

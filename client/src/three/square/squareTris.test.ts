@@ -12,7 +12,7 @@ import { buildStalls } from './stalls3d.ts';
 import { buildSquareLife } from './squareLife3d.ts';
 import { buildSquareWorld } from './squareWorld3d.ts';
 import { setSquareFestival } from './squareFestival3d.ts';
-import { frustumOf, OUTSKIRTS_MARGIN, windowCamera } from './squareQuadrants.ts';
+import { frustumOf, LONG_SPAN, OUTSKIRTS, OUTSKIRTS_MARGIN, TOWN_COLS, TOWN_ROWS, windowCamera } from './squareQuadrants.ts';
 import { BACKDROP_PARTS } from './townBackdrop3d.ts';
 import { squareRoom } from '@pixel-hotel/shared';
 
@@ -144,35 +144,37 @@ describe('castle square triangle budget', () => {
     expect(w.winterPhone.calls).toBeLessThanOrEqual(PHONE_CALLS_CAP);
   }, 120_000);
 
-  it('TM3: the town is four quadrant meshes that stay inside their quarter, one outskirts mesh and one glow mesh', async () => {
+  it('TM3: the town is nine part meshes that stay inside their part, one outskirts mesh and one glow mesh', async () => {
     const b = await build('midwinter');
     const room = squareRoom();
     const w = room.w / 32;
     const h = room.h / 32;
     const named = (n: string): THREE.Mesh | undefined => b.world.children.find((o) => o.name === n) as THREE.Mesh | undefined;
-    const quads = [0, 1, 2, 3].map((q) => named(`town-q${q}`));
+    const quads = Array.from({ length: OUTSKIRTS }, (_v, q) => named(`town-q${q}`));
     let sum = 0;
     quads.forEach((m, q) => {
-      expect(m, `quadrant ${q}`).toBeDefined();
+      expect(m, `part ${q}`).toBeDefined();
       expect(m!.castShadow).toBe(true);
       expect(m!.frustumCulled).toBe(true);
       const g = m!.geometry;
       g.computeBoundingBox();
       const bb = g.boundingBox!;
-      // A part goes whole to the quadrant its middle is in: nothing reaches more than a few cells over the middle lines or the town's edge.
-      const over = 3.5;
-      const x0 = q % 2 === 0 ? -OUTSKIRTS_MARGIN - over : w / 2 - over;
-      const x1 = q % 2 === 0 ? w / 2 + over : w + OUTSKIRTS_MARGIN + over;
-      const z0 = q < 2 ? -OUTSKIRTS_MARGIN - over : h / 2 - over;
-      const z1 = q < 2 ? h / 2 + over : h + OUTSKIRTS_MARGIN + over;
+      // A baked piece goes whole to the part its middle is in: nothing reaches more than a few cells over the cut lines or the town's edge.
+      const over = LONG_SPAN / 2 + 0.6;
+      const col = q % TOWN_COLS;
+      const row = Math.floor(q / TOWN_COLS);
+      const x0 = col === 0 ? -OUTSKIRTS_MARGIN - over : (w * col) / TOWN_COLS - over;
+      const x1 = col === TOWN_COLS - 1 ? w + OUTSKIRTS_MARGIN + over : (w * (col + 1)) / TOWN_COLS + over;
+      const z0 = row === 0 ? -OUTSKIRTS_MARGIN - over : (h * row) / TOWN_ROWS - over;
+      const z1 = row === TOWN_ROWS - 1 ? h + OUTSKIRTS_MARGIN + over : (h * (row + 1)) / TOWN_ROWS + over;
       expect(bb.min.x, `q${q} min x`).toBeGreaterThanOrEqual(x0);
       expect(bb.max.x, `q${q} max x`).toBeLessThanOrEqual(x1);
       expect(bb.min.z, `q${q} min z`).toBeGreaterThanOrEqual(z0);
       expect(bb.max.z, `q${q} max z`).toBeLessThanOrEqual(z1);
       sum += trisOf(m!);
     });
-    // No quadrant carries most of the town.
-    for (const m of quads) expect(trisOf(m!)).toBeLessThan(sum * 0.45);
+    // No part carries most of the town.
+    for (const m of quads) expect(trisOf(m!)).toBeLessThan(sum * 0.3);
     expect(named('town-outskirts')?.castShadow).toBe(false);
     // TM6a NO PLATE: the land runs on past the walls (it is part of the outskirts mesh) and four backdrop sides stand round the town; none casts a shadow.
     named('town-outskirts')!.geometry.computeBoundingBox();
@@ -205,8 +207,8 @@ describe('castle square triangle budget', () => {
 const WHOLE_CAPS = { plain: 86_000, winter: 90_000 };
 /** Draw calls: the whole town (TM5 had 72) and the phone's worst window (TM5 had 53: at most +10). */
 // 4 Dec critic pass: the backdrop sides are cut in three (each culled alone: the phone window lost 2.7k triangles and, with the
-// dolls' contact shadows culled, 11 calls), so the whole town may count 114.
-const CALLS_CAP = 114;
+// dolls' contact shadows culled, 11 calls), and the town's static mesh is cut in nine parts + one mesh of long pieces (walls, canal bed), so the whole town may count 120.
+const CALLS_CAP = 120;
 const PHONE_CALLS_CAP = 63;
 /** The worst camera window: the phone is the real limit. */
 const WINDOW_CAPS = { plainPhone: 45_000, plainPc: WHOLE_CAPS.plain, winterPhone: 48_000, winterPc: WHOLE_CAPS.winter };

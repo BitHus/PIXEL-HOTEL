@@ -83,7 +83,7 @@ describe('TM7 real houses', () => {
       expect(f.w).toBeGreaterThan(b.w - 0.5);
       expect(f.d).toBeGreaterThan(b.d - 0.6);
       expect(f.ridgeY).toBeGreaterThan(f.wallH + 0.8);
-      expect(f.ridgeY).toBeLessThan(f.wallH + 1.8);
+      expect(f.ridgeY).toBeLessThan(f.wallH + 2.2); // the steepest pitch rises 2.15
       const box = houseBounds(b);
       expect(box.maxX - box.minX).toBeCloseTo(b.w - 0.1);
       expect(box.maxY).toBeGreaterThan(1.5);
@@ -105,7 +105,7 @@ describe('TM7 real houses', () => {
       });
       total += n;
       expect(n, b.name).toBeGreaterThan(120);
-      expect(n, b.name).toBeLessThan(620);
+      expect(n, b.name).toBeLessThan(760); // owner 4 Dec: tiled courses, fascia, barge boards, a ridge cap, a chimney pot
       const bb = new THREE.Box3().setFromObject(g);
       expect(bb.min.x, b.name).toBeGreaterThan(b.col - 0.9);
       expect(bb.max.x, b.name).toBeLessThan(b.col + b.w + 0.9);
@@ -113,7 +113,7 @@ describe('TM7 real houses', () => {
       expect(bb.max.z, b.name).toBeLessThan(b.row + b.d + 0.9);
       expect(bb.max.y, b.name).toBeLessThan(7);
     });
-    expect(total / TOWN.buildings.length).toBeLessThan(380);
+    expect(total / TOWN.buildings.length).toBeLessThan(450); // 330 before the thick tiled roofs (owner 4 Dec)
   });
 
   it('deep snow adds a slab per slope; a chimney stands on its own roof', () => {

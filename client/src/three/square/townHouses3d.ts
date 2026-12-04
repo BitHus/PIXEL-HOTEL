@@ -10,7 +10,7 @@
 // Original code-built art, Endesga palette names only. No rules here: a house is a blocking data piece; only the tavern has a door.
 import * as THREE from 'three';
 import { roofOddTile, TOWN, townFacades, type FacadeLook, type PaletteName, type ShopSign, type TownBuilding } from '@pixel-hotel/shared';
-import { box, mat } from '../kit.ts';
+import { box, cyl, hex, mat } from '../kit.ts';
 
 type Tone = PaletteName | THREE.Material;
 const material = (c: Tone): THREE.Material => (typeof c === 'string' ? mat(c) : c);
@@ -81,8 +81,12 @@ export interface FacadeBox {
 /** Floor heights: the ground floor and every floor above it. */
 export const FLOOR_H0 = 1.3;
 export const FLOOR_H = 1.12;
-const ROOF_TILT = 0.72;
-const ROOF_RISE_MAX = 1.75;
+/** Owner 4 Dec (roofs: 'varied pitch'): a house's roof is shallow, middling or steep (picked from its place, stable), each with its own
+ * highest rise. */
+export const ROOF_PITCHES: readonly { tilt: number; rise: number }[] = [{ tilt: 0.6, rise: 1.5 }, { tilt: 0.72, rise: 1.75 }, { tilt: 0.86, rise: 2.15 }];
+export function roofPitch(b: TownBuilding): { tilt: number; rise: number } {
+  return b.typeId === 'town_tavern' ? ROOF_PITCHES[1]! : ROOF_PITCHES[(b.col * 7 + b.row * 13 + b.w * 3 + b.floors) % ROOF_PITCHES.length]!;
+}
 const EAVE = 0.26;
 const JETTY = 0.16;
 
@@ -111,7 +115,8 @@ function dims(b: TownBuilding, jetty: boolean): HouseDims {
   const jut = jetty ? JETTY * (b.floors - 1) : 0;
   const ridge = b.gable ? 'z' : 'x';
   const half = (ridge === 'x' ? D + jut : W) / 2 + EAVE;
-  const rise = Math.min(ROOF_RISE_MAX, Math.tan(ROOF_TILT) * half);
+  const pitch = roofPitch(b);
+  const rise = Math.min(pitch.rise, Math.tan(pitch.tilt) * half);
   return { W, D, wallH, jut, ridge, half, rise, ridgeY: wallH + rise, yaw: YAW[b.front] ?? 0 };
 }
 
@@ -202,31 +207,52 @@ function shopSign(p: THREE.Object3D, x: number, front: number, kind: ShopSign): 
   }
 }
 
+const mixes = new Map<string, THREE.MeshStandardMaterial>();
+/** A tile shade between two tile tones (a third of the way: the bake only reads the colour). */
+function tileMix(a: PaletteName, b: PaletteName): THREE.MeshStandardMaterial {
+  const key = `${a}>${b}`;
+  let m = mixes.get(key);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ color: new THREE.Color(hex(a)).lerp(new THREE.Color(hex(b)), 0.38), roughness: 0.9 });
+    mixes.set(key, m);
+  }
+  return m;
+}
+
 /** One roof slope in tile courses: `len` along the ridge, from the eave (at `run` from the ridge, height y0) up to the ridge (y1).
  * Built in a frame whose +z points DOWN the slope's fall line on the ground; each course is a plate, lifted a hair at its lower edge. */
-function slope(p: THREE.Object3D, len: number, run: number, y0: number, y1: number, tiles: readonly [PaletteName, PaletteName], odd: PaletteName, seed: number, snow: boolean): void {
-  const n = Math.max(4, Math.min(7, Math.round(run / 0.34)));
+function slope(p: THREE.Object3D, len: number, run: number, y0: number, y1: number, tiles: readonly [PaletteName, PaletteName], odd: PaletteName, seed: number, snow: boolean, edge: PaletteName = tiles[1]): void {
+  const n = Math.max(4, Math.min(6, Math.round(run / 0.4)));
   const tilt = Math.atan2(y1 - y0, run);
   const along = Math.hypot(run, y1 - y0);
+  // Owner 4 Dec: the courses read as TILES: every course is laid in tiles of two shades, each row half a tile off the row above
+  // (a brick bond), now and then a weathered one; every course is lifted a hair at its lower edge (stepped).
+  const m = Math.max(2, Math.round(len / 0.95));
+  const tw = len / m;
   for (let i = 0; i < n; i++) {
     const u = (i + 0.5) / n; // 0 at the ridge, 1 at the eave
-    const g = new THREE.Mesh(new THREE.PlaneGeometry(len, along / n + 0.03), mat(tiles[(i + seed) % 2]!));
-    g.rotation.x = -Math.PI / 2 + tilt - 0.035;
-    g.position.set(0, y1 - (y1 - y0) * u + 0.012, run * u);
-    g.castShadow = true;
-    g.receiveShadow = true;
-    p.add(g);
+    const shift = i % 2 ? tw / 2 : 0;
+    for (let j = 0; j <= (i % 2 ? m : m - 1); j++) {
+      const a = Math.max(-len / 2, -len / 2 + j * tw - shift);
+      const b = Math.min(len / 2, -len / 2 + (j + 1) * tw - shift);
+      if (b - a < 0.02) continue;
+      const k = (seed * 7 + i * 13 + j * 29) % 11;
+      // The course keeps its own shade (bands, as tile roofs show from afar); every other tile in it is a touch toward the other shade.
+      const g = new THREE.Mesh(new THREE.PlaneGeometry(b - a, along / n + 0.03), k === 0 ? mat(odd) : j % 2 ? tileMix(tiles[(i + seed) % 2]!, tiles[(i + seed + 1) % 2]!) : mat(tiles[(i + seed) % 2]!));
+      g.rotation.x = -Math.PI / 2 + tilt - 0.05;
+      g.position.set((a + b) / 2, y1 - (y1 - y0) * u + 0.014, run * u);
+      g.castShadow = true;
+      g.receiveShadow = true;
+      p.add(g);
+    }
   }
-  // A few odd tiles (weathered or replaced) lying on the courses.
-  for (let k = 0; k < 2; k++) {
-    const u = 0.25 + ((seed * 7 + k * 5) % 5) * 0.12;
-    const t = new THREE.Mesh(new THREE.PlaneGeometry(0.5 + (k % 2) * 0.3, along / n - 0.06), mat(odd));
-    t.rotation.x = -Math.PI / 2 + tilt - 0.035;
-    t.position.set((((seed * 13 + k * 31) % 7) / 7 - 0.5) * (len - 1), y1 - (y1 - y0) * u + 0.03, run * u);
-    p.add(t);
+  // THICKNESS: a deep fascia board under the eave and a barge board up each verge, so the roof is a slab, not a sheet.
+  box(p, len + 0.06, 0.16, 0.1, edge, 0, y0 - 0.15, run - 0.02, 0);
+  for (const s of [-1, 1]) {
+    const barge = box(p, 0.1, 0.15, along + 0.06, edge, 0, 0, 0, 0);
+    barge.rotation.x = tilt;
+    barge.position.set(s * (len / 2 + 0.01), (y0 + y1) / 2 - 0.05, run / 2);
   }
-  // The eave's edge (the tiles' thickness, seen from the street).
-  plate(p, len, 0.09, tiles[1], 0, y0 - 0.075, run + 0.012);
   if (snow) {
     // DEEP SNOW: a thick slab over the slope from the ridge almost to the eave.
     const slab = box(p, len + 0.06, 0.15, along * 0.9, 'white', 0, 0, 0, 0);
@@ -248,10 +274,11 @@ function roof(p: THREE.Object3D, h: HouseDims, look: FacadeLook, seed: number, s
   for (const s of [1, -1]) {
     const side = new THREE.Group();
     if (s < 0) side.rotation.y = Math.PI;
-    slope(side, len, h.half, eaveY, h.ridgeY, look.tiles, odd, seed + (s > 0 ? 0 : 1), snow);
+    slope(side, len, h.half, eaveY, h.ridgeY, look.tiles, odd, seed + (s > 0 ? 0 : 1), snow, snow ? 'white' : look.ridge);
     r.add(side);
   }
-  box(r, len + 0.04, 0.13, 0.2, snow ? 'white' : look.ridge, 0, h.ridgeY - 0.05, 0, 0);
+  // The ridge cap: a thick beam over the top course, a knob at each end.
+  box(r, len + 0.1, 0.17, 0.26, snow ? 'white' : look.ridge, 0, h.ridgeY - 0.07, 0, 0);
   // Gable ends: plaster up to the ridge, a king post and a collar beam.
   const span = h.half - EAVE;
   for (const s of [1, -1] as const) {
@@ -286,7 +313,9 @@ function roof(p: THREE.Object3D, h: HouseDims, look: FacadeLook, seed: number, s
     const base = h.wallH + h.rise * 0.35;
     box(p, 0.42, c.y - base, 0.42, 'slate', c.x, base, c.z, 0);
     box(p, 0.5, 0.08, 0.5, snow ? 'white' : 'steel', c.x, c.y - 0.08, c.z, 0);
-    plate(p, 0.24, 0.24, 'outline', c.x, c.y + 0.004, c.z, 'y');
+    // A clay chimney pot (the smoke rises from it).
+    cyl(p, 0.1, 0.14, 0.2, 'clay', c.x, c.y, c.z, 5);
+    plate(p, 0.12, 0.12, 'outline', c.x, c.y + 0.204, c.z, 'y');
   }
 }
 

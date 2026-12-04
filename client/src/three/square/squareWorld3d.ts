@@ -27,7 +27,7 @@ import { canalBed, canalBridges, canalGates, canalHole, canalPosts, wheelMount, 
 import { stepTownFade, townBlocks, type FadeBlock } from './townFade3d.ts';
 import { townGroundGeometry, townGroundTexture } from './townGround3d.ts';
 import { townProps } from './townProps3d.ts';
-import { OUTSKIRTS, splitTown } from './squareQuadrants.ts';
+import { LONG, OUTSKIRTS, splitTown } from './squareQuadrants.ts';
 import { buildTownBackdrop, townLandGeometry } from './townBackdrop3d.ts';
 import { createTownSmoke } from './townSmoke3d.ts';
 
@@ -422,7 +422,7 @@ export function buildSquareWorld(room: Room): World {
   town.forEach((geo, q) => {
     if (!geo) return;
     const solid = new THREE.Mesh(geo, bakedSolid);
-    solid.name = q === OUTSKIRTS ? 'town-outskirts' : `town-q${q}`;
+    solid.name = q === OUTSKIRTS ? 'town-outskirts' : q === LONG ? 'town-long' : `town-q${q}`;
     solid.castShadow = q !== OUTSKIRTS; // the keep's shadow falls behind the wall, away from the town
     solid.receiveShadow = true;
     group.add(solid);

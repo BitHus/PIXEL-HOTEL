@@ -1,16 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { ISO_VIEW_H } from '../core/isoCamera.ts';
-import { frustumOf, OUTSKIRTS, OUTSKIRTS_MARGIN, splitTown, townBin, windowCamera } from './squareQuadrants.ts';
+import { frustumOf, LONG, OUTSKIRTS, OUTSKIRTS_MARGIN, splitTown, townBin, windowCamera } from './squareQuadrants.ts';
 import { openBox, plate } from './townHouses3d.ts';
 
 describe('TM3 town quadrants', () => {
   it('a part goes to the quadrant its middle is in; far outside the town = the outskirts', () => {
     expect(townBin(5, 5, 48, 36)).toBe(0);
-    expect(townBin(40, 5, 48, 36)).toBe(1);
-    expect(townBin(5, 30, 48, 36)).toBe(2);
-    expect(townBin(40, 30, 48, 36)).toBe(3);
-    expect(townBin(24, 18, 48, 36)).toBe(3); // the middle lines belong to the east / south side
+    expect(townBin(40, 5, 48, 36)).toBe(2);
+    expect(townBin(5, 30, 48, 36)).toBe(6);
+    expect(townBin(40, 30, 48, 36)).toBe(8);
+    expect(townBin(24, 18, 48, 36)).toBe(4); // the middle part (3 x 3 since the 4 Dec critic pass)
+    expect(townBin(16, 12, 48, 36)).toBe(4); // a cut line belongs to the east / south side
     expect(townBin(-1.6, -0.6, 48, 36)).toBe(0); // the corner tower just outside the wall
     expect(townBin(24, -4.6, 48, 36)).toBe(OUTSKIRTS); // the keep
     expect(townBin(24, 36 + OUTSKIRTS_MARGIN + 1, 48, 36)).toBe(OUTSKIRTS);
@@ -26,10 +27,15 @@ describe('TM3 town quadrants', () => {
     };
     const parts = [[2, 2], [3, 3], [40, 2], [2, 30], [40, 30], [24, -9]].map(([x, z]) => ({ geo: tri(x!, z!), cx: x!, cz: z! }));
     const out = splitTown(parts, 48, 36);
-    expect(out.length).toBe(5);
-    expect(out.map((g) => (g ? g.getAttribute('position').count / 3 : 0))).toEqual([2, 1, 1, 1, 1]);
+    expect(out.length).toBe(11);
+    expect(out.map((g) => (g ? g.getAttribute('position').count / 3 : 0))).toEqual([2, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0]);
     expect(out[0]!.boundingSphere!.center.x).toBeLessThan(10);
-    expect(out[3]!.boundingSphere!.center.x).toBeGreaterThan(30);
+    expect(out[8]!.boundingSphere!.center.x).toBeGreaterThan(30);
+    // A long piece (a wall) goes to the LONG bin, wherever its middle lies; a long piece far outside stays outskirts.
+    const long = splitTown([{ geo: tri(2, 2), cx: 12, cz: 0, span: 24 }, { geo: tri(2, 2), cx: 24, cz: -9, span: 24 }, { geo: tri(2, 2), cx: 2, cz: 2, span: 3 }], 48, 36);
+    expect(long[LONG]!.getAttribute('position').count / 3).toBe(1);
+    expect(long[OUTSKIRTS]!.getAttribute('position').count / 3).toBe(1);
+    expect(long[0]!.getAttribute('position').count / 3).toBe(1);
     expect(splitTown([], 48, 36).every((g) => g === null)).toBe(true);
   });
 
