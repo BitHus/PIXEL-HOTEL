@@ -30,6 +30,8 @@ export class DodgeFx3d {
   private readonly q = new THREE.Quaternion();
   private readonly up = new THREE.Vector3(0, 1, 0);
   private readonly c = new THREE.Color();
+  private readonly pos = new THREE.Vector3();
+  private readonly scl = new THREE.Vector3();
   /** Arrows between two ticks: the last rule position and when it was seen (s), so the flight is smooth. */
   private readonly seen = new Map<number, { x: number; y: number; at: number }>();
   private readonly cueAt = new Map<DodgeCue, number>();
@@ -76,7 +78,7 @@ export class DodgeFx3d {
     const mid = (a + b) / 2;
     const yaw = Math.atan2(dx, dz) + (diamond ? Math.PI / 4 : 0);
     this.q.setFromAxisAngle(this.up, yaw);
-    this.m.compose(new THREE.Vector3(x1 + dx * mid, 0.04, z1 + dz * mid), this.q, new THREE.Vector3(diamond ? w : w, 1, diamond ? w : Math.max(0.01, b - a)));
+    this.m.compose(this.pos.set(x1 + dx * mid, 0.04, z1 + dz * mid), this.q, this.scl.set(w, 1, diamond ? w : Math.max(0.01, b - a)));
     this.bars.setMatrixAt(this.n, this.m);
     this.bars.setColorAt(this.n, this.c.copy(color).multiplyScalar(bright));
     this.n++;
@@ -127,7 +129,7 @@ export class DodgeFx3d {
       const z = s.y / U + s.dy * ahead;
       if (na >= ARROWS || !lit.has(Math.floor(s.y / U) * cols + Math.floor(s.x / U))) continue;
       this.q.setFromAxisAngle(this.up, Math.atan2(s.dx, s.dy));
-      this.m.compose(new THREE.Vector3(x, 0.72, z), this.q, new THREE.Vector3(1, 1, 1));
+      this.m.compose(this.pos.set(x, 0.72, z), this.q, this.scl.set(1, 1, 1));
       this.arrows.setMatrixAt(na++, this.m);
       this.bar(x, z, s.dx, s.dy, -0.3, 0.3, 0.07, AIM_HOT, s.spent ? 0.25 : 0.8);
     }
@@ -143,7 +145,7 @@ export class DodgeFx3d {
       const k = beam ? Math.min(1, Math.max(0, (run.timeMs - beam.warnAt) / Math.max(1, beam.fireAt - beam.warnAt))) : 0;
       this.q.setFromAxisAngle(this.up, reduced ? 0 : t * (1 + 3 * k));
       const s = 1 + 0.6 * k;
-      this.m.compose(new THREE.Vector3(em.x1 / U + 0.12, 0.55, em.y1 / U), this.q, new THREE.Vector3(s, s * 1.3, s));
+      this.m.compose(this.pos.set(em.x1 / U + 0.12, 0.55, em.y1 / U), this.q, this.scl.set(s, s * 1.3, s));
       this.eyes.setMatrixAt(ne, this.m);
       this.eyes.setColorAt(ne, this.c.copy(LASER).lerp(CORE, k * 0.8));
       ne++;
