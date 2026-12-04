@@ -83,6 +83,8 @@ export const FURNITURE_ICONS: readonly string[] = [
   'brass_post', 'kings_banner', 'midwinter_banner', 'brass_wall_lantern', 'glass_lamp', 'heartwood_throne', 'stair_runner', 'pet_basket',
   'dice_cup', 'spice_bundle', 'writing_desk', 'hunters_table', 'shell_lamp', 'gumdrop_lamp', 'vine_bench', 'tankard_rack', 'stove',
   'banner_stand', 'lollipop_lamp',
+  // TP3 trophies round 1 (models/trophies.ts): bag / Book picture = the world piece (bake: --set=furniture --only=trophy_)
+  'trophy_fish', 'trophy_flotsam', 'trophy_crops', 'trophy_ores', 'trophy_brews', 'trophy_cellar', 'trophy_dishes', 'trophy_blocks',
 ];
 /** ICONS R11 kept 43 pieces on their old picture; ICONS R12 moved all of them to FURNITURE_ICONS (gold_ingot is an ORES charm, not a
  *  furniture bake). A piece whose world model loses its identity at 32 px goes back here, with the reason in a comment. */

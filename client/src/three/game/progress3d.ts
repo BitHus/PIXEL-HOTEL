@@ -37,6 +37,8 @@ import { prefixedStorage } from '../core/storage3d.ts';
 import { createBookPanel } from '../../ui/bookPanel.ts';
 import '../../ui/bookLand.css';
 import { lifeFlags } from '../../api/lifeFlags.ts';
+import { trophiesOn } from '../../api/trophyFlag.ts';
+import { createTrophies3d } from './trophies3d.ts';
 import { loadSightings } from '../../api/landSightings.ts';
 import { startLandSightings } from './landSightings3d.ts';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
@@ -158,6 +160,8 @@ export function setupProgress3d(h: Progress3dHooks) {
   panels.add('workshop', workshop.el);
 
   // ---------- Book ----------
+  // TP2 TROPHIES (?trophies=1): the Trophies tab, its Take, the ready toast and the Book dot (three/game/trophies3d.ts).
+  const trophies = trophiesOn() ? createTrophies3d(api, toast, after) : null;
   const book = createBookPanel(ui, (tab, percent) => {
     void api.claimBookReward(tab, percent).then(async (claim) => {
       if (claim !== null) {
@@ -166,15 +170,17 @@ export function setupProgress3d(h: Progress3dHooks) {
       }
       await after();
     });
-  }, { land: bookLandOn(lifeFlags()) });
+  }, { land: bookLandOn(lifeFlags()), ...(trophies ? { trophies } : {}) });
+  trophies?.attach(book);
   startLandSightings(() => Date.now()); // LW13: critters and weather seen on the land (this device only; behind ?life=1)
   panels.add('book', book.el, () => {
     void api.getPlayer().then(async (p) => {
       // LW13 BOOK OF THE LAND: the land facts of the save + this device's sightings (read when the Book opens).
       if (bookLandOn(lifeFlags())) book.setLand(landFacts({ realm: (await api.getRealm()).realm, player: p }, loadSightings()));
+      const ready = trophies ? await trophies.update(p) : 0;
       book.refresh(p, true);
       await api.bookOpened();
-      bookBtn.querySelector<HTMLElement>('.new-dot')!.hidden = true;
+      bookBtn.querySelector<HTMLElement>('.new-dot')!.hidden = ready === 0; // a ready trophy keeps the dot until it is taken
     });
   });
 
@@ -285,6 +291,11 @@ export function setupProgress3d(h: Progress3dHooks) {
     workshop.refresh(p);
     if (panels.open === 'book') book.refresh(p);
     else bookBtn.querySelector<HTMLElement>('.new-dot')!.hidden = newEntries(p.seen, p.bookOpenedAt).length === 0;
+    if (trophies) {
+      void trophies.update(p).then((ready) => {
+        if (ready > 0) bookBtn.querySelector<HTMLElement>('.new-dot')!.hidden = false;
+      });
+    }
     skillsBtn.querySelector<HTMLElement>('.new-dot')!.hidden = pointsFree(p) === 0;
     // Any change (a buy, a placed piece, a run) may have finished a quest: its gems show now, not at the next panel.
     void questGains();

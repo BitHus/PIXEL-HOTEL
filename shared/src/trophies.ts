@@ -175,6 +175,11 @@ export function trophyProgress(state: TrophyFacts, set: TrophySet): { found: num
   return { found: members.filter((id) => memberFound(state, set.rule, id)).length, total: members.length };
 }
 
+/** TP2: the members of a set the player does not have yet, in data order (the Book's Trophies row unfolds to these). */
+export function trophyMissing(state: TrophyFacts, set: TrophySet): string[] {
+  return trophyMembers(set).filter((id) => !memberFound(state, set.rule, id));
+}
+
 export type TrophyState = 'later' | 'locked' | 'ready' | 'taken';
 
 /** True when the set can be worked on now (rule S3 and its feature switch). */

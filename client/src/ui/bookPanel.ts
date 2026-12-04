@@ -42,6 +42,10 @@ import {
   landProgress,
   landRewards,
   landSightingsProgress,
+  getTrophySet,
+  trophyMissing,
+  type GameState,
+  type TrophyRow,
   type BookEntry,
   type BookTab,
   type LandEntry,
@@ -51,6 +55,18 @@ import {
   type Player,
 } from '@pixel-hotel/shared';
 import { type BookFact, bookCardFacts, bookCardStatus } from './bookCardText.ts';
+import {
+  TROPHY_MISSING_SHOWN,
+  barrelStepLabel,
+  trophyCount,
+  trophyHeadLine,
+  trophyMemberKind,
+  trophyMemberLabel,
+  trophyMetalWord,
+  trophyPercent,
+  trophyStatus,
+} from './bookTrophiesText.ts';
+import './bookTrophies.css';
 import { landCardFacts, landCardStatus, landFoundLine, landSightingsLine } from './bookLandText.ts';
 import { el, textButton } from './dom.ts';
 import { furnitureIconUrl, materialIconUrl } from './itemIcon.ts';
@@ -65,15 +81,19 @@ export interface BookPanel {
   refresh(player: Player, fresh?: boolean): void;
   /** LW13: the facts of the Land tab (the save's land facts + this device's sightings); set before refresh. Only with opts.land. */
   setLand(facts: LandFacts | null): void;
+  /** TP2: the Trophies rows (GameAPI getTrophies) + the facts their missing members are read from; redraws when that tab is open. Only with opts.trophies. */
+  setTrophies(rows: readonly TrophyRow[], facts: Pick<GameState, 'player' | 'realm'> | null): void;
 }
 
 export interface BookPanelOptions {
   /** LW13 BOOK OF THE LAND: show the Land tab (the realm life flag; shared bookLandOn). */
   land?: boolean;
+  /** TP2 TROPHIES: show the Trophies tab (trophiesOn()); take = the row's Take button (set id or barrel trophy id). */
+  trophies?: { take(id: string): void };
 }
 
 /** G4 REGULARS: an extra Book view (no rewards, not in the Book percent): the six locals, met or not. */
-type BookView = BookTab | 'regulars' | 'land';
+type BookView = BookTab | 'regulars' | 'land' | 'trophies';
 
 /** LW13: one picture per land group (placeholders from the house icon set until the artist draws each entry). */
 const LAND_ICONS: Record<LandGroup, IconName> = { landmark: 'map', lantern: 'lantern', find: 'shovel', critter: 'sprout', weather: 'look' };
@@ -130,6 +150,10 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
   let tab: BookView = 'materials';
   let player: Player | null = null;
   let land: LandFacts | null = null;
+  let trophyRows: readonly TrophyRow[] = [];
+  let trophyFacts: Pick<GameState, 'player' | 'realm'> | null = null;
+  /** TP2: the set rows unfolded to their missing entries (kept across redraws while the Book stays open). */
+  const unfolded = new Set<string>();
   /** The keys that were new when the Book was opened (they keep their mark while it stays open). */
   let fresh = new Set<string>();
 
@@ -363,6 +387,105 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     mark(tab);
   };
 
+  // ---------- TP2 TROPHIES ----------
+  /** The Take button (44 px): never unfolds the row it sits in. */
+  const takeButton = (r: TrophyRow): HTMLButtonElement => {
+    const b = textButton('Take', () => opts.trophies?.take(r.id), 'trophy-take');
+    b.title = `Take ${r.trophyName}`;
+    b.setAttribute('aria-label', b.title);
+    b.addEventListener('click', (ev) => ev.stopPropagation());
+    return b;
+  };
+  /** The metal: a small square in its colour + the word (never colour alone). */
+  const metalTag = (r: TrophyRow): HTMLElement => {
+    const m = el('span', `trophy-metal metal-${r.metal}`);
+    m.append(el('i'), el('span', '', trophyMetalWord(r.metal)));
+    return m;
+  };
+  /** The unfolded part: the prize, the how-to line and the missing entries (??? until the Book knows them; never where). */
+  const trophyUnfold = (r: TrophyRow): HTMLElement => {
+    const box = el('div', 'trophy-unfold');
+    const prize = el('div', 'trophy-prize');
+    prize.append(el('span', '', 'Prize: '), rankName('span', 'trophy-prize-name', r.trophyName, r.trophy));
+    box.append(prize, el('div', 'trophy-hint', r.hint));
+    const set = getTrophySet(r.id);
+    if (r.state !== 'locked' || !set || !trophyFacts) return box;
+    const missing = trophyMissing(trophyFacts, set);
+    const list = el('div', 'trophy-missing');
+    for (const id of missing.slice(0, TROPHY_MISSING_SHOWN)) {
+      const kind = trophyMemberKind(id);
+      const label = trophyMemberLabel(id, trophyFacts.player.seen);
+      const chip = el('div', `trophy-miss${label === '???' ? ' unknown' : ''}`);
+      if (kind !== 'other') chip.append(icon(kind === 'enemy' ? enemyIconUrl(id) : iconUrl({ kind: kind === 'material' ? 'material' : 'furniture', id }), false));
+      chip.append(el('span', 'trophy-miss-name', label));
+      list.appendChild(chip);
+    }
+    if (missing.length > TROPHY_MISSING_SHOWN) list.appendChild(el('div', 'trophy-miss more', `+${missing.length - TROPHY_MISSING_SHOWN} more`));
+    box.append(el('div', 'trophy-missing-title', `Still missing: ${missing.length}`), list);
+    return box;
+  };
+  const trophyRow = (r: TrophyRow): HTMLElement[] => {
+    const row = el('div', `trophy-row ${r.state} metal-${r.metal}`);
+    const main = el('div', 'trophy-main');
+    const sub = el('div', 'trophy-sub');
+    sub.append(metalTag(r));
+    const status = trophyStatus(r);
+    if (status) sub.append(el('span', 'trophy-status', status));
+    main.append(el('div', 'trophy-name', r.name), sub);
+    if (r.state === 'locked' || r.state === 'ready') {
+      const bar = el('div', 'skin-bar trophy-bar');
+      const fill = el('i');
+      fill.style.width = `${trophyPercent(r)}%`;
+      bar.appendChild(fill);
+      main.appendChild(bar);
+    }
+    const side = el('div', 'trophy-side');
+    side.append(r.state === 'ready' ? takeButton(r) : el('span', 'trophy-count', r.state === 'later' ? '' : trophyCount(r)));
+    row.append(icon(furnitureIconUrl(r.trophy), r.state === 'taken'), main, side);
+    const open = unfolded.has(r.id);
+    row.tabIndex = 0;
+    row.setAttribute('role', 'button');
+    row.setAttribute('aria-expanded', String(open));
+    // Unfold IN PLACE (no redraw): a redraw would detach the tapped row mid-click, and a click on a detached node reads as a tap
+    // outside the panel (it closed the Book in the headless check).
+    const toggle = (): void => {
+      const next = row.nextElementSibling;
+      if (unfolded.delete(r.id)) {
+        if (next?.classList.contains('trophy-unfold')) next.remove();
+      } else {
+        unfolded.add(r.id);
+        row.after(trophyUnfold(r));
+      }
+      row.setAttribute('aria-expanded', String(unfolded.has(r.id)));
+    };
+    row.addEventListener('click', toggle);
+    row.addEventListener('keydown', (ev) => {
+      if (ev.target !== row || (ev.key !== 'Enter' && ev.key !== ' ')) return;
+      ev.preventDefault();
+      toggle();
+    });
+    return open ? [row, trophyUnfold(r)] : [row];
+  };
+  const drawTrophies = (): void => {
+    const sets = trophyRows.filter((r) => r.kind === 'set');
+    const barrels = trophyRows.filter((r) => r.kind === 'barrel');
+    const line = el('div', 'book-progress');
+    line.append(el('span', 'book-found', trophyHeadLine(trophyRows)), el('span', 'book-total', 'Pocket Barrels'));
+    // The Pocket Barrel steps (5 / 10 / all): the house reward boxes; a ready one carries its own Take.
+    const steps = el('div', 'book-rewards trophy-barrels');
+    for (const b of barrels) {
+      const box = el('div', `book-reward ${b.state}`);
+      box.title = b.name;
+      box.append(el('span', 'book-reward-step', barrelStepLabel(b)));
+      if (b.state === 'ready') box.appendChild(takeButton(b));
+      else box.appendChild(el('span', 'book-reward-gold', b.state === 'taken' ? 'Taken' : trophyCount(b)));
+      steps.appendChild(box);
+    }
+    head.replaceChildren(el('div', 'catalog-name', 'Trophies'), line, steps, el('div', 'panel-info', 'Complete a set to earn its trophy. Tap a row to see what is missing.'));
+    grid.replaceChildren(...sets.flatMap(trophyRow));
+    mark(tab);
+  };
+
   /** After a redraw: the open sheet shows the fresh numbers (or folds when its card is gone). */
   const keepSheet = (): void => {
     if (openKey && details.has(openKey)) showSheet(openKey);
@@ -374,6 +497,11 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     if (!p) return;
     details = new Map();
     cards.clear();
+    grid.classList.toggle('trophy-list', tab === 'trophies');
+    if (tab === 'trophies') {
+      drawTrophies();
+      return keepSheet();
+    }
     if (tab === 'regulars') {
       drawRegulars(p);
       return keepSheet();
@@ -421,10 +549,11 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
 
   const mark = tabBar(
     shell.tabs,
-    [...BOOK_TABS.map((t) => [t, TAB_ICONS[t], BOOK_TAB_NAMES[t]] as const), ...(opts.land ? [['land', 'map', LAND_TAB_NAME] as const] : []), ['regulars', 'heart', 'Regulars'] as const],
+    [...BOOK_TABS.map((t) => [t, TAB_ICONS[t], BOOK_TAB_NAMES[t]] as const), ...(opts.land ? [['land', 'map', LAND_TAB_NAME] as const] : []), ...(opts.trophies ? [['trophies', 'level', 'Trophies'] as const] : []), ['regulars', 'heart', 'Regulars'] as const],
     (t) => {
       tab = t;
       closeSheet();
+      unfolded.clear();
       shell.body.scrollTop = 0;
       draw();
     },
@@ -439,6 +568,11 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     },
     setLand(facts) {
       land = facts;
+    },
+    setTrophies(rows, facts) {
+      trophyRows = rows;
+      trophyFacts = facts;
+      if (tab === 'trophies' && player) draw();
     },
   };
 }

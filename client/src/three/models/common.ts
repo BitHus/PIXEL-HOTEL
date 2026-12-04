@@ -137,7 +137,8 @@ function bake(raw: THREE.Group): THREE.Group {
     const src = o.geometry as THREE.BufferGeometry;
     const geo = src.index ? src.toNonIndexed() : src.clone();
     src.dispose();
-    for (const name of Object.keys(geo.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'uv') geo.deleteAttribute(name);
+    const keepColor = (o.material as THREE.MeshStandardMaterial).vertexColors === true; // softBake parts (trophies) carry their tones as vertex colours
+    for (const name of Object.keys(geo.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'uv' && !(keepColor && name === 'color')) geo.deleteAttribute(name);
     geo.applyMatrix4(o.matrixWorld);
     const list = byMat.get(o.material as THREE.Material) ?? [];
     list.push(geo);
