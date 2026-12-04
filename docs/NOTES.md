@@ -19682,3 +19682,31 @@ START-UP AUDIT (L9, 3 Dec, code reading): first load = main.ts start(): webgl ch
 - PETS: three material rows (legendary, bag items). They follow nobody yet: art + rig are later (PLAN-WHOLE-GAME). They are also Book 'materials' entries like every material (book.test: every material is in a tab), so with the carnival on a full Materials tab would need all three 0.5% pets: OWNER CALL before the flag goes on (leave, or take pets / token out of the Book).
 - GATES: balanceFaucets.ts carnivalTicketGate + balanceFaucets.test (2,000 won rounds: 0 gold, 0 gems from games, tokens = rounds, rolls = tokens, average gems per ticket <= CARNIVAL_GEMS_PER_TICKET_MAX, per day of quests <= CARNIVAL_GEMS_PER_DAY_MAX, no data file names the ticket / token / pets); carnivalGames.test.ts (flag, sign, booths, prize, quests, grounds reachability open / shut, town exit); client carnivalAPI.test.ts, carnivalText.test.ts, minigameBus.test.ts.
 - TRY: ?carnival=1 (add &square=1 if the square is off on that device). Walk east along the town's cross street to the wall gap. Tickets: claim a quest, or the debug grant. The fair is open 18:00 to 23:00 UTC and all Saturday / Sunday UTC; the sign shows the opening on your own clock.
+
+## LW13 BOOK OF THE LAND (coder + ui 4 Dec; ROADMAP LW13, PLAN-LIVELY-WORLDS-4DEC LW13; behind ?life=1; NO SAVE bump; reward 0)
+- WHAT: a LAND tab in the Book (3D game only; the 2D panel never passes opts.land). Entries (shared/src/bookLand.ts landEntries, key '<group>:<id>'):
+  landmark x7 (landmarks.json), lantern x5 (lanternHunt.ts indexes), find x3 (dailyFinds.json kinds) = 15 COUNTED; critter x4 + weather x4 = 8 SIGHTINGS.
+- FACTS: counted entries read the SAVE only: RealmState.landmarks (id -> time), RealmState.lanternHunt (indexes, no time), Player.seen['find:<kind>']
+  (count = dug up; NEW, written by claimDailyFind after its ledger entry, so no xp for a "new find" and no ledger change; findSeenKey). Finds dug up
+  BEFORE this build are not known by kind: the card flips at the next dig of that kind. Sightings are DEVICE facts (client/src/api/landSightings.ts,
+  localStorage 'pb_land_sightings' = { key: first time }, parse / add rules in bookLand.ts): per device, not per save (a new game on the same device
+  keeps them; clearing site data loses them). They are shown, never counted, never rewarded (the server could not check them).
+- SIGHTING RULE: three/game/landSightings3d.ts checks every LAND_SIGHTINGS_CHECK_MS 2000 (config/bookCounts.ts), only with the life flag: a critter
+  kind counts when realmCritters3d DREW one in view (hook three/realm/critterSeenNow.ts noteCritterShown / takeCrittersShown; Low quality draws no
+  critters = no critter sightings); weather = realmSkyNow() (needs the sky clock, also ?life=1): clear at once, drizzle / rain / snow only at
+  weatherAmount >= LAND_WEATHER_SEEN_MIN 0.25. Snow only falls in Midwinter (sky.ts), so that card is seasonal.
+- NOT A BookTab on purpose: BOOK_TABS / bookRewards.json / bookTotal / newEntries / tryNext / skill points (Player.bookRewards.length) do not know the
+  Land tab (bookLand.test guards it). The panel's view type is BookTab | 'regulars' | 'land'.
+- REWARD 0 (OWNER OPEN): bookLand.json `rewards` = the 4 usual steps with gems 0, hat null -> the head shows milestones ('Reached' / 'Not yet'), there
+  is no claim, no GameAPI method, no ledger reason. WHY 0: landmarks, lanterns and finds are "never gems or gold" rules today (balanceRealm.test
+  landmarkOneOffs gems 0; lanternHunt 'pure cosmetic'), and a claimed Book reward also counts for SKILL_BOOK_MAX. PROPOSED (bookLand.json `proposed`,
+  not read by the game): 30 / 80 / 160 / 350 gems = the Food / Enemies tab. TO TURN ON LATER: set the numbers, add a claim rule (own key list or
+  'land:<percent>' in Player.bookRewards: decide whether it counts as a skill point), a GameAPI method, and a one-off line in the balance tests.
+- OLD LANDS: a generator 1 land has no landmarks, lanterns or finds; LandFacts.island false -> the head says so (LAND_TAB_OLD_LAND).
+- SECRET SPOTS (LW12) do not exist as data yet: add a 'secret' group to LAND_GROUPS + COUNTED when they do.
+- UI: house Book card + the one detail sheet (ui/bookLandText.ts landCardStatus / landCardFacts); a grey card is tappable too (Kind, Not yet, How =
+  the group hint, never the name or the place); group title rows span the grid (ui/bookLand.css, imported by progress3d.ts); sightings have a dashed
+  frame. Icons = one house icon per GROUP (map, lantern, shovel, sprout, look): placeholders, the artist can draw one per entry. The tab row now has
+  9 tabs with ?life=1: it scrolls sideways with the edge fade (panelShell.tabBar), not one row at 360 px.
+- TESTS: shared/src/bookLand.test.ts (24), realm/dailyFinds.test.ts (+ seen key, no xp), client ui/bookLandText.test.ts (also: critter ids =
+  critterPlan CRITTER_KINDS), api/landSightings.test.ts. simulate + balance tests unchanged and green. Not seen in a browser.
