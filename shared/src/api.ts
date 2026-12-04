@@ -151,6 +151,8 @@ export interface TavernView {
   introSeen: boolean;
   /** OA-14: the OPEN sign (false = closed: no new guests). */
   open: boolean;
+  /** LW9 (read-only, look only): ms until the guest timer fires next and the id the first guest of that group gets (the road walkers' picture). Optional. */
+  arrival?: { inMs: number; nextId: number };
   /** K1 slice 3: the running tavern night (ms left, in the last round), or null. */
   night: { leftMs: number; lastRound: boolean } | null;
   /** K1 slice 3: the card of a night that is over and not yet closed, or null. */

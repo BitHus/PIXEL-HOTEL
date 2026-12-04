@@ -104,6 +104,8 @@ import { audio3d } from '../audio/audio3d.ts';
 import { createRealmTrees3d } from './realmTrees3d.ts';
 import { RealmLife3d } from './realmLife3d.ts';
 import { RealmCritters3d } from './realmCritters3d.ts';
+import { RealmRoadFolk3d, ROAD_TAVERN_POLL_MS } from './realmRoadFolk3d.ts';
+import { ROAD_PARTS_MAX } from './roadFolkPlan.ts';
 import { RealmFishJumps3d } from './realmFishJumps3d.ts';
 import { createRealmLandmarks3d } from './realmLandmarks3d.ts';
 import { RealmPieces3d, setLanternGlow } from './realmPieces3d.ts';
@@ -287,7 +289,11 @@ export function setupRealm3d(h: Realm3dHooks) {
     forage.set(await api.getRealmForage());
   };
   const pieces = new RealmPieces3d(scene); // GEN 2: the island's seeded decor (lantern posts, woodpile, reeds, flowers)
-  const critters = new RealmCritters3d(scene); // LW6 CRITTERS (?life=1)
+  const critters = new RealmCritters3d(scene, undefined, ROAD_PARTS_MAX); // LW6 CRITTERS (?life=1); its box mesh also carries LW9's boxes
+  // LW9 GUESTS ON THE PATH + ROAD FOLK (?life=1, look only): reads the tavern's sign and guest timer every ROAD_TAVERN_POLL_MS.
+  const roadFolk = new RealmRoadFolk3d(scene, { toScreen: (p) => cam.toScreen(p) });
+  critters.extra = (b) => roadFolk.fill(b);
+  let roadTavernAt = -Infinity;
   const jumps = new RealmFishJumps3d(scene); // LW10 FISH JUMPS (?life=1)
   const life = new RealmLife3d(scene); // LW1 MEADOW LIFE: butterflies, dragonflies, fireflies near the avatar (REALM_LIFE_ENABLED / ?life=1)
   /** C3: the stand cell last frame (a song block plays when a step or a landing arrives on it). */
@@ -458,6 +464,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       pieces.set(grid);
       life.set(grid);
       critters.set(grid);
+      roadFolk.set(grid);
       jumps.set(grid);
     }
     plants.set(v.realm.plants, v.at);
@@ -564,6 +571,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     pieces.set(grid);
     life.set(grid);
     critters.set(grid);
+    roadFolk.set(grid);
+    roadTavernAt = -Infinity;
     jumps.set(grid);
     void loadForage();
     // REALM WATER 3D: all water is drawn by water3d.ts now; the W6 pond's own surface (realmChunks) would draw the pond twice.
@@ -684,6 +693,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     lanterns.reset();
     finds.clear();
     critters.clear();
+    roadFolk.clear();
     jumps.clear();
     arrival.clear();
     landMark.set(null);
@@ -1172,7 +1182,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     get bucketInHand(): boolean {
       return input.tool === BUCKET_TOOL;
     },
-    press: (at: Screen) => (active && (arrival.skip() || glintPress(at) || lanterns.press(at) || finds.press(at) || landmarks.press(at, walker?.feet ?? { x: 0, z: 0 }) || trees.press(at, input.pick(at)))) || input.press(at),
+    press: (at: Screen) => (active && (arrival.skip() || glintPress(at) || lanterns.press(at) || finds.press(at) || landmarks.press(at, walker?.feet ?? { x: 0, z: 0 }) || roadFolk.press(at, walker?.feet ?? { x: 0, z: 0 }) || trees.press(at, input.pick(at)))) || input.press(at),
     move: (at: Screen) => input.move(at),
     release: (at: Screen, tap: boolean) => {
       trees.release();
@@ -1223,6 +1233,11 @@ export function setupRealm3d(h: Realm3dHooks) {
       pieces.cull(view.needs);
       if (skyClock) updateSky(); // LW7 (the shadow sweep uses the new sun direction from the next frame on: the sun moves 0.25 deg a minute)
       life.update(t, feet, skyNow ? skyNow.look.night : h.stage.night, view.needs, prefersReducedMotion());
+      if (roadFolk.wantsTavern && performance.now() - roadTavernAt >= ROAD_TAVERN_POLL_MS) {
+        roadTavernAt = performance.now();
+        void api.getTavern().then((tv) => roadFolk.setTavern(tv), () => roadFolk.setTavern(null));
+      }
+      roadFolk.update(dt, t, apiNow(), feet, view.needs, prefersReducedMotion()); // before the critters: their mesh draws its boxes
       critters.update(apiNow(), feet, view.needs, prefersReducedMotion());
       jumps.update(performance.now(), feet, skyNow ? skyNow.look.night : h.stage.night, view.needs, prefersReducedMotion());
       finds.update(t, view.needs, prefersReducedMotion());
@@ -1344,6 +1359,9 @@ export function setupRealm3d(h: Realm3dHooks) {
       life: () => life.stats(),
       /** LW6 CRITTERS + LW10 FISH JUMPS: flag, counts, instances, draw calls; fishJump = start one now at the nearest open water. */
       critters: () => critters.stats(),
+      /** LW9 ROAD FOLK: flag, road length, walkers, folk, full figures, boxes, lines said, cost, spots; roadFolkTap = the press path. */
+      roadFolk: () => roadFolk.stats(),
+      roadFolkTap: (x: number, y: number) => roadFolk.press({ x, y }, walker?.feet ?? { x: 0, z: 0 }),
       fishJumps: () => jumps.stats(),
       fishJump: () => jumps.force(walker?.feet ?? { x: 0, z: 0 }, performance.now()),
       /** LW5 ARRIVAL: flag, seen, shot running, birds, sign arms + spot, guide glint, instances, draw calls; forget = glide again next enter. */
