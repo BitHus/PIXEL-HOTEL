@@ -2,7 +2,7 @@
 // boxes and chimneys, the block fade rule (a block is see-through only while one of its houses hides the avatar), the backdrop's haze.
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { isCanalWater, isPaletteName, SQUARE_FOLK_MAX, SQUARE_H, SQUARE_W, STALLS, stallYard, TOWN, townFacades, waterRuns } from '@pixel-hotel/shared';
+import { isCanalWater, isPaletteName, SQUARE_FOLK_MAX, SQUARE_H, SQUARE_W, STALLS, STALL_W, stallYard, TOWN, townFacades, waterRuns } from '@pixel-hotel/shared';
 import { awning, AWNING_CLOTHS, AWNING_EDGE, AWNING_FRONT, AWNING_SHAPES, awningProfile } from './stallAwning3d.ts';
 import { CLUTTER_KINDS, stallRug, stallYardClutter } from './stallClutter3d.ts';
 import { canalHole, wheelPose, WATER_Y } from './townCanal3d.ts';
@@ -11,6 +11,7 @@ import { townGroundGeometry } from './townGround3d.ts';
 import { chimneyTop, facadeBox, houseBounds, houseFacade } from './townHouses3d.ts';
 import { hazeAt, LAND_REACH, LAND_Y, townLandGeometry } from './townBackdrop3d.ts';
 import { PROP_KINDS, washingLine } from './townProps3d.ts';
+import { booth, BOOTHS, COUNTER_BACK, COUNTER_FRONT, COUNTER_H, MARK_KINDS, SELLER_CLEAR } from './stallBooths3d.ts';
 import { IDLE_LOOK_MS, PAIR_CHAT_MS, PAIR_HEAR_PX, standerSeed } from './squareLife3d.ts';
 
 const tris = (g: THREE.BufferGeometry): number => (g.index ? g.index.count : g.getAttribute('position').count) / 3;
@@ -270,5 +271,45 @@ describe('TM10 people and street dressing', () => {
       expect(cloths).toBeGreaterThanOrEqual(2);
       for (const s of STALLS) expect(l.from[0] > s.cell.c + 3 || l.to[0] < s.cell.c || Math.min(l.from[1], l.to[1]) > s.cell.r + 2 || Math.max(l.from[1], l.to[1]) < s.cell.r, s.id).toBe(true);
     });
+  });
+});
+
+describe('owner 4 Dec: every stall is its own booth', () => {
+  it('no two stalls share a signature piece or a counter + roof + awning shape; every stall has a booth', () => {
+    const marks = STALLS.map((s) => BOOTHS[s.id]?.mark);
+    for (const m of marks) expect(MARK_KINDS).toContain(m);
+    expect(new Set(marks).size).toBe(STALLS.length);
+    expect(marks).not.toContain('none');
+    const looks = STALLS.map((s) => `${BOOTHS[s.id]!.counter}|${BOOTHS[s.id]!.roof}|${BOOTHS[s.id]!.roof === 'awning' ? s.dress?.awning : ''}`);
+    expect(new Set(looks).size).toBe(STALLS.length);
+    expect(new Set(STALLS.map((s) => BOOTHS[s.id]!.counter)).size).toBeGreaterThanOrEqual(7);
+  });
+
+  it('every booth keeps the counter top, stays on its footprint (a wagon bar and side drapes may reach a little out), leaves the seller gap free and rises to its own height', () => {
+    const heights: number[] = [];
+    for (const s of STALLS) {
+      const g = new THREE.Group();
+      booth(g, BOOTHS[s.id]!, 'crimson', false, s.dress?.awning ?? 'lean', s.dress?.cloth ?? 'stripe');
+      g.updateMatrixWorld(true);
+      const all = new THREE.Box3().setFromObject(g);
+      expect(all.min.x, s.id).toBeGreaterThan(-0.5);
+      expect(all.max.x, s.id).toBeLessThan(STALL_W + 0.9);
+      expect(all.min.z, s.id).toBeGreaterThan(-0.5);
+      expect(all.max.z, s.id).toBeLessThan(2.2);
+      heights.push(Math.round(all.max.y * 10) / 10);
+      let top = false;
+      g.traverse((o) => {
+        const m = o as THREE.Mesh;
+        if (!m.isMesh) return;
+        const bb = new THREE.Box3().setFromObject(m);
+        const c = bb.getCenter(new THREE.Vector3());
+        // A piece with its middle in the seller's gap would stand in the seller (the roof and what hangs high above do not count).
+        if (c.x > SELLER_CLEAR.x0 && c.x < SELLER_CLEAR.x1 && c.z > SELLER_CLEAR.z0 + 0.12 && c.z < SELLER_CLEAR.z1 - 0.12) expect(bb.min.y, `${s.id} piece in the seller gap`).toBeGreaterThan(1.9);
+        if (Math.abs(bb.max.y - COUNTER_H) < 0.05 && bb.min.z > COUNTER_BACK - 0.06 && bb.max.z < COUNTER_FRONT + 0.06 && bb.max.x - bb.min.x > 2) top = true;
+      });
+      expect(top, `${s.id} counter top`).toBe(true);
+    }
+    // Silhouettes differ in height too: at least five different tops among the eleven.
+    expect(new Set(heights).size).toBeGreaterThanOrEqual(5);
   });
 });

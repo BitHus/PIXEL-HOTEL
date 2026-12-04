@@ -7,11 +7,11 @@ import type { Look } from '../people/look3d.ts';
 import { roleLook } from '../people/roles3d.ts';
 
 /** Caps for the seller roles that come bare-headed (people/roles3d.ts): a wool cap for the cooper, a leather skull cap at the forge,
- * a headscarf (the coif) at the parcel counter. */
-export const SELLER_HATS: Readonly<Record<string, string>> = { cooper: 'wool_cap', smith: 'skull_cap', parcels: 'hood_coif', waiter: 'hood_coif', monk: 'hood_coif' };
+ * a straw hat at the parcel counter. (The green coif hood reads as a green block from above: not used here.) */
+export const SELLER_HATS: Readonly<Record<string, string>> = { cooper: 'wool_cap', smith: 'skull_cap', parcels: 'straw_hat', waiter: 'wool_cap', monk: 'skull_cap' };
 /** What the townsfolk wear on their heads when their look has no hat (a flower crown leaves the scalp bare: it is swapped too). */
-export const TOWN_HATS: readonly string[] = ['straw_hat', 'wool_cap', 'feather_cap', 'fisher_hat', 'wool_cap', 'tavern_keeper_hat', 'straw_hat', 'hood_coif', 'feather_cap', 'skull_cap'];
-const BARE = new Set(['flower_crown', 'circlet']);
+export const TOWN_HATS: readonly string[] = ['straw_hat', 'wool_cap', 'feather_cap', 'fisher_hat', 'wool_cap', 'tavern_keeper_hat', 'straw_hat', 'cook_cap', 'feather_cap', 'skull_cap'];
+const BARE = new Set(['flower_crown', 'circlet', 'hood_coif']);
 
 /** A seller's look: the role's own, never bare-headed. */
 export function sellerLook(role: string): Look {

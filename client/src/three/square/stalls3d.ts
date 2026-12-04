@@ -15,7 +15,8 @@ import { bake, bakedGlow, bakedSolid, freeTemplate } from './squareBake.ts';
 import { cullDolls } from './squareQuadrants.ts';
 import { festivalSignPose } from './squareFestival3d.ts';
 import { cooperGoods, curioGoods, masonGoods, parcelGoods, smithGoods, weaverGoods } from './stallGoods3d.ts';
-import { awning, AWNING_BACK, AWNING_EDGE, AWNING_FRONT, type AwningCloth, type AwningShape } from './stallAwning3d.ts';
+import { AWNING_BACK, AWNING_EDGE, AWNING_FRONT } from './stallAwning3d.ts';
+import { booth, BOOTHS, COUNTER_H, PLAIN_BOOTH, SELLER_Z } from './stallBooths3d.ts';
 import { stallRug, stallYardClutter } from './stallClutter3d.ts';
 import { plate } from './townHouses3d.ts';
 
@@ -29,16 +30,7 @@ const GOODS: Partial<Record<StallId, (t: THREE.Object3D) => void>> = {
   odd_shelf: curioGoods,
 };
 
-/** The canopy stands over the BACK row only (from the back posts to just behind the seller), so the top-down camera always sees the
- * seller over the counter. Its shapes and cloths are stallAwning3d.ts (TM8). */
-const COUNTER_H = 0.82;
-/** The seller stands here (local z): in the clear gap between the back shelf (it ends at 0.41) and the counter (it starts at 1.2),
- * so no doll stands in wood (owner 4 Dec: sellers were 'glitched into' their counters at 1.02). */
-export const SELLER_Z = 0.8;
-/** The counter's back and front edges (local z) and the back shelf's front edge. */
-export const COUNTER_BACK = 1.2;
-export const COUNTER_FRONT = 1.86;
-export const SHELF_FRONT = 0.41;
+export { COUNTER_BACK, COUNTER_FRONT, SELLER_Z, SHELF_FRONT } from './stallBooths3d.ts';
 
 export interface Stalls3d {
   readonly group: THREE.Group;
@@ -52,36 +44,10 @@ export interface Stalls3d {
   dispose(): void;
 }
 
-/** The frame every stall shares: two tall back posts with the canopy (TM8: its shape and cloth per seller), the counter with a plank top
- * and two short lantern posts, a back shelf. */
-function frame(t: THREE.Object3D, awningColor: PaletteName, covered: boolean, shape: AwningShape = 'lean', cloth: AwningCloth = 'stripe'): void {
-  const W = STALL_W;
-  for (const x of [0.14, W - 0.14]) {
-    box(t, 0.16, AWNING_BACK, 0.16, 'walnut', x, 0, 0.14, 0);
-    // A brace from the post to the canopy's front edge.
-    const brace = box(t, 0.08, 0.08, AWNING_EDGE, 'walnut', 0, 0, 0, 0);
-    brace.position.set(x, AWNING_FRONT - 0.18, AWNING_EDGE / 2 + 0.1);
-  }
-  // Counter (front row): body, plank lines (plates), a top; short posts with lanterns at its ends.
-  box(t, W - 0.24, COUNTER_H - 0.08, 0.56, 'oak', W / 2, 0, STALL_D - 0.47, 0);
-  for (let k = 0; k < 6; k++) plate(t, 0.04, COUNTER_H - 0.16, 'walnut', 0.36 + k * ((W - 0.72) / 5), 0.04, STALL_D - 0.186);
-  box(t, W - 0.1, 0.08, COUNTER_FRONT - COUNTER_BACK, 'walnut', W / 2, COUNTER_H - 0.08, (COUNTER_FRONT + COUNTER_BACK) / 2, 0);
-  for (const x of [0.12, W - 0.12]) {
-    box(t, 0.12, 1.5, 0.12, 'walnut', x, 0, STALL_D - 0.18, 0);
-    box(t, 0.2, 0.05, 0.2, 'outline', x, 1.5, STALL_D - 0.18, 0);
-    box(t, 0.15, 0.2, 0.15, covered ? 'gold' : mat('gold', 1.6), x, 1.55, STALL_D - 0.18, 0);
-    box(t, 0.21, 0.05, 0.21, 'outline', x, 1.75, STALL_D - 0.18, 0);
-  }
-  // Back shelf (the seller stands between it and the counter).
-  box(t, W - 0.3, 1.5, 0.2, 'walnut', W / 2, 0, 0.12, 0);
-  for (const y of [0.55, 1.05]) box(t, W - 0.3, 0.06, 0.34, 'oak', W / 2, y, 0.24, 0);
-  awning(t, W, shape, cloth, awningColor);
-}
-
 /** A "setting up" stall: the frame, a cloth over the counter, crates stacked in front of the shelf, a rolled-up awning. */
 function coveredTemplate(): THREE.Group {
   const t = new THREE.Group();
-  frame(t, 'tan', true);
+  booth(t, PLAIN_BOOTH, 'tan', true);
   box(t, STALL_W - 0.06, 0.06, 0.82, 'sand', STALL_W / 2, COUNTER_H, STALL_D - 0.5, 0.02);
   box(t, STALL_W - 0.02, 0.5, 0.04, 'sand', STALL_W / 2, COUNTER_H - 0.44, STALL_D - 0.1, 0);
   for (const [x, y] of [[0.7, 0], [1.25, 0], [0.98, 0.48]] as const) {
@@ -235,7 +201,7 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   // Open stalls: one baked mesh each, the seller behind the counter.
   for (const s of STALLS.filter(isOpen)) {
     const tpl = new THREE.Group();
-    frame(tpl, s.awning as PaletteName, false, s.dress?.awning ?? 'lean', s.dress?.cloth ?? 'stripe');
+    booth(tpl, BOOTHS[s.id] ?? PLAIN_BOOTH, s.awning as PaletteName, false, s.dress?.awning ?? 'lean', s.dress?.cloth ?? 'stripe');
     // TM8: the rug under the stall and the clutter in its side yard (stallClutter3d.ts).
     if (s.dress?.rug) stallRug(tpl, s.dress.rug as PaletteName);
     stallYardClutter(tpl, s);
