@@ -1,0 +1,40 @@
+{
+  "_help": "LW13 BOOK OF THE LAND (shared/src/bookLand.ts, docs/PLAN-LIVELY-WORLDS-4DEC.md LW13). The Land tab of the Book lists the landmarks (landmarks.json), the 5 lantern glimmers (lanternHunt.ts) and the daily find kinds (dailyFinds.json): these COUNT (their facts are in the save). Critters and weather are SIGHTINGS: kept on the device only, shown, never counted for the percent. ids of critters must match client critterPlan CRITTER_KINDS, ids of weather must match realm/sky.ts Weather (tests). hints = what a grey card says in its sheet. rewards: the usual 25 / 50 / 75 / 100 steps; gems 0 and hat null = a milestone only (nothing to take). SHIPPED AT 0: landmarks, lanterns and finds pay NEVER gems or gold today (balanceRealm.test.ts), so a paid Land tab is the owner's call. proposed = the numbers put to the owner (OWNER OPEN), not read by the game.",
+  "critters": [
+    { "id": "rabbit", "name": "Meadow rabbit", "line": "Nibbles in the open meadow. Hops off when you come close." },
+    { "id": "frog", "name": "Bank frog", "line": "Sits on the water's edge. Dives when you come close." },
+    { "id": "bird", "name": "Ground bird", "line": "Pecks on grass and paths. Flies off and comes back later." },
+    { "id": "crab", "name": "Shore crab", "line": "Walks sideways on the sand by the water." }
+  ],
+  "weather": [
+    { "id": "clear", "name": "Clear sky", "line": "A dry sky over the land." },
+    { "id": "drizzle", "name": "Drizzle", "line": "A light rain. The ground turns a little darker." },
+    { "id": "rain", "name": "Rain", "line": "A steady rain over the whole land." },
+    { "id": "snow", "name": "Snow", "line": "Snow falls on the land in midwinter." }
+  ],
+  "findLines": {
+    "glint": "Something small shines in the open ground.",
+    "crate": "The water leaves a crate on the sand.",
+    "nest": "A nest lies under the trees of a grove."
+  },
+  "lanternLine": "A small light that hangs in the air, far from the road.",
+  "hints": {
+    "landmark": "Walk your land. A grey pennant stands by each landmark.",
+    "lantern": "Five small lights hide on your land. Walk close to one.",
+    "find": "New finds lie on your land every day. Dig one up.",
+    "critter": "Look around your land. Some live by the water.",
+    "weather": "The sky over your land changes through the day."
+  },
+  "rewards": [
+    { "percent": 25, "gems": 0, "hat": null },
+    { "percent": 50, "gems": 0, "hat": null },
+    { "percent": 75, "gems": 0, "hat": null },
+    { "percent": 100, "gems": 0, "hat": null }
+  ],
+  "proposed": [
+    { "percent": 25, "gems": 30 },
+    { "percent": 50, "gems": 80 },
+    { "percent": 75, "gems": 160 },
+    { "percent": 100, "gems": 350 }
+  ]
+}

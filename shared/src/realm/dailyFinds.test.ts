@@ -17,6 +17,7 @@ import {
   FIND_KINDS,
   findBundle,
   findDecor,
+  findSeenKey,
   findSpots,
   firstFindSpot,
   isFirstFindDay,
@@ -217,6 +218,9 @@ describe('digging up a find', () => {
     }
     expect(dropped).toEqual(r.items);
     expect(r.state.realm.dailyFinds).toEqual({ day: DAY, taken: [p!.id], count: 1 });
+    // LW13: the dug-up KIND is remembered in Player.seen ('find:<kind>', count = dug up), with no xp of its own
+    expect(r.state.player.seen[findSeenKey(p!.kind)]).toEqual({ count: 1, firstSeenAt: at });
+    expect(r.state.player.xp).toBe(s0.player.xp);
     expect(claimDailyFind(r.state, p!.id, at + 1000)).toEqual({ ok: false, problem: 'taken' });
     expect(dailyFindsView(r.state, at).map((v) => v.spot.id)).not.toContain(p!.id);
     expect(dailyFindsView(r.state, at)).toHaveLength(DAILY_FINDS_PER_DAY - 1);

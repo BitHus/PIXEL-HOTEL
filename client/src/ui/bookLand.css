@@ -1,0 +1,43 @@
+/* LW13 BOOK OF THE LAND: the Land tab of the Book (ui/bookPanel.ts drawLand). The cards are the house Book cards; this sheet only adds
+   the group title rows of the grid, the sighting mark and the milestone words. Tokens only, no raw colours. */
+
+/* A group title spans the whole grid row: "Landmarks      3 / 7". */
+.book-grid > .book-group {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 2px 2px 3px;
+  border-bottom: 1px solid var(--wood);
+  font-size: var(--fs-md);
+  line-height: 1.2;
+}
+.book-grid > .book-group:first-child {
+  margin-top: 0;
+}
+.book-group-name {
+  font-weight: 700;
+}
+.book-group-count {
+  font-size: var(--fs-xs);
+  opacity: 0.8;
+  white-space: nowrap;
+}
+
+/* A sighting (critters, weather: kept on this device, never counted) reads a little lighter than a counted find: a dashed frame. */
+.book-card.book-sighting {
+  border-style: dashed;
+}
+
+/* The pixel icon of a land card fills the icon well like the item art does. */
+.book-card.book-land .book-icon img {
+  image-rendering: pixelated;
+}
+
+/* Milestones: words instead of an amount, never wider than their box. */
+.book-land-steps .book-reward-gold {
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}

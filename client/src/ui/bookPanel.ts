@@ -30,16 +30,32 @@ import {
   newEntries,
   recipeHint,
   bookRecipeSilhouette,
+  LAND_GROUPS,
+  LAND_GROUP_NAMES,
+  LAND_TAB_INFO,
+  LAND_TAB_OLD_LAND,
+  LAND_TAB_NAME,
+  landEntries,
+  landEntryFound,
+  landFoundFirst,
+  landGroupProgress,
+  landProgress,
+  landRewards,
+  landSightingsProgress,
   type BookEntry,
   type BookTab,
+  type LandEntry,
+  type LandFacts,
+  type LandGroup,
   type MaterialId,
   type Player,
 } from '@pixel-hotel/shared';
 import { type BookFact, bookCardFacts, bookCardStatus } from './bookCardText.ts';
+import { landCardFacts, landCardStatus, landFoundLine, landSightingsLine } from './bookLandText.ts';
 import { el, textButton } from './dom.ts';
 import { furnitureIconUrl, materialIconUrl } from './itemIcon.ts';
 import { panelShell, tabBar } from './panelShell.ts';
-import { pixelIcon, type IconName } from './pixelIcons.ts';
+import { pixelIcon, pixelIconUrl, type IconName } from './pixelIcons.ts';
 import { rankName, setRank } from './rank.ts';
 import { moneyWords } from './moneyWord.ts';
 
@@ -47,10 +63,20 @@ export interface BookPanel {
   readonly el: HTMLElement;
   /** Draws the book for this player. `fresh` = just opened: remember what is new now. */
   refresh(player: Player, fresh?: boolean): void;
+  /** LW13: the facts of the Land tab (the save's land facts + this device's sightings); set before refresh. Only with opts.land. */
+  setLand(facts: LandFacts | null): void;
+}
+
+export interface BookPanelOptions {
+  /** LW13 BOOK OF THE LAND: show the Land tab (the realm life flag; shared bookLandOn). */
+  land?: boolean;
 }
 
 /** G4 REGULARS: an extra Book view (no rewards, not in the Book percent): the six locals, met or not. */
-type BookView = BookTab | 'regulars';
+type BookView = BookTab | 'regulars' | 'land';
+
+/** LW13: one picture per land group (placeholders from the house icon set until the artist draws each entry). */
+const LAND_ICONS: Record<LandGroup, IconName> = { landmark: 'map', lantern: 'lantern', find: 'shovel', critter: 'sprout', weather: 'look' };
 
 const TAB_ICONS: Record<BookTab, IconName> = { materials: 'wood', blocks: 'bricks', furniture: 'chair', food: 'food', fish: 'fish', enemies: 'sword', splice: 'hammer' };
 
@@ -96,13 +122,14 @@ function nameOfItem(id: string): string {
   return isMaterialId(id) ? getMaterialType(id).name : getFurnitureType(id).name;
 }
 
-export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, percent: number) => void): BookPanel {
+export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, percent: number) => void, opts: BookPanelOptions = {}): BookPanel {
   const shell = panelShell(parent, 'book-panel', 'Book');
   const head = el('div', 'book-head inset');
   const grid = el('div', 'book-grid');
   shell.body.append(head, grid);
   let tab: BookView = 'materials';
   let player: Player | null = null;
+  let land: LandFacts | null = null;
   /** The keys that were new when the Book was opened (they keep their mark while it stays open). */
   let fresh = new Set<string>();
 
@@ -288,6 +315,54 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     mark(tab);
   };
 
+  // ---------- LW13 BOOK OF THE LAND ----------
+  /** A Land card: the house card (icon, name, ONE status line); grey "???" until found or seen. A grey card opens a sheet too (how to find it). */
+  const landCard = (e: LandEntry, f: LandFacts): HTMLElement => {
+    const found = landEntryFound(e, f).found;
+    const url = pixelIconUrl(LAND_ICONS[e.group]);
+    const c = el('div', `book-card book-land${found ? '' : ' unseen'}${e.counted ? '' : ' book-sighting'}`);
+    c.appendChild(icon(url, found));
+    c.append(el('div', 'book-name', found ? e.name : '???'), el('div', `${found ? 'book-count' : 'book-sub'} book-status`, landCardStatus(e, f)));
+    tappable(c, e.key, () => [sheetHead(url, found ? e.name : '???', e.id, null), factList(landCardFacts(e, f))]);
+    return c;
+  };
+
+  const drawLand = (): void => {
+    const f = land;
+    if (!f) {
+      head.replaceChildren(el('div', 'catalog-name', LAND_TAB_NAME), el('div', 'panel-info', LAND_TAB_INFO));
+      grid.replaceChildren();
+      return mark(tab);
+    }
+    const prog = landProgress(f);
+    const sight = landSightingsProgress(f);
+    const line = el('div', 'book-progress');
+    line.append(el('span', 'book-found', landFoundLine(prog.found, prog.total)), el('span', 'book-total', landSightingsLine(sight.found, sight.total)));
+    const ribbon = el('div', 'skin-bar book-ribbon');
+    const fill = el('i');
+    fill.style.width = `${prog.total > 0 ? Math.min(100, Math.round((prog.found / prog.total) * 100)) : 0}%`;
+    ribbon.appendChild(fill);
+    // The milestones: the usual 25 / 50 / 75 / 100 steps. Nothing is paid (bookLand.json rewards are 0), so nothing is taken here.
+    const steps = el('div', 'book-rewards book-land-steps');
+    for (const r of landRewards(f)) {
+      const box = el('div', `book-reward ${r.state === 'reached' ? 'taken' : 'locked'}`);
+      box.append(el('span', 'book-reward-step', `${r.percent}%`), el('span', 'book-reward-gold', r.state === 'reached' ? 'Reached' : 'Not yet'));
+      steps.appendChild(box);
+    }
+    head.replaceChildren(el('div', 'catalog-name', LAND_TAB_NAME), line, ribbon, steps, el('div', 'panel-info', LAND_TAB_INFO));
+    if (f.island === false) head.appendChild(el('div', 'panel-info', LAND_TAB_OLD_LAND));
+    const order = landFoundFirst(landEntries(), f);
+    const rows: HTMLElement[] = [];
+    for (const g of LAND_GROUPS) {
+      const gp = landGroupProgress(f, g);
+      const title = el('div', 'book-group');
+      title.append(el('span', 'book-group-name', LAND_GROUP_NAMES[g]), el('span', 'book-group-count', `${gp.found} / ${gp.total}`));
+      rows.push(title, ...order.filter((e) => e.group === g).map((e) => landCard(e, f)));
+    }
+    grid.replaceChildren(...rows);
+    mark(tab);
+  };
+
   /** After a redraw: the open sheet shows the fresh numbers (or folds when its card is gone). */
   const keepSheet = (): void => {
     if (openKey && details.has(openKey)) showSheet(openKey);
@@ -301,6 +376,10 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     cards.clear();
     if (tab === 'regulars') {
       drawRegulars(p);
+      return keepSheet();
+    }
+    if (tab === 'land') {
+      drawLand();
       return keepSheet();
     }
     const shown: BookTab = tab;
@@ -342,7 +421,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
 
   const mark = tabBar(
     shell.tabs,
-    [...BOOK_TABS.map((t) => [t, TAB_ICONS[t], BOOK_TAB_NAMES[t]] as const), ['regulars', 'heart', 'Regulars'] as const],
+    [...BOOK_TABS.map((t) => [t, TAB_ICONS[t], BOOK_TAB_NAMES[t]] as const), ...(opts.land ? [['land', 'map', LAND_TAB_NAME] as const] : []), ['regulars', 'heart', 'Regulars'] as const],
     (t) => {
       tab = t;
       closeSheet();
@@ -357,6 +436,9 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       if (justOpened) fresh = new Set(newEntries(p.seen, p.bookOpenedAt));
       player = p;
       draw();
+    },
+    setLand(facts) {
+      land = facts;
     },
   };
 }
