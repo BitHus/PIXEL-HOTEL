@@ -3,7 +3,7 @@ import type { SeedId } from './types.ts';
 import { SPLICE_RECIPES } from './splice.ts';
 import { poolResultSeeds } from './spliceRule.ts';
 import { BOOK_REWARD_STEPS, GEM_DROP_MULT, RARE_DROP_CHANCE } from './config.ts';
-import { BOOK_REWARDS, BOOK_TABS, bookEntries, bookFoundFirst, bookProgress, bookRewards, bookTotal, claimBookReward, newEntries, openBook, sourceOf } from './book.ts';
+import { BOOK_REWARDS, BOOK_TABS, bookEntries, bookFoundFirst, bookProgress, bookRewards, bookTotal, claimBookReward, isBookKeepsake, newEntries, openBook, sourceOf } from './book.ts';
 import { getClothing } from './clothing.ts';
 import { craft,getRecipe } from './crafting.ts';
 import { buyCatalog } from './economy.ts';
@@ -141,7 +141,7 @@ describe('the Book (step 9e)', () => {
 
   it('counts found per tab and in total', () => {
     const s = fresh();
-    expect(bookProgress(s.player.seen, 'materials')).toEqual({ found: 2, total: bookEntries('materials').length });
+    expect(bookProgress(s.player.seen, 'materials')).toEqual({ found: 2, total: bookEntries('materials').filter((e) => !isBookKeepsake(e.id)).length }); // EF16: keepsakes are shown, not counted
     expect(bookProgress(s.player.seen, 'furniture').found).toBe(9); // 3e: + the serving hatch
     expect(bookProgress(s.player.seen, 'enemies').found).toBe(0);
     const total = bookTotal(s.player.seen);

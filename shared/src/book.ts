@@ -18,7 +18,7 @@ import { ENEMY_TABLES, LOOT_TABLES, getLootTable, type EnemyTableId } from './du
 import { BLOCK_TYPES } from './blockTypes.ts';
 import { FURNITURE_TYPES } from './furniture.ts';
 import type { GameState } from './gameState.ts';
-import { CROP_TYPES, MATERIAL_TYPES } from './materials.ts';
+import { CROP_TYPES, MATERIAL_TYPES, getDrinkType, isDrinkId } from './materials.ts';
 import { isSaplingId } from './treeData.ts';
 import { enemyKey } from './seen.ts';
 import { SPLICE_RECIPES, SPLICE_SEEDS, isSpliceResult, pairKey } from './splice.ts';
@@ -74,6 +74,23 @@ const MIDWINTER_IDS: readonly string[] = [
   midwinterData.ticket,
   ...midwinterData.shop.rows.map((r) => r.id),
 ];
+
+/**
+ * EF16 KEEPSAKES OUTSIDE THE BOOK REWARD: a limited / event-only piece (everything a dated event hands out or makes, a drink with an
+ * `event` recipe and its ripened tiers) is still SHOWN in its tab, but never counts for the tab's found / total, so the 25 / 50 / 75 / 100%
+ * rewards stay reachable for a player who joins after the event. Event rows (events.json, eventFrame.ts) must list their limited ids here.
+ */
+const KEEPSAKE_IDS: ReadonlySet<string> = new Set(MIDWINTER_IDS);
+const RIPENED_TIER = /_(aged|vintage|reserve)$/;
+
+export function isBookKeepsake(id: string): boolean {
+  if (KEEPSAKE_IDS.has(id)) return true;
+  if (isDrinkId(id) && getDrinkType(id).event !== undefined) return true;
+  return RIPENED_TIER.test(id) && isBookKeepsake(id.replace(RIPENED_TIER, ''));
+}
+
+/** The ids the Book treats as keepsakes (for tests and the event frame's row checks). */
+export const BOOK_KEEPSAKE_IDS: readonly string[] = [...KEEPSAKE_IDS];
 
 /** Where a material or furniture type comes from, as one short line. */
 /** WA4: a place / weather / night fish says where and when ("Fishing: sandy water only"); every other catch just "Fishing". */
@@ -173,7 +190,8 @@ export interface BookProgress {
 
 /** `splices` = Player.splicesFound: the Splice tab counts those (its entries are recipes, not finds). */
 export function bookProgress(seen: SeenMap, tab: BookTab, splices: readonly string[] = []): BookProgress {
-  const entries = bookEntries(tab);
+  // EF16: keepsakes (limited event pieces) are shown but never counted, found or not.
+  const entries = bookEntries(tab).filter((e) => e.kind === 'recipe' || e.kind === 'enemy' || !isBookKeepsake(e.id));
   return { found: entries.filter((e) => (tab === 'splice' ? (e.kind === 'spliceSeed' ? seen[e.id] !== undefined : splices.includes(e.key)) : seen[e.key] !== undefined)).length, total: entries.length };
 }
 

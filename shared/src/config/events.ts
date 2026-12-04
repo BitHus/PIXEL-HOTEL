@@ -33,3 +33,7 @@ export const MIDWINTER_STREAK_GAP_MS = 90_000;
 export const MIDWINTER_STREAK_EVERY = 5;
 /** Tickets of the streak bonus. */
 export const MIDWINTER_STREAK_BONUS = 2;
+
+// EF10 EVENT FRAME (docs/RESEARCH-EVENTS-FIVE-GAMES.md 4.2; shared/data/events.json + events/eventFrame.ts). Built BESIDE the live Midwinter code:
+// false = the frame answers "no event" for every date and nothing reads it; Midwinter keeps running on events/midwinter.ts. Switch in January.
+export const EVENT_FRAME_ENABLED = false;

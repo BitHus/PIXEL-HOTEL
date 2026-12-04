@@ -1,0 +1,40 @@
+{
+  "_note": "EF10 EVENT FRAME (docs/RESEARCH-EVENTS-FIVE-GAMES.md 4.2). One row per event, read by shared/src/events/eventFrame.ts (pure, time passed in). OFF (config EVENT_FRAME_ENABLED false): built beside the live Midwinter code (events/midwinter.ts + data/midwinter.json), switch in January. window from/to = month-day UTC, both inclusive, may wrap the new year; years = the first and last year a window may START in (no 'to' = every year). enabled = the row's kill switch. kind week | day | fair. limited items (rewards, stall, ticket, recipes, drops) are Book keepsakes (book.ts isBookKeepsake). No row ever pays gems or gold. The Midwinter numbers here must equal config/events.ts + midwinter.json (eventFrame.test.ts).",
+  "events": [
+    {
+      "id": "midwinter",
+      "name": "Midwinter Lights",
+      "label": "Midwinter Lights {year}",
+      "kind": "week",
+      "enabled": true,
+      "window": { "from": "12-15", "to": "01-05" },
+      "years": { "from": 2026, "to": 2026 },
+      "season": "midwinter",
+      "dressing": "midwinter",
+      "host": { "name": "Wren Hollybright", "role": "Midwinter stall", "at": "card" },
+      "recipes": ["pinewarm_cider"],
+      "drops": [{ "on": "treeFelled", "item": "pine_bough", "n": 1 }],
+      "tasks": [
+        { "id": "serve", "on": "serveTag", "tag": "warm", "goal": 5 },
+        { "id": "lanterns", "on": "lanternLit", "goal": 3 },
+        { "id": "bough", "on": "treeFelled", "goal": 1 }
+      ],
+      "rewards": { "furniture": ["midwinter_lantern_string"], "materials": { "midwinter_stamp_2026": 1 } },
+      "ticket": {
+        "item": "midwinter_ticket",
+        "earn": [
+          { "on": "serve", "n": 1 },
+          { "on": "serveTag", "tag": "warm", "n": 1 }
+        ],
+        "streak": { "gapMs": 90000, "every": 5, "bonus": 2 }
+      },
+      "stall": [
+        { "item": "midwinter_candle_stand", "price": 20, "stock": 2 },
+        { "item": "midwinter_pine_sprigs", "price": 30, "stock": 2 },
+        { "item": "midwinter_snowberry_pot", "price": 40, "stock": 2 },
+        { "item": "midwinter_banner", "price": 60, "stock": 1 },
+        { "item": "midwinter_lantern_post", "price": 100, "stock": 1 }
+      ]
+    }
+  ]
+}
