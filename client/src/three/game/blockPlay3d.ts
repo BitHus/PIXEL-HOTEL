@@ -327,7 +327,8 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     h.roomChanged(res.room);
     h.popups.show(res.gains);
     h.bagChanged();
-    return res.kind === 'broken' || res.kind === 'harvested' || res.kind === 'spliced' ? 'stop' : 'go';
+    // BREAK ROW: a break / harvest lets a still-held press carry on to the next thing under the pointer (HoldControl aim).
+    return res.kind === 'broken' || res.kind === 'harvested' ? 'broke' : res.kind === 'spliced' ? 'stop' : 'go';
   };
 
   // ---------- What is under the pointer ----------
@@ -360,7 +361,11 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       if (t.kind === 'line') return selected === null ? 'stop' : doBlock('place', t.c, t.r, selected, { line: true });
       return 'stop';
     },
+    // BREAK ROW (owner bug 4 Dec): after a break the pointer may not move at all; the hold looks under it itself.
+    aim: () => (holdAt ? holdTargetAt(holdAt) : null),
   });
+  /** Where the held press is now (press / move), for BREAK ROW; null = no press. */
+  let holdAt: Screen | null = null;
   let lineCell = '';
 
   // ---------- TARGET GHOST (VS 1 + B2-lite): exactly what a tap or hold would do ----------
@@ -516,16 +521,19 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     press(s: Screen): boolean {
       const t = holdTargetAt(s);
       if (!t) return false;
+      holdAt = s;
       hold.start(t);
       return true;
     },
     /** The held press slid: aim at the block or plant under it now. */
     move(s: Screen): void {
       if (!hold.repeating) return;
+      holdAt = s;
       const t = holdTargetAt(s);
       if (t) hold.retarget(t);
     },
     release(): void {
+      holdAt = null;
       hold.stop();
     },
     /** A tap with a block or seed selected: place it, stack it or plant it. True = used (else the tap walks). */

@@ -108,6 +108,61 @@ describe('HoldControl', () => {
     expect(control.repeating).toBe(false);
   });
 
+  it('BREAK ROW: a broken block with the pointer held STILL carries on to the block under the pointer, at the cooldown', async () => {
+    // Owner bug 4 Dec: the first block broke, the finger stayed still, only the ghost showed. Now the hold asks aim() itself.
+    let now = 0;
+    const hits: { t: HoldTarget; at: number }[] = [];
+    const row = [1, 2, 3];
+    const control = new HoldControl({
+      now: () => now,
+      walking: () => false,
+      // Each block breaks on its first hit; the cell under the (still) pointer is then the next one in the row.
+      hit: async (t) => {
+        hits.push({ t, at: now });
+        if (t.kind === 'block') row.splice(row.indexOf(t.c), 1);
+        return 'broke';
+      },
+      aim: () => (row.length > 0 ? { kind: 'block', c: row[0]!, r: 0 } : null),
+    });
+    control.start({ kind: 'block', c: 1, r: 0 });
+    for (let i = 0; i < 100; i++) {
+      now += 16;
+      control.tick();
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+    expect(hits.map((h) => (h.t.kind === 'block' ? h.t.c : -1))).toEqual([1, 2, 3]);
+    for (let i = 1; i < hits.length; i++) expect(hits[i]!.at - hits[i - 1]!.at).toBeGreaterThanOrEqual(BLOCK_HIT_COOLDOWN_MS);
+    expect(control.repeating).toBe(true); // nothing left under the pointer: waits, the finger is still down
+    control.stop();
+    expect(control.repeating).toBe(false);
+  });
+
+  it('a plain stop (refused, unripe) does NOT carry on by itself (no loop on the same cell)', async () => {
+    let asked = 0;
+    const hits: HoldTarget[] = [];
+    const control = new HoldControl({
+      now: () => 0,
+      walking: () => false,
+      hit: async (t) => {
+        hits.push(t);
+        return 'stop';
+      },
+      aim: () => {
+        asked++;
+        return { kind: 'plant', c: 1, r: 1 };
+      },
+    });
+    control.start({ kind: 'plant', c: 1, r: 1 });
+    for (let i = 0; i < 10; i++) {
+      control.tick();
+      await Promise.resolve();
+      await Promise.resolve();
+    }
+    expect(hits).toHaveLength(1);
+    expect(asked).toBe(0);
+  });
+
   it('retargets a running hold and keeps the cooldown', async () => {
     const { control, hits, advance } = setup();
     control.start({ kind: 'block', c: 1, r: 1 });

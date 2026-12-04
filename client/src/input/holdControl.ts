@@ -8,6 +8,7 @@ import {
   HOLD_IDLE,
   HOLD_PLACE_MS,
   DUNGEON_TICK_MS,
+  holdCarry,
   holdStart,
   holdStop,
   holdTick,
@@ -25,8 +26,9 @@ export type HoldTarget =
 /**
  * What a hit answered: go on, stop the hold (it broke, nothing there), the avatar walks closer first,
  * or 'retry' = it was too early (the cooldown of the other side had not ended): nothing happened, ask again next frame.
+ * 'broke' = it broke (or was harvested): like 'stop', but while the press stays down the hold carries on to deps.aim() (BREAK ROW).
  */
-export type HoldResult = 'go' | 'stop' | 'walk' | 'retry';
+export type HoldResult = 'go' | 'stop' | 'walk' | 'retry' | 'broke';
 
 export interface HoldDeps {
   now(): number;
@@ -34,6 +36,8 @@ export interface HoldDeps {
   walking(): boolean;
   /** One hit = one request. Resolves with what to do next. */
   hit(target: HoldTarget): Promise<HoldResult>;
+  /** BREAK ROW: what is under the still-held pointer now (asked every frame after a 'broke' until it finds something). */
+  aim?(): HoldTarget | null;
 }
 
 /** Strong fist: the block hit cooldown in play (the skill's value; set when the skills change). */
@@ -68,6 +72,8 @@ export class HoldControl {
   private last: { c: number; r: number } | null = null;
   /** The finger is still down on a repeating hold, even after the thing broke (it can slide to the next one). */
   private pressed = false;
+  /** BREAK ROW: the thing broke under a held press; the last hit time (the cooldown carries over), undefined = no carry. */
+  private carry: number | null | undefined = undefined;
 
   constructor(private readonly deps: HoldDeps) {}
 
@@ -79,6 +85,7 @@ export class HoldControl {
   start(target: HoldTarget): void {
     this.gen++;
     this.pressed = target.kind !== 'line';
+    this.carry = undefined;
     this.state = holdStart();
     this.target = target;
     this.busy = false;
@@ -109,8 +116,16 @@ export class HoldControl {
     const t = this.target;
     if (!this.pressed || target.kind === 'line') return;
     if (!t) {
-      // The last thing broke while the finger stayed down: the next one gets its first hit at once.
-      this.start(target);
+      // The last thing broke while the finger stayed down: the next one gets its first hit when the cooldown allows (BREAK ROW).
+      const carry = this.carry;
+      if (carry === undefined) return this.start(target);
+      this.gen++;
+      this.carry = undefined;
+      this.state = holdCarry(carry);
+      this.target = target;
+      this.busy = false;
+      this.approaching = false;
+      this.tick();
       return;
     }
     const same =
@@ -131,6 +146,7 @@ export class HoldControl {
 
   stop(): void {
     this.pressed = false;
+    this.carry = undefined;
     this.softStop();
   }
 
@@ -146,6 +162,17 @@ export class HoldControl {
 
   /** Every frame. At most one request in flight; holdTick decides when the next hit is due. */
   tick(): void {
+    if (!this.target && this.pressed && this.carry !== undefined && !this.busy) {
+      // BREAK ROW: the pointer did not move, so no retarget comes from a move: look under it ourselves.
+      const next = this.deps.aim?.() ?? null;
+      if (next && next.kind !== 'line') {
+        this.gen++;
+        this.state = holdCarry(this.carry);
+        this.carry = undefined;
+        this.target = next;
+        this.approaching = false;
+      }
+    }
     const target = this.target;
     if (!this.state.active || !target || this.busy) return;
     if (this.approaching) {
@@ -172,6 +199,10 @@ export class HoldControl {
         if (res === 'retry') {
           this.state = before; // too early: the next frame asks again, the cooldown was not used
           if (hitTarget.kind === 'line') this.queue.unshift({ c: hitTarget.c, r: hitTarget.r });
+        } else if (res === 'broke') {
+          const last = this.state.lastHitAt;
+          this.softStop();
+          if (this.pressed) this.carry = last;
         } else if (res === 'stop') this.softStop();
         else if (res === 'walk') this.approaching = true;
       },

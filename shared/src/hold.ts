@@ -41,6 +41,14 @@ export function holdTick(state: HoldState, nowMs: number, cooldownMs: number): {
 }
 
 /**
+ * BREAK ROW (owner bug 4 Dec): the held block broke while the press stayed down: the hold carries on to the next thing under the
+ * pointer (or the next block of the same stack). It stays active and the cooldown runs on from the last hit (null = hit at once).
+ */
+export function holdCarry(lastHitAt: number | null): HoldState {
+  return { active: true, lastHitAt };
+}
+
+/**
  * OA-1: hold to walk starts AT ONCE on a press on free floor (no wait). What a press that is already walking does next:
  * 'walk' = still (under the tap move limit): keep walking; 'steer' = moved after the tap time (a hold): the walk follows the pointer, nothing pans;
  * 'pan' = moved within the tap time (a quick drag): in a room it pans, so the early walk is cancelled.

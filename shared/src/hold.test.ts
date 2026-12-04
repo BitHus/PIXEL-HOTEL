@@ -106,3 +106,16 @@ describe('earlyWalkNext (OA-1)', () => {
     expect(earlyWalkNext(300, 40)).toBe('steer');
   });
 });
+
+import { holdCarry } from './hold.ts';
+describe('holdCarry (hold on after a break)', () => {
+  it('stays active and keeps the cooldown of the last hit: no early hit on the next block', () => {
+    const s = holdCarry(1000);
+    expect(s.active).toBe(true);
+    expect(holdTick(s, 1000 + BLOCK_HIT_COOLDOWN_MS - 1, BLOCK_HIT_COOLDOWN_MS).hit).toBe(false);
+    expect(holdTick(s, 1000 + BLOCK_HIT_COOLDOWN_MS, BLOCK_HIT_COOLDOWN_MS).hit).toBe(true);
+  });
+  it('with no hit yet the next block is hit at once', () => {
+    expect(holdTick(holdCarry(null), 5, BLOCK_HIT_COOLDOWN_MS).hit).toBe(true);
+  });
+});
