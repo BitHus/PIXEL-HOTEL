@@ -1154,5 +1154,18 @@ body:is(.in-realm3d, .in-mine3d, .in-crypt3d) #ui .regular-tags {
 
 /* TESTER 4 DEC EVENING 3: in the realm the 'Quest 1 of 8' chip was half behind the gem pill at 360 and 412: it sits under the top bar. */
 body.in-realm3d #ui .quest-card.quest-card {
-  top: calc(var(--hud3d-top-h, 52px) + 4px + env(safe-area-inset-top));
+  top: max(calc(var(--hud3d-top-h, 52px) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px));
+}
+/* TESTER 4 DEC NIGHT 4: on a phone the Quest chip sat ON the guide chip (both start at 56 px under the top bar; hintBox.ts writes its own
+   inline top under the player chip, and --ft-bottom can read 0px while the guide chip shows). While the guide chip shows (#ui.g2-on) the
+   Quest chip starts under the guide lane, never above the fixed floor of the folded chip (48 px + 6 px, as the panels do). The rule must
+   beat the inline top, hence !important. Desktop: the guide is left and the quest card right; only a card that went under the player chip
+   (.below) shares the guide's column, so it gets the same rule at every width. */
+#ui.g2-on .quest-card.quest-card.below {
+  top: max(calc(var(--hud3d-top-h, 52px) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px), calc(var(--hud3d-top-h, 52px) + 4px + 48px + 6px + env(safe-area-inset-top))) !important;
+}
+@media (max-width: 680px) {
+  #ui.g2-on .quest-card.quest-card {
+    top: max(calc(var(--hud3d-top-h, 52px) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px), calc(var(--hud3d-top-h, 52px) + 4px + 48px + 6px + env(safe-area-inset-top))) !important;
+  }
 }
