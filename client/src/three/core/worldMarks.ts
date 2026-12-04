@@ -31,6 +31,8 @@ export interface WorldMark {
   icon?: string | null;
   /** order: a mug or plate for this guest is on the tray (gold rim + a small tick). */
   served?: boolean;
+  /** order (SV1): the guest's patience left, 0..1, drawn as a rim that drains clockwise round the disc; `warn` = amber (calls out). */
+  patience?: number;
   /** A tap on the mark counts as a tap on its thing (MARK.touch px box). */
   tappable: boolean;
   /** Words for a screen reader and the title. */
@@ -43,6 +45,10 @@ export const MARK = {
   size: 20,
   /** The order disc (it holds a 16 px item icon). */
   order: 22,
+  /** SV1: the order disc with its patience rim round it (the rim sits ON the disc edge, so the mark stays small). */
+  orderRim: 24,
+  /** SV1: the patience rim's stroke. */
+  rimStroke: 2.5,
   /** The low / empty dot. */
   dot: 10,
   /** The invisible touch box of a tappable mark. */
@@ -117,10 +123,22 @@ export function stockMark(s: StockLook): WorldMark | null {
   return { thing, tier: 'info', look: 'dot', hollow: false, warn: false, count: s.count, tappable: true, label: `${s.name}: ${s.count} left` };
 }
 
-/** A guest who wants something: the item's small icon; `served` = the tray holds it (ready tier, gold rim + tick). */
-export function orderMark(guestId: number, item: string, served: boolean): WorldMark {
-  return { thing: markThing('guest', guestId), tier: served ? 'ready' : 'info', look: 'order', icon: item, served, tappable: true, label: served ? 'Tap to serve' : 'Wants an order' };
+/**
+ * A guest who wants something: the item's small icon; `served` = the tray holds it (ready tier, gold rim + tick). SV1 `patience` (shared
+ * tray.guestPatience) = a rim round the disc that drains clockwise as the guest waits, amber once the guest calls out (warn); the amount
+ * left is the cue, the colour only repeats it. No patience given = the plain disc.
+ */
+export function orderMark(guestId: number, item: string, served: boolean, patience?: { frac: number; warn: boolean }): WorldMark {
+  const m: WorldMark = { thing: markThing('guest', guestId), tier: served ? 'ready' : 'info', look: 'order', icon: item, served, tappable: true, label: served ? 'Tap to serve' : 'Wants an order' };
+  if (!patience) return m;
+  m.patience = clamp01(patience.frac);
+  m.warn = patience.warn;
+  if (patience.warn) m.label = served ? 'Tap to serve: waiting too long' : 'Waiting too long';
+  return m;
 }
+
+/** SV1: the patience rim's draw step (the DOM is written only when this changes): 1/100 of the full patience. */
+export const patienceStep = (frac: number): number => Math.round(clamp01(frac) * 100);
 
 /** The guide's mark on a station: a small gold pointer. It replaces whatever the station shows. */
 export function guideMark(uid: number): WorldMark {
@@ -150,8 +168,11 @@ export function markMotion(m: Pick<WorldMark, 'tier' | 'look'>, reduced: boolean
 }
 
 /** The visible box of a mark (CSS px): digits widen a dot to the right. */
-export function markSize(m: Pick<WorldMark, 'look' | 'count'>): { w: number; h: number } {
-  if (m.look === 'order') return { w: MARK.order, h: MARK.order };
+export function markSize(m: Pick<WorldMark, 'look' | 'count' | 'patience'>): { w: number; h: number } {
+  if (m.look === 'order') {
+    const s = m.patience === undefined ? MARK.order : MARK.orderRim;
+    return { w: s, h: s };
+  }
   if (m.look === 'pointer') return { w: MARK.size, h: MARK.size + 4 };
   if (m.look === 'dot') return { w: MARK.dot + (m.count === null || m.count === undefined ? 0 : 4 + 7 * String(m.count).length), h: Math.max(MARK.dot, 12) };
   return { w: MARK.size, h: MARK.size };

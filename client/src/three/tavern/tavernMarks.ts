@@ -16,8 +16,8 @@ export interface TavernMarkInput {
   tapStands: readonly number[];
   /** True when the avatar stands at this piece (or pours there). */
   near(uid: number): boolean;
-  /** The guests with an open wish: what they want and whether the tray holds it. */
-  orders: readonly { guestId: number; item: MaterialId; served: boolean }[];
+  /** The guests with an open wish: what they want, whether the tray holds it and (SV1) their patience left (shared guestPatience). */
+  orders: readonly { guestId: number; item: MaterialId; served: boolean; patience?: { frac: number; warn: boolean } }[];
   /** The station the guide points at (null = none). */
   guideUid: number | null;
 }
@@ -57,6 +57,6 @@ export function tavernMarks(i: TavernMarkInput): WorldMark[] {
     const m = stockMark({ uid, level: 'ok', count: tapStandMugs(i.taps, uid), near: true, name: 'Tap' });
     if (m) out.push(m);
   }
-  for (const o of i.orders) out.push(orderMark(o.guestId, o.item, o.served));
+  for (const o of i.orders) out.push(orderMark(o.guestId, o.item, o.served, o.patience));
   return oneMarkPerThing(out);
 }

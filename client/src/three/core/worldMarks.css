@@ -126,6 +126,48 @@
   fill: var(--wm-ready);
   stroke: var(--wm-ink);
 }
+/* SV1 patience: an ink ring ON the disc edge, a cream arc over it that drains clockwise from the top; amber once the guest calls out,
+   gold when the tray can serve (then the rim IS the gold rim). The amount left is the cue, colour repeats it. No patience = no ring. */
+.wm-order .wm-in {
+  position: relative;
+}
+.wm-order .wm-pat {
+  position: absolute;
+  left: calc((var(--wm-order) - var(--wm-order-rim)) / 2);
+  top: calc((var(--wm-order) - var(--wm-order-rim)) / 2);
+  display: none;
+  pointer-events: none;
+}
+.wm-order.wm-pat-on .wm-pat {
+  display: block;
+}
+.wm-order.wm-pat-on .wm-in,
+.wm-order.wm-pat-on.wm-served .wm-in {
+  border: 0;
+  box-shadow: none;
+}
+.wm-order .wm-pat-rim {
+  fill: none;
+  stroke: var(--wm-ink);
+  stroke-opacity: var(--wm-rim-alpha);
+}
+.wm-order .wm-pat-arc {
+  fill: none;
+  stroke: var(--wm-plain);
+  stroke-linecap: butt;
+}
+.wm-order.wm-served .wm-pat-arc {
+  stroke: var(--wm-ready);
+}
+.wm-order.wm-warn .wm-pat-arc {
+  stroke: var(--wm-warn);
+}
+.wm-order .wm-pat ~ img {
+  position: relative;
+}
+.wm-order .wm-badge {
+  z-index: 1;
+}
 
 /* the guide: a small gold pointer (a drop that points down at the station). */
 .wm-pointer .wm-drop {

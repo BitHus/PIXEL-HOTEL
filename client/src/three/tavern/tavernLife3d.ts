@@ -3,7 +3,7 @@
 // loadTap, addToStash...), and the view draws what comes back and what the tavern events say. A tap in the room goes through tap().
 import * as THREE from 'three';
 import {
-  BARREL_REACH_PX, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
+  BARREL_REACH_PX, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
   stashPieces, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, type FurnitureItem, type GameAPI, type MenuRowView, type Point, type Room,
 } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
@@ -142,7 +142,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     const orders = [];
     for (const g of view.guests) {
       const item = wantedItem(g);
-      if (item) orders.push({ guestId: g.id, item, served: can.includes(g.id) });
+      if (item) orders.push({ guestId: g.id, item, served: can.includes(g.id), patience: guestPatience(g) });
     }
     const list = tavernMarks({ rings: stationRings(view, Date.now(), store.skills), tags: lastTags, taps: view.taps, tapStands, near, orders, guideUid: guideStation() });
     spots.length = 0;

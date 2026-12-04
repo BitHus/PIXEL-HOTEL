@@ -107,7 +107,7 @@ Method: read STATUS, ROADMAP, COMBO-COVERAGE, FIXLIST, OWNER-DECISIONS, the 4 De
 FINDING: there are about 250 open rows; ideas are not the shortage. The shortage is work that is SEEN and SWITCHED ON: most 4 Dec NEWS entries end in 'not seen in a browser', and nine built systems are dark.
 TOP 15 (rank. id, what, why, size, where)
 1. SO1 SWITCH-ON PASS (new, OWNER FEEDBACK 4 DEC): tester pass + flip for the 5 lively-world flags, Surveyor, one-tap carry, dodge enemies, thumbs, carnival. Why: the biggest fun gain is already built. S each. shared/src/config/realmLife.ts, surveyor.ts, dodge.ts, carnival.ts.
-2. SV1 PATIENCE ON THE ORDER MARK (new, WAVE 2). Why: serving has no visible 'who first', the core Travellers Rest tension. S. three/core/worldMarks*.ts, tavern/tavernMarks.ts.
+2. [x] SV1 PATIENCE ON THE ORDER MARK (DONE 4 Dec: draining rim on the guest's order disc, amber when the guest calls out; strip already least-time-first, now tested; not seen in a browser). Why: serving has no visible 'who first', the core Travellers Rest tension. S. three/core/worldMarks*.ts, tavern/tavernMarks.ts.
 3. LF3 POUR MOMENT + PAY JUICE, right after the F2 tester pass. Why: the owner's top loop must look good; coins flying to the pill is the reward beat. S-M. three/tavern/pourLook.ts, pour3d.ts, fx/moneyFly3d.ts.
 4. FIRST MINUTES PACK = I2c hotbar fill + I2a punch glow on the land + LF8 starter dailies + LF1 letter chip. Why: four small open rows that all hit minute 1 to 10. S each. three/game, shared quests.
 5. TK1 THE TOWN KNOWS YOU (new, CASTLE SQUARE). Why: the town is the new start and it does not react to the player. S-M. shared/data/townLines.json, three/square/squareLife3d.ts.

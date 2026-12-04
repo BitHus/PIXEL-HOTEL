@@ -6,7 +6,7 @@ import type { MaterialId } from '@pixel-hotel/shared';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { reducedMotion } from './particles3d.ts';
 import { setPlacedMarks } from './worldMarkStore.ts';
-import { MARK, markMotion, markOpacity, markSize, placeMark, type MarkLook, type PlacedMark, type Rect, type WorldMark } from './worldMarks.ts';
+import { MARK, markMotion, markOpacity, markSize, patienceStep, placeMark, type MarkLook, type PlacedMark, type Rect, type WorldMark } from './worldMarks.ts';
 import './worldMarks.css';
 
 /** One mark to draw this frame: where the top of its thing is (world units) and how far the avatar stands (world px, null = unknown). */
@@ -28,6 +28,13 @@ const TICK = (size: number, w: number): string => {
   const k = size / 20;
   return `<path class="wm-check" stroke-width="${w}" d="M${5.6 * k} ${10.4 * k} L${8.8 * k} ${13.6 * k} L${14.6 * k} ${6.8 * k}"/>`;
 };
+// SV1 the order's patience rim: an ink ring ON the disc edge with an arc over it that drains clockwise from the top (worldMarks.orderMark).
+const PS = MARK.orderRim;
+const PR = PS / 2 - MARK.rimStroke / 2 - MARK.outline;
+const PC = 2 * Math.PI * PR;
+const PAT =
+  `<svg class="wm-pat" width="${PS}" height="${PS}" viewBox="0 0 ${PS} ${PS}"><circle class="wm-pat-rim" cx="${PS / 2}" cy="${PS / 2}" r="${PR}" stroke-width="${MARK.rimStroke + 2 * MARK.outline}"/>` +
+  `<circle class="wm-pat-arc" cx="${PS / 2}" cy="${PS / 2}" r="${PR}" stroke-width="${MARK.rimStroke}" stroke-dasharray="${PC} ${PC}" transform="rotate(-90 ${PS / 2} ${PS / 2})"/></svg>`;
 const INNER: Record<MarkLook, string> = {
   ring:
     `<svg width="${S}" height="${S}" viewBox="0 0 ${S} ${S}"><circle class="wm-rim" cx="${S / 2}" cy="${S / 2}" r="${R}" stroke-width="${MARK.stroke + 2 * MARK.outline}"/>` +
@@ -35,7 +42,7 @@ const INNER: Record<MarkLook, string> = {
     `<circle class="wm-arc" cx="${S / 2}" cy="${S / 2}" r="${R}" stroke-width="${MARK.stroke}" stroke-dasharray="0 ${C}" transform="rotate(-90 ${S / 2} ${S / 2})"/></svg>`,
   tick: `<svg width="${S}" height="${S}" viewBox="0 0 ${S} ${S}"><circle class="wm-disc" cx="${S / 2}" cy="${S / 2}" r="${S / 2 - MARK.outline / 2}" stroke-width="${MARK.outline}"/>${TICK(S, 2.4)}</svg>`,
   dot: `<span class="wm-pip"></span><span class="wm-num"></span>`,
-  order: `<img alt=""><svg class="wm-badge" width="11" height="11" viewBox="0 0 11 11"><circle class="wm-disc" cx="5.5" cy="5.5" r="4.9" stroke-width="1.2"/>${TICK(11, 1.6)}</svg>`,
+  order: `${PAT}<img alt=""><svg class="wm-badge" width="11" height="11" viewBox="0 0 11 11"><circle class="wm-disc" cx="5.5" cy="5.5" r="4.9" stroke-width="1.2"/>${TICK(11, 1.6)}</svg>`,
   pointer:
     `<svg width="${S}" height="${S + 4}" viewBox="0 0 20 24"><path class="wm-drop" stroke-width="${MARK.outline}" d="M10 23 L3.4 13.4 A8 8 0 1 1 16.6 13.4 Z"/>` +
     `<circle class="wm-eye" cx="10" cy="9" r="2.6"/></svg>`,
@@ -80,6 +87,7 @@ export class WorldMarks3d {
     st.setProperty('--wm-rim-alpha', String(MARK.color.rimAlpha));
     st.setProperty('--wm-dot', `${MARK.dot}px`);
     st.setProperty('--wm-order', `${MARK.order}px`);
+    st.setProperty('--wm-order-rim', `${MARK.orderRim}px`);
     st.setProperty('--wm-outline', `${MARK.outline}px`);
     st.setProperty('--wm-pulse-ms', `${MARK.pulseMs}ms`);
     st.setProperty('--wm-bob-ms', `${MARK.bobMs}ms`);
@@ -125,16 +133,18 @@ export class WorldMarks3d {
 
   /** Writes the mark's look into its element (only what changed). */
   private write(r: Rec, m: WorldMark, now: number): void {
-    const key = `${m.look}|${m.fill === undefined ? '' : Math.round(m.fill * 200)}|${m.hollow ? 1 : 0}|${m.warn ? 1 : 0}|${m.count ?? ''}|${m.icon ?? ''}|${m.served ? 1 : 0}`;
+    const pat = m.patience === undefined ? null : patienceStep(m.patience);
+    const key = `${m.look}|${m.fill === undefined ? '' : Math.round(m.fill * 200)}|${m.hollow ? 1 : 0}|${m.warn ? 1 : 0}|${m.count ?? ''}|${m.icon ?? ''}|${m.served ? 1 : 0}|${pat ?? ''}`;
     if (key !== r.key) {
       r.key = key;
-      r.el.className = `wm wm-${m.look}${m.hollow ? ' wm-hollow' : ''}${m.warn ? ' wm-warn' : ''}${m.served ? ' wm-served' : ''}${r.motion !== 'none' ? ` wm-${r.motion}` : ''}`;
+      r.el.className = `wm wm-${m.look}${m.hollow ? ' wm-hollow' : ''}${m.warn ? ' wm-warn' : ''}${m.served ? ' wm-served' : ''}${pat === null ? '' : ' wm-pat-on'}${r.motion !== 'none' ? ` wm-${r.motion}` : ''}`;
       if (m.look === 'ring') r.inner.querySelector('.wm-arc')!.setAttribute('stroke-dasharray', `${((m.fill ?? 0) * C).toFixed(2)} ${C.toFixed(2)}`);
       else if (m.look === 'dot') r.inner.querySelector('.wm-num')!.textContent = m.count === null || m.count === undefined ? '' : String(m.count);
       else if (m.look === 'order') {
         const img = r.inner.querySelector('img')!;
         const src = m.icon ? materialIconUrl(m.icon as MaterialId) : '';
         if (img.getAttribute('src') !== src) img.setAttribute('src', src);
+        if (pat !== null) r.inner.querySelector('.wm-pat-arc')!.setAttribute('stroke-dasharray', `${((pat / 100) * PC).toFixed(2)} ${PC.toFixed(2)}`);
       }
     }
     if (m.label !== r.label) {

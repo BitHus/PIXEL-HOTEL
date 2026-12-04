@@ -13,6 +13,7 @@ import {
   markTouchBox,
   oneMarkPerThing,
   orderMark,
+  patienceStep,
   placeMark,
   stationMark,
   stockMark,
@@ -86,6 +87,18 @@ describe('orderMark', () => {
     expect(orderMark(4, 'root_ale', false)).toMatchObject({ thing: 'guest:4', tier: 'info', served: false, icon: 'root_ale' });
     expect(orderMark(4, 'root_ale', true)).toMatchObject({ tier: 'ready', served: true });
   });
+  it('SV1 patience: no patience = the plain disc; a rim fraction (clamped) and amber + its own words once the guest calls out', () => {
+    expect(orderMark(4, 'root_ale', false).patience).toBeUndefined();
+    expect(orderMark(4, 'root_ale', false, { frac: 0.6, warn: false })).toMatchObject({ patience: 0.6, warn: false, label: 'Wants an order' });
+    expect(orderMark(4, 'root_ale', false, { frac: -1, warn: true })).toMatchObject({ patience: 0, warn: true, label: 'Waiting too long' });
+    expect(orderMark(4, 'root_ale', true, { frac: 2, warn: true })).toMatchObject({ patience: 1, tier: 'ready', label: 'Tap to serve: waiting too long' });
+  });
+  it('SV1 the rim is written in 100 steps (a 90 s wait = about one DOM write per 0.9 s)', () => {
+    expect(patienceStep(0.5)).toBe(50);
+    expect(patienceStep(0.004)).toBe(0);
+    expect(patienceStep(1.5)).toBe(100);
+    expect(patienceStep(Number.NaN)).toBe(0);
+  });
 });
 
 describe('motion and opacity', () => {
@@ -110,6 +123,12 @@ describe('markSize', () => {
   it('no visible mark is larger than 24 px high; digits widen a dot', () => {
     for (const look of ['ring', 'tick', 'dot', 'order', 'pointer'] as const) expect(markSize({ look, count: null }).h).toBeLessThanOrEqual(24);
     expect(markSize({ look: 'dot', count: 2 }).w).toBeGreaterThan(markSize({ look: 'dot', count: null }).w);
+  });
+  it('SV1 the patience rim keeps the order mark within 24 px (the rim sits on the disc edge)', () => {
+    const s = markSize({ look: 'order', count: null, patience: 0.3 });
+    expect(s.h).toBeLessThanOrEqual(24);
+    expect(s.w).toBe(MARK.orderRim);
+    expect(MARK.orderRim).toBeGreaterThanOrEqual(MARK.order);
   });
 });
 

@@ -68,6 +68,17 @@ export interface OrderChip {
   riddle?: string;
 }
 
+/**
+ * SV1: a waiting guest's patience as the marks show it: `frac` = patience left 0..1 of the guest's full patience (bar guests have their own,
+ * shorter one), `warn` = at or under the warning mark (the guest calls out). One source for the orders strip and the 3D order mark.
+ */
+export function guestPatience(g: Pick<Guest, 'patienceMs' | 'kind2'>): { frac: number; warn: boolean } {
+  const bar = g.kind2 === 'bar';
+  const full = bar ? BAR_PATIENCE_MS : GUEST_PATIENCE_MS;
+  const ms = Number.isFinite(g.patienceMs) ? g.patienceMs : full;
+  return { frac: Math.max(0, Math.min(1, ms / full)), warn: ms <= (bar ? BAR_PATIENCE_WARN_MS : GUEST_PATIENCE_WARN_MS) };
+}
+
 /** The orders strip: one chip per open order, the guest who waits longest first (least patience left). */
 export function ordersStrip(t: Pick<TavernState, 'guests' | 'tray' | 'serveQueue'>, pouringId: number | null = null): OrderChip[] {
   const have = new Map<MaterialId, number>();
@@ -80,11 +91,12 @@ export function ordersStrip(t: Pick<TavernState, 'guests' | 'tray' | 'serveQueue
     const left = riddle ? 0 : (have.get(g.order.item) ?? 0);
     const ready = left > 0;
     if (ready) have.set(g.order.item, left - 1); // one mug serves one guest
+    const p = guestPatience(g);
     chips.push({
       guestId: g.id,
       item: g.order.item,
-      patience: Math.max(0, Math.min(1, g.patienceMs / (g.kind2 === 'bar' ? BAR_PATIENCE_MS : GUEST_PATIENCE_MS))),
-      urgent: g.patienceMs <= (g.kind2 === 'bar' ? BAR_PATIENCE_WARN_MS : GUEST_PATIENCE_WARN_MS),
+      patience: p.frac,
+      urgent: p.warn,
       state: ready ? 'ready' : g.id === pouringId ? 'pouring' : t.serveQueue.includes(g.id) ? 'queued' : 'waiting',
       where: g.kind2 === 'bar' ? 'bar' : 'table',
       ...(riddle ? { riddle } : {}),

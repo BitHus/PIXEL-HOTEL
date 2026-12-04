@@ -56,6 +56,11 @@ describe('tavernMarks', () => {
       ['guest:4', 'ready', true],
     ]);
   });
+  it('SV1: a guest patience goes onto the order mark (rim fraction, amber when it calls out)', () => {
+    const out = tavernMarks(input({ orders: [{ guestId: 3, item: ALE, served: false, patience: { frac: 0.2, warn: true } }, { guestId: 4, item: ALE, served: false }] }));
+    expect(out[0]).toMatchObject({ thing: 'guest:3', patience: 0.2, warn: true });
+    expect(out[1]!.patience).toBeUndefined();
+  });
   it('never two marks on one thing', () => {
     const i = input({ rings: [{ uid: 2, state: 'working', fill: 0.5 }], tags: [tag(2, 'stove', 'ready', 1), tag(5, 'tap', 'low', 2)], tapStands: [5], near: () => true, guideUid: 5, taps: [tap(5, 0, 2)] });
     const things = tavernMarks(i).map((m) => m.thing);

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { GUEST_PATIENCE_MS, GUEST_PATIENCE_WARN_MS, SERVE_QUEUE_MAX, TRAY_MAX } from './config.ts';
+import { BAR_PATIENCE_MS, BAR_PATIENCE_WARN_MS, GUEST_PATIENCE_MS, GUEST_PATIENCE_WARN_MS, SERVE_QUEUE_MAX, TRAY_MAX } from './config.ts';
 import type { GameState } from './gameState.ts';
 import { deliverOrder } from './guests.ts';
 import { applyChange } from './ledger.ts';
 import { seededRng } from './rng.ts';
-import { guestsTrayCanServe, guestsWaitingFor, ordersStrip, returnTray, takeMug, trayFull } from './tray.ts';
+import { guestPatience, guestsTrayCanServe, guestsWaitingFor, ordersStrip, returnTray, takeMug, trayFull } from './tray.ts';
 import { pickUpOrder, pourOrder, requestServe, type Guest } from './tavern.ts';
 import { withAle } from './tavernTest.ts';
 import { ledgerMaterials } from './testState.ts';
@@ -125,5 +125,24 @@ describe('the waiter tray (COD-1)', () => {
     expect(chips[1]!.patience).toBeCloseTo(0.5);
     expect(chips[2]).toMatchObject({ state: 'waiting', patience: 1 });
     expect(ordersStrip({ guests: [], tray: [], serveQueue: [] })).toEqual([]);
+  });
+
+  it('SV1 guestPatience: fraction of the guest own full patience, warn at or under its own warning mark', () => {
+    expect(guestPatience({ patienceMs: GUEST_PATIENCE_MS })).toEqual({ frac: 1, warn: false });
+    expect(guestPatience({ patienceMs: GUEST_PATIENCE_WARN_MS }).warn).toBe(true);
+    expect(guestPatience({ patienceMs: GUEST_PATIENCE_WARN_MS + 1 }).warn).toBe(false);
+    expect(guestPatience({ patienceMs: BAR_PATIENCE_MS / 2, kind2: 'bar' }).frac).toBeCloseTo(0.5);
+    expect(guestPatience({ patienceMs: BAR_PATIENCE_WARN_MS, kind2: 'bar' }).warn).toBe(true);
+    expect(guestPatience({ patienceMs: -500 })).toEqual({ frac: 0, warn: true });
+    expect(guestPatience({ patienceMs: GUEST_PATIENCE_MS * 2 }).frac).toBe(1);
+    expect(guestPatience({ patienceMs: Number.NaN })).toEqual({ frac: 1, warn: false });
+  });
+
+  it('SV1 the strip puts the least time left first, bar and table guests mixed', () => {
+    const s = withAle();
+    const bar = { ...guest(s, -1, 'root_ale', 20_000), kind2: 'bar' as const };
+    const chips = ordersStrip({ guests: [guest(s, -2, 'root_ale', 50_000), bar, guest(s, -3, 'root_ale', 10_000)], tray: [], serveQueue: [] });
+    expect(chips.map((c) => c.guestId)).toEqual([-3, -1, -2]);
+    expect(chips[1]).toMatchObject({ urgent: true });
   });
 });
