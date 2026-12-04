@@ -39,6 +39,11 @@ scene.add(key, key.target);
 const fill = new THREE.DirectionalLight('#cfe0ff', 0.6);
 fill.position.set(Math.cos(yaw) * 2, 1, -Math.sin(yaw) * 2);
 scene.add(fill, fill.target);
+// GEM LOOK 4 DEC (owner: "the underside is very underlit"): a warm BOUNCE from below-right-front (like candlelight off a table) lifts the
+// pavilion and gives it a warm rim, so the underside reads as cut stone instead of a dark blob.
+const bounce = new THREE.DirectionalLight('#ffc9a0', 3.6);
+bounce.position.copy(right.clone().multiplyScalar(1.2).add(toCam.clone().multiplyScalar(1.4))).setY(-2.2);
+scene.add(bounce, bounce.target);
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
 const off = cameraOffset(ISO_YAW0, 20, ISO_PITCH);
 const viewAxis = new THREE.Vector3(off.x, off.y, off.z).normalize(); // turning about this tilts a gem in the picture plane
@@ -52,6 +57,10 @@ const CUT_TURN: Record<GemDenom, number> = { 1: 11, 5: 14, 25: 15, 100: 9, 500: 
 const CUT_TILT: Record<GemDenom, number> = { 1: 4, 5: -8, 25: 4, 100: 8, 500: 0 };
 const CUT_ROLL: Record<GemDenom, number> = { 1: 0, 5: 22, 25: -8, 100: 0, 500: 0 };
 
+/** GEM LOOK 4 DEC: the brilliants (1, 100) turn their right-hand crown facets to the dark step (more facet contrast, a deeper body);
+ *  the violet and crimson cuts keep few dark facets (their dark step is plum: more of it reads muddy). */
+const CUT_MID: Record<GemDenom, number> = { 1: 0.3, 5: 0.1, 25: 0.02, 100: 0.3, 500: 0.02 };
+
 /** GS2: one currency gem of its own cut (fx/gemShapes.ts), the front facing the camera, lit from the top-left; matte like GEM R3. */
 function cutModel(denom: GemDenom, turn: number, glint: boolean): THREE.Group {
   const grp = new THREE.Group();
@@ -61,7 +70,7 @@ function cutModel(denom: GemDenom, turn: number, glint: boolean): THREE.Group {
     .multiply(new THREE.Matrix4().makeRotationAxis(right, -CUT_TILT[denom] * rad))
     .multiply(new THREE.Matrix4().makeRotationY(yaw + CUT_TURN[denom] * rad + turn));
   const mat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.4, metalness: 0, specularIntensity: 0.2, flatShading: true });
-  grp.add(new THREE.Mesh(gemShapeGeometry(denom, GEM_LOOKS[denom].ramp, keyPos, { orient, lightCut: 0.55, midCut: 0.02 }), mat));
+  grp.add(new THREE.Mesh(gemShapeGeometry(denom, GEM_LOOKS[denom].ramp, keyPos, { orient, lightCut: 0.6, midCut: CUT_MID[denom], deep: GEM_LOOKS[denom].deep, glow: GEM_LOOKS[denom].glow }), mat));
   if (glint) grp.add(gemShapeGlint(denom, orient, denom === 500 ? 1.1 : 1.45));
   return grp;
 }

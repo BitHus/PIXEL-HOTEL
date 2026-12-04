@@ -10,17 +10,20 @@ export interface GemLook {
   ramp: readonly [PaletteName, PaletteName, PaletteName];
   /** Size against the base gem (100 = 1). */
   scale: number;
+  /** GEM LOOK 4 DEC: the darker CORE (pavilion facets right under the key) and the through-light GLOW on the underside away from the key. */
+  deep: PaletteName;
+  glow: PaletteName;
 }
 
 /** Radius of the base gem (the 100), in world units (1 unit = 32 px = one cell or block). */
 export const GEM_BASE_RADIUS = 0.2;
 
 export const GEM_LOOKS: Record<GemDenom, GemLook> = {
-  1: { denom: 1, ramp: ['navy', 'sky', 'cyan'], scale: 0.55 },
-  5: { denom: 5, ramp: ['forest', 'green', 'lime'], scale: 0.65 },
-  25: { denom: 25, ramp: ['plum', 'orchid', 'rose'], scale: 0.8 },
-  100: { denom: 100, ramp: ['rust', 'orange', 'gold'], scale: 1 },
-  500: { denom: 500, ramp: ['plum', 'crimson', 'red'], scale: 1.25 },
+  1: { denom: 1, ramp: ['navy', 'sky', 'cyan'], scale: 0.55, deep: 'night', glow: 'cyan' },
+  5: { denom: 5, ramp: ['forest', 'green', 'lime'], scale: 0.65, deep: 'pine', glow: 'lime' },
+  25: { denom: 25, ramp: ['plum', 'orchid', 'rose'], scale: 0.8, deep: 'outline', glow: 'rose' },
+  100: { denom: 100, ramp: ['rust', 'orange', 'gold'], scale: 1, deep: 'walnut', glow: 'butter' },
+  500: { denom: 500, ramp: ['plum', 'crimson', 'red'], scale: 1.25, deep: 'outline', glow: 'red' },
 };
 
 /** The look of a gem piece worth `value` (a merged piece over the cap looks like its largest denomination). */
