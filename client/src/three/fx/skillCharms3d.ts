@@ -60,6 +60,14 @@ const BOLT: readonly Pt[] = [[0.15, 1.0], [-0.5, -0.05], [-0.02, -0.05], [-0.25,
 const TAIL: readonly Pt[] = [[-0.15, 0], [0.15, 0], [0.15, -0.9], [0, -0.74], [-0.15, -0.9]];
 const SPADE: readonly Pt[] = [[-0.3, 0], [0.3, 0], [0.32, 0.45], [0, 0.95], [-0.32, 0.45]];
 const BANNER: readonly Pt[] = [[-0.5, 0.85], [0.6, 0.85], [0.6, -0.7], [0.05, -0.38], [-0.5, -0.7]];
+/** The T-head of the pickaxe (same outline as iconCharms3d toolPickaxe; copied, that file imports this one). */
+const PICK_HEAD: readonly Pt[] = [
+  [-1.08, -0.12], [-0.7, 0.1], [-0.3, 0.24], [0, 0.28], [0.3, 0.24], [0.7, 0.1], [1.08, -0.12],
+  [0.66, -0.06], [0.3, -0.12], [0, -0.16], [-0.3, -0.12], [-0.66, -0.06],
+];
+/** A heater shield: flat-ish top, straight sides, curving to a point at the bottom. */
+const SHIELD: readonly Pt[] = [[-0.78, 0.85], [0, 0.95], [0.78, 0.85], [0.78, 0.1], ...arc(-0.62, 0.1, 1.4, 0, -1.11, 10), ...arc(0.62, 0.1, 1.4, PI + 1.11, PI, 10).slice(1)];
+const PICK_TIP: readonly Pt[] = [[0.66, 0.1], [1.08, -0.12], [0.64, -0.06]];
 const glint = (c: string, s: number, p: V3): Part => ({ geo: ext(star(4, 0.3 * s, 0.08 * s), 0.06, 0.02), c, p });
 
 /** A mug at (x, z) (body ramp m, band d, foam l, handle d). */
@@ -330,14 +338,16 @@ export const SKILL_SHAPES: Record<string, Shape> = {
     { geo: rb(0.6, 0.06, 0.03, 0.01), c: k.d, p: [0, -0.48, 0.07] },
     ...([[0.62, -0.62], [0.78, -0.4], [0.5, -0.82]] as const).map(([x, y], i): Part => ({ geo: sp(0.09), c: k.d, p: [x, y, 0.1], s: [0.8, 1.2, 0.6], r: [0, 0, i] })),
   ] },
-  sk_fist: { pose: 'stand', turn: 0.55, parts: (k) => [
-    { geo: rb(0.9, 0.7, 0.7, 0.25), c: A(k) },
-    ...[-0.3, -0.1, 0.1, 0.3].map((x): Part => ({ geo: rb(0.22, 0.24, 0.25, 0.1), c: A(k), p: [x, 0.18, 0.4] })),
-    { geo: rb(0.3, 0.42, 0.24, 0.11), c: A(k), p: [-0.5, -0.05, 0.25], r: [0, 0, 0.3] },
-    { geo: rb(0.62, 0.4, 0.58, 0.16), c: A(k), p: [0, -0.5, -0.04] },
-    { geo: rb(0.68, 0.14, 0.64, 0.06), c: k.m, p: [0, -0.48, -0.04] },
-    { geo: cy(0.05, 0.05, 1.7, 8), c: k.m, p: [0.05, 0.05, 0.28], r: [0, 0, 1.35] },
-    { geo: sp(0.16), c: k.l, p: [0.88, 0.2, 0.28], s: [0.8, 1.6, 0.8], r: [0, 0, 1.35] },
+  // SKILL ICONS R3 (owner 4 Dec): the old fist (a sand block with a green stick across) read as a hot dog in a bun. Now a FRONT-ON
+  // fist: four knuckles in a row, the thumb folded across them, a green sleeve cuff, and a cream impact burst behind it (a punch).
+  sk_fist: { pose: 'face', parts: (k) => [
+    { geo: ext(star(8, 1.15, 0.72), 0.08, 0.03), c: k.l, p: [0.05, 0.12, -0.45], r: [0, 0, 0.2] },
+    { geo: rb(1.04, 0.78, 0.6, 0.26), c: A(k), p: [0, -0.02, 0] },
+    ...[-0.39, -0.13, 0.13, 0.39].map((x, i): Part => ({ geo: rb(0.25, 0.42, 0.62, 0.12), c: A(k), p: [x, 0.34 - (i === 0 || i === 3 ? 0.04 : 0), 0.06] })),
+    ...[-0.26, 0, 0.26].map((x): Part => ({ geo: rb(0.025, 0.3, 0.05, 0.01), c: k.d, p: [x, 0.36, 0.38] })),
+    { geo: rb(0.66, 0.24, 0.3, 0.11), c: A(k), p: [-0.1, -0.12, 0.34], r: [0, 0, 0.12] },
+    { geo: rb(0.84, 0.34, 0.66, 0.14), c: k.m, p: [0, -0.6, 0] },
+    { geo: rb(0.9, 0.1, 0.7, 0.04), c: k.d, p: [0, -0.44, 0] },
   ] },
   sk_sheaf: { pose: 'stand', turn: 0.3, parts: (k) => [
     ...[-0.42, -0.24, -0.08, 0.08, 0.24, 0.42, 0].flatMap((a, i): Part[] => {
@@ -515,13 +525,20 @@ export const SKILL_SHAPES: Record<string, Shape> = {
     ];
     return [...hook(-0.4, 0.12), ...hook(0.42, -0.12)];
   } },
-  sk_arm: { pose: 'face', parts: (k) => [
-    { geo: ca(0.25, 0.6), c: A(k), p: [-0.25, -0.4, 0], r: [0, 0, PI / 2] },
-    { geo: sp(0.34), c: A(k), p: [-0.22, -0.22, 0.02], s: [1.1, 0.9, 0.8] },
-    { geo: ca(0.22, 0.5), c: A(k), p: [0.32, 0.08, 0], r: [0, 0, -0.15] },
-    { geo: sp(0.28), c: A(k), p: [0.38, 0.6, 0] },
-    { geo: rb(0.5, 0.25, 0.5, 0.1), c: k.d, p: [0.35, 0.35, 0], r: [0, 0, -0.15] },
-    { geo: rb(0.36, 0.62, 0.62, 0.14), c: k.m, p: [-0.85, -0.4, 0] },
+  // SKILL ICONS R3 (owner 4 Dec: the bent tan arm in a grey cuff read as a HOT DOG): Strong arm = digging speed = a T-head pickaxe
+  // striking a rock, two amber sparks where the point lands. Its own shape (the tab emblem is the plain pickaxe, no rock, no sparks).
+  sk_pickstrike: { pose: 'face', parts: (k) => [
+    ...rotZ([
+      { geo: rb(0.24, 1.7, 0.24, 0.1), c: C.oak, p: [0, -0.2, 0] },
+      { geo: rb(0.3, 0.4, 0.3, 0.12), c: C.walnut, p: [0, -0.86, 0] },
+      { geo: ext(PICK_HEAD, 0.2, 0.05), c: k.m, p: [0, 0.72, 0] },
+      { geo: ext(PICK_TIP, 0.2, 0.03), c: k.l, p: [0, 0.72, 0.05] },
+      { geo: ext(mirror(PICK_TIP), 0.2, 0.03), c: k.l, p: [0, 0.72, 0.05] },
+      { geo: rb(0.42, 0.5, 0.36, 0.12), c: k.d, p: [0, 0.66, 0] },
+    ], -0.62),
+    { geo: ic(0.5), c: k.d, p: [1.2, -0.62, -0.1], s: [1.35, 0.8, 1], flat: true },
+    { geo: ic(0.26), c: k.m, p: [0.85, -0.78, 0.25], r: [1, 2, 0], flat: true },
+    glint(A(k), 1.25, [1.62, 0.12, 0.3]), glint(A(k), 0.85, [0.72, -0.12, 0.3]),
   ] },
   sk_lantern: { pose: 'stand', parts: (k) => [
     { geo: rb(0.7, 0.8, 0.7, 0.1), c: A(k), p: [0, -0.15, 0] },
@@ -701,17 +718,14 @@ export const SKILL_SHAPES: Record<string, Shape> = {
     }),
     { geo: co(0.1, 0.3, 8), c: A(k), p: [0.35, 0.35, 0.48], r: [PI / 2, 0, 0] },
   ] },
-  sk_helm: { pose: 'stand', turn: 0.5, parts: (k) => [
-    { geo: cy(0.56, 0.6, 1.05, 26), c: k.m, p: [0, -0.2, 0] },
-    { geo: cy(0.44, 0.56, 0.18, 26), c: k.m, p: [0, 0.4, 0] },
-    { geo: rb(0.9, 0.17, 0.2, 0.06), c: k.d, p: [0, 0.05, 0.52] },
-    { geo: rb(0.18, 0.55, 0.2, 0.06), c: k.d, p: [0, -0.25, 0.54] },
-    { geo: rb(1.05, 0.32, 0.12, 0.06), c: k.l, p: [0, 0.05, 0.47] },
-    { geo: rb(0.12, 0.16, 1.0, 0.05), c: k.l, p: [0, 0.5, 0] },
-    { geo: cy(0.62, 0.72, 0.2, 26), c: k.d, p: [0, -0.78, 0] },
-    ...[-0.25, 0.25].flatMap((x) => [-0.3, -0.45].map((y): Part => ({ geo: sp(0.045), c: k.d, p: [x, y, 0.57] }))),
-    { geo: ca(0.17, 0.5), c: A(k), p: [0, 0.82, -0.05], r: [0.5, 0, 0] },
-    { geo: ca(0.14, 0.45), c: A(k), p: [0, 0.7, -0.45], r: [1.3, 0, 0] },
+  // SKILL ICONS R3 (4 Dec audit): the purple helm read as a bin at 36 px. Guardian (more max hp, a keystone) = a heater SHIELD: dark rim,
+  // orchid face, a red cross, a cream boss. Nothing else in the set is a shield.
+  sk_helm: { pose: 'face', parts: (k) => [
+    { geo: ext(SHIELD, 0.2, 0.06), c: k.d, p: [0, 0, -0.06] },
+    { geo: ext(xf(SHIELD, 0.84, 0, 0.06), 0.2, 0.05), c: k.m, p: [0, 0, 0.04] },
+    { geo: rb(0.22, 1.5, 0.12, 0.05), c: A(k), p: [0, 0.0, 0.17] },
+    { geo: rb(1.06, 0.22, 0.12, 0.05), c: A(k), p: [0, 0.1, 0.17] },
+    { geo: sp(0.16), c: k.l, p: [0, 0.1, 0.24], s: [1, 1, 0.6] },
   ] },
   sk_brokenbone: { pose: 'face', parts: (k) => [
     { geo: rb(0.7, 0.26, 0.26, 0.12), c: k.l, p: [-0.45, -0.25, 0], r: [0, 0, 0.5] },

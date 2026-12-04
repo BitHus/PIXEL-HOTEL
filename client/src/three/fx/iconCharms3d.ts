@@ -35,22 +35,6 @@ export const METALS: Record<string, Ramp> = {
   gold: { d: C.clay, m: C.amber, l: C.butter },
 };
 
-/** A crescent (pick head): torus arc symmetric about +y with pointed cone tips; apex at (0, apexY). */
-function crescent(R: number, t: number, arc: number, apexY: number, c: string, tip: string): Part[] {
-  const cyY = apexY - R;
-  const out: Part[] = [{ geo: to(R, t, arc), c, p: [0, cyY, 0], r: [0, 0, Math.PI / 2 - arc / 2] }];
-  for (const side of [1, -1]) {
-    const a = Math.PI / 2 - (side * arc) / 2;
-    const ex = R * Math.cos(a);
-    const ey = cyY + R * Math.sin(a);
-    const tx = side * Math.sin(a);
-    const ty = -side * Math.cos(a);
-    const h = t * 2.4;
-    out.push({ geo: co(t, h), c: tip, p: [ex + (tx * h) / 2, ey + (ty * h) / 2, 0], r: [0, 0, Math.atan2(-tx, ty)] });
-  }
-  return out;
-}
-
 /** A tool handle along +y from y0 to y1 (oak) with a walnut grip wrap at the bottom. */
 function handle(y0: number, y1: number, w = 0.17): Part[] {
   return [
@@ -60,10 +44,21 @@ function handle(y0: number, y1: number, w = 0.17): Part[] {
 }
 
 // ---- the tools (pose 'face'; built upright, the bake turns every tool -45 degrees so the head sits top-right) ----
+// SKILL ICONS R3 (4 Dec, owner: 'the pickaxe looks like a hot dog'): the thin round crescent read as a sausage at 32-36 px. Now a flat
+// extruded T-HEAD: a wide bar across the top of the handle, thick in the middle, two long points that dip a little; light points
+// and a dark collar; a thicker handle. One clear T at any size.
+const PICK_HEAD: readonly [number, number][] = [
+  [-1.08, -0.12], [-0.7, 0.1], [-0.3, 0.24], [0, 0.28], [0.3, 0.24], [0.7, 0.1], [1.08, -0.12],
+  [0.66, -0.06], [0.3, -0.12], [0, -0.16], [-0.3, -0.12], [-0.66, -0.06],
+];
+/** The two sharpened points (light): the light sits on the TIPS only, a band along the top read as an axe blade. */
+const PICK_TIP: readonly [number, number][] = [[0.66, 0.1], [1.08, -0.12], [0.64, -0.06]];
 export const toolPickaxe = (m: Ramp): Part[] => [
-  ...handle(-0.8, 0.9, 0.2),
-  ...crescent(1.25, 0.17, 1.2, 1.0, m.m, m.l),
-  { geo: rb(0.4, 0.44, 0.4, 0.13), c: m.d, p: [0, 0.92, 0] },
+  ...handle(-1.05, 0.82, 0.24),
+  { geo: ext(PICK_HEAD, 0.2, 0.05), c: m.m, p: [0, 0.92, 0] },
+  { geo: ext(PICK_TIP, 0.2, 0.03), c: m.l, p: [0, 0.92, 0.05] },
+  { geo: ext(PICK_TIP.map(([x, y]) => [-x, y] as const), 0.2, 0.03), c: m.l, p: [0, 0.92, 0.05] },
+  { geo: rb(0.42, 0.5, 0.36, 0.12), c: m.d, p: [0, 0.86, 0] },
 ];
 // The axe head: a flat bearded blade (extruded outline) to the right of the shaft, the bit edge one step lighter.
 const AXE_EDGE_A = 1.0;

@@ -40,7 +40,12 @@
 .skill-card.locked { opacity: 0.78; }
 .skill-card.maxed { background: rgba(254, 174, 52, 0.14); border-color: rgba(254, 174, 52, 0.5); }
 /* UI PASS 1 Dec: on a phone the Learn button drops under the text (the name was one word a line beside it). */
-:root[data-size='phone'] .skill-card { grid-template-columns: 36px minmax(0, 1fr); }
+/* SKILL ICONS R3 (4 Dec, owner: icons overlapped the skill text): this rule said 36px and came AFTER the 48 px fix above, so on a phone
+   the 48 px tile spilled 12 px over the name. ONE fixed icon column for every size; the text column wraps and never runs under it. */
+:root[data-size='phone'] .skill-card { grid-template-columns: 48px minmax(0, 1fr); }
+.skill-card > .slot { grid-column: 1; grid-row: 1; flex: none; position: relative; overflow: hidden; }
+.skill-card .skill-info { grid-column: 2; overflow-wrap: anywhere; word-break: normal; }
+.skill-card .skill-name { overflow-wrap: break-word; }
 :root[data-size='phone'] .skill-card .skill-action { grid-column: 1 / -1; justify-self: end; display: flex; gap: 8px; }
 .skill-name { font-weight: bold; }
 .skill-pips { letter-spacing: 2px; margin-left: 6px; }

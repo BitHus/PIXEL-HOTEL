@@ -148,7 +148,7 @@ export const NODE_CHARM: Readonly<Record<string, readonly [string, string]>> = {
   extra_mug: ['sk_mugs2', C.amber], thrifty_cook: ['sk_jar', C.green], taste_sense: ['sk_ladle', C.amber], cellar_racks: ['sk_winerack', C.green],
   patient_cellar: ['sk_cheese', C.butter], twin_barrel: ['sk_twinbarrel', C.steel], hot_stove: ['sk_stove', C.orange], master_kitchen: ['sk_chefhat', C.amber],
   // farm (green)
-  green_thumb: ['sk_wateringcan', C.sky], seed_keeper: ['sk_seedpacket', C.orange], strong_fist: ['sk_fist', C.sand], bountiful: ['sk_sheaf', C.butter],
+  green_thumb: ['sk_wateringcan', C.sky], seed_keeper: ['sk_seedpacket', C.orange], strong_fist: ['sk_fist', C.peach], bountiful: ['sk_sheaf', C.butter],
   quick_splice: ['sk_splice', C.amber], long_arms: ['sk_rake', C.steel], lucky_sprout: ['sk_clover', C.butter], seed_lore: ['sk_leafbook', C.amber],
   big_garden: ['sk_picketfence', C.red], orchard_keeper: ['sk_appletree', C.red], wild_splicer: ['sk_flower', C.orchid], harvest_moon: ['sk_moonfield', C.butter],
   // fishing (sky)
@@ -156,7 +156,7 @@ export const NODE_CHARM: Readonly<Record<string, readonly [string, string]>> = {
   bait_saver: ['sk_baitcan', C.rose], calm_hands: ['sk_hand', C.peach], sharp_eye: ['sk_eye', C.butter], trophy_hunter: ['sk_trophy', C.amber],
   deep_cast: ['sk_reeds', C.green], calm_waters: ['sk_waves', C.white], big_game: ['sk_whaletail', C.white], double_hook: ['sk_twinhooks', C.red],
   // mining (steel)
-  strong_arm: ['sk_arm', C.tan], lantern: ['sk_lantern', C.butter], ore_sense: ['sk_oresense', C.clay], careful_step: ['sk_hobboot', C.oak],
+  strong_arm: ['sk_pickstrike', C.amber], lantern: ['sk_lantern', C.butter], ore_sense: ['sk_oresense', C.clay], careful_step: ['sk_hobboot', C.oak],
   sure_footing: ['sk_bell', C.amber], double_strike: ['sk_sledge', C.butter], prospector: ['sk_goldpan', C.butter], pack_mule: ['sk_minecart', C.clay],
   gem_eye: ['sk_loupe', C.cyan], blaster: ['sk_bomb', C.orange], gem_cutter: ['sk_gemcut', C.cyan], deep_delver: ['sk_ladderhole', C.oak],
   // dungeon (orchid)
