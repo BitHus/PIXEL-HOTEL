@@ -1,6 +1,6 @@
 // L2c THE CARNIVAL through the GameAPI: inert while the page flag is off; one ticket a round, a win = one token, one token = one prize roll.
 import { describe, expect, it } from 'vitest';
-import { applyChange, carnivalWinScore, createNewPlayer, saveKey, toSaveText, type GameState } from '@pixel-hotel/shared';
+import { applyChange, carnivalWinScore, commissionPool, createNewPlayer, saveKey, toSaveText, type GameState } from '@pixel-hotel/shared';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
 
@@ -74,5 +74,44 @@ describe('GameAPI carnival', () => {
     expect(v.gate).toMatchObject({ open: false, sign: 'Opens at 18:00' });
     expect(await api.startCarnivalGame('darts')).toEqual({ ok: false, problem: 'closed' });
     expect(await api.drawCarnivalPrize()).toEqual({ ok: false, problem: 'closed' });
+  });
+});
+
+describe('GameAPI carnival tickets from the commission board and the errand (L14b)', () => {
+  // The board open (renown rank 1) and a bag that holds whatever the board or the gate's asker wants.
+  const ready = (): GameState => {
+    const base = { ...createNewPlayer(undefined, 0), playerCreated: true };
+    const s = { ...base, player: { ...base.player, level: 8 }, tavern: { ...base.tavern, renown: 150 } };
+    const stock: Record<string, number> = { wood: 20, cloth: 20, turnip: 20, potato: 20, carrot: 20 };
+    for (const p of commissionPool(8)) stock[p.id] = 20;
+    return applyChange(s, { reason: 'debug', materials: stock }, 0)!;
+  };
+  const tickets = async (api: LocalGameAPI): Promise<number> => ((await api.getPlayer()).materials as Record<string, number>).carnival_ticket ?? 0;
+
+  it('flag off: a hand-in and an errand give no ticket and name none', async () => {
+    const api = open(ready(), SAT_NOON, false);
+    await api.getCommissionBoard(0);
+    const all = await api.handInAllCommissions(0);
+    expect(all.slots.length).toBeGreaterThan(0);
+    expect(all.tickets).toBeUndefined();
+    const e = (await api.getErrand())!;
+    const r = (await api.handInErrand(e.id))!;
+    expect(r.tickets).toBeUndefined();
+    expect(await tickets(api)).toBe(0);
+  });
+
+  it('flag on: each hand-in and each errand adds its ticket, and the answer names it', async () => {
+    const api = open(ready(), SAT_NOON, true);
+    const board = await api.getCommissionBoard(0);
+    const slot = board.cards.find((c) => c.refusal === null)!.slot;
+    const one = await api.handInCommission(slot, 0);
+    if ('refused' in one) throw new Error(one.refused);
+    expect(one.tickets).toBe(1);
+    expect(await tickets(api)).toBe(1);
+    const e = (await api.getErrand())!;
+    expect((await api.handInErrand(e.id))!.tickets).toBe(1);
+    expect(await tickets(api)).toBe(2);
+    expect(await api.handInErrand(e.id)).toBeNull();
+    expect(await tickets(api)).toBe(2);
   });
 });

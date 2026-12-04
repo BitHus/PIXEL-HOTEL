@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { CARNIVAL_TICKET_PER_QUEST } from './config.ts';
 import { ERRANDS, errandDone, errandOffer, errandRegulars, handInErrand } from './errands.ts';
 import { getFurnitureType } from './furniture.ts';
 import type { GameState } from './gameState.ts';
@@ -67,5 +68,33 @@ describe('errand rules', () => {
     let got = null;
     for (let id = 4; id < 400 && !got; id += 4) got = pickRegular(id, ['root_ale'], [], next);
     expect(got?.id).toBeTruthy();
+  });
+});
+
+describe('L14b carnival tickets from errands (carnival.ts carnivalTicketsForErrand)', () => {
+  const tickets = (s: GameState): number => (s.player.materials as Record<string, number>).carnival_ticket ?? 0;
+
+  it('off (the shipped flag and an explicit false): no ticket', () => {
+    const s = stocked();
+    const e = errandOffer(s.player.seen, T0)!;
+    for (const r of [handInErrand(s, e.id, T0)!, handInErrand(s, e.id, T0, false)!]) {
+      expect(r.tickets).toBe(0);
+      expect(tickets(r.state)).toBe(0);
+    }
+  });
+
+  it('on: the ticket rides in the SAME ledger entry as the gift, once per errand, never gems or gold', () => {
+    const s = stocked();
+    const e = errandOffer(s.player.seen, T0)!;
+    const r = handInErrand(s, e.id, T0, true)!;
+    expect(r.tickets).toBe(CARNIVAL_TICKET_PER_QUEST);
+    expect(tickets(r.state)).toBe(CARNIVAL_TICKET_PER_QUEST);
+    expect(r.state.ledger).toHaveLength(s.ledger.length + 1);
+    const entry = r.state.ledger.at(-1)!;
+    expect(entry.reason).toBe('renown');
+    expect((entry.materials as Record<string, number>).carnival_ticket).toBe(CARNIVAL_TICKET_PER_QUEST);
+    expect(entry.furnitureUids).toHaveLength(1);
+    expect(r.state.player.wallet).toEqual(s.player.wallet);
+    expect(handInErrand(r.state, e.id, T0 + 1, true)).toBeNull();
   });
 });

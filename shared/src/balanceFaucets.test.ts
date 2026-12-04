@@ -9,6 +9,7 @@ import clawPrizesData from '../data/clawPrizes.json';
 import cropsData from '../data/crops.json';
 import drinksData from '../data/drinks.json';
 import errandsData from '../data/errands.json';
+import { COMMISSION_HANDINS_PER_DAY } from './config.ts';
 import foodData from '../data/food.json';
 import forgeData from '../data/forge.json';
 import lootData from '../data/loot.json';
@@ -18,9 +19,9 @@ import recipesData from '../data/recipes.json';
 import slotRecipesData from '../data/slotRecipes.json';
 import spliceData from '../data/splice.json';
 import stallsData from '../data/stalls.json';
-import { midwinterTicketGate, MIDWINTER_GATE_SERVES, carnivalTicketGate, CARNIVAL_GATE_TICKETS } from './balanceFaucets.ts';
+import { midwinterTicketGate, MIDWINTER_GATE_SERVES, carnivalTicketGate, CARNIVAL_GATE_TICKETS, CARNIVAL_INFLOW_DAYS } from './balanceFaucets.ts';
 import carnivalData from '../data/carnival.json';
-import { CARNIVAL_GEM_CAP, CARNIVAL_GEMS_PER_DAY_MAX, CARNIVAL_GEMS_PER_TICKET_MAX } from './config/carnival.ts';
+import { CARNIVAL_GEM_CAP, CARNIVAL_GEMS_PER_DAY_MAX, CARNIVAL_GEMS_PER_TICKET_MAX, CARNIVAL_TICKET_PER_QUEST } from './config/carnival.ts';
 import { AXE_COOLDOWN_MS, TREE_HITS } from './config/lakeside.ts';
 import { AXE_TREE_HITS, HOE_ROW } from './config/sweep.ts';
 import { FARM_START_SOIL } from './config.ts';
@@ -420,6 +421,35 @@ describe('L2c carnival tickets: a game pays nothing, a token is one roll, gem pr
     expect(r.gemsPerTicket).toBeGreaterThan(0);
     expect(r.gemsPerTicket).toBeLessThanOrEqual(CARNIVAL_GEMS_PER_TICKET_MAX);
     expect(r.gemsPerDay).toBeLessThanOrEqual(CARNIVAL_GEMS_PER_DAY_MAX);
+  });
+  it('ticket inflow per day is bounded by the caps of its sources: quest rows + commission hand-ins; errands are one-time', () => {
+    expect(r.questTicketsPerDay).toBeGreaterThan(0);
+    expect(r.commissionTicketsPerDay).toBe(COMMISSION_HANDINS_PER_DAY * CARNIVAL_TICKET_PER_QUEST);
+    expect(r.ticketsPerDay).toBe(r.questTicketsPerDay + r.commissionTicketsPerDay);
+    expect(r.errandTicketsEver).toBe(errandsData.errands.length * CARNIVAL_TICKET_PER_QUEST);
+    // A fully played day: every ticket of the fullest day won and rolled stays under the day gate; all errands together stay under it too.
+    expect(r.gemsPerDay).toBeCloseTo(r.gemsPerTicket * r.ticketsPerDay, 9);
+    expect(r.gemsPerDay).toBeLessThanOrEqual(CARNIVAL_GEMS_PER_DAY_MAX);
+    expect(r.gemsErrandsEver).toBeLessThanOrEqual(CARNIVAL_GEMS_PER_DAY_MAX);
+  });
+  it('played with an endless bag: the commission board never gives more than its day limit, an errand pays once, no gold', () => {
+    const f = r.inflow;
+    expect(f.commissionDays).toHaveLength(CARNIVAL_INFLOW_DAYS);
+    // Every day at least one hand-in went through; hammering the board again the same day never passes the day limit (the board's gem
+    // day cap often stops it earlier: the hand-in limit is the ceiling, not the usual day).
+    for (const d of f.commissionDays) {
+      expect(d).toBeGreaterThanOrEqual(CARNIVAL_TICKET_PER_QUEST);
+      expect(d).toBeLessThanOrEqual(r.commissionTicketsPerDay);
+    }
+    expect(f.commissionMaxDay).toBeLessThanOrEqual(r.commissionTicketsPerDay);
+    expect(f.errands).toBe(r.errandTicketsEver);
+    expect(f.errandsAgain).toBe(0);
+    expect(f.gold).toBe(0);
+    expect(f.ledgerOnlyOwnReasons).toBe(true);
+  });
+  it('carnival off: the same play brings in no ticket at all', () => {
+    expect(r.inflowOff).toMatchObject({ commissionMaxDay: 0, errands: 0, errandsAgain: 0, gold: 0 });
+    expect(r.inflowOff.commissionDays.every((d) => d === 0)).toBe(true);
   });
   it('no recipe, pack, loot table, commission, stall or other data takes or gives the ticket or the token (only quests through the rule)', () => {
     const data: Record<string, unknown> = {

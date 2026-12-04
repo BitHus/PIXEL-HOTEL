@@ -78,6 +78,9 @@
 }
 #ui .town-map .tw-exit.later { cursor: default; opacity: 0.75; }
 #ui .town-map .tw-exit.later .tw-arrow { color: #8b9bb4; border-color: #8b9bb4; border-style: dashed; }
+/* L2c: the road to the carnival while it is on: the same arrow in the fair's warm pink (palette), so it reads as a place, not a plain way out. */
+#ui .town-map .tw-exit.fair .tw-arrow { color: #f6757a; border-color: #f6757a; }
+#ui .town-map .tw-label.exit.fair { color: #f6757a; }
 
 /* TM5: the legend under the board: folded on phones (a 44 px bar), open on wide screens; two columns of small samples. */
 #ui .town-map .tw-legend { flex: none; border: 1px solid rgba(234, 212, 170, 0.25); border-radius: var(--r-s, 6px); background: rgba(24, 20, 37, 0.35); }

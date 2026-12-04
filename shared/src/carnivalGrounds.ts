@@ -169,22 +169,26 @@ export function carnivalPathCell(c: number, r: number): boolean {
 
 // ---------- the town side: which exit leads here ----------
 
-/** A town exit with its destination (stalls.json square.town.exits `to`; the base TownExit of square.ts has no such field). */
-type ExitTo = TownExit & { to?: string };
-
 /** The town exit that leads to the carnival (data), or null when no exit names it. */
 export function carnivalTownExit(): TownExit | null {
-  return (TOWN.exits as readonly ExitTo[]).find((e) => e.to === 'carnival') ?? null;
+  return TOWN.exits.find((e) => e.to === CARNIVAL_EXIT_TO) ?? null;
 }
 
-/** The cells of that exit just inside the town edge (px): stepping on them walks you to the grounds. A side road is 2 cells wide. */
-export function carnivalTownExitRect(): Rect | null {
-  const e = carnivalTownExit();
-  if (!e) return null;
+/** The `to` value (stalls.json town.exits) that marks the road to the grounds. */
+export const CARNIVAL_EXIT_TO = 'carnival';
+
+/** The cells of a town exit just inside the town edge (px). A side road is 2 cells wide. */
+export function townExitCells(e: Pick<TownExit, 'col' | 'row' | 'dir'>): Rect {
   if (e.dir === 'right') return cellRect(SQUARE_W - 1, e.row - 1, 1, 2);
   if (e.dir === 'left') return cellRect(0, e.row - 1, 1, 2);
   if (e.dir === 'down') return cellRect(e.col - 1, SQUARE_H - 1, 2, 1);
   return cellRect(e.col - 1, 0, 2, 1);
+}
+
+/** The cells of the carnival's exit just inside the town edge (px): stepping on them walks you to the grounds. */
+export function carnivalTownExitRect(): Rect | null {
+  const e = carnivalTownExit();
+  return e ? townExitCells(e) : null;
 }
 
 export function onCarnivalTownExit(p: Point): boolean {

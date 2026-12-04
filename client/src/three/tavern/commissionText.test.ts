@@ -12,6 +12,8 @@ describe('commission board and cravings words', () => {
     expect(refusalText('short', 1, 2)).toBe('In your bag: 1 of 2.');
     expect(refusalText('day_cap')).toContain('tomorrow');
     expect(handInToast(22, 16)).toBe('Commission done: +22 coins, +16 renown.');
+    expect(handInToast(22, 16, 1)).toBe('Commission done: +22 coins, +16 renown, +1 carnival ticket.');
+    expect(handInToast(22, 16, 2)).toBe('Commission done: +22 coins, +16 renown, +2 carnival tickets.');
   });
   it('chalkboard lines', () => {
     expect([0, 1, 2].map(weekLabel)).toEqual(['This week', 'Next week', 'In 2 weeks']);

@@ -7,8 +7,9 @@
 // so a narrow phone hides the later stalls first), a legend that folds on phones, house names on hover / focus / long press / tap
 // (trade-sign houses carry a little mark), festival marks from squareFestivals.json (snow tint, snowy roofs, the dressed pine), and the
 // exits read generically from the data (any number, open or closed, the label from the data).
+// L2c: while the carnival is on for this page (hook `carnival`), the exit with `to: 'carnival'` shows open as 'Carnival' (shared townExits).
 import {
-  exitText, houseTipBox, readingMs, townBoardLayout, townExits, townFestivalMarks, townHere, townMap, townPct, type Point, type ShopSign, type TownBuildingView,
+  exitLegend, exitText, houseTipBox, isCarnivalExit, readingMs, townBoardLayout, townExits, townFestivalMarks, townHere, townMap, townPct, type Point, type ShopSign, type TownBuildingView,
   type TownExitView, type TownFestivalMarks, type TownPin,
 } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
@@ -29,6 +30,8 @@ export interface TownMapHooks {
   goExit(id: string): void;
   /** The Travel map (the button under the board). */
   travel(): void;
+  /** L2c: true while the carnival is on for this page (absent = off: its road stays a grey road for later). */
+  carnival?(): boolean;
 }
 
 export interface TownMap3d {
@@ -87,8 +90,7 @@ function wallRuns(len: number, gaps: number[], half: number): [number, number][]
 }
 
 /** The town drawn on parchment, in cell units (viewBox = the town in cells, so the pins' positions line up). */
-function townArt(fest: TownFestivalMarks | null): SVGSVGElement {
-  const v = townMap();
+function townArt(v: ReturnType<typeof townMap>, fest: TownFestivalMarks | null): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', `0 0 ${v.w} ${v.h}`);
   svg.setAttribute('preserveAspectRatio', 'none');
@@ -207,7 +209,7 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     labels.replaceChildren(
       ...lay.labels.map((l) => {
         const exit = l.id.startsWith('exit:') ? exits.find((e) => `exit:${e.id}` === l.id) : undefined;
-        const s = el('span', `tw-label${l.id === 'tavern' || l.id === 'hotel' ? ' big' : ''}${l.id === 'here' ? ' here' : ''}${exit ? ' exit' : ''}${exit && !exit.open ? ' later' : ''}`, l.text);
+        const s = el('span', `tw-label${l.id === 'tavern' || l.id === 'hotel' ? ' big' : ''}${l.id === 'here' ? ' here' : ''}${exit ? ' exit' : ''}${exit && !exit.open ? ' later' : ''}${exit?.open && isCarnivalExit(exit) ? ' fair' : ''}`, l.text);
         s.style.left = `${l.x}px`;
         s.style.top = `${l.y}px`;
         return s;
@@ -291,7 +293,8 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   };
 
   const exitButton = (e: TownExitView): HTMLButtonElement => {
-    const b = el('button', `tw-exit dir-${e.dir}${e.open ? '' : ' later'}`);
+    const fair = e.open && isCarnivalExit(e);
+    const b = el('button', `tw-exit dir-${e.dir}${e.open ? '' : ' later'}${fair ? ' fair' : ''}`);
     b.type = 'button';
     b.dataset.exit = e.id;
     b.append(el('span', 'tw-arrow', ARROW[e.dir]));
@@ -316,8 +319,8 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     s.appendChild(el('span', 'tw-dot'));
     return s;
   };
-  const sampleArrow = (later: boolean): HTMLElement => {
-    const s = el('span', `tw-exit${later ? ' later' : ''}`);
+  const sampleArrow = (kind: 'open' | 'carnival' | 'later'): HTMLElement => {
+    const s = el('span', `tw-exit${kind === 'later' ? ' later' : kind === 'carnival' ? ' fair' : ''}`);
     s.appendChild(el('span', 'tw-arrow', '→'));
     return s;
   };
@@ -334,8 +337,7 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
       legendRow(sampleDot('kind-tavern'), 'Door you can walk in'),
       legendRow(el('span', 'tw-here still'), 'You'),
     ];
-    if (v.exits.some((e) => e.open)) rows.push(legendRow(sampleArrow(false), 'Way out: open'));
-    if (v.exits.some((e) => !e.open)) rows.push(legendRow(sampleArrow(true), 'Way out: later'));
+    for (const r of exitLegend(v.exits)) rows.push(legendRow(sampleArrow(r.kind), r.word));
     const sign = v.buildings.find((b) => b.sign)?.sign;
     if (sign) rows.push(legendRow(sampleSvg(`<circle r=".95" fill="${INK}" stroke="#ead4aa" stroke-width=".14"/>${SIGN_ART[sign]}`, '-1.1 -1.1 2.2 2.2'), 'House with a trade sign'));
     if (fest?.tree) rows.push(legendRow(sampleSvg(pineArt(fest, 0, 0), '-1.5 -3.2 3 3.4'), `${fest.name}: the dressed pine`));
@@ -349,9 +351,10 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   }
 
   function draw(): void {
-    const v = townMap();
+    const fair = h.carnival?.() === true;
+    const v = townMap(fair);
     const fest = townFestivalMarks(squareFestival());
-    exits = townExits(v.exits);
+    exits = townExits(v.exits, fair);
     const me = townHere(h.me());
     here.style.left = `${me.x}%`;
     here.style.top = `${me.y}%`;
@@ -361,7 +364,7 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     board.classList.toggle('festival', fest !== null);
     board.classList.toggle('snow', fest?.snow === true);
     // Order = who wins a shared spot: houses under everything, then the arrows, the pins, the words, the avatar's dot, the tooltip.
-    board.replaceChildren(townArt(fest), ...v.buildings.filter((b) => !b.tavern).map(houseButton), ...exitEls, ...pinEls, labels, here, tip, ruler);
+    board.replaceChildren(townArt(v, fest), ...v.buildings.filter((b) => !b.tavern).map(houseButton), ...exitEls, ...pinEls, labels, here, tip, ruler);
     note.textContent = fest ? `${fest.name} is on. Tap a stall or a door to walk there.` : 'Tap a stall or a door to walk there.';
     drawLegend(v, fest);
     travel.classList.toggle('g2-hl', guidePin() !== null && guidePin() !== 'tavern');

@@ -125,10 +125,14 @@ export function setupSquare3d(h: Square3dHooks) {
     },
     goExit: (id) => {
       h.panels.close();
-      const to = townExitWalk(id);
-      if (to) walkThen(to, null);
+      // L2c: with the carnival on its road is an open exit: the walk ends on the road cells and update() below enters the grounds.
+      const to = townExitWalk(id, !!h.goCarnival);
+      if (!to) return;
+      if (h.goCarnival && onCarnivalTownExit(to) && onCarnivalTownExit(me.pos)) return void h.goCarnival(); // already standing on the road
+      walkThen(to, null);
     },
     travel: () => h.panels.show('travel'),
+    carnival: () => !!h.goCarnival,
   });
 
   function walkThen(to: Point, then: (() => void) | null): void {

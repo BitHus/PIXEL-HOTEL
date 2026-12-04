@@ -316,17 +316,18 @@ export const tavernApi = {
     return structuredClone(commissionBoard(h.state, day));
   },
 
-  async handInCommission(h: LocalGameAPI, slot: number, tzOffsetMin: number): Promise<{ gems: number; renown: number } | { refused: CommissionRefusal }> {
-    const r = handIn(h.state, slot, dayInfo(h.now(), tzOffsetMin).key, h.now());
+  async handInCommission(h: LocalGameAPI, slot: number, tzOffsetMin: number): Promise<{ gems: number; renown: number; tickets?: number } | { refused: CommissionRefusal }> {
+    // L14b: with the carnival on for this page, the hand-in also adds its carnival tickets (same ledger entry, reason 'commission').
+    const r = handIn(h.state, slot, dayInfo(h.now(), tzOffsetMin).key, h.now(), h.carnivalOn);
     if ('refused' in r) return r;
     h.commit(r.state);
-    return { gems: r.gems, renown: r.renown };
+    return { gems: r.gems, renown: r.renown, ...(r.tickets > 0 ? { tickets: r.tickets } : {}) };
   },
 
-  async handInAllCommissions(h: LocalGameAPI, tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[] }> {
-    const r = handInAll(h.state, dayInfo(h.now(), tzOffsetMin).key, h.now());
+  async handInAllCommissions(h: LocalGameAPI, tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[]; tickets?: number }> {
+    const r = handInAll(h.state, dayInfo(h.now(), tzOffsetMin).key, h.now(), h.carnivalOn);
     if (r.slots.length > 0) h.commit(r.state);
-    return { gems: r.gems, renown: r.renown, slots: r.slots };
+    return { gems: r.gems, renown: r.renown, slots: r.slots, ...(r.tickets > 0 ? { tickets: r.tickets } : {}) };
   },
 
   /** K1 slice 6: the cravings chalkboard (cravings.ts, weeks from Monday 00:00 UTC). */

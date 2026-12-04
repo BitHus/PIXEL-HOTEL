@@ -133,7 +133,8 @@ export interface TownBuilding {
   sign?: string;
 }
 export interface TownExit {
-  id: 'north' | 'south' | 'west' | 'east';
+  /** Any id from the data (stalls.json town.exits): 'north' and 'south' have their own doors; a later slice adds more without code. */
+  id: string;
   label: string;
   /** The exit's middle on the town edge, in cells (col 0..SQUARE_W, row 0..SQUARE_H). */
   col: number;
@@ -141,6 +142,8 @@ export interface TownExit {
   dir: 'up' | 'down' | 'left' | 'right';
   /** False = a road for later (an arrow on the map, nothing happens yet). */
   open: boolean;
+  /** Optional: where the road leads ('carnival' = the fair grounds, carnivalGrounds.ts; open on the map only while the carnival is on). */
+  to?: string;
 }
 export interface TownData {
   plaza: { col: number; row: number; r: number };
