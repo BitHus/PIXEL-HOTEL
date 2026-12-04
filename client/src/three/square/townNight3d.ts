@@ -1,0 +1,253 @@
+// TN1 TOWN AT NIGHT (owner 4 Dec: "the whole town is a flat dark blue"): warm light pools on the cobbles instead of one uniform blue.
+// Everything is a BAKED GLOW QUAD (additive, unlit, one soft round texture, vertex colours): window light spilling into the street, lamp post
+// pools, stall lantern pools, a cool bright fountain, the two big doors. No real light is added. Two meshes (west and east half, so the
+// renderer culls one) and, only under ?weather=rain, one more with puddle sheen. The ambient sky light is made softer and greyer-violet with a
+// warm ground bounce while it is night (the stage's own colours are restored when the square closes). Looks only; no rules here.
+import * as THREE from 'three';
+import { BUILD_CELL, fountainRect, squareHotelDoorRect, squareTavernDoorRect, TOWN, type HouseFront, type SquareScene } from '@pixel-hotel/shared';
+import { U } from '../kit.ts';
+
+export type Rgb = readonly [number, number, number];
+export type PoolKind = 'lamp' | 'window' | 'stall' | 'fountain' | 'door';
+
+/** One glow quad on the ground: centre (world units), size along x and z, colour, strength. */
+export interface Pool {
+  kind: PoolKind;
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  rgb: Rgb;
+  k: number;
+}
+
+const LAMP: Rgb = [1, 0.74, 0.38];
+const CANDLE: Rgb = [1, 0.8, 0.45];
+const HEARTH: Rgb = [1, 0.58, 0.28];
+const WATER: Rgb = [0.5, 0.82, 1];
+/** Window light along a facade every this many cells; a house is lit about this share of its windows. */
+export const WINDOW_EVERY = 2.8;
+export const WINDOW_LIT = 0.7;
+/** How far window light reaches into the street (cells) and how wide one pool is. */
+const SPILL = 1.9;
+
+const hash = (a: number, b: number): number => {
+  let h = Math.imul(a + 0x9e3779b1, 0x85ebca6b) ^ Math.imul(b + 0x7f4a7c15, 0xc2b2ae35);
+  h ^= h >>> 15;
+  h = Math.imul(h, 0x2c1b3c6d);
+  return ((h ^ (h >>> 12)) >>> 0) / 4294967296;
+};
+
+/** Window spill of one house: the pools along its front (pure). */
+export function housePools(b: { col: number; row: number; w: number; d: number; front: HouseFront; sign?: string; typeId: string }, index: number): Pool[] {
+  const out: Pool[] = [];
+  const tavern = b.typeId === 'town_tavern';
+  const vertical = b.front === 'left' || b.front === 'right';
+  const len = vertical ? b.d : b.w;
+  const n = Math.max(1, Math.round(len / WINDOW_EVERY));
+  for (let i = 0; i < n; i++) {
+    const r = hash(index * 31 + i, 7);
+    if (!tavern && r > WINDOW_LIT) continue;
+    const along = ((i + 0.5) / n) * len;
+    const near = 0.45 + SPILL / 2;
+    let x = b.col + b.w / 2;
+    let z = b.row + b.d / 2;
+    if (b.front === 'down') [x, z] = [b.col + along, b.row + b.d + near - 0.4];
+    else if (b.front === 'up') [x, z] = [b.col + along, b.row - near + 0.4];
+    else if (b.front === 'left') [x, z] = [b.col - near + 0.4, b.row + along];
+    else [x, z] = [b.col + b.w + near - 0.4, b.row + along];
+    const size = len / n;
+    const warm: Rgb = r < 0.25 ? HEARTH : CANDLE;
+    out.push({ kind: 'window', x, z, w: vertical ? SPILL + 0.6 : size + 0.8, d: vertical ? size + 0.8 : SPILL + 0.6, rgb: warm, k: tavern ? 0.95 : b.sign ? 0.72 : 0.55 });
+  }
+  return out;
+}
+
+/** Every pool of the town (pure, no randomness): lamps, windows, stalls, the fountain, the two big doors. */
+export function nightPools(scene: SquareScene): Pool[] {
+  const out: Pool[] = [];
+  for (const it of scene.items) {
+    if (it.typeId === 'square_lamp') out.push({ kind: 'lamp', x: it.x / U, z: (it.y - BUILD_CELL / 2) / U + 0.15, w: 5.4, d: 5.4, rgb: LAMP, k: 0.85 });
+    else if (it.typeId === 'square_stall') out.push({ kind: 'stall', x: it.x / U, z: it.y / U + 0.7, w: 4.2, d: 2.8, rgb: HEARTH, k: 0.62 });
+  }
+  TOWN.buildings.forEach((b, i) => out.push(...housePools(b, i)));
+  const f = fountainRect();
+  if (f) out.push({ kind: 'fountain', x: f.c + f.w / 2, z: f.r + f.h / 2, w: f.w + 4.5, d: f.h + 4.5, rgb: WATER, k: 0.7 });
+  const tav = squareTavernDoorRect();
+  out.push({ kind: 'door', x: (tav.x + tav.w / 2) / U, z: tav.y / U + 1.5, w: 5, d: 3.4, rgb: HEARTH, k: 1 });
+  const hot = squareHotelDoorRect();
+  out.push({ kind: 'door', x: (hot.x + hot.w / 2) / U, z: hot.y / U + 1.5, w: 6, d: 3.6, rgb: CANDLE, k: 0.9 });
+  return out;
+}
+
+/** A soft round glow (a hot core, a long falloff) as a small DataTexture: no canvas needed. */
+export function glowTexture(): THREE.DataTexture {
+  const n = 32;
+  const data = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++) {
+    for (let x = 0; x < n; x++) {
+      const r = Math.min(1, Math.hypot((x + 0.5) / n - 0.5, (y + 0.5) / n - 0.5) * 2);
+      const v = Math.max(0, 1 - r);
+      const g = Math.round(255 * Math.min(1, v * v * (0.55 + 1.6 * v * v)));
+      data.set([g, g, g, 255], (y * n + x) * 4);
+    }
+  }
+  const t = new THREE.DataTexture(data, n, n, THREE.RGBAFormat);
+  t.magFilter = THREE.LinearFilter;
+  t.minFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
+  return t;
+}
+
+/** A flat quad per pool (positions y = LIFT, uv 0..1, vertex colour = rgb * k), merged. */
+export function poolGeometry(pools: readonly Pool[], lift = 0.04): THREE.BufferGeometry {
+  const pos = new Float32Array(pools.length * 12);
+  const col = new Float32Array(pools.length * 12);
+  const uv = new Float32Array(pools.length * 8);
+  const idx = new Uint32Array(pools.length * 6);
+  pools.forEach((p, i) => {
+    const x0 = p.x - p.w / 2;
+    const x1 = p.x + p.w / 2;
+    const z0 = p.z - p.d / 2;
+    const z1 = p.z + p.d / 2;
+    pos.set([x0, lift, z0, x1, lift, z0, x1, lift, z1, x0, lift, z1], i * 12);
+    uv.set([0, 0, 1, 0, 1, 1, 0, 1], i * 8);
+    for (let v = 0; v < 4; v++) col.set([p.rgb[0] * p.k, p.rgb[1] * p.k, p.rgb[2] * p.k], i * 12 + v * 3);
+    // counter-clockwise seen from above (+y normal)
+    idx.set([i * 4, i * 4 + 2, i * 4 + 1, i * 4, i * 4 + 3, i * 4 + 2], i * 6);
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  g.computeBoundingSphere();
+  return g;
+}
+
+/** Rain puddles (?weather=rain): small dark-glass ovals on free cells plus a long thin reflection under every lamp. Pure. */
+export function puddlePools(scene: SquareScene, free: (c: number, r: number) => boolean, cols: number, rows: number): Pool[] {
+  const out: Pool[] = [];
+  for (let tries = 0; out.length < 16 && tries < 400; tries++) {
+    const c = 1 + Math.floor(hash(tries, 3) * (cols - 2));
+    const r = 1 + Math.floor(hash(tries, 5) * (rows - 2));
+    if (!free(c, r) || !free(c + 1, r) || !free(c, r + 1)) continue;
+    out.push({ kind: 'lamp', x: c + 0.5 + hash(tries, 9) * 0.6, z: r + 0.5 + hash(tries, 11) * 0.6, w: 1.5 + hash(tries, 13) * 1.1, d: 0.9 + hash(tries, 17) * 0.6, rgb: [0.55, 0.7, 0.95], k: 0.5 });
+  }
+  for (const it of scene.items) if (it.typeId === 'square_lamp') out.push({ kind: 'lamp', x: it.x / U, z: (it.y - BUILD_CELL / 2) / U + 1.4, w: 0.7, d: 2.6, rgb: LAMP, k: 0.9 });
+  return out;
+}
+
+/** Night colours of the stage's lights: softer, greyer violet sky light, a warm ground bounce (the stage's are '#6f7fc4' / '#2a1a24', 1.5). */
+export const NIGHT_TINT = { hemi: '#8189c0', ground: '#5a3a3c', hemiI: 1.55, sun: '#a9b6ee', sunI: 1.0 } as const;
+
+export interface TownNight {
+  update(dt: number, t: number, reduced: boolean): void;
+  /** True while the stage is at night (read from the scene's background colour). */
+  readonly night: boolean;
+  dispose(): void;
+}
+
+/** The root of the scene graph above `from`. */
+function rootOf(from: THREE.Object3D): THREE.Object3D {
+  let o = from;
+  while (o.parent) o = o.parent;
+  return o;
+}
+
+export function createTownNight(parent: THREE.Object3D, scene: SquareScene, w: number, rain: boolean, free: (c: number, r: number) => boolean, rows: number): TownNight {
+  const group = new THREE.Group();
+  group.name = 'town-night';
+  const map = glowTexture();
+  const mat = new THREE.MeshBasicMaterial({ map, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
+  const owned: { dispose(): void }[] = [map, mat];
+  const pools = nightPools(scene);
+  const halves = [pools.filter((p) => p.x < w / 2), pools.filter((p) => p.x >= w / 2)];
+  const meshes = halves.map((list, i) => {
+    const geo = poolGeometry(list);
+    owned.push(geo);
+    const m = new THREE.Mesh(geo, mat);
+    m.name = `town-night-${i}`;
+    m.renderOrder = 4;
+    m.castShadow = false;
+    m.receiveShadow = false;
+    group.add(m);
+    return m;
+  });
+  // Puddles only in the rain: their own mesh and material (a cooler tint, shimmering faster).
+  let wetMat: THREE.MeshBasicMaterial | null = null;
+  if (rain) {
+    const geo = poolGeometry(puddlePools(scene, free, w, rows), 0.05);
+    wetMat = mat.clone();
+    owned.push(geo, wetMat);
+    const m = new THREE.Mesh(geo, wetMat);
+    m.name = 'town-puddles';
+    m.renderOrder = 5;
+    group.add(m);
+    meshes.push(m);
+  }
+  parent.add(group);
+
+  // The stage's lights (found once) and their colours at the moment the night began.
+  const sc = rootOf(parent) as THREE.Scene;
+  let hemi: THREE.HemisphereLight | null = null;
+  let sun: THREE.DirectionalLight | null = null;
+  sc.traverse((o) => {
+    if (!hemi && (o as THREE.HemisphereLight).isHemisphereLight) hemi = o as THREE.HemisphereLight;
+    if (!sun && (o as THREE.DirectionalLight).isDirectionalLight) sun = o as THREE.DirectionalLight;
+  });
+  const isNight = (): boolean => sc.background instanceof THREE.Color && sc.background.r < 0.3;
+  let night = false;
+  let k = 0;
+  let saved: { hemi: THREE.Color; ground: THREE.Color; hemiI: number; sun: THREE.Color; sunI: number } | null = null;
+  const tint = new THREE.Color();
+
+  function restore(): void {
+    if (!saved || !hemi || !sun) return;
+    (hemi as THREE.HemisphereLight).color.copy(saved.hemi);
+    (hemi as THREE.HemisphereLight).groundColor.copy(saved.ground);
+    (hemi as THREE.HemisphereLight).intensity = saved.hemiI;
+    (sun as THREE.DirectionalLight).color.copy(saved.sun);
+    (sun as THREE.DirectionalLight).intensity = saved.sunI;
+    saved = null;
+  }
+
+  return {
+    get night() {
+      return night;
+    },
+    update(dt, t, reduced) {
+      const now = isNight();
+      if (now !== night) {
+        night = now;
+        // The stage rewrote its colours when it switched: forget the old copy and take the new ones.
+        saved = null;
+        if (night && hemi && sun) {
+          const h = hemi as THREE.HemisphereLight;
+          const s = sun as THREE.DirectionalLight;
+          saved = { hemi: h.color.clone(), ground: h.groundColor.clone(), hemiI: h.intensity, sun: s.color.clone(), sunI: s.intensity };
+        }
+      }
+      k = Math.max(0, Math.min(1, k + (night ? dt / 1.6 : -dt / 0.8)));
+      const flick = reduced ? 1 : 0.95 + 0.035 * Math.sin(t * 2.3) + 0.02 * Math.sin(t * 5.9 + 1);
+      mat.opacity = k * flick;
+      if (wetMat) wetMat.opacity = (night ? 0.9 : 0.35) * (reduced ? 1 : 0.9 + 0.1 * Math.sin(t * 3.4));
+      for (const m of meshes) m.visible = m.name === 'town-puddles' ? true : k > 0.01;
+      // Night mood: the saved base colours move toward the tint with k (the stage switches instantly; the glow fades in over a moment).
+      if (night && saved && hemi && sun) {
+        const h = hemi as THREE.HemisphereLight;
+        const s = sun as THREE.DirectionalLight;
+        h.color.copy(saved.hemi).lerp(tint.set(NIGHT_TINT.hemi), k);
+        h.groundColor.copy(saved.ground).lerp(tint.set(NIGHT_TINT.ground), k);
+        h.intensity = saved.hemiI + (NIGHT_TINT.hemiI - saved.hemiI) * k;
+        s.color.copy(saved.sun).lerp(tint.set(NIGHT_TINT.sun), k);
+        s.intensity = saved.sunI + (NIGHT_TINT.sunI - saved.sunI) * k;
+      }
+    },
+    dispose() {
+      if (night) restore();
+      group.removeFromParent();
+      for (const o of owned) o.dispose();
+    },
+  };
+}
