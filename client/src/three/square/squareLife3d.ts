@@ -9,7 +9,7 @@ import {
 import { Character } from '../character.ts';
 import { YAW } from '../core/facing.ts';
 import { U } from '../kit.ts';
-import { guestLook3d } from '../people/guestDress3d.ts';
+import { townLook3d } from './townDress3d.ts';
 import { cullDolls } from './squareQuadrants.ts';
 import { createTownBubbles } from './townBubbles3d.ts';
 
@@ -112,7 +112,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
   // The errand asker: one doll standing still by the gate (only while an errand is on offer), tap box on it.
   let asker: Character | null = null;
   if (errandSeed !== null) {
-    asker = new Character(guestLook3d(guestLook(errandSeed)), { ...ERRAND_AT }, 0, 900);
+    asker = new Character(townLook3d(guestLook(errandSeed), errandSeed), { ...ERRAND_AT }, 0, 900);
     asker.face(YAW.down);
     asker.root.rotation.y = YAW.down;
     asker.root.traverse((o) => void (o.castShadow = false));
@@ -126,7 +126,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
   const folk: Folk[] = squareFolk(day).map((f, i) => {
     // Spread them out: each starts at its own stop of the day.
     const start = folkNext(day, i, -1, -1).stop;
-    const c = new Character(guestLook3d(guestLook(f.look)), { ...stops[start]!.at }, f.speed, 200 + i);
+    const c = new Character(townLook3d(guestLook(f.look), f.look + i), { ...stops[start]!.at }, f.speed, 200 + i);
     c.face(YAW[stops[start]!.face]);
     c.root.rotation.y = YAW[stops[start]!.face];
     // Contact shadows only (the dolls' own shadow-map pass would cost about 1.4k triangles each: the square's budget, NOTES CS2).
@@ -142,7 +142,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
     const made = def.cells.map((cell, i): Stander | null => {
       try {
         const seed = standerSeed(def.id, i);
-        const c = new Character(guestLook3d(guestLook(2000 + seed)), { x: (cell[0] + 0.5) * BUILD_CELL, y: (cell[1] + 0.5) * BUILD_CELL }, 0, 600 + standers.length + i);
+        const c = new Character(townLook3d(guestLook(2000 + seed), seed), { x: (cell[0] + 0.5) * BUILD_CELL, y: (cell[1] + 0.5) * BUILD_CELL }, 0, 600 + standers.length + i);
         c.root.traverse((o) => void (o.castShadow = false));
         group.add(c.root);
         cullDolls(c.root);

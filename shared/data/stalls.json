@@ -44,8 +44,8 @@
         "line": "Sit on it before you buy it. Go on."
       },
       "cell": {
-        "c": 18,
-        "r": 7
+        "c": 16,
+        "r": 5
       },
       "sells": [
         {
@@ -81,7 +81,7 @@
       },
       "cell": {
         "c": 31,
-        "r": 10
+        "r": 11
       },
       "sells": [
         {
@@ -177,7 +177,7 @@
       },
       "cell": {
         "c": 33,
-        "r": 14
+        "r": 15
       },
       "sells": [
         {
@@ -195,7 +195,7 @@
         "awning": "sail",
         "cloth": "check",
         "rug": "orchid",
-        "yard": "right",
+        "yard": "left",
         "clutter": [
           "cloth",
           "baskets"
@@ -247,8 +247,8 @@
         "line": "No idea what it is. Lovely, though."
       },
       "cell": {
-        "c": 18,
-        "r": 27
+        "c": 19,
+        "r": 28
       },
       "sells": [
         {
@@ -284,7 +284,7 @@
       },
       "cell": {
         "c": 27,
-        "r": 27
+        "r": 28
       },
       "sells": [
         {

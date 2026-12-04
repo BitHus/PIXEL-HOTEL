@@ -18,7 +18,7 @@ import { gemImg, panelShell, priceTag } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { rankName, setRank } from '../../ui/rank.ts';
 import { thumbOfLook } from '../charMaker/thumbs3d.ts';
-import { roleLook } from '../people/roles3d.ts';
+import { sellerLook } from './townDress3d.ts';
 import './stallPanel3d.css';
 
 /** The buys a stall row can use (the catalog's own flows: confirm, then one GameAPI call). */
@@ -227,7 +227,7 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
     portrait.alt = '';
     portrait.draggable = false;
     try {
-      portrait.src = thumbOfLook(roleLook(v.seller.role), 'head');
+      portrait.src = thumbOfLook(sellerLook(v.seller.role), 'head');
     } catch {
       portrait.hidden = true;
     }

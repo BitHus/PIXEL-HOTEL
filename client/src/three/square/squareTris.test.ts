@@ -13,6 +13,7 @@ import { buildSquareLife } from './squareLife3d.ts';
 import { buildSquareWorld } from './squareWorld3d.ts';
 import { setSquareFestival } from './squareFestival3d.ts';
 import { frustumOf, OUTSKIRTS_MARGIN, windowCamera } from './squareQuadrants.ts';
+import { BACKDROP_PARTS } from './townBackdrop3d.ts';
 import { squareRoom } from '@pixel-hotel/shared';
 
 const drawn = (o: THREE.Object3D): o is THREE.Mesh => (o as THREE.Mesh).isMesh && ((o as THREE.Mesh).material as THREE.Material).visible !== false;
@@ -177,11 +178,12 @@ describe('castle square triangle budget', () => {
     named('town-outskirts')!.geometry.computeBoundingBox();
     expect(named('town-outskirts')!.geometry.boundingBox!.max.x).toBeGreaterThan(w + 50);
     for (const side of ['north', 'south', 'west', 'east']) {
-      const m = named(`town-back-${side}`);
-      expect(m, side).toBeDefined();
-      expect(m!.castShadow).toBe(false);
-      // TM10 critic pass: the near houses got doors and windows, the meadow its patches and gardens (the south side: 2.0k).
-      expect(trisOf(m!), side).toBeLessThan(2_100);
+      // Each side is cut in parts along its length (each culled alone); TM10 critic pass: near houses with doors and windows,
+      // gardens, meadow patches (a whole side stays under 2.1k).
+      const parts = b.world.children.filter((o) => o.name.startsWith(`town-back-${side}-`)) as THREE.Mesh[];
+      expect(parts.length, side).toBe(BACKDROP_PARTS);
+      for (const m of parts) expect(m.castShadow).toBe(false);
+      expect(parts.reduce((n, m) => n + trisOf(m), 0), side).toBeLessThan(2_100);
     }
     // No island: nothing of the town lies under the ground (the old plate's rim and underside went down to -6).
     b.world.updateMatrixWorld(true);
@@ -198,9 +200,13 @@ describe('castle square triangle budget', () => {
 });
 
 /** TOWN CITY caps (docs/PLAN-TOWN-CITY.md 9), this test's own count. Whole town (= the PC window's cap): */
-const WHOLE_CAPS = { plain: 74_000, winter: 78_000 };
+// Owner 4 Dec (critic list: hats on every doll, unique stalls, thick roofs, real water, less bare ground): the coordinator allowed a
+// higher WHOLE-town cap as long as the PHONE worst window keeps its 45k / 48k. The whole count is a 16:9 PC window's load only.
+const WHOLE_CAPS = { plain: 86_000, winter: 90_000 };
 /** Draw calls: the whole town (TM5 had 72) and the phone's worst window (TM5 had 53: at most +10). */
-const CALLS_CAP = 106;
+// 4 Dec critic pass: the backdrop sides are cut in three (each culled alone: the phone window lost 2.7k triangles and, with the
+// dolls' contact shadows culled, 11 calls), so the whole town may count 114.
+const CALLS_CAP = 114;
 const PHONE_CALLS_CAP = 63;
 /** The worst camera window: the phone is the real limit. */
 const WINDOW_CAPS = { plainPhone: 45_000, plainPc: WHOLE_CAPS.plain, winterPhone: 48_000, winterPc: WHOLE_CAPS.winter };

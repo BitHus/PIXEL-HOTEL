@@ -10,7 +10,7 @@ import { YAW } from '../core/facing.ts';
 import { ball, box, cyl, hex, mat, U } from '../kit.ts';
 import { furnitureModel } from '../models.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
-import { roleLook } from '../people/roles3d.ts';
+import { sellerLook } from './townDress3d.ts';
 import { bake, bakedGlow, bakedSolid, freeTemplate } from './squareBake.ts';
 import { cullDolls } from './squareQuadrants.ts';
 import { festivalSignPose } from './squareFestival3d.ts';
@@ -32,8 +32,13 @@ const GOODS: Partial<Record<StallId, (t: THREE.Object3D) => void>> = {
 /** The canopy stands over the BACK row only (from the back posts to just behind the seller), so the top-down camera always sees the
  * seller over the counter. Its shapes and cloths are stallAwning3d.ts (TM8). */
 const COUNTER_H = 0.82;
-/** The seller stands here (local z): just behind the counter, in front of the canopy edge. */
-const SELLER_Z = 1.02;
+/** The seller stands here (local z): in the clear gap between the back shelf (it ends at 0.41) and the counter (it starts at 1.2),
+ * so no doll stands in wood (owner 4 Dec: sellers were 'glitched into' their counters at 1.02). */
+export const SELLER_Z = 0.8;
+/** The counter's back and front edges (local z) and the back shelf's front edge. */
+export const COUNTER_BACK = 1.2;
+export const COUNTER_FRONT = 1.86;
+export const SHELF_FRONT = 0.41;
 
 export interface Stalls3d {
   readonly group: THREE.Group;
@@ -58,9 +63,9 @@ function frame(t: THREE.Object3D, awningColor: PaletteName, covered: boolean, sh
     brace.position.set(x, AWNING_FRONT - 0.18, AWNING_EDGE / 2 + 0.1);
   }
   // Counter (front row): body, plank lines (plates), a top; short posts with lanterns at its ends.
-  box(t, W - 0.24, COUNTER_H - 0.08, 0.62, 'oak', W / 2, 0, STALL_D - 0.5, 0);
+  box(t, W - 0.24, COUNTER_H - 0.08, 0.56, 'oak', W / 2, 0, STALL_D - 0.47, 0);
   for (let k = 0; k < 6; k++) plate(t, 0.04, COUNTER_H - 0.16, 'walnut', 0.36 + k * ((W - 0.72) / 5), 0.04, STALL_D - 0.186);
-  box(t, W - 0.1, 0.08, 0.74, 'walnut', W / 2, COUNTER_H - 0.08, STALL_D - 0.5, 0);
+  box(t, W - 0.1, 0.08, COUNTER_FRONT - COUNTER_BACK, 'walnut', W / 2, COUNTER_H - 0.08, (COUNTER_FRONT + COUNTER_BACK) / 2, 0);
   for (const x of [0.12, W - 0.12]) {
     box(t, 0.12, 1.5, 0.12, 'walnut', x, 0, STALL_D - 0.18, 0);
     box(t, 0.2, 0.05, 0.2, 'outline', x, 1.5, STALL_D - 0.18, 0);
@@ -253,7 +258,7 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
       glows.push(b.glow);
     }
     try {
-      const c = new Character(roleLook(s.seller.role), { x: (s.cell.c + STALL_W / 2) * BUILD_CELL, y: (s.cell.r + SELLER_Z) * BUILD_CELL }, 0, 40 + STALLS.indexOf(s));
+      const c = new Character(sellerLook(s.seller.role), { x: (s.cell.c + STALL_W / 2) * BUILD_CELL, y: (s.cell.r + SELLER_Z) * BUILD_CELL }, 0, 40 + STALLS.indexOf(s));
       c.face(YAW.down);
       c.root.rotation.y = YAW.down;
       // CS2 budget: sellers stand under their canopy; contact shadow only (no shadow-map pass for the doll).

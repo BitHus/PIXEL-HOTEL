@@ -260,7 +260,10 @@ function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly 
   return t;
 }
 
-/** The four side backdrops, each ONE baked mesh (no shadows cast; culled on its own). */
+/** How many parts a side is cut in along its length: each part is culled on its own (a side's one bounding sphere reached every window). */
+export const BACKDROP_PARTS = 3;
+
+/** The four side backdrops, each baked into BACKDROP_PARTS meshes along its length (no shadows cast; each culled on its own). */
 export function buildTownBackdrop(w: number, h: number, exits: readonly TownExit[], snow: boolean): THREE.Mesh[] {
   const out: THREE.Mesh[] = [];
   for (const side of BACKDROP_SIDES) {
@@ -268,14 +271,23 @@ export function buildTownBackdrop(w: number, h: number, exits: readonly TownExit
     const baked = bakeParts(t);
     freeTemplate(t);
     baked.glow?.dispose();
-    const geo = joinBaked(baked.solid.map((p) => p.geo));
-    if (!geo) continue;
-    geo.computeBoundingSphere();
-    const m = new THREE.Mesh(geo, bakedSolid);
-    m.name = `town-back-${side}`;
-    m.castShadow = false;
-    m.receiveShadow = true;
-    out.push(m);
+    const along = side === 'north' || side === 'south';
+    const len = along ? w : h;
+    const bins: THREE.BufferGeometry[][] = Array.from({ length: BACKDROP_PARTS }, () => []);
+    for (const p of baked.solid) {
+      const u = along ? p.cx : p.cz;
+      bins[Math.max(0, Math.min(BACKDROP_PARTS - 1, Math.floor((u / len) * BACKDROP_PARTS)))]!.push(p.geo);
+    }
+    bins.forEach((list, i) => {
+      const geo = joinBaked(list);
+      if (!geo) return;
+      geo.computeBoundingSphere();
+      const m = new THREE.Mesh(geo, bakedSolid);
+      m.name = `town-back-${side}-${i}`;
+      m.castShadow = false;
+      m.receiveShadow = true;
+      out.push(m);
+    });
   }
   return out;
 }

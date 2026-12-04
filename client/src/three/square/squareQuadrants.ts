@@ -55,6 +55,13 @@ export function cullDolls(root: THREE.Object3D, pad = DOLL_CULL_PAD): void {
   root.updateMatrixWorld(true);
   root.traverse((o) => {
     const m = o as THREE.SkinnedMesh;
+    // The doll's contact shadow (a flat blob under its feet, a plain mesh that moves with the root): culled by its own bounds too
+    // (it was one draw call per doll in EVERY window, seen or not).
+    if (o.name === 'contactShadow' && (o as THREE.Mesh).isMesh) {
+      (o as THREE.Mesh).geometry.computeBoundingSphere();
+      (o as THREE.Mesh).frustumCulled = true;
+      return;
+    }
     if (!m.isSkinnedMesh) return;
     m.computeBoundingSphere();
     if (!m.boundingSphere || !Number.isFinite(m.boundingSphere.radius)) return;
