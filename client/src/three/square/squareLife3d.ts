@@ -3,15 +3,18 @@
 // they go next is pure (shared squareLife.ts squareFolk / folkNext); this only walks them on the square's grid. No rules here.
 import * as THREE from 'three';
 import {
-  barkLine, BUILD_CELL, canChat, TOWN, SQUARE_BOARD_CELL, SQUARE_ERRAND_CELL, squareTavernDoorRect, folkChat, folkIdleLine, folkNext, folkStops, guestLook, noticeStart, noticeStep, readingMs, squareFolk, squareGrid,
+  barkLine, BUILD_CELL, canChat, fountainRect, TOWN, SQUARE_BOARD_CELL, SQUARE_ERRAND_CELL, squareTavernDoorRect, folkChat, folkIdleLine, folkNext, folkStops, guestLook, noticeStart, noticeStep, readingMs, squareFolk, squareGrid,
   squareHotelDoorRect, squarePath, type NoticeState, type Point, type SquareScene, type StallId,
 } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { YAW } from '../core/facing.ts';
-import { U } from '../kit.ts';
+import { reducedMotion, U } from '../kit.ts';
+import { weatherOverrideFrom } from '../realm/skyLook.ts';
 import { townLook3d } from './townDress3d.ts';
 import { cullDolls } from './squareQuadrants.ts';
 import { createTownBubbles } from './townBubbles3d.ts';
+import { createTownNight } from './townNight3d.ts';
+import { CARRY_SLOTS, createTownCritters } from './townCritters3d.ts';
 
 export type SquareSpot = 'board' | 'hotel' | 'errand' | 'tavern';
 
@@ -46,6 +49,9 @@ interface Folk {
   wait: number;
   /** Arrivals so far (idle line picks). */
   arrived: number;
+  /** TN3: the crate slot it carries while it walks (-1 = nothing in the hands), and the bench it sits on (-1 = none). */
+  crate: number;
+  bench: number;
 }
 
 /** TM10 (docs/PLAN-TOWN-CITY.md 7): a townsfolk who stands (a talking pair's half, or an idler). Looks only. */
@@ -133,7 +139,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
     c.root.traverse((o) => void (o.castShadow = false));
     group.add(c.root);
     cullDolls(c.root); // TM3: townsfolk out of view are not drawn
-    return { c, i, step: 0, stop: start, wait: 1500 + i * 900, arrived: 0 };
+    return { c, i, step: 0, stop: start, wait: 1500 + i * 900, arrived: 0, crate: -1, bench: -1 };
   });
 
   // TM10: the standers of the town data: talking pairs (they face each other) and idlers (a guard, a regular, a sweeper ...).
@@ -165,6 +171,36 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
       standers.push(m);
     }
   }
+
+  // TN1: the night glow (baked quads, stage light tint) and, under ?weather=rain, puddles.
+  const wx = typeof location !== 'undefined' ? weatherOverrideFrom(location.search)?.weather : undefined;
+  const cellFree = (c: number, r: number): boolean => c >= 0 && r >= 0 && c < grid.cols && r < grid.rows && !grid.blocked[r * grid.cols + c];
+  const night = createTownNight(parent, scene, grid.cols, wx === 'rain' || wx === 'drizzle', cellFree, grid.rows);
+
+  // TN2: animals and carried things. Benches of the town data: the last one holds the cat, the others can seat a townsfolk.
+  const benches = TOWN.props.filter((p) => p.kind === 'bench');
+  const catBench = benches.length > 1 ? benches[benches.length - 1]! : null;
+  const seats = catBench ? benches.slice(0, -1) : benches;
+  const seatTaken = new Set<number>();
+  const fr = fountainRect();
+  const roosts: { x: number; z: number }[] = [];
+  if (fr) {
+    for (let a = 0; a < 10; a++) {
+      const x = fr.c + fr.w / 2 + Math.cos((a / 10) * Math.PI * 2) * (fr.w / 2 + 2.3);
+      const z = fr.r + fr.h / 2 + Math.sin((a / 10) * Math.PI * 2) * (fr.h / 2 + 2.3);
+      if (cellFree(Math.floor(x), Math.floor(z))) roosts.push({ x, z });
+    }
+  }
+  const critters = createTownCritters({
+    roosts,
+    stops: stops.map((s) => s.at),
+    path: (a, b) => squarePath(scene, a, b, grid),
+    cat: catBench ? { x: catBench.col + (catBench.w ?? 2) - 0.45, y: 0.43, z: catBench.row + 0.52, yaw: 0.3 } : null,
+  });
+  group.add(critters.mesh);
+  const sweeper = standers.find((x) => !x.mate) ?? null;
+  const benchFront = (b: (typeof benches)[number]): Point => ({ x: (b.col + (b.w ?? 2) / 2) * BUILD_CELL, y: (b.row + 1.5) * BUILD_CELL });
+  const benchSeat = (b: (typeof benches)[number]): Point => ({ x: (b.col + (b.w ?? 2) / 2) * BUILD_CELL, y: (b.row + 0.56) * BUILD_CELL });
 
   /** A stander's small idle: a pair chats (a line, its answer, now and then a laugh); an idler looks round and back. */
   function idle(st: Stander): void {
@@ -248,16 +284,39 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
   }
 
   function next(f: Folk): void {
+    // Up from a bench: step out to the cell in front of it first.
+    if (f.bench >= 0) {
+      f.c.pos = benchFront(seats[f.bench]!);
+      f.c.seated = false;
+      seatTaken.delete(f.bench);
+      f.bench = -1;
+    }
     const n = folkNext(day, f.i, f.step++, f.stop);
-    const to: Point = stops[n.stop]!.at;
+    // TN3: every third trip a townsfolk sits down on a free bench instead, and some walks carry a crate to the next stop.
+    const pickBench = seats.findIndex((_b, k) => !seatTaken.has(k) && (k + f.i + f.step) % seats.length === 0);
+    const sit = pickBench >= 0 && (f.i + f.step) % 3 === 1;
+    const to: Point = sit ? benchFront(seats[pickBench]!) : stops[n.stop]!.at;
     const path = squarePath(scene, f.c.pos, to, grid);
-    f.wait = n.waitMs;
+    f.wait = sit ? 9000 + (f.i * 1700) % 5000 : n.waitMs;
     if (!path || path.length < 2) {
       f.stop = n.stop;
       return;
     }
-    f.stop = n.stop;
+    if (!sit) f.stop = n.stop;
+    f.crate = !sit && f.i % 2 === 0 && f.step % 2 === 0 && f.i / 2 < CARRY_SLOTS ? f.i / 2 : -1;
+    if (f.crate >= 0) f.c.carry(true);
+    if (sit) seatTaken.add(pickBench);
     f.c.walk([{ ...f.c.pos }, ...path.slice(1)], () => {
+      if (f.crate >= 0) {
+        f.c.carry(false);
+        critters.carry(f.crate, null);
+        f.crate = -1;
+      }
+      if (sit) {
+        f.bench = pickBench;
+        f.c.sit(benchSeat(seats[pickBench]!), YAW.down, 0.4);
+        return;
+      }
       const s = stops[f.stop]!;
       f.c.face(YAW[s.face]);
       arrive(f);
@@ -283,9 +342,17 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
       }
       bubbles.update(now);
       asker?.update(dt, t);
+      const reduced = reducedMotion();
       for (const st of standers) {
-        st.wait -= dt * 1000;
-        if (st.wait <= 0) idle(st);
+        if (st === sweeper) {
+          // TN3: the sweeper works the cobbles in front of it: the body turns a little each way, the broom swings on the ground.
+          const sw = reduced ? 0 : Math.sin(now / 340) * 0.45;
+          st.c.face(st.home + sw * 0.5);
+          critters.broom({ x: st.c.pos.x, y: st.c.pos.y, yaw: st.home, sweep: sw });
+        } else {
+          st.wait -= dt * 1000;
+          if (st.wait <= 0) idle(st);
+        }
         st.c.update(dt, t);
       }
       for (const f of folk) {
@@ -294,11 +361,16 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
           if (f.wait <= 0) next(f);
         }
         f.c.update(dt, t);
+        if (f.crate >= 0) critters.carry(f.crate, { x: f.c.pos.x, y: f.c.pos.y, h: 0.78, yaw: f.c.root.rotation.y });
       }
+      critters.update(dt, t, town.me?.() ?? null, reduced);
+      night.update(dt, t, reduced);
     },
     dispose() {
       group.removeFromParent();
       bubbles.dispose();
+      night.dispose();
+      critters.dispose();
       asker?.dispose();
       for (const st of standers) st.c.dispose();
       for (const f of folk) f.c.dispose();
