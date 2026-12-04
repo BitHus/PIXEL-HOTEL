@@ -51,3 +51,41 @@ export function carnivalTicketRewardLine(enabled: boolean = CARNIVAL_ENABLED): s
   const n = carnivalTicketsForQuest(enabled);
   return n > 0 ? `+${n} carnival ticket${n === 1 ? '' : 's'}` : null;
 }
+
+// ---------- L2c CLIENT + WIRING (4 Dec) ----------
+
+/**
+ * The carnival flag of ONE page (the pure pattern of realm/lifeFlags.ts lifeFlagsOf): `?carnival=1` turns it on for that page, `?carnival=0`
+ * off, anything else keeps the config value. `query` = the value of `carnival` in the address (null when absent).
+ */
+export function carnivalOnOf(query: string | null, flag: boolean = CARNIVAL_ENABLED): boolean {
+  if (query === '1') return true;
+  if (query === '0') return false;
+  return flag;
+}
+
+const two = (n: number): string => String(n).padStart(2, '0');
+
+/** HH:MM of a UTC ms in the player's zone (tzOffsetMin = Date.getTimezoneOffset(): minutes BEHIND UTC, clamped like questBoard dayInfo). */
+export function carnivalClock(atMs: number, tzOffsetMin: number): string {
+  const tz = Math.max(-840, Math.min(720, Number.isFinite(tzOffsetMin) ? Math.trunc(tzOffsetMin) : 0));
+  const d = new Date(atMs - tz * 60_000);
+  return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`;
+}
+
+export interface CarnivalGateSign {
+  open: boolean;
+  /** The words on the gate sign: 'Open' or 'Opens at 18:00' (the player's own clock). */
+  sign: string;
+  /** One calm line for the toast at the gate. No pressure words. */
+  line: string;
+}
+
+/** What the gate sign says at nowMs. The gate stays shut while closed; the sign only names the next opening. */
+export function carnivalGateSign(nowMs: number, tzOffsetMin: number, enabled: boolean = CARNIVAL_ENABLED): CarnivalGateSign {
+  if (isCarnivalOpen(nowMs, enabled)) return { open: true, sign: 'Open', line: 'The carnival is open. Come on in.' };
+  const next = nextOpening(nowMs, enabled);
+  if (next === null) return { open: false, sign: 'Closed', line: 'The carnival is still being set up.' };
+  const at = carnivalClock(next, tzOffsetMin);
+  return { open: false, sign: `Opens at ${at}`, line: `The gate is shut for now. The carnival opens at ${at}.` };
+}

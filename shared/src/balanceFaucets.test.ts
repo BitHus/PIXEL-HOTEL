@@ -18,7 +18,9 @@ import recipesData from '../data/recipes.json';
 import slotRecipesData from '../data/slotRecipes.json';
 import spliceData from '../data/splice.json';
 import stallsData from '../data/stalls.json';
-import { midwinterTicketGate, MIDWINTER_GATE_SERVES } from './balanceFaucets.ts';
+import { midwinterTicketGate, MIDWINTER_GATE_SERVES, carnivalTicketGate, CARNIVAL_GATE_TICKETS } from './balanceFaucets.ts';
+import carnivalData from '../data/carnival.json';
+import { CARNIVAL_GEM_CAP, CARNIVAL_GEMS_PER_DAY_MAX, CARNIVAL_GEMS_PER_TICKET_MAX } from './config/carnival.ts';
 import { AXE_COOLDOWN_MS, TREE_HITS } from './config/lakeside.ts';
 import { AXE_TREE_HITS, HOE_ROW } from './config/sweep.ts';
 import { FARM_START_SOIL } from './config.ts';
@@ -399,5 +401,34 @@ describe('EV3 Midwinter tickets: never gems or gold, the stall stock is the limi
     };
     const hits = Object.entries(data).filter(([, d]) => JSON.stringify(d).includes('midwinter_ticket')).map(([k]) => k);
     expect(hits).toEqual([]);
+  });
+});
+
+describe('L2c carnival tickets: a game pays nothing, a token is one roll, gem prizes stay tiny', () => {
+  const r = carnivalTicketGate();
+  it('thousands of won rounds move 0 gold and 0 gems; one ticket = one round = at most one token = one roll', () => {
+    expect(r.rounds).toBe(CARNIVAL_GATE_TICKETS);
+    expect({ gold: r.gold, gemsFromGames: r.gemsFromGames }).toEqual({ gold: 0, gemsFromGames: 0 });
+    expect(r.tokens).toBe(r.rounds);
+    expect(r.draws).toBe(r.tokens);
+    expect({ ticketsLeft: r.ticketsLeft, tokensLeft: r.tokensLeft }).toEqual({ ticketsLeft: 0, tokensLeft: 0 });
+    expect({ extraStart: r.extraStart, extraDraw: r.extraDraw }).toEqual({ extraStart: false, extraDraw: false });
+  });
+  it('gem prizes are capped per roll and small on average (per ticket and per day of quests)', () => {
+    expect(r.maxPrizeGems).toBeLessThanOrEqual(CARNIVAL_GEM_CAP);
+    expect(r.gemsFromPrizes).toBeLessThanOrEqual(r.draws * CARNIVAL_GEMS_PER_TICKET_MAX);
+    expect(r.gemsPerTicket).toBeGreaterThan(0);
+    expect(r.gemsPerTicket).toBeLessThanOrEqual(CARNIVAL_GEMS_PER_TICKET_MAX);
+    expect(r.gemsPerDay).toBeLessThanOrEqual(CARNIVAL_GEMS_PER_DAY_MAX);
+  });
+  it('no recipe, pack, loot table, commission, stall or other data takes or gives the ticket or the token (only quests through the rule)', () => {
+    const data: Record<string, unknown> = {
+      blocks: blocksData, clawPrizes: clawPrizesData, crops: cropsData, drinks: drinksData, errands: errandsData, food: foodData, forge: forgeData,
+      loot: lootData, packs: packsData, quests: questsData, recipes: recipesData, slotRecipes: slotRecipesData, splice: spliceData, stalls: stallsData, carnival: carnivalData,
+    };
+    for (const id of ['carnival_ticket', 'carnival_token', 'pet_ember_mouse', 'pet_lantern_moth', 'pet_pocket_dragon']) {
+      const hits = Object.entries(data).filter(([, d]) => JSON.stringify(d).includes(id)).map(([k]) => k);
+      expect(hits, id).toEqual([]);
+    }
   });
 });

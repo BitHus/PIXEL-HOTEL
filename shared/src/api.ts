@@ -30,6 +30,9 @@ import type { MidwinterStallView, MidwinterStallProblem } from './events/midwint
 import type { SeasonLook } from './seasons.ts';
 import type { AwaySummary } from './awaySummary.ts';
 import type { ClawAim, ClawOutcome, ClawRefusal, ClawView } from './claw.ts';
+import type { CarnivalProblem, CarnivalView } from './carnivalGames.ts';
+import type { CarnivalGameId } from './carnivalGrounds.ts';
+import type { CarnivalPrize } from './carnivalPrizes.ts';
 import type { GoldExchangeView } from './goldFurni.ts';
 import type { DropProblem, RoomDrop } from './roomDrops.ts';
 import type { ActiveEmote } from './emotes.ts';
@@ -707,7 +710,16 @@ export interface GameAPI extends RealmGameAPI {
   /** The quest board for the local day (tzOffsetMin = Date.getTimezoneOffset()). */
   getQuestBoard(tzOffsetMin: number): Promise<QuestBoard>;
   /** Takes the gems of one ready quest row (QuestRow.claimId). Null = not ready or taken already. */
-  claimQuest(claimId: string, tzOffsetMin: number): Promise<{ gems: number } | null>;
+  claimQuest(claimId: string, tzOffsetMin: number): Promise<{ gems: number; tickets?: number } | null>;
+  // ---------- L2c THE CARNIVAL (shared/src/carnivalGames.ts; all inert while the carnival flag is off) ----------
+  /** The grounds' gate sign, the tickets and prize tokens in the bag, the booths and the prize odds (shown before any roll). Read only. */
+  getCarnival(tzOffsetMin: number): Promise<CarnivalView>;
+  /** Starts a round at a game booth for ONE carnival ticket out of the bag (ledger 'carnival'). Refused without a ticket, while closed, while a round runs. Never gems or gold. */
+  startCarnivalGame(boothId: string): Promise<{ ok: true; game: CarnivalGameId } | { ok: false; problem: CarnivalProblem }>;
+  /** Ends the running round with its score: a win pays one prize token (a bag item), nothing else. Without a paid round nothing happens (counted false). */
+  finishCarnivalGame(game: CarnivalGameId, score: number): Promise<{ won: boolean; counted: boolean; gains: GainList }>;
+  /** The prize booth: one prize token = one roll on the shown odds (rank first; a clothing duplicate is a spare). */
+  drawCarnivalPrize(): Promise<{ ok: true; prize: CarnivalPrize; spare: boolean; gains: GainList } | { ok: false; problem: 'off' | 'closed' | 'token' }>;
   // ---------- Step 9c: the mine and the forge ----------
   /** Starts a mine visit (free; from player level 3). Null if locked or a run is already going.
    *  The visit runs through getRun / dungeonInput / dungeonAdvance like a dungeon run.

@@ -9,6 +9,7 @@ import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
+import { reportMinigame } from '../carnival/minigameBus.ts';
 import { FIELD, bestLine, dropMug, endLine, heightOf, newTower, recordBest, slideSpeed, sliderX, swayAt, type DropKind, type TowerState } from './mugTower.ts';
 
 export interface MugTower3dHooks {
@@ -109,6 +110,7 @@ export function setupMugTower3d(ui: HTMLElement, h: MugTower3dHooks) {
       toast(`New best tower: ${best} mug${best === 1 ? '' : 's'}!`);
     }
     note.textContent = endLine(height, best, rec.isNewBest);
+    reportMinigame('mug_tower', height); // L2c: a carnival booth may be listening (no reward here)
   }
 
   function drop(now: number): void {

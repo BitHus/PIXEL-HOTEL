@@ -1,0 +1,38 @@
+/* L2c THE CARNIVAL cards (carnival/carnivalPanels3d.ts, carnivalDarts3d.ts): Lantern Dark, 44 px targets, the page font. */
+#ui .carnival-panel .panel-body { display: flex; flex-direction: column; gap: 8px; padding: 8px; font-family: var(--font), sans-serif; }
+#ui .carnival-panel .carn-who { color: var(--ui-accent, #feae34); font-size: var(--fs-md, 15px); }
+#ui .carnival-panel .carn-line { margin: 0; color: var(--ui-text, #ead4aa); font-size: var(--fs-sm, 13px); line-height: 1.4; }
+#ui .carnival-panel .carn-win { color: var(--ui-accent, #feae34); }
+#ui .carnival-panel .carn-have { padding: 6px 8px; border-radius: 6px; background: var(--ui-cell, #181425); border: 1px solid var(--ui-lit, #3a4466); }
+#ui .carnival-panel .carn-note { margin: 0; color: var(--ui-muted, #8b9bb4); font-size: var(--fs-xs, 11px); line-height: 1.4; }
+#ui .carnival-panel .carn-sub {
+  margin: 4px 0 0; font-family: var(--font), sans-serif; font-size: var(--fs-sm, 13px); font-weight: normal;
+  color: var(--ui-muted, #8b9bb4); border-bottom: 1px solid var(--ui-lit, #3a4466); padding-bottom: 2px;
+}
+#ui .carnival-panel .carn-odds { display: flex; flex-direction: column; gap: 6px; }
+#ui .carnival-panel .carn-odds-row { padding: 6px 8px; border-radius: 6px; background: var(--ui-cell, #181425); border: 1px solid var(--ui-lit, #3a4466); }
+#ui .carnival-panel .carn-odds-head { display: flex; justify-content: space-between; gap: 8px; font-size: var(--fs-md, 15px); }
+#ui .carnival-panel .carn-odds-chance { color: var(--ui-text, #ead4aa); }
+#ui .carnival-panel .carn-odds-kinds { margin-top: 2px; color: var(--ui-muted, #8b9bb4); font-size: var(--fs-xs, 11px); line-height: 1.4; overflow-wrap: anywhere; }
+#ui .carnival-panel .carn-result { min-height: 20px; color: var(--ui-text, #ead4aa); font-size: var(--fs-sm, 13px); line-height: 1.4; }
+#ui .carnival-panel .panel-strip .btn { min-height: 44px; min-width: 44px; font-family: var(--font), sans-serif; }
+#ui .carnival-panel .panel-strip .btn:disabled { opacity: 0.5; }
+
+/* Three Darts: the board is the swipe pad (touch-action none so a swipe never scrolls the card). */
+#ui .carnival-darts-panel .carn-darts-row { display: flex; align-items: stretch; justify-content: center; gap: 12px; }
+#ui .carnival-darts-panel .carn-board {
+  position: relative; flex: none; width: min(220px, 60vw); aspect-ratio: 1; border-radius: 50%; touch-action: none; cursor: pointer;
+  background: radial-gradient(circle, #e43b44 0 12%, #124e89 12% 30%, #ead4aa 30% 46%, #124e89 46% 62%, #ead4aa 62% 78%, #262b44 78% 100%);
+  box-shadow: 0 0 0 3px #181425, 0 0 0 6px #733e39;
+}
+#ui .carnival-darts-panel .carn-board:focus-visible { outline: 2px solid var(--ui-accent, #feae34); outline-offset: 8px; }
+#ui .carnival-darts-panel .carn-board-heart { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: #fee761; }
+#ui .carnival-darts-panel .carn-board-mark {
+  position: absolute; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: #feae34; box-shadow: 0 0 0 2px #181425; pointer-events: none;
+}
+#ui .carnival-darts-panel .carn-power { position: relative; flex: none; width: 20px; border-radius: 6px; background: var(--ui-cell, #181425); border: 1px solid var(--ui-lit, #3a4466); overflow: hidden; }
+#ui .carnival-darts-panel .carn-power-fill { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: #0099db; }
+#ui .carnival-darts-panel .carn-power.sweet .carn-power-fill { background: #63c74d; }
+#ui .carnival-darts-panel .carn-power-sweet { position: absolute; left: 0; right: 0; height: 2px; background: #fee761; }
+#ui .carnival-darts-panel .carn-throws { display: flex; flex-direction: column; gap: 2px; min-height: 60px; }
+#ui .carnival-darts-panel .carn-throw { color: var(--ui-text, #ead4aa); font-size: var(--fs-sm, 13px); line-height: 1.35; }

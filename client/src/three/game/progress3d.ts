@@ -172,7 +172,11 @@ export function setupProgress3d(h: Progress3dHooks) {
   const quests = createQuestPanel(ui, (claimId) => {
     void api.claimQuest(claimId, tz()).then(async (r) => {
       if (r) {
-        toast(r.gems > 0 ? `Quest done: +${r.gems} ${moneyWords()}.` : 'Quest done.');
+        // L14b: with the carnival on, the reward also names its carnival tickets (a bag item).
+        const tickets = r.tickets ? `+${r.tickets} carnival ticket${r.tickets === 1 ? '' : 's'}` : '';
+        const gems = r.gems > 0 ? `+${r.gems} ${moneyWords()}` : '';
+        const got = [gems, tickets].filter(Boolean).join(', ');
+        toast(got ? `Quest done: ${got}.` : 'Quest done.');
         await after();
       }
       await refreshQuests();

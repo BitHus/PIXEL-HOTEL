@@ -33,6 +33,7 @@ import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
+import { reportMinigame } from '../carnival/minigameBus.ts';
 import './bardBeat3d.css';
 
 export interface BardBeat3dHooks {
@@ -174,6 +175,7 @@ export function setupBardBeat3d(ui: HTMLElement, h: BardBeat3dHooks) {
     phase = 'over';
     const isNew = bank();
     note.textContent = bardEndLine(run, best, isNew);
+    reportMinigame('bard_beat', run.bestStreak); // L2c: a carnival booth may be listening (no reward here)
     if (bardPerfectSong(run)) {
       audio3d.tune([[587, 120], [740, 120], [880, 120], [1175, 300]]);
       toast('A perfect song!');
