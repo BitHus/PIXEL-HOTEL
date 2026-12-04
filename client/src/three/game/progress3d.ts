@@ -31,6 +31,7 @@ import { guideStationClaimed, setGuideStation } from '../core/worldMarkStore.ts'
 import { setGuidePin } from './guidePin.ts';
 import { setGuideLandStep } from './guideLand.ts';
 import { freeArea } from '../core/freeArea.ts';
+import { PEEK_IDLE, peekStep } from './guidePeek.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
 import { createBookPanel } from '../../ui/bookPanel.ts';
@@ -388,6 +389,8 @@ export function setupProgress3d(h: Progress3dHooks) {
   };
   const top = new THREE.Vector3();
   let frameAt = performance.now();
+  let peekOld = PEEK_IDLE;
+  let peekV2 = PEEK_IDLE;
   const frame = (now: number): void => {
     const dtS = Math.min(0.1, (now - frameAt) / 1000);
     frameAt = now;
@@ -411,7 +414,10 @@ export function setupProgress3d(h: Progress3dHooks) {
     pointer.place({ x: s.x, y: s.y - 6 });
     // GUIDE PEEK (RUN 3D-1 #4): while the avatar stands and nothing is pressed, a target under the guide card, the top bar, the corner stack
     // or the hotbar eases into the free area (a share of the gap per frame; the next walk's follow takes the view back).
-    if (h.walking() || pressAt > 0 || h.runOn() !== null) return;
+    // PEEK ONCE (guidePeek.ts): one target eases the view once; it never pulls the view back after a walk, press or turn.
+    const pk = peekStep(peekOld, `${goal}:${t.kind}:${typeId ?? ''}`, now, h.walking() || pressAt > 0 || h.runOn() !== null);
+    peekOld = pk.state;
+    if (!pk.allow) return;
     const card = ui.querySelector<HTMLElement>('.first-ten');
     const cr = card && !card.hidden ? card.getBoundingClientRect() : null;
     const cardBottom = cr && s.x > cr.left - PEEK_SIDE && s.x < cr.right + PEEK_SIDE ? cr.bottom : 0;
@@ -665,7 +671,16 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (spot?.kind !== 'world') return hl.hide();
     if (station !== null) hl.hide();
     else hl.place(spot.x, spot.y, spot.z, spot.box);
-    if (h.walking() || pressAt > 0) return;
+    // PEEK ONCE (guidePeek.ts, owner bug 4 Dec): only an explicit step target may ease the view, once; the brew-wait barrel (a passive
+    // ready mark, waitStep) never does, so a filled barrel or any ready station can no longer lock the camera.
+    const explicit = there?.target ?? step?.target ?? null;
+    const peekKey = explicit ? `${step?.id ?? ''}:${JSON.stringify(explicit)}` : null;
+    const pk = peekStep(peekV2, peekKey, now, h.walking() || pressAt > 0);
+    peekV2 = pk.state;
+    if (!pk.allow) {
+      v2At = now;
+      return;
+    }
     const s = h.toScreen(top.set(spot.x, spot.y + 0.6, spot.z));
     const card = v2Card.el.getBoundingClientRect();
     const free = freeArea(innerWidth, innerHeight);
