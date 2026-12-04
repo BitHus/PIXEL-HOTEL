@@ -1,8 +1,9 @@
 // LF3 + RJ1-RJ3 THE GEM BEAT (docs/RESEARCH-PHONE-MAP-HUD-JUICE-4DEC.md section 3): pure numbers for "the gems arrive" when money comes
-// in (a guest paid). A burst at the source (3-8 gem sprites scatter in 120 ms), then the sprites fly with a 40 ms stagger into the gem
+// in (a guest paid). A burst at the source (the amount split into sized gems, GS1 beatPieces, up to 8, scatter in 120 ms), then the sprites fly with a 40 ms stagger into the gem
 // pill; the pill counts up from the FIRST landing. Repeats are kept calm: payments in a row merge, at most one full beat per 400 ms,
 // a routine streak drops to small beats, big beats (first of the session, a big sum, a streak end) never twice within 3 s, and the clink
 // climbs one semitone per quick payment (cap +7). No DOM, no clock: time comes in (ms). The DOM side is moneyFly3d.ts.
+import { gemStacks, type GemStackPiece } from '@pixel-hotel/shared';
 
 /** Scatter at the source (ms) before the sprites fly. */
 export const BURST_MS = 120;
@@ -29,19 +30,20 @@ export const BEAT_CLINKS_MAX = 6;
 
 export type BeatKind = 'big' | 'full' | 'small';
 
-/** How many sprites a payment of `amount` sends (1-4 = that many, 5-9 = 4, 10-24 = 5, 25-99 = 6, 100+ = 8), at least 3 for a burst. */
-export function spriteCount(amount: number): number {
+/**
+ * GS1 GEM SIZES IN THE BEAT (owner 4 Dec, docs/RESEARCH-GEM-SIZES-4DEC.md): the gems that come OUT OF THE GUEST are the payment split
+ * into the ground denominations (shared/src/gemStacks.ts: 1 blue, 5 green, 25 violet, 100 amber, 500 crimson), largest first, so
+ * 6 = one 5 + one 1 and 120 = 100 + 4 x 5. The pieces always add up to the amount exactly (gemStacks merges the rest into the last piece
+ * when the cap is hit). A small beat sends ONE piece (the whole amount, in the look of its largest denomination); at most
+ * BEAT_SPRITES_MAX a beat and BEAT_SPRITES_MAX * 2 in the air (a full air = no pieces: the caller settles at once). Display only: the
+ * ladder never changes a price, a value or the ledger (prices and the pill always show the plain 1-gem icon and a number).
+ */
+export function beatPieces(kind: BeatKind, amount: number, inAir: number): GemStackPiece[] {
   const n = Math.floor(amount);
-  if (!(n >= 1)) return 0;
-  const raw = n <= 4 ? n : n < 10 ? 4 : n < 25 ? 5 : n < 100 ? 6 : 8;
-  return Math.min(BEAT_SPRITES_MAX, Math.max(3, raw));
-}
-
-/** Sprites for a beat kind, capped by the room left in the air (a small beat sends one). */
-export function beatSprites(kind: BeatKind, amount: number, inAir: number): number {
-  const room = Math.max(0, BEAT_SPRITES_MAX * 2 - Math.max(0, Math.floor(inAir)));
-  const want = kind === 'small' ? (amount >= 1 ? 1 : 0) : spriteCount(amount);
-  return Math.min(want, room);
+  if (!(n >= 1)) return [];
+  const room = BEAT_SPRITES_MAX * 2 - Math.max(0, Math.floor(inAir));
+  if (room <= 0) return [];
+  return gemStacks(n, kind === 'small' ? 1 : Math.min(BEAT_SPRITES_MAX, room));
 }
 
 /** Count-up length by the size of the amount: 300 ms for 1-9, 500 for 10-99, 700 for 100-999, 900 max. */

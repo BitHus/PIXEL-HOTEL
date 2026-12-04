@@ -7,12 +7,15 @@
 // Effects 'Vibration') and settles the money, so core/hud.ts counts the number up from there (pending() / onLand). Repeats stay calm:
 // payments in a row join the beat in flight, one full beat per 400 ms, routine streaks get small beats (one sprite, no buzz), big beats
 // (first of the session, a big sum, a perfect-pour tip via markTip) never twice in 3 s; the clink climbs a semitone per quick payment.
+// GS1 GEM SIZES (owner 4 Dec, docs/RESEARCH-GEM-SIZES-4DEC.md): the burst is the payment SPLIT into sized gems (gemBeat.ts beatPieces:
+// 6 = a green 5 + a blue 1), each sprite wears its own piece's look, pays its own value into the pill on landing (the pill counts up per
+// piece) and clinks at its own pitch (bigger = lower). Display only: no price or value changes.
 // Reduced motion: no flight and no kick: the "+N" fades in beside the pill, the number changes at once, the clink and buzz stay.
 // One fixed layer, no pointer events (never eats a tap); pooled sprite nodes; one rAF loop only while something moves.
 import { audio3d } from '../audio/audio3d.ts';
 import { haptic } from '../core/haptics3d.ts';
 import {
-  BEAT_SPRITES_MAX, beatSprites, bendOf, BURST_MS, type BeatKind, type BeatMemo, classifyBeat, joinBeat, type Ladder, ladderStep, landingClink,
+  BEAT_SPRITES_MAX, beatPieces, bendOf, BURST_MS, type BeatKind, type BeatMemo, classifyBeat, joinBeat, type Ladder, ladderStep, landingClink,
   newBeatMemo, pillKick, scatterOf, SPRITE_STAGGER_MS,
 } from './gemBeat.ts';
 import { chipAt, chipLookOf, chipText, flyMs, PAY_POP_MS, payPopAt, tipActive, type ChipLook, type ChipPose, type ScreenPoint } from './moneyChips.ts';
@@ -70,6 +73,9 @@ interface Sprite {
   gem: HTMLElement;
   text: HTMLElement;
   beat: Beat | null;
+  /** GS1: the gems this sprite carries into the pill, and their look (its denomination). */
+  value: number;
+  look: ChipLook | null;
   from: ScreenPoint;
   /** Burst offset from the source (px). */
   sx: number;
@@ -227,7 +233,7 @@ export function createMoneyFly(target: () => HTMLElement | null = findPill, opts
       Object.assign(text.style, { fontFamily: 'var(--font)', fontWeight: 'normal', lineHeight: '1', textShadow: OUTLINE_TEXT });
       node.append(gem, text);
       s = {
-        node, gem, text, beat: null, from: { x: 0, y: 0 }, sx: 0, sy: 0, launchAt: 0, dur: 0, bend: 0, live: false,
+        node, gem, text, beat: null, value: 0, look: null, from: { x: 0, y: 0 }, sx: 0, sy: 0, launchAt: 0, dur: 0, bend: 0, live: false,
         pose: { x: 0, y: 0, scale: 1, opacity: 1 }, start: { x: 0, y: 0 },
       };
       sprites.push(s);
@@ -240,18 +246,23 @@ export function createMoneyFly(target: () => HTMLElement | null = findPill, opts
     const s = b.label;
     if (!s || !s.live) return;
     const look = chipLookOf(b.amount);
-    paintGem(s.gem, look);
+    paintGem(s.gem, s.look ?? look);
     s.text.textContent = chipText(b.amount);
     s.text.style.fontSize = `${look.fontPx}px`;
     s.text.style.color = look.text;
   };
 
-  /** Sends sprite `i` of beat `b` (index 0 = the labelled one). */
-  const sendSprite = (b: Beat, from: ScreenPoint, to: ScreenPoint, i: number, n: number, launchAt: number, burst: boolean): void => {
+  /** Sends sprite `i` of beat `b` carrying `value` gems (index 0 = the labelled one). No free sprite = the value waits on the beat. */
+  const sendSprite = (b: Beat, value: number, from: ScreenPoint, to: ScreenPoint, i: number, n: number, launchAt: number, burst: boolean): void => {
     const s = takeSprite();
-    if (!s) return;
+    if (!s) {
+      b.unsettled += value;
+      return;
+    }
     const sc = burst ? scatterOf(i, n) : { x: 0, y: 0 };
     s.beat = b;
+    s.value = value;
+    s.look = chipLookOf(value);
     s.from.x = from.x;
     s.from.y = from.y;
     s.sx = sc.x;
@@ -263,14 +274,13 @@ export function createMoneyFly(target: () => HTMLElement | null = findPill, opts
     s.bend = burst ? bendOf(i) : 0;
     s.live = true;
     b.live++;
-    const look = chipLookOf(b.amount);
     if (b.label === null) {
       b.label = s;
       s.text.hidden = false;
       labelBeat(b);
     } else {
       s.text.hidden = true;
-      paintGem(s.gem, look, 0.75);
+      paintGem(s.gem, s.look, 0.75);
     }
     place(s.node, from.x, from.y, 0.6, burst ? 0 : 1);
   };
@@ -279,12 +289,15 @@ export function createMoneyFly(target: () => HTMLElement | null = findPill, opts
     s.live = false;
     s.node.style.opacity = '0';
     const b = s.beat;
+    const carried = s.value;
     s.beat = null;
+    s.value = 0;
     if (!b) return;
     if (b.label === s) b.label = null;
     b.live--;
     const first = b.landings === 0;
-    const look = chipLookOf(b.amount);
+    // GS1: the clink and the pill glow follow THIS piece (a 5 clinks lower than a 1); run pickups (no juice) keep the beat's look
+    const look = juice && s.look ? s.look : chipLookOf(b.amount);
     if (juice) {
       const c = landingClink(b.ladder, b.landings);
       if (c) audio3d.moneyIn(1, look.pitch, first && b.rich, c.semis, c.gain);
@@ -292,7 +305,8 @@ export function createMoneyFly(target: () => HTMLElement | null = findPill, opts
     } else if (first) audio3d.moneyIn(look.clinks, look.pitch);
     b.landings++;
     kickPill(b.kind, first, look);
-    const owed = b.unsettled;
+    // GS1: this piece pays its own value (the pill counts up piece by piece) plus any money that found no sprite
+    const owed = carried + b.unsettled;
     b.unsettled = 0;
     if (b.live === 0) beats.splice(beats.indexOf(b), 1);
     settle(owed);
@@ -376,25 +390,26 @@ export function createMoneyFly(target: () => HTMLElement | null = findPill, opts
     if (ji >= 0 && to && !reducedMotion()) {
       const b = beats[ji]!;
       b.amount += amount;
-      b.unsettled += amount;
       b.rich ||= tipped;
       labelBeat(b);
       if (onScreen(from)) {
         popAt(from, amount, chipLookOf(amount), false);
-        sendSprite(b, from, to, 1, 2, now, false);
-      }
+        sendSprite(b, amount, from, to, 1, 2, now, false);
+      } else b.unsettled += amount;
       kick();
       return;
     }
     const kind: BeatKind = juice ? classifyBeat(memo, amount, now, tipped) : 'full';
     const rich = tipped || kind === 'big';
     const step = juice ? ladderStep(ladder, now) : 0;
-    const n = juice ? beatSprites(kind, amount, sprites.filter((s) => s.live).length) : 1;
+    // GS1: the payment split into sized gems (largest first, sums exactly); run pickups (no juice) fly one gem with the whole amount
+    const pieces = juice ? beatPieces(kind, amount, sprites.filter((s) => s.live).length).map((p) => p.value) : [amount];
+    const n = pieces.length;
     if (!to || reducedMotion() || !onScreen(from) || n === 0) return instant(amount, kind, rich, step);
-    const b: Beat = { amount, unsettled: amount, kind, rich, born: now, ladder: step, landings: 0, live: 0, label: null };
+    const b: Beat = { amount, unsettled: 0, kind, rich, born: now, ladder: step, landings: 0, live: 0, label: null };
     beats.push(b);
     const burst = juice && kind !== 'small';
-    for (let i = 0; i < n; i++) sendSprite(b, from, to, i, n, now + (burst ? BURST_MS : 0) + i * SPRITE_STAGGER_MS, burst);
+    for (let i = 0; i < n; i++) sendSprite(b, pieces[i]!, from, to, i, n, now + (burst ? BURST_MS : 0) + i * SPRITE_STAGGER_MS, burst);
     if (b.live === 0) {
       beats.pop();
       return instant(amount, kind, rich, step);

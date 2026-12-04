@@ -2,27 +2,43 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
-  BEAT_CLINKS_MAX, BEAT_SPRITES_MAX, beatSprites, bendOf, BIG_BEAT_GAP_MS, classifyBeat, countUpMs, countUpValue, FULL_BEAT_GAP_MS, joinBeat,
-  LADDER_MAX, ladderStep, landingClink, newBeatMemo, pillKick, scatterOf, spriteCount,
+  BEAT_CLINKS_MAX, BEAT_SPRITES_MAX, beatPieces, bendOf, BIG_BEAT_GAP_MS, classifyBeat, countUpMs, countUpValue, FULL_BEAT_GAP_MS, joinBeat,
+  LADDER_MAX, ladderStep, landingClink, newBeatMemo, pillKick, scatterOf,
 } from './gemBeat.ts';
 
-describe('RJ1 sprites and burst', () => {
-  it('3-8 sprites by amount (1-4 at least 3, 5-9 4, 10-24 5, 25-99 6, 100+ 8)', () => {
-    expect(spriteCount(0)).toBe(0);
-    expect(spriteCount(1)).toBe(3);
-    expect(spriteCount(4)).toBe(4);
-    expect(spriteCount(8)).toBe(4);
-    expect(spriteCount(12)).toBe(5);
-    expect(spriteCount(40)).toBe(6);
-    expect(spriteCount(500)).toBe(8);
+const vals = (k: 'big' | 'full' | 'small', a: number, air = 0): number[] => beatPieces(k, a, air).map((p) => p.value);
+
+describe('GS1 gem sizes: the payment split into sized gems', () => {
+  it('splits greedily, largest first (owner: 6 = one 5 + one 1)', () => {
+    expect(vals('full', 0)).toEqual([]);
+    expect(vals('full', 1)).toEqual([1]);
+    expect(vals('full', 3)).toEqual([1, 1, 1]);
+    expect(vals('full', 6)).toEqual([5, 1]);
+    expect(vals('full', 12)).toEqual([5, 5, 1, 1]);
+    expect(vals('full', 30)).toEqual([25, 5]);
+    expect(vals('big', 120)).toEqual([100, 5, 5, 5, 5]);
+    expect(beatPieces('full', 6, 0).map((p) => p.denom)).toEqual([5, 1]);
   });
-  it('a small beat sends one; the air never holds more than 16 sprites', () => {
-    expect(beatSprites('small', 50, 0)).toBe(1);
+  it('a long split is capped at 8 pieces, the last one carries the rest', () => {
+    const p = beatPieces('full', 24, 0);
+    expect(p.map((x) => x.value)).toEqual([5, 5, 5, 5, 1, 1, 1, 1]);
+    const q = beatPieces('full', 49, 0);
+    expect(q).toHaveLength(8);
+    expect(q.slice(0, 7).map((x) => x.value)).toEqual([25, 5, 5, 5, 5, 1, 1]);
+    expect(q[7]).toEqual({ value: 2, denom: 1 });
+  });
+  it('a small beat sends one piece in the look of its largest denomination', () => {
+    expect(beatPieces('small', 50, 0)).toEqual([{ value: 50, denom: 25 }]);
+  });
+  it('pieces always add up to the amount; the air never holds more than 16 sprites', () => {
     fc.assert(
-      fc.property(fc.array(fc.tuple(fc.constantFrom('big', 'full', 'small') as fc.Arbitrary<'big' | 'full' | 'small'>, fc.integer({ min: 1, max: 900 })), { maxLength: 30 }), (pays) => {
+      fc.property(fc.array(fc.tuple(fc.constantFrom('big', 'full', 'small') as fc.Arbitrary<'big' | 'full' | 'small'>, fc.integer({ min: 1, max: 5000 })), { maxLength: 30 }), (pays) => {
         let air = 0;
         for (const [k, a] of pays) {
-          air += beatSprites(k, a, air);
+          const p = beatPieces(k, a, air);
+          if (p.length > 0) expect(p.reduce((s, x) => s + x.value, 0)).toBe(a);
+          expect(p.length).toBeLessThanOrEqual(BEAT_SPRITES_MAX);
+          air += p.length;
           expect(air).toBeLessThanOrEqual(BEAT_SPRITES_MAX * 2);
         }
       }),
