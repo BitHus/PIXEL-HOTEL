@@ -1,0 +1,106 @@
+// TM8 STALL DRESSING (docs/PLAN-TOWN-CITY.md 6): FOUR AWNING SHAPES and THREE CLOTHS, picked per seller in the data (stalls.json
+// stalls[].dress): 'lean' (the CS1 lean-to), 'gable' (two slopes under a ridge pole), 'tilt' (a hooped wagon cover), 'sail' (a fan of
+// cloth swept up to a tall mast with a pennant); cloth 'stripe' (awning colour and cream), 'plain' (one colour, a cream border),
+// 'check' (two rows of alternating squares). Every shape covers the BACK row only (the seller stays in view from above) and ends in
+// the same front edge (AWNING_FRONT high at AWNING_EDGE), so signs, garlands and snow caps line up. Built in the stall's own frame
+// (x 0..3 along the counter, z 0 = its back edge); baked into the stall's mesh. Original code-built art. No rules here.
+import type * as THREE from 'three';
+import type { PaletteName } from '@pixel-hotel/shared';
+import { box } from '../kit.ts';
+import { plate } from './townHouses3d.ts';
+
+export const AWNING_BACK = 2.75;
+export const AWNING_FRONT = 2.3;
+/** Where the canopy ends (local z, cells from the stall's back edge). */
+export const AWNING_EDGE = 0.86;
+const Z0 = -0.08;
+
+export type AwningShape = 'lean' | 'gable' | 'tilt' | 'sail';
+export type AwningCloth = 'stripe' | 'plain' | 'check';
+export const AWNING_SHAPES: readonly AwningShape[] = ['lean', 'gable', 'tilt', 'sail'];
+export const AWNING_CLOTHS: readonly AwningCloth[] = ['stripe', 'plain', 'check'];
+
+/** A cloth panel from (z0, y0) to (z1, y1) across x0..x1 (a thin box lying on the slope). */
+function panel(t: THREE.Object3D, x0: number, x1: number, z0: number, y0: number, z1: number, y1: number, color: PaletteName, lift = 0): THREE.Mesh {
+  const len = Math.hypot(z1 - z0, y1 - y0);
+  const m = box(t, x1 - x0 + 0.01, 0.05, len, color, 0, 0, 0, 0);
+  m.position.set((x0 + x1) / 2, (y0 + y1) / 2 + 0.03 + lift, (z0 + z1) / 2);
+  m.rotation.x = Math.atan2(y0 - y1, z1 - z0);
+  return m;
+}
+
+/** The colour of cloth cell (i along the counter, k front to back). */
+function clothAt(cloth: AwningCloth, awning: PaletteName, i: number, k: number): PaletteName {
+  if (cloth === 'plain') return awning;
+  if (cloth === 'check') return (i + k) % 2 ? 'cream' : awning;
+  return i % 2 ? 'cream' : awning;
+}
+
+/** The profile of a shape at stripe i of n: the points (z, y) the cloth runs through from the back to the front edge. */
+export function awningProfile(shape: AwningShape, i: number, n: number): [number, number][] {
+  const front: [number, number] = [AWNING_EDGE + 0.07, AWNING_FRONT];
+  if (shape === 'gable') return [[Z0, AWNING_FRONT + 0.12], [(Z0 + front[0]) / 2, AWNING_BACK + 0.22], front];
+  if (shape === 'tilt') {
+    const pts: [number, number][] = [];
+    for (let k = 0; k <= 4; k++) {
+      const a = (k / 4) * Math.PI;
+      pts.push([Z0 + ((1 - Math.cos(a)) / 2) * (front[0] - Z0), AWNING_FRONT + Math.sin(a) * 0.62]);
+    }
+    return pts;
+  }
+  // 'sail': the back edge climbs toward the mast at the left; 'lean': level.
+  const back = shape === 'sail' ? AWNING_BACK + 0.75 * (1 - (i + 0.5) / n) : AWNING_BACK;
+  return [[Z0, back], front];
+}
+
+/** The canopy of a stall (width W) in its shape and cloth, with a scalloped valance along the front edge. */
+export function awning(t: THREE.Object3D, W: number, shape: AwningShape, cloth: AwningCloth, color: PaletteName): void {
+  const n = 6;
+  const w = W / n;
+  for (let i = 0; i < n; i++) {
+    const pts = awningProfile(shape, i, n);
+    // 'check' splits a two-point slope in the middle so it has two rows.
+    const run: [number, number][] = cloth === 'check' && pts.length === 2 ? [pts[0]!, [(pts[0]![0] + pts[1]![0]) / 2, (pts[0]![1] + pts[1]![1]) / 2], pts[1]!] : pts;
+    for (let k = 0; k + 1 < run.length; k++) {
+      const tone = clothAt(cloth, color, i, k);
+      panel(t, w * i, w * (i + 1), run[k]![0], run[k]![1], run[k + 1]![0], run[k + 1]![1], tone);
+    }
+  }
+  // The valance: a short drop of cloth per stripe (seen from both sides) with a pointed tip; a plain cloth carries a cream border.
+  for (let i = 0; i < n; i++) {
+    const c: PaletteName = cloth === 'plain' ? 'cream' : i % 2 ? 'cream' : color;
+    for (const s of [1, -1]) {
+      const drop = plate(t, w - 0.02, 0.17, c, w * (i + 0.5), AWNING_FRONT - 0.15, AWNING_EDGE + 0.075 + s * 0.004);
+      const tip = plate(t, 0.16, 0.16, c, w * (i + 0.5), AWNING_FRONT - 0.31, AWNING_EDGE + 0.075 + s * 0.004);
+      tip.rotation.z = Math.PI / 4;
+      if (s < 0) {
+        drop.rotation.y = Math.PI;
+        tip.rotation.y = Math.PI;
+      }
+    }
+  }
+  // Shape furniture: a ridge pole, hoops, or the mast with its pennant.
+  if (shape === 'gable') box(t, W + 0.2, 0.07, 0.07, 'walnut', W / 2, AWNING_BACK + 0.24, (Z0 + AWNING_EDGE + 0.07) / 2, 0);
+  if (shape === 'tilt') for (const x of [0.03, W / 2, W - 0.03]) for (const [z, y] of [[Z0 + 0.02, AWNING_FRONT], [AWNING_EDGE + 0.04, AWNING_FRONT]] as const) box(t, 0.05, 0.06, 0.05, 'walnut', x, y - 0.04, z, 0);
+  if (shape === 'sail') {
+    box(t, 0.1, AWNING_BACK + 1.0, 0.1, 'walnut', 0.14, 0, 0.14, 0);
+    for (const s of [1, -1]) {
+      const flag = plate(t, 0.5, 0.22, color, 0.14 + 0.3, AWNING_BACK + 0.7, 0.14 + s * 0.004);
+      if (s < 0) flag.rotation.y = Math.PI;
+    }
+  }
+}
+
+/** Midwinter: the snow lying on a canopy of this shape (a white panel a little above the cloth, back half only on the steep shapes). */
+export function awningSnow(t: THREE.Object3D, W: number, shape: AwningShape): void {
+  if (shape === 'sail') {
+    for (let i = 0; i < 6; i += 2) {
+      const [a, b] = awningProfile('sail', i + 0.5, 6) as [[number, number], [number, number]];
+      panel(t, (W / 6) * i + 0.03, (W / 6) * (i + 2) - 0.03, a[0], a[1], (a[0] + b[0]) * 0.6, a[1] + (b[1] - a[1]) * 0.6, 'white', 0.05);
+    }
+    return;
+  }
+  const pts = awningProfile(shape, 0, 6);
+  const last = shape === 'lean' ? pts.length - 1 : pts.length - 2;
+  for (let k = shape === 'tilt' ? 1 : 0; k < last; k++) panel(t, 0.03, W - 0.03, pts[k]![0], pts[k]![1], pts[k + 1]![0], pts[k + 1]![1], 'white', 0.05);
+}

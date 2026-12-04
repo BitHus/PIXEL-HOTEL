@@ -15,6 +15,9 @@ import { bake, bakedGlow, bakedSolid, freeTemplate } from './squareBake.ts';
 import { cullDolls } from './squareQuadrants.ts';
 import { festivalSignPose } from './squareFestival3d.ts';
 import { cooperGoods, curioGoods, masonGoods, parcelGoods, smithGoods, weaverGoods } from './stallGoods3d.ts';
+import { awning, AWNING_BACK, AWNING_EDGE, AWNING_FRONT, type AwningCloth, type AwningShape } from './stallAwning3d.ts';
+import { stallRug, stallYardClutter } from './stallClutter3d.ts';
+import { plate } from './townHouses3d.ts';
 
 /** CS3: the goods of the other stock stalls (stallGoods3d.ts). */
 const GOODS: Partial<Record<StallId, (t: THREE.Object3D) => void>> = {
@@ -26,12 +29,8 @@ const GOODS: Partial<Record<StallId, (t: THREE.Object3D) => void>> = {
   odd_shelf: curioGoods,
 };
 
-/** The canopy: a lean-to over the BACK row only (from the back posts to just behind the seller), so the top-down camera always sees the
- * seller over the counter (a roof over the whole stall hid them). */
-const AWNING_BACK = 2.75;
-const AWNING_FRONT = 2.3;
-/** Where the canopy ends (local z, cells from the stall's back edge). */
-const AWNING_EDGE = 0.86;
+/** The canopy stands over the BACK row only (from the back posts to just behind the seller), so the top-down camera always sees the
+ * seller over the counter. Its shapes and cloths are stallAwning3d.ts (TM8). */
 const COUNTER_H = 0.82;
 /** The seller stands here (local z): just behind the counter, in front of the canopy edge. */
 const SELLER_Z = 1.02;
@@ -48,9 +47,9 @@ export interface Stalls3d {
   dispose(): void;
 }
 
-/** The frame every stall shares: two tall back posts with the striped canopy and its scalloped valance, the counter with a plank top and
- * two short lantern posts, a back shelf. */
-function frame(t: THREE.Object3D, awning: PaletteName, covered: boolean): void {
+/** The frame every stall shares: two tall back posts with the canopy (TM8: its shape and cloth per seller), the counter with a plank top
+ * and two short lantern posts, a back shelf. */
+function frame(t: THREE.Object3D, awningColor: PaletteName, covered: boolean, shape: AwningShape = 'lean', cloth: AwningCloth = 'stripe'): void {
   const W = STALL_W;
   for (const x of [0.14, W - 0.14]) {
     box(t, 0.16, AWNING_BACK, 0.16, 'walnut', x, 0, 0.14, 0);
@@ -58,9 +57,9 @@ function frame(t: THREE.Object3D, awning: PaletteName, covered: boolean): void {
     const brace = box(t, 0.08, 0.08, AWNING_EDGE, 'walnut', 0, 0, 0, 0);
     brace.position.set(x, AWNING_FRONT - 0.18, AWNING_EDGE / 2 + 0.1);
   }
-  // Counter (front row): body, planks, a top; short posts with lanterns at its ends.
+  // Counter (front row): body, plank lines (plates), a top; short posts with lanterns at its ends.
   box(t, W - 0.24, COUNTER_H - 0.08, 0.62, 'oak', W / 2, 0, STALL_D - 0.5, 0);
-  for (let k = 0; k < 6; k++) box(t, 0.04, COUNTER_H - 0.16, 0.02, 'walnut', 0.36 + k * ((W - 0.72) / 5), 0.04, STALL_D - 0.18, 0);
+  for (let k = 0; k < 6; k++) plate(t, 0.04, COUNTER_H - 0.16, 'walnut', 0.36 + k * ((W - 0.72) / 5), 0.04, STALL_D - 0.186);
   box(t, W - 0.1, 0.08, 0.74, 'walnut', W / 2, COUNTER_H - 0.08, STALL_D - 0.5, 0);
   for (const x of [0.12, W - 0.12]) {
     box(t, 0.12, 1.5, 0.12, 'walnut', x, 0, STALL_D - 0.18, 0);
@@ -71,22 +70,7 @@ function frame(t: THREE.Object3D, awning: PaletteName, covered: boolean): void {
   // Back shelf (the seller stands between it and the counter).
   box(t, W - 0.3, 1.5, 0.2, 'walnut', W / 2, 0, 0.12, 0);
   for (const y of [0.55, 1.05]) box(t, W - 0.3, 0.06, 0.34, 'oak', W / 2, y, 0.24, 0);
-  // Canopy: six stripes sloping down from the back to AWNING_EDGE, then a scalloped valance.
-  const depth = AWNING_EDGE + 0.15;
-  const len = Math.hypot(depth, AWNING_BACK - AWNING_FRONT);
-  const tilt = Math.atan2(AWNING_BACK - AWNING_FRONT, depth);
-  const stripes = 6;
-  for (let i = 0; i < stripes; i++) {
-    const s = box(t, W / stripes + 0.01, 0.06, len, i % 2 ? 'cream' : awning, 0, 0, 0, 0);
-    s.position.set((W / stripes) * (i + 0.5), (AWNING_BACK + AWNING_FRONT) / 2 + 0.03, depth / 2 - 0.08);
-    s.rotation.x = tilt;
-  }
-  for (let i = 0; i < stripes * 2; i++) {
-    const x = (W / (stripes * 2)) * (i + 0.5);
-    const c: PaletteName = Math.floor(i / 2) % 2 ? 'cream' : awning;
-    box(t, W / (stripes * 2) - 0.02, 0.16, 0.04, c, x, AWNING_FRONT - 0.13, AWNING_EDGE + 0.02, 0);
-    ball(t, 0.065, c, x, AWNING_FRONT - 0.14, AWNING_EDGE + 0.02, 0);
-  }
+  awning(t, W, shape, cloth, awningColor);
 }
 
 /** A "setting up" stall: the frame, a cloth over the counter, crates stacked in front of the shelf, a rolled-up awning. */
@@ -246,7 +230,10 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   // Open stalls: one baked mesh each, the seller behind the counter.
   for (const s of STALLS.filter(isOpen)) {
     const tpl = new THREE.Group();
-    frame(tpl, s.awning as PaletteName, false);
+    frame(tpl, s.awning as PaletteName, false, s.dress?.awning ?? 'lean', s.dress?.cloth ?? 'stripe');
+    // TM8: the rug under the stall and the clutter in its side yard (stallClutter3d.ts).
+    if (s.dress?.rug) stallRug(tpl, s.dress.rug as PaletteName);
+    stallYardClutter(tpl, s);
     if (s.id === 'seed_barrow') seedGoods(tpl);
     else if (s.id === 'plank_peg') carpenterGoods(tpl);
     else GOODS[s.id]?.(tpl);

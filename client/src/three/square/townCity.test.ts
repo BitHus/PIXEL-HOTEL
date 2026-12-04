@@ -2,7 +2,9 @@
 // boxes and chimneys, the block fade rule (a block is see-through only while one of its houses hides the avatar), the backdrop's haze.
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { isCanalWater, SQUARE_H, SQUARE_W, TOWN, townFacades, waterRuns } from '@pixel-hotel/shared';
+import { isCanalWater, isPaletteName, SQUARE_H, SQUARE_W, STALLS, stallYard, TOWN, townFacades, waterRuns } from '@pixel-hotel/shared';
+import { awning, AWNING_CLOTHS, AWNING_EDGE, AWNING_FRONT, AWNING_SHAPES, awningProfile } from './stallAwning3d.ts';
+import { CLUTTER_KINDS, stallRug, stallYardClutter } from './stallClutter3d.ts';
 import { canalHole, wheelPose, WATER_Y } from './townCanal3d.ts';
 import { blockHides, FADE_OPACITY, setTownAvatar, stepTownFade, townBlocks, type FadeBlock } from './townFade3d.ts';
 import { townGroundGeometry } from './townGround3d.ts';
@@ -176,5 +178,53 @@ describe('TM7 the foreground fade', () => {
     expect(a.v).toBe(1);
     expect(a.material.transparent).toBe(false);
     expect(a.material.depthWrite).toBe(true);
+  });
+});
+
+describe('TM8 stall dressing', () => {
+  it('every stall has a rug, a known awning shape and cloth, and clutter words with builders; the four shapes are all used', () => {
+    for (const s of STALLS) {
+      expect(s.dress, s.id).toBeDefined();
+      expect(AWNING_SHAPES, s.id).toContain(s.dress!.awning);
+      expect(AWNING_CLOTHS, s.id).toContain(s.dress!.cloth);
+      expect(isPaletteName(s.dress!.rug ?? ''), s.id).toBe(true);
+      for (const k of s.dress!.clutter ?? []) expect(CLUTTER_KINDS, `${s.id} ${k}`).toContain(k);
+    }
+    expect(new Set(STALLS.map((s) => s.dress!.awning)).size).toBe(AWNING_SHAPES.length);
+    expect(new Set(STALLS.map((s) => s.dress!.cloth)).size).toBe(AWNING_CLOTHS.length);
+    expect(STALLS.filter((s) => stallYard(s)).length).toBeGreaterThanOrEqual(8);
+  });
+
+  it('every shape covers the back row only and ends in the same front edge (signs, garlands and snow caps line up)', () => {
+    for (const shape of AWNING_SHAPES)
+      for (let i = 0; i < 6; i++) {
+        const pts = awningProfile(shape, i, 6);
+        const last = pts[pts.length - 1]!;
+        expect(last[0]).toBeCloseTo(AWNING_EDGE + 0.07);
+        expect(last[1]).toBe(AWNING_FRONT);
+        for (const [z, y] of pts) {
+          expect(z).toBeLessThanOrEqual(AWNING_EDGE + 0.08); // never over the seller (who stands at z 1.02)
+          expect(y).toBeGreaterThanOrEqual(AWNING_FRONT); // never lower than a head
+        }
+      }
+  });
+
+  it('the clutter stays inside the stall and its yard column, and costs little', () => {
+    for (const s of STALLS) {
+      const g = new THREE.Group();
+      if (s.dress?.rug) stallRug(g, s.dress.rug as never);
+      stallYardClutter(g, s);
+      awning(g, 3, s.dress!.awning!, s.dress!.cloth!, 'crimson');
+      g.updateMatrixWorld(true);
+      let n = 0;
+      g.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) n += tris((o as THREE.Mesh).geometry);
+      });
+      expect(n, s.id).toBeLessThan(2_400); // before the bake lowers rounded boxes to plain ones
+      const bb = new THREE.Box3().setFromObject(g);
+      expect(bb.min.x, s.id).toBeGreaterThanOrEqual(s.dress?.yard === 'left' ? -1.02 : -0.3);
+      expect(bb.max.x, s.id).toBeLessThanOrEqual(s.dress?.yard === 'right' ? 4.02 : 3.3);
+      expect(bb.max.z, s.id).toBeLessThan(2.6);
+    }
   });
 });
