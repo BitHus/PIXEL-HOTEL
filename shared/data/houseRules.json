@@ -1,0 +1,19 @@
+{
+  "note": "HOUSE RULES (Play user-generated-content rule, docs/PLAN-PLAY-STORE.md OPEN 4): shown once before a player first shares a name, a title or a room, or first uses chat online. Plain English, calm, short. Raise `version` when a rule changes in meaning: every player is then asked again.",
+  "version": 1,
+  "title": "House rules",
+  "intro": "Other players can see what you share: your public name, your room, its title, and later what you say in chat. A few rules keep the place friendly for everyone.",
+  "rules": [
+    "Be kind. No insults, threats or bullying.",
+    "Keep it clean. No hate, no sexual content, no gore.",
+    "Stay private. Never share a real name, address, phone number, school or password, yours or anyone else's.",
+    "No ads, no links, no real-money deals.",
+    "Do not pretend to be someone else, and never a moderator.",
+    "No cheating and no tricking other players."
+  ],
+  "consequence": "A name, title or room that breaks a rule can be hidden. An account that keeps breaking them can be muted or banned. Reports are read by a person.",
+  "help": "See something wrong? Use Report. You can also block a player from your rooms.",
+  "accept": "I agree",
+  "decline": "Not now",
+  "declined": "No problem. You can play on by yourself; sharing waits until you agree."
+}

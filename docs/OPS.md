@@ -80,6 +80,7 @@ node --import tsx server/src/adminCli.ts unban <username>
 node --import tsx server/src/adminCli.ts delete-user <username> --yes
 ```
 A ban ends every session at once; login with the right password then answers 403 `banned` until it runs out. delete-user removes the account, its save, backups and shared rooms (reports keep the row). Tests: server/src/hardening.test.ts.
+DELETE MY ACCOUNT (4 Dec, the player's own delete; Play account-deletion rule): `POST /api/account/delete` with the session token and body `{ "password": "..." }`. It checks the password again and then runs the same function as `delete-user` (account, sessions on every device, save, backups, shared rooms, public name, blocks; reports keep the row). Limits: 5 tries a minute per IP, 10 an hour per account; a wrong password = 403 `bad_password`, nothing deleted, the session stays. No DB migration, no new env, no nginx change (it is under /api/). DEPLOY ORDER: SERVER FIRST, then the client (`DEPLOY_SERVER=1 tools/deploy.sh <ref>` does both in that order); a new client on an old server gets 404 and shows 'The server does not know that yet', nothing breaks. Check after the deploy with a throwaway account: `curl -s -X POST https://server.pocketbarrel.com/api/account/delete -H "authorization: Bearer <token>" -H "content-type: application/json" -d '{"password":"<pw>"}'` = `{"ok":true}`, then login = 401. A deleted account is also gone from the NEXT nightly backup, but stays inside older backup files until they are pruned (privacy.html section on backups). A banned player cannot use it (no login): delete by hand with `delete-user` when they ask by e-mail. Tests: server/src/accountDelete.test.ts.
 The server refuses to START when the env is unsafe (config.ts configProblems): with `PB_TRUST_PROXY=1` it needs `PB_IP_KEY` of 32+ characters (not CHANGE_ME) and https-only `PB_ORIGINS`; a non-loopback `PB_HOST` needs `PB_ALLOW_PUBLIC=1`. The reason is printed in `journalctl -u pocketbarrel-server`.
 
 ## 9. Rollback and logs
@@ -143,7 +144,7 @@ ONCE, before the first upload:
 location = /.well-known/assetlinks.json { default_type application/json; add_header Cache-Control "no-cache"; }
 ```
 - [ ] A1 leftovers done: real phone install seen, nginx no-cache for sw.js + manifest (PWA above), service worker switched on (PWA_WORKER_ON).
-- [ ] In the game: a Privacy row (Settings > App) and, if the cloud save is on in the live build, a Delete account path (PLAN-PLAY-STORE OPEN 2, 5). Coder work, not built.
+- [ ] In the game: the Privacy row (Settings > App) and the Delete account path are BUILT (4 Dec, PLAN-PLAY-STORE OPEN 2, 5). Before the cloud save goes on in the live build: deploy the SERVER first (`DEPLOY_SERVER=1 tools/deploy.sh <ref>`, see DELETE MY ACCOUNT under section 8), then check on a phone with a throwaway account: Menu > Settings > Account > Delete account deletes it, the game on the device stays, login with the old name answers 'Wrong name or password'.
 - [ ] `bubblewrap init --manifest=https://pocketbarrel.com/manifest.webmanifest`, twa-manifest.json matches the table in PLAN-PLAY-STORE 2; keystore + passwords backed up in two places.
 - [ ] `app/build.gradle` targetSdkVersion is 36 or higher.
 EVERY SHELL RELEASE (icon, name, colours, API level, Bubblewrap update; NOT needed for a normal site deploy):

@@ -410,7 +410,7 @@ Built so far: ECON-1 two wallets (SAVE 45; gems everyday, gold rare), one ledger
 - TWO-ACCOUNT TEST PATH (I6, 3 Dec): docs/PLAN-ONLINE-TEST-2ACC.md S0-S6 = the shortest safe order through O5/O6/O7/O8 + a server pouch (before EC1) + EC7 for pouch items only; all flags OFF, testers only.
 - [x] O1 SAVE-bump safety, O2 3D cloud save (flag off), O3 chat filter, O4 visit by name + door states. (NEWS 1-2 Dec, server/)
 - [ ] O5+DH7+FA11+5.2 3D READ-ONLY VISIT + VISIT LOG with one-tap undo; visitors never take or build. L. three+server. Q48.
-- [ ] O6+EE12+H2-3+5.1 MODERATION: reports, sanction ladder + "why" card, delete account, privacy page, a named report reader. M. server. Q97.
+- [ ] O6+EE12+H2-3+5.1 MODERATION: reports, sanction ladder + "why" card, delete account, privacy page, a named report reader. M. server. Q97. (4 Dec: delete account server + 3D sheet, privacy page + Settings > App Privacy row, house rules text + card + gate built; the gate is not wired, NOTES ACCOUNT DELETE. Open: reports CLI, sanction ladder, reader.)
 - [ ] FPW5 SHARP EYE PLAQUE: bug report with steps, room screenshot, build; a confirmed report pays decor, never gems. S. server+three. Q97 (where reports go).
 - [ ] O7+O8+H2-5 WS HUB + LOBBY + 3D lobby: remote avatars, bubbles, report from the line, new-device check. L + L. server+three. Q no (after O6).
 - [ ] FA10+FB14+H2-1+H2-2+DC13+GT12+GT15+FCC4+DC9 ACCESS AND DOOR RULES: private by default, contents lock, owner room control (kick, timed ban), hide where I am, realm access card + build trail, realm keys, helper key, host tools, passphrase door. M each. server+three. Q121.

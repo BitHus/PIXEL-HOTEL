@@ -2,7 +2,7 @@
 // Behind a build flag that defaults to OFF: VITE_CLOUD_SAVE=1 plus VITE_SERVER_URL (the live game does not change without them).
 // The local save stays the offline copy; the newest savedAt wins (the server decides on upload, decideSync decides here).
 
-import { planSync, restampSave } from '@pixel-hotel/shared';
+import { API_PATHS, planSync, restampSave } from '@pixel-hotel/shared';
 import type { SaveStorage } from './saveStorage.ts';
 
 export const CLOUD_SESSION_KEY = 'pixel-hotel-cloud-session';
@@ -51,6 +51,11 @@ export interface CloudSave {
   register(username: string, password: string, age13: boolean): Promise<CloudResult>;
   login(username: string, password: string): Promise<CloudResult>;
   logout(): Promise<void>;
+  /**
+   * Deletes the signed-in account on the server for good (cloud save, backups, shared rooms, public name); the password is asked again.
+   * On success this device is signed out; the save on this device is NOT touched. 'bad_password' = nothing was deleted, still signed in.
+   */
+  deleteAccount(password: string): Promise<CloudResult>;
   /** Compares this device's save with the cloud one and uploads or fetches the newer. `localText` is the stored save file text (or null). */
   syncNow(localText: string | null): Promise<SyncResult>;
   /** The savedAt of the last successful sync on this device, or null. */
@@ -160,6 +165,14 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
       writeSession(null);
       storage.remove(CLOUD_LASTSYNC_KEY);
       storage.remove(CLOUD_LASTSYNC_USER_KEY);
+    },
+    async deleteAccount(password) {
+      const r = await call(API_PATHS.accountDelete, { method: 'POST', auth: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ password }) });
+      if (!r || r.status !== 200) return { ok: false, error: errorOf(r) };
+      writeSession(null);
+      storage.remove(CLOUD_LASTSYNC_KEY);
+      storage.remove(CLOUD_LASTSYNC_USER_KEY);
+      return { ok: true };
     },
     async resolve(choice, localText, now) {
       if (choice === 'cloud') {

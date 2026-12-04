@@ -33,6 +33,8 @@ export const API_PATHS = {
   visitName: '/api/visit/name/',
   /** GET = the own public name (or null); POST { name } claims it once. */
   publicName: '/api/account/public-name',
+  /** POST { password }: the signed-in player deletes the own account and everything tied to it (403 bad_password = nothing deleted). */
+  accountDelete: '/api/account/delete',
   visitReport: '/api/visit/report',
 } as const;
 
@@ -68,7 +70,7 @@ export function passwordProblem(pw: unknown): PasswordProblem | null {
 /** Every error code the server sends in { error }. */
 export type ApiErrorCode =
   | 'bad_request' | 'bad_json' | 'too_large' | 'rate_limited' | 'unauthorized' | 'not_found' | 'server_error'
-  | 'age_required' | UsernameProblem | PasswordProblem | 'username_taken' | 'bad_login' | 'banned'
+  | 'age_required' | UsernameProblem | PasswordProblem | 'username_taken' | 'bad_login' | 'bad_password' | 'banned'
   | 'no_save' | 'not_a_save' | 'too_new' | 'too_old' | 'invalid' | 'bad_time' | 'bad_state' | 'newer_on_server'
   | 'bad_title' | 'no_room' | 'not_visitable' | 'bad_public_name' | 'public_name_taken' | 'public_name_set';
 

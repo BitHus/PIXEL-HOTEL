@@ -192,4 +192,42 @@ describe('sync conflicts', () => {
     await c.logout();
     expect(c.lastSyncedAt()).toBeNull();
   });
+
+  it('delete account: asks with the password and the session; success signs this device out and leaves the local save alone', async () => {
+    const storage = memoryStorage();
+    storage.set('pixel-hotel-save', local(10));
+    const f = fakeFetch({ 'POST /api/login': { status: 200, body: { token: 'T1', username: 'Ann' } }, 'GET /api/save/meta': { status: 200, body: { savedAt: 10 } }, 'POST /api/account/delete': { status: 200, body: { ok: true } } });
+    const c = createCloudSave(cfg, storage, f.fn);
+    await c.login('Ann', 'pw123456');
+    await c.syncNow(local(10));
+    expect(storage.get(CLOUD_LASTSYNC_KEY)).toBe('10');
+    expect(await c.deleteAccount('pw123456')).toEqual({ ok: true });
+    expect(f.calls.at(-1)).toMatchObject({ url: 'https://server.example/api/account/delete', method: 'POST', auth: 'Bearer T1', body: JSON.stringify({ password: 'pw123456' }) });
+    expect(c.username()).toBeNull();
+    for (const k of [CLOUD_SESSION_KEY, CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY]) expect(storage.get(k)).toBeNull();
+    expect(storage.get('pixel-hotel-save')).toBe(local(10));
+  });
+
+  it('delete account: a wrong password, a limit or no network deletes nothing and keeps the session; an ended session signs out', async () => {
+    const answers: Record<string, { status: number; body?: unknown } | 'network'> = { 'POST /api/login': { status: 200, body: { token: 'T1', username: 'Ann' } }, 'POST /api/account/delete': { status: 403, body: { error: 'bad_password' } } };
+    const storage = memoryStorage();
+    const c = createCloudSave(cfg, storage, fakeFetch(answers).fn);
+    await c.login('Ann', 'pw123456');
+    expect(await c.deleteAccount('nope')).toEqual({ ok: false, error: 'bad_password' });
+    expect(c.username()).toBe('Ann');
+    answers['POST /api/account/delete'] = { status: 429, body: { error: 'rate_limited' } };
+    expect(await c.deleteAccount('pw123456')).toEqual({ ok: false, error: 'rate_limited' });
+    answers['POST /api/account/delete'] = 'network';
+    expect(await c.deleteAccount('pw123456')).toEqual({ ok: false, error: 'network' });
+    expect(c.username()).toBe('Ann');
+    answers['POST /api/account/delete'] = { status: 401, body: { error: 'unauthorized' } };
+    expect(await c.deleteAccount('pw123456')).toEqual({ ok: false, error: 'unauthorized' });
+    expect(c.username()).toBeNull();
+  });
+
+  it('delete account: signed out never calls the server', async () => {
+    const f = fakeFetch({});
+    expect(await createCloudSave(cfg, memoryStorage(), f.fn).deleteAccount('pw123456')).toEqual({ ok: false, error: 'unauthorized' });
+    expect(f.calls).toHaveLength(0);
+  });
 });
