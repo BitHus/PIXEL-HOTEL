@@ -46,9 +46,25 @@ export function carnivalTicketsForQuest(enabled: boolean = CARNIVAL_ENABLED): nu
   return enabled ? CARNIVAL_TICKET_PER_QUEST : 0;
 }
 
+/** L14b: tickets one commission-board hand-in adds (same number as a quest: CARNIVAL_TICKET_PER_QUEST). 0 while the flag is off.
+ * Bounded per day by the board's own COMMISSION_HANDINS_PER_DAY (commissions.ts handInRefusal 'day_limit'). */
+export function carnivalTicketsForCommission(enabled: boolean = CARNIVAL_ENABLED): number {
+  return carnivalTicketsForQuest(enabled);
+}
+
+/** L14b: tickets one errand adds (same number as a quest). 0 while the flag is off. Bounded by the errands themselves: each errand of
+ * errands.json can be done ONCE per save (errands.ts errandDone), so this is a one-time supply, not a daily one. */
+export function carnivalTicketsForErrand(enabled: boolean = CARNIVAL_ENABLED): number {
+  return carnivalTicketsForQuest(enabled);
+}
+
 /** The reward line a quest card shows for the ticket (null when there is none). */
 export function carnivalTicketRewardLine(enabled: boolean = CARNIVAL_ENABLED): string | null {
-  const n = carnivalTicketsForQuest(enabled);
+  return carnivalTicketWords(carnivalTicketsForQuest(enabled));
+}
+
+/** '+1 carnival ticket' / '+2 carnival tickets' for a toast or a card; null for none. */
+export function carnivalTicketWords(n: number): string | null {
   return n > 0 ? `+${n} carnival ticket${n === 1 ? '' : 's'}` : null;
 }
 

@@ -10,7 +10,8 @@ export const CARNIVAL_EVENING_END_HOUR = 23;
 /** Weekend (Saturday and Sunday, UTC) the grounds are open all day. UTC getUTCDay numbers. */
 export const CARNIVAL_WEEKEND_DAYS: readonly number[] = [6, 0];
 
-/** L14b: carnival tickets a finished quest / board request / errand adds (a plain bag item 'carnival_ticket'; never gems or gold). */
+/** L14b: carnival tickets a finished quest / board request / errand adds (a plain bag item 'carnival_ticket'; never gems or gold).
+ *  Wired: quests (questBoard claimQuest), commission hand-ins (commissions handIn), errands (errands handInErrand), each in the reward's own ledger entry. */
 export const CARNIVAL_TICKET_PER_QUEST = 1;
 /** L14b: tickets one game costs. */
 export const CARNIVAL_TICKETS_PER_GAME = 1;
@@ -40,5 +41,6 @@ export const CARNIVAL_WIN_SCORE = { darts: 60, claw: 1, bard_beat: 8, mug_tower:
 export const CARNIVAL_DARTS_PER_ROUND = 3;
 /** GATE (balanceFaucets carnivalTicketGate): the average gems one ticket can turn into (odds x gem prizes) must stay at or under this. */
 export const CARNIVAL_GEMS_PER_TICKET_MAX = 2;
-/** GATE: the average gems a whole day of quest tickets can turn into (daily quests + a running event's quests) must stay at or under this. */
+/** GATE: the average gems a whole day of tickets can turn into (daily quests + a running event's quests + the commission board's
+ *  COMMISSION_HANDINS_PER_DAY hand-ins) must stay at or under this. Errands are one-time (each once per save) and are gated apart. */
 export const CARNIVAL_GEMS_PER_DAY_MAX = 10;

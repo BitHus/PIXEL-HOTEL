@@ -554,9 +554,9 @@ export interface GameAPI extends RealmGameAPI {
   /** K1 slice 5: the commission board for the local day (tzOffsetMin = Date.getTimezoneOffset()); empty slots and slots filled on an earlier day are rolled first. */
   getCommissionBoard(tzOffsetMin: number): Promise<CommissionBoard>;
   /** K1 slice 5: hands one request in from the bag (gems, ledger 'commission', + renown), or why not. */
-  handInCommission(slot: number, tzOffsetMin: number): Promise<{ gems: number; renown: number } | { refused: CommissionRefusal }>;
+  handInCommission(slot: number, tzOffsetMin: number): Promise<{ gems: number; renown: number; tickets?: number } | { refused: CommissionRefusal }>;
   /** K1 slice 5: hands in every request the bag and today's cap allow. */
-  handInAllCommissions(tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[] }>;
+  handInAllCommissions(tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[]; tickets?: number }>;
   /** K1 slice 6: the cravings chalkboard: this week and the next two (shown from renown rank 2; open = the pay counts). */
   getCravings(): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }>;
   /** D-TR7 + EE6: the tavern calendar wall (CALENDAR_WEEKS weeks of cravings + festivals) and last week's round-up line; read only. */
@@ -574,7 +574,7 @@ export interface GameAPI extends RealmGameAPI {
   /** GP3-13: today's errand at the square gate (null when all are done); read only. */
   getErrand(): Promise<ErrandView | null>;
   /** GP3-13: hand the asked items over (once per errand): the thank-you note and the gift's name, or null when refused. */
-  handInErrand(id: string): Promise<{ thanks: string; gift: string; giftName: string } | null>;
+  handInErrand(id: string): Promise<{ thanks: string; gift: string; giftName: string; tickets?: number } | null>;
   /** F4 CELLAR RATS: the round to play now (only on a tavern night, in time, once per night), or null. */
   getCellarRatsRound(): Promise<RatsRound | null>;
   /** F4 CELLAR RATS: ends the round (win = nothing but the flag, loss = ONE mug of the fullest cask); the toast line, or null when refused. */

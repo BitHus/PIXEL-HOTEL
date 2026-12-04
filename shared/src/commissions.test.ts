@@ -11,7 +11,7 @@ import {
   wantedIds,
   type Commission,
 } from './commissions.ts';
-import { COMMISSION_HANDINS_PER_DAY, COMMISSION_PAY_MULT, COMMISSION_RENOWN_PER_ITEM, COMMISSION_SLOTS, SAVE_VERSION } from './config.ts';
+import { CARNIVAL_ENABLED, CARNIVAL_TICKET_PER_QUEST, COMMISSION_HANDINS_PER_DAY, COMMISSION_PAY_MULT, COMMISSION_RENOWN_PER_ITEM, COMMISSION_SLOTS, SAVE_VERSION } from './config.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES } from './materials.ts';
@@ -154,5 +154,47 @@ describe('SAVE 50 migration (49 -> 50, commissions)', () => {
     const full = refreshBoard(withRenown(s, 150), '2026-12-01', seededRng(4));
     const back = readSave(toSaveText(full, 1));
     expect(back.ok && back.state.tavern.commissions).toEqual(full.tavern.commissions);
+  });
+});
+
+describe('L14b carnival tickets from commission hand-ins (carnival.ts carnivalTicketsForCommission)', () => {
+  const ready = (): GameState => {
+    const s = withRenown(atLevel(createNewPlayer(undefined, 0), 8), 150);
+    return give(board(s, [req(0, 'root_ale', 1), req(1, 'roasted_turnip', 1), req(2, 'carrot_cider', 1)]), { root_ale: 9, roasted_turnip: 9, carrot_cider: 9 });
+  };
+  const tickets = (s: GameState): number => (s.player.materials as Record<string, number>).carnival_ticket ?? 0;
+
+  it('off (the shipped flag and an explicit false): no ticket, the ledger entry is as before', () => {
+    expect(CARNIVAL_ENABLED).toBe(false);
+    for (const r of [handIn(ready(), 0, '2026-12-01', 5), handIn(ready(), 0, '2026-12-01', 5, false)]) {
+      if (!('state' in r)) throw new Error(r.refused);
+      expect(r.tickets).toBe(0);
+      expect(tickets(r.state)).toBe(0);
+      expect(r.state.ledger.at(-1)!.materials).toEqual({ root_ale: -1 });
+    }
+    expect(handInAll(ready(), '2026-12-01', 5).tickets).toBe(0);
+  });
+
+  it('on: the ticket comes in the SAME ledger entry as the gems (one entry, reason commission)', () => {
+    const s = ready();
+    const r = handIn(s, 0, '2026-12-01', 5, true);
+    if (!('state' in r)) throw new Error(r.refused);
+    expect(r.tickets).toBe(CARNIVAL_TICKET_PER_QUEST);
+    expect(tickets(r.state)).toBe(CARNIVAL_TICKET_PER_QUEST);
+    expect(r.state.ledger).toHaveLength(s.ledger.length + 1);
+    expect(r.state.ledger.at(-1)).toMatchObject({ reason: 'commission', gemsDelta: r.gems, materials: { root_ale: -1, carnival_ticket: CARNIVAL_TICKET_PER_QUEST } });
+    // A refused hand-in gives nothing.
+    expect(handIn(r.state, 0, '2026-12-01', 6, true)).toEqual({ refused: 'filled' });
+  });
+
+  it('on: a day never gives more tickets than the day limit of hand-ins, however often the board is tried', () => {
+    let s = ready();
+    const all = handInAll(s, '2026-12-01', 5, true);
+    expect(all.tickets).toBe(all.slots.length * CARNIVAL_TICKET_PER_QUEST);
+    expect(all.slots.length).toBeLessThanOrEqual(COMMISSION_HANDINS_PER_DAY);
+    s = all.state;
+    for (let i = 0; i < 5; i++) s = handInAll(refreshBoard(s, '2026-12-01', seededRng(i)), '2026-12-01', 6 + i, true).state;
+    expect(tickets(s)).toBeLessThanOrEqual(COMMISSION_HANDINS_PER_DAY * CARNIVAL_TICKET_PER_QUEST);
+    expect(tickets(s)).toBe(all.tickets);
   });
 });

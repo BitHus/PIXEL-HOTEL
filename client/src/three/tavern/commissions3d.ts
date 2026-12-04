@@ -91,8 +91,8 @@ export function setupCommissions3d(ui: HTMLElement, h: Commissions3dHooks) {
     draw(await api.getCommissionBoard(tz()));
   }
 
-  async function after(gems: number, renown: number): Promise<void> {
-    toast(handInToast(gems, renown));
+  async function after(gems: number, renown: number, tickets = 0): Promise<void> {
+    toast(handInToast(gems, renown, tickets));
     h.bagChanged?.();
     await store.refresh();
     await refresh();
@@ -104,7 +104,7 @@ export function setupCommissions3d(ui: HTMLElement, h: Commissions3dHooks) {
       toast(refusalText(r.refused) ?? 'That cannot be handed in now.');
       return refresh();
     }
-    await after(r.gems, r.renown);
+    await after(r.gems, r.renown, r.tickets);
   }
 
   all.addEventListener('click', () =>
@@ -113,7 +113,7 @@ export function setupCommissions3d(ui: HTMLElement, h: Commissions3dHooks) {
         toast('Nothing to hand in yet: make what the board asks for first.');
         return refresh();
       }
-      await after(r.gems, r.renown);
+      await after(r.gems, r.renown, r.tickets);
     }),
   );
 

@@ -18,7 +18,7 @@ export function createErrandPanel(h: {
   panels: Panels;
   toast: Toast;
   errand(): Promise<ErrandView | null>;
-  handIn(id: string): Promise<{ thanks: string; giftName: string } | null>;
+  handIn(id: string): Promise<{ thanks: string; giftName: string; tickets?: number } | null>;
 }): ErrandPanel {
   const shell = panelShell(h.ui, 'square-board-panel square-errand-panel', 'Errand');
 
@@ -46,7 +46,7 @@ export function createErrandPanel(h: {
         return;
       }
       h.panels.close();
-      h.toast(errandThanksText(r.thanks, r.giftName));
+      h.toast(errandThanksText(r.thanks, r.giftName, r.tickets));
       // The multi-line form: the phone clamp (2 lines) would cut the gift line; this toast shows up to 5 (boardPanel3d.css .toast-long).
       document.querySelector('#ui .toast')?.classList.add('toast-long');
     };

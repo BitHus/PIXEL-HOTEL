@@ -6,7 +6,9 @@
 // level; every request is rolled to fit the cap and never underpays (a hand-in over what is left of today's cap waits for tomorrow).
 // The day key ('YYYY-MM-DD', questBoard.ts dayInfo) is passed in; a clock moved back never refills early (the latest day seen counts). Pure.
 
+import { carnivalTicketsForCommission } from './carnival.ts';
 import {
+  CARNIVAL_ENABLED,
   CLAW_TOKENS_COMMISSION,
   COMMISSION_DAY_CAP,
   COMMISSION_FROM_RANK,
@@ -151,36 +153,46 @@ export function handInRefusal(state: GameState, slot: number, todayKey: string):
   return null;
 }
 
-/** Hands one request in: the things leave the bag, the gems come in (ledger 'commission'), renown is added, the slot waits for tomorrow. */
-export function handIn(state: GameState, slot: number, todayKey: string, at: number): { state: GameState; gems: number; renown: number; item: string; qty: number } | { refused: CommissionRefusal } {
+/** Hands one request in: the things leave the bag, the gems come in (ledger 'commission'), renown is added, the slot waits for tomorrow.
+ * L14b: with the carnival on (`carnival`), the SAME ledger entry also adds the hand-in's carnival tickets (a bag item; 0 while off). The
+ * tickets ride on the board's own day limit (COMMISSION_HANDINS_PER_DAY): no hand-in, no ticket. */
+export function handIn(
+  state: GameState, slot: number, todayKey: string, at: number, carnival: boolean = CARNIVAL_ENABLED,
+): { state: GameState; gems: number; renown: number; item: string; qty: number; tickets: number } | { refused: CommissionRefusal } {
   const why = handInRefusal(state, slot, todayKey);
   if (why) return { refused: why };
   const c = state.tavern.commissions.find((x) => x.slot === slot)!;
   const day = commissionDayKey(state, todayKey);
-  const paid = applyChange(state, { reason: 'commission', gems: c.gems, materials: { [c.item]: -c.qty }, note: `commission ${c.qty} ${c.item}` }, at);
+  const tickets = carnivalTicketsForCommission(carnival);
+  const materials = { [c.item]: -c.qty, ...(tickets > 0 ? { carnival_ticket: tickets } : {}) };
+  const paid = applyChange(state, { reason: 'commission', gems: c.gems, materials, note: `commission ${c.qty} ${c.item}` }, at);
   if (!paid) return { refused: 'short' };
   const count = dayCount(state, day);
   const commissions = paid.tavern.commissions.map((x) => (x.slot === slot ? { ...x, filledDay: day } : x));
   // F1: every commission handed in earns CLAW_TOKENS_COMMISSION tavern token(s) for the claw.
   const tavern = addClawTokens(addRenown({ ...paid.tavern, commissions, commissionDay: { key: day, gems: count.gems + c.gems, n: count.n + 1 } }, c.renown), CLAW_TOKENS_COMMISSION);
-  return { state: { ...paid, tavern }, gems: c.gems, renown: c.renown, item: c.item, qty: c.qty };
+  return { state: { ...paid, tavern }, gems: c.gems, renown: c.renown, item: c.item, qty: c.qty, tickets };
 }
 
 /** Hands in every request that can be filled now, slot by slot (short stock or the day cap skip a slot). */
-export function handInAll(state: GameState, todayKey: string, at: number): { state: GameState; gems: number; renown: number; slots: number[] } {
+export function handInAll(
+  state: GameState, todayKey: string, at: number, carnival: boolean = CARNIVAL_ENABLED,
+): { state: GameState; gems: number; renown: number; slots: number[]; tickets: number } {
   let s = state;
+  let tickets = 0;
   let gems = 0;
   let renown = 0;
   const slots: number[] = [];
   for (const c of [...(state.tavern.commissions ?? [])].sort((a, b) => a.slot - b.slot)) {
-    const r = handIn(s, c.slot, todayKey, at);
+    const r = handIn(s, c.slot, todayKey, at, carnival);
     if ('refused' in r) continue;
     s = r.state;
+    tickets += r.tickets;
     gems += r.gems;
     renown += r.renown;
     slots.push(c.slot);
   }
-  return { state: s, gems, renown, slots };
+  return { state: s, gems, renown, slots, tickets };
 }
 
 /** What the board shows. */

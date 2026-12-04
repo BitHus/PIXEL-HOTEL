@@ -4,6 +4,8 @@
 // State lives in Player.seen under 'errand:<id>' (count 1 = done, firstSeenAt = the hand-in time): no SAVE bump.
 
 import data from '../data/errands.json';
+import { carnivalTicketsForErrand } from './carnival.ts';
+import { CARNIVAL_ENABLED } from './config.ts';
 import { getFurnitureType } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
@@ -59,18 +61,24 @@ export interface ErrandResult {
   state: GameState;
   thanks: string;
   gift: string;
+  /** L14b: carnival tickets added with the gift (0 while the carnival is off). */
+  tickets: number;
 }
 
-/** Hands the items over (ledger 'renown', note 'errand'), once per errand. Null when already done or the bag is short. */
-export function handInErrand(state: GameState, id: string, at: number): ErrandResult | null {
+/** Hands the items over (ledger 'renown', note 'errand'), once per errand. Null when already done or the bag is short.
+ * L14b: with the carnival on (`carnival`), the SAME ledger entry also adds the errand's carnival tickets (a bag item; 0 while off). An
+ * errand is done once per save, so all errands together give at most ERRANDS.length x that number, ever. */
+export function handInErrand(state: GameState, id: string, at: number, carnival: boolean = CARNIVAL_ENABLED): ErrandResult | null {
   const e = ERRANDS.find((x) => x.id === id);
   if (!e || errandDone(state.player.seen, id) || !errandCanHandIn(state, e)) return null;
   const take: Partial<Record<MaterialId, number>> = {};
   for (const [m, n] of Object.entries(e.ask)) take[m as MaterialId] = -(n ?? 0);
+  const tickets = carnivalTicketsForErrand(carnival);
+  if (tickets > 0) take['carnival_ticket' as MaterialId] = (take['carnival_ticket' as MaterialId] ?? 0) + tickets;
   const paid = applyChange(state, { reason: 'renown', materials: take, addFurniture: [e.gift], note: `errand: ${e.name}` }, at);
   if (!paid) return null;
   const seen = addSeen(paid.player.seen, errandKey(id), 1, at);
-  return { state: { ...paid, player: { ...paid.player, seen } }, thanks: e.thanks, gift: e.gift };
+  return { state: { ...paid, player: { ...paid.player, seen } }, thanks: e.thanks, gift: e.gift, tickets };
 }
 
 /** The regular-lites who may come in now: errands done on an EARLIER UTC day than `at`. Fed to pickRegular as extra locals. */

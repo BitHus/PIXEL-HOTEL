@@ -26,7 +26,7 @@ import { SWEEP_HIT_FACTOR, type SweepTier } from './config/sweep.ts';
 import { sweepLength } from './sweep.ts';
 import type { ToolKit } from './toolClass.ts'; // WG10
 import { CLAW_PRIZES } from './claw.ts';
-import { carnivalTicketsForQuest } from './carnival.ts';
+import { carnivalTicketsForCommission, carnivalTicketsForErrand, carnivalTicketsForQuest } from './carnival.ts';
 import { carnivalTickets, carnivalTokens, carnivalWinScore, drawCarnivalPrize, finishCarnivalGame, startCarnivalGame } from './carnivalGames.ts';
 import { CARNIVAL_BOOTHS } from './carnivalGrounds.ts';
 import { carnivalOdds } from './carnivalPrizes.ts';
@@ -46,7 +46,9 @@ import { MIDWINTER as MIDWINTER_EVENT } from './events/midwinter.ts';
 import { MIDWINTER_START_MS } from './config/events.ts';
 import { stepPacked } from './packedHouse.ts';
 import type { Guest } from './tavern.ts';
-import { commissionDayCap } from './commissions.ts';
+import { commissionDayCap, commissionPool, handInAll, refreshBoard } from './commissions.ts';
+import { ERRANDS, handInErrand } from './errands.ts';
+import { RENOWN_RANKS } from './renown.ts';
 import {
   BLOCK_HIT_COOLDOWN_MS,
   CELLAR_BUILD_COST,
@@ -84,7 +86,7 @@ import { harvestPlant } from './farm.ts';
 import { PACK_TYPES } from './packs.ts';
 import { seededRng } from './rng.ts';
 import { stylePrice, STYLE_TYPES } from './styles.ts';
-import type { Rank, SeedId } from './types.ts';
+import type { MaterialId, Rank, SeedId } from './types.ts';
 import { applyCompanions, COMPANION_PAIRS, roomNeighbourKeys } from './farmCompanions.ts';
 import type { Plant } from './room.ts';
 import { seedGrowMs } from './seeds.ts';
@@ -514,11 +516,68 @@ export function midwinterTicketGate(): { gems: number; gold: number; earned: num
  * prizes of the prize table. Starts with CARNIVAL_GATE_TICKETS tickets (a debug grant: far beyond any quest supply), plays one WON round
  * per ticket on an open evening (the worst case: every round wins), then turns every token into a prize. Run with the flag forced ON
  * (the shipped flag is off: then nothing at all happens, see carnivalGames.test).
+ * TICKET INFLOW (L14b: quests, commission hand-ins, errands) is bounded by the caps those systems already have: the quest board's rows
+ * of a day, the commission board's COMMISSION_HANDINS_PER_DAY, and one hand-in per errand per save. The gate PLAYS the two new sources
+ * with an endless bag (carnivalInflow) and compares what came in with those caps.
  */
+export const CARNIVAL_INFLOW_DAYS = 5;
+/** Plays CARNIVAL_INFLOW_DAYS days of the commission board (every request in stock, hand in all, then try again the same day) and every
+ * errand twice, with the carnival flag as given. Returns the tickets that came in: the most on one day from commissions, and all errands. */
+export function carnivalInflow(carnival: boolean): { commissionMaxDay: number; commissionDays: number[]; errands: number; errandsAgain: number; gold: number; ledgerOnlyOwnReasons: boolean } {
+  const tix = (g: GameState): number => carnivalTickets(g);
+  // A high level (the largest gem cap of a day) and the board open; an endless bag of everything the board or an errand can ask for.
+  const stock: Record<string, number> = {};
+  for (const p of commissionPool(30)) stock[p.id] = 999;
+  for (const e of ERRANDS) for (const [m, n] of Object.entries(e.ask)) stock[m] = (stock[m] ?? 0) + (n ?? 0) * 2 + 999;
+  const fresh = createNewPlayer(undefined, 0);
+  const base: GameState = { ...fresh, player: { ...fresh.player, level: 30 }, tavern: { ...fresh.tavern, renown: Math.max(...RENOWN_RANKS.map((k) => k.renown)) } };
+  const start = applyChange(base, { reason: 'debug', materials: stock }, 0)!;
+  let s = start;
+  const rng = seededRng(20261205);
+  const commissionDays: number[] = [];
+  for (let d = 0; d < CARNIVAL_INFLOW_DAYS; d++) {
+    const key = `2026-12-${String(5 + d).padStart(2, '0')}`;
+    const before = tix(s);
+    // Three passes on the same day: the board refills only the next day and the day limit holds, so passes 2 and 3 add nothing.
+    for (let pass = 0; pass < 3; pass++) {
+      s = refreshBoard(s, key, rng);
+      s = handInAll(s, key, d * 86_400_000, carnival).state;
+    }
+    commissionDays.push(tix(s) - before);
+  }
+  const beforeErrands = tix(s);
+  for (const e of ERRANDS) s = handInErrand(s, e.id, 1, carnival)?.state ?? s;
+  const errands = tix(s) - beforeErrands;
+  const beforeAgain = tix(s);
+  for (const e of ERRANDS) s = handInErrand(s, e.id, 2, carnival)?.state ?? s;
+  const ticketEntries = s.ledger.filter((l) => (l.materials?.['carnival_ticket' as MaterialId] ?? 0) !== 0 && l.reason !== 'debug');
+  return {
+    commissionMaxDay: Math.max(0, ...commissionDays),
+    commissionDays,
+    errands,
+    errandsAgain: tix(s) - beforeAgain,
+    gold: s.player.wallet.gold - start.player.wallet.gold,
+    ledgerOnlyOwnReasons: ticketEntries.every((l) => l.reason === 'commission' || l.reason === 'renown'),
+  };
+}
+
+/** The most carnival tickets one day can bring in, by source, from the caps of the systems that give them (flag forced ON). Errands are
+ * one-time (each once per save), so they are listed apart and are not part of the daily number (like the one-time achievements). */
+export function carnivalTicketsPerDayMax(): { quests: number; commissions: number; perDay: number; errandsEver: number } {
+  // The most quest rewards one day can hold: the dailies plus the largest event's quests (achievements are one-time, not a daily supply).
+  const quests = (QUEST_DATA.dailyCount + Math.max(0, ...QUEST_DATA.events.map((e) => e.quests.length))) * carnivalTicketsForQuest(true);
+  const commissions = COMMISSION_HANDINS_PER_DAY * carnivalTicketsForCommission(true);
+  return { quests, commissions, perDay: quests + commissions, errandsEver: ERRANDS.length * carnivalTicketsForErrand(true) };
+}
+
 export const CARNIVAL_GATE_TICKETS = 2000;
 export function carnivalTicketGate(): {
   gold: number; gemsFromGames: number; gemsFromPrizes: number; maxPrizeGems: number; rounds: number; tokens: number; draws: number;
   ticketsLeft: number; tokensLeft: number; extraStart: boolean; extraDraw: boolean; gemsPerTicket: number; gemsPerDay: number;
+  /** The daily ticket ceiling by source (caps of the quest board and the commission board) and the one-time errand supply. */
+  ticketsPerDay: number; questTicketsPerDay: number; commissionTicketsPerDay: number; errandTicketsEver: number; gemsErrandsEver: number;
+  /** What a played run of the commission board and the errands really brought in, flag on and flag off. */
+  inflow: ReturnType<typeof carnivalInflow>; inflowOff: ReturnType<typeof carnivalInflow>;
 } {
   const at = Date.UTC(2026, 11, 5, 12); // a Saturday: open all day
   const start = applyChange(createNewPlayer(undefined, 0), { reason: 'debug', materials: { carnival_ticket: CARNIVAL_GATE_TICKETS } }, 0)!;
@@ -546,8 +605,7 @@ export function carnivalTicketGate(): {
   }
   // The average gems of one roll, straight from the odds the card shows.
   const gemsPerTicket = carnivalOdds().reduce((a, row) => a + row.chance * row.kinds.reduce((b, k) => b + k.chance * (k.gems ?? 0), 0), 0);
-  // The most quest rewards one day can hold: the dailies plus the largest event's quests (achievements are one-time, not a daily supply).
-  const perDay = QUEST_DATA.dailyCount + Math.max(0, ...QUEST_DATA.events.map((e) => e.quests.length));
+  const cap = carnivalTicketsPerDayMax();
   return {
     gold: s.player.wallet.gold - start.player.wallet.gold,
     gemsFromGames: afterGames.player.wallet.gems - start.player.wallet.gems,
@@ -561,6 +619,14 @@ export function carnivalTicketGate(): {
     extraStart: startCarnivalGame(s, booths[0]!.id, at, null, true).ok,
     extraDraw: drawCarnivalPrize(s, rng, at, true).ok,
     gemsPerTicket,
-    gemsPerDay: gemsPerTicket * perDay * carnivalTicketsForQuest(true),
+    // Every ticket of the fullest day (quests + commission hand-ins) played, won and rolled: the average gems of that day.
+    gemsPerDay: gemsPerTicket * cap.perDay,
+    ticketsPerDay: cap.perDay,
+    questTicketsPerDay: cap.quests,
+    commissionTicketsPerDay: cap.commissions,
+    errandTicketsEver: cap.errandsEver,
+    gemsErrandsEver: gemsPerTicket * cap.errandsEver,
+    inflow: carnivalInflow(true),
+    inflowOff: carnivalInflow(false),
   };
 }

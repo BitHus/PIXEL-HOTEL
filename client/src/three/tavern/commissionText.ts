@@ -54,8 +54,10 @@ export function refusalText(r: CommissionRefusal | null, have?: number, qty?: nu
 }
 
 /** The toast after a hand-in. */
-export function handInToast(gems: number, renown: number): string {
-  return gems > 0 ? `Commission done: +${gems} ${moneyWords()}, +${renown} renown.` : 'Nothing could be handed in yet.';
+export function handInToast(gems: number, renown: number, tickets = 0): string {
+  // L14b: with the carnival on, the hand-in also names its carnival tickets (a bag item).
+  const fair = tickets > 0 ? `, +${tickets} carnival ticket${tickets === 1 ? '' : 's'}` : '';
+  return gems > 0 ? `Commission done: +${gems} ${moneyWords()}, +${renown} renown${fair}.` : 'Nothing could be handed in yet.';
 }
 
 /** The chalkboard's week label: "This week", "Next week", "In 2 weeks". */
