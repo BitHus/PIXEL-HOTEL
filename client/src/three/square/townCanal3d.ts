@@ -25,7 +25,8 @@ function quayPlate(p: THREE.Object3D, x: number, z: number, len: number, dx: num
 /** The water and the quay walls (TM6). `ice` = a festival with snow: the canal lies pale and still. */
 export function canalBed(p: THREE.Object3D, ice = false): void {
   if (!TOWN.canal) return;
-  const tones: PaletteName[] = ice ? ['white', 'silver', 'white'] : ['sky', 'sky', 'sky'];
+  // Open water: a DARK bed here; the moving surface is the town's one water mesh (townWater3d.ts) a hair above it.
+  const tones: PaletteName[] = ice ? ['white', 'silver', 'white'] : ['navy', 'navy', 'navy'];
   // The bed runs under the bridges too (their decks are ground cells above it).
   for (let r = 0; r < SQUARE_H; r++) {
     let start = -1;
@@ -38,9 +39,9 @@ export function canalBed(p: THREE.Object3D, ice = false): void {
       }
     }
   }
-  // Ripples: short pale strokes lying on the water, a fixed scatter.
+  // Scratches on the ice: short pale strokes, a fixed scatter (open water shimmers in the shader instead).
   for (const run of waterRuns()) {
-    if (hash2(run.c, run.r, 5) > 0.55) continue;
+    if (!ice || hash2(run.c, run.r, 5) > 0.55) continue; // only the ice keeps its baked scratches
     const x = run.c + 0.3 + hash2(run.r, run.c, 6) * Math.max(0.2, run.n - 1);
     plate(p, 0.5 + hash2(run.c, run.r, 7) * 0.4, 0.07, ice ? 'silver' : 'cyan', x, WATER_Y + 0.012, run.r + 0.3 + hash2(run.r, 2, 8) * 0.4, 'y');
   }

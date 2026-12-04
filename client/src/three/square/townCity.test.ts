@@ -11,6 +11,7 @@ import { townGroundGeometry } from './townGround3d.ts';
 import { chimneyTop, facadeBox, houseBounds, houseFacade } from './townHouses3d.ts';
 import { hazeAt, LAND_REACH, LAND_Y, townLandGeometry } from './townBackdrop3d.ts';
 import { PROP_KINDS, washingLine } from './townProps3d.ts';
+import { canalSurface, createTownWater, FOUNTAIN_WATER, townWaterBuffer } from './townWater3d.ts';
 import { booth, BOOTHS, COUNTER_BACK, COUNTER_FRONT, COUNTER_H, MARK_KINDS, SELLER_CLEAR } from './stallBooths3d.ts';
 import { IDLE_LOOK_MS, PAIR_CHAT_MS, PAIR_HEAR_PX, standerSeed } from './squareLife3d.ts';
 
@@ -311,5 +312,34 @@ describe('owner 4 Dec: every stall is its own booth', () => {
     }
     // Silhouettes differ in height too: at least five different tops among the eleven.
     expect(new Set(heights).size).toBeGreaterThanOrEqual(5);
+  });
+});
+
+describe('owner 4 Dec: real water', () => {
+  it('the canal surface is one quad per open water cell, under the quay edge, with banks marked; decks are not water', () => {
+    const buf = canalSurface(WATER_Y + 0.1);
+    let open = 0;
+    for (let r = 0; r < SQUARE_H; r++) for (let c = 0; c < SQUARE_W; c++) if (canalHole(c, r)) open++;
+    expect(open).toBeGreaterThan(40);
+    expect(buf.idx.length).toBe(open * 6);
+    expect(buf.pos.length).toBe(open * 12);
+    for (let i = 1; i < buf.pos.length; i += 3) expect(buf.pos[i]).toBeLessThan(0);
+    const banks = buf.water.filter((_v, i) => i % 2 === 0);
+    expect(banks.some((v) => v === 1)).toBe(true);
+    expect(banks.some((v) => v === 0)).toBe(true);
+  });
+
+  it('the fountain adds a basin disc, a bowl disc and four falls; the whole is ONE animated mesh, and ice (no mesh) in a snowy festival is the caller\'s choice', () => {
+    const canal = townWaterBuffer(null);
+    const all = townWaterBuffer({ x: 24, z: 19 });
+    const falls = all.water.filter((v, i) => i % 2 === 1 && v === 1).length / 4;
+    expect(falls).toBe(FOUNTAIN_WATER.falls);
+    expect(all.idx.length / 3 - canal.idx.length / 3).toBe(12 + 8 + FOUNTAIN_WATER.falls * 2);
+    expect(FOUNTAIN_WATER.bowlY).toBeGreaterThan(FOUNTAIN_WATER.basinY + 0.5);
+    const w = createTownWater({ x: 24, z: 19 })!;
+    expect(w.mesh.name).toBe('town-water');
+    expect((w.mesh.material as THREE.Material).transparent).toBe(true);
+    w.update(3);
+    w.dispose();
   });
 });

@@ -30,6 +30,7 @@ import { townProps } from './townProps3d.ts';
 import { LONG, OUTSKIRTS, splitTown } from './squareQuadrants.ts';
 import { buildTownBackdrop, townLandGeometry } from './townBackdrop3d.ts';
 import { createTownSmoke } from './townSmoke3d.ts';
+import { createTownWater, FOUNTAIN_WATER } from './townWater3d.ts';
 
 /** The wall's height and the merlons on top (world units). */
 const WALL_H = 3.0;
@@ -72,19 +73,20 @@ function fountain(p: THREE.Object3D, x: number, z: number, snow = false): void {
     m.position.set(x, y, z);
     p.add(m);
   };
-  // Midwinter: the water is pale ice.
-  disc(1.36, snow ? 'silver' : 'sky', 0.725);
-  disc(0.98, snow ? 'white' : 'cyan', 0.73);
-  disc(0.7, snow ? 'silver' : 'sky', 0.735);
+  const F = FOUNTAIN_WATER;
+  // The basin's floor (dark under open water; the moving water is the town's water mesh, townWater3d.ts). Midwinter: pale ice, baked.
+  disc(F.basinR, snow ? 'silver' : 'navy', F.basinY - 0.04);
+  if (snow) disc(0.98, 'white', F.basinY - 0.03);
   // The column and the upper bowl with its own water.
   cyl(p, 0.3, 0.44, 0.72, 'steel', x, 0.72, z, 6);
   cyl(p, 0.92, 0.4, 0.24, 'silver', x, 1.44, z, 8);
-  disc(0.78, snow ? 'white' : 'sky', 1.69);
-  // Four falls from the bowl's lip into the basin (thin plates, seen from both sides).
-  for (let k = 0; k < 4; k++) {
-    const a = Math.PI / 4 + (k * Math.PI) / 2;
-    const fall = box(p, 0.16, 0.95, 0.03, snow ? 'white' : 'cyan', x + Math.sin(a) * 0.9, 0.72, z + Math.cos(a) * 0.9, 0);
-    fall.rotation.y = a;
+  disc(F.bowlR, snow ? 'white' : 'navy', F.bowlY - 0.03);
+  // Midwinter: four icicles hang from the bowl's lip (open water falls in the water mesh instead).
+  if (snow) {
+    for (let k = 0; k < 4; k++) {
+      const a = Math.PI / 4 + (k * Math.PI) / 2;
+      cyl(p, 0.05, 0.005, 0.5, 'white', x + Math.sin(a) * F.fallR, F.bowlY - 0.5, z + Math.cos(a) * F.fallR, 4);
+    }
   }
   // THE STATUE (bronze: oak and tan, a gold mug), turned to the first view.
   const s = new THREE.Group();
@@ -94,8 +96,12 @@ function fountain(p: THREE.Object3D, x: number, z: number, snow = false): void {
   cyl(s, 0.17, 0.36, 0.86, 'oak', 0, 0, 0, 6); // the long flared coat (it stands in the bowl)
   cyl(s, 0.26, 0.19, 0.26, 'oak', 0, 0.86, 0, 6); // chest and shoulders
   cyl(s, 0.15, 0.15, 0.24, 'tan', 0, 1.12, 0, 6); // head
-  cyl(s, 0.36, 0.36, 0.04, 'walnut', 0, 1.34, 0, 8); // the hat's wide brim
-  cyl(s, 0.04, 0.19, 0.3, 'walnut', 0, 1.38, 0, 6); // its pointed crown
+  cyl(s, 0.36, 0.36, 0.04, 'forest', 0, 1.34, 0, 8); // the hat's wide brim (verdigris: the green of old bronze)
+  cyl(s, 0.04, 0.19, 0.3, 'forest', 0, 1.38, 0, 6); // its pointed crown
+  // The cloak: a wider green cone behind the coat, falling from the shoulders.
+  const cloak = cyl(s, 0.2, 0.44, 0.96, 'forest', 0, 0.02, -0.17, 6);
+  cloak.scale.z = 0.45;
+  box(s, 0.5, 0.08, 0.16, 'pine', 0, 1.04, -0.1, 0.02);
   // The raised arm with the mug (foam on top), the other hand on a small barrel.
   const arm = box(s, 0.11, 0.5, 0.11, 'oak', 0.36, 0.98, 0, 0);
   arm.rotation.z = -0.55;
@@ -104,6 +110,12 @@ function fountain(p: THREE.Object3D, x: number, z: number, snow = false): void {
   const rest = box(s, 0.1, 0.4, 0.1, 'oak', -0.32, 0.6, 0.02, 0);
   rest.rotation.z = 0.5;
   cyl(s, 0.15, 0.15, 0.5, 'walnut', -0.44, 0, 0.02, 6);
+  // Four stone planters in the corners of its footprint (the round steps leave them free): clipped green and blooms.
+  for (const [dx, dz, bloom] of [[1.66, 1.66, 'rose'], [-1.66, 1.66, 'butter'], [1.66, -1.66, 'orchid'], [-1.66, -1.66, 'white']] as const) {
+    cyl(p, 0.3, 0.24, 0.34, 'silver', x + dx, 0, z + dz, 6);
+    cyl(p, 0.26, 0.3, 0.26, snow ? 'white' : 'green', x + dx, 0.34, z + dz, 6);
+    box(p, 0.14, 0.12, 0.14, bloom, x + dx, 0.6, z + dz, 0);
+  }
   // Pigeons on the rim and the steps (a body, a head; baked with the town: no calls).
   const birds: readonly [number, number, number, number][] = [[1.52, 0.72, 0.6, 0.4], [-1.1, 0.72, 1.05, 2.2], [1.85, 0.24, -0.35, 1.2], [-1.74, 0.24, -0.4, 5.2]];
   birds.forEach(([bx, by, bz, yaw], i) => {
@@ -366,6 +378,9 @@ export function buildSquareWorld(room: Room): World {
   townProps(t, snowy);
   const f = fountainRect();
   if (f) fountain(t, f.c + f.w / 2, f.r + f.h / 2, snowy);
+  // ALL open water (the canal, the fountain's basin, bowl and falls) is ONE animated mesh; ice in a snowy festival is baked instead.
+  const water = snowy ? null : createTownWater(f ? { x: f.c + f.w / 2, z: f.r + f.h / 2 } : null);
+  if (water) group.add(water.mesh);
   noticeBoard(t, SQUARE_BOARD_CELL.col + 1, SQUARE_BOARD_CELL.row + 0.7);
   // SH14 dressing: flower beds with low fences and lamp posts (with a banner on the ring-road ones) where the square data puts them.
   const lamps: { x: number; z: number }[] = [];
@@ -468,6 +483,7 @@ export function buildSquareWorld(room: Room): World {
     animate(tt: number) {
       smoke.update(tt);
       if (wheel && !reducedMotion()) wheel.rotation.x = tt * 0.45;
+      if (water && !reducedMotion()) water.update(tt);
     },
   };
 }
