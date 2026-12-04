@@ -9,9 +9,11 @@ import { createNewPlayer } from './newPlayer.ts';
 import { rectInsideFloor } from './room.ts';
 import {
   everythingForSale, frontTable, getStall, goodsPrice, isSquareRoomId, onSquareArch, squareArrival, squareGrid, squarePath, squareScene,
-  squareViewItems, STALL_D, STALL_IDS, STALL_W, stallFront, stallGoods, stallOfItem, stallOpen, stallRect, stallStock, STALLS,
+  squareLookup, squareViewItems, STALL_D, STALL_IDS, STALL_W, stallFront, stallGoods, stallOfItem, stallOpen, stallRect, stallStock, STALLS,
 } from './square.ts';
-import { squareView } from './squareLife.ts';
+import { folkStops, squareView } from './squareLife.ts';
+import { planSit, seatSpots } from './seats.ts';
+import { onPlaza } from './townMap.ts';
 import { STYLE_TYPES, stylePrice } from './styles.ts';
 import { GEAR_TYPES } from './gear.ts';
 import { PACK_TYPES } from './packs.ts';
@@ -160,6 +162,7 @@ describe('castle square room (CS1)', () => {
   it('every piece stands on the floor, the view draws only registered pieces', () => {
     const sc = squareScene();
     for (const s of STALL_IDS) expect(rectInsideFloor(sc.room, stallRect(s)!)).toBe(true);
+    // SQ1: the plaza benches are baked square pieces (square_bench) now: the room view draws no registered piece on the square.
     expect(squareViewItems(sc).every((i) => i.typeId === 'bench')).toBe(true);
     expect(sc.items.filter((i) => i.typeId === 'square_stall')).toHaveLength(STALLS.length);
   });
@@ -206,5 +209,41 @@ describe('castle square room (CS1)', () => {
     expect(onSquareArch(from)).toBe(false);
     expect(onSquareArch({ x: SQUARE_W * 16, y: SQUARE_H * BUILD_CELL - 8 })).toBe(true);
     expect(getStall('seed_barrow')?.seller.name).toBe('Wenna');
+  });
+
+  it('SQ1 PLAZA DRESS: the fountain rim has 8 seats facing out, 6 plaza benches (baked square pieces) face the water, every seat is reachable from the arrival', () => {
+    const sc = squareScene();
+    const grid = squareGrid(sc);
+    const from = squareArrival();
+    const rims = sc.items.filter((i) => i.typeId === 'square_rim');
+    const benches = sc.items.filter((i) => i.typeId === 'square_bench');
+    expect(rims.reduce((n, i) => n + seatSpots(i, squareLookup(i.typeId)).length, 0)).toBe(8);
+    expect(benches).toHaveLength(6);
+    const f = sc.items.find((i) => i.typeId === 'square_fountain')!;
+    const fx = f.x;
+    const fy = f.y - squareLookup('square_fountain').d / 2;
+    for (const item of [...rims, ...benches]) {
+      const type = squareLookup(item.typeId);
+      for (const s of seatSpots(item, type)) {
+        // Every seat lies on the plaza; rim seats look away from the water, bench seats look at it.
+        expect(onPlaza(Math.floor(s.x / BUILD_CELL), Math.floor(s.y / BUILD_CELL)), `${item.typeId} ${s.x},${s.y}`).toBe(true);
+        const look = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] }[s.facing]!;
+        const toWater = (fx - s.x) * look[0]! + (fy - s.y) * look[1]!;
+        if (item.typeId === 'square_rim') expect(toWater, `rim ${s.x},${s.y}`).toBeLessThan(0);
+        else expect(toWater, `bench ${s.x},${s.y}`).toBeGreaterThan(0);
+      }
+      // The guard's own seat rule (planSit on the square grid) reaches a free seat from the arrival.
+      expect(planSit(grid, from, item, type, null, []), `${item.typeId} at ${item.x},${item.y}`).not.toBeNull();
+      expect(planSit(grid, from, item, type, null, [0]), `${item.typeId} second seat`).not.toBeNull();
+    }
+    // The rim seats lie on the ring between the water and the outer edge (the 3D rim, squareWorld3d.ts fountain: 2.2 to 2.95 cells).
+    for (const r of rims)
+      for (const s of seatSpots(r, squareLookup('square_rim'))) {
+        const d = Math.hypot(s.x - fx, s.y - fy) / BUILD_CELL;
+        expect(d).toBeGreaterThan(2.2);
+        expect(d).toBeLessThan(2.95);
+      }
+    // The townsfolk stops beside the fountain stay on free floor (they were worked out for the old 4 x 4 fountain).
+    for (const s of folkStops()) expect(grid.blocked[Math.floor(s.at.y / BUILD_CELL) * grid.cols + Math.floor(s.at.x / BUILD_CELL)], `${s.at.x},${s.at.y}`).toBeFalsy();
   });
 });

@@ -164,21 +164,23 @@ function plaza(g: G): void {
   disc(R + 2, hex('slate'));
   disc(R, hex('silver')); // the kerb ring
   disc(R - 4, hex('slate'));
-  // Ring courses from the kerb in: warm tones, every third ring a darker band; joints are short radial strokes, offset per ring.
+  // Ring courses from the kerb in; joints are short radial strokes, offset per ring. SQ1 PLAZA DRESS (calmer ground): TWO close stone
+  // values (cream and skin) instead of five with dark bands, and soft joints: the plaza reads as one calm place round the fountain.
   const course = 9;
-  const tones: PaletteName[] = ['skin', 'cream', 'sand', 'cream', 'skin', 'tan', 'cream', 'skin', 'sand', 'cream', 'tan', 'skin'];
+  const tones: PaletteName[] = ['skin', 'cream'];
   let ring = 0;
-  const inner = 2.9 * PX;
+  // The paving stops at the fountain's apron (its plinth is 2.95 cells; the apron ring shows 0.4 round it).
+  const inner = 3.35 * PX;
   for (let r = R - 5; r > inner; r -= course, ring++) {
     disc(r, hex(tones[ring % tones.length]!));
     // The lit upper-left edge and the mortar ring.
     g.beginPath();
     g.arc(cx, cy, r - course + 1, 0, Math.PI * 2);
     g.lineWidth = 1;
-    g.strokeStyle = 'rgba(62,39,49,0.55)';
+    g.strokeStyle = 'rgba(62,39,49,0.3)';
     g.stroke();
     const n = Math.max(10, Math.round((2 * Math.PI * r) / 13));
-    g.strokeStyle = 'rgba(62,39,49,0.45)';
+    g.strokeStyle = 'rgba(62,39,49,0.2)';
     for (let i = 0; i < n; i++) {
       const a = ((i + (ring % 2) * 0.5) / n) * Math.PI * 2;
       g.beginPath();
@@ -187,18 +189,11 @@ function plaza(g: G): void {
       g.stroke();
     }
   }
-  // The sunburst round the fountain: 16 wedges in two tones, a thin gold ring.
-  for (let i = 0; i < 16; i++) {
-    g.beginPath();
-    g.moveTo(cx, cy);
-    g.arc(cx, cy, inner, (i / 16) * Math.PI * 2, ((i + 1) / 16) * Math.PI * 2);
-    g.closePath();
-    g.fillStyle = hex(i % 2 ? 'clay' : 'cream');
-    g.fill();
-  }
+  // SQ1: the fountain's APRON (was a 16-wedge sunburst, now under the wide basin): one plain ring of pale sand with a thin gold edge.
+  disc(inner, hex('sand'));
   g.beginPath();
   g.arc(cx, cy, inner, 0, Math.PI * 2);
-  g.lineWidth = 2;
+  g.lineWidth = 1;
   g.strokeStyle = hex('gold');
   g.stroke();
 }

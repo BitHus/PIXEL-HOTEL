@@ -1,0 +1,12 @@
+import {chromium,ARGS,open,maker} from './_t4d_lib.mjs';
+const W=+process.argv[2]||412,H=+process.argv[3]||915;
+const b=await chromium.launch(ARGS);
+const a=await open(b,W,H,{letters:false}); const {page,shot,log,touch}=a;
+await page.goto('https://pocketbarrel.com/?e2e'); await page.waitForTimeout(5000);
+await maker(page); await page.waitForTimeout(6000);
+await page.touchscreen.tap(W-36,83); await page.waitForTimeout(1500); await shot('f01-worlds');
+console.log((await page.evaluate(()=>document.body.innerText)).replace(/\n/g,' | ').slice(0,400));
+const btns=await page.evaluate(()=>[...document.querySelectorAll('button')].filter(e=>e.getBoundingClientRect().width>0).map(e=>{const r=e.getBoundingClientRect();return (e.innerText||e.getAttribute('aria-label')||e.className).slice(0,25)+' '+Math.round(r.width)+'x'+Math.round(r.height)+' @'+Math.round(r.x)+','+Math.round(r.y)}));
+console.log(btns.join('\n'));
+console.log(log);
+await b.close();

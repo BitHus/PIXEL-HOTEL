@@ -1,0 +1,13 @@
+import fs from 'fs'; import {chromium,ARGS,open,maker} from './_t4d_lib.mjs';
+const W=+process.argv[2]||412,H=+process.argv[3]||915;
+const b=await chromium.launch(ARGS);
+const a=await open(b,W,H,{letters:false}); const {page,shot,log,touch}=a;
+await page.goto('https://pocketbarrel.com/?e2e'); await page.waitForTimeout(5000);
+await maker(page); await page.waitForTimeout(6000);
+const tapL=async(re)=>{const p=await page.evaluate((s)=>{const e=[...document.querySelectorAll('button,[role=button],.tab,[class*=tab]')].find(x=>new RegExp(s,'i').test((x.getAttribute('aria-label')||'')+' '+x.innerText)&&x.getBoundingClientRect().width>0);if(!e)return null;const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]},re);if(p)await page.touchscreen.tap(...p);return p;};
+const drag=async(x0,y0,x1,y1,ms)=>{await touch('touchStart',[{x:x0,y:y0,id:1}]);for(let i=1;i<=10;i++){await touch('touchMove',[{x:x0+(x1-x0)*i/10,y:y0+(y1-y0)*i/10,id:1}]);await page.waitForTimeout(ms/10);}await touch('touchEnd',[]);};await drag(80,750,160,650,2000); await page.waitForTimeout(2500);await page.touchscreen.tap(Math.min(396,W-16),338*H/915); await page.waitForTimeout(12000);console.log('letter',await tapL('letter')); await page.waitForTimeout(1200); await shot('p01-letter');
+console.log((await page.evaluate(()=>document.body.innerText)).replace(/\n/g,' | ').slice(0,500));
+await shot('p00');
+console.log((await page.evaluate(()=>document.body.innerText)).replace(/\n/g,' | ').slice(0,500));
+console.log((await page.evaluate(()=>document.body.innerText)).replace(/\n/g,' | ').slice(0,300));
+console.log(log); await b.close();

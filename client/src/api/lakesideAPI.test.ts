@@ -204,6 +204,8 @@ describe('fishing through the GameAPI', () => {
     await api.enterRoom((await api.getPlayer()).lakesideRoomId);
     expect(await api.fishStart({ dish: 'potato_stew', family: 'pond' })).toBeNull(); // not in the bag
     expect(await api.fishStart({ dish: 'turnip', family: 'pond' })).toBeNull(); // not a dish
+    expect(await api.fishStart({ dish: 'roasted_turnip', family: 'river' })).toBeNull(); // BAIT 4 DEC: a turnip is pond bait only
+    expect((await api.getPlayer()).materials.roasted_turnip).toBe(1);
     const s = await api.fishStart({ dish: 'roasted_turnip', family: 'pond' });
     expect(s).not.toBeNull();
     expect(['lantern_carp', 'moss_catfish']).toContain(s!.catchId);

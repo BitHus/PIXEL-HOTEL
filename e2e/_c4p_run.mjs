@@ -1,0 +1,34 @@
+import { chromium } from 'playwright';
+const W=+process.argv[2]||412,H=+process.argv[3]||915;
+const OUT='../docs/coder-4dec-peek';
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist']});
+const ctx=await b.newContext({viewport:{width:W,height:H},deviceScaleFactor:2,hasTouch:true,isMobile:true,serviceWorkers:'block'});
+const page=await ctx.newPage(); const log=[];
+page.on('console',m=>m.type()==='error'&&log.push(m.text().slice(0,200)));
+page.on('pageerror',e=>log.push('pageerror '+String(e).slice(0,200)));
+const cdp=await ctx.newCDPSession(page);
+const touch=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(p=>({x:p.x,y:p.y,id:p.id,radiusX:8,radiusY:8}))});
+const shot=n=>page.screenshot({path:`${OUT}/${W}-${n}.png`,scale:'css'});
+await page.goto('http://localhost:5391/three.html?e2e'); await page.waitForTimeout(6000);
+if(await page.getByLabel('Display name').count()){await page.getByLabel('Display name').fill('Tess'); await page.getByText('Next: your room').click(); await page.getByText('Open my tavern').click();}
+await page.waitForTimeout(7000);
+const letter=()=>page.evaluate(()=>{const e=document.querySelector('.letter-env');if(!e)return 'none';const r=e.getBoundingClientRect();return {vis:getComputedStyle(e).visibility,cls:e.className,x:r.x,y:r.y,sq:document.body.classList.contains('in-square3d')}});
+console.log('letter', JSON.stringify(await letter()));
+await shot('a-square-letter');
+const drag=async(x0,y0,x1,y1,ms)=>{await touch('touchStart',[{x:x0,y:y0,id:1}]);for(let i=1;i<=10;i++){await touch('touchMove',[{x:x0+(x1-x0)*i/10,y:y0+(y1-y0)*i/10,id:1}]);await page.waitForTimeout(ms/10);}await touch('touchEnd',[]);};
+await drag(80,H-165,160,H-265,2000); await page.waitForTimeout(3000);
+const ring=await page.evaluate(()=>{const e=document.querySelector('.guide-ring');if(!e)return null;const r=e.getBoundingClientRect();return [Math.round(r.x+r.width/2),Math.round(r.y+r.height/2),Math.round(r.width)]});
+const col=await page.evaluate(()=>{const r=document.querySelector('.hud3d-col')?.getBoundingClientRect();return r?[Math.round(r.left),Math.round(r.bottom)]:null});
+console.log('ring',ring,'hudcol',col);
+await shot('b-peek');
+const wb=page.locator('.hud3d-col button').first(); 
+await page.evaluate(()=>{const b=[...document.querySelectorAll('#ui button')].find(x=>/worlds/i.test(x.getAttribute('aria-label')||x.title||''));b?.click();});
+await page.waitForTimeout(1500);
+const tav=await page.evaluate(()=>{const p=document.querySelector('.town-map .pin-tavern')?.getBoundingClientRect();const bd=document.querySelector('.town-map .tw-board')?.getBoundingClientRect();const lab=[...document.querySelectorAll('.town-map .tw-label')].find(l=>/tavern/i.test(l.textContent))?.getBoundingClientRect();const r=x=>x&&[Math.round(x.left),Math.round(x.top),Math.round(x.right),Math.round(x.bottom)];return {pin:r(p),label:r(lab),board:r(bd)}});
+console.log('map',JSON.stringify(tav));
+await shot('c-map-open');
+for(let i=0;i<4;i++){await page.locator('.town-map .tw-zout').click({force:true}).catch(()=>{});await page.waitForTimeout(250);}
+await shot('d-map-zoomout');
+console.log('zout disabled',await page.locator('.town-map .tw-zout').isDisabled());
+console.log(log);
+await b.close();

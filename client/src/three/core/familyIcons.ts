@@ -17,6 +17,8 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'pumpkin_pie', 'glowcap_broth', 'grilled_perch', 'carp_stew', 'eel_pie', 'pickled_beets', 'beet_stew', 'leek_broth', 'onion_tart', 'pepper_roast', 'berry_pudding', 'cap_skewers', 'hearty_hotpot', 'sunmelon_tart', 'honeyed_roots',
   // R9 (art-src/ui-icons/r9-bucket.mjs): the forged bucket, empty + full of water (hotbar tool slot)
   'bucket', 'bucket_full',
+  // FV7 (fx/iconBakeList.ts TOOL_ITEMS, iconCharms3d toolWateringCan): the forged watering can (hotbar tool slot)
+  'watering_can',
   // MIDWINTER LIGHTS (art-src/ui-icons/midwinter.mjs)
   'midwinter_lantern_string', 'midwinter_stamp_2026', 'pine_bough', 'pinewarm_cider',
   // DRINK ICONS R9 (fx/drinkCharms3d.ts bake): the pinewarm cider cask tiers (the other 40 drink ids are listed above)
@@ -65,6 +67,12 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'braids_seed', 'tabard_seed', 'cloak_seed', 'kilt_seed', 'wayfarer_cloak_seed', 'moonweave_seed', 'top_knot_seed', 'hearth_stool_seed', 'cask_table_seed', 'trestle_bench_seed', 'rug_runner_seed', 'candle_stand_seed',
   'banner_stand_seed', 'candelabra_seed', 'wine_rack_seed', 'hunters_table_seed', 'cushion_bench_seed', 'coat_rack_seed', 'lord_chair_seed', 'feast_table_seed', 'iron_brazier_seed', 'oak_sapling', 'birch_sapling', 'pine_sapling',
   'willow_sapling', 'rowan_sapling',
+  // ICON AUDIT 4 DEC DISH CHARMS R1 (fx/dishCharms3d.ts): the 27 free-slot dishes (were CODE placeholders)
+  'root_pot_turnip', 'root_pot_potato', 'root_pot_carrot', 'root_pot_onion', 'root_pot_beet', 'root_pot_leek', 'root_pot_honey_root',
+  'root_roast_turnip', 'root_roast_potato', 'root_roast_carrot', 'root_roast_onion', 'root_roast_beet', 'root_roast_leek', 'root_roast_honey_root',
+  'fruit_glaze_pepper', 'fruit_glaze_berry', 'fruit_glaze_pumpkin', 'fruit_glaze_sunmelon',
+  'fish_pie_mudfin', 'fish_pie_reed_minnow', 'fish_pie_pebble_perch', 'fish_pie_silver_dace', 'fish_pie_pond_loach', 'fish_pie_lantern_carp',
+  'fish_pie_stripe_pike', 'fish_pie_moss_catfish', 'fish_pie_copper_trout',
   // ICONS R11 (fx/iconBakeList.ts FURNITURE_ICONS): the two counter pieces, now baked from their world models like the other furniture
   'counter', 'counter_ext',
   // WA4 (fx/fishCharms3d.ts bake, --set=fish): the 10 place / weather / night fish
@@ -74,6 +82,9 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'trophy_land_fish', 'trophy_forester', 'trophy_dyes', 'trophy_enemies', 'trophy_spoils', 'trophy_carpenter', 'trophy_market', 'trophy_claw',
   'trophy_splice_recipes', 'trophy_splice_seeds', 'trophy_hats', 'trophy_wardrobe', 'trophy_landmarks', 'trophy_lanterns',
   'trophy_barrel_bronze', 'trophy_barrel_silver', 'trophy_barrel_gold',
+  // TW0 market decor set (fx/iconBakeList.ts FURNITURE_ICONS, baked from models/market6.ts)
+  'market_stall', 'market_price_easel', 'market_crate_stack', 'market_scales', 'market_banner_pole', 'market_lantern_sign',
+  'market_trade_sign', 'market_barrel_seat',
 ];
 
 // Vite needs a literal pattern: every icon PNG gets a URL (assets only, nothing is fetched at boot); familyIconUrls keeps only the listed ids.

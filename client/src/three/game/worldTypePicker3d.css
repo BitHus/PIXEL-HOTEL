@@ -1,0 +1,7 @@
+/* TW0 world type picker (worldTypePicker3d.ts): chips wrap onto lines inside the Room panel; tokens only (lantern.css .ui-chip). */
+.world-type-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}

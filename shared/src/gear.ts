@@ -11,11 +11,13 @@ import type { Icon } from './icons.ts';
 import type { BarId, GearId, Rank } from './types.ts';
 
 export type GearSlot = 'weapon' | 'armor' | 'pickaxe' | 'axe' | 'shovel' | 'hoe' | 'rod' | 'bucket';
+/** FV7: every forge slot; 'can' (the watering can) stays out of GearSlot until the workshop panel lists it (its slot tables are Record<GearSlot>). */
+export type ToolSlot = GearSlot | 'can';
 
 interface PieceBase {
   id: GearId;
   name: string;
-  slot: GearSlot;
+  slot: ToolSlot;
   /** The piece this one replaces (it must be owned), or null for the first tier. */
   needs: GearId | null;
   /** Bars it costs at the forge. */
@@ -67,6 +69,14 @@ export interface RodType extends PieceBase {
 export interface BucketType extends PieceBase {
   slot: 'bucket';
 }
+/**
+ * FV7: the watering can waters one young plant per tap in the realm (shared/src/watering.ts; WATERING_ENABLED). It is in forge.json (so
+ * GEAR_PIECES holds it at run time) but NOT yet in the GearPiece union: the workshop panel's slot tables and pieceEffect switch are typed
+ * on GearSlot. When the panel lists the 'can' slot, add WateringCanType to the union and 'can' to GearSlot (one batch).
+ */
+export interface WateringCanType extends PieceBase {
+  slot: 'can';
+}
 export type GearPiece = WeaponType | ArmorType | PickaxeType | AxeType | ShovelType | HoeType | RodType | BucketType;
 
 export interface PotionType {
@@ -101,7 +111,7 @@ export function getPiece(id: GearId): GearPiece {
 export const POTION = GEAR_TYPES.find((g): g is PotionType => g.kind === 'potion')!;
 
 /** The piece the player has in a slot, or null (starting sword, no armor, basic pickaxe). */
-export function ownedPiece(gear: readonly GearId[], slot: GearSlot): GearPiece | null {
+export function ownedPiece(gear: readonly GearId[], slot: ToolSlot): GearPiece | null {
   // An old save may hold more than one (it never should since step 9c): the last tier wins.
   const owned = GEAR_PIECES.filter((g) => g.slot === slot && gear.includes(g.id));
   return owned[owned.length - 1] ?? null;

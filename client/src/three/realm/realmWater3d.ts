@@ -9,6 +9,7 @@
 // The water mesh (water3d.ts) is told which cells changed; the client grid gets the API's answer (poured = water, scooped = air).
 import * as THREE from 'three';
 import {
+  baitFitsRanks,
   feetCell,
   getCell,
   isSolid,
@@ -21,6 +22,7 @@ import {
   type RealmCell,
   type RealmGrid,
   type RealmWaterResult,
+  WATER_TIERS,
 } from '@pixel-hotel/shared';
 import type { Toast } from '../../ui/toast.ts';
 import type { Lake3d } from '../game/lakePlay3d.ts';
@@ -134,8 +136,9 @@ export function createRealmWater3d(h: RealmWater3dHooks) {
     if (retry && pond.fishing) pond.stop(); // a new cast brings the old line in first (before the API starts the new session)
     busy = true;
     let res;
+    const bait = pond.bait();
     try {
-      res = await h.api.realmFish(cell, pond.bait());
+      res = await h.api.realmFish(cell, bait);
     } finally {
       busy = false;
     }
@@ -150,7 +153,11 @@ export function createRealmWater3d(h: RealmWater3dHooks) {
     if (hint && hint !== lastHint) h.toast(hint);
     lastHint = hint;
     h.walker()?.faceTo(b.x + 0.5, b.z + 0.5);
-    pond.castAt({ scene: h.scene, at: { x: b.x + 0.5, y: b.y + WATER_TOP, z: b.z + 0.5 } });
+    // BAIT 4 DEC: water whose tier bites commons only takes no bait (the API keeps the dish in the bag): say so once per cast.
+    const ranks = WATER_TIERS.find((t) => t.id === res.water.tier)?.ranks ?? [];
+    const baited = !!bait && baitFitsRanks(bait.family, ranks);
+    if (bait && !baited) h.toast('Too small for bait fish: your bait stays in the bag.');
+    pond.castAt({ scene: h.scene, at: { x: b.x + 0.5, y: b.y + WATER_TOP, z: b.z + 0.5 }, baited });
   }
 
   /** The water cell in front of / under the avatar the Action button scoops at (the top of a column), or null. */
@@ -165,6 +172,19 @@ export function createRealmWater3d(h: RealmWater3dHooks) {
       for (let y = f.y + 1; y >= Math.max(1, f.y - 3); y--) if (getCell(g, col.x, y, col.z) === R_WATER) return { x: col.x, y, z: col.z };
     return null;
   }
+
+  /** BAIT 4 DEC: true while fishable water (any water column) is within 3 cells of the avatar's feet and the realm is on screen. */
+  function nearWater(): boolean {
+    const g = h.grid();
+    const w = h.walker();
+    if (!g || !w || !h.active()) return false;
+    const f = feetCell(w.body);
+    for (let dx = -3; dx <= 3; dx++)
+      for (let dz = -3; dz <= 3; dz++)
+        for (let y = f.y + 1; y >= Math.max(1, f.y - 3); y--) if (getCell(g, f.x + dx, y, f.z + dz) === R_WATER) return true;
+    return false;
+  }
+  if (h.pond) h.pond.near = nearWater;
 
   /** The face the Action button pours through: the open cell in front (on the ground there), seen from above. */
   function pourInFront(): Face | null {

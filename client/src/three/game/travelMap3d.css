@@ -29,11 +29,14 @@
 #ui .travel-map .tm-pin:not(:disabled):active .tm-dot { transform: rotate(-45deg) scale(0.92); }
 #ui .travel-map .tm-pin:focus-visible { outline: 2px solid var(--ui-accent, #feae34); outline-offset: 2px; border-radius: 6px; }
 #ui .travel-map .tm-pin:disabled { cursor: default; }
+/* OWNER 4 DEC: the words are one layer over the board, placed in px by travelLabels.ts (never overlap, never leave the board). */
+#ui .travel-map .tm-words { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 #ui .travel-map .tm-label {
-  max-width: 92px; padding: 1px 5px; border-radius: 4px; background: rgba(24, 20, 37, 0.82); color: #ead4aa;
-  font-size: 12px; line-height: 15px; text-align: center; white-space: normal;
+  position: absolute; left: 0; top: 0; box-sizing: border-box; padding: 1px 5px; border-radius: 4px; background: rgba(24, 20, 37, 0.82); color: #ead4aa;
+  font-family: var(--font), sans-serif; font-size: 12px; line-height: 15px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-#ui .travel-map .tm-pin.locked .tm-label { color: #b4bcd0; }
+#ui .travel-map .tm-label.here { background: #63c74d; color: #181425; }
+#ui .travel-map .tm-label.locked { color: #b4bcd0; }
 #ui .travel-map .tm-badge { position: absolute; right: -4px; top: 0; }
 
 #ui .travel-map .tm-rows, #ui .travel-map .tm-rooms { display: flex; flex-direction: column; gap: 4px; }

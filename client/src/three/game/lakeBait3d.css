@@ -1,26 +1,108 @@
-/* FIXLIST 3 DEC C #3: bait chips in Lantern Dark: one scrolling row, 44 px tall, candle outline = chosen. */
-#ui .lake-bait::-webkit-scrollbar { display: none; }
-#ui .lake-bait-chip {
-  flex: none;
-  min-height: 44px;
-  padding: 4px 8px;
-  font: var(--fs-sm, 12px)/1.2 var(--font);
-  color: var(--ui-text);
-  background: rgba(24, 20, 37, 0.85);
-  border: 0;
-  border-radius: var(--r-s);
-  box-shadow: 0 0 0 1px var(--ui-line);
-  text-align: center;
-  overflow: hidden;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+/* BAIT TRAY (owner 4 Dec, baitRowTray3d.ts): a small Lantern Dark tackle tray centred just above the hotbar, only by the water.
+   Rod mark | ONE round 48 px bait slot (icon + count badge, or an empty hook) | one plain info line + the fish it brings.
+   The mini sheet of round 44 px slots opens above it. var(--font) only; never over a panel, the open bag, the crypt or the mine. */
+#ui .bait-tray {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(340px, calc(100vw - 24px));
+  padding: 5px 12px 5px 8px;
+  border-radius: 30px;
+  background: var(--ui-bg, rgba(38, 43, 68, 0.92));
+  box-shadow: 0 0 0 1px var(--ui-line, #181425), inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 3px 8px rgba(0, 0, 0, 0.35);
+  font-family: var(--font);
+  color: var(--ui-text, #ead4aa);
+  pointer-events: auto;
+  animation: bait-in 180ms ease-out;
 }
-#ui .lake-bait-chip.on { box-shadow: 0 0 0 2px var(--ui-accent); color: var(--ui-accent); }
+#ui .bait-tray[hidden],
+#ui .bait-sheet[hidden] { display: none; }
+@keyframes bait-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@media (prefers-reduced-motion: reduce) { #ui .bait-tray { animation: none; } }
 
-/* S-1: the bait row never shows over a panel (Travel, Bag...), the crypt or the mine; short labels clamp to 2 lines. */
-body.in-crypt3d #ui .lake-bait,
-body.in-mine3d #ui .lake-bait,
-#ui:has(.panel:not(.bag):not(.ch3d-body):not([hidden]):not(.panel-leaving)) .lake-bait { display: none !important; }
-#ui .lake-bait-chip { overflow-wrap: anywhere; hyphens: auto; font-size: 11px; line-height: 1.15; }
+#ui .bait-rod { flex: none; display: grid; place-items: center; width: 22px; color: var(--ui-muted, #8b9bb4); }
+
+/* The round bait slot (also the sheet's options). */
+#ui .bait-slot {
+  position: relative;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 40% 35%, #3a4466, #262b44 70%);
+  box-shadow: 0 0 0 2px var(--ui-accent, #feae34), inset 0 0 0 1px rgba(24, 20, 37, 0.8);
+  color: var(--ui-text, #ead4aa);
+  cursor: pointer;
+  font-family: var(--font);
+}
+#ui .bait-slot.empty { box-shadow: 0 0 0 2px var(--ui-muted, #8b9bb4), inset 0 0 0 1px rgba(24, 20, 37, 0.8); background: #1f2338; }
+#ui .bait-slot.open,
+#ui .bait-slot:focus-visible { outline: 2px solid var(--ui-text, #ead4aa); outline-offset: 2px; }
+#ui .bait-slot:active { transform: scale(0.94); }
+#ui .bait-icon { width: 36px; height: 36px; object-fit: contain; pointer-events: none; }
+#ui .bait-hook { display: grid; place-items: center; color: var(--ui-muted, #8b9bb4); pointer-events: none; }
+#ui .bait-count {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--ui-line, #181425);
+  box-shadow: 0 0 0 1px var(--ui-accent, #feae34);
+  color: #fff;
+  font: 11px/20px var(--font);
+  text-align: center;
+  pointer-events: none;
+}
+
+#ui .bait-info { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+#ui .bait-name { font: 13px/1.2 var(--font); color: var(--ui-accent, #feae34); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ui .bait-effect { font: 11px/1.25 var(--font); color: var(--ui-text, #ead4aa); }
+#ui .bait-fish { display: flex; gap: 2px; }
+#ui .bait-fish:empty { display: none; }
+#ui .bait-fish-icon { width: 22px; height: 22px; object-fit: contain; }
+
+/* The mini sheet: one row of round options above the tray. */
+#ui .bait-sheet {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: calc(100vw - 24px);
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 10px 12px;
+  border-radius: 34px;
+  background: var(--ui-bg-solid, #262b44);
+  box-shadow: 0 0 0 1px var(--ui-line, #181425), 0 4px 10px rgba(0, 0, 0, 0.4);
+  font-family: var(--font);
+  pointer-events: auto;
+}
+#ui .bait-sheet::-webkit-scrollbar { display: none; }
+#ui .bait-opt { width: 48px; height: 48px; box-shadow: 0 0 0 1px var(--ui-line, #181425), inset 0 0 0 1px #3a4466; }
+#ui .bait-opt.empty { box-shadow: 0 0 0 1px var(--ui-line, #181425), inset 0 0 0 1px #3a4466; }
+#ui .bait-opt.on { box-shadow: 0 0 0 3px var(--ui-accent, #feae34); }
+#ui .bait-sheet-note { font: 11px/1.25 var(--font); color: var(--ui-muted, #8b9bb4); max-width: 160px; }
+
+/* S-1 kept: never over a panel (Travel, Bag...), the open inventory, the crypt or the mine. */
+body.in-crypt3d #ui .bait-tray,
+body.in-crypt3d #ui .bait-sheet,
+body.in-mine3d #ui .bait-tray,
+body.in-mine3d #ui .bait-sheet,
+#ui.inv3d-on .bait-tray,
+#ui.inv3d-on .bait-sheet,
+#ui:has(.panel:not(.bag):not(.ch3d-body):not([hidden]):not(.panel-leaving)) .bait-tray,
+#ui:has(.panel:not(.bag):not(.ch3d-body):not([hidden]):not(.panel-leaving)) .bait-sheet { display: none !important; }

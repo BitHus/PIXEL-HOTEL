@@ -1,0 +1,10 @@
+import { start } from './_t3e_lib.mjs';
+const [,, key, W, H, q] = process.argv;
+const t = await start(key,+W,+H,q); const {page,shot,log}=t;
+await page.touchscreen.tap(165,232); await page.waitForTimeout(2500);
+const clk=(n)=>page.evaluate((n)=>{const els=[...document.querySelectorAll('.ui-panel *')].filter(e=>e.children.length<4&&e.textContent.trim().startsWith(n)&&e.getBoundingClientRect().width>0); const e=els[els.length-1]; if(!e) return 'none'; e.click(); return e.tagName;},n);
+await shot('81-bar'); console.log(await clk('Cravings this week')); await page.waitForTimeout(600);
+await page.evaluate(()=>{const els=[...document.querySelectorAll('.ui-panel *')].filter(e=>e.scrollHeight>e.clientHeight+20&&getComputedStyle(e).overflowY!=='visible'); const e=els[els.length-1]; if(e)e.scrollTop=e.scrollHeight;});
+await page.waitForTimeout(500); await shot('81-crav');
+console.log(await page.evaluate(()=>document.querySelector('.ui-panel').innerText.replace(/\n/g,' / ').slice(-700)));
+await t.b.close();

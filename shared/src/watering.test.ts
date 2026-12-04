@@ -7,7 +7,7 @@ import { createNewPlayer } from './newPlayer.ts';
 import type { Plant } from './room.ts';
 import { seedGrowMs } from './seeds.ts';
 import type { SeedId } from './types.ts';
-import { canWater, rainWater, waterPlant, waterProblem, waterRealmPlant, waterRoomPlant } from './watering.ts';
+import { canWater, ownsWateringCan, rainOnRealm, rainWater, rainWaters, WATERING_CAN_ID, waterPlant, waterProblem, waterRealmPlant, waterRoomPlant } from './watering.ts';
 
 const ON = true;
 const G = seedGrowMs('turnip_seed');
@@ -122,5 +122,53 @@ describe('FV7 watering in a room and in the realm', () => {
     if (!res.ok) throw new Error(res.problem);
     expect(res.state.realm.plants['4,3,4']!.watered).toBe('sprout');
     expect(waterRealmPlant(s, '9,9,9', 10, -Infinity, ON)).toEqual({ ok: false, problem: 'no_plant' });
+  });
+});
+
+describe('FV7 the can and the rain', () => {
+  it('the can is a forge piece (slot can) a new player does not own', async () => {
+    const { GEAR_PIECES } = await import('./gear.ts');
+    const can = GEAR_PIECES.find((g) => g.id === WATERING_CAN_ID);
+    expect(can?.slot).toBe('can');
+    expect(can?.needs).toBeNull();
+    expect(ownsWateringCan(createNewPlayer(undefined, 0).player.gear)).toBe(false);
+    expect(ownsWateringCan(['bucket', WATERING_CAN_ID])).toBe(true);
+  });
+
+  it('only rain waters (not drizzle, snow or a clear sky)', () => {
+    expect(rainWaters('rain')).toBe(true);
+    for (const w of ['clear', 'drizzle', 'snow'] as const) expect(rainWaters(w)).toBe(false);
+  });
+
+  it('rain waters every open realm plant once per stage; ripe and spliced stay; nothing without rain or with the flag off', () => {
+    const base = createNewPlayer(undefined, 0);
+    const ripe = plant('turnip_seed', -10 * G);
+    const plants = { '1,3,1': plant('turnip_seed', 0), '2,3,1': plant('turnip_seed', 0, { with: 'potato_seed' as SeedId }), '3,3,1': ripe };
+    const s = { ...base, realm: { ...base.realm, plants } };
+    expect(rainOnRealm(s, 10, 'rain')).toBeNull(); // the flag is off by default
+    expect(rainOnRealm(s, 10, 'drizzle', ON)).toBeNull();
+    const r = rainOnRealm(s, 10, 'rain', ON);
+    if (!r) throw new Error('no rain');
+    expect(r.watered).toEqual(['1,3,1']);
+    expect(r.state.realm.plants['1,3,1']!.watered).toBe('sprout');
+    expect(r.state.realm.plants['2,3,1']).toBe(plants['2,3,1']);
+    expect(r.state.realm.plants['3,3,1']).toBe(ripe);
+    expect(r.state.ledger).toBe(s.ledger);
+    expect(rainOnRealm(r.state, 20, 'rain', ON)).toBeNull(); // the same stage again: nothing changes
+  });
+});
+
+describe('FV7 forging the can', () => {
+  it('is forged from the bucket\'s bars only while watering is on (placeholder price, OWNER OPEN)', async () => {
+    const { canForge, forgePiece, forgeSlotOpen } = await import('./forge.ts');
+    const s = applyChange(createNewPlayer(undefined, 0), { reason: 'debug', materials: { copper_bar: 2 } }, 0)!;
+    expect(forgeSlotOpen('can')).toBe(false);
+    expect(canForge(s, WATERING_CAN_ID)).toBe(false);
+    expect(forgePiece(s, WATERING_CAN_ID, 1)).toBeNull();
+    const made = forgePiece(s, WATERING_CAN_ID, 1, ON);
+    if (!made) throw new Error('not forged');
+    expect(ownsWateringCan(made.player.gear)).toBe(true);
+    expect(made.player.materials.copper_bar ?? 0).toBe(0);
+    expect(made.ledger.at(-1)?.reason).toBe('forge');
   });
 });

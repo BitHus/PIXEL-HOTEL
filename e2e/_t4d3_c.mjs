@@ -1,0 +1,12 @@
+import {chromium,ARGS,open,maker} from './_t4d3_lib.mjs';
+const W=+process.argv[2]||412,H=+process.argv[3]||915;
+const b=await chromium.launch(ARGS);
+const a=await open(b,W,H); const {page,shot,log,txt,tapB}=a;
+await page.goto('https://pocketbarrel.com/?e2e'); await page.waitForTimeout(4000);
+await maker(page); await page.waitForTimeout(4000);
+await page.touchscreen.tap(W*0.5,H*0.42); await page.waitForTimeout(1500); await shot('c01-walk1');
+await page.waitForTimeout(3000); await shot('c02-walk2');console.log(await txt(200));
+await page.touchscreen.tap(W*0.5,H*0.3); await page.waitForTimeout(3000); await shot('c03-walk3');console.log(await txt(200));
+await page.waitForTimeout(6000); await shot('c04-stand');console.log(await txt(300));
+await page.waitForTimeout(4000); await shot('c05-stand2');console.log(await txt(300));
+console.log(log);await b.close();

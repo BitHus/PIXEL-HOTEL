@@ -1,0 +1,13 @@
+import {chromium,ARGS,open,maker} from './_t4d3_lib.mjs';
+import {pinch} from './_t4d3_lib3.mjs';
+const W=+process.argv[2]||412,H=+process.argv[3]||915;
+const b=await chromium.launch(ARGS);
+const a=await open(b,W,H); const {page,shot,log,txt,tapB}=a;
+await page.goto('https://pocketbarrel.com/?e2e'); await page.waitForTimeout(4000);
+await maker(page); await page.waitForTimeout(3000);
+await tapB('Worlds'); await page.waitForTimeout(2000);
+await page.evaluate(()=>{const e=[...document.querySelectorAll('button')].filter(b=>/^Travel map$/.test(b.innerText.trim()));e[e.length-1].click()}); await page.waitForTimeout(1500);
+await page.evaluate(()=>{const e=[...document.querySelectorAll('button')].find(b=>/^Your farm\s*\n/.test(b.innerText.trim())&&b.getBoundingClientRect().x<60);e.click()}); 
+await page.waitForTimeout(7000); await shot('u01-farm'); console.log(await txt(300));
+console.log(await page.evaluate(()=>{const s=window.__ph3d.api.state;return s.currentRoomId+' hotbar '+JSON.stringify(s.hotbar)}));
+console.log(log);await b.close();

@@ -1,0 +1,12 @@
+import {chromium,ARGS,open,seed,enterRealm} from './_t4n_lib.mjs';
+const W=412,H=915;
+const b=await chromium.launch(ARGS); const s=await seed(b,W,H);
+let a=await open(b,W,H,{seed:s}); let {page,shot,log}=a;
+await page.goto('https://pocketbarrel.com/?e2e&life=1&hour=12&stats'); await page.waitForTimeout(6000);
+await page.evaluate(()=>localStorage.removeItem('pb_realm_arrival'));
+await enterRealm(page); await page.waitForTimeout(3000);
+const E=()=>page.evaluate(()=>{const e=window.__ph3d.realm.e2e;return JSON.stringify({life:e.life(),arr:e.arrival(),finds:e.finds&&{...e.finds(),spots:undefined},gen:window.__ph3d.realm.areaProbe?.(),pieces:e.pieces?.()}).slice(0,900)});
+console.log(await E());
+console.log('flags',await page.evaluate(()=>location.search+' '+localStorage.getItem('pb_realm_arrival')));
+console.log('realm gen',await page.evaluate(()=>window.__ph3d.realm.e2e.realm?.gen));
+console.log(log); await b.close();

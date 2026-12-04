@@ -660,6 +660,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       ring.show(tp ? { x: tp.x / U, z: tp.y / U } : null, t, prefersReducedMotion());
       const exitAt = r.map.exit.c >= 0 && fog.seen.has(r.map.exit.r * r.map.cols + r.map.exit.c);
       hud.arrow(exitAt, rig.toScreen(new THREE.Vector3(ax, 0.8, az)), rig.toScreen(new THREE.Vector3(r.map.exit.c + 0.5, 0.3, r.map.exit.r + 0.5)), t);
+      // TESTER 4 DEC DAY 3 #6: a corner disc (Potion / Food) over an unopened chest goes see-through and lets the tap through.
+      hud.loot(r.chests.filter((c) => !c.opened && fog.seen.has(Math.floor(c.y / U) * r.map.cols + Math.floor(c.x / U))).map((c) => screenOf(new THREE.Vector3(c.x / U, 0.3, c.y / U))));
       torch.position.set(ax + 0.3, 2.7, az + 0.2);
       torch.intensity = TORCH_POWER + Math.sin(t * 7) * 0.12 + Math.sin(t * 19) * 0.06;
       for (let i = coins.length - 1; i >= 0; i--) {

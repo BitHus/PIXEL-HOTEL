@@ -11,6 +11,8 @@ import {
   doorArrivalPoint,
   type Avatar,
   applyStyle,
+  setWorldType,
+  type WorldType,
   paintFloor,
   canPickUp,
   repathGuests,
@@ -183,6 +185,13 @@ export const roomsApi = {
 
   async applyStyle(h: LocalGameAPI, roomId: number, kind: StyleKind, id: string): Promise<Room | null> {
     const next = applyStyle(h.state, roomId, kind, id);
+    if (!next) return null;
+    h.commit(next);
+    return h.roomById(roomId);
+  },
+
+  async setWorldType(h: LocalGameAPI, roomId: number, type: WorldType | null): Promise<Room | null> {
+    const next = setWorldType(h.state, roomId, type);
     if (!next) return null;
     h.commit(next);
     return h.roomById(roomId);

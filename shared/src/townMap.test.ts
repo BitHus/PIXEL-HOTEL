@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { footprintRect } from './furniture.ts';
 import { BUILD_CELL, SQUARE_H, SQUARE_W } from './config.ts';
 import {
   buildingCols, buildingRows, canalCells, isCanalWater, lineCells, onBridge, onSquareArch, onSquareHotelDoor, onSquareTavernDoor, SQUARE_ARCH_COL, SQUARE_BOARD_CELL, SQUARE_HOTEL_DOOR, squareArrival, squareGrid,
@@ -121,9 +122,13 @@ describe('TOWN MAP slice 1: the layout', () => {
     const taken = new Map<string, string>();
     for (const it of sc.items) {
       const t = squareLookup(it.typeId);
-      const c0 = Math.round((it.x - t.w / 2) / BUILD_CELL);
-      const r0 = Math.round((it.y - t.d) / BUILD_CELL);
-      for (let dc = 0; dc < t.w / BUILD_CELL; dc++) for (let dr = 0; dr < t.d / BUILD_CELL; dr++) {
+      // SQ1: the fountain's rim seats (square_rim) lie ON the fountain on purpose and block nothing: they take no cell.
+      if (!t.blocks) continue;
+      // The footprint as it lies (SQ1: plaza benches turned left / right are 1 x 2).
+      const fp = footprintRect(it, t);
+      const c0 = Math.round(fp.x / BUILD_CELL);
+      const r0 = Math.round(fp.y / BUILD_CELL);
+      for (let dc = 0; dc < fp.w / BUILD_CELL; dc++) for (let dr = 0; dr < fp.h / BUILD_CELL; dr++) {
         const k = `${c0 + dc},${r0 + dr}`;
         expect(taken.get(k), `${it.typeId} and ${taken.get(k)} share ${k}`).toBeUndefined();
         taken.set(k, it.typeId);
@@ -214,10 +219,10 @@ describe('TOWN MAP slice 1: pins', () => {
     expect(onSquareTavernDoor(from)).toBe(false);
   });
 
-  it('the fountain is 4 x 4 cells in the plaza middle', () => {
+  it('the fountain is 6 x 6 cells in the plaza middle (SQ1: the wide two-tier fountain with its sit rim)', () => {
     const f = fountainRect()!;
-    expect(f.w).toBe(4);
-    expect(f.h).toBe(4);
+    expect(f.w).toBe(6);
+    expect(f.h).toBe(6);
     expect(f.c + f.w / 2).toBe(TOWN.plaza.col);
     expect(f.r + f.h / 2).toBe(TOWN.plaza.row);
   });

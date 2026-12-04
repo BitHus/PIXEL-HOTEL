@@ -13,9 +13,12 @@
 // TM2 TOWN LOOK PASS + TM3 TOWN CULL (docs/PLAN-TOWN-MAP.md 3 + 5): the facades come in three variants with shutters, window boxes and
 // shop signs (townHouses3d.ts), chimneys smoke (townSmoke3d.ts, one instanced mesh), lamp-post banners follow the season; the static
 // town is baked into FOUR quadrant meshes + one outskirts mesh + ONE glow mesh (squareQuadrants.ts), so frustum culling drops the far part.
+// SQ1 PLAZA DRESS (docs/PLAN-SQUARE-POLISH.md): the fountain is the wide two-tier one with a sit rim (fountain3d.ts); the lamp posts are
+// 4-sided (open post and glass, a pyramid roof: half the triangles) in dusk iron, and only the 8 PLAZA lamps carry a banner; the flower
+// beds' flowers are plates. Paid for inside the slice: the phone's worst window stays within +0.3k (squareTris.test.ts).
 import * as THREE from 'three';
 import {
-  BUILD_CELL, fountainRect, lampBanner, onPlaza, SQUARE_ARCH_COL, SQUARE_BOARD_CELL, squareScene, TOWN, townFacades, type LampBanner, type PaletteName, type Room,
+  BUILD_CELL, fountainRect, lampBanner, onPlaza, SQUARE_ARCH_COL, SQUARE_BOARD_CELL, squareLookup, squareScene, TOWN, townFacades, type LampBanner, type PaletteName, type Room,
 } from '@pixel-hotel/shared';
 import { box, cyl, hex, mat, reducedMotion, U } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
@@ -27,11 +30,16 @@ import { canalBed, canalBridges, canalGates, canalHole, canalPosts, wheelMount, 
 import { stepTownFade, townBlocks, type FadeBlock } from './townFade3d.ts';
 import { townGroundGeometry, townGroundTexture } from './townGround3d.ts';
 import { townProps } from './townProps3d.ts';
-import { LONG, OUTSKIRTS, splitTown } from './squareQuadrants.ts';
+import { frustumOf, LONG, OUTSKIRTS, splitTown } from './squareQuadrants.ts';
+import { BoxCull, setTownCull } from './squareCull.ts';
+
+/** SQ3: the static meshes the tight box cull may hide (names set below and in townBackdrop3d.ts). */
+const TIGHT_CULL = /^town-(q\d|block-|back-|scape-)/;
 import { buildTownBackdrop, townLandGeometry } from './townBackdrop3d.ts';
 import { createTownSmoke } from './townSmoke3d.ts';
-import { createTownWater, FOUNTAIN_WATER } from './townWater3d.ts';
-import { fountainStatue } from './fountainStatue3d.ts';
+import { createTownWater } from './townWater3d.ts';
+import { buildFountain, plazaBench } from './fountain3d.ts';
+import { cone, shell, tube } from './townPieces3d.ts';
 
 /** The wall's height and the merlons on top (world units). */
 const WALL_H = 3.0;
@@ -57,56 +65,6 @@ function banner(p: THREE.Object3D, x: number, cloth: PaletteName): void {
   // Swallow-tail end: two small tips.
   box(p, 0.3, 0.2, 0.04, cloth, x - 0.2, WALL_H - 1.8, 0.04, 0);
   box(p, 0.3, 0.2, 0.04, cloth, x + 0.2, WALL_H - 1.8, 0.04, 0);
-}
-
-/** TOWN MAP slice 1: the FOUNTAIN in the plaza middle (4 x 4 cells centred on x, z). TM10 critic pass: it has a real SILHOUETTE now:
- * two round steps, an eight-sided basin with open WATER inside a stone rim, a column carrying an upper bowl that spills four falls, and
- * on top an original BRONZE statue (fountainStatue3d.ts: a brewer in a long flared coat and a soft cap, raising a foaming mug, one hand
- * on a barrel); it faces the first view (south-east). Two pigeons sit on the rim. Low poly on purpose. */
-function fountain(p: THREE.Object3D, x: number, z: number, snow = false): void {
-  cyl(p, 1.98, 1.98, 0.12, 'silver', x, 0, z, 12);
-  cyl(p, 1.8, 1.8, 0.12, 'steel', x, 0.12, z, 12);
-  cyl(p, 1.5, 1.6, 0.42, 'steel', x, 0.24, z, 8);
-  cyl(p, 1.62, 1.62, 0.1, 'silver', x, 0.62, z, 8);
-  // Open water inside the rim (a hair above the rim's top, smaller than it: the rim reads as a ring), a paler ring where the falls land.
-  const disc = (r: number, tone: PaletteName, y: number): void => {
-    const m = new THREE.Mesh(new THREE.CircleGeometry(r, 8).rotateX(-Math.PI / 2), mat(tone));
-    m.position.set(x, y, z);
-    p.add(m);
-  };
-  const F = FOUNTAIN_WATER;
-  // The basin's floor (dark under open water; the moving water is the town's water mesh, townWater3d.ts). Midwinter: pale ice, baked.
-  disc(F.basinR, snow ? 'silver' : 'navy', F.basinY - 0.04);
-  if (snow) disc(0.98, 'white', F.basinY - 0.03);
-  // The column and the upper bowl with its own water.
-  cyl(p, 0.3, 0.44, 0.72, 'steel', x, 0.72, z, 6);
-  cyl(p, 0.92, 0.4, 0.24, 'silver', x, 1.44, z, 8);
-  disc(F.bowlR, snow ? 'white' : 'navy', F.bowlY - 0.03);
-  // Midwinter: four icicles hang from the bowl's lip (open water falls in the water mesh instead).
-  if (snow) {
-    for (let k = 0; k < 4; k++) {
-      const a = Math.PI / 4 + (k * Math.PI) / 2;
-      cyl(p, 0.05, 0.005, 0.5, 'white', x + Math.sin(a) * F.fallR, F.bowlY - 0.5, z + Math.cos(a) * F.fallR, 4);
-    }
-  }
-  // THE STATUE (soft-baked bronze, one mesh with vertex colours), turned to the first view.
-  fountainStatue(p, x, 1.68, z);
-  // Four stone planters in the corners of its footprint (the round steps leave them free): clipped green and blooms.
-  for (const [dx, dz, bloom] of [[1.66, 1.66, 'rose'], [-1.66, 1.66, 'butter'], [1.66, -1.66, 'orchid'], [-1.66, -1.66, 'white']] as const) {
-    cyl(p, 0.3, 0.24, 0.34, 'silver', x + dx, 0, z + dz, 6);
-    cyl(p, 0.26, 0.3, 0.26, snow ? 'white' : 'green', x + dx, 0.34, z + dz, 6);
-    box(p, 0.14, 0.12, 0.14, bloom, x + dx, 0.6, z + dz, 0);
-  }
-  // Pigeons on the rim (a body, a head; baked with the town: no calls). STATUE R1: the two on the steps went to pay for the soft statue.
-  const birds: readonly [number, number, number, number][] = [[1.52, 0.72, 0.6, 0.4], [-1.1, 0.72, 1.05, 2.2]];
-  birds.forEach(([bx, by, bz, yaw], i) => {
-    const g = new THREE.Group();
-    g.position.set(x + bx, by, z + bz);
-    g.rotation.y = yaw;
-    p.add(g);
-    box(g, 0.13, 0.11, 0.2, i % 2 ? 'silver' : 'steel', 0, 0, 0, 0);
-    box(g, 0.09, 0.09, 0.09, i % 2 ? 'steel' : 'slate', 0, 0.1, 0.1, 0);
-  });
 }
 
 /** A course of long stones along x at height y, on the wall face z (TM2: each stone is a PLATE on the wall's one backing box, 2 triangles
@@ -156,32 +114,36 @@ function noticeBoard(p: THREE.Object3D, x: number, z: number): void {
   }
 }
 
-/** An iron lamp post: a stone foot, a thin post, a lantern head with a glowing glass (baked into the glow mesh). Low-poly on purpose. */
+/** An iron lamp post: a stone foot, a thin post, a lantern head with a glowing glass (baked into the glow mesh). Low-poly on purpose.
+ * SQ1: 4-SIDED and open where nobody looks: a shell foot (no underside), an open square post, an open square glass under a 4-sided
+ * pyramid roof with a knob (about 34 triangles, was 70); the iron is dusk, one ramp step lighter than ink (20 black posts read as clutter). */
 function lampPost(p: THREE.Object3D, x: number, z: number, banner: LampBanner | null = null, _snow = false): void {
-  box(p, 0.34, 0.16, 0.34, 'slate', x, 0, z, 0);
-  // TM2: the ring-road posts carry a small SEASONAL banner on an arm (shared townLook.ts lampBanner: the plain town cycles three cloths
-  // with a crest; a festival hangs its own from squareFestivals.json, Midwinter = a snow cross). Emblems are plates on both faces.
+  shell(p, 0.32, 0.16, 0.32, 'slate', x, 0, z);
+  // TM2: a small SEASONAL banner on an arm (shared townLook.ts lampBanner: the plain town cycles three cloths with a crest; a festival hangs
+  // its own from squareFestivals.json, Midwinter = a snow cross). SQ1: only the plaza's 8 lamps carry one; cloth, band and emblems are
+  // plates on both faces (the arm a 4-sided tube).
   if (banner) {
-    box(p, 0.5, 0.05, 0.05, 'night', x + 0.25, 1.85, z, 0);
-    box(p, 0.4, 0.7, 0.03, banner.cloth, x + 0.35, 1.1, z, 0);
-    box(p, 0.42, 0.08, 0.04, banner.band, x + 0.35, 1.7, z, 0);
+    const arm = tube(p, 0.025, 0.025, 0.5, 'dusk', 0, 0, 0, 4);
+    arm.rotation.z = Math.PI / 2;
+    arm.position.set(x + 0.25, 1.87, z);
     for (const s of [1, -1]) {
-      const face = (pw: number, ph: number, y: number): void => {
-        const m = plate(p, pw, ph, banner.emblem, x + 0.35, y, z + s * 0.017);
+      const face = (pw: number, ph: number, y: number, tone: PaletteName, lift: number): void => {
+        const m = plate(p, pw, ph, tone, x + 0.35, y, z + s * lift);
         if (s < 0) m.rotation.y = Math.PI;
       };
+      face(0.4, 0.7, 1.1, banner.cloth, 0.008);
+      face(0.42, 0.08, 1.7, banner.band, 0.016);
       if (banner.mark === 'flake') {
-        face(0.24, 0.06, 1.39);
-        face(0.06, 0.24, 1.3);
-      } else face(0.16, 0.18, 1.34);
-      face(0.4, 0.05, 1.1);
+        face(0.24, 0.06, 1.39, banner.emblem, 0.017);
+        face(0.06, 0.24, 1.3, banner.emblem, 0.017);
+      } else face(0.16, 0.18, 1.34, banner.emblem, 0.017);
+      face(0.4, 0.05, 1.1, banner.emblem, 0.017);
     }
   }
-  box(p, 0.09, 2.0, 0.09, 'night', x, 0.16, z, 0);
-  box(p, 0.3, 0.05, 0.3, 'night', x, 2.1, z, 0);
-  box(p, 0.22, 0.26, 0.22, mat('gold', 1.6), x, 2.15, z, 0);
-  box(p, 0.34, 0.06, 0.34, 'night', x, 2.41, z, 0);
-  box(p, 0.08, 0.1, 0.08, 'night', x, 2.47, z, 0);
+  tube(p, 0.05, 0.06, 1.98, 'dusk', x, 0.16, z, 4);
+  tube(p, 0.12, 0.1, 0.27, mat('gold', 1.6), x, 2.13, z, 4);
+  cone(p, 0.22, 0.2, 'dusk', x, 2.4, z, 4);
+  cone(p, 0.05, 0.1, 'dusk', x, 2.58, z, 4);
 }
 
 /** A raised flower bed (w x d cells, centred on x, z): a soil box, a low picket fence round it, flowers in rows (plain boxes: 24 tris a flower,
@@ -206,16 +168,17 @@ function flowerBed(p: THREE.Object3D, x: number, z: number, cw: number, cd: numb
     picket(x - w / 2 - 0.05, pz);
     picket(x + w / 2 + 0.05, pz);
   }
-  // Flowers: a stem tuft and a bloom, in the warm square colours.
+  // Flowers: a leafy tuft (a 4-sided pyramid) with a bloom on top, in the warm square colours. SQ1: was two boxes (24 triangles), now
+  // 10 (the beds by the hotel door are in the phone's worst window).
   const blooms: PaletteName[] = ['red', 'butter', 'orchid', 'white', 'orange', 'sky'];
-  const nx = Math.max(2, Math.round(w / 1.0));
-  const nz = Math.max(1, Math.round(d / 0.6));
+  const nx = Math.max(2, Math.round(w / 0.8));
+  const nz = Math.max(1, Math.round(d / 0.55));
   for (let i = 0; i < nx; i++)
     for (let k = 0; k < nz; k++) {
       const fx = x - w / 2 + ((i + 0.5) * w) / nx + (hash2(i, k, seed) - 0.5) * 0.12;
       const fz = z - d / 2 + ((k + 0.5) * d) / nz + (hash2(k, i, seed + 1) - 0.5) * 0.12;
-      box(p, 0.22, 0.16, 0.22, (i + k) % 3 ? 'green' : 'forest', fx, 0.16, fz, 0);
-      box(p, 0.15, 0.12, 0.15, blooms[Math.floor(hash2(i, k, seed + 2) * blooms.length)]!, fx, 0.36, fz, 0);
+      cone(p, 0.16, 0.26, (i + k) % 3 ? 'green' : 'forest', fx, 0.16, fz, 4);
+      plate(p, 0.16, 0.16, blooms[Math.floor(hash2(i, k, seed + 2) * blooms.length)]!, fx, 0.4, fz, 'y');
     }
 }
 
@@ -358,7 +321,7 @@ export function buildSquareWorld(room: Room): World {
   wheelMount(t);
   townProps(t, snowy);
   const f = fountainRect();
-  if (f) fountain(t, f.c + f.w / 2, f.r + f.h / 2, snowy);
+  if (f) buildFountain(t, f, snowy);
   // ALL open water (the canal, the fountain's basin, bowl and falls) is ONE animated mesh; ice in a snowy festival is baked instead.
   const water = snowy ? null : createTownWater(f ? { x: f.c + f.w / 2, z: f.r + f.h / 2 } : null);
   if (water) group.add(water.mesh);
@@ -371,9 +334,11 @@ export function buildSquareWorld(room: Room): World {
       const x = it.x / U;
       const z = (it.y - BUILD_CELL / 2) / U;
       lamps.push({ x, z });
-      lampPost(t, x, z, onPlaza(Math.floor(x), Math.floor(z)) ? null : lampBanner(fest, banners++), snowy);
+      // SQ1: only the plaza's lamps carry a banner (they frame the fountain); the street lamps stay plain.
+      lampPost(t, x, z, onPlaza(Math.floor(x), Math.floor(z)) ? lampBanner(fest, banners++) : null, snowy);
     } else if (it.typeId === 'square_bed') flowerBed(t, it.x / U, (it.y - BUILD_CELL) / U, 3, 2, Math.round(it.x));
     else if (it.typeId === 'square_bed_long') flowerBed(t, it.x / U, (it.y - BUILD_CELL / 2) / U, 6, 1, Math.round(it.x));
+    else if (it.typeId === 'square_bench') plazaBench(t, it, squareLookup(it.typeId), snowy); // SQ1: baked, sat on through the square's tap
   }
 
   // CS7 SQUARE EVENTS: the festival dressing of this visit (squareFestival3d.ts) bakes with the rest: no extra draw call.
@@ -453,10 +418,19 @@ export function buildSquareWorld(room: Room): World {
   sign.position.set(midX, 2.95, 0.12);
   group.add(sign);
 
+  // SQ3 BUDGET ROOM: the static parts (town parts, house blocks, backdrop sides, landscape sides) get the tight box cull (squareCull.ts).
+  const boxCull = new BoxCull();
+  for (const o of group.children) if (TIGHT_CULL.test(o.name)) boxCull.add(o);
+  setTownCull(boxCull);
+
   return {
     group,
     floor: [ground],
     windowGlass: new THREE.MeshStandardMaterial(),
+    cull(camera: THREE.Camera) {
+      camera.updateMatrixWorld();
+      boxCull.apply(frustumOf(camera));
+    },
     cutaway(camX: number, camZ: number, dt: number) {
       const len = Math.hypot(camX, camZ) || 1;
       stepTownFade(blocks, { x: camX / len, z: camZ / len }, dt);

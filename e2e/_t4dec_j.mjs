@@ -1,0 +1,12 @@
+import { chromium } from 'playwright'; import {open,newGame} from './_t4dec_lib.mjs';
+const W=+process.argv[2]||360,H=+process.argv[3]||780;
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist']});
+const {page,log,touch,shot}=await open(b,W,H); await newGame(page);
+await page.evaluate(()=>{void window.__ph3d.crypt.askEnter();}); await page.waitForTimeout(1200);
+await page.getByRole('button',{name:'Enter'}).click(); await page.waitForTimeout(600); await shot('90-crypt-t0');
+console.log('hint',await page.evaluate(()=>[...document.querySelectorAll('*')].filter(e=>e.children.length===0&&/Left thumb/.test(e.textContent)).map(e=>e.textContent)));
+await page.waitForTimeout(4500); console.log('hint after 5s',await page.evaluate(()=>[...document.querySelectorAll('*')].filter(e=>e.children.length===0&&/Left thumb/.test(e.textContent)&&e.getBoundingClientRect().width>0&&getComputedStyle(e).opacity>0.1).length));
+await shot('91-crypt-t5');
+console.log('rects',await page.evaluate(()=>{const q=s=>{const e=document.querySelector(s);if(!e)return null;const r=e.getBoundingClientRect();return [Math.round(r.x),Math.round(r.y),Math.round(r.right),Math.round(r.bottom)]};return {guide:q('.guide3d-card, [class*=guide-card], .gc3d'),dodge:q('.fb3d-dodge'),attack:q('.fb3d-attack'),title:q('.run3d-title, [class*=run-title]'),bag:q('[class*=runbag], .bagchip')}}));
+console.log('guide els',await page.evaluate(()=>[...document.querySelectorAll('*')].filter(e=>/^Guide:/.test(e.textContent.trim())&&e.children.length<4).slice(0,2).map(e=>{const r=e.getBoundingClientRect();return e.className+' '+[Math.round(r.x),Math.round(r.y),Math.round(r.right),Math.round(r.bottom)]})));
+console.log('LOG',JSON.stringify(log)); await b.close();

@@ -1,0 +1,13 @@
+import {chromium,ARGS,open,maker} from './_t4d_lib.mjs';
+const W=+process.argv[2]||412,H=+process.argv[3]||915;
+const b=await chromium.launch(ARGS);
+const a=await open(b,W,H,{letters:false}); const {page,shot,log}=a;
+await page.goto('https://pocketbarrel.com/?e2e'); await page.waitForTimeout(5000);
+await shot('a01-title');
+await maker(page); await page.waitForTimeout(1500); await shot('a02-after-maker');
+await page.waitForTimeout(6000); await shot('a03-square');
+console.log('dom',(await page.evaluate(()=>document.body.innerText)).slice(0,600).replace(/\n/g,' | '));
+console.log('log',log);
+await page.waitForTimeout(4000); await shot('a04-square-later');
+console.log('log',log);
+await b.close();

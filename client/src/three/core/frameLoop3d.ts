@@ -145,6 +145,7 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     view.cutaway(g);
     view.fadeBlockers(me.c.root.position, g, now);
     xray.update(me.c.root, townAvatar() !== null && me.c.root.visible);
+    view.world.cull?.(rig.camera); // SQ3: the square's tight box cull (after every camera move of this frame)
     stage.renderer.render(stage.scene, rig.camera);
   });
 }

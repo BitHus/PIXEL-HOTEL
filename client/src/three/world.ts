@@ -27,6 +27,8 @@ export interface World {
   windowGlass: THREE.MeshStandardMaterial;
   /** Optional: night (true) or day changed (outdoor fireflies, lanterns). */
   night?(on: boolean): void;
+  /** Optional, every frame before drawing: hide static parts the camera cannot see (SQ3: the castle square's tight box cull). */
+  cull?(camera: THREE.Camera): void;
 }
 
 /** OUTDOOR kinds (farm, lakeside) build their own ground instead of the tavern building (outdoors/farmScene.ts, lakeScene.ts). */

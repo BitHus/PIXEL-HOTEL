@@ -1,0 +1,16 @@
+import {chromium,ARGS,open,maker} from './_t4d_lib.mjs';
+const W=+process.argv[2]||412,H=+process.argv[3]||915;
+const b=await chromium.launch(ARGS);
+const a=await open(b,W,H,{letters:false}); const {page,shot,log,touch}=a;
+await page.goto('https://pocketbarrel.com/?e2e'); await page.waitForTimeout(5000);
+await maker(page); await page.waitForTimeout(6000);
+await page.touchscreen.tap(W-36,83); await page.waitForTimeout(1500);
+const sb=await page.evaluate(()=>{const e=[...document.querySelectorAll('button')].filter(x=>/Seed Barrow/.test(x.getAttribute('aria-label')||x.innerText||'')&&x.getBoundingClientRect().width>0);return e.map(x=>{const r=x.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2,r.width,x.getAttribute('aria-label')]})});
+console.log(sb);
+const [x,y]=sb[0]; await page.touchscreen.tap(x,y); await page.waitForTimeout(500); await shot('h01-tap1');
+console.log((await page.evaluate(()=>document.body.innerText)).replace(/\n/g,' | ').slice(0,100));
+await page.touchscreen.tap(x,y); await page.waitForTimeout(600); await shot('h02-tap2');
+await page.waitForTimeout(3500); await shot('h03-walking'); await page.waitForTimeout(5000); await shot('h04-arrived');
+console.log((await page.evaluate(()=>document.body.innerText)).replace(/\n/g,' | ').slice(0,100));
+console.log(log);
+await b.close();

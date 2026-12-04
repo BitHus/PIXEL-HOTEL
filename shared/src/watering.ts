@@ -11,7 +11,8 @@ import { inReach, roomOf, withRoom } from './blocks.ts';
 import { growthStage } from './farm.ts';
 import type { GameState } from './gameState.ts';
 import { blockKey, plantInCell, type Plant } from './room.ts';
-import type { Point } from './types.ts';
+import type { Weather } from './realm/sky.ts';
+import type { GearId, Point } from './types.ts';
 
 export type WaterProblem =
   | 'off' // WATERING_ENABLED is false
@@ -58,6 +59,32 @@ export function rainWater(plants: Readonly<Record<string, Plant>>, at: number, e
     }
   }
   return out ?? (plants as Record<string, Plant>);
+}
+
+/** The forged piece that waters (forge.json 'watering_can', slot 'can'; its bars are a PLACEHOLDER = the bucket's, OWNER OPEN). */
+export const WATERING_CAN_ID: GearId = 'watering_can';
+
+/** True when the player owns the watering can (Player.gear). */
+export function ownsWateringCan(gear: readonly GearId[]): boolean {
+  return gear.includes(WATERING_CAN_ID);
+}
+
+/** RAIN (LW7): only real rain waters (drizzle and snow do not). */
+export function rainWaters(weather: Weather): boolean {
+  return weather === 'rain';
+}
+
+/**
+ * RAIN on the land (LW7 + FV7): while it rains every open plant of the realm takes a watering (rainWater). Null when it does not rain,
+ * the slice is off or nothing changed; else the new state and the hosts that were watered. No ledger entry (no item, no gems).
+ */
+export function rainOnRealm(state: GameState, at: number, weather: Weather, enabled: boolean = WATERING_ENABLED): { state: GameState; watered: string[] } | null {
+  if (!enabled || !rainWaters(weather)) return null;
+  const plants = state.realm.plants;
+  const next = rainWater(plants, at, enabled);
+  if (next === plants) return null;
+  const watered = Object.keys(next).filter((k) => next[k] !== plants[k]);
+  return { state: { ...state, realm: { ...state.realm, plants: next } }, watered };
 }
 
 export type PlantWaterResult = { ok: true; state: GameState; plant: Plant } | { ok: false; problem: WaterProblem };

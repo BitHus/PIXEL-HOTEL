@@ -5,9 +5,10 @@
 // purpose (boxes, 6 and 8-sided rounds); all baked into the town's quadrant meshes. Original code-built art. No rules here.
 import * as THREE from 'three';
 import { TOWN, type PaletteName, type TownLine, type TownProp } from '@pixel-hotel/shared';
-import { ball, box, cyl } from '../kit.ts';
+import { ball, box, cyl, mat } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import { plate } from './townHouses3d.ts';
+import { cone, tube } from './townPieces3d.ts';
 
 type P = THREE.Object3D;
 
@@ -61,16 +62,32 @@ function cart(p: P, x: number, z: number, load: (bedY: number) => void): void {
 const BLOOMS: readonly PaletteName[] = ['red', 'butter', 'orchid', 'white', 'orange', 'rose'];
 
 const BUILD: Record<string, (p: P, x: number, z: number, w: number, d: number, seed: number, snow: boolean) => void> = {
-  /** A round stone tub with a clipped bush and blooms (the plaza's ring). */
+  /** A round stone tub with a clipped bush and blooms (the plaza's ring). SQ1 PLAZA DRESS: the tub's lip is an open ring, the soil a disc,
+   * the blooms plates (96 triangles, was 160), and a low FLOWER BED hugs its foot: a soil ring with six leafy tufts and their blooms. */
   planter(p, x, z, _w, _d, seed, snow) {
     cyl(p, 0.42, 0.34, 0.42, 'silver', x, 0, z, 8);
-    cyl(p, 0.45, 0.45, 0.07, 'steel', x, 0.42, z, 8);
-    cyl(p, 0.36, 0.36, 0.04, 'walnut', x, 0.47, z, 8);
-    ball(p, 0.34, 'green', x, 0.78, z, 0);
-    ball(p, 0.22, 'forest', x + 0.12, 1.02, z - 0.05, 0);
+    tube(p, 0.45, 0.45, 0.07, 'steel', x, 0.42, z, 8);
+    const soil = new THREE.Mesh(new THREE.CircleGeometry(0.42, 8).rotateX(-Math.PI / 2), mat('walnut'));
+    soil.position.set(x, 0.47, z);
+    p.add(soil);
+    ball(p, 0.34, snow ? 'white' : 'green', x, 0.78, z, 0);
+    ball(p, 0.22, snow ? 'white' : 'forest', x + 0.12, 1.02, z - 0.05, 0);
     for (let i = 0; i < 4; i++) {
       const a = i * 1.7 + seed;
-      ball(p, 0.085, snow && i % 2 ? 'white' : BLOOMS[(seed + i) % BLOOMS.length]!, x + Math.cos(a) * 0.3, 0.78 + (i % 2) * 0.16, z + Math.sin(a) * 0.3, 0);
+      if (!snow || i % 2 === 0) plate(p, 0.14, 0.14, BLOOMS[(seed + i) % BLOOMS.length]!, x + Math.cos(a) * 0.26, 0.98 + (i % 2) * 0.1, z + Math.sin(a) * 0.26, 'y');
+    }
+    // The bed round its foot (a ring of soil a hair over the paving; snow covers it in Midwinter).
+    const bed = new THREE.Mesh(new THREE.RingGeometry(0.4, 0.72, 6, 1).rotateX(-Math.PI / 2), mat(snow ? 'white' : 'walnut'));
+    bed.position.set(x, 0.012, z);
+    bed.receiveShadow = true;
+    p.add(bed);
+    if (snow) return;
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + seed * 0.7;
+      const tx = x + Math.cos(a) * 0.57;
+      const tz = z + Math.sin(a) * 0.57;
+      cone(p, 0.1, 0.18, i % 2 ? 'forest' : 'green', tx, 0.01, tz, 3);
+      plate(p, 0.1, 0.1, BLOOMS[(seed + i * 2) % BLOOMS.length]!, tx, 0.2, tz, 'y');
     }
   },
   /** Owner 4 Dec (less bare ground): a plank bench along its footprint (w cells), a back rail on the north side. */

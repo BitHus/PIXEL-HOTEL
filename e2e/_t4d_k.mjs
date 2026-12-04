@@ -1,0 +1,27 @@
+import fs from 'fs'; import {chromium,ARGS,open,maker} from './_t4d_lib.mjs';
+const W=+process.argv[2]||412,H=+process.argv[3]||915;
+const b=await chromium.launch(ARGS);
+const a=await open(b,W,H,{letters:false}); const {page,shot,log,touch}=a;
+await page.goto('https://pocketbarrel.com/?e2e'); await page.waitForTimeout(5000);
+await maker(page); await page.waitForTimeout(6000);
+const drag=async(x0,y0,x1,y1,ms)=>{await touch('touchStart',[{x:x0,y:y0,id:1}]);for(let i=1;i<=10;i++){await touch('touchMove',[{x:x0+(x1-x0)*i/10,y:y0+(y1-y0)*i/10,id:1}]);await page.waitForTimeout(ms/10);}await touch('touchEnd',[]);};
+await drag(80,750,160,650,2000); await page.waitForTimeout(2500);
+await page.touchscreen.tap(Math.min(396,W-16),338*H/915); await page.waitForTimeout(7000);
+console.log(await page.evaluate(()=>JSON.stringify(Object.keys(window.__ph3d.rig))));
+const r=await page.evaluate(async()=>{const api=window.__ph3d.api;const st=api.state;
+ await api.ensureTutorialBrewSupplies?.(); const types=[...new Set(st.items.map(i=>JSON.stringify(Object.keys(i))+i.typeId+i.defId+i.id))];
+ const bu=st.items.find(i=>/barrel/.test(JSON.stringify(i)));
+ const ok=bu?await api.startBrew(bu.uid,'root_ale'):'nobarrel';
+ const t=await api.getTavern(); return JSON.stringify({types,bu:bu&&bu.uid,ok,brews:t.brews,now:api.now()});});
+console.log(r);
+await page.evaluate(()=>{const api=window.__ph3d.api;for(const br of api.state.tavern.brews) br.readyAt=api.now()-1000;});
+await page.waitForTimeout(1500);
+await shot('k01-ready');
+const cam=()=>page.evaluate(()=>{const r=window.__ph3d.rig;return JSON.stringify({yaw:r.yaw,zoom:r.camera?.zoom,pos:r.camera&&[+r.camera.position.x.toFixed(2),+r.camera.position.z.toFixed(2)]})});
+console.log('cam0',await cam());
+for(let i=0;i<3;i++){await page.keyboard.press('z');await page.waitForTimeout(300);} await page.waitForTimeout(1500);
+await shot('k02-rot'); console.log('cam1',await cam());
+await touch('touchStart',[{x:150,y:450,id:1},{x:260,y:450,id:2}]);for(let i=1;i<=10;i++){const a=i*0.08;await touch('touchMove',[{x:205-55*Math.cos(a),y:450-55*Math.sin(a),id:1},{x:205+55*Math.cos(a),y:450+55*Math.sin(a),id:2}]);await page.waitForTimeout(40);}await touch('touchEnd',[]);
+await page.waitForTimeout(800); await shot('k03-twist'); console.log('cam2',await cam());
+for(const t of [3000,3000,4000]){await page.waitForTimeout(t); await shot('k04-still-'+t); console.log('cam',t,await cam());}
+console.log(log); await b.close();

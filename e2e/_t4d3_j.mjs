@@ -1,0 +1,10 @@
+import {chromium,ARGS,open,toTavern} from './_t4d3_lib2.mjs';
+import {pinch,pan} from './_t4d3_lib3.mjs';
+const W=+process.argv[2]||412,H=+process.argv[3]||915;
+const b=await chromium.launch(ARGS);
+const a=await open(b,W,H); const {page,shot,log,txt}=a;
+await toTavern(a,W);
+await pinch(a,W,H,-1,2);
+await pan(a,W,H,-200,0); await shot('j01-pan');
+await pan(a,W,H,-150,100); await shot('j02-pan');
+console.log(log);await b.close();

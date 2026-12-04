@@ -1,0 +1,262 @@
+// ICON AUDIT 4 DEC, DISH CHARMS R1: the 18 fixed dishes (pixel) and the 27 free-slot dishes (CODE placeholders) are baked charms.
+// A dish = ONE vessel (wooden bowl, iron pot, cream plate, clay pie dish, tart ring, jar) + its filling in the dish's own colours + the
+// REAL ingredient where it reads (same-model rule: the farm's harvested crop, blocks/cropModels3d.ts cropProduce; the bag fish,
+// fx/fishCharms3d.ts). Slot dishes take their member: pot of carrot = a pot with a carrot in it, carp pie = a carp poking out of the crust.
+// Dev bake only (fx/iconBake.ts, `node e2e/tools/icon-bake.mjs --set=dish --live <port>`).
+import * as THREE from 'three';
+import { CROP_TYPES, paletteColor, type PaletteName } from '@pixel-hotel/shared';
+import { ISO_YAW0 } from '../core/isoCamera.ts';
+import { cropProduce } from '../blocks/cropModels3d.ts';
+import { C, ca, co, cy, sp, to, type Part, type V3 } from './charmGeo.ts';
+import { fishCharmParts } from './fishCharms3d.ts';
+
+const PI = Math.PI;
+const mats = new Map<string, THREE.Material>();
+const matOf = (c: string, flat = false): THREE.Material => {
+  const k = `${c}|${flat}`;
+  let m = mats.get(k);
+  if (!m) mats.set(k, (m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, metalness: 0, flatShading: flat })));
+  return m;
+};
+export function meshes(parts: readonly Part[]): THREE.Group {
+  const g = new THREE.Group();
+  for (const p of parts) {
+    const m = new THREE.Mesh(p.geo, matOf(p.c, p.flat ?? false));
+    if (p.p) m.position.set(...p.p);
+    if (p.r) m.rotation.set(...p.r);
+    if (p.s) m.scale.set(...p.s);
+    g.add(m);
+  }
+  return g;
+}
+const cap = (r: number, frac: number): THREE.BufferGeometry => new THREE.SphereGeometry(r, 24, 12, 0, PI * 2, 0, (PI / 2) * frac);
+/** Toward the camera in model space (the bake turns the model -0.12 about y). */
+const FRONT = new THREE.Vector3(Math.sin(ISO_YAW0 + 0.12), 0, Math.cos(ISO_YAW0 + 0.12));
+const at = (f: number, r: number, y: number): V3 => {
+  // f along the front direction, r to the right of it
+  const right = new THREE.Vector3(FRONT.z, 0, -FRONT.x);
+  return [FRONT.x * f + right.x * r, y, FRONT.z * f + right.z * r];
+};
+
+/** A palette name or a hex. */
+const hex = (c: string): string => (c.startsWith('#') ? c : paletteColor(c as PaletteName));
+
+// ---- vessels: each returns its parts and the height of the food surface ----
+interface Vessel { parts: Part[]; top: number; rim: number; hot?: boolean }
+function bowl(): Vessel {
+  // critic R1: a shallow brown wooden bowl hid brown stews and read as a flat disc; now a deep cream pottery bowl with a sky glaze band
+  return { top: 0.58, rim: 0.72, hot: true, parts: [
+    { geo: cy(0.8, 0.46, 0.72, 32), c: C.cream, p: [0, 0.24, 0] },
+    { geo: cy(0.4, 0.44, 0.12, 24), c: C.tan, p: [0, -0.16, 0] },
+    { geo: cy(0.75, 0.7, 0.1, 32), c: C.sky, p: [0, 0.34, 0] },
+    { geo: to(0.78, 0.06), c: C.white, p: [0, 0.6, 0], r: [PI / 2, 0, 0] },
+  ] };
+}
+function pot(): Vessel {
+  return { top: 0.5, rim: 0.74, hot: true, parts: [
+    { geo: sp(0.82), c: C.slate, p: [0, 0.18, 0], s: [1, 0.62, 1] },
+    { geo: cy(0.78, 0.78, 0.18, 32), c: C.slate, p: [0, 0.46, 0] },
+    { geo: to(0.78, 0.07), c: C.steel, p: [0, 0.56, 0], r: [PI / 2, 0, 0] },
+    { geo: to(0.18, 0.06), c: C.dusk, ...{ p: at(0, -0.92, 0.42) }, r: [0, ISO_YAW0 + 0.12 + PI / 2, 0] },
+    { geo: to(0.18, 0.06), c: C.dusk, ...{ p: at(0, 0.92, 0.42) }, r: [0, ISO_YAW0 + 0.12 + PI / 2, 0] },
+    { geo: cy(0.12, 0.12, 0.2, 10), c: C.dusk, p: at(0.3, -0.35, -0.3) },
+    { geo: cy(0.12, 0.12, 0.2, 10), c: C.dusk, p: at(0.3, 0.35, -0.3) },
+    { geo: cy(0.12, 0.12, 0.2, 10), c: C.dusk, p: at(-0.45, 0, -0.3) },
+  ] };
+}
+function plate(rim: string = C.tan, body: string = C.cream): Vessel {
+  return { top: 0.1, rim: 0.82, parts: [
+    { geo: cy(1.0, 0.72, 0.14, 40), c: body, p: [0, 0.03, 0] },
+    { geo: to(0.92, 0.06), c: rim, p: [0, 0.1, 0], r: [PI / 2, 0, 0] },
+  ] };
+}
+function pieDish(): Vessel {
+  return { top: 0.5, rim: 0.84, parts: [
+    { geo: cy(0.92, 0.7, 0.52, 36), c: C.clay, p: [0, 0.18, 0] },
+    { geo: to(0.9, 0.07), c: C.rust, p: [0, 0.44, 0], r: [PI / 2, 0, 0] },
+  ] };
+}
+/** A closed crust on a pie dish (fluted edge of lumps). */
+function crust(top: number, lit = C.sand, dark = C.oak): Part[] {
+  const out: Part[] = [{ geo: cap(0.86, 1), c: lit, p: [0, top - 0.04, 0], s: [1, 0.34, 1] }];
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * PI * 2;
+    out.push({ geo: sp(0.12), c: i % 2 ? lit : dark, p: [0.84 * Math.cos(a), top, -0.84 * Math.sin(a)], s: [1, 0.8, 1] });
+  }
+  // two steam slits
+  out.push({ geo: ca(0.03, 0.2), c: dark, p: at(0.1, -0.15, top + 0.26), r: [PI / 2, 0, 0.3] });
+  out.push({ geo: ca(0.03, 0.2), c: dark, p: at(0.15, 0.2, top + 0.25), r: [PI / 2, 0, -0.3] });
+  return out;
+}
+/** An open tart: a fluted crust ring and a flat filling. */
+function tart(fill: string, fillLit: string): Part[] {
+  const out: Part[] = [{ geo: cy(0.92, 0.8, 0.3, 36), c: C.oak, p: [0, 0.1, 0] }, { geo: cy(0.8, 0.8, 0.04, 36), c: fill, p: [0, 0.24, 0] }];
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * PI * 2;
+    out.push({ geo: sp(0.12), c: i % 2 ? C.sand : C.tan, p: [0.86 * Math.cos(a), 0.24, -0.86 * Math.sin(a)], s: [1, 1.1, 1] });
+  }
+  out.push({ geo: sp(0.22), c: fillLit, p: at(0.05, -0.3, 0.24), s: [1.3, 0.15, 1] });
+  return out;
+}
+/** Two soft S-curl steam wisps over a hot dish (white, 3 short capsules each), so a bowl also reads as warm food and gains height. */
+function steam(top: number): Part[] {
+  const out: Part[] = [];
+  for (const [r, h] of [[-0.2, 0], [0.22, 0.12]] as const) {
+    [0, 1, 2].forEach((i) => out.push({ geo: ca(0.05, 0.18), c: i === 2 ? C.cream : C.white, p: at(-0.1, r + (i % 2 ? 0.08 : -0.02), top + 0.35 + h + i * 0.22), r: [0, 0, i % 2 ? -0.5 : 0.5] }));
+  }
+  return out;
+}
+/** A flat liquid / stew surface with lumps. */
+function surface(v: Vessel, m: string, l: string, lumps: readonly string[] = []): Part[] {
+  const out: Part[] = [{ geo: cy(v.rim, v.rim, 0.04, 32), c: m, p: [0, v.top, 0] }, { geo: sp(0.24), c: l, p: at(0.05, -0.32, v.top + 0.02), s: [1.6, 0.12, 1] }];
+  if (v.hot) out.push(...steam(v.top));
+  const spots: readonly [number, number][] = [[0.3, 0.25], [-0.25, 0.35], [0.1, -0.35], [-0.35, -0.1], [0.45, -0.15]];
+  lumps.forEach((c, i) => {
+    const [f, r] = spots[i % spots.length]!;
+    out.push({ geo: i % 2 ? sp(0.13) : new THREE.BoxGeometry(0.2, 0.16, 0.2), c, p: at(f, r, v.top + 0.05), r: [0, i, 0.2] });
+  });
+  return out;
+}
+
+/** The harvested crop model, scaled to `size` (its biggest side), placed and leaned. */
+function crop(id: string, size: number, p: V3, lean = 0, turn = 0): THREE.Object3D | null {
+  const m = cropProduce(id as Parameters<typeof cropProduce>[0], true);
+  if (!m) return null;
+  const b = m.geometry.boundingBox!;
+  m.scale.setScalar(size / Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z));
+  const g = new THREE.Group();
+  g.add(m);
+  g.position.set(...p);
+  g.rotation.set(0, turn, lean);
+  return g;
+}
+/** The bag fish (charm parts), standing in the camera plane, head up (stargazy pie) or lying across a plate. */
+function fish(id: string, size: number, p: V3, roll: number): THREE.Object3D {
+  const { parts } = fishCharmParts(id);
+  const inner = meshes(parts);
+  const box = new THREE.Box3().setFromObject(inner);
+  const s = size / Math.max(box.max.x - box.min.x, box.max.y - box.min.y);
+  inner.scale.setScalar(s);
+  const c = box.getCenter(new THREE.Vector3()).multiplyScalar(s);
+  inner.position.set(-c.x, -c.y, -c.z);
+  const spin = new THREE.Group();
+  spin.add(inner);
+  spin.rotation.z = roll;
+  const face = new THREE.Group();
+  face.add(spin);
+  face.rotation.y = ISO_YAW0 + 0.12;
+  face.position.set(...p);
+  return face;
+}
+function garnish(v: Vessel, y = v.top + 0.08): Part[] {
+  return [
+    { geo: sp(0.1), c: C.green, p: at(-0.25, 0.4, y), s: [1.4, 0.4, 0.8], r: [0, 0.5, 0] },
+    { geo: sp(0.09), c: C.lime, p: at(-0.2, 0.52, y + 0.02), s: [1.4, 0.4, 0.8], r: [0, -0.4, 0] },
+  ];
+}
+const CROP_COL = new Map<string, readonly string[]>(CROP_TYPES.map((c) => [c.id as string, (c.icon as { colors: string[] }).colors]));
+const cropCols = (id: string): [string, string] => {
+  const cs = CROP_COL.get(id) ?? ['sand', 'oak'];
+  return [hex(cs[0]!), hex(cs[1] ?? cs[0]!)];
+};
+
+// ---- the dishes ----
+type Build = (g: THREE.Group) => void;
+const add = (g: THREE.Group, parts: Part[], ...objs: (THREE.Object3D | null)[]): void => {
+  g.add(meshes(parts));
+  for (const o of objs) if (o) g.add(o);
+};
+const glazeDrips = (y: number): Part[] =>
+  [[0.2, -0.25], [-0.15, 0.3], [0.3, 0.2]].map(([f, r]): Part => ({ geo: ca(0.05, 0.12), c: C.butter, p: at(f!, r!, y) }));
+
+const FIXED: Readonly<Record<string, Build>> = {
+  roasted_turnip: (g) => { const v = plate(); add(g, [...v.parts, ...garnish(v)], crop('turnip', 1.15, at(0, 0, v.top), 0.25)); },
+  potato_stew: (g) => { const v = bowl(); add(g, [...v.parts, ...surface(v, C.oak, C.sand, [C.sand, C.cream, C.orchid, C.sand]), ...garnish(v)]); },
+  carrot_soup: (g) => { const v = bowl(); add(g, [...v.parts, ...surface(v, C.orange, C.amber), { geo: to(0.25, 0.05), c: C.cream, p: [0, v.top + 0.03, 0], r: [PI / 2, 0, 0] }, ...garnish(v)], crop('carrot', 0.7, at(-0.2, 0.15, v.top - 0.05), -0.9)); },
+  pumpkin_pie: (g) => {
+    const v = pieDish();
+    add(g, [...v.parts, { geo: cy(0.82, 0.82, 0.06, 36), c: C.orange, p: [0, v.top, 0] }, { geo: sp(0.2), c: C.amber, p: at(0.05, -0.3, v.top + 0.03), s: [1.5, 0.2, 1] },
+      ...Array.from({ length: 16 }, (_, i): Part => ({ geo: sp(0.12), c: i % 2 ? C.sand : C.tan, p: [0.86 * Math.cos((i / 16) * PI * 2), v.top + 0.02, -0.86 * Math.sin((i / 16) * PI * 2)] })),
+      { geo: sp(0.2), c: C.cream, p: [0, v.top + 0.12, 0], s: [1, 0.7, 1] }, { geo: co(0.12, 0.2, 12), c: C.cream, p: [0, v.top + 0.3, 0] }]);
+  },
+  glowcap_broth: (g) => { const v = bowl(); add(g, [...v.parts, ...surface(v, C.sky, C.cyan, [C.cream])], crop('glowcap', 0.6, at(0.1, -0.2, v.top - 0.04), 0.3), crop('glowcap', 0.45, at(-0.2, 0.35, v.top - 0.03), -0.3)); },
+  grilled_perch: (g) => { const v = plate(); add(g, [...v.parts, ...[-0.3, 0, 0.3].map((r): Part => ({ geo: ca(0.03, 0.9), c: C.walnut, p: at(0, r, v.top + 0.03), r: [PI / 2, ISO_YAW0, 0] })), ...garnish(v)], fish('pebble_perch', 1.5, at(0.05, 0, v.top + 0.35), 0.15)); },
+  carp_stew: (g) => { const v = bowl(); add(g, [...v.parts, ...surface(v, C.amber, C.butter, [C.sand, C.cream])], fish('lantern_carp', 1.0, at(-0.2, 0.1, v.top + 0.35), -PI / 2 + 0.4)); },
+  eel_pie: (g) => { const v = pieDish(); add(g, [...v.parts, ...crust(v.top)], fish('moonscale_eel', 1.35, at(0.1, 0.1, v.top + 0.6), -PI / 2)); },
+  pickled_beets: (g) => {
+    add(g, [
+      { geo: cy(0.6, 0.6, 1.1, 28), c: C.plum, p: [0, 0.2, 0] }, { geo: cy(0.62, 0.62, 0.08, 28), c: C.ink, p: [0, -0.32, 0] },
+      { geo: to(0.5, 0.07), c: C.silver, p: [0, 0.8, 0], r: [PI / 2, 0, 0] }, { geo: cy(0.56, 0.56, 0.22, 28), c: C.red, p: [0, 0.92, 0] },
+      { geo: cap(0.56, 1), c: C.white, p: [0, 1.0, 0], s: [1, 0.22, 1] },
+      ...[[0.3, -0.2, 0.0], [0.38, 0.15, 0.3], [0.33, -0.05, 0.55]].map(([f, r, y]): Part => ({ geo: cy(0.2, 0.2, 0.08, 18), c: C.orchid, p: at(f!, r!, y!), r: [PI / 2, 0, ISO_YAW0] })),
+      { geo: ca(0.05, 0.6), c: C.rose, p: at(0.5, -0.4, 0.25) },
+    ]);
+  },
+  beet_stew: (g) => { const v = bowl(); add(g, [...v.parts, ...surface(v, C.wine, C.red, [C.orchid, C.lime, C.orchid, C.lime]), ...garnish(v)]); },
+  leek_broth: (g) => { const v = bowl(); add(g, [...v.parts, ...surface(v, C.lime, C.butter), ...[[0.3, 0.2], [-0.2, 0.3], [0.05, -0.35]].map(([f, r]): Part => ({ geo: to(0.12, 0.05), c: C.green, p: at(f!, r!, v.top + 0.04), r: [PI / 2, 0, 0] }))], crop('leek', 0.8, at(-0.25, -0.2, v.top - 0.05), 0.6)); },
+  onion_tart: (g) => { add(g, [...tart(C.sand, C.cream), ...[[0.3, 0.2], [-0.2, 0.3], [0.05, -0.35], [-0.35, -0.2], [0.35, -0.2]].map(([f, r]): Part => ({ geo: to(0.15, 0.05), c: C.orchid, p: at(f!, r!, 0.28), r: [PI / 2, 0, 0] }))]); },
+  pepper_roast: (g) => { const v = plate(); add(g, [...v.parts, ...garnish(v)], crop('pepper', 1.0, at(0.05, -0.15, v.top), 0.2), crop('turnip', 0.6, at(-0.2, 0.4, v.top), -0.2)); },
+  berry_pudding: (g) => {
+    const v = plate();
+    add(g, [...v.parts, { geo: cy(0.62, 0.72, 0.6, 28), c: C.orchid, p: [0, v.top + 0.3, 0] }, { geo: cap(0.62, 1), c: C.orchid, p: [0, v.top + 0.6, 0], s: [1, 0.45, 1] },
+      { geo: cap(0.6, 0.5), c: C.cream, p: [0, v.top + 0.62, 0], s: [1.04, 0.6, 1.04] },
+      ...[[0.55, 0], [0.4, 0.4], [0.45, -0.35]].map(([f, r]): Part => ({ geo: ca(0.07, 0.2), c: C.cream, p: at(f!, r!, v.top + 0.5) })),
+      { geo: sp(0.14), c: C.wine, p: [0, v.top + 0.98, 0] }, { geo: sp(0.12), c: C.green, p: [0.12, v.top + 1.06, 0], s: [1.5, 0.4, 0.8] }]);
+  },
+  cap_skewers: (g) => {
+    const v = plate();
+    add(g, [...v.parts, ...[-0.3, 0.3].flatMap((r, i): Part[] => [
+      { geo: cy(0.03, 0.03, 1.9, 8), c: C.sand, p: at(0, r, v.top + 0.22), r: [0, ISO_YAW0 + 0.12 + PI / 2, PI / 2 - 0.25] },
+      ...[-0.55, 0, 0.55].map((d, j): Part => ({ geo: cap(0.24, 1), c: j === 1 ? C.orchid : C.walnut, p: at(d, r, v.top + 0.28 + i * 0.02), s: [1, 0.8, 1] })),
+    ])]);
+  },
+  hearty_hotpot: (g) => { const v = pot(); add(g, [...v.parts, ...surface(v, C.oak, C.sand, [C.orange, C.sand, C.green])], crop('brown_cap', 0.55, at(0.1, -0.25, v.top - 0.05)), crop('leek', 0.75, at(-0.2, 0.3, v.top - 0.05), -0.5)); },
+  sunmelon_tart: (g) => { add(g, [...tart(C.butter, C.white), ...[[0.3, 0.2], [-0.2, 0.3], [0.05, -0.35]].map(([f, r], i): Part => ({ geo: cy(0.22, 0.22, 0.06, 3), c: i % 2 ? C.lime : C.amber, p: at(f!, r!, 0.3), r: [0, i, 0] })), { geo: sp(0.1), c: C.wine, p: at(0, 0, 0.34) }]); },
+  honeyed_roots: (g) => { const v = plate(); add(g, [...v.parts, ...glazeDrips(v.top + 0.25)], crop('honey_root', 1.0, at(0, -0.2, v.top), 0.3), crop('carrot', 0.8, at(-0.15, 0.3, v.top + 0.05), -1.0)); },
+};
+
+/** The free-slot templates: root_pot / root_roast / fruit_glaze / fish_pie + member. */
+function slotDish(id: string, g: THREE.Group): boolean {
+  const m = /^(root_pot|root_roast|fruit_glaze|fish_pie)_(.+)$/.exec(id);
+  if (!m) return false;
+  const [, t, member] = m as unknown as [string, string, string];
+  if (t === 'root_pot') {
+    const v = pot();
+    const [a, b] = cropCols(member);
+    add(g, [...v.parts, ...surface(v, a, b, [b, a, C.sand])], crop(member, 1.1, at(0.05, -0.1, v.top - 0.1), 0.35));
+  } else if (t === 'root_roast') {
+    const v = plate(C.rust, C.cream); // critic R1: a clay plate hid orange roots
+    const [a] = cropCols(member);
+    add(g, [...v.parts, ...[[0.4, 0.45], [-0.35, 0.45], [0.45, -0.45]].map(([f, r]): Part => ({ geo: new THREE.BoxGeometry(0.24, 0.18, 0.24), c: a, p: at(f!, r!, v.top + 0.1), r: [0, f! * 3, 0.2] })), ...garnish(v)],
+      crop(member, 1.1, at(-0.05, -0.05, v.top), 0.2));
+  } else if (t === 'fruit_glaze') {
+    const v = plate(C.amber);
+    add(g, [...v.parts, { geo: cy(0.6, 0.6, 0.02, 28), c: C.butter, p: [0, v.top + 0.02, 0] }, ...glazeDrips(v.top + 0.35), { geo: sp(0.08), c: C.white, p: at(0.4, -0.3, v.top + 0.75) }],
+      crop(member, 1.1, at(0, 0, v.top), 0.15));
+  } else {
+    const v = pieDish();
+    add(g, [...v.parts, ...crust(v.top)], fish(member, 1.35, at(0.1, 0.12, v.top + 0.62), -PI / 2 + 0.25));
+  }
+  return true;
+}
+
+const FLAT = /^(roasted_turnip|grilled_perch|onion_tart|pepper_roast|cap_skewers|sunmelon_tart|honeyed_roots|root_roast_.+|fruit_glaze_.+)$/;
+/** The dish charm model for a food id, or null. */
+export function dishModel(id: string): THREE.Group | null {
+  const g = new THREE.Group();
+  g.name = `dish:${id}`;
+  const f = FIXED[id];
+  if (f) f(g);
+  else if (!slotDish(id, g)) return null;
+  // critic R1: plates and tarts read as thin flat ellipses at 32 px; tipped a little toward the camera (like the rug icons) they show
+  // their food as a rounder disc and fill the square
+  if (FLAT.test(id)) {
+    g.rotateOnWorldAxis(new THREE.Vector3(Math.cos(ISO_YAW0 + 0.12), 0, -Math.sin(ISO_YAW0 + 0.12)), 0.2);
+    const outer = new THREE.Group();
+    outer.add(g);
+    return outer;
+  }
+  return g;
+}
+/** Every fixed dish this file draws (the slot dishes come from shared slotRecipes ids). */
+export const FIXED_DISH_IDS: readonly string[] = Object.keys(FIXED);

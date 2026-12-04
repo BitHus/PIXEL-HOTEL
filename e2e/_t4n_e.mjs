@@ -1,0 +1,16 @@
+import {chromium,ARGS,open,maker} from './_t4n_lib.mjs';
+const W=+process.argv[2]||412,H=+process.argv[3]||915;
+const b=await chromium.launch(ARGS);
+const a=await open(b,W,H); const {page,shot,log,touch}=a;
+await page.goto('https://pocketbarrel.com/?e2e'); await page.waitForTimeout(5000);
+await maker(page); await page.waitForTimeout(8000);
+await touch('touchStart',[{x:W*0.5,y:H*0.55,id:1}]);await page.waitForTimeout(80);await touch('touchEnd',[]);await page.waitForTimeout(3000);
+const gp=()=>page.evaluate(()=>{const p=document.querySelector('.guide-pointer');const r=document.querySelector('.guide-ring').getBoundingClientRect();return [p.style.cssText,getComputedStyle(p).opacity,p.className,Math.round(r.x),Math.round(r.y)]});
+await page.locator('.g2-btn').first().tap(); await page.waitForTimeout(600);
+await page.getByText('Hint',{exact:true}).tap(); await page.waitForTimeout(1500); await shot('e04-hint');
+console.log('ptr',await gp());
+await page.waitForTimeout(3000); console.log('ptr',await gp());
+await page.locator('button[aria-label="Worlds: travel"]').tap(); await page.waitForTimeout(1200); await shot('e03-worlds');
+console.log('worlds',(await page.evaluate(()=>document.body.innerText)).slice(0,600).replace(/\n/g,' | '));
+console.log('ptr2',await gp());
+console.log('log',log); await b.close();

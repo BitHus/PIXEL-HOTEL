@@ -6,6 +6,7 @@ import {
   REALM_MAX_DROP,
   feetCell,
   waterRealmPlant,
+  ownsWateringCan,
   undoRealmLine,
   type UndoCell,
   type RealmChunkList,
@@ -246,10 +247,12 @@ export const realmApi = {
   async realmWater(h: LocalGameAPI, host: RealmCell): Promise<RealmResult> {
     if (!h.inRealm) return { kind: 'refused', problem: 'outside' };
     const now = h.now();
-    const first = waterRealmPlant(h.state, realmKey(host), now, -Infinity); // the plant's own answer first: never walk to a ripe plant
+    const on = h.wateringOn(); // FV7 trial: ?water=1 (LocalGameAPI.watering) or the config flag
+    if (on && !ownsWateringCan(h.state.player.gear)) return { kind: 'refused', problem: 'no_can' };
+    const first = waterRealmPlant(h.state, realmKey(host), now, -Infinity, on); // the plant's own answer first: never walk to a ripe plant
     if (!first.ok) return { kind: 'refused', problem: first.problem };
     if (!inRealmReach(feetCell(realmApi.body(h)), host, realmReachBonus(h.state.player))) return realmApi.walkCloser(h, host);
-    const res = waterRealmPlant(h.state, realmKey(host), now, h.lastBlockHitAt);
+    const res = waterRealmPlant(h.state, realmKey(host), now, h.lastBlockHitAt, on);
     if (!res.ok) return { kind: 'refused', problem: res.problem };
     h.lastBlockHitAt = now;
     realmApi.commitRealm(h, res.state);

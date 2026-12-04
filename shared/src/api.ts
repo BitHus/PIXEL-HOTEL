@@ -14,6 +14,7 @@ import type { RoomLevel } from './config.ts';
 import type { NewPlayerChoice } from './newPlayer.ts';
 import type { Avatar, AvatarLook } from './avatar.ts';
 import type { Room } from './room.ts';
+import type { WorldType } from './worldType.ts';
 import type { SideWall, SnapMode } from './freePlace.ts';
 import type { NightCard, NightRefusal } from './tavernNight.ts';
 import type { RenownView } from './renown.ts';
@@ -439,6 +440,8 @@ export interface GameAPI extends RealmGameAPI {
   buyStyle(kind: StyleKind, id: string): Promise<boolean>;
   /** Puts an unlocked style on one of the player's rooms (free). */
   applyStyle(roomId: number, kind: StyleKind, id: string): Promise<Room | null>;
+  /** TW0 / R5-1: tags one of the player's visitable rooms (the suite) with a world type, or clears it with null (free). Null = refused. */
+  setWorldType(roomId: number, type: WorldType | null): Promise<Room | null>;
   /** Paints the floor cells of a rectangle of cells (corners inclusive) with an unlocked floor style (free; step BG1). */
   paintFloor(roomId: number, from: { c: number; r: number }, to: { c: number; r: number }, id: string): Promise<Room | null>;
   /**

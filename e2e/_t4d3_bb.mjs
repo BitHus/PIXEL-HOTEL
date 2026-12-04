@@ -1,0 +1,11 @@
+import {chromium,ARGS,open,maker} from './_t4d3_lib.mjs';
+const W=+process.argv[2]||412,H=+process.argv[3]||915;
+const b=await chromium.launch(ARGS);
+const a=await open(b,W,H); const {page,shot,log,txt,tapB}=a;
+await page.goto('https://pocketbarrel.com/?e2e'); await page.waitForTimeout(4000);
+await maker(page); await page.waitForTimeout(3500);
+await page.evaluate(()=>{const m=window.__ph3d.api.state.player.materials;for(const c of 'turnip potato carrot pumpkin glowcap beet leek onion pepper berry brown_cap sunmelon honey_root'.split(' ')){m[c]=2;}for(const s of 'turnip_seed potato_seed carrot_seed pumpkin_seed glowcap_spore beet_seed leek_seed onion_seed pepper_seed berry_seed brown_cap_seed sunmelon_seed honey_root_seed'.split(' '))m[s]=2;});
+await page.evaluate(()=>window.__ph3d.places.openKind('farm')); await page.waitForTimeout(5000); await page.keyboard.press('i'); await page.waitForTimeout(1500); await shot('bb01-bag');
+await page.evaluate(()=>{const e=[...document.querySelectorAll('button')].find(b=>/Seeds/.test(b.innerText)&&b.getBoundingClientRect().width>0);e&&e.click()}); await page.waitForTimeout(800); await shot('bb02-seeds');
+await page.evaluate(()=>{const e=[...document.querySelectorAll('button')].find(b=>/Food/.test(b.innerText)&&b.getBoundingClientRect().width>0);e&&e.click()}); await page.waitForTimeout(800); await shot('bb03-food');
+console.log(log);await b.close();

@@ -1,0 +1,13 @@
+import { start } from './_t3e_lib.mjs';
+const [,, key, W, H, q] = process.argv;
+const t = await start(key,+W,+H,q); const {page,shot,tap,log}=t;
+await shot('05-mw-tavern');
+await page.touchscreen.tap(190,262); await page.waitForTimeout(2500);
+const clk=(n)=>page.evaluate((n)=>{const els=[...document.querySelectorAll('.ui-panel *')].filter(e=>e.children.length<4&&e.textContent.trim().startsWith(n)&&e.getBoundingClientRect().width>0); const e=els[els.length-1]; if(!e) return 'none'; e.click(); return e.tagName;},n);
+console.log(await clk('Cravings this week')); await page.waitForTimeout(600);
+const scr=async(y)=>page.evaluate((y)=>{const els=[...document.querySelectorAll('.ui-panel *')].filter(e=>e.scrollHeight>e.clientHeight+20&&getComputedStyle(e).overflowY!=='visible'); const e=els[els.length-1]; if(e){e.scrollTop=y<0?e.scrollHeight:y;} return els.length;},y);
+console.log(await scr(-1)); await page.waitForTimeout(500); await shot('05-mw-crav-bottom');
+console.log(await page.evaluate(()=>document.querySelector('.ui-panel').innerText.slice(-900)));
+console.log(JSON.stringify(await page.evaluate(()=>window.__ph3d.api.getCravings(Date.now()))).slice(0,900));
+console.log(JSON.stringify(await page.evaluate(()=>window.__ph3d.api.getSeason&&window.__ph3d.api.getSeason())).slice(0,500));
+console.log('LOG',log.join('\n')); await t.b.close();

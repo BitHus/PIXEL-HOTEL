@@ -75,7 +75,9 @@
 #ui .town-map .tw-label.big { height: var(--tw-bigh, 16px); font-size: var(--tw-bigfont, 13px); line-height: var(--tw-bigh, 16px); }
 #ui .town-map .tw-label.exit { color: #feae34; }
 #ui .town-map .tw-label.here { background: #63c74d; color: #181425; }
-#ui .town-map .tw-label.exit.later { color: #c0cbdc; }
+/* OWNER 4 DEC map rework: a road for later carries no word on the board (it slid over stall words on a 320 px phone); its dashed grey
+   arrow, title and the legend say it. */
+#ui .town-map .tw-label.exit.later { display: none; }
 #ui .town-map .tw-label.tw-ruler { left: 0; top: 0; visibility: hidden; }
 
 /* TM5: houses. A clear 44 px target on every house (under the pins); its name shows on hover, focus, a long press or a tap. */

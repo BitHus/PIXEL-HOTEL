@@ -2,8 +2,11 @@
 // (e2e/tools/town-shots.mjs -> docs/art-sheets/town-city-*.png). ?at=c,r ?yaw=deg ?zoom=1 ?season=midwinter ?night=1 ?fade=c,r (the
 // avatar's cell for the house fade) ?run=seconds (let the town live that long first: walkers walk, pairs talk in bubbles). window.__town.shot({ at, yaw, zoom }) moves the camera and draws one frame.
 import * as THREE from 'three';
-import { applyChange, createNewPlayer, saveKey, squareFestivalAt, squareRoom, squareScene, toSaveText } from '@pixel-hotel/shared';
+import { applyChange, createNewPlayer, getFurnitureType, saveKey, squareFestivalAt, squareRoom, squareScene, squareViewItems, toSaveText } from '@pixel-hotel/shared';
 import { LocalGameAPI } from '../../api/localGameAPI.ts';
+import { YAW } from '../core/facing.ts';
+import { furnitureModel } from '../models.ts';
+import { freeYaw, itemPose3d } from '../room/itemPose.ts';
 import { memoryStorage } from '../../api/saveStorage.ts';
 import { setSquareFestival } from './squareFestival3d.ts';
 import { buildSquareLife } from './squareLife3d.ts';
@@ -46,6 +49,16 @@ async function main(): Promise<void> {
   scene.add(world.group);
   const stalls = buildStalls(scene, { ...(await api.getSquare()), festival });
   const life = buildSquareLife(scene, squareScene(), 1, null, {});
+  // SQ1: the registered pieces the room view draws in the game (the plaza benches), placed the room view's way.
+  const room = squareRoom();
+  for (const item of squareViewItems(squareScene())) {
+    const type = getFurnitureType(item.typeId);
+    const model = furnitureModel(item.typeId, type.w, type.d);
+    const p = itemPose3d(room, item, type, null);
+    model.position.set(p.x, p.y, p.z);
+    model.rotation.y = freeYaw(YAW[item.facing], item.rot);
+    scene.add(model);
+  }
   let camera = windowCamera({ x: 24, z: 30 }, Math.PI / 4, 1, innerWidth / innerHeight);
   const shot = (o: { at?: [number, number]; yaw?: number; zoom?: number; fade?: [number, number] | null }): void => {
     const at = o.at ?? [24, 30];

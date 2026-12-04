@@ -1,0 +1,13 @@
+import {enter} from './_t4d_enter.mjs'; import {chromium,ARGS,open,maker} from './_t4d_lib.mjs';
+const W=+process.argv[2]||412,H=+process.argv[3]||915;
+const b=await chromium.launch(ARGS);
+const a=await open(b,W,H,{letters:false}); const {page,shot,log,touch}=a;
+await page.goto('https://pocketbarrel.com/?e2e'); await page.waitForTimeout(5000);
+await maker(page); await page.waitForTimeout(6000);
+await page.screenshot({path:`../docs/tester-4dec-day/${W}-s01-fountain-2x.png`,clip:{x:W*0.55,y:H*0.28,width:W*0.4,height:H*0.14}});
+await page.evaluate(()=>window.__ph3d.view?.zoomBy?.(1.8)); 
+console.log(await page.evaluate(()=>JSON.stringify(Object.keys(window.__ph3d.cat))));
+await enter(page,touch,W,H);
+console.log(await page.evaluate(()=>{const c=window.__ph3d.cat;try{return JSON.stringify({pos:c.pos||c.position||null,keys:Object.keys(c)})}catch(e){return String(e)}}));
+await shot('s02-tavern'); 
+console.log(log); await b.close();

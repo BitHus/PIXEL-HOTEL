@@ -1,0 +1,181 @@
+// BAIT TRAY (owner 4 Dec: "the fishing thing with bait is very awkward in looks and play"): a small tackle tray above the hotbar,
+// shown ONLY by fishable water between casts (rules baitRow.ts): a rod mark, ONE round bait slot (the dish's icon + a count badge, or
+// an empty hook = no bait) and one plain line saying what the bait does (the real rule, shared/src/fishBait.ts: the next cast is a rare
+// or better fish of the dish's family; the dish is used up) with the little icons of the fish it can bring. A tap on the slot opens a
+// mini sheet of round slots (No bait + every bait dish in the bag); the choice is remembered on this device. Lantern Dark, 44 px
+// touch targets, never over a panel (lakeBait3d.css). No rules here: what is bait comes from @pixel-hotel/shared.
+import {
+  baitEffectText,
+  baitFishIds,
+  baitOffers,
+  defaultBait,
+  FAMILY_FISH_WORDS,
+  getCatchType,
+  type BaitOffer,
+  type MaterialId,
+} from '@pixel-hotel/shared';
+import { el } from '../../ui/dom.ts';
+import { gainIconUrl } from '../../ui/itemIcon.ts';
+import { baitTrayBottom } from './baitRow.ts';
+
+/** The device key of the remembered bait (a dish id, '' = no bait). */
+export const BAIT_PREF_KEY = 'pixel-hotel.bait';
+
+const HOOK_SVG =
+  '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 2v12a4 4 0 1 1-8 0v-2" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M4 12l-2 2.5M4 12l2.4 1.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="2.6" r="1.6" fill="currentColor"/></svg>';
+const ROD_SVG =
+  '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 21L20 4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="7" cy="17" r="2.6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M20 4c1.5 3 1.5 7 0 11" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="1.6 1.6"/></svg>';
+
+function readPref(): string | null {
+  try {
+    return localStorage.getItem(BAIT_PREF_KEY);
+  } catch {
+    return null;
+  }
+}
+function writePref(dish: string): void {
+  try {
+    localStorage.setItem(BAIT_PREF_KEY, dish);
+  } catch {
+    // private mode: the choice lasts this session only
+  }
+}
+
+export interface BaitTray {
+  /** The bait for the next cast (null = none). */
+  readonly pick: BaitOffer | null;
+  /** Re-read the bag (after a catch, a cast, entering a place). */
+  refresh(materials: Partial<Record<MaterialId, number>>): void;
+  /** Show or hide (the caller applies baitTrayShown). */
+  show(on: boolean): void;
+  readonly shown: boolean;
+}
+
+export function createBaitTray(ui: HTMLElement): BaitTray {
+  let offers: BaitOffer[] = [];
+  let pick: BaitOffer | null = null;
+  let memo: string | null = readPref(); // the remembered dish ('' = no bait); kept in memory too (private mode)
+  let shown = false;
+
+  const tray = el('div', 'ui-hud bait-tray');
+  tray.hidden = true;
+  const rod = el('span', 'bait-rod');
+  rod.innerHTML = ROD_SVG;
+  const slot = el('button', 'bait-slot');
+  slot.type = 'button';
+  const info = el('div', 'bait-info');
+  const name = el('div', 'bait-name');
+  const effect = el('div', 'bait-effect');
+  const fish = el('div', 'bait-fish');
+  info.append(name, effect, fish);
+  tray.append(rod, slot, info);
+  const sheet = el('div', 'ui-hud bait-sheet');
+  sheet.hidden = true;
+  ui.append(tray, sheet);
+
+  const place = (): void => {
+    const bar = ui.querySelector<HTMLElement>('.hotbar');
+    const r = bar?.getBoundingClientRect();
+    const bottom = baitTrayBottom(window.innerHeight, r && r.height > 0 ? r.top : null);
+    tray.style.bottom = `${bottom}px`;
+    sheet.style.bottom = `${bottom + 66}px`;
+  };
+  window.addEventListener('resize', () => shown && place());
+
+  const slotFace = (b: HTMLElement, o: BaitOffer | null): void => {
+    b.replaceChildren();
+    if (!o) {
+      const hook = el('span', 'bait-hook');
+      hook.innerHTML = HOOK_SVG;
+      b.append(hook);
+      return;
+    }
+    const img = el('img', 'bait-icon');
+    img.src = gainIconUrl(o.dish);
+    img.alt = '';
+    b.append(img, el('span', 'bait-count', String(o.count)));
+  };
+
+  const draw = (): void => {
+    slotFace(slot, pick);
+    slot.classList.toggle('empty', !pick);
+    slot.setAttribute('aria-label', pick ? `Bait: ${pick.name}, ${pick.count} left. Tap to change.` : 'No bait. Tap to choose bait.');
+    fish.replaceChildren();
+    if (pick) {
+      name.textContent = `${pick.name} on the hook`;
+      effect.textContent = baitEffectText(pick.family);
+      for (const id of baitFishIds(pick.family)) {
+        const i = el('img', 'bait-fish-icon');
+        i.src = gainIconUrl(id);
+        i.alt = getCatchType(id).name;
+        i.title = getCatchType(id).name;
+        fish.append(i);
+      }
+    } else if (offers.length > 0) {
+      name.textContent = 'No bait';
+      effect.textContent = 'Tap the hook to add bait for rarer fish.';
+    } else {
+      name.textContent = 'No bait';
+      effect.textContent = `Cook a roasted turnip: bait for ${FAMILY_FISH_WORDS.pond}.`;
+    }
+  };
+
+  const closeSheet = (): void => {
+    sheet.hidden = true;
+    slot.classList.remove('open');
+  };
+  const choose = (o: BaitOffer | null): void => {
+    pick = o;
+    memo = o ? o.dish : '';
+    writePref(memo);
+    closeSheet();
+    draw();
+  };
+  const openSheet = (): void => {
+    sheet.replaceChildren();
+    const opt = (o: BaitOffer | null): void => {
+      const b = el('button', 'bait-slot bait-opt');
+      b.type = 'button';
+      slotFace(b, o);
+      b.classList.toggle('empty', !o);
+      b.classList.toggle('on', o ? pick?.dish === o.dish : !pick);
+      b.setAttribute('aria-label', o ? `${o.name}: bait for ${FAMILY_FISH_WORDS[o.family]}` : 'No bait');
+      b.title = o ? `${o.name}: ${FAMILY_FISH_WORDS[o.family]}` : 'No bait';
+      b.addEventListener('click', () => choose(o));
+      sheet.append(b);
+    };
+    opt(null);
+    for (const o of offers) opt(o);
+    if (offers.length === 0) sheet.append(el('div', 'bait-sheet-note', 'No bait in the bag yet.'));
+    sheet.hidden = false;
+    slot.classList.add('open');
+  };
+  slot.addEventListener('click', () => (sheet.hidden ? openSheet() : closeSheet()));
+  // A press anywhere else closes the sheet (it never blocks the room).
+  window.addEventListener('pointerdown', (e) => {
+    if (!sheet.hidden && !sheet.contains(e.target as Node) && !slot.contains(e.target as Node)) closeSheet();
+  }, true);
+
+  return {
+    get pick() {
+      return pick;
+    },
+    get shown() {
+      return shown;
+    },
+    refresh(materials) {
+      offers = baitOffers(materials);
+      // The remembered dish while the bag holds it (a used-up bait comes back by itself once you cook more).
+      pick = defaultBait(offers, memo);
+      draw();
+      if (!sheet.hidden) openSheet();
+    },
+    show(on) {
+      if (on === shown) return;
+      shown = on;
+      tray.hidden = !on;
+      if (on) place();
+      else closeSheet();
+    },
+  };
+}

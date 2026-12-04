@@ -17,6 +17,7 @@ import { HUD_BAKE, HUD_CANDIDATES, HUD_SHAPES } from './hudCharms3d.ts';
 import { PACK_BAKE, PACK_SHAPES } from './packCharms3d.ts';
 import { cropProduce } from '../blocks/cropModels3d.ts';
 import { seedSack } from './seedSackCharm3d.ts';
+import { objectModel } from './objectCharms3d.ts';
 import { ICON_CROP_BOTTOM, ICON_TURN, bakeList, beerVariants, furnitureReview, type BakeItem } from './iconBakeList.ts';
 
 const q = new URLSearchParams(location.search);
@@ -59,6 +60,16 @@ const matOf = (c: string, flat: boolean): THREE.Material => {
 /** The model of one bake item, posed: 'face' things turned to the camera (tools -45 degrees), 'stand' things upright. */
 function build(item: BakeItem): THREE.Group {
   // FV4: a crop = its harvested 3D model, a crop seed = the seed sack with that crop leaning on it; same rig and turn as 'stand'
+  // ICON AUDIT 4 DEC: an 'obj' item = a whole model built by fx/objectCharms3d.ts (dishes, seed pods, garments ...), same turn as 'stand'
+  if (item.obj) {
+    const g = new THREE.Group();
+    const inner = objectModel(item.obj);
+    if (inner) {
+      inner.rotation.y = -0.12;
+      g.add(inner);
+    }
+    return g;
+  }
   if (item.crop || item.seed) {
     const g = new THREE.Group();
     const inner = item.crop ? cropProduce(item.crop, true) : seedSack(item.seed!, new THREE.Vector3(Math.sin(ISO_YAW0 + 0.12), 0, Math.cos(ISO_YAW0 + 0.12)));
@@ -183,7 +194,7 @@ function bake(item: BakeItem): Record<number, string> {
   // ICONS R11: a world model can draw past its vertices (flame cards, glows: lamp, torch, candles, brazier), so model items are fitted
   // a second time to the PIXELS of a first render: centred, same FILL, never touching the 2 px margin.
   // HUD ICONS R15: the HUD charms too (their discs are held to 0.5 px centring by hudIconCentre.test.ts: pixels, not vertices).
-  if (item.model || item.crop || item.seed || HUD_BAKE.includes(item)) {
+  if (item.model || item.crop || item.seed || item.obj || HUD_BAKE.includes(item)) {
     let box = alphaBox();
     // TP5: CLIP the bottom share of the picture away (trophy plinths: a screen-level cut through the plinth), then fit the rest, so the
     // topper reads bigger and the icon keeps the family frame (centred, 2 px margin)

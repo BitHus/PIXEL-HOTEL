@@ -4,7 +4,7 @@
     {
       "season": "midwinter",
       "name": "Midwinter Lights",
-      "sign": { "text": "Midwinter Lights", "col": 24, "row": 21 },
+      "sign": { "text": "Midwinter Lights", "col": 24, "row": 22 },
       "garland": ["forest", "green"],
       "bulbs": ["gold", "crimson", "butter", "sky"],
       "lantern": "gold",

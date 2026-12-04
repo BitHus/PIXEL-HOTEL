@@ -6,9 +6,11 @@
 
 import {
   applyChange,
+  baitFitsRanks,
   baitOk,
   baitPool,
   bonusesOf,
+  waterTierOf,
   FISH_FAMILIES,
   bucketOf,
   castBodyNear,
@@ -146,6 +148,10 @@ export const realmWaterApi = {
   /** A cast session into `body`; with GP3-9 bait only that family at rare or better, and the dish is used up (ledger) only when the session exists. */
   bodySession(h: LocalGameAPI, body: WaterBody, bait?: FishBait): FishSession | null {
     if (bait && (!FISH_FAMILIES.includes(bait.family) || !baitOk(bait.dish, bait.family))) return null;
+    // BAIT 4 DEC: water too small for any bait fish (a small pond bites commons only) casts without bait and the dish stays in the bag
+    // (before: the baited roll found no catch of an allowed rank and the cast threw).
+    const tier = waterTierOf(factsOf(body));
+    if (bait && tier && !baitFitsRanks(bait.family, tier.ranks)) bait = undefined;
     const cond = conditionsOf(h, realmApi.grid(h), body);
     const s = newBodySession({ ...factsOf(body), region: body.region }, h.rng, h.state.player.gear, bonusesOf(h.state.player), stockedIn(h.state.realm, body), bait ? baitPool(bait.family) : undefined, cond);
     if (!s) return null;

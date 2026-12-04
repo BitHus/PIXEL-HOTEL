@@ -29,6 +29,21 @@ function spliceMarker(): THREE.Group {
   return spliceTemplate.clone();
 }
 
+let wetTemplate: THREE.Group | null = null;
+/** FV7 WATERED: a dark wet soil patch at the plant's foot while it is watered in its growth stage (one template, cloned: instanced). */
+function wetPatch(): THREE.Group {
+  if (!wetTemplate) {
+    wetTemplate = new THREE.Group();
+    cyl(wetTemplate, 0.36, 0.36, 0.012, 'walnut', 0, 0.007, 0, 14);
+  }
+  return wetTemplate.clone();
+}
+
+/** FV7: the plant shows the wet soil patch now (watered in the stage it is in; the next stage may be watered again). Pure. */
+export function plantIsWet(plant: Plant, stage: string): boolean {
+  return plant.watered !== undefined && plant.watered === stage;
+}
+
 interface View {
   root: THREE.Group;
   key: string;
@@ -83,7 +98,8 @@ export class RealmPlants3d {
       const c = parseRealmKey(host);
       if (!c) continue;
       const s = plantState(plant, now);
-      const key = `${plant.seed}:${s.stage}:${s.spliced}`;
+      const wet = plantIsWet(plant, s.stage);
+      const key = `${plant.seed}:${s.stage}:${s.spliced}:${wet}`;
       const had = this.views.get(host);
       if (had?.key === key) continue;
       if (had) {
@@ -95,6 +111,7 @@ export class RealmPlants3d {
       root.rotation.y = ((c.x * 7 + c.z * 13) % 8) * 0.4; // a little variety
       root.add(plantModel(plant.seed, s.stage));
       if (s.spliced) root.add(spliceMarker());
+      if (wet) root.add(wetPatch());
       let glint: THREE.Mesh | null = null;
       if (s.ripe) {
         glint = new THREE.Mesh(glintGeo, mat('butter', 1.6));

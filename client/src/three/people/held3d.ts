@@ -70,6 +70,16 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
     a(B(0.035, 0.95, 0.035), 'oak', 0, 0.05, 0.04);
     a(C(0.05, 0.12, 0.22, 8), 'sand', 0, -0.5, 0.04);
   },
+  // FV7: the watering can hangs from the fist by its top handle like the lantern: a chunky copper pot, a dark rim, the spout tilted
+  // forward-up with a round rose (same parts as the bag icon, fx/iconCharms3d.ts toolWateringCan).
+  can: (a) => {
+    a(C(0.095, 0.105, 0.17, 12), metal('orange'), 0, -0.15, 0.03);
+    a(C(0.1, 0.1, 0.025, 12), metal('rust'), 0, -0.065, 0.03);
+    a(C(0.108, 0.108, 0.02, 12), metal('rust'), 0, -0.23, 0.03);
+    a(B(0.035, 0.09, 0.035), 'walnut', 0, -0.02, 0.03);
+    a(C(0.016, 0.026, 0.22, 6), metal('orange'), 0, -0.12, 0.17, -0.9);
+    a(C(0.045, 0.02, 0.05, 8), metal('rust'), 0, -0.05, 0.25, -0.9);
+  },
   ladle: (a) => {
     a(B(0.03, 0.34, 0.03), 'oak', 0, 0.1, 0.03);
     a(new THREE.SphereGeometry(0.06, 8, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), metal('silver'), 0, 0.3, 0.06);

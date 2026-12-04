@@ -1,0 +1,11 @@
+import { start } from './_t3e_lib.mjs';
+const [,, key, W, H, q] = process.argv;
+const t = await start(key,+W,+H,q); const {page,shot,log}=t;
+const clk=(n)=>page.evaluate((n)=>{const els=[...document.querySelectorAll('#ui *')].filter(e=>e.children.length<4&&e.textContent.trim()===n&&e.getBoundingClientRect().width>0); const e=els[els.length-1]; if(!e) return 'none'; e.click(); return e.tagName;},n);
+const info=()=>page.evaluate(()=>[...document.querySelectorAll('.ui-panel')].filter(e=>e.getBoundingClientRect().width>0).map(e=>e.innerText.replace(/\n/g,' / ').slice(0,1500)).join('=='));
+await page.evaluate(()=>{const s=window.__ph3d.api.state.player.seen; const n=Date.now(); s.wood={count:60,firstSeenAt:n}; s.cloth={count:12,firstSeenAt:n}; s.bone={count:250,firstSeenAt:n}; s.coal={count:3,firstSeenAt:n}; s['enemy:slime']={count:11,firstSeenAt:n}; s.turnip_seed={count:5,firstSeenAt:n};});
+await page.touchscreen.tap(385,28); await page.waitForTimeout(900); await clk('Book'); await page.waitForTimeout(1500); await shot('30-book');
+console.log(await info());
+const tabs=await page.evaluate(()=>[...document.querySelectorAll('.ui-panel button')].filter(b=>b.getBoundingClientRect().width>0).map(b=>b.textContent.trim().slice(0,20)+'@'+Math.round(b.getBoundingClientRect().x)+','+Math.round(b.getBoundingClientRect().y)));
+console.log(tabs.join('|')); await page.touchscreen.tap(60,132); await page.waitForTimeout(800); await shot('30-book-mat2'); await page.evaluate(()=>{const els=[...document.querySelectorAll('.ui-panel *')].filter(e=>e.scrollHeight>e.clientHeight+20&&getComputedStyle(e).overflowY!=='visible'); const e=els[els.length-1]; if(e)e.scrollTop=250;}); await page.waitForTimeout(400); await shot('30-book-scroll');
+console.log('LOG',log.join('\n')); await t.b.close();

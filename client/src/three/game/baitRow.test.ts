@@ -1,14 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { baitChipWidth, BAIT_MAX_W, BAIT_MIN_W } from './baitRow.ts';
+import { BAIT_TRAY_GAP, baitTrayBottom, baitTrayShown, waterNear } from './baitRow.ts';
 
-describe('baitChipWidth', () => {
-  it('fits three chips in a phone row', () => {
-    const w = baitChipWidth(388);
-    expect(w * 3 + 12).toBeLessThanOrEqual(388);
-    expect(w).toBeGreaterThanOrEqual(BAIT_MIN_W);
+describe('bait tray rules', () => {
+  it('shows only by the water, between casts, in a fishing place', () => {
+    expect(baitTrayShown({ place: true, nearWater: true, lineOut: false })).toBe(true);
+    expect(baitTrayShown({ place: true, nearWater: false, lineOut: false })).toBe(false);
+    expect(baitTrayShown({ place: true, nearWater: true, lineOut: true })).toBe(false);
+    expect(baitTrayShown({ place: false, nearWater: true, lineOut: false })).toBe(false);
   });
-  it('clamps wide and tiny rows', () => {
-    expect(baitChipWidth(2000)).toBe(BAIT_MAX_W);
-    expect(baitChipWidth(10)).toBe(BAIT_MIN_W);
+  it('finds water within the reach ring, not beyond', () => {
+    const lake = (q: { x: number; y: number }): boolean => q.x >= 500;
+    expect(waterNear({ x: 450, y: 0 }, lake, 100)).toBe(true);
+    expect(waterNear({ x: 300, y: 0 }, lake, 100)).toBe(false);
+    expect(waterNear({ x: 600, y: 0 }, lake, 100)).toBe(true);
+  });
+  it('sits just above the hotbar, with a fallback', () => {
+    expect(baitTrayBottom(800, 700)).toBe(100 + BAIT_TRAY_GAP);
+    expect(baitTrayBottom(800, null)).toBe(96 + BAIT_TRAY_GAP);
+    expect(baitTrayBottom(800, 0)).toBe(96 + BAIT_TRAY_GAP);
   });
 });

@@ -1,0 +1,14 @@
+import {chromium,ARGS,open,toTavern} from './_t4d3_lib2.mjs';
+import {pinch} from './_t4d3_lib3.mjs';
+const W=+process.argv[2]||412,H=+process.argv[3]||915;
+const b=await chromium.launch(ARGS);
+const a=await open(b,W,H); const {page,shot,log,txt}=a;
+await toTavern(a,W);
+await page.evaluate(async()=>{const api=window.__ph3d.api;api.debugGiveFurniture(['claw_cabinet']);
+ const it=api.state.items.filter(i=>i.typeId==='claw_cabinet').pop();
+ await api.placeItem(it.uid,{center:{x:96,y:240},facing:'down',snap:'grid'});});
+await page.waitForTimeout(1500);
+await page.reload(); await page.waitForTimeout(6000); console.log(await txt(200)); await shot('l00');
+await pinch(a,W,H,-1,1);await shot('l01');
+console.log(await page.evaluate(()=>[window.__ph3d.api.state.currentRoomId,window.__ph3d.api.state.items.length]));
+console.log(log);await b.close();

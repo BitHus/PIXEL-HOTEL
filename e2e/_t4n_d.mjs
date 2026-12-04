@@ -1,0 +1,12 @@
+import {chromium,ARGS,open,maker} from './_t4n_lib.mjs';
+const W=+process.argv[2]||412,H=+process.argv[3]||915;
+const b=await chromium.launch(ARGS);
+const a=await open(b,W,H); const {page,shot,log,touch}=a;
+await page.goto('https://pocketbarrel.com/?e2e'); await page.waitForTimeout(5000);
+await maker(page); await page.waitForTimeout(8000);
+const pulses=()=>page.evaluate(()=>[...document.querySelectorAll('[class*=pulse],[class*=glow],[class*=pk-hl],[class*=guide]')].map(e=>{const b=e.getBoundingClientRect();return e.tagName+'.'+String(e.className).slice(0,60)+' '+Math.round(b.x)+','+Math.round(b.y)+' '+Math.round(b.width)+'x'+Math.round(b.height)}));
+console.log('p0',await pulses()); await shot('d01');
+await touch('touchStart',[{x:W*0.5,y:H*0.55,id:1}]);await page.waitForTimeout(80);await touch('touchEnd',[]);await page.waitForTimeout(3000);
+console.log('p1',await pulses());
+console.log('ids',await page.evaluate(()=>[...document.querySelectorAll('button')].filter(e=>e.getBoundingClientRect().width>0).map(e=>(e.id||e.className)+'|'+(e.getAttribute('aria-label')||e.innerText).slice(0,20)+'|'+Math.round(e.getBoundingClientRect().x)+','+Math.round(e.getBoundingClientRect().y)).join('\n')));
+console.log('log',log); await b.close();

@@ -1,0 +1,15 @@
+import fs from 'fs'; import {chromium,ARGS,open,maker} from './_t4d_lib.mjs';
+const W=+process.argv[2]||412,H=+process.argv[3]||915;
+const b=await chromium.launch(ARGS);
+const a=await open(b,W,H,{letters:false}); const {page,shot,log,touch}=a;
+await page.goto('https://pocketbarrel.com/?e2e'); await page.waitForTimeout(5000);
+await maker(page); await page.waitForTimeout(6000);
+const tapL=async(re)=>{const p=await page.evaluate((s)=>{const e=[...document.querySelectorAll('button,[role=button],.tab,[class*=tab]')].find(x=>new RegExp(s,'i').test((x.getAttribute('aria-label')||'')+' '+x.innerText)&&x.getBoundingClientRect().width>0);if(!e)return null;const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]},re);if(p)await page.touchscreen.tap(...p);return p;};
+await page.waitForTimeout(3000);
+console.log('letter',await tapL('letter')); await page.waitForTimeout(1200); await shot('o01-letter');
+console.log((await page.evaluate(()=>document.body.innerText)).replace(/\n/g,' | ').slice(0,500));
+await page.touchscreen.tap(W-30,28); await page.waitForTimeout(1000); await shot('o02-menu');
+console.log((await page.evaluate(()=>document.body.innerText)).replace(/\n/g,' | ').slice(0,500));
+console.log('skills',await tapL('^\s*Skills')); await page.waitForTimeout(1200); await shot('o03-skills');
+console.log((await page.evaluate(()=>document.body.innerText)).replace(/\n/g,' | ').slice(0,300));
+console.log(log); await b.close();

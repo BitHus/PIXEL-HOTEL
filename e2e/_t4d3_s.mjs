@@ -1,0 +1,14 @@
+import {chromium,ARGS,open,maker} from './_t4d3_lib.mjs';
+import {pinch} from './_t4d3_lib3.mjs';
+const W=+process.argv[2]||412,H=+process.argv[3]||915;
+const b=await chromium.launch(ARGS);
+const a=await open(b,W,H); const {page,shot,log,txt,tapB}=a;
+await page.goto('https://pocketbarrel.com/?e2e'); await page.waitForTimeout(4000);
+await maker(page); await page.waitForTimeout(3000);
+await page.evaluate(()=>localStorage.setItem('ph3d:pixel-hotel.guide-v2',JSON.stringify({active:true,legacyDone:false,done:['zoom','walk','holdwalk','menu','pour','serve','coins','barrel','collect','load','cellar','stove'],skipped:[],bonus:[]})));
+await page.reload(); await page.waitForTimeout(6000);
+await shot('s01'); console.log(await txt(300));
+await tapB('Guide: your next'); await page.waitForTimeout(800); await shot('s02-card'); console.log(await txt(400));
+await tapB('Worlds'); await page.waitForTimeout(2500); await shot('s03-worlds');
+console.log(await page.evaluate(()=>[...document.querySelectorAll('[aria-label]')].filter(x=>/farm/i.test(x.getAttribute('aria-label'))&&x.getBoundingClientRect().width>0).map(x=>x.getAttribute('aria-label')+'@'+Math.round(x.getBoundingClientRect().x)+','+Math.round(x.getBoundingClientRect().y)).join(' ; ')));
+console.log(log);await b.close();

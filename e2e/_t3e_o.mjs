@@ -1,0 +1,11 @@
+import { start } from './_t3e_lib.mjs';
+const [,, key, W, H, q] = process.argv;
+const t = await start(key,+W,+H,q); const {page,shot,log}=t;
+await page.evaluate(()=>{const a=window.__ph3d.api; a.state.player.gear.push('copper_shovel');});
+await page.touchscreen.tap(382,693); await page.waitForTimeout(1500);
+await page.evaluate(()=>{const e=[...document.querySelectorAll('#ui button')].filter(b=>/^Your land/.test(b.textContent.trim())&&b.getBoundingClientRect().width>0).pop(); e.click();});
+await page.waitForTimeout(9000);
+await page.mouse.click(100,250); await page.waitForTimeout(3000);
+await page.mouse.move(300,790); await page.mouse.down();
+for(let i=0;i<5;i++){ await shot('23-p'+i); await page.waitForTimeout(40);} await page.mouse.up();
+console.log('LOG',log.join('\n')); await t.b.close();

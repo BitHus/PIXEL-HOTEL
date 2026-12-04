@@ -246,7 +246,7 @@ async function start(): Promise<void> {
             // TM3: on the big town the sun's shadow box follows the avatar (core/sunFollow.ts); null = back to the room's middle.
             sunFollow: (at: { x: number; z: number } | null) => stage.sunFollow(at),
             hudForSquare: (on: boolean) => {
-              invRef?.setPlacing(on);
+              invRef?.setSquare(on); // its own hide reason: a build ghost or the realm never fights it (inventory3d hotbarHidden)
               build.build.button.hidden = on;
               document.body.classList.toggle('in-square3d', on); // the letter envelope waits out of sight here (updateLetter3d.css)
             },

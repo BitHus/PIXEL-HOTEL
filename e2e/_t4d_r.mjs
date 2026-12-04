@@ -1,0 +1,11 @@
+import {enter} from './_t4d_enter.mjs'; import {chromium,ARGS,open,maker} from './_t4d_lib.mjs';
+const W=+process.argv[2]||412,H=+process.argv[3]||915;
+const b=await chromium.launch(ARGS);
+const a=await open(b,W,H,{letters:false}); const {page,shot,log}=a;
+await page.goto('https://pocketbarrel.com/?e2e'); await page.waitForTimeout(5000);
+await maker(page); await page.waitForTimeout(6000);
+await enter(page,a.touch,W,H);
+console.log(await page.evaluate(()=>JSON.stringify(Object.keys(window.__ph3d.api.state.bag)+JSON.stringify(window.__ph3d.api.state.bag.materialQty||window.__ph3d.api.state.bag.qty||'').slice(0,200))));
+await page.evaluate(()=>{const m=window.__ph3d.api.state.player.materials;['mudfin','pebble_perch','lantern_carp','stripe_pike','moss_catfish','moonscale_eel','glass_sturgeon','old_king_barbel','copper_trout','glowgill','pearl','old_boot'].forEach(id=>{m[id]=1;});});
+await page.touchscreen.tap(232,883); await page.waitForTimeout(800); await page.evaluate(()=>{}); await page.waitForTimeout(1200); await shot('r01-bag'); const t=await page.evaluate(()=>[...document.querySelectorAll('button')].filter(e=>/Fish|Other|Food/.test(e.innerText)&&e.getBoundingClientRect().width>0).map(e=>e.innerText+'@'+Math.round(e.getBoundingClientRect().y)).join(','));console.log(t);
+await b.close();

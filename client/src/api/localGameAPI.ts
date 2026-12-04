@@ -19,7 +19,7 @@ import {
   type FishUpdate, type LakesideView, type BookTab, type FarmView, type FoodId, type SeedId, type DungeonInput,
   type DungeonRun, type RunUpdate, type RunView, type ShopGearId, type MaterialId, type TavernClientEvent,
   type TavernEvent, type TavernView, type DrinkTier, type TavernWorld, type CaskView, type DrinkId, type MenuRowView, type BuyResult,
-  type StyleKind, type Rng, type NewPlayerChoice, type ServeResult, type SplicePreview,
+  type StyleKind, type WorldType, type Rng, type NewPlayerChoice, type ServeResult, type SplicePreview,
   type Avatar, type AvatarLook, type BagTab, type SlotLayout, type SlotRef, type ChatLine, type FurnitureItem,
   type GameAPI, type GameState, type Inventory, type ItemsResult, type NavGrid, type PlaceAt, type PlacingSession, type SnapMode,
   type Player, type Point, type Rect, type Room, type RoomState, type SitResult,
@@ -61,6 +61,9 @@ import { realmApi } from './realmApi.ts';
 import { realmForageApi } from './realmForageApi.ts';
 import { realmFindsApi } from './realmFindsApi.ts';
 import { realmWaterApi } from './realmWaterApi.ts';
+import { wateringApi } from './wateringApi.ts';
+import { pageWaterFlag, pageWeatherFlag } from './wateringFlag.ts';
+import { WATERING_ENABLED, type RealmChunkList, type Weather } from '@pixel-hotel/shared';
 import type { DailyFindView, ForageView, RealmFindResult, RealmForageResult } from '@pixel-hotel/shared';
 import type { PondStockView, StockedPond, RealmFishResult, RealmStockResult, RealmWaterResult, WaterBodyView } from '@pixel-hotel/shared';
 import type { Face, RealmBody, RealmCell, RealmDropsView, RealmGrid, RealmResult, RealmTreeView, RealmView } from '@pixel-hotel/shared';
@@ -304,6 +307,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async buyCatalog(typeId: string): Promise<BuyResult | null> { return catalogApi.buyCatalog(this, typeId); }
   async buyStyle(kind: StyleKind, id: string): Promise<boolean> { return roomsApi.buyStyle(this, kind, id); }
   async applyStyle(roomId: number, kind: StyleKind, id: string): Promise<Room | null> { return roomsApi.applyStyle(this, roomId, kind, id); }
+  async setWorldType(roomId: number, type: WorldType | null): Promise<Room | null> { return roomsApi.setWorldType(this, roomId, type); }
   async paintFloor(roomId: number, from: { c: number; r: number }, to: { c: number; r: number }, id: string): Promise<Room | null> { return roomsApi.paintFloor(this, roomId, from, to, id); }
   async placeBlock(c: number, r: number, blockId: string, facing?: number): Promise<BlockResult> { return blocksFarmApi.placeBlock(this, c, r, blockId, facing); }
   async undoBlockLine(cells: readonly UndoCell[], blockId: string): Promise<{ room: Room; returned: number } | null> { return blocksFarmApi.undoBlockLine(this, cells, blockId); }
@@ -689,6 +693,14 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   realmChopAt = -Infinity;
   async realmChop(host: RealmCell): Promise<RealmResult> { return realmApi.realmChop(this, host); }
   async realmWater(host: RealmCell): Promise<RealmResult> { return realmApi.realmWater(this, host); }
+  async getWateringCan(): Promise<{ on: boolean; owned: boolean }> { return wateringApi.getWateringCan(this); }
+  async realmRain(): Promise<{ watered: RealmCell[]; changed: RealmChunkList } | null> { return wateringApi.realmRain(this); }
+  /** FV7: overrides config WATERING_ENABLED for this API (undefined = the ?water= page switch, else the config). */
+  watering: boolean | undefined = pageWaterFlag() ?? undefined;
+  /** FV7 rain: the weather the API uses instead of the LW7 sky clock (null = the clock; the ?weather= debug sky sets it). */
+  weatherForce: Weather | null = pageWeatherFlag();
+  /** FV7: watering is switched on for this API. */
+  wateringOn(): boolean { return this.watering ?? WATERING_ENABLED; }
   async realmPlantTree(host: RealmCell, sapling: SeedId): Promise<RealmResult> { return realmApi.realmPlantTree(this, host, sapling); }
   async getRealmTrees(): Promise<RealmTreeView[]> { return realmApi.getRealmTrees(this); }
   // G6 WILD PATCHES (client/src/api/realmForageApi.ts).

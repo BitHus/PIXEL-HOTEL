@@ -110,7 +110,7 @@ export const dungeonApi = {
   },
 
   async forge(h: LocalGameAPI, piece: GearId): Promise<GainList | null> {
-    const next = forgePiece(h.state, piece, h.now());
+    const next = forgePiece(h.state, piece, h.now(), h.wateringOn()); // FV7: the watering can only while watering is on (?water=1 trial)
     if (!next) return null;
     h.commit(next);
     return [gain(piece)];

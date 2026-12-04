@@ -1474,12 +1474,12 @@
           "id": "plaza_pair",
           "cells": [
             [
-              26,
-              21
+              29,
+              23
             ],
             [
-              27,
-              21
+              30,
+              23
             ]
           ]
         },
@@ -1521,9 +1521,33 @@
     "items": [
       {
         "typeId": "square_fountain",
-        "col": 22,
-        "row": 17,
+        "col": 21,
+        "row": 16,
         "facing": "down"
+      },
+      {
+        "typeId": "square_rim",
+        "col": 23,
+        "row": 16,
+        "facing": "up"
+      },
+      {
+        "typeId": "square_rim",
+        "col": 23,
+        "row": 21,
+        "facing": "down"
+      },
+      {
+        "typeId": "square_rim",
+        "col": 21,
+        "row": 18,
+        "facing": "left"
+      },
+      {
+        "typeId": "square_rim",
+        "col": 26,
+        "row": 18,
+        "facing": "right"
       },
       {
         "typeId": "square_board",
@@ -1532,16 +1556,40 @@
         "facing": "down"
       },
       {
-        "typeId": "bench",
-        "col": 20,
+        "typeId": "square_bench",
+        "col": 19,
         "row": 15,
-        "facing": "down"
+        "facing": "right"
       },
       {
-        "typeId": "bench",
-        "col": 26,
+        "typeId": "square_bench",
+        "col": 28,
         "row": 15,
-        "facing": "down"
+        "facing": "left"
+      },
+      {
+        "typeId": "square_bench",
+        "col": 19,
+        "row": 21,
+        "facing": "right"
+      },
+      {
+        "typeId": "square_bench",
+        "col": 28,
+        "row": 21,
+        "facing": "left"
+      },
+      {
+        "typeId": "square_bench",
+        "col": 20,
+        "row": 23,
+        "facing": "up"
+      },
+      {
+        "typeId": "square_bench",
+        "col": 26,
+        "row": 23,
+        "facing": "up"
       },
       {
         "typeId": "square_bed",
@@ -1689,8 +1737,8 @@
         "theme": "tavern",
         "placeIn": "hotel",
         "appeal": 0,
-        "w": 128,
-        "d": 128,
+        "w": 192,
+        "d": 192,
         "height": 90,
         "blocks": true,
         "sittable": false,
@@ -1705,6 +1753,102 @@
           "dy": 24
         },
         "seats": [],
+        "baseValue": 1,
+        "rank": "common",
+        "inCatalog": false
+      },
+      {
+        "id": "square_rim",
+        "name": "Fountain rim",
+        "icon": {
+          "shape": "bench",
+          "colors": [
+            "silver",
+            "sky"
+          ]
+        },
+        "category": "square",
+        "theme": "tavern",
+        "placeIn": "hotel",
+        "appeal": 0,
+        "w": 64,
+        "d": 32,
+        "height": 15,
+        "blocks": false,
+        "sittable": true,
+        "surface": false,
+        "onSurface": false,
+        "wall": false,
+        "facings": [
+          "down",
+          "right",
+          "up",
+          "left"
+        ],
+        "standPoint": {
+          "dx": 0,
+          "dy": 24
+        },
+        "seats": [
+          {
+            "dx": -16,
+            "dy": -16,
+            "pose": "sit"
+          },
+          {
+            "dx": 16,
+            "dy": -16,
+            "pose": "sit"
+          }
+        ],
+        "baseValue": 1,
+        "rank": "common",
+        "inCatalog": false
+      },
+      {
+        "id": "square_bench",
+        "name": "Plaza bench",
+        "icon": {
+          "shape": "bench",
+          "colors": [
+            "oak",
+            "steel"
+          ]
+        },
+        "category": "square",
+        "theme": "tavern",
+        "placeIn": "hotel",
+        "appeal": 0,
+        "w": 64,
+        "d": 32,
+        "height": 28,
+        "blocks": true,
+        "sittable": true,
+        "surface": false,
+        "onSurface": false,
+        "wall": false,
+        "facings": [
+          "down",
+          "right",
+          "up",
+          "left"
+        ],
+        "standPoint": {
+          "dx": 0,
+          "dy": 24
+        },
+        "seats": [
+          {
+            "dx": -16,
+            "dy": -16,
+            "pose": "sit"
+          },
+          {
+            "dx": 16,
+            "dy": -16,
+            "pose": "sit"
+          }
+        ],
         "baseValue": 1,
         "rank": "common",
         "inCatalog": false

@@ -21,11 +21,12 @@ import { CHUNKY4_MODELS } from './models/chunky4.ts';
 import { MIDWINTER_MODELS } from './models/midwinter.ts';
 import { CHUNKY5_MODELS, CHUNKY5_SURFACES } from './models/chunky5.ts';
 import { TROPHY_MODELS } from './models/trophies.ts';
+import { MARKET_MODELS, MARKET_SURFACES } from './models/market6.ts';
 
 export { barrel } from './models/barrel.ts';
 
 /** The top of every surface piece in units (what onSurface items stand on). */
-export const SURFACE_Y: Record<string, number> = { ...TAVERN_SURFACES, ...KITCHEN_SURFACES, ...HOME_SURFACES, ...OUTDOOR_SURFACES, ...CANDY_SURFACES, ...CHUNKY5_SURFACES };
+export const SURFACE_Y: Record<string, number> = { ...TAVERN_SURFACES, ...KITCHEN_SURFACES, ...HOME_SURFACES, ...OUTDOOR_SURFACES, ...CANDY_SURFACES, ...CHUNKY5_SURFACES, ...MARKET_SURFACES };
 
 /** The builds from before furniture round 1 (kept so the dev gallery can show a before / after: ?old=1). */
 const HAND_MADE_OLD: Record<string, Build> = { ...TAVERN_MODELS, ...KITCHEN_MODELS, ...HOME_MODELS, ...WALL_MODELS, ...OUTDOOR_MODELS, ...CANDY_MODELS, ...STAIR_MODELS, ...CLAW_MODELS, ...GOLD_MODELS };
@@ -34,7 +35,7 @@ const HAND_MADE_OLD: Record<string, Build> = { ...TAVERN_MODELS, ...KITCHEN_MODE
 const SHOW_OLD = typeof location !== 'undefined' && location.pathname.endsWith('three-models.html') && new URLSearchParams(location.search).get('old') === '1';
 
 /** Every hand-made model by furniture type id; the round 1 + 2 chunky rebuilds (models/chunky.ts, chunky2.ts; docs/ART-FURNITURE-3D.md) win over the older builds. */
-export const HAND_MADE: Record<string, Build> = SHOW_OLD ? HAND_MADE_OLD : { ...HAND_MADE_OLD, ...CHUNKY_MODELS, ...CHUNKY2_MODELS, ...CHUNKY3_MODELS, ...CHUNKY4_MODELS, ...CHUNKY5_MODELS, ...MIDWINTER_MODELS, ...TROPHY_MODELS };
+export const HAND_MADE: Record<string, Build> = SHOW_OLD ? HAND_MADE_OLD : { ...HAND_MADE_OLD, ...CHUNKY_MODELS, ...CHUNKY2_MODELS, ...CHUNKY3_MODELS, ...CHUNKY4_MODELS, ...CHUNKY5_MODELS, ...MIDWINTER_MODELS, ...TROPHY_MODELS, ...MARKET_MODELS };
 
 /** EV3 soft tint: the opaque, non-glowing materials of a reused model lean TINT_AMOUNT toward the tint colour. One clone per material, so the draw calls stay as flat as the plain model. */
 const TINT_AMOUNT = 0.32;

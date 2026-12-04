@@ -329,13 +329,28 @@ describe('owner 4 Dec: real water', () => {
     expect(banks.some((v) => v === 0)).toBe(true);
   });
 
-  it('the fountain adds a basin disc, a bowl disc and four falls; the whole is ONE animated mesh, and ice (no mesh) in a snowy festival is the caller\'s choice', () => {
+  it('SQ1: the fountain adds a basin, two bowls, falls from both bowls, four jets, a sparkle ring and coins; the whole is ONE animated mesh, and ice (no mesh) in a snowy festival is the caller\'s choice', () => {
+    const F = FOUNTAIN_WATER;
     const canal = townWaterBuffer(null);
     const all = townWaterBuffer({ x: 24, z: 19 });
-    const falls = all.water.filter((v, i) => i % 2 === 1 && v === 1).length / 4;
-    expect(falls).toBe(FOUNTAIN_WATER.falls);
-    expect(all.idx.length / 3 - canal.idx.length / 3).toBe(12 + 8 + FOUNTAIN_WATER.falls * 2);
-    expect(FOUNTAIN_WATER.bowlY).toBeGreaterThan(FOUNTAIN_WATER.basinY + 0.5);
+    const kinds = all.water.filter((_v, i) => i % 2 === 1);
+    // Streams and jets (kind 1): 4 corners a fall, 2 x 5 points a jet (4 segments).
+    expect(kinds.filter((v) => v === 1).length).toBe(F.falls * 2 * 4 + F.jets * 10);
+    expect(kinds.filter((v) => v === 2).length).toBe(24);
+    expect(kinds.filter((v) => v === 3).length).toBe(F.coins * 4);
+    // Triangles: discs 12 + 10 + 8, falls 2 each, jets 8 each, the sparkle ring 24, coins 2 each (about 120: the water mesh stays tiny).
+    expect(all.idx.length / 3 - canal.idx.length / 3).toBe(12 + 10 + 8 + F.falls * 2 * 2 + F.jets * 8 + 24 + F.coins * 2);
+    expect(F.bowlY).toBeGreaterThan(F.basinY + 0.5);
+    expect(F.topY).toBeGreaterThan(F.bowlY + 0.5);
+    // The jets start inside the basin and land short of the big bowl's falls; the top bowl sits inside the big one.
+    expect(F.jetFrom).toBeLessThan(F.basinR);
+    expect(F.jetTo).toBeGreaterThan(F.bowlR);
+    expect(F.topR).toBeLessThan(F.bowlR);
+    // Every fountain point stays inside the fountain's 6 x 6 footprint (3 cells from its middle) and above the ground.
+    for (let i = canal.pos.length; i < all.pos.length; i += 3) {
+      expect(Math.hypot(all.pos[i]! - 24, all.pos[i + 2]! - 19)).toBeLessThan(2.95);
+      expect(all.pos[i + 1]!).toBeGreaterThan(0.3);
+    }
     const w = createTownWater({ x: 24, z: 19 })!;
     expect(w.mesh.name).toBe('town-water');
     expect((w.mesh.material as THREE.Material).transparent).toBe(true);

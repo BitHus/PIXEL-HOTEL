@@ -1,0 +1,13 @@
+import {chromium,ARGS,open,maker} from './_t4d2_lib.mjs';
+const W=+process.argv[2]||412,H=+process.argv[3]||915;
+const b=await chromium.launch(ARGS);
+const a=await open(b,W,H); const {page,shot,log,txt,touch,tapB,btn}=a;
+await page.goto('https://pocketbarrel.com/?e2e'); await page.waitForTimeout(5000);
+await maker(page); await page.waitForTimeout(6000);
+await page.touchscreen.tap(W-36,83); await page.waitForTimeout(1500);
+const p=await page.evaluate(()=>{const e=document.querySelector('[aria-label="Zoom in"]');const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]});
+for(let i=0;i<4;i++){await page.touchscreen.tap(...p);await page.waitForTimeout(400);} await page.waitForTimeout(600); await shot('k01-zoom4');
+for(let i=0;i<3;i++){await page.touchscreen.tap(...p);await page.waitForTimeout(400);} await page.waitForTimeout(600); await shot('k02-zoom7');
+const q=await page.evaluate(()=>{const e=document.querySelector('[aria-label="Zoom out"]');const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]});
+for(let i=0;i<8;i++){await page.touchscreen.tap(...q);await page.waitForTimeout(300);} await page.waitForTimeout(600); await shot('k03-out');
+console.log(log); await b.close();

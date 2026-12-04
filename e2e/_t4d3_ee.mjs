@@ -1,0 +1,12 @@
+import {chromium,ARGS,open,maker} from './_t4d3_lib.mjs';
+const W=+process.argv[2]||412,H=+process.argv[3]||915;
+const b=await chromium.launch(ARGS);
+const a=await open(b,W,H); const {page,shot,log,txt,tapB}=a;
+await page.goto('https://pocketbarrel.com/?e2e'); await page.waitForTimeout(4000);
+await maker(page); await page.waitForTimeout(3500);
+await tapB('Worlds'); await page.waitForTimeout(2000);
+await page.evaluate(()=>{const e=[...document.querySelectorAll('button')].filter(b=>/^Travel map$/.test(b.innerText.trim()));e[e.length-1].click()}); await page.waitForTimeout(1500);
+await page.evaluate(()=>{const e=[...document.querySelectorAll('button')].find(b=>/^The crypt/.test(b.innerText.trim())&&b.getBoundingClientRect().x<60);e.click()});
+await page.waitForTimeout(3000); await shot('ee01'); console.log(await txt(400));
+console.log(await page.evaluate(()=>[...document.querySelectorAll('button')].filter(b=>b.getBoundingClientRect().width>0).map(b=>(b.getAttribute('aria-label')||b.innerText).trim().slice(0,30)+'@'+Math.round(b.getBoundingClientRect().x)+','+Math.round(b.getBoundingClientRect().y)).join(' ; ')));
+await tapB('Enter for'); await page.waitForTimeout(5000); await shot('ee02-crypt'); console.log(await txt(300)); console.log(await page.evaluate(()=>[...document.querySelectorAll('button')].filter(b=>b.getBoundingClientRect().width>0&&b.getBoundingClientRect().y<900).map(b=>(b.getAttribute('aria-label')||b.innerText).trim().slice(0,30)+'@'+Math.round(b.getBoundingClientRect().x)+','+Math.round(b.getBoundingClientRect().y)).join(' ; '))); console.log(log);await b.close();

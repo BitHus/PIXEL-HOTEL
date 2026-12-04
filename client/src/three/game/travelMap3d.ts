@@ -7,6 +7,7 @@ import { panelShell } from '../../ui/panelShell.ts';
 import type { Place, PlaceCard } from '../../ui/travelPanel.ts';
 import './travelMap3d.css';
 import { guidePin } from './guidePin.ts';
+import { placeTravelLabels } from './travelLabels.ts';
 
 /** The map pins: the six places of the plan; 'grand' is the Grand Hotel (H2), 'farm' only outside one-world mode. */
 /** 'square' = the castle square market (CS1), only while its flag is on. */
@@ -186,7 +187,7 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     b.style.top = `${p.y}%`;
     const dot = el('span', 'tm-dot');
     dot.setAttribute('aria-hidden', 'true');
-    b.append(dot, el('span', 'tm-label', p.name));
+    b.append(dot);
     if (p.badge) b.append(el('span', 'btn-badge tm-badge', p.badge));
     // START IN THE TOWN: the pin the guide's current step needs pulses like a guided HUD button (game/guidePin.ts).
     if (guidePin() === p.id && !p.here) b.classList.add('g2-hl');
@@ -204,7 +205,46 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     const art = boardArt();
     if (opts.oneWorld) art.querySelector('.tm-road-land')?.remove();
     if (!opts.square) art.querySelector('.tm-road-square')?.remove();
-    board.append(art, ...pins.map(pinButton));
+    // OWNER 4 DEC: the words live in their own layer, placed by the pure label rule (travelLabels.ts): they never overlap or leave the board.
+    const words = el('div', 'tm-words');
+    words.setAttribute('aria-hidden', 'true');
+    const wordEls = pins.map((p) => el('span', `tm-label${p.here ? ' here' : ''}${p.locked ? ' locked' : ''}`, p.name));
+    words.append(...wordEls);
+    board.append(art, ...pins.map(pinButton), words);
+    const place = (): void => {
+      const bw = board.clientWidth;
+      const bh = board.clientHeight;
+      if (bw <= 0 || bh <= 0) return;
+      // Measure the whole word (a cap from an earlier pass, e.g. before the pixel font loaded, would cut it short).
+      // An absolute word at a big `left` also shrinks to the room on its right: measure it at left 0.
+      for (const e of wordEls) {
+        e.style.maxWidth = '';
+        e.style.left = '0px';
+      }
+      // Here first, then the guided pin, then data order: the important words win a shared spot.
+      const rank = (p: Pin | undefined): number => (p?.here ? 2 : 0) + (p && guidePin() === p.id ? 1 : 0);
+      const order = pins.map((_, i) => i).sort((a, b) => rank(pins[b]) - rank(pins[a]) || a - b);
+      const boxes = placeTravelLabels(
+        order.map((i) => ({ x: ((pins[i]?.x ?? 0) / 100) * bw, y: ((pins[i]?.y ?? 0) / 100) * bh, w: (wordEls[i]?.offsetWidth ?? 0) + 1 /* offsetWidth rounds a 69.4 px word down: an ellipsis */, h: wordEls[i]?.offsetHeight ?? 0 })),
+        { w: bw, h: bh },
+      );
+      order.forEach((i, k) => {
+        const e = wordEls[i];
+        const box = boxes[k];
+        if (!e) return;
+        e.style.visibility = box ? '' : 'hidden';
+        if (!box) return;
+        e.style.left = `${box.x}px`;
+        e.style.top = `${box.y}px`;
+        e.style.maxWidth = `${box.w}px`;
+      });
+    };
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(place).observe(board);
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(place);
+    void document.fonts?.ready.then(place);
+    // The pixel font may load only once a word first uses it (after `ready`), and the panel's opening animation: place again then.
+    document.fonts?.addEventListener?.('loadingdone', place, { once: true });
+    window.setTimeout(place, 450);
     const rows = el('div', 'tm-rows');
     for (const p of pins) {
       const r = el('button', `tm-row${p.here ? ' here' : ''}${p.locked ? ' locked' : ''}`);

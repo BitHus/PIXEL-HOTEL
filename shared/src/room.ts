@@ -26,6 +26,7 @@ import {
 import type { BlockCell } from './blockTypes.ts';
 import type { Point, Rect, SeedId } from './types.ts';
 import type { RoomDrop } from './roomDrops.ts';
+import type { WorldType } from './worldType.ts';
 
 /** The hotel room, the shop, the farm (step 9b) and the lakeside (step 9f). */
 export type RoomKind = 'hotel' | 'shop' | 'farm' | 'lakeside' | 'cellar';
@@ -74,6 +75,8 @@ export interface Room {
   annexAbove?: boolean;
   /** ROOM DROPS (SAVE 46): items lying on the floor (roomDrops.ts). Absent = none (rooms made since 46 may leave it out). */
   drops?: RoomDrop[];
+  /** WORLD TYPE TAG (R5-1, TW0; worldType.ts): one type for a visitable room ('trade', ...). Absent = none (optional: no SAVE bump). */
+  worldType?: WorldType;
 }
 
 /** One level of a shape as it is stored: rectangles in CELLS, and the door's x as a cell boundary. */

@@ -17,6 +17,11 @@ import { BACKDROP_PARTS } from './townBackdrop3d.ts';
 import { squareRoom } from '@pixel-hotel/shared';
 
 const drawn = (o: THREE.Object3D): o is THREE.Mesh => (o as THREE.Mesh).isMesh && ((o as THREE.Mesh).material as THREE.Material).visible !== false;
+/** SQ3: the renderer skips an object that (or whose parent) is hidden (the tight box cull, the near / far switch). */
+function shown(o: THREE.Object3D): boolean {
+  for (let x: THREE.Object3D | null = o; x; x = x.parent) if (!x.visible) return false;
+  return true;
+}
 
 function trisOf(m: THREE.Mesh): number {
   const g = m.geometry as THREE.BufferGeometry;
@@ -26,7 +31,7 @@ function trisOf(m: THREE.Mesh): number {
 
 function triangles(root: THREE.Object3D): number {
   let n = 0;
-  root.traverse((o) => {
+  root.traverseVisible((o) => {
     if ((o as THREE.Mesh).isMesh) n += trisOf(o as THREE.Mesh);
   });
   return Math.round(n);
@@ -35,7 +40,7 @@ function triangles(root: THREE.Object3D): number {
 /** Draw calls of the square's own objects: every mesh that draws (the invisible tap boxes do not) and every Points object. */
 function calls(root: THREE.Object3D): number {
   let n = 0;
-  root.traverse((o) => {
+  root.traverseVisible((o) => {
     if (drawn(o) || (o as THREE.Points).isPoints) n++;
   });
   return n;
@@ -46,6 +51,7 @@ function windowCount(meshes: readonly THREE.Mesh[], f: THREE.Frustum): { tris: n
   let tris = 0;
   let n = 0;
   for (const m of meshes) {
+    if (!shown(m)) continue;
     if (m.frustumCulled && !f.intersectsObject(m)) continue;
     tris += trisOf(m);
     n++;
@@ -66,6 +72,9 @@ const ctx = new Proxy({}, { get: (_t, k) => (k === 'measureText' ? () => ({ widt
 interface Built {
   parent: THREE.Group;
   world: THREE.Group;
+  /** SQ3: what the game does each frame: the near / far switch by your ground point, the tight box cull by the camera. */
+  lod(me: { x: number; z: number }): void;
+  cull(cam: THREE.Camera): void;
   tris: number;
   calls: number;
   worldCalls: number;
@@ -80,30 +89,50 @@ describe('castle square triangle budget', () => {
     const parent = new THREE.Group();
     const world = buildSquareWorld(squareRoom());
     parent.add(world.group);
-    buildStalls(parent, { ...(await api.getSquare()), festival });
-    buildSquareLife(parent, squareScene(), 1, null, {});
+    const stalls = buildStalls(parent, { ...(await api.getSquare()), festival });
+    const life = buildSquareLife(parent, squareScene(), 1, null, {});
     setSquareFestival(null);
     parent.updateMatrixWorld(true);
-    return { parent, world: world.group, tris: triangles(parent), calls: calls(parent), worldCalls: calls(world.group) };
+    return {
+      parent,
+      world: world.group,
+      lod: (me) => {
+        stalls.lod(me);
+        life.lod(me);
+      },
+      cull: (cam) => world.cull!(cam),
+      tris: triangles(parent),
+      calls: calls(parent),
+      worldCalls: calls(world.group),
+    };
   };
 
   /** The worst window over every walkable cell and a full turn of the camera. */
-  const worst = (b: Built, aspect: number): { tris: number; calls: number; at: string } => {
+  const worst = (b: Built, aspect: number): { tris: number; calls: number; at: string; maxCalls: number } => {
+    const grid = squareGrid(squareScene());
+    let top = { tris: 0, calls: 0, at: '' };
+    /** SQ3: the most draw calls of ANY window (not only of the one with the most triangles). */
+    let maxCalls = 0;
+    // The far figures are made at the first far switch: switch everything far once, then collect what can draw.
+    b.lod({ x: 1e6, z: 1e6 });
     const meshes: THREE.Mesh[] = [];
     b.parent.traverse((o) => {
       if (drawn(o)) meshes.push(o);
     });
-    const grid = squareGrid(squareScene());
-    let top = { tris: 0, calls: 0, at: '' };
     for (let r = 0; r < grid.rows; r++)
       for (let c = 0; c < grid.cols; c++) {
         if (grid.blocked[r * grid.cols + c]) continue;
+        b.lod({ x: c + 0.5, z: r + 0.5 });
+        b.lod({ x: c + 0.5, z: r + 0.5 }); // a second look: the near / far band settles on this spot as it would while you stand there
         for (const yaw of YAWS) {
-          const w = windowCount(meshes, frustumOf(windowCamera({ x: c + 0.5, z: r + 0.5 }, yaw, PLAY_ZOOM, aspect)));
+          const cam = windowCamera({ x: c + 0.5, z: r + 0.5 }, yaw, PLAY_ZOOM, aspect);
+          b.cull(cam);
+          const w = windowCount(meshes, frustumOf(cam));
           if (w.tris > top.tris) top = { ...w, at: `cell ${c},${r} yaw ${Math.round((yaw * 180) / Math.PI)}` };
+          maxCalls = Math.max(maxCalls, w.calls);
         }
       }
-    return top;
+    return { ...top, maxCalls };
   };
 
   it('plain and midwinter stay under the budget (whole town, worst camera window, draw calls)', async () => {
@@ -142,9 +171,17 @@ describe('castle square triangle budget', () => {
     expect(winter.calls).toBeLessThanOrEqual(CALLS_CAP);
     expect(w.plainPhone.calls).toBeLessThanOrEqual(PHONE_CALLS_CAP);
     expect(w.winterPhone.calls).toBeLessThanOrEqual(PHONE_CALLS_CAP);
+    // SQ3 BUDGET ROOM (docs/PLAN-SQUARE-POLISH.md): the tight box cull, 4 x 4 town parts, far dolls (6-box figure past 14 cells), far
+    // stall goods (6 biggest) and ONE instanced mesh for the dolls' contact shadows. Measured 4 Dec on the same tree, before -> after:
+    // phone worst window plain 43.6k / 54 calls -> 36.4k / 54 (Midwinter 45.2k -> 38.0k), the most calls of ANY phone window 66 -> 58,
+    // PC worst window 77.4k -> 62.1k, whole-town calls 119 -> 105. The room below is what SQ4-SQ9 may spend: a slice that needs more
+    // raises SQ3_PHONE_ROOM here with its own number (never silently).
+    expect(w.plainPhone.tris).toBeLessThan(SQ3_PHONE_ROOM);
+    expect(w.plainPhone.maxCalls).toBeLessThanOrEqual(PHONE_CALLS_CAP);
+    expect(w.winterPhone.maxCalls).toBeLessThanOrEqual(PHONE_CALLS_CAP);
   }, 120_000);
 
-  it('TM3: the town is nine part meshes that stay inside their part, one outskirts mesh and one glow mesh', async () => {
+  it('TM3: the town is TOWN_COLS x TOWN_ROWS part meshes that stay inside their part, one outskirts mesh and one glow mesh', async () => {
     const b = await build('midwinter');
     const room = squareRoom();
     const w = room.w / 32;
@@ -213,5 +250,7 @@ const WHOLE_CAPS = { plain: 86_000, winter: 90_000 };
 // 4 Dec (landscape + night glow + critters merged): the whole town counts up to 130 (a 16:9 PC window draws it all); the PHONE window keeps its own cap below.
 const CALLS_CAP = 130;
 const PHONE_CALLS_CAP = 63;
+/** SQ3: the phone's worst plain window after the budget room (36.4k measured): the target was 38k or less. */
+const SQ3_PHONE_ROOM = 38_000;
 /** The worst camera window: the phone is the real limit. */
 const WINDOW_CAPS = { plainPhone: 45_000, plainPc: WHOLE_CAPS.plain, winterPhone: 48_000, winterPc: WHOLE_CAPS.winter };

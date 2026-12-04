@@ -7,10 +7,11 @@ import { cameraOffset, ISO_DISTANCE, ISO_VIEW_H } from '../core/isoCamera.ts';
 import { joinBaked, type BakedPart } from './squareBake.ts';
 
 /** The town is cut in TOWN_COLS x TOWN_ROWS parts (4 Dec critic pass: 3 x 3, it was 2 x 2 quadrants: a phone window is a narrow strip,
- * so with nine parts it draws about two thirds of the town's static geometry instead of all of it). Bins 0..8 run west to east, north
- * to south; the last bin = the outskirts (never culled as a part, no shadow caster). */
-export const TOWN_COLS = 3;
-export const TOWN_ROWS = 3;
+ * so with nine parts it draws about two thirds of the town's static geometry instead of all of it). SQ3 BUDGET ROOM: 4 x 4 (with the
+ * tight box cull, squareCull.ts, smaller parts are skipped more often: phone worst window -2.0k triangles, +7 meshes in the whole town).
+ * Bins 0..15 run west to east, north to south; the last bin = the outskirts (never culled as a part, no shadow caster). */
+export const TOWN_COLS = 4;
+export const TOWN_ROWS = 4;
 export const OUTSKIRTS = TOWN_COLS * TOWN_ROWS;
 /** LONG pieces (walls, the canal bed, quay edges: longer than LONG_SPAN cells) get a bin of their own that is always drawn, so the nine
  * parts keep tight bounds and a window really skips the parts it does not see. */

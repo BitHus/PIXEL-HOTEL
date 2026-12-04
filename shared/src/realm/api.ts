@@ -140,6 +140,13 @@ export interface RealmGameAPI {
    * 'no_plant', 'cooldown'. No item, no ledger entry.
    */
   realmWater(host: RealmCell): Promise<RealmResult>;
+  /** FV7: the watering can now: on = watering is switched on (WATERING_ENABLED or the ?water=1 trial), owned = forged (forge.json 'watering_can'). */
+  getWateringCan(): Promise<{ on: boolean; owned: boolean }>;
+  /**
+   * FV7 + LW7 RAIN: the client asks when its sky turns to rain; the API checks the weather itself (the LW7 sky clock; clear while the sky
+   * clock is off) and waters every open realm plant once (shared rainOnRealm). Null = no rain, watering off, outside the realm or nothing changed.
+   */
+  realmRain(): Promise<{ watered: RealmCell[]; changed: RealmChunkList } | null>;
   /**
    * WG1: one axe swing at the tree standing on `host` (the block under the trunk). A punch (realmHit) on a tree's host chops too. Hits
    * chopCooldownOf apart (its own clock, not the block punch's); 'walk' when out of reach. No gems; loot pops as realm drops.

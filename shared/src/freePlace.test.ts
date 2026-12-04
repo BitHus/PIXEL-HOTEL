@@ -41,7 +41,7 @@ describe('FP1 data: which types are placed free', () => {
       expect(T(id).placeFree, id).toBe(true);
     }
     expect(FURNITURE_TYPES.filter((t) => t.wall && !t.placeFree).map((t) => t.id)).toEqual([]);
-    expect(FURNITURE_TYPES.filter((t) => t.placeFree).length).toBe(91); // TP1: + 25 trophies (22 sets + 3 Pocket Barrels)
+    expect(FURNITURE_TYPES.filter((t) => t.placeFree).length).toBe(93); // TP1: + 25 trophies (22 sets + 3 Pocket Barrels); TW0: + market_scales, market_lantern_sign
   });
 
   it('furniture, seats, stations, surfaces and rugs stay on the grid', () => {

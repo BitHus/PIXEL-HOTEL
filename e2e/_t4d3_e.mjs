@@ -1,0 +1,10 @@
+import {chromium,ARGS,open,maker} from './_t4d3_lib.mjs';
+const W=+process.argv[2]||412,H=+process.argv[3]||915;
+const b=await chromium.launch(ARGS);
+const a=await open(b,W,H); const {page,shot,log,txt}=a;
+await page.goto('https://pocketbarrel.com/?e2e'); await page.waitForTimeout(4000);
+await maker(page); await page.waitForTimeout(3000);
+console.log(await page.evaluate(async()=>{try{await window.__ph3d.places.openKind('shop');return 'ok'}catch(e){return String(e)}}));
+await page.waitForTimeout(5000); await shot('e01-tavern'); console.log(await txt(300));
+console.log(await page.evaluate(()=>JSON.stringify(window.__ph3d.api.state?.rooms?.map?.(r=>[r.id,r.kind])||Object.keys(window.__ph3d.api.state||{}))));
+console.log(log);await b.close();

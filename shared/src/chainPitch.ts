@@ -108,7 +108,7 @@ function kitchenStep(id: string, f: ChainFacts): ChainStep | null {
 /** A bar: the next forge piece (per open slot) that uses it, the one closest to done first. */
 function forgeStep(id: string, f: ChainFacts): ChainStep | null {
   const gear = (f.gear ?? []) as GearId[];
-  const slots = [...new Set(GEAR_PIECES.map((g) => g.slot))].filter(forgeSlotOpen);
+  const slots = [...new Set(GEAR_PIECES.map((g) => g.slot))].filter((s) => forgeSlotOpen(s));
   const opts = slots.map((s) => nextPiece(gear, s)).filter((p): p is GearPiece => p !== null && (p.bars as Record<string, number>)[id] !== undefined);
   const p = best(opts, (x) => x.bars, f, id);
   return p ? step(id, p.id, 'forge', `make ${aName(p.id)}`) : null;

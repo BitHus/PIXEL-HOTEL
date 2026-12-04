@@ -12,6 +12,8 @@ import { reducedMotion, U } from '../kit.ts';
 import { weatherOverrideFrom } from '../realm/skyLook.ts';
 import { townLook3d } from './townDress3d.ts';
 import { cullDolls } from './squareQuadrants.ts';
+import { DollLod } from './dollLod3d.ts';
+import { mergeDollShadows } from './dollShadows3d.ts';
 import { createTownBubbles } from './townBubbles3d.ts';
 import { createTownNight } from './townNight3d.ts';
 import { CARRY_SLOTS, createTownCritters } from './townCritters3d.ts';
@@ -36,6 +38,8 @@ const yawTo = (from: Point, to: Point): number => Math.atan2(to.x - from.x, to.y
 export interface SquareLife3d {
   /** The notice board or the hotel door under a ray, or null. */
   pick(ray: THREE.Raycaster): SquareSpot | null;
+  /** SQ3: townsfolk farther than ~14 cells from your ground point (cells) draw their far figure (dollLod3d.ts). */
+  lod(me: { x: number; z: number }): void;
   update(dt: number, t: number): void;
   dispose(): void;
 }
@@ -324,10 +328,17 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
   }
 
   parent.add(group);
+  const dolls = [...(asker ? [asker] : []), ...folk.map((f) => f.c), ...standers.map((s) => s.c)];
+  const lods = dolls.map((c) => new DollLod(c));
+  // SQ3: the townsfolk's contact shadows are ONE instanced mesh (dollShadows3d.ts).
+  const shadows = mergeDollShadows(group, dolls.map((c) => c.root));
   return {
     pick(ray) {
       const hit = ray.intersectObjects(hits.children, false)[0];
       return (hit?.object.userData.spot as SquareSpot | undefined) ?? null;
+    },
+    lod(me) {
+      for (const d of lods) d.set(me);
     },
     update(dt, t) {
       now += dt * 1000;
@@ -365,11 +376,13 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
       }
       critters.update(dt, t, town.me?.() ?? null, reduced);
       night.update(dt, t, reduced);
+      shadows.sync();
     },
     dispose() {
       group.removeFromParent();
       bubbles.dispose();
       night.dispose();
+      shadows.dispose();
       critters.dispose();
       asker?.dispose();
       for (const st of standers) st.c.dispose();

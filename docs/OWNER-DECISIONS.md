@@ -195,3 +195,8 @@ Built (NOTES sections HOUSE CHEER + PACKED HOUSE, AISLE CHECK, BOOK COUNTS + FIE
 
 ## L17 (4 Dec, owner): THE FARM IS NEGLECTED
 - "The FARM part of the game is also very neglected, that must be in the docs too." Audit + plan: docs/PLAN-FARM-REVIVAL-4DEC.md, ROADMAP FARM REVIVAL FV. Open questions FV-Q1..Q7 (recommended YES each): one farm on the land; watering optional + rain waters; crop quality pays in dishes / renown, never gems; giant pumpkin + sunmelon; grains + town mill; one crop per season, greenhouse later; own crop cap.
+
+## OWNER ANSWERS 4 DEC 2026 (evening, to the manager's list of 33 questions; recommendations accepted unless noted)
+- ACCEPTED as recommended: online D1-D5, trade worlds Q1-Q11 (incl. the tavern is NOT a trade place), events EF-Q1-Q6 (Lantern Hearts replaces Two Mug Week; surplus-for-tickets NOT NOW), crypt NW-Q1, Q3, Q4, Q5, starter seeds, claw stays as built (tune after owner play), workers may build everything recommended without asking again, SQ-Q1 / SQ-Q2 as recommended.
+- CHANGED: NW-Q2 co-op runs start with 2 players (not 3), a starting game.
+- WATERING (Q3): owner unsure it is fun; keep it light and optional, shaped as a WATERING CAN item/tool (a gieter) with a nice splash, not a chore; small numbers, no penalty for not watering.

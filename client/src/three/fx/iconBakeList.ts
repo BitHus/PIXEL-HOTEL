@@ -9,6 +9,7 @@
 import { BRANCH_RAMPS, C, METALS, type Ramp } from './iconCharms3d.ts';
 import { drinkShapeId } from './drinkCharms3d.ts';
 import { FISH_CHARMS, fishShapeId } from './fishCharms3d.ts';
+import { FOOD_TYPES, MATERIAL_TYPES } from '@pixel-hotel/shared';
 
 export interface BakeItem {
   /** Path under client/src/assets, e.g. 'ui/icons/pickaxe.png'. */
@@ -16,12 +17,14 @@ export interface BakeItem {
   readonly shape: string;
   readonly ramp: Ramp;
   readonly size: number;
-  readonly group: 'tool' | 'ore' | 'tab' | 'skill' | 'drink' | 'material' | 'furniture' | 'site' | 'action' | 'fish' | 'crop' | 'seed';
+  readonly group: 'tool' | 'ore' | 'tab' | 'skill' | 'drink' | 'material' | 'furniture' | 'site' | 'action' | 'fish' | 'crop' | 'seed' | 'dish' | 'object' | 'seedpod' | 'misc' | 'clothes';
   /** furniture / site: the furniture TYPE id whose world model is baked (shape is then 'model'). */
   readonly model?: string;
   /** crop: the crop id whose HARVESTED model is baked (blocks/cropModels3d.ts cropProduce); seed: the seed id of a seed sack (fx/seedSackCharm3d.ts). */
   readonly crop?: string;
   readonly seed?: string;
+  /** ICON AUDIT 4 DEC: a whole model from fx/objectCharms3d.ts objectModel (e.g. 'dish:<food id>'). */
+  readonly obj?: string;
 }
 const NO_RAMP: Ramp = { d: C.walnut, m: C.oak, l: C.sand };
 
@@ -39,6 +42,7 @@ const TOOL_ITEMS: readonly [string, string, Ramp][] = [
   ['copper_sword', 'sword', METALS.copper!], ['iron_sword', 'sword', METALS.iron!], ['mithril_sword', 'sword', METALS.mithril!],
   ['copper_reel_rod', 'rod', METALS.copper!], ['mithril_rod', 'rod', METALS.mithril!],
   ['bucket', 'bucket', METALS.iron!], ['bucket_full', 'bucket_full', METALS.iron!],
+  ['watering_can', 'watering_can', METALS.copper!], // FV7
 ];
 // MATERIAL ICON FAMILY R10: ores are ONE rock (d = the rock, m / l = the metal, a = ONE accent lump), so copper (orange + a verdigris
 // lump), iron (silver on a dusk rock) and mithril (sky on a night rock) differ by more than a hue; coal = a dark heap with one ember.
@@ -59,6 +63,48 @@ export const MATERIAL_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> 
   potato: ['mt_potato', { d: C.walnut, m: C.sand, l: C.cream, a: C.lime }],
   slime_gel: ['mt_slime_gel', { d: C.forest, m: C.green, l: C.lime, a: C.white }],
 };
+/** LOOT CHARMS R1 (icon audit 4 Dec, docs/ICON-AUDIT-4DEC.md; fx/lootCharms3d.ts): the pixel-art monster drops, valuables, dyes and the
+ *  dungeon key / gold / health potion move into the baked family (owner: the gem and drink charms are the benchmark). Same rules as
+ *  MATERIAL_CHARMS (3 tones of one ramp + ONE accent); 32 px, sprites/icons/<id>.png, baked with --set=material. */
+export const LOOT_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> = {
+  bone: ['lt_bone', { d: C.tan, m: C.cream, l: C.white, a: C.sand }],
+  royal_bone: ['lt_royal_bone', { d: C.tan, m: C.cream, l: C.white, a: C.amber }],
+  bone_dust: ['lt_bone_dust', { d: C.tan, m: C.cream, l: C.white, a: C.sand }],
+  sticky_core: ['lt_sticky_core', { d: C.forest, m: C.green, l: C.lime, a: C.butter }],
+  royal_jelly: ['lt_royal_jelly', { d: C.orange, m: C.amber, l: C.butter, a: C.oak }],
+  bat_wing: ['lt_bat_wing', { d: C.plum, m: C.wine, l: C.rose, a: C.cream }],
+  echo_fang: ['lt_echo_fang', { d: C.tan, m: C.cream, l: C.white, a: C.sky }],
+  moon_membrane: ['lt_moon_membrane', { d: C.plum, m: C.silver, l: C.white, a: C.orchid }],
+  night_pearl: ['lt_night_pearl', { d: C.steel, m: C.navy, l: C.sky, a: C.cyan }],
+  rusty_buckle: ['lt_rusty_buckle', { d: C.walnut, m: C.rust, l: C.clay, a: C.oak }],
+  grave_ring: ['lt_grave_ring', { d: C.steel, m: C.silver, l: C.white, a: C.lime }],
+  ancient_skull: ['lt_ancient_skull', { d: C.ink, m: C.cream, l: C.white, a: C.green }],
+  chest_hinge: ['lt_chest_hinge', { d: C.slate, m: C.steel, l: C.silver, a: C.rust }],
+  mimic_tongue: ['lt_mimic_tongue', { d: C.wine, m: C.red, l: C.rose, a: C.cream }],
+  gilded_lock: ['lt_gilded_lock', { d: C.clay, m: C.amber, l: C.butter, a: C.ink }],
+  greedy_heart: ['lt_greedy_heart', { d: C.wine, m: C.red, l: C.rose, a: C.amber }],
+  kings_heart: ['lt_kings_heart', { d: C.wine, m: C.red, l: C.rose, a: C.butter }],
+  king_seal: ['lt_king_seal', { d: C.wine, m: C.red, l: C.rose, a: C.amber }],
+  crown_shard: ['lt_crown_shard', { d: C.clay, m: C.amber, l: C.butter, a: C.red }],
+  crystal: ['lt_crystal', { d: C.navy, m: C.sky, l: C.cyan, a: C.white }],
+  diamond: ['lt_diamond', { d: C.steel, m: C.silver, l: C.white, a: C.cyan }],
+  resin: ['lt_resin', { d: C.rust, m: C.orange, l: C.amber, a: C.butter }],
+  amber: ['lt_amber', { d: C.clay, m: C.amber, l: C.butter, a: C.ink }],
+  golden_acorn: ['lt_golden_acorn', { d: C.clay, m: C.amber, l: C.butter, a: C.walnut }],
+  key: ['lt_key', { d: C.clay, m: C.amber, l: C.butter, a: C.red }],
+  gold: ['lt_gold', { d: C.clay, m: C.amber, l: C.butter, a: C.white }],
+  health_potion: ['lt_potion', { d: C.wine, m: C.red, l: C.rose, a: C.oak }],
+  red_dye: ['lt_dye', { d: C.wine, m: C.red, l: C.rose, a: C.oak }],
+  orange_dye: ['lt_dye', { d: C.rust, m: C.orange, l: C.amber, a: C.walnut }],
+  yellow_dye: ['lt_dye', { d: C.amber, m: C.butter, l: C.white, a: C.oak }],
+  green_dye: ['lt_dye', { d: C.forest, m: C.green, l: C.lime, a: C.oak }],
+  blue_dye: ['lt_dye', { d: C.navy, m: C.sky, l: C.cyan, a: C.oak }],
+  purple_dye: ['lt_dye', { d: C.plum, m: C.orchid, l: C.rose, a: C.oak }],
+  white_dye: ['lt_dye', { d: C.steel, m: C.silver, l: C.white, a: C.oak }],
+  black_dye: ['lt_dye', { d: C.black, m: C.dusk, l: C.steel, a: C.oak }],
+};
+/** ICON AUDIT 4 DEC DISH CHARMS R1: every food id (food.json + the free-slot dishes) is a baked dish charm (fx/dishCharms3d.ts). */
+export const DISH_ICONS: readonly string[] = FOOD_TYPES.map((f) => f.id);
 /** FV4 CROP ICONS: the bag / Book picture of a crop = its harvested 3D model (the farm's ripe model as an item, the ground drop) baked
  *  on the furniture rig. turnip and potato keep their R12 MATERIAL_CHARMS. 32 px, sprites/icons/<id>.png. */
 export const CROP_ICONS: readonly string[] = ['carrot', 'beet', 'onion', 'leek', 'pepper', 'berry', 'pumpkin', 'sunmelon', 'honey_root', 'brown_cap', 'glowcap'];
@@ -67,6 +113,8 @@ export const SEED_SACKS: readonly string[] = [
   'turnip_seed', 'potato_seed', 'carrot_seed', 'beet_seed', 'onion_seed', 'leek_seed', 'pepper_seed', 'berry_seed', 'pumpkin_seed',
   'sunmelon_seed', 'honey_root_seed', 'brown_cap_seed', 'glowcap_spore',
 ];
+/** ICON AUDIT 4 DEC SEED POD CHARMS R1 (fx/seedPodCharms3d.ts): every seed item that is not an FV4 crop seed sack (block, splice, saplings). */
+export const SEED_POD_ICONS: readonly string[] = MATERIAL_TYPES.filter((m) => m.group === 'seed' && !SEED_SACKS.includes(m.id)).map((m) => m.id);
 /** MATERIAL ICON FAMILY R10 + Book clash list: furniture bag / Book pictures baked from the REAL world model (models.ts furnitureModel),
  *  same rig, so a chair in the bag is the chair in the room (playbook rule 2). Type ids; out = sprites/icons/<id>.png, 32 px. */
 // ICONS R11 (4 Dec): every furniture type whose world model reads at 32 px (sheet docs/art-sheets/icons-r11-furniture-*.png). NOT baked
@@ -99,18 +147,21 @@ export const FURNITURE_ICONS: readonly string[] = [
   'trophy_land_fish', 'trophy_forester', 'trophy_dyes', 'trophy_enemies', 'trophy_spoils', 'trophy_carpenter', 'trophy_market', 'trophy_claw',
   'trophy_splice_recipes', 'trophy_splice_seeds', 'trophy_hats', 'trophy_wardrobe', 'trophy_landmarks', 'trophy_lanterns',
   'trophy_barrel_bronze', 'trophy_barrel_silver', 'trophy_barrel_gold',
+  // TW0 market decor set (models/market6.ts; bake: --set=furniture --only=market_)
+  'market_stall', 'market_price_easel', 'market_crate_stack', 'market_scales', 'market_banner_pole', 'market_lantern_sign',
+  'market_trade_sign', 'market_barrel_seat',
 ];
 /** ICONS R11 kept 43 pieces on their old picture; ICONS R12 moved all of them to FURNITURE_ICONS (gold_ingot is an ORES charm, not a
  *  furniture bake). A piece whose world model loses its identity at 32 px goes back here, with the reason in a comment. */
 export const FURNITURE_KEEP_OLD: readonly string[] = [];
 /** TP5: share of a model's visible height cut off the BOTTOM of its icon (the fit then frames the rest): a trophy's wide plinth
  *  took half the picture, so the topper is the read; the plinth's top and name plate still show. */
-export const ICON_CROP_BOTTOM = (id: string): number => (id.startsWith('trophy_') ? 0.3 : 0);
+export const ICON_CROP_BOTTOM = (id: string): number => (id.startsWith('trophy_') ? 0.3 : id === 'market_banner_pole' ? 0.4 : 0); // TW0: the pole's tub + bare shaft; the streamer and token are the read
 /** ICONS R12: own bake turn (rotation y, radians) for a model whose identifying face is not its +z front at the stand turn (-0.12):
  *  0.45 = the +z face nearly square to the camera (yaw 45 deg - 0.33: anchor, coins, scarecrow arms); -0.45 = the +x face (swing sign board). */
 export const ICON_TURN: Readonly<Record<string, number>> = {
   anchor: 0.45, scarecrow: 0.45, coin_bronze: 0.45, coin_silver: 0.45, coin_gold: 0.45, renown_swing_sign: -0.45, bone_throne: 0.3,
-  skull_lamp: 0.45, skull_trophy: 0.45,
+  skull_lamp: 0.45, skull_trophy: 0.45, market_trade_sign: 0.45, market_price_easel: 0.3,
 };
 /** The orders-strip seat badges (bar = a stool, table = a table; skin.css .orders-where), baked from the world models. */
 // ICONS R11: the table badge = the chunky square plank piece (thick top, 4 legs): at 16-18 px the long 'table' model was a thin sliver.
@@ -239,10 +290,14 @@ export function bakeList(nodeBranch: Readonly<Record<string, string>>): BakeItem
     }
   }
   for (const [id, [shape, ramp]] of Object.entries(MATERIAL_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'material' });
+  for (const [id, [shape, ramp]] of Object.entries(LOOT_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'material' });
   // FISH ICONS R1 (fx/fishCharms3d.ts): the 12 catch fish, one silhouette each, same parts as the 3D catch show
   for (const [id, ramp] of Object.entries(FISH_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape: fishShapeId(id), ramp, size: 32, group: 'fish' });
   for (const id of CROP_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'crop', crop: id, ramp: NO_RAMP, size: 32, group: 'crop' });
   for (const id of SEED_SACKS) out.push({ out: `sprites/icons/${id}.png`, shape: 'seed', seed: id, ramp: NO_RAMP, size: 32, group: 'seed' });
+  // ICON AUDIT 4 DEC DISH CHARMS R1 (fx/dishCharms3d.ts): every dish, the 18 fixed + the free-slot ones (shared slotRecipes ids)
+  for (const id of DISH_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'obj', obj: `dish:${id}`, ramp: NO_RAMP, size: 32, group: 'dish' });
+  for (const id of SEED_POD_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'obj', obj: `seed:${id}`, ramp: NO_RAMP, size: 32, group: 'seedpod' });
   for (const id of FURNITURE_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'model', model: id, ramp: NO_RAMP, size: 32, group: 'furniture' });
   for (const [where, id] of Object.entries(WHERE_BADGES)) out.push({ out: `ui/icons/where_${where}.png`, shape: 'model', model: id, ramp: NO_RAMP, size: 32, group: 'furniture' });
   for (const [name, [shape, ramp]] of Object.entries(ACTION_ICONS)) out.push({ out: `ui/icons/${name}.png`, shape, ramp, size: 64, group: 'action' });

@@ -1,0 +1,12 @@
+import { start } from './_t3e_lib.mjs';
+const [,, key, W, H, q] = process.argv;
+const t = await start(key,+W,+H,q); const {page,shot,log}=t;
+await page.evaluate(()=>{const a=window.__ph3d.api; const m=a.state.player.materials; m.copper_bar=6; m.iron_bar=6; m.copper_ore=9; m.dirt=20; m.stone=20; m.plank=10; m.dirt_seed=4; m.stone_seed=3; m.turnip_seed=5; m.pumpkin_seed=2; m.glass_seed=2; m.turnip=5; a.debugGiveFurniture(['lamp']);});
+const clk=(n)=>page.evaluate((n)=>{const els=[...document.querySelectorAll('#ui *')].filter(e=>e.children.length<4&&e.textContent.trim()===n&&e.getBoundingClientRect().width>0); const e=els[els.length-1]; if(!e) return 'none'; e.click(); return e.tagName;},n);
+await page.touchscreen.tap(385,28); await page.waitForTimeout(900); await clk('Workshop'); await page.waitForTimeout(1200);
+await page.touchscreen.tap(272,132); await page.waitForTimeout(1200); await shot('20-forge');
+const info=()=>page.evaluate(()=>document.querySelector('.ui-panel').innerText.replace(/\n/g,' / ').slice(0,1800));
+console.log(await info());
+await page.evaluate(()=>{const els=[...document.querySelectorAll('.ui-panel *')].filter(e=>e.scrollHeight>e.clientHeight+20&&getComputedStyle(e).overflowY!=='visible'); const e=els[els.length-1]; if(e)e.scrollTop=700;});
+await page.waitForTimeout(500); await shot('20-forge2'); await page.evaluate(()=>{const els=[...document.querySelectorAll('.ui-panel *')].filter(e=>e.scrollHeight>e.clientHeight+20&&getComputedStyle(e).overflowY!=='visible'); const e=els[els.length-1]; if(e)e.scrollTop=2100;}); await page.waitForTimeout(500); await shot('20-forge4');
+console.log('LOG',log.join('\n')); await t.b.close();

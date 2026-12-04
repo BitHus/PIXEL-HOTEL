@@ -52,12 +52,16 @@ function pine(t: THREE.Object3D, f: SquareFestival, x: number, z: number): void 
   box(t, 0.16, 0.16, 0.06, mat('gold', 1.8), x, 1.6, z, 0);
 }
 
+/** SQ1: how far north of its data row the festival board stands (its posts land on the middle of the wide fountain's sit rim). */
+const SIGN_BACK = 0.6;
+
 /** The festival board on the fountain's front rim (TOWN MAP slice 1; it hung on the well's roof before): two tall posts standing on the rim,
  * a board (its words are the stalls' sign atlas row), pine ends. */
 function board(t: THREE.Object3D, f: SquareFestival, x: number, z: number): void {
-  for (const sx of [-0.7, 0.7]) box(t, 0.07, 2.3, 0.07, 'walnut', x + sx, 0.55, z, 0);
-  box(t, 1.62, 0.5, 0.05, 'walnut', x, 2.72, z - 0.03, 0);
-  for (const sx of [-0.88, 0.88]) {
+  // SQ1: the posts stand on the wide sit rim, wide apart so the two rim seats between them stay free.
+  for (const sx of [-1.0, 1.0]) box(t, 0.07, 2.25, 0.07, 'walnut', x + sx, 0.46, z, 0);
+  box(t, 2.1, 0.5, 0.05, 'walnut', x, 2.72, z - 0.03, 0);
+  for (const sx of [-1.12, 1.12]) {
     box(t, 0.2, 0.2, 0.12, f.garland[0], x + sx, 2.86, z, 0);
     box(t, 0.07, 0.08, 0.07, mat(f.bulbs[0] as PaletteName, 1.6), x + sx, 2.8, z + 0.08, 0);
   }
@@ -77,18 +81,25 @@ function snowCaps(t: THREE.Object3D, w: number, wallH: number, lamps: readonly {
   for (const l of lamps) box(t, 0.36, 0.05, 0.36, 'white', l.x, 2.47, l.z, 0);
   box(t, 1.95, 0.05, 0.46, 'white', SQUARE_BOARD_CELL.col + 1, 2.0, SQUARE_BOARD_CELL.row + 0.75, 0);
   const fr = fountainRect();
-  if (fr) cyl(t, 1.97, 1.97, 0.03, 'white', fr.c + fr.w / 2, 0.24, fr.r + fr.h / 2, 12); // snow on the steps; the basin stands in it
+  // SQ1: snow on the wide fountain's plinth (fountain3d.ts: 2.95 of a 6 x 6 footprint) and on its sit rim.
+  if (fr) {
+    const s = Math.min(fr.w, fr.h) / 6;
+    cyl(t, 2.97 * s, 2.97 * s, 0.03, 'white', fr.c + fr.w / 2, 0.1, fr.r + fr.h / 2, 12);
+    const rim = new THREE.Mesh(new THREE.RingGeometry(2.3 * s, 2.8 * s, 12, 1, Math.PI / 12).rotateX(-Math.PI / 2), mat('white'));
+    rim.position.set(fr.c + fr.w / 2, 0.475, fr.r + fr.h / 2);
+    t.add(rim);
+  }
 }
 
 /** Adds the festival's dressing to the square's static template `t` (world units = cells). Baked with it by squareWorld3d.ts. */
 export function dressSquare(t: THREE.Object3D, f: SquareFestival, w: number, wallH: number, lamps: readonly { x: number; z: number }[]): void {
   festivalSwags().forEach((s, i) => swag(t, f, s.x0, s.x1, s.z, s.y, s.sag, i));
   if (f.tree) pine(t, f, f.tree.col + 0.5, f.tree.row + 0.5);
-  board(t, f, f.sign.col, f.sign.row - 0.25);
+  board(t, f, f.sign.col, f.sign.row - SIGN_BACK);
   if (f.snow) snowCaps(t, w, wallH, lamps);
 }
 
 /** The festival board's plane: where the stalls' sign atlas row is drawn (stalls3d.ts). World units. */
 export function festivalSignPose(f: SquareFestival): { x: number; y: number; z: number; w: number; h: number } {
-  return { x: f.sign.col, y: 2.97, z: f.sign.row - 0.25 + 0.01, w: 1.5, h: 0.4 };
+  return { x: f.sign.col, y: 2.97, z: f.sign.row - SIGN_BACK + 0.01, w: 1.5, h: 0.4 };
 }

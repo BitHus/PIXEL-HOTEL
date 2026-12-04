@@ -9,6 +9,7 @@ import { C, arc, ca, co, cy, ext, ic, line, rb, sp, to, type Part, type Ramp, ty
 import { SKILL_SHAPES } from './skillCharms3d.ts';
 import { DRINK_SHAPES } from './drinkCharms3d.ts';
 import { MATERIAL_SHAPES } from './materialCharms3d.ts';
+import { LOOT_SHAPES } from './lootCharms3d.ts';
 import { FISH_SHAPES } from './fishCharms3d.ts';
 
 export { C, type Part, type Pose, type Ramp, type Shape, type V3 } from './charmGeo.ts';
@@ -112,6 +113,20 @@ export function toolBucket(full: boolean): Part[] {
   return out;
 }
 
+/** FV7: the forged watering can (the green_thumb skill can's silhouette as an item: metal pot, dark rim and foot, a top handle, a long
+ *  spout with its rose; no droplets, so the bag picture reads as the tool, not the skill). */
+export const toolWateringCan = (m: Ramp): Part[] => [
+  { geo: cy(0.5, 0.56, 0.78, 24), c: m.m, p: [-0.12, -0.24, 0] },
+  { geo: cy(0.58, 0.58, 0.09, 24), c: m.d, p: [-0.12, -0.6, 0] },
+  { geo: sp(0.5), c: m.m, p: [-0.12, 0.14, 0], s: [1, 0.35, 1] },
+  { geo: cy(0.53, 0.53, 0.07, 24), c: m.d, p: [-0.12, 0.1, 0] },
+  { geo: to(0.34, 0.075, Math.PI), c: C.walnut, p: [-0.17, 0.22, 0] },
+  { geo: cy(0.07, 0.11, 1.0, 12), c: m.m, p: [0.55, 0.05, 0], r: [0, 0, -0.9] },
+  { geo: cy(0.2, 0.09, 0.17, 16), c: m.d, p: [0.98, 0.39, 0], r: [0, 0, -0.9] },
+  { geo: cy(0.19, 0.19, 0.02, 16), c: m.l, p: [1.04, 0.44, 0], r: [0, 0, -0.9] },
+  { geo: sp(0.16), c: m.l, p: [-0.42, -0.05, 0.38], s: [1, 2.2, 0.4] },
+];
+
 // ---- ores and ingots (pose 'stand'; ONE rock, ONE ingot shape, metal = hue; same size class) ----
 export function ore(metal: Ramp, coal = false): Part[] {
   const rock = coal ? C.dusk : C.slate;
@@ -144,6 +159,7 @@ const SHAPES: Record<string, Shape> = {
   rod: { pose: 'face', parts: (k) => toolRod(k) },
   bucket: { pose: 'stand', parts: () => toolBucket(false) },
   bucket_full: { pose: 'stand', parts: () => toolBucket(true) },
+  watering_can: { pose: 'stand', turn: 0.2, parts: (k) => toolWateringCan(k) },
   ore: { pose: 'stand', parts: (k) => ore(k) },
   coal: { pose: 'stand', parts: (k) => ore(k, true) },
   nugget: { pose: 'stand', parts: (k) => nugget(k) },
@@ -279,6 +295,8 @@ const SHAPES: Record<string, Shape> = {
   // ---- the material family (MATERIAL ICON FAMILY R10, fx/materialCharms3d.ts) ----
   ...MATERIAL_SHAPES,
   ...FISH_SHAPES,
+  // ---- LOOT CHARMS R1 (icon audit 4 Dec, fx/lootCharms3d.ts): monster drops, valuables, dyes, key, gold, potion ----
+  ...LOOT_SHAPES,
 };
 
 /** Every shape id the library has. */

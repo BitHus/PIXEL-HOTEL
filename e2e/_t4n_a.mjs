@@ -1,0 +1,14 @@
+import {chromium,ARGS,open,maker} from './_t4n_lib.mjs';
+const W=+process.argv[2]||412,H=+process.argv[3]||915;
+const b=await chromium.launch(ARGS);
+const a=await open(b,W,H); const {page,shot,log}=a;
+await page.goto('https://pocketbarrel.com/?e2e&stats'); await page.waitForTimeout(5000);
+await shot('a01-title');
+console.log('body',(await page.evaluate(()=>document.body.innerText)).slice(0,300).replace(/\n/g,' | '));
+await maker(page); await page.waitForTimeout(500); await shot('a02-maker-done');
+await page.waitForTimeout(7000); await shot('a03-after');
+console.log('place',await page.evaluate(async()=>{try{const s=await window.__ph3d.api.getState?.();return JSON.stringify(s?.currentRoom??Object.keys(s||{}).slice(0,10))}catch(e){return String(e)}}));
+console.log('dom',(await page.evaluate(()=>document.body.innerText)).slice(0,500).replace(/\n/g,' | '));
+await page.waitForTimeout(3000); await shot('a04');
+console.log('log',log);
+await b.close();

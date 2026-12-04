@@ -1,0 +1,14 @@
+import { start } from './_t3e_lib.mjs';
+const [,, key, W, H, q] = process.argv;
+const t = await start(key,+W,+H,q); const {page,shot,tap,log}=t;
+await page.evaluate(()=>{const a=window.__ph3d.api; a.state.player.materials.midwinter_ticket=100; a.saveSoon&&a.saveSoon();});
+await page.touchscreen.tap(385,28); await page.waitForTimeout(1000);
+const clk=(n,ex)=>page.evaluate(([n,ex])=>{const els=[...document.querySelectorAll('#ui *')].filter(e=>e.children.length<4&&(ex?e.textContent.trim()===n:e.textContent.trim().startsWith(n))&&e.getBoundingClientRect().width>0); const e=els[els.length-1]; if(!e) return 'none'; e.click(); return e.tagName;},[n,ex]);
+await clk('Midwinter',1); await page.waitForTimeout(1500);
+await page.evaluate(()=>{const els=[...document.querySelectorAll('.ui-panel *')].filter(e=>e.scrollHeight>e.clientHeight+20&&getComputedStyle(e).overflowY!=='visible'); const e=els[els.length-1]; if(e)e.scrollTop=e.scrollHeight;});
+await page.waitForTimeout(500); await shot('07-stall');
+console.log(await page.evaluate(()=>[...document.querySelectorAll('.ui-panel button')].filter(b=>b.getBoundingClientRect().width>0).map(b=>b.textContent.trim().slice(0,30)).join('|')));
+const r=await page.evaluate(()=>{const b=[...document.querySelectorAll('.ui-panel button')].filter(b=>/Frostwick|Buy|tickets/i.test(b.textContent)&&b.getBoundingClientRect().width>0)[0]; if(b){b.click();return b.textContent;} return 'nobtn'}); console.log('click',r);
+await page.waitForTimeout(1000); await shot('07-stall-confirm');
+console.log(await page.evaluate(()=>[...document.querySelectorAll('#ui button')].filter(b=>b.getBoundingClientRect().width>0).map(b=>b.textContent.trim().slice(0,30)).join('|')));
+console.log('LOG',log.join('\n')); await t.b.close();

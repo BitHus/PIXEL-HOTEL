@@ -42,6 +42,7 @@ export { fishWeightG, formatWeight } from './fishWeight.ts';
 export * from './drops.ts';
 export * from './gemStacks.ts';
 export * from './roomDrops.ts';
+export * from './worldType.ts';
 export * from './rarityView.ts';
 export * from './gains.ts';
 export * from './seen.ts';
@@ -66,8 +67,8 @@ export {
   type GuideV2Bonus, type GuideV2State, type GuideV2Step, type GuideV2Target,
 } from './guideV2.ts';
 export * from './guideStock.ts';
-export { BAIT_RANK_FLOOR, baitDishes, baitMinValue, baitOk, baitPool } from './fishBait.ts';
-export { baitOffers, FAMILY_LABEL, stillOffered, type BaitOffer } from './fishBaitOffer.ts';
+export { BAIT_FAMILY, BAIT_RANK_FLOOR, baitDishes, baitFamilyOf, baitFitsRanks, baitMinValue, baitOk, baitPool } from './fishBait.ts';
+export { baitEffectText, baitFishIds, baitOffers, defaultBait, FAMILY_FISH_WORDS, FAMILY_LABEL, stillOffered, type BaitOffer } from './fishBaitOffer.ts';
 export * from './hats.ts';
 export * from './text.ts';
 export * from './hints.ts';
