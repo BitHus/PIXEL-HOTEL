@@ -1,14 +1,21 @@
 // TOWN MAP slice 1 (docs/PLAN-TOWN-MAP.md): the parchment TOWN MAP of the castle square. On the square the Worlds button opens this panel
 // instead of the Travel map (square/worldsRoute.ts): an inline-SVG town (walls, streets, the ring road, the fountain plaza, the house
 // blocks with their roofs, the stall rows), one pin per stall plus the fountain, the notice board, your tavern and the Grand Hotel, a
-// 'You are here' dot, and an arrow at each town exit (south = the Travel map, north = the Grand Hotel, west / east = roads for later).
-// A tap on a pin walks there (a stall: walk + talk; the tavern / hotel pin walks onto that door). The layout is the pure shared townMap();
-// Lantern Dark family, parchment board, every target at least 44 px. No rules here.
-import { townHere, townMap, townPct, type Point, type TownExit, type TownPin } from '@pixel-hotel/shared';
+// 'You are here' dot, and an arrow at each town exit. A tap on a pin walks there (a stall: walk + talk; the tavern / hotel pin walks onto
+// that door). The layout is the pure shared townMap(); Lantern Dark family, parchment board, every target at least 44 px. No rules here.
+// TM5 MAP POLISH: sign words by the pure label rule (shared townBoardLayout: a word shows only where it fits whole and overlaps nothing,
+// so a narrow phone hides the later stalls first), a legend that folds on phones, house names on hover / focus / long press / tap
+// (trade-sign houses carry a little mark), festival marks from squareFestivals.json (snow tint, snowy roofs, the dressed pine), and the
+// exits read generically from the data (any number, open or closed, the label from the data).
+import {
+  exitText, houseTipBox, readingMs, townBoardLayout, townExits, townFestivalMarks, townHere, townMap, townPct, type Point, type ShopSign, type TownBuildingView,
+  type TownExitView, type TownFestivalMarks, type TownPin,
+} from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { guidePin } from '../game/guidePin.ts';
+import { squareFestival } from './squareFestival3d.ts';
 import './townMap3d.css';
 
 export interface TownMapHooks {
@@ -18,8 +25,8 @@ export interface TownMapHooks {
   me(): Point;
   /** A tap on a pin: walk there (the panel closes first). */
   goPin(pin: TownPin): void;
-  /** A tap on an open exit arrow (north = the Grand Hotel door, south = the arch). */
-  goExit(id: TownExit['id']): void;
+  /** A tap on an open exit arrow (any exit id of the town data: shared townExitWalk knows where it walks). */
+  goExit(id: string): void;
   /** The Travel map (the button under the board). */
   travel(): void;
 }
@@ -31,9 +38,56 @@ export interface TownMap3d {
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const ROOF: Record<string, string> = { crimson: '#a22633', red: '#e43b44' };
+const INK = '#181425';
+/** A long press on a house shows its name after this (a tap or a hover shows it at once). */
+const HOUSE_PRESS_MS = 350;
+/** The legend starts folded on boards this narrow (phones). */
+const LEGEND_FOLD = '(max-width: 520px)';
 
-/** The town drawn on parchment, in cell units (viewBox = the town in cells, so the pins' percent positions line up). */
-function townArt(): SVGSVGElement {
+/** The little trade marks of the signed houses (townLook.ts ShopSign), drawn round (0, 0) within about 0.6 cells. Original shapes. */
+const SIGN_ART: Record<ShopSign, string> = {
+  barrel: '<rect x="-.42" y="-.52" width=".84" height="1.04" rx=".26" fill="#b86f50"/><rect x="-.42" y="-.3" width=".84" height=".12" fill="#3e2731"/><rect x="-.42" y=".18" width=".84" height=".12" fill="#3e2731"/>',
+  loaf: '<ellipse cx="0" cy=".05" rx=".56" ry=".36" fill="#e4a672"/><path d="M-.25,-.12 l.12,.26 M.02,-.16 l.12,.26 M.28,-.1 l.1,.2" stroke="#b86f50" stroke-width=".1" fill="none"/>',
+  candle: '<rect x="-.16" y="-.12" width=".32" height=".66" fill="#ead4aa"/><circle cx="0" cy="-.36" r=".2" fill="#feae34"/>',
+  cloth: '<path d="M-.5,-.42 H.5 V.2 L.25,.5 L0,.2 L-.25,.5 L-.5,.2 Z" fill="#b55088"/><rect x="-.56" y="-.52" width="1.12" height=".14" fill="#ead4aa"/>',
+  ink: '<rect x="-.36" y="-.08" width=".72" height=".6" rx=".14" fill="#124e89"/><rect x="-.13" y="-.4" width=".26" height=".36" fill="#124e89"/><path d="M.1,-.3 L.52,-.62" stroke="#ead4aa" stroke-width=".1"/>',
+};
+const SIGN_WORD: Record<ShopSign, string> = { barrel: 'barrel sign', loaf: 'loaf sign', candle: 'candle sign', cloth: 'cloth sign', ink: 'ink sign' };
+
+/** A trade mark on a small dark disc at (x, y) in cells. */
+const signMark = (sign: ShopSign, x: number, y: number): string =>
+  `<g transform="translate(${x} ${y})"><circle r=".95" fill="${INK}" stroke="#ead4aa" stroke-width=".14"/>${SIGN_ART[sign]}</g>`;
+
+/** The dressed pine of a festival, its foot at (x, y) in cells: three tiers, a star, the festival's bulbs. */
+function pineArt(f: TownFestivalMarks, x: number, y: number): string {
+  const body = f.garland[0] ?? '#265c42';
+  const tip = f.garland[1] ?? '#3e8948';
+  const bulbs = f.bulbs.length > 0 ? f.bulbs : ['#feae34'];
+  const spots: [number, number][] = [[-0.55, -0.55], [0.5, -0.7], [-0.15, -1.25], [0.35, -1.6], [-0.3, -2.0]];
+  return (
+    `<g transform="translate(${x} ${y})"><rect x="-.18" y="-.35" width=".36" height=".4" fill="#733e39"/>` +
+    `<path d="M-1.15,-.3 H1.15 L0,-1.6 Z" fill="${body}" stroke="${INK}" stroke-width=".12"/>` +
+    `<path d="M-.9,-1.05 H.9 L0,-2.2 Z" fill="${tip}" stroke="${INK}" stroke-width=".12"/>` +
+    `<path d="M-.62,-1.75 H.62 L0,-2.75 Z" fill="${body}" stroke="${INK}" stroke-width=".12"/>` +
+    spots.map(([dx, dy], i) => `<circle cx="${dx}" cy="${dy}" r=".17" fill="${bulbs[i % bulbs.length]}"/>`).join('') +
+    `<circle cx="0" cy="-2.85" r=".24" fill="#fee761" stroke="${INK}" stroke-width=".08"/></g>`
+  );
+}
+
+/** The gaps a side's exits cut into its wall: [from, to] along the wall, merged and in order. */
+function wallRuns(len: number, gaps: number[], half: number): [number, number][] {
+  const runs: [number, number][] = [];
+  let at = 0;
+  for (const g of [...gaps].sort((a, b) => a - b)) {
+    if (g - half > at) runs.push([at, g - half]);
+    at = Math.max(at, g + half);
+  }
+  if (at < len) runs.push([at, len]);
+  return runs;
+}
+
+/** The town drawn on parchment, in cell units (viewBox = the town in cells, so the pins' positions line up). */
+function townArt(fest: TownFestivalMarks | null): SVGSVGElement {
   const v = townMap();
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', `0 0 ${v.w} ${v.h}`);
@@ -42,61 +96,193 @@ function townArt(): SVGSVGElement {
   svg.setAttribute('aria-hidden', 'true');
   const rect = (c: number, r: number, w: number, h: number, fill: string, extra = ''): string => `<rect x="${c}" y="${r}" width="${w}" height="${h}" fill="${fill}" ${extra}/>`;
   const parts: string[] = [];
+  const snow = fest?.snow === true;
   // Roads (cobble lanes) and the plaza.
   for (const x of v.roads) parts.push(rect(x.c, x.r, x.w, x.h, '#c28569', 'opacity=".55"'));
   parts.push(`<circle cx="${v.plaza.col}" cy="${v.plaza.row}" r="${v.plaza.r}" fill="#c28569" opacity=".55"/>`);
+  // Festival snow: a pale tint over the ground (under the houses, so roofs and pins keep their colours).
+  if (snow) parts.push(rect(0, 0, v.w, v.h, '#ffffff', 'opacity=".3"'));
   if (v.fountain) {
     const f = v.fountain;
     parts.push(`<circle cx="${f.c + f.w / 2}" cy="${f.r + f.h / 2}" r="${f.w / 2}" fill="#8b9bb4" stroke="#3e2731" stroke-width=".25"/>`);
     parts.push(`<circle cx="${f.c + f.w / 2}" cy="${f.r + f.h / 2}" r="${f.w / 2 - 0.6}" fill="#2ce8f5" opacity=".6"/>`);
   }
-  // Houses: a wall block with a roof band; your tavern a little warmer.
+  // Houses: a wall block with a roof band (snow on the ridge in a snowy festival); your tavern a little warmer.
   for (const b of v.buildings) {
     const x = b.rect;
     parts.push(rect(x.c + 0.1, x.r + 0.1, x.w - 0.2, x.h - 0.2, b.tavern ? '#e8b796' : '#ead4aa', 'stroke="#3e2731" stroke-width=".2"'));
     parts.push(rect(x.c + 0.1, x.r + 0.1, x.w - 0.2, x.h * 0.55, ROOF[b.roof] ?? '#a22633', 'opacity=".85"'));
+    if (snow) parts.push(rect(x.c + 0.2, x.r + 0.2, x.w - 0.4, x.h * 0.22, '#ffffff', 'opacity=".9"'));
   }
   // Stalls: small striped awnings.
-  for (const s of v.stalls) parts.push(rect(s.rect.c + 0.15, s.rect.r + 0.15, s.rect.w - 0.3, s.rect.h - 0.3, '#feae34', 'stroke="#3e2731" stroke-width=".2" opacity=".9"'));
-  // Walls: the castle wall on top, the battlement wall at the bottom (gap at the arch), the low side walls (gaps at the roads).
-  const wall = '#5a6988';
-  parts.push(rect(0, -0.2, v.w, 0.7, wall));
-  const south = v.exits.find((e) => e.id === 'south');
-  const gap = south ? [south.col - 1.2, south.col + 1.2] : [v.w / 2, v.w / 2];
-  parts.push(rect(0, v.h - 0.5, gap[0]!, 0.7, wall), rect(gap[1]!, v.h - 0.5, v.w - gap[1]!, 0.7, wall));
-  for (let x = 0.4; x < v.w; x += 1.6) if (x < gap[0]! - 0.6 || x > gap[1]!) parts.push(rect(x, v.h - 0.95, 0.8, 0.5, wall));
-  for (const e of v.exits.filter((x) => x.dir === 'left' || x.dir === 'right')) {
-    const x = e.dir === 'left' ? 0 : v.w - 0.5;
-    parts.push(rect(x, 0, 0.5, e.row - 1.4, wall), rect(x, e.row + 1.4, 0.5, v.h - e.row - 1.4, wall));
+  for (const s of v.stalls) {
+    parts.push(rect(s.rect.c + 0.15, s.rect.r + 0.15, s.rect.w - 0.3, s.rect.h - 0.3, '#feae34', 'stroke="#3e2731" stroke-width=".2" opacity=".9"'));
+    if (snow) parts.push(rect(s.rect.c + 0.25, s.rect.r + 0.25, s.rect.w - 0.5, 0.4, '#ffffff', 'opacity=".9"'));
   }
+  // Walls: the castle wall on top, the battlement wall at the bottom, the low side walls; every exit of the data cuts its own gap.
+  const wall = '#5a6988';
+  const side = (dir: TownExitView['dir']): TownExitView[] => v.exits.filter((e) => e.dir === dir);
+  parts.push(rect(0, -0.2, v.w, 0.7, wall));
+  const south = wallRuns(v.w, side('down').map((e) => e.col), 1.2);
+  for (const [a, b] of south) {
+    parts.push(rect(a, v.h - 0.5, b - a, 0.7, wall));
+    for (let x = a + 0.4; x + 0.8 <= b; x += 1.6) parts.push(rect(x, v.h - 0.95, 0.8, 0.5, wall));
+  }
+  for (const [a, b] of wallRuns(v.h, side('left').map((e) => e.row), 1.4)) parts.push(rect(0, a, 0.5, b - a, wall));
+  for (const [a, b] of wallRuns(v.h, side('right').map((e) => e.row), 1.4)) parts.push(rect(v.w - 0.5, a, 0.5, b - a, wall));
+  // TM5: the trade marks of the signed houses, at the house front.
+  for (const b of v.buildings) if (b.sign) parts.push(signMark(b.sign, b.rect.c + b.rect.w - 0.9, b.rect.r + b.rect.h - 0.7));
+  // TM5: festival marks (data: squareFestivals.json): the dressed pine and a fixed scatter of flakes.
+  if (fest?.tree) parts.push(pineArt(fest, fest.tree.col + 0.5, fest.tree.row + 1));
+  if (fest) for (const k of fest.flakes) parts.push(`<circle cx="${k.col}" cy="${k.row}" r=".16" fill="#ffffff" stroke="#8b9bb4" stroke-width=".06"/>`);
   svg.innerHTML = parts.join('');
   return svg;
 }
 
-const ARROW: Record<TownExit['dir'], string> = { up: '↑', down: '↓', left: '←', right: '→' };
+const ARROW: Record<TownExitView['dir'], string> = { up: '↑', down: '↓', left: '←', right: '→' };
 
 export function createTownMap3d(h: TownMapHooks): TownMap3d {
   const shell = panelShell(h.ui, 'town-map', 'Town map');
   const board = el('div', 'tw-board');
   const here = el('span', 'tw-here');
   here.setAttribute('aria-label', 'You are here');
-  const hereLabel = el('span', 'tw-here-label', 'You are here');
-  here.appendChild(hereLabel);
+  const tip = el('span', 'tw-tip');
+  tip.setAttribute('role', 'tooltip');
+  tip.hidden = true;
+  const labels = el('div', 'tw-labels');
+  labels.setAttribute('aria-hidden', 'true');
   const travel = el('button', 'btn tw-travel', 'Travel map');
   travel.type = 'button';
   travel.addEventListener('click', () => h.travel());
   const note = el('p', 'tw-note', 'Tap a stall or a door to walk there.');
-  shell.body.append(board, note, travel);
+  const legend = el('details', 'tw-legend');
+  const legendHead = el('summary', 'tw-legend-head', 'Legend');
+  const legendList = el('ul', 'tw-legend-list');
+  legend.append(legendHead, legendList);
+  let legendSet = false;
+  shell.body.append(board, note, legend, travel);
+
+  let pinEls: HTMLButtonElement[] = [];
+  let exitEls: HTMLButtonElement[] = [];
+  let exits: TownExitView[] = [];
+
+  // ---- Text widths: measured in the page with the label's own type, so a placed word is never wider than its box. ----
+  const widths = new Map<string, number>();
+  const ruler = el('span', 'tw-label tw-ruler');
+  const measure = (text: string, big: boolean): number => {
+    const key = `${big ? 'B' : 's'}${text}`;
+    const known = widths.get(key);
+    if (known !== undefined) return known;
+    ruler.classList.toggle('big', big);
+    ruler.textContent = text;
+    const w = ruler.isConnected ? Math.ceil(ruler.getBoundingClientRect().width) : 0;
+    if (w <= 0) return text.length * (big ? 8 : 7) + 8; // not laid out yet: a wide guess, not cached
+    widths.set(key, w + 1);
+    return w + 1;
+  };
+  void document.fonts?.ready.then(() => {
+    widths.clear();
+    layout();
+  });
+
+  /** Places the dots, the arrows and the words that fit at the board's size now (shared townBoardLayout). */
+  function layout(): void {
+    const w = board.clientWidth;
+    const hgt = board.clientHeight;
+    if (w <= 0 || hgt <= 0 || pinEls.length === 0) return;
+    const me = townHere(h.me());
+    const lay = townBoardLayout({ w, h: hgt }, measure, { x: (me.x / 100) * w, y: (me.y / 100) * hgt }, exits);
+    lay.pins.forEach((s, i) => {
+      const b = pinEls[i];
+      if (!b) return;
+      b.style.left = `${s.x}px`;
+      b.style.top = `${s.y}px`;
+    });
+    lay.exits.forEach((s, i) => {
+      const b = exitEls[i];
+      if (!b) return;
+      b.style.left = `${s.x}px`;
+      b.style.top = `${s.y}px`;
+    });
+    labels.replaceChildren(
+      ...lay.labels.map((l) => {
+        const exit = l.id.startsWith('exit:') ? exits.find((e) => `exit:${e.id}` === l.id) : undefined;
+        const s = el('span', `tw-label${l.id === 'tavern' || l.id === 'hotel' ? ' big' : ''}${l.id === 'here' ? ' here' : ''}${exit ? ' exit' : ''}${exit && !exit.open ? ' later' : ''}`, l.text);
+        s.style.left = `${l.x}px`;
+        s.style.top = `${l.y}px`;
+        return s;
+      }),
+    );
+  }
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => layout()).observe(board);
+
+  // ---- House names: hover, keyboard focus, a long press or a tap shows the name near the house; it leaves at reading pace. ----
+  let tipTimer = 0;
+  let pressTimer = 0;
+  let tipFor: HTMLElement | null = null;
+  function hideTip(): void {
+    window.clearTimeout(tipTimer);
+    tip.hidden = true;
+    tipFor?.classList.remove('on');
+    tipFor = null;
+  }
+  function showTip(b: TownBuildingView, btn: HTMLElement, stay: boolean): void {
+    window.clearTimeout(tipTimer);
+    tipFor?.classList.remove('on');
+    tipFor = btn;
+    btn.classList.add('on');
+    tip.textContent = b.name;
+    tip.hidden = false;
+    tip.style.left = '0px';
+    tip.style.top = '0px';
+    const r = tip.getBoundingClientRect();
+    const w = board.clientWidth;
+    const hgt = board.clientHeight;
+    const at = townPct(b.rect.c + b.rect.w / 2, b.rect.r + b.rect.h / 2);
+    const box = houseTipBox({ w, h: hgt }, (at.x / 100) * w, (at.y / 100) * hgt, Math.ceil(r.width) || b.name.length * 8 + 12, Math.ceil(r.height) || 22);
+    if (box) {
+      tip.style.left = `${box.x}px`;
+      tip.style.top = `${box.y}px`;
+    }
+    if (!stay) tipTimer = window.setTimeout(hideTip, readingMs(b.name));
+  }
+
+  const houseButton = (b: TownBuildingView): HTMLButtonElement => {
+    const at = townPct(b.rect.c + b.rect.w / 2, b.rect.r + b.rect.h / 2);
+    const btn = el('button', `tw-house${b.sign ? ` sign-${b.sign}` : ''}`);
+    btn.type = 'button';
+    btn.style.left = `${at.x}%`;
+    btn.style.top = `${at.y}%`;
+    btn.setAttribute('aria-label', b.sign ? `${b.name}, a house with a ${SIGN_WORD[b.sign]}` : `${b.name}, a house`);
+    btn.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'mouse') showTip(b, btn, true);
+    });
+    btn.addEventListener('pointerleave', (e) => {
+      window.clearTimeout(pressTimer);
+      if (e.pointerType === 'mouse') hideTip();
+    });
+    btn.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse') return;
+      window.clearTimeout(pressTimer);
+      pressTimer = window.setTimeout(() => showTip(b, btn, false), HOUSE_PRESS_MS);
+    });
+    btn.addEventListener('pointercancel', () => window.clearTimeout(pressTimer));
+    btn.addEventListener('contextmenu', (e) => e.preventDefault()); // a long press must not open the browser's menu
+    btn.addEventListener('focus', () => showTip(b, btn, true));
+    btn.addEventListener('blur', hideTip);
+    btn.addEventListener('click', () => {
+      window.clearTimeout(pressTimer);
+      showTip(b, btn, false);
+    });
+    return btn;
+  };
 
   const pinButton = (p: TownPin): HTMLButtonElement => {
-    const at = townPct(p.col, p.row);
     const b = el('button', `tw-pin pin-${p.id} kind-${p.kind}`);
     b.type = 'button';
-    b.style.left = `${at.x}%`;
-    b.style.top = `${at.y}%`;
     const dot = el('span', 'tw-dot');
     dot.setAttribute('aria-hidden', 'true');
-    b.append(dot, el('span', 'tw-label', p.name));
+    b.append(dot);
     b.title = `${p.name}: ${p.sub}`;
     b.setAttribute('aria-label', `${p.name}. ${p.sub}`);
     if (p.id === 'tavern' && guidePin() === 'tavern') b.classList.add('g2-hl');
@@ -104,27 +290,84 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     return b;
   };
 
-  const exitButton = (e: TownExit): HTMLButtonElement => {
-    const at = townPct(e.col, e.row);
-    const b = el('button', `tw-exit exit-${e.id} dir-${e.dir}${e.open ? '' : ' later'}`);
+  const exitButton = (e: TownExitView): HTMLButtonElement => {
+    const b = el('button', `tw-exit dir-${e.dir}${e.open ? '' : ' later'}`);
     b.type = 'button';
-    b.style.left = `${at.x}%`;
-    b.style.top = `${at.y}%`;
-    b.append(el('span', 'tw-arrow', ARROW[e.dir]), el('span', 'tw-exit-label', e.open ? e.label : `${e.label} (later)`));
+    b.dataset.exit = e.id;
+    b.append(el('span', 'tw-arrow', ARROW[e.dir]));
     b.disabled = !e.open;
-    b.setAttribute('aria-label', e.open ? e.label : `${e.label}: a road for later`);
+    b.title = exitText(e);
+    b.setAttribute('aria-label', e.open ? `${e.label}: walk there` : `${e.label}: a road for later`);
     b.addEventListener('click', () => h.goExit(e.id));
     return b;
   };
 
+  /** One legend row: a small sample (the map's own classes) and its word. */
+  const legendRow = (sample: HTMLElement, word: string): HTMLLIElement => {
+    const li = el('li', 'tw-legend-row');
+    const box = el('span', 'tw-legend-sample');
+    box.setAttribute('aria-hidden', 'true');
+    box.appendChild(sample);
+    li.append(box, el('span', 'tw-legend-word', word));
+    return li;
+  };
+  const sampleDot = (cls: string): HTMLElement => {
+    const s = el('span', `tw-pin ${cls}`);
+    s.appendChild(el('span', 'tw-dot'));
+    return s;
+  };
+  const sampleArrow = (later: boolean): HTMLElement => {
+    const s = el('span', `tw-exit${later ? ' later' : ''}`);
+    s.appendChild(el('span', 'tw-arrow', '→'));
+    return s;
+  };
+  const sampleSvg = (inner: string, view = '-1 -1 2 2'): HTMLElement => {
+    const s = el('span', 'tw-legend-svg');
+    s.innerHTML = `<svg xmlns="${SVG_NS}" viewBox="${view}" width="22" height="22">${inner}</svg>`;
+    return s;
+  };
+
+  function drawLegend(v: ReturnType<typeof townMap>, fest: TownFestivalMarks | null): void {
+    const rows: HTMLLIElement[] = [
+      legendRow(sampleDot('kind-stall'), 'Stall'),
+      legendRow(sampleSvg(`<rect x="-.9" y="-.7" width="1.8" height="1.4" fill="#ead4aa" stroke="#3e2731" stroke-width=".12"/><rect x="-.9" y="-.7" width="1.8" height=".75" fill="#a22633"/>`), 'House (hold for its name)'),
+      legendRow(sampleDot('kind-tavern'), 'Door you can walk in'),
+      legendRow(el('span', 'tw-here still'), 'You'),
+    ];
+    if (v.exits.some((e) => e.open)) rows.push(legendRow(sampleArrow(false), 'Way out: open'));
+    if (v.exits.some((e) => !e.open)) rows.push(legendRow(sampleArrow(true), 'Way out: later'));
+    const sign = v.buildings.find((b) => b.sign)?.sign;
+    if (sign) rows.push(legendRow(sampleSvg(`<circle r=".95" fill="${INK}" stroke="#ead4aa" stroke-width=".14"/>${SIGN_ART[sign]}`, '-1.1 -1.1 2.2 2.2'), 'House with a trade sign'));
+    if (fest?.tree) rows.push(legendRow(sampleSvg(pineArt(fest, 0, 0), '-1.5 -3.2 3 3.4'), `${fest.name}: the dressed pine`));
+    else if (fest) rows.push(legendRow(sampleSvg('<circle r=".5" fill="#ffffff" stroke="#8b9bb4" stroke-width=".15"/>'), fest.name));
+    legendList.replaceChildren(...rows);
+    // Folded on phones, open on wide screens; after that the player's own choice stays.
+    if (!legendSet) {
+      legendSet = true;
+      legend.open = !(typeof matchMedia === 'function' && matchMedia(LEGEND_FOLD).matches);
+    }
+  }
+
   function draw(): void {
     const v = townMap();
+    const fest = townFestivalMarks(squareFestival());
+    exits = townExits(v.exits);
     const me = townHere(h.me());
     here.style.left = `${me.x}%`;
     here.style.top = `${me.y}%`;
-    // Pin labels: stalls show their sign only on wider boards (CSS), the big places always.
-    board.replaceChildren(townArt(), ...v.exits.map(exitButton), ...v.pins.map(pinButton), here);
+    hideTip();
+    pinEls = v.pins.map(pinButton);
+    exitEls = exits.map(exitButton);
+    board.classList.toggle('festival', fest !== null);
+    board.classList.toggle('snow', fest?.snow === true);
+    // Order = who wins a shared spot: houses under everything, then the arrows, the pins, the words, the avatar's dot, the tooltip.
+    board.replaceChildren(townArt(fest), ...v.buildings.filter((b) => !b.tavern).map(houseButton), ...exitEls, ...pinEls, labels, here, tip, ruler);
+    note.textContent = fest ? `${fest.name} is on. Tap a stall or a door to walk there.` : 'Tap a stall or a door to walk there.';
+    drawLegend(v, fest);
     travel.classList.toggle('g2-hl', guidePin() !== null && guidePin() !== 'tavern');
+    layout();
+    // The panel may only get its size after this call: place again on the next frame.
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => layout());
   }
 
   h.panels.add('townMap', shell.el, draw);

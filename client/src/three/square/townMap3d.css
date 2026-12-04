@@ -1,4 +1,5 @@
-/* TOWN MAP slice 1 (square/townMap3d.ts): the parchment town board (the Travel map's family), pins, a 'You are here' dot, exit arrows.
+/* TOWN MAP slice 1 + TM5 polish (square/townMap3d.ts): the parchment town board (the Travel map's family), pins, sign words, house
+   names, a 'You are here' dot, exit arrows, the legend.
    Lantern Dark panel; every target at least 44 px. */
 #ui .town-map .panel-body { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
 #ui .town-map .tw-board {
@@ -11,7 +12,7 @@
 
 #ui .town-map .tw-pin {
   position: absolute; transform: translate(-50%, -50%); z-index: 2;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0;
+  display: flex; align-items: center; justify-content: center;
   min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer;
   font-family: var(--font), sans-serif; color: #181425; -webkit-tap-highlight-color: transparent;
 }
@@ -24,15 +25,35 @@
 #ui .town-map .tw-pin.kind-board .tw-dot { background: #c28569; }
 #ui .town-map .tw-pin:not(:disabled):active .tw-dot { transform: rotate(-45deg) scale(0.9); }
 #ui .town-map .tw-pin:focus-visible, #ui .town-map .tw-exit:focus-visible { outline: 2px solid var(--ui-accent, #feae34); outline-offset: 2px; border-radius: 6px; }
+/* TM5: sign words are placed by the pure label rule (shared townBoardLayout): px boxes that never overlap and never leave the board.
+   The sizes here match MAP_PX in shared/src/townMap.ts (line heights 13 / 15, dots 16 / 20, arrow 24). */
+#ui .town-map .tw-labels { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 #ui .town-map .tw-label {
-  max-width: 72px; margin-top: 1px; padding: 0 4px; border-radius: 4px; background: rgba(24, 20, 37, 0.82); color: #ead4aa;
-  font-size: 10px; line-height: 13px; text-align: center; white-space: normal; pointer-events: none;
+  position: absolute; box-sizing: border-box; height: 13px; padding: 0 4px; border-radius: 4px; background: rgba(24, 20, 37, 0.82); color: #ead4aa;
+  font-family: var(--font), sans-serif; font-size: 10px; line-height: 13px; white-space: nowrap; pointer-events: none;
 }
-#ui .town-map .tw-pin.kind-tavern .tw-label, #ui .town-map .tw-pin.kind-hotel .tw-label { font-size: 12px; line-height: 15px; }
-/* Narrow phones: the stall pins keep their dot (the panel title and aria-label still name them); the big places keep their words. */
-@media (max-width: 420px) {
-  #ui .town-map .tw-pin.kind-stall .tw-label, #ui .town-map .tw-pin.kind-board .tw-label { display: none; }
+#ui .town-map .tw-label.big { height: 15px; font-size: 12px; line-height: 15px; }
+#ui .town-map .tw-label.exit { color: #feae34; }
+#ui .town-map .tw-label.here { background: #63c74d; color: #181425; }
+#ui .town-map .tw-label.exit.later { color: #c0cbdc; }
+#ui .town-map .tw-label.tw-ruler { left: 0; top: 0; visibility: hidden; }
+
+/* TM5: houses. A clear 44 px target on every house (under the pins); its name shows on hover, focus, a long press or a tap. */
+#ui .town-map .tw-house {
+  position: absolute; z-index: 1; transform: translate(-50%, -50%); min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none;
+  cursor: help; touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none;
 }
+#ui .town-map .tw-house.on::after {
+  content: ''; position: absolute; left: 50%; top: 50%; width: 30px; height: 22px; transform: translate(-50%, -50%);
+  border: 2px solid #feae34; border-radius: 4px; box-shadow: 0 0 0 1px #181425; pointer-events: none;
+}
+#ui .town-map .tw-house:focus-visible { outline: 2px solid var(--ui-accent, #feae34); outline-offset: -8px; border-radius: 6px; }
+#ui .town-map .tw-tip {
+  position: absolute; z-index: 4; box-sizing: border-box; padding: 3px 8px; border-radius: 6px; pointer-events: none; white-space: nowrap;
+  background: #181425; color: #ead4aa; border: 1px solid #feae34; box-shadow: 0 2px 0 rgba(24, 20, 37, 0.5);
+  font-family: var(--font), sans-serif; font-size: 12px; line-height: 16px;
+}
+#ui .town-map .tw-tip[hidden] { display: none; }
 
 /* You are here: a green ring with a soft pulse (still under reduced motion). */
 #ui .town-map .tw-here {
@@ -40,32 +61,42 @@
   border-radius: 50%; background: #63c74d; border: 2px solid #181425; box-shadow: 0 0 0 3px rgba(99, 199, 77, 0.35);
   animation: tw-here 1.6s ease-in-out infinite;
 }
-#ui .town-map .tw-here-label {
-  position: absolute; left: 50%; top: 16px; transform: translateX(-50%); white-space: nowrap; padding: 0 4px; border-radius: 4px;
-  background: #63c74d; color: #181425; font-family: var(--font), sans-serif; font-size: 10px; line-height: 13px;
-}
 @keyframes tw-here { 50% { box-shadow: 0 0 0 6px rgba(99, 199, 77, 0.15); } }
+#ui .town-map .tw-here.still { position: static; transform: none; animation: none; display: inline-block; }
 @media (prefers-reduced-motion: reduce) { #ui .town-map .tw-here { animation: none; } }
 
-/* Exit arrows on the town edge. */
+/* Exit arrows just inside the town edge: one per exit of the data (shared townExits), the word comes from the label rule. */
 #ui .town-map .tw-exit {
   position: absolute; z-index: 2; transform: translate(-50%, -50%);
-  display: flex; align-items: center; justify-content: center; gap: 2px;
-  min-width: 44px; min-height: 44px; padding: 0 4px; border: 0; background: none; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer;
   font-family: var(--font), sans-serif; -webkit-tap-highlight-color: transparent;
 }
-#ui .town-map .tw-exit.dir-up { transform: translate(-50%, -8%); flex-direction: column; }
-#ui .town-map .tw-exit.dir-down { transform: translate(-50%, -92%); flex-direction: column-reverse; }
-#ui .town-map .tw-exit.dir-left { transform: translate(-8%, -50%); flex-direction: column; }
-#ui .town-map .tw-exit.dir-right { transform: translate(-92%, -50%); flex-direction: column; }
 #ui .town-map .tw-arrow {
-  display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; width: 24px; height: 24px; border-radius: 50%;
   background: #181425; color: #feae34; font-size: 16px; line-height: 1; border: 2px solid #feae34;
 }
-#ui .town-map .tw-exit-label { padding: 0 4px; border-radius: 4px; background: rgba(24, 20, 37, 0.82); color: #ead4aa; font-size: 10px; line-height: 13px; white-space: nowrap; }
-#ui .town-map .tw-exit.later { cursor: default; opacity: 0.7; }
-#ui .town-map .tw-exit.later .tw-arrow { color: #8b9bb4; border-color: #8b9bb4; }
-#ui .town-map .tw-exit.dir-up .tw-exit-label { display: none; } /* the Grand Hotel pin names it */
+#ui .town-map .tw-exit.later { cursor: default; opacity: 0.75; }
+#ui .town-map .tw-exit.later .tw-arrow { color: #8b9bb4; border-color: #8b9bb4; border-style: dashed; }
+
+/* TM5: the legend under the board: folded on phones (a 44 px bar), open on wide screens; two columns of small samples. */
+#ui .town-map .tw-legend { flex: none; border: 1px solid rgba(234, 212, 170, 0.25); border-radius: var(--r-s, 6px); background: rgba(24, 20, 37, 0.35); }
+#ui .town-map .tw-legend-head {
+  display: flex; align-items: center; min-height: 44px; padding: 0 12px; cursor: pointer; list-style: none;
+  font-family: var(--font), sans-serif; font-size: 13px; color: var(--ui-text, #ead4aa); -webkit-tap-highlight-color: transparent;
+}
+#ui .town-map .tw-legend-head::-webkit-details-marker { display: none; }
+#ui .town-map .tw-legend-head::after { content: '+'; margin-left: auto; color: var(--ui-accent, #feae34); font-size: 16px; }
+#ui .town-map .tw-legend[open] .tw-legend-head::after { content: '-'; }
+#ui .town-map .tw-legend-head:focus-visible { outline: 2px solid var(--ui-accent, #feae34); outline-offset: -2px; border-radius: 6px; }
+#ui .town-map .tw-legend-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 2px 10px; margin: 0; padding: 0 10px 8px; list-style: none; }
+#ui .town-map .tw-legend-row { display: flex; align-items: center; gap: 8px; min-height: 26px; }
+#ui .town-map .tw-legend-sample { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 26px; }
+#ui .town-map .tw-legend-sample .tw-pin, #ui .town-map .tw-legend-sample .tw-exit { position: static; transform: none; min-width: 0; min-height: 0; cursor: default; opacity: 1; }
+#ui .town-map .tw-legend-sample .tw-pin .tw-dot { width: 14px; height: 14px; }
+#ui .town-map .tw-legend-sample .tw-arrow { width: 20px; height: 20px; font-size: 13px; }
+#ui .town-map .tw-legend-svg { display: inline-flex; }
+#ui .town-map .tw-legend-word { font-family: var(--font), sans-serif; font-size: 12px; line-height: 15px; color: var(--ui-text-dim, #b4bcd0); }
 
 #ui .town-map .tw-note { margin: 0 4px; font-size: 13px; line-height: 17px; color: var(--ui-text-dim, #b4bcd0); text-align: center; }
 #ui .town-map .tw-travel { min-height: 44px; font-family: var(--font), sans-serif; }
@@ -73,4 +104,5 @@
 @media (max-height: 499px) {
   #ui .town-map .tw-board { max-height: 230px; }
   #ui .town-map .panel-body { padding: 4px 8px; gap: 4px; }
+  #ui .town-map .tw-legend-list { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
 }

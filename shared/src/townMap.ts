@@ -6,6 +6,9 @@ import {
   buildingCols, buildingRows, getStall, SQUARE_BOARD_CELL, squareArchRect, squareHotelDoorRect, squareScene, squareTavernDoorRect, STALL_D, STALL_W,
   STALLS, stallFront, stallOpen, TOWN, type StallId, type TownExit,
 } from './square.ts';
+import { paletteColor } from './palette.ts';
+import type { SquareFestival } from './squareFestival.ts';
+import { townFacades, type ShopSign } from './townLook.ts';
 import type { Point } from './types.ts';
 
 /** A rectangle in cells (col, row = top-left). */
@@ -38,6 +41,15 @@ export interface TownBuildingView {
   rect: CellRect;
   roof: string;
   tavern: boolean;
+  /** TM5: the house's trade sign (townLook.ts; null = none): the map draws its little mark. */
+  sign: ShopSign | null;
+}
+
+/** TM5: an exit as the map reads it from the data: ANY id (a later slice adds exits in stalls.json town.exits without code here). */
+export interface TownExitView extends Omit<TownExit, 'id'> {
+  id: string;
+  /** Optional data: the cell an open exit walks to (default: the cell just inside the town edge at the exit). */
+  walk?: { col: number; row: number };
 }
 
 export interface TownMapView {
@@ -50,7 +62,7 @@ export interface TownMapView {
   buildings: TownBuildingView[];
   stalls: { id: StallId; rect: CellRect }[];
   pins: TownPin[];
-  exits: TownExit[];
+  exits: TownExitView[];
 }
 
 /** The ring road's four sides as cell rectangles. */
@@ -125,11 +137,12 @@ export function townPin(id: string): TownPin | null {
 /** Everything the TOWN MAP panel draws, in cells. */
 export function townMap(): TownMapView {
   const stalls = STALLS.map((s) => ({ id: s.id, rect: { c: s.cell.c, r: s.cell.r, w: STALL_W, h: STALL_D } }));
-  const buildings = TOWN.buildings.map((b) => ({
-    name: b.name, roof: b.roof, tavern: b.typeId === 'town_tavern',
+  const looks = townFacades();
+  const buildings = TOWN.buildings.map((b, i) => ({
+    name: b.name, roof: b.roof, tavern: b.typeId === 'town_tavern', sign: looks[i]?.sign ?? null,
     rect: { c: b.col, r: b.row, w: buildingCols(b.typeId), h: buildingRows(b.typeId) },
   }));
-  return { w: SQUARE_W, h: SQUARE_H, roads: townRoads(), plaza: { ...TOWN.plaza }, fountain: fountainRect(), buildings, stalls, pins: townPins(), exits: TOWN.exits.map((e) => ({ ...e })) };
+  return { w: SQUARE_W, h: SQUARE_H, roads: townRoads(), plaza: { ...TOWN.plaza }, fountain: fountainRect(), buildings, stalls, pins: townPins(), exits: townExits() };
 }
 
 /** A point in cells as a percent of the map (x across, y down), clamped to 0..100. */
@@ -143,14 +156,260 @@ export function townHere(p: Point): { x: number; y: number } {
   return townPct(p.x / BUILD_CELL, p.y / BUILD_CELL);
 }
 
-/** Where an open exit walks to (room px): south = onto the arch (the Travel map opens), north = the Grand Hotel door. Null = a road for later. */
-export function townExitWalk(id: TownExit['id']): Point | null {
-  const e = TOWN.exits.find((x) => x.id === id);
-  if (!e || !e.open) return null;
-  if (id === 'south') return rectMid(squareArchRect());
-  if (id === 'north') return rectMid(squareHotelDoorRect());
-  return null;
+const DIRS: readonly TownExit['dir'][] = ['up', 'down', 'left', 'right'];
+const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
+
+/** TM5: the exits of the data, made safe for the map: any number, any id; a missing / unknown `dir` becomes the nearest town edge, a
+ * missing label the id, the spot is clamped onto the town. Entries without an id or a spot are dropped. */
+export function townExits(list: readonly unknown[] = TOWN.exits): TownExitView[] {
+  const out: TownExitView[] = [];
+  const seen = new Set<string>();
+  for (const raw of list) {
+    const e = raw as Partial<TownExitView> | null;
+    if (!e || typeof e.id !== 'string' || e.id === '' || seen.has(e.id)) continue;
+    if (typeof e.col !== 'number' || typeof e.row !== 'number' || !Number.isFinite(e.col) || !Number.isFinite(e.row)) continue;
+    seen.add(e.id);
+    const col = clamp(e.col, 0, SQUARE_W);
+    const row = clamp(e.row, 0, SQUARE_H);
+    const near: [TownExit['dir'], number][] = [['up', row], ['down', SQUARE_H - row], ['left', col], ['right', SQUARE_W - col]];
+    const dir = DIRS.includes(e.dir as TownExit['dir']) ? (e.dir as TownExit['dir']) : near.reduce((a, b) => (b[1] < a[1] ? b : a))[0];
+    const w = e.walk;
+    const walk = w && typeof w.col === 'number' && typeof w.row === 'number' ? { walk: { col: w.col, row: w.row } } : {};
+    out.push({ id: e.id, label: typeof e.label === 'string' && e.label.trim() !== '' ? e.label.trim() : e.id, col, row, dir, open: e.open === true, ...walk });
+  }
+  return out;
+}
+
+/** Where one exit walks to (room px); null = closed (a road for later). South = onto the arch (the Travel map opens), north = the Grand
+ * Hotel door; any other open exit = its `walk` cell from the data, else the cell just inside the town edge at the exit. */
+export function exitWalk(e: TownExitView): Point | null {
+  if (!e.open) return null;
+  if (e.id === 'south') return rectMid(squareArchRect());
+  if (e.id === 'north') return rectMid(squareHotelDoorRect());
+  const c = e.walk ?? { col: e.col, row: e.row };
+  return cellCentre(clamp(Math.floor(c.col), 0, SQUARE_W - 1), clamp(Math.floor(c.row), 0, SQUARE_H - 1));
+}
+
+/** Where an open exit walks to (room px), by id. Null = unknown or a road for later. */
+export function townExitWalk(id: string): Point | null {
+  const e = townExits().find((x) => x.id === id);
+  return e ? exitWalk(e) : null;
 }
 
 /** The stall a pin opens (null for the other pins). */
 export const townPinStall = (id: string): StallId | null => (getStall(id) ? (id as StallId) : null);
+
+// ---- TM5 MAP POLISH: label layout, festival marks (docs/PLAN-TOWN-MAP.md 4). Pure: the board's size and the text widths are passed in. ----
+
+/** A box on the board in px (x, y = top-left). */
+export interface PxBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface LabelOption {
+  text: string;
+  w: number;
+  h: number;
+}
+
+/** One thing that wants a label: its anchor (px), how far the label keeps from it, and its texts (the preferred one first). */
+export interface LabelAsk {
+  id: string;
+  x: number;
+  y: number;
+  /** Clearance from the anchor to the label's near edge (the dot's radius). */
+  r: number;
+  /** Lower = placed first (so it wins the room). Ties go by id. */
+  priority: number;
+  options: LabelOption[];
+}
+
+export type LabelSide = 'below' | 'above' | 'right' | 'left';
+export interface PlacedLabel extends PxBox {
+  id: string;
+  text: string;
+  side: LabelSide;
+}
+
+const LABEL_SIDES: readonly LabelSide[] = ['below', 'above', 'right', 'left'];
+/** Free px between a label and anything else (another label, a dot, the board's edge). */
+export const LABEL_GAP = 2;
+/** The second try of a label stands this much farther from its anchor. */
+export const LABEL_STEP = 12;
+
+/** True when two boxes overlap (touching edges do not). */
+export const boxesOverlap = (a: PxBox, b: PxBox): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/** THE LABEL RULE: in priority order every ask tries its texts (preferred first) on four sides (below, above, right, left; below and
+ * above slide sideways to stay on the board), close by and then one step farther out. A label is placed only when its whole box is on the board and overlaps no obstacle and
+ * no label placed before it; an ask that fits nowhere gets NO label (it hides: never clipped, never overlapping). Deterministic. */
+export function layoutLabels(board: { w: number; h: number }, asks: readonly LabelAsk[], obstacles: readonly PxBox[] = []): PlacedLabel[] {
+  const placed: PlacedLabel[] = [];
+  const g = LABEL_GAP;
+  const order = [...asks].sort((a, b) => a.priority - b.priority || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const grown = (b: PxBox): PxBox => ({ x: b.x - g, y: b.y - g, w: b.w + 2 * g, h: b.h + 2 * g });
+  for (const a of order) {
+    let done = false;
+    for (const o of a.options) {
+      if (done) break;
+      if (!(o.w > 0) || !(o.h > 0) || o.w > board.w - 2 * g || o.h > board.h - 2 * g) continue;
+      // Close to the anchor first; then one step farther out (a dot that stands on another dot still gets its word).
+      for (const far of [0, LABEL_STEP]) {
+        if (done) break;
+        for (const side of LABEL_SIDES) {
+          const d = a.r + g + far;
+          let x = a.x - o.w / 2;
+          let y = a.y - o.h / 2;
+          if (side === 'below') y = a.y + d;
+          else if (side === 'above') y = a.y - d - o.h;
+          else if (side === 'right') x = a.x + d;
+          else x = a.x - d - o.w;
+          if (side === 'below' || side === 'above') x = clamp(x, g, board.w - g - o.w);
+          const box: PxBox = { x: Math.round(x), y: Math.round(y), w: o.w, h: o.h };
+          if (box.x < g || box.y < g || box.x + box.w > board.w - g || box.y + box.h > board.h - g) continue;
+          const wide = grown(box);
+          if (obstacles.some((b) => boxesOverlap(wide, b)) || placed.some((b) => boxesOverlap(wide, b))) continue;
+          placed.push({ id: a.id, text: o.text, side, ...box });
+          done = true;
+          break;
+        }
+      }
+    }
+  }
+  return placed;
+}
+
+/** A stall's short map word: its sign without a leading 'The'. */
+export const stallShortLabel = (sign: string): string => sign.replace(/^The\s+/i, '').trim();
+
+/** Map sizes in px (the CSS draws the same sizes: townMap3d.css). */
+export const MAP_PX = {
+  /** Half of a stall / fountain / board pin's dot, of a big place's dot, of an exit's arrow disc. */
+  pin: 10, big: 13, exit: 13,
+  /** A pin's or an exit's middle never comes closer to the board's edge than this (the dot stays whole). */
+  pinEdge: 13, exitEdge: 16,
+  /** Label line heights: small (stalls, exits) and big (your tavern, the Grand Hotel). */
+  labelH: 13, bigLabelH: 15,
+  /** Half of the avatar dot (You are here). */
+  here: 9,
+} as const;
+
+export interface MapSpot {
+  id: string;
+  x: number;
+  y: number;
+}
+
+const BIG_KINDS: readonly TownPinKind[] = ['tavern', 'hotel'];
+const KIND_PRIORITY: Record<TownPinKind, number> = { tavern: 0, hotel: 1, fountain: 2, board: 3, stall: 20 };
+
+/** Where every pin and exit arrow stands on a board of this size (px, middles). Exits sit just inside their edge; a pin that would
+ * cover an exit's arrow steps inward (away from that edge) until both show. */
+export function townSpots(board: { w: number; h: number }, exits: readonly TownExitView[] = townExits()): { pins: MapSpot[]; exits: MapSpot[] } {
+  const at = (col: number, row: number, edge: number): { x: number; y: number } => ({
+    x: Math.round(clamp((col / SQUARE_W) * board.w, edge, Math.max(edge, board.w - edge))),
+    y: Math.round(clamp((row / SQUARE_H) * board.h, edge, Math.max(edge, board.h - edge))),
+  });
+  const ex = exits.map((e) => ({ id: e.id, dir: e.dir, ...at(e.col, e.row, MAP_PX.exitEdge) }));
+  const pins = townPins().map((p) => {
+    const s = at(p.col, p.row, MAP_PX.pinEdge);
+    const r = (BIG_KINDS.includes(p.kind) ? MAP_PX.big : MAP_PX.pin) + MAP_PX.exit + LABEL_GAP;
+    for (const e of ex) {
+      if (Math.abs(s.x - e.x) >= r || Math.abs(s.y - e.y) >= r) continue;
+      if (e.dir === 'up') s.y = e.y + r;
+      else if (e.dir === 'down') s.y = e.y - r;
+      else if (e.dir === 'left') s.x = e.x + r;
+      else s.x = e.x - r;
+    }
+    return { id: p.id, x: s.x, y: s.y };
+  });
+  return { pins, exits: ex.map((e) => ({ id: e.id, x: e.x, y: e.y })) };
+}
+
+/** The word an exit shows: its label from the data; a closed one says so. */
+export const exitText = (e: Pick<TownExitView, 'label' | 'open'>): string => (e.open ? e.label : `${e.label} (later)`);
+
+export interface TownBoardLayout {
+  pins: MapSpot[];
+  exits: MapSpot[];
+  /** Label ids: a pin's id, 'here', or 'exit:<id>'. A missing id = that label hides at this size. */
+  labels: PlacedLabel[];
+}
+
+/** The word by the avatar's dot (label id 'here'). */
+export const HERE_TEXT = 'You are here';
+
+/** The whole board at one size: the spots and the labels that fit. `measure` = the width in px of a text INCLUDING its padding (big =
+ * the larger type of your tavern / the Grand Hotel); `here` = the avatar's dot (px): labels keep clear of it and its word is a label too (id 'here').
+ * Order of room: your tavern, the Grand Hotel, the fountain, the notice board, 'You are here', the exits (data order; one named like a pin shows no
+ * word of its own), then the stalls in data order (short sign words): on a narrow board the later stalls hide first. */
+export function townBoardLayout(
+  board: { w: number; h: number }, measure: (text: string, big: boolean) => number, here: { x: number; y: number } | null = null,
+  exits: readonly TownExitView[] = townExits(),
+): TownBoardLayout {
+  const spots = townSpots(board, exits);
+  const pins = townPins();
+  const asks: LabelAsk[] = [];
+  const obstacles: PxBox[] = [];
+  const disc = (s: MapSpot, r: number): PxBox => ({ x: s.x - r, y: s.y - r, w: 2 * r, h: 2 * r });
+  pins.forEach((p, i) => {
+    const s = spots.pins[i]!;
+    const big = BIG_KINDS.includes(p.kind);
+    const r = big ? MAP_PX.big : MAP_PX.pin;
+    obstacles.push(disc(s, r));
+    const text = p.kind === 'stall' ? stallShortLabel(p.name) : p.name;
+    asks.push({ id: p.id, x: s.x, y: s.y, r, priority: KIND_PRIORITY[p.kind] + (p.kind === 'stall' ? i : 0), options: [{ text, w: Math.ceil(measure(text, big)), h: big ? MAP_PX.bigLabelH : MAP_PX.labelH }] });
+  });
+  const names = new Set(pins.map((p) => p.name));
+  exits.forEach((e, i) => {
+    const s = spots.exits[i]!;
+    obstacles.push(disc(s, MAP_PX.exit));
+    if (names.has(e.label)) return;
+    const text = exitText(e);
+    asks.push({ id: `exit:${e.id}`, x: s.x, y: s.y, r: MAP_PX.exit, priority: 10 + i, options: [{ text, w: Math.ceil(measure(text, false)), h: MAP_PX.labelH }] });
+  });
+  if (here) {
+    obstacles.push({ x: here.x - MAP_PX.here, y: here.y - MAP_PX.here, w: 2 * MAP_PX.here, h: 2 * MAP_PX.here });
+    asks.push({ id: 'here', x: here.x, y: here.y, r: MAP_PX.here, priority: 5, options: [{ text: HERE_TEXT, w: Math.ceil(measure(HERE_TEXT, false)), h: MAP_PX.labelH }] });
+  }
+  return { pins: spots.pins, exits: spots.exits, labels: layoutLabels(board, asks, obstacles) };
+}
+
+/** A house name's tooltip box for a house whose middle is at (x, y) px: on the board, never clipped; null when the board is too small. */
+export function houseTipBox(board: { w: number; h: number }, x: number, y: number, w: number, h: number): PlacedLabel | null {
+  return layoutLabels(board, [{ id: 'tip', x, y, r: 8, priority: 0, options: [{ text: '', w, h }] }])[0] ?? null;
+}
+
+export interface TownFestivalMarks {
+  season: string;
+  name: string;
+  /** Snow: a pale tint over the town, snow on the roofs and these flakes (cells). */
+  snow: boolean;
+  flakes: { col: number; row: number }[];
+  /** The dressed pine (cells: its foot), with its rope colours and bulbs as hex. */
+  tree: { col: number; row: number } | null;
+  garland: string[];
+  bulbs: string[];
+  /** The festival board (cells) and its words. */
+  sign: { col: number; row: number; text: string } | null;
+}
+
+/** TM5: what the map shows while a festival dresses the square (squareFestivals.json through squareFestivalAt); null = the plain town.
+ * Looks only. Marks off the town are dropped; the flakes are a fixed scatter (no rng). */
+export function townFestivalMarks(f: SquareFestival | null): TownFestivalMarks | null {
+  if (!f) return null;
+  const on = (c: { col: number; row: number } | null | undefined): c is { col: number; row: number } =>
+    !!c && typeof c.col === 'number' && typeof c.row === 'number' && c.col >= 0 && c.row >= 0 && c.col < SQUARE_W && c.row < SQUARE_H;
+  const flakes: { col: number; row: number }[] = [];
+  if (f.snow) for (let i = 0; i < 36; i++) flakes.push({ col: Math.round((((i * 29 + 7) % 47) + 0.5) * 10) / 10, row: Math.round((((i * 17 + 3) % 35) + 0.5) * 10) / 10 });
+  return {
+    season: f.season, name: f.name, snow: f.snow === true, flakes,
+    tree: on(f.tree) ? { col: f.tree.col, row: f.tree.row } : null,
+    garland: (f.garland ?? []).map((c) => paletteColor(c)),
+    bulbs: (f.bulbs ?? []).map((c) => paletteColor(c)),
+    sign: on(f.sign) ? { col: f.sign.col, row: f.sign.row, text: f.sign.text } : null,
+  };
+}
