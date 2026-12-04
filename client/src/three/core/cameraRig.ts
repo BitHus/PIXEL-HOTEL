@@ -92,6 +92,9 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
     const o = cameraOffset(yawCtl.yaw);
     camera.position.set(shown.x + o.x, o.y, shown.z + o.z);
     camera.lookAt(shown.x, 0, shown.z);
+    // MARKS JITTER FIX (4 Dec): lookAt refreshes the world matrix BEFORE it sets the new rotation, so toScreen (every mark, timer,
+    // popup and nameplate) projected with the new position but last frame's yaw until the renderer redrew: marks swung while turning.
+    camera.updateMatrixWorld();
   };
 
   const applyPan = (dx: number, dy: number, unclamped: boolean): void => {

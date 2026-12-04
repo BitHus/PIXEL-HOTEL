@@ -55,6 +55,7 @@ export function createRealmCamera(start: THREE.Vector3): VoxelCamera {
     const o = cameraOffset(yawCtl.yaw);
     camera.position.set(shown.x + o.x, shown.y + o.y, shown.z + o.z);
     camera.lookAt(shown);
+    camera.updateMatrixWorld(); // MARKS JITTER FIX (4 Dec, core/cameraRig.ts place): toScreen uses this frame's yaw, not the last one
   };
   place();
   return {

@@ -68,11 +68,13 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
   let last = performance.now();
   let t = 0;
   let frames = 0;
+  const runTicks = (now: number): void => {
+    for (const tick of h.ticks) tick(now);
+  };
   stage.renderer.setAnimationLoop((now: number) => {
     // SAFE LOAD: a second frame means the first one ran through: the game started, so the save it came from becomes the backup.
     h.stats.frame(now);
     if (++frames === 2) api.confirmStarted();
-    for (const tick of h.ticks) tick(now);
     // FIND MOMENT: a legendary find slows the room's animation for 0.25 s (draw only; the mine and crypt run at full speed).
     const dt = frameDt(now, last) * (mine.active || crypt.active ? 1 : findSlowScale(now));
     last = now;
@@ -83,12 +85,21 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
       stickWalk.update(now);
       if (runStickOn(h.controls())) (mine.active ? mine : crypt).stick(stick.vec);
     }
-    if (mine.active) return mine.frame(dt, t);
-    if (crypt.active) return crypt.frame(dt, t);
+    // MARKS JITTER FIX (4 Dec): the ticks (guide pointer, nameplates, compass) run AFTER the camera moved this frame, so every overlay
+    // projects with the camera the frame is drawn with (before: a frame behind while the yaw eased, so they swung on a turn).
+    if (mine.active) {
+      mine.frame(dt, t);
+      return runTicks(now);
+    }
+    if (crypt.active) {
+      crypt.frame(dt, t);
+      return runTicks(now);
+    }
     if (realm.active) {
       stick.frame();
       audio3d.frame(dt, realm.walking, panels.open !== null); // footsteps by surface, wind and birds on the land
-      return realm.frame(dt, t);
+      realm.frame(dt, t);
+      return runTicks(now);
     }
     stick.frame();
     stickWalk.update(now);
@@ -102,6 +113,7 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
       avatarAt.z = me.c.root.position.z;
     }
     rig.update(dt, follow ? avatarAt : null, FOLLOW_DEADZONE * Math.min(1, innerWidth / innerHeight));
+    runTicks(now); // after the camera step; a guide peek nudge lands before the marks below project
     const g = rig.ground();
     places.current.update(dt, t, Math.atan2(g.x, g.z));
     build.update();
