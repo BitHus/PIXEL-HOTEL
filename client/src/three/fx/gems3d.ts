@@ -17,7 +17,7 @@ const LIGHT = new THREE.Vector3(-0.6, 0.75, 0.35).normalize();
 /** GS2: the in-world gem of a denomination (fx/gemShapes.ts: 1 round chip, 5 baguette, 25 tall kite, 100 wide brilliant, 500 heart), flat facets in its ramp. */
 export function gemGeometry(denom: GemDenom): THREE.BufferGeometry {
   const look = GEM_LOOKS[denom];
-  return gemShapeGeometry(denom, look.ramp, LIGHT, { deep: look.deep, glow: look.glow });
+  return gemShapeGeometry(denom, look.ramp, LIGHT, { deep: look.deep });
 }
 
 interface Particle {

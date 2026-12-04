@@ -26,10 +26,17 @@ describe('gem looks (owner 2 Dec)', () => {
       const hexes = new Set<string>();
       for (let i = 0; i < col.count; i++) hexes.add(`#${new THREE.Color(col.getX(i), col.getY(i), col.getZ(i)).getHexString()}`);
       for (const h of hexes) expect(inPalette(h)).toBe(true);
-      // GEM LOOK 4 DEC: the ramp's three steps plus the deep core and the through-light glow (the same colour for some cuts)
+      // GEM LIGHT FIX 4 DEC: the ramp's three steps plus the coloured deep tone (the same as dark for some cuts), never black
       expect(hexes.size).toBeGreaterThanOrEqual(3);
-      expect(hexes.size).toBeLessThanOrEqual(5);
-      expect(hexes.has(`#${new THREE.Color(PALETTE[PALETTE_NAMES.indexOf(GEM_LOOKS[d].glow)]!).getHexString()}`), `${d} glow on the underside`).toBe(true);
+      expect(hexes.size).toBeLessThanOrEqual(4);
+      expect(hexes.has(`#${new THREE.Color(PALETTE[PALETTE_NAMES.indexOf('outline')]!).getHexString()}`), `${d} no black facet`).toBe(false);
+      // ONE light: no underside facet (normal y < -0.3) carries the light step
+      const lightHex = `#${new THREE.Color(PALETTE[PALETTE_NAMES.indexOf(GEM_LOOKS[d].ramp[2])]!).getHexString()}`;
+      const nrm = g.getAttribute('normal');
+      for (let i = 0; i < nrm.count; i++) {
+        if (nrm.getY(i) >= -0.3) continue;
+        expect(`#${new THREE.Color(col.getX(i), col.getY(i), col.getZ(i)).getHexString()}`, `${d} underside lit`).not.toBe(lightHex);
+      }
       // outward: every triangle's normal points away from the bounding-box centre
       const c = new THREE.Vector3();
       g.boundingBox!.getCenter(c);
@@ -48,11 +55,13 @@ describe('gem looks (owner 2 Dec)', () => {
     }
   });
 
-  it('GEM LOOK 4 DEC: the underside glows away from the key, the deep core is only right under it; upper facets keep the ramp', () => {
+  it('GEM LIGHT FIX 4 DEC: ONE light: the underside is mid toward the key, deepest away from it (no glow); upper facets keep the ramp', () => {
     const key = new THREE.Vector3(-0.6, 0.75, 0.35).normalize();
     const down = (x: number, z: number): THREE.Vector3 => new THREE.Vector3(x, -0.7, z).normalize();
-    expect(facetTone(down(0.6, -0.35), key, false)).toBe('glow');
-    expect(facetTone(down(-0.6, 0.35), key, false)).toBe('deep');
+    expect(facetTone(down(0.6, -0.35), key, false)).toBe('deep');
+    expect(facetTone(down(-0.6, 0.35), key, false)).toBe('mid');
+    expect(facetTone(down(0.6, 0.35), key, false)).toBe('dark');
+    expect(facetTone(down(0.35, 0.6), key, false)).toBe('mid'); // the front of the pavilion keeps a soft lift
     expect(facetTone(key.clone(), key, false)).toBe('light');
     expect(facetTone(new THREE.Vector3(0, -1, 0), key, true)).toBe('mid'); // the table never takes the underside rule
   });

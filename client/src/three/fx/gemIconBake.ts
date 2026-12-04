@@ -26,7 +26,9 @@ renderer.setPixelRatio(1);
 renderer.setClearColor(0x000000, 0);
 renderer.toneMapping = THREE.NoToneMapping; // keep the ramp close to the Endesga colours
 const scene = new THREE.Scene();
-scene.add(new THREE.HemisphereLight('#fff1d6', '#8b9bb4', 1.9));
+// GEM LIGHT FIX 4 DEC (owner: "the light sits on 2 different sides"): ONE directional light (the key, top-left) + a soft NEUTRAL ambient
+// (hemisphere, sky a little brighter than ground, both near-white so the gem keeps its own hue). No fill or bounce from another side.
+scene.add(new THREE.HemisphereLight('#fff4e4', '#e2dad2', 2.0));
 const yaw = ISO_YAW0;
 const leftDir = new THREE.Vector3(-Math.cos(yaw), 0, Math.sin(yaw));
 const toCam = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
@@ -36,14 +38,6 @@ const keyPos = leftDir.clone().multiplyScalar(2).add(toCam.clone().multiplyScala
 const key = new THREE.DirectionalLight('#ffe6bf', 5.5); // warm key from the screen's top-left
 key.position.copy(keyPos);
 scene.add(key, key.target);
-const fill = new THREE.DirectionalLight('#cfe0ff', 0.6);
-fill.position.set(Math.cos(yaw) * 2, 1, -Math.sin(yaw) * 2);
-scene.add(fill, fill.target);
-// GEM LOOK 4 DEC (owner: "the underside is very underlit"): a warm BOUNCE from below-right-front (like candlelight off a table) lifts the
-// pavilion and gives it a warm rim, so the underside reads as cut stone instead of a dark blob.
-const bounce = new THREE.DirectionalLight('#ffc9a0', 3.6);
-bounce.position.copy(right.clone().multiplyScalar(1.2).add(toCam.clone().multiplyScalar(1.4))).setY(-2.2);
-scene.add(bounce, bounce.target);
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
 const off = cameraOffset(ISO_YAW0, 20, ISO_PITCH);
 const viewAxis = new THREE.Vector3(off.x, off.y, off.z).normalize(); // turning about this tilts a gem in the picture plane
@@ -70,7 +64,7 @@ function cutModel(denom: GemDenom, turn: number, glint: boolean): THREE.Group {
     .multiply(new THREE.Matrix4().makeRotationAxis(right, -CUT_TILT[denom] * rad))
     .multiply(new THREE.Matrix4().makeRotationY(yaw + CUT_TURN[denom] * rad + turn));
   const mat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.4, metalness: 0, specularIntensity: 0.2, flatShading: true });
-  grp.add(new THREE.Mesh(gemShapeGeometry(denom, GEM_LOOKS[denom].ramp, keyPos, { orient, lightCut: 0.6, midCut: CUT_MID[denom], deep: GEM_LOOKS[denom].deep, glow: GEM_LOOKS[denom].glow }), mat));
+  grp.add(new THREE.Mesh(gemShapeGeometry(denom, GEM_LOOKS[denom].ramp, keyPos, { orient, lightCut: 0.6, midCut: CUT_MID[denom], deep: GEM_LOOKS[denom].deep }), mat));
   if (glint) grp.add(gemShapeGlint(denom, orient, denom === 500 ? 1.1 : 1.45));
   return grp;
 }

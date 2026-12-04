@@ -7,7 +7,7 @@
 //   500 HEART        crimson a puffy faceted heart standing up, heart-shaped table on the front
 // Flat facets coloured from ONE Endesga ramp (dark, mid, light) by how much each facet faces the key light (top-left); the table stays
 // mid so the light step stays a few small facets. Used by the instanced 3D drops (fx/gems3d.ts) AND the baked icons (fx/gemIconBake.ts),
-// so the icon and the ground gem are the same drawing (GEM LOOK 4 DEC: brilliant star + girdle facets on 1 and 100, an underside that glows away from the key, a deep core under it). Cheap: 48 .. 112 triangles a gem (instanced, one draw call per denomination).
+// so the icon and the ground gem are the same drawing (GEM LOOK 4 DEC: brilliant star + girdle facets on 1 and 100; GEM LIGHT FIX: ONE top-left light, the underside lifted to mid on the key side and deepest bottom-right, never a glow on the shadow side). Cheap: 48 .. 112 triangles a gem (instanced, one draw call per denomination).
 import * as THREE from 'three';
 import { PALETTE, PALETTE_NAMES, type GemDenom, type PaletteName } from '@pixel-hotel/shared';
 
@@ -182,20 +182,20 @@ export function facetStep(n: THREE.Vector3, key: THREE.Vector3, table: boolean, 
   return d > lightCut ? 2 : d > midCut ? 1 : 0;
 }
 
-/** GEM LOOK 4 DEC tones: the three ramp steps plus DEEP (the darker core) and GLOW (light that went through the stone). */
-export type GemTone = 'deep' | 'dark' | 'mid' | 'light' | 'glow';
+/** GEM LOOK tones: the three ramp steps plus DEEP (the deepest, still coloured tone, bottom-right away from the key). */
+export type GemTone = 'deep' | 'dark' | 'mid' | 'light';
 
 /**
- * GEM LOOK 4 DEC (owner: "the underside is very underlit"): a facet that faces DOWN (the pavilion) gets no key light; in a real stone
- * it shows the light that came in through the crown and leaves on the side AWAY from the key. So underside facets turned away from the
- * key (in plan) GLOW, the next ones are mid, the side under the light is dark and only the facets right under the key are the DEEP core.
- * Upper facets keep facetStep. `n`, `key` unit vectors (y up).
+ * GEM LIGHT FIX 4 DEC (owner: "the light on the gem sits on 2 different sides"): ONE light, from the top-left. A facet that faces DOWN
+ * (the pavilion) never gets the light step: the facets that lean toward the key or to the front (in plan) are MID (soft ambient lift, so
+ * the underside is never black), the next ones DARK and only those turned straight away from the key are DEEP (the bottom-right, the end of the gradient). Nothing on
+ * the shadow side is brighter than the lit side (no through-light glow, no rim). Upper facets keep facetStep. `n`, `key` unit vectors (y up).
  */
 export function facetTone(n: THREE.Vector3, key: THREE.Vector3, table: boolean, lightCut = 0.62, midCut = 0.05): GemTone {
   if (!table && n.y < -0.3) {
     const hl = Math.hypot(n.x, n.z), kl = Math.hypot(key.x, key.z);
-    const away = hl < 1e-6 || kl < 1e-6 ? 0 : -(n.x * key.x + n.z * key.z) / (hl * kl);
-    return away > 0.6 ? 'glow' : away > 0.05 ? 'mid' : away > -0.6 ? 'dark' : 'deep';
+    const toward = hl < 1e-6 || kl < 1e-6 ? 0 : (n.x * key.x + n.z * key.z) / (hl * kl);
+    return toward > -0.3 ? 'mid' : toward > -0.75 ? 'dark' : 'deep';
   }
   return (['dark', 'mid', 'light'] as const)[facetStep(n, key, table, lightCut, midCut)];
 }
@@ -205,9 +205,8 @@ export interface GemBuildOpts {
   orient?: THREE.Matrix4;
   lightCut?: number;
   midCut?: number;
-  /** GEM LOOK 4 DEC: the core and the through-light tones (default: the ramp's dark and mid). */
+  /** The deepest underside tone, bottom-right (default: the ramp's dark). */
   deep?: PaletteName;
-  glow?: PaletteName;
 }
 
 /** The gem as flat-shaded triangles with vertex colours from `ramp` (dark, mid, light); `key` = direction TO the key light. */
@@ -219,7 +218,6 @@ export function gemShapeGeometry(denom: GemDenom, ramp: readonly [PaletteName, P
     dark,
     mid,
     light,
-    glow: opts.glow ? new THREE.Color(hexOf(opts.glow)) : mid,
   };
   const facets = gemFacets(denom).map((f) => ({ ...f, pts: f.pts.map((p) => (opts.orient ? p.clone().applyMatrix4(opts.orient) : p.clone())) }));
   const centre = new THREE.Vector3();
