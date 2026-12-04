@@ -190,6 +190,8 @@ export * from './cellarRooms.ts';
 export * from './hudIdle.ts';
 export * from './net/protocol.ts';
 export * from './net/chatFilter.ts';
+export * from './net/guest.ts';
+export * from './net/savePrompt.ts';
 export * from './saveConflict.ts';
 export * from './stickWalk.ts';
 export * from './fuzz.ts';
