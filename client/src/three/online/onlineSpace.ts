@@ -1,0 +1,138 @@
+// ONLINE S1 CLIENT, the pure part (no three.js, no DOM, no clock: `now` is passed in): which shared space the player stands in, the
+// walk sender that keeps under the server's 10 msg/s, which remote people are drawn (nearest first, capped), how a remote figure
+// follows its server position, which seat a sit spot belongs to, and the tile texts. The renderer (remoteAvatars3d.ts) and the
+// wiring (onlineTile3d.ts) only call these.
+import {
+  EMOTE_ID_LABELS, HOTEL_LOBBY_ID, LIVE_SPACE_MAX, SQUARE_ROOM_ID, seatSpots, type EmoteId, type LiveErrorCode, type LiveSpaceDef, type LiveSpaceId, type Point,
+} from '@pixel-hotel/shared';
+
+/** The live space of the room shown now: the castle square or the Grand Hotel lobby; null anywhere else (own rooms, landings, the realm, runs). */
+export function liveSpaceForRoom(roomId: number, away: boolean): LiveSpaceId | null {
+  if (away) return null;
+  if (roomId === SQUARE_ROOM_ID) return 'square';
+  if (roomId === HOTEL_LOBBY_ID) return 'hotel';
+  return null;
+}
+
+/** The emote id of an own 'emote' chat line (the wheel logs EMOTE_ID_LABELS[k]); null for any other text. */
+export function emoteIdFromLabel(text: string): EmoteId | null {
+  for (const [id, label] of Object.entries(EMOTE_ID_LABELS) as [EmoteId, string][]) if (label === text) return id;
+  return null;
+}
+
+/** Smallest gap between two walk messages (ms): at most 5 a second, the server allows 10 (pings, sits and emotes share the rest). */
+export const WALK_SEND_GAP_MS = 200;
+/** A new walk target closer than this to the last one sent is not sent again (px). */
+export const WALK_SAME_PX = 2;
+
+/** Latest-wins walk sender: push targets as they come, tick() answers the one to send now (or null). */
+export class WalkThrottle {
+  private pending: Point | null = null;
+  private last: Point | null = null;
+  private sentAt = -Infinity;
+
+  constructor(private readonly gapMs = WALK_SEND_GAP_MS) {}
+
+  push(p: Point): void {
+    this.pending = { x: p.x, y: p.y };
+  }
+
+  /** Forget the last target (a new join: the server put us on its arrival spot). */
+  reset(): void {
+    this.pending = null;
+    this.last = null;
+    this.sentAt = -Infinity;
+  }
+
+  /** The last target sent (or null). */
+  get lastSent(): Point | null {
+    return this.last;
+  }
+
+  tick(now: number): Point | null {
+    const p = this.pending;
+    if (!p || now - this.sentAt < this.gapMs) return null;
+    this.pending = null;
+    if (this.last && Math.hypot(p.x - this.last.x, p.y - this.last.y) < WALK_SAME_PX) return null;
+    this.last = p;
+    this.sentAt = now;
+    return p;
+  }
+}
+
+/** Remote figures drawn at most: the space cap on a computer, fewer on a phone (triangle budget). */
+export const REMOTE_DRAW_MAX = LIVE_SPACE_MAX;
+export const REMOTE_DRAW_MAX_PHONE = 12;
+
+/** The ones to draw: never self, nearest to `own` first (ties by sid), at most `max`. */
+export function pickDrawn<T extends { sid: number; x: number; y: number; self: boolean }>(list: readonly T[], own: Point, max: number): T[] {
+  return list
+    .filter((a) => !a.self)
+    .map((a) => ({ a, d: Math.hypot(a.x - own.x, a.y - own.y) }))
+    .sort((p, q) => p.d - q.d || p.a.sid - q.a.sid)
+    .slice(0, Math.max(0, max))
+    .map((p) => p.a);
+}
+
+/** Further than this from its server position a figure jumps there (a reconnect, a long lag) instead of walking (px). */
+export const REMOTE_SNAP_PX = 160;
+/** Closer than this it counts as there (px). */
+export const REMOTE_THERE_PX = 0.5;
+/** The figure walks a little faster than the server pace, so a lag closes by itself (x LIVE_WALK_SPEED). */
+export const REMOTE_CATCH_UP = 1.15;
+
+/** How a drawn figure follows its server position this frame. */
+export function remoteMove(cur: Point, target: Point): 'snap' | 'walk' | 'stay' {
+  const d = Math.hypot(target.x - cur.x, target.y - cur.y);
+  if (d > REMOTE_SNAP_PX) return 'snap';
+  return d > REMOTE_THERE_PX ? 'walk' : 'stay';
+}
+
+/** The furniture uid of a seat spot in the space (the own avatar sat there): the piece whose seat `index` lies on that spot; null = none. */
+export function seatUidAt(def: LiveSpaceDef, spot: Point & { index?: number }): number | null {
+  if (typeof spot.index !== 'number') return null;
+  for (const item of def.items) {
+    let type: ReturnType<LiveSpaceDef['lookup']> | undefined;
+    try {
+      type = def.lookup(item.typeId);
+    } catch {
+      continue;
+    }
+    if (!type) continue;
+    const s = seatSpots(item, type)[spot.index];
+    if (s && Math.abs(s.x - spot.x) < 1 && Math.abs(s.y - spot.y) < 1) return item.uid;
+  }
+  return null;
+}
+
+/** The tile's toast for a refusal (S1 test texts). */
+export function onlineErrorText(code: LiveErrorCode): string {
+  switch (code) {
+    case 'not_tester':
+      return 'Not in the test';
+    case 'no_public_name':
+      return 'Claim a public name first';
+    case 'space_closed':
+      return 'The square is closed';
+    case 'guest_not_allowed':
+      return 'Guests cannot go online. Save your game with a name first';
+    case 'unauthorized':
+      return 'Sign in again (Menu, Account)';
+    case 'too_old':
+      return 'This game is too old for the server. Reload';
+    case 'replaced':
+      return 'Online on another device now';
+    case 'space_full':
+      return 'This place is full right now';
+    case 'server_full':
+      return 'The server is full. Try again soon';
+    default:
+      return `Online: ${code.replace(/_/g, ' ')}`;
+  }
+}
+
+/** The Menu tile label: 'Online (test)' with a short state. */
+export function onlineTileLabel(on: boolean, status: 'off' | 'connecting' | 'open' | 'waiting' | 'stopped'): string {
+  if (!on) return 'Online (test)';
+  return status === 'open' ? 'Online: on' : status === 'stopped' ? 'Online: stopped' : 'Online: ...';
+}

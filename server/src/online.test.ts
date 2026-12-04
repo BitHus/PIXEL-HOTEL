@@ -73,10 +73,15 @@ describe('the invite word', () => {
     await start({ PB_INVITE: 'lantern-oak' });
     const body = { username: 'Tilda', password: 'correct horse', age13: true };
     expect((await post('/api/register', body)).status).toBe(403);
+    // ONLINE S1 client: health says a word is needed (the register form shows its field), never the word itself.
+    const health = JSON.stringify(await (await get('/api/health')).json());
+    expect(JSON.parse(health).invite).toBe(true);
+    expect(health).not.toContain('lantern');
     expect(await (await post('/api/register', { ...body, invite: 'wrong' })).json()).toEqual({ error: 'bad_invite' });
     expect((await post('/api/register', { ...body, invite: ' lantern-oak ' })).status).toBe(201);
     await close?.();
     await start();
+    expect(((await (await get('/api/health')).json()) as { invite: boolean }).invite).toBe(false);
     expect((await post('/api/register', body)).status).toBe(201);
   });
   it('a short invite word refuses the start (config problem)', async () => {

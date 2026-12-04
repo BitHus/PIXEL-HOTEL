@@ -9,6 +9,7 @@ const MESSAGES: Record<string, string> = {
   too_new: 'Server is updating. Your game is safe on this device; try again later.',
   too_old: 'This save is too old for the cloud. Open the game once more to update it.',
   bad_login: 'Wrong name or password.',
+  bad_invite: 'That invite word is not right.',
   bad_password: 'Wrong password. Nothing was deleted.',
   banned: 'This account is banned. You can keep playing offline on this device.',
   username_taken: 'That name is taken.',

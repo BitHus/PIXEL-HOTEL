@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLOUD_DEVICE_KEY, CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SESSION_KEY, cloudConfig, createCloudSave, decideSync } from './cloudSave.ts';
+import { CLOUD_DEVICE_KEY, CLOUD_LASTSYNC_KEY, CLOUD_LASTSYNC_USER_KEY, CLOUD_SESSION_KEY, cloudConfig, createCloudSave, decideSync, sessionToken } from './cloudSave.ts';
 import { memoryStorage } from './saveStorage.ts';
 
 type Call = { url: string; method: string; auth: string | null; body: string | null };
@@ -400,5 +400,24 @@ describe('L8 guest (docs/PLAN-GUEST-ACCOUNTS.md)', () => {
     expect(c.username()).toBe('Mira');
     const bad = createCloudSave(cfg, memoryStorage(), fakeFetch({ 'POST /api/recover': { status: 401, body: { error: 'bad_recovery' } } }).fn, bytes);
     expect(await bad.recover('mira', 'x', 'new horse pw')).toEqual({ ok: false, error: 'bad_recovery' });
+  });
+});
+
+describe('S0 invite word + S1 session token', () => {
+  it('register sends the invite only when given; inviteNeeded reads /api/health; sessionToken reads the stored session', async () => {
+    const storage = memoryStorage();
+    const { fn, calls } = fakeFetch({
+      'POST /api/register': { status: 403, body: { error: 'bad_invite' } },
+      'GET /api/health': { status: 200, body: { ok: true, flags: [], invite: true } },
+    });
+    const c = createCloudSave(cfg, storage, fn);
+    expect(sessionToken(storage)).toBeNull();
+    expect(await c.inviteNeeded()).toBe(true);
+    expect(await c.register('Tester', 'correct horse', true, 'barrelword')).toEqual({ ok: false, error: 'bad_invite' });
+    expect(JSON.parse(calls[1]!.body!)).toEqual({ username: 'Tester', password: 'correct horse', age13: true, invite: 'barrelword' });
+    storage.set(CLOUD_SESSION_KEY, JSON.stringify({ token: 'T9', username: 'Tester' }));
+    expect(sessionToken(storage)).toBe('T9');
+    const off = createCloudSave(cfg, memoryStorage(), fakeFetch({}).fn);
+    expect(await off.inviteNeeded()).toBe(false);
   });
 });

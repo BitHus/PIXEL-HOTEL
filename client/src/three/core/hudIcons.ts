@@ -42,6 +42,8 @@ export const HUD_ICON = {
   pond: 'fish',
   // I4 PHOTO MODE: the Menu tile (a camera, art-src/ui-icons/r10-tools.mjs).
   photo: 'camera',
+  // ONLINE S1 (test builds only, VITE_ONLINE_TEST): the 'Online (test)' Menu tile.
+  online: 'avatar',
 } as const satisfies Record<string, IconName>;
 
 export type HudIcon = keyof typeof HUD_ICON;

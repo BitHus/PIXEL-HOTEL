@@ -60,6 +60,15 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
   pass.placeholder = 'Password (8 or more)';
   pass.autocomplete = 'current-password';
   pass.setAttribute('aria-label', 'Password');
+  // S0 ONLINE TEST: the invite word, shown only when the server's health says registering needs one (a test server).
+  const invite = el('input', 'name-input account-invite');
+  invite.type = 'text';
+  invite.maxLength = 64;
+  invite.placeholder = 'Invite word';
+  invite.autocomplete = 'off';
+  invite.setAttribute('aria-label', 'Invite word');
+  let inviteNeeded = false;
+  let inviteAsked = false;
   const ageRow = el('label', 'volume-row account-age');
   const age = el('input');
   age.type = 'checkbox';
@@ -95,6 +104,14 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
         : 'Not signed in. Your game is only on this device.';
     for (const x of [name, pass, loginBtn]) x.hidden = user !== null;
     for (const x of [ageRow, privacy, registerBtn]) x.hidden = user !== null || guest; // a guest upgrades instead of registering a second account
+    invite.hidden = !inviteNeeded || user !== null || guest;
+    if (!inviteAsked && user === null) {
+      inviteAsked = true;
+      void cloud.inviteNeeded().then((on) => {
+        inviteNeeded = on;
+        if (on) show();
+      });
+    }
     for (const x of [logoutBtn, syncBtn]) x.hidden = user === null;
     deleteBtn.hidden = user === null || !hooks.deleteAccount;
     for (const x of [upgradeBtn, stopBtn, haveOne]) x.hidden = !guest;
@@ -140,7 +157,10 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
       show();
       await handleSync(await cloud.syncNow(hooks.localSaveText()));
     });
-  registerBtn.onclick = enter(() => cloud.register(name.value.trim(), pass.value, age.checked), 'Account created. You are signed in.');
+  registerBtn.onclick = enter(
+    () => cloud.register(name.value.trim(), pass.value, age.checked, inviteNeeded ? invite.value.trim() : undefined),
+    'Account created. You are signed in.',
+  );
   loginBtn.onclick = enter(() => cloud.login(name.value.trim(), pass.value), 'Signed in.');
   logoutBtn.onclick = guard(async () => {
     await cloud.logout();
@@ -168,7 +188,7 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
     if (r) say(r.deleted ? 'Online saving stopped. Your game stays on this device.' : r.message || 'Nothing was changed.');
   });
 
-  shell.body.append(note, upgradeBtn, startBtn, haveOne, name, pass, ageRow, privacy, registerBtn, loginBtn, recoverBtn, syncBtn, logoutBtn, message);
+  shell.body.append(note, upgradeBtn, startBtn, haveOne, name, pass, invite, ageRow, privacy, registerBtn, loginBtn, recoverBtn, syncBtn, logoutBtn, message);
   if (hooks.privacyUrl) shell.body.append(newTabLink('Privacy', hooks.privacyUrl));
   shell.body.append(deleteBtn, stopBtn);
   show();

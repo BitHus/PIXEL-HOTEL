@@ -107,6 +107,8 @@ export interface HealthResponse {
   saveVersion: number;
   /** S0: the names of the server flags that are ON (PB_WS, PB_PRESENCE, ...); names only. */
   flags: string[];
+  /** S0: true while registering needs the invite word (PB_INVITE set); the register form then shows its field. Never the word itself. */
+  invite: boolean;
 }
 /** GET /api/online/status for a tester. */
 export interface OnlineStatusResponse {

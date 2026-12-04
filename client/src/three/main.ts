@@ -68,6 +68,7 @@ import { registerShapeWorld, registerWorld } from './world.ts';
 import { askGoSquare, squareEnabled } from './square/squareFlag.ts';
 import { setupNameplates3d } from './people/nameplateWire3d.ts';
 import { buildSquareWorld } from './square/squareWorld3d.ts';
+import { setupOnline3d } from './online/onlineTile3d.ts';
 
 /** The open game, for the start-error path. */
 let opened: LocalGameAPI | null = null;
@@ -358,6 +359,8 @@ async function start(): Promise<void> {
   });
   // HUD CUT (owner 2 Dec): the emote wheel opens from a Menu tile (and T, and the chat drawer's wheel button); its round button is hidden (hud3d.css).
   hud.addToMenu('emotes', 'Emotes', 'Emotes and phrases (T)', () => emotes.open());
+  // ONLINE S1 (online/onlineTile3d.ts): only with VITE_ONLINE_TEST=1 + the cloud flags; else null and nothing is added.
+  const online = setupOnline3d({ env: import.meta.env as Record<string, string>, storage: storage3d, scene: stage.scene, me, look: self.look, roomId: () => view.room.id, away: () => mine.active || crypt.active || realm.active, addToMenu: hud.addToMenu, toast, chat: chatBus, plates: names.plates });
   await inventory.refresh();
   hud.showOpenSign(view.room.kind === 'shop');
   audio3d.setPlace(view.room.kind);
@@ -396,7 +399,7 @@ async function start(): Promise<void> {
   startFrameLoop3d({
     api, stage, rig, view, me, panels, first, input, stats, mine, crypt, realm, places, build, blocks, particles, roomDrops, usables, cat, popups, emotes,
     controls: modes.controls,
-    ticks: [(now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick],
+    ticks: [(now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now)],
   });
   // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
   if (startsOnSquare(game.fresh, squareEnabled())) askGoSquare();

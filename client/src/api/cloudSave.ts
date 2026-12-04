@@ -30,6 +30,17 @@ export function cloudConfig(env: { VITE_CLOUD_SAVE?: string; VITE_SERVER_URL?: s
   return { baseUrl: env.VITE_SERVER_URL.replace(/\/+$/, '') };
 }
 
+/** ONLINE S1: the session token stored on this device (named account or guest), or null; the live socket signs in with it. */
+export function sessionToken(storage: SaveStorage): string | null {
+  try {
+    const raw = storage.get(CLOUD_SESSION_KEY);
+    const o = raw === null ? null : (JSON.parse(raw) as { token?: unknown });
+    return o && typeof o.token === 'string' && o.token !== '' ? o.token : null;
+  } catch {
+    return null;
+  }
+}
+
 export type SyncAction = 'upload' | 'download' | 'none';
 
 /** What an automatic push did: 'behind' = the cloud changed too (or is newer), nothing was sent; the player chooses with Sync now. */
@@ -76,7 +87,10 @@ export interface CloudSave {
   upgrade(username: string, password: string, age13: boolean): Promise<CloudResult<{ recoveryCode: string }>>;
   /** L8: the recovery code + a new password signs this device in; answers the NEW recovery code. */
   recover(username: string, code: string, password: string): Promise<CloudResult<{ recoveryCode: string }>>;
-  register(username: string, password: string, age13: boolean): Promise<CloudResult>;
+  /** `invite` = the invite word of a test server (sent only when given; the server answers bad_invite without the right one). */
+  register(username: string, password: string, age13: boolean, invite?: string): Promise<CloudResult>;
+  /** S0: does the server ask an invite word to register? (GET /api/health `invite`; false when unknown or unreachable). */
+  inviteNeeded(): Promise<boolean>;
   login(username: string, password: string): Promise<CloudResult>;
   logout(): Promise<void>;
   /**
@@ -266,7 +280,12 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
       if (!r.ok) return r;
       return typeof r.body.recoveryCode === 'string' ? { ok: true, recoveryCode: r.body.recoveryCode } : { ok: false, error: 'bad_answer' };
     },
-    register: async (username, password, age13) => plain(await enter('/api/register', username, { username, password, age13 }, 201)),
+    register: async (username, password, age13, invite) =>
+      plain(await enter('/api/register', username, invite ? { username, password, age13, invite } : { username, password, age13 }, 201)),
+    async inviteNeeded() {
+      const r = await call('/api/health');
+      return r !== null && r.status === 200 && r.body.invite === true;
+    },
     login: async (username, password) => plain(await enter('/api/login', username, { username, password }, 200)),
     lastSyncedAt: readLast,
     async logout() {

@@ -1,0 +1,147 @@
+// ONLINE S1: OTHER PLAYERS IN THE SAME SPACE (castle square, Grand Hotel lobby). Every frame it reads PresenceStore.avatars(now) (the
+// server-owned paths played back on the server clock), skips the own avatar, draws the nearest REMOTE_DRAW_MAX (phone: fewer) with the
+// same doll builder as everyone else (character.ts + people/look3d.ts), and lets each figure WALK after its server position (a little
+// faster than the server pace, so a lag closes; a big jump snaps). Sit, facing and the emotes follow the server's messages. Figures
+// are pooled (a hidden Character gets a new look instead of a new skeleton). Name plates come from people/nameplate3d.ts through
+// plateSource (kind 'player': they fade in when near). No rules here: positions come from the server, decisions from onlineSpace.ts.
+import type * as THREE from 'three';
+import { DANCE_LOOP_MS, EMOTE_MS, isDance, LIVE_WALK_SPEED, type EmoteId, type LiveSpaceDef, type Point } from '@pixel-hotel/shared';
+import { Character } from '../character.ts';
+import { YAW } from '../core/facing.ts';
+import { emoteLook } from '../game/emotes3dModel.ts';
+import { floatAbove } from '../people/blocky/heights.ts';
+import { lookKey, lookOf } from '../people/look3d.ts';
+import type { PlatePerson } from '../people/nameplate3d.ts';
+import { seatHeight } from '../tavern/guestPose.ts';
+import { pickDrawn, remoteMove, REMOTE_CATCH_UP } from './onlineSpace.ts';
+import type { RemoteAvatar } from './presence.ts';
+
+interface Entry {
+  c: Character;
+  key: string;
+  name: string;
+  /** The emote start (client ms) already played, and when the emote face / loop ends. */
+  emoteAt: number;
+  emoteUntil: number;
+  emoting: boolean;
+  seatKey: string;
+}
+
+export class RemoteAvatars3d {
+  private readonly live = new Map<number, Entry>();
+  private readonly pool: Character[] = [];
+  private last = -1;
+
+  constructor(private readonly scene: THREE.Scene) {}
+
+  /** How many are drawn now (e2e, debug). */
+  get drawn(): number {
+    return this.live.size;
+  }
+
+  /**
+   * One frame: `list` = PresenceStore.avatars(now), `own` = the own avatar (px), `max` = the draw cap, `def` = the space (seat heights),
+   * `now` = the client clock (ms).
+   */
+  update(list: readonly RemoteAvatar[], own: Point, max: number, def: LiveSpaceDef | null, now: number): void {
+    const dt = this.last < 0 ? 0 : Math.min(0.1, (now - this.last) / 1000);
+    this.last = now;
+    const draw = pickDrawn(list, own, max);
+    const keep = new Set(draw.map((a) => a.sid));
+    for (const [sid, e] of this.live) if (!keep.has(sid)) this.release(sid, e);
+    for (const a of draw) {
+      let e = this.live.get(a.sid);
+      if (!e) e = this.take(a);
+      this.follow(e, a, def, now);
+      e.c.update(dt, now / 1000);
+    }
+  }
+
+  /** Every figure goes (left the space, online off). */
+  clear(): void {
+    for (const [sid, e] of this.live) this.release(sid, e);
+    this.last = -1;
+  }
+
+  /** Name plates of the drawn figures (nameplate3d PlateSource). */
+  plateSource = (_now: number, out: PlatePerson[]): void => {
+    for (const [sid, e] of this.live) {
+      const p = e.c.root.position;
+      out.push({ id: `player:${sid}`, kind: 'player', name: e.name, dist: 0, head: { x: p.x, y: floatAbove(e.c.headTopY()), z: p.z } });
+    }
+  };
+
+  private take(a: RemoteAvatar): Entry {
+    const look = lookOf(a.look, false);
+    let c = this.pool.pop();
+    if (c) {
+      c.setLook(look);
+      c.stop();
+      c.seated = false;
+      c.gesture(null);
+      c.setMood('neutral');
+      c.pos = { x: a.x, y: a.y };
+    } else {
+      c = new Character(look, { x: a.x, y: a.y }, LIVE_WALK_SPEED * REMOTE_CATCH_UP);
+    }
+    c.root.rotation.y = YAW[a.facing];
+    c.face(YAW[a.facing]);
+    this.scene.add(c.root);
+    const e: Entry = { c, key: lookKey(look), name: a.name, emoteAt: a.emote?.at ?? -1, emoteUntil: 0, emoting: false, seatKey: '' };
+    this.live.set(a.sid, e);
+    return e;
+  }
+
+  private release(sid: number, e: Entry): void {
+    this.live.delete(sid);
+    e.c.root.removeFromParent();
+    this.pool.push(e.c);
+  }
+
+  private follow(e: Entry, a: RemoteAvatar, def: LiveSpaceDef | null, now: number): void {
+    const c = e.c;
+    e.name = a.name;
+    const look = lookOf(a.look, false);
+    const key = lookKey(look);
+    if (key !== e.key) {
+      e.key = key;
+      c.setLook(look);
+    }
+    // Seated: onto the seat spot at the piece's height (the server sent the seat).
+    const seatKey = a.seated && a.seat ? `${a.seat.uid}:${a.seat.index}` : '';
+    if (seatKey !== e.seatKey) {
+      e.seatKey = seatKey;
+      if (seatKey && a.seat) {
+        const item = def?.items.find((i) => i.uid === a.seat!.uid);
+        c.sit({ x: a.x, y: a.y }, YAW[a.facing], seatHeight(item?.typeId));
+      } else if (c.seated) c.seated = false;
+    }
+    if (!seatKey) {
+      const move = remoteMove(c.pos, a);
+      if (move === 'snap') {
+        c.stop();
+        c.pos = { x: a.x, y: a.y };
+      } else if (move === 'walk') c.walk([c.pos, { x: a.x, y: a.y }]);
+      else if (!c.walking) c.face(YAW[a.facing]);
+    }
+    // Emotes: a new one plays its gesture and face; walking ends it (the same as the own avatar).
+    if (a.emote && a.emote.at !== e.emoteAt) {
+      e.emoteAt = a.emote.at;
+      this.playEmote(e, a.emote.id, now);
+    }
+    if (e.emoting && (now >= e.emoteUntil || (a.walking && !c.seated))) {
+      e.emoting = false;
+      c.gesture(null);
+      c.setMood('neutral');
+    }
+  }
+
+  private playEmote(e: Entry, id: EmoteId, now: number): void {
+    const ms = isDance(id) ? DANCE_LOOP_MS : EMOTE_MS[id];
+    const l = emoteLook(id);
+    e.c.setMood(l.mood);
+    e.c.gesture(l.gesture, ms);
+    e.emoting = true;
+    e.emoteUntil = now + ms;
+  }
+}

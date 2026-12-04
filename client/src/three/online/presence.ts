@@ -12,6 +12,8 @@ export interface RemoteAvatar {
   facing: Facing;
   walking: boolean;
   seated: boolean;
+  /** The seat held (furniture uid + seat index) while seated, else null (the renderer reads the seat height from it). */
+  seat: { uid: number; index: number } | null;
   /** The emote playing, with its start (client ms), or null. */
   emote: { id: EmoteId; at: number } | null;
   self: boolean;
@@ -109,7 +111,7 @@ export class PresenceStore {
       const seg = segmentAt(m.path, m.at, t, this.speed);
       const walking = seg !== null;
       const facing = seg ? facingOf(seg[0], seg[1], m.facing) : m.facing;
-      return { sid: m.sid, name: m.name, look: m.look, x: p.x, y: p.y, facing, walking, seated: m.seat !== null && !walking, emote: m.emote, self: m.sid === this.you };
+      return { sid: m.sid, name: m.name, look: m.look, x: p.x, y: p.y, facing, walking, seated: m.seat !== null && !walking, seat: m.seat !== null && !walking ? m.seat : null, emote: m.emote, self: m.sid === this.you };
     });
   }
 }

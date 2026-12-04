@@ -148,7 +148,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
 
     if (path === '/api/health' && method === 'GET') {
       db.prepare('SELECT 1').get();
-      return send(res, 200, { ok: true, time: t, saveVersion: SAVE_VERSION, flags: flagsOn(db, config.flagEnv) }, origin);
+      return send(res, 200, { ok: true, time: t, saveVersion: SAVE_VERSION, flags: flagsOn(db, config.flagEnv), invite: config.invite !== '' }, origin);
     }
 
     if (path === '/api/register' && method === 'POST') {
