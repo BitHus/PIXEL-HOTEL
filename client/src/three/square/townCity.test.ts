@@ -2,15 +2,16 @@
 // boxes and chimneys, the block fade rule (a block is see-through only while one of its houses hides the avatar), the backdrop's haze.
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { isCanalWater, isPaletteName, SQUARE_H, SQUARE_W, STALLS, stallYard, TOWN, townFacades, waterRuns } from '@pixel-hotel/shared';
+import { isCanalWater, isPaletteName, SQUARE_FOLK_MAX, SQUARE_H, SQUARE_W, STALLS, stallYard, TOWN, townFacades, waterRuns } from '@pixel-hotel/shared';
 import { awning, AWNING_CLOTHS, AWNING_EDGE, AWNING_FRONT, AWNING_SHAPES, awningProfile } from './stallAwning3d.ts';
 import { CLUTTER_KINDS, stallRug, stallYardClutter } from './stallClutter3d.ts';
 import { canalHole, wheelPose, WATER_Y } from './townCanal3d.ts';
 import { blockHides, FADE_OPACITY, setTownAvatar, stepTownFade, townBlocks, type FadeBlock } from './townFade3d.ts';
 import { townGroundGeometry } from './townGround3d.ts';
 import { chimneyTop, facadeBox, houseBounds, houseFacade } from './townHouses3d.ts';
-import { hazeAt, LAND_REACH, townLand } from './townBackdrop3d.ts';
-import { PROP_KINDS } from './townProps3d.ts';
+import { hazeAt, LAND_REACH, LAND_Y, townLandGeometry } from './townBackdrop3d.ts';
+import { PROP_KINDS, washingLine } from './townProps3d.ts';
+import { IDLE_LOOK_MS, PAIR_CHAT_MS, PAIR_HEAR_PX, standerSeed } from './squareLife3d.ts';
 
 const tris = (g: THREE.BufferGeometry): number => (g.index ? g.index.count : g.getAttribute('position').count) / 3;
 /** The camera's ground direction at the first view (yaw 45 degrees): it stands south-east of what it looks at. */
@@ -56,13 +57,14 @@ describe('TM6 the ground', () => {
 
 describe('TM6a the land', () => {
   it('runs far past the walls, lies just under the town, and hazes with distance', () => {
-    const land = townLand(SQUARE_W, SQUARE_H, false);
-    land.geometry.computeBoundingBox();
-    const bb = land.geometry.boundingBox!;
+    const land = townLandGeometry(SQUARE_W, SQUARE_H, false);
+    land.computeBoundingBox();
+    const bb = land.boundingBox!;
     expect(bb.min.x).toBe(-LAND_REACH);
     expect(bb.max.z).toBe(SQUARE_H + LAND_REACH);
-    expect(land.position.y).toBeLessThan(0);
-    expect(land.position.y).toBeGreaterThan(-0.1);
+    expect(bb.max.y).toBeLessThan(0);
+    expect(bb.min.y).toBeGreaterThan(-0.1);
+    expect(LAND_Y).toBeLessThan(0);
     expect(hazeAt(0)).toBe(0);
     expect(hazeAt(30)).toBeGreaterThan(0.2);
     expect(hazeAt(LAND_REACH)).toBeGreaterThan(hazeAt(30));
@@ -226,5 +228,47 @@ describe('TM8 stall dressing', () => {
       expect(bb.max.x, s.id).toBeLessThanOrEqual(s.dress?.yard === 'right' ? 4.02 : 3.3);
       expect(bb.max.z, s.id).toBeLessThan(2.6);
     }
+  });
+});
+
+describe('TM10 people and street dressing', () => {
+  it('standers: two talking pairs and at most four idlers, at most 12 dolls with the walkers, spread over the districts', () => {
+    const pairs = TOWN.standers.filter((s) => s.cells.length === 2);
+    const idlers = TOWN.standers.filter((s) => s.cells.length === 1);
+    expect(pairs.length).toBe(2);
+    expect(idlers.length).toBeGreaterThanOrEqual(1);
+    expect(idlers.length).toBeLessThanOrEqual(4);
+    expect(TOWN.standers.reduce((n, s) => n + s.cells.length, 0) + SQUARE_FOLK_MAX).toBeLessThanOrEqual(12);
+    expect(new Set(TOWN.standers.map((s) => s.id)).size).toBe(TOWN.standers.length);
+    // No two groups share a phone window: they stand at least 10 cells apart.
+    TOWN.standers.forEach((a, i) => TOWN.standers.slice(i + 1).forEach((b) => expect(Math.hypot(a.cells[0]![0] - b.cells[0]![0], a.cells[0]![1] - b.cells[0]![1]), `${a.id} x ${b.id}`).toBeGreaterThan(10)));
+  });
+
+  it('a stander keeps its look and rhythm (a stable seed); pairs chat every 12 to 20 s, idlers look round every 5 to 9 s', () => {
+    expect(standerSeed('plaza_pair', 0)).toBe(standerSeed('plaza_pair', 0));
+    expect(standerSeed('plaza_pair', 0)).not.toBe(standerSeed('plaza_pair', 1));
+    expect(PAIR_CHAT_MS[0]).toBeGreaterThanOrEqual(12_000);
+    expect(PAIR_CHAT_MS[1]).toBeLessThanOrEqual(20_000);
+    expect(IDLE_LOOK_MS[0]).toBeGreaterThanOrEqual(5_000);
+    expect(PAIR_HEAR_PX).toBeGreaterThan(8 * 32);
+  });
+
+  it('washing lines hang between houses above head height, with cloths; none crosses a stall', () => {
+    expect(TOWN.lines.length).toBeGreaterThanOrEqual(4);
+    TOWN.lines.forEach((l, i) => {
+      const len = Math.hypot(l.to[0] - l.from[0], l.to[1] - l.from[1]);
+      expect(len).toBeGreaterThan(1.5);
+      expect(len).toBeLessThan(5.5);
+      const g = new THREE.Group();
+      washingLine(g, l, i);
+      g.updateMatrixWorld(true);
+      const bb = new THREE.Box3().setFromObject(g);
+      expect(bb.min.y, `line ${i}`).toBeGreaterThan(1.75); // above a doll's head
+      expect(bb.max.y).toBeLessThan(3);
+      let cloths = 0;
+      g.traverse((o) => void ((o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.type === 'PlaneGeometry' && cloths++));
+      expect(cloths).toBeGreaterThanOrEqual(2);
+      for (const s of STALLS) expect(l.from[0] > s.cell.c + 3 || l.to[0] < s.cell.c || Math.min(l.from[1], l.to[1]) > s.cell.r + 2 || Math.max(l.from[1], l.to[1]) < s.cell.r, s.id).toBe(true);
+    });
   });
 });

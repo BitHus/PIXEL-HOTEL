@@ -28,7 +28,7 @@ import { stepTownFade, townBlocks, type FadeBlock } from './townFade3d.ts';
 import { townGroundGeometry, townGroundTexture } from './townGround3d.ts';
 import { townProps } from './townProps3d.ts';
 import { OUTSKIRTS, splitTown } from './squareQuadrants.ts';
-import { buildTownBackdrop, townLand } from './townBackdrop3d.ts';
+import { buildTownBackdrop, townLandGeometry } from './townBackdrop3d.ts';
 import { createTownSmoke } from './townSmoke3d.ts';
 
 /** The wall's height and the merlons on top (world units). */
@@ -353,9 +353,8 @@ export function buildSquareWorld(room: Room): World {
   // each with its own bounding sphere, so the renderer's frustum culling (and the sun's shadow pass) drops the quadrants out of view.
   // A fifth small mesh holds the OUTSKIRTS (the keep behind the wall). The glowing parts (lantern glass, lit windows, bulbs: a few
   // hundred triangles) stay ONE unlit mesh.
-  // TM6a NO PLATE (docs/PLAN-TOWN-CITY.md 2): the floating island is gone. The land runs on past the walls into haze (one mesh) and four
+  // TM6a NO PLATE (docs/PLAN-TOWN-CITY.md 2): the floating island is gone. The land runs on past the walls into haze (part of the outskirts mesh) and four
   // baked backdrop meshes (roads running on, roofs, fields, trees; north = the castle's inner yard) stand round the town.
-  group.add(townLand(w, h, snowy));
   for (const m of buildTownBackdrop(w, h, TOWN.exits, snowy)) group.add(m);
   // TM7 REAL HOUSES (townHouses3d.ts): every BLOCK of houses is ONE baked mesh with its own material, culled on its own, and it fades
   // when one of its houses hides the avatar (townFade3d.ts). Lit windows go to the town's one glow mesh.
@@ -383,6 +382,9 @@ export function buildSquareWorld(room: Room): World {
   const baked = bakeParts(t);
   freeTemplate(t);
   const town = splitTown(baked.solid, w, h);
+  // The land joins the outskirts mesh (both are always in view and cast no shadow): one draw call less.
+  town[OUTSKIRTS] = joinBaked([...(town[OUTSKIRTS] ? [town[OUTSKIRTS]!] : []), townLandGeometry(w, h, snowy)]);
+  town[OUTSKIRTS]?.computeBoundingSphere();
   town.forEach((geo, q) => {
     if (!geo) return;
     const solid = new THREE.Mesh(geo, bakedSolid);

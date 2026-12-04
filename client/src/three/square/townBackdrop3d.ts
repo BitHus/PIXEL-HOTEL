@@ -41,8 +41,8 @@ function tint(name: PaletteName, f: number, snow: boolean): THREE.MeshStandardMa
   return m;
 }
 
-/** THE LAND: one flat mesh round the town (a ring of quads, the town's own ground covers the hole), meadow near the walls, haze far out. */
-export function townLand(w: number, h: number, snow: boolean): THREE.Mesh {
+/** THE LAND: one flat geometry round the town (a ring of quads, the town's own ground covers the hole), meadow near the walls, haze far out. */
+export function townLandGeometry(w: number, h: number, snow: boolean): THREE.BufferGeometry {
   const R = LAND_REACH;
   const xs = [-R, -BACKDROP_FAR, -BACKDROP_NEAR, 0, w, w + BACKDROP_NEAR, w + BACKDROP_FAR, w + R];
   const zs = [-R, -BACKDROP_FAR, -BACKDROP_NEAR, 0, h, h + BACKDROP_NEAR, h + BACKDROP_FAR, h + R];
@@ -70,13 +70,12 @@ export function townLand(w: number, h: number, snow: boolean): THREE.Mesh {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.translate(0, LAND_Y, 0);
   g.computeBoundingSphere();
-  const m = new THREE.Mesh(g, bakedSolid);
-  m.name = 'town-land';
-  m.position.y = -0.02;
-  m.receiveShadow = true;
-  return m;
+  return g;
 }
+/** The land lies this far under the town's own ground (no z-fight where they overlap at the walls). */
+export const LAND_Y = -0.02;
 
 /** A flat quad lying on the ground (2 triangles), a hair above the land. */
 function patch(p: THREE.Object3D, x0: number, z0: number, x1: number, z1: number, color: THREE.Material, y = 0.0): void {

@@ -173,8 +173,9 @@ describe('castle square triangle budget', () => {
     // No quadrant carries most of the town.
     for (const m of quads) expect(trisOf(m!)).toBeLessThan(sum * 0.45);
     expect(named('town-outskirts')?.castShadow).toBe(false);
-    // TM6a NO PLATE: the land runs on past the walls (one mesh) and four backdrop sides stand round the town; none casts a shadow.
-    expect(named('town-land')).toBeDefined();
+    // TM6a NO PLATE: the land runs on past the walls (it is part of the outskirts mesh) and four backdrop sides stand round the town; none casts a shadow.
+    named('town-outskirts')!.geometry.computeBoundingBox();
+    expect(named('town-outskirts')!.geometry.boundingBox!.max.x).toBeGreaterThan(w + 50);
     for (const side of ['north', 'south', 'west', 'east']) {
       const m = named(`town-back-${side}`);
       expect(m, side).toBeDefined();

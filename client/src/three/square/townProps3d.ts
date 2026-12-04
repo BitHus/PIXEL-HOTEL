@@ -152,6 +152,23 @@ const BUILD: Record<string, (p: P, x: number, z: number, w: number, d: number, s
     cyl(p, 0.3, 0.26, 0.3, 'oak', x, 0, z, 8);
     cyl(p, 0.26, 0.26, 0.02, 'sky', x, 0.28, z, 8);
   },
+  /** Dyers' tubs: two round vats of colour and a cloth over a rail. */
+  tubs(p, x, z, _w, d, seed) {
+    const dyes: PaletteName[] = ['orchid', 'sky', 'crimson', 'butter', 'lime'];
+    for (const s of [-1, 1]) {
+      const tz = z + s * (d / 2 - 0.5);
+      cyl(p, 0.36, 0.32, 0.46, 'oak', x, 0, tz, 8);
+      cyl(p, 0.375, 0.375, 0.05, 'night', x, 0.3, tz, 8);
+      cyl(p, 0.3, 0.3, 0.02, dyes[(seed + (s > 0 ? 1 : 0)) % dyes.length]!, x, 0.45, tz, 8);
+    }
+    box(p, 0.06, 1.2, 0.06, 'walnut', x - 0.38, 0, z, 0);
+    box(p, 0.06, 1.2, 0.06, 'walnut', x + 0.38, 0, z, 0);
+    box(p, 0.86, 0.05, 0.05, 'walnut', x, 1.18, z, 0);
+    for (const s of [1, -1]) {
+      const c = plate(p, 0.6, 0.6, dyes[(seed + 2) % dyes.length]!, x, 0.56, z + s * 0.03);
+      if (s < 0) c.rotation.y = Math.PI;
+    }
+  },
   /** A stone trough with water. */
   trough(p, x, z) {
     box(p, 0.9, 0.36, 0.5, 'steel', x, 0, z, 0.02);
