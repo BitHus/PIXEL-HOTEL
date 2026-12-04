@@ -5,8 +5,8 @@ import { seedsForSale } from './farm.ts';
 import { PACK_TYPES } from './packs.ts';
 import { STYLE_TYPES } from './styles.ts';
 import {
-  buildHub, hubBack, hubColumns, hubCountText, hubLeaves, hubMatches, hubPathOf, hubResolve, hubSearch, hubTotal, shopGoods, shopHubOn,
-  HUB_COVER_MAX, HUB_REST_ID, HUB_TAB_PATHS, SHOP_HUB, type HubData, type HubGood, type HubTile,
+  buildHub, hubBack, hubColumns, hubIsNew, hubCountText, hubLeaves, hubMatches, hubPathOf, hubResolve, hubSearch, hubTotal, shopGoods, shopHubOn,
+  HUB_COVER_MAX, HUB_NEW_DAYS, HUB_REST_ID, HUB_TAB_PATHS, SHOP_HUB, type HubData, type HubGood, type HubTile,
 } from './shopHub.ts';
 
 const all = (tiles: readonly HubTile[]): HubTile[] => tiles.flatMap((t) => [t, ...all(t.children)]);
@@ -130,7 +130,7 @@ describe('buildHub: the rules on made-up data', () => {
     nodes: [
       { id: 'g', name: 'G', line: '', tint: 'a', children: [
         { id: 'first', name: 'First', line: '', tint: 'a', filter: { kind: 'furniture', any: ['x'] } },
-        { id: 'second', name: 'Second', line: '', tint: 'a', filter: { kind: 'furniture', any: ['x', 'y'], none: ['z'] } },
+        { id: 'second', name: 'Second', line: '', tint: 'a', since: '2026-12-01', filter: { kind: 'furniture', any: ['x', 'y'], none: ['z'] } },
         { id: 'empty', name: 'Empty', line: '', tint: 'a', filter: { kind: 'furniture', all: ['x', 'never'] } },
       ] },
       { id: 'lonely', name: 'Lonely', line: '', tint: 'a', children: [{ id: 'none', name: 'None', line: '', tint: 'a', filter: { kind: 'hat' } }] },
@@ -149,6 +149,12 @@ describe('buildHub: the rules on made-up data', () => {
   it('a featured key that is not sold is dropped; a cover key that is not sold too', () => {
     expect(tiles[0]!.goods.map((g) => g.id)).toEqual(['b']);
     expect(tiles.find((t) => t.id === 'named')!.cover).toEqual(['glyph:gem', 'seed:s1']);
+  });
+  it('since: a leaf keeps its day, a group shows the newest day of its sub-tiles', () => {
+    const g = tiles.find((t) => t.id === 'g')!;
+    expect(g.children.map((c) => c.since)).toEqual([null, '2026-12-01']);
+    expect(g.since).toBe('2026-12-01');
+    expect(tiles.find((t) => t.id === 'named')!.since).toBeNull();
   });
   it('hubMatches: kind, ids, any, all, none', () => {
     expect(hubMatches({ kind: 'hat' }, goods[0]!)).toBe(false);
@@ -191,6 +197,23 @@ describe('moving through the hub', () => {
     const hits = hubSearch(goods, 'TABLE');
     expect(hits.map((g) => g.id)).toEqual(expect.arrayContaining(['table', 'long_table', 'prep_table']));
     expect(new Set(hits.map((g) => g.key)).size).toBe(hits.length);
+  });
+  it('NEW ribbon: from the since day for HUB_NEW_DAYS, until the tile was opened; never without a day', () => {
+    const day = Date.UTC(2026, 11, 4);
+    const d = 86_400_000;
+    expect(hubIsNew(null, day, null)).toBe(false);
+    expect(hubIsNew('2026-12-04', day, null)).toBe(true);
+    expect(hubIsNew('2026-12-04', day - 1, null)).toBe(false);
+    expect(hubIsNew('2026-12-04', day + HUB_NEW_DAYS * d - 1, null)).toBe(true);
+    expect(hubIsNew('2026-12-04', day + HUB_NEW_DAYS * d, null)).toBe(false);
+    expect(hubIsNew('2026-12-04', day + d, day + 5)).toBe(false);
+    expect(hubIsNew('2026-12-04', day + d, day - d)).toBe(true);
+    expect(hubIsNew('not a day', day, null)).toBe(false);
+  });
+  it('every since in the data is a real day', () => {
+    const days = (ts: readonly HubTile[]): string[] => ts.flatMap((t) => [...(t.since ? [t.since] : []), ...days(t.children)]);
+    for (const s of days(tiles)) expect(Number.isNaN(Date.parse(`${s}T00:00:00Z`)), s).toBe(false);
+    expect(/^\d{4}-\d{2}-\d{2}$/.test(tiles.find((t) => t.id === 'earn')!.since ?? '')).toBe(true);
   });
   it('columns: 2 on a phone, 3 on a wide panel, 4 from there', () => {
     expect([238, 360, 439, 440, 639, 640, 1200].map(hubColumns)).toEqual([2, 2, 2, 3, 3, 4, 4]);

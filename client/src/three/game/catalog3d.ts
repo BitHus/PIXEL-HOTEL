@@ -4,10 +4,11 @@
 import {
   blockPrice, catalogPrice, findAtSquare, CROP_TYPES, BLOCK_PACK, fitsRoomKind, getBlockType, getClothing, getFurnitureType, getMaterialType, getStyle,
   GEAR_TYPES, hatCatalogPrice, isPublicRoomId, SEED_PACK, stylePrice, type GainList, type GameAPI, type PackType, type Player, type Room, type ShopGearId,
-  type StallId, type StyleKind,
+  seasonAt, seasonForceFrom, shopHubOn, SHOP_HUB_ENABLED, type StallId, type StyleKind,
 } from '@pixel-hotel/shared';
 import { createCatalogPanel, growText, WHERE } from '../../ui/catalogPanel.ts';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
+import { createShopHubPanel } from '../../ui/shopHubPanel.ts';
 import { createGainPopups } from '../../ui/gainPopups.ts';
 import { clothingIconUrl, furnitureIconUrl, materialIconUrl, potionIconUrl } from '../../ui/itemIcon.ts';
 import { createPackFlow } from '../../ui/packOpening.ts';
@@ -18,6 +19,21 @@ import { stylePreviewUrl } from '../../render/styleArt.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 import { askGoSquare, shopPacksOnly } from '../square/squareFlag.ts';
 import './shop3d.css';
+
+/** UI-HUB: the hub's season tile asks for the event's own panel with this window event (detail = the event id; game/midwinter3d.ts listens). */
+export const HUB_EVENT_OPEN = 'pb-hub-event';
+
+/** UI-HUB: the tile hub is on unless ?shophub=0 or the stored device choice says so (shared shopHubOn). */
+export function shopHubEnabled(): boolean {
+  let stored: string | null = null;
+  try {
+    stored = globalThis.localStorage?.getItem('pb_shop_hub') ?? null;
+  } catch {
+    stored = null;
+  }
+  const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('shophub');
+  return shopHubOn(SHOP_HUB_ENABLED, q, stored);
+}
 
 export interface Catalog3dHooks {
   api: GameAPI;
@@ -164,15 +180,28 @@ export function setupCatalog3d(h: Catalog3dHooks) {
   const buys = makeBuys(direct);
   // CS4 SHOP SHRINK (flag SHOP_PACKS_ONLY or ?packsonly=1, only with the square on): the Shop = Packs + Find it (which stall sells X).
   const packsOnly = shopPacksOnly();
-  const catalog = createCatalogPanel(ui, buys, packsOnly ? {
+  const squareOpts = packsOnly ? {
     packsOnly: true,
-    find: (q) => findAtSquare(q),
-    goSquare: (f) => {
+    find: (q: string) => findAtSquare(q),
+    goSquare: (f: { name: string; seller: string; sign: string }) => {
       panels.close();
       askGoSquare();
       toast(`${f.name}: ask ${f.seller} at ${f.sign}.`);
     },
-  } : {});
+  } : {};
+  // UI-HUB (owner 4 Dec): the Catalog opens on a hub of picture tiles (ui/shopHubPanel.ts). The old tab view below is the fallback
+  // (?shophub=0, or localStorage pb_shop_hub = 0) until the tester has seen the hub; delete that branch then.
+  const catalog = shopHubEnabled()
+    ? createShopHubPanel(ui, buys, {
+        ...squareOpts,
+        // The season's stall tile shows while a season with an event runs (the Midwinter card owns the stall itself).
+        season: () => {
+          const s = seasonAt(Date.now(), seasonForceFrom(location.search));
+          return s?.event ? { id: s.event, name: s.name } : null;
+        },
+        openEvent: (id) => window.dispatchEvent(new CustomEvent(HUB_EVENT_OPEN, { detail: id })),
+      })
+    : createCatalogPanel(ui, buys, squareOpts);
   if (packsOnly) {
     const title = catalog.el.querySelector('.panel-title');
     if (title) title.textContent = 'Packs';

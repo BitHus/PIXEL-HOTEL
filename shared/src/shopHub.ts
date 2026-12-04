@@ -52,6 +52,8 @@ export interface HubNodeDef {
   page?: HubPage;
   /** Good keys (or 'glyph:<name>') to show on the tile; absent = the first goods. */
   cover?: readonly string[];
+  /** 'YYYY-MM-DD' (UTC): the day this category last got new things. It drives the NEW ribbon (hubIsNew); never a timer or an offer. */
+  since?: string;
 }
 
 export interface HubEarnWay {
@@ -90,6 +92,8 @@ export interface HubTile {
   page: HubPage | null;
   /** link only: what it opens. */
   link: string | null;
+  /** The data's `since` day (a group: the newest of its sub-tiles); null = none. */
+  since: string | null;
 }
 
 /** Pictures on one tile. */
@@ -166,13 +170,14 @@ export function buildHub(goods: readonly HubGood[], ctx: HubContext = {}, hub: H
     return [...own, ...fallback.filter((k) => !own.includes(k))].slice(0, HUB_COVER_MAX);
   };
   const tile = (d: HubNodeDef): HubTile | null => {
-    const base = { id: d.id, name: d.name, line: d.line, tint: d.tint, accent: false, link: null };
+    const base = { id: d.id, name: d.name, line: d.line, tint: d.tint, accent: false, link: null, since: d.since ?? null };
     if (d.children) {
       const children = d.children.flatMap((c) => tile(c) ?? []);
       if (children.length === 0) return null;
       // One picture from each sub-tile first, so the group shows its range.
       const firsts = children.flatMap((c) => c.cover.slice(0, 1));
-      return { ...base, kind: 'group', count: children.reduce((a, c) => a + c.count, 0), cover: coverOf(d, firsts), children, goods: [], page: null };
+      const since = [d.since ?? '', ...children.map((c) => c.since ?? '')].sort().pop() || null;
+      return { ...base, since, kind: 'group', count: children.reduce((a, c) => a + c.count, 0), cover: coverOf(d, firsts), children, goods: [], page: null };
     }
     if (d.filter) {
       const mine = taken.get(d.id) ?? [];
@@ -186,16 +191,29 @@ export function buildHub(goods: readonly HubGood[], ctx: HubContext = {}, hub: H
   const season = ctx.season ?? null;
   if (season && hub.event) {
     const e = hub.event;
-    out.push({ id: e.id, name: e.name.replace('{season}', season.name), line: e.line, tint: e.tint, kind: 'link', count: 0, cover: ['glyph:event'], accent: true, children: [], goods: [], page: null, link: season.id });
+    out.push({ id: e.id, name: e.name.replace('{season}', season.name), line: e.line, tint: e.tint, kind: 'link', count: 0, cover: ['glyph:event'], accent: true, children: [], goods: [], page: null, link: season.id, since: null });
   }
   if (hub.featured) {
     const f = hub.featured;
     const picks = f.keys.flatMap((k) => goods.find((g) => g.key === k) ?? []);
-    if (picks.length > 0) out.push({ id: f.id, name: f.name, line: f.line, tint: f.tint, kind: 'featured', count: picks.length, cover: picks.map((g) => g.key).slice(0, HUB_COVER_MAX), accent: out.length === 0, children: [], goods: picks, page: null, link: null });
+    if (picks.length > 0) out.push({ id: f.id, name: f.name, line: f.line, tint: f.tint, kind: 'featured', count: picks.length, cover: picks.map((g) => g.key).slice(0, HUB_COVER_MAX), accent: out.length === 0, children: [], goods: picks, page: null, link: null, since: null });
   }
   out.push(...defs.flatMap((d) => tile(d) ?? []));
-  if (rest.length > 0) out.push({ id: HUB_REST_ID, name: 'More', line: 'Everything else on the shelf.', tint: 'wood', kind: 'leaf', count: rest.length, cover: rest.map((g) => g.key).slice(0, HUB_COVER_MAX), accent: false, children: [], goods: rest, page: null, link: null });
+  if (rest.length > 0) out.push({ id: HUB_REST_ID, name: 'More', line: 'Everything else on the shelf.', tint: 'wood', kind: 'leaf', count: rest.length, cover: rest.map((g) => g.key).slice(0, HUB_COVER_MAX), accent: false, children: [], goods: rest, page: null, link: null, since: null });
   return out;
+}
+
+/** NEW ribbon: a category shows it for this many days after its `since` day, until the player has opened it. */
+export const HUB_NEW_DAYS = 14;
+/**
+ * True when a tile wears the NEW ribbon: its `since` day lies at most HUB_NEW_DAYS back and the player has not opened the tile since
+ * (seenMs = when this device last opened it, null = never). A plain marker of what was added: no countdown, no offer, nothing ends.
+ */
+export function hubIsNew(since: string | null, nowMs: number, seenMs: number | null): boolean {
+  if (since === null) return false;
+  const at = Date.parse(`${since}T00:00:00Z`);
+  if (Number.isNaN(at) || nowMs < at || nowMs - at >= HUB_NEW_DAYS * 86_400_000) return false;
+  return seenMs === null || seenMs < at;
 }
 
 /** Every leaf tile (not the featured shortcut), depth first. */

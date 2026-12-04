@@ -47,7 +47,8 @@ function chip(i: PackItem, owned: boolean): HTMLElement {
   return c;
 }
 
-function packCard(pack: PackType, d: PacksData, hooks: PacksHooks): HTMLElement {
+/** One pack's full card: cover, price, Buy, everything inside with the rank odds (the tile hub shows it as the pack's own page). */
+export function packCard(pack: PackType, d: PacksData, hooks: PacksHooks): HTMLElement {
   const card = el('div', `pack-card inset ${pack.id === 'common_clothes' || pack.id === 'rare_clothes' ? 'pack-leather' : 'pack-crate'}`);
   const head = el('div', 'pack-head');
   const info = el('div', 'pack-info');
@@ -108,9 +109,8 @@ function spareRow(id: string, n: number): HTMLElement {
   return row;
 }
 
-/** Fills the Packs tab. */
-export function drawPacks(list: HTMLElement, d: PacksData, hooks: PacksHooks): void {
-  for (const pack of PACK_TYPES) list.appendChild(packCard(pack, d, hooks));
+/** The player's spare clothes (kept in the bag), as a card. */
+export function spareCard(d: PacksData): HTMLElement {
   const spares = Object.entries(d.spares).filter(([id, n]) => n > 0 && getClothing(id));
   const box = el('div', 'pack-card inset pack-spares');
   box.appendChild(el('div', 'catalog-name', 'Your spares'));
@@ -119,5 +119,11 @@ export function drawPacks(list: HTMLElement, d: PacksData, hooks: PacksHooks): v
   } else {
     for (const [id, n] of spares) box.appendChild(spareRow(id, n));
   }
-  list.appendChild(box);
+  return box;
+}
+
+/** Fills the Packs tab. */
+export function drawPacks(list: HTMLElement, d: PacksData, hooks: PacksHooks): void {
+  for (const pack of PACK_TYPES) list.appendChild(packCard(pack, d, hooks));
+  list.appendChild(spareCard(d));
 }

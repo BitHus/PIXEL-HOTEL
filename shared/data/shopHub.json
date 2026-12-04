@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "note": "UI-HUB (owner 4 Dec, docs/team/memory): the Catalog opens on a hub of picture tiles. This file is the category tree; shared/src/shopHub.ts reads it. A node has ONE of: children (a group of sub-tiles), filter (a leaf: its goods), page (an info page: 'earn', 'find'). filter = { kind, any?, all?, none?, ids? } over a good's traits (furniture: every true flag or present field of its type, plus 'seats', 'flat' (does not block), 'in:<placeIn>', 'cat:<category>'; style: 'floor' or 'wall'; pack: 'pool:<pool>'). Leaves are tried in tree order and the FIRST match takes the good, so every good sits in exactly one leaf; a good no leaf takes lands in an automatic 'More' tile. Empty tiles hide. tint = a css key (hubTiles.css .hub-tint-<key>). cover = good keys ('<kind>:<id>') to show on the tile; absent = the first goods. when = 'packsOnly' (only while the catalog sells packs only) or 'full'. featured = a shortcut tile to goods that also sit in their own leaf (it carries the accent frame unless a season stall is on). event = the tile of the running season's stall (a link, nothing is sold from it here). Prices are NEVER here: they are the catalog's own. Never a real-money tile (CLAUDE.md 13).",
+  "note": "UI-HUB (owner 4 Dec, docs/team/memory): the Catalog opens on a hub of picture tiles. This file is the category tree; shared/src/shopHub.ts reads it. A node has ONE of: children (a group of sub-tiles), filter (a leaf: its goods), page (an info page: 'earn', 'find'). filter = { kind, any?, all?, none?, ids? } over a good's traits (furniture: every true flag or present field of its type, plus 'seats', 'flat' (does not block), 'in:<placeIn>', 'cat:<category>'; style: 'floor' or 'wall'; pack: 'pool:<pool>'). Leaves are tried in tree order and the FIRST match takes the good, so every good sits in exactly one leaf; a good no leaf takes lands in an automatic 'More' tile. Empty tiles hide. tint = a css key (hubTiles.css .hub-tint-<key>). cover = good keys ('<kind>:<id>') to show on the tile; absent = the first goods. when = 'packsOnly' (only while the catalog sells packs only) or 'full'. featured = a shortcut tile to goods that also sit in their own leaf (it carries the accent frame unless a season stall is on). event = the tile of the running season's stall (a link, nothing is sold from it here). Prices are NEVER here: they are the catalog's own. since = 'YYYY-MM-DD' (UTC), the day a category last got new things: it wears a NEW ribbon for HUB_NEW_DAYS, until the player opens it (a marker only: never a timer or an offer; set it when you add things to a category). Never a real-money tile (CLAUDE.md 13).",
   "featured": {
     "id": "first_buys",
     "name": "Good first buys",
@@ -86,6 +86,7 @@
       "line": "Yours forever once bought.",
       "tint": "slate",
       "when": "full",
+      "cover": ["style:floor:wood_planks", "style:wall:brick", "style:floor:red_carpet"],
       "filter": { "kind": "style" }
     },
     {
@@ -127,6 +128,7 @@
       "line": "Coins come from playing. They are never sold for money.",
       "tint": "gold",
       "page": "earn",
+      "since": "2026-12-04",
       "cover": ["glyph:gem"]
     }
   ],

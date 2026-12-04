@@ -144,6 +144,10 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
   );
 
   void refresh();
+  // UI-HUB: the Catalog hub's season tile opens this card (game/catalog3d.ts HUB_EVENT_OPEN; the literal avoids an import cycle).
+  window.addEventListener('pb-hub-event', (e) => {
+    if ((e as CustomEvent<string>).detail === 'midwinter') open();
+  });
   // The window can open or close while the game runs (a calm check, no countdown shown).
   setInterval(() => void refresh(), 60_000);
 

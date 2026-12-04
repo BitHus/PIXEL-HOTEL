@@ -1,0 +1,323 @@
+/* THE TILE HUB PATTERN (UI-HUB, owner 4 Dec; docs/UI-REFERENCE.md "Tile hub"; DOM: ui/tileHub.ts). A hub of big picture tiles, sub-pages
+   with a Back chip and the path, and an info bar at the panel's foot. Lantern Dark tokens only (skin.css): plum-wood cards, ink wells,
+   candle accent, r 8 / 12 / full, 1 px ink ring + lit top edge + 2 px hard drop. Item icons are 32 px pixel art: shown at 1x / 2x only.
+   Any panel may use it: put .tile-hub in the panel body and the bar (.hub-info) in the panel strip. */
+
+/* ---------- the page ---------- */
+#ui .tile-hub { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+#ui .tile-hub.hub-in > * { animation: hub-in 140ms ease-out both; }
+@keyframes hub-in {
+  from { opacity: 0; transform: translateX(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- the tile grid: 2 per row on a phone, 3 / 4 on wider bodies (data-cols from shared hubColumns) ---------- */
+#ui .hub-grid,
+#ui .card-grid.hub-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+#ui .hub-grid[data-cols='3'],
+#ui .card-grid.hub-cards[data-cols='3'] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+#ui .hub-grid[data-cols='4'],
+#ui .card-grid.hub-cards[data-cols='4'] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+
+/* ---------- one tile: a tinted picture card, the name, a small line ---------- */
+#ui .hub-tile {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 6px 6px 8px;
+  border: 0;
+  border-radius: var(--r-m);
+  background: var(--ui-card);
+  box-shadow: var(--ui-ring), var(--ui-edge), var(--ui-drop);
+  color: var(--ui-cream);
+  font-family: var(--font), sans-serif;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+@media (hover: hover) {
+  #ui .hub-tile:hover { background: var(--ui-card-hi); box-shadow: 0 0 0 1px var(--ui-accent), var(--ui-edge), var(--ui-drop); }
+}
+#ui .hub-tile:active { transform: translateY(1px); }
+#ui .hub-tile:focus-visible,
+#ui .hub-back:focus-visible,
+#ui .hub-path-step:focus-visible,
+#ui .hub-card:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
+
+#ui .hub-art {
+  --hub-a: #733e39;
+  --hub-b: #3e2731;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 6px;
+  height: 80px;
+  padding: 8px 6px;
+  box-sizing: border-box;
+  overflow: hidden;
+  border-radius: var(--r-s);
+  background: linear-gradient(180deg, var(--hub-a) 0%, var(--hub-b) 100%);
+  box-shadow: inset 0 0 0 1px var(--ui-ink), inset 0 2px 0 rgba(234, 212, 170, 0.16);
+}
+/* The tints: one Endesga wash per category (the picture is the icons; no glow, no shadow oval). */
+#ui .hub-tint-wood { --hub-a: #733e39; --hub-b: #3e2731; }
+#ui .hub-tint-ember { --hub-a: #a22633; --hub-b: #3e2731; }
+#ui .hub-tint-gold { --hub-a: #b86f50; --hub-b: #743f39; }
+#ui .hub-tint-green { --hub-a: #3e8948; --hub-b: #265c42; }
+#ui .hub-tint-moss { --hub-a: #265c42; --hub-b: #193c3e; }
+#ui .hub-tint-slate { --hub-a: #5a6988; --hub-b: #3a4466; }
+#ui .hub-tint-navy { --hub-a: #124e89; --hub-b: #262b44; }
+#ui .hub-tint-plum { --hub-a: #68386c; --hub-b: #262b44; }
+#ui .hub-tint-frost { --hub-a: #0099db; --hub-b: #124e89; }
+#ui .hub-tint-pack-random_blocks { --hub-a: #733e39; --hub-b: #3e2731; }
+#ui .hub-tint-pack-basic_seeds { --hub-a: #265c42; --hub-b: #193c3e; }
+#ui .hub-tint-pack-common_clothes { --hub-a: #124e89; --hub-b: #262b44; }
+#ui .hub-tint-pack-rare_clothes { --hub-a: #68386c; --hub-b: #262b44; }
+
+#ui .hub-art img { flex: none; image-rendering: pixelated; }
+#ui .hub-art-hero { width: 64px; height: 64px; object-fit: contain; }
+#ui .hub-art-side { display: flex; flex-direction: column; justify-content: flex-end; gap: 0; }
+#ui .hub-art-small { width: 32px; height: 32px; object-fit: contain; }
+/* A pack cover is 64 x 80 art: shown whole at 1x beside two small ones, alone it fills the well. */
+#ui .hub-art-hero.hub-pic-cover { width: 51px; height: 64px; image-rendering: auto; }
+#ui .hub-art[data-n='1'] .hub-art-hero.hub-pic-cover { width: 64px; height: 80px; margin: -8px 0; image-rendering: pixelated; }
+#ui .hub-art-small.hub-pic-cover { width: 26px; height: 32px; image-rendering: auto; }
+/* A floor or wall texture: a rounded swatch. */
+#ui .hub-art .hub-pic-swatch { object-fit: cover; border-radius: 6px; box-shadow: 0 0 0 1px var(--ui-ink); }
+#ui .hub-art-hero.hub-pic-swatch { width: 56px; height: 56px; margin-bottom: 4px; }
+#ui .hub-art-small.hub-pic-swatch { width: 26px; height: 26px; margin: 2px 0; }
+#ui .hub-art-hero.hub-pic-glyph { width: 48px; height: 48px; margin-bottom: 8px; }
+
+/* The name = a pill on the picture card's lower edge; the count (or price) under it. */
+#ui .hub-words { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; margin-top: -20px; padding: 0 2px; }
+#ui .hub-name {
+  max-width: 100%;
+  box-sizing: border-box;
+  padding: 4px 10px 5px;
+  border-radius: 12px;
+  background: var(--ui-ink);
+  box-shadow: 0 0 0 1px var(--ui-ink), inset 0 1px 0 rgba(234, 212, 170, 0.14);
+  font-size: var(--fs-md, 14px);
+  line-height: 1.2;
+  color: var(--ui-cream);
+  text-align: center;
+  overflow-wrap: break-word;
+}
+#ui .hub-sub { font-size: var(--fs-sm, 13px); line-height: 1.2; color: var(--ui-muted); text-align: center; }
+#ui .hub-tile .catalog-price.hub-sub { padding: 2px 10px 3px; border-radius: var(--r-full); background: var(--ui-well); color: var(--ui-cream); }
+#ui .hub-tile .catalog-price.hub-sub.price-short { color: #f6757a; }
+#ui .hub-line { font-size: var(--fs-sm, 13px); line-height: 1.3; color: var(--ui-cream); opacity: 0.86; }
+
+/* The ONE accent tile: a candle frame, the whole row, picture left and words right. */
+#ui .hub-tile.hub-accent {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px 6px 6px;
+  box-shadow: 0 0 0 2px var(--ui-accent), var(--ui-edge), var(--ui-drop);
+}
+#ui .hub-tile.hub-accent .hub-art { flex: none; width: 128px; }
+#ui .hub-tile.hub-accent .hub-words { flex: 1; align-items: flex-start; margin-top: 0; }
+#ui .hub-tile.hub-accent .hub-name { padding: 0; background: none; box-shadow: none; color: var(--ui-accent); text-align: left; }
+#ui .hub-tile.hub-accent .hub-sub { text-align: left; }
+/* Two tiles per row (a phone): the accent tile keeps its name and count; its second line is read out and shown once opened. */
+#ui .hub-grid[data-cols='2'] .hub-tile.hub-accent .hub-art { width: 112px; }
+#ui .hub-grid[data-cols='2'] .hub-tile.hub-accent .hub-line { display: none; }
+
+/* NEW: a diagonal corner ribbon on a category that got new things (a marker: no timer, nothing ends). */
+#ui .hub-tile { overflow: hidden; }
+#ui .hub-tile:focus-visible { overflow: visible; }
+#ui .hub-ribbon {
+  position: absolute;
+  top: 9px;
+  right: -24px;
+  width: 84px;
+  padding: 2px 0 3px;
+  transform: rotate(45deg);
+  background: var(--ui-accent);
+  box-shadow: 0 0 0 1px var(--ui-ink);
+  color: var(--ui-ink);
+  font-size: 13px;
+  line-height: 1;
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  pointer-events: none;
+}
+
+/* The round corner button of a tile (a pack's '?': what is inside and the odds). 44 px to hit, a 28 px disc to look at. */
+#ui .hub-tile-wrap { position: relative; display: flex; min-width: 0; }
+#ui .hub-tile-wrap > .hub-tile { flex: 1; }
+#ui .hub-corner {
+  -webkit-appearance: none;
+  appearance: none;
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ui-cream);
+  font-family: var(--font), sans-serif;
+  font-size: 16px;
+  line-height: 44px;
+  text-align: center;
+  cursor: pointer;
+}
+#ui .hub-corner::before { content: ''; position: absolute; inset: 8px; border-radius: var(--r-full); background: var(--ui-ink); box-shadow: 0 0 0 1px var(--ui-ink), inset 0 0 0 2px var(--ui-accent); }
+#ui .hub-corner { isolation: isolate; }
+#ui .hub-corner::before { z-index: -1; }
+#ui .hub-corner:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: -4px; }
+#ui .hub-corner:active { transform: scale(0.96); }
+
+/* ---------- Back chip + the path ---------- */
+#ui .hub-crumbs { display: flex; align-items: center; gap: 8px; min-width: 0; flex-shrink: 0; }
+/* 44 px to hit, a 40 px pill to look at (the rule table's chip). */
+#ui .hub-back {
+  -webkit-appearance: none;
+  appearance: none;
+  position: relative;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 44px;
+  min-width: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ui-cream);
+  font-family: var(--font), sans-serif;
+  font-size: var(--fs-md, 14px);
+  cursor: pointer;
+}
+#ui .hub-back > * { position: relative; }
+#ui .hub-back::before { content: ''; position: absolute; inset: 2px 0; border-radius: var(--r-full); background: var(--ui-well); box-shadow: var(--ui-surface); }
+#ui .hub-back-mark { width: 8px; height: 8px; margin-left: 14px; border-left: 2px solid var(--ui-cream); border-bottom: 2px solid var(--ui-cream); transform: rotate(45deg); }
+#ui .hub-back-word { margin-right: 14px; }
+#ui .hub-back:active { transform: scale(0.96); }
+#ui .hub-path { display: flex; align-items: center; flex-wrap: wrap; gap: 0 2px; min-width: 0; font-family: var(--font), sans-serif; font-size: var(--fs-sm, 13px); line-height: 1.3; }
+#ui .hub-path-step {
+  -webkit-appearance: none;
+  appearance: none;
+  margin: 0;
+  padding: 0 2px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--ui-muted);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+#ui .hub-path-here { padding: 0 2px; color: var(--ui-accent); }
+#ui .hub-path-sep { width: 5px; height: 5px; margin: 0 5px 0 2px; border-right: 2px solid var(--ui-muted); border-top: 2px solid var(--ui-muted); transform: rotate(45deg); flex: none; }
+
+/* ---------- item cards on a sub-page: the catalog card, picked = candle ring (Buy lives in the info bar) ---------- */
+#ui .tile-hub .shop-card.hub-card { min-height: 44px; cursor: pointer; }
+#ui .tile-hub .shop-card.hub-card.on,
+#ui .catalog-panel.shop3d .panel-frame.ui-panel .shop-card.hub-card.on { box-shadow: 0 0 0 2px var(--ui-accent), var(--ui-edge), inset 0 3px 0 var(--rank-lip, transparent), var(--ui-drop); }
+/* An owned style or hat stays readable and tappable (the bar says Owned). */
+#ui .tile-hub .shop-card.hub-card.owned { opacity: 1; }
+
+/* ---------- the info bar at the panel's foot ---------- */
+#ui .panel-frame > .panel-strip.hub-strip { display: block; margin: 6px 0 0; padding: 6px 0 0; }
+#ui .hub-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px;
+  border-radius: var(--r-m);
+  background: var(--ui-well);
+  box-shadow: inset 0 0 0 1px var(--ui-ink), var(--ui-edge);
+  font-family: var(--font), sans-serif;
+  color: var(--ui-cream);
+}
+#ui .hub-info-pic {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r-s);
+  background: linear-gradient(180deg, #5a3a3c 0%, #3e2731 100%);
+  box-shadow: inset 0 0 0 1px var(--ui-ink), var(--ui-edge);
+  overflow: hidden;
+}
+#ui .hub-info-pic.empty { display: none; }
+#ui .hub-info-img { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; }
+#ui .hub-info-img.hub-pic-cover { width: 38px; height: 48px; image-rendering: auto; }
+#ui .hub-info-img.hub-pic-swatch { width: 48px; height: 48px; object-fit: cover; }
+#ui .hub-info-words { flex: 1 1 150px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+#ui .hub-info-name { font-size: var(--fs-md, 14px); line-height: 1.2; overflow-wrap: break-word; }
+#ui .hub-info-line { font-size: var(--fs-sm, 13px); line-height: 1.3; color: var(--ui-cream); opacity: 0.86; }
+#ui .hub-info-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: var(--fs-sm, 13px); }
+#ui .hub-info-meta .catalog-price { padding: 2px 10px 3px; border-radius: var(--r-full); background: rgba(24, 20, 37, 0.7); }
+#ui .hub-info-meta .hub-own,
+#ui .hub-info-meta .hub-owned { color: var(--ui-muted); }
+#ui .hub-info-meta .hub-short { color: #f6757a; }
+#ui .hub-info-acts { flex: 1 1 100%; display: flex; gap: 8px; }
+#ui .hub-info.no-acts .hub-info-acts { display: none; }
+#ui .hub-info-acts .btn { flex: 1 1 0; min-height: 44px; min-width: 44px; margin: 0; font-family: var(--font), sans-serif; white-space: nowrap; }
+#ui .hub-info-acts .hub-info-act { flex: 2 1 0; }
+#ui .hub-info-acts .btn:disabled { opacity: 0.55; }
+/* Wide panel: the buttons sit BESIDE the words, on one row. */
+@container hub-foot (min-width: 520px) {
+  #ui .hub-info { flex-wrap: nowrap; }
+  #ui .hub-info-acts { flex: none; }
+  #ui .hub-info-acts .btn { flex: none; min-width: 96px; }
+  #ui .hub-info-acts .hub-info-act { min-width: 128px; }
+}
+#ui .panel-strip.hub-strip { container: hub-foot / inline-size; }
+
+/* ---------- the 'Ways to earn coins' page ---------- */
+#ui .hub-earn { display: flex; flex-direction: column; gap: 6px; }
+#ui .hub-earn-row { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px; border-radius: var(--r-s); background: var(--ui-card); box-shadow: var(--ui-surface); }
+#ui .hub-earn-icon { flex: none; width: 32px; height: 32px; image-rendering: pixelated; }
+#ui .hub-earn-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-family: var(--font), sans-serif; }
+#ui .hub-earn-name { font-size: var(--fs-md, 14px); color: var(--ui-cream); }
+#ui .hub-earn-line { font-size: var(--fs-sm, 13px); line-height: 1.3; color: var(--ui-cream); opacity: 0.86; }
+#ui .hub-earn-foot { margin: 4px 2px 0; font-family: var(--font), sans-serif; font-size: var(--fs-sm, 13px); line-height: 1.3; color: var(--ui-accent); }
+
+/* ---------- the catalog as a hub: no tab row, a wider panel on a wide screen (3 - 4 tiles per row) ---------- */
+#ui .catalog-panel.hub-panel > .panel-tabs { display: none; }
+#ui .catalog-panel.hub-panel .hub-search { flex-shrink: 0; margin: 0; }
+#ui .catalog-panel.hub-panel .hub-search .hub-search-input { min-height: 44px; width: 100%; box-sizing: border-box; }
+/* The pack's own page: its card has the cover, the contents and the odds; Buy is the info bar's. */
+#ui .catalog-panel.hub-panel .hub-pack-page .pack-open { display: none; }
+@media (min-width: 900px) {
+  #ui .catalog-panel.hub-panel { width: min(720px, calc(100vw - 160px)); }
+}
+/* The header keeps the coin pill on every screen size (progress3d.css hides the purse on a wide screen for the other panels). */
+@media (min-width: 681px) {
+  #ui .catalog-panel.hub-panel .panel-frame > .panel-purse:not([hidden]) { display: inline-flex; }
+}
+
+/* Reduced motion (the OS setting, or the game's own calm class): no slide. */
+@media (prefers-reduced-motion: reduce) {
+  #ui .tile-hub.hub-in > * { animation: none; }
+  #ui .hub-tile:active,
+  #ui .hub-back:active { transform: none; }
+}
+#ui.calm .tile-hub.hub-in > *,
+.calm #ui .tile-hub.hub-in > * { animation: none; }
