@@ -64,6 +64,10 @@ export const LEDGER_TRIM_AT = 2500;
  *  keep their progress; hours older than FOLD_HOURS_KEEP before the newest folded entry are dropped (the longest event is 22 days). */
 export const FOLD_BUCKET_MS = 3_600_000;
 export const FOLD_HOURS_KEEP = 40 * 24;
+/** LF8 STARTER DAILIES: on the save's first this-many local days the dailies come from QUEST_DATA.starter (things the guide taught). */
+export const STARTER_DAILY_DAYS = 3;
+/** LF1: a save younger than this gets ONE welcome letter and no update letter (an update is news only to a returning player). */
+export const NEW_SAVE_LETTER_QUIET_MS = 24 * 3_600_000;
 /** localStorage key of the save: SAVE_KEY_PREFIX + version. */
 export const SAVE_KEY_PREFIX = 'pixel-hotel.save.v';
 /** One automatic backup: the save as it was when the game was opened (or before an import). */

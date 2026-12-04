@@ -72,13 +72,13 @@ const scenes = [
   ['hub', '', []],
   ['hub-season', '?season=midwinter', []],
   ['sub-furniture', '', [tile('Furniture')]],
-  ['items-seats', '', [tile('Furniture'), tile('Seats and beds')]],
-  ['info-chair', '', [tile('Furniture'), tile('Seats and beds'), card('Wooden chair')]],
-  ['info-poor', '', [tile('Furniture'), tile('Bar and kitchen'), card('Stove')]],
-  ['info-style-owned', '', [tile('Floors and walls'), card('Wood planks')]],
+  ['items-seats', '', [tile('Furniture'), tile('Seats & beds')]],
+  ['info-chair', '', [tile('Furniture'), tile('Seats & beds'), card('Wooden chair')]],
+  ['info-poor', '', [tile('Furniture'), tile('Bar & kitchen'), card('Stove')]],
+  ['info-style-owned', '', [tile('Floors & walls'), card('Wood planks')]],
   ['packs', '', [tile('Packs')]],
   ['pack-odds', '', [tile('Packs'), tile('Basic Seeds')]],
-  ['earn', '', [tile('Ways to earn coins')]],
+  ['earn', '', [tile('Earn coins')]],
   ['search', '', ['type:table']],
   ['packsonly-hub', '?packsonly=1', []],
 ];
@@ -130,7 +130,7 @@ try {
   await p.route('**/__hub.html*', (r) => r.fulfill({ contentType: 'text/html', body: page() }));
   await p.goto(`http://localhost:${port}/__hub.html`);
   await p.waitForSelector('html[data-ready]');
-  await p.click(tile('Furniture')); await p.click(tile('Seats and beds')); await p.click(card('Wooden chair'));
+  await p.click(tile('Furniture')); await p.click(tile('Seats & beds')); await p.click(card('Wooden chair'));
   await p.click('.hub-info-act');
   const bought = await p.evaluate(() => window.__log);
   const where = () => p.evaluate(() => [document.querySelector('.hub-path')?.getAttribute('aria-label') ?? 'hub', document.querySelector('.hub-card.on') ? 'picked' : '-', document.querySelector('.catalog-panel').hidden ? 'closed' : 'open', getComputedStyle(document.querySelector('.tile-hub > *')).animationName].join(' / '));

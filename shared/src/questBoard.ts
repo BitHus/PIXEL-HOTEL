@@ -4,7 +4,7 @@
 // no penalty, no countdown, nothing to buy (CLAUDE.md 13). Rewards are small gems (ECON-1, were gold) through applyChange reason 'quest'.
 
 import questData from '../data/quests.json';
-import { FOLD_BUCKET_MS, HINTS } from './config.ts';
+import { FOLD_BUCKET_MS, HINTS, STARTER_DAILY_DAYS } from './config.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { carnivalTicketsForQuest } from './carnival.ts';
@@ -38,10 +38,13 @@ export interface QuestDef {
 export interface DailyPoolOpts {
   land?: boolean;
   finds?: boolean;
+  /** LF8: a starter day (isStarterDay): the pool is QUEST_DATA.starter, things the guide taught; `land` and `finds` do not apply then. */
+  starter?: boolean;
 }
 
-/** The daily pool for these options (area 'land' only with `land`, a `needs: 'finds'` quest only with `finds` too). */
+/** The daily pool for these options (area 'land' only with `land`, a `needs: 'finds'` quest only with `finds` too; the starter pool on a starter day). */
 export function dailyPool(opts: DailyPoolOpts = {}): QuestDef[] {
+  if (opts.starter === true) return [...QUEST_DATA.starter];
   return QUEST_DATA.daily.filter((q) => (q.area !== 'land' || opts.land === true) && (q.needs !== 'finds' || opts.finds === true));
 }
 
@@ -49,6 +52,29 @@ export function dailyPool(opts: DailyPoolOpts = {}): QuestDef[] {
 export function dailyPoolOf(state: Pick<GameState, 'realm'>, flags: { jobs: boolean; finds: boolean }): DailyPoolOpts {
   const land = flags.jobs && state.realm.gen === 2;
   return { land, finds: land && flags.finds };
+}
+
+/**
+ * LF8: when the save began: the earliest 'start' ledger entry (createNewPlayer writes one), else the earliest folded hour that holds a
+ * 'start' (kept FOLD_HOURS_KEEP), else null (unknown = an old save, never a starter day).
+ */
+export function saveStartMs(state: Pick<GameState, 'ledger' | 'quests'>): number | null {
+  let best = Number.POSITIVE_INFINITY;
+  for (const e of state.ledger) if (e.reason === 'start' && e.at < best) best = e.at;
+  if (best !== Number.POSITIVE_INFINITY) return best;
+  for (const [h, per] of Object.entries(state.quests.foldedHours ?? {})) {
+    if (per.start && Number(h) * FOLD_BUCKET_MS < best) best = Number(h) * FOLD_BUCKET_MS;
+  }
+  return best === Number.POSITIVE_INFINITY ? null : best;
+}
+
+/** LF8 STARTER DAILIES: true on the save's first STARTER_DAILY_DAYS local days (the day the save began is day 1). Pure: the day is passed in. */
+export function isStarterDay(state: Pick<GameState, 'ledger' | 'quests'>, day: DayInfo): boolean {
+  const start = saveStartMs(state);
+  if (start === null) return false;
+  // Whole local days from the save's start day to today (0 = started today; a start in the future counts as today).
+  const daysIn = Math.max(0, Math.ceil((day.startMs - start) / 86_400_000));
+  return daysIn < STARTER_DAILY_DAYS;
 }
 export interface EventDef {
   id: string;
@@ -64,6 +90,8 @@ export interface QuestData {
   dailyCount: number;
   dailyGemsMax: number;
   daily: QuestDef[];
+  /** LF8: the pool of a save's first days (isStarterDay). */
+  starter: QuestDef[];
   events: EventDef[];
   achievements: QuestDef[];
 }

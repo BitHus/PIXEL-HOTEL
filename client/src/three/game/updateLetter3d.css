@@ -29,114 +29,74 @@
 }
 @keyframes letter-flap { from { transform: rotate(-35deg); } to { transform: rotate(30deg); } }
 
-/* ---------- The sealed envelope: one 44 px+ button (paper + flap + seal + the 'A letter!' pill) ---------- */
+/* ---------- LF1 (review 4 Dec #1): the waiting letter is ONE 44 px night disc in the LEFT column ----------
+   Under the guide lane (game/updateLetter3d.ts placeEnv sets `top` under the guide card and a left quest chip; this is the fallback),
+   night fill + line ring like the guide button, the wax seal inside, a candle dot top right. No caption pill. It used to be an 84 x 58
+   tan envelope at the right edge that lay ON the crypt / mine question's Enter button and the emote panel at 412 px. */
 #ui .letter-env {
   position: fixed;
   z-index: 37;
-  min-width: 88px;
-  min-height: 72px;
+  left: calc(8px + env(safe-area-inset-left));
+  top: calc(var(--hud3d-top-h, 52px) + 4px + 48px + 6px + env(safe-area-inset-top));
+  right: auto;
+  bottom: auto;
+  width: 44px;
+  height: 44px;
   padding: 0;
   border: 0;
   background: none;
   cursor: pointer;
   pointer-events: auto; /* #ui is pointer-events:none: without this a real tap fell through to the game (tester 3 Dec B HIGH) */
   display: none;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
   font-family: var(--font);
   -webkit-tap-highlight-color: transparent;
 }
-#ui .letter-env.letter-env-shown { display: flex; }
-/* TESTER 3 DEC 5: in the middle it sat right over the bar and register of the first tavern view. It waits at the right edge, clear of
-   the corner stack (top right since HUD CENTRE R1), the bar, the hotbar, the toasts (left) and the top bar. */
-#ui .letter-env {
-  left: auto;
-  top: auto;
-  right: calc(var(--edge, 10px) + env(safe-area-inset-right));
-  bottom: calc(var(--bottom-clear, 64px) + 4px + 168px + 14px);
-  transform: none;
-}
-@media (min-width: 681px) {
-  #ui .letter-env { bottom: calc(12px + 168px + 14px + env(safe-area-inset-bottom)); }
-}
-/* Behind open panels it would cover their text (tester 3 Dec B 2): hidden while any panel or the menu popup is open, back when they close. */
+#ui .letter-env.letter-env-shown { display: block; }
+/* Hidden while anything is open over the game: a panel, the bag drawer, the Menu popup, a question (confirm), the emote wheel, the letter. */
 #ui:has(.panel:not([hidden]):not(.panel-leaving)) .letter-env,
 #ui.inv3d-on .letter-env,
-#ui:has(.gm3d-back:not([hidden])) .letter-env { visibility: hidden; pointer-events: none; }
-/* The square and the lake / realm water views: the envelope floats over the scene there (tester 3 Dec C 6), so it waits out of sight. */
+#ui:has(.gm3d-back:not([hidden])) .letter-env,
+#ui:has(.confirm-shade) .letter-env,
+#ui:has(.em3d-back:not([hidden])) .letter-env,
+#ui:has(.letter-card:not([hidden])) .letter-env,
+#ui:has(.g2.forced) .letter-env { visibility: hidden; pointer-events: none; }
+/* The square and the lake / realm water views: the disc floats over the scene there (tester 3 Dec C 6), so it waits out of sight. */
 body.in-square3d #ui .letter-env, body.in-lake3d #ui .letter-env, body.in-realm3d #ui .letter-env { visibility: hidden; pointer-events: none; }
-/* TESTER 4 DEC EVENING 1: in crypt and mine runs it sat over the Potion / Food buttons and could steal a thumb: it waits until the run ends. */
+/* TESTER 4 DEC EVENING 1: in crypt and mine runs it could steal a thumb: it waits until the run ends. */
 body.in-crypt3d #ui .letter-env, body.in-mine3d #ui .letter-env { visibility: hidden; pointer-events: none; }
 
-/* Paper: rounded, matte, a darker flap (::before, a V) and the wax seal on its tip; the new dot top right (::after). */
+/* The disc: night fill, a thin line ring (as .g2-btn), the seal in the middle, the candle dot (::after). */
 #ui .letter-env-paper {
   position: relative;
-  width: 84px;
-  height: 58px;
+  width: 44px;
+  height: 44px;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
-  border-radius: var(--r-s, 8px);
-  background: #ead4aa;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 0 0 2px #e4a672, 0 0 0 1px #181425, 0 2px 0 #181425;
-  perspective: 160px;
-}
-#ui .letter-env-paper::before {
-  content: '';
-  position: absolute;
-  left: 2px;
-  right: 2px;
-  top: 2px;
-  height: 34px;
-  border-radius: 6px 6px 0 0;
-  background: #e4a672;
-  clip-path: polygon(0 0, 100% 0, 50% 100%);
-  transform-origin: 50% 0;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--ui-hud, rgba(24, 20, 37, 0.72));
+  box-shadow: inset 0 0 0 1px var(--ui-line, #3a4466), 0 2px 0 #181425;
 }
 #ui .letter-env-paper::after {
   content: '';
   position: absolute;
-  top: -5px;
-  right: -5px;
-  width: 12px;
-  height: 12px;
+  top: 2px;
+  right: 2px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
-  background: #e43b44;
+  background: #feae34;
   box-shadow: 0 0 0 2px #181425;
 }
-#ui .letter-env-paper .letter-pix {
-  position: relative;
-  z-index: 1;
-  margin-top: 16px;
-  border-radius: 50%;
-  box-shadow: 0 1px 0 rgba(24, 20, 37, 0.45);
-}
-#ui .letter-env-tag {
-  min-height: 24px;
-  padding: 0 10px;
-  display: inline-flex;
-  align-items: center;
-  border-radius: var(--r-full, 999px);
-  background: var(--ui-hud, rgba(24, 20, 37, 0.72));
-  box-shadow: inset 0 1px 0 rgba(234, 212, 170, 0.14), 0 0 0 1px #181425;
-  font-size: 13px;
-  line-height: 1;
-  color: #ead4aa;
-  white-space: nowrap;
-}
-#ui .letter-env:active .letter-env-paper { transform: translateY(1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 0 0 2px #e4a672, 0 0 0 1px #181425, 0 1px 0 #181425; }
+#ui .letter-env-paper .letter-pix { border-radius: 50%; box-shadow: 0 1px 0 rgba(24, 20, 37, 0.45); }
+#ui .letter-env:active .letter-env-paper { transform: translateY(1px); box-shadow: inset 0 0 0 1px var(--ui-line, #3a4466), 0 1px 0 #181425; }
 #ui .letter-env:focus-visible { outline: none; }
-#ui .letter-env:focus-visible .letter-env-paper { box-shadow: inset 0 0 0 2px #e4a672, 0 0 0 1px #181425, 0 0 0 3px #feae34; }
+#ui .letter-env:focus-visible .letter-env-paper { box-shadow: inset 0 0 0 1px var(--ui-line, #3a4466), 0 0 0 3px #feae34; }
 #ui .letter-env-drop .letter-env-paper { animation: letter-drop 0.45s cubic-bezier(0.3, 1.4, 0.5, 1) both; }
-#ui .letter-env-drop .letter-env-tag { animation: letter-bob 1.8s ease-in-out 0.6s infinite; }
-/* Opening (set by the tap, ~120 ms before the card): the flap folds up, the seal lifts, the pill fades. */
-#ui .letter-env.letter-env-opening .letter-env-paper { animation: none; }
-#ui .letter-env.letter-env-opening .letter-env-paper::before { transform: rotateX(180deg); transition: transform 0.12s ease-in; }
-#ui .letter-env.letter-env-opening .letter-env-paper .letter-pix { transform: translateY(-6px); opacity: 0; transition: transform 0.12s ease-in, opacity 0.12s; }
-#ui .letter-env.letter-env-opening .letter-env-tag { opacity: 0; animation: none; transition: opacity 0.1s; }
+/* Opening (set by the tap, ~120 ms before the card): the disc pops and fades. */
+#ui .letter-env.letter-env-opening .letter-env-paper { animation: none; transform: scale(1.15); opacity: 0; transition: transform 0.12s ease-in, opacity 0.12s; }
 @keyframes letter-drop { from { transform: translateY(-40px) rotate(-8deg); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes letter-bob { 50% { transform: translateY(2px); } }
 
 /* ---------- The paper card: centred between the top bar and the hotbar; the body scrolls, the footer never leaves ---------- */
 #ui .letter-card {
@@ -308,8 +268,8 @@ body.in-crypt3d #ui .letter-env, body.in-mine3d #ui .letter-env { visibility: hi
 
 @media (prefers-reduced-motion: reduce) {
   #ui .letter-card.letter-unfold { animation: letter-fadein 0.15s linear both; }
-  #ui .letter-env-drop .letter-env-paper, #ui .letter-env-drop .letter-env-tag { animation: none; }
-  #ui .letter-env.letter-env-opening .letter-env-paper::before, #ui .letter-env.letter-env-opening .letter-env-paper .letter-pix { transition: none; }
+  #ui .letter-env-drop .letter-env-paper { animation: none; }
+  #ui .letter-env.letter-env-opening .letter-env-paper { transition: none; }
   #ui .letter-close:active, #ui .letter-link:active, #ui .letter-old:active, #ui .letter-env:active .letter-env-paper { transform: none; }
 }
 @media (max-height: 420px) {

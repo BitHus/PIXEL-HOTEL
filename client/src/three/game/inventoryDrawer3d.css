@@ -501,3 +501,7 @@
     opacity: 0.7;
   }
 }
+
+/* LF9 / I2c (review 4 Dec #12): before the first placeable thing (shared hotbarBare) the bar shows no empty dashed slots, only the
+   punch toggle and the Bag button (game/inventory3d.ts toggles .hotbar-bare); the first seed, block or piece brings the slots back. */
+#ui .hotbar.hotbar-bare .hotbar-slot:not(.tool-slot) { display: none; }

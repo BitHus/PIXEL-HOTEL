@@ -33,13 +33,15 @@ import {
   type GameState,
   dailyPoolOf,
   dailyQuestIdOf,
+  isStarterDay,
+  type DayInfo,
   landJobWhere,
 } from '@pixel-hotel/shared';
 import { lifeFlags } from './lifeFlags.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 
-/** LW2: the daily pool of this page (land jobs only with the flag or ?life=1, and only on the gen 2 island). */
-const poolOf = (h: LocalGameAPI) => dailyPoolOf(h.state, lifeFlags());
+/** LW2: the daily pool of this page (land jobs only with the flag or ?life=1, and only on the gen 2 island). LF8: a save's first days use the starter pool. */
+const poolOf = (h: LocalGameAPI, day: DayInfo) => ({ ...dailyPoolOf(h.state, lifeFlags()), starter: isStarterDay(h.state, day) });
 
 export const progressApi = {
   async bookOpened(h: LocalGameAPI): Promise<void> {
@@ -93,7 +95,8 @@ export const progressApi = {
   },
 
   async getQuestBoard(h: LocalGameAPI, tzOffsetMin: number): Promise<QuestBoard> {
-    const board = questBoard(h.state, dayInfo(h.now(), tzOffsetMin), poolOf(h));
+    const day = dayInfo(h.now(), tzOffsetMin);
+    const board = questBoard(h.state, day, poolOf(h, day));
     // LW2: a land job's card names the direction of the nearest place to do it.
     const daily = board.daily.map((r) => {
       const id = dailyQuestIdOf(r.claimId);
@@ -105,7 +108,8 @@ export const progressApi = {
 
   async claimQuest(h: LocalGameAPI, claimId: string, tzOffsetMin: number): Promise<{ gems: number; tickets?: number } | null> {
     // L14b: with the carnival on for this page, the claim also adds its carnival tickets (same ledger entry, reason 'quest').
-    const next = claimQuest(h.state, claimId, dayInfo(h.now(), tzOffsetMin), h.now(), poolOf(h), h.carnivalOn);
+    const day = dayInfo(h.now(), tzOffsetMin);
+    const next = claimQuest(h.state, claimId, day, h.now(), poolOf(h, day), h.carnivalOn);
     if (!next) return null;
     const gems = next.player.wallet.gems - h.state.player.wallet.gems;
     const tickets = carnivalTickets(next) - carnivalTickets(h.state);

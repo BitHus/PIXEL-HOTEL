@@ -110,6 +110,8 @@
   text-align: center;
   overflow-wrap: break-word;
 }
+/* LF9 (review 4 Dec #17): a category name is ONE line (names are 14 characters at most, shopHub.test), so tiles in a row share a height. */
+#ui .hub-grid .hub-tile:not(.hub-accent) .hub-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #ui .hub-sub { font-size: var(--fs-sm, 13px); line-height: 1.2; color: var(--ui-muted); text-align: center; }
 #ui .hub-tile .catalog-price.hub-sub { padding: 2px 10px 3px; border-radius: var(--r-full); background: var(--ui-well); color: var(--ui-cream); }
 #ui .hub-tile .catalog-price.hub-sub.price-short { color: #f6757a; }

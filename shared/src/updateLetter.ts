@@ -1,6 +1,7 @@
 // UPDATE LETTER (owner 3 Dec): when the newest letter in shared/data/updateLetters.json is not the one this device last read, the 3D game
 // shows it once. Pure helpers only; the storage of the last-read id and the card live on the client (three/game/updateLetter3d.ts).
 import data from '../data/updateLetters.json';
+import { NEW_SAVE_LETTER_QUIET_MS } from './config.ts';
 
 export type LetterSeal = 'ale' | 'leaf' | 'star' | 'anvil';
 export type LetterDoodle = 'mug' | 'leaf' | 'star' | 'anvil';
@@ -18,6 +19,22 @@ export interface UpdateLetter {
 }
 
 export const UPDATE_LETTERS: readonly UpdateLetter[] = (data as { letters: UpdateLetter[] }).letters;
+/** LF1: the one letter a brand-new save gets instead of the update letters (id 'welcome'). */
+export const WELCOME_LETTER: UpdateLetter = (data as { welcome: UpdateLetter }).welcome;
+
+export type LetterPick = { kind: 'welcome' | 'update'; letter: UpdateLetter } | null;
+
+/**
+ * LF1: which letter (if any) to deliver now. A save younger than NEW_SAVE_LETTER_QUIET_MS (`saveAgeMs`, null = unknown = an old save)
+ * gets the welcome letter once (`welcomeRead`) and never an update letter; an older save gets the newest unread update letter (letterToShow).
+ * When the welcome letter is read the caller also marks the newest due update letter read, so a new player never gets a changelog of
+ * things the game already had when they started.
+ */
+export function letterPick(letters: readonly UpdateLetter[], lastReadId: string | null | undefined, welcomeRead: boolean, saveAgeMs: number | null, today?: string): LetterPick {
+  if (saveAgeMs !== null && saveAgeMs < NEW_SAVE_LETTER_QUIET_MS) return welcomeRead ? null : { kind: 'welcome', letter: WELCOME_LETTER };
+  const l = letterToShow(letters, lastReadId, today);
+  return l ? { kind: 'update', letter: l } : null;
+}
 /** The recurring writer who signs every letter, and the courier bird. */
 export const LETTER_WRITER = 'Mabel, keeper of the Barrel Post';
 export const LETTER_BIRD = 'Quill';
@@ -58,6 +75,8 @@ export function checkLetters(letters: readonly UpdateLetter[]): string[] {
     if (l.title.trim() === '') bad.push(`${l.id}: empty title`);
     for (const t of [...l.lines, l.ps ?? '']) {
       if (/\bgems?\b|\bSAVE\b|\bflag\b|\bGameAPI\b/i.test(t)) bad.push(`${l.id}: internal wording in "${t}"`);
+      // LF1: retired features (owner 3 Dec L8: no multi-block tools) must not be promised in a letter.
+      if (/whole row|several blocks at once/i.test(t)) bad.push(`${l.id}: retired feature in "${t}"`);
     }
   });
   return bad;

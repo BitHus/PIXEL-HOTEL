@@ -272,10 +272,10 @@ export function hubColumns(widthPx: number): 2 | 3 | 4 {
   return widthPx >= HUB_COLS_4_FROM ? 4 : widthPx >= HUB_COLS_3_FROM ? 3 : 2;
 }
 
-/** The tile's count line: '12 things', '1 thing', '' for a page or link. */
+/** The tile's count line: '12 pieces', '1 piece', '' for a page or link (LF9: was 'things'). */
 export function hubCountText(t: Pick<HubTile, 'count' | 'kind'>): string {
   if (t.kind === 'page' || t.kind === 'link') return '';
-  return t.count === 1 ? '1 thing' : `${t.count} things`;
+  return t.count === 1 ? '1 piece' : `${t.count} pieces`;
 }
 
 /** The old tab ids (the 'catalog-tab' window event, e.g. the Menu's Packs tile) as hub paths. */

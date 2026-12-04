@@ -18,6 +18,7 @@ import { setupTavernLife3d } from '../tavern/tavernLife3d.ts';
 import { setupTrade3d } from './trade3d.ts';
 import { setupGoldExchange3d } from '../ui/goldExchange3d.ts';
 import { setupUpdateLetter3d } from './updateLetter3d.ts';
+import { saveStartMs } from '@pixel-hotel/shared';
 import { setupWelcomeBack3d } from './welcomeBack3d.ts';
 import { readyFlags, readyTitle } from '../core/readyBadge.ts';
 import { setupMidwinter3d } from './midwinter3d.ts';
@@ -113,7 +114,15 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
   setupTryNext3d({ api, ui, panels, toast, addToMenu: hud.addToMenu, openCommissions: () => void tavern.openCommissions() });
   // WELCOME BACK CARD (2.4): after a gap of 2 h or more, one warm card of what happened; a line that can open something is a button.
   // UPDATE LETTER (owner 3 Dec): first, when a newer letter is waiting; the welcome card waits for it.
-  const letter = setupUpdateLetter3d({ storage, ui });
+  // LF1: a save younger than a day gets the welcome letter instead of the update letters.
+  const letter = setupUpdateLetter3d({
+    storage,
+    ui,
+    saveAgeMs: () => {
+      const start = saveStartMs(api.state);
+      return start === null ? null : api.now() - start;
+    },
+  });
   const welcome = setupWelcomeBack3d({ gate: letter.gate, api, storage, ui, canGo: (g) => g === 'commissions', go: (g) => g === 'commissions' && tavern.openCommissions() });
   // O2 3D CLOUD SAVE: Account tile + autosync on the prefixed 3D storage; nothing without VITE_CLOUD_SAVE=1 + VITE_SERVER_URL.
   setupCloud3d(import.meta.env as { VITE_CLOUD_SAVE?: string; VITE_SERVER_URL?: string }, { storage, toast }, { ui, panels, addToMenu: hud.addToMenu, importSave: (t) => api.importSave(t), menu: hud.menu });

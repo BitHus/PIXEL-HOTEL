@@ -4,7 +4,10 @@
 // on the device (3D page storage), never in the save. Reduced motion = the letter just appears and unfolds without movement.
 // `gate` resolves when no letter is waiting or showing; the welcome-back card waits for it (letter first, never both).
 
-import { LETTER_BIRD, LETTER_WRITER, UPDATE_LETTERS, letterDay, letterToShow, lettersDue, pastLetters, type UpdateLetter } from '@pixel-hotel/shared';
+// LF1 (review 4 Dec #1): the waiting envelope is ONE 44 px night disc with a candle dot in the LEFT column under the guide lane (placed by
+// placeEnv below), hidden while any panel, drawer, question or the emote wheel is open; a save younger than a day gets ONE welcome letter
+// and no update letter (shared letterPick).
+import { LETTER_BIRD, LETTER_WRITER, UPDATE_LETTERS, letterDay, letterPick, lettersDue, pastLetters, type UpdateLetter } from '@pixel-hotel/shared';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { el } from '../../ui/dom.ts';
 import { audio3d } from '../audio/audio3d.ts';
@@ -13,11 +16,26 @@ import './updateLetter3d.css';
 
 const READ_KEY = 'updateLetterRead';
 const OFF_KEY = 'updateLettersOff';
+const WELCOME_KEY = 'welcomeLetterRead';
 
 export interface UpdateLetter3dHooks {
   storage: SaveStorage;
   ui: HTMLElement;
   letters?: readonly UpdateLetter[];
+  /** LF1: how old the save is (ms), null = unknown (an old save). Read when the letter is picked. */
+  saveAgeMs?: () => number | null;
+}
+
+/** LF1: the envelope's top: 6 px under the lowest of the guide card and the quest chip in the left column (they change height). */
+function placeEnv(env: HTMLElement, ui: HTMLElement): void {
+  let bottom = 0;
+  for (const sel of ['.g2:not([hidden])', '.quest-card:not([hidden])']) {
+    const box = ui.querySelector<HTMLElement>(sel);
+    const r = box?.getBoundingClientRect();
+    // Only what shares the left column counts (on a wide screen the quest card sits on the right).
+    if (r && r.width > 0 && r.left < 120) bottom = Math.max(bottom, r.bottom);
+  }
+  env.style.top = bottom > 0 ? `${Math.round(bottom + 6)}px` : '';
 }
 
 const reduced = (): boolean => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -82,8 +100,8 @@ export function setupUpdateLetter3d(h: UpdateLetter3dHooks) {
   };
 
   /** One letter on the card. `past` adds a Back button instead of the bundle link. */
-  function showLetter(l: UpdateLetter, past: boolean): void {
-    const head = letterHead(badgeOf(sealArt(l.seal, 3)), letterStamp(l.id), l.title);
+  function showLetter(l: UpdateLetter, past: boolean, welcome = false): void {
+    const head = letterHead(badgeOf(sealArt(l.seal, 3)), welcome ? 'Welcome' : letterStamp(l.id), l.title);
     const body = el('div', 'letter-body');
     body.append(...l.lines.map((t) => el('p', 'letter-line', t)));
     if (l.ps) body.append(el('p', 'letter-ps', l.ps));
@@ -104,7 +122,7 @@ export function setupUpdateLetter3d(h: UpdateLetter3dHooks) {
       back.type = 'button';
       back.addEventListener('click', () => showBundle());
       foot.prepend(back);
-    } else if (pastLetters(letters).length > 0) {
+    } else if (!welcome && pastLetters(letters).length > 0) {
       const more = el('button', 'letter-link', 'Past letters');
       more.type = 'button';
       more.addEventListener('click', () => showBundle());
@@ -134,9 +152,13 @@ export function setupUpdateLetter3d(h: UpdateLetter3dHooks) {
     card.replaceChildren(head, body, foot);
   }
 
-  function unfold(l: UpdateLetter): void {
-    markRead(l.id);
-    showLetter(l, false);
+  function unfold(l: UpdateLetter, welcome: boolean): void {
+    if (welcome) {
+      // LF1: the welcome letter stands for every update so far: the newest due one counts as read, so no changelog follows tomorrow.
+      h.storage.set(WELCOME_KEY, '1');
+      if (letters[0]) markRead(letters[0].id);
+    } else markRead(l.id);
+    showLetter(l, false, welcome);
     const still = reduced();
     card.classList.toggle('letter-unfold', !still);
     card.classList.toggle('letter-fade', still);
@@ -146,32 +168,41 @@ export function setupUpdateLetter3d(h: UpdateLetter3dHooks) {
   }
 
   /** Quill flaps in, drops the letter and leaves; then the sealed letter waits for a tap. */
-  function deliver(l: UpdateLetter): void {
+  function deliver(l: UpdateLetter, welcome: boolean): void {
     busy = true;
     gate = new Promise<void>((r) => (resolveGate = r));
     const env = el('button', 'letter-env');
     env.type = 'button';
     env.setAttribute('aria-label', 'A letter has arrived. Open it');
-    const paper = el('span', 'letter-env-paper');
-    paper.append(sealArt(l.seal, 3));
-    env.append(paper, el('span', 'letter-env-tag', 'A letter!'));
+    env.title = 'A letter!';
+    // LF1: one 44 px night disc (the seal inside, a candle dot), no caption pill; it follows the left column while it waits.
+    const disc = el('span', 'letter-env-paper');
+    disc.append(sealArt(l.seal, 2));
+    env.append(disc);
+    let place = 0;
+    const open = (): void => {
+      window.clearInterval(place);
+      env.remove();
+      unfold(l, welcome);
+    };
     env.addEventListener('click', () => {
       if (env.classList.contains('letter-env-opening')) return;
-      // R1: the flap folds up (~120 ms), then the card slides in; reduced motion opens at once.
+      // R1: the disc pops (~120 ms), then the card slides in; reduced motion opens at once.
       if (reduced()) {
-        env.remove();
-        unfold(l);
+        open();
         return;
       }
       env.classList.add('letter-env-opening');
-      window.setTimeout(() => {
-        env.remove();
-        unfold(l);
-      }, 120);
+      window.setTimeout(open, 120);
     });
+    const show = (): void => {
+      h.ui.appendChild(env);
+      placeEnv(env, h.ui);
+      place = window.setInterval(() => placeEnv(env, h.ui), 500);
+    };
     const still = reduced();
     if (still) {
-      h.ui.appendChild(env);
+      show();
       env.classList.add('letter-env-shown');
       return;
     }
@@ -187,16 +218,16 @@ export function setupUpdateLetter3d(h: UpdateLetter3dHooks) {
       audio3d.sfx('uiOpen');
     }, 600);
     window.setTimeout(() => {
-      h.ui.appendChild(env);
+      show();
       env.classList.add('letter-env-shown', 'letter-env-drop');
     }, 1500);
   }
 
-  /** Call once on load: delivers the newest unread letter (unless off). */
+  /** Call once on load: delivers the newest unread letter, or the welcome letter to a new save (unless off). */
   function check(): void {
     if (busy || isOff()) return;
-    const l = letterToShow(letters, h.storage.get(READ_KEY));
-    if (l) deliver(l);
+    const pick = letterPick(letters, h.storage.get(READ_KEY), h.storage.get(WELCOME_KEY) === '1', h.saveAgeMs?.() ?? null);
+    if (pick) deliver(pick.letter, pick.kind === 'welcome');
   }
   check();
 

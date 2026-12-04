@@ -3,7 +3,7 @@
 // (build/build3d.ts); a block or seed slot is handed to `selectMaterial` (the blocks/farm worker's hook, three/blocks/); moving, the
 // long press and the Drop button go through the GameAPI.
 import {
-  chainLine, countInInventory, couldTryPairs, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, glowingSeeds, hotbarAutoFill, isBlockId, isMaterialId, isSeedId, markGlowed, rankOf,
+  chainLine, countInInventory, couldTryPairs, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, glowingSeeds, hotbarAutoFill, hotbarBare, isBlockId, isMaterialId, isSeedId, markGlowed, rankOf,
   roomDropsHere, type GameAPI, type Inventory, type MaterialId, type Player, type Room, type SeedId,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
@@ -270,6 +270,8 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       }),
     );
     paintTool();
+    // LF9 / I2c: before the first placeable thing the bar shows no empty slots (just the punch toggle and Bag); a tool slot keeps it open.
+    hotbar.el.classList.toggle('hotbar-bare', hotbarBare(inv) && hotbar.el.querySelector('.tool-slot') === null);
     // ITEM TIP: each filled slot carries its item id (a hold opens the card); an empty slot carries none.
     hotbar.el.querySelectorAll<HTMLElement>('.hotbar-slot').forEach((slot, i) => {
       const id = inv.hotbar[i];

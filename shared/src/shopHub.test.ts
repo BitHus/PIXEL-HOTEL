@@ -60,8 +60,8 @@ describe('buildHub: the full catalog', () => {
     expect(f.count).toBe(f.children.reduce((a, c) => a + c.count, 0));
     expect(tiles.find((t) => t.id === 'packs')!.count).toBe(PACK_TYPES.length);
     expect(tiles.find((t) => t.id === 'earn')!.count).toBe(0);
-    expect(hubCountText(f)).toBe(`${f.count} things`);
-    expect(hubCountText({ count: 1, kind: 'leaf' })).toBe('1 thing');
+    expect(hubCountText(f)).toBe(`${f.count} pieces`);
+    expect(hubCountText({ count: 1, kind: 'leaf' })).toBe('1 piece');
     expect(hubCountText(tiles.find((t) => t.id === 'earn')!)).toBe('');
   });
   it('the furniture leaves hold what their names say', () => {
@@ -225,5 +225,14 @@ describe('moving through the hub', () => {
     expect(shopHubOn(true, '1', '0')).toBe(true);
     expect(shopHubOn(false, null, null)).toBe(false);
     expect(shopHubOn(false, null, '1')).toBe(true);
+  });
+});
+
+describe('LF9 one-line tile names', () => {
+  it('every category name is 14 characters at most (the event stall name carries the season and is left out)', () => {
+    const names = (nodes: readonly { name: string; children?: readonly unknown[] }[]): string[] =>
+      nodes.flatMap((n) => [n.name, ...names((n.children ?? []) as { name: string }[])]);
+    const list = [SHOP_HUB.featured?.name ?? '', ...names(SHOP_HUB.nodes)].filter((n) => n !== '');
+    for (const n of list) expect(n.length, n).toBeLessThanOrEqual(14);
   });
 });

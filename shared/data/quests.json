@@ -19,6 +19,16 @@
     { "id": "d_land_fish", "text": "Catch a fish in the land's waters.", "area": "land", "reasons": ["fish"], "note": "@realm", "target": 1, "gems": 15 },
     { "id": "d_land_find", "text": "Dig up one of today's wild finds.", "area": "land", "reasons": ["wild_find"], "needs": "finds", "target": 1, "gems": 10 }
   ],
+  "starter": [
+    { "id": "s_serve3", "text": "Collect the coins of 3 tables.", "area": "tavern", "reasons": ["tavern"], "target": 3, "gems": 10 },
+    { "id": "s_serve5", "text": "Collect the coins of 5 tables.", "area": "tavern", "reasons": ["tavern"], "target": 5, "gems": 12 },
+    { "id": "s_brew", "text": "Brew a batch of drinks at the barrel.", "area": "brew", "reasons": ["brew"], "measure": "made", "target": 1, "gems": 10 },
+    { "id": "s_cook", "text": "Cook a batch of food at the stove.", "area": "cook", "reasons": ["cook"], "measure": "made", "target": 1, "gems": 10 },
+    { "id": "s_plant2", "text": "Plant 2 seeds.", "area": "farm", "reasons": ["plant"], "target": 2, "gems": 8 },
+    { "id": "s_splice", "text": "Splice two seeds together once.", "area": "farm", "reasons": ["splice"], "target": 1, "gems": 10 },
+    { "id": "s_break5", "text": "Break 5 blocks.", "area": "blocks", "reasons": ["block_break"], "target": 5, "gems": 8 },
+    { "id": "s_buy", "text": "Buy one thing in the Catalog.", "area": "shop", "reasons": ["catalog"], "target": 1, "gems": 8 }
+  ],
   "events": [
     {
       "id": "harvest_feast",

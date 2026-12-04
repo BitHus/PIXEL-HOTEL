@@ -26,3 +26,13 @@ export function hotbarAutoFill(inv: Pick<Inventory, 'hotbar' | 'materials' | 'ba
   if (index < 0) return { done: false, move: null };
   return { done: true, move: { from: { area: 'materials', index }, slot } };
 }
+
+/**
+ * LF9 / I2c: true while the hotbar should show NO empty slots (only the Bag button and the punch toggle): every slot is empty and the bag
+ * holds nothing placeable yet (no seed or block with a count, no unplaced furniture). The first placeable thing brings the slots back.
+ */
+export function hotbarBare(inv: Pick<Inventory, 'hotbar' | 'materials' | 'furniture'>): boolean {
+  if (inv.hotbar.some((id) => id !== null)) return false;
+  if (inv.furniture.length > 0) return false;
+  return !Object.entries(inv.materials).some(([id, n]) => (n ?? 0) > 0 && (isSeedId(id) || isBlockId(id)));
+}
