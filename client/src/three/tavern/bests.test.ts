@@ -21,6 +21,7 @@ describe('bestsLines', () => {
     expect(bestsLines({ mugTowerBest: 0, barrelBowlingBest: 0 })).toEqual([
       { game: 'Mug Tower', value: 'not played', played: false },
       { game: 'Barrel Bowling', value: 'not played', played: false },
+      { game: "Bard's Beat", value: 'not played', played: false },
     ]);
   });
 
@@ -45,6 +46,12 @@ describe('bestsLines', () => {
 
 describe('bestsText', () => {
   it('is one line per game', () => {
-    expect(bestsText({ mugTowerBest: 12, barrelBowlingBest: 0 })).toBe('Mug Tower: 12 mugs\nBarrel Bowling: not played');
+    expect(bestsText({ mugTowerBest: 12, barrelBowlingBest: 0 })).toBe("Mug Tower: 12 mugs\nBarrel Bowling: not played\nBard's Beat: not played");
+  });
+
+  it("lists the Bard's Beat streak", () => {
+    const lines = bestsLines({ mugTowerBest: 0, barrelBowlingBest: 0, bardBeatBest: 9 });
+    expect(lines[2]).toEqual({ game: "Bard's Beat", value: 'streak of 9 notes', played: true });
+    expect(bestsLines({ mugTowerBest: 0, barrelBowlingBest: 0, bardBeatBest: 1 })[2]!.value).toBe('streak of 1 note');
   });
 });

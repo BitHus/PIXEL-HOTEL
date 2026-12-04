@@ -38,6 +38,7 @@ import { groupMenu } from './menuGroups3d.ts';
 import { setupCravings3d } from './cravings3d.ts';
 import { messAnchor, setupLanternEye3d } from './lanternEye3d.ts';
 import { setupBarrelBowling3d } from './barrelBowling3d.ts';
+import { setupBardBeat3d } from './bardBeat3d.ts';
 import { setupMugTower3d } from './mugTower3d.ts';
 import { setupBests3d } from './bests3d.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
@@ -167,10 +168,22 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const claw = setupClaw3d(h.ui, { api, panels: h.panels, toast, popups: h.popups, bagChanged: () => h.bagChanged?.() });
   // BARREL BOWLING: the second small score-only game, its row sits right after the Mug Tower row.
   const bowling = setupBarrelBowling3d(h.ui, { panels: h.panels, toast, storage: h.storage, onBest: cheerForBest });
+  // F4 BARD'S BEAT: the calm rhythm game (score only). On a good streak the nearest seated guests hum along (a wave) or clap (a cheer): look only.
+  const bardBeat = setupBardBeat3d(h.ui, {
+    panels: h.panels,
+    toast,
+    storage: h.storage,
+    onBest: cheerForBest,
+    onCrowd: (kind) => {
+      const g = store.view.guests.find((x) => x.seated);
+      if (g) guests.react({ x: g.x, y: g.y }, kind === 'clap' ? 4 : 2, kind === 'clap' ? 'cheer' : 'wave', kind === 'clap' ? 200 : 120);
+    },
+  });
   const decorateMenu = (p: HTMLElement): void => {
     night.decorateMenu(p);
     mugTower.decorateMenu(p);
     bowling.decorateMenu(p);
+    bardBeat.decorateMenu(p);
     bests.decorateMenu(p);
     renown.decorateMenu(p);
     cheer.decorateMenu(p);

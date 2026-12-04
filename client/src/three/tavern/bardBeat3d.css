@@ -1,0 +1,132 @@
+/* F4 BARD'S BEAT (bardBeat3d.ts): the row in the bar Menu's Tavern fun fold and the song panel. Phone first, one thumb:
+   the lane on top, ONE big tap pad under it (the whole lane is a tap area too). Lantern Dark, fits 360 px. */
+#ui .bard-row {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  margin: 0 8px 10px;
+}
+
+#ui .bard-row .btn {
+  align-self: flex-start;
+  min-height: 44px;
+}
+
+#ui .bard-panel .panel-body > * {
+  flex: none;
+}
+
+#ui .bard-tunes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+#ui .bard-tune {
+  flex: 1 1 96px;
+  min-height: 44px;
+  font-family: var(--font), sans-serif;
+}
+
+#ui .bard-tune[aria-pressed='true'] {
+  outline: 2px solid #feae34;
+  outline-offset: -2px;
+  color: #fee761;
+}
+
+#ui .bard-lane {
+  display: block;
+  width: 100%;
+  max-width: 360px;
+  margin: 0 auto;
+  image-rendering: pixelated;
+  touch-action: none;
+  border: 2px solid #3e2731;
+  border-radius: var(--r-s, 4px);
+  font-family: var(--font), sans-serif;
+  cursor: pointer;
+}
+
+#ui .bard-stats {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 6px 0 0;
+  font-family: var(--font), sans-serif;
+  color: #ead4aa;
+}
+
+#ui .bard-streak.hot {
+  color: #fee761;
+}
+
+/* The tap pad: far bigger than 44 px so a thumb finds it without looking. */
+#ui .bard-pad {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 76px;
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  font-family: var(--font), sans-serif;
+  font-size: 16px;
+  text-align: center;
+  color: #ead4aa;
+  background: rgba(0, 0, 0, 0.3);
+  border: 2px solid #8b9bb4;
+  border-radius: var(--r-md, 8px);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  cursor: pointer;
+  transition: transform 0.08s ease-out, border-color 0.12s linear, background-color 0.12s linear;
+}
+
+#ui .bard-pad.j-perfect {
+  border-color: #fee761;
+  background: rgba(254, 231, 97, 0.16);
+}
+
+#ui .bard-pad.j-good {
+  border-color: #63c74d;
+  background: rgba(99, 199, 77, 0.14);
+}
+
+#ui .bard-pad.j-stray {
+  border-color: #5a6988;
+}
+
+#ui .bard-pad.down {
+  transform: scale(0.97);
+}
+
+#ui .bard-note {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+/* Reduced motion (the OS setting or Settings 'Reduce shake'): no bounce, colour only. */
+#ui .bard-panel.calm .bard-pad {
+  transition: none;
+}
+
+#ui .bard-panel.calm .bard-pad.down {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #ui .bard-pad {
+    transition: none;
+  }
+
+  #ui .bard-pad.down {
+    transform: none;
+  }
+}
