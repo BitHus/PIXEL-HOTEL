@@ -33,8 +33,12 @@ export const ROAD_APPEAR_MS = 400;
 export const ROAD_FULL_R = 11;
 /** ... and a full figure stays full until this far (no flicker at the edge). */
 export const ROAD_FULL_KEEP_R = 13;
-/** Full blocky figures at once per quality tier (the nearest win); every other figure is the box figure. Low draws nobody. */
-export const ROAD_FULL_MAX: Readonly<Record<'low' | 'medium' | 'high', number>> = { low: 0, medium: 1, high: 3 };
+/**
+ * Full blocky figures at once per quality tier (the nearest wins); every other figure is the box figure. Low draws nobody. MEDIUM (the
+ * phone tier the life layer budget is written for: +6 calls / +2,500 tris for the WHOLE layer) draws box figures only; High may show
+ * the ONE nearest figure as the game's own doll (measured: 3 to 5 calls, 1,100 to 1,720 triangles). OWNER / MANAGER NUMBER.
+ */
+export const ROAD_FULL_MAX: Readonly<Record<'low' | 'medium' | 'high', number>> = { low: 0, medium: 0, high: 1 };
 /** A tap within this many px of a road folk's chest counts ... */
 export const ROAD_TAP_PX = 40;
 /** ... when the avatar stands within this many blocks (a calm talk, not a shout). */
@@ -414,10 +418,16 @@ export const ROAD_PARTS_MAX = (ROAD_WALKERS_MAX + ROAD_FOLK_KINDS.length) * BOX_
 /**
  * LW9's share of the life layer. The box parts ride in the critters' instanced mesh (boxBatch.ts), so they add NO draw call; `tris` is
  * their worst case. A full blocky figure near the avatar is the game's own baked figure (people/blocky: one cached geometry per look,
- * the shared figure materials) and costs `fullCalls` calls / up to `fullTris` triangles EACH (see ROAD_FULL_MAX); a talk bubble is one
- * more call while it shows.
+ * the shared figure materials, its contact shadow, a held rod) and costs up to `fullCalls` calls / `fullTris` triangles EACH (see
+ * ROAD_FULL_MAX); a talk bubble is one more call while it shows.
  */
-export const ROAD_BUDGET = { calls: 0, tris: ROAD_PARTS_MAX * BOX_TRIS, fullCalls: 4, fullTris: 2000 } as const;
+export const ROAD_BUDGET = { calls: 0, tris: ROAD_PARTS_MAX * BOX_TRIS, fullCalls: 5, fullTris: 2000 } as const;
+/** The layer's worst case per quality tier: the box parts + that tier's full figures (the 3D test counts the real meshes against it). */
+export const ROAD_LAYER_BUDGET: Readonly<Record<'low' | 'medium' | 'high', { calls: number; tris: number }>> = {
+  low: { calls: 0, tris: 0 },
+  medium: { calls: ROAD_BUDGET.calls + ROAD_FULL_MAX.medium * ROAD_BUDGET.fullCalls, tris: ROAD_BUDGET.tris + ROAD_FULL_MAX.medium * ROAD_BUDGET.fullTris },
+  high: { calls: ROAD_BUDGET.calls + ROAD_FULL_MAX.high * ROAD_BUDGET.fullCalls, tris: ROAD_BUDGET.tris + ROAD_FULL_MAX.high * ROAD_BUDGET.fullTris },
+};
 
 /** Box triangles of a layer with `walkers` walkers and `folk` road folk all drawn as box figures (the worst case of the far view). */
 export const roadBoxTris = (walkers: number, folk: number): number => (Math.min(walkers, ROAD_WALKERS_MAX) * BOX_FIGURE_PARTS_HAT + Math.min(folk, 2) * BOX_FIGURE_PARTS_HAT + (folk > 0 ? CART_PARTS.length + ROD_PARTS.length : 0)) * BOX_TRIS;

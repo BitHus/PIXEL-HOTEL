@@ -3,8 +3,8 @@
 // than 3, nothing decided here), and two road folk stand at fixed stops: a carter with his hand cart by the road and an angler on the
 // dock, each with a tiny idle loop and a calm line in a bubble over the head on a tap (npcLines.json road_carter / road_angler; never
 // chat). WHO, WHERE and WHEN is roadFolkPlan.ts (pure); this file only draws.
-// DRAWING, two tiers: the figures nearest the avatar (ROAD_FULL_MAX per quality tier, within ROAD_FULL_R) are the game's own blocky
-// figures (character.ts: ONE cached baked geometry per look, the shared figure materials, contact shadow only); every other figure is a
+// DRAWING, two tiers: the figure nearest the avatar (ROAD_FULL_MAX per quality tier: High 1, Medium 0; within ROAD_FULL_R) is the game's own blocky
+// figure (character.ts: ONE cached baked geometry per look, the shared figure materials, contact shadow only); every other figure is a
 // LOW-DETAIL box figure of 6-7 boxes in the same proportions and colours, and the cart and the far rod are boxes too. All boxes ride in
 // the critters' instanced mesh (realmCritters3d.ts `extra`): no draw call of their own. Culled per column chunk with the realm's view
 // test; Low quality draws nobody; reduced motion = walkers stand at whole steps of the road, the folk stand still.
@@ -27,6 +27,8 @@ import {
   type RoadWorld, roadFolkIdle, roadFolkLineIndex, roadFolkOf, roadFullPick, roadLandOf, roadRouteOf, roadWalkersOf,
 } from './roadFolkPlan.ts';
 
+/** How often the realm reads the tavern (sign + guest timer) for the walkers (ms; between reads the timer runs on by the API clock). */
+export const ROAD_TAVERN_POLL_MS = 2000;
 /** The land changes when the player builds: the road and the stops are read again this often (ms). */
 export const ROAD_REPLAN_MS = 2000;
 /** How many radians the legs of a box figure swing, and how many per block walked. */
@@ -379,3 +381,4 @@ function chunkBox(x: number, y: number, z: number): THREE.Box3 {
   const cz = Math.floor(z / REALM_CHUNK);
   return tmp.box.set(boxA.set(cx * REALM_CHUNK - 2, y - 1, cz * REALM_CHUNK - 2), boxB.set((cx + 1) * REALM_CHUNK + 2, y + 3, (cz + 1) * REALM_CHUNK + 2));
 }
+
