@@ -77,7 +77,7 @@ const scenes = [
   ['info-poor', '', [tile('Furniture'), tile('Bar and kitchen'), card('Stove')]],
   ['info-style-owned', '', [tile('Floors and walls'), card('Wood planks')]],
   ['packs', '', [tile('Packs')]],
-  ['pack-odds', '', [tile('Packs'), tile('Basic Seeds Pack')]],
+  ['pack-odds', '', [tile('Packs'), tile('Basic Seeds')]],
   ['earn', '', [tile('Ways to earn coins')]],
   ['search', '', ['type:table']],
   ['packsonly-hub', '?packsonly=1', []],

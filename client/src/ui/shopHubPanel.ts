@@ -130,7 +130,8 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
   const lineOf = (g: HubGood): string => {
     if (g.kind === 'furniture') {
       const t = getFurnitureType(g.id);
-      return `Goes into your bag. For ${WHERE[t.placeIn]}.${room !== null && !fitsRoomKind(t, room) ? ' Not for the room you are in.' : ''}`;
+      const where = WHERE[t.placeIn];
+      return `For ${where}.${room !== null && !fitsRoomKind(t, room) ? ' Not for the room you are in.' : ' It goes into your bag.'}`;
     }
     if (g.kind === 'style') return `${g.id.startsWith('floor') ? 'A floor' : 'A wall'}: yours forever, put on this room when bought.`;
     if (g.kind === 'block') {
@@ -143,7 +144,7 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
     }
     if (g.kind === 'hat') return 'A hat: yours forever. Wear it in the Avatar panel.';
     const pack = PACK_TYPES.find((p) => p.id === g.id);
-    return `Gives ${pack?.rolls ?? 0} things. Everything inside and the odds are on its card. Duplicates are possible.`;
+    return `Gives ${pack?.rolls ?? 0} things. What is inside and the odds are on the card above.`;
   };
 
   const buy = (g: HubGood): void => {
@@ -217,7 +218,8 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
   /** A pack as a tile of the Packs page: its cover, its name, its price and the '?' (what is inside and the odds, before any buying). */
   const packTile = (g: HubGood): HTMLElement =>
     hubTile({
-      name: g.name,
+      // On the Packs page the word Pack is said by the page: the tile keeps the short name.
+      name: g.name.replace(/ Pack$/, ''),
       sub: priceTag(g.price, packsData.gems, 'gems'),
       tint: `pack-${g.id}`,
       pictures: [goodPicture(g)],
@@ -331,7 +333,8 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
       });
       return;
     }
-    if (here) return bar.set({ picture: coverPictures(here.cover, here.link)[0] ?? null, name: here.name, line: here.page || here.count === 0 ? here.line : `${here.line} Tap a thing to read about it.`, back: goBack });
+    // Nothing picked: the bar names where you are (the Back chip is at the top of the page; Back and Buy come with a picked thing).
+    if (here) return bar.set({ picture: coverPictures(here.cover, here.link)[0] ?? null, name: here.name, line: here.page ? here.line : `${here.line} ${here.kind === 'group' ? 'Tap a tile to look inside.' : 'Tap a thing to read about it.'}` });
     bar.set({ picture: null, name: packsOnly ? 'Packs' : 'The catalog', line: query.trim() !== '' ? 'Tap a thing to read about it. Buy asks first.' : 'Tap a tile to look inside. Nothing is bought until you press Buy and say yes.' });
   };
 

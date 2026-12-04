@@ -353,3 +353,16 @@ First-steps card, hint chip and guide pointer are styled in client/src/ui/guideC
 - Hotbar + Bag bottom centre (unchanged). Orders strip bottom-left on a phone (ends left of the stack), bottom centre on a wide screen. Toasts: under the top bar on a wide screen, above the hotbar left of the stack on a phone.
 - Runs (crypt, mine): hp bar where the player chip is, floor / depth next to it; Potion, Food, Leave / Rope up / Abandon as corner discs bottom-right; the run bag pill and the run money stay bottom centre.
 - Icons: one place, three/core/hudIcons.ts (role -> icon name); a PNG of that name in client/src/assets/ui/icons/ wins. 32 px on the disc, whole pixels.
+
+## Tile hub (4 Dec, UI-HUB; first user: the 3D Catalog)
+For any list that keeps growing (catalog, stalls, event goods, menus): open on a HUB of picture tiles instead of a tab row.
+- PARTS (client/src/ui/tileHub.ts, look in ui/hubTiles.css; no rules inside): `hubGrid()` + `hubTile({ name, sub, pictures, tint, accent?, isNew?, corner?, onPick })`, `hubCrumbs(steps, back)`, `hubInfoBar()`, `fitHubColumns(body, hubColumns)`. Put `.tile-hub` in the panel body and the bar in the panel strip (`.panel-strip.hub-strip`).
+- TILES: 2 per row under 440 px of body, 3 from 440, 4 from 640 (shared hubColumns). A tile = a tinted picture card (80 px; 1 big + up to 2 small EXISTING item icons, 32 px art at 1x / 2x only; pack covers and floor swatches have their own shapes), the NAME as an ink pill on the card's lower edge, one small line under it (count '7 things', or a price pill). Tint = `.hub-tint-<key>` (one Endesga wash per category; no glow, no sunburst, no shadow oval: D6).
+- ONE ACCENT TILE per page: candle frame, spans the row, picture left and words right (featured set or the season's stall). Never a real-money tile.
+- NEW RIBBON: a diagonal corner ribbon from data (`since` day, shared hubIsNew: HUB_NEW_DAYS, gone once the player opened the tile). A marker of what was added; never a countdown, never 'limited'.
+- CORNER BUTTON: a 28 px disc (44 px hit) laid over the tile's corner as a SIBLING button (never a button inside a button). Packs use '?' = what is inside and the odds, before any buying.
+- SUB-PAGE: a sticky row with the Back chip (40 px pill, 44 hit) and the path ('Catalog > Furniture > Seats'; earlier steps are buttons), then sub-tiles or the item cards.
+- INFO BAR at the panel's foot: a tap on a thing only PICKS it (candle ring); the bar shows its picture, name in rank colour, ONE line, price pill, 'Own N' / 'Need N more', with Back and the ONE primary action (Buy) beside it (under the words on a phone, beside them from 520 px). Buy still opens confirmBuy. With nothing picked the bar names where you are and has no buttons.
+- KEYS: Escape = one step back (picked thing, then one level; at the first page the panel closes). The last open category is kept per session (sessionStorage). Reduced motion = no slide.
+- DATA: the tree is data (shared/data/shopHub.json), built by a pure module (shared/src/shopHub.ts): every thing in exactly one leaf (first match in tree order, an automatic 'More' tile catches the rest), empty tiles hide, counts per tile.
+- Class names: `hub-*` / `tile-hub` (a class string with the word "shop" and a space fails texts.test).
