@@ -1,9 +1,10 @@
-// STATION TIMER (owner 3 Dec, Travellers Rest pattern): a small round ring over a crafting station that runs in real time (brewing barrel,
-// stove): it fills clockwise while the batch works, turns green when it is ready, and is gone while the station is idle. NO digits anywhere.
-// Pure (no THREE, no DOM): the fill fraction from the batch's ready time and its full length, and the list of rings to draw now.
+// STATION TIMER (owner 3 Dec, Travellers Rest pattern; look redone 4 Dec): a small round mark over a crafting station that runs in real
+// time (brewing barrel, stove): it fills clockwise while the batch works, becomes the gold tick when it is ready, and is gone while the
+// station is idle. NO digits anywhere. Pure (no THREE, no DOM): the fill fraction from the batch's ready time and its full length, and
+// the list of rings now. The LOOK is the world mark family's (core/worldMarks.ts stationMark, drawn by core/worldMarks3d.ts).
 import { brewMs, cookMs, getFoodType, type Bonuses, type Brew, type Cook } from '@pixel-hotel/shared';
 
-/** What a ring shows: working (candle, fills), ready (green, full, pops then bobs), needs input (grey dashed; no rule uses it yet). */
+/** What a ring shows: working (fills), ready (the tick), needs input (no rule uses it yet: no mark). */
 export type StationRingState = 'working' | 'ready' | 'needs';
 
 export interface StationRing {
@@ -12,11 +13,6 @@ export interface StationRing {
   /** 0..1, clockwise from the top. */
   fill: number;
 }
-
-/** The ring floats this far over the top of the station (world units). */
-export const STATION_RING_LIFT = 0.5;
-/** The ring's outer diameter (world units): 0.75 = about 27 css px at the settled phone tavern zoom (412 px wide; 0.5 was 18 px). */
-export const STATION_RING_SIZE = 0.75;
 
 /**
  * How full the ring is at `now`: the batch started at readyAt - totalMs. 0 before the start, 1 from readyAt on, linear between.
@@ -50,15 +46,4 @@ export function stationRings(view: { brews: readonly Brew[]; cooks: readonly Coo
   for (const b of view.brews) out.push(stationRing(b.barrelUid, { readyAt: b.readyAt, totalMs: brewTotalMs(b, skills) }, now)!);
   for (const c of view.cooks) out.push(stationRing(c.stoveUid, { readyAt: c.readyAt, totalMs: cookTotalMs(c, skills) }, now)!);
   return out;
-}
-
-/** The ready pop: scale over the first 0.35 s after the ring turned green (1 -> 1.25 -> 1), then 1. Reduced motion: always 1. */
-export function readyPopScale(sinceReadyS: number, reduced: boolean): number {
-  if (reduced || sinceReadyS < 0 || sinceReadyS >= 0.35) return 1;
-  return 1 + 0.25 * Math.sin((sinceReadyS / 0.35) * Math.PI);
-}
-
-/** The ready bob (world units up), none under reduced motion. */
-export function readyBob(t: number, reduced: boolean): number {
-  return reduced ? 0 : Math.sin(t * 3) * 0.04;
 }

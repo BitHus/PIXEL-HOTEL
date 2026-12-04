@@ -27,6 +27,7 @@ import { GUIDE_EVENT, type GuideEventDetail } from './guideEvents3d.ts';
 import { createGuideCard3d } from './guideCard3d.ts';
 import { createDeedCard3d } from './deedCard3d.ts';
 import { createHighlight3d, findTarget, hudButtonEl } from './highlight3d.ts';
+import { guideStationClaimed, setGuideStation } from '../core/worldMarkStore.ts';
 import { setGuidePin } from './guidePin.ts';
 import { setGuideLandStep } from './guideLand.ts';
 import { freeArea } from '../core/freeArea.ts';
@@ -650,8 +651,12 @@ export function setupProgress3d(h: Progress3dHooks) {
       dom?.classList.add('g2-hl');
       hlDom = dom;
     }
+    // WORLD MARKS: a station's guide mark is the family's pointer on the piece (it replaces the station's own mark); no 3D ring + arrow on top.
+    const station = spot?.kind === 'world' && spot.uid !== undefined && guideStationClaimed() ? spot.uid : null;
+    setGuideStation(station);
     if (spot?.kind !== 'world') return hl.hide();
-    hl.place(spot.x, spot.y, spot.z, spot.box);
+    if (station !== null) hl.hide();
+    else hl.place(spot.x, spot.y, spot.z, spot.box);
     if (h.walking() || pressAt > 0) return;
     const s = h.toScreen(top.set(spot.x, spot.y + 0.6, spot.z));
     const card = v2Card.el.getBoundingClientRect();

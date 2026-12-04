@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { brewMs, cookMs, getFoodType } from '@pixel-hotel/shared';
-import { readyBob, readyPopScale, stationFill, stationRing, stationRings } from './stationTimer.ts';
+import { stationFill, stationRing, stationRings } from './stationTimer.ts';
 
 describe('stationFill', () => {
   it('is 0 at the start, 1 at readyAt, linear between', () => {
@@ -42,15 +42,4 @@ describe('stationRings', () => {
     expect(cook).toBeGreaterThan(0);
   });
   it('no batches = no rings (idle stations hide)', () => expect(stationRings({ brews: [], cooks: [] }, 0)).toEqual([]));
-});
-
-describe('ready motion', () => {
-  it('pops once, then rests at 1', () => {
-    expect(readyPopScale(0.175, false)).toBeCloseTo(1.25);
-    expect(readyPopScale(1, false)).toBe(1);
-  });
-  it('reduced motion: no pop, no bob', () => {
-    expect(readyPopScale(0.175, true)).toBe(1);
-    expect(readyBob(1.2, true)).toBe(0);
-  });
 });

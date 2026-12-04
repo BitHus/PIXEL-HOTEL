@@ -1,17 +1,14 @@
-// 3D tavern effects (no rules): the STATION TIMER ring over a stove or barrel (owner 3 Dec: fills while it works, green when ready, no
-// digits; stationTimer.ts + stationTimer3d.ts, one draw call), and gems that pop up where a guest paid (ECON-1: guests pay gems). 2.26 GX7: the paid gems are the EC14
+// 3D tavern effects (no rules): steam and pour particles, the ready sound of a machine, and gems that pop up where a guest paid (ECON-1: guests pay gems). 2.26 GX7: the paid gems are the EC14
 // denomination gems (fx/gems3d.ts GemLayer: 1 blue, 5 green, 25 violet, 100 amber, 500 crimson), split from the amount by gemStacks.
 import * as THREE from 'three';
 import { audio3d } from '../audio/audio3d.ts';
-import { gemStacks, machineStates, PALETTE, PALETTE_NAMES, stashPieces, type Bonuses, type MachineState, type PaletteName, type Point, type TavernView } from '@pixel-hotel/shared';
+import { gemStacks, machineStates, PALETTE, PALETTE_NAMES, stashPieces, type MachineState, type PaletteName, type Point, type TavernView } from '@pixel-hotel/shared';
 import { gemLookOf } from '../fx/gemLook.ts';
 import { GemLayer } from '../fx/gems3d.ts';
 import { itemColor } from '../core/itemColor.ts';
 import { PRESETS, type Particles3d } from '../core/particles3d.ts';
 import { U } from '../kit.ts';
 import type { RoomView3d } from '../room/roomView.ts';
-import { brewTotalMs, cookTotalMs, stationFill, stationRings } from './stationTimer.ts';
-import { StationRings3d } from './stationTimer3d.ts';
 
 const hexOf = (n: PaletteName): string => PALETTE[PALETTE_NAMES.indexOf(n)]!;
 /** 2.26: at most this many gems rise for one payment, and how long each rises before it pops (s). */
@@ -19,10 +16,6 @@ const COIN_PIECES_MAX = 6;
 const COIN_RISE_S = 0.8;
 
 export class TavernFx3d {
-  /** The station timer rings (one draw call) and each running batch (uid -> ready time, full length) for the per-frame fill. */
-  private readonly rings: StationRings3d;
-  private batches = new Map<number, { readyAt: number; totalMs: number }>();
-  private clock = 0;
   /** 2.26: the paid gems rising over a table (world units; age < 0 = not out yet). */
   private readonly coins: { value: number; x: number; z: number; age: number; seed: number }[] = [];
   private coinLayer: GemLayer | null = null;
@@ -37,16 +30,12 @@ export class TavernFx3d {
     private readonly scene: THREE.Scene,
     private readonly room: RoomView3d,
     private readonly particles?: Particles3d,
-  ) {
-    this.rings = new StationRings3d(scene);
-  }
+  ) {}
 
   private shown = true;
 
   /** Drops every machine mark (the items moved, or the room changed); setMachines puts them back where the machines stand now. */
   clear(): void {
-    this.rings.clear();
-    this.batches.clear();
     this.steam.clear();
     this.pouring = null;
   }
@@ -60,16 +49,11 @@ export class TavernFx3d {
     }
   }
 
-  /** The look of every machine now (call after a refresh and about once a second); `skills` = the player's bonuses (batch length). */
-  setMachines(view: TavernView, now: number, skills?: Bonuses): void {
+  /** The state of every machine now (call after a refresh and about once a second): the ready sound and the steam. The station MARKS are the world mark family's (tavernMarks.ts). */
+  setMachines(view: TavernView, now: number): void {
     if (!this.shown) return;
     const states = machineStates(view, now);
     audio3d.readyMachines(states);
-    const batches: typeof this.batches = new Map();
-    for (const b of view.brews) batches.set(b.barrelUid, { readyAt: b.readyAt, totalMs: brewTotalMs(b, skills) });
-    for (const c of view.cooks) batches.set(c.stoveUid, { readyAt: c.readyAt, totalMs: cookTotalMs(c, skills) });
-    this.batches = batches;
-    this.rings.set(stationRings(view, now, skills), (uid) => this.room.topOf(uid), this.clock);
     this.findSteam(view, states);
   }
 
@@ -139,12 +123,6 @@ export class TavernFx3d {
 
   update(dt: number, t: number): void {
     this.emit(dt);
-    this.clock = t;
-    const now = Date.now();
-    this.rings.update(t, (uid) => {
-      const b = this.batches.get(uid);
-      return b ? stationFill(b.readyAt, b.totalMs, now) : null;
-    });
     this.drawCoins(dt, t);
   }
 

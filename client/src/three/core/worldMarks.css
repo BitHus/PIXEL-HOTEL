@@ -1,0 +1,226 @@
+/* WORLD MARK FAMILY (owner 4 Dec): the one small, quiet family that floats over the 3D world. Rules: core/worldMarks.ts (tokens MARK,
+   written here as --wm-* by worldMarks3d.ts). No dark filled middle, one ink outline, one accent per state, no glow. */
+.world-marks {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  overflow: hidden;
+}
+.wm {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: none;
+  will-change: transform, opacity;
+  transition: opacity 0.4s linear;
+  filter: drop-shadow(0 1px 0 rgba(24, 20, 37, 0.55));
+}
+.wm-in {
+  display: block;
+  transform-origin: 50% 50%;
+}
+.wm svg {
+  display: block;
+  overflow: visible;
+}
+
+/* busy: a thin ring that fills clockwise from the top; an ink rim and a dim cream track under it, the middle stays open. */
+.wm-ring .wm-rim {
+  fill: none;
+  stroke: var(--wm-ink);
+  stroke-opacity: var(--wm-rim-alpha);
+}
+.wm-ring .wm-track {
+  fill: none;
+  stroke: var(--wm-busy);
+  stroke-opacity: var(--wm-track-alpha);
+}
+.wm-ring .wm-arc {
+  fill: none;
+  stroke: var(--wm-busy);
+  stroke-linecap: butt;
+}
+
+/* ready: a small gold badge with an ink tick. */
+.wm-tick .wm-disc {
+  fill: var(--wm-ready);
+  stroke: var(--wm-ink);
+}
+.wm-tick .wm-check,
+.wm-order .wm-check {
+  fill: none;
+  stroke: var(--wm-ink);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* low / empty: a small dot (amber = warning, cream = plain; hollow = empty) and, when it matters, the digits. */
+.wm-dot .wm-in {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+.wm-dot .wm-pip {
+  box-sizing: border-box;
+  width: var(--wm-dot);
+  height: var(--wm-dot);
+  border-radius: 50%;
+  background: var(--wm-plain);
+  box-shadow: 0 0 0 var(--wm-outline) var(--wm-ink);
+}
+.wm-dot.wm-warn .wm-pip {
+  background: var(--wm-warn);
+}
+.wm-dot.wm-hollow .wm-pip {
+  background: transparent;
+  border: 3px solid var(--wm-warn);
+  box-shadow:
+    0 0 0 var(--wm-outline) var(--wm-ink),
+    inset 0 0 0 1px var(--wm-ink);
+}
+.wm-dot .wm-num {
+  font: 700 12px/1 var(--font);
+  color: var(--wm-plain);
+  text-shadow:
+    1px 0 0 var(--wm-ink),
+    -1px 0 0 var(--wm-ink),
+    0 1px 0 var(--wm-ink),
+    0 -1px 0 var(--wm-ink);
+}
+.wm-dot .wm-num:empty {
+  display: none;
+}
+
+/* a guest's order: the item's icon in a small cream disc; a gold rim and a corner tick when the tray can serve it. */
+.wm-order .wm-in {
+  box-sizing: border-box;
+  width: var(--wm-order);
+  height: var(--wm-order);
+  border-radius: 50%;
+  background: var(--wm-plain);
+  box-shadow: 0 0 0 var(--wm-outline) var(--wm-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.wm-order img {
+  width: 16px;
+  height: 16px;
+  image-rendering: pixelated;
+}
+.wm-order .wm-badge {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  display: none;
+}
+/* served: the gold rim sits INSIDE the disc (the mark keeps its size). */
+.wm-order.wm-served .wm-in {
+  border: 2px solid var(--wm-ready);
+}
+.wm-order.wm-served .wm-badge {
+  display: block;
+}
+.wm-order .wm-badge .wm-disc {
+  fill: var(--wm-ready);
+  stroke: var(--wm-ink);
+}
+
+/* the guide: a small gold pointer (a drop that points down at the station). */
+.wm-pointer .wm-drop {
+  fill: var(--wm-ready);
+  stroke: var(--wm-ink);
+  stroke-linejoin: round;
+}
+.wm-pointer .wm-eye {
+  fill: var(--wm-ink);
+}
+
+/* motion: ready = ONE gentle pulse then still; guide = a slow small bob. None under reduced motion (class from markMotion + the media query). */
+@keyframes wm-pulse {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.22);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes wm-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+.wm-pulse-once .wm-in {
+  animation: wm-pulse var(--wm-pulse-ms) ease-out 1;
+}
+.wm-bob .wm-in {
+  animation: wm-bob var(--wm-bob-ms) ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wm,
+  .wm .wm-in {
+    animation: none !important;
+    transition: none;
+  }
+}
+
+/* An off-screen station: the same small disc with a tiny arrow at the edge of the free area. */
+.wm-edge {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: none;
+  width: 28px;
+  height: 28px;
+  will-change: transform;
+  filter: drop-shadow(0 1px 0 rgba(24, 20, 37, 0.55));
+}
+.wm-edge .wm-edge-plate {
+  position: absolute;
+  inset: 3px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--wm-plain);
+  box-shadow: 0 0 0 var(--wm-outline) var(--wm-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.wm-edge img {
+  width: 16px;
+  height: 16px;
+  image-rendering: pixelated;
+}
+.wm-edge .wm-edge-arrow {
+  position: absolute;
+  inset: 0;
+}
+.wm-edge .wm-edge-arrow > div {
+  position: absolute;
+  right: -5px;
+  top: 50%;
+  margin-top: -4px;
+  width: 0;
+  height: 0;
+  border: 4px solid transparent;
+  border-right: 0;
+  border-left: 6px solid var(--wm-plain);
+  filter: drop-shadow(0 0 0.5px var(--wm-ink)) drop-shadow(0 0 0.5px var(--wm-ink));
+}
+
+/* The marks hide where the old service tags hid (OWNER PHONE 2 DEC #1): under an open panel or drawer, the start card, and outside the tavern rooms. */
+#ui:has(.panel:not([hidden]):not(.panel-leaving)) .world-marks,
+#ui.ch3d-on .world-marks,
+#ui.inv3d-on .world-marks,
+#ui:has(.sb3-card:not([hidden]), .sb3-land:not([hidden])) .world-marks,
+body:is(.in-realm3d, .in-mine3d, .in-crypt3d) #ui .world-marks {
+  visibility: hidden;
+}

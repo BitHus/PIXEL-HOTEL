@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+import type { MaterialId, TavernView } from '@pixel-hotel/shared';
+import { tapStandMugs, tavernMarks, type TavernMarkInput } from './tavernMarks.ts';
+import type { ServiceTag } from './tavernLooks.ts';
+
+const ALE = 'root_ale' as MaterialId;
+const tap = (standUid: number, slot: number, mugs: number) => ({ standUid, slot, drink: ALE, mugs }) as unknown as TavernView['taps'][number];
+const tag = (uid: number, kind: ServiceTag['kind'], level: ServiceTag['level'], count: number): ServiceTag => ({ uid, kind, item: null, level, frac: 0.2, count });
+const input = (over: Partial<TavernMarkInput>): TavernMarkInput => ({ rings: [], tags: [], taps: [], tapStands: [], near: () => false, orders: [], guideUid: null, ...over });
+const looks = (i: TavernMarkInput) => tavernMarks(i).map((m) => `${m.thing}:${m.look}`);
+
+describe('tapStandMugs', () => {
+  it('the lowest loaded slot, 0 when nothing is loaded', () => {
+    expect(tapStandMugs([tap(5, 0, 7), tap(5, 1, 2), tap(6, 0, 1)], 5)).toBe(2);
+    expect(tapStandMugs([tap(5, 0, 0)], 5)).toBe(0);
+    expect(tapStandMugs([], 5)).toBe(0);
+  });
+});
+
+describe('tavernMarks', () => {
+  it('a quiet tavern floats nothing', () => {
+    expect(tavernMarks(input({ taps: [tap(5, 0, 7)], tapStands: [5] }))).toEqual([]);
+  });
+  it('brewing barrel = ring, cooking stove = ring, low tap = dot: one family, one each', () => {
+    const i = input({ rings: [{ uid: 1, state: 'working', fill: 0.3 }, { uid: 2, state: 'working', fill: 0.6 }], tags: [tag(5, 'tap', 'low', 2)], taps: [tap(5, 0, 2)], tapStands: [5] });
+    expect(looks(i)).toEqual(['item:1:ring', 'item:2:ring', 'item:5:dot']);
+    expect(tavernMarks(i)[2]).toMatchObject({ warn: true, hollow: false, count: 2 });
+  });
+  it('a ready stove from the ring and from its service tag is still ONE tick', () => {
+    const i = input({ rings: [{ uid: 2, state: 'ready', fill: 1 }], tags: [tag(2, 'stove', 'ready', 3)] });
+    expect(looks(i)).toEqual(['item:2:tick']);
+  });
+  it('the guide mark replaces the station mark (no stacking)', () => {
+    const i = input({ rings: [{ uid: 2, state: 'ready', fill: 1 }, { uid: 1, state: 'working', fill: 0.5 }], tags: [tag(2, 'stove', 'ready', 1)], guideUid: 2 });
+    expect(looks(i)).toEqual(['item:2:pointer', 'item:1:ring']);
+  });
+  it('the guide on a low tap stand replaces its dot', () => {
+    expect(looks(input({ tags: [tag(5, 'tap', 'low', 1)], tapStands: [5], guideUid: 5 }))).toEqual(['item:5:pointer']);
+  });
+  it('a fine tap shows its count only while the avatar stands at the taps', () => {
+    const base = { taps: [tap(5, 0, 7)], tapStands: [5] };
+    expect(tavernMarks(input(base))).toEqual([]);
+    expect(tavernMarks(input({ ...base, near: (uid) => uid === 5 }))[0]).toMatchObject({ look: 'dot', warn: false, count: 7 });
+  });
+  it('an empty tap = the hollow dot with 0, an empty hatch too', () => {
+    const out = tavernMarks(input({ tags: [tag(5, 'tap', 'empty', 0), tag(8, 'hatch', 'empty', 0)], tapStands: [5] }));
+    expect(out.map((m) => [m.hollow, m.count, m.label])).toEqual([
+      [true, 0, 'Tap is empty'],
+      [true, 0, 'Hatch is empty'],
+    ]);
+  });
+  it('guests: a wish = an order disc, served when the tray holds it', () => {
+    const out = tavernMarks(input({ orders: [{ guestId: 3, item: ALE, served: false }, { guestId: 4, item: ALE, served: true }] }));
+    expect(out.map((m) => [m.thing, m.tier, m.served])).toEqual([
+      ['guest:3', 'info', false],
+      ['guest:4', 'ready', true],
+    ]);
+  });
+  it('never two marks on one thing', () => {
+    const i = input({ rings: [{ uid: 2, state: 'working', fill: 0.5 }], tags: [tag(2, 'stove', 'ready', 1), tag(5, 'tap', 'low', 2)], tapStands: [5], near: () => true, guideUid: 5, taps: [tap(5, 0, 2)] });
+    const things = tavernMarks(i).map((m) => m.thing);
+    expect(new Set(things).size).toBe(things.length);
+  });
+});
