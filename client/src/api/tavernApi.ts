@@ -74,7 +74,7 @@ import {
   ensurePile,
   playClaw,
   clawView,
-  type ClawAim,
+  type ClawInput,
   type ClawOutcome,
   type ClawRefusal,
   type ClawView,
@@ -353,9 +353,9 @@ export const tavernApi = {
     return structuredClone(clawView(h.state, day));
   },
 
-  async playClaw(h: LocalGameAPI, aim: ClawAim, tzOffsetMin: number): Promise<{ outcome: ClawOutcome; prize: string | null; paidWith: 'free' | 'token'; gains: GainList; view: ClawView } | { refused: ClawRefusal }> {
+  async playClaw(h: LocalGameAPI, input: ClawInput, tzOffsetMin: number): Promise<{ outcome: ClawOutcome; prize: string | null; paidWith: 'free' | 'token'; gains: GainList; view: ClawView } | { refused: ClawRefusal }> {
     const day = dayInfo(h.now(), tzOffsetMin).key;
-    const r = playClaw(h.state, aim, day, h.now());
+    const r = playClaw(h.state, input, day, h.now());
     if ('refused' in r) return r;
     const gains = gainsSince(h.state, r.state);
     h.commit(r.state);

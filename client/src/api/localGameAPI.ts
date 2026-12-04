@@ -29,7 +29,7 @@ import type { CarnivalGameId, CarnivalPlay, CarnivalView } from '@pixel-hotel/sh
 import { carnivalApi } from './carnivalApi.ts';
 import { carnivalOn } from './carnivalFlag.ts';
 import { seasonForceFrom, squareView, type GoodsKind, type StallBuyResult, type StallId, type LanternProblem, type MidwinterView, type MidwinterStallView, type MidwinterStallProblem, type SeasonLook } from '@pixel-hotel/shared';
-import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings, CalendarWeek, WeeklyRoundUp, ClawAim, ClawOutcome, ClawRefusal, ClawView, AwaySummary, VisitorsView, SquareView } from '@pixel-hotel/shared';
+import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings, CalendarWeek, WeeklyRoundUp, ClawInput, ClawOutcome, ClawRefusal, ClawView, AwaySummary, VisitorsView, SquareView } from '@pixel-hotel/shared';
 import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom, retireDigRun, DIG_RUN_RETIRED_NOTICE, SAVE_COALESCE_MS } from '@pixel-hotel/shared';
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
 import {
@@ -427,7 +427,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async hushSong(guestId: number): Promise<{ calmed: number[] } | null> { return visitorsApi.hushSong(this, guestId); }
   async getAwaySummary(lastSeenMs: number, tzOffsetMin: number): Promise<AwaySummary> { return tavernApi.getAwaySummary(this, lastSeenMs, tzOffsetMin); }
   async getClaw(tzOffsetMin: number): Promise<ClawView> { return tavernApi.getClaw(this, tzOffsetMin); }
-  async playClaw(aim: ClawAim, tzOffsetMin: number): Promise<{ outcome: ClawOutcome; prize: string | null; paidWith: 'free' | 'token'; gains: GainList; view: ClawView } | { refused: ClawRefusal }> { return tavernApi.playClaw(this, aim, tzOffsetMin); }
+  async playClaw(input: ClawInput, tzOffsetMin: number): Promise<{ outcome: ClawOutcome; prize: string | null; paidWith: 'free' | 'token'; gains: GainList; view: ClawView } | { refused: ClawRefusal }> { return tavernApi.playClaw(this, input, tzOffsetMin); }
   async markTavernIntroSeen(): Promise<void> { return tavernApi.markTavernIntroSeen(this); }
   async loadTap(standUid: number, slot: number, drink: DrinkId, qty: number): Promise<boolean> { return tavernApi.loadTap(this, standUid, slot, drink, qty); }
   async unloadTap(standUid: number, slot: number, qty: number | 'all'): Promise<boolean> { return tavernApi.unloadTap(this, standUid, slot, qty); }
@@ -679,7 +679,6 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async getRealm(): Promise<RealmView> { return realmApi.getRealm(this); }
   async enterRealm(): Promise<RealmView | null> { return realmApi.enterRealm(this); }
   async leaveRealm(): Promise<boolean> { return realmApi.leaveRealm(this); }
-  async realmWater(host: RealmCell): Promise<RealmResult> { return realmApi.realmWater(this, host); }
   async realmStand(body: RealmBody): Promise<RealmBody> { return realmApi.realmStand(this, body); }
   async realmWalk(to: RealmCell): Promise<{ path: RealmCell[]; reached: boolean } | null> { return realmApi.realmWalk(this, to); }
   async realmUndoLine(cells: readonly UndoCell[], blockId: string) { return realmApi.realmUndoLine(this, cells, blockId); }
@@ -689,6 +688,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   /** WG1: the axe clock of realm trees (session only; chopCooldownOf apart). */
   realmChopAt = -Infinity;
   async realmChop(host: RealmCell): Promise<RealmResult> { return realmApi.realmChop(this, host); }
+  async realmWater(host: RealmCell): Promise<RealmResult> { return realmApi.realmWater(this, host); }
   async realmPlantTree(host: RealmCell, sapling: SeedId): Promise<RealmResult> { return realmApi.realmPlantTree(this, host, sapling); }
   async getRealmTrees(): Promise<RealmTreeView[]> { return realmApi.getRealmTrees(this); }
   // G6 WILD PATCHES (client/src/api/realmForageApi.ts).

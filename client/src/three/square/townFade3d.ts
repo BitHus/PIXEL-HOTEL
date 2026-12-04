@@ -5,7 +5,8 @@
 // clear. Under reduced motion it switches at once. The avatar's spot comes from the place (square3d.ts setTownAvatar). No rules here.
 import type * as THREE from 'three';
 import type { TownBuilding } from '@pixel-hotel/shared';
-import { fadeWanted, type Box3u } from '../core/occlusion.ts';
+import { FADE_HOLD_GROW, OCCLUDE_AVATAR_Y, occludesAvatar, type Box3u } from '../core/occlusion.ts';
+import { ISO_PITCH } from '../core/isoCamera.ts';
 import { reducedMotion } from '../kit.ts';
 import { applyRoofFade, easeRoof } from '../realm/roofFade3d.ts';
 
@@ -26,11 +27,22 @@ export function townBlocks(buildings: readonly TownBuilding[]): Map<string, numb
   return out;
 }
 
+/**
+ * TESTER 4 DEC DAY 2 #1: the house box is the walls' footprint, but the ROOF overhangs it (eaves, jetties) and the doll's HEAD sits
+ * above the chest: an avatar just behind a house corner was hidden under the eaves while the chest ray slipped past the box. The fade
+ * now tests the box grown by the eave and both the chest and the head top.
+ */
+export const FADE_EAVE_GROW = 0.4;
+export const FADE_HEAD_Y = 1.6;
+
 /** True when a block must be see-through: one of its house boxes hides the avatar from the camera (g = unit ground direction to the
  * camera). `was` = it is see-through now (the hold margin of fadeWanted). */
 export function blockHides(was: boolean, boxes: readonly Box3u[], at: { x: number; z: number } | null, g: { x: number; z: number }): boolean {
   if (!at) return false;
-  for (const b of boxes) if (fadeWanted(was, b, at, g)) return true;
+  const grow = FADE_EAVE_GROW + (was ? FADE_HOLD_GROW : 0);
+  for (const b of boxes) {
+    if (occludesAvatar(b, at, g, ISO_PITCH, grow, OCCLUDE_AVATAR_Y) || occludesAvatar(b, at, g, ISO_PITCH, grow, FADE_HEAD_Y)) return true;
+  }
   return false;
 }
 

@@ -3,28 +3,44 @@ import {
   CLAW_PRIZES,
   addClawTokens,
   clawGrab,
+  clawLanding,
   clawPileSeed,
+  clawRailX,
+  clawRailZ,
+  clawSwing,
   clawTries,
   clawView,
   ensurePile,
-  gripRadius,
+  gripAt,
+  idealInput,
   layoutPile,
   nudgeTowardChute,
+  pingPong,
   playClaw,
+  stageMs,
+  winRadius,
   type ClawPile,
 } from './claw.ts';
+import { clawMashRate, clawWinRate, gaussian } from './clawSkill.ts';
 import {
+  CLAW_BLOCK_GRIP,
   CLAW_BLOCK_R,
   CLAW_CASE_D,
   CLAW_CASE_W,
   CLAW_CHUTE,
   CLAW_CHUTE_R,
   CLAW_FREE_PER_DAY,
-  CLAW_GRIP_R,
-  CLAW_HELP_R,
+  CLAW_HELP_GRIP,
+  CLAW_HOLD,
   CLAW_NUDGE,
   CLAW_PILE_GAP,
+  CLAW_REACH_R,
   CLAW_SPECIAL_AFTER_FINDS,
+  CLAW_STAGE_MAX_MS,
+  CLAW_SWEEP_X,
+  CLAW_SWEEP_Z,
+  CLAW_SWING_A,
+  CLAW_SWING_MS,
   CLAW_TOKEN_CAP,
   SAVE_VERSION,
 } from './config.ts';
@@ -44,6 +60,7 @@ const pileOf = (spots: [string, number, number][], misses = 0): ClawPile => ({
   special: false,
   prizes: spots.map(([id, x, z], slot) => ({ slot, id, x, z, misses })),
 });
+const MISS = { xMs: 0, zMs: 0, dropMs: 0 }; // lands in the back-left corner
 const withTokens = (s: GameState, tokens: number): GameState => ({ ...s, tavern: { ...s.tavern, claw: { ...s.tavern.claw, tokens } } });
 
 describe('claw data', () => {
@@ -95,25 +112,129 @@ describe('claw pile layout (rng = layout only)', () => {
       expect(sp.prizes.filter((x) => CLAW_PRIZES.find((c) => c.id === x.id)!.rank === 'legendary').length).toBe(1);
     }
   });
-  it('a grab at any prize centre of a laid-out pile always grabs it (never blocked by the spacing)', () => {
+  it('a landing at any prize centre of a laid-out pile always holds it (full grip, never blocked by the spacing)', () => {
     for (let seed = 0; seed < 20; seed++) {
       const p = layoutPile(DAY, true, seededRng(seed));
-      for (const x of p.prizes) expect(clawGrab(p, { x: x.x, z: x.z }).outcome).toEqual({ kind: 'grab', slot: x.slot, id: x.id });
+      for (const x of p.prizes) {
+        const o = clawGrab(p, { x: x.x, z: x.z }).outcome;
+        expect(o.kind).toBe('grab');
+        if (o.kind === 'grab') expect([o.slot, o.grip, o.blocked]).toEqual([x.slot, 1, false]);
+      }
     }
     expect(CLAW_PILE_GAP).toBeGreaterThan(CLAW_BLOCK_R);
   });
 });
 
+describe('the moving claw (clawMotion: three timed presses)', () => {
+  it('stage 1 runs left to right and back, stage 2 back to front and back, at the config speeds', () => {
+    expect(clawRailX(0)).toBe(0);
+    expect(clawRailX(1000)).toBeCloseTo(CLAW_SWEEP_X);
+    expect(clawRailX((CLAW_CASE_W / CLAW_SWEEP_X) * 1000)).toBeCloseTo(CLAW_CASE_W);
+    expect(clawRailX((CLAW_CASE_W / CLAW_SWEEP_X) * 1500)).toBeCloseTo(CLAW_CASE_W / 2); // on the way back
+    expect(clawRailX((CLAW_CASE_W / CLAW_SWEEP_X) * 2000)).toBeCloseTo(0);
+    expect(clawRailZ(500)).toEqual({ pos: expect.closeTo(CLAW_SWEEP_Z / 2), dir: 1 });
+    expect(clawRailZ((CLAW_CASE_D / CLAW_SWEEP_Z) * 1500).dir).toBe(-1);
+    expect(pingPong(100, 0, 5)).toEqual({ pos: 0, dir: 1 });
+  });
+  it('the swing starts at full lag behind the motion, hangs straight every half period and slowly calms', () => {
+    expect(clawSwing(0, 1)).toBeCloseTo(-CLAW_SWING_A);
+    expect(clawSwing(0, -1)).toBeCloseTo(CLAW_SWING_A);
+    expect(clawSwing(CLAW_SWING_MS / 4, 1)).toBeCloseTo(0, 6);
+    expect(clawSwing((CLAW_SWING_MS * 3) / 4, 1)).toBeCloseTo(0, 6);
+    const later = Math.abs(clawSwing(CLAW_SWING_MS * 4, 1));
+    expect(later).toBeLessThan(CLAW_SWING_A);
+    expect(later).toBeGreaterThan(CLAW_SWING_A * 0.3); // waiting helps a little, never fully
+  });
+  it('the landing is a pure function of the three press times; ideal times land on the target', () => {
+    for (const [x, z] of [[0.5, 0.5], [2.5, 1.5], [4.4, 2.6]] as const) {
+      const l = clawLanding(idealInput(x, z))!;
+      expect(l.x).toBeCloseTo(x, 6);
+      expect(l.z).toBeCloseTo(z, 6);
+    }
+    const inp = { xMs: 1234, zMs: 777, dropMs: 90 };
+    expect(clawLanding(inp)).toEqual(clawLanding(inp));
+    // dropping at once lands a full swing off (no free instant drop)
+    const fast = clawLanding({ ...idealInput(2.5, 1.5), dropMs: 0 })!;
+    expect(Math.abs(fast.z - 1.5)).toBeCloseTo(CLAW_SWING_A, 6);
+  });
+  it('bad inputs are null; times past the stage limit count as the limit; the landing stays in the case', () => {
+    expect(clawLanding({ xMs: Number.NaN, zMs: 0, dropMs: 0 })).toBeNull();
+    expect(clawLanding({ xMs: -1, zMs: 0, dropMs: 0 })).toBeNull();
+    expect(clawLanding({ xMs: 0, zMs: Number.POSITIVE_INFINITY, dropMs: 0 })).toBeNull();
+    expect(stageMs(CLAW_STAGE_MAX_MS * 5)).toBe(CLAW_STAGE_MAX_MS);
+    expect(clawLanding({ xMs: 1e9, zMs: 0, dropMs: 0 })).toEqual(clawLanding({ xMs: CLAW_STAGE_MAX_MS, zMs: 0, dropMs: 0 }));
+    for (let i = 0; i < 200; i++) {
+      const l = clawLanding({ xMs: i * 47, zMs: i * 31, dropMs: i * 13 })!;
+      expect(l.x).toBeGreaterThanOrEqual(0);
+      expect(l.x).toBeLessThanOrEqual(CLAW_CASE_W);
+      expect(l.z).toBeGreaterThanOrEqual(0);
+      expect(l.z).toBeLessThanOrEqual(CLAW_CASE_D);
+    }
+  });
+});
+
+describe('the skill gate (OWNER OPEN numbers in config/claw.ts)', () => {
+  const piles = Array.from({ length: 24 }, (_, d) => layoutPile(`2026-12-${d}`, d % 3 === 0, seededRng(clawPileSeed(`g${d}`, 1))));
+  const rate = (spread: number): number => piles.reduce((a, p, d) => a + clawWinRate(p, spread, 250, seededRng(d + 1)), 0) / piles.length;
+  it('a sharp player (15 ms timing spread) wins most tries', () => {
+    expect(rate(15)).toBeGreaterThan(0.9);
+  });
+  it('a decent player (70 ms) wins about 1 in 3 (between 1 in 4 and 1 in 2)', () => {
+    const r = rate(70);
+    expect(r).toBeGreaterThan(0.25);
+    expect(r).toBeLessThan(0.5);
+  });
+  it('better timing always wins more; pressing at random times almost never wins', () => {
+    expect(rate(30)).toBeGreaterThan(rate(70));
+    expect(rate(70)).toBeGreaterThan(rate(150));
+    const mash = piles.reduce((a, p, d) => a + clawMashRate(p, 4000, 250, seededRng(d + 50)), 0) / piles.length;
+    expect(mash).toBeLessThan(0.1);
+  });
+  it('gaussian noise is centred and about 1 wide', () => {
+    const rng = seededRng(3);
+    const xs = Array.from({ length: 4000 }, () => gaussian(rng));
+    const mean = xs.reduce((a, b) => a + b, 0) / xs.length;
+    const sd = Math.sqrt(xs.reduce((a, b) => a + (b - mean) ** 2, 0) / xs.length);
+    expect(Math.abs(mean)).toBeLessThan(0.06);
+    expect(sd).toBeGreaterThan(0.94);
+    expect(sd).toBeLessThan(1.06);
+  });
+});
+
 describe('the grab is skill, not chance', () => {
-  it('grip radius per rank: bigger for common, smaller for legendary; inside = a grab that holds', () => {
-    expect(CLAW_GRIP_R.common).toBeGreaterThan(CLAW_GRIP_R.rare);
-    expect(CLAW_GRIP_R.rare).toBeGreaterThan(CLAW_GRIP_R.ultra_rare);
-    expect(CLAW_GRIP_R.ultra_rare).toBeGreaterThan(CLAW_GRIP_R.legendary);
+  it('rarer prizes have a shorter reach and more weight: the win ring shrinks by rank; inside = held', () => {
+    expect(CLAW_REACH_R.common).toBeGreaterThan(CLAW_REACH_R.rare);
+    expect(CLAW_REACH_R.rare).toBeGreaterThan(CLAW_REACH_R.ultra_rare);
+    expect(CLAW_REACH_R.ultra_rare).toBeGreaterThan(CLAW_REACH_R.legendary);
+    expect(CLAW_HOLD.common).toBeLessThan(CLAW_HOLD.rare);
+    expect(CLAW_HOLD.rare).toBeLessThan(CLAW_HOLD.ultra_rare);
+    expect(CLAW_HOLD.ultra_rare).toBeLessThan(CLAW_HOLD.legendary);
+    const mug = { slot: 0, id: 'claw_mini_mug', x: 3, z: 1, misses: 0 };
+    const owl = { slot: 1, id: 'claw_plush_owl', x: 1.5, z: 0.8, misses: 0 };
+    expect(winRadius(mug)).toBeGreaterThan(winRadius(owl));
     const p = pileOf([['claw_mini_mug', 3, 1], ['claw_plush_owl', 1.5, 0.8]]);
-    expect(clawGrab(p, { x: 3 + CLAW_GRIP_R.common - 0.01, z: 1 }).outcome.kind).toBe('grab');
-    expect(clawGrab(p, { x: 1.5 + CLAW_GRIP_R.common - 0.01, z: 0.8 }).outcome.kind).not.toBe('grab'); // same offset misses the legendary
+    const w = winRadius(mug);
+    expect(clawGrab(p, { x: 3 + w - 0.01, z: 1 }).outcome.kind).toBe('grab');
+    expect(clawGrab(p, { x: 1.5 + w - 0.01, z: 0.8 }).outcome.kind).not.toBe('grab'); // same offset slips off the legendary
     const r = clawGrab(p, { x: 3, z: 1 });
     expect(r.pile.prizes.map((x) => x.id)).toEqual(['claw_plush_owl']);
+  });
+  it('grip = 1 - distance / reach (the meter); below the weight it lifts and SLIPS: a nudge toward the chute', () => {
+    const mug = { slot: 0, id: 'claw_mini_mug', x: 3, z: 1, misses: 0 };
+    expect(gripAt(mug, { x: 3, z: 1 }, false)).toBe(1);
+    expect(gripAt(mug, { x: 3 + CLAW_REACH_R.common / 2, z: 1 }, false)).toBe(0.5);
+    expect(gripAt(mug, { x: 3 + CLAW_REACH_R.common, z: 1 }, false)).toBe(0);
+    expect(gripAt(mug, { x: 3, z: 1 }, true)).toBe(CLAW_BLOCK_GRIP);
+    const p = pileOf([['claw_mini_mug', 3, 1]]);
+    const off = CLAW_REACH_R.common * (1 - CLAW_HOLD.common / 2); // grip = half the weight
+    const o = clawGrab(p, { x: 3 + off, z: 1 }).outcome;
+    expect(o.kind).toBe('nudge');
+    if (o.kind === 'nudge') {
+      expect(o.lifted).toBe(true);
+      expect(o.grip).toBeLessThan(o.hold);
+      expect(o.grip).toBeGreaterThan(0);
+      expect(o.hold).toBe(CLAW_HOLD.common);
+    }
   });
   it('the same aim on the same pile is always the same result', () => {
     const p = layoutPile(DAY, false, seededRng(7));
@@ -122,23 +243,25 @@ describe('the grab is skill, not chance', () => {
       expect(clawGrab(p, aim)).toEqual(clawGrab(p, aim));
     }
   });
-  it('a neighbour touching a prong blocks the grab: a near miss that nudges the prize toward the chute', () => {
+  it('a neighbour under a prong lowers the grip: a centred landing that would hold now slips', () => {
     const p = pileOf([['claw_mini_mug', 3, 1], ['claw_plush_frog', 3.6, 1]]);
-    const r = clawGrab(p, { x: 3.3, z: 1 }); // in the mug's grip, 0.3 from the frog
+    const r = clawGrab(p, { x: 3.3, z: 1 }); // 0.3 from the mug, 0.3 from the frog
     expect(r.outcome.kind).toBe('nudge');
     if (r.outcome.kind === 'nudge') {
       expect(r.outcome.blocked).toBe(true);
       expect(r.outcome.misses).toBe(1);
     }
   });
-  it('a near miss slides the prize CLAW_NUDGE toward the chute; a far miss touches nothing', () => {
+  it('a prong edge (beyond the reach, within CLAW_NEAR_MULT) slides the prize CLAW_NUDGE toward the chute without lifting; a far miss touches nothing', () => {
     const p = pileOf([['claw_mini_mug', 3, 1]]);
-    const r = clawGrab(p, { x: 3 + CLAW_GRIP_R.common * 1.3, z: 1 });
+    const r = clawGrab(p, { x: 3 + CLAW_REACH_R.common * 1.2, z: 1 });
     expect(r.outcome.kind).toBe('nudge');
+    if (r.outcome.kind === 'nudge') expect([r.outcome.lifted, r.outcome.grip]).toEqual([false, 0]);
     const moved = r.pile.prizes[0]!;
     expect(Math.hypot(moved.x - 3, moved.z - 1)).toBeCloseTo(CLAW_NUDGE, 1);
     expect(Math.hypot(moved.x - CLAW_CHUTE.x, moved.z - CLAW_CHUTE.z)).toBeLessThan(Math.hypot(3 - CLAW_CHUTE.x, 1 - CLAW_CHUTE.z));
-    expect(clawGrab(p, { x: 0.2, z: 0.2 }).outcome).toEqual({ kind: 'empty' });
+    expect(clawGrab(p, { x: 0.2, z: 0.2 }).outcome).toEqual({ kind: 'empty', land: { x: 0.2, z: 0.2 } });
+    expect(clawGrab(p, { x: Number.NaN, z: 1 }).outcome.kind).toBe('empty');
   });
   it('a prize nudged into the chute falls in (won)', () => {
     const near = { x: CLAW_CHUTE.x + CLAW_CHUTE_R + 0.1, z: CLAW_CHUTE.z };
@@ -148,13 +271,14 @@ describe('the grab is skill, not chance', () => {
     expect(r.pile.prizes.map((x) => x.id)).toEqual(['claw_plush_frog']);
     expect(nudgeTowardChute(CLAW_CHUTE)).toEqual({ x: CLAW_CHUTE.x, z: CLAW_CHUTE.z });
   });
-  it('after 2 misses on the same prize its grip radius grows by CLAW_HELP_R (said: helped)', () => {
+  it('after 2 misses on the same prize the claw grips it CLAW_HELP_GRIP better and its win ring grows (said: helped)', () => {
     let p = pileOf([['claw_plush_owl', 3, 1]]);
-    expect(gripRadius(p.prizes[0]!)).toBe(CLAW_GRIP_R.legendary);
-    p = clawGrab(p, { x: 3.35, z: 1 }).pile;
-    const r2 = clawGrab(p, { x: p.prizes[0]!.x + 0.35, z: p.prizes[0]!.z });
+    const before = winRadius(p.prizes[0]!);
+    p = clawGrab(p, { x: 3.3, z: 1 }).pile;
+    const r2 = clawGrab(p, { x: p.prizes[0]!.x + 0.3, z: p.prizes[0]!.z });
     expect(r2.outcome.kind === 'nudge' && r2.outcome.helped).toBe(true);
-    expect(gripRadius(r2.pile.prizes[0]!)).toBeCloseTo(CLAW_GRIP_R.legendary + CLAW_HELP_R);
+    expect(winRadius(r2.pile.prizes[0]!)).toBeCloseTo(CLAW_REACH_R.legendary * (1 - CLAW_HOLD.legendary + CLAW_HELP_GRIP), 2);
+    expect(winRadius(r2.pile.prizes[0]!)).toBeGreaterThan(before);
   });
 });
 
@@ -164,7 +288,7 @@ describe('tries and tokens', () => {
     expect(clawTries(s, DAY)).toEqual({ free: CLAW_FREE_PER_DAY, tokens: 0 });
     const gems = s.player.wallet.gems;
     const target = s.tavern.claw.pile!.prizes[0]!;
-    const r = playClaw(s, { x: target.x, z: target.z }, DAY, 5);
+    const r = playClaw(s, idealInput(target.x, target.z), DAY, 5);
     expect('refused' in r).toBe(false);
     if ('refused' in r) return;
     expect(r.prize).toBe(target.id);
@@ -175,13 +299,13 @@ describe('tries and tokens', () => {
     expect(s.player.seen[target.id]).toBeDefined();
     expect(s.player.wallet.gems).toBe(gems);
     for (let i = 0; i < CLAW_FREE_PER_DAY - 1; i++) {
-      const x = playClaw(s, { x: 0.1, z: 0.1 }, DAY, 6);
+      const x = playClaw(s, MISS, DAY, 6);
       if ('refused' in x) throw new Error(x.refused);
       s = x.state;
     }
-    expect(playClaw(s, { x: 0.1, z: 0.1 }, DAY, 7)).toEqual({ refused: 'no_tries' });
+    expect(playClaw(s, MISS, DAY, 7)).toEqual({ refused: 'no_tries' });
     s = withTokens(s, 2);
-    const t = playClaw(s, { x: 0.1, z: 0.1 }, DAY, 8);
+    const t = playClaw(s, MISS, DAY, 8);
     expect('refused' in t ? t.refused : t.paidWith).toBe('token');
     if (!('refused' in t)) expect(t.state.tavern.claw.tokens).toBe(1);
     // a new day: 3 free tries again and a new pile; a clock moved back does not refill
@@ -190,7 +314,8 @@ describe('tries and tokens', () => {
     expect(ensurePile(s, '2026-12-02').tavern.claw.pile!.day).toBe('2026-12-02');
   });
   it('a bad aim is refused and nothing is spent', () => {
-    expect(playClaw(fresh(), { x: Number.NaN, z: 1 }, DAY, 0)).toEqual({ refused: 'bad_aim' });
+    expect(playClaw(fresh(), { xMs: Number.NaN, zMs: 0, dropMs: 0 }, DAY, 0)).toEqual({ refused: 'bad_aim' });
+    expect(playClaw(fresh(), { xMs: -5, zMs: 0, dropMs: 0 }, DAY, 0)).toEqual({ refused: 'bad_aim' });
   });
   it('tokens cap at 20 and never go down by earning', () => {
     let t = fresh().tavern;

@@ -9,15 +9,30 @@ export const CLAW_CASE_D = 3;
 /** The prize chute: a round hole in the front-left corner; a prize nudged inside CLAW_CHUTE_R of its centre falls in (won). */
 export const CLAW_CHUTE = { x: 0.6, z: 2.4 } as const;
 export const CLAW_CHUTE_R = 0.5;
-/** Grip radius by prize rank (research: 0.55 / 0.45 / 0.35 / 0.28 cell): the claw centre inside it grabs, and a grab ALWAYS holds. */
-export const CLAW_GRIP_R = { common: 0.55, rare: 0.45, ultra_rare: 0.35, legendary: 0.28 } as const;
-/** After CLAW_HELP_AFTER misses on the same prize its grip radius grows by CLAW_HELP_R (said in the panel). */
-export const CLAW_HELP_AFTER = 2;
-export const CLAW_HELP_R = 0.05;
-/** A neighbour whose centre is within this of the claw centre touches a prong: the grab is "blocked" (a near miss). */
+// F1b SKILL TRY (owner 4 Dec "much too easy, no game element"): a try is 3 timed presses on a MOVING claw (claw.ts clawLanding). OWNER OPEN: every
+// number below; tuned so a decent player (timing spread 70 ms) wins about 1 in 3 and a sharp one (15 ms) most tries (claw.test.ts skill gate).
+/** Stage 1: the claw runs left to right and back along the rail at this speed (cells per second) until you press STOP. */
+export const CLAW_SWEEP_X = 3.0;
+/** Stage 2: then it runs back to front and back at this speed until you press STOP. */
+export const CLAW_SWEEP_Z = 2.2;
+/** Stage 3: the stop sets the claw head SWINGING front-back: amplitude (cells), period (ms) and a slow decay (ms); press DROP when it hangs straight. */
+export const CLAW_SWING_A = 0.35;
+export const CLAW_SWING_MS = 1000;
+export const CLAW_SWING_TAU_MS = 6000;
+/** A stage that waits this long stops (or drops) by itself. */
+export const CLAW_STAGE_MAX_MS = 9000;
+/** Prong reach by rank (cells): the landing point within it closes ON the prize; the grip = 1 - distance / reach (0..1, the grip meter). */
+export const CLAW_REACH_R = { common: 0.55, rare: 0.5, ultra_rare: 0.45, legendary: 0.42 } as const;
+/** Prize weight by rank: the grip needed to HOLD it all the way to the chute (below = it slips on the way up). Win radius = reach x (1 - hold). */
+export const CLAW_HOLD = { common: 0.55, rare: 0.65, ultra_rare: 0.74, legendary: 0.8 } as const;
+/** A neighbour whose centre is within this of the landing point is under a prong: the grip is multiplied by CLAW_BLOCK_GRIP. */
 export const CLAW_BLOCK_R = 0.35;
-/** Near miss: the claw centre within CLAW_NEAR_MULT x the grip radius closes on the edge and slides the prize CLAW_NUDGE toward the chute. */
-export const CLAW_NEAR_MULT = 1.5;
+export const CLAW_BLOCK_GRIP = 0.6;
+/** After CLAW_HELP_AFTER misses on the same prize the claw grips it CLAW_HELP_GRIP better (its win ring grows; said in the panel). */
+export const CLAW_HELP_AFTER = 2;
+export const CLAW_HELP_GRIP = 0.08;
+/** A prize that slips (or a prong edge within CLAW_NEAR_MULT x the reach) slides CLAW_NUDGE toward the chute; into the chute = won. */
+export const CLAW_NEAR_MULT = 1.4;
 export const CLAW_NUDGE = 0.25;
 /** The daily pile: how many prizes of each rank (research: 3 / 2 / 1); the SPECIAL pile adds legendary prizes. */
 export const CLAW_PILE_MIX = { common: 3, rare: 2, ultra_rare: 1, legendary: 0 } as const;

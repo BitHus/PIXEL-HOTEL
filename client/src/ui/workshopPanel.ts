@@ -234,7 +234,9 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     const tiers = GEAR_PIECES.filter((g) => g.slot === slot);
     const currentIndex = current ? tiers.findIndex((g) => g.id === current.id) : -1;
     const start = el('div', `forge-tier${current === null ? ' current' : ' done'}`);
-    start.append(el('div', 'catalog-name', START_PIECE[slot][0]), el('div', 'catalog-sub', START_PIECE[slot][1]));
+    const startInfo = el('div', 'catalog-info');
+    startInfo.append(el('div', 'catalog-name', START_PIECE[slot][0]), el('div', 'catalog-sub', START_PIECE[slot][1]));
+    start.append(startInfo);
     box.append(start);
     tiers.forEach((g, i) => {
       const state = i === currentIndex ? 'current' : i < currentIndex ? 'done' : g === next ? 'next' : 'locked';

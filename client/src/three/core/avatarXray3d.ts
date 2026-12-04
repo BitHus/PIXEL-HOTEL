@@ -1,0 +1,75 @@
+// NOTHING HIDES YOU, the last line (TESTER 4 DEC DAY 2 #1: on the castle square the new player's avatar stood behind a house roof and
+// only the walk ring showed). The town blocks fade (square/townFade3d.ts), but the baked outskirts row and the town wall do not, so the
+// player's own doll gets an X-RAY SILHOUETTE: a second skinned mesh on the SAME geometry and skeleton (no new triangles in memory, one
+// extra draw call; drawn only where something stands in front of the doll) in a soft warm cream. Order of the opaque pass: the world
+// (renderOrder 0), then the silhouette (1: depth test GREATER, no depth write: it paints only where a nearer surface hides the doll),
+// then the doll itself (2), so the doll's own arms never put a silhouette on its own body. Only on the square for now (indoors the bar
+// counter would show legs through it). No rules here.
+import * as THREE from 'three';
+
+/** The silhouette's colour (Endesga cream) and strength. */
+export const XRAY_COLOR = 0xead4aa;
+export const XRAY_OPACITY = 0.55;
+
+/** A material for the occluded parts: blended in the OPAQUE pass (CustomBlending keeps it out of the transparent list, so it draws
+ *  before the doll), depth test greater, pulled a hair toward the camera so the soles on the ground never count as hidden. */
+export function xrayMaterial(): THREE.MeshBasicMaterial {
+  return new THREE.MeshBasicMaterial({
+    color: XRAY_COLOR,
+    opacity: XRAY_OPACITY,
+    transparent: false,
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.SrcAlphaFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+    depthFunc: THREE.GreaterDepth,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -4,
+    fog: false,
+  });
+}
+
+export interface AvatarXray {
+  /** Every frame: `root` = the doll's root, `on` = the silhouette is wanted here. */
+  update(root: THREE.Object3D, on: boolean): void;
+}
+
+export function createAvatarXray(): AvatarXray {
+  const material = xrayMaterial();
+  let body: THREE.SkinnedMesh | null = null;
+  let ghost: THREE.SkinnedMesh | null = null;
+  const findBody = (root: THREE.Object3D): THREE.SkinnedMesh | null => {
+    for (const c of root.children) if ((c as THREE.SkinnedMesh).isSkinnedMesh && !c.userData.xray) return c as THREE.SkinnedMesh;
+    return null;
+  };
+  const drop = (): void => {
+    if (ghost) ghost.removeFromParent();
+    if (body) body.renderOrder = 0;
+    ghost = null;
+    body = null;
+  };
+  return {
+    update(root, on) {
+      const b = on ? findBody(root) : null;
+      if (b !== body) {
+        drop(); // a new look built a new mesh (setLook): follow it
+        if (!b) return;
+        body = b;
+        // Same geometry and skeleton: it bends with every pose. A child of the body with no offset = the same world matrix.
+        const g = new THREE.SkinnedMesh(b.geometry, material);
+        g.userData.xray = true;
+        g.bindMode = b.bindMode;
+        g.bind(b.skeleton, b.bindMatrix);
+        g.frustumCulled = false;
+        g.castShadow = false;
+        g.receiveShadow = false;
+        g.renderOrder = 1;
+        g.raycast = () => {}; // never picked
+        b.add(g);
+        b.renderOrder = 2;
+        ghost = g;
+      }
+    },
+  };
+}

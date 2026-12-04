@@ -49,9 +49,25 @@ export function townOpenScroll(view: { w: number; h: number }, stage: { w: numbe
 export const TOWN_FONT = { min: 11, max: 18, bigMin: 13, bigMax: 20 } as const;
 /** How much the pins and exit arrows grow at the largest zoom (1 = no growth). */
 export const TOWN_PIN_GROW = 1.35;
-/** Below this `t` the map is the OVERVIEW: no stall words; from it up more stall words may ask, all of them from TOWN_ALL_STALLS_T. */
-export const TOWN_OVERVIEW_T = 0.15;
+/** TESTER 4 DEC DAY 2 #6: the opening view carried NO stall names (only aria labels), so a pin read as a blank dot. Now the opening
+ *  zoom lets this share of the stall words ask for room (the label rule still drops a word that does not fit); more as you zoom in,
+ *  all of them from TOWN_ALL_STALLS_T. (TOWN_OVERVIEW_T 0 = there is no wordless overview any more.) */
+export const TOWN_OVERVIEW_T = 0;
+export const TOWN_OPEN_STALL_SHARE = 0.5;
 export const TOWN_ALL_STALLS_T = 0.55;
+
+/** Free px a word keeps from the board's visible edge when it is slid inside. */
+export const TOWN_LABEL_EDGE = 2;
+/** How far (px) to slide a word [at, at + size] so it sits inside the visible window [view, view + viewSize]; 0 = it already does
+ *  (or it is wholly out of view: a word far off the board is not dragged along). */
+export function labelShift(at: number, size: number, view: number, viewSize: number): number {
+  const lo = view + TOWN_LABEL_EDGE;
+  const hi = view + viewSize - TOWN_LABEL_EDGE;
+  if (at + size <= lo || at >= hi || size > hi - lo) return 0;
+  if (at < lo) return lo - at;
+  if (at + size > hi) return hi - (at + size);
+  return 0;
+}
 
 /** 0 at the opening zoom (or below), 1 at the largest zoom (or above). */
 export function townZoomT(zoom: number, open: number, max: number): number {
@@ -63,7 +79,8 @@ export function townZoomT(zoom: number, open: number, max: number): number {
 export function townStallCap(t: number, stalls: number): number {
   if (t < TOWN_OVERVIEW_T) return 0;
   if (t >= TOWN_ALL_STALLS_T) return stalls;
-  return Math.max(1, Math.ceil((stalls * (t - TOWN_OVERVIEW_T)) / (TOWN_ALL_STALLS_T - TOWN_OVERVIEW_T)));
+  const share = TOWN_OPEN_STALL_SHARE + ((1 - TOWN_OPEN_STALL_SHARE) * (t - TOWN_OVERVIEW_T)) / (TOWN_ALL_STALLS_T - TOWN_OVERVIEW_T);
+  return Math.min(stalls, Math.max(1, Math.ceil(stalls * share)));
 }
 
 export interface TownZoomLook {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TOWN_ALL_STALLS_T, TOWN_FONT, TOWN_KEEP_PAD, TOWN_OVERVIEW_T, TOWN_PIN_GROW, townFillZoom, townLabelH, townOpenScroll, townStallCap, townZoomLook, townZoomT } from './townMapView.ts';
+import { TOWN_ALL_STALLS_T, TOWN_FONT, TOWN_KEEP_PAD, TOWN_OPEN_STALL_SHARE, TOWN_OVERVIEW_T, TOWN_PIN_GROW, labelShift, townFillZoom, townLabelH, townOpenScroll, townStallCap, townZoomLook, townZoomT } from './townMapView.ts';
 
 describe('town map opening view (TESTER 4 DEC DAY #1, #4)', () => {
   it('the smallest zoom fills a tall phone board (no empty parchment above and below)', () => {
@@ -68,10 +68,10 @@ describe('TOWN MAP ZOOM: words and pins follow the zoom (owner 4 Dec)', () => {
     }
   });
 
-  it('level of detail: the overview shows no stall words, more show as you zoom in, all of them well before the largest zoom', () => {
-    expect(townStallCap(0, 11)).toBe(0);
-    expect(townStallCap(TOWN_OVERVIEW_T - 0.01, 11)).toBe(0);
-    expect(townStallCap(TOWN_OVERVIEW_T, 11)).toBe(1);
+  it('level of detail: the opening zoom already names half the stalls (TESTER 4 DEC DAY 2 #6), more as you zoom in, all well before the largest zoom', () => {
+    expect(townStallCap(0, 11)).toBe(6);
+    expect(townStallCap(TOWN_OVERVIEW_T, 11)).toBe(Math.ceil(11 * TOWN_OPEN_STALL_SHARE));
+    expect(townStallCap(0, 0)).toBe(0);
     expect(townStallCap(TOWN_ALL_STALLS_T, 11)).toBe(11);
     expect(townStallCap(1, 11)).toBe(11);
     let last = 0;
@@ -80,5 +80,16 @@ describe('TOWN MAP ZOOM: words and pins follow the zoom (owner 4 Dec)', () => {
       expect(c).toBeGreaterThanOrEqual(last);
       last = c;
     }
+  });
+
+  it('TESTER 4 DEC DAY 2 #6: a word that crosses the visible edge slides inside it; one inside or wholly out of view stays', () => {
+    // 'Grand Hotel' cut on the left: x -10..70 in a window 0..300 slides right by 12 (2 px edge).
+    expect(labelShift(-10, 80, 0, 300)).toBe(12);
+    expect(labelShift(260, 80, 0, 300)).toBe(298 - 340);
+    expect(labelShift(40, 80, 0, 300)).toBe(0);
+    expect(labelShift(-200, 80, 0, 300)).toBe(0);
+    expect(labelShift(400, 80, 0, 300)).toBe(0);
+    // the window scrolled: the same rule in stage px
+    expect(labelShift(95, 40, 100, 300)).toBe(7);
   });
 });

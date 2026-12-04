@@ -12,7 +12,7 @@ import {
 import { el, textButton } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
 import './recipeGrid.css';
-import { helpFold, iconBox, panelShell, reasonLine } from './panelShell.ts';
+import { helpFold, iconBox, panelShell } from './panelShell.ts';
 
 export interface CookingHooks {
   /** Start a batch of `qty` dishes on the open stove. */
@@ -122,7 +122,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     const b = textButton(n > 1 ? `Cook x${n}` : 'Cook', () => uid !== null && hooks.start(uid, f, n), can0 ? 'primary' : '');
     b.disabled = can < 1;
     r.append(slot, info, b);
-    if (can < 1) r.append(reasonLine(shortText(inputs)));
+    if (can < 1) b.title = shortText(inputs); // S-6: the chips already say what is missing
     return r;
   };
 

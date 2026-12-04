@@ -45,3 +45,15 @@
 /* Have/need: green when enough, red when short (the chip text stays dark on its light chip). */
 .recipe-grid .recipe-needs .need.ok { background: #a8e6b8; color: var(--night); box-shadow: 0 0 0 1px #265c42; }
 .recipe-grid .recipe-needs .need.short { background: #f6757a; color: var(--night); }
+
+/* S-6: a missing ingredient is a muted dark-red chip with cream text (the count 0/2 says it, no extra Need line); the dish name keeps full contrast; a button that cannot act looks plainly off. */
+.recipe-grid .recipe-needs .need.short,
+.workshop-panel .recipe-needs .need.short { background: #7a2e3a; color: #fff1d6; box-shadow: 0 0 0 1px #4a1a24; }
+.panel-frame.ui-panel .recipe-card.cant .catalog-name,
+.panel-frame.ui-panel .catalog-row.cant .catalog-name { opacity: 1; color: var(--ui-text, #f4e9d0); }
+.panel-frame.ui-panel .recipe-card .btn:disabled,
+.panel-frame.ui-panel .skill-card .btn:disabled { opacity: 0.5; background: transparent; box-shadow: 0 0 0 1px var(--ui-line); color: #a9b7cc; cursor: not-allowed; }
+
+/* S-13: the piece you own now = a dark plate with an orange left bar and light text (no cream on bright orange). */
+.forge-tier.current { background: var(--ui-cell, #262b44); border-color: transparent; box-shadow: inset 3px 0 0 var(--ui-accent, #feae34); color: var(--ui-text, #f4e9d0); }
+.forge-tier.current .catalog-name, .forge-tier.current .catalog-sub { color: var(--ui-text, #f4e9d0); }

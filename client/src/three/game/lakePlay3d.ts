@@ -295,6 +295,7 @@ export function setupLake3d(h: Lake3dHooks) {
     if (!active && !realmOn) { baitRow.style.display = 'none'; return; }
     const offers = baitOffers((await api.getInventory()).materials);
     if (pick && !offers.some((o) => o.family === pick!.family && o.dish === pick!.dish)) pick = null;
+    if (!active && !realmOn) { baitRow.style.display = 'none'; return; } // S-1: left while the bag was read
     baitRow.replaceChildren();
     const a = freeArea(window.innerWidth, window.innerHeight);
     placeBaitRow();
@@ -308,7 +309,7 @@ export function setupLake3d(h: Lake3dHooks) {
       baitRow.appendChild(b);
     };
     chip('No bait', pick === null, null);
-    for (const o of offers) chip(`${FAMILY_LABEL[o.family]}: ${o.name} (you have ${o.count})`, pick?.family === o.family && pick.dish === o.dish, o);
+    for (const o of offers) chip(`${FAMILY_LABEL[o.family]}: ${o.name} x${o.count}`, pick?.family === o.family && pick.dish === o.dish, o);
     baitRow.style.display = 'flex';
   }
 

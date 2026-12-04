@@ -57,6 +57,13 @@ describe('guide peek frame (safe rect)', () => {
     expect(dy).toBe(0);
   });
 
+  it('TESTER 4 DEC DAY 2 #1: keepAvatar never moves the view off the avatar; a target that fits with it is still framed', () => {
+    const r = safe(412, 915);
+    expect(peekShift({ x: 900, y: 400 }, { x: 200, y: 600 }, r, true)).toEqual({ dx: 0, dy: 0 });
+    const near = peekShift({ x: 380, y: 400 }, { x: 200, y: 500 }, r, true);
+    expect(near.dx).toBeLessThan(0);
+  });
+
   it('a tiny screen still gives a rect of at least 40 px and a shift that lands inside it', () => {
     const r = peekSafeRect({ free: { x: 12, y: 104, w: 120, h: 120 }, cardBottom: 0, hudLeft: 60, arrow: 64, side: 24 });
     expect(r.w).toBeGreaterThanOrEqual(40);

@@ -86,7 +86,8 @@
   right: calc(8px + env(safe-area-inset-right));
   display: flex;
   align-items: center;
-  gap: 6px;
+  /* TESTER 4 DEC DAY 2 #8: 6 px read as touching at 360 (the coin pill and the Menu disc); 10 px keeps them apart. */
+  gap: 10px;
   height: 48px;
   pointer-events: none;
 }

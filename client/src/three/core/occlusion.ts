@@ -67,14 +67,14 @@ function slab(o: number, d: number, lo: number, hi: number): boolean {
  * True when the box blocks the line from the avatar's chest to the camera. g = unit ground direction target -> camera. `grow` widens the
  * box on x and z (the hold test of a piece already faded). Scalar maths only: no arrays or objects per call (REVIEW 2 DEC M3).
  */
-export function occludesAvatar(box: Box3u, avatar: { x: number; z: number }, g: { x: number; z: number }, pitch: number = ISO_PITCH, grow = 0): boolean {
+export function occludesAvatar(box: Box3u, avatar: { x: number; z: number }, g: { x: number; z: number }, pitch: number = ISO_PITCH, grow = 0, y = OCCLUDE_AVATAR_Y): boolean {
   if (box.maxY - box.minY < OCCLUDE_MIN_HEIGHT) return false;
-  // The ray: P(s) = (ax + gx*cos*s, ay + sin*s, az + gz*cos*s); slab test on the three axes.
+  // The ray: P(s) = (ax + gx*cos*s, y + sin*s, az + gz*cos*s); slab test on the three axes (y = the chest unless a caller asks another height).
   const c = Math.cos(pitch);
   span.near = -Infinity;
   span.far = Infinity;
   if (!slab(avatar.x, g.x * c, box.minX - grow, box.maxX + grow)) return false;
-  if (!slab(OCCLUDE_AVATAR_Y, Math.sin(pitch), box.minY, box.maxY)) return false;
+  if (!slab(y, Math.sin(pitch), box.minY, box.maxY)) return false;
   if (!slab(avatar.z, g.z * c, box.minZ - grow, box.maxZ + grow)) return false;
   return span.near > OCCLUDE_NEAR && span.near < OCCLUDE_FAR;
 }

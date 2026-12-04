@@ -22,7 +22,7 @@ import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { guidePin } from '../game/guidePin.ts';
 import { squareFestival } from './squareFestival3d.ts';
-import { type TownZoomLook, type ViewBox, townFillZoom, townOpenScroll, townZoomLook } from './townMapView.ts';
+import { labelShift, type TownZoomLook, type ViewBox, townFillZoom, townOpenScroll, townZoomLook } from './townMapView.ts';
 import './townMap3d.css';
 
 export interface TownMapHooks {
@@ -299,7 +299,38 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
         return s;
       }),
     );
+    keepLabelsInView();
   }
+  /** TESTER 4 DEC DAY 2 #6: the stage is bigger than the board (a phone opens zoomed to fill it), so a word at the board's edge was cut
+   *  ('rand Hotel'). A word that crosses the visible edge slides inside it (labelShift) when at most half of it is cut; a word mostly out of view hides. */
+  function keepLabelsInView(): void {
+    const lay = lastLay;
+    if (!lay) return;
+    const vx = scroller.scrollLeft - stage.offsetLeft;
+    const vy = scroller.scrollTop - stage.offsetTop;
+    const vw = scroller.clientWidth;
+    const vh = scroller.clientHeight;
+    lay.labels.forEach((l, i) => {
+      const e = labels.children[i] as HTMLElement | undefined;
+      if (!e) return;
+      const dx = labelShift(l.x, l.w, vx, vw);
+      const dy = labelShift(l.y, l.h, vy, vh);
+      // A word mostly out of view would slide onto its neighbours: it waits off the board until a scroll brings its place in.
+      const away = Math.abs(dx) > l.w / 2 || Math.abs(dy) > l.h / 2;
+      const t = away || (dx === 0 && dy === 0) ? '' : `translate(${dx}px, ${dy}px)`;
+      if (e.style.transform !== t) e.style.transform = t;
+      const vis = away ? 'hidden' : '';
+      if (e.style.visibility !== vis) e.style.visibility = vis;
+    });
+  }
+  let labelFrame = 0;
+  scroller.addEventListener('scroll', () => {
+    if (labelFrame) return;
+    labelFrame = requestAnimationFrame(() => {
+      labelFrame = 0;
+      keepLabelsInView();
+    });
+  }, { passive: true });
   if (typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(() => sizeStage()).observe(scroller);
     new ResizeObserver(() => layout()).observe(stage);

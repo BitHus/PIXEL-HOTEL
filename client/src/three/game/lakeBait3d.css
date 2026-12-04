@@ -18,3 +18,9 @@
   line-clamp: 2;
 }
 #ui .lake-bait-chip.on { box-shadow: 0 0 0 2px var(--ui-accent); color: var(--ui-accent); }
+
+/* S-1: the bait row never shows over a panel (Travel, Bag...), the crypt or the mine; short labels clamp to 2 lines. */
+body.in-crypt3d #ui .lake-bait,
+body.in-mine3d #ui .lake-bait,
+#ui:has(.panel:not(.bag):not(.ch3d-body):not([hidden]):not(.panel-leaving)) .lake-bait { display: none !important; }
+#ui .lake-bait-chip { overflow-wrap: anywhere; hyphens: auto; font-size: 11px; line-height: 1.15; }

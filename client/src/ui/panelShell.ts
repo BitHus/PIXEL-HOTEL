@@ -6,6 +6,7 @@
 // tabBar fills .panel-tabs: the open tab is raised, warm orange and shows its name.
 
 import { el } from './dom.ts';
+import { scrollFade } from './scrollFade.ts';
 import { pixelIcon, pixelIconUrl, type IconName } from './pixelIcons.ts';
 import { tabIcon } from './tabIcons.ts';
 
@@ -25,6 +26,7 @@ export function panelShell(parent: HTMLElement, cls: string, title = ''): PanelS
   const frame = el('div', 'ui-panel panel-frame');
   const head = el('h2', 'panel-title plate', title);
   const body = el('div', 'panel-body');
+  scrollFade(body);
   const strip = el('div', 'panel-strip');
   frame.append(head, body);
   frame.append(strip);

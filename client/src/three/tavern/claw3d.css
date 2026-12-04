@@ -18,35 +18,90 @@
   height: 100%;
 }
 
-#ui .claw-steps {
-  display: flex;
-  gap: 6px;
+/* F1b: the stage hint over the view (1 / 3 ... 3 / 3). */
+#ui .claw-hint {
+  position: absolute;
+  left: 50%;
+  top: 8px;
+  transform: translateX(-50%);
+  padding: 3px 10px;
+  border-radius: var(--r-s);
+  background: rgba(24, 20, 37, 0.72);
+  color: #fee761;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+/* F1b: the grip meter (fill = grip, the line = the prize's weight). */
+#ui .claw-meter {
+  position: relative;
+  height: 22px;
   margin-top: 6px;
+  border-radius: var(--r-s);
+  background: rgba(0, 0, 0, 0.4);
+  overflow: hidden;
 }
 
-#ui .claw-step {
-  flex: 1;
-  min-height: 44px;
-  opacity: 0.7;
+#ui .claw-meter[hidden] {
+  display: none;
 }
 
-#ui .claw-step.on {
-  opacity: 1;
-  box-shadow: 0 0 0 2px var(--ui-accent);
+#ui .claw-meter-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0;
+  background: #f77622;
 }
 
-#ui .claw-slider {
-  width: 100%;
-  height: 44px;
-  margin: 2px 0;
-  accent-color: #feae34;
+#ui .claw-meter.holds .claw-meter-fill {
+  background: #63c74d;
+}
+
+#ui .claw-meter-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  margin-left: -1px;
+  background: #fee761;
+}
+
+#ui .claw-meter-text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ui-text);
+  text-shadow: 0 1px 0 #181425;
 }
 
 #ui .claw-drop {
   width: 100%;
-  min-height: 56px;
+  min-height: 64px;
+  margin-top: 6px;
   font-size: var(--fs-lg, 1.2em);
   letter-spacing: 1px;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+#ui .claw-drop.live {
+  box-shadow: 0 0 0 2px #fee761;
+  animation: claw-live 0.6s ease-in-out infinite alternate;
+}
+
+@keyframes claw-live {
+  from {
+    filter: brightness(1);
+  }
+  to {
+    filter: brightness(1.18);
+  }
+}
+
+#ui .claw-weight {
+  opacity: 0.75;
 }
 
 #ui .claw-result {

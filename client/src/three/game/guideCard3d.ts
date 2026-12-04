@@ -30,6 +30,10 @@ export interface GuideCard3dHooks {
   skipAll(): void;
   /** A step row was tapped in the free phase (null = back to the current one). */
   pick(id: string | null): void;
+  /** TESTER 4 DEC DAY 2 #3: the card auto-unfolds only in the tavern room (not the farm or the hotel). Missing = always. */
+  inTavern?(): boolean;
+  /** The steps the card already auto-unfolded for on this device (kept over reloads and room changes): each unfolds it ONCE. */
+  seen?: { has(id: string): boolean; add(id: string): void };
 }
 
 /** Away from the tavern rooms: the land (realm), the square, the lake view or a run (body classes set by those modes). */
@@ -195,10 +199,15 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     // I2d (owner 3 Dec): until the first pour the card unfolds itself, only in the tavern (TESTER 3 DEC 2: never on the land, square or
     // lake). TESTER 3 DEC EVENING #4: it held open as a big list through the pour and the serve; now it unfolds once per NEW step and
     // folds itself after GUIDE_V2_AUTO_FOLD_MS or at the player's first world press (guideAutoFold.ts).
+    // TESTER 4 DEC DAY 2 #3: it unfolded FULL (about 250 px) again on every room entry and page load; now a step the card already
+    // unfolded for on this device stays the one-line card, and only the tavern room unfolds it.
+    const curId = cur?.id ?? null;
+    if (curId !== null && curId !== autoShownFor && h.seen?.has(curId)) autoShownFor = curId;
     const wasAuto = autoOpened;
-    const r = autoFoldStep({ open, autoOpened, shownFor: autoShownFor }, guideV2HoldOpen(state), underPanel || awayFromTavern(), cur?.id ?? null);
+    const r = autoFoldStep({ open, autoOpened, shownFor: autoShownFor }, guideV2HoldOpen(state) && (h.inTavern?.() ?? true), underPanel || awayFromTavern(), curId);
     ({ open, autoOpened, shownFor: autoShownFor } = r.next);
     if (wasAuto && !autoOpened) hintOn = false;
+    if (r.startTimer && r.next.shownFor !== null) h.seen?.add(r.next.shownFor);
     if (r.startTimer) {
       window.clearTimeout(foldTimer);
       foldTimer = window.setTimeout(autoFold, GUIDE_V2_AUTO_FOLD_MS);

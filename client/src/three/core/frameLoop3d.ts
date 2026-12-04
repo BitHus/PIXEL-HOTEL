@@ -27,6 +27,8 @@ import type { FirstView3d } from './firstView3d.ts';
 import type { InputRouter3d } from './inputRouter3d.ts';
 import { FOLLOW_DEADZONE } from './isoCamera.ts';
 import { runStickOn } from './moveMode.ts';
+import { townAvatar } from '../square/townFade3d.ts';
+import { createAvatarXray } from './avatarXray3d.ts';
 import type { Particles3d } from './particles3d.ts';
 import type { Stage } from './stage.ts';
 
@@ -69,6 +71,8 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
   let last = performance.now();
   let t = 0;
   let frames = 0;
+  /** TESTER 4 DEC DAY 2 #1: the own doll shows as a soft silhouette where a roof or wall hides it (on the square). */
+  const xray = createAvatarXray();
   const runTicks = (now: number): void => {
     for (const tick of h.ticks) tick(now);
   };
@@ -140,6 +144,7 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     view.world.cutaway(g.x, g.z, dt);
     view.cutaway(g);
     view.fadeBlockers(me.c.root.position, g, now);
+    xray.update(me.c.root, townAvatar() !== null && me.c.root.visible);
     stage.renderer.render(stage.scene, rig.camera);
   });
 }

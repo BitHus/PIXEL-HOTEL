@@ -107,7 +107,7 @@ function list(title: string, bag: RunBag): HTMLElement {
   const lines = bagItems(bag);
   if (bag.gold > 0) {
     const g = el('div', 'away-total');
-    g.append(pixelIcon('coin'), el('span', '', `${bag.gold} ${moneyWords()}`));
+    g.append(pixelIcon('coin'), el('span', '', `${bag.gold} gold`));
     box.append(g);
   }
   if (bag.gems > 0) {
@@ -163,7 +163,7 @@ export function showRunResult(parent: HTMLElement, r: RunResult, backTo: string,
     const ok = textButton(`Back to the ${backTo}`, () => {
       shade.remove();
       resolve();
-    }, 'confirm-yes');
+    }, 'confirm-yes primary');
     row.append(ok);
     box.append(row);
     ok.focus();

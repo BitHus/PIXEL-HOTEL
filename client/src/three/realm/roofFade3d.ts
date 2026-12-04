@@ -11,7 +11,14 @@ export function easeRoof(now: number, goal: number, dtS: number): number {
 /** Puts the opacity on the roof mesh and its material. */
 export function applyRoofFade(mesh: THREE.Mesh, mat: THREE.Material, v: number): void {
   mesh.visible = v > 0.02;
-  mat.transparent = v < 1;
+  // TESTER 4 DEC DAY 2 #1 (the cause): three.js bakes 'opaque' into the shader (alpha forced to 1) while transparent is false, so a
+  // flip of `transparent` alone left the faded roof FULLY solid, and with depthWrite off it was drawn after the avatar: on top of it.
+  // The roof hid the avatar exactly when it was meant to show it. A flip now asks for the other shader variant (three caches both).
+  const see = v < 1;
+  if (mat.transparent !== see) {
+    mat.transparent = see;
+    mat.needsUpdate = true;
+  }
   mat.depthWrite = v >= 0.5;
   mat.opacity = v;
 }

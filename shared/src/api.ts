@@ -31,7 +31,7 @@ import type { LanternProblem, MidwinterView } from './events/midwinter.ts';
 import type { MidwinterStallView, MidwinterStallProblem } from './events/midwinterTickets.ts';
 import type { SeasonLook } from './seasons.ts';
 import type { AwaySummary } from './awaySummary.ts';
-import type { ClawAim, ClawOutcome, ClawRefusal, ClawView } from './claw.ts';
+import type { ClawInput, ClawOutcome, ClawRefusal, ClawView } from './claw.ts';
 import type { TrophyRow } from './trophies.ts';
 import type { CarnivalProblem, CarnivalView } from './carnivalGames.ts';
 import type { CarnivalGameId } from './carnivalGrounds.ts';
@@ -611,8 +611,8 @@ export interface GameAPI extends RealmGameAPI {
   getAwaySummary(lastSeenMs: number, tzOffsetMin: number): Promise<AwaySummary>;
   /** F1 THE TAVERN CLAW: today's visible prize pile, free tries and tavern tokens (lays out today's pile first, saved). */
   getClaw(tzOffsetMin: number): Promise<ClawView>;
-  /** F1: one try at aim (x, z in case cells): a free try first, then a token; the outcome is pure skill (claw.ts clawGrab). A won prize goes to the bag (ledger 'claw'). */
-  playClaw(aim: ClawAim, tzOffsetMin: number): Promise<{ outcome: ClawOutcome; prize: string | null; paidWith: 'free' | 'token'; gains: GainList; view: ClawView } | { refused: ClawRefusal }>;
+  /** F1b: one try = the three press times (ClawInput, clawMotion.ts clawLanding): a free try first, then a token; the outcome is pure skill (claw.ts clawGrab). A won prize goes to the bag (ledger 'claw'). */
+  playClaw(input: ClawInput, tzOffsetMin: number): Promise<{ outcome: ClawOutcome; prize: string | null; paidWith: 'free' | 'token'; gains: GainList; view: ClawView } | { refused: ClawRefusal }>;
   setMenuEntry(id: string, change: { on?: boolean; price?: number }): Promise<MenuRowView[] | null>;
   /** Step T1: moves qty mugs of one drink from the bag onto a tap (a whole number from 1; the tap holds at most TAP_CAP of ONE drink). False = refused. */
   loadTap(standUid: number, slot: number, drink: DrinkId, qty: number): Promise<boolean>;

@@ -85,8 +85,9 @@ function axisShift(lo: number, hi: number, a: number, b: number): number {
 /**
  * How far (dx, dy CSS px, like a finger drag) the view must move so the target ends inside `r`; with an avatar point given and both
  * fitting in `r` together, so that BOTH end inside (the avatar with PEEK_AVATAR_PAD round it). Already inside = { 0, 0 }.
+ * keepAvatar: when they do not fit together, no move (the avatar never leaves the view for a peek).
  */
-export function peekShift(target: { x: number; y: number }, avatar: { x: number; y: number } | null, r: PeekRect): { dx: number; dy: number } {
+export function peekShift(target: { x: number; y: number }, avatar: { x: number; y: number } | null, r: PeekRect, keepAvatar = false): { dx: number; dy: number } {
   const x0 = r.x;
   const x1 = r.x + r.w;
   const y0 = r.y;
@@ -95,6 +96,9 @@ export function peekShift(target: { x: number; y: number }, avatar: { x: number;
     const lo = { x: Math.min(target.x, avatar.x - PEEK_AVATAR_PAD), y: Math.min(target.y, avatar.y - PEEK_AVATAR_PAD) };
     const hi = { x: Math.max(target.x, avatar.x + PEEK_AVATAR_PAD), y: Math.max(target.y, avatar.y + PEEK_AVATAR_PAD) };
     if (hi.x - lo.x <= r.w && hi.y - lo.y <= r.h) return { dx: axisShift(lo.x, hi.x, x0, x1), dy: axisShift(lo.y, hi.y, y0, y1) };
+    // TESTER 4 DEC DAY 2 #1/#2: the town peek left the avatar off screen (the door is far across the square): with keepAvatar a target
+    // that cannot share the view with the avatar does not move the camera at all; the guide's edge arrow points the way instead.
+    if (keepAvatar) return { dx: 0, dy: 0 };
   }
   return { dx: axisShift(target.x, target.x, x0, x1), dy: axisShift(target.y, target.y, y0, y1) };
 }

@@ -7,7 +7,7 @@ import { brewCards, brewMs, brewReadyInMs, getDrinkType, getMaterialType, canBre
 import { el, textButton } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
 import './recipeGrid.css';
-import { helpFold, iconBox, panelShell, reasonLine } from './panelShell.ts';
+import { helpFold, iconBox, panelShell } from './panelShell.ts';
 import { rankName } from './rank.ts';
 import { cookTimeText, needChip, shortText, vesselBar } from './cookingPanel.ts';
 import { moneyWords } from './moneyWord.ts';
@@ -60,7 +60,7 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
     const b = textButton('Brew', () => uid !== null && hooks.start(uid, c.id), c.can ? 'primary' : '');
     b.disabled = !c.can;
     row.append(iconBox(materialIconUrl(c.id)), info, b);
-    if (!c.can) row.append(reasonLine(shortText(c.inputs)));
+    if (!c.can) b.title = shortText(c.inputs); // S-6
     return row;
   };
 

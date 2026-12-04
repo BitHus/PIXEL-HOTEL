@@ -143,7 +143,7 @@ export function createSkillsPanel(parent: HTMLElement, hooks: SkillsHooks): Skil
     if (maxed) action.append(el('span', 'skill-done', 'Max'));
     else if (notActiveYet(n)) action.append(el('span', 'skill-done', 'Soon'));
     else {
-      const buy = textButton(`Learn (${n.nextCost})`, () => void learn(n), n.problem === null ? 'primary' : '');
+      const buy = textButton(n.problem !== null && lock ? 'Locked' : `Learn (${n.nextCost})`, () => void learn(n), n.problem === null ? 'primary' : '');
       buy.disabled = n.problem !== null || busy;
       buy.title = lock || `Costs ${n.nextCost} skill point${n.nextCost === 1 ? '' : 's'}`;
       action.append(buy);

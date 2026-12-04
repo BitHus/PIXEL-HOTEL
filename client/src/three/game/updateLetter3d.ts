@@ -12,6 +12,7 @@ import type { SaveStorage } from '../../api/saveStorage.ts';
 import { el } from '../../ui/dom.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { birdBody, birdWing, bundleArt, doodleArt, sealArt } from './letterArt3d.ts';
+import { scrollFade } from '../../ui/scrollFade.ts';
 import './updateLetter3d.css';
 
 const READ_KEY = 'updateLetterRead';
@@ -103,6 +104,7 @@ export function setupUpdateLetter3d(h: UpdateLetter3dHooks) {
   function showLetter(l: UpdateLetter, past: boolean, welcome = false): void {
     const head = letterHead(badgeOf(sealArt(l.seal, 3)), welcome ? 'Welcome' : letterStamp(l.id), l.title);
     const body = el('div', 'letter-body');
+    scrollFade(body);
     body.append(...l.lines.map((t) => el('p', 'letter-line', t)));
     if (l.ps) body.append(el('p', 'letter-ps', l.ps));
     const sign = el('div', 'letter-sign');
@@ -134,6 +136,7 @@ export function setupUpdateLetter3d(h: UpdateLetter3dHooks) {
   function showBundle(): void {
     const head = letterHead(badgeOf(bundleArt(2), true), `${letters.length} letters`, 'Past letters');
     const body = el('div', 'letter-body');
+    scrollFade(body);
     for (const l of letters) {
       const b = el('button', 'letter-old');
       b.type = 'button';

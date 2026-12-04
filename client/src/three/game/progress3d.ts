@@ -97,6 +97,8 @@ export interface Progress3dHooks {
 }
 
 const FISH_IDS = CATCH_TYPES.map((c) => c.id);
+/** Device guide storage: the steps the guide card already unfolded for (comma list of step ids). */
+const GUIDE_CARD_SEEN_KEY = 'pixel-hotel.guide-card-seen';
 /** Guide peek: a pointed-at target is eased into the free area (core/freeArea.ts); the arrow needs room above the target. */
 const PEEK_ARROW = 64;
 const PEEK_SIDE = 24;
@@ -400,13 +402,13 @@ export function setupProgress3d(h: Progress3dHooks) {
   const meAt = new THREE.Vector3();
   /** PEEK FRAME (TESTER 4 DEC DAY #1, guidePeek.ts): the move that brings the target (screen `s`), and the avatar when both fit, inside
    *  the safe rect: under the top bar / guide card, above the bottom, PEEK_HUD_GAP left of the right HUD column. */
-  const peekFrame = (s: { x: number; y: number }, cardBottom: number): { dx: number; dy: number } => {
+  const peekFrame = (s: { x: number; y: number }, cardBottom: number, keepAvatar = false): { dx: number; dy: number } => {
     const col = ui.querySelector<HTMLElement>('.hud3d-col');
     const cr = col && col.offsetParent !== null ? col.getBoundingClientRect() : null;
     const hudLeft = cr && cr.width > 0 ? cr.left : null;
     const rect = peekSafeRect({ free: freeArea(innerWidth, innerHeight), cardBottom, hudLeft, arrow: PEEK_ARROW, side: PEEK_SIDE });
     const a = h.avatar();
-    return peekShift(s, h.toScreen(meAt.set(a.x, 0.8, a.z)), rect);
+    return peekShift(s, h.toScreen(meAt.set(a.x, 0.8, a.z)), rect, keepAvatar);
   };
   let frameAt = performance.now();
   let peekOld = PEEK_IDLE;
@@ -463,6 +465,8 @@ export function setupProgress3d(h: Progress3dHooks) {
     v2Card.update(v2, null);
     if (guide.state.active) guide.skip(); // the old first-steps pointer must not come back for a returning player
   };
+  /** TESTER 4 DEC DAY 2 #3: the steps the guide card already unfolded for on this device (device guide storage, no save change). */
+  const cardSeen = new Set((v2Store.get(GUIDE_CARD_SEEN_KEY) ?? '').split(',').filter((x) => x !== ''));
   const v2Card = createGuideCard3d(ui, {
     skipOne: () => {
       const cur = guideV2Forced(v2);
@@ -472,6 +476,14 @@ export function setupProgress3d(h: Progress3dHooks) {
     pick: (id) => {
       v2Picked = id;
       v2Card.update(v2, v2Picked);
+    },
+    inTavern: () => h.roomKind() === 'shop',
+    seen: {
+      has: (id) => cardSeen.has(id),
+      add: (id) => {
+        cardSeen.add(id);
+        v2Store.set(GUIDE_CARD_SEEN_KEY, [...cardSeen].join(','));
+      },
     },
   });
   panels.onChange(() => {
@@ -631,7 +643,16 @@ export function setupProgress3d(h: Progress3dHooks) {
   const hl = createHighlight3d(h.scene);
   let hlDom: HTMLElement | null = null;
   let glowDom: HTMLElement | null = null;
+  /** TESTER 4 DEC DAY 2 #2: where the edge arrow points this frame (an off-screen world target of the V2 guide), null = none. */
+  let v2Edge: { x: number; y: number } | null = null;
   const v2Frame = (now: number): void => {
+    v2Edge = null;
+    v2FrameMarks(now);
+    // The 3D mark stands on the target; once it is OFF the screen (the peek is used once, then the player walked away) the old
+    // pointer shows only as the edge arrow pointing the way (guidePointer.ts clamps it inside the screen), never as a second ring.
+    if (v2On()) pointer.place(v2Edge);
+  };
+  const v2FrameMarks = (now: number): void => {
     hl.tick(now);
     const step = v2On() ? ((v2Picked ? guideV2Step(v2Picked) : null) ?? guideV2Forced(v2) ?? guideV2Current(v2)) : null;
     // START IN THE TOWN: on the square a step that lives elsewhere points at Worlds, and the Travel map pulses the pin it needs.
@@ -654,7 +675,6 @@ export function setupProgress3d(h: Progress3dHooks) {
       const leave = (): HTMLElement | null =>
         (there?.pin === 'tavern' ? document.querySelector<HTMLElement>('.town-map .tw-pin.pin-tavern') : null) ?? document.querySelector<HTMLElement>('.town-map .tw-travel');
       // OWNER 4 Dec: no frame laid over the button; the button ITSELF glows and pulses (class g2-glow), so it is clear where to press.
-      pointer.placeOn(null);
       const glowTarget =
         at === 'worlds' ? hudButtonEl('worlds') : at === 'pin' && there?.pin ? document.querySelector<HTMLElement>(`.travel-map .tm-pin.pin-${there.pin}`) : at === 'leave' ? leave() : null;
       if (glowTarget !== glowDom) {
@@ -678,6 +698,8 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (spot?.kind !== 'world') return hl.hide();
     if (station !== null) hl.hide();
     else hl.place(spot.x, spot.y, spot.z, spot.box);
+    const scr = h.toScreen(top.set(spot.x, spot.y + 0.6, spot.z));
+    if (scr.x < 0 || scr.y < 0 || scr.x > innerWidth || scr.y > innerHeight) v2Edge = { x: scr.x, y: scr.y };
     // PEEK ONCE (guidePeek.ts, owner bug 4 Dec): only an explicit step target may ease the view, once; the brew-wait barrel (a passive
     // ready mark, waitStep) never does, so a filled barrel or any ready station can no longer lock the camera.
     const explicit = there?.target ?? step?.target ?? null;
@@ -690,7 +712,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     }
     const s = h.toScreen(top.set(spot.x, spot.y + 0.6, spot.z));
     const card = v2Card.el.getBoundingClientRect();
-    const { dx, dy } = peekFrame(s, v2Card.isOpen ? card.bottom : 0);
+    const { dx, dy } = peekFrame(s, v2Card.isOpen ? card.bottom : 0, true);
     const k = 1 - Math.exp(-Math.min(0.1, (now - v2At) / 1000) * PEEK_RATE);
     if (Math.abs(dx) + Math.abs(dy) > 1) h.nudge(dx * k, dy * k);
     v2At = now;
