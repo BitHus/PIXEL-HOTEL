@@ -30,9 +30,44 @@
 .book-card.book-sighting {
   border-style: dashed;
 }
-/* WA3: a rare critter of the weather gets the rare frame (placeholder by the coder; the artist may restyle). */
+/* WA3 RARE FRAME (artist round 1): a rare critter of the weather. Found = the cream card in a 2 px rare-blue frame with a thin ink line
+   outside, a soft sky wash at the top and a small blue gem in the top-left corner; not yet seen = the dark card with a faint blue frame,
+   so you know a rare one exists. The picked ring (candle) still wins. Specificity beats the Lantern Dark card rules (lantern.css). */
 .book-card.book-land-rare:not(.unseen) {
   border-color: var(--rank-rare, #0099db);
+}
+#ui .panel-frame.ui-panel .book-card.book-land-rare {
+  position: relative;
+  border-style: solid;
+}
+#ui .panel-frame.ui-panel .book-card.book-land-rare:not(.unseen) {
+  background: linear-gradient(180deg, rgba(44, 232, 245, 0.22) 0%, rgba(44, 232, 245, 0) 42%), #ead4aa var(--specks);
+  box-shadow: inset 0 0 0 2px var(--rank-rare, #0099db), inset 0 0 0 3px rgba(255, 255, 255, 0.55), 0 0 0 1px #124e89, 0 2px 0 var(--ui-line, #181425);
+}
+#ui .panel-frame.ui-panel .book-card.book-land-rare.unseen {
+  box-shadow: inset 0 0 0 1px rgba(0, 153, 219, 0.6), inset 0 1px 0 var(--ui-lit, #3a4466);
+}
+#ui .panel-frame.ui-panel .book-card.book-land-rare.picked {
+  box-shadow: inset 0 0 0 2px var(--rank-rare, #0099db), 0 0 0 2px var(--ui-accent, #feae34);
+}
+/* The corner gem: a blue diamond with a white glint up-left (light from the top-left), an ink outline. */
+#ui .panel-frame.ui-panel .book-card.book-land-rare::before {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  width: 9px;
+  height: 9px;
+  transform: rotate(45deg);
+  background: linear-gradient(135deg, #ffffff 0 22%, #2ce8f5 22% 50%, #0099db 50% 100%);
+  box-shadow: 0 0 0 1px #181425;
+  pointer-events: none;
+}
+#ui .panel-frame.ui-panel .book-card.book-land-rare.unseen::before {
+  opacity: 0.45;
+}
+#ui .panel-frame.ui-panel .book-card.book-land-rare:not(.unseen) .book-name {
+  color: #124e89;
 }
 
 /* The pixel icon of a land card fills the icon well like the item art does. */

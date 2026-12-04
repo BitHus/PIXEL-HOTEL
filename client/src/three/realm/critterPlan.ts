@@ -51,8 +51,13 @@ export const CRITTER_AWAY_MS = { bird: 9000, frog: 7000 } as const;
 export const CRITTER_LAND_MS = 600;
 /** The plan's promise: a critter reacts within this many ms of the avatar entering its radius (the step reacts in the same frame). */
 export const CRITTER_REACT_MS = 300;
-/** LW6's share of the life layer budget: ONE instanced box mesh, under 800 triangles (WA3's one rare critter included). */
-export const CRITTER_BUDGET = { calls: 1, tris: 800 } as const;
+/**
+ * LW6's share of the life layer budget: ONE instanced box mesh for the common critters + (WA3 art round 1) ONE soft-baked mesh for the
+ * one rare critter while it is out (rareCritterModel.ts). Was { calls: 1, tris: 800 } with the rare one as boxes; raised +400 tris, +1 call.
+ */
+export const CRITTER_BUDGET = { calls: 2, tris: 1200 } as const;
+/** WA3: the most triangles one rare critter's soft model may have (rareCritterModel.test.ts measures each). */
+export const RARE_SOFT_TRIS_MAX = 520;
 
 /** A box part with an animation role (head = nibble / peck dip, wings = flap in flight, claw = snip). */
 export interface CritterPart extends BoxPart {
@@ -93,7 +98,7 @@ export const CRITTER_MODELS: Readonly<Record<CritterKind, readonly CritterPart[]
     { x: -0.04, y: 0.12, z: 0.06, sx: 0.03, sy: 0.05, sz: 0.03, pal: 'ink' },
     { x: 0.04, y: 0.12, z: 0.06, sx: 0.03, sy: 0.05, sz: 0.03, pal: 'ink' },
   ],
-  // WA3 rare critters (look only; placeholder boxes until the artist's pass): a tall pale heron, a glowing frog, a silver hare, a snow fox.
+  // WA3 rare critters: the OLD placeholder boxes (kept as data; since art round 1 the game draws the soft models of rareCritterModel.ts).
   mist_heron: [
     { x: 0, y: 0.32, z: 0, sx: 0.14, sy: 0.14, sz: 0.24, pal: 'silver' },
     { x: -0.03, y: 0.12, z: 0, sx: 0.03, sy: 0.24, sz: 0.03, pal: 'slate' },
@@ -127,12 +132,10 @@ export const CRITTER_MODELS: Readonly<Record<CritterKind, readonly CritterPart[]
     { x: 0, y: 0.2, z: -0.26, sx: 0.09, sy: 0.09, sz: 0.2, pal: 'silver', rx: 0.4 },
   ],
 };
-const RARE_PARTS_MAX = Math.max(...(['mist_heron', 'glow_frog', 'silver_hare', 'snow_fox'] as const).map((k) => CRITTER_MODELS[k].length));
-
-/** The most box parts the critters can draw at once (the instanced mesh's size): every common critter + the one rare. */
-export const CRITTER_PARTS_MAX = CRITTER_KINDS.reduce((n, k) => n + CRITTER_MAX[k] * CRITTER_MODELS[k].length, 0) + RARE_PARTS_MAX;
-/** Worst case triangles (every critter out). */
-export const CRITTER_TRIS_MAX = CRITTER_PARTS_MAX * BOX_TRIS;
+/** The most box parts the critters can draw at once (the instanced mesh's size): every common critter (the rare one has its own mesh). */
+export const CRITTER_PARTS_MAX = CRITTER_KINDS.reduce((n, k) => n + CRITTER_MAX[k] * CRITTER_MODELS[k].length, 0);
+/** Worst case triangles (every critter out + the one rare critter's soft model). */
+export const CRITTER_TRIS_MAX = CRITTER_PARTS_MAX * BOX_TRIS + RARE_SOFT_TRIS_MAX;
 
 /** Stable 0..1 hash of three integers. */
 export function critterHash(a: number, b: number, c: number): number {

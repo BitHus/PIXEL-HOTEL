@@ -1,7 +1,7 @@
 // LW5 ARRIVAL plan: the glide, the still shot, the signpost arms and spot, the first-day guide glint, the birds, the device memory.
 import { describe, expect, it } from 'vitest';
 import { dailyFinds, decodeRealm, getCell, newRealm, R_AIR, realmLandmarks } from '@pixel-hotel/shared';
-import { ARRIVAL, ARRIVAL_RIDGE_Y, arrivalSpot, birdPerches, birdPose, glideFrom, glidePose, guideGlint, punchEdge, readArrival, signArms, signSpot, writeArrival } from './realmArrivalPlan.ts';
+import { ARRIVAL, ARRIVAL_RIDGE_Y, arrivalSpot, birdPerches, birdPose, glideFrom, glidePose, guideGlint, punchEdge, readArrival, SIGN_HUD_RIGHT, signArms, signCardX, signSpot, writeArrival } from './realmArrivalPlan.ts';
 import { frontPlan, groundY } from './tavernFrontPlan.ts';
 
 const SEEDS = [1, 7, 42, 4242, 90001];
@@ -195,5 +195,19 @@ describe('I2a punchEdge', () => {
     };
     const g = (x: number, z: number): number => (z === 10 && (x === 13 || x === 11) ? 4 : 5);
     expect(punchEdge(door, k, g)).toEqual({ x: 14, y: 4, z: 10 });
+  });
+});
+
+describe('signpost card clamp', () => {
+  it('on a phone the card never runs under the right HUD column; on screen everywhere', () => {
+    for (const vw of [360, 412]) {
+      for (const cx of [-50, 0, 100, 300, vw - 10, vw + 80]) {
+        const x = signCardX(cx, 150, vw);
+        expect(x + 75).toBeLessThanOrEqual(vw - SIGN_HUD_RIGHT);
+        expect(x - 75).toBeGreaterThanOrEqual(8);
+      }
+    }
+    expect(signCardX(500, 150, 1000)).toBe(500); // desktop: where the post is
+    expect(signCardX(995, 150, 1000)).toBe(1000 - 8 - 75);
   });
 });

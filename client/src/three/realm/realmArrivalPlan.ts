@@ -288,3 +288,18 @@ export function punchEdge(door: Pt3, kindAt: (x: number, y: number, z: number) =
     }
   return best ? best.at : null;
 }
+
+/** Phones (CSS width <= this) keep a right HUD column (the corner stack) that a world card must stay clear of. */
+export const SIGN_PHONE_MAX_W = 680;
+/** The right HUD column on a phone (px): a card's right edge stays at least this far from the screen's right edge. */
+export const SIGN_HUD_RIGHT = 72;
+/**
+ * The signpost card's centre x (it is drawn centred over the post): clamped so the whole card stays on screen with an 8 px margin, and on a
+ * phone its right edge stays at x <= innerWidth - SIGN_HUD_RIGHT (never under the right HUD column). A card wider than the room is centred in it.
+ */
+export function signCardX(cx: number, w: number, vw: number): number {
+  const right = vw <= SIGN_PHONE_MAX_W ? SIGN_HUD_RIGHT : 8;
+  const lo = 8 + w / 2;
+  const hi = vw - right - w / 2;
+  return hi < lo ? (8 + vw - right) / 2 : Math.min(hi, Math.max(lo, cx));
+}

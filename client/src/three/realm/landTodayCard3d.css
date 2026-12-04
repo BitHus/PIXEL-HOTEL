@@ -1,37 +1,114 @@
-/* WA2 TODAY ON THE LAND card (landTodayCard3d.ts). PLACEHOLDER look by the coder for the artist: under the top bar, centred, small,
-   the signpost card's colours. A tap keeps it (rl3d-today-kept), a second tap or a swipe closes it. */
+/* WA2 TODAY ON THE LAND card (landTodayCard3d.ts), artist round 1: a LANTERN DARK card (night 92 %, 1 px ink line, lit top edge, candle
+   accent; skin.css UIR-1 tokens) under the top bar, centred (on a phone in the lane left of the corner stack: core/hud3d.css LF2).
+   Head row = candle title + a 44 px close cross; each line has a small candle diamond; 'While you were away' sits under a slate rule.
+   A tap keeps it (rl3d-today-kept: a candle ring + a candle left edge), a second tap, a swipe or the cross closes it.
+   Position and width live in the plain .rl3d-today rule (hud3d.css overrides them on phones); the look rules use .ui-panel.ui-panel. */
 .rl3d-today {
   position: fixed;
   z-index: 9;
-  top: calc(56px + env(safe-area-inset-top));
+  /* Under the top bar AND under the guide line when it shows (--ft-bottom; the guide floor while #ui.g2-on), like the quest card. */
+  top: max(calc(var(--hud3d-top-h, 52px) + 4px + env(safe-area-inset-top)), calc(var(--ft-bottom, 0px) + 6px));
   left: 50%;
   transform: translateX(-50%);
   width: max-content;
+  min-width: min(220px, calc(100vw - 96px));
   max-width: min(320px, calc(100vw - 24px));
-  font-family: var(--font);
-  font-size: 13px;
-  line-height: 18px;
-  color: #ead4aa;
-  background: #181425e6;
-  border: 2px solid #733e39;
-  border-radius: 8px;
-  padding: 6px 10px 8px;
+  box-sizing: border-box;
   touch-action: none;
   user-select: none;
+  -webkit-user-select: none;
+}
+#ui.g2-on .rl3d-today {
+  top: max(calc(var(--hud3d-top-h, 52px) + 4px + env(safe-area-inset-top)), calc(var(--ft-bottom, 0px) + 6px), calc(var(--hud3d-top-h, 52px) + 4px + 48px + 6px + env(safe-area-inset-top)));
 }
 .rl3d-today[hidden] {
   display: none;
 }
-.rl3d-today-kept {
-  border-color: #feae34;
+.ui-panel.ui-panel.rl3d-today {
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ui-text, #ead4aa);
+  background: var(--ui-bg, rgba(38, 43, 68, 0.92));
+  border-radius: 6px;
+  padding: 0 0 10px;
+  box-shadow: inset 0 1px 0 var(--ui-lit, #3a4466), 0 0 0 1px var(--ui-line, #181425), 0 3px 0 rgba(24, 20, 37, 0.55);
+}
+.ui-panel.ui-panel.rl3d-today.rl3d-today-kept {
+  box-shadow: inset 3px 0 0 var(--ui-accent, #feae34), inset 0 1px 0 var(--ui-lit, #3a4466), 0 0 0 1px var(--ui-accent, #feae34), 0 3px 0 rgba(24, 20, 37, 0.55);
+}
+.rl3d-today-top {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-left: 12px;
 }
 .rl3d-today-head {
-  color: #feae34;
-  margin-bottom: 2px;
+  flex: 1 1 auto;
+  color: var(--ui-accent, #feae34);
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 0 var(--ui-line, #181425);
 }
-.rl3d-today-away {
-  margin-top: 6px;
+.ui-panel.ui-panel.rl3d-today .rl3d-today-x {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  margin: 0 0 0 4px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  box-shadow: none;
+  color: var(--ui-muted, #8b9bb4);
+  font-family: var(--font);
+  font-size: 22px;
+  line-height: 44px;
+  text-align: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.ui-panel.ui-panel.rl3d-today .rl3d-today-x:hover,
+.ui-panel.ui-panel.rl3d-today .rl3d-today-x:focus-visible {
+  color: var(--ui-text, #ead4aa);
+  background: rgba(24, 20, 37, 0.45);
+  outline: none;
+}
+.ui-panel.ui-panel.rl3d-today .rl3d-today-x:active {
+  color: var(--ui-accent, #feae34);
+}
+.rl3d-today-line {
+  position: relative;
+  padding: 1px 14px 1px 28px;
+  overflow-wrap: break-word;
+}
+/* A small candle diamond in front of each line. */
+.rl3d-today-line::before {
+  content: '';
+  position: absolute;
+  left: 14px;
+  top: 8px;
+  width: 6px;
+  height: 6px;
+  background: var(--ui-accent, #feae34);
+  transform: rotate(45deg);
+  box-shadow: 0 0 0 1px var(--ui-line, #181425);
+}
+/* 'While you were away': a slate rule, then a smaller head in the text colour. */
+.rl3d-today-head.rl3d-today-away {
+  margin: 8px 12px 2px;
+  padding-top: 6px;
+  border-top: 1px solid var(--ui-lit, #3a4466);
+  color: var(--ui-text, #ead4aa);
+  opacity: 0.85;
+  font-size: 13px;
 }
 .rl3d-sign-today {
   color: #feae34;
+}
+/* An open side panel (Book, Bag, Catalog ...) covers the world: the world cards (this card and the signpost card) step out of its way. */
+body:has(#ui .panel:not([hidden]):not(.panel-leaving)) :is(.rl3d-today, .rl3d-sign) {
+  visibility: hidden;
 }

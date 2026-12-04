@@ -12,7 +12,7 @@ import { lifeFlags } from '../../api/lifeFlags.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { Screen } from '../core/input.ts';
 import { hex } from '../kit.ts';
-import { ARRIVAL, ARRIVAL_SEEN_KEY, type ArrivalMemory, type ArrivalSpot, type BirdPose, birdPerches, birdPose, type GlidePose, glideFrom, glidePose, guideGlint, type Pt3, punchEdge, readArrival, type SignArm, signArms, signSpot, writeArrival } from './realmArrivalPlan.ts';
+import { ARRIVAL, ARRIVAL_SEEN_KEY, type ArrivalMemory, type ArrivalSpot, type BirdPose, birdPerches, birdPose, type GlidePose, glideFrom, glidePose, guideGlint, type Pt3, punchEdge, readArrival, type SignArm, signArms, signCardX, signSpot, writeArrival } from './realmArrivalPlan.ts';
 import { groundY } from './tavernFrontPlan.ts';
 
 /** Instances: signpost (post, cap, 3 arms, 3 tips) + birds x 3 parts + the glint's 2 bars. */
@@ -292,7 +292,7 @@ export function createRealmArrival3d(h: RealmArrivalHooks) {
         const inView = c.x > 0 && c.y > 0 && c.x < innerWidth && c.y < innerHeight;
         card.hidden = !inView;
         if (inView) {
-          card.style.left = `${Math.round(c.x)}px`;
+          card.style.left = `${Math.round(signCardX(c.x, card.offsetWidth, innerWidth))}px`;
           card.style.top = `${Math.round(c.y)}px`;
           // Each arrow points the arm's way ON SCREEN (the camera turns).
           const o = h.toScreen(v.set(s.at.x + 0.5, s.at.y + 1.5, s.at.z + 0.5));

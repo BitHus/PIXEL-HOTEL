@@ -77,6 +77,8 @@ export function createLandTodayCard3d(ui: HTMLElement): LandTodayCard3d {
     const d = down;
     down = null;
     if (!d) return;
+    // The 44 px close cross (artist round 1) closes at once.
+    if ((e.target as Element | null)?.closest?.('.rl3d-today-x')) return hide();
     if (Math.hypot(e.clientX - d.x, e.clientY - d.y) >= SWIPE_PX || kept) return hide();
     // A tap keeps it (no timer) until the next tap.
     kept = true;
@@ -91,7 +93,15 @@ export function createLandTodayCard3d(ui: HTMLElement): LandTodayCard3d {
       hide();
       if (!t) return null;
       lines = [...t.today, ...t.away];
-      const parts: HTMLElement[] = [el('div', 'rl3d-today-head', 'Today on the land')];
+      const x = el('button', 'rl3d-today-x', '×');
+      x.type = 'button';
+      x.setAttribute('aria-label', 'Close');
+      x.addEventListener('click', (e) => {
+        if (e.detail === 0) hide(); // keyboard (a pointer tap closes on pointerup)
+      });
+      const top = el('div', 'rl3d-today-top');
+      top.append(el('div', 'rl3d-today-head', 'Today on the land'), x);
+      const parts: HTMLElement[] = [top];
       for (const l of t.today) parts.push(el('div', 'rl3d-today-line', l));
       if (t.away.length > 0) {
         parts.push(el('div', 'rl3d-today-head rl3d-today-away', 'While you were away'));
