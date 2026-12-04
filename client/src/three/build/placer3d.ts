@@ -5,19 +5,21 @@
 import * as THREE from 'three';
 import {
   getFurnitureType, moveGhost, moveItem, nextInventoryUid, planGhost, ridersOf, rotateGhost, startMovePlacing, startNewPlacing,
-  footprintRect, wallItemRect, type FurnitureItem, type Placement, type PlacingSession, type Point, type Room,
+  footprintRect, wallItemRect, PLACE_FREE_FOOT, type FurnitureItem, type Placement, type PlacingSession, type Point, type Room, type SideWall, type SnapMode,
 } from '@pixel-hotel/shared';
 import { dropFlames, U } from '../kit.ts';
 import { furnitureModel } from '../models.ts';
 import { YAW } from '../core/facing.ts';
-import { itemPose3d } from '../room/itemPose.ts';
+import { freeYaw, itemPose3d, WALL_YAW } from '../room/itemPose.ts';
 import { surfaceY } from '../room/roomView.ts';
 
 export interface Placer3dHooks {
   room(): Room;
   /** All items (placed and in the bag), as the GameAPI last returned them. */
   items(): readonly FurnitureItem[];
-  commit(s: PlacingSession, snap: boolean): Promise<boolean>;
+  commit(s: PlacingSession, snap: SnapMode): Promise<boolean>;
+  /** FP1: true while the build bar's Snap to grid is on (small decor goes to cell middles and turns by quarters). */
+  gridSnap?(): boolean;
   /** The session started, ended, moved or turned. */
   changed(): void;
 }
@@ -95,12 +97,24 @@ export class Placer3d {
   get center(): Point | null {
     return this.session?.center ?? null;
   }
+  /** FP1: how the ghost snaps now: whole px with Shift, cell middles with Snap to grid, else the fine 4 px. */
+  get snap(): SnapMode {
+    return this.shift ? false : this.h.gridSnap?.() ? 'grid' : true;
+  }
+  /** FP1: the wall side the ghost of a wall piece aims at (null = a back wall). */
+  get side(): SideWall | null {
+    return this.session?.side ?? null;
+  }
+  /** FP1: true while the ghost is small decor (placed free). */
+  get free(): boolean {
+    return this.session ? getFurnitureType(this.session.typeId).placeFree === true : false;
+  }
   /** The ghost as a placed item (for rules that read the room with it, e.g. seat comfort), or null when none or it does not fit. */
   ghostItem(): FurnitureItem | null {
     const s = this.session;
     const p = this.plan;
     if (!s || !p?.ok) return null;
-    return { uid: -1, typeId: s.typeId, ownerId: 0, roomId: this.h.room().id, x: p.x, y: p.y, facing: p.facing, onItemUid: p.onItemUid };
+    return { uid: -1, typeId: s.typeId, ownerId: 0, roomId: this.h.room().id, x: p.x, y: p.y, facing: p.facing, onItemUid: p.onItemUid, ...(p.wallSide ? { wallSide: p.wallSide, z: p.z ?? 0 } : {}) };
   }
   /** The ghost (for its screen rectangle), or null. */
   get object(): THREE.Object3D | null {
@@ -130,16 +144,23 @@ export class Placer3d {
     return true;
   }
 
-  moveTo(center: Point): void {
+  /** Aims the ghost. FP1: `wall` = the side or front wall a wall piece aims at with the height of its middle (px); absent = the floor, a top or a back wall. */
+  moveTo(center: Point, wall?: { side: SideWall; mid: number }): void {
     if (!this.session) return;
-    this.session = moveGhost(this.session, center);
+    const { side: _side, mid: _mid, ...rest } = moveGhost(this.session, center);
+    this.session = wall ? { ...rest, side: wall.side, mid: wall.mid } : rest;
     this.changed();
   }
 
   rotate(): void {
     if (!this.session) return;
-    this.session = rotateGhost(this.session);
+    this.session = rotateGhost(this.session, undefined, this.h.gridSnap?.() === true);
     this.changed();
+  }
+
+  /** FP1: the snap mode changed (the Snap to grid toggle): the ghost is planned again. */
+  replan(): void {
+    if (this.session) this.changed();
   }
 
   setShift(on: boolean): void {
@@ -153,7 +174,7 @@ export class Placer3d {
     const s = this.session;
     if (!s || this.busy || !this.valid) return false;
     this.busy = true;
-    const ok = await this.h.commit(s, !this.shift).finally(() => (this.busy = false));
+    const ok = await this.h.commit(s, this.snap).finally(() => (this.busy = false));
     if (!ok || this.session !== s) return false;
     this.session = null;
     this.changed();
@@ -181,7 +202,7 @@ export class Placer3d {
     }
     const room = this.h.room();
     const items = this.h.items();
-    const plan = planGhost(room, items, s, !this.shift);
+    const plan = planGhost(room, items, s, this.snap);
     this.plan = plan;
     const type = getFurnitureType(s.typeId);
     if (this.ghostType !== s.typeId) {
@@ -197,14 +218,27 @@ export class Placer3d {
     const lift = under ? surfaceY(under.typeId) : null;
     const p = itemPose3d(room, plan, type, lift);
     ghost.position.set(p.x, p.y, p.z);
-    ghost.rotation.y = type.wall ? 0 : YAW[plan.facing];
+    ghost.rotation.y = type.wall ? WALL_YAW[plan.wallSide ?? 'back'] : freeYaw(YAW[plan.facing], plan.rot);
     // The plate: the footprint on the floor or surface, or the part of the wall it covers.
     this.plate.material = plan.ok ? PLATE_OK : PLATE_BAD;
-    if (type.wall) {
+    if (type.wall && plan.wallSide) {
+      // FP1: a side or front wall: the plate lies on that wall's face, behind the piece.
+      const r = wallItemRect(plan, type);
+      const back = type.d / U / 2 - 0.005;
+      this.plate.rotation.set(0, WALL_YAW[plan.wallSide], 0);
+      this.plate.scale.set(r.w / U, r.h / U, 1);
+      this.plate.position.set(p.x - (plan.wallSide === 'left' ? back : plan.wallSide === 'right' ? -back : 0), p.y + r.h / U / 2, p.z + (plan.wallSide === 'front' ? back : 0));
+    } else if (type.wall) {
       const r = wallItemRect(plan, type);
       this.plate.rotation.set(0, 0, 0);
       this.plate.scale.set(r.w / U, r.h / U, 1);
       this.plate.position.set(p.x, p.y + r.h / U / 2, p.z - type.d / U / 2 + 0.005);
+    } else if (type.placeFree) {
+      // FP1 small decor: a small plate under its middle (it takes no cell), on the floor or on the top it stands on.
+      const size = (PLACE_FREE_FOOT * 2) / U;
+      this.plate.rotation.set(-Math.PI / 2, 0, -freeYaw(0, plan.rot));
+      this.plate.scale.set(size, size, 1);
+      this.plate.position.set(p.x, (lift ?? 0) + 0.02, p.z);
     } else {
       const r = footprintRect(plan, type);
       this.plate.rotation.set(-Math.PI / 2, 0, 0);
@@ -222,7 +256,7 @@ export class Placer3d {
         paint(g, mat);
         const rp = itemPose3d(room, r, rt, top);
         g.position.set(rp.x, rp.y, rp.z);
-        g.rotation.y = YAW[r.facing];
+        g.rotation.y = freeYaw(YAW[r.facing], r.rot);
         this.riders.add(g);
       }
     }

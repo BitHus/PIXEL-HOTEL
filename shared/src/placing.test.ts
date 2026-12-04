@@ -144,8 +144,8 @@ describe('rotateInPlace', () => {
   });
 
   it('is refused for a type with one facing', () => {
-    const lamp = atCell('lamp', 3, 3);
-    expect(rotateInPlace(room, [lamp], lamp.uid)).toBeNull();
+    const one = atCell('brewing_barrel', 3, 3);
+    expect(rotateInPlace(room, [one], one.uid)).toBeNull();
   });
 
   it('a wall item turns where it hangs (it has one facing here, so it stays)', () => {
@@ -157,7 +157,7 @@ describe('rotateInPlace', () => {
     // A 3 x 1 ledge with a 2 x 1 jar on it: turned, the ledge is 1 cell wide.
     const base = getFurnitureType('table');
     const ledge: FurnitureType = { ...base, id: 'ledge', w: 96, d: 32, facings: ['down', 'right'] };
-    const jar: FurnitureType = { ...getFurnitureType('lamp'), id: 'jar', w: 64, d: 32 };
+    const jar: FurnitureType = { ...getFurnitureType('lamp'), id: 'jar', w: 64, d: 32, freeOnSurface: false, placeFree: false };
     const types: FurnitureLookup = (id) => (id === 'ledge' ? ledge : id === 'jar' ? jar : getFurnitureType(id));
     const l = item('ledge', 240, 192); // columns 6..8, row 5
     const j = item('jar', 224, 192, 'down', l.uid);

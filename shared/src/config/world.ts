@@ -82,3 +82,19 @@ export const AVATAR_START_FROM_BOTTOM = 24;
 
 /** A walker already moving keeps its shown position when the model's differs by less than this, px (a tick is up to 13 px at 128 px/s); only a bigger gap jumps. */
 export const WALK_RESYNC_PX = 24;
+
+// FP1 FREE PLACEMENT FOR SMALL DECOR (owner 4 Dec; shared/src/freePlace.ts).
+/** A placeFree piece counts as this small square around its middle (px) for "inside the floor / off the door / on the top" checks. */
+export const PLACE_FREE_FOOT = 12;
+/** Two placeFree pieces on the same floor or top keep their middles at least this far apart (px): they may touch and overlap a little, never sit in each other. */
+export const PLACE_FREE_GAP = 8;
+/** A placeFree piece turns in steps of this many degrees. */
+export const PLACE_FREE_ROT_STEP = 15;
+/** A window in a wall piece, px: along the wall from the cell's start, and its height range above the floor. Wall decor keeps it free. */
+export const WALL_WINDOW = { from: 3, to: 29, z0: 32, z1: 59 } as const;
+/**
+ * The window rule on the BACK walls. false (now): a back wall takes wall decor exactly where it always did, over a window too (old saves, the Grand Hotel
+ * lobby's notice board and a quarter of every back wall hang there today). The side and front walls (new with FP1) always keep their windows free.
+ * MANAGER / OWNER OPEN: true makes every wall the same; then the lobby data and 5 tests need new spots.
+ */
+export const WALL_WINDOWS_FREE_BACK = false;

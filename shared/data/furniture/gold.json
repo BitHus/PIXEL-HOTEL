@@ -15,6 +15,7 @@
     "onSurface": true,
     "freeOnSurface": true,
     "wall": false,
+    "placeFree": true,
     "facings": [
       "down"
     ],
@@ -72,6 +73,7 @@
     "onSurface": true,
     "freeOnSurface": true,
     "wall": false,
+    "placeFree": true,
     "facings": [
       "down"
     ],
@@ -129,6 +131,7 @@
     "onSurface": true,
     "freeOnSurface": true,
     "wall": false,
+    "placeFree": true,
     "facings": [
       "down"
     ],
@@ -186,6 +189,7 @@
     "onSurface": true,
     "freeOnSurface": true,
     "wall": false,
+    "placeFree": true,
     "facings": [
       "down"
     ],
@@ -252,6 +256,7 @@
     "onSurface": true,
     "freeOnSurface": true,
     "wall": false,
+    "placeFree": true,
     "facings": [
       "down"
     ],
@@ -308,6 +313,7 @@
     "surface": false,
     "onSurface": false,
     "wall": false,
+    "placeFree": true,
     "facings": [
       "down"
     ],

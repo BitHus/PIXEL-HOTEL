@@ -24,6 +24,9 @@ import {
   type Placement,
 } from './furniture.ts';
 import { WALL_BAND } from './config.ts';
+import { planSideWall, snapFreeCentre, snapTo, type SideWall, type SnapMode } from './freePlace.ts';
+import { nextRot, normRot } from './placeFreeRule.ts';
+import { wallHeightOf } from './wallFaces.ts';
 import type { Room } from './room.ts';
 import type { Facing, FurnitureItem, Point } from './types.ts';
 
@@ -36,11 +39,18 @@ export interface PlacingSession {
   /** Footprint center the ghost aims at, world px (unsnapped). */
   center: Point;
   facing: Facing;
+  /** FP1: the turn of a placeFree piece's ghost (degrees). Absent = 0. */
+  rot?: number;
+  /** FP1: a wall piece aimed at a side or front wall: then `center` is the point on (or near) that wall's floor edge and `mid` the height of the piece's middle (px). Absent = a back wall, as before. */
+  side?: SideWall;
+  mid?: number;
 }
 
 /** The middle of an item's footprint. */
-export function footprintCenter(pose: { x: number; y: number; facing: Facing }, typeId: string, types: FurnitureLookup = getFurnitureType): Point {
+export function footprintCenter(pose: { x: number; y: number; facing: Facing; wallSide?: SideWall }, typeId: string, types: FurnitureLookup = getFurnitureType): Point {
   const t = types(typeId);
+  // FP1: on a side or front wall the ghost's 2D point is the floor-edge point under it.
+  if (t.wall && pose.wallSide) return { x: pose.x, y: pose.y };
   // OA-10: a wall item's ghost centre is the middle of its sprite on the wall.
   return { x: pose.x, y: pose.y - (t.wall ? Math.min(t.height, WALL_BAND) : footprintSize(t, pose.facing).d) / 2 };
 }
@@ -52,17 +62,29 @@ export function startNewPlacing(typeId: string, center: Point, inventoryUid: num
 
 /** A ghost for a placed item, starting exactly where it stands. */
 export function startMovePlacing(item: FurnitureItem, types: FurnitureLookup = getFurnitureType): PlacingSession {
-  const origin: MoveTo = { x: item.x, y: item.y, facing: item.facing, onItemUid: item.onItemUid, roomId: item.roomId };
-  return { typeId: item.typeId, uid: item.uid, origin, center: footprintCenter(item, item.typeId, types), facing: item.facing };
+  const t = types(item.typeId);
+  const side = t.wall ? item.wallSide : undefined;
+  const origin: MoveTo = {
+    x: item.x, y: item.y, facing: item.facing, onItemUid: item.onItemUid, roomId: item.roomId,
+    ...(item.rot ? { rot: item.rot } : {}),
+    ...(side ? { wallSide: side, z: item.z ?? 0 } : {}),
+  };
+  return {
+    typeId: item.typeId, uid: item.uid, origin, center: footprintCenter(item, item.typeId, types), facing: item.facing,
+    ...(t.placeFree && !t.wall && item.rot ? { rot: item.rot } : {}),
+    ...(side ? { side, mid: (item.z ?? 0) + wallHeightOf(t) / 2 } : {}),
+  };
 }
 
 export function moveGhost(s: PlacingSession, center: Point): PlacingSession {
   return { ...s, center };
 }
 
-/** The ghost turns to the next facing (it may become invalid: then it shows red). */
-export function rotateGhost(s: PlacingSession, types: FurnitureLookup = getFurnitureType): PlacingSession {
-  return { ...s, facing: nextFacing(types(s.typeId), s.facing) };
+/** The ghost turns to the next facing (it may become invalid: then it shows red). FP1: a placeFree piece turns one 15 degree step (a quarter turn with `quarter`: Snap to grid). */
+export function rotateGhost(s: PlacingSession, types: FurnitureLookup = getFurnitureType, quarter = false): PlacingSession {
+  const t = types(s.typeId);
+  if (t.placeFree && !t.wall) return { ...s, rot: nextRot(s.rot, quarter) };
+  return { ...s, facing: nextFacing(t, s.facing) };
 }
 
 /**
@@ -70,21 +92,28 @@ export function rotateGhost(s: PlacingSession, types: FurnitureLookup = getFurni
  * keep their free snap (SNAP px, or whole px with snap off) along the back wall band. On a surface
  * or on the floor, and whether it fits. `items` are all items (the one being placed is left out).
  */
-export function planGhost(room: Room, items: readonly FurnitureItem[], s: PlacingSession, snap = true, types: FurnitureLookup = getFurnitureType): Placement {
+export function planGhost(room: Room, items: readonly FurnitureItem[], s: PlacingSession, snap: SnapMode = true, types: FurnitureLookup = getFurnitureType): Placement {
   const type = types(s.typeId);
   const fd = footprintSize(type, s.facing).d;
-  const cell = type.wall ? null : snapToCells(type, s.facing, s.center);
-  const x = cell ? cell.x : snapCoord(s.center.x, snap);
-  // OA-10: a wall item's centre follows the pointer, so its anchor (bottom) is half its height lower.
-  const y = cell ? cell.y : snapCoord(s.center.y + (type.wall ? Math.min(type.height, WALL_BAND) : fd) / 2, snap);
   const others = items.filter((i) => i.uid !== s.uid);
-  const carrying = s.origin !== null && s.uid !== null && ridersOf(items, s.uid).length > 0;
-  if (type.freeOnSurface && !carrying) {
-    // Small decor: the ghost follows the pointer freely over a table top (4 px snap, none with Shift).
-    const free = snapToSurface(room, others, type, snapCoord(s.center.x, snap), snapCoord(s.center.y + fd / 2, snap), s.facing, types, snap);
-    if (free) return { ...free, facing: s.facing, ok: true };
+  if (type.wall && s.side) {
+    // FP1: a side or front wall.
+    const p = planSideWall(room, others, type, s.side, s.center, s.mid ?? wallHeightOf(type) / 2, snap, types);
+    return { x: p.x, y: p.y, facing: s.facing, onItemUid: null, ok: p.ok, wallSide: p.wallSide, z: p.z };
   }
-  return planPlacement(room, others, type, x, y, s.facing, carrying, types, snap);
+  if (type.placeFree && !type.wall) {
+    // FP1 small decor: the ghost follows the pointer freely (4 px snap, 1 px with Shift, cell middles with Snap to grid): onto the top under it, else the floor.
+    const c = snapFreeCentre(s.center, snap);
+    const plan = planPlacement(room, others, type, c.x, c.y + fd / 2, s.facing, false, types, snap !== false);
+    const rot = normRot(s.rot ?? 0);
+    return rot === 0 ? plan : { ...plan, rot };
+  }
+  const cell = type.wall ? null : snapToCells(type, s.facing, s.center);
+  const x = cell ? cell.x : snapTo(s.center.x, snap);
+  // OA-10: a wall item's centre follows the pointer, so its anchor (bottom) is half its height lower.
+  const y = cell ? cell.y : snapTo(s.center.y + (type.wall ? Math.min(type.height, WALL_BAND) : fd) / 2, snap);
+  const carrying = s.origin !== null && s.uid !== null && ridersOf(items, s.uid).length > 0;
+  return planPlacement(room, others, type, x, y, s.facing, carrying, types, snap !== false);
 }
 
 /**
@@ -96,14 +125,20 @@ export function confirmPlacing(
   items: readonly FurnitureItem[],
   s: PlacingSession,
   owner: { ownerId: number; newUid: () => number },
-  snap = true,
+  snap: SnapMode = true,
   types: FurnitureLookup = getFurnitureType,
 ): FurnitureItem[] | null {
   const plan = planGhost(room, items, s, snap, types);
   if (!plan.ok) return null;
-  const to: MoveTo = { x: plan.x, y: plan.y, facing: plan.facing, onItemUid: plan.onItemUid, roomId: room.id };
+  const t = types(s.typeId);
+  const to: MoveTo = {
+    x: plan.x, y: plan.y, facing: plan.facing, onItemUid: plan.onItemUid, roomId: room.id,
+    ...(t.placeFree && !t.wall ? { rot: plan.rot ?? 0 } : {}),
+    ...(plan.wallSide ? { wallSide: plan.wallSide, z: plan.z ?? 0 } : {}),
+  };
   if (s.uid !== null) return moveItem(items, s.uid, to, types);
-  return [...items, { uid: owner.newUid(), typeId: s.typeId, ownerId: owner.ownerId, ...to }];
+  const { rot, ...rest } = to;
+  return [...items, { uid: owner.newUid(), typeId: s.typeId, ownerId: owner.ownerId, ...rest, ...(rot ? { rot } : {}) }];
 }
 
 /**
@@ -113,7 +148,11 @@ export function confirmPlacing(
 export function cancelPlacing(items: readonly FurnitureItem[], s: PlacingSession): FurnitureItem[] {
   const origin = s.origin;
   if (s.uid === null || !origin) return [...items];
-  return items.map((i) => (i.uid === s.uid ? { ...i, ...origin } : i));
+  return items.map((i) => {
+    if (i.uid !== s.uid) return i;
+    const { rot: _rot, wallSide: _side, z: _z, ...rest } = i;
+    return { ...rest, ...origin };
+  });
 }
 
 /**
@@ -121,10 +160,19 @@ export function cancelPlacing(items: readonly FurnitureItem[], s: PlacingSession
  * null when the type has only one facing, the turned item does not fit there, or something
  * standing on it would fall off.
  */
-export function rotateInPlace(room: Room, items: readonly FurnitureItem[], uid: number, types: FurnitureLookup = getFurnitureType): FurnitureItem[] | null {
+export function rotateInPlace(room: Room, items: readonly FurnitureItem[], uid: number, types: FurnitureLookup = getFurnitureType, quarter = false): FurnitureItem[] | null {
   const item = items.find((i) => i.uid === uid && i.roomId === room.id);
   if (!item) return null;
   const type = types(item.typeId);
+  if (type.placeFree && !type.wall) {
+    // FP1: small decor turns where it stands, one 15 degree step (a quarter turn with `quarter`); a point never stops fitting.
+    const rot = nextRot(item.rot, quarter);
+    return items.map((i) => {
+      if (i.uid !== uid) return i;
+      const { rot: _old, ...rest } = i;
+      return rot === 0 ? rest : { ...rest, rot };
+    });
+  }
   const facing = nextFacing(type, item.facing);
   if (facing === item.facing) return null;
   const others = items.filter((i) => i.uid !== uid);

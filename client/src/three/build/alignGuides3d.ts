@@ -26,7 +26,7 @@ export interface GhostPose {
   typeId: string;
   uid: number | null;
   /** The planned spot (a Placement or a placed item). */
-  plan: Pick<Placement, 'x' | 'y' | 'facing' | 'onItemUid'>;
+  plan: Pick<Placement, 'x' | 'y' | 'facing' | 'onItemUid' | 'wallSide'>;
 }
 
 const span = (a: number, b: number, pad: number): [number, number] => [Math.min(a, b) - pad, Math.max(a, b) + pad];
@@ -35,10 +35,11 @@ const span = (a: number, b: number, pad: number): [number, number] => [Math.min(
 export function alignGuides(room: Room, items: readonly FurnitureItem[], ghost: GhostPose): Guide[] {
   const type = getFurnitureType(ghost.typeId);
   if (ghost.plan.onItemUid !== null) return []; // on a surface: free spots, no guides
+  if (ghost.plan.wallSide) return []; // FP1: a side or front wall: no guides yet
   const skip = new Set<number>(ghost.uid === null ? [] : [ghost.uid, ...ridersOf(items, ghost.uid).map((r) => r.uid)]);
   const out: Guide[] = [];
   const near: { d: number; g: Guide }[] = [];
-  const others = items.filter((i) => i.roomId === room.id && !skip.has(i.uid) && i.onItemUid === null && getFurnitureType(i.typeId).wall === type.wall);
+  const others = items.filter((i) => i.roomId === room.id && !skip.has(i.uid) && i.onItemUid === null && getFurnitureType(i.typeId).wall === type.wall && !i.wallSide);
 
   if (type.wall) {
     const r = wallItemRect(ghost.plan, type);
@@ -90,7 +91,7 @@ export function alignGuides(room: Room, items: readonly FurnitureItem[], ghost: 
  *  its back wall band, same height. null = it is not a wall item, is already centred, or is wider than the band. */
 export function wallCentreAt(room: Room, item: FurnitureItem): Point | null {
   const type = getFurnitureType(item.typeId);
-  if (!type.wall) return null;
+  if (!type.wall || item.wallSide) return null;
   const band: Rect | null = bandOf(room, { x: item.x, y: item.y });
   if (!band || type.w > band.w) return null;
   const x = band.x + band.w / 2;

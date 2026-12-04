@@ -33,7 +33,9 @@ describe('small pieces can be placed in a hotel room', () => {
       const s = startNewPlacing(t.id, { x: 6 * BUILD_CELL + 7, y: 7 * BUILD_CELL + 5 }, null);
       const plan = planGhost(room, [], s);
       expect(plan.onItemUid, t.id).toBeNull();
-      expect(isOnGrid(plan, t), t.id).toBe(true);
+      // FP1 (4 Dec): small decor stands at the 4 px point; everything else on whole cells.
+      if (t.placeFree) expect([plan.x, plan.y - t.d / 2], t.id).toEqual([6 * BUILD_CELL + 8, 7 * BUILD_CELL + 4]);
+      else expect(isOnGrid(plan, t), t.id).toBe(true);
       expect(canPlace(room, [], t, plan.x, plan.y, plan.facing), t.id).toBe(true);
     }
   });

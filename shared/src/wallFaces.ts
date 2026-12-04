@@ -1,0 +1,153 @@
+// FP1 WALL FACES (pure). Every floor edge with no floor behind it carries a wall piece; the pieces of one side on one line form a RUN.
+// Wall decor hangs on any run (freePlace.ts). The list is in the SAME order as the 3D building draws its wall pieces (client/src/three/world.ts
+// walks rows, then columns, then back / front / left / right), because the piece counter decides which piece has a window.
+//   back  = the wall ABOVE an up-facing floor edge (the old "back wall band"); along = x, line = the edge's y
+//   front = the wall below a down-facing edge (the front door is a gap in it); along = x, line = the edge's y
+//   left / right = the walls at the west / east floor edges; along = y, line = the edge's x
+import { BUILD_CELL, WALL_BAND, WALL_WINDOW } from './config.ts';
+import { doorX, doorY, rectInsideFloor, type Room } from './room.ts';
+import type { FurnitureItem, FurnitureType, Point } from './types.ts';
+
+export type WallSide = 'back' | 'front' | 'left' | 'right';
+export const WALL_SIDES: readonly WallSide[] = ['back', 'front', 'left', 'right'];
+
+export interface WallPiece {
+  side: WallSide;
+  /** The floor cell the piece stands at. */
+  c: number;
+  r: number;
+  /** The building's piece counter (world.ts n). */
+  n: number;
+  window: boolean;
+}
+
+/** True when the n-th wall piece of a room of this kind has a window (world.ts draws it; cellars have none). */
+export function wallPieceHasWindow(kind: Room['kind'], n: number): boolean {
+  return kind !== 'cellar' && n % 4 === 2;
+}
+
+const DIRS: readonly [WallSide, number, number][] = [['back', 0, -1], ['front', 0, 1], ['left', -1, 0], ['right', 1, 0]];
+
+/** Every wall piece of the room, in the building's order. The two cells of the front door carry no piece. */
+export function wallPieces(room: Room): WallPiece[] {
+  const g = BUILD_CELL;
+  const on = (c: number, r: number): boolean => rectInsideFloor(room, { x: c * g, y: r * g, w: g, h: g });
+  const cols = Math.ceil(room.w / g);
+  const rows = Math.ceil(room.h / g);
+  const doorCx = doorX(room) / g;
+  const doorZ = doorY(room) / g;
+  const out: WallPiece[] = [];
+  let n = 0;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      if (!on(c, r)) continue;
+      for (const [side, dx, dz] of DIRS) {
+        if (on(c + dx, r + dz)) continue;
+        if (dz === 1 && Math.abs(r + 1 - doorZ) < 0.1 && Math.abs(c + 0.5 - doorCx) < 1) continue;
+        out.push({ side, c, r, n, window: wallPieceHasWindow(room.kind, n) });
+        n++;
+      }
+    }
+  }
+  return out;
+}
+
+export interface WallRun {
+  side: WallSide;
+  /** The fixed coordinate of the floor edge the wall stands on (y for back / front, x for left / right), world px. */
+  line: number;
+  /** The run along the wall (x for back / front, y for left / right), world px. */
+  from: number;
+  to: number;
+  /** The windows in the run, along the wall (px). */
+  windows: { from: number; to: number }[];
+}
+
+const lineOf = (p: WallPiece): number => (p.side === 'back' ? p.r : p.side === 'front' ? p.r + 1 : p.side === 'left' ? p.c : p.c + 1) * BUILD_CELL;
+const alongOf = (p: WallPiece): number => (p.side === 'back' || p.side === 'front' ? p.c : p.r) * BUILD_CELL;
+
+/** The wall runs of the room: touching pieces of one side on one line joined. */
+export function wallRuns(room: Room): WallRun[] {
+  const out: WallRun[] = [];
+  const pieces = wallPieces(room).map((p) => ({ p, line: lineOf(p), a: alongOf(p) }));
+  pieces.sort((x, y) => WALL_SIDES.indexOf(x.p.side) - WALL_SIDES.indexOf(y.p.side) || x.line - y.line || x.a - y.a);
+  for (const { p, line, a } of pieces) {
+    let run = out[out.length - 1];
+    if (!run || run.side !== p.side || run.line !== line || run.to !== a) {
+      run = { side: p.side, line, from: a, to: a, windows: [] };
+      out.push(run);
+    }
+    run.to = a + BUILD_CELL;
+    if (p.window) run.windows.push({ from: a + WALL_WINDOW.from, to: a + WALL_WINDOW.to });
+  }
+  return out;
+}
+
+/** What a wall piece covers on its wall: the side and line, the range along the wall and the height range above the floor (px). */
+export interface WallSpan {
+  side: WallSide;
+  line: number;
+  from: number;
+  to: number;
+  z0: number;
+  z1: number;
+}
+
+/** The height a wall piece takes on the wall (px): its drawn height, at most the free band. */
+export function wallHeightOf(type: Pick<FurnitureType, 'height'>): number {
+  return Math.min(type.height, WALL_BAND);
+}
+
+/** The span of a wall piece hanging on a side wall or the front wall (wallSide set): middle at `along`, bottom at height z. */
+export function sideSpan(side: WallSide, line: number, along: number, z: number, type: Pick<FurnitureType, 'w' | 'height'>): WallSpan {
+  return { side, line, from: along - type.w / 2, to: along + type.w / 2, z0: z, z1: z + wallHeightOf(type) };
+}
+
+/** The back wall line (a floor edge's y) a legacy wall piece at (x, y) hangs on: the nearest back run that holds its x, by its band. */
+export function backLineOf(runs: readonly WallRun[], p: Point): number | null {
+  let best: number | null = null;
+  let bestD = Infinity;
+  for (const r of runs) {
+    if (r.side !== 'back') continue;
+    const dx = p.x < r.from ? r.from - p.x : p.x > r.to ? p.x - r.to : 0;
+    const top = r.line - WALL_BAND;
+    const dy = p.y < top ? top - p.y : p.y > r.line ? p.y - r.line : 0;
+    const d = dx * dx + dy * dy;
+    if (d < bestD) {
+      bestD = d;
+      best = r.line;
+    }
+  }
+  return best;
+}
+
+/** The span of a PLACED wall piece (any side), or null when the room has no wall for it. */
+export function wallSpanOf(room: Room, item: Pick<FurnitureItem, 'x' | 'y' | 'wallSide' | 'z'>, type: Pick<FurnitureType, 'w' | 'height'>, runs: readonly WallRun[] = wallRuns(room)): WallSpan | null {
+  if (item.wallSide) {
+    const upright = item.wallSide === 'front';
+    return sideSpan(item.wallSide, upright ? item.y : item.x, upright ? item.x : item.y, item.z ?? 0, type);
+  }
+  const line = backLineOf(runs, item);
+  if (line === null) return null;
+  return sideSpan('back', line, item.x, Math.max(0, line - item.y), type);
+}
+
+/** True when two spans on the same wall overlap (touching is fine). */
+export function spansOverlap(a: WallSpan, b: WallSpan): boolean {
+  return a.side === b.side && a.line === b.line && a.from < b.to && b.from < a.to && a.z0 < b.z1 && b.z0 < a.z1;
+}
+
+/** The run that holds the whole span along the wall, or null. */
+export function runOf(runs: readonly WallRun[], s: WallSpan): WallRun | null {
+  return runs.find((r) => r.side === s.side && r.line === s.line && s.from >= r.from && s.to <= r.to) ?? null;
+}
+
+/** True when the span covers part of a window of its run. */
+export function overWindow(run: WallRun, s: WallSpan): boolean {
+  return s.z0 < WALL_WINDOW.z1 && s.z1 > WALL_WINDOW.z0 && run.windows.some((w) => s.from < w.to && s.to > w.from);
+}
+
+/** The point on the floor edge under a piece on a side or front wall: what FurnitureItem.x / y hold. */
+export function sidePoint(side: WallSide, line: number, along: number): Point {
+  return side === 'front' || side === 'back' ? { x: along, y: line } : { x: line, y: along };
+}

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { innDoorCells } from './room/doorCells.ts';
-import { BUILD_CELL, doorX, doorY, floorStyleAt, type PaletteName, rectInsideFloor, type Room, type RoomKind } from '@pixel-hotel/shared';
+import { BUILD_CELL, doorX, doorY, floorStyleAt, type PaletteName, rectInsideFloor, type Room, type RoomKind, wallPieceHasWindow } from '@pixel-hotel/shared';
 import { ball, box, cyl, flame, hex, mat, U } from './kit.ts';
 import { fatBarrel } from './models/chunky.ts';
 import { mergeStatic } from './room/mergeStatic.ts';
@@ -156,7 +156,7 @@ export function buildWorld(room: Room): World {
         const x = c + 0.5 + dx * 0.5;
         const z = r + 0.5 + dz * 0.5;
         if (dz === 1 && Math.abs(r + 1 - doorZ) < 0.1 && Math.abs(c + 0.5 - doorCx) < 1) continue;
-        wallPiece(dirGroup(dx, dz), dx, dz, x, z, n, !cellar && n % 4 === 2, glass, uppers, trim, dz === -1 && doorCells.has(`${c},${r}`));
+        wallPiece(dirGroup(dx, dz), dx, dz, x, z, n, wallPieceHasWindow(room.kind, n), glass, uppers, trim, dz === -1 && doorCells.has(`${c},${r}`));
         n++;
       }
     }

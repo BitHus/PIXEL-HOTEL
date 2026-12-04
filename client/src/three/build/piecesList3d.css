@@ -159,3 +159,42 @@
 }
 #ui .pieces-more:hover, #ui .pieces-more:active { color: var(--ui-accent, #fee761); }
 #ui .pieces-more:focus-visible { outline: 2px solid var(--ui-accent, #fee761); outline-offset: 1px; }
+
+/* FP1 'Snap to grid' (owner 4 Dec): build mode only, under the Pieces button. Off = small things go anywhere (the default). */
+#ui .snapgrid-btn {
+  position: absolute;
+  z-index: 8;
+  top: 164px;
+  left: calc(8px + env(safe-area-inset-left));
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 12px;
+  border-radius: 12px;
+  border: 2px solid var(--ui-line, #181425);
+  background: var(--ui-bg, #262b44);
+  color: var(--ui-text, #f4e9d0);
+  font-family: var(--font), sans-serif;
+  font-size: 13px;
+  pointer-events: auto;
+}
+
+#ui .snapgrid-btn[hidden] {
+  display: none;
+}
+
+#ui .snapgrid-btn.on {
+  background: var(--ui-accent, #feae34);
+  color: var(--ui-line, #181425);
+}
+
+#ui .snapgrid-glyph {
+  font-size: 18px;
+  line-height: 1;
+}
+
+#ui .snapgrid-btn:focus-visible {
+  outline: 2px solid var(--ui-accent, #feae34);
+  outline-offset: 2px;
+}

@@ -167,6 +167,7 @@
     "surface": true,
     "onSurface": false,
     "wall": false,
+    "top": { "h": 26 },
     "facings": [
       "down",
       "right"
@@ -257,6 +258,7 @@
     "onSurface": true,
     "freeOnSurface": true,
     "wall": false,
+    "placeFree": true,
     "facings": [
       "down"
     ],
@@ -398,6 +400,7 @@
     "onSurface": true,
     "freeOnSurface": true,
     "wall": false,
+    "placeFree": true,
     "facings": [
       "down"
     ],
@@ -463,6 +466,7 @@
     "surface": false,
     "onSurface": false,
     "wall": false,
+    "top": { "h": 59.5, "dx": -30, "dy": -30, "w": 38, "d": 20 },
     "facings": [
       "down",
       "right",
@@ -540,6 +544,7 @@
     "surface": true,
     "onSurface": false,
     "wall": false,
+    "top": { "h": 29.5 },
     "facings": [
       "down"
     ],
@@ -605,6 +610,7 @@
     "surface": true,
     "onSurface": false,
     "wall": false,
+    "top": { "h": 25.5 },
     "facings": [
       "down",
       "right"
@@ -741,6 +747,7 @@
     "surface": true,
     "onSurface": false,
     "wall": false,
+    "top": { "h": 27 },
     "facings": [
       "down",
       "right",
@@ -908,6 +915,7 @@
     "surface": true,
     "onSurface": false,
     "wall": false,
+    "top": { "h": 36 },
     "facings": [
       "down",
       "right",
@@ -978,6 +986,7 @@
     "surface": true,
     "onSurface": false,
     "wall": false,
+    "top": { "h": 36 },
     "facings": [
       "down",
       "right",
@@ -1023,6 +1032,7 @@
     "surface": true,
     "onSurface": false,
     "wall": false,
+    "top": { "h": 36 },
     "facings": [
       "down",
       "right",
@@ -1162,6 +1172,7 @@
     "surface": false,
     "onSurface": false,
     "wall": false,
+    "top": { "h": 67, "dx": -30, "dy": -30, "w": 60, "d": 20 },
     "facings": [
       "down",
       "right",
@@ -1262,6 +1273,7 @@
     "surface": false,
     "onSurface": false,
     "wall": false,
+    "top": { "h": 55.5, "dx": -31, "dy": -30, "w": 62, "d": 25 },
     "facings": [
       "down",
       "right",
@@ -1348,6 +1360,7 @@
     "surface": false,
     "onSurface": false,
     "wall": true,
+    "placeFree": true,
     "facings": [
       "down"
     ],
@@ -1422,6 +1435,7 @@
     "surface": false,
     "onSurface": false,
     "wall": true,
+    "placeFree": true,
     "facings": [
       "down"
     ],
@@ -1633,6 +1647,7 @@
     "onSurface": true,
     "freeOnSurface": true,
     "wall": false,
+    "placeFree": true,
     "facings": [
       "down"
     ],
@@ -1698,6 +1713,7 @@
     "surface": true,
     "onSurface": false,
     "wall": false,
+    "top": { "h": 23 },
     "facings": [
       "down",
       "right"
@@ -1760,6 +1776,7 @@
     "surface": false,
     "onSurface": false,
     "wall": true,
+    "placeFree": true,
     "facings": [
       "down"
     ],
@@ -1936,6 +1953,7 @@
     "onSurface": true,
     "freeOnSurface": true,
     "wall": false,
+    "placeFree": true,
     "facings": [
       "down"
     ],
@@ -2001,6 +2019,7 @@
     "surface": false,
     "onSurface": false,
     "wall": true,
+    "placeFree": true,
     "facings": [
       "down"
     ],
@@ -2075,6 +2094,7 @@
     "surface": false,
     "onSurface": false,
     "wall": false,
+    "placeFree": true,
     "facings": [
       "down"
     ],
@@ -2223,6 +2243,7 @@
     "surface": false,
     "onSurface": false,
     "wall": true,
+    "placeFree": true,
     "facings": [
       "down"
     ],
@@ -2298,6 +2319,7 @@
     "onSurface": true,
     "freeOnSurface": true,
     "wall": false,
+    "placeFree": true,
     "facings": [
       "down"
     ],
@@ -2371,6 +2393,7 @@
     "surface": false,
     "onSurface": false,
     "wall": true,
+    "placeFree": true,
     "facings": [
       "down"
     ],
@@ -2445,6 +2468,7 @@
     "surface": false,
     "onSurface": false,
     "wall": true,
+    "placeFree": true,
     "facings": [
       "down"
     ],
@@ -2520,6 +2544,7 @@
     "onSurface": true,
     "freeOnSurface": true,
     "wall": false,
+    "placeFree": true,
     "facings": [
       "down"
     ],
@@ -2734,6 +2759,7 @@
     "surface": false,
     "onSurface": false,
     "wall": true,
+    "placeFree": true,
     "facings": [
       "down"
     ],
@@ -2976,6 +3002,7 @@
     "surface": true,
     "onSurface": false,
     "wall": false,
+    "top": { "h": 26, "dx": -21, "dy": -53, "w": 42, "d": 42 },
     "facings": [
       "down"
     ],
@@ -3033,6 +3060,7 @@
     "surface": true,
     "onSurface": false,
     "wall": false,
+    "top": { "h": 26 },
     "facings": [
       "down",
       "right"
@@ -3117,6 +3145,7 @@
     "surface": false,
     "onSurface": false,
     "wall": true,
+    "placeFree": true,
     "facings": [
       "down"
     ],
@@ -3191,6 +3220,7 @@
     "surface": false,
     "onSurface": false,
     "wall": true,
+    "placeFree": true,
     "facings": [
       "down"
     ],
@@ -3667,6 +3697,7 @@
     "surface": true,
     "onSurface": false,
     "wall": false,
+    "top": { "h": 23.5 },
     "facings": [
       "down",
       "right"
@@ -3757,6 +3788,7 @@
     "onSurface": true,
     "freeOnSurface": true,
     "wall": false,
+    "placeFree": true,
     "facings": [
       "down"
     ],
@@ -4123,6 +4155,7 @@
     "surface": true,
     "onSurface": false,
     "wall": false,
+    "top": { "h": 30.5 },
     "facings": [
       "down",
       "right"
@@ -4218,6 +4251,7 @@
     "surface": false,
     "onSurface": false,
     "wall": false,
+    "top": { "h": 63.5, "dx": -32, "dy": -30, "w": 64, "d": 19 },
     "facings": [
       "down",
       "right",
@@ -4598,6 +4632,7 @@
     "surface": false,
     "onSurface": false,
     "wall": false,
+    "top": { "h": 18.5, "dx": -13, "dy": -27, "w": 26, "d": 22 },
     "facings": ["down"],
     "standPoint": {"dx": 0, "dy": 24},
     "seats": [],
@@ -4641,14 +4676,14 @@
   },
   {"id": "jelly_settle", "name": "Jelly settle", "category": "home_furniture", "theme": "tavern", "placeIn": "both", "appeal": 4, "w": 64, "d": 32, "height": 56, "blocks": true, "sittable": true, "surface": false, "onSurface": false, "wall": false, "facings": ["down", "right", "up", "left"], "standPoint": {"dx": 0, "dy": 24}, "seats": [{"dx": -16, "dy": -14, "pose": "sit"},{"dx": 16, "dy": -14, "pose": "sit"}], "baseValue": 40, "rank": "rare", "inCatalog": false, "art": {"boxes": [{"dx": -30, "dy": -24, "w": 60, "d": 6, "z": 0, "h": 26, "color": 26},{"dx": -28, "dy": -2, "w": 56, "d": 24, "z": 0, "h": 12, "color": 29},{"dx": -32, "dy": -2, "w": 6, "d": 28, "z": 0, "h": 16, "color": 26},{"dx": 26, "dy": -2, "w": 6, "d": 28, "z": 0, "h": 16, "color": 26}]}, "icon": {"shape": "sofa", "colors": ["magenta", "rose"]}},
   {"id": "gumball_chair", "name": "Gumball chair", "category": "home_furniture", "theme": "tavern", "placeIn": "both", "appeal": 3, "w": 32, "d": 32, "height": 57, "blocks": true, "sittable": true, "surface": false, "onSurface": false, "wall": false, "facings": ["down", "right", "up", "left"], "standPoint": {"dx": 0, "dy": 24}, "seats": [{"dx": 0, "dy": -14, "pose": "sit"}], "baseValue": 28, "rank": "rare", "inCatalog": false, "art": {"boxes": [{"dx": -12, "dy": -26, "w": 24, "d": 5, "z": 0, "h": 26, "color": 18},{"dx": -12, "dy": -2, "w": 24, "d": 22, "z": 0, "h": 11, "color": 17}]}, "icon": {"shape": "chair", "colors": ["cyan", "butter"]}},
-  {"id": "gumdrop_lamp", "name": "Gumdrop lamp", "category": "home_furniture", "theme": "tavern", "placeIn": "both", "appeal": 4, "w": 32, "d": 32, "height": 37, "blocks": true, "sittable": false, "surface": false, "onSurface": true, "freeOnSurface": true, "wall": false, "facings": ["down"], "standPoint": {"dx": 0, "dy": 24}, "seats": [], "light": {"radius": 96, "color": 28, "flicker": 0.3}, "baseValue": 30, "rank": "rare", "inCatalog": false, "art": {"boxes": [{"dx": -7, "dy": -9, "w": 14, "d": 14, "z": 0, "h": 3, "color": 27},{"dx": -6, "dy": -10, "w": 12, "d": 12, "z": 3, "h": 12, "color": 28}]}, "icon": {"shape": "lamp", "colors": ["orchid", "plum"]}},
-  {"id": "glazed_table", "name": "Glazed table", "category": "home_furniture", "theme": "tavern", "placeIn": "both", "appeal": 4, "w": 64, "d": 32, "height": 51, "blocks": true, "sittable": false, "surface": true, "onSurface": false, "wall": false, "facings": ["down", "right"], "standPoint": {"dx": 0, "dy": 24}, "seats": [], "baseValue": 36, "rank": "rare", "inCatalog": false, "art": {"boxes": [{"dx": -26, "dy": -20, "w": 8, "d": 8, "z": 0, "h": 14, "color": 2},{"dx": 18, "dy": -20, "w": 8, "d": 8, "z": 0, "h": 14, "color": 2},{"dx": -32, "dy": 0, "w": 64, "d": 32, "z": 14, "h": 5, "color": 29}]}, "icon": {"shape": "table", "colors": ["rose", "cream"]}},
+  {"id": "gumdrop_lamp", "name": "Gumdrop lamp", "category": "home_furniture", "theme": "tavern", "placeIn": "both", "appeal": 4, "w": 32, "d": 32, "height": 37, "blocks": true, "sittable": false, "surface": false, "onSurface": true, "freeOnSurface": true, "wall": false, "placeFree": true, "facings": ["down"], "standPoint": {"dx": 0, "dy": 24}, "seats": [], "light": {"radius": 96, "color": 28, "flicker": 0.3}, "baseValue": 30, "rank": "rare", "inCatalog": false, "art": {"boxes": [{"dx": -7, "dy": -9, "w": 14, "d": 14, "z": 0, "h": 3, "color": 27},{"dx": -6, "dy": -10, "w": 12, "d": 12, "z": 3, "h": 12, "color": 28}]}, "icon": {"shape": "lamp", "colors": ["orchid", "plum"]}},
+  {"id": "glazed_table", "name": "Glazed table", "category": "home_furniture", "theme": "tavern", "placeIn": "both", "appeal": 4, "w": 64, "d": 32, "height": 51, "blocks": true, "sittable": false, "surface": true, "onSurface": false, "wall": false, "top": { "h": 25 }, "facings": ["down", "right"], "standPoint": {"dx": 0, "dy": 24}, "seats": [], "baseValue": 36, "rank": "rare", "inCatalog": false, "art": {"boxes": [{"dx": -26, "dy": -20, "w": 8, "d": 8, "z": 0, "h": 14, "color": 2},{"dx": 18, "dy": -20, "w": 8, "d": 8, "z": 0, "h": 14, "color": 2},{"dx": -32, "dy": 0, "w": 64, "d": 32, "z": 14, "h": 5, "color": 29}]}, "icon": {"shape": "table", "colors": ["rose", "cream"]}},
   {"id": "swirl_rug", "name": "Swirl rug", "category": "home_furniture", "theme": "tavern", "placeIn": "both", "appeal": 3, "w": 64, "d": 64, "height": 62, "blocks": false, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": {"dx": 0, "dy": 24}, "seats": [], "baseValue": 30, "rank": "rare", "inCatalog": false, "art": {"boxes": [{"dx": -30, "dy": -2, "w": 60, "d": 60, "z": 0, "h": 0, "color": 2},{"dx": -22, "dy": -10, "w": 44, "d": 44, "z": 0, "h": 0, "color": 26},{"dx": -12, "dy": -20, "w": 24, "d": 24, "z": 0, "h": 0, "color": 11}]}, "icon": {"shape": "rug", "colors": ["magenta", "cream", "butter"]}},
-  {"id": "sugarglass_vase", "name": "Sugar-glass vase", "category": "home_furniture", "theme": "tavern", "placeIn": "both", "appeal": 3, "w": 32, "d": 32, "height": 32, "blocks": true, "sittable": false, "surface": false, "onSurface": true, "freeOnSurface": true, "wall": false, "facings": ["down"], "standPoint": {"dx": 0, "dy": 24}, "seats": [], "baseValue": 26, "rank": "rare", "inCatalog": false, "art": {"boxes": [{"dx": -5, "dy": -9, "w": 10, "d": 10, "z": 0, "h": 12, "color": 18},{"dx": -3, "dy": -8, "w": 6, "d": 6, "z": 12, "h": 6, "color": 12}]}, "icon": {"shape": "jar", "colors": ["cyan", "lime"]}},
+  {"id": "sugarglass_vase", "name": "Sugar-glass vase", "category": "home_furniture", "theme": "tavern", "placeIn": "both", "appeal": 3, "w": 32, "d": 32, "height": 32, "blocks": true, "sittable": false, "surface": false, "onSurface": true, "freeOnSurface": true, "wall": false, "placeFree": true, "facings": ["down"], "standPoint": {"dx": 0, "dy": 24}, "seats": [], "baseValue": 26, "rank": "rare", "inCatalog": false, "art": {"boxes": [{"dx": -5, "dy": -9, "w": 10, "d": 10, "z": 0, "h": 12, "color": 18},{"dx": -3, "dy": -8, "w": 6, "d": 6, "z": 12, "h": 6, "color": 12}]}, "icon": {"shape": "jar", "colors": ["cyan", "lime"]}},
   {"id": "twin_lanterns", "name": "Twin lanterns", "category": "home_furniture", "theme": "tavern", "placeIn": "both", "appeal": 4, "w": 32, "d": 32, "height": 60, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down", "right"], "standPoint": {"dx": 0, "dy": 24}, "seats": [], "light": {"radius": 104, "color": 29, "flicker": 0.6}, "baseValue": 36, "rank": "rare", "inCatalog": false, "art": {"boxes": [{"dx": -2, "dy": -14, "w": 4, "d": 4, "z": 0, "h": 40, "color": 27},{"dx": -14, "dy": -14, "w": 10, "d": 8, "z": 26, "h": 12, "color": 29},{"dx": 4, "dy": -14, "w": 10, "d": 8, "z": 26, "h": 12, "color": 29}]}, "icon": {"shape": "torch", "colors": ["rose", "plum"]}},
   {"id": "bonbon_shelf", "name": "Bonbon shelf", "category": "home_furniture", "theme": "tavern", "placeIn": "both", "appeal": 7, "w": 64, "d": 32, "height": 92, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down", "right", "up", "left"], "standPoint": {"dx": 0, "dy": 24}, "seats": [], "baseValue": 75, "rank": "ultra_rare", "inCatalog": false, "art": {"boxes": [{"dx": -30, "dy": -24, "w": 60, "d": 8, "z": 0, "h": 60, "color": 2},{"dx": -26, "dy": -20, "w": 52, "d": 4, "z": 14, "h": 8, "color": 26},{"dx": -26, "dy": -20, "w": 52, "d": 4, "z": 32, "h": 8, "color": 12},{"dx": -26, "dy": -20, "w": 52, "d": 4, "z": 50, "h": 8, "color": 9}]}, "icon": {"shape": "shelf", "colors": ["cream", "magenta", "lime"]}},
   {"id": "lollipop_lamp", "name": "Lollipop lamp", "category": "home_furniture", "theme": "tavern", "placeIn": "both", "appeal": 7, "w": 32, "d": 32, "height": 88, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": {"dx": 0, "dy": 24}, "seats": [], "light": {"radius": 120, "color": 29, "flicker": 0.2}, "baseValue": 70, "rank": "ultra_rare", "inCatalog": false, "art": {"boxes": [{"dx": -8, "dy": -8, "w": 16, "d": 16, "z": 0, "h": 3, "color": 2},{"dx": -2, "dy": -14, "w": 4, "d": 4, "z": 3, "h": 44, "color": 19},{"dx": -13, "dy": -14, "w": 26, "d": 4, "z": 46, "h": 24, "color": 26}]}, "icon": {"shape": "lamp", "colors": ["magenta", "white"]}},
   {"id": "sweetheart_settle", "name": "Sweetheart settle", "category": "home_furniture", "theme": "tavern", "placeIn": "both", "appeal": 8, "w": 64, "d": 32, "height": 68, "blocks": true, "sittable": true, "surface": false, "onSurface": false, "wall": false, "facings": ["down", "right", "up", "left"], "standPoint": {"dx": 0, "dy": 24}, "seats": [{"dx": -16, "dy": -14, "pose": "sit"},{"dx": 16, "dy": -14, "pose": "sit"}], "baseValue": 80, "rank": "ultra_rare", "inCatalog": false, "art": {"boxes": [{"dx": -30, "dy": -26, "w": 60, "d": 6, "z": 0, "h": 36, "color": 7},{"dx": -28, "dy": -2, "w": 56, "d": 24, "z": 0, "h": 12, "color": 29},{"dx": -32, "dy": -2, "w": 6, "d": 28, "z": 0, "h": 16, "color": 7},{"dx": 26, "dy": -2, "w": 6, "d": 28, "z": 0, "h": 16, "color": 7}]}, "icon": {"shape": "heart", "colors": ["crimson", "rose"]}},
-  {"id": "table_for_two", "name": "Candlelit table for two", "category": "home_furniture", "theme": "tavern", "placeIn": "both", "appeal": 8, "w": 64, "d": 32, "height": 51, "blocks": true, "sittable": false, "surface": true, "onSurface": false, "wall": false, "facings": ["down", "right"], "standPoint": {"dx": 0, "dy": 24}, "seats": [], "light": {"radius": 88, "color": 9, "flicker": 1}, "baseValue": 85, "rank": "ultra_rare", "inCatalog": false, "art": {"boxes": [{"dx": -4, "dy": -18, "w": 8, "d": 8, "z": 0, "h": 14, "color": 27},{"dx": -32, "dy": 0, "w": 64, "d": 32, "z": 14, "h": 5, "color": 7},{"dx": -2, "dy": -16, "w": 4, "d": 4, "z": 19, "h": 8, "color": 2},{"dx": -1, "dy": -16, "w": 2, "d": 2, "z": 27, "h": 3, "color": 9}]}, "icon": {"shape": "table", "colors": ["crimson", "rose", "orange"]}},
+  {"id": "table_for_two", "name": "Candlelit table for two", "category": "home_furniture", "theme": "tavern", "placeIn": "both", "appeal": 8, "w": 64, "d": 32, "height": 51, "blocks": true, "sittable": false, "surface": true, "onSurface": false, "wall": false, "top": { "h": 24 }, "facings": ["down", "right"], "standPoint": {"dx": 0, "dy": 24}, "seats": [], "light": {"radius": 88, "color": 9, "flicker": 1}, "baseValue": 85, "rank": "ultra_rare", "inCatalog": false, "art": {"boxes": [{"dx": -4, "dy": -18, "w": 8, "d": 8, "z": 0, "h": 14, "color": 27},{"dx": -32, "dy": 0, "w": 64, "d": 32, "z": 14, "h": 5, "color": 7},{"dx": -2, "dy": -16, "w": 4, "d": 4, "z": 19, "h": 8, "color": 2},{"dx": -1, "dy": -16, "w": 2, "d": 2, "z": 27, "h": 3, "color": 9}]}, "icon": {"shape": "table", "colors": ["crimson", "rose", "orange"]}},
   {"id": "grand_jelly_throne", "name": "Grand jelly throne", "category": "home_furniture", "theme": "tavern", "placeIn": "both", "appeal": 14, "w": 64, "d": 64, "height": 152, "blocks": true, "sittable": true, "surface": false, "onSurface": false, "wall": false, "facings": ["down", "right", "up", "left"], "standPoint": {"dx": 0, "dy": 24}, "seats": [{"dx": 0, "dy": -27, "pose": "sit"}], "baseValue": 300, "rank": "legendary", "inCatalog": false, "art": {"boxes": [{"dx": -28, "dy": -57, "w": 56, "d": 7, "z": 0, "h": 76, "color": 26},{"dx": -24, "dy": -5, "w": 48, "d": 52, "z": 0, "h": 14, "color": 29},{"dx": -32, "dy": -5, "w": 8, "d": 56, "z": 0, "h": 24, "color": 28},{"dx": 24, "dy": -5, "w": 8, "d": 56, "z": 0, "h": 24, "color": 28},{"dx": -8, "dy": -57, "w": 16, "d": 7, "z": 76, "h": 12, "color": 11}]}, "icon": {"shape": "throne", "colors": ["magenta", "butter"]}}
 ]

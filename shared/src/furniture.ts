@@ -11,6 +11,8 @@
 //   reach the middle of the room. Wall items hang anywhere on a back wall band (anchor y between band top + height and the band foot; the stored y is the height).
 // - onSurface items sit on the cells of a surface item (one level only) and move and return
 //   together with the item under it ("riders").
+// - FP1 (owner 4 Dec): placeFree types (small decor, FurnitureType.placeFree) stand at ANY point of the floor or of any TOP (topRect), never block walking and
+//   never sit inside a blocker; wall pieces also hang on the side and front walls (freePlace.ts, wallFaces.ts). Grid furniture is unchanged.
 // - Functions that need other items' types take a lookup (default: shared/data/furniture.json).
 
 import furnitureData from '../data/furniture.json';
@@ -27,14 +29,16 @@ import goldFurnitureData from '../data/furniture/gold.json';
 import visitorsFurnitureData from '../data/furniture/visitors.json';
 import eventFurnitureData from '../data/furniture/events.json';
 import feastFurnitureData from '../data/furniture/feast.json';
-import { APPROACH_REACH_PX, BUILD_CELL, CASHIER_BEHIND_PX, CELLAR_RACK_MAX_BY_LEVEL,
+import { APPROACH_REACH_PX, BUILD_CELL, CASHIER_BEHIND_PX, CELLAR_RACK_MAX_BY_LEVEL, PLACE_FREE_GAP, WALL_WINDOWS_FREE_BACK,
   STAFF_ZONE_DEPTH_PX,
   STAFF_ZONE_SIDE_PX, SNAP, WALL_BAND } from './config.ts';
 import { barExtensionsConnected, canRemoveBarPiece, isBarPiece } from './barExtension.ts';
 import { fixedBlockers } from './farmLayout.ts';
 import { buildNavGrid, cellAt, isCellFree, nearestFreeCell, reachableCells } from './nav.ts';
 import { innDoorSpotRects, innDoorwayRects } from './innDoors.ts';
-import { blockRects, doorX, doorY, doorZoneRect, rectInsideFloor, rectsOverlap, wallBands, type Room } from './room.ts';
+import { blockRects, cellOf, cellRectOf, doorX, doorY, doorZoneRect, rectInsideFloor, rectsOverlap, wallBands, type Room } from './room.ts';
+import { normRot, softFoot } from './placeFreeRule.ts';
+import { overWindow, runOf, wallRuns, wallSpanOf, type WallSide } from './wallFaces.ts';
 import type { Facing, FurnitureItem, FurnitureType, Point, Rect } from './types.ts';
 
 /** All furniture types: shared/data/furniture.json (the base) plus the extra files in shared/data/furniture/ (P0 split; ids are unique across files). */
@@ -182,7 +186,7 @@ export function itemBlockers(
   types: FurnitureLookup = getFurnitureType,
 ): Rect[] {
   return floorItems(items, roomId, types)
-    .filter((i) => types(i.typeId).blocks)
+    .filter((i) => types(i.typeId).blocks && !types(i.typeId).placeFree)
     .map((i) => footprintRect(i, types(i.typeId)));
 }
 
@@ -271,10 +275,18 @@ export function canPlace(
     if (!wallBands(room).some((b) => wr.x >= b.x && wr.x + wr.w <= b.x + b.w && wr.y >= b.y && wr.y + wr.h <= b.y + b.h)) return false;
     // An Inn door (step MB-2): no wall item over the doorway.
     if (innDoorwayRects(room, true).some((d) => rectsOverlap(wr, d))) return false;
+    // FP1: only pieces on a back wall count here (side and front walls: freePlace.ts). The window rule on back walls is behind WALL_WINDOWS_FREE_BACK.
+    if (WALL_WINDOWS_FREE_BACK && !type.overWindow) {
+      const runs = wallRuns(room);
+      const span = wallSpanOf(room, { x, y }, type, runs);
+      const run = span ? runOf(runs, span) : null;
+      if (span && run && overWindow(run, span)) return false;
+    }
     return !items.some(
-      (o) => o.roomId === room.id && types(o.typeId).wall && rectsOverlap(wr, wallItemRect(o, types(o.typeId))),
+      (o) => o.roomId === room.id && types(o.typeId).wall && !o.wallSide && rectsOverlap(wr, wallItemRect(o, types(o.typeId))),
     );
   }
+  if (type.placeFree) return canStandFree(room, items, type, { x, y: y - footprintSize(type, facing).d / 2 }, types);
   const fp = footprintRect({ x, y, facing }, type);
   if (!isOnGrid({ x, y, facing }, type) || !rectInsideFloor(room, fp)) return false;
   if (rectsOverlap(fp, doorZoneRect(room))) return false;
@@ -283,6 +295,8 @@ export function canPlace(
   if (!type.blocks) return true;
   const blockers = roomBlockers(room, items, types);
   if (blockers.some((b) => rectsOverlap(fp, b))) return false;
+  // FP1: furniture never lands on small decor that stands on the floor (move the candle first).
+  if (freeFloorPieces(items, room.id, types).some((o) => pointInside(fp, freeCentre(o, types(o.typeId))))) return false;
   if (!doorReachesMiddle(room, [...blockers, fp])) return false;
   // OA-6: a bar piece (counter or extension) leaves every extension joined to the counter in a straight line.
   if (isBarPiece(type) && !barExtensionsConnected([...items, { typeId: type.id, x, y, facing, roomId: room.id, onItemUid: null }], room.id, types)) return false;
@@ -349,6 +363,111 @@ export function behindReachable(room: Room, blockers: readonly Rect[], p: Point)
   return Math.hypot(cc.x - p.x, cc.y - p.y) <= APPROACH_REACH_PX;
 }
 
+// ---------- FP1: free small decor (owner 4 Dec) ----------
+
+function pointInside(r: Rect, p: Point): boolean {
+  return p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h;
+}
+
+/** The middle of a placed free piece (its anchor is the bottom centre of its data footprint, like every item). */
+export function freeCentre(item: Pose, type: FurnitureType): Point {
+  return { x: item.x, y: item.y - footprintSize(type, item.facing).d / 2 };
+}
+
+/** The placeFree pieces standing on the floor of the room. */
+export function freeFloorPieces(items: readonly FurnitureItem[], roomId: number, types: FurnitureLookup = getFurnitureType): FurnitureItem[] {
+  return floorItems(items, roomId, types).filter((i) => types(i.typeId).placeFree === true);
+}
+
+/** The cells where staff stand behind the bar pieces: small decor keeps them free. */
+export function staffSpotRects(items: readonly FurnitureItem[], roomId: number, types: FurnitureLookup = getFurnitureType): Rect[] {
+  return floorItems(items, roomId, types)
+    .filter((o) => types(o.typeId).servedFromBehind === true)
+    .map((o) => {
+      const cell = cellOf(behindPoint(o, types(o.typeId)));
+      return cellRectOf(cell.c, cell.r);
+    });
+}
+
+/**
+ * The usable TOP of a placed piece, world px (turned with the piece), or null when it has none: the type's `top` rectangle, else (a `surface` type or a top
+ * without a rectangle) the whole footprint. A piece that stands on something has no top (one level only).
+ */
+export function topRect(item: Pose & { onItemUid?: number | null }, type: FurnitureType): Rect | null {
+  if ((!type.top && !type.surface) || type.wall || (item.onItemUid ?? null) !== null) return null;
+  const fp = footprintRect(item, type);
+  const t = type.top;
+  if (!t || t.dx === undefined || t.dy === undefined || t.w === undefined || t.d === undefined) return fp;
+  // The rectangle is given from the anchor for 'down': its corners relative to the footprint centre, turned with the facing.
+  const turns = TURN_ORDER.indexOf(item.facing);
+  const a = rotateQuarter({ x: t.dx, y: t.dy + type.d / 2 }, turns);
+  const b = rotateQuarter({ x: t.dx + t.w, y: t.dy + t.d + type.d / 2 }, turns);
+  const cx = fp.x + fp.w / 2;
+  const cy = fp.y + fp.h / 2;
+  return { x: cx + Math.min(a.x, b.x), y: cy + Math.min(a.y, b.y), w: Math.abs(a.x - b.x), h: Math.abs(a.y - b.y) };
+}
+
+/** A middle kept on a top: its small foot inside the rectangle (a top smaller than the foot: its middle line). */
+export function clampToTop(top: Rect, c: Point): Point {
+  const half = softFoot(c).w / 2;
+  const axis = (v: number, lo: number, size: number): number => (size <= 2 * half ? lo + size / 2 : clamp(v, lo + half, lo + size - half));
+  return { x: axis(c.x, top.x, top.w), y: axis(c.y, top.y, top.h) };
+}
+
+/** True when another free piece on the same floor or top has its middle closer than PLACE_FREE_GAP to c. */
+function crowded(c: Point, others: readonly FurnitureItem[], types: FurnitureLookup): boolean {
+  return others.some((o) => {
+    const oc = freeCentre(o, types(o.typeId));
+    return Math.hypot(oc.x - c.x, oc.y - c.y) < PLACE_FREE_GAP;
+  });
+}
+
+/**
+ * FP1: true if a placeFree piece may stand on the FLOOR with its middle at c: its small foot on the floor, off the door zone, the Inn door spots and the staff spots,
+ * its middle not inside anything that blocks walking, and not in the middle of another free piece. It never blocks anything itself.
+ */
+export function canStandFree(room: Room, items: readonly FurnitureItem[], _type: FurnitureType, c: Point, types: FurnitureLookup = getFurnitureType): boolean {
+  const foot = softFoot(c);
+  if (!rectInsideFloor(room, foot)) return false;
+  if (rectsOverlap(foot, doorZoneRect(room))) return false;
+  if (innDoorSpotRects(room).some((r) => rectsOverlap(foot, r))) return false;
+  if (staffSpotRects(items, room.id, types).some((r) => rectsOverlap(foot, r))) return false;
+  if (roomBlockers(room, items, types).some((b) => pointInside(b, c))) return false;
+  return !crowded(c, freeFloorPieces(items, room.id, types), types);
+}
+
+/**
+ * FP1: a placeFree piece dropped with its anchor at (x, y): the spot on the TOP of the piece under its middle (any piece with a top: tables, bar pieces, shelves,
+ * the mantel), the middle kept inside the top. Null when no top is under it, or the spot is taken by a structural rider (register, taps) or by the middle of another free piece.
+ */
+export function snapToTop(
+  room: Room,
+  items: readonly FurnitureItem[],
+  type: FurnitureType,
+  x: number,
+  y: number,
+  facing: Facing,
+  types: FurnitureLookup = getFurnitureType,
+  _snap = true,
+): SurfaceSpot | null {
+  const fd = footprintSize(type, facing).d;
+  const want = { x, y: y - fd / 2 };
+  const under = floorItems(items, room.id, types).find((s) => {
+    const st = types(s.typeId);
+    if (!st.top && !st.surface) return false;
+    const r = footprintRect(s, st);
+    return want.x >= r.x && want.x <= r.x + r.w && want.y >= r.y && want.y <= r.y + r.h;
+  });
+  const top = under ? topRect(under, types(under.typeId)) : null;
+  if (!under || !top) return null;
+  const c = clampToTop(top, want);
+  const foot = softFoot(c);
+  const riders = ridersOf(items, under.uid);
+  if (riders.some((r) => !types(r.typeId).placeFree && rectsOverlap(foot, footprintRect(r, types(r.typeId))))) return null;
+  if (crowded(c, riders.filter((r) => types(r.typeId).placeFree === true), types)) return null;
+  return { x: c.x, y: c.y + fd / 2, onItemUid: under.uid };
+}
+
 export interface SurfaceSpot {
   x: number;
   y: number;
@@ -370,6 +489,7 @@ export function snapToSurface(
   types: FurnitureLookup = getFurnitureType,
   snap = true,
 ): SurfaceSpot | null {
+  if (type.placeFree) return type.wall || !fitsRoomKind(type, room) ? null : snapToTop(room, items, type, x, y, facing, types, snap);
   if (!type.onSurface || type.wall || !fitsRoomKind(type, room)) return null;
   const { w: fw, d: fd } = footprintSize(type, facing);
   const cx = x;
@@ -382,14 +502,6 @@ export function snapToSurface(
   if (!surface) return null;
   const top = footprintRect(surface, types(surface.typeId));
   if (fw > top.w || fd > top.h) return null;
-  if (type.freeOnSurface) {
-    // Small decor: any point on the top (SNAP px, whole px with snap off), kept inside the top rect; no overlap rule between free pieces, only the structural riders (register, taps) are kept clear.
-    const fx = clamp(snapCoord(x, snap), top.x + fw / 2, top.x + top.w - fw / 2);
-    const fy = clamp(snapCoord(y, snap), top.y + fd, top.y + top.h);
-    const fp = footprintRect({ x: fx, y: fy, facing }, type);
-    const blocked = ridersOf(items, surface.uid).some((r) => !types(r.typeId).freeOnSurface && rectsOverlap(fp, footprintRect(r, types(r.typeId))));
-    return blocked ? null : { x: fx, y: fy, onItemUid: surface.uid };
-  }
   const others = ridersOf(items, surface.uid).map((r) => footprintRect(r, types(r.typeId)));
   const free =(px: number, py: number): boolean =>
     !others.some((o) => rectsOverlap(footprintRect({ x: px, y: py, facing }, type), o));
@@ -412,6 +524,11 @@ export interface Placement extends Pose {
   onItemUid: number | null;
   /** True if the item may be put here. */
   ok: boolean;
+  /** FP1: the turn of a placeFree piece (degrees); absent = 0. */
+  rot?: number;
+  /** FP1: a wall piece on a side or front wall: the side and the height of its bottom (px). Absent = a back wall. */
+  wallSide?: Exclude<WallSide, 'back'>;
+  z?: number;
 }
 
 /**
@@ -431,7 +548,7 @@ export function planPlacement(
   snap = true,
 ): Placement {
   if (type.wall) ({ x, y } = snapToWallSpot(room, type, x, y));
-  if (!carrying) {
+  if (!carrying || type.placeFree) {
     const spot = snapToSurface(room, items, type, x, y, facing, types, snap);
     if (spot) return { ...spot, facing, ok: true };
   }
@@ -458,6 +575,22 @@ function footprintCenter(item: Pose, type: FurnitureType): Point {
 export interface MoveTo extends Pose {
   roomId: number | null;
   onItemUid: number | null;
+  /** FP1: the turn of a placeFree piece (absent = it keeps its turn). */
+  rot?: number;
+  /** FP1: a wall piece on a side or front wall (absent = a back wall). */
+  wallSide?: Exclude<WallSide, 'back'>;
+  z?: number;
+}
+
+/** The item at its new place: the FP1 fields follow `to` (a wall piece's side always; the turn when given), and are dropped when they say nothing. */
+function settle(item: FurnitureItem, to: MoveTo, type: FurnitureType): FurnitureItem {
+  const { rot: oldRot, wallSide: _side, z: _z, ...rest } = item;
+  const rot = type.placeFree && !type.wall ? normRot(to.rot ?? oldRot ?? 0) : 0;
+  return {
+    ...rest, x: to.x, y: to.y, facing: to.facing, roomId: to.roomId, onItemUid: to.onItemUid,
+    ...(rot !== 0 ? { rot } : {}),
+    ...(type.wall && to.wallSide ? { wallSide: to.wallSide, z: to.z ?? 0 } : {}),
+  };
 }
 
 /**
@@ -473,10 +606,11 @@ export function moveItem(
   const item = items.find((i) => i.uid === uid);
   if (!item) return [...items];
   const type = types(item.typeId);
-  const moved: FurnitureItem = { ...item, ...to };
+  const moved = settle(item, to, type);
   const oldCenter = footprintCenter(item, type);
   const newCenter = footprintCenter(moved, type);
   const top = footprintRect(moved, type);
+  const freeTop = topRect(moved, type);
   const turns = turnsBetween(item.facing, to.facing);
   const placed: Rect[] = [];
   const riders = new Map<number, FurnitureItem>();
@@ -484,12 +618,16 @@ export function moveItem(
     const rt = types(r.typeId);
     const { w: rw, d: rd } = footprintSize(rt, r.facing);
     const off = rotateQuarter({ x: r.x - oldCenter.x, y: r.y - rd / 2 - oldCenter.y }, turns);
-    if (rt.freeOnSurface) {
-      // Free decor keeps its place on the top (turned with it), clamped inside the top rect; no cell snapping, no overlap rule.
-      const fx = clamp(Math.round(newCenter.x + off.x), top.x + rw / 2, top.x + top.w - rw / 2);
-      const fy = clamp(Math.round(newCenter.y + off.y + rd / 2), top.y + rd, top.y + top.h);
-      if (rw <= top.w && rd <= top.h && to.roomId !== null) riders.set(r.uid, { ...r, x: fx, y: fy, roomId: to.roomId });
-      else riders.set(r.uid, { ...r, roomId: null, onItemUid: null });
+    if (rt.placeFree || rt.freeOnSurface) {
+      // Free decor keeps its place on the top (turned with it), its middle kept inside the top; no cell snapping. No top any more (or the bag): back to the bag.
+      if (!freeTop || to.roomId === null) {
+        riders.set(r.uid, { ...r, roomId: null, onItemUid: null });
+        continue;
+      }
+      const c = clampToTop(freeTop, { x: Math.round(newCenter.x + off.x), y: Math.round(newCenter.y + off.y) });
+      const rot = normRot((r.rot ?? 0) + 90 * turns);
+      const { rot: _old, ...rider } = r;
+      riders.set(r.uid, { ...rider, x: c.x, y: c.y + rd / 2, roomId: to.roomId, ...(rot !== 0 ? { rot } : {}) });
       continue;
     }
     // Riders stay on the cells of the surface (step BG1).
