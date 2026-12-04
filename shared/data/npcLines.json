@@ -490,5 +490,21 @@
     "The barkeep who never slept? Me neither.",
     "I'm not drunk. The floor wiggles.",
     "The crypt bought a tavern. Spooky."
+  ],
+  "road_carter": [
+    "Slow road, good road.",
+    "The cart squeaks. It likes to sing.",
+    "Just resting the wheels a while.",
+    "Your chimney smoke shows the way.",
+    "Sacks today. Kegs tomorrow, maybe.",
+    "Fine day to push a cart."
+  ],
+  "road_angler": [
+    "Shh. They hear boots.",
+    "No bite yet. No hurry either.",
+    "The water is calm. So am I.",
+    "A small one got away. Good for it.",
+    "The lake tells you when to wait.",
+    "Fish first, then a mug at yours."
   ]
 }

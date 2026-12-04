@@ -27,6 +27,8 @@ export * from './pondFish.ts';
 // WG1 = tree entities (wild from the seed, chop, regrow, saplings).
 export * from './trees.ts';
 export * from './gen2/land.ts';
+// LW9 = the road data of a gen 2 island (path map, door, claim, sites) for the client's road life.
+export * from './road.ts';
 // WG4 + WG5 = water blocks (basin rule, bucket) and fishing any water.
 export * from './water.ts';
 export * from './waterFish.ts';
