@@ -10,8 +10,8 @@ import { UI_ICONS } from './pixelIconsUi.ts';
 const ART_URLS = import.meta.glob('../assets/ui/icons/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const ART: Record<string, string> = {};
 for (const [path, url] of Object.entries(ART_URLS)) ART[path.slice(path.lastIndexOf('/') + 1, -4)] = url;
-/** ICON CHARMS R1 (3 Dec): these ui/icons PNGs are smooth 3D renders (fx/iconBakeList.ts TOOL_UI), drawn without pixelation. */
-const RENDERED: ReadonlySet<string> = new Set(['pickaxe', 'axe', 'sword', 'hammer', 'rod', 'shovel']);
+/** ICON CHARMS R1 (3 Dec): these ui/icons PNGs are smooth 3D renders (fx/iconBakeList.ts TOOL_UI; HUD ICONS R13: the corner stack, fx/hudCharms3d.ts), drawn without pixelation. */
+const RENDERED: ReadonlySet<string> = new Set(['pickaxe', 'axe', 'sword', 'hammer', 'rod', 'shovel', 'worlds', 'catalog', 'build']);
 
 type PixelMap = { rows: string[]; colors: Record<string, string> };
 

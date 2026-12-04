@@ -331,6 +331,13 @@
   content: none !important;
 }
 
+/* HUD ICONS R13: the baked corner charms (Worlds, Catalog, Build) keep a margin inside their PNG, so they draw at 36 px to match the
+   visible size of the old full-bleed pixel glyphs; the disc itself keeps its size. */
+#ui .hud3d-col .icon-btn > .pixel-icon.px-render {
+  width: 36px;
+  height: 36px;
+}
+
 /* A wider screen: the hotbar sits in the middle, so a run's corner goes down to the corner. */
 @media (min-width: 681px) {
   #ui .hud3d-col.run3d-corner {
