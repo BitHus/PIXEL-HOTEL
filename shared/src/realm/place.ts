@@ -40,6 +40,10 @@ export type RealmProblem =
   | 'nothing_happens'
   | 'already_spliced'
   | 'ripe'
+  // FV7 watering (watering.ts)
+  | 'off' // the slice is switched off (WATERING_ENABLED)
+  | 'watered' // already watered in this growth stage
+  | 'spliced' // a spliced plant is not watered
   // WG1 trees (trees.ts)
   // WG8 pond stocking (pondStock.ts)
   | 'not_fish' // not a stockable fish (a thing, a legendary, not a fish at all)

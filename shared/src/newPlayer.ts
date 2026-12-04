@@ -17,6 +17,7 @@ import { FARM_START_SOIL, SOIL_STYLE,
   START_HOTEL_ROOM_ID,
   START_LOOK,
   START_MATERIALS,
+  START_FARM_SEEDS,
   START_PLAYER_LEVEL,
   START_SHOP_ROOM_ID,
   START_FARM_ROOM_ID,
@@ -117,7 +118,7 @@ export function configForChoice(choice: NewPlayerChoice): NewPlayerConfig | null
   if (given && !typed) return null;
   const innName = typed ?? defaultTavernName(name);
   if (!shapesFor('hotel').some((s) => s.id === choice.hotelShape)) return null;
-  return { ...DEFAULT_NEW_PLAYER, name, innName, look: { ...choice.look }, hotelShape: choice.hotelShape, shopShape: defaultShape('shop'), ...(choice.start === 'bar' ? { start: 'bar' as const } : {}) };
+  return { ...DEFAULT_NEW_PLAYER, name, innName, look: { ...choice.look }, materials: { ...START_MATERIALS, ...START_FARM_SEEDS }, hotelShape: choice.hotelShape, shopShape: defaultShape('shop'), ...(choice.start === 'bar' ? { start: 'bar' as const } : {}) };
 }
 
 /** How an unlocked style is stored in Player.unlockedStyles (floor and wall ids may match). */

@@ -32,7 +32,7 @@ describe('migration 5 (guest accounts)', () => {
     db.prepare('INSERT INTO saves (account_id, revision, version, saved_at, blob) VALUES (1, 3, 1, 7, ?)').run(Buffer.from('x'));
     migrate(db);
     expect((db.prepare('SELECT v FROM schema_version').get() as { v: number }).v).toBe(SCHEMA_VERSION);
-    expect(SCHEMA_VERSION).toBe(5);
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(5);
     expect(db.prepare("SELECT username, pw_hash, public_name, is_guest, device_hash, last_seen, recovery_hash, upgraded_at FROM accounts WHERE username = 'Old'").get()).toEqual({
       username: 'Old', pw_hash: 'h', public_name: 'Old One', is_guest: 0, device_hash: null, last_seen: null, recovery_hash: null, upgraded_at: null,
     });

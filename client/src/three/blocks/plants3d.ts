@@ -15,6 +15,8 @@ const RECHECK_MS = 1000;
 const SHAKE_MS = 360;
 /** RUN 3D-1 #11: plants drawn bigger than the cell math alone gives, so a ripe crop reads at the outdoor zoom and peeks out from behind the avatar. */
 const PLANT_SCALE = 1.35;
+/** FARM #4 (tester 4 Dec): young stages read too small next to the avatar; extra scale per stage on top of PLANT_SCALE (full stays 1). */
+const STAGE_BOOST: Record<'sprout' | 'small' | 'full', number> = { sprout: 1.7, small: 1.35, full: 1 };
 
 function leafBlade(p: THREE.Object3D, color: PaletteName, a: number, tilt: number, h: number): void {
   const m = box(p, 0.07, h, 0.03, color, 0, 0, 0, 0.012);
@@ -140,13 +142,13 @@ export function plantModel(seed: string, stage: 'sprout' | 'small' | 'full'): TH
   // FV2: the 13 crops have their own model per stage, at their true size (cropModels3d.ts); other seeds keep the forms below.
   const crop = t ? null : cropModelForSeed(seed, stage);
   if (crop) {
-    crop.scale.setScalar(PLANT_SCALE);
+    crop.scale.setScalar(PLANT_SCALE * STAGE_BOOST[stage]);
     templates.set(key, (t = crop));
   }
   if (!t) {
     const look = plantLook(seed as never);
     t = stage === 'sprout' ? sproutModel(look.form, look) : fullModel(look.form, look);
-    t.scale.setScalar((PLANT_SCALE * stageScale(stage)) / (stage === 'sprout' && look.form !== 'crystal' && look.form !== 'mushroom' ? stageScale('sprout') : 1));
+    t.scale.setScalar((PLANT_SCALE * STAGE_BOOST[stage] * stageScale(stage)) / (stage === 'sprout' && look.form !== 'crystal' && look.form !== 'mushroom' ? stageScale('sprout') : 1));
     templates.set(key, t);
   }
   return t.clone();

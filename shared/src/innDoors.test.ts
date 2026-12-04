@@ -246,9 +246,9 @@ describe('clearing door spots', () => {
     const out2 = clearDoorSpots(out.state, farm.id, 6);
     expect(out2.moved).toBe(1);
     expect(out2.state.rooms.find((r) => r.id === farm.id)!.plants).toEqual({});
-    expect(out2.state.player.materials.turnip_seed).toBe(1);
+    expect(out2.state.player.materials.turnip_seed).toBe((s0.player.materials.turnip_seed ?? 0) + 1); // s0 starts with the FARM START seeds
     // The ledger adds up to the bag.
-    expect(ledgerMaterials(out2.state)).toEqual(ledgerMaterials(s0) && { ...ledgerMaterials(s0), planks: 1, turnip_seed: 1 });
+    expect(ledgerMaterials(out2.state)).toEqual(ledgerMaterials(s0) && { ...ledgerMaterials(s0), planks: 1, turnip_seed: (s0.player.materials.turnip_seed ?? 0) + 1 });
     // Nothing more to clear the second time.
     expect(clearDoorSpots(out2.state, farm.id, 7).moved).toBe(0);
   });

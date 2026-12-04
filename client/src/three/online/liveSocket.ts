@@ -1,0 +1,165 @@
+// THE LIVE SOCKET (S1 client hook, behind onlineTestConfig): connect, `auth` as the first message, ping every LIVE_PING_MS, reconnect
+// with backoff (1, 2, 5, 10, 30 s) after a drop, re-join the last space after a reconnect. A refusal that will not change by trying
+// again (not_tester, guest_not_allowed, no_public_name, too_old, unauthorized, replaced) stops the reconnects. The WebSocket class and the
+// timers are passed in, so it runs in tests without a network. It only sends requests and hands server messages on; it draws nothing.
+import {
+  backoffMs, LIVE_PING_MS, LIVE_PROTOCOL_VERSION, type AvatarLook, type EmoteId, type LiveErrorCode, type LiveServerMessage, type LiveSpaceId,
+} from '@pixel-hotel/shared';
+
+/** The part of the browser WebSocket this uses. */
+export interface SocketLike {
+  readyState: number;
+  send(text: string): void;
+  close(code?: number): void;
+  onopen: (() => void) | null;
+  onclose: ((e: { code: number }) => void) | null;
+  onmessage: ((e: { data: unknown }) => void) | null;
+  onerror: (() => void) | null;
+}
+
+export interface LiveSocketDeps {
+  url: string;
+  /** The session token (cloud save login); null = signed out (no connect). */
+  token: () => string | null;
+  makeSocket: (url: string) => SocketLike;
+  setTimer: (fn: () => void, ms: number) => unknown;
+  clearTimer: (id: unknown) => void;
+}
+
+export type LiveStatus = 'off' | 'connecting' | 'open' | 'waiting' | 'stopped';
+
+/** Refusals that stop the reconnects (trying again would give the same answer). */
+export const FINAL_ERRORS: readonly LiveErrorCode[] = ['unauthorized', 'guest_not_allowed', 'not_tester', 'no_public_name', 'too_old', 'replaced'];
+
+const OPEN = 1;
+
+export class LiveSocket {
+  status: LiveStatus = 'off';
+  /** The last refusal (for the tile: 'Not in the test', 'Claim a public name first', ...). */
+  lastError: LiveErrorCode | null = null;
+  private sock: SocketLike | null = null;
+  private tries = 0;
+  private retry: unknown = null;
+  private ping: unknown = null;
+  private hello = false;
+  private wanted: { space: LiveSpaceId; look: AvatarLook } | null = null;
+  private readonly listeners = new Set<(m: LiveServerMessage) => void>();
+
+  constructor(private readonly deps: LiveSocketDeps) {}
+
+  onMessage(fn: (m: LiveServerMessage) => void): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+
+  /** Opens the socket (no-op while open or connecting). */
+  start(): void {
+    if (this.status === 'open' || this.status === 'connecting') return;
+    const token = this.deps.token();
+    if (!token) {
+      this.status = 'off';
+      return;
+    }
+    this.status = 'connecting';
+    this.hello = false;
+    const s = this.deps.makeSocket(this.deps.url);
+    this.sock = s;
+    s.onopen = () => s.send(JSON.stringify({ t: 'auth', token, v: LIVE_PROTOCOL_VERSION }));
+    s.onmessage = (e) => this.receive(e.data);
+    s.onerror = () => {};
+    s.onclose = () => this.dropped(s);
+  }
+
+  /** Closes for good (Leave, sign out); no reconnect. */
+  stop(): void {
+    this.wanted = null;
+    this.status = 'stopped';
+    this.clearTimers();
+    const s = this.sock;
+    this.sock = null;
+    if (s) s.close(1000);
+  }
+
+  /** Joins a space now (after hello) and again after every reconnect. */
+  join(space: LiveSpaceId, look: AvatarLook): void {
+    this.wanted = { space, look };
+    if (this.hello) this.raw({ t: 'join', space, look });
+    else this.start();
+  }
+
+  leave(): void {
+    this.wanted = null;
+    if (this.hello) this.raw({ t: 'leave' });
+  }
+
+  walk(x: number, y: number): void {
+    if (this.hello) this.raw({ t: 'walk', x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
+  }
+
+  sit(uid: number, index: number): void {
+    if (this.hello) this.raw({ t: 'sit', uid, index });
+  }
+
+  emote(id: EmoteId): void {
+    if (this.hello) this.raw({ t: 'emote', id });
+  }
+
+  private raw(m: object): void {
+    if (this.sock && this.sock.readyState === OPEN) this.sock.send(JSON.stringify(m));
+  }
+
+  private receive(data: unknown): void {
+    if (typeof data !== 'string') return;
+    let m: LiveServerMessage;
+    try {
+      m = JSON.parse(data) as LiveServerMessage;
+    } catch {
+      return;
+    }
+    if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
+    if (m.t === 'hello') {
+      this.hello = true;
+      this.status = 'open';
+      this.tries = 0;
+      this.lastError = null;
+      this.schedulePing();
+      if (this.wanted) this.raw({ t: 'join', space: this.wanted.space, look: this.wanted.look });
+    } else if (m.t === 'error') {
+      this.lastError = m.code;
+      if (FINAL_ERRORS.includes(m.code)) this.status = 'stopped';
+    }
+    for (const fn of this.listeners) fn(m);
+  }
+
+  private schedulePing(): void {
+    if (this.ping !== null) this.deps.clearTimer(this.ping);
+    this.ping = this.deps.setTimer(() => {
+      this.ping = null;
+      if (!this.hello) return;
+      this.raw({ t: 'ping' });
+      this.schedulePing();
+    }, LIVE_PING_MS);
+  }
+
+  private clearTimers(): void {
+    if (this.retry !== null) this.deps.clearTimer(this.retry);
+    if (this.ping !== null) this.deps.clearTimer(this.ping);
+    this.retry = null;
+    this.ping = null;
+  }
+
+  private dropped(s: SocketLike): void {
+    if (s !== this.sock) return;
+    this.sock = null;
+    this.hello = false;
+    this.clearTimers();
+    if (this.status === 'stopped') return;
+    this.status = 'waiting';
+    const wait = backoffMs(this.tries++);
+    this.retry = this.deps.setTimer(() => {
+      this.retry = null;
+      this.status = 'off';
+      this.start();
+    }, wait);
+  }
+}

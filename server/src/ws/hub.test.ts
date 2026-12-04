@@ -1,0 +1,287 @@
+// S1 PRESENCE integration: two (or more) real ws clients against the live hub on a random port.
+import { START_LOOK, liveSpaceDef, type LiveServerMessage } from '@pixel-hotel/shared';
+import type { AddressInfo } from 'node:net';
+import { afterEach, describe, expect, it } from 'vitest';
+import WebSocket from 'ws';
+import { createSession, registerAccount } from '../accounts.ts';
+import { loadConfig } from '../config.ts';
+import { openDb, type Db } from '../db.ts';
+import { setFlag } from '../flags.ts';
+import { createApiServer, liveHubOf } from '../http.ts';
+import { claimPublicName } from '../rooms.ts';
+import { setTester } from '../testers.ts';
+import type { LiveHub } from './hub.ts';
+
+const ORIGIN = 'https://pocketbarrel.com';
+let now = 1_800_000_000_000;
+let db: Db;
+let port = 0;
+let hub: LiveHub;
+let close: (() => Promise<void>) | null = null;
+const look = { ...START_LOOK };
+
+async function start(env: Record<string, string> = { PB_WS: '1', PB_PRESENCE: '1' }): Promise<void> {
+  now = 1_800_000_000_000;
+  db = openDb(':memory:');
+  const config = loadConfig({ PB_BCRYPT_COST: '4', PB_IP_KEY: 'test-key', PB_ORIGINS: ORIGIN, ...env });
+  const server = createApiServer({ config, db, now: () => now });
+  await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+  port = (server.address() as AddressInfo).port;
+  hub = liveHubOf(server)!;
+  close = () => new Promise<void>((r) => server.close(() => r()));
+}
+afterEach(async () => {
+  await close?.();
+  close = null;
+});
+
+async function account(name: string, opts: { tester?: boolean; publicName?: boolean } = {}): Promise<string> {
+  const r = await registerAccount(db, { username: name, password: 'correct horse', age13: true }, 4, now);
+  if (!r.ok) throw new Error(r.error);
+  if (opts.tester !== false) setTester(db, name, true);
+  if (opts.publicName !== false) claimPublicName(db, r.accountId, `${name} Pub`);
+  return createSession(db, r.accountId, 'ip', 30, now);
+}
+
+interface Client {
+  ws: WebSocket;
+  msgs: LiveServerMessage[];
+  closed: Promise<number>;
+  send: (m: unknown) => void;
+  next: (t: LiveServerMessage['t'], pred?: (m: LiveServerMessage) => boolean) => Promise<LiveServerMessage>;
+}
+
+function connect(origin: string = ORIGIN): Promise<Client> {
+  return new Promise((resolve, reject) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { origin });
+    const msgs: LiveServerMessage[] = [];
+    const waiters: { t: string; pred: (m: LiveServerMessage) => boolean; res: (m: LiveServerMessage) => void }[] = [];
+    let seen = 0;
+    ws.on('message', (d) => {
+      const m = JSON.parse(d.toString()) as LiveServerMessage;
+      msgs.push(m);
+      for (const w of [...waiters]) {
+        if (w.t === m.t && w.pred(m)) {
+          waiters.splice(waiters.indexOf(w), 1);
+          w.res(m);
+        }
+      }
+    });
+    const closed = new Promise<number>((r) => ws.on('close', (code) => r(code)));
+    ws.on('error', reject);
+    ws.on('unexpected-response', (_req, res) => reject(new Error(`http ${res.statusCode}`)));
+    ws.on('open', () =>
+      resolve({
+        ws,
+        msgs,
+        closed,
+        send: (m) => ws.send(typeof m === 'string' ? m : JSON.stringify(m)),
+        next: (t, pred = () => true) => {
+          const hit = msgs.slice(seen).find((m) => m.t === t && pred(m));
+          if (hit) {
+            seen = msgs.indexOf(hit) + 1;
+            return Promise.resolve(hit);
+          }
+          return new Promise((res, rej) => {
+            const timer = setTimeout(() => rej(new Error(`no ${t}; got ${JSON.stringify(msgs)}`)), 3000);
+            waiters.push({ t, pred, res: (m) => { clearTimeout(timer); seen = msgs.indexOf(m) + 1; res(m); } });
+          });
+        },
+      }),
+    );
+  });
+}
+
+async function joined(name: string, space: 'hotel' | 'square' = 'hotel'): Promise<{ c: Client; sid: number }> {
+  const token = await account(name);
+  const c = await connect();
+  c.send({ t: 'auth', token, v: 1 });
+  const hello = (await c.next('hello')) as Extract<LiveServerMessage, { t: 'hello' }>;
+  c.send({ t: 'join', space, look });
+  await c.next('space_state');
+  return { c, sid: hello.you };
+}
+
+const errorOf = async (c: Client): Promise<string> => ((await c.next('error')) as Extract<LiveServerMessage, { t: 'error' }>).code;
+
+describe('live hub gates', () => {
+  it('PB_WS off: the upgrade is refused (404)', async () => {
+    await start({});
+    await expect(connect()).rejects.toThrow('404');
+  });
+  it('a foreign origin is refused (403)', async () => {
+    await start();
+    await expect(connect('https://evil.example')).rejects.toThrow('403');
+  });
+  it('the first message must be a good auth: unknown token, non-tester, no public name, guest-style refusals close the socket', async () => {
+    await start();
+    const c1 = await connect();
+    c1.send({ t: 'join', space: 'hotel', look });
+    expect(await errorOf(c1)).toBe('unauthorized');
+    expect(await c1.closed).toBe(4001);
+    const c2 = await connect();
+    c2.send({ t: 'auth', token: 'nope', v: 1 });
+    expect(await errorOf(c2)).toBe('unauthorized');
+    const notTester = await account('Plain', { tester: false });
+    const c3 = await connect();
+    c3.send({ t: 'auth', token: notTester, v: 1 });
+    expect(await errorOf(c3)).toBe('not_tester');
+    const noName = await account('Nameless', { publicName: false });
+    const c4 = await connect();
+    c4.send({ t: 'auth', token: noName, v: 1 });
+    expect(await errorOf(c4)).toBe('no_public_name');
+    const old = await account('Oldie');
+    const c5 = await connect();
+    c5.send({ t: 'auth', token: old, v: 0 });
+    expect(await errorOf(c5)).toBe('too_old');
+  });
+  it('an unauthenticated socket is closed by the sweep after the auth time', async () => {
+    await start();
+    const c = await connect();
+    now += 6_000;
+    hub.sweep();
+    expect(await c.closed).toBe(4003);
+  });
+});
+
+describe('presence in one shared space', () => {
+  it('A and B see each other join, walk (one full path), emote and leave; no account id or username is sent', async () => {
+    await start();
+    const a = await joined('Ann');
+    const b = await joined('Bob');
+    const joinedB = (await a.c.next('joined')) as Extract<LiveServerMessage, { t: 'joined' }>;
+    expect(joinedB.member.sid).toBe(b.sid);
+    expect(joinedB.member.name).toBe('Bob Pub');
+    expect(joinedB.member.look).toEqual(look);
+    const state = b.c.msgs.find((m) => m.t === 'space_state') as Extract<LiveServerMessage, { t: 'space_state' }>;
+    expect(state.members.map((m) => m.name).sort()).toEqual(['Ann Pub', 'Bob Pub']);
+    expect(JSON.stringify(b.c.msgs)).not.toContain('"Ann"');
+    expect(JSON.stringify(b.c.msgs)).not.toContain('accountId');
+
+    const def = liveSpaceDef('hotel')!;
+    a.c.send({ t: 'walk', x: def.arrival.x, y: def.arrival.y - 96 });
+    const pathAtB = (await b.c.next('avatar_path')) as Extract<LiveServerMessage, { t: 'avatar_path' }>;
+    const pathAtA = (await a.c.next('avatar_path')) as Extract<LiveServerMessage, { t: 'avatar_path' }>;
+    expect(pathAtB).toEqual(pathAtA);
+    expect(pathAtB.sid).toBe(a.sid);
+    expect(pathAtB.path[0]).toEqual(def.arrival);
+
+    a.c.send({ t: 'walk', x: 99_999, y: 5 });
+    expect(await errorOf(a.c)).toBe('bad_path');
+
+    a.c.send({ t: 'emote', id: 'wave' });
+    a.c.send({ t: 'emote', id: 'cheer' }); // within 2 s: dropped quietly
+    expect(((await b.c.next('emote')) as Extract<LiveServerMessage, { t: 'emote' }>).id).toBe('wave');
+
+    a.c.ws.close();
+    expect(((await b.c.next('left')) as Extract<LiveServerMessage, { t: 'left' }>).sid).toBe(a.sid);
+    expect(b.c.msgs.filter((m) => m.t === 'emote')).toHaveLength(1);
+  });
+
+  it('seats: A sits, B asking for the same seat is refused (seat_taken)', async () => {
+    await start();
+    const a = await joined('Ann');
+    const b = await joined('Bob');
+    const def = liveSpaceDef('hotel')!;
+    const seat = def.items.find((i) => def.lookup(i.typeId).seats.length > 0)!;
+    a.c.send({ t: 'sit', uid: seat.uid, index: 0 });
+    const sat = (await b.c.next('sat')) as Extract<LiveServerMessage, { t: 'sat' }>;
+    expect(sat).toMatchObject({ sid: a.sid, uid: seat.uid, index: 0 });
+    b.c.send({ t: 'sit', uid: seat.uid, index: 0 });
+    expect(await errorOf(b.c)).toBe('seat_taken');
+    b.c.send({ t: 'sit', uid: 424242, index: 0 });
+    expect(await errorOf(b.c)).toBe('no_seat');
+  });
+
+  it('the square works with the same core', async () => {
+    await start();
+    const a = await joined('Ann', 'square');
+    const b = await joined('Bob', 'square');
+    expect(((await a.c.next('joined')) as Extract<LiveServerMessage, { t: 'joined' }>).member.sid).toBe(b.sid);
+    expect(hub.spaceSize('square')).toBe(2);
+    expect(hub.spaceSize('hotel')).toBe(0);
+  });
+
+  it('room spaces are refused until S2 wires them (no_space)', async () => {
+    await start();
+    const token = await account('Ann');
+    const c = await connect();
+    c.send({ t: 'auth', token, v: 1 });
+    await c.next('hello');
+    c.send({ t: 'join', space: 'room:bob pub', look });
+    expect(await errorOf(c)).toBe('no_space');
+  });
+
+  it('a second socket of the same account replaces the first', async () => {
+    await start();
+    const token = await account('Ann');
+    const c1 = await connect();
+    c1.send({ t: 'auth', token, v: 1 });
+    await c1.next('hello');
+    const c2 = await connect();
+    c2.send({ t: 'auth', token, v: 1 });
+    await c2.next('hello');
+    expect(await errorOf(c1)).toBe('replaced');
+    expect(await c1.closed).toBe(4004);
+  });
+});
+
+describe('rate limits and kill switches', () => {
+  it('10 messages a second pass, the 11th is dropped; three drops close the socket', async () => {
+    await start();
+    const a = await joined('Ann');
+    a.c.msgs.length = 0;
+    now += 1_000; // auth and join used two tokens: a second later the bucket is full again
+    for (let i = 0; i < 11; i++) a.c.send({ t: 'ping' });
+    await new Promise((r) => setTimeout(r, 200));
+    expect(a.c.msgs.filter((m) => m.t === 'pong')).toHaveLength(10);
+    a.c.send({ t: 'ping' });
+    a.c.send({ t: 'ping' });
+    expect(await a.c.closed).toBe(4002);
+  });
+  it('malformed messages count as breaches too', async () => {
+    await start();
+    const a = await joined('Ann');
+    a.c.send('not json');
+    a.c.send({ t: 'walk', x: 'a' });
+    a.c.send({ t: 'nope' });
+    expect(await a.c.closed).toBe(4002);
+  });
+  it('silent for 60 s: closed by the sweep; a ping keeps it', async () => {
+    await start();
+    const a = await joined('Ann');
+    now += 50_000;
+    a.c.send({ t: 'ping' });
+    await a.c.next('pong');
+    now += 50_000;
+    hub.sweep();
+    expect(a.c.ws.readyState).toBe(WebSocket.OPEN);
+    now += 11_000;
+    hub.sweep();
+    expect(await a.c.closed).toBe(4003);
+  });
+  it('PB_PRESENCE off at runtime: members get space_closed and the space empties; a new join is refused', async () => {
+    await start();
+    const a = await joined('Ann');
+    setFlag(db, 'PB_PRESENCE', false, 'test', now);
+    hub.sweep();
+    expect(await errorOf(a.c)).toBe('space_closed');
+    expect(hub.spaceSize('hotel')).toBe(0);
+    a.c.send({ t: 'join', space: 'hotel', look });
+    expect(await errorOf(a.c)).toBe('space_closed');
+  });
+  it('PB_WS off at runtime closes every socket', async () => {
+    await start();
+    const a = await joined('Ann');
+    setFlag(db, 'PB_WS', false, 'test', now);
+    hub.sweep();
+    expect(await a.c.closed).toBe(4005);
+  });
+  it('a full space refuses the next member (space_full)', async () => {
+    await start();
+    const { LiveSpace } = await import('./space.ts');
+    const s = new LiveSpace(liveSpaceDef('hotel')!, 1);
+    expect(s.join({ sid: 1, accountId: 1, name: 'A', look }, 0).ok).toBe(true);
+    expect(s.join({ sid: 2, accountId: 2, name: 'B', look }, 0)).toEqual({ ok: false, code: 'space_full' });
+  });
+});

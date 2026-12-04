@@ -1,12 +1,13 @@
 // DROP SHAPES (artist 2 Dec, furniture round 3 part c): the little model of an item lying on the ground (room drops, realm drops, mine and
 // crypt drops). Before: every item was the same faceted chunk in the item colour. Now the shape says WHAT it is at phone size: a mini block
-// with a lighter top, a seed with a sprout, a crop with a leaf tuft, a log, an ore rock with nuggets, an ingot, a gem, a fish, a mug, a
+// with a lighter top, a seed with a sprout, a crop = its harvested model in small (FV3; other crop-like items a leaf tuft), a log, an ore rock with nuggets, an ingot, a gem, a fish, a mug, a
 // plate, else a soft pebble. At most 3 meshes (the realm draws drops instanced: one bucket per mesh). The rank ring and glow are NOT here
 // (mine/mineMobs3d.ts dropModel, game/roomDrops3d.ts, realm/realmDrops3d.ts keep them unchanged). Draws only.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { getMaterialType, isBlockId, isDrinkId, isFoodId, isMaterialId, isSeedId, paletteColor } from '@pixel-hotel/shared';
 import { blockLook } from '../blocks/blockLooks.ts';
+import { cropProduce, isCropModelId } from '../blocks/cropModels3d.ts';
 import { readableColor } from '../core/itemColor.ts';
 import { hex } from '../kit.ts';
 
@@ -31,6 +32,7 @@ export function dropShapeOf(item: string): DropShape {
   if (isSeedId(item)) return 'seed';
   if (isDrinkId(item)) return 'mug';
   if (isFoodId(item)) return 'plate';
+  if (isCropModelId(item)) return 'crop';
   if (!isMaterialId(item)) return 'pebble';
   const s = getMaterialType(item).icon.shape as string;
   if (s === 'log') return 'log';
@@ -43,6 +45,41 @@ export function dropShapeOf(item: string): DropShape {
   if (s === 'mug') return 'mug';
   if (s === 'plate') return 'plate';
   return 'pebble';
+}
+
+/** FV3: a crop drop is the HARVESTED crop in small (blocks/cropModels3d.ts cropProduce: a pulled carrot with its top, a beet, a pepper
+ *  pod ...), fitted so its middle side is DROP_CROP_SIZE (the longest at most DROP_CROP_LONG). Geometry cached per crop (the realm instances drops by geometry + material). */
+export const DROP_CROP_SIZE = 0.3;
+export const DROP_CROP_LONG = 0.44;
+const produce = new Map<string, THREE.BufferGeometry>();
+function produceGeo(id: string): THREE.BufferGeometry | null {
+  let g = produce.get(id);
+  if (!g) {
+    const m = cropProduce(id);
+    if (!m) return null;
+    g = m.geometry as THREE.BufferGeometry;
+    const b = g.boundingBox!;
+    // fitted by its MIDDLE side (a long carrot or leek may run to DROP_CROP_LONG, so it is not a thin sliver), never past the long cap
+    const dims = [b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z].sort((p, q) => p - q);
+    const s = Math.min(DROP_CROP_SIZE / dims[1]!, DROP_CROP_LONG / dims[2]!);
+    g.scale(s, s, s).translate(0, 0.03, 0);
+    g.computeBoundingBox();
+    g.computeBoundingSphere();
+    produce.set(id, g);
+  }
+  return g;
+}
+let cropMat: THREE.MeshStandardMaterial | null = null;
+/** The crop drops' material: the crop vertex colours (double sided: thin leaves) plus a soft glow IN THOSE COLOURS (emissive += 0.3 x
+ *  the vertex colour), like the other drops' own glow, so a carrot still reads orange at night. */
+function cropDropMat(): THREE.MeshStandardMaterial {
+  if (cropMat) return cropMat;
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0, side: THREE.DoubleSide });
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance += vColor.rgb * 0.3;');
+  };
+  m.customProgramCacheKey = () => 'cropDropGlow';
+  return (cropMat = m);
 }
 
 /** The item's second icon colour (the accent), or `fallback`. */
@@ -76,6 +113,11 @@ export function dropChunk(item: string, color: string): THREE.Group {
       break;
     }
     case 'crop': {
+      const pg = isCropModelId(item) ? produceGeo(item) : null;
+      if (pg) {
+        add(g, pg, cropDropMat());
+        break;
+      }
       add(g, new THREE.SphereGeometry(0.12, 8, 6), main, 0, 0.13, 0).scale.y = 0.9;
       add(g, new THREE.ConeGeometry(0.07, 0.13, 5), dm(accent(item, hex('green'))), 0, 0.29, 0).rotation.x = Math.PI;
       break;

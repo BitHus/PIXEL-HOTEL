@@ -6,7 +6,7 @@
 // (SEED_YIELD blocks or crops by rank, a chance for the seed back, a chance for gems); an unripe plant is
 // never harmed. Everything that changes the bag or the wallet goes through ledger.applyChange. Pure.
 
-import { BASIC_SEED_GUARANTEED, BUILD_CELL, PLANT_ROOMS, PLANT_SPROUT_SHARE, SEED_YIELD, SPLICE_BONUS_CHANCE, SOIL_STYLE } from './config.ts';
+import { BASIC_SEED_GUARANTEED, BUILD_CELL, PLANT_ROOMS, PLANT_SPROUT_SHARE, SEED_YIELD, SPLICE_BONUS_CHANCE, SOIL_STYLE, WATER_HARVEST_GEMS } from './config.ts';
 import { blockReachOf, bonusesOf, growMsScaled, harvestQtyOf, blockHitCooldownOf, plantCapOf, seedBackChanceOf, basicSeedExtraChanceOf } from './skillRules.ts';
 import type { Bonuses } from './stats.ts';
 import { cellProblem, inReach, roomOf, withRoom, type BlockContext, type BlockProblem } from './blocks.ts';
@@ -205,7 +205,7 @@ export function harvestPlant(plant: Plant, rng: Rng, unlockedClothing: readonly 
     clothing: grows.kind === 'clothing' ? grows.id : null,
     seedBack: seedQty > 0,
     seedQty,
-    gems: blockSeed ? 0 : gemDrop('harvest', rank, rng, skills),
+    gems: blockSeed || (plant.watered && !WATER_HARVEST_GEMS) ? 0 : gemDrop('harvest', rank, rng, skills), // FV20: a watered plant pays no gems
     result: null,
     recipe: null,
   };

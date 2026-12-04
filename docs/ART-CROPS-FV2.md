@@ -37,3 +37,13 @@ Owner: "the farm is very neglected". Plan: docs/PLAN-FARM-REVIVAL-4DEC.md FV2. B
 - Block buds per block FAMILY (soil, wood, stone, glass, metal) and the other non-crop forms (vine, crystal, sapling, flax, flower)
   keep the old code-kit models.
 - FV3 drop shape and FV4 icons read these models (HOOKS in the report).
+
+## Round 2 (4 Dec, polish) + FV3 / FV4
+- Leaves: curled, V-folded thin blades (addLeaf: 2 halves, light / dark tone, base tone near the stalk; 10-14 tris), the crop material
+  is DOUBLE SIDED. Carrot = fern fronds (frond: thin stem + alternating 2-tri leaflets), ringed orange shoulder out of the soil.
+  Beet = crimson root, leaves red at the base (L_BEET). Pepper = 4 bright pods hanging OUTSIDE the crown. Bramble = 3 leafy mounds,
+  thick plum canes, a berry cluster at each cane tip. Base shade 0.74 -> 0.8. Ripe drawn up to x RIPE_GROW 1.18 (reach <= 0.37).
+- cropProduce(id, icon?) = the HARVESTED crop (one mesh, y 0 = its lowest point): FV3 ground drop (fx/dropShapes.ts, middle side
+  0.3, longest <= 0.44; long carrot / leek lie flat so a spinning drop never goes end-on) and FV4 icons (diagonal carrot / leek).
+- FV4 seed sack (fx/seedSackCharm3d.ts): burlap lathe, rope neck, a belly band + a seed heap in the seed's crops.json colours,
+  the harvested crop leaning on the front. Sheets: crops-fv2-r2.png (R1 | R2), crops-icons-fv4.png.

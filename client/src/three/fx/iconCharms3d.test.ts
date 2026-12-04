@@ -55,7 +55,7 @@ describe('icon charm bake list', () => {
     for (const n of nodes) expect(NODE_CHARM[n.icon], n.icon).toBeDefined();
     expect(Object.keys(NODE_CHARM).length).toBe(nodes.length);
     for (const b of (skills as { branches: { id: string }[] }).branches) expect(BRANCH_EMBLEM[b.id], b.id).toBeDefined();
-    for (const it2 of list) if (!it2.model) expect(SHAPE_IDS).toContain(it2.shape);
+    for (const it2 of list) if (!it2.model && !it2.crop && !it2.seed) expect(SHAPE_IDS).toContain(it2.shape);
   });
   it('gives each branch its own hue (no two branches share a mid colour)', () => {
     const mids = Object.values(BRANCH_RAMPS).map((r) => r.m);

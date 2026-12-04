@@ -6,6 +6,7 @@ export * from './config/world.ts';
 export * from './config/economy.ts';
 export * from './config/dungeon.ts';
 export * from './config/farm.ts';
+export * from './config/farmCare.ts';
 export * from './config/lakeside.ts';
 export * from './config/mine.ts';
 export * from './config/clientInput.ts';

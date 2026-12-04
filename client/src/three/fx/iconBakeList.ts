@@ -16,9 +16,12 @@ export interface BakeItem {
   readonly shape: string;
   readonly ramp: Ramp;
   readonly size: number;
-  readonly group: 'tool' | 'ore' | 'tab' | 'skill' | 'drink' | 'material' | 'furniture' | 'site' | 'action' | 'fish';
+  readonly group: 'tool' | 'ore' | 'tab' | 'skill' | 'drink' | 'material' | 'furniture' | 'site' | 'action' | 'fish' | 'crop' | 'seed';
   /** furniture / site: the furniture TYPE id whose world model is baked (shape is then 'model'). */
   readonly model?: string;
+  /** crop: the crop id whose HARVESTED model is baked (blocks/cropModels3d.ts cropProduce); seed: the seed id of a seed sack (fx/seedSackCharm3d.ts). */
+  readonly crop?: string;
+  readonly seed?: string;
 }
 const NO_RAMP: Ramp = { d: C.walnut, m: C.oak, l: C.sand };
 
@@ -56,6 +59,14 @@ export const MATERIAL_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> 
   potato: ['mt_potato', { d: C.walnut, m: C.sand, l: C.cream, a: C.lime }],
   slime_gel: ['mt_slime_gel', { d: C.forest, m: C.green, l: C.lime, a: C.white }],
 };
+/** FV4 CROP ICONS: the bag / Book picture of a crop = its harvested 3D model (the farm's ripe model as an item, the ground drop) baked
+ *  on the furniture rig. turnip and potato keep their R12 MATERIAL_CHARMS. 32 px, sprites/icons/<id>.png. */
+export const CROP_ICONS: readonly string[] = ['carrot', 'beet', 'onion', 'leek', 'pepper', 'berry', 'pumpkin', 'sunmelon', 'honey_root', 'brown_cap', 'glowcap'];
+/** FV4 SEED SACKS: every crop seed = a burlap sack in the seed's colours with the harvested crop leaning on it (13, crops.json seed ids). */
+export const SEED_SACKS: readonly string[] = [
+  'turnip_seed', 'potato_seed', 'carrot_seed', 'beet_seed', 'onion_seed', 'leek_seed', 'pepper_seed', 'berry_seed', 'pumpkin_seed',
+  'sunmelon_seed', 'honey_root_seed', 'brown_cap_seed', 'glowcap_spore',
+];
 /** MATERIAL ICON FAMILY R10 + Book clash list: furniture bag / Book pictures baked from the REAL world model (models.ts furnitureModel),
  *  same rig, so a chair in the bag is the chair in the room (playbook rule 2). Type ids; out = sprites/icons/<id>.png, 32 px. */
 // ICONS R11 (4 Dec): every furniture type whose world model reads at 32 px (sheet docs/art-sheets/icons-r11-furniture-*.png). NOT baked
@@ -230,6 +241,8 @@ export function bakeList(nodeBranch: Readonly<Record<string, string>>): BakeItem
   for (const [id, [shape, ramp]] of Object.entries(MATERIAL_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'material' });
   // FISH ICONS R1 (fx/fishCharms3d.ts): the 12 catch fish, one silhouette each, same parts as the 3D catch show
   for (const [id, ramp] of Object.entries(FISH_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape: fishShapeId(id), ramp, size: 32, group: 'fish' });
+  for (const id of CROP_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'crop', crop: id, ramp: NO_RAMP, size: 32, group: 'crop' });
+  for (const id of SEED_SACKS) out.push({ out: `sprites/icons/${id}.png`, shape: 'seed', seed: id, ramp: NO_RAMP, size: 32, group: 'seed' });
   for (const id of FURNITURE_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'model', model: id, ramp: NO_RAMP, size: 32, group: 'furniture' });
   for (const [where, id] of Object.entries(WHERE_BADGES)) out.push({ out: `ui/icons/where_${where}.png`, shape: 'model', model: id, ramp: NO_RAMP, size: 32, group: 'furniture' });
   for (const [name, [shape, ramp]] of Object.entries(ACTION_ICONS)) out.push({ out: `ui/icons/${name}.png`, shape, ramp, size: 64, group: 'action' });

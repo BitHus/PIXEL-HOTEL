@@ -679,6 +679,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async getRealm(): Promise<RealmView> { return realmApi.getRealm(this); }
   async enterRealm(): Promise<RealmView | null> { return realmApi.enterRealm(this); }
   async leaveRealm(): Promise<boolean> { return realmApi.leaveRealm(this); }
+  async realmWater(host: RealmCell): Promise<RealmResult> { return realmApi.realmWater(this, host); }
   async realmStand(body: RealmBody): Promise<RealmBody> { return realmApi.realmStand(this, body); }
   async realmWalk(to: RealmCell): Promise<{ path: RealmCell[]; reached: boolean } | null> { return realmApi.realmWalk(this, to); }
   async realmUndoLine(cells: readonly UndoCell[], blockId: string) { return realmApi.realmUndoLine(this, cells, blockId); }

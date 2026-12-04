@@ -109,6 +109,15 @@ const MIGRATIONS: readonly string[] = [
    ALTER TABLE accounts ADD COLUMN upgraded_at INTEGER;
    CREATE UNIQUE INDEX accounts_device_hash ON accounts(device_hash) WHERE device_hash IS NOT NULL;
    CREATE INDEX accounts_guest_seen ON accounts(is_guest, last_seen);`,
+  // 6: S0 ONLINE TEST HARNESS (docs/PLAN-ONLINE-TEST-2ACC.md; the plan's 'migration 5' was taken by L8). accounts.tester = in the online
+  // test (adminCli tester); server_flags = the runtime switch per feature (adminCli flag): a row wins over the env, so OFF works without a restart.
+  `ALTER TABLE accounts ADD COLUMN tester INTEGER NOT NULL DEFAULT 0;
+   CREATE TABLE server_flags (
+     name TEXT PRIMARY KEY,
+     is_on INTEGER NOT NULL,
+     changed_at INTEGER NOT NULL,
+     changed_by TEXT NOT NULL
+   );`,
 ];
 
 /** The newest schema version (the number of migrations). */

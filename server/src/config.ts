@@ -2,6 +2,7 @@
 
 import { GUEST_INACTIVE_DAYS } from '@pixel-hotel/shared';
 import { randomBytes } from 'node:crypto';
+import { SERVER_FLAGS, type ServerFlag } from './flagNames.ts';
 
 export interface ServerConfig {
   host: string;
@@ -31,6 +32,10 @@ export interface ServerConfig {
   guestBackupsKept: number;
   /** Most guest rows at once; past it no new guest is made until the cleanup frees room. */
   guestMax: number;
+  /** S0 ONLINE TEST: the invite word needed to register (PB_INVITE); empty = no word asked. */
+  invite: string;
+  /** S0: the feature flags as the ENV sets them (PB_WS=1 ...); a row in server_flags wins (flags.ts). */
+  flagEnv: Record<ServerFlag, boolean>;
 }
 
 /**
@@ -50,6 +55,7 @@ export function configProblems(env: Record<string, string | undefined>, config: 
   if (config.backupsKept < 1 || config.backupsKept > 100) out.push('PB_BACKUPS_KEPT must be between 1 and 100');
   if (config.guestInactiveDays < 1 || config.guestInactiveDays > 3650) out.push('PB_GUEST_INACTIVE_DAYS must be between 1 and 3650');
   if (config.guestBackupsKept < 1 || config.guestBackupsKept > 100) out.push('PB_GUEST_BACKUPS_KEPT must be between 1 and 100');
+  if (config.invite.length > 0 && config.invite.length < 6) out.push('PB_INVITE must be at least 6 characters (or empty for no invite word)');
   if (config.guestMax < 0 || config.guestMax > 10_000_000) out.push('PB_GUEST_MAX must be between 0 and 10000000');
   return out;
 }
@@ -76,5 +82,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     guestInactiveDays: num(env.PB_GUEST_INACTIVE_DAYS, GUEST_INACTIVE_DAYS),
     guestBackupsKept: num(env.PB_GUEST_BACKUPS_KEPT, 2),
     guestMax: num(env.PB_GUEST_MAX, 20_000),
+    invite: (env.PB_INVITE ?? '').trim(),
+    flagEnv: Object.fromEntries(SERVER_FLAGS.map((f) => [f, env[f] === '1'])) as Record<ServerFlag, boolean>,
   };
 }

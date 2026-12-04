@@ -406,3 +406,21 @@ console.log('Hours of mixed play to a level: ' + [2, 3, 5, 8, 12, 15, 20, 25, 30
   }
   console.log(`Income to level 12: ${f1(F.incomeToLevel12())} of ${sinks.total} one-off sink gems. Not modelled yet (EC4 left): the peddler (3.33, not built), trade bots for the EC8 price brake.`);
 }
+// FV20 FARM GATES (docs/PLAN-FARM-REVIVAL-4DEC.md): the farm payoff rows on the OWNER OPEN placeholders of config/farmCare.ts (every slice is off).
+{
+  const B = await import('../shared/src/balanceFarm.ts');
+  const C = await import('../shared/src/config.ts');
+  const f2 = (x: number): string => x.toFixed(2);
+  console.log('\n=== FARM (FV20). Farm payoffs: items, quality, renown, never more gems per hour (flags: water ' + C.WATERING_ENABLED + ', quality ' + C.QUALITY_ENABLED + ', giants ' + C.GIANT_ENABLED + ', orders ' + C.FARM_ORDER_ENABLED + ') ===');
+  const w = B.waterGainRows();
+  console.log(`waterGain (x${C.WATER_GROW_MULT} per stage, 2 waterings): items per cell-hour x${f2(Math.max(...w.map((r) => r.water)))} (gate ${C.WATER_VALUE_GAIN_MAX}), with a companion x${f2(Math.max(...w.map((r) => r.care)))} (gate ${C.FARM_CARE_GAIN_MAX}).`);
+  const t = B.waterGemsCeiling('turnip_seed', C.REALM_PLANT_CAP);
+  const tg = B.waterGemsCeiling('turnip_seed', C.REALM_PLANT_CAP, true);
+  console.log(`Turnip plant cap ${C.REALM_PLANT_CAP}, worst-case harvest gems/h: plain ${Math.round(t.plain)}, best watering ${Math.round(t.best)} (watered harvests pay ${C.WATER_HARVEST_GEMS ? 'gems' : 'no gems'}); if they paid gems: ${Math.round(tg.best)} (+${Math.round((tg.best / tg.plain - 1) * 100)}%, ${tg.bestX} cells watered).`);
+  const q = B.qualityValue();
+  const qp = B.qualityValue({ silver: 1, gold: 2 });
+  console.log(`qualityValue: silver ${q.silver} / gold ${q.gold} a harvest, ${f2(q.renownPerHarvest)} renown a harvest, 0 harvest gems, sale lift ${q.saleLift}; the plan's +1 / +2 house bonus would lift ${qp.lifted} menu items by up to ${qp.saleLift} gems a sale.`);
+  console.log('giantYield: ' + B.giantYield().map((g) => `${g.seed} ${g.giantItems} vs ${g.plainItems} items (x${f2(g.ratio)}, gate ${C.GIANT_YIELD_GAIN_MAX})`).join(', ') + ', 0 gems.');
+  const o = B.farmOrderValue(1);
+  console.log(`farmOrderValue: ${o.gemsPerDay} gems a day (commission cap ${o.commissionCap}), crops in ${o.cropValueIn} value vs seeds out ${o.seedValueOut}, ${o.renownPerWeek} renown a week.`);
+}

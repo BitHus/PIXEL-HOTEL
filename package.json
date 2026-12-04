@@ -16,6 +16,7 @@
     "typecheck": "npm run typecheck --workspaces && tsc -p tools/tsconfig.json",
     "simulate": "tsx tools/simulate-economy.ts",
     "e2e": "playwright test",
+    "e2e:online": "playwright test -c playwright.online.config.ts",
     "lint": "biome lint",
     "check": "npm test && npm run typecheck && npm run build",
     "simulate:dungeon": "tsx tools/simulate-dungeon.ts",

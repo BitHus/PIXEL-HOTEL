@@ -40,6 +40,8 @@ export interface Plant {
   with?: SeedId;
   /** GP3-7: the companion boost was applied (once per plant; farmCompanions.ts). Optional: old saves read as not boosted, no save bump. */
   companion?: true;
+  /** FV7 WATERING (watering.ts): the growth stage it was last watered in (once per stage). Optional: absent = never watered, no save bump. */
+  watered?: 'sprout' | 'small';
 }
 
 export interface Room {

@@ -3,14 +3,18 @@
 // and the visits of PLAN-ONLINE P2: /api/rooms/mine, /api/rooms/share, /api/rooms/public, /api/rooms/block, /api/visit/<code>, /api/visit/name/<name>, /api/visit/report, /api/account/public-name (O4), /api/account/delete (the player deletes the own account; the password again).
 // Every input is validated, bodies are size-limited, rate limits follow docs/PLAN-ONLINE.md section 4, CORS allows only the configured origins.
 
-import { GUEST_PATHS, SAVE_VERSION, type ApiErrorCode } from '@pixel-hotel/shared';
+import { API_PATHS, GUEST_PATHS, SAVE_VERSION, type ApiErrorCode } from '@pixel-hotel/shared';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { deleteOwnAccount } from './accountDelete.ts';
 import { authenticate, checkLogin, createSession, endSession, hashIp, registerAccount } from './accounts.ts';
 import type { ServerConfig } from './config.ts';
 import type { Db } from './db.ts';
+import { flagsOn } from './flags.ts';
+import { isTester } from './testers.ts';
 import { cleanupGuests, createGuest, deleteGuestOwn, guestByDevice, recoverAccount, upgradeGuest } from './guests.ts';
 import { RateLimiter } from './rateLimit.ts';
+import { attachLiveHub, type LiveHub } from './ws/hub.ts';
 import { addReport, claimPublicName, getPublicName, listMyRooms, listPublic, normalizeCode, PUBLIC_PAGE_MAX, refreshShares, setBlock, setShare, visitByCode, visitByName } from './rooms.ts';
 import { getSave, getSaveMeta, putSave } from './saves.ts';
 
@@ -55,6 +59,14 @@ function readBody(req: IncomingMessage, max: number): Promise<string> {
     req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
     req.on('error', () => reject(new HttpError(400, 'bad_request')));
   });
+}
+
+/** The invite word, compared as sha256 digests in constant time (no early exit on the first wrong character). */
+function inviteMatches(given: unknown, invite: string): boolean {
+  if (typeof given !== 'string' || given.length > 200) return false;
+  const a = createHash('sha256').update(given.trim()).digest();
+  const b = createHash('sha256').update(invite).digest();
+  return timingSafeEqual(a, b);
 }
 
 function parseJson(text: string): Record<string, unknown> {
@@ -136,12 +148,14 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
 
     if (path === '/api/health' && method === 'GET') {
       db.prepare('SELECT 1').get();
-      return send(res, 200, { ok: true, time: t, saveVersion: SAVE_VERSION }, origin);
+      return send(res, 200, { ok: true, time: t, saveVersion: SAVE_VERSION, flags: flagsOn(db, config.flagEnv) }, origin);
     }
 
     if (path === '/api/register' && method === 'POST') {
       if (!registerPerIp.take(hashIp(ip, config.ipKey), t)) throw new HttpError(429, 'rate_limited');
       const body = parseJson(await readBody(req, SMALL_BODY_MAX));
+      // S0 ONLINE TEST: while PB_INVITE is set, registering needs the invite word (compared in constant time).
+      if (config.invite !== '' && !inviteMatches(body.invite, config.invite)) throw new HttpError(403, 'bad_invite');
       const r = await registerAccount(db, { username: body.username, password: body.password, age13: body.age13 }, config.bcryptCost, t);
       if (!r.ok) throw new HttpError(r.error === 'username_taken' ? 409 : 400, r.error);
       const token = createSession(db, r.accountId, hashIp(ip, config.ipKey), config.sessionDays, t);
@@ -273,6 +287,12 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
       return send(res, 200, { ok: true }, origin);
     }
 
+    // S0 ONLINE TEST GATE: every online-test endpoint answers a non-tester 403 not_tester (guests never get here: GUEST_ALLOWED).
+    if (path === API_PATHS.onlineStatus && method === 'GET') {
+      if (!isTester(db, who.accountId)) throw new HttpError(403, 'not_tester');
+      return send(res, 200, { tester: true, flags: flagsOn(db, config.flagEnv), publicName: getPublicName(db, who.accountId) }, origin);
+    }
+
     if (path === '/api/rooms/mine' && method === 'GET') return send(res, 200, { rooms: listMyRooms(db, who.accountId) }, origin);
 
     if (path === '/api/rooms/share' && method === 'PUT') {
@@ -370,10 +390,22 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
   return { handle, sweep };
 }
 
+/** The live hub of a server made by createApiServer (S1; it refuses every upgrade while PB_WS is off). */
+const hubs = new WeakMap<Server, LiveHub>();
+export const liveHubOf = (server: Server): LiveHub | undefined => hubs.get(server);
+
 export function createApiServer(deps: AppDeps): Server {
   const app = createApp(deps);
   const server = createServer({ requestTimeout: HTTP_TIMEOUTS.requestMs, headersTimeout: HTTP_TIMEOUTS.headersMs, keepAliveTimeout: HTTP_TIMEOUTS.keepAliveMs }, app.handle);
   server.maxConnections = HTTP_MAX_CONNECTIONS;
+  const hub = attachLiveHub(server, deps);
+  hubs.set(server, hub);
+  // Upgraded sockets are not the http server's any more: end them first, or close() would wait for them.
+  const close = server.close.bind(server);
+  server.close = ((cb?: (err?: Error) => void) => {
+    hub.closeAll();
+    return close(cb);
+  }) as typeof server.close;
   const timer = setInterval(app.sweep, 60_000);
   timer.unref();
   server.on('close', () => clearInterval(timer));

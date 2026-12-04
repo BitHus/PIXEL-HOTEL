@@ -94,6 +94,13 @@ describe('a new player from character creation (step 7b)', () => {
     expect(s.playerCreated).toBe(false); // the API sets it once the player is made
   });
 
+  it('a real new game (not the bare default) starts with 3 turnip seeds through the start ledger entry (FARM START)', () => {
+    const s = createNewPlayer(configForChoice(choice)!, 1);
+    expect(s.player.materials.turnip_seed).toBe(3);
+    expect(s.ledger[0]?.reason).toBe('start');
+    expect(createNewPlayer(DEFAULT_NEW_PLAYER, 1).player.materials.turnip_seed).toBeUndefined();
+  });
+
   it('names the tavern (ONBOARD-1): derived from the player name; a given clean name still wins, same rules as the display name', () => {
     expect(createNewPlayer(configForChoice(choice)!, 1).player.innName).toBe("Ada Lovely 7's Tavern");
     expect(createNewPlayer(configForChoice({ ...choice, innName: '   ' })!, 1).player.innName).toBe("Ada Lovely 7's Tavern");

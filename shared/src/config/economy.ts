@@ -28,6 +28,8 @@ export const GOLD_FURNI_LADDER = {
 /** Most pieces minted or melted in one exchange. */
 export const GOLD_FURNI_MAX_QTY = 99;
 export const START_MATERIALS = { wood: 4, cloth: 2 } as const;
+/** FARM START (4 Dec, FIXLIST tester day 2 #4): a real new game (configForChoice) also gets these seeds so the farm is not a dead end. OWNER OPEN: the count. */
+export const START_FARM_SEEDS = { turnip_seed: 3 } as const;
 /** First-steps goal 1 needs one root ale brew: the API gives these crops to a NEW GAME only (ledger reason start_crops), not to createNewPlayer. */
 export const START_CROPS = { turnip: 2, potato: 1 } as const;
 

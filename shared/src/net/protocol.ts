@@ -37,6 +37,8 @@ export const API_PATHS = {
   /** POST { password }: the signed-in player deletes the own account and everything tied to it (403 bad_password = nothing deleted). */
   accountDelete: '/api/account/delete',
   visitReport: '/api/visit/report',
+  /** GET (S0 online test): 200 { tester: true, flags, publicName } for a tester; 403 not_tester otherwise (the tile shows 'Not in the test'). */
+  onlineStatus: '/api/online/status',
 } as const;
 
 export const USERNAME_MIN = 3;
@@ -74,6 +76,7 @@ export type ApiErrorCode =
   | 'age_required' | UsernameProblem | PasswordProblem | 'username_taken' | 'bad_login' | 'bad_password' | 'banned'
   | 'no_save' | 'not_a_save' | 'too_new' | 'too_old' | 'invalid' | 'bad_time' | 'bad_state' | 'newer_on_server'
   | 'bad_title' | 'no_room' | 'not_visitable' | 'bad_public_name' | 'public_name_taken' | 'public_name_set'
+  | 'bad_invite' | 'not_tester'
   | GuestErrorCode;
 
 export interface ApiError {
@@ -86,6 +89,8 @@ export interface RegisterRequest {
   username: string;
   password: string;
   age13: true;
+  /** The invite word of the online test (server env PB_INVITE); needed only while the server sets one (403 bad_invite). */
+  invite?: string;
 }
 export interface LoginRequest {
   username: string;
@@ -100,6 +105,14 @@ export interface HealthResponse {
   ok: true;
   time: number;
   saveVersion: number;
+  /** S0: the names of the server flags that are ON (PB_WS, PB_PRESENCE, ...); names only. */
+  flags: string[];
+}
+/** GET /api/online/status for a tester. */
+export interface OnlineStatusResponse {
+  tester: true;
+  flags: string[];
+  publicName: string | null;
 }
 
 // --- cloud save ---

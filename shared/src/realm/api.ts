@@ -40,6 +40,8 @@ export type RealmResult =
   | { kind: 'spliced'; cell: RealmCell; changed: RealmChunkList; gains: GainList }
   | { kind: 'harvested'; cell: RealmCell; changed: RealmChunkList; gains: GainList; clothing?: string; recipe?: string }
   | { kind: 'unripe'; cell: RealmCell; leftMs: number }
+  /** FV7: the young plant took a watering ('sprout' or 'small' = the stage it was watered in); leftMs = its new time left. */
+  | { kind: 'watered'; cell: RealmCell; stage: 'sprout' | 'small'; leftMs: number; changed: RealmChunkList }
   // WG1 trees: a swing that did not fell it (hits of TREE_HITS), a fell (loot as gains; a wild tree is now a stump), a stump or a young tree (leftMs).
   | { kind: 'chopped'; cell: RealmCell; tree: RealmTreeView; hits: number; need: number }
   | { kind: 'felled'; cell: RealmCell; tree: RealmTreeView; changed: RealmChunkList; gains: GainList }
@@ -132,6 +134,12 @@ export interface RealmGameAPI {
   realmHit(cell: RealmCell, quick?: boolean, sweep?: boolean): Promise<RealmResult>;
   /** Plants a bag seed on a host block, or splices it into the young plant already there. GP3-5: with the wide hoe (`sweep` on = the default) a row of 3 hosts, one seed each. */
   realmPlant(host: RealmCell, seed: SeedId, sweep?: boolean): Promise<RealmResult>;
+  /**
+   * FV7 WATERING (shared/src/watering.ts): waters the young plant on `host`: its time left x WATER_GROW_MULT, once per growth stage, on the
+   * block hit clock; 'walk' when out of reach. Refused 'off' while WATERING_ENABLED is false (the default), 'watered', 'ripe', 'spliced',
+   * 'no_plant', 'cooldown'. No item, no ledger entry.
+   */
+  realmWater(host: RealmCell): Promise<RealmResult>;
   /**
    * WG1: one axe swing at the tree standing on `host` (the block under the trunk). A punch (realmHit) on a tree's host chops too. Hits
    * chopCooldownOf apart (its own clock, not the block punch's); 'walk' when out of reach. No gems; loot pops as realm drops.
