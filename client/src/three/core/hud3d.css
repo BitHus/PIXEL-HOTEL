@@ -1065,13 +1065,17 @@ body:is(.in-realm3d, .in-mine3d, .in-crypt3d) #ui .regular-tags {
 #ui .hud3d-top .gm3d-btn:active:not(:disabled) {
   transform: scale(0.96);
 }
-/* The compass: a small disc 36 / 40 inside its 44 px touch box. */
+/* The compass: a small 36 px disc inside its 44 px touch box (LF2: 36 on every screen, in the left column). */
 #ui .rot3d-btn {
-  background-image: radial-gradient(circle closest-side, var(--ui-disc, #181425) 0 calc(var(--hud-small) / 2 - 1.5px), var(--ui-line, #5a6988) calc(var(--hud-small) / 2 - 1.5px) calc(var(--hud-small) / 2 - 0.5px), transparent calc(var(--hud-small) / 2));
+  background-image: radial-gradient(circle closest-side, var(--ui-disc, #181425) 0 16.5px, var(--ui-line, #5a6988) 16.5px 17.5px, transparent 18px);
 }
-/* Corner stack discs 52 / 56. */
+/* Corner stack discs: LF2 (review 4 Dec #6) 52 px on every screen, 8 px apart (a run's corner keeps --hud-corner). */
 #ui .hud3d-col {
   --side-btn: var(--hud-corner);
+}
+#ui .hud3d-col:not(.run3d-corner) {
+  --hud-corner: 52px;
+  gap: 8px;
 }
 #ui .hud3d-col .icon-btn {
   width: var(--hud-corner);
@@ -1184,4 +1188,20 @@ body.in-realm3d #ui .quest-card.quest-card {
   #ui.g2-on .quest-card.quest-card {
     top: max(calc(var(--hud3d-top-h, 52px) + 4px + env(safe-area-inset-top)), var(--ft-bottom, 0px), calc(var(--hud3d-top-h, 52px) + 4px + 48px + 6px + env(safe-area-inset-top))) !important;
   }
+}
+
+/* ===== LF2 HINT LANES (review 4 Dec #6, research HI3): on a phone the corner stack takes the right 72 px under the top bar, so a centred
+   banner or world card ('This land is yours', today on the land) is centred in the lane LEFT of it and ends 72 px before the right edge
+   (it ran under the Catalog and Build discs). Desktop keeps the screen centre. ===== */
+@media (max-width: 680px) {
+  body #ui .deed3d.ui-panel,
+  body .rl3d-today {
+    left: calc((100vw - 64px + env(safe-area-inset-left) - env(safe-area-inset-right)) / 2);
+    max-width: min(320px, calc(100vw - 8px - 72px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  }
+}
+/* HI1: a baked (smooth) charm never scales with nearest-neighbour; only true pixel sprites keep pixelated. */
+#ui .pixel-icon.px-render,
+#ui .pixel-icon.px-render image {
+  image-rendering: auto;
 }

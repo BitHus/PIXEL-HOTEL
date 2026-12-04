@@ -67,3 +67,8 @@
 .skill-emblem { width: 32px; height: 32px; display: block; image-rendering: pixelated; pointer-events: none; }
 .skills-panel .panel-tabs .tab-btn .skill-emblem { opacity: 0.8; }
 .skills-panel .panel-tabs .tab-btn.on .skill-emblem { opacity: 1; }
+/* TESTER 4 DEC DAY #8: at 360 the 7th / 8th tab is cut at the right edge with nothing saying the row scrolls: a soft fade on the right
+   edge hints at more (the last tab still scrolls fully into view). */
+@media (max-width: 400px) {
+  .skills-panel .panel-tabs { -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); padding-right: 28px; }
+}

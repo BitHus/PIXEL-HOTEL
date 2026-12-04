@@ -277,3 +277,12 @@ body.in-crypt3d #ui .letter-env, body.in-mine3d #ui .letter-env { visibility: hi
   #ui .letter-badge { display: none; }
   #ui .letter-title { font-size: 16px; line-height: 20px; }
 }
+/* HI4 BADGE RULE (core/hudBadges.ts): the waiting letter is 'something to collect' = the 8 px RED dot on the rim (gold means the guide). */
+#ui .letter-env-paper::after {
+  top: calc(44px * 0.146 - 4px);
+  right: calc(44px * 0.146 - 4px);
+  width: 8px;
+  height: 8px;
+  background: #e43b44;
+}
+#ui .letter-env.badge-queued .letter-env-paper::after { display: none; }

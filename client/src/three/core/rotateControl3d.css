@@ -3,10 +3,13 @@
    far lower on every screen). The right edge follows the safe area like the top bar. */
 /* HUD CENTRE R1 (owner 3 Dec): the corner stack (3 discs of --hud-corner, 6 px gaps) now hangs at the top right under the Menu disc, so
    the compass sits right UNDER the stack, on the stack's centre line (its 44 px box centred on the corner disc). */
+/* LF2 (review 4 Dec #6): the compass overlapped the Build disc and sat on the stove. It now lives in the LEFT column (36 px disc, 44 px
+   box) under the guide pill, the letter and a left quest chip: rotateControl3d.ts writes its `top` 6 px under the lowest of them; this
+   `top` is the fallback (under the folded guide). The right column is exactly the three corner discs. */
 #ui .rot3d {
   position: absolute;
-  right: calc(8px + (var(--hud-corner, 52px) - 44px) / 2 + env(safe-area-inset-right));
-  top: calc(var(--hud3d-top-h, 52px) + 4px + 3 * var(--hud-corner, 52px) + 2 * 6px + 6px + env(safe-area-inset-top));
+  left: calc(8px + env(safe-area-inset-left));
+  top: calc(var(--hud3d-top-h, 52px) + 4px + 48px + 6px + env(safe-area-inset-top));
   z-index: 2;
   display: flex;
   pointer-events: none;
@@ -69,11 +72,6 @@
   border-top: 9px solid #c0cbdc;
 }
 
-/* The realm hides Build (realm3d.css .hud3d-slot): two discs, so the compass comes one disc higher. */
-body.in-realm3d #ui .rot3d {
-  top: calc(var(--hud3d-top-h, 52px) + 4px + 2 * var(--hud-corner, 52px) + 6px + 6px + env(safe-area-inset-top));
-}
-
 /* Out of the way: a crypt or mine run (their own corner discs; the twist and keys still turn), or a side panel on a phone / short screen. */
 body.in-crypt3d #ui .rot3d,
 body.in-mine3d #ui .rot3d {
@@ -88,5 +86,10 @@ body.in-mine3d #ui .rot3d {
 
 /* The chat drawer has its own button in this corner while it is open. */
 #ui.ch3d-on .rot3d {
+  visibility: hidden;
+}
+
+/* LF2: an open guide card (hint, Try next, next steps) lies over the left column for a moment: the compass steps aside meanwhile. */
+#ui:has(.g2.open:not([hidden])) .rot3d {
   visibility: hidden;
 }

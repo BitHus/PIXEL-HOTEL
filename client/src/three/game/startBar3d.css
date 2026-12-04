@@ -23,6 +23,15 @@
     max-width: 300px;
   }
 }
+/* LF6: the folded guide is a pill with words now (up to 200 px), so on a phone the chip goes UNDER it in the left column (the letter and
+   the compass stack under the chip: updateLetter3d.ts / rotateControl3d.ts measure it). */
+@media (max-width: 680px) {
+  #ui:has(.g2.pinned:not([hidden])) .sb3-chip.ui-panel {
+    top: calc(var(--hud3d-top-h, 52px) + 4px + 48px + 6px + env(safe-area-inset-top));
+    left: calc(8px + env(safe-area-inset-left));
+    max-width: calc(100vw - 16px - 72px);
+  }
+}
 /* The open guide card (hint, next steps) is wider than its button: the chip steps aside. */
 #ui.g2-on:has(.g2.open) .sb3-chip,
 #ui:has(.g2.forced) .sb3-chip { display: none; }

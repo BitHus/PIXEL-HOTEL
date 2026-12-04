@@ -29,7 +29,7 @@ export interface UpdateLetter3dHooks {
 /** LF1: the envelope's top: 6 px under the lowest of the guide card and the quest chip in the left column (they change height). */
 function placeEnv(env: HTMLElement, ui: HTMLElement): void {
   let bottom = 0;
-  for (const sel of ['.g2:not([hidden])', '.quest-card:not([hidden])']) {
+  for (const sel of ['.g2:not([hidden])', '.quest-card:not([hidden])', '.sb3-chip:not([hidden])']) {
     const box = ui.querySelector<HTMLElement>(sel);
     const r = box?.getBoundingClientRect();
     // Only what shares the left column counts (on a wide screen the quest card sits on the right).

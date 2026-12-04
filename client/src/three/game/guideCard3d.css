@@ -18,7 +18,7 @@
 }
 #ui .g2[hidden] { display: none; }
 /* C3: pinned = the free phase folded to the round button with its dot (no line, no bar); the percent is in its title and the open card. */
-#ui .g2.pinned.ui-panel { padding: 2px; gap: 0; max-width: 48px; }
+#ui .g2.pinned.ui-panel { padding: 2px; gap: 0; }
 /* OWNER PHONE 2 DEC #5: pinned, the Lantern Dark panel frame showed as a dark SQUARE round the round button: no frame, only the disc. */
 #ui .g2.pinned.ui-panel { background: none; border: 0; border-image: none; box-shadow: none; }
 #ui .g2.pinned.ui-panel::before, #ui .g2.pinned.ui-panel::after { display: none; }
@@ -109,7 +109,7 @@ body.in-crypt3d #ui .g2.ui-panel, body.in-mine3d #ui .g2.ui-panel { display: non
 #ui .g2-bar > i { border-radius: var(--r-full); }
 #ui .g2-more { padding: 2px 0 6px 4px; }
 #ui .g2-row { gap: 8px; }
-#ui .g2.ui-panel .g2-row .btn { position: relative; height: 40px; min-height: 40px; min-width: 72px; margin: 2px 0; padding: 0 16px; border-radius: var(--r-full); background: var(--ui-well); box-shadow: var(--ui-surface); color: var(--ui-cream); font-size: 14px; }
+#ui .g2.ui-panel .g2-row .btn { position: relative; height: 44px; min-height: 44px; min-width: 72px; margin: 0; padding: 0 16px; border-radius: var(--r-full); background: var(--ui-well); box-shadow: var(--ui-surface); color: var(--ui-cream); font-size: 14px; }
 #ui .g2.ui-panel .g2-row .btn::after { content: ""; position: absolute; inset: -2px 0; }
 #ui .g2.ui-panel .g2-row .btn:active { transform: scale(0.96); }
 #ui .g2.ui-panel .g2-row .btn.primary { background: var(--ui-accent); box-shadow: inset 0 1px 0 #fee761, var(--ui-ring), var(--ui-drop); color: var(--ui-ink); }
@@ -117,3 +117,49 @@ body.in-crypt3d #ui .g2.ui-panel, body.in-mine3d #ui .g2.ui-panel { display: non
 #ui .g2-step { border-radius: var(--r-s); background: var(--ui-well); }
 #ui .g2-step.now { box-shadow: inset 0 0 0 2px var(--ui-accent); }
 @media (prefers-reduced-motion: reduce) { #ui .g2.ui-panel .g2-row .btn:active { transform: none; } }
+
+/* ===== LF6 GUIDE LINE (review 4 Dec #8) + HI4 BADGE RULE =====
+   STEP DOTS (o o o, the current chapter of 5) instead of the percent; FOLDED (free phase, not open) = ONE pill: the round button + 2 to 3
+   words ('Brew ale'), r-full, the D6 surface; tap = the card with Hint / Try next and the next steps. The guide's mark is a GOLD glow ring
+   round the button (HI4: red dots only mean 'something to collect'). */
+#ui .g2-short { display: none; }
+#ui .g2.pinned.ui-panel {
+  max-width: min(200px, calc(100vw - 16px - 72px));
+  gap: 8px;
+  padding: 2px 14px 2px 2px;
+  border-radius: var(--r-full);
+  background: var(--ui-hud);
+  box-shadow: var(--ui-surface);
+}
+#ui .g2.pinned .g2-short {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: var(--font), sans-serif;
+  font-size: 15px;
+  line-height: 18px;
+  color: var(--ui-cream, #ead4aa);
+}
+#ui .g2.pinned .g2-btn { box-shadow: none; background: var(--ui-disc, #262b44); }
+#ui .g2-dots { display: flex; align-items: center; gap: 5px; height: 10px; }
+#ui .g2-d { display: block; flex: none; width: 8px; height: 8px; border-radius: var(--r-full); background: var(--ui-well, #262b44); box-shadow: inset 0 0 0 1px var(--ui-line, #3a4466); }
+#ui .g2-d-done { background: var(--ui-accent, #feae34); box-shadow: none; }
+#ui .g2-d-now { width: 10px; height: 10px; background: var(--ui-cream, #ead4aa); box-shadow: 0 0 0 2px rgba(254, 174, 52, 0.6); }
+#ui .g2-dot {
+  top: -3px;
+  right: -3px;
+  bottom: -3px;
+  left: -3px;
+  width: auto;
+  height: auto;
+  background: none;
+  box-shadow: 0 0 0 2px var(--ui-accent, #feae34), 0 0 10px 2px rgba(254, 174, 52, 0.55);
+  pointer-events: none;
+  animation: g2-ready-glow 1.6s ease-in-out infinite;
+}
+@keyframes g2-ready-glow { 50% { box-shadow: 0 0 0 2px #fee761, 0 0 16px 4px rgba(255, 224, 140, 0.8); } }
+@media (prefers-reduced-motion: reduce) { #ui .g2-dot { animation: none; box-shadow: 0 0 0 2px var(--ui-accent, #feae34), 0 0 12px 3px rgba(254, 174, 52, 0.7); } }
+/* TESTER 4 DEC DAY #5: Hint / Try next / Skip are 44 px tall (were 40); no mark of any kind sits on their words. */
+#ui .g2.ui-panel .g2-row .btn::before { content: none; }

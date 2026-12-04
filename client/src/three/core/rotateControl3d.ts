@@ -32,6 +32,22 @@ export function setupRotateControl3d(ui: HTMLElement, target: () => YawTarget): 
   compass.addEventListener('click', () => target().resetYaw());
   root.append(compass);
   ui.append(root);
+  // LF2: the compass is the last disc of the LEFT column: 6 px under the lowest of the player chip, the folded guide (an open guide card
+  // counts as its folded 48 px; it lies over the compass for a moment), the letter disc, a first-evening chip and a quest chip there.
+  const place = (): void => {
+    let bottom = 0;
+    for (const sel of ['.hud3d-info', '.g2:not([hidden])', '.letter-env.letter-env-shown', '.sb3-chip:not([hidden])', '.quest-card:not([hidden])']) {
+      const box = ui.querySelector<HTMLElement>(sel);
+      const r = box?.getBoundingClientRect();
+      if (!box || !r || r.width === 0 || r.left > 120 || getComputedStyle(box).visibility === 'hidden') continue;
+      const b = box.classList.contains('open') ? r.top + 48 : r.bottom;
+      bottom = Math.max(bottom, b);
+    }
+    const top = bottom > 0 ? `${Math.round(bottom + 6)}px` : '';
+    if (root.style.top !== top) root.style.top = top;
+  };
+  window.setInterval(place, 400);
+  window.addEventListener('resize', place);
 
   let shown = Number.NaN;
   return {

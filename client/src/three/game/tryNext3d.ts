@@ -27,6 +27,16 @@ export function setupTryNext3d(h: TryNext3dHooks) {
   shell.body.append(intro, list);
   panels.add('trynext', shell.el);
   h.addToMenu('tryNext', 'Try next', 'Try next: three things you could do now', () => open());
+  // LF6: while the guide shows, Try next is a button inside the guide card (game/guideCard3d.ts); its Menu tile steps aside.
+  window.addEventListener('trynext-open', () => open());
+  // LF6: 'First steps' left the Menu; the replay is a quiet button at the foot of this card (progress3d.ts hears 'guide-replay').
+  const replay = el('button', 'btn small tn-replay', 'Replay the first steps');
+  replay.type = 'button';
+  replay.addEventListener('click', () => {
+    panels.close();
+    window.dispatchEvent(new CustomEvent('guide-replay'));
+  });
+  shell.strip.append(replay);
 
   const go = (g: TryNextGoal): void => {
     if (g.go === 'commissions') h.openCommissions();

@@ -11,6 +11,7 @@ import { browserStorage } from '../../api/saveStorage.ts';
 import { prefixedStorage } from './storage3d.ts';
 import { createGameMenu, type GameMenu } from './gameMenu3d.ts';
 import { HUD_ICON, type HudIcon } from './hudIcons.ts';
+import { setupHudBadges } from './hudBadges.ts';
 import { LONG_PRESS_MS } from '@pixel-hotel/shared';
 import { clockText } from '../tavern/nightText.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
@@ -178,7 +179,7 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   menu.addSetting(() => (pickup === 'rare' ? 'Pick up: Rare and better' : 'Pick up: Everything'), () => {
     pickup = h.togglePickup();
   }, 'Rare and better: common drops are only taken when you walk onto them', 'Controls');
-  menu.addTile('worlds', 'Worlds', 'Worlds: all your places', h.worlds);
+  // LF6 (Menu 14 -> 10): no Worlds tile; the corner stack's Worlds disc is the one door.
 
   // The right column: Worlds, Catalog (Shop), Build (HUD CUT, owner 2 Dec: "too many icons on the right"; the compass sits alone under
   // the top bar, the emote wheel is a Menu tile, T and the chat drawer's wheel button, main.ts).
@@ -188,6 +189,7 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   const slot = el('span', 'hud3d-slot');
   col.append(worlds, catalog, slot);
   ui.append(info, top, col);
+  setupHudBadges(ui); // HI4: red dot = collect, gold glow = guide, at most 2 dots, counts cap 9+
 
   // LF3 PAY JUICE: the gem pill COUNTS UP when flying money lands (fx/moneyFly3d.ts): it shows its number minus the gems still in the
   // air, so a payment is seen arriving instead of the number jumping before the coins get there. Spending (a lower number) shows at once.

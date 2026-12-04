@@ -215,3 +215,6 @@ body.in-crypt3d #ui .ch3d-handle {
 #ui .ch3d[hidden] {
   display: none;
 }
+/* HI4 BADGE RULE (core/hudBadges.ts): the unread dot is 8 px with a 2 px ink ring; it queues when two other HUD dots show. */
+#ui .ch3d-dot { width: 8px; height: 8px; outline: 0; box-shadow: 0 0 0 2px #181425; }
+#ui .ch3d-handle.badge-queued .ch3d-dot { display: none; }

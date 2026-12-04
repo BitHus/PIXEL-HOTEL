@@ -256,3 +256,25 @@
   border-radius: var(--r-m) var(--r-m) 0 0;
   background: var(--ui-bg-solid, #262b44);
 }
+
+/* HI4 BADGE RULE (core/hudBadges.ts): a dot is 8 px red with a 2 px ink ring; on the round Menu disc it sits ON the rim at 45 degrees
+   top-right (0.146 x the disc from the top and the right, minus half the dot). A queued badge (more than 2 dotted HUD buttons) hides. */
+#ui .gm3d-tile > .new-dot,
+#ui .gm3d-btn::before {
+  width: 8px;
+  height: 8px;
+  outline: 0;
+  box-shadow: 0 0 0 2px #181425;
+}
+#ui:has(.gm3d-tile > .new-dot:not([hidden])) .hud3d-top .gm3d-btn::before {
+  top: calc(var(--disc, 48px) * 0.146 - 4px);
+  right: calc(var(--disc, 48px) * 0.146 - 4px);
+}
+#ui .gm3d-btn.badge-queued::before {
+  display: none;
+}
+/* LF6 (review 4 Dec #8, Menu 14 -> 10): while the guide shows, Try next is a button inside the guide card, so its tile steps aside
+   (3 rows of 3 + Settings). Worlds, Packs and First steps are no tiles any more (corner disc, Catalog, the Try next card's foot). */
+#ui.g2-on .gm3d-tile[data-tile='tryNext'] {
+  display: none;
+}

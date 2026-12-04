@@ -14,7 +14,7 @@ import '../../ui/surveyCard.css';
 import * as THREE from 'three';
 import {
   CATCH_TYPES, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2ForPlayer, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced,
-  starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, guideV2NextAfterDone, openBonus, brewCards, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, surveyUnlocked, guestsTrayCanServe, guidePointerKind,
+  starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, brewCards, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, surveyUnlocked, guestsTrayCanServe, guidePointerKind,
   guideAutoEvents, guideBrewWait, brewWaitPoints, type BrewWait, guideStock, guideWaiting, newEntries, pointsFree, travelGuide, squarePointerAt, xpForNextLevel,
   LAND_DEED_KEY, guideV2CanDoNow, landDeedDue, onOwnLand,
   GUIDE_FIRST_SEED_KEY, GUIDE_V2_SEED_STEP, firstSeedPityStep, firstSeedPityUndo, isSeedId, parseFirstSeedPity, serializeFirstSeedPity,
@@ -250,14 +250,12 @@ export function setupProgress3d(h: Progress3dHooks) {
 
   // ---------- The one menu: Quests (above), Packs, Workshop, Book, Skills, First steps ----------
   panels.onChange(() => hint.setCovered(panels.open !== null));
-  h.addToMenu('packs', 'Packs', `Packs: open card packs with ${moneyWords()}`, () => {
-    panels.show('catalog');
-    window.dispatchEvent(new CustomEvent('catalog-tab', { detail: 'packs' }));
-  });
+  // LF6 (review 4 Dec #8, Menu 14 -> 10): no Packs tile (the Catalog disc has the packs) and no First steps tile (the replay sits at the
+  // foot of the Try next card, which sends 'guide-replay').
   h.addToMenu('workshop', 'Workshop', 'Workshop: crafting, the Blacksmith and the forge', () => panels.toggle('workshop'));
   const bookBtn = h.addToMenu('book', 'Book', 'Book: everything you found', () => panels.toggle('book'));
   const skillsBtn = h.addToMenu('skills', 'Skills', 'Skills: spend your skill points', () => panels.toggle('skills'));
-  h.addToMenu('firstSteps', 'First steps', 'Replay the first-steps guide', () => {
+  window.addEventListener('guide-replay', () => {
     guide.replay();
     v2Replay();
     walked = false; // the walk step has to be done again, as are the counts a rise proves
@@ -474,24 +472,17 @@ export function setupProgress3d(h: Progress3dHooks) {
     v2Save();
     v2Card.update(v2, v2Picked);
     const seeds = starterSeedsFor(before, next);
-    // I2: the folded guide shows only its round button, so a finished step names the next one in the same toast as its gift.
-    const nextLine = v2NextLine(before, next);
+    // LF6 + TESTER 4 DEC DAY #5: the folded guide pill and the card name the next step now, so no "Next: ..." toast repeats it (the gift
+    // toast stays).
     if (gems > 0 || seeds) {
       void api.grantGuide(gems, seeds ?? undefined).then(async (gains) => {
         if (gains) popups.show(gains);
-        if (gems > 0) toast(`Guide: +${gems} ${moneyWords()}.${nextLine ? ` ${nextLine}` : ''}`);
+        if (gems > 0) toast(`Guide: +${gems} ${moneyWords()}.`);
         if (seeds) toast('Starter seeds: dirt and stone. Plant them!');
         await h.refresh();
       });
-    } else if (nextLine) toast(nextLine);
+    }
     if (before.active && guideV2Finished(next)) toast('Guide complete: you know the whole path!');
-  }
-  /** "Next: <step line>" after a step was done (the bonus line while the thirsty traveller waits), or null. */
-  function v2NextLine(before: GuideV2State, next: GuideV2State): string | null {
-    const step = guideV2NextAfterDone(before, next);
-    if (!step) return null;
-    const bonus = openBonus(next);
-    return `Next: ${bonus && bonus.stepId === step.id ? bonus.bonus.text : step.text}.`;
   }
   /** A game event by its name in guideV2.json: ticks the step, then the bonus event inside the current step (the thirsty traveller). */
   function v2Event(name: string, cell?: { c: number; r: number }): void {

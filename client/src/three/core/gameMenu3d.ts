@@ -152,6 +152,7 @@ export function createGameMenu(ui: HTMLElement, panels: Panels): GameMenu {
     b.title = tip;
     b.setAttribute('aria-label', tip);
     b.style.order = String(Math.max(0, ORDER.indexOf(icon)));
+    b.dataset.tile = icon;
     const dot = el('span', 'new-dot');
     dot.hidden = true;
     b.append(pixelIcon(HUD_ICON[icon]), el('span', 'gm3d-label', label), dot);

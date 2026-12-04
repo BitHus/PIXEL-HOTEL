@@ -1,8 +1,8 @@
 // GUIDE V2 CARD (C2): the pinned Guide button of the 3D game. Folded = one round button (guide icon + a DOT when a step can be done now) and the line of the
-// current step (at most 8 words) over a percent bar. A tap opens it: the hint button, the next steps (free phase: pick one to highlight it) and Skip (forced
+// current step (at most 8 words) over step dots (LF6: never a percent; folded in the free phase = the button + a 2-3 word pill). A tap opens it: the hint button, the next steps (free phase: pick one to highlight it) and Skip (forced
 // steps: a short tap skips ONE step, a 700 ms hold skips ALL forced steps). No rules here: shared/src/guideV2.ts decides everything.
 import {
-  GUIDE_V2_AUTO_FOLD_MS, GUIDE_V2_SKIP_HOLD_MS, guideV2Current, guideV2Forced, guideV2HasDoable, guideV2Hint, guideV2Next, guideV2Percent, guideV2HoldOpen, guideV2Phase, openBonus,
+  GUIDE_V2_AUTO_FOLD_MS, GUIDE_V2_SKIP_HOLD_MS, guideV2Current, guideV2Forced, guideV2HasDoable, guideV2Hint, guideV2Next, guideV2HoldOpen, guideV2Phase, openBonus,
   type BrewWait, type GuideV2State, type SquareTravelLine,
 } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
@@ -12,6 +12,7 @@ import { walkHint, walkLine } from './guideWalkText.ts';
 import { guideLaneBottom } from './guideLane3d.ts';
 import { autoFoldNow, autoFoldStep } from './guideAutoFold.ts';
 import { HUD_ICON } from '../core/hudIcons.ts';
+import { guideDots, guideShort } from './guideDots.ts';
 import './guideCard3d.css';
 
 let moveModeOf: () => MoveMode = () => 'both';
@@ -49,16 +50,15 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   dot.hidden = true;
   btn.append(pixelIcon(HUD_ICON.firstSteps), dot);
   const text = el('span', 'g2-text');
-  const pct = el('span', 'g2-pct');
+  // LF6: step dots (o o o) instead of a percent; folded = a pill of 2 to 3 words beside the round button.
+  const dotsRow = el('span', 'g2-dots');
+  const short = el('span', 'g2-short');
   const waitLine = el('span', 'g2-wait');
   waitLine.hidden = true;
-  const bar = el('span', 'g2-bar');
-  const fill = el('i');
-  bar.append(fill);
   const head = el('span', 'g2-head');
-  head.append(text, pct);
+  head.append(text);
   const main = el('span', 'g2-main');
-  main.append(head, waitLine, bar);
+  main.append(head, waitLine, dotsRow);
   const more = el('div', 'g2-more');
   const hintLine = el('div', 'g2-hint');
   hintLine.hidden = true;
@@ -67,10 +67,13 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   const skipBtn = el('button', 'btn small g2-skip', 'Skip');
   skipBtn.type = 'button';
   const list = el('div', 'g2-list');
+  // LF6: Try next lives in the guide while it shows (its Menu tile steps aside); tryNext3d.ts hears the event.
+  const tryBtn = el('button', 'btn small g2-trynext', 'Try next');
+  tryBtn.type = 'button';
   const row = el('div', 'g2-row');
-  row.append(hintBtn, skipBtn);
+  row.append(hintBtn, tryBtn, skipBtn);
   more.append(row, hintLine, list);
-  card.append(btn, main, more);
+  card.append(btn, short, main, more);
   ui.appendChild(card);
 
   let open = false;
@@ -106,6 +109,14 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   };
   btn.addEventListener('click', toggle);
   main.addEventListener('click', toggle);
+  short.addEventListener('click', toggle);
+  tryBtn.addEventListener('click', () => {
+    open = false;
+    autoOpened = false;
+    hintOn = false;
+    draw();
+    window.dispatchEvent(new CustomEvent('trynext-open'));
+  });
   hintBtn.addEventListener('click', () => {
     hintOn = !hintOn;
     draw();
@@ -199,15 +210,18 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     waitLine.hidden = wait === null;
     waitLine.textContent = wait?.line ?? '';
     waitLine.classList.toggle('ready', wait?.ready === true);
-    const p = guideV2Percent(state);
-    pct.textContent = `${p}%`;
-    fill.style.width = `${p}%`;
+    const d = guideDots(state, cur?.id ?? null);
+    dotsRow.replaceChildren(...d.dots.map((k) => el('i', `g2-d g2-d-${k}`)));
+    dotsRow.setAttribute('aria-label', `Step ${d.step} of ${d.of}`);
+    short.textContent = guideShort(square ? null : (cur?.id ?? null), line);
+    // HI4 BADGE RULE: the guide's mark is the GOLD glow round the button (a red dot means 'something to collect').
     dot.hidden = !guideV2HasDoable(state);
+    card.classList.toggle('g2-ready', !dot.hidden);
     card.classList.toggle('open', open);
     card.classList.toggle('forced', phase === 'forced');
     // C3: after the forced steps the guide is only the pinned round button (+ the dot); a tap unfolds the card.
     card.classList.toggle('pinned', phase !== 'forced' && !open);
-    btn.title = `Guide: ${p}% done${dot.hidden ? '' : ', a step is ready'}`;
+    btn.title = `Guide: ${line}. Step ${d.step} of ${d.of}${dot.hidden ? '' : ', a step is ready'}`;
     skipBtn.hidden = phase !== 'forced';
     skipBtn.title = 'Tap: skip this step. Hold: skip all the first steps.';
     // TESTER 3 DEC 2: a blank hint (missing or only spaces) never shows: no Hint button, no empty hint box.
