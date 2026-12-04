@@ -10,10 +10,11 @@ import '../../ui/guideCard.css';
 import '../../ui/highlight.css';
 import '../../ui/packsCards.css';
 import './progress3d.css';
+import '../../ui/surveyCard.css';
 import * as THREE from 'three';
 import {
   CATCH_TYPES, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2ForPlayer, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced,
-  starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, guideV2NextAfterDone, openBonus, brewCards, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, guestsTrayCanServe, guidePointerKind,
+  starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, guideV2NextAfterDone, openBonus, brewCards, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, surveyUnlocked, guestsTrayCanServe, guidePointerKind,
   guideAutoEvents, guideBrewWait, brewWaitPoints, type BrewWait, guideStock, guideWaiting, newEntries, pointsFree, travelGuide, squarePointerAt, xpForNextLevel,
   LAND_DEED_KEY, guideV2CanDoNow, landDeedDue, onOwnLand,
   GUIDE_FIRST_SEED_KEY, GUIDE_V2_SEED_STEP, firstSeedPityStep, firstSeedPityUndo, isSeedId, parseFirstSeedPity, serializeFirstSeedPity,
@@ -189,7 +190,20 @@ export function setupProgress3d(h: Progress3dHooks) {
       }
       await refreshQuests();
     });
+  }, (id) => {
+    // DC2 SURVEYOR'S TASKS: take the reward of the job that stands (the API checks the realm again).
+    void api.claimSurveyTask(id, surveyOpen()).then(async (r) => {
+      if (r) {
+        const items = Object.entries(r.gives).map(([m, n]) => `+${n} ${getMaterialType(m as never).name}`);
+        const got = [r.gems > 0 ? `+${r.gems} ${moneyWords()}` : '', ...items].filter(Boolean).join(', ');
+        toast(got ? `Job done: ${got}.` : 'Job done.');
+        await after();
+      }
+      await refreshQuests();
+    });
   });
+  /** DC2: the Surveyor comes after the guide's "Your land" chapter (device guide state; read at call time, the V2 state is set up below). */
+  const surveyOpen = (): boolean => surveyUnlocked({ active: v2On(), done: v2.done, skipped: v2.skipped });
   const questBtn = h.addToMenu('quests', 'Quests', 'Quests: daily, events, achievements', () => {
     panels.toggle('quests');
     if (panels.open === 'quests') v2Event('quests_opened');
@@ -198,7 +212,10 @@ export function setupProgress3d(h: Progress3dHooks) {
     const board = await api.getQuestBoard(tz());
     // One guide at a time (RUN 3D-1 #9): while the first steps run, the old quest hint stays out of the Quests panel too.
     quests.refresh(board, panels.open === 'quests' && !guide.state.active ? await api.currentHint() : null);
-    questBtn.querySelector<HTMLElement>('.new-dot')!.hidden = board.ready === 0;
+    // DC2: the Surveyor tab (null while the flag is off: no tab). Its ready job lights the same dot.
+    const survey = await api.getSurveyBoard(surveyOpen());
+    quests.setSurvey(survey);
+    questBtn.querySelector<HTMLElement>('.new-dot')!.hidden = board.ready + (survey?.ready ?? 0) === 0;
   }
   panels.add('quests', quests.el, () => void refreshQuests());
   const hint = createHintBox(ui, h.info);

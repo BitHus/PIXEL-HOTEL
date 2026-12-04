@@ -180,7 +180,7 @@ Done from the previous NEXT 10 (2 Dec, NEWS): 2.27 round on the house (shared/sr
 - [ ] W13 ONE DESCENT: mine + crypt joined (REVIEW C6). L. shared+three. Q no.
 - [ ] W14 retire the lakeside (only on the owner's word). S. Q103.
 - [ ] DC1+GT6+C11a SKY, WEATHER AND WINDOW VIEWS: one mood/view table (realm moods, window views, rain/snow at the windows; mood only, earned never bought; Q78, Q82 decided). S-M. shared+three. Q no.
-- [ ] DC2 SURVEYOR'S TASKS: 6 land jobs that teach the blocks (pairs with W8). S-M. shared+three. Q no.
+- [x] DC2 SURVEYOR'S TASKS (4 Dec, behind SURVEYOR_ENABLED false / ?survey=1; NOTES SURVEYOR'S TASKS): 6 land jobs that teach the blocks (pairs with W8): floor 3 x 3, wall 3 x 2, stair of 3, plant 3 in a row, bridge 3, lantern on a post; pure checkers realm/surveyChecks.ts, chain realm/surveyor.ts, Surveyor tab in Quests; no SAVE bump; 48 gems once + 1 lantern block (OWNER OPEN: numbers, end gift art, turning the flag on). Not seen in a browser. S-M. shared+three. Q no.
 - [ ] DC3 SPRING PAD AND GLAZE (after the jump; pushes, never hurts, Q68). S-M. shared+three. Q no.
 - [ ] GT5+PW8+DC6 WAYSTONES / HOPSTONES: paired warps inside your own land and rooms only; earned, never in a pack (Q78). M. shared+three. Q no.
 - [ ] DC4+FPW8+EE4+K4+GP9+TC19+F4 SKY-BLOCK RACE = PARKOUR LANE: start, checkpoints, finish, best-time ghost, trophy only (Q68). M. shared+three. Q no (after the jump).

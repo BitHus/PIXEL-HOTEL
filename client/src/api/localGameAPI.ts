@@ -14,7 +14,7 @@ import {
   hitPlant, plantSeed, spliceSeed, buyGear, SHOP_CATCH_UP_GAP_MS, SHOP_TICK_MS, applyStyle, paintFloor, buyCatalog,
   catchUpTavern, stepTavern, collectBrew, upgradeRoom,
   configForChoice, SAVE_BACKUP_KEY, START_CROPS, applyChange, cleanChatText, createNewPlayer, pickUpItem, readSave,
-  saveKey, arrangeState, hotbarToBag, moveSlot, toSaveText, type BookClaim, type QuestBoard, type SkillsView, type GainList, type BarId, type GearId,
+  saveKey, arrangeState, hotbarToBag, moveSlot, toSaveText, type BookClaim, type QuestBoard, type SurveyBoard, type SkillsView, type GainList, type BarId, type GearId,
   type PackOpenResult, type BlockResult, type CastPlan, type FishBait, type ChopUpdate, type FishInput, type FishSession,
   type FishUpdate, type LakesideView, type BookTab, type FarmView, type FoodId, type SeedId, type DungeonInput,
   type DungeonRun, type RunUpdate, type RunView, type ShopGearId, type MaterialId, type TavernClientEvent,
@@ -49,6 +49,7 @@ import { goldApi } from './goldApi.ts';
 import type { GoldExchangeView, UndoCell } from '@pixel-hotel/shared';
 import type { SignatureView } from '@pixel-hotel/shared';
 import { progressApi } from './progressApi.ts';
+import { surveyApi } from './surveyApi.ts';
 import { savesApi } from './savesApi.ts';
 import { tavernApi } from './tavernApi.ts';
 import { visitorsApi } from './visitorsApi.ts';
@@ -461,6 +462,8 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async respecSkills(): Promise<SkillsView | null> { return progressApi.respecSkills(this); }
   async getQuestBoard(tzOffsetMin: number): Promise<QuestBoard> { return progressApi.getQuestBoard(this, tzOffsetMin); }
   async claimQuest(claimId: string, tzOffsetMin: number): Promise<{ gems: number; tickets?: number } | null> { return progressApi.claimQuest(this, claimId, tzOffsetMin); }
+  async getSurveyBoard(unlocked: boolean): Promise<SurveyBoard | null> { return surveyApi.getSurveyBoard(this, unlocked); }
+  async claimSurveyTask(id: string, unlocked: boolean): Promise<{ gems: number; gives: Partial<Record<MaterialId, number>> } | null> { return surveyApi.claimSurveyTask(this, id, unlocked); }
 
   /** Saves a new state and returns what it gave (the items the ledger wrote since the old state). */
   commitGains(next: GameState): GainList {
