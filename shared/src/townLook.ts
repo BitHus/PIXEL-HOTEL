@@ -28,11 +28,38 @@ export interface FacadeLook {
   chimney: boolean;
   /** YOUR TAVERN: lit windows, the half-open door, its own sign. */
   tavern: boolean;
+  /** TM7 (docs/PLAN-TOWN-CITY.md 5): the roof's two tile tones (courses alternate) and its ridge. */
+  tiles: [PaletteName, PaletteName];
+  ridge: PaletteName;
+  /** TM7: every upper floor steps out over the street. */
+  jetty: boolean;
+  /** TM7: dormers on the street slope (0 to 2; none on a gable-front house or a one-floor one). */
+  dormers: number;
+  /** TM7: a small wooden balcony with a flower box on the top floor. */
+  balcony: boolean;
+  /** TM7: a lean-to shed against one side. */
+  shed: boolean;
 }
 
 const PLASTERS: readonly PaletteName[] = ['cream', 'skin', 'cream', 'white'];
 const SHUTTERS: readonly PaletteName[] = ['forest', 'navy', 'crimson', 'pine', 'plum'];
 const BLOOMS: readonly PaletteName[] = ['red', 'butter', 'orchid', 'white', 'orange', 'rose'];
+/** The roof tile kinds of the town: a tile colour, its second course tone and the ridge. Unknown names tile in their own colour. */
+export const ROOF_TILES: Readonly<Record<string, { tiles: [PaletteName, PaletteName]; ridge: PaletteName }>> = {
+  crimson: { tiles: ['crimson', 'red'], ridge: 'plum' },
+  red: { tiles: ['red', 'rust'], ridge: 'crimson' },
+  rust: { tiles: ['rust', 'clay'], ridge: 'walnut' },
+  slate: { tiles: ['slate', 'steel'], ridge: 'night' },
+  // TM10 critic pass (roofs were all red tile or slate): straw THATCH on barns and stables, brown wood SHINGLES on sheds and
+  // workshops, dark blue-grey DUSK slate on the watch and gate houses.
+  thatch: { tiles: ['sand', 'tan'], ridge: 'oak' },
+  shingle: { tiles: ['walnut', 'oak'], ridge: 'outline' },
+  dusk: { tiles: ['dusk', 'slate'], ridge: 'night' },
+};
+/** The colour of the few odd (weathered) tiles on a roof of these two tones. */
+export function roofOddTile(tiles: readonly [PaletteName, PaletteName]): PaletteName {
+  return tiles[0] === 'slate' || tiles[0] === 'dusk' ? 'navy' : tiles[0] === 'sand' ? 'oak' : tiles[0] === 'walnut' ? 'tan' : 'clay';
+}
 
 /** A small whole-number hash of two numbers (stable, no rng). */
 const mix = (a: number, b: number): number => {
@@ -47,17 +74,27 @@ const isSign = (s: unknown): s is ShopSign => typeof s === 'string' && (SHOP_SIG
  * of TM2 wants a town that looks lived in). Shared with the smoke (townHouses3d.ts townChimneys). */
 export const hasChimney = (b: TownBuilding, index: number): boolean => b.typeId === 'town_tavern' || index % 2 === 0;
 
-/** The look of building `index` of the town data. Neighbours in the data order never share a variant. */
-export function facadeLook(b: TownBuilding & { sign?: string }, index: number): FacadeLook {
+/** A house's place in its block (data order): neighbours of a block never share a facade variant. */
+function blockRank(b: TownBuilding, index: number): number {
+  let n = 0;
+  for (let i = 0; i < index; i++) if (TOWN.buildings[i]?.block === b.block) n++;
+  return TOWN.buildings[index] === b || TOWN.buildings[index]?.name === b.name ? n : index;
+}
+
+/** The look of building `index` of the town data. Neighbours in a block never share a variant. */
+export function facadeLook(b: TownBuilding, index: number): FacadeLook {
   const tavern = b.typeId === 'town_tavern';
-  const variant: FacadeVariant = tavern ? 'frame' : FACADE_VARIANTS[index % FACADE_VARIANTS.length]!;
+  const variant: FacadeVariant = tavern ? 'frame' : FACADE_VARIANTS[blockRank(b, index) % FACADE_VARIANTS.length]!;
   const k = mix(b.col + 1, b.row + 7);
   let shutters = SHUTTERS[k % SHUTTERS.length]!;
   if (shutters === b.roof) shutters = SHUTTERS[(k + 1) % SHUTTERS.length]!;
   // One box under the ground-floor window on most houses, a second (upstairs) on every third; the tavern keeps its lit windows clear.
-  const count = tavern ? 0 : k % 4 === 0 ? 0 : index % 3 === 1 ? 2 : 1;
+  const count = tavern ? 0 : k % 4 === 0 ? 0 : index % 3 === 1 && b.floors > 1 ? 2 : 1;
   const boxes: PaletteName[][] = [];
   for (let i = 0; i < count; i++) boxes.push([0, 1, 2].map((j) => BLOOMS[mix(k + i * 3 + j, index + j) % BLOOMS.length]!));
+  const roof = ROOF_TILES[b.roof] ?? { tiles: [b.roof as PaletteName, b.roof as PaletteName] as [PaletteName, PaletteName], ridge: 'walnut' as PaletteName };
+  const extras = b.extras ?? [];
+  const upper = b.floors > 1;
   return {
     variant,
     plaster: tavern ? 'sand' : PLASTERS[k % PLASTERS.length]!,
@@ -66,10 +103,16 @@ export function facadeLook(b: TownBuilding & { sign?: string }, index: number): 
     sign: !tavern && isSign(b.sign) ? b.sign : null,
     chimney: hasChimney(b, index),
     tavern,
+    tiles: roof.tiles,
+    ridge: roof.ridge,
+    jetty: !tavern && upper && (extras.includes('jetty') || variant === 'braced'),
+    dormers: tavern ? 2 : extras.includes('dormer') && !b.gable ? (b.w >= 5 || (b.front !== 'down' && b.front !== 'up' && b.d >= 5) ? 2 : 1) : 0,
+    balcony: !tavern && upper && extras.includes('balcony'),
+    shed: extras.includes('shed'),
   };
 }
 
-/** Every facade's look, in the order of TOWN.buildings. */
+/** Every house's look, in the order of TOWN.buildings. */
 export const townFacades = (): FacadeLook[] => TOWN.buildings.map((b, i) => facadeLook(b, i));
 
 export interface LampBanner {

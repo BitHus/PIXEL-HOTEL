@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { festivalSwags, fountainRect, SQUARE_BOARD_CELL, STALLS, STALL_W, type PaletteName, type SquareFestival } from '@pixel-hotel/shared';
 import { box, cyl, mat } from '../kit.ts';
+import { awningSnow } from './stallAwning3d.ts';
 
 let current: SquareFestival | null = null;
 
@@ -66,19 +67,17 @@ function board(t: THREE.Object3D, f: SquareFestival, x: number, z: number): void
 function snowCaps(t: THREE.Object3D, w: number, wallH: number, lamps: readonly { x: number; z: number }[]): void {
   // TM3: one cap per half of the wall, so each lies inside one quadrant mesh (squareQuadrants.ts).
   for (const s of [-1, 1]) box(t, w / 2 + 3.1, 0.05, 1.0, 'white', w / 2 + s * (w / 4 + 1.55), wallH + 0.16, -0.52, 0);
-  // Stall canopies: the same lean-to the stripes follow (stalls3d.ts AWNING_BACK 2.75 / AWNING_FRONT 2.3 / AWNING_EDGE 0.86).
-  const depth = 0.86 + 0.15;
-  const len = Math.hypot(depth, 2.75 - 2.3);
-  const tilt = Math.atan2(2.75 - 2.3, depth);
+  // Stall canopies: snow on each stall's own awning shape (TM8, stallAwning3d.ts awningSnow).
   for (const s of STALLS) {
-    const cap = box(t, STALL_W - 0.06, 0.05, len - 0.05, 'white', 0, 0, 0, 0);
-    cap.position.set(s.cell.c + STALL_W / 2, (2.75 + 2.3) / 2 + 0.09, s.cell.r + depth / 2 - 0.08);
-    cap.rotation.x = tilt;
+    const g = new THREE.Group();
+    g.position.set(s.cell.c, 0, s.cell.r);
+    awningSnow(g, STALL_W, s.dress?.awning ?? 'lean');
+    t.add(g);
   }
   for (const l of lamps) box(t, 0.36, 0.05, 0.36, 'white', l.x, 2.47, l.z, 0);
   box(t, 1.95, 0.05, 0.46, 'white', SQUARE_BOARD_CELL.col + 1, 2.0, SQUARE_BOARD_CELL.row + 0.75, 0);
   const fr = fountainRect();
-  if (fr) cyl(t, 1.97, 1.97, 0.04, 'white', fr.c + fr.w / 2, 0.6, fr.r + fr.h / 2, 8);
+  if (fr) cyl(t, 1.97, 1.97, 0.03, 'white', fr.c + fr.w / 2, 0.24, fr.r + fr.h / 2, 12); // snow on the steps; the basin stands in it
 }
 
 /** Adds the festival's dressing to the square's static template `t` (world units = cells). Baked with it by squareWorld3d.ts. */

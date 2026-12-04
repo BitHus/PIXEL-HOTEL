@@ -3,13 +3,13 @@
 // they go next is pure (shared squareLife.ts squareFolk / folkNext); this only walks them on the square's grid. No rules here.
 import * as THREE from 'three';
 import {
-  barkLine, BUILD_CELL, canChat, SQUARE_BOARD_CELL, SQUARE_ERRAND_CELL, squareTavernDoorRect, folkChat, folkIdleLine, folkNext, folkStops, guestLook, noticeStart, noticeStep, readingMs, squareFolk, squareGrid,
+  barkLine, BUILD_CELL, canChat, TOWN, SQUARE_BOARD_CELL, SQUARE_ERRAND_CELL, squareTavernDoorRect, folkChat, folkIdleLine, folkNext, folkStops, guestLook, noticeStart, noticeStep, readingMs, squareFolk, squareGrid,
   squareHotelDoorRect, squarePath, type NoticeState, type Point, type SquareScene, type StallId,
 } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { YAW } from '../core/facing.ts';
 import { U } from '../kit.ts';
-import { guestLook3d } from '../people/guestDress3d.ts';
+import { townLook3d } from './townDress3d.ts';
 import { cullDolls } from './squareQuadrants.ts';
 import { createTownBubbles } from './townBubbles3d.ts';
 
@@ -47,6 +47,31 @@ interface Folk {
   /** Arrivals so far (idle line picks). */
   arrived: number;
 }
+
+/** TM10 (docs/PLAN-TOWN-CITY.md 7): a townsfolk who stands (a talking pair's half, or an idler). Looks only. */
+interface Stander {
+  c: Character;
+  key: string;
+  /** Its partner (a pair) or null (an idler). */
+  mate: Stander | null;
+  /** The way it looks when at rest. */
+  home: number;
+  /** ms until its next small idle (a look round) or, for a pair's first half, the next chat. */
+  wait: number;
+  n: number;
+}
+/** A pair chats every 12 to 20 s (only while you are near enough to see it); an idler looks round every 5 to 9 s. */
+export const PAIR_CHAT_MS: readonly [number, number] = [12_000, 20_000];
+export const IDLE_LOOK_MS: readonly [number, number] = [5_000, 9_000];
+/** Pairs stay quiet while you are farther than this (px): their bubbles would only use up the three on screen. */
+export const PAIR_HEAR_PX = 14 * BUILD_CELL;
+/** A stable whole number from a stander's id (its look, its rhythm). */
+export function standerSeed(id: string, i = 0): number {
+  let h = 2166136261;
+  for (const ch of `${id}|${i}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return (h >>> 0) % 50_000;
+}
+const between = (range: readonly [number, number], k: number): number => range[0] + (k % 1000) * ((range[1] - range[0]) / 1000);
 
 /** Board footprint (its data cell, 2 x 1) and its height, world units. */
 const BOARD = { x: SQUARE_BOARD_CELL.col, z: SQUARE_BOARD_CELL.row, w: 2, d: 1, h: 2.2 };
@@ -87,7 +112,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
   // The errand asker: one doll standing still by the gate (only while an errand is on offer), tap box on it.
   let asker: Character | null = null;
   if (errandSeed !== null) {
-    asker = new Character(guestLook3d(guestLook(errandSeed)), { ...ERRAND_AT }, 0, 900);
+    asker = new Character(townLook3d(guestLook(errandSeed), errandSeed), { ...ERRAND_AT }, 0, 900);
     asker.face(YAW.down);
     asker.root.rotation.y = YAW.down;
     asker.root.traverse((o) => void (o.castShadow = false));
@@ -101,7 +126,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
   const folk: Folk[] = squareFolk(day).map((f, i) => {
     // Spread them out: each starts at its own stop of the day.
     const start = folkNext(day, i, -1, -1).stop;
-    const c = new Character(guestLook3d(guestLook(f.look)), { ...stops[start]!.at }, f.speed, 200 + i);
+    const c = new Character(townLook3d(guestLook(f.look), f.look + i), { ...stops[start]!.at }, f.speed, 200 + i);
     c.face(YAW[stops[start]!.face]);
     c.root.rotation.y = YAW[stops[start]!.face];
     // Contact shadows only (the dolls' own shadow-map pass would cost about 1.4k triangles each: the square's budget, NOTES CS2).
@@ -110,6 +135,61 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
     cullDolls(c.root); // TM3: townsfolk out of view are not drawn
     return { c, i, step: 0, stop: start, wait: 1500 + i * 900, arrived: 0 };
   });
+
+  // TM10: the standers of the town data: talking pairs (they face each other) and idlers (a guard, a regular, a sweeper ...).
+  const standers: Stander[] = [];
+  for (const def of TOWN.standers) {
+    const made = def.cells.map((cell, i): Stander | null => {
+      try {
+        const seed = standerSeed(def.id, i);
+        const c = new Character(townLook3d(guestLook(2000 + seed), seed), { x: (cell[0] + 0.5) * BUILD_CELL, y: (cell[1] + 0.5) * BUILD_CELL }, 0, 600 + standers.length + i);
+        c.root.traverse((o) => void (o.castShadow = false));
+        group.add(c.root);
+        cullDolls(c.root);
+        return { c, key: `stand:${def.id}:${i}`, mate: null, home: YAW[def.face ?? 'down'], wait: 2000 + (seed % 5000), n: seed };
+      } catch (e) {
+        console.warn('town stander', def.id, e);
+        return null;
+      }
+    }).filter((x): x is Stander => x !== null);
+    if (made.length === 2) {
+      made[0]!.mate = made[1]!;
+      made[1]!.mate = made[0]!;
+      made[0]!.home = yawTo(made[0]!.c.pos, made[1]!.c.pos);
+      made[1]!.home = yawTo(made[1]!.c.pos, made[0]!.c.pos);
+      made[1]!.wait = Infinity; // the first half of a pair keeps the rhythm
+    }
+    for (const m of made) {
+      m.c.face(m.home);
+      m.c.root.rotation.y = m.home;
+      standers.push(m);
+    }
+  }
+
+  /** A stander's small idle: a pair chats (a line, its answer, now and then a laugh); an idler looks round and back. */
+  function idle(st: Stander): void {
+    const k = st.n++;
+    if (st.mate) {
+      st.wait = between(PAIR_CHAT_MS, standerSeed(st.key, k));
+      const me = town.me?.();
+      if (me && Math.hypot(me.x - st.c.pos.x, me.y - st.c.pos.y) > PAIR_HEAR_PX) return;
+      if (bubbles.talking(st.c.root) || bubbles.talking(st.mate.c.root)) return;
+      const first = k % 2 === 0 ? st : st.mate;
+      const second = first === st ? st.mate : st;
+      const [a, b] = folkChat(day, 100 + (st.n % 7), 200 + (st.n % 5), chats++);
+      first.c.face(first.home);
+      second.c.face(second.home);
+      bubbles.say(first.c.root, a, now);
+      pending.push({ at: now + readingMs(a), who: second.c.root, text: b });
+      pending.sort((x, y) => x.at - y.at);
+      if (k % 3 === 2) second.c.gesture('cheer', 900);
+      town.cue?.('chatter');
+      return;
+    }
+    st.wait = between(IDLE_LOOK_MS, standerSeed(st.key, k));
+    // Look to one side, and back at the next idle; every fourth idle a small wave at nobody in particular is left out: calm.
+    st.c.face(k % 2 === 0 ? st.home + (k % 4 === 0 ? 0.7 : -0.7) : st.home);
+  }
 
   /** On arriving at a stop: chat with a townsfolk standing close (both quiet), else now and then an idle line. */
   function arrive(f: Folk): void {
@@ -140,6 +220,8 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
     const who = [
       ...sellers.map((s) => ({ key: s.id as string, at: s.at })),
       ...folk.filter((f) => !f.c.walking).map((f) => ({ key: `folk:${f.i}`, at: f.c.pos })),
+      // TM10: idlers notice you too (a pair is busy talking).
+      ...standers.filter((x) => !x.mate).map((x) => ({ key: x.key, at: x.c.pos })),
     ];
     const r = noticeStep(notice, who, me, now);
     notice = r.state;
@@ -149,6 +231,13 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
       town.greet?.(seller.id);
       bubbles.say(seller.root, barkLine(seller.id, day, barks++), now);
       town.cue?.('bark');
+      return;
+    }
+    const st = standers.find((x) => x.key === r.noticed);
+    if (st) {
+      st.c.face(yawTo(st.c.pos, me));
+      st.c.gesture('wave', 1200);
+      st.wait = Math.max(st.wait, 2600);
       return;
     }
     const f = folk.find((x) => `folk:${x.i}` === r.noticed);
@@ -194,6 +283,11 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
       }
       bubbles.update(now);
       asker?.update(dt, t);
+      for (const st of standers) {
+        st.wait -= dt * 1000;
+        if (st.wait <= 0) idle(st);
+        st.c.update(dt, t);
+      }
       for (const f of folk) {
         if (!f.c.walking) {
           f.wait -= dt * 1000;
@@ -206,6 +300,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
       group.removeFromParent();
       bubbles.dispose();
       asker?.dispose();
+      for (const st of standers) st.c.dispose();
       for (const f of folk) f.c.dispose();
       for (const o of owned) o.dispose();
     },

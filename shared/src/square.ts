@@ -50,6 +50,9 @@ export interface StallDef {
   /** CS3 (Q4): the stall's FIXED rows ("Always here", at most SQUARE_FIXED_MAX ids of its own goods); the rest rotates as ONE weekly row.
    * A stall without it keeps the CS2 front table (a weekly spotlight of SQUARE_FRONT_TABLE). */
   fixed?: string[];
+  /** TM8 STALL DRESSING (docs/PLAN-TOWN-CITY.md 6; looks only, nothing is sold from it): the awning's shape and cloth, the rug under the
+   * stall, and a blocking side yard of clutter (the cell column left or right of the stall). */
+  dress?: { awning?: 'lean' | 'gable' | 'tilt' | 'sail'; cloth?: 'stripe' | 'plain' | 'check'; rug?: string; yard?: 'left' | 'right'; clutter?: string[] };
 }
 
 /** One good at a stall: everything the panel shows, priced by the catalog's own rule. */
@@ -122,15 +125,32 @@ interface ItemSpec {
   facing: string;
 }
 
-/** TOWN MAP slice 1 (docs/PLAN-TOWN-MAP.md): the town around the market, in cells. Read by townMap.ts and the 3D square. */
+/** TOWN MAP slice 1 (docs/PLAN-TOWN-MAP.md): the town around the market, in cells. Read by townMap.ts and the 3D square.
+ * TM6 TOWN CITY (docs/PLAN-TOWN-CITY.md): a house is a REAL footprint (w x d cells, 1 to 3 floors) that faces a street, in a block. */
+export type HouseFront = 'down' | 'up' | 'left' | 'right';
 export interface TownBuilding {
+  /** 'town_tavern' = YOUR TAVERN (the one door you walk in); every other house gets 'town_h_<w>x<d>' from its size. */
   typeId: string;
   col: number;
   row: number;
+  /** The footprint in cells (as it lies on the map: w along the columns, d along the rows). */
+  w: number;
+  d: number;
+  /** 1 to 3 floors (the roof comes on top). */
+  floors: number;
+  /** The side its door is on (default 'down' = south). */
+  front: HouseFront;
+  /** The roof tiles: a palette name ('crimson', 'red', 'rust', 'slate' ...). */
   roof: string;
   name: string;
   /** TM2: a hanging shop sign (townLook.ts ShopSign); looks only. */
   sign?: string;
+  /** TM7: the block it bakes and fades with (docs/PLAN-TOWN-CITY.md 5); houses without one get their own. */
+  block: string;
+  /** True = the gable end faces the street (the ridge runs front to back). */
+  gable?: boolean;
+  /** Looks only: 'jetty', 'dormer', 'balcony', 'shed'. */
+  extras?: string[];
 }
 export interface TownExit {
   /** Any id from the data (stalls.json town.exits): 'north' and 'south' have their own doors; a later slice adds more without code. */
@@ -145,25 +165,113 @@ export interface TownExit {
   /** Optional: where the road leads ('carnival' = the fair grounds, carnivalGrounds.ts; open on the map only while the carnival is on). */
   to?: string;
 }
+/** TM6: a street = a bent line of points in cells (a point = a cell CORNER) with a width; its cells are a mask (townMap.ts streetCells). */
+export interface TownStreet {
+  id: string;
+  name: string;
+  w: number;
+  pts: [number, number][];
+}
+/** TM6: the ground materials of the districts (the 3D ground texture and the map's tint). */
+export type TownGround = 'cobble' | 'setts' | 'quay' | 'straw' | 'brick';
+export interface TownDistrict {
+  id: string;
+  name: string;
+  ground: TownGround;
+  rects: { c: number; r: number; w: number; h: number }[];
+}
+/** TM6 / TM9: the canal = a street of water (never walked), its bridges (walkable decks over it), the water gate and the wheel. */
+export interface TownCanal {
+  w: number;
+  pts: [number, number][];
+  bridges: { id: string; name: string; kind: 'stone' | 'plank'; c: number; r: number; w: number; h: number }[];
+  /** The water gate arch in the castle wall (the canal's first column, row 0). */
+  gate?: { col: number };
+  /** The mill wheel: the water cell it turns in and the side its house stands on. */
+  wheel?: { col: number; row: number; side: 'left' | 'right' };
+}
+/** TM6+: a blocking street prop (docs/PLAN-TOWN-CITY.md 7): a planter, a hay stack, a log cart, crates ... `w x d` cells (default 1 x 1). */
+export interface TownProp {
+  kind: string;
+  col: number;
+  row: number;
+  w?: number;
+  d?: number;
+  /** Looks only: a turn (quarter turns) or a colour pick. */
+  turn?: number;
+}
+/** TM10: a washing line between two points (cells, looks only; hangs above head height). */
+export interface TownLine {
+  from: [number, number];
+  to: [number, number];
+}
+/** TM10: townsfolk who stand and talk (pairs) or idle (alone); looks only. `cells` = where each stands, `face` = the way a lone one looks. */
+export interface TownStander {
+  id: string;
+  cells: [number, number][];
+  face?: HouseFront;
+}
 export interface TownData {
   plaza: { col: number; row: number; r: number };
-  ring: { c0: number; r0: number; c1: number; r1: number; width: number };
-  streets: { c: number; r: number; w: number; h: number }[];
+  streets: TownStreet[];
+  districts: TownDistrict[];
+  canal: TownCanal | null;
   tavernDoor: { col: number; row: number; w: number };
   exits: TownExit[];
   buildings: TownBuilding[];
+  props: TownProp[];
+  lines: TownLine[];
+  standers: TownStander[];
+}
+
+interface RawBuilding extends Partial<TownBuilding> {
+  col: number;
+  row: number;
+  roof: string;
+  name: string;
 }
 
 const data = stallData as unknown as {
   stalls: StallDef[];
   square: {
     door: number; hotelDoor: { col: number; w: number }; floorStyle: string; wallStyle: string; arrival: { col: number; row: number };
-    board: { col: number; row: number }; errand: { col: number; row: number }; town: TownData; items: ItemSpec[]; types: FurnitureType[];
+    board: { col: number; row: number }; errand: { col: number; row: number };
+    town: Omit<Partial<TownData>, 'buildings'> & Pick<TownData, 'plaza' | 'tavernDoor' | 'exits'> & { buildings: RawBuilding[] };
+    items: ItemSpec[]; types: FurnitureType[];
   };
 };
 
-/** The town layout (streets, plaza, ring road, buildings, exits), in cells. */
-export const TOWN: Readonly<TownData> = data.square.town;
+/** A house's type id from its size (the tavern keeps its own). */
+export const houseTypeId = (w: number, d: number): string => `town_h_${w}x${d}`;
+
+function readBuilding(b: RawBuilding, i: number): TownBuilding {
+  const known = b.typeId ? data.square.types.find((t) => t.id === b.typeId) : undefined;
+  const w = b.w ?? (known ? known.w / BUILD_CELL : 4);
+  const d = b.d ?? (known ? known.d / BUILD_CELL : 3);
+  const out: TownBuilding = {
+    typeId: b.typeId === 'town_tavern' ? 'town_tavern' : houseTypeId(w, d), col: b.col, row: b.row, w, d, floors: Math.max(1, Math.min(3, Math.round(b.floors ?? 2))),
+    front: b.front ?? 'down', roof: b.roof, name: b.name, block: b.block ?? `house${i}`,
+  };
+  if (b.sign) out.sign = b.sign;
+  if (b.gable) out.gable = true;
+  if (b.extras && b.extras.length > 0) out.extras = [...b.extras];
+  return out;
+}
+
+const rawTown = data.square.town;
+/** The town layout (streets, plaza, districts, canal, buildings, props, exits), in cells. */
+export const TOWN: Readonly<TownData> = {
+  plaza: rawTown.plaza,
+  streets: rawTown.streets ?? [],
+  districts: rawTown.districts ?? [],
+  canal: rawTown.canal ?? null,
+  tavernDoor: rawTown.tavernDoor,
+  exits: rawTown.exits,
+  buildings: rawTown.buildings.map(readBuilding),
+  props: rawTown.props ?? [],
+  lines: rawTown.lines ?? [],
+  standers: rawTown.standers ?? [],
+};
 /** The notice board's top-left cell and the errand asker's cell. */
 export const SQUARE_BOARD_CELL: Readonly<{ col: number; row: number }> = data.square.board;
 export const SQUARE_ERRAND_CELL: Readonly<{ col: number; row: number }> = data.square.errand;
@@ -172,13 +280,106 @@ export const SQUARE_HOTEL_DOOR: Readonly<{ col: number; w: number }> = data.squa
 /** The south arch's middle column (the room's door). */
 export const SQUARE_ARCH_COL: number = data.square.door;
 
-/** A local square piece's footprint in cells (a house facade, the fountain ...); 0 x 0 for an unknown type. */
+// ---------- local types (no catalog, no Book, no appeal) ----------
+
+/** A blocking local piece of w x d cells made in code (houses, canal water, street props): never in a bag, the catalog or the Book. */
+function localType(id: string, w: number, d: number, height: number): FurnitureType {
+  return {
+    id, name: id.startsWith('town_h_') ? 'House' : id.startsWith('sq_water_') ? 'Canal' : 'Street piece', icon: { shape: 'table', colors: ['cream', 'crimson'] }, category: 'square', theme: 'tavern',
+    placeIn: 'hotel', appeal: 0, w: w * BUILD_CELL, d: d * BUILD_CELL, height, blocks: true, sittable: false, surface: false, onSurface: false, wall: false,
+    facings: ['down'], standPoint: { dx: 0, dy: 24 }, seats: [], baseValue: 1, rank: 'common', inCatalog: false,
+  } as unknown as FurnitureType;
+}
+
+/** The type id of a canal water run (n cells in a row) and of a street prop's footprint. */
+export const waterTypeId = (n: number): string => `sq_water_${n}x1`;
+export const propTypeId = (w: number, d: number): string => `sq_prop_${w}x${d}`;
+
+/** The canal's cells as "c,r" (a thick bent line like a street), bridges included. Empty without a canal. */
+export function lineCells(pts: readonly (readonly [number, number])[], width: number): Set<string> {
+  const out = new Set<string>();
+  const half = width / 2 + 1e-6;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const [ax, ay] = pts[i]!;
+    const [bx, by] = pts[i + 1]!;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const len2 = dx * dx + dy * dy || 1;
+    const c0 = Math.max(0, Math.floor(Math.min(ax, bx) - half));
+    const c1 = Math.min(SQUARE_W - 1, Math.ceil(Math.max(ax, bx) + half));
+    const r0 = Math.max(0, Math.floor(Math.min(ay, by) - half));
+    const r1 = Math.min(SQUARE_H - 1, Math.ceil(Math.max(ay, by) + half));
+    for (let r = r0; r <= r1; r++)
+      for (let c = c0; c <= c1; c++) {
+        const px = c + 0.5;
+        const py = r + 0.5;
+        const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / len2));
+        if (Math.hypot(px - (ax + t * dx), py - (ay + t * dy)) <= half) out.add(`${c},${r}`);
+      }
+  }
+  return out;
+}
+
+let canalMemo: Set<string> | null = null;
+/** Every cell of the canal's bed as "c,r" (the cells under a bridge too). */
+export function canalCells(): ReadonlySet<string> {
+  canalMemo ??= TOWN.canal ? lineCells(TOWN.canal.pts, TOWN.canal.w) : new Set<string>();
+  return canalMemo;
+}
+/** True when a cell carries a bridge deck (walkable, over the canal). */
+export function onBridge(c: number, r: number): boolean {
+  return (TOWN.canal?.bridges ?? []).some((b) => c >= b.c && c < b.c + b.w && r >= b.r && r < b.r + b.h);
+}
+/** True when a cell is open canal water (never walked: a blocking run in the scene). */
+export const isCanalWater = (c: number, r: number): boolean => canalCells().has(`${c},${r}`) && !onBridge(c, r);
+
+/** The open water as runs along the rows: { c, r, n } = n cells from column c in row r. */
+export function waterRuns(): { c: number; r: number; n: number }[] {
+  const runs: { c: number; r: number; n: number }[] = [];
+  for (let r = 0; r < SQUARE_H; r++) {
+    let start = -1;
+    for (let c = 0; c <= SQUARE_W; c++) {
+      const wet = c < SQUARE_W && isCanalWater(c, r);
+      if (wet && start < 0) start = c;
+      else if (!wet && start >= 0) {
+        runs.push({ c: start, r, n: c - start });
+        start = -1;
+      }
+    }
+  }
+  return runs;
+}
+
+/** A stall's blocking side yard (TM8 clutter: crates, sacks, a hand cart): the cell column beside it, or null. */
+export function stallYard(s: StallDef): { c: number; r: number } | null {
+  const side = s.dress?.yard;
+  return side === 'left' ? { c: s.cell.c - 1, r: s.cell.r } : side === 'right' ? { c: s.cell.c + STALL_W, r: s.cell.r } : null;
+}
+
+export const SQUARE_TYPES: readonly FurnitureType[] = [
+  ...data.square.types,
+  ...[...new Set(TOWN.buildings.filter((b) => b.typeId !== 'town_tavern').map((b) => `${b.w}x${b.d}`))].map((k) => {
+    const [w, d] = k.split('x').map(Number) as [number, number];
+    return localType(houseTypeId(w, d), w, d, 140);
+  }),
+  ...[...new Set(waterRuns().map((x) => x.n))].map((n) => localType(waterTypeId(n), n, 1, 8)),
+  ...[...new Set([...TOWN.props.map((p) => `${p.w ?? 1}x${p.d ?? 1}`), '1x2'])].map((k) => {
+    const [w, d] = k.split('x').map(Number) as [number, number];
+    return localType(propTypeId(w, d), w, d, 40);
+  }),
+];
+const SQUARE_BY_ID = new Map(SQUARE_TYPES.map((t) => [t.id, t]));
+export const isSquareType = (typeId: string): boolean => SQUARE_BY_ID.has(typeId);
+/** Square types first, then the furniture registry. */
+export const squareLookup: FurnitureLookup = (typeId) => SQUARE_BY_ID.get(typeId) ?? getFurnitureType(typeId);
+
+/** A local square piece's footprint in cells (a house, the fountain ...); 0 x 0 for an unknown type. */
 export function buildingCols(typeId: string): number {
-  const t = data.square.types.find((x) => x.id === typeId);
+  const t = SQUARE_BY_ID.get(typeId);
   return t ? t.w / BUILD_CELL : 0;
 }
 export function buildingRows(typeId: string): number {
-  const t = data.square.types.find((x) => x.id === typeId);
+  const t = SQUARE_BY_ID.get(typeId);
   return t ? t.d / BUILD_CELL : 0;
 }
 
@@ -193,14 +394,6 @@ export function getStall(id: string): StallDef | null {
 }
 
 export const stallOpen = (s: StallDef): boolean => s.slice <= SQUARE_OPEN_SLICE;
-
-// ---------- local types (no catalog, no Book, no appeal) ----------
-
-export const SQUARE_TYPES: readonly FurnitureType[] = data.square.types;
-const SQUARE_BY_ID = new Map(SQUARE_TYPES.map((t) => [t.id, t]));
-export const isSquareType = (typeId: string): boolean => SQUARE_BY_ID.has(typeId);
-/** Square types first, then the furniture registry. */
-export const squareLookup: FurnitureLookup = (typeId) => SQUARE_BY_ID.get(typeId) ?? getFurnitureType(typeId);
 
 // ---------- goods ----------
 
@@ -436,8 +629,15 @@ export function squareScene(): SquareScene {
   };
   for (const s of STALLS) add(stallUid(s.id), 'square_stall', s.cell.c, s.cell.r, 'down');
   data.square.items.forEach((s, i) => add(-3100 - i, s.typeId, s.col, s.row, s.facing as Facing));
-  // TOWN MAP slice 1: the house facades (blocking local pieces; never entered, only the tavern's door is a way in).
+  // TOWN MAP slice 1: the houses (blocking local pieces; never entered, only the tavern's door is a way in).
   TOWN.buildings.forEach((b, i) => add(-3300 - i, b.typeId, b.col, b.row, 'down'));
+  // TM6 TOWN CITY: the canal's open water (runs along the rows), the blocking street props and the stalls' side yards.
+  waterRuns().forEach((x, i) => add(-3500 - i, waterTypeId(x.n), x.c, x.r, 'down'));
+  TOWN.props.forEach((p, i) => add(-3700 - i, propTypeId(p.w ?? 1, p.d ?? 1), p.col, p.row, 'down'));
+  STALLS.forEach((s, i) => {
+    const y = stallYard(s);
+    if (y) add(-3900 - i, propTypeId(1, 2), y.c, y.r, 'down');
+  });
   return { place: 'square', room, items };
 }
 

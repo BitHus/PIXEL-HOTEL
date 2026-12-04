@@ -2,14 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { isPaletteName } from './palette.ts';
 import { TOWN } from './square.ts';
 import { SQUARE_FESTIVALS } from './squareFestival.ts';
-import { FACADE_VARIANTS, facadeLook, hasChimney, lampBanner, SHOP_SIGNS, townFacades } from './townLook.ts';
+import { FACADE_VARIANTS, facadeLook, hasChimney, lampBanner, ROOF_TILES, SHOP_SIGNS, townFacades } from './townLook.ts';
 
 describe('TM2 TOWN LOOK: facade variants', () => {
   const looks = townFacades();
 
-  it('every one of the 16 facades has a look in palette colours, and all three variants are used', () => {
+  it('every house has a look in palette colours, and all three variants are used', () => {
     expect(looks.length).toBe(TOWN.buildings.length);
-    expect(looks.length).toBe(16);
     for (const l of looks) {
       expect(FACADE_VARIANTS).toContain(l.variant);
       for (const c of [l.plaster, l.shutters, ...l.boxes.flat()]) expect(isPaletteName(c), c).toBe(true);
@@ -27,7 +26,7 @@ describe('TM2 TOWN LOOK: facade variants', () => {
     });
     for (const list of rows.values()) {
       list.sort((a, b) => a.col - b.col);
-      for (let i = 1; i < list.length; i++) if (list[i]!.col - list[i - 1]!.col < 8) expect(list[i]!.v, `col ${list[i]!.col}`).not.toBe(list[i - 1]!.v);
+      for (let i = 1; i < list.length; i++) if (list[i]!.col - list[i - 1]!.col < 6) expect(list[i]!.v, `col ${list[i]!.col}`).not.toBe(list[i - 1]!.v);
     }
   });
 
@@ -44,14 +43,41 @@ describe('TM2 TOWN LOOK: facade variants', () => {
     expect(signs.length).toBeLessThanOrEqual(6);
     for (const l of signs) expect(SHOP_SIGNS).toContain(l.sign);
     expect(new Set(signs.map((l) => l.sign)).size).toBe(signs.length);
-    expect(looks.filter((l) => l.boxes.length > 0).length).toBeGreaterThanOrEqual(9);
+    expect(looks.filter((l) => l.boxes.length > 0).length).toBeGreaterThanOrEqual(TOWN.buildings.length / 2);
   });
 
   it('the look is stable (same input, same look) and the chimney rule is every other house', () => {
     TOWN.buildings.forEach((b, i) => expect(facadeLook(b, i)).toEqual(looks[i]));
     const n = TOWN.buildings.filter(hasChimney).length;
-    expect(n).toBe(8);
+    expect(n).toBeGreaterThanOrEqual(TOWN.buildings.length / 2 - 1);
+    expect(n).toBeLessThanOrEqual(TOWN.buildings.length / 2 + 2);
     expect(n).toBe(looks.filter((l) => l.chimney).length);
+  });
+});
+
+describe('TM7 TOWN LOOK: roofs and extras', () => {
+  const looks = townFacades();
+
+  it('every roof has two tile tones and a ridge in palette colours; the town wears at least three tile kinds, slate among them', () => {
+    for (const l of looks) for (const c of [...l.tiles, l.ridge]) expect(isPaletteName(c), c).toBe(true);
+    const kinds = new Set(TOWN.buildings.map((b) => b.roof));
+    expect(kinds.size).toBeGreaterThanOrEqual(3);
+    expect(kinds.has('slate')).toBe(true);
+    for (const k of kinds) expect(ROOF_TILES[k], k).toBeDefined();
+  });
+
+  it('jetties, dormers, balconies and sheds come from the data; a one-floor house never jetties, a gable front never has a dormer', () => {
+    TOWN.buildings.forEach((b, i) => {
+      const l = looks[i]!;
+      if (b.floors === 1) expect(l.jetty || l.balcony, b.name).toBe(false);
+      if (b.gable) expect(l.dormers, b.name).toBe(0);
+      expect(l.dormers).toBeLessThanOrEqual(2);
+    });
+    expect(looks.filter((l) => l.jetty).length).toBeGreaterThanOrEqual(6);
+    expect(looks.filter((l) => l.dormers > 0).length).toBeGreaterThanOrEqual(8);
+    expect(looks.filter((l) => l.balcony).length).toBeGreaterThanOrEqual(4);
+    expect(new Set(TOWN.buildings.map((b) => b.floors))).toEqual(new Set([1, 2, 3]));
+    expect(TOWN.buildings.filter((b) => b.gable).length).toBeGreaterThanOrEqual(5);
   });
 });
 

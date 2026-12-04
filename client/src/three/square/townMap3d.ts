@@ -40,7 +40,9 @@ export interface TownMap3d {
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const ROOF: Record<string, string> = { crimson: '#a22633', red: '#e43b44' };
+const ROOF: Record<string, string> = { crimson: '#a22633', red: '#e43b44', rust: '#be4a2f', slate: '#3a4466', thatch: '#e4a672', shingle: '#733e39', dusk: '#262b44' };
+/** TM6: the district grounds as faint tints under the streets. */
+const GROUND_TINT: Record<string, string> = { cobble: 'none', setts: '#5a6988', quay: '#c0cbdc', straw: '#e8b796', brick: '#be4a2f' };
 const INK = '#181425';
 /** A long press on a house shows its name after this (a tap or a hover shows it at once). */
 const HOUSE_PRESS_MS = 350;
@@ -99,9 +101,22 @@ function townArt(v: ReturnType<typeof townMap>, fest: TownFestivalMarks | null):
   const rect = (c: number, r: number, w: number, h: number, fill: string, extra = ''): string => `<rect x="${c}" y="${r}" width="${w}" height="${h}" fill="${fill}" ${extra}/>`;
   const parts: string[] = [];
   const snow = fest?.snow === true;
-  // Roads (cobble lanes) and the plaza.
-  for (const x of v.roads) parts.push(rect(x.c, x.r, x.w, x.h, '#c28569', 'opacity=".55"'));
-  parts.push(`<circle cx="${v.plaza.col}" cy="${v.plaza.row}" r="${v.plaza.r}" fill="#c28569" opacity=".55"/>`);
+  // TM6: district tints, then the bent streets as round-jointed strokes, the round plaza with its rings, the canal and its bridges.
+  for (const d of v.districts) {
+    const fill = GROUND_TINT[d.ground] ?? 'none';
+    if (fill === 'none') continue;
+    for (const x of d.rects) parts.push(rect(x.c, x.r, x.w, x.h, fill, 'opacity=".16"'));
+  }
+  const path = (pts: readonly (readonly [number, number])[]): string => pts.map((q, i) => `${i ? 'L' : 'M'}${q[0]},${q[1]}`).join(' ');
+  for (const st of v.streets) parts.push(`<path d="${path(st.pts)}" fill="none" stroke="#c28569" stroke-width="${st.w}" stroke-linejoin="round" stroke-linecap="round" opacity=".55"/>`);
+  parts.push(`<circle cx="${v.plaza.col}" cy="${v.plaza.row}" r="${v.plaza.r}" fill="#d9a066" opacity=".6"/>`);
+  for (const k of [0.98, 0.72, 0.46]) parts.push(`<circle cx="${v.plaza.col}" cy="${v.plaza.row}" r="${v.plaza.r * k}" fill="none" stroke="#3e2731" stroke-width=".14" opacity=".4"/>`);
+  if (v.canal) {
+    parts.push(`<path d="${path(v.canal.pts)}" fill="none" stroke="#124e89" stroke-width="${v.canal.w + 0.5}" stroke-linejoin="round" opacity=".55"/>`);
+    parts.push(`<path d="${path(v.canal.pts)}" fill="none" stroke="#0099db" stroke-width="${v.canal.w}" stroke-linejoin="round" opacity=".8"/>`);
+    for (const br of v.canal.bridges) parts.push(rect(br.c - 0.3, br.r, br.w + 0.6, br.h, br.kind === 'stone' ? '#c0cbdc' : '#b86f50', 'stroke="#3e2731" stroke-width=".18"'));
+  }
+  for (const pr of v.props) if (pr.kind === 'planter') parts.push(`<circle cx="${pr.rect.c + 0.5}" cy="${pr.rect.r + 0.5}" r=".42" fill="#3e8948" stroke="#3e2731" stroke-width=".1"/>`);
   // Festival snow: a pale tint over the ground (under the houses, so roofs and pins keep their colours).
   if (snow) parts.push(rect(0, 0, v.w, v.h, '#ffffff', 'opacity=".3"'));
   if (v.fountain) {
@@ -109,12 +124,15 @@ function townArt(v: ReturnType<typeof townMap>, fest: TownFestivalMarks | null):
     parts.push(`<circle cx="${f.c + f.w / 2}" cy="${f.r + f.h / 2}" r="${f.w / 2}" fill="#8b9bb4" stroke="#3e2731" stroke-width=".25"/>`);
     parts.push(`<circle cx="${f.c + f.w / 2}" cy="${f.r + f.h / 2}" r="${f.w / 2 - 0.6}" fill="#2ce8f5" opacity=".6"/>`);
   }
-  // Houses: a wall block with a roof band (snow on the ridge in a snowy festival); your tavern a little warmer.
+  // Houses on their real footprints: the roof seen from above (two slopes and a ridge line; snow on it in a snowy festival); a
+  // taller house reads a little darker; your tavern has a warm rim.
   for (const b of v.buildings) {
     const x = b.rect;
-    parts.push(rect(x.c + 0.1, x.r + 0.1, x.w - 0.2, x.h - 0.2, b.tavern ? '#e8b796' : '#ead4aa', 'stroke="#3e2731" stroke-width=".2"'));
-    parts.push(rect(x.c + 0.1, x.r + 0.1, x.w - 0.2, x.h * 0.55, ROOF[b.roof] ?? '#a22633', 'opacity=".85"'));
-    if (snow) parts.push(rect(x.c + 0.2, x.r + 0.2, x.w - 0.4, x.h * 0.22, '#ffffff', 'opacity=".9"'));
+    const roof = ROOF[b.roof] ?? '#a22633';
+    parts.push(rect(x.c + 0.12, x.r + 0.12, x.w - 0.24, x.h - 0.24, roof, `stroke="${b.tavern ? '#feae34' : '#3e2731'}" stroke-width="${b.tavern ? 0.3 : 0.2}"`));
+    parts.push(rect(x.c + 0.12, x.r + 0.12, x.w - 0.24, (x.h - 0.24) / 2, '#ffffff', `opacity="${0.22 - b.floors * 0.05}"`));
+    parts.push(`<path d="M${x.c + 0.2},${x.r + x.h / 2} H${x.c + x.w - 0.2}" stroke="#3e2731" stroke-width=".14" opacity=".7"/>`);
+    if (snow) parts.push(rect(x.c + 0.25, x.r + 0.25, x.w - 0.5, x.h - 0.5, '#ffffff', 'opacity=".8"'));
   }
   // Stalls: small striped awnings.
   for (const s of v.stalls) {
@@ -125,6 +143,8 @@ function townArt(v: ReturnType<typeof townMap>, fest: TownFestivalMarks | null):
   const wall = '#5a6988';
   const side = (dir: TownExitView['dir']): TownExitView[] => v.exits.filter((e) => e.dir === dir);
   parts.push(rect(0, -0.2, v.w, 0.7, wall));
+  // TM9: the water gate in the castle wall (the canal's first point).
+  if (v.canal?.gate) parts.push(rect(v.canal.gate.col, -0.25, v.canal.w, 0.8, '#0099db', 'stroke="#3e2731" stroke-width=".15"'));
   const south = wallRuns(v.w, side('down').map((e) => e.col), 1.2);
   for (const [a, b] of south) {
     parts.push(rect(a, v.h - 0.5, b - a, 0.7, wall));
@@ -333,7 +353,8 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   function drawLegend(v: ReturnType<typeof townMap>, fest: TownFestivalMarks | null): void {
     const rows: HTMLLIElement[] = [
       legendRow(sampleDot('kind-stall'), 'Stall'),
-      legendRow(sampleSvg(`<rect x="-.9" y="-.7" width="1.8" height="1.4" fill="#ead4aa" stroke="#3e2731" stroke-width=".12"/><rect x="-.9" y="-.7" width="1.8" height=".75" fill="#a22633"/>`), 'House (hold for its name)'),
+      ...(v.canal ? [legendRow(sampleSvg('<rect x="-1" y="-.45" width="2" height=".9" fill="#0099db"/><rect x="-.35" y="-.7" width=".7" height="1.4" fill="#c0cbdc" stroke="#3e2731" stroke-width=".12"/>'), 'Canal and bridge')] : []),
+      legendRow(sampleSvg(`<rect x="-.9" y="-.7" width="1.8" height="1.4" fill="#a22633" stroke="#3e2731" stroke-width=".12"/><path d="M-.9,0 H.9" stroke="#3e2731" stroke-width=".12"/>`), 'House (hold for its name)'),
       legendRow(sampleDot('kind-tavern'), 'Door you can walk in'),
       legendRow(el('span', 'tw-here still'), 'You'),
     ];

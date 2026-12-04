@@ -3,150 +3,2084 @@
   "note": "CASTLE SQUARE stalls (docs/PLAN-CASTLE-SQUARE.md 1.2, 2.1, 5.1). cell = the stall's TOP-LEFT cell (3 x 2 cells: the seller's row, then the counter row; customers stand in the row below). sells: what the stall sells, by kind; furniture by explicit ids first, then by category (the carpenter takes every catalog piece no other stall names). Prices are NEVER here: they are the catalog's own (catalogPrice, seedPrice, blockPrice, stylePrice, hatCatalogPrice, gear). Nothing about amounts on hand, limits, timers or price cuts (plan 1.4). slice = the CS slice that opens the stall; later ones stand covered. fixed (CS3, RESEARCH-NEXT-BUILDS-3DEC Q4): the stall's fixed rows (at most 8, always there); its other goods rotate as ONE weekly row (same for everyone); a stall without fixed keeps the CS2 weekly front table. Names are working names (the owner may rename; ids never change).",
   "stalls": [
     {
-      "id": "seed_barrow", "sign": "The Seed Barrow", "awning": "green", "slice": 1,
-      "seller": { "name": "Wenna", "role": "greengrocer", "line": "Turnips never let a brewer down." },
-      "cell": { "c": 19, "r": 11 },
-      "sells": [{ "kind": "seeds" }]
+      "id": "seed_barrow",
+      "sign": "The Seed Barrow",
+      "awning": "green",
+      "slice": 1,
+      "seller": {
+        "name": "Wenna",
+        "role": "greengrocer",
+        "line": "Turnips never let a brewer down."
+      },
+      "cell": {
+        "c": 27,
+        "r": 7
+      },
+      "sells": [
+        {
+          "kind": "seeds"
+        }
+      ],
+      "dress": {
+        "awning": "lean",
+        "cloth": "stripe",
+        "rug": "forest",
+        "yard": "left",
+        "clutter": [
+          "produce",
+          "sacks",
+          "handcart"
+        ]
+      }
     },
     {
-      "id": "plank_peg", "sign": "Plank & Peg", "awning": "crimson", "slice": 1,
-      "seller": { "name": "Odo", "role": "carpenter", "line": "Sit on it before you buy it. Go on." },
-      "cell": { "c": 26, "r": 11 },
-      "sells": [{ "kind": "furniture", "categories": ["home_furniture", "suite_furniture", "farm_furniture", "shop_furniture"] }]
+      "id": "plank_peg",
+      "sign": "Plank & Peg",
+      "awning": "crimson",
+      "slice": 1,
+      "seller": {
+        "name": "Odo",
+        "role": "carpenter",
+        "line": "Sit on it before you buy it. Go on."
+      },
+      "cell": {
+        "c": 16,
+        "r": 5
+      },
+      "sells": [
+        {
+          "kind": "furniture",
+          "categories": [
+            "home_furniture",
+            "suite_furniture",
+            "farm_furniture",
+            "shop_furniture"
+          ]
+        }
+      ],
+      "dress": {
+        "awning": "gable",
+        "cloth": "plain",
+        "rug": "rust",
+        "yard": "right",
+        "clutter": [
+          "planks",
+          "crates"
+        ]
+      }
     },
     {
-      "id": "hoop_stave", "sign": "Hoop & Stave", "awning": "orange", "slice": 3,
-      "seller": { "name": "Marthe", "role": "cooper", "line": "A tap that runs dry is a guest that walks." },
-      "cell": { "c": 15, "r": 11 },
-      "sells": [{ "kind": "furniture", "ids": ["bar", "register", "tap_stand", "brewing_barrel", "keg_rack", "stove", "prep_table", "pantry", "sink", "serving_hatch", "waiting_bench"] }],
-      "fixed": ["bar", "tap_stand", "brewing_barrel", "stove", "register", "prep_table", "keg_rack", "waiting_bench"]
+      "id": "hoop_stave",
+      "sign": "Hoop & Stave",
+      "awning": "orange",
+      "slice": 3,
+      "seller": {
+        "name": "Marthe",
+        "role": "cooper",
+        "line": "A tap that runs dry is a guest that walks."
+      },
+      "cell": {
+        "c": 31,
+        "r": 11
+      },
+      "sells": [
+        {
+          "kind": "furniture",
+          "ids": [
+            "bar",
+            "register",
+            "tap_stand",
+            "brewing_barrel",
+            "keg_rack",
+            "stove",
+            "prep_table",
+            "pantry",
+            "sink",
+            "serving_hatch",
+            "waiting_bench"
+          ]
+        }
+      ],
+      "fixed": [
+        "bar",
+        "tap_stand",
+        "brewing_barrel",
+        "stove",
+        "register",
+        "prep_table",
+        "keg_rack",
+        "waiting_bench"
+      ],
+      "dress": {
+        "awning": "tilt",
+        "cloth": "stripe",
+        "rug": "tan",
+        "yard": "right",
+        "clutter": [
+          "barrels",
+          "hoops"
+        ]
+      }
     },
     {
-      "id": "chip_chisel", "sign": "Chip & Chisel", "awning": "slate", "slice": 3,
-      "seller": { "name": "Dunn", "role": "mason", "line": "Stone lasts. Paint only looks like it does." },
-      "cell": { "c": 30, "r": 11 },
-      "sells": [{ "kind": "blocks" }, { "kind": "styles" }],
-      "fixed": ["planks", "stone", "dirt", "glass", "plank_stairs", "oak_stairs", "floor:wood_planks", "wall:plaster"]
+      "id": "chip_chisel",
+      "sign": "Chip & Chisel",
+      "awning": "slate",
+      "slice": 3,
+      "seller": {
+        "name": "Dunn",
+        "role": "mason",
+        "line": "Stone lasts. Paint only looks like it does."
+      },
+      "cell": {
+        "c": 14,
+        "r": 10
+      },
+      "sells": [
+        {
+          "kind": "blocks"
+        },
+        {
+          "kind": "styles"
+        }
+      ],
+      "fixed": [
+        "planks",
+        "stone",
+        "dirt",
+        "glass",
+        "plank_stairs",
+        "oak_stairs",
+        "floor:wood_planks",
+        "wall:plaster"
+      ],
+      "dress": {
+        "awning": "lean",
+        "cloth": "plain",
+        "rug": "steel",
+        "yard": "left",
+        "clutter": [
+          "stone",
+          "crates"
+        ]
+      }
     },
     {
-      "id": "loose_thread", "sign": "The Loose Thread", "awning": "plum", "slice": 3,
-      "seller": { "name": "Sela", "role": "weaver", "line": "A hat says who you are before you do." },
-      "cell": { "c": 11, "r": 11 },
-      "sells": [{ "kind": "hats" }],
-      "fixed": ["straw_hat", "wool_cap", "cook_cap", "hood_coif", "feather_cap"]
+      "id": "loose_thread",
+      "sign": "The Loose Thread",
+      "awning": "plum",
+      "slice": 3,
+      "seller": {
+        "name": "Sela",
+        "role": "weaver",
+        "line": "A hat says who you are before you do."
+      },
+      "cell": {
+        "c": 33,
+        "r": 15
+      },
+      "sells": [
+        {
+          "kind": "hats"
+        }
+      ],
+      "fixed": [
+        "straw_hat",
+        "wool_cap",
+        "cook_cap",
+        "hood_coif",
+        "feather_cap"
+      ],
+      "dress": {
+        "awning": "sail",
+        "cloth": "check",
+        "rug": "orchid",
+        "yard": "left",
+        "clutter": [
+          "cloth",
+          "baskets"
+        ]
+      }
     },
     {
-      "id": "square_anvil", "sign": "The Square Anvil", "awning": "navy", "slice": 3,
-      "seller": { "name": "Bram", "role": "smith", "line": "Bring me three ore and a little patience." },
-      "cell": { "c": 34, "r": 11 },
-      "sells": [{ "kind": "gear" }],
-      "fixed": ["health_potion"],
-      "opens": "forge"
+      "id": "square_anvil",
+      "sign": "The Square Anvil",
+      "awning": "navy",
+      "slice": 3,
+      "seller": {
+        "name": "Bram",
+        "role": "smith",
+        "line": "Bring me three ore and a little patience."
+      },
+      "cell": {
+        "c": 12,
+        "r": 14
+      },
+      "sells": [
+        {
+          "kind": "gear"
+        }
+      ],
+      "fixed": [
+        "health_potion"
+      ],
+      "opens": "forge",
+      "dress": {
+        "awning": "gable",
+        "cloth": "plain",
+        "rug": "slate",
+        "yard": "left",
+        "clutter": [
+          "coal",
+          "barrels"
+        ]
+      }
     },
     {
-      "id": "odd_shelf", "sign": "The Odd Shelf", "awning": "cyan", "slice": 5,
-      "seller": { "name": "Pim", "role": "curio", "line": "No idea what it is. Lovely, though." },
-      "cell": { "c": 19, "r": 25 },
-      "sells": [{ "kind": "furniture", "ids": ["claw_cabinet"] }],
-      "fixed": ["claw_cabinet"]
+      "id": "odd_shelf",
+      "sign": "The Odd Shelf",
+      "awning": "cyan",
+      "slice": 5,
+      "seller": {
+        "name": "Pim",
+        "role": "curio",
+        "line": "No idea what it is. Lovely, though."
+      },
+      "cell": {
+        "c": 19,
+        "r": 28
+      },
+      "sells": [
+        {
+          "kind": "furniture",
+          "ids": [
+            "claw_cabinet"
+          ]
+        }
+      ],
+      "fixed": [
+        "claw_cabinet"
+      ],
+      "dress": {
+        "awning": "sail",
+        "cloth": "stripe",
+        "rug": "sky",
+        "yard": "left",
+        "clutter": [
+          "pots",
+          "crates"
+        ]
+      }
     },
     {
-      "id": "parcel_counter", "sign": "The Parcel Counter", "awning": "gold", "slice": 3,
-      "seller": { "name": "Tilly", "role": "parcels", "line": "It's all written on the card. Read it first, love." },
-      "cell": { "c": 26, "r": 25 },
-      "sells": [{ "kind": "packs" }],
-      "fixed": ["basic_seeds", "random_blocks", "common_clothes", "rare_clothes"],
-      "opens": "packs"
+      "id": "parcel_counter",
+      "sign": "The Parcel Counter",
+      "awning": "gold",
+      "slice": 3,
+      "seller": {
+        "name": "Tilly",
+        "role": "parcels",
+        "line": "It's all written on the card. Read it first, love."
+      },
+      "cell": {
+        "c": 27,
+        "r": 28
+      },
+      "sells": [
+        {
+          "kind": "packs"
+        }
+      ],
+      "fixed": [
+        "basic_seeds",
+        "random_blocks",
+        "common_clothes",
+        "rare_clothes"
+      ],
+      "opens": "packs",
+      "dress": {
+        "awning": "tilt",
+        "cloth": "check",
+        "rug": "butter",
+        "yard": "right",
+        "clutter": [
+          "parcels",
+          "sacks"
+        ]
+      }
     },
     {
-      "id": "hook_kettle", "sign": "Hook & Kettle", "awning": "sky", "slice": 5,
-      "seller": { "name": "Morwen", "role": "fisher", "line": "A good table makes a plain fish taste like a feast." },
-      "cell": { "c": 15, "r": 25 },
-      "sells": [{ "kind": "furniture", "ids": ["long_table", "trestle_table", "barrel_table", "feast_long_table", "feast_long_bench", "mug_shelf", "tankard_rack", "menu_board"] }]
+      "id": "hook_kettle",
+      "sign": "Hook & Kettle",
+      "awning": "sky",
+      "slice": 5,
+      "seller": {
+        "name": "Morwen",
+        "role": "fisher",
+        "line": "A good table makes a plain fish taste like a feast."
+      },
+      "cell": {
+        "c": 8,
+        "r": 24
+      },
+      "sells": [
+        {
+          "kind": "furniture",
+          "ids": [
+            "long_table",
+            "trestle_table",
+            "barrel_table",
+            "feast_long_table",
+            "feast_long_bench",
+            "mug_shelf",
+            "tankard_rack",
+            "menu_board"
+          ]
+        }
+      ],
+      "dress": {
+        "awning": "tilt",
+        "cloth": "plain",
+        "rug": "navy",
+        "clutter": [
+          "fish",
+          "barrels",
+          "nets"
+        ]
+      }
     },
     {
-      "id": "tinker_rack", "sign": "The Tinker's Rack", "awning": "rust", "slice": 5,
-      "seller": { "name": "Ned", "role": "miner", "line": "Hooks, posts and lanterns. If it hangs or holds, I have it." },
-      "cell": { "c": 30, "r": 25 },
-      "sells": [{ "kind": "furniture", "ids": ["anvil", "weapon_rack", "step_block", "brass_post", "brass_wall_lantern", "hanging_lantern", "iron_chandelier", "wall_clock"] }]
+      "id": "tinker_rack",
+      "sign": "The Tinker's Rack",
+      "awning": "rust",
+      "slice": 5,
+      "seller": {
+        "name": "Ned",
+        "role": "miner",
+        "line": "Hooks, posts and lanterns. If it hangs or holds, I have it."
+      },
+      "cell": {
+        "c": 14,
+        "r": 24
+      },
+      "sells": [
+        {
+          "kind": "furniture",
+          "ids": [
+            "anvil",
+            "weapon_rack",
+            "step_block",
+            "brass_post",
+            "brass_wall_lantern",
+            "hanging_lantern",
+            "iron_chandelier",
+            "wall_clock"
+          ]
+        }
+      ],
+      "dress": {
+        "awning": "lean",
+        "cloth": "check",
+        "rug": "clay",
+        "yard": "right",
+        "clutter": [
+          "pots",
+          "lanterns"
+        ]
+      }
     },
     {
-      "id": "bolt_bobbin", "sign": "Bolt & Bobbin", "awning": "rose", "slice": 5,
-      "seller": { "name": "Hessa", "role": "merchant", "line": "Cloth by the bolt: rugs, runners, banners, curtains." },
-      "cell": { "c": 11, "r": 25 },
-      "sells": [{ "kind": "furniture", "ids": ["rug", "shop_rug", "banner", "window_curtains", "stair_runner", "pet_basket"] }]
+      "id": "bolt_bobbin",
+      "sign": "Bolt & Bobbin",
+      "awning": "rose",
+      "slice": 5,
+      "seller": {
+        "name": "Hessa",
+        "role": "merchant",
+        "line": "Cloth by the bolt: rugs, runners, banners, curtains."
+      },
+      "cell": {
+        "c": 31,
+        "r": 24
+      },
+      "sells": [
+        {
+          "kind": "furniture",
+          "ids": [
+            "rug",
+            "shop_rug",
+            "banner",
+            "window_curtains",
+            "stair_runner",
+            "pet_basket"
+          ]
+        }
+      ],
+      "dress": {
+        "awning": "gable",
+        "cloth": "stripe",
+        "rug": "crimson",
+        "yard": "right",
+        "clutter": [
+          "cloth",
+          "rugs"
+        ]
+      }
     }
   ],
   "square": {
-    "note": "TOWN MAP slice 1 (docs/PLAN-TOWN-MAP.md): the square is a walled town of 48 x 36 cells. The castle wall runs above row 0 with the Grand Hotel front door (hotelDoor) at cols 23-24; the south wall with battlements runs below row 35 with the arch (door, back to the Travel map) at cols 23-24. A ring road (town.ring) circles the market; two cross streets run through the central fountain plaza (town.plaza) to the four exits (town.exits: north = the Grand Hotel, south = the arch, west and east = roads for later). The 11 stalls stand in two rows north and south of the plaza. House facades are blocking local pieces (town_house*, never entered); only the tavern's door (town.tavernDoor) is a way in. TM2: a building's optional sign = a hanging trade sign (barrel, loaf, candle, cloth, ink; looks only, nothing is sold there). Items and buildings: col,row = TOP-LEFT cell. Local types (no catalog, no Book, no appeal) live in types.",
+    "note": "TOWN CITY (docs/PLAN-TOWN-CITY.md; TM6a..TM10, 4 Dec): the square is a walled town of 48 x 36 cells. The castle wall runs above row 0 with the Grand Hotel front door (hotelDoor) at cols 23-24; the south wall with battlements runs below row 35 with the arch (door, back to the Travel map) at cols 23-24. town.plaza = the round fountain plaza; town.streets = bent lines of points (cell corners) with a width: their cells are a mask (square.ts lineCells), so streets leave the plaza at angles; town.districts = ground materials by rectangle (first match wins); town.canal = a bent line of water (blocking) with its bridges (walkable decks), the water gate and the mill wheel; town.buildings = houses on real footprints (w x d cells, floors 1-3, front = the side its door is on, block = the group it bakes and fades with, gable = the gable faces the street, extras = jetty / dormer / balcony / shed; looks only; never entered: only the tavern's door, town.tavernDoor, is a way in); town.props = blocking street pieces; town.lines = washing lines (looks only); town.standers = townsfolk who stand (2 cells = a talking pair, 1 = an idler; looks only); town.exits: north = the Grand Hotel, south = the arch, west and east = roads for later (east leads to the carnival while it is on). A stall's dress (awning shape and cloth, rug, side yard of clutter) is looks only. A building's optional sign = a hanging trade sign (barrel, loaf, candle, cloth, ink). Items and buildings: col,row = TOP-LEFT cell. Local types (no catalog, no Book, no appeal) live in types; house, water and prop types are made in code from their sizes.",
     "door": 24,
-    "hotelDoor": { "col": 23, "w": 2 },
+    "hotelDoor": {
+      "col": 23,
+      "w": 2
+    },
     "floorStyle": "stone_tiles",
     "wallStyle": "plaster",
-    "arrival": { "col": 24, "row": 33 },
-    "board": { "col": 26, "row": 4 },
-    "errand": { "col": 21, "row": 31 },
+    "arrival": {
+      "col": 24,
+      "row": 33
+    },
+    "board": {
+      "col": 26,
+      "row": 4
+    },
+    "errand": {
+      "col": 21,
+      "row": 31
+    },
     "town": {
-      "plaza": { "col": 24, "row": 19, "r": 6.5 },
-      "ring": { "c0": 8, "r0": 8, "c1": 39, "r1": 30, "width": 2 },
+      "plaza": {
+        "col": 24,
+        "row": 19,
+        "r": 7
+      },
       "streets": [
-        { "c": 23, "r": 0, "w": 2, "h": 36 },
-        { "c": 0, "r": 18, "w": 48, "h": 2 }
+        {
+          "id": "castle_walk",
+          "name": "Castle walk",
+          "w": 2,
+          "pts": [
+            [
+              24,
+              0
+            ],
+            [
+              24,
+              12
+            ]
+          ]
+        },
+        {
+          "id": "gate_street",
+          "name": "Gate street",
+          "w": 2,
+          "pts": [
+            [
+              24,
+              26
+            ],
+            [
+              24,
+              36
+            ]
+          ]
+        },
+        {
+          "id": "bridge_street",
+          "name": "Bridge street",
+          "w": 2,
+          "pts": [
+            [
+              17,
+              19
+            ],
+            [
+              13,
+              19
+            ],
+            [
+              10,
+              22
+            ],
+            [
+              0,
+              22
+            ]
+          ]
+        },
+        {
+          "id": "fair_road",
+          "name": "Fair road",
+          "w": 2,
+          "pts": [
+            [
+              31,
+              19
+            ],
+            [
+              35,
+              19
+            ],
+            [
+              39,
+              15
+            ],
+            [
+              48,
+              15
+            ]
+          ]
+        },
+        {
+          "id": "tap_lane",
+          "name": "Tap lane",
+          "w": 2,
+          "pts": [
+            [
+              28,
+              13
+            ],
+            [
+              31,
+              9
+            ],
+            [
+              35,
+              6
+            ],
+            [
+              36,
+              4
+            ]
+          ]
+        },
+        {
+          "id": "hammer_lane",
+          "name": "Hammer lane",
+          "w": 2,
+          "pts": [
+            [
+              20,
+              13
+            ],
+            [
+              17,
+              9
+            ],
+            [
+              13,
+              6
+            ],
+            [
+              11,
+              7
+            ],
+            [
+              5,
+              7
+            ]
+          ]
+        },
+        {
+          "id": "canal_quay",
+          "name": "Canal quay",
+          "w": 1,
+          "pts": [
+            [
+              11.5,
+              3
+            ],
+            [
+              11.5,
+              10
+            ],
+            [
+              7.5,
+              16.5
+            ],
+            [
+              7.5,
+              34
+            ]
+          ]
+        },
+        {
+          "id": "wall_lane",
+          "name": "Wall lane",
+          "w": 2,
+          "pts": [
+            [
+              24,
+              31
+            ],
+            [
+              31,
+              31
+            ],
+            [
+              35,
+              27
+            ],
+            [
+              41,
+              27
+            ],
+            [
+              44,
+              24
+            ],
+            [
+              44,
+              16
+            ]
+          ]
+        },
+        {
+          "id": "mill_lane",
+          "name": "Mill lane",
+          "w": 2,
+          "pts": [
+            [
+              24,
+              31
+            ],
+            [
+              17,
+              31
+            ],
+            [
+              13,
+              28
+            ],
+            [
+              8,
+              28
+            ]
+          ]
+        }
       ],
-      "tavernDoor": { "col": 35, "row": 3, "w": 2 },
+      "districts": [
+        {
+          "id": "canal_side",
+          "name": "Canal side",
+          "ground": "quay",
+          "rects": [
+            {
+              "c": 0,
+              "r": 0,
+              "w": 12,
+              "h": 20
+            },
+            {
+              "c": 0,
+              "r": 20,
+              "w": 9,
+              "h": 16
+            }
+          ]
+        },
+        {
+          "id": "craft_lane",
+          "name": "Craft lane",
+          "ground": "setts",
+          "rects": [
+            {
+              "c": 12,
+              "r": 3,
+              "w": 10,
+              "h": 14
+            }
+          ]
+        },
+        {
+          "id": "gate_yard",
+          "name": "Gate yard",
+          "ground": "straw",
+          "rects": [
+            {
+              "c": 9,
+              "r": 29,
+              "w": 27,
+              "h": 7
+            }
+          ]
+        },
+        {
+          "id": "dyers_row",
+          "name": "Dyers' row",
+          "ground": "brick",
+          "rects": [
+            {
+              "c": 36,
+              "r": 3,
+              "w": 12,
+              "h": 33
+            }
+          ]
+        },
+        {
+          "id": "market",
+          "name": "Market quarter",
+          "ground": "cobble",
+          "rects": [
+            {
+              "c": 0,
+              "r": 0,
+              "w": 48,
+              "h": 36
+            }
+          ]
+        }
+      ],
+      "canal": {
+        "w": 2,
+        "pts": [
+          [
+            10,
+            0
+          ],
+          [
+            10,
+            10
+          ],
+          [
+            6,
+            16
+          ],
+          [
+            6,
+            36
+          ]
+        ],
+        "bridges": [
+          {
+            "id": "stone_bridge",
+            "name": "Stone bridge",
+            "kind": "stone",
+            "c": 5,
+            "r": 21,
+            "w": 2,
+            "h": 2
+          },
+          {
+            "id": "plank_bridge",
+            "name": "Rope bridge",
+            "kind": "plank",
+            "c": 9,
+            "r": 6,
+            "w": 2,
+            "h": 2
+          }
+        ],
+        "gate": {
+          "col": 9
+        },
+        "wheel": {
+          "col": 5,
+          "row": 28,
+          "side": "left"
+        }
+      },
+      "tavernDoor": {
+        "col": 35,
+        "row": 3,
+        "w": 2
+      },
       "exits": [
-        { "id": "north", "label": "Grand Hotel", "col": 24, "row": 0, "dir": "up", "open": true },
-        { "id": "south", "label": "Travel map", "col": 24, "row": 36, "dir": "down", "open": true },
-        { "id": "west", "label": "West road", "col": 0, "row": 19, "dir": "left", "open": false },
-        { "id": "east", "label": "East road", "col": 48, "row": 19, "dir": "right", "open": false, "to": "carnival" }
+        {
+          "id": "north",
+          "label": "Grand Hotel",
+          "col": 24,
+          "row": 0,
+          "dir": "up",
+          "open": true
+        },
+        {
+          "id": "south",
+          "label": "Travel map",
+          "col": 24,
+          "row": 36,
+          "dir": "down",
+          "open": true
+        },
+        {
+          "id": "west",
+          "label": "West road",
+          "col": 0,
+          "row": 22,
+          "dir": "left",
+          "open": false
+        },
+        {
+          "id": "east",
+          "label": "East road",
+          "col": 48,
+          "row": 15,
+          "dir": "right",
+          "open": false,
+          "to": "carnival"
+        }
       ],
       "buildings": [
-        { "typeId": "town_house", "col": 2, "row": 0, "roof": "crimson", "name": "Cooper's row", "sign": "barrel" },
-        { "typeId": "town_house", "col": 9, "row": 0, "roof": "red", "name": "Baker's house", "sign": "loaf" },
-        { "typeId": "town_house", "col": 16, "row": 0, "roof": "crimson", "name": "Guard house" },
-        { "typeId": "town_house", "col": 27, "row": 0, "roof": "red", "name": "Weigh house" },
-        { "typeId": "town_tavern", "col": 33, "row": 0, "roof": "crimson", "name": "Your tavern" },
-        { "typeId": "town_house_small", "col": 41, "row": 0, "roof": "red", "name": "Corner house" },
-        { "typeId": "town_house_small", "col": 2, "row": 11, "roof": "red", "name": "Rope house" },
-        { "typeId": "town_house_small", "col": 2, "row": 23, "roof": "crimson", "name": "Candle house", "sign": "candle" },
-        { "typeId": "town_house_small", "col": 42, "row": 11, "roof": "crimson", "name": "Dye house", "sign": "cloth" },
-        { "typeId": "town_house_small", "col": 42, "row": 23, "roof": "red", "name": "Tanner's house" },
-        { "typeId": "town_house_small", "col": 2, "row": 31, "roof": "crimson", "name": "Gate house" },
-        { "typeId": "town_house_small", "col": 12, "row": 31, "roof": "red", "name": "Mill house" },
-        { "typeId": "town_house_small", "col": 16, "row": 31, "roof": "crimson", "name": "Net house" },
-        { "typeId": "town_house_small", "col": 28, "row": 31, "roof": "red", "name": "Inkwell house", "sign": "ink" },
-        { "typeId": "town_house_small", "col": 33, "row": 31, "roof": "crimson", "name": "Lantern house" },
-        { "typeId": "town_house_small", "col": 42, "row": 31, "roof": "red", "name": "Toll house" }
+        {
+          "col": 0,
+          "row": 0,
+          "w": 4,
+          "d": 4,
+          "floors": 2,
+          "front": "down",
+          "roof": "dusk",
+          "name": "Rope house",
+          "block": "bank_n"
+        },
+        {
+          "col": 4,
+          "row": 0,
+          "w": 4,
+          "d": 3,
+          "floors": 3,
+          "front": "down",
+          "roof": "crimson",
+          "name": "Net house",
+          "block": "bank_n",
+          "extras": [
+            "jetty",
+            "dormer"
+          ]
+        },
+        {
+          "col": 12,
+          "row": 0,
+          "w": 4,
+          "d": 3,
+          "floors": 3,
+          "front": "down",
+          "roof": "red",
+          "name": "Cooper's row",
+          "block": "north_w",
+          "sign": "barrel",
+          "extras": [
+            "jetty",
+            "balcony"
+          ]
+        },
+        {
+          "col": 16,
+          "row": 0,
+          "w": 4,
+          "d": 3,
+          "floors": 2,
+          "front": "down",
+          "roof": "rust",
+          "name": "Baker's house",
+          "block": "north_w",
+          "sign": "loaf",
+          "extras": [
+            "dormer"
+          ]
+        },
+        {
+          "col": 28,
+          "row": 0,
+          "w": 4,
+          "d": 4,
+          "floors": 3,
+          "front": "down",
+          "roof": "crimson",
+          "name": "Weigh house",
+          "block": "north_e",
+          "gable": true,
+          "extras": [
+            "jetty"
+          ]
+        },
+        {
+          "typeId": "town_tavern",
+          "col": 33,
+          "row": 0,
+          "w": 6,
+          "d": 3,
+          "floors": 2,
+          "roof": "crimson",
+          "name": "Your tavern",
+          "block": "tavern"
+        },
+        {
+          "col": 40,
+          "row": 0,
+          "w": 4,
+          "d": 3,
+          "floors": 2,
+          "front": "down",
+          "roof": "rust",
+          "name": "Corner house",
+          "block": "north_e2",
+          "extras": [
+            "dormer"
+          ]
+        },
+        {
+          "col": 44,
+          "row": 0,
+          "w": 4,
+          "d": 5,
+          "floors": 3,
+          "front": "left",
+          "roof": "dusk",
+          "name": "Watch house",
+          "block": "north_e2",
+          "gable": true
+        },
+        {
+          "col": 0,
+          "row": 5,
+          "w": 4,
+          "d": 4,
+          "floors": 2,
+          "front": "right",
+          "roof": "red",
+          "name": "Candle house",
+          "block": "bank_n",
+          "sign": "candle",
+          "extras": [
+            "balcony"
+          ]
+        },
+        {
+          "col": 0,
+          "row": 10,
+          "w": 4,
+          "d": 4,
+          "floors": 3,
+          "front": "right",
+          "roof": "rust",
+          "name": "Ferry house",
+          "block": "bank_m",
+          "gable": true,
+          "extras": [
+            "jetty"
+          ]
+        },
+        {
+          "col": 0,
+          "row": 16,
+          "w": 4,
+          "d": 4,
+          "floors": 1,
+          "front": "right",
+          "roof": "shingle",
+          "name": "Boat shed",
+          "block": "bank_m"
+        },
+        {
+          "col": 0,
+          "row": 26,
+          "w": 5,
+          "d": 4,
+          "floors": 2,
+          "front": "right",
+          "roof": "shingle",
+          "name": "Mill house",
+          "block": "bank_s",
+          "extras": [
+            "dormer"
+          ]
+        },
+        {
+          "col": 0,
+          "row": 30,
+          "w": 5,
+          "d": 6,
+          "floors": 2,
+          "front": "right",
+          "roof": "rust",
+          "name": "Lock house",
+          "block": "bank_s",
+          "gable": true
+        },
+        {
+          "col": 15,
+          "row": 13,
+          "w": 3,
+          "d": 3,
+          "floors": 2,
+          "front": "down",
+          "roof": "shingle",
+          "name": "Bellows house",
+          "block": "mid_nw",
+          "extras": [
+            "jetty"
+          ]
+        },
+        {
+          "col": 13,
+          "row": 20,
+          "w": 4,
+          "d": 3,
+          "floors": 2,
+          "front": "up",
+          "roof": "red",
+          "name": "Chandler's house",
+          "block": "mid_sw",
+          "extras": [
+            "dormer"
+          ]
+        },
+        {
+          "col": 11,
+          "row": 23,
+          "w": 3,
+          "d": 3,
+          "floors": 2,
+          "front": "down",
+          "roof": "crimson",
+          "name": "Fishmonger's house",
+          "block": "mid_sw",
+          "gable": true
+        },
+        {
+          "col": 35,
+          "row": 9,
+          "w": 3,
+          "d": 4,
+          "floors": 3,
+          "front": "left",
+          "roof": "red",
+          "name": "Brewer's house",
+          "block": "mid_ne",
+          "gable": true,
+          "extras": [
+            "jetty",
+            "balcony"
+          ]
+        },
+        {
+          "col": 38,
+          "row": 5,
+          "w": 4,
+          "d": 3,
+          "floors": 2,
+          "front": "down",
+          "roof": "crimson",
+          "name": "Dye house",
+          "block": "east_n",
+          "sign": "cloth",
+          "extras": [
+            "balcony"
+          ]
+        },
+        {
+          "col": 43,
+          "row": 6,
+          "w": 4,
+          "d": 4,
+          "floors": 3,
+          "front": "left",
+          "roof": "rust",
+          "name": "Lantern house",
+          "block": "east_n",
+          "extras": [
+            "jetty",
+            "dormer"
+          ]
+        },
+        {
+          "col": 39,
+          "row": 10,
+          "w": 4,
+          "d": 3,
+          "floors": 2,
+          "front": "down",
+          "roof": "dusk",
+          "name": "Tanner's house",
+          "block": "east_n",
+          "extras": [
+            "dormer"
+          ]
+        },
+        {
+          "col": 44,
+          "row": 11,
+          "w": 4,
+          "d": 3,
+          "floors": 1,
+          "front": "down",
+          "roof": "shingle",
+          "name": "Toll house",
+          "block": "east_n"
+        },
+        {
+          "col": 37,
+          "row": 19,
+          "w": 5,
+          "d": 4,
+          "floors": 3,
+          "front": "right",
+          "roof": "crimson",
+          "name": "Dyers' hall",
+          "block": "east_m",
+          "extras": [
+            "jetty",
+            "dormer",
+            "balcony"
+          ]
+        },
+        {
+          "col": 45,
+          "row": 17,
+          "w": 3,
+          "d": 4,
+          "floors": 2,
+          "front": "left",
+          "roof": "slate",
+          "name": "Wall house",
+          "block": "east_m",
+          "gable": true
+        },
+        {
+          "col": 45,
+          "row": 22,
+          "w": 3,
+          "d": 4,
+          "floors": 1,
+          "front": "left",
+          "roof": "rust",
+          "name": "Glover's house",
+          "block": "east_m"
+        },
+        {
+          "col": 37,
+          "row": 23,
+          "w": 4,
+          "d": 3,
+          "floors": 2,
+          "front": "down",
+          "roof": "red",
+          "name": "Spinner's house",
+          "block": "east_m",
+          "extras": [
+            "balcony"
+          ]
+        },
+        {
+          "col": 33,
+          "row": 20,
+          "w": 3,
+          "d": 3,
+          "floors": 2,
+          "front": "up",
+          "roof": "rust",
+          "name": "Glazier's house",
+          "block": "mid_se",
+          "extras": [
+            "dormer"
+          ]
+        },
+        {
+          "col": 28,
+          "row": 32,
+          "w": 4,
+          "d": 4,
+          "floors": 2,
+          "front": "up",
+          "roof": "crimson",
+          "name": "Guard house",
+          "block": "south_e",
+          "extras": [
+            "dormer"
+          ]
+        },
+        {
+          "col": 32,
+          "row": 32,
+          "w": 5,
+          "d": 4,
+          "floors": 1,
+          "front": "up",
+          "roof": "thatch",
+          "name": "Stable",
+          "block": "south_e",
+          "extras": [
+            "shed"
+          ]
+        },
+        {
+          "col": 37,
+          "row": 29,
+          "w": 4,
+          "d": 3,
+          "floors": 2,
+          "front": "up",
+          "roof": "rust",
+          "name": "Inkwell house",
+          "block": "south_e2",
+          "sign": "ink"
+        },
+        {
+          "col": 41,
+          "row": 29,
+          "w": 3,
+          "d": 3,
+          "floors": 2,
+          "front": "up",
+          "roof": "crimson",
+          "name": "Granary",
+          "block": "south_e2",
+          "gable": true
+        },
+        {
+          "col": 37,
+          "row": 32,
+          "w": 5,
+          "d": 4,
+          "floors": 1,
+          "front": "up",
+          "roof": "shingle",
+          "name": "Carter's house",
+          "block": "south_e2"
+        },
+        {
+          "col": 44,
+          "row": 28,
+          "w": 4,
+          "d": 4,
+          "floors": 2,
+          "front": "left",
+          "roof": "dusk",
+          "name": "East gate house",
+          "block": "south_e2",
+          "extras": [
+            "dormer"
+          ]
+        },
+        {
+          "col": 42,
+          "row": 32,
+          "w": 6,
+          "d": 4,
+          "floors": 1,
+          "front": "up",
+          "roof": "thatch",
+          "name": "Wall barn",
+          "block": "south_e2"
+        },
+        {
+          "col": 8,
+          "row": 30,
+          "w": 4,
+          "d": 4,
+          "floors": 2,
+          "front": "up",
+          "roof": "shingle",
+          "name": "Net loft",
+          "block": "south_w",
+          "extras": [
+            "balcony"
+          ]
+        },
+        {
+          "col": 12,
+          "row": 31,
+          "w": 4,
+          "d": 4,
+          "floors": 1,
+          "front": "up",
+          "roof": "thatch",
+          "name": "Hay barn",
+          "block": "south_w",
+          "extras": [
+            "shed"
+          ]
+        },
+        {
+          "col": 16,
+          "row": 32,
+          "w": 4,
+          "d": 4,
+          "floors": 2,
+          "front": "up",
+          "roof": "red",
+          "name": "Gate keeper's house",
+          "block": "south_w",
+          "gable": true
+        }
+      ],
+      "props": [
+        {
+          "kind": "planter",
+          "col": 18,
+          "row": 16
+        },
+        {
+          "kind": "planter",
+          "col": 29,
+          "row": 16
+        },
+        {
+          "kind": "planter",
+          "col": 18,
+          "row": 21
+        },
+        {
+          "kind": "planter",
+          "col": 29,
+          "row": 21
+        },
+        {
+          "kind": "planter",
+          "col": 21,
+          "row": 13
+        },
+        {
+          "kind": "planter",
+          "col": 26,
+          "row": 13
+        },
+        {
+          "kind": "planter",
+          "col": 21,
+          "row": 24
+        },
+        {
+          "kind": "planter",
+          "col": 26,
+          "row": 24
+        },
+        {
+          "kind": "hay",
+          "col": 26,
+          "row": 34,
+          "w": 2,
+          "d": 2
+        },
+        {
+          "kind": "handcart",
+          "col": 20,
+          "row": 34,
+          "w": 2
+        },
+        {
+          "kind": "trough",
+          "col": 27,
+          "row": 32
+        },
+        {
+          "kind": "logcart",
+          "col": 14,
+          "row": 4,
+          "w": 2
+        },
+        {
+          "kind": "timber",
+          "col": 17,
+          "row": 4,
+          "w": 2
+        },
+        {
+          "kind": "barrels",
+          "col": 12,
+          "row": 3
+        },
+        {
+          "kind": "crates",
+          "col": 8,
+          "row": 0,
+          "d": 2
+        },
+        {
+          "kind": "crates",
+          "col": 5,
+          "row": 12
+        },
+        {
+          "kind": "nets",
+          "col": 9,
+          "row": 17,
+          "w": 2,
+          "d": 2
+        },
+        {
+          "kind": "cart",
+          "col": 25,
+          "row": 10,
+          "w": 2
+        },
+        {
+          "kind": "barrels",
+          "col": 21,
+          "row": 11
+        },
+        {
+          "kind": "crates",
+          "col": 34,
+          "row": 23
+        },
+        {
+          "kind": "barrels",
+          "col": 17,
+          "row": 23
+        },
+        {
+          "kind": "barrels",
+          "col": 36,
+          "row": 13
+        },
+        {
+          "kind": "well",
+          "col": 29,
+          "row": 4,
+          "w": 2,
+          "d": 2
+        },
+        {
+          "kind": "tubs",
+          "col": 36,
+          "row": 21,
+          "d": 2
+        },
+        {
+          "kind": "bench",
+          "col": 6,
+          "row": 3,
+          "w": 2
+        },
+        {
+          "kind": "bench",
+          "col": 31,
+          "row": 6,
+          "w": 2
+        },
+        {
+          "kind": "bench",
+          "col": 40,
+          "row": 16,
+          "w": 2
+        },
+        {
+          "kind": "bench",
+          "col": 12,
+          "row": 26,
+          "w": 2
+        },
+        {
+          "kind": "bench",
+          "col": 10,
+          "row": 13,
+          "w": 2
+        },
+        {
+          "kind": "bench",
+          "col": 1,
+          "row": 24,
+          "w": 2
+        },
+        {
+          "kind": "pots",
+          "col": 4,
+          "row": 4
+        },
+        {
+          "kind": "pots",
+          "col": 42,
+          "row": 4
+        },
+        {
+          "kind": "pots",
+          "col": 30,
+          "row": 26
+        },
+        {
+          "kind": "woodpile",
+          "col": 20,
+          "row": 8
+        },
+        {
+          "kind": "woodpile",
+          "col": 46,
+          "row": 27
+        },
+        {
+          "kind": "woodpile",
+          "col": 1,
+          "row": 14
+        },
+        {
+          "kind": "woodpile",
+          "col": 10,
+          "row": 34
+        },
+        {
+          "kind": "table",
+          "col": 33,
+          "row": 3
+        },
+        {
+          "kind": "table",
+          "col": 39,
+          "row": 3
+        },
+        {
+          "kind": "signpost",
+          "col": 22,
+          "row": 9
+        },
+        {
+          "kind": "signpost",
+          "col": 22,
+          "row": 26
+        },
+        {
+          "kind": "shrub",
+          "col": 4,
+          "row": 9
+        },
+        {
+          "kind": "shrub",
+          "col": 0,
+          "row": 20
+        },
+        {
+          "kind": "shrub",
+          "col": 0,
+          "row": 23
+        },
+        {
+          "kind": "shrub",
+          "col": 14,
+          "row": 35
+        }
+      ],
+      "lines": [
+        {
+          "from": [
+            42,
+            20.5
+          ],
+          "to": [
+            45,
+            20.5
+          ]
+        },
+        {
+          "from": [
+            41,
+            24.3
+          ],
+          "to": [
+            45,
+            24.3
+          ]
+        },
+        {
+          "from": [
+            40.5,
+            2.9
+          ],
+          "to": [
+            40.5,
+            5.1
+          ]
+        },
+        {
+          "from": [
+            40,
+            7.9
+          ],
+          "to": [
+            40,
+            10.1
+          ]
+        },
+        {
+          "from": [
+            16,
+            15.9
+          ],
+          "to": [
+            16,
+            20.1
+          ]
+        }
+      ],
+      "standers": [
+        {
+          "id": "plaza_pair",
+          "cells": [
+            [
+              26,
+              21
+            ],
+            [
+              27,
+              21
+            ]
+          ]
+        },
+        {
+          "id": "quay_pair",
+          "cells": [
+            [
+              9,
+              23
+            ],
+            [
+              10,
+              23
+            ]
+          ]
+        },
+        {
+          "id": "gate_guard",
+          "cells": [
+            [
+              22,
+              34
+            ]
+          ],
+          "face": "right"
+        },
+        {
+          "id": "tavern_regular",
+          "cells": [
+            [
+              34,
+              4
+            ]
+          ],
+          "face": "down"
+        }
       ]
     },
     "items": [
-      { "typeId": "square_fountain", "col": 22, "row": 17, "facing": "down" },
-      { "typeId": "square_board", "col": 26, "row": 4, "facing": "down" },
-      { "typeId": "bench", "col": 19, "row": 15, "facing": "down" },
-      { "typeId": "bench", "col": 27, "row": 15, "facing": "down" },
-      { "typeId": "square_bed", "col": 13, "row": 14, "facing": "down" },
-      { "typeId": "square_bed", "col": 32, "row": 14, "facing": "down" },
-      { "typeId": "square_bed_long", "col": 12, "row": 22, "facing": "down" },
-      { "typeId": "square_bed_long", "col": 30, "row": 22, "facing": "down" },
-      { "typeId": "square_lamp", "col": 21, "row": 15, "facing": "down" },
-      { "typeId": "square_lamp", "col": 26, "row": 15, "facing": "down" },
-      { "typeId": "square_lamp", "col": 21, "row": 22, "facing": "down" },
-      { "typeId": "square_lamp", "col": 26, "row": 22, "facing": "down" },
-      { "typeId": "square_lamp", "col": 10, "row": 10, "facing": "down" },
-      { "typeId": "square_lamp", "col": 37, "row": 10, "facing": "down" },
-      { "typeId": "square_lamp", "col": 10, "row": 28, "facing": "down" },
-      { "typeId": "square_lamp", "col": 37, "row": 28, "facing": "down" }
+      {
+        "typeId": "square_fountain",
+        "col": 22,
+        "row": 17,
+        "facing": "down"
+      },
+      {
+        "typeId": "square_board",
+        "col": 26,
+        "row": 4,
+        "facing": "down"
+      },
+      {
+        "typeId": "bench",
+        "col": 20,
+        "row": 15,
+        "facing": "down"
+      },
+      {
+        "typeId": "bench",
+        "col": 26,
+        "row": 15,
+        "facing": "down"
+      },
+      {
+        "typeId": "square_bed",
+        "col": 20,
+        "row": 1,
+        "facing": "down"
+      },
+      {
+        "typeId": "square_bed",
+        "col": 25,
+        "row": 1,
+        "facing": "down"
+      },
+      {
+        "typeId": "square_lamp",
+        "col": 22,
+        "row": 12,
+        "facing": "down"
+      },
+      {
+        "typeId": "square_lamp",
+        "col": 25,
+        "row": 12,
+        "facing": "down"
+      },
+      {
+        "typeId": "square_lamp",
+        "col": 22,
+        "row": 25,
+        "facing": "down"
+      },
+      {
+        "typeId": "square_lamp",
+        "col": 25,
+        "row": 25,
+        "facing": "down"
+      },
+      {
+        "typeId": "square_lamp",
+        "col": 17,
+        "row": 17,
+        "facing": "down"
+      },
+      {
+        "typeId": "square_lamp",
+        "col": 17,
+        "row": 20,
+        "facing": "down"
+      },
+      {
+        "typeId": "square_lamp",
+        "col": 30,
+        "row": 17,
+        "facing": "down"
+      },
+      {
+        "typeId": "square_lamp",
+        "col": 30,
+        "row": 20,
+        "facing": "down"
+      },
+      {
+        "typeId": "square_lamp",
+        "col": 37,
+        "row": 3,
+        "facing": "down"
+      },
+      {
+        "typeId": "square_lamp",
+        "col": 20,
+        "row": 33,
+        "facing": "down"
+      },
+      {
+        "typeId": "square_lamp",
+        "col": 26,
+        "row": 32,
+        "facing": "down"
+      },
+      {
+        "typeId": "square_lamp",
+        "col": 40,
+        "row": 13,
+        "facing": "down"
+      },
+      {
+        "typeId": "square_lamp",
+        "col": 8,
+        "row": 8,
+        "facing": "down"
+      },
+      {
+        "typeId": "square_lamp",
+        "col": 12,
+        "row": 18,
+        "facing": "down"
+      }
     ],
     "types": [
-      { "id": "square_stall", "name": "Market stall", "icon": { "shape": "table", "colors": ["oak", "crimson"] }, "category": "square", "theme": "tavern", "placeIn": "hotel", "appeal": 0, "w": 96, "d": 64, "height": 80, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false },
-      { "id": "square_fountain", "name": "Fountain", "icon": { "shape": "orb", "colors": ["silver", "sky"] }, "category": "square", "theme": "tavern", "placeIn": "hotel", "appeal": 0, "w": 128, "d": 128, "height": 90, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false },
-      { "id": "town_house", "name": "House", "icon": { "shape": "table", "colors": ["cream", "crimson"] }, "category": "square", "theme": "tavern", "placeIn": "hotel", "appeal": 0, "w": 160, "d": 96, "height": 140, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false },
-      { "id": "town_house_small", "name": "House", "icon": { "shape": "table", "colors": ["cream", "crimson"] }, "category": "square", "theme": "tavern", "placeIn": "hotel", "appeal": 0, "w": 128, "d": 96, "height": 140, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false },
-      { "id": "town_tavern", "name": "Tavern", "icon": { "shape": "table", "colors": ["cream", "crimson"] }, "category": "square", "theme": "tavern", "placeIn": "hotel", "appeal": 0, "w": 192, "d": 96, "height": 140, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false },
-      { "id": "square_board", "name": "Notice board", "icon": { "shape": "sign", "colors": ["oak", "sand"] }, "category": "square", "theme": "tavern", "placeIn": "hotel", "appeal": 0, "w": 64, "d": 32, "height": 60, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false },
-      { "id": "square_bed", "name": "Flower bed", "icon": { "shape": "plant", "colors": ["green", "red"] }, "category": "square", "theme": "tavern", "placeIn": "hotel", "appeal": 0, "w": 96, "d": 64, "height": 24, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false },
-      { "id": "square_bed_long", "name": "Flower bed", "icon": { "shape": "plant", "colors": ["green", "butter"] }, "category": "square", "theme": "tavern", "placeIn": "hotel", "appeal": 0, "w": 192, "d": 32, "height": 24, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false },
-      { "id": "square_lamp", "name": "Lamp post", "icon": { "shape": "lamp", "colors": ["night", "gold"] }, "category": "square", "theme": "tavern", "placeIn": "hotel", "appeal": 0, "w": 32, "d": 32, "height": 96, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false }
+      {
+        "id": "square_stall",
+        "name": "Market stall",
+        "icon": {
+          "shape": "table",
+          "colors": [
+            "oak",
+            "crimson"
+          ]
+        },
+        "category": "square",
+        "theme": "tavern",
+        "placeIn": "hotel",
+        "appeal": 0,
+        "w": 96,
+        "d": 64,
+        "height": 80,
+        "blocks": true,
+        "sittable": false,
+        "surface": false,
+        "onSurface": false,
+        "wall": false,
+        "facings": [
+          "down"
+        ],
+        "standPoint": {
+          "dx": 0,
+          "dy": 24
+        },
+        "seats": [],
+        "baseValue": 1,
+        "rank": "common",
+        "inCatalog": false
+      },
+      {
+        "id": "square_fountain",
+        "name": "Fountain",
+        "icon": {
+          "shape": "orb",
+          "colors": [
+            "silver",
+            "sky"
+          ]
+        },
+        "category": "square",
+        "theme": "tavern",
+        "placeIn": "hotel",
+        "appeal": 0,
+        "w": 128,
+        "d": 128,
+        "height": 90,
+        "blocks": true,
+        "sittable": false,
+        "surface": false,
+        "onSurface": false,
+        "wall": false,
+        "facings": [
+          "down"
+        ],
+        "standPoint": {
+          "dx": 0,
+          "dy": 24
+        },
+        "seats": [],
+        "baseValue": 1,
+        "rank": "common",
+        "inCatalog": false
+      },
+      {
+        "id": "town_house",
+        "name": "House",
+        "icon": {
+          "shape": "table",
+          "colors": [
+            "cream",
+            "crimson"
+          ]
+        },
+        "category": "square",
+        "theme": "tavern",
+        "placeIn": "hotel",
+        "appeal": 0,
+        "w": 160,
+        "d": 96,
+        "height": 140,
+        "blocks": true,
+        "sittable": false,
+        "surface": false,
+        "onSurface": false,
+        "wall": false,
+        "facings": [
+          "down"
+        ],
+        "standPoint": {
+          "dx": 0,
+          "dy": 24
+        },
+        "seats": [],
+        "baseValue": 1,
+        "rank": "common",
+        "inCatalog": false
+      },
+      {
+        "id": "town_house_small",
+        "name": "House",
+        "icon": {
+          "shape": "table",
+          "colors": [
+            "cream",
+            "crimson"
+          ]
+        },
+        "category": "square",
+        "theme": "tavern",
+        "placeIn": "hotel",
+        "appeal": 0,
+        "w": 128,
+        "d": 96,
+        "height": 140,
+        "blocks": true,
+        "sittable": false,
+        "surface": false,
+        "onSurface": false,
+        "wall": false,
+        "facings": [
+          "down"
+        ],
+        "standPoint": {
+          "dx": 0,
+          "dy": 24
+        },
+        "seats": [],
+        "baseValue": 1,
+        "rank": "common",
+        "inCatalog": false
+      },
+      {
+        "id": "town_tavern",
+        "name": "Tavern",
+        "icon": {
+          "shape": "table",
+          "colors": [
+            "cream",
+            "crimson"
+          ]
+        },
+        "category": "square",
+        "theme": "tavern",
+        "placeIn": "hotel",
+        "appeal": 0,
+        "w": 192,
+        "d": 96,
+        "height": 140,
+        "blocks": true,
+        "sittable": false,
+        "surface": false,
+        "onSurface": false,
+        "wall": false,
+        "facings": [
+          "down"
+        ],
+        "standPoint": {
+          "dx": 0,
+          "dy": 24
+        },
+        "seats": [],
+        "baseValue": 1,
+        "rank": "common",
+        "inCatalog": false
+      },
+      {
+        "id": "square_board",
+        "name": "Notice board",
+        "icon": {
+          "shape": "sign",
+          "colors": [
+            "oak",
+            "sand"
+          ]
+        },
+        "category": "square",
+        "theme": "tavern",
+        "placeIn": "hotel",
+        "appeal": 0,
+        "w": 64,
+        "d": 32,
+        "height": 60,
+        "blocks": true,
+        "sittable": false,
+        "surface": false,
+        "onSurface": false,
+        "wall": false,
+        "facings": [
+          "down"
+        ],
+        "standPoint": {
+          "dx": 0,
+          "dy": 24
+        },
+        "seats": [],
+        "baseValue": 1,
+        "rank": "common",
+        "inCatalog": false
+      },
+      {
+        "id": "square_bed",
+        "name": "Flower bed",
+        "icon": {
+          "shape": "plant",
+          "colors": [
+            "green",
+            "red"
+          ]
+        },
+        "category": "square",
+        "theme": "tavern",
+        "placeIn": "hotel",
+        "appeal": 0,
+        "w": 96,
+        "d": 64,
+        "height": 24,
+        "blocks": true,
+        "sittable": false,
+        "surface": false,
+        "onSurface": false,
+        "wall": false,
+        "facings": [
+          "down"
+        ],
+        "standPoint": {
+          "dx": 0,
+          "dy": 24
+        },
+        "seats": [],
+        "baseValue": 1,
+        "rank": "common",
+        "inCatalog": false
+      },
+      {
+        "id": "square_bed_long",
+        "name": "Flower bed",
+        "icon": {
+          "shape": "plant",
+          "colors": [
+            "green",
+            "butter"
+          ]
+        },
+        "category": "square",
+        "theme": "tavern",
+        "placeIn": "hotel",
+        "appeal": 0,
+        "w": 192,
+        "d": 32,
+        "height": 24,
+        "blocks": true,
+        "sittable": false,
+        "surface": false,
+        "onSurface": false,
+        "wall": false,
+        "facings": [
+          "down"
+        ],
+        "standPoint": {
+          "dx": 0,
+          "dy": 24
+        },
+        "seats": [],
+        "baseValue": 1,
+        "rank": "common",
+        "inCatalog": false
+      },
+      {
+        "id": "square_lamp",
+        "name": "Lamp post",
+        "icon": {
+          "shape": "lamp",
+          "colors": [
+            "night",
+            "gold"
+          ]
+        },
+        "category": "square",
+        "theme": "tavern",
+        "placeIn": "hotel",
+        "appeal": 0,
+        "w": 32,
+        "d": 32,
+        "height": 96,
+        "blocks": true,
+        "sittable": false,
+        "surface": false,
+        "onSurface": false,
+        "wall": false,
+        "facings": [
+          "down"
+        ],
+        "standPoint": {
+          "dx": 0,
+          "dy": 24
+        },
+        "seats": [],
+        "baseValue": 1,
+        "rank": "common",
+        "inCatalog": false
+      }
     ]
   }
 }

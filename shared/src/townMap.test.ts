@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { BUILD_CELL, SQUARE_H, SQUARE_W } from './config.ts';
 import {
-  buildingCols, buildingRows, onSquareArch, onSquareHotelDoor, onSquareTavernDoor, squareArrival, squareGrid, squarePath, squareScene, STALLS, TOWN,
+  buildingCols, buildingRows, canalCells, isCanalWater, lineCells, onBridge, onSquareArch, onSquareHotelDoor, onSquareTavernDoor, SQUARE_ARCH_COL, SQUARE_BOARD_CELL, SQUARE_HOTEL_DOOR, squareArrival, squareGrid,
+  squareLookup, squarePath, squareScene, stallFront, stallYard, STALLS, TOWN, waterRuns,
 } from './square.ts';
 import { SQUARE_FESTIVALS } from './squareFestival.ts';
-import { carnivalTownExit, carnivalTownExitRect, onCarnivalTownExit } from './carnivalGrounds.ts';
+import { carnivalTownArrival, carnivalTownExit, carnivalTownExitRect, onCarnivalTownExit } from './carnivalGrounds.ts';
 import { CARNIVAL_ENABLED } from './config.ts';
 import {
   boxesOverlap, CARNIVAL_EXIT_LABEL, exitLegend, exitText, exitWalk, isCarnivalExit, fountainRect, houseTipBox, LABEL_GAP, layoutLabels, MAP_PX, onPlaza, stallShortLabel, townBoardLayout, townExits, townExitWalk,
-  townFestivalMarks, townHere, townMap, townPaved, townPct, townPin, townPinStall, townPins, townRoads, townSpots, type LabelAsk, type PxBox,
+  townFestivalMarks, townGround, townHere, townMap, townPaved, townPct, townPin, townPinStall, townPins, townSpots, districtAt, onStreet, streetCells, type LabelAsk, type PxBox,
 } from './townMap.ts';
 
 describe('TOWN MAP slice 1: the layout', () => {
@@ -29,33 +30,156 @@ describe('TOWN MAP slice 1: the layout', () => {
     expect(onSquareHotelDoor(townExitWalk('north')!)).toBe(true);
   });
 
-  it('roads and the plaza are paved; no house or stall stands on a road', () => {
-    expect(townRoads().length).toBe(TOWN.streets.length + 4);
+  it('streets, bridges and the plaza are paved, water never; no house, stall, yard or prop stands on a street, a bridge or in the water', () => {
+    expect(TOWN.streets.length).toBeGreaterThanOrEqual(8);
     expect(onPlaza(TOWN.plaza.col, TOWN.plaza.row)).toBe(true);
-    expect(townPaved(0, 18)).toBe(true); // the west street
-    expect(townPaved(5, 5)).toBe(false);
-    const roads = townRoads();
-    const onRoad = (c: number, r: number): boolean => roads.some((x) => c >= x.c && c < x.c + x.w && r >= x.r && r < x.r + x.h);
-    for (const b of TOWN.buildings)
-      for (let dc = 0; dc < buildingCols(b.typeId); dc++) for (let dr = 0; dr < buildingRows(b.typeId); dr++) expect(onRoad(b.col + dc, b.row + dr), `${b.name}`).toBe(false);
-    for (const s of STALLS) for (let dc = 0; dc < 3; dc++) for (let dr = 0; dr < 2; dr++) expect(onRoad(s.cell.c + dc, s.cell.r + dr) || onPlaza(s.cell.c + dc, s.cell.r + dr), s.id).toBe(false);
+    expect(townPaved(0, 21)).toBe(true); // Bridge street at the west gate
+    expect(townPaved(47, 14)).toBe(true); // Fair road at the east gate
+    expect(townPaved(2, 2)).toBe(false);
+    const wet = (c: number, r: number): boolean => isCanalWater(c, r) || onBridge(c, r);
+    const clear = (c: number, r: number, what: string): void => {
+      expect(onStreet(c, r), `${what} on a street at ${c},${r}`).toBe(false);
+      expect(wet(c, r), `${what} on the canal at ${c},${r}`).toBe(false);
+    };
+    for (const b of TOWN.buildings) for (let dc = 0; dc < b.w; dc++) for (let dr = 0; dr < b.d; dr++) clear(b.col + dc, b.row + dr, b.name);
+    for (const s of STALLS) {
+      for (let dc = 0; dc < 3; dc++) for (let dr = 0; dr < 2; dr++) {
+        clear(s.cell.c + dc, s.cell.r + dr, s.id);
+        expect(onPlaza(s.cell.c + dc, s.cell.r + dr), s.id).toBe(false);
+      }
+      const y = stallYard(s);
+      if (y) for (let dr = 0; dr < 2; dr++) clear(y.c, y.r + dr, `${s.id} yard`);
+    }
+    for (const p of TOWN.props) for (let dc = 0; dc < (p.w ?? 1); dc++) for (let dr = 0; dr < (p.d ?? 1); dr++) clear(p.col + dc, p.row + dr, p.kind);
   });
 
-  it('every house lies inside the town and no two pieces share a cell', () => {
+  it('TM6: a street is a bent line of whole cells: it leaves the plaza at an angle, bends, and stays connected to the plaza', () => {
+    // A diagonal stretch covers cells in more than one row AND more than one column per step: Tap lane climbs north-east.
+    const tap = TOWN.streets.find((s) => s.id === 'tap_lane')!;
+    const cells = [...lineCells(tap.pts, tap.w)].map((k) => k.split(',').map(Number) as [number, number]);
+    expect(new Set(cells.map((c) => c[0])).size).toBeGreaterThan(5);
+    expect(new Set(cells.map((c) => c[1])).size).toBeGreaterThan(5);
+    // A straight 2-wide street is exactly 2 cells wide.
+    const straight = lineCells([[24, 0], [24, 4]], 2);
+    for (let r = 0; r < 4; r++) expect([...straight].filter((k) => k.endsWith(`,${r}`)).sort()).toEqual([`23,${r}`, `24,${r}`]);
+    // Every street cell reaches the plaza through street / plaza / bridge cells (touching by a side or a corner): no orphan stretch.
+    const open = (c: number, r: number): boolean => c >= 0 && r >= 0 && c < SQUARE_W && r < SQUARE_H && (onStreet(c, r) || onPlaza(c, r) || onBridge(c, r));
+    const seen = new Set<string>([`${TOWN.plaza.col},${TOWN.plaza.row}`]);
+    const todo: [number, number][] = [[TOWN.plaza.col, TOWN.plaza.row]];
+    while (todo.length > 0) {
+      const [c, r] = todo.pop()!;
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]] as const) {
+        const k = `${c + dc},${r + dr}`;
+        if (seen.has(k) || !open(c + dc, r + dr)) continue;
+        seen.add(k);
+        todo.push([c + dc, r + dr]);
+      }
+    }
+    for (const k of streetCells()) expect(seen.has(k), `street cell ${k}`).toBe(true);
+    // The exits lie on a street.
+    for (const e of TOWN.exits) {
+      const c = Math.min(SQUARE_W - 1, Math.max(0, e.col - (e.dir === 'right' ? 1 : 0)));
+      const r = Math.min(SQUARE_H - 1, Math.max(0, e.row - (e.dir === 'down' ? 1 : 0)));
+      expect(townPaved(c, r), e.id).toBe(true);
+    }
+  });
+
+  it('TM6: the districts each have their own ground; the canal is water except under its bridges, and its runs block', () => {
+    expect(new Set(TOWN.districts.map((d) => d.ground)).size).toBeGreaterThanOrEqual(5);
+    expect(townGround(TOWN.plaza.col, TOWN.plaza.row - 4)).toBe('plaza');
+    expect(townGround(2, 9)).toBe('quay');
+    expect(townGround(46, 21)).toBe('brick');
+    expect(districtAt(20, 34)?.id).toBe('gate_yard');
+    const canal = TOWN.canal!;
+    expect(canal.bridges.length).toBeGreaterThanOrEqual(2);
+    for (const b of canal.bridges)
+      for (let dc = 0; dc < b.w; dc++) for (let dr = 0; dr < b.h; dr++) {
+        expect(canalCells().has(`${b.c + dc},${b.r + dr}`), `${b.id} lies on the canal`).toBe(true);
+        expect(townGround(b.c + dc, b.r + dr)).toBe('bridge');
+        expect(isCanalWater(b.c + dc, b.r + dr)).toBe(false);
+      }
     const sc = squareScene();
-    const taken = new Map<string, number>();
+    const grid = squareGrid(sc);
+    let water = 0;
+    for (const k of canalCells()) {
+      const [c, r] = k.split(',').map(Number) as [number, number];
+      if (onBridge(c, r)) expect(grid.blocked[r * grid.cols + c], `bridge ${k} walkable`).toBeFalsy();
+      else {
+        water++;
+        expect(grid.blocked[r * grid.cols + c], `water ${k} blocks`).toBeTruthy();
+      }
+    }
+    expect(waterRuns().reduce((n, x) => n + x.n, 0)).toBe(water);
+    // The canal crosses the whole town (north wall to south wall) and the far bank is reached over a bridge.
+    expect(canalCells().has(`${canal.gate!.col},0`)).toBe(true);
+    expect([...canalCells()].some((k) => k.endsWith(`,${SQUARE_H - 1}`))).toBe(true);
+    expect(squarePath(sc, squareArrival(), { x: 2.5 * BUILD_CELL, y: 21.5 * BUILD_CELL }, grid)).not.toBeNull();
+  });
+
+  it('every house lies inside the town, has 1 to 3 floors and a block, and no two pieces share a cell', () => {
+    const sc = squareScene();
+    const taken = new Map<string, string>();
     for (const it of sc.items) {
-      const k = `${it.x},${it.y}`;
-      taken.set(k, (taken.get(k) ?? 0) + 1);
+      const t = squareLookup(it.typeId);
+      const c0 = Math.round((it.x - t.w / 2) / BUILD_CELL);
+      const r0 = Math.round((it.y - t.d) / BUILD_CELL);
+      for (let dc = 0; dc < t.w / BUILD_CELL; dc++) for (let dr = 0; dr < t.d / BUILD_CELL; dr++) {
+        const k = `${c0 + dc},${r0 + dr}`;
+        expect(taken.get(k), `${it.typeId} and ${taken.get(k)} share ${k}`).toBeUndefined();
+        taken.set(k, it.typeId);
+        expect(c0 + dc >= 0 && r0 + dr >= 0 && c0 + dc < SQUARE_W && r0 + dr < SQUARE_H, `${it.typeId} at ${k}`).toBe(true);
+      }
     }
     for (const b of TOWN.buildings) {
       expect(b.col).toBeGreaterThanOrEqual(0);
       expect(b.row).toBeGreaterThanOrEqual(0);
-      expect(b.col + buildingCols(b.typeId)).toBeLessThanOrEqual(SQUARE_W);
-      expect(b.row + buildingRows(b.typeId)).toBeLessThanOrEqual(SQUARE_H);
+      expect(b.col + b.w).toBeLessThanOrEqual(SQUARE_W);
+      expect(b.row + b.d).toBeLessThanOrEqual(SQUARE_H);
+      expect(buildingCols(b.typeId)).toBe(b.w);
+      expect(buildingRows(b.typeId)).toBe(b.d);
+      expect(b.floors).toBeGreaterThanOrEqual(1);
+      expect(b.floors).toBeLessThanOrEqual(3);
+      expect(b.block.length).toBeGreaterThan(0);
     }
+    expect(TOWN.buildings.length).toBeGreaterThanOrEqual(30);
     expect(TOWN.buildings.filter((b) => b.typeId === 'town_tavern')).toHaveLength(1);
     expect(sc.items.filter((i) => i.typeId.startsWith('town_'))).toHaveLength(TOWN.buildings.length);
+    // The foreground (south and east of the default camera) stays low: no 3-floor house in the two southern rows of blocks.
+    for (const b of TOWN.buildings.filter((x) => x.row >= 28 && x.col >= 8)) expect(b.floors, b.name).toBeLessThanOrEqual(2);
+  });
+
+  it('TM6: nothing blocks a door, a customer row or the notice board; every stall, door, exit, townsfolk stop and stander is reachable', () => {
+    const sc = squareScene();
+    const grid = squareGrid(sc);
+    const from = squareArrival();
+    const free = (c: number, r: number): boolean => !grid.blocked[r * grid.cols + c];
+    const cellOf = (p: { x: number; y: number }): [number, number] => [Math.floor(p.x / BUILD_CELL), Math.floor(p.y / BUILD_CELL)];
+    // Doors: the Grand Hotel (cols 23-24, row 0), your tavern's doorstep, the arch.
+    for (const c of [SQUARE_HOTEL_DOOR.col, SQUARE_HOTEL_DOOR.col + SQUARE_HOTEL_DOOR.w - 1]) expect(free(c, 0) && free(c, 1), `hotel door ${c}`).toBe(true);
+    for (let c = TOWN.tavernDoor.col; c < TOWN.tavernDoor.col + TOWN.tavernDoor.w; c++) expect(free(c, TOWN.tavernDoor.row) && free(c, TOWN.tavernDoor.row + 1), `tavern door ${c}`).toBe(true);
+    for (const c of [SQUARE_ARCH_COL - 1, SQUARE_ARCH_COL]) expect(free(c, SQUARE_H - 1) && free(c, SQUARE_H - 2), `arch ${c}`).toBe(true);
+    // Every stall: its three customer cells are free, the middle one reachable.
+    for (const s of STALLS) {
+      for (let dc = 0; dc < 3; dc++) expect(free(s.cell.c + dc, s.cell.r + 2), `${s.id} customer ${dc}`).toBe(true);
+      expect(squarePath(sc, from, stallFront(s.id)!, grid), s.id).not.toBeNull();
+    }
+    expect(free(SQUARE_BOARD_CELL.col + 1, SQUARE_BOARD_CELL.row + 1)).toBe(true);
+    for (const e of townExits(TOWN.exits, true)) {
+      const to = exitWalk(e);
+      if (!to) continue; // a road for later
+      expect(free(...cellOf(to)), `exit ${e.id}`).toBe(true);
+      expect(squarePath(sc, from, to, grid), `exit ${e.id}`).not.toBeNull();
+    }
+    const back = carnivalTownArrival()!;
+    expect(free(...cellOf(back)), 'back from the carnival').toBe(true);
+    expect(squarePath(sc, from, back, grid)).not.toBeNull();
+    for (const s of TOWN.standers)
+      for (const c of s.cells) {
+        expect(free(c[0], c[1]), `stander ${s.id}`).toBe(true);
+        expect(squarePath(sc, from, { x: (c[0] + 0.5) * BUILD_CELL, y: (c[1] + 0.5) * BUILD_CELL }, grid), `stander ${s.id}`).not.toBeNull();
+      }
+    // A talking pair stands on two neighbouring cells.
+    for (const s of TOWN.standers.filter((x) => x.cells.length === 2)) expect(Math.abs(s.cells[0]![0] - s.cells[1]![0]) + Math.abs(s.cells[0]![1] - s.cells[1]![1])).toBe(1);
   });
 });
 
@@ -200,6 +324,8 @@ describe('TM5: the label rule', () => {
     const phone = townBoardLayout(PHONE, measure);
     const pid = new Set(phone.labels.map((l) => l.id));
     for (const id of ['tavern', 'hotel', 'fountain']) expect(pid.has(id), id).toBe(true);
+    // TM6: where 'Your tavern' finds no room on a narrow phone the short word shows instead (never nothing).
+    expect(['Your tavern', 'Tavern']).toContain(phone.labels.find((l) => l.id === 'tavern')!.text);
     const stallsShown = STALLS.filter((s) => pid.has(s.id)).length;
     expect(stallsShown).toBeLessThan(STALLS.length);
     expect(stallsShown).toBeGreaterThan(0);

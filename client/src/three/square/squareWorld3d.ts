@@ -15,76 +15,25 @@
 // town is baked into FOUR quadrant meshes + one outskirts mesh + ONE glow mesh (squareQuadrants.ts), so frustum culling drops the far part.
 import * as THREE from 'three';
 import {
-  BUILD_CELL, fountainRect, lampBanner, onPlaza, SQUARE_ARCH_COL, SQUARE_BOARD_CELL, squareScene, TOWN, townFacades, townPaved, type LampBanner, type PaletteName, type Room,
+  BUILD_CELL, fountainRect, lampBanner, onPlaza, SQUARE_ARCH_COL, SQUARE_BOARD_CELL, squareScene, TOWN, townFacades, type LampBanner, type PaletteName, type Room,
 } from '@pixel-hotel/shared';
-import { box, cyl, hex, mat, U } from '../kit.ts';
-import { forest, hash2, islandAround, ringSpots, tuftMesh } from '../outdoors/outdoorKit.ts';
+import { box, cyl, hex, mat, reducedMotion, U } from '../kit.ts';
+import { hash2 } from '../outdoors/outdoorKit.ts';
 import type { World } from '../world.ts';
-import { bakeParts, bakedGlow, bakedSolid, freeTemplate } from './squareBake.ts';
+import { bakeParts, bakedGlow, bakedSolid, freeTemplate, joinBaked } from './squareBake.ts';
 import { dressSquare, squareFestival } from './squareFestival3d.ts';
-import { houseFacade, plate, townChimneys } from './townHouses3d.ts';
-import { OUTSKIRTS, splitTown } from './squareQuadrants.ts';
+import { houseBounds, houseFacade, plate, townChimneys } from './townHouses3d.ts';
+import { canalBed, canalBridges, canalGates, canalHole, canalPosts, wheelMount, wheelPose, wheelTemplate } from './townCanal3d.ts';
+import { stepTownFade, townBlocks, type FadeBlock } from './townFade3d.ts';
+import { townGroundGeometry, townGroundTexture } from './townGround3d.ts';
+import { townProps } from './townProps3d.ts';
+import { LONG, OUTSKIRTS, splitTown } from './squareQuadrants.ts';
+import { buildTownBackdrop, townLandGeometry } from './townBackdrop3d.ts';
 import { createTownSmoke } from './townSmoke3d.ts';
+import { createTownWater, FOUNTAIN_WATER } from './townWater3d.ts';
 
 /** The wall's height and the merlons on top (world units). */
 const WALL_H = 3.0;
-
-/** Cobbles: rounded stones in cool greys with a few warm ones, dark mortar, light from the top-left (16 texels per cell). */
-function cobbleTexture(cols: number, rows: number, path: (c: number, r: number) => boolean): THREE.CanvasTexture {
-  const px = 16;
-  const canvas = document.createElement('canvas');
-  canvas.width = cols * px;
-  canvas.height = rows * px;
-  const g = canvas.getContext('2d')!;
-  g.fillStyle = hex('slate');
-  g.fillRect(0, 0, canvas.width, canvas.height);
-  // Calm stones: mostly two close greys, now and then a warm one (a busy checker read as noise on a phone).
-  const cool = [hex('steel'), hex('silver'), hex('steel'), hex('steel')] as const;
-  const warm = [hex('skin'), hex('cream'), hex('tan')] as const;
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const x0 = c * px;
-      const y0 = r * px;
-      if (path(c, r)) {
-        // Flagstones: two big warm slabs a cell, offset each row.
-        const off = r % 2 ? 4 : 0;
-        for (const [sx, sw] of [[0, 8], [8, 8]] as const) {
-          const x = x0 + ((sx + off) % 16);
-          const tone = warm[Math.floor(hash2(c * 2 + sx, r, 31) * 2)]!; // skin or cream: warm, not orange
-          g.fillStyle = tone;
-          g.fillRect(x + 1, y0 + 1, Math.min(sw - 1, x0 + 16 - x - 1), 14);
-          g.fillStyle = 'rgba(255,240,210,0.22)';
-          g.fillRect(x + 1, y0 + 1, Math.min(sw - 1, x0 + 16 - x - 1), 1);
-          g.fillStyle = 'rgba(40,20,20,0.25)';
-          g.fillRect(x + 1, y0 + 14, Math.min(sw - 1, x0 + 16 - x - 1), 1);
-        }
-        continue;
-      }
-      // Four stones a cell, jittered sizes.
-      for (let i = 0; i < 4; i++) {
-        const sx = x0 + (i % 2) * 8 + (r % 2 ? 2 : 0) * (i % 2 ? -1 : 1);
-        const sy = y0 + Math.floor(i / 2) * 8;
-        const k = hash2(c * 4 + i, r, 11);
-        const tone = k > 0.95 ? warm[Math.floor(hash2(c, r * 4 + i, 12) * 3)]! : cool[Math.floor(k * 4) % 4]!;
-        const w = 6 + Math.floor(hash2(c, r + i, 13) * 2);
-        const h = 6 + Math.floor(hash2(c + i, r, 14) * 2);
-        g.fillStyle = tone;
-        g.fillRect(sx + 1, sy + 1, w - 1, h - 1);
-        g.fillRect(sx + 2, sy, w - 3, 1);
-        g.fillRect(sx, sy + 2, 1, h - 3);
-        g.fillStyle = 'rgba(255,250,235,0.16)';
-        g.fillRect(sx + 2, sy + 1, w - 4, 1);
-        g.fillStyle = 'rgba(24,20,37,0.18)';
-        g.fillRect(sx + 2, sy + h - 1, w - 3, 1);
-      }
-    }
-  }
-  const t = new THREE.CanvasTexture(canvas);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.magFilter = THREE.NearestFilter;
-  t.minFilter = THREE.LinearMipmapLinearFilter;
-  return t;
-}
 
 /** A round tower with a cone roof and a little flag. */
 function tower(p: THREE.Object3D, x: number, z: number, r: number, h: number, roof: PaletteName): void {
@@ -109,26 +58,74 @@ function banner(p: THREE.Object3D, x: number, cloth: PaletteName): void {
   box(p, 0.3, 0.2, 0.04, cloth, x + 0.2, WALL_H - 1.8, 0.04, 0);
 }
 
-/** TOWN MAP slice 1: the FOUNTAIN in the plaza middle (4 x 4 cells centred on x, z): an eight-sided stone basin, water, a stepped plinth and
- * an original statue (a brewer in a long coat raising a mug). Low poly on purpose (8-sided, boxes). */
-function fountain(p: THREE.Object3D, x: number, z: number): void {
-  cyl(p, 1.85, 1.95, 0.5, 'steel', x, 0, z, 8);
-  cyl(p, 1.95, 1.95, 0.1, 'silver', x, 0.5, z, 8);
-  cyl(p, 1.68, 1.68, 0.02, 'sky', x, 0.46, z, 8);
-  cyl(p, 0.62, 0.72, 0.5, 'slate', x, 0.46, z, 8);
-  cyl(p, 0.5, 0.5, 0.16, 'silver', x, 0.96, z, 8);
-  // The statue: boots, coat, belt, head, the raised arm and the mug (all stone grey; a gold rim on the mug).
-  for (const sx of [-0.13, 0.13]) box(p, 0.16, 0.3, 0.2, 'slate', x + sx, 1.12, z, 0);
-  box(p, 0.5, 0.62, 0.32, 'steel', x, 1.42, z, 0);
-  box(p, 0.52, 0.07, 0.34, 'slate', x, 1.7, z, 0);
-  box(p, 0.36, 0.3, 0.26, 'steel', x, 2.04, z, 0);
-  box(p, 0.27, 0.27, 0.27, 'silver', x, 2.34, z, 0);
-  box(p, 0.12, 0.5, 0.12, 'steel', x + 0.28, 2.15, z, 0);
-  box(p, 0.18, 0.2, 0.16, 'silver', x + 0.3, 2.66, z, 0);
-  box(p, 0.2, 0.04, 0.18, 'gold', x + 0.3, 2.86, z, 0);
-  box(p, 0.12, 0.32, 0.12, 'steel', x - 0.3, 1.78, z, 0);
-  // Four water spouts at the plinth (light blue), falling into the basin.
-  for (const [dx, dz] of [[0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]] as const) box(p, 0.08, 0.36, 0.08, 'sky', x + dx, 0.48, z + dz, 0);
+/** TOWN MAP slice 1: the FOUNTAIN in the plaza middle (4 x 4 cells centred on x, z). TM10 critic pass: it has a real SILHOUETTE now:
+ * two round steps, an eight-sided basin with open WATER inside a stone rim, a column carrying an upper bowl that spills four falls, and
+ * on top an original BRONZE statue (a brewer in a long flared coat and a wide pointed hat, raising a foaming mug, one hand on a barrel);
+ * it faces the first view (south-east). A few pigeons sit on the rim and the steps. Low poly on purpose. */
+function fountain(p: THREE.Object3D, x: number, z: number, snow = false): void {
+  cyl(p, 1.98, 1.98, 0.12, 'silver', x, 0, z, 12);
+  cyl(p, 1.8, 1.8, 0.12, 'steel', x, 0.12, z, 12);
+  cyl(p, 1.5, 1.6, 0.42, 'steel', x, 0.24, z, 8);
+  cyl(p, 1.62, 1.62, 0.1, 'silver', x, 0.62, z, 8);
+  // Open water inside the rim (a hair above the rim's top, smaller than it: the rim reads as a ring), a paler ring where the falls land.
+  const disc = (r: number, tone: PaletteName, y: number): void => {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(r, 8).rotateX(-Math.PI / 2), mat(tone));
+    m.position.set(x, y, z);
+    p.add(m);
+  };
+  const F = FOUNTAIN_WATER;
+  // The basin's floor (dark under open water; the moving water is the town's water mesh, townWater3d.ts). Midwinter: pale ice, baked.
+  disc(F.basinR, snow ? 'silver' : 'navy', F.basinY - 0.04);
+  if (snow) disc(0.98, 'white', F.basinY - 0.03);
+  // The column and the upper bowl with its own water.
+  cyl(p, 0.3, 0.44, 0.72, 'steel', x, 0.72, z, 6);
+  cyl(p, 0.92, 0.4, 0.24, 'silver', x, 1.44, z, 8);
+  disc(F.bowlR, snow ? 'white' : 'navy', F.bowlY - 0.03);
+  // Midwinter: four icicles hang from the bowl's lip (open water falls in the water mesh instead).
+  if (snow) {
+    for (let k = 0; k < 4; k++) {
+      const a = Math.PI / 4 + (k * Math.PI) / 2;
+      cyl(p, 0.05, 0.005, 0.5, 'white', x + Math.sin(a) * F.fallR, F.bowlY - 0.5, z + Math.cos(a) * F.fallR, 4);
+    }
+  }
+  // THE STATUE (bronze: oak and tan, a gold mug), turned to the first view.
+  const s = new THREE.Group();
+  s.position.set(x, 1.68, z);
+  s.rotation.y = Math.PI / 4;
+  p.add(s);
+  cyl(s, 0.17, 0.36, 0.86, 'oak', 0, 0, 0, 6); // the long flared coat (it stands in the bowl)
+  cyl(s, 0.26, 0.19, 0.26, 'oak', 0, 0.86, 0, 6); // chest and shoulders
+  cyl(s, 0.15, 0.15, 0.24, 'tan', 0, 1.12, 0, 6); // head
+  cyl(s, 0.36, 0.36, 0.04, 'forest', 0, 1.34, 0, 8); // the hat's wide brim (verdigris: the green of old bronze)
+  cyl(s, 0.04, 0.19, 0.3, 'forest', 0, 1.38, 0, 6); // its pointed crown
+  // The cloak: a wider green cone behind the coat, falling from the shoulders.
+  const cloak = cyl(s, 0.2, 0.44, 0.96, 'forest', 0, 0.02, -0.17, 6);
+  cloak.scale.z = 0.45;
+  box(s, 0.5, 0.08, 0.16, 'pine', 0, 1.04, -0.1, 0.02);
+  // The raised arm with the mug (foam on top), the other hand on a small barrel.
+  const arm = box(s, 0.11, 0.5, 0.11, 'oak', 0.36, 0.98, 0, 0);
+  arm.rotation.z = -0.55;
+  cyl(s, 0.11, 0.1, 0.2, 'gold', 0.5, 1.42, 0, 6);
+  cyl(s, 0.12, 0.12, 0.06, 'white', 0.5, 1.62, 0, 6);
+  const rest = box(s, 0.1, 0.4, 0.1, 'oak', -0.32, 0.6, 0.02, 0);
+  rest.rotation.z = 0.5;
+  cyl(s, 0.15, 0.15, 0.5, 'walnut', -0.44, 0, 0.02, 6);
+  // Four stone planters in the corners of its footprint (the round steps leave them free): clipped green and blooms.
+  for (const [dx, dz, bloom] of [[1.66, 1.66, 'rose'], [-1.66, 1.66, 'butter'], [1.66, -1.66, 'orchid'], [-1.66, -1.66, 'white']] as const) {
+    cyl(p, 0.3, 0.24, 0.34, 'silver', x + dx, 0, z + dz, 6);
+    cyl(p, 0.26, 0.3, 0.26, snow ? 'white' : 'green', x + dx, 0.34, z + dz, 6);
+    box(p, 0.14, 0.12, 0.14, bloom, x + dx, 0.6, z + dz, 0);
+  }
+  // Pigeons on the rim and the steps (a body, a head; baked with the town: no calls).
+  const birds: readonly [number, number, number, number][] = [[1.52, 0.72, 0.6, 0.4], [-1.1, 0.72, 1.05, 2.2], [1.85, 0.24, -0.35, 1.2], [-1.74, 0.24, -0.4, 5.2]];
+  birds.forEach(([bx, by, bz, yaw], i) => {
+    const g = new THREE.Group();
+    g.position.set(x + bx, by, z + bz);
+    g.rotation.y = yaw;
+    p.add(g);
+    box(g, 0.13, 0.11, 0.2, i % 2 ? 'silver' : 'steel', 0, 0, 0, 0);
+    box(g, 0.09, 0.09, 0.09, i % 2 ? 'steel' : 'slate', 0, 0.1, 0.1, 0);
+  });
 }
 
 /** A course of long stones along x at height y, on the wall face z (TM2: each stone is a PLATE on the wall's one backing box, 2 triangles
@@ -179,7 +176,7 @@ function noticeBoard(p: THREE.Object3D, x: number, z: number): void {
 }
 
 /** An iron lamp post: a stone foot, a thin post, a lantern head with a glowing glass (baked into the glow mesh). Low-poly on purpose. */
-function lampPost(p: THREE.Object3D, x: number, z: number, banner: LampBanner | null = null): void {
+function lampPost(p: THREE.Object3D, x: number, z: number, banner: LampBanner | null = null, _snow = false): void {
   box(p, 0.34, 0.16, 0.34, 'slate', x, 0, z, 0);
   // TM2: the ring-road posts carry a small SEASONAL banner on an arm (shared townLook.ts lampBanner: the plain town cycles three cloths
   // with a crest; a festival hangs its own from squareFestivals.json, Midwinter = a snow cross). Emblems are plates on both faces.
@@ -282,11 +279,15 @@ export function buildSquareWorld(room: Room): World {
   const midX = w / 2;
   const scene = squareScene();
 
-  // The cobbles: one plane, the floor the taps hit. TOWN MAP slice 1: flagstones on the streets, the ring road and the fountain plaza.
-  const groundMat = new THREE.MeshStandardMaterial({ map: cobbleTexture(cols, rows, townPaved), roughness: 0.95 });
+  // THE GROUND (TM6, townGround3d.ts): one mesh, the floor the taps hit: a texture of the district grounds, the bent streets and the
+  // round plaza's rings, cut out where the canal's water lies.
+  const fest = squareFestival();
+  const snowy = fest?.snow ?? false;
+  // SEASON HOOK (docs/PLAN-TOWN-CITY.md 8): a festival entry with `leaves` (palette names) scatters autumn leaves over the ground.
+  const leaves = (fest as { leaves?: PaletteName[] } | null)?.leaves;
+  const groundMat = new THREE.MeshStandardMaterial({ map: townGroundTexture(cols, rows, { snow: snowy, ...(leaves ? { leaves } : {}) }), roughness: 0.95 });
   groundMat.userData.ownTexture = true; // roomView frees it with the world
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(w, h).rotateX(-Math.PI / 2), groundMat);
-  ground.position.set(w / 2, 0, h / 2);
+  const ground = new THREE.Mesh(townGroundGeometry(cols, rows, canalHole), groundMat);
   ground.receiveShadow = true;
   group.add(ground);
 
@@ -367,22 +368,19 @@ export function buildSquareWorld(room: Room): World {
     const a = Math.PI * (k / 4);
     box(t, 0.5, 0.3, 0.5, k % 2 ? 'silver' : 'steel', midX + Math.cos(a) * 1.2, 2.45 + Math.sin(a) * 0.4, h + 0.4, 0);
   }
-  // The house facades (blocking local pieces of the data; never entered: only the tavern's door is a way in).
-  // TM2: three facade variants with shutters, window boxes and a few hanging shop signs (townHouses3d.ts; the look is shared townLook.ts).
-  const fest = squareFestival();
-  const looks = townFacades();
-  TOWN.buildings.forEach((b, i) => houseFacade(t, b, looks[i]!, fest?.snow ?? false));
-  // A few barrels and crates against the houses.
-  for (const [x, z, kind] of [[7.8, 2.6, 0], [14.6, 2.6, 1], [32.3, 2.6, 0], [6.7, 13.2, 1], [41.4, 25.4, 0], [20.6, 33.4, 1]] as const) {
-    if (kind === 0) {
-      cyl(t, 0.28, 0.25, 0.62, 'oak', x, 0, z, 8);
-      cyl(t, 0.3, 0.3, 0.05, 'outline', x, 0.45, z, 8);
-    } else {
-      box(t, 0.56, 0.5, 0.5, 'oak', x, 0, z, 0.02);
-    }
-  }
+  // TM6 / TM9: the canal (sunken water between quay walls), its bridges, the water gate in the castle wall, mooring posts, the wheel's
+  // mount; the street props and washing lines of the data (townCanal3d.ts, townProps3d.ts). All baked with the town.
+  canalBed(t, snowy);
+  canalBridges(t, snowy);
+  canalGates(t, WALL_H, snowy);
+  canalPosts(t);
+  wheelMount(t);
+  townProps(t, snowy);
   const f = fountainRect();
-  if (f) fountain(t, f.c + f.w / 2, f.r + f.h / 2);
+  if (f) fountain(t, f.c + f.w / 2, f.r + f.h / 2, snowy);
+  // ALL open water (the canal, the fountain's basin, bowl and falls) is ONE animated mesh; ice in a snowy festival is baked instead.
+  const water = snowy ? null : createTownWater(f ? { x: f.c + f.w / 2, z: f.r + f.h / 2 } : null);
+  if (water) group.add(water.mesh);
   noticeBoard(t, SQUARE_BOARD_CELL.col + 1, SQUARE_BOARD_CELL.row + 0.7);
   // SH14 dressing: flower beds with low fences and lamp posts (with a banner on the ring-road ones) where the square data puts them.
   const lamps: { x: number; z: number }[] = [];
@@ -392,7 +390,7 @@ export function buildSquareWorld(room: Room): World {
       const x = it.x / U;
       const z = (it.y - BUILD_CELL / 2) / U;
       lamps.push({ x, z });
-      lampPost(t, x, z, onPlaza(Math.floor(x), Math.floor(z)) ? null : lampBanner(fest, banners++));
+      lampPost(t, x, z, onPlaza(Math.floor(x), Math.floor(z)) ? null : lampBanner(fest, banners++), snowy);
     } else if (it.typeId === 'square_bed') flowerBed(t, it.x / U, (it.y - BUILD_CELL) / U, 3, 2, Math.round(it.x));
     else if (it.typeId === 'square_bed_long') flowerBed(t, it.x / U, (it.y - BUILD_CELL / 2) / U, 6, 1, Math.round(it.x));
   }
@@ -402,36 +400,73 @@ export function buildSquareWorld(room: Room): World {
 
   // TM3 TOWN CULL: the static town bakes into FOUR quadrant meshes (north-west, north-east, south-west, south-east of the town's middle),
   // each with its own bounding sphere, so the renderer's frustum culling (and the sun's shadow pass) drops the quadrants out of view.
-  // A fifth small mesh holds the OUTSKIRTS (the keep behind the wall, the island's rim and underside, the dirt road out of the arch: they
-  // were four meshes of their own). The glowing parts (lantern glass, lit windows, bulbs: a few hundred triangles) stay ONE unlit mesh.
-  const isle = new THREE.Group();
-  const radius = islandAround(isle, w, h, -0.01, 6);
-  const ring = isle.children[0]!; // the grass ring keeps its own mesh (it receives the town's shadows)
-  group.add(ring);
-  box(isle, 2.2, 0.02, radius - h / 2, 'tan', midX, -0.01, h + (radius - h / 2) / 2, 0);
+  // A fifth small mesh holds the OUTSKIRTS (the keep behind the wall). The glowing parts (lantern glass, lit windows, bulbs: a few
+  // hundred triangles) stay ONE unlit mesh.
+  // TM6a NO PLATE (docs/PLAN-TOWN-CITY.md 2): the floating island is gone. The land runs on past the walls into haze (part of the outskirts mesh) and four
+  // baked backdrop meshes (roads running on, roofs, fields, trees; north = the castle's inner yard) stand round the town.
+  for (const m of buildTownBackdrop(w, h, TOWN.exits, snowy)) group.add(m);
+  // TM7 REAL HOUSES (townHouses3d.ts): every BLOCK of houses is ONE baked mesh with its own material, culled on its own, and it fades
+  // when one of its houses hides the avatar (townFade3d.ts). Lit windows go to the town's one glow mesh.
+  const looks = townFacades();
+  const blocks: FadeBlock[] = [];
+  const blockGlow: THREE.BufferGeometry[] = [];
+  for (const [id, list] of townBlocks(TOWN.buildings)) {
+    const bt = new THREE.Group();
+    for (const i of list) houseFacade(bt, TOWN.buildings[i]!, looks[i]!, snowy);
+    const bb = bakeParts(bt);
+    freeTemplate(bt);
+    if (bb.glow) blockGlow.push(bb.glow);
+    const geo = joinBaked(bb.solid.map((x) => x.geo));
+    if (!geo) continue;
+    geo.computeBoundingSphere();
+    const material = bakedSolid.clone();
+    material.shadowSide = THREE.DoubleSide; // the roofs are plates: let them cast their shadow too
+    const mesh = new THREE.Mesh(geo, material);
+    mesh.name = `town-block-${id}`;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    blocks.push({ id, mesh, material, boxes: list.map((i) => houseBounds(TOWN.buildings[i]!)), v: 1, hiding: false });
+  }
   const baked = bakeParts(t);
-  const rim = bakeParts(isle);
   freeTemplate(t);
-  freeTemplate(isle);
-  const town = splitTown([...baked.solid, ...rim.solid.map((p) => ({ ...p, cx: -99 }))], w, h);
+  const town = splitTown(baked.solid, w, h);
+  // The land joins the outskirts mesh (both are always in view and cast no shadow): one draw call less.
+  town[OUTSKIRTS] = joinBaked([...(town[OUTSKIRTS] ? [town[OUTSKIRTS]!] : []), townLandGeometry(w, h, snowy)]);
+  town[OUTSKIRTS]?.computeBoundingSphere();
   town.forEach((geo, q) => {
     if (!geo) return;
     const solid = new THREE.Mesh(geo, bakedSolid);
-    solid.name = q === OUTSKIRTS ? 'town-outskirts' : `town-q${q}`;
+    solid.name = q === OUTSKIRTS ? 'town-outskirts' : q === LONG ? 'town-long' : `town-q${q}`;
     solid.castShadow = q !== OUTSKIRTS; // the keep's shadow falls behind the wall, away from the town
     solid.receiveShadow = true;
     group.add(solid);
   });
-  if (baked.glow) group.add(Object.assign(new THREE.Mesh(baked.glow, bakedGlow), { name: 'town-glow' }));
+  const glow = joinBaked([...(baked.glow ? [baked.glow] : []), ...blockGlow]);
+  if (glow) group.add(Object.assign(new THREE.Mesh(glow, bakedGlow), { name: 'town-glow' }));
+  // TM9: the mill's water wheel: one small baked mesh turning on its axle (still under reduced motion).
+  let wheel: THREE.Mesh | null = null;
+  const wt = wheelTemplate();
+  const wp = wheelPose();
+  if (wt && wp) {
+    const wb = bakeParts(wt);
+    freeTemplate(wt);
+    wb.glow?.dispose();
+    const geo = joinBaked(wb.solid.map((x) => x.geo));
+    if (geo) {
+      geo.computeBoundingSphere();
+      wheel = new THREE.Mesh(geo, bakedSolid);
+      wheel.name = 'town-wheel';
+      wheel.position.set(wp.x, wp.y, wp.z);
+      wheel.castShadow = true;
+      group.add(wheel);
+    }
+  }
 
   // TM2: chimney smoke, ONE instanced mesh for the whole town (townSmoke3d.ts: still under reduced motion, hidden on Low quality).
   const smoke = createTownSmoke(townChimneys());
   group.add(smoke.mesh);
 
-  // The grass ring round the town, a few trees beside and behind (never south: the camera looks from there), tufts.
-  const outside = ringSpots(w, h, radius, 40, 77, (x, z) => z > 2 && !(Math.abs(x - midX) < 2 && z > h));
-  group.add(forest(outside.filter((s) => s.k > 0.75 && s.z < h - 1).map((s) => ({ x: s.x, z: s.z, s: 0.75 + s.k * 0.5 })), 9));
-  group.add(tuftMesh(outside.filter((s) => s.k <= 0.75)));
   // The hotel's sign over the door: one small texture, one plane.
   const sign = hotelSign();
   sign.position.set(midX, 2.95, 0.12);
@@ -441,9 +476,14 @@ export function buildSquareWorld(room: Room): World {
     group,
     floor: [ground],
     windowGlass: new THREE.MeshStandardMaterial(),
-    cutaway() {},
+    cutaway(camX: number, camZ: number, dt: number) {
+      const len = Math.hypot(camX, camZ) || 1;
+      stepTownFade(blocks, { x: camX / len, z: camZ / len }, dt);
+    },
     animate(tt: number) {
       smoke.update(tt);
+      if (wheel && !reducedMotion()) wheel.rotation.x = tt * 0.45;
+      if (water && !reducedMotion()) water.update(tt);
     },
   };
 }
