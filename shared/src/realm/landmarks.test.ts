@@ -20,8 +20,8 @@ function island(seed: number): { s: GameState; g: RealmGrid } {
 }
 
 describe('WG12 landmarks: the list and where they stand', () => {
-  it('the list is fixed: old well, path pride, mill, stones, hollow oak; every gift is an existing furniture piece', () => {
-    expect(LANDMARKS.map((d) => d.id)).toEqual(['old_well', 'path_pride', 'ruined_mill', 'standing_stones', 'hollow_oak']);
+  it('the list is fixed: old well, path pride, mill, stones, hollow oak, watch ruin, cairn (7 ids); every gift is an existing furniture piece', () => {
+    expect(LANDMARKS.map((d) => d.id)).toEqual(['old_well', 'path_pride', 'ruined_mill', 'standing_stones', 'hollow_oak', 'watch_ruin', 'marsh_cairn']);
     for (const d of LANDMARKS) if (d.gift) expect(getFurnitureType(d.gift).id).toBe(d.gift);
   });
 
@@ -36,6 +36,8 @@ describe('WG12 landmarks: the list and where they stand', () => {
       const themes = world2(seed).regions.map((r) => r.theme);
       if (!themes.includes('orchard')) expect(ids).not.toContain('ruined_mill');
       if (!themes.includes('birchwood') && !themes.includes('heath')) expect(ids).not.toContain('standing_stones');
+      if (!themes.includes('pine')) expect(ids).not.toContain('watch_ruin');
+      if (!themes.includes('marsh')) expect(ids).not.toContain('marsh_cairn');
     }
   });
 
@@ -44,6 +46,8 @@ describe('WG12 landmarks: the list and where they stand', () => {
     expect(count('ruined_mill')).toBeGreaterThan(5);
     expect(count('standing_stones')).toBeGreaterThan(10);
     expect(count('hollow_oak')).toBeGreaterThan(seeds.length / 2);
+    expect(count('watch_ruin')).toBeGreaterThan(5);
+    expect(count('marsh_cairn')).toBeGreaterThan(5);
   });
 });
 
@@ -131,5 +135,25 @@ describe('WG12 discovery', () => {
       const gifts = spots.map((l) => l.def.gift).filter((x): x is string => x !== null);
       expect(cur.items.slice(s.items.length).map((i) => i.typeId).sort()).toEqual(gifts.sort());
     }
+  });
+
+  it('LW8: the watch ruin and the marsh cairn are found once and marked, with no xp, no gift, no gems or gold (reward = owner open)', () => {
+    let seen = 0;
+    for (const seed of seeds) {
+      for (const l of realmLandmarks(2, seed).filter((x) => x.def.spot === 'watch_ruin' || x.def.spot === 'cairn')) {
+        const { s, g } = island(seed);
+        const at = { x: l.plot.x0, z: l.plot.z0 };
+        const a = discoverLandmarks(s, g, at, 9);
+        expect(a.found.map((d) => d.id)).toEqual([l.def.id]);
+        expect(a.state.realm.landmarks).toEqual({ [l.def.id]: 9 });
+        expect(a.state.player.xp).toBe(s.player.xp);
+        expect(a.state.player.wallet).toEqual(s.player.wallet);
+        expect(a.state.items.length).toBe(s.items.length);
+        expect(discoverLandmarks(a.state, g, at, 10).found).toEqual([]);
+        seen++;
+      }
+      if (seen >= 6) break;
+    }
+    expect(seen).toBeGreaterThan(0);
   });
 });

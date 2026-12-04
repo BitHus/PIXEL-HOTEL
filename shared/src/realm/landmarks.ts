@@ -4,7 +4,8 @@
 // no SAVE bump). A landmark the seed did not place (the mill needs the orchard region, the stones birchwood or heath) is simply not in this
 // world. Found = the avatar stands within findRadius columns of its spot; PATH PRIDE = standing by the gate while the road from the porch to
 // the gate is paved without a gap (pathPrideIntact). Reward: xp (xp.json landmark) + at most one EXISTING decor piece (ledger 'renown',
-// note landmark). Never gems or gold (balanceRealm.test.ts). Pure.
+// note landmark). Never gems or gold (balanceRealm.test.ts). LW8: the watch ruin (pine region) and the marsh cairn are on the list too, as
+// xp-false rows: found and marked, no reward yet (owner open). Pure.
 import data from '../../data/landmarks.json';
 import type { GameState } from '../gameState.ts';
 import { applyChange } from '../ledger.ts';
@@ -13,7 +14,7 @@ import { world2 } from './gen2/world.ts';
 import { kindOf, type RealmGrid, topSolid } from './grid.ts';
 import type { RealmPlot } from './plots.ts';
 
-export type LandmarkSpotKind = 'well' | 'path' | 'ruined_mill' | 'standing_stones' | 'hollow_oak';
+export type LandmarkSpotKind = 'well' | 'path' | 'ruined_mill' | 'standing_stones' | 'hollow_oak' | 'watch_ruin' | 'cairn';
 
 export interface LandmarkDef {
   id: string;
@@ -21,6 +22,8 @@ export interface LandmarkDef {
   spot: LandmarkSpotKind;
   /** An existing furniture id given once, or null (xp only). */
   gift: string | null;
+  /** False = finding it gives no xp (LW8: the watch ruin and the cairn, until the owner sets their reward). Missing = xp. */
+  xp?: boolean;
   line: string;
 }
 
@@ -133,7 +136,7 @@ export function discoverLandmarks(state: GameState, g: RealmGrid, stand: { x: nu
   const marks = { ...(state.realm.landmarks ?? {}) };
   for (const d of found) {
     marks[d.id] = at;
-    s = grantXp(s, { t: 'landmark' }, at);
+    if (d.xp !== false) s = grantXp(s, { t: 'landmark' }, at);
     if (d.gift) s = applyChange(s, { reason: 'renown', addFurniture: [d.gift], note: `landmark: ${d.name}` }, at) ?? s;
   }
   return { state: { ...s, realm: { ...s.realm, landmarks: marks } }, found };

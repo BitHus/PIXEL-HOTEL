@@ -1,0 +1,18 @@
+/* LW8 LANDMARK TAP CARD (realm/realmLandmarks3d.ts): a small Lantern Dark card (.ui-panel) that stands over the tapped landmark:
+   name, lore line, "Found" (gold) or how to find it (muted). Close = 44 px. No animation (so nothing to switch off for reduced motion). */
+#ui .rl3d-landmark {
+  position: fixed; z-index: 9; transform: translate(-50%, -100%);
+  width: min(280px, calc(100vw - 16px)); box-sizing: border-box; padding: 6px 8px 8px;
+  display: flex; flex-direction: column; gap: 4px;
+  font-family: var(--font), sans-serif; font-size: 13px; line-height: 18px; color: var(--ui-text, #ead4aa);
+}
+#ui .rl3d-landmark[hidden] { display: none; }
+#ui .rl3d-landmark .rl3d-landmark-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#ui .rl3d-landmark .rl3d-landmark-title {
+  margin: 0; padding: 0; background: none; box-shadow: none; text-shadow: none;
+  font-family: var(--font), sans-serif; font-size: 15px; line-height: 20px; color: var(--ui-accent, #feae34);
+}
+#ui .rl3d-landmark .rl3d-landmark-close { flex: none; min-width: 64px; min-height: 44px; font-family: var(--font), sans-serif; }
+#ui .rl3d-landmark .rl3d-landmark-line { margin: 0; }
+#ui .rl3d-landmark .rl3d-landmark-status { margin: 0; color: var(--ui-muted, #8b9bb4); }
+#ui .rl3d-landmark.found .rl3d-landmark-status { color: #feae34; }

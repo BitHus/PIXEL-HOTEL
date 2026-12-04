@@ -118,7 +118,7 @@ function signName(s: LandmarkSpot): string {
 }
 
 /** Sign order: the far places first (the well stands by the door, the gate is on the road anyway). */
-const SIGN_ORDER = ['ruined_mill', 'standing_stones', 'hollow_oak', 'path', 'well'] as const;
+const SIGN_ORDER: readonly string[] = ['ruined_mill', 'standing_stones', 'watch_ruin', 'cairn', 'hollow_oak', 'path', 'well'];
 
 /**
  * The signpost's arms: up to ARRIVAL.arms landmarks at least ARRIVAL.signMinDist from the post, the far places first, each pointing a
