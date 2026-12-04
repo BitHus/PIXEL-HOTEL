@@ -48,13 +48,15 @@ export function setupNameplates3d(h: {
       void h.api.getSquare().then((v) => (view = v)).catch(() => {});
     }
     for (const s of STALLS) {
-      if (view && !(view.stalls.find((v) => v.id === s.id)?.open ?? false)) continue; // a covered stall has no seller yet
+      // CS STALL EMBLEMS: the stall signs show a trade emblem, so the plate carries the stall's NAME too (near / on tap). A covered stall
+      // has no seller yet: its plate is the stall name alone, over the counter.
+      const open = !view || (view.stalls.find((v) => v.id === s.id)?.open ?? false);
       const p: PlatePerson = {
         id: `seller:${s.id}`,
         kind: 'npc',
-        name: s.seller.name,
+        name: open ? `${s.seller.name}, ${s.sign}` : `${s.sign} (soon)`,
         dist: 0,
-        head: { x: ((s.cell.c + STALL_W / 2) * BUILD_CELL) / U, y: head, z: ((s.cell.r + SELLER_Z) * BUILD_CELL) / U },
+        head: { x: ((s.cell.c + STALL_W / 2) * BUILD_CELL) / U, y: open ? head : 1.4, z: ((s.cell.r + SELLER_Z) * BUILD_CELL) / U },
       };
       out.push(p);
     }

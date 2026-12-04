@@ -19,6 +19,7 @@ import { AWNING_BACK, AWNING_EDGE, AWNING_FRONT } from './stallAwning3d.ts';
 import { booth, BOOTHS, COUNTER_H, PLAIN_BOOTH, SELLER_Z } from './stallBooths3d.ts';
 import { stallRug, stallYardClutter } from './stallClutter3d.ts';
 import { plate } from './townHouses3d.ts';
+import { PLAQUE, stallPlaque } from './stallEmblems.ts';
 
 /** CS3: the goods of the other stock stalls (stallGoods3d.ts). */
 const GOODS: Partial<Record<StallId, (t: THREE.Object3D) => void>> = {
@@ -108,37 +109,72 @@ function carpenterGoods(t: THREE.Object3D): void {
   for (let i = 0; i < 5; i++) ball(t, 0.05, 'sand', 0.3 + hash2(i, 1, 4) * 0.8, 0.03, 0.7 + hash2(i, 2, 4) * 0.4, 0);
 }
 
-/** One board of the sign atlas: its words, the colour band under them, and a small second line (a covered stall's 'Setting up'). */
+/** One WORD board of the sign atlas (CS7's festival board): its words, the colour band under them, and a small second line. */
 interface SignBoard {
   sign: string;
   band: PaletteName;
   sub: string | null;
 }
 
-/** The sign atlas: one 256 x 64 board per row (the stalls, then CS7's festival board), the page font, warm wood and gold letters. */
-function signAtlas(stalls: readonly SignBoard[]): THREE.CanvasTexture {
-  const W = 256;
+/** CS STALL EMBLEMS: a stall's plaque is drawn PX_PER art px per pixel in a CELL x CELL slot (a padding ring keeps mip levels apart). */
+const PX_PER = 4;
+const CELL = PLAQUE * PX_PER + 16;
+const EMBLEM_COLS = 4;
+/** The stall plaque's side in world units and its centre over the awning's front edge. */
+const PLAQUE_SIZE = 0.92;
+const PLAQUE_Y = AWNING_FRONT + 0.5;
+/** A UV rectangle of the atlas (three's v: 0 = the canvas bottom). */
+interface UvRect {
+  u0: number;
+  u1: number;
+  v0: number;
+  v1: number;
+}
+
+/**
+ * The sign atlas (ONE texture, ONE material, the signs merged into ONE mesh): first a grid of stall PLAQUES (stallEmblems.ts: a trade
+ * emblem instead of the name, it reads from the far camera; a covered stall gets the greyed plaque), then the word boards under it (the
+ * festival board: the page font, warm wood and gold letters, 256 x 64). Returns the texture and the UV rectangle of each plaque and board.
+ */
+function signAtlas(plaques: readonly { id: StallId; ring: PaletteName; closed: boolean }[], words: readonly SignBoard[]): { tex: THREE.CanvasTexture; plaque: UvRect[]; word: UvRect[] } {
+  const rows = Math.ceil(plaques.length / EMBLEM_COLS);
+  const W = Math.max(256, EMBLEM_COLS * CELL);
   const H = 64;
+  const top = rows * CELL;
   const c = document.createElement('canvas');
   c.width = W;
-  c.height = H * stalls.length;
+  c.height = top + H * words.length;
   const g = c.getContext('2d')!;
+  const uv = (x0: number, y0: number, w: number, h: number): UvRect => ({ u0: x0 / W, u1: (x0 + w) / W, v0: 1 - (y0 + h) / c.height, v1: 1 - y0 / c.height });
+  const plaque = plaques.map((p, i) => {
+    const x0 = (i % EMBLEM_COLS) * CELL + 8;
+    const y0 = Math.floor(i / EMBLEM_COLS) * CELL + 8;
+    stallPlaque(p.id, p.ring, p.closed).forEach((row, y) =>
+      row.forEach((col, x) => {
+        if (!col) return;
+        g.fillStyle = hex(col);
+        g.fillRect(x0 + x * PX_PER, y0 + y * PX_PER, PX_PER, PX_PER);
+      }),
+    );
+    return uv(x0, y0, PLAQUE * PX_PER, PLAQUE * PX_PER);
+  });
   const font = (typeof getComputedStyle === 'function' ? getComputedStyle(document.body).getPropertyValue('--font').trim() : '') || 'monospace';
-  stalls.forEach((s, i) => {
-    const y0 = i * H;
+  const word = words.map((s, i) => {
+    const y0 = top + i * H;
+    const BW = 256;
     g.fillStyle = hex('walnut');
-    g.fillRect(0, y0, W, H);
+    g.fillRect(0, y0, BW, H);
     g.fillStyle = hex('oak');
-    g.fillRect(4, y0 + 4, W - 8, H - 8);
+    g.fillRect(4, y0 + 4, BW - 8, H - 8);
     g.fillStyle = 'rgba(255,240,200,0.18)';
-    g.fillRect(4, y0 + 4, W - 8, 3);
+    g.fillRect(4, y0 + 4, BW - 8, 3);
     g.fillStyle = hex(s.band);
-    g.fillRect(4, y0 + H - 10, W - 8, 6);
+    g.fillRect(4, y0 + H - 10, BW - 8, 6);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     let size = 26;
     g.font = `bold ${size}px ${font}`;
-    const fit = W - 28;
+    const fit = BW - 28;
     const tw = g.measureText(s.sign).width;
     if (tw > fit) {
       size = Math.max(12, Math.floor((size * fit) / tw));
@@ -146,21 +182,31 @@ function signAtlas(stalls: readonly SignBoard[]): THREE.CanvasTexture {
     }
     const cy = y0 + (s.sub === null ? H / 2 - 2 : H / 2 - 9);
     g.fillStyle = hex('outline');
-    g.fillText(s.sign, W / 2 + 1, cy + 2);
+    g.fillText(s.sign, BW / 2 + 1, cy + 2);
     g.fillStyle = hex('butter');
-    g.fillText(s.sign, W / 2, cy);
+    g.fillText(s.sign, BW / 2, cy);
     if (s.sub !== null) {
       g.font = `${14}px ${font}`;
       g.fillStyle = hex('cream');
-      g.fillText(s.sub, W / 2, y0 + H / 2 + 13);
+      g.fillText(s.sub, BW / 2, y0 + H / 2 + 13);
     }
+    return uv(0, y0, BW, H);
   });
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.magFilter = THREE.NearestFilter;
-  t.minFilter = THREE.LinearFilter;
-  t.generateMipmaps = false;
-  return t;
+  // Mip levels: a 128 px plaque seen at 20-30 px from the far camera stays a clean picture instead of a shimmer.
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.generateMipmaps = true;
+  return { tex: t, plaque, word };
+}
+
+/** A plane whose UVs show one rectangle of the atlas. */
+function atlasPlane(w: number, h: number, r: UvRect): THREE.PlaneGeometry {
+  const g = new THREE.PlaneGeometry(w, h);
+  const uv = g.getAttribute('uv') as THREE.BufferAttribute;
+  for (let k = 0; k < uv.count; k++) uv.setXY(k, r.u0 + uv.getX(k) * (r.u1 - r.u0), r.v0 + uv.getY(k) * (r.v1 - r.v0));
+  return g;
 }
 
 /** Builds every stall of the view under `parent`. */
@@ -243,29 +289,27 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   }
 
   // Signs: one atlas, one plane per stall standing on the awning's front edge, merged into one mesh.
-  // CS7: a festival adds its board as one more atlas row (no extra draw call).
+  // CS STALL EMBLEMS (owner 4 Dec): a stall's sign is its trade EMBLEM plaque (stallEmblems.ts), not its name: the name stays in the stall
+  // panel title, the town map label and the seller's nameplate. Same count of planes as the old word boards: 0 new triangles or calls.
+  // CS7: a festival adds its word board as one more atlas row (no extra draw call).
   const fest = view.festival;
-  const boards: SignBoard[] = STALLS.map((s) => ({ sign: s.sign, band: s.awning as PaletteName, sub: isOpen(s) ? null : 'Setting up' }));
-  if (fest) boards.push({ sign: fest.sign.text, band: fest.bulbs[1] ?? fest.bulbs[0] ?? 'crimson', sub: null });
-  const atlas = signAtlas(boards);
-  const signMat = new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.7 });
-  owned.push(atlas, signMat);
+  const words: SignBoard[] = fest ? [{ sign: fest.sign.text, band: fest.bulbs[1] ?? fest.bulbs[0] ?? 'crimson', sub: null }] : [];
+  const atlas = signAtlas(STALLS.map((s) => ({ id: s.id, ring: s.awning as PaletteName, closed: !isOpen(s) })), words);
+  // alphaTest: the plaque's rounded corners are cut away (no blending, so no sort cost).
+  // A little self-light (the same atlas): a tilted dark plaque under the awning's shade still reads at the far camera.
+  const signMat = new THREE.MeshStandardMaterial({ map: atlas.tex, roughness: 0.7, alphaTest: 0.5, emissive: 0xffffff, emissiveMap: atlas.tex, emissiveIntensity: 0.35 });
+  owned.push(atlas.tex, signMat);
   const planes: THREE.BufferGeometry[] = [];
   STALLS.forEach((s, i) => {
-    const g = new THREE.PlaneGeometry(1.9, 0.475);
-    const uv = g.getAttribute('uv') as THREE.BufferAttribute;
-    const n = boards.length;
-    for (let k = 0; k < uv.count; k++) uv.setY(k, (n - 1 - i + uv.getY(k)) / n);
+    const g = atlasPlane(PLAQUE_SIZE, PLAQUE_SIZE, atlas.plaque[i]!);
     const p = at(s);
     g.rotateX(-0.25);
-    g.translate(p.x + STALL_W / 2, AWNING_FRONT + 0.36, p.z + AWNING_EDGE + 0.06);
+    g.translate(p.x + STALL_W / 2, PLAQUE_Y, p.z + AWNING_EDGE + 0.06);
     planes.push(g);
   });
   if (fest) {
     const pose = festivalSignPose(fest);
-    const g = new THREE.PlaneGeometry(pose.w, pose.h);
-    const uv = g.getAttribute('uv') as THREE.BufferAttribute;
-    for (let k = 0; k < uv.count; k++) uv.setY(k, uv.getY(k) / boards.length); // the last row = the bottom of the atlas
+    const g = atlasPlane(pose.w, pose.h, atlas.word[0]!);
     g.translate(pose.x, pose.y, pose.z);
     planes.push(g);
   }
@@ -273,13 +317,14 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   group.add(signs);
   owned.push(signs.geometry);
 
-  // Tap targets: the whole stall box (counter to sign).
+  // Tap targets: the whole stall box (counter to the plaque's top).
+  const hitH = Math.max(AWNING_BACK + 0.4, PLAQUE_Y + PLAQUE_SIZE / 2 + 0.05);
   for (const s of STALLS) {
     const p = at(s);
-    const geo = new THREE.BoxGeometry(STALL_W, AWNING_BACK + 0.4, STALL_D + 0.1);
+    const geo = new THREE.BoxGeometry(STALL_W, hitH, STALL_D + 0.1);
     owned.push(geo);
     const m = new THREE.Mesh(geo, hitMat);
-    m.position.set(p.x + STALL_W / 2, (AWNING_BACK + 0.4) / 2, p.z + (STALL_D + 0.1) / 2);
+    m.position.set(p.x + STALL_W / 2, hitH / 2, p.z + (STALL_D + 0.1) / 2);
     m.userData.stall = s.id;
     hits.add(m);
   }
