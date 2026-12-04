@@ -1,0 +1,144 @@
+{
+  "version": 1,
+  "note": "UI-HUB (owner 4 Dec, docs/team/memory): the Catalog opens on a hub of picture tiles. This file is the category tree; shared/src/shopHub.ts reads it. A node has ONE of: children (a group of sub-tiles), filter (a leaf: its goods), page (an info page: 'earn', 'find'). filter = { kind, any?, all?, none?, ids? } over a good's traits (furniture: every true flag or present field of its type, plus 'seats', 'flat' (does not block), 'in:<placeIn>', 'cat:<category>'; style: 'floor' or 'wall'; pack: 'pool:<pool>'). Leaves are tried in tree order and the FIRST match takes the good, so every good sits in exactly one leaf; a good no leaf takes lands in an automatic 'More' tile. Empty tiles hide. tint = a css key (hubTiles.css .hub-tint-<key>). cover = good keys ('<kind>:<id>') to show on the tile; absent = the first goods. when = 'packsOnly' (only while the catalog sells packs only) or 'full'. featured = a shortcut tile to goods that also sit in their own leaf (it carries the accent frame unless a season stall is on). event = the tile of the running season's stall (a link, nothing is sold from it here). Prices are NEVER here: they are the catalog's own. since = 'YYYY-MM-DD' (UTC), the day a category last got new things: it wears a NEW ribbon for HUB_NEW_DAYS, until the player opens it (a marker only: never a timer or an offer; set it when you add things to a category). Never a real-money tile (CLAUDE.md 13).",
+  "featured": {
+    "id": "first_buys",
+    "name": "Good first buys",
+    "line": "Four things a young tavern is glad to have.",
+    "tint": "ember",
+    "keys": ["furniture:bar_stool", "furniture:tap_stand", "furniture:long_table", "furniture:lamp"]
+  },
+  "event": {
+    "id": "event",
+    "name": "{season} stall",
+    "line": "Limited festival pieces for tickets you earn by serving. Never for coins or money.",
+    "tint": "frost"
+  },
+  "nodes": [
+    {
+      "id": "packs",
+      "name": "Packs",
+      "line": "Surprise bundles. Everything inside and the odds are on each card.",
+      "tint": "plum",
+      "filter": { "kind": "pack" }
+    },
+    {
+      "id": "furniture",
+      "name": "Furniture",
+      "line": "Pieces for your tavern, your room and the farm.",
+      "tint": "wood",
+      "when": "full",
+      "children": [
+        {
+          "id": "bar_kitchen",
+          "name": "Bar and kitchen",
+          "line": "Bar pieces, taps, the barrel and everything that cooks.",
+          "tint": "ember",
+          "filter": { "kind": "furniture", "any": ["servedFromBehind", "autotile", "casks", "brews", "cooks", "till", "taps", "kitchen", "preps", "stash"] }
+        },
+        {
+          "id": "seats",
+          "name": "Seats and beds",
+          "line": "More seats, more guests.",
+          "tint": "wood",
+          "filter": { "kind": "furniture", "any": ["sittable", "seats"] }
+        },
+        {
+          "id": "tables",
+          "name": "Tables and tops",
+          "line": "Anything with a top to put things on.",
+          "tint": "moss",
+          "filter": { "kind": "furniture", "any": ["surface"] }
+        },
+        {
+          "id": "wall",
+          "name": "On the wall",
+          "line": "Signs, boards and banners for the back wall.",
+          "tint": "slate",
+          "filter": { "kind": "furniture", "any": ["wall"] }
+        },
+        {
+          "id": "decor",
+          "name": "Lights, rugs and plants",
+          "line": "Small things that make a room cosy.",
+          "tint": "gold",
+          "filter": { "kind": "furniture", "any": ["light", "freeOnSurface", "flat"] }
+        },
+        {
+          "id": "farm",
+          "name": "Farm yard",
+          "line": "Pieces that only stand on the farm.",
+          "tint": "green",
+          "filter": { "kind": "furniture", "any": ["in:farm"] }
+        },
+        {
+          "id": "storage",
+          "name": "Shelves and more",
+          "line": "Shelves, cases and the rest.",
+          "tint": "navy",
+          "filter": { "kind": "furniture" }
+        }
+      ]
+    },
+    {
+      "id": "styles",
+      "name": "Floors and walls",
+      "line": "Yours forever once bought.",
+      "tint": "slate",
+      "when": "full",
+      "cover": ["style:floor:wood_planks", "style:wall:brick", "style:floor:red_carpet"],
+      "filter": { "kind": "style" }
+    },
+    {
+      "id": "blocks",
+      "name": "Blocks",
+      "line": "Build anything, block by block.",
+      "tint": "moss",
+      "when": "full",
+      "filter": { "kind": "block" }
+    },
+    {
+      "id": "seeds",
+      "name": "Seeds",
+      "line": "Sow it, grow it, punch it.",
+      "tint": "green",
+      "when": "full",
+      "filter": { "kind": "seed" }
+    },
+    {
+      "id": "hats",
+      "name": "Hats",
+      "line": "Hats for every head. Rarer ones are found in play.",
+      "tint": "navy",
+      "when": "full",
+      "filter": { "kind": "hat" }
+    },
+    {
+      "id": "find",
+      "name": "Find it",
+      "line": "Which stall on the castle square sells a thing.",
+      "tint": "navy",
+      "when": "packsOnly",
+      "page": "find",
+      "cover": ["glyph:glass"]
+    },
+    {
+      "id": "earn",
+      "name": "Ways to earn coins",
+      "line": "Coins come from playing. They are never sold for money.",
+      "tint": "gold",
+      "page": "earn",
+      "since": "2026-12-04",
+      "cover": ["glyph:gem"]
+    }
+  ],
+  "earn": [
+    { "icon": "root_ale", "name": "Serve your guests", "line": "Every order you carry to a table pays coins. A perfect pour adds a tip." },
+    { "icon": "sign", "name": "The commission board", "line": "From renown rank 1 the town asks for goods from your bag and pays for them." },
+    { "icon": "turnip", "name": "Harvest your crops", "line": "A grown food crop sometimes pops a coin when you punch it." },
+    { "icon": "slime_gel", "name": "Go down the crypt", "line": "Chests and monsters drop coins. What you carry out is yours." },
+    { "icon": "copper_ore", "name": "Dig in the mine", "line": "Ore rocks sometimes hold a coin besides the ore." },
+    { "icon": "pebble_perch", "name": "Fish and fell trees", "line": "A catch or a felled tree at the lake can pay a coin too." }
+  ],
+  "earnFoot": "Coins are only earned by playing. Nobody can buy them, or a pack, for real money."
+}
