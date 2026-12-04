@@ -106,6 +106,18 @@ const isHoldable = (e: InvEntry): boolean => e.kind === 'material' && (e.tab ===
 /** Furniture, blocks and seeds can sit in the hotbar; other materials and clothes cannot. */
 const hotbarable = (e: InvEntry): boolean => e.kind === 'furniture' || isHoldable(e);
 
+/** The chain line ("Next: A -> B -> C", shared chainLine) as a label and one span per step: the css draws a calm arrow before every
+ *  later step, so a wrapped line starts with its arrow and a step stays whole when it fits. Screen readers get the plain sentence. */
+function chainEl(text: string): HTMLElement {
+  const box = el('span', 'inv3d-info-next');
+  box.setAttribute('role', 'note');
+  box.setAttribute('aria-label', text.replaceAll(' -> ', ', then '));
+  const m = /^([^:]+:)\s*(.*)$/.exec(text);
+  if (m) box.append(el('span', 'inv3d-next-label', m[1]!));
+  for (const step of (m ? m[2]! : text).split(' -> ')) box.append(el('span', 'inv3d-next-step', step));
+  return box;
+}
+
 export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer {
   const back = el('div', 'inv3d-back');
   back.hidden = true;
@@ -250,7 +262,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     words.append(rarityNameEl(e.name, e.rank), el('span', 'inv3d-info-sub', sub));
     // GP3-6 / GP3-12: one calm line with where this goes next in the loop (shared chainLine), only when the data has one.
     const next = e.kind === 'material' ? (h.next?.(e.id) ?? null) : null;
-    if (next) words.append(el('span', 'inv3d-info-next', next));
+    const nextEl = next ? chainEl(next) : null;
     const acts = el('span', 'inv3d-acts');
     if (e.kind === 'furniture') {
       const b = button('Place', 'Place it in this room', () => {
@@ -282,7 +294,8 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       drop.disabled = fav;
       acts.append(drop);
     }
-    info.replaceChildren(icon, words, acts);
+    // The chain line is its own full-width row under the name and the actions (it wraps on two lines at most on a 360 px phone).
+    info.replaceChildren(icon, words, acts, ...(nextEl ? [nextEl] : []));
   }
 
   function draw(): void {

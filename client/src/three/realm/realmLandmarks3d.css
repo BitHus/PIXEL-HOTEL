@@ -1,18 +1,91 @@
 /* LW8 LANDMARK TAP CARD (realm/realmLandmarks3d.ts): a small Lantern Dark card (.ui-panel) that stands over the tapped landmark:
-   name, lore line, "Found" (gold) or how to find it (muted). Close = 44 px. No animation (so nothing to switch off for reduced motion). */
-#ui .rl3d-landmark {
-  position: fixed; z-index: 9; transform: translate(-50%, -100%);
-  width: min(280px, calc(100vw - 16px)); box-sizing: border-box; padding: 6px 8px 8px;
-  display: flex; flex-direction: column; gap: 4px;
-  font-family: var(--font), sans-serif; font-size: 13px; line-height: 18px; color: var(--ui-text, #ead4aa);
+   name, lore line, then "Found" (candle, filled pip) or how to find it (muted, hollow pip).
+   UI PASS 4 Dec (docs/ART-ONE-WORLD-LOOK.md D5 / D6): r12 with the D6 surface, Close is the house ghost pill (40 px seen, 44 px hit;
+   it was the tan tile, banned by D7), focus ring, tokens only (skin.css). It fades in over 160 ms; reduced motion = no fade. */
+#ui .rl3d-landmark.ui-panel {
+  position: fixed;
+  z-index: 9;
+  transform: translate(-50%, -100%);
+  width: min(280px, calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  box-sizing: border-box;
+  padding: 4px 6px 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border-radius: var(--r-m);
+  background: var(--ui-bg-solid);
+  box-shadow: var(--ui-surface);
+  font-family: var(--font), sans-serif;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ui-text);
+  animation: rl3d-landmark-in 160ms ease-out;
 }
 #ui .rl3d-landmark[hidden] { display: none; }
-#ui .rl3d-landmark .rl3d-landmark-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#ui .rl3d-landmark .rl3d-landmark-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; }
 #ui .rl3d-landmark .rl3d-landmark-title {
-  margin: 0; padding: 0; background: none; box-shadow: none; text-shadow: none;
-  font-family: var(--font), sans-serif; font-size: 15px; line-height: 20px; color: var(--ui-accent, #feae34);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  text-shadow: none;
+  font-family: var(--font), sans-serif;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--ui-accent);
+  overflow-wrap: break-word;
 }
-#ui .rl3d-landmark .rl3d-landmark-close { flex: none; min-width: 64px; min-height: 44px; font-family: var(--font), sans-serif; }
-#ui .rl3d-landmark .rl3d-landmark-line { margin: 0; }
-#ui .rl3d-landmark .rl3d-landmark-status { margin: 0; color: var(--ui-muted, #8b9bb4); }
-#ui .rl3d-landmark.found .rl3d-landmark-status { color: #feae34; }
+#ui .rl3d-landmark .rl3d-landmark-close {
+  position: relative;
+  flex: none;
+  min-width: 64px;
+  height: 40px;
+  min-height: 40px;
+  margin: 2px 0;
+  padding: 0 14px;
+  border: 0;
+  border-image: none;
+  border-radius: var(--r-full);
+  background: var(--ui-well);
+  box-shadow: var(--ui-surface);
+  color: var(--ui-cream);
+  text-shadow: none;
+  font-family: var(--font), sans-serif;
+  font-size: 14px;
+  cursor: pointer;
+}
+/* The touch box: 44 px high around the 40 px pill. */
+#ui .rl3d-landmark .rl3d-landmark-close::after { content: ''; position: absolute; inset: -2px 0; }
+#ui .rl3d-landmark .rl3d-landmark-close:active { transform: scale(0.96); }
+#ui .rl3d-landmark .rl3d-landmark-close:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
+#ui .rl3d-landmark .rl3d-landmark-line { margin: 0; padding-right: 6px; }
+#ui .rl3d-landmark .rl3d-landmark-status {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 4px 6px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--ui-lit);
+  color: var(--ui-muted);
+}
+/* The pip: hollow while unfound, a filled candle dot once found (the same language as the furled / raised pennant beside the landmark). */
+#ui .rl3d-landmark .rl3d-landmark-status::before {
+  content: '';
+  flex: none;
+  align-self: flex-start;
+  margin-top: 5px; /* centred on the first 18 px line, also when the how-to line wraps */
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 2px solid var(--ui-muted);
+  border-radius: var(--r-full);
+}
+#ui .rl3d-landmark.found .rl3d-landmark-status { color: var(--ui-accent); }
+#ui .rl3d-landmark.found .rl3d-landmark-status::before { border-color: var(--ui-accent); background: var(--ui-accent); box-shadow: var(--ui-ring); }
+@keyframes rl3d-landmark-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  #ui .rl3d-landmark.ui-panel { animation: none; }
+  #ui .rl3d-landmark .rl3d-landmark-close:active { transform: none; }
+}
