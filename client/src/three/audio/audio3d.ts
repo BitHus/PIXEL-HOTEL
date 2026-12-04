@@ -18,7 +18,7 @@ import { areaSoundOn } from './areaSoundFlag.ts';
 import { lifeFlags } from '../../api/lifeFlags.ts';
 import { realmSkyNow } from '../realm/realmSkyNow.ts';
 import { soundZoneAt, ZoneHold, areaLandOf, type SoundZone } from './soundZone3d.ts';
-import { frogCroak, gullCry, millCreak, stoneHum, birdChirp, callBellDing, songChime, springBoing, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
+import { frogCroak, gullCry, millCreak, stoneHum, birdChirp, callBellDing, songChime, springBoing, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, coinShower, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
 import { footstep, placeSurface, type Surface } from './surfaces3d.ts';
 import { toastCue, watchToasts } from './uiCues3d.ts';
 import { cueMs, VoiceLimiter, type StartOpts } from './voiceLimiter.ts';
@@ -244,8 +244,11 @@ class Audio3d {
   }
 
   /** 2.26 EUI9: a money chip lands in the gem pill (fx/moneyFly3d.ts): `clinks` 1..4 and `low` 0..1 from fx/moneyChips.ts chipLookOf. */
-  moneyIn(clinks: number, low: number): void {
-    this.cue(pillClink(clinks, low), { key: 'pill', gapMs: CUE_GAP_MS.pill });
+  moneyIn(clinks: number, low: number, rich = false, semis = 0, gain = 1): void {
+    // RJ2: `semis` / `gain` = the pitch ladder of quick payments (fx/gemBeat.ts landingClink).
+    this.cue(pillClink(clinks, low, semis, gain), { key: 'pill', gapMs: CUE_GAP_MS.pill });
+    // LF3: a perfect-pour tip or a big payment adds the quiet coin shower on top (its own key: one per 400 ms).
+    if (rich) this.cue(coinShower(), { key: 'shower', gapMs: 400 });
   }
 
   /** The title Play: a short shower of coins. */

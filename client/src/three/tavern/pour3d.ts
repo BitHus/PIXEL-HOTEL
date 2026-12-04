@@ -12,6 +12,8 @@ import { audio3d } from '../audio/audio3d.ts';
 import { createPourControl } from '../../game/pourControl.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { itemColor } from '../core/itemColor.ts';
+import { haptic } from '../core/haptics3d.ts';
+import { moneyFly } from '../fx/moneyFly3d.ts';
 import { clampAnchor, pourBand, pourCue, pourGradePop, pourPhase, type PourPhase } from './pourLook.ts';
 import { nextStreak, streakLabel } from './serveLoop.ts';
 import type { TavernStore } from './tavernStore.ts';
@@ -41,9 +43,10 @@ export interface Pour3dHooks {
   blocked(): boolean;
 }
 
-const buzz = (ms: number): void => {
-  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') navigator.vibrate(ms);
-};
+/** LF3 POUR MOMENT: after the release the gauge stays this long (ms) to show the result: the glass squashes, foam flecks fly. */
+const RESULT_MS = 600;
+/** LF3: foam flecks thrown from the glass's rim on a release (pooled spans, CSS animation; more on a perfect pour). */
+const FLECKS = 8;
 
 export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
   let waitFor: { standUid: number; item: MaterialId; guestId: number } | null = null;
@@ -67,10 +70,24 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
   const level = document.createElement('div');
   level.className = 'pour3d-level';
   glass.append(band, level);
+  // LF3: the foam flecks sit over the glass's rim (outside the glass: it clips its overflow); each has its own throw (--dx, --dy).
+  const flecks = document.createElement('div');
+  flecks.className = 'pour3d-flecks';
+  for (let i = 0; i < FLECKS; i++) {
+    const s = document.createElement('i');
+    const a = Math.PI * (0.12 + (0.76 * i) / (FLECKS - 1));
+    const r = 22 + (i % 3) * 7;
+    s.style.setProperty('--dx', `${Math.round(-Math.cos(a) * r)}px`);
+    s.style.setProperty('--dy', `${Math.round(-Math.sin(a) * r)}px`);
+    s.style.animationDelay = `${(i % 4) * 18}ms`;
+    flecks.append(s);
+  }
+  let resultUntil = 0;
+  let resultTimer = 0;
   const streakEl = document.createElement('div');
   streakEl.className = 'pour3d-streak';
   streakEl.hidden = true;
-  box.append(cue, glass, streakEl);
+  box.append(cue, glass, flecks, streakEl);
   let streak = 0;
   const grade = document.createElement('div');
   grade.className = 'pour3d-grade';
@@ -84,7 +101,7 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
 
   const setPhase = (p: PourPhase): void => {
     if (p === phase && cue.textContent) return;
-    if (p === 'window' && phase !== 'window') buzz(12);
+    if (p === 'window' && phase !== 'window') haptic('window');
     phase = p;
     box.dataset.phase = p;
     cue.textContent = pourCue(p, touch);
@@ -173,7 +190,21 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
       grade.hidden = true;
       void grade.offsetWidth;
       grade.hidden = false;
-      if (g === 'perfect') buzz(30);
+      if (g === 'perfect') {
+        haptic('perfect');
+        // LF3: the tip is paid on delivery; the next payment's coins land rich (a coin shower, a longer pill bump).
+        moneyFly().markTip();
+      }
+      // LF3 POUR MOMENT: the gauge holds RESULT_MS on its last spot: the glass squashes and settles, foam flecks fly from the rim.
+      resultUntil = performance.now() + RESULT_MS;
+      box.dataset.result = g;
+      box.hidden = false;
+      void box.offsetWidth; // restart the CSS animations on a quick second pour
+      window.clearTimeout(resultTimer);
+      resultTimer = window.setTimeout(() => {
+        delete box.dataset.result;
+        if (!waitFor) box.hidden = true;
+      }, RESULT_MS);
       window.clearTimeout(gradeTimer);
       gradeTimer = window.setTimeout(() => (grade.hidden = true), GRADE_SHOW_MS);
     },
@@ -186,6 +217,8 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
     /** Every frame: the gauge follows the stand on screen. */
     update(): void {
       const s = waitFor ? h.standScreen(waitFor.standUid) : null;
+      // LF3: during the result moment the gauge stays where it was (the wait already ended)
+      if (!s && performance.now() < resultUntil) return;
       box.hidden = !s;
       if (!s || !waitFor) return;
       setPhase(pourPhase(fill, control.pressing, pourRangeOf(h.store.skills)));

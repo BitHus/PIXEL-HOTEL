@@ -4224,6 +4224,12 @@ RUN 16 UI fixes (21 Nov): client/src/ui/stashPanel.css (stash grid, toast-top bo
 - Hook for runs/realm: GemField.onArrive(value, worldPoint) fires once per gem that reaches the avatar (tested); a scene sets
   `field.onArrive = (v, p) => moneyFly().fly(rig.toScreen(p), v)` (crypt3d / mine3d / realm3d not wired: other workers had them open).
 
+## LF3 GEM BEAT + RJ1-RJ3 + HF1 HAPTICS (coder 4 Dec; display only)
+- fx/gemBeat.ts (pure, gemBeat.test.ts): spriteCount / beatSprites (3-8, 16 in the air), countUpMs 300/500/700/900, countUpValue (quart), pillKick, classifyBeat (big / full / small: first of session, 3x median, streak end = big, never 2 big in 3 s; 1 full per 400 ms; 5th in 30 s = small), joinBeat (600 ms, 4 beats), ladderStep (+1 semitone within 1.2 s, cap 7), landingClink (6 a beat, +-1 wobble, -2 dB a step), scatterOf, bendOf.
+- fx/moneyFly3d.ts: moneyFly() = the full beat (payJuice); createMoneyFly(target) without it (crypt / mine run pill) = one labelled gem per payment as before. pending() + onLand(): core/hud.ts shows the pill number minus money in the air and counts up from the first landing. markTip(): pour3d on a perfect pour; the next payment within TIP_MARK_MS 90 s is a big rich beat (audio3d.moneyIn rich = cues3d coinShower).
+- core/haptics.ts (pure table pay 12 / payRich 18 / perfect 30 / window 12 ms, 120 ms apart) + core/haptics3d.ts (haptic(kind), Settings > Effects Vibration, localStorage pb_vibration, row only where navigator.vibrate exists).
+- pour3d: RESULT_MS 600 hold after the release (data-result on .pour3d: squash keyframes + 8 .pour3d-flecks spans, pour3d.css).
+
 ## GEM STACKS + ONE MAGNET (coder 2 Dec; owner: "1 gem blue, 5 a bigger gem in another colour ... everything flies to the player"; no SAVE bump)
 - shared/src/gemStacks.ts: gemStacks(total, max = GEM_STACK_MAX_PIECES 12) = greedy split into GEM_DENOMS 500/100/25/5/1, largest first; over the cap the
   last piece carries the rest (value > denom, looks like gemDenomOf(value)); the total is ALWAYS exact (fast-check). Display + pickup only: amounts,

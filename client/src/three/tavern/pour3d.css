@@ -234,3 +234,68 @@
   pointer-events: none;
   filter: drop-shadow(0 2px 0 rgba(24, 20, 37, 0.6));
 }
+
+/* LF3 POUR MOMENT (pour3d.ts RESULT_MS 600): after the release the gauge holds on its spot; the glass squashes (0.9 wide-low, then
+   1.05 tall) and settles, and 8 foam flecks fly from the rim (more lift and a gold tint on a perfect pour). Look only. */
+#ui .pour3d-flecks {
+  position: absolute;
+  left: 50%;
+  top: 38px; /* the glass's rim: under the cue pill (min 30 px) and the 6 px gap */
+  width: 0;
+  height: 0;
+}
+#ui .pour3d-flecks i {
+  position: absolute;
+  left: -3px;
+  top: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #f6e8c8;
+  box-shadow: 0 1px 0 #c28569;
+  opacity: 0;
+}
+#ui .pour3d[data-result] .pour3d-glass {
+  animation: pour3d-squash 600ms cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  transform-origin: 50% 100%;
+}
+#ui .pour3d[data-result] .pour3d-flecks i {
+  animation: pour3d-fleck 560ms ease-out both;
+}
+#ui .pour3d[data-result='perfect'] .pour3d-flecks i {
+  background: #fee761;
+  box-shadow: 0 0 4px #feae34;
+}
+#ui .pour3d[data-result] .pour3d-cue {
+  visibility: hidden;
+}
+@keyframes pour3d-squash {
+  0% {
+    transform: scale(1.1, 0.9);
+  }
+  35% {
+    transform: scale(0.96, 1.05);
+  }
+  100% {
+    transform: scale(1, 1);
+  }
+}
+@keyframes pour3d-fleck {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) scale(1);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx, 0), calc(var(--dy, -20px) + 14px)) scale(0.5);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ui .pour3d[data-result] .pour3d-glass,
+  #ui .pour3d[data-result] .pour3d-flecks i {
+    animation: none;
+  }
+}

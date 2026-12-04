@@ -53,6 +53,7 @@ describe('cues are soft, finite and short', () => {
     ['clink', C.mugClink(r)],
     ['kaChing', C.kaChing()],
     ['pillClink', C.pillClink(4, 1)],
+    ['coinShower', C.coinShower()],
     ['cheer', C.cheer(3, r)],
     ['laugh', C.laugh(r)],
     ['party', C.partyCheer(r)],
@@ -92,6 +93,17 @@ describe('cues are soft, finite and short', () => {
     expect(g(big)).toBeGreaterThan(g(small));
     expect(cueMs(big)).toBeLessThanOrEqual(400);
     expect(C.pillClink(9, 2).length).toBe(4);
+  });
+  it('RJ2 pill clink ladder: +7 semitones is a fifth higher and quieter with the gain', () => {
+    const a = C.pillClink(1, 0)[0]!;
+    const b = C.pillClink(1, 0, 7, 0.5)[0]!;
+    expect(b.t === 'tone' && a.t === 'tone' ? b.f0 / a.f0 : 0).toBeCloseTo(2 ** (7 / 12));
+    expect(b.g).toBeCloseTo(a.g * 0.5);
+  });
+  it('LF3 coin shower (rich landing): quiet and under half a second', () => {
+    const p = C.coinShower();
+    for (const x of p) expect(x.g).toBeLessThanOrEqual(0.03);
+    expect(cueMs(p)).toBeLessThanOrEqual(500);
   });
   it('a bigger cheer has more voices, the bell rings as often as asked', () => {
     expect(C.cheer(3, () => 0.5).length).toBeGreaterThan(C.cheer(1, () => 0.5).length);

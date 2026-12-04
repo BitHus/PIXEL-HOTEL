@@ -16,7 +16,11 @@ import { clockText } from '../tavern/nightText.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 import { announceEvent, mountEventPennant } from './eventPennant3d.ts';
 import { weekIndexOf } from '@pixel-hotel/shared';
+import { moneyFly } from '../fx/moneyFly3d.ts';
+import { countUpMs, countUpValue } from '../fx/gemBeat.ts';
 import './hud3d.css';
+
+const countReduced = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 import './toastLane3d.css';
 
 export interface HudHooks {
@@ -185,8 +189,42 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   col.append(worlds, catalog, slot);
   ui.append(info, top, col);
 
+  // LF3 PAY JUICE: the gem pill COUNTS UP when flying money lands (fx/moneyFly3d.ts): it shows its number minus the gems still in the
+  // air, so a payment is seen arriving instead of the number jumping before the coins get there. Spending (a lower number) shows at once.
+  // RJ1: the count starts at the FIRST landing (300 / 500 / 700 / 900 ms by size, ease-out), fixed-width digits (the pill never wobbles),
+  // ends exactly on the API total with an 80 ms brightening of the digits.
+  const money = moneyFly();
+  gems.text.style.fontVariantNumeric = 'tabular-nums';
+  let gemTarget = 0;
+  let gemShown: number | null = null;
+  let countRaf = 0;
+  const showGems = (): void => {
+    const want = gemTarget - money.pending();
+    if (gemShown === null || (want < gemShown && money.pending() === 0) || countReduced()) {
+      cancelAnimationFrame(countRaf);
+      countRaf = 0;
+      gemShown = Math.max(0, gemTarget - (countReduced() ? 0 : money.pending()));
+      gems.text.textContent = String(gemShown);
+      return;
+    }
+    if (want <= gemShown) return; // money still in the air: hold the number, it counts up on landing
+    cancelAnimationFrame(countRaf);
+    const from = gemShown;
+    const start = performance.now();
+    const ms = countUpMs(want - from);
+    const step = (): void => {
+      const k = (performance.now() - start) / ms;
+      gemShown = countUpValue(from, want, k);
+      gems.text.textContent = String(gemShown);
+      countRaf = k < 1 ? requestAnimationFrame(step) : 0;
+      if (k >= 1 && typeof gems.text.animate === 'function') gems.text.animate([{ filter: 'brightness(1.8)' }, { filter: 'brightness(1)' }], { duration: 80 });
+    };
+    step();
+  };
+  money.onLand(showGems);
+
   let nightOn = false;
-  const setOpen = (open: boolean): void => {
+  const setOpen =(open: boolean): void => {
     signBtn.replaceChildren(pixelIcon(open ? HUD_ICON.open : HUD_ICON.shut));
     signBtn.classList.toggle('on', open);
     signBtn.title = open ? 'The tavern is OPEN: tap to close, hold to ring the bell' : 'The tavern is SHUT: tap to open';
@@ -197,7 +235,8 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
     info,
     menu,
     setGold(g) {
-      gems.text.textContent = String(g);
+      gemTarget = g;
+      showGems();
     },
     setTradeGold(g) {
       gold.text.textContent = String(g);

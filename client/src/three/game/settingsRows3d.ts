@@ -13,6 +13,7 @@ import { audio3d } from '../audio/audio3d.ts';
 import { autoCarryOn } from '../tavern/serveLoop.ts';
 import { cameraSnap, setCameraSnap } from '../core/cameraPrefs.ts';
 import { watchContextLoss3d } from '../core/contextLoss3d.ts';
+import { canVibrate, setVibrationOn, vibrationOn } from '../core/haptics3d.ts';
 import { type DebugStats3d, setupDebugStats3d } from '../core/debugStats3d.ts';
 import type { GameMenu } from '../core/gameMenu3d.ts';
 import type { MoveModes3d } from '../core/inputRouter3d.ts';
@@ -53,6 +54,15 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
     h.particles.setLevel(effects);
     writeEffects(effects);
   }, 'Full: steam, drips and dust puffs. Light: fewer of them, easier on slow phones');
+  // HF1 HAPTICS (core/haptics3d.ts): a short buzz when guests pay and on a perfect pour; only on devices that can buzz (default on).
+  if (canVibrate()) {
+    menu.addSetting(
+      () => `Vibration: ${vibrationOn() ? 'on' : 'off'}`,
+      () => setVibrationOn(!vibrationOn()),
+      'A tiny buzz when a guest pays and on a perfect pour',
+      'Effects',
+    );
+  }
   // 2.9 PHONE QUALITY TIER (core/quality3d.ts): Auto -> High -> Medium -> Low; a device pref, applied at once (sharp edges after a reload).
   const quality = activeQuality();
   if (quality) {

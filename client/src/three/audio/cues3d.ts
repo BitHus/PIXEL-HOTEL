@@ -46,17 +46,29 @@ export function kaChing(): CuePart[] {
 /**
  * 2.26 EUI9: money lands in the gem pill. `clinks` (1..4) small coin notes 55 ms apart; `low` 0..1 lowers and warms them (a bigger
  * amount sounds heavier: 2349 Hz down to about 1250 Hz) and makes them a little louder.
+ * RJ2: `semis` shifts the pitch (the ladder: +1 semitone per quick payment, -12 .. 12) and `gain` scales the volume (0 .. 1).
  */
-export function pillClink(clinks: number, low: number): CuePart[] {
+export function pillClink(clinks: number, low: number, semis = 0, gain = 1): CuePart[] {
   const n = Math.max(1, Math.min(4, Math.round(clinks)));
   const l = clamp01(low);
-  const base = 2349 * 2 ** (-0.9 * l);
-  const g = 0.03 + 0.025 * l;
+  const base = 2349 * 2 ** (-0.9 * l) * 2 ** (Math.max(-12, Math.min(12, semis)) / 12);
+  const g = (0.03 + 0.025 * l) * clamp01(gain);
   const parts: CuePart[] = [];
   for (let i = 0; i < n; i++) {
     const f = base * (i % 2 ? 1.122 : 1);
     parts.push({ t: 'tone', wave: 'triangle', f0: f, f1: f, s: 0.12, g, delay: i * 0.055 });
   }
+  return parts;
+}
+
+/**
+ * LF3 PAY JUICE: the RICH landing (a perfect-pour tip or 25+ gems) over the pill clinks: a quick rising sparkle of five soft bell notes
+ * (a small "shimmer" up the scale) and a warm low ring under it. Quiet (gains 0.012 .. 0.03), under half a second.
+ */
+export function coinShower(): CuePart[] {
+  const notes = [1568, 1760, 2093, 2349, 2794];
+  const parts: CuePart[] = notes.map((f, i) => ({ t: 'tone', wave: 'sine', f0: f, f1: f, s: 0.14, g: 0.03 - i * 0.004, delay: 0.06 + i * 0.045 }));
+  parts.push({ t: 'tone', wave: 'triangle', f0: 784, f1: 784, s: 0.3, g: 0.02, delay: 0.02 });
   return parts;
 }
 

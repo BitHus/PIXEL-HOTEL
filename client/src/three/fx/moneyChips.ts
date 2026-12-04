@@ -57,20 +57,32 @@ export interface ScreenPoint {
   y: number;
 }
 
+export interface ChipPose {
+  x: number;
+  y: number;
+  scale: number;
+  opacity: number;
+}
+
 /**
  * Where the chip is at share k (0..1) of its flight: a quick hop up first, then an arc into the target (ease-in-out along a quadratic
  * curve whose control point sits above the start), plus its scale (pops to 1.15, then shrinks to 0.55 as it enters the pill) and opacity.
+ * LF3: written into `out` (one pose per sprite, no allocation per frame); `bend` (-0.2 .. 0.2) moves the control point sideways.
  */
-export function chipAt(from: ScreenPoint, to: ScreenPoint, k: number): { x: number; y: number; scale: number; opacity: number } {
+export function chipAt(from: ScreenPoint, to: ScreenPoint, k: number, out: ChipPose = { x: 0, y: 0, scale: 1, opacity: 1 }, bend = 0): ChipPose {
   const c = Math.min(1, Math.max(0, k));
   const e = c < 0.5 ? 2 * c * c : 1 - (-2 * c + 2) ** 2 / 2;
-  const ctrl = { x: from.x + (to.x - from.x) * 0.15, y: Math.min(from.y, to.y) - 60 };
+  const ctrl = { x: from.x + (to.x - from.x) * (0.15 + bend), y: Math.min(from.y, to.y) - 60 };
   const u = 1 - e;
   const x = u * u * from.x + 2 * u * e * ctrl.x + e * e * to.x;
   const y = u * u * from.y + 2 * u * e * ctrl.y + e * e * to.y;
   const scale = c < 0.15 ? 0.6 + (c / 0.15) * 0.55 : c < 0.8 ? 1.15 - ((c - 0.15) / 0.65) * 0.15 : 1 - ((c - 0.8) / 0.2) * 0.45;
   const opacity = c > 0.92 ? Math.max(0, (1 - c) / 0.08) : 1;
-  return { x, y, scale, opacity };
+  out.x = x;
+  out.y = y;
+  out.scale = scale;
+  out.opacity = opacity;
+  return out;
 }
 
 /** At most this many chips fly at once; more money while they fly is added to the newest chip (its label and look grow). */
@@ -98,4 +110,25 @@ export function addMoney(inAir: ChipFlight[], amount: number, nowMs: number): { 
   const chip = { amount: n, bornMs: nowMs };
   inAir.push(chip);
   return { chip, isNew: true };
+}
+
+// LF3 PAY JUICE (4 Dec, owner: "show the gems arriving when a guest paid"): the beat itself (burst, sprites, count-up, anti-fatigue) is
+// fx/gemBeat.ts; here the tip mark and the "+N" pop at the payer.
+
+/** A perfect pour marks the next payment "rich" (the tip is paid on delivery, later): the mark lasts this long (ms). */
+export const TIP_MARK_MS = 90_000;
+/** How long the "+N" at the payer rises and fades (ms). */
+export const PAY_POP_MS = 760;
+
+/** True while a perfect pour's mark (`markAt`, ms, null = none) still counts at `nowMs`. */
+export function tipActive(markAt: number | null, nowMs: number): boolean {
+  return markAt !== null && nowMs >= markAt && nowMs - markAt <= TIP_MARK_MS;
+}
+
+/** The "+N" at the payer at share k (0..1) of PAY_POP_MS: pops to 1.2 and settles, rises 26 px, fades in the last third. */
+export function payPopAt(k: number): { dy: number; scale: number; opacity: number } {
+  const c = Math.min(1, Math.max(0, k));
+  const scale = c < 0.15 ? 0.5 + (c / 0.15) * 0.7 : c < 0.3 ? 1.2 - ((c - 0.15) / 0.15) * 0.2 : 1;
+  const opacity = c < 0.66 ? 1 : Math.max(0, (1 - c) / 0.34);
+  return { dy: -26 * (1 - (1 - c) ** 2), scale, opacity };
 }

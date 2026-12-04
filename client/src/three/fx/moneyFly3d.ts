@@ -1,24 +1,48 @@
-// 2.26 EUI9 MONEY FEEDBACK (+ GX7 chips by size): a "+N" chip that flies from where the money came from (a paid table, a gem picked up)
-// into the gem pill of the top bar; on arrival the pill pulses once in the chip's colour and a few coin clinks play (more, lower and
-// louder for a bigger amount). The chip wears the ground gem of its denomination (fx/moneyChips.ts chipLookOf), so ground, chip and pill
-// say the same thing. Display only: the HUD number is set by the caller as before (no rule, no money here).
-// One fixed layer over the page, no pointer events (never eats a tap); one rAF loop only while chips fly; reduced motion = pulse only.
+// 2.26 EUI9 MONEY FEEDBACK (+ GX7 chips by size): money flies from where it came from (a paid table, a gem picked up) into the gem pill
+// of the top bar; the pill kicks in the gem's colour and coin clinks play. The gems wear the ground gem of their denomination
+// (fx/moneyChips.ts chipLookOf), so ground, flight and pill say the same thing. Display only (no rule, no money here).
+// LF3 + RJ1-RJ3 THE GEM BEAT (owner 4 Dec: "show the gems arriving"; docs/RESEARCH-PHONE-MAP-HUD-JUICE-4DEC.md section 3; numbers in
+// fx/gemBeat.ts): a payment BURSTS 3-8 gem sprites at the payer (120 ms), they fly with a 40 ms stagger on bent arcs into the pill, the
+// first carries the "+N" and a small "+N" pops at the payer; the FIRST landing kicks the pill (1.18, big 1.25), buzzes once (Settings >
+// Effects 'Vibration') and settles the money, so core/hud.ts counts the number up from there (pending() / onLand). Repeats stay calm:
+// payments in a row join the beat in flight, one full beat per 400 ms, routine streaks get small beats (one sprite, no buzz), big beats
+// (first of the session, a big sum, a perfect-pour tip via markTip) never twice in 3 s; the clink climbs a semitone per quick payment.
+// Reduced motion: no flight and no kick: the "+N" fades in beside the pill, the number changes at once, the clink and buzz stay.
+// One fixed layer, no pointer events (never eats a tap); pooled sprite nodes; one rAF loop only while something moves.
 import { audio3d } from '../audio/audio3d.ts';
-import { addMoney, chipAt, chipLookOf, chipText, flyMs, type ChipFlight, type ChipLook, type ScreenPoint } from './moneyChips.ts';
+import { haptic } from '../core/haptics3d.ts';
+import {
+  BEAT_SPRITES_MAX, beatSprites, bendOf, BURST_MS, type BeatKind, type BeatMemo, classifyBeat, joinBeat, type Ladder, ladderStep, landingClink,
+  newBeatMemo, pillKick, scatterOf, SPRITE_STAGGER_MS,
+} from './gemBeat.ts';
+import { chipAt, chipLookOf, chipText, flyMs, PAY_POP_MS, payPopAt, tipActive, type ChipLook, type ChipPose, type ScreenPoint } from './moneyChips.ts';
 
-// GEM R3: the chip wears the SMALL baked gem of its denomination (ui/icons/gem-small.png = 1, gem-small-<5|25|100|500>.png; a 6-sided kite
-// that keeps its diamond outline at 12-24 px; fx/gemIconBake.ts). The PNG has some air round the gem, so the box is a quarter bigger.
+// GEM R3: the gems wear the SMALL baked gem of their denomination (ui/icons/gem-small.png = 1, gem-small-<5|25|100|500>.png; a 6-sided
+// kite that keeps its diamond outline at 12-24 px; fx/gemIconBake.ts). The PNG has some air round the gem, so the box is a quarter bigger.
 const SMALL_GEMS = import.meta.glob('../../assets/ui/icons/gem-small*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const smallGemUrl = (denom: number): string | undefined =>
   Object.entries(SMALL_GEMS).find(([p]) => p.endsWith(denom === 1 ? '/gem-small.png' : `/gem-small-${denom}.png`))?.[1];
 
+export interface FlyOpts {
+  /** This money carries a perfect-pour tip (else the last markTip() within TIP_MARK_MS counts): a big, rich beat. */
+  tipped?: boolean;
+}
+
 export interface MoneyFly {
-  /** Money `amount` came from screen point `from` (CSS px, page coordinates); after `delayMs` a chip flies into the gem pill. */
-  fly(from: ScreenPoint, amount: number, delayMs?: number): void;
-  /** No source point (a quest reward, a panel): just pulse the pill and clink. */
+  /** Money `amount` came from screen point `from` (CSS px, page coordinates); after `delayMs` the gems fly into the gem pill. */
+  fly(from: ScreenPoint, amount: number, delayMs?: number, opts?: FlyOpts): void;
+  /** No source point (a quest reward, a panel): just kick the pill and clink. */
   pulse(amount: number): void;
-  /** Chips flying now (tests, e2e). */
+  /** LF3: a perfect pour happened; the next payment (within TIP_MARK_MS) lands as a big, rich beat. */
+  markTip(): void;
+  /** LF3: gems announced by fly() that have not landed in the pill yet (the pill shows its number minus this). */
+  pending(): number;
+  /** LF3: called when money landed (or was settled without a flight): the pill counts up. */
+  onLand(cb: () => void): void;
+  /** Beats in the air now (tests, e2e). */
   inAir(): number;
+  /** Gem sprites in the air now (tests, e2e). */
+  spritesInAir(): number;
 }
 
 /** The gem pill of the 3D top bar (core/hud.ts), or null when it is hidden or not built. */
@@ -27,48 +51,99 @@ function findPill(): HTMLElement | null {
   return p && !p.hidden && p.offsetParent !== null ? p : null;
 }
 
-interface Flying {
+interface Beat {
+  amount: number;
+  /** Money of this beat not yet given to the pill (settled on the first landing, joined money on the next one). */
+  unsettled: number;
+  kind: BeatKind;
+  rich: boolean;
+  born: number;
+  ladder: number;
+  landings: number;
+  live: number;
+  label: Sprite | null;
+}
+
+/** A pooled gem sprite (the first of a beat carries the "+N"). */
+interface Sprite {
   node: HTMLElement;
   gem: HTMLElement;
   text: HTMLElement;
-  flight: ChipFlight;
+  beat: Beat | null;
   from: ScreenPoint;
-  born: number;
+  /** Burst offset from the source (px). */
+  sx: number;
+  sy: number;
+  launchAt: number;
   dur: number;
+  bend: number;
+  live: boolean;
+  pose: ChipPose;
+  start: ScreenPoint;
 }
 
+/** A pooled "+N" at the payer (or beside the pill under reduced motion). */
+interface Pop {
+  node: HTMLElement;
+  at: ScreenPoint;
+  born: number;
+  live: boolean;
+  still: boolean;
+}
+
+const POP_POOL = 6;
+const SPRITE_POOL = BEAT_SPRITES_MAX * 2;
+/** pending() forgets money that has not landed this long after the last fly() (a lost timer never freezes the pill). */
+const PENDING_STALE_MS = 4000;
+
 const reducedMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+const onScreen = (p: ScreenPoint): boolean => p.x >= 0 && p.y >= 0 && p.x <= innerWidth && p.y <= innerHeight;
 
 /** GEM R1 fallback silhouette (no baked PNG): flat table, round shoulders, blunt tip. */
 const CHIP_CLIP = 'polygon(25% 0, 75% 0, 92% 12%, 100% 28%, 100% 34%, 62% 100%, 38% 100%, 0 34%, 0 28%, 8% 12%)';
+const OUTLINE_TEXT = '-1px 0 #181425, 1px 0 #181425, 0 -1px #181425, 0 1px #181425, 0 2px #181425';
 
-/** Paints a chip's gem and text in a look (the chip can grow while it flies when more money joins it). */
-function paint(f: Pick<Flying, 'node' | 'gem' | 'text'>, look: ChipLook, amount: number): void {
-  const g = f.gem.style;
+/** Paints a gem box in a look (`scale` < 1 for the plain sprites). */
+function paintGem(gem: HTMLElement, look: ChipLook, scale = 1): void {
+  const g = gem.style;
   const url = smallGemUrl(look.denom);
-  g.width = g.height = `${Math.round(look.gemPx * (url ? 1.25 : 1))}px`;
+  g.width = g.height = `${Math.round(look.gemPx * scale * (url ? 1.25 : 1))}px`;
   // the baked gem; without the PNG (tests) the R1 fallback: lit table on top, then the pavilion lit left / shaded right
   g.background = url
     ? `url(${url}) center / contain no-repeat`
     : `linear-gradient(to bottom, ${look.light} 0 30%, transparent 30%), linear-gradient(90deg, ${look.mid} 0 55%, ${look.dark} 55%)`;
   g.clipPath = url ? 'none' : CHIP_CLIP;
-  f.text.textContent = chipText(amount);
-  f.text.style.fontSize = `${look.fontPx}px`;
-  f.text.style.color = look.text;
 }
 
+const place = (node: HTMLElement, x: number, y: number, scale: number, opacity: number): void => {
+  node.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -50%) scale(${scale.toFixed(3)})`;
+  node.style.opacity = opacity.toFixed(3);
+};
+
 let shared: MoneyFly | null = null;
-/** The page's one money feedback (one layer; tavern, and later the crypt / mine / realm gem pickups, all fly into the same pill). */
+/** The page's one money feedback (tavern pay; the full gem beat). */
 export function moneyFly(): MoneyFly {
-  shared ??= createMoneyFly();
+  shared ??= createMoneyFly(findPill, { payJuice: true });
   return shared;
 }
 
-export function createMoneyFly(target: () => HTMLElement | null = findPill): MoneyFly {
+/**
+ * A money feedback into `target`. payJuice = the full gem beat (burst, several sprites, "+N" pop, buzz, anti-fatigue, pitch ladder);
+ * without it (run gem pickups into the run's own pill) one labelled gem flies per payment, as before.
+ */
+export function createMoneyFly(target: () => HTMLElement | null = findPill, opts: { payJuice?: boolean } = {}): MoneyFly {
+  const juice = opts.payJuice === true;
   let layer: HTMLElement | null = null;
-  const air: ChipFlight[] = [];
-  const flying: Flying[] = [];
+  const beats: Beat[] = [];
+  const sprites: Sprite[] = [];
+  const pops: Pop[] = [];
+  const landCbs: (() => void)[] = [];
+  const memo: BeatMemo = newBeatMemo();
+  const ladder: Ladder = { step: 0, lastAt: null };
   let raf = 0;
+  let pendingGems = 0;
+  let lastFlyAt = 0;
+  let tipAt: number | null = null;
 
   const ensureLayer = (): HTMLElement => {
     if (layer?.isConnected) return layer;
@@ -76,21 +151,33 @@ export function createMoneyFly(target: () => HTMLElement | null = findPill): Mon
     layer.className = 'money-fly-layer';
     Object.assign(layer.style, { position: 'fixed', inset: '0', pointerEvents: 'none', zIndex: '60', overflow: 'hidden' });
     document.body.appendChild(layer);
+    // a fresh layer (the old one went with the page): the pooled nodes go into it again
+    for (const s of sprites) layer.appendChild(s.node);
+    for (const p of pops) layer.appendChild(p.node);
     return layer;
   };
 
-  const pulseNow = (amount: number): void => {
-    const look = chipLookOf(amount);
-    audio3d.moneyIn(look.clinks, look.pitch);
+  const settle = (amount: number): void => {
+    if (amount <= 0) return;
+    pendingGems = Math.max(0, pendingGems - amount);
+    for (const cb of landCbs) cb();
+  };
+
+  /** The pill's kick (no scale under reduced motion: a brightening only, colour is not motion). */
+  const kickPill = (kind: BeatKind, first: boolean, look: ChipLook): void => {
     const pill = target();
     if (!pill || typeof pill.animate !== 'function') return;
+    const k = pillKick(kind, first);
+    const still = reducedMotion();
+    const peak = still ? 'none' : `scale(${k.scale})`;
+    const glow = first ? `0 0 ${kind === 'big' ? 16 : 12}px 3px ${look.mid}` : `0 0 6px 1px ${look.mid}`;
     pill.animate(
       [
-        { transform: 'scale(1)', filter: 'brightness(1)', boxShadow: '0 0 0 0 transparent' },
-        { transform: `scale(${look.pulseScale})`, filter: 'brightness(1.35)', boxShadow: `0 0 12px 3px ${look.mid}`, offset: 0.3 },
-        { transform: 'scale(1)', filter: 'brightness(1)', boxShadow: '0 0 0 0 transparent' },
+        { transform: 'none', filter: 'brightness(1)', boxShadow: '0 0 0 0 transparent' },
+        { transform: peak, filter: 'brightness(1.35)', boxShadow: glow, offset: k.upMs / (k.upMs + k.downMs) },
+        { transform: 'none', filter: 'brightness(1)', boxShadow: '0 0 0 0 transparent' },
       ],
-      { duration: look.pulseMs, easing: 'ease-out' },
+      { duration: still ? 300 : k.upMs + k.downMs, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' },
     );
   };
 
@@ -102,75 +189,256 @@ export function createMoneyFly(target: () => HTMLElement | null = findPill): Mon
     return { x: r.left + Math.min(22, r.width / 2), y: r.top + r.height / 2 };
   };
 
-  const land = (f: Flying): void => {
-    f.node.remove();
-    flying.splice(flying.indexOf(f), 1);
-    air.splice(air.indexOf(f.flight), 1);
-    pulseNow(f.flight.amount);
+  /** A "+N" (pooled): rising at the payer, or still beside the pill (reduced motion: fade in 150 ms, out 400 ms). */
+  const popAt = (at: ScreenPoint, amount: number, look: ChipLook, still: boolean): void => {
+    let p = pops.find((x) => !x.live);
+    if (!p && pops.length < POP_POOL) {
+      const node = document.createElement('b');
+      node.className = 'money-pop';
+      Object.assign(node.style, {
+        position: 'absolute', left: '0', top: '0', opacity: '0', fontFamily: 'var(--font)', fontWeight: 'normal', lineHeight: '1',
+        whiteSpace: 'nowrap', textShadow: OUTLINE_TEXT, willChange: 'transform, opacity',
+      });
+      p = { node, at: { x: 0, y: 0 }, born: 0, live: false, still: false };
+      pops.push(p);
+      ensureLayer().appendChild(node);
+    }
+    if (!p) p = pops.reduce((a, b) => (a.born <= b.born ? a : b));
+    p.at.x = at.x;
+    p.at.y = at.y;
+    p.born = performance.now();
+    p.live = true;
+    p.still = still;
+    p.node.textContent = chipText(amount);
+    p.node.style.fontSize = `${look.fontPx + 2}px`;
+    p.node.style.color = look.text;
+    kick();
+  };
+
+  const takeSprite = (): Sprite | null => {
+    let s = sprites.find((x) => !x.live);
+    if (!s && sprites.length < SPRITE_POOL) {
+      const node = document.createElement('div');
+      node.className = 'money-chip';
+      Object.assign(node.style, { position: 'absolute', left: '0', top: '0', display: 'flex', alignItems: 'center', gap: '3px', opacity: '0', willChange: 'transform, opacity', whiteSpace: 'nowrap' });
+      const gem = document.createElement('i');
+      Object.assign(gem.style, { display: 'block', filter: 'drop-shadow(0 1px 0 #181425)' });
+      const text = document.createElement('b');
+      Object.assign(text.style, { fontFamily: 'var(--font)', fontWeight: 'normal', lineHeight: '1', textShadow: OUTLINE_TEXT });
+      node.append(gem, text);
+      s = {
+        node, gem, text, beat: null, from: { x: 0, y: 0 }, sx: 0, sy: 0, launchAt: 0, dur: 0, bend: 0, live: false,
+        pose: { x: 0, y: 0, scale: 1, opacity: 1 }, start: { x: 0, y: 0 },
+      };
+      sprites.push(s);
+      ensureLayer().appendChild(node);
+    }
+    return s ?? null;
+  };
+
+  const labelBeat = (b: Beat): void => {
+    const s = b.label;
+    if (!s || !s.live) return;
+    const look = chipLookOf(b.amount);
+    paintGem(s.gem, look);
+    s.text.textContent = chipText(b.amount);
+    s.text.style.fontSize = `${look.fontPx}px`;
+    s.text.style.color = look.text;
+  };
+
+  /** Sends sprite `i` of beat `b` (index 0 = the labelled one). */
+  const sendSprite = (b: Beat, from: ScreenPoint, to: ScreenPoint, i: number, n: number, launchAt: number, burst: boolean): void => {
+    const s = takeSprite();
+    if (!s) return;
+    const sc = burst ? scatterOf(i, n) : { x: 0, y: 0 };
+    s.beat = b;
+    s.from.x = from.x;
+    s.from.y = from.y;
+    s.sx = sc.x;
+    s.sy = sc.y;
+    s.start.x = from.x + sc.x;
+    s.start.y = from.y + sc.y;
+    s.launchAt = launchAt;
+    s.dur = flyMs(Math.hypot(to.x - s.start.x, to.y - s.start.y));
+    s.bend = burst ? bendOf(i) : 0;
+    s.live = true;
+    b.live++;
+    const look = chipLookOf(b.amount);
+    if (b.label === null) {
+      b.label = s;
+      s.text.hidden = false;
+      labelBeat(b);
+    } else {
+      s.text.hidden = true;
+      paintGem(s.gem, look, 0.75);
+    }
+    place(s.node, from.x, from.y, 0.6, burst ? 0 : 1);
+  };
+
+  const landSprite = (s: Sprite): void => {
+    s.live = false;
+    s.node.style.opacity = '0';
+    const b = s.beat;
+    s.beat = null;
+    if (!b) return;
+    if (b.label === s) b.label = null;
+    b.live--;
+    const first = b.landings === 0;
+    const look = chipLookOf(b.amount);
+    if (juice) {
+      const c = landingClink(b.ladder, b.landings);
+      if (c) audio3d.moneyIn(1, look.pitch, first && b.rich, c.semis, c.gain);
+      if (first && b.kind !== 'small') haptic(b.kind === 'big' ? 'payRich' : 'pay');
+    } else if (first) audio3d.moneyIn(look.clinks, look.pitch);
+    b.landings++;
+    kickPill(b.kind, first, look);
+    const owed = b.unsettled;
+    b.unsettled = 0;
+    if (b.live === 0) beats.splice(beats.indexOf(b), 1);
+    settle(owed);
   };
 
   const frame = (): void => {
     raf = 0;
     const now = performance.now();
     const to = pillPoint();
-    for (const f of [...flying]) {
-      const k = (now - f.born) / f.dur;
-      if (k >= 1 || !to) {
-        land(f);
+    let busy = false;
+    for (const s of sprites) {
+      if (!s.live) continue;
+      if (!to) {
+        landSprite(s);
         continue;
       }
-      const p = chipAt(f.from, to, k);
-      f.node.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y)}px) translate(-50%, -50%) scale(${p.scale.toFixed(3)})`;
-      f.node.style.opacity = p.opacity.toFixed(3);
+      busy = true;
+      if (now < s.launchAt) {
+        // the burst: scatter from the payer (ease-out), then wait for its launch
+        const b = s.beat!;
+        const k = Math.min(1, Math.max(0, (now - b.born) / BURST_MS));
+        const e = 1 - (1 - k) ** 3;
+        place(s.node, s.from.x + s.sx * e, s.from.y + s.sy * e, 0.6 + 0.4 * e, k > 0 ? 1 : 0);
+        continue;
+      }
+      const k = (now - s.launchAt) / s.dur;
+      if (k >= 1) {
+        landSprite(s);
+        continue;
+      }
+      chipAt(s.start, to, k, s.pose, s.bend);
+      place(s.node, s.pose.x, s.pose.y, s.pose.scale * (s.text.hidden ? 0.9 : 1), s.pose.opacity);
     }
-    if (flying.length > 0) raf = requestAnimationFrame(frame);
+    for (const p of pops) {
+      if (!p.live) continue;
+      const k = (now - p.born) / (p.still ? 550 : PAY_POP_MS);
+      if (k >= 1) {
+        p.live = false;
+        p.node.style.opacity = '0';
+        continue;
+      }
+      busy = true;
+      if (p.still) {
+        // reduced motion: a fade only (in 150 ms, hold, out 400 ms)
+        const ms = k * 550;
+        const o = ms < 150 ? ms / 150 : Math.max(0, 1 - (ms - 150) / 400);
+        place(p.node, p.at.x, p.at.y, 1, o);
+      } else {
+        const s = payPopAt(k);
+        place(p.node, p.at.x, p.at.y + s.dy, s.scale, s.opacity);
+      }
+    }
+    if (busy) raf = requestAnimationFrame(frame);
+  };
+  function kick(): void {
+    if (!raf) raf = requestAnimationFrame(frame);
+  }
+
+  /** No flight (reduced motion, off-screen source, no pill): clink, buzz, kick (or brighten), the number changes at once. */
+  const instant = (amount: number, kind: BeatKind, rich: boolean, step: number): void => {
+    const look = chipLookOf(amount);
+    if (juice) {
+      const c = landingClink(step, 0)!;
+      audio3d.moneyIn(1, look.pitch, rich, c.semis, c.gain);
+      if (kind !== 'small') haptic(kind === 'big' ? 'payRich' : 'pay');
+    } else audio3d.moneyIn(look.clinks, look.pitch);
+    kickPill(kind, true, look);
+    if (juice && reducedMotion()) {
+      const to = pillPoint();
+      if (to) popAt({ x: to.x - 8, y: to.y + 26 }, amount, look, true);
+    }
+    settle(amount);
   };
 
-  const launch = (from: ScreenPoint, amount: number): void => {
-    if (document.hidden) return;
-    const to = pillPoint();
-    if (!to || reducedMotion()) return pulseNow(amount);
+  const launch = (from: ScreenPoint, amount: number, tipped: boolean): void => {
     const now = performance.now();
-    const r = addMoney(air, amount, now);
-    if (!r) return;
-    if (!r.isNew) {
-      // More money joined a chip in the air: its label (and look) grow, its flight goes on.
-      const f = flying.find((x) => x.flight === r.chip);
-      if (f) paint(f, chipLookOf(r.chip.amount), r.chip.amount);
+    if (document.hidden) return settle(amount);
+    const to = pillPoint();
+    // money in a row joins the beat in flight: its count grows, one more sprite, no new burst
+    const ji = juice ? joinBeat(beats.map((b) => b.born), now) : -1;
+    if (ji >= 0 && to && !reducedMotion()) {
+      const b = beats[ji]!;
+      b.amount += amount;
+      b.unsettled += amount;
+      b.rich ||= tipped;
+      labelBeat(b);
+      if (onScreen(from)) {
+        popAt(from, amount, chipLookOf(amount), false);
+        sendSprite(b, from, to, 1, 2, now, false);
+      }
+      kick();
       return;
     }
-    const node = document.createElement('div');
-    node.className = 'money-chip';
-    Object.assign(node.style, { position: 'absolute', left: '0', top: '0', display: 'flex', alignItems: 'center', gap: '3px', willChange: 'transform, opacity', whiteSpace: 'nowrap' });
-    const gem = document.createElement('i');
-    // the baked gem is smooth (GEM R2 rule); the fallback keeps the R1 cushion clip (set in paint)
-    Object.assign(gem.style, { display: 'block', filter: 'drop-shadow(0 1px 0 #181425)' });
-    const text = document.createElement('b');
-    Object.assign(text.style, {
-      fontFamily: 'var(--font)',
-      fontWeight: 'normal',
-      lineHeight: '1',
-      textShadow: '-1px 0 #181425, 1px 0 #181425, 0 -1px #181425, 0 1px #181425, 0 2px #181425',
-    });
-    node.append(gem, text);
-    const look = chipLookOf(amount);
-    const f: Flying = { node, gem, text, flight: r.chip, from, born: now, dur: flyMs(Math.hypot(to.x - from.x, to.y - from.y)) };
-    paint(f, look, amount);
-    node.style.transform = `translate(${Math.round(from.x)}px, ${Math.round(from.y)}px) translate(-50%, -50%) scale(0.6)`;
-    ensureLayer().appendChild(node);
-    flying.push(f);
-    if (!raf) raf = requestAnimationFrame(frame);
+    const kind: BeatKind = juice ? classifyBeat(memo, amount, now, tipped) : 'full';
+    const rich = tipped || kind === 'big';
+    const step = juice ? ladderStep(ladder, now) : 0;
+    const n = juice ? beatSprites(kind, amount, sprites.filter((s) => s.live).length) : 1;
+    if (!to || reducedMotion() || !onScreen(from) || n === 0) return instant(amount, kind, rich, step);
+    const b: Beat = { amount, unsettled: amount, kind, rich, born: now, ladder: step, landings: 0, live: 0, label: null };
+    beats.push(b);
+    const burst = juice && kind !== 'small';
+    for (let i = 0; i < n; i++) sendSprite(b, from, to, i, n, now + (burst ? BURST_MS : 0) + i * SPRITE_STAGGER_MS, burst);
+    if (b.live === 0) {
+      beats.pop();
+      return instant(amount, kind, rich, step);
+    }
+    if (juice) popAt({ x: from.x, y: from.y - 14 }, amount, chipLookOf(amount), false);
+    kick();
   };
 
   return {
-    fly(from, amount, delayMs = 0) {
+    fly(from, amount, delayMs = 0, o) {
       if (!(amount >= 1)) return;
-      if (delayMs > 0) window.setTimeout(() => launch(from, amount), delayMs);
-      else launch(from, amount);
+      const n = Math.floor(amount);
+      const now = performance.now();
+      // the tip mark is taken by this payment (one perfect pour = one rich landing)
+      const tipped = o?.tipped === true || tipActive(tipAt, now);
+      if (tipped) tipAt = null;
+      pendingGems += n;
+      lastFlyAt = now;
+      const at = { x: from.x, y: from.y };
+      if (delayMs > 0) window.setTimeout(() => launch(at, n, tipped), delayMs);
+      else launch(at, n, tipped);
+      // safety: a lost flight never keeps the pill low (pending() forgets it after PENDING_STALE_MS; the pill then catches up)
+      window.setTimeout(() => {
+        for (const cb of landCbs) cb();
+      }, delayMs + PENDING_STALE_MS + 50);
     },
     pulse(amount) {
-      if (amount >= 1 && !document.hidden) pulseNow(amount);
+      if (amount >= 1 && !document.hidden) {
+        const look = chipLookOf(amount);
+        audio3d.moneyIn(look.clinks, look.pitch);
+        kickPill('full', true, look);
+      }
     },
-    inAir: () => flying.length,
+    markTip() {
+      tipAt = performance.now();
+    },
+    pending() {
+      if (pendingGems > 0 && performance.now() - lastFlyAt > PENDING_STALE_MS) pendingGems = 0;
+      return pendingGems;
+    },
+    onLand(cb) {
+      landCbs.push(cb);
+    },
+    inAir: () => beats.length,
+    spritesInAir: () => sprites.filter((s) => s.live).length,
   };
 }
