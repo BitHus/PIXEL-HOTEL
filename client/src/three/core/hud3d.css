@@ -1132,12 +1132,21 @@ body:is(.in-realm3d, .in-mine3d, .in-crypt3d) #ui .regular-tags {
   min-height: var(--hud-toast-h);
   border-radius: var(--r-s);
 }
+/* TESTER 4 DEC NIGHT 5: two lines cut the longest calm lines with "..." ('Midwinter Lights is on: warm drinks, lanterns and the event
+   card in the Menu.' at 360 and on the desktop). A plain toast may use THREE lines; in the realm on a phone, where it is narrower (it ends
+   left of the Punch / Jump column), FOUR. Short lines stay one line; the chip toast (with a button) keeps its own one-line rule. */
 #ui .toast.toast.ui-hud:not(.toast-chip) .toast-text {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-clamp: 2;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
   overflow: hidden;
+}
+@media (max-width: 700px) {
+  body.in-realm3d #ui .toast.toast.ui-hud:not(.toast-chip) .toast-text {
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+  }
 }
 
 /* ===== FIXLIST O19 (ui, owner 3 Dec): PHONE PANEL OVER THE TOP ROW (visibility only; the panel placement is in game/progress3d.css) =====
