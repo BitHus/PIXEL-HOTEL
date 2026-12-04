@@ -35,6 +35,9 @@ export * from './pondStock.ts';
 export * from './toys.ts';
 // WG12 = first landmarks (fixed list, found once each, xp + one decor piece).
 export * from './landmarks.ts';
+// DC2 = the Surveyor's tasks (six pure checkers over the own land, the one-time chain; config/surveyor.ts comes with surveyor.ts).
+export * from './surveyChecks.ts';
+export * from './surveyor.ts';
 // DC15 = lantern hunt (5 hidden glimmers, cosmetic).
 export * from './lanternHunt.ts';
 // G6 = wild forage patches (seeded spots, real-time regrow, existing crops only).

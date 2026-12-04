@@ -1,0 +1,59 @@
+{
+  "note": "DC2 SURVEYOR'S TASKS: a one-time chain of 6 land jobs (shared/src/realm/surveyor.ts). ids match realm/surveyChecks.ts. gems are PROPOSALS (OWNER OPEN); gives = bag items handed over with the reward (the lantern block the last job needs). diagram rows are top to bottom; legend: # placed block, g ground, . air, p plant, L lantern block, ~ water or a gap.",
+  "name": "The Surveyor",
+  "intro": "The Surveyor walked your land and left six small jobs. No hurry: they wait for you.",
+  "allDone": "All six jobs stand. The Surveyor tips her hat: this land is in good hands.",
+  "locked": "Finish the land chapter of your first steps, then the Surveyor comes by.",
+  "tasks": [
+    {
+      "id": "floor",
+      "title": "Lay a floor",
+      "line": "Put down a level square of blocks, 3 by 3.",
+      "where": "Anywhere on your own land. Flat grass near your door is the easy spot.",
+      "diagram": { "view": "top", "rows": ["###", "###", "###"] },
+      "gems": 5
+    },
+    {
+      "id": "wall",
+      "title": "Raise a wall",
+      "line": "Build a wall 3 blocks long and 2 blocks high.",
+      "where": "Stack on blocks you laid yourself. One side must stay open.",
+      "diagram": { "view": "side", "rows": ["###", "###", "ggg"] },
+      "gems": 5
+    },
+    {
+      "id": "stair",
+      "title": "Build a stair",
+      "line": "Make 3 steps in a line, each one block higher. Then walk up.",
+      "where": "Any block works as a step. Keep the air above each step free.",
+      "diagram": { "view": "side", "rows": ["..#", ".##", "###", "ggg"] },
+      "gems": 8
+    },
+    {
+      "id": "plants",
+      "title": "Plant a row",
+      "line": "Plant 3 seeds side by side in a straight line.",
+      "where": "On grass, dirt or your own blocks. Food seeds want dirt or grass.",
+      "diagram": { "view": "side", "rows": ["ppp", "ggg"] },
+      "gems": 8
+    },
+    {
+      "id": "bridge",
+      "title": "Bridge a gap",
+      "line": "Span a gap with 3 blocks in a line, bank to bank.",
+      "where": "Dig a ditch 3 long and 2 deep, then lay blocks across the top. A block holds on to the block beside it.",
+      "diagram": { "view": "side", "rows": ["g###g", "g~~~g", "g~~~g", "ggggg"] },
+      "gems": 10,
+      "gives": { "lantern_block": 1 },
+      "givesLine": "The Surveyor leaves a lantern block for the last job."
+    },
+    {
+      "id": "lantern",
+      "title": "Light it",
+      "line": "Set a lantern block on top of a block you placed.",
+      "where": "A post by your door, the end of your bridge: your pick.",
+      "diagram": { "view": "side", "rows": ["L", "#", "g"] },
+      "gems": 12
+    }
+  ]
+}
