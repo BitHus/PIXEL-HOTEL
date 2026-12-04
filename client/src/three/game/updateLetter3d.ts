@@ -178,6 +178,8 @@ export function setupUpdateLetter3d(h: UpdateLetter3dHooks) {
     // LF1: one 44 px night disc (the seal inside, a candle dot), no caption pill; it follows the left column while it waits.
     const disc = el('span', 'letter-env-paper');
     disc.append(sealArt(l.seal, 2));
+    // TESTER 4 DEC DAY #2: a new save starts on the castle square, so the WELCOME disc shows there too (updateLetter3d.css).
+    if (welcome) env.classList.add('letter-env-welcome');
     env.append(disc);
     let place = 0;
     const open = (): void => {

@@ -59,9 +59,11 @@
 #ui:has(.confirm-shade) .letter-env,
 #ui:has(.em3d-back:not([hidden])) .letter-env,
 #ui:has(.letter-card:not([hidden])) .letter-env,
-#ui:has(.g2.forced) .letter-env { visibility: hidden; pointer-events: none; }
+#ui:has(.g2.forced) .letter-env:not(.letter-env-welcome) { visibility: hidden; pointer-events: none; }
 /* The square and the lake / realm water views: the disc floats over the scene there (tester 3 Dec C 6), so it waits out of sight. */
-body.in-square3d #ui .letter-env, body.in-lake3d #ui .letter-env, body.in-realm3d #ui .letter-env { visibility: hidden; pointer-events: none; }
+/* TESTER 4 DEC DAY #2: a new save starts on the square, so the WELCOME disc shows there (in the left column, under the guide lane); the
+   panel / question / wheel rules above still hide it. */
+body.in-square3d #ui .letter-env:not(.letter-env-welcome), body.in-lake3d #ui .letter-env, body.in-realm3d #ui .letter-env { visibility: hidden; pointer-events: none; }
 /* TESTER 4 DEC EVENING 1: in crypt and mine runs it could steal a thumb: it waits until the run ends. */
 body.in-crypt3d #ui .letter-env, body.in-mine3d #ui .letter-env { visibility: hidden; pointer-events: none; }
 

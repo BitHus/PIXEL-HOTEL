@@ -20,6 +20,7 @@ import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { guidePin } from '../game/guidePin.ts';
 import { squareFestival } from './squareFestival3d.ts';
+import { type ViewBox, townFillZoom, townOpenScroll } from './townMapView.ts';
 import './townMap3d.css';
 
 export interface TownMapHooks {
@@ -221,6 +222,8 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   let centreMe = false;
   let exitEls: HTMLButtonElement[] = [];
   let exits: TownExitView[] = [];
+  /** The last placed layout (stage px): the opening view keeps your tavern's pin and word in sight. */
+  let lastLay: ReturnType<typeof townBoardLayout> | null = null;
 
   // ---- Text widths: measured in the page with the label's own type, so a placed word is never wider than its box. ----
   const widths = new Map<string, number>();
@@ -248,6 +251,7 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     if (w <= 0 || hgt <= 0 || pinEls.length === 0) return;
     const me = townHere(h.me());
     const lay = townBoardLayout({ w, h: hgt }, measure, { x: (me.x / 100) * w, y: (me.y / 100) * hgt }, exits);
+    lastLay = lay;
     lay.pins.forEach((s, i) => {
       const b = pinEls[i];
       if (!b) return;
@@ -284,10 +288,15 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     return { w, h: w / aspect, vw, vh };
   }
   /** Sets the stage size for zoom `z`, keeping the town point under `anchor` (board px; default the middle) where it was. */
+  /** TESTER 4 DEC DAY #4: on a phone board the smallest zoom FILLS the board (no empty parchment band above and below the town). */
+  const zoomMin = (f: { w: number; h: number; vw: number; vh: number }): number => (f.vw <= PHONE_BOARD_PX ? townFillZoom(f, { w: f.vw, h: f.vh }) : ZOOM_MIN);
+  const zoomMax = (f: { w: number; h: number; vw: number; vh: number }): number => Math.max(ZOOM_MAX, zoomMin(f) * 2);
   function setZoom(z: number, anchor?: { x: number; y: number }): void {
     const f = fitSize();
     if (f.w <= 0 || f.h <= 0) return;
-    const next = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, z));
+    const lo = zoomMin(f);
+    const hi = zoomMax(f);
+    const next = Math.max(lo, Math.min(hi, z));
     const a = anchor ?? { x: f.vw / 2, y: f.vh / 2 };
     const oldW = stage.offsetWidth || f.w;
     const oldH = stage.offsetHeight || f.h;
@@ -302,8 +311,8 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     stage.classList.toggle('far', w / cols < SIGN_CELL_PX);
     scroller.scrollLeft = fx * w + stage.offsetLeft - a.x;
     scroller.scrollTop = fy * hh + stage.offsetTop - a.y;
-    zIn.disabled = next >= ZOOM_MAX - 0.01;
-    zOut.disabled = next <= ZOOM_MIN + 0.01;
+    zIn.disabled = next >= hi - 0.01;
+    zOut.disabled = next <= lo + 0.01;
     layout();
   }
   /** Scrolls so the avatar's dot is in the middle of the board. */
@@ -312,15 +321,34 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     scroller.scrollLeft = (me.x / 100) * stage.offsetWidth + stage.offsetLeft - scroller.clientWidth / 2;
     scroller.scrollTop = (me.y / 100) * stage.offsetHeight + stage.offsetTop - scroller.clientHeight / 2;
   }
+  /** TESTER 4 DEC DAY #1: the opening view: 'You' in the middle, moved the least so your tavern's pin and its word (the first target)
+   *  are fully on the board too when they fit together (square/townMapView.ts). */
+  function showOpen(): void {
+    const me = townHere(h.me());
+    const keep: ViewBox[] = [];
+    const i = pinEls.findIndex((b) => b.classList.contains('pin-tavern'));
+    const spot = i >= 0 ? lastLay?.pins[i] : undefined;
+    if (spot) keep.push({ x: spot.x - 22, y: spot.y - 22, w: 44, h: 44 });
+    const word = lastLay?.labels.find((l) => l.id === 'tavern');
+    if (word) keep.push({ x: word.x, y: word.y, w: word.w, h: word.h });
+    const s = townOpenScroll(
+      { w: scroller.clientWidth, h: scroller.clientHeight },
+      { w: stage.offsetWidth, h: stage.offsetHeight },
+      { x: (me.x / 100) * stage.offsetWidth, y: (me.y / 100) * stage.offsetHeight },
+      keep,
+    );
+    scroller.scrollLeft = s.left + stage.offsetLeft;
+    scroller.scrollTop = s.top + stage.offsetTop;
+  }
   /** The board got a (new) size. The opening zoom fills the board (on a tall phone board the town is wider than it), later the same zoom. */
   function sizeStage(): void {
     const f = fitSize();
     if (f.w <= 0 || f.h <= 0) return;
     const first = zoom === 0;
-    setZoom(first ? (f.vw <= PHONE_BOARD_PX ? Math.max(f.vw / f.w, f.vh / f.h) : 1) : zoom);
+    setZoom(first ? zoomMin(f) : zoom);
     if (first || centreMe) {
       centreMe = false;
-      showMe();
+      showOpen();
     }
   }
   zIn.addEventListener('click', () => setZoom(zoom * ZOOM_STEP));

@@ -33,3 +33,68 @@ export function peekStep(s: PeekState, key: string | null, now: number, busy: bo
   if (now - since > PEEK_WINDOW_MS) return { state: { key, since, done: true }, allow: false };
   return { state: cur.since === since ? cur : { ...cur, since }, allow: true };
 }
+
+// PEEK FRAME (TESTER 4 DEC DAY #1: the tavern-door mark sat half clipped on the right screen edge, under the HUD column, and the avatar
+// was out of view). The peek now frames the target INSIDE a safe rect: below the top bar and the guide card (plus room for the arrow),
+// above the bottom lane, PEEK_HUD_GAP px left of the right HUD column; and when the avatar and the target fit in that rect together it
+// keeps both in view. Pure numbers (CSS px); the caller reads the DOM.
+
+/** The target (and the avatar) stay at least this far left of the right HUD column's left edge. */
+export const PEEK_HUD_GAP = 72;
+/** Room kept round the avatar's middle point (half a body) when it is framed with the target. */
+export const PEEK_AVATAR_PAD = 28;
+
+export interface PeekRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface PeekSafeInput {
+  /** The free area (core/freeArea.ts). */
+  free: PeekRect;
+  /** The bottom of the guide card when it sits over the target's column (0 = none). */
+  cardBottom: number;
+  /** The left edge of the right HUD column (null = none on screen). */
+  hudLeft: number | null;
+  /** Room for the arrow above the target. */
+  arrow: number;
+  /** Side margin. */
+  side: number;
+}
+
+/** The rect a peeked target must end inside (never narrower or lower than 40 px, so a tiny screen still has a spot). */
+export function peekSafeRect(i: PeekSafeInput): PeekRect {
+  const left = i.free.x + i.side;
+  const top = Math.max(i.free.y, i.cardBottom) + i.arrow;
+  let right = i.free.x + i.free.w - i.side;
+  if (i.hudLeft !== null) right = Math.min(right, i.hudLeft - PEEK_HUD_GAP);
+  const bottom = i.free.y + i.free.h;
+  return { x: left, y: top, w: Math.max(40, right - left), h: Math.max(40, bottom - top) };
+}
+
+/** The least move on one axis that brings [lo, hi] inside [a, b] (a span wider than the room is centred). */
+function axisShift(lo: number, hi: number, a: number, b: number): number {
+  if (hi - lo > b - a) return (a + b) / 2 - (lo + hi) / 2;
+  if (lo < a) return a - lo;
+  if (hi > b) return b - hi;
+  return 0;
+}
+
+/**
+ * How far (dx, dy CSS px, like a finger drag) the view must move so the target ends inside `r`; with an avatar point given and both
+ * fitting in `r` together, so that BOTH end inside (the avatar with PEEK_AVATAR_PAD round it). Already inside = { 0, 0 }.
+ */
+export function peekShift(target: { x: number; y: number }, avatar: { x: number; y: number } | null, r: PeekRect): { dx: number; dy: number } {
+  const x0 = r.x;
+  const x1 = r.x + r.w;
+  const y0 = r.y;
+  const y1 = r.y + r.h;
+  if (avatar) {
+    const lo = { x: Math.min(target.x, avatar.x - PEEK_AVATAR_PAD), y: Math.min(target.y, avatar.y - PEEK_AVATAR_PAD) };
+    const hi = { x: Math.max(target.x, avatar.x + PEEK_AVATAR_PAD), y: Math.max(target.y, avatar.y + PEEK_AVATAR_PAD) };
+    if (hi.x - lo.x <= r.w && hi.y - lo.y <= r.h) return { dx: axisShift(lo.x, hi.x, x0, x1), dy: axisShift(lo.y, hi.y, y0, y1) };
+  }
+  return { dx: axisShift(target.x, target.x, x0, x1), dy: axisShift(target.y, target.y, y0, y1) };
+}

@@ -31,7 +31,7 @@ import { guideStationClaimed, setGuideStation } from '../core/worldMarkStore.ts'
 import { setGuidePin } from './guidePin.ts';
 import { setGuideLandStep } from './guideLand.ts';
 import { freeArea } from '../core/freeArea.ts';
-import { PEEK_IDLE, peekStep } from './guidePeek.ts';
+import { PEEK_IDLE, peekSafeRect, peekShift, peekStep } from './guidePeek.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
 import { createBookPanel } from '../../ui/bookPanel.ts';
@@ -386,6 +386,17 @@ export function setupProgress3d(h: Progress3dHooks) {
     return all.some((b) => b.closest('.gm3d')) ? (document.querySelector<HTMLElement>('#ui .gm3d-btn') ?? null) : null;
   };
   const top = new THREE.Vector3();
+  const meAt = new THREE.Vector3();
+  /** PEEK FRAME (TESTER 4 DEC DAY #1, guidePeek.ts): the move that brings the target (screen `s`), and the avatar when both fit, inside
+   *  the safe rect: under the top bar / guide card, above the bottom, PEEK_HUD_GAP left of the right HUD column. */
+  const peekFrame = (s: { x: number; y: number }, cardBottom: number): { dx: number; dy: number } => {
+    const col = ui.querySelector<HTMLElement>('.hud3d-col');
+    const cr = col && col.offsetParent !== null ? col.getBoundingClientRect() : null;
+    const hudLeft = cr && cr.width > 0 ? cr.left : null;
+    const rect = peekSafeRect({ free: freeArea(innerWidth, innerHeight), cardBottom, hudLeft, arrow: PEEK_ARROW, side: PEEK_SIDE });
+    const a = h.avatar();
+    return peekShift(s, h.toScreen(meAt.set(a.x, 0.8, a.z)), rect);
+  };
   let frameAt = performance.now();
   let peekOld = PEEK_IDLE;
   let peekV2 = PEEK_IDLE;
@@ -419,13 +430,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     const card = ui.querySelector<HTMLElement>('.first-ten');
     const cr = card && !card.hidden ? card.getBoundingClientRect() : null;
     const cardBottom = cr && s.x > cr.left - PEEK_SIDE && s.x < cr.right + PEEK_SIDE ? cr.bottom : 0;
-    const free = freeArea(innerWidth, innerHeight);
-    const minY = Math.max(free.y - PEEK_ARROW, cardBottom) + PEEK_ARROW;
-    const maxY = free.y + free.h;
-    const minX = Math.max(PEEK_SIDE, free.x);
-    const maxX = free.x + free.w;
-    const dy = s.y < minY ? minY - s.y : s.y > maxY ? maxY - s.y : 0;
-    const dx = s.x < minX ? minX - s.x : s.x > maxX ? maxX - s.x : 0;
+    const { dx, dy } = peekFrame(s, cardBottom);
     const k = 1 - Math.exp(-dtS * PEEK_RATE);
     if (Math.abs(dx) + Math.abs(dy) > 1) h.nudge(dx * k, dy * k);
   };
@@ -674,11 +679,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     }
     const s = h.toScreen(top.set(spot.x, spot.y + 0.6, spot.z));
     const card = v2Card.el.getBoundingClientRect();
-    const free = freeArea(innerWidth, innerHeight);
-    const minY = Math.max(free.y, v2Card.isOpen ? card.bottom : 0) + PEEK_ARROW;
-    const maxY = free.y + free.h;
-    const dy = s.y < minY ? minY - s.y : s.y > maxY ? maxY - s.y : 0;
-    const dx = s.x < free.x + PEEK_SIDE ? free.x + PEEK_SIDE - s.x : s.x > free.x + free.w ? free.x + free.w - s.x : 0;
+    const { dx, dy } = peekFrame(s, v2Card.isOpen ? card.bottom : 0);
     const k = 1 - Math.exp(-Math.min(0.1, (now - v2At) / 1000) * PEEK_RATE);
     if (Math.abs(dx) + Math.abs(dy) > 1) h.nudge(dx * k, dy * k);
     v2At = now;
