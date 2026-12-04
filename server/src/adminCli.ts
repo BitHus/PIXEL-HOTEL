@@ -3,19 +3,36 @@
 //   node --import tsx server/src/adminCli.ts ban <username> <days> <reason...>
 //   node --import tsx server/src/adminCli.ts unban <username>
 //   node --import tsx server/src/adminCli.ts delete-user <username> --yes
+//   node --import tsx server/src/adminCli.ts cleanup-guests [days] [--dry-run]   (L8: guests without play for `days` days, default PB_GUEST_INACTIVE_DAYS)
 // A password is read from stdin (one line, never from argv, so it stays out of the process list and shell history).
 import { createInterface } from 'node:readline';
 import { deleteAccount, setBan, setPassword } from './admin.ts';
 import { loadConfig } from './config.ts';
 import { openDb } from './db.ts';
+import { cleanupGuests, countGuests, expiredGuests } from './guests.ts';
 
 const [cmd, username, ...rest] = process.argv.slice(2);
 const usage = (): never => {
-  console.error('usage: adminCli.ts set-password <username> | ban <username> <days> <reason> | unban <username> | delete-user <username> --yes');
+  console.error('usage: adminCli.ts set-password <username> | ban <username> <days> <reason> | unban <username> | delete-user <username> --yes | cleanup-guests [days] [--dry-run]');
   process.exit(2);
 };
-if (!username) usage();
 const config = loadConfig();
+
+if (cmd === 'cleanup-guests') {
+  const args = [username, ...rest].filter((a): a is string => typeof a === 'string');
+  const dry = args.includes('--dry-run');
+  const dayArg = args.find((a) => a !== '--dry-run');
+  const days = dayArg === undefined ? config.guestInactiveDays : Number(dayArg);
+  if (!Number.isInteger(days) || days < 1 || days > 3650) usage();
+  const db = openDb(config.dbPath);
+  const now = Date.now();
+  const total = countGuests(db);
+  const n = dry ? expiredGuests(db, now, days).length : cleanupGuests(db, now, days);
+  db.close();
+  console.log(dry ? `${n} of ${total} guests have not played for ${days} days (dry run, nothing removed)` : `${n} of ${total} guests removed with their saves (no play for ${days} days)`);
+  process.exit(0);
+}
+if (!username) usage();
 
 const fail = (error: string): never => {
   console.error(`failed: ${error}`);

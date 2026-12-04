@@ -5,6 +5,7 @@
 import type { AvatarLook } from '../avatar.ts';
 import type { RoomKind } from '../room.ts';
 import type { Facing } from '../types.ts';
+import type { GuestErrorCode } from './guest.ts';
 
 /** UTF-8 length in bytes (pure; shared/ has no TextEncoder or Buffer types). */
 export function utf8Bytes(s: string): number {
@@ -72,7 +73,8 @@ export type ApiErrorCode =
   | 'bad_request' | 'bad_json' | 'too_large' | 'rate_limited' | 'unauthorized' | 'not_found' | 'server_error'
   | 'age_required' | UsernameProblem | PasswordProblem | 'username_taken' | 'bad_login' | 'bad_password' | 'banned'
   | 'no_save' | 'not_a_save' | 'too_new' | 'too_old' | 'invalid' | 'bad_time' | 'bad_state' | 'newer_on_server'
-  | 'bad_title' | 'no_room' | 'not_visitable' | 'bad_public_name' | 'public_name_taken' | 'public_name_set';
+  | 'bad_title' | 'no_room' | 'not_visitable' | 'bad_public_name' | 'public_name_taken' | 'public_name_set'
+  | GuestErrorCode;
 
 export interface ApiError {
   error: ApiErrorCode;

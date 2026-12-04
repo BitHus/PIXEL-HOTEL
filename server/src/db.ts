@@ -98,7 +98,21 @@ const MIGRATIONS: readonly string[] = [
    DROP TABLE room_shares;
    ALTER TABLE room_shares_new RENAME TO room_shares;
    CREATE INDEX room_shares_public ON room_shares(visibility, updated_at);`,
+  // 5: L8 guest-first accounts (docs/PLAN-GUEST-ACCOUNTS.md). A guest is an accounts row (same id for saves and sessions): is_guest 1,
+  // username = the hidden id 'guest:<hex>' (never a valid username), pw_hash '!' (never a bcrypt hash), device_hash = sha256 of the
+  // device secret. An upgrade sets a real username + hash, clears device_hash and stores recovery_hash (sha256 of the one-time code).
+  // last_seen = the last authenticated request (hourly steps); the guest cleanup reads it.
+  `ALTER TABLE accounts ADD COLUMN is_guest INTEGER NOT NULL DEFAULT 0;
+   ALTER TABLE accounts ADD COLUMN device_hash TEXT;
+   ALTER TABLE accounts ADD COLUMN last_seen INTEGER;
+   ALTER TABLE accounts ADD COLUMN recovery_hash TEXT;
+   ALTER TABLE accounts ADD COLUMN upgraded_at INTEGER;
+   CREATE UNIQUE INDEX accounts_device_hash ON accounts(device_hash) WHERE device_hash IS NOT NULL;
+   CREATE INDEX accounts_guest_seen ON accounts(is_guest, last_seen);`,
 ];
+
+/** The newest schema version (the number of migrations). */
+export const SCHEMA_VERSION = MIGRATIONS.length;
 
 export function openDb(path: string): Db {
   if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });

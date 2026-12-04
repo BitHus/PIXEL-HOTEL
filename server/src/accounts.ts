@@ -53,7 +53,8 @@ export async function checkLogin(
   db: Db, username: unknown, password: unknown, cost: number, now = 0,
 ): Promise<{ ok: true; accountId: number; username: string } | { ok: false; banned?: true }> {
   if (typeof username !== 'string' || typeof password !== 'string' || username.length > 64 || Buffer.byteLength(password, 'utf8') > 72) return { ok: false };
-  const row = db.prepare('SELECT id, username, pw_hash, banned_until FROM accounts WHERE username = ?').get(username) as
+  // A guest row has no password: it is never found by name (its hidden id cannot be typed as a username anyway).
+  const row = db.prepare('SELECT id, username, pw_hash, banned_until FROM accounts WHERE username = ? AND is_guest = 0').get(username) as
     | { id: number; username: string; pw_hash: string; banned_until: number | null }
     | undefined;
   dummyHash ??= await bcrypt.hash(randomBytes(8).toString('hex'), cost);
@@ -76,19 +77,23 @@ export function createSession(db: Db, accountId: number, ipHash: string, session
 }
 
 /** The account of a bearer token; a valid session is renewed (sliding window). */
-export function authenticate(db: Db, token: string | null, sessionDays: number, now: number): { accountId: number; username: string } | null {
+/** How often accounts.last_seen is written (the guest cleanup counts days, so an hour is fine and saves a write per request). */
+export const LAST_SEEN_STEP_MS = 3_600_000;
+
+export function authenticate(db: Db, token: string | null, sessionDays: number, now: number): { accountId: number; username: string; guest: boolean } | null {
   if (!token || token.length > 200) return null;
   const h = sha256(token);
   const row = db
-    .prepare('SELECT s.account_id AS id, s.expires_at AS exp, a.username AS username, a.banned_until AS bannedUntil FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token_hash = ?')
-    .get(h) as { id: number; exp: number; username: string; bannedUntil: number | null } | undefined;
+    .prepare('SELECT s.account_id AS id, s.expires_at AS exp, a.username AS username, a.banned_until AS bannedUntil, a.is_guest AS guest, a.last_seen AS seen FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token_hash = ?')
+    .get(h) as { id: number; exp: number; username: string; bannedUntil: number | null; guest: number; seen: number | null } | undefined;
   if (!row) return null;
   if (row.exp <= now || isBanned(row.bannedUntil, now)) {
     db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(h);
     return null;
   }
   db.prepare('UPDATE sessions SET expires_at = ? WHERE token_hash = ?').run(now + sessionDays * 86_400_000, h);
-  return { accountId: row.id, username: row.username };
+  if (row.seen === null || now - row.seen >= LAST_SEEN_STEP_MS) db.prepare('UPDATE accounts SET last_seen = ? WHERE id = ?').run(now, row.id);
+  return { accountId: row.id, username: row.username, guest: row.guest === 1 };
 }
 
 export function endSession(db: Db, token: string): void {

@@ -21,10 +21,10 @@ describe('device secret', () => {
   it('32 bytes become 43 base64url characters, the same as a standard encoder', () => {
     const bytes = Array.from({ length: 32 }, (_, i) => (i * 37 + 11) & 255);
     const s = deviceSecretFromBytes(bytes);
-    expect(s).toBe(Buffer.from(bytes).toString('base64url'));
+    expect(s).toBe('CzBVep_E6Q4zWH2ix-wRNluApcrvFDleg6jN8hc8YYY'); // = Buffer.from(bytes).toString('base64url') (checked against node in server/src/guests.test.ts)
     expect(s).toHaveLength(DEVICE_SECRET_LENGTH);
     expect(isDeviceSecret(s)).toBe(true);
-    expect(deviceSecretFromBytes(new Uint8Array(32).fill(255))).toBe(Buffer.alloc(32, 255).toString('base64url'));
+    expect(deviceSecretFromBytes(new Uint8Array(32).fill(255))).toBe('__________________________________________8');
   });
   it('a wrong byte count gives nothing', () => {
     expect(deviceSecretFromBytes([])).toBeNull();

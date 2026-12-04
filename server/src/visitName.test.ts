@@ -218,7 +218,7 @@ describe('migration 4', () => {
     const ins = old.prepare("INSERT INTO room_shares (account_id, room_id, visibility, code, title, kind, owner_name, stars, view, shared_at, updated_at) VALUES (?, ?, ?, ?, 'T', 'hotel', 'Ada', 2, x'00', 5, 6)");
     ins.run(1, 1, 'code', 'AAAAAA');
     ins.run(2, 1, 'public', 'BBBBBB');
-    migrate(old);
+    migrate(old, 4);
     expect(old.prepare('SELECT account_id, visibility, code, title, stars, updated_at FROM room_shares ORDER BY account_id').all()).toEqual([
       { account_id: 1, visibility: 'open', code: 'AAAAAA', title: 'T', stars: 2, updated_at: 6 },
       { account_id: 2, visibility: 'listed', code: 'BBBBBB', title: 'T', stars: 2, updated_at: 6 },
