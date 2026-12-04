@@ -10,7 +10,7 @@ import { buildWorld, type World } from '../world.ts';
 import { buildDoors } from './doors3d.ts';
 import { mergeInto, staticMeshes } from './mergeStatic.ts';
 import { disposeGlowParts, markGlowParts } from './glowParts.ts';
-import { FADE_REBUILD_MS, fadeKept, fadeScanDue, fadeWanted, OCCLUDE_MIN_HEIGHT, type Box3u } from '../core/occlusion.ts';
+import { FADE_REBUILD_MS, fadeKept, fadeScanDue, fadeWantedParts, occluderBoxes, type Box3u } from '../core/occlusion.ts';
 import { backWallsShow, freeYaw, itemPose3d, WALL_FACE, WALL_YAW, wallShows, wallSideOf } from './itemPose.ts';
 
 /** Surface height when the models do not name one (world units). */
@@ -58,18 +58,28 @@ function fadedMaterial(m: THREE.Material): THREE.Material {
   return f;
 }
 
-function boxOf(model: THREE.Object3D): Box3u {
+/** The world boxes of the model's meshes that can hide the avatar (TABLE FADE FIX 4 Dec: per part, so a candle does not make a whole table tall). */
+function occluderPartsOf(model: THREE.Object3D): Box3u[] {
   model.updateMatrixWorld(true);
-  const b = new THREE.Box3().setFromObject(model);
-  return { minX: b.min.x, maxX: b.max.x, minY: b.min.y, maxY: b.max.y, minZ: b.min.z, maxZ: b.max.z };
+  const parts: Box3u[] = [];
+  const b = new THREE.Box3();
+  model.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return;
+    const geo = o.geometry as THREE.BufferGeometry;
+    if (!geo.boundingBox) geo.computeBoundingBox();
+    if (!geo.boundingBox) return;
+    b.copy(geo.boundingBox).applyMatrix4(o.matrixWorld);
+    if (!b.isEmpty()) parts.push({ minX: b.min.x, maxX: b.max.x, minY: b.min.y, maxY: b.max.y, minZ: b.min.z, maxZ: b.max.z });
+  });
+  return occluderBoxes(parts);
 }
 
 export class RoomView3d {
   readonly group = new THREE.Group();
   world: World;
   doors: THREE.Group;
-  /** `tall` = a fade candidate (a floor piece at least OCCLUDE_MIN_HEIGHT high); its box is measured once when the model is built. */
-  private readonly models = new Map<number, { model: THREE.Group; key: string; wall: boolean; side: WallSide; typeId: string; tall: boolean; box: Box3u }>();
+  /** `tall` = a fade candidate (a floor piece with a part that can hide the avatar); `parts` = those parts' boxes, measured once when the model is built. */
+  private readonly models = new Map<number, { model: THREE.Group; key: string; wall: boolean; side: WallSide; typeId: string; tall: boolean; parts: Box3u[] }>();
   /** NOTHING HIDES YOU: items between the camera and the avatar, drawn see-through (own meshes, shared faded material copies) instead of in the batch. */
   private fading = new Set<number>();
   private fadeAt = -Infinity;
@@ -145,8 +155,8 @@ export class RoomView3d {
       // Lamps and fires: their lit glass and embers stay out of the batch so itemUse3d can dim them when off.
       if (hasOnOff(type)) markGlowParts(model);
       this.group.add(model);
-      const box = boxOf(model);
-      this.models.set(item.uid, { model, key, wall: type.wall === true, side, typeId: item.typeId, tall: type.wall !== true && box.maxY - box.minY >= OCCLUDE_MIN_HEIGHT, box });
+      const parts = type.wall === true ? [] : occluderPartsOf(model);
+      this.models.set(item.uid, { model, key, wall: type.wall === true, side, typeId: item.typeId, tall: parts.length > 0, parts });
     }
     for (const [uid, m] of this.models) {
       if (keep.has(uid)) continue;
@@ -225,7 +235,11 @@ export class RoomView3d {
     for (const [uid, m] of this.models) {
       if (m.tall) continue;
       const meshes = staticMeshes(m.model);
-      for (const mesh of meshes) mesh.visible = false;
+      for (const mesh of meshes) {
+        mesh.visible = false;
+        // A piece that was a fade candidate before a tilt: merge its solid look, never a see-through copy.
+        if (mesh.userData.solidMat) mesh.material = mesh.userData.solidMat as THREE.Material;
+      }
       if (!this.hidden.has(uid)) (m.wall ? wall[m.side] : floor).push(...meshes);
     }
     mergeInto(floor, this.batchFloor);
@@ -279,7 +293,7 @@ export class RoomView3d {
     for (const [uid, m] of this.models) {
       if (!m.tall) continue;
       const was = this.fading.has(uid);
-      const want = !this.hidden.has(uid) && !fadeKept(m.typeId, behindBar) && fadeWanted(was, m.box, avatar, g);
+      const want = !this.hidden.has(uid) && !fadeKept(m.typeId, behindBar) && fadeWantedParts(was, m.parts, avatar, g);
       if (want === was) continue;
       changed = true;
       if (want) this.fading.add(uid);
@@ -311,7 +325,11 @@ export class RoomView3d {
     m.rotation.y += yaw;
     m.rotation.z = roll;
     const entry = this.models.get(uid);
-    if (entry) entry.box = boxOf(m);
+    if (entry && !entry.wall) {
+      entry.parts = occluderPartsOf(m);
+      entry.tall = entry.parts.length > 0;
+      if (!entry.tall) this.fading.delete(uid);
+    }
     this.rebuildBatch();
   }
 

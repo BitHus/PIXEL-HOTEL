@@ -79,3 +79,21 @@ describe('RoomView3d.fadeBlockers', () => {
     expect(hotel.fadingUids.has(3)).toBe(true);
   });
 });
+
+describe('TABLE FADE FIX (4 Dec): the tavern table never goes see-through when the camera turns', () => {
+  it('avatar around the 2 x 1 table, yaw 0..355 in 5 degree steps: it never fades (its candle does not count); a bookshelf still does', () => {
+    const { view } = setup([item(1, 'table', 160, 160), item(2, 'bookshelf', 320, 320)]);
+    const p = view.model(1)!.position;
+    let t = 0;
+    for (const off of [{ x: 0, z: -0.9 }, { x: 1.4, z: 0 }, { x: -1.3, z: 0.2 }, { x: 0.5, z: 0.85 }]) {
+      for (let deg = 0; deg < 360; deg += 5) {
+        const r = (deg * Math.PI) / 180;
+        t += FADE_REBUILD_MS + 1;
+        view.fadeBlockers({ x: p.x + off.x, z: p.z + off.z }, { x: Math.sin(r), z: Math.cos(r) }, t);
+        expect(view.fadingUids.has(1)).toBe(false);
+      }
+    }
+    view.fadeBlockers(behind(view, 2), g, t + FADE_REBUILD_MS + 1);
+    expect(view.fadingUids.has(2)).toBe(true);
+  });
+});

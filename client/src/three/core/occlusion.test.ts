@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FADE_HOLD_GROW, FADE_SCAN_MOVE, fadeKept, fadeScanDue, fadeWanted, occludesAvatar, type Box3u } from './occlusion.ts';
+import { canOcclude, FADE_HOLD_GROW, FADE_SCAN_MOVE, fadeKept, fadeScanDue, fadeWanted, fadeWantedParts, occludesAvatar, occluderBoxes, OCCLUDE_MIN_SPAN, type Box3u } from './occlusion.ts';
 
 const box = (x: number, z: number, h: number): Box3u => ({ minX: x - 0.5, maxX: x + 0.5, minY: 0, maxY: h, minZ: z - 0.5, maxZ: z + 0.5 });
 const avatar = { x: 0, z: 0 };
@@ -47,5 +47,36 @@ describe('fade hysteresis, scan gate and kept pieces (REVIEW 2 DEC M3)', () => {
     let hits = 0;
     for (let i = 0; i < 10000; i++) if (occludesAvatar(i % 2 ? box(0, 1.5, 2) : box(0, -1.5, 2), avatar, g)) hits++;
     expect(hits).toBe(5000);
+  });
+});
+
+describe('occluder parts (TABLE FADE FIX 4 Dec)', () => {
+  // The tavern table (2 x 1): top 0.82 (below the chest), a 0.33-wide candle flame up to 1.42 in the middle.
+  const top: Box3u = { minX: -0.98, maxX: 0.98, minY: 0, maxY: 0.82, minZ: -0.47, maxZ: 0.47 };
+  const flame: Box3u = { minX: -0.165, maxX: 0.165, minY: 1.05, maxY: 1.42, minZ: -0.165, maxZ: 0.165 };
+  const whole: Box3u = { ...top, maxY: 1.42 };
+  it('a part below the chest or narrower than OCCLUDE_MIN_SPAN never hides the avatar; a wide tall part does', () => {
+    expect(canOcclude(top)).toBe(false);
+    expect(canOcclude(flame)).toBe(false);
+    expect(canOcclude({ ...flame, maxX: flame.minX + OCCLUDE_MIN_SPAN })).toBe(true);
+    expect(occluderBoxes([top, flame])).toEqual([]);
+  });
+  it('the table seen past its end: the old whole box faded it at many turns, its parts never do', () => {
+    let wholeHits = 0;
+    let partHits = 0;
+    const parts = occluderBoxes([top, flame]);
+    for (const at of [{ x: 0, z: -0.9 }, { x: 1.3, z: 0 }, { x: -1.2, z: -0.7 }, { x: 0.6, z: 0.8 }]) {
+      for (let deg = 0; deg < 360; deg += 5) {
+        const r = (deg * Math.PI) / 180;
+        const dir = { x: Math.sin(r), z: Math.cos(r) };
+        if (fadeWanted(false, whole, at, dir)) wholeHits++;
+        if (fadeWantedParts(false, parts, at, dir)) partHits++;
+      }
+    }
+    expect(wholeHits).toBeGreaterThan(10); // the bug: see-through at many camera turns
+    expect(partHits).toBe(0);
+  });
+  it('a wardrobe-like wide tall part still fades in front of the avatar', () => {
+    expect(fadeWantedParts(false, occluderBoxes([box(0, 1.5, 2)]), avatar, g)).toBe(true);
   });
 });

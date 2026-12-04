@@ -20,6 +20,23 @@ export const OCCLUDE_NEAR = 0.2;
 /** Seen from the camera the item must reach past this distance (units) to count; farther than the room is never in front. */
 export const OCCLUDE_FAR = 12;
 
+/**
+ * TABLE FADE FIX (4 Dec): a part narrower than this on BOTH x and z (a candle, its flame, a mug, a pole) cannot hide a chest-wide avatar.
+ * Before, the fade tested the whole model's box, so the tavern table's 0.33-wide candle flame (top 1.42) made the full 2 x 1 table a
+ * 1.42-high block, and it went see-through at many camera turns although its top (0.82) is below the chest.
+ */
+export const OCCLUDE_MIN_SPAN = 0.4;
+
+/** True when this part of a piece can hide the avatar's chest: it reaches above the chest (the view ray only rises) and is wide enough. */
+export function canOcclude(part: Box3u): boolean {
+  return part.maxY > OCCLUDE_AVATAR_Y && part.maxY - part.minY >= 0.02 && Math.max(part.maxX - part.minX, part.maxZ - part.minZ) >= OCCLUDE_MIN_SPAN;
+}
+
+/** The parts (world boxes of a piece's meshes) the fade tests: only those that can hide the avatar (canOcclude). Empty = never fades. */
+export function occluderBoxes(parts: readonly Box3u[]): Box3u[] {
+  return parts.filter(canOcclude);
+}
+
 /** A piece already see-through stays so until the ray misses its box grown by this much on x and z (units): no flicker at the edge. */
 export const FADE_HOLD_GROW = 0.12;
 /** At most one change of the see-through set per this long (ms): at most 2 rebuilds of the tall batch a second. */
@@ -65,6 +82,12 @@ export function occludesAvatar(box: Box3u, avatar: { x: number; z: number }, g: 
 /** HYSTERESIS: a piece starts fading when the ray hits its box, and stops only when the ray misses the box grown by FADE_HOLD_GROW. */
 export function fadeWanted(was: boolean, box: Box3u, avatar: { x: number; z: number }, g: { x: number; z: number }, pitch: number = ISO_PITCH): boolean {
   return occludesAvatar(box, avatar, g, pitch, was ? FADE_HOLD_GROW : 0);
+}
+
+/** fadeWanted over a piece's occluder parts (occluderBoxes): it fades when any of them blocks the line (same hysteresis). */
+export function fadeWantedParts(was: boolean, parts: readonly Box3u[], avatar: { x: number; z: number }, g: { x: number; z: number }, pitch: number = ISO_PITCH): boolean {
+  for (const b of parts) if (fadeWanted(was, b, avatar, g, pitch)) return true;
+  return false;
 }
 
 /** True when the fade check must run again: the avatar or the camera direction moved since the last check (a NaN `last` = never checked). */
