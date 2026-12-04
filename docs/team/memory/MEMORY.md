@@ -50,3 +50,4 @@
 - [town like a real city](town-like-a-real-city.md) — Owner 4 Dec: square is bare and a boring rectangle; wants a dense living city (round plaza, canal, real houses, clutter, people)
 - [shop category tiles](shop-category-tiles.md) — Owner 4 Dec: shop/catalog as a hub of big picture tiles with sub-categories + bottom info bar + Buy/Back
 - [world markers too big, messy](world-markers-too-big-messy.md) — Owner 4 Dec: station rings, tap card, stacked stove marks are ugly/too big: one small quiet marker family
+- [free-place small decor](free-place-small-decor.md) — Owner 4 Dec: small decor + wall things placed free (fine snap), furniture stays on the grid; later expand the tavern
