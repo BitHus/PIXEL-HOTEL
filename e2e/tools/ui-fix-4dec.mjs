@@ -65,6 +65,7 @@ if (has('pwa')) {
 }
 if (has('toast')) createToast(ui)('Midwinter Lights is on: warm drinks, lanterns and the event card in the Menu.');
 if (has('short')) createToast(ui)('Tap is empty');
+if (has('top')) ui.querySelector('.toast')?.classList.add('toast-top'); // the toast that moved up, clear of the avatar
 document.documentElement.dataset.ready = '1';
 </script></body></html>`;
 
@@ -84,8 +85,8 @@ try {
     await new Promise((r) => setTimeout(r, 500));
   }
   const browser = await chromium.launch({ executablePath: exe });
-  const scenes = ['realm+guide+quest', 'realm+guide+nolane+quest', 'realm+guide+nolane+quest+seal', 'realm+guide+open+quest', 'guide+nolane+quest', 'guide+toast', 'realm+guide+toast', 'guide+pwa+toast', 'guide+nolane+pwa+short', 'pwa+toast', 'realm+guide+pwa+quest'];
-  for (const [name, w, h] of [['360', 360, 780], ['412', 412, 915], ['1280', 1280, 800]]) {
+  const scenes = ['realm+guide+quest', 'realm+guide+nolane+quest', 'realm+guide+nolane+quest+seal', 'realm+guide+open+quest', 'guide+nolane+quest', 'guide+toast', 'realm+guide+toast', 'guide+pwa+toast', 'guide+nolane+pwa+short', 'pwa+toast', 'realm+guide+pwa+quest', 'realm+pwa+quest', 'pwa+quest', 'guide+nolane+pwa+quest', 'pwa+toast+top', 'guide+pwa+toast+top', 'guide+nolane+pwa+short+top'];
+  for (const [name, w, h] of [['360', 360, 780], ['412', 412, 915], ['800', 800, 700], ['1280', 1280, 800]]) {
     const ctx = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: w < 700, reducedMotion: 'no-preference' });
     for (const scene of scenes) {
       const p = await ctx.newPage();
