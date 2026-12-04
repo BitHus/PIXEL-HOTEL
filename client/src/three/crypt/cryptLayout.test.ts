@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateFloor, type DungeonMap } from '@pixel-hotel/shared';
-import { CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, canSee, easeToward, floorCells, lowWall, gateAcrossX, nearestOnScreen, propLook, torchCells, wallCells, wallCut } from './cryptLayout.ts';
+import { CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, SIDES, canSee, capLips, easeToward, floorCells, lowWall, gateAcrossX, nearestOnScreen, propLook, torchCells, wallCells, wallCut, wallNorth } from './cryptLayout.ts';
 
 describe('crypt 3D layout', () => {
   const plan = generateFloor(1234, 1, 1);
@@ -72,5 +72,19 @@ describe('crypt 3D layout', () => {
     expect(lowWall(CRYPT_WALL_STUB)).toBe(true);
     expect(lowWall(CRYPT_WALL_FRONT)).toBe(true);
     expect(lowWall(CRYPT_WALL_H)).toBe(false);
+  });
+
+  it('FIXLIST S-2: a low cap has a lip only where it steps down (floor or a lower wall), never between equal low walls', () => {
+    expect(capLips(CRYPT_WALL_FRONT, ['floor', CRYPT_WALL_FRONT, null, CRYPT_WALL_H])).toEqual([true, false, false, false]);
+    expect(capLips(CRYPT_WALL_FRONT, [CRYPT_WALL_STUB, 'floor', 'floor', CRYPT_WALL_FRONT])).toEqual([true, true, true, false]);
+    expect(capLips(CRYPT_WALL_STUB, [CRYPT_WALL_FRONT, CRYPT_WALL_STUB, null, 'floor'])).toEqual([false, false, false, true]);
+    expect(SIDES).toHaveLength(4);
+  });
+
+  it('FIXLIST S-11: a banner hangs on a wall only when the block north of it is not floor', () => {
+    const rows = ['www', 'fff', 'fff'];
+    const map = { cols: 3, rows: 3, blocks: rows.join('').split('').map((ch) => (ch === 'f' ? 'floor' : 'wall')) } as unknown as DungeonMap;
+    expect(wallNorth(map, 1, 1)).toBe(true);
+    expect(wallNorth(map, 1, 2)).toBe(false);
   });
 });

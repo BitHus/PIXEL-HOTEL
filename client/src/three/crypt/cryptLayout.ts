@@ -148,6 +148,28 @@ export function lowWall(h: number): boolean {
   return h <= CRYPT_WALL_FRONT + 1e-6;
 }
 
+/** FIXLIST S-2: the four sides of a cell in the order the lip mesh uses them: north (r - 1), south (r + 1), west (c - 1), east (c + 1). */
+export const SIDES: readonly (readonly [number, number])[] = [
+  [0, -1],
+  [0, 1],
+  [-1, 0],
+  [1, 0],
+];
+
+/**
+ * FIXLIST S-2 (owner: rooms looked like a grid of holes): which sides of a LOW wall's cap get the pale stone LIP. A neighbour on that
+ * side is 'floor', a drawn wall of height h, or null (solid rock, never drawn). Only the edge a step DOWN shows a lip: toward the floor
+ * or toward a lower wall. Low walls side by side share one plain cap (no lip between them), so a wall run reads as ONE low wall.
+ */
+export function capLips(h: number, next: readonly ('floor' | number | null)[]): boolean[] {
+  return next.map((n) => n === 'floor' || (typeof n === 'number' && n < h - 0.01));
+}
+
+/** True when the block north of (c, r) is not floor (a wall banner hangs there, on the wall face seen from the room). */
+export function wallNorth(m: DungeonMap, c: number, r: number): boolean {
+  return !isFloor(m, c, r - 1);
+}
+
 /** Sampling step (units) of canSee. */
 const SIGHT_STEP = 0.2;
 

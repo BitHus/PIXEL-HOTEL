@@ -7,8 +7,9 @@ import * as THREE from 'three';
 import type { DungeonRun } from '@pixel-hotel/shared';
 import { hex, pixelTexture } from '../kit.ts';
 import { flameInstanced } from '../fx/flame3d.ts';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mergeStatic } from '../room/mergeStatic.ts';
-import { CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, cellHash, frontWall, floorCells, gateAcrossX, lowWall, propBurns, propFloorCells, propLook, torchCells, wallCells, wallCut, type Cell } from './cryptLayout.ts';
+import { CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, SIDES, capLips, cellHash, frontWall, floorCells, gateAcrossX, lowWall, propBurns, propFloorCells, propLook, torchCells, wallCells, wallCut, wallNorth, type Cell } from './cryptLayout.ts';
 import { buildChest, buildProp, buildStairs, type Fire } from './cryptModels.ts';
 
 const FIRE_LIGHTS = 4;
@@ -68,23 +69,63 @@ function wallCapTexture(): THREE.CanvasTexture {
 }
 
 /**
- * RUN 3D-5 #10: the cap of a LOW wall (a cut stub or a front wall, cryptLayout.lowWall). A pale top at knee height read as a floor tile
- * or a table the avatar stood on; a cut-away shows the wall's INSIDE: near-black (the void beyond the room) inside a bright stone rim,
- * so it reads as the edge of the wall, never as somewhere to walk. Light from the top-left.
+ * FIXLIST S-2 (was RUN 3D-5 #10): the cap of a LOW wall (a cut stub or a front wall, cryptLayout.lowWall). The old cap was near-black
+ * inside a bright rim on EVERY cell, so a row of low walls read as a grid of holes. Now the cap is the wall's own dark masonry seen from
+ * above (rough set stones in the wall-side blues, darker than the full wall caps, no rim): neighbouring low walls join into ONE band,
+ * and a thin pale stone LIP (a separate instanced strip, capLips) marks only the edge where it steps down to the floor. The texture has
+ * no edge of its own, so it tiles seamlessly cell to cell. Light from the top-left.
  */
 function lowCapTexture(): THREE.CanvasTexture {
   return pixelTexture(32, (g, rnd) => {
-    g.fillStyle = '#0c0a16';
+    g.fillStyle = '#2a3150';
     g.fillRect(0, 0, 32, 32);
-    g.fillStyle = '#16142a';
-    for (let i = 0; i < 18; i++) g.fillRect(6 + Math.floor(rnd() * 20), 6 + Math.floor(rnd() * 20), 2, 1);
-    g.fillStyle = '#5a6988';
-    g.fillRect(0, 28, 32, 4);
-    g.fillRect(28, 0, 4, 32);
-    g.fillStyle = '#c0cbdc';
-    g.fillRect(0, 0, 32, 4);
-    g.fillRect(0, 0, 4, 32);
+    // Rough set stones: two courses of offset blocks (mortar = dark seams), each block lit on its top-left edge.
+    for (let row = 0; row < 4; row++) {
+      const y = row * 8;
+      for (let x = row % 2 ? -6 : 0; x < 32; x += 12) {
+        g.fillStyle = (row + x) % 3 === 0 ? '#323a5c' : '#2e3656';
+        g.fillRect(x + 1, y + 1, 10, 6);
+        g.fillStyle = '#3c4670';
+        g.fillRect(x + 1, y + 1, 10, 1);
+        g.fillRect(x + 1, y + 1, 1, 6);
+      }
+    }
+    g.fillStyle = '#1c1a30';
+    for (let row = 0; row < 4; row++) g.fillRect(0, row * 8, 32, 1);
+    g.fillStyle = '#262b44';
+    for (let i = 0; i < 14; i++) g.fillRect(Math.floor(rnd() * 31), Math.floor(rnd() * 31), 2, 1);
   });
+}
+
+/** FIXLIST S-2: the lip strip (unit box, scaled per instance): LIP_W wide on the cap's edge, LIP_H proud of it. */
+const LIP_W = 0.07;
+const LIP_H = 0.03;
+
+/**
+ * FIXLIST S-11: a wall banner (hangs on the wall block north of its cell, face toward the room): an iron rod with knobs, a swallow-tail
+ * cloth (instance colour crimson or navy) and gold (top band, a diamond emblem). Local to the cell centre, floor y = 0. Three geometries
+ * for three InstancedMeshes (3 draw calls for every banner of the floor), so a banner can drop with its wall when the wall is cut away.
+ */
+function wallBannerGeos(): { rod: THREE.BufferGeometry; cloth: THREE.BufferGeometry; gold: THREE.BufferGeometry } {
+  const z = -0.455;
+  const rod = mergeGeometries([
+    new THREE.CylinderGeometry(0.022, 0.022, 0.62, 6).rotateZ(Math.PI / 2).translate(0, 1.5, z),
+    new THREE.SphereGeometry(0.04, 6, 4).translate(-0.32, 1.5, z),
+    new THREE.SphereGeometry(0.04, 6, 4).translate(0.32, 1.5, z),
+    new THREE.BoxGeometry(0.04, 0.08, 0.07).translate(-0.24, 1.5, z - 0.03),
+    new THREE.BoxGeometry(0.04, 0.08, 0.07).translate(0.24, 1.5, z - 0.03),
+  ].map((g) => (g.index ? g.toNonIndexed() : g)))!;
+  const s = new THREE.Shape();
+  s.moveTo(-0.23, 1.47);
+  s.lineTo(0.23, 1.47);
+  s.lineTo(0.23, 0.66);
+  s.lineTo(0, 0.8);
+  s.lineTo(-0.23, 0.66);
+  s.closePath();
+  const cloth = new THREE.ExtrudeGeometry(s, { depth: 0.025, bevelEnabled: false }).translate(0, 0, z - 0.012);
+  const dia = new THREE.BoxGeometry(0.13, 0.13, 0.02).rotateZ(Math.PI / 4).translate(0, 1.12, z + 0.022);
+  const gold = mergeGeometries([new THREE.BoxGeometry(0.48, 0.05, 0.035).translate(0, 1.43, z + 0.006).toNonIndexed(), dia.toNonIndexed()])!;
+  return { rod, cloth: cloth.index ? cloth.toNonIndexed() : cloth, gold };
 }
 
 /** RUN 3D-3 #6: floor patches (3 x 3 blocks) get one of a few stone tones so big rooms are no longer one sea of slabs. */
@@ -140,6 +181,15 @@ export class CryptMap3d {
   /** RUN 3D-5 #10: cut stubs and front walls (one more draw call), with the dark cut-away cap. */
   private readonly lowWallMats: THREE.MeshStandardMaterial[];
   private lowWalls = instanced(wallGeo, new THREE.MeshBasicMaterial(), 1);
+  /** FIXLIST S-2: the pale stone lip on the low caps' step-down edges (one draw call). */
+  private readonly lipMat = new THREE.MeshStandardMaterial({ color: '#8b9bb4', emissive: '#8b9bb4', emissiveIntensity: 0.18, roughness: 1 });
+  private lips = instanced(wallGeo, this.lipMat, 1);
+  /** FIXLIST S-11: wall banners (rod, cloth, gold), shown only while their wall stands at full height. */
+  private readonly bannerGeos = wallBannerGeos();
+  private readonly bannerMeshes: THREE.InstancedMesh[];
+  private wallBanners: { c: number; r: number; navy: boolean }[] = [];
+  /** Wall blocks drawn LOW now (row-major index): their torches and banners are not drawn (they hung in mid air, FIXLIST S-11). */
+  private lowCells = new Set<number>();
   private readonly brackets = instanced(bracketGeo, new THREE.MeshStandardMaterial({ color: hex('dusk'), roughness: 0.6, metalness: 0.4 }), 64);
   private readonly flames = cryptFlames();
   private readonly poolMat = new THREE.MeshBasicMaterial({ map: poolTexture(), color: '#8a5a2c', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false });
@@ -178,6 +228,13 @@ export class CryptMap3d {
     // The rim glows a little (emissive map = the cap), the dark inside stays dark.
     const lowTop = new THREE.MeshStandardMaterial({ map: lowMap, emissiveMap: lowMap, emissive: '#ffffff', emissiveIntensity: 0.3, roughness: 1 });
     this.lowWallMats = [side, side, lowTop, side, side, side];
+    const cloth = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95 });
+    this.bannerMeshes = [
+      instanced(this.bannerGeos.rod, new THREE.MeshStandardMaterial({ color: hex('dusk'), roughness: 0.6, metalness: 0.4 }), 16),
+      instanced(this.bannerGeos.cloth, cloth, 16),
+      instanced(this.bannerGeos.gold, new THREE.MeshStandardMaterial({ color: hex('gold'), roughness: 0.4, metalness: 0.45, emissive: hex('gold'), emissiveIntensity: 0.15 }), 16),
+    ];
+    this.group.add(...this.bannerMeshes);
     this.stairBeam = buildStairs(this.stairs);
     this.stairLight.position.set(0, 0.9, 0);
     this.stairs.add(this.stairLight);
@@ -194,17 +251,21 @@ export class CryptMap3d {
   setFloor(run: DungeonRun): void {
     const m = run.map;
     this.cols = m.cols;
-    this.group.remove(this.floor, this.walls, this.lowWalls);
+    this.group.remove(this.floor, this.walls, this.lowWalls, this.lips);
     this.floor.dispose();
     this.walls.dispose();
     this.lowWalls.dispose();
+    this.lips.dispose();
     this.floorsAt.length = 0;
     this.floorsAt.push(...floorCells(m), ...propFloorCells(m));
     this.wallsAt = wallCells(m);
     this.floor = instanced(tileGeo, this.floorMat, this.floorsAt.length);
     this.walls = instanced(wallGeo, this.wallMats, this.wallsAt.length);
     this.lowWalls = instanced(wallGeo, this.lowWallMats, this.wallsAt.length);
-    this.group.add(this.floor, this.walls, this.lowWalls);
+    this.lips = instanced(wallGeo, this.lipMat, this.wallsAt.length * 4);
+    this.group.add(this.floor, this.walls, this.lowWalls, this.lips);
+    this.lowCells = new Set();
+    this.wallBanners = [];
     this.torches = torchCells(m);
     this.fires = this.torches.map((t) => ({ x: t.c + 0.5, y: 1.25, z: t.r + 1.02, cell: (t.r + 1) * m.cols + t.c }));
     for (const ch of this.chunks) this.group.remove(ch.group);
@@ -212,13 +273,18 @@ export class CryptMap3d {
     const byChunk = new Map<string, Chunk>();
     for (const d of m.decor ?? []) {
       const look = propLook(d.kind);
-      const k = `${Math.floor(d.c / CHUNK)},${Math.floor(d.r / CHUNK)}`;
+      // FIXLIST S-11: a banner with a wall to the north hangs ON that wall (instanced, dropped with the wall when it is cut away).
+      if (look === 'banner' && wallNorth(m, d.c, d.r) && this.wallBanners.length < 16) {
+        this.wallBanners.push({ c: d.c, r: d.r, navy: cellHash(d.c, d.r, 1) % 2 === 0 });
+        continue;
+      }
+      const k =`${Math.floor(d.c / CHUNK)},${Math.floor(d.r / CHUNK)}`;
       let ch = byChunk.get(k);
       if (!ch) byChunk.set(k, (ch = { group: new THREE.Group(), cells: [] }));
       const g = new THREE.Group();
       g.position.set(d.c + 0.5, 0, d.r + 0.5);
       // Small turns for loose decor; gates and wall pieces keep their line.
-      if (look !== 'gate' && look !== 'door' && look !== 'shelf' && look !== 'banner' && look !== 'web') g.rotation.y = ((cellHash(d.c, d.r, 3) % 8) / 8) * Math.PI * 2;
+      if (look !== 'gate' && look !== 'door' && look !== 'shelf' && look !== 'web') g.rotation.y = ((cellHash(d.c, d.r, 3) % 8) / 8) * Math.PI * 2;
       const fires: Fire[] = buildProp(g, look, cellHash(d.c, d.r, 1), look === 'gate' ? gateAcrossX(m, d) : true);
       ch.group.add(g);
       ch.cells.push(d.r * m.cols + d.c);
@@ -297,12 +363,6 @@ export class CryptMap3d {
       this.floor.count = n;
       this.floor.instanceMatrix.needsUpdate = true;
       if (this.floor.instanceColor) this.floor.instanceColor.needsUpdate = true;
-      let t = 0;
-      for (const c of this.torches) {
-        if (!seen.has((c.r + 1) * this.cols + c.c) || t >= 64) continue;
-        this.m.makeTranslation(c.c + 0.5, 0.95, c.r + 1.04);
-        this.brackets.setMatrixAt(t++, this.m);
-      }
       // Light pools: one soft warm disc on the floor at every seen fire (wall torches throw theirs out into the room), plus the cold exit glow.
       let pn = 0;
       for (const f of this.fires) {
@@ -316,8 +376,6 @@ export class CryptMap3d {
       this.pools.count = pn;
       this.pools.instanceMatrix.needsUpdate = true;
       if (this.pools.instanceColor) this.pools.instanceColor.needsUpdate = true;
-      this.brackets.count = t;
-      this.brackets.instanceMatrix.needsUpdate = true;
       for (const ch of this.chunks) ch.group.visible = ch.cells.some((c) => seen.has(c));
       this.stairs.visible = seen.has(run.map.exit.r * this.cols + run.map.exit.c);
       for (const c of this.chests.values()) c.root.visible = seen.has(c.cell);
@@ -326,21 +384,77 @@ export class CryptMap3d {
       this.cutKey = cutKey;
       let n = 0;
       let low = 0;
+      const cols = this.cols;
+      const heights = new Map<number, number>();
+      this.lowCells.clear();
       for (const w of this.wallsAt) {
         let near = false;
-        for (let dr = -1; dr <= 1 && !near; dr++) for (let dc = -1; dc <= 1 && !near; dc++) if (seen.has((w.r + dr) * this.cols + w.c + dc)) near = true;
+        for (let dr = -1; dr <= 1 && !near; dr++) for (let dc = -1; dc <= 1 && !near; dc++) if (seen.has((w.r + dr) * cols + w.c + dc)) near = true;
         if (!near) continue;
         const cut = wallCut(w.c + 0.5, w.r + 0.5, avatar.x, avatar.z, g);
         const h = cut ? CRYPT_WALL_STUB : frontWall(run.map, w.c, w.r, g) ? CRYPT_WALL_FRONT : CRYPT_WALL_H + (cellHash(w.c, w.r, 4) % 3) * 0.04;
+        heights.set(w.r * cols + w.c, h);
         this.m.compose(this.v.set(w.c + 0.5, 0, w.r + 0.5), this.q, this.s.set(1, h, 1));
-        const mesh = lowWall(h) ? this.lowWalls : this.walls;
+        const isLow = lowWall(h);
+        if (isLow) this.lowCells.add(w.r * cols + w.c);
+        const mesh = isLow ? this.lowWalls : this.walls;
         const i = mesh === this.walls ? n++ : low++;
         mesh.setMatrixAt(i, this.m);
         mesh.setColorAt(i, this.tint.setScalar(0.85 + (cellHash(w.c, w.r, 6) % 4) * 0.05));
       }
       this.walls.count = n;
       this.lowWalls.count = low;
-      for (const mesh of [this.walls, this.lowWalls]) {
+      // FIXLIST S-2: the lip only where a low cap steps down (to the floor or a lower wall): a wall run reads as one low wall.
+      const blocks = run.map.blocks;
+      const solid = new Set(propFloorCells(run.map).map((p) => p.r * cols + p.c));
+      const nextOf = (c: number, r: number): 'floor' | number | null => {
+        if (c < 0 || r < 0 || c >= cols || r >= run.map.rows) return null;
+        const k = r * cols + c;
+        if (blocks[k] === 'floor' || solid.has(k)) return 'floor';
+        return heights.get(k) ?? null;
+      };
+      let ln = 0;
+      for (const k of this.lowCells) {
+        const c = k % cols;
+        const r = (k - c) / cols;
+        const h = heights.get(k)!;
+        const lips = capLips(h, SIDES.map(([dc, dr]) => nextOf(c + dc, r + dr)));
+        SIDES.forEach(([dc, dr], i) => {
+          if (!lips[i] || ln >= this.lips.instanceMatrix.count) return;
+          const x = c + 0.5 + dc * (0.5 - LIP_W / 2);
+          const z = r + 0.5 + dr * (0.5 - LIP_W / 2);
+          this.m.compose(this.v.set(x, h - 0.004, z), this.q, this.s.set(dc === 0 ? 1 : LIP_W, LIP_H, dr === 0 ? 1 : LIP_W));
+          this.lips.setMatrixAt(ln++, this.m);
+        });
+      }
+      this.lips.count = ln;
+      for (const mesh of [this.walls, this.lowWalls, this.lips]) {
+        mesh.instanceMatrix.needsUpdate = true;
+        if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      }
+      // FIXLIST S-11: torch brackets and wall banners only on walls standing at full height (on a cut wall they hung in mid air,
+      // through the avatar's head).
+      let t = 0;
+      for (const c of this.torches) {
+        if (!seen.has((c.r + 1) * cols + c.c) || this.lowCells.has(c.r * cols + c.c) || t >= 64) continue;
+        this.m.makeTranslation(c.c + 0.5, 0.95, c.r + 1.04);
+        this.brackets.setMatrixAt(t++, this.m);
+      }
+      this.brackets.count = t;
+      this.brackets.instanceMatrix.needsUpdate = true;
+      let b = 0;
+      const [rodM, clothM, goldM] = this.bannerMeshes as [THREE.InstancedMesh, THREE.InstancedMesh, THREE.InstancedMesh];
+      for (const wb of this.wallBanners) {
+        const wall = (wb.r - 1) * cols + wb.c;
+        if (!seen.has(wb.r * cols + wb.c) || this.lowCells.has(wall) || !heights.has(wall)) continue;
+        this.m.makeTranslation(wb.c + 0.5, 0, wb.r + 0.5);
+        for (const mesh of this.bannerMeshes) mesh.setMatrixAt(b, this.m);
+        clothM.setColorAt(b, this.tint.set(hex(wb.navy ? 'navy' : 'crimson')));
+        b++;
+      }
+      for (const mesh of [rodM, clothM, goldM]) {
+        mesh.count = b;
+        mesh.visible = b > 0;
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }
@@ -352,7 +466,7 @@ export class CryptMap3d {
     let n = 0;
     for (let i = 0; i < this.torches.length && n < 64; i++) {
       const c = this.torches[i]!;
-      if (!seen.has((c.r + 1) * this.cols + c.c)) continue;
+      if (!seen.has((c.r + 1) * this.cols + c.c) || this.lowCells.has(c.r * this.cols + c.c)) continue;
       const k = 0.85 + Math.sin(t * 11 + i * 1.7) * 0.1 + Math.sin(t * 23 + i) * 0.05;
       this.m.compose(this.v.set(c.c + 0.5, 1.29, c.r + 1.04), this.q, this.s.set(1, k, 1));
       this.flames.setMatrixAt(n++, this.m);

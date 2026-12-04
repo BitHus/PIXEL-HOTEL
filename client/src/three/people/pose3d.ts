@@ -39,6 +39,8 @@ export interface PoseIn {
   walkMix: number;
   /** O20: a tool (pickaxe, axe, shovel) is in the right hand: carried upright at the side (TOOL_HOLD), the right arm hardly swings. */
   tool?: boolean;
+  /** FIXLIST S-4: a sword is in the right hand: carried upright at the side (SWORD_HOLD), the blade never drags on the floor. */
+  sword?: boolean;
   /** Seconds the gesture lasts (a strike fits the tool's cooldown); unknown = ACTION_MS. */
   gdur?: number;
   /** 0..1 how big a strike plays (reduced motion = a small nudge); default 1. */
@@ -132,6 +134,11 @@ const ACTIONS: Readonly<Record<ActionGesture, Keys>> = { swing: SWING, chop: CHO
  * the front (tool direction about (0, 0.91, 0.41): no sideways tilt; over the shoulder hid it behind the big doll head). Also the start
  * and end of every tool strike, so a held press loops without a pop. */
 export const TOOL_HOLD = { armR: [-0.1, 0, 0.42], foreR: [-0.9, 0, 0], handR: [-0.45, 0.35, 0.05] } as const satisfies Key;
+/** FIXLIST S-4 SWORD HOLD: the sword (held3d GRIP, the blade continues the forearm for the slash) hung point-down from the hanging arm
+ * and dragged through the floor. Now the fist sits low at the side like the tool hold and the wrist turns the blade UP, forward and a
+ * little OUT (blade about (0.29, 0.72, 0.63): a ready guard; straight up it crossed the big doll head); the slash starts and ends here. */
+export const SWORD_HOLD = { armR: [-0.1, 0, 0.42], foreR: [-0.9, 0, 0], handR: [-0.5, 0.3, 0.5] } as const satisfies Key;
+const SWING_HELD: Keys = [[0, { ...REST2, ...SWORD_HOLD }], ...SWING.slice(1, -1), [1, { ...REST2, ...SWORD_HOLD }]];
 interface StrikeKeys {
   rest: Key;
   wind: Key;
@@ -242,11 +249,12 @@ export function poseFor(p: PoseIn): Pose {
       o.hip.y += (Math.abs(c) - 1) * 0.045 * w + 0.02 * w;
     }
     // O20: a tool rests on the shoulder; the right arm only bobs a little with the stride.
-    if (p.tool && !p.carry) {
+    if ((p.tool || p.sword) && !p.carry) {
+      const H = p.sword ? SWORD_HOLD : TOOL_HOLD;
       const s = w > 0 ? Math.sin(p.phase) * w : 0;
-      r.armR = j(TOOL_HOLD.armR[0] - s * 0.1, TOOL_HOLD.armR[1], TOOL_HOLD.armR[2]);
-      r.foreR = j(...TOOL_HOLD.foreR);
-      r.handR = j(...TOOL_HOLD.handR);
+      r.armR = j(H.armR[0] - s * 0.1, H.armR[1], H.armR[2]);
+      r.foreR = j(...H.foreR);
+      r.handR = j(...H.handR);
     }
   }
   // ---- arms busy: carrying the tray or a gesture ----
@@ -295,7 +303,7 @@ export function poseFor(p: PoseIn): Pose {
     case 'swing': {
       // One play over its time (it loops while the gesture is held without a time).
       const dur = p.gdur ?? ACTION_MS.swing / 1000;
-      playKeys(o, ((p.gt ?? 0) % dur) / dur, ACTIONS.swing);
+      playKeys(o, ((p.gt ?? 0) % dur) / dur, p.sword ? SWING_HELD : ACTIONS.swing);
       break;
     }
     case 'chop':

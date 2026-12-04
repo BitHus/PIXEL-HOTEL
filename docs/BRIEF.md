@@ -352,10 +352,15 @@ FurnitureItem: { uid, typeId, ownerId, roomId (null = in inventory), x, y, facin
   numbers from docs/RESEARCH-FUN-MINIGAMES.md, to try): a 'claw_cabinet' (2 x 1 cells, placeIn shop, in the catalog for 120 gems, appeal 6; tap = the close-up panel).
   The case is CLAW_CASE_W 5 x CLAW_CASE_D 3 cells with the chute in the front-left corner (CLAW_CHUTE, radius 0.5). Each local day (questBoard dayInfo; the latest
   day seen counts) a VISIBLE pile is laid out from a seed of the day key + player id (rng ONLY for the layout): CLAW_PILE_MIX 3 common, 2 rare, 1 ultra rare, at
-  least 0.8 apart, clear of the chute; the SPECIAL pile adds 1 legendary once CLAW_SPECIAL_AFTER_FINDS 8 different claw prizes are in the Book. A try sends the aim
-  (x, z) and the pure clawGrab decides: the claw centre inside a prize's GRIP RADIUS (CLAW_GRIP_R 0.55 / 0.45 / 0.35 / 0.28 by rank) with no other prize within
-  CLAW_BLOCK_R 0.35 = a GRAB that always holds (no weak claw, no payout rate); inside the radius but blocked, or within 1.5 x the radius = a NEAR MISS: the prize
-  slides CLAW_NUDGE 0.25 toward the chute (in the chute = won); after CLAW_HELP_AFTER 2 misses on a prize its radius grows by 0.05 (the panel says so); else nothing.
+  least 0.8 apart, clear of the chute; the SPECIAL pile adds 1 legendary once CLAW_SPECIAL_AFTER_FINDS 8 different claw prizes are in the Book. F1b SKILL TRY (owner 4 Dec "much too easy";
+  shared/src/clawMotion.ts): a try = THREE TIMED PRESSES on a moving claw: it runs sideways at CLAW_SWEEP_X 3.0 cells/s (STOP), then in depth at CLAW_SWEEP_Z 2.2
+  (STOP), then its head swings front-back (CLAW_SWING_A 0.35 cells, CLAW_SWING_MS 1000, slow decay 6000 ms, starts at full lag: DROP when it hangs straight); each
+  stage stops by itself after CLAW_STAGE_MAX_MS 9000. The client sends the three press times (ClawInput); clawLanding replays them into the landing point and the
+  pure clawGrab decides: within a prize's prong REACH (CLAW_REACH_R 0.55 / 0.5 / 0.45 / 0.42 by rank) GRIP = 1 - distance / reach (x CLAW_BLOCK_GRIP 0.6 with a
+  neighbour within CLAW_BLOCK_R 0.35, + CLAW_HELP_GRIP 0.08 after CLAW_HELP_AFTER 2 misses on it); grip >= the prize's WEIGHT (CLAW_HOLD 0.55 / 0.65 / 0.74 / 0.8)
+  = it holds (won); lower = it SLIPS on the way up and slides CLAW_NUDGE 0.25 toward the chute (in the chute = won); a prong edge within 1.4 x the reach only
+  nudges; else nothing. Both rings (reach + win) and the grip meter are shown: no weak claw, no payout rate. Skill gate (claw.test.ts): a 70 ms timing spread wins
+  about 36%, 15 ms about 98%, random presses about 5% (OWNER OPEN, all numbers).
   Tries: CLAW_FREE_PER_DAY 3 free a day, then 1 TAVERN TOKEN each. Tokens are earned only: 1 per night card where a guest paid (tavernNight.ts), 1 per commission
   handed in, 1 per renown rank collected; cap CLAW_TOKEN_CAP 20, no expiry; never bought, never gems, gold, money or ads. Prizes: 16 original cute decor pieces
   (plush, mini mugs, pennants, stickers, toy blocks, toy knight and castle), inCatalog false, noDrop (bound until owner Q60), into the bag through applyChange

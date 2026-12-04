@@ -76,8 +76,10 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
   },
 };
 
-/** Turn (rx, radians) of a held item about the hand's x axis: built along +y, held pointing forward-down. */
-const GRIP: Partial<Record<HeldId, number>> = { sword: Math.PI - 0.8 };
+/** Turn (rx, radians) of a held item about the hand's x axis: built along +y, the blade continues the forearm 0.8 rad forward (the
+ *  slash in pose3d.ts SWING reads with it). FIXLIST S-4: between slashes pose3d.ts SWORD_HOLD turns the wrist so the blade stands up. */
+export const SWORD_GRIP = Math.PI - 0.8;
+const GRIP: Partial<Record<HeldId, number>> = { sword: SWORD_GRIP };
 
 /** O20 TOOL GRIP (grip only, the models are unchanged): the handle leaves the fist TOOL_GRIP_ANGLE from the forearm line toward the
  * front (pi - angle about x), so the shoulder rest points the head up behind the shoulder and the strike lands it forward; the

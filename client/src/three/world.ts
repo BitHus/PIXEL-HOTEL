@@ -247,13 +247,27 @@ export function buildWorld(room: Room): World {
     const z = cz + Math.sin(a) * d;
     if (x > -1 && x < cx * 2 + 1 && z > -1 && z < cz * 2 + 1) continue;
     if (Math.abs(x - doorCx) < 1.4 && z > doorZ) continue;
+    // FIXLIST S-14: the scatter read as loose gems floating in the night void (faceted 20-triangle balls; the flowers hung 0.06 above
+    // the grass). Now every piece is plainly rooted: rocks are low, rounded boulders half sunk in the grass, flowers stand on a stem,
+    // tufts are three grass blades growing out of the ground.
     if (i % 7 === 0 && d > radius - 2.6) treeSpots.push({ x, z, s: 0.7 + rnd() * 0.6 });
-    else if (i % 11 === 0) ball(outside, 0.22 + rnd() * 0.25, 'steel', x, 0.1, z, 0);
-    else if (i % 5 === 0) ball(outside, 0.08, (['rose', 'butter', 'cream'] as const)[i % 3]!, x, 0.14, z, 0).castShadow = false;
-    else {
-      const tuft = ball(outside, 0.1 + rnd() * 0.14, 'green', x, 0.02, z, 0);
-      tuft.scale.y = 0.6;
-      tuft.castShadow = false;
+    else if (i % 11 === 0) {
+      const r = 0.2 + rnd() * 0.2;
+      const rock = ball(outside, r, 'dusk', x, r * 0.12, z, 1);
+      rock.scale.set(1, 0.5, 0.8);
+      rock.rotation.y = rnd() * Math.PI;
+    } else if (i % 5 === 0) {
+      cyl(outside, 0.012, 0.014, 0.14, 'pine', x, 0, z, 4).castShadow = false;
+      cyl(outside, 0.06, 0.035, 0.03, (['rose', 'butter', 'cream'] as const)[i % 3]!, x, 0.13, z, 5).castShadow = false;
+    } else {
+      const h = 0.18 + rnd() * 0.12;
+      const turn = rnd() * Math.PI * 2;
+      for (let b = 0; b < 3; b++) {
+        const a = turn + (b * Math.PI * 2) / 3;
+        const blade = cyl(outside, 0, 0.05, h * (1 - b * 0.15), 'green', x + Math.cos(a) * 0.03, -0.02, z + Math.sin(a) * 0.03, 4);
+        blade.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35);
+        blade.castShadow = false;
+      }
     }
   }
   for (let z = doorZ + 0.7; Math.hypot(0, z - cz) < radius - 0.5; z += 0.75) box(outside, 1.1 + rnd() * 0.3, 0.08, 0.55, 'tan', doorCx + (rnd() - 0.5) * 0.35, 0, z).castShadow = false;
@@ -261,7 +275,8 @@ export function buildWorld(room: Room): World {
   fatBarrel(outside, doorCx - 3.0, 0, doorZ + 0.8, 0.8, 'oak', 'walnut', 'tan', false);
   const sway = trees(outside, treeSpots);
 
-  const flies = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.035, 0), mat('butter', 3), 26);
+  // FIXLIST S-14: round glow dots (a 20-facet ball read as a white hexagon speck when zoomed in).
+  const flies = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.03, 1), mat('butter', 3), 26);
   flies.frustumCulled = false;
   group.add(flies);
   const fly = Array.from({ length: 26 }, () => ({ a: rnd() * 7, d: radius * (0.65 + rnd() * 0.3), h: 0.3 + rnd() * 2, s: 0.05 + rnd() * 0.1 }));
