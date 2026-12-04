@@ -1,5 +1,7 @@
 // 3D pointer and key input (no rules): a TAP acts (hooks.tap), a press held HOLD_WALK_MS walks toward the pointer while it lasts
 // (hooks.hold), a one-finger (left button) DRAG moves the view (owner 29 Nov), two fingers pinch-zoom, the wheel zooms.
+// FREE LOOK (owner 4 Dec, core/freeLook.ts): two fingers also PAN by their midpoint (dead zone, together with pinch and twist); PC: the
+// middle button or SHIFT + left drag pans (also over a waiting pour or a block); the rig eases back onto the avatar later (cameraRig.ts).
 // CAMERA TURN (owner 2 Dec, FREE ROTATION, replaces the fixed-on-touch rule): the camera turns FREELY. Touch: two fingers TWIST (hooks.twist,
 // together with the pinch zoom; a dead zone so a pure pinch never turns) and the on-screen rotate control (core/rotateControl3d.ts); one
 // finger never turns. PC: the RIGHT mouse button dragged sideways turns the room (hooks.drag, hooks.dragEnd settles it), Z / C turn a step
@@ -8,6 +10,7 @@
 import { classifyPress, TAP_MOVE_PX, TAP_MS, wheelZoomFactor } from './mouseFeel.ts';
 import { angleDelta, TWIST_START, twistStep } from './yawCtl.ts';
 import { joinsTwist, turnKeyDir } from './gestures.ts';
+import { MID_PAN_START, midPanStep, midpoint } from './freeLook.ts';
 
 // A press is a tap only when it moved less than TAP_MOVE_PX (CSS px) and was shorter than TAP_MS (mouseFeel.ts classifyPress).
 export { TAP_MOVE_PX, TAP_MS };
@@ -72,8 +75,15 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
   let down: { id: number; x: number; y: number; t: number; claimed: boolean; holding: boolean; panning: boolean; last: Screen } | null = null;
   /** The right mouse button is turning the room: its pointer id and last x (CSS px). */
   let turning: { id: number; x: number } | null = null;
-  /** PC MOUSE: the middle button pans the view (pointer id and last point). */
-  let midPan: { id: number; x: number; y: number } | null = null;
+  /** PC MOUSE: the middle button (bit 4) or SHIFT + left drag (bit 1, FREE LOOK 4 Dec) pans the view (pointer id, last point, its buttons bit). */
+  let midPan: { id: number; x: number; y: number; bit: number } | null = null;
+  /** FREE LOOK (owner 4 Dec): TWO FINGERS pan by their midpoint (after a dead zone, freeLook.ts midPanStep) while they pinch and twist. */
+  let pairMid = { x: 0, y: 0 };
+  let pairPan = MID_PAN_START;
+  const endPairPan = (): void => {
+    if (pairPan.engaged) h.panEnd?.();
+    pairPan = MID_PAN_START;
+  };
   /** Cursor: grab while a drag moves the view, grabbing is the same drag held; '' gives the stylesheet back. */
   const cursor = (c: string): void => {
     canvas.style.cursor = c;
@@ -110,6 +120,12 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
       return;
     }
     canvas.setPointerCapture?.(e.pointerId);
+    // FREE LOOK (PC): SHIFT + left drag pans the view even over a thing a press would take (a waiting pour, a block); no tap, no walk.
+    if (e.pointerType === 'mouse' && e.button === 0 && e.shiftKey && !down && !turning && !midPan && !h.blocked()) {
+      midPan = { id: e.pointerId, x: e.clientX, y: e.clientY, bit: 1 };
+      cursor('grabbing');
+      return;
+    }
     const now = performance.now();
     const here = { x: e.clientX, y: e.clientY };
     // REVIEW M4: a plain press that just went down and has not moved + this finger = a two-finger twist, so the stick must not take this one.
@@ -148,6 +164,9 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
       pinch = spread();
       pinchAngle = angle();
       twist = TWIST_START;
+      const [p0, p1] = [...pointers.values()];
+      if (p0 && p1) pairMid = midpoint(p0, p1);
+      pairPan = MID_PAN_START;
       return;
     }
     if (pointers.size > 2) return;
@@ -156,7 +175,7 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
       pointers.delete(e.pointerId);
       if (e.pointerType === 'mouse' && e.button === 2 && !down && !turning && !midPan && !h.blocked()) turning = { id: e.pointerId, x: e.clientX };
       if (e.pointerType === 'mouse' && e.button === 1 && !down && !turning && !midPan && !h.blocked()) {
-        midPan = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        midPan = { id: e.pointerId, x: e.clientX, y: e.clientY, bit: 4 };
         cursor('grabbing');
       }
       return;
@@ -190,7 +209,7 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
       return;
     }
     if (midPan && midPan.id === e.pointerId) {
-      if ((e.buttons & 4) === 0 || h.blocked()) return endMid();
+      if ((e.buttons & midPan.bit) === 0 || h.blocked()) return endMid();
       h.pan(e.clientX - midPan.x, e.clientY - midPan.y);
       midPan.x = e.clientX;
       midPan.y = e.clientY;
@@ -209,6 +228,15 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
         pinchAngle = a;
         twist = r.state;
         if (r.applied !== 0) h.twist(r.applied);
+      }
+      // FREE LOOK: the fingers' midpoint pans the view (an open panel owns the screen: never then).
+      const [p0, p1] = [...pointers.values()];
+      if (p0 && p1) {
+        const m = midpoint(p0, p1);
+        const r = midPanStep(pairPan, m.x - pairMid.x, m.y - pairMid.y);
+        pairMid = m;
+        pairPan = r.state;
+        if ((r.dx !== 0 || r.dy !== 0) && !h.blocked()) h.pan(r.dx, r.dy);
       }
       return;
     }
@@ -243,11 +271,12 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     if (ignored.delete(e.pointerId)) return;
     if (owned.delete(e.pointerId)) return;
     if (turning && turning.id === e.pointerId && (cancelled || (e.buttons & 2) === 0)) return endTurn();
-    if (midPan && midPan.id === e.pointerId && (cancelled || (e.buttons & 4) === 0)) return endMid();
+    if (midPan && midPan.id === e.pointerId && (cancelled || (e.buttons & midPan.bit) === 0)) return endMid();
     pointers.delete(e.pointerId);
     if (pointers.size < 2) {
       pinch = 0;
       endTwist();
+      endPairPan();
     }
     if (!down || down.id !== e.pointerId) return;
     const d = down;
@@ -296,6 +325,7 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     ignored.clear();
     pinch = 0;
     endTwist();
+    endPairPan();
     stopSpin();
     window.clearTimeout(holdTimer);
   });

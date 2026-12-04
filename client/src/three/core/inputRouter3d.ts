@@ -175,6 +175,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
   const seatedNow = (): boolean => me.c.seated || me.c.lying;
   const standUp = (): void => {
     h.walked();
+    rig.acted();
     void api.walk({ ...me.pos }).then((path) => path && me.follow(path, null, false));
   };
   const selfBox = new Box3();
@@ -194,6 +195,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       return;
     }
     h.walked();
+    rig.acted();
     void api.walk(p).then((path) => path && me.follow(path, null, ring));
   };
   /** The normal room tap (set where attachInput is wired below); a quick stick tap in a room uses it too (AUDIT 2 DEC). */
@@ -235,6 +237,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     inRoom: () => !h.mineOrCrypt() && !realm.active,
     moved: () => {
       h.walked();
+      rig.acted();
       if (view.room.kind === 'lakeside') lake.walkedAway();
     },
   });
@@ -261,6 +264,8 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
         const r = rayAt(at);
         if (lake.press(at, r, view.groundPoint(r))) owner = 'lake';
       } else if (blocks.press(at)) owner = 'blocks';
+      // FREE LOOK: pouring, punching or fishing is acting: a look around eases back onto the avatar (building keeps the view).
+      if (owner !== null && owner !== 'build') rig.acted();
       return owner !== null;
     },
     move: (at) => {
@@ -302,6 +307,8 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       if (panels.open !== null) return panels.close();
       if (h.glass?.tap(at)) return;
       if (build.tap(at)) return;
+      // FREE LOOK: a room tap acts (serve, use, sit, walk): a look around eases back onto the avatar.
+      rig.acted();
       if (cat.tap(rayAt(at))) return;
       // rayAt shares one Raycaster: aim() runs before the rayAt that sets r. A place's own exact hit (a stall) skips the forgiveness.
       const exact = blocks.selected !== null || view.room.kind === 'lakeside' || (places.current.claims?.(rayAt(at)) ?? false);
@@ -345,9 +352,11 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     // PC: the right mouse button dragged sideways turns the room FREELY (owner 2 Dec; Settings 'Camera: Snap to quarters' settles it on a quarter).
     drag: (dx) => (h.runOn() ?? rig).drag(dx),
     dragEnd: () => (h.runOn() ?? rig).dragEnd(),
+    // FREE LOOK (owner 4 Dec, core/freeLook.ts): a one-finger drag on free floor, TWO FINGERS (their midpoint, with pinch and twist), the
+    // middle mouse button or SHIFT + left drag pan the room view; it eases back onto the avatar on an action, a walk or 4 s idle.
     pan: (dx, dy) => {
       // REVIEW L5: a run (crypt, mine, realm) steers its own camera; a middle drag there never moves the hidden room view.
-      if (h.runOn()) return;
+      if (h.runOn() || realm.active) return;
       // The player took over the view: the first-view framing stops.
       h.walked();
       rig.pan(dx, dy);

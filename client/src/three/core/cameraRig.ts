@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { cameraSnap, followShared, rememberYaw, sessionYaw, yawSync } from './cameraPrefs.ts';
 import { cameraOffset, clampZoom, DRAG_TURN_RAD_PER_PX, FOLLOW_DEADZONE, followTarget, frameZoom, ISO_DISTANCE, ISO_VIEW_H, panGround } from './isoCamera.ts';
 import { YawCtl } from './yawCtl.ts';
+import { clampPan, FREE_LOOK_OFF, freeLookPan, freeLookStep, RECENTRE_SMOOTH_S } from './freeLook.ts';
 import { FOLLOW_SMOOTH_S, GLIDE_REST_MS, PINCH_ZOOM_SMOOTH_S, smoothDamp, smoothZoom, stepGlide, trackGlide, WHEEL_ZOOM_SMOOTH_S } from './mouseFeel.ts';
 
 export interface CameraRig {
@@ -16,8 +17,12 @@ export interface CameraRig {
   /** A two-finger twist turned the room by this many radians (clockwise positive); rotateEnd = the fingers lifted. */
   rotate(rad: number): void;
   rotateEnd(): void;
-  /** Back to the first view (a compass tap). */
+  /** Back to the first view (a compass tap); in a room it also ends a free look (the view eases back onto the avatar). */
   resetYaw(): void;
+  /** FREE LOOK (core/freeLook.ts): the player acted (tap to walk, use, sit, serve): a free look eases back onto the avatar. */
+  acted(): void;
+  /** True while the player looks around (a pan moved the view off the avatar and it has not eased back yet). */
+  readonly freeLooking: boolean;
   /** The yaw now (the compass reads it). */
   readonly yaw: number;
   /** The Settings 'Camera: Snap to quarters' just turned on: settle on a quarter. */
@@ -40,7 +45,8 @@ export interface CameraRig {
   setSize(w: number, h: number): void;
   /** Eases the turn and the follow; `avatar` in world units (x, z), or null while it stands (the view stays put). */
   /** `deadzone` = the follow slack as a share of the view height (default FOLLOW_DEADZONE; the runs pass a tighter one on a phone). */
-  update(dtS: number, avatar: { x: number; z: number } | null, deadzone?: number): void;
+  /** `here` (rooms only) = where the avatar stands now, walking or not, and `hold` = build / paint mode: it drives the FREE LOOK re-centre. */
+  update(dtS: number, avatar: { x: number; z: number } | null, deadzone?: number, here?: { at: { x: number; z: number }; hold: boolean }): void;
   /** The camera direction on the ground (from the target to the camera), for the wall cut-away. */
   ground(): { x: number; z: number };
   /** Screen point (CSS px) of a world point; `out` (optional) is filled and returned, so a per-frame caller makes no garbage. */
@@ -52,9 +58,6 @@ export interface CameraRig {
   /** Jumps the view to this ground point (a room change). */
   jumpTo(p: { x: number; z: number }): void;
 }
-
-/** How far past the room (world units) the view can be moved. */
-const PAN_MARGIN = 2;
 
 export function createCameraRig(start: { x: number; z: number }): CameraRig {
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, ISO_DISTANCE * 2.5);
@@ -78,6 +81,16 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
   /** toScreen's scratch vector (no clone per call). */
   const projected = new THREE.Vector3();
   let bounds = { w: start.x * 2, d: start.z * 2 };
+  /** FREE LOOK (owner 4 Dec): the look state, an action since the last frame, an ease back running, and the avatar's last known spot. */
+  let look = FREE_LOOK_OFF;
+  let actedSince = false;
+  let recentring = false;
+  let home: { x: number; z: number } | null = null;
+  const endLook = (): void => {
+    look = FREE_LOOK_OFF;
+    actedSince = false;
+    recentring = false;
+  };
   let w = 1;
   let h = 1;
 
@@ -99,11 +112,8 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
 
   const applyPan = (dx: number, dy: number, unclamped: boolean): void => {
     const g = panGround(dx, dy, yawCtl.yaw, ISO_VIEW_H / zoom / h);
-    const clamp = (v: number, max: number): number => (unclamped ? v : Math.min(max + PAN_MARGIN, Math.max(-PAN_MARGIN, v)));
-    shown = {
-      x: clamp(shown.x + g.x, bounds.w),
-      z: clamp(shown.z + g.z, bounds.d),
-    };
+    const moved = { x: shown.x + g.x, z: shown.z + g.z };
+    shown = unclamped ? moved : clampPan(moved, bounds.w, bounds.d);
     target = { ...shown };
     shownVel = { x: 0, z: 0 };
     place();
@@ -134,6 +144,17 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       follow();
       yawCtl.reset();
       keep();
+      if (look.on) {
+        look = FREE_LOOK_OFF;
+        recentring = home !== null;
+        panSpeed = { x: 0, y: 0 };
+      }
+    },
+    acted() {
+      actedSince = true;
+    },
+    get freeLooking() {
+      return look.on || recentring;
     },
     snapNow() {
       follow();
@@ -158,6 +179,12 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
         panSpeed = panning ? trackGlide(panSpeed, dx, dy, (now - panAt) / 1000) : { x: 0, y: 0 };
         panning = true;
         panAt = now;
+        // A player pan: the free look starts (or goes on); an ease back that was running stops under the finger.
+        look = freeLookPan(look, now, home);
+        recentring = false;
+      } else if (look.on || recentring) {
+        // The guide peek (a NEW target) takes the view: it is no free look, so the idle re-centre never undoes it.
+        endLook();
       }
       applyPan(dx, dy, unclamped);
     },
@@ -185,8 +212,21 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       frustum();
       place();
     },
-    update(dtS, avatar, deadzone = FOLLOW_DEADZONE) {
+    update(dtS, avatar, deadzone = FOLLOW_DEADZONE, here) {
       follow();
+      if (here) {
+        home = { x: here.at.x, z: here.at.z };
+        const now = performance.now();
+        // A drag still going (a pan input within the last second: a build edge pan never calls panEnd) or a glide after it.
+        const dragging = (panning && now - panAt < 1000) || panSpeed.x !== 0 || panSpeed.y !== 0;
+        const r = freeLookStep(look, { now, avatar: home, dragging, hold: here.hold, acted: actedSince });
+        actedSince = false;
+        look = r.state;
+        if (r.recentre) {
+          recentring = true;
+          panSpeed = { x: 0, y: 0 };
+        }
+      }
       yawCtl.update(dtS);
       // Eased zoom (wheel / pinch): critically damped in log space.
       if (zoom !== zoomGoal) {
@@ -202,12 +242,16 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
         if (g.move.x !== 0 || g.move.y !== 0) applyPan(g.move.x, g.move.y, false);
       }
       const visible = ISO_VIEW_H / zoom;
-      if (avatar) target = followTarget(target, avatar, visible * deadzone);
+      // FREE LOOK: while the player looks around the view stays where they put it; the ease back aims at the avatar itself (centred).
+      if (recentring && home) target = { ...home };
+      else if (avatar && !look.on) target = followTarget(target, avatar, visible * deadzone);
       // The follow: critically damped, so any frame rate gives the same glide (no stop-start).
-      const sx = smoothDamp({ value: shown.x, vel: shownVel.x }, target.x, FOLLOW_SMOOTH_S, dtS);
-      const sz = smoothDamp({ value: shown.z, vel: shownVel.z }, target.z, FOLLOW_SMOOTH_S, dtS);
+      const ease = recentring ? RECENTRE_SMOOTH_S : FOLLOW_SMOOTH_S;
+      const sx = smoothDamp({ value: shown.x, vel: shownVel.x }, target.x, ease, dtS);
+      const sz = smoothDamp({ value: shown.z, vel: shownVel.z }, target.z, ease, dtS);
       shown = { x: sx.value, z: sz.value };
       shownVel = { x: sx.vel, z: sz.vel };
+      if (recentring && Math.hypot(target.x - shown.x, target.z - shown.z) < 0.01) recentring = false;
       place();
     },
     ground() {
@@ -256,12 +300,14 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       const c = mid.sub(r.clone().multiplyScalar(ox / ppu)).add(u.clone().multiplyScalar(oy / ppu));
       const t = -c.y / f.y;
       c.add(f.clone().multiplyScalar(t));
+      endLook();
       target = { x: c.x, z: c.z };
       shown = { ...target };
       shownVel = { x: 0, z: 0 };
       place();
     },
     jumpTo(p) {
+      endLook();
       target = { ...p };
       shown = { ...p };
       shownVel = { x: 0, z: 0 };

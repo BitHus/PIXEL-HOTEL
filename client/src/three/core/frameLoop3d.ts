@@ -65,6 +65,7 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
   const headAt = new THREE.Vector3();
   const head = { x: 0, y: 0 };
   const avatarAt = { x: 0, z: 0 };
+  const homeAt = { at: { x: 0, z: 0 }, hold: false };
   let last = performance.now();
   let t = 0;
   let frames = 0;
@@ -112,7 +113,11 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
       avatarAt.x = me.c.root.position.x;
       avatarAt.z = me.c.root.position.z;
     }
-    rig.update(dt, follow ? avatarAt : null, FOLLOW_DEADZONE * Math.min(1, innerWidth / innerHeight));
+    // FREE LOOK (core/freeLook.ts): the rig always knows where the avatar stands, so a look around eases back onto it.
+    homeAt.at.x = me.c.root.position.x;
+    homeAt.at.z = me.c.root.position.z;
+    homeAt.hold = build.busy;
+    rig.update(dt, follow ? avatarAt : null, FOLLOW_DEADZONE * Math.min(1, innerWidth / innerHeight), homeAt);
     runTicks(now); // after the camera step; a guide peek nudge lands before the marks below project
     const g = rig.ground();
     places.current.update(dt, t, Math.atan2(g.x, g.z));
