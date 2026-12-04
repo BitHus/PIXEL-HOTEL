@@ -69,6 +69,8 @@ import { blockAt, dungeonNavGrid, onFloor } from './grid.ts';
 import { getLootTable, rollLoot, type EnemyTableId, type Loot } from './loot.ts';
 import { emptyRunBag, type DungeonInput, type DungeonRun, type Enemy, type ExitChoice, type FoodBuff, type GemPickup, type Rock, type RunBag, type RunPlayer } from './run.ts';
 import { addToBag, bagLoot } from './runBag.ts';
+import { applyDodge } from './dodgeSpawn.ts';
+import { isRangedKind, rangedEnemyTick, rangedWindupOf, resetDodge, tickDodge } from './ranged.ts';
 import { attackTarget, isDodgeSafe, isRolling as rollingAt, rollTick, startDodge, useTarget } from './combat.ts';
 import { damageTakenOf, enemyWindupOf, foodHealOf, heavyHitOf, maxHpScaled, oreQtyOf, pickCooldownOf, potionHealOf, rockGemChanceOf, runSpeedOf } from '../skillRules.ts';
 
@@ -80,16 +82,18 @@ export const MIMIC_ID_BASE = 1000;
 export function enemyTypeOf(e: Pick<Enemy, 'kind' | 'mimic'>): EnemyTableId {
   if (e.mimic) return 'mimic';
   // The Twin Ooze and its small ones are slimes for drops and the Book.
-  return e.kind === 'twin_ooze' || e.kind === 'ooze_bit' ? 'slime' : e.kind;
+  if (e.kind === 'twin_ooze' || e.kind === 'ooze_bit') return 'slime';
+  // L7: the Ash Bowman and the Laser Sentinel drop and count as skeletons until they get their own table and Book entry (OWNER OPEN).
+  return e.kind === 'ash_bowman' || e.kind === 'laser_sentinel' ? 'skeleton' : e.kind;
 }
 
 /** PER-ENEMY WIND-UP: the full wind-up of this enemy in this run (its kind + the player's Parry), ms. */
-export function windupTotalOf(r: Pick<DungeonRun, 'player'>, e: Pick<Enemy, 'kind'>): number {
-  return enemyWindupOf(e.kind, r.player.skill);
+export function windupTotalOf(r: Pick<DungeonRun, 'player' | 'dodge'>, e: Pick<Enemy, 'kind'>): number {
+  return isRangedKind(e.kind) ? rangedWindupOf(r, e.kind) : enemyWindupOf(e.kind, r.player.skill);
 }
 
 /** How far this enemy's wind-up is, 0 (just started or none) to 1 (the hit lands); for the client tell. */
-export function windupProgressOf(r: Pick<DungeonRun, 'player'>, e: Pick<Enemy, 'kind' | 'windupMs'>): number {
+export function windupProgressOf(r: Pick<DungeonRun, 'player' | 'dodge'>, e: Pick<Enemy, 'kind' | 'windupMs'>): number {
   if (e.windupMs <= 0) return 0;
   const total = windupTotalOf(r, e);
   return Math.min(1, Math.max(0, 1 - e.windupMs / total));
@@ -110,6 +114,7 @@ function cloneRun(run: DungeonRun): DungeonRun {
     ...(run.dig ? { dig: { ...run.dig, hits: { ...run.dig.hits }, hazards: run.dig.hazards.map((h) => ({ ...h })), rare: [...run.dig.rare] } } : {}),
     pickups: run.pickups.map((x) => ({ ...x })),
     ...(run.drops ? { drops: run.drops.map((x) => ({ ...x })) } : {}),
+    ...(run.dodge ? { dodge: { ...run.dodge, shots: (run.dodge.shots ?? []).map((x) => ({ ...x })), beams: (run.dodge.beams ?? []).map((x) => ({ ...x })), emitters: run.dodge.emitters ?? [] } } : {}),
     bag: { ...run.bag },
     banked: { ...run.banked },
     lost: { ...run.lost },
@@ -658,7 +663,13 @@ function deeper(r: DungeonRun): void {
   sweepDrops(r);
   // MINE CAVES: a cave run goes on in caves; an old dig run (no dig.cave) keeps the dig mine until it ends.
   const digPlan = r.dig ? (r.dig.cave ? generateCaveFloor : generateDigMine)(r.seed, r.floor + 1) : null;
-  const plan = digPlan ?? generateFloor(r.seed, r.floor + 1, r.round);
+  let plan = digPlan ?? generateFloor(r.seed, r.floor + 1, r.round);
+  if (r.dodge && !digPlan && r.place === 'crypt') {
+    // L7: the next floor's bowmen, sentinels and laser room; nothing of this floor flies on.
+    const d = applyDodge(plan, r.seed, r.floor + 1);
+    plan = d.plan;
+    r.dodge = resetDodge(r.dodge, d.emitters);
+  }
   if (digPlan) r.dig = { ...digPlan.dig, enteredMs: r.timeMs }; // J6: the portal pity timer starts with the depth
   const p = r.player;
   r.floor += 1;
@@ -793,11 +804,36 @@ function tick(r: DungeonRun, rng: Rng): void {
     }
   }
 
+  // L7: laser room eyes, beams and arrows (only a run started with the flag has them).
+  if (r.dodge) {
+    tickDodge(r, grid, (raw, by, enemyId) => hurtPlayer(r, raw, by, enemyId));
+    if (p.hp <= 0) {
+      die(r);
+      return;
+    }
+  }
+
   // J6 Rope up: damage this tick breaks it; done = out with everything (no loss, no exit xp).
   if (ropeUpTick(r, hpBefore)) leave(r);
 }
 
+/** An enemy's hit lands: armor and skills, Last stand, the death screen's name, the 'enemy_hit' event. `raw` = the rolled damage. */
+function hurtPlayer(r: DungeonRun, raw: number, by: string, enemyId: number): void {
+  const p = r.player;
+  const damage = damageTakenOf(Math.max(p.minDamage, raw - p.damageReduction), p.minDamage, p.skill);
+  p.hp -= damage;
+  // Last stand: the first lethal hit of a run leaves 1 hp instead.
+  if (p.hp <= 0 && (p.skill?.lastStand ?? 0) > 0 && !p.lastStandUsed) {
+    p.hp = 1;
+    p.lastStandUsed = true;
+  }
+  r.lastHitBy = by;
+  r.events.push({ t: 'enemy_hit', enemyId, damage });
+}
+
 function enemyTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
+  // L7: the Ash Bowman and the Laser Sentinel have their own tick (ranged.ts).
+  if (isRangedKind(e.kind)) return rangedEnemyTick(r, e, grid, rng);
   const p = r.player;
   const stats = ENEMIES[e.kind];
   const d = distance(e, p);
@@ -807,15 +843,7 @@ function enemyTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
     if (d <= ENEMY_MISS_RANGE && isDodgeSafe(p, r.timeMs)) {
       r.events.push({ t: 'dodged', enemyId: e.id });
     } else if (d <= ENEMY_MISS_RANGE) {
-      const damage = damageTakenOf(Math.max(p.minDamage, rngInt(rng, stats.hitMin, stats.hitMax) - p.damageReduction), p.minDamage, p.skill);
-      p.hp -= damage;
-      // Last stand: the first lethal hit of a run leaves 1 hp instead.
-      if (p.hp <= 0 && (p.skill?.lastStand ?? 0) > 0 && !p.lastStandUsed) {
-        p.hp = 1;
-        p.lastStandUsed = true;
-      }
-      r.lastHitBy = e.mimic ? 'mimic' : e.kind;
-      r.events.push({ t: 'enemy_hit', enemyId: e.id, damage });
+      hurtPlayer(r, rngInt(rng, stats.hitMin, stats.hitMax), e.mimic ? 'mimic' : e.kind, e.id);
     } else {
       r.events.push({ t: 'enemy_miss', enemyId: e.id });
     }

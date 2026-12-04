@@ -11,6 +11,7 @@ import { caveBat, gloomBat } from './bats.ts';
 import { mimic, tombRam, wickling } from './beasts.ts';
 import { glintBeetle, pebbleMite, rockWorm } from './critters.ts';
 import { clamp01, MobKit, span, type MobBuilder } from './mobKit.ts';
+import { laserSentinel } from './sentinel.ts';
 import { bogSlime, caveSlime, twinOoze } from './slimes.ts';
 import type { Mob, MobKind, MobOpts, MobPose } from './mobTypes.ts';
 
@@ -18,7 +19,7 @@ export * from './mobTypes.ts';
 
 const BUILDERS: Record<MobKind, MobBuilder> = {
   bog_slime: bogSlime, twin_ooze: twinOoze, rattlebones, ash_bowman: ashBowman, tomb_ram: tombRam, wickling,
-  lid_warden: lidWarden, gloom_bat: gloomBat, bell_keeper: bellKeeper, mimic, bone_king: boneKing,
+  lid_warden: lidWarden, gloom_bat: gloomBat, bell_keeper: bellKeeper, mimic, bone_king: boneKing, laser_sentinel: laserSentinel,
   cave_slime: caveSlime, cave_bat: caveBat, pebble_mite: pebbleMite, rock_worm: rockWorm, glint_beetle: glintBeetle,
 };
 

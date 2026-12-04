@@ -40,10 +40,10 @@ const POSES: Record<string, MobPose> = {
 };
 
 describe('3D mobs', () => {
-  it('has the roster of PLAN-CONTROLS-MOBS Part B: 10 crypt mobs + the Bone King, 5 mine critters', () => {
-    expect(CRYPT_MOBS).toHaveLength(11);
+  it('has the roster of PLAN-CONTROLS-MOBS Part B: 10 crypt mobs + the Bone King + the L7 Laser Sentinel, 5 mine critters', () => {
+    expect(CRYPT_MOBS).toHaveLength(12);
     expect(MINE_MOBS).toHaveLength(5);
-    expect(new Set(MOB_KINDS).size).toBe(16);
+    expect(new Set(MOB_KINDS).size).toBe(17);
     for (const k of MOB_KINDS) expect(MOB_NAMES[k]).toBeTruthy();
   });
 

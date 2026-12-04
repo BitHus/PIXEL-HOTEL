@@ -36,6 +36,7 @@ import { nearestOnScreen } from './cryptLayout.ts';
 import { buildDrop } from './cryptModels.ts';
 import { CryptMap3d } from './cryptMap3d.ts';
 import { CryptMobs3d } from './cryptMobs3d.ts';
+import { DodgeFx3d } from './dodgeFx3d.ts';
 import { HIT_STOP_S, playSwing, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
 import { chestApproach, RenderClock, TickTrail, TickTrails } from './tickTrail.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
@@ -107,6 +108,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   scene.add(hemi, moon, moon.target, torch);
   const map = new CryptMap3d(scene);
   const mobs = new CryptMobs3d(scene);
+  // L7 DODGE ENEMIES (?dodge=1): aim lines, warning lines, beams, arrows (nothing to draw in a run without the flag).
+  const dodgeFx = new DodgeFx3d(scene);
   const rig = createCameraRig({ x: 0, z: 0 });
   // 2.26 EUI9: a picked-up gem sends a "+N" chip into the RUN money pill (.run-gems: run coins + gems, runCorner3d oneRunMoney).
   mobs.gemField.onArrive = (v, p) => runMoneyFly.fly(rig.toScreen(p), v);
@@ -222,6 +225,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     fog.reset();
     map.setFloor(r);
     mobs.clear();
+    dodgeFx.clear();
     trail.reset();
     renderClock.reset();
     mobTrails.clear();
@@ -335,6 +339,13 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           break;
         case 'dodged':
           hud.float('dodged!', 'miss', avatarAt(1.9));
+          break;
+        // L7: every tell has a sound of its own (shape + sound, never colour only).
+        case 'aim_lock':
+        case 'shot':
+        case 'beam_warn':
+        case 'beam_fire':
+          dodgeFx.cue(e.t, clockS);
           break;
         case 'no_target':
           if (clockS - noTargetAt > 1.5) toast('No enemy in reach.');
@@ -452,6 +463,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     rollAt = -1;
     me.c.root.scale.set(1, 1, 1);
     mobs.clear();
+    dodgeFx.clear();
     for (const c of coins) scene.remove(c.mesh);
     coins.length = 0;
     me.c.hold(null);
@@ -637,6 +649,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       map.refresh(r, fog.seen, { x: ax, z: az }, g);
       map.update(dt, t, fog.seen, { x: ax, z: az });
       mobs.update(dt, t, r, fog.lit, { x: ax, z: az }, { pos: (id) => mobTrails.at(id, rt), frozen: t < hitStopUntil });
+      dodgeFx.update(t, r, fog.lit, prefersReducedMotion());
       // TWO THUMBS: the facing (stick, else the drawn movement), the ACTION word and the target ring.
       const sp = stickAim ? floorPx(stickAim) : null;
       aim.track(disp, steerer.dir ?? (sp ? { x: sp.x - disp.x, y: sp.y - disp.y } : null));

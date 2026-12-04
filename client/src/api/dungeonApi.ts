@@ -33,6 +33,7 @@ import {
   type ShopGearId,
 } from '@pixel-hotel/shared';
 import { caveMineDebug } from './caveDebug.ts';
+import { dodgeRunOption } from './dodgeFlag.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 
 export const dungeonApi = {
@@ -44,7 +45,7 @@ export const dungeonApi = {
   async dungeonStart(h: LocalGameAPI, lunch: readonly FoodId[] = []): Promise<DungeonRun | null> {
     if (h.state.run) return null;
     const seed = rngInt(h.rng, 1, 2 ** 31 - 1);
-    const r = startRun(h.state, seed, h.now(), undefined, lunch);
+    const r = startRun(h.state, seed, h.now(), undefined, lunch, dodgeRunOption()); // L7: ?dodge=1 trial (off = a run as always)
     // The dungeon hint is done once the player goes in.
     h.commit({ ...h.hintDone(r.state, DUNGEON_HINT), run: r.run });
     h.runPaused = false;

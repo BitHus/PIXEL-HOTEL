@@ -6,6 +6,8 @@ export * from './runBag.ts';
 export * from './step.ts';
 export { actionMeaning, actionTarget, attackTarget, canDodge, dodgeDirection, dodgeReadyProgress, isDodgeSafe, isRolling, useTarget, type ActionKeep, type ActionMeaning, type UseTarget } from './combat.ts';
 export * from './bank.ts';
+export { aimLineOf, beamCharge, distToSegment, isRangedKind, rangedWindupOf, rayEnd, tellMs } from './ranged.ts';
+export { applyDodge, dodgeEnemiesOnOf, laserRoomEmitters, LASER_ROOMS, type LaserRoomTemplate } from './dodgeSpawn.ts';
 export * from './mineBlocks.ts';
 export { blockSteps, cheapestRoute, DIG_GEOM, digDistances, generateDigMine, placePortal, type DigCave, type DigPlan, type GenGeom } from './mineGen.ts';
 export { digCellCenter, digHitProgress, digHoldReady, glintingCells, glintingChests, ladderHintOn, portalHint, runLadderHint, runPortalHint, type DigHooks, type PortalHint } from './mineStep.ts';

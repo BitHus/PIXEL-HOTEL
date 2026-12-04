@@ -78,6 +78,9 @@ const KILLER: Record<string, string> = {
   ooze_bit: 'A small ooze',
   bone_king: 'The Bone King',
   mimic: 'A mimic',
+  ash_bowman: "An Ash Bowman's arrow",
+  laser_sentinel: "A Laser Sentinel's beam",
+  laser: 'A wall laser',
 };
 
 /** One line per bag slot kind: "7 Bone", "Skull lamp". */

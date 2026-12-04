@@ -87,7 +87,7 @@ export const GEMS = {
 /** The chance of the tavern gem tip is GEMS.tavern.chance times this, by the rank of the drink or dish ordered (never over 1). */
 export const TAVERN_GEM_CHANCE_MULT = { common: 1, rare: 2.5, ultra_rare: 5, legendary: 10 } as const;
 /** The rank an enemy counts as for its gems (a mimic and the boss have their own sources). */
-export const ENEMY_GEM_RANK = { slime: 'common', bat: 'common', skeleton: 'rare', bone_king: 'ultra_rare', twin_ooze: 'common', ooze_bit: 'common' } as const;
+export const ENEMY_GEM_RANK = { slime: 'common', bat: 'common', skeleton: 'rare', bone_king: 'ultra_rare', twin_ooze: 'common', ooze_bit: 'common', ash_bowman: 'rare', laser_sentinel: 'rare' } as const;
 /** The rank a mine rock counts as for its gems. */
 export const ROCK_GEM_RANK = { copper: 'common', iron: 'rare', mithril: 'ultra_rare' } as const;
 /** The rank of a Book tier (25 / 50 / 75 / 100 %) for its gems. */
