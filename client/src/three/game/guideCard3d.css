@@ -93,10 +93,12 @@
 #ui .g2-step:not(.now) { opacity: 0.6; }
 #ui .g2-step-s { flex: none; font-size: 11px; opacity: 0.8; }
 /* The mark on a HUD button target (hotbar, gem pill, menu). */
-#ui .g2-hl, .g2-hl { outline: 3px solid #feae34; outline-offset: 2px; animation: g2-glow 1s ease-in-out infinite; }
+#ui .g2-hl, .g2-hl, #ui .g2-glow, .g2-glow { outline: 0; animation: g2-btn-glow 1.1s ease-in-out infinite; }
+/* OWNER 4 Dec: the button itself glows (warm light + a small swell), no frame on top of it. */
+@keyframes g2-btn-glow { 0%, 100% { box-shadow: 0 0 6px 1px rgba(254, 174, 52, 0.55); filter: brightness(1); transform: scale(1); } 50% { box-shadow: 0 0 18px 6px rgba(255, 224, 140, 0.95); filter: brightness(1.25); transform: scale(1.07); } }
 @keyframes g2-pulse { 50% { transform: scale(1.25); } }
 @keyframes g2-glow { 50% { outline-color: #fff6e0; } }
-@media (prefers-reduced-motion: reduce) { #ui .g2-dot, .g2-hl { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #ui .g2-dot, .g2-hl, .g2-glow { animation: none; box-shadow: 0 0 14px 4px rgba(255, 224, 140, 0.9); } }
 body.in-crypt3d #ui .g2.ui-panel, body.in-mine3d #ui .g2.ui-panel { display: none !important; }
 /* START-UP PASS (ui 3 Dec, docs/ART-ONE-WORLD-LOOK.md D5/D6): the guide card was a square box with square ghost buttons (hard frames).
    Now r12 with the D6 surface; the round button is a HUD disc; Hint / Skip are .ui-chip-style pills (40 px, 44 px hit); the step rows r8.

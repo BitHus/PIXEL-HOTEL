@@ -617,6 +617,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   // The mark on the current (or picked) step's target, every frame; a target out of the free area is eased in like the old guide peek.
   const hl = createHighlight3d(h.scene);
   let hlDom: HTMLElement | null = null;
+  let glowDom: HTMLElement | null = null;
   const v2Frame = (now: number): void => {
     hl.tick(now);
     const step = v2On() ? ((v2Picked ? guideV2Step(v2Picked) : null) ?? guideV2Forced(v2) ?? guideV2Current(v2)) : null;
@@ -638,9 +639,15 @@ export function setupProgress3d(h: Progress3dHooks) {
       // TOWN MAP slice 1: on the square Worlds opens the town map; the pointer then sits on its way out (the tavern door pin or the Travel map button).
       const leave = (): HTMLElement | null =>
         (there?.pin === 'tavern' ? document.querySelector<HTMLElement>('.town-map .tw-pin.pin-tavern') : null) ?? document.querySelector<HTMLElement>('.town-map .tw-travel');
-      pointer.placeOn(
-        at === 'worlds' ? hudButtonEl('worlds') : at === 'pin' && there?.pin ? document.querySelector<HTMLElement>(`.travel-map .tm-pin.pin-${there.pin}`) : at === 'leave' ? leave() : null,
-      );
+      // OWNER 4 Dec: no frame laid over the button; the button ITSELF glows and pulses (class g2-glow), so it is clear where to press.
+      pointer.placeOn(null);
+      const glowTarget =
+        at === 'worlds' ? hudButtonEl('worlds') : at === 'pin' && there?.pin ? document.querySelector<HTMLElement>(`.travel-map .tm-pin.pin-${there.pin}`) : at === 'leave' ? leave() : null;
+      if (glowTarget !== glowDom) {
+        glowDom?.classList.remove('g2-glow');
+        glowTarget?.classList.add('g2-glow');
+        glowDom = glowTarget;
+      }
     }
     // In the realm the room behind it is not on screen: only a HUD button is marked here (the land's blocks: realm3d.ts through guideLand.ts).
     const target = there?.target ?? step?.target ?? waitStep?.target ?? null;
