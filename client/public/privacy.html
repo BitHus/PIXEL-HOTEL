@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PocketBarrel: privacy policy / privacybeleid</title>
+<meta name="description" content="What PocketBarrel stores about you, and what it does not. Wat PocketBarrel over je bewaart, en wat niet.">
+<meta name="theme-color" content="#262b44">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+  :root {
+    --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --ink: #181425;
+    --night: #262b44;
+    --line: #3a4466;
+    --text: #ead4aa;
+    --soft: #c0cbdc;
+    --accent: #feae34;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--ink); }
+  body {
+    margin: 0;
+    padding: 16px 12px 48px;
+    font-family: var(--font);
+    font-size: 17px;
+    line-height: 1.55;
+    color: var(--text);
+    background: var(--ink);
+  }
+  main { max-width: 760px; margin: 0 auto; }
+  header.top { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+  header.top img { width: 48px; height: 48px; image-rendering: pixelated; }
+  header.top b { font-size: 22px; color: var(--accent); }
+  nav.lang { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  nav.lang a {
+    display: inline-flex; align-items: center; justify-content: center;
+    min-height: 44px; min-width: 44px; padding: 0 16px;
+    border: 2px solid var(--line); border-radius: 8px;
+    background: var(--night); color: var(--text); text-decoration: none;
+  }
+  nav.lang a:hover, nav.lang a:focus { border-color: var(--accent); outline: none; }
+  section.panel {
+    background: var(--night);
+    border: 2px solid var(--line);
+    border-radius: 10px;
+    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+    padding: 8px 18px 18px;
+    margin-bottom: 24px;
+  }
+  h1 { font-size: 26px; line-height: 1.2; color: var(--accent); margin: 14px 0 4px; }
+  h2 { font-size: 19px; color: var(--accent); margin: 26px 0 6px; padding-top: 10px; border-top: 1px solid var(--line); }
+  p, ul { margin: 8px 0; }
+  ul { padding-left: 22px; }
+  li { margin: 4px 0; }
+  a { color: var(--accent); }
+  .date { color: var(--soft); font-size: 15px; }
+  .short { border-left: 4px solid var(--accent); padding: 4px 0 4px 12px; margin: 14px 0; }
+  .fill { background: var(--ink); border: 1px dashed var(--accent); border-radius: 4px; padding: 0 6px; color: var(--soft); }
+  footer { color: var(--soft); font-size: 15px; text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <img src="icons/icon-192.png" alt="" width="48" height="48">
+    <b>PocketBarrel</b>
+  </header>
+  <nav class="lang" aria-label="Language / taal">
+    <a href="#en" lang="en">English</a>
+    <a href="#nl" lang="nl">Nederlands</a>
+    <a href="./">Back to the game / Terug naar het spel</a>
+  </nav>
+
+  <!-- OWNER: replace every dashed [OWNER: ...] field below (search for class="fill") before this page is linked from Google Play. -->
+
+  <section class="panel" id="en" lang="en">
+    <h1>Privacy policy</h1>
+    <p class="date">Last changed: 4 December 2026. This policy covers the PocketBarrel game at pocketbarrel.com and the PocketBarrel Android app, which shows that same website.</p>
+
+    <div class="short">
+      <p><b>The short version.</b> You can play without an account, and then nothing about you is stored by us: your game lives in your own browser. If you choose a cloud save, we store a username, a scrambled password and your saved game. No e-mail, no real name, no birthday. No ads, no trackers, nothing to buy with real money.</p>
+    </div>
+
+    <h2>1. Who runs PocketBarrel</h2>
+    <p>PocketBarrel is made and run by <span class="fill">[OWNER: name or studio name]</span>, <span class="fill">[OWNER: country]</span>. Questions about this policy or your data: <span class="fill">[OWNER: contact e-mail address]</span>.</p>
+
+    <h2>2. Playing without an account</h2>
+    <ul>
+      <li>Your saved game and your settings (sound, controls and the like) are kept in your browser's storage (localStorage) on your own device. They are not sent to us.</li>
+      <li>Clearing the site data in your browser, or removing the app's data, deletes that save. You can keep a copy with Menu &gt; Settings &gt; Export save.</li>
+      <li>The game sets no cookies.</li>
+    </ul>
+
+    <h2>3. The optional cloud save account</h2>
+    <p>Where the game offers a cloud save, you may make an account so your game is also kept on our server. This is your choice; the game works without it. An account holds:</p>
+    <ul>
+      <li>the <b>username</b> you pick (please do not use your real name);</li>
+      <li>your <b>password</b>, stored only as a one-way hash (bcrypt). We cannot read it;</li>
+      <li>the tick that you are <b>13 or older</b>, and the time of that tick. We ask for no other age data;</li>
+      <li>when the account was made and when you last logged in;</li>
+      <li>your <b>saved game</b>, plus a few older copies of it (10 by default) so a broken save can be put back;</li>
+      <li>your login sessions: a hash of the session key, when it ends (30 days by default) and a keyed hash of your IP address. The IP address itself is not stored with your account.</li>
+    </ul>
+    <p>We never ask for an e-mail address. That also means there is no "forgot my password" e-mail: keep your password safe, or ask us for help at the contact address above.</p>
+
+    <h2>4. Things other players can see</h2>
+    <ul>
+      <li>If you choose a <b>public name</b> and open the door of a room to visitors, other players can see that name, the room's title and how the room looks. A room is private until you open it, and you can close it again.</li>
+      <li>You can block a player from your rooms, and you can report a room, a name or a title. A report stores who reported, what was reported, the kind of report and your short note (at most 120 characters).</li>
+      <li><b>Chat.</b> At the time of writing the game is played alone, and what you type in chat is not sent to our server. When shared rooms with chat arrive, chat will be public within the room only, with a word filter, a report button and a mute per player. There are no private messages and no friend requests. This page will be updated first.</li>
+      <li>Names, titles and chat are yours to write: do not put personal details in them.</li>
+    </ul>
+
+    <h2>5. Server logs</h2>
+    <p>Like any website, our web server notes each request for a short time: IP address, time, the address asked for and the browser type. We use this only to keep the service safe and working (for example to slow down password guessing). These logs are removed after <span class="fill">[OWNER: confirm log retention, for example 14 days]</span>.</p>
+
+    <h2>6. What PocketBarrel does not do</h2>
+    <ul>
+      <li>No advertising and no advertising IDs.</li>
+      <li>No analytics, tracking or third-party measuring code.</li>
+      <li>No e-mail address, real name, birthday, phone number, contacts, photos, microphone, camera or location.</li>
+      <li>No purchases with real money. Coins and packs are earned by playing.</li>
+      <li>We do not sell your data and do not share it with others, unless the law obliges us to.</li>
+    </ul>
+
+    <h2>7. Where the data lives</h2>
+    <ul>
+      <li>The game and the cloud save server run on a server rented from <span class="fill">[OWNER: hosting company and country]</span>. Traffic is encrypted (https).</li>
+      <li>A test copy of the game is also hosted on GitHub Pages; GitHub, as the host, handles the visits there under its own privacy statement.</li>
+      <li>The Android app is a thin wrapper around the website and uses the storage of your browser (usually Chrome). If you install it from Google Play, Google's own policies apply to the store.</li>
+      <li>Safety copies (backups) of the server's database are kept for 14 days by default.</li>
+    </ul>
+
+    <h2>8. Age</h2>
+    <p>PocketBarrel is for players of 13 and older. It is not aimed at younger children. If you believe a child under 13 has made an account, tell us at the contact address above and we will remove it.</p>
+
+    <h2 id="delete">9. Seeing, correcting or deleting your data</h2>
+    <ul>
+      <li><b>No account:</b> everything is on your device. Clear the site data in your browser to delete it.</li>
+      <li><b>With an account:</b> write to <span class="fill">[OWNER: contact e-mail address]</span> with your username and ask us to delete the account or to send you a copy of what we hold. Because an account has no e-mail address, we will first ask you to show the account is yours (for example by making a small change we name while you are logged in).</li>
+      <li>Deleting an account removes the account, its saved game, the older save copies and your shared rooms. Reports you sent stay, without your account attached. Backups roll off as described above.</li>
+      <li>We answer within one month. You keep the data until you ask us to delete it or we close the service.</li>
+      <li>If you live in the EU or the UK you also have the rights of the GDPR (access, correction, deletion, objection, a copy of your data) and you may complain to your data protection authority; in the Netherlands that is the Autoriteit Persoonsgegevens.</li>
+    </ul>
+
+    <h2>10. Why we may use this data</h2>
+    <p>Account and save data: to give you the cloud save you asked for. Logs, hashed IP addresses and reports: our legitimate interest in keeping the game safe and fair for everyone.</p>
+
+    <h2>11. Changes</h2>
+    <p>If the game starts to store something new, this page changes first and the date at the top moves with it.</p>
+  </section>
+
+  <section class="panel" id="nl" lang="nl">
+    <h1>Privacybeleid</h1>
+    <p class="date">Laatst gewijzigd: 4 december 2026. Dit beleid geldt voor het spel PocketBarrel op pocketbarrel.com en voor de Android-app van PocketBarrel, die dezelfde website toont.</p>
+
+    <div class="short">
+      <p><b>In het kort.</b> Je kunt spelen zonder account, en dan bewaren wij niets over jou: je spel staat in je eigen browser. Kies je voor een cloudopslag, dan bewaren we een gebruikersnaam, een versleuteld wachtwoord en je opgeslagen spel. Geen e-mailadres, geen echte naam, geen geboortedatum. Geen advertenties, geen trackers, niets te koop met echt geld.</p>
+    </div>
+
+    <h2>1. Wie maakt PocketBarrel</h2>
+    <p>PocketBarrel wordt gemaakt en beheerd door <span class="fill">[OWNER: naam of studionaam]</span>, <span class="fill">[OWNER: land]</span>. Vragen over dit beleid of over je gegevens: <span class="fill">[OWNER: contact-e-mailadres]</span>.</p>
+
+    <h2>2. Spelen zonder account</h2>
+    <ul>
+      <li>Je opgeslagen spel en je instellingen (geluid, besturing en dergelijke) staan in de opslag van je browser (localStorage) op je eigen apparaat. Ze worden niet naar ons gestuurd.</li>
+      <li>Als je de sitegegevens in je browser wist, of de gegevens van de app verwijdert, is die opslag weg. Een kopie bewaren kan met Menu &gt; Settings &gt; Export save.</li>
+      <li>Het spel plaatst geen cookies.</li>
+    </ul>
+
+    <h2>3. Het account voor cloudopslag (naar keuze)</h2>
+    <p>Waar het spel cloudopslag aanbiedt, kun je een account maken zodat je spel ook op onze server staat. Dat is je eigen keuze; het spel werkt ook zonder. Bij een account hoort:</p>
+    <ul>
+      <li>de <b>gebruikersnaam</b> die je kiest (gebruik liever niet je echte naam);</li>
+      <li>je <b>wachtwoord</b>, alleen bewaard als eenrichtings-hash (bcrypt). Wij kunnen het niet lezen;</li>
+      <li>het vinkje dat je <b>13 jaar of ouder</b> bent, met het tijdstip ervan. Andere leeftijdsgegevens vragen we niet;</li>
+      <li>wanneer het account is gemaakt en wanneer je voor het laatst inlogde;</li>
+      <li>je <b>opgeslagen spel</b>, plus een paar oudere kopieën (standaard 10) om een kapotte opslag te kunnen herstellen;</li>
+      <li>je inlogsessies: een hash van de sessiesleutel, de einddatum (standaard 30 dagen) en een hash met sleutel van je IP-adres. Het IP-adres zelf wordt niet bij je account bewaard.</li>
+    </ul>
+    <p>We vragen nooit om een e-mailadres. Daardoor bestaat er ook geen "wachtwoord vergeten"-mail: bewaar je wachtwoord goed, of vraag ons om hulp via het contactadres hierboven.</p>
+
+    <h2>4. Wat andere spelers kunnen zien</h2>
+    <ul>
+      <li>Kies je een <b>openbare naam</b> en zet je de deur van een kamer open voor bezoekers, dan zien andere spelers die naam, de titel van de kamer en hoe de kamer eruitziet. Een kamer is privé tot je hem opent, en je kunt hem weer sluiten.</li>
+      <li>Je kunt een speler uit je kamers weren, en je kunt een kamer, naam of titel melden. Een melding bewaart wie meldde, wat er gemeld is, het soort melding en je korte toelichting (hooguit 120 tekens).</li>
+      <li><b>Chat.</b> Op het moment van schrijven speel je het spel alleen, en wat je in de chat typt gaat niet naar onze server. Als er gedeelde kamers met chat komen, is chat alleen openbaar binnen de kamer, met een woordfilter, een meldknop en dempen per speler. Er zijn geen privéberichten en geen vriendschapsverzoeken. Deze pagina wordt dan eerst bijgewerkt.</li>
+      <li>Namen, titels en chat schrijf je zelf: zet er geen persoonlijke gegevens in.</li>
+    </ul>
+
+    <h2>5. Serverlogboeken</h2>
+    <p>Net als elke website noteert onze webserver elk verzoek voor korte tijd: IP-adres, tijdstip, het opgevraagde adres en het type browser. We gebruiken dit alleen om de dienst veilig en werkend te houden (bijvoorbeeld om het raden van wachtwoorden af te remmen). Deze logboeken worden verwijderd na <span class="fill">[OWNER: bewaartermijn bevestigen, bijvoorbeeld 14 dagen]</span>.</p>
+
+    <h2>6. Wat PocketBarrel niet doet</h2>
+    <ul>
+      <li>Geen advertenties en geen advertentie-ID's.</li>
+      <li>Geen analytics, tracking of meetcode van derden.</li>
+      <li>Geen e-mailadres, echte naam, geboortedatum, telefoonnummer, contacten, foto's, microfoon, camera of locatie.</li>
+      <li>Geen aankopen met echt geld. Munten en pakketten verdien je door te spelen.</li>
+      <li>We verkopen je gegevens niet en delen ze niet met anderen, tenzij de wet ons daartoe verplicht.</li>
+    </ul>
+
+    <h2>7. Waar de gegevens staan</h2>
+    <ul>
+      <li>Het spel en de server voor cloudopslag draaien op een server die we huren bij <span class="fill">[OWNER: hostingbedrijf en land]</span>. Het verkeer is versleuteld (https).</li>
+      <li>Een testkopie van het spel staat ook op GitHub Pages; GitHub verwerkt als host de bezoeken daar volgens zijn eigen privacyverklaring.</li>
+      <li>De Android-app is een dunne schil om de website en gebruikt de opslag van je browser (meestal Chrome). Installeer je de app via Google Play, dan geldt voor de winkel het beleid van Google.</li>
+      <li>Reservekopieën (back-ups) van de database op de server worden standaard 14 dagen bewaard.</li>
+    </ul>
+
+    <h2>8. Leeftijd</h2>
+    <p>PocketBarrel is voor spelers van 13 jaar en ouder. Het is niet gericht op jongere kinderen. Denk je dat een kind onder de 13 een account heeft gemaakt, laat het ons weten via het contactadres hierboven; dan verwijderen we het.</p>
+
+    <h2 id="verwijderen">9. Je gegevens inzien, verbeteren of verwijderen</h2>
+    <ul>
+      <li><b>Zonder account:</b> alles staat op je eigen apparaat. Wis de sitegegevens in je browser om het te verwijderen.</li>
+      <li><b>Met een account:</b> schrijf naar <span class="fill">[OWNER: contact-e-mailadres]</span> met je gebruikersnaam en vraag ons het account te verwijderen of je een kopie te sturen van wat we bewaren. Omdat een account geen e-mailadres heeft, vragen we je eerst te laten zien dat het account van jou is (bijvoorbeeld door ingelogd een kleine wijziging te doen die wij noemen).</li>
+      <li>Bij verwijderen gaan het account, het opgeslagen spel, de oudere kopieën en je gedeelde kamers weg. Meldingen die je deed blijven staan, zonder koppeling met je account. Back-ups verlopen zoals hierboven beschreven.</li>
+      <li>We antwoorden binnen een maand. Je gegevens blijven bewaard tot je ons vraagt ze te verwijderen of tot we de dienst sluiten.</li>
+      <li>Woon je in de EU of het VK, dan heb je ook de rechten uit de AVG (inzage, verbetering, verwijdering, bezwaar, een kopie van je gegevens) en kun je een klacht indienen bij je toezichthouder; in Nederland is dat de Autoriteit Persoonsgegevens.</li>
+    </ul>
+
+    <h2>10. Waarom we deze gegevens mogen gebruiken</h2>
+    <p>Account en opgeslagen spel: om je de cloudopslag te geven waar je om vroeg. Logboeken, gehashte IP-adressen en meldingen: ons gerechtvaardigd belang om het spel veilig en eerlijk te houden voor iedereen.</p>
+
+    <h2>11. Wijzigingen</h2>
+    <p>Gaat het spel iets nieuws bewaren, dan verandert deze pagina eerst en schuift de datum bovenaan mee.</p>
+  </section>
+
+  <footer>PocketBarrel &middot; <a href="./">pocketbarrel.com</a></footer>
+</main>
+</body>
+</html>

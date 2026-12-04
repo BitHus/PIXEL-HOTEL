@@ -131,3 +131,27 @@ location ~ ^/preview/[^/]+/(sw\.js|manifest\.webmanifest|index\.html)$ { add_hea
 - Keep old `assets/` files for a while after a deploy (deploy.sh deletes only files older than 7 days): a game still running the old version loads them from its cache, but a first-time visitor mid-deploy may not have them yet.
 - Check after a deploy: `curl -sI https://pocketbarrel.com/sw.js | grep -i -E "cache-control|content-type"` (no-cache, javascript) and the same for `/manifest.webmanifest`; then on a device that had the game open: the 'New version' chip shows after the next visit or within 30 minutes of coming back to the tab.
 - Roll back: deploy the older ref; its sw.js has its own build id, so devices get the 'New version' chip for it. To switch the app shell off completely, deploy a build whose sw.js unregisters itself (not prepared; ask a coder).
+
+## PLAY STORE (A2, prepared 4 Dec; NOT run, no account yet): release checklist
+Plan, sources and drafts: docs/PLAN-PLAY-STORE.md (owner TODO at its top). The app is a Trusted Web Activity of https://pocketbarrel.com built with Bubblewrap on the PC in a folder OUTSIDE the repo. The keystore and its passwords never enter the repo, a cloud session or GitHub secrets.
+ONCE, before the first upload:
+- [ ] Package name decided (proposal `com.pocketbarrel.app`; permanent) and the same in `client/public/.well-known/assetlinks.json`.
+- [ ] Play Console personal account paid and verified (ID, address, phone, e-mail, Android device via the Play Console app).
+- [ ] `privacy.html`: every `[OWNER: ...]` field filled, deployed, https://pocketbarrel.com/privacy.html answers 200.
+- [ ] nginx serves the asset links file (inside the pocketbarrel.com `server {}`, then `nginx -t && systemctl reload nginx`):
+```
+location = /.well-known/assetlinks.json { default_type application/json; add_header Cache-Control "no-cache"; }
+```
+- [ ] A1 leftovers done: real phone install seen, nginx no-cache for sw.js + manifest (PWA above), service worker switched on (PWA_WORKER_ON).
+- [ ] In the game: a Privacy row (Settings > App) and, if the cloud save is on in the live build, a Delete account path (PLAN-PLAY-STORE OPEN 2, 5). Coder work, not built.
+- [ ] `bubblewrap init --manifest=https://pocketbarrel.com/manifest.webmanifest`, twa-manifest.json matches the table in PLAN-PLAY-STORE 2; keystore + passwords backed up in two places.
+- [ ] `app/build.gradle` targetSdkVersion is 36 or higher.
+EVERY SHELL RELEASE (icon, name, colours, API level, Bubblewrap update; NOT needed for a normal site deploy):
+- [ ] appVersionCode raised by 1, `bubblewrap update`, `bubblewrap build`.
+- [ ] Both SHA-256 fingerprints (Play app signing key from Play Console > Release > Setup > App integrity; upload key from `keytool -printcert -jarfile app-release-signed.apk`) are in assetlinks.json on main and deployed: `curl -si https://pocketbarrel.com/.well-known/assetlinks.json | head -n 12` shows 200, application/json, no `PLACEHOLDER`.
+- [ ] Installed on a real phone (`bubblewrap install`, later from the test track): opens WITHOUT an address bar, the existing Chrome save is there, both orientations, back button leaves the game only from the top level, offline start works.
+- [ ] Upload the .aab to Internal testing first, then promote to the Closed test.
+CONSOLE FORMS (App content), redo when the game changes what it stores or shows:
+- [ ] Privacy policy URL; Ads = no; App access; Data safety (CASE A while the cloud save is off, CASE B before it goes on); Content rating questionnaire (alcohol = yes, mild fantasy violence); Target audience 13-15, 16-17, 18+; store listing EN + NL, icon 512, feature graphic 1024 x 500, 3 to 8 phone screenshots 1080 x 1920.
+GOING PUBLIC (new personal account): closed test with at least 12 testers opted in for 14 days in a row, then apply for production access in the Console.
+EVERY SITE DEPLOY once the app exists: the asset links curl above still answers 200 with the real fingerprints (a deploy from an old ref would put the placeholder back and the app would show an address bar).
