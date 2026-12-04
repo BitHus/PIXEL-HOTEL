@@ -57,29 +57,62 @@ function banner(p: THREE.Object3D, x: number, cloth: PaletteName): void {
   box(p, 0.3, 0.2, 0.04, cloth, x + 0.2, WALL_H - 1.8, 0.04, 0);
 }
 
-/** TOWN MAP slice 1: the FOUNTAIN in the plaza middle (4 x 4 cells centred on x, z): an eight-sided stone basin, water, a stepped plinth and
- * an original statue (a brewer in a long coat raising a mug). Low poly on purpose (8-sided, boxes). */
+/** TOWN MAP slice 1: the FOUNTAIN in the plaza middle (4 x 4 cells centred on x, z). TM10 critic pass: it has a real SILHOUETTE now:
+ * two round steps, an eight-sided basin with open WATER inside a stone rim, a column carrying an upper bowl that spills four falls, and
+ * on top an original BRONZE statue (a brewer in a long flared coat and a wide pointed hat, raising a foaming mug, one hand on a barrel);
+ * it faces the first view (south-east). A few pigeons sit on the rim and the steps. Low poly on purpose. */
 function fountain(p: THREE.Object3D, x: number, z: number): void {
-  // TM6: two round STEPS under the basin (inside the 4 x 4 footprint), then the basin, the water, the plinth.
   cyl(p, 1.98, 1.98, 0.12, 'silver', x, 0, z, 12);
   cyl(p, 1.8, 1.8, 0.12, 'steel', x, 0.12, z, 12);
   cyl(p, 1.5, 1.6, 0.42, 'steel', x, 0.24, z, 8);
   cyl(p, 1.62, 1.62, 0.1, 'silver', x, 0.62, z, 8);
-  cyl(p, 1.36, 1.36, 0.02, 'sky', x, 0.6, z, 8);
-  cyl(p, 0.62, 0.72, 0.5, 'slate', x, 0.46, z, 8);
-  cyl(p, 0.5, 0.5, 0.16, 'silver', x, 0.96, z, 8);
-  // The statue: boots, coat, belt, head, the raised arm and the mug (all stone grey; a gold rim on the mug).
-  for (const sx of [-0.13, 0.13]) box(p, 0.16, 0.3, 0.2, 'slate', x + sx, 1.12, z, 0);
-  box(p, 0.5, 0.62, 0.32, 'steel', x, 1.42, z, 0);
-  box(p, 0.52, 0.07, 0.34, 'slate', x, 1.7, z, 0);
-  box(p, 0.36, 0.3, 0.26, 'steel', x, 2.04, z, 0);
-  box(p, 0.27, 0.27, 0.27, 'silver', x, 2.34, z, 0);
-  box(p, 0.12, 0.5, 0.12, 'steel', x + 0.28, 2.15, z, 0);
-  box(p, 0.18, 0.2, 0.16, 'silver', x + 0.3, 2.66, z, 0);
-  box(p, 0.2, 0.04, 0.18, 'gold', x + 0.3, 2.86, z, 0);
-  box(p, 0.12, 0.32, 0.12, 'steel', x - 0.3, 1.78, z, 0);
-  // Four water spouts at the plinth (light blue), falling into the basin.
-  for (const [dx, dz] of [[0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]] as const) box(p, 0.08, 0.36, 0.08, 'sky', x + dx, 0.6, z + dz, 0);
+  // Open water inside the rim (a hair above the rim's top, smaller than it: the rim reads as a ring), a paler ring where the falls land.
+  const disc = (r: number, tone: PaletteName, y: number): void => {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(r, 8).rotateX(-Math.PI / 2), mat(tone));
+    m.position.set(x, y, z);
+    p.add(m);
+  };
+  disc(1.36, 'sky', 0.725);
+  disc(0.98, 'cyan', 0.73);
+  disc(0.7, 'sky', 0.735);
+  // The column and the upper bowl with its own water.
+  cyl(p, 0.3, 0.44, 0.72, 'steel', x, 0.72, z, 6);
+  cyl(p, 0.92, 0.4, 0.24, 'silver', x, 1.44, z, 8);
+  disc(0.78, 'sky', 1.69);
+  // Four falls from the bowl's lip into the basin (thin plates, seen from both sides).
+  for (let k = 0; k < 4; k++) {
+    const a = Math.PI / 4 + (k * Math.PI) / 2;
+    const fall = box(p, 0.16, 0.95, 0.03, 'cyan', x + Math.sin(a) * 0.9, 0.72, z + Math.cos(a) * 0.9, 0);
+    fall.rotation.y = a;
+  }
+  // THE STATUE (bronze: oak and tan, a gold mug), turned to the first view.
+  const s = new THREE.Group();
+  s.position.set(x, 1.68, z);
+  s.rotation.y = Math.PI / 4;
+  p.add(s);
+  cyl(s, 0.17, 0.36, 0.86, 'oak', 0, 0, 0, 6); // the long flared coat (it stands in the bowl)
+  cyl(s, 0.26, 0.19, 0.26, 'oak', 0, 0.86, 0, 6); // chest and shoulders
+  cyl(s, 0.15, 0.15, 0.24, 'tan', 0, 1.12, 0, 6); // head
+  cyl(s, 0.36, 0.36, 0.04, 'walnut', 0, 1.34, 0, 8); // the hat's wide brim
+  cyl(s, 0.04, 0.19, 0.3, 'walnut', 0, 1.38, 0, 6); // its pointed crown
+  // The raised arm with the mug (foam on top), the other hand on a small barrel.
+  const arm = box(s, 0.11, 0.5, 0.11, 'oak', 0.36, 0.98, 0, 0);
+  arm.rotation.z = -0.55;
+  cyl(s, 0.11, 0.1, 0.2, 'gold', 0.5, 1.42, 0, 6);
+  cyl(s, 0.12, 0.12, 0.06, 'white', 0.5, 1.62, 0, 6);
+  const rest = box(s, 0.1, 0.4, 0.1, 'oak', -0.32, 0.6, 0.02, 0);
+  rest.rotation.z = 0.5;
+  cyl(s, 0.15, 0.15, 0.5, 'walnut', -0.44, 0, 0.02, 6);
+  // Pigeons on the rim and the steps (a body, a head; baked with the town: no calls).
+  const birds: readonly [number, number, number, number][] = [[1.52, 0.72, 0.6, 0.4], [-1.1, 0.72, 1.05, 2.2], [1.85, 0.24, -0.35, 1.2], [-1.74, 0.24, -0.4, 5.2]];
+  birds.forEach(([bx, by, bz, yaw], i) => {
+    const g = new THREE.Group();
+    g.position.set(x + bx, by, z + bz);
+    g.rotation.y = yaw;
+    p.add(g);
+    box(g, 0.13, 0.11, 0.2, i % 2 ? 'silver' : 'steel', 0, 0, 0, 0);
+    box(g, 0.09, 0.09, 0.09, i % 2 ? 'steel' : 'slate', 0, 0.1, 0.1, 0);
+  });
 }
 
 /** A course of long stones along x at height y, on the wall face z (TM2: each stone is a PLATE on the wall's one backing box, 2 triangles

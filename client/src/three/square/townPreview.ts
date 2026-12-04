@@ -1,6 +1,6 @@
 // DEV ONLY (three-town.html, not in the build): the town alone under the stage's day light, for headless render sheets
 // (e2e/tools/town-shots.mjs -> docs/art-sheets/town-city-*.png). ?at=c,r ?yaw=deg ?zoom=1 ?season=midwinter ?night=1 ?fade=c,r (the
-// avatar's cell for the house fade). window.__town.shot({ at, yaw, zoom }) moves the camera and draws one frame.
+// avatar's cell for the house fade) ?run=seconds (let the town live that long first: walkers walk, pairs talk in bubbles). window.__town.shot({ at, yaw, zoom }) moves the camera and draws one frame.
 import * as THREE from 'three';
 import { applyChange, createNewPlayer, saveKey, squareFestivalAt, squareRoom, squareScene, toSaveText } from '@pixel-hotel/shared';
 import { LocalGameAPI } from '../../api/localGameAPI.ts';
@@ -56,7 +56,8 @@ async function main(): Promise<void> {
     sun.target.updateMatrixWorld();
     const g = { x: Math.sin(yaw), z: Math.cos(yaw) };
     setTownAvatar(o.fade ? { x: o.fade[0] + 0.5, z: o.fade[1] + 0.5 } : null);
-    for (let i = 0; i < 40; i++) {
+    const frames = 40 + Math.round(Math.max(0, Number(q.get('run') ?? 0)) * 30);
+    for (let i = 0; i < frames; i++) {
       world.animate(i / 30);
       world.cutaway(g.x, g.z, 1 / 30);
       stalls.update(1 / 30, i / 30);

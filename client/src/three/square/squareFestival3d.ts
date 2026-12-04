@@ -77,7 +77,7 @@ function snowCaps(t: THREE.Object3D, w: number, wallH: number, lamps: readonly {
   for (const l of lamps) box(t, 0.36, 0.05, 0.36, 'white', l.x, 2.47, l.z, 0);
   box(t, 1.95, 0.05, 0.46, 'white', SQUARE_BOARD_CELL.col + 1, 2.0, SQUARE_BOARD_CELL.row + 0.75, 0);
   const fr = fountainRect();
-  if (fr) cyl(t, 1.97, 1.97, 0.04, 'white', fr.c + fr.w / 2, 0.6, fr.r + fr.h / 2, 8);
+  if (fr) cyl(t, 1.97, 1.97, 0.03, 'white', fr.c + fr.w / 2, 0.24, fr.r + fr.h / 2, 12); // snow on the steps; the basin stands in it
 }
 
 /** Adds the festival's dressing to the square's static template `t` (world units = cells). Baked with it by squareWorld3d.ts. */

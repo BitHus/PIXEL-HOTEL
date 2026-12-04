@@ -40,7 +40,7 @@ export interface TownMap3d {
 }
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
-const ROOF: Record<string, string> = { crimson: '#a22633', red: '#e43b44', rust: '#be4a2f', slate: '#3a4466' };
+const ROOF: Record<string, string> = { crimson: '#a22633', red: '#e43b44', rust: '#be4a2f', slate: '#3a4466', thatch: '#e4a672', shingle: '#733e39', dusk: '#262b44' };
 /** TM6: the district grounds as faint tints under the streets. */
 const GROUND_TINT: Record<string, string> = { cobble: 'none', setts: '#5a6988', quay: '#c0cbdc', straw: '#e8b796', brick: '#be4a2f' };
 const INK = '#181425';

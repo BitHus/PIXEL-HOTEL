@@ -830,7 +830,7 @@
           "d": 4,
           "floors": 2,
           "front": "down",
-          "roof": "slate",
+          "roof": "dusk",
           "name": "Rope house",
           "block": "bank_n"
         },
@@ -927,7 +927,7 @@
           "d": 5,
           "floors": 3,
           "front": "left",
-          "roof": "slate",
+          "roof": "dusk",
           "name": "Watch house",
           "block": "north_e2",
           "gable": true
@@ -969,7 +969,7 @@
           "d": 4,
           "floors": 1,
           "front": "right",
-          "roof": "slate",
+          "roof": "shingle",
           "name": "Boat shed",
           "block": "bank_m"
         },
@@ -980,7 +980,7 @@
           "d": 4,
           "floors": 2,
           "front": "right",
-          "roof": "crimson",
+          "roof": "shingle",
           "name": "Mill house",
           "block": "bank_s",
           "extras": [
@@ -1006,7 +1006,7 @@
           "d": 3,
           "floors": 2,
           "front": "down",
-          "roof": "slate",
+          "roof": "shingle",
           "name": "Bellows house",
           "block": "mid_nw",
           "extras": [
@@ -1092,7 +1092,7 @@
           "d": 3,
           "floors": 2,
           "front": "down",
-          "roof": "slate",
+          "roof": "dusk",
           "name": "Tanner's house",
           "block": "east_n",
           "extras": [
@@ -1106,7 +1106,7 @@
           "d": 3,
           "floors": 1,
           "front": "down",
-          "roof": "red",
+          "roof": "shingle",
           "name": "Toll house",
           "block": "east_n"
         },
@@ -1198,7 +1198,7 @@
           "d": 4,
           "floors": 1,
           "front": "up",
-          "roof": "slate",
+          "roof": "thatch",
           "name": "Stable",
           "block": "south_e",
           "extras": [
@@ -1236,7 +1236,7 @@
           "d": 4,
           "floors": 1,
           "front": "up",
-          "roof": "red",
+          "roof": "shingle",
           "name": "Carter's house",
           "block": "south_e2"
         },
@@ -1247,7 +1247,7 @@
           "d": 4,
           "floors": 2,
           "front": "left",
-          "roof": "slate",
+          "roof": "dusk",
           "name": "East gate house",
           "block": "south_e2",
           "extras": [
@@ -1261,7 +1261,7 @@
           "d": 4,
           "floors": 1,
           "front": "up",
-          "roof": "rust",
+          "roof": "thatch",
           "name": "Wall barn",
           "block": "south_e2"
         },
@@ -1272,7 +1272,7 @@
           "d": 4,
           "floors": 2,
           "front": "up",
-          "roof": "crimson",
+          "roof": "shingle",
           "name": "Net loft",
           "block": "south_w",
           "extras": [
@@ -1286,7 +1286,7 @@
           "d": 4,
           "floors": 1,
           "front": "up",
-          "roof": "slate",
+          "roof": "thatch",
           "name": "Hay barn",
           "block": "south_w",
           "extras": [

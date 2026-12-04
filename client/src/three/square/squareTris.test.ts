@@ -180,7 +180,8 @@ describe('castle square triangle budget', () => {
       const m = named(`town-back-${side}`);
       expect(m, side).toBeDefined();
       expect(m!.castShadow).toBe(false);
-      expect(trisOf(m!), side).toBeLessThan(1_900);
+      // TM10 critic pass: the near houses got doors and windows, the meadow its patches and gardens (the south side: 2.0k).
+      expect(trisOf(m!), side).toBeLessThan(2_100);
     }
     // No island: nothing of the town lies under the ground (the old plate's rim and underside went down to -6).
     b.world.updateMatrixWorld(true);

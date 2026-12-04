@@ -85,7 +85,7 @@ function patch(p: THREE.Object3D, x0: number, z0: number, x1: number, z1: number
 }
 
 /** A backdrop house: a box body and a two-slope roof with closed gables (16 triangles). `turn` = the ridge runs along z. */
-function house(p: THREE.Object3D, x: number, z: number, w: number, d: number, wallH: number, wall: THREE.Material, roof: THREE.Material, turn: boolean): void {
+function house(p: THREE.Object3D, x: number, z: number, w: number, d: number, wallH: number, wall: THREE.Material, roof: THREE.Material, turn: boolean, dress?: { door: THREE.Material; glass: THREE.Material }): void {
   const g = new THREE.Group();
   g.position.set(x, 0, z);
   if (turn) g.rotation.y = Math.PI / 2;
@@ -105,6 +105,18 @@ function house(p: THREE.Object3D, x: number, z: number, w: number, d: number, wa
     tri.setAttribute('position', new THREE.Float32BufferAttribute(s === 1 ? [...a, ...top, ...b] : [...a, ...b, ...top], 3));
     tri.setAttribute('normal', new THREE.Float32BufferAttribute([s, 0, 0, s, 0, 0, s, 0, 0], 3));
     g.add(new THREE.Mesh(tri, wall));
+    // TM10 critic pass: the houses right behind the wall are seen close up from the gates, so they get a door and a
+    // window on both long sides (plates: 4 triangles a side) instead of bare boxes.
+    if (dress) {
+      const face = (mw: number, mh: number, m: THREE.Material, fx: number, fy: number): void => {
+        const q = new THREE.Mesh(new THREE.PlaneGeometry(mw, mh), m);
+        q.position.set(s * fx, fy, s * (d / 2 + 0.012));
+        if (s < 0) q.rotation.y = Math.PI;
+        g.add(q);
+      };
+      face(0.42, 0.78, dress.door, -w * 0.22, 0.39);
+      face(0.4, 0.4, dress.glass, w * 0.2, Math.min(0.75, wallH - 0.5));
+    }
   }
   p.add(g);
 }
@@ -192,9 +204,28 @@ function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly 
       const f = hazeAt(v) + 0.04;
       const roof = snow ? 'white' : ROOFS[Math.floor(hash2(Math.round(u * 7), k, salt + 4) * ROOFS.length)]!;
       const wall = WALLS[Math.floor(hash2(k, Math.round(u * 7), salt + 5) * WALLS.length)]!;
-      house(t, p.x, p.z, hw, hd, 1.05 + hash2(Math.round(u), k + 9, salt) * 0.9, tint(wall, f, snow), tint(roof, f, snow), road < 6 ? along : hash2(Math.round(u), k, salt + 6) > 0.5 ? along : !along);
+      const turn = road < 6 ? along : hash2(Math.round(u), k, salt + 6) > 0.5 ? along : !along;
+      house(t, p.x, p.z, hw, hd, 1.05 + hash2(Math.round(u), k + 9, salt) * 0.9, tint(wall, f, snow), tint(roof, f, snow), turn, k === 0 ? { door: tint('walnut', f, snow), glass: tint('navy', f, snow) } : undefined);
+      // A kitchen garden beside every other near house: a dug bed with a strip of green (flat quads).
+      if (k < 2 && !snow && hash2(Math.round(u * 11), k, salt + 20) > 0.45) {
+        const gu = u + jx + (turn === along ? 0 : hw / 2 + 0.9);
+        const gv = v + jv + (turn === along ? hd / 2 + 0.9 : 0);
+        if (!inCastle(gu, gv) && nearRoad(gu) > 2) {
+          quad(gu - 0.8, gv - 0.55, gu + 0.8, gv + 0.55, tint('oak', f, snow), 0.005);
+          quad(gu - 0.65, gv - 0.3, gu + 0.65, gv + 0.3, tint(k ? 'lime' : 'forest', f, snow), 0.007);
+        }
+      }
     }
   });
+  // The meadow is not one flat green: darker and paler patches of grass between the roofs and the fields.
+  for (let i = 0; i < (along ? 20 : 12); i++) {
+    const u = u0 + hash2(i, 7, salt + 21) * (u1 - u0);
+    const v = 0.6 + hash2(i, 8, salt + 22) * 26;
+    if (nearRoad(u) < 3 || inCastle(u, v) || inCastle(u + 4, v + 3)) continue;
+    const pw = 2.4 + hash2(i, 9, salt + 23) * 3.2;
+    const pd = 1.6 + hash2(i, 10, salt + 24) * 2.2;
+    quad(u, v, u + pw, v + pd, tint(snow ? (i % 2 ? 'silver' : 'white') : i % 3 === 0 ? 'lime' : i % 3 === 1 ? 'green' : 'forest', hazeAt(v) * 0.9 + (snow ? 0.3 : i % 3 === 0 ? 0.2 : i % 3 === 1 ? 0.04 : 0.42), snow), 0.002);
+  }
   // Fields: strips of crops past the roofs, a hedge along one edge of every other strip.
   for (let v = 13.5; v < LAND_REACH - 12; v += 7.5) {
     for (let u = u0; u < u1; u += 9.5) {

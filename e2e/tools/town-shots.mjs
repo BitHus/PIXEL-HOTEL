@@ -1,6 +1,6 @@
 // DEV: headless render sheets of the town (docs/PLAN-TOWN-CITY.md): starts the Vite dev server, opens client/three-town.html in
 // Chromium (software WebGL) and saves PNGs under docs/art-sheets/town-city-<name>.png.
-// Run: node e2e/tools/town-shots.mjs [tag]   (PLAYWRIGHT_BROWSERS_PATH must point at the browsers)
+// Run: node e2e/tools/town-shots.mjs [tag] [name,name]   (TOWN_RUN=9 lets the town live 9 s first: bubbles)   (PLAYWRIGHT_BROWSERS_PATH must point at the browsers)
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 
@@ -19,6 +19,19 @@ const SHOTS = [
   ['back-view', [1280, 720], [24, 12], 225, 0.8, null, null],
   ['fade-south', [1280, 720], [34, 30], 45, 1.0, null, [34, 30]],
   ['winter-plaza', [1280, 720], [24, 19], 45, 0.8, 'midwinter', null],
+  // The four critic spots (phone 412 x 915 and PC): plaza, market street, canal + bridge, the town's edge looking OUTWARD.
+  ['spot-plaza-phone', [412, 915], [24, 20], 45, 1.05, null, null],
+  ['spot-plaza-pc', [1280, 720], [24, 19], 45, 1.0, null, null],
+  ['spot-market-phone', [412, 915], [31, 10], 45, 1.05, null, null],
+  ['spot-market-pc', [1280, 720], [31, 10], 45, 1.0, null, null],
+  ['spot-canal-phone', [412, 915], [8, 21], 45, 1.05, null, null],
+  ['spot-canal-pc', [1280, 720], [8, 21], 45, 1.0, null, null],
+  ['spot-edge-phone', [412, 915], [46, 34], 225, 0.35, null, null],
+  ['spot-edge-pc', [1280, 720], [46, 34], 225, 0.35, null, null],
+  ['spot-edge-west-pc', [1280, 720], [1, 22], 315, 0.35, null, null],
+  ['spot-gate-phone', [412, 915], [24, 32], 45, 1.05, null, null],
+  ['spot-dyers-pc', [1280, 720], [42, 21], 45, 1.0, null, null],
+  ['spot-winter-phone', [412, 915], [24, 20], 45, 1.05, 'midwinter', null],
 ];
 const only = process.argv[3]?.split(',');
 
@@ -36,7 +49,8 @@ try {
     const page = await browser.newPage({ viewport: { width: size[0], height: size[1] } });
     page.on('pageerror', (e) => console.error('page error', name, e.message));
     page.on('console', (m) => { if (m.type() === 'error') console.error('console', name, m.text()); });
-    const url = `http://localhost:${PORT}/three-town.html?at=${at.join(',')}&yaw=${yaw}&zoom=${zoom}${season ? `&season=${season}` : ''}${fade ? `&fade=${fade.join(',')}` : ''}`;
+    const run = process.env.TOWN_RUN ? `&run=${process.env.TOWN_RUN}` : '';
+    const url = `http://localhost:${PORT}/three-town.html?at=${at.join(',')}&yaw=${yaw}&zoom=${zoom}${season ? `&season=${season}` : ''}${fade ? `&fade=${fade.join(',')}` : ''}${run}`;
     await page.goto(url);
     await page.waitForFunction(() => document.title === 'town-ready', null, { timeout: 120_000 });
     await page.waitForTimeout(300);

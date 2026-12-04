@@ -9,7 +9,7 @@
 // (townFade3d.ts). TRIANGLES: flat things are PLATES (2), small pieces against a wall OPEN boxes (8); a house is about 300.
 // Original code-built art, Endesga palette names only. No rules here: a house is a blocking data piece; only the tavern has a door.
 import * as THREE from 'three';
-import { TOWN, townFacades, type FacadeLook, type PaletteName, type ShopSign, type TownBuilding } from '@pixel-hotel/shared';
+import { roofOddTile, TOWN, townFacades, type FacadeLook, type PaletteName, type ShopSign, type TownBuilding } from '@pixel-hotel/shared';
 import { box, mat } from '../kit.ts';
 
 type Tone = PaletteName | THREE.Material;
@@ -244,7 +244,7 @@ function roof(p: THREE.Object3D, h: HouseDims, look: FacadeLook, seed: number, s
   if (h.ridge === 'z') r.rotation.y = Math.PI / 2;
   r.position.set(h.ridge === 'x' ? 0 : 0, 0, h.ridge === 'x' ? mid : h.jut / 2);
   const eaveY = h.wallH - (h.rise * EAVE) / h.half;
-  const odd: PaletteName = look.tiles[0] === 'slate' ? 'navy' : 'clay';
+  const odd: PaletteName = roofOddTile(look.tiles);
   for (const s of [1, -1]) {
     const side = new THREE.Group();
     if (s < 0) side.rotation.y = Math.PI;

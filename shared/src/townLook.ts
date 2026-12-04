@@ -50,7 +50,16 @@ export const ROOF_TILES: Readonly<Record<string, { tiles: [PaletteName, PaletteN
   red: { tiles: ['red', 'rust'], ridge: 'crimson' },
   rust: { tiles: ['rust', 'clay'], ridge: 'walnut' },
   slate: { tiles: ['slate', 'steel'], ridge: 'night' },
+  // TM10 critic pass (roofs were all red tile or slate): straw THATCH on barns and stables, brown wood SHINGLES on sheds and
+  // workshops, dark blue-grey DUSK slate on the watch and gate houses.
+  thatch: { tiles: ['sand', 'tan'], ridge: 'oak' },
+  shingle: { tiles: ['walnut', 'oak'], ridge: 'outline' },
+  dusk: { tiles: ['dusk', 'slate'], ridge: 'night' },
 };
+/** The colour of the few odd (weathered) tiles on a roof of these two tones. */
+export function roofOddTile(tiles: readonly [PaletteName, PaletteName]): PaletteName {
+  return tiles[0] === 'slate' || tiles[0] === 'dusk' ? 'navy' : tiles[0] === 'sand' ? 'oak' : tiles[0] === 'walnut' ? 'tan' : 'clay';
+}
 
 /** A small whole-number hash of two numbers (stable, no rng). */
 const mix = (a: number, b: number): number => {
