@@ -25,6 +25,8 @@ export interface Shape {
   readonly pose: Pose;
   /** 'stand' only: extra turn about y (radians; 0.5 shows the front nearly square on, for faces and covers). */
   readonly turn?: number;
+  /** 'face' only: roll in the picture plane (radians; FISH ICONS R1: a fish lifts its nose up-left to fill the square). */
+  readonly roll?: number;
   readonly parts: (k: Ramp) => Part[];
 }
 

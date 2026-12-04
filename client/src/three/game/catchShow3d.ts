@@ -4,8 +4,9 @@
 // burst and stay longer. One shared group, reused for every catch.
 
 import * as THREE from 'three';
-import { PALETTE, PALETTE_NAMES, RANK_COLORS, RANK_NAMES, fishWeightG, formatWeight, getCatchType, type PaletteName, type Rank } from '@pixel-hotel/shared';
-import { ball, box } from '../kit.ts';
+import { PALETTE, PALETTE_NAMES, RANK_COLORS, RANK_NAMES, fishWeightG, formatWeight, getCatchType, paletteColor, type PaletteName, type Rank } from '@pixel-hotel/shared';
+import { C as CHARM, withCharmDetail } from '../fx/charmGeo.ts';
+import { fishCharmParts } from '../fx/fishCharms3d.ts';
 import './catchShow3d.css';
 
 export interface CatchInfo {
@@ -23,24 +24,34 @@ const SPARKS = 14;
 
 const pal = (n: string | undefined, fallback: PaletteName): PaletteName => (n && PALETTE_NAMES.includes(n as PaletteName) ? (n as PaletteName) : fallback);
 
-/** A simple original chunky fish: rounded body, tail, fins, eye. Faces +x. */
-export function buildFish3d(colors: readonly string[], cm: number | null): THREE.Group {
+/** FISH ICONS R1 (SAME-MODEL RULE): the held-up fish is built from the SAME charm parts as its bag icon (fx/fishCharms3d.ts), at half
+ *  the segment count; a non-fish catch (boot, shell) keeps a fish silhouette in its own icon colours. Head to -x, lying in the xy plane. */
+export function buildFish3d(id: string, colors: readonly string[]): THREE.Group {
   const g = new THREE.Group();
-  const a = pal(colors[0], 'silver');
-  const b = pal(colors[1], 'white');
-  // Long fish (eel, sturgeon) are slimmer, the rest chunkier.
-  const slim = cm !== null && cm > 90 ? 0.6 : 1;
-  const body = ball(g, 0.5, a, 0, 0, 0, 1);
-  body.scale.set(1.35, 0.8 * slim + 0.1, 0.55);
-  const belly = ball(g, 0.4, b, 0.05, -0.1, 0, 1);
-  belly.scale.set(1.3, 0.55 * slim + 0.1, 0.5);
-  const tail = box(g, 0.1, 0.55, 0.08, a, -0.78, -0.27, 0, 0.03);
-  tail.rotation.z = 0.35;
-  box(g, 0.32, 0.22, 0.06, b, -0.05, 0.28 * slim, 0, 0.03);
-  box(g, 0.22, 0.14, 0.05, b, 0.1, -0.35, 0.3, 0.03);
-  box(g, 0.22, 0.14, 0.05, b, 0.1, -0.35, -0.3, 0.03);
-  for (const z of [0.2, -0.2]) ball(g, 0.07, 'ink', 0.52, 0.1, z, 0);
+  const fallback = { d: paletteColor(pal(colors[1], 'steel')), m: paletteColor(pal(colors[0], 'silver')), l: CHARM.cream };
+  const { parts, roll } = withCharmDetail(0.5, () => fishCharmParts(id, fallback));
+  const inner = new THREE.Group();
+  for (const p of parts) {
+    const m = new THREE.Mesh(p.geo, fishMat(p.c, p.flat ?? false));
+    if (p.p) m.position.set(...p.p);
+    if (p.r) m.rotation.set(...p.r);
+    if (p.s) m.scale.set(...p.s);
+    inner.add(m);
+  }
+  inner.rotation.z = roll * 0.5; // a little nose-up, like the icon
+  inner.scale.setScalar(0.72); // the charm is about 2 units long; the old showcase fish was about 1.4
+  g.add(inner);
   return g;
+}
+const fishMats = new Map<string, THREE.Material>();
+function fishMat(c: string, flat: boolean): THREE.Material {
+  const k = `${c}|${flat}`;
+  let m = fishMats.get(k);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ color: c, roughness: 0.7, metalness: 0, flatShading: flat });
+    fishMats.set(k, m);
+  }
+  return m;
 }
 
 export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; anchor: () => THREE.Vector3 }) {
@@ -85,7 +96,7 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
       const type = getCatchType(c.id);
       const big = c.rank === 'legendary';
       const rankHex = PALETTE[RANK_COLORS[c.rank]] ?? '#ffffff';
-      fishObj = buildFish3d(type.icon.colors, c.cm);
+      fishObj = buildFish3d(c.id, type.icon.colors);
       const len = c.cm ?? type.minCm ?? 20;
       const sc = Math.max(0.45, Math.min(1.1, 0.4 + len / 150)) * (big ? 1.15 : 1);
       fishObj.scale.setScalar(sc);

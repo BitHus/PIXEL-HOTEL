@@ -9,6 +9,7 @@ import { C, arc, ca, co, cy, ext, ic, line, rb, sp, to, type Part, type Ramp, ty
 import { SKILL_SHAPES } from './skillCharms3d.ts';
 import { DRINK_SHAPES } from './drinkCharms3d.ts';
 import { MATERIAL_SHAPES } from './materialCharms3d.ts';
+import { FISH_SHAPES } from './fishCharms3d.ts';
 
 export { C, type Part, type Pose, type Ramp, type Shape, type V3 } from './charmGeo.ts';
 
@@ -282,6 +283,7 @@ const SHAPES: Record<string, Shape> = {
   ...DRINK_SHAPES,
   // ---- the material family (MATERIAL ICON FAMILY R10, fx/materialCharms3d.ts) ----
   ...MATERIAL_SHAPES,
+  ...FISH_SHAPES,
 };
 
 /** Every shape id the library has. */

@@ -99,6 +99,7 @@ function build(item: BakeItem): THREE.Group {
   if (shape.pose === 'face') {
     const isTool = ['pickaxe', 'axe', 'shovel', 'sword', 'hammer', 'rod', 'rodcharm'].includes(item.shape);
     if (isTool) inner.rotation.z = -Math.PI / 4;
+    else if (shape.roll) inner.rotation.z = shape.roll;
     const tilt = new THREE.Group();
     tilt.add(inner);
     tilt.rotation.set(-0.28, 0.42, 0);
