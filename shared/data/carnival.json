@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "note": "L2c THE CARNIVAL GROUNDS (owner L14, docs/ROADMAP.md L2c): a small fair field beside the town, reached by the town road named in stalls.json square.town.exits (the exit with to: carnival; move it there, nothing else changes). All cells. West edge = the road back to town (exit). A fence with ONE gate splits the forecourt from the fair; the gate piece stands (and blocks) only while the fair is closed. Every booth is 3 x 2 cells (the prize booth 4 x 2) and is served from the cell row in front of it. Booth open false = still setting up (drawn covered, no game).",
+  "w": 22,
+  "h": 14,
+  "floorStyle": "grass",
+  "wallStyle": "hedge",
+  "door": 1,
+  "arrival": { "col": 2, "row": 7 },
+  "exit": { "col": 0, "row": 6, "w": 1, "h": 2 },
+  "gate": { "col": 5, "row": 6 },
+  "sign": { "col": 4, "row": 5 },
+  "fences": [
+    { "col": 5, "row": 0 },
+    { "col": 5, "row": 8 }
+  ],
+  "path": [
+    { "c": 0, "r": 6, "w": 22, "h": 2 },
+    { "c": 7, "r": 3, "w": 15, "h": 1 },
+    { "c": 8, "r": 10, "w": 10, "h": 1 },
+    { "c": 12, "r": 3, "w": 2, "h": 8 }
+  ],
+  "types": [
+    { "id": "carnival_booth", "name": "Game booth", "w": 3, "d": 2 },
+    { "id": "carnival_prize_booth", "name": "Prize booth", "w": 4, "d": 2 },
+    { "id": "carnival_fence", "name": "Fair fence", "w": 1, "d": 6 },
+    { "id": "carnival_gate", "name": "Fair gate", "w": 1, "d": 2 },
+    { "id": "carnival_sign", "name": "Gate sign", "w": 1, "d": 1 }
+  ],
+  "booths": [
+    { "id": "darts", "game": "darts", "name": "Three Darts", "keeper": "Wren", "blurb": "Three darts at the board. Swipe up to throw.", "col": 7, "row": 1, "tent": ["crimson", "cream"], "open": true },
+    { "id": "mug_tower", "game": "mug_tower", "name": "Mug Tower", "keeper": "Odo", "blurb": "Stack the mugs as high as you can.", "col": 11, "row": 1, "tent": ["navy", "cream"], "open": true },
+    { "id": "bowling", "game": "bowling", "name": "Barrel Bowling", "keeper": "Marta", "blurb": "Roll the barrel at the pins. Three frames.", "col": 15, "row": 1, "tent": ["forest", "cream"], "open": true },
+    { "id": "bard_beat", "game": "bard_beat", "name": "Bard's Beat", "keeper": "Linnet", "blurb": "Tap the notes on the beat.", "col": 19, "row": 1, "tent": ["plum", "butter"], "open": true },
+    { "id": "claw", "game": "claw", "name": "The Claw", "keeper": "Tobble", "blurb": "The tavern claw, on tour. It uses your own claw tries of the day.", "col": 8, "row": 8, "tent": ["rust", "cream"], "open": true }
+  ],
+  "prizeBooth": { "id": "prizes", "name": "Prize Tent", "keeper": "Madam Plume", "col": 14, "row": 8, "tent": ["gold", "crimson"] }
+}

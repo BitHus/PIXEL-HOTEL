@@ -214,6 +214,12 @@ export type BaseMaterialId =
   | 'midwinter_ticket'
   // L14b CARNIVAL TICKET (carnival.ts, flag CARNIVAL_ENABLED): a plain bag item earned by quests, one per game; tradeable later.
   | 'carnival_ticket'
+  // L2c: a WIN TOKEN of a carnival game booth (carnivalGames.ts): the prize booth turns one into one prize roll. A plain bag item.
+  | 'carnival_token'
+  // L14c: the legendary carnival prizes, tiny follower pets (bag items for now; the follower art and rig come later).
+  | 'pet_ember_mouse'
+  | 'pet_lantern_moth'
+  | 'pet_pocket_dragon'
   // SH1: the dyes (materials.json, crafted at the Dye tub from crops and coal).
   | DyeId;
 export type EnemyDropId =
@@ -380,6 +386,8 @@ export type LedgerReason =
   | 'event'
   // LW3 DAILY WILD FINDS (realm/dailyFinds.ts): a find dug up (a note, plus the decor piece when it gives one; its items pop as drops).
   | 'wild_find'
+  // L2c CARNIVAL (carnivalGames.ts): a ticket spent at a game booth, a win token earned, a token turned into a prize.
+  | 'carnival'
   | 'debug';
 
 export interface LedgerEntry {

@@ -37,6 +37,7 @@ import { setupCommissions3d } from './commissions3d.ts';
 import { groupMenu } from './menuGroups3d.ts';
 import { setupCravings3d } from './cravings3d.ts';
 import { messAnchor, setupLanternEye3d } from './lanternEye3d.ts';
+import { registerMinigame } from '../carnival/minigameBus.ts';
 import { setupBarrelBowling3d } from './barrelBowling3d.ts';
 import { setupBardBeat3d } from './bardBeat3d.ts';
 import { setupMugTower3d } from './mugTower3d.ts';
@@ -179,6 +180,11 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       if (g) guests.react({ x: g.x, y: g.y }, kind === 'clap' ? 4 : 2, kind === 'clap' ? 'cheer' : 'wave', kind === 'clap' ? 200 : 120);
     },
   });
+  // L2c CARNIVAL: the booths on the grounds open these same games (carnival/minigameBus.ts; a booth takes its ticket through the GameAPI first).
+  registerMinigame('mug_tower', mugTower.open);
+  registerMinigame('bowling', bowling.open);
+  registerMinigame('bard_beat', bardBeat.open);
+  registerMinigame('claw', claw.open);
   const decorateMenu = (p: HTMLElement): void => {
     night.decorateMenu(p);
     mugTower.decorateMenu(p);

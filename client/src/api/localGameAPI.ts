@@ -25,6 +25,9 @@ import {
   type Player, type Point, type Rect, type Room, type RoomState, type SitResult,
   type RatsRound,
 } from '@pixel-hotel/shared';
+import type { CarnivalGameId, CarnivalPlay, CarnivalView } from '@pixel-hotel/shared';
+import { carnivalApi } from './carnivalApi.ts';
+import { carnivalOn } from './carnivalFlag.ts';
 import { seasonForceFrom, squareView, type GoodsKind, type StallBuyResult, type StallId, type LanternProblem, type MidwinterView, type MidwinterStallView, type MidwinterStallProblem, type SeasonLook } from '@pixel-hotel/shared';
 import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings, CalendarWeek, WeeklyRoundUp, ClawAim, ClawOutcome, ClawRefusal, ClawView, AwaySummary, VisitorsView, SquareView } from '@pixel-hotel/shared';
 import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom, retireDigRun, DIG_RUN_RETIRED_NOTICE, SAVE_COALESCE_MS } from '@pixel-hotel/shared';
@@ -406,6 +409,13 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async getVisitors(): Promise<VisitorsView> { return visitorsApi.getVisitors(this); }
   /** ST3-1 / EV3-1: a season override for a look before the dates (?season=midwinter; session only, never saved). The kill switch still wins. */
   seasonForce: string | null = typeof location === 'undefined' ? null : seasonForceFrom(location.search);
+  /** L2c CARNIVAL: this page's flag (config CARNIVAL_ENABLED or ?carnival=1; session only) and the round in play (memory only, never saved). */
+  carnivalOn: boolean = carnivalOn();
+  carnivalPlay: CarnivalPlay | null = null;
+  async getCarnival(tzOffsetMin: number): Promise<CarnivalView> { return carnivalApi.getCarnival(this, tzOffsetMin); }
+  async startCarnivalGame(boothId: string) { return carnivalApi.startCarnivalGame(this, boothId); }
+  async finishCarnivalGame(game: CarnivalGameId, score: number) { return carnivalApi.finishCarnivalGame(this, game, score); }
+  async drawCarnivalPrize() { return carnivalApi.drawCarnivalPrize(this); }
   async getSeason(): Promise<SeasonLook | null> { return eventsApi.getSeason(this); }
   async getMidwinter(): Promise<MidwinterView> { return eventsApi.getMidwinter(this); }
   async lightMidwinterLantern(index: number): Promise<{ ok: true; lit: number } | { ok: false; problem: LanternProblem | 'outside' }> { return eventsApi.lightMidwinterLantern(this, index); }
@@ -450,7 +460,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async unlearnSkill(id: string): Promise<SkillsView | null> { return progressApi.unlearnSkill(this, id); }
   async respecSkills(): Promise<SkillsView | null> { return progressApi.respecSkills(this); }
   async getQuestBoard(tzOffsetMin: number): Promise<QuestBoard> { return progressApi.getQuestBoard(this, tzOffsetMin); }
-  async claimQuest(claimId: string, tzOffsetMin: number): Promise<{ gems: number } | null> { return progressApi.claimQuest(this, claimId, tzOffsetMin); }
+  async claimQuest(claimId: string, tzOffsetMin: number): Promise<{ gems: number; tickets?: number } | null> { return progressApi.claimQuest(this, claimId, tzOffsetMin); }
 
   /** Saves a new state and returns what it gave (the items the ledger wrote since the old state). */
   commitGains(next: GameState): GainList {

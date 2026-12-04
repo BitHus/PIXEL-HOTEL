@@ -106,6 +106,7 @@ export function sourceOf(id: string): string {
   if (isClawPrize(id)) parts.push('Tavern claw');
   if (isGoldPiece(id)) parts.push('Gold exchange');
   if (id === 'carnival_ticket') parts.push('Quests (carnival)'); // L14b
+  if (id === 'carnival_token') parts.push('Carnival games');
   if (CARNIVAL_PET_IDS.includes(id)) parts.push('Carnival prize');
   if (id === VISITORS_BOOK_ID) parts.push('Notable guests');
   // EV3-1 (owner L4): limited event pieces name their event and year ("Midwinter Lights 2026").

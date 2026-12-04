@@ -1,0 +1,78 @@
+// L2c THE CARNIVAL through the GameAPI: inert while the page flag is off; one ticket a round, a win = one token, one token = one prize roll.
+import { describe, expect, it } from 'vitest';
+import { applyChange, carnivalWinScore, createNewPlayer, saveKey, toSaveText, type GameState } from '@pixel-hotel/shared';
+import { LocalGameAPI } from './localGameAPI.ts';
+import { memoryStorage } from './saveStorage.ts';
+
+const SAT_NOON = Date.UTC(2026, 11, 5, 12);
+const WED_MORNING = Date.UTC(2026, 11, 2, 10);
+
+function bagOf(tickets: number, tokens = 0): GameState {
+  const base = { ...createNewPlayer(undefined, 0), playerCreated: true };
+  return applyChange(base, { reason: 'debug', materials: { carnival_ticket: tickets, carnival_token: tokens } }, 0)!;
+}
+
+function open(state: GameState, at: number, on: boolean) {
+  const storage = memoryStorage({ [saveKey()]: toSaveText(state, 0) });
+  const api = LocalGameAPI.open(storage, () => at, () => 0.5).api;
+  api.carnivalOn = on;
+  return api;
+}
+
+describe('GameAPI carnival', () => {
+  it('flag off (the shipped default): no carnival, every call is refused and nothing changes', async () => {
+    const api = open(bagOf(2, 1), SAT_NOON, false);
+    // The page flag defaults to the shipped config (off) when the address says nothing.
+    expect(LocalGameAPI.open(memoryStorage(), () => 0, () => 0.5).api.carnivalOn).toBe(false);
+    const v = await api.getCarnival(0);
+    expect(v.on).toBe(false);
+    expect(await api.startCarnivalGame('darts')).toEqual({ ok: false, problem: 'off' });
+    expect(await api.drawCarnivalPrize()).toEqual({ ok: false, problem: 'off' });
+    expect(await api.finishCarnivalGame('darts', 999)).toEqual({ won: false, counted: false, gains: [] });
+    const p = await api.getPlayer();
+    expect(p.materials.carnival_ticket).toBe(2);
+    expect(p.materials.carnival_token).toBe(1);
+  });
+
+  it('on and open: a round costs one ticket, a win gives one token, the token gives one prize; the wallet gold never moves', async () => {
+    const api = open(bagOf(1), SAT_NOON, true);
+    const before = await api.getPlayer();
+    const v = await api.getCarnival(0);
+    expect(v.gate.open).toBe(true);
+    expect(v.odds.length).toBeGreaterThan(0);
+    const s = await api.startCarnivalGame('mug_tower');
+    expect(s).toEqual({ ok: true, game: 'mug_tower' });
+    expect((await api.getPlayer()).materials.carnival_ticket ?? 0).toBe(0);
+    // A second round cannot start while one runs, and the bag is empty anyway.
+    expect(await api.startCarnivalGame('darts')).toEqual({ ok: false, problem: 'busy' });
+    const f = await api.finishCarnivalGame('mug_tower', carnivalWinScore('mug_tower'));
+    expect(f.won && f.counted).toBe(true);
+    expect(f.gains.some((g) => g.itemId === 'carnival_token')).toBe(true);
+    // The same score reported again counts for nothing: the round is over.
+    expect((await api.finishCarnivalGame('mug_tower', 999)).counted).toBe(false);
+    expect((await api.getPlayer()).materials.carnival_token).toBe(1);
+    const d = await api.drawCarnivalPrize();
+    expect(d.ok).toBe(true);
+    const after = await api.getPlayer();
+    expect(after.materials.carnival_token ?? 0).toBe(0);
+    expect(after.wallet.gold).toBe(before.wallet.gold);
+    if (d.ok && d.prize.kind === 'gems') expect(after.wallet.gems - before.wallet.gems).toBe(d.prize.qty);
+    expect(await api.drawCarnivalPrize()).toEqual({ ok: false, problem: 'token' });
+    expect(await api.startCarnivalGame('darts')).toEqual({ ok: false, problem: 'ticket' });
+  });
+
+  it('a lost round pays nothing and frees the booth', async () => {
+    const api = open(bagOf(2), SAT_NOON, true);
+    await api.startCarnivalGame('bowling');
+    expect(await api.finishCarnivalGame('bowling', 0)).toEqual({ won: false, counted: true, gains: [] });
+    expect((await api.startCarnivalGame('bowling')).ok).toBe(true);
+  });
+
+  it('on but closed: the gate sign names the opening and no round starts', async () => {
+    const api = open(bagOf(1, 1), WED_MORNING, true);
+    const v = await api.getCarnival(0);
+    expect(v.gate).toMatchObject({ open: false, sign: 'Opens at 18:00' });
+    expect(await api.startCarnivalGame('darts')).toEqual({ ok: false, problem: 'closed' });
+    expect(await api.drawCarnivalPrize()).toEqual({ ok: false, problem: 'closed' });
+  });
+});

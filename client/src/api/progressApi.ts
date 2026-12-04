@@ -12,6 +12,7 @@ import {
   MINE_UNLOCK_LEVEL,
   claimBookReward,
   claimQuest,
+  carnivalTickets,
   achievementsClaimed,
   buySkill,
   respecSkills,
@@ -102,12 +103,14 @@ export const progressApi = {
     return { ...board, daily };
   },
 
-  async claimQuest(h: LocalGameAPI, claimId: string, tzOffsetMin: number): Promise<{ gems: number } | null> {
-    const next = claimQuest(h.state, claimId, dayInfo(h.now(), tzOffsetMin), h.now(), poolOf(h));
+  async claimQuest(h: LocalGameAPI, claimId: string, tzOffsetMin: number): Promise<{ gems: number; tickets?: number } | null> {
+    // L14b: with the carnival on for this page, the claim also adds its carnival tickets (same ledger entry, reason 'quest').
+    const next = claimQuest(h.state, claimId, dayInfo(h.now(), tzOffsetMin), h.now(), poolOf(h), h.carnivalOn);
     if (!next) return null;
     const gems = next.player.wallet.gems - h.state.player.wallet.gems;
+    const tickets = carnivalTickets(next) - carnivalTickets(h.state);
     h.commit(next);
-    return { gems };
+    return tickets > 0 ? { gems, tickets } : { gems };
   },
 
   /** The tutorial's stove step: when the bag has nothing to cook, gives 2 turnips (reason 'start'). True = given. */

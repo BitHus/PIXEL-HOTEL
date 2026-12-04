@@ -1,0 +1,110 @@
+// L2c THREE DARTS (the carnival's darts booth): DARTS 2.0 as a small card. Press on the board and swipe UP: the direction aims, the
+// length is the power (sweet spot 0.7). Three darts make a round; the total is reported on the minigame bus (a booth may be listening).
+// Rules: shared dartsAim.ts swipeToDart + pastimes.ts throwDartsAimed (the same throw as a tavern dartboard). The roll uses Math.random
+// like the tavern board does; nothing is paid here. PC: Space / Enter throws a straight dart at the power the bar shows.
+import { CARNIVAL_DARTS_PER_ROUND, DART_SWEET_POWER, swipeToDart, throwDartsAimed } from '@pixel-hotel/shared';
+import { el } from '../../ui/dom.ts';
+import { panelShell } from '../../ui/panelShell.ts';
+import type { Panels } from '../../ui/panels.ts';
+import { audio3d } from '../audio/audio3d.ts';
+import { registerMinigame, reportMinigame } from './minigameBus.ts';
+
+export function setupCarnivalDarts3d(ui: HTMLElement, panels: Panels) {
+  const shell = panelShell(ui, 'carnival-panel carnival-darts-panel', 'Three Darts');
+  const note = el('p', 'carn-line');
+  const board = el('div', 'carn-board');
+  board.setAttribute('role', 'button');
+  board.setAttribute('aria-label', 'Dartboard. Press and swipe up to throw.');
+  board.tabIndex = 0;
+  const heart = el('div', 'carn-board-heart');
+  const mark = el('div', 'carn-board-mark');
+  board.append(heart, mark);
+  const track = el('div', 'carn-power');
+  const fill = el('div', 'carn-power-fill');
+  const sweet = el('div', 'carn-power-sweet');
+  sweet.style.bottom = `${Math.round(DART_SWEET_POWER * 100)}%`;
+  track.append(fill, sweet);
+  const row = el('div', 'carn-darts-row');
+  row.append(board, track);
+  const throws = el('div', 'carn-throws');
+  throws.setAttribute('aria-live', 'polite');
+  shell.body.append(note, row, throws);
+  const again = el('button', 'btn', 'Throw again');
+  again.type = 'button';
+  const closeBtn = el('button', 'btn', 'Close');
+  closeBtn.type = 'button';
+  shell.strip.append(again, closeBtn);
+
+  let thrown = 0;
+  let total = 0;
+  let id = -1;
+  let x0 = 0;
+  let y0 = 0;
+
+  function reset(): void {
+    thrown = 0;
+    total = 0;
+    throws.replaceChildren();
+    mark.hidden = true;
+    fill.style.height = '0%';
+    again.hidden = true;
+    note.textContent = `Press on the board and swipe up. ${CARNIVAL_DARTS_PER_ROUND} darts, the total counts.`;
+  }
+
+  function throwDart(aim: { x: number; y: number }, power: number): void {
+    if (thrown >= CARNIVAL_DARTS_PER_ROUND) return;
+    const r = throwDartsAimed(aim, power, Math.random);
+    thrown++;
+    total += r.score;
+    // Where it sticks: nearer the heart for a better score (look only).
+    const off = (1 - r.score / 50) * 42;
+    const ang = Math.atan2(aim.x, Math.max(0.01, aim.y)) + (Math.random() - 0.5) * 0.6;
+    mark.hidden = false;
+    mark.style.left = `${50 + Math.sin(ang) * off}%`;
+    mark.style.top = `${50 - Math.cos(ang) * off}%`;
+    audio3d.sfx(r.score >= 30 ? 'perfect' : 'place');
+    throws.append(el('div', 'carn-throw', `Dart ${thrown}: ${r.text}`));
+    if (thrown < CARNIVAL_DARTS_PER_ROUND) return;
+    note.textContent = `Round over: ${total} points with ${CARNIVAL_DARTS_PER_ROUND} darts.`;
+    again.hidden = false;
+    reportMinigame('darts', total);
+  }
+
+  board.addEventListener('pointerdown', (e) => {
+    if (id >= 0 || thrown >= CARNIVAL_DARTS_PER_ROUND) return;
+    id = e.pointerId;
+    x0 = e.clientX;
+    y0 = e.clientY;
+    board.setPointerCapture?.(id);
+    e.preventDefault();
+  });
+  board.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== id) return;
+    const s = swipeToDart(e.clientX - x0, e.clientY - y0);
+    fill.style.height = `${Math.round((s?.power ?? 0) * 100)}%`;
+    track.classList.toggle('sweet', s?.sweet ?? false);
+  });
+  const end = (e: PointerEvent, cancelled: boolean): void => {
+    if (e.pointerId !== id) return;
+    id = -1;
+    const s = swipeToDart(e.clientX - x0, e.clientY - y0);
+    fill.style.height = '0%';
+    track.classList.remove('sweet');
+    if (!cancelled && s) throwDart(s.aim, s.power);
+  };
+  board.addEventListener('pointerup', (e) => end(e, false));
+  board.addEventListener('pointercancel', (e) => end(e, true));
+  // PC: a straight dart at a power that swings with the clock (press when the bar is near the mark).
+  board.addEventListener('keydown', (e) => {
+    if (e.key !== ' ' && e.key !== 'Enter') return;
+    e.preventDefault();
+    e.stopPropagation();
+    throwDart({ x: 0, y: 1 }, 0.5 + 0.5 * Math.abs(Math.sin(performance.now() / 600)));
+  });
+  again.addEventListener('click', reset);
+  closeBtn.addEventListener('click', () => panels.close());
+
+  panels.add('carnivalDarts', shell.el, reset);
+  registerMinigame('darts', () => panels.show('carnivalDarts'));
+  return { open: (): void => panels.show('carnivalDarts') };
+}

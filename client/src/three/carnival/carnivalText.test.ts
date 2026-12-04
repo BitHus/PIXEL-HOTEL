@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { applyChange, carnivalOdds, carnivalView, createNewPlayer } from '@pixel-hotel/shared';
+import { oddsLine, pct, playBlock, prizeLine, ticketsLine, tokensLine } from './carnivalText.ts';
+
+const SAT = Date.UTC(2026, 11, 5, 12);
+const WED = Date.UTC(2026, 11, 2, 10);
+const bag = (tickets: number) => applyChange(createNewPlayer(undefined, 0), { reason: 'debug', materials: { carnival_ticket: tickets } }, 0)!;
+
+describe('carnival card words', () => {
+  it('chances never read 0% for something that can come', () => {
+    expect(pct(0.75)).toBe('75%');
+    expect(pct(0.045)).toBe('4.5%');
+    expect(pct(0.005)).toBe('0.5%');
+    expect(pct(0.0004)).toBe('under 0.1%');
+  });
+  it('every odds row names its rank, its chance and what it can be', () => {
+    const rows = carnivalOdds().map(oddsLine);
+    expect(rows.length).toBeGreaterThanOrEqual(3);
+    for (const r of rows) {
+      expect(r.rank.length).toBeGreaterThan(0);
+      expect(r.chance).toMatch(/%$/);
+      expect(r.kinds).toMatch(/%/);
+    }
+    expect(rows.some((r) => r.kinds.includes('Tiny follower pet'))).toBe(true);
+    expect(rows[0]!.kinds).toContain('coins');
+  });
+  it('Play is offered only with a ticket at an open fair; the reason is calm', () => {
+    expect(playBlock(carnivalView(bag(1), SAT, 0, true), 'darts')).toBeNull();
+    expect(playBlock(carnivalView(bag(0), SAT, 0, true), 'darts')).toBe(ticketsLine(0));
+    expect(playBlock(carnivalView(bag(1), WED, 0, true), 'darts')).toContain('opens at 18:00');
+    expect(playBlock(carnivalView(bag(1), SAT, 0, true), 'nope')).not.toBeNull();
+    expect(playBlock(carnivalView(bag(1), SAT, 0, false), 'darts')).not.toBeNull();
+  });
+  it('lines for the bag and the prize', () => {
+    expect(ticketsLine(2)).toBe('You have 2 carnival tickets.');
+    expect(tokensLine(1)).toBe('You have 1 prize token.');
+    expect(prizeLine({ kind: 'gems', rank: 'common', id: 'gem', qty: 2 }, '', false)).toBe('You drew 2 coins.');
+    expect(prizeLine({ kind: 'clothing', rank: 'rare', id: 'x', qty: 1 }, 'Red cap', true)).toContain('spare');
+    expect(prizeLine({ kind: 'furniture', rank: 'rare', id: 'x', qty: 1 }, 'Chair', false)).toContain('bag');
+    expect(prizeLine({ kind: 'pet', rank: 'legendary', id: 'pet_ember_mouse', qty: 1 }, 'Ember mouse', false)).toContain('Ember mouse');
+  });
+});

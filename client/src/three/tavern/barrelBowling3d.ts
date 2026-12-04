@@ -9,6 +9,7 @@ import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
+import { reportMinigame } from '../carnival/minigameBus.ts';
 import {
   BALL_R, BALL_START, FRAMES, LANE_L, LANE_W, MAX_AIM, PIN_COUNT, PIN_R, addRoll, bestLine, endLine, frameViews, isDone, newBowl, pathBend, pinSpots, position, recordBest,
   rollKind, simulateRoll, swipeToInput, totalOf, type BowlState, type RollFrame, type RollInput, type Vec,
@@ -206,6 +207,7 @@ export function setupBarrelBowling3d(ui: HTMLElement, h: BarrelBowling3dHooks) {
       toast(`New best bowling game: ${best} points!`);
     }
     note.textContent = endLine(total, best, rec.isNewBest);
+    reportMinigame('bowling', total); // L2c: a carnival booth may be listening (no reward here)
     banner = { text: rec.isNewBest ? 'New best!' : 'Game over', t: 0 };
   }
 

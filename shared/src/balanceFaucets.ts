@@ -26,6 +26,11 @@ import { SWEEP_HIT_FACTOR, type SweepTier } from './config/sweep.ts';
 import { sweepLength } from './sweep.ts';
 import type { ToolKit } from './toolClass.ts'; // WG10
 import { CLAW_PRIZES } from './claw.ts';
+import { carnivalTicketsForQuest } from './carnival.ts';
+import { carnivalTickets, carnivalTokens, carnivalWinScore, drawCarnivalPrize, finishCarnivalGame, startCarnivalGame } from './carnivalGames.ts';
+import { CARNIVAL_BOOTHS } from './carnivalGrounds.ts';
+import { carnivalOdds } from './carnivalPrizes.ts';
+import { QUEST_DATA } from './questBoard.ts';
 import { CHEER_RING, PARTY_REST_MS, SHOP_TICK_MS } from './config.ts';
 import { noteCheer } from './houseCheer.ts';
 import { liveCrumbs, wipeCrumbs } from './tableTidy.ts';
@@ -501,5 +506,61 @@ export function midwinterTicketGate(): { gems: number; gold: number; earned: num
     pieces,
     stallTickets: total.tickets,
     stallPieces: total.pieces,
+  };
+}
+
+/**
+ * L2c gate: carnival tickets and prize tokens never become gold, a game itself pays no gems, and the only gems are the tiny capped gem
+ * prizes of the prize table. Starts with CARNIVAL_GATE_TICKETS tickets (a debug grant: far beyond any quest supply), plays one WON round
+ * per ticket on an open evening (the worst case: every round wins), then turns every token into a prize. Run with the flag forced ON
+ * (the shipped flag is off: then nothing at all happens, see carnivalGames.test).
+ */
+export const CARNIVAL_GATE_TICKETS = 2000;
+export function carnivalTicketGate(): {
+  gold: number; gemsFromGames: number; gemsFromPrizes: number; maxPrizeGems: number; rounds: number; tokens: number; draws: number;
+  ticketsLeft: number; tokensLeft: number; extraStart: boolean; extraDraw: boolean; gemsPerTicket: number; gemsPerDay: number;
+} {
+  const at = Date.UTC(2026, 11, 5, 12); // a Saturday: open all day
+  const start = applyChange(createNewPlayer(undefined, 0), { reason: 'debug', materials: { carnival_ticket: CARNIVAL_GATE_TICKETS } }, 0)!;
+  let s = start;
+  let rounds = 0;
+  const booths = CARNIVAL_BOOTHS.filter((b) => b.open);
+  for (;;) {
+    const booth = booths[rounds % booths.length]!;
+    const r = startCarnivalGame(s, booth.id, at, null, true);
+    if (!r.ok) break;
+    s = finishCarnivalGame(r.state, r.play, booth.game, carnivalWinScore(booth.game), at).state;
+    rounds++;
+  }
+  const afterGames = s;
+  const tokens = carnivalTokens(s);
+  const rng = seededRng(20261204);
+  let draws = 0;
+  let maxPrizeGems = 0;
+  for (;;) {
+    const r = drawCarnivalPrize(s, rng, at, true);
+    if (!r.ok) break;
+    if (r.prize.kind === 'gems') maxPrizeGems = Math.max(maxPrizeGems, r.prize.qty);
+    s = r.state;
+    draws++;
+  }
+  // The average gems of one roll, straight from the odds the card shows.
+  const gemsPerTicket = carnivalOdds().reduce((a, row) => a + row.chance * row.kinds.reduce((b, k) => b + k.chance * (k.gems ?? 0), 0), 0);
+  // The most quest rewards one day can hold: the dailies plus the largest event's quests (achievements are one-time, not a daily supply).
+  const perDay = QUEST_DATA.dailyCount + Math.max(0, ...QUEST_DATA.events.map((e) => e.quests.length));
+  return {
+    gold: s.player.wallet.gold - start.player.wallet.gold,
+    gemsFromGames: afterGames.player.wallet.gems - start.player.wallet.gems,
+    gemsFromPrizes: s.player.wallet.gems - afterGames.player.wallet.gems,
+    maxPrizeGems,
+    rounds,
+    tokens,
+    draws,
+    ticketsLeft: carnivalTickets(s),
+    tokensLeft: carnivalTokens(s),
+    extraStart: startCarnivalGame(s, booths[0]!.id, at, null, true).ok,
+    extraDraw: drawCarnivalPrize(s, rng, at, true).ok,
+    gemsPerTicket,
+    gemsPerDay: gemsPerTicket * perDay * carnivalTicketsForQuest(true),
   };
 }

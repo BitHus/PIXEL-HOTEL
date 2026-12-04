@@ -29,3 +29,16 @@ export const CARNIVAL_KIND_WEIGHTS = {
 } as const;
 /** The legendary tiny follower pets (original, cosmetic: follows you, no stats; tradeable like every item, L14d). Ids only; art comes later. */
 export const CARNIVAL_PET_IDS: readonly string[] = ['pet_ember_mouse', 'pet_lantern_moth', 'pet_pocket_dragon'];
+
+// L2c CLIENT + WIRING (4 Dec): the grounds, the game booths and the prize booth. All PROPOSALS (owner numbers).
+/** The grounds' room id (a data room like the castle square: negative, never saved). */
+export const CARNIVAL_ROOM_ID = -101;
+/** The score a paid round needs for ONE prize token, per booth game (darts = total of CARNIVAL_DARTS_PER_ROUND darts, mug tower = mugs,
+ *  bowling = points, bard's beat = best streak, claw = prizes lifted out). A win pays a token, never gems or gold. */
+export const CARNIVAL_WIN_SCORE = { darts: 60, claw: 1, bard_beat: 8, mug_tower: 8, bowling: 20 } as const;
+/** Darts thrown in one paid round at the darts booth. */
+export const CARNIVAL_DARTS_PER_ROUND = 3;
+/** GATE (balanceFaucets carnivalTicketGate): the average gems one ticket can turn into (odds x gem prizes) must stay at or under this. */
+export const CARNIVAL_GEMS_PER_TICKET_MAX = 2;
+/** GATE: the average gems a whole day of quest tickets can turn into (daily quests + a running event's quests) must stay at or under this. */
+export const CARNIVAL_GEMS_PER_DAY_MAX = 10;

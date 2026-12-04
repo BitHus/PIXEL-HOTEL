@@ -23,6 +23,8 @@ import { viewItemsOf } from '../hotel/publicGuard.ts';
 import { setupSquare3d, type Square3d } from '../square/square3d.ts';
 import type { StallBuys } from '../square/stallPanel3d.ts';
 import { SQUARE_GO_EVENT } from '../square/squareFlag.ts';
+import { setupCarnival3d, type Carnival3d } from '../carnival/carnival3d.ts';
+import type { GainPopups } from '../../ui/gainPopups.ts';
 
 /** What a room kind adds: its taps (true = used) and its per-frame update. */
 export interface Place3d {
@@ -65,6 +67,8 @@ export interface Places3dHooks {
   oneWorld?: boolean;
   /** CS1 THE CASTLE SQUARE (flag on: square/squareFlag.ts): the catalog's buy flows for its stalls; absent = no square pin. */
   square?: { buys: StallBuys; buysAt?(stall: StallId): StallBuys; hudForSquare(on: boolean): void; sunFollow?(at: { x: number; z: number } | null): void };
+  /** L2c THE CARNIVAL GROUNDS (flag on: api/carnivalFlag.ts carnivalOn; needs the square, its road leaves from the town): absent = no carnival. */
+  carnival?: { popups?: GainPopups; bagChanged?(): void };
 }
 
 /** The kind each Worlds card opens. Mine and dungeon are runs, not rooms. */
@@ -102,7 +106,9 @@ export function setupPlaces3d(h: Places3dHooks) {
   const placeOf = (kind: RoomKind): Place3d => places.get(kind) ?? (kind === 'hotel' && hotel ? hotel.suite : seats);
   /** CS1 THE CASTLE SQUARE (square/square3d.ts): set up below when its flag is on. */
   let square: Square3d | null = null;
-  const current = (): Place3d => (square?.inSquare ? square.place : hotel && isPublicRoomId(view.room.id) ? hotel.place : placeOf(view.room.kind));
+  /** L2c THE CARNIVAL GROUNDS (carnival/carnival3d.ts): set up below when its flag and the square are on. */
+  let carnival: Carnival3d | null = null;
+  const current = (): Place3d => (carnival?.inGrounds ? carnival.place : square?.inSquare ? square.place : hotel && isPublicRoomId(view.room.id) ? hotel.place : placeOf(view.room.kind));
 
   const fade = document.createElement('div');
   fade.className = 'room-fade';
@@ -114,6 +120,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     // Out of a Grand Hotel public room first: its props go and the api is the real one again (before the api is asked anything).
     hotel?.exit();
     square?.exit();
+    carnival?.exit();
     const state = arrived ?? (await api.enterRoom(roomId));
     const items = await api.getItems();
     current().leave?.();
@@ -317,7 +324,27 @@ export function setupPlaces3d(h: Places3dHooks) {
       gems: h.gold,
       hudForSquare: h.square.hudForSquare,
       ...(h.square.sunFollow ? { sunFollow: h.square.sunFollow } : {}),
+      // L2c: the town road that leads to the carnival grounds (only while the carnival is on for this page).
+      ...(h.carnival ? { goCarnival: () => void enterCarnival() } : {}),
     });
+    if (h.carnival) {
+      const hud = h.square.hudForSquare;
+      carnival = setupCarnival3d({
+        api, ui: h.ui, panels, toast, view, me,
+        show: showData,
+        goTown: () => void square?.enter('carnival'),
+        hudForPublic: hud,
+        ...(h.carnival.popups ? { popups: h.carnival.popups } : {}),
+        ...(h.carnival.bagChanged ? { bagChanged: h.carnival.bagChanged } : {}),
+      });
+    }
+  }
+  /** L2c: from the town onto the carnival grounds. The square's props go first (showData only swaps the room view). */
+  async function enterCarnival(): Promise<void> {
+    if (!carnival || busy) return;
+    const wasSquare = square?.inSquare ?? false;
+    if (wasSquare) square?.exit();
+    if (!(await carnival.enter()) && wasSquare) void square?.enter('carnival');
   }
   const cards = (): PlaceCard[] =>
     (['realm', 'hotel', 'shop', 'farm', 'lakeside', 'mine', 'dungeon'] as const).flatMap((place) => {
@@ -357,6 +384,9 @@ export function setupPlaces3d(h: Places3dHooks) {
     },
     /** CS1: the castle square (null while its flag is off); e2e and the Travel pin use it. */
     square: (): Square3d | null => square,
+    /** L2c: the carnival grounds (null while the carnival is off); e2e uses it. */
+    carnival: (): Carnival3d | null => carnival,
+    enterCarnival,
     /** True while the player is in an away place (the realm). */
     away: (): boolean => away() !== null,
     useDoor,

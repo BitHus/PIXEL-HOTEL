@@ -18,6 +18,7 @@ import type { BlockPlay3d } from './blockPlay3d.ts';
 import { setupLake3d } from './lakePlay3d.ts';
 import { type WorldMode, doorOpensRealm } from './oneWorld.ts';
 import { setupPlaces3d } from './places3d.ts';
+import { carnivalOn } from '../../api/carnivalFlag.ts';
 import { setupRoom3d } from './room3d.ts';
 import type { RoomDrops3d } from './roomDrops3d.ts';
 import type { Places3dHooks } from './places3d.ts';
@@ -62,6 +63,8 @@ export function setupRooms3d(h: Rooms3dHooks) {
     enterRealm: h.enterRealm,
     oneWorld: h.worldMode === 'one',
     ...(h.square ? { square: h.square } : {}),
+    // L2c THE CARNIVAL GROUNDS: only while the carnival is on for this page (CARNIVAL_ENABLED or ?carnival=1) and the town is there to leave from.
+    ...(h.square && carnivalOn() ? { carnival: { popups: h.popups, bagChanged: () => void h.refresh() } } : {}),
     opened: async (state, next) => {
       paint.setRoom(state.room);
       blocks.setRoom(state.room);

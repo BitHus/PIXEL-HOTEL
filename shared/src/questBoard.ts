@@ -7,6 +7,8 @@ import questData from '../data/quests.json';
 import { FOLD_BUCKET_MS, HINTS } from './config.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
+import { carnivalTicketsForQuest } from './carnival.ts';
+import { CARNIVAL_ENABLED } from './config.ts';
 import { grantXp } from './xp.ts';
 import { entryDead, entryMade } from './ledgerFold.ts';
 
@@ -259,12 +261,14 @@ function eventStartMs(startKey: string, day: DayInfo): number {
   return day.startMs - days * 86_400_000;
 }
 
-/** Takes the reward of one ready row: gems through the ledger (reason 'quest'). Null when it is not ready, not on the board, or already taken. Old dated daily claims are dropped. */
-export function claimQuest(state: GameState, claimId: string, day: DayInfo, at: number, pool: DailyPoolOpts = {}): GameState | null {
+/** Takes the reward of one ready row: gems (and, with the carnival on, its carnival tickets) through the ledger (reason 'quest'). Null when it is not ready, not on the board, or already taken. Old dated daily claims are dropped. */
+export function claimQuest(state: GameState, claimId: string, day: DayInfo, at: number, pool: DailyPoolOpts = {}, carnival: boolean = CARNIVAL_ENABLED): GameState | null {
   const board = questBoard(state, day, pool);
   const target = [...board.daily, ...(board.event?.rows ?? []), ...board.achievements].find((r) => r.claimId === claimId);
   if (!target || !target.ready) return null;
-  const paid = applyChange(state, { reason: 'quest', gems: target.gems, note: claimId }, at);
+  // L14b: with the carnival on, every quest reward taken also adds its carnival tickets (a bag item) in the SAME ledger entry. 0 while off.
+  const tickets = carnivalTicketsForQuest(carnival);
+  const paid = applyChange(state, { reason: 'quest', gems: target.gems, ...(tickets > 0 ? { materials: { carnival_ticket: tickets } } : {}), note: claimId }, at);
   if (!paid) return null;
   // Only dated claims two or more days older than today are dropped (day indices; a clock or zone flip back to a recent day finds its claim kept).
   const today = dayIndex(day.key);

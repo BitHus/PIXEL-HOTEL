@@ -1,0 +1,265 @@
+// L2c THE CARNIVAL GROUNDS in 3D (owner L14): a public data room beside the town, like the castle square (negative id, never saved).
+// This module is the grounds' Place3d: you arrive on the forecourt by the town's road (data: stalls.json town.exits `to: carnival`), the
+// GATE is shut while the fair is closed (its sign names the next opening, a calm line, nothing else) and stands open while it is open.
+// A tap on a game tent walks to its counter and opens the BOOTH card; Play takes ONE carnival ticket through the GameAPI and opens the
+// existing minigame (minigameBus.ts); the round's score goes back through the GameAPI (a win = a prize token, never coins). The PRIZE
+// TENT card shows the odds first and turns a token into a prize. Stepping onto the road's west end walks back to town.
+// The read-only guard (hotel/publicGuard.ts) shadows the api while you are here. No rules here: carnivalGames.ts has them all.
+import type * as THREE from 'three';
+import {
+  CARNIVAL_BOOTHS, carnivalArrival, carnivalBoothFront, carnivalExitRect, carnivalGateFront, carnivalLookup, carnivalProblemLine, carnivalScene,
+  carnivalViewItems, getCarnivalBooth, insideCarnival, onCarnivalExit, CARNIVAL_PRIZE_BOOTH_ID,
+  type CarnivalGameId, type CarnivalScene, type FurnitureItem, type GameAPI, type Point, type Room,
+} from '@pixel-hotel/shared';
+import type { GainPopups } from '../../ui/gainPopups.ts';
+import type { PanelName, Panels } from '../../ui/panels.ts';
+import type { Toast } from '../../ui/toast.ts';
+import { YAW } from '../core/facing.ts';
+import type { Place3d } from '../game/places3d.ts';
+import { createPublicGuard } from '../hotel/publicGuard.ts';
+import type { OwnAvatar3d } from '../people/ownAvatar.ts';
+import type { RoomView3d } from '../room/roomView.ts';
+import { registerShapeWorld } from '../world.ts';
+import { setupCarnivalDarts3d } from './carnivalDarts3d.ts';
+import { buildBoothHits, type BoothHits } from './carnivalHits3d.ts';
+import { createCarnivalPanels } from './carnivalPanels3d.ts';
+import { buildCarnivalWorld, setCarnivalLook } from './carnivalWorld3d.ts';
+import { hasMinigame, onMinigame, openMinigame } from './minigameBus.ts';
+
+export interface Carnival3dHooks {
+  api: GameAPI;
+  ui: HTMLElement;
+  panels: Panels;
+  toast: Toast;
+  view: RoomView3d;
+  me: OwnAvatar3d;
+  /** Shows a data room: fade, the view with these pieces, the avatar at `at`, the camera (places3d.ts). False = busy, nothing changed. */
+  show(room: Room, items: FurnitureItem[], at: Point): Promise<boolean>;
+  /** Back to the town, arriving by the road that leads here. */
+  goTown(): void;
+  /** The grounds hide the hotbar and the Build button (nothing to place or punch here), like the square. */
+  hudForPublic(on: boolean): void;
+  popups?: GainPopups;
+  /** The bag changed (a ticket spent, a token or a prize came in). */
+  bagChanged?(): void;
+}
+
+/** The panel each game plays in: a round is forfeit when its panel closes before the game reported a score. */
+const GAME_PANEL: Record<CarnivalGameId, PanelName> = { darts: 'carnivalDarts', mug_tower: 'mugtower', bowling: 'barrelbowling', bard_beat: 'bardbeat', claw: 'claw' };
+/** How often the gate's hour is looked at again while you stand on the grounds (s). */
+const GATE_CHECK_S = 10;
+/** A game that never opened its panel is given up after this long (s). */
+const OPEN_GRACE_S = 6;
+const tz = (): number => new Date().getTimezoneOffset();
+
+export function setupCarnival3d(h: Carnival3dHooks) {
+  const { api, toast, view, me, panels } = h;
+  registerShapeWorld('carnival_grounds', buildCarnivalWorld);
+  setupCarnivalDarts3d(h.ui, panels);
+  const guard = createPublicGuard(api);
+  let scene: CarnivalScene | null = null;
+  let hits: BoothHits | null = null;
+  /** The road back: armed once the avatar stood off it (arriving next to it never sends you away). */
+  let exitArmed = false;
+  let sinceCheck = 0;
+  /** The round a ticket paid for: its game, whether its panel has been seen open, and how long it has run. */
+  let round: { game: CarnivalGameId; seen: boolean; age: number } | null = null;
+  /** The gate's line was said for this state of the gate (once per change, not on every tap). */
+  let said: boolean | null = null;
+
+  const cards = createCarnivalPanels({
+    ui: h.ui,
+    panels,
+    view: () => api.getCarnival(tz()),
+    play: (boothId) => void play(boothId),
+    draw: async () => {
+      const r = await api.drawCarnivalPrize();
+      if (!r.ok) {
+        toast(carnivalProblemLine(r.problem === 'off' ? 'unknown' : r.problem));
+        return null;
+      }
+      h.popups?.show(r.gains);
+      h.bagChanged?.();
+      return { prize: r.prize, spare: r.spare };
+    },
+  });
+
+  /** Play at a booth: the game must exist here, then ONE ticket through the GameAPI, then the game opens. */
+  async function play(boothId: string): Promise<void> {
+    const booth = getCarnivalBooth(boothId);
+    if (!booth || round) return;
+    if (!hasMinigame(booth.game)) return toast('This booth is still setting up.');
+    if (booth.game === 'claw') {
+      // The claw keeps its own rule (its free tries of the day, then tavern tokens): no ticket is taken when it has no try to give.
+      const c = await api.getClaw(tz());
+      if (!c.enabled || c.free + c.tokens <= 0) return toast('The claw has no tries left for today.');
+    }
+    const r = await api.startCarnivalGame(boothId);
+    if (!r.ok) {
+      toast(carnivalProblemLine(r.problem));
+      return cards.refresh();
+    }
+    h.bagChanged?.();
+    round = { game: r.game, seen: false, age: 0 };
+    panels.close();
+    openMinigame(r.game);
+  }
+
+  /** The round ended with a score (or was given up: score 0): through the GameAPI, then one calm line. */
+  async function finish(game: CarnivalGameId, score: number, gaveUp = false): Promise<void> {
+    if (!round || round.game !== game) return;
+    round = null;
+    const r = await api.finishCarnivalGame(game, score);
+    if (!r.counted) return;
+    if (r.won) {
+      h.popups?.show(r.gains);
+      h.bagChanged?.();
+      toast('You won a prize token. Take it to the Prize Tent.');
+    } else toast(gaveUp ? 'The round is over. No token this time.' : 'No token this round. Thank you for playing.');
+  }
+  onMinigame((game, score) => void finish(game, score));
+
+  function walkThen(to: Point, then: (() => void) | null): void {
+    void api.walk(to).then((path) => {
+      if (!path) return toast('There is no way there.');
+      if (path.length <= 1) return then?.();
+      me.follow(path, then, true);
+    });
+  }
+
+  async function sayGate(): Promise<void> {
+    const v = await api.getCarnival(tz());
+    toast(v.gate.line);
+  }
+
+  const place: Place3d = {
+    claims: (ray) => !!scene && (hits?.pick(ray) ?? null) !== null,
+    tap(ray: THREE.Raycaster, ground: Point | null): boolean {
+      if (!scene) return false;
+      const spot = hits?.pick(ray) ?? null;
+      if (spot?.kind === 'gate') {
+        if (scene.open) walkThen({ x: carnivalGateFront().x + 64, y: carnivalGateFront().y }, null);
+        else walkThen(carnivalGateFront(), () => void sayGate());
+        return true;
+      }
+      if (spot) {
+        const id = spot.kind === 'prizes' ? CARNIVAL_PRIZE_BOOTH_ID : spot.id;
+        const front = carnivalBoothFront(id);
+        if (!front) return true;
+        // Shut: the booths are behind the gate; the tap says when the fair opens instead of failing silently.
+        if (!scene.open && !insideCarnival(me.pos)) {
+          walkThen(carnivalGateFront(), () => void sayGate());
+          return true;
+        }
+        walkThen(front, () => {
+          me.c.face(YAW.up);
+          if (spot.kind === 'prizes') cards.openPrizes();
+          else cards.openBooth(id);
+        });
+        return true;
+      }
+      if (!ground) return true;
+      if (onCarnivalExit(ground) && onCarnivalExit(me.pos) && !me.c.walking) {
+        h.goTown();
+        return true;
+      }
+      walkThen(ground, null);
+      return true;
+    },
+    update(dt) {
+      if (!scene) return;
+      const on = onCarnivalExit(me.pos);
+      if (on && exitArmed) {
+        exitArmed = false;
+        h.goTown();
+        return;
+      } else if (!on) exitArmed = true;
+      // A paid round is forfeit when its game's panel closes before a score came (or never opened).
+      if (round) {
+        round.age += dt;
+        const open = panels.open === GAME_PANEL[round.game];
+        if (open) round.seen = true;
+        else if (round.seen || round.age > OPEN_GRACE_S) void finish(round.game, 0, true);
+      }
+      sinceCheck += dt;
+      if (sinceCheck >= GATE_CHECK_S) {
+        sinceCheck = 0;
+        void checkGate();
+      }
+    },
+    leave() {
+      hits?.dispose();
+      hits = null;
+      scene = null;
+      h.hudForPublic(false);
+      if (panels.open === 'carnivalBooth' || panels.open === 'carnivalPrize') panels.close();
+    },
+  };
+
+  /** The hour moved on: the gate opens in front of you (the grounds are redrawn where you stand), or closing time is said once. */
+  async function checkGate(): Promise<void> {
+    if (!scene) return;
+    const v = await api.getCarnival(tz());
+    if (!scene || v.gate.open === scene.open) return;
+    if (v.gate.open) return void enter(me.pos);
+    // Closing time: whoever is inside may walk out (the gate is not shut on them); new rounds are refused by the GameAPI.
+    if (insideCarnival(me.pos)) {
+      if (said !== false) toast('The carnival is closing for today. Thank you for coming.');
+      said = false;
+      return;
+    }
+    void enter(me.pos);
+  }
+
+  /** Onto the grounds: from the town's road (the forecourt), or redrawn where you stand when the gate's hour changed. */
+  async function enter(at: Point = carnivalArrival()): Promise<boolean> {
+    const v = await api.getCarnival(tz());
+    if (!v.on) return false;
+    const next = carnivalScene(v.gate.open);
+    setCarnivalLook({ open: v.gate.open, sign: v.gate.sign });
+    const items = carnivalViewItems(next);
+    guard.enter(next, () => me.pos, { lookup: carnivalLookup, viewItems: items, anchor: carnivalArrival() });
+    if (!(await h.show(next.room, items, at))) {
+      if (!scene) guard.exit();
+      return false;
+    }
+    const first = scene === null;
+    scene = next;
+    exitArmed = false;
+    sinceCheck = 0;
+    hits?.dispose();
+    hits = buildBoothHits(next);
+    (view.group.parent ?? view.group).add(hits.group);
+    if (first) me.c.face(YAW.right);
+    h.hudForPublic(true);
+    if (said !== v.gate.open) {
+      said = v.gate.open;
+      toast(v.gate.line);
+    }
+    return true;
+  }
+
+  return {
+    place,
+    get inGrounds(): boolean {
+      return scene !== null;
+    },
+    enter,
+    /** Out of the grounds (another room opens): props gone, the api is the real one again. */
+    exit(): void {
+      if (!scene && !guard.on) return;
+      place.leave?.();
+      guard.exit();
+    },
+    /** e2e: the booth ids, the card of one booth, the prize card, the middle of the road back. */
+    booths: (): string[] => CARNIVAL_BOOTHS.map((b) => b.id),
+    openBooth: (id: string): void => cards.openBooth(id),
+    openPrizes: (): void => cards.openPrizes(),
+    exitMid: (): Point => {
+      const r = carnivalExitRect();
+      return { x: r.x + r.w / 2, y: r.y + r.h / 2 };
+    },
+  };
+}
+
+export type Carnival3d = ReturnType<typeof setupCarnival3d>;

@@ -14,6 +14,7 @@ import type { Panels } from '../../ui/panels.ts';
 import { rarityNameEl } from '../../ui/rarityName.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
+import { reportMinigame } from '../carnival/minigameBus.ts';
 import { hex, matLook, U } from '../kit.ts';
 import { furnitureModel } from '../models.ts';
 import './claw3d.css';
@@ -418,6 +419,7 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
       return refresh();
     }
     const gains: GainList = r.gains;
+    reportMinigame('claw', r.prize ? 1 : 0); // L2c: a carnival booth may be listening (the claw's own rule is unchanged)
     play(r.outcome, () => {
       busy = false;
       v = r.view;

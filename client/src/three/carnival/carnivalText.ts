@@ -1,0 +1,41 @@
+// L2c: the words of the carnival cards. Pure formatters, no DOM, no rules (the numbers come from the GameAPI's CarnivalView).
+import { RANK_NAMES, type CarnivalKind, type CarnivalOddsRow, type CarnivalPrize, type CarnivalView } from '@pixel-hotel/shared';
+
+/** A chance as the card shows it: whole percents, one decimal under 10%, never '0%' for something that can come. */
+export function pct(chance: number): string {
+  const p = chance * 100;
+  if (p >= 10) return `${Math.round(p)}%`;
+  if (p >= 0.1) return `${Math.round(p * 10) / 10}%`;
+  return 'under 0.1%';
+}
+
+const KIND_WORD: Record<CarnivalKind, string> = { gems: 'Coins', furniture: 'Furniture', clothing: 'Clothes', pet: 'Tiny follower pet' };
+
+/** One odds row: the rank with its chance, then what that rank can be. Shown BEFORE any token is spent. */
+export function oddsLine(row: CarnivalOddsRow): { rank: string; chance: string; kinds: string } {
+  const kinds = row.kinds
+    .map((k) => (k.kind === 'gems' ? `${k.gems} coins ${pct(k.chance)}` : `${KIND_WORD[k.kind]} (${k.items} kind${k.items === 1 ? '' : 's'}) ${pct(k.chance)}`))
+    .join(', ');
+  return { rank: RANK_NAMES[row.rank], chance: pct(row.chance), kinds };
+}
+
+export const ticketsLine = (n: number): string => (n === 0 ? 'You have no carnival ticket. Quests give tickets.' : `You have ${n} carnival ticket${n === 1 ? '' : 's'}.`);
+export const tokensLine = (n: number): string => (n === 0 ? 'You have no prize token. A won round at a game booth gives one.' : `You have ${n} prize token${n === 1 ? '' : 's'}.`);
+
+/** Why Play is not offered (null = it is). */
+export function playBlock(v: CarnivalView, boothId: string): string | null {
+  const b = v.booths.find((x) => x.id === boothId);
+  if (!b) return 'Nothing happens here yet.';
+  if (!b.open) return 'This booth is still setting up.';
+  if (!v.gate.open) return v.gate.line;
+  if (v.tickets < v.ticketsPerGame) return ticketsLine(0);
+  return null;
+}
+
+/** The line after a prize roll. */
+export function prizeLine(p: CarnivalPrize, name: string, spare: boolean): string {
+  if (p.kind === 'gems') return `You drew ${p.qty} coins.`;
+  if (p.kind === 'pet') return `You drew a tiny follower: ${name}. It waits in your bag.`;
+  if (spare) return `You drew ${name}. You have it already, so this one is a spare in your bag.`;
+  return `You drew ${name}. It is in your ${p.kind === 'clothing' ? 'wardrobe' : 'bag'}.`;
+}

@@ -98,7 +98,7 @@
         { "id": "north", "label": "Grand Hotel", "col": 24, "row": 0, "dir": "up", "open": true },
         { "id": "south", "label": "Travel map", "col": 24, "row": 36, "dir": "down", "open": true },
         { "id": "west", "label": "West road", "col": 0, "row": 19, "dir": "left", "open": false },
-        { "id": "east", "label": "East road", "col": 48, "row": 19, "dir": "right", "open": false }
+        { "id": "east", "label": "East road", "col": 48, "row": 19, "dir": "right", "open": false, "to": "carnival" }
       ],
       "buildings": [
         { "typeId": "town_house", "col": 2, "row": 0, "roof": "crimson", "name": "Cooper's row", "sign": "barrel" },
