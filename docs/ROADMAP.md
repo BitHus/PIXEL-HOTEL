@@ -321,6 +321,29 @@ WORLD ACTIVITIES WA (researcher 4 Dec, docs/RESEARCH-WORLD-ACTIVITIES-4DEC.md: w
 - Owner questions LW-Q1..Q5 (recommended YES each): first slice behind ?life=1 then default on; sky follows the real local hour; finds give items only, no timer or streak; un-park landmark models; switch the square on after tester + owner. Text: PLAN-LIVELY-WORLDS-4DEC 6.
 
 ## CASTLE SQUARE CS (owner L3, 3 Dec: a castle square with market stalls run by NPC sellers; the Shop keeps only packs; spec docs/PLAN-CASTLE-SQUARE.md; ONE new system that REPLACES the catalog list; no SAVE bump in CS1-CS5; flags CASTLE_SQUARE_ENABLED + SHOP_PACKS_ONLY default OFF until the owner has seen it)
+## FARM REVIVAL FV (owner 4 Dec: "the FARM part of the game is also very neglected"; audit + spec docs/PLAN-FARM-REVIVAL-4DEC.md: 15 ranked problems with file:line, slices, gates; payoffs = items, dish quality, renown, show-off, NEVER more gems per hour; nothing wilts; one block per hit (L8))
+Leans on (not repeated): W5 farm to land + W11 + W-P (= FV0, the root fix: two farms today), WG7 regions, WG11 fruit trees, SM-1 animals, GT10 planter box, G6 wild patches, 3.24 dish packs, 3.26 seed notebook, TK2 errands, EC8 seed price, EC9 player stalls, LW7 rain, TM9 mill wheel.
+- [ ] FV1 GROW RING: the tavern's round no-number station timer (tavern/stationTimer.ts) above growing plants within 6 cells; ripe tick. S. three. sonnet. Q no.
+- [ ] FV2 CROP MODELS R1: own silhouette for all 13 crops + 3 real stage looks (sprout / leaves only / ripe; today 'small' = ripe model x 0.68, 7 crops share 'root'), block buds per family, soft-bake <= 200 tris, instanced, sheet + critic >= 7/10. M. art. Fable spec -> opus artist. Q no.
+- [ ] FV3 HARVEST POP + DROP + SOUND: the drop is the crop's own mini model (today one sphere + cone for all), pull squash, dirt puff, ripe chime, pluck by size, row pitch. S. three+audio. sonnet. Q no.
+- [ ] FV4 CROP + SEED ICONS: 11 crops + 13 seed sacks rebaked as charms from FV2 (only turnip + potato are charms). S. art. opus. Q no.
+- [ ] FV5 SEED POUCH + HOLD TO PLANT a row (BREAK ROW hold, plant instead of punch). S. ui. opus. Q no.
+- [ ] FV6 FIELD CARD: hold a plant = name, stage, time left in words, watered / companion / splice partner + clue. S. ui. opus. Q no.
+- [ ] FV20 FARM GATES first: balanceFaucets rows waterGain, qualityValue, giantYield, farmOrderValue + simulate FARM + "farm never raises gems/h" test. S. shared. opus. Q no.
+- [ ] FV7 WATERING CAN + RAIN: one plant per tap, time left x 0.85 once per stage, rain waters all, never wilts, optional Plant.watered. M. shared+three. opus. Q FV-Q2.
+- [ ] FV8 CROP QUALITY silver / gold (rainbow from giants): lifts dish house bonus + renown, no gems. M. shared+three+art. opus. Q FV-Q3.
+- [ ] FV9 GIANT CROPS 3 x 3 pumpkin / sunmelon: 9 punches, bound giant decor piece. M. shared+three+art. opus. Q FV-Q4.
+- [ ] FV10 SCARECROW + RAIN BARREL WORK: +quality chance in 4 cells, crows (cosmetic) land on bare fields. S-M. shared+three. sonnet. Q no.
+- [ ] FV11 GRAINS + MILL + PRESS: barley, wheat, hops seeds; town mill grinds, press juices; ale + bread recipes. M. shared+art. opus. Q FV-Q5.
+- [ ] FV12 SEASON + REGION CROPS: one crop per season (seasons.json), WG7 signature crop. M. shared+data. sonnet. Q FV-Q6.
+- [ ] FV13 FARM ORDERS: Seed Barrow weekly crop box (seeds, decor, renown inside the commission cap) + TK2 asks for every crop. S-M. shared+three. sonnet. Q no.
+- [ ] FV16 GREENHOUSE (after FV12): glass-roofed closed space grows season crops all year. L. shared+three. opus. Q no.
+- [ ] FV17 OWN CAP FOR CROPS (120 crops + 60 block seeds) or GT10 boxes. S. shared. sonnet. Q FV-Q7.
+- [ ] FV18 FARM SOUND SET (water, pluck small / big / giant, rain on leaves, graft click). S. audio. sonnet. Q no.
+- [ ] FV19 GUIDE FARM CHECK: browser + phone pass of the v2 land farm steps; old guide.json farm steps (Worlds / Catalog) to the land. S. tester. Q no.
+- Order: FV1 -> FV2 -> FV3 (feel, no rules) -> FV20 -> FV7 -> FV8 -> FV5/FV6 -> FV9/FV10/FV11 -> FV12/FV13/FV17 -> FV16. FV14 orchard = WG11, FV15 animals = SM-1 (links only).
+- Owner questions FV-Q1..Q7 (recommended YES each): one farm on the land (= Q88/Q104); watering optional, rain waters; quality pays in dishes / renown, never gems; giants pumpkin + sunmelon first; grains + mill; one crop per season, greenhouse later; own crop cap. Text: PLAN-FARM-REVIVAL-4DEC 4.
+
 Leans on (not repeated): H1 Travel map, H2 Grand Hotel lobby, EC8 seeds pack price brake, EC9 player stalls, 3.11 festival frame, 3.33 peddler, EC5/EC6 gold rows.
 - [x] CS1 THE SQUARE + 2 STALLS (done 3 Dec, coder; the square's data lives in shared/data/stalls.json `square`, no square.json): fixed data room (22 x 14 cells), castle backdrop, well, south arch, Travel pin; The Seed Barrow (seeds) + Plank & Peg (carpenter) with sellers and the stall panel; 6 covered stalls; shared/src/square.ts stallOfItem / stallStock + tests; GameAPI getSquare; catalog untouched; budget 120 draw calls / 90k tris. M. shared+three+art. Q no.
 - [x] CS2 SQUARE LIFE + HOTEL DOOR: seller lines (squareLines.json; craving / tap-low / renown aware, banned-word test), 4-6 browsing townsfolk, weekly front table with next week shown, notice board, Grand Hotel front door on the square. DONE 3 Dec (coder, NOTES CASTLE SQUARE CS2; + SH14 dressing: lanes, fenced flower beds, lamp posts; 57 calls / 83k tris). S-M. shared+three. Q CQ2, CQ3.
@@ -571,6 +594,7 @@ Built so far: ECON-1 two wallets (SAVE 45; gems everyday, gold rare), one ledger
 - 34 + 43 metalworks for the tavern; tap fronts looks only. YES, YES.
 - 35 fishing: shadows, fights, fish dishes on the boards. YES, in small steps.
 - 36 commission day caps 12 / 25 / 30 instead of 20 / 50 / 70. KEEP 12 / 25 / 30 until play tests.
+- FV-Q1..Q7 FARM REVIVAL (L17, PLAN-FARM-REVIVAL-4DEC 4): one farm on the land; watering optional + rain; quality never gems; giants pumpkin + sunmelon; grains + mill; seasonal crops; own crop cap. YES each.
 - 39 phone resolution 1.5x + a Low setting, after an S24 measurement. YES.
 - 40 4-6 real lights, before/after shots first. YES.
 - 41 Midwinter thin: food stays for coins, a few dressed guests, off switch, skip if not ready by 8 Dec. YES.
