@@ -40,7 +40,9 @@ export const FLOOR_H = 1.12;
 export const ROOF_PITCHES: readonly { tilt: number; rise: number }[] = [{ tilt: 0.6, rise: 1.5 }, { tilt: 0.72, rise: 1.75 }, { tilt: 0.86, rise: 2.15 }];
 export function roofPitch(b: TownBuilding): { tilt: number; rise: number } {
   if (TOWN_LANDMARKS[b.name] === 'tower') return ROOF_PITCHES[0]!;
-  return b.typeId === 'town_tavern' ? ROOF_PITCHES[1]! : ROOF_PITCHES[(b.col * 7 + b.row * 13 + b.w * 3 + b.floors) % ROOF_PITCHES.length]!;
+  // A whole, never-negative pick: outskirt houses (townOutskirts.ts) stand west of the town at negative columns.
+  const n = ROOF_PITCHES.length;
+  return b.typeId === 'town_tavern' ? ROOF_PITCHES[1]! : ROOF_PITCHES[((Math.round(b.col * 7 + b.row * 13 + b.w * 3 + b.floors) % n) + n) % n]!;
 }
 /** How far the eaves stand out past the walls (owner 4 Dec: 'overhanging eaves'). */
 const EAVE = 0.3;
@@ -233,7 +235,8 @@ export function houseFacade(p: THREE.Object3D, b: TownBuilding, look: FacadeLook
   g.rotation.y = h.yaw;
   p.add(g);
   const { W, D, wallH } = h;
-  const seed = b.col * 7 + b.row * 13;
+  // Never negative (an outskirt house west of the town has a negative column); the same number as before for every town house.
+  const seed = (((b.col * 7 + b.row * 13) % 9973) + 9973) % 9973;
   const plaster = plasterOf(look);
   const tim = look.timber;
   const built = look.base !== 'plaster' && !look.tavern;

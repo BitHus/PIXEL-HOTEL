@@ -1000,62 +1000,6 @@
           "gable": true
         },
         {
-          "col": 15,
-          "row": 13,
-          "w": 3,
-          "d": 3,
-          "floors": 2,
-          "front": "down",
-          "roof": "shingle",
-          "name": "Bellows house",
-          "block": "mid_nw",
-          "extras": [
-            "jetty"
-          ]
-        },
-        {
-          "col": 13,
-          "row": 20,
-          "w": 4,
-          "d": 3,
-          "floors": 2,
-          "front": "up",
-          "roof": "red",
-          "name": "Chandler's house",
-          "block": "mid_sw",
-          "extras": [
-            "dormer"
-          ]
-        },
-        {
-          "col": 11,
-          "row": 23,
-          "w": 3,
-          "d": 3,
-          "floors": 2,
-          "front": "down",
-          "roof": "crimson",
-          "name": "Fishmonger's house",
-          "block": "mid_sw",
-          "gable": true
-        },
-        {
-          "col": 35,
-          "row": 9,
-          "w": 3,
-          "d": 4,
-          "floors": 3,
-          "front": "left",
-          "roof": "red",
-          "name": "Brewer's house",
-          "block": "mid_ne",
-          "gable": true,
-          "extras": [
-            "jetty",
-            "balcony"
-          ]
-        },
-        {
           "col": 38,
           "row": 5,
           "w": 4,
@@ -1082,20 +1026,6 @@
           "block": "east_n",
           "extras": [
             "jetty",
-            "dormer"
-          ]
-        },
-        {
-          "col": 39,
-          "row": 10,
-          "w": 4,
-          "d": 3,
-          "floors": 2,
-          "front": "down",
-          "roof": "dusk",
-          "name": "Tanner's house",
-          "block": "east_n",
-          "extras": [
             "dormer"
           ]
         },
@@ -1150,34 +1080,6 @@
           "block": "east_m"
         },
         {
-          "col": 37,
-          "row": 23,
-          "w": 4,
-          "d": 3,
-          "floors": 2,
-          "front": "down",
-          "roof": "red",
-          "name": "Spinner's house",
-          "block": "east_m",
-          "extras": [
-            "balcony"
-          ]
-        },
-        {
-          "col": 33,
-          "row": 20,
-          "w": 3,
-          "d": 3,
-          "floors": 2,
-          "front": "up",
-          "roof": "rust",
-          "name": "Glazier's house",
-          "block": "mid_se",
-          "extras": [
-            "dormer"
-          ]
-        },
-        {
           "col": 28,
           "row": 32,
           "w": 4,
@@ -1218,29 +1120,6 @@
           "sign": "ink"
         },
         {
-          "col": 41,
-          "row": 29,
-          "w": 3,
-          "d": 3,
-          "floors": 2,
-          "front": "up",
-          "roof": "crimson",
-          "name": "Granary",
-          "block": "south_e2",
-          "gable": true
-        },
-        {
-          "col": 37,
-          "row": 32,
-          "w": 5,
-          "d": 4,
-          "floors": 1,
-          "front": "up",
-          "roof": "shingle",
-          "name": "Carter's house",
-          "block": "south_e2"
-        },
-        {
           "col": 44,
           "row": 28,
           "w": 4,
@@ -1253,6 +1132,17 @@
           "extras": [
             "dormer"
           ]
+        },
+        {
+          "col": 37,
+          "row": 32,
+          "w": 5,
+          "d": 4,
+          "floors": 1,
+          "front": "up",
+          "roof": "shingle",
+          "name": "Carter's house",
+          "block": "south_e2"
         },
         {
           "col": 42,
@@ -1277,20 +1167,6 @@
           "block": "south_w",
           "extras": [
             "balcony"
-          ]
-        },
-        {
-          "col": 12,
-          "row": 31,
-          "w": 4,
-          "d": 4,
-          "floors": 1,
-          "front": "up",
-          "roof": "thatch",
-          "name": "Hay barn",
-          "block": "south_w",
-          "extras": [
-            "shed"
           ]
         },
         {
@@ -1564,16 +1440,6 @@
         },
         {
           "from": [
-            41,
-            24.3
-          ],
-          "to": [
-            45,
-            24.3
-          ]
-        },
-        {
-          "from": [
             40.5,
             2.9
           ],
@@ -1584,22 +1450,22 @@
         },
         {
           "from": [
-            40,
-            7.9
+            45.5,
+            25.9
           ],
           "to": [
-            40,
-            10.1
+            45.5,
+            28.1
           ]
         },
         {
           "from": [
-            16,
-            15.9
+            11.9,
+            33
           ],
           "to": [
-            16,
-            20.1
+            16.1,
+            33
           ]
         }
       ],

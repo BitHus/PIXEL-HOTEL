@@ -181,11 +181,13 @@ describe('castle square triangle budget', () => {
     expect(named('town-outskirts')!.geometry.boundingBox!.max.x).toBeGreaterThan(w + 50);
     for (const side of ['north', 'south', 'west', 'east']) {
       // Each side is cut in parts along its length (each culled alone); TM10 critic pass: near houses with doors and windows,
-      // gardens, meadow patches (a whole side stays under 2.1k).
+      // gardens, meadow patches (a whole side stays under 2.1k). Owner 4 Dec OUTSKIRTS: the miniature roofs became ONE row of normal-size
+      // town houses (townOutskirts.ts, ~350 triangles each, 8 on the south side): a side stays under 3.2k; the whole town and the phone
+      // window did not grow (10 houses left the inside: 81.8k -> 81.9k whole, phone 43.9k -> 44.0k).
       const parts = b.world.children.filter((o) => o.name.startsWith(`town-back-${side}-`)) as THREE.Mesh[];
       expect(parts.length, side).toBe(BACKDROP_PARTS);
       for (const m of parts) expect(m.castShadow).toBe(false);
-      expect(parts.reduce((n, m) => n + trisOf(m), 0), side).toBeLessThan(2_100);
+      expect(parts.reduce((n, m) => n + trisOf(m), 0), side).toBeLessThan(3_200);
     }
     // No island: nothing of the town lies under the ground (the old plate's rim and underside went down to -6).
     b.world.updateMatrixWorld(true);
