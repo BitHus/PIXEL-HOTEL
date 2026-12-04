@@ -11,3 +11,5 @@ What the video shows (PATTERNS ONLY, all art and names stay our own): a ROUND fo
 
 **Why:** the owner judges by vibes; a flat rectangle with house fronts along the walls reads as empty.
 **How to apply:** docs/PLAN-TOWN-CITY.md (TM6+). Break the rectangle (round plaza, bent streets, districts, canal + bridge), real 3D houses with roofs and depth instead of flat facades, dense clutter and people, keep the phone budget through quadrant culling + worst-window cap. See [[castle-square-market]], [[art-and-icons-quality-first]].
+
+**Owner 4 Dec 02:15 (same night):** "Ook de layout. Het plein hoeft niet op zo'n ronde plaat. Het moet meer zoals dat spel het doet: dat voelt echt als een plein." => NO floating round island plate under the town. The town fills the view to its edges like a real place: ground, streets, roofs and walls continue past the playable area as backdrop; no disc edge, no void. Applies to other outdoor places too when they are reworked.
