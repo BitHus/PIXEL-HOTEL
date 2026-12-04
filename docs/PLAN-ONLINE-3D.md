@@ -37,6 +37,7 @@ D. REALM AS A VISITABLE PLACE (after B1 S3): buildRealmView whitelist (gen, seed
 - O7 ws hub + lobby: server/src/ws/{hub,lobby,presence,chat}.ts, shared/src/net/lobby.ts, mutes, chat_log, reports with context; integration test with two ws clients. L. server. After O3 + O6.
 - O8 3D lobby: Worlds card "Square", lobbySocket, remote avatars, bubbles + log, Report/Mute, phrase wheel (C2). L. 3D client. After O7.
 - O9 realm visits. M. both. After B1 S3 + owner.
+- L8 GUEST-FIRST ACCOUNTS (4 Dec, BUILT behind PB_GUEST_ACCOUNTS + VITE_GUEST_ACCOUNTS, off; docs/PLAN-GUEST-ACCOUNTS.md): DB migration 5; a guest session passes only save / upgrade / logout / delete: EVERY new social endpoint (O5 share UI, O7 ws hub, O8 lobby, trading) is closed to guests by the whitelist in http.ts GUEST_ALLOWED; the ws hub must check `authenticate(...).guest` too.
 Order: O1, then O2 + O3 side by side, then O4, O5, O6, O7, O8; O9 later. One server coder + one 3D coder at a time. New flags default OFF: VITE_VISITS=1, VITE_LOBBY=1, server PB_LOBBY=0.
 STAYS OFF until the owner says so: lobby on the live build, the public board (Listed), free-text chat beyond testers, realm visits, doorbell / live presence, visitors building, trading and server-owned items (P5), likes, player-hosted events.
 

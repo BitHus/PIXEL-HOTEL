@@ -160,7 +160,7 @@ Original names, art and assets only. Never copy Habbo, Travellers Rest or any ot
 
 13. SAFETY AND PRIVACY
 - Accounts: username and password only. No email, real name or birthday (so no password reset by
-  email; an admin can set a new one). A signed-in player can DELETE the own account in the game (password again; server data goes, the device save stays). Ages 13 and up: one checkbox, no other age data.
+  email; an admin can set a new one). A signed-in player can DELETE the own account in the game (password again; server data goes, the device save stays). Ages 13 and up: one checkbox, no other age data. GUEST-FIRST (L8, built behind a flag, OFF; docs/PLAN-GUEST-ACCOUNTS.md): a player may start as a nameless guest whose save is kept on the server for that device (13+ line first, OWNER OPEN), no social reach until the upgrade to username + password, a one-time recovery code, removed after 60 days without play.
 - Chat: public in the room only, word filter, report button, per-player mute, rate limits; no private messages, no friend requests in v1, rooms can be private. No real-money purchases; the ONE random paid thing is a PACK under the FAIRNESS RULES (gems earned in play only, contents and odds shown before buying, duplicates are spares, no timers or limited offers). The first release is a small private test. (full: docs/BRIEF.md MOVED-SAFETY)
 
 14. WORKING RULES FOR YOU (the AI)

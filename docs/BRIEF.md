@@ -739,6 +739,7 @@ FurnitureItem: { uid, typeId, ownerId, roomId (null = in inventory), x, y, facin
 
 13. SAFETY AND PRIVACY
 - Accounts need only a username and a password. No email, real name or birthday.
+- GUEST-FIRST (L8, built behind a flag, OFF; docs/PLAN-GUEST-ACCOUNTS.md): a nameless guest save per device on the server (13+ line first, OWNER OPEN), no public name / sharing / visits / chat / trade until the upgrade to username + password (same account, nothing lost), a one-time recovery code stored only as a hash, guests removed after 60 days without play (PB_GUEST_INACTIVE_DAYS).
 - Chat: word filter, report button, per-player mute, rate limits. Room owners can set a room
   to private.
 - No private messages and no friend requests in v1. Chat is public inside the room you are
