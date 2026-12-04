@@ -2,18 +2,21 @@
 // (shared/src/questBoard.ts); a ready row has a Claim button that pays gold. No timers, no streaks, nothing to buy.
 // Row = icon, text + progress bar, and at the right the reward chip (open), the Claim button (ready) or a Done stamp.
 
-import type { QuestBoard, QuestRow } from '@pixel-hotel/shared';
+import type { QuestBoard, QuestRow, SurveyBoard } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
 import { panelShell, tabBar } from './panelShell.ts';
 import { type IconName, pixelIcon } from './pixelIcons.ts';
 import { moneyWords } from './moneyWord.ts';
+import { surveyList } from './surveyCard.ts';
 
-type Tab = 'daily' | 'events' | 'achievements';
+type Tab = 'daily' | 'events' | 'achievements' | 'surveyor';
 
 export interface QuestPanel {
   readonly el: HTMLElement;
   /** Draws a fresh board. */
   refresh(board: QuestBoard, firstStep?: string | null): void;
+  /** DC2: the Surveyor's board (null = no Surveyor tab: the flag is off). The tab shows only while a board is set. */
+  setSurvey(board: SurveyBoard | null): void;
 }
 
 const KIND_ICON: Record<QuestRow['kind'], IconName> = { daily: 'quest', event: 'worlds', achievement: 'journal' };
@@ -56,7 +59,7 @@ function tally(label: string, done: number, total: number): HTMLElement {
   return d;
 }
 
-export function createQuestPanel(parent: HTMLElement, take: (claimId: string) => void): QuestPanel {
+export function createQuestPanel(parent: HTMLElement, take: (claimId: string) => void, takeSurvey: (id: string) => void = () => {}): QuestPanel {
   const shell = panelShell(parent, 'quest-panel', 'Quests');
   const list = el('div', 'quest-list');
   shell.body.appendChild(list);
@@ -64,6 +67,7 @@ export function createQuestPanel(parent: HTMLElement, take: (claimId: string) =>
   let drawnTab: Tab | null = null;
   let board: QuestBoard | null = null;
   let firstStep: string | null = null;
+  let survey: SurveyBoard | null = null;
   /** Long texts the player opened (kept over the redraws). */
   const opened = new Set<string>();
   const mark = tabBar<Tab>(
@@ -72,6 +76,7 @@ export function createQuestPanel(parent: HTMLElement, take: (claimId: string) =>
       ['daily', 'quest', 'Daily'],
       ['events', 'worlds', 'Events'],
       ['achievements', 'journal', 'Achievements'],
+      ['surveyor', 'hammer', 'Surveyor'],
     ],
     (t) => {
       tab = t;
@@ -85,6 +90,9 @@ export function createQuestPanel(parent: HTMLElement, take: (claimId: string) =>
     b.appendChild(d);
     return d;
   });
+  // DC2: the Surveyor tab button stays hidden until a board is set (SURVEYOR_ENABLED / ?survey=1).
+  const surveyTab = shell.tabs.children[3] as HTMLElement;
+  surveyTab.hidden = true;
 
   const rowEl = (r: QuestRow): HTMLElement => {
     const d = el('div', `quest-row ${r.claimed ? 'done' : r.ready ? 'ready' : 'todo'}`);
@@ -130,11 +138,14 @@ export function createQuestPanel(parent: HTMLElement, take: (claimId: string) =>
     drawnTab = tab;
     list.replaceChildren();
     if (!board) return;
-    const ready = [board.daily, board.event?.rows ?? [], board.achievements].map((rows) => rows.some((r) => r.ready));
+    const ready = [...[board.daily, board.event?.rows ?? [], board.achievements].map((rows) => rows.some((r) => r.ready)), (survey?.ready ?? 0) > 0];
+    if (tab === 'surveyor' && !survey) tab = 'daily';
+    mark(tab);
     tabDots.forEach((d, i) => {
       d.hidden = !ready[i];
     });
-    if (tab === 'daily') {
+    if (tab === 'surveyor' && survey) list.append(...surveyList(survey, takeSurvey));
+    else if (tab === 'daily') {
       if (firstStep) {
         const step = el('div', 'quest-first');
         step.append(pixelIcon('quest'), el('span', '', `First step: ${firstStep}`));
@@ -167,6 +178,11 @@ export function createQuestPanel(parent: HTMLElement, take: (claimId: string) =>
     refresh(b, step = null) {
       board = b;
       firstStep = step;
+      draw();
+    },
+    setSurvey(b) {
+      survey = b;
+      surveyTab.hidden = b === null;
       draw();
     },
   };

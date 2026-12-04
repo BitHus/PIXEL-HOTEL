@@ -3,6 +3,7 @@
 // Methods are added in later steps as they are needed.
 
 import type { QuestBoard } from './questBoard.ts';
+import type { SurveyBoard } from './realm/surveyor.ts';
 import type { SkillsView } from './skills.ts';
 import type { BookTab } from './book.ts';
 import type { BarId, CropId, DrinkId, DrinkTier, FoodId, FurnitureItem, GearId, MaterialId, Player, Point, Facing, Rank, SeedId, StyleKind } from './types.ts';
@@ -711,6 +712,11 @@ export interface GameAPI extends RealmGameAPI {
   getQuestBoard(tzOffsetMin: number): Promise<QuestBoard>;
   /** Takes the gems of one ready quest row (QuestRow.claimId). Null = not ready or taken already. */
   claimQuest(claimId: string, tzOffsetMin: number): Promise<{ gems: number; tickets?: number } | null>;
+  // ---------- DC2 SURVEYOR'S TASKS (shared/src/realm/surveyor.ts; inert while the Surveyor flag is off) ----------
+  /** The Surveyor's six land jobs. `unlocked` = the guide's land chapter is behind the player (device state). Null = the Surveyor is off. */
+  getSurveyBoard(unlocked: boolean): Promise<SurveyBoard | null>;
+  /** Takes the reward of the current job while its build stands (ledger 'quest'). Null = off, locked, not the current job, or it does not stand. */
+  claimSurveyTask(id: string, unlocked: boolean): Promise<{ gems: number; gives: Partial<Record<MaterialId, number>> } | null>;
   // ---------- L2c THE CARNIVAL (shared/src/carnivalGames.ts; all inert while the carnival flag is off) ----------
   /** The grounds' gate sign, the tickets and prize tokens in the bag, the booths and the prize odds (shown before any roll). Read only. */
   getCarnival(tzOffsetMin: number): Promise<CarnivalView>;
