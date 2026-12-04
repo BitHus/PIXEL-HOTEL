@@ -1,0 +1,22 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.pocketbarrel.app",
+      "sha256_cert_fingerprints": [
+        "PLACEHOLDER:REPLACE_WITH_PLAY_APP_SIGNING_KEY_SHA256_SEE_docs/PLAN-PLAY-STORE.md"
+      ]
+    }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.pocketbarrel.app",
+      "sha256_cert_fingerprints": [
+        "PLACEHOLDER:REPLACE_WITH_UPLOAD_KEY_SHA256_SEE_docs/PLAN-PLAY-STORE.md"
+      ]
+    }
+  }
+]
