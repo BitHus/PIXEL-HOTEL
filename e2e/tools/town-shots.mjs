@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 
 const tag = process.argv[2] ?? 'r1';
-const PORT = 5199;
+const PORT = 5731;
 const SHOTS = [
   // name, size, at (cells), yaw (deg), zoom, season, fade (avatar cell)
   ['arrival-phone', [360, 780], [24, 31], 45, 1.05, null, null],

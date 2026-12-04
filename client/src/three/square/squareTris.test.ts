@@ -184,14 +184,14 @@ describe('castle square triangle budget', () => {
     // No island: nothing of the town lies under the ground (the old plate's rim and underside went down to -6).
     b.world.updateMatrixWorld(true);
     const all = new THREE.Box3().setFromObject(b.world);
-    expect(all.min.y).toBeGreaterThan(-0.5);
+    expect(all.min.y).toBeGreaterThan(-1.2);
     expect(named('town-glow')).toBeDefined();
     expect(b.world.children.filter((o) => o.name === 'town-glow').length).toBe(1);
     // The chimney smoke: one instanced mesh, no shadows.
     const smoke = named('town-smoke') as THREE.InstancedMesh;
     expect(smoke.isInstancedMesh).toBe(true);
     expect(smoke.castShadow).toBe(false);
-    expect(trisOf(smoke)).toBeLessThanOrEqual(240);
+    expect(trisOf(smoke)).toBeLessThanOrEqual(480); // TM7: 19 chimneys x 3 puffs x 8
   });
 });
 

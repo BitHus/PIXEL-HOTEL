@@ -9,6 +9,7 @@ import { setSquareFestival } from './squareFestival3d.ts';
 import { buildSquareLife } from './squareLife3d.ts';
 import { windowCamera } from './squareQuadrants.ts';
 import { buildSquareWorld } from './squareWorld3d.ts';
+import { setTownAvatar } from './townFade3d.ts';
 import { buildStalls } from './stalls3d.ts';
 
 const q = new URLSearchParams(location.search);
@@ -54,7 +55,7 @@ async function main(): Promise<void> {
     sun.position.set(at[0] - 14, 24, at[1] + 10);
     sun.target.updateMatrixWorld();
     const g = { x: Math.sin(yaw), z: Math.cos(yaw) };
-    (window as unknown as { __townAvatar?: { x: number; z: number } | null }).__townAvatar = o.fade ? { x: o.fade[0], z: o.fade[1] } : null;
+    setTownAvatar(o.fade ? { x: o.fade[0] + 0.5, z: o.fade[1] + 0.5 } : null);
     for (let i = 0; i < 40; i++) {
       world.animate(i / 30);
       world.cutaway(g.x, g.z, 1 / 30);

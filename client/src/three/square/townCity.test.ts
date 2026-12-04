@@ -1,0 +1,180 @@
+// TM6 / TM7 / TM9 TOWN CITY (docs/PLAN-TOWN-CITY.md): the client-side pure parts: the ground mesh with the canal cut out, the house
+// boxes and chimneys, the block fade rule (a block is see-through only while one of its houses hides the avatar), the backdrop's haze.
+import { describe, expect, it } from 'vitest';
+import * as THREE from 'three';
+import { isCanalWater, SQUARE_H, SQUARE_W, TOWN, townFacades, waterRuns } from '@pixel-hotel/shared';
+import { canalHole, wheelPose, WATER_Y } from './townCanal3d.ts';
+import { blockHides, FADE_OPACITY, setTownAvatar, stepTownFade, townBlocks, type FadeBlock } from './townFade3d.ts';
+import { townGroundGeometry } from './townGround3d.ts';
+import { chimneyTop, facadeBox, houseBounds, houseFacade } from './townHouses3d.ts';
+import { hazeAt, LAND_REACH, townLand } from './townBackdrop3d.ts';
+import { PROP_KINDS } from './townProps3d.ts';
+
+const tris = (g: THREE.BufferGeometry): number => (g.index ? g.index.count : g.getAttribute('position').count) / 3;
+/** The camera's ground direction at the first view (yaw 45 degrees): it stands south-east of what it looks at. */
+const SE = { x: Math.SQRT1_2, z: Math.SQRT1_2 };
+
+describe('TM6 the ground', () => {
+  it('is the town rectangle with the canal cut out: its area is every cell but the water, in few quads', () => {
+    const g = townGroundGeometry(SQUARE_W, SQUARE_H, canalHole);
+    const pos = g.getAttribute('position');
+    let area = 0;
+    for (let i = 0; i < pos.count; i += 3) {
+      const [ax, az, bx, bz, cx, cz] = [pos.getX(i), pos.getZ(i), pos.getX(i + 1), pos.getZ(i + 1), pos.getX(i + 2), pos.getZ(i + 2)];
+      area += Math.abs((bx - ax) * (cz - az) - (cx - ax) * (bz - az)) / 2;
+      expect(pos.getY(i)).toBe(0);
+    }
+    const water = waterRuns().reduce((n, x) => n + x.n, 0);
+    expect(water).toBeGreaterThan(50);
+    expect(Math.round(area)).toBe(SQUARE_W * SQUARE_H - water);
+    expect(tris(g)).toBeLessThan(260);
+    // No ground vertex lies inside a water cell (the taps that hit the ground never land on water).
+    for (let r = 0; r < SQUARE_H; r++) for (let c = 0; c < SQUARE_W; c++) if (isCanalWater(c, r)) expect(canalHole(c, r)).toBe(true);
+    // UVs map the whole town once.
+    const uv = g.getAttribute('uv');
+    for (let i = 0; i < uv.count; i++) {
+      expect(uv.getX(i)).toBeCloseTo(pos.getX(i) / SQUARE_W);
+      expect(uv.getY(i)).toBeCloseTo(1 - pos.getZ(i) / SQUARE_H);
+    }
+    expect(WATER_Y).toBeLessThan(-0.2);
+  });
+
+  it('the wheel turns in the water beside the mill, and every prop kind of the data has a builder', () => {
+    const p = wheelPose()!;
+    const wh = TOWN.canal!.wheel!;
+    expect(isCanalWater(wh.col, wh.row)).toBe(true);
+    expect(p.x - p.w / 2).toBeGreaterThanOrEqual(wh.col);
+    expect(p.x + p.w / 2).toBeLessThanOrEqual(wh.col + 1);
+    expect(p.y - p.r).toBeLessThan(WATER_Y); // the paddles dip in
+    const mill = TOWN.buildings.find((b) => b.name === 'Mill house')!;
+    expect(mill.col + mill.w).toBe(wh.col); // the mill's wall is the canal's edge
+    for (const prop of TOWN.props) expect(PROP_KINDS, prop.kind).toContain(prop.kind);
+  });
+});
+
+describe('TM6a the land', () => {
+  it('runs far past the walls, lies just under the town, and hazes with distance', () => {
+    const land = townLand(SQUARE_W, SQUARE_H, false);
+    land.geometry.computeBoundingBox();
+    const bb = land.geometry.boundingBox!;
+    expect(bb.min.x).toBe(-LAND_REACH);
+    expect(bb.max.z).toBe(SQUARE_H + LAND_REACH);
+    expect(land.position.y).toBeLessThan(0);
+    expect(land.position.y).toBeGreaterThan(-0.1);
+    expect(hazeAt(0)).toBe(0);
+    expect(hazeAt(30)).toBeGreaterThan(0.2);
+    expect(hazeAt(LAND_REACH)).toBeGreaterThan(hazeAt(30));
+    // The widest zoom (0.35: 40 cells of ground each way in depth, 36 sideways on 16:9) from a spot the camera may look at stays on it.
+    expect(LAND_REACH).toBeGreaterThanOrEqual(40 + 2);
+  });
+});
+
+describe('TM7 real houses', () => {
+  const looks = townFacades();
+
+  it('every house is a body with depth on its footprint, 1 to 3 floors high, under a roof; the tall ones stand north and west', () => {
+    TOWN.buildings.forEach((b) => {
+      const f = facadeBox(b);
+      expect(f.w).toBeGreaterThan(b.w - 0.5);
+      expect(f.d).toBeGreaterThan(b.d - 0.6);
+      expect(f.ridgeY).toBeGreaterThan(f.wallH + 0.8);
+      expect(f.ridgeY).toBeLessThan(f.wallH + 1.8);
+      const box = houseBounds(b);
+      expect(box.maxX - box.minX).toBeCloseTo(b.w - 0.1);
+      expect(box.maxY).toBeGreaterThan(1.5);
+    });
+    const height = (floors: number): number => facadeBox(TOWN.buildings.find((b) => b.floors === floors && b.typeId !== 'town_tavern')!).wallH;
+    expect(height(2)).toBeGreaterThan(height(1) + 0.8);
+    expect(height(3)).toBeGreaterThan(height(2) + 1);
+  });
+
+  it('a house costs a few hundred triangles, its geometry stays on its footprint (eaves aside) and under 7 high', () => {
+    let total = 0;
+    TOWN.buildings.forEach((b, i) => {
+      const g = new THREE.Group();
+      houseFacade(g, b, looks[i]!, false);
+      g.updateMatrixWorld(true);
+      let n = 0;
+      g.traverse((o) => {
+        if ((o as THREE.Mesh).isMesh) n += tris((o as THREE.Mesh).geometry);
+      });
+      total += n;
+      expect(n, b.name).toBeGreaterThan(120);
+      expect(n, b.name).toBeLessThan(620);
+      const bb = new THREE.Box3().setFromObject(g);
+      expect(bb.min.x, b.name).toBeGreaterThan(b.col - 0.9);
+      expect(bb.max.x, b.name).toBeLessThan(b.col + b.w + 0.9);
+      expect(bb.min.z, b.name).toBeGreaterThan(b.row - 0.9);
+      expect(bb.max.z, b.name).toBeLessThan(b.row + b.d + 0.9);
+      expect(bb.max.y, b.name).toBeLessThan(7);
+    });
+    expect(total / TOWN.buildings.length).toBeLessThan(380);
+  });
+
+  it('deep snow adds a slab per slope; a chimney stands on its own roof', () => {
+    const b = TOWN.buildings[0]!;
+    const count = (snow: boolean): number => {
+      const g = new THREE.Group();
+      houseFacade(g, b, looks[0]!, snow);
+      let n = 0;
+      g.traverse((o) => void ((o as THREE.Mesh).isMesh && n++));
+      return n;
+    };
+    expect(count(true)).toBeGreaterThanOrEqual(count(false) + 2);
+    TOWN.buildings.forEach((x) => {
+      const c = chimneyTop(x);
+      expect(c.x).toBeGreaterThan(x.col);
+      expect(c.x).toBeLessThan(x.col + x.w);
+      expect(c.z).toBeGreaterThan(x.row);
+      expect(c.z).toBeLessThan(x.row + x.d);
+    });
+  });
+});
+
+describe('TM7 the foreground fade', () => {
+  const blocks = townBlocks(TOWN.buildings);
+
+  it('every house is in exactly one block; blocks are small groups of neighbours', () => {
+    expect([...blocks.values()].flat().sort((a, b) => a - b)).toEqual(TOWN.buildings.map((_b, i) => i));
+    expect(blocks.size).toBeGreaterThanOrEqual(10);
+    expect(blocks.size).toBeLessThanOrEqual(18);
+    for (const list of blocks.values()) expect(list.length).toBeLessThanOrEqual(6);
+  });
+
+  it('a block is see-through only while one of its houses stands between the camera and the avatar', () => {
+    const guard = TOWN.buildings.find((b) => b.name === 'Guard house')!;
+    const boxes = [houseBounds(guard)];
+    // The camera looks from the south-east: someone just north-west of the house is hidden by it ...
+    const behind = { x: guard.col - 0.8, z: guard.row - 0.8 };
+    expect(blockHides(false, boxes, behind, SE)).toBe(true);
+    // ... someone south-east of it (in front) is not, nor someone far away, nor nobody.
+    expect(blockHides(false, boxes, { x: guard.col + guard.w + 1, z: guard.row + guard.d + 1 }, SE)).toBe(false);
+    expect(blockHides(false, boxes, { x: guard.col - 14, z: guard.row - 14 }, SE)).toBe(false);
+    expect(blockHides(false, boxes, null, SE)).toBe(false);
+    // Seen from the other side (the camera turned half round) the same spot is in front of the house.
+    expect(blockHides(false, boxes, behind, { x: -SE.x, z: -SE.z })).toBe(false);
+  });
+
+  it('the fade eases a hiding block down to FADE_OPACITY and back to solid, and never touches the others', () => {
+    const mk = (id: string, b = TOWN.buildings.find((x) => x.name === 'Guard house')!): FadeBlock => {
+      const material = new THREE.MeshStandardMaterial();
+      return { id, mesh: new THREE.Mesh(new THREE.BufferGeometry(), material), material, boxes: [houseBounds(b)], v: 1, hiding: false };
+    };
+    const a = mk('a');
+    const far = mk('far', TOWN.buildings.find((x) => x.name === 'Rope house')!);
+    const guard = TOWN.buildings.find((b) => b.name === 'Guard house')!;
+    setTownAvatar({ x: guard.col - 0.8, z: guard.row - 0.8 });
+    for (let i = 0; i < 120; i++) stepTownFade([a, far], SE, 1 / 60);
+    expect(a.v).toBeCloseTo(FADE_OPACITY);
+    expect(a.material.transparent).toBe(true);
+    expect(a.material.depthWrite).toBe(false);
+    expect(a.mesh.visible).toBe(true);
+    expect(far.v).toBe(1);
+    expect(far.material.transparent).toBe(false);
+    setTownAvatar(null);
+    for (let i = 0; i < 120; i++) stepTownFade([a, far], SE, 1 / 60);
+    expect(a.v).toBe(1);
+    expect(a.material.transparent).toBe(false);
+    expect(a.material.depthWrite).toBe(true);
+  });
+});

@@ -1,12 +1,15 @@
-// TM2 TOWN LOOK PASS (docs/PLAN-TOWN-MAP.md 2 + 5): the 16 timber-frame HOUSE FACADES of the town in three variants (shared townLook.ts
-// picks which): 'frame' (posts and beams), 'braced' (a jettied upper floor with diagonal braces) and 'stone' (a stone ground floor under
-// close-set posts). Every front gets shutters, most a window box with flowers, a few a hanging shop sign; gable ends are closed.
-// Original code-built art, Endesga palette names only. Everything here is added to the square's static TEMPLATE and BAKED (squareBake.ts).
-// TRIANGLES: things that lie flat on a wall (timbers, glass, shutters, doors) are PLATES (one quad = 2 triangles, was a 12-triangle box),
-// and small pieces against a wall are OPEN boxes (no back, no underside = 8). A richer front costs about the same as the TM1 one.
-// No rules here: a facade is a blocking data piece (never entered); only the tavern's door is a way in (square3d.ts).
+// TM7 REAL 3D HOUSES (docs/PLAN-TOWN-CITY.md 5; TM2 fronts kept): the town's houses are BODIES WITH DEPTH on their real footprints
+// (w x d cells, 1 to 3 floors) under big TILED ROOFS seen from above: two slopes of stepped tile COURSES (plates in two close tones, so
+// a roof reads as tiles without a texture), a ridge, barge boards, closed gable ends; the ridge runs along the street or the GABLE
+// faces it. Fronts come in the three TM2 variants (frame / braced / stone) with shutters, window boxes and trade signs; upper floors
+// may JETTY out, the street slope may carry DORMERS, a top floor a BALCONY with a flower box, a side a lean-to SHED; every other
+// house smokes from a CHIMNEY. Sides and backs get timbers and plain windows (plates only). Midwinter lays DEEP SNOW on every slope.
+// A house is built in its own frame (local +z = its front) and turned to face its street (shared TownBuilding.front).
+// Everything is added to a TEMPLATE and BAKED (squareBake.ts): one mesh per BLOCK of houses, which fades when it hides the avatar
+// (townFade3d.ts). TRIANGLES: flat things are PLATES (2), small pieces against a wall OPEN boxes (8); a house is about 300.
+// Original code-built art, Endesga palette names only. No rules here: a house is a blocking data piece; only the tavern has a door.
 import * as THREE from 'three';
-import { buildingCols, buildingRows, TOWN, townFacades, type FacadeLook, type PaletteName, type ShopSign, type TownBuilding } from '@pixel-hotel/shared';
+import { TOWN, townFacades, type FacadeLook, type PaletteName, type ShopSign, type TownBuilding } from '@pixel-hotel/shared';
 import { box, mat } from '../kit.ts';
 
 type Tone = PaletteName | THREE.Material;
@@ -61,35 +64,83 @@ function gable(p: THREE.Object3D, color: Tone, x: number, s: 1 | -1, a: [number,
   p.add(m);
 }
 
-/** The body of a facade in world units (cells): shared by the builder, the smoke and the tests. */
+/** The body of a house in world units (cells): shared by the builder, the fade, the smoke and the tests. */
 export interface FacadeBox {
-  /** Middle x, middle z, the front plane's z. */
+  /** Middle x, middle z (world), the footprint's size on the map (w along x, d along z). */
   x: number;
   z: number;
-  front: number;
   w: number;
   d: number;
+  /** The front plane's world z of a house that faces south (kept for the tavern's door). */
+  front: number;
   wallH: number;
   /** The ridge's height. */
   ridgeY: number;
 }
 
-const ROOF_TILT = 0.6;
+/** Floor heights: the ground floor and every floor above it. */
+export const FLOOR_H0 = 1.3;
+export const FLOOR_H = 1.12;
+const ROOF_TILT = 0.72;
+const ROOF_RISE_MAX = 1.75;
+const EAVE = 0.26;
+const JETTY = 0.16;
+
+interface HouseDims {
+  /** Local frame: W along the front, D front to back (cells, the body a little inside the footprint). */
+  W: number;
+  D: number;
+  wallH: number;
+  /** How far the top floor's front stands out over the ground floor's. */
+  jut: number;
+  /** The roof: the ridge along the front ('x') or front to back ('z': the gable faces the street). */
+  ridge: 'x' | 'z';
+  half: number;
+  rise: number;
+  ridgeY: number;
+  yaw: number;
+}
+
+const YAW: Record<string, number> = { down: 0, up: Math.PI, right: Math.PI / 2, left: -Math.PI / 2 };
+
+function dims(b: TownBuilding, jetty: boolean): HouseDims {
+  const side = b.front === 'left' || b.front === 'right';
+  const W = (side ? b.d : b.w) - 0.16;
+  const D = (side ? b.w : b.d) - 0.34;
+  const wallH = b.typeId === 'town_tavern' ? 2.6 : FLOOR_H0 + (b.floors - 1) * FLOOR_H + (b.floors === 1 ? 0.2 : 0);
+  const jut = jetty ? JETTY * (b.floors - 1) : 0;
+  const ridge = b.gable ? 'z' : 'x';
+  const half = (ridge === 'x' ? D + jut : W) / 2 + EAVE;
+  const rise = Math.min(ROOF_RISE_MAX, Math.tan(ROOF_TILT) * half);
+  return { W, D, wallH, jut, ridge, half, rise, ridgeY: wallH + rise, yaw: YAW[b.front] ?? 0 };
+}
+
+const jettyOf = (b: TownBuilding): boolean => b.typeId !== 'town_tavern' && b.floors > 1 && (b.extras ?? []).includes('jetty');
 
 export function facadeBox(b: TownBuilding): FacadeBox {
-  const cw = buildingCols(b.typeId);
-  const cd = buildingRows(b.typeId);
-  const w = cw - 0.15;
-  const d = cd - 0.4;
-  const z = b.row + 0.15 + d / 2;
-  const wallH = b.typeId === 'town_tavern' ? 2.9 : 2.5;
-  return { x: b.col + cw / 2, z, front: z + d / 2, w, d, wallH, ridgeY: wallH + Math.tan(ROOF_TILT) * (d / 2 + 0.3) };
+  const h = dims(b, jettyOf(b));
+  return { x: b.col + b.w / 2, z: b.row + b.d / 2, w: b.w - 0.16, d: b.d - 0.34, front: b.row + b.d / 2 + (b.d - 0.34) / 2, wallH: h.wallH, ridgeY: h.ridgeY };
+}
+
+/** A house's bounding box for the fade test (core/occlusion.ts Box3u): its footprint up to the ridge. */
+export function houseBounds(b: TownBuilding): { minX: number; maxX: number; minY: number; maxY: number; minZ: number; maxZ: number } {
+  const f = facadeBox(b);
+  return { minX: b.col + 0.05, maxX: b.col + b.w - 0.05, minY: 0, maxY: f.ridgeY - 0.25, minZ: b.row + 0.05, maxZ: b.row + b.d - 0.05 };
+}
+
+/** Local chimney spot (x along the front, z front to back): on the back slope, off the ridge, never on the roof's edge. */
+function chimneyLocal(h: HouseDims): { x: number; y: number; z: number } {
+  if (h.ridge === 'x') return { x: h.W / 2 - 0.75, y: h.ridgeY + 0.22, z: -Math.min(0.45, h.half * 0.3) };
+  return { x: -Math.min(0.45, h.half * 0.3), y: h.ridgeY + 0.22, z: -h.D / 2 + 0.7 };
 }
 
 /** Where a house's chimney stands (its middle x / z) and its top (world units). */
 export function chimneyTop(b: TownBuilding): { x: number; y: number; z: number } {
-  const f = facadeBox(b);
-  return { x: f.x + f.w / 2 - 0.7, y: f.wallH + 1.15, z: f.z - 0.35 };
+  const h = dims(b, jettyOf(b));
+  const c = chimneyLocal(h);
+  const cos = Math.cos(h.yaw);
+  const sin = Math.sin(h.yaw);
+  return { x: b.col + b.w / 2 + c.x * cos + c.z * sin, y: c.y, z: b.row + b.d / 2 - c.x * sin + c.z * cos };
 }
 
 /** The chimney tops of the town (townLook.ts: every other house and the tavern): the smoke rises from these. */
@@ -105,6 +156,12 @@ function windowAt(p: THREE.Object3D, x: number, y: number, z: number, w: number,
   plate(p, 0.04, h, 'walnut', x, y, z + 0.02);
   if (typeof glass === 'string') plate(p, 0.1, 0.08, 'sky', x - w / 4, y + h - 0.16, z + 0.02);
   if (shutters) for (const s of [-1, 1]) plate(p, 0.2, h + 0.06, shutters, x + s * (w / 2 + 0.16), y - 0.03, z + 0.01);
+}
+
+/** A plain window for sides and backs: a frame and glass (4 triangles). */
+function plainWindow(p: THREE.Object3D, x: number, y: number, z: number, w = 0.44, h = 0.42): void {
+  plate(p, w + 0.1, h + 0.1, 'walnut', x, y - 0.05, z);
+  plate(p, w, h, 'navy', x, y, z + 0.01);
 }
 
 /** A window box under a window: a walnut trough, leaves and three blooms (open boxes: they sit against the wall). */
@@ -145,42 +202,97 @@ function shopSign(p: THREE.Object3D, x: number, front: number, kind: ShopSign): 
   }
 }
 
-/** The roof every variant shares: two tilted slabs with a ridge, closed gable ends with a timber A, a chimney (when the look has one). */
-function roof(p: THREE.Object3D, f: FacadeBox, b: TownBuilding, look: FacadeLook, snow: boolean): void {
-  const { x, z, w, d, wallH } = f;
-  const half = d / 2 + 0.3;
-  const len = half / Math.cos(ROOF_TILT);
-  for (const s of [-1, 1]) {
-    const slab = box(p, w + 0.4, 0.12, len, b.roof as PaletteName, 0, 0, 0, 0);
-    slab.position.set(x, wallH + Math.tan(ROOF_TILT) * half * 0.5, z + s * half * 0.5);
-    slab.rotation.x = s * ROOF_TILT;
-    // Midwinter: a band of snow on the upper part of each slope (a plate lying on the slab).
-    if (snow) {
-      const cap = new THREE.Mesh(new THREE.PlaneGeometry(w + 0.3, len * 0.55).rotateX(-Math.PI / 2), mat('white'));
-      cap.position.set(0, 0.065, -s * len * 0.2);
-      cap.receiveShadow = true;
-      slab.add(cap);
+/** One roof slope in tile courses: `len` along the ridge, from the eave (at `run` from the ridge, height y0) up to the ridge (y1).
+ * Built in a frame whose +z points DOWN the slope's fall line on the ground; each course is a plate, lifted a hair at its lower edge. */
+function slope(p: THREE.Object3D, len: number, run: number, y0: number, y1: number, tiles: readonly [PaletteName, PaletteName], odd: PaletteName, seed: number, snow: boolean): void {
+  const n = Math.max(4, Math.min(7, Math.round(run / 0.34)));
+  const tilt = Math.atan2(y1 - y0, run);
+  const along = Math.hypot(run, y1 - y0);
+  for (let i = 0; i < n; i++) {
+    const u = (i + 0.5) / n; // 0 at the ridge, 1 at the eave
+    const g = new THREE.Mesh(new THREE.PlaneGeometry(len, along / n + 0.03), mat(tiles[(i + seed) % 2]!));
+    g.rotation.x = -Math.PI / 2 + tilt - 0.035;
+    g.position.set(0, y1 - (y1 - y0) * u + 0.012, run * u);
+    g.castShadow = true;
+    g.receiveShadow = true;
+    p.add(g);
+  }
+  // A few odd tiles (weathered or replaced) lying on the courses.
+  for (let k = 0; k < 2; k++) {
+    const u = 0.25 + ((seed * 7 + k * 5) % 5) * 0.12;
+    const t = new THREE.Mesh(new THREE.PlaneGeometry(0.5 + (k % 2) * 0.3, along / n - 0.06), mat(odd));
+    t.rotation.x = -Math.PI / 2 + tilt - 0.035;
+    t.position.set((((seed * 13 + k * 31) % 7) / 7 - 0.5) * (len - 1), y1 - (y1 - y0) * u + 0.03, run * u);
+    p.add(t);
+  }
+  // The eave's edge (the tiles' thickness, seen from the street).
+  plate(p, len, 0.09, tiles[1], 0, y0 - 0.075, run + 0.012);
+  if (snow) {
+    // DEEP SNOW: a thick slab over the slope from the ridge almost to the eave.
+    const slab = box(p, len + 0.06, 0.15, along * 0.9, 'white', 0, 0, 0, 0);
+    slab.rotation.x = tilt;
+    slab.position.set(0, y1 - (y1 - y0) * 0.45 + 0.09, run * 0.45);
+  }
+}
+
+/** The whole roof of a house in its local frame (ridge along x or along z), with gable ends, barge boards and the ridge. */
+function roof(p: THREE.Object3D, h: HouseDims, look: FacadeLook, seed: number, snow: boolean): void {
+  const r = new THREE.Group();
+  // The roof frame: ridge along its own x. A gable-front house turns it a quarter.
+  const len = (h.ridge === 'x' ? h.W : h.D + h.jut) + 0.34;
+  const mid = h.ridge === 'x' ? h.jut / 2 : 0;
+  if (h.ridge === 'z') r.rotation.y = Math.PI / 2;
+  r.position.set(h.ridge === 'x' ? 0 : 0, 0, h.ridge === 'x' ? mid : h.jut / 2);
+  const eaveY = h.wallH - (h.rise * EAVE) / h.half;
+  const odd: PaletteName = look.tiles[0] === 'slate' ? 'navy' : 'clay';
+  for (const s of [1, -1]) {
+    const side = new THREE.Group();
+    if (s < 0) side.rotation.y = Math.PI;
+    slope(side, len, h.half, eaveY, h.ridgeY, look.tiles, odd, seed + (s > 0 ? 0 : 1), snow);
+    r.add(side);
+  }
+  box(r, len + 0.04, 0.13, 0.2, snow ? 'white' : look.ridge, 0, h.ridgeY - 0.05, 0, 0);
+  // Gable ends: plaster up to the ridge, a king post and a collar beam.
+  const span = h.half - EAVE;
+  for (const s of [1, -1] as const) {
+    const gx = s * (len / 2 - 0.2);
+    gable(r, look.plaster, gx, s, [-span, h.wallH], [span, h.wallH], [0, h.ridgeY - 0.06]);
+    plate(r, 0.1, h.rise - 0.2, 'walnut', gx + s * 0.01, h.wallH, 0, s === 1 ? 'x+' : 'x-');
+    plate(r, span * 1.1, 0.09, 'walnut', gx + s * 0.01, h.wallH + h.rise * 0.42, 0, s === 1 ? 'x+' : 'x-');
+  }
+  p.add(r);
+  // Dormers on the street slope (ridge along the front only): a small gabled box with a window.
+  if (h.ridge === 'x' && look.dormers > 0) {
+    const zf = h.D / 2 + h.jut;
+    const xs = look.dormers === 1 ? [0] : [-h.W / 4, h.W / 4];
+    for (const x of xs) {
+      const dz = zf - 0.42;
+      const base = h.wallH + 0.02;
+      openBox(p, 0.72, 0.62, 0.5, look.plaster, x, base, dz);
+      windowAt(p, x, base + 0.14, dz + 0.255, 0.36, 0.34, 'navy', null);
+      for (const s of [-1, 1]) {
+        const slab = box(p, 0.5, 0.05, 0.72, snow ? 'white' : look.tiles[0], 0, 0, 0, 0);
+        slab.position.set(x + s * 0.2, base + 0.74, dz - 0.05);
+        slab.rotation.z = -s * 0.7;
+      }
+      const tri = new THREE.BufferGeometry();
+      tri.setAttribute('position', new THREE.Float32BufferAttribute([x - 0.36, base + 0.62, dz + 0.25, x + 0.36, base + 0.62, dz + 0.25, x, base + 0.92, dz + 0.25], 3));
+      tri.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3));
+      p.add(new THREE.Mesh(tri, mat(look.plaster)));
     }
   }
-  box(p, w + 0.44, 0.14, 0.18, 'walnut', x, f.ridgeY - 0.06, z, 0);
-  // Gable ends: plaster up to the ridge with a king post (TM1 left them open: you looked under the roof from the side).
-  for (const s of [1, -1] as const) {
-    const gx = x + s * (w / 2 - 0.03);
-    gable(p, look.plaster, gx, s, [z - d / 2 + 0.03, wallH], [z + d / 2 - 0.03, wallH], [z, f.ridgeY - 0.1]);
-    plate(p, 0.1, f.ridgeY - 0.2 - wallH, 'walnut', gx + s * 0.01, wallH, z, s === 1 ? 'x+' : 'x-');
-    plate(p, d - 0.06, 0.1, 'walnut', gx + s * 0.01, wallH - 0.1, z, s === 1 ? 'x+' : 'x-');
-  }
   if (look.chimney) {
-    const c = chimneyTop(b);
-    box(p, 0.4, 0.85, 0.4, 'slate', c.x, c.y - 0.85, c.z, 0);
-    plate(p, 0.24, 0.24, 'outline', c.x, c.y + 0.005, c.z, 'y');
-    if (snow) plate(p, 0.4, 0.08, 'white', c.x, c.y + 0.004, c.z + 0.16, 'y');
+    const c = chimneyLocal(h);
+    const base = h.wallH + h.rise * 0.35;
+    box(p, 0.42, c.y - base, 0.42, 'slate', c.x, base, c.z, 0);
+    box(p, 0.5, 0.08, 0.5, snow ? 'white' : 'steel', c.x, c.y - 0.08, c.z, 0);
+    plate(p, 0.24, 0.24, 'outline', c.x, c.y + 0.004, c.z, 'y');
   }
 }
 
 /** YOUR TAVERN's front (TM1 look, kept): warm lit windows, the half-open door with light behind it, its hanging sign. */
-function tavernFront(p: THREE.Object3D, f: FacadeBox): void {
-  const { x, w, wallH, front } = f;
+function tavernFront(p: THREE.Object3D, w: number, wallH: number, front: number): void {
+  const x = 0;
   const t = front + 0.03;
   plate(p, w, 0.12, 'walnut', x, 1.3, t);
   plate(p, w, 0.12, 'walnut', x, wallH - 0.12, t);
@@ -197,56 +309,120 @@ function tavernFront(p: THREE.Object3D, f: FacadeBox): void {
   for (const sx of [-w / 4, w / 4]) windowAt(p, x + sx, 1.6, t, 0.55, 0.45, glass, 'forest');
 }
 
-/** One HOUSE FACADE of the town (never entered) in its look. `snow` = a festival with snow (bands of snow on the roof). */
+/** Timbers and plain windows on a side or the back: `face` is a group whose +z looks out of that wall; `len` = the wall's length. */
+function plainWall(face: THREE.Object3D, len: number, h: HouseDims, floors: number, stone: boolean, seed: number): void {
+  const z = 0.012;
+  if (stone) plate(face, len, FLOOR_H0, 'silver', 0, 0, z - 0.004);
+  for (const sx of [-len / 2 + 0.06, len / 2 - 0.06]) plate(face, 0.12, h.wallH - (stone ? FLOOR_H0 : 0), 'walnut', sx, stone ? FLOOR_H0 : 0, z);
+  for (let f = 1; f < floors; f++) plate(face, len, 0.11, 'walnut', 0, FLOOR_H0 + (f - 1) * FLOOR_H - 0.05, z);
+  plate(face, len, 0.11, 'walnut', 0, h.wallH - 0.11, z);
+  for (let f = 0; f < floors; f++) {
+    if (f === 0 && seed % 2 === 0) continue;
+    const y = f === 0 ? 0.6 : FLOOR_H0 + (f - 1) * FLOOR_H + 0.32;
+    plainWindow(face, ((seed + f) % 3 - 1) * len * 0.2, y, z + 0.004);
+  }
+}
+
+/** One HOUSE of the town (never entered) in its look, on its footprint, facing its street. `snow` = deep snow on the roof. */
 export function houseFacade(p: THREE.Object3D, b: TownBuilding, look: FacadeLook, snow = false): void {
-  const f = facadeBox(b);
-  const { x, z, w, d, wallH, front } = f;
-  box(p, w - 0.06, wallH, d - 0.06, look.plaster, x, 0, z, 0);
-  roof(p, f, b, look, snow);
-  if (look.tavern) return tavernFront(p, f);
-
-  // Where the upper floor's front plane is (the 'braced' house juts out), and the timber layer on each floor.
-  const jut = look.variant === 'braced' ? 0.18 : 0;
-  const lo = front + 0.03;
-  const up = front + jut + 0.03;
-  const doorX = look.variant === 'braced' ? x : x - w / 4;
-  const winX = look.variant === 'braced' ? x + w / 3.2 : x + w / 4;
-
-  if (look.variant === 'braced') {
-    // The jettied upper floor: a slab of plaster standing proud of the wall on a heavy beam, diagonal braces in its outer panels.
-    openBox(p, w - 0.06, wallH - 1.36, jut, look.plaster, x, 1.36, front + jut / 2);
-    openBox(p, w, 0.14, jut + 0.06, 'walnut', x, 1.24, front + (jut + 0.06) / 2);
-    plate(p, w, 0.12, 'walnut', x, wallH - 0.12, up);
-    for (const sx of [-w / 2 + 0.06, w / 2 - 0.06, 0]) plate(p, 0.12, wallH - 1.5, 'walnut', x + sx, 1.38, up);
-    for (const s of [-1, 1]) {
-      const brace = plate(p, 0.1, 1.05, 'walnut', x + s * (w / 2 - 0.42), 1.42, up);
-      brace.rotation.z = s * 0.62;
+  const h = dims(b, look.jetty);
+  const g = new THREE.Group();
+  g.position.set(b.col + b.w / 2, 0, b.row + b.d / 2);
+  g.rotation.y = h.yaw;
+  p.add(g);
+  const { W, D, wallH } = h;
+  const seed = b.col * 7 + b.row * 13;
+  const stone = look.variant === 'stone' && !look.tavern;
+  // The body: the ground floor, and the upper floors (standing out over the street when jettied).
+  if (h.jut > 0) {
+    box(g, W - 0.06, FLOOR_H0, D - 0.06, look.plaster, 0, 0, 0, 0);
+    for (let f = 1; f < b.floors; f++) {
+      const j = JETTY * f;
+      box(g, W - 0.04, FLOOR_H + (f === b.floors - 1 ? 0 : 0.001), D - 0.06 + j, look.plaster, 0, FLOOR_H0 + (f - 1) * FLOOR_H, j / 2, 0);
+      // The jetty's bressummer beam and two brackets under it.
+      openBox(g, W, 0.13, 0.1, 'walnut', 0, FLOOR_H0 + (f - 1) * FLOOR_H - 0.06, D / 2 + j - 0.03);
+      for (const sx of [-W / 2 + 0.25, W / 2 - 0.25]) openBox(g, 0.1, 0.22, JETTY, 'walnut', sx, FLOOR_H0 + (f - 1) * FLOOR_H - 0.28, D / 2 + j - JETTY / 2);
     }
-    for (const sx of [-w / 2 + 0.06, w / 2 - 0.06]) plate(p, 0.12, 1.24, 'walnut', x + sx, 0, lo);
-    // A second, smaller ground window left of the door.
-    windowAt(p, x - w / 3.2, 0.62, lo, 0.42, 0.42, 'navy', null);
-  } else if (look.variant === 'stone') {
-    // A stone ground floor (front and both sides) with a few darker blocks, close-set posts above.
-    plate(p, w - 0.04, 1.3, 'silver', x, 0, front + 0.01);
-    for (const s of [1, -1] as const) plate(p, d - 0.05, 1.3, 'silver', x + s * (w / 2 - 0.02), 0, z, s === 1 ? 'x+' : 'x-');
-    const blocks: [number, number, number][] = [[-w / 2 + 0.4, 0.1, 0.5], [w / 2 - 0.45, 0.72, 0.6], [w / 8, 0.05, 0.44], [-w / 8, 0.95, 0.5]];
-    for (const [dx, y, bw] of blocks) plate(p, bw, 0.22, 'steel', x + dx, y, front + 0.02);
-    plate(p, w, 0.12, 'walnut', x, 1.3, lo);
-    plate(p, w, 0.12, 'walnut', x, wallH - 0.12, up);
-    const posts = Math.max(4, Math.round(w / 0.8));
-    for (let i = 0; i <= posts; i++) plate(p, 0.09, wallH - 1.54, 'walnut', x - w / 2 + 0.05 + (i * (w - 0.1)) / posts, 1.42, up);
-    plate(p, 0.9, 0.14, 'steel', doorX, 1.1, front + 0.02);
-  } else {
-    // 'frame': a sill beam, a top beam, corner and middle posts (the TM1 front).
-    plate(p, w, 0.12, 'walnut', x, 1.3, lo);
-    plate(p, w, 0.12, 'walnut', x, wallH - 0.12, up);
-    for (const sx of [-w / 2 + 0.06, w / 2 - 0.06, 0]) plate(p, 0.12, wallH - 0.3, 'walnut', x + sx, 0.3, lo);
+  } else box(g, W - 0.06, wallH, D - 0.06, look.plaster, 0, 0, 0, 0);
+  roof(g, h, look, seed, snow);
+
+  // Sides and back.
+  const faces: [number, number, number, number][] = [[Math.PI / 2, W / 2 - 0.03, D, 1], [-Math.PI / 2, W / 2 - 0.03, D, 2], [Math.PI, D / 2 - 0.03, W, 3]];
+  for (const [yaw, dist, len, k] of faces) {
+    const face = new THREE.Group();
+    face.rotation.y = yaw;
+    const inner = new THREE.Group();
+    inner.position.z = dist;
+    face.add(inner);
+    g.add(face);
+    plainWall(inner, len - 0.06, h, b.floors, stone, seed + k);
+  }
+  // A lean-to shed against the left side: a low box under one sloping roof, a stack of logs.
+  if (look.shed) {
+    openBox(g, 0.9, 0.9, D * 0.55, 'oak', 0, 0, 0).position.set(-W / 2 - 0.4, 0.45, -D * 0.1);
+    const lid = box(g, 1.1, 0.06, D * 0.55 + 0.2, snow ? 'white' : look.tiles[1], 0, 0, 0, 0);
+    lid.position.set(-W / 2 - 0.42, 1.02, -D * 0.1);
+    lid.rotation.z = 0.32;
   }
 
-  doorAt(p, doorX, lo, look.variant === 'stone' ? 'walnut' : 'oak');
-  windowAt(p, winX, 0.65, lo + 0.005, 0.55, 0.45, 'navy', look.shutters);
-  for (const sx of [-w / 4, w / 4]) windowAt(p, x + sx, 1.62, up + 0.005, 0.5, 0.45, 'navy', look.shutters);
-  if (look.boxes[0]) windowBox(p, winX, 0.65, front, look.boxes[0]);
-  if (look.boxes[1]) windowBox(p, x - w / 4, 1.62, front + jut, look.boxes[1]);
-  if (look.sign) shopSign(p, x + w / 2 - 0.14, front + jut, look.sign);
+  const front = D / 2;
+  if (look.tavern) return tavernFront(g, W, wallH, front);
+
+  // THE FRONT. Floor f's plane stands JETTY * f out.
+  const planeOf = (f: number): number => front + (h.jut > 0 ? JETTY * f : 0) + 0.014;
+  const lo = planeOf(0);
+  const gableFront = h.ridge === 'z';
+  const doorX = look.variant === 'braced' ? 0 : -W / 4;
+  const winX = look.variant === 'braced' ? W / 3.2 : W / 4;
+  if (stone) {
+    plate(g, W - 0.04, FLOOR_H0, 'silver', 0, 0, front + 0.006);
+    const blocks: [number, number, number][] = [[-W / 2 + 0.4, 0.1, 0.5], [W / 2 - 0.45, 0.72, 0.6], [W / 8, 0.05, 0.44], [-W / 8, 0.95, 0.5]];
+    for (const [dx, y, bw] of blocks) plate(g, bw, 0.22, 'steel', dx, y, front + 0.01);
+    plate(g, 0.9, 0.14, 'steel', doorX, 1.1, front + 0.012);
+  } else {
+    for (const sx of [-W / 2 + 0.06, W / 2 - 0.06]) plate(g, 0.12, FLOOR_H0, 'walnut', sx, 0, lo);
+    if (look.variant === 'frame') plate(g, 0.12, FLOOR_H0 - 0.05, 'walnut', 0.02 + W * 0.04, 0, lo);
+    else windowAt(g, -W / 3.2, 0.6, lo, 0.4, 0.4, 'navy', null);
+  }
+  if (h.jut === 0) plate(g, W, 0.12, 'walnut', 0, FLOOR_H0 - 0.06, lo);
+  doorAt(g, doorX, lo, stone ? 'walnut' : 'oak');
+  windowAt(g, winX, 0.62, lo + 0.004, 0.52, 0.44, 'navy', look.shutters);
+  if (look.boxes[0]) windowBox(g, winX, 0.62, lo - 0.01, look.boxes[0]);
+  // Upper floors: posts, a top beam, two (or three) shuttered windows, braces on the braced house.
+  for (let f = 1; f < b.floors; f++) {
+    const z = planeOf(f);
+    const y0 = FLOOR_H0 + (f - 1) * FLOOR_H;
+    const posts = stone ? Math.max(4, Math.round(W / 0.8)) : 2;
+    for (let i = 0; i <= posts; i++) plate(g, stone ? 0.09 : 0.12, FLOOR_H - 0.1, 'walnut', -W / 2 + 0.06 + (i * (W - 0.12)) / posts, y0 + 0.05, z);
+    plate(g, W, 0.11, 'walnut', 0, y0 + FLOOR_H - 0.11, z);
+    if (look.variant === 'braced')
+      for (const s of [-1, 1]) {
+        const brace = plate(g, 0.09, FLOOR_H * 0.86, 'walnut', s * (W / 2 - 0.36), y0 + 0.08, z);
+        brace.rotation.z = s * 0.5;
+      }
+    const top = f === b.floors - 1;
+    const balcony = top && look.balcony;
+    const xs = W >= 4.6 ? [-W / 3.4, 0, W / 3.4] : [-W / 4, W / 4];
+    for (const x of xs) {
+      if (balcony && x === xs[xs.length - 1]) continue;
+      windowAt(g, x, y0 + 0.36, z + 0.004, 0.46, 0.44, 'navy', look.shutters);
+    }
+    if (look.boxes[1] && f === 1) windowBox(g, xs[0]!, y0 + 0.36, z - 0.01, look.boxes[1]);
+    if (balcony) {
+      // A small wooden balcony: a door-window, a floor on two brackets, a rail and a flower box on the rail.
+      const bx = xs[xs.length - 1]!;
+      plate(g, 0.52, 0.86, 'walnut', bx, y0 + 0.06, z + 0.004);
+      plate(g, 0.42, 0.78, 'navy', bx, y0 + 0.08, z + 0.008);
+      openBox(g, 1.0, 0.07, 0.46, 'oak', bx, y0 + 0.0, z + 0.23);
+      for (const s of [-1, 1]) openBox(g, 0.07, 0.2, 0.3, 'walnut', bx + s * 0.4, y0 - 0.2, z + 0.15);
+      for (const s of [-1, 0, 1]) openBox(g, 0.06, 0.4, 0.06, 'walnut', bx + s * 0.46, y0 + 0.07, z + 0.42);
+      openBox(g, 1.0, 0.06, 0.07, 'walnut', bx, y0 + 0.45, z + 0.42);
+      openBox(g, 0.8, 0.12, 0.16, 'walnut', bx, y0 + 0.5, z + 0.44);
+      openBox(g, 0.72, 0.08, 0.13, 'green', bx, y0 + 0.62, z + 0.44);
+      (look.boxes[0] ?? ['red', 'butter', 'white']).forEach((c, i) => openBox(g, 0.13, 0.1, 0.12, c, bx + (i - 1) * 0.22, y0 + 0.68, z + 0.45));
+    }
+  }
+  // A gable-front house: the gable above the top floor carries a small loft window.
+  if (gableFront && b.floors > 0) plainWindow(g, 0, wallH + h.rise * 0.22, planeOf(b.floors - 1) + 0.02, 0.36, 0.36);
+  if (look.sign) shopSign(g, W / 2 - 0.14, planeOf(b.floors > 1 ? 1 : 0) - 0.014, look.sign);
 }

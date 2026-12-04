@@ -4,8 +4,8 @@
 import { CARNIVAL_EXIT_TO, townExitCells } from './carnivalGrounds.ts';
 import { BUILD_CELL, CARNIVAL_ENABLED, SQUARE_H, SQUARE_W } from './config.ts';
 import {
-  buildingCols, buildingRows, getStall, SQUARE_BOARD_CELL, squareArchRect, squareHotelDoorRect, squareScene, squareTavernDoorRect, STALL_D, STALL_W,
-  STALLS, stallFront, stallOpen, TOWN, type StallId, type TownExit,
+  buildingCols, buildingRows, getStall, isCanalWater, lineCells, onBridge, SQUARE_BOARD_CELL, squareArchRect, squareHotelDoorRect, squareScene, squareTavernDoorRect, STALL_D, STALL_W,
+  STALLS, stallFront, stallOpen, TOWN, type StallId, type TownCanal, type TownDistrict, type TownExit, type TownGround, type TownStreet,
 } from './square.ts';
 import { paletteColor } from './palette.ts';
 import type { SquareFestival } from './squareFestival.ts';
@@ -42,6 +42,8 @@ export interface TownBuildingView {
   rect: CellRect;
   roof: string;
   tavern: boolean;
+  /** TM6: 1 to 3 floors (the map draws a taller house a little darker under its roof). */
+  floors: number;
   /** TM5: the house's trade sign (townLook.ts; null = none): the map draws its little mark. */
   sign: ShopSign | null;
 }
@@ -55,33 +57,35 @@ export interface TownExitView extends TownExit {
 export interface TownMapView {
   w: number;
   h: number;
-  /** Cobble lanes: the two cross streets and the four sides of the ring road. */
-  roads: CellRect[];
+  /** TM6: the streets as bent lines (points = cell corners) with a width: the map strokes them, the 3D ground paves their cells. */
+  streets: TownStreet[];
+  /** TM6: the districts (a ground material each) as cell rectangles. */
+  districts: TownDistrict[];
+  /** TM6 / TM9: the canal (a bent line of water) and its bridges; null = none. */
+  canal: TownCanal | null;
   plaza: { col: number; row: number; r: number };
   fountain: CellRect | null;
   buildings: TownBuildingView[];
   stalls: { id: StallId; rect: CellRect }[];
+  /** TM6: the blocking street props (planters, carts, stacks), for small marks on the map. */
+  props: { kind: string; rect: CellRect }[];
   pins: TownPin[];
   exits: TownExitView[];
 }
 
-/** The ring road's four sides as cell rectangles. */
-export function ringRects(): CellRect[] {
-  const g = TOWN.ring;
-  const w = g.c1 - g.c0 + 1;
-  const h = g.r1 - g.r0 + 1;
-  return [
-    { c: g.c0, r: g.r0, w, h: g.width },
-    { c: g.c0, r: g.r1 - g.width + 1, w, h: g.width },
-    { c: g.c0, r: g.r0, w: g.width, h },
-    { c: g.c1 - g.width + 1, r: g.r0, w: g.width, h },
-  ];
+let streetMemo: Set<string> | null = null;
+/** TM6: every cell of every street as "c,r": a street is a thick bent line, so it leaves the plaza at an angle and bends in steps of
+ * whole cells (organic by cell mask, no rotation maths; walking stays on the 32 px nav grid). */
+export function streetCells(): ReadonlySet<string> {
+  if (!streetMemo) {
+    streetMemo = new Set<string>();
+    for (const s of TOWN.streets) for (const k of lineCells(s.pts, s.w)) streetMemo.add(k);
+  }
+  return streetMemo;
 }
 
-/** Every road rectangle: the cross streets, then the ring road. */
-export function townRoads(): CellRect[] {
-  return [...TOWN.streets.map((s) => ({ ...s })), ...ringRects()];
-}
+/** True when a cell lies on a street. */
+export const onStreet = (c: number, r: number): boolean => streetCells().has(`${c},${r}`);
 
 const inRect = (c: number, r: number, x: CellRect): boolean => c >= x.c && c < x.c + x.w && r >= x.r && r < x.r + x.h;
 
@@ -91,9 +95,25 @@ export function onPlaza(c: number, r: number): boolean {
   return Math.hypot(c + 0.5 - p.col, r + 0.5 - p.row) <= p.r;
 }
 
-/** True when a cell is paved (a street, the ring road or the plaza): the 3D town lays flagstones there. */
+/** True when a cell is paved (a street, a bridge deck or the plaza): the 3D town lays flagstones there. Water is never paved. */
 export function townPaved(c: number, r: number): boolean {
-  return onPlaza(c, r) || townRoads().some((x) => inRect(c, r, x));
+  if (isCanalWater(c, r)) return false;
+  return onPlaza(c, r) || onStreet(c, r) || onBridge(c, r);
+}
+
+/** What lies under a cell: the canal's water, a bridge deck, the round plaza, a street, else its district's ground (default cobbles). */
+export type TownGroundAt = TownGround | 'water' | 'bridge' | 'plaza' | 'street';
+export function townGround(c: number, r: number): TownGroundAt {
+  if (isCanalWater(c, r)) return 'water';
+  if (onBridge(c, r)) return 'bridge';
+  if (onPlaza(c, r)) return 'plaza';
+  if (onStreet(c, r)) return 'street';
+  return districtAt(c, r)?.ground ?? 'cobble';
+}
+
+/** The district a cell lies in (the first one of the data whose rectangles hold it), or null. */
+export function districtAt(c: number, r: number): TownDistrict | null {
+  return TOWN.districts.find((d) => d.rects.some((x) => inRect(c, r, x))) ?? null;
 }
 
 const cellCentre = (c: number, r: number): Point => ({ x: c * BUILD_CELL + BUILD_CELL / 2, y: r * BUILD_CELL + BUILD_CELL / 2 });
@@ -139,10 +159,15 @@ export function townMap(carnival: boolean = CARNIVAL_ENABLED): TownMapView {
   const stalls = STALLS.map((s) => ({ id: s.id, rect: { c: s.cell.c, r: s.cell.r, w: STALL_W, h: STALL_D } }));
   const looks = townFacades();
   const buildings = TOWN.buildings.map((b, i) => ({
-    name: b.name, roof: b.roof, tavern: b.typeId === 'town_tavern', sign: looks[i]?.sign ?? null,
-    rect: { c: b.col, r: b.row, w: buildingCols(b.typeId), h: buildingRows(b.typeId) },
+    name: b.name, roof: b.roof, tavern: b.typeId === 'town_tavern', floors: b.floors, sign: looks[i]?.sign ?? null,
+    rect: { c: b.col, r: b.row, w: b.w, h: b.d },
   }));
-  return { w: SQUARE_W, h: SQUARE_H, roads: townRoads(), plaza: { ...TOWN.plaza }, fountain: fountainRect(), buildings, stalls, pins: townPins(), exits: townExits(TOWN.exits, carnival) };
+  const props = TOWN.props.map((p) => ({ kind: p.kind, rect: { c: p.col, r: p.row, w: p.w ?? 1, h: p.d ?? 1 } }));
+  return {
+    w: SQUARE_W, h: SQUARE_H, streets: TOWN.streets.map((x) => ({ ...x, pts: x.pts.map((q) => [q[0], q[1]] as [number, number]) })), districts: TOWN.districts.map((d) => ({ ...d, rects: d.rects.map((x) => ({ ...x })) })),
+    canal: TOWN.canal ? { ...TOWN.canal, pts: TOWN.canal.pts.map((q) => [q[0], q[1]] as [number, number]), bridges: TOWN.canal.bridges.map((x) => ({ ...x })) } : null,
+    plaza: { ...TOWN.plaza }, fountain: fountainRect(), buildings, stalls, props, pins: townPins(), exits: townExits(TOWN.exits, carnival),
+  };
 }
 
 /** A point in cells as a percent of the map (x across, y down), clamped to 0..100. */
@@ -361,6 +386,9 @@ export interface TownBoardLayout {
   labels: PlacedLabel[];
 }
 
+/** Your tavern's short map word. */
+export const TAVERN_SHORT = 'Tavern';
+
 /** The word by the avatar's dot (label id 'here'). */
 export const HERE_TEXT = 'You are here';
 
@@ -383,7 +411,9 @@ export function townBoardLayout(
     const r = big ? MAP_PX.big : MAP_PX.pin;
     obstacles.push(disc(s, r));
     const text = p.kind === 'stall' ? stallShortLabel(p.name) : p.name;
-    asks.push({ id: p.id, x: s.x, y: s.y, r, priority: KIND_PRIORITY[p.kind] + (p.kind === 'stall' ? i : 0), options: [{ text, w: Math.ceil(measure(text, big)), h: big ? MAP_PX.bigLabelH : MAP_PX.labelH }] });
+    // TM6: in the denser town your tavern's word falls back to the short 'Tavern' where the long one finds no room (a narrow phone).
+    const texts = p.kind === 'tavern' ? [text, TAVERN_SHORT] : [text];
+    asks.push({ id: p.id, x: s.x, y: s.y, r, priority: KIND_PRIORITY[p.kind] + (p.kind === 'stall' ? i : 0), options: texts.map((tx) => ({ text: tx, w: Math.ceil(measure(tx, big)), h: big ? MAP_PX.bigLabelH : MAP_PX.labelH })) });
   });
   const names = new Set(pins.map((p) => p.name));
   exits.forEach((e, i) => {

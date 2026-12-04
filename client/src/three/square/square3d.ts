@@ -30,6 +30,7 @@ import { boardFront, buildSquareLife, errandFront, type SquareLife3d, type TownL
 import { createStallPanel, type StallBuys } from './stallPanel3d.ts';
 import { buildStalls, type Stalls3d } from './stalls3d.ts';
 import { createTownMap3d } from './townMap3d.ts';
+import { setTownAvatar } from './townFade3d.ts';
 import { setWorldsRoute } from './worldsRoute.ts';
 
 export interface Square3dHooks {
@@ -214,6 +215,8 @@ export function setupSquare3d(h: Square3dHooks) {
       life?.update(dt, t);
       snow?.update(dt, t, { x: me.pos.x / U, y: 0, z: me.pos.y / U });
       h.sunFollow?.({ x: me.pos.x / U, z: me.pos.y / U });
+      // TM7: the house blocks fade when they hide you (townFade3d.ts; the world's cutaway does the easing).
+      setTownAvatar({ x: me.pos.x / U, z: me.pos.y / U });
       const on = onSquareArch(me.pos);
       if (on && archArmed) {
         archArmed = false;
@@ -245,6 +248,7 @@ export function setupSquare3d(h: Square3dHooks) {
       snow?.dispose();
       snow = null;
       scene = null;
+      setTownAvatar(null);
       h.sunFollow?.(null);
       h.hudForSquare(false);
       if (h.panels.open === 'stall' || h.panels.open === 'squareBoard' || h.panels.open === 'squareErrand' || h.panels.open === 'townMap') h.panels.close();

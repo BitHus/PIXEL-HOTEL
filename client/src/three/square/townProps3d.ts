@@ -1,0 +1,229 @@
+// TM6 / TM10 TOWN CITY (docs/PLAN-TOWN-CITY.md 7): the STREET PROPS of the town data (stalls.json square.town.props): the plaza's ring
+// of stone planters, the gate yard's hay stack, hand cart and trough, the craft yard's log cart and timber stack, barrels and crates in
+// corners, the drying nets on the quay, the apple cart, the well; and the WASHING LINES between houses (town.lines). Every prop is a
+// blocking data piece of whole cells (shared square.ts), built here inside its footprint so nobody walks through it. Low poly on
+// purpose (boxes, 6 and 8-sided rounds); all baked into the town's quadrant meshes. Original code-built art. No rules here.
+import * as THREE from 'three';
+import { TOWN, type PaletteName, type TownLine, type TownProp } from '@pixel-hotel/shared';
+import { ball, box, cyl } from '../kit.ts';
+import { hash2 } from '../outdoors/outdoorKit.ts';
+import { plate } from './townHouses3d.ts';
+
+type P = THREE.Object3D;
+
+/** A banded barrel standing at (x, z). */
+export function barrel(p: P, x: number, z: number, s = 1, wood: PaletteName = 'oak'): void {
+  cyl(p, 0.26 * s, 0.24 * s, 0.62 * s, wood, x, 0, z, 8);
+  cyl(p, 0.275 * s, 0.275 * s, 0.05 * s, 'night', x, 0.16 * s, z, 8);
+  cyl(p, 0.275 * s, 0.275 * s, 0.05 * s, 'night', x, 0.44 * s, z, 8);
+}
+
+/** A slatted crate, optionally heaped with round produce. */
+export function crate(p: P, x: number, y: number, z: number, s = 0.5, fill: PaletteName | null = null): void {
+  box(p, s, s * 0.8, s * 0.9, 'oak', x, y, z, 0);
+  box(p, s + 0.03, 0.05, s * 0.9 + 0.03, 'walnut', x, y + s * 0.34, z, 0);
+  if (!fill) return;
+  box(p, s - 0.08, 0.05, s * 0.9 - 0.08, fill, x, y + s * 0.8 - 0.02, z, 0);
+  for (let i = 0; i < 3; i++) ball(p, s * 0.17, fill, x + (i - 1) * s * 0.26, y + s * 0.86, z + ((i % 2) - 0.5) * s * 0.3, 0);
+}
+
+/** A tied sack. */
+export function sack(p: P, x: number, y: number, z: number, tone: PaletteName = 'sand', s = 1): void {
+  cyl(p, 0.16 * s, 0.22 * s, 0.4 * s, tone, x, y, z, 6);
+  cyl(p, 0.08 * s, 0.14 * s, 0.1 * s, tone, x, y + 0.4 * s, z, 6);
+}
+
+/** A spoked cart wheel standing in the x-y plane at (x, z). */
+function wheel(p: P, x: number, z: number, r = 0.3): void {
+  const w = cyl(p, r, r, 0.07, 'walnut', 0, 0, 0, 8);
+  w.rotation.x = Math.PI / 2;
+  w.position.set(x, r, z);
+  const hub = cyl(p, r * 0.3, r * 0.3, 0.1, 'night', 0, 0, 0, 6);
+  hub.rotation.x = Math.PI / 2;
+  hub.position.set(x, r, z);
+}
+
+/** A two-wheeled cart bed (2 x 1 cells centred on x, z) with shafts; `load` fills it. */
+function cart(p: P, x: number, z: number, load: (bedY: number) => void): void {
+  box(p, 1.3, 0.08, 0.7, 'oak', x - 0.1, 0.42, z, 0);
+  for (const s of [-1, 1]) box(p, 1.3, 0.24, 0.05, 'walnut', x - 0.1, 0.5, z + s * 0.35, 0);
+  box(p, 0.05, 0.24, 0.7, 'walnut', x - 0.75, 0.5, z, 0);
+  for (const s of [-1, 1]) wheel(p, x - 0.15, z + s * 0.42);
+  for (const s of [-1, 1]) {
+    const shaft = box(p, 0.6, 0.05, 0.05, 'walnut', 0, 0, 0, 0);
+    shaft.position.set(x + 0.8, 0.36, z + s * 0.28);
+    shaft.rotation.z = -0.35;
+  }
+  box(p, 0.07, 0.3, 0.07, 'walnut', x - 0.7, 0, z, 0);
+  load(0.5);
+}
+
+const BLOOMS: readonly PaletteName[] = ['red', 'butter', 'orchid', 'white', 'orange', 'rose'];
+
+const BUILD: Record<string, (p: P, x: number, z: number, w: number, d: number, seed: number, snow: boolean) => void> = {
+  /** A round stone tub with a clipped bush and blooms (the plaza's ring). */
+  planter(p, x, z, _w, _d, seed, snow) {
+    cyl(p, 0.42, 0.34, 0.42, 'silver', x, 0, z, 8);
+    cyl(p, 0.45, 0.45, 0.07, 'steel', x, 0.42, z, 8);
+    cyl(p, 0.36, 0.36, 0.04, 'walnut', x, 0.47, z, 8);
+    ball(p, 0.34, 'green', x, 0.78, z, 0);
+    ball(p, 0.22, 'forest', x + 0.12, 1.02, z - 0.05, 0);
+    for (let i = 0; i < 4; i++) {
+      const a = i * 1.7 + seed;
+      ball(p, 0.085, snow && i % 2 ? 'white' : BLOOMS[(seed + i) % BLOOMS.length]!, x + Math.cos(a) * 0.3, 0.78 + (i % 2) * 0.16, z + Math.sin(a) * 0.3, 0);
+    }
+  },
+  /** A stack of hay bales with a pitchfork. */
+  hay(p, x, z, w, d, _seed, snow) {
+    const cols = Math.max(1, Math.round(w));
+    for (let i = 0; i < cols; i++)
+      for (let k = 0; k < Math.max(1, Math.round(d)); k++) {
+        const bx = x - w / 2 + 0.5 + i;
+        const bz = z - d / 2 + 0.5 + k;
+        box(p, 0.86, 0.5, 0.8, (i + k) % 2 ? 'gold' : 'butter', bx, 0, bz, 0.03);
+        box(p, 0.88, 0.04, 0.82, 'tan', bx, 0.24, bz, 0);
+      }
+    box(p, 0.86, 0.5, 0.8, 'butter', x - 0.15, 0.5, z + 0.1, 0.03);
+    if (snow) box(p, 0.9, 0.06, 0.84, 'white', x - 0.15, 1.0, z + 0.1, 0);
+    const fork = box(p, 0.05, 1.3, 0.05, 'walnut', 0, 0, 0, 0);
+    fork.position.set(x + w / 2 - 0.2, 0.65, z - d / 2 + 0.2);
+    fork.rotation.z = -0.25;
+  },
+  /** The gate yard's hand cart with sacks. */
+  handcart(p, x, z) {
+    cart(p, x, z, (y) => {
+      sack(p, x - 0.45, y, z - 0.1, 'sand');
+      sack(p, x - 0.05, y, z + 0.12, 'tan');
+      sack(p, x + 0.3, y, z - 0.08, 'sand', 0.9);
+    });
+  },
+  /** The apple cart of the market: heaped red and green fruit. */
+  cart(p, x, z) {
+    cart(p, x, z, (y) => {
+      box(p, 1.2, 0.1, 0.62, 'red', x - 0.1, y, z, 0);
+      for (let i = 0; i < 9; i++) ball(p, 0.1, i % 3 === 0 ? 'lime' : i % 3 === 1 ? 'red' : 'crimson', x - 0.6 + (i % 5) * 0.25, y + 0.14 + (i > 4 ? 0.08 : 0), z - 0.2 + ((i * 7) % 5) * 0.1, 0);
+    });
+  },
+  /** The craft yard's log cart: three trunks chained on a long bed. */
+  logcart(p, x, z) {
+    cart(p, x, z, (y) => {
+      for (const [dz, dy] of [[-0.18, 0], [0.18, 0], [0, 0.24]] as const) {
+        const log = cyl(p, 0.15, 0.15, 1.5, 'walnut', 0, 0, 0, 6);
+        log.rotation.z = Math.PI / 2;
+        log.position.set(x - 0.1, y + 0.16 + dy, z + dz);
+        const end = cyl(p, 0.11, 0.11, 0.02, 'sand', 0, 0, 0, 6);
+        end.rotation.z = Math.PI / 2;
+        end.position.set(x + 0.66, y + 0.16 + dy, z + dz);
+      }
+    });
+  },
+  /** A stack of sawn timber on two bearers. */
+  timber(p, x, z, w) {
+    for (const s of [-1, 1]) box(p, 0.12, 0.1, 0.8, 'walnut', x + s * (w / 2 - 0.4), 0, z, 0);
+    for (let k = 0; k < 3; k++) for (let i = 0; i < 3 - (k === 2 ? 1 : 0); i++) box(p, w - 0.3, 0.14, 0.22, (i + k) % 2 ? 'oak' : 'tan', x + (k % 2) * 0.06, 0.1 + k * 0.15, z - 0.26 + i * 0.26 + (k === 2 ? 0.13 : 0), 0);
+  },
+  barrels(p, x, z, _w, _d, seed) {
+    barrel(p, x - 0.2, z - 0.15);
+    barrel(p, x + 0.22, z + 0.18, 0.85, seed % 2 ? 'walnut' : 'oak');
+    box(p, 0.3, 0.05, 0.3, 'night', x - 0.2, 0.62, z - 0.15, 0);
+  },
+  crates(p, x, z, w, d, seed) {
+    const n = Math.max(1, Math.round(w * d));
+    for (let i = 0; i < n; i++) {
+      const cx = x - w / 2 + 0.5 + (i % Math.max(1, Math.round(w)));
+      const cz = z - d / 2 + 0.5 + Math.floor(i / Math.max(1, Math.round(w)));
+      crate(p, cx - 0.16, 0, cz + 0.12, 0.52, (seed + i) % 3 === 0 ? 'orange' : null);
+      crate(p, cx + 0.2, 0, cz - 0.2, 0.44);
+      if ((seed + i) % 2 === 0) crate(p, cx - 0.1, 0.42, cz + 0.08, 0.4, 'lime');
+    }
+  },
+  /** Fishing nets drying on a rack, floats, a tub. */
+  nets(p, x, z, w, d) {
+    for (const s of [-1, 1]) for (const t of [-1, 1]) box(p, 0.08, 1.5, 0.08, 'walnut', x + s * (w / 2 - 0.2), 0, z + t * (d / 2 - 0.25), 0);
+    for (const t of [-1, 1]) box(p, w - 0.3, 0.06, 0.06, 'walnut', x, 1.44, z + t * (d / 2 - 0.25), 0);
+    const net = plate(p, w - 0.4, d - 0.3, 'steel', x, 1.42, z, 'y');
+    net.rotation.z = 0;
+    for (let i = 0; i < 4; i++) plate(p, w - 0.5, 0.06, 'navy', x, 1.43, z - d / 2 + 0.4 + i * ((d - 0.8) / 3), 'y');
+    for (const s of [-1, 1]) {
+      const fall = plate(p, w - 0.5, 0.7, 'steel', x, 0.72, z + s * (d / 2 - 0.24));
+      if (s < 0) fall.rotation.y = Math.PI;
+    }
+    for (let i = 0; i < 4; i++) ball(p, 0.09, i % 2 ? 'red' : 'white', x - 0.5 + i * 0.33, 0.7, z + (d / 2 - 0.22), 0);
+    cyl(p, 0.3, 0.26, 0.3, 'oak', x, 0, z, 8);
+    cyl(p, 0.26, 0.26, 0.02, 'sky', x, 0.28, z, 8);
+  },
+  /** A stone trough with water. */
+  trough(p, x, z) {
+    box(p, 0.9, 0.36, 0.5, 'steel', x, 0, z, 0.02);
+    box(p, 0.76, 0.03, 0.36, 'sky', x, 0.35, z, 0);
+    cyl(p, 0.13, 0.11, 0.26, 'oak', x + 0.2, 0.37, z, 6);
+  },
+  /** A round stone well under a little tiled roof (2 x 2 cells). */
+  well(p, x, z, _w, _d, _seed, snow) {
+    cyl(p, 0.72, 0.78, 0.6, 'steel', x, 0, z, 8);
+    cyl(p, 0.78, 0.78, 0.08, 'silver', x, 0.6, z, 8);
+    cyl(p, 0.56, 0.56, 0.02, 'navy', x, 0.56, z, 8);
+    for (const s of [-1, 1]) box(p, 0.1, 1.5, 0.1, 'walnut', x + s * 0.74, 0.3, z, 0);
+    const beam = cyl(p, 0.06, 0.06, 1.5, 'walnut', 0, 0, 0, 6);
+    beam.rotation.z = Math.PI / 2;
+    beam.position.set(x, 1.35, z);
+    box(p, 0.03, 0.5, 0.03, 'tan', x, 0.86, z, 0);
+    cyl(p, 0.11, 0.09, 0.18, 'oak', x, 0.7, z, 6);
+    for (const s of [-1, 1]) {
+      const slab = box(p, 1.9, 0.07, 0.75, snow ? 'white' : 'crimson', 0, 0, 0, 0);
+      slab.position.set(x, 1.98, z + s * 0.3);
+      slab.rotation.x = s * 0.6;
+    }
+    box(p, 1.94, 0.08, 0.1, 'plum', x, 2.16, z, 0);
+  },
+};
+
+/** One street prop of the data inside its footprint (unknown kinds become a plain crate so the blocked cell is never empty). */
+export function townProp(p: P, prop: TownProp, index: number, snow = false): void {
+  const w = prop.w ?? 1;
+  const d = prop.d ?? 1;
+  const x = prop.col + w / 2;
+  const z = prop.row + d / 2;
+  (BUILD[prop.kind] ?? BUILD.crates!)(p, x, z, w, d, index + prop.col * 3 + prop.row, snow);
+}
+
+export const PROP_KINDS: readonly string[] = Object.keys(BUILD);
+
+/** A washing line: a rope that sags between two points above head height, with five or six cloths. */
+export function washingLine(p: P, line: TownLine, index: number): void {
+  const [x0, z0] = line.from;
+  const [x1, z1] = line.to;
+  const len = Math.hypot(x1 - x0, z1 - z0);
+  if (len < 0.5) return;
+  const yaw = Math.atan2(x1 - x0, z1 - z0);
+  const g = new THREE.Group();
+  g.position.set(x0, 0, z0);
+  g.rotation.y = yaw; // local +z runs along the line
+  const top = 2.75;
+  const sag = 0.22;
+  const n = Math.max(3, Math.round(len / 0.55));
+  const cloths: PaletteName[] = ['white', 'cream', 'sky', 'rose', 'butter', 'white', 'lime', 'orchid'];
+  for (let i = 0; i < n; i++) {
+    const u0 = i / n;
+    const u1 = (i + 1) / n;
+    const y0 = top - Math.sin(u0 * Math.PI) * sag;
+    const y1 = top - Math.sin(u1 * Math.PI) * sag;
+    const seg = box(g, 0.025, 0.025, Math.hypot(len / n, y1 - y0), 'tan', 0, 0, 0, 0);
+    seg.position.set(0, (y0 + y1) / 2, ((u0 + u1) / 2) * len);
+    seg.rotation.x = -Math.atan2(y1 - y0, len / n);
+    if (i === 0 || i === n - 1) continue;
+    const h = 0.34 + hash2(index, i, 3) * 0.3;
+    const cw = (len / n) * 0.74;
+    for (const s of [1, -1]) {
+      const c = plate(g, cw, h, cloths[(index * 3 + i) % cloths.length]!, 0, (y0 + y1) / 2 - h - 0.02, ((u0 + u1) / 2) * len, s === 1 ? 'x+' : 'x-');
+      c.castShadow = true;
+    }
+  }
+  p.add(g);
+}
+
+/** Every prop and washing line of the town data. */
+export function townProps(p: P, snow = false): void {
+  TOWN.props.forEach((prop, i) => townProp(p, prop, i, snow));
+  TOWN.lines.forEach((l, i) => washingLine(p, l, i));
+}
