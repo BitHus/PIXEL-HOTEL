@@ -60,6 +60,23 @@ art here is our own. The Worlds TRAVEL MAP stays for rooms, houses and the taver
 - A tap on a pin walks there: a stall = walk + talk (its panel opens on arrival); tavern / hotel = walk onto that door (it opens);
   board = walk + its panel; an open exit arrow walks to the arch / hotel door. The guide's square step points at the tavern pin or
   the Travel map button (squarePointerAt 'leave').
+- TM5 LABELS (pure: townMap.ts layoutLabels / townBoardLayout, sizes MAP_PX = the CSS sizes): the panel measures each word in the page
+  and asks the rule for px boxes at the board's size (again on every resize and when the font has loaded). Order of room: your tavern,
+  Grand Hotel, fountain, notice board, You are here, exits (data order), stalls (data order, short word = the sign without 'The'). Each
+  word tries below, above, right, left, close by and then 12 px farther; it is placed only when its whole box is on the board and
+  touches no placed word, pin dot, exit arrow or the avatar dot; else it HIDES (360 px phone: about 5 of 11 stall words; all 11 from a
+  board of about 420 px). The pins' title / aria-label always name them.
+- TM5 EXITS: townExits() reads town.exits generically: any number, any id, { id, label, col, row, dir?, open, walk? }; a missing dir =
+  the nearest edge; closed = a grey dashed arrow + '<label> (later)', disabled; open = townExitWalk(id): south = the arch, north = the
+  hotel door, any other = its `walk` cell, else the cell just inside the edge. Every exit cuts its own gap in its wall on the map. A pin
+  that would cover an arrow steps inward. What happens on arrival at a new exit is that slice's own trigger (not the map's).
+- TM5 HOUSES: every house (not your tavern) has a clear 44 px target under the pins: hover, keyboard focus, a long press (350 ms) or a
+  tap shows buildings[].name in a tooltip that stays on the board and leaves at reading pace. Houses with buildings[].sign show a small
+  mark (barrel, loaf, candle, cloth, ink) at their front. LEGEND under the board (details): folded on phones (max-width 520 px), open
+  on wide screens: stall, house, door, you, way out open / later, trade sign, the festival's pine.
+- TM5 FESTIVAL MARKS: townFestivalMarks(squareFestival()) from squareFestivals.json: snow = a pale ground tint, white roof ridges and
+  awning edges, a fixed scatter of flakes; tree = the dressed pine at its cell with the festival's garland colours and bulbs; the note
+  line says '<name> is on.'. A new festival entry shows without code.
 
 ## 5. SLICES
 - TM1 (this slice, DONE): layout + 3D town + facades + south wall + fountain + nav + town map panel + tavern door. Flag untouched.
@@ -70,7 +87,8 @@ art here is our own. The Worlds TRAVEL MAP stays for rooms, houses and the taver
 - TM3 (DONE 4 Dec): CULL (4 baked quadrants + outskirts + glow, dolls culled, the window count in the test: phone 34.8k / 37.0k,
   PC 48.5k / 50.7k) and shadows that follow the avatar in texel steps (section 3). Calls 71 -> 72. Not seen in a browser.
 - TM4: open the west / east roads (owner: where do they lead? farm, woods, the land) + exit arrows walk there.
-- TM5: map polish: stall sign words on wide boards, a legend, house names on long press, festival marks on the map.
+- TM5 (DONE 4 Dec): map polish: stall sign words by the pure label rule, a folding legend, house names (hover / long press / tap) with
+  trade-sign marks, festival marks from squareFestivals.json, exits read generically from town.exits (section 4). Not seen in a browser.
 - OWNER OPEN: stall rows facing the plaza on the south side too (needs 'up'-facing stalls); a name for the town.
 
 ## 6. RULES KEPT
