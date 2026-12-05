@@ -69,6 +69,13 @@ interface Aim {
   wall?: { side: SideWall; mid: number };
 }
 
+/** True when a bag piece (roomId null) is missing from `known` or is known there as placed. Pure. */
+export function bagItemsStale(known: readonly FurnitureItem[], bag: readonly FurnitureItem[]): boolean {
+  const inBag = new Set<number>();
+  for (const i of known) if (i.roomId === null) inBag.add(i.uid);
+  return bag.some((i) => !inBag.has(i.uid));
+}
+
 export function setupBuild3d(h: Build3dHooks) {
   const { api, view, toast } = h;
   let all: FurnitureItem[] = [];
@@ -332,6 +339,13 @@ export function setupBuild3d(h: Build3dHooks) {
     setItems(items: FurnitureItem[]) {
       all = items;
       pieces.refresh();
+    },
+    /**
+     * BAG ITEM WILL NOT PLACE (owner 5 Dec): true when the bag holds a piece this list does not know as a bag piece (a claw prize, a
+     * craft, a gift came in after the last setItems), so "Place" would say "No ... left in the bag". The caller reads the items again.
+     */
+    bagStale(bag: readonly FurnitureItem[]): boolean {
+      return bagItemsStale(all, bag);
     },
     /** A new room: nothing is being placed or selected any more. */
     setRoom(room: Room) {

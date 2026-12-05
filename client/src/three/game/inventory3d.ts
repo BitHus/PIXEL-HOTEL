@@ -3,7 +3,7 @@
 // (build/build3d.ts); a block or seed slot is handed to `selectMaterial` (the blocks/farm worker's hook, three/blocks/); moving, the
 // long press and the Drop button go through the GameAPI.
 import {
-  chainLine, countInInventory, couldTryPairs, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, glowingSeeds, hotbarAutoFill, hotbarBare, isBlockId, isMaterialId, isSeedId, markGlowed, rankOf,
+  chainLine, countInInventory, couldTryPairs, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, glowingSeeds, hotbarAutoFill, hotbarBare, hotbarNewFill, hotbarUseMove, isBlockId, isMaterialId, isSeedId, markGlowed, rankOf,
   roomDropsHere, type GameAPI, type Inventory, type MaterialId, type Player, type Room, type SeedId,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
@@ -45,6 +45,8 @@ export interface Inventory3dHooks {
   toolSlots?(): HotbarTool[];
   /** A tool went into the hand (its id) or was put away (null). */
   pickTool?(id: string | null): void;
+  /** The bag's furniture as the GameAPI just returned it (every refresh): the build side keeps its own item list in step with it. */
+  bagItems?(items: Inventory['furniture']): void | Promise<void>;
 }
 
 /** One hotbar tool slot (REALM WATER 3D bucket, FV7 watering can): its tool id for pickTool, its name, icon, water marker and tip. */
@@ -207,7 +209,10 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       putAway();
       const i = inv.hotbar.indexOf(typeId);
       select(i >= 0 ? i : null);
-      if (h.startPlacing(typeId)) panels.close();
+      if (h.startPlacing(typeId)) {
+        panels.close();
+        toBarOnUse(typeId);
+      }
     },
     hold: (id) => {
       const name = isBlockId(id) ? getBlockType(id).name : getMaterialType(id as MaterialId).name;
@@ -222,6 +227,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       material = id;
       const i = inv.hotbar.indexOf(id);
       select(i >= 0 ? i : null);
+      toBarOnUse(id);
       return true;
     },
     toHotbar: (e, slot) => {
@@ -272,10 +278,55 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     }
   }
 
+  // HOTBAR NEW ITEMS (owner 5 Dec): a placeable thing that is new in the bag takes a free hotbar slot by itself (shared hotbarNewFill);
+  // the ids seen so far live on the device. The held tools keep their empty slots (`reserve`).
+  const SEEN_KEY = 'hotbarSeen';
+  const toolReserve = (): number => h.toolSlots?.().length ?? 0;
+  const readSeen = (): string[] | null => {
+    try {
+      const raw: unknown = JSON.parse(storage.get(SEEN_KEY) ?? 'null');
+      return Array.isArray(raw) ? raw.filter((k): k is string => typeof k === 'string') : null;
+    } catch {
+      return null;
+    }
+  };
+  async function newFill(): Promise<void> {
+    let seen = readSeen();
+    const before = JSON.stringify(seen);
+    for (let n = 0; n < inv.hotbar.length + 1; n++) {
+      const r = hotbarNewFill(inv, seen, toolReserve());
+      seen = r.seen;
+      if (!r.move) break;
+      if (!(await api.moveSlot(r.move.from, { area: 'hotbar', index: r.move.slot }))) break;
+      inv = await api.getInventory();
+    }
+    if (JSON.stringify(seen) === before) return;
+    try {
+      storage.set(SEEN_KEY, JSON.stringify(seen));
+    } catch {
+      /* a blocked storage only means a thing may take a slot again next time */
+    }
+  }
+  /** HOTBAR ON USE (owner 5 Dec): a stack used from the bag (Place / Hold) takes a free hotbar slot, so it is one tap away next time. */
+  function toBarOnUse(id: string): void {
+    const m = hotbarUseMove(inv, id, toolReserve());
+    if (!m) return;
+    void api.moveSlot(m.from, { area: 'hotbar', index: m.slot }).then((l) => {
+      if (!l) return;
+      return refresh().then(() => {
+        // A block or seed still in the hand shows as the picked slot (furniture is a ghost by now: nothing to pick).
+        const i = inv.hotbar.indexOf(id);
+        if (i >= 0 && material === id) select(i);
+      });
+    });
+  }
+
   async function refresh(): Promise<void> {
     applyHidden(); // the realm came or went (its entered / left hooks refresh): the square's reason may stop or start counting
     inv = await api.getInventory();
+    await h.bagItems?.(inv.furniture);
     await autoFill();
+    await newFill();
     const p = await api.getPlayer();
     gearNow = p.gear;
     h.onPlayer(p);

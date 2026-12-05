@@ -46,6 +46,10 @@ export async function setupBag3d(h: Bag3dHooks) {
     api, ui, panels, toast, info: h.info,
     room: () => view.room,
     startPlacing: (id) => build.startPlacing(id),
+    // BAG ITEM WILL NOT PLACE (owner 5 Dec): a piece that came into the bag without an items answer (claw prize, craft, gift) is read here.
+    bagItems: async (bag) => {
+      if (build.bagStale(bag)) build.setItems(await api.getItems());
+    },
     // Blocks and seeds go to the block play (game/blockPlay3d.ts); in THE BLOCK REALM every block and seed works (no room kind).
     selectMaterial: (id) => {
       const realm = h.realm();
