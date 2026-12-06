@@ -6,7 +6,7 @@
 // W6 POND (the realm's pond by the tavern): place.pond is the same fishing (bobber dip, reel, fish bar) cast from a pond bank in the
 // realm scene: the realm hands it a tap on a water column and its own walk; shared/src/realm/pond.ts picks the bank cell (never water).
 import './lakeBait3d.css';
-import { BAIT_CHECK_MS, baitTrayShown, waterNear } from './baitRow.ts';
+import { BAIT_CHECK_MS, baitTrayShown, leftArrival, waterNear } from './baitRow.ts';
 import { createBaitTray } from './baitRowTray3d.ts';
 import * as THREE from 'three';
 import {
@@ -295,6 +295,8 @@ export function setupLake3d(h: Lake3dHooks) {
   let realmNear: (() => boolean) | null = null;
   const tray = createBaitTray(h.ui);
   let checkAt = 0;
+  let arrivedAt: Point | null = null; // where this lake visit began
+  let stirred = false; // walked or cast since arriving
   async function refreshBait(): Promise<void> {
     if (!active && !realmOn) return tray.show(false);
     const inv = await api.getInventory();
@@ -305,13 +307,15 @@ export function setupLake3d(h: Lake3dHooks) {
   function checkTray(now: number): void {
     if (now < checkAt) return;
     checkAt = now + BAIT_CHECK_MS;
-    const near = active ? waterNear(me.pos, isWater) : realmOn && (realmNear?.() ?? false);
+    if (active && !stirred && arrivedAt) stirred = leftArrival(arrivedAt, me.pos);
+    const near = active ? stirred && waterNear(me.pos, isWater) : realmOn && (realmNear?.() ?? false);
     tray.show(baitTrayShown({ place: active || realmOn, nearWater: near, lineOut: session !== null || casting }));
   }
 
   /** The line goes out toward `spot` (world, on the water): the rod in the hand, the bar waits. Returns the cast's generation. */
   function beginCast(spot: THREE.Vector3): number {
     const my = ++gen;
+    stirred = true;
     tray.show(false);
     target = spot;
     casting = true;
@@ -596,10 +600,13 @@ export function setupLake3d(h: Lake3dHooks) {
     async enter(room: Room) {
       if (room.kind !== 'lakeside') return;
       active = true;
+      arrivedAt = null;
+      stirred = false;
       document.body.classList.add('in-lake3d'); // the letter envelope waits out of sight here (updateLetter3d.css)
       h.scene.add(group);
       for (const t of trees) t.look = null;
       setLake(await api.getLakeside());
+      arrivedAt = { x: me.pos.x, y: me.pos.y };
       void refreshBait();
     },
     leave() {

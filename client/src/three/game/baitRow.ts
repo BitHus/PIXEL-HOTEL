@@ -5,6 +5,12 @@ import type { Point } from '@pixel-hotel/shared';
 
 /** How far from the avatar (world px, the lakeside) water counts as "by the water". */
 export const BAIT_NEAR_PX = 112;
+/** Arriving at the lake already puts water within reach: the tray waits until you walked this far (world px) or cast. */
+export const BAIT_STIR_PX = 24;
+/** Has the avatar left the spot it arrived on? */
+export function leftArrival(from: Point, now: Point): boolean {
+  return Math.hypot(now.x - from.x, now.y - from.y) > BAIT_STIR_PX;
+}
 /** How often the tray re-checks "by the water" (ms). */
 export const BAIT_CHECK_MS = 250;
 /** The gap between the tray and the top of the hotbar (incl. its pull-up handle), CSS px. */

@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { BAIT_TRAY_GAP, baitTrayBottom, baitTrayShown, waterNear } from './baitRow.ts';
+import { BAIT_STIR_PX, BAIT_TRAY_GAP, baitTrayBottom, baitTrayShown, leftArrival, waterNear } from './baitRow.ts';
 
 describe('bait tray rules', () => {
+  it('counts the arrival spot as left only after a real step', () => {
+    expect(leftArrival({ x: 0, y: 0 }, { x: 0, y: 0 })).toBe(false);
+    expect(leftArrival({ x: 0, y: 0 }, { x: BAIT_STIR_PX + 1, y: 0 })).toBe(true);
+  });
   it('shows only by the water, between casts, in a fishing place', () => {
     expect(baitTrayShown({ place: true, nearWater: true, lineOut: false })).toBe(true);
     expect(baitTrayShown({ place: true, nearWater: false, lineOut: false })).toBe(false);
