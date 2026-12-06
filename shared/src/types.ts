@@ -121,6 +121,11 @@ export interface FurnitureType {
   /** OA-2: the safe area of the DRAWN table top for dishes, mugs and coins, in footprint coordinates from the anchor (dx, dy = its top-left, w, d). A round table's
    *  art top is only its front part of the square footprint. Missing = the footprint. Used by tableSpots.ts. */
   topFace?: { dx: number; dy: number; w: number; d: number };
+  /** C5 SHOWCASE (showcase.ts): what this piece shows off. 'items' = up to showSlots things moved out of the bag (curio shelf); 'fish' = one species
+   *  of Player.fishRecords, read live (best-catch plaque). Missing = not a showcase piece. */
+  show?: 'items' | 'fish';
+  /** C5: how many things a showcase piece shows (missing = 1). */
+  showSlots?: number;
   /** F1: the Tavern claw cabinet (claw.ts): a tap opens the claw panel. */
   claw?: boolean;
   /** F1: bound to the player (claw prizes, owner Q60 open): never dropped or traded. */
@@ -194,6 +199,9 @@ export interface FurnitureItem {
    */
   wallSide?: 'left' | 'right' | 'front';
   z?: number;
+  /** C5 SHOWCASE (optional, no SAVE bump): one id or null per slot. An 'items' piece holds ONE of each id outside the bag (ledger 'display'; back to the
+   *  bag when the piece is picked up); a 'fish' piece names a species of Player.fishRecords (nothing is held, the record is read live). */
+  shown?: { ids: (string | null)[] };
 }
 
 // ---------- Avatars (section 8) ----------
@@ -413,6 +421,8 @@ export type LedgerReason =
   | 'carnival'
   // TP1 TROPHIES (trophies.ts claimTrophy): a full set's trophy piece taken in the Book (one furniture item, no gems or gold, no xp).
   | 'trophy'
+  // C5 SHOWCASE (showcase.ts): one thing moved from the bag onto a curio shelf and back (nothing is found, lost or paid).
+  | 'display'
   | 'debug';
 
 export interface LedgerEntry {
@@ -500,6 +510,10 @@ export interface Player {
   skills?: { ranks: Record<string, number>; respecs: number; tree?: 2; freeReset?: boolean };
   /** The adopted cat (step 9g-2, save 28): null until the pet basket is used. Only the name is saved; the cat's place is not. */
   pet: { name: string } | null;
+  /** SH7 (optional, no SAVE bump): recipe ids found by a right set on the Workshop bench (bench.ts). Missing = none. */
+  benchFound?: string[];
+  /** GP3-3 (optional, no SAVE bump): failed bench tries per recipe id they came closest to; at BENCH_SILHOUETTE_TRIES its silhouette shows. Missing = none. */
+  benchMisses?: Record<string, number>;
 }
 
 export interface SeenEntry {

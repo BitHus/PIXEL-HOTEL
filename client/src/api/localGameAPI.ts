@@ -19,13 +19,14 @@ import {
   type FishUpdate, type LakesideView, type BookTab, type FarmView, type FoodId, type SeedId, type DungeonInput,
   type DungeonRun, type RunUpdate, type RunView, type ShopGearId, type MaterialId, type TavernClientEvent,
   type TavernEvent, type TavernView, type DrinkTier, type TavernWorld, type CaskView, type DrinkId, type MenuRowView, type BuyResult,
-  type StyleKind, type WorldType, type Rng, type NewPlayerChoice, type ServeResult, type SplicePreview,
+  type StyleKind, type WorldType, type ShowcaseView, type Rng, type NewPlayerChoice, type ServeResult, type SplicePreview,
   type Avatar, type AvatarLook, type BagTab, type SlotLayout, type SlotRef, type ChatLine, type FurnitureItem,
   type GameAPI, type GameState, type Inventory, type ItemsResult, type NavGrid, type PlaceAt, type PlacingSession, type SnapMode,
   type Player, type Point, type Rect, type Room, type RoomState, type SitResult,
   type RatsRound,
 } from '@pixel-hotel/shared';
 import type { CarnivalGameId, CarnivalPlay, CarnivalView } from '@pixel-hotel/shared';
+import type { BenchSlot, BenchTryResult } from '@pixel-hotel/shared';
 import { carnivalApi } from './carnivalApi.ts';
 import { carnivalOn } from './carnivalFlag.ts';
 import { seasonForceFrom, squareView, type GoodsKind, type StallBuyResult, type StallId, type LanternProblem, type MidwinterView, type MidwinterStallView, type MidwinterStallProblem, type SeasonLook } from '@pixel-hotel/shared';
@@ -308,6 +309,8 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async buyStyle(kind: StyleKind, id: string): Promise<boolean> { return roomsApi.buyStyle(this, kind, id); }
   async applyStyle(roomId: number, kind: StyleKind, id: string): Promise<Room | null> { return roomsApi.applyStyle(this, roomId, kind, id); }
   async setWorldType(roomId: number, type: WorldType | null): Promise<Room | null> { return roomsApi.setWorldType(this, roomId, type); }
+  async getShowcase(uid: number): Promise<ShowcaseView | null> { return roomsApi.getShowcase(this, uid); }
+  async setShown(uid: number, slot: number, id: string | null): Promise<{ view: ShowcaseView; items: FurnitureItem[] } | null> { return roomsApi.setShown(this, uid, slot, id); }
   async paintFloor(roomId: number, from: { c: number; r: number }, to: { c: number; r: number }, id: string): Promise<Room | null> { return roomsApi.paintFloor(this, roomId, from, to, id); }
   async placeBlock(c: number, r: number, blockId: string, facing?: number): Promise<BlockResult> { return blocksFarmApi.placeBlock(this, c, r, blockId, facing); }
   async undoBlockLine(cells: readonly UndoCell[], blockId: string): Promise<{ room: Room; returned: number } | null> { return blocksFarmApi.undoBlockLine(this, cells, blockId); }
@@ -331,6 +334,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async dungeonPause(): Promise<void> { return dungeonApi.dungeonPause(this); }
   async dungeonResume(): Promise<void> { return dungeonApi.dungeonResume(this); }
   async craft(recipeId: string): Promise<GainList | null> { return dungeonApi.craft(this, recipeId); }
+  async benchTry(slots: readonly BenchSlot[]): Promise<BenchTryResult | null> { return dungeonApi.benchTry(this, slots); }
   async buyGear(id: ShopGearId): Promise<GainList | null> { return dungeonApi.buyGear(this, id); }
 
   // ---------- The mine and the forge (step 9c) ----------

@@ -8,6 +8,7 @@
 //   current tier highlighted, the next one with its bars and a Forge button. On a phone the two
 //   parts stack.
 // - Dye tub (SH1 + SH4, 3 Dec): crops (and coal) -> one of eight dyes; 4 clear glass + 1 dye -> 4 stained glass blocks. Items go into the bag.
+// - Bench (SH7 + GP3-3, 7 Dec; only with the benchTry hook): free-form discovery grid, ui/workshopBench.ts.
 
 import { rankName } from './rank.ts';
 import {
@@ -46,8 +47,10 @@ import { panelShell, priceTag, tabBar } from './panelShell.ts';
 import { pixelIcon, type IconName } from './pixelIcons.ts';
 import { stylePreviewUrl } from '../render/styleArt.ts';
 import { moneyWords } from './moneyWord.ts';
+import { createWorkshopBench } from './workshopBench.ts';
+import type { BenchSlot, BenchTryResult } from '@pixel-hotel/shared';
 
-export type WorkshopTab = 'crafting' | 'carpentry' | 'dye' | 'blacksmith' | 'forge';
+export type WorkshopTab = 'bench' | 'crafting' | 'carpentry' | 'dye' | 'blacksmith' | 'forge';
 
 export interface WorkshopHooks {
   /** qty (GP3-2 Max): how many copies in one tap; absent = 1. */
@@ -56,6 +59,8 @@ export interface WorkshopHooks {
   /** qty (GP3-2 Max): how many bars in one tap; absent = 1. */
   smelt(bar: BarId, qty?: number): void;
   forge(piece: GearPiece): void;
+  /** SH7: one bench try (GameAPI.benchTry). Absent = no Bench tab (the frozen 2D game). */
+  benchTry?(slots: readonly BenchSlot[]): Promise<BenchTryResult | null>;
 }
 
 export interface WorkshopPanel {
@@ -127,6 +132,11 @@ function rodOdds(m: Partial<Record<Rank, number>>): string {
 
 const barsText = (bars: GearPiece['bars']): [BarId, number][] => Object.entries(bars) as [BarId, number][];
 
+/** The picture of what a recipe makes. */
+export function recipeIconUrl(r: Recipe): string {
+  return r.makesKind === 'furniture' ? furnitureIconUrl(r.makes) : makesStyle(r) ? stylePreviewUrl(r.makesKind, r.makes) : materialIconUrl(r.makes as MaterialId);
+}
+
 export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): WorkshopPanel {
   const shell = panelShell(parent, 'workshop-panel', 'Workshop');
   const panel = shell.el;
@@ -134,10 +144,15 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
   shell.body.append(list);
   let tab: WorkshopTab = 'crafting';
   let player: Player | null = null;
+  const benchTry = hooks.benchTry;
+  const bench = benchTry
+    ? createWorkshopBench({ tryBench: benchTry, recipeRow: (r, p) => recipeRow(r, p), recipeIcon: recipeIconUrl, recipeName, redraw: () => draw() })
+    : null;
   const markTab = tabBar(
     shell.tabs,
     [
       ['crafting', 'hammer', 'Crafting'],
+      ...(hooks.benchTry ? ([['bench', 'stack', 'Bench']] as const) : []),
       ['carpentry', 'chair', 'Carpentry'],
       ['dye', 'pot', 'Dye tub'],
       ['blacksmith', 'potion', 'Potions'],
@@ -164,7 +179,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
 
   const recipeRow = (r: Recipe, p: Player): HTMLElement => {
     const row = el('div', 'catalog-row');
-    const icon = r.makesKind === 'furniture' ? img(furnitureIconUrl(r.makes)) : makesStyle(r) ? img(stylePreviewUrl(r.makesKind, r.makes)) : img(materialIconUrl(r.makes as MaterialId));
+    const icon = img(recipeIconUrl(r));
     const info = el('div', 'catalog-info');
     const kind = r.makesKind === 'furniture' ? furnitureSub(r.makes) : makesItem(r) ? itemSub(r) : r.makesKind === 'floor' ? 'Floor, yours forever' : 'Wall, yours forever';
     const needs = el('div', 'recipe-needs');
@@ -236,7 +251,10 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     const start = el('div', `forge-tier${current === null ? ' current' : ' done'}`);
     const startInfo = el('div', 'catalog-info');
     startInfo.append(el('div', 'catalog-name', START_PIECE[slot][0]), el('div', 'catalog-sub', START_PIECE[slot][1]));
-    start.append(startInfo);
+    // M-3: the start piece lines up with the tiers below (icon column + text), never a two-column banner.
+    const startIcon = el('div', 'slot empty forge-start-icon');
+    startIcon.append(pixelIcon(SLOT_ICON[slot]));
+    start.append(startIcon, startInfo);
     box.append(start);
     tiers.forEach((g, i) => {
       const state = i === currentIndex ? 'current' : i < currentIndex ? 'done' : g === next ? 'next' : 'locked';
@@ -253,7 +271,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       }
       t.append(iconSlot(img(gearIconUrl(g.id))), info);
       if (state === 'next') {
-        const b = textButton('Forge', () => hooks.forge(g));
+        const b = textButton('Forge', () => hooks.forge(g), 'forge-go');
         b.disabled = !canFor(g, p);
         t.append(b);
       }
@@ -271,7 +289,9 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     list.replaceChildren();
     const p = player;
     if (!p) return;
-    if (tab === 'crafting') {
+    if (tab === 'bench' && bench) {
+      bench.draw(list, p);
+    } else if (tab === 'crafting') {
       list.append(el('div', 'panel-info', 'Make crypt and lake furniture and styles from the materials you bring back.'));
       for (const r of recipesAt('crafting')) list.append(recipeRow(r, p));
     } else if (tab === 'carpentry') {

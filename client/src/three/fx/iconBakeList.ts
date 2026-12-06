@@ -175,6 +175,8 @@ export const FURNITURE_ICONS: readonly string[] = [
   // TW0 market decor set (models/market6.ts; bake: --set=furniture --only=market_)
   'market_stall', 'market_price_easel', 'market_crate_stack', 'market_scales', 'market_banner_pole', 'market_lantern_sign',
   'market_trade_sign', 'market_barrel_seat',
+  // C5 showcase pieces (models/showcase.ts; bake: --set=furniture --only=curio_shelf / best_catch_plaque)
+  'curio_shelf', 'best_catch_plaque',
 ];
 /** ICONS R11 kept 43 pieces on their old picture; ICONS R12 moved all of them to FURNITURE_ICONS (gold_ingot is an ORES charm, not a
  *  furniture bake). A piece whose world model loses its identity at 32 px goes back here, with the reason in a comment. */

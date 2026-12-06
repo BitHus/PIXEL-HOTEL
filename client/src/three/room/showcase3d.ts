@@ -1,0 +1,181 @@
+// C5 SHOWCASE PIECES in 3D (docs/PLAN-WAVE-C.md C5): draws what a Curio Shelf or a Best-Catch Plaque shows, on top of its own model.
+// The room's furniture is one merged batch (roomView.ts), so the things live in their own small group per piece that follows the
+// piece's model (its world matrix and its visibility: a cut-away wall hides its plaque too). No rules here: the shelf ids come with the
+// items (FurnitureItem.shown), the plaque's live record comes from GameAPI.getShowcase (shared/src/showcase.ts).
+// - shelf: each thing = its bag icon (the baked charm picture) standing upright on a small walnut foot, in its cubby;
+// - plaque: the fish = the SAME model as the held-up catch (game/catchShow3d.ts buildFish3d), and the record ("45 cm, 1.5 kg") on the brass plate.
+import * as THREE from 'three';
+import { getCatchType, isMaterialId, showKindOf, type FurnitureItem, type GameAPI, type PlaqueView } from '@pixel-hotel/shared';
+import { materialIconUrl } from '../../ui/itemIcon.ts';
+import { buildFish3d } from '../game/catchShow3d.ts';
+import { PLAQUE_TEXT_SPOT, SHOWCASE_SPOTS } from '../models/showcase.ts';
+import type { RoomView3d } from './roomView.ts';
+
+/** Size of a thing's picture on a shelf (units; a cubby is about 0.5 wide). */
+const THING = 0.34;
+/** The plaque fish is scaled to about this many units long. */
+const FISH_SCALE = 0.45;
+
+const loader = new THREE.TextureLoader();
+const textures = new Map<string, THREE.Texture>();
+const iconMats = new Map<string, THREE.MeshBasicMaterial>();
+const PLANE = new THREE.PlaneGeometry(THING, THING);
+const FOOT = new THREE.CylinderGeometry(0.07, 0.09, 0.04, 10);
+const FOOT_MAT = new THREE.MeshStandardMaterial({ color: '#5d3a28', roughness: 0.8 });
+
+function iconMat(id: string): THREE.MeshBasicMaterial | null {
+  if (!isMaterialId(id)) return null;
+  let m = iconMats.get(id);
+  if (!m) {
+    let t = textures.get(id);
+    if (!t) {
+      t = loader.load(materialIconUrl(id));
+      t.colorSpace = THREE.SRGBColorSpace;
+      textures.set(id, t);
+    }
+    m = new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide });
+    iconMats.set(id, m);
+  }
+  return m;
+}
+
+/** The record text on the brass plate (a small canvas; dark walnut letters). */
+function plateText(line: string): THREE.Mesh {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 56;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#4a2a1c';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  let size = 36;
+  g.font = `${size}px 'Pixelify Sans', monospace`;
+  while (size > 14 && g.measureText(line).width > 240) g.font = `${(size -= 2)}px 'Pixelify Sans', monospace`;
+  g.fillText(line, 128, 30);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(PLAQUE_TEXT_SPOT.w, PLAQUE_TEXT_SPOT.h), new THREE.MeshBasicMaterial({ map: t, transparent: true }));
+  mesh.position.set(PLAQUE_TEXT_SPOT.x, PLAQUE_TEXT_SPOT.y, PLAQUE_TEXT_SPOT.z);
+  mesh.userData.own = true;
+  return mesh;
+}
+
+function shelfThings(item: FurnitureItem): THREE.Group {
+  const g = new THREE.Group();
+  const spots = SHOWCASE_SPOTS[item.typeId] ?? [];
+  (item.shown?.ids ?? []).forEach((id, i) => {
+    const at = spots[i];
+    const m = id && at ? iconMat(id) : null;
+    if (!m || !at) return;
+    const foot = new THREE.Mesh(FOOT, FOOT_MAT);
+    foot.position.set(at.x, at.y + 0.02, at.z);
+    const pic = new THREE.Mesh(PLANE, m);
+    pic.position.set(at.x, at.y + 0.04 + THING / 2, at.z + 0.01);
+    g.add(foot, pic);
+  });
+  return g;
+}
+
+function plaqueThings(item: FurnitureItem, v: PlaqueView | null): THREE.Group {
+  const g = new THREE.Group();
+  const at = SHOWCASE_SPOTS[item.typeId]?.[0];
+  if (!v || !at) return g;
+  let colors: readonly string[] = [];
+  try {
+    colors = getCatchType(v.id).icon.colors;
+  } catch {
+    colors = [];
+  }
+  const fish = buildFish3d(v.id, colors);
+  fish.scale.setScalar(FISH_SCALE);
+  fish.position.set(at.x, at.y, at.z);
+  g.add(fish, plateText(v.line));
+  return g;
+}
+
+/** Frees what a group made for itself (the plate text); shared geometry, fish parts and icon materials stay cached. */
+function dropOwn(g: THREE.Object3D): void {
+  g.traverse((o) => {
+    if (!o.userData.own) return;
+    const m = o as THREE.Mesh;
+    m.geometry.dispose();
+    const mat = m.material as THREE.MeshBasicMaterial;
+    mat.map?.dispose();
+    mat.dispose();
+  });
+}
+
+export interface Showcase3d {
+  /** The room's items changed (or a showcase was filled): rebuild what changed. */
+  sync(): void;
+  /** Every frame: the things follow their piece's model (and a new item list re-syncs by itself). */
+  update(): void;
+}
+
+export function setupShowcase3d(h: { scene: THREE.Scene; view: RoomView3d; api: GameAPI }): Showcase3d {
+  const root = new THREE.Group();
+  root.name = 'showcase-things';
+  h.scene.add(root);
+  const pieces = new Map<number, { key: string; g: THREE.Group }>();
+  let gen = 0;
+
+  const drop = (uid: number): void => {
+    const p = pieces.get(uid);
+    if (!p) return;
+    root.remove(p.g);
+    dropOwn(p.g);
+    pieces.delete(uid);
+  };
+
+  const sync = (): void => {
+    const run = ++gen;
+    const keep = new Set<number>();
+    for (const item of h.view.items) {
+      const kind = showKindOf(item.typeId);
+      if (!kind) continue;
+      keep.add(item.uid);
+      const key = JSON.stringify(item.shown?.ids ?? []);
+      if (kind === 'items') {
+        if (pieces.get(item.uid)?.key === key) continue;
+        drop(item.uid);
+        const g = shelfThings(item);
+        g.matrixAutoUpdate = false;
+        root.add(g);
+        pieces.set(item.uid, { key, g });
+      } else {
+        // The plaque: its record is read live (a better catch changes it), so it asks every sync.
+        void h.api.getShowcase(item.uid).then((v) => {
+          if (run !== gen) return;
+          const k = `${key}|${v?.plaque?.line ?? ''}`;
+          if (pieces.get(item.uid)?.key === k) return;
+          drop(item.uid);
+          const g = plaqueThings(item, v?.plaque ?? null);
+          g.matrixAutoUpdate = false;
+          root.add(g);
+          pieces.set(item.uid, { key: k, g });
+        });
+      }
+    }
+    for (const uid of [...pieces.keys()]) if (!keep.has(uid)) drop(uid);
+  };
+
+  let seenItems: readonly FurnitureItem[] | null = null;
+  const update = (): void => {
+    // RoomView3d.setItems makes a new list on every change (a move, a room change, a thing put on a shelf): then the things follow.
+    if (h.view.items !== seenItems) {
+      seenItems = h.view.items;
+      sync();
+    }
+    for (const [uid, p] of pieces) {
+      const model = h.view.model(uid);
+      p.g.visible = model?.visible === true;
+      if (model && p.g.visible) {
+        model.updateWorldMatrix(true, false);
+        p.g.matrix.copy(model.matrixWorld);
+        p.g.matrixWorldNeedsUpdate = true;
+      }
+    }
+  };
+
+  return { sync, update };
+}

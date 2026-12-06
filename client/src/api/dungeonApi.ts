@@ -31,6 +31,9 @@ import {
   type RunUpdate,
   type RunView,
   type ShopGearId,
+  tryBench,
+  type BenchSlot,
+  type BenchTryResult,
 } from '@pixel-hotel/shared';
 import { caveMineDebug } from './caveDebug.ts';
 import { dodgeRunOption } from './dodgeFlag.ts';
@@ -78,6 +81,14 @@ export const dungeonApi = {
     const recipe = RECIPES.find((r) => r.id === recipeId);
     const next = recipe ? craftRecipe(recipe, h.state, h.now()) : null;
     return next ? h.commitGains(next) : null;
+  },
+
+  /** SH7 + GP3-3: one try on the Workshop bench (shared/src/bench.ts); saves only when the notes changed. */
+  async benchTry(h: LocalGameAPI, slots: readonly BenchSlot[]): Promise<BenchTryResult | null> {
+    const out = tryBench(h.state.player, slots);
+    if (!out) return null;
+    if (out.player !== h.state.player) h.commit({ ...h.state, player: out.player });
+    return out.result;
   },
 
   async buyGear(h: LocalGameAPI, id: ShopGearId): Promise<GainList | null> {

@@ -44,6 +44,8 @@ import { setGuideHand, setGuideMoveMode } from './game/guideCard3d.ts';
 import type { Inventory3d } from './game/inventory3d.ts';
 import { setupDartsSwipe3d } from './game/dartsSwipe3d.ts';
 import { setupItemUse3d } from './game/itemUse3d.ts';
+import { setupShowcasePanel3d } from './game/showcasePanel3d.ts';
+import { setupShowcase3d } from './room/showcase3d.ts';
 import { WORLD_MODE_KEY, worldModeOf } from './game/oneWorld.ts';
 import { setupProgress3d, type Progress3d } from './game/progress3d.ts';
 import { setupRoomDrops3d } from './game/roomDrops3d.ts';
@@ -301,6 +303,9 @@ async function start(): Promise<void> {
   // The cat and the usable pieces (lamps, music box, the bard's stool, the pet basket): their own modules.
   const cat = setupCat3d({ api, scene: stage.scene, view, me, ui, toast, sfx: (n) => audio3d.sfx(n) });
   const usables = setupItemUse3d({ api, scene: stage.scene, view, panels, toast, sfx: (n) => audio3d.sfx(n), tune: (n) => audio3d.tune(n), itemsChanged, night: () => stage.night, petAdopted: (n) => cat.setPet(n), renamePet: () => void cat.rename() });
+  // C5 SHOWCASE PIECES: what a curio shelf / best-catch plaque shows (room/showcase3d.ts) and its panel (game/showcasePanel3d.ts).
+  const showcaseThings = setupShowcase3d({ scene: stage.scene, view, api });
+  const showcase = setupShowcasePanel3d({ api, ui, panels, toast, view, itemsChanged, sfx: () => audio3d.sfx('place') });
   // TAP FORGIVENESS (game/tapForgive3d.ts): a near miss aims at the nearest usable thing (NOTES 3D TAP FORGIVENESS).
   const forgive = setupTapForgive3d({ view, rayAt, toScreen, tavern: () => (view.room.kind === 'shop' ? tavern.store.view : null), pourWaiting: () => tavern.pour.waiting });
   // DARTS 2.0 (game/dartsSwipe3d.ts): drag from a dartboard = aimed throw; a plain press keeps the one-tap throw.
@@ -385,7 +390,7 @@ async function start(): Promise<void> {
   }) : null;
   if (glass) hud.addSignButton(glass.button);
   const input = setupInputRouter3d({
-    api, canvas: stage.canvas, ui, panels, menu: hud.menu, rig, view, me, modes, rayAt, runOn, realm, build, paint, blocks, lake, places, cat, usables, forgive, inventory,
+    api, canvas: stage.canvas, ui, panels, menu: hud.menu, rig, view, me, modes, rayAt, runOn, realm, build, paint, blocks, lake, places, cat, usables, showcase, forgive, inventory,
     walked: () => (first.walked = true),
     mineOrCrypt: () => mine.active || crypt.active,
     pour: tavern.pour.control,
@@ -397,13 +402,13 @@ async function start(): Promise<void> {
   const rotate = setupRotateControl3d(ui, () => runOn() ?? rig);
 
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
-  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, usables, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer } });
+  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, usables, showcase, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer } });
 
   // THE ONE FRAME LOOP (core/frameLoop3d.ts): the guides tick in it too (no extra animation loops or intervals).
   startFrameLoop3d({
     api, stage, rig, view, me, panels, first, input, stats, mine, crypt, realm, places, build, blocks, particles, roomDrops, usables, cat, popups, emotes,
     controls: modes.controls,
-    ticks: [(now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now)],
+    ticks: [() => showcaseThings.update(), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now)],
   });
   // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
   if (startsOnSquare(game.fresh, squareEnabled())) askGoSquare();

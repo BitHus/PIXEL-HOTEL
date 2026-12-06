@@ -76,6 +76,8 @@ import type { NavGrid } from './nav.ts';
 import { GAG_MOMENTS, maybeSay, reactionMoment, talkChance, type NpcMoment, type TalkMoment } from './npcTalk.ts';
 import type { Room } from './room.ts';
 import { tavernAppeal } from './appeal.ts';
+import { showcaseNear } from './showcase.ts';
+import { SHOWCASE_TALK_CELLS, SHOWCASE_TALK_SHARE } from './config/showcase.ts';
 import {
   chooseOrder,
   coinsFor,
@@ -449,6 +451,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
     lineFree ??= reachable(g, door, freeTavernSeats(s.tavern, seats, w.seatsTaken));
     return lineFree.find((k) => !claimed.has(seatKey(k)));
   };
+  const hasShowcase = w.items.some((i) => i.roomId === w.room.id && i.shown !== undefined);
   /** Maybe a line at the table: a toast or a word about the drink while eating with someone, else small talk. */
   const tableTalk = (c: Guest): Guest => {
     const talkIn = c.talkInMs - dtMs;
@@ -462,7 +465,9 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
     const inGroup = all.some((o) => o.id !== c.id && o.groupId === c.groupId);
     const ambient: NpcMoment | null =
       extra < TALK_CHANCE.ambient ? (all.length >= 4 ? 'busy' : all.length <= 1 ? 'quiet' : inGroup ? 'group_chat' : null) : extra < TALK_CHANCE.ambient + TALK_CHANCE.gag ? GAG_MOMENTS[Math.floor(rng() * GAG_MOMENTS.length) % GAG_MOMENTS.length]! : null;
-    sayOut(c, ambient ?? (remark ? 'lovely' : c.phase !== 'eat' ? 'table_talk' : mates && rng() < 0.5 ? 'toast' : 'drink_talk'), 'table');
+    // C5: a guest near a filled showcase piece talks about it now and then (no rng is drawn while the room has none: old runs stay the same).
+    const showOff = !ambient && !remark && hasShowcase && showcaseNear(w.items, w.room.id, c, SHOWCASE_TALK_CELLS) && rng() < SHOWCASE_TALK_SHARE;
+    sayOut(c, ambient ?? (showOff ? 'showcase' : remark ? 'lovely' : c.phase !== 'eat' ? 'table_talk' : mates && rng() < 0.5 ? 'toast' : 'drink_talk'), 'table');
     return { ...c, talkInMs: between(rng, GUEST_TALK_MIN_MS, GUEST_TALK_MAX_MS) };
   };
 

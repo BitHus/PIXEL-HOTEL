@@ -158,6 +158,12 @@ export function setupProgress3d(h: Progress3dHooks) {
       toast(ok ? `${piece.name}: yours forever.` : 'You need more bars.');
       await after();
     },
+    // SH7 + GP3-3: the Bench tab; the refresh hands the panel the player with the new bench notes.
+    benchTry: async (slots) => {
+      const r = await api.benchTry(slots);
+      if (r) await after();
+      return r;
+    },
   });
   panels.add('workshop', workshop.el);
 

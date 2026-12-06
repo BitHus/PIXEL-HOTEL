@@ -38,6 +38,7 @@ export * from './config/carnival.ts';
 export * from './config/sweep.ts';
 export * from './config/bardBeat.ts';
 export * from './config/dodge.ts';
+export * from './config/bench.ts';
 
 
 // ---------- The tavern (step 9t) ----------
@@ -225,3 +226,4 @@ export * from './config/visitors.ts';
 export * from './config/nameplates.ts';
 export * from './config/bookCounts.ts';
 export * from './config/trophies.ts';
+export * from './config/showcase.ts';

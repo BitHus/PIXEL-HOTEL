@@ -77,6 +77,20 @@ describe('the Blacksmith and crafting', () => {
     expect(inv.materials).toEqual({});
     expect(inv.furniture.map((i) => i.typeId)).toEqual(['bone_chair']);
   });
+
+  it('SH7 bench: a try takes nothing, records a right set, saves it, and refuses what the bag does not hold', async () => {
+    const s = stateWith(0);
+    const { api, storage } = open({ ...s, player: { ...s.player, materials: { bone: 6, wood: 2 } } });
+    expect(await api.benchTry([{ id: 'bone', n: 7 }])).toBeNull();
+    expect(await api.benchTry([])).toBeNull();
+    expect(await api.benchTry([{ id: 'bone', n: 5 }, { id: 'wood', n: 2 }])).toMatchObject({ hint: 'count', fresh: [] });
+    expect((await api.getPlayer()).benchMisses).toEqual({ bone_chair: 1 });
+    expect(await api.benchTry([{ id: 'bone', n: 6 }, { id: 'wood', n: 2 }])).toMatchObject({ hint: 'match', fresh: ['bone_chair', 'antler_mount'] });
+    const p = await api.getPlayer();
+    expect(p.materials).toEqual({ bone: 6, wood: 2 });
+    expect(p.benchFound).toEqual(['bone_chair', 'antler_mount']);
+    expect(await LocalGameAPI.open(storage, clock, seededRng(1)).api.getPlayer()).toMatchObject({ benchFound: ['bone_chair', 'antler_mount'] });
+  });
 });
 
 describe('a run in the game', () => {

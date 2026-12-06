@@ -147,6 +147,8 @@ export interface InputRouter3dHooks {
   places: Places3d;
   cat: Cat3d;
   usables: ItemUse3d;
+  /** C5: a tap on a showcase piece (curio shelf, plaque) opens its panel (game/showcasePanel3d.ts). */
+  showcase?: { tap(ray: THREE.Raycaster): boolean };
   forgive: TapForgive3d;
   inventory: Inventory3d;
   /** The tavern's pour (a press anywhere in the tavern while a pour waits). */
@@ -316,6 +318,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       const ground = view.groundPoint(r);
       if (seatedNow() && tapsSelf(r)) return standUp();
       if (usables.tap(r)) return;
+      if (h.showcase?.tap(r)) return;
       if (places.current.tap(r, ground)) return;
       if (blocks.tap(at)) return;
       if (places.tapDoor(r, ground)) return;

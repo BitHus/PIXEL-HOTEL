@@ -1,0 +1,69 @@
+/* C5 SHOWCASE PANEL (game/showcasePanel3d.ts): three ledge slots, a list of bag things or fish records. Lantern Dark panel; touch >= 44 px. */
+.showcase-slots {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 8px 0;
+}
+.showcase-slot,
+.showcase-choice {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 6px;
+  font: inherit;
+  font-family: var(--font);
+  color: inherit;
+  background: rgba(0, 0, 0, 0.25);
+  border: 2px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  cursor: pointer;
+  text-align: left;
+}
+.showcase-slot {
+  flex-direction: column;
+  justify-content: center;
+  text-align: center;
+}
+.showcase-slot.on {
+  border-color: var(--accent, #f09f42);
+}
+.showcase-icon {
+  width: 32px;
+  height: 32px;
+  flex: none;
+}
+.showcase-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.showcase-icon.empty {
+  border: 2px dashed rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+}
+.showcase-name {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.showcase-count {
+  opacity: 0.8;
+  white-space: nowrap;
+}
+.showcase-choices {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 4px;
+}
+.showcase-record {
+  margin: 8px 0;
+  font-size: 1.1em;
+}
+.showcase-off {
+  min-height: 44px;
+  margin-bottom: 8px;
+}

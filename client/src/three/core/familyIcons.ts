@@ -87,6 +87,8 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   // TW0 market decor set (fx/iconBakeList.ts FURNITURE_ICONS, baked from models/market6.ts)
   'market_stall', 'market_price_easel', 'market_crate_stack', 'market_scales', 'market_banner_pole', 'market_lantern_sign',
   'market_trade_sign', 'market_barrel_seat',
+  // C5 showcase pieces (fx/iconBakeList.ts FURNITURE_ICONS, baked from models/showcase.ts)
+  'curio_shelf', 'best_catch_plaque',
 ];
 
 // Vite needs a literal pattern: every icon PNG gets a URL (assets only, nothing is fetched at boot); familyIconUrls keeps only the listed ids.

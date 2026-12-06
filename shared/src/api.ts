@@ -15,6 +15,7 @@ import type { NewPlayerChoice } from './newPlayer.ts';
 import type { Avatar, AvatarLook } from './avatar.ts';
 import type { Room } from './room.ts';
 import type { WorldType } from './worldType.ts';
+import type { ShowcaseView } from './showcase.ts';
 import type { SideWall, SnapMode } from './freePlace.ts';
 import type { NightCard, NightRefusal } from './tavernNight.ts';
 import type { RenownView } from './renown.ts';
@@ -60,6 +61,7 @@ import type { LowStockMark } from './refill.ts';
 import type { TavernEvent } from './guests.ts';
 import type { TrayMug } from './tray.ts';
 import type { SplicePreview } from './splice.ts';
+import type { BenchSlot, BenchTryResult } from './bench.ts';
 import type { RealmGameAPI } from './realm/api.ts';
 
 /** ROOM DROPS: the drops of the room you are in after a step, and what happened in it. */
@@ -442,6 +444,10 @@ export interface GameAPI extends RealmGameAPI {
   applyStyle(roomId: number, kind: StyleKind, id: string): Promise<Room | null>;
   /** TW0 / R5-1: tags one of the player's visitable rooms (the suite) with a world type, or clears it with null (free). Null = refused. */
   setWorldType(roomId: number, type: WorldType | null): Promise<Room | null>;
+  /** C5 SHOWCASE: what a placed showcase piece (curio shelf, best-catch plaque) shows and may show. Null = not a placed showcase piece. */
+  getShowcase(uid: number): Promise<ShowcaseView | null>;
+  /** C5: puts a bag thing (shelf; ONE moves out of the bag, ledger display) or a recorded fish species (plaque) on a slot, or takes it off with null. Null = refused. */
+  setShown(uid: number, slot: number, id: string | null): Promise<{ view: ShowcaseView; items: FurnitureItem[] } | null>;
   /** Paints the floor cells of a rectangle of cells (corners inclusive) with an unlocked floor style (free; step BG1). */
   paintFloor(roomId: number, from: { c: number; r: number }, to: { c: number; r: number }, id: string): Promise<Room | null>;
   /**
@@ -501,6 +507,8 @@ export interface GameAPI extends RealmGameAPI {
   dungeonResume(): Promise<void>;
   /** Crafts a recipe (shared/data/recipes.json). Null without all ingredients; else what it made (a style recipe: empty list). */
   craft(recipeId: string): Promise<GainList | null>;
+  /** SH7 + GP3-3: tries a set on the Workshop bench (bench.ts): a right set records its recipes in Player.benchFound, a miss counts toward the nearest one. Takes and gives nothing. Null for a bad bench or one the bag does not hold. */
+  benchTry(slots: readonly BenchSlot[]): Promise<BenchTryResult | null>;
   /** Buys gear or a potion in the Blacksmith. Null if owned, at the potion limit, or gold is short. */
   buyGear(id: ShopGearId): Promise<GainList | null>;
   // ---------- Step 9t: the tavern ----------

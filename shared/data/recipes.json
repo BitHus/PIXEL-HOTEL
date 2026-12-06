@@ -62,5 +62,6 @@
   {"id": "blue_glass", "makes": "blue_glass", "makesKind": "material", "qty": 4, "station": "dye", "inputs": {"glass": 4, "blue_dye": 1}},
   {"id": "purple_glass", "makes": "purple_glass", "makesKind": "material", "qty": 4, "station": "dye", "inputs": {"glass": 4, "purple_dye": 1}},
   {"id": "white_glass", "makes": "white_glass", "makesKind": "material", "qty": 4, "station": "dye", "inputs": {"glass": 4, "white_dye": 1}},
-  {"id": "black_glass", "makes": "black_glass", "makesKind": "material", "qty": 4, "station": "dye", "inputs": {"glass": 4, "black_dye": 1}}
+  {"id": "black_glass", "makes": "black_glass", "makesKind": "material", "qty": 4, "station": "dye", "inputs": {"glass": 4, "black_dye": 1}},
+  {"id": "best_catch_plaque", "makes": "best_catch_plaque", "makesKind": "furniture", "inputs": {"wood": 3, "resin": 1}}
 ]

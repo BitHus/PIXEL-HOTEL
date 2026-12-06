@@ -87,8 +87,8 @@ describe('TP1 trophies: data', () => {
       dyes: 8,
       enemies: 5,
       spoils: 21,
-      carpenter: 44,
-      market: 68, // TW0: + the 8 market decor pieces (catalog furniture)
+      carpenter: 45, // C5: + best_catch_plaque (crafted)
+      market: 69, // TW0: + the 8 market decor pieces (catalog furniture); C5: + curio_shelf
       claw: 16,
       splice_recipes: 45,
       splice_seeds: 49,
@@ -232,7 +232,7 @@ describe('TP1 trophies: state and claim', () => {
   });
 
   it('10. Book hygiene: the Furniture tab, the Book total and New! never include a trophy', () => {
-    expect(bookEntries('furniture')).toHaveLength(159); // TW0: + 8 market decor pieces
+    expect(bookEntries('furniture')).toHaveLength(161); // TW0: + 8 market decor pieces; C5: + curio_shelf, best_catch_plaque
     expect(bookEntries('furniture').some((e) => isTrophy(e.id))).toBe(false);
     const full = fill(fresh(), set('fish'));
     const before = bookTotal(full.player.seen, full.player.splicesFound);

@@ -1,0 +1,140 @@
+// C5 SHOWCASE PANEL (docs/PLAN-WAVE-C.md C5): a tap on a Curio Shelf or a Best-Catch Plaque in play mode opens this panel.
+// Shelf: three slots on top (tap one to pick it), the bag things below (tap = put ONE on that slot; a thing already there goes back).
+// Plaque: the record it shows, then every species you hold a record of (heaviest first). One tap each way, one GameAPI call per tap
+// (getShowcase / setShown); the panel redraws from what comes back. No rules here (shared/src/showcase.ts).
+import type * as THREE from 'three';
+import { getFurnitureType, isMaterialId, showKindOf, type FurnitureItem, type GameAPI, type ShowChoice, type ShowcaseView } from '@pixel-hotel/shared';
+import { el } from '../../ui/dom.ts';
+import { materialIconUrl } from '../../ui/itemIcon.ts';
+import { panelShell } from '../../ui/panelShell.ts';
+import type { Panels } from '../../ui/panels.ts';
+import { rankClassOf } from '../../ui/rank.ts';
+import type { Toast } from '../../ui/toast.ts';
+import type { RoomView3d } from '../room/roomView.ts';
+import './showcasePanel3d.css';
+
+export interface ShowcasePanelHooks {
+  api: GameAPI;
+  ui: HTMLElement;
+  panels: Panels;
+  toast: Toast;
+  view: RoomView3d;
+  /** The GameAPI answered with new items (a thing went on or off): the room, build mode and the bag follow (main.ts itemsChanged). */
+  itemsChanged(items: FurnitureItem[]): void;
+  /** A soft click on a change (optional). */
+  sfx?(): void;
+}
+
+export interface ShowcasePanel3d {
+  /** A play-mode tap: true when it hit a showcase piece (the panel opens). */
+  tap(ray: THREE.Raycaster): boolean;
+  open(uid: number): void;
+}
+
+function icon(id: string): HTMLElement {
+  const box = el('span', 'showcase-icon');
+  if (isMaterialId(id)) {
+    const img = el('img');
+    img.src = materialIconUrl(id);
+    img.alt = '';
+    box.append(img);
+  }
+  return box;
+}
+
+export function setupShowcasePanel3d(h: ShowcasePanelHooks): ShowcasePanel3d {
+  const shell = panelShell(h.ui, 'showcase-panel', 'Showcase');
+  h.panels.add('showcase', shell.el);
+  let uid: number | null = null;
+  let slot = 0;
+  let busy = false;
+
+  const draw = (v: ShowcaseView): void => {
+    shell.title.textContent = getFurnitureType(v.typeId).name;
+    shell.body.replaceChildren();
+    if (v.kind === 'items') {
+      shell.body.append(el('div', 'panel-info', 'Pick a ledge, then a thing from your bag. It waits here, out of the bag, until you take it off or pick the shelf up.'));
+      const row = el('div', 'showcase-slots');
+      v.slots.forEach((s, i) => {
+        const b = el('button', `showcase-slot${i === slot ? ' on' : ''}${s ? ` ${rankClassOf(s.rank)}` : ''}`);
+        b.type = 'button';
+        b.setAttribute('aria-pressed', String(i === slot));
+        b.append(s ? icon(s.id) : el('span', 'showcase-icon empty'), el('span', 'showcase-name', s ? s.name : 'Empty'));
+        b.addEventListener('click', () => {
+          slot = i;
+          draw(v);
+        });
+        row.append(b);
+      });
+      shell.body.append(row);
+      if (v.slots[slot]) {
+        const off = el('button', 'btn showcase-off', 'Take off');
+        off.type = 'button';
+        off.addEventListener('click', () => set(slot, null));
+        shell.body.append(off);
+      }
+      shell.body.append(el('h3', '', 'From your bag'));
+      shell.body.append(choiceList(v.choices, (c) => set(slot, c.id), 'Your bag is empty.'));
+    } else {
+      const p = v.plaque;
+      shell.body.append(p ? el('div', `showcase-record ${rankClassOf(p.rank)}`, `${p.name}: ${p.line}`) : el('div', 'panel-info', 'Pick a fish you hold a record of. The plaque updates itself when you beat it.'));
+      if (p) {
+        const off = el('button', 'btn showcase-off', 'Take down');
+        off.type = 'button';
+        off.addEventListener('click', () => set(0, null));
+        shell.body.append(off);
+      }
+      shell.body.append(el('h3', '', 'Your records'));
+      shell.body.append(choiceList(v.choices, (c) => set(0, c.id), 'No fish records yet. Catch one at the lake.'));
+    }
+  };
+
+  const choiceList = (choices: readonly ShowChoice[], pick: (c: ShowChoice) => void, empty: string): HTMLElement => {
+    if (choices.length === 0) return el('div', 'panel-info', empty);
+    const list = el('div', 'showcase-choices');
+    for (const c of choices) {
+      const b = el('button', `showcase-choice ${rankClassOf(c.rank)}`);
+      b.type = 'button';
+      b.append(icon(c.id), el('span', 'showcase-name', c.name), el('span', 'showcase-count', c.line ?? (c.count !== undefined ? `x${c.count}` : '')));
+      b.addEventListener('click', () => pick(c));
+      list.append(b);
+    }
+    return list;
+  };
+
+  const set = (s: number, id: string | null): void => {
+    if (uid === null || busy) return;
+    busy = true;
+    void h.api
+      .setShown(uid, s, id)
+      .then((r) => {
+        if (!r) return void h.toast('That cannot go there now.');
+        h.sfx?.();
+        h.itemsChanged(r.items);
+        draw(r.view);
+      })
+      .finally(() => {
+        busy = false;
+      });
+  };
+
+  const open = (u: number): void => {
+    void h.api.getShowcase(u).then((v) => {
+      if (!v) return;
+      if (uid !== u) slot = Math.max(0, v.slots.findIndex((s) => s === null));
+      uid = u;
+      draw(v);
+      h.panels.show('showcase');
+    });
+  };
+
+  return {
+    tap(ray) {
+      const item = h.view.pick(ray);
+      if (!item || !showKindOf(item.typeId)) return false;
+      open(item.uid);
+      return true;
+    },
+    open,
+  };
+}

@@ -12,6 +12,10 @@ import {
   type Avatar,
   applyStyle,
   setWorldType,
+  setShown,
+  showcaseView,
+  returnOrphanShown,
+  type ShowcaseView,
   type WorldType,
   paintFloor,
   canPickUp,
@@ -197,6 +201,20 @@ export const roomsApi = {
     return h.roomById(roomId);
   },
 
+  /** C5 SHOWCASE: only pieces in a room of the player (the one you stand in or any other of yours). */
+  async getShowcase(h: LocalGameAPI, uid: number): Promise<ShowcaseView | null> {
+    return showcaseView(h.state, uid);
+  },
+
+  async setShown(h: LocalGameAPI, uid: number, slot: number, id: string | null): Promise<{ view: ShowcaseView; items: FurnitureItem[] } | null> {
+    if (typeof id !== 'string' && id !== null) return null;
+    const next = setShown(h.state, uid, slot, id, h.now());
+    const view = next && showcaseView(next, uid);
+    if (!next || !view) return null;
+    h.commit(next);
+    return { view, items: h.visibleItems() };
+  },
+
   async paintFloor(h: LocalGameAPI, roomId: number, from: { c: number; r: number }, to: { c: number; r: number }, id: string): Promise<Room | null> {
     const next = paintFloor(h.state, roomId, from, to, id);
     if (!next) return null;
@@ -264,7 +282,8 @@ export const roomsApi = {
 
   setItems(h: LocalGameAPI, items: FurnitureItem[]): FurnitureItem[] {
     // A barrel or stove that left the tavern gives its crops back to the bag.
-    let next = returnOrphanStash(returnOrphanCasks(returnOrphanTaps(returnOrphanCooks(returnOrphanBrews({ ...h.state, items }, h.now()), h.now()), h.now()), h.now()), h.now());
+    // C5: a showcase piece that left its room gives its shelf things back to the bag first.
+    let next = returnOrphanStash(returnOrphanCasks(returnOrphanTaps(returnOrphanCooks(returnOrphanBrews(returnOrphanShown({ ...h.state, items }, h.now()), h.now()), h.now()), h.now()), h.now()), h.now());
     if (h.state.currentRoomId === next.tavern.roomId) {
       h.tavernGrid = null;
       next = repathGuests(next, h.tavernWorld(next));
