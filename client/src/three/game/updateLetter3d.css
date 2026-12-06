@@ -60,6 +60,8 @@
 #ui:has(.em3d-back:not([hidden])) .letter-env,
 #ui:has(.letter-card:not([hidden])) .letter-env,
 #ui:has(.g2.forced) .letter-env:not(.letter-env-welcome) { visibility: hidden; pointer-events: none; }
+/* POLISH 7 DEC: build mode puts Pieces + Snap to grid in this same left column (top 112 / 164): the disc lay on the 'P' of Pieces. */
+#ui:has(.pieces-btn:not([hidden])) .letter-env { visibility: hidden; pointer-events: none; }
 /* The square and the lake / realm water views: the disc floats over the scene there (tester 3 Dec C 6), so it waits out of sight. */
 /* TESTER 4 DEC DAY #2: a new save starts on the square, so the WELCOME disc shows there (in the left column, under the guide lane); the
    panel / question / wheel rules above still hide it. */

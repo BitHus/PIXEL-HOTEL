@@ -2289,10 +2289,18 @@
 
 .room-star-tip {
   padding: 4px 6px 4px 8px;
-  background: var(--cream);
+  /* POLISH 7 DEC: was var(--cream); inside a Lantern Dark panel the text is cream too, so the tip was an empty cream box. --parch is
+     the panel's own surface token (cream in 2D, night in 3D), so the text always reads. */
+  background: var(--parch);
+  color: var(--text);
   box-shadow: inset 3px 0 0 var(--candle), 0 0 0 1px var(--wood);
   font-size: var(--fs-sm);
   line-height: 16px;
+}
+
+/* POLISH 7 DEC: 'Theme' read as the first word of the sentence after it ('Theme No theme yet'); now a bold label like 'Comfort'. */
+.room-theme-label {
+  font-weight: 700;
 }
 
 /* ---------- While the avatar walks, the first-steps card keeps only its seal and pips ---------- */

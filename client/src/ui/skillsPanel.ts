@@ -142,8 +142,11 @@ export function createSkillsPanel(parent: HTMLElement, hooks: SkillsHooks): Skil
     const action = el('div', 'skill-action');
     if (maxed) action.append(el('span', 'skill-done', 'Max'));
     else if (notActiveYet(n)) action.append(el('span', 'skill-done', 'Soon'));
-    else {
-      const buy = textButton(n.problem !== null && lock ? 'Locked' : `Learn (${n.nextCost})`, () => void learn(n), n.problem === null ? 'primary' : '');
+    else if (n.problem !== null && lock) {
+      // POLISH 7 DEC (LF7): a locked node is a quiet tag beside its name, not a dead 44 px button on its own row (the lock line says why).
+      name.append(el('span', 'skill-locked-tag', 'Locked'));
+    } else {
+      const buy = textButton(`Learn (${n.nextCost})`, () => void learn(n), n.problem === null ? 'primary' : '');
       buy.disabled = n.problem !== null || busy;
       buy.title = lock || `Costs ${n.nextCost} skill point${n.nextCost === 1 ? '' : 's'}`;
       action.append(buy);
@@ -171,7 +174,7 @@ export function createSkillsPanel(parent: HTMLElement, hooks: SkillsHooks): Skil
     head.replaceChildren(
       el('span', 'skills-branch', BRANCH_NAMES[tab]),
       el('span', 'skills-points', `Skill points: ${v.free} free`),
-      el('span', 'skills-spent', `${v.spent} spent of ${v.earned} earned (1 per level from 2, +1 per Book reward up to 4, +1 per 5 achievements up to 5)`),
+      el('span', 'skills-spent', `${v.spent} spent of ${v.earned} earned. Points come from levels, Book rewards and achievements.`),
     );
     const out: HTMLElement[] = [];
     for (let ring = 1; ring <= 5; ring++) {

@@ -56,6 +56,9 @@
 .skill-card .skill-name { overflow-wrap: break-word; }
 :root[data-size='phone'] .skill-card .skill-action { grid-column: 1 / -1; justify-self: end; display: flex; gap: 8px; }
 .skill-name { font-weight: bold; }
+/* POLISH 7 DEC (LF7): a locked node shows a small slate tag beside its name (no dead button row); an empty action row takes no room. */
+.skill-locked-tag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: 0.72em; font-weight: normal; vertical-align: 1px; color: #c0cbdc; background: rgba(58, 68, 102, 0.45); box-shadow: 0 0 0 1px #5a6988; }
+.skill-card .skill-action:empty { display: none; }
 .skill-pips { letter-spacing: 2px; margin-left: 6px; }
 .skill-text, .skill-lock, .skill-note { font-size: 0.8em; margin-top: 2px; }
 .skill-lock { color: var(--danger, #be4a2f); }

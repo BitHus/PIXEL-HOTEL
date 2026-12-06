@@ -39,6 +39,10 @@
 }
 /* HUD ICONS R15: the baked signpost charm (128 px, smooth) fills more of its 44 px disc (was 28 px). */
 #ui .g2-btn > .pixel-icon { width: 34px; height: 34px; }
+/* POLISH 7 DEC: the guide disc had no pressed look (every other HUD disc scales to 0.94 under the thumb, hud3d.css). */
+#ui .g2-btn { transition: transform 80ms ease-out; }
+#ui .g2-btn:active { transform: scale(0.94); }
+@media (prefers-reduced-motion: reduce) { #ui .g2-btn { transition: none; } }
 #ui .g2-dot {
   position: absolute;
   top: 3px;

@@ -118,7 +118,7 @@ ROUND 1 "nothing in the way"
 - [ ] LF4 PHONE FRAMING OF THE TAVERN (4): fit the interest box (door, table, bar) into the safe rect, quarter turn in portrait, eased camera while serving. S-M, three (core/firstView3d). Owner look.
 - [ ] LF5 TAN OUT (3): Settings rows, emote wheel, Back, Grab all / Put back, bag actions become plum cards and ghost pills. S-M, ui css. Q no.
 - [x] LF6 GUIDE LINE + MENU 14 -> 10 (8) DONE ui 4 Dec (dots, pill, Try next in the card; after the guide the Try next tile returns = 11 tiles): step dots instead of a percent, folded guide = a 2-3 word pill, First steps + Try next fold into it, drop the Worlds and Packs tiles. S, three (game/guideCard3d, core/gameMenu3d). Q no. Menu tile icons follow HI2 metaphors + HI4 badge rule.
-- [ ] LF7 SKILLS PANEL (11): name clipped under the icon, live-looking Learn with 0 points, long header. S, ui. Q no.
+- [x] LF7 SKILLS PANEL (11): name clipped under the icon, live-looking Learn with 0 points, long header. S, ui. Q no. DONE 7 Dec (polish: locked = small tag beside the name, no dead button row; short header; name clip fixed earlier by R3).
 - [x] LF8 STARTER DAILIES (10): first 3 days the quests come from things the guide taught. S, shared + tests. Q no. DONE 4 Dec (quests.json starter pool, questBoard isStarterDay / saveStartMs from the start ledger entry, no SAVE bump; starterDailies.test.ts).
 - [ ] LF9 HUB NAMES, BAG DRAWER, HOTBAR, BUILD HINT (12, 17): one-line tile labels and even tiles, drawer height by content, no empty hotbar slots before the first placeable (= I2c), one build-mode line. S, ui + shared data. Q no. PART DONE 4 Dec: hub names <= 14 characters on one line, 'N pieces', no empty hotbar slots before the first placeable. OPEN: drawer height by content, the build-mode line.
 ROUND 2 "one look"
@@ -149,6 +149,19 @@ PHONE MAP + HUD ICONS + REWARD JUICE (researcher 4 Dec, owner phone: map too sma
 - [x] GS2 ONE SILHOUETTE PER GEM SIZE (art; DONE 4 Dec: fx/gemShapes.ts, sheet docs/art-sheets/gem-gs2-before-after.png): 1 small round chip, 5 LONG baguette, 25 tall kite, 100 wide brilliant, 500 heart / cluster (today one faceted shape in five colours + sizes); gems3d.ts per-denom geometry + gemIconBake small icons again (gem-small-<denom>.png); 24 px silhouette test, critic + sheet. S-M, art+three. Q no (owner sees the sheet).
 - [ ] GS3 PER-PIECE PICKUP CLINK in crypt / mine / realm (EC14 open 'tick' hook, GemField.onArrive): each picked-up piece clinks at its denomination's pitch (moneyChips TIERS), at most 6 per 300 ms, run pill counts per piece. S, three. Q no. Realm part after the realm coder is done.
 - [ ] GS4 DENOMINATION GUARD: a test that no price / pill / quest / reward text path uses gem-small-<5|25|100|500> or chipLookOf (only drops, payouts, pickups may); keeps the owner rule of GS1. S, client test. Q no.
+
+## POLISH 7 DEC (P; ui polish audit, docs/POLISH-AUDIT-7DEC.md: top 25 by feel per effort; items already here are cited there, not repeated)
+- [ ] P1 PLACE CHANGE FADE + PLACE RIBBON: 250 ms dusk fade-through on every travel, 1.5 s name ribbon at the top, whoosh / door under it; reduced motion = ribbon only. S, three (travelMap3d + place switch). Q no.
+- [ ] P2 TAVERN OPENS ON ITS FRONT WALL: ~4 s of brick facade before the cut-away shows bar and guests; open the cut-away at the arrival frame (or 300 ms fade) or arrive one step inside. S-M, three/tavern fade code (front model: its owner). Q no.
+- [ ] P3 LAND POP-IN: ~1 s of navy void before the chunks; hold the P1 fade until the first chunk meshes are in. S, three/realm/realm3d.ts. Q no.
+- [ ] P4 ONE TRAVEL SHEET: on the square Worlds opens the Town map and the place list is behind 'Travel map'; one sheet with tabs Town / Places / Rooms. S-M, travelMap3d + square/townMap3d (square owner). Q no.
+- [x] P5 ROOM PANEL COMFORT TIP READABLE (was cream text on a cream plate; skin.css --parch). DONE 7 Dec.
+- [x] P6 BUILD MODE LEFT COLUMN: letter disc and compass step aside while Pieces / Snap to grid show. DONE 7 Dec.
+- [ ] P7 SETTINGS HELP TEXT: one short line per row, the long help behind a tap; S, three/game/settingsRows3d.ts. Q no.
+- [ ] P8 GUIDE HAND IN BUILD MODE lands on the Pieces chip; hide it in build mode or keep it on its target. S, ui/guidePointer.ts. Q no.
+- [ ] P9 ROOM FACTS IN WORDS: 'Size 48 x 36 cells' -> 'Small room (level 1 of 3)' + what the next level brings. S, ui/roomPanel.ts. Q no.
+- [x] P10-P12 DONE 7 Dec: bold 'Theme:' label, Escape closes the update letter, pressed look on the guide disc; LF7 skills locked tag done with them.
+- [ ] P13 FIRST FRAME LEFT COLUMN: guide + pill, welcome letter disc, compass stacked before the first step; welcome letter opens itself once after the maker, compass after the first yaw. S, updateLetter3d + rotateControl3d. Q OWNER.
 
 ## IMPROVE SWEEP 4 DEC (IS; researcher; owner ask: 'look everywhere for what can be improved or added')
 Method: read STATUS, ROADMAP, COMBO-COVERAGE, FIXLIST, OWNER-DECISIONS, the 4 Dec plans and reviews; every claim grepped in shared/ and client/src/three on 4 Dec; NOT played in a browser (one tester rule), no web study needed (51 RESEARCH files cover the five games). Judged by fun + fit with the five games, no tavern gate. The rows themselves live in their own stage (ids below); this block is only the ORDER and the why.

@@ -93,3 +93,8 @@ body.in-mine3d #ui .rot3d {
 #ui:has(.g2.open:not([hidden])) .rot3d {
   visibility: hidden;
 }
+
+/* POLISH 7 DEC: build mode's Pieces + Snap to grid chips take the left column (top 112 / 164); the compass sat under Snap to grid. */
+#ui:has(.pieces-btn:not([hidden])) .rot3d {
+  visibility: hidden;
+}

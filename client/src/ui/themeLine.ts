@@ -7,7 +7,7 @@ export function themeLine(room: Room, items: readonly FurnitureItem[]): HTMLElem
   const row = el('div', 'room-theme');
   const badge = themeBadge(p);
   const bonus = themeAppealBonus(p);
-  row.append(el('span', 'room-theme-label', 'Theme '), el('span', 'room-theme-text', themeSummary(p)));
+  row.append(el('span', 'room-theme-label', 'Theme: '), el('span', 'room-theme-text', themeSummary(p)));
   if (bonus > 0) row.append(el('span', 'room-theme-bonus', ` +${bonus} appeal`));
   if (badge) row.title = `Badge: ${badge}`;
   return row;

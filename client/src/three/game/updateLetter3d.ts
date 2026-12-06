@@ -88,6 +88,19 @@ export function setupUpdateLetter3d(h: UpdateLetter3dHooks) {
   card.setAttribute('aria-label', 'Letter from the Barrel Post');
   h.ui.appendChild(card);
 
+  // POLISH 7 DEC: on a PC Escape closes an open letter like every panel (same as Got it / Close); before, Escape went past it to
+  // the panel under it and the letter stayed on top.
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.key !== 'Escape' || card.hidden) return;
+      e.stopPropagation();
+      audio3d.sfx('uiClose');
+      finish();
+    },
+    true,
+  );
+
   const markRead = (id: string): void => {
     h.storage.set(READ_KEY, id);
   };
