@@ -3,7 +3,7 @@
 // between ISO_ZOOM_MIN and ISO_ZOOM_MAX, and the camera follows the avatar only as far as needed.
 import * as THREE from 'three';
 import { cameraSnap, followShared, rememberYaw, sessionYaw, yawSync } from './cameraPrefs.ts';
-import { cameraOffset, clampZoom, DRAG_TURN_RAD_PER_PX, FOLLOW_DEADZONE, followTarget, frameZoom, ISO_DISTANCE, ISO_VIEW_H, panGround } from './isoCamera.ts';
+import { cameraOffset, clampZoom, DRAG_TURN_RAD_PER_PX, FOLLOW_DEADZONE, followTarget, frameZoom, ISO_DISTANCE, ISO_VIEW_H, ISO_YAW0, panGround, spanZoomFloor } from './isoCamera.ts';
 import { YawCtl } from './yawCtl.ts';
 import { clampPan, FREE_LOOK_OFF, freeLookPan, freeLookStep, RECENTRE_SMOOTH_S } from './freeLook.ts';
 import { FOLLOW_SMOOTH_S, GLIDE_REST_MS, PINCH_ZOOM_SMOOTH_S, smoothDamp, smoothZoom, stepGlide, trackGlide, WHEEL_ZOOM_SMOOTH_S } from './mouseFeel.ts';
@@ -53,8 +53,15 @@ export interface CameraRig {
   toScreen(p: THREE.Vector3, out?: { x: number; y: number }): { x: number; y: number };
   /** Turns the shorter way to a view where the back walls show (wall items are placed there). */
   showBackWalls(): void;
-  /** Zooms and moves (at once) so these world points fit in the free screen rectangle (CSS px), at most zoom `maxZoom`. */
-  frame(points: readonly THREE.Vector3[], free: { x: number; y: number; w: number; h: number }, maxZoom?: number): void;
+  /** Zooms and moves (at once) so these world points fit in the free screen rectangle (CSS px), at most zoom `maxZoom`. Returns the zoom
+   * the points needed (before the clamps): below camera.zoom = they did not all fit. */
+  frame(points: readonly THREE.Vector3[], free: { x: number; y: number; w: number; h: number }, maxZoom?: number): number;
+  /** SQ2 (per place): the lowest zoom spans at most this many world units of ground (isoCamera spanZoomFloor); null = plain ISO_ZOOM_MIN. */
+  setZoomSpan(span: number | null): void;
+  /** SQ2 (per place): the yaw of this place's first view (the compass goes back to it); null = the usual first view. */
+  setHomeYaw(yaw: number | null): void;
+  /** SQ2: jump the yaw to `yaw` now (a room switch, under the fade); it becomes the shared yaw. */
+  faceYaw(yaw: number): void;
   /** Jumps the view to this ground point (a room change). */
   jumpTo(p: { x: number; z: number }): void;
 }
@@ -93,6 +100,19 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
   };
   let w = 1;
   let h = 1;
+  /** SQ2: the place's ground span cap (the zoom floor) and its first-view yaw (null = none / the usual one). */
+  let span: number | null = null;
+  let homeYaw: number | null = null;
+  const clampZ = (z: number): number => clampZoom(z, spanZoomFloor(span, w, h));
+  /** A floor that rose (a new place, a resize) lifts the zoom at once. */
+  const reclamp = (): void => {
+    zoomGoal = clampZ(zoomGoal);
+    const z = clampZ(zoom);
+    if (z !== zoom) {
+      zoom = z;
+      zoomVel = 0;
+    }
+  };
 
   const frustum = (): void => {
     const hh = ISO_VIEW_H / 2;
@@ -142,7 +162,7 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
     },
     resetYaw() {
       follow();
-      yawCtl.reset();
+      yawCtl.reset(homeYaw ?? ISO_YAW0);
       keep();
       if (look.on) {
         look = FREE_LOOK_OFF;
@@ -197,18 +217,19 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       bounds = { w: bw, d: bd };
     },
     zoomBy(f) {
-      zoom = clampZoom(zoom * f);
+      zoom = clampZ(zoom * f);
       zoomGoal = zoom;
       zoomVel = 0;
       frustum();
     },
     zoomEased(f, pinch = false) {
-      zoomGoal = clampZoom(zoomGoal * f);
+      zoomGoal = clampZ(zoomGoal * f);
       zoomSmooth = pinch ? PINCH_ZOOM_SMOOTH_S : WHEEL_ZOOM_SMOOTH_S;
     },
     setSize(nw, nh) {
       w = Math.max(1, nw);
       h = Math.max(1, nh);
+      reclamp();
       frustum();
       place();
     },
@@ -269,7 +290,7 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       keep();
     },
     frame(points, free, maxZoom = 1) {
-      if (points.length === 0) return;
+      if (points.length === 0) return zoom;
       follow();
       // The camera's screen axes on the world at the view this turn settles on.
       const y0 = yawCtl.dragging ? yawCtl.yaw : yawCtl.goal;
@@ -288,7 +309,7 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
         uy1 = Math.max(uy1, p.dot(u));
       }
       const fit = frameZoom(rx1 - rx0, uy1 - uy0, free.w, free.h, h);
-      zoom = clampZoom(Math.min(maxZoom, fit));
+      zoom = clampZ(Math.min(maxZoom, fit));
       zoomGoal = zoom;
       zoomVel = 0;
       frustum();
@@ -304,6 +325,21 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       target = { x: c.x, z: c.z };
       shown = { ...target };
       shownVel = { x: 0, z: 0 };
+      place();
+      return fit;
+    },
+    setZoomSpan(v) {
+      span = v;
+      reclamp();
+      frustum();
+    },
+    setHomeYaw(v) {
+      homeYaw = v;
+    },
+    faceYaw(v) {
+      follow();
+      yawCtl.face(v);
+      keep();
       place();
     },
     jumpTo(p) {

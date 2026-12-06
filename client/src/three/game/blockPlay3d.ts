@@ -4,7 +4,7 @@
 // PlantLayer3d: instanced). Every change is a GameAPI call; nothing here decides what is allowed (the problems only pick the toast).
 import * as THREE from 'three';
 import {
-  BLOCK_HIT_COOLDOWN_MS, HIT_QUEUE_MAX, hitDueIn, queueHit, BLOCK_REACH, BUILD_CELL, blockInCell, blockKey, blockProblem, blockReachOf, bonusesOf, blockStack, blockTapAction, cellOf, getBlockType, getClothing, inReach, isSeedId, plantInCell, plantProblem, rankOf,
+  BLOCK_HIT_COOLDOWN_MS, HIT_QUEUE_MAX, hitDueIn, queueHit, BLOCK_REACH, BUILD_CELL, blockInCell, blockKey, blockProblem, blockReachOf, bonusesOf, blockStack, isSoil, blockTapAction, cellOf, getBlockType, getClothing, inReach, isSeedId, plantInCell, plantProblem, rankOf,
   isStairsId, rotateFacing, roomBlocksProblem, roomSweepPreview, sweepTierOf, type SweepTier, HAND_KIT, toolKitOf, type ToolKit, roomSongNote, roomToyAt, splice, spliceNeedsAsk, stairFacing, stairFacingFrom, topStair, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
@@ -14,6 +14,7 @@ import type { Toast } from '../../ui/toast.ts';
 import { askSplice } from '../../game/spliceDialog.ts';
 import { guideBlockEvents, guideEvent } from './guideEvents3d.ts';
 import { mayPunchNow } from './punchToggle3d.ts';
+import { fieldCard3dFor } from './fieldCard3d.ts';
 import { createToolFlash, toolInHand } from './toolInHand.ts';
 import { waitImpact } from '../people/strike.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
@@ -265,6 +266,9 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     if (!struck) sound();
     if (res.kind === 'unripe') {
       plants.shake(c, r);
+      // FV6 FIELD CARD: name, stage, time left in words and the plant's lines replace the "Not grown yet" toast (a hold repeat stays quiet).
+      if (o.hold && cardKey === `${c},${r}`) return 'stop';
+      if (showFieldCard(c, r)) return 'stop';
       toast(res.leftMs < 60_000 ? 'Not grown yet: ready in under a minute.' : `Not grown yet: ready in ${Math.max(1, Math.ceil(res.leftMs / 60_000))} min.`);
       return 'stop';
     }
@@ -342,6 +346,29 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     h.bagChanged();
     // BREAK ROW: a break / harvest lets a still-held press carry on to the next thing under the pointer (HoldControl aim).
     return res.kind === 'broken' || res.kind === 'harvested' ? 'broke' : res.kind === 'spliced' ? 'stop' : 'go';
+  };
+
+  // ---------- FV6 FIELD CARD (game/fieldCard3d.ts) ----------
+  const cardV = new THREE.Vector3();
+  /** The plant last shown by a press (a held press shows it once). Reset when the press ends. */
+  let cardKey = '';
+  /** Show the field card of the plant in this cell; false = no plant there. */
+  const showFieldCard = (c: number, r: number): boolean => {
+    const plant = room?.plants?.[blockKey(c, r)];
+    if (!room || !plant) return false;
+    cardKey = `${c},${r}`;
+    const shownIn = room.id;
+    fieldCard3dFor(h.ui, api).show({
+      plant,
+      now: () => Date.now(),
+      at: () => {
+        if (!room || room.id !== shownIn) return null;
+        cardV.set(c + 0.5, cellTop(room, c, r) + 0.9, r + 0.5).project(h.rayAt({ x: 0, y: 0 }).camera);
+        const rc = h.canvas.getBoundingClientRect();
+        return { x: rc.left + ((cardV.x + 1) / 2) * rc.width, y: rc.top + ((1 - cardV.y) / 2) * rc.height };
+      },
+    });
+    return true;
   };
 
   // ---------- What is under the pointer ----------
@@ -456,9 +483,11 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     const g = aim && room ? ghostAt(aim) : null;
     // The line so far (before the blocks are placed): one pooled ghost per cell the hold passed.
     let used = 0;
-    if (room && selected !== null && !isSeedId(selected) && lineCell !== '') {
+    if (room && selected !== null && lineCell !== '') {
+      const seed = isSeedId(selected);
       for (const [key, cell] of lineCells) {
-        if (blockStack(room, cell.c, cell.r).length > cell.n) {
+        // A placed block grew the stack; a planted seed (FV5 row) put a plant in the cell.
+        if (seed ? plantInCell(room, cell.c, cell.r) !== null : blockStack(room, cell.c, cell.r).length > cell.n) {
           lineCells.delete(key);
           continue;
         }
@@ -581,11 +610,27 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       }
       return false;
     },
-    /** Holding still on the floor with a BLOCK selected places a line of blocks along the cells the pointer passes. True = used. */
+    /**
+     * Holding still on the floor with a BLOCK selected places a line of blocks along the cells the pointer passes. FV5 HOLD TO PLANT: with
+     * a SEED it plants a row (soil cells and free block tops it passes), but only when the first held cell takes the seed: anywhere else
+     * the hold still walks. FV6: a still hold on a plant the press did not take (chill mode) shows its field card. True = used.
+     */
     holdPlace(s: Screen): boolean {
-      if (!room || selected === null || isSeedId(selected) || room.kind === 'lakeside') return false;
+      if (!room || room.kind === 'lakeside') return false;
+      if (lineCell === '' && (selected === null || !isSeedId(selected))) {
+        const p = cellAt(s);
+        if (p?.on === 'plant') {
+          if (cardKey !== `${p.c},${p.r}`) showFieldCard(p.c, p.r);
+          return true;
+        }
+      }
+      if (selected === null) return false;
+      const seed = isSeedId(selected);
       const at = cellAt(s);
-      if (!at || at.on !== 'floor') return lineCell !== '';
+      if (!at) return lineCell !== '';
+      const fits = at.on === 'floor' || (seed && at.on === 'block' && seedOnBlock(at.c, at.r));
+      if (!fits) return lineCell !== '';
+      if (lineCell === '' && seed && problemOf(at.c, at.r, standing()) !== null) return false;
       const key = `${at.c},${at.r}`;
       if (lineCell === '') {
         hold.start({ kind: 'line', c: at.c, r: at.r });
@@ -597,6 +642,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     },
     /** A press ended (any): the next hold starts a new line. */
     pressEnded(): void {
+      cardKey = '';
       undo.close();
       lineCell = '';
       lineCells.clear();
@@ -626,6 +672,12 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       blocks.update(dt, now);
       plants.update(dt, t, now);
       plantMarks.frame(plants.growSpots(), { x: me.c.root.position.x, z: me.c.root.position.z }, now);
+    },
+    /** FV5 SEED POUCH: the avatar stands on a soil cell of the farm (food crops grow there). */
+    onField(): boolean {
+      if (!room || room.kind !== 'farm') return false;
+      const { c, r } = cellOf(me.pos);
+      return isSoil(room, c, r);
     },
     /** For the e2e hook and the stats line. */
     stats: () => ({ ...blocks.stats(), plants: plants.count(), selected }),

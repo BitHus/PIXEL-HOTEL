@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { isPaletteName } from './palette.ts';
 import { TOWN } from './square.ts';
 import { SQUARE_FESTIVALS } from './squareFestival.ts';
-import { CHIMNEY_KINDS, chimneyKind, FACADE_VARIANTS, facadeLook, hasChimney, lampBanner, ROOF_TILES, SHOP_SIGNS, TOWN_LANDMARKS, townFacades } from './townLook.ts';
+import { CHIMNEY_KINDS, chimneyKind, FACADE_VARIANTS, facadeLook, hasChimney, lampBanner, ROOF_TILES, SHOP_SIGNS, TAVERN_PLAQUE_MAX, tavernFrontWords, TOWN_LANDMARKS, townFacades } from './townLook.ts';
 
 describe('TM2 TOWN LOOK: facade variants', () => {
   const looks = townFacades();
@@ -148,5 +148,28 @@ describe('TM2 TOWN LOOK: lamp-post banners', () => {
 
   it('a festival without banner data keeps the plain banners', () => {
     expect(lampBanner({ snow: true }, 1)).toEqual(lampBanner(null, 1));
+  });
+});
+
+describe('SQ5 YOUR TAVERN\'S FRONT: the words on the front', () => {
+  it('shows the tavern name and mirrors the OPEN / CLOSED sign', () => {
+    expect(tavernFrontWords({ name: "Ada's Tavern", open: true })).toEqual({ plaque: "Ada's Tavern", board: 'OPEN', band: 'green' });
+    expect(tavernFrontWords({ name: "Ada's Tavern", open: false })).toEqual({ plaque: "Ada's Tavern", board: 'CLOSED', band: 'red' });
+  });
+
+  it('an empty or missing name reads "Your Tavern"; spaces are tidied; the default is open', () => {
+    expect(tavernFrontWords({ name: '   ', open: true }).plaque).toBe('Your Tavern');
+    expect(tavernFrontWords(null)).toEqual({ plaque: 'Your Tavern', board: 'OPEN', band: 'green' });
+    expect(tavernFrontWords({ name: '  The   Old  Oak ', open: true }).plaque).toBe('The Old Oak');
+  });
+
+  it('a long name is cut at a word, never over the plaque length; every band is a palette colour', () => {
+    const w = tavernFrontWords({ name: 'Bartholomew Longname of the Barrel Hills', open: true });
+    expect(w.plaque.length).toBeLessThanOrEqual(TAVERN_PLAQUE_MAX);
+    expect(w.plaque.endsWith(' ')).toBe(false);
+    expect(tavernFrontWords({ name: 'X'.repeat(40), open: true }).plaque).toBe('X'.repeat(TAVERN_PLAQUE_MAX));
+    // The longest real inn name (16 letters + "'s Tavern") is never cut.
+    expect(tavernFrontWords({ name: `${'A'.repeat(16)}'s Tavern`, open: true }).plaque).toBe(`${'A'.repeat(16)}'s Tavern`);
+    for (const open of [true, false]) expect(isPaletteName(tavernFrontWords({ name: 'a', open }).band)).toBe(true);
   });
 });

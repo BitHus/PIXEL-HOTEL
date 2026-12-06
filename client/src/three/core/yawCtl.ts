@@ -27,8 +27,8 @@ export function nearestQuarter(yaw: number): number {
 }
 
 /** The first view's yaw, as the equivalent angle nearest to `yaw` (a reset never spins several turns back). */
-export function nearestStartYaw(yaw: number): number {
-  return ISO_YAW0 + Math.PI * 2 * Math.round((yaw - ISO_YAW0) / (Math.PI * 2));
+export function nearestStartYaw(yaw: number, home: number = ISO_YAW0): number {
+  return home + Math.PI * 2 * Math.round((yaw - home) / (Math.PI * 2));
 }
 
 /** The nearest yaw (turning the shorter way) where the back walls show: the camera on the +z side (cos yaw >= 0.2; they show from -0.18). */
@@ -135,9 +135,14 @@ export class YawCtl {
     this.dragged = 0;
   }
 
-  /** Back to the first view (a compass tap). */
-  reset(): void {
-    this.goal = nearestStartYaw(this.goal);
+  /** Back to the first view (a compass tap); `home` = that view's yaw (SQ2: the castle square looks north). */
+  reset(home: number = ISO_YAW0): void {
+    this.goal = nearestStartYaw(this.goal, home);
+  }
+
+  /** SQ2: jump (no spin; a room switch hides it under the fade) to the equivalent of `v` nearest the yaw now. */
+  face(v: number): void {
+    this.adopt(nearestStartYaw(this.goal, v));
   }
 
   /** Turn to the nearest view where the back walls show (wall items are placed there), the shorter way. */

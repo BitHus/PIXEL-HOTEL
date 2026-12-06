@@ -193,7 +193,9 @@ export function squareView(state: GameState, atMs = 0, seasonForce: string | nul
     return { ...base, odd, nextOdd };
   });
   // CS7: the festival dressing of the day (the event calendar, seasons.ts; looks only).
-  return { stalls, gems: state.player.wallet.gems, board: squareBoard(state, atMs), festival: squareFestivalAt(atMs, seasonForce) };
+  // SQ5: the tavern front's name plaque and OPEN / CLOSED board read the tavern's own sign (tavern.ts tavernOpen: closed = the flag).
+  const tavern = { name: state.player.innName, open: state.tavern.closed !== true };
+  return { stalls, gems: state.player.wallet.gems, board: squareBoard(state, atMs), festival: squareFestivalAt(atMs, seasonForce), tavern };
 }
 
 // ---------- townsfolk ----------

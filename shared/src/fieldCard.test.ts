@@ -1,0 +1,104 @@
+import { describe, expect, it } from 'vitest';
+import { fieldCard, growLeftWords, notePouchSeed, plantName, pouchSeeds } from './fieldCard.ts';
+import { splice } from './splice.ts';
+import { pairKey } from './spliceData.ts';
+import type { Plant } from './room.ts';
+import type { SeedId } from './types.ts';
+
+const T0 = 1_000_000;
+const turnip = (o: Partial<Plant> = {}): Plant => ({ seed: 'turnip_seed' as SeedId, plantedAt: T0, readyAt: T0 + 120_000, ...o });
+
+describe('FV6 field card', () => {
+  it('names the crop, not the seed', () => {
+    expect(plantName('turnip_seed' as SeedId)).toBe('Turnip');
+  });
+
+  it('time left in words at reading pace', () => {
+    expect(growLeftWords(0)).toBe('Ripe now');
+    expect(growLeftWords(30_000)).toBe('Ready in under a minute');
+    expect(growLeftWords(61_000)).toBe('Ready in about 2 min');
+    expect(growLeftWords(3 * 3_600_000)).toBe('Ready in about 3 h');
+    expect(growLeftWords(72 * 3_600_000)).toBe('Ready in about 3 days');
+  });
+
+  it('a young plant: stage, time, the splice invite and its companion line', () => {
+    const c = fieldCard({ plant: turnip(), now: T0 + 10_000, found: [], watering: false });
+    expect(c.title).toBe('Turnip');
+    expect(c.stage).toBe('sprout');
+    expect(c.stageText).toBe('Sprout');
+    expect(c.ripe).toBe(false);
+    expect(c.timeText).toBe('Ready in about 2 min');
+    expect(c.lines[0]).toBe('Tap it with another seed to splice.');
+    expect(c.lines.some((l) => l.includes('faster beside') && l.includes('Potato'))).toBe(true);
+  });
+
+  it('watering lines only while watering is on', () => {
+    const off = fieldCard({ plant: turnip(), now: T0 + 10_000, found: [], watering: false });
+    expect(off.lines.join(' ')).not.toMatch(/water/i);
+    const on = fieldCard({ plant: turnip(), now: T0 + 10_000, found: [], watering: true });
+    expect(on.lines.join(' ')).toMatch(/Thirsty/);
+    const wet = fieldCard({ plant: turnip({ watered: 'sprout' }), now: T0 + 10_000, found: [], watering: true });
+    expect(wet.lines.join(' ')).toMatch(/Watered\./);
+  });
+
+  it('a boosted companion says so', () => {
+    const c = fieldCard({ plant: turnip({ companion: true }), now: T0 + 10_000, found: [], watering: false });
+    expect(c.lines).toContain('A good neighbour made it grow faster.');
+  });
+
+  it('ripe: how to harvest and the yield, no splice invite', () => {
+    const c = fieldCard({ plant: turnip(), now: T0 + 200_000, found: [], watering: true });
+    expect(c.ripe).toBe(true);
+    expect(c.stageText).toBe('Ripe');
+    expect(c.timeText).toBe('Ripe now');
+    expect(c.lines[0]).toMatch(/^Punch it to harvest \(x\d/);
+    expect(c.lines.join(' ')).not.toMatch(/splice|Thirsty/);
+  });
+
+  it('a spliced plant: partner in the title; a new mix never names its result, a found one does', () => {
+    const a = 'turnip_seed' as SeedId;
+    const b = 'potato_seed' as SeedId;
+    const result = splice(a, b);
+    const plant = turnip({ with: b });
+    const fresh = fieldCard({ plant, now: T0 + 10_000, found: [], watering: false });
+    expect(fresh.title).toBe('Turnip + Potato');
+    expect(fresh.lines.length).toBeGreaterThan(0);
+    if (result) {
+      expect(fresh.lines.join(' ')).not.toContain(plantName(result));
+      const known = fieldCard({ plant, now: T0 + 10_000, found: [pairKey(a, b)], watering: false });
+      expect(known.lines[0]).toBe(`It grows into ${plantName(result)}.`);
+    }
+  });
+
+  it('never more than three lines', () => {
+    const c = fieldCard({ plant: turnip(), now: T0 + 10_000, found: [], watering: true });
+    expect(c.lines.length).toBeLessThanOrEqual(3);
+  });
+});
+
+describe('FV5 seed pouch', () => {
+  const counts = { turnip_seed: 3, potato_seed: 9, carrot_seed: 1, dirt_seed: 5, wood: 40 };
+
+  it('recent seeds you still own first, then the rest by count', () => {
+    const p = pouchSeeds(['carrot_seed', 'pumpkin_seed', 'turnip_seed'], counts, 4);
+    expect(p.map((s) => s.id)).toEqual(['carrot_seed', 'turnip_seed', 'potato_seed', 'dirt_seed']);
+    expect(p[0]!.count).toBe(1);
+  });
+
+  it('never lists non-seeds or empty stacks, and caps at the size', () => {
+    const p = pouchSeeds([], { ...counts, turnip_seed: 0 }, 2);
+    expect(p.map((s) => s.id)).toEqual(['potato_seed', 'dirt_seed']);
+    expect(pouchSeeds([], { wood: 3 })).toEqual([]);
+  });
+
+  it('keeps only the seeds the field takes', () => {
+    const p = pouchSeeds(['dirt_seed'], counts, 4, (id) => id !== 'dirt_seed');
+    expect(p.map((s) => s.id)).toEqual(['potato_seed', 'turnip_seed', 'carrot_seed']);
+  });
+
+  it('noting a seed moves it to the front, no duplicates, capped', () => {
+    expect(notePouchSeed(['a_seed', 'turnip_seed'], 'turnip_seed')).toEqual(['turnip_seed', 'a_seed']);
+    expect(notePouchSeed(['turnip_seed'], 'wood')).toEqual(['turnip_seed']);
+    expect(notePouchSeed(['x1', 'x2', 'x3'], 'potato_seed', 2)).toEqual(['potato_seed', 'x1']);
+  });
+});

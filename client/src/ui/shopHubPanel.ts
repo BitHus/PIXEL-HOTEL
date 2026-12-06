@@ -21,7 +21,7 @@ import { packCard, spareCard, type PacksData } from './packsView.ts';
 import { panelShell, priceTag } from './panelShell.ts';
 import { pixelIconUrl } from './pixelIcons.ts';
 import { rankName, setRank } from './rank.ts';
-import { packCoverUrl } from './shopArt.ts';
+import { hubCoverUrl, packCoverUrl } from './shopArt.ts';
 import { fitHubColumns, hubCrumbs, hubGrid, hubInfoBar, hubTile, type HubPicture } from './tileHub.ts';
 import { stylePreviewUrl } from '../render/styleArt.ts';
 
@@ -206,7 +206,8 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
       line: t.line,
       tint: t.tint,
       accent: t.accent,
-      pictures: coverPictures(t.cover, t.link),
+      // F10: a tile with its own baked cover (fx/hubCharms3d.ts) shows that one picture; the others keep their goods pictures
+      pictures: ((u) => (u ? [{ url: u, shape: 'cover' as const }] : coverPictures(t.cover, t.link)))(hubCoverUrl(t.id)),
       isNew: hubIsNew(t.since, Date.now(), seenTimes()[t.id] ?? null),
       onPick: () => {
         if (t.kind === 'link') return void opts.openEvent?.(t.link ?? '');

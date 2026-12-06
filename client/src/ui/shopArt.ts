@@ -11,6 +11,11 @@ export function packCoverUrl(packId: string): string | null {
   return art(`pack_${packId}`);
 }
 
+/** F10: the baked cover of a catalog hub tile (shopHub.json tile id: furniture, styles, blocks, seeds, hats, first_buys), or null. */
+export function hubCoverUrl(tileId: string): string | null {
+  return art(`hub_${tileId}`);
+}
+
 /** The banner over a catalog tab (CatalogTab id), or null. */
 export function catalogBannerUrl(tab: string): string | null {
   return art(`banner_${tab}`);

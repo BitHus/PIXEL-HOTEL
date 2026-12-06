@@ -4,7 +4,8 @@
 // to what is drawn and fitted DOWN uniformly into the same box for every pack (never stretched, never scaled up: ART NO SQUEEZE),
 // centred, standing high enough that the hub's name pill (lower 20% of a tile) does not hide it; a soft round glow in the pack's colour
 // behind it (fades to clear, so the well's own wash shows at the edges) and a soft ground shadow under it.
-// Usage: node e2e/tools/pack-cover-compose.mjs
+// Usage: node e2e/tools/pack-cover-compose.mjs        (the pack covers: pack_<id>.png)
+//        node e2e/tools/pack-cover-compose.mjs --hub  (F10: the catalog hub tile covers, fx/hubCharms3d.ts: hub_<tile>.png; bake --set=hub first)
 import sharp from 'sharp';
 
 const SRC = 'art-src/ui-icons/charms-r1';
@@ -16,15 +17,20 @@ const BOX_W = 236;
 const BOX_H = 244;
 const BOX_TOP = 22;
 /** The glow colour per pack: the light end of the wash the card well and the hub tile already use (shop3d.css, hubTiles.css). */
-const GLOW = {
-  random_blocks: '#feae34',
-  basic_seeds: '#63c74d',
-  common_clothes: '#0099db',
-  rare_clothes: '#b55088',
-};
+const HUB = process.argv.includes('--hub');
+const GLOW = HUB
+  ? // F10: the light end of each hub tile's wash (hubTiles.css .hub-tint-*): wood, slate, moss, green, navy, ember
+    { furniture: '#feae34', styles: '#c0cbdc', blocks: '#63c74d', seeds: '#63c74d', hats: '#0099db', first_buys: '#f77622' }
+  : {
+      random_blocks: '#feae34',
+      basic_seeds: '#63c74d',
+      common_clothes: '#0099db',
+      rare_clothes: '#b55088',
+    };
+const KIND = HUB ? 'hub' : 'pack';
 
 for (const [id, glow] of Object.entries(GLOW)) {
-  const trimmed = await sharp(`${SRC}/ui__shop__pack_${id}-320.png`).ensureAlpha().trim({ threshold: 1 }).toBuffer({ resolveWithObject: true });
+  const trimmed = await sharp(`${SRC}/ui__shop__${KIND}_${id}-320.png`).ensureAlpha().trim({ threshold: 1 }).toBuffer({ resolveWithObject: true });
   const { width: tw, height: th } = trimmed.info;
   const k = Math.min(1, BOX_W / tw, BOX_H / th);
   const sw = Math.round(tw * k);
@@ -51,6 +57,6 @@ for (const [id, glow] of Object.entries(GLOW)) {
 </svg>`);
   // fit 'fill' above is safe: sw / sh keep tw / th (one k for both sides); the check below fails loudly if a rounding ever skews it
   if (Math.abs(sw / sh - tw / th) > 0.02) throw new Error(`${id}: aspect would change`);
-  await sharp(back).composite([{ input: subject, top, left }]).png({ compressionLevel: 9 }).toFile(`${DEST}/pack_${id}.png`);
-  console.log(`pack_${id}.png ${W}x${H}: subject ${tw}x${th} -> ${sw}x${sh} at ${left},${top}`);
+  await sharp(back).composite([{ input: subject, top, left }]).png({ compressionLevel: 9 }).toFile(`${DEST}/${KIND}_${id}.png`);
+  console.log(`${KIND}_${id}.png ${W}x${H}: subject ${tw}x${th} -> ${sw}x${sh} at ${left},${top}`);
 }

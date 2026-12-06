@@ -187,3 +187,30 @@ export function lampBanner(festival: Pick<SquareFestival, 'banner' | 'snow'> | n
   if (fb && fb.cloth.length > 0) return { cloth: fb.cloth[n % fb.cloth.length]!, band: fb.band, emblem: fb.emblem, mark: festival?.snow ? 'flake' : 'crest' };
   return { cloth: PLAIN_CLOTH[n % PLAIN_CLOTH.length]!, band: 'gold', emblem: 'butter', mark: 'crest' };
 }
+
+/** SQ5 YOUR TAVERN'S FRONT: the longest name the plaque shows (an inn name is at most 16 + "'s Tavern" = 25 letters). */
+export const TAVERN_PLAQUE_MAX = 26;
+/** How much bigger the tavern's chimney smoke is than a house's (puff size; the plume also rises this much higher, at most 1.4x). */
+export const TAVERN_SMOKE_SCALE = 1.6;
+
+export interface TavernFrontWords {
+  /** The name plaque over the door. */
+  plaque: string;
+  /** The small board under the barrel sign: the tavern's own OPEN / CLOSED sign, mirrored (looks only). */
+  board: 'OPEN' | 'CLOSED';
+  /** The colour band under the board's word: green when open, red when closed. */
+  band: PaletteName;
+}
+
+/** SQ5: the words on your tavern's front from SquareView.tavern (pure). An empty name reads "Your Tavern"; a long one is cut at a word. */
+export function tavernFrontWords(t: { name: string; open: boolean } | null | undefined): TavernFrontWords {
+  let name = (t?.name ?? '').replace(/\s+/g, ' ').trim();
+  if (name.length === 0) name = 'Your Tavern';
+  if (name.length > TAVERN_PLAQUE_MAX) {
+    const cut = name.slice(0, TAVERN_PLAQUE_MAX);
+    const sp = cut.lastIndexOf(' ');
+    name = (sp >= 8 ? cut.slice(0, sp) : cut).trim();
+  }
+  const open = t?.open !== false;
+  return { plaque: name, board: open ? 'OPEN' : 'CLOSED', band: open ? 'green' : 'red' };
+}

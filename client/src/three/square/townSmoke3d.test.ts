@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { TOWN, townFacades } from '@pixel-hotel/shared';
+import { TAVERN_SMOKE_SCALE, TOWN, townFacades } from '@pixel-hotel/shared';
 import { chimneyTop, facadeBox, townChimneys } from './townHouses3d.ts';
-import { createTownSmoke, SMOKE_DRIFT, SMOKE_HEIGHT, SMOKE_PUFFS, SMOKE_RISE_S, smokePhase, smokePuff, smokeStillPhase } from './townSmoke3d.ts';
+import { createTownSmoke, plumeRise, SMOKE_DRIFT, SMOKE_HEIGHT, SMOKE_PUFFS, SMOKE_RISE_S, smokePhase, smokePuff, smokeStillPhase } from './townSmoke3d.ts';
 
 describe('TM2 chimney smoke (pure step)', () => {
   it('a puff starts and ends at size 0, rises all the way and drifts with the wind', () => {
@@ -56,10 +56,20 @@ describe('TM2 chimney smoke (one instanced mesh)', () => {
         smoke.mesh.getMatrixAt(i * SMOKE_PUFFS + k, m);
         p.setFromMatrixPosition(m);
         expect(p.y).toBeGreaterThan(c.y);
-        expect(p.y).toBeLessThan(c.y + SMOKE_HEIGHT + 0.2);
-        expect(Math.hypot(p.x - c.x, p.z - c.z)).toBeLessThan(SMOKE_DRIFT * 1.3);
+        expect(p.y).toBeLessThan(c.y + (SMOKE_HEIGHT + 0.2) * plumeRise(c.s));
+        expect(Math.hypot(p.x - c.x, p.z - c.z)).toBeLessThan(SMOKE_DRIFT * 1.3 * plumeRise(c.s));
       }
     });
+  });
+
+  it("SQ5: the tavern's plume is bigger than a house's (puff size and rise), the others keep size 1", () => {
+    const chimneys = townChimneys();
+    const big = chimneys.filter((c) => (c.s ?? 1) > 1);
+    expect(big.length).toBe(1);
+    expect(big[0]!.s).toBe(TAVERN_SMOKE_SCALE);
+    expect(plumeRise(1)).toBe(1);
+    expect(plumeRise(TAVERN_SMOKE_SCALE)).toBeGreaterThan(1.2);
+    expect(plumeRise(9)).toBe(1.4);
   });
 
   it('every chimney stands on its own roof, above the eaves', () => {

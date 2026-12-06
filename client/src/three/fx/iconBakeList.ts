@@ -9,7 +9,7 @@
 import { BRANCH_RAMPS, C, METALS, type Ramp } from './iconCharms3d.ts';
 import { drinkShapeId } from './drinkCharms3d.ts';
 import { FISH_CHARMS, fishShapeId } from './fishCharms3d.ts';
-import { FOOD_TYPES, MATERIAL_TYPES } from '@pixel-hotel/shared';
+import { CLOTHING, FOOD_TYPES, MATERIAL_TYPES } from '@pixel-hotel/shared';
 
 export interface BakeItem {
   /** Path under client/src/assets, e.g. 'ui/icons/pickaxe.png'. */
@@ -103,6 +103,31 @@ export const LOOT_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> = {
   white_dye: ['lt_dye', { d: C.steel, m: C.silver, l: C.white, a: C.oak }],
   black_dye: ['lt_dye', { d: C.black, m: C.dusk, l: C.steel, a: C.oak }],
 };
+/** ICON AUDIT KEEPSAKE CHARMS R3 (fx/keepsakeCharms3d.ts): the last pixel / CODE bag things outside clothes: the 3 forged armors,
+ *  the carnival ticket + prize token, the 3 pets, the 6 water things and the Midwinter ticket / stamp / pine bough. Same rules as
+ *  LOOT_CHARMS (3 tones of one ramp + ONE accent); 32 px, sprites/icons/<id>.png, baked with --set=misc. */
+export const KEEPSAKE_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> = {
+  leather_armor: ['ks_armor_leather', { d: C.walnut, m: C.oak, l: C.sand, a: C.amber }],
+  iron_armor: ['ks_armor_iron', { d: C.slate, m: C.steel, l: C.silver, a: C.amber }],
+  mithril_armor: ['ks_armor_mithril', { d: C.navy, m: C.sky, l: C.cyan, a: C.amber }],
+  carnival_ticket: ['ks_ticket_carnival', { d: C.rust, m: C.orange, l: C.butter, a: C.red }],
+  carnival_token: ['ks_token', { d: C.clay, m: C.amber, l: C.butter, a: C.red }],
+  pet_ember_mouse: ['ks_mouse', { d: C.rust, m: C.orange, l: C.amber, a: C.butter }],
+  pet_lantern_moth: ['ks_moth', { d: C.clay, m: C.amber, l: C.butter, a: C.white }],
+  pet_pocket_dragon: ['ks_dragon', { d: C.forest, m: C.green, l: C.lime, a: C.amber }],
+  old_boot: ['ks_boot', { d: C.walnut, m: C.oak, l: C.sand, a: C.green }],
+  driftwood: ['ks_driftwood', { d: C.walnut, m: C.tan, l: C.cream, a: C.green }],
+  shell: ['ks_shell', { d: C.clay, m: C.peach, l: C.cream, a: C.rose }],
+  glass_bottle: ['ks_bottle', { d: C.forest, m: C.green, l: C.lime, a: C.cream }],
+  pearl: ['ks_pearl', { d: C.plum, m: C.orchid, l: C.rose, a: C.white }],
+  sunken_crown: ['ks_crown', { d: C.clay, m: C.amber, l: C.butter, a: C.green }],
+  midwinter_ticket: ['ks_ticket_midwinter', { d: C.wine, m: C.red, l: C.rose, a: C.white }],
+  midwinter_stamp_2026: ['ks_stamp', { d: C.wine, m: C.red, l: C.rose, a: C.white }],
+  pine_bough: ['ks_bough', { d: C.forest, m: C.green, l: C.lime, a: C.red }],
+};
+/** ICON AUDIT GARMENT CHARMS R4 (fx/garmentCharms3d.ts): every top, bottoms, hat and outer piece = the doll's own worn piece without
+ *  the body. Hair ids are not here (no hair in 3D: they keep their old picture, owner OPEN). */
+export const CLOTHES_ICONS: readonly string[] = CLOTHING.filter((c) => c.slot !== 'hair').map((c) => c.id);
 /** ICON AUDIT 4 DEC DISH CHARMS R1: every food id (food.json + the free-slot dishes) is a baked dish charm (fx/dishCharms3d.ts). */
 export const DISH_ICONS: readonly string[] = FOOD_TYPES.map((f) => f.id);
 /** FV4 CROP ICONS: the bag / Book picture of a crop = its harvested 3D model (the farm's ripe model as an item, the ground drop) baked
@@ -291,12 +316,14 @@ export function bakeList(nodeBranch: Readonly<Record<string, string>>): BakeItem
   }
   for (const [id, [shape, ramp]] of Object.entries(MATERIAL_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'material' });
   for (const [id, [shape, ramp]] of Object.entries(LOOT_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'material' });
+  for (const [id, [shape, ramp]] of Object.entries(KEEPSAKE_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape, ramp, size: 32, group: 'misc' });
   // FISH ICONS R1 (fx/fishCharms3d.ts): the 12 catch fish, one silhouette each, same parts as the 3D catch show
   for (const [id, ramp] of Object.entries(FISH_CHARMS)) out.push({ out: `sprites/icons/${id}.png`, shape: fishShapeId(id), ramp, size: 32, group: 'fish' });
   for (const id of CROP_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'crop', crop: id, ramp: NO_RAMP, size: 32, group: 'crop' });
   for (const id of SEED_SACKS) out.push({ out: `sprites/icons/${id}.png`, shape: 'seed', seed: id, ramp: NO_RAMP, size: 32, group: 'seed' });
   // ICON AUDIT 4 DEC DISH CHARMS R1 (fx/dishCharms3d.ts): every dish, the 18 fixed + the free-slot ones (shared slotRecipes ids)
   for (const id of DISH_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'obj', obj: `dish:${id}`, ramp: NO_RAMP, size: 32, group: 'dish' });
+  for (const id of CLOTHES_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'obj', obj: `wear:${id}`, ramp: NO_RAMP, size: 32, group: 'clothes' });
   for (const id of SEED_POD_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'obj', obj: `seed:${id}`, ramp: NO_RAMP, size: 32, group: 'seedpod' });
   for (const id of FURNITURE_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'model', model: id, ramp: NO_RAMP, size: 32, group: 'furniture' });
   for (const [where, id] of Object.entries(WHERE_BADGES)) out.push({ out: `ui/icons/where_${where}.png`, shape: 'model', model: id, ramp: NO_RAMP, size: 32, group: 'furniture' });

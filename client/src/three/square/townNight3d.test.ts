@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { squareScene } from '@pixel-hotel/shared';
-import { housePools, nightPools, poolGeometry, puddlePools, WINDOW_EVERY } from './townNight3d.ts';
+import * as THREE from 'three';
+import { housePools, isNightSky, nightPools, poolGeometry, puddlePools, TAVERN_DOOR, WINDOW_EVERY } from './townNight3d.ts';
 
 describe('town night pools (TN1)', () => {
   const scene = squareScene();
@@ -23,6 +24,19 @@ describe('town night pools (TN1)', () => {
     expect(p.every((q) => q.z > b.row + b.d - 0.5)).toBe(true);
     const up = housePools({ ...b, front: 'up' }, 0);
     expect(up.every((q) => q.z < b.row + 0.5)).toBe(true);
+  });
+  it('SQ5: the tavern door pool is the warmest light in town (less green and blue than every window), and never white', () => {
+    const pools = nightPools(scene);
+    const door = pools.find((p) => p.kind === 'door' && p.rgb === TAVERN_DOOR)!;
+    expect(door).toBeTruthy();
+    const warmth = (p: { rgb: readonly number[] }): number => p.rgb[0]! - (p.rgb[1]! + p.rgb[2]!) / 2;
+    for (const w of pools.filter((p) => p.kind === 'window')) expect(warmth(door)).toBeGreaterThan(warmth(w));
+    expect(Math.min(...door.rgb)).toBeLessThan(0.5);
+  });
+  it('SQ5 fix: the stage day sky is day and its night sky is night (three colours are linear)', () => {
+    expect(isNightSky(new THREE.Color('#8fc9ee'))).toBe(false);
+    expect(isNightSky(new THREE.Color('#141a33'))).toBe(true);
+    expect(isNightSky(null)).toBe(false);
   });
   it('rain puddles stay on free cells; each lamp gets a reflection streak', () => {
     const lamps = scene.items.filter((i) => i.typeId === 'square_lamp').length;

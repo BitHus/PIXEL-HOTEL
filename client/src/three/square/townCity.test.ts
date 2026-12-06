@@ -2,11 +2,11 @@
 // boxes and chimneys, the block fade rule (a block is see-through only while one of its houses hides the avatar), the backdrop's haze.
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { isCanalWater, isPaletteName, SQUARE_FOLK_MAX, SQUARE_H, SQUARE_W, STALLS, STALL_W, stallYard, TOWN, townFacades, waterRuns } from '@pixel-hotel/shared';
+import { BUILD_CELL, isCanalWater, isPaletteName, SQUARE_FOLK_MAX, SQUARE_H, SQUARE_W, squareArrival, STALLS, STALL_W, stallYard, TOWN, townFacades, waterRuns } from '@pixel-hotel/shared';
 import { awning, AWNING_CLOTHS, AWNING_EDGE, AWNING_FRONT, AWNING_SHAPES, awningProfile } from './stallAwning3d.ts';
 import { CLUTTER_KINDS, stallRug, stallYardClutter } from './stallClutter3d.ts';
 import { canalHole, wheelPose, WATER_Y } from './townCanal3d.ts';
-import { blockHides, FADE_OPACITY, setTownAvatar, stepTownFade, townBlocks, type FadeBlock } from './townFade3d.ts';
+import { ARCH_FADE_AVATAR_CELLS, archFade, blockHides, FADE_OPACITY, setTownAvatar, stepTownFade, townBlocks, type FadeBlock } from './townFade3d.ts';
 import { townGroundGeometry } from './townGround3d.ts';
 import { chimneyTop, facadeBox, houseBounds, houseFacade } from './townHouses3d.ts';
 import { hazeAt, LAND_REACH, LAND_Y, townLandGeometry } from './townBackdrop3d.ts';
@@ -111,7 +111,8 @@ describe('TM7 real houses', () => {
       expect(bb.min.x, b.name).toBeGreaterThan(b.col - 0.9);
       expect(bb.max.x, b.name).toBeLessThan(b.col + b.w + 0.9);
       expect(bb.min.z, b.name).toBeGreaterThan(b.row - 0.9);
-      expect(bb.max.z, b.name).toBeLessThan(b.row + b.d + 0.9);
+      // SQ5: your tavern's flagstone doorstep reaches 2 cells out into the street (a ground plate; nothing stands there).
+      expect(bb.max.z, b.name).toBeLessThan(b.row + b.d + (b.typeId === 'town_tavern' ? 2.05 : 0.9));
       expect(bb.max.y, b.name).toBeLessThan(7);
     });
     expect(total / TOWN.buildings.length).toBeLessThan(450); // 330 before the thick tiled roofs (owner 4 Dec)
@@ -159,6 +160,26 @@ describe('TM7 the foreground fade', () => {
     expect(blockHides(false, boxes, null, SE)).toBe(false);
     // Seen from the other side (the camera turned half round) the same spot is in front of the house.
     expect(blockHides(false, boxes, behind, { x: -SE.x, z: -SE.z })).toBe(false);
+  });
+
+  it('SQ2 ARCH ROOFS: at the arch arrival (looking north) the house blocks in front of you by the arch fade; behind you, far, or once you walked on they do not', () => {
+    const a = squareArrival();
+    const at = { x: a.x / BUILD_CELL, z: a.y / BUILD_CELL };
+    const NORTH = { x: 0, z: 1 }; // the camera stands south of the avatar (yaw 0)
+    const byBlock = townBlocks(TOWN.buildings);
+    const fading = [...byBlock.entries()].filter(([, idx]) => archFade(false, idx.map((i) => houseBounds(TOWN.buildings[i]!)), at, at, NORTH)).map(([id]) => id);
+    // The foreground roofs by the arch: at least two blocks, at most three, each with a house south of the arrival line.
+    expect(fading.length).toBeGreaterThanOrEqual(2);
+    expect(fading.length).toBeLessThanOrEqual(3);
+    for (const id of fading) expect(byBlock.get(id)!.some((i) => TOWN.buildings[i]!.row + TOWN.buildings[i]!.d > at.z)).toBe(true);
+    // Walked up Gate street: nothing fades for the arch any more.
+    const up = { x: at.x, z: at.z - ARCH_FADE_AVATAR_CELLS - 1 };
+    for (const [, idx] of byBlock) expect(archFade(false, idx.map((i) => houseBounds(TOWN.buildings[i]!)), up, at, NORTH)).toBe(false);
+    // Nobody on the square: nothing.
+    for (const [, idx] of byBlock) expect(archFade(false, idx.map((i) => houseBounds(TOWN.buildings[i]!)), null, at, NORTH)).toBe(false);
+    // The camera turned half round (looking south): the arch houses are behind you, the plaza blocks are not near: nothing fades for the arch.
+    const back = [...byBlock.values()].filter((idx) => archFade(false, idx.map((i) => houseBounds(TOWN.buildings[i]!)), at, at, { x: 0, z: -1 }));
+    expect(back.length).toBeLessThan(fading.length);
   });
 
   it('the fade eases a hiding block down to FADE_OPACITY and back to solid, and never touches the others', () => {

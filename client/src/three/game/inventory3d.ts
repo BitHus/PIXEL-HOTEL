@@ -423,6 +423,32 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     get inventory(): Inventory {
       return inv;
     },
+    /** The block or seed in the hand (null = none). */
+    get held(): string | null {
+      return material;
+    },
+    /** FV5 SEED POUCH: take a seed (or block) in the hand like the bag's Hold, or put it away (null). False = refused (toast said why). */
+    pickMaterial(id: string | null): boolean {
+      if (id === null) {
+        putAway();
+        select(null);
+        return true;
+      }
+      dropTool();
+      const name = isBlockId(id) ? getBlockType(id).name : getMaterialType(id as MaterialId).name;
+      if ((inv.materials[id as MaterialId] ?? 0) === 0) {
+        toast(['No ', { name, rank: rankOf(id) }, ' left.']);
+        return false;
+      }
+      if (!h.selectMaterial(id)) {
+        toast([{ name, rank: rankOf(id) }, ': not in this place.']);
+        return false;
+      }
+      material = id;
+      const i = inv.hotbar.indexOf(id);
+      select(i >= 0 ? i : null);
+      return true;
+    },
     /** The hotbar hides while a ghost is being placed (as in 2D). */
     setPlacing(on: boolean) {
       hideFor('placing', on);

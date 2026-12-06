@@ -1,5 +1,5 @@
 // DEV ONLY (three-town.html, not in the build): the town alone under the stage's day light, for headless render sheets
-// (e2e/tools/town-shots.mjs -> docs/art-sheets/town-city-*.png). ?at=c,r ?yaw=deg ?zoom=1 ?season=midwinter ?night=1 ?fade=c,r (the
+// (e2e/tools/town-shots.mjs -> docs/art-sheets/town-city-*.png). ?at=c,r ?yaw=deg ?zoom=1 ?season=midwinter ?night=1 ?closed=1 ?fade=c,r (the
 // avatar's cell for the house fade) ?run=seconds (let the town live that long first: walkers walk, pairs talk in bubbles). window.__town.shot({ at, yaw, zoom }) moves the camera and draws one frame.
 import * as THREE from 'three';
 import { applyChange, createNewPlayer, getFurnitureType, saveKey, squareFestivalAt, squareRoom, squareScene, squareViewItems, toSaveText } from '@pixel-hotel/shared';
@@ -47,7 +47,9 @@ async function main(): Promise<void> {
   setSquareFestival(festival);
   const world = buildSquareWorld(squareRoom());
   scene.add(world.group);
-  const stalls = buildStalls(scene, { ...(await api.getSquare()), festival });
+  // SQ5: ?closed=1 shows the tavern front's board on CLOSED.
+  const v = await api.getSquare();
+  const stalls = buildStalls(scene, { ...v, festival, tavern: { ...v.tavern, open: q.get('closed') !== '1' } });
   const life = buildSquareLife(scene, squareScene(), 1, null, {});
   // SQ1: the registered pieces the room view draws in the game (the plaza benches), placed the room view's way.
   const room = squareRoom();

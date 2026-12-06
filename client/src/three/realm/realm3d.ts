@@ -19,6 +19,7 @@ import {
   R_LAVA,
   realmBlockId,
   realmPlantProblem,
+  realmSoilHost,
   realmTreeAt,
   holdsWater,
   REALM_REACH,
@@ -82,6 +83,7 @@ import { RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { guideBlockEvents } from '../game/guideEvents3d.ts';
 import { mayPunchNow } from '../game/punchToggle3d.ts';
+import { fieldCard3dFor } from '../game/fieldCard3d.ts';
 import { createToolFlash, toolInHand } from '../game/toolInHand.ts';
 import { waitImpact } from '../people/strike.ts';
 import type { Lake3d } from '../game/lakePlay3d.ts';
@@ -852,6 +854,18 @@ export function setupRealm3d(h: Realm3dHooks) {
       if (next) void act('punch', next, null, true, false);
     }, wait);
   }
+  /** FV6 FIELD CARD for the plant on this host cell (game/fieldCard3d.ts); false = no plant there. */
+  const cardAt = new THREE.Vector3();
+  function showFieldCard(cell: RealmCell): boolean {
+    const plant = realm?.plants[realmKey(cell)];
+    if (!plant) return false;
+    fieldCard3dFor(h.ui, api).show({
+      plant,
+      now: apiNow,
+      at: () => (active ? cam.toScreen(cardAt.set(cell.x + 0.5, cell.y + 1.7, cell.z + 0.5)) : null),
+    });
+    return true;
+  }
   async function act(kind: Kind, cell: RealmCell, face: Face | null, quiet: boolean, retry = true): Promise<RealmResult | null> {
     if (kind === 'punch' && !quiet && grid && walker && mayPunchNow() && (busy || hitDueIn(lastPunchAt, performance.now(), BLOCK_HIT_COOLDOWN_MS) > 0)) {
       const q = queueHit(waiting.length, HIT_QUEUE_MAX);
@@ -865,7 +879,10 @@ export function setupRealm3d(h: Realm3dHooks) {
   }
   async function actNow(kind: Kind, cell: RealmCell, face: Face | null, quiet: boolean, retry: boolean): Promise<RealmResult | null> {
     if (!grid || !walker || busy) return null;
-    if (kind === 'punch' && !mayPunchNow()) return null; // 2.5 chill mode: never breaks or harvests
+    if (kind === 'punch' && !mayPunchNow()) {
+      if (!quiet) showFieldCard(cell); // FV6: chill mode never harvests, but a press on a plant still shows its field card
+      return null; // 2.5 chill mode: never breaks or harvests
+    }
     if (kind === 'punch' && finds.punch(cell, quiet)) return null; // LW3: the Action button / E on a find digs it up (a tap, no repeat)
     busy = true;
     let res: RealmResult;
@@ -989,10 +1006,10 @@ export function setupRealm3d(h: Realm3dHooks) {
         break;
       case 'unripe':
         plants.shake(realmKey(cell));
-        if (!quiet) {
+        // FV6 FIELD CARD: the name, stage, time left in words and the plant's lines replace the "Not ripe yet" toast.
+        if (!quiet && !showFieldCard(cell)) {
           const s = Math.ceil(res.leftMs / 1000);
-          const text = s > 90 ? `Not ripe yet: about ${Math.ceil(s / 60)} min.` : `Not ripe yet: ${s} s.`;
-          toast(text);
+          toast(s > 90 ? `Not ripe yet: about ${Math.ceil(s / 60)} min.` : `Not ripe yet: ${s} s.`);
         }
         break;
       case 'walk': {
@@ -1211,6 +1228,12 @@ export function setupRealm3d(h: Realm3dHooks) {
       const c = walker.cell;
       const k = kindOf(grid, c.x, c.y - 1, c.z);
       return k === 'grass' ? 'grass' : realmBlockId(k); // the realm's grass top sounds like grass (realmBlockId maps it to dirt)
+    },
+    /** FV5 SEED POUCH: the avatar stands on a field (a dirt / grass / rich soil top: food crops grow there). */
+    onField(): boolean {
+      if (!active || !grid || !walker) return false;
+      const c = walker.cell;
+      return realmSoilHost(kindOf(grid, c.x, c.y - 1, c.z));
     },
     scene,
     camera: cam.camera,

@@ -8,7 +8,7 @@ import { PALETTE } from '@pixel-hotel/shared';
 import skills from '../../../../shared/data/skills.json';
 import drinks from '../../../../shared/data/drinks.json';
 import { BRANCH_RAMPS, C, METALS, SHAPE_IDS, shapeOf } from './iconCharms3d.ts';
-import { BRANCH_EMBLEM, DRINK_CHARMS, FAVICON_SIZES, FURNITURE_ICONS, LOOT_CHARMS, MATERIAL_CHARMS, NODE_CHARM, TAB_CHARMS, WHERE_BADGES, bakeList } from './iconBakeList.ts';
+import { BRANCH_EMBLEM, CLOTHES_ICONS, DRINK_CHARMS, FAVICON_SIZES, FURNITURE_ICONS, KEEPSAKE_CHARMS, LOOT_CHARMS, MATERIAL_CHARMS, NODE_CHARM, TAB_CHARMS, WHERE_BADGES, bakeList } from './iconBakeList.ts';
 import { FAMILY_ITEM_ICONS } from '../core/familyIcons.ts';
 
 const PAL = new Set(PALETTE.map((c) => c.toLowerCase()));
@@ -120,15 +120,15 @@ describe('shipped charm PNGs', () => {
 });
 
 describe('MATERIAL ICON FAMILY R10 + furniture rebake + FAVICON F6', () => {
-  const r10 = list.filter((i) => i.group === 'material' || i.group === 'ore' || i.group === 'furniture');
+  const r10 = list.filter((i) => i.group === 'material' || i.group === 'ore' || i.group === 'furniture' || i.group === 'misc');
   it('material ramps are 3 Endesga tones + ONE Endesga accent', () => {
-    for (const [id, [, r]] of Object.entries({ ...MATERIAL_CHARMS, ...LOOT_CHARMS })) {
+    for (const [id, [, r]] of Object.entries({ ...MATERIAL_CHARMS, ...LOOT_CHARMS, ...KEEPSAKE_CHARMS })) {
       for (const c of [r.d, r.m, r.l, r.a]) expect(PAL.has(String(c).toLowerCase()), `${id} ${c}`).toBe(true);
       expect(new Set([r.d, r.m, r.l, r.a]).size, `${id}: four different colours`).toBe(4);
     }
   });
   it('every baked material and furniture picture is a listed family icon of the 3D page', () => {
-    for (const id of [...Object.keys(MATERIAL_CHARMS), ...Object.keys(LOOT_CHARMS), ...FURNITURE_ICONS]) expect(FAMILY_ITEM_ICONS, id).toContain(id);
+    for (const id of [...Object.keys(MATERIAL_CHARMS), ...Object.keys(LOOT_CHARMS), ...Object.keys(KEEPSAKE_CHARMS), ...CLOTHES_ICONS, ...FURNITURE_ICONS]) expect(FAMILY_ITEM_ICONS, id).toContain(id);
   });
   it('no material, ore or furniture icon touches the edge (2 px clear margin all round)', () => {
     for (const item of r10) {

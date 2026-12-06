@@ -1653,12 +1653,6 @@
       },
       {
         "typeId": "square_lamp",
-        "col": 37,
-        "row": 3,
-        "facing": "down"
-      },
-      {
-        "typeId": "square_lamp",
         "col": 20,
         "row": 33,
         "facing": "down"

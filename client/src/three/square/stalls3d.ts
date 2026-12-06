@@ -4,7 +4,7 @@
 // atlas (one draw call); every lantern glass is one glow mesh. Invisible boxes are the tap targets. No rules here.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { BUILD_CELL, STALLS, STALL_D, STALL_W, type PaletteName, type Point, type StallDef, type StallId, type SquareView } from '@pixel-hotel/shared';
+import { BUILD_CELL, STALLS, STALL_D, STALL_W, TOWN, tavernFrontWords, type PaletteName, type Point, type StallDef, type StallId, type SquareView } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { YAW } from '../core/facing.ts';
 import { ball, box, cyl, hex, mat, U } from '../kit.ts';
@@ -22,7 +22,7 @@ import { cooperGoods, curioGoods, masonGoods, parcelGoods, smithGoods, weaverGoo
 import { AWNING_BACK, AWNING_EDGE, AWNING_FRONT } from './stallAwning3d.ts';
 import { booth, BOOTHS, COUNTER_H, PLAIN_BOOTH, SELLER_Z } from './stallBooths3d.ts';
 import { stallRug, stallYardClutter } from './stallClutter3d.ts';
-import { plate } from './townHouses3d.ts';
+import { plate, tavernBoardPose } from './townHouses3d.ts';
 import { PLAQUE, stallPlaque } from './stallEmblems.ts';
 
 /** CS3: the goods of the other stock stalls (stallGoods3d.ts). */
@@ -136,6 +136,8 @@ interface SignBoard {
   sign: string;
   band: PaletteName;
   sub: string | null;
+  /** SQ5: big letters (the tavern's OPEN / CLOSED board: one short word that must read from the far camera). */
+  big?: boolean;
 }
 
 /** CS STALL EMBLEMS: a stall's plaque is drawn PX_PER art px per pixel in a CELL x CELL slot (a padding ring keeps mip levels apart). */
@@ -194,7 +196,7 @@ function signAtlas(plaques: readonly { id: StallId; ring: PaletteName; closed: b
     g.fillRect(4, y0 + H - 10, BW - 8, 6);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    let size = 26;
+    let size = s.big ? 44 : 26;
     g.font = `bold ${size}px ${font}`;
     const fit = BW - 28;
     const tw = g.measureText(s.sign).width;
@@ -343,6 +345,11 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   // CS7: a festival adds its word board as one more atlas row (no extra draw call).
   const fest = view.festival;
   const words: SignBoard[] = fest ? [{ sign: fest.sign.text, band: fest.bulbs[1] ?? fest.bulbs[0] ?? 'crimson', sub: null }] : [];
+  // SQ5 YOUR TAVERN'S FRONT: the name plaque and the OPEN / CLOSED board are two more word rows (the wooden backs are in townHouses3d.ts).
+  const tavernHouse = TOWN.buildings.find((b) => b.typeId === 'town_tavern') ?? null;
+  const tavernWords = tavernFrontWords(view.tavern);
+  const tavernRow = words.length;
+  if (tavernHouse) words.push({ sign: tavernWords.plaque, band: 'crimson', sub: null }, { sign: tavernWords.board, band: tavernWords.band, sub: null, big: true });
   const atlas = signAtlas(STALLS.map((s) => ({ id: s.id, ring: s.awning as PaletteName, closed: !isOpen(s) })), words);
   // alphaTest: the plaque's rounded corners are cut away (no blending, so no sort cost).
   // A little self-light (the same atlas): a tilted dark plaque under the awning's shade still reads at the far camera.
@@ -362,6 +369,14 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
     g.translate(pose.x, pose.y, pose.z);
     planes.push(g);
   }
+  if (tavernHouse)
+    (['plaque', 'board'] as const).forEach((which, k) => {
+      const pose = tavernBoardPose(tavernHouse, which);
+      const g = atlasPlane(pose.w, pose.h, atlas.word[tavernRow + k]!);
+      g.rotateY(pose.yaw);
+      g.translate(pose.x, pose.y, pose.z);
+      planes.push(g);
+    });
   const signs = new THREE.Mesh(mergeAll(planes), signMat);
   group.add(signs);
   owned.push(signs.geometry);

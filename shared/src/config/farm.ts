@@ -88,6 +88,9 @@ export const GLOWCAP_SPORE_CHANCE = 0.05;
  */
 export const PLANT_ROOMS = ['hotel', 'shop', 'farm'] as const;
 export const PLANTS_ROOM_CAP = { farm: 80, hotel: 16, shop: 8 } as const;
+
+/** FV5 SEED POUCH: how many seeds the pouch chip shows (the last used you still own, then the most owned). UI only. */
+export const SEED_POUCH_SLOTS = 4;
 /** Why a seed was refused, in words (reading pace; the client shows them). */
 export const PLANT_REFUSALS = {
   no_soil: 'Tap soil or any block to plant a seed.',

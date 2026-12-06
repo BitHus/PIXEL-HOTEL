@@ -73,6 +73,8 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'fruit_glaze_pepper', 'fruit_glaze_berry', 'fruit_glaze_pumpkin', 'fruit_glaze_sunmelon',
   'fish_pie_mudfin', 'fish_pie_reed_minnow', 'fish_pie_pebble_perch', 'fish_pie_silver_dace', 'fish_pie_pond_loach', 'fish_pie_lantern_carp',
   'fish_pie_stripe_pike', 'fish_pie_moss_catfish', 'fish_pie_copper_trout',
+  // ICON AUDIT KEEPSAKE CHARMS R3 (fx/keepsakeCharms3d.ts): carnival ticket + token and the 3 pets (were CODE discs)
+  'carnival_ticket', 'carnival_token', 'pet_ember_mouse', 'pet_lantern_moth', 'pet_pocket_dragon',
   // ICONS R11 (fx/iconBakeList.ts FURNITURE_ICONS): the two counter pieces, now baked from their world models like the other furniture
   'counter', 'counter_ext',
   // WA4 (fx/fishCharms3d.ts bake, --set=fish): the 10 place / weather / night fish

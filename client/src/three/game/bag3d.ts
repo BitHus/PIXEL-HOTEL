@@ -2,7 +2,7 @@
 // catalog, which reads the bag's free pieces as "owned". A picked block or seed goes to the block play, or to the realm while it is on.
 // No rules here.
 import { mountPunchToggle } from './punchToggle3d.ts';
-import type { GameAPI, Player, Room } from '@pixel-hotel/shared';
+import { isFoodSeed, type GameAPI, type Player, type Room } from '@pixel-hotel/shared';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { Build3d } from '../build/build3d.ts';
@@ -11,6 +11,7 @@ import type { RoomView3d } from '../room/roomView.ts';
 import type { BlockPlay3d } from './blockPlay3d.ts';
 import { setupCatalog3d } from './catalog3d.ts';
 import { setupInventory3d, type HotbarTool } from './inventory3d.ts';
+import { createSeedPouch3d, type SeedPouch3d } from './seedPouch3d.ts';
 import { bucketIconUrl, gearIconUrl } from '../../ui/itemIcon.ts';
 import { BUCKET_TOOL } from '../realm/realmWater3d.ts';
 import { CAN_TOOL } from '../realm/realmWatering3d.ts';
@@ -42,6 +43,8 @@ export async function setupBag3d(h: Bag3dHooks) {
   let catalog: ReturnType<typeof setupCatalog3d> | null = null;
   /** The bag once its setup returned (its first onPlayer can come before). */
   let inv: Awaited<ReturnType<typeof setupInventory3d>> | null = null;
+  /** FV5 SEED POUCH (made after the bag; a seed taken in the hand from anywhere moves to its front). */
+  let pouch: SeedPouch3d | null = null;
   const inventory = await setupInventory3d({
     api, ui, panels, toast, info: h.info,
     room: () => view.room,
@@ -53,9 +56,11 @@ export async function setupBag3d(h: Bag3dHooks) {
     // Blocks and seeds go to the block play (game/blockPlay3d.ts); in THE BLOCK REALM every block and seed works (no room kind).
     selectMaterial: (id) => {
       const realm = h.realm();
-      if (!realm?.active) return h.blocks.select(id);
-      realm.select(id);
-      return true;
+      let ok = true;
+      if (realm?.active) realm.select(id);
+      else ok = h.blocks.select(id);
+      if (ok) pouch?.note(id);
+      return ok;
     },
     anywhere: () => h.realm()?.active === true,
     // REALM WATER 3D: the forged bucket sits in the hotbar's last empty slot while in the realm (no new button); FV7: the forged
@@ -98,5 +103,18 @@ export async function setupBag3d(h: Bag3dHooks) {
   const bar = ui.querySelector<HTMLElement>('.hotbar');
   if (bar && !bar.querySelector('.punch-toggle3d')) mountPunchToggle(bar);
   inv = inventory;
-  return { inventory, catalog };
+  // FV5 SEED POUCH: on a field (farm soil, a dirt / grass top on the land) the last seeds you used sit above the hotbar, one tap each.
+  pouch = createSeedPouch3d({
+    ui,
+    counts: () => inventory.inventory.materials as Record<string, number | undefined>,
+    held: () => inventory.held,
+    onField: () => {
+      const realm = h.realm();
+      return realm?.active ? realm.onField() : h.blocks.onField();
+    },
+    // Farm soil takes food crops only; on the land every seed has a block top to go on.
+    fits: (id) => h.realm()?.active === true || isFoodSeed(id),
+    pick: (id) => inventory.pickMaterial(id),
+  });
+  return { inventory, catalog, pouch };
 }

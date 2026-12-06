@@ -1,26 +1,89 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { BUILD_CELL, squareArrival, squareRoom, squareScene } from '@pixel-hotel/shared';
+import { BUILD_CELL, squareArrival, squareArrivalSpots, squareRoom, squareScene, TOWN } from '@pixel-hotel/shared';
+import { createCameraRig } from '../core/cameraRig.ts';
 import { U } from '../kit.ts';
-import { arrivalKeepsZoom, arrivalPoints } from './arrivalView.ts';
+import { arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, SQUARE_ARRIVAL_YAW, squareArrivalYaw, squareZoomSpan } from './arrivalView.ts';
 
-describe('square arrival view (FIXLIST tester 3 Dec evening #7)', () => {
+describe('square arrival view (SQ2 FIRST VIEW; was FIXLIST tester 3 Dec evening #7)', () => {
   const room = squareRoom();
   const at = squareArrival();
+  const well = squareScene().items.find((i) => i.typeId === 'square_fountain')!;
 
-  it('frames the fountain, two stalls and the avatar, and keeps that zoom', () => {
+  it('frames the fountain, the castle front at the north wall and the avatar, and keeps that zoom', () => {
     const pts = arrivalPoints(room, at)!;
     expect(pts).not.toBeNull();
-    const well = squareScene().items.find((i) => i.typeId === 'square_fountain')!;
-    const xs = pts.map((p) => p.x);
     const zs = pts.map((p) => p.z);
-    // The fountain is inside the box.
-    expect(Math.min(...zs)).toBeLessThanOrEqual(well.y / U - (4 * BUILD_CELL) / U);
-    // Wider than a close avatar box: at least two stall widths across.
-    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan((6 * BUILD_CELL) / U);
+    // The castle front (row 0) and the fountain are inside the box.
+    expect(Math.min(...zs)).toBeLessThanOrEqual(0);
+    expect(Math.min(...zs)).toBeLessThanOrEqual(well.y / U - (6 * BUILD_CELL) / U);
     // The avatar is inside the box.
-    expect(Math.min(...zs)).toBeLessThan(at.y / U);
     expect(Math.max(...zs)).toBeGreaterThan(at.y / U);
     expect(arrivalKeepsZoom(room)).toBe(true);
+    // The short set (when the whole one does not fit) keeps the avatar and the fountain but not the castle.
+    const must = arrivalPoints(room, at, true)!;
+    expect(Math.min(...must.map((p) => p.z))).toBeGreaterThan(0);
+    expect(Math.max(...must.map((p) => p.z))).toBeGreaterThan(at.y / U);
+  });
+
+  it('looks north only when you came in by the arch (any arrival spot), never elsewhere', () => {
+    for (const p of squareArrivalSpots()) expect(squareArrivalYaw(room, p)).toBe(SQUARE_ARRIVAL_YAW);
+    expect(squareArrivalYaw(room, { x: 24 * BUILD_CELL, y: 2 * BUILD_CELL })).toBeNull();
+    expect(squareArrivalYaw({ ...room, id: 1 }, at)).toBeNull();
+  });
+
+  it('the zoom span is the town plus a 2-cell ring', () => {
+    expect(squareZoomSpan()).toBeGreaterThanOrEqual((48 * BUILD_CELL) / U);
+    expect(squareZoomSpan()).toBeLessThanOrEqual((56 * BUILD_CELL) / U);
+  });
+
+  for (const [w, h] of [[412, 915], [360, 780]] as const) {
+    it(`at ${w} x ${h} the first view shows you, the fountain and Gate street up to the castle inside the free area (zoom at the floor or above)`, () => {
+      const rig = createCameraRig({ x: 24, z: 18 });
+      rig.setSize(w, h);
+      rig.setZoomSpan(squareZoomSpan());
+      rig.faceYaw(SQUARE_ARRIVAL_YAW);
+      const free = arrivalFree(room, w, h);
+      expect(frameArrival(rig, room, at, free)).toBe(true);
+      const inFree = (p: THREE.Vector3): boolean => {
+        const s = rig.toScreen(p);
+        return s.x >= free.x - 1 && s.x <= free.x + free.w + 1 && s.y >= free.y - 1 && s.y <= free.y + free.h + 1;
+      };
+      // You (feet and head), the fountain's middle and its statue top.
+      expect(inFree(new THREE.Vector3(at.x / U, 0, at.y / U))).toBe(true);
+      expect(inFree(new THREE.Vector3(at.x / U, 1.8, at.y / U))).toBe(true);
+      const fz = well.y / U - 3;
+      expect(inFree(new THREE.Vector3(well.x / U, 0, fz))).toBe(true);
+      expect(inFree(new THREE.Vector3(well.x / U, 2.9, fz))).toBe(true);
+      // The fountain sits above you on the screen (the view looks north), roughly in the middle across.
+      const sMe = rig.toScreen(new THREE.Vector3(at.x / U, 0, at.y / U));
+      const sF = rig.toScreen(new THREE.Vector3(well.x / U, 0, fz));
+      expect(sF.y).toBeLessThan(sMe.y);
+      expect(Math.abs(sF.x - (free.x + free.w / 2))).toBeLessThan(free.w * 0.2);
+      // The castle gate (north exit) is on screen: at the top of the frame, above the fountain.
+      const north = TOWN.exits.find((e) => e.id === 'north')!;
+      const gate = rig.toScreen(new THREE.Vector3(north.col, 0.5, 0));
+      expect(gate.y).toBeGreaterThanOrEqual(0);
+      expect(gate.y).toBeLessThan(sF.y);
+      // Never below the floor.
+      expect(rig.camera.zoom).toBeGreaterThan(0.35);
+    });
+  }
+
+  it('the zoom floor holds against pinching out', () => {
+    const rig = createCameraRig({ x: 24, z: 18 });
+    rig.setSize(412, 915);
+    rig.setZoomSpan(squareZoomSpan());
+    rig.zoomBy(0.01);
+    const floor = rig.camera.zoom;
+    expect(floor).toBeGreaterThan(0.35);
+    for (let i = 0; i < 40; i++) rig.zoomBy(0.8);
+    rig.zoomEased(0.01, true);
+    rig.update(1, null);
+    expect(rig.camera.zoom).toBeGreaterThanOrEqual(floor - 1e-9);
+    rig.setZoomSpan(null);
+    rig.zoomBy(0.1);
+    expect(rig.camera.zoom).toBeLessThan(floor);
   });
 
   it('other rooms keep the phone zoom-in', () => {

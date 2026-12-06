@@ -4,6 +4,7 @@
 //   --live: also the game files client/src/assets/<out> (old ones copied once to art-src/ui-icons/old/charms-r1/ first)
 import fs from 'fs';
 import path from 'path';
+import { execFileSync } from 'child_process';
 import { chromium } from 'playwright';
 
 const args = process.argv.slice(2);
@@ -34,7 +35,9 @@ for (const [out, bySize] of Object.entries(icons)) {
   if (live) {
     const dest = path.join(ASSETS, out);
     const keep = path.join(OLD, out);
-    if (fs.existsSync(dest) && !fs.existsSync(keep)) {
+    // only the COMMITTED picture is the 'old' one: a file this session already baked (untracked or changed) is not backed up
+    const committed = (() => { try { execFileSync('git', ['diff', '--quiet', 'HEAD', '--', dest]); execFileSync('git', ['ls-files', '--error-unmatch', dest], { stdio: 'pipe' }); return true; } catch { return false; } })();
+    if (fs.existsSync(dest) && !fs.existsSync(keep) && committed) {
       fs.mkdirSync(path.dirname(keep), { recursive: true });
       fs.copyFileSync(dest, keep);
     }

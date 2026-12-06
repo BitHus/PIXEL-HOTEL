@@ -2,7 +2,7 @@
 // ONE draw call with its own canvas texture redrawn when it is reused. A bubble follows its figure and stays for the reading pace of its text
 // (shared readingMs). The oldest bubble is reused when the pool is full. No rules here (who says what is shared townLife.ts).
 import * as THREE from 'three';
-import { readingMs, TOWN_BUBBLES_MAX } from '@pixel-hotel/shared';
+import { readingMs, SQUARE_BUBBLE_TEXT_PX_MIN, TOWN_BUBBLES_MAX } from '@pixel-hotel/shared';
 
 /** Characters per bubble line (the lines in townLines.json are at most 70, so at most 3 lines). */
 export const BUBBLE_LINE_CHARS = 26;
@@ -33,6 +33,21 @@ const CHAR_W = 6 * S;
 const PAD = 5 * S;
 const TAIL = 5 * S;
 const FADE_MS = 180;
+/** The bubble text's height in world units (the canvas font, 10 * S px, at PX_PER_UNIT). */
+export const BUBBLE_TEXT_UNITS = (10 * S) / PX_PER_UNIT;
+/** SQ2: the bubbles fade out over this many screen px of text height under SQUARE_BUBBLE_TEXT_PX_MIN (no pop at the threshold). */
+const TEXT_FADE_PX = 1.5;
+
+/** The bubble text's height on screen (CSS px) for an orthographic view `viewUnits` world units tall on a `screenH` px screen at `zoom`. */
+export function bubbleTextPx(zoom: number, viewUnits: number, screenH: number): number {
+  return viewUnits > 0 ? (BUBBLE_TEXT_UNITS * screenH * zoom) / viewUnits : 0;
+}
+
+/** SQ2 (S-21): how much of a bubble shows when its text draws `textPx` tall: 1 from SQUARE_BUBBLE_TEXT_PX_MIN up, 0 a band under it. */
+export function bubbleZoomAlpha(textPx: number, min: number = SQUARE_BUBBLE_TEXT_PX_MIN): number {
+  if (textPx >= min) return 1;
+  return Math.max(0, 1 - (min - textPx) / TEXT_FADE_PX);
+}
 
 interface Bubble {
   sprite: THREE.Sprite;
@@ -42,6 +57,8 @@ interface Bubble {
   target: THREE.Object3D | null;
   from: number;
   until: number;
+  /** The time fade (in and out); the zoom fade multiplies it when it is drawn. */
+  alpha: number;
 }
 
 export interface TownBubbles {
@@ -104,7 +121,15 @@ export function createTownBubbles(parent: THREE.Object3D): TownBubbles {
     sprite.renderOrder = 30;
     sprite.visible = false;
     group.add(sprite);
-    pool.push({ sprite, mat, tex, canvas, target: null, from: 0, until: 0 });
+    const b: Bubble = { sprite, mat, tex, canvas, target: null, from: 0, until: 0, alpha: 0 };
+    // SQ2: zoomed far out the text is unreadably small: the bubble fades by its text's size on screen, read from the drawing camera and
+    // the canvas at draw time (no hook to wire; a perspective camera keeps it shown).
+    sprite.onBeforeRender = (renderer, _s, camera) => {
+      const o = camera as THREE.OrthographicCamera;
+      const px = o.isOrthographicCamera ? bubbleTextPx(o.zoom, o.top - o.bottom, renderer.domElement.clientHeight) : SQUARE_BUBBLE_TEXT_PX_MIN;
+      mat.opacity = b.alpha * bubbleZoomAlpha(px);
+    };
+    pool.push(b);
   }
 
   function place(b: Bubble): void {
@@ -124,6 +149,7 @@ export function createTownBubbles(parent: THREE.Object3D): TownBubbles {
       b.from = now;
       b.until = now + readingMs(text);
       b.sprite.visible = true;
+      b.alpha = 0;
       b.mat.opacity = 0;
       place(b);
     },
@@ -136,7 +162,7 @@ export function createTownBubbles(parent: THREE.Object3D): TownBubbles {
           b.target = null;
           continue;
         }
-        b.mat.opacity = Math.min(1, (now - b.from) / FADE_MS, (b.until - now) / FADE_MS);
+        b.alpha = Math.min(1, (now - b.from) / FADE_MS, (b.until - now) / FADE_MS);
         place(b);
       }
     },

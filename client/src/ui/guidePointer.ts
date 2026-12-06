@@ -17,6 +17,14 @@ const EDGE_MARGIN = 56;
 const EDGE_TOP = 40;
 const EDGE_BOTTOM = 60;
 
+/**
+ * SQ2 (FIXLIST tester day 1 #1, #3): a world target counts as OFF screen (the edge arrow points the way) when it lies outside the screen
+ * OR under the top bar band (EDGE_TOP) or the bottom HUD band (EDGE_BOTTOM): a ring hidden under the HUD helped nobody. w, h = the layer.
+ */
+export function edgeOff(p: Point, w: number, h: number): boolean {
+  return w > 0 && h > 0 && (p.x < 0 || p.x > w || p.y < EDGE_TOP || p.y > h - EDGE_BOTTOM);
+}
+
 export interface GuidePointer {
   /** A point in the UI layer's own pixels (null = hide). */
   place(p: Point | null): void;
@@ -57,7 +65,8 @@ export function createGuidePointer(parent: HTMLElement, calm: () => boolean): Gu
     const h = parent.clientHeight;
     // RUN 12: a target OFF the screen (the camera lock centres the avatar, the bar can lie left of the view): no ring half cut off, an arrow at the edge pointing the way.
     const m = EDGE_MARGIN;
-    const off = w > 0 && h > 0 && (p.x < 0 || p.x > w || p.y < 0 || p.y > h);
+    // placeOn (a HUD button) may sit in the HUD bands: only a world point (place) is tested against them.
+    const off = size ? w > 0 && h > 0 && (p.x < 0 || p.x > w || p.y < 0 || p.y > h) : edgeOff(p, w, h);
     let px = p.x;
     let py = p.y;
     let rot = 0;

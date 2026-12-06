@@ -2,13 +2,13 @@ import { describe, expect, it } from 'vitest';
 import stallData from '../data/stalls.json';
 import { getBlockType } from './blockTypes.ts';
 import { hatCatalogPrice } from './clothing.ts';
-import { BUILD_CELL, SQUARE_DAY_CAP_ENABLED, SQUARE_FRONT_TABLE, SQUARE_H, SQUARE_ROOM_ID, SQUARE_W } from './config.ts';
+import { BUILD_CELL, SQUARE_ARRIVAL_CELLS, SQUARE_DAY_CAP_ENABLED, SQUARE_FRONT_TABLE, SQUARE_H, SQUARE_ROOM_ID, SQUARE_W } from './config.ts';
 import { blockPrice, catalogPrice, catalogTypes } from './economy.ts';
 import { seedsForSale } from './farm.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { rectInsideFloor } from './room.ts';
 import {
-  everythingForSale, frontTable, getStall, goodsPrice, isSquareRoomId, onSquareArch, squareArrival, squareGrid, squarePath, squareScene,
+  everythingForSale, frontTable, getStall, goodsPrice, isSquareRoomId, onSquareArch, squareArchRect, squareArrival, squareArrivalFor, squareArrivalSpots, squareGrid, squarePath, squareScene,
   squareLookup, squareViewItems, STALL_D, STALL_IDS, STALL_W, stallFront, stallGoods, stallOfItem, stallOpen, stallRect, stallStock, STALLS,
 } from './square.ts';
 import { folkStops, squareView } from './squareLife.ts';
@@ -192,6 +192,36 @@ describe('castle square room (CS1)', () => {
     // At least 3 rows inside the south wall: the battlements hid the doll's legs at row 33 and the eaves of the lane's houses its side.
     expect(r).toBeLessThanOrEqual(SQUARE_H - 4);
     for (let dr = -1; dr <= 1; dr++) for (let dc = -2; dc <= 1; dc++) expect(grid.blocked[(r + dr) * grid.cols + (c + dc)], `${c + dc},${r + dr}`).toBeFalsy();
+  });
+
+  it('SQ2 ARRIVALS SPREAD: 5 spots in a row on free open cobbles, all different, each reachable from the arch and to every stall, none on the arch', () => {
+    const sc = squareScene();
+    const grid = squareGrid(sc);
+    const spots = squareArrivalSpots(grid);
+    expect(spots).toHaveLength(SQUARE_ARRIVAL_CELLS);
+    expect(spots[0]).toEqual(squareArrival());
+    // One row, never further than SQUARE_ARRIVAL_CELLS cells from the first spot.
+    for (const p of spots) {
+      expect(p.y).toBe(squareArrival().y);
+      expect(Math.abs(p.x - squareArrival().x)).toBeLessThanOrEqual(SQUARE_ARRIVAL_CELLS * BUILD_CELL);
+    }
+    const arch = squareArchRect();
+    const archMid = { x: arch.x + arch.w / 2, y: arch.y + arch.h / 2 };
+    for (const p of spots) {
+      const c = Math.floor(p.x / BUILD_CELL);
+      const r = Math.floor(p.y / BUILD_CELL);
+      expect(grid.blocked[r * grid.cols + c], `${c},${r}`).toBeFalsy();
+      expect(onSquareArch(p)).toBe(false);
+      expect(squarePath(sc, archMid, p, grid)).not.toBeNull();
+      for (const s of STALL_IDS) expect(squarePath(sc, p, stallFront(s)!, grid), s).not.toBeNull();
+    }
+    // The k-th arrival: the first spot first; every spot is used once in 5 arrivals, and it wraps (negatives too).
+    const firstFive = [0, 1, 2, 3, 4].map((k) => squareArrivalFor(k, grid));
+    expect(firstFive[0]).toEqual(squareArrival());
+    expect(new Set(firstFive.map((p) => p.x)).size).toBe(5);
+    expect(squareArrivalFor(5, grid)).toEqual(firstFive[0]);
+    expect(squareArrivalFor(-1, grid)).toEqual(firstFive[4]);
+    expect(Math.abs(firstFive[1]!.x - firstFive[0]!.x)).toBe(BUILD_CELL);
   });
 
   it('every stall front is reachable from the arrival, and the arrival from the arch', () => {

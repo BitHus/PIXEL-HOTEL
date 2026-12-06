@@ -1,0 +1,108 @@
+/* FV6 FIELD CARD + FV5 SEED POUCH (fieldCard3d.ts, seedPouch3d.ts). Lantern Dark, var(--font) only, never over a panel, the open bag,
+   the crypt or the mine. The card is a read-only status card above the held plant; the pouch is a small row of round 44 px seed slots
+   centred above the hotbar, only while you stand on a field (the bait tray wins by the water). */
+#ui .field-card {
+  position: fixed;
+  z-index: 9;
+  width: max-content;
+  min-width: 170px;
+  max-width: min(260px, calc(100vw - 24px));
+  padding: 8px 12px 9px;
+  border-radius: 12px;
+  background: var(--ui-bg-solid, #262b44);
+  box-shadow: 0 0 0 1px var(--ui-line, #181425), inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 4px 10px rgba(0, 0, 0, 0.4);
+  font-family: var(--font);
+  color: var(--ui-text, #ead4aa);
+  pointer-events: none;
+  animation: field-card-in 160ms ease-out;
+}
+#ui .field-card[hidden],
+#ui .seed-pouch[hidden] { display: none; }
+@keyframes field-card-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { #ui .field-card, #ui .seed-pouch { animation: none; } }
+#ui .field-card-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+#ui .field-card-name { font: 14px/1.2 var(--font); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#ui .field-card-stage {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 8px;
+  background: #3a4466;
+  font: 11px/16px var(--font);
+  color: var(--ui-text, #ead4aa);
+}
+#ui .field-card-stage.stage-sprout { background: #265c42; }
+#ui .field-card-stage.stage-small { background: #3e8948; }
+#ui .field-card-stage.stage-full { background: #feae34; color: #181425; }
+#ui .field-card-time { margin-top: 3px; font: 13px/1.25 var(--font); color: #fff; }
+#ui .field-card-time.ripe { color: var(--ui-accent, #feae34); }
+#ui .field-card-lines { margin-top: 4px; display: flex; flex-direction: column; gap: 2px; }
+#ui .field-card-lines:empty { display: none; }
+#ui .field-card-line { font: 11px/1.3 var(--font); color: var(--ui-muted, #c0cbdc); }
+
+/* FV5 SEED POUCH: a pouch mark + up to 4 round seed slots (icon + count badge); the seed in the hand has an orange ring. */
+#ui .seed-pouch {
+  position: fixed;
+  left: 50%; /* seedPouch3d.ts place() sets the real left: centred, slid left of the realm's Punch / Jump buttons */
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100vw - 24px);
+  padding: 4px 8px 4px 6px;
+  border-radius: 30px;
+  background: var(--ui-bg, rgba(38, 43, 68, 0.92));
+  box-shadow: 0 0 0 1px var(--ui-line, #181425), inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 3px 8px rgba(0, 0, 0, 0.35);
+  font-family: var(--font);
+  pointer-events: auto;
+  animation: pouch-in 180ms ease-out;
+}
+@keyframes pouch-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+#ui .seed-pouch-mark { flex: none; display: grid; place-items: center; width: 22px; color: #c28569; }
+#ui .seed-pouch-slot {
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 40% 35%, #3a4466, #262b44 70%);
+  box-shadow: 0 0 0 1px var(--ui-line, #181425), inset 0 0 0 2px var(--seed-rank, #3a4466);
+  cursor: pointer;
+  font-family: var(--font);
+  touch-action: manipulation;
+}
+#ui .seed-pouch-slot.on { box-shadow: 0 0 0 3px var(--ui-accent, #feae34); }
+#ui .seed-pouch-slot:focus-visible { outline: 2px solid var(--ui-text, #ead4aa); outline-offset: 2px; }
+#ui .seed-pouch-slot:active { transform: scale(0.94); }
+#ui .seed-pouch-icon { width: 32px; height: 32px; object-fit: contain; pointer-events: none; image-rendering: auto; }
+#ui .seed-pouch-count {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--ui-line, #181425);
+  box-shadow: 0 0 0 1px var(--ui-muted, #8b9bb4);
+  color: #fff;
+  font: 10px/18px var(--font);
+  text-align: center;
+  pointer-events: none;
+}
+
+body.in-crypt3d #ui .field-card,
+body.in-crypt3d #ui .seed-pouch,
+body.in-mine3d #ui .field-card,
+body.in-mine3d #ui .seed-pouch,
+#ui.inv3d-on .seed-pouch,
+#ui:has(.bait-tray:not([hidden])) .seed-pouch,
+#ui:has(.hotbar[hidden]) .seed-pouch,
+#ui:has(.panel:not(.bag):not(.ch3d-body):not([hidden]):not(.panel-leaving)) .field-card,
+#ui:has(.panel:not(.bag):not(.ch3d-body):not([hidden]):not(.panel-leaving)) .seed-pouch { display: none !important; }
+
+/* The pouch rings the seed in the hand, so the hotbar's name plate (same height band) steps aside while the pouch shows. */
+#ui:has(.seed-pouch:not([hidden])) .hotbar .hotbar-name { visibility: hidden; }

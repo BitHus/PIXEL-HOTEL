@@ -8,7 +8,7 @@
 import stallData from '../data/stalls.json';
 import { getBlockType } from './blockTypes.ts';
 import { getClothing, hatCatalogPrice, HATS } from './clothing.ts';
-import { BUILD_CELL, SQUARE_FIXED_MAX, SQUARE_FRONT_TABLE, SQUARE_H, SQUARE_OPEN_SLICE, SQUARE_ROOM_ID, SQUARE_W } from './config.ts';
+import { BUILD_CELL, SQUARE_ARRIVAL_CELLS, SQUARE_FIXED_MAX, SQUARE_FRONT_TABLE, SQUARE_H, SQUARE_OPEN_SLICE, SQUARE_ROOM_ID, SQUARE_W } from './config.ts';
 import { blockPrice, catalogBlocks, catalogPrice, catalogTypes } from './economy.ts';
 import { seedsForSale } from './farm.ts';
 import { getFurnitureType, poseAtCell, roomBlockers, type FurnitureLookup } from './furniture.ts';
@@ -109,6 +109,8 @@ export interface SquareView {
   board: SquareBoard;
   /** CS7 SQUARE EVENTS: the festival dressing of the day (squareFestival.ts), null = the plain square. Looks only. */
   festival: SquareFestival | null;
+  /** SQ5 YOUR TAVERN'S FRONT (looks only): the tavern's name for the plaque and its OPEN / CLOSED sign, mirrored on the front's board. */
+  tavern: { name: string; open: boolean };
 }
 
 export interface SquareScene {
@@ -659,6 +661,32 @@ const cellCentre = (c: number, r: number): Point => ({ x: c * BUILD_CELL + BUILD
 export function squareArrival(): Point {
   const a = data.square.arrival;
   return { x: a.col * BUILD_CELL, y: a.row * BUILD_CELL + BUILD_CELL / 2 };
+}
+
+/**
+ * SQ2 ARRIVALS SPREAD (ready for presence): SQUARE_ARRIVAL_CELLS spots on the arrival line, one cell apart, in the order they are handed
+ * out: squareArrival() first, then one cell east, one west, two east, two west ... skipping a cell that is blocked or on the arch (a prop
+ * by the lane), never further than SQUARE_ARRIVAL_CELLS cells out. Players who come in by the arch together stand side by side.
+ */
+export function squareArrivalSpots(grid: NavGrid = squareGrid(squareScene())): Point[] {
+  const a = squareArrival();
+  const out: Point[] = [];
+  for (let n = 0; n <= SQUARE_ARRIVAL_CELLS * 2 && out.length < SQUARE_ARRIVAL_CELLS; n++) {
+    const d = Math.ceil(n / 2) * (n % 2 === 1 ? 1 : -1);
+    const p = { x: a.x + d * BUILD_CELL, y: a.y };
+    const c = Math.floor(p.x / BUILD_CELL);
+    const r = Math.floor(p.y / BUILD_CELL);
+    if (c < 0 || c >= grid.cols || r < 0 || grid.blocked[r * grid.cols + c] || onSquareArch(p)) continue;
+    out.push(p);
+  }
+  return out;
+}
+
+/** The spot of the k-th arrival (any integer, e.g. a member count): squareArrivalSpots in order, and round again. */
+export function squareArrivalFor(k: number, grid?: NavGrid): Point {
+  const spots = squareArrivalSpots(grid);
+  if (spots.length === 0) return squareArrival();
+  return spots[((Math.trunc(k) % spots.length) + spots.length) % spots.length]!;
 }
 
 /** Where a customer stands to talk to a stall's seller: the middle cell in front of its counter. */

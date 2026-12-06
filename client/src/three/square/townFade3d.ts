@@ -4,7 +4,7 @@
 // the block eases to FADE_OPACITY (realm/roofFade3d.ts easeRoof / applyRoofFade: the shaft-house pattern) and back when the way is
 // clear. Under reduced motion it switches at once. The avatar's spot comes from the place (square3d.ts setTownAvatar). No rules here.
 import type * as THREE from 'three';
-import type { TownBuilding } from '@pixel-hotel/shared';
+import { BUILD_CELL, squareArrival, type TownBuilding } from '@pixel-hotel/shared';
 import { FADE_HOLD_GROW, OCCLUDE_AVATAR_Y, occludesAvatar, type Box3u } from '../core/occlusion.ts';
 import { ISO_PITCH } from '../core/isoCamera.ts';
 import { reducedMotion } from '../kit.ts';
@@ -46,6 +46,38 @@ export function blockHides(was: boolean, boxes: readonly Box3u[], at: { x: numbe
   return false;
 }
 
+/** SQ2 ARCH ROOFS: while the avatar stands within this many cells of the arch arrival, ... */
+export const ARCH_FADE_AVATAR_CELLS = 3;
+/** ... every block with a house on the camera side of it within this many cells (box edge, on the ground) is see-through too. */
+export const ARCH_FADE_CELLS = 5;
+
+/**
+ * SQ2 (the first view looks north up Gate street): the house roofs by the arch stand between the camera and the street you arrive on
+ * and frame the picture with big dark wedges. While you are near the arrival (`arrival`, cells) the blocks in front of you there fade.
+ * `was` = see-through now (a half-cell hold so the edge never flickers).
+ */
+export function archFade(was: boolean, boxes: readonly Box3u[], at: { x: number; z: number } | null, arrival: { x: number; z: number }, g: { x: number; z: number }): boolean {
+  if (!at) return false;
+  const hold = was ? 0.5 : 0;
+  if (Math.hypot(at.x - arrival.x, at.z - arrival.z) > ARCH_FADE_AVATAR_CELLS + hold) return false;
+  for (const b of boxes) {
+    // In front = the box's middle lies on the camera's side of the avatar.
+    const cx = (b.minX + b.maxX) / 2 - at.x;
+    const cz = (b.minZ + b.maxZ) / 2 - at.z;
+    if (cx * g.x + cz * g.z <= 0) continue;
+    const dx = Math.max(b.minX - at.x, 0, at.x - b.maxX);
+    const dz = Math.max(b.minZ - at.z, 0, at.z - b.maxZ);
+    if (Math.hypot(dx, dz) <= ARCH_FADE_CELLS + hold) return true;
+  }
+  return false;
+}
+
+/** The arch arrival in cells (world units), the spot archFade measures from. */
+const arrivalCells = (): { x: number; z: number } => {
+  const a = squareArrival();
+  return { x: a.x / BUILD_CELL, z: a.y / BUILD_CELL };
+};
+
 export interface FadeBlock {
   id: string;
   mesh: THREE.Mesh;
@@ -59,8 +91,9 @@ export interface FadeBlock {
 /** One step of every block's fade. */
 export function stepTownFade(blocks: readonly FadeBlock[], g: { x: number; z: number }, dt: number): void {
   const still = reducedMotion();
+  const arrival = arrivalCells();
   for (const b of blocks) {
-    b.hiding = blockHides(b.hiding, b.boxes, avatar, g);
+    b.hiding = blockHides(b.hiding, b.boxes, avatar, g) || archFade(b.hiding, b.boxes, avatar, arrival, g);
     const goal = b.hiding ? FADE_OPACITY : 1;
     if (b.v === goal) continue;
     b.v = still ? goal : easeRoof(b.v, goal, dt);

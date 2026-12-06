@@ -91,6 +91,7 @@ export * from './farm.ts';
 export * from './farmCompanions.ts';
 export * from './watering.ts';
 export * from './farmRipe.ts';
+export * from './fieldCard.ts';
 export * from './cooking.ts';
 export * from './slotRecipes.ts';
 export * from './houseBonus.ts';

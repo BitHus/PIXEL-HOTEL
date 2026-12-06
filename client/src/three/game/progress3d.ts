@@ -45,7 +45,7 @@ import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { el } from '../../ui/dom.ts';
 import { createFirstTenGuide } from '../../ui/firstTenGuide.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
-import { createGuidePointer } from '../../ui/guidePointer.ts';
+import { createGuidePointer, edgeOff } from '../../ui/guidePointer.ts';
 import { createHintBox } from '../../ui/hintBox.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { createQuestPanel } from '../../ui/questPanel.ts';
@@ -699,7 +699,8 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (station !== null) hl.hide();
     else hl.place(spot.x, spot.y, spot.z, spot.box);
     const scr = h.toScreen(top.set(spot.x, spot.y + 0.6, spot.z));
-    if (scr.x < 0 || scr.y < 0 || scr.x > innerWidth || scr.y > innerHeight) v2Edge = { x: scr.x, y: scr.y };
+    // SQ2: also under the top bar or the bottom HUD band (guidePointer edgeOff), where the 3D mark is hidden by the HUD.
+    if (edgeOff(scr, ui.clientWidth || innerWidth, ui.clientHeight || innerHeight)) v2Edge = { x: scr.x, y: scr.y };
     // PEEK ONCE (guidePeek.ts, owner bug 4 Dec): only an explicit step target may ease the view, once; the brew-wait barrel (a passive
     // ready mark, waitStep) never does, so a filled barrel or any ready station can no longer lock the camera.
     const explicit = there?.target ?? step?.target ?? null;

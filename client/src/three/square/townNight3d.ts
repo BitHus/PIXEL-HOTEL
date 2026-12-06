@@ -25,6 +25,8 @@ const LAMP: Rgb = [1, 0.74, 0.38];
 const CANDLE: Rgb = [1, 0.8, 0.45];
 const HEARTH: Rgb = [1, 0.58, 0.28];
 const WATER: Rgb = [0.5, 0.82, 1];
+/** SQ5: your tavern's open door spills the warmest light of the town (deeper amber than any window, never white). */
+export const TAVERN_DOOR: Rgb = [1, 0.5, 0.2];
 /** Window light along a facade every this many cells; a house is lit about this share of its windows. */
 export const WINDOW_EVERY = 2.8;
 export const WINDOW_LIT = 0.7;
@@ -58,7 +60,7 @@ export function housePools(b: { col: number; row: number; w: number; d: number; 
     else [x, z] = [b.col + b.w + near - 0.4, b.row + along];
     const size = len / n;
     const warm: Rgb = r < 0.25 ? HEARTH : CANDLE;
-    out.push({ kind: 'window', x, z, w: vertical ? SPILL + 0.6 : size + 0.8, d: vertical ? size + 0.8 : SPILL + 0.6, rgb: warm, k: tavern ? 0.95 : b.sign ? 0.72 : 0.55 });
+    out.push({ kind: 'window', x, z, w: vertical ? SPILL + 0.6 : size + 0.8, d: vertical ? size + 0.8 : SPILL + 0.6, rgb: tavern ? CANDLE : warm, k: tavern ? 0.3 : b.sign ? 0.72 : 0.55 });
   }
   return out;
 }
@@ -74,7 +76,8 @@ export function nightPools(scene: SquareScene): Pool[] {
   const f = fountainRect();
   if (f) out.push({ kind: 'fountain', x: f.c + f.w / 2, z: f.r + f.h / 2, w: f.w + 4.5, d: f.h + 4.5, rgb: WATER, k: 0.7 });
   const tav = squareTavernDoorRect();
-  out.push({ kind: 'door', x: (tav.x + tav.w / 2) / U, z: tav.y / U + 1.5, w: 5, d: 3.4, rgb: HEARTH, k: 1 });
+  // SQ5: on the pale doorstep flags the old pool (+ the window spill on top) burned to white: one deeper amber pool, softer.
+  out.push({ kind: 'door', x: (tav.x + tav.w / 2) / U, z: tav.y / U + 1.1, w: 4.2, d: 3.0, rgb: TAVERN_DOOR, k: 0.45 });
   const hot = squareHotelDoorRect();
   out.push({ kind: 'door', x: (hot.x + hot.w / 2) / U, z: hot.y / U + 1.5, w: 6, d: 3.6, rgb: CANDLE, k: 0.9 });
   return out;
@@ -148,6 +151,10 @@ export interface TownNight {
   dispose(): void;
 }
 
+/** True for the stage's NIGHT sky. SQ5 fix: three keeps colours in LINEAR space, so the day sky '#8fc9ee' has r = 0.27 there (it is 0.56
+ * only in sRGB): the old test r < 0.3 called the day 'night' and the glow pools burned on sunlit stone all day. Night '#141a33' = 0.007. */
+export const isNightSky = (bg: unknown): boolean => bg instanceof THREE.Color && bg.r < 0.1;
+
 /** The root of the scene graph above `from`. */
 function rootOf(from: THREE.Object3D): THREE.Object3D {
   let o = from;
@@ -196,7 +203,7 @@ export function createTownNight(parent: THREE.Object3D, scene: SquareScene, w: n
     if (!hemi && (o as THREE.HemisphereLight).isHemisphereLight) hemi = o as THREE.HemisphereLight;
     if (!sun && (o as THREE.DirectionalLight).isDirectionalLight) sun = o as THREE.DirectionalLight;
   });
-  const isNight = (): boolean => sc.background instanceof THREE.Color && sc.background.r < 0.3;
+  const isNight = (): boolean => isNightSky(sc.background);
   let night = false;
   let k = 0;
   let saved: { hemi: THREE.Color; ground: THREE.Color; hemiI: number; sun: THREE.Color; sunI: number } | null = null;

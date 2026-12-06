@@ -42,3 +42,11 @@ export const TOWN_NOTICE_COOLDOWN_MS = 40_000;
 export const TOWN_NOTICE_GAP_MS = 5_000;
 /** Speech bubbles on screen at once (each is one sprite = one draw call; SQUARE_DRAW_CALL_MAX). */
 export const TOWN_BUBBLES_MAX = 3;
+/** SQ2 MIN ZOOM (S-21): on the square the camera never zooms out so far that the screen spans more ground than the town wall plus this
+ * many cells on each side (the town's longer side + 2 x this; the bare backdrop past the first ring stays off screen). */
+export const SQUARE_ZOOM_RING_CELLS = 2;
+/** SQ2 (S-21): the townsfolk's speech bubbles fade out when their text would draw smaller than this on screen (CSS px tall), i.e.
+ * zoomed far out on a small screen (the zoom threshold of the plan, measured in what the eye sees). */
+export const SQUARE_BUBBLE_TEXT_PX_MIN = 7;
+/** SQ2 ARRIVALS SPREAD (ready for presence): players coming in by the arch stand on this many cells in a row, the middle one first. */
+export const SQUARE_ARRIVAL_CELLS = 5;

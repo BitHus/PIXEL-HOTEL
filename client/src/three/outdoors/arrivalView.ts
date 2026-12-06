@@ -3,7 +3,12 @@
 // pond (it was mostly off the right edge). Always with a box round the own avatar. Other rooms: null (the camera just jumps to the
 // avatar, as before). Pure picking of points; main.ts hands them to cameraRig.frame. No rules here.
 import * as THREE from 'three';
-import { BUILD_CELL, cellCorners, isSoil, isSquareRoomId, LAKE_CELL, LAKE_COLS, LAKE_ROWS, squareScene, STALLS, stallOpen, stallRect, type Room } from '@pixel-hotel/shared';
+import {
+  BUILD_CELL, buildingCols, cellCorners, isSoil, isSquareRoomId, LAKE_CELL, LAKE_COLS, LAKE_ROWS, SQUARE_H, SQUARE_W, SQUARE_ZOOM_RING_CELLS, squareArrivalSpots, squareScene, TOWN,
+  type Room,
+} from '@pixel-hotel/shared';
+import type { CameraRig } from '../core/cameraRig.ts';
+import { FREE_BOTTOM, freeArea, type FreeArea } from '../core/freeArea.ts';
 import { U } from '../kit.ts';
 
 /** Half the width (units) of the box kept round the own avatar, and its height. */
@@ -24,24 +29,46 @@ function corners(pts: THREE.Vector3[], x: number, z: number, k: number, top: num
   }
 }
 
-/** A stall with its awning and sign stands about this tall (units); the fountain's statue about three (TOWN MAP slice 1: the well became the fountain). */
-const STALL_TOP = 2.2;
+/** The fountain's statue stands about three units (TOWN MAP slice 1: the well became the fountain; SQ1: two tiers). */
 const FOUNTAIN_TOP = 2.9;
+/** SQ2: the castle front at the north wall: this many cells either side of the north exit, this tall (units; the wall and the gate). */
+const CASTLE_HALF_CELLS = 3;
+const CASTLE_TOP = 3;
 
-/** The castle square: the fountain and the two open stalls nearest the avatar (by their centres). */
-function squarePoints(pts: THREE.Vector3[], at: { x: number; y: number }): void {
+/**
+ * SQ2 FIRST VIEW (owner question SQ-Q1 open: the plan's recommendation, look north): arriving by the arch the camera looks straight up
+ * Gate street (yaw 0: the camera south of the avatar), the fountain in the middle and the castle front at the top. The compass goes back
+ * to this view while on the square (cameraRig setHomeYaw).
+ */
+export const SQUARE_ARRIVAL_YAW = 0;
+
+/** SQ2 MIN ZOOM (S-21): on the square the screen spans at most the town's longer side + SQUARE_ZOOM_RING_CELLS on each side (units). */
+export function squareZoomSpan(): number {
+  return ((Math.max(SQUARE_W, SQUARE_H) + 2 * SQUARE_ZOOM_RING_CELLS) * BUILD_CELL) / U;
+}
+
+/** SQ2: the yaw for this arrival: the north view when the avatar came in by the arch (on one of the arrival spots), else null (keep the yaw). */
+export function squareArrivalYaw(room: Room, at: { x: number; y: number }): number | null {
+  if (!isSquareRoomId(room.id)) return null;
+  return squareArrivalSpots().some((p) => Math.hypot(p.x - at.x, p.y - at.y) < BUILD_CELL / 2) ? SQUARE_ARRIVAL_YAW : null;
+}
+
+/** The castle square: the fountain (whole footprint, statue height) and, unless `essential`, the castle front at the north exit. */
+function squarePoints(pts: THREE.Vector3[], essential: boolean): void {
   const k = BUILD_CELL / U;
-  const rects = STALLS.filter(stallOpen)
-    .map((s) => stallRect(s.id)!)
-    .sort((a, b) => Math.hypot(a.x + a.w / 2 - at.x, a.y + a.h / 2 - at.y) - Math.hypot(b.x + b.w / 2 - at.x, b.y + b.h / 2 - at.y))
-    .slice(0, 2);
-  for (const r of rects) {
-    for (const [x, z] of [[r.x, r.y], [r.x + r.w, r.y], [r.x, r.y + r.h], [r.x + r.w, r.y + r.h]] as const) {
-      pts.push(new THREE.Vector3(x / U, 0, z / U), new THREE.Vector3(x / U, STALL_TOP, z / U));
-    }
-  }
   const f = squareScene().items.find((i) => i.typeId === 'square_fountain');
-  if (f) corners(pts, f.x / U - 2 * k, f.y / U - 4 * k, 4 * k, FOUNTAIN_TOP);
+  if (f) {
+    // A square footprint (6 x 6 since SQ1); the anchor is the bottom centre.
+    const fw = buildingCols(f.typeId) || 4;
+    corners(pts, f.x / U - (fw / 2) * k, f.y / U - fw * k, fw * k, FOUNTAIN_TOP);
+  }
+  if (essential) return;
+  const north = TOWN.exits.find((e) => e.id === 'north');
+  if (!north) return;
+  for (const dc of [-CASTLE_HALF_CELLS, CASTLE_HALF_CELLS + 1]) {
+    const x = (north.col + dc) * k;
+    pts.push(new THREE.Vector3(x, 0, 0), new THREE.Vector3(x, CASTLE_TOP, 0));
+  }
 }
 
 /** True when the arrival frame of `room` is the whole picture: no phone zoom-in to the avatar after it (the square shows its stalls). */
@@ -49,8 +76,46 @@ export function arrivalKeepsZoom(room: Room): boolean {
   return isSquareRoomId(room.id);
 }
 
-/** World points (units) to frame on arrival in `room`, or null to keep the plain jump to the avatar. `at` = the avatar (world px). */
-export function arrivalPoints(room: Room, at: { x: number; y: number }): THREE.Vector3[] | null {
+/**
+ * SQ2: the screen rectangle the arrival frame may fill. On the square the hotbar is hidden (hudForSquare) and the corner stack only
+ * holds the bottom-right, so the phone frame runs down to the hotbar band (the free area keeps the stack's whole height on a phone).
+ */
+export function arrivalFree(room: Room, width: number, height: number): FreeArea {
+  const a = freeArea(width, height);
+  if (!isSquareRoomId(room.id)) return a;
+  return { ...a, h: Math.max(a.h, height - a.y - FREE_BOTTOM) };
+}
+
+/**
+ * Frames the arrival in `room` (the avatar at `at`, world px) on `rig` inside `free`; false = this room has no arrival frame. SQ2: when the
+ * whole set does not fit at the zoom floor (a short phone on the square), the essential points (you + the fountain) are moved back into
+ * the free area, bottom first: you stay in, and the view shows as far up Gate street as the screen allows.
+ */
+export function frameArrival(rig: CameraRig, room: Room, at: { x: number; y: number }, free: FreeArea): boolean {
+  const pts = arrivalPoints(room, at);
+  if (!pts) return false;
+  const fit = rig.frame(pts, free, ARRIVAL_MAX_ZOOM);
+  const must = fit < rig.camera.zoom - 1e-6 ? arrivalPoints(room, at, true) : null;
+  if (!must) return true;
+  let top = Infinity;
+  let bottom = -Infinity;
+  const s = { x: 0, y: 0 };
+  for (const p of must) {
+    rig.toScreen(p, s);
+    top = Math.min(top, s.y);
+    bottom = Math.max(bottom, s.y);
+  }
+  // Content up by the overflow at the bottom (never past the top edge of the free area); a pan moves the floor with the "finger".
+  const up = Math.min(Math.max(0, bottom - (free.y + free.h)), Math.max(0, top - free.y));
+  if (up > 0) rig.pan(0, -up, true);
+  return true;
+}
+
+/**
+ * World points (units) to frame on arrival in `room`, or null to keep the plain jump to the avatar. `at` = the avatar (world px).
+ * `essential` (the square only): the points that must stay in when the whole set does not fit at the zoom floor (the avatar + fountain).
+ */
+export function arrivalPoints(room: Room, at: { x: number; y: number }, essential = false): THREE.Vector3[] | null {
   const pts: THREE.Vector3[] = [];
   if (room.kind === 'farm') {
     const cols = Math.ceil(room.w / BUILD_CELL);
@@ -72,8 +137,8 @@ export function arrivalPoints(room: Room, at: { x: number; y: number }): THREE.V
       }
     }
   } else if (isSquareRoomId(room.id)) {
-    // TESTER 3 DEC EVENING #7 (ART-ONE-WORLD-LOOK Town): the square's first view shows the fountain and the two open stalls nearest you.
-    squarePoints(pts, at);
+    // SQ2 (was TESTER 3 DEC EVENING #7: fountain + two stalls): the square's first view shows the fountain and the castle front with you.
+    squarePoints(pts, essential);
   } else return null;
   if (pts.length === 0) return null;
   const x = at.x / U;

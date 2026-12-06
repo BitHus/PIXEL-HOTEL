@@ -45,7 +45,18 @@ export interface TownSmoke {
 
 const smokeMat = new THREE.MeshLambertMaterial({ color: mat('silver').color, flatShading: true });
 
-export function createTownSmoke(chimneys: readonly { x: number; y: number; z: number }[]): TownSmoke {
+/** A chimney the smoke rises from; s = how much bigger its puffs are (SQ5: the tavern's), the plume rising up to 1.4x higher with them. */
+export interface SmokeChimney {
+  x: number;
+  y: number;
+  z: number;
+  s?: number;
+}
+
+/** How much higher a plume of puff size factor s rises (1 for a house, at most 1.4x). */
+export const plumeRise = (s = 1): number => Math.min(1.4, Math.max(1, 1 + (s - 1) * 0.6));
+
+export function createTownSmoke(chimneys: readonly SmokeChimney[]): TownSmoke {
   const count = chimneys.length * SMOKE_PUFFS;
   const mesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 0), smokeMat, Math.max(1, count));
   mesh.count = count;
@@ -65,9 +76,11 @@ export function createTownSmoke(chimneys: readonly { x: number; y: number; z: nu
       for (let k = 0; k < SMOKE_PUFFS; k++) {
         const u = t === null ? smokeStillPhase(i, k) : smokePhase(i, k, t);
         const p = smokePuff(u, i * 1.3 + k);
-        pos.set(c.x + p.x, c.y + p.y, c.z + p.z);
+        const big = c.s ?? 1;
+        const rise = plumeRise(big);
+        pos.set(c.x + p.x * rise, c.y + p.y * rise, c.z + p.z * rise);
         q.setFromEuler(turn.set(0, i + k * 0.9 + u * 1.5, 0));
-        m.compose(pos, q, scale.set(p.s, p.s * 0.85, p.s));
+        m.compose(pos, q, scale.set(p.s * big, p.s * 0.85 * big, p.s * big));
         mesh.setMatrixAt(i * SMOKE_PUFFS + k, m);
       }
     });

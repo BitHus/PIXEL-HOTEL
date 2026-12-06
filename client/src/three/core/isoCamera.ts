@@ -75,8 +75,19 @@ export function frameZoom(spanX: number, spanY: number, freeW: number, freeH: nu
   return Math.min(zx, zy);
 }
 
-export function clampZoom(z: number): number {
-  return Math.min(ISO_ZOOM_MAX, Math.max(ISO_ZOOM_MIN, z));
+export function clampZoom(z: number, floor = ISO_ZOOM_MIN): number {
+  return Math.min(ISO_ZOOM_MAX, Math.max(ISO_ZOOM_MIN, floor, z));
+}
+
+/**
+ * SQ2 MIN ZOOM (S-21): the lowest zoom at which a screen of w x h CSS px spans at most `span` world units of ground, both across (the
+ * view width) and in depth (the view height laid on the ground: / sin pitch). Never above ISO_ZOOM_MAX; null span = no floor.
+ */
+export function spanZoomFloor(span: number | null, w: number, h: number, pitch: number = ISO_PITCH): number {
+  if (span === null || !(span > 0) || !(w > 0) || !(h > 0)) return ISO_ZOOM_MIN;
+  const across = (ISO_VIEW_H * (w / h)) / span;
+  const depth = ISO_VIEW_H / Math.sin(pitch) / span;
+  return Math.min(ISO_ZOOM_MAX, Math.max(ISO_ZOOM_MIN, across, depth));
 }
 
 /**

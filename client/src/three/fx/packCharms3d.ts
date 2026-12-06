@@ -37,12 +37,17 @@ function rareClothes(): Part[] {
     ...[-0.04, -0.22, -0.4].map((y): Part => ({ geo: sp(0.055), c: C.butter, p: [0, y, 0.19], s: [1, 1, 0.6] })),
     { geo: rb(1.08, 0.08, 0.24, 0.03), c: C.amber, p: [0, -0.3, 0.02] },
     ...[-0.69, 0.69].map((x): Part => ({ geo: rb(0.26, 0.1, 0.32, 0.04), c: C.amber, p: [x, -0.2, 0.0] })),
-    // the hat on the hook: wide wine brim, crown, gold band, a cream feather sweeping back
-    { geo: cy(0.36, 0.36, 0.05, 28), c: C.wine, p: [-0.3, 0.86, 0.06], r: [0.2, 0, 0.32] },
-    { geo: cy(0.17, 0.21, 0.2, 24), c: C.wine, p: [-0.34, 0.97, 0.06], r: [0.2, 0, 0.32] },
-    { geo: cy(0.215, 0.215, 0.06, 24), c: C.amber, p: [-0.33, 0.92, 0.06], r: [0.2, 0, 0.32] },
-    { geo: ext(FEATHER, 0.04, 0.02), c: C.cream, p: [-0.5, 1.12, 0.02], r: [0, 0, 0.55] },
-    { geo: ext(xf(FEATHER, 0.6), 0.03, 0.015), c: C.orchid, p: [-0.42, 1.08, 0.06], r: [0, 0, 0.35] },
+    // the hat on the hook (F10: it was plainer than the rest): a big plumed cavalier hat at a jaunty tilt: wide wine brim with a gold
+    // edge, a rounded crown, a gold band with a red gem in a gold setting, a tall cream plume and an orchid one sweeping back
+    { geo: cy(0.5, 0.5, 0.06, 32), c: C.wine, p: [-0.3, 0.86, 0.08], r: [0.22, 0, 0.3] },
+    { geo: to(0.5, 0.03), c: C.amber, p: [-0.3, 0.87, 0.08], r: [Math.PI / 2 + 0.22, 0, 0.3] },
+    { geo: cy(0.22, 0.28, 0.24, 28), c: C.wine, p: [-0.35, 0.99, 0.06], r: [0.22, 0, 0.3] },
+    { geo: sp(0.22), c: C.wine, p: [-0.4, 1.1, 0.03], s: [1, 0.55, 1] },
+    { geo: cy(0.285, 0.29, 0.08, 28), c: C.amber, p: [-0.33, 0.93, 0.07], r: [0.22, 0, 0.3] },
+    { geo: rb(0.13, 0.13, 0.06, 0.03), c: C.butter, p: [-0.27, 0.92, 0.36], r: [0, 0, 0.3] },
+    { geo: sp(0.05), c: C.red, p: [-0.27, 0.92, 0.4] },
+    { geo: ext(FEATHER, 0.05, 0.02), c: C.cream, p: [-0.62, 1.2, 0.0], r: [0, 0, 0.6], s: [1.4, 1.5, 1] },
+    { geo: ext(xf(FEATHER, 0.75), 0.04, 0.015), c: C.orchid, p: [-0.52, 1.16, 0.06], r: [0, 0, 0.4], s: [1.3, 1.4, 1] },
     // sparkles (rare): one big star upper right, one small lower left
     { geo: ext(star(4, 0.17, 0.05), 0.05, 0.02), c: C.butter, p: [0.86, 0.66, 0.2] },
     { geo: ext(star(4, 0.11, 0.035), 0.04, 0.015), c: C.white, p: [-0.88, 0.32, 0.2] },

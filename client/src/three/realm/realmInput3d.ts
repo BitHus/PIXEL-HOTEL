@@ -6,7 +6,8 @@
 //   under the feet once they clear the cell (the tower move, one per jump);
 // - the HOTBAR TOOL acts: the empty hand punches, a block places on the tapped FACE (the exact ghost: its shape and facing, red with a
 //   refusal tag, dim when out of reach), a seed plants on the tapped block. A press on a block in reach acts AT ONCE and holding repeats
-//   at the punch beat (sliding moves on to the block under the finger; a placing finger draws a line, one block per new cell);
+//   at the punch beat (sliding moves on to the block under the finger; a placing finger draws a line, one block per new cell; FV5: a
+//   seed finger plants a row, one seed per new free top it slides over);
 // - the ACTION button (or E / F) acts on THE ONE yellow target in front (shared pickTarget), holding repeats;
 // - a tap on the floor walks there (Tap / Both), a tap on a block out of reach asks the API, which walks closer first.
 // Nothing here decides what is allowed: the problems only pick the ghost's look and tag; the GameAPI answers.
@@ -19,6 +20,7 @@ import {
   getCell,
   inRealmReach,
   intentOf,
+  isSaplingId,
   isSeedId,
   isSolid,
   airPlaceTarget,
@@ -530,6 +532,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
         const g = h.grid();
         if (g) held.placed.add(realmKey(placeCellOf(placeFace(g, hit))));
       }
+      if (does === 'plant') held.placed.add(realmKey(hit)); // FV5: the row starts on the pressed cell
       run(does, hit, false);
       return true;
     },
@@ -544,6 +547,21 @@ export function createRealmInput3d(h: RealmInputHooks) {
       if (held.kind === 'punch') {
         held.cell = { x: hit.x, y: hit.y, z: hit.z };
         held.face = hit;
+        return;
+      }
+      // FV5 HOLD TO PLANT a row: a seed finger that slides plants one seed on every new free top it passes (never splices into a
+      // plant it slides over, never a sapling: trees want room). The API decides for real; refusals stay quiet.
+      if (held.kind === 'plant') {
+        if (h.clock() - held.at < PLACE_MS / 1000 || h.busy() || hit.n[1] !== 1 || !tool || !isSeedId(tool) || isSaplingId(tool)) return;
+        const realm = h.realm();
+        const k = realmKey(hit);
+        if (!realm || held.placed.has(k) || realm.plants[k] || realmPlantProblem(realm, g, hit, tool, body(), h.bonus()) !== null) return;
+        const placed = held.placed;
+        placed.add(k);
+        held.at = h.clock();
+        void h.act('plant', { x: hit.x, y: hit.y, z: hit.z }, null, true).then((r) => {
+          if (!r) placed.delete(k); // busy: the next slide over it tries again
+        });
         return;
       }
       if (held.kind !== 'place' || h.clock() - held.at < PLACE_MS / 1000 || h.busy()) return;

@@ -10,6 +10,7 @@ import { SKILL_SHAPES } from './skillCharms3d.ts';
 import { DRINK_SHAPES } from './drinkCharms3d.ts';
 import { MATERIAL_SHAPES } from './materialCharms3d.ts';
 import { LOOT_SHAPES } from './lootCharms3d.ts';
+import { KEEPSAKE_SHAPES } from './keepsakeCharms3d.ts';
 import { FISH_SHAPES } from './fishCharms3d.ts';
 
 export { C, type Part, type Pose, type Ramp, type Shape, type V3 } from './charmGeo.ts';
@@ -297,6 +298,8 @@ const SHAPES: Record<string, Shape> = {
   ...FISH_SHAPES,
   // ---- LOOT CHARMS R1 (icon audit 4 Dec, fx/lootCharms3d.ts): monster drops, valuables, dyes, key, gold, potion ----
   ...LOOT_SHAPES,
+  // ---- KEEPSAKE CHARMS R3 (icon audit 4 Dec, fx/keepsakeCharms3d.ts): armors, carnival, pets, water things, Midwinter ----
+  ...KEEPSAKE_SHAPES,
 };
 
 /** Every shape id the library has. */

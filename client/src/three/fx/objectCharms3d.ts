@@ -2,10 +2,12 @@
 import type * as THREE from 'three';
 import { dishModel } from './dishCharms3d.ts';
 import { seedPodModel } from './seedPodCharms3d.ts';
+import { garmentModel } from './garmentCharms3d.ts';
 
 const KINDS: Readonly<Record<string, (id: string) => THREE.Group | null>> = {
   dish: dishModel,
   seed: seedPodModel,
+  wear: garmentModel,
 };
 
 /** The model of an 'obj' bake item, or null for an unknown kind / id. */

@@ -3,9 +3,9 @@
 // again; a phone never sits below PHONE_ROOM_ZOOM (VS 3); an outdoor arrival frames the soil beds or the pond and holds the follow
 // for a moment (RUN 3D-1 #11). No rules here.
 import * as THREE from 'three';
-import type { Room } from '@pixel-hotel/shared';
+import { isSquareRoomId, type Room } from '@pixel-hotel/shared';
 import { U } from '../kit.ts';
-import { ARRIVAL_MAX_ZOOM, arrivalKeepsZoom, arrivalPoints } from '../outdoors/arrivalView.ts';
+import { arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, SQUARE_ARRIVAL_YAW, squareArrivalYaw, squareZoomSpan } from '../outdoors/arrivalView.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import type { CameraRig } from './cameraRig.ts';
@@ -111,11 +111,19 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
     arrived(room) {
       rig.setBounds(view.room.w / U, view.room.h / U);
       focus = null;
+      // SQ2: the castle square has a zoom floor (town wall + a ring, S-21) and looks north when you come in by the arch (SQ-Q1: the plan's
+      // recommendation); every other place drops both. The yaw goes first: the frame below measures along the view it settles on.
+      const square = isSquareRoomId(room.id);
+      rig.setZoomSpan(square ? squareZoomSpan() : null);
+      rig.setHomeYaw(square ? SQUARE_ARRIVAL_YAW : null);
+      const yaw = squareArrivalYaw(room, me.pos);
+      if (yaw !== null) rig.faceYaw(yaw);
       // RUN 3D-1 #11: outdoors the arrival frames the soil beds (farm) or the pond (lakeside) with the avatar; else a plain jump.
       const arrive = arrivalPoints(room, me.pos);
       // The arrival step (places3d open: a one-point walk) must not pull the framed view back to the avatar.
       if (arrive) followHoldUntil = performance.now() + ARRIVAL_FOLLOW_HOLD_MS;
-      if (arrive) rig.frame(arrive, freeArea(innerWidth, innerHeight), ARRIVAL_MAX_ZOOM);
+      // SQ2: frameArrival keeps you and the fountain in when the whole frame does not fit at the square's zoom floor.
+      if (arrive) frameArrival(rig, room, me.pos, arrivalFree(room, innerWidth, innerHeight));
       else rig.jumpTo({ x: me.pos.x / U, z: me.pos.y / U });
       // A phone zoom-in after a room switch stays on the avatar (never the tavern's work centre). TESTER 3 DEC EVENING #7: not on the
       // castle square, whose arrival frame (well + two stalls) IS the first view; the zoom stays free after it.

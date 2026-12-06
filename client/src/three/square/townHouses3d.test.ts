@@ -35,8 +35,10 @@ describe('HOUSE LOOK v2', () => {
   });
 
   it('a house stays cheap: on average under 400 triangles (it was about 430 before the v2 roofs), no house over 700', () => {
-    const all = TOWN.buildings.map((_b, i) => built(i).tris);
+    // SQ5: your tavern is the town's landmark front (its own cap below 700, counted in squareTris); the average is the other houses'.
+    const houses = TOWN.buildings.map((b, i) => ({ b, n: built(i).tris }));
+    const all = houses.filter((h) => h.b.typeId !== 'town_tavern').map((h) => h.n);
     expect(all.reduce((a, b) => a + b, 0) / all.length).toBeLessThan(400);
-    for (const n of all) expect(n).toBeLessThan(700);
+    for (const h of houses) expect(h.n, h.b.name).toBeLessThan(700);
   });
 });
