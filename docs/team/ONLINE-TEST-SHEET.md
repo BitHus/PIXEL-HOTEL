@@ -1,5 +1,6 @@
 # ONLINE TEST SHEET (S0, docs/PLAN-ONLINE-TEST-2ACC.md; for the 2-5 named testers; owner D3 names them)
 This is a TEST. Everything online can be switched off or reset by the team. No real money exists in the game.
+KNOWN GAP 7 Dec: step 2.2 below does not work yet, the game has no public name field (ROADMAP ON-NAME).
 OWNER 7 Dec: OPEN TEST. No invite word and no tester step (server PB_OPEN=1, no PB_INVITE): make an account, claim a public name, join. Skip the invite word and step 3 below; this wins over "only testers get in".
 
 ## 1. Build link
