@@ -200,3 +200,7 @@ Built (NOTES sections HOUSE CHEER + PACKED HOUSE, AISLE CHECK, BOOK COUNTS + FIE
 - ACCEPTED as recommended: online D1-D5, trade worlds Q1-Q11 (incl. the tavern is NOT a trade place), events EF-Q1-Q6 (Lantern Hearts replaces Two Mug Week; surplus-for-tickets NOT NOW), crypt NW-Q1, Q3, Q4, Q5, starter seeds, claw stays as built (tune after owner play), workers may build everything recommended without asking again, SQ-Q1 / SQ-Q2 as recommended.
 - CHANGED: NW-Q2 co-op runs start with 2 players (not 3), a starting game.
 - WATERING (Q3): owner unsure it is fun; keep it light and optional, shaped as a WATERING CAN item/tool (a gieter) with a nice splash, not a chore; small numbers, no penalty for not watering.
+
+## L18 (7 Dec, owner): TODAY'S CRYPT YES (RT-Q1, docs/RESEARCH-RETURN-D2D7-7DEC.md RT2)
+- One DAILY crypt run per UTC day besides the random run: the same seed for every player, ONE twist shown at the door; the first clear of the day gives a CRYPT SHARD toward fixed crypt decor; missing a day loses nothing (no streaks, nothing expires); no gems and no gold as the reward. It REPLACES the 2-hour Challenge Hour (ROADMAP 3.32 / Q118: dropped, never built).
+- Built 7 Dec (coder): shared/src/dungeon/dailyTwists.ts + dailyRun.ts, data shared/data/dailyTwists.json (4 twists), config/dailyCrypt.ts (kill switch DAILY_CRYPT_ENABLED). OWNER OPEN: shards per clear (1), the ladder prices (Shard lantern 3, Shard reliquary 7, Shard obelisk 14), the twist list.

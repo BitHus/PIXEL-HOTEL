@@ -9,16 +9,16 @@
 // find it; 44 px Close, Escape, or walk away) and pops the model 1 -> 1.08 -> 1 in 150 ms; a second press on the same landmark passes
 // through (so its blocks can still be punched). Found comes from the saved realm (RealmState.landmarks via api.getRealm, asked on entry
 // and while an unfound landmark is near): nothing is saved here. Draw + card only: the find itself is shared landmarks.ts (realmDrops3d
-// says the toast). Behind REALM_LIFE_ENABLED or `?life=1` (client/src/api/lifeFlags.ts); off = nothing drawn, nothing asked, no card.
+// says the toast). G2-2: ON by default (landmarksOn; `?life=0` = off: nothing drawn, nothing asked, no card); the parts are SOFT boxes (chamfered).
 import * as THREE from 'three';
 import { type GameAPI, LANDMARK_FIND_RADIUS, type RealmGrid, realmLandmarks } from '@pixel-hotel/shared';
-import { lifeFlags } from '../../api/lifeFlags.ts';
 import { el } from '../../ui/dom.ts';
 import type { Screen } from '../core/input.ts';
 import { activeQuality } from '../core/qualityStage3d.ts';
-import { BOX_TRIS, BoxBatch } from './boxBatch.ts';
+import { BoxBatch, softBoxGeometry } from './boxBatch.ts';
 import {
   LANDMARK_CARD_AWAY,
+  LANDMARK_PART_TRIS,
   LANDMARK_NEAR,
   LANDMARK_PARTS_MAX,
   LANDMARK_RECHECK_MS,
@@ -32,7 +32,22 @@ import {
   plotAway,
   popScale,
 } from './landmarkPlan.ts';
+import { createRealmPieceTap3d } from './realmPieceTap3d.ts';
 import './realmLandmarks3d.css';
+
+/** G2-2 (ROADMAP G2-2 ISLAND LOOKS): the landmark dressing, markers and card are part of the land's look now, ON by default; the owner's
+ * ?life=0 (every lively-world flag forced off) still hides them. The find rule (shared landmarks.ts) was always on. */
+export function landmarksOn(query: string | null = readLifeQuery()): boolean {
+  return query !== '0';
+}
+
+function readLifeQuery(): string | null {
+  try {
+    return typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('life');
+  } catch {
+    return null;
+  }
+}
 
 export interface RealmLandmarksHooks {
   api: GameAPI;
@@ -43,7 +58,7 @@ export interface RealmLandmarksHooks {
   toScreen(p: THREE.Vector3): { x: number; y: number };
   /** The land while the avatar is on it, else null (the layer notices a new land, a changed stamp and the leave by itself). */
   grid(): RealmGrid | null;
-  /** Feature on (default: lifeFlags().life). */
+  /** Feature on (default: landmarksOn(), G2-2: on unless ?life=0). */
   on?: boolean;
 }
 
@@ -61,12 +76,12 @@ const CARD_EDGE = 8;
 const CARD_TOP = 64;
 
 export function createRealmLandmarks3d(h: RealmLandmarksHooks) {
-  const on = h.on ?? lifeFlags().life;
+  const on = h.on ?? landmarksOn();
   const group = new THREE.Group();
   group.name = 'realmLandmarks';
   group.visible = on;
   h.parent.add(group);
-  const batch = new BoxBatch(group, LANDMARK_PARTS_MAX, 'landmarks');
+  const batch = new BoxBatch(group, LANDMARK_PARTS_MAX, 'landmarks', 0.85, softBoxGeometry());
 
   let grid: RealmGrid | null = null;
   let live: Live[] = [];
@@ -101,6 +116,8 @@ export function createRealmLandmarks3d(h: RealmLandmarksHooks) {
     if (ev.key === 'Escape' && openId !== null) shut();
   };
   if (on) addEventListener('keydown', keys);
+  // G2-2: the island pieces' tap card (lantern posts, the woodpile, reeds) rides on this layer: same card look, same press path.
+  const pieceTap = on ? createRealmPieceTap3d({ ui: h.ui, toScreen: h.toScreen, grid: h.grid }) : null;
 
   function shut(): void {
     openId = null;
@@ -170,6 +187,7 @@ export function createRealmLandmarks3d(h: RealmLandmarksHooks) {
     found = {};
     pop = null;
     shut();
+    pieceTap?.clear();
     empty();
   }
 
@@ -180,7 +198,8 @@ export function createRealmLandmarks3d(h: RealmLandmarksHooks) {
      * the landmark whose card is already open is NOT taken (the block under the finger is punched or walked to as always).
      */
     press(p: Screen, feet: { x: number; z: number }): boolean {
-      if (!on || !grid || live.length === 0) return false;
+      if (!on) return false;
+      if (!grid || live.length === 0) return pieceTap?.press(p, feet) ?? false;
       const pts = live.map((L) => {
         const c = h.toScreen(v.set(L.e.tap.x, L.e.tap.y, L.e.tap.z));
         return { x: c.x, y: c.y, shown: L.visible && plotAway(L.e.spot.plot, feet.x, feet.z) <= LANDMARK_NEAR };
@@ -196,7 +215,8 @@ export function createRealmLandmarks3d(h: RealmLandmarksHooks) {
         });
         i = pickLandmarkOnScreen(mk, p);
       }
-      if (i < 0) return false;
+      if (i < 0) return pieceTap?.press(p, feet) ?? false;
+      pieceTap?.clear();
       const L = live[i]!;
       const id = L.e.spot.def.id;
       if (openId === id) return false;
@@ -215,6 +235,7 @@ export function createRealmLandmarks3d(h: RealmLandmarksHooks) {
     update(feet: { x: number; z: number }, needs: ((box: THREE.Box3, casts: boolean) => boolean) | null, still: boolean): void {
       if (!on) return;
       const g = h.grid();
+      pieceTap?.update(g ? feet : null);
       if (g !== grid) {
         if (!g) return clear();
         grid = g;
@@ -271,6 +292,8 @@ export function createRealmLandmarks3d(h: RealmLandmarksHooks) {
       tris: number;
       calls: number;
       card: string | null;
+      /** G2-2: the open piece card's kind. */
+      piece: string | null;
       spots: { id: string; x: number; y: number; z: number; found: boolean; dressed: boolean; marker: boolean; visible: boolean }[];
     } {
       return {
@@ -278,9 +301,10 @@ export function createRealmLandmarks3d(h: RealmLandmarksHooks) {
         landmarks: live.length,
         shown: live.filter((L) => L.visible).length,
         parts: batch.count,
-        tris: batch.count * BOX_TRIS,
+        tris: batch.count * LANDMARK_PART_TRIS,
         calls: on ? batch.calls : 0,
         card: openId,
+        piece: pieceTap?.open ?? null,
         spots: live.map((L) => ({ id: L.e.spot.def.id, x: L.e.tap.x, y: L.e.tap.y, z: L.e.tap.z, found: found[L.e.spot.def.id] !== undefined, dressed: L.e.dressing !== null, marker: L.e.marker !== null, visible: L.visible })),
       };
     },
@@ -288,6 +312,7 @@ export function createRealmLandmarks3d(h: RealmLandmarksHooks) {
       clear();
       removeEventListener('keydown', keys);
       card.remove();
+      pieceTap?.dispose();
       batch.dispose();
       group.removeFromParent();
     },

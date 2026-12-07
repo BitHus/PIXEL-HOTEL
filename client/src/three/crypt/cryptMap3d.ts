@@ -9,8 +9,12 @@ import { hex, pixelTexture } from '../kit.ts';
 import { flameInstanced } from '../fx/flame3d.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mergeInto, staticMeshes } from '../room/mergeStatic.ts';
-import { CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, SIDES, capLips, cellHash, frontWall, floorCells, gateAcrossX, lowWall, propBurns, propFloorCells, propLook, torchCells, wallCells, wallCut, wallNorth, type Cell } from './cryptLayout.ts';
+import { CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, SIDES, capLips, ghostCells, cellHash, frontWall, floorCells, gateAcrossX, lowWall, propBurns, propFloorCells, propLook, torchCells, wallCells, wallCut, wallNorth, type Cell } from './cryptLayout.ts';
 import { buildChest, buildProp, buildStairs, gateMesh, type Fire } from './cryptModels.ts';
+import { CryptGround3d, fadeToFog, fadeUniforms } from './cryptGround3d.ts';
+
+/** RT1: dim rock silhouettes stand this tall behind the room (units); on the camera side they stay as low as a front wall. */
+const GHOST_H = 1.85;
 
 const FIRE_LIGHTS = 4;
 
@@ -244,10 +248,20 @@ export class CryptMap3d {
   private readonly stairLight = new THREE.PointLight('#2ce8f5', 0, 4, 1.5);
   private stairBeam: THREE.MeshBasicMaterial | null = null;
   private g = { x: 0, z: 1 };
+  /** RT1 CRYPT NOT A VOID: the fade toward the fog around the avatar (ground + ghost rock share it), the ground, the dim rock. */
+  private readonly fade = fadeUniforms();
+  private readonly ground: CryptGround3d;
+  private readonly ghostMat: THREE.MeshLambertMaterial;
+  private ghosts = instanced(wallGeo, new THREE.MeshBasicMaterial(), 1);
+  private ghostAt: number[] = [];
 
   constructor(parent: THREE.Object3D) {
     parent.add(this.group);
     const side = new THREE.MeshStandardMaterial({ map: stoneTexture('#323a5c', '#222440', '#445078', true), roughness: 1 });
+    this.ground = new CryptGround3d(this.group, this.fade);
+    // RT1: the dim rock is ONE plain material (one draw call, no glowing caps): the wall's own brick, darker, fading into the fog.
+    this.ghostMat = new THREE.MeshLambertMaterial({ map: stoneTexture('#323a5c', '#222440', '#445078', true), color: '#6a7090' });
+    fadeToFog(this.ghostMat, this.fade);
     // RUN 3D-1 #6: walls lighter than the floor and a light cap, so walls, floor and pillar tops read apart (all Endesga blues).
     const capMap = wallCapTexture();
     const top = new THREE.MeshStandardMaterial({ map: capMap, emissiveMap: capMap, emissive: '#ffffff', emissiveIntensity: 0.22, roughness: 1 });
@@ -279,11 +293,14 @@ export class CryptMap3d {
   setFloor(run: DungeonRun): void {
     const m = run.map;
     this.cols = m.cols;
-    this.group.remove(this.floor, this.walls, this.lowWalls, this.lips);
+    this.group.remove(this.floor, this.walls, this.lowWalls, this.lips, this.ghosts);
     this.floor.dispose();
     this.walls.dispose();
     this.lowWalls.dispose();
     this.lips.dispose();
+    this.ghosts.dispose();
+    this.ground.setFloor(m.cols, m.rows);
+    this.ghostAt = [];
     this.floorsAt.length = 0;
     this.floorsAt.push(...floorCells(m), ...propFloorCells(m));
     this.wallsAt = wallCells(m);
@@ -291,7 +308,8 @@ export class CryptMap3d {
     this.walls = instanced(wallGeo, this.wallMats, this.wallsAt.length);
     this.lowWalls = instanced(wallGeo, this.lowWallMats, this.wallsAt.length);
     this.lips = instanced(wallGeo, this.lipMat, this.wallsAt.length * 4);
-    this.group.add(this.floor, this.walls, this.lowWalls, this.lips);
+    this.ghosts = instanced(wallGeo, this.ghostMat, m.cols * m.rows);
+    this.group.add(this.floor, this.walls, this.lowWalls, this.lips, this.ghosts);
     this.lowCells = new Set();
     this.wallBanners = [];
     this.torches = torchCells(m);
@@ -424,6 +442,15 @@ export class CryptMap3d {
       for (const ch of this.chunks) this.showChunk(ch, seen);
       this.stairs.visible = seen.has(run.map.exit.r * this.cols + run.map.exit.c);
       for (const c of this.chests.values()) c.root.visible = seen.has(c.cell);
+      // RT1: the rock past the drawn walls (ring CRYPT_GHOST_RING) as dim silhouettes; unseen floor is never drawn.
+      const cols = this.cols;
+      const drawn = new Set<number>();
+      for (const w of this.wallsAt) {
+        let near = false;
+        for (let dr = -1; dr <= 1 && !near; dr++) for (let dc = -1; dc <= 1 && !near; dc++) if (seen.has((w.r + dr) * cols + w.c + dc)) near = true;
+        if (near) drawn.add(w.r * cols + w.c);
+      }
+      this.ghostAt = ghostCells(run.map, seen, drawn);
     }
     if (cutKey !== this.cutKey) {
       this.cutKey = cutKey;
@@ -473,7 +500,22 @@ export class CryptMap3d {
         });
       }
       this.lips.count = ln;
-      for (const mesh of [this.walls, this.lowWalls, this.lips]) {
+      // RT1: dim rock: behind and beside you a dim step above the walls (GHOST_H); on the camera side none at all (two rows of dark low
+      // tops read as a black slab again: the rubble ground shows there instead).
+      let gn = 0;
+      for (const k of this.ghostAt) {
+        const c = k % cols;
+        const r = (k - c) / cols;
+        const x = c + 0.5;
+        const z = r + 0.5;
+        if ((x - avatar.x) * g.x + (z - avatar.z) * g.z > 0.2) continue;
+        const h = GHOST_H + (cellHash(c, r, 4) % 3) * 0.05;
+        this.m.compose(this.v.set(x, 0, z), this.q, this.s.set(1, h, 1));
+        this.ghosts.setMatrixAt(gn, this.m);
+        this.ghosts.setColorAt(gn++, this.tint.setScalar(0.8 + (cellHash(c, r, 6) % 4) * 0.06));
+      }
+      this.ghosts.count = gn;
+      for (const mesh of [this.walls, this.lowWalls, this.lips, this.ghosts]) {
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }
@@ -560,6 +602,7 @@ export class CryptMap3d {
       l.position.set(f.x, f.y + 0.2, f.z);
       l.intensity = 2.6 * (0.88 + Math.sin(t * 9 + i * 2) * 0.08 + Math.sin(t * 21 + i) * 0.04);
     });
+    this.fade.uRtCenter.value.set(avatar.x, avatar.z);
     this.fill.position.set(avatar.x + this.g.x * 1.1, 1.5, avatar.z + this.g.z * 1.1);
     this.fill.intensity = 1.1;
     const pulse = 0.5 + 0.5 * Math.sin(t * 2.2);

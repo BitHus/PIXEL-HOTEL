@@ -1,0 +1,6 @@
+[
+  {"id": "bat_roost", "name": "Bat roost", "line": "Bats roost here today: every other slime is a bat. Quick, but soft.", "batEvery": 2},
+  {"id": "mimic_hall", "name": "Mimic hall", "line": "One chest on every floor has teeth. Beat it for a golden chest's loot.", "mimics": 1},
+  {"id": "gilded_chests", "name": "Gilded chests", "line": "Every chest holds one more find than usual. Never more coins.", "extraChestRolls": 1},
+  {"id": "dark_floor", "name": "Dark floor", "line": "The torches burn low today. Keep close to the light.", "dark": true}
+]

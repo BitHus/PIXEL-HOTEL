@@ -70,6 +70,7 @@ import { getLootTable, rollLoot, type EnemyTableId, type Loot } from './loot.ts'
 import { emptyRunBag, type DungeonInput, type DungeonRun, type Enemy, type ExitChoice, type FoodBuff, type GemPickup, type Rock, type RunBag, type RunPlayer } from './run.ts';
 import { addToBag, bagLoot } from './runBag.ts';
 import { applyDodge } from './dodgeSpawn.ts';
+import { applyTwist, extraChestRolls, runTwist } from './dailyTwists.ts';
 import { isRangedKind, rangedEnemyTick, rangedWindupOf, resetDodge, tickDodge } from './ranged.ts';
 import { attackTarget, isDodgeSafe, isRolling as rollingAt, rollTick, startDodge, useTarget } from './combat.ts';
 import { damageTakenOf, enemyWindupOf, foodHealOf, heavyHitOf, maxHpScaled, oreQtyOf, pickCooldownOf, potionHealOf, rockGemChanceOf, runSpeedOf } from '../skillRules.ts';
@@ -310,9 +311,20 @@ function openChest(r: DungeonRun, c: DungeonRun['chests'][number], rng: Rng): vo
   c.opened = true;
   r.events.push({ t: 'chest', chestId: c.id });
   addLoot(r, rollLoot(getLootTable(c.kind === 'golden' ? 'golden_chest' : 'wooden_chest'), rng));
+  // RT2 TODAY'S CRYPT: a 'gilded chests' twist rolls the same table again, ITEMS ONLY (never more gold; the gems below stay as they are).
+  for (let i = extraChestRolls(r); i > 0; i--) addLoot(r, itemsOnlyRoll(getLootTable(c.kind === 'golden' ? 'golden_chest' : 'wooden_chest'), rng));
   // Step 9b: sometimes a glowcap spore for the farm.
   if (chestHasSpore(r.seed, c.id)) addLoot(r, [{ item: 'glowcap_spore', qty: 1 }]);
   dropGems(r, 'chest', c.kind === 'golden' ? 'rare' : 'common', c, rng);
+}
+
+/** RT2: ONE find from a table without its gold (the first item of up to 4 tries; else nothing). */
+function itemsOnlyRoll(table: ReturnType<typeof getLootTable>, rng: Rng): ReturnType<typeof rollLoot> {
+  for (let k = 0; k < 4; k++) {
+    const got = rollLoot(table, rng).filter((l) => l.item !== 'gold');
+    if (got.length > 0) return [got[0]!];
+  }
+  return [];
 }
 
 /** What eating this food now would do: heal (when hurt and the potion cooldown is ready), or a buff
@@ -662,8 +674,11 @@ function carriedOut(r: DungeonRun): void {
 function deeper(r: DungeonRun): void {
   sweepDrops(r);
   // MINE CAVES: a cave run goes on in caves; an old dig run (no dig.cave) keeps the dig mine until it ends.
-  const digPlan = r.dig ? (r.dig.cave ? generateCaveFloor : generateDigMine)(r.seed, r.floor + 1) : null;
+  const digPlan = r.dig ? (r.dig.cave ? generateCaveFloor(r.seed, r.floor + 1, r.seam ?? null) : generateDigMine(r.seed, r.floor + 1)) : null;
   let plan = digPlan ?? generateFloor(r.seed, r.floor + 1, r.round);
+  // RT2 TODAY'S CRYPT: every floor of a daily run gets its twist.
+  const twist = !digPlan && r.place === 'crypt' ? runTwist(r) : null;
+  if (twist) plan = applyTwist(plan, twist, r.floor + 1);
   if (r.dodge && !digPlan && r.place === 'crypt') {
     // L7: the next floor's bowmen, sentinels and laser room; nothing of this floor flies on.
     const d = applyDodge(plan, r.seed, r.floor + 1);

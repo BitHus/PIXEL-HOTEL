@@ -58,6 +58,8 @@
 }
 @keyframes pouch-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 #ui .seed-pouch-mark { flex: none; display: grid; place-items: center; width: 22px; color: #c28569; }
+/* SEED FAMILIES (owner 7 Dec): a thin divider between food seeds and block seeds in the pouch. */
+#ui .seed-pouch-split { flex: none; align-self: stretch; width: 2px; margin: 6px 1px; border-radius: 1px; background: rgba(194, 133, 105, 0.45); }
 #ui .seed-pouch-slot {
   position: relative;
   flex: none;

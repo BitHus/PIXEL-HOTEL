@@ -1,6 +1,9 @@
 // HF1 HAPTICS (with LF3): one small buzz helper for the 3D game. navigator.vibrate when the device has it AND Settings > Effects
 // 'Vibration' is on (device storage VIBRATION_KEY, default on). Lengths and the rate limit are the pure table in haptics.ts.
-import { type HapticKind, hapticMs, parseVibration, VIBRATION_KEY } from './haptics.ts';
+// The 7 Dec pass: every satisfying moment calls haptic(kind) (serve, pay, harvest, break, hit, hurt, bite, catch, craft, buy, level up);
+// reduced motion drops the small frequent ones (haptics.ts HAPTIC_LIGHT).
+import { type HapticKind, hapticPattern, parseVibration, VIBRATION_KEY } from './haptics.ts';
+import { reducedMotion } from './particles3d.ts';
 
 let on: boolean | null = null;
 let lastAt: number | null = null;
@@ -35,11 +38,11 @@ export function canVibrate(): boolean {
 export function haptic(kind: HapticKind): void {
   if (!canVibrate()) return;
   const now = performance.now();
-  const ms = hapticMs(kind, vibrationOn(), lastAt, now);
-  if (ms <= 0) return;
+  const p = hapticPattern(kind, vibrationOn(), reducedMotion(), lastAt, now);
+  if (p === 0) return;
   lastAt = now;
   try {
-    navigator.vibrate(ms);
+    navigator.vibrate(p);
   } catch {
     // Some browsers throw without a user gesture: a missed buzz is fine.
   }

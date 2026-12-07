@@ -38,7 +38,11 @@ import {
   DIG_RARE_MAX,
   DIG_SPAWN_CLEAR,
   MINE_ENEMIES,
+  MINE_SEAM_NODES_MAX,
+  MINE_SEAM_NODES_MIN,
+  MINE_SEAM_TRIES,
 } from '../config.ts';
+import type { MineSeam } from './mineSeam.ts';
 import { rngInt, rngPick } from '../rng.ts';
 import type { Rng } from '../types.ts';
 import { blockCenter } from './grid.ts';
@@ -238,7 +242,8 @@ function hasFreeNeighbour(layer: NodeLayer, cell: number): boolean {
   });
 }
 
-export function generateCaveFloor(seed: number, depth: number): CavePlan {
+/** `seam` (RT3, mineSeam.ts): the day's seam; it changes only the floor of its own depth. */
+export function generateCaveFloor(seed: number, depth: number, seam: Pick<MineSeam, 'depth' | 'kind'> | null = null): CavePlan {
   const g = CAVE_GEOM;
   const rng = floorRng(seed, 2000 + depth);
 
@@ -317,15 +322,10 @@ export function generateCaveFloor(seed: number, depth: number): CavePlan {
     return null;
   };
 
-  // (c3a) GP3-8 lode veins: connected ore nodes of one kind (5 to 8), counted in the ore budget so the ore per floor stays the same.
-  const veins = veinWeights(depth);
-  const lodes: number[][] = [];
-  const lodeCount = depth < CAVE_LODE_FROM_DEPTH ? 0 : depth >= CAVE_LODE_TWO_FROM ? 2 : 1;
-  for (let k = 0; k < lodeCount && veins.length > 0 && ore < oreWanted; k++) {
-    const kind = pickWeighted(rng, veins).id;
-    const want = Math.min(rngInt(rng, CAVE_LODE_MIN, CAVE_LODE_MAX), oreWanted - ore);
+  /** A connected vein of `want` nodes of one kind from the next free cell (null when no cell can start it). */
+  const growVein = (kind: MineBlockId, want: number): number[] | null => {
     const start = nextCell();
-    if (start === null || !layer.put(start, kind)) continue;
+    if (start === null || !layer.put(start, kind)) return null;
     const vein = [start];
     for (let head = 0; head < vein.length && vein.length < want; head++) {
       const c = vein[head]! % g.cols;
@@ -337,6 +337,37 @@ export function generateCaveFloor(seed: number, depth: number): CavePlan {
         if (layer.put(j, kind)) vein.push(j);
       }
     }
+    return vein;
+  };
+
+  // (c3s) RT3 TODAY'S SEAM (mineSeam.ts): on the day's seam depth one extra vein of the seam ore, OUT OF the same ore budget
+  // (no extra ore per floor). Only on that depth: every other floor's rolls stay as they were.
+  const veins = veinWeights(depth);
+  const lodes: number[][] = [];
+  let seamCells: number[] | null = null;
+  if (seam && seam.depth === depth && veins.some((v) => v.id === seam.kind) && ore < oreWanted) {
+    const want = Math.min(rngInt(rng, MINE_SEAM_NODES_MIN, MINE_SEAM_NODES_MAX), oreWanted - ore);
+    // A start in a cramped corner grows a short vein: take it back and try the next free cell (up to MINE_SEAM_TRIES starts).
+    let vein = growVein(seam.kind, want);
+    for (let tries = 1; tries < MINE_SEAM_TRIES && (vein === null || vein.length < want); tries++) {
+      for (const c of vein ?? []) layer.kinds[c] = '';
+      vein = growVein(seam.kind, want);
+    }
+    if (vein) {
+      seamCells = vein.sort((a, b) => a - b);
+      if (vein.length >= CAVE_LODE_MIN) lodes.push(seamCells);
+      ore += Math.round(vein.length * CAVE_LODE_BUDGET_MULT);
+      placed += vein.length;
+    }
+  }
+
+  // (c3a) GP3-8 lode veins: connected ore nodes of one kind (5 to 8), counted in the ore budget so the ore per floor stays the same.
+  const lodeCount = depth < CAVE_LODE_FROM_DEPTH ? 0 : depth >= CAVE_LODE_TWO_FROM ? 2 : 1;
+  for (let k = 0; k < lodeCount && veins.length > 0 && ore < oreWanted; k++) {
+    const kind = pickWeighted(rng, veins).id;
+    const want = Math.min(rngInt(rng, CAVE_LODE_MIN, CAVE_LODE_MAX), oreWanted - ore);
+    const vein = growVein(kind, want);
+    if (!vein) continue;
     if (vein.length >= CAVE_LODE_MIN) lodes.push(vein.sort((a, b) => a - b));
     ore += Math.round(vein.length * CAVE_LODE_BUDGET_MULT);
     placed += vein.length;
@@ -481,7 +512,7 @@ export function generateCaveFloor(seed: number, depth: number): CavePlan {
     enemies,
     chests: [],
     rocks: [],
-    dig: { depth, kinds, hits: {}, hazards, rare, rev: 0, cave: true, ladder, broken: 0, mobs: enemies.length, lodes, ...(guardian ? { guardian } : {}) },
+    dig: { depth, kinds, hits: {}, hazards, rare, rev: 0, cave: true, ladder, broken: 0, mobs: enemies.length, lodes, ...(guardian ? { guardian } : {}), ...(seamCells ? { seam: seamCells } : {}) },
     route,
     pockets,
     caves,

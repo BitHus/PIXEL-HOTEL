@@ -3,7 +3,7 @@
 // SEED_POUCH_SLOTS), each a round 44 px slot with its count. A tap takes that seed in the hand (the same path as the bag's Hold); a tap
 // on the seed already in the hand puts it away. The bag stays the full list. Contextual, never a permanent HUD button: it goes when you
 // step off the field, over panels, the open bag, the bait tray, the crypt and the mine (fieldCard3d.css). No rules here.
-import { getMaterialType, notePouchSeed, pouchSeeds, rankOf, type SeedId } from '@pixel-hotel/shared';
+import { getMaterialType, notePouchSeed, pouchSeeds, rankOf, seedFamily, SEED_FAMILY_LABEL, sortBySeedFamily, type SeedId } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { gainIconUrl } from '../../ui/itemIcon.ts';
 import { baitTrayBottom } from './baitRow.ts';
@@ -67,7 +67,17 @@ export function createSeedPouch3d(h: SeedPouchHooks) {
 
   const draw = (list: { id: SeedId; count: number }[], held: string | null): void => {
     pouch.replaceChildren(mark);
-    for (const s of list) {
+    // SEED FAMILIES (owner 7 Dec): food seeds and block seeds never mix: grouped in family order, a thin divider between two families.
+    let last = '';
+    for (const s of sortBySeedFamily(list, (x) => x.id)) {
+      const fam = seedFamily(s.id);
+      if (last !== '' && fam !== last) {
+        const d = el('span', 'seed-pouch-split');
+        d.setAttribute('aria-hidden', 'true');
+        d.title = SEED_FAMILY_LABEL[fam];
+        pouch.append(d);
+      }
+      last = fam;
       const b = el('button', 'seed-pouch-slot');
       b.type = 'button';
       b.dataset.seed = s.id;

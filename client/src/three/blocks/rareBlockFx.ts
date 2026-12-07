@@ -1,0 +1,99 @@
+// RARE BLOCKS FEEL SPECIAL (owner 7 Dec: "you get a cinder block, a 4.5% chance, but it is not a special block at all"): the look language
+// of rare, ultra rare and legendary blocks in the world. Pure data (no three.js), drawn by blocks/rareBlocks3d.ts on the land and in rooms.
+// Every rare+ block gets, on top of its texture:
+//   EMBLEM    small shapes on its four side faces and its top in its THEME colour (ember cracks, frost flakes, crystal facets, a rune
+//             glyph, copper rivets, a gold vein, an amber bubble ...): unlit, so they still read at night;
+//   PULSE     the emblem breathes slowly (ultra rare and up; rare is steady);
+//   MOTES     a few particles near the avatar: embers rise, frost flakes drift, sparks twinkle (ultra rare and up; rare only a rare glint);
+//   HALO      a soft additive glow round its foot at night (ultra rare and up), in the RANK colour;
+//   BURST     a break throws rank-coloured sparks (rare 6, ultra rare 12, legendary 18).
+// RANK COLOURS in the world = the UI's slot colours (lantern.css --rank-*): rare sky, ultra rare orchid, legendary gold (cycling hue).
+// RANK_COLORS (config, 2D borders) are their darker siblings navy / plum / gold. docs/NOTES.md RARE BLOCK LOOK.
+import { getBlockType, isBlockId, type PaletteName, type Rank } from '@pixel-hotel/shared';
+
+export type RareEmblem = 'cracks' | 'flake' | 'facets' | 'glyph' | 'rivets' | 'vein' | 'bubble' | 'moss' | 'star' | 'glint';
+export type RareMotes = 'embers' | 'flakes' | 'sparks' | 'motes' | 'none';
+
+export interface RareFx {
+  rank: Exclude<Rank, 'common'>;
+  emblem: RareEmblem;
+  /** The emblem and mote colour (palette name). */
+  theme: PaletteName;
+  /** A second, lighter emblem colour (the hot core of a crack, a flake's centre). */
+  core: PaletteName;
+  /** The rank colour (halo, burst, glints). */
+  rankColor: PaletteName;
+  motes: RareMotes;
+  /** Pulse speed (Hz); 0 = steady. */
+  pulseHz: number;
+  /** A night halo round the foot. */
+  halo: boolean;
+  /** Sparks thrown on a break. */
+  burst: number;
+}
+
+/** The world rank colours (UI slot colours). */
+export const RARE_RANK_COLOR: Readonly<Record<Exclude<Rank, 'common'>, PaletteName>> = { rare: 'sky', ultra_rare: 'orchid', legendary: 'gold' };
+const BURST: Readonly<Record<Exclude<Rank, 'common'>, number>> = { rare: 6, ultra_rare: 12, legendary: 18 };
+
+/** Hand-picked emblems for the rare+ blocks of today (blocks.json); a block added later falls back on its rank (rareFxOf). */
+const TABLE: Readonly<Record<string, readonly [RareEmblem, PaletteName, PaletteName, RareMotes]>> = {
+  cinder_block: ['cracks', 'orange', 'butter', 'embers'],
+  lava_glass: ['cracks', 'orange', 'butter', 'embers'],
+  obsidian: ['facets', 'orchid', 'white', 'sparks'],
+  quartz: ['facets', 'cyan', 'white', 'sparks'],
+  glass: ['glint', 'white', 'white', 'none'],
+  lantern_block: ['star', 'butter', 'white', 'none'],
+  mossy_stone: ['moss', 'lime', 'butter', 'none'],
+  copper_plate: ['rivets', 'gold', 'butter', 'none'],
+  marble: ['vein', 'gold', 'butter', 'none'],
+  frost_brick: ['flake', 'white', 'cyan', 'none'],
+  rune_stone: ['glyph', 'cyan', 'white', 'none'],
+  amber_block: ['bubble', 'butter', 'white', 'none'],
+  song_block: ['star', 'gold', 'butter', 'none'],
+  spring_cushion: ['star', 'gold', 'butter', 'none'],
+};
+
+const cache = new Map<string, RareFx | null>();
+
+/** The rare look of a block id, or null for a common block / not a block. The crafted coloured glass panes keep only their glint. */
+export function rareFxOf(id: string): RareFx | null {
+  const had = cache.get(id);
+  if (had !== undefined) return had;
+  let out: RareFx | null = null;
+  if (isBlockId(id)) {
+    const rank = getBlockType(id).rank;
+    if (rank !== 'common') {
+      const row = TABLE[id] ?? (id.endsWith('_glass') ? (['glint', 'white', 'white', 'none'] as const) : (['star', RARE_RANK_COLOR[rank], 'white', 'none'] as const));
+      const hot = rank !== 'rare';
+      out = {
+        rank,
+        emblem: row[0],
+        theme: row[1],
+        core: row[2],
+        rankColor: RARE_RANK_COLOR[rank],
+        // rare is steady and quiet; ultra rare breathes and gives off motes; legendary breathes faster and always sparkles
+        motes: hot ? (row[3] === 'none' ? 'sparks' : row[3]) : 'none',
+        pulseHz: rank === 'legendary' ? 0.6 : hot ? 0.35 : 0,
+        halo: hot,
+        burst: BURST[rank],
+      };
+    }
+  }
+  cache.set(id, out);
+  return out;
+}
+
+/** The emblem's brightness at time t (s) for a block at cell (x, z): 0.55..1 for a pulsing block, 0.85 steady; each block has its phase. */
+export function rarePulse(fx: RareFx, t: number, x: number, z: number): number {
+  if (fx.pulseHz === 0) return 0.85;
+  const ph = (x * 1.73 + z * 2.31) % (Math.PI * 2);
+  return 0.775 + 0.225 * Math.sin(t * fx.pulseHz * Math.PI * 2 + ph);
+}
+
+/** How many motes the nearest rare blocks may show at once (phone budget). */
+export const RARE_MOTES_MAX = 48;
+/** Motes only come from blocks within this many units of the avatar. */
+export const RARE_MOTE_RANGE = 14;
+/** At most this many rare blocks are decorated (the nearest first on the land). */
+export const RARE_VIEWS_MAX = 160;

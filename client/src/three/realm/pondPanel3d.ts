@@ -1,8 +1,9 @@
 // WG8 POND STOCKING (3D): the Menu tile "Pond" (no HUD button) opens a small card for the pond you stand at in your realm: the fish that
 // swim in it (Take back) and the fish of your bag that could go in (Release). All rules are the GameAPI's (getPondStock / realmStock /
 // realmUnstock, shared realm/pondStock.ts); this file only draws and words the refusals. The tile only shows once the realm has a bucket
-// (the way to make ponds), and a tap outside the realm says where to stand.
-import { getCatchType, REALM_FISH_MIN_SURFACE, type GameAPI, type PondStockView, type RealmProblem } from '@pixel-hotel/shared';
+// (the way to make ponds), and a tap outside the realm says where to stand. WG8b: one Garden view line (shared pondCharmLine: the appeal a
+// made pond near the tavern door gives) and the pond renown toasts. Class hook for the artist: pp-garden.
+import { getCatchType, pondCharmLine, REALM_FISH_MIN_SURFACE, type GameAPI, type PondStockView, type RealmProblem } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { panelShell } from '../../ui/panelShell.ts';
@@ -40,7 +41,8 @@ export function setupPondPanel3d(h: PondPanel3dHooks) {
   const head = el('div', 'catalog-sub pp-head');
   const swim = el('div', 'pp-list');
   const bagList = el('div', 'pp-list');
-  shell.body.append(head, el('div', 'pp-sub', 'Swimming here'), swim, el('div', 'pp-sub', 'From your bag'), bagList);
+  const garden = el('div', 'catalog-sub pp-garden');
+  shell.body.append(head, garden, el('div', 'pp-sub', 'Swimming here'), swim, el('div', 'pp-sub', 'From your bag'), bagList);
   panels.add('pond', shell.el);
   const tile = h.addToMenu('pond', 'Pond', 'Pond: release caught fish into the pond you stand at', () => void open());
   tile.hidden = true;
@@ -76,7 +78,7 @@ export function setupPondPanel3d(h: PondPanel3dHooks) {
       const res = release ? await api.realmStock(fish) : await api.realmUnstock(fish, adrift);
       if (res.kind === 'refused') toast(STOCK_WORDS[res.problem] ?? 'That does not work here.');
       else {
-        toast(release ? `${nameOf(fish)} swims off into the pond.` : `${nameOf(fish)} is back in your bag.`);
+        toast(release ? `${nameOf(fish)} swims off into the pond.${res.renown ? ` ${res.renown.text}` : ''}` : `${nameOf(fish)} is back in your bag.`);
         h.bagChanged();
       }
     } finally {
@@ -86,7 +88,8 @@ export function setupPondPanel3d(h: PondPanel3dHooks) {
   }
 
   async function draw(): Promise<boolean> {
-    const v: PondStockView | null = await api.getPondStock();
+    const [v, tavern]: [PondStockView | null, Awaited<ReturnType<GameAPI['getTavern']>>] = await Promise.all([api.getPondStock(), api.getTavern()]);
+    garden.textContent = tavern.garden ? pondCharmLine(tavern.garden) : '';
     if (!v) {
       head.textContent = 'Stand at the edge of a pond (6 water squares or more) in your realm.';
       swim.replaceChildren();

@@ -108,6 +108,8 @@ import { groundY } from './tavernFrontPlan.ts';
 import { LAND_MARK, type LandMark, landMarkStep, pickLandMark } from './guideMarkPlan.ts';
 import { createRealmFinds3d } from './realmFinds3d.ts';
 import { RealmToys3d } from './realmToys3d.ts';
+import { RareBlocks3d } from '../blocks/rareBlocks3d.ts';
+import { realmRareSpots } from './realmRares.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { createRealmTrees3d } from './realmTrees3d.ts';
 import { RealmLife3d } from './realmLife3d.ts';
@@ -118,6 +120,8 @@ import { RealmFishJumps3d } from './realmFishJumps3d.ts';
 import { createRealmLandmarks3d } from './realmLandmarks3d.ts';
 import { RealmPieces3d, setLanternGlow } from './realmPieces3d.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
+import { createRespawnGhost3d, GHOST_S } from './respawnGhost3d.ts';
+import { haptic } from '../core/haptics3d.ts';
 import { portalStep, sameTerrain } from './realmPortal.ts';
 import { gridOf, syncChunks } from './realmSync.ts';
 import { RealmWalker } from './realmWalker.ts';
@@ -233,6 +237,9 @@ const REALM_SKY = {
 export function setupRealm3d(h: Realm3dHooks) {
   const { api, me, toast } = h;
   const scene = new THREE.Scene();
+  const spirit = createRespawnGhost3d(scene);
+  let respawning = false;
+  let activeWatch: (on: boolean) => void = () => {};
   scene.background = new THREE.Color('#8fc9ee');
   scene.fog = new THREE.Fog('#8fc9ee', HAZE.near, HAZE.far);
   const hemi = new THREE.HemisphereLight('#fff4e0', '#c8a888', 2.3);
@@ -294,6 +301,8 @@ export function setupRealm3d(h: Realm3dHooks) {
   const plantMarks = createPlantMarks3d(h.ui, (p) => cam.toScreen(p), () => ({ w: innerWidth, h: innerHeight }));
   // C3 TOY BLOCKS: song keys, cushion, bell, lantern panes + lights on the toy blocks of the land.
   const toys = new RealmToys3d(scene);
+  // RARE BLOCKS (owner 7 Dec): emblems, pulse, night aura, motes and break sparks on the rare+ blocks of the land (blocks/rareBlockFx.ts).
+  const rares = new RareBlocks3d(scene);
   // G6 WILD PATCHES: the forage spots of the island (instanced markers; a punch on one picks it via api.realmForage).
   const forage = new Forage3d(scene);
   const loadForage = async (): Promise<void> => {
@@ -476,6 +485,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       }
     if (grid && changed) {
       toys.set(grid);
+      rares.set(realmRareSpots(grid), walker?.feet);
       pieces.set(grid);
       life.set(grid);
       critters.set(grid);
@@ -584,6 +594,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     decals.rebuildAll(new Set(Object.keys(r.plants)));
     scene.add(decals.group);
     toys.set(grid);
+    rares.set(realmRareSpots(grid), walker?.feet);
     pieces.set(grid);
     life.set(grid);
     critters.set(grid);
@@ -637,6 +648,13 @@ export function setupRealm3d(h: Realm3dHooks) {
     applySeason();
     // WG3 PRELOAD: the land prepared while walking up to the door (or left from the last visit) is reused when its terrain is unchanged.
     if (!grid || !chunks || !gridFrom || !sameTerrain(gridFrom, v.realm)) show(v.realm);
+    else {
+      // SO1-1: leave() cleared the moving life; a reused land gets it back.
+      critters.set(grid);
+      roadFolk.set(grid);
+      roadTavernAt = -Infinity;
+      jumps.set(grid);
+    }
     applyNight(h.stage.night);
     if (h.portal?.() && h.roomZoom) cam.zoomBy(h.roomZoom() / cam.camera.zoom);
     plants.set(v.realm.plants, v.at);
@@ -711,8 +729,41 @@ export function setupRealm3d(h: Realm3dHooks) {
     input.reset();
     input.select(h.selected());
     hud.show(true);
+    activeWatch(true);
     h.entered();
     return true;
+  }
+
+  /** Owner 7 Dec: stuck? A see-through you floats up, then you stand on the doorstep again. */
+  async function respawn(): Promise<void> {
+    if (!active || respawning || !grid || !walker) return;
+    respawning = true;
+    try {
+      input.reset();
+      walker.stop();
+      h.lake?.pond.stop();
+      if (!prefersReducedMotion()) {
+        spirit.rise(me.c.root);
+        me.c.root.visible = false;
+        await new Promise((r) => setTimeout(r, GHOST_S * 1000));
+      }
+      const v = await api.enterRealm();
+      if (!v || !active || !grid || !walker) return;
+      let body = v.body;
+      let stand = { x: Math.floor(body.x), y: body.y, z: Math.floor(body.z) };
+      const ds = portal?.plan.doorstep;
+      if (ds && standable(grid, ds.x, ds.y, ds.z)) {
+        stand = { ...ds };
+        body = { x: ds.x + 0.5, y: ds.y, z: ds.z + 0.5 };
+      }
+      walker.place(stand);
+      await api.realmStand(body);
+      input.select(h.selected());
+      cam.jumpTo(new THREE.Vector3(body.x, body.y + 0.8, body.z));
+    } finally {
+      me.c.root.visible = true;
+      respawning = false;
+    }
   }
 
   async function leave(): Promise<void> {
@@ -751,6 +802,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     if (home) me.c.pos = { ...home };
     me.c.speed = roomSpeed;
     drops.clear();
+    activeWatch(false);
+    spirit.clear();
     await h.left();
     // GP3-12: one line where the haul goes (ore: the forge, crops: the stove), only while the bag still holds it
     const arrow = loopArrow('dungeon', ((await api.getInventory()).materials as Record<string, number>));
@@ -999,6 +1052,8 @@ export function setupRealm3d(h: Realm3dHooks) {
         if (!predicted) h.block('broken', { id: voiceId(was), progress: 1 });
         fx?.hideCrack();
         fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 12);
+        rares.burst(cell.x + 0.5, cell.y, cell.z + 0.5, realmBlockId(was) ?? '');
+        haptic('break'); // HF1
         sweptFx(res.swept, was);
         await refresh(res.changed);
         gains(res.gains);
@@ -1016,6 +1071,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         break;
       case 'harvested':
         plants.harvestFx(realmKey(cell));
+        haptic('harvest'); // HF1
         fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 6); // FV3 dirt puff at the root (the host block's colour)
         h.block('broken', { id: 'thatch', progress: 1 });
         await refresh(res.changed);
@@ -1263,6 +1319,12 @@ export function setupRealm3d(h: Realm3dHooks) {
     enter,
     leave,
     preload,
+    respawn,
+    /** Told when the land is entered or left (the Menu shows Respawn there only). */
+    onActive(fn: (on: boolean) => void): void {
+      activeWatch = fn;
+      fn(active);
+    },
     ready,
     /** WG3: a built land is waiting (preloaded or kept from the last visit, terrain unchanged since). */
     get prepared(): boolean {
@@ -1308,7 +1370,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     frame(dt: number, t: number): void {
       if (!active || !grid || !walker || !chunks || !fx) return;
       clock = t;
-      input.frame(dt);
+      if (!respawning) input.frame(dt);
+      spirit.update(dt);
       watering.rain(skyNow?.state.weather ?? null, apiNow()); // FV7 + LW7: rain waters the open plants (the API checks the weather)
       if (standDirty) reportStand(false);
       // The walker sets the height (hops); the character then walks and places itself (not me.update: that eases to the room floor).
@@ -1403,6 +1466,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         }
       }
       toys.update(t, feet);
+      rares.update(dt, t, feet, skyNow ? skyNow.look.night : h.stage.night, prefersReducedMotion());
       if (forage.due(performance.now())) void loadForage();
       const now = performance.now();
       if (standable(grid, fc.x, fc.y, fc.z) && nearLava(grid, fc.x, fc.y, fc.z) && now - lastHot > HOT_EVERY_MS * 4) {
@@ -1457,6 +1521,8 @@ export function setupRealm3d(h: Realm3dHooks) {
       picked: () => drops.picked,
       /** C3: the toy blocks drawn (use, cell, note). */
       toys: () => toys.list(),
+      /** RARE BLOCKS (7 Dec): rare+ blocks decorated, emblem bars, motes alive, draw calls. */
+      rares: () => rares.stats(),
       /** Re-reads the saved realm into the drawn land and toys. A test that calls api.realmPlace DIRECTLY (not a tap) must call this first:
        *  only the tap path refreshes the client grid (tester 3 Dec B 4: that was why far toys were missing from toys()). */
       resync: async (): Promise<void> => {

@@ -244,6 +244,8 @@ export type BaseMaterialId =
   | 'carnival_ticket'
   // L2c: a WIN TOKEN of a carnival game booth (carnivalGames.ts): the prize booth turns one into one prize roll. A plain bag item.
   | 'carnival_token'
+  // RT2 TODAY'S CRYPT (dungeon/dailyRun.ts): the first clear of a day's crypt gives one; shards make fixed crypt decor (recipes.json).
+  | 'crypt_shard'
   // L14c: the legendary carnival prizes, tiny follower pets (bag items for now; the follower art and rig come later).
   | 'pet_ember_mouse'
   | 'pet_lantern_moth'
@@ -417,6 +419,8 @@ export type LedgerReason =
   | 'event'
   // LW3 DAILY WILD FINDS (realm/dailyFinds.ts): a find dug up (a note, plus the decor piece when it gives one; its items pop as drops).
   | 'wild_find'
+  // RT2 TODAY'S CRYPT (dungeon/dailyRun.ts claimDailyShards): the crypt shards of a day's first clear.
+  | 'daily_crypt'
   // L2c CARNIVAL (carnivalGames.ts): a ticket spent at a game booth, a win token earned, a token turned into a prize.
   | 'carnival'
   // TP1 TROPHIES (trophies.ts claimTrophy): a full set's trophy piece taken in the Book (one furniture item, no gems or gold, no xp).
@@ -514,6 +518,8 @@ export interface Player {
   benchFound?: string[];
   /** GP3-3 (optional, no SAVE bump): failed bench tries per recipe id they came closest to; at BENCH_SILHOUETTE_TRIES its silhouette shows. Missing = none. */
   benchMisses?: Record<string, number>;
+  /** RT2 TODAY'S CRYPT (optional, no SAVE bump; dungeon/dailyRun.ts): the last UTC day whose shards were earned, and the daily clears so far. Missing = none. */
+  dailyCrypt?: { day: number; clears: number };
 }
 
 export interface SeenEntry {

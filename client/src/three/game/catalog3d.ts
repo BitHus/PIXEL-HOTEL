@@ -18,6 +18,7 @@ import type { Toast } from '../../ui/toast.ts';
 import { stylePreviewUrl } from '../../render/styleArt.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 import { askGoSquare, shopPacksOnly } from '../square/squareFlag.ts';
+import { haptic } from '../core/haptics3d.ts';
 import './shop3d.css';
 
 /** UI-HUB: the hub's season tile asks for the event's own panel with this window event (detail = the event id; game/midwinter3d.ts listens). */
@@ -89,8 +90,26 @@ export function setupCatalog3d(h: Catalog3dHooks) {
     gear: async (id) => (await api.buyAtStall(stall, 'gear', id))?.gains ?? null,
   });
 
+  /** HF1: every buy that went through buzzes once (a refused one stays still). */
+  const buzzing = (c: BuyCalls): BuyCalls => {
+    const ok = <T>(v: T): T => {
+      if (v) haptic('buy');
+      return v;
+    };
+    return {
+      catalog: async (id) => ok(await c.catalog(id)),
+      seeds: async (seed, qty) => ok(await c.seeds(seed, qty)),
+      blocks: async (id, qty) => ok(await c.blocks(id, qty)),
+      hat: async (id) => ok(await c.hat(id)),
+      style: async (kind, id) => ok(await c.style(kind, id)),
+      gear: async (id) => ok(await c.gear(id)),
+    };
+  };
+
   // The buy flows (CS1: the castle square's stalls use the same ones: same confirm, same prices and ledger reasons; CS4: through buyAtStall).
-  const makeBuys = (call: BuyCalls) => ({
+  const makeBuys = (raw: BuyCalls) => {
+    const call = buzzing(raw);
+    return {
     buyItem: async (typeId: string): Promise<void> => {
       const t = getFurnitureType(typeId);
       const sure = await confirmBuy(ui, { name: t.name, detail: `Goes into your bag. For ${WHERE[t.placeIn]}.`, price: catalogPrice(typeId), image: furnitureIconUrl(typeId), gold: h.gold(), cls: 'buy-sheet' });
@@ -176,7 +195,8 @@ export function setupCatalog3d(h: Catalog3dHooks) {
     },
     /** Packs open with the pack card (contents and rank odds before buying, CLAUDE.md 13). */
     openPack: (pack: PackType): Promise<void> => packFlow.open(pack),
-  });
+    };
+  };
   const buys = makeBuys(direct);
   // CS4 SHOP SHRINK (flag SHOP_PACKS_ONLY or ?packsonly=1, only with the square on): the Shop = Packs + Find it (which stall sells X).
   const packsOnly = shopPacksOnly();

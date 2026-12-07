@@ -120,6 +120,22 @@ export const ROPE_UP_MS = 3000;
 export const MINE_CAVES_ENABLED = true;
 /** MINE LIFT (slice 4, SAVE 53): the free start depths a visit may begin at, once that depth was REACHED (Player.mineDeepest). */
 export const MINE_LIFT_DEPTHS: readonly number[] = [1, 4, 7];
+/** RT3 TODAY'S SEAM (docs/RESEARCH-RETURN-D2D7-7DEC.md RT3; shared/src/dungeon/mineSeam.ts): each UTC day names ONE depth whose cave floor holds a
+ *  rich seam (one extra connected vein of a rarer ore), the same for every player; it comes OUT OF the floor's ore budget (no extra ore,
+ *  never gems or gold). Missing a day loses nothing. Kill switch. */
+export const MINE_SEAM_ENABLED = true;
+/** The depths a seam can be named at (OWNER OPEN). */
+export const MINE_SEAM_DEPTHS: readonly number[] = [2, 3, 4, 5, 6, 7, 8];
+/** The seam ore kinds and the first depth each can be the seam at (OWNER OPEN: mithril needs the steel pickaxe). */
+export const MINE_SEAM_KINDS: readonly { kind: 'iron' | 'mithril'; fromDepth: number }[] = [
+  { kind: 'iron', fromDepth: 2 },
+  { kind: 'mithril', fromDepth: 5 },
+];
+/** Nodes in the seam vein, both ends included (OWNER OPEN). */
+export const MINE_SEAM_NODES_MIN = 8;
+export const MINE_SEAM_NODES_MAX = 10;
+/** Start cells caveGen tries for the seam vein before it keeps a shorter one (generation only, not a balance number). */
+export const MINE_SEAM_TRIES = 8;
 /** The balance gate (docs/PLAN-MINE-CAVES.md R1): cave ore per focused hour stays within this share of the old dig mine's (caveSim). */
 export const CAVE_ORE_BAND = 0.15;
 /** A cave floor's size in blocks. */

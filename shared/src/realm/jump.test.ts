@@ -2,7 +2,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { REALM_HOP_PAUSE_MS, REALM_JUMP_APEX, REALM_MOVE_SPEED } from '../config/realm.ts';
 import { inside, newGrid, R_AIR, R_DIRT, R_GRASS, R_LAVA, R_STONE, setCell, type RealmGrid } from './grid.ts';
-import { airPlaceTarget, bodyOfMotion, fitsAtHeight, hopPauseOn, motionIdle, motionOf, stepMotion, type RealmMotion } from './jump.ts';
+import { airPlaceTarget, bodyOfMotion, fitsAtHeight, hopPauseOn, motionIdle, motionOf, restMotion, stepMotion, type RealmMotion } from './jump.ts';
 import { flat } from './testKit.ts';
 
 const DT = 16;
@@ -209,5 +209,29 @@ describe('the window', () => {
     const a = run(g, motionOf({ x: g.x0 + 2.5, y: 4, z: g.z0 + 2.5 }), 90, step, step * 0.5, new Set([3, 40, 70]));
     const b = run(g, motionOf({ x: g.x0 + 2.5, y: 4, z: g.z0 + 2.5 }), 90, step, step * 0.5, new Set([3, 40, 70]));
     expect(a.m).toEqual(b.m);
+  });
+});
+
+describe('standing body without a floor (owner 7 Dec)', () => {
+  it('stands fine on the ground', () => {
+    expect(restMotion(flat(), { x: 2.5, y: 4, z: 2.5 })).toBeNull();
+  });
+  it('falls when the block under it is gone, with no input', () => {
+    const g = flat();
+    setCell(g, 2, 4, 2, R_STONE);
+    expect(restMotion(g, { x: 2.5, y: 5, z: 2.5 })).toBeNull();
+    setCell(g, 2, 4, 2, R_AIR);
+    const m = restMotion(g, { x: 2.5, y: 5, z: 2.5 });
+    expect(m).not.toBeNull();
+    const r = run(g, m!, 60);
+    expect(r.m.grounded).toBe(true);
+    expect(r.m.h).toBe(4);
+  });
+  it('comes up onto a block that closed round its feet', () => {
+    const g = flat();
+    setCell(g, 2, 4, 2, R_STONE);
+    const r = run(g, restMotion(g, { x: 2.5, y: 4, z: 2.5 })!, 10);
+    expect(r.m.grounded).toBe(true);
+    expect(r.m.h).toBe(5);
   });
 });

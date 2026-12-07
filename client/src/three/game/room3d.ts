@@ -3,7 +3,7 @@
 // once), Paint cells / Paint soil (build/paint3d.ts), and in the tavern and cellar the Rooms cards (open the tavern or the cellar,
 // build the cellar). Every change is one GameAPI call; the caller redraws the room that comes back. No rules here.
 import { themeLine } from '../../ui/themeLine.ts';
-import { CELLAR_BUILD_COST, CELLAR_RACK_MAX_BY_LEVEL, roomScore, upgradeCost, type FurnitureItem, type GameAPI, type Room } from '@pixel-hotel/shared';
+import { CELLAR_BUILD_COST, CELLAR_RACK_MAX_BY_LEVEL, pondCharmLine, roomScore, upgradeCost, type FurnitureItem, type GameAPI, type Room } from '@pixel-hotel/shared';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { ROOM_NAMES } from '../../ui/infoPanel.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -92,6 +92,13 @@ export function setupRoom3d(h: Room3dHooks): Room3d {
     const stored = (await api.getRoom(room.id)) ?? room;
     const picker = worldTypePicker(stored, { api, changed: () => void draw(), refused: () => toast('That room cannot carry a world type.') });
     if (picker) (panel.el.querySelector('.panel-section') ?? panel.el).append(picker);
+    // WG8b: one Garden view line in the tavern (a made pond near the tavern door on your land adds appeal).
+    if (tavern?.garden) {
+      const line = document.createElement('div');
+      line.className = 'catalog-sub garden-line';
+      line.textContent = pondCharmLine(tavern.garden);
+      (panel.el.querySelector('.panel-section') ?? panel.el).append(line);
+    }
   }
 
   panels.add('room', panel.el, () => void draw());

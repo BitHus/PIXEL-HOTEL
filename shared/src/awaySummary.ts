@@ -9,9 +9,12 @@ import { commissionsOpen } from './commissions.ts';
 import type { GameState } from './gameState.ts';
 import { getDrinkType, getFoodType, isDrinkId, isFoodId } from './materials.ts';
 import { dayInfo } from './questBoard.ts';
+import { MINE_CAVES_ENABLED, MINE_UNLOCK_LEVEL } from './config.ts';
+import { seamAt, seamLine } from './dungeon/mineSeam.ts';
+import { utcDay } from './realm/dailyFinds.ts';
 
 /** Where a line points; the client maps the ones it can open (commissions, claw) and shows the rest as plain lines. */
-export type AwayGo = 'brewing' | 'cooking' | 'farm' | 'lakeside' | 'commissions' | 'cravings' | 'claw' | 'bag';
+export type AwayGo = 'brewing' | 'cooking' | 'farm' | 'lakeside' | 'commissions' | 'cravings' | 'claw' | 'bag' | 'mine';
 
 export interface AwayLine {
   kind: AwayGo;
@@ -79,6 +82,11 @@ export function awaySummary(state: GameState, lastSeenMs: number, nowMs: number,
   }
   if (CLAW_ENABLED && newDay && t.claw && t.claw.freeDay !== '' && t.claw.freeDay < day && t.claw.freeUsed > 0) {
     lines.push({ kind: 'claw', go: 'claw', count: CLAW_FREE_PER_DAY, text: `Your ${CLAW_FREE_PER_DAY} free tries at the claw are back.` });
+  }
+  // RT6 TODAY LINE (mine): a new UTC day names its seam (RT3, mineSeam.ts) once the mine is open; a notice, nothing waits or expires.
+  if (MINE_CAVES_ENABLED && state.player.level >= MINE_UNLOCK_LEVEL && utcDay(nowMs) !== utcDay(lastSeenMs)) {
+    const line = seamLine(seamAt(nowMs));
+    if (line) lines.push({ kind: 'mine', go: 'mine', count: 0, text: `${line} in the mine.` });
   }
   let back = 0;
   for (const e of state.ledger) if (e.reason === 'pickup' && e.note?.startsWith('expired') && during(e.at, lastSeenMs, nowMs)) back++;

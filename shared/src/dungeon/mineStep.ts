@@ -214,7 +214,8 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
   if (rng() < rockGemChanceOf(p.skill)) loot.push({ item: 'gem', qty: 1 });
   hooks.addLoot(loot, at);
   hooks.gainXp(b.rank === 'common' ? xpFor({ t: 'ore', qty }) : xpFor({ t: 'rare_block' }));
-  if (b.gemRank) hooks.dropGems(b.gemRank, at);
+  // RT3: a TODAY'S SEAM node pays ore only, never a gem pile (the seam must not raise the gem income).
+  if (b.gemRank && !d.seam?.includes(cell)) hooks.dropGems(b.gemRank, at);
 }
 
 /** One tick of the cave-in tiles. Returns true when the player was hurt (step.ts checks hp). */

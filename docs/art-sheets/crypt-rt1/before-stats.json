@@ -1,0 +1,18 @@
+{
+ "01-start": {
+  "calls": 36,
+  "tris": 7472
+ },
+ "02-walk": {
+  "calls": 41,
+  "tris": 9568
+ },
+ "03-walk": {
+  "calls": 44,
+  "tris": 9376
+ },
+ "04-wide": {
+  "calls": 44,
+  "tris": 9376
+ }
+}

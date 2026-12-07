@@ -14,8 +14,8 @@ export const LANDING_FLOORS = 2;
 /** Neighbours in the lobby at a time (H4) and the fixed staff (H3); the NPC sim is the next slice. */
 export const LOBBY_TOWNSFOLK_PRESENT = 4;
 export const LOBBY_STAFF = 5;
-/** Seats in the lobby (settles, hearth stools, quiz stools, benches, cushion bench + stool, the story chair). */
-export const LOBBY_SEATS = 24;
+/** Seats in the lobby (settles, hearth stools, quiz stools, benches, cushion benches + stool, the story chair, two gilded chairs; 7 Dec: more seats for the online meeting place). */
+export const LOBBY_SEATS = 30;
 /** Public room ids: the lobby, then one per landing (HOTEL_LANDING_ID_BASE - floor). Every public id is below 0. */
 export const HOTEL_LOBBY_ID = -1;
 export const HOTEL_LANDING_ID_BASE = -10;

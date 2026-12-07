@@ -16,6 +16,7 @@ import type { RoomView3d } from '../room/roomView.ts';
 import { localHotelSource, type HotelSource } from './hotelSource.ts';
 import { buildHotelProps, type HotelHit, type HotelProps } from './hotelScene3d.ts';
 import { createLiftSheet } from './lift3d.ts';
+import { buildLobbyLife, type LobbyLife3d } from './lobbyLife3d.ts';
 import { createPublicGuard } from './publicGuard.ts';
 
 export interface Hotel3dHooks {
@@ -47,6 +48,8 @@ export function setupHotel3d(h: Hotel3dHooks) {
   let scene: PublicScene | null = null;
   let doors: LandingDoor[] = [];
   let props: HotelProps | null = null;
+  /** GH7 slice a: the lobby's staff, porter and chatting townsfolk (lobby only). */
+  let life: LobbyLife3d | null = null;
   /** The spot the avatar stood on last frame (a walk-on acts once, on stepping onto it). */
   let lastSpot = '';
   /** The suite's main door: armed once the avatar stood off it. */
@@ -76,6 +79,7 @@ export function setupHotel3d(h: Hotel3dHooks) {
     scene = next;
     doors = nextDoors;
     props = buildHotelProps(view.group.parent ?? view.group, next, doors);
+    life = next.place === 'lobby' ? buildLobbyLife(view.group.parent ?? view.group, next) : null;
     lastSpot = spotKey(publicSpotAt(next, at));
   }
 
@@ -148,8 +152,16 @@ export function setupHotel3d(h: Hotel3dHooks) {
     switch (hit.typeId) {
       case 'lift_gate':
         return goSpot(centre(liftSpotRect()), { at: 'lift' });
-      case 'hotel_desk':
       case 'desk_bell':
+        // The bell: the keeper looks up and answers (walk to the front of the desk; the directory opens from the desk or the ledger).
+        life?.bell(me.pos);
+        return walkThen({ x: 9 * 32, y: 2 * 32 + 16 }, null);
+      case 'grand_stair':
+      case 'upper_arch':
+        // The upper floors go by lift (the rope is across the stairs): walk to the lift, its plate opens there.
+        toast('The stairs are roped off. The upper floors go by lift.');
+        return goSpot(centre(liftSpotRect()), { at: 'lift' });
+      case 'hotel_desk':
       case 'guest_ledger':
       case 'key_pigeonholes':
         // The keeper's desk: one directory (the Travel map's Rooms tab), from the front of the desk.
@@ -178,6 +190,11 @@ export function setupHotel3d(h: Hotel3dHooks) {
         lift.close();
         return true;
       }
+      const who = life?.pick(ray) ?? null;
+      if (who) {
+        life?.talk(who, me.pos);
+        return true;
+      }
       const hit = props?.pick(ray) ?? null;
       if (hit) {
         tapHit(hit);
@@ -194,9 +211,10 @@ export function setupHotel3d(h: Hotel3dHooks) {
       walkThen(ground, null);
       return true;
     },
-    update() {
+    update(dt, t) {
       if (!scene) return;
       props?.update(view.backWallsShow);
+      life?.update(dt, t, me.pos);
       const s = publicSpotAt(scene, me.pos);
       const key = spotKey(s);
       if (key === lastSpot) return;
@@ -208,6 +226,8 @@ export function setupHotel3d(h: Hotel3dHooks) {
       lift.close();
       props?.dispose();
       props = null;
+      life?.dispose();
+      life = null;
       scene = null;
       doors = [];
     },

@@ -28,7 +28,8 @@ import { SeatGlow3d } from '../tavern/seatGlow3d.ts';
 import { glowSeats } from '../tavern/seatGlowPlan.ts';
 import { askGoSquare, squareEnabled } from '../square/squareFlag.ts';
 import { SelectMark3d } from './selectMark3d.ts';
-import { liftedPoint, loadSnapGrid, saveSnapGrid } from './freeAim.ts';
+import { ghostIntoView, liftedPoint, loadSnapGrid, saveSnapGrid } from './freeAim.ts';
+import { edgeArea } from '../core/freeArea.ts';
 import { holdSpin } from './holdSpin3d.ts';
 import { el } from '../../ui/dom.ts';
 import './build3d.css';
@@ -36,6 +37,9 @@ import './build3d.css';
 /** A press this far (CSS px) from the ghost's screen box still grabs it. */
 const GRAB_MARGIN_PX = 24;
 const MOVE_PX = 8;
+/** MED-1: how long a new ghost may pull the view to itself, and the edge it must clear inside the free view (CSS px). */
+const GHOST_FOCUS_MS = 1400;
+const GHOST_FOCUS_EDGE_PX = 24;
 
 export interface Build3dHooks {
   api: GameAPI;
@@ -296,8 +300,11 @@ export function setupBuild3d(h: Build3dHooks) {
       return false;
     }
     build.set(true);
+    // TESTER 7 DEC MED-1: a new ghost that starts outside the free view (a wall piece on a back wall above the HUD) is eased into view.
+    ghostFocus = performance.now() + GHOST_FOCUS_MS;
     return true;
   };
+  let ghostFocus = 0;
 
   /** A press: the drag that is going on (null = the press is not ours). */
   let drag: { from: Screen; uid: number | null; moved: boolean; offset: Point; typeId: string } | null = null;
@@ -436,6 +443,17 @@ export function setupBuild3d(h: Build3dHooks) {
     update() {
       const ghost = placer.object;
       glow.update(performance.now() / 1000);
+      // MED-1: a new ghost outside the free view (a wall piece on a back wall under the HUD) eases into it; a drag or a place stops it.
+      if (ghostFocus) {
+        if (!placer.active || drag || performance.now() > ghostFocus) ghostFocus = 0;
+        else if (ghost) {
+          const r = screenRectOf(ghost, h.toScreen);
+          // The edge area keeps the right column (Worlds / Build discs) clear on a phone too.
+          const shift = r ? ghostIntoView(r, edgeArea(innerWidth, innerHeight), GHOST_FOCUS_EDGE_PX) : null;
+          if (shift) h.pan(shift.dx * 0.25, shift.dy * 0.25);
+          else ghostFocus = 0;
+        }
+      }
       // H3: the camera eases to the piece the Pieces list picked (stops at once when a ghost is placed).
       if (focus) {
         const top = placer.active ? null : view.topOf(focus.uid);

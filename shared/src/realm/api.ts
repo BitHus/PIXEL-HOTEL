@@ -15,6 +15,7 @@ import type { FishSession } from '../fishing.ts';
 import type { FishBait } from '../api.ts';
 import type { ForageSpot, ForageView } from './forage.ts';
 import type { PondStockView, StockedPond } from './pondStock.ts';
+import type { PondRenownGain } from './pondCharm.ts';
 import type { WaterBodyView } from './waterFish.ts';
 
 /** The realm as the client needs it: the saved realm (decode it for the grid), the avatar's accepted body, the clock. */
@@ -57,7 +58,7 @@ export type RealmResult =
  */
 export type RealmWaterResult =
   | { kind: 'filled'; cell: RealmCell; natural: boolean; bucket: number; changed: RealmChunkList }
-  | { kind: 'poured'; cell: RealmCell; bucket: number; changed: RealmChunkList; body: WaterBodyView }
+  | { kind: 'poured'; cell: RealmCell; bucket: number; changed: RealmChunkList; body: WaterBodyView; /** WG8b: a pond renown one-off this pour earned (the first made pond that fishes). */ renown?: PondRenownGain }
   | { kind: 'walk'; path: RealmCell[] }
   | { kind: 'refused'; problem: RealmProblem };
 
@@ -83,7 +84,7 @@ export type RealmFindResult =
   | { kind: 'refused'; problem: RealmProblem };
 
 /** WG8: the answer to a release / take-back: `stocked` = the fish is in the pond now; `view` the pond afterwards. */
-export type RealmStockResult = { kind: 'ok'; fish: string; stocked: boolean; view: PondStockView | null } | { kind: 'refused'; problem: RealmProblem };
+export type RealmStockResult = { kind: 'ok'; fish: string; stocked: boolean; view: PondStockView | null; /** WG8b: pond renown one-offs this release earned. */ renown?: PondRenownGain } | { kind: 'refused'; problem: RealmProblem };
 
 /**
  * WG5: the answer to a cast at realm water. 'cast' = the session started (then fishStep / fishStop as at the lakeside; the bobber lands on

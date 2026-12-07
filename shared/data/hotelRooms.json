@@ -13,7 +13,9 @@
     { "id": "welcome_lectern", "name": "Welcome Lectern", "icon": { "shape": "book", "colors": ["oak", "cream"] }, "category": "hotel", "theme": "hotel", "placeIn": "hotel", "appeal": 0, "w": 32, "d": 32, "height": 36, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false },
     { "id": "welcome_chest", "name": "Welcome Chest", "icon": { "shape": "chest", "colors": ["walnut", "gold"] }, "category": "hotel", "theme": "hotel", "placeIn": "hotel", "appeal": 0, "w": 32, "d": 32, "height": 26, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false },
     { "id": "fiddle_rug", "name": "Fiddle Rug", "icon": { "shape": "rug", "colors": ["plum", "gold"] }, "category": "hotel", "theme": "hotel", "placeIn": "hotel", "appeal": 0, "w": 192, "d": 96, "height": 2, "blocks": false, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false },
-    { "id": "door_plate", "name": "Door Plate", "icon": { "shape": "sign", "colors": ["gold", "plum"] }, "category": "hotel", "theme": "hotel", "placeIn": "hotel", "appeal": 0, "w": 40, "d": 4, "height": 14, "blocks": false, "sittable": false, "surface": false, "onSurface": false, "wall": true, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false }
+    { "id": "door_plate", "name": "Door Plate", "icon": { "shape": "sign", "colors": ["gold", "plum"] }, "category": "hotel", "theme": "hotel", "placeIn": "hotel", "appeal": 0, "w": 40, "d": 4, "height": 14, "blocks": false, "sittable": false, "surface": false, "onSurface": false, "wall": true, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false },
+    { "id": "grand_stair", "name": "Grand Staircase", "icon": { "shape": "table", "colors": ["walnut", "plum", "gold"] }, "category": "hotel", "theme": "hotel", "placeIn": "hotel", "appeal": 0, "w": 64, "d": 64, "height": 40, "blocks": true, "sittable": false, "surface": false, "onSurface": false, "wall": false, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false },
+    { "id": "upper_arch", "name": "Upper Floors Arch", "icon": { "shape": "sign", "colors": ["walnut", "gold"] }, "category": "hotel", "theme": "hotel", "placeIn": "hotel", "appeal": 0, "w": 60, "d": 4, "height": 26, "blocks": false, "sittable": false, "surface": false, "onSurface": false, "wall": true, "facings": ["down"], "standPoint": { "dx": 0, "dy": 24 }, "seats": [], "baseValue": 1, "rank": "common", "inCatalog": false }
   ],
   "lobby": {
     "w": 18,
@@ -22,8 +24,8 @@
     "floorStyle": "bare",
     "wallStyle": "wood_panels",
     "items": [
-      { "typeId": "stair_runner", "col": 16, "row": 0, "facing": "down" },
-      { "typeId": "stair_runner", "col": 17, "row": 0, "facing": "down" },
+      { "typeId": "grand_stair", "col": 16, "row": 0, "facing": "down" },
+      { "typeId": "stone_planter", "col": 13, "row": 0, "facing": "down" },
       { "typeId": "stone_planter", "col": 0, "row": 1, "facing": "down" },
       { "typeId": "hotel_desk", "col": 6, "row": 1, "facing": "down" },
       { "typeId": "hotel_desk", "col": 7, "row": 1, "facing": "down" },
@@ -33,7 +35,7 @@
       { "typeId": "hotel_desk", "col": 11, "row": 1, "facing": "down" },
       { "typeId": "desk_bell", "col": 8, "row": 1, "facing": "down", "on": 5 },
       { "typeId": "guest_ledger", "col": 10, "row": 1, "facing": "down", "on": 7 },
-      { "typeId": "brass_post", "col": 15, "row": 1, "facing": "down" },
+      { "typeId": "stone_planter", "col": 15, "row": 1, "facing": "down" },
       { "typeId": "rug", "col": 1, "row": 4, "facing": "down" },
       { "typeId": "sofa", "col": 1, "row": 3, "facing": "down" },
       { "typeId": "sofa", "col": 1, "row": 5, "facing": "up" },
@@ -55,7 +57,7 @@
       { "typeId": "plank_stool", "col": 15, "row": 4, "facing": "up" },
       { "typeId": "stone_planter", "col": 17, "row": 3, "facing": "down" },
       { "typeId": "coat_rack", "col": 0, "row": 6, "facing": "down" },
-      { "typeId": "banner_stand", "col": 0, "row": 8, "facing": "down" },
+      { "typeId": "stone_planter", "col": 0, "row": 8, "facing": "down" },
       { "typeId": "fiddle_rug", "col": 6, "row": 8, "facing": "down" },
       { "typeId": "thatch_rug", "col": 16, "row": 9, "facing": "down" },
       { "typeId": "lord_chair", "col": 16, "row": 8, "facing": "down" },
@@ -67,7 +69,18 @@
       { "typeId": "cushion_bench", "col": 13, "row": 10, "facing": "up" },
       { "typeId": "plank_stool", "col": 15, "row": 10, "facing": "up" },
       { "typeId": "stone_planter", "col": 0, "row": 12, "facing": "down" },
-      { "typeId": "stone_planter", "col": 17, "row": 12, "facing": "down" }
+      { "typeId": "stone_planter", "col": 17, "row": 12, "facing": "down" },
+      { "typeId": "glass_lamp", "col": 4, "row": 3, "facing": "down" },
+      { "typeId": "glass_lamp", "col": 4, "row": 5, "facing": "down" },
+      { "typeId": "rug", "col": 13, "row": 8, "facing": "down" },
+      { "typeId": "cask_table", "col": 14, "row": 8, "facing": "down" },
+      { "typeId": "gilded_chair", "col": 13, "row": 8, "facing": "right" },
+      { "typeId": "gilded_chair", "col": 15, "row": 8, "facing": "left" },
+      { "typeId": "cushion_bench", "col": 6, "row": 11, "facing": "up" },
+      { "typeId": "cushion_bench", "col": 10, "row": 11, "facing": "up" },
+      { "typeId": "stone_planter", "col": 6, "row": 13, "facing": "down" },
+      { "typeId": "stone_planter", "col": 11, "row": 13, "facing": "down" },
+      { "typeId": "candelabra", "col": 6, "row": 1, "facing": "down", "on": 3 }
     ],
     "wall": [
       { "typeId": "window_curtains", "x": 32, "y": -6 },
@@ -80,7 +93,7 @@
       { "typeId": "portrait_frame", "x": 432, "y": -20 },
       { "typeId": "portrait_frame", "x": 464, "y": -20 },
       { "typeId": "portrait_frame", "x": 496, "y": -20 },
-      { "typeId": "window_curtains", "x": 544, "y": -6 }
+      { "typeId": "upper_arch", "x": 544, "y": -38 }
     ],
     "zones": {
       "desk": { "col": 6, "row": 0, "w": 6, "h": 3 },
@@ -100,7 +113,41 @@
       "porter": { "col": 12, "row": 7 },
       "teller": { "col": 9, "row": 7 }
     },
-    "lanes": { "rows": [2, 7], "cols": [5, 12] }
+    "lanes": { "rows": [2, 7], "cols": [5, 12] },
+    "life": {
+      "note": "GH7 slice a (7 Dec): the staff at their posts, one porter on his round and two chatting pairs of townsfolk. Looks: clothing.json ids + palette names. Lines at most 44 characters. route = the porter's waypoints (cells), walked in order and round again.",
+      "staff": [
+        { "id": "doorwarden", "name": "Barnaby Latch", "role": "Doorwarden", "col": 7, "row": 12, "face": "right",
+          "look": { "skin": "tan", "top": "jerkin", "topColor": "plum", "bottoms": "breeches", "legs": "walnut", "shoes": "outline", "hat": "tavern_keeper_hat", "outer": "tabard" },
+          "lines": ["Welcome to the Grand Hotel. Boots are fine.", "Ah, a new face. The fire's that way.", "Forty years, and the door still sticks.", "Rooms worth seeing hang on that wall."] },
+        { "id": "keeper", "name": "Odile Pennyroyal", "role": "Keeper of Keys", "col": 8, "row": 0, "face": "down",
+          "look": { "skin": "cream", "top": "long_sleeve", "topColor": "cream", "bottoms": "skirt", "legs": "plum", "shoes": "walnut", "hat": "feather_cap", "outer": "belt" },
+          "lines": ["Name? ...Yes. Here is your key.", "Thirteen keys out. Thirteen back by dawn.", "Looking for a room? Ask me, not the lift.", "Stars on a plate mean someone tried."],
+          "bell": "Ding! Yes, yes, I'm coming." },
+        { "id": "page", "name": "Pip Thimble", "role": "lift page", "col": 1, "row": 0, "face": "down",
+          "look": { "skin": "sand", "top": "vest", "topColor": "plum", "bottoms": "shorts", "legs": "walnut", "shoes": "walnut", "hat": "wool_cap" },
+          "lines": ["Going up? I press the buttons!", "First landing, second landing, first...", "Your door's on Lantern Landing. Middle one!", "The stairs? Closed. The lift is faster!"] },
+        { "id": "teller", "name": "Marigold Stoke", "role": "hearth teller", "col": 9, "row": 7, "face": "up",
+          "look": { "skin": "skin", "top": "ember_robe", "topColor": "crimson", "bottoms": "moonweave", "legs": "night", "shoes": "outline", "hat": "skull_cap", "outer": "cloak" },
+          "lines": ["Sit, sit. The fire tells it better.", "...and the barrel was EMPTY. Imagine.", "Come closer, I've a short one for you.", "A good story ends with supper."] }
+      ],
+      "porter": { "id": "porter", "name": "Dunstan Mopp", "role": "porter",
+        "look": { "skin": "oak", "top": "apron", "topColor": "sand", "bottoms": "baggy", "legs": "slate", "shoes": "walnut", "hat": "straw_hat", "held": "broom" },
+        "lines": ["Mind the wet bit. There's always a wet bit.", "Who walks in a hall with muddy turnips?", "Can't wave. Mop. ...Oh, go on then."],
+        "route": [[12, 7], [12, 2], [5, 2], [5, 7], [5, 11], [12, 11]] },
+      "pairs": [
+        { "a": { "id": "jory_nettle", "name": "Jory Nettle", "role": "apprentice miner", "col": 14, "row": 6,
+                 "look": { "skin": "tan", "top": "long_sleeve", "topColor": "clay", "bottoms": "baggy", "legs": "slate", "shoes": "walnut", "hat": "miner_lamp_cap" } },
+          "b": { "id": "coralie_vane", "name": "Coralie Vane", "role": "hat collector", "col": 15, "row": 6,
+                 "look": { "skin": "cream", "top": "ember_robe", "topColor": "plum", "bottoms": "moonweave", "legs": "night", "shoes": "outline", "hat": "gold_crown", "outer": "cloak" } },
+          "lines": [["Is your room big?", "It is full. That is different."], ["Do you like my cap?", "It has a lamp. Bold choice."], ["I only just got my key. You too?", "Touch nothing. Admire everything."]] },
+        { "a": { "id": "wilmot_thrush", "name": "Wilmot Thrush", "role": "clockmender", "col": 2, "row": 7,
+                 "look": { "skin": "skin", "top": "vest", "topColor": "green", "bottoms": "breeches", "legs": "walnut", "shoes": "walnut", "hat": "wool_cap", "outer": "belt" } },
+          "b": { "id": "dulcie_marrowby", "name": "Dulcie Marrowby", "role": "jam maker", "col": 3, "row": 7,
+                 "look": { "skin": "sand", "top": "apron", "topColor": "cream", "bottoms": "skirt", "legs": "crimson", "shoes": "walnut", "hat": "flower_crown" } },
+          "lines": [["Is that clock right? No. None are.", "Then I'm early. Lovely."], ["Shh. Tick... there. Did you hear it?", "Only my jam. I always leave a pot on."], ["Good evening! Or morning. Hard to say.", "Hello, dear! You look hungry."]] }
+      ]
+    }
   },
   "landing": {
     "w": 23,

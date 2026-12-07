@@ -157,5 +157,17 @@
       "Warm, bright and well run. Go.",
       "The finest table in the valley."
     ]
+  },
+  "angler": {
+    "id": "angler", "name": "Dabney Wade", "title": "old angler",
+    "lookSeed": 6401,
+    "lookNotes": "waxed olive coat, waders to the chest, a cork-studded hat band full of hand-tied flies, a creel on a strap, white stubble",
+    "lines": {
+      "arrive": ["Heard you keep fish out back.", "Smelled pond water. Followed it."],
+      "wish": ["What's cooked from the water today?", "A fish dish, if you please. Any that swam."],
+      "met": ["Proper fish. Here's a secret for you.", "That's how it's done. Lean in, I'll tell you a thing."],
+      "plain": ["No fish? Odd, with that pond out back.", "Tasty. But I came for fish."]
+    },
+    "fishDishes": ["grilled_perch", "carp_stew", "eel_pie"]
   }
 }

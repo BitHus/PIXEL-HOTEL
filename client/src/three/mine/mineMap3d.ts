@@ -12,7 +12,7 @@ import { rampShade } from '../core/ramps.ts';
 import { hex, mat, pixelTexture } from '../kit.ts';
 import { buildLadder, buildPool, buildRimChunk, nodeGeometry, nodeMaterial, type LadderLook } from './caveNodes.ts';
 import { CUT_H, caveFloorCells, cutsView, isCaveRun, kindCounts, ladderOpen, nodeCells, nodeCounts, nodeLook, rimCells, rimChunkOf, seenCells, WALL_H } from './mineLayout.ts';
-import { ladderHintAfterGuardian, lodeGlowCells } from './mineGuardian.ts';
+import { ladderHintAfterGuardian, lodeGlowCells, seamGlintCells } from './mineGuardian.ts';
 import { caveLightLook, mineBlockLook } from './mineLooks.ts';
 
 /** Real point lights for the caves near the avatar (always in the scene, unused at 0: no shader recompiles). */
@@ -419,6 +419,8 @@ export class MineMap3d {
     }
     // The rare blocks near the avatar glint (the Ore sense radius is in the rule).
     const glint = glintingCells(run).filter((c) => this.seen.has(c)).slice(0, MAX_GLINTS - 1);
+    // RT3: today's seam sparkles too (seen nodes still standing), in the glints left over (one stays free for the ladder).
+    if (this.cave) glint.push(...seamGlintCells(run, this.seen, MAX_GLINTS - 1 - glint.length).filter((c) => !glint.includes(c)));
     // MINE CAVES: while the ladder hint is on, the ladder rock glints too (bigger, slower), until it breaks.
     let ladderGlint = -1;
     if (this.cave && run.dig?.ladder != null) {

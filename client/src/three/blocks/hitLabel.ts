@@ -1,6 +1,9 @@
 // HIT LABEL (VS 14): ONE tiny HTML element (name + hit bar) that hangs over the block being broken, in the rooms and in the dig mine.
 // show() on a hit, place() every frame with the target's projected screen point, it fades HIT_LABEL_FADE_MS after the last hit and
 // hide() drops it at once (the block broke). Draws only: the numbers come from the shared rules' results.
+import type { Rank } from '@pixel-hotel/shared';
+import { applyRarity } from '../../ui/rarityName.ts';
+
 export const HIT_LABEL_FADE_MS = 1200;
 
 const CSS = `
@@ -8,6 +11,7 @@ const CSS = `
   font-family: var(--font); font-size: 12px; line-height: 14px; color: #fff; white-space: nowrap;
   text-shadow: 1px 0 #181425, -1px 0 #181425, 0 1px #181425, 0 -1px #181425; opacity: 0; transition: opacity 0.25s; will-change: transform; }
 .hit-label.on { opacity: 1; }
+.hit-label .rk-name:is(.rk-rare, .rk-ultra_rare, .rk-legendary) { text-shadow: none; }
 .hit-label .hl-bar { width: 44px; height: 6px; background: #181425; border: 1px solid #181425; box-shadow: 0 0 0 1px #ffffff55; box-sizing: content-box; }
 .hit-label .hl-fill { height: 100%; width: 0; background: #feae34; }
 @media (min-width: 900px) { .hit-label { font-size: 14px; line-height: 16px; } .hit-label .hl-bar { width: 56px; height: 7px; } }
@@ -38,11 +42,13 @@ export class HitLabel {
     parent.appendChild(this.el);
   }
 
-  /** A hit landed: name, hits done of needed, and a key that tells which block (restarts the fade). */
-  show(key: string, name: string, hits: number, needed: number, nowMs: number): void {
+  /** A hit landed: name, hits done of needed, and a key that tells which block (restarts the fade). RARE BLOCKS (7 Dec): with a rank the
+   *  name wears its rarity style (rare silver, ultra rare gold, legendary rainbow: ui/rarity.css). */
+  show(key: string, name: string, hits: number, needed: number, nowMs: number, rank: Rank = 'common'): void {
     this.lastKey = key;
     this.until = nowMs + HIT_LABEL_FADE_MS;
     this.nameEl.textContent = name;
+    applyRarity(this.nameEl, rank);
     this.fill.style.width = `${Math.round(Math.min(1, Math.max(0, hits / Math.max(1, needed))) * 100)}%`;
     this.shown = true;
     this.el.style.display = 'flex';

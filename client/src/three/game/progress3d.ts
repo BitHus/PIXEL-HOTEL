@@ -31,6 +31,7 @@ import { guideStationClaimed, setGuideStation } from '../core/worldMarkStore.ts'
 import { setGuidePin } from './guidePin.ts';
 import { setGuideLandStep } from './guideLand.ts';
 import { freeArea } from '../core/freeArea.ts';
+import { haptic } from '../core/haptics3d.ts';
 import { PEEK_IDLE, peekSafeRect, peekShift, peekStep } from './guidePeek.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
@@ -124,6 +125,7 @@ export function setupProgress3d(h: Progress3dHooks) {
           popups.show(ok);
           made++;
         }
+        if (made > 0) haptic('craft'); // HF1
         toast(made > 0 ? `Made${made > 1 ? ` ${made} x` : ':'} ${recipeName(recipe)}.${recipe.makesKind === 'furniture' || recipe.makesKind === 'material' ? ' It is in your bag.' : ' It is yours now.'}` : 'You need more materials.');
         await after();
       })();
@@ -131,7 +133,10 @@ export function setupProgress3d(h: Progress3dHooks) {
     buy: async (gear) => {
       if (!(await confirmBuy(ui, { name: gear.name, detail: gearEffect(gear), price: gear.price, gold: player?.wallet.gems }))) return;
       const ok = await api.buyGear(gear.id);
-      if (ok) popups.show(ok);
+      if (ok) {
+        popups.show(ok);
+        haptic('buy'); // HF1
+      }
       toast(ok ? `${gear.name}: yours.` : `Not enough ${moneyWords()}.`);
       await after();
     },
@@ -144,6 +149,7 @@ export function setupProgress3d(h: Progress3dHooks) {
           popups.show(ok);
           made++;
         }
+        if (made > 0) haptic('craft'); // HF1
         toast(made > 0 ? `Smelted${made > 1 ? ` ${made} x` : ':'} ${getMaterialType(bar).name}.` : 'You need 3 ore and the fee.');
         await after();
       })();
@@ -154,7 +160,10 @@ export function setupProgress3d(h: Progress3dHooks) {
         .join(' and ')}.`;
       if (!(await confirmBuy(ui, { name: piece.name, detail, price: null, yes: 'Forge' }))) return;
       const ok = await api.forge(piece.id);
-      if (ok) popups.show(ok);
+      if (ok) {
+        popups.show(ok);
+        haptic('craft'); // HF1
+      }
       toast(ok ? `${piece.name}: yours forever.` : 'You need more bars.');
       await after();
     },
@@ -287,6 +296,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     player = p;
     if (levelSeen > 0 && p.level > levelSeen) {
       const free = pointsFree(p);
+      haptic('levelUp'); // HF1 (a big moment: never swallowed by the buzz gap)
       toast(free > 0 ? `Level ${p.level}! ${free} skill point${free === 1 ? '' : 's'}` : `Level ${p.level}!`);
     }
     levelSeen = p.level;

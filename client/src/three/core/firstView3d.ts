@@ -1,15 +1,17 @@
 // FIRST VIEW (3D): how the room camera frames a room before the player takes over (split out of main.ts, NOTES MAIN SPLIT).
 // Until the first walk (or a pan) the furniture and the own avatar stay framed in the free area (core/freeArea.ts) and a resize frames
 // again; a phone never sits below PHONE_ROOM_ZOOM (VS 3); an outdoor arrival frames the soil beds or the pond and holds the follow
-// for a moment (RUN 3D-1 #11). No rules here.
+// for a moment (RUN 3D-1 #11). LF4 / LF14 / LF17: every arrival but the square's fills the free area with the room and what matters
+// (core/arrivalFrame.ts), never the doormat with the outside strip under it. No rules here.
 import * as THREE from 'three';
 import { isSquareRoomId, type Room } from '@pixel-hotel/shared';
 import { U } from '../kit.ts';
-import { arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, SQUARE_ARRIVAL_YAW, squareArrivalYaw, squareZoomSpan } from '../outdoors/arrivalView.ts';
+import { ARRIVAL_MAX_ZOOM, arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, SQUARE_ARRIVAL_YAW, squareArrivalYaw, squareZoomSpan } from '../outdoors/arrivalView.ts';
+import { arrivalShift, arrivalZoom, type Pt, screenBox } from './arrivalFrame.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import type { CameraRig } from './cameraRig.ts';
-import { freeArea } from './freeArea.ts';
+import { FREE_BOTTOM, freeArea } from './freeArea.ts';
 import type { Stage } from './stage.ts';
 
 /** First view: half the width (world units) of the box kept round the own avatar. */
@@ -22,7 +24,7 @@ const PHONE_MAX_SIDE_PX = 500;
 const PHONE_ROOM_ZOOM = 1.05;
 /** The furniture types that make the tavern's first view: the bar, taps, register and stove. */
 const WORK_TYPES: ReadonlySet<string> = new Set(['bar', 'tap_stand', 'register', 'stove']);
-const isPhoneSize = (): boolean => Math.min(innerWidth, innerHeight) <= PHONE_MAX_SIDE_PX;
+const isPhoneSize =(): boolean => Math.min(innerWidth, innerHeight) <= PHONE_MAX_SIDE_PX;
 
 type GroundPt = { x: number; z: number };
 /**
@@ -80,30 +82,56 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
     }
     return { x: (x0 + x1) / 2, z: (z0 + z1) / 2 };
   };
-  const phoneZoom = (arrival = false): void => {
+  const phoneZoom = (): void => {
     if (!isPhoneSize() || rig.camera.zoom >= PHONE_ROOM_ZOOM) return;
-    if (!arrival && !focus) {
+    if (!focus) {
       // TESTER 3 DEC #1: zoom in on the avatar + work pieces only as far as they ALL fit the free area (the avatar was cut off at the left
       // edge when the box was wider than the screen at PHONE_ROOM_ZOOM): frame the box with PHONE_ROOM_ZOOM as the ceiling.
       rig.frame(workPoints(), freeArea(innerWidth, innerHeight), PHONE_ROOM_ZOOM);
       return;
     }
     rig.zoomBy(PHONE_ROOM_ZOOM / rig.camera.zoom);
-    rig.jumpTo(phoneZoomCentre(arrival, focus, workCentre, { x: me.pos.x / U, z: me.pos.y / U }));
+    rig.jumpTo(phoneZoomCentre(false, focus, workCentre, { x: me.pos.x / U, z: me.pos.y / U }));
   };
-  const frameRoom = (): void => {
+  /**
+   * The points of the room's furniture (ground and 1.2 up) and the own avatar (body and head; RUN 3D-1 #3: a box round the whole
+   * figure, so no edge of the free area cuts it in half): the first view and the indoor arrival interest.
+   */
+  const roomPoints = (): THREE.Vector3[] => {
     const pts = view.items.flatMap((i) => {
       const c = view.centreOf(i.uid);
       return c ? [new THREE.Vector3(c.x / U, 0, c.y / U), new THREE.Vector3(c.x / U, 1.2, c.y / U)] : [];
     });
-    // The own avatar belongs in the first view too (body and head).
-    // RUN 3D-1 #3: a box round the whole figure (not its centre line), so no edge of the free area cuts it in half.
-    for (const [ox, oz] of [[-AV_PAD, -AV_PAD], [AV_PAD, AV_PAD], [-AV_PAD, AV_PAD], [AV_PAD, -AV_PAD]] as const) {
-      pts.push(new THREE.Vector3(me.pos.x / U + ox, 0, me.pos.y / U + oz), new THREE.Vector3(me.pos.x / U + ox, 2, me.pos.y / U + oz));
-    }
-    if (pts.length === 0) pts.push(new THREE.Vector3(me.pos.x / U, 0, me.pos.y / U));
-    rig.frame(pts, freeArea(innerWidth, innerHeight));
+    return [...pts, ...avatarPoints()];
+  };
+  const frameRoom = (): void => {
+    rig.frame(roomPoints(), freeArea(innerWidth, innerHeight));
     phoneZoom();
+  };
+  /** The room's floor rectangle on the ground (units), corners in order round it. */
+  const floorPoints = (): THREE.Vector3[] => {
+    const w = view.room.w / U;
+    const d = view.room.h / U;
+    return [new THREE.Vector3(0, 0, 0), new THREE.Vector3(w, 0, 0), new THREE.Vector3(w, 0, d), new THREE.Vector3(0, 0, d)];
+  };
+  const project = (pts: readonly THREE.Vector3[]): Pt[] => pts.map((p) => rig.toScreen(p, { x: 0, y: 0 }));
+  /**
+   * LF4 / LF14 / LF17 (core/arrivalFrame.ts): an arrival fills the free area with the room and what matters (`interest`): frame it
+   * (zoom capped at `cap`, a phone never below PHONE_ROOM_ZOOM), then move the picture so the floor covers as much of the free area
+   * and as much of the interest is on screen as it can, the own avatar always in.
+   */
+  const settleArrival = (interest: THREE.Vector3[], cap: number): void => {
+    const free = freeArea(innerWidth, innerHeight);
+    const phone = isPhoneSize();
+    const fit = rig.frame(interest, free, phone ? Math.max(cap, PHONE_ROOM_ZOOM) : cap);
+    const z = arrivalZoom(phone, fit, phone ? Math.max(cap, PHONE_ROOM_ZOOM) : cap, PHONE_ROOM_ZOOM);
+    if (Math.abs(z - rig.camera.zoom) > 1e-6) rig.zoomBy(z / rig.camera.zoom);
+    const a = screenBox(project(avatarPoints()));
+    if (!a) return;
+    // The floor should also cover the band beside the corner stack, down to the hotbar (phone).
+    const fill = { ...free, h: Math.max(free.h, innerHeight - free.y - FREE_BOTTOM) };
+    const s = arrivalShift(free, project(floorPoints()), project(interest), a, fill);
+    if (Math.abs(s.dx) > 0.5 || Math.abs(s.dy) > 0.5) rig.pan(s.dx, s.dy, true);
   };
   const fv: FirstView3d = {
     walked: false,
@@ -118,16 +146,15 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
       rig.setHomeYaw(square ? SQUARE_ARRIVAL_YAW : null);
       const yaw = squareArrivalYaw(room, me.pos);
       if (yaw !== null) rig.faceYaw(yaw);
-      // RUN 3D-1 #11: outdoors the arrival frames the soil beds (farm) or the pond (lakeside) with the avatar; else a plain jump.
+      // RUN 3D-1 #11: outdoors the arrival frames the soil beds (farm) or the pond (lakeside) with the avatar. LF4 / LF14 / LF17:
+      // indoors (tavern, hotel, cellar) the room's furniture with the avatar, so the room fills the screen, not the outside strip.
       const arrive = arrivalPoints(room, me.pos);
       // The arrival step (places3d open: a one-point walk) must not pull the framed view back to the avatar.
-      if (arrive) followHoldUntil = performance.now() + ARRIVAL_FOLLOW_HOLD_MS;
-      // SQ2: frameArrival keeps you and the fountain in when the whole frame does not fit at the square's zoom floor.
-      if (arrive) frameArrival(rig, room, me.pos, arrivalFree(room, innerWidth, innerHeight));
-      else rig.jumpTo({ x: me.pos.x / U, z: me.pos.y / U });
-      // A phone zoom-in after a room switch stays on the avatar (never the tavern's work centre). TESTER 3 DEC EVENING #7: not on the
-      // castle square, whose arrival frame (well + two stalls) IS the first view; the zoom stays free after it.
-      if (!(arrive && arrivalKeepsZoom(room))) phoneZoom(true);
+      followHoldUntil = performance.now() + ARRIVAL_FOLLOW_HOLD_MS;
+      // SQ2: frameArrival keeps you and the fountain in when the whole frame does not fit at the square's zoom floor. TESTER 3 DEC
+      // EVENING #7: the square's arrival frame IS the first view; the zoom stays free after it.
+      if (arrive && arrivalKeepsZoom(room)) frameArrival(rig, room, me.pos, arrivalFree(room, innerWidth, innerHeight));
+      else settleArrival(arrive ?? (room.kind === 'shop' ? workPoints() : roomPoints()), arrive ? ARRIVAL_MAX_ZOOM : 1);
     },
   };
   h.stage.onResize((w, hh) => {

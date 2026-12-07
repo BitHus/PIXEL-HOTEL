@@ -42,6 +42,7 @@
   {"id": "midwinter_ticket", "name": "Midwinter ticket", "baseValue": 1, "color": 8, "rank": "common", "noDrop": true, "icon": {"shape": "coin", "colors": ["crimson", "cream", "gold"]}},
   {"id": "carnival_ticket", "name": "Carnival ticket", "baseValue": 1, "color": 8, "rank": "common", "icon": {"shape": "coin", "colors": ["rust", "cream", "gold"]}},
   {"id": "carnival_token", "name": "Carnival prize token", "baseValue": 1, "color": 10, "rank": "common", "icon": {"shape": "coin", "colors": ["gold", "butter", "rust"]}},
+  {"id": "crypt_shard", "name": "Crypt shard", "baseValue": 10, "color": 18, "rank": "rare", "icon": {"shape": "gem", "colors": ["plum", "cyan"]}},
   {"id": "pet_ember_mouse", "name": "Ember mouse", "baseValue": 400, "color": 9, "rank": "legendary", "icon": {"shape": "orb", "colors": ["orange", "rust"]}},
   {"id": "pet_lantern_moth", "name": "Lantern moth", "baseValue": 400, "color": 10, "rank": "legendary", "icon": {"shape": "orb", "colors": ["butter", "gold"]}},
   {"id": "pet_pocket_dragon", "name": "Pocket dragon", "baseValue": 400, "color": 13, "rank": "legendary", "icon": {"shape": "orb", "colors": ["lime", "pine"]}},

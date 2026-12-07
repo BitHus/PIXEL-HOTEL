@@ -6,6 +6,7 @@
 
 import {
   applyChange,
+  awardPondRenown,
   baitFitsRanks,
   baitOk,
   baitPool,
@@ -123,7 +124,10 @@ export const realmWaterApi = {
     }
     realmApi.commitRealm(h, res.state);
     const body = waterBodyAt(h.state.realm, g, res.cell);
-    return { kind: 'poured', cell: res.cell, bucket: bucketOf(h.state).water, changed: changedChunks(res.cell), body: viewOf(h, body!) };
+    // WG8b: the first made pond that fishes earns its renown once.
+    const won = body && !body.natural && fishable(body) ? awardPondRenown(h.state, { madePondFishes: true }, h.now()) : null;
+    if (won?.gain) h.commit(won.state);
+    return { kind: 'poured', cell: res.cell, bucket: bucketOf(h.state).water, changed: changedChunks(res.cell), body: viewOf(h, body!), ...(won?.gain ? { renown: won.gain } : {}) };
   },
 
   async getRealmBucket(h: LocalGameAPI): Promise<{ owned: boolean; water: number }> {
@@ -230,8 +234,10 @@ export const realmWaterApi = {
     if (!body) return { kind: 'refused', problem: 'no_water' };
     const res = stockFish(h.state, body, fish, h.now());
     if (!res.ok) return { kind: 'refused', problem: res.problem };
-    realmApi.commitRealm(h, res.state);
-    return { kind: 'ok', fish, stocked: true, view: pondStockView(h.state, body, (k) => cellIsWater(g, k)) };
+    // WG8b: the first stocked kind and a pond of POND_RENOWN_KINDS kinds earn their renown once.
+    const won = awardPondRenown(res.state, { stockedKinds: res.kinds.length }, h.now());
+    realmApi.commitRealm(h, won.state);
+    return { kind: 'ok', fish, stocked: true, view: pondStockView(h.state, body, (k) => cellIsWater(g, k)), ...(won.gain ? { renown: won.gain } : {}) };
   },
 
   async realmUnstock(h: LocalGameAPI, fish: string, adrift = false): Promise<RealmStockResult> {

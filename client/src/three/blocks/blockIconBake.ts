@@ -15,6 +15,8 @@ import { BLOCK_H, BLOCK_W } from './blockLayout.ts';
 import { blockLook, type BlockLook } from './blockLooks.ts';
 import { drawPattern, shade } from './blockTextures.ts';
 import { stairGeometry } from './stairGeo.ts';
+import { rareFxOf } from './rareBlockFx.ts';
+import { RareBlocks3d } from './rareBlocks3d.ts';
 
 const q = new URLSearchParams(location.search);
 const SOFT = Math.min(0.9, Math.max(0, Number(q.get('soft') ?? 0.35)));
@@ -205,9 +207,15 @@ function halve(src: CanvasImageSource, size: number): HTMLCanvasElement {
   return c;
 }
 
+/** RARE BLOCKS (7 Dec): the icon of a rare+ block wears the same emblems as the block in the world (blocks/rareBlocks3d.ts, steady). */
+const rares = new RareBlocks3d(scene, BLOCK_W);
+rares.showAura = false;
+
 function bake(id: string, stair: boolean): Record<number, string> {
   const g = blockMesh(id, stair);
   scene.add(g);
+  rares.set(!stair && rareFxOf(id) ? [{ id, x: 0, y: 0, z: 0 }] : []);
+  rares.update(0, 0, null, false, true);
   const out: Record<number, string> = {};
   for (const size of SIZES) {
     renderer.setSize(size * 4, size * 4, false);

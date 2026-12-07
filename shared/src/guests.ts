@@ -76,6 +76,8 @@ import type { NavGrid } from './nav.ts';
 import { GAG_MOMENTS, maybeSay, reactionMoment, talkChance, type NpcMoment, type TalkMoment } from './npcTalk.ts';
 import type { Room } from './room.ts';
 import { tavernAppeal } from './appeal.ts';
+import { menuRemark, menuTalkRng } from './menuTalk.ts';
+import { gardenAppeal } from './realm/pondCharm.ts';
 import { showcaseNear } from './showcase.ts';
 import { SHOWCASE_TALK_CELLS, SHOWCASE_TALK_SHARE } from './config/showcase.ts';
 import {
@@ -386,7 +388,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
     if (s.tavern.nextGuestInMs > 0 && w.playerHere) events.push({ t: 'quiet' });
     left = 0;
   } else if (left <= 0) {
-    left += nightInterval(s.tavern, guestIntervalScaled(guestIntervalMs(tavernAppeal(w.room, w.items, w.attached, bonusesOf(s.player))), bonusesOf(s.player)));
+    left += nightInterval(s.tavern, guestIntervalScaled(guestIntervalMs(tavernAppeal(w.room, w.items, w.attached, bonusesOf(s.player), gardenAppeal(s.realm))), bonusesOf(s.player)));
     const here = s.tavern.guests;
     // OA-14: the CLOSED sign: the timer runs, nobody comes.
     const barOn = w.barGuests ?? BAR_GUESTS_ENABLED;
@@ -438,7 +440,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
   }
   s = withTavern(s, { nextGuestInMs: Math.max(0, left) });
 
-  const roomAppeal = tavernAppeal(w.room, w.items, w.attached, bonusesOf(s.player));
+  const roomAppeal = tavernAppeal(w.room, w.items, w.attached, bonusesOf(s.player), gardenAppeal(s.realm));
   const all = s.tavern.guests;
   const out: Guest[] = [];
   // D-TR1: the line in arrival order; guests who leave it this step move the ones behind them up.
@@ -542,6 +544,14 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
     } else if (c.phase === 'to_seat' && seat) {
       c = { ...c, x: seat.x, y: seat.y, facing: seat.facing, seated: true, phase: 'settle', waitMs: between(rng, GUEST_ORDER_AFTER_MIN_MS, GUEST_ORDER_AFTER_MAX_MS) };
       changed = true;
+      // FG1: sitting down, the first of a group may remark on the menu (its own rng stream by guest id; never a regular, visitor or odd guest).
+      if (w.playerHere && c.groupId === c.id && !c.regular && !c.visitor && !specialArriveLine(c)) {
+        const m = menuRemark(s.tavern.lastLines, menuOffers(s), c.kind, menuTalkRng(c.id));
+        if (m) {
+          s = withTavern(s, { lastLines: m.lastLines });
+          events.push({ t: 'say', guestId: c.id, text: m.text });
+        }
+      }
     } else if (c.phase === 'settle' || c.phase === 'bar_wait') {
       c = { ...c, waitMs: c.waitMs - dtMs };
       if (c.waitMs <= 0) {
@@ -635,7 +645,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
           const oddLine = vis ? null : oddLeaveLine(c);
           if (vis && c.visitor) {
             s = vis.state;
-            events.push({ t: 'visitor', guestId: c.id, kind: c.visitor.kind, id: c.visitor.id, name: visitorInfo(c.visitor)?.name ?? '', met: vis.met, gift: vis.gift, hint: vis.hint, review: vis.review, renown: vis.renown });
+            events.push({ t: 'visitor', guestId: c.id, kind: c.visitor.kind, id: c.visitor.id, name: visitorInfo(c.visitor)?.name ?? '', met: vis.met, gift: vis.gift, hint: vis.hint, review: vis.review, renown: vis.renown, ...(vis.tip ? { tip: vis.tip } : {}) });
             if (vis.text) events.push({ t: 'say', guestId: c.id, text: vis.text });
           } else if (reg && c.order) events.push({ t: 'say', guestId: c.id, text: regularLine(reg, regularWish(reg, c.order.item) === 'fav' ? 'fav' : 'plain', regularVisits(s.player.seen, reg.id)) });
           else if (oddLine) events.push({ t: 'say', guestId: c.id, text: oddLine });
@@ -754,7 +764,7 @@ export function catchUpTavern(state: GameState, w: TavernWorld, at: number, rng:
   s = withTavern(s, { guests: kept });
   const gap = Math.max(0, at - state.tavern.updatedAt);
   const span = state.tavern.closed === true ? 0 : Math.min(gap, offlineMaxMsOf(bonusesOf(state.player))); // OA-14: closed = nobody came while away
-  const interval = guestIntervalScaled(guestIntervalMs(tavernAppeal(w.room, w.items, w.attached, bonusesOf(state.player))), bonusesOf(state.player));
+  const interval = guestIntervalScaled(guestIntervalMs(tavernAppeal(w.room, w.items, w.attached, bonusesOf(state.player), gardenAppeal(state.realm))), bonusesOf(state.player));
   const cap = Math.min(guestMaxOf(bonusesOf(state.player), rankSeats(state.tavern.renown)), seats.length);
   const g = npcGrid(w.grid, guestZones(w.items, w.room));
   const usable = reachable(g, doorPoint(w.room), seats);

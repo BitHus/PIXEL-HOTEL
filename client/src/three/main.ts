@@ -167,7 +167,11 @@ async function start(): Promise<void> {
     showBackWalls: () => rig.showBackWalls(),
     setPlacing: (on) => invRef?.setPlacing(on),
     panelOpen: () => panels.open !== null,
-    pan: (dx, dy) => rig.pan(dx, dy),
+    // MED-1: a build pan (Pieces list, a new ghost easing into view) takes the view like a player pan: the first-view framing stops.
+    pan: (dx, dy) => {
+      first.walked = true;
+      rig.pan(dx, dy);
+    },
     freeRect: () => freeArea(innerWidth, innerHeight),
     // AF5: a dust puff at the foot of a piece just placed (no camera move: never shake in the tavern).
     placed: (f) => particles.burst('dust', f.x, 0.05, f.z),
@@ -284,6 +288,11 @@ async function start(): Promise<void> {
   });
   const { mine, crypt, realm } = runs;
   realmRef = realm;
+  // Owner 7 Dec: Respawn in the Menu, on the land only.
+  const respawnTile = hud.addToMenu('leave', 'Respawn', 'Respawn: back to your doorstep', () => void realm.respawn());
+  realm.onActive((on) => {
+    respawnTile.style.display = on ? '' : 'none';
+  });
   // THE LIVING TAVERN SOUND (game/soundWire3d.ts): night for birds / crickets, the realm block under the feet for footsteps.
   setupSoundWire3d({ night: () => stage.night, blockUnderFeet: () => realm.blockUnderFeet(), areaProbe: () => realm.areaProbe() });
   // ST3-3 NAMEPLATES: depth-tested plates over named people (people/nameplateWire3d.ts); the own avatar never has one.

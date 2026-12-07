@@ -5,17 +5,24 @@
 //  - the BOTANIST (GT9, from rank 2, at most once per BOTANIST_COOLDOWN_MS): asks for ONE dish on the menu; served it, she leaves a notebook page:
 //    one half of an unfound SPECIAL splice recipe (shared/data/splice.json, fixed data order, never a found or already hinted one; Player.seen
 //    'hint:<result>'). No gems, no gold, no chance in the reward;
+//  - the ANGLER (WG8b, from rank ANGLER_FROM_RANK, only while a pond on your land holds stocked fish, at most once per ANGLER_COOLDOWN_MS): asks
+//    for ONE named fish dish (one on the menu, else grilled perch); served it, he gives ANGLER_RENOWN renown and a TIP: where a region's fish
+//    bites best (waterFish.json regions, data order, never a tipped one; Player.seen 'fishtip:<fish>'). No gems, no gold, no chance;
 //  - the HOUSE CRITIC (FH3, from rank 3, at most once per CRITIC_COOLDOWN_MS): orders like anyone and writes a 3-point review of the tavern
 //    (menu, comfort, service, 1-5 each; TavernState.critic). A plaque only (no money).
 // Visitors pay normal prices; nothing here pays gems. Their look comes from their data row (guestLook(lookSeed)).
 
 import data from '../data/notables.json';
-import { BOTANIST_COOLDOWN_MS, BOTANIST_FROM_RANK, CRITIC_COOLDOWN_MS, CRITIC_FROM_RANK, NOTABLE_FROM_RANK, NOTABLE_RENOWN, NOTABLE_RETRY_MS, VISITORS_BOOK_ID } from './config.ts';
+import { ANGLER_COOLDOWN_MS, ANGLER_FROM_RANK, ANGLER_RENOWN, BOTANIST_COOLDOWN_MS, BOTANIST_FROM_RANK, CRITIC_COOLDOWN_MS, CRITIC_FROM_RANK, NOTABLE_FROM_RANK, NOTABLE_RENOWN, NOTABLE_RETRY_MS, VISITORS_BOOK_ID } from './config.ts';
 import type { GameState } from './gameState.ts';
 import { guestLook } from './guestLook.ts';
 import { menuBreadth } from './houseBonus.ts';
 import { applyChange } from './ledger.ts';
+import { getCatchType } from './fish.ts';
 import { getMaterialType, isDrinkId, isMaterialId } from './materials.ts';
+import type { RegionName } from './realm/water.ts';
+import { WATER_REGION_FISH } from './realm/waterFish.ts';
+import { RANKS } from './ranks.ts';
 import { notableChalk, notableKey, notableMet, notableOf, notableOpen, notableRows, notablesMetCount, notableWishOffers, visitorLine, wishMet, type NotableRow, type VisitorLines, type WishKind } from './notables.ts';
 import { songView, type SongView } from './song.ts';
 import { addRenown, renownRankOf, seatTierOfGems } from './renown.ts';
@@ -25,7 +32,7 @@ import { SPLICE_RECIPES } from './spliceData.ts';
 import type { Guest, TavernState } from './tavern.ts';
 import type { SeenMap } from './types.ts';
 
-export type VisitorKind = 'notable' | 'botanist' | 'critic';
+export type VisitorKind = 'notable' | 'botanist' | 'critic' | 'angler';
 
 /** What a visitor was handed (noted at the hand-over, guests.ts deliverOrder). */
 export interface ServedNote {
@@ -43,7 +50,7 @@ export interface GuestVisitor {
   seatTier: number;
   /** A notable's wish kind (song.ts lets a song-wisher sing first). */
   wish?: WishKind;
-  /** The botanist's dish. */
+  /** The botanist's (or the Angler's) dish. */
   want?: string;
   /** A song was joined while they sat. */
   sang?: boolean;
@@ -71,18 +78,61 @@ type Extra = {
   quotes?: string[];
 };
 
-const RAW = data as unknown as { botanist: Extra; critic: Extra };
+const RAW = data as unknown as { botanist: Extra; critic: Extra; angler: Extra & { fishDishes: string[] } };
 export const BOTANIST: Extra = RAW.botanist;
 export const CRITIC: Extra = RAW.critic;
+/** WG8b: the Angler (notables.json `angler`). */
+export const ANGLER: Extra & { fishDishes: string[] } = RAW.angler;
 
 /** The name, title and lines of a visitor. */
 export function visitorInfo(v: Pick<GuestVisitor, 'kind' | 'id'>): { name: string; title: string; lookSeed: number; lines: Partial<Record<string, string[]>> } | undefined {
   if (v.kind === 'botanist') return BOTANIST;
   if (v.kind === 'critic') return CRITIC;
+  if (v.kind === 'angler') return ANGLER;
   return notableOf(v.id);
 }
 
-export type VisitorPick = { kind: 'notable'; id: string } | { kind: 'botanist'; want: string } | { kind: 'critic' };
+export type VisitorPick = { kind: 'notable'; id: string } | { kind: 'botanist'; want: string } | { kind: 'critic' } | { kind: 'angler'; want: string };
+
+// ---------- WG8b THE ANGLER ----------
+
+/** A pond on the land holds stocked fish (any WG8 release entry; a drained pond's adrift fish count until taken back). */
+export function hasStockedPond(realm: { pondStock?: Record<string, string[]> } | undefined): boolean {
+  return Object.values(realm?.pondStock ?? {}).some((l) => l.length > 0);
+}
+
+/** The Angler's dish: one of his fish dishes on the menu now (sorted, the day picks), else the first of his list (he names it anyway). */
+export function anglerDish(offerIds: readonly string[], at: number): string {
+  const on = ANGLER.fishDishes.filter((id) => offerIds.includes(id)).sort();
+  return on.length > 0 ? on[Math.floor(at / 86_400_000) % on.length]! : ANGLER.fishDishes[0]!;
+}
+
+/** The Player.seen key of a tip the Angler gave. */
+export const fishTipKey = (fish: string): string => `fishtip:${fish}`;
+
+/** What the Angler tells: where a fish bites best. */
+export interface FishTip {
+  fish: string;
+  region: RegionName;
+  text: string;
+}
+
+const REGION_WORDS: Record<RegionName, string> = { meadow: 'the meadow', birchwood: 'the birchwood', pine: 'the pine heights', marsh: 'the marsh', heath: 'the heath', orchard: 'the orchard' };
+
+/** The next tip: the region fish (waterFish.json, data order) not tipped yet, the rarest first, a fish you never caught before one you did; null when all are told. */
+export function nextFishTip(seen: SeenMap): FishTip | null {
+  const pairs: { fish: string; region: RegionName; rank: number; caught: boolean; order: number }[] = [];
+  let order = 0;
+  for (const [region, list] of Object.entries(WATER_REGION_FISH) as [RegionName, readonly string[]][])
+    for (const fish of list) {
+      if (seen[fishTipKey(fish)] !== undefined || pairs.some((p) => p.fish === fish)) continue;
+      pairs.push({ fish, region, rank: RANKS.indexOf(getCatchType(fish).rank), caught: seen[fish] !== undefined, order: order++ });
+    }
+  pairs.sort((a, b) => Number(a.caught) - Number(b.caught) || b.rank - a.rank || a.order - b.order);
+  const p = pairs[0];
+  if (!p) return null;
+  return { fish: p.fish, region: p.region, text: `${getCatchType(p.fish).name} bite best in ponds and streams of ${REGION_WORDS[p.region]}.` };
+}
 
 /** GT9: the Player.seen key of a hint page. */
 export function hintKey(result: string): string {
@@ -112,15 +162,17 @@ export function botanistDish(offerIds: readonly string[], at: number): string | 
 }
 
 /**
- * Who comes in as the next lone guest (or null): this week's NOTABLE (not met, not here, the retry time passed), else the BOTANIST (rank 2+, the
+ * Who comes in as the next lone guest (or null): this week's NOTABLE (not met, not here, the retry time passed), else the ANGLER (WG8b: a stocked
+ * pond on the land, rank ANGLER_FROM_RANK+, the cooldown passed), else the BOTANIST (rank 2+, the
  * cooldown passed, an unfound special recipe left and a dish on the menu), else the HOUSE CRITIC (rank 3+, the cooldown passed). Never while a
  * visitor is in already.
  */
-export function pickVisitor(t: TavernState, seen: SeenMap, at: number, offerIds: readonly string[]): VisitorPick | null {
+export function pickVisitor(t: TavernState, seen: SeenMap, at: number, offerIds: readonly string[], opts: { stockedPond?: boolean } = {}): VisitorPick | null {
   if (t.guests.some((g) => g.visitor)) return null;
   const rank = renownRankOf(t.renown ?? 0);
   const n = t.notable;
   if (n && !n.met && notableOpen(t.renown ?? 0) && notableOf(n.id) && (n.lastVisitAt === undefined || at >= n.lastVisitAt + NOTABLE_RETRY_MS)) return { kind: 'notable', id: n.id };
+  if (opts.stockedPond && rank >= ANGLER_FROM_RANK && (t.anglerAt === undefined || at >= t.anglerAt + ANGLER_COOLDOWN_MS)) return { kind: 'angler', want: anglerDish(offerIds, at) };
   if (rank >= BOTANIST_FROM_RANK && (t.botanistAt === undefined || at >= t.botanistAt + BOTANIST_COOLDOWN_MS) && nextHint(seen)) {
     const want = botanistDish(offerIds, at);
     if (want) return { kind: 'botanist', want };
@@ -137,13 +189,14 @@ export function arriveVisitor(t: TavernState, guest: Guest, pick: VisitorPick, s
     const visitor: GuestVisitor = { kind: 'notable', id: n.id, seatTier, wish: n.wish.kind };
     return { tavern: { ...t, notable: { ...t.notable!, lastVisitAt: at } }, guest: { ...guest, visitor, look: guestLook(n.lookSeed) } };
   }
+  if (pick.kind === 'angler') return { tavern: { ...t, anglerAt: at }, guest: { ...guest, visitor: { kind: 'angler', id: ANGLER.id, seatTier, want: pick.want }, look: guestLook(ANGLER.lookSeed) } };
   if (pick.kind === 'botanist') return { tavern: { ...t, botanistAt: at }, guest: { ...guest, visitor: { kind: 'botanist', id: BOTANIST.id, seatTier, want: pick.want }, look: guestLook(BOTANIST.lookSeed) } };
   return { tavern: { ...t, criticAt: at }, guest: { ...guest, visitor: { kind: 'critic', id: CRITIC.id, seatTier }, look: guestLook(CRITIC.lookSeed) } };
 }
 
 /** The offers the visitor looks at first ([] = order like anyone): the notable's wish, the botanist's one dish; the critic never steers. */
 export function visitorOffers<T extends { id: string }>(v: GuestVisitor, offers: readonly T[], craved: readonly string[] = []): T[] {
-  if (v.kind === 'botanist') return offers.filter((o) => o.id === v.want);
+  if (v.kind === 'botanist' || v.kind === 'angler') return offers.filter((o) => o.id === v.want);
   if (v.kind === 'notable') {
     const n = notableOf(v.id);
     return n ? notableWishOffers(n.wish, offers, craved, v.served ?? []) : [];
@@ -194,6 +247,8 @@ export interface VisitorLeave {
   review: CriticReview | null;
   /** Renown given. */
   renown: number;
+  /** WG8b: the Angler's tip. */
+  tip?: FishTip;
 }
 
 /** A visitor finished and leaves: the wish is judged and its reward given (renown, a book signature, the first-ever Visitors' Book; a hint page; a review). */
@@ -221,6 +276,14 @@ export function visitorLeaves(state: GameState, g: Guest, at: number, offerIds: 
     s = { ...s, tavern: addRenown({ ...t, ...(notable ? { notable } : {}) }, NOTABLE_RENOWN) };
     return { ...none, state: s, text: visitorLine(n.lines, 'met', g.id), met: true, gift, renown: NOTABLE_RENOWN };
   }
+  if (v.kind === 'angler') {
+    const met = (v.served ?? []).some((x) => x.item === v.want);
+    if (!met) return { ...none, text: visitorLine(ANGLER.lines, 'plain', g.id) };
+    const tip = nextFishTip(state.player.seen);
+    const seen = tip ? addSeen(state.player.seen, fishTipKey(tip.fish), 1, at) : state.player.seen;
+    const s: GameState = { ...state, player: { ...state.player, seen }, tavern: addRenown(state.tavern, ANGLER_RENOWN) };
+    return { ...none, state: s, text: visitorLine(ANGLER.lines, 'met', g.id), met: true, renown: ANGLER_RENOWN, ...(tip ? { tip } : {}) };
+  }
   if (v.kind === 'botanist') {
     const met = (v.served ?? []).some((x) => x.item === v.want);
     const h = met ? nextHint(state.player.seen) : null;
@@ -235,6 +298,8 @@ export function visitorLeaves(state: GameState, g: Guest, at: number, offerIds: 
 /** The wish line a visitor says when the menu has nothing for their wish (null when it does, or for the critic). */
 export function visitorWishLine(v: GuestVisitor, n: number): string | null {
   if (v.kind === 'critic') return null;
+  // WG8b: the Angler names his dish, so the player knows what to cook.
+  if (v.kind === 'angler') return `${visitorLine(ANGLER.lines, 'wish', n)} ${v.want && isMaterialId(v.want) ? getMaterialType(v.want).name : 'Grilled perch'}, ideally.`;
   const lines = v.kind === 'botanist' ? BOTANIST.lines : notableOf(v.id)?.lines;
   return lines ? visitorLine(lines, 'wish', n) || null : null;
 }
@@ -265,6 +330,8 @@ export interface VisitorsView {
   critic: CriticReview | null;
   /** GT9: notebook pages the botanist gave so far. */
   hints: number;
+  /** WG8b: fishing tips the Angler gave so far. */
+  tips: number;
   /** C6: the song running now (null = none). */
   song: SongView | null;
 }
@@ -279,6 +346,7 @@ export function visitorsView(state: GameState, at: number): VisitorsView {
     rows: notableRows(seen, t),
     critic: t.critic ?? null,
     hints: Object.keys(seen).filter((k) => k.startsWith('hint:')).length,
+    tips: Object.keys(seen).filter((k) => k.startsWith('fishtip:')).length,
     song: songView(t, at),
   };
 }

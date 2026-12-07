@@ -28,6 +28,7 @@ import type { Place3d } from './places3d.ts';
 import { guideEvent } from './guideEvents3d.ts';
 import { waitImpact } from '../people/strike.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
+import { haptic } from '../core/haptics3d.ts';
 
 const SHAKE_MS = 220;
 const FALL_MS = 520;
@@ -153,6 +154,7 @@ export function setupLake3d(h: Lake3dHooks) {
     // O20: the axe strike; the chop sound and the shake land on its impact.
     await waitImpact(me.c.strike(AXE_COOLDOWN_MS, { tool: 'axe', reduced: prefersReducedMotion() }));
     audio3d.sfx(r.kind === 'felled' ? 'treeFall' : 'chop');
+    haptic(r.kind === 'felled' ? 'break' : 'hit'); // HF1
     axeUntil = performance.now() + AXE_MS;
     const t = trees[i]!;
     t.shake = SHAKE_MS;
@@ -419,11 +421,7 @@ export function setupLake3d(h: Lake3dHooks) {
       audio3d.fish(e.t);
       if (e.t === 'bite') {
         ringAge = 0;
-        try {
-          navigator.vibrate?.(40);
-        } catch {
-          // no haptics here
-        }
+        haptic('bite'); // HF1: through the one helper (was a raw 40 ms buzz that ignored the Vibration switch)
       } else if (e.t === 'escaped') toast('It got away!');
       else if (e.t === 'missed') toast('Too slow: the bobber came back up.');
       else if (e.t === 'early') {
@@ -438,6 +436,7 @@ export function setupLake3d(h: Lake3dHooks) {
       toast(['Caught: ', { name: type.name, rank: caught.rank }, `${size}${caught.record && caught.cm !== null ? (caught.recordKind === 'first' ? ' (first catch!)' : ' (a new record!)') : ''}`]);
       me.c.gesture('cheer', 900);
       audio3d.sfx('catch');
+      haptic('catch'); // HF1
       if (type.kind === 'fish') (inPond && pondShow ? pondShow : show).show({ id: caught.id, rank: caught.rank, cm: caught.cm, record: caught.record, ...(caught.recordKind ? { recordKind: caught.recordKind } : {}) });
       h.afterChange();
     }
@@ -521,6 +520,7 @@ export function setupLake3d(h: Lake3dHooks) {
       if (!u) return endFishing();
       if (u.gains.length > 0) h.popups.show(u.gains);
       apply(u.session, u.caught);
+      if (u.pondRenown) toast(u.pondRenown.text); // WG8b: a record from your own pond
     });
   };
 

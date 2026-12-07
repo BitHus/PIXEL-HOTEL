@@ -98,10 +98,45 @@ export function plainSeasonUniforms(): Pick<CutUniforms, 'uSnow' | 'uSnowCol' | 
 }
 
 /**
- * The cut-away tube + depth haze on a realm material, and (season = true, the default) the season cover: top faces (world normal up)
- * lerp toward the snow colour by uSnow, every face is multiplied by uTint. Lava passes season = false (no snow on lava).
+ * TESTER 7 DEC MED-3 (Midwinter land was ONE pale sheet): the cover used to lerp EVERY top face 72% toward pure white, which the sun
+ * then lit past 1.0, so grass, path, stone and the doorstep water all clipped to the same flat white and the cell edges vanished.
+ * Now (numbers in snowCover below, mirrored by the pure test twin): the snow is a little below white (SNOW_GAIN) so light keeps its
+ * shading and the cell lines show; what lies under decides how much snow it holds: grass (green wins) full, bare paths, stone and wood a
+ * dusting (SNOW_BARE), water (blue wins) none (it stays a pool). A plain look (uSnow 0) is still byte for byte the old colour.
  */
-export function withCut(m: THREE.Material, u: CutUniforms, season = true): void {
+export const SNOW_GAIN = 0.8;
+export const SNOW_BARE = 0.35;
+export const SNOW_WATER_KEEP = 0.1;
+
+/** The cover on one top-face colour (linear rgb), the JS twin of SNOW_COVER_GLSL (tested; keep both in step). */
+export function snowCover(c: readonly [number, number, number], snow: readonly [number, number, number], amount: number, up = 1): [number, number, number] {
+  const ss = (a: number, b: number, x: number): number => {
+    const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+    return t * t * (3 - 2 * t);
+  };
+  const blue = ss(0.02, 0.1, c[2] - Math.max(c[0], c[1]));
+  const green = ss(0.0, 0.05, c[1] - Math.max(c[0], c[2]));
+  const k = (SNOW_BARE + (1 - SNOW_BARE) * green) * (1 - (1 - SNOW_WATER_KEEP) * blue);
+  const m = amount * ss(0.55, 0.8, up) * k;
+  return [0, 1, 2].map((i) => c[i]! + (snow[i]! * SNOW_GAIN - c[i]!) * m) as [number, number, number];
+}
+
+/** `roof` = a roof or wall top (tavern front, shaft house): it takes the full cover whatever its colour. */
+const snowCoverGlsl = (roof: boolean): string => `{
+    vec3 c0 = diffuseColor.rgb;
+    float sBlue = smoothstep(0.02, 0.1, c0.b - max(c0.r, c0.g));
+    float sGreen = smoothstep(0.0, 0.05, c0.g - max(c0.r, c0.b));
+    float sK = ${roof ? '1.0' : `(${SNOW_BARE.toFixed(3)} + ${(1 - SNOW_BARE).toFixed(3)} * sGreen) * (1.0 - ${(1 - SNOW_WATER_KEEP).toFixed(3)} * sBlue)`};
+    diffuseColor.rgb = mix(c0, uSnowCol * ${SNOW_GAIN.toFixed(3)}, uSnow * smoothstep(0.55, 0.8, vUp) * sK) * uTint;
+  }`;
+
+/**
+ * The cut-away tube + depth haze on a realm material, and (season = true, the default) the season cover: top faces (world normal up)
+ * lerp toward the snow colour by uSnow, every face is multiplied by uTint. Lava passes season = false (no snow on lava); roofs pass 'roof' (full cover, MED-3).
+ */
+export function withCut(m: THREE.Material, u: CutUniforms, season: boolean | 'roof' = true): void {
+  // MED-3: the shader text depends on `season`, so the program cache key must too (the default key is the callback's source).
+  m.customProgramCacheKey = () => `realmCut:${season}`;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
     sh.vertexShader = sh.vertexShader
@@ -113,7 +148,7 @@ export function withCut(m: THREE.Material, u: CutUniforms, season = true): void 
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>
-  diffuseColor.rgb = mix(diffuseColor.rgb, uSnowCol, uSnow * smoothstep(0.55, 0.8, vUp)) * uTint;`,
+  ${snowCoverGlsl(season === 'roof')}`,
         );
     }
     sh.fragmentShader = sh.fragmentShader

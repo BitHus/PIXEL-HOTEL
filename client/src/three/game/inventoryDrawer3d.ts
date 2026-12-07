@@ -4,7 +4,7 @@
 // (All, Blocks, Seeds, Food & drink, Furniture, Clothes, Other), a search field, a dense grid of icons with counts and rank borders, and
 // the picked item's line with its actions (Place / Hold, Hotbar or To bag, Card, Drop). Drag the handle down, tap outside, Escape or I
 // closes it. The model (which stacks under which tab) is inventoryModel3d.ts; the GameAPI calls stay in inventory3d.ts.
-import { HOTBAR_SLOTS, getMaterialType, isMaterialId, type MaterialId } from '@pixel-hotel/shared';
+import { HOTBAR_SLOTS, getMaterialType, isMaterialId, seedFamily, SEED_FAMILY_LABEL, sortBySeedFamily, type MaterialId } from '@pixel-hotel/shared';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { el, typing } from '../../ui/dom.ts';
 import { clothingIconUrl, furnitureIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
@@ -307,7 +307,11 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       n.textContent = counts[t] > 0 ? String(counts[t]) : '';
       b.classList.toggle('none', counts[t] === 0 && t !== 'all');
     }
-    const shown = sortEntries(filterEntries(entries, tab, query), meta.sort, meta);
+    let shown = sortEntries(filterEntries(entries, tab, query), meta.sort, meta);
+    // SEED FAMILIES (owner 7 Dec): the Seeds tab shows food seeds, block seeds, spliced seeds and saplings as separate groups, each under
+    // a small header (shared seedFamily.ts); the sort mode still orders the seeds inside each group.
+    const grouped = tab === 'seeds' && new Set(shown.map((e) => seedFamily(e.id))).size > 1;
+    if (tab === 'seeds') shown = sortBySeedFamily(shown, (e) => e.id);
     if (picked !== null && !entries.some((e) => e.id === picked)) picked = null;
     const cells = shown.map((e) => {
       // SH2: a ribbon for new things, a heart for favourites, a check for what is held or worn.
@@ -355,7 +359,18 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       return c;
     });
     empty.textContent = entries.length === 0 ? 'Nothing here yet.' : query.trim() !== '' ? 'Nothing by that name.' : `No ${INV_TAB_LABEL[tab].toLowerCase()} in your bag.`;
-    grid.replaceChildren(...(cells.length > 0 ? cells : [empty]));
+    if (grouped) {
+      const out: HTMLElement[] = [];
+      let last = '';
+      shown.forEach((e, i) => {
+        const fam = seedFamily(e.id);
+        if (fam !== last) out.push(el('div', `inv3d-group fam-${fam}`, SEED_FAMILY_LABEL[fam]));
+        last = fam;
+        out.push(cells[i]!);
+      });
+      grid.replaceChildren(...out);
+    } else grid.replaceChildren(...(cells.length > 0 ? cells : [empty]));
+    grid.classList.toggle('grouped', grouped);
     paintSort();
     drawSlots();
     drawInfo();

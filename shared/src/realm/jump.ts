@@ -291,3 +291,13 @@ export function airPlaceTarget(g: RealmGrid, m: RealmMotion): RealmTarget | null
 export function hopPauseOn(sincePlaceMs: number, placedStill: boolean): boolean {
   return placedStill && sincePlaceMs >= 0 && sincePlaceMs < REALM_HOP_PAUSE_MS;
 }
+
+/**
+ * A STANDING body whose floor is gone (a punched or taken-back block, a place that landed late) or that a block closed round: the motion
+ * that brings it down (or up onto the block) with no push from the player. Null = it stands fine. Owner 7 Dec: hung in the air until moved.
+ */
+export function restMotion(g: RealmGrid, b: RealmBody): RealmMotion | null {
+  const falling: RealmMotion = { ...motionOf(b), grounded: false, fromJump: true, offMs: Infinity };
+  if (!fitsAtHeight(g, b.x, b.z, b.y)) return fitsAtHeight(g, b.x, b.z, b.y + 1) ? falling : null;
+  return bodyColumns(b.x, b.z).every(([x, z]) => open(g, x, b.y - 1, z)) ? falling : null;
+}

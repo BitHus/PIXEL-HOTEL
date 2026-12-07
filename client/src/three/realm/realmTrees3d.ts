@@ -11,6 +11,7 @@ import {
   AXE_COOLDOWN_MS,
   REALM_CHUNK,
   realmKey,
+  realmLandmarks,
   setRealmTrunks,
   type BlockResult,
   type Face,
@@ -130,6 +131,20 @@ export function fallMatrix(x: number, y: number, z: number, v: TreeVariation, dx
   return out.makeRotationFromQuaternion(fallQ).multiply(fallM).setPosition(x, y, z);
 }
 
+/** G2-2: the column "x,z" of the island's old giant oak = the hollow oak landmark's tree (gen 2; null = none). Pure. */
+export function giantTreeKey(g: Pick<RealmGrid, 'gen' | 'seed'>): string | null {
+  const s = realmLandmarks(g.gen, g.seed).find((l) => l.def.spot === 'hollow_oak');
+  return s ? `${s.plot.x0},${s.plot.z0}` : null;
+}
+
+/** G2-2: is this tree the giant (a WILD tree on the giant's column)? */
+export const isGiantAt = (t: Pick<RealmTreeView, 'x' | 'z'> & { wild?: boolean }, col: string | null): boolean => col !== null && t.wild !== false && `${t.x},${t.z}` === col;
+
+/** G2-2: the trees with the giant flag on the giant (the art reads it in treeLook). Pure. */
+export function markGiant<T extends RealmTreeView>(trees: readonly T[], col: string | null): (T & { giant?: boolean })[] {
+  return col === null ? [...trees] : trees.map((t) => (isGiantAt(t, col) ? { ...t, giant: true } : t));
+}
+
 /** The empty hand is the axe hand (an axe tool id, if one comes, too). */
 export const choppingTool = (tool: string | null): boolean => tool === null || /(^|_)axe$/.test(tool);
 
@@ -238,6 +253,9 @@ export function createRealmTrees3d(h: RealmTrees3dHooks) {
   let held: { host: RealmCell; at: number } | null = null;
   let axeUntil = 0;
   let axeOn = false;
+  /** G2-2: the island's old giant oak (the hollow oak landmark's tree), drawn with the giant art. */
+  let giantKey: string | null = null;
+  let giantGrid: RealmGrid | null = null;
 
   function meshFor(key: string, look: TreeLookKey, n: number): THREE.InstancedMesh {
     let m = meshes.get(key);
@@ -326,7 +344,12 @@ export function createRealmTrees3d(h: RealmTrees3dHooks) {
     if (syncing) return;
     syncing = true;
     try {
-      const next = await h.api.getRealmTrees();
+      const g = h.grid();
+      if (g !== giantGrid) {
+        giantGrid = g;
+        giantKey = g ? giantTreeKey(g) : null;
+      }
+      const next = markGiant(await h.api.getRealmTrees(), giantKey);
       lastSync = performance.now();
       const s = treeSignature(next);
       trees = next;
@@ -354,7 +377,7 @@ export function createRealmTrees3d(h: RealmTrees3dHooks) {
 
   function startFall(tree: RealmTreeView, from: { x: number; z: number } | null): void {
     if (h.reducedMotion()) return;
-    const look = treeLook({ kind: tree.kind, stage: 'grown' });
+    const look = treeLook({ kind: tree.kind, stage: 'grown', giant: isGiantAt(tree, giantKey) });
     const m = new THREE.InstancedMesh(treeGeometry(look.kind, look.stage, look.fruit), treeMaterial(), 1);
     m.castShadow = true;
     m.frustumCulled = false;
@@ -372,7 +395,7 @@ export function createRealmTrees3d(h: RealmTrees3dHooks) {
   function endFall(f: Fall): void {
     group.remove(f.mesh);
     f.mesh.dispose();
-    const look = treeLook({ kind: f.tree.kind, stage: 'grown' });
+    const look = treeLook({ kind: f.tree.kind, stage: 'grown', giant: isGiantAt(f.tree, giantKey) });
     const reach = (treeGeometry(look.kind, look.stage, look.fruit).userData.height as number) * 0.7;
     const len = Math.hypot(f.dx, f.dz) || 1;
     const at = new THREE.Vector3(f.tree.x + (f.dx / len) * reach, f.tree.y + 1.6, f.tree.z + (f.dz / len) * reach);

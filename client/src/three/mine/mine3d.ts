@@ -33,7 +33,9 @@ import { floatAbove } from '../people/blocky/heights.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { cellAtPx, diggableCell } from './mineLayout.ts';
 import { aheadDig } from './mineReach.ts';
-import { HIT_STOP_S, playSwing, rollSquash, ROLL_ANIM_S } from '../crypt/runFeel3d.ts';
+import { playSwing, rollSquash, ROLL_ANIM_S } from '../crypt/runFeel3d.ts';
+import { type FeelKind, hitStopS, nextNudge, type Nudge, nudgeOffset, shakeAmp } from '../core/hitFeel.ts';
+import { haptic } from '../core/haptics3d.ts';
 import { waitImpact } from '../people/strike.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { createFightButtons3d } from '../crypt/fightButtons3d.ts';
@@ -205,6 +207,9 @@ export function setupMine3d(h: Mine3dHooks) {
   const renderClock = new RenderClock();
   const mobTrails = new TickTrails();
   let hitStopUntil = 0;
+  /** AF10: the camera nudge along the last blow (core/hitFeel.ts) and the direction of your last hit on an enemy. */
+  let nudge: Nudge | null = null;
+  let hitDir = { x: 0, z: 0 };
   let clockS = 0;
   let steerKey: string | null = null;
   /** CONTROLS BY PLACE: the stick's steer point (null = let go), the way it points on the ground (the dig-ahead direction), the action button holds a dig. */
@@ -401,6 +406,8 @@ export function setupMine3d(h: Mine3dHooks) {
           if (cave && h.block) h.block('hit', kind, progress);
           else h.sfx?.('punch');
           spawnChips(e.cell, kind, 4);
+          nudgeToCell(e.cell, 'dig'); // AF10: a whisper toward the rock, a faint tick
+          haptic('hit');
         });
       } else if (e.t === 'dig_broken') {
         if (label.key === String(e.cell)) label.hide();
@@ -409,7 +416,9 @@ export function setupMine3d(h: Mine3dHooks) {
         if (r.dig?.cave && h.block) h.block('break', e.kind, 1);
         else h.sfx?.('break');
         faceCell(e.cell);
-        if (e.kind !== 'stone' && e.kind !== 'dirt' && e.kind !== 'clay') shake = Math.max(shake, 0.12);
+        // AF10: a break nudges toward the block (ore a little more; was a random shake for ore only) and buzzes.
+        nudgeToCell(e.cell, e.kind !== 'stone' && e.kind !== 'dirt' && e.kind !== 'clay' ? 'kill' : 'break');
+        haptic('break');
       } else if (e.t === 'ladder_found') {
         map.revealLadder();
         shake = Math.max(shake, 0.1);
@@ -421,12 +430,23 @@ export function setupMine3d(h: Mine3dHooks) {
         flashScreen(h.ui, 160, 'hurt');
       } else if (e.t === 'enemy_hit') {
         flashScreen(h.ui, 120, 'hurt');
-        shake = Math.max(shake, 0.12);
+        haptic('hurt');
+        // AF10: pushed away from the enemy that hit (unknown = the old shake).
+        const foe = r.enemies.find((x) => x.id === e.enemyId);
+        if (foe) nudge = nextNudge(nudge, 'hurt', disp.x - foe.x, disp.y - foe.y, clockS, prefersReducedMotion());
+        else shake = Math.max(shake, 0.12);
       } else if (e.t === 'hit') {
         aim.hit(e.enemyId, r.timeMs);
         mobs.hit(e.enemyId, { x: disp.x / U, z: disp.y / U });
         playSwing(me.c, 'swing');
-        hitStopUntil = clockS + HIT_STOP_S;
+        // AF10: freeze the enemies a beat, nudge toward the blow, a faint tick (a killing hit buzzes as the kill).
+        hitStopUntil = Math.max(hitStopUntil, clockS + hitStopS('hit', prefersReducedMotion()));
+        const en = r.enemies.find((x) => x.id === e.enemyId);
+        if (en) {
+          hitDir = { x: en.x - disp.x, z: en.y - disp.y };
+          nudge = nextNudge(nudge, 'hit', hitDir.x, hitDir.z, clockS, prefersReducedMotion());
+        }
+        if (!r.events.some((k) => k.t === 'kill' && k.enemyId === e.enemyId)) haptic('hit');
       }
       else if (e.t === 'dodge') {
         rollAt = clockS;
@@ -435,7 +455,12 @@ export function setupMine3d(h: Mine3dHooks) {
         if (clockS - noTargetAt > 1.5) toast(e.t === 'no_use' ? 'Nothing to use here.' : 'No enemy in reach.');
         noTargetAt = clockS;
       }
-      else if (e.t === 'kill') mobs.kill(e.enemyId);
+      else if (e.t === 'kill') {
+        mobs.kill(e.enemyId);
+        hitStopUntil = Math.max(hitStopUntil, clockS + hitStopS('kill', prefersReducedMotion()));
+        nudge = nextNudge(nudge, 'kill', hitDir.x, hitDir.z, clockS, prefersReducedMotion());
+        haptic('break');
+      }
       else if (e.t === 'guardian_blocks' || e.t === 'guardian_phase' || e.t === 'guardian_down') {
         const fb = guardianFeedback(e);
         if (fb) {
@@ -443,7 +468,10 @@ export function setupMine3d(h: Mine3dHooks) {
           shake = Math.max(shake, fb.shake);
         }
       }
-      else if (e.t === 'level_up') toast(`Level ${e.level}!`);
+      else if (e.t === 'level_up') {
+        toast(`Level ${e.level}!`);
+        haptic('levelUp');
+      }
       else if (e.t === 'drop_full') toast('Bag full: that one stays on the ground.');
       else if (e.t === 'rope_start') toast('Climbing out: stand still for 3 seconds.');
       else if (e.t === 'rope_broken') toast(e.why === 'hurt' ? 'The rope slipped: you were hurt.' : 'You let go of the rope.');
@@ -473,6 +501,14 @@ export function setupMine3d(h: Mine3dHooks) {
     const cx = ((cell % run.map.cols) + 0.5) * U;
     const cy = (Math.floor(cell / run.map.cols) + 0.5) * U;
     me.c.face(Math.atan2(cx - disp.x, cy - disp.y));
+  }
+
+  /** AF10: a camera nudge from the avatar toward a cell (a dig, a break). */
+  function nudgeToCell(cell: number, kind: FeelKind): void {
+    if (!run) return;
+    const cx = ((cell % run.map.cols) + 0.5) * U;
+    const cy = (Math.floor(cell / run.map.cols) + 0.5) * U;
+    nudge = nextNudge(nudge, kind, cx - disp.x, cy - disp.y, clockS, prefersReducedMotion());
   }
 
   function spawnChips(cell: number, kind: MineBlockId | '', n: number): void {
@@ -776,9 +812,14 @@ export function setupMine3d(h: Mine3dHooks) {
       rig.update(dt, { x: ax, z: az }, MINE_FOLLOW_SLACK * Math.min(1, innerWidth / innerHeight));
       if (shake > 0) {
         shake = Math.max(0, shake - dt);
-        const a = shake * 0.35;
+        const a = shakeAmp(shake, prefersReducedMotion()); // AF10: no shake with reduced motion
         rig.camera.position.x += Math.sin(t * 70) * a;
         rig.camera.position.z += Math.cos(t * 83) * a;
+      }
+      if (nudge) {
+        const n = nudgeOffset(nudge, clockS);
+        rig.camera.position.x += n.x;
+        rig.camera.position.z += n.z;
       }
       const head = rig.toScreen(new THREE.Vector3(ax, floatAbove(me.c.headTopY()), az)); // DOLL HEIGHTS
       h.popups.update(head);

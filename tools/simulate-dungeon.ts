@@ -13,6 +13,7 @@
 
 import {
   DODGE_ENEMIES_ENABLED,
+  DAILY_TWISTS,
   DUNGEON_ROUND,
   ENEMY_TABLES,
   distToSegment,
@@ -103,9 +104,9 @@ function dodgeInput(run: DungeonRun, clickMs: number): DungeonInput | null {
   return null;
 }
 
-function playRun(seed: number, round: DungeonRoundId, clickMs: number, xp: number, gear: GearId[], food: FoodId[] = [], dodge: boolean = DODGE_ENEMIES_ENABLED, dodgeBot = false): DungeonRun {
+function playRun(seed: number, round: DungeonRoundId, clickMs: number, xp: number, gear: GearId[], food: FoodId[] = [], dodge: boolean = DODGE_ENEMIES_ENABLED, dodgeBot = false, daily?: { day: number; twist: string }): DungeonRun {
   const rng = seededRng(seed * 7 + clickMs);
-  let run = newRun({ seed, round, xp, gear, potions: 0, food, ...(dodge ? { dodge: true } : {}) });
+  let run = newRun({ seed, round, xp, gear, potions: 0, food, ...(dodge ? { dodge: true } : {}), ...(daily ? { daily } : {}) });
   const bot: BotState = { goal: null };
   while ((run.status === 'active' || run.status === 'exit_choice') && run.timeMs < MAX_RUN_MS) {
     const roll = dodgeBot ? dodgeInput(run, clickMs) : null;
@@ -246,6 +247,30 @@ function ranksTable(): void {
 }
 
 if (!ONLY_DODGE) ranksTable();
+
+// ---------- RT2 TODAY'S CRYPT: each twist on the SAME seeds as a plain run (DUNGEON_ROUND, level 1, bare gear, 500 ms bot) ----------
+// The gate in shared/src/dungeon/dailyRun.test.ts is structural (threat, extra rolls); this table shows how a bot fares. Gold/banked must
+// not grow with any twist (gilded chests give items only).
+if (!ONLY_DODGE) {
+  console.log(`
+=== RT2 TODAY'S CRYPT: twists vs plain, round ${DUNGEON_ROUND}, level 1, bare gear, 500 ms bot, ${RUNS} runs each (same seeds) ===`);
+  console.log('twist            survive  value/run  gold/banked  items/run');
+  const rows: [string, { day: number; twist: string } | undefined][] = [['(plain)', undefined], ...DAILY_TWISTS.map((t) => [t.id, { day: 0, twist: t.id }] as [string, { day: number; twist: string }])];
+  for (const [name, daily] of rows) {
+    let alive = 0;
+    let value = 0;
+    let gold = 0;
+    let items = 0;
+    for (let i = 0; i < RUNS; i++) {
+      const run = playRun(i + 1, DUNGEON_ROUND, 500, 0, [], [], false, false, daily);
+      if (run.status !== 'dead') alive++;
+      value += bagValue(run.banked);
+      gold += run.banked.gold;
+      items += run.banked.slots.reduce((n, s) => n + (s.kind === 'material' ? s.qty : 1), 0);
+    }
+    console.log(`${name.padEnd(16)} ${pct(alive / RUNS)}      ${num(value / RUNS)}        ${num(gold / RUNS)}      ${(items / RUNS).toFixed(1).padStart(5)}`);
+  }
+}
 
 // ---------- L7 DODGE ENEMIES (argument `dodge`): death rates per player level, flag off / on / on with a dodging bot ----------
 if (process.argv[4] === 'dodge' || ONLY_DODGE) {

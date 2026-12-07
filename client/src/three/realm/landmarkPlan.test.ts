@@ -1,11 +1,11 @@
 // LW8 landmarks: the pure plan (dressing per stamp, the layer budget, markers, cull boxes, the card, the tap pick, the pop).
 import { decodeRealm, getCell, kindIndex, LANDMARKS, newRealm, pavedColumn, R_AIR, REALM_CHUNK, realmLandmarks, setCell, topSolid } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
-import { BOX_TRIS } from './boxBatch.ts';
 import {
   dressingTris,
   entryParts,
   LANDMARK_LAYER_TRIS,
+  LANDMARK_PART_TRIS,
   LANDMARK_PARTS_MAX,
   LANDMARK_POP,
   LANDMARK_POP_MS,
@@ -15,6 +15,7 @@ import {
   landmarkDressing,
   layerTris,
   MARKER_RING,
+  MARKER_PARTS_MAX,
   markerParts,
   markerSpot,
   millSails,
@@ -48,7 +49,7 @@ describe('LW8 landmark layer', () => {
   });
 
   it('the whole layer fits ONE batch: at most LANDMARK_PARTS_MAX boxes = LANDMARK_LAYER_TRIS triangles, on every seed', () => {
-    expect(LANDMARK_PARTS_MAX * BOX_TRIS).toBe(LANDMARK_LAYER_TRIS);
+    expect(LANDMARK_PARTS_MAX * LANDMARK_PART_TRIS).toBe(LANDMARK_LAYER_TRIS);
     let worst = 0;
     for (const seed of seeds) {
       const g = land(seed);
@@ -57,7 +58,7 @@ describe('LW8 landmark layer', () => {
       worst = Math.max(worst, layerTris(es));
       expect(es.reduce((n, e) => n + entryParts(e), 0)).toBeLessThanOrEqual(LANDMARK_PARTS_MAX);
       // Low quality draws nothing: the same entries without dressing still count only their markers.
-      expect(es.reduce((n, e) => n + entryParts(e, false), 0)).toBeLessThanOrEqual(es.length * 3);
+      expect(es.reduce((n, e) => n + entryParts(e, false), 0)).toBeLessThanOrEqual(es.length * MARKER_PARTS_MAX);
     }
     expect(worst).toBeGreaterThan(0);
     expect(worst).toBeLessThanOrEqual(LANDMARK_LAYER_TRIS);
@@ -157,13 +158,13 @@ describe('LW8 landmark layer', () => {
 });
 
 describe('LW8 found marker, card, tap, pop', () => {
-  it('the marker is 3 boxes in both states: furled grey low on the pole, or a gold pennant up', () => {
+  it('the marker: 3 parts furled grey low on the pole, or 4 found (a gold pennant up + a plaque)', () => {
     const at = { x: 4, y: 9, z: 6 };
     const no = markerParts(at, false);
     const yes = markerParts(at, true);
     expect(no.length).toBe(3);
-    expect(yes.length).toBe(3);
-    expect(no.length * BOX_TRIS).toBeLessThanOrEqual(LANDMARK_TRIS.marker!);
+    expect(yes.length).toBe(MARKER_PARTS_MAX);
+    expect(yes.length * LANDMARK_PART_TRIS).toBeLessThanOrEqual(LANDMARK_TRIS.marker!);
     expect(yes[2]!.pal).toBe('gold');
     expect(no[2]!.pal).not.toBe('gold');
     expect(yes[2]!.y).toBeGreaterThan(no[2]!.y);

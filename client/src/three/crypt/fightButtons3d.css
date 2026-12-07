@@ -56,6 +56,18 @@ body:not(.in-mine3d) #ui .fb3d-mine {
 #ui .fb3d-dodge {
   width: 52px;
   height: 52px;
+  /* RT1: room for the 'Roll' word under the disc (it must not touch the bag pill below) */
+  margin-bottom: 14px;
+}
+
+/* RT1 (FIXLIST M-2): the dodge disc's word, always shown (the same ink pill as the ACTION word); dims with the cooldown. */
+#ui .fb3d .fb3d-act-label.fb3d-roll-label {
+  bottom: -15px;
+  color: #c0cbdc;
+}
+
+#ui .fb3d-dodge.cooling .fb3d-act-label.fb3d-roll-label {
+  opacity: 0.6;
 }
 
 #ui .fb3d-dodge .fb3d-roll-icon {

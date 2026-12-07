@@ -126,7 +126,8 @@ export function createRealmWater3d(h: RealmWater3dHooks) {
     }
     if (res.kind === 'refused') return say(res.problem);
     apply(res);
-    if (res.kind === 'poured' && res.body.surface.length === REALM_FISH_MIN_SURFACE && res.body.home) h.toast('Big enough for fish now: cast a line!');
+    if (res.kind === 'poured' && res.body.surface.length === REALM_FISH_MIN_SURFACE && res.body.home) h.toast(res.renown ? `Big enough for fish now: cast a line! ${res.renown.text}` : 'Big enough for fish now: cast a line!');
+    else if (res.kind === 'poured' && res.renown) h.toast(res.renown.text); // WG8b: the first made pond that fishes
   }
 
   /** A tap on water with a non-bucket tool: realmFish walks to the bank (then asks again), then the lake's fishing flow runs. */

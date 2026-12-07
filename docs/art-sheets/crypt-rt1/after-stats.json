@@ -1,0 +1,34 @@
+{
+ "01-start": {
+  "calls": 39,
+  "tris": 5712,
+  "withoutRt1": {
+   "calls": 37,
+   "tris": 5302
+  }
+ },
+ "02-walk": {
+  "calls": 43,
+  "tris": 6220,
+  "withoutRt1": {
+   "calls": 41,
+   "tris": 5546
+  }
+ },
+ "03-walk": {
+  "calls": 50,
+  "tris": 6828,
+  "withoutRt1": {
+   "calls": 48,
+   "tris": 6010
+  }
+ },
+ "04-wide": {
+  "calls": 50,
+  "tris": 6828,
+  "withoutRt1": {
+   "calls": 48,
+   "tris": 6010
+  }
+ }
+}

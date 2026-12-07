@@ -30,6 +30,8 @@ export interface MineSimOptions {
   gear?: GearId[];
   /** The bot takes an ore or rare block whose dig cost from where it stands is at most this (default MINE_SIM_DETOUR). */
   detourMax?: number;
+  /** RT3: every cave visit carries this seam (caveGen lays its vein on the seam depth). */
+  seam?: DungeonRun['seam'];
 }
 
 export interface MineSimResult {
@@ -59,9 +61,9 @@ export const MINE_SIM_DETOUR = 16;
 const MINE_SIM_STALL_MS = 20_000;
 const ORE_ITEMS: ReadonlySet<MaterialId> = new Set(MINE_BLOCKS.filter((b) => b.drop && !b.filler).map((b) => b.drop!.item));
 
-function startVisit(mode: MineSimMode, seed: number, gear: readonly GearId[]): DungeonRun {
+function startVisit(mode: MineSimMode, seed: number, gear: readonly GearId[], seam: DungeonRun['seam'] | null = null): DungeonRun {
   const o = { seed, xp: 0, gear, potions: 0 };
-  return mode === 'cave' ? newCaveRun(o) : newDigRun(o);
+  return mode === 'cave' ? newCaveRun({ ...o, seam }) : newDigRun(o);
 }
 
 /** No fights in the probe: the depth's enemies and cave-in tiles go. */
@@ -118,14 +120,14 @@ export function simulateMine(o: MineSimOptions): MineSimResult {
   const detourMax = o.detourMax ?? MINE_SIM_DETOUR;
   const rng = seededRng(o.seed);
   const out: MineSimResult = { mode: o.mode, seed: o.seed, hours: ms / 3_600_000, ore: 0, gemDrops: 0, oreGems: 0, rocks: 0, oreNodes: 0, xp: 0, depths: 0, visits: 1, stalls: 0 };
-  let run = calm(startVisit(o.mode, o.seed, gear));
+  let run = calm(startVisit(o.mode, o.seed, gear, o.seam));
   let floor = run.floor;
   let banned = new Set<number>();
   let lastProgress = 0;
   let t = 0;
   const nextVisit = (): void => {
     out.xp += run.xpGained;
-    run = calm(startVisit(o.mode, o.seed + out.visits * 7919, gear));
+    run = calm(startVisit(o.mode, o.seed + out.visits * 7919, gear, o.seam));
     out.visits += 1;
     floor = run.floor;
     banned = new Set();

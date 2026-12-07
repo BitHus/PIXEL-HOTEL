@@ -8,6 +8,7 @@
 // = the crypt's (key and lunch box as today). The question comes while you still stand on your land: only a yes leaves the realm and starts
 // the run (the Travel map leaves first, then asks). The guide's mine_found / crypt_entered follow from the run starting (progress3d poll).
 // Placement maths: shaftHousePlan.ts (pure, tested). Wiring: ONE slot handed in by runs3d, synced by realm3d's frame.
+import { askCryptRun } from '../crypt/dailyCryptCard.ts';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { DUNGEON_KEY_COST, MINE_CAVES_ENABLED, bonusesOf, liftDepths, lunchBoxMaxOf, type DungeonRun, type FoodId, type GameAPI, type RealmGrid } from '@pixel-hotel/shared';
@@ -275,7 +276,7 @@ export function createShaftHouse(plan: ShaftPlan, cut: CutUniforms | null): Shaf
   const roofMat = mat.clone();
   if (cut) {
     withCut(mat, cut);
-    withCut(roofMat, cut);
+    withCut(roofMat, cut, 'roof'); // MED-3: the roof takes the full Midwinter cover
   }
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'realm-shaft-house';
@@ -364,16 +365,10 @@ export function createShaftHouseSlot(h: ShaftHouseHooks): ShaftHouseSlot {
 
   /** The crypt door: the key (free under its cost) and the lunch box, as crypt3d askEnter; a yes leaves the realm and starts the run. */
   async function goCrypt(): Promise<void> {
-    const p = await h.api.getPlayer();
-    const free = p.wallet.gems < DUNGEON_KEY_COST;
-    const detail = free ? `A free run, because you have less than 10 ${moneyWords()}. Fight, open chests, bring the loot home.` : `The key costs 10 ${moneyWords()}. Fight, open chests, bring the loot home.`;
-    const lunch = createLunchPicker(p.materials, lunchBoxMaxOf(bonusesOf(p)));
-    const aim = tripEntryLine(p, 'crypt');
-    if (!(await confirmBuy(h.ui, { name: 'The crypt', detail: aim ? `${detail} ${aim}` : detail, price: free ? null : DUNGEON_KEY_COST, yes: 'Enter', extra: lunch.el }))) return;
-    await h.leaveRealm();
-    const r = await h.api.dungeonStart(lunch.chosen() as FoodId[]);
-    if (!r) return h.toast('The crypt cannot be entered now.');
-    await h.crypt.enter(r, false);
+    const asked = await askCryptRun(h.api, h.ui, h.leaveRealm);
+    if (!asked) return;
+    if (!asked.run) return h.toast('The crypt cannot be entered now.');
+    await h.crypt.enter(asked.run, false);
   }
 
   function ask(go: () => Promise<void>): void {

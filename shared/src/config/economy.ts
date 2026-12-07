@@ -81,6 +81,8 @@ export const HURRIED_SPEED_BONUS = 0.2;
 /** Chance per moment that a customer says a line (shared/data/npcLines.json). Chatty customers
  *  multiply it by CHATTY_TALK, hurried ones by HURRIED_TALK (at most 1). */
 export const TALK_CHANCE = {
+  /** FG1: the first of a group, sitting down, remarks on the menu as a whole (menuTalk.ts); only when there is something to say. */
+  menu: 0.12,
   /** A guest's face and line when a menu price is cheap, fair, high or too high. */
   reaction: 0.45,
   /** A guest's thanks on the way out. */

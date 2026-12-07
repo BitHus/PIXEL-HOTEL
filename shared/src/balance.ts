@@ -623,8 +623,10 @@ export function cravingExtraPerSale(prices: readonly number[]): number {
  * What the tavern earns per hour at FULL attention: the smaller of the guests who come, the seats and the supply, at the average drink and dish.
  * K1: every sale also pays the HOUSE BONUS for a typical raw bonus of the stage (HOUSE_BONUS_ASSUMED; the gates also run HOUSE_BONUS_BEST).
  */
-export function guestGoldPerHour(stage: Stage, prepBonus = 0, barShare = 0, houseRaw: number = HOUSE_BONUS_ASSUMED[stage], cravedShare: number = CRAVING_SALE_SHARE_ASSUMED, arrivalMult = 1): { gold: number; sold: number; limit: 'guests' | 'seats' | 'supply' } {
-  const base = tavernSetup(stage);
+export function guestGoldPerHour(stage: Stage, prepBonus = 0, barShare = 0, houseRaw: number = HOUSE_BONUS_ASSUMED[stage], cravedShare: number = CRAVING_SALE_SHARE_ASSUMED, arrivalMult = 1, appealPlus = 0): { gold: number; sold: number; limit: 'guests' | 'seats' | 'supply' } {
+  // WG8b / C5: `appealPlus` = extra appeal on top of the stage's assumed appeal (a garden view, filled showcase pieces) for the share gates.
+  const base0 = tavernSetup(stage);
+  const base = { ...base0, appeal: Math.min(100, base0.appeal + appealPlus) };
   // Prep tables (step T1) add dishes to every batch: the batches stay the same, so dishes per hour grow by (batch + bonus) / batch.
   const t = { ...base, dishesPerHour: base.dishesPerHour * dishesPerBatch(prepBonus) / STOVE_BATCH_MAX };
   // The new game brews root ale and roasts turnips; later players brew every drink and cook every dish.

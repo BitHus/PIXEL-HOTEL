@@ -7,6 +7,7 @@ import {
   HOTEL_TYPES, LOBBY_LANES, LOBBY_POSTS, LOBBY_ZONE_IDS, NEIGHBOURS, OWN_SLOT, PLATE_LINE_MAX, PUBLIC_REFUSED_CALLS, doorOfNeighbour, hotelDoorTarget,
   hotelLookup, isHotelType, isPublicRoomId, landingOf, landingRoomId, landingScene, liftButtons, liftSpotRect, lobbyScene, lobbySeats, lobbyZone,
   neighbourRows, onMainDoor, plateLines, publicArrival, publicGrid, publicPath, publicScene, publicSpotAt, suiteArrival, type HotelFloor, type PublicScene,
+  LOBBY_LIFE, LOBBY_LINE_MAX, lobbyLine, porterRound,
 } from './grandHotel.ts';
 import { cellAt, isCellFree, nearestFreeCell } from './nav.ts';
 import { anchorReach } from './standUp.ts';
@@ -54,7 +55,7 @@ describe('lobby room (GH1)', () => {
 
   it('every typeId exists (registry or hotel types); hotel types never pay and never sell', () => {
     for (const i of [...lobby.items, ...landingScene(1).items]) expect(() => hotelLookup(i.typeId)).not.toThrow();
-    expect(HOTEL_TYPES).toHaveLength(12);
+    expect(HOTEL_TYPES).toHaveLength(14);
     for (const t of HOTEL_TYPES) {
       expect(() => getFurnitureType(t.id)).toThrow(); // not in the furniture registry: no catalog, no Book, no appeal
       expect(t).toMatchObject({ inCatalog: false, appeal: 0, baseValue: 1, rank: 'common', placeIn: 'hotel' });
@@ -257,5 +258,72 @@ describe('public rooms never reach a save', () => {
     expect(isHotelType('sofa')).toBe(false);
     expect(PUBLIC_REFUSED_CALLS).toContain('placeBlock');
     expect(PUBLIC_REFUSED_CALLS).toContain('dropItem');
+  });
+});
+
+describe('lobby life (GH7 slice a, 7 Dec)', () => {
+  const life = LOBBY_LIFE;
+  const figures = [...life.staff, ...life.pairs.flatMap((p) => [p.a, p.b])];
+  const ids = (slot: string): Set<string> => new Set((clothing as { id: string; slot: string }[]).filter((c) => c.slot === slot).map((c) => c.id));
+
+  it('every figure wears real clothes in palette colours; ids and names are unique', () => {
+    const tops = ids('top');
+    const bottoms = ids('bottoms');
+    const hats = ids('hat');
+    const outers = ids('outer');
+    const all = [...figures, { ...life.porter, col: 0, row: 0 }];
+    expect(new Set(all.map((f) => f.id)).size).toBe(all.length);
+    expect(new Set(all.map((f) => f.name)).size).toBe(all.length);
+    for (const f of all) {
+      const l = f.look;
+      expect(tops.has(l.top), `${f.id} top ${l.top}`).toBe(true);
+      expect(bottoms.has(l.bottoms), `${f.id} bottoms ${l.bottoms}`).toBe(true);
+      if (l.hat) expect(hats.has(l.hat), `${f.id} hat ${l.hat}`).toBe(true);
+      if (l.outer) expect(outers.has(l.outer), `${f.id} outer ${l.outer}`).toBe(true);
+      for (const c of [l.skin, l.topColor, l.legs, l.shoes]) expect(isPaletteName(c), `${f.id} colour ${c}`).toBe(true);
+    }
+  });
+
+  it('every line fits a bubble (at most LOBBY_LINE_MAX), has no link or number, and lobbyLine cycles', () => {
+    const lines = [...life.staff.flatMap((s) => [...(s.lines ?? []), ...(s.bell ? [s.bell] : [])]), ...(life.porter.lines ?? []), ...life.pairs.flatMap((p) => p.lines.flat())];
+    expect(lines.length).toBeGreaterThan(20);
+    for (const t of lines) {
+      expect(t.length, t).toBeLessThanOrEqual(LOBBY_LINE_MAX);
+      expect(/https?:|www\.|\d/.test(t), t).toBe(false);
+    }
+    expect(lobbyLine(['a', 'b'], 0)).toBe('a');
+    expect(lobbyLine(['a', 'b'], 3)).toBe('b');
+    expect(lobbyLine(['a', 'b'], -1)).toBe('b');
+    expect(lobbyLine([], 2)).toBe('');
+  });
+
+  it('every figure stands on a free cell the door reaches, never on the door zone or the lift spot', () => {
+    const grid = publicGrid(lobby);
+    const keep = [doorZoneRect(lobby.room), liftSpotRect()];
+    for (const f of figures) {
+      expect(isCellFree(grid, f.col, f.row), `${f.id} at ${f.col},${f.row}`).toBe(true);
+      expect(reachable(lobby, cellCentre(f.col, f.row)), f.id).toBe(true);
+      const cell = { x: f.col * BUILD_CELL, y: f.row * BUILD_CELL, w: BUILD_CELL, h: BUILD_CELL };
+      for (const r of keep) expect(rectsOverlap(cell, r), `${f.id} on a kept spot`).toBe(false);
+    }
+    // The staff stand at their plan posts.
+    for (const s of life.staff) expect(LOBBY_POSTS[s.id], s.id).toEqual({ col: s.col, row: s.row });
+  });
+
+  it("the porter's round is one closed walk on the lobby grid that never crosses the door zone or the lift spot", () => {
+    const round = porterRound(lobby);
+    expect(round).not.toBeNull();
+    expect(round!.length).toBeGreaterThan(life.porter.route.length);
+    const keep = [doorZoneRect(lobby.room), liftSpotRect()];
+    for (const p of round!) for (const r of keep) expect(p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h, `${p.x},${p.y}`).toBe(false);
+  });
+
+  it('the stairs stand in the back corner as ONE solid piece (no lone post, no flat runner pair: the 7 Dec floating pole)', () => {
+    const types = lobby.items.map((i) => i.typeId);
+    expect(types.filter((t) => t === 'grand_stair')).toHaveLength(1);
+    expect(types).not.toContain('brass_post');
+    expect(types).not.toContain('stair_runner');
+    expect(types).not.toContain('banner_stand');
+    expect(types).toContain('upper_arch');
   });
 });

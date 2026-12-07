@@ -24,6 +24,7 @@ import type { Rank, FoodId, GearId, MaterialId, Point } from '../types.ts';
 import { generateFloor, generateMine, type FloorPlan } from './generate.ts';
 import { generateCaveFloor } from './caveGen.ts';
 import { applyDodge } from './dodgeSpawn.ts';
+import { applyTwist, getDailyTwist } from './dailyTwists.ts';
 import { generateDigMine, type DigPlan } from './mineGen.ts';
 import type { MineBlockId } from './mineBlocks.ts';
 
@@ -136,6 +137,8 @@ export interface DigState {
   mobs?: number;
   /** GP3-8: the connected ore veins of this floor (cell lists, 5 to 8 nodes of one kind each; the client may glow them). */
   lodes?: number[][];
+  /** RT3 TODAY'S SEAM: the seam vein's cells on the seam depth (also one of `lodes` when long enough); missing = no seam here. */
+  seam?: number[];
   /** GP3-8: the cave guardian (every 5th depth): its enemy id and phase 1..3 (guardianStep advances it); `done` once it fell. */
   guardian?: { id: number; phase: 1 | 2 | 3; done?: boolean };
 }
@@ -425,6 +428,10 @@ export interface DungeonRun {
   manualExit?: boolean;
   /** L7 DODGE ENEMIES (ranged.ts): arrows, beams and laser room eyes. Set only when the run was started with the flag; missing = none. */
   dodge?: DodgeState;
+  /** RT2 TODAY'S CRYPT (dailyRun.ts): set only on a daily run: its UTC day and twist id (every floor gets the twist; a clear pays shards once a day). */
+  daily?: { day: number; twist: string };
+  /** RT3 TODAY'S SEAM (mineSeam.ts): the seam of the day the mine visit began (its depth's cave floor gets the vein); missing = none. */
+  seam?: { day: number; depth: number; kind: MineBlockId };
   /** Gems on the floor of this floor (step BG4); gone when the floor is left. */
   pickups: GemPickup[];
   /**
@@ -511,6 +518,8 @@ export interface NewRunOptions {
   skills?: Bonuses;
   /** L7 DODGE ENEMIES (crypt only): true or an object = the run gets bowmen, sentinels and a laser room; slow = the 'slower telegraphs' option. */
   dodge?: boolean | { slow?: boolean };
+  /** RT2 TODAY'S CRYPT: the daily run's day and twist (the seed is that day's dailyCryptSeed); missing = a random run. Crypt only. */
+  daily?: { day: number; twist: string };
 }
 
 /** A food buff (step 9b): +attack, +max hp, or a shorter attack cooldown, once per run each. */
@@ -523,11 +532,15 @@ export function emptyRunBag(): RunBag {
 /** A new run on floor 1 at full hp. (bank.ts startRun also pays the key.) */
 export function newRun(o: NewRunOptions): DungeonRun {
   const round = o.round ?? DUNGEON_ROUND;
-  if (!o.dodge) return runFrom(o, generateFloor(o.seed, 1, round), round, 'crypt');
+  // RT2: a daily run's floor gets its twist (no rng: the layout's rolls stay as they are).
+  const twist = o.daily ? getDailyTwist(o.daily.twist) : null;
+  const floor1 = twist ? applyTwist(generateFloor(o.seed, 1, round), twist, 1) : generateFloor(o.seed, 1, round);
+  const daily = o.daily && twist ? { daily: { day: o.daily.day, twist: twist.id } } : {};
+  if (!o.dodge) return { ...runFrom(o, floor1, round, 'crypt'), ...daily };
   // L7: the same floor, then some enemies become bowmen / sentinels and one room gets wall eyes (its own rng: the layout's rolls stay as they are).
-  const d = applyDodge(generateFloor(o.seed, 1, round), o.seed, 1);
+  const d = applyDodge(floor1, o.seed, 1);
   const slow = typeof o.dodge === 'object' && o.dodge.slow === true;
-  return { ...runFrom(o, d.plan, round, 'crypt'), dodge: { shots: [], beams: [], emitters: d.emitters, nextId: 1, ...(slow ? { slow: true } : {}) } };
+  return { ...runFrom(o, d.plan, round, 'crypt'), ...daily, dodge: { shots: [], beams: [], emitters: d.emitters, nextId: 1, ...(slow ? { slow: true } : {}) } };
 }
 
 /** MG-3: a new dig mine visit at depth 1 (no lantern; the exit leads deeper up to DIG_DEPTH_MAX). The old rock mine (newMineRun) stays for its tests. */
@@ -538,11 +551,11 @@ export function newDigRun(o: NewRunOptions): DungeonRun {
 }
 
 /** MINE CAVES: a new cave visit at `depth` (default 1; the lift of slice 4 starts deeper): cave floors down to DIG_DEPTH_MAX. */
-export function newCaveRun(o: NewRunOptions & { depth?: number }): DungeonRun {
+export function newCaveRun(o: NewRunOptions & { depth?: number; seam?: DungeonRun['seam'] | null }): DungeonRun {
   const depth = Math.max(1, Math.min(DIG_DEPTH_MAX, Math.floor(o.depth ?? 1)));
-  const plan = generateCaveFloor(o.seed, depth);
+  const plan = generateCaveFloor(o.seed, depth, o.seam ?? null);
   const run = runFrom(o, plan, 1, 'mine');
-  return { ...run, floor: depth, maxFloors: DIG_DEPTH_MAX, lanternEndsAt: null, dig: plan.dig };
+  return { ...run, floor: depth, maxFloors: DIG_DEPTH_MAX, lanternEndsAt: null, dig: plan.dig, ...(o.seam ? { seam: o.seam } : {}) };
 }
 
 /** A new mine visit (step 9c): a fresh small layout from the seed; `visit` is its number (1 = first). */

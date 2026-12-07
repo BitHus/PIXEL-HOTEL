@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOTANIST_COOLDOWN_MS, CRITIC_COOLDOWN_MS, NOTABLE_RENOWN, NOTABLE_RETRY_MS, SHOP_TICK_MS, VISITORS_BOOK_ID, VISITORS_ENABLED } from './config.ts';
+import { ANGLER_COOLDOWN_MS, ANGLER_FROM_RANK, ANGLER_RENOWN, BOTANIST_COOLDOWN_MS, CRITIC_COOLDOWN_MS, NOTABLE_RENOWN, NOTABLE_RETRY_MS, SHOP_TICK_MS, VISITORS_BOOK_ID, VISITORS_ENABLED } from './config.ts';
 import type { GameState } from './gameState.ts';
 import { stepTavern, type TavernEvent } from './guests.ts';
 import { guestLook } from './guestLook.ts';
@@ -10,7 +10,7 @@ import { SPLICE_RECIPES } from './spliceData.ts';
 import type { Guest } from './tavern.ts';
 import { refillTaps, serveAll, tavernWorld, tidy, withAle, withLongTable } from './tavernTest.ts';
 import type { SeenMap } from './types.ts';
-import { arriveVisitor, botanistDish, critique, hintKey, menuScore, nextHint, pickVisitor, visitorLeaves, visitorOffers, type GuestVisitor } from './visitors.ts';
+import { ANGLER, anglerDish, arriveVisitor, botanistDish, fishTipKey, hasStockedPond, nextFishTip, visitorWishLine, critique, hintKey, menuScore, nextHint, pickVisitor, visitorLeaves, visitorOffers, type GuestVisitor } from './visitors.ts';
 import type { VisitorEvent } from './visitorsLive.ts';
 import { seededRng } from './rng.ts';
 
@@ -176,5 +176,72 @@ describe('a notable in the live tavern', () => {
       s = stepTavern(s, { ...tavernWorld(s, false), visitors: true }, SHOP_TICK_MS, rng, t).state;
       expect(s.tavern.guests.some((g) => g.visitor)).toBe(false);
     }
+  });
+});
+
+describe('WG8b the Angler', () => {
+  const FISHY = ['root_ale', 'roasted_turnip', 'grilled_perch', 'carp_stew'];
+  it('comes only with a stocked pond, from rank ANGLER_FROM_RANK, once per cooldown; the notable still goes first', () => {
+    const t = at(rankAt(ANGLER_FROM_RANK)).tavern;
+    expect(pickVisitor(t, {}, 0, FISHY)?.kind).not.toBe('angler');
+    expect(pickVisitor(t, {}, 0, FISHY, { stockedPond: true })).toEqual({ kind: 'angler', want: anglerDish(FISHY, 0) });
+    expect(pickVisitor(at(rankAt(ANGLER_FROM_RANK), { anglerAt: 0 }).tavern, {}, ANGLER_COOLDOWN_MS - 1, FISHY, { stockedPond: true })?.kind).not.toBe('angler');
+    expect(pickVisitor(at(rankAt(ANGLER_FROM_RANK), { anglerAt: 0 }).tavern, {}, ANGLER_COOLDOWN_MS, FISHY, { stockedPond: true })?.kind).toBe('angler');
+    if (ANGLER_FROM_RANK > 0) expect(pickVisitor(at(rankAt(ANGLER_FROM_RANK) - 1).tavern, {}, 0, FISHY, { stockedPond: true })?.kind).not.toBe('angler');
+    const withNotable = at(rankAt(4), { notable: { id: 'marrow_finch', week: 0, met: false } }).tavern;
+    expect(pickVisitor(withNotable, {}, 0, FISHY, { stockedPond: true })).toEqual({ kind: 'notable', id: 'marrow_finch' });
+  });
+
+  it('hasStockedPond reads the WG8 stock; the dish is a fish dish on the menu, else grilled perch (named in his wish line)', () => {
+    expect(hasStockedPond(undefined)).toBe(false);
+    expect(hasStockedPond({ pondStock: {} })).toBe(false);
+    expect(hasStockedPond({ pondStock: { '1,2,3': ['mudfin'] } })).toBe(true);
+    expect(['grilled_perch', 'carp_stew']).toContain(anglerDish(FISHY, 0));
+    expect(anglerDish(FISHY, 0)).not.toBe(anglerDish(FISHY, 86_400_000));
+    expect(anglerDish(DISHES, 0)).toBe('grilled_perch');
+    const v: GuestVisitor = { kind: 'angler', id: ANGLER.id, seatTier: 0, want: 'carp_stew' };
+    expect(visitorWishLine(v, 1)).toMatch(/Carp stew, ideally\.$/);
+    expect(visitorOffers(v, FISHY.map((id) => ({ id })))).toEqual([{ id: 'carp_stew' }]);
+  });
+
+  it('arrives with his look and starts his cooldown', () => {
+    const s = at(rankAt(1));
+    const r = arriveVisitor(s.tavern, guest(-5), { kind: 'angler', want: 'grilled_perch' }, 0, 777);
+    expect(r.tavern.anglerAt).toBe(777);
+    expect(r.guest.visitor).toMatchObject({ kind: 'angler', id: 'angler', want: 'grilled_perch' });
+    expect(r.guest.look).toEqual(guestLook(ANGLER.lookSeed));
+  });
+
+  it('served his dish: renown + a tip (rarest uncaught first, never twice); not served: a plain line, nothing given; never money or items', () => {
+    const s = at(rankAt(1));
+    const visitor: GuestVisitor = { kind: 'angler', id: 'angler', seatTier: 0, want: 'grilled_perch' };
+    const miss = visitorLeaves(s, guest(-6, { visitor: { ...visitor, served: [{ item: 'root_ale' }] } }), 10, DISHES);
+    expect(miss).toMatchObject({ met: false, renown: 0 });
+    expect(miss.tip).toBeUndefined();
+    expect(miss.state).toBe(s);
+    const hit = visitorLeaves(s, guest(-6, { visitor: { ...visitor, served: [{ item: 'grilled_perch' }] } }), 10, DISHES);
+    expect(hit).toMatchObject({ met: true, renown: ANGLER_RENOWN });
+    expect(hit.state.tavern.renown).toBe((s.tavern.renown ?? 0) + ANGLER_RENOWN);
+    expect(hit.tip).toEqual(nextFishTip(s.player.seen));
+    expect(hit.state.player.seen[fishTipKey(hit.tip!.fish)]).toBeDefined();
+    expect(hit.state.player.wallet).toEqual(s.player.wallet);
+    expect(hit.state.player.materials).toEqual(s.player.materials);
+    expect(nextFishTip(hit.state.player.seen)?.fish).not.toBe(hit.tip!.fish);
+  });
+
+  it('nextFishTip: rarer first, an uncaught fish before a caught one, null when every region fish is told', () => {
+    const first = nextFishTip({})!;
+    expect(first.text).toMatch(/bite best in ponds and streams of the /);
+    const seen: SeenMap = {};
+    let n = 0;
+    for (let tip = nextFishTip(seen); tip; tip = nextFishTip(seen)) {
+      seen[fishTipKey(tip.fish)] = { count: 1, firstSeenAt: 0 };
+      if (++n > 50) break;
+    }
+    expect(n).toBeGreaterThan(5);
+    expect(nextFishTip(seen)).toBeNull();
+    // Caught fish wait until the uncaught are told.
+    const caught: SeenMap = { [first.fish]: { count: 1, firstSeenAt: 0 } };
+    expect(nextFishTip(caught)?.fish).not.toBe(first.fish);
   });
 });

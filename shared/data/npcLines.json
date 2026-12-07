@@ -501,6 +501,46 @@
     "I'm not drunk. The floor wiggles.",
     "The crypt bought a tavern. Spooky."
   ],
+  "menu_varied": [
+    "So much to choose from!",
+    "What a menu! I may be here all night.",
+    "You have been busy in that kitchen.",
+    "I want one of each. Nearly.",
+    "Now that is a proper tavern board.",
+    "Something new for every visit.",
+    "Choosing is the hard part tonight.",
+    "My friends must see this menu."
+  ],
+  "menu_thin": [
+    "Just the one thing today?",
+    "Short menu. Easy choice, I suppose.",
+    "One line on the board. Neat writing.",
+    "Anything else cooking back there?",
+    "I would come twice for a second dish.",
+    "A bit more choice would be lovely.",
+    "The usual it is. There is only usual.",
+    "Plenty of room left on that board."
+  ],
+  "menu_dear": [
+    "Some of these prices climbed a ladder.",
+    "The chalk must be made of silver.",
+    "A few of these are for rich folk.",
+    "I will skip the fancy end of the menu.",
+    "Dear board today, friend.",
+    "My purse is reading over my shoulder.",
+    "Pricey in places. Cosy chairs, though.",
+    "Did the prices grow overnight?"
+  ],
+  "menu_cheap": [
+    "Those prices are very kind.",
+    "You are too gentle with that chalk.",
+    "Cheap board tonight. Lucky us!",
+    "Do you make any money like this?",
+    "I could treat the whole table.",
+    "Charge a little more, you deserve it.",
+    "Friendly prices and a warm fire.",
+    "My purse likes this place."
+  ],
   "road_carter": [
     "Slow road, good road.",
     "The cart squeaks. It likes to sing.",

@@ -24,6 +24,8 @@ const BTN_CSS = 'min-width:48px;min-height:48px;padding:0 10px;border-radius:24p
 export function visitorLeaveText(e: Extract<TavernClientEvent, { t: 'visitor' }>): string | null {
   if (e.kind === 'notable') return e.met ? `${e.name} signed your Visitors' Book (+${e.renown} renown)${e.gift ? '. A gift: the Visitors\' Book' : ''}` : null;
   if (e.kind === 'botanist') return e.hint ? `${e.name} left a page: ${e.hint.text}` : null;
+  // WG8b: the Angler's fishing tip (or just the renown when every tip is told).
+  if (e.kind === 'angler') return e.met ? `${e.name} (+${e.renown} renown) ${e.tip ? `told you: ${e.tip.text}` : 'says your fish is the best in the valley.'}` : null;
   return e.review ? `${e.name} wrote a review: ${'*'.repeat(e.review.stars)} "${e.review.quote}"` : null;
 }
 
@@ -35,6 +37,7 @@ export function visitorsFoldLines(v: VisitorsView): string[] {
   for (const r of v.rows) lines.push(r.met ? `${r.name}, ${r.title}: "${r.signature}"` : r.thisWeek ? `${r.name} (this week): wants ${r.wish}` : '???');
   if (v.critic) lines.push(`House critic: menu ${v.critic.menu}, comfort ${v.critic.comfort}, service ${v.critic.service}. "${v.critic.quote}"`);
   if (v.hints > 0) lines.push(`Botanist's pages: ${v.hints}`);
+  if ((v.tips ?? 0) > 0) lines.push(`Angler's tips: ${v.tips}`);
   lines.unshift(`Visitors' Book (${met}/${v.rows.length})`);
   return lines;
 }

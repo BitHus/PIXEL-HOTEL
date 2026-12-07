@@ -18,6 +18,7 @@ import { fieldCard3dFor } from './fieldCard3d.ts';
 import { createToolFlash, toolInHand } from './toolInHand.ts';
 import { waitImpact } from '../people/strike.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
+import { haptic } from '../core/haptics3d.ts';
 import { BlockLayer3d } from '../blocks/blocks3d.ts';
 import { BLOCK_H, BLOCK_W, blockY, cellTop } from '../blocks/blockLayout.ts';
 import { blockLook } from '../blocks/blockLooks.ts';
@@ -287,6 +288,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     }
     if (res.kind === 'harvested') {
       plants.harvestFx(c, r);
+      haptic('harvest'); // HF1
       h.particles?.burst('dust', c + 0.5, cellTop(before, c, r) + 0.05, r + 0.5, 6); // FV3 dirt puff at the root
       if (res.clothing) {
         const c = getClothing(res.clothing);
@@ -308,13 +310,14 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       if (predicted) blocks.punch(c, r); // W-B5: the chips flew on the press; only the squash lands on the impact
       else blocks.punch(c, r, top?.id, { x: me.pos.x / BUILD_CELL, z: me.pos.y / BUILD_CELL }, was.length - 1);
       if (top) {
-        label.show(`${c},${r}`, getBlockType(top.id).name, res.hits, res.hardness, performance.now());
+        label.show(`${c},${r}`, getBlockType(top.id).name, res.hits, res.hardness, performance.now(), getBlockType(top.id).rank);
         labelAt = { c, r };
       }
     } else if (res.kind === 'broken') {
       label.hide();
       const top = was[was.length - 1];
       if (top) blocks.breakFx(c, r, top.id, was.length - 1);
+      haptic('break'); // HF1: on the impact, with the puff (rooms never move the camera on a hit: AF10)
     }
     // GP3-5 TOOL SWEEPS: the extra blocks of the swing's line crack or break with their own puff.
     if ((res.kind === 'cracked' || res.kind === 'broken') && res.swept) {

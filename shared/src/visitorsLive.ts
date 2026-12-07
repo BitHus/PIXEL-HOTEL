@@ -8,7 +8,7 @@ import { guestLook } from './guestLook.ts';
 import type { TavernWorld } from './guests.ts';
 import { refreshNotable } from './notables.ts';
 import { menuOffers, type Guest, type TavernSeat } from './tavern.ts';
-import { arriveVisitor, pickVisitor, visitorArriveLine, type CriticReview, type VisitorKind } from './visitors.ts';
+import { arriveVisitor, hasStockedPond, pickVisitor, visitorArriveLine, type CriticReview, type FishTip, type VisitorKind } from './visitors.ts';
 
 /** The client's event when a visitor leaves (toast: signed the book, a notebook page, a review). */
 export interface VisitorEvent {
@@ -22,6 +22,8 @@ export interface VisitorEvent {
   hint: { a: string; b: string; result: string; text: string } | null;
   review: CriticReview | null;
   renown: number;
+  /** WG8b: the Angler's fishing tip (absent for everyone else). */
+  tip?: FishTip;
 }
 
 /**
@@ -32,7 +34,7 @@ export function arriveSpecials(s: GameState, w: TavernWorld, group: Guest[], pic
   if ((w.visitors ?? VISITORS_ENABLED) && group.length === 1 && picks?.[0] && group[0] && w.playerHere) {
     const t = refreshNotable(s.tavern, s.player.seen, at);
     if (t !== s.tavern) s = { ...s, tavern: t };
-    const pick = pickVisitor(s.tavern, s.player.seen, at, menuOffers(s, s.tavern.guests).map((o) => o.id));
+    const pick = pickVisitor(s.tavern, s.player.seen, at, menuOffers(s, s.tavern.guests).map((o) => o.id), { stockedPond: hasStockedPond(s.realm) });
     if (pick) {
       const r = arriveVisitor(s.tavern, group[0], pick, comfortOf(picks[0]), at);
       s = { ...s, tavern: r.tavern };

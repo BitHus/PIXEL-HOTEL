@@ -4,6 +4,7 @@
 
 import type { QuestBoard } from './questBoard.ts';
 import type { SurveyBoard } from './realm/surveyor.ts';
+import type { PondCharm, PondRenownGain } from './realm/pondCharm.ts';
 import type { SkillsView } from './skills.ts';
 import type { BookTab } from './book.ts';
 import type { BarId, CropId, DrinkId, DrinkTier, FoodId, FurnitureItem, GearId, MaterialId, Player, Point, Facing, Rank, SeedId, StyleKind } from './types.ts';
@@ -46,6 +47,7 @@ import type { ChatLine } from './gameState.ts';
 import type { SeatSpot } from './seats.ts';
 import type { BagLayout, BagTab, SlotLayout, SlotRef } from './bag.ts';
 import type { DungeonInput, DungeonRun, RunBag, RunPlace } from './dungeon/run.ts';
+import type { DailyCryptView } from './dungeon/dailyRun.ts';
 import type { ShopGearId } from './gear.ts';
 import type { GainList } from './gains.ts';
 import type { PackFind } from './packs.ts';
@@ -155,6 +157,8 @@ export interface TavernView {
   caskCaps: Record<number, 'vintage' | 'reserve'>;
   /** The tavern's appeal 0..100 (placed items, decor too, plus the styles; it sets how fast guests come). */
   appeal: number;
+  /** WG8b: the garden view of a made pond by the tavern door (its appeal is inside `appeal`); absent in older API answers. */
+  garden?: PondCharm;
   /** The API's clock when this was read (to count down a brew). */
   at: number;
   /** False in an old save until markTavernIntroSeen (the one-time toast that explains the tavern). */
@@ -296,6 +300,8 @@ export interface RunResult {
   floor: number;
   /** The enemy that dealt the last hit (death screen), or null. */
   lastHitBy: string | null;
+  /** RT2 TODAY'S CRYPT: crypt shards this run's end paid (the day's first clear); missing or 0 = none. */
+  shards?: number;
 }
 
 /** The run after an input or a step; `result` is set once, when the run ended and was banked. */
@@ -362,6 +368,8 @@ export interface FishUpdate {
   caught: { id: string; rank: Rank; cm: number | null; record: boolean; /** FISH RECORDS: 'first' = the first of its species, 'record' = a new best (record is true for both). */ recordKind?: 'first' | 'record'; /** WG5: caught in a MADE realm body (your own pond): the card says 'caught at home'. */ home?: boolean } | null;
   /** What the catch put in the bag: the fish or the fished-up thing (empty without a catch; step BG3). */
   gains: GainList;
+  /** WG8b: a record from your own pond earned its renown one-off. */
+  pondRenown?: PondRenownGain;
 }
 
 /**
@@ -493,8 +501,11 @@ export interface GameAPI extends RealmGameAPI {
   /** The run in progress, or null. */
   getRun(): Promise<RunView | null>;
   /** Starts a run: pays the 10 gold key (free under 10 gold) and packs the lunch box (at most 3
-   *  food items from the bag, step 9b). Null if a run is already going. */
-  dungeonStart(lunch?: readonly FoodId[]): Promise<DungeonRun | null>;
+   *  food items from the bag, step 9b). Null if a run is already going. RT2: opts.daily = TODAY'S CRYPT (that day's seed and twist,
+   *  the same for everyone; null while DAILY_CRYPT_ENABLED is off). */
+  dungeonStart(lunch?: readonly FoodId[], opts?: { daily?: boolean }): Promise<DungeonRun | null>;
+  /** RT2 TODAY'S CRYPT: today's run for the crypt door: the twist, whether today's shards were earned, the shard decor ladder. */
+  getDailyCrypt(): Promise<DailyCryptView>;
   /** One player input (applied at once, at the exact run time). Null without a running run. */
   dungeonInput(input: DungeonInput): Promise<RunUpdate | null>;
   /**

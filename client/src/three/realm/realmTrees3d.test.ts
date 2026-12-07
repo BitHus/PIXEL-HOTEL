@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-import { REALM_CHUNK, type RealmTreeView } from '@pixel-hotel/shared';
+import { REALM_CHUNK, realmLandmarks, type RealmTreeView } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import { treeVariation } from '../models/trees.ts';
-import { CHOP_REPEAT_MS, choppingTool, fallEase, fallMatrix, jiggleLean, lookKeyOf, treeChunkBoxes, treeRayHit, treeSignature, treesByLook, trunkCellsOf, VIEW_CULL_PAD } from './realmTrees3d.ts';
+import { CHOP_REPEAT_MS, choppingTool, fallEase, fallMatrix, giantTreeKey, jiggleLean, markGiant, lookKeyOf, treeChunkBoxes, treeRayHit, treeSignature, treesByLook, trunkCellsOf, VIEW_CULL_PAD } from './realmTrees3d.ts';
 
 const tree = (x: number, z: number, kind = 'oak', stage: RealmTreeView['stage'] = 'grown', y = 4): RealmTreeView => ({
   key: `${x},${y},${z}`,
@@ -18,6 +18,28 @@ const tree = (x: number, z: number, kind = 'oak', stage: RealmTreeView['stage'] 
 });
 
 describe('realm trees 3D (WG2)', () => {
+  it('G2-2: the island giant (the hollow oak landmark tree) gets the giant art, willows their own, a planted tree on that column never', () => {
+    expect(giantTreeKey({ gen: 1, seed: 7 })).toBeNull();
+    let seen = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const col = giantTreeKey({ gen: 2, seed });
+      const spot = realmLandmarks(2, seed).find((l) => l.def.spot === 'hollow_oak');
+      if (!spot) {
+        expect(col).toBeNull(); // this island has no old oak
+        continue;
+      }
+      seen++;
+      expect(col).toBe(`${spot.plot.x0},${spot.plot.z0}`);
+      const [x, z] = col!.split(',').map(Number) as [number, number];
+      const list = markGiant([tree(x, z), tree(x + 3, z), tree(x + 5, z, 'willow'), { ...tree(x, z), wild: false }], col);
+      expect(list.map((t) => t.giant === true)).toEqual([true, false, false, false]);
+      const looks = [...treesByLook(list, () => true).keys()].sort();
+      expect(looks).toEqual(['giant:full:none', 'oak:full:none', 'willow:full:none']);
+    }
+    expect(seen).toBeGreaterThanOrEqual(6);
+    expect(markGiant([tree(1, 1)], null)[0]!.giant).toBeUndefined();
+  });
+
   it('groups trees by look (one InstancedMesh each) and keeps only the chunks in view', () => {
     const list = [tree(1, 1), tree(3, 1), tree(5, 1, 'pine'), tree(1, 3, 'oak', 'stump'), tree(REALM_CHUNK + 2, 1)];
     const all = treesByLook(list, () => true);

@@ -1,0 +1,7 @@
+room id after goGrand: -1
+room id after the lift: -11
+landing yaw 0: calls 97 tris 118102
+landing yaw 1.6: calls 74 tris 110152
+landing yaw 3.2: calls 99 tris 118874
+landing yaw 4.8: calls 71 tris 109368
+errors: 0 

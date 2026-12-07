@@ -218,6 +218,8 @@ export interface TavernState {
   notable?: NotableState;
   /** GT9: when the botanist last came (ms). Missing = never (optional, no SAVE bump). */
   botanistAt?: number;
+  /** WG8b: when the Angler last came (ms). Missing = never (optional, no SAVE bump). */
+  anglerAt?: number;
   /** FH3: when the house critic last came (ms). Missing = never (optional, no SAVE bump). */
   criticAt?: number;
   /** FH3: the house critic's last review (visitors.ts). Missing = none yet (optional, no SAVE bump). */

@@ -1,0 +1,10 @@
+room id after goGrand: -1
+lobby yaw 0: calls 202 tris 227323
+lobby yaw 0.8: calls 239 tris 247265
+lobby yaw 1.6: calls 172 tris 222499
+lobby yaw 2.4: calls 215 tris 247245
+lobby yaw 3.2: calls 188 tris 239907
+lobby yaw 4: calls 199 tris 227707
+lobby yaw 4.8: calls 222 tris 245341
+lobby yaw 5.6: calls 177 tris 221191
+errors: 0 

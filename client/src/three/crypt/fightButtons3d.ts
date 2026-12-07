@@ -54,7 +54,8 @@ export function createFightButtons3d(ui: HTMLElement, place: 'crypt' | 'mine', h
   dodge.type = 'button';
   dodge.title = 'Dodge roll: a moment of safety [Space]';
   dodge.setAttribute('aria-label', 'Dodge');
-  dodge.append(rollIcon(), el('span', 'key-hint', 'Space'));
+  // RT1 (FIXLIST M-2): the roll arrow alone read as a 'refresh' button: the word 'Roll' sits under it, always.
+  dodge.append(rollIcon(), el('span', 'key-hint', 'Space'), el('span', 'fb3d-act-label fb3d-roll-label', 'Roll'));
   wrap.append(dodge, attack);
   ui.append(wrap);
 

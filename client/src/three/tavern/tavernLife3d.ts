@@ -11,6 +11,7 @@ import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { YAW } from '../core/facing.ts';
+import { haptic } from '../core/haptics3d.ts';
 import type { Particles3d } from '../core/particles3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
@@ -428,6 +429,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       case 'served':
         // SERVING LOOP 4 DEC: a puff of foam where a mug lands, a curl of steam over a plate (the clink sound is audioMap3d 'serve').
         h.particles?.burst(isDrinkId(e.item) ? 'foam' : 'steam', e.spot.x / U, SERVED_FOAM_Y, e.spot.y / U, 8);
+        haptic('serve'); // HF1: a soft tick as the mug lands (the pay buzz follows when the coins reach the pill)
         void store.refresh();
         break;
       case 'tap_empty':

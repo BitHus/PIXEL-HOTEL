@@ -2,6 +2,7 @@
 // class method of the same name did (R1 split: no change in behaviour; the class delegates here).
 
 import {
+  awardPondRenown,
   gainsSince,
   CHOP_REACH_PX,
   bankCatchResult,
@@ -103,6 +104,7 @@ export const lakesideApi = {
     h.fish = next;
     let caught: FishUpdate['caught'] = null;
     let gains: GainList = [];
+    let pondRenown: FishUpdate['pondRenown'];
     if (next.phase === 'done') {
       h.fish = null;
       if (next.outcome === 'early') h.fishEarlyAt = h.now();
@@ -112,10 +114,18 @@ export const lakesideApi = {
           gains = gainsSince(h.state, res.state);
           h.commit(res.state);
           caught = { id: next.catchId, rank: next.rank, cm: next.cm, record: res.record !== null, ...(res.record ? { recordKind: res.record } : {}), ...(h.inRealm && realmWaterApi.castHome(h) ? { home: true } : {}) };
+          // WG8b: a record (or a first) out of your own pond earns its renown once.
+          if (caught.home && caught.record) {
+            const won = awardPondRenown(h.state, { homeRecord: true }, h.now());
+            if (won.gain) {
+              h.commit(won.state);
+              pondRenown = won.gain;
+            }
+          }
         }
       }
     }
-    return { session: structuredClone(next), caught, gains };
+    return { session: structuredClone(next), caught, gains, ...(pondRenown ? { pondRenown } : {}) };
   },
 
   async fishStop(h: LocalGameAPI): Promise<void> {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RunEvent, DungeonRun } from '@pixel-hotel/shared';
-import { guardianFeedback, guardianId, lodeGlowCells } from './mineGuardian.ts';
+import { guardianFeedback, guardianId, lodeGlowCells, seamGlintCells } from './mineGuardian.ts';
 
 const run = (dig: unknown): DungeonRun => ({ dig }) as unknown as DungeonRun;
 
@@ -16,6 +16,13 @@ describe('mineGuardian', () => {
     expect(lodeGlowCells(r, new Set([1, 3]), 10)).toEqual([1, 3]);
     expect(lodeGlowCells(r, new Set([1, 2, 3]), 2)).toEqual([1, 2]);
     expect(lodeGlowCells(run({ kinds: [] }), new Set(), 5)).toEqual([]);
+  });
+  it('seamGlintCells (RT3) keeps standing, seen seam nodes and respects max', () => {
+    const r = run({ kinds: ['', 'iron', '', 'iron'], seam: [1, 2, 3] });
+    expect(seamGlintCells(r, new Set([1, 2, 3]), 10)).toEqual([1, 3]);
+    expect(seamGlintCells(r, new Set([1, 2, 3]), 1)).toEqual([1]);
+    expect(seamGlintCells(r, new Set([1, 2, 3]), 0)).toEqual([]);
+    expect(seamGlintCells(run({ kinds: [] }), new Set(), 5)).toEqual([]);
   });
   it('guardianFeedback maps the three events', () => {
     expect(guardianFeedback({ t: 'guardian_down' } as RunEvent)?.toast).toMatch(/falls/);

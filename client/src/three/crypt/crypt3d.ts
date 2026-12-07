@@ -8,16 +8,14 @@
 // rolls (toward the steering finger, else the rule's choice) with a squash; 'dodged!' floats when the roll's safe window saved you. The exit choice, Resume and the result (death) use the 2D run screens. No rule here.
 import * as THREE from 'three';
 import {
-  ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_KEY_COST, DUNGEON_LIGHT_PX, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, bonusesOf, lunchBoxMaxOf, steerCellChange,
-  dungeonNavGrid, useTarget, type DungeonInput, type DungeonRun, type FoodId, type GameAPI, type RunResult, type RunUpdate,
+  ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_LIGHT_PX, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, steerCellChange,
+  dungeonNavGrid, useTarget, type DungeonInput, type DungeonRun, type GameAPI, type RunResult, type RunUpdate,
 } from '@pixel-hotel/shared';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { ActionAim, actionLabel } from './actionAim.ts';
 import { ActionRing3d } from './actionRing3d.ts';
 import { FogMemory } from '../../dungeon/fog.ts';
-import { confirmBuy } from '../../ui/confirmBuy.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
-import { createLunchPicker } from '../../ui/lunchPicker.ts';
 import { flashScreen, showExitChoice, showResume, showRunResult } from '../../ui/runScreens.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { createCameraRig } from '../core/cameraRig.ts';
@@ -31,16 +29,18 @@ import { RIM_COOL, RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
 import { floatAbove } from '../people/blocky/heights.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { createCryptHud3d } from './cryptHud3d.ts';
+import { askCryptRun } from './dailyCryptCard.ts';
 import { createFightButtons3d } from './fightButtons3d.ts';
 import { nearestOnScreen } from './cryptLayout.ts';
 import { buildDrop } from './cryptModels.ts';
 import { CryptMap3d } from './cryptMap3d.ts';
 import { CryptMobs3d } from './cryptMobs3d.ts';
 import { DodgeFx3d } from './dodgeFx3d.ts';
-import { HIT_STOP_S, playSwing, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
+import { playSwing, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
+import { hitStopS, nextNudge, type Nudge, nudgeOffset, shakeAmp } from '../core/hitFeel.ts';
+import { haptic } from '../core/haptics3d.ts';
 import { chestApproach, RenderClock, TickTrail, TickTrails } from './tickTrail.ts';
-import { moneyWords } from '../../ui/moneyWord.ts';
-import { tripCard, tripEntryLine, type TripCard } from '../core/tripCard3d.ts';
+import { tripCard, type TripCard } from '../core/tripCard3d.ts';
 import { createMoneyFly } from '../fx/moneyFly3d.ts';
 
 const U = DUNGEON_BLOCK;
@@ -53,7 +53,9 @@ const CRYPT_PHONE_BLOCKS_WIDE = 7;
 const cryptZoom = (w: number, h: number): number => (w < h ? Math.min(CRYPT_ZOOM, (14 * (w / h)) / CRYPT_PHONE_BLOCKS_WIDE) : CRYPT_ZOOM);
 /** The camera's follow slack in the crypt (share of the view height, as the mine's MINE_FOLLOW_SLACK; the rooms use FOLLOW_DEADZONE 0.16). */
 const CRYPT_FOLLOW_SLACK = 0.08;
-const FOG_COLOR = '#07060c';
+/** RT1 CRYPT NOT A VOID (FIXLIST M-2): a cool blue-grey crypt fog (was near black #07060c, read as a broken void); the ground and the dim
+ *  rock fade into it (cryptGround3d.ts). Still dark: the warm light is only the torch and the fires. */
+const FOG_COLOR = '#1f2538';
 /** At most this much real time goes into the run per frame (a stalled tab is paused by visibilitychange anyway). */
 const RUN_CATCHUP_MS = 500;
 /** The avatar torch: soft, a slow gentle flicker (warm only near you; the crypt stays cool). */
@@ -180,6 +182,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   /** Run time sent to dungeonAdvance and not answered yet (ms). */
   /** RUN 3D-3 #1: the enemies freeze until this clock time (s) after a hit. */
   let hitStopUntil = 0;
+  /** AF10: the camera nudge along the last blow (core/hitFeel.ts) and the direction of your last hit (x, z ground units). */
+  let nudge: Nudge | null = null;
+  let hitDir = { x: 0, z: 0 };
   let clockS = 0;
   const coins: Coin[] = [];
   let press: { kind: 'walk' | 'enemy' | 'chest'; id: number | null; at: Screen } | null = null;
@@ -316,20 +321,31 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         case 'hit': {
           mobs.hit(e.enemyId, { x: disp.x / U, z: disp.y / U });
           playSwing(me.c, 'swing');
-          hitStopUntil = clockS + HIT_STOP_S;
+          // AF10: a short freeze of the enemies, a nudge toward the blow (was a random shake), a faint buzz.
+          hitStopUntil = Math.max(hitStopUntil, clockS + hitStopS('hit', prefersReducedMotion()));
           aim.hit(e.enemyId, r.timeMs);
           hud.float(String(e.damage), 'dmg', enemyPoint(e.enemyId));
           h.sfx?.('punch');
+          // A killing hit buzzes once, as the kill (the gap would swallow the second).
+          if (!r.events.some((k) => k.t === 'kill' && k.enemyId === e.enemyId)) haptic('hit');
           const en = r.enemies.find((x) => x.id === e.enemyId);
-          if (en) me.c.face(Math.atan2(en.x - disp.x, en.y - disp.y));
-          shake = Math.max(shake, 0.05);
+          if (en) {
+            me.c.face(Math.atan2(en.x - disp.x, en.y - disp.y));
+            hitDir = { x: en.x - disp.x, z: en.y - disp.y };
+            nudge = nextNudge(nudge, 'hit', hitDir.x, hitDir.z, clockS, prefersReducedMotion());
+          }
           break;
         }
-        case 'enemy_hit':
+        case 'enemy_hit': {
           hud.float(`-${e.damage}`, 'hurt', avatarAt(1.9));
           flashScreen(h.ui, 120, 'hurt');
-          shake = Math.max(shake, 0.14);
+          haptic('hurt');
+          // AF10: pushed away from the enemy that hit (no direction known = the old shake).
+          const foe = r.enemies.find((x) => x.id === e.enemyId);
+          if (foe) nudge = nextNudge(nudge, 'hurt', disp.x - foe.x, disp.y - foe.y, clockS, prefersReducedMotion());
+          else shake = Math.max(shake, 0.14);
           break;
+        }
         case 'enemy_miss':
           hud.float('miss', 'miss', avatarAt(1.9));
           break;
@@ -360,6 +376,10 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           mobs.kill(e.enemyId);
           hud.float(`+${e.xp} xp`, 'xp', at);
           h.sfx?.('break');
+          // AF10: the killing blow holds a little longer and pushes a little further.
+          hitStopUntil = Math.max(hitStopUntil, clockS + hitStopS('kill', prefersReducedMotion()));
+          nudge = nextNudge(nudge, 'kill', hitDir.x, hitDir.z, clockS, prefersReducedMotion());
+          haptic('break');
           break;
         }
         case 'chest': {
@@ -373,6 +393,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           map.removeChest(e.chestId);
           toast('A mimic! The chest bites back.');
           shake = Math.max(shake, 0.18);
+          haptic('hurt');
           break;
         case 'potion':
           hud.float(`+${e.healed}`, 'heal', avatarAt(1.9));
@@ -387,6 +408,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         case 'level_up':
           toast(`Level ${e.level}!`);
           flashScreen(h.ui, 200);
+          haptic('levelUp');
           break;
         case 'drop_full':
           toast('Bag full: that one stays on the ground.');
@@ -515,15 +537,11 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     async askEnter(): Promise<void> {
       if (active) return;
       if (h.busy?.()) return toast('Finish this run first.');
-      const p = await api.getPlayer();
-      const free = p.wallet.gems < DUNGEON_KEY_COST;
-      const aim = tripEntryLine(p, 'crypt');
-      const detail = (free ? `A free run, because you have less than 10 ${moneyWords()}. Fight, open chests, bring the loot home.` : `The key costs 10 ${moneyWords()}. Fight, open chests, bring the loot home.`) + (aim ? ` ${aim}` : '');
-      const lunch = createLunchPicker(p.materials, lunchBoxMaxOf(bonusesOf(p)));
-      if (!(await confirmBuy(h.ui, { name: 'The crypt', detail, price: free ? null : DUNGEON_KEY_COST, yes: 'Enter', extra: lunch.el }))) return;
-      const r = await api.dungeonStart(lunch.chosen() as FoodId[]);
-      if (!r) return toast('The crypt cannot be entered now.');
-      await enter(r, false);
+      // RT2 TODAY'S CRYPT: the door question with the run choice (today's crypt / a random run) and the lunch box (dailyCryptCard.ts).
+      const asked = await askCryptRun(api, h.ui);
+      if (!asked) return;
+      if (!asked.run) return toast('The crypt cannot be entered now.');
+      await enter(asked.run, false);
     },
     enter,
     press(at: Screen): boolean {
@@ -689,9 +707,14 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       fogged.far = dist + 11;
       if (shake > 0) {
         shake = Math.max(0, shake - dt);
-        const a = shake * 0.35;
+        const a = shakeAmp(shake, prefersReducedMotion()); // AF10: no shake with reduced motion
         rig.camera.position.x += Math.sin(t * 70) * a;
         rig.camera.position.z += Math.cos(t * 83) * a;
+      }
+      if (nudge) {
+        const n = nudgeOffset(nudge, clockS);
+        rig.camera.position.x += n.x;
+        rig.camera.position.z += n.z;
       }
       h.popups.update(rig.toScreen(new THREE.Vector3(ax, floatAbove(me.c.headTopY()), az))); // DOLL HEIGHTS
       hud.update(dt);

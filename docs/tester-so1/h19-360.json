@@ -1,0 +1,927 @@
+{
+ "tag": "h19",
+ "W": 360,
+ "q": "&life=1&hour=19",
+ "places": [
+  {
+   "name": "spawn",
+   "turns": [
+    {
+     "calls": 54,
+     "tris": 42881,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    {
+     "calls": 50,
+     "tris": 22783,
+     "p50": 16.7,
+     "p99": 116.6,
+     "max": 116.6
+    },
+    {
+     "calls": 52,
+     "tris": 22055,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    {
+     "calls": 58,
+     "tris": 41207,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    }
+   ],
+   "far": [
+    {
+     "calls": 73,
+     "tris": 54485,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    {
+     "calls": 71,
+     "tris": 60607,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    {
+     "calls": 69,
+     "tris": 65909,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    {
+     "calls": 79,
+     "tris": 71059,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    }
+   ],
+   "probe": {
+    "cell": {
+     "x": 48,
+     "y": 9,
+     "z": 48
+    },
+    "life": {
+     "on": true,
+     "butterflies": 4,
+     "dragonflies": 4,
+     "fireflies": 0,
+     "shown": 8,
+     "calls": 2
+    },
+    "critters": {
+     "on": true,
+     "rare": null,
+     "critters": 5,
+     "kinds": {
+      "rabbit": 1,
+      "bird": 2,
+      "frog": 2
+     },
+     "shown": 5,
+     "fled": 0,
+     "parts": 48,
+     "calls": 1,
+     "rareTris": 0,
+     "rareGlow": 0
+    },
+    "road": {
+     "walkers": 0,
+     "folk": [
+      "carter",
+      "angler"
+     ],
+     "full": [
+      "carter"
+     ],
+     "fullCalls": 3,
+     "fullTris": 1373,
+     "said": 0
+    },
+    "fish": {
+     "on": true,
+     "showing": false,
+     "jumps": 3,
+     "parts": 0,
+     "calls": 0
+    },
+    "finds": {
+     "on": true,
+     "finds": 3,
+     "shown": 0,
+     "calls": 0
+    },
+    "marks": {
+     "on": true,
+     "shown": 2,
+     "tris": 264,
+     "calls": 1
+    },
+    "arrival": {
+     "on": true,
+     "seen": true,
+     "gliding": false,
+     "birds": false,
+     "sign": {
+      "x": 50,
+      "y": 9,
+      "z": 48
+     },
+     "glint": {
+      "at": {
+       "x": 49,
+       "y": 9,
+       "z": 54
+      },
+      "findId": "54,76"
+     },
+     "edge": null,
+     "parts": 8,
+     "calls": 1
+    },
+    "today": {
+     "shown": false,
+     "kept": false,
+     "lines": []
+    },
+    "pieces": {
+     "pieces": 47,
+     "meshes": 8,
+     "drawn": 29
+    },
+    "trees": {
+     "trees": 57,
+     "looks": 2,
+     "instances": 14
+    },
+    "sky": {
+     "flag": true,
+     "phase": "dusk",
+     "weather": "clear",
+     "amt": 0,
+     "rain": 0,
+     "flakes": 0,
+     "night": false
+    },
+    "zoneAc": {
+     "ctx": [
+      "running"
+     ],
+     "nodes": 626
+    }
+   }
+  },
+  {
+   "name": "well",
+   "turns": [
+    {
+     "calls": 54,
+     "tris": 42717,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    {
+     "calls": 57,
+     "tris": 44497,
+     "p50": 16.7,
+     "p99": 16.7,
+     "max": 16.7
+    },
+    {
+     "calls": 51,
+     "tris": 40053,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    {
+     "calls": 51,
+     "tris": 45043,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    }
+   ],
+   "far": [
+    {
+     "calls": 79,
+     "tris": 67689,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    {
+     "calls": 73,
+     "tris": 60385,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    {
+     "calls": 78,
+     "tris": 66379,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    {
+     "calls": 83,
+     "tris": 67465,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    }
+   ],
+   "probe": {
+    "cell": {
+     "x": 51,
+     "y": 10,
+     "z": 57
+    },
+    "life": {
+     "on": true,
+     "butterflies": 2,
+     "dragonflies": 4,
+     "fireflies": 0,
+     "shown": 6,
+     "calls": 2
+    },
+    "critters": {
+     "on": true,
+     "rare": null,
+     "critters": 6,
+     "kinds": {
+      "rabbit": 2,
+      "bird": 2,
+      "frog": 2
+     },
+     "shown": 6,
+     "fled": 1,
+     "parts": 53,
+     "calls": 1,
+     "rareTris": 0,
+     "rareGlow": 0
+    },
+    "road": {
+     "walkers": 0,
+     "folk": [
+      "carter",
+      "angler"
+     ],
+     "full": [
+      "carter"
+     ],
+     "fullCalls": 3,
+     "fullTris": 1373,
+     "said": 0
+    },
+    "fish": {
+     "on": true,
+     "showing": false,
+     "jumps": 5,
+     "parts": 0,
+     "calls": 0
+    },
+    "finds": {
+     "on": true,
+     "finds": 3,
+     "shown": 1,
+     "calls": 1
+    },
+    "marks": {
+     "on": true,
+     "shown": 3,
+     "tris": 396,
+     "calls": 1
+    },
+    "arrival": {
+     "on": true,
+     "seen": true,
+     "gliding": false,
+     "birds": false,
+     "sign": {
+      "x": 50,
+      "y": 9,
+      "z": 48
+     },
+     "glint": {
+      "at": {
+       "x": 49,
+       "y": 9,
+       "z": 54
+      },
+      "findId": "54,76"
+     },
+     "edge": null,
+     "parts": 10,
+     "calls": 1
+    },
+    "today": {
+     "shown": false,
+     "kept": false,
+     "lines": []
+    },
+    "pieces": {
+     "pieces": 47,
+     "meshes": 8,
+     "drawn": 18
+    },
+    "trees": {
+     "trees": 57,
+     "looks": 2,
+     "instances": 17
+    },
+    "sky": {
+     "flag": true,
+     "phase": "dusk",
+     "weather": "clear",
+     "amt": 0,
+     "rain": 0,
+     "flakes": 0,
+     "night": false
+    },
+    "zoneAc": {
+     "ctx": [
+      "running"
+     ],
+     "nodes": 1124
+    }
+   }
+  },
+  {
+   "name": "water",
+   "turns": [
+    {
+     "calls": 53,
+     "tris": 40797,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    {
+     "calls": 53,
+     "tris": 40657,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    {
+     "calls": 59,
+     "tris": 56095,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    {
+     "calls": 54,
+     "tris": 41317,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    }
+   ],
+   "far": [
+    {
+     "calls": 81,
+     "tris": 52665,
+     "p50": 16.7,
+     "p99": 16.7,
+     "max": 16.7
+    },
+    {
+     "calls": 80,
+     "tris": 55307,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    {
+     "calls": 79,
+     "tris": 56261,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    {
+     "calls": 73,
+     "tris": 56563,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    }
+   ],
+   "probe": {
+    "cell": {
+     "x": 56,
+     "y": 9,
+     "z": 37
+    },
+    "life": {
+     "on": true,
+     "butterflies": 2,
+     "dragonflies": 4,
+     "fireflies": 0,
+     "shown": 6,
+     "calls": 2
+    },
+    "critters": {
+     "on": true,
+     "rare": null,
+     "critters": 6,
+     "kinds": {
+      "bird": 1,
+      "rabbit": 3,
+      "frog": 2
+     },
+     "shown": 6,
+     "fled": 3,
+     "parts": 32,
+     "calls": 1,
+     "rareTris": 0,
+     "rareGlow": 0
+    },
+    "road": {
+     "walkers": 0,
+     "folk": [
+      "carter",
+      "angler"
+     ],
+     "full": [
+      "angler"
+     ],
+     "fullCalls": 5,
+     "fullTris": 1507,
+     "said": 0
+    },
+    "fish": {
+     "on": true,
+     "showing": false,
+     "jumps": 7,
+     "parts": 0,
+     "calls": 0
+    },
+    "finds": {
+     "on": true,
+     "finds": 3,
+     "shown": 0,
+     "calls": 0
+    },
+    "marks": {
+     "on": true,
+     "shown": 3,
+     "tris": 468,
+     "calls": 1
+    },
+    "arrival": {
+     "on": true,
+     "seen": true,
+     "gliding": false,
+     "birds": false,
+     "sign": {
+      "x": 50,
+      "y": 9,
+      "z": 48
+     },
+     "glint": {
+      "at": {
+       "x": 49,
+       "y": 9,
+       "z": 54
+      },
+      "findId": "54,76"
+     },
+     "edge": null,
+     "parts": 0,
+     "calls": 0
+    },
+    "today": {
+     "shown": false,
+     "kept": false,
+     "lines": []
+    },
+    "pieces": {
+     "pieces": 47,
+     "meshes": 8,
+     "drawn": 28
+    },
+    "trees": {
+     "trees": 57,
+     "looks": 2,
+     "instances": 26
+    },
+    "sky": {
+     "flag": true,
+     "phase": "dusk",
+     "weather": "clear",
+     "amt": 0,
+     "rain": 0,
+     "flakes": 0,
+     "night": false
+    },
+    "zoneAc": {
+     "ctx": [
+      "running"
+     ],
+     "nodes": 1751
+    }
+   }
+  },
+  {
+   "name": "stones",
+   "turns": [
+    {
+     "calls": 44,
+     "tris": 25526,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    {
+     "calls": 43,
+     "tris": 23082,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    {
+     "calls": 37,
+     "tris": 27034,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    {
+     "calls": 47,
+     "tris": 34886,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    }
+   ],
+   "far": [
+    {
+     "calls": 64,
+     "tris": 41896,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    {
+     "calls": 63,
+     "tris": 53130,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    {
+     "calls": 69,
+     "tris": 48596,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    {
+     "calls": 64,
+     "tris": 39278,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    }
+   ],
+   "probe": {
+    "cell": {
+     "x": 27,
+     "y": 10,
+     "z": 33
+    },
+    "life": {
+     "on": true,
+     "butterflies": 0,
+     "dragonflies": 4,
+     "fireflies": 0,
+     "shown": 4,
+     "calls": 2
+    },
+    "critters": {
+     "on": true,
+     "rare": null,
+     "critters": 6,
+     "kinds": {
+      "bird": 3,
+      "rabbit": 3
+     },
+     "shown": 6,
+     "fled": 5,
+     "parts": 45,
+     "calls": 1,
+     "rareTris": 0,
+     "rareGlow": 0
+    },
+    "road": {
+     "walkers": 0,
+     "folk": [
+      "carter",
+      "angler"
+     ],
+     "full": [],
+     "fullCalls": 0,
+     "fullTris": 0,
+     "said": 0
+    },
+    "fish": {
+     "on": true,
+     "showing": false,
+     "jumps": 9,
+     "parts": 0,
+     "calls": 0
+    },
+    "finds": {
+     "on": true,
+     "finds": 3,
+     "shown": 1,
+     "calls": 1
+    },
+    "marks": {
+     "on": true,
+     "shown": 1,
+     "tris": 204,
+     "calls": 1
+    },
+    "arrival": {
+     "on": true,
+     "seen": true,
+     "gliding": false,
+     "birds": false,
+     "sign": {
+      "x": 50,
+      "y": 9,
+      "z": 48
+     },
+     "glint": {
+      "at": {
+       "x": 49,
+       "y": 9,
+       "z": 54
+      },
+      "findId": "54,76"
+     },
+     "edge": null,
+     "parts": 0,
+     "calls": 0
+    },
+    "today": {
+     "shown": false,
+     "kept": false,
+     "lines": []
+    },
+    "pieces": {
+     "pieces": 47,
+     "meshes": 8,
+     "drawn": 8
+    },
+    "trees": {
+     "trees": 57,
+     "looks": 1,
+     "instances": 15
+    },
+    "sky": {
+     "flag": true,
+     "phase": "dusk",
+     "weather": "clear",
+     "amt": 0,
+     "rain": 0,
+     "flakes": 0,
+     "night": false
+    },
+    "zoneAc": {
+     "ctx": [
+      "running"
+     ],
+     "nodes": 2400
+    }
+   }
+  },
+  {
+   "name": "marsh",
+   "turns": [
+    {
+     "calls": 31,
+     "tris": 37092,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    {
+     "calls": 32,
+     "tris": 50764,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    {
+     "calls": 31,
+     "tris": 42860,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    {
+     "calls": 39,
+     "tris": 34246,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    }
+   ],
+   "far": [
+    {
+     "calls": 60,
+     "tris": 56736,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    {
+     "calls": 57,
+     "tris": 48924,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    {
+     "calls": 53,
+     "tris": 57480,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    },
+    {
+     "calls": 51,
+     "tris": 62140,
+     "p50": 16.7,
+     "p99": 16.8,
+     "max": 16.8
+    }
+   ],
+   "probe": {
+    "cell": {
+     "x": 70,
+     "y": 10,
+     "z": 71
+    },
+    "life": {
+     "on": true,
+     "butterflies": 0,
+     "dragonflies": 0,
+     "fireflies": 0,
+     "shown": 0,
+     "calls": 0
+    },
+    "critters": {
+     "on": true,
+     "rare": null,
+     "critters": 1,
+     "kinds": {
+      "bird": 1
+     },
+     "shown": 1,
+     "fled": 8,
+     "parts": 7,
+     "calls": 1,
+     "rareTris": 0,
+     "rareGlow": 0
+    },
+    "road": {
+     "walkers": 0,
+     "folk": [
+      "carter",
+      "angler"
+     ],
+     "full": [],
+     "fullCalls": 0,
+     "fullTris": 0,
+     "said": 0
+    },
+    "fish": {
+     "on": true,
+     "showing": false,
+     "jumps": 10,
+     "parts": 0,
+     "calls": 0
+    },
+    "finds": {
+     "on": true,
+     "finds": 3,
+     "shown": 0,
+     "calls": 0
+    },
+    "marks": {
+     "on": true,
+     "shown": 4,
+     "tris": 456,
+     "calls": 1
+    },
+    "arrival": {
+     "on": true,
+     "seen": true,
+     "gliding": false,
+     "birds": false,
+     "sign": {
+      "x": 50,
+      "y": 9,
+      "z": 48
+     },
+     "glint": {
+      "at": {
+       "x": 49,
+       "y": 9,
+       "z": 54
+      },
+      "findId": "54,76"
+     },
+     "edge": null,
+     "parts": 0,
+     "calls": 0
+    },
+    "today": {
+     "shown": false,
+     "kept": false,
+     "lines": []
+    },
+    "pieces": {
+     "pieces": 47,
+     "meshes": 8,
+     "drawn": 0
+    },
+    "trees": {
+     "trees": 57,
+     "looks": 1,
+     "instances": 22
+    },
+    "sky": {
+     "flag": true,
+     "phase": "dusk",
+     "weather": "clear",
+     "amt": 0,
+     "rain": 0,
+     "flakes": 0,
+     "night": false
+    },
+    "zoneAc": {
+     "ctx": [
+      "running"
+     ],
+     "nodes": 3241
+    }
+   }
+  }
+ ],
+ "entryText": "Lv 1 | 100 | Your land! The signpost by the door points the way. | 3 | Your land | Ruined mill, north-east | Standing stones, north-west | Marsh cairn, south-east | Jump | Punch | To the tavern | This land is yours | Dig it, build on it, plant it. It stays the way you leave it.",
+ "walk_well": {
+  "calls": 54,
+  "tris": 43657,
+  "p50": 16.7,
+  "p99": 16.8,
+  "max": 16.8
+ },
+ "walk_water": {
+  "calls": 60,
+  "tris": 45509,
+  "p50": 16.7,
+  "p99": 50,
+  "max": 50
+ },
+ "walk_stones": {
+  "calls": 57,
+  "tris": 49115,
+  "p50": 16.7,
+  "p99": 16.8,
+  "max": 16.8
+ },
+ "walk_marsh": {
+  "calls": 46,
+  "tris": 26614,
+  "p50": 16.7,
+  "p99": 16.8,
+  "max": 16.8
+ },
+ "fishForced": {
+  "on": true,
+  "showing": false,
+  "jumps": 10,
+  "parts": 0,
+  "calls": 0
+ },
+ "log": []
+}

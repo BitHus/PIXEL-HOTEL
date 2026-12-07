@@ -5,7 +5,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { paletteColor, REALM_CHUNK, realmPiecesStanding, type PaletteName, type RealmGrid } from '@pixel-hotel/shared';
-import { box, cyl } from '../kit.ts';
+import { hex } from '../kit.ts';
+import { softBoxGeometry } from './boxBatch.ts';
 
 /** The bloom colour of a flower patch kind. */
 export const FLOWER_COLORS: Readonly<Record<string, PaletteName>> = {
@@ -40,58 +41,129 @@ export function setLanternGlow(k: number | null): void {
   LANTERN_GLASS.emissiveIntensity = k === null ? LANTERN_GLOW_BASE : LANTERN_GLOW_DAY + (LANTERN_GLOW_NIGHT - LANTERN_GLOW_DAY) * Math.max(0, Math.min(1, k));
 }
 
-/** One template: its meshes merged per material (positions in block units, the foot at y 0, centred on the cell). */
+/** G2-2: the ONE body material of the pieces (vertex colours from the palette names the parts were drawn with). */
+const BODY = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
+const matCache = new Map<PaletteName, THREE.MeshStandardMaterial>();
+const PAL_OF = new Map<THREE.Material, PaletteName>();
+/** A stand-in material that only carries its palette name into the merge (never drawn). */
+const pmat = (n: PaletteName): THREE.MeshStandardMaterial => {
+  let m = matCache.get(n);
+  if (!m) {
+    matCache.set(n, (m = new THREE.MeshStandardMaterial()));
+    PAL_OF.set(m, n);
+  }
+  return m;
+};
+
+/** G2-2: a SOFT box part (chamfered, boxBatch.ts softBoxGeometry, 44 tris); y = its BOTTOM. */
+function sbox(g: THREE.Object3D, w: number, h: number, d: number, m: PaletteName | THREE.Material, x = 0, y = 0, z = 0, ry = 0): THREE.Mesh {
+  const mesh = new THREE.Mesh(softBoxGeometry(), typeof m === 'string' ? pmat(m) : m);
+  mesh.scale.set(w, h, d);
+  mesh.position.set(x, y + h / 2, z);
+  mesh.rotation.y = ry;
+  g.add(mesh);
+  return mesh;
+}
+
+/** A 6-sided log (24 tris) along y before its turn; y = its BOTTOM. */
+function pcyl(g: THREE.Object3D, rTop: number, rBottom: number, h: number, m: PaletteName, x = 0, y = 0, z = 0, sides = 6): THREE.Mesh {
+  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rTop, rBottom, h, sides), pmat(m));
+  mesh.position.set(x, y + h / 2, z);
+  g.add(mesh);
+  return mesh;
+}
+
+/** A plain box (12 tris) for thin stems; y = its BOTTOM. */
+function pbox(g: THREE.Object3D, w: number, h: number, d: number, m: PaletteName | THREE.Material, x = 0, y = 0, z = 0, rz = 0, rx = 0): THREE.Mesh {
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), typeof m === 'string' ? pmat(m) : m);
+  mesh.position.set(x, y + h / 2, z);
+  mesh.rotation.set(rx, 0, rz);
+  g.add(mesh);
+  return mesh;
+}
+
+/**
+ * One template: its meshes merged per material (positions in block units, the foot at y 0, centred on the cell). G2-2 redo: chunkier and
+ * cheaper (soft boxes and 6-sided logs instead of 300-triangle rounded boxes): a lantern post on a stone foot with a roofed lamp, a
+ * woodpile of 6 logs with pale cut ends and an axe in the chopping block, reeds with brown cattails, flower patches with leaves.
+ */
 function buildTemplate(t: NonNullable<ReturnType<typeof pieceTemplate>>): Part[] {
   const g = new THREE.Group();
   const bloom = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 });
   if (t === 'lantern_post') {
-    box(g, 0.16, 1.15, 0.16, 'walnut', 0, 0, 0, 0);
-    box(g, 0.34, 0.08, 0.34, 'slate', 0, 1.15, 0, 0);
-    box(g, 0.24, 0.26, 0.24, LANTERN_GLASS, 0, 1.23, 0, 0);
-    box(g, 0.3, 0.06, 0.3, 'slate', 0, 1.49, 0, 0);
+    sbox(g, 0.36, 0.16, 0.36, 'silver');
+    sbox(g, 0.18, 1.16, 0.18, 'walnut', 0, 0.12);
+    sbox(g, 0.3, 0.06, 0.3, 'slate', 0, 1.2);
+    sbox(g, 0.24, 0.26, 0.24, LANTERN_GLASS, 0, 1.25);
+    sbox(g, 0.4, 0.1, 0.4, 'slate', 0, 1.5);
+    sbox(g, 0.2, 0.08, 0.2, 'slate', 0, 1.6);
   } else if (t === 'woodpile') {
-    for (const [x, y, z] of [
-      [-0.2, 0, 0],
-      [0, 0, 0],
-      [0.2, 0, 0],
-      [-0.1, 0.17, 0],
-      [0.1, 0.17, 0],
-      [0, 0.34, 0],
+    for (const [x, y] of [
+      [-0.22, 0],
+      [0, 0],
+      [0.22, 0],
+      [-0.11, 0.19],
+      [0.11, 0.19],
+      [0, 0.38],
     ] as const) {
-      const log = cyl(g, 0.1, 0.1, 0.7, 'oak', x, y + 0.1, z, 6);
+      const log = pcyl(g, 0.11, 0.11, 0.66, 'oak', x, 0, -0.08, 6);
       log.rotation.x = Math.PI / 2;
-      log.position.y = y + 0.1;
+      log.position.y = y + 0.11;
+      const end = pcyl(g, 0.085, 0.085, 0.02, 'sand', x, 0, 0.26, 6);
+      end.rotation.x = Math.PI / 2;
+      end.position.y = y + 0.11;
     }
+    // The chopping block beside the pile with the axe in it.
+    sbox(g, 0.3, 0.22, 0.3, 'oak', 0.36, 0, 0.3);
+    pbox(g, 0.05, 0.36, 0.05, 'walnut', 0.36, 0.2, 0.3, -0.45);
+    sbox(g, 0.18, 0.1, 0.05, 'steel', 0.3, 0.2, 0.3, 0);
   } else if (t === 'reeds') {
-    for (const [x, z, h] of [
-      [-0.18, -0.1, 0.9],
-      [0.05, 0.12, 1.1],
-      [0.2, -0.15, 0.75],
-      [-0.05, 0.25, 0.65],
+    for (const [x, z, h, lean] of [
+      [-0.18, -0.1, 0.9, 0.08],
+      [0.05, 0.12, 1.12, -0.05],
+      [0.2, -0.15, 0.78, -0.12],
+      [-0.05, 0.25, 0.66, 0.1],
+      [0.22, 0.2, 0.55, -0.16],
     ] as const) {
-      box(g, 0.05, h, 0.05, 'green', x, 0, z, 0);
-      box(g, 0.08, 0.2, 0.08, 'walnut', x, h - 0.05, z, 0);
+      pbox(g, 0.05, h, 0.05, 'green', x, 0, z, lean);
+      sbox(g, 0.1, 0.22, 0.1, 'walnut', x - Math.sin(lean) * h, h * Math.cos(lean) - 0.08, z);
     }
+    pbox(g, 0.18, 0.5, 0.04, 'lime', -0.02, 0, -0.02, 0.35, 0.2); // one broad blade
   } else {
     for (const [x, z, h] of [
-      [-0.2, -0.15, 0.22],
-      [0.15, 0.1, 0.3],
-      [-0.05, 0.22, 0.18],
+      [-0.2, -0.15, 0.24],
+      [0.15, 0.1, 0.32],
+      [-0.05, 0.22, 0.2],
+      [0.24, -0.2, 0.18],
     ] as const) {
-      box(g, 0.04, h, 0.04, 'forest', x, 0, z, 0);
-      box(g, 0.13, 0.08, 0.13, bloom, x, h, z, 0);
+      pbox(g, 0.04, h, 0.04, 'forest', x, 0, z);
+      sbox(g, 0.16, 0.1, 0.16, bloom, x, h, z, 0.4);
+      sbox(g, 0.06, 0.06, 0.06, 'gold', x, h + 0.08, z);
     }
+    sbox(g, 0.3, 0.06, 0.16, 'green', -0.02, 0, 0.0, 0.6); // leaves at the foot
+    sbox(g, 0.22, 0.06, 0.14, 'green', 0.12, 0, -0.08, -0.5);
   }
   g.updateMatrixWorld(true);
+  // G2-2: every plain palette part goes into ONE vertex-coloured body (one draw call a template); the lantern glass (its own glow) and
+  // the flower blooms (a colour per instance) stay their own meshes.
   const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  const col = new THREE.Color();
   g.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     const geo = (o.geometry as THREE.BufferGeometry).clone().applyMatrix4(o.matrixWorld);
     const ni = geo.index ? geo.toNonIndexed() : geo;
     for (const k of Object.keys(ni.attributes)) if (k !== 'position' && k !== 'normal') ni.deleteAttribute(k);
-    const list = byMat.get(o.material as THREE.Material) ?? [];
+    const pal = PAL_OF.get(o.material as THREE.Material);
+    if (pal) {
+      col.set(hex(pal));
+      const cols = new Float32Array(ni.getAttribute('position').count * 3);
+      for (let i = 0; i < cols.length; i += 3) cols.set([col.r, col.g, col.b], i);
+      ni.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+    }
+    const m = pal ? BODY : (o.material as THREE.Material);
+    const list = byMat.get(m) ?? [];
     list.push(ni);
-    byMat.set(o.material as THREE.Material, list);
+    byMat.set(m, list);
   });
   return [...byMat].map(([m, geos]) => ({ geo: mergeGeometries(geos)!, mat: m, tint: m === bloom }));
 }
@@ -102,6 +174,11 @@ const templateOf = (t: NonNullable<ReturnType<typeof pieceTemplate>>): Part[] =>
   if (!p) templates.set(t, (p = buildTemplate(t)));
   return p;
 };
+
+/** G2-2: triangles of one piece of a template (all its merged parts). */
+export function templateTris(t: NonNullable<ReturnType<typeof pieceTemplate>>): number {
+  return templateOf(t).reduce((n, p) => n + (p.geo.index ? p.geo.index.count : p.geo.getAttribute('position').count) / 3, 0);
+}
 
 /** G2-1: the column chunk size the pieces are culled by (the realm's REALM_CHUNK). */
 export const PIECE_CHUNK = REALM_CHUNK;

@@ -35,6 +35,8 @@ export * from './waterFish.ts';
 // WA4 = the surroundings (biome) of a water body: what the place brings to the hook.
 export * from './waterBiome.ts';
 export * from './pondStock.ts';
+// WG8b = pond charm (garden view appeal, pond renown one-offs).
+export * from './pondCharm.ts';
 // C3 = toy blocks on the realm grid (song notes, the spring under the feet).
 export * from './toys.ts';
 // WG12 = first landmarks (fixed list, found once each, xp + one decor piece).

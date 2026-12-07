@@ -1,5 +1,5 @@
 // WG2 TREE ART (artist 2 Dec, docs/PLAN-WORLD-GAMEPLAY.md WG2, docs/ART-FURNITURE-3D.md CH1-CH8): the realm trees as CHUNKY
-// rounded-blob builders in the doll / furniture shape language. 5 art kinds (oak, pine, birch, fruit, giant landmark) x stages
+// rounded-blob builders in the doll / furniture shape language. 6 art kinds (oak, pine, birch, fruit, giant landmark, G2-2 willow) x stages
 // (sapling, young, full) + a stump. Every kind/stage is ONE BufferGeometry (vertex colours, smooth soft blobs, a `sway` weight
 // attribute), cached, so the realm view draws each kind/stage as one InstancedMesh with ONE shared material (treeMaterial):
 // per-instance yaw / scale / tint come from treeVariation (seeded by the cell, no rng). y = 0 is the host block's top face, the
@@ -10,12 +10,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 
-export type TreeArtKind = 'oak' | 'pine' | 'birch' | 'fruit' | 'giant';
+export type TreeArtKind = 'oak' | 'pine' | 'birch' | 'fruit' | 'giant' | 'willow';
 export type TreeStage = 'sapling' | 'young' | 'full' | 'stump';
 /** The fruit (or berry / blossom) a fruit-kind tree carries; 'none' = picked bare. */
 export type TreeFruit = 'apple' | 'pear' | 'plum' | 'rowan' | 'blossom' | 'none';
 
-export const TREE_ART_KINDS: readonly TreeArtKind[] = ['oak', 'pine', 'birch', 'fruit', 'giant'];
+export const TREE_ART_KINDS: readonly TreeArtKind[] = ['oak', 'pine', 'birch', 'fruit', 'giant', 'willow'];
 export const TREE_STAGES: readonly TreeStage[] = ['sapling', 'young', 'full', 'stump'];
 /** Triangle cap per geometry (one tree on screen many times: keep it cheap). */
 export const TREE_TRI_BUDGET = 600;
@@ -30,6 +30,7 @@ const BARK: Record<TreeArtKind, Ramp> = {
   birch: R('sand', 'cream', 'white'),
   fruit: R('walnut', 'oak', 'tan'),
   giant: R('walnut', 'oak', 'sand'),
+  willow: R('walnut', 'clay', 'tan'), // G2-2: a greyer, softer bark than the oak
 };
 const LEAF: Record<TreeArtKind, Ramp> = {
   oak: R('forest', 'green', 'lime'),
@@ -37,7 +38,10 @@ const LEAF: Record<TreeArtKind, Ramp> = {
   birch: R('green', 'lime', 'butter'),
   fruit: R('forest', 'green', 'lime'),
   giant: R('pine', 'forest', 'green'), // L6 (3 Dec): deep green like the other crowns (was gold); the landmark reads by its size and a few warm leaves
+  willow: R('forest', 'green', 'lime'),
 };
+/** G2-2 willow drapes: green sides, lime tops, BUTTER on the underside, so every hanging strand ends in a pale gold tip (0 extra tris). */
+const DRAPE = R('butter', 'green', 'lime');
 // DEV ONLY (R4 owner question, three-models.html?giantLeaf=green): the giant with the oak's green ramp, for a side-by-side. Never in the game.
 if (typeof location !== 'undefined' && location.pathname.endsWith('three-models.html') && new URLSearchParams(location.search).get('giantLeaf') === 'green') LEAF.giant = R('forest', 'green', 'lime');
 const FRUIT: Record<Exclude<TreeFruit, 'none'>, Ramp> = {
@@ -61,7 +65,8 @@ export function treeArtKind(id: string): { kind: TreeArtKind; fruit: TreeFruit }
     case 'birch': case 'silver_birch': return { kind: 'birch', fruit: 'none' };
     case 'apple': case 'pear': case 'plum': case 'rowan': return { kind: 'fruit', fruit: id };
     case 'giant': case 'old_oak': case 'hollow_oak': case 'bee_tree': return { kind: 'giant', fruit: 'none' };
-    default: return { kind: 'oak', fruit: 'none' }; // oak, willow, hazel, red_maple ... until they get their own art
+    case 'willow': return { kind: 'willow', fruit: 'none' };
+    default: return { kind: 'oak', fruit: 'none' }; // oak, hazel, red_maple ... until they get their own art
   }
 }
 
@@ -70,9 +75,12 @@ export function treeArtStage(stage: 'sprout' | 'young' | 'grown' | 'stump'): Tre
   return stage === 'sprout' ? 'sapling' : stage === 'grown' ? 'full' : stage;
 }
 
-/** Everything the realm view needs for one RealmTreeView: the cached geometry key parts. */
-export function treeLook(view: { kind: string; stage: 'sprout' | 'young' | 'grown' | 'stump' }): { kind: TreeArtKind; stage: TreeStage; fruit: TreeFruit } {
-  const { kind, fruit } = treeArtKind(view.kind);
+/**
+ * Everything the realm view needs for one RealmTreeView: the cached geometry key parts. `giant` (G2-2, set by the realm view on the
+ * island's old giant oak, the hollow oak landmark) draws the giant art whatever the rule kind says.
+ */
+export function treeLook(view: { kind: string; stage: 'sprout' | 'young' | 'grown' | 'stump'; giant?: boolean }): { kind: TreeArtKind; stage: TreeStage; fruit: TreeFruit } {
+  const { kind, fruit } = view.giant ? { kind: 'giant' as const, fruit: 'none' as const } : treeArtKind(view.kind);
   return { kind, stage: treeArtStage(view.stage), fruit };
 }
 
@@ -203,7 +211,12 @@ function blob(o: BlobOpts, ramp: Ramp): THREE.BufferGeometry {
 // ---------- the kinds ----------
 
 type Parts = THREE.BufferGeometry[];
-interface Built { parts: Parts; swayFrom: number }
+interface Built {
+  parts: Parts;
+  swayFrom: number;
+  /** A kind's own sway weight per vertex (0..1; the willow's drape tips); default = by height from swayFrom. */
+  swayAt?: (x: number, y: number, z: number, top: number) => number;
+}
 
 /** Scale a blob's sizes and place (a young tree is the full tree, smaller, with fewer blobs). */
 function sc(o: BlobOpts, s: number): BlobOpts {
@@ -323,6 +336,44 @@ function giant(s: number, blobs: number, detail: boolean): Built {
   return { parts, swayFrom: 1.6 * s };
 }
 
+/** G2-2 WILLOW: the low dome (wide, flat; a smaller top blob) and its hanging drapes round the rim, by angle (rad, 0 = +x, PI/2 = the
+ * camera side) and length. The front keeps a gap so the leaning trunk shows. */
+const WILLOW_DOME: BlobOpts[] = [
+  { w: 2.1, h: 0.86, d: 1.95, r: 0.36, y: 1.22 },
+  { w: 1.3, h: 0.58, d: 1.2, r: 0.24, n: 8, x: -0.12, y: 1.86, z: 0.04, ry: 0.4 },
+];
+const WILLOW_DRAPES: readonly [number, number][] = [
+  [0.2, 1.06], [1.05, 0.8], [2.1, 1.12], [2.85, 0.9], [3.85, 1.08], [5.15, 0.94],
+];
+/** Below this height a willow vertex out on the rim is a drape (its tip sways most). */
+const WILLOW_DRAPE_TOP = 1.45;
+
+function willow(s: number, domes: number, drapes: number): Built {
+  const parts: Parts = [];
+  parts.push(blob(trunk({ w: 0.44, wt: 0.3, h: 1.3, d: 0.42, dt: 0.3, rz: 0.14, x: -0.06 }, s), BARK.willow));
+  if (s >= 1) parts.push(blob({ w: 0.44, wt: 0.2, h: 0.18, d: 0.2, n: 6, x: 0.18, z: 0.14, ry: -0.6 }, BARK.willow)); // root
+  for (const b of WILLOW_DOME.slice(0, domes)) parts.push(blob(sc(b, s), LEAF.willow));
+  for (const [a, len] of WILLOW_DRAPES.slice(0, drapes)) {
+    const L = len * s;
+    const top = (WILLOW_DRAPE_TOP + 0.12) * s;
+    parts.push(
+      blob(
+        // A strand: thin at the tip, wider where it joins the dome, the tip flared a little outward (rx), so it reads as hanging leaves.
+        { w: 0.2 * s, wt: 0.46 * s, h: L, d: 0.14 * s, dt: 0.3 * s, r: 0.06 * s, n: 6, x: Math.cos(a) * 1.0 * s, y: top - L, z: Math.sin(a) * 0.88 * s, ry: -(a + Math.PI / 2), rx: 0.14 },
+        DRAPE,
+      ),
+    );
+  }
+  // The drapes hang from the rim: their sway grows toward the tip (a tip moves most), the dome sways by height as every crown does.
+  const swayAt = (x: number, y: number, z: number, top: number): number => {
+    const out = Math.hypot(x / 0.98, z / 0.86) > 0.62 * s;
+    if (out && y < WILLOW_DRAPE_TOP * s) return Math.min(1, 0.45 + ((WILLOW_DRAPE_TOP * s - y) / (WILLOW_DRAPE_TOP * s)) * 0.9);
+    const from = 1.0 * s;
+    return top > from ? Math.min(1, Math.max(0, (y - from) / (top - from))) : 0;
+  };
+  return { parts, swayFrom: 1.0 * s, swayAt };
+}
+
 /** Every kind's sapling: a soil mound, a stem of the kind's bark and two small leaf blobs (pine: two tiny tiers). */
 function sapling(kind: TreeArtKind): Built {
   const parts: Parts = [];
@@ -366,6 +417,7 @@ function build(kind: TreeArtKind, stage: TreeStage, fruit: TreeFruit): Built {
     case 'birch': return full ? birch(1, 4, true) : birch(0.58, 2, false);
     case 'fruit': return full ? fruitTree(1, 4, fruit, 5) : fruitTree(0.6, 2, fruit === 'none' ? 'none' : 'blossom', 3);
     case 'giant': return full ? giant(1, 5, true) : giant(0.5, 3, false);
+    case 'willow': return full ? willow(1, 2, 6) : willow(0.6, 1, 4);
   }
 }
 
@@ -383,7 +435,7 @@ export function treeGeometry(kind: TreeArtKind, stage: TreeStage, fruit?: TreeFr
   const key = `${kind}:${stage}:${f}`;
   const had = cache.get(key);
   if (had) return had;
-  const { parts, swayFrom } = build(kind, stage, f);
+  const { parts, swayFrom, swayAt } = build(kind, stage, f);
   const g = mergeGeometries(parts, false)!; // indexed, smooth normals per blob (soft pillows), parts never share vertices
   for (const p of parts) p.dispose();
   g.computeBoundingBox();
@@ -398,6 +450,10 @@ export function treeGeometry(kind: TreeArtKind, stage: TreeStage, fruit?: TreeFr
   const sway = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) {
     const y = pos.getY(i);
+    if (swayAt) {
+      sway[i] = swayAt(pos.getX(i), y, pos.getZ(i), top);
+      continue;
+    }
     sway[i] = top > swayFrom ? Math.min(1, Math.max(0, (y - swayFrom) / (top - swayFrom))) : 0;
   }
   g.setAttribute('sway', new THREE.Float32BufferAttribute(sway, 1));

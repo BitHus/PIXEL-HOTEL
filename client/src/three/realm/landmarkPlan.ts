@@ -10,17 +10,17 @@
 // tap point, chunk cull box per landmark); layerParts = what is drawn. Boxes only, world coordinates, Endesga names. No three.js. The 3D
 // side is realmLandmarks3d.ts.
 import { getCell, type LandmarkDef, type LandmarkSpot, pavedColumn, R2_COBBLE, R2_PLANKS, R2_THATCH, R_AIR, R_STONE, R_WATER, REALM_CHUNK, type RealmGrid, type RealmPlot, topSolid } from '@pixel-hotel/shared';
-import { BOX_TRIS, type BoxPart } from './boxBatch.ts';
+import { type BoxPart, SOFT_BOX_TRIS } from './boxBatch.ts';
 
 /** A dressing part: a box in world coordinates; `lift` brightens it (a candle flame, a faint rune glow). */
 export interface LandmarkPart extends BoxPart {
   lift?: number;
 }
 
-/** The art doc's triangle budget per model (ART-ISLAND-LOOKS items 3-5, 7-9); the gate's is ours (small). */
-export const LANDMARK_TRIS: Readonly<Record<string, number>> = { well: 500, path: 300, standing_stones: 500, ruined_mill: 900, watch_ruin: 600, cairn: 350, hollow_oak: 0, marker: 120 };
-/** The whole layer (every dressing + every marker) in the worst land: under half of the life layer's +2,500 (PLAN-LIVELY-WORLDS 3). */
-export const LANDMARK_LAYER_TRIS = 1152;
+/** G2-2: every part is a SOFT box (chamfered edges, the chunky rounded look; boxBatch.ts softBoxGeometry): its triangles. */
+export const LANDMARK_PART_TRIS = SOFT_BOX_TRIS;
+/** The triangle budget per model (ART-ISLAND-LOOKS items 3-5, 7-9; G2-2 soft parts: the stones, gate, cairn and marker got room). */
+export const LANDMARK_TRIS: Readonly<Record<string, number>> = { well: 500, path: 400, standing_stones: 700, ruined_mill: 900, watch_ruin: 600, cairn: 400, hollow_oak: 0, marker: 176 };
 /** The card opens only for a landmark the avatar stands this near (columns, Chebyshev to its plot); a far tap stays a walk. Look only. */
 export const LANDMARK_NEAR = 12;
 /** An open card closes when the avatar is this far from its landmark (columns). */
@@ -309,11 +309,10 @@ export function markerSpot(g: RealmGrid, plot: RealmPlot, ring = 1, avoid?: (x: 
 export function markerParts(at: Pt3, found: boolean): LandmarkPart[] {
   const x = at.x + 0.5;
   const z = at.z + 0.5;
-  return [
-    P(x, at.y + 0.1, z, 0.34, 0.2, 0.34, 'silver'),
-    P(x, at.y + 0.75, z, 0.07, 1.3, 0.07, 'walnut'),
-    found ? P(x + 0.2, at.y + 1.22, z, 0.34, 0.24, 0.03, 'gold', { lift: 1.15 }) : P(x + 0.05, at.y + 0.55, z, 0.07, 0.4, 0.08, 'slate'),
-  ];
+  const base = [P(x, at.y + 0.13, z, 0.42, 0.26, 0.4, 'silver'), P(x, at.y + 0.78, z, 0.09, 1.3, 0.09, 'walnut')];
+  if (!found) return [...base, P(x + 0.06, at.y + 0.6, z, 0.1, 0.44, 0.11, 'slate')];
+  // Found (G2-2): the pennant up in gold and a small oak plaque on the stone's front (the camera side).
+  return [...base, P(x + 0.22, at.y + 1.24, z, 0.38, 0.26, 0.04, 'gold', { lift: 1.15 }), P(x, at.y + 0.17, z + 0.22, 0.28, 0.16, 0.04, 'oak')];
 }
 
 /** The tap card of a landmark: its name, its lore line, and found or how to find it. */
@@ -346,11 +345,15 @@ export function popScale(ms: number, still: boolean): number {
 /** Triangles a landmark's dressing costs (the mill counts its sails). */
 export function dressingTris(d: LandmarkDressing | null): number {
   if (!d) return 0;
-  return (d.parts.length + (d.hub ? millSails(d.hub, 0).length : 0)) * BOX_TRIS;
+  return (d.parts.length + (d.hub ? millSails(d.hub, 0).length : 0)) * LANDMARK_PART_TRIS;
 }
 
-/** The most box parts the whole landmark layer can draw (seven landmarks + markers; = LANDMARK_LAYER_TRIS / 12). */
+/** The most parts the whole landmark layer can draw (seven landmarks + markers). */
 export const LANDMARK_PARTS_MAX = 96;
+/** The whole layer (every dressing + every marker) at most: 96 soft parts = 4,224 triangles, ONE draw call (G2-2; 1,152 as plain boxes). */
+export const LANDMARK_LAYER_TRIS = LANDMARK_PARTS_MAX * LANDMARK_PART_TRIS;
+/** A found marker's parts (stone, pole, gold pennant, plaque); an unfound one has 3. */
+export const MARKER_PARTS_MAX = 4;
 
 /** An axis box in world blocks (the 3D side makes a THREE.Box3 of it). */
 export interface PlanBox {
@@ -409,10 +412,10 @@ export function plotAway(plot: RealmPlot, x: number, z: number): number {
 
 /** Box parts an entry draws: its dressing (+ the mill's sails) when `dressed`, and its marker. */
 export function entryParts(e: LandmarkEntry, dressed = true): number {
-  return (dressed && e.dressing ? e.dressing.parts.length + (e.dressing.hub ? millSails(e.dressing.hub, 0).length : 0) : 0) + (e.marker ? 3 : 0);
+  return (dressed && e.dressing ? e.dressing.parts.length + (e.dressing.hub ? millSails(e.dressing.hub, 0).length : 0) : 0) + (e.marker ? MARKER_PARTS_MAX : 0);
 }
 
 /** Triangles of the whole layer with everything in view. */
 export function layerTris(entries: readonly LandmarkEntry[]): number {
-  return entries.reduce((n, e) => n + entryParts(e), 0) * BOX_TRIS;
+  return entries.reduce((n, e) => n + entryParts(e), 0) * LANDMARK_PART_TRIS;
 }

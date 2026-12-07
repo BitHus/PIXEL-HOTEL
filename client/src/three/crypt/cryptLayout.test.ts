@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateFloor, type DungeonMap } from '@pixel-hotel/shared';
-import { CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, SIDES, canSee, capLips, easeToward, floorCells, lowWall, gateAcrossX, nearestOnScreen, propLook, torchCells, wallCells, wallCut, wallNorth } from './cryptLayout.ts';
+import { CRYPT_GHOST_RING, CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, SIDES, ghostCells, canSee, capLips, easeToward, floorCells, lowWall, gateAcrossX, nearestOnScreen, propLook, torchCells, wallCells, wallCut, wallNorth } from './cryptLayout.ts';
 
 describe('crypt 3D layout', () => {
   const plan = generateFloor(1234, 1, 1);
@@ -13,6 +13,24 @@ describe('crypt 3D layout', () => {
     expect(walls.length).toBeGreaterThan(0);
     expect(walls.length).toBeLessThan(m.blocks.filter((b) => b === 'wall').length);
     for (const w of walls) expect(m.blocks[w.r * m.cols + w.c]).toBe('wall');
+  });
+
+  it('RT1: dim rock silhouettes ring what was seen, never on floor (unexplored rooms stay unknown)', () => {
+    const start = floorCells(m)[0]!;
+    const seen = new Set<number>();
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) seen.add((start.r + dr) * m.cols + start.c + dc);
+    const drawn = new Set(wallCells(m).map((w) => w.r * m.cols + w.c).filter((k) => seen.has(k)));
+    const ghosts = ghostCells(m, seen, drawn);
+    expect(ghosts.length).toBeGreaterThan(0);
+    const cheb = (k: number): number =>
+      Math.min(...[...seen].map((s) => Math.max(Math.abs((s % m.cols) - (k % m.cols)), Math.abs(Math.floor(s / m.cols) - Math.floor(k / m.cols)))));
+    for (const k of ghosts) {
+      expect(m.blocks[k]).not.toBe('floor');
+      expect(drawn.has(k) || seen.has(k)).toBe(false);
+      expect(cheb(k)).toBeLessThanOrEqual(CRYPT_GHOST_RING);
+    }
+    expect(new Set(ghosts).size).toBe(ghosts.length);
+    expect(ghostCells(m, new Set(), drawn)).toEqual([]);
   });
 
   it('puts torches on walls with floor below, never above a chest', () => {

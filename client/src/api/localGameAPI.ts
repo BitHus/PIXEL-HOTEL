@@ -17,7 +17,7 @@ import {
   saveKey, arrangeState, hotbarToBag, moveSlot, toSaveText, type BookClaim, type TrophyRow, type QuestBoard, type SurveyBoard, type SkillsView, type GainList, type BarId, type GearId,
   type PackOpenResult, type BlockResult, type CastPlan, type FishBait, type ChopUpdate, type FishInput, type FishSession,
   type FishUpdate, type LakesideView, type BookTab, type FarmView, type FoodId, type SeedId, type DungeonInput,
-  type DungeonRun, type RunUpdate, type RunView, type ShopGearId, type MaterialId, type TavernClientEvent,
+  type DungeonRun, type DailyCryptView, type RunUpdate, type RunView, type ShopGearId, type MaterialId, type TavernClientEvent,
   type TavernEvent, type TavernView, type DrinkTier, type TavernWorld, type CaskView, type DrinkId, type MenuRowView, type BuyResult,
   type StyleKind, type WorldType, type ShowcaseView, type Rng, type NewPlayerChoice, type ServeResult, type SplicePreview,
   type Avatar, type AvatarLook, type BagTab, type SlotLayout, type SlotRef, type ChatLine, type FurnitureItem,
@@ -328,7 +328,8 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   // ---------- The dungeon (step 9) ----------
 
   async getRun(): Promise<RunView | null> { return dungeonApi.getRun(this); }
-  async dungeonStart(lunch: readonly FoodId[] = []): Promise<DungeonRun | null> { return dungeonApi.dungeonStart(this, lunch); }
+  async dungeonStart(lunch: readonly FoodId[] = [], opts: { daily?: boolean } = {}): Promise<DungeonRun | null> { return dungeonApi.dungeonStart(this, lunch, opts); }
+  async getDailyCrypt(): Promise<DailyCryptView> { return dungeonApi.getDailyCrypt(this); }
   async dungeonInput(input: DungeonInput): Promise<RunUpdate | null> { return dungeonApi.dungeonInput(this, input); }
   async dungeonAdvance(dtMs: number): Promise<RunUpdate | null> { return dungeonApi.dungeonAdvance(this, dtMs); }
   async dungeonPause(): Promise<void> { return dungeonApi.dungeonPause(this); }

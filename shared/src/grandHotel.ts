@@ -58,11 +58,45 @@ export interface Neighbour {
   top: string;
 }
 
+/** A lobby figure's clothes: clothing.json ids and palette names (the client turns them into 3D ramps). Looks only. */
+export interface LobbyLook {
+  skin: string;
+  top: string;
+  topColor: string;
+  bottoms: string;
+  legs: string;
+  shoes: string;
+  hat?: string;
+  outer?: string;
+  /** A held thing of the 3D figure (the porter's broom). */
+  held?: string;
+}
+/** One lobby figure (GH7 slice a): who, where (cell), which way it faces at rest, what it says when tapped (in order, round again). */
+export interface LobbyFigure {
+  id: string;
+  name: string;
+  role: string;
+  col: number;
+  row: number;
+  face?: Facing;
+  look: LobbyLook;
+  lines?: string[];
+  /** The keeper's answer to the desk bell. */
+  bell?: string;
+}
+/** The lobby's life: staff at their posts, the porter on his round, chatting pairs of townsfolk (each pair: lines = [a says, b answers]). */
+export interface LobbyLife {
+  staff: LobbyFigure[];
+  porter: Omit<LobbyFigure, 'col' | 'row'> & { route: [number, number][] };
+  pairs: { a: LobbyFigure; b: LobbyFigure; lines: [string, string][] }[];
+}
+
 const data = hotelData as unknown as {
   types: FurnitureType[];
   lobby: {
     w: number; h: number; door: number; floorStyle: string; wallStyle: string; items: ItemSpec[]; wall: WallSpec[];
     zones: Record<string, CellRect>; liftSpot: CellRect; posts: Record<string, { col: number; row: number }>; lanes: { rows: number[]; cols: number[] };
+    life: LobbyLife;
   };
   landing: {
     w: number; h: number; door: number; floorStyle: string; wallStyle: string; doorCols: number[]; ownSlot: number; items: ItemSpec[]; wall: WallSpec[];
@@ -155,6 +189,30 @@ export const LOBBY_ZONE_IDS: readonly string[] = Object.keys(data.lobby.zones);
 export const LOBBY_POSTS: Readonly<Record<string, { col: number; row: number }>> = data.lobby.posts;
 /** The free walk lanes the layout keeps (rows and columns of cells). */
 export const LOBBY_LANES: Readonly<{ rows: readonly number[]; cols: readonly number[] }> = data.lobby.lanes;
+
+/** GH7 slice a: the lobby's figures (staff, porter, chatting pairs). Looks only: nobody sells, pays or asks for anything. */
+export const LOBBY_LIFE: Readonly<LobbyLife> = data.lobby.life;
+/** Longest line a lobby figure says (a bubble over the head, at reading pace). */
+export const LOBBY_LINE_MAX = 44;
+
+/** The n-th thing a figure says when tapped (in order, round again); '' when it has no lines. */
+export function lobbyLine(lines: readonly string[] | undefined, n: number): string {
+  if (!lines || lines.length === 0) return '';
+  return lines[((n % lines.length) + lines.length) % lines.length]!;
+}
+
+/** The porter's round as one closed walk on the lobby grid (px points, the last leg back to the start), or null if a leg is blocked. */
+export function porterRound(scene: PublicScene, route: readonly (readonly [number, number])[] = data.lobby.life.porter.route): Point[] | null {
+  const grid = publicGrid(scene);
+  const pts = route.map(([c, r]) => ({ x: c * BUILD_CELL + BUILD_CELL / 2, y: r * BUILD_CELL + BUILD_CELL / 2 }));
+  const out: Point[] = [];
+  for (let i = 0; i < pts.length; i++) {
+    const leg = publicPath(scene, pts[i]!, pts[(i + 1) % pts.length]!, grid);
+    if (!leg) return null;
+    out.push(...(out.length > 0 ? leg.slice(1) : leg));
+  }
+  return out;
+}
 
 /** The lift spot (px): the floor in front of the lift gate. */
 export const liftSpotRect = (): Rect => cellsPx(data.lobby.liftSpot);

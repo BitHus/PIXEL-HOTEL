@@ -1,0 +1,57 @@
+/* RT2 TODAY'S CRYPT: the run choice under the crypt door question (crypt/dailyCryptCard.ts). Plain; the artist may restyle. */
+.daily-crypt-extra {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.daily-crypt {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.daily-crypt-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 10px;
+  border: 2px solid #5a6988;
+  border-radius: 8px;
+  background: rgba(38, 43, 68, 0.55);
+  transition: opacity 0.15s ease;
+}
+
+.daily-crypt-card.off {
+  opacity: 0.55;
+}
+
+.daily-crypt-title {
+  font-weight: 700;
+  color: #2ce8f5;
+}
+
+.daily-crypt-reward {
+  font-weight: 700;
+}
+
+.daily-crypt-small {
+  font-size: 0.85em;
+  opacity: 0.85;
+}
+
+.daily-crypt-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.daily-crypt-btn {
+  min-height: 44px;
+  flex: 1 1 auto;
+}
+
+.daily-crypt-btn.on {
+  outline: 2px solid #feae34;
+}

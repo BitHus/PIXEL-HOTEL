@@ -87,7 +87,7 @@ describe('TP1 trophies: data', () => {
       dyes: 8,
       enemies: 5,
       spoils: 21,
-      carpenter: 45, // C5: + best_catch_plaque (crafted)
+      carpenter: 48, // C5: + best_catch_plaque (crafted); RT2: + shard_lantern, shard_reliquary, shard_obelisk (crypt shards)
       market: 69, // TW0: + the 8 market decor pieces (catalog furniture); C5: + curio_shelf
       claw: 16,
       splice_recipes: 45,
@@ -232,7 +232,7 @@ describe('TP1 trophies: state and claim', () => {
   });
 
   it('10. Book hygiene: the Furniture tab, the Book total and New! never include a trophy', () => {
-    expect(bookEntries('furniture')).toHaveLength(161); // TW0: + 8 market decor pieces; C5: + curio_shelf, best_catch_plaque
+    expect(bookEntries('furniture')).toHaveLength(164); // TW0: + 8 market decor pieces; C5: + curio_shelf, best_catch_plaque; RT2: + 3 shard pieces
     expect(bookEntries('furniture').some((e) => isTrophy(e.id))).toBe(false);
     const full = fill(fresh(), set('fish'));
     const before = bookTotal(full.player.seen, full.player.splicesFound);
@@ -257,7 +257,7 @@ describe('TP1 trophies: state and claim', () => {
 });
 
 // 12. S3 reachability: every member of an open set has a real source in the shipped game; a set that fails must be `open: false`.
-const LIVE = ['Mine', 'Woodcutting', 'Fishing', 'Forge', 'Catalog', 'Punching blocks', 'Felling trees', 'Splicing', 'Farm', 'Dungeon chests', 'Your tavern', 'Tavern renown', 'Notable guests'];
+const LIVE = ['Mine', 'Woodcutting', 'Fishing', 'Forge', 'Catalog', 'Punching blocks', 'Felling trees', 'Splicing', 'Farm', 'Dungeon chests', 'Your tavern', 'Tavern renown', 'Notable guests', "Today's crypt"];
 function obtainable(id: string, path: readonly string[] = []): boolean {
   if (path.includes(id) || path.length > 6) return false;
   const next = [...path, id];

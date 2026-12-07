@@ -24,6 +24,7 @@ import {
   isSeedId,
   isSolid,
   airPlaceTarget,
+  restMotion,
   bodyOfMotion,
   motionIdle,
   motionOf,
@@ -315,9 +316,14 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const jump = jumpPressed;
     jumpPressed = false;
     if (!steering && !jump && (motion === null || motionIdle(motion))) {
-      motion = null; // the next step starts from the walker again (a tap-walk may move it meanwhile)
-      if (was) h.stopped();
-      return;
+      // Standing still with no floor (or a block round the feet): fall or step up by itself.
+      const rest = w.walking ? null : restMotion(g, w.body);
+      if (!rest) {
+        motion = null; // the next step starts from the walker again (a tap-walk may move it meanwhile)
+        if (was) h.stopped();
+        return;
+      }
+      motion = rest;
     }
     if (w.walking) w.stop();
     if (steering && h.pond?.fishing) h.pond.stop(); // W6: walking away brings the pond line in

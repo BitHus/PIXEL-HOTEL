@@ -170,6 +170,95 @@ function plate(g: THREE.Group, w: number): void {
   bx(g, w * 0.98, 0.42, 0.05, brass(), 0, 0, W + 0.025, 0.02);
 }
 
+/** Steps of the grand staircase (front to back) and their rise (units). */
+const STAIR_STEPS = 6;
+const STAIR_RISE = 0.19;
+
+/**
+ * The GRAND STAIRCASE (2 x 2, 7 Dec; replaces the lone brass post + the two flat runners that read as "a random floating pole"): six SOLID
+ * oak steps rising toward the back wall (every step is a block down to the floor, so nothing hangs in the air at any camera turn), walnut
+ * side walls, a crimson runner with brass stair rods, a sloped rail on turned balusters, two newel posts with lit lantern caps and a crimson rope
+ * between them with a small cream sign: the upper floors go by lift. Its arch on the wall is a separate wall piece (upper_arch) that hides
+ * with the cut-away back wall.
+ */
+function grandStair(g: THREE.Group, w: number, d: number): void {
+  const sd = (d * 0.95) / STAIR_STEPS;
+  const front = d * 0.475;
+  const inner = w * 0.7;
+  const side = w * 0.08;
+  for (let i = 0; i < STAIR_STEPS; i++) {
+    const top = (i + 1) * STAIR_RISE;
+    const z = front - (i + 0.5) * sd;
+    // The step body down to the floor, its tread and nosing, the runner over tread and riser, a brass rod in the crease.
+    bx(g, inner, top - 0.04, sd, 'oak', 0, 0, z, 0);
+    bx(g, inner + 0.02, 0.04, sd + 0.02, 'cream', 0, top - 0.04, z, 0.012);
+    bx(g, inner * 0.56, 0.012, sd * 0.9, 'crimson', 0, top, z - sd * 0.04, 0);
+    bx(g, inner * 0.56, STAIR_RISE - 0.03, 0.012, 'crimson', 0, top - STAIR_RISE + 0.01, z + sd / 2 + 0.006, 0);
+    rod(g, [-inner * 0.3, top + 0.012, z - sd / 2 + 0.02], [inner * 0.3, top + 0.012, z - sd / 2 + 0.02], 0.014, brass(), 5);
+    // The side walls step up with the treads (solid to the floor), a little higher than them.
+    for (const s of [-1, 1]) bx(g, side, top + 0.1, sd, 'oak', s * (inner / 2 + side / 2), 0, z, 0);
+  }
+  // A short landing on top against the wall, and the runner's gold edge lines.
+  bx(g, inner, STAIR_STEPS * STAIR_RISE, 0.06, 'walnut', 0, 0, -front - 0.01, 0);
+  for (const s of [-1, 1]) rod(g, [s * inner * 0.28, STAIR_RISE + 0.016, front - sd / 2], [s * inner * 0.28, STAIR_STEPS * STAIR_RISE + 0.016, front - (STAIR_STEPS - 0.5) * sd], 0.008, 'gold', 4);
+  // The rail: newel posts at the foot, turned balusters on every other step, a sloped walnut handrail with a brass cap at the top.
+  const railY = 0.72;
+  for (const s of [-1, 1]) {
+    const x = s * (inner / 2 + side / 2);
+    bx(g, side * 1.6, 0.98, side * 1.6, 'walnut', x, 0, front - 0.06, 0.02);
+    bx(g, side * 1.9, 0.06, side * 1.9, 'oak', x, 0.98, front - 0.06, 0.02);
+    // A small lit lantern globe on each newel: the stair foot reads in the dark back corner (glow material, no real light).
+    cy(g, 0.06, 0.08, 0.04, brass(), x, 1.04, front - 0.06, 8);
+    bl(g, 0.085, glow('butter', 1.5), x, 1.16, front - 0.06, 1);
+    cy(g, 0.03, 0.06, 0.05, brass(), x, 1.24, front - 0.06, 8);
+    for (let i = 1; i < STAIR_STEPS; i += 2) {
+      const z = front - (i + 0.5) * sd;
+      cy(g, 0.022, 0.03, railY, 'oak', x, (i + 1) * STAIR_RISE + 0.1, z, 6);
+    }
+    rod(g, [x, 0.98, front - 0.06], [x, STAIR_STEPS * STAIR_RISE + 0.1 + railY, -front + sd / 2], 0.04, 'walnut', 6);
+  }
+  // The crimson rope between the newels (sagging, hooked on brass rings) and the small sign on it.
+  const pts: [number, number, number][] = [];
+  const half = inner / 2 + side / 2;
+  for (let i = 0; i <= 6; i++) {
+    const t = i / 6;
+    pts.push([-half + t * half * 2, 0.78 - Math.sin(t * Math.PI) * 0.16, front - 0.02]);
+  }
+  for (let i = 0; i < 6; i++) rod(g, pts[i]!, pts[i + 1]!, 0.032, 'crimson', 6);
+  for (const s of [-1, 1]) ring(g, 0.05, 0.016, brass(), s * half, 0.79, front - 0.02, 8);
+  bx(g, 0.34, 0.16, 0.025, 'cream', 0, 0.5, front + 0.01, 0.01);
+  bx(g, 0.22, 0.02, 0.03, 'plum', 0, 0.6, front + 0.012, 0);
+  bx(g, 0.18, 0.02, 0.03, 'walnut', 0, 0.55, front + 0.012, 0);
+}
+
+/** The UPPER FLOORS ARCH (wall, over the staircase's top): a round-headed opening into a dim upper hall with a lantern glow and the next
+ * steps going on up, a walnut frame with a keystone and a small brass plate. A wall piece: it hides with the cut-away back wall. */
+function upperArch(g: THREE.Group, w: number): void {
+  const ow = w * 0.62;
+  const oh = 0.62;
+  const r = ow / 2;
+  // The opening: dark back, the upper hall's floor and two more steps going up, a lantern glow far inside.
+  bx(g, ow, oh, 0.02, 'night', 0, 0, W + 0.03, 0);
+  const head = cy(g, r, r, 0.02, 'night', 0, 0, 0, 14);
+  head.rotation.x = Math.PI / 2;
+  head.position.set(0, oh, W + 0.04);
+  head.scale.set(1, 1, 1);
+  for (let i = 0; i < 2; i++) bx(g, ow * 0.8, 0.05, 0.03, i === 0 ? 'dusk' : 'night', 0, 0.06 + i * 0.12, W + 0.05, 0);
+  bx(g, ow * 0.42, 0.04, 0.03, 'plum', 0, 0.06, W + 0.065, 0);
+  bl(g, 0.06, glow('orange', 1.4), ow * 0.22, oh * 0.95, W + 0.05, 0);
+  // The frame: two jambs, a ring of voussoirs round the head, a keystone, a sill.
+  for (const s of [-1, 1]) bx(g, 0.12, oh, 0.1, 'walnut', s * (r + 0.06), 0, W + 0.05, 0.02);
+  const n = 7;
+  for (let i = 0; i <= n; i++) {
+    const a = Math.PI - (i / n) * Math.PI;
+    const v = bx(g, 0.13, 0.1, 0.1, 'walnut', Math.cos(a) * (r + 0.06), oh + Math.sin(a) * (r + 0.06) - 0.05, W + 0.05, 0.015);
+    v.rotation.z = a - Math.PI / 2;
+  }
+  bx(g, 0.12, 0.16, 0.12, 'oak', 0, oh + r - 0.02, W + 0.06, 0.02);
+  bx(g, ow + 0.34, 0.05, 0.14, 'oak', 0, -0.02, W + 0.06, 0.02);
+  bx(g, 0.36, 0.09, 0.03, brass(), 0, oh + r + 0.16, W + 0.04, 0.01);
+}
+
 /** Every hotel-only piece by type id. */
 export const HOTEL_MODELS: Record<string, Build> = {
   hotel_desk: (g, w, d) => desk(g, w, d),
@@ -184,6 +273,8 @@ export const HOTEL_MODELS: Record<string, Build> = {
   welcome_chest: (g) => chest(g),
   fiddle_rug: (g, w, d) => fiddleRug(g, w, d),
   door_plate: (g, w) => plate(g, w),
+  grand_stair: (g, w, d) => grandStair(g, w, d),
+  upper_arch: (g, w) => upperArch(g, w),
 };
 
 /** A hotel piece's model (footprint in world px, as in the data); cached per type and size like furnitureModel. */

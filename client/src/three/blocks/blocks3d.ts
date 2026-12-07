@@ -11,6 +11,8 @@ import { blockLook, type BlockLook } from './blockLooks.ts';
 import { crackTexture, lookFaces } from './blockTextures.ts';
 import { roomTone } from './heightReads.ts';
 import { stairGeometry } from './stairGeo.ts';
+import { RareBlocks3d } from './rareBlocks3d.ts';
+import { prefersReducedMotion } from '../core/drawer3d.ts';
 
 /** At most this many real point lights from light blocks (lanterns, lava glass); the rest only glow. Always in the scene (a light that
  * comes and goes would recompile every shader), unused ones at intensity 0. */
@@ -104,6 +106,7 @@ export class BlockLayer3d {
       this.lights.push(l);
       this.group.add(l);
     }
+    this.rares = new RareBlocks3d(this.group, BLOCK_W);
     this.twinkle = new THREE.InstancedMesh(twinkleGeo, mat('butter', 2), MAX_TWINKLES);
     this.twinkle.count = 0;
     this.twinkle.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -112,6 +115,8 @@ export class BlockLayer3d {
   }
 
   private readonly twinkle: THREE.InstancedMesh;
+  /** RARE BLOCKS (owner 7 Dec, blocks/rareBlockFx.ts): emblems, pulse, aura, motes and break sparks of the rare+ blocks. */
+  private readonly rares: RareBlocks3d;
   /** The top blocks with a twinkle rarity (ultra rare, legendary). */
   private sparkly: BlockInstance[] = [];
 
@@ -130,6 +135,7 @@ export class BlockLayer3d {
     }, true);
     this.sparkly = list.filter((b) => isTopOfStack(room, b) && ['twinkle', 'radiant'].includes(lookOf.get(b.id)!.rarity)).slice(0, MAX_TWINKLES);
     this.twinkle.count = this.sparkly.length;
+    this.rares.set(list.map((b) => ({ id: b.id, x: b.c + 0.5, y: blockY(b.level), z: b.r + 0.5 })));
     this.apply(this.crackMeshes, groupBy(list.filter((b) => b.crack > 0), (b) => `${b.crack}${b.stairs ? STAIRS : ''}`), (key) => ({
       geo: key.endsWith(STAIRS) ? stairCrackGeo : crackGeo,
       mat: new THREE.MeshBasicMaterial({ map: crackTexture(Math.min(BLOCK_CRACK_STAGES - 1, parseInt(key, 10))), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
@@ -234,6 +240,7 @@ export class BlockLayer3d {
 
   /** A block broke here: chips in its colours fly out (from the top of the stack that was). */
   breakFx(c: number, r: number, id: string, level = 0): void {
+    this.rares.burst(c + 0.5, blockY(level), r + 0.5, id);
     const look = blockLook(id);
     for (let i = 0; i < 10; i++) {
       const mesh = this.takeChip(i % 3 ? look.base : look.detail);
@@ -269,6 +276,7 @@ export class BlockLayer3d {
 
   update(dtS: number, now: number): void {
     if (this.room && this.healAt !== null && now >= this.healAt) this.set(this.room, now);
+    this.rares.update(dtS, now / 1000, null, false, prefersReducedMotion());
     for (const [key, age] of this.punches) {
       const next = age + dtS * 1000;
       const [c, r] = key.split(',').map(Number) as [number, number];

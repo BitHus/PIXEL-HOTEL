@@ -19,6 +19,11 @@ import {
   craft as craftRecipe,
   finishRun,
   startRun,
+  startDailyRun,
+  claimDailyShards,
+  dailyCryptView,
+  CRYPT_SHARD,
+  type DailyCryptView,
   step,
   rngInt,
   type GainList,
@@ -45,10 +50,17 @@ export const dungeonApi = {
     return run ? { run, paused: h.runPaused } : null;
   },
 
-  async dungeonStart(h: LocalGameAPI, lunch: readonly FoodId[] = []): Promise<DungeonRun | null> {
+  async getDailyCrypt(h: LocalGameAPI): Promise<DailyCryptView> {
+    return dailyCryptView(h.state.player, h.now());
+  },
+
+  async dungeonStart(h: LocalGameAPI, lunch: readonly FoodId[] = [], opts: { daily?: boolean } = {}): Promise<DungeonRun | null> {
     if (h.state.run) return null;
-    const seed = rngInt(h.rng, 1, 2 ** 31 - 1);
-    const r = startRun(h.state, seed, h.now(), undefined, lunch, dodgeRunOption()); // L7: ?dodge=1 trial (off = a run as always)
+    // RT2 TODAY'S CRYPT: that day's seed and twist (null while the kill switch is off); never the L7 trial (the same floors for everyone).
+    const r = opts.daily
+      ? startDailyRun(h.state, h.now(), lunch)
+      : startRun(h.state, rngInt(h.rng, 1, 2 ** 31 - 1), h.now(), undefined, lunch, dodgeRunOption()); // L7: ?dodge=1 trial (off = a run as always)
+    if (!r) return null;
     // The dungeon hint is done once the player goes in.
     h.commit({ ...h.hintDone(r.state, DUNGEON_HINT), run: r.run });
     h.runPaused = false;
@@ -102,7 +114,7 @@ export const dungeonApi = {
   async mineStart(h: LocalGameAPI, depth = 1): Promise<DungeonRun | null> {
     if (h.state.run) return null;
     const seed = rngInt(h.rng, 1, 2 ** 31 - 1);
-    const r = startMine(h.state, seed, depth);
+    const r = startMine(h.state, seed, depth, h.now()); // RT3: the visit carries today's seam
     if (!r) return null;
     // MINE CAVES slice 2: the Debug toggle (Settings -> Debug: Start cave mine) swaps the new visit for a cave run while the live flag is off (on since slice 3).
     if (!MINE_CAVES_ENABLED && caveMineDebug()) {
@@ -135,7 +147,10 @@ export const dungeonApi = {
   applyRun(h: LocalGameAPI, next: DungeonRun): RunUpdate {
     if (next.status === 'left' || next.status === 'dead') {
       const before = h.state.player;
-      const banked = finishRun({ ...h.state, run: null }, next, h.now()) ?? { ...h.state, run: null };
+      const banked0 = finishRun({ ...h.state, run: null }, next, h.now()) ?? { ...h.state, run: null };
+      // RT2 TODAY'S CRYPT: the day's first clear pays the crypt shards (ledger 'daily_crypt').
+      const daily = claimDailyShards(banked0, next, h.now());
+      const banked = daily.state;
       h.commit(banked);
       const result: RunResult = {
         status: next.status,
@@ -148,8 +163,10 @@ export const dungeonApi = {
         levelAfter: banked.player.level,
         floor: next.floor,
         lastHitBy: next.lastHitBy,
+        ...(daily.shards > 0 ? { shards: daily.shards } : {}),
       };
-      return { run: next, result, gains: gainsFromRunEvents(next.events) };
+      const shardGain = daily.shards > 0 ? [gain(CRYPT_SHARD, daily.shards)] : [];
+      return { run: next, result, gains: [...gainsFromRunEvents(next.events), ...shardGain] };
     }
     const worth = next.events.some((e) => e.t !== 'windup') || next.status !== h.state.run?.status;
     // MINE LIFT: arriving at a new mine depth is remembered at once (Player.mineDeepest), not only when the visit ends.

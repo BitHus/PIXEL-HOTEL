@@ -45,6 +45,33 @@ export function wallCells(m: DungeonMap): Cell[] {
   return out;
 }
 
+/** RT1 (FIXLIST M-2): how far past the seen blocks the dim rock silhouettes reach (Chebyshev blocks). */
+export const CRYPT_GHOST_RING = 2;
+
+/**
+ * RT1 CRYPT NOT A VOID: the rock blocks drawn as DIM silhouettes around what you have seen ("you can feel the room"): every non-floor
+ * block (solid props excluded) within `ring` blocks of a seen block that is not already drawn as a real wall (`drawn`). Unseen FLOOR
+ * is never drawn, so an unexplored room stays unknown (an opening in the rock hints a way on, nothing more). Row-major indexes.
+ */
+export function ghostCells(m: DungeonMap, seen: ReadonlySet<number>, drawn: ReadonlySet<number>, ring = CRYPT_GHOST_RING): number[] {
+  const solid = new Set((m.decor ?? []).filter((d) => d.solid).map((d) => d.r * m.cols + d.c));
+  const out = new Set<number>();
+  for (const k of seen) {
+    const c0 = k % m.cols;
+    const r0 = (k - c0) / m.cols;
+    for (let r = r0 - ring; r <= r0 + ring; r++) {
+      if (r < 0 || r >= m.rows) continue;
+      for (let c = c0 - ring; c <= c0 + ring; c++) {
+        if (c < 0 || c >= m.cols) continue;
+        const i = r * m.cols + c;
+        if (out.has(i) || drawn.has(i) || seen.has(i) || solid.has(i) || isFloor(m, c, r)) continue;
+        out.add(i);
+      }
+    }
+  }
+  return [...out];
+}
+
 /** Floor cells under solid props (the shared map marks them wall; the 3D view draws floor under the prop). */
 export function propFloorCells(m: DungeonMap): Cell[] {
   return (m.decor ?? []).filter((d) => d.solid).map((d) => ({ c: d.c, r: d.r }));

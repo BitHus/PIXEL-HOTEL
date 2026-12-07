@@ -162,6 +162,25 @@
   padding: 2px;
   touch-action: pan-y;
 }
+/* SEED FAMILIES (owner 7 Dec): a small header over each group of the Seeds tab (food / block / spliced seeds, saplings). */
+#ui .inv3d-grid.grouped { grid-auto-rows: auto; }
+#ui .inv3d-grid.grouped .slot.inv3d-cell { height: 48px; }
+#ui .inv3d-group {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 2px 0;
+  font-family: var(--font);
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ui-muted, #8b9bb4);
+}
+#ui .inv3d-group::after { content: ''; flex: 1; height: 1px; background: rgba(139, 155, 180, 0.25); }
+#ui .inv3d-group.fam-food::before,
+#ui .inv3d-group.fam-block::before { content: ''; width: 8px; height: 8px; border-radius: 2px; background: #b86f50; }
+#ui .inv3d-group.fam-block::before { border-radius: 50% 50% 50% 0; background: #feae34; transform: rotate(-45deg); }
 #ui .inv3d-empty {
   grid-column: 1 / -1;
   padding: 16px 4px;

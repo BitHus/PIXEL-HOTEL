@@ -26,6 +26,13 @@ export function lodeGlowCells(run: DungeonRun, seen: ReadonlySet<number>, max: n
   return out;
 }
 
+/** RT3 TODAY'S SEAM: the seam cells that still hold a node and were seen (they sparkle on top of the lode glow). */
+export function seamGlintCells(run: DungeonRun, seen: ReadonlySet<number>, max: number): number[] {
+  const d = run.dig;
+  if (!d?.seam || max <= 0) return [];
+  return d.seam.filter((c) => d.kinds[c] && seen.has(c)).slice(0, max);
+}
+
 /** The ladder hint, forced on once the guardian has fallen (the rule's hint may still be off). */
 export function ladderHintAfterGuardian(run: DungeonRun): PortalHint | null {
   const h = runLadderHint(run);

@@ -19,6 +19,8 @@ import { createLanternHunt3d } from './lanternHunt3d.ts';
 import { dropModel } from '../mine/mineMobs3d.ts';
 
 const GLOW: Partial<Record<Rank, number>> = { rare: 0xd8dee9, ultra_rare: 0xffc83d, legendary: 0xff4fd8 };
+/** RARE BLOCKS (7 Dec): the extra pickup pop per rank (colour, particles): the world rank colours sky / orchid / gold. */
+const PICKUP_EXTRA: Partial<Record<Rank, readonly [string, number]>> = { rare: ['#0099db', 6], ultra_rare: ['#b55088', 10], legendary: ['#feae34', 16] };
 /** Realm drops draw a little bigger than the mine's (the realm is seen from farther away). */
 const SCALE = 1.5;
 const BAG_FULL_GAP_MS = 4000;
@@ -178,6 +180,9 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
         v.root.scale.setScalar(SCALE * Math.max(0.01, c.scale));
         if (v.fly >= 1) {
           fx.pop(me.x, me.y + 0.9, me.z, v.color);
+          // RARE BLOCKS (7 Dec): a better pickup beat for rare things: a second pop in the rank's world colour (blocks/rareBlockFx.ts), bigger by rank
+          const extra = PICKUP_EXTRA[v.rank];
+          if (extra) fx.pop(me.x, me.y + 1.05, me.z, extra[0], extra[1]);
           parts.remove(v.root);
           views.delete(id);
         }

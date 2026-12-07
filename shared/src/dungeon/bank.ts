@@ -16,6 +16,7 @@ import type { FoodId, MaterialId } from '../types.ts';
 import { bonusesOf, lunchBoxMaxOf } from '../skillRules.ts';
 import { newCaveRun, newDigRun, newRun, type DungeonRoundId, type DungeonRun } from './run.ts';
 import { leaveNow } from './step.ts';
+import { seamAt } from './mineSeam.ts';
 
 /** True if the next run is free (the player has less gold than the key costs). */
 export function runIsFree(state: GameState): boolean {
@@ -45,6 +46,8 @@ export function startRun(
   lunch: readonly string[] = [],
   /** L7 DODGE ENEMIES: the page's flag (and the 'slower telegraphs' option); missing or false = a run as always. */
   dodge?: boolean | { slow?: boolean },
+  /** RT2 TODAY'S CRYPT: the daily run's day and twist (dailyRun.ts startDailyRun passes that day's seed); missing = a random run. */
+  daily?: { day: number; twist: string },
 ): { state: GameState; run: DungeonRun } {
   let s = state;
   if (!runIsFree(s)) s = applyChange(s, { reason: 'dungeon_key', gems: -DUNGEON_KEY_COST, note: 'dungeon key' }, at) ?? s;
@@ -55,7 +58,7 @@ export function startRun(
     s = applyChange(s, { reason: 'lunch_box', materials: used, note: 'lunch box' }, at) ?? s;
   }
   const p = s.player;
-  const run = newRun({ seed, ...(round ? { round } : {}), xp: p.xp, gear: p.gear, potions: p.potions, food, skills: bonusesOf(p), ...(dodge ? { dodge } : {}) });
+  const run = newRun({ seed, ...(round ? { round } : {}), xp: p.xp, gear: p.gear, potions: p.potions, food, skills: bonusesOf(p), ...(dodge ? { dodge } : {}), ...(daily ? { daily } : {}) });
   return { state: { ...s, player: { ...p, potions: 0 } }, run };
 }
 
@@ -76,14 +79,16 @@ export function noteMineDepth(state: GameState, depth: number): GameState {
   return { ...state, player: { ...state.player, mineDeepest: d } };
 }
 
-/** Starts a mine visit (free) at `depth` (1, or a lift depth already reached: liftDepths). Null when locked or the depth is not open. */
-export function startMine(state: GameState, seed: number, depth = 1): { state: GameState; run: DungeonRun } | null {
+/** Starts a mine visit (free) at `depth` (1, or a lift depth already reached: liftDepths). Null when locked or the depth is not open.
+ *  `at` (RT3): the start time; the cave run carries that UTC day's seam (seamAt). Missing = no seam. */
+export function startMine(state: GameState, seed: number, depth = 1, at?: number): { state: GameState; run: DungeonRun } | null {
   const p = state.player;
   if (p.level < MINE_UNLOCK_LEVEL) return null;
   if (!liftDepths(p).includes(depth)) return null;
   const visit = p.mineVisits + 1;
   const opts = { seed, xp: p.xp, gear: p.gear, potions: p.potions, skills: bonusesOf(p) };
-  const run = MINE_CAVES_ENABLED ? newCaveRun({ ...opts, depth }) : newDigRun(opts); // MINE CAVES: on since slice 3 (kill switch)
+  const seam = at === undefined ? null : seamAt(at);
+  const run = MINE_CAVES_ENABLED ? newCaveRun({ ...opts, depth, seam }) : newDigRun(opts); // MINE CAVES: on since slice 3 (kill switch)
   return { state: grantEarnedHats({ ...state, player: { ...p, potions: 0, mineVisits: visit } }), run };
 }
 

@@ -540,8 +540,9 @@
   color: #3e2731;
 }
 
-:is(.panel-frame, .confirm-panel).ui-panel .catalog-price,
-:is(.panel-frame, .confirm-panel).ui-panel .catalog-price * {
+/* MED-2 (7 Dec): a price that is also a cream .need chip (forge smelt fee) keeps its dark ink, else cream on cream. */
+:is(.panel-frame, .confirm-panel).ui-panel .catalog-price:not(.need),
+:is(.panel-frame, .confirm-panel).ui-panel .catalog-price:not(.need) * {
   color: var(--ui-text);
 }
 

@@ -231,7 +231,7 @@ export function createTavernFront(g: RealmGrid, plan: FrontPlan, name: string, c
     const m = (o as THREE.Mesh).material as THREE.Material | undefined;
     if (m) mats.add(m);
   });
-  for (const m of mats) withCut(m, cut, m === sMesh?.material); // ST3-2: snow on the roof and wall tops only (not the glow or the sign)
+  for (const m of mats) withCut(m, cut, m === sMesh?.material ? 'roof' : false); // ST3-2 (MED-3: 'roof' = full cover): snow on the roof and wall tops only (not the glow or the sign)
   return {
     group,
     update(feet, dtS): void {

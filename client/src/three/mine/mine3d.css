@@ -93,6 +93,11 @@ body.in-mine3d .guide-pointer {
   margin-top: 8px;
 }
 
+/* RT3 TODAY'S SEAM: the day's seam line (plain, the artist may restyle). */
+.mine-lift-today {
+  font-weight: 700;
+}
+
 .mine-lift-row {
   display: flex;
   flex-wrap: wrap;

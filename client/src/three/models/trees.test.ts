@@ -75,6 +75,24 @@ describe('WG2 tree art (models/trees.ts)', () => {
     for (let i = 0; i < stump.count; i++) expect(stump.getX(i)).toBe(0);
   });
 
+  it('G2-2 willow: a low wide dome with drapes that reach down, their tips butter and swaying most', () => {
+    const g = treeGeometry('willow', 'full');
+    const oak = treeGeometry('oak', 'full');
+    expect(g.userData.height as number).toBeLessThan(oak.userData.height as number); // lower than an oak
+    expect(g.userData.radius as number).toBeGreaterThan(1.0); // wide
+    const pos = g.getAttribute('position');
+    const col = g.getAttribute('color');
+    const sway = g.getAttribute('sway');
+    let tips = 0;
+    for (let i = 0; i < pos.count; i++) {
+      if (Math.hypot(pos.getX(i), pos.getZ(i)) > 0.7 && pos.getY(i) < 0.8) {
+        if (paletteOf(col.getX(i), col.getY(i), col.getZ(i)) === 'butter') tips++;
+        expect(sway.getX(i)).toBeGreaterThan(0.7);
+      }
+    }
+    expect(tips).toBeGreaterThanOrEqual(6);
+  });
+
   it('geometries are cached; fruit picks a variant only on the fruit kind', () => {
     expect(treeGeometry('oak', 'full')).toBe(treeGeometry('oak', 'full'));
     expect(treeGeometry('oak', 'full', 'apple')).toBe(treeGeometry('oak', 'full'));
@@ -91,7 +109,10 @@ describe('WG2 tree art (models/trees.ts)', () => {
     expect(treeArtKind('plum')).toEqual({ kind: 'fruit', fruit: 'plum' });
     expect(treeArtKind('rowan')).toEqual({ kind: 'fruit', fruit: 'rowan' });
     expect(treeArtKind('giant').kind).toBe('giant');
-    expect(treeArtKind('willow').kind).toBe('oak'); // until it has its own art
+    expect(treeArtKind('willow').kind).toBe('willow'); // G2-2: its own art
+    expect(treeArtKind('hazel').kind).toBe('oak'); // until it has its own art
+    expect(treeLook({ kind: 'oak', stage: 'grown', giant: true }).kind).toBe('giant'); // G2-2: the island's old giant oak
+    expect(treeLook({ kind: 'oak', stage: 'stump', giant: true })).toEqual({ kind: 'giant', stage: 'stump', fruit: 'none' });
     expect(treeLeafColors('pine')).toHaveLength(3);
     expect(treeLook({ kind: 'rowan', stage: 'grown' })).toEqual({ kind: 'fruit', stage: 'full', fruit: 'rowan' });
     expect(treeLook({ kind: 'oak', stage: 'sprout' }).stage).toBe('sapling');
