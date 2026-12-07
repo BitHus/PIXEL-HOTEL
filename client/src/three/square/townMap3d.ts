@@ -249,7 +249,7 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   /** TOWN MAP ZOOM: the words and pins follow the zoom by a clamped font / size (CSS variables on the stage: crisp, no scaled bitmap). */
   function applyLook(): TownZoomLook {
     const f = fitSize();
-    const next = townZoomLook(zoom > 0 ? zoom : 1, f.w > 0 ? zoomMin(f) : 1, f.w > 0 ? zoomMax(f) : ZOOM_MAX, stallCount);
+    const next = townZoomLook(zoom > 0 ? zoom : 1, f.w > 0 ? zoomOpen(f) : 1, f.w > 0 ? zoomMax(f) : ZOOM_MAX, stallCount);
     if (!look || look.font !== next.font || look.bigFont !== next.bigFont || look.pin !== next.pin) {
       stage.style.setProperty('--tw-font', `${next.font}px`);
       stage.style.setProperty('--tw-lh', `${next.labelH}px`);
@@ -345,13 +345,13 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     return { w, h: w / aspect, vw, vh };
   }
   /** Sets the stage size for zoom `z`, keeping the town point under `anchor` (board px; default the middle) where it was. */
-  /** TESTER 4 DEC DAY #4: on a phone board the smallest zoom FILLS the board (no empty parchment band above and below the town). */
-  const zoomMin = (f: { w: number; h: number; vw: number; vh: number }): number => (f.vw <= PHONE_BOARD_PX ? townFillZoom(f, { w: f.vw, h: f.vh }) : ZOOM_MIN);
-  const zoomMax = (f: { w: number; h: number; vw: number; vh: number }): number => Math.max(ZOOM_MAX, zoomMin(f) * 2);
+  /** TESTER 4 DEC DAY #4: a phone board OPENS filled (no empty parchment band). Owner 7 Dec: zooming out still reaches the whole town. */
+  const zoomOpen = (f: { w: number; h: number; vw: number; vh: number }): number => (f.vw <= PHONE_BOARD_PX ? townFillZoom(f, { w: f.vw, h: f.vh }) : ZOOM_MIN);
+  const zoomMax = (f: { w: number; h: number; vw: number; vh: number }): number => Math.max(ZOOM_MAX, zoomOpen(f) * 2);
   function setZoom(z: number, anchor?: { x: number; y: number }): void {
     const f = fitSize();
     if (f.w <= 0 || f.h <= 0) return;
-    const lo = zoomMin(f);
+    const lo = ZOOM_MIN;
     const hi = zoomMax(f);
     const next = Math.max(lo, Math.min(hi, z));
     const a = anchor ?? { x: f.vw / 2, y: f.vh / 2 };
@@ -402,7 +402,7 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     const f = fitSize();
     if (f.w <= 0 || f.h <= 0) return;
     const first = zoom === 0;
-    setZoom(first ? zoomMin(f) : zoom);
+    setZoom(first ? zoomOpen(f) : zoom);
     if (first || centreMe) {
       centreMe = false;
       showOpen();
