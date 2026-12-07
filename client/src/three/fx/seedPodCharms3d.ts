@@ -38,7 +38,34 @@ function seedBody(a: string, b: string, p: V3 = [0, 0, 0], s = 1, lean = -0.3): 
   ];
 }
 
+/** ICON AUDIT R5: one step lighter for the very dark block colours (obsidian, cinder, rich soil sank into the dark bag slot). */
+const LIFT: Readonly<Record<string, string>> = { [C.ink]: C.plum, [C.night]: C.dusk, [C.black]: C.night, [C.pine]: C.forest, [C.walnut]: C.oak, [C.dusk]: C.slate, [C.plum]: C.orchid, [C.forest]: C.green, [C.oak]: C.sand, [C.wine]: C.red, [C.slate]: C.steel, [C.red]: C.rose, [C.green]: C.lime, [C.steel]: C.silver };
+const lift = (c: string): string => LIFT[c] ?? c;
+const lum = (c: string): number => {
+  const v = new THREE.Color(c);
+  return 0.2126 * v.r + 0.7152 * v.g + 0.0722 * v.b;
+};
+/** A pod that sinks into the dark slot (linear luminance): a near-black main colour (obsidian, cinder) or two dark ones (rich soil, rune). */
+export const isDarkPod = (a: string, b: string): boolean => lum(a) < 0.035 || Math.max(lum(a), lum(b)) < 0.08;
+
+/** A dark block seed: the cube keeps its true dark tone but wears a LIGHT RIM (a lifted top cap and edge bands), the seed is one step
+ *  lighter with a crack of the block's accent, so the pod stands off the dark slot (iconLuminance.test KNOWN_DARK). */
+function darkBlock(a: string, b: string): Part[] {
+  const cube: V3 = at(-0.35, 0.42, 0.55);
+  const rim = lift(lift(b));
+  const seed = lift(lift(a));
+  const out: Part[] = [
+    { geo: rb(0.6, 0.52, 0.6, 0.07), c: a, p: cube },
+    { geo: rb(0.66, 0.12, 0.66, 0.05), c: rim, p: [cube[0], cube[1] + 0.27, cube[2]] },
+    ...seedBody(seed, rim, at(0.15, -0.12, -0.05), 1.15, 0.35),
+  ];
+  // the seed's own light rim: a pale sheen on its lit (top-left) shoulder, two steps up from the seed (never the accent: a stain)
+  out.push({ geo: sp(0.26), c: lift(lift(seed)), p: at(0.42, -0.28, 0.32), s: [0.8, 1.3, 0.4], r: [0, 0, 0.35] });
+  return out;
+}
+
 function block(a: string, b: string, glassy: boolean): Part[] {
+  if (!glassy && isDarkPod(a, b)) return darkBlock(a, b);
   // critic R1: the cube in front hid the seed (read as 'a ball and a box'); now a big seed in front, a small block cube behind it
   const cube: V3 = at(-0.35, 0.42, 0.55);
   return [

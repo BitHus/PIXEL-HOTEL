@@ -27,8 +27,9 @@ const DARK = lum(0x1c, 0x1b, 0x2e);
 const CREAM = lum(0xea, 0xd4, 0xaa);
 const MIN_CONTRAST = 1.5;
 
-/** Dark seed pods on the dark slot (black / night block colours); fix = a lighter rim on very dark pods. */
-const KNOWN_DARK = ['cinder_block_seed', 'obsidian_seed', 'rich_soil_seed'];
+/** Dark slot misses. ICON AUDIT R5 (7 Dec): empty: the dark seed pods (cinder block, obsidian, rich soil, rune stone) got a light rim
+ *  (fx/seedPodCharms3d.ts darkBlock). */
+const KNOWN_DARK: string[] = [];
 /** Pale charms whose darkest quarter is still near the cream card (see the header). */
 const KNOWN_CREAM = ['claw_sticker_star', 'crown_shard', 'echo_fang', 'fruit_glaze_sunmelon', 'marble', 'marble_seed', 'moon_membrane', 'moonweave', 'thatch', 'thatch_rug'];
 

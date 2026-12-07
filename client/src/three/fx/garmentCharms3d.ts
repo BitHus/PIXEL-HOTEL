@@ -14,7 +14,7 @@ import { BOTTOMS, OUTER, TOPS } from '../people/blocky/clothes.ts';
 import { HATS } from '../people/blocky/hats.ts';
 import { HEAD_BOTTOM } from '../people/blocky/proportions.ts';
 import { BLOCKY_MATS } from '../people/blocky/rim.ts';
-import { C, rb, sp, to } from './charmGeo.ts';
+import { C, ca, co, cy, ext, rb, sp, to, type Part } from './charmGeo.ts';
 import { meshes } from './dishCharms3d.ts';
 
 const PI = Math.PI;
@@ -27,6 +27,23 @@ const SIDE_TURN = 0.38;
 const FORM: PaletteName = 'slate';
 /** How far the front is lifted toward the camera (radians; 0.52 = square on to the 30 degree camera). */
 const FRONT_LIFT = 0.42;
+
+/** ICON AUDIT R5 (7 Dec): a garment's own view where the shared one failed at 32 px (docs/ICON-AUDIT-4DEC.md section 7).
+ *  turn = SIDE_TURN for it (more = more of the left side; past PI/2 = its back), lift = liftOf for it, form = the doll FORM tone under
+ *  it (none = no form at all), fullHead = the whole head as form (a hood frames a face, a low cap covers the brow). */
+interface GarmentView {
+  turn?: number;
+  lift?: number;
+  form?: PaletteName | 'none';
+  fullHead?: boolean;
+}
+export const GARMENT_VIEWS: Readonly<Record<string, GarmentView>> = {
+  skull_cap: { turn: 0.25, lift: -0.2 },
+  fisher_hat: { turn: 0.3, lift: -0.25 },
+  flower_crown: { turn: 0, lift: 0.3 },
+  hood_coif: { turn: 0.35, lift: -0.4 },
+  cloak: { turn: 0.3, lift: -0.45 },
+};
 
 function lookFor(id: string, skin: PaletteName): Look {
   const c = getClothing(id);
@@ -66,16 +83,20 @@ export function garmentPieces(id: string): BlockyBuilder | null {
   const b = build(id, 'navy');
   if (!a || !b || a.pieces.length !== b.pieces.length) return a;
   const slot = getClothing(id)?.slot;
-  if (slot === 'bottoms' || slot === 'hat') {
+  const view = GARMENT_VIEWS[id];
+  if ((slot === 'bottoms' || slot === 'hat') && view?.form !== 'none') {
     // a skirt or shorts without legs is a flat slab and a hat without a head a cushion: they keep the doll's legs / head as a plain
     // FORM (one muted tone, no face), so the piece reads worn; the garment keeps its own colours
+    const form = view?.form ?? FORM;
     a.pieces.forEach((p, i) => {
-      if (p.color !== b.pieces[i]!.color) p.color = FORM;
+      if (p.color !== b.pieces[i]!.color) p.color = form;
     });
     if (slot === 'hat') {
       const P = a.P;
-      // only the upper half of the head: the hat is the star, the form just gives it something to sit on
-      a.span('head', P.headW, HEAD_BOTTOM + P.headH * 0.5, HEAD_BOTTOM + P.headH, P.headD, FORM, 0, 0, { r: P.headR, top: P.headR * 1.05, bot: P.headR * 0.4, s: 3 });
+      // only the upper half of the head: the hat is the star, the form just gives it something to sit on (R5: a hood or a low cap
+      // that covers the brow gets the whole head, so the face opening / the cap's front is not a hole)
+      const y0 = view?.fullHead ? HEAD_BOTTOM : HEAD_BOTTOM + P.headH * 0.5;
+      a.span('head', P.headW, y0, HEAD_BOTTOM + P.headH, P.headD, form, 0, 0, { r: P.headR, top: P.headR * 1.05, bot: view?.fullHead ? P.headR : P.headR * 0.4, s: 3 });
     }
     return a;
   }
@@ -119,9 +140,167 @@ function beltCharm(): THREE.Group {
   ]);
 }
 
+/** ICON AUDIT R5 LEGWEAR: the blocky doll's legs are short under a wide hip block, so its trousers at 32 px were a short wide strip and a
+ *  stride did not help (the legs are too stubby to read). Like the belt, the bag picture of a pair of trousers is the garment itself, laid
+ *  out front-on: waistband, hip yoke, two long legs splayed a little, cuffs; each id keeps the doll's own details (patches, garters and
+ *  stockings, the gathered baggy hem, hose stripes) in its clothing icon colours. Built facing +z. */
+export const LEGWEAR_IDS = ['trousers', 'shorts', 'patched', 'breeches', 'baggy', 'striped_hose'] as const;
+function legwearCharm(id: string): THREE.Group {
+  const [an, bn] = (getClothing(id)?.icon?.colors as PaletteName[] | undefined) ?? ['navy', 'sky'];
+  const A = paletteColor(an!), B = paletteColor(bn!);
+  const seam = C.ink;
+  const short = id === 'breeches';
+  const wide = id === 'baggy' ? 0.66 : id === 'striped_hose' ? 0.44 : 0.54;
+  const len = id === 'shorts' ? 0.6 : short ? 0.78 : 1.5;
+  const top = 0.38; // where the legs part
+  const parts: Part[] = [
+    // waistband with a brass button and two belt loops, the hip yoke under it
+    { geo: rb(1.22, 0.2, 0.5, 0.07), c: id === 'striped_hose' ? B : A, p: [0, 0.92, 0] },
+    { geo: rb(0.1, 0.1, 0.04, 0.02), c: C.amber, p: [0, 0.92, 0.27] },
+    ...[-0.36, 0.36].map((x): Part => ({ geo: rb(0.07, 0.24, 0.05, 0.02), c: seam, p: [x, 0.92, 0.26] })),
+    { geo: rb(1.18, 0.56, 0.46, 0.12), c: A, p: [0, 0.6, 0] },
+    { geo: ca(0.018, 0.26), c: seam, p: [0.05, 0.6, 0.235] },
+  ];
+  const ankle = top - len;
+  for (const sx of [-1, 1]) {
+    const rz = sx * (id === 'shorts' ? 0.16 : 0.07);
+    const x = sx * (0.31 + (wide - 0.54) * 0.3);
+    const mid = (top + ankle) / 2;
+    if (id === 'baggy') {
+      // the wide leg balloons (a round soft leg, fuller at the knee) before it gathers at the ankle
+      parts.push({ geo: rb(wide, len, 0.46, 0.26), c: A, p: [x + sx * 0.04, mid, 0], r: [0, 0, rz] });
+      parts.push({ geo: sp(0.4), c: A, p: [x + sx * 0.1, mid - 0.15, 0.02], s: [1, 1.5, 0.62], r: [0, 0, rz] });
+    } else parts.push({ geo: rb(wide, len, 0.42, 0.13), c: A, p: [x + sx * 0.04, mid, 0], r: [0, 0, rz] });
+    // the crease down the front of each leg (one darker line, it reads as cloth, not a block)
+    parts.push({ geo: ca(0.014, len * 0.6), c: seam, p: [x + sx * 0.05, mid - 0.05, 0.215], r: [0, 0, rz] });
+    const cuffX = x + sx * 0.04 + Math.sin(rz) * len * 0.5;
+    if (id === 'trousers') parts.push({ geo: rb(wide + 0.04, 0.16, 0.46, 0.06), c: B, p: [cuffX, ankle + 0.06, 0], r: [0, 0, rz] });
+    if (id === 'shorts') parts.push({ geo: rb(wide + 0.06, 0.18, 0.48, 0.07), c: B, p: [cuffX, ankle + 0.08, 0], r: [0, 0, rz] });
+    if (id === 'patched') parts.push({ geo: rb(wide + 0.05, 0.2, 0.47, 0.07), c: B, p: [cuffX, ankle + 0.08, 0], r: [0, 0, rz] });
+    if (id === 'baggy') {
+      // the wide leg gathers into a dark band at the ankle
+      parts.push({ geo: rb(wide * 0.78, 0.14, 0.38, 0.05), c: C.pine, p: [cuffX, ankle + 0.02, 0], r: [0, 0, rz] });
+      parts.push({ geo: rb(wide + 0.06, 0.07, 0.46, 0.03), c: B, p: [cuffX, ankle + 0.16, 0], r: [0, 0, rz] });
+    }
+    if (id === 'breeches') {
+      // a crimson garter with a gold button under the knee, a white stocking below it
+      parts.push({ geo: rb(wide + 0.04, 0.12, 0.46, 0.05), c: C.wine, p: [cuffX, ankle + 0.02, 0], r: [0, 0, rz] });
+      parts.push({ geo: sp(0.06), c: C.amber, p: [cuffX + sx * (wide / 2 + 0.01), ankle + 0.02, 0.12] });
+      parts.push({ geo: rb(wide * 0.62, 0.62, 0.32, 0.1), c: C.white, p: [cuffX + sx * 0.03, ankle - 0.36, 0], r: [0, 0, rz] });
+    }
+    if (id === 'striped_hose') {
+      for (let k = 0; k < 4; k++) {
+        const y = top - 0.22 - k * 0.32;
+        parts.push({ geo: rb(wide + 0.03, 0.12, 0.45, 0.04), c: B, p: [x + sx * 0.04 + Math.sin(rz) * (mid - y), y, 0], r: [0, 0, rz] });
+      }
+    }
+  }
+  if (id === 'patched') {
+    // the doll's two patches where they show: a tan one on the left knee, an oak one low on the right shin, each with a dark cross stitch
+    // R5: bigger, and in cloth colours that stand off the oak (tan on oak vanished at 32 px)
+    for (const [x, y, c, rz] of [[-0.37, -0.2, B, 0.14], [0.42, -0.68, C.green, -0.12]] as const) {
+      parts.push({ geo: rb(0.42, 0.34, 0.04, 0.05), c, p: [x, y, 0.22], r: [0, 0, rz] });
+      for (const d of [0.7, -0.7]) parts.push({ geo: ca(0.016, 0.16), c: C.walnut, p: [x, y, 0.245], r: [0, 0, rz + PI / 2 + d] });
+    }
+  }
+  if (id === 'baggy') for (const sx of [-1, 1]) parts.push({ geo: ca(0.025, 0.16), c: C.cream, p: [sx * 0.04, 0.72, 0.27], r: [0, 0, sx * 0.3] });
+  return meshes(parts);
+}
+
+/** ICON AUDIT R5 SHAPED PIECES: where the doll's own piece is too flat or too boxy at 32 px (a skull cap = a thin dark lid, a flower
+ *  crown = a green disc, the hood a green box, the cloak a slab), the picture is the piece itself made bolder, like the belt: same
+ *  colours and the same marks as on the doll (skull badge, the ring of flowers, the hood's dark face opening, gold clasps), built
+ *  facing +z. */
+export const SHAPED_IDS = ['skull_cap', 'flower_crown', 'hood_coif', 'cloak', 'fisher_hat'] as const;
+const dome = (r: number): THREE.BufferGeometry => new THREE.SphereGeometry(r, 28, 14, 0, PI * 2, 0, PI / 2);
+function shapedCharm(id: string): THREE.Group {
+  const [an, bn] = (getClothing(id)?.icon?.colors as PaletteName[] | undefined) ?? ['walnut', 'gold'];
+  const A = paletteColor(an!), B = paletteColor(bn!);
+  const parts: Part[] = [];
+  if (id === 'skull_cap') {
+    // a snug night dome on a slate band, a big cream skull badge on the front (the doll's badge, the read at 32 px)
+    parts.push(
+      { geo: dome(0.62), c: A, p: [0, 0.02, 0], s: [1, 0.78, 0.92] },
+      { geo: cy(0.66, 0.68, 0.2, 32), c: B, p: [0, 0.02, 0], s: [1, 1, 0.92] },
+      { geo: sp(0.2), c: C.slate, p: [-0.24, 0.36, 0.26], s: [1.3, 0.7, 0.6] },
+      { geo: sp(0.2), c: C.cream, p: [0, 0.3, 0.52], s: [1.05, 0.95, 0.4] },
+      { geo: rb(0.2, 0.12, 0.1, 0.03), c: C.cream, p: [0, 0.14, 0.55] },
+      ...[-1, 1].map((sx): Part => ({ geo: sp(0.06), c: C.black, p: [sx * 0.08, 0.31, 0.6], s: [1, 1.1, 0.5] })),
+      { geo: rb(0.12, 0.03, 0.05, 0.01), c: C.black, p: [0, 0.14, 0.61] },
+    );
+  } else if (id === 'fisher_hat') {
+    // a bucket hat: a soft crown on a sky band, a sloping brim all round, the red lure hooked in the band
+    const brim = [[0.5, 0.06], [0.62, 0.03], [0.9, -0.14], [0.92, -0.2], [0.86, -0.18], [0.6, -0.02], [0.5, 0.0]].map(([r, y]) => new THREE.Vector2(r, y));
+    parts.push(
+      { geo: new THREE.LatheGeometry(brim, 36), c: A },
+      { geo: cy(0.44, 0.52, 0.46, 32), c: A, p: [0, 0.26, 0] },
+      { geo: dome(0.44), c: A, p: [0, 0.49, 0], s: [1, 0.42, 1] },
+      { geo: cy(0.535, 0.535, 0.13, 32), c: B, p: [0, 0.1, 0] },
+      { geo: sp(0.07), c: C.red, p: [0.3, 0.12, 0.45], s: [1, 1.4, 0.8] },
+      { geo: ca(0.014, 0.12), c: C.silver, p: [0.3, 0.0, 0.47] },
+      { geo: sp(0.14), c: C.sky, p: [-0.2, 0.5, 0.22], s: [1.3, 0.6, 0.6] },
+    );
+  } else if (id === 'flower_crown') {
+    // a green band ring lying flat with six flowers round it (orchid, butter, rose, white), leaves between them
+    parts.push({ geo: to(0.56, 0.07), c: A, r: [PI / 2, 0, 0] });
+    const cols = [B, C.butter, C.rose, C.white, B, C.butter];
+    for (let i = 0; i < 6; i++) {
+      const t = (i / 6) * PI * 2 + 0.3;
+      const x = 0.56 * Math.cos(t), z = 0.56 * Math.sin(t);
+      for (let k = 0; k < 5; k++) {
+        const u = (k / 5) * PI * 2;
+        parts.push({ geo: sp(0.1), c: cols[i]!, p: [x + 0.11 * Math.cos(u), 0.07, z + 0.11 * Math.sin(u)], s: [1, 0.6, 1] });
+      }
+      parts.push({ geo: sp(0.06), c: cols[i] === C.butter ? C.orange : C.butter, p: [x, 0.12, z] });
+      const v = t + PI / 6;
+      parts.push({ geo: sp(0.09), c: C.green, p: [0.58 * Math.cos(v), 0.02, 0.58 * Math.sin(v)], s: [1.6, 0.45, 0.8], r: [0, -v, 0] });
+    }
+  } else if (id === 'hood_coif') {
+    // a round hood with a dark face opening, a pointed tail falling down its back and the cowl over the shoulders
+    parts.push(
+      // the peak: the hood rises to a soft point leaning back (the hood silhouette), the cowl a flat cape over the shoulders
+      { geo: co(0.42, 0.7, 20), c: A, p: [0, 0.82, -0.2], r: [-0.55, 0, 0] },
+      { geo: sp(0.6), c: A, p: [0, 0.32, 0], s: [1, 1.12, 1] },
+      { geo: dome(0.92), c: A, p: [0, -0.5, -0.04], s: [1, 0.5, 0.9] },
+      { geo: to(0.9, 0.05), c: B, p: [0, -0.5, -0.04], r: [PI / 2, 0, 0], s: [1, 0.9, 1] },
+      // the face opening: a pine rim round a shadowed face (the face form under the hood, as on the doll)
+      { geo: sp(0.4), c: B, p: [0, 0.22, 0.38], s: [1, 1.15, 0.5] },
+      { geo: sp(0.31), c: C.walnut, p: [0, 0.2, 0.45], s: [1, 1.2, 0.4] },
+      { geo: sp(0.24), c: C.tan, p: [0, 0.14, 0.5], s: [1, 1, 0.35] },
+      { geo: sp(0.14), c: C.lime, p: [-0.28, 0.62, 0.3], s: [1.3, 0.7, 0.5] },
+    );
+  } else if (id === 'cloak') {
+    // a long cloak hanging open from the shoulders: a flared bell of cloth with darker fold lines, a pine shoulder mantle, the hood
+    // folded down the back and one gold brooch
+    const prof = [[0, -1.0], [0.86, -1.0], [0.82, -0.8], [0.7, -0.1], [0.64, 0.36], [0.5, 0.6], [0, 0.64]].map(([r, y]) => new THREE.Vector2(r, y));
+    parts.push({ geo: new THREE.LatheGeometry(prof, 32), c: A });
+    // the open front: the pine lining shows in a widening gap down from the clasps (tilted with the flare of the bell)
+    parts.push({ geo: ext([[-0.05, 0.62], [0.05, 0.62], [0.26, -0.78], [-0.26, -0.78]], 0.03, 0.015), c: B, p: [0, -0.08, 0.6], r: [-0.24, 0, 0] });
+    for (const x of [-0.5, 0.5]) parts.push({ geo: ca(0.035, 0.8), c: B, p: [x, -0.5, Math.sqrt(Math.max(0, 0.72 ** 2 - x * x)) + 0.02], r: [-0.24, 0, -x * 0.3] });
+    // a soft wavy hem
+    for (let i = 0; i < 14; i++) {
+      const t = (i / 14) * PI * 2;
+      parts.push({ geo: sp(0.12), c: A, p: [0.84 * Math.sin(t), -0.95, 0.84 * Math.cos(t)], s: [1.2, 0.6, 1.2] });
+    }
+    parts.push(
+      { geo: dome(0.7), c: B, p: [0, 0.3, 0], s: [1, 0.6, 1] },
+      // the hood lies bunched behind the neck and shows above the shoulders (the cloak's silhouette, not a skirt's)
+      { geo: sp(0.42), c: A, p: [0, 0.74, -0.3], s: [1.15, 0.9, 0.8] },
+      { geo: sp(0.26), c: B, p: [0, 0.74, -0.04], s: [1.2, 0.6, 0.5] },
+      // ONE round gold brooch off-centre at the throat (two clasps side by side read as a pair of eyes under the hood)
+      { geo: cy(0.14, 0.14, 0.06, 20), c: C.amber, p: [-0.16, 0.4, 0.66], r: [PI / 2 - 0.5, 0, 0] },
+      { geo: sp(0.06), c: C.wine, p: [-0.16, 0.41, 0.71] },
+      { geo: sp(0.12), c: C.green, p: [-0.3, 0.6, 0.28], s: [1.3, 0.6, 0.5] },
+    );
+  }
+  return meshes(parts);
+}
+
 /** The lift per piece: hats keep some top (a crown's ring, a brim), bottoms stand square on (the waist top read as a box), the belt
  *  is seen from above (square on it is a thin line). */
 function liftOf(id: string, slot: string | undefined): number {
+  const own = GARMENT_VIEWS[id]?.lift;
+  if (own !== undefined) return own;
   if (id === 'belt') return 0.3;
   if (slot === 'hat') return -0.3;
   if (slot === 'bottoms') return -0.52;
@@ -132,6 +311,8 @@ function liftOf(id: string, slot: string | undefined): number {
 export function garmentModel(id: string): THREE.Group | null {
   let mesh: THREE.Object3D;
   if (id === 'belt') mesh = beltCharm();
+  else if ((LEGWEAR_IDS as readonly string[]).includes(id)) mesh = legwearCharm(id);
+  else if ((SHAPED_IDS as readonly string[]).includes(id)) mesh = shapedCharm(id);
   else {
     const f = garmentPieces(id);
     if (!f) return null;
@@ -141,7 +322,7 @@ export function garmentModel(id: string): THREE.Group | null {
   }
   const g = new THREE.Group();
   // the bake turns an 'obj' model by -0.12; the doll's front is +z: turn it toward the camera (yaw ISO_YAW0) less SIDE_TURN
-  mesh.rotation.y = ISO_YAW0 + 0.12 - SIDE_TURN;
+  mesh.rotation.y = ISO_YAW0 + 0.12 - (GARMENT_VIEWS[id]?.turn ?? SIDE_TURN);
   // then lift the front toward the 30 degree camera (about the camera's right axis), so a garment shows its FRONT, not mostly its
   // top (from above a doll top or a pair of trousers read as a box); a hat keeps more of its top (crowns, brims read from above)
   const tilt = new THREE.Group();

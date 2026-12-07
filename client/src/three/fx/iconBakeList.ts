@@ -190,6 +190,9 @@ export const ICON_TURN: Readonly<Record<string, number>> = {
   anchor: 0.45, scarecrow: 0.45, coin_bronze: 0.45, coin_silver: 0.45, coin_gold: 0.45, renown_swing_sign: -0.45, bone_throne: 0.3,
   skull_lamp: 0.45, skull_trophy: 0.45, market_trade_sign: 0.45, market_price_easel: 0.3,
 };
+/** ICON AUDIT R5: a furniture icon built by fx/objectCharms3d.ts instead of the bare world model (the model stays as it is): the
+ *  Best-Catch Plaque's model is empty (the room mounts the record fish live), so its picture mounts a fish (fx/showcaseCharm3d.ts). */
+export const ICON_OBJ: Readonly<Record<string, string>> = { best_catch_plaque: 'plaque:best_catch_plaque' };
 /** The orders-strip seat badges (bar = a stool, table = a table; skin.css .orders-where), baked from the world models. */
 // ICONS R11: the table badge = the chunky square plank piece (thick top, 4 legs): at 16-18 px the long 'table' model was a thin sliver.
 export const WHERE_BADGES: Readonly<Record<string, string>> = { bar: 'bar_stool', table: 'plank_stool' };
@@ -327,7 +330,7 @@ export function bakeList(nodeBranch: Readonly<Record<string, string>>): BakeItem
   for (const id of DISH_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'obj', obj: `dish:${id}`, ramp: NO_RAMP, size: 32, group: 'dish' });
   for (const id of CLOTHES_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'obj', obj: `wear:${id}`, ramp: NO_RAMP, size: 32, group: 'clothes' });
   for (const id of SEED_POD_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'obj', obj: `seed:${id}`, ramp: NO_RAMP, size: 32, group: 'seedpod' });
-  for (const id of FURNITURE_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'model', model: id, ramp: NO_RAMP, size: 32, group: 'furniture' });
+  for (const id of FURNITURE_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'model', model: id, ramp: NO_RAMP, size: 32, group: 'furniture', ...(ICON_OBJ[id] ? { obj: ICON_OBJ[id] } : {}) });
   for (const [where, id] of Object.entries(WHERE_BADGES)) out.push({ out: `ui/icons/where_${where}.png`, shape: 'model', model: id, ramp: NO_RAMP, size: 32, group: 'furniture' });
   for (const [name, [shape, ramp]] of Object.entries(ACTION_ICONS)) out.push({ out: `ui/icons/${name}.png`, shape, ramp, size: 64, group: 'action' });
   for (const s of FAVICON_SIZES) {
