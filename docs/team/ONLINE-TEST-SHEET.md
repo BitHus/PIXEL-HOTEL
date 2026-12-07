@@ -1,5 +1,6 @@
 # ONLINE TEST SHEET (S0, docs/PLAN-ONLINE-TEST-2ACC.md; for the 2-5 named testers; owner D3 names them)
 This is a TEST. Everything online can be switched off or reset by the team. No real money exists in the game.
+OWNER 7 Dec: OPEN TEST. No invite word and no tester step (server PB_OPEN=1, no PB_INVITE): make an account, claim a public name, join. Skip the invite word and step 3 below; this wins over "only testers get in".
 
 ## 1. Build link
 - Test build: built with VITE_ONLINE_TEST=1 + VITE_CLOUD_SAVE=1 + VITE_SERVER_URL=https://server.pocketbarrel.com (the PC builds it; the

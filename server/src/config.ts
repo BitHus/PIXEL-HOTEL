@@ -34,6 +34,8 @@ export interface ServerConfig {
   guestMax: number;
   /** S0 ONLINE TEST: the invite word needed to register (PB_INVITE); empty = no word asked. */
   invite: string;
+  /** OWNER 7 Dec: PB_OPEN=1 = no tester gate, every signed-in account (never a guest) is in the online test. */
+  openToAll: boolean;
   /** S0: the feature flags as the ENV sets them (PB_WS=1 ...); a row in server_flags wins (flags.ts). */
   flagEnv: Record<ServerFlag, boolean>;
 }
@@ -83,6 +85,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     guestBackupsKept: num(env.PB_GUEST_BACKUPS_KEPT, 2),
     guestMax: num(env.PB_GUEST_MAX, 20_000),
     invite: (env.PB_INVITE ?? '').trim(),
+    openToAll: env.PB_OPEN === '1',
     flagEnv: Object.fromEntries(SERVER_FLAGS.map((f) => [f, env[f] === '1'])) as Record<ServerFlag, boolean>,
   };
 }

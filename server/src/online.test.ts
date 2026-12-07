@@ -117,4 +117,9 @@ describe('the tester gate', () => {
     expect(r2.status).toBe(200);
     expect(await r2.json()).toEqual({ tester: true, flags: ['PB_PRESENCE'], publicName: null });
   });
+  it('PB_OPEN=1: a new account is in without the tester flag', async () => {
+    await start({ PB_OPEN: '1' });
+    const token = ((await (await post('/api/register', { username: 'Tilda', password: 'correct horse', age13: true })).json()) as { token: string }).token;
+    expect((await get('/api/online/status', token)).status).toBe(200);
+  });
 });

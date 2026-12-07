@@ -290,7 +290,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
 
     // S0 ONLINE TEST GATE: every online-test endpoint answers a non-tester 403 not_tester (guests never get here: GUEST_ALLOWED).
     if (path === API_PATHS.onlineStatus && method === 'GET') {
-      if (!isTester(db, who.accountId)) throw new HttpError(403, 'not_tester');
+      if (!config.openToAll && !isTester(db, who.accountId)) throw new HttpError(403, 'not_tester');
       return send(res, 200, { tester: true, flags: flagsOn(db, config.flagEnv), publicName: getPublicName(db, who.accountId) }, origin);
     }
 

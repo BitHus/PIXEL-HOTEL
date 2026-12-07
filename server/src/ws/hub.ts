@@ -107,7 +107,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
       const who = authenticate(db, m.token, config.sessionDays, t);
       if (!who) return refuse(c, 'unauthorized');
       if (who.guest) return refuse(c, 'guest_not_allowed');
-      if (!isTester(db, who.accountId)) return refuse(c, 'not_tester');
+      if (!config.openToAll && !isTester(db, who.accountId)) return refuse(c, 'not_tester');
       const name = getPublicName(db, who.accountId);
       if (!name) return refuse(c, 'no_public_name');
       // One socket per account: the older one goes.
