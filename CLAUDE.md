@@ -7,6 +7,8 @@ OWNER DECISION 29 Nov 2026: THE GAME GOES 3D (Three.js; docs/PLAN-3D.md). The 2D
 
 OWNER DECISIONS 30 Nov 2026 (newest, win over older lines): the game combines Travellers Rest, Growtopia, Pixel Worlds, Cubic Castles and Habbo (patterns only, original art; docs/ROADMAP.md COMBO ROADMAP). Characters simple, blocky, rounded edges. Moving is separate from acting (joystick / WASD, docs/PLAN-CONTROLS-MOBS.md). Basic block seeds multiply; grown/placed blocks pay no gems (not built). Next big step: the livelier tavern (K1). Player-driven economy: ALL items tradeable, pack contents too, once the server owns items; real money never buys gems or packs. The basic seeds pack price adjusts to the economy, the same for everyone.
 
+OWNER DECISIONS 7 Dec 2026 (docs/OWNER-DECISIONS.md L18-L19): EVERYTHING IS AN ITEM, clothes included (docs/PLAN-EVERYTHING-ITEM.md, approved, not built yet); rare things must LOOK rare; one or two legendary blocks. Next work: ROADMAP "AFTER THE RESET".
+
 OWNER DECISIONS 3 Dec 2026 (docs/OWNER-DECISIONS.md L8-L12, details docs/BRIEF.md 9): NO MULTI-BLOCK TOOLS (tools hit ONE block, better tools need fewer hits; SWEEP_ENABLED and HOE_ENABLED false, wide hoe retired); EVENT TICKETS are a plain bag item (no wallet, no visible earn cap; limit = event shop stock + price + hidden kill switch + gate test); buying moves to the CASTLE SQUARE with NPC stalls (docs/PLAN-CASTLE-SQUARE.md; LIVE 3 Dec late for every save, ?square=0 turns it off; it grows into a big town map, ROADMAP L2b, OWNER-DECISIONS L13); Quill update letters never arrive before their date; house cheer, packed house, aisle check, Book counts and the tavern calendar exist (NOTES).
 
 Fixed decisions. Do not change them unless I say so. Short form; the full text of each section

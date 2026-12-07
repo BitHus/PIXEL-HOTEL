@@ -204,3 +204,11 @@ Built (NOTES sections HOUSE CHEER + PACKED HOUSE, AISLE CHECK, BOOK COUNTS + FIE
 ## L18 (7 Dec, owner): TODAY'S CRYPT YES (RT-Q1, docs/RESEARCH-RETURN-D2D7-7DEC.md RT2)
 - One DAILY crypt run per UTC day besides the random run: the same seed for every player, ONE twist shown at the door; the first clear of the day gives a CRYPT SHARD toward fixed crypt decor; missing a day loses nothing (no streaks, nothing expires); no gems and no gold as the reward. It REPLACES the 2-hour Challenge Hour (ROADMAP 3.32 / Q118: dropped, never built).
 - Built 7 Dec (coder): shared/src/dungeon/dailyTwists.ts + dailyRun.ts, data shared/data/dailyTwists.json (4 twists), config/dailyCrypt.ts (kill switch DAILY_CRYPT_ENABLED). OWNER OPEN: shards per clear (1), the ladder prices (Shard lantern 3, Shard reliquary 7, Shard obelisk 14), the twist list.
+
+## L19 (7 Dec, owner "ja"): EVERYTHING IS AN ITEM + LEGENDARY BLOCKS
+- Build docs/PLAN-EVERYTHING-ITEM.md with ALL SIX recommendations: every clothing piece is an item (bound underclothes, nobody loses anything); deed hats tradeable, trophies and claw prizes bound; gear becomes bag items; floor and wall styles become a pattern scroll (tradeable until used); new clothes in outfit sets with a rank outline rule + back / hand / face / shoes slots; pack odds: hair and tunic out, Common 80 / 20, Rare 70 / 25 / 5.
+- Add one or two LEGENDARY BLOCKS (today the pack's ultra rare is always the cinder block and no legendary block exists). Odds and sources for them: propose before shipping.
+- Start after the usage reset. CLAUDE.md sections 5, 8, 9, 10c change as each slice is built (plan section 8).
+
+Also asked of the manager on 7 Dec (all in ROADMAP "AFTER THE RESET"): water looks, tutorial redo, Grand Hotel more attention, rare things must look rare, block seeds as varied single seeds, food and block seeds apart.
+STILL OPEN (not answered): Lake and Woods becomes the town park (L2e), with the shared big catch event.

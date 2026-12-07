@@ -7,6 +7,18 @@ Line format: [x] built (where) / [~] part built / [ ] open, id(s), what, size (S
 MERGED lines list every source id (GT = Growtopia, PW = Pixel Worlds, DC/FCC = Cubic Castles, DH/FH/H2 = Habbo, D-TR/F-TR = Travellers Rest, EON/EUI/AF/EE = theme studies, GX/G/TCH = gap studies 2 Dec, DP/AU/CP/FA/FB = 1 Dec studies, VS/GA/GP/IT/TC/HB = 30 Nov studies). Search an id to find its one line.
 New research: file it HERE (merge into an existing line when it is the same idea), never as a second list.
 
+## AFTER THE RESET (owner 7 Dec; do in this order, about 6-7 workers)
+- [ ] SO2 RETEST the land life (SO1-1 fixed, SO1-2 expected fixed by MED-3; e2e/so1life.spec.ts); safe = switch the flags on (owner already approved).
+- [ ] EI EVERYTHING IS AN ITEM + CLOTHES (L19 approved): EI-R1 + EI-A1 side by side first, then the rest (section EI below).
+- [ ] LB1 one or two LEGENDARY BLOCKS (L19): look first-class (rareBlockFx), source and odds proposed to the owner. M.
+- [ ] WT1 WATER LOOKS BEAUTIFUL everywhere (town fountain and canal, land, lake, farm, crypt): one shared water look, phone budget. M. art.
+- [ ] F9b TUTORIAL redone and polished (when the above is mostly in). M.
+- [ ] GH-NEXT Grand Hotel more life (PLAN-GRAND-HOTEL 13b) and its draw cost down (now about 240k triangles, 230 calls). M.
+- [ ] SMALL: crypt dark-floor look + run chip; seam button style; MED-1 floor ghost on the door mat; rare blocks in rooms seen in a browser; real-phone look at all of 7 Dec.
+- [ ] ONLINE: owner sends tester usernames (link https://pocketbarrel.com/online-test/); then S3 chat (needs a named report reader), S4 pouch, S5 trade, trade worlds, co-op for 2.
+- [ ] FIVE-GAMES + RETURN ideas left: FG (docs/RESEARCH-FIVE-GAMES-7DEC.md), RT4, RT6 trip line, RT7.
+- OWNER OPEN: L2e lake + woods park; showcase / pond charm numbers; shard and seam amounts; welcome letter opening once by itself; hair icons in the bag.
+
 ## OWNER DECISIONS 3 DEC LATE (look + world; the manager keeps this section current every day)
 - [ ] L2d SQUARE + CASTLE DEEP POLISH (owner 4 Dec: "the square deserves thorough attention, inside and outside, and the castle, because you come there often"): the castle square is the hub everyone passes through, so it gets a full pass: OUTSIDE (ground, plaza, fountain, roads, house fronts, stalls, props, trees/outskirts, lighting by hour/season, NPC life, sound, camera and first view, readability on phone) and INSIDE (the castle itself as a real enterable place, house/stall interiors that can be entered, tavern door area), plus multiplayer feel (S1 presence). Plan first: Fable review + docs/PLAN-SQUARE-POLISH.md, then slices by lane. L, three+art+shared. PLAN DONE 4 Dec: docs/PLAN-SQUARE-POLISH.md (15 ranked problems; worst: no castle on the castle square, first view = roofs and void, noisy ground, harsh night pools, nothing to enter, no meeting spots; phone window has only 1.0k tris of room: 44.0k of 45k). SLICES (caps never rise):
 - [ ] L2e LAKE + WOODS BECOMES THE TOWN PARK (owner 4 Dec: "lake and woods is almost unnecessary now, make it a park or something"; manager recommendation, OWNER OPEN until a yes): stop being a separate Travel destination; the pond with the pier, the trees and the bait picker move into a PARK just outside the castle square (a gate on the square, walk there, no loading screen), benches + lamps + fireflies, townsfolk strolling, fishing and woodcutting stay, a good spot for events and hangouts later (carnival, Lantern Hearts) and for other players to meet. Removes one Travel row and one extra world to polish; fits SQ7 outskirts (F13). Plan: docs/PLAN-SQUARE-POLISH.md.
