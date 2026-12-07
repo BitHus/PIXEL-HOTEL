@@ -60,8 +60,14 @@ export interface CameraRig {
   setZoomSpan(span: number | null): void;
   /** SQ2 (per place): the yaw of this place's first view (the compass goes back to it); null = the usual first view. */
   setHomeYaw(yaw: number | null): void;
-  /** SQ2: jump the yaw to `yaw` now (a room switch, under the fade); it becomes the shared yaw. */
+  /**
+   * SQ2: jump the yaw to this PLACE'S OWN yaw now (the square's north view, a room switch under the fade). TESTER 7 DEC H2: it stays
+   * local: the shared session yaw (cameraPrefs) is not written while a place yaw is on, and setHomeYaw(null) (the next place's arrival)
+   * turns back to the player's own yaw. One yaw per session, never overwritten by the square.
+   */
   faceYaw(yaw: number): void;
+  /** TESTER 7 DEC H2: true while a place's own yaw (faceYaw) holds the view; the player's own yaw waits in the session. */
+  readonly placeYaw: boolean;
   /** Jumps the view to this ground point (a room change). */
   jumpTo(p: { x: number; z: number }): void;
 }
@@ -72,7 +78,11 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
   // ONE SHARED YAW (cameraPrefs.ts): this rig writes the shared yaw when it settles and adopts another camera's before it turns or draws.
   const me = {};
   const sync = yawSync();
-  const keep = (): void => rememberYaw(yawCtl.goal, me);
+  /** TESTER 7 DEC H2: the player's own yaw while a place's own yaw (the square) holds the view; null = none (keep writes the session). */
+  let ownYaw: number | null = null;
+  const keep = (): void => {
+    if (ownYaw === null) rememberYaw(yawCtl.goal, me);
+  };
   const follow = (): void => followShared(yawCtl, sync, me);
   let target = { ...start };
   let shown = { ...start };
@@ -335,12 +345,22 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
     },
     setHomeYaw(v) {
       homeYaw = v;
+      // H2: out of a place with its own yaw: back to the player's own (the session's), at once (the switch is under the fade).
+      if (v === null && ownYaw !== null) {
+        // The session yaw: the own one from before the square, or a newer one another camera (the land, a run) wrote meanwhile.
+        ownYaw = null;
+        yawCtl.face(sessionYaw());
+        place();
+      }
     },
     faceYaw(v) {
       follow();
+      if (ownYaw === null) ownYaw = sessionYaw();
       yawCtl.face(v);
-      keep();
       place();
+    },
+    get placeYaw() {
+      return ownYaw !== null;
     },
     jumpTo(p) {
       endLook();
