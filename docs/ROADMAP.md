@@ -9,6 +9,7 @@ New research: file it HERE (merge into an existing line when it is the same idea
 
 ## AFTER THE RESET (owner 7 Dec; do in this order, about 6-7 workers)
 - [ ] ON-NAME FIRST (blocks the open online test, owner 7 Dec): the 3D game has NO field to claim a public name, only the message "Claim a public name first". Add it to the online tile / Account panel (cloudApi.claimPublicName, house rules gate), rebuild + deploy online-test. S.
+- OWNER 7 Dec ONLINE SCOPE: the town square and the Grand Hotel entrance are ALWAYS shared with everyone (no choice); player rooms are visited by name and can be locked; the tavern and the rest are not online (maybe at the very end, decide then).
 - [ ] LATER (owner 7 Dec, "not for now"): your own hotel rooms with a name you choose; tap a player = small corner profile card with their figure, bio and badges (= F8).
 - [ ] SO2 RETEST the land life (SO1-1 fixed, SO1-2 expected fixed by MED-3; e2e/so1life.spec.ts); safe = switch the flags on (owner already approved).
 - [ ] EI EVERYTHING IS AN ITEM + CLOTHES (L19 approved): EI-R1 + EI-A1 side by side first, then the rest (section EI below).
