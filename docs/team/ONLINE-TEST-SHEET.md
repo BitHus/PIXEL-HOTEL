@@ -3,7 +3,7 @@ This is a TEST. Everything online can be switched off or reset by the team. No r
 
 ## 1. Build link
 - Test build: built with VITE_ONLINE_TEST=1 + VITE_CLOUD_SAVE=1 + VITE_SERVER_URL=https://server.pocketbarrel.com (the PC builds it; the
-  live pocketbarrel.com build has NO online test code). Link: (manager fills in when deployed).
+  live pocketbarrel.com build has NO online test code). Link: https://pocketbarrel.com/online-test/.
 - Server check before every session: https://server.pocketbarrel.com/api/health answers `ok: true` and `flags` lists what is on.
 
 ## 2. Accounts (2 phones = A and B)
