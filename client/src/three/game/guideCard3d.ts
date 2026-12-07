@@ -106,6 +106,8 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   window.addEventListener('keydown', () => {
     if (autoOpened) autoFold();
   });
+  // POLISH 7 DEC P2: the place ribbon is gone: the held-back auto-unfold may show now.
+  window.addEventListener('place-arrived', () => draw());
   const toggle = (): void => {
     open = !open;
     autoOpened = false;
@@ -204,7 +206,10 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     const curId = cur?.id ?? null;
     if (curId !== null && curId !== autoShownFor && h.seen?.has(curId)) autoShownFor = curId;
     const wasAuto = autoOpened;
-    const r = autoFoldStep({ open, autoOpened, shownFor: autoShownFor }, guideV2HoldOpen(state) && (h.inTavern?.() ?? true), underPanel || awayFromTavern(), curId);
+    // POLISH 7 DEC P2: not while the place ribbon shows (core/placeBeat3d.ts): the player first SEES the room he arrived in (the
+    // unfolded card covered the bar and the guests for 5 s and read as a wall); 'place-arrived' redraws it below.
+    const arriving = document.body.classList.contains('place-arriving');
+    const r = autoFoldStep({ open, autoOpened, shownFor: autoShownFor }, guideV2HoldOpen(state) && (h.inTavern?.() ?? true), underPanel || awayFromTavern() || arriving, curId);
     ({ open, autoOpened, shownFor: autoShownFor } = r.next);
     if (wasAuto && !autoOpened) hintOn = false;
     if (r.startTimer && r.next.shownFor !== null) h.seen?.add(r.next.shownFor);

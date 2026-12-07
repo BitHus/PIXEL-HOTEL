@@ -74,6 +74,11 @@ export class Sound {
     }
   }
 
+  /** SQ8: the running context and the effects master, for loops made elsewhere (three/audio/townBed.ts). Null before the first tap or with sound off. */
+  output(): { ctx: AudioContext; master: GainNode } | null {
+    return this.ctx && this.master && this.enabled && this.volume > 0 ? { ctx: this.ctx, master: this.master } : null;
+  }
+
   /** Unlocks on the first tap or key anywhere. */
   listenForFirstTap(): void {
     const go = (): void => this.unlock();

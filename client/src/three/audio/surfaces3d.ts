@@ -1,9 +1,9 @@
 // PURE (surfaces3d.test.ts): FOOTSTEPS BY SURFACE. The surface of a place (room kind, run) or of the block under the feet (realm),
-// and the step sound of each surface: grass = a soft high rustle, stone = a hard short tap, wood = a hollow knock, dirt = a dull scuff.
+// and the step sound of each surface: grass = a soft high rustle, stone = a hard short tap, wood = a hollow knock, dirt = a dull scuff, straw = a dry crunch.
 import { blockMaterial } from './blockVoice.ts';
 import type { CuePart, Rng } from './cues3d.ts';
 
-export type Surface = 'grass' | 'stone' | 'wood' | 'dirt';
+export type Surface = 'grass' | 'stone' | 'wood' | 'dirt' | 'straw';
 
 interface StepSpec {
   filter: BiquadFilterType;
@@ -22,6 +22,8 @@ export const STEP_SOUND: Record<Surface, StepSpec> = {
   stone: { filter: 'bandpass', hz: 1500, flip: 200, s: 0.035, g: 0.08, knockHz: 240 },
   wood: { filter: 'lowpass', hz: 700, flip: 120, s: 0.05, g: 0.09, knockHz: 150 },
   dirt: { filter: 'lowpass', hz: 420, flip: 100, s: 0.06, g: 0.1, knockHz: 0 },
+  // SQ8: the straw of the town's gate yard: a dry, brighter crunch.
+  straw: { filter: 'bandpass', hz: 3600, flip: 500, s: 0.09, g: 0.06, knockHz: 0 },
 };
 
 /** The surface of a place: a room kind, 'title', 'mine', 'crypt', 'dungeon'. The realm uses 'farm' (grass) unless a block says otherwise. */

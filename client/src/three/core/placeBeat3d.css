@@ -1,0 +1,62 @@
+/* POLISH 7 DEC P1 THE PLACE BEAT: the dusk cover of a place switch and the place-name ribbon (core/placeBeat3d.ts). */
+.place-fade {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  background: #181425;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 200ms ease-in-out;
+}
+
+/* Taps are held only while the cover is on (about the fade). */
+.place-fade.on {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* The ribbon: bottom centre above the hotbar (the top belongs to the guide card and the land's arrival card), never takes taps. */
+.place-ribbon {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 132px);
+  z-index: 21;
+  transform: translate(-50%, 8px);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 220ms ease-out,
+    transform 220ms ease-out;
+}
+
+.place-ribbon.on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.place-ribbon-words {
+  display: block;
+  padding: 7px 22px 8px;
+  border: 2px solid #c28569;
+  border-radius: 999px;
+  background: rgba(24, 20, 37, 0.86);
+  color: #ead4aa;
+  font-family: var(--font);
+  font-size: 18px;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  text-shadow: 0 2px 0 #181425;
+  box-shadow: 0 3px 0 rgba(24, 20, 37, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .place-fade,
+  .place-ribbon {
+    transition: none;
+  }
+
+  .place-ribbon,
+  .place-ribbon.on {
+    transform: translate(-50%, 0);
+  }
+}

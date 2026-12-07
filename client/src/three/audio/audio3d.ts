@@ -22,11 +22,18 @@ import { frogCroak, gullCry, millCreak, stoneHum, birdChirp, callBellDing, ripeC
 import { footstep, placeSurface, type Surface } from './surfaces3d.ts';
 import { toastCue, watchToasts } from './uiCues3d.ts';
 import { cueMs, VoiceLimiter, type StartOpts } from './voiceLimiter.ts';
+import { TownBed } from './townBed.ts';
+import { anvilTaps, canalPlop, tavernSpill, townBell, waterDrop } from './townCues.ts';
+import { HourBell, TOWN_PANEL_DUCK, TownClock, townCues, townHearing, townLoopTargets, type TownCue, type TownSoundMap } from './townMix.ts';
 
 /** Device key of the Settings > Sound 'Ambience' toggle ('0' = off; default on). */
 const AMBIENCE_KEY = 'pixelhotel.ambience3d';
 /** Length a plain 2D sound counts for in the voice limiter. */
 const PLAIN_SFX_MS = 250;
+/** SQ8: no town frame for this long = the square is gone (a run or the land opened over it): silence. */
+const TOWN_STALE_MS = 600;
+/** SQ8: between two strokes of the hour bell. */
+const BELL_GAP_MS = 1600;
 
 /** THE LIVING TAVERN cue names (cues3d.ts) with their throttle gap in ms. */
 const CUE_GAP_MS = { gurgle: 70, clink: 120, kaching: 180, cheer: 900, party: 3000, laugh: 1500, bell: 1500, tick: 40, whoosh: 120, toast: 350, fanfare: 1200, error: 250, step: 110, pill: 90, ripe: 700 } as const;
@@ -56,6 +63,65 @@ class Audio3d {
   private isNight: () => boolean = () => false;
   /** The surface under the feet when a place knows it (the realm's block), else null = the place's own (surfaces3d placeSurface). */
   private surfaceAt: () => Surface | null = () => null;
+
+  /** SQ8 TOWN SOUND: the square's loops, one-shots and hour bell, and the ground under the feet there. */
+  private readonly townBed = new TownBed();
+  private readonly townClock = new TownClock();
+  private readonly hourBell = new HourBell();
+  private townSteps: Surface | null = null;
+  private townStale = 0;
+  private bellTimer = 0;
+
+  /** Every frame on the castle square (square/townSound3d.ts): (x, y) = where you stand in cells. */
+  town(map: TownSoundMap, x: number, y: number, surface: Surface, panelOpen: boolean, dt: number): void {
+    window.clearTimeout(this.townStale);
+    this.townStale = window.setTimeout(() => this.townStop(), TOWN_STALE_MS);
+    this.townSteps = surface;
+    const gain = this.ambience ? ambienceGain(this.prefs?.ambienceVolume ?? AMBIENCE_DEFAULT_VOLUME) : 0;
+    const out = this.sound?.output();
+    if (!out || gain <= 0 || document.hidden) return this.townHush();
+    const night = this.isNight();
+    const hearing = townHearing(map, x, y);
+    this.townBed.set(out.ctx, out.master, townLoopTargets(hearing, night, panelOpen), gain);
+    const duck = panelOpen ? TOWN_PANEL_DUCK : 1;
+    for (const { cue, level } of this.townClock.tick(townCues(hearing, night), Math.min(dt, 0.25) * 1000, Math.random)) {
+      this.cue(scaleParts(this.townVoice(cue), level * gain * duck), { key: `town_${cue}`, priority: 'ambient' });
+    }
+    const strokes = this.hourBell.tick(new Date().getHours());
+    if (strokes > 0) this.ringHour(strokes, gain * duck);
+  }
+
+  /** Leaving the square: the loops fade out, waiting bell strokes are dropped. */
+  townStop(): void {
+    window.clearTimeout(this.townStale);
+    this.townSteps = null;
+    this.hourBell.reset();
+    this.townHush();
+  }
+
+  private townHush(): void {
+    window.clearTimeout(this.bellTimer);
+    this.townBed.stop();
+    this.townClock.reset();
+  }
+
+  private townVoice(c: TownCue): CuePart[] {
+    switch (c) {
+      case 'bird': return birdChirp(Math.random);
+      case 'cricket': return cricket(Math.random);
+      case 'chatter': return chatter(0.4, Math.random);
+      case 'drop': return waterDrop(Math.random);
+      case 'plop': return canalPlop(Math.random);
+      case 'anvil': return anvilTaps(Math.random);
+      case 'creak': return millCreak(Math.random);
+      case 'spill': return tavernSpill(Math.random);
+    }
+  }
+
+  private ringHour(strokes: number, gain: number): void {
+    this.cue(scaleParts(townBell(), gain), { key: 'town_bell', priority: 'ambient' });
+    if (strokes > 1) this.bellTimer = window.setTimeout(() => this.ringHour(strokes - 1, gain), BELL_GAP_MS);
+  }
 
   /** Makes the sound (once) and listens for the first tap; call before the title. */
   start(): void {
@@ -185,7 +251,7 @@ class Audio3d {
   /** A footstep on the surface under the feet. */
   private step(): void {
     this.stepFlip = !this.stepFlip;
-    const surface = this.surfaceAt() ?? placeSurface(this.place);
+    const surface = this.townSteps ?? this.surfaceAt() ?? placeSurface(this.place);
     this.cue(footstep(surface, this.stepFlip, Math.random), { key: 'step', gapMs: CUE_GAP_MS.step });
   }
 

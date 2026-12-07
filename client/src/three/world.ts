@@ -334,6 +334,8 @@ export function buildWorld(room: Room): World {
   for (const w of dirs.values()) mergeStatic(w.group);
   const walls: Wall[] = [...dirs.values(), { group: front, nx: 0, nz: 1 }];
   const floor = floorGroup.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh);
+  /** POLISH 7 DEC P2: the first cut-away after the room is built snaps (no full-height front wall easing down on the arrival frame). */
+  let settled = false;
 
   return {
     group,
@@ -343,8 +345,9 @@ export function buildWorld(room: Room): World {
       const len = Math.hypot(camX, camZ) || 1;
       for (const w of walls) {
         const target = (w.nx * camX + w.nz * camZ) / len > 0.18 ? LOW : 1;
-        w.group.scale.y += (target - w.group.scale.y) * Math.min(1, dt * 9);
+        w.group.scale.y += (target - w.group.scale.y) * (settled ? Math.min(1, dt * 9) : 1);
       }
+      settled = true;
     },
     animate(t) {
       sign.rotation.x = Math.sin(t * 1.3) * 0.09;

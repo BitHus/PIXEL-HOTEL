@@ -13,6 +13,8 @@ import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { Place, PlaceCard } from '../../ui/travelPanel.ts';
 import { createTravelMap } from './travelMap3d.ts';
+import { placeTitle, type PlaceKey } from '../core/placeBeat.ts';
+import { createPlaceBeat, type PlaceBeat } from '../core/placeBeat3d.ts';
 import { YAW } from '../core/facing.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
@@ -77,6 +79,8 @@ export interface Places3dHooks {
   square?: { buys: StallBuys; buysAt?(stall: StallId): StallBuys; hudForSquare(on: boolean): void; sunFollow?(at: { x: number; z: number } | null): void };
   /** L2c THE CARNIVAL GROUNDS (flag on: api/carnivalFlag.ts carnivalOn; needs the square, its road leaves from the town): absent = no carnival. */
   carnival?: { popups?: GainPopups; bagChanged?(): void };
+  /** P1: the shared place beat (dusk fade + name ribbon); absent = its own. */
+  beat?: PlaceBeat;
 }
 
 /** The kind each Worlds card opens. Mine and dungeon are runs, not rooms. */
@@ -121,18 +125,27 @@ export function setupPlaces3d(h: Places3dHooks) {
   const current = (): Place3d =>
     visit?.inside ? visit.place : carnival?.inGrounds ? carnival.place : square?.inSquare ? square.place : hotel && isPublicRoomId(view.room.id) ? hotel.place : placeOf(view.room.kind);
 
-  const fade = document.createElement('div');
-  fade.className = 'room-fade';
-  fade.style.transitionDuration = '300ms';
-  h.ui.appendChild(fade);
+  // POLISH 7 DEC P1: every place switch fades through dusk and names the place on a ribbon (core/placeBeat3d.ts).
+  const beat = h.beat ?? createPlaceBeat(h.ui);
+  /** The place the view shows now (after a switch): its ribbon words. */
+  const keyNow = (): PlaceKey =>
+    visit?.inside ? 'visit' : carnival?.inGrounds ? 'carnival' : square?.inSquare ? 'square' : hotel && isPublicRoomId(view.room.id) ? 'grand' : view.room.kind;
+  const titleNow = (): string => placeTitle(keyNow());
 
-  /** Opens a room: the view, the avatar where the API put it, the place's enter. */
-  async function open(roomId: number, arrived?: RoomState, at?: Point): Promise<void> {
-    // Out of a Grand Hotel public room first: its props go and the api is the real one again (before the api is asked anything).
+  /** A data place (no saved room under it) is in now: the castle square, the carnival grounds, a Grand Hotel public room, a visit. */
+  const dataPlaceIn = (): boolean => (visit?.inside ?? false) || (carnival?.inGrounds ?? false) || (square?.inSquare ?? false) || (hotel?.inHotel ?? false);
+  /** Out of every data place: their props go, their guards end and the api is the real one again. */
+  function exitDataPlaces(): void {
     visit?.exit();
     hotel?.exit();
     square?.exit();
     carnival?.exit();
+  }
+
+  /** Opens a room: the view, the avatar where the API put it, the place's enter. */
+  async function open(roomId: number, arrived?: RoomState, at?: Point): Promise<void> {
+    // Out of a Grand Hotel public room first: its props go and the api is the real one again (before the api is asked anything).
+    exitDataPlaces();
     const state = arrived ?? (await api.enterRoom(roomId));
     const items = await api.getItems();
     current().leave?.();
@@ -170,13 +183,10 @@ export function setupPlaces3d(h: Places3dHooks) {
       const enterRealm = h.enterRealm;
       busy = true;
       try {
-        // WG3 SEAMLESS DOOR: the push-through (core/doorPush3d.ts), no black fade; without it (not wired yet) the old fade.
+        // WG3 SEAMLESS DOOR: the push-through (core/doorPush3d.ts), no dusk fade (the land's entered hook shows the ribbon); without it the fade.
         if (push) return await push.run(enterRealm, 'out');
-        fade.classList.add('on');
-        await new Promise((r) => window.setTimeout(r, 200));
-        return await enterRealm();
+        return await beat.through(enterRealm);
       } finally {
-        fade.classList.remove('on');
         busy = false;
       }
     }
@@ -186,43 +196,41 @@ export function setupPlaces3d(h: Places3dHooks) {
     }
     busy = true;
     try {
-      fade.classList.add('on');
-      const [state] = await Promise.all([api.useDoor(doorId), new Promise((r) => window.setTimeout(r, 200))]);
-      if (!state) {
-        toast('That door does not open now.');
-        return false;
-      }
-      await open(state.room.id, state);
-      return true;
+      return await beat.through(async () => {
+        const state = await api.useDoor(doorId);
+        if (!state) {
+          toast('That door does not open now.');
+          return false;
+        }
+        await open(state.room.id, state);
+        return true;
+      }, (ok) => (ok ? titleNow() : null));
     } finally {
-      fade.classList.remove('on');
       busy = false;
     }
   }
 
   /** `again` = open it even when it is the room the view shows (coming back from the realm). */
-  async function openKind(kind: RoomKind, again = false, at?: Point): Promise<void> {
+  /** `before` runs under the dusk cover before the room opens (leaving the land first, so the room never shows between). */
+  async function openKind(kind: RoomKind, again = false, at?: Point, before?: () => Promise<void>): Promise<void> {
     if ((kind === view.room.kind && !again) || busy) return;
     const p = await api.getPlayer();
     const id = kind === 'hotel' ? p.hotelRoomId : kind === 'shop' ? p.shopRoomId : kind === 'lakeside' ? p.lakesideRoomId : kind === 'farm' ? p.farmRoomId : p.cellarRoomId;
     if (id === undefined) return;
     busy = true;
     try {
-      fade.classList.add('on');
-      await new Promise((r) => window.setTimeout(r, 300));
-      await open(id, undefined, at);
+      await beat.through(async () => {
+        await before?.();
+        await open(id, undefined, at);
+      }, titleNow);
     } finally {
-      fade.classList.remove('on');
       busy = false;
     }
   }
 
   /** ONE WORLD trial: out of the realm by its door, back in the tavern on the spot of the back door. */
   async function backToTavern(): Promise<void> {
-    if (!push) {
-      await away()?.leave?.();
-      return openKind('shop', true, spotOf('tavern_to_garden') ?? undefined);
-    }
+    if (!push) return openKind('shop', true, spotOf('tavern_to_garden') ?? undefined, async () => void (await away()?.leave?.()));
     // WG3 SEAMLESS DOOR: back in under the push-through, on the door's spot, facing into the room (away from the door).
     if (busy) return;
     busy = true;
@@ -234,6 +242,7 @@ export function setupPlaces3d(h: Places3dHooks) {
         me.c.face(YAW.down);
         return true;
       }, 'in');
+      beat.arrive(titleNow());
     } finally {
       busy = false;
     }
@@ -241,6 +250,12 @@ export function setupPlaces3d(h: Places3dHooks) {
 
   /** The away place the player is in now (the realm), if any. */
   const away = (): RunPlace3d | null => [...runs.values()].find((r) => r.here?.()) ?? null;
+  /** P1: out of the away place (the land) under the dusk cover, then the next switch takes the cover over (its watchdog lifts it if none). */
+  const leaveThen = (there: RunPlace3d, next: () => unknown): void =>
+    void beat
+      .dark()
+      .then(() => there.leave?.())
+      .then(next);
   const goPlace = (place: Place): void => {
     const kind = CARD_KIND[place];
     const run = runs.get(place);
@@ -248,11 +263,19 @@ export function setupPlaces3d(h: Places3dHooks) {
     if (run && !run.locked()) {
       panels.close();
       if (there && there !== run) return void there.leave?.().then(() => run.go());
+      // TESTER 7 DEC H1: the land is entered from a data place (the castle square, the carnival, a Grand Hotel room, a visit): that place
+      // ENDS first, under the dusk cover (before, the square stayed 'in': Worlds showed the town map on the land and a stall pin sold).
+      if (run.here && there === null && dataPlaceIn()) {
+        return void beat
+          .dark()
+          .then(() => exitDataPlaces())
+          .then(() => run.go());
+      }
       return run.go();
     }
     if (!kind) return;
     panels.close();
-    if (there) return void there.leave?.().then(() => openKind(kind, true));
+    if (there) return void openKind(kind, true, undefined, async () => void (await there.leave?.()));
     void openKind(kind);
   };
   // H1: the Worlds panel is the TRAVEL map (pins + Rooms tab); the plain card list stays in the 2D game (ui/travelPanel.ts).
@@ -260,14 +283,14 @@ export function setupPlaces3d(h: Places3dHooks) {
   const goGrand = (): void => {
     panels.close();
     const there = away();
-    if (there) return void there.leave?.().then(() => hotel?.enterLobby());
+    if (there) return leaveThen(there, () => hotel?.enterLobby());
     void hotel?.enterLobby();
   };
   /** Onto the castle square by its south arch (leaves the realm first). */
   const goSquare = (): void => {
     panels.close();
     const there = away();
-    if (there) return void there.leave?.().then(() => square?.enter());
+    if (there) return leaveThen(there, () => square?.enter());
     void square?.enter();
   };
   // CS4: Find it in the Shop and the Build pieces list ask for the square (squareFlag askGoSquare).
@@ -280,7 +303,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     visit: (id) => {
       panels.close();
       const there = away();
-      if (there) return void there.leave?.().then(() => hotel?.showDoor(id));
+      if (there) return leaveThen(there, () => hotel?.showDoor(id));
       void hotel?.showDoor(id);
     },
     grand: { status: () => hotel?.status() ?? '', here: () => (hotel?.inHotel ?? false) && away() === null, go: goGrand },
@@ -294,16 +317,15 @@ export function setupPlaces3d(h: Places3dHooks) {
     if (busy) return false;
     busy = true;
     try {
-      fade.classList.add('on');
-      await new Promise((r) => window.setTimeout(r, 250));
-      current().leave?.();
-      view.setRoom(room, items);
-      me.c.walk([{ ...at }]);
-      me.c.pos = { ...at };
-      await h.opened({ room, items, avatars: [] }, items);
-      return true;
+      return await beat.through(async () => {
+        current().leave?.();
+        view.setRoom(room, items);
+        me.c.walk([{ ...at }]);
+        me.c.pos = { ...at };
+        await h.opened({ room, items, avatars: [] }, items);
+        return true;
+      }, titleNow);
     } finally {
-      fade.classList.remove('on');
       busy = false;
     }
   }
@@ -395,6 +417,10 @@ export function setupPlaces3d(h: Places3dHooks) {
       visit = v;
     },
     backToTavern,
+    /** P1: the place beat (dusk fade + name ribbon) every switch uses; runs3d shows the ribbon of a run or the land with it. */
+    beat,
+    /** P1: the ribbon words of the place the view shows now. */
+    titleNow,
     /** WG3 SEAMLESS DOOR: the land door uses this push-through instead of the black fade. */
     setPush(p: DoorPush): void {
       push = p;
@@ -408,6 +434,8 @@ export function setupPlaces3d(h: Places3dHooks) {
     /** L2c: the carnival grounds (null while the carnival is off); e2e uses it. */
     carnival: (): Carnival3d | null => carnival,
     enterCarnival,
+    /** TESTER 7 DEC H1: a data place (square, carnival, Grand Hotel room, visit) is in now; e2e and tests read it. */
+    dataPlaceIn,
     /** True while the player is in an away place (the realm). */
     away: (): boolean => away() !== null,
     useDoor,

@@ -2,6 +2,7 @@
 // their Worlds cards and the resume of a saved run. One backTo for both runs (the place the run's Leave goes back to). No rules here.
 import { DOOR_SOUND_FADE_MS, MINE_UNLOCK_LEVEL, type GameAPI } from '@pixel-hotel/shared';
 import { createDoorPush } from '../core/doorPush3d.ts';
+import { PLACE_READY_MAX_MS, placeTitle } from '../core/placeBeat.ts';
 import { createTapPing } from '../core/tapPing3d.ts';
 import { nearRealmDoor } from './oneWorld.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
@@ -72,6 +73,7 @@ export function setupRuns3d(h: Runs3dHooks) {
   const backTo = (): string => (view.room.kind === 'shop' ? 'tavern' : view.room.kind === 'hotel' ? 'room' : view.room.kind);
   const done = async (): Promise<void> => {
     audio3d.setPlace(view.room.kind);
+    places.beat.arrive(places.titleNow()); // P1: back from a run, the room's name
     await h.refresh();
   };
   // THE DIG MINE (mine/): a run with its own scene and camera; the Worlds card starts it from MINE_UNLOCK_LEVEL; a saved visit resumes.
@@ -84,7 +86,10 @@ export function setupRuns3d(h: Runs3dHooks) {
     placeControls: () => h.runStick(),
     thumbs,
     ping,
-    entered: () => audio3d.setPlace('mine'),
+    entered: () => {
+      audio3d.setPlace('mine');
+      places.beat.arrive(placeTitle('mine'));
+    },
   });
   places.registerRun('mine', { status: 'Explore the caves, find the ladder', locked: () => (h.level() < MINE_UNLOCK_LEVEL ? `Opens at level ${MINE_UNLOCK_LEVEL}` : null), go: () => void mine.askEnter() });
   // THE CRYPT (crypt/): the dungeon run with its own scene and camera; the Worlds card asks (PLAN-3D-UI: no Dungeon button), a saved run resumes.
@@ -96,7 +101,10 @@ export function setupRuns3d(h: Runs3dHooks) {
     busy: () => mine.active,
     thumbs,
     ping,
-    entered: () => audio3d.setPlace('crypt'),
+    entered: () => {
+      audio3d.setPlace('crypt');
+      places.beat.arrive(placeTitle('crypt'));
+    },
   });
   places.registerRun('dungeon', { status: 'Fight, open chests, bring loot home', locked: () => null, go: () => void crypt.askEnter() });
   // THE BLOCK REALM (realm/, B1 S3): its own scene and camera; the Worlds card "My realm" goes in, Worlds again comes back.
@@ -111,6 +119,7 @@ export function setupRuns3d(h: Runs3dHooks) {
     selected: () => h.blocks.selected,
     entered: () => {
       audio3d.setPlace('farm', doorFade());
+      places.beat.arrive(placeTitle('realm'));
       h.showOpenSign(false);
       h.releaseStick();
       void h.refresh();
@@ -131,7 +140,13 @@ export function setupRuns3d(h: Runs3dHooks) {
     shaftHouse: createShaftHouseSlot({ api, ui, toast, mine, crypt, leaveRealm: () => realm.leave() }),
     ...(h.lake ? { lake: h.lake } : {}),
   });
-  places.registerRun('realm', { status: 'Build and dig your own land', locked: () => null, go: () => void realm.askEnter(), here: () => realm.active, leave: () => realm.leave() });
+  // P1 + P3: the Worlds card goes in under the dusk cover, held until the land's chunk meshes and shaders are built (realm.ready, capped:
+  // never hangs), so the land never pops in out of a navy void.
+  const goRealm = (): Promise<unknown> => places.beat.through(async () => {
+    await realm.ready(PLACE_READY_MAX_MS);
+    return realm.askEnter();
+  });
+  places.registerRun('realm', { status: 'Build and dig your own land', locked: () => null, go: () => void goRealm(), here: () => realm.active, leave: () => realm.leave() });
   // WG3 SEAMLESS DOOR (core/doorPush3d.ts): the tavern's land door pushes through instead of fading to black.
   const push = createDoorPush(stage.renderer, reducedMotion);
   if (h.oneWorld) places.setPush(push);

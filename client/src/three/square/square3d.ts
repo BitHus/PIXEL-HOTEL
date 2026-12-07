@@ -32,6 +32,7 @@ import { createStallPanel, type StallBuys } from './stallPanel3d.ts';
 import { buildStalls, type Stalls3d } from './stalls3d.ts';
 import { createTownMap3d } from './townMap3d.ts';
 import { setTownAvatar } from './townFade3d.ts';
+import { addTownSound } from './townSound3d.ts';
 import { setWorldsRoute } from './worldsRoute.ts';
 
 export interface Square3dHooks {
@@ -268,6 +269,8 @@ export function setupSquare3d(h: Square3dHooks) {
       if (h.panels.open === 'stall' || h.panels.open === 'squareBoard' || h.panels.open === 'squareErrand' || h.panels.open === 'townMap') h.panels.close();
     },
   };
+
+  addTownSound(place, { pos: () => me.pos, panelOpen: () => h.panels.open !== null }); // SQ8 TOWN SOUND (townSound3d.ts)
 
   /** THE STARTING TOWN life: sellers call out and townsfolk wave as you pass (squareLife3d.ts); cue = the optional market sound hook. */
   const townHooks: TownLifeHooks = {

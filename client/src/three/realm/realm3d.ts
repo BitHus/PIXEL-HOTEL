@@ -77,6 +77,7 @@ import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { Screen } from '../core/input.ts';
 import type { MoveMode, StickVec } from '../core/moveMode.ts';
+import { withTimeout } from '../core/placeBeat.ts';
 import type { Stage } from '../core/stage.ts';
 import { HAZE } from '../blocks/heightReads.ts';
 import { RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
@@ -782,6 +783,24 @@ export function setupRealm3d(h: Realm3dHooks) {
     return preloading;
   }
 
+  /**
+   * POLISH 7 DEC P3 READINESS HOOK: resolves once the land is ready to show (preload: grid, chunk jobs, shaders; then the first chunk
+   * batch back from the mesh worker and its shader compiled), or after `maxMs` whatever happens (withTimeout: the dusk cover of the
+   * Worlds card waits on this, so it can never hang). Nothing is entered.
+   */
+  function ready(maxMs: number): Promise<void> {
+    const t0 = performance.now();
+    return withTimeout(
+      (async () => {
+        await preload();
+        await chunks?.whenReady(Math.max(0, maxMs - (performance.now() - t0)));
+        if (!active) h.stage.renderer.compile(scene, cam.camera); // the chunk meshes that came back from the worker
+      })(),
+      maxMs,
+      undefined,
+    );
+  }
+
   // ---------- Actions: one GameAPI call each, then draw the answer ----------
   type Kind = 'punch' | 'place' | 'plant' | 'chop';
   /** What a refusal says (not while repeating: a held press must not nag). */
@@ -1244,6 +1263,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     enter,
     leave,
     preload,
+    ready,
     /** WG3: a built land is waiting (preloaded or kept from the last visit, terrain unchanged since). */
     get prepared(): boolean {
       return gridFrom !== null && chunks !== null;
