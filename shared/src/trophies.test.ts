@@ -50,17 +50,17 @@ function fill(state: GameState, s: TrophySet, skip = 0): GameState {
   const p = state.player;
   const seen = { ...p.seen };
   let splicesFound = [...(p.splicesFound ?? [])];
-  let unlockedClothing = [...p.unlockedClothing];
+  const wardrobe = { ...p.wardrobe };
   const realm = { ...state.realm, landmarks: { ...(state.realm.landmarks ?? {}) }, lanternHunt: [...(state.realm.lanternHunt ?? [])] };
   for (const id of members) {
     if (s.rule.kind === 'enemy') seen[enemyKey(id)] = { count: 1, firstSeenAt: 1 };
     else if (s.rule.kind === 'splice' && s.rule.part === 'recipes') splicesFound = [...splicesFound, id];
-    else if (s.rule.kind === 'clothing') unlockedClothing = [...unlockedClothing, id];
+    else if (s.rule.kind === 'clothing') wardrobe[id] = (wardrobe[id] ?? 0) + 1;
     else if (s.rule.kind === 'landmark') realm.landmarks[id] = 1;
     else if (s.rule.kind === 'lantern') realm.lanternHunt.push(Number(id.split(':')[1]));
     else seen[id] = { count: 1, firstSeenAt: 1 };
   }
-  return { ...state, realm, player: { ...p, seen, splicesFound, unlockedClothing } };
+  return { ...state, realm, player: { ...p, seen, splicesFound, wardrobe } };
 }
 /** Marks n set trophies as taken (their seen mark), in data order. */
 function takeN(state: GameState, n: number, sets: readonly TrophySet[] = trophySets()): GameState {

@@ -7,12 +7,13 @@ import { FISH_TYPES } from './fish.ts';
 import type { GameState } from './gameState.ts';
 import { enemyKey, isSeen, seenCount } from './seen.ts';
 import type { Player } from './types.ts';
+import { clothingCount } from './wardrobe.ts';
 
 /** Buys a catalog hat for baseValue * 3 gold and unlocks it. Null = not sold, already owned, or not enough gold. */
 export function buyHat(state: GameState, id: string, at: number): GameState | null {
   const price = hatCatalogPrice(id);
   if (price === null || !getClothing(id)) return null;
-  if (state.player.unlockedClothing.includes(id)) return null;
+  if (clothingCount(state.player, id) > 0) return null;
   return applyChange(state, { reason: 'catalog', gems: -price, addClothing: [id], note: `hat ${id}` }, at);
 }
 
@@ -37,9 +38,13 @@ export function earnedHats(p: Pick<Player, 'seen' | 'mineVisits'>): string[] {
   return out;
 }
 
-/** Unlocks every earned hat not owned yet (straight into unlockedClothing, like a splice harvest: no gold or items move, so no ledger line); the same state when there is nothing new. */
-export function grantEarnedHats(state: GameState): GameState {
-  const fresh = earnedHats(state.player).filter((id) => !state.player.unlockedClothing.includes(id));
+/**
+ * Gives every earned hat the player holds no copy of (EI-R1: one copy each, through the ledger, reason 'deed'); the same state
+ * when there is nothing new. A deed hat is earned ONCE per account: a hat that was ever given (any 'deed' ledger line, or it is in
+ * the Book) is not given again after it was traded away.
+ */
+export function grantEarnedHats(state: GameState, at: number): GameState {
+  const fresh = earnedHats(state.player).filter((id) => clothingCount(state.player, id) === 0 && !isSeen(state.player.seen, id));
   if (fresh.length === 0) return state;
-  return { ...state, player: { ...state.player, unlockedClothing: [...state.player.unlockedClothing, ...fresh] } };
+  return applyChange(state, { reason: 'deed', addClothing: fresh, note: `deed ${fresh.join(',')}` }, at) ?? state;
 }

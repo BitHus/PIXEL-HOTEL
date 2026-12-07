@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LOOK_COLORS, lookAllowed, START_LOOK, SLOT_FIELD } from '@pixel-hotel/shared';
+import { LOOK_COLORS, lookAllowed, START_LOOK, SLOT_FIELD, STARTER_WARDROBE } from '@pixel-hotel/shared';
 import { optionsFor, randomLook, TABS, tabsFor, withPiece } from './lookOptions.ts';
 
 describe('3D character maker options', () => {
@@ -32,7 +32,7 @@ describe('3D character maker options', () => {
 
   it('an owned hat shows the Hat tab; None takes it off', () => {
     expect(tabsFor(['straw_hat']).map((t) => t.id)).toContain('hat');
-    expect(lookAllowed({ ...START_LOOK, hat: 'straw_hat' }, ['straw_hat'])).toBe(true);
+    expect(lookAllowed({ ...START_LOOK, hat: 'straw_hat' }, [...STARTER_WARDROBE, 'straw_hat'])).toBe(true); // EI-R1: the worn top and bottoms need copies too
     const look = withPiece({ ...START_LOOK, hat: 'straw_hat' }, 'hat', '');
     expect(look[SLOT_FIELD.hat]).toBeUndefined();
   });

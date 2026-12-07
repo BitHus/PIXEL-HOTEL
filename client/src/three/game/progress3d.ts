@@ -17,7 +17,7 @@ import {
   starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, brewCards, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, surveyUnlocked, guestsTrayCanServe, guidePointerKind,
   guideAutoEvents, guideBrewWait, brewWaitPoints, type BrewWait, guideStock, guideWaiting, newEntries, pointsFree, travelGuide, squarePointerAt, xpForNextLevel,
   LAND_DEED_KEY, guideV2CanDoNow, landDeedDue, onOwnLand,
-  GUIDE_FIRST_SEED_KEY, GUIDE_V2_SEED_STEP, firstSeedPityStep, firstSeedPityUndo, isSeedId, parseFirstSeedPity, serializeFirstSeedPity,
+  GUIDE_FIRST_SEED_KEY, GUIDE_STUCK_MS, GUIDE_V2_SEED_STEP, firstSeedPityStep, firstSeedPityUndo, isSeedId, parseFirstSeedPity, serializeFirstSeedPity,
   bookLandOn, landFacts,
   type FirstTenStep, type FurnitureItem, type GameAPI, type GuideStock, type Player, type Room, type RoomKind, type TavernView,
 } from '@pixel-hotel/shared';
@@ -30,6 +30,9 @@ import { createHighlight3d, findTarget, hudButtonEl } from './highlight3d.ts';
 import { guideStationClaimed, setGuideStation } from '../core/worldMarkStore.ts';
 import { setGuidePin } from './guidePin.ts';
 import { setGuideLandStep } from './guideLand.ts';
+import { squareEnabled } from '../square/squareFlag.ts';
+import { setupStaging3d } from './staging3d.ts';
+import { hudReveal } from './hudReveal.ts';
 import { freeArea } from '../core/freeArea.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { PEEK_IDLE, peekSafeRect, peekShift, peekStep } from './guidePeek.ts';
@@ -614,6 +617,8 @@ export function setupProgress3d(h: Progress3dHooks) {
     void pollLand();
     if (!v2On()) return;
     if (h.walking()) v2Event('walk');
+    // GUIDE CUT (8 Dec): the last step is the castle square (a state: standing there; with the square off nothing waits on it).
+    if ((h.onSquare?.() ?? false) || !squareEnabled()) v2Event('square_visited');
     const kind = h.roomKind();
     if (v2Last.kind !== '' && kind !== v2Last.kind) {
       if (kind === 'shop') v2Event('tavern_entered');
@@ -664,13 +669,53 @@ export function setupProgress3d(h: Progress3dHooks) {
   const v2Frame = (now: number): void => {
     v2Edge = null;
     v2FrameMarks(now);
+    // ONE POINTER (manager 8 Dec): while an order card says "tap here" during the first-guest step, THE CARD is the pointed thing: it
+    // wears the pointer (class g2-point, ordersStrip.css) and no world mark or edge arrow competes; after the tap the pointer moves on.
+    const card = v2On() && (v2Picked ?? guideV2Current(v2)?.id) === 'pour' ? pointCard() : null;
+    if (card !== v2PointCard) {
+      v2PointCard?.classList.remove('g2-point');
+      card?.classList.add('g2-point');
+      v2PointCard = card;
+    }
+    if (card) {
+      hl.hide();
+      setGuideStation(null);
+      v2Edge = null;
+    }
     // The 3D mark stands on the target; once it is OFF the screen (the peek is used once, then the player walked away) the old
     // pointer shows only as the edge arrow pointing the way (guidePointer.ts clamps it inside the screen), never as a second ring.
     if (v2On()) pointer.place(v2Edge);
   };
+  /** The order card to point at: a ready one first (carry it), else a waiting one (pour it); null = none in the learning strip. */
+  let v2PointCard: HTMLElement | null = null;
+  const pointCard = (): HTMLElement | null =>
+    ui.querySelector<HTMLElement>('.orders-strip.learn:not([hidden]) .orders-chip[data-state="ready"]') ??
+    ui.querySelector<HTMLElement>('.orders-strip.learn:not([hidden]) .orders-chip[data-state="waiting"]');
   const v2FrameMarks = (now: number): void => {
     hl.tick(now);
     const step = v2On() ? ((v2Picked ? guideV2Step(v2Picked) : null) ?? guideV2Forced(v2) ?? guideV2Current(v2)) : null;
+    // STUCK (owner 8 Dec: new players did not see where to tap): no guide progress for GUIDE_STUCK_MS = a stronger mark (#ui.g2-stuck in
+    // guideCard3d.css: a bigger, faster glow on the target button) and the card unfolds once with its line, unless a panel is open.
+    // A new room is a fresh start for the stuck clock (walking into the tavern is progress, not being stuck).
+    const stuckKey = `${step?.id ?? ''}:${v2.done.length}:${v2.skipped.length}:${ui.classList.contains('away-from-tavern')}`;
+    // The clock only runs while the guide card is on screen and nothing covers play (the character maker, a panel, the menu).
+    const covered = panels.open !== null || h.menuOpen() || v2Card.el.getClientRects().length === 0 || document.querySelector('.cm3d') !== null || !ui.classList.contains('g2-on') || document.hidden;
+    // Played time only: a frame counts at most 50 ms, so a long load (one slow frame after another) does not count as being stuck.
+    const dt = Math.min(50, Math.max(0, now - v2StuckLast));
+    v2StuckLast = now;
+    if (stuckKey !== v2StuckKey || covered) {
+      v2StuckKey = stuckKey;
+      v2StuckMs = 0;
+    } else v2StuckMs += dt;
+    const stuck = step !== null && v2StuckMs > GUIDE_STUCK_MS;
+    ui.classList.toggle('g2-stuck', stuck);
+    // (No unfold here: the open step list competed with the one thing to tap; the stronger marks are the help.)
+    // FOCUS (owner 8 Dec): until the first guest is served nothing competes with the guide: HUD buttons with nothing to do yet, red dots,
+    // the letter and the quest card are hidden (#ui.g2-focus in guideCard3d.css); a button the guide marks (g2-glow / g2-hl) still shows.
+    ui.classList.toggle('g2-focus', v2On() && !v2.done.includes('pour') && !v2.skipped.includes('pour'));
+    // HUD REVEAL (game/hudReveal.ts): the hotbar, compass, Catalog / Build, letter and Worlds come back one at a time, when a step needs them.
+    const reveal = hudReveal({ active: v2On(), done: v2.done, skipped: v2.skipped }, step?.id ?? null, stuck);
+    for (const [part, on] of Object.entries(reveal)) ui.classList.toggle(`g2-hide-${part}`, !on);
     // START IN THE TOWN: on the square a step that lives elsewhere points at Worlds, and the Travel map pulses the pin it needs.
     // F7a: the guide pointer sits on the Worlds button, then on that pin once the Travel map is open; the card says where to travel.
     // F7 (4 Dec): a TAVERN step needs no trip: its target is the tavern door in the town (at = 'door': no HUD glow, the 3D mark below stands on it).
@@ -735,11 +780,16 @@ export function setupProgress3d(h: Progress3dHooks) {
     v2At = now;
   };
   let v2At = performance.now();
+  let v2StuckKey = '';
+  let v2StuckMs = 0;
+  let v2StuckLast = performance.now();
   v2Card.update(v2, null);
 
   void refreshQuests();
   void refreshHint();
   const questsDue = everyMs(5000, performance.now());
+  // STAGED DISCOVERY (game/staging3d.ts): hides the Menu tiles of things not open yet; a New card only when the guide is done and nothing is open.
+  const staging = setupStaging3d({ api, ui, store: v2Store, busy: () => v2On() || panels.open !== null || h.menuOpen() || h.runOn() !== null });
   /**
    * One step of the guides, called by the one frame loop (core/frameLoop3d.ts) every frame, also during a run (code health 8: was two
    * permanent requestAnimationFrame loops and three setIntervals): the pointer + peek, the V2 mark, the polls at 250 / 400 / 5000 ms.
@@ -747,6 +797,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   const tick = (now: number): void => {
     frame(now);
     v2Frame(now);
+    staging.tick(now);
     if (pollDue(now)) void poll();
     if (pollV2Due(now)) void pollV2();
     if (questsDue(now)) void refreshQuests();

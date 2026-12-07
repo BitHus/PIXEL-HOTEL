@@ -1,0 +1,27 @@
+/* WATCH THE SQUARE (online/watchOffer3d.ts): the ONE in-place offer 'Pick a name so others can see you', a small Lantern Dark
+   (.ui-panel) strip under the top bar. Layout only; the artist may restyle. Touch targets 44 px. */
+.wo3d-offer {
+  position: fixed;
+  left: 50%;
+  top: calc(64px + env(safe-area-inset-top));
+  transform: translateX(-50%);
+  z-index: 39;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  padding: 6px 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font);
+  pointer-events: auto;
+}
+
+.wo3d-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.wo3d-offer .btn {
+  min-height: 44px;
+  flex: 0 0 auto;
+}

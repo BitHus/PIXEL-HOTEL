@@ -4,6 +4,7 @@
 // cheap code-built art: flat ribbons, squat cones, thin boxes; baked by townBackdrop3d.ts into a few meshes (no shadows). No rules here.
 // The backdrop's own houses, fields and trees ask `landBlocked` so nothing stands in the river, the fairground or on a hill.
 import * as THREE from 'three';
+import { seasonLeaf } from './townSeason3d.ts'; // SQ6: tree crowns follow the season
 import type { PaletteName } from '@pixel-hotel/shared';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 
@@ -187,15 +188,15 @@ const FOREST: readonly PaletteName[] = ['forest', 'pine', 'green', 'forest'];
 function landTree(t: THREE.Object3D, kind: 'pine' | 'round' | 'birch', x: number, z: number, s: number, k: ScapeKit, f: number, i: number): void {
   const trunk = (c: PaletteName, hh: number, r: number): void => prism(t, r * s, r * 1.4 * s, hh * s, 4, k.tint(c, f, k.snow), x, 0, z);
   if (kind === 'pine') {
-    const c = k.tint(k.snow && i % 2 ? 'white' : FOREST[i % FOREST.length]!, f, k.snow);
+    const c = k.tint(k.snow && i % 2 ? 'white' : seasonLeaf(FOREST[i % FOREST.length]!), f, k.snow);
     cone(t, 0.78 * s, 1.5 * s, 6, c, x, 0.5 * s, z, i);
     cone(t, 0.55 * s, 1.3 * s, 6, c, x, 1.4 * s, z, i + 1);
   } else if (kind === 'birch') {
     trunk(k.snow ? 'silver' : 'white', 1.0, 0.07);
-    gem(t, 0.52 * s, 0.95 * s, k.tint(k.snow ? 'white' : i % 2 ? 'lime' : 'green', f, k.snow), x, 1.45 * s, z);
+    gem(t, 0.52 * s, 0.95 * s, k.tint(k.snow ? 'white' : seasonLeaf(i % 2 ? 'lime' : 'green'), f, k.snow), x, 1.45 * s, z);
   } else {
     trunk('walnut', 0.7, 0.1);
-    gem(t, 0.78 * s, 0.7 * s, k.tint(k.snow ? 'white' : i % 3 === 0 ? 'lime' : 'green', f, k.snow), x, 1.05 * s, z);
+    gem(t, 0.78 * s, 0.7 * s, k.tint(k.snow ? 'white' : seasonLeaf(i % 3 === 0 ? 'lime' : 'green'), f, k.snow), x, 1.05 * s, z);
   }
 }
 

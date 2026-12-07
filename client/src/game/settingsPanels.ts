@@ -10,7 +10,7 @@ import { createCloudSave } from '../api/cloudSave.ts';
 import { cloudConfig2d } from './cloudFlag2d.ts';
 import { createCloudAutoSync } from '../api/cloudAutoSync.ts';
 import { createAccountPanel } from '../ui/accountPanel.ts';
-import { bigTapsOn, saveKey } from '@pixel-hotel/shared';
+import { bigTapsOn, saveKey, ownedClothing } from '@pixel-hotel/shared';
 import { isTouchInput } from './tapForgive.ts';
 import type { G11 } from './ctx.ts';
 
@@ -28,10 +28,10 @@ export async function setupSettingsPanels(g: G11) {
     void api.setLook(next);
   });
 late.avatarPanel = avatarPanel;
-  avatarPanel.setLook(st.avatar.look, (await api.getPlayer()).unlockedClothing);
+  avatarPanel.setLook(st.avatar.look, ownedClothing(await api.getPlayer()));
   avatarPanel.setName(st.avatar.name);
   // Hats unlock from events (Book, fish, splice, boss): re-read what is owned each time the panel opens, else a new hat stays a locked silhouette.
-  panels.add('avatar', avatarPanel.el, () => void api.getPlayer().then((p) => avatarPanel.setLook(st.avatar.look, p.unlockedClothing)));
+  panels.add('avatar', avatarPanel.el, () => void api.getPlayer().then((p) => avatarPanel.setLook(st.avatar.look, ownedClothing(p))));
 
   const chat = createChatPanel(ui, (text) => void api.chat(text));
   panels.add('chat', chat.el, () => chat.focus());

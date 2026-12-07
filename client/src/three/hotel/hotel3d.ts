@@ -166,6 +166,11 @@ export function setupHotel3d(h: Hotel3dHooks) {
       case 'key_pigeonholes':
         // The keeper's desk: one directory (the Travel map's Rooms tab), from the front of the desk.
         return walkThen({ x: 9 * 32, y: 2 * 32 + 16 }, () => h.showTravel(true));
+      case 'fire_bowl':
+        // GH-NEXT lobby life: the fire pops a burst of sparks and the hearth teller looks up with her next line.
+        props?.sparks();
+        life?.talk('teller', me.pos);
+        return;
       case 'hotel_notice_board':
         return toast('House rules: be kind, wave back, no selling. The rest of the board opens soon.');
       case 'portrait_frame': {

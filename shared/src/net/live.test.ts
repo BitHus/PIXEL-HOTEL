@@ -39,7 +39,8 @@ describe('live protocol validators', () => {
     expect(parseClientMessage(JSON.stringify({ t: 'emote', id: 'wave' }))).toEqual({ t: 'emote', id: 'wave' });
     expect(parseClientMessage(JSON.stringify({ t: 'emote', id: 'rude' }))).toBeNull();
     expect(parseClientMessage(JSON.stringify({ t: 'ping' }))).toEqual({ t: 'ping' });
-    expect(parseClientMessage(JSON.stringify({ t: 'chat', text: 'hi' }))).toBeNull(); // S3, not yet
+    expect(parseClientMessage(JSON.stringify({ t: 'chat', text: 'hi' }))).toEqual({ t: 'chat', text: 'hi' }); // S3 (liveChat.test.ts)
+    expect(parseClientMessage(JSON.stringify({ t: 'shout', text: 'hi' }))).toBeNull();
     expect(parseClientMessage('not json')).toBeNull();
     expect(parseClientMessage('[1,2]')).toBeNull();
     expect(parseClientMessage(JSON.stringify({ t: 'ping', pad: 'x'.repeat(LIVE_MSG_MAX_BYTES) }))).toBeNull();

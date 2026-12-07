@@ -1,6 +1,6 @@
 // Packs bought with gems (step BG8, BLOCKS-PLAN 3.8). Pure: the rng and the time are passed in.
 // FAIRNESS RULES (CLAUDE.md section 13): gems are earned in play only; the contents and the rank odds are shown on
-// the pack's card before buying (packOdds); duplicates are allowed (a piece of clothing found again is a spare);
+// the pack's card before buying (packOdds); duplicates are allowed (EI-R1: every copy is counted in Player.wardrobe);
 // no timers and no limited offers. A roll picks a RANK first (RANK_WEIGHTS times the pack's multiplier, as
 // everywhere), then an item of that rank in the pool.
 
@@ -9,6 +9,7 @@ import { PACKS } from './config.ts';
 import { BLOCK_TYPES } from './blockTypes.ts';
 import { CLOTHING, getClothing } from './clothing.ts';
 import { applyChange, type Change } from './ledger.ts';
+import { clothingCount } from './wardrobe.ts';
 import { gainsSince, type GainList } from './gains.ts';
 import type { GameState } from './gameState.ts';
 import type { Icon } from './icons.ts';
@@ -54,7 +55,7 @@ export interface PackItem {
   rank: Rank;
 }
 
-/** Everything a pool holds: all blocks; the crop seeds and block seeds; the clothing that is hidden until unlocked. */
+/** Everything a pool holds: all blocks; the crop seeds and block seeds; the clothing that is not free and not `pack: false` (EI-R1: no hair, no tunic). */
 export function packPool(pool: PackPool): PackItem[] {
   if (pool === 'blocks') return BLOCK_TYPES.filter((b) => !b.spliceOnly && !b.crafted).map((b) => ({ kind: 'material', id: b.id, name: b.name, rank: b.rank }));
   if (pool === 'seeds') {
@@ -90,19 +91,16 @@ export function packOdds(pack: PackType): PackOddsRow[] {
   return RANKS.filter((r) => got[r] > 0).map((r) => ({ rank: r, percent: (got[r] / total) * 100, items: items.filter((i) => i.rank === r) }));
 }
 
-/** How many copies of a piece the player has: 0 = not unlocked, 1 = unlocked, 2 and more = spares too. */
-export function copiesOwned(player: Pick<Player, 'unlockedClothing' | 'clothingSpares'>, id: string): number {
-  const c = getClothing(id);
-  if (!c) return 0;
-  if (c.free) return 1;
-  return player.unlockedClothing.includes(id) ? 1 + (player.clothingSpares[id] ?? 0) : 0;
+/** How many copies of a piece the player holds (EI-R1: the wardrobe count, the worn copy included); 0 for an unknown id. */
+export function copiesOwned(player: Pick<Player, 'wardrobe'>, id: string): number {
+  return getClothing(id) ? clothingCount(player, id) : 0;
 }
 
-/** For a clothes pack: how many of the pieces it can give the player still misses, and how many it can give in all. */
-export function piecesMissing(player: Pick<Player, 'unlockedClothing'>, pack: PackType): { missing: number; total: number } {
+/** For a clothes pack: how many of the pieces it can give the player still misses, and how many it can give in all. `owned` = ids with a copy (ownedClothing). */
+export function piecesMissing(owned: readonly string[], pack: PackType): { missing: number; total: number } {
   if (pack.pool !== 'clothing') return { missing: 0, total: 0 };
   const reachable = packOdds(pack).flatMap((row) => row.items);
-  return { missing: reachable.filter((i) => !player.unlockedClothing.includes(i.id)).length, total: reachable.length };
+  return { missing: reachable.filter((i) => !owned.includes(i.id)).length, total: reachable.length };
 }
 
 /** What one roll gave. */
@@ -111,7 +109,7 @@ export interface PackFind {
   id: string;
   name: string;
   rank: Rank;
-  /** Clothing: the first copy, which unlocks the piece for good. */
+  /** Clothing: the player held no copy before this one. */
   isNew: boolean;
   /** Clothing: how many copies the player has after this one (2 = "Spare x2"). Materials: 0. */
   copies: number;
@@ -125,8 +123,7 @@ export interface PackOpened {
 
 /**
  * Opens a pack: the gems go out, the things come in, all through the ledger (reason 'pack'). Null (nothing changes)
- * for an unknown pack, an empty pool or too few gems. A piece of clothing already owned is allowed: it becomes a
- * spare (never unlocks twice).
+ * for an unknown pack, an empty pool or too few gems. A piece of clothing already owned is allowed: one more copy.
  */
 export function openPack(state: GameState, packId: string, rng: Rng, at: number): PackOpened | null {
   const pack = getPack(packId);

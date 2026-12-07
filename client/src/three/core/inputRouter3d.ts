@@ -155,6 +155,8 @@ export interface InputRouter3dHooks {
   pour: { claims(at: Screen): boolean; down(at: Screen): void; up(): void };
   /** C1 Lantern Glass: while on, a tap shows an info card and a press never punches or walks. */
   glass?: { on(): boolean; tap(at: Screen): boolean };
+  /** F8 player card (online/playerCard3d.ts): a tap on another player in a live space opens the card. */
+  people?: { tap(ray: THREE.Ray): boolean };
   /** TWO THUMBS: the first-time stick hint (core/stickHint3d.ts) counts the stick's use. */
   hint?: { engaged(): void; pushed(ms: number): void };
 }
@@ -312,6 +314,8 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       // FREE LOOK: a room tap acts (serve, use, sit, walk): a look around eases back onto the avatar.
       rig.acted();
       if (cat.tap(rayAt(at))) return;
+      // F8: another player under the finger (exact ray, before the forgiveness aims at a usable thing).
+      if (h.people?.tap(rayAt(at).ray)) return;
       // rayAt shares one Raycaster: aim() runs before the rayAt that sets r. A place's own exact hit (a stall) skips the forgiveness.
       const exact = blocks.selected !== null || view.room.kind === 'lakeside' || (places.current.claims?.(rayAt(at)) ?? false);
       const r = rayAt(exact ? at : forgive.aim(at));

@@ -5,6 +5,7 @@
 import {
   chainLine, countInInventory, couldTryPairs, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, glowingSeeds, hotbarAutoFill, hotbarBare, hotbarNewFill, hotbarUseMove, isBlockId, isMaterialId, isSeedId, markGlowed, rankOf,
   roomDropsHere, type GameAPI, type Inventory, type MaterialId, type Player, type Room, type SeedId,
+  wardrobeSpares,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
@@ -339,7 +340,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     const bagSeeds = (Object.keys(m) as MaterialId[]).filter((id): id is SeedId => isSeedId(id) && (m[id] ?? 0) > 0);
     tryPairs = couldTryPairs(bagSeeds, p.splicesFound ?? []);
     glowing = new Set(glowingSeeds(tryPairs, glowed));
-    drawer.refresh(inventoryEntries(inv, p.clothingSpares ?? {}));
+    drawer.refresh(inventoryEntries(inv, wardrobeSpares(p)));
     hotbar.refresh(
       inv.hotbar.map((id) => {
         if (id === null) return { typeId: id, count: 0, usable: false, name: '' };

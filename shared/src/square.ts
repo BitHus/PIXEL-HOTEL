@@ -22,7 +22,9 @@ import { ROOM_SHAPES, type Room, type RoomKind, type RoomShape } from './room.ts
 import type { SquareFestival } from './squareFestival.ts';
 import type { SquareBoard } from './squareLife.ts';
 import { STYLE_TYPES, stylePrice } from './styles.ts';
+import { goodOpen, unlocked } from './staging.ts';
 import type { Facing, FurnitureItem, FurnitureType, Point, Rank, Rect } from './types.ts';
+import { clothingCount } from './wardrobe.ts';
 
 export type StallId = 'seed_barrow' | 'plank_peg' | 'hoop_stave' | 'chip_chisel' | 'loose_thread' | 'square_anvil' | 'odd_shelf' | 'parcel_counter' | 'hook_kettle' | 'tinker_rack' | 'bolt_bobbin';
 /** What a stall row is: the GameAPI buy it goes through follows from it (seeds = buySeeds, furniture = buyCatalog, ...). */
@@ -518,7 +520,7 @@ function ownedOf(state: GameState, kind: GoodsKind, id: string): { owned: number
       return { owned: have ? 1 : 0, have };
     }
     case 'hats': {
-      const have = p.unlockedClothing.includes(id);
+      const have = clothingCount(p, id) > 0;
       return { owned: have ? 1 : 0, have };
     }
     case 'gear':
@@ -537,7 +539,9 @@ export function stallStock(id: StallId, state: GameState, atMs = 0): StallRow[] 
 export function goodsRows(goods: readonly { kind: GoodsKind; id: string }[], state: GameState, atMs = 0): StallRow[] {
   const gems = state.player.wallet.gems;
   const counts = dayCounts(state, atMs);
-  return goods.map((g) => {
+  // STAGED DISCOVERY (staging.ts): the claw cabinet and showcase pieces wait until their thing is open.
+  const open = unlocked(state);
+  return goods.filter((g) => goodOpen(g.kind, g.id, open)).map((g) => {
     const price = goodsPrice(g.kind, g.id);
     const o = ownedOf(state, g.kind, g.id);
     const left = dayLeft(state, g.kind, g.id, atMs, counts);

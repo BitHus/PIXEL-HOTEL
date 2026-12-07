@@ -1,6 +1,6 @@
 // Step BG8: packs through the GameAPI: opening, the bag, selling a spare, a refused buy, saving.
 import { describe, expect, it } from 'vitest';
-import { HINTS, PACKS, PACK_HINT, START_GEMS, applyChange, createNewPlayer, saveKey, toSaveText, type GameState, type Rng } from '@pixel-hotel/shared';
+import { HINTS, PACKS, PACK_HINT, START_GEMS, applyChange, createNewPlayer, saveKey, toSaveText, wardrobeSpares, type GameState, type Rng } from '@pixel-hotel/shared';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
 
@@ -46,15 +46,14 @@ describe('GameAPI packs', () => {
     expect((await api.getPlayer()).wallet.gems).toBe(PACKS.rare_clothes.gemPrice - 1);
   });
 
-  it('a clothes pack unlocks the piece, keeps spares, and a spare can be sold', async () => {
+  it('a clothes pack adds wardrobe copies (EI-R1); the extra copies show as spares', async () => {
     const { api } = open(fresh(1000));
     const r = (await api.openPack('common_clothes'))!;
     expect(r.finds.map((f) => f.isNew)).toEqual([true, false, false]);
     let p = await api.getPlayer();
-    expect(p.unlockedClothing).toEqual(['braids']);
-    expect(p.clothingSpares).toEqual({ braids: 2 });
+    expect(p.wardrobe.hoodie).toBe(3);
     // Spares stay in the bag (nothing is sold since 18 Nov).
-    expect(p.clothingSpares).toEqual({ braids: 2 });
+    expect(wardrobeSpares(p)).toEqual({ hoodie: 2 });
   });
 
   it('is saved: a reload keeps the pack, the spares and the counter', async () => {
@@ -62,7 +61,7 @@ describe('GameAPI packs', () => {
     await api.openPack('common_clothes');
     const again = LocalGameAPI.open(storage, clock, low).api;
     const p = await again.getPlayer();
-    expect(p.clothingSpares).toEqual({ braids: 2 });
+    expect(wardrobeSpares(p)).toEqual({ hoodie: 2 });
     expect(p.packsOpened).toEqual({ common_clothes: 1 });
   });
 });

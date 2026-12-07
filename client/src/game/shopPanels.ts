@@ -5,6 +5,7 @@ import {
   STYLE_TYPES, styleKey, fitsRoomKind, getBlockType, blockPrice, getFurnitureType, catalogPrice, getStyle,
   stylePrice, upgradeCost, hatCatalogPrice, getMaterialType, CROP_TYPES, getClothing, SLOT_FIELD, type Room, type StyleKind,
   BLOCK_PACK, SEED_PACK, CELLAR_BUILD_COST, CELLAR_RACK_MAX_BY_LEVEL,
+  ownedClothing,
 } from '@pixel-hotel/shared';
 import { confirmBuy } from '../ui/confirmBuy.ts';
 import { createPackFlow } from '../ui/packOpening.ts';
@@ -37,11 +38,11 @@ export async function setupShopPanels(g: G6) {
       sprite.setLook(look);
       dungeon.setLook(look);
       void api.setLook(look);
-      void api.getPlayer().then((p) => late.avatarPanel.setLook(look, p.unlockedClothing));
+      void api.getPlayer().then((p) => late.avatarPanel.setLook(look, ownedClothing(p)));
     },
     refresh: async () => {
       await late.refreshInventory();
-      late.avatarPanel.setLook(st.avatar.look, (await api.getPlayer()).unlockedClothing);
+      late.avatarPanel.setLook(st.avatar.look, ownedClothing(await api.getPlayer()));
     },
   });
   const catalog = createCatalogPanel(ui, {
@@ -119,7 +120,7 @@ export async function setupShopPanels(g: G6) {
       const ok = await api.buyHat(id);
       toast(ok ? `${h.name}: wear it in the Avatar panel.` : 'Not enough gems.');
       await late.refreshInventory();
-      late.avatarPanel.setLook(st.avatar.look, (await api.getPlayer()).unlockedClothing);
+      late.avatarPanel.setLook(st.avatar.look, ownedClothing(await api.getPlayer()));
     },
     openPack: (pack) => void packFlow.open(pack),
     buyStyle: async (kind, id) => {

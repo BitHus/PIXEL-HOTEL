@@ -55,22 +55,28 @@ const free = (): GuideV2State => upTo(1);
 
 describe('guide v2 data', () => {
   it('shows only what the 3D game can do today; the rest keeps its data', () => {
-    expect(SHOWN).toEqual(['walk', 'land_walk', 'punch', 'pickup_place', 'first_seed', 'plant_dirt', 'harvest_land', 'stone_seed', 'splice_first', 'pour', 'brew', 'cook', 'prices', 'fishing', 'spend_gems', 'decorate', 'cellar', 'mine_shaft', 'crypt', 'quests', 'board', 'craving']);
+    // GUIDE CUT (8 Dec): 22 shown steps -> 7, the hook only; the rest moved to the New cards of staged discovery (movedTo).
+    expect(SHOWN).toEqual(['walk', 'pour', 'brew', 'cook', 'prices', 'decorate', 'square']);
     // W8: build_tavern is deleted (the tavern already stands); nothing needs it any more.
     expect(GUIDE_V2_IDS).not.toContain('build_tavern');
     expect(GUIDE_V2_STEPS.some((s) => s.needs.includes('build_tavern') || s.event === 'tavern_built')).toBe(false);
   });
-  it('the realm seed steps (plant, stone seed, splice) are live and wait for the first pour and the first dish', () => {
-    for (const id of ['plant_dirt', 'stone_seed', 'splice_first']) expect(GUIDE_V2_STEPS.find((s) => s.id === id)?.available).not.toBe(false);
-    for (const id of ['plant_dirt', 'stone_seed']) expect(GUIDE_V2_STEPS.find((s) => s.id === id)?.needs).toEqual(expect.arrayContaining(['pour', 'cook']));
+  it('GUIDE CUT: every step that left the guide names the New card that teaches it now, and never ticks', () => {
+    const moved = Object.fromEntries(GUIDE_V2_STEPS.filter((s) => s.movedTo !== undefined).map((s) => [s.id, s.movedTo]));
+    expect(moved).toEqual({
+      land_walk: 'land', punch: 'land', pickup_place: 'land', first_seed: 'land', plant_dirt: 'land', harvest_land: 'land', stone_seed: 'land', splice_first: 'land',
+      fishing: 'lake', spend_gems: 'square', cellar: 'cellar', mine_shaft: 'mine', crypt: 'crypt', quests: 'square', board: 'commissions', craving: 'cravings',
+    });
+    for (const id of Object.keys(moved)) expect(isShown(GUIDE_V2_STEPS.find((s) => s.id === id)!)).toBe(false);
     let s = tick(GUIDE_V2_NEW, 'walk');
-    expect(tick(s, 'plant_planted')).toBe(s); // not before the pour
+    for (const e of ['land_entered', 'block_punched', 'seed_gained', 'fish_caught', 'crypt_entered', 'quests_opened']) expect(tick(s, e)).toBe(s);
     s = tick(s, 'guest_served');
-    expect(tick(s, 'plant_planted')).toBe(s); // I2: nor before the first dish (the tavern loop comes first)
-    s = tick(s, 'dish_stocked');
-    expect(tick(s, 'plant_planted')).toBe(s); // W8: nor before the land chapter brought the first seed
-    for (const e of ['land_entered', 'block_punched', 'drop_picked', 'seed_gained', 'plant_planted', 'stone_seed_gained', 'splice_done']) s = tick(s, e);
-    expect(s.done).toEqual(expect.arrayContaining(['plant_dirt', 'stone_seed', 'splice_first']));
+    expect(s.done).toEqual(['walk', 'pour']);
+  });
+  it('a bad movedTo is refused', () => {
+    const a = JSON.parse(JSON.stringify(GUIDE_V2_STEPS));
+    a[1].movedTo = 'moon';
+    expect(validateGuideV2(a).some((e) => e.includes('movedTo'))).toBe(true);
   });
   it('a need may point at a later step but never at itself or an unknown id', () => {
     const ok = JSON.parse(JSON.stringify(GUIDE_V2_STEPS));
@@ -80,8 +86,8 @@ describe('guide v2 data', () => {
     ok[1].needs = ['nope'];
     expect(validateGuideV2(ok).length).toBeGreaterThan(0);
   });
-  it('is the 30-step path, valid', () => {
-    expect(GUIDE_V2_STEPS).toHaveLength(30);
+  it('is the 31-step data (7 shown), valid', () => {
+    expect(GUIDE_V2_STEPS).toHaveLength(31);
     expect(validateGuideV2(GUIDE_V2_STEPS)).toEqual([]);
   });
   it('W8: forces only the walk (the block steps are a free chapter now), skippable; text is short; percent rises to 100', () => {
@@ -92,34 +98,27 @@ describe('guide v2 data', () => {
     expect(GUIDE_V2_STEPS.at(-1)?.percent).toBe(100);
     expect(GUIDE_V2_STEPS[0]?.percent).toBe(2);
   });
-  it('FA6: the guide ends at the daily loops: quests, board, craving come last, in order', () => {
-    const tail = GUIDE_V2_IDS.slice(-4);
-    expect(tail).toEqual(['quests', 'board', 'craving', 'land']);
-    expect(SHOWN.slice(-3)).toEqual(['quests', 'board', 'craving']);
-    const base = upTo(SHOWN.length - 3);
+  it('GUIDE CUT: the guide ends on the castle square, after the first guest', () => {
+    expect(SHOWN.at(-1)).toBe('square');
+    const base = upTo(SHOWN.length - 1);
     expect(guideV2Percent(base)).toBeLessThan(100);
-    // order: the board waits for quests, the craving for the board (and the price step)
-    expect(tick(base, 'board_opened')).toEqual(base);
-    expect(tick(base, 'craving_seen')).toEqual(base);
-    const q = tick(base, 'quests_opened');
-    expect(q.done).toContain('quests');
-    expect(tick(q, 'craving_seen')).toEqual(q);
-    const b = tick(q, 'board_opened');
-    expect(guideV2Percent(b)).toBeLessThan(100);
-    const end = tick(b, 'craving_seen');
+    const end = tick(base, 'square_visited');
     expect(guideV2Percent(end)).toBe(100);
     expect(end.active).toBe(false);
+    // standing on the square before the first guest ticks nothing (a new game starts there)
+    const w = tick(GUIDE_V2_NEW, 'walk');
+    expect(tick(w, 'square_visited')).toBe(w);
   });
-  it('FA6: a skipped start and a skipped need still cap at 100 through the new tail', () => {
+  it('a skipped start still caps at 100 through the cut guide', () => {
     let s = skipForced(GUIDE_V2_NEW);
     s = evAll(SHOWN.filter((id) => !GUIDE_V2_STEPS.find((x) => x.id === id)!.force), s);
     expect(guideV2Percent(s)).toBe(100);
     expect(s.active).toBe(false);
-    expect(s.done).toEqual(expect.arrayContaining(['quests', 'board', 'craving']));
+    expect(s.done).toEqual(expect.arrayContaining(['pour', 'square']));
   });
-  it('the first 7 steps pay no gift (the traveller and step 8 do) and events are unique per step', () => {
-    expect(GUIDE_V2_STEPS.slice(0, 7).every((s) => s.gift === null)).toBe(true);
-    expect(new Set(GUIDE_V2_STEPS.map((s) => s.event)).size).toBe(30);
+  it('the walk pays no gift (the traveller and the pour do) and events are unique per step', () => {
+    expect(GUIDE_V2_STEPS[0]?.gift).toBeNull();
+    expect(new Set(GUIDE_V2_STEPS.map((s) => s.event)).size).toBe(31);
   });
   it('the validator catches broken data', () => {
     const ok = JSON.parse(JSON.stringify(GUIDE_V2_STEPS));
@@ -206,14 +205,14 @@ describe('free phase', () => {
     expect(hasDoableStep(free())).toBe(true);
   });
   it('a need on a hidden step counts as met; a need on a shown step still waits', () => {
-    for (const id of ['pour', 'brew', 'cook', 'prices', 'fishing', 'decorate', 'cellar', 'mine_shaft', 'crypt']) expect(canDoNow(free(), id), id).toBe(true);
-    expect(canDoNow(free(), 'spend_gems')).toBe(false);
-    expect(canDoNow(ev(free(), 'pour'), 'spend_gems')).toBe(true);
+    for (const id of ['pour', 'brew', 'cook', 'prices', 'decorate']) expect(canDoNow(free(), id), id).toBe(true);
+    expect(canDoNow(free(), 'square')).toBe(false);
+    expect(canDoNow(ev(free(), 'pour'), 'square')).toBe(true);
   });
   it('steps can be done in any order and the bar only goes up', () => {
     let s = free();
     let last = guideV2Percent(s);
-    for (const id of ['crypt', 'fishing', 'cook', 'pour', 'spend_gems']) {
+    for (const id of ['decorate', 'prices', 'cook', 'pour', 'square']) {
       s = ev(s, id);
       expect(s.done).toContain(id);
       expect(guideV2Percent(s)).toBeGreaterThan(last);
@@ -268,7 +267,7 @@ describe('gifts', () => {
   });
   it('the shown gifts (traveller included) stay at or under the owner total of about 100', () => {
     const total = GUIDE_V2_STEPS.filter(isShown).reduce((n, st) => n + (st.gift ?? 0) + (st.bonus?.gift ?? 0), 0);
-    expect(total).toBe(60);
+    expect(total).toBe(35); // GUIDE CUT: the moved steps' gifts (fishing, cellar, mine, crypt) are no longer paid by the guide
   });
   it('a skipped step pays no gift', () => {
     expect(tickGuideV2(skipForced(GUIDE_V2_NEW), 'walk').gems).toBe(0);
@@ -287,7 +286,7 @@ describe('gifts', () => {
 });
 
 describe('I2 first 10 minutes: the order after the first guest and the "Next" line', () => {
-  it('after the first pour the guide leads through the tavern (brew, then cook) before the land', () => {
+  it('after the first pour the guide leads through the tavern (brew, then cook), then prices, the wall and the square', () => {
     let s = tick(GUIDE_V2_NEW, 'walk');
     expect(currentStep(s)?.id).toBe('pour');
     s = tick(s, 'guest_served');
@@ -295,7 +294,11 @@ describe('I2 first 10 minutes: the order after the first guest and the "Next" li
     s = tick(s, 'brew_started'); // the brew step ticks when the brew STARTS (8 minutes of waiting are not a step)
     expect(currentStep(s)?.id).toBe('cook');
     s = tick(s, 'dish_stocked');
-    expect(currentStep(s)?.id).toBe('land_walk'); // W8: then the land chapter
+    expect(currentStep(s)?.id).toBe('prices'); // GUIDE CUT: the land chapter is the land's New card now
+    s = tick(s, 'prices_set');
+    expect(currentStep(s)?.id).toBe('decorate');
+    s = tick(s, 'wall_piece_hung');
+    expect(currentStep(s)?.id).toBe('square');
   });
   it('nextAfterDone names the next step only when a step was newly done', () => {
     const walked = tick(GUIDE_V2_NEW, 'walk');
@@ -427,51 +430,28 @@ describe('RUN 3D-5 #18: a returning player on a device without the guide key', (
   });
 });
 
-describe('W8 "Your land" chapter', () => {
+describe('GUIDE CUT: the W8 "Your land" chapter left the guide (taught by the New card of the land)', () => {
   const CHAPTER = ['land_walk', 'punch', 'pickup_place', 'first_seed', 'plant_dirt', 'harvest_land'];
   const EVENTS = ['land_entered', 'block_punched', 'drop_picked', 'seed_gained', 'plant_planted', 'plant_harvested'];
-  /** After the tavern loop (walk, first guest, brew, first dish). */
   const afterTavern = (): GuideV2State => ['walk', 'guest_served', 'brew_started', 'dish_stocked'].reduce(tick, GUIDE_V2_NEW);
-
-  it('is six shown free steps in a row, right after the walk in the list, none forced, none skippable, no gift', () => {
+  it('keeps its data (six steps right after the walk, events in order) but is hidden', () => {
     expect(GUIDE_V2_IDS.slice(1, 7)).toEqual(CHAPTER);
-    for (const id of CHAPTER) expect(GUIDE_V2_STEPS.find((s) => s.id === id), id).toMatchObject({ force: false, skippable: false, gift: null });
     expect(CHAPTER.map((id) => GUIDE_V2_STEPS.find((s) => s.id === id)!.event)).toEqual(EVENTS);
-    for (const id of CHAPTER) expect(isShown(GUIDE_V2_STEPS.find((s) => s.id === id)!), id).toBe(true);
+    for (const id of CHAPTER) expect(isShown(GUIDE_V2_STEPS.find((s) => s.id === id)!), id).toBe(false);
   });
-  it('waits for the first pour and the first dish, then runs in order: land, punch, pick up, seed, plant, harvest', () => {
-    const early = tick(GUIDE_V2_NEW, 'walk');
-    for (const e of EVENTS) expect(tick(early, e), e).toBe(early); // a walk on the land before the first guest changes nothing
-    let s = afterTavern();
-    for (let i = 0; i < CHAPTER.length; i++) {
-      expect(currentStep(s)?.id).toBe(CHAPTER[i]);
-      // a later chapter event does nothing before its turn
-      for (const later of EVENTS.slice(i + 1)) expect(tick(s, later), `${CHAPTER[i]} / ${later}`).toBe(s);
-      const r = tickGuideV2(s, EVENTS[i]!);
-      expect(r.ticked).toEqual([CHAPTER[i]]);
-      expect(r.gems).toBe(0); // no gems gifts in the chapter
-      expect(guideV2Percent(r.state)).toBeGreaterThan(guideV2Percent(s));
-      s = r.state;
-    }
-    expect(s.active).toBe(true);
-    expect(currentStep(s)?.id).toBe('stone_seed'); // the splice steps follow
-  });
-  it('the drop and its seed may arrive in one go (pick-up first, then the seed)', () => {
-    let s = ['land_entered', 'block_punched'].reduce(tick, afterTavern());
-    s = tick(tick(s, 'drop_picked'), 'seed_gained');
-    expect(s.done).toEqual(expect.arrayContaining(['pickup_place', 'first_seed']));
-    expect(currentStep(s)?.id).toBe('plant_dirt');
-  });
-  it('never blocks the rest of the path: every tavern and Worlds step stays doable while the chapter is open', () => {
+  it('its events tick nothing after the tavern loop; the guide goes on to prices', () => {
     const s = afterTavern();
-    for (const id of ['prices', 'fishing', 'spend_gems', 'decorate', 'cellar', 'mine_shaft', 'crypt', 'quests']) expect(canDoNow(s, id), id).toBe(true);
+    for (const e of EVENTS) expect(tick(s, e), e).toBe(s);
+    expect(currentStep(s)?.id).toBe('prices');
   });
-  it('a player who planted before the chapter existed gets the new steps and can harvest at once', () => {
+  it('a player who planted under the old chapter is not stuck: the run goes on with the shown steps', () => {
     const s = parseGuideV2(JSON.stringify({ active: true, legacyDone: false, done: ['walk', 'plant_dirt', 'pour', 'brew', 'cook'], skipped: [], bonus: ['pour'] }), null);
     expect(s.active).toBe(true);
-    expect(currentStep(s)?.id).toBe('land_walk');
-    expect(canDoNow(s, 'harvest_land')).toBe(true);
-    expect(tick(s, 'plant_harvested').done).toContain('harvest_land');
+    expect(currentStep(s)?.id).toBe('prices');
+  });
+  it('a stored run that had done every step the cut guide still shows ends by itself', () => {
+    const s = parseGuideV2(JSON.stringify({ active: true, legacyDone: false, done: ['walk', 'pour', 'brew', 'cook', 'prices', 'decorate', 'square'], skipped: [], bonus: [] }), null);
+    expect(s.active).toBe(false);
   });
 });
 
@@ -482,8 +462,8 @@ describe('W8: a stored state with a removed or unknown step id never breaks the 
     expect(s).toEqual({ active: true, legacyDone: false, done: ['walk', 'pour'], skipped: ['cook'], bonus: ['pour'], paid: ['pour'] });
     expect(serializeGuideV2(s)).not.toContain('build_tavern');
     // the run goes on: the next step is offered, events tick, the bar is a number
-    expect(currentStep(s)?.id).toBe('land_walk');
-    expect(tick(s, 'land_entered').done).toContain('land_walk');
+    expect(currentStep(s)?.id).toBe('brew');
+    expect(tick(s, 'brew_started').done).toContain('brew');
     expect(guideV2Percent(s)).toBeGreaterThan(0);
     expect(guideV2Percent(s)).toBeLessThan(100);
   });

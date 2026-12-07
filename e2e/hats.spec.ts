@@ -21,7 +21,7 @@ test('hats: show on the head in every pose, equip path applies look.hat', async 
     const st = JSON.parse(JSON.stringify(base.state));
     st.player.look = { ...(st.player.look ?? st.look) , hat: id };
     st.look = { ...st.look, hat: id };
-    st.player.unlockedClothing = Array.from(new Set([...(st.player.unlockedClothing ?? []), ...HATS]));
+    st.player.wardrobe = { ...(st.player.wardrobe ?? {}), ...Object.fromEntries(HATS.map((h) => [h, 1])) }; // EI-R1 SAVE 55
     await page.evaluate(({ key, saved }) => localStorage.setItem(key, JSON.stringify(saved)), { key: base.key, saved: { version: base.version, savedAt: base.savedAt, state: st } });
     await page.goto('/');
     await page.getByText('Continue').first().click();
@@ -64,7 +64,7 @@ test('hats: show on the head in every pose, equip path applies look.hat', async 
 
   // equip path: Avatar panel, Hat tab, Wear
   const st2 = JSON.parse(JSON.stringify(base.state));
-  st2.player.unlockedClothing = Array.from(new Set([...(st2.player.unlockedClothing ?? []), ...HATS]));
+  st2.player.wardrobe = { ...(st2.player.wardrobe ?? {}), ...Object.fromEntries(HATS.map((h) => [h, 1])) }; // EI-R1 SAVE 55
   await page.evaluate(({ key, saved }) => localStorage.setItem(key, JSON.stringify(saved)), { key: base.key, saved: { version: base.version, savedAt: base.savedAt, state: st2 } });
   await page.goto('/');
   await page.getByText('Continue').first().click();

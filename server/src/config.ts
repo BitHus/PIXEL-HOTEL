@@ -1,6 +1,6 @@
 // Server configuration from the environment only (no secret is ever in the repo). Defaults are safe for local development.
 
-import { GUEST_INACTIVE_DAYS } from '@pixel-hotel/shared';
+import { GUEST_INACTIVE_DAYS, LIVE_SOCKETS_PER_IP, LIVE_UPGRADES_PER_IP_MIN, LIVE_WATCH_MAX, LIVE_WATCH_PER_IP } from '@pixel-hotel/shared';
 import { randomBytes } from 'node:crypto';
 import { SERVER_FLAGS, type ServerFlag } from './flagNames.ts';
 
@@ -38,6 +38,18 @@ export interface ServerConfig {
   openToAll: boolean;
   /** S0: the feature flags as the ENV sets them (PB_WS=1 ...); a row in server_flags wins (flags.ts). */
   flagEnv: Record<ServerFlag, boolean>;
+  /** OPEN PUBLIC USE (7 Dec): new accounts per hour on the whole server (on top of 3 an hour per IP). */
+  registerPerHour: number;
+  /** Named accounts at most; past it register answers 503 server_full (the small VPS and its disk). */
+  accountsMax: number;
+  /** Password hashes (bcrypt) running at once at most; more answers 429 (one CPU must stay free for the game). */
+  authBusyMax: number;
+  /** Live sockets per client IP at once, and new sockets per IP per minute (defaults LIVE_SOCKETS_PER_IP / LIVE_UPGRADES_PER_IP_MIN). */
+  wsPerIp: number;
+  wsUpgradesPerIpMin: number;
+  /** WATCH (owner L20, flag PB_WATCH): read-only watch sockets on the whole server and per client IP (defaults LIVE_WATCH_MAX / LIVE_WATCH_PER_IP). */
+  watchMax: number;
+  watchPerIp: number;
 }
 
 /**
@@ -59,6 +71,13 @@ export function configProblems(env: Record<string, string | undefined>, config: 
   if (config.guestBackupsKept < 1 || config.guestBackupsKept > 100) out.push('PB_GUEST_BACKUPS_KEPT must be between 1 and 100');
   if (config.invite.length > 0 && config.invite.length < 6) out.push('PB_INVITE must be at least 6 characters (or empty for no invite word)');
   if (config.guestMax < 0 || config.guestMax > 10_000_000) out.push('PB_GUEST_MAX must be between 0 and 10000000');
+  if (config.registerPerHour < 1 || config.registerPerHour > 100_000) out.push('PB_REGISTER_PER_HOUR must be between 1 and 100000');
+  if (config.accountsMax < 1 || config.accountsMax > 10_000_000) out.push('PB_ACCOUNTS_MAX must be between 1 and 10000000');
+  if (config.wsPerIp < 1 || config.wsPerIp > 1000) out.push('PB_WS_PER_IP must be between 1 and 1000');
+  if (config.wsUpgradesPerIpMin < 1 || config.wsUpgradesPerIpMin > 10_000) out.push('PB_WS_UPGRADES_PER_MIN must be between 1 and 10000');
+  if (config.watchMax < 0 || config.watchMax > 1000) out.push('PB_WATCH_MAX must be between 0 and 1000');
+  if (config.watchPerIp < 1 || config.watchPerIp > 100) out.push('PB_WATCH_PER_IP must be between 1 and 100');
+  if (!Number.isInteger(config.authBusyMax) || config.authBusyMax < 1 || config.authBusyMax > 64) out.push('PB_AUTH_BUSY_MAX must be a whole number between 1 and 64');
   return out;
 }
 
@@ -87,5 +106,12 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     invite: (env.PB_INVITE ?? '').trim(),
     openToAll: env.PB_OPEN === '1',
     flagEnv: Object.fromEntries(SERVER_FLAGS.map((f) => [f, env[f] === '1'])) as Record<ServerFlag, boolean>,
+    registerPerHour: num(env.PB_REGISTER_PER_HOUR, 120),
+    accountsMax: num(env.PB_ACCOUNTS_MAX, 20_000),
+    authBusyMax: num(env.PB_AUTH_BUSY_MAX, 4),
+    wsPerIp: num(env.PB_WS_PER_IP, LIVE_SOCKETS_PER_IP),
+    wsUpgradesPerIpMin: num(env.PB_WS_UPGRADES_PER_MIN, LIVE_UPGRADES_PER_IP_MIN),
+    watchMax: num(env.PB_WATCH_MAX, LIVE_WATCH_MAX),
+    watchPerIp: num(env.PB_WATCH_PER_IP, LIVE_WATCH_PER_IP),
   };
 }

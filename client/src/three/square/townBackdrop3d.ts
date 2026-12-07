@@ -7,6 +7,7 @@
 // house() below is only the castle's halls now.
 // A backdrop house is 16 triangles (a 5-face box, a 2-quad roof, 2 gable triangles); a far tree 10. No rules here: nothing is walked.
 import * as THREE from 'three';
+import { seasonLeaf } from './townSeason3d.ts';
 import { facadeLook, type PaletteName, type TownExit } from '@pixel-hotel/shared';
 import { box, cyl, hex } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
@@ -262,7 +263,7 @@ function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly 
     const s = 0.85 + hash2(i, 5, salt + 16) * 0.6;
     const round = v < BACKDROP_NEAR && i % 3 !== 0;
     const leaf: PaletteName = snow && i % 3 === 0 ? 'white' : round ? (i % 2 ? 'green' : 'lime') : LEAVES[i % LEAVES.length]!;
-    tree(t, p.x, p.z, s, tint(leaf, f, snow), tint('walnut', f, snow), round);
+    tree(t, p.x, p.z, s, tint(seasonLeaf(leaf), f, snow), tint('walnut', f, snow), round); // SQ6: the crown follows the season
   }
   return t;
 }

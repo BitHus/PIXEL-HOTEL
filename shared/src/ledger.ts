@@ -24,10 +24,10 @@ export interface Change {
   removeFurniture?: number[];
   /** Furniture items put back into the inventory with their old uid (given back). */
   returnFurniture?: { uid: number; typeId: string }[];
-  /** Clothing copies gained, by id (step BG8; ids may repeat). The first copy of a piece unlocks it for good, later copies become spares. */
+  /** Clothing copies gained, by id (ids may repeat): each adds 1 to Player.wardrobe (EI-R1). */
   addClothing?: string[];
-  /** Spare copies of clothing sold, by id (step BG8). Null result if the player has fewer spares. */
-  sellSpares?: Record<string, number>;
+  /** EI-R1: clothing copies taken out of the wardrobe, by id. Null result if the player holds fewer copies. */
+  removeClothing?: Record<string, number>;
   /**
    * Of the materials added: how many are NOT new finds (things that only come back: food brought
    * home from a run). Everything else the player gains counts as found in the Book (Player.seen).
@@ -38,9 +38,9 @@ export interface Change {
 
 /** Changes with these reasons only move things the player already has (off a shop slot, step S1): no finds. A TRADE is no find either
  *  (no Book entry, no xp: trading back and forth must not farm Book rewards or xp). */
-const NO_FIND_REASONS: readonly LedgerReason[] = ['shelf', 'shop_closed', 'tavern_order', 'tap', 'stock', 'stash', 'cask_fill', 'rats', 'drop', 'trade', 'exchange', 'display'];
+const NO_FIND_REASONS: readonly LedgerReason[] = ['shelf', 'shop_closed', 'tavern_order', 'tap', 'stock', 'stash', 'cask_fill', 'rats', 'drop', 'trade', 'exchange', 'display', 'gift'];
 /** SK-2: finds of these reasons give no Book-entry xp (the start kit, debug grants). */
-const NO_XP_REASONS: readonly LedgerReason[] = ['start', 'debug', 'guide', 'trophy']; // TP1: a trophy is not a find (no Book xp loop)
+const NO_XP_REASONS: readonly LedgerReason[] = ['start', 'debug', 'guide', 'trophy', 'deed']; // TP1: a trophy is not a find (no Book xp loop)
 
 /**
  * Applies a change and writes it to the ledger. Null if gold or a material would go below 0, or a
@@ -60,19 +60,17 @@ export function applyChange(state: GameState, change: Change, at: number): GameS
     if (next === 0) delete materials[id];
     else materials[id] = next;
   }
-  // Clothing (step BG8): the first copy of a piece unlocks it, every later copy is a spare; spares can be sold.
-  let unlockedClothing = p.unlockedClothing;
-  const spares = { ...p.clothingSpares };
+  // Clothing (EI-R1 WARDROBE): every copy is counted, the worn one included; a removal never goes below 0.
+  const wardrobe = { ...p.wardrobe };
   const clothingDelta: Record<string, number> = {};
   for (const id of change.addClothing ?? []) {
     clothingDelta[id] = (clothingDelta[id] ?? 0) + 1;
-    if (unlockedClothing.includes(id)) spares[id] = (spares[id] ?? 0) + 1;
-    else unlockedClothing = [...unlockedClothing, id];
+    wardrobe[id] = (wardrobe[id] ?? 0) + 1;
   }
-  for (const [id, n] of Object.entries(change.sellSpares ?? {})) {
-    if (!Number.isInteger(n) || n <= 0 || (spares[id] ?? 0) < n) return null;
-    spares[id] = spares[id]! - n;
-    if (spares[id] === 0) delete spares[id];
+  for (const [id, n] of Object.entries(change.removeClothing ?? {})) {
+    if (!Number.isInteger(n) || n <= 0 || (wardrobe[id] ?? 0) < n) return null;
+    wardrobe[id] = wardrobe[id]! - n;
+    if (wardrobe[id] === 0) delete wardrobe[id];
     clothingDelta[id] = (clothingDelta[id] ?? 0) - n;
   }
   let nextUid = state.nextUid;
@@ -131,7 +129,7 @@ export function applyChange(state: GameState, change: Change, at: number): GameS
   const leveled = newFinds > 0 ? addXp(p, xpFor({ t: 'book_entry', count: newFinds })) : p;
   const next: GameState = {
     ...state,
-    player: { ...leveled, wallet: { gold, gems }, materials, seen, unlockedClothing, clothingSpares: spares },
+    player: { ...leveled, wallet: { gold, gems }, materials, seen, wardrobe },
     items: [...state.items.filter((i) => !remove.has(i.uid)), ...returned, ...added],
     nextUid,
     ledger: [...state.ledger, entry],

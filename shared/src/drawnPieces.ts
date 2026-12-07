@@ -3,7 +3,7 @@
 // client/src/render/avatarAssets.test.ts checks that every piece listed here has its files. Add a piece here when its PNGs exist. Pure.
 
 import type { AvatarLook } from './avatar.ts';
-import { selectableClothing, type ClothingSlot, type ClothingType } from './clothing.ts';
+import { STARTER_WARDROBE, selectableClothing, type ClothingSlot, type ClothingType } from './clothing.ts';
 
 /** Per picker slot, the pieces with layer PNGs (hats and outer pieces are not limited: a hat without a PNG is drawn by code over the sprite). */
 export const DRAWN_PIECES = {
@@ -28,9 +28,9 @@ export function isDrawn(slot: ClothingSlot, id: string): boolean {
   return !isLimited(slot) || (DRAWN_PIECES[slot] as readonly string[]).includes(id);
 }
 
-/** What the player may pick in a slot: the free and unlocked pieces that are drawn. */
-export function pickableClothing(slot: ClothingSlot, unlocked: readonly string[] = []): ClothingType[] {
-  return selectableClothing(slot, unlocked).filter((c) => isDrawn(slot, c.id));
+/** What the player may pick in a slot: the owned pieces (missing = the start set) that are drawn. */
+export function pickableClothing(slot: ClothingSlot, owned: readonly string[] = STARTER_WARDROBE): ClothingType[] {
+  return selectableClothing(slot, owned).filter((c) => isDrawn(slot, c.id));
 }
 
 function mapPiece(slot: Limited, id: string): string {

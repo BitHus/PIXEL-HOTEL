@@ -15,6 +15,8 @@ import { createSnowfall3d } from '../realm/snowfall3d.ts';
 import {
   carnivalTownArrival, onCarnivalTownExit, getStall, onSquareArch, onSquareHotelDoor, onSquareTavernDoor, squareArchRect, squareArrival, squareTavernDoorRect, townExitWalk, squareDayOf, squareHotelArrival, squareLookup, squareScene, squareViewItems, stallFront,
   type FurnitureItem, type GameAPI, type Point, type Room, type SquareScene, type StallId, type TownPin,
+  ownedClothing,
+  wardrobeSpares,
 } from '@pixel-hotel/shared';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -106,7 +108,7 @@ export function setupSquare3d(h: Square3dHooks) {
     stall: async (id) => (await api.getSquare()).stalls.find((s) => s.id === id) ?? null,
     wardrobe: async () => {
       const p = await api.getPlayer();
-      return { unlocked: p.unlockedClothing, spares: p.clothingSpares };
+      return { unlocked: ownedClothing(p), spares: wardrobeSpares(p) };
     },
   });
 

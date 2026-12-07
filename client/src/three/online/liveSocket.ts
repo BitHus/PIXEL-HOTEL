@@ -1,9 +1,11 @@
 // THE LIVE SOCKET (S1 client hook, behind onlineTestConfig): connect, `auth` as the first message, ping every LIVE_PING_MS, reconnect
 // with backoff (1, 2, 5, 10, 30 s) after a drop, re-join the last space after a reconnect. A refusal that will not change by trying
-// again (not_tester, guest_not_allowed, no_public_name, too_old, unauthorized, replaced) stops the reconnects. The WebSocket class and the
+// again (not_tester, guest_not_allowed, no_public_name, too_old, unauthorized, replaced) stops the reconnects. WATCH (owner L20): watch(space)
+// opens a READ-ONLY socket without a token ({t:'watch'} instead of auth); a refusal or a drop of a watch socket stops it (no retry loop:
+// the wiring watches again on the next place change). The WebSocket class and the
 // timers are passed in, so it runs in tests without a network. It only sends requests and hands server messages on; it draws nothing.
 import {
-  backoffMs, LIVE_PING_MS, LIVE_PROTOCOL_VERSION, type AvatarLook, type EmoteId, type LiveErrorCode, type LiveServerMessage, type LiveSpaceId,
+  backoffMs, LIVE_PING_MS, LIVE_PROTOCOL_VERSION, type AvatarLook, type ChatReportKind, type EmoteId, type LiveErrorCode, type LiveServerMessage, type LiveSpaceId, type LiveWatchSpace,
 } from '@pixel-hotel/shared';
 
 /** The part of the browser WebSocket this uses. */
@@ -28,8 +30,8 @@ export interface LiveSocketDeps {
 
 export type LiveStatus = 'off' | 'connecting' | 'open' | 'waiting' | 'stopped';
 
-/** Refusals that stop the reconnects (trying again would give the same answer). */
-export const FINAL_ERRORS: readonly LiveErrorCode[] = ['unauthorized', 'guest_not_allowed', 'not_tester', 'no_public_name', 'too_old', 'replaced'];
+/** Refusals that stop the reconnects (trying again would give the same answer; 'idle' = the caller reconnects on the next own action). */
+export const FINAL_ERRORS: readonly LiveErrorCode[] = ['unauthorized', 'guest_not_allowed', 'not_tester', 'no_public_name', 'too_old', 'replaced', 'idle'];
 
 const OPEN = 1;
 
@@ -43,6 +45,8 @@ export class LiveSocket {
   private ping: unknown = null;
   private hello = false;
   private wanted: { space: LiveSpaceId; look: AvatarLook } | null = null;
+  /** WATCH: the space watched read-only (no token sent); null = a member socket. */
+  private watching: LiveWatchSpace | null = null;
   private readonly listeners = new Set<(m: LiveServerMessage) => void>();
 
   constructor(private readonly deps: LiveSocketDeps) {}
@@ -55,8 +59,9 @@ export class LiveSocket {
   /** Opens the socket (no-op while open or connecting). */
   start(): void {
     if (this.status === 'open' || this.status === 'connecting') return;
-    const token = this.deps.token();
-    if (!token) {
+    const watching = this.watching;
+    const token = watching ? null : this.deps.token();
+    if (!token && !watching) {
       this.status = 'off';
       return;
     }
@@ -64,7 +69,7 @@ export class LiveSocket {
     this.hello = false;
     const s = this.deps.makeSocket(this.deps.url);
     this.sock = s;
-    s.onopen = () => s.send(JSON.stringify({ t: 'auth', token, v: LIVE_PROTOCOL_VERSION }));
+    s.onopen = () => s.send(JSON.stringify(watching ? { t: 'watch', space: watching, v: LIVE_PROTOCOL_VERSION } : { t: 'auth', token, v: LIVE_PROTOCOL_VERSION }));
     s.onmessage = (e) => this.receive(e.data);
     s.onerror = () => {};
     s.onclose = () => this.dropped(s);
@@ -73,6 +78,8 @@ export class LiveSocket {
   /** Closes for good (Leave, sign out); no reconnect. */
   stop(): void {
     this.wanted = null;
+    this.watching = null;
+    this.hello = false; // the next join / watch opens a fresh socket (the old one's close is ignored)
     this.status = 'stopped';
     this.clearTimers();
     const s = this.sock;
@@ -82,9 +89,23 @@ export class LiveSocket {
 
   /** Joins a space now (after hello) and again after every reconnect. */
   join(space: LiveSpaceId, look: AvatarLook): void {
+    if (this.watching) this.stop(); // a watch socket never becomes a member: a fresh socket with auth
     this.wanted = { space, look };
     if (this.hello) this.raw({ t: 'join', space, look });
     else this.start();
+  }
+
+  /** WATCH (owner L20): see a space read-only, without an account (a new socket, or a space change on the open watch socket). */
+  watch(space: LiveWatchSpace): void {
+    if (this.watching === null && this.status !== 'off' && this.status !== 'stopped') this.stop(); // a member socket is closed first
+    this.watching = space;
+    if (this.hello) this.raw({ t: 'watch', space, v: LIVE_PROTOCOL_VERSION });
+    else this.start();
+  }
+
+  /** True while this is a read-only watch socket. */
+  get watchOnly(): boolean {
+    return this.watching !== null;
   }
 
   leave(): void {
@@ -102,6 +123,31 @@ export class LiveSocket {
 
   emote(id: EmoteId): void {
     if (this.hello) this.raw({ t: 'emote', id });
+  }
+
+  /** S3: one public line to the space (the server filters, rate-limits and may refuse with chat_refused). */
+  chat(text: string): void {
+    if (this.hello) this.raw({ t: 'chat', text });
+  }
+
+  /** S3: mute (on) or unmute a member for me (kept on the server). */
+  mute(sid: number, on: boolean): void {
+    if (this.hello) this.raw({ t: 'mute', sid, on });
+  }
+
+  /** S3: report a member (and one of its lines). */
+  report(sid: number, kind: ChatReportKind, lineId?: number): void {
+    if (this.hello) this.raw(lineId === undefined ? { t: 'report', sid, kind } : { t: 'report', sid, kind, lineId });
+  }
+
+  /** F8 player card: ask the public profile of a member in my space (answer: { t: 'profile' } or error no_member / busy). */
+  profile(sid: number): void {
+    if (this.hello) this.raw({ t: 'profile', sid });
+  }
+
+  /** True after the server's hello (requests are sent). */
+  get ready(): boolean {
+    return this.hello;
   }
 
   private raw(m: object): void {
@@ -126,7 +172,7 @@ export class LiveSocket {
       if (this.wanted) this.raw({ t: 'join', space: this.wanted.space, look: this.wanted.look });
     } else if (m.t === 'error') {
       this.lastError = m.code;
-      if (FINAL_ERRORS.includes(m.code)) this.status = 'stopped';
+      if (FINAL_ERRORS.includes(m.code) || this.watching) this.status = 'stopped';
     }
     for (const fn of this.listeners) fn(m);
   }
@@ -154,6 +200,11 @@ export class LiveSocket {
     this.hello = false;
     this.clearTimers();
     if (this.status === 'stopped') return;
+    if (this.watching) {
+      // A dropped watch socket is not retried (it is only a view): the wiring watches again on the next place change.
+      this.status = 'stopped';
+      return;
+    }
     this.status = 'waiting';
     const wait = backoffMs(this.tries++);
     this.retry = this.deps.setTimer(() => {

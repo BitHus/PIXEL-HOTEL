@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { innDoorCells } from './room/doorCells.ts';
-import { BUILD_CELL, doorX, doorY, floorStyleAt, type PaletteName, rectInsideFloor, type Room, type RoomKind, wallPieceHasWindow } from '@pixel-hotel/shared';
+import { BUILD_CELL, doorX, doorY, floorStyleAt, isPublicRoomId, type PaletteName, rectInsideFloor, type Room, type RoomKind, wallPieceHasWindow } from '@pixel-hotel/shared';
 import { ball, box, cyl, flame, hex, mat, U } from './kit.ts';
 import { fatBarrel } from './models/chunky.ts';
 import { mergeStatic } from './room/mergeStatic.ts';
@@ -135,6 +135,24 @@ export function hazeRing(inner: number, rim: number, outer: number, segments: nu
       idx.push(a, b, a + 1, b, b + 1, a + 1); // counter-clockwise seen from above: the face looks up
     }
   }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
+  g.setIndex(idx);
+  return g;
+}
+
+/** A flat disc in the xz plane (faces up), vertex alpha 1 at the centre to 0 at the rim (a soft light pool; the material colours it). */
+export function poolDisc(r: number, segments: number): THREE.BufferGeometry {
+  const pos: number[] = [0, 0, 0];
+  const col: number[] = [1, 1, 1, 1];
+  const idx: number[] = [];
+  for (let s = 0; s <= segments; s++) {
+    const a = (s / segments) * Math.PI * 2;
+    pos.push(Math.cos(a) * r, 0, Math.sin(a) * r);
+    col.push(1, 1, 1, 0);
+  }
+  for (let s = 1; s <= segments; s++) idx.push(0, s + 1, s);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4));
@@ -316,7 +334,36 @@ export function buildWorld(room: Room): World {
       }
     }
   }
-  for (let z = doorZ + 0.7; Math.hypot(0, z - cz) < radius - 0.5; z += 0.75) box(outside, 1.1 + rnd() * 0.3, 0.08, 0.55, 'tan', doorCx + (rnd() - 0.5) * 0.35, 0, z).castShadow = false;
+  // GH-NEXT (Grand Hotel, public rooms): seen looking south the stones ran to the rim over dark grass and read as a STAIRCASE IN THE SKY.
+  // There they lie on a dirt bed and stop well inside the island, ending in a few tufts.
+  const pathEnd = isPublicRoomId(room.id) ? Math.min(radius - 2.6, doorZ + 3.1 - cz) : radius - 0.5;
+  let lastStone = doorZ;
+  for (let z = doorZ + 0.7; Math.hypot(0, z - cz) < pathEnd; z += 0.75) {
+    box(outside, 1.1 + rnd() * 0.3, 0.08, 0.55, 'tan', doorCx + (rnd() - 0.5) * 0.35, 0, z).castShadow = false;
+    lastStone = z;
+  }
+  if (isPublicRoomId(room.id) && lastStone > doorZ) {
+    const len = lastStone - doorZ + 0.2;
+    box(outside, 1.9, 0.03, len, 'clay', doorCx, -0.005, doorZ + len / 2, 0).castShadow = false;
+    for (const [dx, dz] of [[-0.75, 0.25], [0.7, 0.05], [-0.25, 0.55], [0.35, 0.6]] as const) {
+      for (let b = 0; b < 3; b++) {
+        const a = dx * 7 + (b * Math.PI * 2) / 3;
+        const blade = cyl(outside, 0, 0.05, 0.22 - b * 0.03, 'green', doorCx + dx + Math.cos(a) * 0.03, -0.02, lastStone + dz + Math.sin(a) * 0.03, 4);
+        blade.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35);
+        blade.castShadow = false;
+      }
+    }
+    // The door's lantern light lies on the grass around the path: the ground there reads as ground, not as night sky.
+    const pool = new THREE.Mesh(
+      poolDisc(2.6, 28),
+      new THREE.MeshBasicMaterial({ color: hex('orange'), vertexColors: true, transparent: true, opacity: 0.32, depthWrite: false, fog: false, side: THREE.DoubleSide }),
+    );
+    pool.position.set(doorCx, -0.63, doorZ + 1.4);
+    pool.scale.set(1.15, 1, 1);
+    pool.renderOrder = 1;
+    pool.raycast = () => {};
+    group.add(pool);
+  }
   fatBarrel(outside, doorCx - 2.2, 0, doorZ + 0.9, 1, 'oak', 'walnut', 'tan', false);
   fatBarrel(outside, doorCx - 3.0, 0, doorZ + 0.8, 0.8, 'oak', 'walnut', 'tan', false);
   const sway = trees(outside, treeSpots);
@@ -328,10 +375,13 @@ export function buildWorld(room: Room): World {
   const fly = Array.from({ length: 26 }, () => ({ a: rnd() * 7, d: radius * (0.65 + rnd() * 0.3), h: 0.3 + rnd() * 2, s: 0.05 + rnd() * 0.1 }));
   const m4 = new THREE.Matrix4();
 
-  mergeStatic(stat);
+  // GH-NEXT: the Grand Hotel's shared rooms (public ids) merge lite (one-segment rounding, a coarse shadow proxy; room/mergeStatic.ts).
+  // L5 (tester 7 Dec): the tavern, the first room every player sees, merges lite too.
+  const lite = { lite: isPublicRoomId(room.id) || tavern };
+  mergeStatic(stat, lite);
   mergeStatic(floorGroup);
-  mergeStatic(front);
-  for (const w of dirs.values()) mergeStatic(w.group);
+  mergeStatic(front, lite);
+  for (const w of dirs.values()) mergeStatic(w.group, lite);
   const walls: Wall[] = [...dirs.values(), { group: front, nx: 0, nz: 1 }];
   const floor = floorGroup.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh);
   /** POLISH 7 DEC P2: the first cut-away after the room is built snaps (no full-height front wall easing down on the arrival frame). */

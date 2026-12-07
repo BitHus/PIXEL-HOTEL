@@ -1,0 +1,167 @@
+// STAGED DISCOVERY (owner 8 Dec "fewer things but more fun", docs/PLAN-NEXT-8DEC.md job 2). Pure: which places and side features a save
+// shows. A NEW player (Player.staged) sees the tavern, the castle square, their hotel room (and the Grand Hotel) and going online; the rest
+// arrives one at a time, in the ladder order of shared/data/staging.json, as the tavern's renown grows (serving guests) and the level
+// allows, or at once when the save shows it was already used (a first walk-in through a door). Nothing is deleted, nothing is ever taken
+// back (renown and level never drop, used stays used). An older save (no Player.staged) keeps everything open. No SAVE bump.
+import stagingData from '../data/staging.json';
+import { STAGING_ENABLED } from './config/staging.ts';
+import type { GameState } from './gameState.ts';
+import { getFurnitureType } from './furniture.ts';
+
+/** Always open, never a card. */
+export const ALWAYS_OPEN = ['tavern', 'square', 'hotel', 'online'] as const;
+export type AlwaysOpenId = (typeof ALWAYS_OPEN)[number];
+
+export const STAGE_IDS = ['land', 'commissions', 'lake', 'workshop', 'crypt', 'book', 'cellar', 'cravings', 'skills', 'mine', 'claw', 'showcase', 'bench', 'bardsBeat'] as const;
+export type StageId = (typeof STAGE_IDS)[number];
+
+export interface StageStep {
+  id: StageId;
+  /** Tavern renown needed (TavernState.renown). */
+  renown: number;
+  /** Player level needed (default 1). */
+  level: number;
+  /** The New card: its title, one line, and what to do first. */
+  title: string;
+  line: string;
+  how: string;
+}
+
+/** The problems of the ladder data (empty = valid): every StageId once, in STAGE_IDS order, renown rising, texts present. */
+export function validateStaging(raw: unknown): string[] {
+  const err: string[] = [];
+  if (!Array.isArray(raw)) return ['ladder is not a list'];
+  const ids = raw.map((s: Record<string, unknown>) => s?.id);
+  if (JSON.stringify(ids) !== JSON.stringify(STAGE_IDS)) err.push(`ladder ids must be ${STAGE_IDS.join(', ')} in that order`);
+  let last = 0;
+  for (const s of raw as Record<string, unknown>[]) {
+    const at = String(s?.id);
+    if (typeof s.renown !== 'number' || !Number.isInteger(s.renown) || s.renown <= last) err.push(`${at}: renown must be a whole number above the step before`);
+    else last = s.renown;
+    if (s.level !== undefined && !(typeof s.level === 'number' && Number.isInteger(s.level) && s.level >= 1)) err.push(`${at}: level must be a whole number from 1`);
+    for (const k of ['title', 'line', 'how']) if (typeof s[k] !== 'string' || (s[k] as string).trim() === '') err.push(`${at}: ${k} missing`);
+  }
+  return err;
+}
+
+function loadLadder(raw: unknown): readonly StageStep[] {
+  const errors = validateStaging(raw);
+  if (errors.length > 0) throw new Error(`staging.json: ${errors.join('; ')}`);
+  return (raw as (Omit<StageStep, 'level'> & { level?: number })[]).map((s) => ({ ...s, level: s.level ?? 1 }));
+}
+
+export const STAGE_LADDER: readonly StageStep[] = loadLadder(stagingData.ladder);
+
+export function stageStep(id: StageId): StageStep {
+  return STAGE_LADDER.find((s) => s.id === id)!;
+}
+
+/** What the rule reads from a save (plain data; stageFacts builds it). */
+export interface StageFacts {
+  /** False = an older save: everything open. */
+  staged: boolean;
+  renown: number;
+  level: number;
+  /** Things the save shows were already used (they stay open whatever the ladder says). */
+  used: StageId[];
+}
+
+/** The facts of a save. `used` = evidence already in the save: the land entered, a fish caught, a crypt enemy met, a mine visit, a cellar, a crafted piece, a Book reward, a skill bought. */
+export function stageFacts(state: GameState): StageFacts {
+  const p = state.player;
+  const used: StageId[] = [];
+  const realm = state.realm;
+  if (realm && (realm.spawn !== null || Object.keys(realm.plants ?? {}).length > 0)) used.push('land');
+  if (Object.keys(p.biggest ?? {}).length > 0 || Object.keys(p.fishRecords ?? {}).length > 0) used.push('lake');
+  if (Object.keys(p.seen ?? {}).some((k) => k.startsWith('enemy:')) || p.dailyCrypt !== undefined) used.push('crypt');
+  if (p.mineVisits > 0) used.push('mine');
+  // An owned claw cabinet or showcase piece (placed or in the bag) is the thing itself: open at once.
+  for (const i of state.items ?? []) {
+    const st = furnitureStage(i.typeId);
+    if (st) used.push(st);
+  }
+  if (p.cellarRoomId !== undefined && p.cellarRoomId !== null) used.push('cellar');
+  if ((p.gear ?? []).length > 0) used.push('workshop');
+  if ((p.benchFound ?? []).length > 0) used.push('workshop', 'bench');
+  if ((p.bookRewards ?? []).length > 0) used.push('book');
+  if (Object.keys(p.skills?.ranks ?? {}).length > 0) used.push('skills');
+  return { staged: p.staged === true, renown: state.tavern?.renown ?? 0, level: p.level, used: STAGE_IDS.filter((id) => used.includes(id)) };
+}
+
+/** The staged things open for these facts, in ladder order. Off (enabled false) or an older save = all of them. */
+export function unlockedFrom(f: StageFacts, enabled: boolean = STAGING_ENABLED): StageId[] {
+  if (!enabled || !f.staged) return [...STAGE_IDS];
+  return STAGE_LADDER.filter((s) => f.used.includes(s.id) || (f.renown >= s.renown && f.level >= s.level)).map((s) => s.id);
+}
+
+/** THE RULE: the staged things this save shows now (ALWAYS_OPEN things are always shown on top of these). */
+export function unlocked(state: GameState, enabled: boolean = STAGING_ENABLED): StageId[] {
+  return unlockedFrom(stageFacts(state), enabled);
+}
+
+/** Is this thing shown? Always-open ids are always true. */
+export function isUnlocked(open: readonly StageId[], id: StageId | AlwaysOpenId): boolean {
+  return (ALWAYS_OPEN as readonly string[]).includes(id) || open.includes(id as StageId);
+}
+
+/** The New cards still to show, in ladder order: open things not seen before. A save that is not staged shows none (nothing is new to it). */
+export function stageCardsDue(staged: boolean, open: readonly StageId[], seen: readonly string[]): StageId[] {
+  if (!staged) return [];
+  return STAGE_IDS.filter((id) => open.includes(id) && !seen.includes(id));
+}
+
+/** The next locked step (for a "next up" line): its id and the renown still to earn; null when all are open or the save is not staged. */
+export function nextStage(f: StageFacts, enabled: boolean = STAGING_ENABLED): { id: StageId; renownLeft: number; level: number } | null {
+  const open = unlockedFrom(f, enabled);
+  const s = STAGE_LADDER.find((x) => !open.includes(x.id));
+  return s ? { id: s.id, renownLeft: Math.max(0, s.renown - f.renown), level: s.level } : null;
+}
+
+/** The staged thing a furniture type belongs to (the claw cabinet, a showcase piece), or null: hidden from the stalls while locked. */
+export function furnitureStage(typeId: string): StageId | null {
+  if (typeId === 'claw_cabinet') return 'claw';
+  try {
+    return getFurnitureType(typeId).show ? 'showcase' : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Is this stall good shown for these open things? Only claw and showcase furniture wait. */
+export function goodOpen(kind: string, id: string, open: readonly StageId[]): boolean {
+  if (kind !== 'furniture') return true;
+  const st = furnitureStage(id);
+  return st === null || open.includes(st);
+}
+
+/** The same save as an older one (no Player.staged): everything open. For tests of other systems that need the whole game. */
+export function allOpen(state: GameState): GameState {
+  const { staged: _staged, ...player } = state.player;
+  return { ...state, player };
+}
+
+/** What the client gets (GameAPI getStaging): staged or not, the open ids in ladder order, and the next locked step (null = none). */
+export interface StageView {
+  staged: boolean;
+  open: StageId[];
+  next: { id: StageId; renownLeft: number; level: number } | null;
+}
+
+/** The view of a save for the client. */
+export function stageView(state: GameState, enabled: boolean = STAGING_ENABLED): StageView {
+  const f = stageFacts(state);
+  return { staged: f.staged && enabled, open: unlockedFrom(f, enabled), next: nextStage(f, enabled) };
+}
+
+/** The page switch: the config kill switch, or ?stage=0 (everything open) / ?stage=1 (staged) in the address. */
+export function stagingOnOf(query: string | null, flag: boolean = STAGING_ENABLED): boolean {
+  if (query === '0') return false;
+  if (query === '1') return true;
+  return flag;
+}
+
+/** The device list of cards already shown (comma text) back to ids; unknown ids dropped. */
+export function parseStageSeen(text: string | null): StageId[] {
+  const parts = (text ?? '').split(',');
+  return STAGE_IDS.filter((id) => parts.includes(id));
+}

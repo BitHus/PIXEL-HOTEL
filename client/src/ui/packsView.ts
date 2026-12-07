@@ -90,7 +90,7 @@ export function packCard(pack: PackType, d: PacksData, hooks: PacksHooks): HTMLE
   }
   card.appendChild(odds);
 
-  const miss = piecesMissing({ unlockedClothing: [...d.unlocked] }, pack);
+  const miss = piecesMissing(d.unlocked, pack);
   if (miss.total > 0) {
     card.appendChild(el('div', 'catalog-sub pack-note', `You still miss ${miss.missing} of ${miss.total} pieces. Duplicates are possible: extra copies are kept as spares.`));
   }

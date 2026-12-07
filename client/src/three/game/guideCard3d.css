@@ -186,3 +186,25 @@ body.in-crypt3d #ui .g2.ui-panel, body.in-mine3d #ui .g2.ui-panel { display: non
 }
 @keyframes g2-disc-glow { 0%, 100% { filter: drop-shadow(0 0 4px rgba(254, 174, 52, 0.7)); } 50% { filter: drop-shadow(0 0 10px rgba(255, 224, 140, 1)); } }
 @media (prefers-reduced-motion: reduce) { #ui .hud3d-col .icon-btn.g2-glow, #ui .side-buttons .icon-btn.g2-glow { animation: none; filter: drop-shadow(0 0 8px rgba(255, 224, 140, 0.9)); } }
+/* STUCK (owner 8 Dec, progress3d.ts #ui.g2-stuck after GUIDE_STUCK_MS without guide progress): the marked button glows bigger and faster. */
+#ui.g2-stuck .g2-hl, #ui.g2-stuck .g2-glow { animation: g2-btn-stuck 0.7s ease-in-out infinite; }
+@keyframes g2-btn-stuck { 0%, 100% { box-shadow: 0 0 10px 3px rgba(254, 174, 52, 0.8); filter: brightness(1.1); transform: scale(1.04); } 50% { box-shadow: 0 0 28px 10px rgba(255, 236, 170, 1); filter: brightness(1.4); transform: scale(1.14); } }
+@media (prefers-reduced-motion: reduce) { #ui.g2-stuck .g2-hl, #ui.g2-stuck .g2-glow { animation: none; box-shadow: 0 0 24px 8px rgba(255, 236, 170, 1); } }
+/* FOCUS (owner 8 Dec, progress3d.ts #ui.g2-focus until the first guest is served): red dots, chat dot, quest card and event flags wait. */
+#ui.g2-focus .new-dot,
+#ui.g2-focus .ch3d-dot,
+#ui.g2-focus .quest-card,
+#ui.g2-focus .gm3d-flags { display: none !important; }
+/* HUD REVEAL (game/hudReveal.ts, progress3d.ts #ui.g2-hide-<part>): while the guide runs each part shows only when a step needs it, one at
+   a time. A part the guide marks (g2-glow / g2-hl) always shows. */
+#ui.g2-hide-worlds .hud3d-col > [aria-label^='Worlds']:not(.g2-glow):not(.g2-hl),
+#ui.g2-hide-shop .hud3d-col > [aria-label='Catalog']:not(.g2-glow):not(.g2-hl),
+#ui.g2-hide-shop .hud3d-col > [aria-label^='Build']:not(.g2-glow):not(.g2-hl),
+#ui.g2-hide-shop .hud3d-col .hud3d-slot > :not(.g2-glow):not(.g2-hl),
+#ui.g2-hide-compass .rot3d-compass:not(.g2-glow):not(.g2-hl) { visibility: hidden; }
+#ui.g2-hide-letter .letter-env,
+#ui.g2-hide-hotbar .hotbar,
+#ui.g2-hide-hotbar .punch-toggle3d,
+#ui.g2-hide-hotbar .hotbar-bag { display: none !important; }
+/* A stuck player: the off-screen edge arrow grows and glows too (ui/guidePointer.ts .edge). */
+#ui.g2-stuck .guide-pointer.edge .guide-hand { scale: 1.5; filter: drop-shadow(0 0 8px rgba(255, 236, 170, 1)); }

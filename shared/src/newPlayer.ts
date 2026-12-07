@@ -38,7 +38,7 @@ import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { canPlace, footprintRect, getFurnitureType, snapToSurface } from './furniture.ts';
 import { createRoom, defaultShape, getRoomShape, paintFloorCells, shapesFor, type Room } from './room.ts';
-import { cleanDisplayName, cleanInnName, defaultTavernName, lookAllowed } from './clothing.ts';
+import { STARTER_WARDROBE, cleanDisplayName, cleanInnName, defaultTavernName, lookAllowed } from './clothing.ts';
 import { emptyLakeside } from './woodcut.ts';
 import { emptyTavern } from './tavern.ts';
 import { getDrinkType, getFoodType } from './materials.ts';
@@ -178,7 +178,7 @@ export function createNewPlayer(config: NewPlayerConfig = DEFAULT_NEW_PLAYER, at
       unlockedStyles: [styleKey('floor', START_FLOOR_STYLE), styleKey('wall', START_WALL_STYLE)],
       gear: [],
       potions: 0,
-      unlockedClothing: [],
+      wardrobe: {},
       hotelRoomId: config.hotelRoomId,
       shopRoomId: config.shopRoomId,
       farmRoomId: config.farmRoomId,
@@ -190,9 +190,10 @@ export function createNewPlayer(config: NewPlayerConfig = DEFAULT_NEW_PLAYER, at
       bookOpenedAt: at,
       bookRewards: [],
       splicesFound: [],
-      clothingSpares: {},
       packsOpened: {},
       pet: null,
+      // STAGED DISCOVERY (staging.ts): a new save shows the tavern + square first; older saves (no field) keep everything open.
+      staged: true,
     },
     look: { ...config.look },
     rooms: [
@@ -216,7 +217,8 @@ export function createNewPlayer(config: NewPlayerConfig = DEFAULT_NEW_PLAYER, at
     tavern: { ...emptyTavern(config.shopRoomId, at), menu: startMenu(), taps: [{ standUid: stand.uid, slot: 0, drink: TAVERN_START_DRINK, mugs: getDrinkType(TAVERN_START_DRINK).mugs }] },
     playerCreated: false,
   };
-  const state = applyChange(empty, { reason: 'start', gems: config.gems, materials: config.materials }, at);
+  // EI-R1: the start clothes (every free top and bottoms + the tunic) are real wardrobe copies, given through the same 'start' entry.
+  const state = applyChange(empty, { reason: 'start', gems: config.gems, materials: config.materials, addClothing: [...STARTER_WARDROBE] }, at);
   if (!state) throw new Error('bad new player config');
   // The start furniture (counter, stall table) is in the Book from the start.
   let seen = state.player.seen;

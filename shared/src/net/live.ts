@@ -8,6 +8,7 @@ import { getClothing, type ClothingSlot } from '../clothing.ts';
 import { EMOTE_IDS, type EmoteId } from '../emotes.ts';
 import { PALETTE } from '../palette.ts';
 import type { Facing, Point } from '../types.ts';
+import type { PublicProfile } from './profile.ts';
 import { utf8Bytes } from './protocol.ts';
 
 /** Bumped when the message shapes change incompatibly; the server sends its own in `hello`, an older client stops. */
@@ -34,6 +35,54 @@ export const LIVE_AUTH_MS = 5_000;
 export const LIVE_BACKOFF_MS: readonly number[] = [1_000, 2_000, 5_000, 10_000, 30_000];
 /** Walking speed in a shared space (px per second), the same as in every room (CLAUDE.md 6). */
 export const LIVE_WALK_SPEED = 128;
+/** OPEN PUBLIC USE (7 Dec): sockets per client IP at most, and new sockets per IP per minute. */
+export const LIVE_SOCKETS_PER_IP = 4;
+export const LIVE_UPGRADES_PER_IP_MIN = 20;
+/** A socket that sent nothing but pings for this long is closed (code 'idle'); the client reconnects on the next action. */
+export const LIVE_IDLE_MS = 30 * 60_000;
+
+// ---------- WATCH THE SQUARE (owner L20, 8 Dec; server switch PB_WATCH, default OFF) ----------
+// A player WITHOUT an account (or without a public name) may SEE the others in the castle square and the Grand Hotel entrance:
+// read-only, no token, no name, never a member (nobody sees the watcher), sends no position, gets no chat, no names, no profiles.
+
+/** Watch sockets on the whole server at most (members keep the rest of LIVE_SOCKETS_MAX). */
+export const LIVE_WATCH_MAX = 40;
+/** Watch sockets per client IP at most (on top of the general per-IP socket cap). */
+export const LIVE_WATCH_PER_IP = 2;
+/** A watch socket is closed this long after its last `watch` message (code 'idle'); the client watches again on the next place change or own action. */
+export const LIVE_WATCH_IDLE_MS = 15 * 60_000;
+/** One `watch` (space change) per this many ms per socket; a faster one is dropped quietly. */
+export const LIVE_WATCH_GAP_MS = 2_000;
+/** The spaces a watcher may see (never a player room). */
+export type LiveWatchSpace = 'square' | 'hotel';
+export const isWatchSpace = (v: unknown): v is LiveWatchSpace => v === 'square' || v === 'hotel';
+
+// ---------- S3 chat (server switch PB_CHAT, default OFF) ----------
+
+/** SLOW MODE: one line per this many ms per member, and at most LIVE_CHAT_WINDOW_MAX lines in LIVE_CHAT_WINDOW_MS. */
+export const LIVE_CHAT_GAP_MS = 1_500;
+export const LIVE_CHAT_WINDOW_MAX = 6;
+export const LIVE_CHAT_WINDOW_MS = 10_000;
+/** The same line this many times in a row is refused (the 3rd identical line). */
+export const LIVE_CHAT_REPEAT_MAX = 3;
+/** A report keeps this many lines of the space as context. */
+export const LIVE_CHAT_CONTEXT = 10;
+/** The chat log is kept this long (only for reports), then pruned. */
+export const LIVE_CHAT_LOG_MS = 7 * 86_400_000;
+/** AUTO-MUTE: this many reports from different accounts within the window mute the target for LIVE_AUTOMUTE_MS. */
+export const LIVE_AUTOMUTE_REPORTS = 3;
+export const LIVE_AUTOMUTE_WINDOW_MS = 86_400_000;
+export const LIVE_AUTOMUTE_MS = 10 * 60_000;
+/** Reports per socket per minute; mutes kept per account. */
+export const LIVE_REPORTS_PER_MIN = 5;
+export const LIVE_MUTES_MAX = 500;
+/** Raw chat text longer than this is a bad message (the filter cuts to CHAT_TEXT_MAX characters later). */
+export const LIVE_CHAT_RAW_MAX = 600;
+
+export const CHAT_REPORT_KINDS = ['rude', 'spam', 'unsafe', 'name', 'other'] as const;
+export type ChatReportKind = (typeof CHAT_REPORT_KINDS)[number];
+/** Why a chat line was not sent (to the sender only). */
+export type ChatRefusal = 'off' | 'not_in_space' | 'filtered' | 'slow' | 'repeat' | 'muted';
 
 // ---------- spaces ----------
 
@@ -69,12 +118,22 @@ export interface LiveMember {
 
 export type LiveClientMessage =
   | { t: 'auth'; token: string; v: number }
+  /** WATCH (PB_WATCH): instead of auth as the FIRST message (no token), or later to change the watched space. Read-only. */
+  | { t: 'watch'; space: LiveWatchSpace; v: number }
   | { t: 'join'; space: LiveSpaceId; look: AvatarLook }
   | { t: 'leave' }
   | { t: 'walk'; x: number; y: number }
   | { t: 'sit'; uid: number; index: number }
   | { t: 'emote'; id: EmoteId }
-  | { t: 'ping' };
+  | { t: 'ping' }
+  /** S3: one public line to the space (filtered on the server). */
+  | { t: 'chat'; text: string }
+  /** S3: mute (on) or unmute a member for me; kept on the server across reconnects. */
+  | { t: 'mute'; sid: number; on: boolean }
+  /** S3: report a member (and optionally one of its lines); the server keeps the last lines of the space. */
+  | { t: 'report'; sid: number; kind: ChatReportKind; lineId?: number }
+  /** F8 PLAYER CARD: the public profile of a member in my space (net/profile.ts). */
+  | { t: 'profile'; sid: number };
 
 // ---------- server -> client ----------
 
@@ -82,10 +141,17 @@ export type LiveErrorCode =
   | 'bad_message' | 'unauthorized' | 'guest_not_allowed' | 'not_tester' | 'no_public_name' | 'too_old'
   | 'space_closed' | 'no_space' | 'space_full' | 'not_in_space' | 'bad_path' | 'seat_taken' | 'no_seat' | 'replaced' | 'server_full'
   /** S2: the host closed the door (or blocked you) while you were inside a visited room; you are out of the space, the socket stays. */
-  | 'door_closed';
+  | 'door_closed'
+  /** 7 Dec: no action but pings for LIVE_IDLE_MS; reconnect on the next action (not final). */
+  | 'idle'
+  /** S3: mute / report of a sid that is not online here. */
+  | 'no_member'
+  /** F8: too many profile requests (LIVE_PROFILES_PER_MIN); not final. */
+  | 'busy';
 
 export type LiveServerMessage =
-  | { t: 'hello'; you: number; v: number }
+  /** watch: true = a read-only watch socket (no member, no requests but watch / leave / ping). */
+  | { t: 'hello'; you: number; v: number; watch?: true }
   | { t: 'space_state'; space: LiveSpaceId; members: LiveMember[]; at: number }
   | { t: 'joined'; member: LiveMember }
   | { t: 'left'; sid: number }
@@ -93,7 +159,17 @@ export type LiveServerMessage =
   | { t: 'sat'; sid: number; uid: number; index: number; x: number; y: number; facing: Facing }
   | { t: 'emote'; sid: number; id: EmoteId }
   | { t: 'pong'; at: number }
-  | { t: 'error'; code: LiveErrorCode };
+  | { t: 'error'; code: LiveErrorCode }
+  /** S3: a public line in the space (never sent to members who muted the speaker). lineId = the server's log id (for a report). */
+  | { t: 'chat'; sid: number; lineId: number; name: string; text: string; at: number }
+  /** S3: your line was not sent (to you only). `until` = when a moderation mute ends. */
+  | { t: 'chat_refused'; reason: ChatRefusal; until?: number }
+  /** S3: you have (un)muted this member (after a mute, and when a muted member is in or joins your space). */
+  | { t: 'mute_state'; sid: number; on: boolean }
+  /** S3: your report was stored. */
+  | { t: 'reported'; sid: number }
+  /** F8: the public profile of member sid (a whitelist built from the stored save; net/profile.ts). */
+  | { t: 'profile'; sid: number; profile: PublicProfile };
 
 // ---------- validation ----------
 
@@ -136,6 +212,8 @@ export function parseClientMessage(text: string): LiveClientMessage | null {
   switch (v.t) {
     case 'auth':
       return typeof v.token === 'string' && v.token.length > 0 && v.token.length <= 200 && isInt(v.v, 0, 1_000_000) ? { t: 'auth', token: v.token, v: v.v } : null;
+    case 'watch':
+      return isWatchSpace(v.space) && isInt(v.v, 0, 1_000_000) ? { t: 'watch', space: v.space, v: v.v } : null;
     case 'join': {
       const space = parseSpaceId(v.space);
       const look = parseLook(v.look);
@@ -151,6 +229,44 @@ export function parseClientMessage(text: string): LiveClientMessage | null {
       return typeof v.id === 'string' && (EMOTE_IDS as readonly string[]).includes(v.id) ? { t: 'emote', id: v.id as EmoteId } : null;
     case 'ping':
       return { t: 'ping' };
+    case 'chat':
+      return typeof v.text === 'string' && v.text.length > 0 && v.text.length <= LIVE_CHAT_RAW_MAX ? { t: 'chat', text: v.text } : null;
+    case 'mute':
+      return isInt(v.sid, 1, 2 ** 31) && typeof v.on === 'boolean' ? { t: 'mute', sid: v.sid, on: v.on } : null;
+    case 'profile':
+      return isInt(v.sid, 1, 2 ** 31) ? { t: 'profile', sid: v.sid } : null;
+    case 'report': {
+      if (!isInt(v.sid, 1, 2 ** 31) || typeof v.kind !== 'string' || !(CHAT_REPORT_KINDS as readonly string[]).includes(v.kind)) return null;
+      if (v.lineId !== undefined && !isInt(v.lineId, 1, Number.MAX_SAFE_INTEGER)) return null;
+      const r: Extract<LiveClientMessage, { t: 'report' }> = { t: 'report', sid: v.sid, kind: v.kind as ChatReportKind };
+      if (v.lineId !== undefined) r.lineId = v.lineId as number;
+      return r;
+    }
+    default:
+      return null;
+  }
+}
+
+// ---------- what a watcher receives ----------
+
+/**
+ * WATCH: the copy of a space message a read-only watcher gets, or null (not for watchers). Positions, paths, seats, emotes and leaves
+ * pass; every NAME is blanked (no account = no harvesting who is online by name); chat, mutes, reports and profiles never go out.
+ */
+export function watcherView(m: LiveServerMessage): LiveServerMessage | null {
+  switch (m.t) {
+    case 'space_state':
+      return { ...m, members: m.members.map((x) => ({ ...x, name: '' })) };
+    case 'joined':
+      return { t: 'joined', member: { ...m.member, name: '' } };
+    case 'left':
+    case 'avatar_path':
+    case 'sat':
+    case 'emote':
+    case 'pong':
+    case 'error':
+    case 'hello':
+      return m;
     default:
       return null;
   }

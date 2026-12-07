@@ -118,6 +118,56 @@ const MIGRATIONS: readonly string[] = [
      changed_at INTEGER NOT NULL,
      changed_by TEXT NOT NULL
    );`,
+  // 7: OPEN PUBLIC USE + S3 CHAT (7 Dec). live_online = who is on the socket now (written by the hub, read by `adminCli online`, emptied
+  // at server start); player_mutes = a player's own mute list (persists across reconnects); chat_log = public lines kept 7 days (only
+  // for reports, no IPs); reports get the space and the context lines (JSON); accounts.chat_muted_until = a moderation / auto mute.
+  `CREATE TABLE live_online (
+     account_id INTEGER PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
+     sid INTEGER NOT NULL,
+     name TEXT NOT NULL,
+     space TEXT,
+     since INTEGER NOT NULL
+   );
+   CREATE TABLE player_mutes (
+     owner_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+     muted_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+     created_at INTEGER NOT NULL,
+     PRIMARY KEY (owner_id, muted_id)
+   );
+   CREATE TABLE chat_log (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     space TEXT NOT NULL,
+     account_id INTEGER REFERENCES accounts(id) ON DELETE CASCADE,
+     name TEXT NOT NULL,
+     text TEXT NOT NULL,
+     at INTEGER NOT NULL
+   );
+   CREATE INDEX chat_log_at ON chat_log(at);
+   ALTER TABLE reports ADD COLUMN space TEXT;
+   ALTER TABLE reports ADD COLUMN context TEXT;
+   CREATE INDEX reports_target ON reports(target_id, created_at);
+   CREATE INDEX reports_status ON reports(status, created_at);
+   ALTER TABLE accounts ADD COLUMN chat_muted_until INTEGER;`,
+  // 8: L20 GIFTS (8 Dec, flag PB_GIFTS). One row per gift: giver (SET NULL when that account goes; giver_name keeps the public name shown),
+  // receiver (the box owner; a refused or expired gift flips back to the giver with returned = 1), the giver's once-only send key, the item
+  // (JSON GiftItem, validated), state pending -> opened -> done (refused = gone, its giver was deleted). accounts.gifts_off = the receiver's
+  // switch. Additive only: an older server release starts on this DB.
+  `CREATE TABLE gifts (
+     id INTEGER PRIMARY KEY AUTOINCREMENT,
+     giver_id INTEGER REFERENCES accounts(id) ON DELETE SET NULL,
+     giver_name TEXT NOT NULL,
+     receiver_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+     send_key TEXT NOT NULL,
+     item TEXT NOT NULL,
+     state TEXT NOT NULL,
+     returned INTEGER NOT NULL DEFAULT 0,
+     created_at INTEGER NOT NULL,
+     changed_at INTEGER NOT NULL
+   );
+   CREATE UNIQUE INDEX gifts_key ON gifts(giver_id, send_key);
+   CREATE INDEX gifts_box ON gifts(receiver_id, state);
+   CREATE INDEX gifts_day ON gifts(giver_id, created_at);
+   ALTER TABLE accounts ADD COLUMN gifts_off INTEGER NOT NULL DEFAULT 0;`,
 ];
 
 /** The newest schema version (the number of migrations). */
@@ -128,6 +178,8 @@ export function openDb(path: string): Db {
   const db = new Database(path);
   if (path !== ':memory:') db.pragma('journal_mode = WAL');
   db.pragma('foreign_keys = ON');
+  // The admin CLI is a second process on the same file: wait for a lock instead of failing at once with SQLITE_BUSY.
+  db.pragma('busy_timeout = 5000');
   migrate(db);
   return db;
 }

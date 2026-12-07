@@ -6,6 +6,7 @@ import { BUILD_CELL, SQUARE_ARRIVAL_CELLS, SQUARE_DAY_CAP_ENABLED, SQUARE_FRONT_
 import { blockPrice, catalogPrice, catalogTypes } from './economy.ts';
 import { seedsForSale } from './farm.ts';
 import { createNewPlayer } from './newPlayer.ts';
+import { allOpen } from './staging.ts';
 import { rectInsideFloor } from './room.ts';
 import {
   everythingForSale, frontTable, getStall, goodsPrice, isSquareRoomId, onSquareArch, squareArchRect, squareArrival, squareArrivalFor, squareArrivalSpots, squareGrid, squarePath, squareScene,
@@ -18,7 +19,7 @@ import { STYLE_TYPES, stylePrice } from './styles.ts';
 import { GEAR_TYPES } from './gear.ts';
 import { PACK_TYPES } from './packs.ts';
 
-const state = () => createNewPlayer(undefined, 0);
+const state = () => allOpen(createNewPlayer(undefined, 0));
 
 describe('castle square stalls (CS1)', () => {
   it('has the eleven stalls (the eight of the plan + owner 3 Dec: Hook & Kettle, Tinker Rack, Bolt & Bobbin); all are open', () => {
@@ -113,7 +114,7 @@ describe('castle square stalls (CS1)', () => {
     expect(turnip.canAfford).toBe(s.player.wallet.gems >= turnip.price);
     const broke = { ...s, player: { ...s.player, wallet: { ...s.player.wallet, gems: 0 } } };
     expect(stallStock('plank_peg', broke).every((r) => !r.canAfford)).toBe(true);
-    const hats = stallStock('loose_thread', { ...s, player: { ...s.player, unlockedClothing: [...s.player.unlockedClothing, 'straw_hat'] } });
+    const hats = stallStock('loose_thread', { ...s, player: { ...s.player, wardrobe: { ...s.player.wardrobe, straw_hat: 1 } } });
     const straw = hats.find((r) => r.id === 'straw_hat')!;
     expect(straw.have).toBe(true);
     expect(straw.canAfford).toBe(false);

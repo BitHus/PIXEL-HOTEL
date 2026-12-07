@@ -27,6 +27,7 @@ import { newRealm, realmSeedFrom } from './realm/state.ts';
 import type { LedgerReason, LootRef, Player } from './types.ts';
 import type { GameState } from './gameState.ts';
 import { REALM_GEN } from './config/realm.ts';
+import { migrateWardrobe } from './wardrobe.ts';
 
 export interface SaveFile {
   version: number;
@@ -436,6 +437,13 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // front wall). All three are optional and no old item has them: nothing changes, every piece stands exactly where it stood. The version goes up so an
   // older build never opens a save with side-wall pieces (it would draw them on the back wall).
   53: (state) => state,
+  // 54 -> 55 (EI-R1 WARDROBE COUNTS, owner 7 Dec L19, docs/PLAN-EVERYTHING-ITEM.md 2.2): Player.wardrobe = copies per clothing id, the worn
+  // one included, replaces unlockedClothing + clothingSpares. Nothing is lost: unlocked = 1 + spares, every free top / bottoms and the
+  // tunic at least 1 (they could be worn at any time), whatever the look wears at least 1 (wardrobe.ts migrateWardrobe). The look is unchanged.
+  54: (state) => {
+    if (!isObject(state) || !isObject(state.player)) return state;
+    return { ...state, player: migrateWardrobe(state.player, state.look) };
+  },
   // 45 -> 46 (ROOM DROPS, owner 30 Nov): rooms keep ground items (Room.drops, roomDrops.ts). Every room starts with none.
   45: (state) => {
     if (!isObject(state) || !Array.isArray(state.rooms)) return state;
@@ -671,7 +679,7 @@ export function isGameState(x: unknown): x is GameState {
   if (!isObject(x.look) || !Array.isArray(x.rooms) || x.rooms.length === 0) return false;
   if (!x.rooms.every((r) => isObject(r) && isInt(r.id) && (r.kind === 'hotel' || r.kind === 'shop' || r.kind === 'farm' || r.kind === 'lakeside' || r.kind === 'cellar') && typeof r.shape === 'string')) return false;
   if (typeof x.look.hairStyle !== 'string' || typeof x.look.top !== 'string' || typeof x.look.bottoms !== 'string') return false;
-  if (!Array.isArray(p.unlockedClothing) || !Array.isArray(p.splicesFound) || !isObject(p.clothingSpares) || !isObject(p.packsOpened) || typeof x.playerCreated !== 'boolean' || typeof p.innName !== 'string') return false;
+  if (!isObject(p.wardrobe) || !Array.isArray(p.splicesFound) || !isObject(p.packsOpened) || typeof x.playerCreated !== 'boolean' || typeof p.innName !== 'string') return false;
   if (p.pet !== null && !(isObject(p.pet) && typeof p.pet.name === 'string')) return false;
   if (!Array.isArray(x.items) || !x.items.every((i) => isObject(i) && isInt(i.uid) && typeof i.typeId === 'string')) return false;
   if (!Array.isArray(x.hotbar) || x.hotbar.length !== HOTBAR_SLOTS) return false;

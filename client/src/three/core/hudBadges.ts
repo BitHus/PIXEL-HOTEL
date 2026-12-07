@@ -17,7 +17,7 @@ export function pickDots(wanting: readonly string[], max = 2): string[] {
 /** The dotted HUD buttons, most urgent first: the letter waits, a ready Menu tile, unread chat. */
 const SOURCES: readonly { id: string; host: string; on(ui: HTMLElement): boolean }[] = [
   { id: 'letter', host: '.letter-env', on: (ui) => ui.querySelector('.letter-env.letter-env-shown') !== null },
-  { id: 'menu', host: '.hud3d-top .gm3d-btn', on: (ui) => ui.querySelector('.gm3d-tile > .new-dot:not([hidden])') !== null },
+  { id: 'menu', host: '.hud3d-top .gm3d-btn', on: (ui) => ui.querySelector('.gm3d-tile:not([hidden]) > .new-dot:not([hidden])') !== null },
   { id: 'chat', host: '.ch3d-handle', on: (ui) => ui.querySelector('.ch3d-dot:not([hidden])') !== null },
 ];
 
@@ -29,7 +29,7 @@ export function setupHudBadges(ui: HTMLElement): void {
     for (const s of SOURCES) ui.querySelector(s.host)?.classList.toggle('badge-queued', wanting.includes(s.id) && !shows.has(s.id));
     const menu = ui.querySelector<HTMLElement>('.hud3d-top .gm3d-btn');
     if (menu) {
-      const n = badgeCount(ui.querySelectorAll('.gm3d-tile > .new-dot:not([hidden])').length);
+      const n = badgeCount(ui.querySelectorAll('.gm3d-tile:not([hidden]) > .new-dot:not([hidden])').length);
       const label = n === '' ? 'Menu (M)' : `Menu (M), ${n} ready`;
       if (menu.getAttribute('aria-label') !== label) menu.setAttribute('aria-label', label);
     }

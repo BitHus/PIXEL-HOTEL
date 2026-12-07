@@ -10,7 +10,6 @@ import * as THREE from 'three';
 import { PALETTE, PALETTE_NAMES, R_GRASS as GRASS, type RealmGrid as Realm } from '@pixel-hotel/shared';
 import { HAZE, SEAM } from '../blocks/heightReads.ts';
 import { BASE_COLORS, mix, rgb } from './realmLooks.ts';
-import { createPondWater } from './pondWater3d.ts';
 import { buildPacked, COL_MAX, type LookTable, type PackedChunk, type PackedMesh, POS_Q } from './realmMeshCore.ts';
 import { CHUNK, chunkSlab, lookTable, type MeshLook, type Rgb, touchedChunks } from './realmMesher.ts';
 import { type MeshClient, meshClient } from './realmMeshPool.ts';
@@ -425,9 +424,7 @@ export function createChunks(realm: Realm, look: MeshLook): ChunkView {
   let shown = 0;
   allLive();
   flush();
-  // W6: the pond's water material (pondWater3d.ts): one see-through surface with a shimmer and bank foam, +1 draw call.
-  const pond = createPondWater(realm);
-  if (pond.mesh) group.add(pond.mesh);
+  // WT1: the W6 pond's water is drawn by realm/water3d.ts with every other water cell (its own second surface here drew it twice).
 
   return {
     group,
@@ -457,7 +454,6 @@ export function createChunks(realm: Realm, look: MeshLook): ChunkView {
     update(t) {
       lavaTex.offset.set(Math.sin(t * 0.3) * 0.08, t * 0.03);
       lavaMat.emissiveIntensity = 1.1 + Math.sin(t * 2.1) * 0.15;
-      pond.update(t);
     },
     dispose() {
       disposed = true;
@@ -473,7 +469,6 @@ export function createChunks(realm: Realm, look: MeshLook): ChunkView {
       glassMat.dispose();
       atlas.dispose();
       lavaTex.dispose();
-      pond.dispose();
       shownFirst();
     },
     get meshCount() {

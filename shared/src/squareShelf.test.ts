@@ -5,6 +5,7 @@ import { isPaletteName } from './palette.ts';
 import { weekIndexOf } from './cravings.ts';
 import type { GameState } from './gameState.ts';
 import { createNewPlayer } from './newPlayer.ts';
+import { allOpen } from './staging.ts';
 import { everythingForSale, fixedGoods, goodsName, goodsPrice, STALLS, stallOfItem } from './square.ts';
 import { squareView } from './squareLife.ts';
 import { findAtSquare, oddPool, oddShelf, stallSellsNow } from './squareShelf.ts';
@@ -45,7 +46,7 @@ describe('CS5 the Odd Shelf', () => {
   });
 
   it('the view shows this week\'s shelf at normal prices with the home stall, next week named, and the claw cabinet fixed', () => {
-    const s = createNewPlayer(undefined, 0);
+    const s = allOpen(createNewPlayer(undefined, 0));
     const state: GameState = { ...s, player: { ...s.player, wallet: { ...s.player.wallet, gems: 1_000_000 } } };
     const v = squareView(state, AT);
     const odd = v.stalls.find((x) => x.id === 'odd_shelf')!;

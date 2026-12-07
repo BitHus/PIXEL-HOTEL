@@ -5,13 +5,15 @@
 // the avatar (fixed count: no shader recompiles). Draws only: the rules are in shared/.
 import * as THREE from 'three';
 import type { DungeonRun } from '@pixel-hotel/shared';
-import { hex, pixelTexture } from '../kit.ts';
+import { hex, pixelTexture, reducedMotion } from '../kit.ts';
+import { CryptPuddles3d } from './cryptPuddles3d.ts';
 import { flameInstanced } from '../fx/flame3d.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mergeInto, staticMeshes } from '../room/mergeStatic.ts';
 import { CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, SIDES, capLips, ghostCells, cellHash, frontWall, floorCells, gateAcrossX, lowWall, propBurns, propFloorCells, propLook, torchCells, wallCells, wallCut, wallNorth, type Cell } from './cryptLayout.ts';
 import { buildChest, buildProp, buildStairs, gateMesh, type Fire } from './cryptModels.ts';
 import { CryptGround3d, fadeToFog, fadeUniforms } from './cryptGround3d.ts';
+import { CRYPT_LOOK, cryptLook, type CryptLook } from './cryptLook.ts';
 
 /** RT1: dim rock silhouettes stand this tall behind the room (units); on the camera side they stay as low as a front wall. */
 const GHOST_H = 1.85;
@@ -254,6 +256,12 @@ export class CryptMap3d {
   private readonly ghostMat: THREE.MeshLambertMaterial;
   private ghosts = instanced(wallGeo, new THREE.MeshBasicMaterial(), 1);
   private ghostAt: number[] = [];
+  /** WT1: still seep-water puddles on seen floor cells (cryptPuddles3d.ts, the shared water look; 1 draw call). */
+  private readonly puddles = new CryptPuddles3d(this.group);
+  /** RT2 DARK FLOOR (cryptLook.ts): floor and walls sink into the fog around you (off on a plain floor: max 0, uniforms only). */
+  private readonly dim = fadeUniforms(CRYPT_LOOK.dim.near, CRYPT_LOOK.dim.far, CRYPT_LOOK.dim.max);
+  private look: Readonly<CryptLook> = CRYPT_LOOK;
+  private readonly glows: { m: THREE.MeshStandardMaterial; base: number }[] = [];
 
   constructor(parent: THREE.Object3D) {
     parent.add(this.group);
@@ -287,11 +295,26 @@ export class CryptMap3d {
       this.lights.push(l);
       this.group.add(l);
     }
+    for (const m of new Set([this.floorMat, ...this.wallMats, ...this.lowWallMats, this.lipMat])) fadeToFog(m, this.dim);
+    for (const m of [top, lowTop, this.lipMat]) this.glows.push({ m, base: m.emissiveIntensity });
+  }
+
+  /** The floor's light (a plain one, or the dark twist's): draws only, no material is rebuilt. */
+  private setLook(look: Readonly<CryptLook>): void {
+    this.look = look;
+    this.dim.uRtNear.value = look.dim.near;
+    this.dim.uRtFar.value = look.dim.far;
+    this.dim.uRtMax.value = look.dim.max;
+    this.fade.uRtNear.value = look.ground.near;
+    this.fade.uRtFar.value = look.ground.far;
+    for (const g of this.glows) g.m.emissiveIntensity = g.base * look.glow;
   }
 
   /** A new floor (enter, deeper): instance meshes sized to it, props merged per chunk, stairs and chests placed. */
   setFloor(run: DungeonRun): void {
     const m = run.map;
+    this.setLook(cryptLook(run));
+    this.puddles.setFloor(m, { c: Math.floor(run.player.x / 32), r: Math.floor(run.player.y / 32) });
     this.cols = m.cols;
     this.group.remove(this.floor, this.walls, this.lowWalls, this.lips, this.ghosts);
     this.floor.dispose();
@@ -431,10 +454,10 @@ export class CryptMap3d {
       for (const f of this.fires) {
         if (!seen.has(f.cell) || pn >= this.fires.length) continue;
         const wall = f.y > 1.1;
-        const r = wall ? 4.2 : 3.4;
+        const r = (wall ? 4.2 : 3.4) * this.look.pool;
         this.m.compose(this.v.set(f.x, 0.075, f.z + (wall ? 0.55 : 0)), this.q, this.s.set(r, 1, r));
         this.pools.setMatrixAt(pn, this.m);
-        this.pools.setColorAt(pn++, this.tint.set(wall ? '#c08040' : '#c07030'));
+        this.pools.setColorAt(pn++, this.tint.set(wall ? '#c08040' : '#c07030').multiplyScalar(this.look.pool));
       }
       this.pools.count = pn;
       this.pools.instanceMatrix.needsUpdate = true;
@@ -451,6 +474,7 @@ export class CryptMap3d {
         if (near) drawn.add(w.r * cols + w.c);
       }
       this.ghostAt = ghostCells(run.map, seen, drawn);
+      this.puddles.refresh(seen, cols);
     }
     if (cutKey !== this.cutKey) {
       this.cutKey = cutKey;
@@ -582,12 +606,14 @@ export class CryptMap3d {
 
   /** Per frame: flames flicker, the warm light pool follows the nearest seen fires, chest lids swing. */
   update(dtS: number, t: number, seen: ReadonlySet<number>, avatar: { x: number; z: number }): void {
+    this.puddles.update(t, reducedMotion());
     let n = 0;
     for (let i = 0; i < this.torches.length && n < 64; i++) {
       const c = this.torches[i]!;
       if (!seen.has((c.r + 1) * this.cols + c.c) || this.lowCells.has(c.r * this.cols + c.c)) continue;
       const k = 0.85 + Math.sin(t * 11 + i * 1.7) * 0.1 + Math.sin(t * 23 + i) * 0.05;
-      this.m.compose(this.v.set(c.c + 0.5, 1.29, c.r + 1.04), this.q, this.s.set(1, k, 1));
+      const low = this.look.flame;
+      this.m.compose(this.v.set(c.c + 0.5, 1.29, c.r + 1.04), this.q, this.s.set(0.4 + 0.6 * low, k * low, 0.4 + 0.6 * low));
       this.flames.setMatrixAt(n++, this.m);
     }
     this.flames.count = n;
@@ -600,11 +626,12 @@ export class CryptMap3d {
         return;
       }
       l.position.set(f.x, f.y + 0.2, f.z);
-      l.intensity = 2.6 * (0.88 + Math.sin(t * 9 + i * 2) * 0.08 + Math.sin(t * 21 + i) * 0.04);
+      l.intensity = 2.6 * this.look.fireLight * (0.88 + Math.sin(t * 9 + i * 2) * 0.08 + Math.sin(t * 21 + i) * 0.04);
     });
     this.fade.uRtCenter.value.set(avatar.x, avatar.z);
+    this.dim.uRtCenter.value.set(avatar.x, avatar.z);
     this.fill.position.set(avatar.x + this.g.x * 1.1, 1.5, avatar.z + this.g.z * 1.1);
-    this.fill.intensity = 1.1;
+    this.fill.intensity = 1.1 * (this.look.dark ? 0.7 : 1);
     const pulse = 0.5 + 0.5 * Math.sin(t * 2.2);
     this.stairLight.intensity = this.stairs.visible ? 1.6 + pulse * 0.8 : 0;
     if (this.stairBeam) this.stairBeam.opacity = 0.32 + pulse * 0.14;

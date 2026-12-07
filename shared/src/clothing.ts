@@ -1,7 +1,8 @@
 // Clothing and the avatar look (step 7b, brief section 8). Clothing is data in
 // shared/data/clothing.json: { id, slot: 'hair' | 'top' | 'bottoms', name, free }. Free items can be
-// picked from the start; the others exist but stay hidden until unlocked (later, from the catalog
-// or the dungeon: Player.unlockedClothing). Colours come from short lists of palette indices per
+// picked from the start; the others are found. EI-R1 (SAVE 55): every piece but hair is a counted ITEM in
+// Player.wardrobe (wardrobe.ts); a top, bottoms, hat or outer may only be worn with a copy, or left empty
+// (top / bottoms '' = the bound linen UNDERCLOTHES). Colours come from short lists of palette indices per
 // slot (config LOOK_COLORS). The styles only change the hair, top and bottoms boxes of the avatar.
 
 import clothingData from '../data/clothing.json';
@@ -39,13 +40,27 @@ export interface ClothingType {
 
 export const CLOTHING = clothingData as ClothingType[];
 
+/** EI-R1: an empty top or bottoms field = the bound linen underclothes drawn on the body (not an item, always allowed). */
+export const UNDERCLOTHES = '';
+
+/**
+ * EI-R1: the pieces every player holds one copy of from the start: every free top and bottoms plus the starter tunic.
+ * New players get them through the ledger (reason 'start'); the 54 -> 55 migration gives them to every old save. Free hair
+ * is look data, not an item, so it is not in this list.
+ */
+export const STARTER_WARDROBE: readonly string[] = CLOTHING.filter((c) => (c.slot === 'top' || c.slot === 'bottoms') && (c.free || c.starter === true)).map((c) => c.id);
+
 export function getClothing(id: string): ClothingType | undefined {
   return CLOTHING.find((c) => c.id === id);
 }
 
-/** The clothing of a slot the player may pick: free ones and unlocked ones, in data order. */
-export function selectableClothing(slot: ClothingSlot, unlocked: readonly string[] = []): ClothingType[] {
-  return CLOTHING.filter((c) => c.slot === slot && (c.free || c.starter === true || unlocked.includes(c.id)));
+/**
+ * The clothing of a slot the player may pick, in data order. `owned` = the ids with a wardrobe copy (wardrobe.ts ownedClothing);
+ * missing = the start set (what a new player holds, for the character maker). Hair is look data: a free style always, an owned one too.
+ * Every other slot needs a copy (EI-R1).
+ */
+export function selectableClothing(slot: ClothingSlot, owned: readonly string[] = STARTER_WARDROBE): ClothingType[] {
+  return CLOTHING.filter((c) => c.slot === slot && ((slot === 'hair' && c.free) || owned.includes(c.id)));
 }
 
 /** The look's field for a clothing slot. */
@@ -61,15 +76,18 @@ export function hatCatalogPrice(id: string): number | null {
 }
 
 /** True if the player may wear this hat id (owned). */
-export function hatWearable(id: string, unlocked: readonly string[]): boolean {
-  return selectableClothing('hat', unlocked).some((c) => c.id === id);
+export function hatWearable(id: string, owned: readonly string[]): boolean {
+  return selectableClothing('hat', owned).some((c) => c.id === id);
 }
 
-/** True if every style is selectable and every colour is in its list. */
-export function lookAllowed(look: AvatarLook, unlocked: readonly string[] = []): boolean {
-  const styleOk = (slot: ClothingSlot): boolean => selectableClothing(slot, unlocked).some((c) => c.id === look[SLOT_FIELD[slot]]);
-  const hatOk = !look.hat || hatWearable(look.hat, unlocked);
-  const outerOk = !look.outer || selectableClothing('outer', unlocked).some((c) => c.id === look.outer);
+/**
+ * True if every style is selectable and every colour is in its list. `owned` as selectableClothing (missing = the start set).
+ * An empty top or bottoms is the bound underclothes and always allowed (EI-R1).
+ */
+export function lookAllowed(look: AvatarLook, owned: readonly string[] = STARTER_WARDROBE): boolean {
+  const styleOk = (slot: ClothingSlot): boolean => ((slot === 'top' || slot === 'bottoms') && look[SLOT_FIELD[slot]] === UNDERCLOTHES) || selectableClothing(slot, owned).some((c) => c.id === look[SLOT_FIELD[slot]]);
+  const hatOk = !look.hat || hatWearable(look.hat, owned);
+  const outerOk = !look.outer || selectableClothing('outer', owned).some((c) => c.id === look.outer);
   const colorOk = (list: readonly number[], v: number): boolean => list.includes(v);
   return (
     styleOk('hair') &&

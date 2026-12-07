@@ -38,6 +38,7 @@ const MESSAGES: Record<string, string> = {
   not_guest: 'This game already has an account.',
   guest_not_allowed: 'Save your game with a name first to use this.',
   guests_full: 'Online saving is full right now. Your game is safe on this device.',
+  server_full: 'The game is full right now, no new accounts for a while. Try again later; your game is safe on this device.',
   guest_off: 'Online saving is switched off on this device.',
   no_storage: 'This browser does not let the game keep data, so it cannot save online.',
 };

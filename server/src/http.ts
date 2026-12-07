@@ -3,17 +3,19 @@
 // and the visits of PLAN-ONLINE P2: /api/rooms/mine, /api/rooms/share, /api/rooms/public, /api/rooms/block, /api/visit/<code>, /api/visit/name/<name>, /api/visit/report, /api/account/public-name (O4), /api/account/delete (the player deletes the own account; the password again).
 // Every input is validated, bodies are size-limited, rate limits follow docs/PLAN-ONLINE.md section 4, CORS allows only the configured origins.
 
-import { API_PATHS, GUEST_PATHS, SAVE_VERSION, type ApiErrorCode } from '@pixel-hotel/shared';
+import { API_PATHS, GUEST_PATHS, SAVE_VERSION, type ApiErrorCode, type GiftError } from '@pixel-hotel/shared';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { deleteOwnAccount } from './accountDelete.ts';
 import { authenticate, checkLogin, createSession, endSession, hashIp, registerAccount } from './accounts.ts';
 import type { ServerConfig } from './config.ts';
 import type { Db } from './db.ts';
-import { flagsOn } from './flags.ts';
+import { flagsOn, isOn } from './flags.ts';
+import { ackGift, claimGift, giftBox, refuseGift, sendGift, setGiftsOff } from './gifts.ts';
 import { isTester } from './testers.ts';
 import { cleanupGuests, createGuest, deleteGuestOwn, guestByDevice, recoverAccount, upgradeGuest } from './guests.ts';
 import { RateLimiter } from './rateLimit.ts';
+import { clientIp as realClientIp } from './clientIp.ts';
 import { attachLiveHub, type LiveHub } from './ws/hub.ts';
 import { roomOpenFor, roomSpaceFor } from './ws/roomSpace.ts';
 import { addReport, claimPublicName, getPublicName, listMyRooms, listPublic, normalizeCode, PUBLIC_PAGE_MAX, refreshShares, setBlock, setShare, visitByCode, visitByName } from './rooms.ts';
@@ -93,6 +95,8 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
   const visitPerAccount = new RateLimiter(30, 60_000);
   const reportPerAccount = new RateLimiter(5, 60_000);
   const sharePerAccount = new RateLimiter(10, 60_000);
+  /** L20 GIFTS: every gift request per account (box, send, open, ack, refuse, switch). */
+  const giftPerAccount = new RateLimiter(30, 60_000);
   const nameClaimPerAccount = new RateLimiter(5, 3_600_000);
   const nameClaimPerIp = new RateLimiter(20, 3_600_000);
   // Delete my account asks the password again: throttled like login (5 per minute per IP, 10 per hour per account), right or wrong.
@@ -112,13 +116,19 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
   /** What a guest session may call; everything else (public name, sharing, visits, reports, later chat and trade) is 403 until the upgrade. */
   const GUEST_ALLOWED: readonly string[] = ['/api/logout', '/api/save', '/api/save/meta', '/api/account/delete', GUEST_PATHS.guestUpgrade];
 
-  const clientIp = (req: IncomingMessage): string => {
-    if (config.trustProxy) {
-      const xff = req.headers['x-forwarded-for'];
-      const first = (Array.isArray(xff) ? xff[0] : xff)?.split(',')[0]?.trim();
-      if (first) return first;
+  const clientIp = (req: IncomingMessage): string => realClientIp(req, config.trustProxy);
+  // OPEN PUBLIC USE (7 Dec): new accounts per hour on the whole server, and password hashes running at once.
+  const registerAll = new RateLimiter(config.registerPerHour, 3_600_000);
+  let authBusy = 0;
+  /** Runs one bcrypt-heavy step, or answers 429 when authBusyMax of them already run (a login flood cannot eat the one CPU). */
+  const withAuthSlot = async <T,>(fn: () => Promise<T>): Promise<T> => {
+    if (authBusy >= config.authBusyMax) throw new HttpError(429, 'rate_limited');
+    authBusy++;
+    try {
+      return await fn();
+    } finally {
+      authBusy--;
     }
-    return req.socket.remoteAddress ?? 'unknown';
   };
 
   const send = (res: ServerResponse, status: number, body: unknown, origin: string | null, extra: Record<string, string> = {}): void => {
@@ -157,7 +167,10 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
       const body = parseJson(await readBody(req, SMALL_BODY_MAX));
       // S0 ONLINE TEST: while PB_INVITE is set, registering needs the invite word (compared in constant time).
       if (config.invite !== '' && !inviteMatches(body.invite, config.invite)) throw new HttpError(403, 'bad_invite');
-      const r = await registerAccount(db, { username: body.username, password: body.password, age13: body.age13 }, config.bcryptCost, t);
+      const count = (db.prepare('SELECT COUNT(*) AS n FROM accounts WHERE is_guest = 0').get() as { n: number }).n;
+      if (count >= config.accountsMax) throw new HttpError(503, 'server_full');
+      if (!registerAll.take('all', t)) throw new HttpError(429, 'rate_limited');
+      const r = await withAuthSlot(() => registerAccount(db, { username: body.username, password: body.password, age13: body.age13 }, config.bcryptCost, t));
       if (!r.ok) throw new HttpError(r.error === 'username_taken' ? 409 : 400, r.error);
       const token = createSession(db, r.accountId, hashIp(ip, config.ipKey), config.sessionDays, t);
       return send(res, 201, { token, username: body.username }, origin);
@@ -169,7 +182,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
       const nameKey = typeof body.username === 'string' ? body.username.toLowerCase().slice(0, 64) : '';
       // Failed or not, every attempt counts (a throttle on guessing).
       if (!loginPerIp.take(ipKey, t) || !loginPerName.take(nameKey, t)) throw new HttpError(429, 'rate_limited');
-      const r = await checkLogin(db, body.username, body.password, config.bcryptCost, t);
+      const r = await withAuthSlot(() => checkLogin(db, body.username, body.password, config.bcryptCost, t));
       if (!r.ok) throw r.banned ? new HttpError(403, 'banned') : new HttpError(401, 'bad_login');
       const token = createSession(db, r.accountId, ipKey, config.sessionDays, t);
       return send(res, 200, { token, username: r.username }, origin);
@@ -208,7 +221,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
       const nameKey = typeof body.username === 'string' ? body.username.toLowerCase().slice(0, 64) : '';
       // Right or wrong, every try counts (a throttle on guessing codes).
       if (!recoverPerIp.take(ipKey, t) || !recoverPerName.take(nameKey, t)) throw new HttpError(429, 'rate_limited');
-      const r = await recoverAccount(db, { username: body.username, code: body.code, password: body.password }, config.bcryptCost, t);
+      const r = await withAuthSlot(() => recoverAccount(db, { username: body.username, code: body.code, password: body.password }, config.bcryptCost, t));
       if (!r.ok) throw r.error === 'bad_recovery' ? new HttpError(401, 'bad_recovery') : r.error === 'banned' ? new HttpError(403, 'banned') : new HttpError(400, r.error);
       const token = createSession(db, r.accountId, ipKey, config.sessionDays, t);
       return send(res, 200, { token, username: r.username, recoveryCode: r.recoveryCode }, origin);
@@ -226,7 +239,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
       if (!who.guest) throw new HttpError(409, 'not_guest');
       if (!upgradePerAccount.take(String(who.accountId), t) || !upgradePerIp.take(hashIp(ip, config.ipKey), t)) throw new HttpError(429, 'rate_limited');
       const body = parseJson(await readBody(req, SMALL_BODY_MAX));
-      const r = await upgradeGuest(db, who.accountId, { username: body.username, password: body.password, age13: body.age13 }, config.bcryptCost, t);
+      const r = await withAuthSlot(() => upgradeGuest(db, who.accountId, { username: body.username, password: body.password, age13: body.age13 }, config.bcryptCost, t));
       if (!r.ok) throw new HttpError(r.error === 'username_taken' || r.error === 'not_guest' ? 409 : 400, r.error);
       return send(res, 200, { username: r.username, recoveryCode: r.recoveryCode }, origin);
     }
@@ -282,7 +295,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
         if (!g.ok) throw g.error === 'bad_device' ? new HttpError(403, 'bad_device') : new HttpError(401, 'unauthorized');
         return send(res, 200, { ok: true }, origin);
       }
-      const r = await deleteOwnAccount(db, who.accountId, body.password);
+      const r = await withAuthSlot(() => deleteOwnAccount(db, who.accountId, body.password));
       // 403, not 401: the session is still good, the client must not sign out on a typo.
       if (!r.ok) throw r.error === 'bad_password' ? new HttpError(403, 'bad_password') : new HttpError(401, 'unauthorized');
       return send(res, 200, { ok: true }, origin);
@@ -316,6 +329,38 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
       const body = parseJson(await readBody(req, SMALL_BODY_MAX));
       if (!setBlock(db, who.accountId, body.username, body.blocked, t)) throw new HttpError(400, 'bad_request');
       return send(res, 200, { ok: true }, origin);
+    }
+
+    // L20 GIFTS (flag PB_GIFTS, server/src/gifts.ts). Off: the box answers off; a send replay and an ack still finish what was begun.
+    if (path.startsWith('/api/gifts')) {
+      if (!giftPerAccount.take(me, t)) throw new HttpError(429, 'rate_limited');
+      const giftsOn = isOn(db, config.flagEnv, 'PB_GIFTS');
+      const fail = (error: GiftError): never => {
+        throw new HttpError(error === 'gone' || error === 'not_found' ? 404 : error === 'off' ? 403 : 409, error);
+      };
+      if (path === '/api/gifts' && method === 'GET') return send(res, 200, giftsOn ? { on: true, ...giftBox(db, who.accountId, t) } : { on: false, gifts: [], off: false, sentToday: 0 }, origin);
+      const body = method === 'POST' ? parseJson(await readBody(req, SMALL_BODY_MAX)) : {};
+      if (path === '/api/gifts/send' && method === 'POST') {
+        const r = sendGift(db, who.accountId, body, giftsOn, t);
+        return r.ok ? send(res, 200, { id: r.id }, origin) : fail(r.error);
+      }
+      if (path === '/api/gifts/ack' && method === 'POST') {
+        const r = ackGift(db, who.accountId, body.id, t);
+        return r.ok ? send(res, 200, { ok: true }, origin) : fail(r.error);
+      }
+      if (!giftsOn) fail('off');
+      if (path === '/api/gifts/claim' && method === 'POST') {
+        const r = claimGift(db, who.accountId, body.id, t);
+        return r.ok ? send(res, 200, { gift: r.gift }, origin) : fail(r.error);
+      }
+      if (path === '/api/gifts/refuse' && method === 'POST') {
+        const r = refuseGift(db, who.accountId, body.id, t);
+        return r.ok ? send(res, 200, { ok: true }, origin) : fail(r.error);
+      }
+      if (path === '/api/gifts/settings' && method === 'POST') {
+        if (!setGiftsOff(db, who.accountId, body.off)) throw new HttpError(400, 'bad_request');
+        return send(res, 200, { off: body.off === true }, origin);
+      }
     }
 
     if (path === '/api/visit/report' && method === 'POST') {
@@ -378,7 +423,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
 
   const sweep = (): void => {
     const t = now();
-    for (const l of [registerPerIp, loginPerIp, loginPerName, savePerAccount, generalPerIp, visitMissPerAccount, visitMissPerIp, visitPerAccount, reportPerAccount, sharePerAccount, nameClaimPerAccount, nameClaimPerIp, deletePerIp, deletePerAccount, guestCreatePerIp, guestCreatePerIpDay, guestSessionPerIp, guestSessionPerDevice, upgradePerAccount, upgradePerIp, recoverPerIp, recoverPerName]) l.sweep(t);
+    for (const l of [registerAll, registerPerIp, loginPerIp, loginPerName, savePerAccount, generalPerIp, visitMissPerAccount, visitMissPerIp, visitPerAccount, reportPerAccount, sharePerAccount, nameClaimPerAccount, nameClaimPerIp, deletePerIp, deletePerAccount, guestCreatePerIp, guestCreatePerIpDay, guestSessionPerIp, guestSessionPerDevice, upgradePerAccount, upgradePerIp, recoverPerIp, recoverPerName]) l.sweep(t);
     db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(t);
     // THE GUEST CLEANUP, once a day while guests are on (also by hand: adminCli.ts cleanup-guests).
     if (config.guestAccounts && t - lastGuestCleanup >= 86_400_000) {

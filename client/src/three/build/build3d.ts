@@ -32,6 +32,8 @@ import { ghostIntoView, liftedPoint, loadSnapGrid, saveSnapGrid } from './freeAi
 import { edgeArea } from '../core/freeArea.ts';
 import { holdSpin } from './holdSpin3d.ts';
 import { el } from '../../ui/dom.ts';
+import { GhostTag } from '../blocks/ghost3d.ts';
+import { DOOR_MAT_TAG, DoorMat3d, ghostOnDoorMat } from './doorMat3d.ts';
 import './build3d.css';
 
 /** A press this far (CSS px) from the ghost's screen box still grabs it. */
@@ -112,6 +114,10 @@ export function setupBuild3d(h: Build3dHooks) {
   const guides = new AlignGuides3d(h.scene);
   const aisle = new AisleTint3d(h.scene); // D-TR14: faint red cells where guest routes pinch (advice only)
   let aisleSaid: string | null = null;
+  // MED-1: a refused floor ghost on the door mat lights the mat and says why (doorMat3d.ts).
+  const doorMat = new DoorMat3d(h.scene);
+  const doorTag = new GhostTag(h.ui);
+  let onMat = false;
   grid.setRoom(view.room);
 
   const apply = (next: ItemsResult): boolean => {
@@ -173,6 +179,9 @@ export function setupBuild3d(h: Build3dHooks) {
     const plan = placer.planned;
     guides.set(placer.active && plan && placer.typeId ? alignGuides(view.room, all, { typeId: placer.typeId, uid: placer.uid, plan }) : []);
     grid.visible = build.on || placer.active;
+    onMat = placer.active && !!placer.typeId && ghostOnDoorMat(view.room, getFurnitureType(placer.typeId), plan);
+    doorMat.set(onMat ? view.room : null);
+    if (!onMat) doorTag.hide();
     // D-TR14 aisle check: faint red cells + ONE toast line when the problem is new; never refuses a placement.
     const ap = build.on || placer.active ? aislePlan(view.room, all, placer.ghostItem(), placer.moving ? placer.uid : null) : { cells: [], line: null };
     aisle.set(ap.cells);
@@ -467,7 +476,10 @@ export function setupBuild3d(h: Build3dHooks) {
           else h.pan(dx * 0.2, dy * 0.2);
         }
       }
-      placeBar.update(ghost ? screenRectOf(ghost, h.toScreen) : null, placer.valid);
+      const ghostRect = ghost ? screenRectOf(ghost, h.toScreen) : null;
+      placeBar.update(ghostRect, placer.valid);
+      // Kept inside the screen edges (the tag is centred on its x).
+      if (onMat && ghostRect) doorTag.show(DOOR_MAT_TAG, Math.min(innerWidth - 96, Math.max(96, ghostRect.x + ghostRect.w / 2)), ghostRect.y - 6);
       const sel = menu.uid === null ? undefined : view.model(menu.uid);
       menu.follow(sel ? screenRectOf(sel, h.toScreen) : null);
       // The selected item shows a calm ring (none while it is being moved: then the ghost shows).

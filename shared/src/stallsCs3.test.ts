@@ -5,6 +5,7 @@ import { weekIndexOf } from './cravings.ts';
 import { buyBlocks, buyCatalog, buyGear } from './economy.ts';
 import type { GameState } from './gameState.ts';
 import { createNewPlayer } from './newPlayer.ts';
+import { allOpen } from './staging.ts';
 import { openPack } from './packs.ts';
 import { everythingForSale, fixedGoods, STALL_IDS, stallGoods, stallOfItem, stallStock, STALLS, weeklyPick } from './square.ts';
 import { squareView } from './squareLife.ts';
@@ -14,7 +15,7 @@ const DAY = 86_400_000;
 /** A Wednesday in Dec 2026, noon UTC. */
 const AT = Date.UTC(2026, 11, 2, 12);
 const rich = (): GameState => {
-  const s = createNewPlayer(undefined, 0);
+  const s = allOpen(createNewPlayer(undefined, 0));
   return { ...s, player: { ...s.player, wallet: { ...s.player.wallet, gems: 1_000_000 } } };
 };
 const CS3 = ['hoop_stave', 'chip_chisel', 'loose_thread', 'square_anvil', 'parcel_counter'] as const;

@@ -9,6 +9,12 @@ REF="${1:-HEAD}"
 D="$(mktemp -d)/pb-deploy"
 git worktree add --detach "$D" "$REF" >/dev/null
 trap 'git worktree remove --force "$D" >/dev/null 2>&1 || true' EXIT
+# ONLINE IS LIVE (owner 7 Dec late, docs/NOTES.md ONLINE LIVE): the pocketbarrel.com build has cloud save + online (square, Grand Hotel,
+# room visits). Override the server with VITE_SERVER_URL=...; VITE_CLOUD_SAVE=0 builds a solo-only client; VITE_ONLINE=0 keeps cloud save
+# but no live socket. GitHub Pages (deploy.yml) stays solo: its origin is not allowed by the server.
+export VITE_CLOUD_SAVE="${VITE_CLOUD_SAVE:-1}"
+export VITE_SERVER_URL="${VITE_SERVER_URL:-https://server.pocketbarrel.com}"
+echo "client build: VITE_CLOUD_SAVE=$VITE_CLOUD_SAVE VITE_SERVER_URL=$VITE_SERVER_URL VITE_ONLINE=${VITE_ONLINE:-1}"
 (cd "$D" && npm ci --ignore-scripts --no-audit --no-fund && npm run build)
 
 # SAVE bump safety (O1, docs/OPS.md): the server answers 409 too_new to a client with a higher SAVE_VERSION, so the SERVER goes first.

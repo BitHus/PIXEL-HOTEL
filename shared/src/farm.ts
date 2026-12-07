@@ -24,6 +24,7 @@ import { applyCompanions, roomNeighbourKeys } from './farmCompanions.ts';
 import { isSaplingId } from './treeData.ts';
 import { recipeFor, spliceGrowMs } from './splice.ts';
 import { rngInt } from './rng.ts';
+import { clothingCount, ownedClothing } from './wardrobe.ts';
 import { blockInCell, blockKey, cellOnFloor, floorStyleAt, plantInCell, plantList, type Plant, type Room } from './room.ts';
 import type { FurnitureItem, LedgerReason, MaterialId, Point, Rng, SeedId } from './types.ts';
 
@@ -176,9 +177,9 @@ export interface HarvestRoll {
  * What a fully grown plant gives. Plain plant: rolls in this order: the amount (blocks, crops, goods; furniture and
  * clothes are always one), the seed back, the gems. A spliced plant gives its NEW seed (one), a small chance
  * (SPLICE_BONUS_CHANCE) of one block or crop of either seed (rolls: the chance, which of the two), and gems
- * (source 'splice', the result's rank). Clothes already unlocked always give the seed back (nothing is wasted).
+ * (source 'splice', the result's rank). Clothes already owned (`owned` = ids with a wardrobe copy) always give the seed back (nothing is wasted).
  */
-export function harvestPlant(plant: Plant, rng: Rng, unlockedClothing: readonly string[] = [], skills?: Bonuses): HarvestRoll {
+export function harvestPlant(plant: Plant, rng: Rng, owned: readonly string[] = [], skills?: Bonuses): HarvestRoll {
   if (plant.with) {
     const result = recipeFor(plant.seed, plant.with)?.result ?? null;
     let item: MaterialId | null = null;
@@ -195,7 +196,7 @@ export function harvestPlant(plant: Plant, rng: Rng, unlockedClothing: readonly 
   const qty = grows.kind === 'material' ? harvestQtyOf(rngInt(rng, y.min, y.max), skills, rng) : 1; // Bountiful
   const basic = grows.kind === 'material' && isBasicTerrain(grows.id); // K2: basic terrain multiplies
   let seedBack = rng() < (basic ? basicSeedExtraChanceOf(skills) : seedBackChanceOf(skills)); // Seed keeper
-  if (grows.kind === 'clothing' && unlockedClothing.includes(grows.id)) seedBack = true;
+  if (grows.kind === 'clothing' && owned.includes(grows.id)) seedBack = true;
   const seedQty = basic ? BASIC_SEED_GUARANTEED + (seedBack ? 1 : 0) : seedBack ? 1 : 0;
   const blockSeed = grows.kind === 'material' && isBlockId(grows.id); // 30 Nov: a block-seed harvest pays no gems
   return {
@@ -241,7 +242,7 @@ export function hitPlant(
   if (from && !inReach(from, c, r, blockReachOf(bonusesOf(state.player)))) return { ok: false, problem: 'reach' };
   if (!isRipe(plant, at)) return { ok: false, problem: 'unripe', leftMs: readyInMs(plant, at) };
   if (at - lastHitAt < blockHitCooldownOf(bonusesOf(state.player))) return { ok: false, problem: 'cooldown' };
-  const roll = harvestPlant(plant, rng, state.player.unlockedClothing, bonusesOf(state.player));
+  const roll = harvestPlant(plant, rng, ownedClothing(state.player), bonusesOf(state.player));
   const key = blockKey(c, r);
   const done = harvestToState(state, plant, roll, at, {
     key,
@@ -286,13 +287,14 @@ export function harvestToState(state: GameState, plant: Plant, roll: HarvestRoll
       ...(where.pop ? {} : { materials }),
       ...(roll.furniture ? { addFurniture: [roll.furniture] } : {}),
       ...(roll.gems > 0 ? { gems: roll.gems } : {}),
+      // EI-R1: a grown piece of clothing is ONE wardrobe copy through this entry (only when the player holds none: else the seed came back).
+      ...(roll.clothing && clothingCount(state.player, roll.clothing) === 0 ? { addClothing: [roll.clothing] } : {}),
       note: `${plant.seed}${plant.with ? `+${plant.with}` : ''}@${where.key}`,
     },
     at,
   );
   if (!paid) return null;
   let player = paid.player;
-  if (roll.clothing && !player.unlockedClothing.includes(roll.clothing)) player = { ...player, unlockedClothing: [...player.unlockedClothing, roll.clothing] };
   if (roll.recipe && !player.splicesFound.includes(roll.recipe)) player = { ...player, splicesFound: [...player.splicesFound, roll.recipe] };
   // SK-2: xp by the seed's rank, plus a bonus the first time a splice result seed is made.
   let done = grantXp(where.remove({ ...paid, player }), { t: 'harvest', rank: seedRank(plant.seed) }, at);

@@ -4,8 +4,16 @@
 // renderer culls one) and, only under ?weather=rain, one more with puddle sheen. The ambient sky light is made softer and greyer-violet with a
 // warm ground bounce while it is night (the stage's own colours are restored when the square closes). Looks only; no rules here.
 import * as THREE from 'three';
-import { BUILD_CELL, fountainRect, squareHotelDoorRect, squareTavernDoorRect, TOWN, type HouseFront, type SquareScene } from '@pixel-hotel/shared';
+// SQ6 GROUND + LIGHT GRADE (shared townGrade.ts): the stage's night tint is now a pure HOUR GRADE (dawn peach, day honey, dusk amber, night
+// slate-violet) for the sky, the sky / ground light and the sun, eased in; the glow pools are 30% softer, capped under white per channel, and
+// burn by the grade (a little at dawn and dusk, fully at night). The hour: ?hour=H or the sky clock (?life=1); else the stage's toggle.
+import {
+  BUILD_CELL, fountainRect, localHourOf, squareHotelDoorRect, squareTavernDoorRect, TOWN, townGradeAt, townPoolTone, type HouseFront, type SquareScene, type TownGrade, type TownRgb,
+} from '@pixel-hotel/shared';
+import { lifeFlags } from '../../api/lifeFlags.ts';
 import { U } from '../kit.ts';
+import { hourOverrideFrom } from '../realm/skyLook.ts';
+import { squareFestival } from './squareFestival3d.ts';
 import { castleBraziers } from './castleFront3d.ts';
 
 export type Rgb = readonly [number, number, number];
@@ -121,7 +129,9 @@ export function poolGeometry(pools: readonly Pool[], lift = 0.04): THREE.BufferG
     const z1 = p.z + p.d / 2;
     pos.set([x0, lift, z0, x1, lift, z0, x1, lift, z1, x0, lift, z1], i * 12);
     uv.set([0, 0, 1, 0, 1, 1, 0, 1], i * 8);
-    for (let v = 0; v < 4; v++) col.set([p.rgb[0] * p.k, p.rgb[1] * p.k, p.rgb[2] * p.k], i * 12 + v * 3);
+    // SQ6: softened (-30%) and capped per channel: additive on pale stone never burns to white.
+    const tone = townPoolTone(p.rgb, p.k);
+    for (let v = 0; v < 4; v++) col.set(tone, i * 12 + v * 3);
     // counter-clockwise seen from above (+y normal)
     idx.set([i * 4, i * 4 + 2, i * 4 + 1, i * 4, i * 4 + 3, i * 4 + 2], i * 6);
   });
@@ -147,12 +157,9 @@ export function puddlePools(scene: SquareScene, free: (c: number, r: number) => 
   return out;
 }
 
-/** Night colours of the stage's lights: softer, greyer violet sky light, a warm ground bounce (the stage's are '#6f7fc4' / '#2a1a24', 1.5). */
-export const NIGHT_TINT = { hemi: '#8189c0', ground: '#5a3a3c', hemiI: 1.55, sun: '#a9b6ee', sunI: 1.0 } as const;
-
 export interface TownNight {
   update(dt: number, t: number, reduced: boolean): void;
-  /** True while the stage is at night (read from the scene's background colour). */
+  /** True while the town's grade is mostly night (the glow pools burn). */
   readonly night: boolean;
   dispose(): void;
 }
@@ -161,6 +168,21 @@ export interface TownNight {
  * only in sRGB): the old test r < 0.3 called the day 'night' and the glow pools burned on sunlit stone all day. Night '#141a33' = 0.007. */
 export const isNightSky = (bg: unknown): boolean => bg instanceof THREE.Color && bg.r < 0.1;
 
+/** SQ6: the hour the town shows (null = no clock: the stage's day / night toggle picks the honey day or the night). `?hour=H` (debug,
+ * screenshots) or, with the sky clock on (`?life=1`, the land's LW7 switch), the real local hour. */
+export function townHour(): number | null {
+  if (typeof location === 'undefined') return null;
+  const forced = hourOverrideFrom(location.search);
+  if (forced !== null) return forced;
+  return lifeFlags().sky ? localHourOf(Date.now(), -new Date().getTimezoneOffset()) : null;
+}
+
+/** SQ6: the grade the town eases toward: the stage's night toggle wins; by day the hour (if any) picks dawn / day / dusk / night. */
+export function townTarget(stageNight: boolean, hour: number | null, snow = false): TownGrade {
+  if (hour === null) return townGradeAt(0, stageNight ? 'night' : 'day', snow);
+  return townGradeAt(hour, stageNight ? 'night' : null, snow);
+}
+
 /** The root of the scene graph above `from`. */
 function rootOf(from: THREE.Object3D): THREE.Object3D {
   let o = from;
@@ -168,7 +190,10 @@ function rootOf(from: THREE.Object3D): THREE.Object3D {
   return o;
 }
 
-export function createTownNight(parent: THREE.Object3D, scene: SquareScene, w: number, rain: boolean, free: (c: number, r: number) => boolean, rows: number): TownNight {
+/** How fast the shown grade follows a new target (seconds to most of the way: a night toggle fades, the clock drifts). */
+const EASE_S = 0.7;
+
+export function createTownNight(parent: THREE.Object3D, scene: SquareScene, w: number, rain: boolean, free: (c: number, r: number) => boolean, rows: number, hour: () => number | null = townHour): TownNight {
   const group = new THREE.Group();
   group.name = 'town-night';
   const map = glowTexture();
@@ -201,7 +226,8 @@ export function createTownNight(parent: THREE.Object3D, scene: SquareScene, w: n
   }
   parent.add(group);
 
-  // The stage's lights (found once) and their colours at the moment the night began.
+  // SQ6 HOUR GRADE: the stage's lights (found once) and its sky. The stage writes a NEW sky colour object on every day / night switch, so
+  // a sky that is not ours means "the stage switched": read night or day from it, keep its values for the way out, put ours in.
   const sc = rootOf(parent) as THREE.Scene;
   let hemi: THREE.HemisphereLight | null = null;
   let sun: THREE.DirectionalLight | null = null;
@@ -209,14 +235,26 @@ export function createTownNight(parent: THREE.Object3D, scene: SquareScene, w: n
     if (!hemi && (o as THREE.HemisphereLight).isHemisphereLight) hemi = o as THREE.HemisphereLight;
     if (!sun && (o as THREE.DirectionalLight).isDirectionalLight) sun = o as THREE.DirectionalLight;
   });
-  const isNight = (): boolean => isNightSky(sc.background);
-  let night = false;
-  let k = 0;
-  let saved: { hemi: THREE.Color; ground: THREE.Color; hemiI: number; sun: THREE.Color; sunI: number } | null = null;
-  const tint = new THREE.Color();
+  const sky = new THREE.Color();
+  // A snowy festival (Midwinter) dims the daylight (townGrade TOWN_SNOW_LIGHT).
+  const snow = squareFestival()?.snow ?? false;
+  let stageNight = true;
+  let saved: { bg: THREE.Scene['background']; hemi: THREE.Color; ground: THREE.Color; hemiI: number; sun: THREE.Color; sunI: number } | null = null;
+  let cur: TownGrade | null = null;
+
+  function adopt(): void {
+    const bg = sc.background;
+    if (bg === sky || !(bg instanceof THREE.Color) || !hemi || !sun) return;
+    const h = hemi as THREE.HemisphereLight;
+    const s = sun as THREE.DirectionalLight;
+    stageNight = isNightSky(bg);
+    saved = { bg, hemi: h.color.clone(), ground: h.groundColor.clone(), hemiI: h.intensity, sun: s.color.clone(), sunI: s.intensity };
+    sc.background = sky;
+  }
 
   function restore(): void {
     if (!saved || !hemi || !sun) return;
+    if (sc.background === sky) sc.background = saved.bg;
     (hemi as THREE.HemisphereLight).color.copy(saved.hemi);
     (hemi as THREE.HemisphereLight).groundColor.copy(saved.ground);
     (hemi as THREE.HemisphereLight).intensity = saved.hemiI;
@@ -225,40 +263,37 @@ export function createTownNight(parent: THREE.Object3D, scene: SquareScene, w: n
     saved = null;
   }
 
+  const ease = (a: TownRgb, b: TownRgb, k: number): TownRgb => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+
   return {
     get night() {
-      return night;
+      return (cur?.pools ?? 0) > 0.5;
     },
     update(dt, t, reduced) {
-      const now = isNight();
-      if (now !== night) {
-        night = now;
-        // The stage rewrote its colours when it switched: forget the old copy and take the new ones.
-        saved = null;
-        if (night && hemi && sun) {
-          const h = hemi as THREE.HemisphereLight;
-          const s = sun as THREE.DirectionalLight;
-          saved = { hemi: h.color.clone(), ground: h.groundColor.clone(), hemiI: h.intensity, sun: s.color.clone(), sunI: s.intensity };
-        }
-      }
-      k = Math.max(0, Math.min(1, k + (night ? dt / 1.6 : -dt / 0.8)));
-      const flick = reduced ? 1 : 0.95 + 0.035 * Math.sin(t * 2.3) + 0.02 * Math.sin(t * 5.9 + 1);
-      mat.opacity = k * flick;
-      if (wetMat) wetMat.opacity = (night ? 0.9 : 0.35) * (reduced ? 1 : 0.9 + 0.1 * Math.sin(t * 3.4));
-      for (const m of meshes) m.visible = m.name === 'town-puddles' ? true : k > 0.01;
-      // Night mood: the saved base colours move toward the tint with k (the stage switches instantly; the glow fades in over a moment).
-      if (night && saved && hemi && sun) {
+      adopt();
+      const target = townTarget(stageNight, hour(), snow);
+      const k = cur ? 1 - Math.exp(-Math.max(0, dt) / EASE_S) : 1;
+      const c: TownGrade = cur
+        ? { ...target, sky: ease(cur.sky, target.sky, k), hemi: ease(cur.hemi, target.hemi, k), ground: ease(cur.ground, target.ground, k), sun: ease(cur.sun, target.sun, k), hemiI: cur.hemiI + (target.hemiI - cur.hemiI) * k, sunI: cur.sunI + (target.sunI - cur.sunI) * k, pools: cur.pools + (target.pools - cur.pools) * k }
+        : target;
+      cur = c;
+      if (saved && hemi && sun) {
         const h = hemi as THREE.HemisphereLight;
         const s = sun as THREE.DirectionalLight;
-        h.color.copy(saved.hemi).lerp(tint.set(NIGHT_TINT.hemi), k);
-        h.groundColor.copy(saved.ground).lerp(tint.set(NIGHT_TINT.ground), k);
-        h.intensity = saved.hemiI + (NIGHT_TINT.hemiI - saved.hemiI) * k;
-        s.color.copy(saved.sun).lerp(tint.set(NIGHT_TINT.sun), k);
-        s.intensity = saved.sunI + (NIGHT_TINT.sunI - saved.sunI) * k;
+        sky.setRGB(c.sky[0], c.sky[1], c.sky[2], THREE.SRGBColorSpace);
+        h.color.setRGB(c.hemi[0], c.hemi[1], c.hemi[2], THREE.SRGBColorSpace);
+        h.groundColor.setRGB(c.ground[0], c.ground[1], c.ground[2], THREE.SRGBColorSpace);
+        h.intensity = c.hemiI;
+        s.color.setRGB(c.sun[0], c.sun[1], c.sun[2], THREE.SRGBColorSpace);
+        s.intensity = c.sunI;
       }
+      const flick = reduced ? 1 : 0.95 + 0.035 * Math.sin(t * 2.3) + 0.02 * Math.sin(t * 5.9 + 1);
+      mat.opacity = Math.min(1, c.pools) * flick;
+      if (wetMat) wetMat.opacity = (c.pools > 0.5 ? 0.9 : 0.35) * (reduced ? 1 : 0.9 + 0.1 * Math.sin(t * 3.4));
+      for (const m of meshes) m.visible = m.name === 'town-puddles' ? true : mat.opacity > 0.01;
     },
     dispose() {
-      if (night) restore();
+      restore();
       group.removeFromParent();
       for (const o of owned) o.dispose();
     },

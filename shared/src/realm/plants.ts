@@ -22,6 +22,7 @@ import { realmKey, type RealmState } from './state.ts';
 import { feetCell } from './target.ts';
 import { plantRealmTree, realmTreeAt, realmTreeTrunkAt } from './trees.ts';
 import { isSaplingId } from '../treeData.ts';
+import { ownedClothing } from '../wardrobe.ts';
 import type { RealmBody } from './walk.ts';
 import { inWilds } from './plots.ts';
 
@@ -96,7 +97,7 @@ export function hitRealmPlant(state: GameState, host: RealmCell, at: number, las
   if (body && !inRealmReach(feetCell(body), host, realmReachBonus(state.player))) return { ok: false, problem: 'reach' };
   if (!isRipe(plant, at)) return { ok: false, problem: 'unripe', leftMs: readyInMs(plant, at) };
   if (at - lastHitAt < blockHitCooldownOf(bonusesOf(state.player))) return { ok: false, problem: 'cooldown' };
-  const roll = harvestPlant(plant, rng, state.player.unlockedClothing, bonusesOf(state.player));
+  const roll = harvestPlant(plant, rng, ownedClothing(state.player), bonusesOf(state.player));
   const done = harvestToState(state, plant, roll, at, {
     key: `realm@${key}`,
     remove: (s) => {

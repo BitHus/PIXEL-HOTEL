@@ -36,14 +36,14 @@ describe('migration 6 (tester + server_flags)', () => {
     migrate(d, 5);
     d.prepare("INSERT INTO accounts (username, pw_hash, created_at, age_ok, age_ok_at) VALUES ('Old', 'h', 1, 1, 1)").run();
     migrate(d);
-    expect(SCHEMA_VERSION).toBe(6);
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(6); // 7 = open use + chat (moderation.test.ts)
     expect(d.prepare("SELECT username, tester FROM accounts WHERE username = 'Old'").get()).toEqual({ username: 'Old', tester: 0 });
     expect(d.prepare('SELECT COUNT(*) AS n FROM server_flags').get()).toEqual({ n: 0 });
   });
 });
 
 describe('server flags', () => {
-  const env = { PB_WS: true, PB_PRESENCE: false, PB_CHAT: false, PB_POUCH: false, PB_TRADE: false };
+  const env = { PB_WS: true, PB_PRESENCE: false, PB_CHAT: false, PB_POUCH: false, PB_TRADE: false, PB_WATCH: false, PB_GIFTS: false };
   it('every flag is off by default (no env)', () => {
     expect(Object.values(loadConfig({}).flagEnv).every((v) => v === false)).toBe(true);
     expect(loadConfig({ PB_WS: '1' }).flagEnv.PB_WS).toBe(true);

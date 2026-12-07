@@ -1,9 +1,11 @@
 // Blocky clothes: one builder per top, bottoms and outer id (shared/data/clothing.json ids, unchanged) plus the role-only
 // monk_robe, the waist apron and the shoes. Every piece is a soft block on the shared bones; colours come from the Look's
 // ramps [light, base, shade, deep] or the clothing icon colours.
-import type { PaletteName } from '@pixel-hotel/shared';
-import type { Look } from '../look3d.ts';
+import { getClothing, type PaletteName } from '@pixel-hotel/shared';
+import { ramp4, type Look, type Ramp4 } from '../look3d.ts';
+import type { MatKind } from '../rig3d.ts';
 import type { BlockyBuilder } from './builder.ts';
+import { emberGeo, glintGeo } from './rarityFx.ts';
 import { flatPoly, oval } from './shapes.ts';
 
 type F = BlockyBuilder;
@@ -16,12 +18,12 @@ const taperAt = (f: F, y: number): number => 1 + (f.P.taper - 1) * Math.min(1, M
 const frontZ = (f: F, y: number): number => (f.P.torsoD / 2) * taperAt(f, y);
 const lean = (f: F): number => -Math.atan2((f.P.torsoD / 2) * (1 - f.P.taper), f.P.torsoH);
 /** A thin plate lying on the torso's front (dir 1) or back (-1), from y0 to y1; `out` = how proud it stands. */
-function plate(f: F, c: PaletteName, w: number, y0: number, y1: number, x = 0, out = 0.008, dir = 1, kind?: 'metal' | 'glow'): void {
+function plate(f: F, c: PaletteName, w: number, y0: number, y1: number, x = 0, out = 0.008, dir = 1, kind?: MatKind): void {
   const y = (y0 + y1) / 2;
   f.box('chest', w, y1 - y0, 0.024, c, x, y, dir * (frontZ(f, y) + out - 0.012), { r: 0.012, s: 0, rx: dir * lean(f), kind });
 }
 /** A round button or clasp on the chest. */
-function dot(f: F, c: PaletteName, size: number, x: number, y: number, out = 0.012, kind?: 'metal' | 'glow'): void {
+function dot(f: F, c: PaletteName, size: number, x: number, y: number, out = 0.012, kind?: MatKind): void {
   f.add('chest', oval(size, size, 6), c, x, y, frontZ(f, y) + out, { rx: lean(f), kind });
 }
 /** A flat shape (bone chest, x/y in chest space) lying on the front. */
@@ -87,16 +89,28 @@ export function buildShoes(f: F, L: Look): void {
   }
 }
 
-const belt = (f: F, c: PaletteName, buckle: PaletteName = 'gold'): void => {
+const belt = (f: F, c: PaletteName, buckle: PaletteName = 'gold', kind: 'metal' | 'sheen' = 'metal'): void => {
   const P = f.P;
   f.belted = true;
   f.span('hips', P.torsoW + 0.018, -0.012, 0.062, P.torsoD + 0.018, c, 0, 0, { r: 0.075, top: 0.016, bot: 0.016, s: 1 });
-  f.box('hips', 0.085, 0.075, 0.026, buckle, 0, 0.025, P.torsoD / 2 + 0.014, { r: 0.012, s: 0, kind: 'metal' });
+  f.box('hips', 0.085, 0.075, 0.026, buckle, 0, 0.025, P.torsoD / 2 + 0.014, { r: 0.012, s: 0, kind });
 };
+
+// ---------- EI-A1 rarity helpers (people/blocky/rarityFx.ts) ----------
+/** RARE AND UP HAVE FIXED DESIGN COLOURS (plan 5.2): the piece's own ramp (icon colour 1) and accent (icon colour 2), so a
+ *  piece is known at a glance whatever colour the player picked. */
+const fixedRamp = (id: string, fb: PaletteName): [Ramp4, PaletteName] => {
+  const c = getClothing(id)?.icon?.colors as PaletteName[] | undefined;
+  return [ramp4(c?.[0] ?? fb), c?.[1] ?? fb];
+};
+/** A star glint (twinkle) on a bone: flashes on its own beat, seen from every side. */
+const glint = (f: F, bone: Parameters<F['add']>[0], c: PaletteName, size: number, seed: number, x: number, y: number, z: number): void => f.add(bone, glintGeo(size, seed), c, x, y, z, { kind: 'spark' });
+/** A rising ember (radiant). */
+const ember = (f: F, bone: Parameters<F['add']>[0], c: PaletteName, seed: number, x: number, y: number, z: number): void => f.add(bone, emberGeo(0.024, seed), c, x, y, z, { kind: 'ember' });
 
 /** A hanging hem from the hips (tunics, skirts, robes): a soft block that widens downward and sways with the skirt bone.
  * `len` is a share of the leg (1 = to the floor). */
-const hem = (f: F, c: PaletteName, len: number, flare: number, trim?: PaletteName, trimKind?: 'metal' | 'glow'): void => {
+const hem = (f: F, c: PaletteName, len: number, flare: number, trim?: PaletteName, trimKind?: MatKind): void => {
   const P = f.P;
   const h = (P.hipY + 0.02) * len;
   const w = (P.torsoW - 0.012) * flare;
@@ -127,7 +141,7 @@ const mantle = (f: F, c: PaletteName): void => {
 };
 /** CLOTHING r1: the two cloak fronts hanging from the shoulders down both sides of the chest, so a cloak reads from the
  *  FRONT too (the big doll head hides the mantle and the cape). `edge` = a thin trim on the inner edges. */
-const drapes = (f: F, c: PaletteName, edge?: PaletteName, edgeKind?: 'metal' | 'glow'): void => {
+const drapes = (f: F, c: PaletteName, edge?: PaletteName, edgeKind?: MatKind): void => {
   const P = f.P;
   const h = P.torsoH;
   for (const sx of [-1, 1]) {
@@ -156,6 +170,13 @@ const LIGHT = new Set<PaletteName>(['white', 'cream', 'silver', 'butter', 'sand'
 
 // ---------- tops ----------
 export const TOPS: Record<string, Part> = {
+  // EI-R1: the bound LINEN UNDERCLOTHES (an empty top, look3d LINEN): a plain undyed sand vest with short sleeves, no trim, so
+  // a doll is never naked and nothing about it looks like a piece you own.
+  linen: (f, L) => {
+    torso(f, 'sand');
+    bareArms(f, 'sand', L.skin[1], 0.4);
+    footBand(f, 'tan', 0.04);
+  },
   t_shirt: (f, L) => {
     const T = L.topColor;
     const h = f.P.torsoH;
@@ -182,18 +203,28 @@ export const TOPS: Record<string, Part> = {
     for (let i = 0; i < 2; i++) dot(f, 'gold', 0.045, 0.088, h * (0.6 - i * 0.28), 0.017, 'metal');
     footBand(f, T[2]);
   },
+  // EI-A1 (common, "hooded smock"): ONE colour block + ONE trim, the player's colour. A roomy body that hangs a little over
+  // the hips, a big kangaroo pocket where the camera sees it, chunky ribbed cuffs and band, and a FULL hood up the back of the
+  // head (the lump shows beside and behind the head; the old hood lay flat on the back, hidden by the head).
   hoodie: (f, L) => {
     const T = L.topColor;
-    const h = f.P.torsoH;
-    torso(f, T[1], 0.025);
-    sleeves(f, T[1], T[1], T[2], 0.018);
-    hoodDown(f, T[2], T[3]);
-    plate(f, T[2], 0.26, 0.04, 0.16, 0, 0.026);
+    const P = f.P;
+    const h = P.torsoH;
+    torso(f, T[1], 0.04);
+    sleeves(f, T[1], T[1], T[2], 0.03);
+    // The hood: a soft cowl standing up behind the head, its opening rim in the trim colour.
+    const z = -(P.torsoD * P.taper) / 2;
+    f.span('chest', P.torsoW * 0.98, h - 0.12, h + 0.26, 0.2, T[1], 0, z - 0.1, { r: 0.09, top: 0.1, bot: 0.04, s: 1, taperTop: 0.8 });
+    f.span('chest', P.torsoW * 0.9, h - 0.06, h + 0.2, 0.05, T[2], 0, z + 0.0, { r: 0.05, top: 0.06, bot: 0.02, s: 1, taperTop: 0.8 });
+    // Kangaroo pocket (lighter tone, one slit line) and two drawstrings with knots.
+    plate(f, T[0], 0.3, 0.025, h * 0.42, 0, 0.034);
+    plate(f, T[2], 0.2, h * 0.38, h * 0.42, 0, 0.04);
     for (const sx of [-1, 1]) {
-      plate(f, 'cream', 0.018, h - 0.19, h - 0.04, sx * 0.055, 0.024);
-      dot(f, 'cream', 0.032, sx * 0.055, h - 0.195, 0.028);
+      plate(f, 'cream', 0.02, h * 0.5, h - 0.03, sx * 0.06, 0.03);
+      dot(f, 'cream', 0.04, sx * 0.06, h * 0.49, 0.036);
     }
-    f.span('hips', f.P.torsoW + 0.02, -0.03, 0.035, f.P.torsoD + 0.02, T[2], 0, 0, { r: 0.08, top: 0.014, bot: 0.014, s: 1 });
+    // Ribbed band round the hips.
+    f.span('hips', P.torsoW + 0.05, -0.05, 0.03, P.torsoD + 0.05, T[2], 0, 0, { r: 0.08, top: 0.016, bot: 0.016, s: 1 });
   },
   apron: (f, L) => {
     const T = L.topColor;
@@ -222,65 +253,121 @@ export const TOPS: Record<string, Part> = {
     hem(f, T[1], 0.45, 1.2, 'gold', 'metal');
     belt(f, 'walnut');
   },
-  jerkin: (f, L) => {
-    const T = L.topColor;
-    const h = f.P.torsoH;
-    torso(f, T[1]);
-    sleeves(f, 'cream', 'cream', 'sand');
+  // EI-A1 (rare, SHEEN): fixed walnut leather + tan. Outline: big PUFFED SHOULDER PADS standing past the arms under the
+  // head, and a split skirt of four leather tabs. The sheen sweeps the brass (pad rims, studs, the broad belt's buckle).
+  jerkin: (f) => {
+    const [T, acc] = fixedRamp('jerkin', 'walnut');
+    const P = f.P;
+    const h = P.torsoH;
+    torso(f, T[1], 0.012);
+    sleeves(f, 'cream', 'cream', acc, 0.02);
     panel(f, 'cream', [[-0.025, h * 0.3], [0.025, h * 0.3], [0.07, h - 0.025], [-0.07, h - 0.025]], h * 0.6);
     for (const [y, rz] of [[h * 0.45, 0.5], [h * 0.64, -0.5]] as const) f.box('chest', 0.1, 0.022, 0.014, T[3], 0, y, frontZ(f, y) + 0.018, { rz, s: 0 });
-    for (const s of SIDES) f.span(`arm${s}`, f.P.armW + 0.06, -0.04, 0.075, f.P.armW + 0.07, T[2], 0, 0, { r: 0.05, flat: true });
-    // CLOTHING r1 (rare): brass studs down both front edges of the leather.
-    for (const sx of [-1, 1]) for (const k of [0.35, 0.62]) dot(f, 'gold', 0.034, sx * 0.13, h * k, 0.012, 'metal');
-    hem(f, T[1], 0.28, 1.13, T[3]);
-    belt(f, T[3]);
+    for (const s of SIDES) {
+      const sx = s === 'L' ? -1 : 1;
+      // A two-step shoulder pad: a wide leather puff and a smaller cap on it, with a brass rim (sheen).
+      f.ball(`arm${s}`, 0.12, T[2], sx * 0.045, -0.005, 0, 1.45, 0.78, 1.25, 2);
+      f.ball(`arm${s}`, 0.1, T[1], sx * 0.06, 0.04, 0, 1.25, 0.62, 1.05, 1);
+      f.span(`arm${s}`, P.armW + 0.2, -0.07, -0.045, P.armW + 0.14, 'gold', sx * 0.045, 0, { r: 0.05, flat: true, kind: 'sheen' });
+    }
+    for (const sx of [-1, 1]) for (const k of [0.3, 0.55, 0.8]) dot(f, 'gold', 0.04, sx * 0.13, h * k, 0.014, 'sheen');
+    // Four leather tabs in front instead of one hem (they flare out at the sides).
+    for (const [x, rz] of [[-0.16, -0.32], [-0.055, -0.08], [0.055, 0.08], [0.16, 0.32]] as const) {
+      f.box('hips', 0.115, 0.17, 0.03, T[1], x, -0.085, P.torsoD / 2 + 0.02, { r: 0.025, flat: true, rz });
+    }
+    // The back: one wide flap (the tabs only show from the front).
+    f.box('hips', P.torsoW * 0.9, 0.16, 0.03, T[1], 0, -0.08, -P.torsoD / 2 - 0.02, { r: 0.025, flat: true });
+    f.span('hips', P.torsoW + 0.04, -0.02, 0.075, P.torsoD + 0.04, T[3], 0, 0, { r: 0.08, top: 0.016, bot: 0.016, s: 1 });
+    f.belted = true;
+    f.box('hips', 0.13, 0.1, 0.03, 'gold', 0, 0.028, P.torsoD / 2 + 0.034, { r: 0.016, s: 0, kind: 'sheen' });
   },
+  // EI-A1 (ultra rare, TWINKLE): fixed dusk + navy, silver edges. Outline: a POINTED HOOD rising behind the head (its tip shows
+  // over the head; only without a hat) and a cloak flaring past the legs at the hem. Motion: the cape swings (cape bone).
+  // Glints: the clasp star, the hood tip and the star stitched on the back.
   wayfarer_cloak: (f, L) => {
-    const T = L.topColor;
+    const [T] = fixedRamp('wayfarer_cloak', 'dusk');
+    const P = f.P;
     torso(f, T[1]);
     sleeves(f, T[1], T[1], T[2]);
     hem(f, T[1], 0.36, 1.18);
     belt(f, 'walnut');
     if (L.outer === 'cloak' || L.outer === 'tabard') return;
-    // CLOTHING r1 (ultra rare): the cloak shows from the front (fronts with a silver edge, a silver chain between two
-    // clasps) and from the back (a glowing silver star stitched on the cape, a silver hem).
-    const h = f.P.torsoH;
+    const h = P.torsoH;
     mantle(f, T[2]);
-    hoodDown(f, T[3], T[3]);
-    cape(f, T[2], 'silver');
-    drapes(f, T[2], 'silver', 'metal');
+    // The cloak (navy, lined dusk): wide at the hem, narrow at the shoulders, a deep lining band along the hem.
+    const C = ramp4('navy');
+    const len = P.torsoH + P.hipY * 0.95;
+    f.span('cape', P.torsoW + 0.4, -len, 0.02, 0.06, C[1], 0, -0.02, { r: 0.03, s: 1, taperTop: 0.52 });
+    f.span('cape', P.torsoW + 0.41, -len - 0.004, -len + 0.06, 0.066, T[1], 0, -0.02, { s: 0 });
+    drapes(f, C[1], 'silver', 'metal');
+    // The hood: a soft cowl behind the head whose long point (liripipe) droops back over the crown and shows above it.
+    if (!L.hat) {
+      const hz = -P.headD / 2 - 0.03;
+      f.span('head', P.headW * 0.9, 0.02, P.headH * 0.92, 0.18, C[1], 0, hz, { r: 0.12, top: 0.16, bot: 0.04, s: 1, taperTop: 0.8 });
+      f.span('head', P.headW * 0.94, 0.0, 0.06, 0.2, 'silver', 0, hz + 0.01, { r: 0.04, top: 0.012, bot: 0.012, s: 1, kind: 'metal' });
+      f.ball('head', 0.13, C[1], 0, P.headH * 0.92, hz - 0.02, 1.2, 0.9, 1, 2);
+      f.spike('head', 0.2, 0.24, 0.17, C[1], 0, P.headH * 0.98, hz - 0.06, { rx: -1.05 });
+      f.ball('head', 0.04, 'silver', 0, P.headH * 0.98 + 0.15, hz - 0.28, 1, 1, 1, 1, { kind: 'metal' });
+      glint(f, 'head', 'cyan', 0.08, 0.13, 0, P.headH + 0.16, hz - 0.3);
+    }
+    // The chain between two clasps and the twinkling star clasp in the middle.
     plate(f, 'silver', 0.16, h - 0.115, h - 0.095, 0, 0.05, 1, 'metal');
     for (const sx of [-1, 1]) dot(f, 'gold', 0.06, sx * 0.085, h - 0.105, 0.05, 'metal');
-    const len = f.P.torsoH + f.P.hipY * 0.62;
-    f.add('cape', star4(0.075), 'cyan', 0, -len * 0.42, -0.012 - 0.034, { ry: Math.PI, kind: 'glow' });
+    f.add('chest', star4(0.05), 'silver', 0, h - 0.105, frontZ(f, h - 0.1) + 0.06, { rx: lean(f), kind: 'metal' });
+    glint(f, 'chest', 'cyan', 0.085, 0.47, 0, h - 0.105, frontZ(f, h - 0.1) + 0.075);
+    f.add('cape', star4(0.1), 'cyan', 0, -len * 0.45, -0.02 - 0.036, { ry: Math.PI, kind: 'glow' });
+    glint(f, 'cape', 'white', 0.09, 0.81, 0, -len * 0.45, -0.07);
+    glint(f, 'cape', 'cyan', 0.06, 0.29, 0.2, -len * 0.85, -0.07);
   },
-  ember_robe: (f, L) => {
-    const T = L.topColor;
+  // EI-A1 (legendary, RADIANT): fixed orange + gold. A shape no other piece has: a floor-length A-line robe, BELL SLEEVES
+  // hanging wide, and a FLAME COLLAR whose tongues rise beside the head. Steady glow (hem flames, collar, chest gem, cuffs) and
+  // up to 12 embers rising from the hem and the collar.
+  ember_robe: (f) => {
+    const [T] = fixedRamp('ember_robe', 'orange');
     const P = f.P;
     const h = P.torsoH;
+    const LEN = 0.98;
+    const FL = 1.72;
     torso(f, T[1]);
-    sleeves(f, T[1], T[1], 'gold', 0.03);
-    hem(f, T[1], 0.82, 1.3, 'gold', 'glow');
+    sleeves(f, T[1], T[1], undefined, 0.02);
+    // Bell sleeves: wide flared cuffs off the forearms with a glowing gold rim.
+    for (const s of SIDES) {
+      f.span(`fore${s}`, P.armW + 0.2, -P.fore - 0.08, 0.02, P.armW + 0.16, T[1], 0, 0, { r: 0.05, top: 0.02, bot: 0.03, s: 1, taperTop: 0.55 });
+      f.span(`fore${s}`, P.armW + 0.22, -P.fore - 0.09, -P.fore - 0.055, P.armW + 0.18, 'butter', 0, 0, { r: 0.05, top: 0.01, bot: 0.01, s: 1, kind: 'glow' });
+    }
+    hem(f, T[1], LEN, FL, 'butter', 'glow');
     plate(f, 'gold', 0.055, 0, h - 0.04, 0, 0.014, 1, 'metal');
     f.belted = true;
-    for (const sx of [-1, 1]) f.box('chest', 0.15, 0.065, 0.055, 'gold', sx * 0.085, h - 0.035, frontZ(f, h - 0.06) - 0.012, { r: 0.022, flat: true, rz: sx * 0.42, kind: 'metal' });
     f.span('hips', P.torsoW + 0.02, -0.01, 0.065, P.torsoD + 0.02, 'gold', 0, 0, { r: 0.08, top: 0.016, bot: 0.016, s: 1, kind: 'metal' });
-    // CLOTHING r1 (legendary): big two-tone flames licking up from the hem, front and back (an orange tongue with a butter
-    // core), a glowing ember gem on the chest, and flame tongues rising from both cuffs.
-    const bottom = 0.035 - (P.hipY + 0.02) * 0.82;
-    for (const [i, x] of [-0.19, -0.095, 0, 0.095, 0.19].entries()) {
-      const tall = i % 2 ? 0.15 : 0.22;
+    // The flame collar: a gold yoke and five tongues standing up round the back and sides of the head (orange with a butter core).
+    f.span('chest', P.torsoW + 0.1, h - 0.07, h + 0.02, P.torsoD + 0.06, 'gold', 0, -0.01, { r: 0.1, top: 0.03, bot: 0.02, s: 1, taperTop: 0.8, kind: 'metal' });
+    for (const [x, tall, rz, z] of [[-0.5, 0.5, 0.5, -0.02], [-0.33, 0.58, 0.24, -0.16], [0, 0.42, 0, -0.26], [0.33, 0.58, -0.24, -0.16], [0.5, 0.5, -0.5, -0.02]] as const) {
+      f.add('chest', flame(0.17, tall, x < 0 ? 0.3 : x > 0 ? -0.3 : 0.1), 'orange', x, h - 0.04, z, { kind: 'glow', rz, ry: x * 0.9 });
+      f.add('chest', flame(0.09, tall * 0.6, 0.1), 'butter', x, h - 0.04, z + 0.006, { kind: 'glow', rz, ry: x * 0.9 });
+      f.add('chest', flame(0.17, tall, x < 0 ? 0.3 : x > 0 ? -0.3 : 0.1), 'orange', x, h - 0.04, z - 0.004, { kind: 'glow', rz, ry: Math.PI + x * 0.9 });
+    }
+    // Hem flames licking up, front and back (an orange tongue with a butter core).
+    const bottom = 0.035 - (P.hipY + 0.02) * LEN;
+    for (const [i, x] of [-0.26, -0.13, 0, 0.13, 0.26].entries()) {
+      const tall = i % 2 ? 0.16 : 0.24;
       const y = bottom + 0.03;
-      const z = hemZ(f, 0.82, 1.3, bottom + 0.1) + 0.012;
+      const z = hemZ(f, LEN, FL, bottom + 0.1) + 0.012;
       for (const dir of [1, -1]) {
-        const o = { kind: 'glow' as const, ry: dir > 0 ? 0 : Math.PI, rx: -0.13 };
-        f.add('skirt', flame(0.1, tall, i % 2 ? -0.15 : 0.2), 'butter', x, y, dir * z, o);
-        f.add('skirt', flame(0.05, tall * 0.55, 0.1), 'white', x, y, dir * (z + 0.004), o);
+        const o = { kind: 'glow' as const, ry: dir > 0 ? 0 : Math.PI, rx: -0.2 };
+        f.add('skirt', flame(0.12, tall, i % 2 ? -0.15 : 0.2), 'butter', x, y, dir * z, o);
+        f.add('skirt', flame(0.06, tall * 0.55, 0.1), 'white', x, y, dir * (z + 0.004), o);
       }
     }
-    f.add('chest', oval(0.085, 0.1, 6), 'butter', 0, h * 0.5, frontZ(f, h * 0.5) + 0.03, { rx: lean(f), kind: 'glow' });
-    f.add('chest', oval(0.045, 0.055, 6), 'white', 0, h * 0.5, frontZ(f, h * 0.5) + 0.034, { rx: lean(f), kind: 'glow' });
-    for (const s of SIDES) f.add(`fore${s}`, flame(0.08, 0.1, 0.25), 'butter', 0, -P.fore + 0.06, P.armW / 2 + 0.03, { kind: 'glow' });
+    f.add('chest', oval(0.09, 0.11, 6), 'butter', 0, h * 0.5, frontZ(f, h * 0.5) + 0.03, { rx: lean(f), kind: 'glow' });
+    f.add('chest', oval(0.05, 0.06, 6), 'white', 0, h * 0.5, frontZ(f, h * 0.5) + 0.034, { rx: lean(f), kind: 'glow' });
+    // Embers: 8 round the hem, 4 off the collar (EMBER_MAX 12).
+    const rx = ((P.torsoW - 0.012) * FL) / 2;
+    const rz = ((P.torsoD - 0.006) * FL) / 2;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + 0.4;
+      ember(f, 'skirt', i % 3 ? 'orange' : 'butter', (i * 0.137 + 0.05) % 1, Math.sin(a) * rx * 0.95, bottom + 0.06 + (i % 3) * 0.05, Math.cos(a) * rz * 0.95);
+    }
+    for (const [i, x] of [-0.42, -0.25, 0.25, 0.42].entries()) ember(f, 'chest', i % 2 ? 'butter' : 'orange', 0.61 + i * 0.09, x, h + 0.1, -0.1);
   },
   // ---- r3 new tops (free in clothing.json): big readable colour shapes, the doll's clothes are the star ----
   smock: (f, L) => {
@@ -348,6 +435,12 @@ export const TOPS: Record<string, Part> = {
 
 // ---------- bottoms ----------
 export const BOTTOMS: Record<string, Part> = {
+  // EI-R1: the bound linen drawers (an empty bottoms): short undyed sand legs over bare shins.
+  linen: (f, L) => {
+    pelvis(f, 'sand');
+    legs(f, L.skin[1], L.skin[1], -0.03);
+    for (const s of SIDES) f.span(`thigh${s}`, f.P.legW + 0.012, -thighLen(f) * 0.7, 0.04, f.P.legW + 0.024, 'sand', 0, 0, { r: 0.045, top: 0.045, bot: 0.016, s: 1 });
+  },
   trousers: (f, L) => {
     const B = L.legsColor;
     pelvis(f, B[1]);
@@ -394,30 +487,57 @@ export const BOTTOMS: Record<string, Part> = {
       dot(f, 'gold', 0.046, sx * 0.105, h * 0.56, 0.05, 'metal');
     }
   },
+  // EI-A1 (rare, SHEEN): fixed pine tartan + crimson. Outline: a deep PLEATED FLARE (wider than the legs below the hands) and
+  // the loose end of the plaid hanging from the belt on the left side past the hem. Sheen: the belt buckle, the plaid's round
+  // brooch and the sporran clasp.
   kilt: (f, L) => {
-    const B = L.legsColor;
-    legs(f, L.skin[1], 'cream', -0.025, 'crimson');
-    hem(f, B[1], 0.54, 1.25);
-    const h = (f.P.hipY + 0.02) * 0.54;
-    // Tartan: two bands round and two upright stripes, a sporran in front.
-    for (const [k, c] of [[0.52, 'crimson'], [0.82, 'cream']] as const) {
+    const [B, acc] = fixedRamp('kilt', 'pine');
+    const P = f.P;
+    const LEN = 0.64;
+    const FL = 1.72;
+    legs(f, L.skin[1], 'cream', -0.025, acc);
+    hem(f, B[1], LEN, FL);
+    const h = (P.hipY + 0.02) * LEN;
+    // Tartan: two bold crimson bands round, two upright pleat lines.
+    for (const [k, c, t] of [[0.32, acc, 0.022], [0.66, acc, 0.03]] as const) {
       const y = 0.035 - h * k;
-      const s = 1 + 0.25 * k;
-      f.span('skirt', (f.P.torsoW - 0.012) * s + 0.008, y - 0.014, y + 0.014, (f.P.torsoD - 0.006) * s + 0.008, c, 0, 0, { r: 0.1, top: 0.008, bot: 0.008, s: 1 });
+      const s = 1 + (FL - 1) * k;
+      f.span('skirt', (P.torsoW - 0.012) * s + 0.008, y - t, y + t, (P.torsoD - 0.006) * s + 0.008, c, 0, 0, { r: 0.1, top: 0.008, bot: 0.008, s: 1 });
     }
-    for (const x of [-0.14, 0.14]) f.box('skirt', 0.026, h * 0.9, 0.012, 'crimson', x, 0.035 - h * 0.52, hemZ(f, 0.54, 1.25, 0.035 - h * 0.52) + 0.009, { s: 0, rx: -0.12 });
-    f.box('skirt', 0.11, 0.11, 0.05, 'walnut', 0, 0.035 - h * 0.46, hemZ(f, 0.54, 1.25, 0.035 - h * 0.46) + 0.022, { r: 0.025, flat: true });
+    for (const x of [-0.12, 0.12]) f.box('skirt', 0.024, h * 0.92, 0.012, B[3], x * (1 + (FL - 1) * 0.55), 0.035 - h * 0.52, hemZ(f, LEN, FL, 0.035 - h * 0.52) + 0.009, { s: 0, rx: -0.2, rz: -x * 0.6 });
+    // The plaid's loose end: a long crimson tartan panel off the right hip (the side the play view sees), past the hem.
+    const sx = 1;
+    const px = sx * ((P.torsoW * 1.3) / 2);
+    const ph = h + 0.1;
+    f.box('skirt', 0.17, ph, 0.032, acc, px + sx * 0.05, 0.05 - ph / 2, 0.06, { r: 0.02, flat: true, rz: sx * 0.34, ry: sx * 0.55 });
+    f.box('skirt', 0.174, 0.04, 0.036, B[1], px + sx * 0.05 + sx * Math.sin(0.34) * ph * 0.32, 0.05 - ph * 0.8, 0.06, { s: 0, rz: sx * 0.34, ry: sx * 0.55 });
+    f.ball('skirt', 0.055, 'silver', px, 0.02, P.torsoD / 2 + 0.01, 1, 1, 0.5, 1, { kind: 'sheen' });
+    // Belt with a brass buckle and a sporran on a chain.
+    belt(f, 'walnut', 'gold', 'sheen');
+    f.box('skirt', 0.13, 0.13, 0.055, 'walnut', 0, 0.035 - h * 0.36, hemZ(f, LEN, FL, 0.035 - h * 0.36) + 0.026, { r: 0.03, flat: true, rx: -0.2 });
+    f.box('skirt', 0.13, 0.035, 0.06, 'gold', 0, 0.035 - h * 0.26, hemZ(f, LEN, FL, 0.035 - h * 0.26) + 0.03, { s: 0, rx: -0.2, kind: 'sheen' });
   },
-  breeches: (f, L) => {
-    const B = L.legsColor;
+  // EI-A1 (rare, SHEEN): fixed oak riding breeches + tan cuffs. Outline: flared jodhpur THIGHS and TALL BOOTS whose wide folded
+  // cuffs splay out under the knee. Sheen: the boot straps and buckles.
+  breeches: (f) => {
+    // Design colour OAK buckskin, not the icon's cream: cream breeches read as bare skin on the doll (sheet r1). Cuffs = icon tan.
+    const [, acc] = fixedRamp('breeches', 'cream');
+    const B = ramp4('oak');
+    const P = f.P;
     pelvis(f, B[1]);
-    const w = f.P.legW;
+    const w = P.legW;
     for (const s of SIDES) {
-      f.span(`thigh${s}`, w + 0.06, -thighLen(f) - 0.015, 0.035, w + 0.07, B[1], 0, 0, { r: 0.075, s: 1 });
-      f.span(`shin${s}`, w - 0.02, -shinLen(f) + 0.05, 0.025, w - 0.008, 'white', 0, 0, { r: 0.05, s: 1 });
-      // CLOTHING r1 (rare): a crimson garter under the knee with a gold button on the outer side.
-      f.span(`shin${s}`, w + 0.004, -0.06, -0.008, w + 0.016, 'crimson', 0, 0, { r: 0.02, flat: true });
-      f.ball(`shin${s}`, 0.022, 'gold', (s === 'L' ? -1 : 1) * (w / 2 + 0.008), -0.034, 0.012, 0.6, 1, 1, 1, { kind: 'metal' });
+      const sx = s === 'L' ? -1 : 1;
+      f.span(`thigh${s}`, w + 0.07, -thighLen(f) * 0.6, 0.035, w + 0.07, B[1], 0, 0, { r: 0.07, s: 1 });
+      f.ball(`thigh${s}`, 0.1, B[1], sx * 0.06, -thighLen(f) * 0.6, 0, 1.7, 1.15, 1.1, 2);
+      f.span(`thigh${s}`, w + 0.01, -thighLen(f) - 0.02, -thighLen(f) * 0.5, w + 0.012, B[2], 0, 0, { r: 0.05, flat: true });
+      // A bold crimson cavalry stripe down the outer side of the puff.
+      f.box(`thigh${s}`, 0.045, thighLen(f) * 0.9, 0.11, 'crimson', sx * (0.06 + 0.17 - 0.012), -thighLen(f) * 0.58, 0, { s: 0, rz: -sx * 0.1 });
+      // Tall boots: a walnut shaft from the shoe to the knee and a wide splayed tan cuff folded over its top (below the hands).
+      f.span(`shin${s}`, w + 0.05, -shinLen(f) + 0.06, -0.01, w + 0.06, 'walnut', 0, 0, { r: 0.05, flat: true });
+      f.span(`shin${s}`, w + 0.22, -0.08, 0.035, w + 0.15, acc, sx * 0.05, 0, { r: 0.05, flat: true, taperBot: 0.55, rz: -sx * 0.28 });
+      f.span(`shin${s}`, w + 0.045, -shinLen(f) * 0.62, -shinLen(f) * 0.62 + 0.035, w + 0.055, 'gold', 0, 0, { r: 0.03, flat: true, kind: 'sheen' });
+      f.box(`shin${s}`, 0.045, 0.05, 0.02, 'gold', sx * ((w + 0.045) / 2), -shinLen(f) * 0.62 + 0.017, 0.02, { s: 0, kind: 'sheen' });
     }
   },
   // r3 (free): trousers with big contrasting knee patches and a rolled cuff.
@@ -445,16 +565,32 @@ export const BOTTOMS: Record<string, Part> = {
     }
     f.span('hips', f.P.torsoW + 0.01, -0.07, 0.04, f.P.torsoD + 0.01, B[2], 0, 0, { r: 0.07, top: 0.016, bot: 0.016, s: 1 });
   },
+  // EI-A1 (ultra rare, TWINKLE): fixed silver + sky. Outline: a BELL to the floor (far wider than the legs, 0.2 out at the
+  // floor). Motion: the bell sways (skirt bone). Glints: two on the bell and two loose ones floating beside it.
   moonweave: (f, L) => {
-    const B = L.legsColor;
+    const [B, acc] = fixedRamp('moonweave', 'silver');
+    const P = f.P;
+    const LEN = 0.97;
+    const FL = 1.8;
     legs(f, L.skin[1], L.skin[1], -0.035);
-    // CLOTHING r1 (ultra rare): a glowing pale hem band and fewer, BIGGER stars (the small ones vanished at phone size).
-    hem(f, B[1], 0.8, 1.36, 'cyan', 'glow');
-    const star = star4(0.045);
-    for (const [x, k] of [[-0.14, 0.42], [0.03, 0.68], [0.16, 0.34], [-0.06, 0.2]] as const) {
-      const y = 0.035 - (f.P.hipY + 0.02) * 0.8 * k;
-      for (const dir of [1, -1]) f.add('skirt', star, 'white', x, y, dir * (hemZ(f, 0.8, 1.36, y) + 0.008), { kind: 'glow', ry: dir > 0 ? 0 : Math.PI, rx: -0.15 });
+    f.span('skirt', P.torsoW - 0.02, -0.03, 0.05, P.torsoD - 0.01, acc, 0, 0, { r: 0.08, top: 0.016, bot: 0.016, s: 1 });
+    hem(f, B[1], LEN, FL, 'cyan', 'glow');
+    // A second, deeper band of sky above the glowing hem (night sky).
+    const H = (P.hipY + 0.02) * LEN;
+    const yb = 0.035 - H * 0.72;
+    const sb = 1 + (FL - 1) * 0.72;
+    f.span('skirt', (P.torsoW - 0.012) * sb + 0.01, yb - 0.04, yb + 0.03, (P.torsoD - 0.006) * sb + 0.01, acc, 0, 0, { r: 0.1, top: 0.012, bot: 0.012, s: 1 });
+    const star = star4(0.05);
+    for (const [x, k] of [[-0.18, 0.5], [0.04, 0.3], [0.2, 0.55], [-0.04, 0.85]] as const) {
+      const y = 0.035 - H * k;
+      const sk = 1 + (FL - 1) * k;
+      for (const dir of [1, -1]) f.add('skirt', star, 'white', x * sk, y, dir * (hemZ(f, LEN, FL, y) + 0.01), { kind: 'glow', ry: dir > 0 ? 0 : Math.PI, rx: -0.35 });
     }
+    glint(f, 'skirt', 'cyan', 0.07, 0.21, -0.18 * 1.36, 0.035 - H * 0.5, hemZ(f, LEN, FL, 0.035 - H * 0.5) + 0.03);
+    glint(f, 'skirt', 'cyan', 0.06, 0.64, 0.2 * 1.4, 0.035 - H * 0.55, -hemZ(f, LEN, FL, 0.035 - H * 0.55) - 0.03);
+    // Loose stars floating beside the bell (they sway with it).
+    glint(f, 'skirt', 'white', 0.08, 0.38, -((P.torsoW * FL) / 2 + 0.12), 0.035 - H * 0.42, 0.04);
+    glint(f, 'skirt', 'cyan', 0.065, 0.9, (P.torsoW * FL) / 2 + 0.14, 0.035 - H * 0.2, -0.05);
   },
 };
 

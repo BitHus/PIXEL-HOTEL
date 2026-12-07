@@ -30,6 +30,7 @@ import { floatAbove } from '../people/blocky/heights.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { createCryptHud3d } from './cryptHud3d.ts';
 import { askCryptRun } from './dailyCryptCard.ts';
+import { CRYPT_LOOK, cryptLook, twistChip } from './cryptLook.ts';
 import { createFightButtons3d } from './fightButtons3d.ts';
 import { nearestOnScreen } from './cryptLayout.ts';
 import { buildDrop } from './cryptModels.ts';
@@ -53,13 +54,8 @@ const CRYPT_PHONE_BLOCKS_WIDE = 7;
 const cryptZoom = (w: number, h: number): number => (w < h ? Math.min(CRYPT_ZOOM, (14 * (w / h)) / CRYPT_PHONE_BLOCKS_WIDE) : CRYPT_ZOOM);
 /** The camera's follow slack in the crypt (share of the view height, as the mine's MINE_FOLLOW_SLACK; the rooms use FOLLOW_DEADZONE 0.16). */
 const CRYPT_FOLLOW_SLACK = 0.08;
-/** RT1 CRYPT NOT A VOID (FIXLIST M-2): a cool blue-grey crypt fog (was near black #07060c, read as a broken void); the ground and the dim
- *  rock fade into it (cryptGround3d.ts). Still dark: the warm light is only the torch and the fires. */
-const FOG_COLOR = '#1f2538';
 /** At most this much real time goes into the run per frame (a stalled tab is paused by visibilitychange anyway). */
 const RUN_CATCHUP_MS = 500;
-/** The avatar torch: soft, a slow gentle flicker (warm only near you; the crypt stays cool). */
-const TORCH_POWER = 2.5;
 
 /** Chips fly into the run bar money pill (the top-bar gem pill is not the run counter). One per page. */
 const runMoneyFly = createMoneyFly(() => document.querySelector<HTMLElement>('.run-gems'));
@@ -99,14 +95,27 @@ interface Coin {
 export function setupCrypt3d(h: Crypt3dHooks) {
   const { api, me, toast } = h;
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(FOG_COLOR);
-  const fogged = new THREE.Fog(FOG_COLOR, 10, 30);
+  // RT1 CRYPT NOT A VOID: a cool blue-grey fog, never black (the colours and light powers are in cryptLook.ts; the dark twist lowers them).
+  scene.background = new THREE.Color(CRYPT_LOOK.fog);
+  const fogged = new THREE.Fog(CRYPT_LOOK.fog, 10, 30);
   scene.fog = fogged;
-  const hemi = new THREE.HemisphereLight('#7a8ac0', '#2a3050', 1.6);
-  const moon = new THREE.DirectionalLight('#8fa4d8', 0.6);
+  const hemi = new THREE.HemisphereLight('#7a8ac0', '#2a3050', CRYPT_LOOK.hemi);
+  const moon = new THREE.DirectionalLight('#8fa4d8', CRYPT_LOOK.moon);
   moon.position.set(-4, 10, -2);
-  // The avatar's torch: the one warm light that always goes with you.
-  const torch = new THREE.PointLight(hex('orange'), TORCH_POWER, 8, 1.7);
+  // The avatar's torch: the one warm light that always goes with you (soft, a slow gentle flicker).
+  const torch = new THREE.PointLight(hex('orange'), CRYPT_LOOK.torch, CRYPT_LOOK.torchReach, 1.7);
+  let torchPower = CRYPT_LOOK.torch;
+  /** RT2: the light and the HUD chip of this run's twist (a plain run = the values above). */
+  function applyLook(r: DungeonRun): void {
+    const look = cryptLook(r);
+    (scene.background as THREE.Color).set(look.fog);
+    fogged.color.set(look.fog);
+    hemi.intensity = look.hemi;
+    moon.intensity = look.moon;
+    torch.distance = look.torchReach;
+    torchPower = look.torch;
+    hud.twist(twistChip(r));
+  }
   scene.add(hemi, moon, moon.target, torch);
   const map = new CryptMap3d(scene);
   const mobs = new CryptMobs3d(scene);
@@ -228,6 +237,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
 
   function newFloor(r: DungeonRun): void {
     fog.reset();
+    applyLook(r);
     map.setFloor(r);
     mobs.clear();
     dodgeFx.clear();
@@ -681,7 +691,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       // TESTER 4 DEC DAY 3 #6: a corner disc (Potion / Food) over an unopened chest goes see-through and lets the tap through.
       hud.loot(r.chests.filter((c) => !c.opened && fog.seen.has(Math.floor(c.y / U) * r.map.cols + Math.floor(c.x / U))).map((c) => screenOf(new THREE.Vector3(c.x / U, 0.3, c.y / U))));
       torch.position.set(ax + 0.3, 2.7, az + 0.2);
-      torch.intensity = TORCH_POWER + Math.sin(t * 7) * 0.12 + Math.sin(t * 19) * 0.06;
+      torch.intensity = torchPower + Math.sin(t * 7) * 0.12 + Math.sin(t * 19) * 0.06;
       for (let i = coins.length - 1; i >= 0; i--) {
         const c = coins[i]!;
         c.age += dt;

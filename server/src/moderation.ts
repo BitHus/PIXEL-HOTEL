@@ -1,0 +1,202 @@
+// MODERATION + S3 CHAT STORAGE (7 Dec, docs/PLAN-ONLINE-TEST-2ACC.md S3; DB migration 7). Plain functions on the DB, used by the live
+// hub (ws/chat.ts) and the admin CLI (adminCli.ts). Chat rows hold no IPs; the log is pruned after LIVE_CHAT_LOG_MS. Every text a player
+// typed is UNTRUSTED: the admin views print it through plainForAdmin (control, bidi and zero-width characters gone, length capped).
+
+import {
+  LIVE_AUTOMUTE_MS, LIVE_AUTOMUTE_REPORTS, LIVE_AUTOMUTE_WINDOW_MS, LIVE_CHAT_LOG_MS, LIVE_MUTES_MAX, plainForAdmin, type ChatReportKind,
+} from '@pixel-hotel/shared';
+import { sha256 } from './accounts.ts';
+import type { Db } from './db.ts';
+
+// ---------- who is online (the hub writes, the CLI reads) ----------
+
+export function markOnline(db: Db, accountId: number, sid: number, name: string, now: number): void {
+  db.prepare('INSERT INTO live_online (account_id, sid, name, space, since) VALUES (?, ?, ?, NULL, ?) ON CONFLICT(account_id) DO UPDATE SET sid = excluded.sid, name = excluded.name, space = NULL, since = excluded.since').run(accountId, sid, name, now);
+}
+export function markSpace(db: Db, accountId: number, sid: number, space: string | null): void {
+  db.prepare('UPDATE live_online SET space = ? WHERE account_id = ? AND sid = ?').run(space, accountId, sid);
+}
+/** Only the row of THIS socket goes (a newer socket of the same account keeps its row). */
+export function markOffline(db: Db, accountId: number, sid: number): void {
+  db.prepare('DELETE FROM live_online WHERE account_id = ? AND sid = ?').run(accountId, sid);
+}
+export const clearOnline = (db: Db): void => void db.prepare('DELETE FROM live_online').run();
+
+export interface OnlineRow {
+  username: string;
+  publicName: string;
+  space: string | null;
+  since: number;
+}
+export function listOnline(db: Db): OnlineRow[] {
+  return db
+    .prepare('SELECT a.username AS username, o.name AS publicName, o.space AS space, o.since AS since FROM live_online o JOIN accounts a ON a.id = o.account_id ORDER BY o.space, o.since')
+    .all() as OnlineRow[];
+}
+
+/** The socket's session is still good (not logged out, expired, banned or deleted); `name` = the public name now (null = reset). */
+export function liveSessionCheck(db: Db, tokenHash: string, now: number): { ok: false } | { ok: true; name: string | null } {
+  const row = db
+    .prepare('SELECT a.public_name AS name, a.banned_until AS bu FROM sessions s JOIN accounts a ON a.id = s.account_id WHERE s.token_hash = ? AND s.expires_at > ?')
+    .get(tokenHash, now) as { name: string | null; bu: number | null } | undefined;
+  if (!row || (typeof row.bu === 'number' && row.bu > now)) return { ok: false };
+  return { ok: true, name: row.name };
+}
+export const tokenHashOf = (token: string): string => sha256(token);
+
+// ---------- a player's own mutes ----------
+
+export function loadMutes(db: Db, ownerId: number): Set<number> {
+  const rows = db.prepare('SELECT muted_id AS id FROM player_mutes WHERE owner_id = ?').all(ownerId) as { id: number }[];
+  return new Set(rows.map((r) => r.id));
+}
+/** False when the list is full (LIVE_MUTES_MAX) or it is yourself. */
+export function setMute(db: Db, ownerId: number, mutedId: number, on: boolean, now: number): boolean {
+  if (ownerId === mutedId) return false;
+  if (!on) {
+    db.prepare('DELETE FROM player_mutes WHERE owner_id = ? AND muted_id = ?').run(ownerId, mutedId);
+    return true;
+  }
+  const n = (db.prepare('SELECT COUNT(*) AS n FROM player_mutes WHERE owner_id = ?').get(ownerId) as { n: number }).n;
+  if (n >= LIVE_MUTES_MAX) return false;
+  db.prepare('INSERT OR IGNORE INTO player_mutes (owner_id, muted_id, created_at) VALUES (?, ?, ?)').run(ownerId, mutedId, now);
+  return true;
+}
+
+// ---------- chat log, moderation mute ----------
+
+/** When a moderation / auto mute ends, or null (may chat). */
+export function chatMutedUntil(db: Db, accountId: number, now: number): number | null {
+  const row = db.prepare('SELECT chat_muted_until AS u FROM accounts WHERE id = ?').get(accountId) as { u: number | null } | undefined;
+  return row && typeof row.u === 'number' && row.u > now ? row.u : null;
+}
+
+/** Stores one sent line; returns its id (the lineId players see). */
+export function logChat(db: Db, space: string, accountId: number, name: string, text: string, now: number): number {
+  return Number(db.prepare('INSERT INTO chat_log (space, account_id, name, text, at) VALUES (?, ?, ?, ?, ?)').run(space, accountId, name, text, now).lastInsertRowid);
+}
+
+export function pruneChat(db: Db, now: number): number {
+  return db.prepare('DELETE FROM chat_log WHERE at < ?').run(now - LIVE_CHAT_LOG_MS).changes;
+}
+
+export interface ContextLine {
+  lineId: number;
+  name: string;
+  text: string;
+  at: number;
+  /** The reported account's own line. */
+  target?: boolean;
+}
+
+/**
+ * Stores a chat / avatar report with the context lines. AUTO-MUTE: LIVE_AUTOMUTE_REPORTS chat reports from different accounts about
+ * the same target within LIVE_AUTOMUTE_WINDOW_MS mute it for LIVE_AUTOMUTE_MS (a longer mute is never shortened). Returns the new mute end, if any.
+ */
+export function addChatReport(
+  db: Db,
+  r: { reporterId: number; targetId: number; space: string; kind: ChatReportKind; note: string; context: ContextLine[] },
+  now: number,
+): { reportId: number; autoMutedUntil: number | null } {
+  return db.transaction(() => {
+    const reportId = Number(
+      db
+        .prepare("INSERT INTO reports (reporter_id, target_id, room_id, kind, note, created_at, status, space, context) VALUES (?, ?, 0, ?, ?, ?, 'open', ?, ?)")
+        .run(r.reporterId, r.targetId, `chat:${r.kind}`, r.note.slice(0, 300), now, r.space, JSON.stringify(r.context)).lastInsertRowid,
+    );
+    const n = (
+      db.prepare("SELECT COUNT(DISTINCT reporter_id) AS n FROM reports WHERE target_id = ? AND kind LIKE 'chat:%' AND created_at > ?").get(r.targetId, now - LIVE_AUTOMUTE_WINDOW_MS) as { n: number }
+    ).n;
+    if (n < LIVE_AUTOMUTE_REPORTS) return { reportId, autoMutedUntil: null };
+    const until = now + LIVE_AUTOMUTE_MS;
+    db.prepare('UPDATE accounts SET chat_muted_until = ? WHERE id = ? AND (chat_muted_until IS NULL OR chat_muted_until < ?)').run(until, r.targetId, until);
+    return { reportId, autoMutedUntil: until };
+  })();
+}
+
+// ---------- admin ----------
+
+const idOf = (db: Db, username: unknown): number | null => {
+  if (typeof username !== 'string' || username.length === 0 || username.length > 64) return null;
+  const row = db.prepare('SELECT id FROM accounts WHERE username = ?').get(username) as { id: number } | undefined;
+  return row?.id ?? null;
+};
+
+/** Chat mute by the admin for `minutes` (0 = lift). */
+export function adminChatMute(db: Db, username: unknown, minutes: unknown, now: number): { ok: true; until: number | null } | { ok: false; error: string } {
+  const id = idOf(db, username);
+  if (id === null) return { ok: false, error: 'no_such_user' };
+  if (typeof minutes !== 'number' || !Number.isInteger(minutes) || minutes < 0 || minutes > 525_600) return { ok: false, error: 'bad_minutes' };
+  const until = minutes === 0 ? null : now + minutes * 60_000;
+  db.prepare('UPDATE accounts SET chat_muted_until = ? WHERE id = ?').run(until, id);
+  return { ok: true, until };
+}
+
+/** Clears the public name: the player is asked for a new one (the live hub drops it from every space within one sweep). */
+export function resetPublicName(db: Db, username: unknown): { ok: true; old: string | null } | { ok: false; error: string } {
+  const id = idOf(db, username);
+  if (id === null) return { ok: false, error: 'no_such_user' };
+  const old = (db.prepare('SELECT public_name AS n FROM accounts WHERE id = ?').get(id) as { n: string | null }).n;
+  db.prepare('UPDATE accounts SET public_name = NULL, public_name_key = NULL WHERE id = ?').run(id);
+  return { ok: true, old };
+}
+
+export interface ReportView {
+  id: number;
+  at: number;
+  kind: string;
+  status: string;
+  space: string | null;
+  reporter: string | null;
+  target: string | null;
+  targetPublic: string | null;
+  note: string;
+  context: ContextLine[];
+}
+
+/** NEW reports (status 'open'), oldest first; `all` = the last `limit` of any status. */
+export function listReports(db: Db, opts: { all?: boolean; limit?: number } = {}): ReportView[] {
+  const limit = Math.min(Math.max(1, opts.limit ?? 50), 500);
+  const rows = db
+    .prepare(
+      `SELECT r.id, r.created_at AS at, r.kind, r.status, r.space, r.note, r.context, r.room_id AS roomId,
+              ra.username AS reporter, ta.username AS target, ta.public_name AS targetPublic
+         FROM reports r LEFT JOIN accounts ra ON ra.id = r.reporter_id LEFT JOIN accounts ta ON ta.id = r.target_id
+        ${opts.all ? '' : "WHERE r.status = 'open'"} ORDER BY r.id ${opts.all ? 'DESC' : 'ASC'} LIMIT ?`,
+    )
+    .all(limit) as { id: number; at: number; kind: string; status: string; space: string | null; note: string; context: string | null; roomId: number; reporter: string | null; target: string | null; targetPublic: string | null }[];
+  return rows.map((r) => {
+    let context: ContextLine[] = [];
+    try {
+      const v: unknown = r.context ? JSON.parse(r.context) : [];
+      if (Array.isArray(v)) context = v as ContextLine[];
+    } catch {
+      context = [];
+    }
+    return { id: r.id, at: r.at, kind: r.kind, status: r.status, space: r.space ?? (r.roomId ? `room #${r.roomId}` : null), reporter: r.reporter, target: r.target, targetPublic: r.targetPublic, note: r.note, context };
+  });
+}
+
+/** Marks reports handled (status 'done'); returns how many changed. */
+export function closeReports(db: Db, ids: number[]): number {
+  let n = 0;
+  for (const id of ids) n += db.prepare("UPDATE reports SET status = 'done' WHERE id = ? AND status = 'open'").run(id).changes;
+  return n;
+}
+
+const iso = (t: number): string => new Date(t).toISOString().slice(0, 16).replace('T', ' ');
+
+/**
+ * One report as plain text for a terminal. Player text sits between ⟦ ⟧ after plainForAdmin (no control or bidi characters can
+ * reach the terminal), the reported account's lines are marked '>'.
+ */
+export function formatReport(r: ReportView): string {
+  const who = (s: string | null): string => (s === null ? '(deleted)' : plainForAdmin(s, 64));
+  const lines = [
+    `#${r.id}  ${iso(r.at)} UTC  ${r.kind}  ${r.status === 'open' ? 'NEW' : r.status}  space ${who(r.space)}`,
+    `  reporter ${who(r.reporter)}  ->  reported ${who(r.target)}${r.targetPublic ? ` (public name ⟦${plainForAdmin(r.targetPublic, 32)}⟧)` : ''}`,
+  ];
+  if (r.note) lines.push(`  line   ⟦${plainForAdmin(r.note)}⟧`);
+  for (const c of r.context.slice(-10)) lines.push(`  ${c.target ? '>' : ' '} ${iso(c.at).slice(11)} ⟦${plainForAdmin(c.name, 32)}⟧ ⟦${plainForAdmin(c.text, 200)}⟧`);
+  return lines.join('\n');
+}

@@ -1,0 +1,65 @@
+// RT2 TODAY'S CRYPT, the render side: which light the crypt is drawn with and the name on the run HUD chip. The "dark floor" twist is a
+// LOOK only (dailyTwists.json `dark`): the same floors, the same enemies, the same reveal radius; the torches just burn low, so the
+// world is lit in a tight circle around you and falls off into a deeper blue. A plain run keeps RT1's values exactly. Pure.
+import { getDailyTwist, type DungeonRun } from '@pixel-hotel/shared';
+
+export interface CryptLook {
+  dark: boolean;
+  /** The scene's fog and background colour. */
+  fog: string;
+  hemi: number;
+  moon: number;
+  /** The avatar's torch: power and reach (units). */
+  torch: number;
+  torchReach: number;
+  /** Floor and walls sink into the fog by distance from you: clear inside `near`, `max` of the way to fog past `far` (0 = off). */
+  dim: { near: number; far: number; max: number };
+  /** The rubble ground and the dim rock past the walls fade between these (units). */
+  ground: { near: number; far: number };
+  /** Multipliers on the wall torches: light, flame height, floor light pool; and on the glow of the wall caps and the fill light. */
+  fireLight: number;
+  flame: number;
+  pool: number;
+  glow: number;
+}
+
+export const CRYPT_LOOK: Readonly<CryptLook> = {
+  dark: false,
+  fog: '#1f2538',
+  hemi: 1.6,
+  moon: 0.6,
+  torch: 2.5,
+  torchReach: 8,
+  dim: { near: 3, far: 9, max: 0 },
+  ground: { near: 5.5, far: 15 },
+  fireLight: 1,
+  flame: 1,
+  pool: 1,
+  glow: 1,
+};
+
+export const CRYPT_DARK_LOOK: Readonly<CryptLook> = {
+  dark: true,
+  fog: '#0e111d',
+  hemi: 0.85,
+  moon: 0.22,
+  torch: 3.4,
+  torchReach: 5.5,
+  dim: { near: 2.2, far: 6.5, max: 0.86 },
+  ground: { near: 2.5, far: 8 },
+  fireLight: 0.55,
+  flame: 0.55,
+  pool: 0.6,
+  glow: 0.3,
+};
+
+/** The look of a run: dark only on a daily run whose twist says so. */
+export function cryptLook(run: Pick<DungeonRun, 'daily'>): Readonly<CryptLook> {
+  return run.daily && getDailyTwist(run.daily.twist)?.dark ? CRYPT_DARK_LOOK : CRYPT_LOOK;
+}
+
+/** The run HUD chip: "Today: Dark floor" on a daily run, null on a random one. */
+export function twistChip(run: Pick<DungeonRun, 'daily'>): string | null {
+  const t = run.daily ? getDailyTwist(run.daily.twist) : null;
+  return t ? `Today: ${t.name}` : null;
+}

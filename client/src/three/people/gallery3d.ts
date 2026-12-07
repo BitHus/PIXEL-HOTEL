@@ -13,6 +13,7 @@ import { itemModel, trayModel } from '../room/itemModel.ts';
 import { floatAbove, headTopAt, MARKER_LIFT, sitHipLift } from './blocky/heights.ts';
 import { BLOCKY, trayAt } from './blocky/proportions.ts';
 import { strikeTiming } from './strike.ts';
+import { BLOCKY_MATS } from './blocky/rim.ts';
 import { EMOTE_PERIOD_S } from './emotePoses.ts';
 
 const params = new URLSearchParams(location.search);
@@ -190,6 +191,47 @@ if (rowsWanted.includes('audit')) {
     row++;
   }
 }
+// EI-A1 RARITY LADDER: ?rows=ei = the 7 pack pieces after a plain doll, each front + back (label = id and rank);
+// &sil=1 = black shapes on a light ground (the outline test), labels hidden.
+if (rowsWanted.includes('ei')) {
+  const pi = (n: string): number => PALETTE_NAMES.indexOf(n as PaletteName);
+  const doll: Look = lookOf({ ...guestLook(3), skin: pi('skin'), hair: pi('walnut'), shirt: pi('forest'), legs: pi('dusk'), shoes: pi('walnut'), hairStyle: 'short', top: 't_shirt', bottoms: 'trousers', hat: undefined, outer: undefined });
+  const ic = (id: string) => ramp4((CLOTHING.find((k) => k.id === id)?.icon?.colors?.[0] ?? 'forest') as PaletteName);
+  const pieces: [string, Look][] = [
+    ['plain doll', doll],
+    ['hoodie', { ...doll, top: 'hoodie', topColor: ic('hoodie') }],
+    ['jerkin', { ...doll, top: 'jerkin', topColor: ic('jerkin') }],
+    ['kilt', { ...doll, top: 'long_sleeve', topColor: ramp4('cream'), bottoms: 'kilt', legsColor: ic('kilt') }],
+    ['breeches', { ...doll, top: 'long_sleeve', topColor: ramp4('slate'), bottoms: 'breeches', legsColor: ic('breeches') }],
+    ['wayfarer_cloak', { ...doll, top: 'wayfarer_cloak', topColor: ic('wayfarer_cloak') }],
+    ['moonweave', { ...doll, top: 'long_sleeve', topColor: ramp4('cream'), bottoms: 'moonweave', legsColor: ic('moonweave') }],
+    ['ember_robe', { ...doll, top: 'ember_robe', topColor: ic('ember_robe') }],
+  ];
+  // Laid out along the camera's right vector, so the row is straight on screen; front = a 3/4 turn as in play, back = behind.
+  const camYaw = (Number(params.get('yaw') ?? 45) * Math.PI) / 180;
+  const backs = params.get('back') !== '0';
+  const rx = Math.cos(camYaw);
+  const rz = -Math.sin(camYaw);
+  pieces.forEach(([id, look], p) => {
+    for (let v = 0; v < (backs ? 2 : 1); v++) {
+      const s = p * (backs ? 84 : 46) + v * 38;
+      const at = { x: s * rx, y: s * rz };
+      const c = new Character(look, at, 40, p + v);
+      const ry = camYaw - 0.45 + v * Math.PI;
+      c.face(ry);
+      c.root.rotation.y = ry;
+      scene.add(c.root);
+      people.push(c);
+      if (v) continue;
+      const el = document.createElement('div');
+      el.className = 'lbl';
+      el.textContent = `${id}${p ? ` (${CLOTHING.find((k) => k.id === id)?.rank ?? ''})` : ''}`;
+      lblRoot.appendChild(el);
+      labels.push({ el, at: new THREE.Vector3(at.x / 32, 0, at.y / 32 + 0.5) });
+    }
+  });
+  row++;
+}
 if (rowsWanted.includes('hair'))addRow(ids('hair').map((id) => ({ name: id, look: { ...base, hairStyle: id } })));
 if (rowsWanted.includes('top')) addRow(ids('top').map((id) => ({ name: id, look: { ...base, top: id } })));
 if (rowsWanted.includes('bottoms')) addRow(ids('bottoms').map((id) => ({ name: id, look: { ...base, bottoms: id } })));
@@ -292,6 +334,23 @@ const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStan
 floor.rotation.x = -Math.PI / 2;
 floor.receiveShadow = true;
 scene.add(floor);
+if (params.get('sil') === '1') {
+  // The black-shape test: every figure flat black on a light ground.
+  floor.visible = false;
+  scene.background = new THREE.Color('#e8e0d0');
+  lblRoot.style.display = 'none';
+  // Only the figures: contact shadows and rarity sparks (glints, embers) are not part of the outline.
+  const black = new THREE.MeshBasicMaterial({ color: '#000000' });
+  const none = new THREE.MeshBasicMaterial({ visible: false });
+  for (const c of people) {
+    c.root.traverse((o) => {
+      const m = o as THREE.SkinnedMesh;
+      if (m.isSkinnedMesh) m.material = (Array.isArray(m.material) ? m.material : [m.material]).map((x) => (x === BLOCKY_MATS.spark || x === BLOCKY_MATS.ember ? none : black));
+      else if (o !== c.root && !(o as THREE.Bone).isBone) o.visible = false;
+    });
+  }
+}
+if (params.get('lbl') === '0') lblRoot.style.display = 'none';
 
 const PITCH = Number(params.get('pitch') ?? 30) * (Math.PI / 180);
 const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, -200, 400);

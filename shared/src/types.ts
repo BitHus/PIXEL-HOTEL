@@ -398,6 +398,8 @@ export type LedgerReason =
   | 'respec'
   // ECON-1: gems paid for rare trade gold (one way; off behind GOLD_BUY_ENABLED).
   | 'buy_gold'
+  // EI-R1: a hat earned by a deed (hats.ts grantEarnedHats: a rare fish, skeletons, the Bone King, the sunken crown, mine visits).
+  | 'deed'
   // ECON-1: the SAVE 45 migration turned old gold (and old gems x4) into gems.
   | 'econ_migrate'
   // ROOM DROPS (30 Nov): a ground drop taken into the bag (by the magnet, or back to the bag when its life ends), and a player's own drop out of the bag.
@@ -427,6 +429,8 @@ export type LedgerReason =
   | 'trophy'
   // C5 SHOWCASE (showcase.ts): one thing moved from the bag onto a curio shelf and back (nothing is found, lost or paid).
   | 'display'
+  // L20 GIFTS (net/gift.ts): one common thing out of the giver's bag (and back if it could not be delivered), and into the receiver's bag.
+  | 'gift'
   | 'debug';
 
 export interface LedgerEntry {
@@ -458,6 +462,21 @@ export interface FishRecord {
   at: number;
 }
 
+/** L20 GIFTS: one giftable thing (a material, or a furniture TYPE: the receiver gets a new piece of it). */
+export type GiftItem = { kind: 'material'; id: MaterialId } | { kind: 'furniture'; typeId: string };
+/** A gift taken out of the bag, waiting for the server's answer (key = the once-only send key). */
+export interface GiftOut {
+  key: string;
+  /** The receiver's public name. */
+  to: string;
+  item: GiftItem;
+  at: number;
+}
+export interface PlayerGifts {
+  claimed: number[];
+  out: GiftOut[];
+}
+
 export interface Player {
   id: number;
   name: string;
@@ -472,8 +491,12 @@ export interface Player {
   unlockedStyles: string[];
   gear: GearId[];
   potions: number;
-  /** Clothing ids unlocked beyond the free ones (step 7b; none yet). */
-  unlockedClothing: string[];
+  /**
+   * EI-R1 WARDROBE (SAVE 55): how many copies of each piece of clothing the player holds, the WORN copy included (missing = 0;
+   * owned = 1 or more, spares = count - 1). Every change goes through the ledger (addClothing / removeClothing). Replaces the
+   * old unlockedClothing list and clothingSpares counts (wardrobe.ts).
+   */
+  wardrobe: Record<string, number>;
   hotelRoomId: number;
   shopRoomId: number;
   /** CEL-1: the cellar room (missing = not built yet; see docs/PLAN-CELLAR.md). The kitchen is a walled area of the tavern since SAVE 37. */
@@ -502,11 +525,6 @@ export interface Player {
   bookRewards: string[];
   /** Splice recipes found (step BG7): the pair keys of recipes whose result was harvested (splice.ts pairKey). */
   splicesFound: string[];
-  /**
-   * Spare copies of unlocked clothing (step BG8): a piece found again is not lost, the extra copies are kept here
-   * (missing = 0; a piece owned twice has 1 spare). They can be sold (config SPARE_SELL).
-   */
-  clothingSpares: Record<string, number>;
   /** How many packs of each kind were opened (step BG8; for quests later). */
   packsOpened: Record<string, number>;
   /** MG-1 (save 38): skill ranks bought by node id and respecs used. Missing = nothing bought. Unspent points are derived (shared/src/skills.ts). */
@@ -520,6 +538,14 @@ export interface Player {
   benchMisses?: Record<string, number>;
   /** RT2 TODAY'S CRYPT (optional, no SAVE bump; dungeon/dailyRun.ts): the last UTC day whose shards were earned, and the daily clears so far. Missing = none. */
   dailyCrypt?: { day: number; clears: number };
+  /** L20 GIFTS (optional, no SAVE bump; net/gift.ts): server gift ids already put in this bag (exactly once per save) and gifts taken out of the
+   *  bag but not yet confirmed by the server (sent again until the server answers, refunded if it refuses). Missing = none. */
+  gifts?: PlayerGifts;
+  /**
+   * STAGED DISCOVERY (optional, no SAVE bump; staging.ts): true = this save started with staged discovery (createNewPlayer sets it), so places
+   * and side features open one at a time. Missing = an older save: everything stays open.
+   */
+  staged?: boolean;
 }
 
 export interface SeenEntry {

@@ -1,6 +1,6 @@
 // 3D: a game AvatarLook (palette indices, clothing ids) as the look of the 3D figure (pure): the UNCHANGED clothing ids per
 // slot plus 4-colour ramps (light, base, shade, deep) from shared/data/ramps.json, all Endesga 32 names.
-import { getClothing, PALETTE_NAMES, rampFor, type AvatarLook, type PaletteName } from '@pixel-hotel/shared';
+import { getClothing, PALETTE_NAMES, rampFor, UNDERCLOTHES, type AvatarLook, type PaletteName } from '@pixel-hotel/shared';
 
 export type Ramp4 = readonly [PaletteName, PaletteName, PaletteName, PaletteName];
 
@@ -45,15 +45,20 @@ export function ramp4(name: PaletteName): Ramp4 {
 
 const named = (i: number, fallback: PaletteName): PaletteName => PALETTE_NAMES[i] ?? fallback;
 
+/** EI-R1 (SAVE 55): an EMPTY top or bottoms (UNDERCLOTHES) = the bound linen underclothes (blocky clothes.ts 'linen'); only a
+ *  missing field (very old data) falls back to the t-shirt / trousers. */
+export const LINEN = 'linen';
+const wornOr = (id: string | undefined, fallback: string): string => (id === UNDERCLOTHES ? LINEN : id || fallback);
+
 /** The 3D look of a game look; `apron` = the waiter's waist apron. Unknown ids are kept: the part tables warn about them. */
 export function lookOf(look: AvatarLook, apron = false): Look {
   const out: Look = {
     skin: ramp4(named(look.skin, 'skin')),
     hair: ramp4(named(look.hair, 'walnut')),
     hairStyle: look.hairStyle || 'short',
-    top: look.top || 't_shirt',
+    top: wornOr(look.top, 't_shirt'),
     topColor: ramp4(named(look.shirt, 'forest')),
-    bottoms: look.bottoms || 'trousers',
+    bottoms: wornOr(look.bottoms, 'trousers'),
     legsColor: ramp4(named(look.legs, 'dusk')),
     shoes: ramp4(named(look.shoes, 'walnut')),
     apron,

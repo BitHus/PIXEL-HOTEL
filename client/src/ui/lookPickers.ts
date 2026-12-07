@@ -5,7 +5,7 @@
 // free and unlocked clothing (pickableClothing); colours are swatches from config LOOK_COLORS.
 // Every tap calls onChange at once, so the preview updates the moment a choice is made.
 
-import { HATS, LOOK_COLORS, PALETTE, RANK_COLORS, SLOT_FIELD, hatWearable, pickableClothing, type AvatarLook, type ClothingSlot } from '@pixel-hotel/shared';
+import { HATS, LOOK_COLORS, PALETTE, RANK_COLORS, SLOT_FIELD, STARTER_WARDROBE, hatWearable, pickableClothing, type AvatarLook, type ClothingSlot } from '@pixel-hotel/shared';
 import { drawAvatarOnCanvas, partBounds } from '../render/avatarParts.ts';
 import { hatBoxes } from '../render/hatParts.ts';
 import { el, textButton } from './dom.ts';
@@ -90,7 +90,7 @@ export function createLookPickers(onChange: (look: AvatarLook) => void, tabsHost
   const body = el('div', 'look-body');
   box.append(body);
   let look: AvatarLook | null = null;
-  let unlocked: readonly string[] = [];
+  let unlocked: readonly string[] = STARTER_WARDROBE;
   let tab = 0;
 
   const markTab = tabBar(

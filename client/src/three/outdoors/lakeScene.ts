@@ -1,10 +1,11 @@
 // 3D LAKESIDE ground (room kind 'lakeside'): the terrain from the shared pond grid (lakeLayout terrainAt over LAKE_LEVELS: grass,
-// sand, shallow, deep), a water plane that drifts, the pier (LAKE_PIER), bushes (LAKE_BUSHES), the pond decor (LAKE_POND_DECOR: reeds,
+// sand, shallow, deep), the water (WT1: the shared look, fx/waterLook3d.ts, a grid that knows its depth), the pier (LAKE_PIER), bushes (LAKE_BUSHES), the pond decor (LAKE_POND_DECOR: reeds,
 // rocks, rowboat, lantern), lily pads on open water, fireflies at night and the island. The trees (chop, fall, stump, regrow) and
 // the bobber belong to the place (game/lakePlay3d.ts) because they change. Instanced where it repeats. No rules here.
 import * as THREE from 'three';
 import { doorX, doorY, isPierCell, isWaterCell, LAKE_BUSHES, LAKE_COLS, LAKE_PIER, LAKE_POND_DECOR, LAKE_ROWS, terrainAt, type Room } from '@pixel-hotel/shared';
-import { ball, box, cyl, hex, mat, matLook, U } from '../kit.ts';
+import { ball, box, cyl, hex, mat, matLook, reducedMotion, U } from '../kit.ts';
+import { createWaterLook, tagWater } from '../fx/waterLook3d.ts';
 import type { World } from '../world.ts';
 import { Fireflies, Flyers, forest, hash2, instanced, islandAround, placeAt, ringSpots, tuftMesh } from './outdoorKit.ts';
 
@@ -21,6 +22,55 @@ const GRASS = new THREE.Color(hex('green'));
 const SAND = new THREE.Color(hex('sand'));
 const WET = new THREE.Color('#8a7356');
 const DEEP = new THREE.Color(hex('navy'));
+
+/** WT1: the shore foam: blocks of "distance" per unit of water depth (the bank slope), and the depth that reads fully deep. */
+export const LAKE_SHORE_K = 3.2;
+export const LAKE_DEEP = 0.55;
+/** WT1: sub-quads per cell side of the water grid. */
+const LAKE_WATER_SEG = 2;
+
+/** The water's depth at (x, z) (units): the surface minus the ground there, the ground sampled like the terrain mesh. */
+export function lakeDepthAt(x: number, z: number): number {
+  return WATER_Y - groundY(terrainAt({ x: Math.min(LAKE_COLS * U - 0.01, Math.max(0, x) * U), y: Math.min(LAKE_ROWS * U - 0.01, Math.max(0, z) * U) }));
+}
+
+/** WT1: the pond's water surface: LAKE_WATER_SEG x LAKE_WATER_SEG quads per water cell and per cell next to one (the bank slope), each
+ *  corner with its depth (aDepth); quads that lie fully under the land are left out. Pure (no material). */
+export function lakeWaterGeometry(): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const depth: number[] = [];
+  const idx: number[] = [];
+  const near = (c: number, r: number): boolean => {
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) if (isWaterCell(c + dc, r + dr)) return true;
+    return false;
+  };
+  const s = 1 / LAKE_WATER_SEG;
+  for (let r = 0; r < LAKE_ROWS; r++)
+    for (let c = 0; c < LAKE_COLS; c++) {
+      if (!near(c, r)) continue;
+      for (let j = 0; j < LAKE_WATER_SEG; j++)
+        for (let i = 0; i < LAKE_WATER_SEG; i++) {
+          const x = c + i * s;
+          const z = r + j * s;
+          const corners = [[x, z], [x, z + s], [x + s, z + s], [x + s, z]] as const;
+          const d = corners.map(([cx, cz]) => lakeDepthAt(cx, cz));
+          if (Math.max(...d) < -0.02) continue;
+          const b = pos.length / 3;
+          corners.forEach(([cx, cz], k) => {
+            pos.push(cx, WATER_Y, cz);
+            depth.push(d[k]!);
+          });
+          idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+        }
+    }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(pos.map((_v, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  geo.setAttribute('aDepth', new THREE.Float32BufferAttribute(depth, 1));
+  geo.setIndex(idx);
+  geo.computeBoundingSphere();
+  return geo;
+}
 
 function terrainColour(level: number, out: THREE.Color): THREE.Color {
   if (level < 0.55) return out.copy(GRASS);
@@ -76,11 +126,17 @@ export function buildLakeWorld(room: Room): World {
       }
     }
   }
-  // Clear, inviting blue-green: saturated and fairly opaque, a soft sheen (a low roughness turned it pale grey under the day sun).
-  const waterMat = new THREE.MeshStandardMaterial({ color: hex('sky'), transparent: true, opacity: 0.86, roughness: 0.45, metalness: 0, emissive: new THREE.Color(hex('navy')), emissiveIntensity: 0.15, depthWrite: false });
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0 + 1.4, z1 - z0 + 1.4).rotateX(-Math.PI / 2), waterMat);
-  water.position.set((x0 + x1) / 2, WATER_Y, (z0 + z1) / 2);
+  // WT1: the game's ONE water look (fx/waterLook3d.ts). The surface is a grid of small quads over every water cell and the ring round it,
+  // each corner carrying the water's depth there (surface minus ground), so the shader finds the shore where the bank rises out of it
+  // (a soft foam line), shallow teal over the sand and deep blue over the pond floor. One draw call, as before.
+  const look = createWaterLook(
+    { key: 'lake', vDecl: 'attribute float aDepth;\nvarying float vDepth;', vBody: 'vDepth = aDepth;', fDecl: 'varying float vDepth;', fBody: 'wShore = max(vDepth, 0.0) * LAKE_SHORE_K;\n    wDeep = clamp(vDepth / LAKE_DEEP, 0.0, 1.0);'.replace('LAKE_SHORE_K', LAKE_SHORE_K.toFixed(2)).replace('LAKE_DEEP', LAKE_DEEP.toFixed(2)) },
+    { tone: 'clear' },
+  );
+  const water = tagWater(new THREE.Mesh(lakeWaterGeometry(), look.material));
+  water.name = 'lake-water';
   water.renderOrder = 1;
+  water.receiveShadow = true;
   group.add(water);
   if (lilies.length > 0) {
     const pad = new THREE.CylinderGeometry(1, 1, 0.02, 9, 1, false, 0.4, Math.PI * 2 - 0.6);
@@ -189,8 +245,8 @@ export function buildLakeWorld(room: Room): World {
     windowGlass: new THREE.MeshStandardMaterial(),
     cutaway() {},
     animate(t) {
-      waterMat.opacity = 0.86 + Math.sin(t * 0.8) * 0.03;
-      waterMat.color.setHSL(0.53, 0.9, 0.22 + Math.sin(t * 0.5) * 0.015);
+      look.setCalm(reducedMotion());
+      look.update(t);
       if (boat) {
         boat.position.y = WATER_Y + Math.sin(t * 1.2) * 0.02;
         boat.rotation.z = Math.sin(t * 0.9) * 0.03;
@@ -200,6 +256,7 @@ export function buildLakeWorld(room: Room): World {
     },
     night(n) {
       isNight = n;
+      look.setNight(n);
       fireflies.group.visible = n;
       dragonflies.group.visible = !n;
       if (lantern) lantern.intensity = n ? 4 : 0;

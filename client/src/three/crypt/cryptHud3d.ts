@@ -26,6 +26,8 @@ export interface CryptHud3d {
   empty(say: (text: string) => void): void;
   /** 3.1 TRIP LINE: "This trip: Skull lamp: 3 of 6 parts" under the floor (null = hidden). */
   trip(text: string | null): void;
+  /** RT2 TODAY'S CRYPT: the chip under the floor naming today's twist (null = a random run: hidden). */
+  twist(text: string | null): void;
   /** TESTER 4 DEC DAY 3 #6: the screen points of the unopened chests in view; a corner disc over one goes see-through. */
   loot(pts: readonly { x: number; y: number }[]): void;
 }
@@ -41,7 +43,11 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
   hpBar.append(hpFill, hpText);
   const tripLine = el('div', 'crypt3d-floor run3d-trip');
   tripLine.hidden = true;
-  top.append(floor, tripLine, hpBar);
+  const twistChip = el('div', 'crypt3d-twist');
+  const twistText = el('span', 'crypt3d-twist-text');
+  twistChip.append(el('span', 'crypt3d-twist-mark'), twistText);
+  twistChip.hidden = true;
+  top.append(floor, twistChip, tripLine, hpBar);
   top.hidden = true;
   const layer = el('div', 'crypt3d-floats');
   ui.append(top, layer);
@@ -87,6 +93,10 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
     },
     loot(pts) {
       clearLoot(pts);
+    },
+    twist(text) {
+      twistChip.hidden = !text;
+      twistText.textContent = text ?? '';
     },
     trip(text) {
       tripLine.hidden = !text;

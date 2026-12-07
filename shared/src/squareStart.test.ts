@@ -107,7 +107,7 @@ describe('START IN THE TOWN (square start)', () => {
       expect(squareGuide(st, true, false), id).toEqual({ target: WORLDS_TARGET, pin: 'realm', line: SQUARE_TRAVEL.realm });
       expect(squareGuide(st, true, true), id).toEqual({ target: SQUARE_TAVERN_DOOR_TARGET, pin: 'tavern', line: SQUARE_TRAVEL.tavern });
     }
-    expect(GUIDE_V2_STEPS.filter((s) => isShown(s) && isLandStep(s)).map((s) => s.id)).toEqual([...chapter, 'stone_seed', 'splice_first']);
+    expect(GUIDE_V2_STEPS.filter((s) => isShown(s) && isLandStep(s)).map((s) => s.id)).toEqual([]); // GUIDE CUT: the land chapter is the land's New card
     for (const id of ['walk', 'pour', 'brew', 'cook', 'prices', 'fishing', 'crypt', 'quests']) expect(isLandStep(guideV2Step(id)!), id).toBe(false);
   });
 
@@ -144,12 +144,11 @@ describe('START IN THE TOWN (square start)', () => {
     expect(LAND_DOOR_LINE.hint.length).toBeGreaterThan(0);
   });
 
-  it('W8: after the tavern loop a player in the tavern is led to the land, and on the land the chapter step shows its own line', () => {
+  it('GUIDE CUT: after the tavern loop a player in the tavern goes on to prices (no land trip in the guide)', () => {
     const s = ['walk', 'guest_served', 'brew_started', 'dish_stocked'].reduce((st, e) => tickGuideV2(st, e).state, GUIDE_V2_NEW);
     const step = guideV2Current(s);
-    expect(step?.id).toBe('land_walk');
-    expect(travelGuide(step, { onSquare: false, inRealm: false }, false)?.line?.text).toBe('Open Worlds and travel to your land');
-    expect(travelGuide(step, { onSquare: false, inRealm: true }, false)).toBeNull();
+    expect(step?.id).toBe('prices');
+    expect(travelGuide(step, { onSquare: false, inRealm: false }, false)).toBeNull();
   });
 
   it('flag ON (F7 fixed); with the flag on a NEW game starts on the square, OWNER 3 Dec late: older saves open on the square too', () => {

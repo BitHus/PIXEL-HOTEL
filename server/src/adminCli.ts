@@ -5,8 +5,14 @@
 //   node --import tsx server/src/adminCli.ts delete-user <username> --yes
 //   node --import tsx server/src/adminCli.ts cleanup-guests [days] [--dry-run]   (L8: guests without play for `days` days, default PB_GUEST_INACTIVE_DAYS)
 //   node --import tsx server/src/adminCli.ts tester <username> on|off        (S0 online test: the tester gate; 'testers' lists them)
-//   node --import tsx server/src/adminCli.ts flag <PB_WS|PB_PRESENCE|PB_CHAT|PB_POUCH|PB_TRADE> on|off|env   (runtime switch; env = drop the row)
+//   node --import tsx server/src/adminCli.ts flag <PB_WS|PB_PRESENCE|PB_CHAT|PB_POUCH|PB_TRADE|PB_WATCH|PB_GIFTS> on|off|env   (runtime switch; env = drop the row)
 //   node --import tsx server/src/adminCli.ts flags                            (every flag: env, table, effective)
+// MODERATION (7 Dec, open public use; docs/OPS.md MODERATION):
+//   node --import tsx server/src/adminCli.ts online                           (who is on the live socket now, and where)
+//   node --import tsx server/src/adminCli.ts reports [all] [limit]            (NEW reports, oldest first, with the reported line + context)
+//   node --import tsx server/src/adminCli.ts report-done <id> [id...]         (mark handled; they leave the 'reports' list)
+//   node --import tsx server/src/adminCli.ts chat-mute <username> <minutes>   (0 = lift)
+//   node --import tsx server/src/adminCli.ts reset-name <username>            (clears the public name; the player must pick a new one)
 // A password is read from stdin (one line, never from argv, so it stays out of the process list and shell history).
 import { createInterface } from 'node:readline';
 import { deleteAccount, setBan, setPassword } from './admin.ts';
@@ -15,11 +21,12 @@ import { openDb } from './db.ts';
 import { isServerFlag } from './flagNames.ts';
 import { listFlags, setFlag } from './flags.ts';
 import { cleanupGuests, countGuests, expiredGuests } from './guests.ts';
+import { adminChatMute, closeReports, formatReport, listOnline, listReports, resetPublicName } from './moderation.ts';
 import { listTesters, setTester } from './testers.ts';
 
 const [cmd, username, ...rest] = process.argv.slice(2);
 const usage = (): never => {
-  console.error('usage: adminCli.ts set-password <username> | ban <username> <days> <reason> | unban <username> | delete-user <username> --yes | cleanup-guests [days] [--dry-run] | tester <username> on|off | testers | flag <name> on|off|env | flags');
+  console.error('usage: adminCli.ts set-password <username> | ban <username> <days> <reason> | unban <username> | delete-user <username> --yes | cleanup-guests [days] [--dry-run] | tester <username> on|off | testers | flag <name> on|off|env | flags | online | reports [all] [limit] | report-done <id...> | chat-mute <username> <minutes> | reset-name <username>');
   process.exit(2);
 };
 const config = loadConfig();
@@ -43,6 +50,39 @@ if (cmd === 'flags' || cmd === 'testers') {
   if (cmd === 'flags') for (const f of listFlags(db, config.flagEnv)) console.log(`${f.name.padEnd(12)} ${f.on ? 'ON ' : 'off'}  (env ${f.env ? 'on' : 'off'}, table ${f.table === null ? '-' : f.table ? 'on' : 'off'})`);
   else console.log(listTesters(db).join(String.fromCharCode(10)) || '(no testers)');
   db.close();
+  process.exit(0);
+}
+if (cmd === 'online') {
+  const db = openDb(config.dbPath);
+  const rows = listOnline(db);
+  db.close();
+  const t = Date.now();
+  for (const r of rows) console.log(`${r.username.padEnd(18)} ${JSON.stringify(r.publicName).padEnd(20)} ${(r.space ?? '(no space)').padEnd(24)} ${Math.round((t - r.since) / 60_000)} min`);
+  console.log(`${rows.length} online`);
+  process.exit(0);
+}
+if (cmd === 'reports') {
+  const args = [username, ...rest].filter((a): a is string => typeof a === 'string');
+  const all = args.includes('all');
+  const limitArg = args.find((a) => a !== 'all');
+  const limit = limitArg === undefined ? 50 : Number(limitArg);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 500) usage();
+  const db = openDb(config.dbPath);
+  const list = listReports(db, { all, limit });
+  db.close();
+  // Player text is untrusted: formatReport prints it between ⟦ ⟧ with control and bidi characters removed.
+  for (const r of list) console.log(`${formatReport(r)}
+`);
+  console.log(list.length === 0 ? (all ? 'no reports' : 'no new reports') : `${list.length} ${all ? 'reports' : 'NEW reports'} (mark handled: report-done <id> ...)`);
+  process.exit(0);
+}
+if (cmd === 'report-done') {
+  const ids = [username, ...rest].map(Number);
+  if (ids.length === 0 || ids.some((n) => !Number.isInteger(n) || n < 1)) usage();
+  const db = openDb(config.dbPath);
+  const n = closeReports(db, ids);
+  db.close();
+  console.log(`${n} report(s) marked handled`);
   process.exit(0);
 }
 if (cmd === 'flag') {
@@ -89,6 +129,18 @@ if (cmd === 'set-password') {
   db.close();
   if (!r.ok) fail(r.error);
   console.log(`${username} deleted with its save, backups and shared rooms`);
+} else if (cmd === 'chat-mute') {
+  const db = openDb(config.dbPath);
+  const r = adminChatMute(db, username, Number(rest[0]), Date.now());
+  db.close();
+  if (!r.ok) fail(r.error);
+  else console.log(r.until === null ? `${username} may chat again` : `${username} chat-muted until ${new Date(r.until).toISOString()}`);
+} else if (cmd === 'reset-name') {
+  const db = openDb(config.dbPath);
+  const r = resetPublicName(db, username);
+  db.close();
+  if (!r.ok) fail(r.error);
+  else console.log(`${username}: public name ${JSON.stringify(r.old)} cleared; the live socket drops it within 5 s, the player picks a new name`);
 } else if (cmd === 'tester') {
   if (rest[0] !== 'on' && rest[0] !== 'off') usage();
   const db = openDb(config.dbPath);

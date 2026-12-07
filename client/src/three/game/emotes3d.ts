@@ -44,6 +44,8 @@ export interface Emotes3d {
   close(): void;
   /** 2.19: shows a line in the speech bubble over the avatar (a typed chat line; no gesture, nothing logged here). */
   bubble(text: string): void;
+  /** F8 player card: plays an emote as if picked on the wheel (logged, so a live space sends it too). */
+  play(k: EmoteId): void;
   /** Every frame: head = the screen point above the avatar's head (CSS px) or null. Places the bubble, ends the emote when walking. */
   update(head: { x: number; y: number } | null): void;
 }
@@ -214,6 +216,7 @@ export function setupEmotes3d(d: Emotes3dDeps): Emotes3d {
     open,
     close,
     bubble: showBubble,
+    play: playEmote,
     update(head) {
       const now = performance.now();
       // Ends at its time, on walking or sitting, or when another action (a pour, a punch) replaced the emote's gesture.

@@ -1,0 +1,28 @@
+room id -1
+arrive yaw 0: calls 99 tris 145172 (shadow casters 39241)
+   furniture: 19 meshes, 46068 tris, 2 casters 96 tris
+   walls: 13 meshes, 21360 tris, 0 casters 0 tris
+   dolls: 21 meshes, 13721 tris, 0 casters 0 tris
+   hotelProps: 32 meshes, 11238 tris, 0 casters 0 tris
+   island+foundation: 5 meshes, 7928 tris, 3 casters 836 tris
+   floor: 1 meshes, 3024 tris, 0 casters 0 tris
+   haze/smoke: 3 meshes, 2332 tris, 0 casters 0 tris
+   Group: 4 meshes, 1254 tris, 1 casters 1162 tris
+   shadow proxies: 10 meshes, 0 tris, 10 casters 37147 tris
+arrive yaw 1.6: calls 87 tris 135494 (shadow casters 37693)
+arrive yaw 3.2: calls 92 tris 143590 (shadow casters 39241)
+arrive yaw 4.8: calls 93 tris 137066 (shadow casters 37693)
+whole yaw 0: calls 103 tris 139164 (shadow casters 37693)
+   furniture: 15 meshes, 43428 tris, 2 casters 96 tris
+   walls: 13 meshes, 21360 tris, 0 casters 0 tris
+   dolls: 21 meshes, 13721 tris, 0 casters 0 tris
+   island+foundation: 5 meshes, 7928 tris, 3 casters 836 tris
+   hotelProps: 28 meshes, 7102 tris, 0 casters 0 tris
+   floor: 1 meshes, 3024 tris, 0 casters 0 tris
+   haze/smoke: 3 meshes, 2332 tris, 0 casters 0 tris
+   Group: 4 meshes, 1254 tris, 1 casters 1162 tris
+   shadow proxies: 9 meshes, 0 tris, 9 casters 35599 tris
+whole yaw 1.6: calls 112 tris 147800 (shadow casters 39241)
+whole yaw 3.2: calls 105 tris 139604 (shadow casters 37693)
+whole yaw 4.8: calls 111 tris 147412 (shadow casters 39241)
+errors: 0 

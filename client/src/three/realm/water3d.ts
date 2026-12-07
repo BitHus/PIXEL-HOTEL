@@ -12,25 +12,22 @@
 // Meshing is plain loops over the chunk (16 x 16 x REALM_H getCell, well under a millisecond), so it runs here on the main thread and
 // not in the OW1 worker: only chunks whose water changed are rebuilt (dirtyChunk), at most MAX_PER_FLUSH a frame after the first build.
 // Water is never walkable (shared walk.ts: not solid, never stood in); this file only draws.
+// WT1 (7 Dec): the look itself (tint, foam, shimmer, caustics, glints, night) is the ONE shared water material, fx/waterLook3d.ts;
+// this file keeps the meshing and hands the shader its bank flags, depth corners and wave. The W6 pond is one of these water cells
+// (its old second surface, pondWater3d.ts, drew it twice and is gone).
 import * as THREE from 'three';
-import { getCell, inside, PALETTE, PALETTE_NAMES, type PaletteName, R_AIR, R_WATER, REALM_CHUNK, REALM_POND_WATER_TOP, type RealmGrid } from '@pixel-hotel/shared';
+import { getCell, inside, R_AIR, R_WATER, REALM_CHUNK, REALM_POND_WATER_TOP, type RealmGrid } from '@pixel-hotel/shared';
+import { createWaterLook, tagWater, WATER_WAVE } from '../fx/waterLook3d.ts';
 
+export { WATER_WAVE };
 /** The water surface sits this far up in its top cell (the W6 pond's height: bobbers, casts and the old pond agree). */
 export const WATER_TOP = REALM_POND_WATER_TOP;
-/** The wave: height (blocks) and speed. PROPOSAL look. */
-export const WATER_WAVE = { amp: 0.045, speed: 0.9 } as const;
-/** The shore foam line: width (blocks) and how much it breathes. */
-export const WATER_FOAM = { width: 0.3, wobble: 0.05 } as const;
-/** The depth tint: shallow (at a bank) and deep colours, and the see-through at each end. Endesga 32 mixes. */
-export const WATER_TINT = { shallow: ['cyan', 'sky', 0.62], deep: ['navy', 'sky', 0.3], alpha: [0.6, 0.93] } as const;
 /** How far (columns) the depth tint reaches from a bank before the water reads fully deep. */
 const DEEP_REACH = 3;
 /** Side faces are this much darker than the top (they read as depth). */
 export const WATER_SIDE_SHADE = 0.72;
 /** After the first build, at most this many chunks are re-meshed per frame. */
 const MAX_PER_FLUSH = 4;
-
-const hex = (n: PaletteName): string => PALETTE[PALETTE_NAMES.indexOf(n)]!;
 
 /** One chunk's water geometry (world coordinates). Pure: tested in water3d.test.ts. */
 export interface WaterMesh {
@@ -180,6 +177,8 @@ export interface Water3d {
   update(t: number): void;
   /** Reduced motion: no wave, no shimmer, no breathing. */
   setCalm(calm: boolean): void;
+  /** WT1: night 0..1 (cooler water, moon glints, a faint glow). */
+  setNight(n: number | boolean): void;
   /** G2-1: hides the water chunk meshes the view test (realmCull.ts) does not need this frame; chunks built later are tested at once. */
   cull(needs: (box: THREE.Box3, casts: boolean) => boolean): void;
   dispose(): void;
@@ -190,80 +189,29 @@ export interface Water3d {
 export function createWater3d(g: RealmGrid, opts: { calm?: boolean } = {}): Water3d {
   const group = new THREE.Group();
   group.name = 'realmWater';
-  const uTime = { value: 0 };
-  const uAmp = { value: opts.calm ? 0 : WATER_WAVE.amp };
-  const tint = (t: readonly [PaletteName, PaletteName, number]): THREE.Color => new THREE.Color(hex(t[0])).lerp(new THREE.Color(hex(t[1])), t[2]);
-  const uShallow = { value: tint(WATER_TINT.shallow) };
-  const uDeep = { value: tint(WATER_TINT.deep) };
-  const mat = new THREE.MeshStandardMaterial({
-    color: 0xffffff,
-    transparent: true,
-    opacity: 1,
-    roughness: 0.35,
-    metalness: 0,
-    emissive: new THREE.Color(hex('navy')),
-    emissiveIntensity: 0.12,
-    depthWrite: false,
-  });
-  mat.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uTime, uAmp, uShallow, uDeep });
-    sh.vertexShader = sh.vertexShader
-      .replace(
-        '#include <common>',
-        '#include <common>\nattribute float aWave;\nattribute vec4 aEdges;\nattribute float aShade;\nattribute vec4 aDeep;\nuniform float uTime;\nuniform float uAmp;\nvarying vec3 vWaterPos;\nvarying vec4 vEdges;\nvarying float vShade;\nvarying vec4 vDeep;',
-      )
-      .replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-  {
-    vec3 wp = (modelMatrix * vec4(transformed, 1.0)).xyz;
-    transformed.y += aWave * uAmp * sin(wp.x * 1.7 + uTime * ${WATER_WAVE.speed.toFixed(2)}) * cos(wp.z * 1.3 + uTime * ${(WATER_WAVE.speed * 0.8).toFixed(2)});
-    vWaterPos = wp;
+  // WT1: the ONE shared water look (fx/waterLook3d.ts); this file only tells it where the bank is (per-cell edge flags, exact) and how
+  // deep a corner reads (bilinear over the cell), plus the vertex wave on surface corners.
+  const look = createWaterLook(
+    {
+      key: 'realm',
+      vDecl: 'attribute float aWave;\nattribute vec4 aEdges;\nattribute float aShade;\nattribute vec4 aDeep;\nvarying vec4 vEdges;\nvarying float vShade;\nvarying vec4 vDeep;',
+      vBody: `transformed.y += aWave * uAmp * sin(wp.x * 1.7 + uTime * ${WATER_WAVE.speed.toFixed(2)}) * cos(wp.z * 1.3 + uTime * ${(WATER_WAVE.speed * 0.8).toFixed(2)});
     vEdges = aEdges;
     vShade = aShade;
-    vDeep = aDeep;
-  }`,
-      );
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uTime;\nuniform float uAmp;\nuniform vec3 uShallow;\nuniform vec3 uDeep;\nvarying vec3 vWaterPos;\nvarying vec4 vEdges;\nvarying float vShade;\nvarying vec4 vDeep;')
-      .replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-  {
-    // Reduced motion: uAmp 0 = live 0, so every term below stands still (time drops out).
-    float live = step(0.0001, uAmp);
-    float t = uTime * live;
-    // The depth tint: light teal at the banks, a deeper blue in the middle; see-through at the banks, fuller in the middle.
-    vec2 cl = fract(vWaterPos.xz);
-    float dp = smoothstep(0.0, 1.0, mix(mix(vDeep.x, vDeep.w, cl.x), mix(vDeep.y, vDeep.z, cl.x), cl.y));
-    diffuseColor.rgb = mix(uShallow, uDeep, dp);
-    diffuseColor.a = mix(${WATER_TINT.alpha[0].toFixed(2)}, ${WATER_TINT.alpha[1].toFixed(2)}, dp);
-    // A calm shimmer and slow soft light streaks drifting across (fewer over the shallows, where the foam already speaks).
-    float w = sin(vWaterPos.x * 2.7 + t * 0.6) * sin(vWaterPos.z * 2.3 - t * 0.5);
-    float s = sin(dot(vWaterPos.xz, vec2(0.9, 0.55)) * 3.4 + t * 0.55 + sin(vWaterPos.z * 1.1 - t * 0.35) * 1.6);
-    float streak = smoothstep(0.82, 0.97, s) * (0.35 + 0.65 * dp);
-    diffuseColor.rgb *= (1.0 + w * 0.06) * vShade;
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.94, 1.0), streak * 0.22 * step(0.99, vShade));
+    vDeep = aDeep;`,
+      fDecl: 'varying vec4 vEdges;\nvarying float vShade;\nvarying vec4 vDeep;',
+      fBody: `vec2 cl = fract(vWaterPos.xz);
+    wDeep = mix(mix(vDeep.x, vDeep.w, cl.x), mix(vDeep.y, vDeep.z, cl.x), cl.y);
+    wShade = vShade;
     // Distance (blocks) to the nearest shore edge of this column (flags are the same on all 4 corners of a top quad).
-    vec2 l = fract(vWaterPos.xz);
-    float d = 9.0;
-    d = min(d, mix(9.0, 1.0 - l.x, step(0.5, vEdges.x)));
-    d = min(d, mix(9.0, l.x, step(0.5, vEdges.y)));
-    d = min(d, mix(9.0, 1.0 - l.y, step(0.5, vEdges.z)));
-    d = min(d, mix(9.0, l.y, step(0.5, vEdges.w)));
-    float edge = ${WATER_FOAM.width.toFixed(3)} + ${WATER_FOAM.wobble.toFixed(3)} * sin(uTime * 1.6 * live + (vWaterPos.x + vWaterPos.z) * 3.1);
-    float top = step(0.99, vShade);
-    float foam = (1.0 - smoothstep(0.03, edge, d)) * top;
-    // A second faint ring a little out from the bank that drifts in and out (a lap of the water).
-    float lap = 0.5 + 0.5 * sin(t * 0.8 + (vWaterPos.x - vWaterPos.z) * 0.7);
-    float ringAt = edge + 0.06 + 0.1 * lap;
-    float ring = (1.0 - smoothstep(0.0, 0.045, abs(d - ringAt))) * 0.35 * top;
-    foam = max(foam, ring);
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.97, 1.0), foam * 0.85);
-    diffuseColor.a = mix(diffuseColor.a, 0.96, foam);
-  }`,
-      );
-  };
+    wShore = min(wShore, mix(9.0, 1.0 - cl.x, step(0.5, vEdges.x)));
+    wShore = min(wShore, mix(9.0, cl.x, step(0.5, vEdges.y)));
+    wShore = min(wShore, mix(9.0, 1.0 - cl.y, step(0.5, vEdges.z)));
+    wShore = min(wShore, mix(9.0, cl.y, step(0.5, vEdges.w)));`,
+    },
+    { tone: 'clear', calm: opts.calm, wave: WATER_WAVE.amp },
+  );
+  const mat = look.material;
 
   const nx = Math.ceil(g.w / REALM_CHUNK);
   const nz = Math.ceil(g.d / REALM_CHUNK);
@@ -299,7 +247,7 @@ export function createWater3d(g: RealmGrid, opts: { calm?: boolean } = {}): Wate
       geo.setIndex(w.idx);
       geo.computeBoundingSphere();
       if (geo.boundingSphere) geo.boundingSphere.radius += WATER_WAVE.amp;
-      const mesh = new THREE.Mesh(geo, mat);
+      const mesh = tagWater(new THREE.Mesh(geo, mat));
       mesh.name = 'realmWaterChunk';
       mesh.renderOrder = 1;
       mesh.receiveShadow = true;
@@ -354,10 +302,13 @@ export function createWater3d(g: RealmGrid, opts: { calm?: boolean } = {}): Wate
       first = false;
     },
     update(t) {
-      uTime.value = t;
+      look.update(t);
     },
     setCalm(calm) {
-      uAmp.value = calm ? 0 : WATER_WAVE.amp;
+      look.setCalm(calm);
+    },
+    setNight(n) {
+      look.setNight(n);
     },
     cull(needs) {
       cullTest = needs;
@@ -367,7 +318,7 @@ export function createWater3d(g: RealmGrid, opts: { calm?: boolean } = {}): Wate
       for (const m of meshes.values()) m.geometry.dispose();
       meshes.clear();
       group.clear();
-      mat.dispose();
+      look.dispose();
     },
     stats() {
       let quads = 0;

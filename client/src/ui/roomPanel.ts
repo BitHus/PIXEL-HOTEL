@@ -26,6 +26,8 @@ export interface RoomLinks {
   tavernId: number;
   cellarId?: number;
   playerLevel: number;
+  /** STAGED DISCOVERY (3D): true = the cellar is not open yet, so no Build the cellar card (an existing cellar still shows). */
+  cellarHidden?: boolean;
 }
 
 export interface RoomPanel {
@@ -70,7 +72,7 @@ export function createRoomPanel(parent: HTMLElement, hooks: RoomHooks): RoomPane
     };
     open('Tavern', links.tavernId, 'Guests, the bar, the taps.');
     if (links.cellarId !== undefined) open('Cellar', links.cellarId, `Mugs left on a keg rack ripen and sell for more. Racks here: up to ${CELLAR_RACK_MAX_BY_LEVEL[(room.kind === 'cellar' ? room.level : 1) - 1]}.`);
-    else {
+    else if (!links.cellarHidden) {
       const b = textButton(`Build the cellar: ${CELLAR_BUILD_COST} ${moneyWords()}`, () => hooks.buildCellar());
       const locked = links.playerLevel < CELLAR_UNLOCK_LEVEL;
       b.disabled = locked;

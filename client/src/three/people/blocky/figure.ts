@@ -25,8 +25,11 @@ export { BLOCKY, VARIANTS, faceLines, type Proportions } from './proportions.ts'
 export const BLOCKY_HIP_Y = BLOCKY.hipY;
 /** The brows' rest height on the head bone (character.ts faceUpdate adds the mood's offset to it). */
 export const BLOCKY_BROW_Y = faceLines(BLOCKY).browY;
-/** The triangle budget of one figure (face included, held item not). */
+/** The triangle budget of one GUEST or NPC figure (face included, held item not). */
 export const BLOCKY_MAX_TRIS = 2000;
+/** EI-A1 (docs/PLAN-EVERYTHING-ITEM.md 5.8): a fully dressed PLAYER doll may cost more (rare pieces carry their effects;
+ *  guests never wear ultra rare or legendary pieces, so they stay under BLOCKY_MAX_TRIS). */
+export const BLOCKY_PLAYER_MAX_TRIS = 2400;
 
 /** The ids of this look that have no blocky part (empty = complete). Hair ids are never missing: hair draws nothing. */
 export function blockyPartsMissing(L: Look): string[] {
@@ -38,12 +41,16 @@ export function blockyPartsMissing(L: Look): string[] {
   return out;
 }
 
+/** Tops that reach the floor all round (the bottoms under them are never seen). */
+export const FLOOR_ROBES: ReadonlySet<string> = new Set(['ember_robe']);
+
 export function buildBlocky(f: BlockyBuilder, L: Look): void {
   buildHead(f, L);
   buildHands(f, L);
   buildShoes(f, L);
   // Bottoms before tops (a waist apron clears the widest hem of both); the top draws torso and sleeves.
-  BOTTOMS[L.bottoms]?.(f, L);
+  // EI-A1: a floor-length robe hides whatever bottoms are worn: plain legs under it (no hidden kilt or bell costs triangles).
+  (FLOOR_ROBES.has(L.top) ? BOTTOMS.trousers : BOTTOMS[L.bottoms])?.(f, L);
   TOPS[L.top]?.(f, L);
   // NO HAIR, NO BROWS (owner 3 Dec late, ROADMAP L11, FIXLIST O22 option C): a look's hair style and hair colour stay
   // (saves, roles, guests) but draw nothing; a hat sits on the bare head.

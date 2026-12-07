@@ -4,26 +4,40 @@
 // bucket of LIVE_MSG_PER_S; a dropped or malformed message is a breach and LIVE_BREACHES_CLOSE breaches close the socket. One socket per
 // account (a newer one replaces the older). The sweep (every 5 s) closes silent and unauthenticated sockets and empties every space at
 // once when PB_PRESENCE goes off (kill switch, no restart). Members are known by a socket-scoped `sid`, never by account id or IP.
+// OPEN PUBLIC USE (7 Dec): at most config.wsPerIp sockets (LIVE_SOCKETS_PER_IP) and config.wsUpgradesPerIpMin new ones a minute per client IP (the real IP
+// behind nginx, clientIp.ts); the sweep re-checks every socket's session (logout, ban, delete close it; a reset public name = no_public_name),
+// closes a socket idle (pings only) for LIVE_IDLE_MS, prunes the chat log, and live_online tells the admin CLI who is on. S3 chat: ws/chat.ts.
+// WATCH (owner L20, flag PB_WATCH + PB_PRESENCE): the first message may be `watch` instead of `auth` (no token): a READ-ONLY watcher of the
+// square or the Grand Hotel. Never a member (nobody sees it, no DB row), only watch / leave / ping allowed (anything else closes it), gets
+// the space's messages through watcherView (names blanked, no chat / profiles). Own caps: config.watchMax on the server, config.watchPerIp
+// per client IP, one space change per LIVE_WATCH_GAP_MS, closed LIVE_WATCH_IDLE_MS after its last watch message.
 
 import {
-  LIVE_AUTH_MS, LIVE_BREACHES_CLOSE, LIVE_MSG_MAX_BYTES, LIVE_MSG_PER_S, LIVE_PROTOCOL_VERSION, LIVE_ROOM_MAX, LIVE_SILENCE_MS, LIVE_SOCKETS_MAX, LIVE_SPACE_MAX, LIVE_WS_PATH,
-  liveSpaceDef, parseClientMessage,
+  LIVE_AUTH_MS, LIVE_BREACHES_CLOSE, LIVE_IDLE_MS, LIVE_MSG_MAX_BYTES, LIVE_MSG_PER_S, LIVE_PROTOCOL_VERSION, LIVE_ROOM_MAX, LIVE_SILENCE_MS, LIVE_SOCKETS_MAX,
+  LIVE_SPACE_MAX, LIVE_WATCH_GAP_MS, LIVE_WATCH_IDLE_MS, LIVE_WS_PATH, liveSpaceDef, newChatGate, parseClientMessage, watcherView, type ChatGateState,
   takeToken, type LiveBucket, type LiveClientMessage, type LiveErrorCode, type LiveServerMessage, type LiveSpaceDef, type LiveSpaceId,
 } from '@pixel-hotel/shared';
 import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { authenticate } from '../accounts.ts';
+import { authenticate, hashIp } from '../accounts.ts';
+import { clientIp } from '../clientIp.ts';
 import type { ServerConfig } from '../config.ts';
 import type { Db } from '../db.ts';
 import { isOn } from '../flags.ts';
+import { clearOnline, liveSessionCheck, loadMutes, markOffline, markOnline, markSpace, pruneChat, tokenHashOf } from '../moderation.ts';
+import { RateLimiter } from '../rateLimit.ts';
 import { getPublicName } from '../rooms.ts';
 import { isTester } from '../testers.ts';
+import { createLiveChat } from './chat.ts';
+import { createLiveProfiles } from './profile.ts';
 import { LiveSpace } from './space.ts';
 
 /** Close codes (4000+ = ours); an `error` message with the reason goes first. */
-export const LIVE_CLOSE = { policy: 4001, breach: 4002, silent: 4003, replaced: 4004, off: 4005 } as const;
+export const LIVE_CLOSE = { policy: 4001, breach: 4002, silent: 4003, replaced: 4004, off: 4005, idle: 4006 } as const;
 export const LIVE_SWEEP_MS = 5_000;
+/** The chat log prune runs this often (inside the sweep). */
+export const LIVE_PRUNE_MS = 3_600_000;
 
 export interface LiveHubDeps {
   config: ServerConfig;
@@ -45,6 +59,17 @@ interface Conn {
   heard: number;
   opened: number;
   space: LiveSpace | null;
+  /** 7 Dec open use: keyed hash of the client IP (per-IP socket cap), the session's token hash (re-checked by the sweep), last non-ping message. */
+  ip: string;
+  tokenHash: string;
+  acted: number;
+  /** S3: account ids this member muted; the chat gate. */
+  mutes: Set<number>;
+  gate: ChatGateState;
+  /** WATCH: a read-only watcher (accountId stays null) and the space it watches; watchedAt = its last watch message. */
+  watcher: boolean;
+  watch: LiveSpace | null;
+  watchedAt: number;
 }
 
 export interface LiveHub {
@@ -54,6 +79,8 @@ export interface LiveHub {
   closeAll: () => void;
   readonly sockets: number;
   spaceSize: (id: LiveSpaceId) => number;
+  /** WATCH: read-only watchers of a space now. */
+  watchers: (id: LiveSpaceId) => number;
 }
 
 export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
@@ -62,13 +89,50 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
   const conns = new Set<Conn>();
   const spaces = new Map<LiveSpaceId, LiveSpace>();
   let nextSid = 1;
+  let lastPrune = 0;
+  const upgradesPerIp = new RateLimiter(config.wsUpgradesPerIpMin, 60_000);
+  clearOnline(db); // nobody is online at start
+  const chat = createLiveChat({ db, chatOn: () => on('PB_CHAT'), conns: () => conns, send: (c, m) => send(c as Conn, m) });
 
-  const on = (f: 'PB_WS' | 'PB_PRESENCE'): boolean => isOn(db, config.flagEnv, f);
+  // F8 player card: the public profile of a member in the same space (ws/profile.ts).
+  const profiles = createLiveProfiles({ db, conns: () => conns, send: (c, m) => send(c as Conn, m), roomOpen: deps.roomOpen });
+
+  const on = (f: 'PB_WS' | 'PB_PRESENCE' | 'PB_CHAT' | 'PB_WATCH'): boolean => isOn(db, config.flagEnv, f);
   const send = (c: Conn, m: LiveServerMessage): void => {
     if (c.ws.readyState === c.ws.OPEN) c.ws.send(JSON.stringify(m));
   };
   const broadcast = (space: LiveSpace, m: LiveServerMessage, except: number | null = null): void => {
-    for (const c of conns) if (c.space === space && c.sid !== except) send(c, m);
+    let forWatch: LiveServerMessage | null | undefined;
+    for (const c of conns) {
+      if (c.space === space && c.sid !== except) send(c, m);
+      else if (c.watch === space) {
+        if (forWatch === undefined) forWatch = watcherView(m);
+        if (forWatch) send(c, forWatch);
+      }
+    }
+  };
+  /** WATCH: start watching (first message) or move to another watched space. */
+  const watch = (c: Conn, m: Extract<LiveClientMessage, { t: 'watch' }>, t: number): void => {
+    if (!on('PB_WATCH') || !on('PB_PRESENCE')) return refuse(c, 'space_closed', LIVE_CLOSE.off);
+    if (!c.watcher) {
+      if (m.v < LIVE_PROTOCOL_VERSION) return refuse(c, 'too_old');
+      let all = 0;
+      let fromIp = 0;
+      for (const o of conns) {
+        if (o === c || !o.watcher) continue;
+        all++;
+        if (o.ip === c.ip) fromIp++;
+      }
+      if (all >= config.watchMax || fromIp >= config.watchPerIp) return refuse(c, 'server_full');
+      c.watcher = true;
+      send(c, { t: 'hello', you: c.sid, v: LIVE_PROTOCOL_VERSION, watch: true });
+    } else if (t - c.watchedAt < LIVE_WATCH_GAP_MS) return; // a fast switcher is dropped quietly
+    c.watchedAt = t;
+    const s = spaceFor(m.space, 0);
+    if (!s) return send(c, { t: 'error', code: 'no_space' });
+    c.watch = s;
+    const state = watcherView({ t: 'space_state', space: s.def.id, members: s.views(), at: t });
+    if (state) send(c, state);
   };
   const refuse = (c: Conn, code: LiveErrorCode, closeCode: number = LIVE_CLOSE.policy): void => {
     send(c, { t: 'error', code });
@@ -80,8 +144,12 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     if (!s) return;
     c.space = null;
     s.leave(c.sid);
+    if (c.accountId !== null) markSpace(db, c.accountId, c.sid, null);
     broadcast(s, { t: 'left', sid: c.sid });
-    if (s.size === 0 && s.def.id.startsWith('room:')) spaces.delete(s.def.id); // the data spaces (square, hotel) stay
+    if (s.size === 0 && s.def.id.startsWith('room:')) {
+      spaces.delete(s.def.id); // the data spaces (square, hotel) stay
+      chat.dropSpace(s.def.id);
+    }
   };
 
   const isRoom = (id: LiveSpaceId): boolean => id.startsWith('room:');
@@ -102,6 +170,17 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
 
   const handle = (c: Conn, m: LiveClientMessage, t: number): void => {
     if (c.accountId === null) {
+      if (c.watcher) {
+        // WATCH: read-only. Anything but watch / leave / ping is a breach and closes the socket.
+        if (m.t === 'ping') return send(c, { t: 'pong', at: t });
+        if (m.t === 'watch') return watch(c, m, t);
+        if (m.t === 'leave') {
+          c.watch = null;
+          return;
+        }
+        return refuse(c, 'bad_message', LIVE_CLOSE.breach);
+      }
+      if (m.t === 'watch') return watch(c, m, t);
       if (m.t !== 'auth') return refuse(c, 'unauthorized');
       if (m.v < LIVE_PROTOCOL_VERSION) return refuse(c, 'too_old');
       const who = authenticate(db, m.token, config.sessionDays, t);
@@ -114,6 +193,9 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
       for (const o of conns) if (o !== c && o.accountId === who.accountId) refuse(o, 'replaced', LIVE_CLOSE.replaced);
       c.accountId = who.accountId;
       c.name = name;
+      c.tokenHash = tokenHashOf(m.token);
+      c.mutes = loadMutes(db, who.accountId);
+      markOnline(db, who.accountId, c.sid, name, t);
       return send(c, { t: 'hello', you: c.sid, v: LIVE_PROTOCOL_VERSION });
     }
     switch (m.t) {
@@ -129,8 +211,10 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
         const r = s.join({ sid: c.sid, accountId: c.accountId, name: c.name, look: m.look }, t);
         if (!r.ok) return send(c, { t: 'error', code: r.code });
         c.space = s;
+        markSpace(db, c.accountId, c.sid, s.def.id);
         send(c, { t: 'space_state', space: s.def.id, members: s.views(), at: t });
-        return broadcast(s, { t: 'joined', member: r.member }, c.sid);
+        broadcast(s, { t: 'joined', member: r.member }, c.sid);
+        return chat.joined(c);
       }
       case 'leave':
         return leaveSpace(c);
@@ -150,12 +234,23 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
       case 'emote':
         if (c.space?.emote(c.sid, m.id, t)) broadcast(c.space, { t: 'emote', sid: c.sid, id: m.id });
         return;
+      case 'chat':
+        return chat.chat(c, m, t);
+      case 'mute':
+        return chat.mute(c, m, t);
+      case 'report':
+        return chat.report(c, m, t);
+      case 'profile':
+        return profiles.profile(c, m.sid, t);
     }
   };
 
-  wss.on('connection', (ws: WebSocket) => {
+  wss.on('connection', (ws: WebSocket, req: IncomingMessage) => {
     const t = now();
-    const c: Conn = { ws, sid: nextSid++, accountId: null, name: '', bucket: { tokens: LIVE_MSG_PER_S, at: t }, breaches: 0, heard: t, opened: t, space: null };
+    const c: Conn = {
+      ws, sid: nextSid++, accountId: null, name: '', bucket: { tokens: LIVE_MSG_PER_S, at: t }, breaches: 0, heard: t, opened: t, space: null,
+      ip: ipKeyOf(req), tokenHash: '', acted: t, mutes: new Set(), gate: newChatGate(), watcher: false, watch: null, watchedAt: t,
+    };
     conns.add(c);
     ws.on('message', (data, isBinary) => {
       const at = now();
@@ -169,14 +264,25 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
         if (tk.ok) send(c, { t: 'error', code: 'bad_message' }); // a rate drop is silent
         return;
       }
-      handle(c, msg, at);
+      if (msg.t !== 'ping') c.acted = at;
+      try {
+        handle(c, msg, at);
+      } catch (e) {
+        // One bad moment (a DB lock past busy_timeout, a bug) must not take the whole server down; no message text is logged.
+        console.error('live error', msg.t, e instanceof Error ? e.message : 'unknown');
+        send(c, { t: 'error', code: 'bad_message' });
+      }
     });
     ws.on('close', () => {
+      c.watch = null;
       leaveSpace(c);
+      if (c.accountId !== null) markOffline(db, c.accountId, c.sid);
       conns.delete(c);
     });
     ws.on('error', () => ws.terminate());
   });
+
+  const ipKeyOf = (req: IncomingMessage): string => hashIp(clientIp(req, config.trustProxy), config.ipKey);
 
   const reject = (socket: Duplex, status: number, text: string): void => {
     socket.write(`HTTP/1.1 ${status} ${text}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`);
@@ -189,6 +295,11 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     const origin = req.headers.origin;
     if (typeof origin !== 'string' || !config.allowedOrigins.includes(origin)) return reject(socket, 403, 'Forbidden');
     if (conns.size >= LIVE_SOCKETS_MAX) return reject(socket, 503, 'Service Unavailable');
+    // 7 Dec open use: a few sockets per IP and a few new ones a minute (one phone needs one; a family on one router a few).
+    const ip = ipKeyOf(req);
+    let fromIp = 0;
+    for (const c of conns) if (c.ip === ip) fromIp++;
+    if (fromIp >= config.wsPerIp || !upgradesPerIp.take(ip, now())) return reject(socket, 429, 'Too Many Requests');
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
   });
 
@@ -196,10 +307,25 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     const t = now();
     const wsOn = on('PB_WS');
     const presenceOn = on('PB_PRESENCE');
+    if (t - lastPrune >= LIVE_PRUNE_MS) {
+      lastPrune = t;
+      pruneChat(db, t);
+      upgradesPerIp.sweep(t);
+    }
     for (const c of [...conns]) {
+      // 7 Dec open use: a logged-out, expired, banned or deleted account is dropped; a reset public name is asked again.
+      const check = c.accountId === null ? null : liveSessionCheck(db, c.tokenHash, t);
       if (!wsOn) refuse(c, 'space_closed', LIVE_CLOSE.off);
-      else if (c.accountId === null && t - c.opened > LIVE_AUTH_MS) refuse(c, 'unauthorized', LIVE_CLOSE.silent);
+      else if (c.watcher) {
+        // WATCH: off with its switch (or presence), idle after LIVE_WATCH_IDLE_MS without a watch message, silent like any socket.
+        if (!presenceOn || !on('PB_WATCH')) refuse(c, 'space_closed', LIVE_CLOSE.off);
+        else if (t - c.watchedAt > LIVE_WATCH_IDLE_MS) refuse(c, 'idle', LIVE_CLOSE.idle);
+        else if (t - c.heard > LIVE_SILENCE_MS) refuse(c, 'bad_message', LIVE_CLOSE.silent);
+      } else if (c.accountId === null && t - c.opened > LIVE_AUTH_MS) refuse(c, 'unauthorized', LIVE_CLOSE.silent);
+      else if (check && !check.ok) refuse(c, 'unauthorized');
+      else if (check?.ok && check.name !== c.name) refuse(c, 'no_public_name');
       else if (t - c.heard > LIVE_SILENCE_MS) refuse(c, 'bad_message', LIVE_CLOSE.silent);
+      else if (t - c.acted > LIVE_IDLE_MS) refuse(c, 'idle', LIVE_CLOSE.idle);
       else if (!presenceOn && c.space) {
         send(c, { t: 'error', code: 'space_closed' });
         leaveSpace(c);
@@ -227,5 +353,10 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
       return conns.size;
     },
     spaceSize: (id) => spaces.get(id)?.size ?? 0,
+    watchers: (id) => {
+      let n = 0;
+      for (const c of conns) if (c.watch && c.watch.def.id === id) n++;
+      return n;
+    },
   };
 }

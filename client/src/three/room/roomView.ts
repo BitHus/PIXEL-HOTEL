@@ -2,13 +2,13 @@
 // Any room kind uses it (tavern, hotel, cellar; farm and lake later): setRoom swaps the whole room in place. Picking: which item, floor
 // point, surface top or back-wall point is under a ray. Wall items hide with their wall when it is cut away. No rules here.
 import * as THREE from 'three';
-import { getFurnitureType, hasOnOff, inStaffZone, kitchenZone, staffZones, topRect, wallRuns, WALL_SIDES, type FurnitureItem, type Point, type Rect, type Room, type WallRun, type WallSide } from '@pixel-hotel/shared';
+import { getFurnitureType, hasOnOff, inStaffZone, isPublicRoomId, kitchenZone, staffZones, topRect, wallRuns, WALL_SIDES, type FurnitureItem, type Point, type Rect, type Room, type WallRun, type WallSide } from '@pixel-hotel/shared';
 import { dropFlames, U } from '../kit.ts';
 import { furnitureModel, SURFACE_Y } from '../models.ts';
 import { YAW } from '../core/facing.ts';
 import { buildWorld, type World } from '../world.ts';
 import { buildDoors } from './doors3d.ts';
-import { mergeInto, staticMeshes } from './mergeStatic.ts';
+import { type MergeOptions, mergeInto, staticMeshes } from './mergeStatic.ts';
 import { disposeGlowParts, markGlowParts } from './glowParts.ts';
 import { FADE_REBUILD_MS, fadeKept, fadeScanDue, fadeWantedParts, occluderBoxes, type Box3u } from '../core/occlusion.ts';
 import { backWallsShow, freeYaw, itemPose3d, WALL_FACE, WALL_YAW, wallShows, wallSideOf } from './itemPose.ts';
@@ -226,6 +226,11 @@ export class RoomView3d {
     for (const s of WALL_SIDES) RoomView3d.clear(this.batchWall[s]);
   }
 
+  /** GH-NEXT: the Grand Hotel's shared rooms (public ids) merge lite: one-segment rounding + a coarse shadow proxy (mergeStatic.ts). L5: the tavern too. */
+  private lite(): MergeOptions {
+    return { lite: isPublicRoomId(this.room.id) || this.room.kind === 'shop' };
+  }
+
   /** Rebuilds all merged item meshes (after items or the hidden set change; never per frame). */
   private rebuildBatch(): void {
     this.clearBatch();
@@ -242,8 +247,9 @@ export class RoomView3d {
       }
       if (!this.hidden.has(uid)) (m.wall ? wall[m.side] : floor).push(...meshes);
     }
-    mergeInto(floor, this.batchFloor);
-    for (const s of WALL_SIDES) mergeInto(wall[s], this.batchWall[s]);
+    const lite = this.lite();
+    mergeInto(floor, this.batchFloor, lite);
+    for (const s of WALL_SIDES) mergeInto(wall[s], this.batchWall[s], lite);
     this.rebuildTall();
   }
 
@@ -263,7 +269,7 @@ export class RoomView3d {
       }
       if (!this.hidden.has(uid) && !fade) tall.push(...meshes);
     }
-    mergeInto(tall, this.batchTall);
+    mergeInto(tall, this.batchTall, this.lite());
   }
 
   /**

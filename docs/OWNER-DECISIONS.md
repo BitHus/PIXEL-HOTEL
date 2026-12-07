@@ -211,4 +211,9 @@ Built (NOTES sections HOUSE CHEER + PACKED HOUSE, AISLE CHECK, BOOK COUNTS + FIE
 - Start after the usage reset. CLAUDE.md sections 5, 8, 9, 10c change as each slice is built (plan section 8).
 
 Also asked of the manager on 7 Dec (all in ROADMAP "AFTER THE RESET"): water looks, tutorial redo, Grand Hotel more attention, rare things must look rare, block seeds as varied single seeds, food and block seeds apart.
-STILL OPEN (not answered): Lake and Woods becomes the town park (L2e), with the shared big catch event.
+STILL OPEN (not answered): Lake and Woods becomes the town park (L2e), with the shared big catch event. -> answered 8 Dec, L20.
+
+## L20 (8 Dec, owner): GIFTS, BIG CATCH IN A PARK, WATCHING THE SQUARE
+- GIFTS like Habbo: YES, but a gift goes to the OTHER PLAYER (they receive it); the giver can NEVER place it in their room (anti-trolling). Proposed limits stand: common things only, never coins or gold, 1 per day, the receiver can switch gifts off. The receiver decides whether to open, keep or place it.
+- BIG CATCH shared fishing + the lake moves into a TOWN PARK next to the square (L2e): YES; everyone who took part gets the same keepsake.
+- A player without an account may SEE the others on the square (read-only: no name, no chat, invisible): YES.

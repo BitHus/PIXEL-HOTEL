@@ -12,8 +12,8 @@ const uid0 = Math.max(0, ...fresh.items.map((i) => i.uid)) + 1;
 const it0 = (n: number, typeId: string, x: number, y: number, extra: Partial<FurnitureItem> = {}): FurnitureItem => ({ uid: uid0 + n, typeId, ownerId: fresh.player.id, roomId, x, y, facing: 'down', onItemUid: null, ...extra });
 
 describe('SAVE 54 migration (53 -> 54, free placement)', () => {
-  it('SAVE_VERSION is 54 and MIGRATIONS[53] exists', () => {
-    expect(SAVE_VERSION).toBe(54);
+  it('SAVE_VERSION is 54 or later and MIGRATIONS[53] exists', () => {
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(54);
     expect(typeof MIGRATIONS[53]).toBe('function');
   });
 

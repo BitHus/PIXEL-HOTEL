@@ -4,7 +4,7 @@
 // faster than the server pace, so a lag closes; a big jump snaps). Sit, facing and the emotes follow the server's messages. Figures
 // are pooled (a hidden Character gets a new look instead of a new skeleton). Name plates come from people/nameplate3d.ts through
 // plateSource (kind 'player': they fade in when near). No rules here: positions come from the server, decisions from onlineSpace.ts.
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import { DANCE_LOOP_MS, EMOTE_MS, isDance, LIVE_WALK_SPEED, type EmoteId, type LiveSpaceDef, type Point } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { YAW } from '../core/facing.ts';
@@ -15,6 +15,11 @@ import type { PlatePerson } from '../people/nameplate3d.ts';
 import { seatHeight } from '../tavern/guestPose.ts';
 import { pickDrawn, remoteMove, REMOTE_CATCH_UP } from './onlineSpace.ts';
 import type { RemoteAvatar } from './presence.ts';
+
+/** F8: half the width (world units) of a remote figure's tap box (a little wider than the own one: a finger on a moving figure). */
+const PICK_HALF = 0.45;
+const pickBox = new THREE.Box3();
+const pickHit = new THREE.Vector3();
 
 interface Entry {
   c: Character;
@@ -66,10 +71,37 @@ export class RemoteAvatars3d {
   /** Name plates of the drawn figures (nameplate3d PlateSource). */
   plateSource = (_now: number, out: PlatePerson[]): void => {
     for (const [sid, e] of this.live) {
+      if (!e.name) continue; // WATCH: a watcher gets no names, so no plate
       const p = e.c.root.position;
       out.push({ id: `player:${sid}`, kind: 'player', name: e.name, dist: 0, head: { x: p.x, y: floatAbove(e.c.headTopY()), z: p.z } });
     }
   };
+
+  /** F8 player card: the sid of the drawn figure the ray hits first (an upright box per figure), or null. */
+  pick(ray: THREE.Ray): number | null {
+    let best: number | null = null;
+    let bestD = Infinity;
+    for (const [sid, e] of this.live) {
+      const p = e.c.root.position;
+      pickBox.min.set(p.x - PICK_HALF, p.y, p.z - PICK_HALF);
+      pickBox.max.set(p.x + PICK_HALF, e.c.headTopY() + 0.1, p.z + PICK_HALF);
+      if (!ray.intersectBox(pickBox, pickHit)) continue;
+      const d = pickHit.distanceToSquared(ray.origin);
+      if (d < bestD) {
+        bestD = d;
+        best = sid;
+      }
+    }
+    return best;
+  }
+
+  /** S3: the point just above a drawn figure's head (world units, for a chat bubble), or null when it is not drawn. */
+  headOf(sid: number): { x: number; y: number; z: number } | null {
+    const e = this.live.get(sid);
+    if (!e) return null;
+    const p = e.c.root.position;
+    return { x: p.x, y: floatAbove(e.c.headTopY()), z: p.z };
+  }
 
   private take(a: RemoteAvatar): Entry {
     const look = lookOf(a.look, false);

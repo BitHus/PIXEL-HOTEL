@@ -9,13 +9,17 @@ export function liftPicker(depths: readonly number[], deepest: number, now: numb
   box.append(el('div', 'mine-lift-deepest', `Deepest: ${deepest}`));
   const seam = seamAt(now);
   const line = seamLine(seam);
-  if (line) box.append(el('div', 'mine-lift-today', line));
+  if (line) {
+    const today = el('div', `mine-lift-today seam-${seam!.kind}`);
+    today.append(el('span', 'mine-lift-gem'), el('span', '', line));
+    box.append(today);
+  }
   let pick = 1;
   if (depths.length > 1) {
     const row = el('div', 'mine-lift-row');
     const buttons: HTMLButtonElement[] = [];
     for (const d of depths) {
-      const b = textButton(seam?.depth === d ? `Start at depth ${d} (seam)` : `Start at depth ${d}`, () => {
+      const b = textButton(`Start at depth ${d}`, () => {
         pick = d;
         for (const o of buttons) {
           o.classList.toggle('on', o === b);
@@ -23,7 +27,13 @@ export function liftPicker(depths: readonly number[], deepest: number, now: numb
         }
       }, 'mine-lift-btn');
       b.dataset.depth = String(d);
-      if (seam?.depth === d) b.classList.add('seam');
+      if (seam && seam.depth === d) {
+        // The day's seam is down there: an ore mark and the word, in the corner of that button.
+        b.classList.add('seam', `seam-${seam.kind}`);
+        const mark = el('span', 'mine-lift-mark');
+        mark.append(el('span', 'mine-lift-gem'), el('span', '', 'Seam'));
+        b.append(mark);
+      }
       b.setAttribute('aria-pressed', String(d === 1));
       if (d === 1) b.classList.add('on');
       buttons.push(b);

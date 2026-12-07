@@ -16,6 +16,14 @@ describe('travelPins', () => {
     expect(sq).toMatchObject({ locked: null, place: null, status: 'Market stalls', here: false });
     expect(travelPins(cards, true, null, { status: 's', here: true }).find((p) => p.id === 'square')?.here).toBe(true);
   });
+  it('STAGED DISCOVERY: a new player sees only tavern, hotel and square; each place pin comes with its staged thing', () => {
+    const none = travelPins(cards, false, null, { status: 's', here: false }, () => false).map((p) => p.id);
+    expect(none.sort()).toEqual(['grand', 'square', 'tavern']);
+    const lake = travelPins(cards, false, null, null, (id) => id === 'lake').map((p) => p.id);
+    expect(lake).toContain('lakeside');
+    expect(lake).not.toContain('dungeon');
+    expect(travelPins(cards, false, null, null, (id) => id === 'land').map((p) => p.id)).toEqual(expect.arrayContaining(['realm', 'farm']));
+  });
   it('one world drops the land and farm pins (W3)', () => {
     const ids = travelPins(cards, true).map((p) => p.id);
     expect(ids).not.toContain('realm');

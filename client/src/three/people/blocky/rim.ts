@@ -3,6 +3,7 @@
 // once (setPeopleRim) without new materials or draw calls. Soft by design: it only lifts the silhouette edge, never a hard outline.
 import * as THREE from 'three';
 import { AVATAR_MATS } from '../rig3d.ts';
+import { addSheen, FX_MATS } from './rarityFx.ts';
 
 /** Rim colours by place feel (warm indoors, cool in the crypt and mine). */
 export const RIM_WARM = '#ffd9a0';
@@ -25,19 +26,28 @@ export function setPeopleRim(color: string): void {
   rimColor.value.set(color);
 }
 
-function rimmed(base: THREE.Material): THREE.Material {
+function rimmed(base: THREE.Material, extra?: typeof addSheen): THREE.Material {
   if (!(base instanceof THREE.MeshStandardMaterial)) return base;
   const m = base.clone();
   m.onBeforeCompile = (sh) => {
+    extra?.(sh);
     sh.uniforms.rimColor = rimColor;
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform vec3 rimColor;')
       .replace('#include <color_fragment>', `#include <color_fragment>\n  diffuseColor.rgb *= 1.0 - smoothstep(0.55, 0.9, min(min(diffuseColor.r, diffuseColor.g), diffuseColor.b)) * ${WHITE_DIM.toFixed(2)};`)
       .replace('#include <opaque_fragment>', `float rimK = pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), ${POWER.toFixed(1)});\n  outgoingLight += rimColor * rimK * ${STRENGTH.toFixed(2)};\n  float skinK = clamp((diffuseColor.r - diffuseColor.b) * 3.0, 0.0, 1.0) * step(0.45, diffuseColor.r);\n  outgoingLight += diffuseColor.rgb * vec3(1.0, 0.72, 0.5) * skinK * ${SKIN_FILL.toFixed(2)};\n  outgoingLight += diffuseColor.rgb * vec3(1.0, 0.86, 0.7) * ${PEOPLE_FILL.toFixed(2)};\n#include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => `peopleRim${STRENGTH}${POWER}${SKIN_FILL}${WHITE_DIM}${PEOPLE_FILL}`;
+  m.customProgramCacheKey = () => `peopleRim${STRENGTH}${POWER}${SKIN_FILL}${WHITE_DIM}${PEOPLE_FILL}${extra ? 'sheen' : ''}`;
   return m;
 }
 
-/** The figure materials by kind: AVATAR_MATS with the rim on the lit ones (built once, shared by every person). */
-export const BLOCKY_MATS: typeof AVATAR_MATS = { matte: rimmed(AVATAR_MATS.matte), metal: rimmed(AVATAR_MATS.metal), glow: AVATAR_MATS.glow };
+/** The figure materials by kind: AVATAR_MATS with the rim on the lit ones (built once, shared by every person); EI-A1 adds the
+ *  rarity kinds: sheen (the rimmed metal with the 4 s sweep), spark (glints) and ember (rising embers), blocky/rarityFx.ts. */
+export const BLOCKY_MATS: typeof AVATAR_MATS = {
+  matte: rimmed(AVATAR_MATS.matte),
+  metal: rimmed(AVATAR_MATS.metal),
+  glow: AVATAR_MATS.glow,
+  sheen: rimmed(AVATAR_MATS.metal, addSheen),
+  spark: FX_MATS.spark,
+  ember: FX_MATS.ember,
+};

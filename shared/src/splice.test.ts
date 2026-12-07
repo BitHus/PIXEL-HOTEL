@@ -286,15 +286,19 @@ describe('seeds that grow furniture and clothes', () => {
     expect(r.state.player.seen.vine_bench).toBeDefined();
   });
 
-  it('a clothes seed unlocks the piece forever; a second harvest gives the seed back', () => {
-    const { s, plant } = grown('tunic_seed');
+  it('a clothes seed gives ONE wardrobe copy through the harvest entry; while one is held a harvest gives the seed back', () => {
+    // EI-R1: a new player holds a start tunic; take it out first (as if traded away).
+    const base = withSeeds({ tunic_seed: 2 });
+    const { wardrobe: { tunic: _t, ...rest } } = base.player;
+    const { s, plant } = grown('tunic_seed', { ...base, player: { ...base.player, wardrobe: rest } });
     const r = hitPlant(s, farmId(s), SOIL.c, SOIL.r, plant.readyAt, 0, seq(0.99, 0.99), null);
     if (!r.ok) throw new Error('hit');
-    expect(r.state.player.unlockedClothing).toEqual(['tunic']);
+    expect(r.state.player.wardrobe.tunic).toBe(1);
+    expect(r.state.ledger.at(-1)).toMatchObject({ reason: 'harvest', clothing: { tunic: 1 } });
     const again = grown('tunic_seed', r.state);
     const h = hitPlant(again.s, farmId(s), SOIL.c, SOIL.r, again.plant.readyAt, 0, seq(0.99, 0.99), null);
     if (!h.ok) throw new Error('hit2');
-    expect(h.state.player.unlockedClothing).toEqual(['tunic']);
+    expect(h.state.player.wardrobe.tunic).toBe(1);
     expect(h.state.player.materials.tunic_seed).toBe(1); // nothing wasted
   });
 

@@ -1,0 +1,200 @@
+// S3 LIVE CHAT CLIENT (owner 7 Dec late: chat approved). In a shared space (castle square, Grand Hotel, a visited room) and ONLY while
+// the server has chat on (PB_CHAT, read from /api/health at every hello; chat_refused 'off' hides it again):
+// - a line typed in the chat drawer (core/chatDrawer3d.ts, the small pull-down bar) goes to the server as well as to your own bubble;
+// - lines of others land in the same log and as a speech bubble over their head (the em3d-bubble look of the own bubble);
+// - the Online card lists the people here with Mute / Unmute and Report (rude, spam, unsafe, bad name, other) per player.
+// With chat off nothing of this shows: the drawer stays the local log it always was. The server owns the filter, rates, mutes, reports.
+import * as THREE from 'three';
+import type { LiveServerMessage } from '@pixel-hotel/shared';
+import { chatOnFromHealth, chatRefusalText, LiveChatModel, REPORT_KINDS, REPORT_LABELS } from './liveChatModel.ts';
+import type { LiveSocket } from './liveSocket.ts';
+import type { PresenceStore } from './presence.ts';
+
+export interface LiveChat3dDeps {
+  ui: HTMLElement;
+  socket: Pick<LiveSocket, 'chat' | 'mute' | 'report' | 'ready'>;
+  store: Pick<PresenceStore, 'you' | 'avatars'>;
+  remote: { headOf(sid: number): { x: number; y: number; z: number } | null };
+  toScreen(p: THREE.Vector3): { x: number; y: number };
+  bus: { post(l: { kind: 'say' | 'system'; who?: string; text: string }): unknown; on(fn: (l: { kind: string; who?: string; text: string }) => void): () => void };
+  /** GET /api/health of the game server (its `flags` say whether chat is on). */
+  health(): Promise<unknown>;
+  /** In a shared space now (joined and the server's state is in). */
+  inSpace(): boolean;
+  toast(text: string): void;
+  /** The house rules (ui/houseRulesGate.ts): agreed before the first line goes to others (a new rules version asks again). */
+  rules: { ensure(): Promise<boolean> } | null;
+  /** The people list changed (the Online card redraws it). */
+  changed(): void;
+}
+
+export interface LiveChat3d {
+  readonly on: boolean;
+  /** Every server message (from the socket listener). */
+  apply(m: LiveServerMessage, now: number): void;
+  /** Every frame: places the bubbles over the heads. */
+  tick(now: number): void;
+  /** Fills the people box of the Online card (names; Mute / Report only while chat is on). */
+  renderPeople(box: HTMLElement, now: number): void;
+  /** Leaving the space: bubbles go. */
+  clear(): void;
+}
+
+export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
+  const model = new LiveChatModel();
+  const bubbles = new Map<number, HTMLDivElement>();
+  const v = new THREE.Vector3();
+  let healthAsk = 0;
+
+  // A typed line (or a wheel phrase) of mine: to the space too, while chat is on.
+  d.bus.on((l) => {
+    if (l.kind !== 'say' || l.who !== 'You' || !model.on || !d.inSpace() || !d.socket.ready) return;
+    const text = l.text;
+    if (!d.rules) return d.socket.chat(text);
+    void d.rules.ensure().then((ok) => {
+      if (ok) d.socket.chat(text);
+      else d.toast('Only you saw that line. Agree to the house rules to chat with others');
+    });
+  });
+
+  function askHealth(): void {
+    const ask = ++healthAsk;
+    void d.health().then(
+      (body) => {
+        if (ask !== healthAsk) return;
+        const was = model.on;
+        model.on = chatOnFromHealth(body);
+        if (!model.on) clearBubbles();
+        if (was !== model.on) d.changed();
+      },
+      () => {},
+    );
+  }
+  function clearBubbles(): void {
+    for (const b of bubbles.values()) b.remove();
+    bubbles.clear();
+  }
+
+  function apply(m: LiveServerMessage, now: number): void {
+    if (m.t === 'hello') return askHealth();
+    const was = model.on;
+    const said = model.apply(m, d.store.you, now);
+    if (said) d.bus.post({ kind: 'say', who: said.who, text: said.text });
+    if (m.t === 'chat_refused' && m.reason !== 'off') {
+      const text = chatRefusalText(m.reason, m.until, Date.now());
+      d.bus.post({ kind: 'system', text });
+      d.toast(text);
+    } else if (m.t === 'reported') d.toast('Thank you. Your report was sent and will be read.');
+    else if (m.t === 'error' && m.code === 'no_member') d.toast('That player is not here any more');
+    if (m.t === 'mute_state' || m.t === 'reported' || m.t === 'joined' || m.t === 'left' || m.t === 'space_state' || was !== model.on) d.changed();
+  }
+
+  function tick(now: number): void {
+    if (!model.on || !d.inSpace()) {
+      if (bubbles.size > 0) clearBubbles();
+      return;
+    }
+    const seen = new Set<number>();
+    for (const a of d.store.avatars(now)) {
+      if (a.self) continue;
+      const text = model.bubble(a.sid, now);
+      const head = text ? d.remote.headOf(a.sid) : null;
+      if (!text || !head) continue;
+      seen.add(a.sid);
+      let b = bubbles.get(a.sid);
+      if (!b) {
+        b = document.createElement('div');
+        b.className = 'em3d-bubble online-chat-bubble';
+        d.ui.append(b);
+        bubbles.set(a.sid, b);
+      }
+      if (b.textContent !== text) b.textContent = text;
+      const p = d.toScreen(v.set(head.x, head.y, head.z));
+      b.style.left = `${Math.round(p.x)}px`;
+      b.style.top = `${Math.round(p.y)}px`;
+    }
+    for (const [sid, b] of bubbles) {
+      if (seen.has(sid)) continue;
+      b.remove();
+      bubbles.delete(sid);
+    }
+  }
+
+  function renderPeople(box: HTMLElement, now: number): void {
+    box.replaceChildren();
+    if (!d.inSpace()) return;
+    const others = d.store.avatars(now).filter((a) => !a.self);
+    const head = document.createElement('span');
+    head.className = 'online-people-head';
+    head.textContent = others.length === 0 ? 'Nobody else here yet.' : `Here now (${others.length}):`;
+    box.append(head);
+    for (const a of others.slice(0, 30)) {
+      const row = document.createElement('div');
+      row.className = 'online-people-row';
+      row.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap';
+      const name = document.createElement('span');
+      name.textContent = a.name;
+      name.style.flex = '1';
+      row.append(name);
+      if (model.on) {
+        const muted = model.isMuted(a.sid);
+        const mute = document.createElement('button');
+        mute.type = 'button';
+        mute.className = 'online-people-mute';
+        mute.style.minHeight = '44px';
+        mute.textContent = muted ? 'Unmute' : 'Mute';
+        mute.addEventListener('click', () => d.socket.mute(a.sid, !muted));
+        const report = document.createElement('button');
+        report.type = 'button';
+        report.className = 'online-people-report';
+        report.style.minHeight = '44px';
+        report.textContent = model.reported(a.sid) ? 'Reported' : 'Report';
+        report.addEventListener('click', () => askKind(row, a.sid));
+        row.append(mute, report);
+      }
+      box.append(row);
+    }
+  }
+  /** Report: one tap on the reason sends it (the reason is the confirm). */
+  function askKind(row: HTMLElement, sid: number): void {
+    if (row.querySelector('.online-report-kinds')) return;
+    const kinds = document.createElement('div');
+    kinds.className = 'online-report-kinds';
+    kinds.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;width:100%';
+    const why = document.createElement('span');
+    why.textContent = 'Why? (the last lines here go with the report)';
+    why.style.width = '100%';
+    kinds.append(why);
+    for (const k of REPORT_KINDS) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.style.minHeight = '44px';
+      b.textContent = REPORT_LABELS[k];
+      b.addEventListener('click', () => {
+        d.socket.report(sid, k, model.lastLineId(sid));
+        kinds.remove();
+      });
+      kinds.append(b);
+    }
+    const cancel = document.createElement('button');
+    cancel.type = 'button';
+    cancel.style.minHeight = '44px';
+    cancel.textContent = 'Cancel';
+    cancel.addEventListener('click', () => kinds.remove());
+    kinds.append(cancel);
+    row.append(kinds);
+  }
+
+  return {
+    get on() {
+      return model.on;
+    },
+    apply,
+    tick,
+    renderPeople,
+    clear() {
+      model.clear();
+      clearBubbles();
+    },
+  };
+}

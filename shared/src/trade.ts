@@ -23,6 +23,7 @@ import { getMaterialType, isMaterialId } from './materials.ts';
 import { bagSlotsOf, bonusesOf } from './skillRules.ts';
 import type { Icon } from './icons.ts';
 import type { MaterialId, Rank } from './types.ts';
+import { clothingCount, freeCopies } from './wardrobe.ts';
 
 /** One line of an offer: a stack of a material, spare copies of one clothing piece, or one furniture piece (by uid). */
 export type TradeLine =
@@ -254,7 +255,8 @@ export function tradeStep(s0: TradeSession, a: TradeAction, at: number): TradeRe
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Validation against the real inventories.
 
-export type TradeProblemCode = 'not_owned' | 'untradeable' | 'unknown_item' | 'rank_blocked' | 'bad_offer' | 'bag_full';
+/** 'worn' (EI-R1): the last copy of a piece the player wears: "Take it off first". */
+export type TradeProblemCode = 'not_owned' | 'untradeable' | 'unknown_item' | 'rank_blocked' | 'bad_offer' | 'bag_full' | 'worn';
 export interface TradeProblem {
   code: TradeProblemCode;
   line?: TradeLine;
@@ -282,11 +284,16 @@ export function validateOffer(state: GameState, offer: readonly TradeLine[]): Tr
       out.push({ code: blocked, line: l });
       continue;
     }
+    // EI-R1: every wardrobe copy may go, the first one too, except the copy the player wears.
+    if (l.kind === 'clothing' && freeCopies(p, state.look, l.id) < l.qty) {
+      out.push({ code: clothingCount(p, l.id) >= l.qty ? 'worn' : 'not_owned', line: l });
+      continue;
+    }
     const has =
       l.kind === 'material'
         ? (p.materials[l.id] ?? 0) >= l.qty
         : l.kind === 'clothing'
-          ? (p.clothingSpares[l.id] ?? 0) >= l.qty
+          ? true
           : state.items.some((i) => i.uid === l.uid && i.typeId === l.typeId && i.roomId === null && i.ownerId === p.id);
     if (!has) out.push({ code: 'not_owned', line: l });
   }
@@ -341,8 +348,8 @@ function changeFor(give: readonly TradeLine[], get: readonly TradeLine[], tradeI
   for (const l of give) if (l.kind === 'material') materials[l.id] = (materials[l.id] ?? 0) - l.qty;
   for (const l of get) if (l.kind === 'material') materials[l.id] = (materials[l.id] ?? 0) + l.qty;
   for (const k of Object.keys(materials) as MaterialId[]) if (materials[k] === 0) delete materials[k];
-  const sellSpares: Record<string, number> = {};
-  for (const l of give) if (l.kind === 'clothing') sellSpares[l.id] = (sellSpares[l.id] ?? 0) + l.qty;
+  const removeClothing: Record<string, number> = {};
+  for (const l of give) if (l.kind === 'clothing') removeClothing[l.id] = (removeClothing[l.id] ?? 0) + l.qty;
   const addClothing = get.flatMap((l) => (l.kind === 'clothing' ? Array<string>(l.qty).fill(l.id) : []));
   return {
     reason: 'trade',
@@ -350,7 +357,7 @@ function changeFor(give: readonly TradeLine[], get: readonly TradeLine[], tradeI
     removeFurniture: give.flatMap((l) => (l.kind === 'furniture' ? [l.uid] : [])),
     addFurniture: get.flatMap((l) => (l.kind === 'furniture' ? [l.typeId] : [])),
     ...(addClothing.length > 0 ? { addClothing } : {}),
-    ...(Object.keys(sellSpares).length > 0 ? { sellSpares } : {}),
+    ...(Object.keys(removeClothing).length > 0 ? { removeClothing } : {}),
     note: `trade ${tradeId} with player ${other}`,
   };
 }

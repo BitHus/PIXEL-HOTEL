@@ -16,7 +16,7 @@ export interface GuideDots {
 
 /** The dots of the chapter that holds the first open step (`curId` = the step on the card, marked 'now' when it is in that chapter). */
 export function guideDots(s: GuideV2State, curId: string | null): GuideDots {
-  const shown = GUIDE_V2_STEPS.filter((st) => st.available !== false);
+  const shown = GUIDE_V2_STEPS.filter((st) => st.available !== false && st.movedTo === undefined);
   const done = (id: string): boolean => s.legacyDone || guideV2Resolved(s, id);
   const first = shown.findIndex((st) => !done(st.id));
   const at = first < 0 ? Math.max(0, shown.length - 1) : first;

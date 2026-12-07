@@ -181,6 +181,20 @@ describe('trade validation', () => {
     expect(codes([{ kind: 'furniture', uid: placed.uid, typeId: placed.typeId }])).toEqual(['not_owned']);
   });
 
+  it('EI-R1: every wardrobe copy is tradeable, the first one too, but never the worn copy ("Take it off first")', () => {
+    const s = playerState(A, { reason: 'debug', addClothing: ['hoodie'] });
+    const codes = (st: GameState, o: TradeLine[]) => validateOffer(st, o).map((p) => p.code);
+    expect(s.look.top).not.toBe('hoodie');
+    expect(codes(s, [{ kind: 'clothing', id: 'hoodie', qty: 1 }])).toEqual([]); // the only copy, not worn
+    expect(codes(s, [{ kind: 'clothing', id: 'hoodie', qty: 2 }])).toEqual(['not_owned']);
+    const wearing = { ...s, look: { ...s.look, top: 'hoodie' } };
+    expect(codes(wearing, [{ kind: 'clothing', id: 'hoodie', qty: 1 }])).toEqual(['worn']);
+    // A worn piece with a second copy: that one may go.
+    expect(codes(wearing, [{ kind: 'clothing', id: s.look.bottoms, qty: 1 }])).toEqual(['worn']);
+    const two = { ...wearing, player: { ...wearing.player, wardrobe: { ...wearing.player.wardrobe, hoodie: 2 } } };
+    expect(codes(two, [{ kind: 'clothing', id: 'hoodie', qty: 1 }])).toEqual([]);
+  });
+
   it('new accounts and the daily cap are gated', () => {
     const s = playerState(A);
     expect(tradeGate(s, 0, TRADE_NEW_ACCOUNT_MS - 1)).toBe('new_account');
@@ -219,8 +233,8 @@ describe('applyTrade', () => {
     expect(r.a.items.some((i) => i.uid === sofa.uid)).toBe(false);
     expect(r.a.items.filter((i) => i.typeId === 'lamp' && i.roomId === null && i.ownerId === A)).toHaveLength(1);
     expect(r.b.items.filter((i) => i.typeId === 'sofa' && i.ownerId === B)).toHaveLength(1);
-    expect(r.a.player.clothingSpares.braids ?? 0).toBe((a.player.clothingSpares.braids ?? 0) - 1);
-    expect(r.b.player.unlockedClothing.includes('braids') || (r.b.player.clothingSpares.braids ?? 0) > 0).toBe(true);
+    expect(r.a.player.wardrobe.braids ?? 0).toBe((a.player.wardrobe.braids ?? 0) - 1);
+    expect(r.b.player.wardrobe.braids ?? 0).toBe((b.player.wardrobe.braids ?? 0) + 1);
     for (const [before, after] of [
       [a, r.a],
       [b, r.b],
@@ -244,8 +258,7 @@ describe('applyTrade', () => {
       for (const st of [x, y]) {
         for (const [id, n] of Object.entries(st.player.materials)) add(`m:${id}`, n ?? 0);
         for (const i of st.items) add(`f:${i.typeId}`, 1);
-        for (const [id, n] of Object.entries(st.player.clothingSpares)) add(`c:${id}`, n);
-        for (const id of st.player.unlockedClothing) add(`c:${id}`, 1);
+        for (const [id, n] of Object.entries(st.player.wardrobe)) add(`c:${id}`, n);
       }
       return Object.fromEntries([...t].filter(([, n]) => n > 0).sort());
     };

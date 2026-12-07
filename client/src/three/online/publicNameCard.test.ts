@@ -1,0 +1,21 @@
+import { describe, expect, it } from 'vitest';
+import { checkPublicName, publicNameErrorText } from './publicNameCard3d.ts';
+
+describe('ON-NAME public name card (pure part)', () => {
+  it('cleans spaces like the server and keeps 3-16 letters, digits, spaces', () => {
+    expect(checkPublicName('  Ada   Barrel ')).toEqual({ ok: true, name: 'Ada Barrel' });
+    expect(checkPublicName('Zoë 42')).toEqual({ ok: true, name: 'Zoë 42' });
+  });
+  it('refuses short, long and odd characters before asking the server', () => {
+    expect(checkPublicName('ab')).toEqual({ ok: false, why: 'short' });
+    expect(checkPublicName('a'.repeat(17))).toEqual({ ok: false, why: 'long' });
+    expect(checkPublicName('ada_b')).toEqual({ ok: false, why: 'chars' });
+  });
+  it('gives a clear text for every server refusal', () => {
+    expect(publicNameErrorText('public_name_taken')).toBe('That name is taken. Try another one');
+    expect(publicNameErrorText('bad_public_name')).toBe('That name is not allowed. Try another one');
+    expect(publicNameErrorText('public_name_set')).toBe('You already have a public name');
+    expect(publicNameErrorText('rate_limited')).toContain('Wait');
+    expect(publicNameErrorText('http_500')).toBe('The name could not be saved. Try again');
+  });
+});

@@ -8,6 +8,8 @@ import type { Place, PlaceCard } from '../../ui/travelPanel.ts';
 import './travelMap3d.css';
 import { guidePin } from './guidePin.ts';
 import { placeTravelLabels } from './travelLabels.ts';
+import type { StageId } from '@pixel-hotel/shared';
+import { stageOpen } from './stageStore.ts';
 
 /** The map pins: the six places of the plan; 'grand' is the Grand Hotel (H2), 'farm' only outside one-world mode. */
 /** 'square' = the castle square market (CS1), only while its flag is on. */
@@ -49,13 +51,18 @@ export interface GrandPin {
   here: boolean;
 }
 
+/** STAGED DISCOVERY (shared staging.ts): the staged thing behind each place pin; a pin whose thing is not open yet is not on the map. */
+export const PIN_STAGE: Partial<Record<PinId, StageId>> = { realm: 'land', farm: 'land', lakeside: 'lake', mine: 'mine', dungeon: 'crypt' };
+
 /** The pins for these cards. W3: in one-world mode the land and the farm pins are gone (the tavern's back door opens the land). Flag off: every card shows. */
-export function travelPins(cards: readonly PlaceCard[], oneWorld: boolean, grand: GrandPin | null = null, square: GrandPin | null = null): Pin[] {
+export function travelPins(cards: readonly PlaceCard[], oneWorld: boolean, grand: GrandPin | null = null, square: GrandPin | null = null, open: (id: StageId) => boolean = () => true): Pin[] {
   const byPlace = new Map(cards.map((c) => [c.place, c] as const));
   const pins: Pin[] = [];
   for (const id of ORDER) {
     const l = LAYOUT[id];
     if (oneWorld && (id === 'realm' || id === 'farm')) continue;
+    const stage = PIN_STAGE[id];
+    if (stage && !open(stage)) continue;
     if (id === 'grand') {
       pins.push({ id, place: null, name: l.name, status: grand?.status ?? l.status, locked: grand ? null : GRAND_SOON, here: grand?.here ?? false, x: l.x, y: l.y });
       continue;
@@ -200,7 +207,7 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
   }
 
   function mapTab(): HTMLElement[] {
-    const pins = travelPins(lastCards, opts.oneWorld, opts.grand ? { status: opts.grand.status(), here: opts.grand.here() } : null, opts.square ? { status: opts.square.status(), here: opts.square.here() } : null);
+    const pins = travelPins(lastCards, opts.oneWorld, opts.grand ? { status: opts.grand.status(), here: opts.grand.here() } : null, opts.square ? { status: opts.square.status(), here: opts.square.here() } : null, stageOpen);
     const board = el('div', 'tm-board');
     const art = boardArt();
     if (opts.oneWorld) art.querySelector('.tm-road-land')?.remove();

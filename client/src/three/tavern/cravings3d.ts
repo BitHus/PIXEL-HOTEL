@@ -6,6 +6,7 @@ import { festivalLine, foundPairings, isCraved, marketNote, PAIRINGS, type Calen
 import { el } from '../../ui/dom.ts';
 import { cravingHow, cravingLine, pairingsLine, weekLabel } from './commissionText.ts';
 import type { TavernStore } from './tavernStore.ts';
+import { stageOpen } from '../game/stageStore.ts';
 
 const STAR = '★';
 
@@ -76,6 +77,11 @@ export function setupCravings3d(h: { api: GameAPI; store: TavernStore }) {
     // A new week since the last read: read again (cheap, pure on the API side).
     if (board && board.weeks[0] && Date.now() >= board.weeks[0].startMs + 7 * 86_400_000) void load();
     if (!board) return void load().then(() => decorateMenu(panel));
+    // STAGED DISCOVERY: the chalkboard (and the stars) wait until the cravings are open (game/stageStore.ts).
+    if (!stageOpen('cravings')) {
+      panel.querySelector('.craving-board')?.remove();
+      return;
+    }
     let card = panel.querySelector<HTMLElement>('.craving-board');
     if (!card) {
       card = el('div', 'craving-board');
@@ -111,6 +117,7 @@ export function setupCravings3d(h: { api: GameAPI; store: TavernStore }) {
 
   /** Stars on order chips whose order is craved (after the strip synced). */
   const decorateStrip = (ui: HTMLElement): void => {
+    if (!stageOpen('cravings')) return;
     for (const chip of ui.querySelectorAll<HTMLElement>('.orders-chip[data-guest]')) {
       const g = h.store.view.guests.find((x) => String(x.id) === chip.dataset.guest);
       const want = (g?.order?.craved ?? 0) > 0;

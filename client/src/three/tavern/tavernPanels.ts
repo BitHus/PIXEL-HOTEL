@@ -8,6 +8,7 @@ import { createBrewingPanel } from '../../ui/brewingPanel.ts';
 import { cookTimeText, createCookingPanel } from '../../ui/cookingPanel.ts';
 import { createMenuPanel } from '../../ui/menuPanel.ts';
 import { createOrdersStrip } from '../../ui/ordersStrip.ts';
+import { ordersLearning } from '../../ui/ordersStripLogic.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { createStashPanel } from '../../ui/stashPanel.ts';
 import { createTapsPanel } from '../../ui/tapsPanel.ts';
@@ -201,7 +202,8 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       void refreshMenu().then(() => panels.show('menu'));
     },
     sync(pouringId) {
-      strip.sync(ordersStrip(store.view, pouringId), store.view.tray.map((m) => m.item));
+      // FIRST MINUTES: while the tavern is new the chips are cards with a verb line ("Wants Root ale: tap here", "Hold anywhere to pour").
+      strip.sync(ordersStrip(store.view, pouringId), store.view.tray.map((m) => m.item), { on: ordersLearning(store.view.renown.renown), name: (id) => getMaterialType(id).name });
       if (panels.open === 'brewing') {
         brewing.refresh(store.inv.materials);
         brewing.setBrews(store.view.brews);

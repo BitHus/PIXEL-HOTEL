@@ -1,0 +1,173 @@
+// L20 GIFTS on the server: migration 8, the once-only send key, open -> ack exactly once, refuse / expire back to the giver, the daily
+// cap, the receiver's switch, blocks and mutes, blocked items, and the HTTP routes behind PB_GIFTS.
+import type { AddressInfo } from 'node:net';
+import Database from 'better-sqlite3';
+import { GIFT_DAILY_MAX, GIFT_EXPIRE_MS } from '@pixel-hotel/shared';
+import { afterEach, describe, expect, it } from 'vitest';
+import { loadConfig } from './config.ts';
+import { migrate, openDb, SCHEMA_VERSION, type Db } from './db.ts';
+import { ackGift, claimGift, expireGifts, giftBox, refuseGift, sendGift, setGiftsOff } from './gifts.ts';
+import { createApiServer } from './http.ts';
+import { claimPublicName, setBlock } from './rooms.ts';
+import { setMute } from './moderation.ts';
+
+let now = 1_800_000_000_000;
+const TURNIP = { kind: 'material', id: 'turnip' };
+
+function freshDb(): { db: Db; a: number; b: number; c: number } {
+  const db = openDb(':memory:');
+  const mk = (u: string): number => {
+    const id = Number(db.prepare('INSERT INTO accounts (username, pw_hash, created_at, age_ok, age_ok_at) VALUES (?, ?, 1, 1, 1)').run(u, 'h').lastInsertRowid);
+    claimPublicName(db, id, `${u} Inn`);
+    return id;
+  };
+  return { db, a: mk('anna'), b: mk('bob'), c: mk('cleo') };
+}
+const KEY = 'key0000000000001';
+
+describe('migration 8', () => {
+  it('an older database keeps its accounts and gets the gifts table and the switch (default on)', () => {
+    const d = new Database(':memory:');
+    d.pragma('foreign_keys = ON');
+    migrate(d, 7);
+    d.prepare("INSERT INTO accounts (username, pw_hash, created_at, age_ok, age_ok_at) VALUES ('Old', 'h', 1, 1, 1)").run();
+    migrate(d);
+    expect(SCHEMA_VERSION).toBeGreaterThanOrEqual(8);
+    expect(d.prepare("SELECT gifts_off AS off FROM accounts WHERE username = 'Old'").get()).toEqual({ off: 0 });
+    expect(d.prepare('SELECT COUNT(*) AS n FROM gifts').get()).toEqual({ n: 0 });
+  });
+});
+
+describe('send', () => {
+  it('a replay of the same key answers the same gift, even when the switch went off meanwhile', () => {
+    const { db, a, b } = freshDb();
+    const r1 = sendGift(db, a, { to: 'Bob Inn', item: TURNIP, key: KEY }, true, now);
+    expect(r1.ok).toBe(true);
+    const r2 = sendGift(db, a, { to: 'Bob Inn', item: TURNIP, key: KEY }, false, now + 5);
+    expect(r2).toEqual(r1);
+    expect(giftBox(db, b, now).gifts).toHaveLength(1);
+  });
+  it('refusals: off, bad key, no such name, self, blocked items, daily cap', () => {
+    const { db, a } = freshDb();
+    expect(sendGift(db, a, { to: 'Bob Inn', item: TURNIP, key: KEY }, false, now)).toEqual({ ok: false, error: 'off' });
+    expect(sendGift(db, a, { to: 'Bob Inn', item: TURNIP, key: 'x' }, true, now)).toEqual({ ok: false, error: 'bad_request' });
+    expect(sendGift(db, a, { to: 'Nobody', item: TURNIP, key: KEY }, true, now)).toEqual({ ok: false, error: 'not_found' });
+    expect(sendGift(db, a, { to: 'anna inn', item: TURNIP, key: KEY }, true, now)).toEqual({ ok: false, error: 'self' });
+    for (const item of [{ kind: 'material', id: 'crystal' }, { kind: 'material', id: 'carnival_ticket' }, { kind: 'gold' }, { kind: 'material', id: 'gems' }, { kind: 'furniture', typeId: 'slime_jar' }]) {
+      expect(sendGift(db, a, { to: 'Bob Inn', item, key: KEY }, true, now)).toEqual({ ok: false, error: 'blocked' });
+    }
+    for (let i = 0; i < GIFT_DAILY_MAX; i++) expect(sendGift(db, a, { to: 'Bob Inn', item: TURNIP, key: `daykey00000000${i}0` }, true, now).ok).toBe(true);
+    expect(sendGift(db, a, { to: 'Cleo Inn', item: TURNIP, key: 'nextkey000000001' }, true, now)).toEqual({ ok: false, error: 'daily_cap' });
+    // The next UTC day it works again.
+    expect(sendGift(db, a, { to: 'Cleo Inn', item: TURNIP, key: 'nextkey000000001' }, true, now + 86_400_000).ok).toBe(true);
+  });
+  it('the receiver switched gifts off, blocked or muted the giver: all read "gifts_off"', () => {
+    const { db, a, b, c } = freshDb();
+    setGiftsOff(db, b, true);
+    expect(sendGift(db, a, { to: 'Bob Inn', item: TURNIP, key: KEY }, true, now)).toEqual({ ok: false, error: 'gifts_off' });
+    setBlock(db, c, 'anna', true, now);
+    expect(sendGift(db, a, { to: 'Cleo Inn', item: TURNIP, key: KEY }, true, now)).toEqual({ ok: false, error: 'gifts_off' });
+    setGiftsOff(db, b, false);
+    setMute(db, b, a, true, now);
+    expect(sendGift(db, a, { to: 'Bob Inn', item: TURNIP, key: KEY }, true, now)).toEqual({ ok: false, error: 'gifts_off' });
+  });
+});
+
+describe('open exactly once, refuse, expire', () => {
+  it('claim hands out an opened gift again until it is acknowledged, then never', () => {
+    const { db, a, b, c } = freshDb();
+    const s = sendGift(db, a, { to: 'Bob Inn', item: TURNIP, key: KEY }, true, now);
+    if (!s.ok) throw new Error('send');
+    expect(claimGift(db, c, s.id, now)).toEqual({ ok: false, error: 'gone' }); // not Cleo's
+    const c1 = claimGift(db, b, s.id, now);
+    expect(c1.ok && c1.gift).toMatchObject({ id: s.id, from: 'anna Inn', item: TURNIP, state: 'opened', returned: false });
+    expect(claimGift(db, b, s.id, now).ok).toBe(true); // a lost answer: handed out again (the save adds it once by id)
+    expect(giftBox(db, b, now).gifts[0]!.state).toBe('opened');
+    expect(ackGift(db, b, s.id, now).ok).toBe(true);
+    expect(claimGift(db, b, s.id, now)).toEqual({ ok: false, error: 'gone' });
+    expect(giftBox(db, b, now).gifts).toHaveLength(0);
+    expect(ackGift(db, b, s.id, now).ok).toBe(true);
+    expect(refuseGift(db, b, s.id, now)).toEqual({ ok: false, error: 'gone' });
+  });
+  it('refused = back in the giver box as returned; a returned gift cannot be refused again', () => {
+    const { db, a, b } = freshDb();
+    const s = sendGift(db, a, { to: 'Bob Inn', item: TURNIP, key: KEY }, true, now);
+    if (!s.ok) throw new Error('send');
+    expect(refuseGift(db, b, s.id, now).ok).toBe(true);
+    expect(giftBox(db, b, now).gifts).toHaveLength(0);
+    const back = giftBox(db, a, now).gifts;
+    expect(back).toMatchObject([{ id: s.id, returned: true, state: 'pending' }]);
+    expect(refuseGift(db, a, s.id, now)).toEqual({ ok: false, error: 'bad_request' });
+    expect(claimGift(db, a, s.id, now).ok).toBe(true);
+  });
+  it('unopened for 14 days = back to the giver; the giver deleted = gone', () => {
+    const { db, a, b, c } = freshDb();
+    const s1 = sendGift(db, a, { to: 'Bob Inn', item: TURNIP, key: KEY }, true, now);
+    const s2 = sendGift(db, c, { to: 'Bob Inn', item: TURNIP, key: KEY }, true, now);
+    expect(s1.ok && s2.ok).toBe(true);
+    db.prepare('DELETE FROM accounts WHERE id = ?').run(c);
+    expect(expireGifts(db, now + GIFT_EXPIRE_MS - 1)).toBe(0);
+    expect(expireGifts(db, now + GIFT_EXPIRE_MS + 1)).toBe(2);
+    expect(giftBox(db, a, now).gifts).toHaveLength(1);
+    expect(giftBox(db, b, now).gifts).toHaveLength(0);
+  });
+  it('the box never shows the giver account or username, only the public name', () => {
+    const { db, a, b } = freshDb();
+    sendGift(db, a, { to: 'Bob Inn', item: TURNIP, key: KEY }, true, now);
+    const text = JSON.stringify(giftBox(db, b, now));
+    expect(text).toContain('anna Inn');
+    expect(text).not.toMatch(/"anna"|giver_id|receiver_id/);
+  });
+});
+
+describe('HTTP routes behind PB_GIFTS', () => {
+  let close: (() => Promise<void>) | null = null;
+  afterEach(async () => {
+    await close?.();
+    close = null;
+  });
+  async function serve(env: Record<string, string>): Promise<{ base: string; db: Db }> {
+    const db = openDb(':memory:');
+    const config = loadConfig({ PB_BCRYPT_COST: '4', PB_IP_KEY: 'test-key', PB_ORIGINS: 'https://pocketbarrel.com', ...env });
+    const server = createApiServer({ config, db, now: () => now });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    close = () => new Promise<void>((r) => server.close(() => r()));
+    return { base: `http://127.0.0.1:${(server.address() as AddressInfo).port}`, db };
+  }
+  async function user(base: string, name: string): Promise<string> {
+    const r = await fetch(`${base}/api/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username: name, password: 'correct horse', age13: true }) });
+    const token = ((await r.json()) as { token: string }).token;
+    await fetch(`${base}/api/account/public-name`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ name: `${name} Inn` }) });
+    return token;
+  }
+  const post = (base: string, token: string, path: string, body: unknown) =>
+    fetch(base + path, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+
+  it('off: the box says off, a send is 403 off', async () => {
+    const { base } = await serve({});
+    const a = await user(base, 'anna');
+    await user(base, 'bob');
+    const box = (await (await fetch(`${base}/api/gifts`, { headers: { authorization: `Bearer ${a}` } })).json()) as { on: boolean };
+    expect(box.on).toBe(false);
+    const r = await post(base, a, '/api/gifts/send', { to: 'Bob Inn', item: TURNIP, key: KEY });
+    expect(r.status).toBe(403);
+  });
+  it('on: send, box, open, ack, switch; no session = 401', async () => {
+    const { base } = await serve({ PB_GIFTS: '1' });
+    const a = await user(base, 'anna');
+    const b = await user(base, 'bob');
+    expect((await fetch(`${base}/api/gifts`)).status).toBe(401);
+    const s = (await (await post(base, a, '/api/gifts/send', { to: 'Bob Inn', item: TURNIP, key: KEY })).json()) as { id: number };
+    expect(s.id).toBeGreaterThan(0);
+    const box = (await (await fetch(`${base}/api/gifts`, { headers: { authorization: `Bearer ${b}` } })).json()) as { gifts: { id: number; from: string }[] };
+    expect(box.gifts.map((g) => g.from)).toEqual(['anna Inn']);
+    const open = (await (await post(base, b, '/api/gifts/claim', { id: s.id })).json()) as { gift: { item: unknown } };
+    expect(open.gift.item).toEqual(TURNIP);
+    expect((await post(base, b, '/api/gifts/ack', { id: s.id })).status).toBe(200);
+    expect((await post(base, b, '/api/gifts/claim', { id: s.id })).status).toBe(404);
+    expect((await post(base, b, '/api/gifts/settings', { off: true })).status).toBe(200);
+    const again = await post(base, a, '/api/gifts/send', { to: 'Bob Inn', item: TURNIP, key: 'otherkey00000001' });
+    expect(again.status).toBe(409);
+    expect(((await again.json()) as { error: string }).error).toMatch(/gifts_off|daily_cap/);
+  });
+});

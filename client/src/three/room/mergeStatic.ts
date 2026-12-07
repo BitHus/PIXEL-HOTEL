@@ -1,8 +1,17 @@
 // 3D performance: merges static meshes into ONE mesh per material (and shadow flag).
 // Lights, flames (kit.flames), instanced meshes and any subtree marked userData.dynamic = true are never merged.
+// GH-NEXT LITE MERGE (opt-in, the Grand Hotel's shared rooms): rounded boxes keep their round edge with ONE segment instead of two
+// (108 instead of 300 triangles; the bevel is 1-2 screen px), and the shadow is cast by ONE coarse proxy per side (plain boxes, 8-sided
+// cylinders, 20-face balls) drawn only into the shadow map (its own layer, seen only by the shadow camera), so the detailed meshes cast none.
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { flames } from '../kit.ts';
+
+export interface MergeOptions {
+  /** Lite merge: one-segment rounding + a coarse shadow proxy (see the header). */
+  lite?: boolean;
+}
 
 /** The meshes under root that may be merged. */
 export function staticMeshes(root: THREE.Object3D): THREE.Mesh[] {
@@ -17,22 +26,160 @@ export function staticMeshes(root: THREE.Object3D): THREE.Mesh[] {
   return found;
 }
 
-/** Adds merged copies of `meshes` (world matrices must be current) to `into`, in into's space. Returns the new meshes. */
-export function mergeInto(meshes: readonly THREE.Mesh[], into: THREE.Object3D): THREE.Mesh[] {
+type Params = Record<string, number | boolean>;
+const liteCache = new Map<string, THREE.BufferGeometry>();
+const cached = (key: string, make: () => THREE.BufferGeometry): THREE.BufferGeometry => {
+  let g = liteCache.get(key);
+  if (!g) liteCache.set(key, (g = make()));
+  return g;
+};
+
+/** The geometry drawn in a lite merge: a two-segment rounded box becomes a one-segment one; anything else stays. Exported for the tests. */
+export function liteLook(src: THREE.BufferGeometry): THREE.BufferGeometry {
+  const p = (src as THREE.BufferGeometry & { parameters?: Params }).parameters;
+  if (src.type !== 'RoundedBoxGeometry' || !p || (p.segments as number) <= 1) return src;
+  const { width: w, height: h, depth: d, radius: r } = p as Record<string, number>;
+  return cached(`rb:${w}:${h}:${d}:${r}`, () => new RoundedBoxGeometry(w, h, d, 1, r));
+}
+
+/** The coarse stand-in that casts the shadow of `src` (same size and place). Exported for the tests. */
+export function shadowShape(src: THREE.BufferGeometry): THREE.BufferGeometry {
+  const p = (src as THREE.BufferGeometry & { parameters?: Params }).parameters as Record<string, number> | undefined;
+  if (!p) return src.type === 'BufferGeometry' ? clusterShape(src) : src;
+  if (src.type === 'RoundedBoxGeometry' || src.type === 'BoxGeometry') return cached(`b:${p.width}:${p.height}:${p.depth}`, () => new THREE.BoxGeometry(p.width, p.height, p.depth));
+  if (src.type === 'CylinderGeometry' && (p.radialSegments! > 8 || p.heightSegments! > 1))
+    return cached(`c:${p.radiusTop}:${p.radiusBottom}:${p.height}:${p.openEnded}:${p.thetaStart}:${p.thetaLength}`, () =>
+      new THREE.CylinderGeometry(p.radiusTop, p.radiusBottom, p.height, Math.min(8, p.radialSegments!), 1, Boolean(p.openEnded), p.thetaStart, p.thetaLength),
+    );
+  if (src.type === 'IcosahedronGeometry' && p.detail! > 0) return cached(`i:${p.radius}`, () => new THREE.IcosahedronGeometry(p.radius, 0));
+  return src;
+}
+
+/** Grid (units) a baked model's shadow stand-in snaps to: about one shadow-map texel at the medium tier (40 units / 1024). */
+export const SHADOW_GRID = 0.04;
+const clustered = new WeakMap<THREE.BufferGeometry, THREE.BufferGeometry>();
+
+/**
+ * VERTEX CLUSTERING for a baked (already merged) model part: every corner snaps to a SHADOW_GRID lattice, triangles that collapse
+ * (two corners on one point) and repeats are dropped. Rounded edges and small bevels vanish, the outline stays within one grid step.
+ * Position only. Cached per source geometry (model clones share theirs). Exported for the tests.
+ */
+export function clusterShape(src: THREE.BufferGeometry, grid = SHADOW_GRID): THREE.BufferGeometry {
+  const had = grid === SHADOW_GRID ? clustered.get(src) : undefined;
+  if (had) return had;
+  const pos = src.attributes.position as THREE.BufferAttribute;
+  const idx = src.index;
+  const n = idx ? idx.count : pos.count;
+  const out: number[] = [];
+  const seen = new Set<string>();
+  const q: number[] = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+  const keys: string[] = ['', '', ''];
+  for (let t = 0; t + 2 < n; t += 3) {
+    for (let k = 0; k < 3; k++) {
+      const v = idx ? idx.getX(t + k) : t + k;
+      const x = Math.round(pos.getX(v) / grid);
+      const y = Math.round(pos.getY(v) / grid);
+      const z = Math.round(pos.getZ(v) / grid);
+      q[k * 3] = x;
+      q[k * 3 + 1] = y;
+      q[k * 3 + 2] = z;
+      keys[k] = `${x},${y},${z}`;
+    }
+    if (keys[0] === keys[1] || keys[1] === keys[2] || keys[0] === keys[2]) continue;
+    // The same triangle with the same winding (rotated start) counts once.
+    const r = keys[0]! < keys[1]! && keys[0]! < keys[2]! ? 0 : keys[1]! < keys[2]! ? 1 : 2;
+    const key = `${keys[r]}|${keys[(r + 1) % 3]}|${keys[(r + 2) % 3]}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    for (let i = 0; i < 9; i++) out.push(q[i]! * grid);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(out, 3));
+  if (grid === SHADOW_GRID) clustered.set(src, g);
+  return g;
+}
+
+/** Only the sun's shadow camera sees this layer (core/stage.ts): a proxy costs nothing in the main pass. */
+export const SHADOW_ONLY_LAYER = 1;
+
+/** Writes nothing even if a camera sees the layer. One per face side, so planes keep their two-sided shadow. */
+const proxyMats = new Map<THREE.Side, THREE.Material>();
+function proxyMaterial(side: THREE.Side): THREE.Material {
+  let m = proxyMats.get(side);
+  if (!m) proxyMats.set(side, (m = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side })));
+  return m;
+}
+
+/**
+ * PALETTE BATCH (lite): a plain lit colour (MeshStandardMaterial with no map, no glow, not see-through, no shader hook) is drawn by ONE
+ * shared vertex-colour material per finish (roughness, metalness, side, flat): the colour moves into the vertices (linear, as three keeps
+ * material colours), so the picture is the same and a dozen colours cost one draw call. Null = keep the material. Exported for the tests.
+ */
+export function paletteFinish(m: THREE.Material): string | null {
+  if (m.type !== 'MeshStandardMaterial') return null;
+  const s = m as THREE.MeshStandardMaterial;
+  if (s.transparent || s.opacity < 1 || s.vertexColors || s.alphaTest > 0 || s.wireframe || s.map || s.emissiveMap || s.normalMap || s.roughnessMap || s.metalnessMap || s.aoMap || s.lightMap || s.alphaMap || s.bumpMap || s.displacementMap || s.envMap) return null;
+  if (s.emissive.getHex() !== 0 || s.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile || s.userData.ownTexture) return null;
+  return `${s.roughness}:${s.metalness}:${s.side}:${s.flatShading}:${s.fog}:${s.depthWrite}:${s.depthTest}`;
+}
+const paletteMats = new Map<string, THREE.MeshStandardMaterial>();
+function paletteMaterial(finish: string, like: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  let m = paletteMats.get(finish);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: like.roughness, metalness: like.metalness, side: like.side, flatShading: like.flatShading, fog: like.fog });
+    paletteMats.set(finish, m);
+  }
+  return m;
+}
+function paint(geo: THREE.BufferGeometry, c: THREE.Color): void {
+  const n = (geo.attributes.position as THREE.BufferAttribute).count;
+  const a = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    a[i * 3] = c.r;
+    a[i * 3 + 1] = c.g;
+    a[i * 3 + 2] = c.b;
+  }
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(a, 3));
+}
+
+/** A copy of `src` placed by `matrix`, non-indexed, with only the attributes in `keep` (uv filled with zeros when kept but missing). */
+function placed(src: THREE.BufferGeometry, matrix: THREE.Matrix4, keepUv: boolean): THREE.BufferGeometry {
+  const geo = src.index ? src.toNonIndexed() : src.clone();
+  for (const name of Object.keys(geo.attributes)) if (name !== 'position' && (!keepUv || (name !== 'normal' && name !== 'uv'))) geo.deleteAttribute(name);
+  if (keepUv && !geo.attributes.uv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((geo.attributes.position as THREE.BufferAttribute).count * 2), 2));
+  geo.applyMatrix4(matrix);
+  return geo;
+}
+
+/**
+ * Adds merged copies of `meshes` (world matrices must be current) to `into`, in into's space. Returns the new meshes (a lite merge's
+ * shadow proxies are added to `into` too, marked userData.shadowProxy, but not returned).
+ */
+export function mergeInto(meshes: readonly THREE.Mesh[], into: THREE.Object3D, opts: MergeOptions = {}): THREE.Mesh[] {
+  const lite = opts.lite === true;
   into.updateMatrixWorld(true);
   const inv = into.matrixWorld.clone().invert();
   const groups = new Map<string, { mat: THREE.Material; cast: boolean; receive: boolean; geos: THREE.BufferGeometry[] }>();
+  const proxies = new Map<THREE.Side, THREE.BufferGeometry[]>();
   const m = new THREE.Matrix4();
   for (const o of meshes) {
     const src = o.geometry as THREE.BufferGeometry;
-    const geo = src.index ? src.toNonIndexed() : src.clone();
-    for (const name of Object.keys(geo.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'uv') geo.deleteAttribute(name);
-    if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((geo.attributes.position as THREE.BufferAttribute).count * 2), 2));
-    geo.applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld));
     const mat = o.material as THREE.Material;
-    const key = `${mat.uuid}:${o.castShadow}:${o.receiveShadow}`;
+    m.multiplyMatrices(inv, o.matrixWorld);
+    const geo = placed(lite ? liteLook(src) : src, m, true);
+    // Lite: the shadow goes to the proxy, so casting and non-casting parts of one material share a batch.
+    const cast = o.castShadow && !(lite && !(mat as THREE.MeshStandardMaterial).transparent);
+    if (lite && o.castShadow && !(mat as THREE.MeshStandardMaterial).transparent) {
+      let list = proxies.get(mat.side);
+      if (!list) proxies.set(mat.side, (list = []));
+      list.push(placed(shadowShape(src), m, false));
+    }
+    const finish = lite ? paletteFinish(mat) : null;
+    if (finish) paint(geo, (mat as THREE.MeshStandardMaterial).color);
+    const drawn = finish ? paletteMaterial(finish, mat as THREE.MeshStandardMaterial) : mat;
+    const key = `${drawn.uuid}:${cast}:${o.receiveShadow}`;
     let g = groups.get(key);
-    if (!g) groups.set(key, (g = { mat, cast: o.castShadow, receive: o.receiveShadow, geos: [] }));
+    if (!g) groups.set(key, (g = { mat: drawn, cast, receive: o.receiveShadow, geos: [] }));
     g.geos.push(geo);
   }
   const out: THREE.Mesh[] = [];
@@ -46,14 +193,26 @@ export function mergeInto(meshes: readonly THREE.Mesh[], into: THREE.Object3D): 
     into.add(mesh);
     out.push(mesh);
   }
+  for (const [side, geos] of proxies) {
+    const merged = mergeGeometries(geos, false);
+    for (const x of geos) x.dispose();
+    if (!merged) continue;
+    const proxy = new THREE.Mesh(merged, proxyMaterial(side));
+    proxy.castShadow = true;
+    proxy.receiveShadow = false;
+    proxy.userData.shadowProxy = true;
+    proxy.layers.set(SHADOW_ONLY_LAYER);
+    proxy.raycast = () => {};
+    into.add(proxy);
+  }
   return out;
 }
 
 /** Merges root's static meshes in place (the originals leave the scene). Returns the draw calls saved. */
-export function mergeStatic(root: THREE.Object3D): number {
+export function mergeStatic(root: THREE.Object3D, opts: MergeOptions = {}): number {
   root.updateMatrixWorld(true);
   const found = staticMeshes(root);
-  const made = mergeInto(found, root);
+  const made = mergeInto(found, root, opts);
   for (const o of found) o.removeFromParent();
   return found.length - made.length;
 }

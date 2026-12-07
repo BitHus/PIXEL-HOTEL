@@ -93,15 +93,41 @@ body.in-mine3d .guide-pointer {
   margin-top: 8px;
 }
 
-/* RT3 TODAY'S SEAM: the day's seam line (plain, the artist may restyle). */
+/* RT3 TODAY'S SEAM: the day's seam as a small card (the same card as today's crypt, dailyCrypt3d.css), with the ore's colour as a gem
+   mark, and the same mark on the lift button of that depth. */
 .mine-lift-today {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 2px solid #5a6988;
+  border-radius: 8px;
+  background: rgba(38, 43, 68, 0.55);
   font-weight: 700;
+}
+
+.seam-iron {
+  --seam: #e8b796;
+}
+
+.seam-mithril {
+  --seam: #2ce8f5;
+}
+
+.mine-lift-gem {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--seam, #feae34);
+  box-shadow: inset 2px 2px 0 rgba(255, 255, 255, 0.55), 0 0 0 1px #181425, 0 0 6px var(--seam, #feae34);
+  transform: rotate(45deg);
 }
 
 .mine-lift-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 10px 6px;
+  margin-top: 4px;
 }
 
 .mine-lift-btn {
@@ -111,4 +137,26 @@ body.in-mine3d .guide-pointer {
 
 .mine-lift-btn.on {
   outline: 2px solid #feae34;
+}
+
+.mine-lift-btn.seam {
+  position: relative;
+}
+
+/* The mark sits on the button's top edge, so every depth keeps the same label and height. */
+.mine-lift-mark {
+  position: absolute;
+  top: -9px;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #181425;
+  box-shadow: inset 0 0 0 1px var(--seam, #feae34);
+  color: var(--seam, #feae34);
+  font-size: 11px;
+  line-height: 14px;
+  pointer-events: none;
 }

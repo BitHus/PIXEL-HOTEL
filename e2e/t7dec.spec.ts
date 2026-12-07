@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 test.use({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2, serviceWorkers: 'block' });
 
 async function newGame(page: Page): Promise<void> {
-  await page.goto(process.env.PH_URL ? `${process.env.PH_URL}?e2e` : '/three.html?e2e');
+  await page.goto(process.env.PH_URL ? `${process.env.PH_URL}?e2e&stage=0` : '/three.html?e2e&stage=0');
   await page.getByLabel('Display name').fill('Tess');
   await page.getByText('Next: your room').click();
   await page.getByText('Open my tavern').click();

@@ -1,4 +1,4 @@
-// LIVELY WORLDS flags: all five default OFF; ?life=1 turns all on, ?life=0 all off, anything else keeps the config values.
+// LIVELY WORLDS flags: all five default ON (8 Dec); ?life=1 turns all on, ?life=0 all off, anything else keeps the config values.
 import { describe, expect, it } from 'vitest';
 import { AREA_SOUND_ENABLED, DAILY_FINDS_ENABLED, LAND_JOBS_ENABLED, REALM_LIFE_ENABLED, SKY_CLOCK_ENABLED } from '../config/realmLife.ts';
 import { LIFE_FLAGS_DEFAULT, lifeFlagsOf } from './lifeFlags.ts';
@@ -7,9 +7,9 @@ const OFF = { life: false, finds: false, jobs: false, sound: false, sky: false }
 const ON = { life: true, finds: true, jobs: true, sound: true, sky: true };
 
 describe('lifeFlagsOf', () => {
-  it('the live flags are all off until the owner has looked (plan 3)', () => {
-    expect([REALM_LIFE_ENABLED, DAILY_FINDS_ENABLED, LAND_JOBS_ENABLED, AREA_SOUND_ENABLED, SKY_CLOCK_ENABLED]).toEqual([false, false, false, false, false]);
-    expect(lifeFlagsOf(null)).toEqual(OFF);
+  it('the live flags are all on (owner YES, tester SO2)', () => {
+    expect([REALM_LIFE_ENABLED, DAILY_FINDS_ENABLED, LAND_JOBS_ENABLED, AREA_SOUND_ENABLED, SKY_CLOCK_ENABLED]).toEqual([true, true, true, true, true]);
+    expect(lifeFlagsOf(null)).toEqual(ON);
   });
   it('?life=1 turns all five on (LW7 sky included), ?life=0 all five off, other values keep the defaults', () => {
     const mixed = { life: true, finds: false, jobs: true, sound: false, sky: true };

@@ -4,7 +4,7 @@ const URL0 = process.env.PB_URL ?? '';
 test.skip(!URL0, 'set PB_URL to a 3D build');
 
 async function newGame(page: Page): Promise<void> {
-  await page.goto(`${URL0}?e2e`);
+  await page.goto(`${URL0}?e2e&stage=0`);
   await page.getByLabel('Display name').fill('Tess');
   await page.getByText('Next: your room').click();
   await page.getByText('Open my tavern').click();

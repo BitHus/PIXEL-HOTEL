@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { squareScene } from '@pixel-hotel/shared';
 import * as THREE from 'three';
-import { housePools, isNightSky, nightPools, poolGeometry, puddlePools, TAVERN_DOOR, WINDOW_EVERY } from './townNight3d.ts';
+import { TOWN_POOL_CAP } from '@pixel-hotel/shared';
+import { createTownNight, housePools, isNightSky, nightPools, poolGeometry, puddlePools, TAVERN_DOOR, townTarget, WINDOW_EVERY } from './townNight3d.ts';
 
 describe('town night pools (TN1)', () => {
   const scene = squareScene();
@@ -43,5 +44,42 @@ describe('town night pools (TN1)', () => {
     const p = puddlePools(scene, (c, r) => c > 2 && r > 2 && c < 20 && r < 20, 48, 36);
     expect(p.length).toBeGreaterThanOrEqual(lamps);
     expect(p.length).toBeLessThanOrEqual(16 + lamps);
+  });
+  it('SQ6: pool vertex colours are softened and never pass the cap (never white on pale stone)', () => {
+    const col = poolGeometry(nightPools(scene)).getAttribute('color');
+    for (let i = 0; i < col.count * 3; i++) expect(col.array[i]!).toBeLessThanOrEqual(TOWN_POOL_CAP + 1e-6);
+  });
+  it('SQ6: the stage night toggle wins over the hour; no hour = honey day or night', () => {
+    expect(townTarget(true, 12).key).toBe('night');
+    expect(townTarget(false, null).key).toBe('day');
+    expect(townTarget(true, null).key).toBe('night');
+    expect(townTarget(false, 6.5).key).toBe('dawn');
+    expect(townTarget(false, 19.5).key).toBe('dusk');
+  });
+  it('SQ6: grades the stage sky and lights while open, follows a stage night toggle, and gives the stage its own back on dispose', () => {
+    const sc = new THREE.Scene();
+    const hemi = new THREE.HemisphereLight('#6f7fc4', '#2a1a24', 1.5);
+    const sun = new THREE.DirectionalLight('#8ea4ff', 1.1);
+    sc.add(hemi, sun);
+    const stageBg = new THREE.Color('#141a33');
+    sc.background = stageBg;
+    const parent = new THREE.Group();
+    sc.add(parent);
+    const n = createTownNight(parent, scene, 48, false, () => true, 36, () => null);
+    n.update(0.016, 0, true);
+    expect(sc.background).not.toBe(stageBg);
+    expect(n.night).toBe(true);
+    // The stage switches to day (a NEW colour object, its day lights): the town follows to the honey day.
+    sc.background = new THREE.Color('#8fc9ee');
+    hemi.color.set('#fff4e0');
+    hemi.intensity = 1.7;
+    for (let i = 0; i < 300; i++) n.update(0.05, i * 0.05, true);
+    expect(n.night).toBe(false);
+    expect(isNightSky(sc.background)).toBe(false);
+    const dayBg = new THREE.Color('#8fc9ee');
+    n.dispose();
+    expect((sc.background as THREE.Color).getHex()).toBe(dayBg.getHex());
+    expect(hemi.color.getHex()).toBe(new THREE.Color('#fff4e0').getHex());
+    expect(hemi.intensity).toBe(1.7);
   });
 });

@@ -1,21 +1,21 @@
 import { START_LOOK, type LiveServerMessage } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import { LiveSocket, type SocketLike } from './liveSocket.ts';
-import { onlineTestConfig } from './onlineConfig.ts';
+import { onlineConfig } from './onlineConfig.ts';
 import { PresenceStore } from './presence.ts';
 
 const look = { ...START_LOOK };
 
-describe('online test flag', () => {
-  it('off unless VITE_ONLINE_TEST=1 AND the cloud flags; wss for https', () => {
-    expect(onlineTestConfig({})).toBeNull();
-    expect(onlineTestConfig({ VITE_ONLINE_TEST: '1' })).toBeNull();
-    expect(onlineTestConfig({ VITE_CLOUD_SAVE: '1', VITE_SERVER_URL: 'https://server.pocketbarrel.com' })).toBeNull();
-    expect(onlineTestConfig({ VITE_ONLINE_TEST: '1', VITE_CLOUD_SAVE: '1', VITE_SERVER_URL: 'https://server.pocketbarrel.com/' })).toEqual({
+describe('online config (part of every cloud build, owner 7 Dec late)', () => {
+  it('on with the cloud flags, off without them or with VITE_ONLINE=0; wss for https', () => {
+    expect(onlineConfig({})).toBeNull();
+    expect(onlineConfig({ VITE_CLOUD_SAVE: '1' })).toBeNull();
+    expect(onlineConfig({ VITE_CLOUD_SAVE: '1', VITE_SERVER_URL: 'https://server.pocketbarrel.com/' })).toEqual({
       baseUrl: 'https://server.pocketbarrel.com',
       wsUrl: 'wss://server.pocketbarrel.com/ws',
     });
-    expect(onlineTestConfig({ VITE_ONLINE_TEST: '1', VITE_CLOUD_SAVE: '1', VITE_SERVER_URL: 'http://localhost:8080' })?.wsUrl).toBe('ws://localhost:8080/ws');
+    expect(onlineConfig({ VITE_ONLINE: '0', VITE_CLOUD_SAVE: '1', VITE_SERVER_URL: 'https://server.pocketbarrel.com' })).toBeNull();
+    expect(onlineConfig({ VITE_CLOUD_SAVE: '1', VITE_SERVER_URL: 'http://localhost:8080' })?.wsUrl).toBe('ws://localhost:8080/ws');
   });
 });
 

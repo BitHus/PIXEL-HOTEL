@@ -1,7 +1,7 @@
 // U1/C17: rig tables, ramps, walk frame from distance, the layer plan.
 import { describe, expect, it } from 'vitest';
 import { BLINK_CLOSED_MS, BLINK_MAX_MS, BLINK_MIN_MS, LOOK_COLORS, WALK_FRAME_PX, WALK_FRAMES } from './config.ts';
-import { CLOTHING, HATS, lookAllowed } from './clothing.ts';
+import { CLOTHING, HATS, STARTER_WARDROBE, lookAllowed } from './clothing.ts';
 import type { AvatarLook } from './avatar.ts';
 import { PALETTE_NAMES } from './palette.ts';
 import {
@@ -87,8 +87,8 @@ describe('avatarLayers', () => {
       }
     }
     expect(lookAllowed({ ...look, outer: 'cloak' }, [])).toBe(false);
-    expect(lookAllowed({ ...look, outer: 'cloak' }, ['tunic', 'cloak'])).toBe(true);
-    expect(lookAllowed(look, ['tunic'])).toBe(true);
+    expect(lookAllowed({ ...look, outer: 'cloak' }, [...STARTER_WARDROBE, 'cloak'])).toBe(true);
+    expect(lookAllowed(look, STARTER_WARDROBE)).toBe(true);
   });
   it('hat hides: front, all, none', () => {
     expect(HATS.find((h) => h.id === 'straw_hat')!.hides).toBe('front');

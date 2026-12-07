@@ -1,17 +1,17 @@
 // ---------- LIVELY WORLDS first slice (docs/PLAN-LIVELY-WORLDS-4DEC.md 3; owner YES 4 Dec, LW-Q1..Q5) ----------
-// Four kill switches, all OFF until the tester pass and the owner's look. `?life=1` in the address turns all four on for that page
+// Five kill switches, ON since 8 Dec (owner YES; tester SO2: safe). `?life=1` in the address turns all of them on for that page
 // (realm/lifeFlags.ts lifeFlagsOf, read by client/src/api/lifeFlags.ts); `?life=0` forces them off.
 
 /** LW1 MEADOW LIFE (butterflies, fireflies, dragonflies; later LW6 critters, LW9 road folk, LW10 looks). Draw only. */
-export const REALM_LIFE_ENABLED = false;
-/** LW3 DAILY WILD FINDS (realm/dailyFinds.ts): 3 seeded finds a UTC day, items only. Flips only after the finds art passes the critic. */
-export const DAILY_FINDS_ENABLED = false;
+export const REALM_LIFE_ENABLED = true;
+/** LW3 DAILY WILD FINDS (realm/dailyFinds.ts): 3 seeded finds a UTC day, items only. */
+export const DAILY_FINDS_ENABLED = true;
 /** LW2 LAND JOBS: the daily quests with area 'land' (quests.json) join the pool on a gen 2 island. Inside dailyGemsMax, no new money. */
-export const LAND_JOBS_ENABLED = false;
+export const LAND_JOBS_ENABLED = true;
 /** LW4 AREA SOUND (sound beds by where you stand). Sound only. */
-export const AREA_SOUND_ENABLED = false;
+export const AREA_SOUND_ENABLED = true;
 /** LW7 SKY CLOCK + WEATHER (realm/sky.ts skyAt): the land sky follows the real local hour (owner YES 4 Dec; the night toggle overrides). Looks only. */
-export const SKY_CLOCK_ENABLED = false;
+export const SKY_CLOCK_ENABLED = true;
 
 // ---------- LW7 SKY CLOCK + WEATHER (realm/sky.ts; outdoors only, the indoor light rig never reads it; weather never hurts) ----------
 

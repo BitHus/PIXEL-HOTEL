@@ -373,10 +373,11 @@ async function start(): Promise<void> {
   });
   // HUD CUT (owner 2 Dec): the emote wheel opens from a Menu tile (and T, and the chat drawer's wheel button); its round button is hidden (hud3d.css).
   hud.addToMenu('emotes', 'Emotes', 'Emotes and phrases (T)', () => emotes.open());
-  // ONLINE S1 (online/onlineTile3d.ts): only with VITE_ONLINE_TEST=1 + the cloud flags; else null and nothing is added.
-  const online = setupOnline3d({ env: import.meta.env as Record<string, string>, storage: storage3d, scene: stage.scene, me, look: self.look, roomId: () => view.room.id, away: () => mine.active || crypt.active || realm.active, addToMenu: hud.addToMenu, toast, chat: chatBus, plates: names.plates,
+  // ONLINE (online/onlineTile3d.ts, owner 7 Dec late): part of every cloud-save build (VITE_CLOUD_SAVE=1 + VITE_SERVER_URL); else null and nothing is added.
+  const online = setupOnline3d({ env: import.meta.env as Record<string, string>, storage: storage3d, openAccount: () => { if (panels.open !== 'account') panels.toggle('account'); }, scene: stage.scene, me, look: self.look, roomId: () => view.room.id, away: () => mine.active || crypt.active || realm.active, addToMenu: hud.addToMenu, toast, chat: chatBus, toScreen, plates: names.plates,
     // S2: visit a suite by public name (online/visit3d.ts) + the own suite as a live room.
     shown: () => ({ room: view.room, items: view.items }),
+    wave: () => emotes.play('wave'),
     visits: { api, ui, seats: places.seats, show: places.showData, openSuite: places.openSuite, attach: places.attachVisit },
   });
   await inventory.refresh();
@@ -404,6 +405,7 @@ async function start(): Promise<void> {
     mineOrCrypt: () => mine.active || crypt.active,
     pour: tavern.pour.control,
     ...(glass ? { glass } : {}),
+    ...(online ? { people: online.card } : {}),
     hint: stickHint,
   });
   const { stick, stickWalk } = input;

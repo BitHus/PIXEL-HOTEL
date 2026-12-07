@@ -131,36 +131,62 @@ export function seatUidAt(def: LiveSpaceDef, spot: Point & { index?: number }): 
   return null;
 }
 
-/** The tile's toast for a refusal (S1 test texts). */
+/** The tile's toast for a refusal. */
 export function onlineErrorText(code: LiveErrorCode): string {
   switch (code) {
     case 'not_tester':
-      return 'Not in the test';
+      return 'Online is not open for your account yet';
     case 'no_public_name':
-      return 'Claim a public name first';
+      return 'Choose a public name first (Menu, Online)';
     case 'space_closed':
-      return 'The square is closed';
+      return 'Online is closed right now. You play on your own';
     case 'guest_not_allowed':
-      return 'Guests cannot go online. Save your game with a name first';
+      return 'Make an account to go online (Menu, Online)';
     case 'unauthorized':
       return 'Sign in again (Menu, Account)';
     case 'too_old':
       return 'This game is too old for the server. Reload';
     case 'replaced':
-      return 'Online on another device now';
+      return 'Online in another tab or on another device now';
     case 'space_full':
       return 'This place is full right now';
     case 'server_full':
       return 'The server is full. Try again soon';
     case 'door_closed':
       return 'The door of this room was closed';
+    case 'busy':
+      return 'Wait a moment, then try again';
+    case 'no_member':
+      return 'That player is not here any more';
     default:
       return `Online: ${code.replace(/_/g, ' ')}`;
   }
 }
 
-/** The Menu tile label: 'Online (test)' with a short state. */
-export function onlineTileLabel(on: boolean, status: 'off' | 'connecting' | 'open' | 'waiting' | 'stopped'): string {
-  if (!on) return 'Online (test)';
-  return status === 'open' ? 'Online: on' : status === 'stopped' ? 'Online: stopped' : 'Online: ...';
+/**
+ * ONLINE GATE (owner 7 Dec late: the square and the Grand Hotel entrance are ALWAYS shared once signed in, no toggle): may this device
+ * join a live space now? signed_out / guest = solo as before; held = the server gave a final refusal for THIS session (no name yet,
+ * not open, too old, replaced, unauthorized): no reconnect loop until the session changes or the name is claimed.
+ */
+export type OnlineGate = 'signed_out' | 'guest' | 'held' | 'ready';
+export function onlineGate(s: { token: string | null; guest: boolean; heldFor: string | null }): OnlineGate {
+  if (!s.token) return 'signed_out';
+  if (s.guest) return 'guest';
+  if (s.heldFor !== null && s.heldFor === s.token) return 'held';
+  return 'ready';
+}
+
+/** The Menu tile label: 'Go online' while there is no account on this device, else 'Online'. */
+export function onlineTileLabel(gate: OnlineGate): string {
+  return gate === 'signed_out' || gate === 'guest' ? 'Go online' : 'Online';
+}
+
+/** The status line on the Online card. */
+export function onlineStatusText(gate: OnlineGate, status: 'off' | 'connecting' | 'open' | 'waiting' | 'stopped', name: string | null, last: LiveErrorCode | null, inSpace: boolean): string {
+  if (gate === 'signed_out' || gate === 'guest') return 'You play on your own. Make an account (or log in) to meet other players.';
+  if (!name) return 'Choose a public name to go online.';
+  if (gate === 'held' && last) return onlineErrorText(last);
+  if (!inSpace) return `Online as ${name}. Go to the castle square or the Grand Hotel entrance to meet others.`;
+  if (status === 'open') return `Online as ${name}. Others here can see you.`;
+  return `Online as ${name}: connecting...`;
 }

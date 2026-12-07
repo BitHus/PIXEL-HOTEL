@@ -1,0 +1,19 @@
+{
+  "_help": "STAGED DISCOVERY (shared/src/staging.ts). A new player sees the tavern, the castle square, their hotel room (and the Grand Hotel) and going online. Each entry below unlocks when the tavern's renown reaches `renown` (about 10-13 per guest served, so it follows serving, never waiting days) AND the player level reaches `level` (default 1), or at once when the save shows the thing was already used (first walk-in through a door counts). Order = the order of the New cards (one card at a time). title + line = the New card; how = what to do first (the guide steps that moved out of the first-steps guide). Old saves (no Player.staged) keep everything open.",
+  "ladder": [
+    { "id": "land", "renown": 80, "title": "Your land", "line": "A plot of your own: blocks, seeds and crops for the bar.", "how": "Open Worlds and pick Your land. Hold to punch dirt until a seed drops, plant it on a block, punch the grown plant to harvest." },
+    { "id": "commissions", "renown": 150, "title": "The commission board", "line": "Townsfolk post requests at your tavern. Hand in what they ask for coins and renown.", "how": "Open Menu, then Board." },
+    { "id": "lake", "renown": 220, "title": "Lake and woods", "line": "Fish in the lake and chop trees for wood.", "how": "Open Worlds and pick Lake and woods. Tap the water to cast, tap at the dip, hold to keep the fish in the box." },
+    { "id": "workshop", "renown": 300, "title": "The workshop", "line": "Craft furniture and tools from what you gather.", "how": "Open Menu, then Workshop." },
+    { "id": "crypt", "renown": 400, "title": "The crypt", "line": "Fight your way down for chests and loot.", "how": "Open Worlds and pick The crypt. One hit per tap: go fast." },
+    { "id": "book", "renown": 500, "title": "The Book", "line": "Everything you ever found, and rewards for filling it.", "how": "Open Menu, then Book." },
+    { "id": "cellar", "renown": 560, "level": 2, "title": "The cellar", "line": "Dig a cellar under the tavern: mugs left to ripen on a keg rack sell for more.", "how": "Open Menu, then Room, and dig the cellar." },
+    { "id": "cravings", "renown": 600, "title": "Weekly cravings", "line": "Each week the town craves one drink and one dish. Serve them for a little extra.", "how": "Read the chalkboard by the bar; set your prices at the register." },
+    { "id": "skills", "renown": 700, "level": 2, "title": "Skills", "line": "Every level gives skill points to spend.", "how": "Open Menu, then Skills." },
+    { "id": "mine", "renown": 800, "level": 3, "title": "The mine", "line": "Dig ore in the caves; the forge turns it into bars and gear.", "how": "Open Worlds and pick Mine tunnel." },
+    { "id": "claw", "renown": 950, "title": "The tavern claw", "line": "A daily pile of cute prizes. Skill only: three free tries a day.", "how": "Find the claw machine in your tavern." },
+    { "id": "showcase", "renown": 1100, "title": "Showcase pieces", "line": "Show off your best catch and finds on a curio shelf or plaque.", "how": "Place a showcase piece and fill it." },
+    { "id": "bench", "renown": 1250, "title": "The bench", "line": "Lay things on the workshop bench and find hidden recipes.", "how": "Open Menu, Workshop, then the Bench tab." },
+    { "id": "bardsBeat", "renown": 1400, "title": "The bard's beat", "line": "A bard drops by: tap along to the beat for the room's cheer.", "how": "Wait for the bard in your tavern." }
+  ]
+}

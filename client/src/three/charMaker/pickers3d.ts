@@ -1,7 +1,7 @@
 // 3D character maker: the look pickers, shared by the new-game screen and the Avatar panel. A row of word tabs (Body,
 // Top, Legs, Shoes, plus Hat (no Hair tab since NO HAIR, owner 3 Dec late) and Cloak when one is owned); each tab shows big picture tiles of its pieces (the 3D
 // avatar wearing it, thumbs3d.ts) and one row of colour swatches. Every tap calls onChange at once.
-import { PALETTE, RANK_COLORS, SLOT_FIELD, type AvatarLook } from '@pixel-hotel/shared';
+import { PALETTE, RANK_COLORS, SLOT_FIELD, STARTER_WARDROBE, type AvatarLook } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { optionsFor, tabsFor, withPiece, type TabDef } from './lookOptions.ts';
 import { thumbOf, type Crop } from './thumbs3d.ts';
@@ -20,7 +20,7 @@ export function createPickers3d(onChange: (look: AvatarLook) => void): Pickers3d
   tabs.setAttribute('role', 'tablist');
   const body = el('div', 'cm3d-body');
   let look: AvatarLook | null = null;
-  let unlocked: readonly string[] = [];
+  let unlocked: readonly string[] = STARTER_WARDROBE;
   let tab: TabDef['id'] = 'body';
 
   const set = (next: AvatarLook): void => {

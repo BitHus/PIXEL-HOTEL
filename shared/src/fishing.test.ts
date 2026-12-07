@@ -474,7 +474,8 @@ describe('gems from a catch (step BG4)', () => {
     expect(common.player.wallet.gems).toBe(100 + 4);
     const ultra = bankCatch(s0, caught('ultra_rare'), 1, () => 0)!;
     expect(ultra.player.wallet.gems).toBe(100 + 16);
-    expect(ultra.ledger[ultra.ledger.length - 1]).toMatchObject({ reason: 'fish', gemsDelta: 16 });
+    // (EI-R1: an ultra rare catch also earns the fisher hat, a 'deed' entry after the catch.)
+    expect(ultra.ledger.filter((e) => e.reason === 'fish').at(-1)).toMatchObject({ reason: 'fish', gemsDelta: 16 });
     expect(bankCatch(s0, caught('common'), 1, () => 0.9999)!.player.wallet.gems).toBe(100);
   });
 });

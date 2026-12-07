@@ -47,6 +47,7 @@ async function main(): Promise<void> {
   setSquareFestival(festival);
   const world = buildSquareWorld(squareRoom());
   scene.add(world.group);
+  world.night?.(night); // WT1: the water's night look
   // SQ5: ?closed=1 shows the tavern front's board on CLOSED.
   const v = await api.getSquare();
   const stalls = buildStalls(scene, { ...v, festival, tavern: { ...v.tavern, open: q.get('closed') !== '1' } });

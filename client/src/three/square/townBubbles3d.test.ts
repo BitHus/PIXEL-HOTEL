@@ -1,6 +1,6 @@
 import { SQUARE_BUBBLE_TEXT_PX_MIN, TOWN_LINES } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
-import { BUBBLE_LINE_CHARS, BUBBLE_TEXT_UNITS, bubbleTextPx, bubbleZoomAlpha, wrapBubble } from './townBubbles3d.ts';
+import { BUBBLE_GUIDE_BAND_PX, BUBBLE_LINE_CHARS, bubbleBandAlpha, BUBBLE_TEXT_UNITS, bubbleTextPx, bubbleZoomAlpha, wrapBubble } from './townBubbles3d.ts';
 
 describe('town bubble wrap', () => {
   it('keeps every word, in order, lines within the width', () => {
@@ -41,5 +41,15 @@ describe('SQ2 bubbles hide when zoomed far out (S-21)', () => {
     expect(bubbleZoomAlpha(bubbleTextPx(1, 14, 915))).toBe(1);
     expect(bubbleTextPx(1, 14, 915)).toBeCloseTo(BUBBLE_TEXT_UNITS * 915 / 14);
     expect(bubbleTextPx(1, 0, 915)).toBe(0);
+  });
+});
+
+describe('FIRST MINUTES: bubbles keep out of the guide band', () => {
+  it('full below the band, gone 24 px into it', () => {
+    expect(bubbleBandAlpha(BUBBLE_GUIDE_BAND_PX + 50)).toBe(1);
+    expect(bubbleBandAlpha(BUBBLE_GUIDE_BAND_PX)).toBe(1);
+    expect(bubbleBandAlpha(BUBBLE_GUIDE_BAND_PX - 12)).toBeCloseTo(0.5);
+    expect(bubbleBandAlpha(BUBBLE_GUIDE_BAND_PX - 24)).toBe(0);
+    expect(bubbleBandAlpha(-100)).toBe(0);
   });
 });

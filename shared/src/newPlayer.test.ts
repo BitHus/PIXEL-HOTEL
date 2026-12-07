@@ -1,7 +1,7 @@
 import { tavernSeats } from './tavern.ts';
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_NEW_PLAYER, configForChoice, createNewPlayer, styleKey } from './newPlayer.ts';
-import { CLOTHING, cleanDisplayName, lookAllowed, selectableClothing } from './clothing.ts';
+import { CLOTHING, STARTER_WARDROBE, cleanDisplayName, lookAllowed, selectableClothing } from './clothing.ts';
 import { getRoomShape, shapesFor } from './room.ts';
 import { HOTBAR_SLOTS, START_LOOK } from './config.ts';
 import { canPlace, getFurnitureType } from './furniture.ts';
@@ -74,7 +74,7 @@ describe('createNewPlayer (brief section 9)', () => {
 
   it('writes the start gems and materials to the ledger', () => {
     expect(s.ledger).toEqual([
-      { id: 1, at: 1234, playerId: s.player.id, reason: 'start', goldDelta: 0, gemsDelta: 100, materials: { wood: 4, cloth: 2 } },
+      { id: 1, at: 1234, playerId: s.player.id, reason: 'start', goldDelta: 0, gemsDelta: 100, materials: { wood: 4, cloth: 2 }, clothing: Object.fromEntries(STARTER_WARDROBE.map((id) => [id, 1])) },
     ]);
   });
 });
@@ -90,7 +90,9 @@ describe('a new player from character creation (step 7b)', () => {
     expect(s.look).toEqual({ ...look, hairStyle: 'long', top: 'tunic', bottoms: 'trousers' }); // CH1: only drawn pieces
     expect(s.rooms.find((r) => r.id === s.player.hotelRoomId)).toMatchObject({ shape: 'l_shape', level: 1, kind: 'hotel' });
     expect(s.rooms.find((r) => r.id === s.player.shopRoomId)).toMatchObject({ shape: 'square_shop', level: 1, kind: 'shop' }); // the tavern is always the one fixed shape
-    expect(s.player.unlockedClothing).toEqual([]);
+    // EI-R1: the start clothes are real wardrobe copies (one each), given in the 'start' ledger entry.
+    expect(s.player.wardrobe).toEqual(Object.fromEntries(STARTER_WARDROBE.map((id) => [id, 1])));
+    expect(s.ledger[0]).toMatchObject({ reason: 'start', clothing: Object.fromEntries(STARTER_WARDROBE.map((id) => [id, 1])) });
     expect(s.playerCreated).toBe(false); // the API sets it once the player is made
   });
 

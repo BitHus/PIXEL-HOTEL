@@ -42,14 +42,20 @@ export const BONE_INDEX = Object.fromEntries(BONES.map((b, i) => [b[0], i])) as 
 /** Height of the hip bone at rest (feet at 0). */
 export const HIP_Y = 0.5;
 
-export type MatKind = 'matte' | 'metal' | 'glow';
-const KINDS: MatKind[] = ['matte', 'metal', 'glow'];
+/** EI-A1: sheen / spark / ember are the clothing rarity kinds (blocky/rarityFx.ts); the old body draws them as metal / glow. */
+export type MatKind = 'matte' | 'metal' | 'glow' | 'sheen' | 'spark' | 'ember';
+const KINDS: MatKind[] = ['matte', 'metal', 'glow', 'sheen', 'spark', 'ember'];
 
+const metalMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.5 });
+const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
 /** Shared materials of every avatar (vertex colours carry the palette). */
 export const AVATAR_MATS: Record<MatKind, THREE.Material> = {
   matte: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 }),
-  metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.5 }),
-  glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
+  metal: metalMat,
+  glow: glowMat,
+  sheen: metalMat,
+  spark: glowMat,
+  ember: glowMat,
 };
 
 interface Piece {

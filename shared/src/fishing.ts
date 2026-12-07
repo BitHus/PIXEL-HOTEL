@@ -451,5 +451,5 @@ export function bankCatchResult(state: GameState, s: FishSession, at: number, rn
   }
   if (s.cm !== null && s.cm > (biggest[type.id] ?? 0)) biggest[type.id] = s.cm;
   const player = { ...next.player, biggest, ...(fishRecords ? { fishRecords } : {}) };
-  return { state: grantXp(grantEarnedHats({ ...next, player }), { t: 'fish', rank: s.rank }, at), record };
+  return { state: grantXp(grantEarnedHats({ ...next, player }, at), { t: 'fish', rank: s.rank }, at), record };
 }

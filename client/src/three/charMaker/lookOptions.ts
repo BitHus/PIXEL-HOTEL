@@ -3,7 +3,7 @@
 // colour lists (config LOOK_COLORS). createPlayer / setLook check the result again (lookAllowed).
 // NO HAIR (owner 3 Dec late, ROADMAP L11): no Hair tab; a look keeps its hair style and colour (saves stay valid), the
 // figure draws nothing for them and the random look leaves them as they were.
-import { LOOK_COLORS, SLOT_FIELD, selectableClothing, type AvatarLook, type ClothingSlot, type ClothingType } from '@pixel-hotel/shared';
+import { LOOK_COLORS, SLOT_FIELD, STARTER_WARDROBE, selectableClothing, type AvatarLook, type ClothingSlot, type ClothingType } from '@pixel-hotel/shared';
 
 export type ColorField = 'skin' | 'shirt' | 'legs' | 'shoes';
 
@@ -27,13 +27,13 @@ export const TABS: readonly TabDef[] = [
   { id: 'outer', label: 'Cloak', slot: 'outer', optional: true },
 ];
 
-/** The pieces a player may wear in a slot. */
-export function optionsFor(slot: ClothingSlot, unlocked: readonly string[] = []): ClothingType[] {
+/** The pieces a player may wear in a slot (EI-R1: `unlocked` = the owned ids; missing = the start set a new player gets). */
+export function optionsFor(slot: ClothingSlot, unlocked: readonly string[] = STARTER_WARDROBE): ClothingType[] {
   return selectableClothing(slot, unlocked);
 }
 
 /** The tabs worth showing: an optional slot (hat, cloak) only when at least one piece is wearable. */
-export function tabsFor(unlocked: readonly string[] = []): TabDef[] {
+export function tabsFor(unlocked: readonly string[] = STARTER_WARDROBE): TabDef[] {
   return TABS.filter((t) => !t.optional || (t.slot !== undefined && optionsFor(t.slot, unlocked).length > 0));
 }
 
@@ -46,7 +46,7 @@ export function withPiece(look: AvatarLook, slot: ClothingSlot, id: string): Ava
 }
 
 /** A random look from the free choices; `rng` in [0, 1). Hats, outer pieces and the (undrawn) hair stay as they were. */
-export function randomLook(base: AvatarLook, rng: () => number, unlocked: readonly string[] = []): AvatarLook {
+export function randomLook(base: AvatarLook, rng: () => number, unlocked: readonly string[] = STARTER_WARDROBE): AvatarLook {
   const pick = <T>(xs: readonly T[]): T => xs[Math.min(xs.length - 1, Math.floor(rng() * xs.length))]!;
   const style = (slot: 'top' | 'bottoms'): string => pick(optionsFor(slot, unlocked)).id;
   return {

@@ -11,6 +11,7 @@ import { createRoomPanel } from '../../ui/roomPanel.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 import { worldTypePicker } from './worldTypePicker3d.ts';
+import { stageOpen } from './stageStore.ts';
 
 export interface Room3dHooks {
   api: GameAPI;
@@ -87,7 +88,7 @@ export function setupRoom3d(h: Room3dHooks): Room3d {
     const [p, tavern] = await Promise.all([api.getPlayer(), room.kind === 'shop' ? api.getTavern() : Promise.resolve(null)]);
     gems = p.wallet.gems;
     const stars = room.kind === 'hotel' ? roomScore(room, h.items()) : null;
-    panel.refresh(room, gems, p.unlockedStyles, tavern ? tavern.appeal : null, stars, { tavernId: p.shopRoomId, cellarId: p.cellarRoomId, playerLevel: p.level }, room.kind === 'hotel' || room.kind === 'shop' ? themeLine(room, h.items()) : null);
+    panel.refresh(room, gems, p.unlockedStyles, tavern ? tavern.appeal : null, stars, { tavernId: p.shopRoomId, cellarId: p.cellarRoomId, playerLevel: p.level, cellarHidden: !stageOpen('cellar') }, room.kind === 'hotel' || room.kind === 'shop' ? themeLine(room, h.items()) : null);
     // TW0: the world type chips (suite only), from the stored room (the drawn one may be older than the last tag change).
     const stored = (await api.getRoom(room.id)) ?? room;
     const picker = worldTypePicker(stored, { api, changed: () => void draw(), refused: () => toast('That room cannot carry a world type.') });

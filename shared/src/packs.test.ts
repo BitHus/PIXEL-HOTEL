@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { PACKS, RANK_WEIGHTS, SAVE_VERSION, START_GEMS } from './config.ts';
 import { BLOCK_TYPES } from './blockTypes.ts';
-import { CLOTHING } from './clothing.ts';
+import { CLOTHING, STARTER_WARDROBE } from './clothing.ts';
 import { FURNITURE_TYPES } from './furniture.ts';
 import { isValidIcon } from './icons.ts';
 import { applyChange } from './ledger.ts';
@@ -15,6 +15,7 @@ import { RANKS } from './ranks.ts';
 import { readSave, toSaveText } from './save.ts';
 import { seededRng } from './rng.ts';
 import { ledgerGold, ledgerMaterials } from './testState.ts';
+import { ownedClothing, wardrobeSpares } from './wardrobe.ts';
 import type { GameState } from './gameState.ts';
 import type { Rank, Rng } from './types.ts';
 
@@ -47,8 +48,10 @@ describe('the pack data', () => {
       expect(isValidIcon(c.icon)).toBe(true);
     }
     const pool = packPool('clothing');
-    expect(pool.length).toBeGreaterThanOrEqual(15);
+    // EI-R1: hair (3D draws none) and the tunic (everyone holds one) are out; 10 visible pieces until EI-R2 adds new ones.
+    expect(pool.length).toBeGreaterThanOrEqual(10);
     for (const i of pool) expect(CLOTHING.find((c) => c.id === i.id)!.free).toBe(false);
+    for (const i of pool) expect(CLOTHING.find((c) => c.id === i.id)!.slot).not.toBe('hair');
     const ids = new Set([...MATERIAL_TYPES.map((m) => m.id as string), ...FURNITURE_TYPES.map((f) => f.id)]);
     for (const c of CLOTHING) expect(ids.has(c.id)).toBe(false);
     expect(new Set(CLOTHING.map((c) => c.id)).size).toBe(CLOTHING.length);
@@ -72,12 +75,14 @@ describe('packOdds (the card)', () => {
 
   it('is RANK_WEIGHTS times the pack multiplier', () => {
     const rare = Object.fromEntries(packOdds(getPack('rare_clothes')!).map((r) => [r.rank, r.percent]));
-    const total = RANK_WEIGHTS.rare + RANK_WEIGHTS.ultra_rare + RANK_WEIGHTS.legendary;
     expect(rare.common).toBeUndefined();
-    expect(rare.rare).toBeCloseTo((RANK_WEIGHTS.rare / total) * 100, 6);
-    expect(rare.legendary).toBeCloseTo((RANK_WEIGHTS.legendary / total) * 100, 6);
+    const m = getPack('rare_clothes')!.rankWeights;
+    const total = RANK_WEIGHTS.rare * m.rare! + RANK_WEIGHTS.ultra_rare * m.ultra_rare! + RANK_WEIGHTS.legendary * m.legendary!;
+    expect(rare.rare).toBeCloseTo(((RANK_WEIGHTS.rare * m.rare!) / total) * 100, 6);
+    expect(rare.legendary).toBeCloseTo(((RANK_WEIGHTS.legendary * m.legendary!) / total) * 100, 6);
+    const c = getPack('common_clothes')!.rankWeights;
     const common = Object.fromEntries(packOdds(getPack('common_clothes')!).map((r) => [r.rank, r.percent]));
-    expect(common.common).toBeCloseTo((RANK_WEIGHTS.common / (RANK_WEIGHTS.common + RANK_WEIGHTS.rare * 0.5)) * 100, 6);
+    expect(common.common).toBeCloseTo((RANK_WEIGHTS.common * c.common!) / (RANK_WEIGHTS.common * c.common! + RANK_WEIGHTS.rare * c.rare!) * 100, 6);
   });
 
   it('passes the chance of a rank with no item on to the next lower rank, like openPack does', () => {
@@ -103,7 +108,7 @@ describe('openPack: the odds over many packs', () => {
   it('a fixed rng gives a fixed result: the lowest roll is the first common item', () => {
     const r = openPack(withGems(2000), 'common_clothes', seq(0, 0), 2)!;
     expect(r.finds).toHaveLength(PACKS.common_clothes.rolls);
-    for (const f of r.finds) expect(f).toMatchObject({ id: 'braids', rank: 'common', kind: 'clothing' });
+    for (const f of r.finds) expect(f).toMatchObject({ id: 'hoodie', rank: 'common', kind: 'clothing' });
   });
 
   it('a block pack gives blocks and a seeds pack gives seeds, stacked in materials', () => {
@@ -149,45 +154,46 @@ describe('openPack: the buy', () => {
   });
 });
 
-describe('duplicates: spares', () => {
-  it('the first copy unlocks the piece, the next ones are spares (also inside one pack)', () => {
+describe('duplicates: every copy counts (EI-R1 wardrobe)', () => {
+  it('each roll is one more wardrobe copy (also inside one pack); spares = the copies past the first', () => {
     const r = openPack(withGems(2000), 'common_clothes', seq(0, 0), 2)!;
     const p = r.state.player;
-    expect(p.unlockedClothing).toEqual(['braids']);
-    expect(p.clothingSpares).toEqual({ braids: PACKS.common_clothes.rolls - 1 });
+    expect(p.wardrobe.hoodie).toBe(PACKS.common_clothes.rolls);
+    expect(wardrobeSpares(p).hoodie).toBe(PACKS.common_clothes.rolls - 1);
     expect(r.finds.map((f) => [f.isNew, f.copies])).toEqual([[true, 1], [false, 2], [false, 3]]);
-    expect(copiesOwned(p, 'braids')).toBe(PACKS.common_clothes.rolls);
-    expect(copiesOwned(p, 'bob')).toBe(0);
+    expect(copiesOwned(p, 'hoodie')).toBe(PACKS.common_clothes.rolls);
+    expect(copiesOwned(p, 'apron')).toBe(0);
+    expect(copiesOwned(p, 'tunic')).toBe(1); // the start copy
   });
 
-  it('a piece already owned never unlocks twice and its spare count grows by one per extra copy', () => {
+  it('a second pack adds its copies to the same count', () => {
     const once = openPack(withGems(4000), 'common_clothes', seq(0, 0), 2)!.state;
     const again = openPack(once, 'common_clothes', seq(0, 0), 3)!.state;
-    expect(again.player.unlockedClothing.filter((id) => id === 'braids')).toHaveLength(1);
-    expect(again.player.clothingSpares.braids).toBe(2 * (PACKS.common_clothes.rolls) - 1);
+    expect(ownedClothing(again.player).filter((id) => id === 'hoodie')).toHaveLength(1);
+    expect(again.player.wardrobe.hoodie).toBe(2 * PACKS.common_clothes.rolls);
     expect(again.player.packsOpened.common_clothes).toBe(2);
   });
 
   it('the popup list says what came: the clothing id with its count and rank', () => {
     const r = openPack(withGems(2000), 'common_clothes', seq(0, 0), 2)!;
-    expect(r.gains).toEqual([{ itemId: 'braids', count: PACKS.common_clothes.rolls, rank: 'common' }]);
+    expect(r.gains).toEqual([{ itemId: 'hoodie', count: PACKS.common_clothes.rolls, rank: 'common' }]);
   });
 
   it('piecesMissing counts what the pack can still give', () => {
     const fresh = createNewPlayer(undefined, 1).player;
     const pack = getPack('common_clothes')!;
     const total = packOdds(pack).flatMap((r) => r.items).length;
-    expect(piecesMissing(fresh, pack)).toEqual({ missing: total, total });
+    expect(piecesMissing(ownedClothing(fresh), pack)).toEqual({ missing: total, total });
     const got = openPack(withGems(2000), 'common_clothes', seq(0, 0), 2)!.state.player;
-    expect(piecesMissing(got, pack).missing).toBe(total - 1);
-    expect(piecesMissing(got, getPack('random_blocks')!)).toEqual({ missing: 0, total: 0 });
+    expect(piecesMissing(ownedClothing(got), pack).missing).toBe(total - 1);
+    expect(piecesMissing(ownedClothing(got), getPack('random_blocks')!)).toEqual({ missing: 0, total: 0 });
   });
 });
 
 describe('the Book', () => {
   it('counts every pack find as found, clothes too (spares add to the count)', () => {
     const r = openPack(withGems(2000), 'common_clothes', seq(0, 0), 7)!;
-    expect(r.state.player.seen.braids).toEqual({ count: PACKS.common_clothes.rolls, firstSeenAt: 7 });
+    expect(r.state.player.seen.hoodie).toEqual({ count: PACKS.common_clothes.rolls, firstSeenAt: 7 });
     const b = openPack(withGems(2000), 'random_blocks', seededRng(3), 8)!;
     for (const f of b.finds) expect(b.state.player.seen[f.id]?.count).toBeGreaterThan(0);
     const s = openPack(withGems(2000), 'basic_seeds', seededRng(4), 9)!;
@@ -199,17 +205,18 @@ describe('migration 18 -> 19', () => {
   it('gives an old save no spares and no opened packs', () => {
     expect(SAVE_VERSION).toBeGreaterThanOrEqual(19);
     const now = createNewPlayer(undefined, 1);
-    const { clothingSpares: _a, packsOpened: _b, ...oldPlayer } = now.player;
+    const { wardrobe: _w, packsOpened: _b, ...rest } = now.player;
+    const oldPlayer = { ...rest, unlockedClothing: [] };
     const r = readSave(JSON.stringify({ version: 18, savedAt: 9, state: { ...now, player: oldPlayer } }));
     expect(r).toMatchObject({ ok: true, migrated: true });
-    if (r.ok) expect(r.state.player).toMatchObject({ clothingSpares: {}, packsOpened: {} });
+    if (r.ok) expect(r.state.player).toMatchObject({ wardrobe: Object.fromEntries(STARTER_WARDROBE.map((id) => [id, 1])), packsOpened: {} });
   });
 
   it('a current save keeps its spares and its counter', () => {
     const s = openPack(withGems(2000), 'common_clothes', seq(0, 0), 2)!.state;
     const r = readSave(toSaveText(s, 5));
     if (!r.ok) throw new Error('load');
-    expect(r.state.player.clothingSpares).toEqual(s.player.clothingSpares);
+    expect(r.state.player.wardrobe).toEqual(s.player.wardrobe);
     expect(r.state.player.packsOpened).toEqual({ common_clothes: 1 });
   });
 });

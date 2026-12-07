@@ -26,8 +26,10 @@ describe('SQ4 castle front', () => {
     const b = build(at);
     console.info('castle front tris', { solid: b.tris, glow: b.glowTris });
     // Measured 7 Dec: 1,126 solid + 140 glow. The slice's budget is +2.2k for the whole town (the old keep, hotel door, banners and
-    // the Baker's house it replaced paid for most of it: squareTris.test.ts).
-    expect(b.tris + b.glowTris).toBeLessThan(2_000);
+    // the Baker's house it replaced paid for most of it: squareTris.test.ts). SQ6 ALL SIDES (owner 7 Dec): the finished backs and sides
+    // and the castle yard add about 780 (keep back 396, gatehouse back 120, wing back 104, yard 154, tower slits): 1,894 + 210 measured.
+    // They bake into the OUTSKIRTS mesh (no shadow, no extra draw call).
+    expect(b.tris + b.glowTris).toBeLessThan(2_300);
     expect(b.glowTris).toBeGreaterThan(20); // lit windows, braziers, the warm door, lanterns
   });
 

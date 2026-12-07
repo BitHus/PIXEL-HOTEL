@@ -1,6 +1,7 @@
 // 3D: wires the Avatar panel (avatarPanel3d.ts) into the 3D page: an Avatar entry (the menu tile, the player chip), the panel in the
 // one-at-a-time panels, every pick saved through api.setLook and put on the own avatar at once.
 import type { AvatarLook } from '@pixel-hotel/shared';
+import { ownedClothing } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from '../../api/localGameAPI.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
@@ -41,7 +42,7 @@ export function setupAvatar3d(d: Avatar3dDeps): void {
   d.panels.add(
     'avatar',
     panel.el,
-    () => void d.api.getPlayer().then((p) => panel.opened(look, p.unlockedClothing, p.name)),
+    () => void d.api.getPlayer().then((p) => panel.opened(look, ownedClothing(p), p.name)),
     () => {
       panel.closed();
       portrait();

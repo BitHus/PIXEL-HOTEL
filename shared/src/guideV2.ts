@@ -15,6 +15,10 @@ import {
   GUIDE_V2_VETERAN_LEVEL,
 } from './config.ts';
 import type { FirstTenState } from './firstTen.ts';
+import { STAGE_IDS } from './staging.ts';
+
+/** Where a cut step's teaching went (GuideV2Step.movedTo): a staged thing's New card, or the square step. */
+export const GUIDE_MOVED_TO: readonly string[] = [...STAGE_IDS, 'square'];
 
 export type GuideV2Target =
   | { kind: 'block'; block: string }
@@ -45,6 +49,11 @@ export interface GuideV2Step {
   event: string;
   /** False = the 3D game cannot do this yet: hidden, never blocks, not in the bar, no gift. The data stays for later (default true). */
   available?: boolean;
+  /**
+   * GUIDE CUT (8 Dec, staging.ts): the step left the first-steps guide; its teaching lives on in the "New" card of this staged thing (a
+   * StageId) or in the square step ('square'). Hidden like available false; the data stays.
+   */
+  movedTo?: string;
   /** An EVENT inside the step (owner 30 Nov: the thirsty traveller is inside step 5, not a step): while this step can be done now, `event` pays `gift` once. */
   bonus?: GuideV2Bonus;
 }
@@ -111,6 +120,7 @@ export function validateGuideV2(raw: unknown): string[] {
     const forced = i < GUIDE_V2_FORCED_STEPS;
     if (s.force !== forced) err.push(`${at}: force must be ${forced}`);
     if (s.available !== undefined && typeof s.available !== 'boolean') err.push(`${at}: available must be true or false`);
+    if (s.movedTo !== undefined && !GUIDE_MOVED_TO.includes(s.movedTo as string)) err.push(`${at}: movedTo must be one of ${GUIDE_MOVED_TO.join(', ')}`);
     if (typeof s.skippable !== 'boolean') err.push(`${at}: skippable missing`);
     else if (forced && !s.skippable) err.push(`${at}: forced steps must be skippable`);
     if (typeof s.percent !== 'number' || s.percent <= lastPercent || s.percent > GUIDE_V2_PERCENT_MAX) err.push(`${at}: percent must rise and stay at most ${GUIDE_V2_PERCENT_MAX}`);
@@ -204,7 +214,7 @@ export function isResolved(s: GuideV2State, id: string): boolean {
 
 /** False for a step the game cannot do yet (data `available: false`): never shown, never blocking. */
 export function isShown(st: GuideV2Step): boolean {
-  return st.available !== false;
+  return st.available !== false && st.movedTo === undefined;
 }
 
 /** A need is met when its step is done or skipped, or cannot be done at all yet. */

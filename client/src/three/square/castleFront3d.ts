@@ -7,6 +7,9 @@
 // the guest wing at square.hotelDoor (L2e D1 moves both by data, nothing is rebuilt). Pieces go into the town template and are baked with it
 // (squareBake.ts): the keep lies past the wall, so it bakes into the OUTSKIRTS mesh (no shadow). Low-poly on purpose: plates, open tubes,
 // 8-sided rounds (castleFront3d.test.ts counts the triangles). Original code-built art, palette colours only. No rules here.
+// ALL SIDES (owner 7 Dec): the free camera turns round the town, so the keep, the gatehouse and the guest wing are finished on their backs
+// and sides too (courses, lit windows, doors, merlons all round, rear turrets) and the castle yard behind the wall has a path, a well,
+// barrels, crates, a weapon rack and a hay cart.
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { mat } from '../kit.ts';
@@ -103,11 +106,10 @@ function flag(p: THREE.Object3D, x: number, y0: number, z: number, pole: number,
 }
 
 /** Courses of long stones on a front (z) from x0 to x1, rows of height `row` from y0 to y1 (plates: 2 triangles each). */
-function stoneFront(p: THREE.Object3D, x0: number, x1: number, y0: number, y1: number, z: number, row: number, seed: number): void {
+function stoneFront(p: THREE.Object3D, x0: number, x1: number, y0: number, y1: number, z: number, row: number, seed: number, len = 1.25): void {
   const tones: PaletteName[] = ['steel', 'silver', 'steel', 'slate'];
   let k = 0;
   for (let y = y0; y < y1 - 0.05; y += row, k++) {
-    const len = 1.25;
     let x = x0 - (k % 2 ? len / 2 : 0);
     let i = 0;
     while (x < x1) {
@@ -139,6 +141,11 @@ function drumTower(p: THREE.Object3D, x: number, side: 1 | -1, snow: boolean): v
     m.rotation.y = a;
   }
   plate(p, 0.09, 0.5, 'outline', x, 4.95, face + 0.01);
+  // ALL SIDES: two slits on the back faces too (the castle yard side).
+  for (const a of [Math.PI * 0.75, -Math.PI * 0.75]) {
+    const m = plate(p, 0.09, 0.55, 'outline', x + Math.sin(a) * (face - z + 0.01), 3.3, z + Math.cos(a) * (face - z + 0.01));
+    m.rotation.y = a;
+  }
   // The barrel banner on the front face, below the corbels.
   barrelBanner(p, x, 4.6, face + 0.02, side < 0 ? 'crimson' : 'forest', 1.55);
   // The wall brazier: an iron bracket, a bowl, glowing coals and a flame (the fire bakes into the glow mesh).
@@ -324,6 +331,154 @@ function guestWing(p: THREE.Object3D, dx: number, doorW: number, snow: boolean):
   shell(p, 0.52, 0.12, 0.52, 'slate', dx - half + 0.6, h + 1.45, rz - 0.1);
 }
 
+// ---------- ALL SIDES (owner 7 Dec: "the back of the castle is completely square and empty, and you can rotate the camera") ----------
+
+/** A local frame on one face of a body: local +z looks out of that face, local x runs left to right as seen from outside. rotY: 0 the
+ * front (south), PI the back (north), PI/2 the east side, -PI/2 the west side. */
+function faceFrame(p: THREE.Object3D, x: number, z: number, rotY: number): THREE.Group {
+  const g = new THREE.Group();
+  g.position.set(x, 0, z);
+  g.rotation.y = rotY;
+  p.add(g);
+  return g;
+}
+
+/** An arched window on a face at local z: a dark frame, warm glass (bakes into the glow mesh) and its round head. (x, y) = sill middle. */
+function archWindow(p: THREE.Object3D, x: number, y: number, z: number, lit: boolean): void {
+  plate(p, 0.56, 0.86, 'outline', x, y - 0.06, z + 0.01);
+  const glass: Tone = lit ? mat('orange', 1.2) : 'night';
+  plate(p, 0.38, 0.56, glass, x, y, z + 0.02);
+  disc(p, 0.19, glass, x, y + 0.56, z + 0.02, 6);
+}
+
+/** A row of merlons along a face's top (local frame): n blocks from x0 to x1 at height y, set `inset` behind the face. */
+function merlons(p: THREE.Object3D, x0: number, x1: number, y: number, inset: number, n: number): void {
+  // No back and no underside: only the outward face, the top and the ends are ever seen (8 triangles each).
+  for (let i = 0; i < n; i++) openBox(p, 0.6, 0.5, 0.55, i % 2 ? 'silver' : 'steel', x0 + ((i + 0.5) * (x1 - x0)) / n, y, -inset);
+}
+
+/** A round-headed oak door with iron bands on a face (local frame, z = the face), a stone step before it. */
+function oakDoor(p: THREE.Object3D, x: number, z: number, w: number, hgt: number): void {
+  plate(p, w + 0.24, hgt + 0.1, 'steel', x, 0, z + 0.008);
+  disc(p, w / 2 + 0.12, 'steel', x, hgt + 0.1, z + 0.008, 8);
+  plate(p, w, hgt, 'oak', x, 0, z + 0.012);
+  disc(p, w / 2, 'oak', x, hgt, z + 0.012, 8);
+  for (const y of [0.45, hgt - 0.35]) plate(p, w, 0.08, 'night', x, y, z + 0.016);
+  plate(p, 0.04, hgt + w / 2 - 0.05, 'walnut', x, 0.02, z + 0.016);
+  shell(p, w + 0.5, 0.12, 0.45, 'silver', x, 0, z + 0.22);
+}
+
+/** The keep's back and both sides: stone courses, lit windows, a rear door, merlons all round, two rear turrets; the upper body too. */
+function keepBack(p: THREE.Object3D, gx: number, snow: boolean): void {
+  const { w, h, front, d, upW, upH } = KEEP;
+  const back = front - d;
+  const cz = front - d / 2;
+  const b = faceFrame(p, gx, back, Math.PI);
+  stoneFront(b, -w / 2, w / 2, 0.4, h - 0.1, 0.005, 0.8, 3, 2.2);
+  for (const x of [-2.2, 2.2]) archWindow(b, x, 4.4, 0, true);
+  archWindow(b, 0, 4.9, 0, false);
+  oakDoor(b, 0, 0, 1.1, 1.7);
+  merlons(b, -w / 2 + 0.3, w / 2 - 0.3, h, 0.25, 6);
+  for (const s of [-1, 1]) {
+    const side = faceFrame(p, gx + s * (w / 2), cz, s * (Math.PI / 2));
+    stoneFront(side, -d / 2, d / 2, 0.4, h - 0.1, 0.005, 0.8, 4 + s, 2.2);
+    archWindow(side, 0, 4.4, 0, s > 0);
+    plate(side, 0.09, 0.5, 'outline', -1.2, 1.6, 0.01);
+    merlons(side, -d / 2 + 0.6, d / 2 - 0.6, h, 0.25, 3);
+  }
+  // The upper body: its back and sides get a slate band and lit windows like its front.
+  const uz = cz - 0.2;
+  const ud = d - 1.2;
+  const ub = faceFrame(p, gx, uz - ud / 2, Math.PI);
+  plate(ub, upW, 0.12, 'slate', 0, upH - 0.5 + h, 0.005);
+  for (const x of [-1.3, 1.3]) archWindow(ub, x, h + 0.9, 0, true);
+  for (const s of [-1, 1]) archWindow(faceFrame(p, gx + s * (upW / 2), uz, s * (Math.PI / 2)), 0, h + 0.9, 0, s < 0);
+  // Two rear corner turrets (the front pair's twins).
+  for (const s of [-1, 1]) {
+    const tx = gx + s * (w / 2 - 0.1);
+    oct(p, 0.62, 0.62, h + 1.0, 'steel', tx, 0, back + 0.1);
+    oct(p, 0.72, 0.62, 0.25, 'silver', tx, h + 1.0, back + 0.1);
+    octRoof(p, 0.88, 1.6, snow ? 'white' : 'plum', tx, h + 1.25, back + 0.1);
+  }
+}
+
+/** The gatehouse seen from the castle yard: stone courses, the yard gate (shut oak leaves), a lit guard window, the parapet's back,
+ * merlons on its yard edge. */
+function gatehouseBack(p: THREE.Object3D, gx: number): void {
+  const { half, h, front, back } = GATEHOUSE;
+  const g = faceFrame(p, gx, back, Math.PI);
+  stoneFront(g, -half, half, 0.4, h - 0.25, 0.005, 0.75, 5, 2.2);
+  oakDoor(g, 0, 0.005, GATE_W - 0.2, GATE_SPRING - 0.1);
+  for (const x of [-1.2, 1.2]) archWindow(g, x, 3.2, 0.005, x > 0);
+  // The machicolated parapet over the front is open at the back: close it (its back face, seen from the yard).
+  const pz = front + 0.3 - 0.08 - 0.31;
+  plate(g, half * 2 + 0.36, 0.55, 'steel', 0, h, back - pz);
+  merlons(g, -half + 0.1, half - 0.1, h, 0.25, 4);
+}
+
+/** The guest wing's back (it stands out past the town wall's yard face) and its sides above the wall: stone ground floor, honey stone
+ * upper floors between timber beams, shuttered lit windows, a small back door under a lean-to. */
+function guestWingBack(p: THREE.Object3D, dx: number, wallH: number): void {
+  const { half, h, front } = WING;
+  const back = front - 1.6;
+  const b = faceFrame(p, dx, back, Math.PI);
+  plate(b, half * 2, 0.32, 'steel', 0, 0, 0.006);
+  plate(b, half * 2, h - 2.55, 'sand', 0, 2.55, 0.006);
+  for (const y of [2.5, h - 0.12]) plate(b, half * 2 + 0.06, 0.13, 'walnut', 0, y, 0.01);
+  for (const s of [-1, 1]) plate(b, 0.12, h - 2.6, 'walnut', s * (half - 0.06), 2.6, 0.01);
+  const lit = mat('orange', 1.2);
+  for (const x of [-1.95, 0, 1.95]) {
+    plate(b, 0.62, 0.82, 'walnut', x, 3.44, 0.012);
+    plate(b, 0.48, 0.66, x === 0 ? 'night' : lit, x, 3.52, 0.016);
+    for (const s of [-1, 1]) plate(b, 0.22, 0.76, 'forest', x + s * 0.43, 3.47, 0.014);
+  }
+  archWindow(b, -1.6, 0.95, 0.006, true);
+  oakDoor(b, 1.3, 0.006, 0.9, 1.6);
+  const lean = shell(b, 1.5, 0.07, 0.7, 'plum', 0, 0, 0);
+  lean.position.set(1.3, 2.25, 0.36);
+  lean.rotation.x = 0.35;
+  // The sides above the town wall: honey stone and the two beams.
+  for (const s of [-1, 1]) {
+    const side = faceFrame(p, dx + s * half, front - 0.8, s * (Math.PI / 2));
+    plate(side, 1.6, h - Math.max(2.55, wallH), 'sand', 0, Math.max(2.55, wallH), 0.006);
+    plate(side, 1.66, 0.13, 'walnut', 0, h - 0.12, 0.01);
+    plate(side, 0.42, 0.5, s < 0 ? lit : 'night', 0, 3.6, 0.012);
+  }
+}
+
+/** A little castle-yard life between the town wall and the keep: a flagstone path from the yard gate to the keep, a well, barrels, crates,
+ * a weapon rack and a hay cart (all low-poly, baked with the outskirts). */
+function castleYard(p: THREE.Object3D, gx: number, snow: boolean): void {
+  const z0 = GATEHOUSE.back;
+  const z1 = KEEP.front;
+  plate(p, 1.5, z0 - z1, snow ? 'white' : 'cream', gx, 0.012, (z0 + z1) / 2, 'y');
+  // The well, east of the path.
+  const wx = gx + 2.6;
+  const wz = (z0 + z1) / 2;
+  oct(p, 0.5, 0.55, 0.55, 'silver', wx, 0, wz);
+  disc(p, 0.44, 'navy', wx, 0.5, wz, 8).rotation.x = -Math.PI / 2;
+  for (const s of [-1, 1]) tube(p, 0.04, 0.04, 1.1, 'walnut', wx + s * 0.48, 0, wz, 3);
+  octRoof(p, 0.72, 0.5, snow ? 'white' : 'plum', wx, 1.1, wz);
+  // Barrels and crates against the keep's front corner (west), a weapon rack and a hay cart (east of the well).
+  for (const [x, z] of [[-2.9, -3.7], [-2.35, -3.85]] as const) {
+    tube(p, 0.26, 0.26, 0.62, 'oak', gx + x, 0, z, 6);
+    disc(p, 0.26, 'walnut', gx + x, 0.62, z, 6).rotation.x = -Math.PI / 2;
+  }
+  for (const [x, z, s] of [[-3.6, -2.6, 0.55], [-3.5, -2.6, 0.38]] as const) shell(p, s, s, s, 'tan', gx + x, x === -3.5 ? 0.55 : 0, z);
+  const rx = gx + 4.2;
+  for (const s of [-1, 1]) tube(p, 0.04, 0.04, 1.2, 'walnut', rx + s * 0.55, 0, -2.5, 3);
+  plate(p, 1.2, 0.08, 'walnut', rx, 1.0, -2.48);
+  for (let i = 0; i < 3; i++) plate(p, 0.05, 1.45, i % 2 ? 'silver' : 'walnut', rx - 0.3 + i * 0.3, 0, -2.44);
+  shell(p, 1.1, 0.5, 0.7, 'oak', gx - 4.4, 0.32, -3.3);
+  shell(p, 0.95, 0.4, 0.6, snow ? 'white' : 'gold', gx - 4.4, 0.82, -3.3);
+  for (const s of [-1, 1]) {
+    const wheel = new THREE.Mesh(new THREE.CircleGeometry(0.32, 6), material('walnut'));
+    wheel.rotation.y = s * (Math.PI / 2);
+    wheel.position.set(gx - 4.4 + s * 0.6, 0.32, -3.3);
+    p.add(wheel);
+  }
+}
+
 /** Builds the whole castle front into the town template `p` (baked by the caller). */
 export function buildCastleFront(p: THREE.Object3D, at: CastleFrontAt): void {
   const snow = at.snow ?? false;
@@ -332,4 +487,9 @@ export function buildCastleFront(p: THREE.Object3D, at: CastleFrontAt): void {
   drumTower(p, at.gateX - DRUM.off, -1, snow);
   drumTower(p, at.gateX + DRUM.off, 1, snow);
   guestWing(p, at.doorX, at.doorW, snow);
+  // Owner 7 Dec ALL SIDES: the backs and sides (the free camera turns round the town) and a little castle-yard life.
+  keepBack(p, at.gateX, snow);
+  gatehouseBack(p, at.gateX);
+  guestWingBack(p, at.doorX, at.wallH);
+  castleYard(p, at.gateX, snow);
 }

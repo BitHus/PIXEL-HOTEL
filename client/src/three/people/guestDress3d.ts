@@ -7,12 +7,14 @@
 import { getClothing, LOOK_COLORS, PALETTE, PALETTE_NAMES, type AvatarLook, type PaletteName } from '@pixel-hotel/shared';
 import { lookOf, type Look } from './look3d.ts';
 
-/** Townsfolk wardrobe (clothing.json ids). Weighted by repetition: everyday pieces come up more often. */
+/** Townsfolk wardrobe (clothing.json ids). Weighted by repetition: everyday pieces come up more often.
+ *  EI-A1 (owner 7 Dec "rare things must LOOK rare"): NO ultra rare or legendary piece here (the wayfarer cloak and the
+ *  flower crown left; guestDress3d.test checks every rank), so what a guest wears never makes a pack piece look common. */
 export const GUEST_WARDROBE = {
   hair: ['short', 'long', 'ponytail', 'buzz', 'braids', 'bob', 'curly', 'mohawk', 'spiky', 'top_knot', 'crown_braid', 'pigtails', 'bowl', 'bowl', 'fluffy', 'side_swept'],
-  top: ['tunic', 'tunic', 'jerkin', 'jerkin', 'vest', 'long_sleeve', 't_shirt', 'hoodie', 'wayfarer_cloak', 'smock', 'smock', 'striped_shirt', 'kirtle'],
+  top: ['tunic', 'tunic', 'jerkin', 'jerkin', 'vest', 'long_sleeve', 't_shirt', 'hoodie', 'long_sleeve', 'smock', 'smock', 'striped_shirt', 'kirtle'],
   bottoms: ['trousers', 'trousers', 'breeches', 'skirt', 'kilt', 'baggy', 'shorts', 'overalls', 'patched'],
-  hat: ['straw_hat', 'straw_hat', 'wool_cap', 'wool_cap', 'feather_cap', 'fisher_hat', 'flower_crown', 'flower_crown', 'hood_coif', 'fisher_hat'],
+  hat: ['straw_hat', 'straw_hat', 'wool_cap', 'wool_cap', 'feather_cap', 'fisher_hat', 'straw_hat', 'feather_cap', 'hood_coif', 'fisher_hat'],
   outer: ['belt', 'belt', 'cloak'],
 } as const;
 /** About one guest in three wears a hat, one in six an outer piece. */
@@ -87,7 +89,7 @@ function rngOf(seed: number): () => number {
 
 /** MIDWINTER LIGHTS: the warm clothes some guests come in while the season is on (existing clothing ids; no scarf layer exists yet). */
 export const WINTER_WARDROBE = {
-  top: ['long_sleeve', 'hoodie', 'wayfarer_cloak', 'jerkin'],
+  top: ['long_sleeve', 'hoodie', 'kirtle', 'jerkin'],
   hat: ['wool_cap', 'wool_cap', 'hood_coif'],
   outer: ['cloak', 'belt'],
 } as const;

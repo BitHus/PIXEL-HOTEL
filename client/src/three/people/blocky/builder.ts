@@ -7,11 +7,12 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../../kit.ts';
 import { BLOCKY_MATS } from './rim.ts';
+import { fxClock } from './rarityFx.ts';
 import { BONE_INDEX, BONES, type BoneName, type MatKind } from '../rig3d.ts';
 import { BLOCKY, faceLines, type Proportions } from './proportions.ts';
 import { prism, roundedBox, spike, type RoundSpec } from './shapes.ts';
 
-const KINDS: MatKind[] = ['matte', 'metal', 'glow'];
+const KINDS: MatKind[] = ['matte', 'metal', 'glow', 'sheen', 'spark', 'ember'];
 
 /** Rest position of every bone relative to its parent. */
 export function restPositions(P: Proportions = BLOCKY): Record<BoneName, [number, number, number]> {
@@ -71,6 +72,8 @@ export function blockySkinnedFigure(geo: THREE.BufferGeometry, mats: THREE.Mater
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   mesh.frustumCulled = false;
+  // EI-A1: the rarity effects (sheen sweep, glints, embers) read one shared clock, set just before a doll draws.
+  mesh.onBeforeRender = fxClock;
   // Fixed generous bounds (picking tests these first).
   mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.8, 0), 1.1);
   mesh.boundingBox = new THREE.Box3(new THREE.Vector3(-0.7, -0.1, -0.7), new THREE.Vector3(0.7, 2, 0.7));

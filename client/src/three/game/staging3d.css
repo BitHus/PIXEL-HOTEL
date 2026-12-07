@@ -1,0 +1,57 @@
+/* STAGED DISCOVERY New card (game/staging3d.ts): one card at a time, centred under the top bar, the D6 surface like the deed card
+   (deedCard3d.css), a "New" tag, a candle title, one cream line, the first thing to do, and one Got it button (44 px). Tokens only (skin.css). */
+#ui .stage3d.ui-panel {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--hud3d-top-h, 52px) + 12px + env(safe-area-inset-top));
+  transform: translateX(-50%);
+  width: min(320px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  box-sizing: border-box;
+  padding: 10px 16px 12px;
+  border-radius: var(--r-m);
+  box-shadow: var(--ui-surface);
+  text-align: center;
+  z-index: 7;
+}
+#ui .stage3d.ui-panel[hidden] {
+  display: none;
+}
+#ui .stage3d-tag {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: var(--r-full);
+  background: var(--ui-accent);
+  color: var(--ui-bg, #1a1020);
+  font-family: var(--font), sans-serif;
+  font-size: 11px;
+  line-height: 16px;
+  text-transform: uppercase;
+}
+#ui .stage3d-title {
+  margin-top: 6px;
+  font-family: var(--font), sans-serif;
+  font-size: 16px;
+  line-height: 20px;
+  color: var(--ui-accent);
+}
+#ui .stage3d-line,
+#ui .stage3d-how {
+  margin-top: 6px;
+  font-family: var(--font), sans-serif;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--ui-text);
+}
+#ui .stage3d-how {
+  opacity: 0.85;
+}
+#ui .stage3d-ok {
+  margin-top: 10px;
+  min-height: 44px;
+  min-width: 120px;
+  font-family: var(--font), sans-serif;
+}
+/* A tab hidden while its thing is locked (the Workshop Bench tab). */
+#ui .tab-btn[hidden] {
+  display: none;
+}

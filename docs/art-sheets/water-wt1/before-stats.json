@@ -1,0 +1,70 @@
+{
+ "square-day": {
+  "calls": 91,
+  "tris": 73537
+ },
+ "lake-day": {
+  "calls": 128,
+  "tris": 34327,
+  "water": {
+   "calls": 0,
+   "tris": 0
+  }
+ },
+ "lake-night": {
+  "calls": 127,
+  "tris": 34523,
+  "water": {
+   "calls": 0,
+   "tris": 0
+  }
+ },
+ "farm-day": {
+  "calls": 58,
+  "tris": 23915,
+  "water": {
+   "calls": 0,
+   "tris": 0
+  }
+ },
+ "farm-night": {
+  "calls": 59,
+  "tris": 24207,
+  "water": {
+   "calls": 0,
+   "tris": 0
+  }
+ },
+ "land-day": {
+  "calls": 50,
+  "tris": 21435,
+  "water": {
+   "calls": 0,
+   "tris": 0
+  }
+ },
+ "land-night": {
+  "calls": 51,
+  "tris": 21727,
+  "water": {
+   "calls": 0,
+   "tris": 0
+  }
+ },
+ "crypt-day": {
+  "calls": 39,
+  "tris": 5454,
+  "water": {
+   "calls": 0,
+   "tris": 0
+  }
+ },
+ "crypt-night": {
+  "calls": 39,
+  "tris": 5454,
+  "water": {
+   "calls": 0,
+   "tris": 0
+  }
+ }
+}

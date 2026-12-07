@@ -51,3 +51,8 @@
 - [shop category tiles](shop-category-tiles.md) — Owner 4 Dec: shop/catalog as a hub of big picture tiles with sub-categories + bottom info bar + Buy/Back
 - [world markers too big, messy](world-markers-too-big-messy.md) — Owner 4 Dec: station rings, tap card, stacked stove marks are ugly/too big: one small quiet marker family
 - [free-place small decor](free-place-small-decor.md) — Owner 4 Dec: small decor + wall things placed free (fine snap), furniture stays on the grid; later expand the tavern
+- [Online = real deal](online-real-deal.md) — Owner 7 Dec late: online in the normal game, no test page; any number of workers
+- [Chat reports](chat-reports-reading.md) — Owner 7 Dec: chat may go on; Claude reads new reports at startup, shows the worrying ones
+- [Ship, less small testing](ship-without-small-testing.md) — Owner 7 Dec: keep building; no test rounds for small things; still verify saves/online/safety
+- [Newcomers get lost](newcomers-lost.md) — Owner saw real people not knowing where to start or click (7 Dec)
+- [Gifts, park, watching](gifts-park-watch.md) — Owner 8 Dec: gifts go to the player, never placed in their room; park + big catch; watch square

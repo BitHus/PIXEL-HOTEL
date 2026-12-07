@@ -1,0 +1,140 @@
+import { describe, expect, it } from 'vitest';
+import fc from 'fast-check';
+import { createNewPlayer } from './newPlayer.ts';
+import { readSave, toSaveText } from './save.ts';
+import { goodsRows } from './square.ts';
+import {
+  ALWAYS_OPEN, STAGE_IDS, STAGE_LADDER, isUnlocked, nextStage, parseStageSeen, allOpen, furnitureStage, goodOpen, stageCardsDue, stageFacts, stageView, stagingOnOf, unlocked, unlockedFrom, validateStaging, type StageFacts,
+} from './staging.ts';
+import stagingData from '../data/staging.json';
+import type { GameState } from './gameState.ts';
+
+const fresh = (): GameState => createNewPlayer();
+const withRenown = (s: GameState, renown: number, level = s.player.level): GameState => ({ ...s, player: { ...s.player, level }, tavern: { ...s.tavern, renown } });
+
+describe('staged discovery: the data', () => {
+  it('the ladder file is valid (every id once, in order, renown rising, texts present)', () => {
+    expect(validateStaging(stagingData.ladder)).toEqual([]);
+    expect(STAGE_LADDER.map((s) => s.id)).toEqual([...STAGE_IDS]);
+  });
+  it('bad data is caught', () => {
+    const copy = JSON.parse(JSON.stringify(stagingData.ladder)) as Record<string, unknown>[];
+    copy[1]!.renown = 1;
+    copy[2]!.title = '';
+    const err = validateStaging(copy);
+    expect(err.some((e) => e.includes('renown'))).toBe(true);
+    expect(err.some((e) => e.includes('title'))).toBe(true);
+    expect(validateStaging(copy.slice(1)).length).toBeGreaterThan(0);
+  });
+});
+
+describe('staged discovery: a NEW player', () => {
+  it('starts staged with nothing but the always-open places (tavern, square, hotel, online)', () => {
+    const s = fresh();
+    expect(s.player.staged).toBe(true);
+    expect(unlocked(s)).toEqual([]);
+    for (const id of ALWAYS_OPEN) expect(isUnlocked(unlocked(s), id)).toBe(true);
+    expect(isUnlocked(unlocked(s), 'crypt')).toBe(false);
+  });
+  it('things arrive one at a time as renown grows (serving guests), in ladder order', () => {
+    const s = fresh();
+    let before: string[] = [];
+    for (const step of STAGE_LADDER) {
+      const at = withRenown(s, step.renown, 30);
+      const now = unlocked(at);
+      expect(now.filter((id) => !before.includes(id))).toEqual([step.id]);
+      expect(unlocked(withRenown(s, step.renown - 1, 30))).not.toContain(step.id);
+      before = now;
+    }
+    expect(before).toEqual([...STAGE_IDS]);
+  });
+  it('a level gate waits for the level (the mine at level 3), never for days', () => {
+    const s = withRenown(fresh(), 5000, 1);
+    expect(unlocked(s)).not.toContain('mine');
+    expect(unlocked(s)).not.toContain('skills');
+    expect(unlocked(withRenown(s, 5000, 3))).toContain('mine');
+  });
+  it('a thing already used is open at once (a first walk-in counts), out of ladder order', () => {
+    const s = fresh();
+    expect(unlocked({ ...s, realm: { ...s.realm, spawn: { x: 1, y: 2, z: 3 } } })).toEqual(['land']);
+    expect(unlocked({ ...s, player: { ...s.player, mineVisits: 1 } })).toEqual(['mine']);
+    expect(unlocked({ ...s, player: { ...s.player, biggest: { trout: 30 } } })).toEqual(['lake']);
+    expect(unlocked({ ...s, player: { ...s.player, seen: { 'enemy:slime': { count: 1, firstSeenAt: 0 } } } })).toEqual(['crypt']);
+    expect(unlocked({ ...s, player: { ...s.player, cellarRoomId: 9 } })).toEqual(['cellar']);
+  });
+  it('renown and level only grow, so nothing once open ever closes (property)', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 3000 }), fc.integer({ min: 0, max: 3000 }), fc.integer({ min: 1, max: 30 }), fc.integer({ min: 0, max: 29 }), (r, dr, lv, dl) => {
+        const f: StageFacts = { staged: true, renown: r, level: lv, used: [] };
+        const g: StageFacts = { staged: true, renown: r + dr, level: Math.min(30, lv + dl), used: [] };
+        const a = unlockedFrom(f);
+        const b = unlockedFrom(g);
+        return a.every((id) => b.includes(id));
+      }),
+    );
+  });
+  it('the New cards: open and not seen, in ladder order; none for a save that is not staged', () => {
+    expect(stageCardsDue(true, ['crypt', 'land'], [])).toEqual(['land', 'crypt']);
+    expect(stageCardsDue(true, ['crypt', 'land'], ['land'])).toEqual(['crypt']);
+    expect(stageCardsDue(false, [...STAGE_IDS], [])).toEqual([]);
+    expect(parseStageSeen('land,nope,crypt')).toEqual(['land', 'crypt']);
+    expect(parseStageSeen(null)).toEqual([]);
+  });
+  it('next up names the first locked step and the renown still to earn', () => {
+    expect(nextStage(stageFacts(fresh()))).toEqual({ id: 'land', renownLeft: STAGE_LADDER[0]!.renown, level: 1 });
+    expect(nextStage({ staged: false, renown: 0, level: 1, used: [] })).toBeNull();
+  });
+  it('the kill switch opens everything', () => {
+    expect(unlocked(fresh(), false)).toEqual([...STAGE_IDS]);
+    expect(stageView(fresh(), false)).toEqual({ staged: false, open: [...STAGE_IDS], next: null });
+  });
+  it('the client view and the page switch (?stage=0 / ?stage=1)', () => {
+    const v = stageView(fresh(), true);
+    expect(v.staged).toBe(true);
+    expect(v.open).toEqual([]);
+    expect(v.next?.id).toBe('land');
+    expect(stagingOnOf('0', true)).toBe(false);
+    expect(stagingOnOf('1', false)).toBe(true);
+    expect(stagingOnOf(null, true)).toBe(true);
+    expect(stagingOnOf('x', false)).toBe(false);
+  });
+});
+
+describe('staged discovery: EXISTING saves keep everything', () => {
+  it('a save without Player.staged (every save made before 8 Dec) has every place and feature open, and gets no New cards', () => {
+    const old = fresh();
+    delete old.player.staged;
+    expect(unlocked(old)).toEqual([...STAGE_IDS]);
+    for (const id of [...STAGE_IDS, ...ALWAYS_OPEN]) expect(isUnlocked(unlocked(old), id)).toBe(true);
+    expect(stageCardsDue(stageFacts(old).staged, unlocked(old), [])).toEqual([]);
+  });
+  it('an old save survives the save round trip with everything open; a new one stays staged', () => {
+    const old = fresh();
+    delete old.player.staged;
+    const back = readSave(toSaveText(old, 1));
+    expect(back.ok).toBe(true);
+    if (!back.ok) return;
+    expect(back.state.player.staged).toBeUndefined();
+    expect(unlocked(back.state)).toEqual([...STAGE_IDS]);
+    const neu = readSave(toSaveText(fresh(), 1));
+    expect(neu.ok && neu.state.player.staged).toBe(true);
+  });
+});
+
+describe('staged discovery: claw and showcase goods', () => {
+  it('a new player sees no claw cabinet or showcase piece at the stalls; an older save does', () => {
+    const neu = fresh();
+    const rows = (s: GameState) => goodsRows([{ kind: 'furniture', id: 'claw_cabinet' }, { kind: 'furniture', id: 'curio_shelf' }, { kind: 'furniture', id: 'bar' }], s).map((r) => r.id);
+    expect(rows(neu)).toEqual(['bar']);
+    expect(rows(allOpen(neu))).toEqual(['claw_cabinet', 'curio_shelf', 'bar']);
+    expect(rows(withRenown(neu, 950))).toContain('claw_cabinet');
+  });
+  it('owning a claw cabinet or a showcase piece opens that thing at once', () => {
+    const s = fresh();
+    const item = { ...s.items[0]!, uid: 999, typeId: 'claw_cabinet', roomId: null };
+    expect(unlocked({ ...s, items: [...s.items, item] })).toContain('claw');
+    expect(unlocked({ ...s, items: [...s.items, { ...item, typeId: 'best_catch_plaque' }] })).toContain('showcase');
+    expect(furnitureStage('bar')).toBeNull();
+    expect(goodOpen('seeds', 'turnip_seed', [])).toBe(true);
+  });
+});

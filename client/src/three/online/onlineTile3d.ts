@@ -1,39 +1,76 @@
-// ONLINE S1 CLIENT WIRING (behind onlineTestConfig: VITE_ONLINE_TEST=1 + the cloud flags; without them this adds nothing at all).
-// ONE Menu tile 'Online (test)' turns live presence on or off on this device. While on, standing on the castle square or in the Grand
-// Hotel lobby joins that shared space (LiveSocket.join), leaving it leaves; the own walks (every OwnAvatar3d.follow: tap, hold, stick),
+// ONLINE CLIENT WIRING (owner 7 Dec late: the real deal, no test page). Part of every build with cloud save (onlineConfig); without it
+// this adds nothing at all. A device with a signed-in ACCOUNT (not a guest) that has a public name is ALWAYS online in the castle
+// square and the Grand Hotel entrance (no toggle); a visited player room (by public name) is a live space too. Not signed in = solo
+// exactly as before. ONE Menu tile: 'Go online' (no account: opens Account, then the public name card) or 'Online' (the Online card:
+// status, public name, visit a room by name, your door Open / Closed). Standing on the square or in the lobby joins that space
+// (LiveSocket.join), leaving it leaves; the own walks (every OwnAvatar3d.follow: tap, hold, stick),
 // a stop, a sit and the wheel's emotes are sent as requests; the server's answers go into the PresenceStore and RemoteAvatars3d draws
 // the others. Refusals show as a toast (onlineErrorText). No rules here; the server owns every position.
+// WATCH THE SQUARE (owner L20): no account, a guest, or no public name yet = the square and the Grand Hotel entrance are WATCHED
+// read-only (LiveSocket.watch, only while /api/health says PB_WATCH): the others are drawn without names, nothing is sent, no card;
+// a refusal or a drop holds it WATCH_HOLD_MS (no loop). ONE in-place offer 'Pick a name so others can see you' (once per device).
 import type * as THREE from 'three';
 import {
-  liveRoomKey, liveRoomSpace, liveSpaceDef, roomArrival, type AvatarLook, type FurnitureItem, type GameAPI, type LiveSpaceDef, type LiveSpaceId, type Point, type Room,
+  liveRoomKey, liveRoomSpace, liveSpaceDef, roomArrival, type AvatarLook, type FurnitureItem, type GameAPI, type LiveSpaceDef, type LiveSpaceId, type LiveWatchSpace, type Point, type Room,
 } from '@pixel-hotel/shared';
 import { createCloudApi } from '../../api/cloudApi.ts';
-import { sessionToken } from '../../api/cloudSave.ts';
+import { CLOUD_SESSION_KEY, sessionToken } from '../../api/cloudSave.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { askHouseRules } from '../../ui/houseRulesCard.ts';
 import { houseRulesGate } from '../../ui/houseRulesGate.ts';
 import type { Place3d, VisitPlace3d } from '../game/places3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { PlateSource } from '../people/nameplate3d.ts';
-import { LiveSocket, type SocketLike } from './liveSocket.ts';
-import { onlineTestConfig } from './onlineConfig.ts';
+import { createLiveChat3d } from './liveChat3d.ts';
+import { FINAL_ERRORS, LiveSocket, type SocketLike } from './liveSocket.ts';
+import { onlineConfig, type OnlineEnv } from './onlineConfig.ts';
 import {
-  emoteIdFromLabel, liveSpaceForRoom, onlineErrorText, onlineTileLabel, quietInRoom, REMOTE_DRAW_MAX, REMOTE_DRAW_MAX_PHONE, seatUidAt, WalkThrottle,
+  emoteIdFromLabel, liveSpaceForRoom, onlineErrorText, onlineGate, onlineStatusText, onlineTileLabel, quietInRoom, REMOTE_DRAW_MAX, REMOTE_DRAW_MAX_PHONE, seatUidAt, WalkThrottle,
 } from './onlineSpace.ts';
+import { createPlayerCard3d, type PlayerCard3d } from './playerCard3d.ts';
 import { PresenceStore } from './presence.ts';
 import { RemoteAvatars3d } from './remoteAvatars3d.ts';
+import { createPublicNameCard } from './publicNameCard3d.ts';
 import { createVisit3d, type Visit3d } from './visit3d.ts';
-import { createVisitPanel3d } from './visitPanel3d.ts';
+import { createVisitPanel3d, type VisitPanel3d } from './visitPanel3d.ts';
+import { createWatchOffer3d } from './watchOffer3d.ts';
+import { createGifts3d, type Gifts3d } from './gifts3d.ts';
+import { mayWatch, WATCH_HOLD_MS, watchHealthDue, watchOfferDue, watchOnByHealth, watchWanted } from './watchSquare.ts';
 
-/** Device key: '1' = the tester switched Online (test) on here. */
-export const ONLINE_ON_KEY = 'online-test-on';
+/** The stored session is read again at most this often (ms): a sign in / out in the Account panel is seen within it. */
+const SESSION_READ_MS = 500;
 /** A stop this far from the last walk target is sent as a walk to where the avatar stands (px). */
 const STOP_SEND_PX = 4;
 /** The own public name is asked again at most this often while unknown (ms). */
 const OWN_NAME_RETRY_MS = 15_000;
 
+/** The signed-in username of the stored cloud session (the house rules record is kept per account), or null. */
+function sessionUser(storage: SaveStorage): string | null {
+  try {
+    const raw = storage.get(CLOUD_SESSION_KEY);
+    const o = raw === null ? null : (JSON.parse(raw) as { username?: unknown });
+    return o && typeof o.username === 'string' && o.username !== '' ? o.username.toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The stored session: its token and whether it is a guest (guests never go online). */
+function sessionNow(storage: SaveStorage): { token: string | null; guest: boolean } {
+  const token = sessionToken(storage);
+  if (!token) return { token: null, guest: false };
+  try {
+    const o = JSON.parse(storage.get(CLOUD_SESSION_KEY) ?? '{}') as { guest?: unknown };
+    return { token, guest: o.guest === true };
+  } catch {
+    return { token, guest: false };
+  }
+}
+
 export interface Online3dDeps {
-  env: { VITE_ONLINE_TEST?: string; VITE_CLOUD_SAVE?: string; VITE_SERVER_URL?: string };
+  env: OnlineEnv;
+  /** Opens the Account panel (create account / log in): the first step of 'Go online'. */
+  openAccount(): void;
   storage: SaveStorage;
   scene: THREE.Scene;
   me: OwnAvatar3d;
@@ -43,8 +80,12 @@ export interface Online3dDeps {
   away(): boolean;
   addToMenu(icon: 'online' | 'room', label: string, title: string, on: () => void): HTMLButtonElement;
   toast(text: string): void;
-  chat: { on(fn: (l: { kind: string; who?: string; text: string }) => void): () => void };
+  chat: { on(fn: (l: { kind: string; who?: string; text: string }) => void): () => void; post(l: { kind: 'say' | 'system'; who?: string; text: string }): unknown };
+  /** World point -> CSS px (the chat bubbles over remote heads). */
+  toScreen(p: THREE.Vector3): { x: number; y: number };
   plates: { addSource(fn: PlateSource): void };
+  /** F8 player card: the own avatar waves (the emote wheel's wave, sent to the space). Absent = no Wave button effect. */
+  wave?(): void;
   /** S2: the room shown now (kind + items: the own suite's live space def, the visited room's). */
   shown(): { room: Room; items: readonly FurnitureItem[] };
   /** S2 visits (places3d): absent = no Visit tile. */
@@ -64,14 +105,20 @@ export interface Online3d {
   remote: RemoteAvatars3d;
   /** The space joined now (null = none). */
   readonly joined: LiveSpaceId | null;
+  /** WATCH: the space watched read-only now (no account / no name), or null. */
+  readonly watching: LiveWatchSpace | null;
   /** S2: the visit by name (null without the visits hooks). */
   visit: Visit3d | null;
+  /** F8: the player card (a room tap on another player opens it; core/inputRouter3d people hook). */
+  card: PlayerCard3d;
+  /** L20: gifts (null without the visits hooks). */
+  gifts: Gifts3d | null;
   /** Every frame (frame loop ticks). */
   tick(now: number): void;
 }
 
 export function setupOnline3d(d: Online3dDeps): Online3d | null {
-  const cfg = onlineTestConfig(d.env);
+  const cfg = onlineConfig(d.env);
   if (!cfg) return null;
   const store = new PresenceStore();
   const remote = new RemoteAvatars3d(d.scene);
@@ -83,7 +130,18 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     setTimer: (fn, ms) => window.setTimeout(fn, ms),
     clearTimer: (id) => window.clearTimeout(id as number),
   });
-  let on = d.storage.get(ONLINE_ON_KEY) === '1';
+  /** The stored session (read every SESSION_READ_MS) and the token a FINAL refusal holds (no reconnect loop for that session). */
+  let session = sessionNow(d.storage);
+  let sessionReadAt = -Infinity;
+  let heldFor: string | null = null;
+  /** 'Go online' was tapped while signed out: after the sign in, the public name card follows by itself. */
+  let goingOnline = false;
+  /** The server closed an idle socket: no join until the player does something again (wake()). */
+  let idleOut = false;
+  const wake = (): void => {
+    idleOut = false;
+  };
+  const gate = () => onlineGate({ token: session.token, guest: session.guest, heldFor });
   let joined: LiveSpaceId | null = null;
   let look = d.look;
   let wasWalking = false;
@@ -91,7 +149,32 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
   const cloud = createCloudApi({ baseUrl: cfg.baseUrl }, d.storage);
   /** S2: the own public name key (the own suite's live space room:<key>); null until the server told it. */
   let ownKey: string | null = null;
+  let ownName: string | null = null;
   let ownAskedAt = -Infinity;
+  /** The server answered: 'none' = this account has no public name yet (never join then: the server would refuse). */
+  let nameKnown: 'unknown' | 'none' | 'set' = 'unknown';
+  /** ON-NAME: the name card opened by itself for this session already (once; the Online card can open it again). */
+  let nameOffered = false;
+  // ON-NAME: the house rules are kept per signed-in ACCOUNT (username), so the card is asked once, before the first name or visit.
+  const uiRoot = d.visits?.ui ?? document.body;
+  const rules = houseRulesGate({ storage: d.storage, account: () => sessionUser(d.storage), ask: () => askHouseRules(uiRoot), now: Date.now });
+  const nameCard = createPublicNameCard({ ui: uiRoot, cloud, rules, claimed: (name) => nameClaimed(name) });
+  function nameClaimed(name: string): void {
+    ownName = name;
+    ownKey = liveRoomKey(name);
+    nameKnown = 'set';
+    heldFor = null;
+    d.toast(`You are online as ${name}. Meet others in the castle square and the Grand Hotel entrance`);
+    // Join without a reload: the socket stopped on no_public_name; forget the space so the next tick joins again (start() reconnects).
+    leaveSpace();
+    joined = null;
+    syncTile();
+    for (const fn of afterName) fn();
+  }
+  /** Called after a name was claimed (the Online card shows it). */
+  const afterName: (() => void)[] = [];
+  /** The Online card (null without the visits hooks); made below. */
+  let panel: VisitPanel3d | null = null;
   const v = d.visits;
   const visit = v
     ? createVisit3d({ api: v.api, cloud, me: d.me, shownRoom: () => d.shown().room, seats: v.seats, show: v.show, openSuite: v.openSuite, attach: v.attach, toast: d.toast })
@@ -107,33 +190,130 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     return roomDef.def;
   }
 
+  // S3 chat (only while the server has PB_CHAT on): lines to and from the space, bubbles, Mute / Report on the Online card.
+  const chat = createLiveChat3d({
+    ui: d.visits?.ui ?? document.body,
+    socket,
+    store,
+    remote,
+    toScreen: d.toScreen,
+    bus: d.chat,
+    health: async () => (await fetch(`${cfg.baseUrl}/api/health`)).json(),
+    inSpace: () => joined !== null && store.space === joined,
+    toast: d.toast,
+    rules,
+    changed: () => panel?.refresh(),
+  });
+  // WATCH (owner L20): the space watched read-only now, the server's switch (health), and a hold after a refusal or drop.
+  let watching: LiveWatchSpace | null = null;
+  let watchServerOn: boolean | null = null;
+  let watchAsking = false;
+  let watchAskedAt = -Infinity;
+  let watchHeldUntil = 0;
+  function stopWatch(hold = false): void {
+    if (!watching) return;
+    watching = null;
+    socket.stop();
+    store.clear();
+    remote.clear();
+    offer.hide();
+    if (hold) watchHeldUntil = performance.now() + WATCH_HOLD_MS;
+  }
+  function askWatchHealth(now: number): void {
+    const base = cfg?.baseUrl;
+    if (!base) return;
+    watchAsking = true;
+    watchAskedAt = now;
+    void fetch(`${base}/api/health`)
+      .then((r) => r.json())
+      .then((h: unknown) => {
+        watchServerOn = watchOnByHealth(h);
+      })
+      .catch(() => {
+        watchServerOn = false;
+      })
+      .finally(() => {
+        watchAsking = false;
+      });
+  }
+  const offer = createWatchOffer3d({ ui: d.visits?.ui ?? document.body, storage: d.storage, pick: () => tapTile() });
+
   socket.onMessage((m) => {
     store.apply(m, performance.now());
+    if (watching) {
+      // A watcher is silent: no toasts; a refusal holds watching for a while (never a reconnect loop).
+      if (m.t === 'error') stopWatch(true);
+      return;
+    }
+    chat.apply(m, performance.now());
     if (m.t === 'space_state') {
       // The server put us on its arrival spot: walk it to where we stand here.
       walks.reset();
       walks.push(d.me.pos);
+      // L20: no 'nobody else here yet' toast any more; only a count when someone is here.
       const others = m.members.filter((x) => x.sid !== store.you).length;
-      d.toast(`Online: ${others === 0 ? 'nobody else here yet' : `${others} other${others === 1 ? '' : 's'} here`}`);
+      if (others > 0) d.toast(`Online: ${others} other player${others === 1 ? '' : 's'} here`);
     } else if (m.t === 'error') {
-      if (m.code === 'door_closed') {
+      // A final refusal holds this session: no reconnect loop and no join until the session changes (or a name is claimed).
+      // 'idle' (30 min with only pings) is final for the socket too, but the next own action (walk, sit, emote, chat) comes back.
+      if (m.code === 'idle') idleOut = true;
+      else if (FINAL_ERRORS.includes(m.code)) heldFor = session.token;
+      if (m.code === 'no_public_name') {
+        // The server has no name for us (claimed nowhere yet, or the name was reset): ask for it.
+        ownKey = null;
+        ownName = null;
+        nameKnown = 'none';
+        if (!nameCard.isOpen && !nameOffered) {
+          nameOffered = true;
+          nameCard.open();
+        }
+      } else if (m.code === 'door_closed') {
         d.toast(onlineErrorText(m.code));
         void visit?.leave();
+      } else if (m.code === 'idle') {
+        leaveSpace();
       } else if (!(joined?.startsWith('room:') && quietInRoom(m.code))) d.toast(onlineErrorText(m.code));
     }
     syncTile();
+  });
+
+  // L20 GIFTS: the card's Gift button, the gift box (Menu tile 'Gifts', shown while the server has PB_GIFTS), pending sends retried.
+  const gifts: Gifts3d | null = v
+    ? createGifts3d({
+        ui: v.ui,
+        api: v.api,
+        cloud,
+        toast: d.toast,
+        ready: () => gate() === 'ready' && nameKnown === 'set',
+        addTile: (label, title, on) => d.addToMenu('online', label, title, on),
+      })
+    : null;
+
+  // F8 PLAYER CARD: tap another player = a corner card (doll, name, renown title, worn pieces, achievements, Wave / Visit / Mute / Report).
+  const card = createPlayerCard3d({
+    ui: uiRoot,
+    socket,
+    store,
+    pick: (ray) => remote.pick(ray),
+    inSpace: () => joined !== null && store.space === joined,
+    wave: () => d.wave?.(),
+    ...(visit ? { visit: (name: string) => visit.visit(name) } : {}),
+    ...(gifts ? { gift: (name: string) => gifts.pickFor(name) } : {}),
+    toast: d.toast,
   });
 
   // The own avatar's walks and sits (all of them pass through OwnAvatar3d): sent as requests while in a space.
   const follow = d.me.follow.bind(d.me);
   d.me.follow = (path, arrive = null, ring = false) => {
     const end = path[path.length - 1];
+    wake();
     if (joined && end) walks.push(end);
     follow(path, arrive, ring);
   };
   const sit = d.me.sit.bind(d.me);
   d.me.sit = (at: Point & { index?: number }, yaw, seatY) => {
     sit(at, yaw, seatY);
+    wake();
     const def = joined ? defFor(joined) : null;
     const uid = def ? seatUidAt(def, at) : null;
     if (uid !== null && typeof at.index === 'number') socket.sit(uid, at.index);
@@ -145,52 +325,100 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
   };
   // The emote wheel logs 'emote' lines as You (core/chatWire3d.ts); the label names the emote.
   d.chat.on((l) => {
+    if (l.who === 'You') wake();
     if (!joined || l.kind !== 'emote' || l.who !== 'You') return;
     const id = emoteIdFromLabel(l.text);
     if (id) socket.emote(id);
   });
   d.plates.addSource((now, out) => remote.plateSource(now, out));
 
-  const tile = d.addToMenu('online', onlineTileLabel(false, 'off'), 'Online (test): see other testers on the square and in the hotel lobby', () => toggle());
+  const tile = d.addToMenu('online', onlineTileLabel(gate()), 'Online: meet other players in the castle square and the Grand Hotel; visit a room by name', () => tapTile());
   const labelEl = (): HTMLElement | null => tile.querySelector('.gm3d-label');
   function syncTile(): void {
     const el = labelEl();
-    if (el) el.textContent = onlineTileLabel(on, socket.status);
+    if (el) el.textContent = onlineTileLabel(gate());
+    panel?.refresh();
   }
-  function toggle(): void {
-    if (!on && !sessionToken(d.storage)) return d.toast('Sign in first (Menu, Account)');
-    on = !on;
-    d.storage.set(ONLINE_ON_KEY, on ? '1' : '0');
-    if (on) {
-      d.toast(liveSpaceNow() ? 'Online: connecting...' : 'Online on: go to the square or the hotel lobby');
-    } else {
-      leaveSpace();
-      socket.stop();
-      d.toast('Online off');
+  /** The one way to go online: no account = the Account panel (then the name card follows); no name = the name card; else the Online card. */
+  function tapTile(): void {
+    const g = gate();
+    if (g === 'signed_out' || g === 'guest') {
+      goingOnline = true;
+      d.toast('Make an account or log in. Then choose a public name, and you meet other players in the square and the Grand Hotel');
+      d.openAccount();
+      return;
     }
-    syncTile();
+    if (nameKnown === 'none' && !nameCard.isOpen) return nameCard.open();
+    if (!panel) return d.toast(onlineStatusText(g, socket.status, ownName, socket.lastError, joined !== null));
+    if (panel.isOpen) panel.close();
+    else panel.open();
   }
   const liveSpaceNow = (): LiveSpaceId | null =>
     liveSpaceForRoom(d.roomId(), d.away(), { visitKey: visit?.key ?? null, ownKey, ownSuite: d.shown().room.kind === 'hotel' });
-  /** S2: the own public name (the host joins the own suite's space). Asked while on and unknown, at most every OWN_NAME_RETRY_MS. */
+  /** The own public name (the host joins the own suite's space; no name = no join). Asked while unknown, at most every OWN_NAME_RETRY_MS. */
   function askOwnName(now: number): void {
-    if (ownKey !== null || now - ownAskedAt < OWN_NAME_RETRY_MS) return;
+    if (nameKnown !== 'unknown' || now - ownAskedAt < OWN_NAME_RETRY_MS) return;
     ownAskedAt = now;
+    const asked = session.token;
     void cloud.publicName().then((r) => {
-      if (r.ok && r.value) ownKey = liveRoomKey(r.value);
+      if (!r.ok || asked !== session.token) return;
+      if (r.value) {
+        ownName = r.value;
+        ownKey = liveRoomKey(r.value);
+        nameKnown = 'set';
+      } else {
+        nameKnown = 'none';
+        // ON-NAME: right after 'Go online' + a sign in, the name card follows by itself.
+        if (goingOnline && !nameCard.isOpen) {
+          nameOffered = true;
+          nameCard.open();
+        }
+      }
+      goingOnline = false;
+      syncTile();
     });
   }
   function leaveSpace(): void {
     if (joined) socket.leave();
     joined = null;
+    card.close();
+    chat.clear();
     store.clear();
     remote.clear();
     walks.reset();
   }
+  /** A sign in, a sign out or another account: start over (solo until the new session is known). */
+  function readSession(now: number): void {
+    if (now - sessionReadAt < SESSION_READ_MS) return;
+    sessionReadAt = now;
+    const s = sessionNow(d.storage);
+    if (s.token === session.token && s.guest === session.guest) return;
+    session = s;
+    stopWatch();
+    leaveSpace();
+    socket.stop();
+    heldFor = null;
+    ownKey = null;
+    ownName = null;
+    nameKnown = 'unknown';
+    nameOffered = false;
+    ownAskedAt = -Infinity;
+    if (!s.token) nameCard.close();
+    syncTile();
+  }
 
   function tick(now: number): void {
-    if (on) askOwnName(now);
-    const want = on ? liveSpaceNow() : null;
+    readSession(now);
+    gifts?.tick(now);
+    const ready = gate() === 'ready';
+    if (ready) askOwnName(now);
+    const want = ready && nameKnown !== 'none' && !idleOut ? liveSpaceNow() : null;
+    // Entering the square or the lobby without a public name: the card opens once (the only thing that stands between you and the others).
+    if (ready && nameKnown === 'none' && !nameOffered && liveSpaceNow() !== null && !nameCard.isOpen) {
+      nameOffered = true;
+      nameCard.open();
+    }
+    if (want && watching) stopWatch();
     if (want !== joined) {
       leaveSpace();
       if (want) {
@@ -199,7 +427,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
       }
       syncTile();
     }
-    if (!joined) return;
+    if (!joined) return watchTick(now);
     // A stop (stick let go, an arrival short of the target): tell the server where we stand.
     const walking = d.me.c.walking;
     const last = walks.lastSent;
@@ -209,19 +437,66 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     if (send) socket.walk(send.x, send.y);
     if (store.space !== joined) return remote.clear();
     remote.update(store.avatars(now), d.me.pos, phone ? REMOTE_DRAW_MAX_PHONE : REMOTE_DRAW_MAX, defFor(joined), now);
+    chat.tick(now);
   }
 
-  syncTile();
-  // S2: the 'Visit (test)' tile: visit a suite by public name, leave, open or close your own door.
-  if (v && visit) {
-    const rules = houseRulesGate({ storage: d.storage, account: () => ownKey, ask: () => askHouseRules(v.ui), now: Date.now });
-    const panel = createVisitPanel3d({ ui: v.ui, api: v.api, cloud, visit, rules, toast: d.toast });
-    d.addToMenu('room', 'Visit (test)', 'Visit a player room by public name; open or close your own door', () => {
-      if (!sessionToken(d.storage)) return d.toast('Sign in first (Menu, Account)');
-      if (panel.isOpen) panel.close();
-      else panel.open();
-    });
+  /** WATCH: no account / no name: see the square or the Grand Hotel read-only (nothing is sent but the watch itself). */
+  function watchTick(now: number): void {
+    const space = liveSpaceNow();
+    const g = gate();
+    const wantsSpace = mayWatch(g, nameKnown) && (space === 'square' || space === 'hotel');
+    if (watchHealthDue({ wantsSpace, asking: watchAsking, askedAt: watchAskedAt, now })) askWatchHealth(now);
+    // A watch socket that dropped (the server closed it, a network blip) holds a while, like a refusal.
+    if (watching && socket.status === 'stopped') stopWatch(true);
+    const w = watchWanted({ gate: g, nameKnown, space, serverOn: watchServerOn, heldUntil: watchHeldUntil, now });
+    if (w !== watching) {
+      if (watching && !w) stopWatch();
+      if (w) {
+        if (!watching) {
+          store.clear();
+          remote.clear();
+        }
+        watching = w;
+        socket.watch(w);
+      }
+    }
+    if (!watching) return;
+    if (store.space !== watching) return remote.clear();
+    const drawn = store.avatars(now);
+    remote.update(drawn, d.me.pos, phone ? REMOTE_DRAW_MAX_PHONE : REMOTE_DRAW_MAX, defFor(watching), now);
+    if (watchOfferDue({ watching: true, others: drawn.length, offered: offer.offered })) offer.show();
   }
+
+  // The Online card: status, public name, visit a room by public name, leave, open or close your own door.
+  panel = v && visit
+    ? createVisitPanel3d({
+        ui: v.ui,
+        api: v.api,
+        cloud,
+        visit,
+        rules,
+        toast: d.toast,
+        people: (box) => chat.renderPeople(box, performance.now()),
+        status: () => onlineStatusText(gate(), socket.status, ownName, socket.lastError, joined !== null && store.space === joined),
+        // ON-NAME: the own public name (asked fresh when the card opens) and the way to choose it.
+        name: {
+          get: async () => {
+            if (ownName === null) {
+              const r = await cloud.publicName();
+              if (r.ok && r.value) {
+                ownName = r.value;
+                ownKey = liveRoomKey(r.value);
+                nameKnown = 'set';
+              } else if (r.ok) nameKnown = 'none';
+            }
+            return ownName;
+          },
+          choose: () => nameCard.open(),
+        },
+      })
+    : null;
+  if (panel) afterName.push(() => panel.isOpen && panel.open());
+  syncTile();
   const api: Online3d = {
     socket,
     store,
@@ -229,8 +504,13 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     get joined() {
       return joined;
     },
+    get watching() {
+      return watching;
+    },
     tick,
     visit,
+    card,
+    gifts,
   };
   if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __phOnline: api });
   return api;

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { BUILD_CELL, hotelLookup, isHotelType, type LandingDoor, type PublicScene } from '@pixel-hotel/shared';
 import { YAW } from '../core/facing.ts';
-import { dropFlames, U } from '../kit.ts';
+import { dropFlames, hex, reducedMotion, U } from '../kit.ts';
 import { SURFACE_Y } from '../models.ts';
 import { DESK_TOP, hotelModel, landingDoorway } from '../models/hotel.ts';
 import { mergeInto, mergeStatic } from '../room/mergeStatic.ts';
@@ -19,23 +19,32 @@ export interface HotelProps {
   readonly group: THREE.Group;
   /** The hotel piece or landing door under a ray (invisible boxes), or null. */
   pick(ray: THREE.Raycaster): HotelHit | null;
-  /** Per frame: the wall pieces hide while their back wall is cut away. */
+  /** Per frame: the wall pieces hide while their back wall is cut away; sparks fly. */
   update(backWallsShow: boolean): void;
+  /** GH-NEXT lobby life: a tap on the fire bowl sends a burst of sparks up (none with reduced motion). False = no fire here. */
+  sparks(): boolean;
   dispose(): void;
 }
 
 const hitMat = new THREE.MeshBasicMaterial({ visible: false });
 /** How far a landing doorway stands out from the back wall (units). */
 const DOOR_OUT = 0.14;
+/** Fire-bowl sparks: how many per tap, their life (s) and the pull down (units / s^2). */
+const SPARKS = 16;
+const SPARK_LIFE = 1.1;
+const SPARK_FALL = 2.4;
 
 /** Builds the pieces of this scene (and the doors of a landing) under `parent`. */
 export function buildHotelProps(parent: THREE.Object3D, scene: PublicScene, doors: readonly LandingDoor[] = []): HotelProps {
   const group = new THREE.Group();
+  group.name = 'hotelProps';
   const floor = new THREE.Group();
   const wall = new THREE.Group();
   const hits = new THREE.Group();
   group.add(floor, wall, hits);
   const owned: { dispose(): void }[] = [];
+  /** The fire bowl's ember bed (world units), when the scene has one. */
+  let fire: THREE.Vector3 | null = null;
   const addHit = (hit: HotelHit, box: THREE.Box3): void => {
     const size = box.getSize(new THREE.Vector3());
     const geo = new THREE.BoxGeometry(Math.max(0.3, size.x), Math.max(0.3, size.y), Math.max(0.3, size.z));
@@ -57,6 +66,7 @@ export function buildHotelProps(parent: THREE.Object3D, scene: PublicScene, door
     model.rotation.y = type.wall ? 0 : YAW[item.facing];
     (type.wall ? wall : floor).add(model);
     model.updateMatrixWorld(true);
+    if (item.typeId === 'fire_bowl') fire = new THREE.Box3().setFromObject(model).getCenter(new THREE.Vector3()).setY(p.y + 0.5);
     if (item.typeId !== 'fiddle_rug') addHit({ kind: 'piece', typeId: item.typeId, uid: item.uid }, new THREE.Box3().setFromObject(model));
   }
 
@@ -95,23 +105,73 @@ export function buildHotelProps(parent: THREE.Object3D, scene: PublicScene, door
   }
 
   parent.add(group);
-  mergeStatic(floor);
-  mergeStatic(wall);
   // Pieces on the back wall cast no shadow (it would only fall on the wall itself): no shadow-pass draw calls for them.
   wall.traverse((o) => {
     if (o instanceof THREE.Mesh) o.castShadow = false;
   });
+  // GH-NEXT: lite merge (one-segment rounding; the floor pieces cast through one coarse shadow proxy, room/mergeStatic.ts).
+  mergeStatic(floor, { lite: true });
+  mergeStatic(wall, { lite: true });
   // Merged meshes own their geometry (the template buffers left with the originals).
   for (const g of [floor, wall]) g.traverse((o) => o instanceof THREE.Mesh && o.material !== hitMat && !o.userData.dynamic && owned.push(o.geometry));
 
+  // Sparks: ONE small instanced mesh, drawn only while a burst flies (one draw call then, none otherwise).
+  const sparkMesh = new THREE.InstancedMesh(
+    new THREE.IcosahedronGeometry(0.07, 0),
+    new THREE.MeshBasicMaterial({ blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, toneMapped: false }),
+    SPARKS,
+  );
+  sparkMesh.visible = false;
+  sparkMesh.setColorAt(0, new THREE.Color(hex('butter'))); // the colour buffer exists from the start: no shader rebuild on the first tap
+  sparkMesh.frustumCulled = false;
+  sparkMesh.raycast = () => {};
+  sparkMesh.userData.dynamic = true;
+  owned.push(sparkMesh.geometry, sparkMesh.material as THREE.Material);
+  group.add(sparkMesh);
+  const flying = Array.from({ length: SPARKS }, () => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0 }));
+  let burstAt = -1;
+  const m4 = new THREE.Matrix4();
+  const tint = new THREE.Color();
+  const hot = new THREE.Color(hex('butter'));
+  const cool = new THREE.Color(hex('orange'));
+
   return {
     group,
+    sparks() {
+      if (!fire) return false;
+      if (reducedMotion()) return true;
+      burstAt = performance.now() / 1000;
+      for (const s of flying) {
+        const a = Math.random() * Math.PI * 2;
+        const v = 0.25 + Math.random() * 0.55;
+        Object.assign(s, { x: fire.x + Math.cos(a) * 0.12, y: fire.y, z: fire.z + Math.sin(a) * 0.12, vx: Math.cos(a) * v, vy: 1.5 + Math.random() * 1.3, vz: Math.sin(a) * v });
+      }
+      sparkMesh.visible = true;
+      return true;
+    },
     pick(ray) {
       const hit = ray.intersectObjects(hits.children, false)[0];
       return (hit?.object.userData.hit as HotelHit | undefined) ?? null;
     },
     update(show) {
       wall.visible = show;
+      if (!sparkMesh.visible) return;
+      const now = performance.now() / 1000;
+      const k = (now - burstAt) / SPARK_LIFE;
+      if (k >= 1) {
+        sparkMesh.visible = false;
+        return;
+      }
+      for (const [i, s] of flying.entries()) {
+        // Each spark shrinks out on its own beat; the colour cools from butter to orange.
+        const life = Math.max(0, 1 - k * (0.8 + (i % 5) * 0.1));
+        const a = now - burstAt; // by the clock, not per frame: the same flight at any frame rate
+        m4.makeScale(life, life, life).setPosition(s.x + s.vx * a, s.y + s.vy * a - 0.5 * SPARK_FALL * a * a, s.z + s.vz * a);
+        sparkMesh.setMatrixAt(i, m4);
+        sparkMesh.setColorAt(i, tint.copy(hot).lerp(cool, k));
+      }
+      sparkMesh.instanceMatrix.needsUpdate = true;
+      if (sparkMesh.instanceColor) sparkMesh.instanceColor.needsUpdate = true;
     },
     dispose() {
       group.removeFromParent();

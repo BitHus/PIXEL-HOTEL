@@ -5,6 +5,8 @@ import {
   blockPrice, catalogPrice, findAtSquare, CROP_TYPES, BLOCK_PACK, fitsRoomKind, getBlockType, getClothing, getFurnitureType, getMaterialType, getStyle,
   GEAR_TYPES, hatCatalogPrice, isPublicRoomId, SEED_PACK, stylePrice, type GainList, type GameAPI, type PackType, type Player, type Room, type ShopGearId,
   seasonAt, seasonForceFrom, shopHubOn, SHOP_HUB_ENABLED, type StallId, type StyleKind,
+  ownedClothing,
+  wardrobeSpares,
 } from '@pixel-hotel/shared';
 import { createCatalogPanel, growText, WHERE } from '../../ui/catalogPanel.ts';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
@@ -237,7 +239,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
     stallBuys: (stall: StallId) => makeBuys(atStall(stall)),
     /** Redraws prices, tags and the purse (call after any wallet or room change). */
     refresh(p: Player, owned: Record<string, number>) {
-      catalog.refresh(p.wallet.gems, p.unlockedStyles, h.room(), { gems: p.wallet.gems, unlocked: p.unlockedClothing, spares: p.clothingSpares, owned });
+      catalog.refresh(p.wallet.gems, p.unlockedStyles, h.room(), { gems: p.wallet.gems, unlocked: ownedClothing(p), spares: wardrobeSpares(p), owned });
     },
   };
 }

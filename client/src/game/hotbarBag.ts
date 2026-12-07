@@ -4,6 +4,8 @@
 import {
   countInInventory, fitsRoomKind, isMaterialId, isBlockId, getBlockType, getFurnitureType, getMaterialType, isSeedId, PLANT_ROOMS, SEED_HINT,
   type SeedId, bonusesOf, blockHitCooldownOf, pointsFree, roomScore, DUNGEON_KEY_COST, LEVEL_TOTAL_XP, xpForNextLevel, newEntries,
+  ownedClothing,
+  wardrobeSpares,
 } from '@pixel-hotel/shared';
 import { setBlockHitCooldown } from '../input/holdControl.ts';
 import { createHotbar } from '../ui/hotbar.ts';
@@ -213,7 +215,7 @@ late.hotbar = hotbar;
     side.setSkillsDot(pointsFree(p) > 0);
     st.unlockedStyles = p.unlockedStyles;
     paintBar.update(paint.brush, paintableStyles(), prefs.cellGrid);
-    catalog.refresh(p.wallet.gems, p.unlockedStyles, st.room, { gems: p.wallet.gems, unlocked: p.unlockedClothing, spares: p.clothingSpares, owned: bagCounts() });
+    catalog.refresh(p.wallet.gems, p.unlockedStyles, st.room, { gems: p.wallet.gems, unlocked: ownedClothing(p), spares: wardrobeSpares(p), owned: bagCounts() });
     roomPanel.refresh(st.room, p.wallet.gems, p.unlockedStyles, st.room.kind === 'shop' ? st.tavern.appeal : null, st.room.kind === 'hotel' ? roomScore(st.room, st.items) : null, { tavernId: p.shopRoomId, cellarId: p.cellarRoomId, playerLevel: p.level });
     const materials = st.inventory.materials;
     const usable = (typeId: string): boolean =>

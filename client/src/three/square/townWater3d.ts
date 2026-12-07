@@ -1,8 +1,8 @@
 // TOWN WATER (owner 4 Dec: "there is no water, only 3 blue bars"): ONE animated mesh for all the open water of the town: the CANAL's
 // surface (a quad per water cell, a hair under the quay's edge, over a dark bed) and the FOUNTAIN (the basin's disc, the upper bowl's
-// disc and the four streams that fall from the bowl's lip). The look is the realm pond's (realm/pondWater3d.ts): the lakeside water
-// colours, a calm crossing shimmer, glints, a soft foam line along every bank, all worked out in the shader from the world position,
-// one small vertex attribute (bank, kind) and one time uniform: 1 draw call, no texture, no reflections. Under reduced motion the
+// disc and the four streams that fall from the bowl's lip). WT1: the look is the game's ONE water material (fx/waterLook3d.ts: depth
+// tint, shimmer, caustics, glints, a soft foam line along every bank, night), worked out in the shader from the world position and one
+// small vertex attribute (distance to the bank, kind): 1 draw call, no texture, no reflections. Under reduced motion the
 // time stands still (the water is drawn, it does not move). In a snowy festival the water is ice: this mesh is not made and the baked
 // pale plates stay (townCanal3d.ts canalBed, the fountain's discs). No rules here: the water cells block in the shared nav grid.
 // SQ1 PLAZA DRESS (docs/PLAN-SQUARE-POLISH.md): the fountain is WIDE and TWO-TIER (fountain3d.ts): the wide basin inside its sit rim, the
@@ -11,7 +11,7 @@
 // sparkle ring, 3 a coin. Still one mesh, one draw call.
 import * as THREE from 'three';
 import { canalCells, SQUARE_H, SQUARE_W } from '@pixel-hotel/shared';
-import { hex } from '../kit.ts';
+import { createWaterLook, tagWater } from '../fx/waterLook3d.ts';
 import { canalHole, WATER_Y } from './townCanal3d.ts';
 
 /** The fountain's water (local to its middle; world units = cells): the basin disc inside the rim, the upper bowl, the falls. */
@@ -25,12 +25,16 @@ export const CANAL_SURFACE_LIFT = 0.1;
 export interface TownWater3d {
   readonly mesh: THREE.Mesh;
   update(t: number): void;
+  /** WT1: reduced motion (the clock stands still). */
+  setCalm(calm: boolean): void;
+  /** WT1: night 0..1. */
+  night(n: number | boolean): void;
   dispose(): void;
 }
 
 interface Buf {
   pos: number[];
-  /** Per vertex: x = how near a bank (0 open water, 1 on the edge), y = the kind (0 a surface, 1 a falling stream or jet, 2 sparkle, 3 coin). */
+  /** Per vertex: x = blocks to the nearest bank (WT1: 0 on the edge; a canal corner 0 or 1, a disc's middle its radius), y = the kind (0 a surface, 1 a falling stream or jet, 2 sparkle, 3 coin). */
   water: number[];
   idx: number[];
 }
@@ -54,7 +58,7 @@ export function canalSurface(y: number, buf: Buf = { pos: [], water: [], idx: []
     const b = buf.pos.length / 3;
     for (const [dc, dr] of [[0, 0], [0, 1], [1, 1], [1, 0]] as const) {
       buf.pos.push(c + dc, y, r + dr);
-      buf.water.push(bank(c + dc, r + dr), 0);
+      buf.water.push(1 - bank(c + dc, r + dr), 0);
     }
     buf.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
   }
@@ -65,11 +69,11 @@ export function canalSurface(y: number, buf: Buf = { pos: [], water: [], idx: []
 export function waterDisc(buf: Buf, x: number, y: number, z: number, r: number, sides = 10): void {
   const b = buf.pos.length / 3;
   buf.pos.push(x, y, z);
-  buf.water.push(0, 0);
+  buf.water.push(r, 0);
   for (let i = 0; i < sides; i++) {
     const a = (i / sides) * Math.PI * 2;
     buf.pos.push(x + Math.sin(a) * r, y, z + Math.cos(a) * r);
-    buf.water.push(1, 0);
+    buf.water.push(0, 0);
   }
   for (let i = 0; i < sides; i++) buf.idx.push(b, b + 1 + i, b + 1 + ((i + 1) % sides));
 }
@@ -171,72 +175,36 @@ export function createTownWater(fountain: { x: number; z: number } | null): Town
   geo.setAttribute('aWater', new THREE.Float32BufferAttribute(buf.water, 2));
   geo.setIndex(buf.idx);
   geo.computeBoundingSphere();
-  const uTime = { value: 0 };
-  const material = new THREE.MeshStandardMaterial({
-    color: hex('sky'),
-    transparent: true,
-    opacity: 0.88,
-    roughness: 0.35,
-    metalness: 0,
-    emissive: new THREE.Color(hex('navy')),
-    emissiveIntensity: 0.2,
-    depthWrite: false,
-    side: THREE.DoubleSide,
-  });
-  material.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, { uTime });
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 aWater;\nvarying vec3 vWaterPos;\nvarying vec2 vWater;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWaterPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvWater = aWater;');
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vWaterPos;\nvarying vec2 vWater;\nuniform float uTime;')
-      .replace(
-        '#include <color_fragment>',
-        `#include <color_fragment>
-  if (vWater.y > 2.5) {
-    // SQ1 a coin on the basin floor: gold that catches the light now and then.
-    float tw = sin(uTime * 2.1 + vWaterPos.x * 13.1 + vWaterPos.z * 7.7);
-    diffuseColor.rgb = mix(vec3(0.72, 0.5, 0.2), vec3(1.0, 0.93, 0.55), smoothstep(0.1, 1.0, tw));
-    diffuseColor.a = 0.8;
-  } else if (vWater.y > 1.5) {
-    // SQ1 the sparkle ring where the falls land: white foam flecks that twinkle in and out.
-    float s = sin(vWaterPos.x * 9.7 + uTime * 3.1) * sin(vWaterPos.z * 8.3 - uTime * 2.6);
-    float s2 = sin((vWaterPos.x + vWaterPos.z) * 6.3 - uTime * 4.2);
-    float f = max(smoothstep(0.45, 0.95, s), smoothstep(0.82, 1.0, s2));
-    diffuseColor.rgb = mix(vec3(0.7, 0.92, 1.0), vec3(1.0), f);
-    diffuseColor.a = 0.18 + 0.72 * f;
-  } else if (vWater.y > 0.5) {
-    // A falling stream: pale streaks running down, brighter where the water is thick.
-    float run = sin(vWaterPos.y * 13.0 + uTime * 8.0 + (vWaterPos.x + vWaterPos.z) * 17.0);
-    diffuseColor.rgb = mix(vec3(0.55, 0.9, 0.98), vec3(1.0), smoothstep(-0.2, 0.9, run) * 0.8);
-    diffuseColor.a = 0.9;
-  } else {
-    // A calm shimmer: two slow crossing waves lighten and darken the water a little.
-    float w = sin(vWaterPos.x * 2.7 + uTime * 0.9) * sin(vWaterPos.z * 2.3 - uTime * 0.7);
-    diffuseColor.rgb *= 1.0 + w * 0.09;
-    // Glints: small bright flecks that drift with the current.
-    float g = sin(vWaterPos.x * 6.1 + vWaterPos.z * 3.7 + uTime * 1.3) * sin(vWaterPos.z * 5.3 - vWaterPos.x * 2.9 - uTime * 0.8);
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.97, 1.0), smoothstep(0.86, 0.98, g) * 0.6);
-    // Foam along the banks and rims: a line that breathes.
-    float edge = 0.84 + 0.05 * sin(uTime * 1.6 + (vWaterPos.x + vWaterPos.z) * 3.1);
-    float foam = smoothstep(edge, 1.0, vWater.x);
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.96, 1.0), foam * 0.6);
-    diffuseColor.a = mix(diffuseColor.a, 0.95, foam);
-  }`,
-      );
-  };
-  const mesh = new THREE.Mesh(geo, material);
+  // WT1: the ONE shared water look (fx/waterLook3d.ts); aWater.x is the distance to the bank, aWater.y the kind (falls, ring, coins).
+  const look = createWaterLook(
+    {
+      key: 'town',
+      vDecl: 'attribute vec2 aWater;\nvarying vec2 vWater;',
+      vBody: 'vWater = aWater;',
+      fDecl: 'varying vec2 vWater;',
+      fBody: 'wKind = vWater.y;\n    wShore = vWater.x;\n    wDeep = clamp(vWater.x * 0.9, 0.0, 1.0);',
+    },
+    { tone: 'clear', side: THREE.DoubleSide },
+  );
+  const material = look.material;
+  const mesh = tagWater(new THREE.Mesh(geo, material));
   mesh.name = 'town-water';
   mesh.receiveShadow = true;
   mesh.renderOrder = 1;
   return {
     mesh,
     update(t) {
-      uTime.value = t;
+      look.update(t);
+    },
+    setCalm(calm) {
+      look.setCalm(calm);
+    },
+    night(n) {
+      look.setNight(n);
     },
     dispose() {
       geo.dispose();
-      material.dispose();
+      look.dispose();
     },
   };
 }

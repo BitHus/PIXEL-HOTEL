@@ -18,6 +18,17 @@ describe('guest dress (3D)', () => {
     }
   });
 
+  it('EI-A1: guests never wear an ultra rare or legendary drawn piece (season wardrobe and 300 dressed guests too)', () => {
+    const rank = (id: string | undefined): string => (id ? (CLOTHING.find((c) => c.id === id)?.rank ?? 'common') : 'common');
+    const ok = (id: string | undefined): boolean => rank(id) === 'common' || rank(id) === 'rare';
+    // Hair ids draw nothing in 3D (owner 3 Dec), so only the drawn slots count.
+    const drawn = (w: Record<string, readonly string[]>): string[] => Object.entries(w).filter(([slot]) => slot !== 'hair').flatMap(([, ids]) => ids);
+    for (const id of [...drawn(GUEST_WARDROBE), ...drawn(WINTER_WARDROBE)]) expect(ok(id), id).toBe(true);
+    for (let i = 0; i < 300; i++) {
+      for (const g of [dressGuest(guestLook(i)), dressGuest(guestLook(i), true)]) for (const id of [g.top, g.bottoms, g.hat, g.outer]) expect(ok(id), `${i} ${id}`).toBe(true);
+    }
+  });
+
   it('winter wardrobe ids are real pieces; the season dresses about 40% warmly and only changes those guests', () => {
     for (const [slot, ids] of Object.entries(WINTER_WARDROBE)) for (const id of ids) expect(CLOTHING.find((c) => c.id === id)?.slot, id).toBe(slot);
     let warm = 0;

@@ -1,6 +1,7 @@
 // 3D stage: the WebGL renderer, the scene, the lights (night / day) and the canvas size. No game rules here.
 import * as THREE from 'three';
 import { hex } from '../kit.ts';
+import { SHADOW_ONLY_LAYER } from '../room/mergeStatic.ts';
 import { LightPool3d } from './lightPool3d.ts';
 import { type QualitySettings, SHADOW_ON_CHANGE_ENABLED, shadowRedrawNow } from './quality3d.ts';
 import { createQualityControl, type QualityControl } from './qualityStage3d.ts';
@@ -51,6 +52,8 @@ export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
   Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20 });
   sun.shadow.bias = -0.0006;
   sun.shadow.normalBias = 0.03;
+  // GH-NEXT: the sun's shadow also sees the SHADOW-ONLY layer (coarse shadow proxies of a lite merge, room/mergeStatic.ts); the camera does not.
+  sun.shadow.camera.layers.enable(SHADOW_ONLY_LAYER);
   scene.add(hemi, sun, sun.target);
   // TM3: where the sun stands from its target, the box's size, and the centre it is on now.
   const SUN_OFFSET = { x: -14, y: 24 - centre.y, z: 10 };

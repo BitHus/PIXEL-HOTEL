@@ -33,3 +33,5 @@ export const GUIDE_FIRST_SEED_PITY_SEED = 'dirt_seed';
 export const GUIDE_FIRST_SEED_PITY_BLOCK = 'dirt';
 /** Device storage key of the first-seed pity counter (client; not in the save, like the guide state). */
 export const GUIDE_FIRST_SEED_KEY = 'pixel-hotel.guide-first-seed';
+/** STUCK (owner 8 Dec): no guide progress for this long = a stronger mark on the target and the card unfolds once (client progress3d.ts). */
+export const GUIDE_STUCK_MS = 10_000;

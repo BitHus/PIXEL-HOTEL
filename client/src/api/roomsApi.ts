@@ -58,6 +58,7 @@ import {
   type PlacingSession,
   type Room,
   type RoomState,
+  ownedClothing,
 } from '@pixel-hotel/shared';
 import { finitePoint } from './apiShared.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
@@ -175,7 +176,7 @@ export const roomsApi = {
   async setLook(h: LocalGameAPI, look: AvatarLook): Promise<AvatarLook> {
     // Free or unlocked clothing and colours from the lists only (step 7b).
     const drawn = drawnLook(look);
-    if (lookAllowed(drawn, h.state.player.unlockedClothing)) h.commit({ ...h.state, look: { ...drawn } });
+    if (lookAllowed(drawn, ownedClothing(h.state.player))) h.commit({ ...h.state, look: { ...drawn } });
     return { ...h.state.look };
   },
 

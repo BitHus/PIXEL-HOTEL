@@ -1427,6 +1427,8 @@ export function setupRealm3d(h: Realm3dHooks) {
       landMark.update(t, prefersReducedMotion());
       arrival.update(t, feet, () => finds.stats().spots, view.needs, prefersReducedMotion());
       water?.update(t);
+      // WT1: the shared water look follows the sky clock's darkness (dusk shades in), else the room's night toggle.
+      water?.setNight(skyNow ? skyNow.look.dark : h.stage.night);
       pondFish?.update(t);
       fx.update(dt, t);
       fx.cracks(crackList());

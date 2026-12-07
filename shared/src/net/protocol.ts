@@ -3,6 +3,7 @@
 // Every body is JSON; a refusal is { error: ApiErrorCode } with an HTTP status. Auth: header `Authorization: Bearer <token>`.
 
 import type { AvatarLook } from '../avatar.ts';
+import type { GiftError } from './gift.ts';
 import type { RoomKind } from '../room.ts';
 import type { Facing } from '../types.ts';
 import type { GuestErrorCode } from './guest.ts';
@@ -77,6 +78,10 @@ export type ApiErrorCode =
   | 'no_save' | 'not_a_save' | 'too_new' | 'too_old' | 'invalid' | 'bad_time' | 'bad_state' | 'newer_on_server'
   | 'bad_title' | 'no_room' | 'not_visitable' | 'bad_public_name' | 'public_name_taken' | 'public_name_set'
   | 'bad_invite' | 'not_tester'
+  /** OPEN PUBLIC USE (7 Dec): the account cap is reached (503). */
+  | 'server_full'
+  /** L20 GIFTS (net/gift.ts). */
+  | GiftError
   | GuestErrorCode;
 
 export interface ApiError {

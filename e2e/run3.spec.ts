@@ -181,7 +181,7 @@ test('run3', async ({ page }) => {
       const st = JSON.parse(JSON.stringify(k.state));
       st.look = { ...st.look, hat: id };
       if (st.player.look) st.player.look = { ...st.player.look, hat: id };
-      st.player.unlockedClothing = Array.from(new Set([...(st.player.unlockedClothing ?? []), ...HATS]));
+      st.player.wardrobe = { ...(st.player.wardrobe ?? {}), ...Object.fromEntries(HATS.map((h) => [h, 1])) }; // EI-R1 SAVE 55
       await reload(st, k.key, k.version);
       const clip = { x: Math.max(0, vp.width / 2 - 100), y: Math.max(0, vp.height / 2 - 130), width: 200, height: 300 };
       await page.screenshot({ path: `test-results/${phone ? 'phone' : 'desktop'}-r3-hat-${id}-down.png`, clip });

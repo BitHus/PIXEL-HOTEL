@@ -19,10 +19,12 @@ export interface FadeUniforms {
   uRtCenter: { value: THREE.Vector2 };
   uRtNear: { value: number };
   uRtFar: { value: number };
+  /** How far toward the fog the far end goes (1 = all fog, 0 = no fade). */
+  uRtMax: { value: number };
 }
 
-export function fadeUniforms(): FadeUniforms {
-  return { uRtCenter: { value: new THREE.Vector2() }, uRtNear: { value: FADE_NEAR }, uRtFar: { value: FADE_FAR } };
+export function fadeUniforms(near = FADE_NEAR, far = FADE_FAR, max = 1): FadeUniforms {
+  return { uRtCenter: { value: new THREE.Vector2() }, uRtNear: { value: near }, uRtFar: { value: far }, uRtMax: { value: max } };
 }
 
 /**
@@ -44,12 +46,12 @@ export function fadeToFog(mat: THREE.Material, u: FadeUniforms): void {
 #endif`,
       );
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vRtGround;\nuniform vec2 uRtCenter;\nuniform float uRtNear;\nuniform float uRtFar;')
+      .replace('#include <common>', '#include <common>\nvarying vec2 vRtGround;\nuniform vec2 uRtCenter;\nuniform float uRtNear;\nuniform float uRtFar;\nuniform float uRtMax;')
       .replace(
         '#include <fog_fragment>',
         `#include <fog_fragment>
 #ifdef USE_FOG
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(uRtNear, uRtFar, distance(vRtGround, uRtCenter)));
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, smoothstep(uRtNear, uRtFar, distance(vRtGround, uRtCenter)) * uRtMax);
 #endif`,
       );
   };

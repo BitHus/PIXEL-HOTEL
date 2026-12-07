@@ -61,6 +61,8 @@ import {
   type RealmTreeView,
   type RealmView,
   type SeedId,
+  clothingCount,
+  ownedClothing,
 } from '@pixel-hotel/shared';
 import { eventsApi } from './eventsApi.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
@@ -205,7 +207,7 @@ export const realmApi = {
       }
       h.lastBlockHitAt = now;
       const gains = gainsSince(h.state, res.state);
-      const clothing = res.state.player.unlockedClothing.find((id) => !h.state.player.unlockedClothing.includes(id));
+      const clothing = ownedClothing(res.state.player).find((id) => clothingCount(h.state.player, id) === 0);
       const recipe = res.state.player.splicesFound.find((k) => !h.state.player.splicesFound.includes(k));
       realmApi.commitRealm(h, res.state);
       return { kind: 'harvested', cell, changed: changedChunks(cell), gains, ...(clothing ? { clothing } : {}), ...(recipe ? { recipe } : {}) };

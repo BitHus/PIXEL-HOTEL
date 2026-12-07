@@ -47,7 +47,7 @@ const ERROR_TEXT: Record<TradeError, string> = {
   lookalike: 'Refused: swapping an item for a look-alike. Take it out, or cancel the trade.',
   bad_offer: 'That does not fit in the window.',
 };
-const BLOCK_TEXT = { untradeable: 'Bound to you', rank_blocked: 'Legendary: not tradeable yet', unknown_item: 'Unknown', not_owned: 'Not in your bag', bad_offer: '', bag_full: '' } as const;
+const BLOCK_TEXT = { untradeable: 'Bound to you', rank_blocked: 'Legendary: not tradeable yet', unknown_item: 'Unknown', not_owned: 'Not in your bag', bad_offer: '', bag_full: '', worn: 'Take it off first' } as const;
 
 const iconOf = (l: TradeLine): string =>
   l.kind === 'material' ? materialIconUrl(l.id) : l.kind === 'clothing' ? clothingIconUrl(l.id) : furnitureIconUrl(l.typeId);

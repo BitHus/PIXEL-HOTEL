@@ -9,7 +9,7 @@ test.use({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true
 test('after the first stick walk the avatar stays in view and the tavern door is marked or pointed at', async ({ page, context }, info) => {
   test.skip(info.project.name !== 'phone', 'one touch run is enough');
   test.setTimeout(90_000);
-  await page.goto(process.env.PH_URL ? `${process.env.PH_URL}?e2e` : '/three.html?e2e');
+  await page.goto(process.env.PH_URL ? `${process.env.PH_URL}?e2e&stage=0` : '/three.html?e2e&stage=0');
   await page.getByLabel('Display name').fill('Tess');
   await page.getByText('Next: your room').click();
   await page.getByText('Open my tavern').click();

@@ -18,7 +18,7 @@ test.use({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true
 
 test('land life survives leaving and entering the land again', async ({ page }) => {
   test.setTimeout(120_000);
-  await page.goto(process.env.PH_URL ? `${process.env.PH_URL}?e2e&life=1&hour=12` : '/three.html?e2e&life=1&hour=12');
+  await page.goto(process.env.PH_URL ? `${process.env.PH_URL}?e2e&stage=0&life=1&hour=12` : '/three.html?e2e&stage=0&life=1&hour=12');
   await page.getByLabel('Display name').fill('Tess');
   await page.getByText('Next: your room').click();
   await page.getByText('Open my tavern').click();

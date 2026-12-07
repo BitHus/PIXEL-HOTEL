@@ -6,6 +6,7 @@ import type { QuestBoard } from './questBoard.ts';
 import type { SurveyBoard } from './realm/surveyor.ts';
 import type { PondCharm, PondRenownGain } from './realm/pondCharm.ts';
 import type { SkillsView } from './skills.ts';
+import type { StageView } from './staging.ts';
 import type { BookTab } from './book.ts';
 import type { BarId, CropId, DrinkId, DrinkTier, FoodId, FurnitureItem, GearId, MaterialId, Player, Point, Facing, Rank, SeedId, StyleKind } from './types.ts';
 import type { FishInput, FishSession } from './fishing.ts';
@@ -17,6 +18,7 @@ import type { Avatar, AvatarLook } from './avatar.ts';
 import type { Room } from './room.ts';
 import type { WorldType } from './worldType.ts';
 import type { ShowcaseView } from './showcase.ts';
+import type { GiftItem, GiftOut } from './types.ts';
 import type { SideWall, SnapMode } from './freePlace.ts';
 import type { NightCard, NightRefusal } from './tavernNight.ts';
 import type { RenownView } from './renown.ts';
@@ -396,6 +398,8 @@ export type BlockResult =
 export interface GameAPI extends RealmGameAPI {
   /** The current player (gold, materials, rooms). */
   getPlayer(): Promise<Player>;
+  /** STAGED DISCOVERY (staging.ts): which places and side features this save shows now, and the next one to come. */
+  getStaging(): Promise<StageView>;
   /** The room the player was in last (a new player starts in the hotel room). */
   currentRoomId(): Promise<number>;
   /** Enter a room and get its full state. The own avatar stands in the door zone. */
@@ -452,6 +456,16 @@ export interface GameAPI extends RealmGameAPI {
   applyStyle(roomId: number, kind: StyleKind, id: string): Promise<Room | null>;
   /** TW0 / R5-1: tags one of the player's visitable rooms (the suite) with a world type, or clears it with null (free). Null = refused. */
   setWorldType(roomId: number, type: WorldType | null): Promise<Room | null>;
+  /** L20 GIFTS (net/gift.ts), the save side only (the server side is the cloud API): the bag things that may be sent now. */
+  giftable(): Promise<GiftItem[]>;
+  /** L20: takes ONE out of the bag for a gift to `to` under the send key (ledger 'gift'); false = refused (blocked, not in the bag, one pending). */
+  giftTake(item: GiftItem, to: string, key: string): Promise<boolean>;
+  /** L20: gifts taken out of the bag whose server answer is still missing (sent again with the same key). */
+  giftsOut(): Promise<GiftOut[]>;
+  /** L20: the server answered a send: delivered = the record goes; refused = the thing goes back into the bag. */
+  giftSettle(key: string, delivered: boolean): Promise<void>;
+  /** L20: an opened gift into the bag, once per server id. 'had' = already in this save; 'no_room' = bag full; 'not_saved' = storage failed. */
+  giftReceive(id: number, item: GiftItem): Promise<'added' | 'had' | 'no_room' | 'not_saved'>;
   /** C5 SHOWCASE: what a placed showcase piece (curio shelf, best-catch plaque) shows and may show. Null = not a placed showcase piece. */
   getShowcase(uid: number): Promise<ShowcaseView | null>;
   /** C5: puts a bag thing (shelf; ONE moves out of the bag, ledger display) or a recorded fish species (plaque) on a slot, or takes it off with null. Null = refused. */

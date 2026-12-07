@@ -3,7 +3,8 @@
 // island around it. Blocks and plants are drawn by three/blocks/ (they work in every room). Instanced: about 15 draw calls. No rules.
 import * as THREE from 'three';
 import { BUILD_CELL, doorX, doorY, isSoil, rectInsideFloor, type Room } from '@pixel-hotel/shared';
-import { hex, mat, pixelTexture, U } from '../kit.ts';
+import { hex, mat, pixelTexture, reducedMotion, U } from '../kit.ts';
+import { buildFarmPond, nearFarmPond } from './farmPond3d.ts';
 import type { World } from '../world.ts';
 import { innDoorCells } from '../room/doorCells.ts';
 import { Fireflies, flowerMesh, Flyers, forest, hash2, instanced, islandAround, placeAt, ringSpots, tuftMesh } from './outdoorKit.ts';
@@ -167,7 +168,9 @@ export function buildFarmWorld(room: Room): World {
 
   // The island round the field: trees near the rim, tufts, a path from the door.
   const radius = islandAround(group, w, h);
-  const outside = ringSpots(w, h, radius, 70, 31, (x, z) => !(Math.abs(x - doorCx) < 1.3 && z > doorZ));
+  // WT1: a small pond on the island beside the field (outdoors/farmPond3d.ts, the shared water look); no trees or tufts stand in it.
+  const pond = buildFarmPond(group, w, h);
+  const outside = ringSpots(w, h, radius, 70, 31, (x, z) => !(Math.abs(x - doorCx) < 1.3 && z > doorZ) && !nearFarmPond(w, h, x, z));
   group.add(forest(outside.filter((s) => s.k > 0.72).map((s) => ({ x: s.x, z: s.z, s: 0.7 + s.k * 0.5 })), 4));
   group.add(tuftMesh(outside.filter((s) => s.k <= 0.72)));
   const path: THREE.Matrix4[] = [];
@@ -186,11 +189,14 @@ export function buildFarmWorld(room: Room): World {
     windowGlass: new THREE.MeshStandardMaterial(),
     cutaway() {},
     animate(t) {
+      pond.setCalm(reducedMotion());
+      pond.update(t);
       if (!isNight) flyers.update(t);
       else fireflies.update(t);
     },
     night(n) {
       isNight = n;
+      pond.setNight(n);
       flyers.group.visible = !n;
       fireflies.group.visible = n;
     },

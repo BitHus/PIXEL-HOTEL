@@ -80,14 +80,15 @@ describe('save files', () => {
       ...rest,
       rooms: rest.rooms.filter((r) => r.kind !== 'farm' && r.kind !== 'lakeside').map(({ shape: _s, ...r }) => r),
       look: { skin: 30, hair: 5, hairStyle: 0, shirt: 7, legs: 23, shoes: 6 },
-      player: (({ unlockedClothing: _u, lakesideRoomId: _lid, biggest: _b, ...p }) => p)(rest.player),
+      // (The wardrobe stays: this file reads saves only up to version 41, before EI-R1's 54 -> 55 made it.)
+      player: (({ lakesideRoomId: _lid, biggest: _b, ...p }) => p)(rest.player),
     };
     const r = readSave(JSON.stringify({ version: 4, savedAt: 0, state: v4 }));
     expect(r).toMatchObject({ ok: true, migrated: true });
     if (!r.ok) return;
     expect(r.state.rooms.map((x) => x.shape)).toEqual(['square', 'square_shop', 'farm', 'lakeside']);
     expect(r.state.look).toEqual({ skin: 30, hair: 5, hairStyle: 'short', top: 'long_sleeve', shirt: 7, bottoms: 'trousers', legs: 23, shoes: 6 });
-    expect(r.state.player.unlockedClothing).toEqual([]);
+    expect((r.state.player as unknown as { unlockedClothing: string[] }).unlockedClothing).toEqual([]);
     expect(r.state.playerCreated).toBe(true);
   });
 

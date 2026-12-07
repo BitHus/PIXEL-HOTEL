@@ -79,7 +79,8 @@
 }
 
 #ui .gm3d-grid[hidden],
-#ui .gm3d-settings[hidden] {
+#ui .gm3d-settings[hidden],
+#ui .gm3d-tile[hidden] {
   display: none;
 }
 
@@ -137,7 +138,7 @@
   position: relative;
 }
 
-#ui:has(.gm3d-tile > .new-dot:not([hidden])) .gm3d-btn::before {
+#ui:not(.g2-focus):has(.gm3d-tile:not([hidden]) > .new-dot:not([hidden])) .gm3d-btn::before {
   content: '';
   z-index: 1;
   right: 2px;
@@ -272,7 +273,7 @@
   outline: 0;
   box-shadow: 0 0 0 2px #181425;
 }
-#ui:has(.gm3d-tile > .new-dot:not([hidden])) .hud3d-top .gm3d-btn::before {
+#ui:not(.g2-focus):has(.gm3d-tile:not([hidden]) > .new-dot:not([hidden])) .hud3d-top .gm3d-btn::before {
   top: calc(var(--disc, 48px) * 0.146 - 4px);
   right: calc(var(--disc, 48px) * 0.146 - 4px);
 }

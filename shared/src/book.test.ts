@@ -4,7 +4,7 @@ import { SPLICE_RECIPES } from './splice.ts';
 import { poolResultSeeds } from './spliceRule.ts';
 import { BOOK_REWARD_STEPS, GEM_DROP_MULT, RARE_DROP_CHANCE } from './config.ts';
 import { BOOK_REWARDS, BOOK_TABS, bookEntries, bookFoundFirst, bookProgress, bookRewards, bookTotal, claimBookReward, isBookKeepsake, newEntries, openBook, sourceOf } from './book.ts';
-import { getClothing } from './clothing.ts';
+import { STARTER_WARDROBE, getClothing } from './clothing.ts';
 import { craft,getRecipe } from './crafting.ts';
 import { buyCatalog } from './economy.ts';
 import { getFurnitureType } from './furniture.ts';
@@ -22,13 +22,15 @@ import { FURNITURE_TYPES } from './furniture.ts';
 import { isGoldPiece } from './goldFurni.ts';
 import { isTrophy } from './trophyIds.ts';
 import { CATCH_TYPES } from './fish.ts';
+import { clothingCount } from './wardrobe.ts';
 
 const fresh = (): GameState => createNewPlayer(undefined, 1000);
 
 describe('the seen list (Player.seen, step 9e)', () => {
   it('a new player has seen what they start with', () => {
     const s = fresh();
-    expect(Object.keys(s.player.seen).sort()).toEqual(['bar', 'bar_stool', 'brewing_barrel', 'chair', 'cloth', 'register', 'serving_hatch', 'stove', 'table', 'tap_stand', 'wood']);
+    // EI-R1: the start clothes are real copies, given through the ledger, so they are in the Book too (no clothes tab: no reward moves).
+    expect(Object.keys(s.player.seen).sort()).toEqual(['bar', 'bar_stool', 'brewing_barrel', 'chair', 'cloth', 'register', 'serving_hatch', 'stove', 'table', 'tap_stand', 'wood', ...STARTER_WARDROBE].sort());
     expect(s.player.seen.wood).toEqual({ count: 4, firstSeenAt: 1000 });
     expect(s.player.seen.bar).toEqual({ count: 6, firstSeenAt: 1000 }); // MODULAR BAR: six bar pieces
     expect(s.player.bookRewards).toEqual([]);
@@ -191,7 +193,7 @@ describe('the Book (step 9e)', () => {
     const s = fresh();
     const full = { ...s, player: { ...s.player, seen: bookEntries('furniture').reduce((m, e) => addSeen(m, e.key, 0, 4000), s.player.seen) } };
     const got = claimBookReward(full, 'furniture', 25, 5000, () => 0.9999)!;
-    expect(got.player.unlockedClothing).toContain('tavern_keeper_hat');
+    expect(clothingCount(got.player, 'tavern_keeper_hat')).toBe(1);
     expect(got.player.wallet.gems).toBeGreaterThan(full.player.wallet.gems);
   });
 

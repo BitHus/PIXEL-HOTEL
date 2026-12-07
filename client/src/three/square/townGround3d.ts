@@ -4,6 +4,10 @@
 // and on top the ROUND PLAZA drawn as a true circle: a kerb ring, ring courses with radial joints, two darker bands and a sunburst round
 // the fountain. The ground MESH is the town's rectangle with the canal cut out (the water lies lower, townCanal3d.ts), so the taps that
 // hit it never land on water. Original code-drawn art, palette colours only. No rules here.
+// SQ6 GROUND (docs/PLAN-SQUARE-POLISH.md SQ6): every district keeps its PATTERN but the stones share TWO values of one warm stone: LIGHT
+// (cream / skin: streets, plaza, quay, bridges) and MID (tan with oak / clay: market cobbles, craft setts, Dyers' brick, the gate yard);
+// no cool steel cobbles (the blue sparkle), joints are warm and soft (no slate / ink grout), and where two districts meet a soft 1-cell
+// blend washes one into the other instead of a hard cell step. Still one texture: 0 triangles, 0 draw calls.
 import * as THREE from 'three';
 import { isCanalWater, TOWN, townGround, type PaletteName, type TownGroundAt } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
@@ -14,23 +18,28 @@ type G = CanvasRenderingContext2D;
 
 const pick = <T,>(list: readonly T[], k: number): T => list[Math.min(list.length - 1, Math.floor(k * list.length))]!;
 const light = (g: G, x: number, y: number, w: number, h: number): void => {
-  g.fillStyle = 'rgba(255,246,224,0.2)';
+  // SQ6: soft joints (was 0.2 cream over 0.2 ink: the high-contrast edges made the sparkle).
+  g.fillStyle = 'rgba(255,246,224,0.1)';
   g.fillRect(x, y, w, 1);
-  g.fillStyle = 'rgba(24,20,37,0.2)';
+  g.fillStyle = 'rgba(62,39,49,0.12)';
   g.fillRect(x, y + h - 1, w, 1);
 };
 
-/** Cobbles: four rounded stones a cell in cool greys, now and then a warm one. */
+/** Cobbles: four rounded stones a cell. SQ6: MID value, warm tan on oak joints, now and then an oak or a grey one (was cool steel / silver
+ * on slate: the blue sparkle). */
 function cobble(g: G, c: number, r: number, x0: number, y0: number): void {
-  const cool = [hex('steel'), hex('silver'), hex('steel'), hex('steel')] as const;
-  const warm = [hex('skin'), hex('cream'), hex('tan')] as const;
+  g.fillStyle = hex('oak');
+  g.fillRect(x0, y0, PX, PX);
+  // Tan and steel share one value (only the hue differs), so the mix reads as old mixed stone without the sparkle.
+  const cool = [hex('tan'), hex('steel'), hex('tan'), hex('steel')] as const;
+  const warm = [hex('oak'), hex('sand'), hex('oak')] as const;
   for (let i = 0; i < 4; i++) {
     const sx = x0 + (i % 2) * 8 + (r % 2 ? 2 : 0) * (i % 2 ? -1 : 1);
     const sy = y0 + Math.floor(i / 2) * 8;
     const k = hash2(c * 4 + i, r, 11);
     const w = 6 + Math.floor(hash2(c, r + i, 13) * 2);
     const h = 6 + Math.floor(hash2(c + i, r, 14) * 2);
-    g.fillStyle = k > 0.95 ? pick(warm, hash2(c, r * 4 + i, 12)) : cool[Math.floor(k * 4) % 4]!;
+    g.fillStyle = k > 0.86 ? pick(warm, hash2(c, r * 4 + i, 12)) : cool[Math.floor(k * 4) % 4]!;
     g.fillRect(sx + 1, sy + 1, w - 1, h - 1);
     g.fillRect(sx + 2, sy, w - 3, 1);
     g.fillRect(sx, sy + 2, 1, h - 3);
@@ -58,11 +67,12 @@ function flags(g: G, c: number, r: number, x0: number, y0: number): void {
 
 /** Craft lane setts: sixteen small dark squares a cell with a few wood chips. */
 function setts(g: G, c: number, r: number, x0: number, y0: number): void {
-  g.fillStyle = hex('outline');
+  // SQ6: MID value on warm walnut joints (was slate setts on ink).
+  g.fillStyle = hex('walnut');
   g.fillRect(x0, y0, PX, PX);
   for (let i = 0; i < 16; i++) {
     const k = hash2(c * 4 + (i % 4), r * 4 + Math.floor(i / 4), 41);
-    g.fillStyle = k > 0.93 ? hex('tan') : pick([hex('slate'), hex('slate'), hex('steel')], k);
+    g.fillStyle = k > 0.93 ? hex('sand') : pick([hex('tan'), hex('tan'), hex('steel'), hex('oak')], k);
     g.fillRect(x0 + (i % 4) * 4, y0 + Math.floor(i / 4) * 4, 3, 3);
   }
   if (hash2(c, r, 42) > 0.7) {
@@ -73,10 +83,11 @@ function setts(g: G, c: number, r: number, x0: number, y0: number): void {
 
 /** Quay slabs: one big pale slab a cell, now and then split in two, a dark joint. */
 function quay(g: G, c: number, r: number, x0: number, y0: number): void {
-  g.fillStyle = hex('slate');
+  // SQ6: LIGHT value (cream / skin slabs on tan joints; was silver / white on slate).
+  g.fillStyle = hex('tan');
   g.fillRect(x0, y0, PX, PX);
   const k = hash2(c, r, 51);
-  const tone = pick([hex('silver'), hex('silver'), hex('white'), hex('steel')], hash2(r, c, 52));
+  const tone = pick([hex('cream'), hex('cream'), hex('skin'), hex('cream')], hash2(r, c, 52));
   g.fillStyle = tone;
   if (k > 0.7) {
     g.fillRect(x0 + 1, y0 + 1, 15, 6);
@@ -108,9 +119,10 @@ function straw(g: G, c: number, r: number, x0: number, y0: number): void {
 
 /** Dyers' row: herringbone brick. */
 function brick(g: G, c: number, r: number, x0: number, y0: number): void {
-  g.fillStyle = hex('walnut');
+  // SQ6: MID value (clay and tan on oak joints; rust and walnut were a value step darker).
+  g.fillStyle = hex('oak');
   g.fillRect(x0, y0, PX, PX);
-  const tones = [hex('clay'), hex('rust'), hex('clay'), hex('skin')] as const;
+  const tones = [hex('clay'), hex('tan'), hex('clay'), hex('tan')] as const;
   for (let by = 0; by < 2; by++)
     for (let bx = 0; bx < 2; bx++) {
       const x = x0 + bx * 8;
@@ -136,13 +148,49 @@ function deck(g: G, c: number, r: number, x0: number, y0: number): void {
     }
     return;
   }
-  g.fillStyle = hex('slate');
+  g.fillStyle = hex('tan');
   g.fillRect(x0, y0, PX, PX);
   for (let i = 0; i < 2; i++) {
-    g.fillStyle = pick([hex('silver'), hex('steel'), hex('silver')], hash2(c, r * 2 + i, 82));
+    g.fillStyle = pick([hex('cream'), hex('skin'), hex('cream')], hash2(c, r * 2 + i, 82));
     g.fillRect(x0 + 1, y0 + i * 8 + 1, 15, 7);
     light(g, x0 + 1, y0 + i * 8 + 1, 15, 7);
   }
+}
+
+/** SQ6: the base tone of each district (what its neighbour's soft edge washes toward). */
+const BASE: Partial<Record<TownGroundAt, PaletteName>> = { cobble: 'tan', setts: 'oak', quay: 'cream', straw: 'sand', brick: 'clay' };
+/** SQ6: how far (texels of 16) and how strongly a district's tone washes over its neighbour's edge. */
+export const BLEND_TEXELS = 8;
+export const BLEND_ALPHA = 0.5;
+
+/** SQ6 SOFT DISTRICT EDGES: where two districts meet (streets, plaza, bridges and water keep their clean edges), each side gets a short
+ * gradient of the other's tone, so the seam is a soft blend instead of a hard cell step. */
+function blendDistricts(g: G, cols: number, rows: number, kinds: readonly (readonly TownGroundAt[])[]): void {
+  const at = (c: number, r: number): TownGroundAt | null => (c < 0 || r < 0 || c >= cols || r >= rows ? null : kinds[r]![c]!);
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      const k = kinds[r]![c]!;
+      if (!BASE[k]) continue;
+      for (const [dc, dr] of [[0, -1], [0, 1], [-1, 0], [1, 0]] as const) {
+        const n = at(c + dc, r + dr);
+        const tone = n && n !== k ? BASE[n] : undefined;
+        if (!tone) continue;
+        const x0 = c * PX;
+        const y0 = r * PX;
+        // The gradient runs from the shared edge into this cell.
+        const ex = dc > 0 ? x0 + PX : x0;
+        const ey = dr > 0 ? y0 + PX : y0;
+        const gr = g.createLinearGradient(ex, ey, ex - dc * BLEND_TEXELS, ey - dr * BLEND_TEXELS);
+        const rgb = hex(tone);
+        const n16 = Number.parseInt(rgb.slice(1), 16);
+        const rgba = (a: number): string => `rgba(${(n16 >> 16) & 255},${(n16 >> 8) & 255},${n16 & 255},${a})`;
+        gr.addColorStop(0, rgba(BLEND_ALPHA));
+        gr.addColorStop(1, rgba(0));
+        g.fillStyle = gr;
+        if (dc !== 0) g.fillRect(dc > 0 ? x0 + PX - BLEND_TEXELS : x0, y0, BLEND_TEXELS, PX);
+        else g.fillRect(x0, dr > 0 ? y0 + PX - BLEND_TEXELS : y0, PX, BLEND_TEXELS);
+      }
+    }
 }
 
 const PAINT: Record<Exclude<TownGroundAt, 'water' | 'plaza'>, (g: G, c: number, r: number, x0: number, y0: number) => void> = {
@@ -161,9 +209,9 @@ function plaza(g: G): void {
     g.fillStyle = fill;
     g.fill();
   };
-  disc(R + 2, hex('slate'));
-  disc(R, hex('silver')); // the kerb ring
-  disc(R - 4, hex('slate'));
+  disc(R + 2, hex('oak')); // SQ6: a warm kerb (was slate + silver: a white ring at night)
+  disc(R, hex('skin')); // the kerb ring
+  disc(R - 4, hex('tan'));
   // Ring courses from the kerb in; joints are short radial strokes, offset per ring. SQ1 PLAZA DRESS (calmer ground): TWO close stone
   // values (cream and skin) instead of five with dark bands, and soft joints: the plaza reads as one calm place round the fountain.
   const course = 9;
@@ -236,7 +284,7 @@ function groundLife(g: G, cols: number, rows: number, kinds: readonly (readonly 
         g.fillRect(px + 2, py + 1, 3, 1);
       } else if (h < 0.2) {
         // A worn patch: a few darker setts.
-        g.fillStyle = 'rgba(38,43,68,0.22)';
+        g.fillStyle = 'rgba(62,39,49,0.14)';
         g.fillRect(x0 + 2 + Math.floor(h * 40), y0 + 3, 7, 6);
       } else if (h < 0.5) {
         // Pebbles and flecks of straw.
@@ -272,7 +320,7 @@ export function townGroundTexture(cols: number, rows: number, dress: GroundDress
   canvas.width = cols * PX;
   canvas.height = rows * PX;
   const g = canvas.getContext('2d')!;
-  g.fillStyle = hex('slate');
+  g.fillStyle = hex('tan');
   g.fillRect(0, 0, canvas.width, canvas.height);
   const kinds: TownGroundAt[][] = [];
   for (let r = 0; r < rows; r++) {
@@ -287,6 +335,7 @@ export function townGroundTexture(cols: number, rows: number, dress: GroundDress
       else cobble(g, c, r, c * PX, r * PX);
     }
   }
+  blendDistricts(g, cols, rows, kinds);
   // Kerbs: a street's edge against unpaved ground gets a dark line; land beside the water a pale coping with a dark lip.
   const at = (c: number, r: number): TownGroundAt | null => (c < 0 || r < 0 || c >= cols || r >= rows ? null : kinds[r]![c]!);
   const paved = (k: TownGroundAt | null): boolean => k === 'street' || k === 'plaza' || k === 'bridge';
@@ -305,7 +354,7 @@ export function townGroundTexture(cols: number, rows: number, dress: GroundDress
           g.fillStyle = hex('slate');
           g.fillRect(x, y, w, h);
         } else if (k === 'street' && n !== null && !paved(n)) {
-          g.fillStyle = 'rgba(38,43,68,0.55)';
+          g.fillStyle = 'rgba(62,39,49,0.32)'; // SQ6: a soft warm kerb (was 0.55 ink)
           g.fillRect(x, y, w, h);
         }
       }

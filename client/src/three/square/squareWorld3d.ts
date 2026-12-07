@@ -41,6 +41,7 @@ import { createTownWater } from './townWater3d.ts';
 import { buildFountain, plazaBench } from './fountain3d.ts';
 import { buildCastleFront, castleWallGaps, WING } from './castleFront3d.ts';
 import { cone, shell, tube } from './townPieces3d.ts';
+import { seasonLeaf, seasonOfPage, seasonTint, setTownSeason } from './townSeason3d.ts';
 
 /** The wall's height and the merlons on top (world units). */
 const WALL_H = 3.0;
@@ -136,6 +137,14 @@ function lampPost(p: THREE.Object3D, x: number, z: number, banner: LampBanner | 
   cone(p, 0.05, 0.1, 'dusk', x, 2.58, z, 4);
 }
 
+/** SQ6: a plaza lamp's banner: a festival hangs its own; the plain town's cloth follows the season. */
+function seasonBanner(fest: ReturnType<typeof squareFestival>, i: number): LampBanner {
+  const b = lampBanner(fest, i);
+  if (fest?.banner && fest.banner.cloth.length > 0) return b;
+  const cloth = seasonTint().banner;
+  return { ...b, cloth: cloth[i % cloth.length]! };
+}
+
 /** A raised flower bed (w x d cells, centred on x, z): a soil box, a low picket fence round it, flowers in rows (plain boxes: 24 tris a flower,
  * the square's triangle budget). */
 function flowerBed(p: THREE.Object3D, x: number, z: number, cw: number, cd: number, seed: number): void {
@@ -160,14 +169,15 @@ function flowerBed(p: THREE.Object3D, x: number, z: number, cw: number, cd: numb
   }
   // Flowers: a leafy tuft (a 4-sided pyramid) with a bloom on top, in the warm square colours. SQ1: was two boxes (24 triangles), now
   // 10 (the beds by the hotel door are in the phone's worst window).
-  const blooms: PaletteName[] = ['red', 'butter', 'orchid', 'white', 'orange', 'sky'];
+  // SQ6: the blooms and the leafy tufts follow the season (townSeason3d.ts; summer = as drawn).
+  const blooms = seasonTint().blooms;
   const nx = Math.max(2, Math.round(w / 0.8));
   const nz = Math.max(1, Math.round(d / 0.55));
   for (let i = 0; i < nx; i++)
     for (let k = 0; k < nz; k++) {
       const fx = x - w / 2 + ((i + 0.5) * w) / nx + (hash2(i, k, seed) - 0.5) * 0.12;
       const fz = z - d / 2 + ((k + 0.5) * d) / nz + (hash2(k, i, seed + 1) - 0.5) * 0.12;
-      cone(p, 0.16, 0.26, (i + k) % 3 ? 'green' : 'forest', fx, 0.16, fz, 4);
+      cone(p, 0.16, 0.26, seasonLeaf((i + k) % 3 ? 'green' : 'forest'), fx, 0.16, fz, 4);
       plate(p, 0.16, 0.16, blooms[Math.floor(hash2(i, k, seed + 2) * blooms.length)]!, fx, 0.4, fz, 'y');
     }
 }
@@ -216,9 +226,13 @@ export function buildSquareWorld(room: Room): World {
   // THE GROUND (TM6, townGround3d.ts): one mesh, the floor the taps hit: a texture of the district grounds, the bent streets and the
   // round plaza's rings, cut out where the canal's water lies.
   const fest = squareFestival();
+  // SQ6 SEASON TINTS: the season of this visit, before anything with leaves, blooms or banners is built.
+  setTownSeason(seasonOfPage(Date.now()));
   const snowy = fest?.snow ?? false;
   // SEASON HOOK (docs/PLAN-TOWN-CITY.md 8): a festival entry with `leaves` (palette names) scatters autumn leaves over the ground.
-  const leaves = (fest as { leaves?: PaletteName[] } | null)?.leaves;
+  // SQ6: autumn scatters its own fallen leaves when the festival brings none.
+  const fallen = seasonTint().fallen;
+  const leaves = (fest as { leaves?: PaletteName[] } | null)?.leaves ?? (fallen.length > 0 && !snowy ? fallen : undefined);
   const groundMat = new THREE.MeshStandardMaterial({ map: townGroundTexture(cols, rows, { snow: snowy, ...(leaves ? { leaves } : {}) }), roughness: 0.95 });
   groundMat.userData.ownTexture = true; // roomView frees it with the world
   const ground = new THREE.Mesh(townGroundGeometry(cols, rows, canalHole), groundMat);
@@ -295,7 +309,7 @@ export function buildSquareWorld(room: Room): World {
       const z = (it.y - BUILD_CELL / 2) / U;
       lamps.push({ x, z });
       // SQ1: only the plaza's lamps carry a banner (they frame the fountain); the street lamps stay plain.
-      lampPost(t, x, z, onPlaza(Math.floor(x), Math.floor(z)) ? lampBanner(fest, banners++) : null, snowy);
+      lampPost(t, x, z, onPlaza(Math.floor(x), Math.floor(z)) ? seasonBanner(fest, banners++) : null, snowy);
     } else if (it.typeId === 'square_bed') flowerBed(t, it.x / U, (it.y - BUILD_CELL) / U, 3, 2, Math.round(it.x));
     else if (it.typeId === 'square_bed_long') flowerBed(t, it.x / U, (it.y - BUILD_CELL / 2) / U, 6, 1, Math.round(it.x));
     else if (it.typeId === 'square_bench') plazaBench(t, it, squareLookup(it.typeId), snowy); // SQ1: baked, sat on through the square's tap
@@ -398,7 +412,14 @@ export function buildSquareWorld(room: Room): World {
     animate(tt: number) {
       smoke.update(tt);
       if (wheel && !reducedMotion()) wheel.rotation.x = tt * 0.45;
-      if (water && !reducedMotion()) water.update(tt);
+      if (water) {
+        // WT1: the shared water look stands still under reduced motion (drawn, not moving).
+        water.setCalm(reducedMotion());
+        water.update(tt);
+      }
+    },
+    night(n: boolean) {
+      water?.night(n);
     },
   };
 }

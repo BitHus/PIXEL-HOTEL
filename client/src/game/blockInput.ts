@@ -4,6 +4,7 @@
 import {
   getBlockType, blockInCell, blockStack, blockProblem, plantProblem, plantInCell, BUILD_CELL, cellOf, type BlockResult,
   blockTapAction, blockCellTap, mayBreak, getClothing, isSeedId, screenToWorld, spliceNeedsAsk, type Avatar, type Point, type Room,
+  ownedClothing,
 } from '@pixel-hotel/shared';
 import { HoldControl, type HoldResult, type HoldTarget } from '../input/holdControl.ts';
 import type { G14 } from './ctx.ts';
@@ -138,7 +139,7 @@ export async function setupBlockInput(g: G14) {
       sound.play('pop');
       if (res.clothing) {
         toast(`New clothes unlocked: ${getClothing(res.clothing)?.name ?? res.clothing} (Avatar panel).`);
-        void api.getPlayer().then((p) => avatarPanel.setLook(st.avatar.look, p.unlockedClothing));
+        void api.getPlayer().then((p) => avatarPanel.setLook(st.avatar.look, ownedClothing(p)));
       }
       if (res.recipe) toast('New splice recipe found! See the Book, Splice tab.');
     } else if (res.kind === 'placed') sound.play('pop');

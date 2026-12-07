@@ -25,7 +25,7 @@ interface Ph3d {
 /** A new game on the 3D page, then onto the castle square (the town). `carnival` = the value of ?carnival. */
 async function toTown(page: Page, carnival: '0' | '1'): Promise<void> {
   await page.addInitScript(() => localStorage.setItem('updateLettersOff', '1'));
-  await page.goto(`${URL0}?e2e&notitle&square=1&carnival=${carnival}`);
+  await page.goto(`${URL0}?e2e&stage=0&notitle&square=1&carnival=${carnival}`);
   await page.getByLabel('Display name').fill('Tess');
   await page.getByText('Next: your room').click();
   await page.getByText('Open my tavern').click();

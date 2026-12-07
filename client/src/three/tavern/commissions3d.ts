@@ -11,6 +11,7 @@ import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { box, cyl, U } from '../kit.ts';
+import { mergeStatic } from '../room/mergeStatic.ts';
 import { BOARD_HOW, boardClosedText, boardDayLine, cardPay, cardState, cardTitle, handInToast, refusalText } from './commissionText.ts';
 import type { TavernStore } from './tavernStore.ts';
 
@@ -43,6 +44,8 @@ function buildBoardProp(): THREE.Group {
     box(g, 0.2, 0.26, 0.02, c, x, y, 0.06, 0.005);
     cyl(g, 0.02, 0.02, 0.02, 'crimson', x, y + 0.22, 0.075, 6).rotation.x = Math.PI / 2;
   }
+  // L5: ten parts, one draw call (lite merge: one palette material + a coarse shadow proxy; room/mergeStatic.ts).
+  mergeStatic(g, { lite: true });
   return g;
 }
 

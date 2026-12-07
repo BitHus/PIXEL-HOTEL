@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { HOTEL_LOBBY_ID, liveSpaceDef, seatSpots, SQUARE_ROOM_ID, START_LOOK, type LiveSpaceDef } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import {
-  emoteIdFromLabel, liveSpaceForRoom, onlineErrorText, onlineTileLabel, pickDrawn, REMOTE_SNAP_PX, remoteMove, seatUidAt, WALK_SEND_GAP_MS, WalkThrottle,
+  emoteIdFromLabel, liveSpaceForRoom, onlineErrorText, onlineGate, onlineStatusText, onlineTileLabel, pickDrawn, REMOTE_SNAP_PX, remoteMove, seatUidAt, WALK_SEND_GAP_MS, WalkThrottle,
 } from './onlineSpace.ts';
 import type { RemoteAvatar } from './presence.ts';
 import { RemoteAvatars3d } from './remoteAvatars3d.ts';
@@ -93,12 +93,27 @@ describe('seat uid of a sit spot', () => {
 });
 
 describe('tile texts', () => {
-  it('the three S1 refusals and the label', () => {
-    expect(onlineErrorText('not_tester')).toBe('Not in the test');
-    expect(onlineErrorText('no_public_name')).toBe('Claim a public name first');
-    expect(onlineErrorText('space_closed')).toBe('The square is closed');
-    expect(onlineTileLabel(false, 'open')).toBe('Online (test)');
-    expect(onlineTileLabel(true, 'open')).toBe('Online: on');
+  it('refusals say what to do, no test words', () => {
+    expect(onlineErrorText('no_public_name')).toMatch(/public name/);
+    expect(onlineErrorText('replaced')).toMatch(/another tab/);
+    for (const c of ['not_tester', 'no_public_name', 'space_closed', 'guest_not_allowed'] as const) expect(onlineErrorText(c)).not.toMatch(/test/i);
+    expect(onlineTileLabel('signed_out')).toBe('Go online');
+    expect(onlineTileLabel('guest')).toBe('Go online');
+    expect(onlineTileLabel('ready')).toBe('Online');
+  });
+  it('the gate: no session = solo, a final refusal holds only that session', () => {
+    expect(onlineGate({ token: null, guest: false, heldFor: null })).toBe('signed_out');
+    expect(onlineGate({ token: 't', guest: true, heldFor: null })).toBe('guest');
+    expect(onlineGate({ token: 't', guest: false, heldFor: 't' })).toBe('held');
+    expect(onlineGate({ token: 't2', guest: false, heldFor: 't' })).toBe('ready');
+    expect(onlineGate({ token: 't', guest: false, heldFor: null })).toBe('ready');
+  });
+  it('the card status line', () => {
+    expect(onlineStatusText('signed_out', 'off', null, null, false)).toMatch(/on your own/);
+    expect(onlineStatusText('ready', 'off', null, null, false)).toMatch(/public name/);
+    expect(onlineStatusText('ready', 'off', 'Ann', null, false)).toMatch(/castle square/);
+    expect(onlineStatusText('ready', 'open', 'Ann', null, true)).toMatch(/can see you/);
+    expect(onlineStatusText('held', 'stopped', 'Ann', 'replaced', true)).toMatch(/another tab/);
   });
 });
 

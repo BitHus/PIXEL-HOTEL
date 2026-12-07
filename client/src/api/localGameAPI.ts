@@ -51,6 +51,8 @@ import type { GoldExchangeView, UndoCell } from '@pixel-hotel/shared';
 import type { SignatureView } from '@pixel-hotel/shared';
 import { progressApi } from './progressApi.ts';
 import { surveyApi } from './surveyApi.ts';
+import { stageView, type StageView } from '@pixel-hotel/shared';
+import { stagingOn } from './stageFlag.ts';
 import { savesApi } from './savesApi.ts';
 import { tavernApi } from './tavernApi.ts';
 import { visitorsApi } from './visitorsApi.ts';
@@ -65,6 +67,8 @@ import { realmWaterApi } from './realmWaterApi.ts';
 import { wateringApi } from './wateringApi.ts';
 import { pageWaterFlag, pageWeatherFlag } from './wateringFlag.ts';
 import { WATERING_ENABLED, type RealmChunkList, type Weather } from '@pixel-hotel/shared';
+import type { GiftItem, GiftOut } from '@pixel-hotel/shared';
+import { giftsApi } from './giftsApi.ts';
 import type { DailyFindView, ForageView, RealmFindResult, RealmForageResult } from '@pixel-hotel/shared';
 import type { PondStockView, StockedPond, RealmFishResult, RealmStockResult, RealmWaterResult, WaterBodyView } from '@pixel-hotel/shared';
 import type { Face, RealmBody, RealmCell, RealmDropsView, RealmGrid, RealmResult, RealmTreeView, RealmView } from '@pixel-hotel/shared';
@@ -267,6 +271,10 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     return structuredClone(this.state.player);
   }
 
+  async getStaging(): Promise<StageView> {
+    return stageView(this.state, stagingOn());
+  }
+
   async currentRoomId(): Promise<number> {
     return this.state.currentRoomId;
   }
@@ -309,6 +317,11 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async buyStyle(kind: StyleKind, id: string): Promise<boolean> { return roomsApi.buyStyle(this, kind, id); }
   async applyStyle(roomId: number, kind: StyleKind, id: string): Promise<Room | null> { return roomsApi.applyStyle(this, roomId, kind, id); }
   async setWorldType(roomId: number, type: WorldType | null): Promise<Room | null> { return roomsApi.setWorldType(this, roomId, type); }
+  async giftable(): Promise<GiftItem[]> { return giftsApi.giftable(this); }
+  async giftTake(item: GiftItem, to: string, key: string): Promise<boolean> { return giftsApi.giftTake(this, item, to, key); }
+  async giftsOut(): Promise<GiftOut[]> { return giftsApi.giftsOut(this); }
+  async giftSettle(key: string, delivered: boolean): Promise<void> { return giftsApi.giftSettle(this, key, delivered); }
+  async giftReceive(id: number, item: GiftItem): Promise<'added' | 'had' | 'no_room' | 'not_saved'> { return giftsApi.giftReceive(this, id, item); }
   async getShowcase(uid: number): Promise<ShowcaseView | null> { return roomsApi.getShowcase(this, uid); }
   async setShown(uid: number, slot: number, id: string | null): Promise<{ view: ShowcaseView; items: FurnitureItem[] } | null> { return roomsApi.setShown(this, uid, slot, id); }
   async paintFloor(roomId: number, from: { c: number; r: number }, to: { c: number; r: number }, id: string): Promise<Room | null> { return roomsApi.paintFloor(this, roomId, from, to, id); }

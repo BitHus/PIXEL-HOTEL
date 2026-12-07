@@ -56,6 +56,35 @@ body.in-crypt3d .guide-pointer {
   text-align: center;
 }
 
+/* RT2 TODAY'S CRYPT: the twist chip under the floor name (the door card's cyan, a small ink pill; information only, no tap). */
+.crypt3d-twist {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  width: fit-content;
+  padding: 3px 10px 3px 8px;
+  border-radius: 999px;
+  background: rgba(24, 20, 37, 0.82);
+  box-shadow: inset 0 0 0 1px #3a4466;
+  color: #2ce8f5;
+  font-size: 13px;
+  line-height: 16px;
+  text-shadow: none;
+  white-space: nowrap;
+}
+
+.crypt3d-twist[hidden] {
+  display: none;
+}
+
+.crypt3d-twist-mark {
+  width: 7px;
+  height: 7px;
+  background: #2ce8f5;
+  box-shadow: 0 0 6px #2ce8f5;
+  transform: rotate(45deg);
+}
+
 .crypt3d-floats {
   position: absolute;
   inset: 0;

@@ -5,7 +5,7 @@
 
 import {
   API_PATHS, isVisitResponse, type ApiErrorCode, type BlockRequest, type PublicRoomsPage, type ReportRequest, type ShareRequest,
-  type ShareRow, type VisitResponse,
+  type ShareRow, type VisitResponse, type GiftItem, type GiftView,
 } from '@pixel-hotel/shared';
 import { CLOUD_SESSION_KEY, type CloudConfig } from './cloudSave.ts';
 import type { SaveStorage } from './saveStorage.ts';
@@ -29,6 +29,13 @@ export interface CloudApi {
   claimPublicName(name: string): Promise<CloudApiResult<string>>;
   report(req: ReportRequest): Promise<CloudApiResult<true>>;
   block(req: BlockRequest): Promise<CloudApiResult<true>>;
+  /** L20 GIFTS (server/src/gifts.ts): the own box (on = the server switch PB_GIFTS), send with a once-only key, open, acknowledge, refuse, switch. */
+  giftBox(): Promise<CloudApiResult<{ on: boolean; gifts: GiftView[]; off: boolean; sentToday: number }>>;
+  giftSend(to: string, item: GiftItem, key: string): Promise<CloudApiResult<number>>;
+  giftClaim(id: number): Promise<CloudApiResult<GiftView>>;
+  giftAck(id: number): Promise<CloudApiResult<true>>;
+  giftRefuse(id: number): Promise<CloudApiResult<true>>;
+  giftSettings(off: boolean): Promise<CloudApiResult<boolean>>;
 }
 
 export function createCloudApi(cfg: CloudConfig, storage: SaveStorage, fetchFn: typeof fetch = (...a) => fetch(...a)): CloudApi {
@@ -97,6 +104,29 @@ export function createCloudApi(cfg: CloudConfig, storage: SaveStorage, fetchFn: 
     async block(req) {
       const r = await call(API_PATHS.roomsBlock, 'POST', req, isOk);
       return r.ok ? { ok: true, value: true } : r;
+    },
+    giftBox: () =>
+      call('/api/gifts', 'GET', undefined, (b): b is { on: boolean; gifts: GiftView[]; off: boolean; sentToday: number } =>
+        isObj(b) && typeof b.on === 'boolean' && Array.isArray(b.gifts) && typeof b.off === 'boolean' && typeof b.sentToday === 'number'),
+    async giftSend(to, item, key) {
+      const r = await call('/api/gifts/send', 'POST', { to, item, key }, (b): b is { id: number } => isObj(b) && typeof b.id === 'number');
+      return r.ok ? { ok: true, value: r.value.id } : r;
+    },
+    async giftClaim(id) {
+      const r = await call('/api/gifts/claim', 'POST', { id }, (b): b is { gift: GiftView } => isObj(b) && isObj(b.gift) && typeof b.gift.id === 'number');
+      return r.ok ? { ok: true, value: r.value.gift } : r;
+    },
+    async giftAck(id) {
+      const r = await call('/api/gifts/ack', 'POST', { id }, isOk);
+      return r.ok ? { ok: true, value: true } : r;
+    },
+    async giftRefuse(id) {
+      const r = await call('/api/gifts/refuse', 'POST', { id }, isOk);
+      return r.ok ? { ok: true, value: true } : r;
+    },
+    async giftSettings(off) {
+      const r = await call('/api/gifts/settings', 'POST', { off }, (b): b is { off: boolean } => isObj(b) && typeof b.off === 'boolean');
+      return r.ok ? { ok: true, value: r.value.off } : r;
     },
   };
 }

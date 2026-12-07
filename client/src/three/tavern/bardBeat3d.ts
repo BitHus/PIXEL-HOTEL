@@ -33,6 +33,7 @@ import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
+import { stageOpen } from '../game/stageStore.ts';
 import { reportMinigame } from '../carnival/minigameBus.ts';
 import './bardBeat3d.css';
 
@@ -388,7 +389,11 @@ export function setupBardBeat3d(ui: HTMLElement, h: BardBeat3dHooks) {
 
   /** The Bard's Beat row in the bar's Menu panel (menuGroups3d folds .bard-row into "Tavern fun"). */
   const decorateMenu = (panel: HTMLElement): void => {
-    if (!BARD_BEAT_ENABLED || tunes.length === 0) return;
+    // STAGED DISCOVERY: the row waits until the bard's beat is open (game/stageStore.ts).
+    if (!BARD_BEAT_ENABLED || tunes.length === 0 || !stageOpen('bardsBeat')) {
+      panel.querySelector('.bard-row')?.remove();
+      return;
+    }
     const list = panel.querySelector('.catalog-list');
     if (!list?.parentElement) return;
     let row = panel.querySelector<HTMLElement>('.bard-row');

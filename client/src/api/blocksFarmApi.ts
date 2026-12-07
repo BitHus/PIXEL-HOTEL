@@ -49,6 +49,8 @@ import {
   roomDropsOf,
   stepRoomDrops,
   SHOP_TICK_MS,
+  clothingCount,
+  ownedClothing,
 } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from './localGameAPI.ts';
 
@@ -137,7 +139,7 @@ export const blocksFarmApi = {
     }
     h.lastBlockHitAt = now;
     const gains = gainsSince(h.state, res.state);
-    const clothing = res.state.player.unlockedClothing.find((id) => !h.state.player.unlockedClothing.includes(id));
+    const clothing = ownedClothing(res.state.player).find((id) => clothingCount(h.state.player, id) === 0);
     const recipe = res.state.player.splicesFound.find((k) => !h.state.player.splicesFound.includes(k));
     h.commitBlocks(res.state);
     return { kind: 'harvested', room: h.roomById(room.id)!, c, r, gains, ...(clothing ? { clothing } : {}), ...(recipe ? { recipe } : {}) };

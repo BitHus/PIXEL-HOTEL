@@ -26,6 +26,7 @@ import { RETIRED_TABLE } from './retireRoundTable.ts';
 import { enemyKey } from './seen.ts';
 import { isTrophy } from './trophyIds.ts';
 import type { Rank } from './types.ts';
+import { clothingCount } from './wardrobe.ts';
 
 export { isTrophy, TROPHY_IDS } from './trophyIds.ts';
 
@@ -158,7 +159,7 @@ function memberFound(state: TrophyFacts, rule: TrophyRule, id: string): boolean 
       return rule.part === 'recipes' ? (p.splicesFound ?? []).includes(id) : p.seen[id] !== undefined;
     case 'clothing': {
       const c = CLOTHING.find((x) => x.id === id);
-      return !!c && (c.free || c.starter === true || p.unlockedClothing.includes(id));
+      return !!c && (c.free || c.starter === true || clothingCount(p, id) > 0);
     }
     case 'landmark':
       return state.realm?.landmarks?.[id] !== undefined;

@@ -143,7 +143,7 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
     for (let z = z0; z < z0 + CHUNK_W; z++)
       for (let x = x0; x < x0 + CHUNK_W; x++) {
         const id = get(x, y, z);
-        // W6: pond water is drawn by pondWater3d.ts (one surface); the faces round it are made like faces to air.
+        // W6: pond water is drawn by water3d.ts (WT1 shared look); the faces round it are made like faces to air.
         if (id === AIR || id === WATER) continue;
         const isLava = id === LAVA;
         const isGlass = see !== undefined && see[id] === 1;

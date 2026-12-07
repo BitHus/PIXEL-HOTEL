@@ -7,14 +7,20 @@ import { TRAY_MAX, type MaterialId, type OrderChip } from '@pixel-hotel/shared';
 import { el } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
 import { attachItemTip, tipItem } from './itemTip.ts';
-import { bestGuestForTrayItem, chipTitle, showGrabAll, showServeAll } from './ordersStripLogic.ts';
+import { ORDERS_LEARN_CAP, bestGuestForTrayItem, chipTitle, chipVerb, showGrabAll, showServeAll } from './ordersStripLogic.ts';
 import './ordersStrip.css';
 
 export interface OrdersStrip {
   /** Draws these chips and the tray; an empty list with an empty tray hides the strip. */
-  sync(chips: readonly OrderChip[], tray: readonly MaterialId[]): void;
+  sync(chips: readonly OrderChip[], tray: readonly MaterialId[], learn?: OrdersLearn): void;
   /** Hides the strip (not in the tavern). */
   hide(): void;
+}
+
+/** FIRST MINUTES: while the tavern is new each chip is a card with a verb line (ordersStripLogic chipVerb); name = the item's name. */
+export interface OrdersLearn {
+  on: boolean;
+  name(item: MaterialId): string;
 }
 
 export function createOrdersStrip(
@@ -60,7 +66,7 @@ export function createOrdersStrip(
   root.append(chipsEl, moreEl, grabBtn, serveBtn, trayEl);
   attachItemTip(chipsEl);
   const CHIP_CAP: Record<string, number> = { phone: 4, tablet: 5, desktop: 6 };
-  const shown = new Map<number, { button: HTMLButtonElement; img: HTMLImageElement; bar: HTMLElement; badge: HTMLElement; item: MaterialId }>();
+  const shown = new Map<number, { button: HTMLButtonElement; img: HTMLImageElement; bar: HTMLElement; badge: HTMLElement; verb: HTMLElement; item: MaterialId }>();
   let trayKey = '';
   let lastChips: readonly OrderChip[] = [];
   // A tap on a tray icon = hand it to the best open order of that item (the least patient).
@@ -72,14 +78,16 @@ export function createOrdersStrip(
     if (id !== null) h.onChip(id);
   });
   return {
-    sync(allChips, tray) {
+    sync(allChips, tray, learn) {
+      const learning = learn?.on === true;
+      root.classList.toggle('learn', learning);
       lastChips = allChips;
       root.hidden = allChips.length === 0 && tray.length === 0;
       grabBtn.hidden = !showGrabAll(allChips, TRAY_MAX - tray.length);
       serveBtn.hidden = !showServeAll(allChips);
       setH();
       // OA-11: the chips that fit (the least patient first); the rest is a +N badge.
-      const cap = CHIP_CAP[document.documentElement.dataset.size ?? 'desktop'] ?? 7;
+      const cap = learning ? ORDERS_LEARN_CAP : (CHIP_CAP[document.documentElement.dataset.size ?? 'desktop'] ?? 7);
       const hidden = Math.max(0, allChips.length - cap);
       moreEl.hidden = hidden === 0;
       moreEl.textContent = `+${hidden}`;
@@ -104,13 +112,14 @@ export function createOrdersStrip(
           const bar = el('span', 'orders-patience-fill');
           track.appendChild(bar);
           const badge = el('span', 'orders-where');
-          button.append(img, track, badge);
+          const verb = el('span', 'orders-verb');
+          button.append(img, track, badge, verb);
           button.addEventListener('click', (e) => {
             e.stopPropagation();
             h.onChip(c.guestId);
           });
           tipItem(button, c.item); // 3.15b: hold a chip = item card
-          s = { button, img, bar, badge, item: c.item };
+          s = { button, img, bar, badge, verb, item: c.item };
           img.src = materialIconUrl(c.item);
           shown.set(c.guestId, s);
         }
@@ -129,6 +138,9 @@ export function createOrdersStrip(
         s.button.dataset.where = c.where;
         s.badge.textContent = c.where === 'bar' ? 'B' : 'T';
         s.button.title = chipTitle(c);
+        const verbText = learning && learn ? chipVerb(c, learn.name(c.item)) : '';
+        if (s.verb.textContent !== verbText) s.verb.textContent = verbText;
+        s.verb.hidden = !learning;
       });
       const key = tray.join(',');
       if (key !== trayKey) {

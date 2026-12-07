@@ -9,6 +9,7 @@ import { ball, box, cyl, mat } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
 import { plate } from './townHouses3d.ts';
 import { cone, tube } from './townPieces3d.ts';
+import { seasonLeaf, seasonTint, townSeason } from './townSeason3d.ts';
 
 type P = THREE.Object3D;
 
@@ -59,7 +60,9 @@ function cart(p: P, x: number, z: number, load: (bedY: number) => void): void {
   load(0.5);
 }
 
-const BLOOMS: readonly PaletteName[] = ['red', 'butter', 'orchid', 'white', 'orange', 'rose'];
+const SUMMER_BLOOMS: readonly PaletteName[] = ['red', 'butter', 'orchid', 'white', 'orange', 'rose'];
+/** SQ6: the blooms of this visit's season (summer = as drawn). */
+const blooms = (): readonly PaletteName[] => (townSeason() === 'summer' ? SUMMER_BLOOMS : seasonTint().blooms);
 
 const BUILD: Record<string, (p: P, x: number, z: number, w: number, d: number, seed: number, snow: boolean) => void> = {
   /** SQ4: the cells under the castle gate's drum towers and the guest wing: castleFront3d.ts draws them, the prop only blocks. */
@@ -67,13 +70,14 @@ const BUILD: Record<string, (p: P, x: number, z: number, w: number, d: number, s
   /** A round stone tub with a clipped bush and blooms (the plaza's ring). SQ1 PLAZA DRESS: the tub's lip is an open ring, the soil a disc,
    * the blooms plates (96 triangles, was 160), and a low FLOWER BED hugs its foot: a soil ring with six leafy tufts and their blooms. */
   planter(p, x, z, _w, _d, seed, snow) {
+    const BLOOMS = blooms();
     cyl(p, 0.42, 0.34, 0.42, 'silver', x, 0, z, 8);
     tube(p, 0.45, 0.45, 0.07, 'steel', x, 0.42, z, 8);
     const soil = new THREE.Mesh(new THREE.CircleGeometry(0.42, 8).rotateX(-Math.PI / 2), mat('walnut'));
     soil.position.set(x, 0.47, z);
     p.add(soil);
-    ball(p, 0.34, snow ? 'white' : 'green', x, 0.78, z, 0);
-    ball(p, 0.22, snow ? 'white' : 'forest', x + 0.12, 1.02, z - 0.05, 0);
+    ball(p, 0.34, snow ? 'white' : seasonLeaf('green'), x, 0.78, z, 0);
+    ball(p, 0.22, snow ? 'white' : seasonLeaf('forest'), x + 0.12, 1.02, z - 0.05, 0);
     for (let i = 0; i < 4; i++) {
       const a = i * 1.7 + seed;
       if (!snow || i % 2 === 0) plate(p, 0.14, 0.14, BLOOMS[(seed + i) % BLOOMS.length]!, x + Math.cos(a) * 0.26, 0.98 + (i % 2) * 0.1, z + Math.sin(a) * 0.26, 'y');
@@ -88,7 +92,7 @@ const BUILD: Record<string, (p: P, x: number, z: number, w: number, d: number, s
       const a = (i / 6) * Math.PI * 2 + seed * 0.7;
       const tx = x + Math.cos(a) * 0.57;
       const tz = z + Math.sin(a) * 0.57;
-      cone(p, 0.1, 0.18, i % 2 ? 'forest' : 'green', tx, 0.01, tz, 3);
+      cone(p, 0.1, 0.18, seasonLeaf(i % 2 ? 'forest' : 'green'), tx, 0.01, tz, 3);
       plate(p, 0.1, 0.1, BLOOMS[(seed + i * 2) % BLOOMS.length]!, tx, 0.2, tz, 'y');
     }
   },
@@ -101,9 +105,10 @@ const BUILD: Record<string, (p: P, x: number, z: number, w: number, d: number, s
   },
   /** Two clay flower pots, one tall and one low. */
   pots(p, x, z, _w, _d, seed, snow) {
+    const BLOOMS = blooms();
     for (const [dx, dz, s] of [[-0.2, 0.08, 1], [0.2, -0.1, 0.72]] as const) {
       cyl(p, 0.2 * s, 0.14 * s, 0.34 * s, s === 1 ? 'rust' : 'clay', x + dx, 0, z + dz, 6);
-      ball(p, 0.2 * s, snow ? 'white' : 'green', x + dx, 0.42 * s, z + dz, 0);
+      ball(p, 0.2 * s, snow ? 'white' : seasonLeaf('green'), x + dx, 0.42 * s, z + dz, 0);
       box(p, 0.1, 0.1, 0.1, BLOOMS[(seed + (s === 1 ? 0 : 3)) % BLOOMS.length]!, x + dx + 0.06, 0.56 * s, z + dz + 0.06, 0);
     }
   },
@@ -131,7 +136,7 @@ const BUILD: Record<string, (p: P, x: number, z: number, w: number, d: number, s
   },
   /** A low bush at a wall's foot. */
   shrub(p, x, z, _w, _d, seed, snow) {
-    ball(p, 0.38, snow ? 'white' : seed % 2 ? 'green' : 'forest', x, 0.26, z, 0);
+    ball(p, 0.38, snow ? 'white' : seasonLeaf(seed % 2 ? 'green' : 'forest'), x, 0.26, z, 0);
   },
   /** A stack of hay bales with a pitchfork. */
   hay(p, x, z, w, d, _seed, snow) {

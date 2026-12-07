@@ -107,6 +107,15 @@ function draw(b: Bubble, text: string): { w: number; h: number } {
   return { w, h };
 }
 
+/** The top band (CSS px from the top: the top bar and the guide card) bubbles keep out of while the guide shows. */
+export const BUBBLE_GUIDE_BAND_PX = 140;
+/** A bubble whose top is at `topY` CSS px: 1 below the band, fading to 0 over 24 px into it. */
+export function bubbleBandAlpha(topY: number, band: number = BUBBLE_GUIDE_BAND_PX): number {
+  return Math.max(0, Math.min(1, (topY - band + 24) / 24));
+}
+
+const topV = new THREE.Vector3();
+
 export function createTownBubbles(parent: THREE.Object3D): TownBubbles {
   const group = new THREE.Group();
   parent.add(group);
@@ -127,7 +136,16 @@ export function createTownBubbles(parent: THREE.Object3D): TownBubbles {
     sprite.onBeforeRender = (renderer, _s, camera) => {
       const o = camera as THREE.OrthographicCamera;
       const px = o.isOrthographicCamera ? bubbleTextPx(o.zoom, o.top - o.bottom, renderer.domElement.clientHeight) : SQUARE_BUBBLE_TEXT_PX_MIN;
-      mat.opacity = b.alpha * bubbleZoomAlpha(px);
+      // FIRST MINUTES (owner 8 Dec): while the first-steps guide shows (#ui.g2-on), a bubble never sits in the top band over the guide
+      // card and the top bar: it fades as its top enters the band (bubbleBandAlpha).
+      let band = 1;
+      if (document.getElementById('ui')?.classList.contains('g2-on')) {
+        topV.copy(sprite.position);
+        topV.y += sprite.scale.y;
+        topV.project(camera);
+        band = bubbleBandAlpha(((1 - topV.y) / 2) * renderer.domElement.clientHeight);
+      }
+      mat.opacity = b.alpha * bubbleZoomAlpha(px) * band;
     };
     pool.push(b);
   }

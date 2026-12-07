@@ -12,6 +12,7 @@ import { carnivalOdds, rollCarnivalPrize, type CarnivalOddsRow, type CarnivalPri
 import type { GameState } from './gameState.ts';
 import { applyChange, type Change } from './ledger.ts';
 import type { MaterialId, Rng } from './types.ts';
+import { clothingCount } from './wardrobe.ts';
 
 export const CARNIVAL_TICKET = 'carnival_ticket' as MaterialId;
 export const CARNIVAL_TOKEN = 'carnival_token' as MaterialId;
@@ -103,7 +104,7 @@ export function drawCarnivalPrize(
   else if (prize.kind === 'furniture') change.addFurniture = [prize.id];
   else if (prize.kind === 'clothing') change.addClothing = [prize.id];
   else materials[prize.id as MaterialId] = 1;
-  const spare = prize.kind === 'clothing' && state.player.unlockedClothing.includes(prize.id);
+  const spare = prize.kind === 'clothing' && clothingCount(state.player, prize.id) > 0;
   const paid = applyChange(state, change, at);
   if (!paid) return { ok: false, problem: 'token' };
   return { ok: true, state: paid, prize, spare };

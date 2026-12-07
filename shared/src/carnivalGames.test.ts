@@ -16,6 +16,7 @@ import { claimQuest, dailyQuests, dayInfo, questBoard } from './questBoard.ts';
 import { seededRng } from './rng.ts';
 import { squareArrival, squareGrid, squarePath, squareScene } from './square.ts';
 import { townExitWalk } from './townMap.ts';
+import { clothingCount } from './wardrobe.ts';
 
 /** Calm words only: no hurry, no scarcity, no shouting. */
 const PRESSURE = /\b(hurry|quick|fast|last|limited|expires?|miss|only|soon)\b|!/i;
@@ -157,11 +158,10 @@ describe('the prize booth: one token = one roll, odds shown first, duplicates ar
       else expect(gems).toBe(0);
       if (r.prize.kind === 'furniture') expect(s.items.length).toBe(before.items.length + 1);
       if (r.prize.kind === 'clothing') {
-        expect(r.spare).toBe(before.player.unlockedClothing.includes(r.prize.id));
-        if (r.spare) {
-          spares++;
-          expect(s.player.clothingSpares[r.prize.id]).toBe((before.player.clothingSpares[r.prize.id] ?? 0) + 1);
-        } else expect(s.player.unlockedClothing).toContain(r.prize.id);
+        expect(r.spare).toBe(clothingCount(before.player, r.prize.id) > 0);
+        if (r.spare) spares++;
+        // EI-R1: every prize is one more wardrobe copy.
+        expect(clothingCount(s.player, r.prize.id)).toBe(clothingCount(before.player, r.prize.id) + 1);
       }
       if (r.prize.kind === 'pet') expect(s.player.materials[r.prize.id as never]).toBe((before.player.materials[r.prize.id as never] ?? 0) + 1);
     }
