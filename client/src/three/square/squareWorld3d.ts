@@ -18,7 +18,7 @@
 // beds' flowers are plates. Paid for inside the slice: the phone's worst window stays within +0.3k (squareTris.test.ts).
 import * as THREE from 'three';
 import {
-  BUILD_CELL, fountainRect, lampBanner, onPlaza, SQUARE_ARCH_COL, SQUARE_BOARD_CELL, squareLookup, squareScene, TOWN, townFacades, type LampBanner, type PaletteName, type Room,
+  BUILD_CELL, fountainRect, lampBanner, onPlaza, SQUARE_ARCH_COL, SQUARE_BOARD_CELL, SQUARE_HOTEL_DOOR, squareLookup, squareScene, TOWN, townFacades, type LampBanner, type PaletteName, type Room,
 } from '@pixel-hotel/shared';
 import { box, cyl, hex, mat, reducedMotion, U } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
@@ -39,6 +39,7 @@ import { buildTownBackdrop, townLandGeometry } from './townBackdrop3d.ts';
 import { createTownSmoke } from './townSmoke3d.ts';
 import { createTownWater } from './townWater3d.ts';
 import { buildFountain, plazaBench } from './fountain3d.ts';
+import { buildCastleFront, castleWallGaps, WING } from './castleFront3d.ts';
 import { cone, shell, tube } from './townPieces3d.ts';
 
 /** The wall's height and the merlons on top (world units). */
@@ -54,17 +55,6 @@ function tower(p: THREE.Object3D, x: number, z: number, r: number, h: number, ro
   box(p, 0.42, 0.24, 0.03, 'gold', x + 0.23, h + 0.65 + r * 2.1, z, 0);
   // Arrow slits facing the square.
   box(p, 0.1, 0.42, 0.06, 'outline', x, h * 0.55, z + r - 0.01, 0);
-}
-
-/** A hanging banner on the wall face: cloth, a gold band and a small emblem. */
-function banner(p: THREE.Object3D, x: number, cloth: PaletteName): void {
-  box(p, 0.08, 0.08, 0.3, 'walnut', x, WALL_H - 0.25, 0.1, 0);
-  box(p, 0.7, 1.35, 0.04, cloth, x, WALL_H - 1.6, 0.04, 0);
-  box(p, 0.72, 0.1, 0.05, 'gold', x, WALL_H - 0.45, 0.05, 0);
-  box(p, 0.24, 0.24, 0.05, 'gold', x, WALL_H - 1.05, 0.05, 0);
-  // Swallow-tail end: two small tips.
-  box(p, 0.3, 0.2, 0.04, cloth, x - 0.2, WALL_H - 1.8, 0.04, 0);
-  box(p, 0.3, 0.2, 0.04, cloth, x + 0.2, WALL_H - 1.8, 0.04, 0);
 }
 
 /** A course of long stones along x at height y, on the wall face z (TM2: each stone is a PLATE on the wall's one backing box, 2 triangles
@@ -246,48 +236,18 @@ export function buildSquareWorld(room: Room): World {
     for (let i = 0; i < courses; i++) longCourse(t, x0, x1, (i * WALL_H) / courses, WALL_H / courses, -0.96, i + 1, true);
     box(t, x1 - x0 + 0.1, 0.16, 1.1, 'slate', (x0 + x1) / 2 + (x0 < 0 ? -0.05 : 0.05), WALL_H, -0.52, 0);
   }
-  for (let x = -2.75; x < w + 3; x += 1.5) box(t, 0.6, 0.5, 0.8, hash2(Math.round(x * 4), 1, 3) > 0.5 ? 'steel' : 'silver', x, WALL_H + 0.16, -0.5, 0);
-  // The GRAND HOTEL front door (CS2): a deep arch, warm light inside, two oak leaves standing half open, a step and a canopy.
-  box(t, 2.7, 2.55, 0.06, 'outline', midX, 0, -0.03, 0);
-  box(t, 2.3, 2.25, 0.04, mat('orange', 1.1), midX, 0, -0.0, 0);
-  box(t, 2.5, 0.08, 0.4, 'silver', midX, 0, 0.2, 0);
-  for (const s of [-1, 1]) {
-    const leaf = new THREE.Group();
-    for (let k = 0; k < 3; k++) box(leaf, 0.36, 2.2, 0.07, k % 2 ? 'walnut' : 'oak', s * (0.2 + k * 0.37), 0, 0, 0);
-    for (const y of [0.5, 1.7]) box(leaf, 1.12, 0.08, 0.09, 'night', s * 0.57, y, 0.02, 0);
-    leaf.position.set(midX - s * 1.15, 0, 0.05);
-    leaf.rotation.y = s * 0.85;
-    t.add(leaf);
+  // SQ4 CASTLE FRONT (castleFront3d.ts): the gatehouse at the north exit, the keep behind it and the Grand Hotel door as the castle's guest
+  // wing (square.hotelDoor); the wall's own merlons leave room for them.
+  const front = { gateX: TOWN.exits.find((e) => e.id === 'north')?.col ?? midX, doorX: SQUARE_HOTEL_DOOR.col + SQUARE_HOTEL_DOOR.w / 2, doorW: SQUARE_HOTEL_DOOR.w, wallH: WALL_H, snow: snowy };
+  const gaps = castleWallGaps(front);
+  for (let x = -2.75; x < w + 3; x += 1.5) {
+    if (gaps.some(([a, b]) => x + 0.3 > a && x - 0.3 < b)) continue;
+    box(t, 0.6, 0.5, 0.8, hash2(Math.round(x * 4), 1, 3) > 0.5 ? 'steel' : 'silver', x, WALL_H + 0.16, -0.5, 0);
   }
-  const canopy = box(t, 2.9, 0.08, 0.9, 'crimson', 0, 0, 0, 0);
-  canopy.position.set(midX, 2.62, 0.42);
-  canopy.rotation.x = 0.28;
-  for (let i = 0; i < 6; i++) box(t, 0.44, 0.14, 0.03, i % 2 ? 'gold' : 'crimson', midX - 1.2 + i * 0.48, 2.42, 0.86, 0);
-  for (let k = 0; k < 5; k++) {
-    const a = Math.PI * (k / 4);
-    box(t, 0.6, 0.32, 0.12, k % 2 ? 'silver' : 'steel', midX + Math.cos(a) * 1.45, 2.3 + Math.sin(a) * 0.55, 0.0, 0);
-  }
-  for (const sx of [-1.75, 1.75]) {
-    box(t, 0.24, 0.32, 0.24, mat('gold', 1.6), midX + sx, 1.62, 0.3, 0);
-    box(t, 0.3, 0.06, 0.3, 'outline', midX + sx, 1.94, 0.3, 0);
-  }
-  // Banners either side of the hotel door (the forecourt; house fronts cover the rest of the wall).
-  for (const [x, c] of [[midX - 2.6, 'crimson'], [midX + 2.6, 'forest']] as const) banner(t, x, c);
-  // Bunting over the forecourt only.
-  const flagTones: PaletteName[] = ['red', 'gold', 'sky', 'lime', 'orchid'];
-  for (let i = 0; i < 12; i++) {
-    const x = midX - 3.0 + i * 0.5 + (i >= 6 ? 0.5 : 0);
-    if (Math.abs(x - midX) < 1.5) continue;
-    box(t, 0.2, 0.22, 0.02, flagTones[i % flagTones.length]!, x, WALL_H - 0.55, 0.16, 0);
-  }
-  // Towers at the ends and the keep behind.
+  buildCastleFront(t, front);
+  // Towers at the two ends of the wall.
   tower(t, -1.6, -0.6, 1.3, 4.6, 'plum');
   tower(t, w + 1.6, -0.6, 1.3, 4.6, 'plum');
-  box(t, 9, 6.2, 4, 'slate', midX, 0, -4.6, 0);
-  for (let i = 0; i < 9; i++) box(t, 0.6, 0.5, 0.6, 'steel', midX - 4.2 + i * 1.05, 6.2, -2.75, 0);
-  tower(t, midX - 4.6, -4.2, 1.0, 7.2, 'crimson');
-  tower(t, midX + 4.6, -4.2, 1.0, 7.2, 'crimson');
-  for (const sx of [-2.4, 0, 2.4]) box(t, 0.36, 0.7, 0.06, mat('orange', 1.2), midX + sx, 4.1, -2.58, 0);
   // Side walls (low, with a coping), open at the west and east roads; a post with an arrow board at each (roads for later).
   for (const e of TOWN.exits.filter((x) => x.dir === 'left' || x.dir === 'right')) {
     const sx = e.dir === 'left' ? -0.35 : w + 0.35;
@@ -415,7 +375,7 @@ export function buildSquareWorld(room: Room): World {
 
   // The hotel's sign over the door: one small texture, one plane.
   const sign = hotelSign();
-  sign.position.set(midX, 2.95, 0.12);
+  sign.position.set(front.doorX, 2.95, WING.front + 0.03);
   group.add(sign);
 
   // SQ3 BUDGET ROOM: the static parts (town parts, house blocks, backdrop sides, landscape sides) get the tight box cull (squareCull.ts).

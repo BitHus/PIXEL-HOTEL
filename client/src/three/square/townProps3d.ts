@@ -62,6 +62,8 @@ function cart(p: P, x: number, z: number, load: (bedY: number) => void): void {
 const BLOOMS: readonly PaletteName[] = ['red', 'butter', 'orchid', 'white', 'orange', 'rose'];
 
 const BUILD: Record<string, (p: P, x: number, z: number, w: number, d: number, seed: number, snow: boolean) => void> = {
+  /** SQ4: the cells under the castle gate's drum towers and the guest wing: castleFront3d.ts draws them, the prop only blocks. */
+  castle() {},
   /** A round stone tub with a clipped bush and blooms (the plaza's ring). SQ1 PLAZA DRESS: the tub's lip is an open ring, the soil a disc,
    * the blooms plates (96 triangles, was 160), and a low FLOWER BED hugs its foot: a soil ring with six leafy tufts and their blooms. */
   planter(p, x, z, _w, _d, seed, snow) {

@@ -31,9 +31,11 @@ function corners(pts: THREE.Vector3[], x: number, z: number, k: number, top: num
 
 /** The fountain's statue stands about three units (TOWN MAP slice 1: the well became the fountain; SQ1: two tiers). */
 const FOUNTAIN_TOP = 2.9;
-/** SQ2: the castle front at the north wall: this many cells either side of the north exit, this tall (units; the wall and the gate). */
+/** SQ2: the castle front at the north wall: this many cells either side of the north exit, this tall (units). SQ4: 9 = the
+ * gatehouse and drum towers stand about 8.8 tall and the keep rises behind them: the taller frame pushes the view north (on a phone at the zoom
+ * floor you go to the bottom of the free area and the gate with its portcullis shows at the top; 6 and 12 both showed less of it). */
 const CASTLE_HALF_CELLS = 3;
-const CASTLE_TOP = 3;
+const CASTLE_TOP = 9;
 
 /**
  * SQ2 FIRST VIEW (owner question SQ-Q1 open: the plan's recommendation, look north): arriving by the arch the camera looks straight up

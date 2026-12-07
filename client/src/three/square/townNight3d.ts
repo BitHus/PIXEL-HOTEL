@@ -6,9 +6,10 @@
 import * as THREE from 'three';
 import { BUILD_CELL, fountainRect, squareHotelDoorRect, squareTavernDoorRect, TOWN, type HouseFront, type SquareScene } from '@pixel-hotel/shared';
 import { U } from '../kit.ts';
+import { castleBraziers } from './castleFront3d.ts';
 
 export type Rgb = readonly [number, number, number];
-export type PoolKind = 'lamp' | 'window' | 'stall' | 'fountain' | 'door';
+export type PoolKind = 'lamp' | 'window' | 'stall' | 'fountain' | 'door' | 'brazier';
 
 /** One glow quad on the ground: centre (world units), size along x and z, colour, strength. */
 export interface Pool {
@@ -80,6 +81,11 @@ export function nightPools(scene: SquareScene): Pool[] {
   out.push({ kind: 'door', x: (tav.x + tav.w / 2) / U, z: tav.y / U + 1.1, w: 4.2, d: 3.0, rgb: TAVERN_DOOR, k: 0.45 });
   const hot = squareHotelDoorRect();
   out.push({ kind: 'door', x: (hot.x + hot.w / 2) / U, z: hot.y / U + 1.5, w: 6, d: 3.6, rgb: CANDLE, k: 0.9 });
+  // SQ4: the castle gate's two wall braziers throw a firelight pool each on the cobbles in front of the drum towers (the gate is shut: no
+  // light from inside it).
+  const gate = TOWN.exits.find((e) => e.id === 'north');
+  // The raised flower beds stand right in front of the towers, so each pool leans in toward the gate walk.
+  if (gate) for (const b of castleBraziers(gate.col)) out.push({ kind: 'brazier', x: b.x + Math.sign(gate.col - b.x) * 0.7, z: b.z + 0.5, w: 3.6, d: 2.6, rgb: HEARTH, k: 0.7 });
   return out;
 }
 

@@ -251,6 +251,8 @@ const WHOLE_CAPS = { plain: 86_000, winter: 90_000 };
 const CALLS_CAP = 130;
 const PHONE_CALLS_CAP = 63;
 /** SQ3: the phone's worst plain window after the budget room (36.4k measured): the target was 38k or less. */
+// SQ4 CASTLE FRONT (7 Dec, same tree, before -> after): whole 82,055 -> 81,350, phone worst 36,743 -> 36,587, calls 105 -> 105 (the gatehouse,
+// keep and guest wing cost 1.27k; the old box keep, hotel door, wall banners, bunting and the Baker's house it replaced paid for it).
 const SQ3_PHONE_ROOM = 38_000;
 /** The worst camera window: the phone is the real limit. */
 const WINDOW_CAPS = { plainPhone: 45_000, plainPc: WHOLE_CAPS.plain, winterPhone: 48_000, winterPc: WHOLE_CAPS.winter };
