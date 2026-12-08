@@ -44,6 +44,9 @@ export interface TavernPanelHooks {
   panels: Panels;
   /** K1 slice 3: adds the bell row to the bar's Menu panel (night3d.ts). Optional. */
   decorateMenu?(panel: HTMLElement): void;
+  /** CR5: a press on an order chip; true = the pour took it (hold to pour on the card). chipRelease ends it. */
+  chipPress?(guestId: number): boolean;
+  chipRelease?(): void;
 }
 
 export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): TavernPanels {
@@ -157,6 +160,8 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
 
   const strip = createOrdersStrip(ui, {
     onChip: (id) => h.serveTap(id),
+    onChipPress: (id) => h.chipPress?.(id) ?? false,
+    onChipRelease: () => h.chipRelease?.(),
     onGrabAll: () => void api.grabAll().then((ok) => ok || toast('Nothing to grab: no matching orders, or the tray is full.')),
     onServeAll: () => void api.serveAll().then((ok) => ok || toast('Nothing on the tray matches an open order.')),
     onPutBack: () =>

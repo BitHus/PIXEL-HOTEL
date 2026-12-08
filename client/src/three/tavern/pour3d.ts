@@ -41,6 +41,8 @@ export interface Pour3dHooks {
   standScreen(uid: number): { x: number; y: number } | null;
   /** True when a panel owns the pointer. */
   blocked(): boolean;
+  /** CR5: true while the avatar walks to the taps for a pour (a press then waits for the pour instead of walking away). */
+  coming?(): boolean;
 }
 
 /** LF3 POUR MOMENT: after the release the gauge stays this long (ms) to show the result: the glass squashes, foam flecks fly. */
@@ -128,6 +130,9 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
     glug: (pitch) => audio3d.sfx('pourTick', pitch),
     toast: h.toast,
     onTapAway: () => h.toast('Hold to pour.'),
+    // CR5 (cold reader 8 Dec): a press while the avatar still walks to the tap is kept for the pour; the fill starts at the tap.
+    coming: () => waitFor === null && (h.coming?.() ?? false),
+    onEarly: () => h.toast('Walking to the tap... keep holding to pour.'),
     onEnd: (ms, pick) => {
       control.done();
       void h.api.pourHeld(ms, pick).then((ok) => {

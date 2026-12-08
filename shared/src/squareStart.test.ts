@@ -9,11 +9,18 @@ import {
 } from './squareStart.ts';
 
 describe('START IN THE TOWN (square start)', () => {
-  it('every game except the bar trial starts on the square, and only while the square is on', () => {
-    expect(startsOnSquare('classic', true)).toBe(true);
-    expect(startsOnSquare('classic', false)).toBe(false);
+  it('an older save that has served a guest opens on the square, only while the square is on; the bar trial keeps the bar', () => {
     expect(startsOnSquare(null, true)).toBe(true); // an older save opens on the square too (owner 3 Dec late)
+    expect(startsOnSquare(null, true, true)).toBe(true);
+    expect(startsOnSquare(null, false, true)).toBe(false);
     expect(startsOnSquare('bar', true)).toBe(false); // the bar trial keeps the bar
+  });
+
+  it('CR2: a NEW game, or a save that never served a guest, opens INSIDE the tavern (nobody gets lost on the way)', () => {
+    expect(startsOnSquare('classic', true)).toBe(false);
+    expect(startsOnSquare('classic', true, false)).toBe(false);
+    expect(startsOnSquare(null, true, false)).toBe(false); // reloaded before the first serve
+    expect(startsOnSquare('classic', false)).toBe(false);
   });
 
   it('the walk step and HUD buttons stay as they are on the square', () => {
@@ -151,9 +158,9 @@ describe('START IN THE TOWN (square start)', () => {
     expect(travelGuide(step, { onSquare: false, inRealm: false }, false)).toBeNull();
   });
 
-  it('flag ON (F7 fixed); with the flag on a NEW game starts on the square, OWNER 3 Dec late: older saves open on the square too', () => {
+  it('flag ON (F7 fixed); OWNER 3 Dec late: older saves open on the square; CR2 8 Dec: a NEW game opens in the tavern', () => {
     expect(CASTLE_SQUARE_ENABLED).toBe(true);
-    expect(startsOnSquare('classic', true)).toBe(true);
+    expect(startsOnSquare('classic', true)).toBe(false);
     expect(startsOnSquare(null, CASTLE_SQUARE_ENABLED)).toBe(true);
     expect(startsOnSquare('bar', true)).toBe(false);
   });

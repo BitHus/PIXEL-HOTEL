@@ -29,11 +29,13 @@ export function squareTavernDoorSpot(): { x: number; z: number } {
 }
 
 /**
- * Does a game that was just opened start on the square? Only a NEW game (fresh = its start variant) with the square on. The 'bar' trial
- * (?start=bar, START BEHIND YOUR BAR) is an explicit opt-in to start behind the bar, so it keeps the bar; an older save opens on the square too (owner 3 Dec late).
+ * Does a game that was just opened start on the square? Only while the square is on. The 'bar' trial (?start=bar, START BEHIND YOUR BAR)
+ * is an explicit opt-in to start behind the bar, so it keeps the bar; an older save opens on the square too (owner 3 Dec late).
+ * CR2 (cold reader 8 Dec, real people got lost between the square and the tavern): a player who has never served a guest (servedAny
+ * false: a NEW game, or one reloaded before the first serve) opens INSIDE the tavern; the square comes later as its own guide step.
  */
-export function startsOnSquare(fresh: StartVariant | null, squareOn: boolean): boolean {
-  return squareOn && fresh !== 'bar';
+export function startsOnSquare(fresh: StartVariant | null, squareOn: boolean, servedAny = true): boolean {
+  return squareOn && fresh === null && servedAny;
 }
 
 /**

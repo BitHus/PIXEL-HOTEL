@@ -59,6 +59,7 @@ import {
   GUESTS_WAIT_FOR_MENU,
 } from './config.ts';
 import { canServeSoon } from './serveReady.ts';
+import { firstGuestsPatient } from './firstGuests.ts';
 import { lineCap, lineGivesUp, lineSpots, lineWaitStep, type LineSpot } from './queue.ts';
 import { barSpotFor, barSpotIndex, barSpots, barTopPoint, chooseSpot, freeBarSpots, type BarSpot } from './barSpots.ts';
 import { pourTip } from './pour.ts';
@@ -473,6 +474,8 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
     return { ...c, talkInMs: between(rng, GUEST_TALK_MIN_MS, GUEST_TALK_MAX_MS) };
   };
 
+  // CR7: while the tavern is still learning (fewer than FIRST_GUESTS_PATIENT served) the waiting guests keep their patience.
+  const learning = firstGuestsPatient(s.player.seen, s.tavern.renown);
   for (const c0 of all) {
     let c = c0;
     if (c.path.length > 0) {
@@ -590,7 +593,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
         }
       }
     } else if (c.phase === 'order') {
-      if (w.playerHere) {
+      if (w.playerHere && !learning) {
         c = { ...c, patienceMs: c.patienceMs - dtMs };
         if (!c.warned && c.patienceMs <= (c.kind2 === 'bar' ? BAR_PATIENCE_WARN_MS : GUEST_PATIENCE_WARN_MS)) {
           c = { ...c, warned: true };

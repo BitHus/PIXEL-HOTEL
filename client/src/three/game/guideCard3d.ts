@@ -2,7 +2,7 @@
 // current step (at most 8 words) over step dots (LF6: never a percent; folded in the free phase = the button + a 2-3 word pill). A tap opens it: the hint button, the next steps (free phase: pick one to highlight it) and Skip (forced
 // steps: a short tap skips ONE step, a 700 ms hold skips ALL forced steps). No rules here: shared/src/guideV2.ts decides everything.
 import {
-  GUIDE_V2_AUTO_FOLD_MS, GUIDE_V2_SKIP_HOLD_MS, guideV2Current, guideV2Forced, guideV2HasDoable, guideV2Hint, guideV2Next, guideV2HoldOpen, guideV2Phase, openBonus,
+  GUIDE_V2_AUTO_FOLD_MS, GUIDE_V2_SKIP_HOLD_MS, guideV2Current, guideV2Forced, guideV2HasDoable, guideV2Hint, guideV2Next, guideV2Phase, openBonus,
   type BrewWait, type GuideV2State, type SquareTravelLine,
 } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
@@ -100,8 +100,14 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     draw();
   };
   // The player acts in the world (a press anywhere outside the card): the auto-unfolded card gets out of the way at once.
+  // CR4 (cold reader 8 Dec): ANY world press (on the game canvas) folds an open card, also one the player opened.
   window.addEventListener('pointerdown', (e) => {
     if (autoOpened && !card.contains(e.target as Node)) autoFold();
+    else if (open && e.target instanceof HTMLCanvasElement) {
+      open = false;
+      hintOn = false;
+      draw();
+    }
   }, true);
   window.addEventListener('keydown', () => {
     if (autoOpened) autoFold();
@@ -161,6 +167,10 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
       const a = awayFromTavern();
       if (a === lastAway) return;
       lastAway = a;
+      // CR4: a new place starts with the card folded (it never opens over the room by itself).
+      open = false;
+      autoOpened = false;
+      hintOn = false;
       draw();
     }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   }
@@ -209,7 +219,9 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     // POLISH 7 DEC P2: not while the place ribbon shows (core/placeBeat3d.ts): the player first SEES the room he arrived in (the
     // unfolded card covered the bar and the guests for 5 s and read as a wall); 'place-arrived' redraws it below.
     const arriving = document.body.classList.contains('place-arriving');
-    const r = autoFoldStep({ open, autoOpened, shownFor: autoShownFor }, guideV2HoldOpen(state) && (h.inTavern?.() ?? true), underPanel || awayFromTavern() || arriving, curId);
+    // CR4 (cold reader 8 Dec): the card NEVER unfolds by itself any more (it covered the guest, the tap stand and the avatar); the
+    // player opens it with the signpost and any world press folds it. autoFoldStep with hold off only folds an old auto-unfold.
+    const r = autoFoldStep({ open, autoOpened, shownFor: autoShownFor }, false, underPanel || awayFromTavern() || arriving, curId);
     ({ open, autoOpened, shownFor: autoShownFor } = r.next);
     if (wasAuto && !autoOpened) hintOn = false;
     if (r.startTimer && r.next.shownFor !== null) h.seen?.add(r.next.shownFor);
@@ -239,6 +251,9 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     card.classList.toggle('pinned', phase !== 'forced' && !open);
     btn.title = `Guide: ${line}. Step ${d.step} of ${d.of}${dot.hidden ? '' : ', a step is ready'}`;
     skipBtn.hidden = phase !== 'forced';
+    // CR8 (cold reader 8 Dec: Try next offered the copper pickaxe and Book pages during the brew step): Try next waits until the tavern
+    // steps (pour, brew, cook) are behind the player; until then the guide's one step is the only suggestion.
+    tryBtn.hidden = !['pour', 'brew', 'cook'].every((id) => state.done.includes(id) || state.skipped.includes(id));
     skipBtn.title = 'Tap: skip this step. Hold: skip all the first steps.';
     // TESTER 3 DEC 2: a blank hint (missing or only spaces) never shows: no Hint button, no empty hint box.
     const hintText = (square ? square.hint : bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.hint : cur ? walkHint(cur.id, moveModeOf(), guideV2Hint(cur.id), handOf()) : '')?.trim() ?? '';

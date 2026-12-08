@@ -111,10 +111,11 @@
   font-size: 20px;
   line-height: 1;
 }
+/* CR8 (cold reader 8 Dec): 'No tip' measured 22 x 8 px on a phone: one size up and lighter, so the line can be read. */
 #ui .pour3d-grade span {
-  font-size: 13px;
+  font-size: 16px;
   line-height: 1;
-  color: var(--ui-muted, #8b9bb4);
+  color: #c0cbdc;
 }
 #ui .pour3d-grade[data-tone='perfect'] b {
   font-size: 26px;

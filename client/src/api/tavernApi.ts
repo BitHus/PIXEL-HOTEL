@@ -2,6 +2,7 @@
 // instance first and does what the class method of the same name did (R1 split: no change in behaviour).
 
 import {
+  serveStandPoint,
   TALK_CHANCE,
   sayFrom,
   talkChance,
@@ -162,7 +163,16 @@ export const tavernApi = {
   async getTavern(h: LocalGameAPI): Promise<TavernView> {
     const t = h.state.tavern;
     const room = h.roomById(t.roomId);
-    return structuredClone({ roomId: t.roomId, workRooms: tavernWorkRoomIds(h.state), ...(h.state.player.cellarRoomId !== undefined ? { cellarRoomId: h.state.player.cellarRoomId } : {}), guests: t.guests, mess: t.mess, serveQueue: t.serveQueue, tray: t.tray, brews: t.brews, cooks: t.cooks, taps: t.taps, stash: t.stash, lastLoaded: t.lastLoaded ?? {}, lowStock: lowStockMarks(h.state), casks: t.casks, caskCaps: Object.fromEntries(h.state.items.filter((i) => getFurnitureType(i.typeId).casks === true).map((i) => [i.uid, rackTierCap(h.state, i.uid)])), appeal: room ? tavernAppeal(room, h.state.items, attachedRooms(h.state), undefined, gardenAppeal(h.state.realm)) : 0, garden: pondCharmOf(h.state.realm), at: h.now(), introSeen: t.introSeen, open: tavernOpen(t), arrival: { inMs: t.nextGuestInMs, nextId: t.nextGuestId }, night: nightActive(t) ? { leftMs: t.night!.leftMs, lastRound: lastRound(t) } : null, nightCard: nightCard(t), nightRestMs: nightRestLeft(t, h.now()), renown: renownView(t, guestMaxOf(bonusesOf(h.state.player))), craved: activeCravings(t.renown, h.now()), house: houseView(t), crumbs: liveCrumbs(t.tidy, h.now()), signature: signatureView(h.state) });
+    return structuredClone({ roomId: t.roomId, workRooms: tavernWorkRoomIds(h.state), ...(h.state.player.cellarRoomId !== undefined ? { cellarRoomId: h.state.player.cellarRoomId } : {}), guests: t.guests, mess: t.mess, serveQueue: t.serveQueue, toTap: tavernApi.toTap(h), tray: t.tray, brews: t.brews, cooks: t.cooks, taps: t.taps, stash: t.stash, lastLoaded: t.lastLoaded ?? {}, lowStock: lowStockMarks(h.state), casks: t.casks, caskCaps: Object.fromEntries(h.state.items.filter((i) => getFurnitureType(i.typeId).casks === true).map((i) => [i.uid, rackTierCap(h.state, i.uid)])), appeal: room ? tavernAppeal(room, h.state.items, attachedRooms(h.state), undefined, gardenAppeal(h.state.realm)) : 0, garden: pondCharmOf(h.state.realm), at: h.now(), introSeen: t.introSeen, open: tavernOpen(t), arrival: { inMs: t.nextGuestInMs, nextId: t.nextGuestId }, night: nightActive(t) ? { leftMs: t.night!.leftMs, lastRound: lastRound(t) } : null, nightCard: nightCard(t), nightRestMs: nightRestLeft(t, h.now()), renown: renownView(t, guestMaxOf(bonusesOf(h.state.player))), craved: activeCravings(t.renown, h.now()), house: houseView(t), crumbs: liveCrumbs(t.tidy, h.now()), signature: signatureView(h.state) });
+  },
+
+  /** CR5: the avatar walks to the taps for a queued DRINK (the errand to the bar; nextServe pours the first open queued order). */
+  toTap(h: LocalGameAPI): boolean {
+    if (!h.errand || h.walkState.task?.stage !== 'bar') return false;
+    const open = openOrders(h.state.tavern);
+    const id = h.state.tavern.serveQueue.find((q) => open.some((g) => g.id === q));
+    const item = open.find((g) => g.id === id)?.order?.item;
+    return item !== undefined && isDrinkId(item);
   },
 
   /** What a guest step needs: the room, its items, the nav grid (rebuilt when the furniture changes) and the seats the player holds. */
@@ -580,7 +590,7 @@ export const tavernApi = {
       return bar !== undefined && h.startErrand(barServePoint({ x: guest.x, y: guest.y, facing: guest.facing }, bar), { stage: 'handover', guestId });
     }
     const stops = serveStops(h.state, guestId);
-    return stops !== null && h.startErrand(stops.table, { stage: 'table', guestId });
+    return stops !== null && tavernApi.tableErrand(h, guestId, stops.table);
   },
 
   /** TF-5 GRAB ALL: queues the pours (see shared grabAll) and starts the first. */
@@ -626,7 +636,13 @@ export const tavernApi = {
       return bar !== undefined && h.startErrand(barServePoint({ x: guest.x, y: guest.y, facing: guest.facing }, bar), { stage: 'handover', guestId });
     }
     const stops = serveStops(h.state, guestId);
-    return stops !== null && h.startErrand(stops.table, { stage: 'table', guestId });
+    return stops !== null && tavernApi.tableErrand(h, guestId, stops.table);
+  },
+
+  /** CR3: the walk to a table guest ends on the most open free cell beside the seat (never wedged between chairs); else the seat as before. */
+  tableErrand(h: LocalGameAPI, guestId: number, table: Point): boolean {
+    const stand = serveStandPoint(h.grid, table, h.standingAvatar(table));
+    return (stand !== null && h.startErrand(stand, { stage: 'table', guestId })) || h.startErrand(table, { stage: 'table', guestId });
   },
 
   /** Starts the next queued order: to the bar. False when nobody waits any more or there is no way. */
@@ -708,7 +724,7 @@ export const tavernApi = {
       // A drink waits on the tray until the player taps a guest who wants it (carryHeld); a dish goes on by itself.
       if (isDrinkId(r.item)) return;
       const stops = serveStops(h.state, r.guestId);
-      if (!stops || !h.startErrand(stops.table, { stage: 'table', guestId: r.guestId })) h.dropServe();
+      if (!stops || !tavernApi.tableErrand(h, r.guestId, stops.table)) h.dropServe();
     } else if (task.stage === 'table') {
       const spot = serveStops(h.state, task.guestId)?.table;
       const d = deliverOrder(h.state, h.rng, task.guestId, h.now());

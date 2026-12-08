@@ -2,6 +2,7 @@
 // a toast when a regular walks in (first meeting or a return), and the "Regulars" fold in the bar's Menu panel (who you met, what they love,
 // whether it is on the menu now). No rules here: guests carry Guest.regular, visits are Player.seen (shared/src/regulars.ts).
 import { placedMarkOf } from '../core/worldMarkStore.ts';
+import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import { MARK, markThing } from '../core/worldMarks.ts';
 import type * as THREE from 'three';
 import { regularOf, regularRows, regularVisits } from '@pixel-hotel/shared';
@@ -72,7 +73,8 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
       // The toast once per visit; regulars already inside when the tavern view first loads (a reload) are not announced.
       if (!greeted.has(g.id)) {
         greeted.add(g.id);
-        if (!first) h.toast(regularArrivalText(r, regularVisits(h.store.player.seen, r.id)));
+        // CR8 (cold reader 8 Dec: "Hob Wicket is back" on the very first day): no regular toasts while the tavern is new (first minutes focus).
+        if (!first && h.store.view.renown.renown >= ORDERS_LEARN_RENOWN) h.toast(regularArrivalText(r, regularVisits(h.store.player.seen, r.id)));
       }
     }
     first = false;

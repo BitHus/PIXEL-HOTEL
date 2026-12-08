@@ -224,6 +224,8 @@ export * from './squareLife.ts';
 export * from './squareShelf.ts';
 export * from './shopHub.ts';
 export * from './squareStart.ts';
+export * from './serveSpot.ts';
+export * from './firstGuests.ts';
 export * from './guideBrewWait.ts';
 export * from './guideFirstSeed.ts';
 export * from './landDeed.ts';

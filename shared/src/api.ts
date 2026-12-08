@@ -139,6 +139,8 @@ export interface TavernView {
   mess: Mess[];
   /** The guests whose orders the player will carry next, in order. */
   serveQueue: number[];
+  /** CR5 (look only): true while the avatar walks to the taps to pour the next queued drink (a press then waits for the pour). */
+  toTap?: boolean;
   /** COD-1: the waiter's tray (poured mugs and dishes, at most TRAY_MAX). */
   tray: TrayMug[];
   /** What brews in the barrels (barrel uid, drink, the time it is ready). */

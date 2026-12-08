@@ -2,6 +2,7 @@
 // (LocalGameAPI.startClock), every action is an API call (serveGuest, pourHeld, carryHeld, startBrew/collectBrew, startCook/collectCook,
 // loadTap, addToStash...), and the view draws what comes back and what the tavern events say. A tap in the room goes through tap().
 import * as THREE from 'three';
+import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import {
   BARREL_REACH_PX, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
   stashPieces, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, type FurnitureItem, type GameAPI, type MenuRowView, type Point, type Room,
@@ -255,12 +256,37 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     visitors.decorateMenu(p);
     groupMenu(p); // UI PASS 1 Dec: bell, Mug Tower etc. into one fold, cravings into another
   };
-  const panels = createTavernPanels(h.ui, { api, store, room: roomNow, items: () => room.items, toast, serveTap: (id) => void serveTap(id), panels: h.panels, decorateMenu });
+  const panels = createTavernPanels(h.ui, {
+    api,
+    store,
+    room: roomNow,
+    items: () => room.items,
+    toast,
+    serveTap: (id) => void serveTap(id),
+    panels: h.panels,
+    decorateMenu,
+    // CR5 (cold reader 8 Dec): holding the order card pours (the card says 'Hold anywhere to pour'); a quick tap pours nothing.
+    chipPress: (id) => {
+      const c = pour.control;
+      if (c.waiting) {
+        if (pour.guestId !== id) return false;
+        c.holdStart(false);
+        return true;
+      }
+      if (store.view.toTap === true && me.c.walking && store.view.serveQueue[0] === id) {
+        c.holdStart();
+        return true;
+      }
+      return false;
+    },
+    chipRelease: () => pour.control.holdEnd(),
+  });
   const pour = createPour3d(h.ui, {
     api,
     store,
     toast,
     blocked: () => panels.panels.open !== null,
+    coming: () => store.view.toTap === true && me.c.walking,
     standScreen: (uid) => {
       const top = room.topOf(uid);
       return top ? h.toScreen(top) : null;
@@ -277,6 +303,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   };
   const pouredText = (perfect: boolean, carried: boolean): string =>
     `${perfect ? 'Perfect pour!' : 'Poured.'} ${carried ? 'On its way to the guest.' : 'Now tap the guest who wants it.'}`;
+  /** CR7: the tired-of-waiting toast was shown this session. */
+  let unhappySaid = false;
   /** The pour waiting for its 'tray' event to be carried at once (one-tap carry on). */
   let pouredFor: { guestId: number; perfect: boolean } | null = null;
   async function autoCarryNow(p: { guestId: number; perfect: boolean }): Promise<void> {
@@ -397,6 +425,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         break;
       case 'walk':
         me.follow(e.path);
+        void store.refresh(); // CR5: the view knows when the avatar walks to the taps (toTap)
         break;
       case 'tray':
         if (e.mugs.length > store.view.tray.length) pour.stop();
@@ -430,7 +459,14 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         // SERVING LOOP 4 DEC: a puff of foam where a mug lands, a curl of steam over a plate (the clink sound is audioMap3d 'serve').
         h.particles?.burst(isDrinkId(e.item) ? 'foam' : 'steam', e.spot.x / U, SERVED_FOAM_Y, e.spot.y / U, 8);
         haptic('serve'); // HF1: a soft tick as the mug lands (the pay buzz follows when the coins reach the pill)
+        // CR8 (cold reader 8 Dec: 'what did I earn' was unclear, the coins come later): while the tavern is new, say when the coins come.
+        if (store.view.renown.renown < ORDERS_LEARN_RENOWN) toast(isDrinkId(e.item) ? 'Served! The coins come when they finish the drink.' : 'Served! The coins come when they finish the dish.');
         void store.refresh();
+        break;
+      case 'unhappy':
+        // CR7 (cold reader 8 Dec): a guest who leaves unserved says so (always while the tavern is new, then once a session).
+        if (!unhappySaid || store.view.renown.renown < ORDERS_LEARN_RENOWN) toast('A guest got tired of waiting and left. Serve sooner next time: tap their order card.');
+        unhappySaid = true;
         break;
       case 'tap_empty':
         pour.stop();

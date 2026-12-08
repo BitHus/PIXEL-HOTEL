@@ -22,8 +22,8 @@ const ARRIVAL_FOLLOW_HOLD_MS = 600;
 const PHONE_MAX_SIDE_PX = 500;
 /** Zoom that makes the own avatar about 12% of the screen height (it was about 8% at the fitted 0.56); the camera stays locked on it. */
 const PHONE_ROOM_ZOOM = 1.05;
-/** The furniture types that make the tavern's first view: the bar, taps, register and stove. */
-const WORK_TYPES: ReadonlySet<string> = new Set(['bar', 'tap_stand', 'register', 'stove']);
+/** The furniture types that make the tavern's first view: the bar, taps, register and the brewing barrel (CR6, cold reader 8 Dec: the first steps are pour then brew, so the tap stand and the barrel must be on screen; the stove's step comes later). */
+const WORK_TYPES: ReadonlySet<string> = new Set(['bar', 'tap_stand', 'register', 'brewing_barrel']);
 const isPhoneSize =(): boolean => Math.min(innerWidth, innerHeight) <= PHONE_MAX_SIDE_PX;
 
 type GroundPt = { x: number; z: number };

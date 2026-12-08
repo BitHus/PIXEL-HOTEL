@@ -5,6 +5,8 @@
 // createDrawer only feeds pointer events to them. Grab areas are HTML over the canvas, so they never fight the stick (it only takes
 // fingers that land on the canvas): a drawer wins only on its own handle and peek.
 
+import { pressMs } from './mouseFeel.ts';
+
 /** Which edge the drawer comes from: 'bottom' opens by dragging UP, 'top' opens by dragging DOWN. */
 export type DrawerSide = 'top' | 'bottom';
 
@@ -120,7 +122,7 @@ const taken = new WeakSet<Event>();
 export function createDrawer(o: DrawerOptions): Drawer {
   let open = false;
   let p = 0;
-  let drag: { id: number; startY: number; startX: number; startP: number; t0: number; samples: DragSample[]; moved: boolean; el: HTMLElement } | null = null;
+  let drag: { id: number; startY: number; startX: number; startP: number; t0: number; stamp: number; samples: DragSample[]; moved: boolean; el: HTMLElement } | null = null;
 
   const settle = (next: boolean): void => {
     if (next && o.canOpen && !o.canOpen()) next = false;
@@ -150,7 +152,7 @@ export function createDrawer(o: DrawerOptions): Drawer {
       el.addEventListener('pointerdown', (e) => {
         if (drag || taken.has(e) || (g.touchOnly && e.pointerType === 'mouse') || (e.pointerType === 'mouse' && e.button !== 0)) return;
         taken.add(e);
-        drag = { id: e.pointerId, startY: e.clientY, startX: e.clientX, startP: p, t0: performance.now(), samples: [{ t: performance.now(), y: e.clientY }], moved: false, el };
+        drag = { id: e.pointerId, startY: e.clientY, startX: e.clientX, startP: p, t0: performance.now(), stamp: e.timeStamp, samples: [{ t: performance.now(), y: e.clientY }], moved: false, el };
       });
       el.addEventListener('pointermove', (e) => {
         if (!drag || e.pointerId !== drag.id) return;
@@ -177,7 +179,7 @@ export function createDrawer(o: DrawerOptions): Drawer {
         const t = drag;
         drag = null;
         if (!t.moved) {
-          if (!cancelled && isTap(0, performance.now() - t.t0)) (g.tap ?? d.toggle)();
+          if (!cancelled && isTap(0, pressMs(t.stamp, e.timeStamp, t.t0, performance.now()))) (g.tap ?? d.toggle)();
           return;
         }
         settle(cancelled ? t.startP >= 0.5 : snapOpen(p, releaseVelocity(t.samples), o.side));

@@ -112,6 +112,10 @@ export const CASK_REACH_PX = 64;
 export const GUEST_PATIENCE_MS = 90_000;
 /** With this much patience left the guest calls for the order once. */
 export const GUEST_PATIENCE_WARN_MS = 35_000;
+/** CR7 (cold reader 8 Dec): the first guests of a new tavern never run out of patience until the player has served this many (firstGuests.ts). */
+export const FIRST_GUESTS_PATIENT = 3;
+/** CR7: a tavern with at least this much renown is past its first guests (old saves from before the served counts; 3 serves give 30+). */
+export const FIRST_GUESTS_RENOWN = 30;
 /** When the tavern's appeal is at least REMARK_APPEAL_MIN, small talk at the table is a remark about the room ("What a lovely tavern!") with this chance. */
 export const GUEST_ROOM_REMARK_CHANCE = 0.3;
 /** A guest eats or drinks for this long, ms. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyPress, orbitDelta, smoothDamp, smoothZoom, stepGlide, trackGlide, wheelZoomFactor } from './mouseFeel.ts';
+import { classifyPress, orbitDelta, pressMs, smoothDamp, smoothZoom, stepGlide, trackGlide, wheelZoomFactor } from './mouseFeel.ts';
 
 const run = (dt: number, total: number, goal = 10, smooth = 0.28) => {
   let s = { value: 0, vel: 0 };
@@ -66,5 +66,23 @@ describe('glide', () => {
     while (v.x > 0 && n++ < 1000) v = stepGlide(v, 1 / 60).next;
     expect(v.x).toBe(0);
     expect(n).toBeLessThan(200);
+  });
+});
+
+describe('pressMs (CR1: a long frame never turns a quick touch tap into a hold)', () => {
+  it('uses the event stamps when the handlers ran late', () => {
+    // Touch at 1000, lift at 1090; a 400 ms frame ran the up handler at 1500.
+    expect(pressMs(1000, 1090, 1000, 1500)).toBe(90);
+    expect(classifyPress(0, pressMs(1000, 1090, 1000, 1500), true)).toBe('tap');
+  });
+  it('falls back on the handler times for missing or odd stamps', () => {
+    expect(pressMs(0, 0, 10, 120)).toBe(110);
+    expect(pressMs(5000, 4000, 10, 120)).toBe(110);
+    expect(pressMs(1000, Number.NaN, 10, 120)).toBe(110);
+    // A stamp gap far longer than the handler gap is from another clock.
+    expect(pressMs(1000, 9000, 10, 120)).toBe(110);
+  });
+  it('a real hold stays a hold', () => {
+    expect(classifyPress(0, pressMs(1000, 1400, 1000, 1400), true)).toBe('hold');
   });
 });

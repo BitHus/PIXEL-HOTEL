@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AWAY_ORDERS_MAX, GUEST_EAT_MAX_MS, GUEST_GROUP_STAGGER_MS, GUEST_EAT_MIN_MS, GUEST_MAX, GUEST_PATIENCE_MS, SHOP_TICK_MS } from './config.ts';
+import { AWAY_ORDERS_MAX, GUEST_EAT_MAX_MS, GUEST_GROUP_STAGGER_MS, GUEST_EAT_MIN_MS, GUEST_MAX, FIRST_GUESTS_RENOWN, GUEST_PATIENCE_MS, SHOP_TICK_MS } from './config.ts';
 import { inStaffZone, staffZones } from './npcNav.ts';
 import type { GameState } from './gameState.ts';
 import { catchUpTavern, deliverOrder, rollGroupSize, stepTavern, type TavernEvent } from './guests.ts';
@@ -28,6 +28,9 @@ function until(s: GameState, ms: number, rng: () => number, done: (s: GameState,
   }
   return { s, t };
 }
+
+/** CR7: a tavern past its first guests (renown FIRST_GUESTS_RENOWN), so the order patience runs. */
+const pastFirstGuests = (s: GameState): GameState => ({ ...s, tavern: { ...s.tavern, renown: FIRST_GUESTS_RENOWN } });
 
 describe('guests: seating and groups (step 9t)', () => {
   it('guests walk in, sit on the stools at the table and order from the menu', () => {
@@ -223,7 +226,8 @@ describe('guests: the order and serve chain (step 9t)', () => {
 
   it('the patience timer: a guest who waits about 90 s leaves unhappy, pays nothing, and the mug goes back', () => {
     const rng = seededRng(15);
-    let { s, t } = until(withAle(), 5 * MIN, rng, (x) => openOrders(x.tavern).length > 0);
+    // CR7: past the first guests (a learning tavern's guests never run out of patience, firstGuests.ts).
+    let { s, t } = until(pastFirstGuests(withAle()), 5 * MIN, rng, (x) => openOrders(x.tavern).length > 0);
     const guest = openOrders(s.tavern)[0]!;
     s = pickUpOrder(requestServe(s, guest.id)!)!.state; // in the player's hands, but never brought
     const said: string[] = [];
@@ -301,7 +305,7 @@ describe('guests: the order and serve chain (step 9t)', () => {
 
 describe('guests: the away rule (step 9t)', () => {
   it('while the player is elsewhere at most 3 sit with an open order, and they never walk off', () => {
-    let s = withLongTable(applyChange(withAle(), { reason: 'debug', materials: { root_ale: 30 } }, 0)!);
+    let s = pastFirstGuests(withLongTable(applyChange(withAle(), { reason: 'debug', materials: { root_ale: 30 } }, 0)!));
     const events: TavernEvent[] = [];
     s = runTavern(s, 0, 30 * MIN, seededRng(17), false, (x, e) => {
       events.push(...e);
@@ -379,3 +383,21 @@ function serveOne(s: GameState, rng: () => number): GameState {
   const picked = g ? pickUpOrder(requestServe(s, g.id) ?? s) : null;
   return (picked && g && deliverOrder(picked.state, rng, g.id)?.state) ?? s;
 }
+
+describe('CR7: the first guests of a new tavern wait for a learning player', () => {
+  it('a guest who orders in a NEW tavern never leaves unhappy, however long the player takes', () => {
+    const rng = seededRng(15);
+    let { s, t } = until(withAle(), 5 * 60_000, rng, (x) => openOrders(x.tavern).length > 0);
+    const guest = openOrders(s.tavern)[0]!;
+    let unhappy = false;
+    const start = t;
+    for (; t < start + 4 * GUEST_PATIENCE_MS; ) {
+      t += SHOP_TICK_MS;
+      const r = stepTavern(s, tavernWorld(s), SHOP_TICK_MS, rng, t);
+      s = r.state;
+      if (r.events.some((e) => e.t === 'unhappy')) unhappy = true;
+    }
+    expect(unhappy).toBe(false);
+    expect(openOrders(s.tavern).some((g) => g.id === guest.id)).toBe(true);
+  });
+});

@@ -422,7 +422,9 @@ async function start(): Promise<void> {
     ticks: [() => showcaseThings.update(), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now)],
   });
   // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
-  if (startsOnSquare(game.fresh, squareEnabled())) askGoSquare();
+  // CR2 (cold reader 8 Dec): a player who never served a guest stays in the tavern (renown 0); the square is a later guide step.
+  const servedAny = game.fresh === null && squareEnabled() && (await api.getTavern()).renown.renown > 0;
+  if (startsOnSquare(game.fresh, squareEnabled(), servedAny)) askGoSquare();
 }
 
 start().catch((e: unknown) => {

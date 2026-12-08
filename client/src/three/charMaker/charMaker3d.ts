@@ -149,7 +149,7 @@ export function runCharMaker3d(parent: HTMLElement, start: AvatarLook = START_LO
       return [shape.id, card] as const;
     });
     for (const [id, c] of cards) c.classList.toggle('selected', id === hotelShape);
-    step2.append(el('h2', 'cm3d-h2', 'Pick your hotel room'), el('div', 'cm3d-sub', 'Your own room to build in. It grows with upgrades.'), grid);
+    step2.append(el('h2', 'cm3d-h2', 'Pick your hotel room'), el('div', 'cm3d-sub', 'Your own room to build in, for later. Next your tavern opens: your first guest is waiting.'), grid);
     const back = textButton('Back', () => show(1), 'cm3d-back');
     const go = textButton('Open my tavern', () => {
       const clean = cleanDisplayName(name.value);

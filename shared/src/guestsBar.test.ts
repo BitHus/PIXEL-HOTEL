@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BAR_DRINK_MAX_MS, BAR_PATIENCE_MS, BAR_SPEED_TIP_MS, GUEST_MAX, SHOP_TICK_MS } from './config.ts';
+import { BAR_DRINK_MAX_MS, BAR_PATIENCE_MS, BAR_SPEED_TIP_MS, FIRST_GUESTS_RENOWN, GUEST_MAX, SHOP_TICK_MS } from './config.ts';
 import { barSpotIndex } from './barSpots.ts';
 import type { GameState } from './gameState.ts';
 import { stepTavern, type TavernEvent } from './guests.ts';
@@ -94,7 +94,9 @@ describe('bar guests in the tavern step (TF-2)', () => {
   });
 
   it('a bar guest who waits too long leaves unhappy and the order is released', () => {
-    let { s } = until(barOnly(), 3 * 60_000, seededRng(4), (x) => openOrders(x.tavern).length > 0);
+    // CR7: past the first guests (their patience runs).
+    const b0 = barOnly();
+    let { s } = until({ ...b0, tavern: { ...b0.tavern, renown: FIRST_GUESTS_RENOWN } }, 3 * 60_000, seededRng(4), (x) => openOrders(x.tavern).length > 0);
     const id = openOrders(s.tavern)[0]!.id;
     const r = until(s, BAR_PATIENCE_MS + 5000, seededRng(1), (x) => !x.tavern.guests.some((g) => g.id === id && g.phase === 'order'));
     expect(r.ev.some((e) => e.t === 'unhappy' && e.guestId === id)).toBe(true);

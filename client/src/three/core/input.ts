@@ -7,7 +7,7 @@
 // finger never turns. PC: the RIGHT mouse button dragged sideways turns the room (hooks.drag, hooks.dragEnd settles it), Z / C turn a step
 // (held = they spin: hooks.spin). Q and E belong to the game (E uses / pours, Q drinks a potion). A press that something claims first (the pour: hooks.press) belongs to it until release.
 
-import { classifyPress, TAP_MOVE_PX, TAP_MS, wheelZoomFactor } from './mouseFeel.ts';
+import { classifyPress, pressMs, TAP_MOVE_PX, TAP_MS, wheelZoomFactor } from './mouseFeel.ts';
 import { angleDelta, TWIST_START, twistStep } from './yawCtl.ts';
 import { joinsTwist, turnKeyDir } from './gestures.ts';
 import { MID_PAN_START, midPanStep, midpoint } from './freeLook.ts';
@@ -72,7 +72,7 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
   const owned = new Map<number, { x: number; y: number; t: number; last: Screen }>();
   /** TWO THUMBS: pointers ignored until they lift (a palm). */
   const ignored = new Set<number>();
-  let down: { id: number; x: number; y: number; t: number; claimed: boolean; holding: boolean; panning: boolean; last: Screen } | null = null;
+  let down: { id: number; x: number; y: number; t: number; stamp: number; claimed: boolean; armed: boolean; holding: boolean; panning: boolean; last: Screen } | null = null;
   /** The right mouse button is turning the room: its pointer id and last x (CSS px). */
   let turning: { id: number; x: number } | null = null;
   /** PC MOUSE: the middle button (bit 4) or SHIFT + left drag (bit 1, FREE LOOK 4 Dec) pans the view (pointer id, last point, its buttons bit). */
@@ -182,9 +182,10 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     }
     const at = { x: e.clientX, y: e.clientY };
     const claimed = !h.blocked() && h.press(at);
-    down = { id: e.pointerId, ...at, t: performance.now(), claimed, holding: false, panning: false, last: at };
+    down = { id: e.pointerId, ...at, t: performance.now(), stamp: e.timeStamp, claimed, armed: false, holding: false, panning: false, last: at };
     window.clearTimeout(holdTimer);
     if (!claimed && !h.blocked()) {
+      down.armed = true;
       holdTimer = window.setTimeout(() => {
         if (!down || down.claimed || down.panning) return;
         down.holding = true;
@@ -282,20 +283,25 @@ export function attachInput(canvas: HTMLElement, h: InputHooks): void {
     const d = down;
     down = null;
     window.clearTimeout(holdTimer);
+    // CR1: the press time comes from the events' own stamps (a long frame must not turn a quick tap into a hold).
+    const ms = pressMs(d.stamp, e.timeStamp, d.t, performance.now());
     if (d.claimed) {
       const at = { x: e.clientX, y: e.clientY };
-      h.release(at, !cancelled && Math.hypot(at.x - d.x, at.y - d.y) < TAP_MOVE_PX && performance.now() - d.t < TAP_MS);
+      h.release(at, !cancelled && Math.hypot(at.x - d.x, at.y - d.y) < TAP_MOVE_PX && ms < TAP_MS);
       return;
     }
     if (d.panning) {
       cursor('');
       h.panEnd?.();
     }
-    if (cancelled || d.holding || d.panning) return;
+    if (cancelled || d.panning) return;
     const dx = e.clientX - d.x;
     const dy = e.clientY - d.y;
-    const ms = performance.now() - d.t;
-    if (classifyPress(Math.hypot(dx, dy), ms, true) === 'tap') {
+    // CR1: a still press is a TAP when it was short by the event stamps, or when the hold-walk never began although it was armed (a busy
+    // main thread starves the hold timer: such a press used to be neither a tap nor a hold and did nothing). A hold-walk that only began
+    // because the lift waited behind a long frame is still a tap when the stamps say it was short.
+    const still = Math.hypot(dx, dy) < TAP_MOVE_PX;
+    if (classifyPress(Math.hypot(dx, dy), ms, true) === 'tap' || (still && d.armed && !d.holding)) {
       h.tap({ x: e.clientX, y: e.clientY });
     }
   };

@@ -34,6 +34,13 @@ export interface PourControlHooks {
   toast: (text: string) => void;
   /** OB-1: a quick tap away from the stand while a pour waits (nothing poured). */
   onTapAway?: () => void;
+  /**
+   * CR5 (cold reader 8 Dec): true while the avatar is on its way to the taps for a pour. A press then is HELD for the pour (it never
+   * walks away and cancels it); the fill starts only when the avatar stands at the tap (wait()) and the press is still down.
+   */
+  coming?: () => boolean;
+  /** CR5: a press went down while the avatar still walks to the tap (say 'Walking to the tap...'). */
+  onEarly?: () => void;
   now?: () => number;
   /** Smooth pour: the skill bonuses (shorter time to a full mug). */
   skills?: () => Bonuses | undefined;
@@ -44,6 +51,8 @@ export function createPourControl(h: PourControlHooks) {
   let waiting: { standUid: number; item: string } | null = null;
   let press: { startedAt: number; pick: { standUid: number; slot: number }; source: 'pointer' | 'key'; lastGlug: number; near: boolean } | null = null;
   let raf = 0;
+  /** CR5: a press that went down while the avatar walked to the tap; the pour begins at wait() if it is still down. */
+  let early: 'pointer' | 'key' | null = null;
 
   const nearest = (screen: Point): { spot: StandSpot; side: 0 | 1 } | null => {
     let best: { spot: StandSpot; d: number } | null = null;
@@ -94,6 +103,7 @@ export function createPourControl(h: PourControlHooks) {
 
   // Backups: a release anywhere, losing focus, hiding the page, all end the press (the camera control also sends pointer up/cancel).
   const stopPointer = (): void => {
+    if (early === 'pointer') early = null;
     if (press?.source === 'pointer') end();
   };
   window.addEventListener('pointerup', stopPointer);
@@ -116,6 +126,10 @@ export function createPourControl(h: PourControlHooks) {
     /** The avatar waits at the taps for this order. */
     wait(standUid: number, item: string): void {
       waiting = { standUid, item };
+      // CR5: the press that went down on the way is still held: the fill starts now, at the tap.
+      const held = early;
+      early = null;
+      if (held && !h.blocked()) begin(standUid, 0, held, true);
     },
     /** True while a pour is waited for. */
     get waiting(): { standUid: number; item: string } | null {
@@ -126,24 +140,37 @@ export function createPourControl(h: PourControlHooks) {
     },
     /** OB-1: while a pour waits (and nothing else owns the pointer) a press ANYWHERE on the room belongs to it, like fishing. */
     claims(_screen: Point): boolean {
-      return waiting !== null && !h.blocked();
+      return (waiting !== null || (h.coming?.() ?? false)) && !h.blocked();
     },
     /** The press went down at this point (call after claims() said yes): it pours at the waited stand; near it, the side picks the tap. */
     down(screen: Point): void {
-      if (!waiting) return;
+      if (!waiting) {
+        // CR5: on the way to the tap: keep the press, pour when the avatar arrives.
+        if (h.coming?.()) {
+          early = 'pointer';
+          h.onEarly?.();
+        }
+        return;
+      }
       const n = nearest(screen);
       const onWaited = n !== null && n.spot.standUid === waiting.standUid;
       begin(waiting.standUid, onWaited ? n.side : 0, 'pointer', onWaited);
     },
-    /** MISCLICK-PROOF: the context button or the E key starts the pour at the waited stand (like holding Space); holdEnd() releases it. */
-    holdStart(): void {
-      if (waiting && !h.blocked()) begin(waiting.standUid, 0, 'key');
+    /** MISCLICK-PROOF: the context button or the E key starts the pour at the waited stand (like holding Space); holdEnd() releases it. CR5: near false (the order card) = a quick tap pours nothing (Hold to pour). */
+    holdStart(near = true): void {
+      if (waiting && !h.blocked()) begin(waiting.standUid, 0, 'key', near);
+      else if (!waiting && !h.blocked() && h.coming?.()) {
+        early = 'key'; // CR5: a hold on the order card on the way to the tap
+        h.onEarly?.();
+      }
     },
     holdEnd(): void {
+      if (early === 'key') early = null;
       if (press?.source === 'key') end();
     },
     /** The pointer ended (camera control: pointer up, cancel or a second finger). */
     up(): void {
+      if (early === 'pointer') early = null;
       end();
     },
     /** Nothing to pour any more (the guest left, the tap emptied, a panel opened, another room): no API call, nothing is taken. */
@@ -151,6 +178,7 @@ export function createPourControl(h: PourControlHooks) {
       const was = press !== null || waiting !== null;
       press = null;
       waiting = null;
+      early = null;
       cancelAnimationFrame(raf);
       void was;
     },

@@ -6,7 +6,6 @@
 import { TRAY_MAX, type MaterialId, type OrderChip } from '@pixel-hotel/shared';
 import { el } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
-import { attachItemTip, tipItem } from './itemTip.ts';
 import { ORDERS_LEARN_CAP, bestGuestForTrayItem, chipTitle, chipVerb, showGrabAll, showServeAll } from './ordersStripLogic.ts';
 import './ordersStrip.css';
 
@@ -25,7 +24,18 @@ export interface OrdersLearn {
 
 export function createOrdersStrip(
   parent: HTMLElement,
-  h: { onChip: (guestId: number) => void; onPutBack: () => void; onGrabAll?: () => void; onServeAll?: () => void },
+  h: {
+    onChip: (guestId: number) => void;
+    onPutBack: () => void;
+    onGrabAll?: () => void;
+    onServeAll?: () => void;
+    /**
+     * CR5 (cold reader 8 Dec, the card says 'Hold anywhere to pour'): a press on a chip; true = the pour took it (it fills while held,
+     * onChipRelease ends it) and the click that follows does nothing more.
+     */
+    onChipPress?: (guestId: number) => boolean;
+    onChipRelease?: () => void;
+  },
 ): OrdersStrip {
   const root = el('div', 'orders-strip');
   root.hidden = true;
@@ -64,11 +74,11 @@ export function createOrdersStrip(
   const moreEl = el('span', 'orders-more');
   moreEl.hidden = true;
   root.append(chipsEl, moreEl, grabBtn, serveBtn, trayEl);
-  attachItemTip(chipsEl);
   const CHIP_CAP: Record<string, number> = { phone: 4, tablet: 5, desktop: 6 };
   const shown = new Map<number, { button: HTMLButtonElement; img: HTMLImageElement; bar: HTMLElement; badge: HTMLElement; verb: HTMLElement; item: MaterialId }>();
   let trayKey = '';
   let lastChips: readonly OrderChip[] = [];
+  let wasLearning = false;
   // A tap on a tray icon = hand it to the best open order of that item (the least patient).
   trayIcons.addEventListener('click', (e) => {
     const item = (e.target as HTMLElement).dataset.item as MaterialId | undefined;
@@ -79,7 +89,9 @@ export function createOrdersStrip(
   });
   return {
     sync(allChips, tray, learn) {
-      const learning = learn?.on === true;
+      // CR8 (cold reader 8 Dec): the wide learn cards never shrink to chips UNDER the thumb: the switch waits until no order shows.
+      const learning = learn?.on === true || (wasLearning && allChips.length > 0);
+      wasLearning = learning;
       root.classList.toggle('learn', learning);
       lastChips = allChips;
       root.hidden = allChips.length === 0 && tray.length === 0;
@@ -114,18 +126,43 @@ export function createOrdersStrip(
           const badge = el('span', 'orders-where');
           const verb = el('span', 'orders-verb');
           button.append(img, track, badge, verb);
+          // CR5: a hold on the chip pours while a pour waits (or the avatar walks to the tap for it); no item card on order chips.
+          let pressed = false;
+          let swallow = false;
+          button.addEventListener('pointerdown', (e) => {
+            swallow = false;
+            if (e.button !== 0 || !h.onChipPress?.(c.guestId)) return;
+            pressed = true;
+            swallow = true;
+            try {
+              button.setPointerCapture(e.pointerId);
+            } catch {
+              /* a synthetic event: no capture */
+            }
+          });
+          const release = (): void => {
+            if (!pressed) return;
+            pressed = false;
+            h.onChipRelease?.();
+          };
+          button.addEventListener('pointerup', release);
+          button.addEventListener('pointercancel', release);
+          button.addEventListener('lostpointercapture', release);
+          button.addEventListener('contextmenu', (e) => e.preventDefault());
           button.addEventListener('click', (e) => {
             e.stopPropagation();
+            if (swallow) {
+              swallow = false;
+              return;
+            }
             h.onChip(c.guestId);
           });
-          tipItem(button, c.item); // 3.15b: hold a chip = item card
           s = { button, img, bar, badge, verb, item: c.item };
           img.src = materialIconUrl(c.item);
           shown.set(c.guestId, s);
         }
         if (s.item !== c.item) {
           s.item = c.item;
-          tipItem(s.button, c.item);
           s.img.src = materialIconUrl(c.item);
         }
         // Keep the DOM in chip order (least patience first) without rebuilding the buttons.

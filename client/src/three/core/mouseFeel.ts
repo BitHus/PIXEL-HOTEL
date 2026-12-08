@@ -54,6 +54,18 @@ export function classifyPress(movedPx: number, ms: number, ended: boolean): Drag
   return ended ? 'tap' : 'pending';
 }
 
+/**
+ * CR1 (cold reader 8 Dec): how long a press lasted, from the events' OWN timestamps (when the finger touched and lifted), not from when
+ * the handlers ran. A long frame (a busy tavern on a slow phone) used to hold the pointerup back past TAP_MS, so a quick touch tap
+ * counted as a hold and did nothing. A missing or odd timestamp (0, synthetic, from another clock) falls back on the handler times.
+ */
+export function pressMs(downStamp: number, upStamp: number, downNow: number, upNow: number): number {
+  const byStamp = upStamp - downStamp;
+  const byNow = upNow - downNow;
+  if (!(downStamp > 0) || !(upStamp > 0) || !Number.isFinite(byStamp) || byStamp < 0 || byStamp > byNow + 50) return byNow;
+  return byStamp;
+}
+
 /** The yaw change (rad) for a sideways drag of dx CSS px; the room follows the pointer. */
 export function orbitDelta(dx: number, radPerPx: number): number {
   return -dx * radPerPx;
